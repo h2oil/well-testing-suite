@@ -20,10 +20,13 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   60 s, STARTUP_S 600 s, BLOCK_RELEASE_DP 25 psi. Events editor and toolbar range checks (`_evCheck`: bean 0–128/64 or the model's largest,
   separator 0 psig … below p̄r, ESP 0 or 30–90 Hz, lift values only on that lift; refused with the reason, never listed; an event the engine
   ignored is logged "ignored"). The scenario event schedule is kept in the page record (registry hooks collect / restore, `x.events`; a 4.6.1
-  record gets the selected preset's events). Runs that never shut in, never set bean 0 and never fail a step are bit-identical to 4.6.1
-  (hashes of the 7 gate fixtures at 1 h and of all 10 SCEN runs equal to cad6eea; welldyn-validate --gate --check rows identical). Help: the
+  record gets the selected preset's events). Measured identity: the hashes of the 7 gate fixtures at 1 h and of all 10 SCEN runs (choked
+  shut-ins shutInBuildup, cycleTimer, casingHeading included) equal cad6eea and the welldyn-validate --gate --check rows are identical; runs
+  that differ by design: a no-choke shut-in, bean 0, a choked ESP shut-in (pump stops), a step that failed, and a natural-flow well that dies
+  while open (now blocked in after 60 s; e.g. LF15's bean with no stable root — passes, not hash-compared). Help: the
   welldyn shut-in sentence now covers bean 0, the wing valve and ESP / lift gas, reworded within the caps (production file 4 bytes under its
-  cap; guide re-reviewed, reviewedSrc 382ff486). Tests: welldyn-safety WSF1–WSF8 (all fail at cad6eea); LF11 opts into the 4.6.1 ESP path.
+  cap; guide re-reviewed, reviewedSrc 382ff486). Tests: welldyn-safety WSF1–WSF8 (all fail at cad6eea; 2,416 unique tests by --list --integration, 208 files); LF11 opts into the
+  4.6.1 ESP path.
 
 ---
 
