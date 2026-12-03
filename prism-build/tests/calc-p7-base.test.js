@@ -339,7 +339,9 @@ module.exports = [
       assert.near(num(r[1]), (TH - 32) / 1.8, 0.06);
       assert.near(num(r[2]), 5, 0.06);
       assert.near(num(r[3]), dT / 1.8, 0.06);
-      const W = dT * 32 * 100 / (2335 + dT * 32);
+      // 4.6.2: design wt % = the larger of Hammerschmidt and Nielsen–Bucklin (Chemical Injection rule).
+      const xN = 1 - Math.exp(-dT / 129.6);
+      const W = Math.max(dT * 32 * 100 / (2335 + dT * 32), 100 * xN * 32.04 / (18.015 + xN * (32.04 - 18.015)));
       assert.near(num(r[4]), W, 0.06);
       assert.includes(app.el('wts_hydrate_summary').textContent, '(°C)');
       assert.includes(app.el('hy_thyd_1').textContent, '°C');

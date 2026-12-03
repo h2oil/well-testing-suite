@@ -5,6 +5,27 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.6.2 (draft)
+
+- **Safety lane (branch f462/safety; Test System Safety pages, Round 5 files 23-26, host PAGE_HOOKS, tests/safety-f462.test.js S1-S10).**
+  Hydrate: the design wt % is the Chemical Injection rule (WTS_cheminj.requiredWt 'auto': the larger of Hammerschmidt and
+  Nielsen-Bucklin for MeOH / MEG; Separator BPV default 46.5 → 52.9 wt % MeOH, MEG 59.3 → 68.5) and methanol lost to the gas is
+  WTS_cheminj.methanolLoss × the gas rate at each node instead of a flat +30 % (lean gas 25 MMscf/d, 10 bbl/d, 1,000 psig / 40 °F:
+  73.1 → 100.6 lb/h; 2 bbl/d: 14.6 → 50.3 lb/h; the default 400 bbl/d WH-choke node drops 29,396 → 25,837 cc/min); same ΔT, wt %
+  and vapour loss as the Chemical Injection engine on the same node (the remaining differences are its condensed water and the
+  glycol loss basis: +5 % here, 1 % there). The old rule stays reachable (WTS_hydrate_compute method 'legacy'; also the fallback
+  without the engine, with a warning). One user safety margin for the risk badge, the recommendation and the segment status (the
+  status used a fixed 5 °F; set = recommended now reads NO INHIBITOR SHORTFALL); the protected temperature is the colder of T_op and
+  the target; rate fields refill when the inputs change unless the user typed them, with Set to recommended / Set all to recommended;
+  warnings for gas SG outside 0.55–1.0, T_hyd below 32 °F, the K-value range and high wt %. ESD Lo-Pilot: a drawdown past atmospheric
+  stops at 0 psig (was −21,217 psig) with a linear-model validity warning above 30 % of the absolute flowing pressure. ESD Hi-Pilot:
+  on a PASS nothing vents (the gas entering during the response is its own row); on a FAIL vent = q·(t_resp − t_fill) (default
+  2,273 → 1,995 scf). Hydrate, Liquid Line and both ESD pages recompute on every edit and once after a reload / project open
+  (host `__r5Recalc` → `WTS_pageRecalc.<route>`, silent restore); a first ESD open with nothing saved still waits for Calculate
+  (the results-on-open screenshots would have broken the 8.27 MB image cap). calc-g4 / calc-p7-base / cheminj-page expectations
+  updated to the new rule (hand formulas in the tests); help hydrate / esdhi example numbers, 10 help shots re-taken (8,253,450 bytes),
+  help text within the caps (safety file 35,391 of 35,400 bytes).
+
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 
 Review-fix round: DFIT closure cells without a §8.4 target (single low, range low) are written met:false by dfit-validate.js and
