@@ -338,8 +338,11 @@
     // Bean 0 … the largest of 128/64 and the model's bean list (bean 0 = shut in at the choke); separator 0 psig … below p̄r; foamer and lift
     // gas ≥ 0; ESP 0 (off) or 30–90 Hz (the Well Performance ESP range); lift values only on a well with that lift
     var EV_LIM = { beanMax: 128, pSepMin: 0, espMin: 30, espMax: 90 };
-    function _evCheck(type, v, M) {
+    // field: the value is in field units whatever the unit system (the events editor's value box is untagged), so the limits are quoted in
+    // field units too; the toolbar's tagged fields quote them in the display units
+    function _evCheck(type, v, M, field) {
         M = M || ST.M;
+        var fu = function (x, cat, imp) { return field ? _fmt(x, 0) + ' ' + imp : _u(x, cat, 0, imp); };
         var lift = M && M.lift ? M.lift.type : null, chk = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false), pr = M && M.res ? +M.res.pr : NaN;
         var bad = function (msg) { return { ok: false, msg: msg }; };
         switch (type) {
@@ -350,7 +353,7 @@
                 return { ok: true, args: { bean64: v } };
             case 'psep':
                 var pmax = _fin(pr) ? pr - PATM : Infinity;
-                if (!_fin(v) || v < EV_LIM.pSepMin || v >= pmax) return bad('The separator pressure must be at least ' + _u(EV_LIM.pSepMin, 'pressureG', 0, 'psig') + (_fin(pmax) ? ' and below p̄r (' + _u(pmax, 'pressureG', 0, 'psig') + ')' : '') + '.');
+                if (!_fin(v) || v < EV_LIM.pSepMin || v >= pmax) return bad('The separator pressure must be at least ' + fu(EV_LIM.pSepMin, 'pressureG', 'psig') + (_fin(pmax) ? ' and below p̄r (' + fu(pmax, 'pressureG', 'psig') + ')' : '') + '.');
                 return { ok: true, args: { psig: v } };
             case 'foamer':
                 if (_fin(v) && v < 0) return bad('The foamer concentration cannot be negative.');
@@ -968,7 +971,7 @@
         if (ty === 'bean' && !_fin(v)) { ST.note = 'Enter the bean in /64 in.'; _renderNote(); return null; }
         if (ty === 'psep' && !_fin(v)) { ST.note = 'Enter the separator pressure.'; _renderNote(); return null; }
         // 4.6.2 (audit welldyn-03): out-of-range values are refused with the reason, never listed (or logged as applied)
-        var chk = _evCheck(ty, v);
+        var chk = _evCheck(ty, v, null, true);
         if (!chk.ok) { ST.note = 'Event not added: ' + chk.msg; _renderNote(); return null; }
         var args = chk.args;
         var e = { t: t, type: ty, args: args, src: 'user' };

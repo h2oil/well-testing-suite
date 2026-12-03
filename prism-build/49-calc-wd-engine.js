@@ -42,9 +42,10 @@
     var STUBS = G.__WD_STUBS = G.__WD_STUBS || [];
     ['WTS_wd_engine.create', 'WTS_wd_engine.hash'].forEach(function (n) { var i = STUBS.indexOf(n); if (i !== -1) STUBS.splice(i, 1); });
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.0.1';                  // 1.0.1 (4.6.2): no-choke shut-in, bean 0, blocked-in hold — a 1.0.0 replay of those re-runs differently
     var BLOCK_DP = 5, BLOCK_HOLD_S = 60, STARTUP_S = 600;    // psi, s: the blocked-in check of a dying / dead well (4.6.2, ASSUMED)
-    var BLOCK_RELEASE_DP = 5;               // psi: a blocked-in wellhead reopens this far above the back pressure (4.6.2, ASSUMED)
+    var BLOCK_RELEASE_DP = 25;              // psi: a blocked-in wellhead reopens this far above the back pressure (4.6.2, ASSUMED; the band
+                                            // BLOCK_DP … BLOCK_RELEASE_DP keeps a dead well from toggling at the threshold)
     var CHOKE_HOLD_DP = 1;                  // psi: the fallback choke hold applies only this close to p_dn (4.6.1; see step)
     var PATM = 14.696, RANK = 459.67, FT3 = 5.614583, GC = 32.174, GRAV = 32.174, RHO_W = 62.366, RHO_OIL = 62.37;
     var SIG_LBF = 6.852e-5;                  // lbf/ft per dyn/cm

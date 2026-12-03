@@ -362,10 +362,11 @@
         var mode = x.mode === 'nodal' || x.mode === 'valves' ? x.mode : (valves.length ? 'valves' : 'nodal');
         return { mode: mode, throttle: x.throttle !== false, valves: valves, qinj: q0, pinj: pinj, pko: _fin(+x.pko_psig) ? +x.pko_psig : pko, sg: sim.k.sgI, cdLiq: _fin(+x.cdLiq) ? +x.cdLiq : DEFAULTS.gaslift.cdLiq };
     }
-    function _glQ(sim, ctx) {
+    function _glQ(sim, ctx, shut) {
         // a shut-in well has its surface lift-gas injection closed with the wing valve (4.6.2, audit welldyn-01; ASSUMED operating practice):
-        // the annulus keeps its gas, the tubing builds up instead of being packed by the lift gas
-        if (!sim.state.open) return 0;
+        // the annulus keeps its gas, the tubing builds up instead of being packed by the lift gas (in sources only: the t = 0 value published
+        // by init is unchanged)
+        if (shut && !sim.state.open) return 0;
         var c = sim.state.lift && sim.state.lift.glCmd;
         if (c && _fin(c.qinj_Mscfd)) return Math.max(0, c.qinj_Mscfd);
         return ctx.q0;
@@ -417,7 +418,7 @@
             return ctx;
         },
         sources: function (sim, ctx, dt) {
-            var n = sim.n, k = sim.k, S = sim.state, q = _glQ(sim, ctx);
+            var n = sim.n, k = sim.k, S = sim.state, q = _glQ(sim, ctx, true);
             if (ctx.mode === 'nodal') {
                 ctx.qSurf = q;
                 if (!(q > 0)) return null;

@@ -5,6 +5,28 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.6.2 (draft)
+
+- Well Dynamics (lane wd, audit welldyn-01 … 04; engine VERSION 1.0.1): **Shut in** on a well with no surface choke now closes the
+  wellhead (49-calc-wd-engine.js `_chokePrep`: `S.open = 0` closes face n; 4.6.1 kept the fixed-THP / line boundary open, so the esp
+  example flowed 1,806.6 STB/d and the gl example ≈ 1,219 STB/d after Shut in; now 0 with the BHP at p̄r ± 0.5 psi in IPR mode, = the hand
+  value q = J(p̄r − pwf) = 0); an ESP stops with the well and restarts on Open (`ext.esp.shutInStop:false` keeps the 4.6.1 path — pump on
+  against the closed choke until the underload trip — which LF11 now selects); the surface lift gas stops while shut in (ASSUMED practice).
+  Bean 0 is a shut-in at the choke (bit-identical to Shut in; a later bean > 0 reopens; 4.6.1: STEP_FAIL at 0:35:13 and the KPI read
+  "no choke"). A natural-flow well open past its 10-min start-up with no surface flow for 60 s below p_dn(0) + 5 psi is held blocked in
+  (BLOCKED_IN, state Dead) and reopens above p_dn(0) + 25 psi; the same hold is an after-failure fallback for any well (separator 600 psig
+  on the oil example: 4.6.1 STEP_FAIL at 0:39:13, now Dead, and back to 925 STB/d at 100 psig). The ESP underload protection now acts at the
+  30 Hz minimum (`>=` fMin; ESP 30 Hz: 4.6.1 STEP_FAIL at 0:31:16, now an underload trip). ASSUMED constants: BLOCK_DP 5 psi, BLOCK_HOLD_S
+  60 s, STARTUP_S 600 s, BLOCK_RELEASE_DP 25 psi. Events editor and toolbar range checks (`_evCheck`: bean 0–128/64 or the model's largest,
+  separator 0 psig … below p̄r, ESP 0 or 30–90 Hz, lift values only on that lift; refused with the reason, never listed; an event the engine
+  ignored is logged "ignored"). The scenario event schedule is kept in the page record (registry hooks collect / restore, `x.events`; a 4.6.1
+  record gets the selected preset's events). Runs that never shut in, never set bean 0 and never fail a step are bit-identical to 4.6.1
+  (hashes of the 7 gate fixtures at 1 h and of all 10 SCEN runs equal to cad6eea; welldyn-validate --gate --check rows identical). Help: the
+  welldyn shut-in sentence now covers bean 0, the wing valve and ESP / lift gas, reworded within the caps (production file 4 bytes under its
+  cap; guide re-reviewed, reviewedSrc 382ff486). Tests: welldyn-safety WSF1–WSF8 (all fail at cad6eea); LF11 opts into the 4.6.1 ESP path.
+
+---
+
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 
 Review-fix round: DFIT closure cells without a §8.4 target (single low, range low) are written met:false by dfit-validate.js and

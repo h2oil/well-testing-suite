@@ -9,6 +9,7 @@
 // WSF5 an ESP turned down to 30 Hz under a column it cannot lift: no STEP_FAIL — the underload protection trips the pump as at 40 Hz
 // WSF6 events editor and toolbar range checks: bean −5 / 999, separator −500 / above p̄r, ESP 500 Hz, lift values on the wrong lift are refused
 //      with the reason in #wd_note and never listed; the engine logs an event it ignored as 'ignored', not 'applied'
+// WSF8 the KPI strip says 'choke closed' for bean 0 on a choked well and 'wellhead closed' for a shut-in well without a choke
 // WSF7 the scenario schedule (preset and user events) is kept in the page record (x.events) and comes back after a reload; a 4.6.1
 //      record without it gets the selected preset's events, so the Preset selector and the events agree
 'use strict';
@@ -118,7 +119,9 @@ module.exports = [
     name: 'WSF4 separator above the flowing THP: the well dies and is held blocked in, no STEP_FAIL (audit welldyn-02)',
     wp: WPK, integration: true,
     run(_a, assert, ctx) {
-      const app = app0(ctx), s = sim(app, 'oil', [{ t: 0.25 * H, type: 'psep', args: { psig: 600 } }]);
+      const app = app0(ctx), s = sim(app, 'oil', [{ t: 0.25 * H, type: 'psep', args: { psig: 600 } }, { t: 1.25 * H, type: 'psep', args: { psig: 100 } }]);
+      let tog = 0, prev = false;
+      s.on('step', () => { const b = !!s.state.ctl.blocked; if (b !== prev) { tog++; prev = b; } });
       const f0 = at(s, 0.24 * H);
       assert.ok(f0.thp - 14.696 < 600, 'the flowing THP is below the new separator pressure: ' + (f0.thp - 14.696).toFixed(1) + ' psig');
       const a = at(s, 1.25 * H);
@@ -127,6 +130,12 @@ module.exports = [
       assert.ok(a.flags.indexOf('BLOCKED_IN') !== -1, 'BLOCKED_IN flagged: ' + a.flags.join(','));
       assert.ok(a.qL < 1, 'no flow at the surface: ' + a.qL);
       assert.ok(a.pwf > f0.pwf + 100, 'the bottom builds up: ' + f0.pwf.toFixed(1) + ' → ' + a.pwf.toFixed(1));
+      // the hold has a band (blocked below p_dn + 5 psi, reopened above p_dn + 25 psi): a dead well does not toggle at every step
+      assert.ok(tog >= 1 && tog < 20, 'blocked / reopened ' + tog + ' times in 1 h');
+      // not a trap: the separator back to 100 psig and the well flows again on its own
+      const b = at(s, 2.25 * H);
+      assert.ok(b.ok && b.open === 1 && !s.state.ctl.blocked, 'reopened');
+      assert.ok(Math.abs(b.qL / f0.qL - 1) < 0.05, 'flowing again at the 100 psig rate: ' + b.qL.toFixed(1) + ' vs ' + f0.qL.toFixed(1));
     },
   },
   {
@@ -208,6 +217,27 @@ module.exports = [
       P(app).state().events = [];
       app.hook.nav('welldyn'); app.flush(30);
       assert.deepStrictEqual(plain(P(app).state().events).map((e) => e.type), ['shutin'], 'only the valid entry is kept');
+      app.hook.nav('home'); app.flush(30);
+    },
+  },
+  {
+    name: 'WSF8 KPI strip: bean 0 on a choked well reads "choke closed" (4.6.1: "no choke"); a shut-in well without a choke reads "wellhead closed" (audit welldyn-01 / -02)',
+    wp: WPK, integration: true,
+    run(_a, assert, ctx) {
+      const app = app0(ctx);
+      openPage(app, 'oil');
+      P(app).step();
+      P(app).sim().setChoke(0);
+      for (let i = 0; i < 5; i++) P(app).step();
+      const k1 = P(app).kpis()[0];
+      assert.strictEqual(k1.s, 'choke closed', JSON.stringify(k1));
+      openPage(app, 'esp');
+      P(app).step();
+      P(app).shut();
+      for (let i = 0; i < 5; i++) P(app).step();
+      const k2 = P(app).kpis()[0];
+      assert.strictEqual(k2.s, 'wellhead closed', JSON.stringify(k2));
+      assert.strictEqual(P(app).sim().state.surface.qL, 0, 'no surface flow');
       app.hook.nav('home'); app.flush(30);
     },
   },
