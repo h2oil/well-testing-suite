@@ -19,7 +19,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   955.5 kg/m³) and Table 6B CTL for diesel. Dual Choke multiphase critical ratio 0.588 (Gilbert, as Choke Performance; was 0.546) and a
   Controlling Choke row (a critical choke 1 controls; rate basis unchanged). Separator Rating: Z from WTS_gaspvt_z at P and T (SG
   0.75, 1,440 psig, 60 °F: 0.693, was a fixed 0.90) with a sr_z override. Sampling & GOR QC: gas meter type select (differential =
-  unchanged default; linear q·Zf/Zl; mass q·SGf/SGl). Help: 8 shots re-taken (images +16,114 B → 8,263,630 of 8,270,000), text −1 B.
+  unchanged default; linear q·Zf/Zl; mass q·SGf/SGl). Help: 8 shots re-taken (images +16,114 B → 8,263,630 of 8,270,000), text −1 B raw (392,331) / +25 B gzip (136,400 of 136,500).
 
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 

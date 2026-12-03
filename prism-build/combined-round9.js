@@ -8374,7 +8374,7 @@ noRefs: 'The definitions on the page. For a formal meter factor, use [[proving]]
 related: ['proving', 'turbmeter'],
 shots: [Sv('MCF and Shrinkage page', ['#ms_ti~1', '#ms_ss~2', BTN + '~3'])]
 }),
-turbmeter: Gd('turbmeter', '20199398', {
+turbmeter: Gd('turbmeter', 'e225fe09', {
 purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
 when: ['Choosing a liquid meter.', 'Low rates read badly.'],

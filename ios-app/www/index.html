@@ -10888,7 +10888,7 @@ window.calcTurbMeter=function(){
     else if(liq==='water'){
         const t=Math.max(0,Math.min(150,T));
         rho=(999.83952+16.945176*t-7.9870401e-3*t*t-46.170461e-6*t*t*t+105.56302e-9*Math.pow(t,4)-280.54253e-12*Math.pow(t,5))/(1+16.879850e-3*t);
-        rhoBasis='Kell (1975) water'+(t!==T?' at '+fmt(t,0)+' °C (limit)':'');
+        rhoBasis='Kell (1975) water'+(t!==T?' at '+_uFmt(t*1.8+32,'temperature',0,'°F')+' (limit)':'');
     } else {
         const api60=141.5*999.012/830-131.5;
         if(typeof window.WTS_proving_ctl==='function'){ rho=830*window.WTS_proving_ctl(api60,TF,'jet'); rhoBasis='Table 6B CTL'; }
@@ -10921,7 +10921,7 @@ window.calcTurbMeter=function(){
     const Tw=Math.max(1,Math.min(100,T));
     const pvUser=pvTxt!=='';
     const Pvap=pvUser?PvIn:liq==='water'?Math.pow(10,8.07131-1730.63/(233.426+Tw))/51.7149:liq==='diesel'?0.05:0.3;
-    const pvBasis=pvUser?'entered':liq==='water'?'Antoine, water at '+fmt(Tw,1)+' °C':liq==='diesel'?'diesel screening value':'stabilised-crude screening value';
+    const pvBasis=pvUser?'entered':liq==='water'?'Antoine, water at '+_uFmt(Tw*1.8+32,'temperature',1,'°F'):liq==='diesel'?'diesel screening value':'stabilised-crude screening value';
     if(!pvUser&&liq==='oil') tmNotes.push('Crude vapour pressure is the 0.3 psia screening value for stabilised crude. Crude straight from a separator is at its bubble point (vapour pressure ≈ separator pressure): enter the true vapour pressure for a meaningful cavitation margin.');
     const cavMargin=(P+14.7)-Pvap;
     const reOK=Re_min>=10000;
@@ -119114,7 +119114,7 @@ noRefs: 'The definitions on the page. For a formal meter factor, use [[proving]]
 related: ['proving', 'turbmeter'],
 shots: [Sv('MCF and Shrinkage page', ['#ms_ti~1', '#ms_ss~2', BTN + '~3'])]
 }),
-turbmeter: Gd('turbmeter', '20199398', {
+turbmeter: Gd('turbmeter', 'e225fe09', {
 purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
 when: ['Choosing a liquid meter.', 'Low rates read badly.'],

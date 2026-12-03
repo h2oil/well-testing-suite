@@ -200,6 +200,7 @@ module.exports = [
       app.win.calcTurbMeter();
       assert.near(rv(app, 'tm_res', 'Density'), 971.79 / 16.0185, 0.006);
       assert.includes(row(app, 'tm_res', 'Velocity @ Q').v, 'ft/s');
+      assert.includes(row(app, 'tm_res', 'Vapour Pressure').l, 'Antoine, water at 176 °F', 'basis temperature in the active units (was 80 °C in Imperial)');
       // diesel 830 kg/m³ at 60 °F, 104 °F: MPMS 11.1 (1980) 6B, α60 = 330.3010/830² = 4.7946e-4 /°F, Δt 44 °F
       const a = 330.3010 / (830 * 830), dt = 44, ctl = Math.exp(-a * dt * (1 + 0.8 * a * dt));
       set(app, { tm_liq: 'diesel', tm_tf: 104, tm_mu: 3 });
