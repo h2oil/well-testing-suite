@@ -38743,7 +38743,7 @@ pipesz: {
         else sv += _ok(r.valves.length + ' valve' + (r.valves.length > 1 ? 's' : '') + ' unload the well to the point of injection at ' + ft(r.poiValve) + '.');
         h += '<div class="rbox"><div class="rbox-title">Valve Schedule</div>' +
             _tbl(['Valve', 'Role', 'Depth', 'Spacing', 'Temperature', 'Surface opening', 'Casing opening at depth', 'Design tubing', 'Dome at T',
-                'Ct (N2)', 'Test-rack opening, 60 °F', 'Surface closing'], r.valves.map(function (x) {
+                'Ct (N2)', 'Test-rack opening, ' + (_metric() ? '15.6 °C' : '60 °F'), 'Surface closing'], r.valves.map(function (x) {
                 return [String(x.n), x.role, ft(x.d), ft(x.spacing), T(x.t), P(x.pso) + (x.kick ? ' (kickoff ' + P(r.pko) + ')' : ''), P(x.pvo), P(x.pt), P(x.pd),
                     _fmt(x.ct, 4), P(x.ptro), P(x.pvcs)];
             })) +

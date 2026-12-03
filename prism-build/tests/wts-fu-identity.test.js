@@ -131,7 +131,8 @@ module.exports = [
       assert.strictEqual(G.sets.length, 12);
       assert.deepStrictEqual(J(G.omit), X.BASE_FIELDS_OMIT, 'golden omit list = BASE_FIELDS_OMIT');
       // v4.1 (2026-11-09): the tool also omits the LP flare line block and its three flow.sim inputs (appended, C17)
-      assert.deepStrictEqual(GOLD.BASE_FIELDS_OMIT, X.BASE_FIELDS_OMIT.concat(['lp', 'sim.lpNps', 'sim.lpSch', 'sim.lpLen_ft']), 'tool omit list = BASE_FIELDS_OMIT + the v4.1 LP keys');
+      // 4.6.2: plus laws (which steady law ran) and flareLine (the flare line d/s PCV-101), new blocks omitted the same way
+      assert.deepStrictEqual(GOLD.BASE_FIELDS_OMIT, X.BASE_FIELDS_OMIT.concat(['lp', 'sim.lpNps', 'sim.lpSch', 'sim.lpLen_ft', 'laws', 'flareLine']), 'tool omit list = BASE_FIELDS_OMIT + the v4.1 LP keys + the 4.6.2 blocks');
       // the golden numbers carry the Help page checks (FS-1 (a)–(e), FS-2) and the anchor base rows
       const by = {}; G.sets.forEach((s) => { by[s.name] = GOLD.decode(s.flow); });
       const near = (a, b, t) => Math.abs(a - b) <= t;
@@ -160,7 +161,8 @@ module.exports = [
       assert.strictEqual(r.sets, 12);
       assert.strictEqual(r.variants, 12 * 5, 'plain, three new-input variants, stored rig-up');
       // storage spy: a stored rig-up is present and calcWTS does not read it
-      const one = GOLD.runSet(GOLD.hostRegion(), Object.assign({}, GOLD.SETS[0].vals, GOLD.NEW_INPUTS[1]), { storage: { wts_sim_rigup: GOLD.RIG_CK2_V101OUT } });
+      // 4.6.2: the v3.3.1 golden is the host under the v3.3.1 laws (WTS_wtsLaws 'v331'); the corrected default is pinned by _wts-calc-v462.js
+      const one = GOLD.runSet(GOLD.hostRegion(), Object.assign({}, GOLD.SETS[0].vals, GOLD.NEW_INPUTS[1]), { storage: { wts_sim_rigup: GOLD.RIG_CK2_V101OUT }, laws: GOLD.LEGACY_LAWS });
       assert.ok(one.reads.indexOf('wts_sim_rigup') < 0, 'calcWTS reads: ' + one.reads.join(','));
       assert.strictEqual(one.events.length, 1, 'one wts:calc dispatch');
       // a CK-102 / V-101-out rig-up or the new inputs never move the base (the flow blocks are the only additions)
@@ -169,7 +171,7 @@ module.exports = [
       // the fixture's baseFields rule = the tool's (same omissions)
       const f = J(one.flow); f.ck2 = { v: 1 }; f.sepBy = { v: 1 }; f.sim.sepByDest = 'line'; f.sim.sepByP_psig = 3; f.ts = 1; f.seq = 9;
       // v4.1: the fixture rule plus the LP keys (flow.lp, flow.sim.lpNps / lpSch / lpLen_ft) = the tool's
-      const xf = X.baseFields(f); delete xf.lp; ['lpNps', 'lpSch', 'lpLen_ft'].forEach((k) => { delete xf.sim[k]; });
+      const xf = X.baseFields(f); delete xf.lp; delete xf.laws; delete xf.flareLine; ['lpNps', 'lpSch', 'lpLen_ft'].forEach((k) => { delete xf.sim[k]; });
       assert.deepStrictEqual(xf, J(GOLD.baseFields(f)), 'fixture baseFields (+ v4.1 LP keys) = tool baseFields');
     },
   },
