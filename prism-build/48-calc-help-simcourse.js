@@ -33,7 +33,7 @@
             debrief: ['What would make this choke go subcritical?', 'Which readings would you log every 15 minutes?', 'Where would you look first if GOR jumped?'] } },
         { id: 'ex2', title: 'Choke capacity and bean selection', keywords: ['bean', 'CHOKE_LIMIT', 'capacity', 'flow-limited'],
             goal: 'See what happens when the bean is too small for the gas rate, and size it back.', setup: [BASE],
-            steps: ['Set **Gas Rate** to {{14|gasRate}}; select CK-101 to open its card.', 'Select **−** once: the bean goes to 30/64.', 'Open **Alarms**. Watch CHOKE_LIMIT and the HUD **Gas**, **Oil** and **Water**.',
+            steps: ['Set **Gas Rate** to {{14|gasRate}}; open the CK-101 card.', 'Select **−** once: the bean goes to 30/64.', 'Open **Alarms**. Watch CHOKE_LIMIT and the HUD **Gas**, **Oil** and **Water**.',
             'Select **−** again (28/64) and read **Capacity**.', 'Select **+** until the alarm clears (32/64), then once more (34/64): it stays clear.'],
             observe: ['On 30/64 the capacity is {{13.3|gasRate}}: CK-101 raises CHOKE_LIMIT and gas, oil and water are all cut by about 5 %.',
             'Capacity follows the bean area: 15.14 × (30/32)² ≈ 13.3.', 'The design warnings in **Alarms** say “Choke is flow-limited — bean 30/64”.'],
@@ -249,7 +249,7 @@
     };
     var C = function (n) { return course[n - 1]; }, F = function (id) { return scenarios.filter(function (s) { return s.id === id; })[0]; }, K = '.wtsl-icard', MN = '.wtsl-menu';
     add(C(1), 'view', 'The 2D view at steady flow: HUD and the levels and pressures strip', 'The simulator at steady flow (2D view)', [RUN(10, 60)], '', 'both');
-    add(C(2), 'ck101', 'CK-101 card on a 30/64 bean with the choke limit alarm', 'CK-101 on 30/64: capacity below the gas rate', [{ set: { '#wts_bean': '30' } }, RUN(10, 60), A('simCard', 'choke')], K);
+    add(C(2), 'ck101', 'CK-101 card on a 30/64 bean with the choke limit alarm', 'CK-101 on 30/64: capacity below the gas rate', [{ set: { '#wts_Qg': '14', '#wts_bean': '30' } }, RUN(10, 60), A('simCard', 'choke')], K);
     add(C(4), 'scen', 'Scenarios menu open with the fault list', 'The Scenarios menu', [A('simMenu', 'scen')], MN);
     add(C(4), 'v101', 'V-101 card with LCV-102 stuck closed', 'V-101 after LCV-102 sticks closed', [A('simFault', 'oilDumpStuckClosed'), RUN(10, 180), A('simCard', 'separator')], K);
     add(C(4), 'alarms', 'Alarm drawer: alarms and events', 'Alarms and Events', [A('simFault', 'oilDumpStuckClosed'), RUN(10, 300), A('simMenu', 'alarms')], '.wtsl-drawer');
@@ -267,7 +267,7 @@
     add(F('FS-1'), 'rigup', 'Rig-up card with V-101 out and its note', 'Rig-up: V-101 out for the burner', [FL, A('simRigup', { separator: 'off' })], '.wtsl-rig');
     if (G.WTS_3d && +String(G.WTS_3d.version).split('.')[1] >= 5) add(C(2), 'ck3d', '3D Wellhead & Choke view: the CK-101 square manifold, adjustable leg in service', 'The CK-101 manifold in 3D', [V3, A('simMenu', 'viewmenu'), { click: MN + ' [data-act="view"][data-v="wellhead"]' }, A('simMenu', 'labels'), { click: MN + ' [data-act="labelset"][data-v="off"]' }, RUN(1, 2)], '#wts_viz');
     if (HC) add(C(11), 'ck102', 'CK-102 card on 48/64: pressure between the chokes, pair capacity, limiter', 'The CK-102 heater inlet choke card', [A('simRigup', { heaterChoke: 'on' }), RUN(10, 60), A('simCard', 'heaterChoke')], K);
-    if (HC) add(C(11), 'ck2d', '2D view with CK-101 and CK-102 in series, CK-102 on 32/64', 'Two chokes in series in the live 2D view', [A('simRigup', { heaterChoke: 'on' }), { set: { '#wts_bean2': '32' } }, RUN(10, 60)], '#wts_viz');
+    if (HC) add(C(11), 'ck2d', '2D view with CK-101 and CK-102 in series, CK-102 on 26/64', 'Two chokes in series in the live 2D view', [A('simRigup', { heaterChoke: 'on' }), { set: { '#wts_bean2': '26' } }, RUN(10, 60)], '#wts_viz');
     add(F('FS-1'), 'cushion', 'Live view while the cushion unloads to the burner: WHP rising, CUSH_BURNER', 'Cushion unload to the burner line', [FL, A('simRigup', { separator: 'off' }), A('simMenu', 'scen'),
         { click: MN + ' [data-act="cush-open"]' }, { click: '#wtsl_cush_start' }, { click: '#wtsl_cush_x' }, RUN(60, 1200)], '#wts_viz');
     add(F('FS-3'), 'rigup', 'Rig-up card with DS-101 in', 'Rig-up with DS-101 in', [A('simRigup', { desander: 'on' })], '.wtsl-rig');
