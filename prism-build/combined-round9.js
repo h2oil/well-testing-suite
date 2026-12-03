@@ -3388,7 +3388,8 @@
         var Pf1 = probe.Pf1, hwCap = 0.5 * N3 * Pf1;   // x1 = 0.5: far beyond the Y1 validity (0.2)
 
         function run(d, hw) { return aga(Object.assign({}, base, { d: d, hw: hw })); }
-        function qAt(d, hw) { return run(d, hw).Qmscfd; }
+        // 4.6.2: the engine refuses x1 ≥ 1 (a high limit above the line pressure) — no rate there, not a fake one.
+        function qAt(d, hw) { var r = run(d, hw); return r.ok ? r.Qmscfd : NaN; }
         // Differential that passes q through bore d (bisection on hw; q rises with hw below x1 ≈ 0.57).
         function hwFor(d, qq) {
             if (qAt(d, hwCap) < qq) return Infinity;
@@ -8088,7 +8089,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 a6e4e46b",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 bdfaadbf",
     "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 cd5cd19d",
-    "choke": "res-d 982 376 d323b373,view-d 1280 800 49632a14,view-p 780 1688 36b2ed60",
+    "choke": "res-d 982 407 a941936a,view-d 1280 800 49632a14,view-p 780 1688 36b2ed60",
     "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 c4bb9a98",
     "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 38072e74",
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 ceea785f",
@@ -8134,12 +8135,12 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "scenarios": "fs-1-cushion-d 980 481 3955688a,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 f2bbb50e",
     "sephand": "res-d 491 217 e112f798,view-d 1280 800 e238ce1a,view-p 780 1688 5cc8127e",
-    "sepqc": "res-d 491 239 58385532,view-d 1280 800 9f200512,view-p 780 1688 67438f8a",
-    "seprate": "view-d 1280 800 eeea4137,view-p 780 1688 ac37ed8a",
+    "sepqc": "res-d 491 239 58385532,view-d 1280 800 d820f509,view-p 780 1688 88fa2d9c",
+    "seprate": "view-d 1280 800 0ef1d89e,view-p 780 1688 d6524cfd",
     "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 351b540a",
     "start": "first-d 491 395 eaced952,header-d 982 92 f3a218cf,screen-d 1280 800 be0d1689",
     "tank": "view-d 1280 800 700a3803,view-p 780 1688 5f9d6598",
-    "turbmeter": "res-d 449 298 169bbd66,view-d 1280 800 537337b8,view-p 780 1688 e5a2640d",
+    "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 cf5b3e96,view-p 780 1688 0b01ce79",
     "units": "view-d 1280 800 62bc1859,view-p 780 1688 04f86a65",
     "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 0dc0785d",
     "vessel": "view-d 1280 800 4d6a7d0f,view-p 780 1688 6968077f",
@@ -8152,7 +8153,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8247516;   // total size of the image files (the offline download label)
+  M.bytes = 8263630;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -8217,7 +8218,7 @@ var DEF = 'The default inputs', RES = 'Results for the default inputs';
 var BTN = '#pgBody .btn-primary', CALC = { click: BTN };
 function W(r) { return [CALC, { waitFor: '#' + r + ' .rbox' }]; }
 return { guides: {
-aga3: Gd('aga3', 'e1042f88', {
+aga3: Gd('aga3', '5735b4ad', {
 notDocumented: [B('a_ps_go', 6)],
 purpose: 'Gas rate through an orifice meter from the differential, static pressure and temperature (AGA Report No. 3).',
 what: ['Cd, Y1 and Z, then the rate at your base conditions. To choose a plate, use [[orifice]].'],
@@ -8241,11 +8242,11 @@ related: ['orifice', 'gaspvt', 'sepqc'],
 shots: [Sv('AGA-3 page, default inputs', ['#a_pD~1', '#a_dP~2']),
 Sr('Flow Results and Intermediate Values', ['#a_res .rbox:nth-child(1)~3'], { target: '#a_res', setup: W('a_res') })]
 }),
-orifice: Gd('orifice', '778aed14', {
+orifice: Gd('orifice', '3e80952f', {
 notDocumented: [B('op_calc', 5)],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
-what: ['The page runs the [[aga3]] calculation backwards. It finds the exact bore for your design differential, then the nearest 0.125" plate that stays inside your low and high limits.'],
-when: ['Before a test: choose the plate for the expected gas rate.', 'During a test: the differential nears the top or bottom of the range.'],
+what: ['It runs [[aga3]] backwards: the exact bore for your design differential, then the nearest 0.125" plate inside your low and high limits.'],
+when: ['Before a test: choose the plate for the expected gas rate.', 'During a test: the differential nears either end of the range.'],
 steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the meter run, line and gas data.',
 'Enter the **Transmitter range, 0 to** of your DP cell.', 'Set the window: **Low limit**, **High limit** and **Design differential**.',
 'Select **Select Plate**. The page also updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
@@ -8275,7 +8276,7 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', '1fb5df3c', {
+choke: Gd('choke', '986fbef0', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: the API 14B equation on both beans. Multiphase: Gilbert through the equivalent bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
@@ -8298,7 +8299,7 @@ Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-chil
 }),
 chokeflow: Gd('chokeflow', 'a47f381f', {
 purpose: 'Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.',
-what: ['Gas: coefficient × absolute [[glossary#fwhp|WHP]] ÷ √(gravity × absolute temperature), for critical flow of dry gas.'],
+what: ['Gas: coefficient × [[glossary#fwhp|WHP]] ÷ √(gravity × temperature), all absolute; critical flow of dry gas.'],
 when: ['A first rate estimate.', 'Cross-checking a meter.'],
 steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, **Wellhead Pressure**, **Wellhead Temp** and **Gas Gravity**.',
 'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.',
@@ -8316,7 +8317,7 @@ shots: [Sv('Choke Flow Rates page', ['#cf_cs~1', '#pgBody button[onclick^="calcC
 chokecnv: Gd('chokecnv', '5fd92255', {
 units: 'none',
 purpose: 'Converts a choke size between 64ths of an inch, decimal inches and millimetres.',
-what: ['Type in one box; the others fill in. Not affected by the Metric setting.'],
+what: ['Type in one box; the others fill in. Metric has no effect.'],
 when: ['A [[glossary#bean|bean]] stamped in mm.', 'A page asks for 64ths.'],
 steps: [H('Choke Conversions'), 'Type the size in **Size**, **Decimal Inches** or **Millimeters** ①.',
 'Read the other boxes. Clearing one clears all three.', 'The **Common Sizes** table lists the usual beans ②.'],
@@ -8373,18 +8374,18 @@ noRefs: 'The definitions on the page. For a formal meter factor, use [[proving]]
 related: ['proving', 'turbmeter'],
 shots: [Sv('MCF and Shrinkage page', ['#ms_ti~1', '#ms_ss~2', BTN + '~3'])]
 }),
-turbmeter: Gd('turbmeter', 'efaf81c9', {
-purpose: 'Sizes a liquid turbine meter and checks viscosity, Reynolds number and cavitation margin.',
+turbmeter: Gd('turbmeter', '20199398', {
+purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
 when: ['Choosing a liquid meter.', 'Low rates read badly.'],
 steps: [M('Turbine Meter'), 'Choose the **Liquid Type** ①; enter gravity, temperature and viscosity.',
-'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the cavitation margin ③.', shot: 'res' }],
-inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_t~~40~In °C here.', 'Viscosity~tm_mu~u~5~Above {{30|viscosity}}: not suitable.',
-'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~P~~Blank: a default per liquid.'],
-outputs: ['Re @ Qmin~LOW below 10,000.', 'Cavitation Margin~LOW below {{3|pressure}}.'],
+'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the back pressure ③.', shot: 'res' }],
+inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_tf~t~104', 'Viscosity~tm_mu~u~5~Above {{30|viscosity}}: not suitable.',
+'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~P~~Blank: a default per liquid.', 'Meter Pressure Drop at Qmax~tm_dp~P~~Blank: {{5|pressure}}.'],
+outputs: ['Re @ Qmin~LOW below 10,000.', 'Back Pressure Margin~LOW below the MPMS 5.3 minimum.'],
 example: { title: DEF, setup: ['Crude, {{500|liquidRate}} to {{8000|liquidRate}} at {{500|pressureG}}.'], result: ['3-inch meter; Re 2,511 LOW; margin {{514.4|pressure|1}} OK.'],
 check: { kind: 'page', calc: 'calcTurbMeter', set: {}, expectText: ['Selected Meter: 3"', 'Re @ Qmin2,511 LOW', 'Cavitation Margin514.4 psi OK'] } },
-pitfalls: ['Separator crude is at its bubble point: enter the separator pressure (absolute) as vapour pressure.'],
+pitfalls: ['Separator crude is at its bubble point: its vapour pressure = separator pressure, abs.'],
 refs: [{ std: 'API MPMS Ch. 5.3', note: 'turbine meters' }],
 related: ['proving', 'mcfshr'],
 shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
@@ -8418,16 +8419,16 @@ related: ['oilgas', 'mcfshr'],
 shots: [Sv('Meter Proving page', ['#pv_grp~1', '#pv_api~2']),
 Sr('Net Standard Volume ticket', ['#pv_res .rbox:nth-child(3) > div:last-child~3'], { target: '#pv_res .rbox:nth-child(3)' })]
 }),
-sepqc: Gd('sepqc', '1b3a3c07', {
+sepqc: Gd('sepqc', '701f4863', {
 notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, B('sq_calc', 6)],
 purpose: 'Corrects the gas rate and [[glossary#gor|GOR]] for the laboratory and checks the sample bottles (API RP 44).',
 what: ['Laboratory gravity and Z, shrinkage, GOR on both bases, then each bottle and the duplicates.'],
 when: ['Before samples go to the laboratory.', 'Laboratory gravity differs from the meter.'],
 steps: [M('Sampling & GOR QC'), 'In **Separator and Rates**, enter the **Separator pressure** ①, conditions, rates and **Oil rate basis**.',
-'In **Gas Gravity and Z**, enter the meter and laboratory gravities.', 'Choose the **Shrinkage source** and tolerances.', 'In **Sample Bottles**, enter one row per bottle.',
+'In **Gas Gravity and Z**, set the meter type and gravities.', 'Choose the **Shrinkage source** and tolerances.', 'In **Sample Bottles**, enter one row per bottle.',
 { t: 'Read the recombination GOR ②, then the bottle checks.', shot: 'res' }],
 inputs: ['Separator pressure~sq_psep~p~500', 'Separator temperature~sq_tsep~t~100', 'Stock-tank oil gravity~sq_api~a~40', 'Field gas rate~sq_qg~q~5000',
-'Oil rate~sq_qo~Q~2000', 'Oil rate basis~sq_basis~~Separator conditions (metered)', 'Field gas gravity used by the meter~sq_sgf~s~0.70',
+'Oil rate~sq_qo~Q~2000', 'Oil rate basis~sq_basis~~Separator conditions (metered)', 'Gas meter type~sq_mtype', 'Field gas gravity used by the meter~sq_sgf~s~0.70',
 'Laboratory gas gravity~sq_sgl~s~~Blank: mean of gas bottles.', 'Laboratory CO2~sq_co2~%~2', 'Laboratory H2S~sq_h2s~%~0', 'Laboratory N2~sq_n2~%~0.5',
 'Field Z-factor~sq_zf~~~Blank: calculated.', 'Laboratory Z-factor~sq_zl', 'Shrinkage source~sq_shrm~~Standing Bo at separator conditions',
 'Shrinkage factor, typed~sq_shr~~0.90', 'Opening-pressure tolerance~sq_tolo~%~5', 'Saturation-pressure tolerance~sq_tols~%~5', 'Duplicate-agreement tolerance~sq_told~%~2'],
@@ -8601,19 +8602,19 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', '31e7e713', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', 'a9af7a52', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
-what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z is taken as 0.9.'],
+what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
 steps: [H('Separator Rating'), 'Enter **Separator Details** ① and **Fluid Data**.', 'Set the **Foaming Tendency**: it sets K and the target.', CALC + 'PASS or FAIL, then any red row.'],
 inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'),
 I('Operating Pressure', 'sr_p', '{{500|pressureG}}'), I('Temperature', 'sr_t', '{{100|temperature}}'), I('Oil Rate', 'sr_qo', '{{3000|liquidRate}}'),
-I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
+I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('Z-factor', 'sr_z'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
 outputs: [O('Actual Gas Velocity', 'EXCEEDS LIMIT: larger ID or less gas.'), O('Retention Time', 'Short: a longer vessel or less liquid.')],
 example: { title: 'Defaults, then a longer vessel', setup: ['{{36|lengthSmall}} × {{10|length}}, {{500|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then {{15|length}}.'],
 result: ['Gas OK, but retention short of 3 minutes: FAIL.', 'At {{15|length}}: 3.11 minutes, PASS.'],
 check: P('calcSepRate', { sr_len: '15' }, { expectText: ['Separator Rating — PASS', '3.11 min'] }) },
-tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For Z from the gas gravity and the outlets, use [[sephand]].'],
+tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For the outlets, use [[sephand]].'],
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
@@ -8850,7 +8851,7 @@ var prism = {
 };
 
 var oilgas = {
-  route: 'oilgas', reviewed: V, reviewedSrc: '0314454b', units: 'dual',
+  route: 'oilgas', reviewed: V, reviewedSrc: 'b66e4988', units: 'dual',
   keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage'],
   purpose: 'Corrected oil rate from two meter readings, orifice gas rate, [[glossary#gor|GOR]] and CGR.',
   what: ['Oil: meter difference × meter factor × shrinkage × (1 − [[glossary#bsw|BS&W]]) × VCF. Gas: the [[aga3]] engine, flange taps.'],
@@ -41532,6 +41533,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //         q_corr = q_field · √(SG_field / SG_lab) · (Fpv,lab / Fpv,field),
 //         Fpv = 1/√Z at the meter (separator) conditions  — AGA-3 /
 //         API MPMS 14.3 flow equation, q ∝ Fgr·Fpv with Fgr = 1/√G;
+//       4.6.2 (audit metering-12): that form holds for a DIFFERENTIAL meter only. A linear
+//       volumetric meter (turbine, ultrasonic) measures actual volume, so the standard volume
+//       ∝ 1/Z and q_corr = q_field·Z_field/Z_lab (no gravity term); a mass meter (Coriolis)
+//       divides mass by the standard density ∝ SG, so q_corr = q_field·SG_field/SG_lab (no Z);
+//       input meter 'dp' (default) | 'linear' | 'mass';
 //     • the recombination GOR for the laboratory (scf of separator gas per
 //       barrel of separator liquid at separator conditions);
 //     • sample validity checks per bottle: opening pressure vs separator
@@ -41636,6 +41642,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var co2 = _blank(i.co2) ? 0 : Number(i.co2), h2s = _blank(i.h2s) ? 0 : Number(i.h2s), n2 = _blank(i.n2) ? 0 : Number(i.n2);
         var zF = n(i.zField), zL = n(i.zLab), qg = n(i.qGas), qo = n(i.qOil);
         var basis = i.oilBasis === 'st' ? 'st' : 'sep';
+        var meter = i.meter === 'linear' || i.meter === 'mass' ? i.meter : 'dp';
         var shrM = i.shrMethod === 'user' ? 'user' : 'standing', shrU = n(i.shrUser);
         var tolOpen = _blank(i.tolOpen) ? 5 : Number(i.tolOpen), tolSat = _blank(i.tolSat) ? 5 : Number(i.tolSat), tolDup = _blank(i.tolDup) ? 2 : Number(i.tolDup);
         var bottlesIn = Array.isArray(i.bottles) ? i.bottles : [];
@@ -41691,8 +41698,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var S = shrM === 'user' ? shrU : st.S, Bsep = 1 / S;
 
         // Gas-rate correction (AGA-3: q ∝ Fgr·Fpv; Fgr = 1/√G, Fpv = 1/√Z).
-        var fgrRatio = Math.sqrt(sgF / sgL);
-        var fpvF = 1 / Math.sqrt(zF), fpvL = 1 / Math.sqrt(zL), fpvRatio = fpvL / fpvF;
+        // Linear meter: Z ratio only; mass meter: gravity ratio only (header).
+        var fgrRatio = meter === 'dp' ? Math.sqrt(sgF / sgL) : meter === 'mass' ? sgF / sgL : 1;
+        var fpvF = 1 / Math.sqrt(zF), fpvL = 1 / Math.sqrt(zL);
+        var fpvRatio = meter === 'dp' ? fpvL / fpvF : meter === 'linear' ? zF / zL : 1;
         var corr = fgrRatio * fpvRatio, qgc = qg * corr;
 
         // Oil rates on both bases.
@@ -41761,7 +41770,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var fails = checks.filter(function (c) { return c.level === 'bad'; }).length;
         var warns = checks.filter(function (c) { return c.level === 'warn'; }).length;
         return {
-            ok: true, psep: psep, psepA: psepA, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
+            ok: true, meter: meter, psep: psep, psepA: psepA, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
             co2: co2, h2s: h2s, n2: n2, zField: zF, zLab: zL, zFieldSrc: zFsrc, zLabSrc: zLsrc,
             fpvField: fpvF, fpvLab: fpvL, fgrRatio: fgrRatio, fpvRatio: fpvRatio, corr: corr, gasCorrPct: gasCorrPct,
             qGas: qg, qGasCorr: qgc, qOil: qo, oilBasis: basis, qOilSep: qoSep, qOilST: qoST,
@@ -41837,8 +41846,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _row('Laboratory gas gravity', _fmt(r.sgLab, 4) + (r.sgLabSrc === 'bottles' ? ' (mean of gas bottles)' : '')) +
             _row('Z, field gravity', _fmt(r.zField, 4) + ' (' + (r.zFieldSrc === 'input' ? 'typed' : r.zFieldSrc) + ')') +
             _row('Z, laboratory gas', _fmt(r.zLab, 4) + ' (' + (r.zLabSrc === 'input' ? 'typed' : r.zLabSrc) + ')') +
-            _row('Gravity factor ratio √(SG field / SG lab)', _fmt(r.fgrRatio, 5)) +
-            _row('Supercompressibility ratio Fpv,lab / Fpv,field', _fmt(r.fpvRatio, 5)) +
+            _row(r.meter === 'dp' ? 'Gravity factor ratio √(SG field / SG lab)' : r.meter === 'mass' ? 'Gravity ratio SG field / SG lab' : 'Gravity factor (linear meter: none)', _fmt(r.fgrRatio, 5)) +
+            _row(r.meter === 'dp' ? 'Supercompressibility ratio Fpv,lab / Fpv,field' : r.meter === 'linear' ? 'Z ratio Z field / Z lab' : 'Z factor (mass meter: none)', _fmt(r.fpvRatio, 5)) +
             _row('Combined correction', _fmt(r.corr, 5) + ' (' + (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %)') +
             _row('Field gas rate', Q(r.qGas)) +
             _row('Corrected gas rate', Q(r.qGasCorr)) +
@@ -41884,8 +41893,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             (r.fails ? _bad(r.fails + ' check(s) failed: resample or reject the flagged bottles before recombination.') :
                 r.warns ? _warn('No check failed; review the ' + r.warns + ' warning(s).') : _ok('All sample checks passed.')) +
             '</div>';
-        h += '<div><b>Notes</b> API RP 44 practice. Gas rate: AGA-3 / API MPMS 14.3 flow is proportional to Fgr·Fpv, so ' +
-            'q_corr = q_field·√(SG_field/SG_lab)·(Fpv,lab/Fpv,field) with Fpv = 1/√Z at separator conditions; the field Z uses ' +
+        h += '<div><b>Notes</b> API RP 44 practice. Gas rate, differential meter: AGA-3 / API MPMS 14.3 flow is proportional to Fgr·Fpv, so ' +
+            'q_corr = q_field·√(SG_field/SG_lab)·(Fpv,lab/Fpv,field) with Fpv = 1/√Z at separator conditions. Linear meter (actual volume ' +
+            'converted to standard with Z): q_corr = q_field·Z_field/Z_lab. Mass meter: q_corr = q_field·SG_field/SG_lab. The field Z uses ' +
             'the field gravity with no impurities, the laboratory Z the laboratory gravity and composition. The correction ' +
             'does not depend on the base conditions. Shrinkage S = 1/Bo of the separator oil (Standing 1947) unless typed ' +
             '(use the laboratory separator test when available). GOR per STB = GOR per separator bbl / S. The total GOR ' +
@@ -41904,7 +41914,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return {
             psep: _num('sq_psep'), tsep: _num('sq_tsep'), api: _num('sq_api'), sgField: _num('sq_sgf'), sgLab: _num('sq_sgl'),
             co2: _num('sq_co2'), h2s: _num('sq_h2s'), n2: _num('sq_n2'), zField: _num('sq_zf'), zLab: _num('sq_zl'),
-            qGas: _num('sq_qg'), qOil: _num('sq_qo'), oilBasis: _str('sq_basis'), shrMethod: _str('sq_shrm'), shrUser: _num('sq_shr'),
+            qGas: _num('sq_qg'), qOil: _num('sq_qo'), oilBasis: _str('sq_basis'), meter: _str('sq_mtype'), shrMethod: _str('sq_shrm'), shrUser: _num('sq_shr'),
             tolOpen: _num('sq_tolo'), tolSat: _num('sq_tols'), tolDup: _num('sq_told'), bottles: bottles
         };
     }
@@ -41951,6 +41961,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _selHtml('sq_basis', [['sep', 'Separator conditions (metered)'], ['st', 'Stock tank']], 'sep') + '</div>' +
             '</div></div>';
         h += '<div class="card"><div class="card-title">Gas Gravity and Z</div><div class="fg">' +
+            '<div class="fg-item"><label for="sq_mtype">Gas meter type</label>' +
+            _selHtml('sq_mtype', [['dp', 'Differential (orifice, cone)'], ['linear', 'Linear (turbine, ultrasonic)'], ['mass', 'Mass (Coriolis)']], 'dp') + '</div>' +
             _fg('sq_sgf', 'Field gas gravity used by the meter (air = 1)', '0.70') +
             _fg('sq_sgl', 'Laboratory gas gravity (blank = mean of gas bottles)', '', ' placeholder="blank = bottles"') +
             _fg('sq_co2', 'Laboratory CO2 (mol %)', '2') +

@@ -375,10 +375,10 @@
 <article class="help-guide" data-help-route="orifice"><h3 class="help-h" id="help-orifice-top" tabindex="-1"><span class="bk-n">3.2</span> Orifice Plate Selection</h3>
 <p class="help-purpose">Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.</p>
 <section class="help-sec" id="help-orifice-what"><h4>What it does</h4>
-<p>The page runs the AGA-3 Gas Metering (see <a class="bk-x" href="#help-aga3-top">Chapter 3.1</a>) calculation backwards. It finds the exact bore for your design differential, then the nearest 0.125&quot; plate that stays inside your low and high limits.</p>
+<p>It runs AGA-3 Gas Metering (see <a class="bk-x" href="#help-aga3-top">Chapter 3.1</a>) backwards: the exact bore for your design differential, then the nearest 0.125&quot; plate inside your low and high limits.</p>
 </section>
 <section class="help-sec" id="help-orifice-when"><h4>When to use it</h4>
-<ul><li>Before a test: choose the plate for the expected gas rate.</li><li>During a test: the differential nears the top or bottom of the range.</li></ul>
+<ul><li>Before a test: choose the plate for the expected gas rate.</li><li>During a test: the differential nears either end of the range.</li></ul>
 </section>
 <section class="help-sec" id="help-orifice-steps"><h4>Step by step</h4>
 <ol class="help-steps"><li>Select <b>Orifice Plate Selection</b> in <b>Metering &amp; Chokes</b>.<figure class="help-fig" data-help-shot="orifice/view"><picture><source media="(max-width: 600px)" srcset="img/orifice/view-p.webp?v=b4535154" width="780" height="1688"><img class="help-img" src="img/orifice/view-d.webp?v=a6c93990" width="1280" height="800" alt="Orifice Plate Selection, default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
@@ -424,7 +424,7 @@
 </section>
 <section class="help-sec" id="help-choke-steps"><h4>Step by step</h4>
 <ol class="help-steps"><li>Select <b>Chokes</b> in <b>Metering &amp; Chokes</b>, then <b>Dual Choke</b>.<figure class="help-fig" data-help-shot="choke/view"><picture><source media="(max-width: 600px)" srcset="img/choke/view-p.webp?v=36b2ed60" width="780" height="1688"><img class="help-img" src="img/choke/view-d.webp?v=49632a14" width="1280" height="800" alt="Dual Choke page, default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Enter the <b>Upstream Pressure</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>Downstream Pressure</b> <span class="help-co" aria-label="call-out 2">2</span>.</li><li>Choose the <b>Fluid Type</b>.</li><li>Enter each choke size in 64ths and its Cd.</li><li>For multiphase, also enter the oil gravity, GOR (see <a class="bk-x" href="#help-glossary-gor">Appendix B</a>) and <b>Water Cut</b>.</li><li>Select <b>Calculate</b>. Read P2 <span class="help-co" aria-label="call-out 3">3</span>, the drop on each choke and the critical checks.<figure class="help-fig" data-help-shot="choke/res"><picture><img class="help-img" src="img/choke/res-d.webp?v=d323b373" width="982" height="376" alt="Choke Results and Flow Estimate"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
+</li><li>Enter the <b>Upstream Pressure</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>Downstream Pressure</b> <span class="help-co" aria-label="call-out 2">2</span>.</li><li>Choose the <b>Fluid Type</b>.</li><li>Enter each choke size in 64ths and its Cd.</li><li>For multiphase, also enter the oil gravity, GOR (see <a class="bk-x" href="#help-glossary-gor">Appendix B</a>) and <b>Water Cut</b>.</li><li>Select <b>Calculate</b>. Read P2 <span class="help-co" aria-label="call-out 3">3</span>, the drop on each choke and the critical checks.<figure class="help-fig" data-help-shot="choke/res"><picture><img class="help-img" src="img/choke/res-d.webp?v=a941936a" width="982" height="407" alt="Choke Results and Flow Estimate"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
 </li></ol>
 </section>
 <section class="help-sec" id="help-choke-inputs"><h4>Inputs</h4>
@@ -455,7 +455,7 @@
 <article class="help-guide" data-help-route="chokeflow"><h3 class="help-h" id="help-chokeflow-top" tabindex="-1"><span class="bk-n">3.4</span> Choke Flow Rates</h3>
 <p class="help-purpose">Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.</p>
 <section class="help-sec" id="help-chokeflow-what"><h4>What it does</h4>
-<p>Gas: coefficient × absolute WHP (see <a class="bk-x" href="#help-glossary-fwhp">Appendix B</a>) ÷ √(gravity × absolute temperature), for critical flow of dry gas.</p>
+<p>Gas: coefficient × WHP (see <a class="bk-x" href="#help-glossary-fwhp">Appendix B</a>) ÷ √(gravity × temperature), all absolute; critical flow of dry gas.</p>
 </section>
 <section class="help-sec" id="help-chokeflow-when"><h4>When to use it</h4>
 <ul><li>A first rate estimate.</li><li>Cross-checking a meter.</li></ul>
@@ -492,7 +492,7 @@
 <article class="help-guide" data-help-route="chokecnv"><h3 class="help-h" id="help-chokecnv-top" tabindex="-1"><span class="bk-n">3.5</span> Choke Conversions</h3>
 <p class="help-purpose">Converts a choke size between 64ths of an inch, decimal inches and millimetres.</p>
 <section class="help-sec" id="help-chokecnv-what"><h4>What it does</h4>
-<p>Type in one box; the others fill in. Not affected by the Metric setting.</p>
+<p>Type in one box; the others fill in. Metric has no effect.</p>
 </section>
 <section class="help-sec" id="help-chokecnv-when"><h4>When to use it</h4>
 <ul><li>A bean (see <a class="bk-x" href="#help-glossary-bean">Appendix B</a>) stamped in mm.</li><li>A page asks for 64ths.</li></ul>
@@ -602,7 +602,7 @@
 <p class="help-rev">Reviewed for v3.3.2</p>
 </article>
 <article class="help-guide" data-help-route="turbmeter"><h3 class="help-h" id="help-turbmeter-top" tabindex="-1"><span class="bk-n">3.8</span> Turbine Meter</h3>
-<p class="help-purpose">Sizes a liquid turbine meter and checks viscosity, Reynolds number and cavitation margin.</p>
+<p class="help-purpose">Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).</p>
 <section class="help-sec" id="help-turbmeter-what"><h4>What it does</h4>
 <p>The smallest meter that covers Qmax; a note when Qmin is below its range.</p>
 </section>
@@ -610,15 +610,15 @@
 <ul><li>Choosing a liquid meter.</li><li>Low rates read badly.</li></ul>
 </section>
 <section class="help-sec" id="help-turbmeter-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Turbine Meter</b> in <b>Metering &amp; Chokes</b>.<figure class="help-fig" data-help-shot="turbmeter/view"><picture><source media="(max-width: 600px)" srcset="img/turbmeter/view-p.webp?v=e5a2640d" width="780" height="1688"><img class="help-img" src="img/turbmeter/view-d.webp?v=537337b8" width="1280" height="800" alt="Turbine Meter page, default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Choose the <b>Liquid Type</b> <span class="help-co" aria-label="call-out 1">1</span>; enter gravity, temperature and viscosity.</li><li>Enter <b>Qmin</b> <span class="help-co" aria-label="call-out 2">2</span>, <b>Qmax</b> and the <b>Operating Pressure</b>.</li><li>For live crude, enter the <b>True Vapour Pressure, abs</b>.</li><li>Select <b>Calculate</b>. Read Re and the cavitation margin <span class="help-co" aria-label="call-out 3">3</span>.<figure class="help-fig" data-help-shot="turbmeter/res"><picture><img class="help-img" src="img/turbmeter/res-d.webp?v=169bbd66" width="449" height="298" alt="Selected meter box"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
+<ol class="help-steps"><li>Select <b>Turbine Meter</b> in <b>Metering &amp; Chokes</b>.<figure class="help-fig" data-help-shot="turbmeter/view"><picture><source media="(max-width: 600px)" srcset="img/turbmeter/view-p.webp?v=0b01ce79" width="780" height="1688"><img class="help-img" src="img/turbmeter/view-d.webp?v=cf5b3e96" width="1280" height="800" alt="Turbine Meter page, default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
+</li><li>Choose the <b>Liquid Type</b> <span class="help-co" aria-label="call-out 1">1</span>; enter gravity, temperature and viscosity.</li><li>Enter <b>Qmin</b> <span class="help-co" aria-label="call-out 2">2</span>, <b>Qmax</b> and the <b>Operating Pressure</b>.</li><li>For live crude, enter the <b>True Vapour Pressure, abs</b>.</li><li>Select <b>Calculate</b>. Read Re and the back pressure <span class="help-co" aria-label="call-out 3">3</span>.<figure class="help-fig" data-help-shot="turbmeter/res"><picture><img class="help-img" src="img/turbmeter/res-d.webp?v=0568342c" width="449" height="391" alt="Selected meter box"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
 </li></ol>
 </section>
 <section class="help-sec" id="help-turbmeter-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Liquid Type</td><td>Crude Oil</td><td></td></tr><tr><td>API Gravity</td><td>35 °API</td><td></td></tr><tr><td>Temperature</td><td>40</td><td>In °C here.</td></tr><tr><td>Viscosity</td><td>5 cp (5 mPa·s)</td><td>Above 30 cp (30 mPa·s): not suitable.</td></tr><tr><td>Qmin</td><td>500 BPD (79.5 m³/d)</td><td></td></tr><tr><td>Qmax</td><td>8000 BPD (1272 m³/d)</td><td></td></tr><tr><td>Operating Pressure</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>True Vapour Pressure, abs</td><td></td><td>Blank: a default per liquid.</td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Liquid Type</td><td>Crude Oil</td><td></td></tr><tr><td>API Gravity</td><td>35 °API</td><td></td></tr><tr><td>Temperature</td><td>104 °F (40 °C)</td><td></td></tr><tr><td>Viscosity</td><td>5 cp (5 mPa·s)</td><td>Above 30 cp (30 mPa·s): not suitable.</td></tr><tr><td>Qmin</td><td>500 BPD (79.5 m³/d)</td><td></td></tr><tr><td>Qmax</td><td>8000 BPD (1272 m³/d)</td><td></td></tr><tr><td>Operating Pressure</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>True Vapour Pressure, abs</td><td></td><td>Blank: a default per liquid.</td></tr><tr><td>Meter Pressure Drop at Qmax</td><td></td><td>Blank: 5 psi (34.5 kPa).</td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-turbmeter-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Re @ Qmin</td><td>LOW below 10,000.</td></tr><tr><td>Cavitation Margin</td><td>LOW below 3 psi (20.7 kPa).</td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Re @ Qmin</td><td>LOW below 10,000.</td></tr><tr><td>Back Pressure Margin</td><td>LOW below the MPMS 5.3 minimum.</td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-turbmeter-example"><h4>Worked example</h4>
 <p><b>The default inputs</b></p>
@@ -629,7 +629,7 @@
 </section>
 <section class="help-sec" id="help-turbmeter-tips"><h4>Tips and pitfalls</h4>
 <p><b>Pitfalls</b></p>
-<ul><li>Separator crude is at its bubble point: enter the separator pressure (absolute) as vapour pressure.</li></ul>
+<ul><li>Separator crude is at its bubble point: its vapour pressure = separator pressure, abs.</li></ul>
 </section>
 <section class="help-sec" id="help-turbmeter-refs"><h4>Standards and references</h4>
 <ul><li>API MPMS Ch. 5.3 — turbine meters</li></ul>
@@ -687,12 +687,12 @@
 <ul><li>Before samples go to the laboratory.</li><li>Laboratory gravity differs from the meter.</li></ul>
 </section>
 <section class="help-sec" id="help-sepqc-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Sampling &amp; GOR QC</b> in <b>Metering &amp; Chokes</b>.<figure class="help-fig" data-help-shot="sepqc/view"><picture><source media="(max-width: 600px)" srcset="img/sepqc/view-p.webp?v=67438f8a" width="780" height="1688"><img class="help-img" src="img/sepqc/view-d.webp?v=9f200512" width="1280" height="800" alt="Sampling and GOR QC page"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>In <b>Separator and Rates</b>, enter the <b>Separator pressure</b> <span class="help-co" aria-label="call-out 1">1</span>, conditions, rates and <b>Oil rate basis</b>.</li><li>In <b>Gas Gravity and Z</b>, enter the meter and laboratory gravities.</li><li>Choose the <b>Shrinkage source</b> and tolerances.</li><li>In <b>Sample Bottles</b>, enter one row per bottle.</li><li>Read the recombination GOR <span class="help-co" aria-label="call-out 2">2</span>, then the bottle checks.<figure class="help-fig" data-help-shot="sepqc/res"><picture><img class="help-img" src="img/sepqc/res-d.webp?v=58385532" width="491" height="239" alt="Recombination GOR box"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
+<ol class="help-steps"><li>Select <b>Sampling &amp; GOR QC</b> in <b>Metering &amp; Chokes</b>.<figure class="help-fig" data-help-shot="sepqc/view"><picture><source media="(max-width: 600px)" srcset="img/sepqc/view-p.webp?v=88fa2d9c" width="780" height="1688"><img class="help-img" src="img/sepqc/view-d.webp?v=d820f509" width="1280" height="800" alt="Sampling and GOR QC page"></picture><figcaption>The page as it opens</figcaption></figure>
+</li><li>In <b>Separator and Rates</b>, enter the <b>Separator pressure</b> <span class="help-co" aria-label="call-out 1">1</span>, conditions, rates and <b>Oil rate basis</b>.</li><li>In <b>Gas Gravity and Z</b>, set the meter type and gravities.</li><li>Choose the <b>Shrinkage source</b> and tolerances.</li><li>In <b>Sample Bottles</b>, enter one row per bottle.</li><li>Read the recombination GOR <span class="help-co" aria-label="call-out 2">2</span>, then the bottle checks.<figure class="help-fig" data-help-shot="sepqc/res"><picture><img class="help-img" src="img/sepqc/res-d.webp?v=58385532" width="491" height="239" alt="Recombination GOR box"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
 </li></ol>
 </section>
 <section class="help-sec" id="help-sepqc-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Separator pressure</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>Separator temperature</td><td>100 °F (37.8 °C)</td><td></td></tr><tr><td>Stock-tank oil gravity</td><td>40 °API</td><td></td></tr><tr><td>Field gas rate</td><td>5000 MSCFD (141584 m³/d)</td><td></td></tr><tr><td>Oil rate</td><td>2000 BPD (318 m³/d)</td><td></td></tr><tr><td>Oil rate basis</td><td>Separator conditions (metered)</td><td></td></tr><tr><td>Field gas gravity used by the meter</td><td>0.7</td><td></td></tr><tr><td>Laboratory gas gravity</td><td></td><td>Blank: mean of gas bottles.</td></tr><tr><td>Laboratory CO2</td><td>2 %</td><td></td></tr><tr><td>Laboratory H2S</td><td>0 %</td><td></td></tr><tr><td>Laboratory N2</td><td>0.5 %</td><td></td></tr><tr><td>Field Z-factor</td><td></td><td>Blank: calculated.</td></tr><tr><td>Laboratory Z-factor</td><td></td><td></td></tr><tr><td>Shrinkage source</td><td>Standing Bo at separator conditions</td><td></td></tr><tr><td>Shrinkage factor, typed</td><td>0.90</td><td></td></tr><tr><td>Opening-pressure tolerance</td><td>5 %</td><td></td></tr><tr><td>Saturation-pressure tolerance</td><td>5 %</td><td></td></tr><tr><td>Duplicate-agreement tolerance</td><td>2 %</td><td></td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Separator pressure</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>Separator temperature</td><td>100 °F (37.8 °C)</td><td></td></tr><tr><td>Stock-tank oil gravity</td><td>40 °API</td><td></td></tr><tr><td>Field gas rate</td><td>5000 MSCFD (141584 m³/d)</td><td></td></tr><tr><td>Oil rate</td><td>2000 BPD (318 m³/d)</td><td></td></tr><tr><td>Oil rate basis</td><td>Separator conditions (metered)</td><td></td></tr><tr><td>Gas meter type</td><td></td><td></td></tr><tr><td>Field gas gravity used by the meter</td><td>0.7</td><td></td></tr><tr><td>Laboratory gas gravity</td><td></td><td>Blank: mean of gas bottles.</td></tr><tr><td>Laboratory CO2</td><td>2 %</td><td></td></tr><tr><td>Laboratory H2S</td><td>0 %</td><td></td></tr><tr><td>Laboratory N2</td><td>0.5 %</td><td></td></tr><tr><td>Field Z-factor</td><td></td><td>Blank: calculated.</td></tr><tr><td>Laboratory Z-factor</td><td></td><td></td></tr><tr><td>Shrinkage source</td><td>Standing Bo at separator conditions</td><td></td></tr><tr><td>Shrinkage factor, typed</td><td>0.90</td><td></td></tr><tr><td>Opening-pressure tolerance</td><td>5 %</td><td></td></tr><tr><td>Saturation-pressure tolerance</td><td>5 %</td><td></td></tr><tr><td>Duplicate-agreement tolerance</td><td>2 %</td><td></td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-sepqc-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Shrinkage and GOR</td><td>GOR on both bases.</td></tr><tr><td>Sample Validity</td><td>A ✓ ⚠ ✗ per bottle.</td></tr></tbody></table>
@@ -2122,17 +2122,17 @@
 <article class="help-guide" data-help-route="seprate"><h3 class="help-h" id="help-seprate-top" tabindex="-1"><span class="bk-n">8.2</span> Separator Rating</h3>
 <p class="help-purpose">Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.</p>
 <section class="help-sec" id="help-seprate-what"><h4>What it does</h4>
-<p>K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the BS&amp;W (see <a class="bk-x" href="#help-glossary-bsw">Appendix B</a>). The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z is taken as 0.9.</p>
+<p>K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the BS&amp;W (see <a class="bk-x" href="#help-glossary-bsw">Appendix B</a>). The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z: Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>), or typed.</p>
 </section>
 <section class="help-sec" id="help-seprate-when"><h4>When to use it</h4>
 <ul><li>Before a test, at the expected gas and oil rates.</li><li>When the rates rise or the fluid foams.</li></ul>
 </section>
 <section class="help-sec" id="help-seprate-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Separators</b> in <b>Separation &amp; Process</b>, then <b>Separator Rating</b>.<figure class="help-fig" data-help-shot="seprate/view"><picture><source media="(max-width: 600px)" srcset="img/seprate/view-p.webp?v=ac37ed8a" width="780" height="1688"><img class="help-img" src="img/seprate/view-d.webp?v=eeea4137" width="1280" height="800" alt="Separator Rating page with the default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
+<ol class="help-steps"><li>Select <b>Separators</b> in <b>Separation &amp; Process</b>, then <b>Separator Rating</b>.<figure class="help-fig" data-help-shot="seprate/view"><picture><source media="(max-width: 600px)" srcset="img/seprate/view-p.webp?v=d6524cfd" width="780" height="1688"><img class="help-img" src="img/seprate/view-d.webp?v=0ef1d89e" width="1280" height="800" alt="Separator Rating page with the default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
 </li><li>Enter <b>Separator Details</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>Fluid Data</b>.</li><li>Set the <b>Foaming Tendency</b>: it sets K and the target.</li><li>Select <b>Calculate</b>. Read PASS or FAIL, then any red row.</li></ol>
 </section>
 <section class="help-sec" id="help-seprate-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Orientation</td><td></td><td></td></tr><tr><td>Separator ID</td><td>36 in (914 mm)</td><td></td></tr><tr><td>Seam-to-Seam Length</td><td>10 ft (3.05 m)</td><td></td></tr><tr><td>Normal Liquid Level</td><td>50 %</td><td>% of the ID height.</td></tr><tr><td>Operating Pressure</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>Temperature</td><td>100 °F (37.8 °C)</td><td></td></tr><tr><td>Oil Rate</td><td>3000 BPD (477 m³/d)</td><td></td></tr><tr><td>Gas Rate</td><td>5 MMSCFD (142 10³ m³/d)</td><td></td></tr><tr><td>Oil API Gravity</td><td></td><td></td></tr><tr><td>Gas SG</td><td></td><td></td></tr><tr><td>BS&amp;W</td><td></td><td></td></tr><tr><td>Foaming Tendency</td><td></td><td></td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Orientation</td><td></td><td></td></tr><tr><td>Separator ID</td><td>36 in (914 mm)</td><td></td></tr><tr><td>Seam-to-Seam Length</td><td>10 ft (3.05 m)</td><td></td></tr><tr><td>Normal Liquid Level</td><td>50 %</td><td>% of the ID height.</td></tr><tr><td>Operating Pressure</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>Temperature</td><td>100 °F (37.8 °C)</td><td></td></tr><tr><td>Oil Rate</td><td>3000 BPD (477 m³/d)</td><td></td></tr><tr><td>Gas Rate</td><td>5 MMSCFD (142 10³ m³/d)</td><td></td></tr><tr><td>Oil API Gravity</td><td></td><td></td></tr><tr><td>Gas SG</td><td></td><td></td></tr><tr><td>Z-factor</td><td></td><td></td></tr><tr><td>BS&amp;W</td><td></td><td></td></tr><tr><td>Foaming Tendency</td><td></td><td></td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-seprate-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Actual Gas Velocity</td><td>EXCEEDS LIMIT: larger ID or less gas.</td></tr><tr><td>Retention Time</td><td>Short: a longer vessel or less liquid.</td></tr></tbody></table>
@@ -2148,7 +2148,7 @@
 <p><b>Tips</b></p>
 <ul><li>Low pressure tends to fail the gas check; high liquid rates fail retention.</li></ul>
 <p><b>Pitfalls</b></p>
-<ul><li>For Z from the gas gravity and the outlets, use Separator Handling (see <a class="bk-x" href="#help-sephand-top">Chapter 8.3</a>).</li></ul>
+<ul><li>For the outlets, use Separator Handling (see <a class="bk-x" href="#help-sephand-top">Chapter 8.3</a>).</li></ul>
 </section>
 <section class="help-sec" id="help-seprate-refs"><h4>Standards and references</h4>
 <ul><li>API Spec 12J — oil and gas separators</li></ul>

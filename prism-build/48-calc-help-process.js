@@ -32,19 +32,19 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', '31e7e713', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', 'a9af7a52', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
-what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z is taken as 0.9.'],
+what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
 steps: [H('Separator Rating'), 'Enter **Separator Details** ① and **Fluid Data**.', 'Set the **Foaming Tendency**: it sets K and the target.', CALC + 'PASS or FAIL, then any red row.'],
 inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'),
 I('Operating Pressure', 'sr_p', '{{500|pressureG}}'), I('Temperature', 'sr_t', '{{100|temperature}}'), I('Oil Rate', 'sr_qo', '{{3000|liquidRate}}'),
-I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
+I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('Z-factor', 'sr_z'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
 outputs: [O('Actual Gas Velocity', 'EXCEEDS LIMIT: larger ID or less gas.'), O('Retention Time', 'Short: a longer vessel or less liquid.')],
 example: { title: 'Defaults, then a longer vessel', setup: ['{{36|lengthSmall}} × {{10|length}}, {{500|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then {{15|length}}.'],
 result: ['Gas OK, but retention short of 3 minutes: FAIL.', 'At {{15|length}}: 3.11 minutes, PASS.'],
 check: P('calcSepRate', { sr_len: '15' }, { expectText: ['Separator Rating — PASS', '3.11 min'] }) },
-tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For Z from the gas gravity and the outlets, use [[sephand]].'],
+tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For the outlets, use [[sephand]].'],
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 

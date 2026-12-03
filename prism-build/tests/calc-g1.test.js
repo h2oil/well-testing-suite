@@ -558,13 +558,14 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.hook.nav('turbmeter');
-      set(app, { tm_liq: 'oil', tm_api: 35, tm_t: 40, tm_mu: 5, tm_qmin: 500, tm_qmax: 8000, tm_p: 500 });
+      set(app, { tm_liq: 'oil', tm_api: 35, tm_tf: 104, tm_mu: 5, tm_qmin: 500, tm_qmax: 8000, tm_p: 500 });
       app.win.calcTurbMeter();
       const rho = 141.5 / 166.5 * 999 / (1 + 0.00069 * (40 - 15.56));
       const A = Math.PI * 0.0779 * 0.0779 / 4, Vmin = 500 * 0.158987 / 86400 / A;
       assert.includes(app.el('tm_res').textContent, 'Selected Meter: 3"');
-      assert.near(rv(app, 'tm_res', 'Density'), rho, 0.06);
-      assert.near(rv(app, 'tm_res', 'Velocity @ Q'), Vmin, 5e-4);
+      // 4.6.2: temperature in °F (104 °F = 40 °C); density lb/ft³ and velocity ft/s in Imperial.
+      assert.near(rv(app, 'tm_res', 'Density'), rho / 16.0185, 0.006);
+      assert.near(rv(app, 'tm_res', 'Velocity @ Q'), Vmin / 0.3048, 6e-4);
       assert.rel(rv(app, 'tm_res', 'Re @ Q'), rho * Vmin * 0.0779 / 0.005, 2e-3);
       assert.includes(app.el('tm_res').textContent, 'below the 3" meter');
       // water @ 40 °C: Antoine P = 55.3 mmHg = 1.07 psia → margin 514.696 − 1.07
@@ -590,7 +591,7 @@ module.exports = [
     run(app, assert) {
       setMetric(app, true);
       app.hook.nav('turbmeter');
-      set(app, { tm_liq: 'oil', tm_api: 35, tm_t: 40, tm_mu: 5, tm_qmin: 500 * 0.158987, tm_qmax: 8000 * 0.158987, tm_p: 500 * 6.89476 });
+      set(app, { tm_liq: 'oil', tm_api: 35, tm_tf: 40, tm_mu: 5, tm_qmin: 500 * 0.158987, tm_qmax: 8000 * 0.158987, tm_p: 500 * 6.89476 });
       app.win.calcTurbMeter();
       const rho = 141.5 / 166.5 * 999 / (1 + 0.00069 * (40 - 15.56));
       const A = Math.PI * 0.0779 * 0.0779 / 4, Vmin = 500 * 0.158987 / 86400 / A;
@@ -603,7 +604,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.hook.nav('turbmeter');
-      set(app, { tm_liq: 'oil', tm_api: 35, tm_t: 40, tm_mu: 5, tm_qmin: 500, tm_qmax: 8000, tm_p: 500, tm_pv: '' });
+      set(app, { tm_liq: 'oil', tm_api: 35, tm_tf: 104, tm_mu: 5, tm_qmin: 500, tm_qmax: 8000, tm_p: 500, tm_pv: '' });
       app.win.calcTurbMeter();
       // default stabilised-crude screening value 0.3 psia → margin 514.7 − 0.3 = 514.4 psi, with the live-crude note
       assert.near(rv(app, 'tm_res', 'Vapour Pressure'), 0.3, 1e-9);
@@ -638,7 +639,7 @@ module.exports = [
     run(app, assert) {
       setMetric(app, true);
       app.hook.nav('turbmeter');
-      set(app, { tm_liq: 'oil', tm_api: 35, tm_t: 40, tm_mu: 5, tm_qmin: 500 * 0.158987, tm_qmax: 8000 * 0.158987,
+      set(app, { tm_liq: 'oil', tm_api: 35, tm_tf: 40, tm_mu: 5, tm_qmin: 500 * 0.158987, tm_qmax: 8000 * 0.158987,
         tm_p: 510 * 6.89476, tm_pv: 514.7 * 6.89476 });
       app.win.calcTurbMeter();
       assert.near(rv(app, 'tm_res', 'Vapour Pressure'), 514.7 * 6.89476, 0.6);   // kPa

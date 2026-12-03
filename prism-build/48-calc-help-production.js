@@ -106,7 +106,7 @@ var prism = {
 };
 
 var oilgas = {
-  route: 'oilgas', reviewed: V, reviewedSrc: '0314454b', units: 'dual',
+  route: 'oilgas', reviewed: V, reviewedSrc: 'b66e4988', units: 'dual',
   keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage'],
   purpose: 'Corrected oil rate from two meter readings, orifice gas rate, [[glossary#gor|GOR]] and CGR.',
   what: ['Oil: meter difference × meter factor × shrinkage × (1 − [[glossary#bsw|BS&W]]) × VCF. Gas: the [[aga3]] engine, flange taps.'],

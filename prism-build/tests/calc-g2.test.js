@@ -422,9 +422,12 @@ module.exports = [
       assert.rel(rv(app, 'og_res', 'Gas Rate'), hp.mscfd, 5e-4);
       assert.near(rv(app, 'og_res', 'Discharge Coeff'), hp.Cd, 3e-5);
       assert.ok(!/outside the Dranchuk/.test(app.el('og_res').textContent), 'inside the DAK range: no caution');
-      // Very cold gas: SG 0.75 at −80 °F → Tpr 0.94 < 1.0 → range caution, still a finite rate
+      // Very cold gas: SG 0.75 at −80 °F, 500 psig → Tpr 0.94 < 1.0. Until 4.6.2 this gave a range caution and a
+      // finite rate on DAK's liquid-like root (Z 0.123, reduced density 1.80, 12,448 MSCFD); since 4.6.2 (audit
+      // metering-04) the AGA-3 engine refuses a liquid-like Z below Tpr 1 (as Gas PVT does): an error, no rate.
       set(app, { og_sp: 500, og_gt: -80 }); app.win.calcOilGas();
-      assert.includes(app.el('og_res').textContent, 'outside the Dranchuk');
+      assert.includes(app.el('og_res').textContent, 'liquid-like');
+      assert.ok(!/Gas Rate/.test(app.el('og_res').textContent), 'no rate on a liquid-like Z');
       noBadNumbers(assert, app, 'oilgas dak');
       assert.deepEqual(app.consoleErrors(), []);
     },
