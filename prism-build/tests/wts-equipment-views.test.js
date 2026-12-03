@@ -592,6 +592,7 @@ const D2 = [
     opts: { sourceOverrides: require('./_wts-lineup-pin.js').legacyEngineOverrides() },
     run(app, assert, ctx) {
       const html = v33Html();
+      require('./_wts-lineup-pin.js').pinHost(app);   // 4.6.2: the host walk on the v3.3.1 steady laws too (the frozen frame was drawn on them)
       openWts(app);
       const cv = app.el('wts_cv');
       app.flush(2000);

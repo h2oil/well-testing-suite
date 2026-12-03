@@ -121,7 +121,7 @@ module.exports = [
     },
   },
   {
-    name: 'WTSLPH page: the LP line inputs in the Dynamic Simulation card (untagged, autosaved, in flow.sim); the LP box in Metric shows m³/d and sm³/sm³',
+    name: 'WTSLPH page: the LP line inputs in the Dynamic Simulation card (length tagged since 4.6.2, autosaved, in flow.sim); the LP box in Metric shows m³/d and sm³/sm³',
     wp: WP,
     integration: true,
     run(app, assert) {
@@ -130,7 +130,9 @@ module.exports = [
       ['wts_lpNps', 'wts_lpSch', 'wts_lpLen'].forEach((id) => {
         const e = app.el(id); assert.ok(e, id);
         assert.strictEqual(e.closest('.card').querySelector('.card-title').textContent, 'Dynamic Simulation', id + ' card');
-        assert.ok(!e.getAttribute('data-wts-unit-cat'), id + ' untagged (D28)');
+        // 4.6.2 (units-05): the line length follows the unit system (length); the two selects stay untagged
+        if (id === 'wts_lpLen') assert.strictEqual(e.getAttribute('data-wts-unit-cat'), 'length', id + ' tagged length');
+        else assert.ok(!e.getAttribute('data-wts-unit-cat'), id + ' untagged (D28)');
       });
       assert.strictEqual(app.el('wts_lpNps').value, '3');
       app.change('wts_lpNps', '4'); app.input('wts_lpLen', '400'); app.flush(500);

@@ -228,9 +228,10 @@ const HOST = [
       app.click(sw); app.flush(400);
       assert.ok(!row.classList.contains('rp-skip') && row.style.display !== 'none' && !row2.classList.contains('rp-skip'), 'rows shown with CK-102 in');
       assert.ok(app.el('wts_res').innerHTML.indexOf(X.LABELS.ck2Rbox) >= 0, 'CK-102 rbox shown');
-      app.input('wts_bean2', '32'); app.flush(500);
+      // 4.6.2: on the corrected choke constant CK-102 limits the pair from 26/64 at 10 MMscf/d (32/64 passes 12.4)
+      app.input('wts_bean2', '26'); app.flush(500);
       const f1 = app.win.WTS_state.flow;
-      assert.ok(f1.ck2.bean === 32 && f1.ck2.flowLimited && f1.ck2.limiter === 'CK-102', 'bean2 32 re-runs the walk');
+      assert.ok(f1.ck2.bean === 26 && f1.ck2.flowLimited && f1.ck2.limiter === 'CK-102', 'bean2 26 re-runs the walk');
       assert.ok(/CK-102 limits the rate/.test(app.el('wts_warn').innerHTML), 'limit warning on the page');
       assert.ok(JSON.stringify(JSON.parse(app.win.localStorage.getItem('wts_page_wts') || '{}')).indexOf('wts_bean2') >= 0, 'bean2 autosaved');
       // calcWTS never reads the rig-up (storage spy on a direct call)

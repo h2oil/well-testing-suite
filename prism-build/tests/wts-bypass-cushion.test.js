@@ -150,7 +150,8 @@ const HOST = [
       assert.strictEqual(app.el('wts_sepByDest').value, 'surge', 'page default: the surge tank');
       assert.ok(!item('wts_sepByDest').classList.contains('rp-skip'), 'destination always shown');
       assert.ok(app.el('wts_sepByP').disabled && item('wts_sepByP').classList.contains('rp-skip'), 'line pressure disabled / rp-skip with the burner line');
-      assert.ok(!app.el('wts_sepByP').getAttribute('data-wts-unit-cat'), 'line pressure untagged (card rule)');
+      // 4.6.2 (units-05): the production line pressure follows the unit system like Operating Pressure (was untagged, D28)
+      assert.strictEqual(app.el('wts_sepByP').getAttribute('data-wts-unit-cat'), 'pressureG', 'line pressure tagged pressureG');
       app.change('wts_sepByDest', 'line'); app.flush(400);
       assert.ok(!app.el('wts_sepByP').disabled && !item('wts_sepByP').classList.contains('rp-skip'), 'enabled with the production line');
       app.input('wts_sepByP', '300'); app.flush(500);
