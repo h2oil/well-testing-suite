@@ -43,6 +43,8 @@
     ['WTS_wd_engine.create', 'WTS_wd_engine.hash'].forEach(function (n) { var i = STUBS.indexOf(n); if (i !== -1) STUBS.splice(i, 1); });
 
     var VERSION = '1.0.0';
+    var BLOCK_DP = 5, BLOCK_HOLD_S = 60, STARTUP_S = 600;    // psi, s: the blocked-in check of a dying / dead well (4.6.2, ASSUMED)
+    var BLOCK_RELEASE_DP = 5;               // psi: a blocked-in wellhead reopens this far above the back pressure (4.6.2, ASSUMED)
     var CHOKE_HOLD_DP = 1;                  // psi: the fallback choke hold applies only this close to p_dn (4.6.1; see step)
     var PATM = 14.696, RANK = 459.67, FT3 = 5.614583, GC = 32.174, GRAV = 32.174, RHO_W = 62.366, RHO_OIL = 62.37;
     var SIG_LBF = 6.852e-5;                  // lbf/ft per dyn/cm
@@ -592,7 +594,7 @@
         var gopt = this.gopt, segs = grid.segs, anyLow = false, u1 = this.unit, glRef = this._glRef();
         // the correlation describes a produced stream: in a shut-in well (choke closed) every face takes the drift-flux closure (§4.4,
         // §4.10 — the counter-current, near-stagnant case; a correlation drift for a vanishing stream made the closed column slosh, §11.1)
-        var Sx = this.state, producing = !Sx || (Sx.open && (!this.C.choke.present || Sx.beanEff > 1e-9 || (Sx.ctl && Sx.ctl.strokeLeft_s > 0)));
+        var Sx = this.state, producing = !Sx || (Sx.open && !(Sx.ctl && Sx.ctl.blocked) && (!this.C.choke.present || Sx.beanEff > 1e-9 || (Sx.ctl && Sx.ctl.strokeLeft_s > 0)));
         if (!producing) corrOn = false;
         for (var c = 0; c < n; c++) {
             X.haveCorr[c] = 0;
@@ -859,8 +861,12 @@
             var a0 = ctl.beanFrom * ctl.beanFrom, a1 = ctl.beanTo * ctl.beanTo;
             b = Math.sqrt(Math.max(0, a0 + (a1 - a0) * _clamp(fr, 0, 1)));
         }
-        var ch = this.ch = { bean: b, closed: !C.choke.present ? false : !(b > 1e-9) || !!this._chokeHold, mode: 'closed' };
-        if (!C.choke.present) { ch.mode = _fin(C.thpFix) && !C.maxBC ? 'fixed' : 'line'; }
+        // a well with no surface choke is shut in at the wing / master valve (4.6.2, audit welldyn-01): S.open = 0 closes face n at once
+        // (the fixed-THP or line boundary held it open before, so a shut-in ESP or gas-lift well kept flowing); a choked well closes with
+        // its bean stroke as before, and a run that never shuts in is unchanged
+        // ctl.blocked: the blocked-in fallback below (step) — a well that cannot flow against its back pressure, held closed at the wellhead
+        var ch = this.ch = { bean: b, closed: (!C.choke.present ? !S.open : !(b > 1e-9) || !!this._chokeHold) || !!ctl.blocked, mode: 'closed' };
+        if (!C.choke.present && !ch.closed) { ch.mode = _fin(C.thpFix) && !C.maxBC ? 'fixed' : 'line'; }
         // the lagged composition of the face-n stream (or of the top cell when nothing flowed)
         var FO = fs.FO[n], FW = fs.FW[n], FG = fs.FG[n], FI = fs.FI[n];
         var qL = (FO / k.O + FW / k.W) * 86400, qgT = (FG / k.G + FI / k.I) * 86400;          // STB/d, scf/d
@@ -1150,7 +1156,7 @@
         return { ok: true, n: added };
     };
     P._apply = function (e) {
-        var S = this.state, ctl = S.ctl, C = this.C, a = e.args || {};
+        var S = this.state, ctl = S.ctl, C = this.C, a = e.args || {}, ign = null;
         var stroke = function (to) {
             ctl.beanFrom = S.beanEff; ctl.beanTo = to;
             ctl.strokeLeft_s = ctl.strokeTime_s > 0 ? ctl.strokeTime_s : 0;
@@ -1159,17 +1165,28 @@
         switch (e.type) {
             case 'open':
                 if (!S.open) { S.open = 1; S.tOpen = e.t; S.qRef = 0; this._resetLabels(e.t); }
+                ctl.beanShut = false;
                 if (C.choke.present) stroke(S.bean64 > 0 ? S.bean64 : (C.choke.bean || 16));
                 break;
             case 'shutin':
-                S.open = 0;
+                S.open = 0; ctl.beanShut = false;
                 if (C.choke.present) stroke(0); else S.beanEff = 0;
                 break;
             case 'bean':
-                if (_fin(+a.bean64) && +a.bean64 >= 0) { S.bean64 = +a.bean64; if (S.open && C.choke.present) stroke(S.bean64); }
+                // bean 0 is a shut-in at the choke (4.6.2, audit welldyn-02: the open well with a closed bean left the column on the producing
+                // closure and the run ended with STEP_FAIL); the bean kept for the next open is the last open one, and a later bean > 0
+                // reopens a well that a bean 0 shut in
+                if (_fin(+a.bean64) && +a.bean64 > 0) {
+                    S.bean64 = +a.bean64;
+                    if (!S.open && ctl.beanShut && C.choke.present) { S.open = 1; S.tOpen = e.t; S.qRef = 0; this._resetLabels(e.t); ctl.beanShut = false; }
+                    if (S.open && C.choke.present) stroke(S.bean64);
+                } else if (_fin(+a.bean64) && +a.bean64 === 0) {
+                    if (C.choke.present && S.open) { S.open = 0; ctl.beanShut = true; stroke(0); }
+                } else ign = 'the bean must be 0 or more';
+                if (!C.choke.present && !ign) ign = 'the well has no surface choke';
                 break;
             case 'psep':
-                if (_fin(+a.psig)) { S.psep_psig = +a.psig; this._buildLine(this.line ? this.line.unit : null); }
+                if (_fin(+a.psig)) { S.psep_psig = +a.psig; this._buildLine(this.line ? this.line.unit : null); } else ign = 'no separator pressure';
                 break;
             case 'foamer':
                 S.foamer.on = !!a.on; S.foamer.ppm = _fin(+a.ppm) ? +a.ppm : S.foamer.ppm; S.foamer.injMd = _fin(+a.injMd) ? +a.injMd : null;
@@ -1181,6 +1198,7 @@
             default: break;
         }
         var rec = { t: e.t, type: e.type, args: a, src: e.src || 'user' };
+        if (ign) rec.ignored = ign;                     // 4.6.2 (audit welldyn-03): an event the engine did not act on is logged as ignored
         this.log.push(rec);
         this._emit('event', rec);
     };
@@ -1309,6 +1327,27 @@
             }
             if (res && res.ok) this.stats.chokeHold = (this.stats.chokeHold || 0) + 1;
         }
+        if ((!res || !res.ok) && S.open && !S.ctl.blocked && this._noSurfaceFlow()) {
+            // blocked-in fallback (4.6.2, audit welldyn-02): a step that failed every halving while the open well delivered nothing at the
+            // surface — the well cannot flow against its back pressure (a separator pressure above the flowing THP, a pump turned down below
+            // the static head) and the near-stagnant column sloshed at the wellhead — is retaken with the wellhead held closed (the
+            // flowline check valve) and the drift-flux closure of a shut-in column; it reopens on its own once the closed-in THP exceeds the
+            // back pressure (_blockedRelease). A run that never failed a step never takes this branch (bit-identical)
+            this._chokeHold = false; S.ctl.blocked = true; S.ctl.blockedAt = S.t; this._prep(true);
+            dt = dt0; landing = landing0; this._dpRatio = 0;
+            for (var att3 = 0; att3 <= 8; att3++) {
+                res = this._attempt(dt, this._dpRatio);
+                if (!res.ok && res.code === 'DP_LIMIT') this._dpRatio = res.ratio;
+                if (res.ok) break;
+                code = res.code; rejects++; this.stats.rej = this.stats.rej || {}; this.stats.rej[code] = (this.stats.rej[code] || 0) + 1;
+                dt = dt / 2; landing = false;
+                if (dt < o.dtMin) break;
+            }
+            if (res && res.ok) {
+                this.stats.blocked = (this.stats.blocked || 0) + 1;
+                this._flag('BLOCKED_IN', 'The well could not flow against its back pressure at t = ' + S.t.toFixed(0) + ' s: the wellhead is held closed (dead / blocked in) until the closed-in pressure exceeds the back pressure.', 'warn');
+            } else { S.ctl.blocked = false; S.ctl.blockedAt = null; }
+        }
         this.stats.rejects += rejects;
         if (!res || !res.ok) {
             this._chokeHold = false;
@@ -1321,11 +1360,43 @@
         }
         this._commit(res, dt, landing ? tEv : null);
         this._chokeHold = false;
+        if (S.ctl.blocked) this._blockedRelease(); else this._blockedCheck();
         this.stats.steps++;
         var info = { ok: true, t: S.t, dt: dt, iters: res.iters, sweeps: res.sweeps, rejects: rejects, massErr: res.massErr, applied: applied };
         this.stats.wallMs += _now() - t0w;
         this._emit('step', info);
         return info;
+    };
+    // the open well delivers nothing at the surface (the blocked-in fallback's condition): the surface basis rate below 1 % of the highest
+    // rate since the open, or below 1e-3 STB/d | Mscf/d when it never flowed
+    P._noSurfaceFlow = function () {
+        var S = this.state, su = S.surface, q = this.gasWell() ? su.qgForm : su.qL, ref = S.qRef > 0 ? S.qRef : 0;
+        return _fin(q) && q <= Math.max(1e-3, 0.01 * ref);
+    };
+    // an open natural-flow well past its start-up window that has delivered nothing at the surface for BLOCK_HOLD_S while its wellhead stays
+    // below the reopening pressure (the back pressure at zero rate + BLOCK_DP) is blocked in (4.6.2, audit welldyn-02): the choke passes
+    // nothing, and the near-stagnant column left open at the wellhead sloshed at Δt ≈ 0.03 s until a step failed (a separator raised above
+    // the flowing THP). Lift wells (gas lift, ESP) are left to the after-failure fallback in step (their start-ups and unloading pass through
+    // no-flow periods), so their runs are unchanged unless a step fails
+    P._blockedCheck = function () {
+        var S = this.state, C = this.C, ctl = S.ctl, lt = this.M && this.M.lift ? this.M.lift.type : null;
+        if (!S.open || lt === 'esp' || lt === 'gaslift' || S.t - S.tOpen < STARTUP_S || !this._noSurfaceFlow()) { ctl.blockSince = null; return; }
+        var pb = (!C.choke.present && _fin(C.thpFix) && !C.maxBC) ? C.thpFix + PATM : this._pdn(0);
+        if (!(_fin(pb) && S.surface.thp < pb + BLOCK_DP)) { ctl.blockSince = null; return; }
+        if (ctl.blockSince == null) { ctl.blockSince = S.t; return; }
+        if (S.t - ctl.blockSince < BLOCK_HOLD_S) return;
+        ctl.blocked = true; ctl.blockedAt = S.t; ctl.blockSince = null;
+        this.stats.blocked = (this.stats.blocked || 0) + 1;
+        this._flag('BLOCKED_IN', 'The well cannot flow against its back pressure (closed-in THP below the flowline pressure): the wellhead is held closed (dead / blocked in) until the closed-in pressure exceeds the back pressure.', 'warn');
+        this._prep(true);
+    };
+    // the blocked-in wellhead reopens once the closed-in THP exceeds the back pressure at zero rate by BLOCK_RELEASE_DP (the fixed THP of a
+    // no-choke well without a flowline), or when the well is shut in (the shut-in path holds it from then on)
+    P._blockedRelease = function () {
+        var S = this.state, C = this.C, ctl = S.ctl;
+        if (!S.open) { ctl.blocked = false; ctl.blockedAt = null; return; }
+        var pb = (!C.choke.present && _fin(C.thpFix) && !C.maxBC) ? C.thpFix + PATM : this._pdn(0);
+        if (_fin(pb) && S.surface.thp > pb + BLOCK_RELEASE_DP) { ctl.blocked = false; ctl.blockedAt = null; this._mark('blocked_release'); }
     };
     // one attempt with dt: the reservoir past sum, the coupled pressure / flux solve, the transport and the checks.
     // The volume balance (one equation per cell), the quasi-steady momentum (one per cell), the inflow at face 0 and the choke at
@@ -1736,7 +1807,8 @@
         var dLiq = rate(L.ringLiq, 300), qNow = gas ? su.qgForm : su.qL, qRef = S.qRef > 0 ? S.qRef : qNow;
         var ratio = S.loading.ratio, cand, reason = '';
         var closed = !(S.beanEff > 1e-9) && this.C.choke.present;
-        if (!S.open || closed) { cand = 'shutin'; reason = 'choke closed'; }
+        if (!S.open || closed) { cand = 'shutin'; reason = this.C.choke.present ? 'choke closed' : 'wellhead closed'; }
+        else if (S.ctl.blocked) { cand = 'dead'; reason = 'blocked in: the well cannot flow against the back pressure'; }
         else {
             var deadQ = (qRef > 0 && qNow < 0.02 * qRef) || (qRef > 0 && (gas ? S.bottom.qg : S.bottom.qo + S.bottom.qw) < 0.01 * qRef && (this.C.pr - S.bottom.pwf) < 1);
             var deadRef = qRef <= 0 && t - S.tOpen > 600 && qNow <= 1e-6;
@@ -1831,7 +1903,7 @@
         var S = this.state, cs = this.cs, fs = this.fs, self = this, ext = {};
         this.exts.forEach(function (x) { ext[x.key] = typeof x.e.snapshot === 'function' ? x.e.snapshot(x.ctx) : JSON.parse(JSON.stringify(x.ctx || null)); });
         var L = this.labels, St = this.steady, line = this.line;
-        return {
+        var out = {
             kind: 'wd-snap', v: 1, engine: VERSION, engineId: ENGINE_ID, mHash: this.mHash, n: this.n, t: S.t, steps: S.n, dtPrev: this.dtPrev, dpRatio: this.dpRatioPrev,
             cells: { mG: _arr(cs.mG), mO: _arr(cs.mO), mW: _arr(cs.mW), mI: _arr(cs.mI), mF: _arr(cs.mF), T: _arr(cs.T), p: _arr(cs.p), sigF: _arr(cs.sigF), vc: _arr(cs.vc) },
             faces: { Q: _arr(fs.Q), jg: _arr(fs.jg), jo: _arr(fs.jo), jw: _arr(fs.jw), xI: _arr(fs.xI), vd: _arr(fs.vd), c0: _arr(fs.c0), w: _arr(fs.w), p: _arr(fs.p),
@@ -1847,11 +1919,16 @@
             surface: JSON.parse(JSON.stringify(S.surface, function (k, v) { return (typeof v === 'number' && !isFinite(v)) ? null : v; })),
             foamer: JSON.parse(JSON.stringify(S.foamer)), lift: { glCmd: S.lift.glCmd, espCmd: S.lift.espCmd, gl: S.lift.gl, esp: S.lift.esp }, cycle: S.cycle,
             pend: this.pend.map(function (e) { return { t: e.t, type: e.type, args: e.args, src: e.src, seq: e.seq }; }), seq: this._seq || 0,
-            log: this.log.map(function (e) { return { t: e.t, type: e.type, args: e.args, src: e.src }; }), ext: ext,
+            log: this.log.map(function (e) { var r = { t: e.t, type: e.type, args: e.args, src: e.src }; if (e.ignored) r.ignored = e.ignored; return r; }), ext: ext,
             bal: { m0: Object.assign({}, this.bal.m0), cumIn: Object.assign({}, S.balance.cumIn), cumOut: Object.assign({}, S.balance.cumOut), clamp: Object.assign({}, S.balance.clamp) },
             prov: S.provisional.slice(), flags: S.flags.map(function (f) { return { code: f.code, sev: f.sev, msg: f.msg }; })
         };
+        // the blocked-in hold (4.6.2) travels only while it is on (a snapshot of a run without it is unchanged)
+        if (S.ctl.blocked) { out.ctl.blocked = true; out.ctl.blockedAt = S.ctl.blockedAt; }
+        if (S.ctl.blockSince != null) out.ctl.blockSince = S.ctl.blockSince;
+        if (S.ctl.beanShut) out.ctl.beanShut = true;
         void self;
+        return out;
     };
     P.restore = function (snap, internal) {
         if (!snap || snap.kind !== 'wd-snap') return { ok: false, code: 'FORMAT' };
@@ -1869,6 +1946,8 @@
         S.open = k.open ? 1 : 0; S.bean64 = +k.bean64 || 0; S.beanEff = +k.beanEff || 0; S.psep_psig = _fin(+k.psep_psig) ? +k.psep_psig : S.psep_psig; S.tOpen = +k.tOpen || 0; S.qRef = +k.qRef || 0;
         S.ctl.strokeLeft_s = +k.strokeLeft_s || 0; S.ctl.beanFrom = +k.beanFrom || 0; S.ctl.beanTo = +k.beanTo || 0; S.ctl.strokeTime_s = _fin(+k.strokeTime_s) ? +k.strokeTime_s : S.ctl.strokeTime_s;
         S.ctl.chokeMode = k.chokeMode || null; S.ctl.ended = !!k.ended; this.ended = !!k.ended;
+        S.ctl.blocked = !!k.blocked; S.ctl.blockedAt = k.blocked && _fin(+k.blockedAt) ? +k.blockedAt : null;
+        S.ctl.blockSince = _fin(+k.blockSince) && k.blockSince !== null ? +k.blockSince : null; S.ctl.beanShut = !!k.beanShut;
         if (snap.line && Array.isArray(snap.line.q)) this._lineFrom(snap.line);
         if (snap.res) this.res.restore(snap.res);
         var L = this.labels, lb = snap.labels || {};
@@ -1885,7 +1964,7 @@
         S.cycle = snap.cycle || null;
         this.pend = (snap.pend || []).map(function (e) { return { t: +e.t, type: e.type, args: e.args || {}, src: e.src, seq: +e.seq || 0 }; });
         this._seq = +snap.seq || 0;
-        this.log = (snap.log || []).map(function (e) { return { t: +e.t, type: e.type, args: e.args || {}, src: e.src }; });
+        this.log = (snap.log || []).map(function (e) { var r = { t: +e.t, type: e.type, args: e.args || {}, src: e.src }; if (e.ignored) r.ignored = String(e.ignored); return r; });
         var self = this;
         this.exts.forEach(function (x) { if (snap.ext && Object.prototype.hasOwnProperty.call(snap.ext, x.key)) x.ctx = typeof x.e.restore === 'function' ? x.e.restore(snap.ext[x.key]) : snap.ext[x.key]; });
         var b = snap.bal || {};

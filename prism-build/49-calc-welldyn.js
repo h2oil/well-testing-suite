@@ -329,17 +329,52 @@
     function _act(fn) { if (!ST.sim && !_build('control')) { _renderAll(); return null; } var r = fn(ST.sim); _renderAll(); return r; }
     function _shutToggle() {
         return _act(function (sim) {
-            ST.openCmd = !ST.openCmd;
+            // 4.6.2: the toggle follows the well (a bean 0 or an intermittent programme may have shut it)
+            ST.openCmd = !(sim.state && sim.state.open);
             return ST.openCmd ? sim.open() : sim.shutIn();
         });
     }
-    function _beanApply() { var b = parseFloat(_val('wd_bean')); if (!_fin(b)) return null; return _act(function (sim) { return sim.setChoke(b); }); }
-    function _psepApply() { var p = _canon(function () { return _numv('wd_psep'); }); if (!_fin(p)) return null; return _act(function (sim) { return sim.setSeparator(p); }); }
+    // ── range checks of a control value or an event (4.6.2, audit welldyn-03): {ok, args} or {ok:false, msg} with the reason shown in #wd_note.
+    // Bean 0 … the largest of 128/64 and the model's bean list (bean 0 = shut in at the choke); separator 0 psig … below p̄r; foamer and lift
+    // gas ≥ 0; ESP 0 (off) or 30–90 Hz (the Well Performance ESP range); lift values only on a well with that lift
+    var EV_LIM = { beanMax: 128, pSepMin: 0, espMin: 30, espMax: 90 };
+    function _evCheck(type, v, M) {
+        M = M || ST.M;
+        var lift = M && M.lift ? M.lift.type : null, chk = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false), pr = M && M.res ? +M.res.pr : NaN;
+        var bad = function (msg) { return { ok: false, msg: msg }; };
+        switch (type) {
+            case 'bean':
+                if (!chk) return bad('This well has no surface choke: use Shut in / Open.');
+                var bm = Math.max(EV_LIM.beanMax, Math.max.apply(null, _beans(M)));
+                if (!_fin(v) || v < 0 || v > bm) return bad('The bean must be between 0 and ' + bm + '/64 in (0 = shut in at the choke).');
+                return { ok: true, args: { bean64: v } };
+            case 'psep':
+                var pmax = _fin(pr) ? pr - PATM : Infinity;
+                if (!_fin(v) || v < EV_LIM.pSepMin || v >= pmax) return bad('The separator pressure must be at least ' + _u(EV_LIM.pSepMin, 'pressureG', 0, 'psig') + (_fin(pmax) ? ' and below p̄r (' + _u(pmax, 'pressureG', 0, 'psig') + ')' : '') + '.');
+                return { ok: true, args: { psig: v } };
+            case 'foamer':
+                if (_fin(v) && v < 0) return bad('The foamer concentration cannot be negative.');
+                return { ok: true, args: { on: _fin(v) && v > 0, ppm: _fin(v) ? v : 0, injMd: null } };
+            case 'gl':
+                if (lift !== 'gaslift') return bad('This well has no gas lift (Well Performance step ④).');
+                if (_fin(v) && v < 0) return bad('The lift-gas rate cannot be negative.');
+                return { ok: true, args: { qinj_Mscfd: _fin(v) ? v : 0, mode: 'valves' } };
+            case 'esp':
+                if (lift !== 'esp') return bad('This well has no ESP (Well Performance step ④).');
+                if (_fin(v) && v !== 0 && (v < EV_LIM.espMin || v > EV_LIM.espMax)) return bad('The ESP frequency must be 0 (off) or between ' + EV_LIM.espMin + ' and ' + EV_LIM.espMax + ' Hz.');
+                if (_fin(v) && v < 0) return bad('The ESP frequency cannot be negative.');
+                return { ok: true, args: { on: _fin(v) && v > 0, freq: _fin(v) ? v : 0, ramp_Hz_s: 1 } };
+            default: return { ok: true, args: {} };
+        }
+    }
+    function _refuse(msg) { ST.note = msg; _renderNote(); return { ok: false, code: 'RANGE', msg: msg }; }
+    function _beanApply() { var b = parseFloat(_val('wd_bean')); if (!_fin(b)) return null; var c = _evCheck('bean', b); if (!c.ok) return _refuse(c.msg); return _act(function (sim) { return sim.setChoke(b); }); }
+    function _psepApply() { var p = _canon(function () { return _numv('wd_psep'); }); if (!_fin(p)) return null; var c = _evCheck('psep', p); if (!c.ok) return _refuse(c.msg); return _act(function (sim) { return sim.setSeparator(p); }); }
     function _foamApply(on) { var ppm = _numv('wd_foam') || 0; return _act(function (sim) { return sim.setFoamer({ on: !!on && ppm > 0, ppm: ppm, injMd: null }); }); }
     function _liftApply() {
         var M = ST.M; if (!M) return null;
-        if (M.lift.type === 'esp') { var hz = _numv('wd_hz'), rp = _numv('wd_ramp'); return _act(function (sim) { return sim.setLift({ type: 'esp', on: _fin(hz) && hz > 0, freq: hz || 0, ramp_Hz_s: _fin(rp) && rp > 0 ? rp : 1 }); }); }
-        if (M.lift.type === 'gaslift') { var q = _canon(function () { return _numv('wd_glq'); }); return _act(function (sim) { return sim.setLift({ type: 'gaslift', qinj_Mscfd: q || 0, mode: 'valves' }); }); }
+        if (M.lift.type === 'esp') { var hz = _numv('wd_hz'), rp = _numv('wd_ramp'), ce = _evCheck('esp', hz, M); if (!ce.ok) return _refuse(ce.msg); return _act(function (sim) { return sim.setLift({ type: 'esp', on: _fin(hz) && hz > 0, freq: hz || 0, ramp_Hz_s: _fin(rp) && rp > 0 ? rp : 1 }); }); }
+        if (M.lift.type === 'gaslift') { var q = _canon(function () { return _numv('wd_glq'); }), cg = _evCheck('gl', q, M); if (!cg.ok) return _refuse(cg.msg); return _act(function (sim) { return sim.setLift({ type: 'gaslift', qinj_Mscfd: q || 0, mode: 'valves' }); }); }
         return null;
     }
     // WD4: an intermittent programme started now (timer or pressure trigger) or stopped (mode off)
@@ -463,6 +498,20 @@
         if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v == null ? '' : v);
     }
     function _preset(key) {
+        var P = _presetDef(key);
+        key = P.key;
+        Object.keys(P.set).forEach(function (id) { _setCtl(id, P.set[id]); });
+        _setCtl('wd_preset', key);
+        ST.events = P.ev;
+        ST.note = P.note;
+        _syncScenario();
+        var C = G.WTS_wd_cases; if (C && typeof C.setRes === 'function' && G.WTS_wp_model && G.WTS_wp_model.TABLE_KEYS && G.WTS_wp_model.TABLE_KEYS.indexOf('dyn') !== -1) { try { C.setRes(undefined, key); } catch (e) { /* ignore */ } }
+        _build('preset');
+        _renderAll();
+        return { ok: true, key: key, events: _clone(ST.events), note: P.note };
+    }
+    // the events, control values and note of a preset (pure apart from reading the model; 4.6.2: also used on restore — welldyn-04)
+    function _presetDef(key) {
         var M = ST.M || _read(), gas = _isGas(M), b0 = (M && M.surface.choke.bean64) || 32, beans = _beans(M), H = 3600, ev = [], set = {};
         set.wd_start = 'steady'; set.wd_fallback = false; set.wd_resmode = 'ipr'; set.wd_prior = 'auto';
         var note = '';
@@ -501,15 +550,39 @@
             default:
                 key = 'steady'; set.wd_dur = 2;
         }
-        Object.keys(set).forEach(function (id) { _setCtl(id, set[id]); });
-        _setCtl('wd_preset', key);
-        ST.events = ev.map(function (e) { e.src = 'scenario'; return e; });
-        ST.note = note;
-        _syncScenario();
-        var C = G.WTS_wd_cases; if (C && typeof C.setRes === 'function' && G.WTS_wp_model && G.WTS_wp_model.TABLE_KEYS && G.WTS_wp_model.TABLE_KEYS.indexOf('dyn') !== -1) { try { C.setRes(undefined, key); } catch (e) { /* ignore */ } }
-        _build('preset');
-        _renderAll();
-        return { ok: true, key: key, events: _clone(ST.events), note: note };
+        return { key: key, ev: ev.map(function (e) { e.src = 'scenario'; return e; }), set: set, note: note };
+    }
+    // ── the scenario event schedule in the page record (4.6.2, audit welldyn-04): hooks.collect stores ST.events as x.events in
+    // wts_page_welldyn (so it reaches the autosave and project files); hooks.restore reads it back. A record from 4.6.1 (no x.events) gets
+    // the selected preset's events, so the Preset selector and the events table agree after a reload.
+    var EV_KEEP = { bean: 1, shutin: 1, open: 1, psep: 1, foamer: 1, gl: 1, esp: 1, cycle: 1, end: 1 }, EV_MAX = 200;
+    function _cleanEvents(a) {
+        if (!Array.isArray(a)) return null;
+        var out = [];
+        a.slice(0, EV_MAX).forEach(function (e) {
+            if (!_isObj(e) || !EV_KEEP[e.type]) return;
+            var t = +e.t; if (!_fin(t) || t < 0) return;
+            var args = {};
+            try { args = _isObj(e.args) ? JSON.parse(JSON.stringify(e.args)) : {}; } catch (er) { args = {}; }
+            out.push({ t: t, type: String(e.type), args: args, src: e.src === 'user' ? 'user' : 'scenario' });
+        });
+        out.sort(function (x, y) { return x.t - y.t; });
+        return out;
+    }
+    // after the silent restore (the controls hold their stored values): the stored schedule, else (a 4.6.1 record) the preset's events
+    function _eventsAfterRestore() {
+        var ev = ST.evRestored; ST.evRestored = null;
+        if (ev) { ST.events = ev; return; }
+        if (ST.events && ST.events.length) return;
+        var key = _val('wd_preset');
+        ST.events = key && key !== 'steady' ? _presetDef(key).ev : [];
+    }
+    function _storedEvents() {
+        try {
+            var st = G.localStorage, raw = st && st.getItem ? st.getItem('wts_page_' + KEY) : null, rec = raw ? JSON.parse(raw) : null;
+            var ev = rec && rec.x && _cleanEvents(rec.x.events);
+            return ev || [];
+        } catch (e) { return []; }
     }
 
     // ── CSV, replay file, cases ───────────────────────────────────────────────
@@ -740,7 +813,8 @@
         var sk = _stateKey(v), si = _stateInfo(sk);
         var chk0 = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false);
         // review fix: no 'bean 0/64' on a well with no surface choke (gas lift / ESP examples)
-        out.push({ l: 'Well state', v: si.label, s: (v.open === 0 ? 'choke closed' : (chk0 && _fin(v.bean) && v.bean > 0 ? 'bean ' + _fmt(v.bean, 0) + '/64' : 'no choke')), st: si.st });
+        // 4.6.2: a well with no choke is closed at the wellhead; a choked well with its bean stroking to 0 reads 'choke closing', not 'no choke'
+        out.push({ l: 'Well state', v: si.label, s: (v.open === 0 ? (chk0 ? 'choke closed' : 'wellhead closed') : (chk0 ? (_fin(v.bean) && v.bean > 0 ? 'bean ' + _fmt(v.bean, 0) + '/64' : 'choke closed') : 'no choke')), st: si.st });
         if (gas) out.push({ l: 'Gas rate', v: _u(v.qg, 'gasRateSmall', 0, 'Mscf/d'), s: _fin(v.qo) ? 'cond. ' + _u(v.qo, 'liquidRate', 0, 'STB/d') : '' });
         else out.push({ l: 'Liquid rate', v: _u(v.qL, 'liquidRate', 0, 'STB/d'), s: _fin(v.qo) ? 'oil ' + _u(v.qo, 'liquidRate', 0, 'STB/d') : '' });
         out.push({ l: 'THP', v: _u(v.thp, 'pressureG', 0, 'psig'), s: '' });
@@ -863,7 +937,7 @@
         var tb = _byId('wd_evbody'); if (!tb) return;
         var t = ST.sim ? ST.sim.state.t : 0, rows = [];
         var log = ST.rec ? ST.rec.events() : [];
-        log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>applied</td></tr>'); });
+        log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>' + (e.ignored ? 'ignored: ' + _esc(String(e.ignored).slice(0, 80)) : 'applied') + '</td></tr>'); });
         ST.events.forEach(function (e, i) {
             if (e.t < t - 1e-9 && ST.sim && t > 0) return;
             rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td><button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button></td></tr>');
@@ -891,12 +965,12 @@
         if (!_fin(th) || th < 0) { ST.note = 'Enter the event time in hours (0 or more).'; _renderNote(); return null; }
         var t = th * 3600, now = ST.sim ? ST.sim.state.t : 0;
         if (ST.sim && t < now - 1e-9) { ST.note = 'Events in the past cannot be added: scrub back and continue from there, or add a later time.'; _renderNote(); return null; }
-        var args = {};
-        if (ty === 'bean') { if (!_fin(v)) { ST.note = 'Enter the bean in /64 in.'; _renderNote(); return null; } args.bean64 = v; }
-        else if (ty === 'psep') { if (!_fin(v)) { ST.note = 'Enter the separator pressure.'; _renderNote(); return null; } args.psig = v; }
-        else if (ty === 'foamer') args = { on: _fin(v) && v > 0, ppm: _fin(v) ? v : 0, injMd: null };
-        else if (ty === 'gl') args = { qinj_Mscfd: _fin(v) ? v : 0, mode: 'valves' };
-        else if (ty === 'esp') args = { on: _fin(v) && v > 0, freq: _fin(v) ? v : 0, ramp_Hz_s: 1 };
+        if (ty === 'bean' && !_fin(v)) { ST.note = 'Enter the bean in /64 in.'; _renderNote(); return null; }
+        if (ty === 'psep' && !_fin(v)) { ST.note = 'Enter the separator pressure.'; _renderNote(); return null; }
+        // 4.6.2 (audit welldyn-03): out-of-range values are refused with the reason, never listed (or logged as applied)
+        var chk = _evCheck(ty, v);
+        if (!chk.ok) { ST.note = 'Event not added: ' + chk.msg; _renderNote(); return null; }
+        var args = chk.args;
         var e = { t: t, type: ty, args: args, src: 'user' };
         ST.events.push(e); ST.events.sort(function (a, b) { return a.t - b.t; });
         if (ST.sim) ST.sim.schedule([e]);
@@ -1316,6 +1390,7 @@
     // ── page entry points ────────────────────────────────────────────────────
     function render(body) {
         _pause('reset'); _cancel();
+        ST.evRestored = null;
         ST.M = _read();
         body.innerHTML = CSS + _bodyHtml();
         var U = _U();
@@ -1348,7 +1423,7 @@
     if (typeof document !== 'undefined' && document.addEventListener) {
         var gone = function () {
             if (!ST.sim && !ST.run) return;
-            _dispose(); ST.run = null; ST.runNote = null; ST.viewSim = null; ST.mHash = null; ST.optsHash = null; ST.events = [];
+            _dispose(); ST.run = null; ST.runNote = null; ST.viewSim = null; ST.mHash = null; ST.optsHash = null; ST.events = _storedEvents();
             ST.note = 'The well changed: the previous run was discarded.';
         };
         document.addEventListener('wts:well-changed', gone);
@@ -1387,7 +1462,9 @@
         badge: 'Production',
         bc: 'dc-b-green',
         desc: 'Play a Well Performance well in time: start-up, choke changes, shut-in and build-up, gas-well loading and unloading, foamer, intermittent production, gas-lift unloading and ESP start-up, with a recorder, replay files and cases.',
-        hooks: { silent: true, after: function () { G.calcWellDyn(); } },
+        hooks: { silent: true, after: function () { _eventsAfterRestore(); G.calcWellDyn(); },
+            collect: function () { return { events: _clone(ST.events) || [] }; },
+            restore: function (body, x) { ST.evRestored = x ? _cleanEvents(x.events) : null; } },
         render: function (body) { return G.renderWellDyn(body); }
     };
     if (Array.isArray(G.__WD_STUBS)) G.__WD_STUBS = G.__WD_STUBS.filter(function (s) { return !/^(renderWellDyn|calcWellDyn|WTS_welldyn_page|welldyn)\b/.test(String(s)); });

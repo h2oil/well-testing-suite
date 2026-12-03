@@ -238,7 +238,9 @@ module.exports = [
     name: 'LF11 underload trip: the choke shut with the pump running → load below 40 % for 30 s → trip, a controller esp {on:false} event, f → 0',
     wp: WPK, opts: false, timeoutMs: 120000,
     run(_a, assert, ctx) {
-      const g = G(ctx), sim = create(g, F(ctx).esp(), { events: [{ t: 600, type: 'shutin' }, { t: 1500, type: 'open' }] }), tr = track(sim);
+      // 4.6.2: a shut-in now stops the pump with the well (audit welldyn-01); the 4.6.1 path tested here — the pump left running against the
+      // closed choke until the underload protection trips it — is kept behind ext.esp.shutInStop:false
+      const g = G(ctx), sim = create(g, F(ctx).esp(), { events: [{ t: 600, type: 'shutin' }, { t: 1500, type: 'open' }], ext: { esp: { shutInStop: false } } }), tr = track(sim);
       sim.run(1400);
       const tp = tr.trips.find((t) => t.kind === 'underload');
       assert.ok(tp && tp.t >= 610 + 30 - 1e-6 && tp.t < 900, 'underload trip 30 s after the load fell: ' + JSON.stringify(tr.trips));
