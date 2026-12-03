@@ -8097,8 +8097,8 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "course": "ex1-view-d 1280 800 bd7f2d5a,ex1-view-p 780 1688 a5daa59e,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 04183165,ex11-ck2d-d 980 481 f85a4898,ex2-ck101-d 296 313 ecc60528,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 f52d00b0,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 6531ccd6,ex9-ds101-d 296 349 c0f844c7",
     "dispersion": "res-d 491 488 4caee3b6,view-d 1280 800 329c3138,view-p 780 1688 fa30328b,weather-d 491 287 4664d775",
     "elec": "view-d 1280 800 e93f2161,view-p 780 1688 e2718cf7",
-    "esdhi": "res-d 449 260 e988e9f5,view-d 1280 800 8caea0ea,view-p 780 1688 623de604",
-    "esdlo": "res-d 449 157 86435490,view-d 1280 800 f0122c30,view-p 780 1688 dd5a62ec",
+    "esdhi": "res-d 449 292 3142e786,view-d 1280 800 93c00a02,view-p 780 1688 3bde589b",
+    "esdlo": "res-d 449 157 86435490,view-d 1280 800 f1ca038c,view-p 780 1688 df0b16ae",
     "flamearr": "res-d 449 455 2e387218,view-d 1280 800 e5b6f7b4,view-p 780 1688 2582e14e",
     "flare": "res-d 982 621 658333b8,view-d 1280 800 e02521a8,view-p 780 1688 ec9591b4",
     "flareghg": "res-d 491 348 4e7efb51,view-d 1280 800 d0fa0ba8,view-p 780 1688 230ff59a",
@@ -8114,9 +8114,9 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "help": "view-d 1280 800 7847caa4,view-p 780 1688 4fe4cd44",
     "historian": "export-d 982 331 b86996b1,view-d 1280 800 6442b9ee,view-p 780 1688 38ed2737",
     "home": "view-d 1280 800 360e9101,view-p 780 1688 3e8e1358",
-    "hydrate": "sum-d 945 178 76d57306,view-d 1280 800 e118477f,view-p 780 1688 5c93006e",
+    "hydrate": "sum-d 945 178 4e534143,view-d 1280 800 999e3662,view-p 780 1688 144bafc9",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 2bd22587",
-    "liquidline": "res-d 454 229 7f858d73,view-d 1280 800 883a1884,view-p 780 1688 f0f9f951",
+    "liquidline": "res-d 454 229 7f858d73,view-d 1280 800 ba0c0b31,view-p 780 1688 80c5bf94",
     "mcfshr": "view-d 1280 800 e90bec41,view-p 780 1688 b5ae245d",
     "modbus": "devs-d 945 82 749f6aa5,sum-d 982 255 83e4c1e6,view-d 1280 800 bba2f1fc,view-p 780 1688 66e4776e",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 4f70cdef",
@@ -8152,7 +8152,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8247516;   // total size of the image files (the offline download label)
+  M.bytes = 8253450;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -9261,7 +9261,7 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '4b481de8', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '47c47082', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
@@ -9277,7 +9277,7 @@ outputs: ['Computed Results~Time to relief, gas vented, margin.', 'Rationale~Wha
 verdicts: ['✓~PASS — t_fill~The ESD closes before the relief setting is reached. Keep the set points and response time.',
 '✗~FAIL — Hi-pilot would NOT~The relief device lifts first. Lower the hi-pilot to the value in the rationale, or shorten the ESD response.'],
 example: { title: DEF, setup: ['Heater shell: {{292|volumeFt3}} at {{23|temperature}}, backflow {{39.28|gasRate}}, hi-pilot {{112|pressureG}}, RV and MAWP {{125|pressureG}}, ESD 5 s.'],
-result: ['✗ FAIL: relief in 0.61 s, {{2273|gasVolumeStd}} vented. A pass needs {{19|pressureG}} or less.'],
+result: ['✗ FAIL: relief in 0.61 s, {{1995|gasVolumeStd}} vented. A pass needs {{19|pressureG}} or less.'],
 check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125 },
 expect: { pass: false, timeToReachRV_s: 0.6115 } } },
 pitfalls: ['No Z-factor: treat a small margin as a fail.', 'Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV is flagged. So are an RV above the MAWP, gas below {{-40|temperature}} and a gas SG outside 0.55–1.20.'],
@@ -9286,7 +9286,7 @@ related: ['esdlo', 'prv', 'liquidline'],
 shots: [Sh('view', 'both', 'ESD Hi-Pilot inputs', '', ['#wts_esdhi_loc~1']),
 Sh('res', 'desktop', 'Computed Results table', RES, [], { target: '#wts_esdhi_results .dtable:nth-child(3)', setup: CL('#wts_esdhi_calc', '#wts_esdhi_results .dtable') })]
 }),
-esdlo: Gd('esdlo', '36f51fe8', 'wts_esdlo_', {
+esdlo: Gd('esdlo', 'd86e0aef', 'wts_esdlo_', {
 keywords: ['PSL', 'leak'],
 notDocumented: ['calc_btn~' + ST + '5', 'reset_btn~step 6'],
 purpose: 'Checks that the lo-pilot (PSL) set point trips the ESD on a target leak in time, without false trips.',
@@ -9312,25 +9312,25 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '24305ead', '', {
+hydrate: Gd('hydrate', '129b8329', '', {
 keywords: ['methanol', 'glycol'],
-notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
+notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
-what: ['Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt) that puts it a margin below the target.'],
+what: ['Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt or Nielsen–Bucklin) that puts it a margin below the target.'],
 when: ['Will the choke form hydrates?', 'A quick inhibitor rate.'],
 steps: [{ t: 'Select **Hydrate Management**' + TS, shot: 'view' }, 'In **System Inputs**, choose the **Inhibitor**, enter the **Free-water rate** and **Gas SG**.',
 'On each segment card, enter the pressures, temperatures and **Operating-T target**.', 'Select **Recompute all nodes**. Each card shows a risk badge.',
-'A **Local injection rate** of 0 is replaced by the recommended rate when you select **Recompute all nodes**; a value you type is kept.', { t: 'Read the **Inhibitor Injection Summary** ①.', shot: 'sum' }],
+'A **Local injection rate** you type is kept; **Set all to recommended** refills it.', { t: 'Read the **Inhibitor Injection Summary** ①.', shot: 'sum' }],
 inputs: ['Upstream P~hy_up_P_1~p~2000', 'Upstream T~hy_up_T_1~t~105', 'Downstream P~hy_dn_P_1~p~885~Sets the hydrate temperature.', 'Downstream T~hy_dn_T_1~t~41',
 'Operating-T target~hy_tgt_1~t~41~Coldest temperature to protect.', 'Local injection rate~wts_hydrate_inj_1~~0~cc/min.', 'Inhibitor~wts_hydrate_inhib~~Methanol (MeOH)',
 'Gas flow rate~wts_hydrate_q~G~25', 'Free-water rate~wts_hydrate_qw~Q~400', 'Gas SG~wts_hydrate_sg~s~0.78', 'Safety margin~wts_hydrate_safety~D~5'],
 outputs: ['Risk badge~NO HYDRATE RISK, MARGINAL (within {{5|tempDelta}}) or HYDRATE RISK, without inhibitor.',
-'Thyd WITH inhibitor~At the local rate. NO INHIBITOR SHORTFALL is clear. MARGINAL is within {{5|tempDelta}}: raise the rate. MORE INHIBITOR HAS TO BE ADDED: raise the rate or heat.',
+'Thyd WITH inhibitor~At the local rate. NO INHIBITOR SHORTFALL is clear. MARGINAL is within the margin: raise the rate. MORE INHIBITOR HAS TO BE ADDED: raise the rate or heat.',
 'Inhibitor Injection Summary~Depression, wt %, rates.'],
 example: { title: DEF, setup: ['Methanol, {{25|gasRate}}, {{400|liquidRate}} water, gas SG 0.78; after the choke {{885|pressureG}} at {{41|temperature}}.'],
-result: ['After the choke: hydrates at {{65.6|temperature|1}}, HYDRATE RISK; 28.9 wt % methanol. At the recommended rate the card shows MARGINAL.'],
-check: { kind: 'page', tol: 0.002, expectIds: { hy_thyd_1: 65.59, hy_status_1: 'MARGINAL — within 5 °F' }, expectText: ['HYDRATE RISK — T_op below T_hyd'] } },
-pitfalls: ['Sweet gas and free water only. Above about 30 wt % methanol, check on [[cheminj]].'],
+result: ['After the choke: hydrates at {{65.6|temperature|1}}, HYDRATE RISK; 31.3 wt % methanol. At the recommended rate the card shows NO INHIBITOR SHORTFALL.'],
+check: { kind: 'page', tol: 0.002, expectIds: { hy_thyd_1: 65.59, hy_status_1: 'NO INHIBITOR SHORTFALL' }, expectText: ['HYDRATE RISK — T_op below T_hyd'] } },
+pitfalls: ['Sweet gas and free water only: condensed water is on [[cheminj]].'],
 refs: [{ std: 'Hammerschmidt equation', note: 'depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }],
 related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
@@ -9383,7 +9383,7 @@ refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, 
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
 }),
-liquidline: Gd('liquidline', '0e937304', 'wts_ll_', {
+liquidline: Gd('liquidline', 'e91ae97b', 'wts_ll_', {
 keywords: ['blowby', 'LCV'],
 notDocumented: ['calc_btn~' + ST + '4', 'gor~read-only, gas rate ÷ oil rate'],
 purpose: 'Gas blowby through a failed-open separator dump valve: is a restrictive orifice needed, and does it protect the tank?',
