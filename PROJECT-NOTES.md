@@ -11,7 +11,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   Hydrate: the design wt % is the Chemical Injection rule (WTS_cheminj.requiredWt 'auto': the larger of Hammerschmidt and
   Nielsen-Bucklin for MeOH / MEG; Separator BPV default 46.5 → 52.9 wt % MeOH, MEG 59.3 → 68.5) and methanol lost to the gas is
   WTS_cheminj.methanolLoss × the gas rate at each node instead of a flat +30 % (lean gas 25 MMscf/d, 10 bbl/d, 1,000 psig / 40 °F:
-  73.1 → 100.6 lb/h; 2 bbl/d: 14.6 → 50.3 lb/h; the default 400 bbl/d WH-choke node drops 29,396 → 25,837 cc/min); same ΔT, wt %
+  73.1 → 100.6 lb/h; 2 bbl/d: 14.6 → 50.3 lb/h; the default 400 bbl/d WH-choke node drops 29,396 → 25,837 cc/min — the rate can fall where free water is large; rates saved by 4.6.1 come back as user-set and are judged against the new recommendation until Set all to recommended); same ΔT, wt %
   and vapour loss as the Chemical Injection engine on the same node (the remaining differences are its condensed water and the
   glycol loss basis: +5 % here, 1 % there). The old rule stays reachable (WTS_hydrate_compute method 'legacy'; also the fallback
   without the engine, with a warning). One user safety margin for the risk badge, the recommendation and the segment status (the
@@ -21,7 +21,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   stops at 0 psig (was −21,217 psig) with a linear-model validity warning above 30 % of the absolute flowing pressure. ESD Hi-Pilot:
   on a PASS nothing vents (the gas entering during the response is its own row); on a FAIL vent = q·(t_resp − t_fill) (default
   2,273 → 1,995 scf). Hydrate, Liquid Line and both ESD pages recompute on every edit and once after a reload / project open
-  (host `__r5Recalc` → `WTS_pageRecalc.<route>`, silent restore); a first ESD open with nothing saved still waits for Calculate
+  (host `__r5Recalc` → `WTS_pageRecalc.<route>`, silent restore; the ESD Lo-Pilot schematic is redrawn for the restored location); a first ESD open with nothing saved still waits for Calculate
   (the results-on-open screenshots would have broken the 8.27 MB image cap). calc-g4 / calc-p7-base / cheminj-page expectations
   updated to the new rule (hand formulas in the tests); help hydrate / esdhi example numbers, 10 help shots re-taken (8,253,450 bytes),
   help text within the caps (safety file 35,391 of 35,400 bytes).

@@ -90,6 +90,13 @@ module.exports = [
       assert.near(n.wt_pct_ham, 46.53, 0.02, 'Hammerschmidt shown for comparison');
       assert.strictEqual(n.method_used, 'nb');
       assert.near(n.inhibitor_lb_hr, h.aq, 0.01 * h.aq, 'aqueous methanol');
+      // The pre-4.6.2 rule stays reachable: Hammerschmidt + flat +30 % (46.53 wt %, 63,081.1 cc/min).
+      const L = W.WTS_hydrate_compute(app.toWin({ gasFlowRate_MMscfd: 25, waterRate_bpd: 400, gasSG: 0.78, inhibitor: 'methanol', method: 'legacy',
+        nodes: [{ P_downstream_psig: 197, T_downstream_F: -13 }] })).nodes[0];
+      const legacyCc = 400 * 350 / 24 * h.Wh / (100 - h.Wh) / 6.6 * 3785.41 / 60 * 1.30;
+      assert.near(L.wt_pct_needed, h.Wh, 1e-9, 'legacy wt %');
+      assert.near(L.injection_rate_cc_min, legacyCc, 1e-6, 'legacy cc/min');
+      assert.near(legacyCc, 63081.1, 0.1);
       assert.ok(n.warnings.some((w) => /Nielsen/.test(w)), 'method note: ' + n.warnings.join(' | '));
       assert.ok(n.warnings.some((w) => /vapour-loss correlation.*outside/i.test(w)), '−13 °F is outside the K-value range: ' + n.warnings.join(' | '));
       const g = comp('meg').nodes[0], hg = hand({ pg: 197, t: -13, sg: 0.78, margin: 5, qw: 400, qg: 25, key: 'meg' });
@@ -168,6 +175,18 @@ module.exports = [
       assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), rate * 5, 0.01);
       c.win.WTS_rerender({ discardPending: true }); c.flush(10);
       assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), rate * 5, 0.01, 'after WTS_rerender');
+      // The restored location's schematic (the silent restore fires no change event).
+      c.select('wts_esdlo_location', 'downstreamSSV'); set(c, { wts_esdlo_volume: 4.36 }); saveNow(c);
+      const svg = (x) => x.el('wts_esdlo_schematic').innerHTML.replace(/\s(role|aria-label|data-a11y-auto)="[^"]*"/g, '');
+      const want = svg(c);
+      const d = c.reload(); d.hook.nav('esdlo'); d.flush(10);
+      assert.strictEqual(d.el('wts_esdlo_location').value, 'downstreamSSV');
+      assert.strictEqual(svg(d), want, 'schematic highlights the restored location');
+      // Calculate pressed with no edit, then a reload: the results come back too.
+      const e = d.reload(); e.hook.nav('esdhi'); e.flush(10);
+      e.click('wts_esdhi_reset'); e.click('wts_esdhi_calc'); saveNow(e);
+      const f = e.reload(); f.hook.nav('esdhi'); f.flush(10);
+      assert.includes(txt(f, 'wts_esdhi_results'), 'PASS', 'esdhi results after Calculate-only + reload');
       assert.deepEqual(c.consoleErrors(), []);
     },
   },

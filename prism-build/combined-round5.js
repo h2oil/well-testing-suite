@@ -1434,7 +1434,14 @@
         }
     };
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
-    G.WTS_pageRecalc.esdlo = function () { if (_hasDoc && document.getElementById('wts_esdlo_root')) _runCalc(); };
+    G.WTS_pageRecalc.esdlo = function () {
+        if (!_hasDoc || !document.getElementById('wts_esdlo_root')) return;
+        // The silent restore does not fire the location change: redraw the
+        // schematic for the restored location (without re-applying its defaults).
+        var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic');
+        if (sel && sch) sch.innerHTML = _schematicSVG(sel.value);
+        _runCalc();
+    };
 
     // ───────────────────────────────────────────────────────────────
     // CALCULATE handler — reads DOM, runs compute, paints results.
