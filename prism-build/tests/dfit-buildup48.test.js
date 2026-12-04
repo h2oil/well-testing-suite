@@ -24,10 +24,10 @@ function bu(pStar, k, o) {
   const t0 = Date.UTC(2026, 0, 10);
   return {
     input: { depth: { grad: 0.35, gaugeTVD: 9900, datumTVD: o.datum != null ? o.datum : 10000 } },
-    well: { h: o.h != null ? o.h : 40 },
+    well: { h: o.h != null ? o.h : 40, mu: o.mu != null ? o.mu : 1 },
     tests: [
       { id: 'B1', date: '2025-12-01', tc_ms: t0 - 40 * 864e5, status: 'interpreted', pStarDatum: 4700, result: { final: { k: 9, pStar: 4665 } } },
-      { id: 'B2', date: '2026-01-10', tc_ms: t0, status: 'interpreted', pStarDatum: pStar, result: { final: { k: k, pStar: pStar - 35 }, chosen: { key: 'homogeneous' } } },
+      { id: 'B2', date: '2026-01-10', tc_ms: t0, status: 'interpreted', pStarDatum: pStar, result: { final: { k: k, kh: o.kh, pStar: pStar - 35 }, chosen: { key: 'homogeneous' } } },
       { id: 'B3', date: '2026-01-20', tc_ms: t0 + 10 * 864e5, status: 'interpreted', pStarDatum: 4100, result: { kHeld: true, final: { k: 0.5, pStar: 4065 } } },
       { id: 'B4', date: '2026-01-25', tc_ms: t0 + 15 * 864e5, status: 'excluded', pStarDatum: 4000, result: { final: { k: 1, pStar: 3965 } } },
     ],
@@ -64,6 +64,13 @@ module.exports = [
       assert.ok(r.notes.some((n) => /^h differs \(DFIT 40 ft, build-up 60 ft\)/.test(n)));
       r = f(Object.assign({}, DFIT, { kLo: null, kHi: null }), bu(4560, 0.006));
       assert.ok(r.k.consistent === true && Math.abs(r.k.ratio - 0.505) < 1e-9, 'point k: ratio 0.505 within 1/3 … 3');
+      // kh/μ (DFIT radial after-closure): 2.0 md·ft/cp vs build-up kh 2.5 md·ft / μ 1 cp → ratio 0.8, consistent; vs kh 10 → 0.2, differ
+      r = f(Object.assign({}, DFIT, { khmu: 2.0 }), bu(4560, 0.05, { kh: 2.5 }));
+      assert.ok(r.k.khmu && Math.abs(r.k.khmu.ratio - 0.8) < 1e-12 && r.k.khmu.consistent === true);
+      assert.match(r.k.text, / kh\/μ: build-up 2\.5 vs DFIT 2 md·ft\/cp, ratio 0\.8 — consistent\.$/);
+      r = f(Object.assign({}, DFIT, { khmu: 2.0 }), bu(4560, 0.05, { kh: 10 }));
+      assert.strictEqual(r.k.khmu.consistent, false);
+      assert.strictEqual(f(DFIT, bu(4560, 0.05, { kh: 2.5 })).k.khmu, undefined, 'no DFIT kh/μ: no line');
       assert.strictEqual(f(DFIT, { tests: [] }).available, false);
       assert.strictEqual(f(Object.assign({}, DFIT, { forOtherDataset: true }), bu(4560, 0.05)).available, false);
       assert.strictEqual(f(null, bu(4560, 0.05)).available, false);

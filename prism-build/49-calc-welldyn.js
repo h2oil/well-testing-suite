@@ -363,9 +363,11 @@
         }
         return null;
     }
+    function _sameEv(a, b) { return !!(a && b && Math.abs(a.t - b.t) < 1e-6 && a.type === b.type && JSON.stringify(a.args || {}) === JSON.stringify(b.args || {})); }
+    function _logHas(log, ev) { return (log || []).some(function (l) { return _sameEv(l, ev) && !l.ignored; }); }
     function _failNote(F) {
         if (!F) return 'The run has ended: Reset to start again.';
-        var why = 'The run stopped at ' + _hms(F.t) + ': the time step failed' + (F.cause ? ' (' + (CAUSE_TXT[F.cause] || F.cause) + ')' : '') + '.';
+        var why = 'The run stopped at ' + _hms(F.t) + ': ' + (F.code === 'ENGINE_ERROR' ? 'the engine stopped with an error' : 'the time step failed' + (F.cause ? ' (' + (CAUSE_TXT[F.cause] || F.cause) + ')' : '')) + '.';
         if (!F.ev) return why + ' No operating event preceded it, so the same settings fail again at the same moment: change the settings and Reset.';
         return why + ' It followed the event "' + _evLabel(F.ev) + '" at ' + _hms(F.ev.t) + (F.snapT != null ? '. Continue from here resumes at ' + _hms(F.snapT) +
             ' without that event (it is refused and removed from the scenario); Reset starts again.' : '; no snapshot before it: Reset starts again.');
@@ -373,7 +375,8 @@
     function _onFail(r) {
         var sim = ST.sim, t = sim ? sim.state.t : 0;
         var F = { t: t, code: r.code || 'STEP_FAIL', cause: r.cause || null, ev: _failEvent(sim, t), snapT: null };
-        if (F.ev && ST.rec) { var sn = ST.rec.snapAt(F.ev.t); if (sn) F.snapT = sn.t; }
+        // the last snapshot whose engine log does not hold the event yet (a snapshot at the event's own time normally precedes it)
+        if (F.ev && ST.rec) { var sn = ST.rec.snapAt(F.ev.t); while (sn && _logHas(sn.log, F.ev)) sn = ST.rec.snapAt(sn.t - 1e-6); if (sn) F.snapT = sn.t; }
         ST.fail = F;
         _pause('error');
         ST.ended = true;
@@ -489,9 +492,11 @@
     function _stepOnce() {
         if (!ST.sim && !_build('step')) { _renderAll(); return null; }
         if (ST.playing) _pause('step');
+        if (ST.fail) { ST.note = _failNote(ST.fail); _renderAll(); return { ok: false, code: 'ENDED' }; }   // keeps the Continue point
         ST.scrubT = null;
         var r; try { r = ST.sim.step(); } catch (e) { r = { ok: false, code: 'ENGINE_ERROR' }; }
         ST.target = ST.sim.state.t;
+        if (r && r.ok === false && r.code !== 'ENDED') { _onFail(r); return r; }       // 4.8: a failure reached with Step is handled as in Play
         _renderAll();
         return r;
     }
@@ -539,10 +544,11 @@
         ST.rec.attach(ST.sim);
         // 4.8 (audit welldyn-12): continuing from before the event that preceded a failed step refuses that event
         var refused = null;
-        if (F && F.ev && sn.t <= F.ev.t + 1e-9) {
+        if (F && F.ev && sn.t <= F.ev.t + 1e-9 && !_logHas(ST.sim.log, F.ev)) {
             ST.sim.refuse(F.ev, 'refused: the time step failed ' + _hms(Math.max(0, F.t - F.ev.t)) + ' after it (Continue from here)');
-            var key = JSON.stringify(F.ev.args || {});
-            ST.events = ST.events.filter(function (e) { return !(Math.abs(e.t - F.ev.t) < 1e-6 && e.type === F.ev.type && JSON.stringify(e.args || {}) === key); });
+            ST.events = ST.events.filter(function (e) { return !_sameEv(e, F.ev); });
+            // a replay file of this run must not schedule it again (its settings carry the create options' scenario events)
+            if (ST.createOpts && Array.isArray(ST.createOpts.events)) ST.createOpts.events = ST.createOpts.events.filter(function (e) { return !_sameEv(e, F.ev); });
             refused = F.ev;
         }
         ST.fail = null;
@@ -724,7 +730,8 @@
         if (!M || !E || !RC) return { ok: false, code: 'MISSING_ENGINE' };
         var o = _clone(ST.run.settings) || {};
         // the scenario events of the settings plus the interactive ones of the log (controller events are re-made by the engine)
-        o.events = (Array.isArray(o.events) ? o.events : []).concat((ST.run.events || []).filter(function (e) { return e && e.src === 'user'; }));
+        // (4.8: an event refused after a failed step is not applied again)
+        o.events = (Array.isArray(o.events) ? o.events : []).concat((ST.run.events || []).filter(function (e) { return e && e.src === 'user' && !/^refused/.test(String(e.ignored || '')); }));
         var sim = E.create(M, o); if (!sim || sim.ok === false) return { ok: false, code: sim && sim.code };
         var rec = RC.create({ every_s: ST.rec.every_s, snapEvery_s: 1e9 }); rec.attach(sim);
         var dur = ST.run.duration_s || _span()[1], w0 = _now();
@@ -825,9 +832,13 @@
         var rows = [], room = Math.max(10, BU_MAXROWS - (n - k0)), every = Math.max(1, Math.ceil(k0 / room));
         for (var j = 0; j < k0; j++) if ((k0 - 1 - j) % every === 0 && _fin(pw[j])) rows.push([T[j] / 3600, pw[j]]);
         for (var m = k0; m < n; m++) if (_fin(pw[m])) rows.push([T[m] / 3600, pw[m]]);
-        var P = res.params;
-        return { ok: true, gas: gas, tShut_h: tShut / 3600, dtEnd_h: (T[n - 1] - tShut) / 3600, pwf0: pw[k0], q: qLast, steps: steps, rows: rows,
-            well: { q: qLast, B: _fin(P.B) ? P.B : undefined, mu: P.mu, ct: P.ct, h: P.h, phi: P.phi, rw: P.rw, fluid: gas ? 'gas' : 'oil', testType: 'buildup' }, k_entered: P.k };
+        var P = res.params, Bv = _fin(P.B) && P.B > 0 ? P.B : null, Bsrc = 'entered', M = sim.M || ST.M, Fp = null;
+        try { if (sim.C && sim.C.F && typeof sim.C.F.at === 'function') Fp = sim.C.F.at(res.pr, M && M.res ? +M.res.T_F : 200); } catch (e) { Fp = null; }
+        // no B entered (the line source does not use it): the fluid's at p̄r — the liquid basis weights oil and water by their fractions
+        if (Bv == null && !gas && Fp && _fin(Fp.bo)) { var fo = _fin(Fp.fo) ? Fp.fo : 1, fw = _fin(Fp.fw) ? Fp.fw : 0; Bv = fo * Fp.bo + fw * (_fin(Fp.bw) ? Fp.bw : 1); Bsrc = 'fluid'; }
+        var gasIn = gas ? { T_F: M && M.res && _fin(+M.res.T_F) ? +M.res.T_F : null, sg: Fp && _fin(Fp.sgGas) ? Fp.sgGas : (M && M.fluid && _fin(+M.fluid.sgg) ? +M.fluid.sgg : null) } : null;
+        return { ok: true, gas: gas, Bsrc: Bv == null ? null : Bsrc, gasIn: gasIn, tShut_h: tShut / 3600, dtEnd_h: (T[n - 1] - tShut) / 3600, pwf0: pw[k0], q: qLast, steps: steps, rows: rows,
+            well: { q: qLast, B: Bv == null ? undefined : Bv, mu: P.mu, ct: P.ct, h: P.h, phi: P.phi, rw: P.rw, fluid: gas ? 'gas' : 'oil', testType: 'buildup' }, k_entered: P.k };
     }
     function _toPrism() {
         var d = _buData(), f = G.PRiSM_openExternalBuildup;
@@ -838,13 +849,18 @@
         var o = { ds: { t: d.rows.map(function (r) { return r[0]; }), p: d.rows.map(function (r) { return r[1]; }), q: null, name: 'Well Dynamics build-up (simulated)', source: 'welldyn' },
             pasteText: pasteText, multiRate: d.steps, well: d.well, tShut: d.tShut_h, pwf0: d.pwf0, modelKey: 'homogeneous', fitC4: null };
         var r = null;
+        // gas: PRiSM's m(p) needs the reservoir temperature and the gas gravity of this well (C1 T_F, sg) before the dataset commit
+        if (d.gasIn && typeof G.PRiSM_setWell === 'function') {
+            var gp = {}; if (_fin(d.gasIn.T_F)) gp.T_F = d.gasIn.T_F; if (_fin(d.gasIn.sg)) gp.sg = d.gasIn.sg;
+            try { G.PRiSM_setWell(gp, { source: 'user', origin: 'welldyn' }); } catch (e) { /* PRiSM keeps its own */ }
+        }
         try { r = f(o); } catch (e) { r = { ok: false }; }
         if (!r || r.ok === false) { ST.note = 'PRiSM could not open the simulated build-up.'; _renderNote(); return { ok: false, code: 'PRISM_REFUSED' }; }
-        ST.note = 'Sent to PRiSM: the build-up from ' + _hms(d.tShut_h * 3600) + ' (' + d.rows.length + ' points, ' + d.steps.length + ' rate steps). Provisional: the simulated transient takes its size from the IPR, so PRiSM\'s k is the one of the simulated slope, not necessarily the entered ' + _fmt(d.k_entered, 1) + ' md.';
+        ST.note = 'Sent to PRiSM: the build-up from ' + _hms(d.tShut_h * 3600) + ' (' + d.rows.length + ' points, ' + d.steps.length + ' rate steps' + (d.Bsrc === 'fluid' ? '; B ' + _fmt(d.well.B, 3) + ' from the fluid at p̄r' : '') + '). Provisional: the simulated transient takes its size from the IPR, so PRiSM\'s k is the one of the simulated slope, not necessarily the entered ' + _fmt(d.k_entered, 1) + ' md.';
         _renderNote();
         if (typeof G.WTS_nav === 'function') G.WTS_nav('prism');
         if (typeof G.PRiSM_gotoStep === 'function') { try { G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ } }
-        return { ok: true, n: d.rows.length, steps: d.steps, tShut_h: d.tShut_h, pwf0: d.pwf0, q: d.q, well: d.well };
+        return { ok: true, n: d.rows.length, steps: d.steps, tShut_h: d.tShut_h, pwf0: d.pwf0, q: d.q, well: d.well, Bsrc: d.Bsrc, gasIn: d.gasIn };
     }
     function _resWrite(src) {
         var C = G.WTS_wd_cases, Wm = G.WTS_wp_model;

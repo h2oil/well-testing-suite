@@ -3,7 +3,7 @@
 // WF1 a step that fails every halving (oil example, bean 1/64 at 0:12:00 → NEWTON at 0:21:43): the run stops cleanly with the time, the
 //     cause and the preceding event in #wd_note; Play no longer requests frames forever at the failure time (4.7: playing stayed true
 //     with a frame pending and the time never moved); Continue from here resumes at the last snapshot before the event without it
-//     (logged "refused", removed from the scenario) and the run goes on to its end
+//     (logged "refused", removed from the scenario) and the run goes on; its replay file does not schedule the event again (re-run = recording)
 // WF2 a failure with no operating event before it: no Continue (the deterministic engine would fail again at the same moment), the
 //     note says to change the settings and Reset; Play is refused
 // WF3 Continue from here at a snapshot taken at an event time does not list that event twice (the recorder dropped the restored
@@ -15,6 +15,10 @@
 //     k = 162.6 q B μ / (m h) ≈ 71.4 md = the recorder's k ≈; PRiSM's Horner line on Δt 1–2.5 h on the handed-over data gives the
 //     same k within 3 % (not the entered 50 md: the simulated transient takes its size from the IPR — welldyn-05, said in the note)
 // WF5 the hand-off is hidden without a shut-in at the end and refused with the reason for an IPR-reservoir build-up
+// WF6 a failure after a toolbar action (bean 24 applied at once through setChoke, never pending; the failure forced once) and with Step: the event is named and refused on
+//     Continue; an engine that throws stops the run with "the engine stopped with an error" and Play is refused
+// WF7 hand-off without an entered B (the line source does not use it): oil B = f_o·B_o + f_w·B_w of the fluid at p̄r (hand 0.7427 × 1.2788
+//     + 0.2573 × 1.0339 = 1.2158); gas: fluid gas with the reservoir temperature (230 °F) and gas gravity (0.65) written to PRiSM C1
 'use strict';
 
 const WPK = 'WD48';
@@ -68,6 +72,8 @@ module.exports = [
       openPage(app, 'oil');
       const e = addEvent(app, 0.2, 'bean', 1);
       assert.ok(e && e.args.bean64 === 1, 'bean 1/64 is in range and listed');
+      P(app).build();                                            // the event is now a scenario event of the create options
+      assert.ok(P(app).state().createOpts.events.some((x) => x.type === 'bean'));
       playUntil(app);
       const st = P(app).state(), S = P(app).sim().state;
       assert.ok(Math.abs(S.t - 1303.1) < 30, 'the step fails ≈ 0:21:43 on this build: ' + S.t.toFixed(1));
@@ -99,6 +105,13 @@ module.exports = [
       assert.strictEqual(log.length, 1, 'one event row: ' + JSON.stringify(log));
       assert.match(String(log[0].ignored), /^refused: the time step failed 0:09:43 after it/);
       assert.match(app.el('wd_evbody').innerHTML, /refused: the time step failed/);
+      // a replay file of the continued run does not schedule the refused event again; its re-run reproduces the recording
+      const file = P(app).runFile();
+      assert.ok(!file.settings.events.some((x) => x.type === 'bean'), 'not in the file settings');
+      const ld = P(app).load(JSON.stringify(file));
+      assert.ok(ld && ld.ok !== false, 'file opened');
+      const rr = P(app).rerun(60000);
+      assert.ok(rr.ok && rr.cmp.ok && rr.complete, 'the re-run equals the recording: ' + rr.msg);
     },
   },
   {
@@ -204,6 +217,76 @@ module.exports = [
       assert.strictEqual(r.code, 'IPR');
       assert.match(app.el('wd_note').textContent, /IPR \(steady inflow\) reservoir: the BHP returns to p̄r without a pressure transient/);
       assert.strictEqual(g.PRiSM_dataset, before, 'PRiSM untouched');
+    },
+  },
+  {
+    name: 'WF6 a failure after a toolbar bean (applied at once), reached with Step, is named and refused on Continue; an engine that throws stops cleanly (audit welldyn-12)',
+    wp: WPK, integration: true,
+    run(_a, assert, ctx) {
+      const app = app0(ctx);
+      openPage(app, 'oil');
+      playUntil(app, 720);
+      const tB = P(app).sim().state.t;
+      // a toolbar action applies at once (never pending): the same engine call the toolbar's Set makes (_act → setChoke). A bean-1 toolbar
+      // change does not fail on this build (the deterministic failure of WF1 needs the scheduled event), so the failure is forced once
+      const bPrev = P(app).sim().state.bean64;
+      P(app).sim().setChoke(24);
+      for (let i = 0; i < 5; i++) assert.ok(P(app).step().ok, 'real steps after the toolbar bean');
+      const sim0 = P(app).sim(), orig = sim0.step;
+      sim0.step = function () { sim0.step = orig; sim0.ended = true; return { ok: false, t: sim0.state.t, dt: 0, code: 'STEP_FAIL', cause: 'DP_LIMIT', applied: [] }; };
+      const r = P(app).step();
+      assert.ok(r && r.ok === false && r.code === 'STEP_FAIL', 'the step failed');
+      const st = P(app).state();
+      assert.ok(st.fail && st.fail.ev && st.fail.ev.type === 'bean' && st.fail.ev.src === 'user' && Math.abs(st.fail.ev.t - tB) < 1e-9, 'the toolbar bean is named');
+      assert.ok(st.fail.snapT !== null && st.fail.snapT <= tB, 'Continue point at or before the bean');
+      assert.match(app.el('wd_note').textContent, /pressure change above the limit\)\. It followed the event "Bean 24\/64"/);
+      assert.strictEqual(P(app).step().code, 'ENDED', 'Step after the failure does nothing');
+      const c = P(app).cont();
+      assert.ok(c.ok && c.refused && c.refused.src === 'user', 'refused on Continue: ' + JSON.stringify(c));
+      assert.strictEqual(P(app).sim().state.bean64, bPrev, 'the bean before the toolbar change');
+      playUntil(app, 1800);
+      assert.ok(P(app).sim().state.t >= 1799 && !P(app).state().fail, 'runs past the old failure');
+      assert.ok(P(app).rec().events().some((e) => e.type === 'bean' && /^refused/.test(String(e.ignored))), 'logged refused');
+      // an engine that throws
+      const sim = P(app).sim();
+      sim.run = function () { throw new Error('boom'); };
+      P(app).play(); TS += 100; P(app).frame(TS); TS += 100; P(app).frame(TS);
+      assert.strictEqual(P(app).state().playing, false);
+      assert.match(app.el('wd_note').textContent, /^The run stopped at \d+:\d\d:\d\d: the engine stopped with an error\./);
+      assert.strictEqual(P(app).play(), false, 'Play refused');
+      assert.ok(!P(app).state().raf);
+    },
+  },
+  {
+    name: 'WF7 Build-up to PRiSM without an entered B: oil B from the fluid at p̄r (hand 1.2158); gas with its temperature and gravity in PRiSM C1',
+    wp: WPK, integration: true,
+    run(_a, assert, ctx) {
+      const app = app0(ctx), g = app.win;
+      g.confirm = () => true;
+      const out = {};
+      for (const k of ['oil', 'gas']) {
+        openPage(app, k);
+        const set = { wd_resmode: 'transient', wd_k: 5, wd_h: 50, wd_phi: 0.15, wd_ct: 1e-4, wd_mu: '', wd_B: '', wd_rw: 0.354, wd_re: 1500, wd_S: 0 };
+        Object.keys(set).forEach((id) => { app.input(id, String(set[id])); app.change(id, String(set[id])); });
+        P(app).scenario('shutin');
+        app.input('wd_dur', '2.5'); app.change('wd_dur', '2.5');
+        P(app).build();
+        assert.strictEqual(P(app).sim().res.params.B, null, k + ': no B in the reservoir inputs');
+        playUntil(app);
+        const r = P(app).toPrism();
+        assert.ok(r.ok, k + ' ' + JSON.stringify(r));
+        out[k] = { r, W: g.PRiSM_getWell() };
+      }
+      const o = out.oil;
+      assert.strictEqual(o.r.Bsrc, 'fluid');
+      assert.ok(Math.abs(o.r.well.B - (0.7427 * 1.2788 + 0.2573 * 1.0339)) < 2e-4, 'oil B ' + o.r.well.B.toFixed(4) + ' = hand 1.2158');
+      assert.ok(Math.abs(o.W.B - o.r.well.B) < 1e-12, 'C1 B');
+      const gs = out.gas;
+      assert.strictEqual(gs.W.fluid, 'gas');
+      assert.strictEqual(gs.r.Bsrc, null, 'no B for gas (m(p) analysis)');
+      assert.ok(gs.r.gasIn.T_F === 230 && Math.abs(gs.r.gasIn.sg - 0.65) < 1e-12, JSON.stringify(gs.r.gasIn));
+      assert.ok(gs.W.T_F === 230 && Math.abs(gs.W.sg - 0.65) < 1e-12, 'C1 T_F / sg: ' + gs.W.T_F + ' / ' + gs.W.sg);
+      assert.ok(g.PRiSM.multiRate.length >= 2 && g.PRiSM.multiRate[g.PRiSM.multiRate.length - 1].q === 0);
     },
   },
 ];

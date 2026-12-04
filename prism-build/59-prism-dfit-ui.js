@@ -2627,7 +2627,7 @@
         if (!s || typeof f !== 'function' || !B || !B.store || typeof B.store.loadState !== 'function') return null;
         var raw = null; try { raw = B.store.loadState(); } catch (e) { raw = null; }
         if (!raw || !raw.analysis) return null;
-        var w = _well(), d = { pi: s.pi || null, k: s.k, kLo: s.kLo, kHi: s.kHi, datumTvd: T.inputs ? T.inputs.datumTvd : null, h: w.h, at: s.at, stale: !!s.stale, forOtherDataset: !!s.forOtherDataset };
+        var w = _well(), d = { pi: s.pi || null, k: s.k, kLo: s.kLo, kHi: s.kHi, khmu: s.khmu, datumTvd: T.inputs ? T.inputs.datumTvd : null, h: w.h, at: s.at, stale: !!s.stale, forOtherDataset: !!s.forOtherDataset };
         var r = null; try { r = f(d, raw.analysis); } catch (e) { r = null; }
         return r && r.ok && r.available ? r : null;
     }

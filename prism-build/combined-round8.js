@@ -26040,12 +26040,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
     // ── DFIT ↔ Build-up Surveillance cross-check (4.8, audit dfit_buildup-9; provisional, display only) ──
     // PRiSM_dfit_buildupCheck(dfit, bu, opts) → {ok, available, verified:false, provisional, test, p, k, notes[]}
-    //   dfit {pi:{value, lo, hi, label}, k, kLo, kHi, datumTvd, h, at, stale, forOtherDataset} — the stored DFIT test summary and its inputs
+    //   dfit {pi:{value, lo, hi, label}, k, kLo, kHi, khmu, datumTvd, h, at, stale, forOtherDataset} — the stored DFIT test summary and its inputs
     //   bu   the Build-up Surveillance analysis of the same well (WTS_buildup.store.loadState().analysis): the latest interpreted test that is
     //        not excluded and not k-held is compared
     // p_i against p*: only at the same datum (both datums entered, within 5 ft; both psia); "consistent" when the DFIT p_i bracket and the
     // p* range overlap or |Δp| ≤ max(50 psi, 1.5 % of p*). k: "consistent" when the build-up k lies within the DFIT k bounds widened by
-    // a factor 3 (or within a factor 3 of the DFIT point k). The tolerances are ASSUMPTIONS (no published benchmark: verified:false); p*
+    // a factor 3 (or within a factor 3 of the DFIT point k); kh/μ (when the DFIT gives it) within a factor 3. The tolerances are ASSUMPTIONS (no published benchmark: verified:false); p*
     // is below p_i once the drainage area has depleted between the two tests, and the DFIT k uses its own h and μ. Nothing here is stored
     // or hashed: it is computed when shown.
     var XC_TOL_PSI = 50, XC_TOL_FRAC = 0.015, XC_K_FACTOR = 3, XC_DATUM_FT = 5;
@@ -26099,6 +26099,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 K.compared = true; K.ratio = dK / bk; K.consistent = K.ratio >= 1 / kf && K.ratio <= kf;
                 K.text = 'Build-up k ' + fmtSig(bk, 3) + ' md vs DFIT k ' + fmtSig(dK, 3) + ' md: ratio ' + fmtSig(K.ratio, 2) + ' — ' + (K.consistent ? 'consistent' : 'differ') + ' (tolerance: a factor ' + fmt(kf, 0) + ').';
             } else K.text = 'k not compared: the DFIT has no k.';
+            // kh/μ when the DFIT after-closure radial analysis gives it (kh/μ needs neither h nor μ of the DFIT): build-up kh / μ of its well
+            var bmu = bu.well && pos(+bu.well.mu) ? +bu.well.mu : null, bkh = pos(f.kh) ? f.kh : (bk && bu.well && pos(+bu.well.h) ? bk * +bu.well.h : null);
+            if (pos(dfit.khmu) && bkh && bmu) {
+                var r2 = dfit.khmu / (bkh / bmu);
+                K.khmu = { dfit: dfit.khmu, bu: bkh / bmu, ratio: r2, consistent: r2 >= 1 / kf && r2 <= kf };
+                K.text += ' kh/μ: build-up ' + fmtSig(bkh / bmu, 3) + ' vs DFIT ' + fmtSig(dfit.khmu, 3) + ' md·ft/cp, ratio ' + fmtSig(r2, 2) + ' — ' + (K.khmu.consistent ? 'consistent' : 'differ') + '.';
+            }
             out.k = K;
             var bh = bu.well && pos(+bu.well.h) ? +bu.well.h : null;
             if (pos(dfit.h) && bh && Math.abs(dfit.h / bh - 1) > 0.01) out.notes.push('h differs (DFIT ' + fmt(dfit.h, 0) + ' ft, build-up ' + fmt(bh, 0) + ' ft): each k is quoted on its own h.');
@@ -31297,7 +31304,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!s || typeof f !== 'function' || !B || !B.store || typeof B.store.loadState !== 'function') return null;
         var raw = null; try { raw = B.store.loadState(); } catch (e) { raw = null; }
         if (!raw || !raw.analysis) return null;
-        var w = _well(), d = { pi: s.pi || null, k: s.k, kLo: s.kLo, kHi: s.kHi, datumTvd: T.inputs ? T.inputs.datumTvd : null, h: w.h, at: s.at, stale: !!s.stale, forOtherDataset: !!s.forOtherDataset };
+        var w = _well(), d = { pi: s.pi || null, k: s.k, kLo: s.kLo, kHi: s.kHi, khmu: s.khmu, datumTvd: T.inputs ? T.inputs.datumTvd : null, h: w.h, at: s.at, stale: !!s.stale, forOtherDataset: !!s.forOtherDataset };
         var r = null; try { r = f(d, raw.analysis); } catch (e) { r = null; }
         return r && r.ok && r.available ? r : null;
     }
