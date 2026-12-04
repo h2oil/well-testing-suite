@@ -8140,7 +8140,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "start": "first-d 491 395 eaced952,header-d 982 92 f3a218cf,screen-d 1280 800 be0d1689",
     "tank": "view-d 1280 800 700a3803,view-p 780 1688 5f9d6598",
     "turbmeter": "res-d 449 298 169bbd66,view-d 1280 800 537337b8,view-p 780 1688 e5a2640d",
-    "units": "view-d 1280 800 62bc1859,view-p 780 1688 04f86a65",
+    "units": "view-d 1280 800 aec84353,view-p 780 1688 ed7f5b97",
     "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 0dc0785d",
     "vessel": "view-d 1280 800 4d6a7d0f,view-p 780 1688 6968077f",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
@@ -8152,7 +8152,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8247516;   // total size of the image files (the offline download label)
+  M.bytes = 8251376;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -8184,7 +8184,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-metering ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help content: Metering & Chokes (docs/HELP-GUIDE-PLAN.md §4, WP-C2). Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
+// Help content: Metering & Chokes (HELP-GUIDE-PLAN §4). Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
 // (x: exact, the line is only the mark, a table cell), call-out 'sel~n'.
 (function () {
 'use strict';
@@ -8193,7 +8193,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'metering', routes: ['aga3', 'orifice', 'choke', 'chokeflow', 'chokecnv', 'chokeperf', 'mcfshr', 'turbmeter', 'proving', 'sepqc'], build: function () {
 var K = { p: 'pressureG', P: 'pressure', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', q: 'gasRateSmall', Q: 'liquidRate',
-v: 'volume', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
+v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
 function sp(s) { return s.split('~'); }
 function I(s) { var a = sp(s), c = K[a[2]], o = { label: a[0], id: a[1] }; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; }
 function O(s) { var a = sp(s); return { label: a[0], text: a[1] }; }
@@ -8248,7 +8248,7 @@ what: ['The page runs the [[aga3]] calculation backwards. It finds the exact bor
 when: ['Before a test: choose the plate for the expected gas rate.', 'During a test: the differential nears the top or bottom of the range.'],
 steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the meter run, line and gas data.',
 'Enter the **Transmitter range, 0 to** of your DP cell.', 'Set the window: **Low limit**, **High limit** and **Design differential**.',
-'Select **Select Plate**. The page also updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
+'Select **Select Plate**. The page updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
 { t: 'Plan plate changes with the **Plate-Change Points** table ③.', shot: 'tbl' }],
 inputs: ['Target gas rate~op_q~q~5000~At the base conditions.', 'Meter run internal diameter~op_D~L~4.026~Measured bore; at least {{2|lengthSmall}}.',
 'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
@@ -8363,8 +8363,8 @@ what: ['MCF = tank volume moved ÷ metered volume. Levels are tank volumes.'],
 when: ['Oil meter against the tank.', 'Shrinkage in the tank.'],
 steps: [M('MCF & Shrinkage %'), 'At the start, enter **Turbine Meter Initial** ① and **Surge Tank Initial Level**.',
 'At the end, enter **Turbine Meter Final** and **Surge Tank Final Level**.', 'When the tank settles, enter **Surge Tank Stabilized Level** ②.', 'Select **Calculate** ③.'],
-inputs: ['Turbine Meter Initial~ms_ti~v~1000', 'Turbine Meter Final~ms_tf~v~1010', 'Surge Tank Initial Level~ms_si~v~50', 'Surge Tank Final Level~ms_sf~v~60',
-'Surge Tank Stabilized Level~ms_ss~v~58.5~Between initial and final.'],
+inputs: ['Turbine Meter Initial~ms_ti~r~1000', 'Turbine Meter Final~ms_tf~r~1010', 'Surge Tank Initial Level~ms_si~r~50', 'Surge Tank Final Level~ms_sf~r~60',
+'Surge Tank Stabilized Level~ms_ss~r~58.5~Between initial and final.'],
 outputs: ['MCF~Tank volume ÷ metered volume.', 'Shrinkage %~Lost as the tank settles.'],
 example: { title: 'The meter reads low', setup: ['Meter {{1000|volume}} to {{1009.5|volume}}; tank {{50|volume}} to {{60|volume}}, settles at {{58.5|volume}}.'],
 result: ['MCF 1.052632; shrinkage 15 %.'], check: { kind: 'page', calc: 'calcMCFShr', set: { ms_tf: '1009.5' }, expectText: ['MCF1.052632', 'Shrinkage %15 %'] } },
@@ -8390,7 +8390,7 @@ related: ['proving', 'mcfshr'],
 shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
 Sr('Selected meter box', ['#tm_res .rbox .rrow:nth-child(5)~3'], { target: '#tm_res .rbox', setup: W('tm_res').concat({ scroll: '#tm_res' }) })]
 }),
-proving: Gd('proving', 'fb01f394', {
+proving: Gd('proving', '555e665b', {
 notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, B('pv_calc', 6)],
 purpose: 'Meter factor from prover runs, repeatability, CTL and CPL, and the net standard volume ticket.',
 what: ['Average data method, MPMS 4.8 repeatability, the ticket, and the [[oilgas]] chain factor by factor.'],
@@ -8399,9 +8399,9 @@ steps: [M('Meter Proving & NSV'), 'In **Liquid and Prover**, set the **Commodity
 'In **Prover Runs**, enter one row per run.', 'In **Measurement Ticket**, enter the readings, temperature, pressure and S&W.',
 'For the audit, enter the Oil & Gas Rate inputs or select **Copy from Oil & Gas Rate**.', { t: 'Read the ✓ ✗ lines in each box ③.', shot: 'res' }],
 inputs: ['Commodity group~pv_grp~~Crude oil (Table 6A)', 'Observed gravity~pv_api~a~32.5', 'Hydrometer temperature~pv_th~t~75', 'Equilibrium vapour pressure~pv_pe~p~0',
-'Prover base volume~pv_bpv~v~50', 'Prover steel~pv_steel~~Carbon steel', 'Prover inside diameter~pv_pid~L~15.25', 'Prover wall thickness~pv_wall~L~0.375',
+'Prover base volume~pv_bpv~r~50', 'Prover steel~pv_steel~~Carbon steel', 'Prover inside diameter~pv_pid~L~15.25', 'Prover wall thickness~pv_wall~L~0.375',
 'Previous meter factor~pv_prev~~1.0005~Blank: no change check.', 'Meter-factor change limit~pv_mft~%~0.25', 'Round per API MPMS 12.2~pv_round~~On',
-'Opening meter reading~pv_to~v~125000', 'Closing meter reading~pv_tc~v~131250.4', 'Average meter temperature~pv_ttm~t~78', 'Average meter pressure~pv_tpm~p~100',
+'Opening meter reading~pv_to~r~125000', 'Closing meter reading~pv_tc~r~131250.4', 'Average meter temperature~pv_ttm~t~78', 'Average meter pressure~pv_tpm~p~100',
 'S&W~pv_tsw~%~0.35', 'Meter factor~pv_tmf~~~Blank: proven.', 'Copy from Oil & Gas Rate~pv_copy~~~Fills the audit inputs.'],
 outputs: ['Meter Proving~Meter factor, repeatability.', 'Net Standard Volume~IV to NSV.'],
 verdicts: ['✓~is within the~Repeatability inside the MPMS 4.8 limit.', '✗~exceeds the~Do more runs or find the cause.', '✓~Meter factor changed~Within the change limit.',
@@ -10021,7 +10021,7 @@ return { start: start, tasks: tasks, glossary: glossary, faq: faq };
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-utilities ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help content, Fluids & Utilities (docs/HELP-GUIDE-PLAN.md §4.2, WP-C9); data only.
+// Help content, Fluids & Utilities (HELP-GUIDE-PLAN §4.2); data only.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -10187,7 +10187,7 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', '0cf1dc8d', ['convert', 'psi to bar'], { units: 'none',
+units: G0('units', 'b8d8787b', ['convert', 'psi to bar'], { units: 'none',
 purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
 what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
 when: ['A sheet uses other units.', 'Checking a reading.'],
@@ -10197,7 +10197,7 @@ steps: [{ t: sel('Unit Conversions'), shot: 'view' },
 inputs: L('uc_val=From;uc_swap=⇄|Swaps units.;uc_res=To|The result.'),
 notDocumented: N('^uc_(from|to)$', 'the unlabelled unit lists beside From and To'),
 outputs: [O('Quick Reference', 'A dash: not physical.')],
-example: { title: 'Gas rate', setup: ['1000 SCF/D.'], result: ['28.31682 Sm3/d.'], check: P(null, { uc_val: '1000' }, ['Sm3/d28.31682']) },
+example: { title: 'Gas rate', setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: P(null, { uc_val: '1000' }, ['Sm3/d28.316847']) },
 pitfalls: ['Pressure is converted as a number only: atmospheric pressure is not added or removed (gauge or absolute).'], noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt'],
 shots: S('Unit Conversions', ['#pgBody .tabs', '#uc_val']) }),
 analogsig: G0('analogsig', 'fbec1fee', ['4-20 mA', 'NAMUR'], { units: 'none',
@@ -40761,13 +40761,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var TITLE = 'Meter Proving & Net Standard Volume';
     var SUB = 'Meter factor from prover runs with repeatability, CTL/CPL (API MPMS 11.1), S&W and net standard volume (API MPMS 12.2), with a net-oil audit trail';
     var UNITS = {
-        pv_bpv: 'volume', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
+        // meter / prover readings: volumeReading keeps 4 dp on a unit flip (4.6.2, metering-01)
+        pv_bpv: 'volumeReading', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
         pv_mft: 'percent',
-        pv_to: 'volume', pv_tc: 'volume', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
-        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volume', pv_am1: 'volume', pv_at: 'temperature',
+        pv_to: 'volumeReading', pv_tc: 'volumeReading', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
+        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volumeReading', pv_am1: 'volumeReading', pv_at: 'temperature',
         pv_absw: 'percent', pv_ap: 'pressureG', pv_agas: 'gasRateSmall'
     };
-    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volume'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
+    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volumeReading'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
     var IDS = {
         apiObs: 'pv_api', tHyd: 'pv_th', pe: 'pv_pe', bpv: 'pv_bpv', proverId: 'pv_pid', wall: 'pv_wall', prevMf: 'pv_prev', mfTol: 'pv_mft',
         tclose: 'pv_tc', ttm: 'pv_ttm', tpm: 'pv_tpm', tsw: 'pv_tsw', tmf: 'pv_tmf',
@@ -53884,7 +53885,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (rc && rc.classList) rc.classList.toggle('wp-off', !on);
         _glCard(on);
         if (!_byId('wpe_setcard')) { if (on) _drawPump(p); return; }
-        if (!S.tagged) { _tagAll(); S.tagged = true; _bindTable(); }
+        // tag / bind per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true; _bindTable();
         if (!on) return;
         _mdInfo(p);
         _drawPump(p);
@@ -60915,7 +60917,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── render (every solve) ─────────────────────────────────────────────────
     function render(live) {
         var p = P(); if (!p || !_byId('wpb_card')) return;
-        if (!S.tagged) { _tagAll(); S.tagged = true; }
+        // tag per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true;
         if (live) { if (_tab() === 'fcst' && S.fc) _drawFc(p); return; }
         _syncTabs(p);
         _renderTab(p);

@@ -1,4 +1,4 @@
-// Help content, Fluids & Utilities (docs/HELP-GUIDE-PLAN.md §4.2, WP-C9); data only.
+// Help content, Fluids & Utilities (HELP-GUIDE-PLAN §4.2); data only.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -164,7 +164,7 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', '0cf1dc8d', ['convert', 'psi to bar'], { units: 'none',
+units: G0('units', 'b8d8787b', ['convert', 'psi to bar'], { units: 'none',
 purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
 what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
 when: ['A sheet uses other units.', 'Checking a reading.'],
@@ -174,7 +174,7 @@ steps: [{ t: sel('Unit Conversions'), shot: 'view' },
 inputs: L('uc_val=From;uc_swap=⇄|Swaps units.;uc_res=To|The result.'),
 notDocumented: N('^uc_(from|to)$', 'the unlabelled unit lists beside From and To'),
 outputs: [O('Quick Reference', 'A dash: not physical.')],
-example: { title: 'Gas rate', setup: ['1000 SCF/D.'], result: ['28.31682 Sm3/d.'], check: P(null, { uc_val: '1000' }, ['Sm3/d28.31682']) },
+example: { title: 'Gas rate', setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: P(null, { uc_val: '1000' }, ['Sm3/d28.316847']) },
 pitfalls: ['Pressure is converted as a number only: atmospheric pressure is not added or removed (gauge or absolute).'], noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt'],
 shots: S('Unit Conversions', ['#pgBody .tabs', '#uc_val']) }),
 analogsig: G0('analogsig', 'fbec1fee', ['4-20 mA', 'NAMUR'], { units: 'none',
