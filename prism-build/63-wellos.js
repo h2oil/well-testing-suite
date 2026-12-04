@@ -431,7 +431,7 @@ function createController(root) {
         var x = station && station.getVar(key);
         if (!x || !x.tagId) return { t: [], v: [] };
         var h = station.history(x.tagId, t0), tg = station.tag(x.tagId);
-        if (V && V.kind !== 'bool' && tg) h = { t: h.t, v: h.v.map(function (y) { return M.toCanonical(y, tg.unit, V.cat); }) };
+        if (V && V.kind !== 'bool' && tg) h = { t: h.t, v: h.v.map(function (y) { return M.toCanonical(y, tg.unit, V.cat, tg.gasBase); }) };
         return h;
     }
     C.series = series;
