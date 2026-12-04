@@ -37350,13 +37350,249 @@ function _sameKS(a, b) {
     if (_num(sa) && _num(sb) && Math.abs(sa - sb) > 0.5) return false;
     return true;
 }
-function PRiSM_rankCandidates(rows, aicOf) {
+// ── Identifiability and evidence of the extra behaviour (4.7, audit prism-02 / 03 / 13) ──
+// A model that nests the homogeneous model (boundaries, double porosity, composites, a
+// fracture) is only worth its extra parameters when the data show the extra behaviour.
+// Two tests, both reported on the row and never changing the fit itself:
+//   1. structural: a shape parameter the fit could not determine (identifiable false, at its
+//      bound), double porosity at its degenerate limit (ω ≥ 0.95), a boundary beyond r_inv;
+//   2. evidence (needs the analysis data): the candidate's derivative departs from that of
+//      the fitted homogeneous row of the same race (without one: the homogeneous model with
+//      the candidate's k, C and S; for a fracture S + ln(2 r_w / x_f)) by more than
+//      max(5 %, 2 × the local derivative noise), over at least half a log cycle of Δt in one
+//      direction, and the data derivative departs the same way (at least half the model
+//      departure, beyond 3 standard errors of the noise).
+// A row that fails either test is ranked just below its homogeneous parent and marked
+// `collapsedTo` / `possible`; its AIC is unchanged. The AIC objective is the log Δp and log
+// derivative residual (05), so on clean data tiny systematic differences give large ΔAIC,
+// and on noisy build-ups the late, compressed superposition-time derivative is the noisiest
+// part of the record — neither is evidence of a boundary on its own.
+var EVIDENCE_MIN_DEP = 0.05;      // ln units: 5 % derivative departure
+var EVIDENCE_MIN_SPAN = 0.5;      // log cycles
+var EVIDENCE_NOISE_WIN = 0.25;    // ± log cycles for the local noise
+var EVIDENCE_Z = 3;
+var NEST_HOMOGENEOUS = { doublePorosity: 'dpor', radialComposite: 'composite', linearComposite: 'composite',
+                         genHetRadial: 'composite', genHetRadialLinear: 'composite',
+                         infiniteFrac: 'frac', finiteFrac: 'frac', finiteFracSkin: 'frac' };
+function _nestFamily(key) {
+    if (!key || key === 'homogeneous') return null;
+    if (NEST_HOMOGENEOUS[key]) return NEST_HOMOGENEOUS[key];
+    var e = (G.PRiSM_MODELS || {})[key];
+    return (e && e.category === 'boundary') ? 'boundary' : null;
+}
+var _CORE_KEYS = { k: 1, C: 1, S: 1, pi: 1, Cd: 1, kh: 1, A: 1, T: 1, CDe2S: 1 };
+function _structuralIssues(r) {
+    var key = r && (r.modelKey || r.model), fam = _nestFamily(key), out = [];
+    if (!fam) return out;
+    var p = _rowParams(r), id = r.identifiable || {}, ph = r.phys || {};
+    var atB = [].concat(Array.isArray(r.atBoundKeys) ? r.atBoundKeys : [], Array.isArray(r.stalledAtBound) ? r.stalledAtBound : []);
+    if (fam === 'dpor' && _num(p.omega) && p.omega >= 0.95) out.push('ω = ' + p.omega.toFixed(3) + ' ≥ 0.95 (no visible dip)');
+    var seen = {};
+    function shape(k) { return !_CORE_KEYS[k] && !seen[k]; }
+    atB.forEach(function (k) { if (shape(k)) { seen[k] = 1; out.push(k + ' at its bound'); } });
+    // a wide / correlated shape parameter counts unless the evidence test sees the behaviour
+    if (!(r.evidence && r.evidence.seen)) {
+        Object.keys(id).forEach(function (k) {
+            if (id[k] === false && shape(k)) { seen[k] = 1; out.push(k + ' not determined by the data'); }
+        });
+    }
+    if (fam === 'boundary' && ph.distances_ft && _pos(ph.rinv)) {
+        Object.keys(ph.distances_ft).forEach(function (dk) {
+            var d = ph.distances_ft[dk];
+            if (_num(d) && d >= ph.rinv) out.push(dk + ' ' + Math.round(d) + ' ft beyond r_inv ' + Math.round(ph.rinv) + ' ft');
+        });
+    }
+    return out;
+}
+function _medianOf(a) {
+    var s = a.filter(function (v) { return _num(v); }).sort(function (x, y) { return x - y; });
+    if (!s.length) return NaN;
+    var m = s.length >> 1;
+    return (s.length % 2) ? s[m] : 0.5 * (s[m - 1] + s[m]);
+}
+function PRiSM_featureEvidence(r, ctx) {
+    var key = r && (r.modelKey || r.model), fam = _nestFamily(key);
+    if (!fam || !ctx || !ctx.adata || !ctx.adata.ok || r.kind === 'rate' || r.mode === 'scale') return null;
+    var ad = ctx.adata, well = ctx.well, ph = r.phys || {};
+    if (!_pos(ph.k) || !_num(ph.S) || typeof G.PRiSM_physicalModel !== 'function' || typeof G.PRiSM_compute_bourdet !== 'function') return null;
+    var T = _toArr(ad.t), DD = _toArr(ad.deriv);
+    if (!T || !DD || T.length < 10) return null;
+    var X = (_toArr(ad.x) && ad.x.length === T.length) ? _toArr(ad.x) : T;
+    var Lb = _num(ad.L) ? ad.L : 0.1;
+    var dC, dH;
+    try {
+        var pmC = G.PRiSM_physicalModel(key, well, ad, { isolated: true });
+        var pmH = G.PRiSM_physicalModel('homogeneous', well, ad, { isolated: true });
+        if (!pmC || !pmC.ok || !pmH || !pmH.ok) return null;
+        var phC = {}, kk;
+        for (kk in (r.params || {})) if (Object.prototype.hasOwnProperty.call(r.params, kk)) phC[kk] = r.params[kk];
+        for (kk in ph) if (Object.prototype.hasOwnProperty.call(ph, kk)) phC[kk] = ph[kk];
+        // Reference: the fitted homogeneous row of the same race when there is one (does the extra
+        // behaviour explain data the simpler model cannot?), else the homogeneous model with the
+        // candidate's k, C and S (for a fracture S + ln(2 r_w / x_f), the pseudo-radial equivalent).
+        var par = ctx.parent && ctx.parent.phys, phH;
+        if (par && _pos(par.k) && _num(par.S)) {
+            phH = { k: par.k, S: par.S };
+            if (_num(par.C)) phH.C = par.C;
+            if (_num(par.pi)) phH.pi = par.pi;
+        } else {
+            var sEq = ph.S;
+            if (fam === 'frac') {
+                if (!_pos(ph.xf) || !_pos(well && well.rw)) return null;
+                sEq = ph.S + Math.log(2 * well.rw / ph.xf);
+            }
+            phH = { k: ph.k, S: sEq };
+            if (_num(ph.C)) phH.C = ph.C;
+            if (_num(ph.pi)) phH.pi = ph.pi;
+        }
+        dC = _toArr(G.PRiSM_compute_bourdet(X, _toArr(pmC.dp(T, phC)), Lb));
+        dH = _toArr(G.PRiSM_compute_bourdet(X, _toArr(pmH.dp(T, phH)), Lb));
+    } catch (e) { return null; }
+    if (!dC || !dH) return null;
+    // The derivative only: a cumulative Δp difference between two fits of the same noisy
+    // record is not evidence (measured 4.7: on infinite-acting build-ups with ±0.5 psi noise the
+    // Δp channel "saw" spurious boundaries as strongly as a real fault at 0.5 r_inv).
+    var ch = _evidenceChannel(T, DD, dC, dH, EVIDENCE_MIN_DEP);
+    return { family: fam, parent: 'homogeneous', seen: ch.seen, span: ch.span, n: ch.n, ratio: ch.ratio, z: ch.z,
+             maxDep: ch.maxDep, t0: ch.t0, t1: ch.t1, reason: ch.reason };
+}
+// One channel (log derivative): model departure ln(c/h), data departure ln(d/h),
+// local robust noise of ln(d/c) (MAD about the local median, ± EVIDENCE_NOISE_WIN log cycles of
+// Δt), then the longest same-sign run where |departure| ≥ max(floor, 2σ).
+function _evidenceChannel(T, D, C, H, floor) {
+    var n = T.length, lx = [], dep = [], ev = [], res = [], i, j;
+    for (i = 0; i < n; i++) {
+        // spans and noise windows in log cycles of elapsed time Δt (the plot axis): the
+        // superposition time compresses the late build-up
+        var ok = _pos(T[i]) && _pos(D[i]) && _pos(C[i]) && _pos(H[i]);
+        lx.push(ok ? Math.log(T[i]) / Math.LN10 : NaN);
+        dep.push(ok ? Math.log(C[i] / H[i]) : NaN);
+        ev.push(ok ? Math.log(D[i] / H[i]) : NaN);
+        res.push(ok ? Math.log(D[i] / C[i]) : NaN);
+    }
+    var sig = [];
+    for (i = 0; i < n; i++) {
+        if (!_num(lx[i])) { sig.push(NaN); continue; }
+        var win = [];
+        for (j = 0; j < n; j++) if (_num(lx[j]) && Math.abs(lx[j] - lx[i]) <= EVIDENCE_NOISE_WIN) win.push(res[j]);
+        if (win.length < 5) { sig.push(NaN); continue; }
+        var med = _medianOf(win);
+        sig.push(1.4826 * _medianOf(win.map(function (v) { return Math.abs(v - med); })));
+    }
+    var best = null, cur = null;
+    for (i = 0; i < n; i++) {
+        var thr = Math.max(floor, _num(sig[i]) ? 2 * sig[i] : Infinity);
+        var inZone = _num(dep[i]) && Math.abs(dep[i]) >= thr;
+        var sg = inZone ? (dep[i] > 0 ? 1 : -1) : 0;
+        if (inZone && cur && cur.sign === sg) { cur.i1 = i; cur.idx.push(i); }
+        else if (inZone) { cur = { sign: sg, i0: i, i1: i, idx: [i] }; }
+        else cur = null;
+        if (cur) {
+            cur.span = lx[cur.i1] - lx[cur.i0];
+            if (!best || cur.span > best.span || (cur.span === best.span && cur.idx.length > best.idx.length)) best = cur;
+        }
+    }
+    var out = { span: 0, n: 0, ratio: null, z: null, seen: false, maxDep: 0, run: null };
+    for (i = 0; i < n; i++) if (_num(dep[i]) && Math.abs(dep[i]) > out.maxDep) out.maxDep = Math.abs(dep[i]);
+    if (!best) { out.reason = 'the model departs from the homogeneous response by less than ' + (100 * floor) + ' % or less than twice the derivative noise everywhere in the data'; return out; }
+    var sd = 0, se = 0, sgs = [];
+    best.idx.forEach(function (k) { sd += dep[k]; se += ev[k]; sgs.push(sig[k]); });
+    var m = best.idx.length, mDep = sd / m, mEv = se / m, sBar = _medianOf(sgs);
+    out.run = { sign: best.sign }; out.span = best.span; out.n = m; out.ratio = mDep !== 0 ? mEv / mDep : null;
+    out.z = (_pos(sBar) && m > 1) ? Math.abs(mEv) / (sBar / Math.sqrt(Math.max(1, m / 2))) : (Math.abs(mEv) > 0 ? Infinity : 0);
+    out.t0 = T[best.i0]; out.t1 = T[best.i1];
+    var spanOk = best.span >= EVIDENCE_MIN_SPAN, agree = out.ratio != null && out.ratio >= 0.5, zOk = out.z >= EVIDENCE_Z;
+    out.seen = spanOk && agree && zOk;
+    if (!out.seen) {
+        out.reason = !spanOk ? 'the departure from the homogeneous response spans only ' + best.span.toFixed(2) + ' log cycle above the derivative noise (at least ' + EVIDENCE_MIN_SPAN + ' needed)'
+            : !agree ? 'the data derivative does not follow the model departure (' + Math.round(100 * (out.ratio || 0)) + ' % of it)'
+            : 'the data departure is within ' + EVIDENCE_Z + ' standard errors of the noise';
+    }
+    return out;
+}
+window.PRiSM_featureEvidence = PRiSM_featureEvidence;
+function _parentOk(p) { return p && p.converged !== false; }
+// When the evidence test ran and did not see the extra behaviour in the derivative, the parent
+// replaces the nested row (an R² gain on noisy data is not evidence: on ±0.75 psi noise a
+// spurious boundary gains ≈ 1e-3 in R²). Without it (structural issue only) the parent must fit
+// about as well (R² within 1e-3) and describe the well the same way (k ±10 %, S ±0.5).
+function _comparable(child, parent) {
+    if (child.evidence && child.evidence.seen === false) return true;
+    if (_num(child.r2) && _num(parent.r2) && child.r2 - parent.r2 > 1e-3) return false;
+    return _sameKS(child, parent);
+}
+function PRiSM_rankCandidates(rows, aicOf, ctx) {
     aicOf = aicOf || function (r) { return r.aic; };
     rows.sort(function (a, b) {
         var d = aicOf(a) - aicOf(b);
         if (d !== 0 && !isNaN(d)) return d;
         return (b.r2 || -Infinity) - (a.r2 || -Infinity);
     });
+    // Identifiability / evidence collapse: a nested model whose extra behaviour is not
+    // determined by, or not visible in, the data ranks just below its homogeneous parent.
+    var parentIdx = -1;
+    for (var h = 0; h < rows.length; h++) if ((rows[h].modelKey || rows[h].model) === 'homogeneous') { parentIdx = h; break; }
+    rows.forEach(function (r) {
+        var key = r.modelKey || r.model;
+        if (!_nestFamily(key)) return;
+        if (r.evidence === undefined && ctx) {
+            var pr = parentIdx >= 0 ? rows[parentIdx] : null;
+            r.evidence = PRiSM_featureEvidence(r, { adata: ctx.adata, well: ctx.well, parent: (pr && pr.converged !== false) ? pr : null }) || null;
+        }
+        var issues = _structuralIssues(r);
+        if (r.evidence && r.evidence.seen === false) issues.push('extra behaviour not seen: ' + r.evidence.reason);
+        r.undeterminedShape = issues;
+    });
+    if (parentIdx >= 0 && _parentOk(rows[parentIdx])) {
+        var parent = rows[parentIdx], firstC = -1;
+        for (var q = 0; q < parentIdx; q++) {
+            var rq = rows[q];
+            if (rq.undeterminedShape && rq.undeterminedShape.length && _comparable(rq, parent)) {
+                rq.collapsedTo = 'homogeneous';
+                rq.possible = (_nestFamily(rq.modelKey || rq.model) === 'boundary');
+                rq.collapseNote = PRiSM_modelPlainName(rq.modelKey || rq.model) + ' not adopted: ' + rq.undeterminedShape.join('; ') +
+                    ' — equivalent to the homogeneous model with the same k and S';
+                if (firstC < 0) firstC = q;
+            }
+        }
+        if (firstC >= 0) {
+            // the parent takes the rank of the best collapsed row (what the data see of that fit is
+            // the homogeneous response); the collapsed rows follow it, then the rest in AIC order
+            var head = rows.slice(0, firstC), collapsed = [], rest = [];
+            for (var q2 = firstC; q2 < rows.length; q2++) {
+                if (q2 === parentIdx) continue;
+                if (rows[q2].collapsedTo && q2 < parentIdx) collapsed.push(rows[q2]); else rest.push(rows[q2]);
+            }
+            rows.length = 0;
+            Array.prototype.push.apply(rows, head.concat([parent], collapsed, rest));
+            if (!head.length) {
+                parent.parsimony = true;
+                parent.parsimonyNote = PRiSM_modelPlainName(collapsed[0].modelKey || collapsed[0].model).toLowerCase() + ' was ranked higher, but ' +
+                    collapsed[0].undeterminedShape.join('; ') + ' — the homogeneous model with the same k and S is preferred';
+            }
+            parentIdx = head.length;
+        }
+        // BIC tie → the simpler model: a nested model that leads the parent by less than its
+        // extra-parameter BIC penalty (≥ 2 BIC units) does not lead.
+        var lead = rows[0];
+        if (parentIdx > 0 && _nestFamily(lead.modelKey || lead.model) && lead.converged !== false) {
+            var nPts = (lead.nPoints && _num(lead.nPoints.dp) ? lead.nPoints.dp + (lead.nPoints.deriv || 0) : null);
+            var kLead = Array.isArray(lead.fitKeys) ? lead.fitKeys.length - (Array.isArray(lead.frozen) ? lead.frozen.length : 0) : null;
+            var kPar = Array.isArray(parent.fitKeys) ? parent.fitKeys.length - (Array.isArray(parent.frozen) ? parent.frozen.length : 0) : null;
+            var dK = (_num(kLead) && _num(kPar)) ? kLead - kPar : 1;
+            var pen = (_pos(nPts) ? Math.log(nPts) - 2 : 0) * Math.max(1, dK);
+            var dBic = aicOf(parent) - aicOf(lead) - pen;
+            if (parentIdx === 1 && dBic < 2) {
+                rows.splice(1, 1); rows.unshift(parent);
+                parent.parsimony = true;
+                parent.parsimonyNote = PRiSM_modelPlainName(lead.modelKey || lead.model).toLowerCase() + ' is not better than the homogeneous model by the Bayesian information criterion (ΔBIC ' + dBic.toFixed(1) + ' < 2), so the simpler model leads';
+                lead.collapsedTo = 'homogeneous';
+                lead.possible = (_nestFamily(lead.modelKey || lead.model) === 'boundary');
+                lead.collapseNote = PRiSM_modelPlainName(lead.modelKey || lead.model) + ' not adopted: ΔBIC ' + dBic.toFixed(1) + ' < 2 against the homogeneous model';
+                return rows;
+            }
+        }
+    }
     // Physical significance: a nested model whose extra behaviour sits at its
     // degenerate limit (double porosity with ω ≥ 0.95 has a derivative dip too
     // shallow to see) reproduces the simpler model; its AIC lead then only
@@ -37394,8 +37630,8 @@ function PRiSM_rankCandidates(rows, aicOf) {
 }
 window.PRiSM_rankCandidates = PRiSM_rankCandidates;
 
-function _rankRows(rows) {
-    PRiSM_rankCandidates(rows);
+function _rankRows(rows, ctx) {
+    PRiSM_rankCandidates(rows, null, ctx);
     var best = rows.length ? Math.min.apply(null, rows.map(function (r) { return r.aic; })) : NaN;
     var wsum = 0;
     rows.forEach(function (r, i) {
@@ -37408,6 +37644,7 @@ function _rankRows(rows) {
         r.akaikeWeight = wsum > 0 ? r.akaikeWeight / wsum : NaN;
         if (!r.converged) { r.status = 'refine'; r.label = 'Starting point — refine'; }
         else if (r.rank === 1) { r.status = 'best'; r.label = r.parsimony ? 'Best fit — simplest equivalent model' : 'Best fit'; }
+        else if (r.collapsedTo) { r.status = 'alternative'; r.label = r.possible ? 'Possible — not seen above the data noise' : 'Equivalent to homogeneous — extra behaviour not determined by the data'; }
         else { r.status = 'alternative'; r.label = 'Alternative'; }
         // ΔAIC relative to the next-ranked row, used by the interpretation cautions.
     });
@@ -37546,7 +37783,7 @@ function _fitPressureCandidate(ctx, key) {
 function _finish(ctx, pRows, rRows) {
     var opts = ctx.opts;
     var topN = Math.max(1, Math.min(8, opts.topN || 5));
-    _rankRows(pRows); _rankRows(rRows);
+    _rankRows(pRows, ctx && ctx.adata ? { adata: ctx.adata, well: ctx.well } : null); _rankRows(rRows);
     var primaryKind = ctx.runPressure && pRows.length ? 'pressure' : 'rate';
     var primary = primaryKind === 'pressure' ? pRows : rRows;
     var ranked = primary.slice(0, topN);
@@ -41293,6 +41530,12 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
             : '<span style="color:' + PVT_THEME.bad + ';">Missing: ' + _esc(w.missing.join(', ')) + '</span>';
         var nDef = (w.defaulted || []).length;
         var extra = '';
+        var bad = (w.invalid || []);
+        if (bad.length) {
+            extra += ' <span id="prism_well_invalid" style="color:' + PVT_THEME.warn + ';">· Invalid entry: ' + _esc(bad.join(', ')) +
+                     ' (must be greater than 0' + (bad.indexOf('phi') >= 0 ? ', φ a fraction below 1' : '') +
+                     ') — the value you typed is kept and not used; it is not replaced by a computed value</span>';
+        }
         if (nDef) {
             extra = ' <span style="color:' + PVT_THEME.warn + ';">· ' + nDef + ' default' + (nDef > 1 ? 's' : '') +
                     ' to review (' + _esc(w.defaulted.join(', ')) + ')</span>' +
@@ -41333,7 +41576,8 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
                '<input type="number" inputmode="decimal" id="prism_well_' + key + '" data-well-key="' + key + '"' +
                  ' value="' + _esc(v) + '"' + (opts.step != null ? ' step="' + opts.step + '"' : '') +
                  ' placeholder="' + _esc(opts.placeholder || '') + '"' + (opts.disabled ? ' disabled' : '') +
-                 ' style="' + S_INPUT + (opts.disabled ? ' opacity:0.7;' : '') + '">' +
+                 (opts.invalid ? ' aria-invalid="true" title="Invalid: must be greater than 0"' : '') +
+                 ' style="' + S_INPUT + (opts.disabled ? ' opacity:0.7;' : '') + (opts.invalid ? ' border-color:' + PVT_THEME.warn + ';' : '') + '">' +
                '</label>';
     }
 
@@ -41461,20 +41705,21 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
                     (qData == null ? ' <span style="color:' + PVT_THEME.text3 + ';">(no rate column)</span>' : '') +
                   '</label>' +
                 '</div>';
-        html += _numField('rw', 'Wellbore radius rw', 'ft', pvt.rw, { prov: prov.rw, step: 'any' });
-        html += _numField('h', 'Net pay h', 'ft', pvt.h, { prov: prov.h, step: 'any' });
-        html += _numField('phi', 'Porosity φ', 'fraction', pvt.phi, { prov: prov.phi, step: 'any' });
+        html += _numField('rw', 'Wellbore radius rw', 'ft', pvt.rw, { prov: prov.rw, step: 'any', invalid: ((w.invalid || []).indexOf('rw') >= 0) });
+        html += _numField('h', 'Net pay h', 'ft', pvt.h, { prov: prov.h, step: 'any', invalid: ((w.invalid || []).indexOf('h') >= 0) });
+        html += _numField('phi', 'Porosity φ', 'fraction', pvt.phi, { prov: prov.phi, step: 'any', invalid: ((w.invalid || []).indexOf('phi') >= 0) });
         html += '</div>';
 
         // Fluid.
         html += '<div style="' + S_SECT + '">Fluid</div><div style="' + S_GRID + '">';
         html += _selectField('fluidType', 'Fluid', [['oil', 'Oil'], ['gas', 'Gas'], ['water', 'Water']], fl, null);
-        html += _numField('B', 'Formation volume factor B', bUnit, eff.overB ? pvt[eff.fieldB] : null,
-                          { prov: prov.B, step: 'any', placeholder: _isPos(c.B) ? 'auto: ' + _fmtSig(c.B, 4) + ' (PVT)' : '' });
-        html += _numField('mu', 'Viscosity μ', 'cp', eff.overMu ? pvt[eff.fieldMu] : null,
-                          { prov: prov.mu, step: 'any', placeholder: _isPos(c.mu) ? 'auto: ' + _fmtSig(c.mu, 4) + ' (PVT)' : '' });
-        html += _numField('ct', 'Total compressibility ct', '1/psi', eff.overCt ? pvt.ct : null,
-                          { prov: prov.ct, step: 'any', placeholder: _isPos(c.ct) ? 'auto: ' + _fmtSig(c.ct, 3) + ' (PVT)' : '' });
+        var inv = (ctx.w && ctx.w.invalid) || [];
+        html += _numField('B', 'Formation volume factor B', bUnit, (eff.overB || inv.indexOf('B') >= 0) ? pvt[eff.fieldB] : null,
+                          { prov: prov.B, step: 'any', invalid: inv.indexOf('B') >= 0, placeholder: _isPos(c.B) ? 'auto: ' + _fmtSig(c.B, 4) + ' (PVT)' : '' });
+        html += _numField('mu', 'Viscosity μ', 'cp', (eff.overMu || inv.indexOf('mu') >= 0) ? pvt[eff.fieldMu] : null,
+                          { prov: prov.mu, step: 'any', invalid: inv.indexOf('mu') >= 0, placeholder: _isPos(c.mu) ? 'auto: ' + _fmtSig(c.mu, 4) + ' (PVT)' : '' });
+        html += _numField('ct', 'Total compressibility ct', '1/psi', (eff.overCt || inv.indexOf('ct') >= 0) ? pvt.ct : null,
+                          { prov: prov.ct, step: 'any', invalid: inv.indexOf('ct') >= 0, placeholder: _isPos(c.ct) ? 'auto: ' + _fmtSig(c.ct, 3) + ' (PVT)' : '' });
         html += '</div>';
         html += '<div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">' +
                   '<button type="button" id="prism_well_pvt_btn" style="' + S_BTN + '" aria-expanded="' + (CARD.drawerOpen ? 'true' : 'false') + '">' +
@@ -79792,6 +80037,23 @@ function _wellCore(qData, tInfo) {
             tp: pv('tp'), tShut: pv('tShut'), pwf0: pv('pwf0')
         }
     };
+    // A value the user typed that is not physical (≤ 0, or φ ≥ 1) is kept in the store, marked
+    // invalid and listed as missing; it is never replaced by the dataset rate or the computed
+    // B / μ / ct without a message (4.7, audit prism-05). A blank field still means "compute".
+    var invalid = [];
+    function userBad(field, isPhi) {
+        var v = s[field];
+        if (!_num(v) || (pv(field) !== 'user' && pv(field) !== 'sample')) return false;
+        return v <= 0 || (isPhi && v >= 1);
+    }
+    if (userBad(eff.fieldB || 'Bo')) { invalid.push('B'); w.B = null; w.provenance.B = pv(eff.fieldB || 'Bo'); }
+    if (userBad(eff.fieldMu || 'mu_o')) { invalid.push('mu'); w.mu = null; w.provenance.mu = pv(eff.fieldMu || 'mu_o'); }
+    if (userBad('ct')) { invalid.push('ct'); w.ct = null; w.provenance.ct = pv('ct'); }
+    if (userBad('h')) invalid.push('h');
+    if (userBad('phi', true)) invalid.push('phi');
+    if (userBad('rw')) invalid.push('rw');
+    if (!useData && userBad('q')) invalid.push('q');
+    w.invalid = invalid;
     var missing = [];
     for (var k = 0; k < WELL_KEYS.length; k++) {
         var key = WELL_KEYS[k];
@@ -81182,7 +81444,7 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
             w.ct = M.ct; w.h = M.h; w.phi = M.phi; w.rw = M.rw; w.fluid = M.fluidType || 'oil';
             w.source = 'sample';
         }
-        ['q', 'B', 'mu', 'ct', 'h', 'phi', 'rw'].forEach(function (k) { if (!pos(w[k])) w.missing.push(k); });
+        ['q', 'B', 'mu', 'ct', 'h', 'phi', 'rw'].forEach(function (k) { if (!pos(w[k]) || (k === 'phi' && w.phi >= 1)) w.missing.push(k); });
         w.complete = w.missing.length === 0;
         return w;
     }
@@ -81504,6 +81766,21 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         }
         return best;
     }
+    // Robust relative scatter of a derivative about its local median (± 0.25 log cycle of x): 1.4826·MAD of ln(Δp′/median)
+    function _derivNoise(x, d) {
+        var lx = [], ld = [], i, j;
+        for (i = 0; i < x.length; i++) if (x[i] > 0 && d[i] > 0 && isNum(d[i])) { lx.push(Math.log(x[i]) / Math.LN10); ld.push(Math.log(d[i])); }
+        if (ld.length < 10) return NaN;
+        var r = [];
+        for (i = 0; i < ld.length; i++) {
+            var w = [];
+            for (j = 0; j < ld.length; j++) if (Math.abs(lx[j] - lx[i]) <= 0.25) w.push(ld[j]);
+            if (w.length >= 5) r.push(ld[i] - median(w));
+        }
+        if (r.length < 5) return NaN;
+        var m = median(r);
+        return 1.4826 * median(r.map(function (v) { return Math.abs(v - m); }));
+    }
     function _sortedInsert(arr, v) {
         var lo = 0, hi = arr.length;
         while (lo < hi) { var mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; }
@@ -81742,6 +82019,27 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         }
         if (i0 < 0) {
             var fw = findIARFWindow(xw, deriv, opts.windowOpts);
+            // Noisy data (4.7, audit prism-09): the ±10 % band and the 0.1 slope tolerance are met only by short stretches, so
+            // the window shrinks to under a cycle at the earliest times although the plateau runs for several cycles. When the
+            // derivative scatter is above 2 %, the search is repeated on a smoother derivative (L ≥ 0.5) with tolerances
+            // scaled to that scatter; the longer window is used when it is at least a quarter cycle longer and its plateau
+            // agrees with the first one within the noise. Clean data never take this path (no change to their window).
+            if (!opts.windowOpts && (!fw.found || fw.cycles < 1.5)) {
+                var nz1 = _derivNoise(xw, deriv);
+                if (isNum(nz1) && nz1 > 0.02) {
+                    var L2 = Math.max(L, 0.5), d2 = bourdet(xw, y, L2), nz2 = _derivNoise(xw, d2);
+                    var nzU = isNum(nz2) ? nz2 : nz1;
+                    var fw2 = findIARFWindow(xw, d2, { bandTol: Math.min(0.25, Math.max(0.10, 2.5 * nzU)), slopeTol: Math.min(0.3, Math.max(0.1, 4 * nzU)), minCycles: 1.0 });
+                    var pl1 = fw.found ? median(deriv.slice(fw.i0, fw.i1 + 1)) : NaN, pl2 = fw2.found ? median(d2.slice(fw2.i0, fw2.i1 + 1)) : NaN;
+                    var agree = !fw.found || (isNum(pl1) && isNum(pl2) && Math.abs(pl2 / pl1 - 1) <= Math.max(0.05, 2.5 * nzU));
+                    if (fw2.found && fw2.cycles >= (fw.found ? fw.cycles : 0) + 0.25 && agree) {
+                        res.windowNoise = { scatter: nzU, L: L2, firstCycles: fw.found ? fw.cycles : 0 };
+                        res.warnings.push('Noisy derivative (scatter ' + (100 * nzU).toFixed(1) + ' %): the radial-flow window was chosen on a smoother derivative (L ' + L2 +
+                            '), ' + fw2.cycles.toFixed(2) + ' log cycles instead of ' + (fw.found ? fw.cycles.toFixed(2) : 'none') + '.');
+                        fw = fw2;
+                    }
+                }
+            }
             if (fw.found) { i0 = fw.i0; i1 = fw.i1; winFound = true; }
             else {
                 var tEnd = t[t.length - 1];
@@ -81779,8 +82077,12 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         }
         if (!pos(h)) missing.push('h');
         var k = (isNum(kh) && pos(h)) ? kh / h : NaN;
-        var diffusGroup = (pos(phi) && pos(mu) && pos(ct) && pos(rw)) ? phi * mu * ct * rw * rw : NaN;
-        ['phi', 'ct', 'rw'].forEach(function (key) { if (!pos(well[key])) missing.push(key); });
+        // Porosity is a fraction: φ ≥ 1 is invalid (the core resolver lists it as missing too), so
+        // skin is not computed from it (4.7, audit prism-04).
+        var phiOk = pos(phi) && phi < 1;
+        var diffusGroup = (phiOk && pos(mu) && pos(ct) && pos(rw)) ? phi * mu * ct * rw * rw : NaN;
+        ['phi', 'ct', 'rw'].forEach(function (key) { if (!pos(well[key]) || (key === 'phi' && !phiOk)) missing.push(key); });
+        if (pos(phi) && phi >= 1) res.warnings.push('Porosity φ = ' + phi + ' is not a fraction (0 < φ < 1): skin and r_inv are not computed. Enter φ as a fraction in Well & Test.');
 
         // ── Skin, p1hr, p* ────────────────────────────────────────
         var K = refMode === 'pi' ? a * dqn / (s * qn) : a / s + W;
@@ -81859,7 +82161,7 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
 
         // ── rinv at the end of the period ────────────────────────
         var tEndA = t[t.length - 1];
-        var rinv = (isNum(k) && pos(phi) && pos(mu) && pos(ct)) ? Math.sqrt(k * tEndA / (948 * phi * mu * ct)) : NaN;
+        var rinv = (isNum(k) && phiOk && pos(mu) && pos(ct)) ? Math.sqrt(k * tEndA / (948 * phi * mu * ct)) : NaN;
 
         // ── Skin deliverables ─────────────────────────────────────
         var pbar = null, pwf = null;
@@ -88281,7 +88583,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 source: lf.source || 'regression', modelKey: lf.modelKey, phys: phys, kind: lf.kind || 'pressure',
                 params: lf.params || null, eur: rateEUR(lf),
                 ci95: lf.ci95 || {}, r2: lf.r2, rmse: lf.rmse, aic: lf.aic, dAIC: lf.dAIC,
-                converged: lf.converged, stale: !!lf.stale, pRefSource: lf.pRefSource
+                converged: lf.converged, stale: !!lf.stale, pRefSource: lf.pRefSource,
+                identifiable: lf.identifiable || null, frozen: isArr(lf.frozen) ? toArr(lf.frozen) : [],
+                held: isArr(lf.heldFixed) ? toArr(lf.heldFixed) : []
             };
             info.model = {
                 key: lf.modelKey, name: modelName(lf.modelKey), r2: lf.r2, converged: lf.converged,
@@ -88291,6 +88595,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 (!_lastCandidatesHash || !lf.datasetHash || _lastCandidatesHash === lf.datasetHash)) {
                 info.model.nextDAIC = _lastCandidates[1].dAIC;
                 info.model.nextName = modelName(_lastCandidates[1].modelKey);
+                if (_lastCandidates[1].collapsed) {
+                    // the next row has a lower AIC but its extra behaviour is not seen / determined
+                    info.model.nextDAIC = (isNum(_lastCandidates[1].dAIC) && isNum(_lastCandidates[0].dAIC)) ? _lastCandidates[1].dAIC - _lastCandidates[0].dAIC : null;
+                    info.model.nextCollapsed = true;
+                    info.model.nextPossible = !!_lastCandidates[1].possible;
+                }
             }
         }
         var sl = s.semilog;
@@ -88307,7 +88617,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 FE: pickNum(sl, ['FE']) != null ? pickNum(sl, ['FE']) : pickNum(sk, ['FE']),
                 DR: pickNum(sl, ['DR']) != null ? pickNum(sl, ['DR']) : pickNum(sk, ['DR']),
                 J: pickNum(sl, ['J', 'PI']) != null ? pickNum(sl, ['J', 'PI']) : pickNum(sk, ['J']),
-                pStar: pickNum(sl, ['pStar', 'pstar', 'p_star', 'pStarPsia'])
+                pStar: pickNum(sl, ['pStar', 'pstar', 'p_star', 'pStarPsia']),
+                win: (sl.window && isNum(sl.window.t0) && isNum(sl.window.t1)) ? { t0: sl.window.t0, t1: sl.window.t1, cycles: isNum(sl.window.cycles) ? sl.window.cycles : null } : null
             };
             if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
@@ -88377,6 +88688,32 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return '<div class="prism-rail-k">' + k + '</div><div class="prism-rail-v">' + v + (extra ? ' <small>' + extra + '</small>' : '') + '</div>';
     }
 
+    // Fitted (not frozen) parameters the data do not determine: identifiable false, or a 95 %
+    // interval wider than the value itself.
+    function undeterminedKeys(f) {
+        var out = [], id = (f && f.identifiable) || {}, ci = (f && f.ci95) || {}, p = (f && f.phys) || {};
+        var fr = (f && f.frozen) || [];
+        ['k', 'S', 'C'].forEach(function (k) {
+            if (fr.indexOf(k) >= 0) return;
+            var h = ciHalf(ci[k]);
+            if (id[k] === false || (isNum(h) && isNum(p[k]) && (k === 'S' ? h > Math.max(1, Math.abs(p[k])) : h > Math.abs(p[k])))) out.push(k);
+        });
+        return out;
+    }
+    G.PRiSM_undeterminedKeys = undeterminedKeys;
+    // Keys Analyse holds fixed and refits without: C and the shape parameters of the model
+    // (never k or S, which are the answer) that are fitted and not identifiable.
+    function heldKeysFor(f) {
+        if (!f || f.kind === 'rate') return [];
+        var id = f.identifiable || {}, fr = isArr(f.frozen) ? toArr(f.frozen) : [], keys = isArr(f.fitKeys) ? toArr(f.fitKeys) : [];
+        var out = [];
+        keys.forEach(function (k) {
+            if (k === 'k' || k === 'S' || k === 'pi' || fr.indexOf(k) >= 0) return;
+            if (id[k] === false || (k === 'C' && undeterminedKeys(f).indexOf('C') >= 0)) out.push(k);
+        });
+        return out;
+    }
+
     function ciHalf(ci) { return (ci && isNum(ci[0]) && isNum(ci[1])) ? Math.abs(ci[1] - ci[0]) / 2 : null; }
 
     function railBodyHTML(info) {
@@ -88401,12 +88738,21 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (f) {
             var p = f.phys || {}, ci = f.ci95 || {}, rows = [];
             var kHalf = ciHalf(ci.k), sHalf = ciHalf(ci.S), cHalf = ciHalf(ci.C);
-            if (isNum(p.k)) rows.push(kvRow('k', fmt(p.k) + ' md', isNum(kHalf) ? '±' + fmt(100 * kHalf / p.k, 2) + '%' : ''));
+            // A parameter the data do not determine (identifiable false, or a 95 % interval wider
+            // than the value) is shown as such, not as an ordinary ± (4.7, audit prism-13).
+            var und = undeterminedKeys(f);
+            var ND = '<span class="prism-rail-nd">not determined by the data</span>';
+            var HELD = '<span class="prism-rail-nd">held fixed — not determined by the data</span>';
+            var held = f.held || [];
+            if (isNum(p.k)) rows.push(kvRow('k', fmt(p.k) + ' md', und.indexOf('k') >= 0 ? ND : (isNum(kHalf) ? '±' + fmt(100 * kHalf / p.k, 2) + '%' : '')));
             if (isNum(p.kh)) rows.push(kvRow('kh', fmt(p.kh) + ' md·ft'));
-            if (isNum(p.S)) rows.push(kvRow('Skin S', fmtSigned(p.S, 2) + (isNum(sHalf) ? ' ± ' + fmtFixed(sHalf, 2) : '')));
-            if (isNum(p.C)) rows.push(kvRow('C', fmt(p.C) + ' bbl/psi', (isNum(p.Cd) ? 'C_D ' + fmt(p.Cd) : '') + (isNum(cHalf) ? ' ±' + fmt(100 * cHalf / p.C, 2) + '%' : '')));
+            if (isNum(p.S)) rows.push(kvRow('Skin S', fmtSigned(p.S, 2) + (und.indexOf('S') >= 0 ? '' : (isNum(sHalf) ? ' ± ' + fmtFixed(sHalf, 2) : '')), und.indexOf('S') >= 0 ? ND : ''));
+            if (isNum(p.C)) rows.push(kvRow('C', fmt(p.C) + ' bbl/psi', (isNum(p.Cd) ? 'C_D ' + fmt(p.Cd) : '') + (held.indexOf('C') >= 0 ? ' · ' + HELD : und.indexOf('C') >= 0 ? ' · ' + ND : (isNum(cHalf) ? ' ±' + fmt(100 * cHalf / p.C, 2) + '%' : ''))));
             else if (isNum(p.Cd)) rows.push(kvRow('C_D', fmt(p.Cd)));
-            if (isNum(p.xf)) rows.push(kvRow('x_f', fmt(p.xf) + ' ft'));
+            held.filter(function (k) { return k !== 'C'; }).forEach(function (k) {
+                if (isNum(p[k])) rows.push(kvRow(esc(k), fmt(p[k]), HELD));
+            });
+            if (isNum(p.xf) && held.indexOf('xf') < 0) rows.push(kvRow('x_f', fmt(p.xf) + ' ft'));
             if (isNum(p.Lh)) rows.push(kvRow('L_h', fmt(p.Lh) + ' ft'));
             if (p.distances_ft && typeof p.distances_ft === 'object') {
                 Object.keys(p.distances_ft).forEach(function (dk) {
@@ -88434,6 +88780,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (sl) {
             var srows = [];
             if (isNum(sl.m)) srows.push(kvRow('m', fmt(Math.abs(sl.m)) + ' psi/cycle'));
+            if (sl.win) srows.push(kvRow('Window', fmt(sl.win.t0) + '–' + fmt(sl.win.t1) + ' h', isNum(sl.win.cycles) ? fmtFixed(sl.win.cycles, 2) + ' log cycles' : ''));
             if (isNum(sl.k)) srows.push(kvRow('k', fmt(sl.k) + ' md'));
             else if (isNum(sl.kh)) srows.push(kvRow('kh', fmt(sl.kh) + ' md·ft'));
             if (isNum(sl.S)) srows.push(kvRow('Skin S', fmtSigned(sl.S, 2)));
@@ -88454,7 +88801,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 : (m.converged === false ? '<span class="prism-chip prism-chip--warn">starting point</span>' : '');
             var mrows = [kvRow('Model', esc(m.name))];
             if (isNum(m.r2)) mrows.push(kvRow('R²', m.r2 >= 0.9999 ? m.r2.toFixed(5) : m.r2.toFixed(4)));
-            if (isNum(m.nextDAIC) && m.nextName) mrows.push(kvRow('ΔAIC', fmt(m.nextDAIC, 3), 'vs ' + esc(m.nextName)));
+            if (m.nextCollapsed && m.nextName) mrows.push(kvRow(m.nextPossible ? 'Possible' : 'Not adopted', esc(m.nextName),
+                'not seen above the data noise' + (isNum(m.nextDAIC) && m.nextDAIC < 0 ? ' (AIC lower by ' + fmt(-m.nextDAIC, 3) + ')' : '')));
+            else if (isNum(m.nextDAIC) && m.nextName) mrows.push(kvRow('ΔAIC', fmt(m.nextDAIC, 3), 'vs ' + esc(m.nextName)));
             else if (isNum(m.dAIC) && m.dAIC !== 0) mrows.push(kvRow('ΔAIC', fmt(m.dAIC, 3)));
             h.push('<div class="prism-rail-sec" id="prism_rail_model"><div class="prism-rail-h"><span>Model</span>' + badge + '</div>' +
                 '<div class="prism-rail-kv">' + mrows.join('') + '</div>' +
@@ -89084,18 +89433,26 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 rows = toArr(rows).filter(validFitRow);
                 // Same ranking as the model library (13): AIC, then parsimony
                 // when the leader has an undeterminable parameter.
-                if (typeof G.PRiSM_rankCandidates === 'function') G.PRiSM_rankCandidates(rows, aicOf);
+                if (typeof G.PRiSM_rankCandidates === 'function') G.PRiSM_rankCandidates(rows, aicOf, { adata: ad, well: well });
                 else rows.sort(function (a, b) { return aicOf(a) - aicOf(b); });
                 var aics = rows.map(aicOf).filter(isNum);
                 var a0 = aics.length ? Math.min.apply(null, aics) : 0;
-                if (rows.length && rows[0].parsimony && rows[0].parsimonyNote) {
+                var anyCollapsed = rows.slice(0, 3).some(function (row) { return row.collapsedTo && row.collapseNote; });
+                if (anyCollapsed) { /* the collapse notes below say it */ }
+                else if (rows.length && rows[0].parsimony && rows[0].parsimonyNote) {
                     res.warnings.push(modelName(rows[0].modelKey || rows[0].model) + ' chosen: ' + rows[0].parsimonyNote + '.');
                 } else if (rows.length && rows[0].parsimony) {
                     res.warnings.push(modelName(rows[0].modelKey || rows[0].model) + ' chosen: statistically equivalent to ' +
                         modelName(rows[1].modelKey || rows[1].model).toLowerCase() + ' (ΔAIC < 2) with every parameter determined by the data.');
                 }
+                // Nested models whose extra behaviour the data do not determine or show (4.7):
+                // ranked below the homogeneous model and listed as possible, never adopted first.
+                rows.slice(0, 3).forEach(function (row) {
+                    if (row.collapsedTo && row.collapseNote) res.warnings.push(row.collapseNote + (row.possible ? ' (listed as possible).' : '.'));
+                });
                 res.candidates = rows.slice(0, 3).map(function (row) {
-                    return { modelKey: row.modelKey || row.model, dAIC: isNum(aicOf(row)) ? aicOf(row) - a0 : null, r2: row.r2 != null ? row.r2 : row.R2, row: row };
+                    return { modelKey: row.modelKey || row.model, dAIC: isNum(aicOf(row)) ? aicOf(row) - a0 : null, r2: row.r2 != null ? row.r2 : row.R2, row: row,
+                             collapsed: !!row.collapsedTo, possible: !!row.possible };
                 });
                 ui.step('race', rows.length ? 'ok' : 'warn', rows.length ? 'best: ' + modelName(res.candidates[0].modelKey).toLowerCase() : 'no candidate converged');
             }, function (e) {
@@ -89172,12 +89529,37 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             }
             if (res.candidates.length) {
                 fit.dAIC = out.cand && isNum(out.cand.dAIC) ? out.cand.dAIC : 0;
-                _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC }; });
+                _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC, collapsed: !!c.collapsed, possible: !!c.possible }; });
                 _lastCandidatesHash = null;
                 if (typeof G.PRiSM_datasetHash === 'function') { try { _lastCandidatesHash = G.PRiSM_datasetHash(); } catch (e) {} }
             } else { _lastCandidates = []; _lastCandidatesHash = null; }
             if (!out.committed) commitFit(fit);
             res.fit = getLastFit() || fit;
+            // Parameters the data do not determine (C when the data start after storage, a shape
+            // parameter of a nested model) are held at their fitted value and the fit repeated
+            // with the rest, so k and S are not reported with an interval inflated by a
+            // parameter the data cannot see; the rail marks the held ones (4.7, audit prism-13).
+            if (!rateOnly) {
+                var held = heldKeysFor(res.fit);
+                if (held.length && typeof G.PRiSM_fitPhysical === 'function' && sharedEngine() && opts.engine !== 'fallback') {
+                    var frz = {}, base = res.fit;
+                    toArr(base.frozen || []).forEach(function (k) { frz[k] = true; });
+                    held.forEach(function (k) { frz[k] = true; });
+                    var f2 = null;
+                    try { f2 = G.PRiSM_fitPhysical(base.modelKey, ad, well, { start: base.phys, freeze: frz, timeBudgetMs: REFINE_BUDGET_MS }); } catch (eH) { f2 = null; }
+                    if (f2 && validFitRow(f2) && !fitRejectReason(normaliseFit(f2)) && physConsistent(normaliseFit(f2), well, ad)) {
+                        var nf = normaliseFit(f2);
+                        nf.source = base.source || 'regression';
+                        nf.dAIC = base.dAIC;
+                        nf.heldFixed = held.slice();
+                        var note = held.join(', ') + ' not determined by the data: held at the fitted value (treated as fixed); the other results are conditional on it.';
+                        nf.warnings = (isArr(nf.warnings) ? toArr(nf.warnings) : []).concat([note]);
+                        res.warnings.push(note);
+                        commitFit(nf);
+                        res.fit = getLastFit() || nf;
+                    }
+                }
+            }
             var p = res.fit.phys || {}, rp = res.fit.params || {};
             ui.step('refine', res.fit.converged === false ? 'warn' : 'ok',
                 (isNum(p.k) ? 'k ' + fmt(p.k) + ' md' : '') + (isNum(p.S) ? ' · S ' + p.S.toFixed(2) : '') +
@@ -103833,7 +104215,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             mu: pos(well.mu) ? well.mu : null, phi: pos(well.phi) ? well.phi : null, ct: pos(well.ct) ? well.ct : null,
             pi: aca && aca.pi && fin(aca.pi.value) ? aca.pi.value : (pos(well.pi) ? well.pi : null),
             piLo: aca && aca.pi ? aca.pi.lo : null, piHi: aca && aca.pi ? aca.pi.hi : null,
-            khmu: aca && aca.kh && pos(aca.kh.khmu) ? aca.kh.khmu : null
+            khmu: aca && aca.kh && pos(aca.kh.khmu) ? aca.kh.khmu : null,
+            // the after-closure k estimator of the point result (same precedence as PRiSM_dfit_summarise), so the ensemble k is
+            // the same estimator with drawn inputs, not the Carter leak-off k (4.7, audit dfit_buildup-3)
+            kMode: opts.kEstimator !== 'point' ? null : aca && aca.kh && pos(aca.kh.k) ? 'rad' : (aca && aca.match && aca.match.best && pos(aca.match.best.k) ? 'match'
+                : (aca && aca.nolte && aca.nolte.lin && pos(aca.nolte.lin.k) && pos(aca.nolte.lin.mL) ? 'lin' : null)),
+            kPt: aca && aca.kh && pos(aca.kh.k) ? aca.kh.k : (aca && aca.match && aca.match.best && pos(aca.match.best.k) ? aca.match.best.k
+                : (aca && aca.nolte && aca.nolte.lin && pos(aca.nolte.lin.k) ? aca.nolte.lin.k : null)),
+            mL: aca && aca.nolte && aca.nolte.lin && pos(aca.nolte.lin.mL) ? aca.nolte.lin.mL : null,
+            mu0: pos(well.mu) ? well.mu : null
         };
     }
     function _GcOf(C, pc) {                                         // G at p = σ_c along the recorded falloff (p falls with G)
@@ -103888,12 +104278,16 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (xf != null) out.xf = xf;
             out.CL = 2 * mG * Csys / (Math.PI * rp * Af * sqtp);
             var dpCL = 0.5 * (isip + pc) - pi;
-            if (pos(dpCL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * dpCL), 2);
+            if (C.kMode === 'lin' && pos(C.mL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * C.mL), 2);
+            else if (!C.kMode && pos(dpCL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * dpCL), 2);
         }
+        // radial (k = (kh/μ)·μ/h) and model-match k: the point estimate with the drawn viscosity
+        if ((C.kMode === 'rad' || C.kMode === 'match') && pos(C.kPt)) out.k = C.kPt * (pos(mu) && pos(C.mu0) ? mu / C.mu0 : 1);
         if (fin(pi)) out.pi = pi;
         if (pos(C.khmu)) out.khmu = C.khmu;
         return out;
     }
+    var UNC_PROV = 'P10 / P50 / P90 are provisional — not calibrated: input uncertainty only, coverage of the true value not verified';
     var OUT_UNITS = { closure: 'psia', pn: 'psi', eta: '–', etaF: '–', Csys: 'bbl/psi', AfCf: 'bbl/psi', Rvis: '–', xf: 'ft', R: 'ft', CL: 'ft/√min', Gamma: 'psi/√min', k: 'md', khmu: 'md·ft/cp', pi: 'psia' };
     var CLOSURE_FREE = { Gamma: true, khmu: true, pi: true };
     function _lognormalOf(r, med, sdLn) { return med * Math.exp(sdLn * gauss(r)); }
@@ -103941,7 +104335,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (pos(C.ct)) add('ct', 'lognormal', { p50: C.ct, sdLn: 0.3 }, 'C1');
         if (pos(C.phi)) add('phi', 'lognormal', { p50: C.phi, sdLn: 0.1 }, 'C1');
         if (pos(C.VwCw)) add('VwCw', 'normal', { mu: C.VwCw, sd: (C.VwCwTheory ? 0.5 : 0.1) * C.VwCw }, C.VwCwTheory ? 'theory' : 'ramp');
-        if (fin(C.pi)) add('pi', 'normal', { mu: C.pi, sd: fin(C.piLo) && fin(C.piHi) ? Math.max(0.5, (C.piHi - C.piLo) / 4) : 5, lo: C.piLo, hi: C.piHi }, 'after-closure');
+        // p_i: a split normal with its median at the point estimate, each side scaled to its own end of the bracket (the bracket is
+        // asymmetric about the point; a symmetric normal truncated to it put the point below its own P10 — 4.7, dfit_buildup-3)
+        // (opts.piSplit, set by the pipeline; without it the §6.6 truncated normal of the reference chain)
+        if (fin(C.pi) && opts.piSplit) {
+            var sdL = fin(C.piLo) && C.piLo < C.pi ? Math.max(0.5, (C.pi - C.piLo) / 2) : 5, sdH = fin(C.piHi) && C.piHi > C.pi ? Math.max(0.5, (C.piHi - C.pi) / 2) : 5;
+            add('pi', 'normal', { mu: C.pi, sd: 0.5 * (sdL + sdH), split: true, sdLo: sdL, sdHi: sdH, lo: C.piLo, hi: C.piHi }, 'after-closure');
+        } else if (fin(C.pi)) add('pi', 'normal', { mu: C.pi, sd: fin(C.piLo) && fin(C.piHi) ? Math.max(0.5, (C.piHi - C.piLo) / 4) : 5, lo: C.piLo, hi: C.piHi }, 'after-closure');
         // tp choice: discrete, equal weights over the event values (pump / breakdown / veq, §6.6); fixed when they all agree
         var tpv = (C.tps || []).map(function (o) { return o.tp; }), tpc = (C.tps || []).map(function (o) { return o.choice; });
         var tpDiff = tpv.some(function (v) { return Math.abs(v - tpv[0]) > 1e-9 * tpv[0]; });
@@ -103977,7 +104377,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (b.phi) x.phi = b.phi.dist === 'fixed' ? C.phi : b.phi.params.p50 * Math.exp(b.phi.params.sdLn * z1);
         num('VwCw', function (p) { return Math.max(0, p.mu + p.sd * gauss(r)); });
         // p_i: normal truncated to the bracket by redrawing (≤ 50 tries, then the nearest bracket edge)
-        num('pi', function (p) { var v = p.mu + p.sd * gauss(r), k = 0; while (((fin(p.lo) && v < p.lo) || (fin(p.hi) && v > p.hi)) && k++ < 50) v = p.mu + p.sd * gauss(r); if (fin(p.lo) && v < p.lo) v = p.lo; if (fin(p.hi) && v > p.hi) v = p.hi; return v; });
+        num('pi', function (p) {
+            if (p.split) { var z = Math.abs(gauss(r)), up = r() < 0.5, v2 = up ? p.mu + p.sdHi * z : p.mu - p.sdLo * z; if (fin(p.lo) && v2 < p.lo) v2 = p.lo; if (fin(p.hi) && v2 > p.hi) v2 = p.hi; return v2; }
+            var v = p.mu + p.sd * gauss(r), k = 0; while (((fin(p.lo) && v < p.lo) || (fin(p.hi) && v > p.hi)) && k++ < 50) v = p.mu + p.sd * gauss(r); if (fin(p.lo) && v < p.lo) v = p.lo; if (fin(p.hi) && v > p.hi) v = p.hi; return v; });
         if (b.tp) x.tp = b.tp.dist === 'fixed' ? C.tp : b.tp.params.values[Math.min(b.tp.params.values.length - 1, Math.floor(r() * b.tp.params.values.length))];
         if (x.hp != null && x.hf != null && x.hp > x.hf) x.hp = x.hf;
         return x;
@@ -104066,7 +104468,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             U.inputs.forEach(function (it) {
                 if (it.dist === 'fixed' || it.name === 'closure') return;
                 var lo = {}, hi = {}, pp = it.params;
-                if (it.dist === 'normal') { lo[it.name] = pp.mu - 1.2816 * pp.sd; hi[it.name] = pp.mu + 1.2816 * pp.sd; }
+                if (it.dist === 'normal' && pp.split) { lo[it.name] = pp.mu - 1.2816 * pp.sdLo; hi[it.name] = pp.mu + 1.2816 * pp.sdHi; }
+                else if (it.dist === 'normal') { lo[it.name] = pp.mu - 1.2816 * pp.sd; hi[it.name] = pp.mu + 1.2816 * pp.sd; }
                 else if (it.dist === 'lognormal') { lo[it.name] = pp.p50 * Math.exp(-1.2816 * pp.sdLn); hi[it.name] = pp.p50 * Math.exp(1.2816 * pp.sdLn); }
                 else if (it.dist === 'uniform') { lo[it.name] = pp.lo + 0.1 * (pp.hi - pp.lo); hi[it.name] = pp.lo + 0.9 * (pp.hi - pp.lo); }
                 else if (it.dist === 'triangular') { lo[it.name] = pp.a + Math.sqrt(0.1 * (pp.b - pp.a) * (pp.m - pp.a)); hi[it.name] = pp.b - Math.sqrt(0.1 * (pp.b - pp.a) * (pp.b - pp.m)); }
@@ -104085,7 +104488,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             ok: true, n: U.n, seed: U.seed, mode: U.mode, familyWeight: { F1: U.wF1, F2: 1 - U.wF1 },
             inputs: U.inputs.map(function (it) { return { name: it.name, dist: it.dist, params: it.params, provenance: it.provenance }; }),
             outputs: outputs, tornado: tornado, ev: ['U1'], counts: { draws: U.counts.draws, chainEvals: U.counts.chainEvals, ops: U.counts.ops }, log: log,
-            note: U.mode === 'range' ? 'Range mode: closure-dependent outputs are given per family; the family weight is an interpretive weight, not a probability.' : null
+            note: U.mode === 'range' ? 'Range mode: closure-dependent outputs are given per family; the family weight is an interpretive weight, not a probability.' : null,
+            // 4.7 (audit dfit_buildup-3): the bands propagate the input distributions through the point-estimate chain; their coverage
+            // of the truth is not calibrated (measured on the quick set it is well below 80 % for p_i, k and η), so every display and
+            // export says so
+            calibrated: false, provisionalNote: UNC_PROV
         };
     }
     G.PRiSM_dfit_uncertainty = function (run, opts) {
@@ -105026,6 +105433,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             (arrOk(tpl.log) ? tpl.log : []).forEach(function (e) { L.push('# log ' + e.seq + ' ' + (e.at || '') + ' ' + (e.who || '') + ': ' + e.item + ' ' + _logVal(e.old) + ' → ' + _logVal(e.new) + (e.reason ? ' (' + String(e.reason).replace(/[\r\n]+/g, ' ') + ')' : '')); });
             L.push('# RESULTS');
             if (ch) L.push('# p_n psi ' + fmt(ch.pn, 1) + '; eta ' + fmt(ch.eta ? ch.eta.matched : null, 4) + '; Gamma ' + fmt(ch.Gamma, 3) + '; CL ' + fmtSig(ch.geometry && ch.geometry.byModel.PKN ? ch.geometry.byModel.PKN.CL : null, 4) + '; xf ft ' + fmt(ch.geometry && ch.geometry.byModel.PKN ? ch.geometry.byModel.PKN.xf : null, 1));
+            if (run.unc && run.unc.outputs) L.push('# ' + UNC_PROV);
             if (run.unc && run.unc.outputs) Object.keys(run.unc.outputs).forEach(function (k) {
                 var u = run.unc.outputs[k];
                 L.push('# ' + k + ' ' + (u.byFamily ? 'F1 ' + fmtSig(u.byFamily.F1.p10, 5) + '/' + fmtSig(u.byFamily.F1.p50, 5) + '/' + fmtSig(u.byFamily.F1.p90, 5) + ' F2 ' + fmtSig(u.byFamily.F2.p10, 5) + '/' + fmtSig(u.byFamily.F2.p50, 5) + '/' + fmtSig(u.byFamily.F2.p90, 5)
@@ -105083,6 +105491,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (run.aca && run.aca.pi) row('p_i', null, run.aca.pi.value, 'psia', 'default', 'A1', 'pi');
             if (run.aca && run.aca.kh) row('k (after-closure radial)', null, run.aca.kh.k, 'md', 'default', 'A1', null);
             else if (run.aca && run.aca.bounds) { row('k lower bound', null, run.aca.bounds.kLo, 'md', 'default', 'A1', null); row('k upper bound', null, run.aca.bounds.kHi, 'md', 'default', 'A1', null); }
+            if (unc) rows.push([UNC_PROV, null, null, null, null, null, null, null, null]);
             var head = ['name', 'family', 'p10', 'value', 'p90', 'unit', 'lens', 'ev', 'p50'];
             var esc = function (v) { if (v == null) return ''; if (fin(v)) return String(+v.toPrecision(8)); var s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
             var csv = [head.join(',')].concat(rows.map(function (r) { return r.map(esc).join(','); })).join('\n') + '\n';
@@ -105213,6 +105622,100 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                  dOpts: { alpha: alphaOpt == null ? 'auto' : alphaOpt, tp: o.tp || 'pump', L: fin(o.L) ? o.L : 0.1, gMin: o.gMin == null ? 'auto' : o.gMin },
                  extra: { ramps: [], hammer: null, stepDown: null, stepRate: null }, consJob: null, uncJob: null };
     }
+    // ── α sensitivity of the closure (4.7, audit dfit_buildup-2 / -10) ──
+    // The automatic G-function is the data-driven α = ½ one. Every case of the WP8 calibration set is α = ½, so a calibrated
+    // label is only valid when the closure does not depend on α. The picks are repeated once on α = 0.75 and α = 1 (one extra
+    // derivative + pick pass each, consensusLite — never inside the stability grid or the ensemble); when the α = 1 closure
+    // differs from the run's by more than 2.5 τ the result is α-sensitive: the label is capped at low, no hit rate is shown and
+    // the table gives both readings. A user-chosen α (0.5 / 1 / general) is respected and not checked.
+    var ALPHA_ROWS = [0.5, 0.75, 1];
+    function _closureVal(c) {
+        if (!c) return null;
+        if (c.mode === 'single' && fin(c.value)) return c.value;
+        if (c.mode === 'range' && c.range && fin(c.range.lo) && fin(c.range.hi)) return 0.5 * (c.range.lo + c.range.hi);
+        return null;
+    }
+    function _gcAt(d, pc) {
+        if (!d || !arrOk(d.G) || !arrOk(d.p) || !fin(pc)) return null;
+        var G = d.G, p = d.p, n = Math.min(G.length, p.length), prev = -1;
+        for (var i = 0; i < n; i++) {
+            if (!fin(G[i]) || !fin(p[i])) continue;
+            if (p[i] <= pc) {
+                if (prev < 0) return G[i];
+                var f = (p[prev] - pc) / ((p[prev] - p[i]) || 1);
+                return G[prev] + f * (G[i] - G[prev]);
+            }
+            prev = i;
+        }
+        return null;
+    }
+    // straightness of the pre-closure G-plot: dP/dG over G_min … 0.9·G_c (a normal leak-off on the right α is a straight
+    // line, dP/dG constant): G-decades covered and the robust relative spread (P90 − P10) / median of dP/dG there
+    function _straight(d, Gc) {
+        if (!d || !arrOk(d.G) || !arrOk(d.dPdG) || !fin(Gc) || !(Gc > 0)) return null;
+        var gLo = fin(d.gMin) && d.gMin > 0 ? d.gMin : null, ys = [], g0 = null;
+        for (var i = 0; i < d.G.length; i++) {
+            var g = d.G[i], y = d.dPdG[i];
+            if (!fin(g) || !(g > 0) || !fin(y) || g > 0.9 * Gc || (gLo !== null && g < gLo)) continue;
+            if (g0 === null) g0 = g;
+            ys.push(Math.abs(y));
+        }
+        if (ys.length < 5 || g0 === null) return { decades: 0, dev: null, n: ys.length };
+        ys.sort(function (x, y) { return x - y; });
+        var med = quant(ys, 0.5);
+        return { decades: Math.log(0.9 * Gc / g0) / Math.LN10, dev: med > 0 ? (quant(ys, 0.9) - quant(ys, 0.1)) / med : null, n: ys.length };
+    }
+    function _alphaCheck(P) {
+        var r = P.run, c = r.consensus;
+        if (!c || c.ok === false || c.mode === 'none' || !r.derivs || r.derivs.ok === false || !r.prep || !r.events) return;
+        var a = P.dOpts && P.dOpts.alpha;
+        if (!(a == null || a === 'auto' || a === 'data')) return;
+        if (!realFn(G.PRiSM_dfit_derivs) || !realFn(G.PRiSM_dfit_closurePicks) || !realFn(G.PRiSM_dfit_consensusLite)) return;
+        var tau = fin(c.tau) && c.tau > 0 ? c.tau : null, v0 = _closureVal(c);
+        if (tau === null || v0 === null) return;
+        var rows = [], d0 = r.derivs;
+        ALPHA_ROWS.forEach(function (al) {
+            var d = d0, cl = c, own = al === 0.5;
+            if (!own) {
+                var dO = {}; for (var k in P.dOpts) dO[k] = P.dOpts[k];
+                if (al === 1) dO.alpha = 1; else { dO.alpha = 'general'; dO.alphaGeneral = al; }
+                if (r.isip && fin(r.isip.value)) dO.isip = r.isip.value;
+                try { d = G.PRiSM_dfit_derivs(r.prep, r.events, dO); } catch (e) { d = null; }
+                if (!d || d.ok === false) { rows.push({ alpha: al, ok: false }); return; }
+                var pk = null;
+                try { pk = G.PRiSM_dfit_closurePicks(d, { ramps: P.extra.ramps, lkFit: P.opts.lkFit || null, user: {}, events: r.events, isip: r.isip, inputs: P.inputs, well: P.well }); } catch (e2) { pk = null; }
+                try { cl = arrOk(pk) ? G.PRiSM_dfit_consensusLite(pk, d, _ctxOf(P)) : null; } catch (e3) { cl = null; }
+                if (!cl || cl.mode === 'none') { rows.push({ alpha: al, ok: false }); return; }
+            }
+            var v = _closureVal(cl), Gc = _gcAt(d, v), g0 = d.gSpec && pos(d.gSpec.g0) ? d.gSpec.g0 : null;
+            var sc = _straight(d, Gc);
+            rows.push({ alpha: al, ok: fin(v), mode: cl.mode, closure: fin(v) ? rnd(v, 1) : null,
+                        lo: cl.mode === 'range' && cl.range ? cl.range.lo : null, hi: cl.mode === 'range' && cl.range ? cl.range.hi : null,
+                        Gc: fin(Gc) ? rnd(Gc, 3) : null, eta: fin(Gc) && Gc > 0 ? rnd(_etaOf(Gc, al, own ? g0 : null), 4) : null, run: own,
+                        preDecades: sc ? rnd(sc.decades, 3) : null, preDev: sc ? rnd(sc.dev, 4) : null, preN: sc ? sc.n : 0 });
+        });
+        var r1 = rows.filter(function (x) { return x.alpha === 1 && x.ok; })[0];
+        var rh = rows.filter(function (x) { return x.alpha === 0.5 && x.ok; })[0];
+        var dv = r1 ? Math.abs(r1.closure - v0) : null, tol = 2.5 * tau;
+        // α-sensitive only when the α = 1 reading is also the better leak-off description: its pre-closure G-plot is straight
+        // over at least 0.3 G-decade more than the α = ½ one and no less straight (measured 4.7: on the α = ½ quick set the
+        // α = 1 closure differs by more than 2.5 τ in 4 of 5 high cases, but its pre-closure dP/dG is curved there)
+        var better = !!(r1 && rh && fin(r1.preDecades) && fin(rh.preDecades) && r1.preDecades >= rh.preDecades + 0.3 &&
+                        (!fin(rh.preDev) || (fin(r1.preDev) && r1.preDev <= rh.preDev)));
+        var sens = dv !== null && dv > tol && better;
+        c.alpha = { rows: rows, tolerance: rnd(tol, 1), shift: dv !== null ? rnd(dv, 1) : null, differs: dv !== null && dv > tol, alpha1Straighter: better, sensitive: sens, gType: d0.gType || null };
+        if (Array.isArray(c.rules)) c.rules.push({ id: 'K11', fired: sens, value: dv !== null ? rnd(dv, 1) : null, threshold: rnd(tol, 1),
+            text: _txt(dv === null ? 'The α = 1 G-function gave no closure, so the α sensitivity could not be checked.'
+                : 'The closure on the α = 1 G-function differs by ' + fmt(dv, 0) + ' psi from the α = ½ reading (tolerance 2.5 τ = ' + fmt(tol, 0) + ' psi)' +
+                  (dv > tol ? (better ? ', and its pre-closure G-plot is the straighter one: α-sensitive.' : '; the α = ½ pre-closure G-plot is the straighter one, so the α = ½ reading stands.') : '.')) });
+        if (sens) {
+            if (c.confidence === 'high' || c.confidence === 'medium') c.confidence = 'low';
+            c.calibrated = false; c.hitRate = null;
+            c.label = c.confidence + ' (provisional — the closure depends on the G-function α: α = ½ ' + fmt(v0, 0) + ' psia, α = 1 ' + fmt(r1.closure, 0) + ' psia)';
+            P.W.push(W('ALPHA_SENSITIVE', 'warn', _txt('The closure depends on the G-function exponent α: ' + fmt(v0, 0) + ' psia with α = ½ (the automatic choice) and ' +
+                fmt(r1.closure, 0) + ' psia with α = 1. The label is capped at low and is not calibrated; see the α table on step ③.'), ['C1']));
+        }
+    }
     function _ctxOf(P) { var r = P.run; return { events: r.events, isip: r.isip, inputs: P.inputs, well: P.well, prep: r.prep, user: P.picks.closure, ramps: P.extra.ramps, lkFit: P.opts.lkFit || null }; }
     var STAGES = [
         { id: 'prepare', fn: function (P) {
@@ -105310,11 +105813,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         { id: 'consensus', skipFast: true, job: true, fn: function (P) {
             var r = P.run, c = _call('PRiSM_dfit_consensus', [r.picks, r.derivs, _ctxOf(P)], P.W, 'CONSENSUS_FAILED');
             r.consensus = c && c.ok !== false ? c : null;
+            _alphaCheck(P);
         }, start: function (P) {
             var r = P.run;
             if (!realFn(G.PRiSM_dfit_consensusJob)) return null;
             try { return G.PRiSM_dfit_consensusJob(r.picks, r.derivs, _ctxOf(P)); } catch (e) { return null; }
-        }, finish: function (P, res) { P.run.consensus = res && res.ok !== false ? res : null; if (res && res.ok === false) P.W.push(W('CONSENSUS_FAILED', 'warn', 'consensus: ' + (res.errors && res.errors[0] || res.code), [])); } },
+        }, finish: function (P, res) { P.run.consensus = res && res.ok !== false ? res : null; if (res && res.ok === false) P.W.push(W('CONSENSUS_FAILED', 'warn', 'consensus: ' + (res.errors && res.errors[0] || res.code), [])); _alphaCheck(P); } },
         { id: 'frac', fn: function (P) {
             var r = P.run, c = r.consensus || (r.consensusLite && r.consensusLite.ok !== false ? r.consensusLite : null) || {}, uc = P.picks.closure, fams = c.families || {};
             var pc = null, fam = null, method = 'consensus';
@@ -105426,7 +105930,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var P = _pipeInit(ds, inputs, well, picks, opts);
         P.uncOpts = function () {
             var o = P.inputs.options || {}, uo = o.unc || {};
-            return { n: fin(P.opts.uncN) ? P.opts.uncN : (fin(uo.n) ? uo.n : 1000), seed: P.run.seed, inputs: P.inputs, well: P.well,
+            // the pipeline's ensemble: k by the point result's own after-closure estimator, p_i split at the point (4.7, dfit_buildup-3)
+            return { n: fin(P.opts.uncN) ? P.opts.uncN : (fin(uo.n) ? uo.n : 1000), seed: P.run.seed, inputs: P.inputs, well: P.well, kEstimator: 'point', piSplit: true,
                      familyWeightF1: fin(o.familyWeightF1) ? o.familyWeightF1 : 0.5, prevFamilyWeightF1: P.opts.prevFamilyWeightF1 };
         };
         return P;
@@ -109985,6 +110490,17 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         html += '<div class="prism-dfit-bar">' + (run.picks || []).filter(function (p, i, a) { return a.map(function (x) { return x.method; }).indexOf(p.method) === i; }).map(function (p) {
             return _btn('prism_dfit_why_' + p.method, 'Why ' + p.method + '?', 'why').replace('data-dfit-act="why"', 'data-dfit-act="why" data-dfit-arg="' + _esc(p.method) + '"');
         }).join('') + '</div>';
+        // α sensitivity (4.7): closure, G_c and η on the α = ½ / 0.75 / 1 G-functions (57 _alphaCheck)
+        var ac = c.alpha;
+        if (ac && _arr(ac.rows) && ac.rows.length) {
+            html += '<div class="prism-dfit-sub">G-function exponent α: closure on each G</div>' + _table(['α', 'Closure (psia)', 'G_c', 'η', 'Straight before closure (G-decades)', 'Note'], ac.rows.map(function (r) {
+                return [_f(r.alpha, 2), r.ok ? (r.mode === 'range' && _isNum(r.lo) ? _f(r.lo, 0) + '–' + _f(r.hi, 0) : _f(r.closure, 0)) : '—', r.ok ? _f(r.Gc, 2) : '—', r.ok ? _f(r.eta, 3) : '—',
+                        _isNum(r.preDecades) ? _f(r.preDecades, 2) : '—', r.run ? 'this run (' + (ac.gType === 'data' ? 'data-driven α = ½' : 'α = ½') + ')' : ''];
+            }), 'prism_dfit_alpha_tbl');
+            if (ac.sensitive) html += _verdict('warn', 'The closure depends on α: the α = 1 G-plot is straight longer before closure and gives a different closure (' +
+                _f(ac.shift, 0) + ' psi apart, tolerance ' + _f(ac.tolerance, 0) + ' psi). The label is capped at low and not calibrated; check the α choice (Options → α) before using the closure.');
+            else if (ac.differs) html += _note('The α = 1 closure differs by ' + _f(ac.shift, 0) + ' psi, but its pre-closure G-plot is the more curved one, so the α = ½ reading is kept.');
+        }
         if (c.counterfactual && c.counterfactual.text) html += _note(c.counterfactual.text);
         if (c.stability && c.stability.grid && c.stability.grid.F1) {
             var g = c.stability.grid.F1;
@@ -110408,7 +110924,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (o.bimodal && o.byFamily) return [k, 'F1 ' + _f(o.byFamily.F1 && o.byFamily.F1.p50, 3) + ' / F2 ' + _f(o.byFamily.F2 && o.byFamily.F2.p50, 3), '—', '—', o.unit || ''];
             return [k, _sig(o.p10, 4), _sig(o.p50, 4), _sig(o.p90, 4), o.unit || ''];
         });
-        return _rbox('Uncertainty', [_rrow('Draws', _f(U.n, 0)), _rrow('Seed', _f(U.seed, 0)), _rrow('Mode', U.mode)]) + _table(['Output', 'P10', 'P50', 'P90', 'Unit'], rows, 'prism_dfit_unc_tbl') +
+        return _rbox('Uncertainty', [_rrow('Draws', _f(U.n, 0)), _rrow('Seed', _f(U.seed, 0)), _rrow('Mode', U.mode)]) +
+               _verdict('warn', U.provisionalNote || 'P10 / P50 / P90 are provisional — not calibrated.') + _table(['Output', 'P10', 'P50', 'P90', 'Unit'], rows, 'prism_dfit_unc_tbl') +
                _table(['Input', 'Distribution', 'Provenance'], (U.inputs || []).map(function (i) { return [i.name, i.dist, i.provenance || '—']; }));
     }
     function _tellHTML() {
