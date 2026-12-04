@@ -31,6 +31,20 @@ Fix found by the gates: wellperf-cases WCA1 failed once in the full run (18 !== 
 were time-in-ms + a random number below 1,296, so cases made in the same millisecond could share an id and remove() dropped both; a
 per-session sequence number is now part of the id (same stored pattern). New test int-f481 IF1 (400 cases in a loop: 341 distinct ids on
 the base, 400 after).
+Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration --workers 1 in 4 shards 2578 / 2580 (644 + 717 +
+617 + 602; the two failures were the livedata help file 1 B over its cap and the wp-cases id collision, both fixed above, and the affected
+files help-content / -page / -guide-sync / -shots, wellperf-cases, wellperf-page, int-f481, app-version, ios-native then passed on the final
+build); 2581 unique tests by --list, 233 files; wts-calc-golden --check --time ok (both goldens strictly equal; 2.856 / 2.851 against 4 / 6);
+dfit-validate --quick 12/12, replay / spread / multiStart ok; wellperf-validate ok (D17 PASS, 62/62, 4 relative "ms over cap" rows);
+welldyn-validate ok (D17 PASS, 24/24 checks with 1 skipped, G5 gasLift 0.39 of tolerance, recorder 58.6 MB / 24 h "ok, over budget" as
+before); wts-sim-perf fails its pooled median as at 4.8 (1.064 and, alone on an idle machine, minima 1.041 / pooled 1.062 against 1.05;
+both 1.52–1.53, ck2 1.01, cushion 1.09, line 0.97, surge 1.01; Round 7 / engine 31 unchanged by 4.8.1 — the known marginal gate, statistic
+still an open decision, simulator-improve-perf-gate); wts3d-test 147/149 (the two CRLF checks on LF); help-shots / build-user-guide /
+publish-site --check ok; ux-layout-check --web 135 ok; build-live --out / --check ok (302 files). GUI sweep (full mode, so with the Metric,
+decimal-comma and phone passes; routes choke, chokeflow, dispersion, welldyn, modbus, historian, wellperf, seprate; 188 clicks, 352 fills,
+125 selects): 0 errors, 0 warnings, 0 cosmetic (6 info: Modbus hidden-element click fallbacks); --quick --mobile on chokeflow: 0 findings.
+Not run: server tests (no server/ or 66–69 change).
+
 
 - **Lane metering (branch f481/metering; audit48 metering-r01, health-11, metering-r02).** Dual Choke multiphase: the Gilbert rate
   comes from the controlling critical choke at its own upstream pressure (choke 1 at P1, choke 2 at P2); the equivalent-bean rate at P1
