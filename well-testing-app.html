@@ -9995,6 +9995,7 @@ function renderSepRate(body){
         <div class="fg-item"><label>Separator ID (inches)</label><input type="number" id="sr_id" value="36"></div>
         <div class="fg-item"><label>Seam-to-Seam Length (ft)</label><input type="number" id="sr_len" value="10"></div>
         <div class="fg-item"><label>Normal Liquid Level (%)</label><input type="number" id="sr_nll" value="50" min="10" max="90"></div>
+        <div class="fg-item"><label>Mist Eliminator</label><select id="sr_mist"><option value="no">No (knock-out only)</option><option value="yes">Yes (mesh pad)</option></select></div>
         <div class="fg-item"><label>Operating Pressure (psig)</label><input type="number" id="sr_p" value="500"></div>
         <div class="fg-item"><label>Temperature (&deg;F)</label><input type="number" id="sr_t" value="100"></div>
       </div></div>
@@ -10011,89 +10012,64 @@ function renderSepRate(body){
       <div id="sr_res"></div>
     </div><div>
       <div class="card"><div class="card-title">Souders-Brown K Factors</div>
-        <table class="dtable"><tr><th>Foaming</th><th>K (vertical)</th><th>K (horizontal)</th></tr>
-        <tr><td>Low</td><td>0.15</td><td>0.35</td></tr>
-        <tr><td>Medium</td><td>0.10</td><td>0.25</td></tr>
-        <tr><td>High</td><td>0.06</td><td>0.15</td></tr></table>
+        <table class="dtable" id="sr_ktbl">${_shKTable()}</table>
+        <p style="font-size:10px;color:var(--text3);margin-top:4px">Knock-out values; a mesh pad &times;1.5. One table with Separator Handling.</p>
       </div>
     </div></div>`;
-    loadInputs('seprate',['sr_orient','sr_id','sr_len','sr_nll','sr_p','sr_t','sr_qo','sr_qg','sr_api','sr_gsg','sr_z','sr_bsw','sr_foam']);
+    loadInputs('seprate',['sr_orient','sr_id','sr_len','sr_nll','sr_mist','sr_p','sr_t','sr_qo','sr_qg','sr_api','sr_gsg','sr_z','sr_bsw','sr_foam']);
+}
+// 4.8 (audit process-02 / -04 / -12 / -13): Separator Rating and Separator Handling run on ONE engine,
+// WTS_separator.capacity (prism-build/40-calc-separator.js): one K table with the mesh-pad credit, Z from
+// the shared DAK engine, the shared standard base (_baseCond), one retention rule; the horizontal length
+// correction and a droplet-settling check are shown as provisional rows (D17), outside the verdict.
+function _sepEsc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function _sepProvRows(e){
+    const prov='<span style="color:var(--text3)"> (provisional — not verified against a published example)</span>';
+    let h='';
+    if(e.lengthCorr) h+=`<div class="rrow"><span class="rl">Allowable, length-corrected K&middot;(L/10)<sup>0.56</sup>${prov}</span><span class="rv">${_uFmt(e.lengthCorr.V_allow,'velocity',2,null,3)} (K ${fmt(e.lengthCorr.K,3)})</span></div>`;
+    const st=e.settling, um=fmt(st.droplet_um,0)+' &micro;m';
+    h+=e.orient==='H'
+        ? `<div class="rrow"><span class="rl">Droplet settling, ${um}: gas residence vs settling time${prov}</span><span class="rv">${fmt(st.t_res,1)} s vs ${fmt(st.t_settle,1)} s — ${st.ok?'settles':'carry-over likely'}</span></div>`
+        : `<div class="rrow"><span class="rl">Droplet settling, ${um}: terminal velocity${prov}</span><span class="rv">${_uFmt(st.Vt,'velocity',3,null,4)} — ${st.ok?'settles':'carry-over likely'}</span></div>`;
+    return h;
 }
 window.calcSepRate=function(){
-    const ids=['sr_orient','sr_id','sr_len','sr_nll','sr_p','sr_t','sr_qo','sr_qg','sr_api','sr_gsg','sr_z','sr_bsw','sr_foam'];
+    const ids=['sr_orient','sr_id','sr_len','sr_nll','sr_mist','sr_p','sr_t','sr_qo','sr_qg','sr_api','sr_gsg','sr_z','sr_bsw','sr_foam'];
     saveInputs('seprate',ids);
+    { const kt=$('sr_ktbl'); if(kt) kt.innerHTML=_shKTable(); }
     const orient=$('sr_orient').value,ID=parseFloat($('sr_id').value),Len=parseFloat($('sr_len').value);
-    const NLL=parseFloat($('sr_nll').value)/100,P=parseFloat($('sr_p').value)+14.7,T=parseFloat($('sr_t').value)+460;
+    const NLL=parseFloat($('sr_nll').value)/100,Pg=parseFloat($('sr_p').value),TF=parseFloat($('sr_t').value);
     const Qo=parseFloat($('sr_qo').value),Qg=parseFloat($('sr_qg').value),API=parseFloat($('sr_api').value);
     const gasSG=parseFloat($('sr_gsg').value),BSW=parseFloat($('sr_bsw').value)/100,foam=$('sr_foam').value;
-    // Input validation — NaN / non-physical inputs used to render NaN rows.
+    const mist=$('sr_mist')?$('sr_mist').value:'no';
     const srErr=[];
-    if(!isFinite(ID)||ID<=0) srErr.push('Separator ID must be > 0');
-    if(!isFinite(Len)||Len<=0) srErr.push('Seam-to-seam length must be > 0');
-    if(!isFinite(NLL)||NLL<=0||NLL>=1) srErr.push('Normal liquid level must be between 0 and 100 % (exclusive)');
-    if(!isFinite(P)||P<=0) srErr.push('Operating pressure must be above vacuum');
-    if(!isFinite(T)||T<=0) srErr.push('Temperature must be above absolute zero');
     if(!isFinite(Qo)||Qo<0) srErr.push('Oil rate must be ≥ 0');
     if(!isFinite(Qg)||Qg<0) srErr.push('Gas rate must be ≥ 0');
-    if(!isFinite(API)||API<=0) srErr.push('API gravity must be > 0');
-    if(!isFinite(gasSG)||gasSG<=0) srErr.push('Gas SG must be > 0');
     if(!isFinite(BSW)||BSW<0||BSW>=1) srErr.push('BS&amp;W must be between 0 and 100 % (exclusive)');
-    // 4.6.2 (audit process-02): Z was a fixed 0.90 at any pressure (SG 0.75 at 1,440 psig / 60 °F has
-    // Z ≈ 0.69, so the gas velocity read ≈ 14 % low against its limit). Now the shared Gas PVT engine
-    // (WTS_gaspvt_z: Sutton pseudo-criticals, Dranchuk–Abou-Kassem) at the operating P and T, or a typed Z.
-    const zTxt=String($('sr_z').value).trim(), zIn=parseFloat(zTxt), zUser=zTxt!=='';
-    if(zUser&&!(zIn>=0.2&&zIn<=2)) srErr.push('Z-factor must be between 0.2 and 2 (or blank to calculate it)');
-    let Z=zIn, zNote='entered', zWarn=[];
-    if(!srErr.length&&!zUser){
-        const zr=typeof window.WTS_gaspvt_z==='function'?window.WTS_gaspvt_z({sg:gasSG,p:P,t:T-460}):null;
-        if(zr&&zr.ok){ Z=zr.z; zNote='Sutton + DAK'; zWarn=zr.warnings||[]; }
-        else srErr.push('Z-factor could not be calculated'+(zr&&zr.errors&&zr.errors.length?' ('+zr.errors[0]+')':'')+': enter a Z-factor.');
+    const zTxt=String($('sr_z').value).trim();
+    const S=window.WTS_separator;
+    if(!S) srErr.push('Separator engine not loaded');
+    let e=null;
+    if(!srErr.length){
+        // Oil rate + BS&W of the total liquid → water rate
+        e=S.capacity({orient,ID_in:ID,Len_ft:Len,NLL,P_psig:Pg,T_F:TF,gasSG,Qg_MMscfd:Qg,Qo_BPD:Qo,Qw_BPD:Qo*BSW/(1-BSW),bsw:BSW,API,foam,emul:foam,mist,
+            zManual:zTxt===''?'':parseFloat(zTxt),service:2,HHLL:'',base:_baseCond(60,14.7)});
+        if(!e.ok) e.errors.forEach(x=>srErr.push(x));
     }
-    if(srErr.length){$('sr_res').innerHTML=srErr.map(e=>'<div class="val-error">'+e+'</div>').join('');return;}
-    // Densities
-    const rho_oil=141.5/(API+131.5)*62.4; // lb/ft3
-    const rho_water=62.4;
-    const rho_liq=rho_oil*(1-BSW)+rho_water*BSW;
-    const MW=gasSG*28.97;
-    const rho_gas=P*MW/(Z*10.7316*T); // lb/ft3
-    // Gas capacity (Souders-Brown)
-    const Kv={low:0.15,med:0.10,high:0.06};
-    const Kh={low:0.35,med:0.25,high:0.15};
-    const K=orient==='V'?Kv[foam]:Kh[foam];
-    const V_allow=K*Math.sqrt((rho_liq-rho_gas)/rho_gas);
-    // Vessel cross-section
-    const D_ft=ID/12;
-    const A_total=Math.PI*D_ft*D_ft/4;
-    // Gas flow area. Horizontal: NLL is % of ID (height), so the liquid
-    // occupies a circular segment, not NLL × area (Arnold & Stewart,
-    // Surface Production Operations Vol.1 ch.4 — segment-area fraction).
-    // Vertical: gas rises through the full bore above the liquid.
-    let A_liq_frac=NLL;
-    if(orient!=='V'){const th=2*Math.acos(1-2*NLL);A_liq_frac=(th-Math.sin(th))/(2*Math.PI);}
-    const A_gas=orient==='V'?A_total:A_total*(1-A_liq_frac);
-    // Actual gas volume at P,T: q = q_sc·(P_sc/P)·(T/T_sc)·Z  (real-gas law,
-    // V ∝ Z). Previously divided by Z, over-stating velocity by 1/Z².
-    const Q_gas_actual=Qg*1e6*(14.7/P)*(T/520)*Z/86400; // actual ft3/s
-    const V_gas=Q_gas_actual/A_gas;
-    const gasOK=V_gas<=V_allow;
-    // Liquid retention
-    const obstFactor=0.85;
-    const leffFactor=foam==='low'?0.85:foam==='med'?0.75:0.65;
-    const V_liq=A_total*A_liq_frac*Len*obstFactor*leffFactor*7.48052; // gallons (7.48052 gal/ft³)
-    const V_liq_bbl=V_liq/42;
-    const Q_liq_total=Qo/(1-BSW);            // BS&W validated < 100 % above
-    const retTime=Q_liq_total>0?V_liq_bbl/(Q_liq_total/1440):Infinity;
-    const retTarget=foam==='low'?3:foam==='med'?5:10;
-    const retOK=retTime>=retTarget;
-    const overall=gasOK&&retOK;
+    if(srErr.length){$('sr_res').innerHTML=srErr.map(x=>'<div class="val-error">'+x+'</div>').join('');return;}
+    window.WTS_state=window.WTS_state||{}; window.WTS_state.seprate=e;
+    const gasOK=e.gasOK, retOK=e.oilRetOK, retTime=e.retOil_min, retTarget=e.retTargets.oil, overall=gasOK&&retOK;
     $('sr_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Separator Rating — ${overall?'<span style="color:var(--green)">PASS</span>':'<span style="color:var(--red)">FAIL</span>'}</div>
-        <div class="rrow"><span class="rl">Gas Density (Z = ${fmt(Z,3)}, ${zNote})</span><span class="rv">${_uFmt(rho_gas,'density',3,'lb/ft&sup3;',2)}</span></div>
-        <div class="rrow"><span class="rl">Liquid Density</span><span class="rv">${_uFmt(rho_liq,'density',1,'lb/ft&sup3;',0)}</span></div>
-        <div class="rrow"><span class="rl">Allowable Gas Velocity</span><span class="rv">${_uFmt(V_allow,'velocity',2,null,3)}</span></div>
-        <div class="rrow"><span class="rl">Actual Gas Velocity</span><span class="rv" style="color:${gasOK?'var(--green)':'var(--red)'}">${_uFmt(V_gas,'velocity',2,null,3)} — ${gasOK?'OK':'EXCEEDS LIMIT'}</span></div>
-        <div class="rrow"><span class="rl">Liquid Volume</span><span class="rv">${_uFmt(V_liq_bbl,'volume',2,'bbls',3)}</span></div>
+        <div class="rrow"><span class="rl">Gas Density (Z = ${fmt(e.Z,3)}, ${e.zSource==='entered'?'entered':'Sutton + DAK'})</span><span class="rv">${_uFmt(e.rho_gas,'density',3,'lb/ft&sup3;',2)}</span></div>
+        <div class="rrow"><span class="rl">Liquid Density</span><span class="rv">${_uFmt(e.rho_liq,'density',1,'lb/ft&sup3;',0)}</span></div>
+        <div class="rrow"><span class="rl">Souders-Brown K (${mist==='yes'?'mesh pad ×1.5':'knock-out'})</span><span class="rv">${_uFmt(e.K,'velocity',3,'ft/s',4)}</span></div>
+        <div class="rrow"><span class="rl">Allowable Gas Velocity</span><span class="rv">${_uFmt(e.V_allow,'velocity',2,null,3)}</span></div>
+        <div class="rrow"><span class="rl">Actual Gas Velocity</span><span class="rv" style="color:${gasOK?'var(--green)':'var(--red)'}">${_uFmt(e.V_gas,'velocity',2,null,3)} — ${gasOK?'OK':'EXCEEDS LIMIT'}</span></div>
+        <div class="rrow"><span class="rl">Liquid Volume</span><span class="rv">${_uFmt(e.V_liq_bbl,'volume',2,'bbls',3)}</span></div>
         <div class="rrow"><span class="rl">Retention Time</span><span class="rv" style="color:${retOK?'var(--green)':'var(--red)'}">${isFinite(retTime)?fmt(retTime,2)+' min':'— (no liquid flow)'} (target: ${retTarget} min)</span></div>
-    </div>${zWarn.length?'<div class="info-bar" style="margin-top:8px"><b>Notes:</b> Z: '+zWarn.map(w=>String(w).replace(/&/g,'&amp;').replace(/</g,'&lt;')).join(' ')+'</div>':''}`;
+        <div class="rrow"><span class="rl">Governing constraint</span><span class="rv">${e.governing.text} = ${isFinite(e.governing.ratio)?fmt(e.governing.ratio,2):'—'}</span></div>
+        ${_sepProvRows(e)}
+    </div>${e.warnings.length?'<div class="info-bar" style="margin-top:8px"><b>Notes:</b> '+e.warnings.map(_sepEsc).join(' ')+'</div>':''}`;
 };
 
 // ── Separator Handling Estimator (enhanced) ──
@@ -10103,7 +10079,8 @@ window.calcSepRate=function(){
 //   - Outlet hardware velocity + erosional checks (PCV/LCV/line/turbine/orifice fitting)
 //   - Required Cv recommendation for control valves at 50% travel
 //   - Slug holdup capacity between NLL and HHLL
-//   - Z-factor via Papay correlation (Sutton pseudo-criticals) — auto or manual
+//   - Z-factor from the shared DAK engine (Sutton pseudo-criticals) — auto or manual (4.8: was Papay)
+//   - Vessel gas capacity / retention / slug from WTS_separator.capacity (4.8, shared with Separator Rating)
 //   - Sensitivity ribbon at ±20% gas/liquid
 //   - Fix-it hints when the verdict fails
 //   - Vessel cross-section diagram with phase bands
@@ -10127,7 +10104,7 @@ function renderSepHandling(body){
         <div class="fg-item"><label>Operating Pressure (psig)</label><input type="number" id="sh_p" value="500"></div>
         <div class="fg-item"><label>Downstream Pressure (psig)</label><input type="number" id="sh_pd" value="100"></div>
         <div class="fg-item"><label>Temperature (&deg;C)</label><input type="number" id="sh_t" value="40"></div>
-        <div class="fg-item"><label>Z-factor</label><select id="sh_zmode"><option value="auto" selected>Auto (Papay/Sutton)</option><option value="manual">Manual override</option></select></div>
+        <div class="fg-item"><label>Z-factor</label><select id="sh_zmode"><option value="auto" selected>Auto (Sutton + DAK)</option><option value="manual">Manual override</option></select></div>
         <div class="fg-item"><label>Z (manual)</label><input type="number" id="sh_zman" value="0.90" step="0.01" min="0.5" max="1.2"><span style="font-size:10px;color:var(--text3)">Used only when mode = Manual</span></div>
       </div></div>
       <div class="card"><div class="card-title">Fluids</div><div class="fg">
@@ -10188,9 +10165,9 @@ function renderSepHandling(body){
         <tr><td>Medium emulsion</td><td>5</td><td>10</td></tr>
         <tr><td>High emulsion</td><td>10</td><td>20</td></tr></table>
         <p style="font-size:11px;color:var(--text3);margin-top:8px">
-          Vmax = K&middot;&radic;((&rho;<sub>L</sub>&minus;&rho;<sub>G</sub>)/&rho;<sub>G</sub>); Z by Papay correlation
-          (Sutton pseudo-criticals from gas SG); &rho;<sub>w</sub> = 1000 kg/m&sup3;.
-          Effective length de-rated for foaming/emulsion. Outlet velocities use API RP 14E erosional limit screening
+          Vmax = K&middot;&radic;((&rho;<sub>L</sub>&minus;&rho;<sub>G</sub>)/&rho;<sub>G</sub>); Z by Dranchuk&ndash;Abou-Kassem
+          (Sutton pseudo-criticals from gas SG); &rho;<sub>w</sub> = 999.5 kg/m&sup3;. One engine with Separator Rating:
+          liquid volume &times;0.85 for internals and de-rated for the worse of foaming and emulsion. Outlet velocities use API RP 14E erosional limit screening
           (C/&radic;&rho; with C = 100 continuous service) layered on top of the user limits.
           Cv recommendations: ISA-75.01 / IEC 60534-2-1 liquid form (Cv = q&middot;&radic;(SG/&Delta;P)) and the standard gas form
           (Cv = q&middot;&radic;(SG&middot;T/(&Delta;P&middot;(P<sub>1</sub>+P<sub>2</sub>)))/963, &Delta;P capped at P<sub>1</sub>/2 when choked), reported at the chosen valve travel.
@@ -10211,114 +10188,45 @@ function _shPsiLbl(){ return _shMetric() ? 'kPa' : 'psi'; }
 // sensitivity ribbon can call it with scaled flows without re-reading
 // the DOM. Returns a structured result object.
 function _shCompute(inp){
-    // ── Geometry / unit conversions ───────────────────────────
+    // 4.8 (audit process-03 / -04 / -12 / -13): the vessel part runs on the shared engine WTS_separator.capacity
+    // (also Separator Rating): one K table + mesh-pad credit, Z from the shared DAK engine (was Papay clamped to
+    // 0.3–1.2), the shared standard base (was 14.7 psia / 520 °R), one retention rule (×0.85 internals, de-rate
+    // 0.85 / 0.75 / 0.65 for the worse of foaming and emulsion; was 1 / 0.85 / 0.7 with no internals factor).
     const T_K = inp.T_C + 273.15;
-    const T_R = (inp.T_C * 9/5 + 32) + 460;
+    const T_F = inp.T_C * 9/5 + 32;
+    const T_R = T_F + 459.67;
     const P_psia = inp.P_psig + 14.7;
     const Pd_psia = Math.max(inp.Pd_psig + 14.7, 14.7);
-    const P_Pa = P_psia * 6894.76;
-    // ── Z-factor: Papay correlation with Sutton pseudo-criticals ─
-    // Sutton (1985) for natural gas: Tpc = 169.2 + 349.5·SG − 74.0·SG², Ppc = 756.8 − 131.0·SG − 3.6·SG²
-    // (Tpc was the linear 169 + 314·SG, which is not Sutton's — ~4 % high at SG 0.75.)
-    const Tpc_R = 169.2 + 349.5*inp.gasSG - 74.0*inp.gasSG*inp.gasSG;
-    const Ppc_psia = 756.8 - 131*inp.gasSG - 3.6*inp.gasSG*inp.gasSG;
-    const Tpr = T_R / Tpc_R;
-    // Papay: Z = 1 - (3.52·Ppr / 10^(0.9813·Tpr)) + (0.274·Ppr² / 10^(0.8157·Tpr))
-    const papay = Pa => { const Ppr = Pa / Ppc_psia; return 1 - 3.52*Ppr/Math.pow(10, 0.9813*Tpr) + 0.274*Ppr*Ppr/Math.pow(10, 0.8157*Tpr); };
-    const Z_papay = papay(P_psia);
-    const Z_used = inp.zMode==='manual' ? inp.zManual : Math.max(0.3, Math.min(1.2, Z_papay));
-    // Z downstream of the gas PCV (auto: Papay at the downstream pressure).
-    const Z_ds = inp.zMode==='manual' ? inp.zManual : Math.max(0.3, Math.min(1.2, papay(Pd_psia)));
-    // ── Densities ────────────────────────────────────────────
-    const MW = inp.gasSG * 28.97;
-    const R_uni = 8314.46;
-    const rho_gas = P_Pa * MW / (Z_used * R_uni * T_K);     // kg/m³
-    const rho_oil = 141500 / (inp.API + 131.5);              // kg/m³
-    const rho_w = 1000;
-    const rho_liq = rho_oil*(1-inp.BSW) + rho_w*inp.BSW;
-    const rho_gas_pcf = rho_gas * 0.062428;
-    const rho_liq_pcf = rho_liq * 0.062428;
-    // ── Souders-Brown K with mist-pad credit ─────────────────
-    // Base K (no mist pad); a mesh pad gives a ×1.5 credit. Basis: GPSA
-    // Engineering Data Book Sec. 7 — horizontal with mesh pad 0.40–0.50
-    // ft/s, vertical with mesh pad 0.18–0.35 ft/s. Horizontal base was
-    // 0.45 (→ 0.675 with pad), above the GPSA mesh-pad range; now 0.30
-    // (→ 0.45 with pad, mid-range). Medium/high foaming de-rated.
-    const Kbase = inp.orient==='V'
-        ? { low:0.18, med:0.13, high:0.08 }
-        : { low:0.30, med:0.20, high:0.13 };
-    const mistMult = inp.mist==='yes' ? 1.5 : 1.0;
-    const K = Kbase[inp.foam] * mistMult;
-    const v_allow_fps = K * Math.sqrt((rho_liq_pcf - rho_gas_pcf) / Math.max(rho_gas_pcf, 1e-6));
-    const v_allow_ms = v_allow_fps * 0.3048;
-    // ── Vessel cross-section ─────────────────────────────────
-    const D_m = inp.ID_in * 0.0254;
-    const A_total_m2 = Math.PI * D_m * D_m / 4;
-    function chordSegmentArea(D, h) {
-        const r = D/2;
-        const x = (r - h);
-        const theta = 2 * Math.acos(Math.max(-1, Math.min(1, x/r)));
-        return 0.5 * r*r * (theta - Math.sin(theta));
-    }
-    let A_gas_m2, A_liq_m2;
-    if (inp.orient === 'H') {
-        const h_liq = inp.NLL * D_m;
-        A_liq_m2 = chordSegmentArea(D_m, h_liq);
-        A_gas_m2 = A_total_m2 - A_liq_m2;
-    } else {
-        A_gas_m2 = A_total_m2;
-        A_liq_m2 = A_total_m2 * inp.NLL;
-    }
-    // Actual gas flow at separator P,T
-    // q = q_sc·(P_sc/P)·(T/T_sc)·Z — real-gas law, V ∝ Z (was ÷Z, which
-    // over-stated actual gas volume/velocity by 1/Z²).
-    const Qg_actual_m3s = inp.Qg_MMSCFD*1e6 * (14.7/P_psia) * (T_R/520) * Z_used / 86400 * 0.0283168;
-    const Qg_ds_m3s = inp.Qg_MMSCFD*1e6 * (14.7/Pd_psia) * (T_R/520) * Z_ds / 86400 * 0.0283168;
-    const rho_gas_ds = Pd_psia * 6894.76 * MW / (Z_ds * R_uni * T_K);
-    const v_gas_actual_ms = Qg_actual_m3s / Math.max(A_gas_m2, 1e-9);
-    const gasOK = v_gas_actual_ms <= v_allow_ms;
-    // ── Liquid retention with foam/emulsion de-rate ──────────
-    const dr = { low:1.0, med:0.85, high:0.7 };
-    const Leff_factor = Math.min(dr[inp.foam], dr[inp.emul]);
-    const Len_m = inp.Len_ft * 0.3048;
-    const Leff_m = Len_m * Leff_factor;
-    const V_liq_m3 = A_liq_m2 * Leff_m;
-    const m3PerBbl = 0.158987;
+    const base = _baseCond(60, 14.7);
     const Q_oil_BPD = inp.qBasis==='bopd' ? inp.Q_BPD : inp.Q_BPD*(1-inp.BSW);
     const Q_wat_BPD = inp.qBasis==='bopd' ? inp.Q_BPD*inp.BSW/Math.max(1-inp.BSW,1e-9) : inp.Q_BPD*inp.BSW;
-    const Q_oil_m3s = Q_oil_BPD * m3PerBbl / 86400;
-    const Q_wat_m3s = Q_wat_BPD * m3PerBbl / 86400;
-    const Q_liq_m3s = Q_oil_m3s + Q_wat_m3s;
-    let retOil_min, retWat_min;
-    if (inp.service >= 3) {
-        retOil_min = Q_oil_m3s>0 ? V_liq_m3 * inp.oilFrac / Q_oil_m3s / 60 : Infinity;
-        retWat_min = Q_wat_m3s>0 ? V_liq_m3 * (1-inp.oilFrac) / Q_wat_m3s / 60 : Infinity;
-    } else {
-        retOil_min = Q_liq_m3s>0 ? V_liq_m3 / Q_liq_m3s / 60 : Infinity;
-        retWat_min = NaN;
-    }
-    const retTargets = {
-        low : { oil:3, water:5 },
-        med : { oil:5, water:10 },
-        high: { oil:10, water:20 },
-    }[inp.emul];
-    const oilRetOK = retOil_min >= retTargets.oil;
-    const watRetOK = inp.service<3 ? true : retWat_min >= retTargets.water;
-    // ── Slug capacity (volume between NLL and HHLL) ──────────
-    let A_hhll_m2;
-    if (inp.orient === 'H') A_hhll_m2 = chordSegmentArea(D_m, inp.HHLL * D_m);
-    else                    A_hhll_m2 = A_total_m2 * inp.HHLL;
-    const dA = Math.max(0, A_hhll_m2 - A_liq_m2);
-    const slug_m3 = dA * Leff_m;
-    const slug_bbl = slug_m3 * 6.2898;
-    const slug_min = Q_liq_m3s > 0 ? slug_m3 / Q_liq_m3s / 60 : Infinity;
+    const e = window.WTS_separator.capacity({ orient: inp.orient, ID_in: inp.ID_in, Len_ft: inp.Len_ft, NLL: inp.NLL, HHLL: inp.HHLL,
+        P_psig: inp.P_psig, T_F, gasSG: inp.gasSG, Qg_MMscfd: inp.Qg_MMSCFD, Qo_BPD: Q_oil_BPD, Qw_BPD: Q_wat_BPD, bsw: inp.BSW, API: inp.API,
+        foam: inp.foam, emul: inp.emul, mist: inp.mist, zManual: inp.zMode==='manual' ? inp.zManual : '',
+        service: inp.service >= 3 ? 3 : 2, oilFrac: inp.oilFrac, base });
+    if (!e.ok) return { ok: false, errors: e.errors };
+    // Z downstream of the gas PCV (auto: the same DAK engine at the downstream pressure)
+    let Z_ds = inp.zManual;
+    if (inp.zMode !== 'manual') { const zr = window.WTS_gaspvt_z ? window.WTS_gaspvt_z({ sg: inp.gasSG, p: Pd_psia, t: T_F }) : null; Z_ds = zr && zr.ok ? zr.z : e.Z; }
+    const MW = inp.gasSG * 28.97, R_uni = 8314.46, FT3_M3 = 0.0283168, FT2_M2 = 0.09290304;
+    const rho_gas = e.rho_gas / 0.062428, rho_liq = e.rho_liq / 0.062428;
+    const Qg_actual_m3s = e.Qg_acf * FT3_M3;
+    const Qg_ds_m3s = inp.Qg_MMSCFD*1e6 * (base.Pb_psia/Pd_psia) * (T_R/base.Tb_R) * Z_ds / 86400 * FT3_M3;
+    const rho_gas_ds = Pd_psia * 6894.76 * MW / (Z_ds * R_uni * T_K);
+    const m3PerBbl = 0.158987;
+    const Q_oil_m3s = Q_oil_BPD * m3PerBbl / 86400, Q_wat_m3s = Q_wat_BPD * m3PerBbl / 86400, Q_liq_m3s = Q_oil_m3s + Q_wat_m3s;
+    const slug_m3 = isFinite(e.slug_ft3) ? e.slug_ft3 * FT3_M3 : 0;
     return {
-        Z_papay, Z_used, Z_ds, Qg_ds_m3s, rho_gas_ds, rho_gas, rho_liq, rho_gas_pcf, rho_liq_pcf,
-        K, mistMult, v_allow_ms, v_gas_actual_ms, gasOK,
-        Leff_factor, V_liq_m3, retOil_min, retWat_min, retTargets, oilRetOK, watRetOK,
-        slug_m3, slug_bbl, slug_min,
+        ok: true, eng: e,
+        Z_auto: inp.zMode==='manual' ? null : e.Z, Z_used: e.Z, Z_ds, Qg_ds_m3s, rho_gas_ds, rho_gas, rho_liq, rho_gas_pcf: e.rho_gas, rho_liq_pcf: e.rho_liq,
+        K: e.K, mistMult: e.mistCredit, v_allow_ms: e.V_allow * 0.3048, v_gas_actual_ms: e.V_gas * 0.3048, gasOK: e.gasOK,
+        Leff_factor: e.Leff_factor, V_liq_m3: e.V_liq_ft3 * FT3_M3, retOil_min: e.retOil_min, retWat_min: e.retWat_min, retTargets: e.retTargets,
+        oilRetOK: e.oilRetOK, watRetOK: e.watRetOK,
+        slug_m3, slug_bbl: slug_m3 * 6.2898, slug_min: isFinite(e.slug_min) ? e.slug_min : (Q_liq_m3s > 0 ? 0 : Infinity),
         Qg_actual_m3s, Q_oil_m3s, Q_wat_m3s, Q_liq_m3s,
-        P_psia, Pd_psia, T_R, T_K, A_total_m2, A_liq_m2, A_hhll_m2, A_gas_m2, D_m, Len_m,
+        P_psia, Pd_psia, T_R, T_K, A_total_m2: e.A_tot * FT2_M2, A_liq_m2: e.A_liq * FT2_M2,
+        A_hhll_m2: (e.A_liq + (isFinite(e.slug_ft3) && e.Leff_factor > 0 ? e.slug_ft3 / (inp.Len_ft * e.Leff_factor) : 0)) * FT2_M2,
+        A_gas_m2: e.A_gas * FT2_M2, D_m: inp.ID_in * 0.0254, Len_m: inp.Len_ft * 0.3048,
     };
 }
 // 4.7 (units-09): the Souders-Brown K guideline table in the active system (m/s in Metric; refreshed by calcSepHandling,
@@ -10380,6 +10288,8 @@ window.calcSepHandling=function(){
     if (['sh_vlimg','sh_vliml','sh_vlimt','sh_vlimd'].some(id => shBad(parseFloat($(id).value), 0))) shErr.push('Velocity limits must be > 0');
     if (shErr.length) { $('sh_res').innerHTML = shErr.map(e => '<div class="val-error">'+e+'</div>').join(''); return; }
     const r = _shCompute(inp);
+    if (!r.ok) { $('sh_res').innerHTML = r.errors.map(e => '<div class="val-error">'+e+'</div>').join(''); return; }
+    window.WTS_state = window.WTS_state || {}; window.WTS_state.sephand = r.eng;
 
     // ── Outlet hardware (read once for outlet + Cv calcs) ────
     const gQty = parseInt($('sh_gqty').value);
@@ -10582,7 +10492,7 @@ window.calcSepHandling=function(){
     </div>
     <div class="rbox" style="margin-top:10px">
       <div class="rbox-title">Vessel Capacity</div>
-      <div class="rrow"><span class="rl">Z-factor (${inp.zMode==='auto'?'Papay/Sutton':'manual'})</span><span class="rv">${fmt(r.Z_used,3)}${inp.zMode==='auto'?` (Papay raw ${fmt(r.Z_papay,3)})`:''}</span></div>
+      <div class="rrow"><span class="rl">Z-factor (${inp.zMode==='auto'?'Sutton + DAK':'manual'})</span><span class="rv">${fmt(r.Z_used,3)}</span></div>
       <div class="rrow"><span class="rl">Gas density @ vessel</span><span class="rv">${fmt(r.rho_gas,2)} kg/m³ (${fmt(r.rho_gas_pcf,3)} lb/ft³)</span></div>
       <div class="rrow"><span class="rl">Liquid density (oil+water blend)</span><span class="rv">${fmt(r.rho_liq,1)} kg/m³</span></div>
       <div class="rrow"><span class="rl">Souders-Brown K</span><span class="rv">${_uFmt(r.K,'velocity',3,'ft/s',4)} ${inp.mist==='yes'?'<span style="color:var(--green)">(mist pad ×1.5)</span>':'<span style="color:var(--text3)">(no mist pad)</span>'}</span></div>
@@ -10592,6 +10502,8 @@ window.calcSepHandling=function(){
       <div class="rrow"><span class="rl">Liquid holdup volume @ NLL</span><span class="rv">${fmt(r.V_liq_m3,2)} m³ (${fmt(r.V_liq_m3*6.2898,1)} bbls)</span></div>
       <div class="rrow"><span class="rl">${liqName} retention</span><span class="rv" style="color:${r.oilRetOK?'var(--green)':'var(--red)'}">${isFinite(r.retOil_min)?fmt(r.retOil_min,1)+' min':'—'} (target ${r.retTargets.oil})</span></div>
       ${inp.service>=3?`<div class="rrow"><span class="rl">Water retention</span><span class="rv" style="color:${r.watRetOK?'var(--green)':'var(--red)'}">${isFinite(r.retWat_min)?fmt(r.retWat_min,1)+' min':'—'} (target ${r.retTargets.water})</span></div>`:''}
+      <div class="rrow"><span class="rl">Governing constraint</span><span class="rv">${r.eng.governing.text} = ${isFinite(r.eng.governing.ratio)?fmt(r.eng.governing.ratio,2):'—'}</span></div>
+      ${_sepProvRows(r.eng)}
     </div>
     <div class="rbox" style="margin-top:10px">
       <div class="rbox-title">Slug Capacity (NLL → HHLL)</div>

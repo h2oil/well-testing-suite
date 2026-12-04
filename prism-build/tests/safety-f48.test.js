@@ -238,4 +238,59 @@ module.exports = [
       assert.ok(new RegExp(r6.ro_required_size_64ths.toFixed(1) + '/64').test(app.el('wts_ll_results').textContent), 'page uses the Cd input');
     },
   },
+  {
+    name: 'F48 S9 separators: Separator Rating and Separator Handling run one engine — same K, Z, velocities and retention for the same 2-phase vessel; hand calculation',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      app.hook.nav('seprate'); app.flush(10);
+      for (const [k, v] of Object.entries({ sr_orient: 'H', sr_id: 36, sr_len: 10, sr_nll: 50, sr_mist: 'no', sr_p: 500, sr_t: 100, sr_qo: 3000, sr_qg: 5, sr_api: 35, sr_gsg: 0.75, sr_z: '', sr_bsw: 5, sr_foam: 'low' })) app.el(k).value = String(v);
+      W.calcSepRate(); app.flush(10);
+      const a = W.WTS_state.seprate;
+      app.hook.nav('sephand'); app.flush(10);
+      for (const [k, v] of Object.entries({ sh_service: '2', sh_orient: 'H', sh_mist: 'no', sh_id: 36, sh_len: 10, sh_nll: 50, sh_hhll: 80, sh_p: 500, sh_t: (100 - 32) / 1.8,
+        sh_zmode: 'auto', sh_qbasis: 'bopd', sh_qo: 3000, sh_qg: 5, sh_gsg: 0.75, sh_api: 35, sh_bsw: 5, sh_foam: 'low', sh_emul: 'low' })) app.el(k).value = String(v);
+      W.calcSepHandling(); app.flush(10);
+      const b = W.WTS_state.sephand;
+      for (const f of ['Z', 'K', 'V_allow', 'V_gas', 'rho_gas', 'rho_liq', 'V_liq_ft3', 'retOil_min']) assert.near(b[f], a[f], 1e-6 * Math.abs(a[f]), 'same ' + f + ' on both pages');
+      // Hand: Z (Sutton + DAK) at 514.7 psia / 100 °F; ρ_G = P·28.97·γ/(Z·10.7316·T); ρ_L = 62.4·(141.5/166.5·0.95 + 0.05)
+      const Z = dakZ(0.75, 514.7, 100), rG = 514.7 * 0.75 * 28.97 / (Z * 10.7316 * 559.67), rL = 62.4 * (141.5 / 166.5 * 0.95 + 0.05);
+      const Va = 0.30 * Math.sqrt((rL - rG) / rG);
+      const A = Math.PI * 9 / 4, qa = 5e6 * (14.7 / 514.7) * (559.67 / 519.67) * Z / 86400;
+      assert.near(a.Z, Z, 2e-3, 'Z'); assert.near(a.V_allow, Va, 2e-3 * Va, 'allowable velocity, K 0.30 (knock-out, horizontal, low foam)');
+      assert.near(a.V_gas, qa / (A / 2), 2e-3 * a.V_gas, 'actual gas velocity through the half bore');
+      const ret = A / 2 * 10 * 0.85 * 0.85 / (3000 / 0.95 * 5.614583 / 1440);
+      assert.near(a.retOil_min, ret, 1e-9, 'retention: segment × L × 0.85 internals × 0.85 low foam');
+      assert.near(ret, 2.07, 0.01, '2.07 min (Separator Handling read 2.87 min for this vessel before 4.8)');
+    },
+  },
+  {
+    name: 'F48 S10 separators: provisional length correction and droplet settling (hand iteration) are shown but stay out of the PASS / FAIL verdict (D17)',
+    wp: WP,
+    run(app, assert) {
+      const S = app.win.WTS_separator;
+      const base = { orient: 'H', ID_in: 36, Len_ft: 5, NLL: 0.5, P_psig: 500, T_F: 100, gasSG: 0.75, Qo_BPD: 300, Qw_BPD: 0, API: 35, foam: 'low', mist: 'no', zManual: 0.9, mu_cp: 0.013 };
+      // Gas between the length-corrected allowable (K·(5/10)^0.56) and the plain allowable
+      const r0 = S.capacity(app.toWin(Object.assign({ Qg_MMscfd: 1 }, base)));
+      const q = 1 * 0.5 * (r0.V_allow + r0.lengthCorr.V_allow) / r0.V_gas;
+      const r = S.capacity(app.toWin(Object.assign({}, base, { Qg_MMscfd: q })));
+      assert.near(r.lengthCorr.factor, Math.pow(0.5, 0.56), 1e-12, '(L/10)^0.56');
+      assert.ok(r.gasOK && !r.lengthCorr.ok, 'plain K passes, the provisional length-corrected K would not');
+      assert.strictEqual(r.lengthCorr.verified, false); assert.strictEqual(r.settling.verified, false);
+      // Independent settling velocity: V_t = √(4·g·D·Δρ/(3·ρ_G·C')), C' = 24/Re + 3/√Re + 0.34, Re = 1488·D·V_t·ρ_G/μ
+      const D = 150e-6 / 0.3048, rL = r.rho_liq, rG = r.rho_gas;
+      let C = 0.34, vt = 0; for (let k = 0; k < 200; k++) { vt = Math.sqrt(4 * 32.174 * D * (rL - rG) / (3 * rG * C)); const re = 1488 * D * vt * rG / 0.013; C = 24 / re + 3 / Math.sqrt(re) + 0.34; }
+      vt = Math.sqrt(4 * 32.174 * D * (rL - rG) / (3 * rG * C));
+      assert.near(r.settling.Vt, vt, 1e-9 * vt, 'terminal velocity of a 150 µm droplet');
+      assert.near(r.settling.t_settle, 1.5 / vt, 1e-9, 'settling time over the 1.5 ft gas space');
+      assert.near(r.settling.t_res, 5 / r.V_gas, 1e-9, 'gas residence over 5 ft');
+      // Page verdict follows gas + retention only.
+      app.hook.nav('seprate'); app.flush(10);
+      for (const [k, v] of Object.entries({ sr_orient: 'H', sr_id: 36, sr_len: 5, sr_nll: 50, sr_mist: 'no', sr_p: 500, sr_t: 100, sr_qo: 300, sr_qg: q.toFixed(4), sr_api: 35, sr_gsg: 0.75, sr_z: 0.9, sr_bsw: 0, sr_foam: 'low' })) app.el(k).value = String(v);
+      app.win.calcSepRate(); app.flush(10);
+      const t = app.el('sr_res').textContent;
+      assert.ok(/Separator Rating — PASS/.test(t), 'verdict PASS: ' + t.slice(0, 200));
+      assert.ok(/provisional — not verified against a published example/.test(t), 'provisional rows labelled');
+    },
+  },
 ];

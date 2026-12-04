@@ -772,7 +772,7 @@
         + '          <td style="padding:4px 6px;text-align:right;font-weight:700">' + lenU(fl.s_ft) + '</td></tr>'
         + '    </table>'
         + '    <div style="margin-top:8px;font-size:10px;color:var(--text3,#8b949e)">'
-        + '      Illustrative only: a fixed baseline footprint (20 / 36 / 45 ft at 25 MMscfd, 20 mph) scaled by √(Q/25) '
+        + '      Illustrative only: a fixed baseline footprint at a reference rate and wind, scaled by √Q '
         + '      with a wind tilt, not a published dispersion method. For a screening estimate use the Dispersion page.'
         + '    </div>'
         + '  </div>'

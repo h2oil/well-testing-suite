@@ -535,7 +535,8 @@
         }
         var inh = r.inh, aq = inh.aq / 24, pure = inh.pure_lb_d / 24, lean = r.leanPct;
         if (r.methodUsed === 'nb') w.push('Nielsen–Bucklin governs: ' + _fmt(r.W, 1) + ' wt % (Hammerschmidt ' + _fmt(r.W_ham, 1) + ' wt % under-predicts at this strength).');
-        r.warnings.forEach(function (x) { if (!/^Methanol vapour-loss correlation/.test(x)) w.push(x); });
+        r.warnings.forEach(function (x) { if (!/^(Methanol vapour-loss correlation|Condensed water at)/.test(x)) w.push(x); });
+        if (r.water && r.water.cond > 0 && o.T_F < 60) w.push('Condensed water at ' + _uT(o.T_F, 1) + ' is extrapolated below the ' + _uT(60, 0) + ' limit of the Bukacek correlation.');
         if (r.reason === 'beyond_range') w.push('✗ Required ' + _fmt(r.W, 1) + ' wt % is beyond the method range: no rate given. Heat or stage the pressure drop.');
         else if (r.reason === 'lean_too_weak') w.push('✗ Lean strength ' + _fmt(lean, 0) + ' wt % is not above the required ' + _fmt(r.W, 1) + ' wt %: no rate given.');
         else if (r.marginal) w.push('⚠ Required ' + _fmt(r.W, 1) + ' wt % is high: chemical-only inhibition is marginal. Consider heating or staging the choke.');

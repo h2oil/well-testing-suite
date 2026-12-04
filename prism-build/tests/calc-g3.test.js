@@ -61,39 +61,56 @@ function hasError(assert, app, resId, needle) {
 // ── independent reference maths (field units) ───────────────────────────────
 const BBL_M3 = 0.158987, FT3_GAL = 7.48052;
 function segFrac(h) { const th = 2 * Math.acos(1 - 2 * h); return (th - Math.sin(th)) / (2 * Math.PI); } // circular-segment area / full area
+// 4.8: the separator pages run on the shared engine (WTS_separator) with Z from DAK. Independent Sutton (1985) + DAK (1975) Z.
+function dakZ(sg, pPsia, tF) {
+  const Tpc = 169.2 + 349.5 * sg - 74.0 * sg * sg, Ppc = 756.8 - 131.0 * sg - 3.6 * sg * sg;
+  const Tr = (tF + 459.67) / Tpc, Pr = pPsia / Ppc;
+  const A = [0.3265, -1.0700, -0.5339, 0.01569, -0.05165, 0.5475, -0.7361, 0.1844, 0.1056, 0.6134, 0.7210];
+  const c1 = A[0] + A[1] / Tr + A[2] / Tr ** 3 + A[3] / Tr ** 4 + A[4] / Tr ** 5, c2 = A[5] + A[6] / Tr + A[7] / Tr ** 2, c3 = A[8] * (A[6] / Tr + A[7] / Tr ** 2);
+  const zOf = (r) => 1 + c1 * r + c2 * r * r - c3 * r ** 5 + A[9] * (1 + A[10] * r * r) * (r * r / Tr ** 3) * Math.exp(-A[10] * r * r);
+  let r = 0.27 * Pr / Tr;
+  for (let k = 0; k < 200; k++) {
+    const f = zOf(r) - 0.27 * Pr / (r * Tr), h = 1e-7 * Math.max(r, 1e-3);
+    const d = (zOf(r + h) - 0.27 * Pr / ((r + h) * Tr) - f) / h, rn = r - f / d;
+    if (Math.abs(rn - r) < 1e-13) { r = rn; break; } r = rn;
+  }
+  return 0.27 * Pr / (r * Tr);
+}
+// 4.8 shared basis (WTS_separator, safety-f48 S9): knock-out K H 0.30 / 0.20 / 0.13, V 0.18 / 0.13 / 0.08 (was H 0.35 / 0.25 / 0.15,
+// V 0.15 / 0.10 / 0.06), T + 459.67, standard base 14.7 psia / 519.67 °R (was 520).
 function sepRateRef(o) {
-  const P = o.p + 14.7, T = o.t + 460, Z = 0.9;
+  const P = o.p + 14.7, T = o.t + 459.67, Z = 0.9;
   const rhoO = 141.5 / (o.api + 131.5) * 62.4, rhoL = rhoO * (1 - o.bsw) + 62.4 * o.bsw;
   const rhoG = P * o.gsg * 28.97 / (Z * 10.7316 * T);
-  const K = (o.orient === 'V' ? { low: 0.15, med: 0.10, high: 0.06 } : { low: 0.35, med: 0.25, high: 0.15 })[o.foam];
+  const K = (o.orient === 'V' ? { low: 0.18, med: 0.13, high: 0.08 } : { low: 0.30, med: 0.20, high: 0.13 })[o.foam];
   const vAllow = K * Math.sqrt((rhoL - rhoG) / rhoG);
   const A = Math.PI * Math.pow(o.id / 12, 2) / 4;
   const fl = o.orient === 'V' ? o.nll : segFrac(o.nll);
   const Agas = o.orient === 'V' ? A : A * (1 - fl);
-  const qa = o.qg * 1e6 * (14.7 / P) * (T / 520) * Z / 86400;          // ft³/s, V ∝ Z
+  const qa = o.qg * 1e6 * (14.7 / P) * (T / 519.67) * Z / 86400;       // ft³/s, V ∝ Z
   const lf = { low: 0.85, med: 0.75, high: 0.65 }[o.foam];
   const Vbbl = A * fl * o.len * 0.85 * lf * FT3_GAL / 42;
   const ret = Vbbl / (o.qo / (1 - o.bsw) / 1440);
   return { rhoG, rhoL, vAllow, vGas: qa / Agas, Vbbl, ret };
 }
 function papay(Ppr, Tpr) { return 1 - 3.52 * Ppr / Math.pow(10, 0.9813 * Tpr) + 0.274 * Ppr * Ppr / Math.pow(10, 0.8157 * Tpr); }
+// 4.8: the shared engine — Z by DAK (was Papay), base 519.67 °R, ρ_w = 62.4 lb/ft³, liquid volume × 0.85 internals × 0.85 (low foam / emulsion; was × 1).
 function sepHandRef(o) {
-  const TR = o.tC * 1.8 + 32 + 460, TK = o.tC + 273.15, P = o.p + 14.7, Pd = o.pd + 14.7;
-  const Tpc = 169.2 + 349.5 * o.gsg - 74 * o.gsg * o.gsg, Ppc = 756.8 - 131 * o.gsg - 3.6 * o.gsg * o.gsg; // Sutton 1985
-  const Z = papay(P / Ppc, TR / Tpc), Zd = papay(Pd / Ppc, TR / Tpc);
+  const TR = o.tC * 1.8 + 32 + 459.67, TK = o.tC + 273.15, P = o.p + 14.7, Pd = o.pd + 14.7;
+  const Z = dakZ(o.gsg, P, o.tC * 1.8 + 32), Zd = dakZ(o.gsg, Pd, o.tC * 1.8 + 32);
   const MW = o.gsg * 28.97;
   const rhoG = P * 6894.76 * MW / (Z * 8314.46 * TK);
   const rhoGd = Pd * 6894.76 * MW / (Zd * 8314.46 * TK);
-  const rhoO = 141500 / (o.api + 131.5), rhoL = rhoO * (1 - o.bsw) + 1000 * o.bsw;
+  const rhoO = 141.5 / (o.api + 131.5) * 62.4 / 0.062428, rhoL = rhoO * (1 - o.bsw) + 62.4 / 0.062428 * o.bsw;
   const K = 0.30 * 1.5; // horizontal, low foam, mesh pad = 0.45 ft/s (GPSA Sec. 7 mesh pad 0.40–0.50)
   const vAllow = K * Math.sqrt((rhoL - rhoG) / rhoG) * 0.3048;           // density ratio is unit-free
   const D = o.id * 0.0254, A = Math.PI * D * D / 4;
-  const qa = o.qg * 1e6 * (14.7 / P) * (TR / 520) * Z / 86400 * 0.0283168; // m³/s
-  const qd = o.qg * 1e6 * (14.7 / Pd) * (TR / 520) * Zd / 86400 * 0.0283168;
+  const qa = o.qg * 1e6 * (14.7 / P) * (TR / 519.67) * Z / 86400 * 0.0283168; // m³/s
+  const qd = o.qg * 1e6 * (14.7 / Pd) * (TR / 519.67) * Zd / 86400 * 0.0283168;
   const vGas = qa / (A * (1 - segFrac(o.nll)));
   const vPCV = qd / (Math.PI * Math.pow(o.pcv * 0.0254, 2) / 4);
   const vEros = 100 / Math.sqrt(rhoGd * 0.062428) * 0.3048;              // API RP 14E, C = 100
-  const Vliq = A * segFrac(o.nll) * o.len * 0.3048;
+  const Vliq = A * segFrac(o.nll) * o.len * 0.3048 * 0.85 * 0.85;
   const qo = o.q * BBL_M3 / 86400, qw = o.q * o.bsw / (1 - o.bsw) * BBL_M3 / 86400;
   const retO = Vliq * o.oilFrac / qo / 60, retW = Vliq * (1 - o.oilFrac) / qw / 60;
   // Gas PCV Cv: q_scfh = 963·Cv·√(ΔP(P1+P2)/(G·T)), ΔP ≤ P1/2 (choked)
@@ -182,7 +199,7 @@ module.exports = [
       press(app, 'calcSepRate');
       r = sepRateRef(Object.assign({ orient: 'V', nll: 0.5 }, base));
       assert.near(rowNum(app, 'sr_res', 'Actual Gas Velocity'), r.vGas, 0.006);          // 0.227 ft/s
-      assert.near(rowNum(app, 'sr_res', 'Allowable Gas Velocity'), r.vAllow, 0.006);      // K 0.15
+      assert.near(rowNum(app, 'sr_res', 'Allowable Gas Velocity'), r.vAllow, 0.006);      // K 0.18 (4.8; was 0.15)
       clean(assert, app, 'sr_res');
     },
   },
