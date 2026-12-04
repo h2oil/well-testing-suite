@@ -58,7 +58,7 @@ Sr('Flow Results and Intermediate Values', ['#a_res .rbox:nth-child(1)~3'], { ta
 }),
 orifice: Gd('orifice', 'd973e070', {
 notDocumented: [B('op_calc', 5)],
-purpose: 'Picks the orifice bore that keeps the differential inside your transmitter window at a target gas rate.',
+purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
 what: ['Inverse [[aga3]]: the exact bore for the design differential, then the nearest 0.125" plate inside the limits.'],
 when: ['Before a test: the plate for the expected rate.', 'During a test: the differential nears a range end.'],
 steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the meter run, line and gas data.',
@@ -173,7 +173,7 @@ Sr('Checks box', ['#ck_res .rbox:nth-child(3) > div:nth-child(2)~3'], { target: 
 }),
 mcfshr: Gd('mcfshr', '05c7ee16', {
 purpose: 'Meter correction factor and shrinkage from turbine meter and surge tank readings.',
-what: ['MCF = tank volume moved ÷ metered volume; at 60 °F with the gravity and temperatures (Table 6A).'],
+what: ['MCF = tank volume moved ÷ metered volume; at {{60|temperature}} with the gravity and temperatures (Table 6A).'],
 when: ['Oil meter against the tank.', 'Shrinkage in the tank.'],
 steps: [M('MCF & Shrinkage %'), 'At the start, enter **Turbine Meter Initial** ① and **Surge Tank Initial Volume**.',
 'At the end, enter **Turbine Meter Final** and **Surge Tank Final Volume**.', 'When the tank settles, enter **Surge Tank Stabilized Volume** ②.', 'Select **Calculate** ③.'],
