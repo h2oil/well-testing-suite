@@ -152,6 +152,11 @@ module.exports = [
       assert.ok(n.wt_pct_needed > 70, 'beyond 70 wt %');
       assert.strictEqual(n.injection_rate_cc_min, 0, 'no rate');
       assert.ok(n.warnings.some((w) => /^✗ Required .* beyond the method range/.test(w)), n.warnings.join(' | '));
+      assert.strictEqual(n.no_rate, true, 'flagged no_rate');
+      app.hook.nav('hydrate'); app.flush(10);
+      app.select('wts_hydrate_inhib', 'meg'); app.input('wts_hydrate_safety', '9'); app.flush(10);
+      const row = app.findAll('#wts_hydrate_summary tr').find((r) => /Separator BPV/.test(r.textContent));
+      assert.ok(row && /no rate/.test(row.textContent), 'summary reads "no rate", not 0.0: ' + (row && row.textContent));
       assert.strictEqual(hyNodes(W, app.toWin(DEF_NODES), { method: 'legacy' }).engine, 'legacy');
       assert.strictEqual(hyNodes(W, app.toWin(DEF_NODES), { method: 'v462' }).engine, 'v462');
     },
@@ -202,6 +207,10 @@ module.exports = [
       const hp = parseFloat(real.rationale.match(/drop the Hi-Pilot to ≤ ([\d.]+)/)[1]);
       const chk = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', hiPilotSetting_psig: hp - 1 })));
       assert.ok(chk.pass, 'the suggested Hi-Pilot (less 1 psi) passes its own check: ' + chk.timeToReachRV_s);
+      // A pass that rests on Z: real 2.47 s > 2.0 s response > ideal 1.54 s → caution note.
+      const mid = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', esdResponseTime_s: 2.0 })));
+      assert.ok(mid.pass && mid.notes.some((x) => /rests on real-gas Z/.test(x)), mid.notes.join(' | '));
+      assert.ok(!real.notes.some((x) => /rests on real-gas Z/.test(x)), 'no caution when both fail');
       app.hook.nav('esdhi'); app.flush(10);
       app.click('wts_esdhi_calc');
       assert.ok(/Z at Hi-Pilot/.test(app.el('wts_esdhi_results').textContent), 'Z row on the page');
