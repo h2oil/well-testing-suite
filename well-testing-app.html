@@ -5618,7 +5618,8 @@ window.calcChoke = function(){
     const _bcCk=_baseCond(60,14.7), ckBF=(14.7/_bcCk.Pb_psia)*(_bcCk.Tb_R/519.67);
     // 4.6.2 (audit metering-05): the multiphase critical ratio is Gilbert's 0.588 (p1 ≥ 1.7·p2), as on
     // Choke Performance (GILBERT_CRIT); it was 0.546 (Gilbert's GLR exponent). Gas sets its own below.
-    let P2a, Qgas=0, Qliq=0, Qoil=0, GLR=0, crit=0.588;
+    let P2a, Qgas=0, Qliq=0, Qoil=0, GLR=0, crit=0.588, QliqEq=0, qBasis='';
+    const zUp=[NaN,NaN], zWarn=[];
     if(ft==='gas'){
         // Gas: API 14B gas choke (nozzle) equation on BOTH chokes, solved for the P2 that
         // passes the same standard rate through each (critical ratio clamped per choke).
@@ -5631,9 +5632,18 @@ window.calcChoke = function(){
         // the larger choke took the larger ΔP, and it used gauge pressures.
         const k=1.28, Tf=T+459.67;
         crit=Math.pow(2/(k+1),k/(k-1));
-        const Ppc=756.8-131*SG-3.6*SG*SG, Tpc=169.2+349.5*SG-74*SG*SG;   // Sutton
-        const Zp=p=>{const pr=p/Ppc,tr=Tf/Tpc;                              // Papay (1968)
-            return Math.max(0.3,Math.min(1.2,1-3.52*pr/Math.pow(10,0.9813*tr)+0.274*pr*pr/Math.pow(10,0.8157*tr)));};
+        // 4.8.1 (audit health-11): Z from the shared Gas PVT engine (WTS_gaspvt_z: Sutton pseudo-criticals, DAK) with its
+        // range warnings. It was a Papay (1968) fit clamped to 0.3–1.2: at 10,000 psig Z 1.200 against DAK 1.439 (rate +7.4 %),
+        // at 5,000 psig −3.0 %. The calcWTS / simulator Papay copies (zFactor) are pinned by their goldens and stay as they were.
+        const gz=typeof window.WTS_gaspvt_z==='function'?window.WTS_gaspvt_z:null;
+        if(!gz){showErrors('c_res',['The Gas PVT engine (Z factor) is not loaded.']);return;}
+        let zErr=null;
+        const Zp=p=>{const r=gz({sg:SG,p:p,t:T});
+            if(r&&r.ok&&r.z>0) return r.z;
+            if(!zErr) zErr=(r&&r.errors&&r.errors.length)?r.errors.join(' '):'Z could not be solved at these conditions.';
+            return NaN;};
+        Zp(P1a); Zp(P3a);
+        if(zErr){showErrors('c_res',['Gas Z factor: '+zErr]);return;}
         const TC=(CA,pu,pd)=>{const r=Math.max(pd/pu,crit);
             const inner=(k/(k-1))*(Math.pow(r,2/k)-Math.pow(r,(k+1)/k));
             return inner>0?1243.5*CA*pu*Math.sqrt(inner/(SG*Tf*Zp(pu))):0;};
@@ -5641,6 +5651,10 @@ window.calcChoke = function(){
         for(let i=0;i<80;i++){const m=(lo+hi)/2; if(TC(CA1,P1a,m)>TC(CA2,m,P3a)) lo=m; else hi=m;}
         P2a=(lo+hi)/2;
         Qgas=TC(CA1,P1a,P2a)*ckBF; // MSCF/D at the base conditions
+        if(zErr||!isFinite(Qgas)){showErrors('c_res',['Gas Z factor: '+(zErr||'Z could not be solved at these conditions.')]);return;}
+        // Z upstream of each choke, with the Gas PVT engine's range warnings (Tpr 1.05–3.0, Ppr ≤ 15, Sutton gravity range)
+        [[P1a,'choke 1'],[P2a,'choke 2']].forEach(([p,w],i)=>{const r=gz({sg:SG,p:p,t:T});
+            if(r&&r.ok){ zUp[i]=r.z; (r.warnings||[]).forEach(x=>{const m='Z upstream of '+w+': '+x; if(zWarn.indexOf(m)===-1) zWarn.push(m);}); }});
     } else {
         // Multiphase: subcritical equal-flow balance CA1²(P1²−P2²) = CA2²(P2²−P3²)
         // in ABSOLUTE pressure → P2² = (CA1²·P1² + CA2²·P3²)/(CA1² + CA2²).
@@ -5649,8 +5663,7 @@ window.calcChoke = function(){
         // Audit fix (G1): R is the gas-LIQUID ratio, so GLR = GOR·(1 − WC); the old code
         // used GOR directly and labelled the gross-liquid result "oil rate".
         GLR=GOR*(1-WC/100);
-        Qliq=P1*Math.pow(deq64,1.89)/(435*Math.pow(GLR/1000,0.546));
-        Qoil=Qliq*(1-WC/100);
+        QliqEq=P1*Math.pow(deq64,1.89)/(435*Math.pow(GLR/1000,0.546));   // equivalent bean at P1 (indicative only)
     }
     const P2=P2a-PATM;
     const dp1=P1-P2, dp2=P2-P3, dpT=P1-P3;
@@ -5661,6 +5674,15 @@ window.calcChoke = function(){
     const c1=r1<=crit, c2=r2<=crit;
     const ctl=c1?1:c2?2:(r2<r1?2:1), ctlR=ctl===2?r2:r1, ctlCrit=ctlR<=crit, ctlS=ctl===2?s2:s1;
     const ctlTxt='Choke '+ctl+' ('+fmt(ctlS,0)+'/64") — '+(ctlCrit?'critical':'sub-critical');
+    if(ft!=='gas'){
+        // 4.8.1 (audit metering-r01): Gilbert holds for critical flow through ONE bean at its own upstream pressure, so the
+        // rate comes from the controlling critical choke — choke 1 at P1, or choke 2 at P2 (psig). The equivalent bean at P1
+        // (the rate up to 4.8) read 12 % low at 24/64 + 32/64, 1,500 → 100 psig: it is kept as an indicative row. With neither
+        // choke critical Gilbert is outside its basis and only the indicative equivalent-bean rate is shown.
+        if(ctlCrit){ const pu=ctl===2?P2:P1; Qliq=pu*Math.pow(ctlS,1.89)/(435*Math.pow(GLR/1000,0.546)); qBasis='choke '+ctl; }
+        else { Qliq=QliqEq; qBasis='eq'; }
+        Qoil=Qliq*(1-WC/100);
+    }
     // Metric mode: show a metric companion beside each field-unit result
     // (kPa(g) / kPa, Sm³/d, m³/d, Sm³/Sm³, mm²) — the field value stays first.
     let chM=false;
@@ -5679,9 +5701,12 @@ window.calcChoke = function(){
         <div class="rrow"><span class="rl">Controlling Choke</span><span class="rv">${ctlTxt}</span></div>
       </div>
       <div class="rbox"><div class="rbox-title" style="color:var(--blue)">Flow Estimate</div>
-        ${ft==='gas'?`<div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${fmt(Qgas,1)} MSCF/D${mC(Qgas,_sm3PerScf()*1000,0,'Sm³/d')}</span></div>`
-                     :`<div class="rrow"><span class="rl">Liquid Rate (Gilbert)</span><span class="rv">${fmt(Qliq,1)} BPD${mC(Qliq,0.158987,1,'m³/d')}</span></div>
+        ${ft==='gas'?`<div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${fmt(Qgas,1)} MSCF/D${mC(Qgas,_sm3PerScf()*1000,0,'Sm³/d')}</span></div>
+        <div class="rrow"><span class="rl">Z Upstream of Choke 1 (DAK)</span><span class="rv">${fmt(zUp[0],4)}</span></div>
+        <div class="rrow"><span class="rl">Z Upstream of Choke 2 (DAK)</span><span class="rv">${fmt(zUp[1],4)}</span></div>`
+                     :`<div class="rrow"><span class="rl">Liquid Rate (Gilbert, ${qBasis==='eq'?'equivalent bean, indicative':'Choke '+ctl+' at '+(ctl===2?'P2':'P1')})</span><span class="rv">${fmt(Qliq,1)} BPD${mC(Qliq,0.158987,1,'m³/d')}</span></div>
         <div class="rrow"><span class="rl">Oil Rate (Gilbert)</span><span class="rv">${fmt(Qoil,1)} BPD${mC(Qoil,0.158987,1,'m³/d')}</span></div>
+        ${qBasis==='eq'?'':`<div class="rrow"><span class="rl">Equivalent-Bean Liquid Rate (indicative)</span><span class="rv">${fmt(QliqEq,1)} BPD${mC(QliqEq,0.158987,1,'m³/d')}</span></div>`}
         <div class="rrow"><span class="rl">GLR used</span><span class="rv">${fmt(GLR,0)} SCF/STB${mC(GLR,_sm3PerScf()/0.158987294928,1,'Sm³/Sm³')}</span></div>`}
         <div class="rrow"><span class="rl">Total Pressure Ratio (abs)</span><span class="rv">${fmt(rT,3)}</span></div>
         <div class="rrow"><span class="rl">Choke 1 Area</span><span class="rv">${fmt(A1,4)} in2${mC(A1,645.16,1,'mm²')}</span></div>
@@ -5690,13 +5715,14 @@ window.calcChoke = function(){
       </div>
     </div>
     <div class="info-bar" style="margin-top:12px">${ft==='gas'
-        ?'Gas: API 14B gas choke (nozzle) equation (k = 1.28, Papay Z) balanced across both chokes; critical ratio '+fmt(crit,3)+'. '+_baseNote(_bcCk)
-        :'Multiphase: P2 from a subcritical equal-flow balance; Gilbert rate (GLR = GOR &times; (1 &minus; WC)) assumes critical flow through the equivalent bean; critical ratio 0.588 (Gilbert, p1 &ge; 1.7&middot;p2).'+(r1>crit&&r2>crit?' Neither choke is critical, so the Gilbert rate is outside its basis (indicative only).':'')}</div>
+        ?'Gas: API 14B gas choke (nozzle) equation (k = 1.28, Z from the Gas PVT engine: Sutton, DAK) balanced across both chokes; critical ratio '+fmt(crit,3)+'. '+_baseNote(_bcCk)
+        :'Multiphase: P2 from a subcritical equal-flow balance; Gilbert rate (GLR = GOR &times; (1 &minus; WC)) through the controlling critical choke at its own upstream pressure; the equivalent-bean rate is indicative only; critical ratio 0.588 (Gilbert, p1 &ge; 1.7&middot;p2).'+(r1>crit&&r2>crit?' Neither choke is critical, so the Gilbert rate is outside its basis (indicative only).':'')}</div>
+    ${zWarn.map(w=>`<div class="info-bar" style="margin-top:8px;color:var(--orange)">&#9888; ${_rEsc(w)}</div>`).join('')}
     <div class="export-bar">
       <button class="btn-export" onclick="chokeExportCSV()">&#128196; Export CSV</button>
       <button class="btn-export" onclick="chokeExportPDF()">&#128424; Print Report</button>
     </div>`;
-    window._chokeLast={P1,P2,P3,s1,s2,d1,d2,deq64,deq,dp1,dp2,dpT,r1,r2,rT,A1,A2,Aeq,Qgas,Qliq,Qoil,GLR,ft:$('c_ft').value,crit,ctl,ctlCrit,metric:chM};
+    window._chokeLast={P1,P2,P3,s1,s2,d1,d2,deq64,deq,dp1,dp2,dpT,r1,r2,rT,A1,A2,Aeq,Qgas,Qliq,Qoil,QliqEq,qBasis,zUp,zWarn,GLR,ft:$('c_ft').value,crit,ctl,ctlCrit,metric:chM};
 };
 window.chokeExportCSV = function(){
     if(!window._chokeLast) return;
@@ -5708,7 +5734,9 @@ window.chokeExportCSV = function(){
         ['Choke 1 Critical',r.r1<=r.crit?'YES':'No',''],['Choke 2 Critical',r.r2<=r.crit?'YES':'No',''],
         ['Controlling Choke','Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)'),''],['Critical Ratio',r.crit.toFixed(3),''],
         [r.ft==='gas'?'Gas Rate':'Oil Rate',r.ft==='gas'?r.Qgas.toFixed(1):r.Qoil.toFixed(1),r.ft==='gas'?'MSCF/D':'BPD'],
-    ].concat(r.ft==='gas'?[]:[['Liquid Rate',r.Qliq.toFixed(1),'BPD'],['GLR used',r.GLR.toFixed(0),'SCF/STB']])
+    ].concat(r.ft==='gas'?[['Z Upstream of Choke 1 (DAK)',r.zUp[0].toFixed(4),''],['Z Upstream of Choke 2 (DAK)',r.zUp[1].toFixed(4),'']]
+        :[['Liquid Rate',r.Qliq.toFixed(1),'BPD'],['Liquid Rate Basis',r.qBasis==='eq'?'Equivalent bean (indicative)':'Choke '+r.ctl+' (critical)',''],
+          ['Equivalent-Bean Liquid Rate (indicative)',r.QliqEq.toFixed(1),'BPD'],['GLR used',r.GLR.toFixed(0),'SCF/STB']])
      .concat(!r.metric?[]:[['Intermediate Pressure (P2)',(r.P2*6.89476).toFixed(0),'kPa(g)'],
         r.ft==='gas'?['Gas Rate',(r.Qgas*_sm3PerScf()*1000).toFixed(0),'Sm3/d']:['Oil Rate',(r.Qoil*0.158987).toFixed(1),'m3/d']]));
 };
@@ -5729,7 +5757,7 @@ window.chokeExportPDF = function(){
         ${pair('Controlling Choke','Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)')+'; critical ratio '+fmt(r.crit,3))}
         ${pair(r.ft==='gas'?'Gas Rate':'Oil Rate (Gilbert)',(r.ft==='gas'?fmt(r.Qgas,1)+' MSCF/D':fmt(r.Qoil,1)+' BPD')
             +(r.metric?(r.ft==='gas'?' ('+fmt(r.Qgas*_sm3PerScf()*1000,0)+' Sm³/d)':' ('+fmt(r.Qoil*0.158987,1)+' m³/d)'):''))}
-        ${r.ft==='gas'?'':pair('Liquid Rate (Gilbert)',fmt(r.Qliq,1)+' BPD')+pair('GLR used',fmt(r.GLR,0)+' SCF/STB')}
+        ${r.ft==='gas'?pair('Z Upstream of Choke 1 (DAK)',fmt(r.zUp[0],4))+pair('Z Upstream of Choke 2 (DAK)',fmt(r.zUp[1],4))+r.zWarn.map(w=>pair('Warning',_rEsc(w))).join(''):pair('Liquid Rate (Gilbert, '+(r.qBasis==='eq'?'equivalent bean, indicative':'Choke '+r.ctl)+')',fmt(r.Qliq,1)+' BPD')+(r.qBasis==='eq'?'':pair('Equivalent-Bean Liquid Rate (indicative)',fmt(r.QliqEq,1)+' BPD'))+pair('GLR used',fmt(r.GLR,0)+' SCF/STB')}
     `);
 };
 
@@ -8652,12 +8680,15 @@ function renderChokeFlow(body){
     <div class="cols-2">
       <div>
         <div class="card"><div class="card-title">Gas Rate Through Fixed Choke</div>
-          <div class="info-bar">Q(MSCFD) = Coefficient × P(abs) / √(SG × T(abs)) — Requires critical flow &amp; dry gas</div>
+          <div class="info-bar">Dry gas: nozzle equation with Cd, Z and k, critical or sub-critical (Choke Performance)</div>
           <div class="fg">
             <div class="fg-item"><label>Choke Size (64ths)</label><input type="number" id="cf_cs" value="32"></div>
             <div class="fg-item"><label>Wellhead Pressure (psig)</label><input type="number" id="cf_whp" value="3000"></div>
+            <div class="fg-item"><label>Downstream Pressure (psig)</label><input type="number" id="cf_p2" value="100"></div>
             <div class="fg-item"><label>Wellhead Temp (°F)</label><input type="number" id="cf_wht" value="120"></div>
             <div class="fg-item"><label>Gas Gravity (air=1)</label><input type="number" id="cf_sg" value="0.7" step="0.01"></div>
+            <div class="fg-item"><label>Choke Cd</label><input type="number" id="cf_cd" value="0.85" step="0.01"></div>
+            <div class="fg-item"><label>Local Atmospheric Pressure (psia)</label><input type="number" id="cf_patm" value="14.696" step="0.001"></div>
           </div>
           <div class="btn-row"><button class="btn btn-primary" onclick="calcChokeGas()">Calculate Gas Rate</button></div>
           <div id="cf_gres"></div>
@@ -8682,23 +8713,58 @@ function renderChokeFlow(body){
         </div>
       </div>
     </div>`;
-    loadInputs('chokeflow',['cf_cs','cf_whp','cf_wht','cf_sg','cf_op','cf_ocs','cf_gor']);
+    loadInputs('chokeflow',CF_IDS);
+    // 4.8.1: the new gas inputs are tagged here (a host page; no Round-4 manifest edit) — after loadInputs, so restored
+    // imperial values flip once (as the Pipe Sizing erosional card)
+    const U=window.WTS_units;
+    if(U&&U.tagInput){ U.tagInput('cf_p2','pressureG'); U.tagInput('cf_patm','pressureA'); }
 }
+const CF_IDS=['cf_cs','cf_whp','cf_wht','cf_sg','cf_op','cf_ocs','cf_gor','cf_p2','cf_cd','cf_patm'];
 window.calcChokeGas=function(){
     // G1 audit: the coefficient table spans 2/64–128/64; getChokeCoeff() extrapolates
     // linearly outside it (negative C below 2/64), so restrict to the table range.
     const errs=validate([['cf_cs','Choke Size',['required','positive',{min:2,max:128}]],['cf_whp','WHP',['required','positive']],
-        ['cf_wht','Wellhead Temp',['required',{min:-459}]],['cf_sg','Gas Gravity',['required','positive']]]);
+        ['cf_wht','Wellhead Temp',['required',{min:-459}]],['cf_sg','Gas Gravity',['required','positive']],
+        ['cf_p2','Downstream Pressure',['required']],['cf_cd','Choke Cd',['required','positive']],
+        ['cf_patm','Local Atmospheric Pressure',['required',{min:4,max:16,cat:'pressureA',imp:'psia'}]]]);
     if(!showErrors('cf_gres',errs))return;
-    saveInputs('chokeflow',['cf_cs','cf_whp','cf_wht','cf_sg','cf_op','cf_ocs','cf_gor']);
-    const cs=parseFloat($('cf_cs').value),whp=parseFloat($('cf_whp').value),wht=parseFloat($('cf_wht').value),sg=parseFloat($('cf_sg').value);
+    saveInputs('chokeflow',CF_IDS);
+    const n=id=>parseFloat($(id).value);
+    const cs=n('cf_cs'),whp=n('cf_whp'),wht=n('cf_wht'),sg=n('cf_sg'),p2=n('cf_p2'),cd=n('cf_cd'),patm=n('cf_patm');
+    // 4.8.1 (audit metering-r02): the rate is the shared Choke Performance engine (WTS_chokeperf_compute: isentropic nozzle
+    // equation, Cd, DAK Z and k from the Gas PVT engine, critical or sub-critical from the downstream pressure). The engine
+    // adds 14.696 psia to gauge pressures, so both are shifted by (local atmosphere − 14.696) to carry the page atmosphere.
+    // The coefficient table read +3 % (16/64) to +21 % (128/64) above the engine (no Z, no downstream pressure, implied
+    // nozzle Cd above 1 beyond 40/64): it stays below as a labelled legacy cross-check.
+    const eng=window.WTS_chokeperf_compute;
+    if(typeof eng!=='function'){showErrors('cf_gres',['The Choke Performance engine is not loaded.']);return;}
+    const dA=patm-14.696, r=eng({fluid:'gas',s64:cs,p1:whp+dA,p2:p2+dA,t:wht,sg:sg,cd:cd});
+    if(!r||!r.ok){showErrors('cf_gres',(r&&r.errors&&r.errors.length)?r.errors:['The gas rate could not be calculated.']);return;}
+    const zr=typeof window.WTS_gaspvt_z==='function'?window.WTS_gaspvt_z({sg:sg,p:whp+patm,t:wht}):null;
+    const zWarn=(zr&&zr.ok&&zr.warnings)?zr.warnings:[];
+    const Q=r.q;
     const coeff=getChokeCoeff(cs),Pabs=whp+14.7,Tabs=wht+460;
-    const Q=coeff*Pabs/Math.sqrt(sg*Tabs);
+    const Qtab=coeff*Pabs/Math.sqrt(sg*Tabs);
+    const warn=[];
+    if(!r.critical) warn.push('Sub-critical flow (P2/P1 '+fmt(r.ratio,3)+' above the critical '+fmt(r.rc,3)+'): the coefficient table assumes critical flow and reads high.');
+    if(cs>40) warn.push('Above 40/64 the coefficient table implies a nozzle Cd above 1: use the nozzle-equation rate.');
+    zWarn.forEach(w=>warn.push('Z: '+w));
     $('cf_gres').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Gas Rate Result</div>
-        <div class="rrow"><span class="rl">Choke Coefficient</span><span class="rv">${fmt(coeff,3)}</span></div>
         <div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${_uFmt(Q,'gasRateSmall',1,'MSCF/D',0)}</span></div>
         <div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${_uFmt(Q/1000,'gasRate',3,'MMSCF/D',2)}</span></div>
-    </div>`;
+        <div class="rrow"><span class="rl">Flow Regime</span><span class="rv">${r.critical?'Critical':'Sub-critical'}</span></div>
+        <div class="rrow"><span class="rl">Pressure Ratio P2/P1 (abs)</span><span class="rv">${fmt(r.ratio,3)}</span></div>
+        <div class="rrow"><span class="rl">Critical Pressure Ratio</span><span class="rv">${fmt(r.rc,3)}</span></div>
+        <div class="rrow"><span class="rl">Z at Wellhead (DAK)</span><span class="rv">${fmt(r.z,4)}</span></div>
+        <div class="rrow"><span class="rl">k (Cp/Cv) at Wellhead</span><span class="rv">${fmt(r.k,3)}</span></div>
+    </div>
+    <div class="rbox" style="margin-top:12px"><div class="rbox-title">Coefficient Table Cross-Check (legacy)</div>
+        <div class="rrow"><span class="rl">Choke Coefficient</span><span class="rv">${fmt(coeff,3)}</span></div>
+        <div class="rrow"><span class="rl">Table Rate (critical flow, no Z)</span><span class="rv">${_uFmt(Qtab,'gasRateSmall',1,'MSCF/D',0)}</span></div>
+        <div class="rrow"><span class="rl">Table / Nozzle-Equation Rate</span><span class="rv">${fmt(Qtab/Q,3)}</span></div>
+    </div>
+    <div class="info-bar" style="margin-top:8px">${_baseNote(r.basis||_baseCond(60,14.696))} The table rate keeps its own fixed basis.</div>
+    ${warn.map(w=>`<div class="info-bar" style="margin-top:8px;color:var(--orange)">&#9888; ${_rEsc(w)}</div>`).join('')}`;
 };
 window.calcChokeOil=function(){
     const errs=validate([['cf_op','Upstream Pressure',['required','positive']],['cf_ocs','Choke Size',['required','positive']],['cf_gor','GOR',['required','positive']]]);
@@ -121611,9 +121677,9 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 8dc6f41e",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 34d254e5",
     "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 55fd0f17",
-    "choke": "res-d 982 302 1b45c125,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
+    "choke": "res-d 982 302 0a1f7fd2,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
     "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 4e972781",
-    "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 d59f6589",
+    "chokeflow": "view-d 1280 800 f422a451,view-p 780 1688 21d7edc6",
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 c1e5d3b7",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
     "complfluids": "res-d 449 203 71aef0b7,view-d 1280 800 dd954a63,view-p 780 1688 5ff3f51f",
@@ -121675,7 +121741,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8173514;   // total size of the image files (the offline download label)
+  M.bytes = 8171708;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -121798,9 +121864,9 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', '389fc99e', {
+choke: Gd('choke', '3130ae89', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
-what: ['Gas: the API 14B equation on both beans. Multiphase: Gilbert through the equivalent bean.'],
+what: ['Gas: API 14B on both beans, DAK Z. Multiphase: Gilbert on the controlling critical bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
 steps: [H('Dual Choke'), 'Enter the **Upstream Pressure** ① and **Downstream Pressure** ②.', 'Choose the **Fluid Type**.',
 'Enter each choke size in 64ths and its Cd.', 'For multiphase, also enter the oil gravity, [[glossary#gor|GOR]] and **Water Cut**.',
@@ -121811,30 +121877,30 @@ inputs: ['Upstream Pressure~c_P1~p~1500', 'Downstream Pressure~c_P3~p~500', 'Loc
 outputs: ['Intermediate Pressure (P2)~Between the chokes.',
 'Flow Estimate~Gas rate, or Gilbert rates.'],
 example: { title: DEF + ' (gas)', setup: ['{{1500|pressureG}} to {{500|pressureG}}, 32/64 then 24/64.'],
-result: ['P2 {{1400.7|pressureG|1}}; the 24/64 choke takes 90 % and flows critical.', 'Equivalent bean 22.4/64; {{4146.7|gasRateSmall|1}}.'],
-check: { kind: 'page', calc: 'calcChoke', set: {}, expectText: ['Intermediate Pressure (P2)1,400.7 psig', 'Equivalent Choke Size22.4/64', 'Gas Rate4,146.7 MSCF/D'] } },
+result: ['P2 {{1400.8|pressureG|1}}; the 24/64 choke takes 90 % and flows critical.', 'Equivalent bean 22.4/64; {{4155.3|gasRateSmall|1}}.'],
+check: { kind: 'page', calc: 'calcChoke', set: {}, expectText: ['Intermediate Pressure (P2)1,400.8 psig', 'Equivalent Choke Size22.4/64', 'Gas Rate4,155.3 MSCF/D'] } },
 pitfalls: ['Pressures are gauge. The multiphase rate assumes critical flow.'],
 refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', note: 'bean correlation' }],
 related: ['chokeperf', 'chokeflow', 'chokecnv'],
 shots: [Sv('Dual Choke page, default inputs', ['#c_P1~1', '#c_P3~2']),
 Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-child(2)~3'], { target: '#c_res > .cols-2', setup: W('c_res') })]
 }),
-chokeflow: Gd('chokeflow', 'a47f381f', {
-purpose: 'Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.',
-what: ['Gas: coefficient × [[glossary#fwhp|WHP]] ÷ √(gravity × temperature), absolute; dry gas, critical flow.'],
-when: ['A first rate estimate.', 'Cross-checking a meter.'],
-steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, **Wellhead Pressure**, **Wellhead Temp** and **Gas Gravity**.',
-'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.',
-'Look up a size in the **Choke Coefficient Reference** table.'],
-inputs: ['Choke Size~cf_cs~n~32~Gas, 2 to 128.', 'Wellhead Pressure~cf_whp~p~3000', 'Wellhead Temp~cf_wht~t~120', 'Gas Gravity~cf_sg~s~0.7',
+chokeflow: Gd('chokeflow', '23ae0dfc', {
+purpose: 'Gas rate through a fixed choke; oil rate by Gilbert and Ros.',
+what: ['Gas: the [[chokeperf]] nozzle equation; the coefficient table is a legacy check.'],
+when: ['A first estimate.', 'Cross-checking a meter.'],
+steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, pressures, temperature, gravity and Cd.',
+'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.'],
+inputs: ['Choke Size~cf_cs~n~32~Gas, 2 to 128.', 'Wellhead Pressure~cf_whp~p~3000', 'Downstream Pressure~cf_p2~p~100', 'Wellhead Temp~cf_wht~t~120', 'Gas Gravity~cf_sg~s~0.7',
+'Choke Cd~cf_cd~x~0.85', 'Local Atmospheric Pressure~cf_patm~A~14.696',
 'Upstream Pressure~cf_op~p~1500', 'Choke Size~cf_ocs~n~32~Oil.', 'GOR~cf_gor~g~500~Used as the gas–liquid ratio.'],
-outputs: ['Gas Rate Result~Coefficient and gas rate.', 'Oil Rate Results~Gilbert and Ros rates.'],
-example: { title: 'Gas, 32/64', setup: ['{{3000|pressureG}}, {{120|temperature}}, gravity 0.7.'], result: ['Coefficient 112.72; {{16864.8|gasRateSmall|1}}.'],
-check: { kind: 'page', calc: 'calcChokeGas', set: {}, expectText: ['Choke Coefficient112.72', 'Gas Rate16,864.8 MSCF/D'] } },
-pitfalls: ['The oil rates are gross liquid, for critical flow only.'],
+outputs: ['Gas Rate Result~Rate, regime, Z, k; table check.', 'Oil Rate Results~Gilbert and Ros rates.'],
+example: { title: 'Gas, 32/64', setup: ['{{3000|pressureG}} to {{100|pressureG}}, {{120|temperature}}, gravity 0.7.'], result: ['{{16044.5|gasRateSmall|1}}; table +5.1 %.'],
+check: { kind: 'page', calc: 'calcChokeGas', set: {}, expectText: ['Gas Rate16,044.5 MSCF/D'] } },
+pitfalls: ['Oil rates are gross liquid, critical flow only.'],
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean correlations' }],
 related: ['chokeperf', 'choke'],
-shots: [Sv('Choke Flow Rates page', ['#cf_cs~1', '#pgBody button[onclick^="calcChokeGas"]~2'])]
+shots: [Sh('view', 'both', 'Choke Flow Rates page', '', ['#cf_cs~1', '#pgBody button[onclick^="calcChokeGas"]~2'], { setup: [{ scroll: '#cf_cs' }] })]
 }),
 chokecnv: Gd('chokecnv', '5fd92255', {
 units: 'none',

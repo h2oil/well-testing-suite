@@ -193,7 +193,7 @@ module.exports = [
       W.calcChoke();
       assert.near(rv(app, 'c_res', 'Gas Rate'), q1, 0.051, 'rate depends on absolute pressures only');
       assert.near(rv(app, 'c_res', 'Intermediate Pressure') + 2.496, p2a, 0.11, 'P2 gauge shifts by the atmosphere difference');
-      assert.ok(q1 < q0, 'lower absolute upstream pressure → lower critical gas rate (4,146.7 → 4,139.6 MSCF/D)');
+      assert.ok(q1 < q0, 'lower absolute upstream pressure → lower critical gas rate (4,155.3 → 4,148.1 MSCF/D with the DAK Z of 4.8.1)');
       // hand: total ratio (abs) = (500 + Patm)/(1500 + Patm): 514.696/1514.696 = 0.3398 → 512.2/1512.2 = 0.3387
       set(app, { c_patm: '12.2', c_P1: '1500', c_P3: '500' });
       W.calcChoke();

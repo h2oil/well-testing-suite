@@ -309,11 +309,12 @@ module.exports = [
       assert.includes(row(app, 'c_res', 'Choke 1 Critical?').v, 'YES');
       assert.includes(row(app, 'c_res', 'Choke 2 Critical?').v, 'YES');
       assert.includes(row(app, 'c_res', 'Controlling Choke').v, 'Choke 1 (17/64") — critical');
-      // gas defaults unchanged (help example): P2 1,400.7 psig, 4,146.7 MSCF/D; choke 2 controls, critical
+      // gas defaults (help example): P2 1,400.8 psig, 4,155.3 MSCF/D since 4.8.1 (DAK Z, audit health-11; Papay gave 1,400.7 /
+      // 4,146.7 — the hand reference is in calc-f481-metering); choke 2 controls, critical
       set(app, { c_ft: 'gas', c_P3: 500, c_s1: 32, c_s2: 24 });
       app.win.calcChoke();
-      assert.includes(txt(app, 'c_res'), 'Intermediate Pressure (P2)1,400.7 psig');
-      assert.includes(txt(app, 'c_res'), 'Gas Rate4,146.7 MSCF/D');
+      assert.includes(txt(app, 'c_res'), 'Intermediate Pressure (P2)1,400.8 psig');
+      assert.includes(txt(app, 'c_res'), 'Gas Rate4,155.3 MSCF/D');
       assert.includes(row(app, 'c_res', 'Controlling Choke').v, 'Choke 2 (24/64") — critical');
       clean(assert, app, 'choke');
     },
