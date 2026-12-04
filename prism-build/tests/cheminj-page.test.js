@@ -313,7 +313,8 @@ module.exports = [
       app.hook.nav('hydrate'); app.flush(20);
       const ban = app.el('wts_hydrate_cjlink');
       assert.ok(ban && ban.classList.contains('rp-skip'), 'banner, rp-skip');
-      assert.includes(txt(ban), 'Screening estimate: free water only, +30 % methanol vapour allowance, 5 °F default margin.');
+      // 4.6.2: the flat +30 % methanol allowance became the gas-rate vapour loss of WTS_cheminj.
+      assert.includes(txt(ban), 'Screening estimate: free water only, methanol vapour loss from the gas rate, 5 °F default margin.');
       const m = app.win.collectPageReport(app.el('pgBody'), { charts: false });
       assert.ok(JSON.stringify(m).indexOf('Screening estimate') === -1, 'banner not in the report');
       assert.ok(app.findAll('#wts_hydrate_summary table tr').length > 1, 'hydrate summary still computed');

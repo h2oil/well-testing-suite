@@ -1738,8 +1738,8 @@
 <ul><li>Setting a hi-pilot on the choke manifold, heater or separator inlet.</li><li>After a change of section, relief device or ESD system.</li></ul>
 </section>
 <section class="help-sec" id="help-esdhi-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>ESD Pilots</b> in <b>Test System Safety</b>, then <b>ESD Hi-Pilot</b>.<figure class="help-fig" data-help-shot="esdhi/view"><picture><source media="(max-width: 600px)" srcset="img/esdhi/view-p.webp?v=623de604" width="780" height="1688"><img class="help-img" src="img/esdhi/view-d.webp?v=8caea0ea" width="1280" height="800" alt="ESD Hi-Pilot inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Choose the <b>Pre-set Location</b> <span class="help-co" aria-label="call-out 1">1</span>; every value stays editable.</li><li>Enter the <b>Gas Backflow Rate</b> and check the <b>Hi-Pilot Setting</b>, relief setting and <b>Section MAWP</b>.</li><li>Enter the <b>ESD Response Time</b>: pilot trip to valve closed.</li><li>Select <b>Calculate</b> and read the verdict, the tables, the rationale and the notes.<figure class="help-fig" data-help-shot="esdhi/res"><picture><img class="help-img" src="img/esdhi/res-d.webp?v=e988e9f5" width="449" height="260" alt="Computed Results table"></picture><figcaption>Results for the default inputs</figcaption></figure>
+<ol class="help-steps"><li>Select <b>ESD Pilots</b> in <b>Test System Safety</b>, then <b>ESD Hi-Pilot</b>.<figure class="help-fig" data-help-shot="esdhi/view"><picture><source media="(max-width: 600px)" srcset="img/esdhi/view-p.webp?v=3bde589b" width="780" height="1688"><img class="help-img" src="img/esdhi/view-d.webp?v=93c00a02" width="1280" height="800" alt="ESD Hi-Pilot inputs"></picture><figcaption>The page as it opens</figcaption></figure>
+</li><li>Choose the <b>Pre-set Location</b> <span class="help-co" aria-label="call-out 1">1</span>; every value stays editable.</li><li>Enter the <b>Gas Backflow Rate</b> and check the <b>Hi-Pilot Setting</b>, relief setting and <b>Section MAWP</b>.</li><li>Enter the <b>ESD Response Time</b>: pilot trip to valve closed.</li><li>Select <b>Calculate</b> and read the verdict, the tables, the rationale and the notes.<figure class="help-fig" data-help-shot="esdhi/res"><picture><img class="help-img" src="img/esdhi/res-d.webp?v=3142e786" width="449" height="292" alt="Computed Results table"></picture><figcaption>Results for the default inputs</figcaption></figure>
 </li><li><b>Reset to Preset</b> puts back the location values.</li></ol>
 </section>
 <section class="help-sec" id="help-esdhi-inputs"><h4>Inputs</h4>
@@ -1753,7 +1753,7 @@
 <p><b>The default inputs</b></p>
 <ul><li>Heater shell: 292 ft³ (8.27 m³) at 23 °F (-5 °C), backflow 39.28 MMSCFD (1112 10³ m³/d), hi-pilot 112 psig (772 kPa(g)), RV and MAWP 125 psig (862 kPa(g)), ESD 5 s.</li></ul>
 <p>Result:</p>
-<ul><li>✗ FAIL: relief in 0.61 s, 2273 scf (64.4 Sm³) vented. A pass needs 19 psig (131 kPa(g)) or less.</li></ul>
+<ul><li>✗ FAIL: relief in 0.61 s, 1995 scf (56.5 Sm³) vented. A pass needs 19 psig (131 kPa(g)) or less.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-esdhi-tips"><h4>Tips and pitfalls</h4>
@@ -1777,7 +1777,7 @@
 <ul><li>Setting a lo-pilot.</li><li>Checking that a small leak is seen.</li></ul>
 </section>
 <section class="help-sec" id="help-esdlo-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>ESD Pilots</b> in <b>Test System Safety</b>, then <b>ESD Lo-Pilot</b>.<figure class="help-fig" data-help-shot="esdlo/view"><picture><source media="(max-width: 600px)" srcset="img/esdlo/view-p.webp?v=dd5a62ec" width="780" height="1688"><img class="help-img" src="img/esdlo/view-d.webp?v=f0122c30" width="1280" height="800" alt="ESD Lo-Pilot inputs"></picture><figcaption>The page as it opens</figcaption></figure>
+<ol class="help-steps"><li>Select <b>ESD Pilots</b> in <b>Test System Safety</b>, then <b>ESD Lo-Pilot</b>.<figure class="help-fig" data-help-shot="esdlo/view"><picture><source media="(max-width: 600px)" srcset="img/esdlo/view-p.webp?v=df0b16ae" width="780" height="1688"><img class="help-img" src="img/esdlo/view-d.webp?v=f1ca038c" width="1280" height="800" alt="ESD Lo-Pilot inputs"></picture><figcaption>The page as it opens</figcaption></figure>
 </li><li>Choose the <b>Lo-Pilot Location</b> <span class="help-co" aria-label="call-out 1">1</span>. <b>Custom…</b> keeps what you type.</li><li>Enter the <b>Detectable Leak Rate</b> <span class="help-co" aria-label="call-out 2">2</span> and the <b>Required Detection Time</b>.</li><li>Set the <b>False-Trip Margin below P_flow</b>. Leave <b>PSL Set Point to Check</b> blank for the recommended value.</li><li>Select <b>Calculate</b> and read the <b>Status</b> card.<figure class="help-fig" data-help-shot="esdlo/res"><picture><img class="help-img" src="img/esdlo/res-d.webp?v=86435490" width="449" height="157" alt="Status card"></picture><figcaption>Results for the default inputs</figcaption></figure>
 </li><li><b>Reset Defaults</b> puts every field back.</li></ol>
 </section>
@@ -1810,32 +1810,32 @@
 <article class="help-guide" data-help-route="hydrate"><h3 class="help-h" id="help-hydrate-top" tabindex="-1"><span class="bk-n">7.3</span> Hydrate Management</h3>
 <p class="help-purpose">Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.</p>
 <section class="help-sec" id="help-hydrate-what"><h4>What it does</h4>
-<p>Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt) that puts it a margin below the target.</p>
+<p>Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt or Nielsen–Bucklin) that puts it a margin below the target.</p>
 </section>
 <section class="help-sec" id="help-hydrate-when"><h4>When to use it</h4>
 <ul><li>Will the choke form hydrates?</li><li>A quick inhibitor rate.</li></ul>
 </section>
 <section class="help-sec" id="help-hydrate-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Hydrate Management</b> in <b>Test System Safety</b>.<figure class="help-fig" data-help-shot="hydrate/view"><picture><source media="(max-width: 600px)" srcset="img/hydrate/view-p.webp?v=5c93006e" width="780" height="1688"><img class="help-img" src="img/hydrate/view-d.webp?v=e118477f" width="1280" height="800" alt="Hydrate segment cards"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>In <b>System Inputs</b>, choose the <b>Inhibitor</b>, enter the <b>Free-water rate</b> and <b>Gas SG</b>.</li><li>On each segment card, enter the pressures, temperatures and <b>Operating-T target</b>.</li><li>Select <b>Recompute all nodes</b>. Each card shows a risk badge.</li><li>A <b>Local injection rate</b> of 0 is replaced by the recommended rate when you select <b>Recompute all nodes</b>; a value you type is kept.</li><li>Read the <b>Inhibitor Injection Summary</b> <span class="help-co" aria-label="call-out 1">1</span>.<figure class="help-fig" data-help-shot="hydrate/sum"><picture><img class="help-img" src="img/hydrate/sum-d.webp?v=76d57306" width="945" height="178" alt="Summary table"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
+<ol class="help-steps"><li>Select <b>Hydrate Management</b> in <b>Test System Safety</b>.<figure class="help-fig" data-help-shot="hydrate/view"><picture><source media="(max-width: 600px)" srcset="img/hydrate/view-p.webp?v=144bafc9" width="780" height="1688"><img class="help-img" src="img/hydrate/view-d.webp?v=999e3662" width="1280" height="800" alt="Hydrate segment cards"></picture><figcaption>The page as it opens</figcaption></figure>
+</li><li>In <b>System Inputs</b>, choose the <b>Inhibitor</b>, enter the <b>Free-water rate</b> and <b>Gas SG</b>.</li><li>On each segment card, enter the pressures, temperatures and <b>Operating-T target</b>.</li><li>Select <b>Recompute all nodes</b>. Each card shows a risk badge.</li><li>A <b>Local injection rate</b> you type is kept; <b>Set all to recommended</b> refills it.</li><li>Read the <b>Inhibitor Injection Summary</b> <span class="help-co" aria-label="call-out 1">1</span>.<figure class="help-fig" data-help-shot="hydrate/sum"><picture><img class="help-img" src="img/hydrate/sum-d.webp?v=4e534143" width="945" height="178" alt="Summary table"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
 </li></ol>
 </section>
 <section class="help-sec" id="help-hydrate-inputs"><h4>Inputs</h4>
 <div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Upstream P</td><td>2000 psig (13790 kPa(g))</td><td></td></tr><tr><td>Upstream T</td><td>105 °F (40.6 °C)</td><td></td></tr><tr><td>Downstream P</td><td>885 psig (6102 kPa(g))</td><td>Sets the hydrate temperature.</td></tr><tr><td>Downstream T</td><td>41 °F (5 °C)</td><td></td></tr><tr><td>Operating-T target</td><td>41 °F (5 °C)</td><td>Coldest temperature to protect.</td></tr><tr><td>Local injection rate</td><td>0</td><td>cc/min.</td></tr><tr><td>Inhibitor</td><td>Methanol (MeOH)</td><td></td></tr><tr><td>Gas flow rate</td><td>25 MMSCFD (708 10³ m³/d)</td><td></td></tr><tr><td>Free-water rate</td><td>400 BPD (63.6 m³/d)</td><td></td></tr><tr><td>Gas SG</td><td>0.78</td><td></td></tr><tr><td>Safety margin</td><td>5 °F (2.78 °C)</td><td></td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-hydrate-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Risk badge</td><td>NO HYDRATE RISK, MARGINAL (within 5 °F (2.78 °C)) or HYDRATE RISK, without inhibitor.</td></tr><tr><td>Thyd WITH inhibitor</td><td>At the local rate. NO INHIBITOR SHORTFALL is clear. MARGINAL is within 5 °F (2.78 °C): raise the rate. MORE INHIBITOR HAS TO BE ADDED: raise the rate or heat.</td></tr><tr><td>Inhibitor Injection Summary</td><td>Depression, wt %, rates.</td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Risk badge</td><td>NO HYDRATE RISK, MARGINAL (within 5 °F (2.78 °C)) or HYDRATE RISK, without inhibitor.</td></tr><tr><td>Thyd WITH inhibitor</td><td>At the local rate. NO INHIBITOR SHORTFALL is clear. MARGINAL is within the margin: raise the rate. MORE INHIBITOR HAS TO BE ADDED: raise the rate or heat.</td></tr><tr><td>Inhibitor Injection Summary</td><td>Depression, wt %, rates.</td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-hydrate-example"><h4>Worked example</h4>
 <p><b>The default inputs</b></p>
 <ul><li>Methanol, 25 MMSCFD (708 10³ m³/d), 400 BPD (63.6 m³/d) water, gas SG 0.78; after the choke 885 psig (6102 kPa(g)) at 41 °F (5 °C).</li></ul>
 <p>Result:</p>
-<ul><li>After the choke: hydrates at 65.6 °F (18.7 °C), HYDRATE RISK; 28.9 wt % methanol. At the recommended rate the card shows MARGINAL.</li></ul>
+<ul><li>After the choke: hydrates at 65.6 °F (18.7 °C), HYDRATE RISK; 31.3 wt % methanol. At the recommended rate the card shows NO INHIBITOR SHORTFALL.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-hydrate-tips"><h4>Tips and pitfalls</h4>
 <p><b>Pitfalls</b></p>
-<ul><li>Sweet gas and free water only. Above about 30 wt % methanol, check on Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>).</li></ul>
+<ul><li>Sweet gas and free water only: condensed water is on Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>).</li></ul>
 </section>
 <section class="help-sec" id="help-hydrate-refs"><h4>Standards and references</h4>
 <ul><li>Hammerschmidt equation — depression</li><li>Towler and Mokhatab (2005) — hydrate temperature</li></ul>
@@ -1893,7 +1893,7 @@
 <ul><li>Rigging a separator to an atmospheric tank.</li><li>Choosing or checking the RO bore.</li></ul>
 </section>
 <section class="help-sec" id="help-liquidline-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Liquid Line / RO</b> in <b>Test System Safety</b>.<figure class="help-fig" data-help-shot="liquidline/view"><picture><source media="(max-width: 600px)" srcset="img/liquidline/view-p.webp?v=f0f9f951" width="780" height="1688"><img class="help-img" src="img/liquidline/view-d.webp?v=883a1884" width="1280" height="800" alt="Liquid Line / RO inputs"></picture><figcaption>The page as it opens</figcaption></figure>
+<ol class="help-steps"><li>Select <b>Liquid Line / RO</b> in <b>Test System Safety</b>.<figure class="help-fig" data-help-shot="liquidline/view"><picture><source media="(max-width: 600px)" srcset="img/liquidline/view-p.webp?v=80c5bf94" width="780" height="1688"><img class="help-img" src="img/liquidline/view-d.webp?v=ba0c0b31" width="1280" height="800" alt="Liquid Line / RO inputs"></picture><figcaption>The page as it opens</figcaption></figure>
 </li><li>In <b>Gas Blowby</b> <span class="help-co" aria-label="call-out 1">1</span>, enter the <b>Separator Press</b>, rates, gravities and <b>LCV Size</b>.</li><li>Enter the <b>RO Size</b> in 64ths, the <b>Tank Max Design</b> and the <b>Vent Line</b> data.</li><li>Select <b>Calculate</b> and read <b>RO Required?</b> and <b>RO Adequacy</b> <span class="help-co" aria-label="call-out 2">2</span>.<figure class="help-fig" data-help-shot="liquidline/res"><picture><img class="help-img" src="img/liquidline/res-d.webp?v=7f858d73" width="454" height="229" alt="Results"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
 </li><li>Keep ignition out of the <b>Lean Flammability Footprint</b>.</li></ol>
 </section>

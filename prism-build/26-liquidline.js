@@ -506,7 +506,7 @@
         _setText('pgTitle', 'Liquid Line / RO Sizing');
         _setText('pgSub',   'Gas blowby protection from separator → atmospheric storage tank.');
 
-        body.innerHTML = ''
+        body.innerHTML = '<div id="wts_ll_root">'
         + '<div style="margin-bottom:14px">' + SCHEMATIC_SVG + '</div>'
 
         + '<div class="cols-2">'
@@ -594,6 +594,7 @@
         + '    </div>'
         + '    <div id="wts_ll_results" style="margin-top:12px"></div>'
         + '  </div>'
+        + '</div>'
         + '</div>';
 
         // Wire condition-GOR auto-update
@@ -605,12 +606,32 @@
                 el.value = (q * 1e6 / qo).toFixed(0);
             }
         }
-        var qg = _$('wts_ll_q_gas'); if (qg) qg.addEventListener('input', _refreshGOR);
-        var qo = _$('wts_ll_qoil');  if (qo) qo.addEventListener('input', _refreshGOR);
         _refreshGOR();
 
         var btn = _$('wts_ll_calc_btn');
         if (btn) btn.onclick = function () { _renderResults(); };
+
+        // 4.6.2: results follow the inputs — recalculated on every edit and
+        // (host PAGE_HOOKS.liquidline → WTS_pageRecalc.liquidline) after a reload
+        // or a project open; they used to show the 1440 psig defaults until
+        // Calculate was pressed.
+        var root = _$('wts_ll_root');
+        if (root && typeof root.addEventListener === 'function') {
+            var onEdit = function (e) {
+                var id = (e && e.target && e.target.id) || '';
+                if (id.indexOf('wts_ll_') !== 0 || id === 'wts_ll_gor') return;
+                _refreshGOR();
+                _renderResults();
+            };
+            root.addEventListener('input', onEdit);
+            root.addEventListener('change', onEdit);
+        }
+        G.WTS_pageRecalc = G.WTS_pageRecalc || {};
+        G.WTS_pageRecalc.liquidline = function () {
+            if (!_$('wts_ll_root')) return;
+            _refreshGOR();
+            _renderResults();
+        };
 
         // First render
         _renderResults();

@@ -71,6 +71,16 @@ function reportHas(app, assert, needles) {
 }
 
 // ── Independent references ───────────────────────────────────────────────
+// Nielsen–Bucklin ΔT = −129.6·ln(1 − x_inh) inverted for wt %; methanol K-value loss
+// (Moshfeghian 2011 express form), lb/MMscf at 14.696 psia / 60 °F (379.48 scf/lbmol).
+function nbW(dT, M) { const x = 1 - Math.exp(-dT / 129.6); return 100 * x * M / (18.015 + x * (M - 18.015)); }
+function meohLossLbMMscf(pPsia, tF, W) {
+  const Ps = pPsia / 35, Ts = (tF + 459.67) / 615;
+  const om = 2.95 - 0.02607 * Ps + 8.92828e-5 * Ps * Ps - 0.851257 / Ts;
+  const K = Math.exp(5.37 * (1 + om) * (1 - 1 / Ts)) / Ps;
+  const x = (W / 32.04) / (W / 32.04 + (100 - W) / 18.015);
+  return 1e6 * 32.04 / 379.48 * K * x;
+}
 const W_PER_BTUH = 0.29307107;
 function gasC(k) { return 520 * Math.sqrt(k * Math.pow(2 / (k + 1), (k + 1) / (k - 1))); }
 function kvRef(A, Q, G, mu) {
@@ -460,7 +470,10 @@ module.exports = [
       assert.near(cell('Time to reach RV'), Vstd * 13 / 14.7 / q, 0.006);         // 0.61 s
       // defaults follow the 10 %-below-MAWP rule: no Hi-Pilot or RV caution
       assert.ok(!/Caution/.test(app.el('wts_esdhi_results').textContent), 'no caution at the defaults');
-      assert.near(cell('Gas released'), q * 5, 1);
+      // 4.6.2: q·t_resp is the gas entering the section; only q·(t_resp − t_fill) vents through the RV
+      // (the whole q·t_resp = 2,273 scf was reported as vented, on a PASS too).
+      assert.near(cell('Gas entering section'), q * 5, 1);
+      assert.near(cell('Gas released'), q * (5 - Vstd * 13 / 14.7 / q), 1);              // 1,995 scf
       assert.includes(app.el('wts_esdhi_results').textContent, 'FAIL');
       set(app, { wts_esdhi_q: 1 });
       app.click('wts_esdhi_calc');
@@ -522,7 +535,7 @@ module.exports = [
 
   // ── Hydrate (prism-build/25) ───────────────────────────────────────────
   {
-    name: 'G4 hydrate: Towler–Mokhatab T_hyd (SG 0.6 @ 1000 psia ≈ 61 °F, rises with SG); Hammerschmidt MeOH rate',
+    name: 'G4 hydrate: Towler–Mokhatab T_hyd (SG 0.6 @ 1000 psia ≈ 61 °F, rises with SG); MeOH rate (larger of Hammerschmidt / Nielsen–Bucklin + K-value vapour loss, 4.6.2)',
     wp: WP, opts: SRC,
     run(app, assert) {
       const Th = app.win.WTS_hydrate_temp;
@@ -535,9 +548,13 @@ module.exports = [
       app.click('wts_hydrate_run');
       const TH = towler(885 + 14.696, 0.65);
       const dT = TH - (41 - 5);
-      const W = dT * 32 * 100 / (2335 + dT * 32);
+      // 4.6.2: design wt % = the larger of Hammerschmidt and Nielsen–Bucklin (the Chemical
+      // Injection rule) and the methanol lost to the gas = K-value loss × 25 MMscf/d (was a flat
+      // +30 % on Hammerschmidt: 24.7 wt %, 13,990 cc/min at this node).
+      const W = Math.max(dT * 32 * 100 / (2335 + dT * 32), nbW(dT, 32.04));
       const mi = 400 * 350 / 24 * W / (100 - W);
-      const cc = mi / 6.6 * 3785.41 / 60 * 1.30;
+      const vap = meohLossLbMMscf(885 + 14.696, 41, W) * 25 / 24;
+      const cc = (mi + vap) / 6.6 * 3785.41 / 60;
       const r = trow(app, 'wts_hydrate_summary', 'WH Choke → Heater Inlet');
       assert.near(num(r[1]), TH, 0.06);
       assert.near(num(r[3]), dT, 0.06);
