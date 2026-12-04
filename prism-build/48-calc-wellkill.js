@@ -578,7 +578,7 @@
                                  : [x.name, _fixed(x.ppg, 2), _fixed(x.sg, 2), _fmt(x.kgm3, 0), x.reaches ? 'yes' : 'no', x.note];
             })) +
             bv +
-            _note('Guidance only. Maximum densities are typical values at about 70 °F. Crystallisation temperature rises steeply ' +
+            _note('Guidance only. Maximum densities are typical values at about ' + (_metric() ? '21 °C' : '70 °F') + '. Crystallisation temperature rises steeply ' +
                 'near the maximum density, and pressure raises it further. Brine density falls as temperature rises. Confirm ' +
                 'density at well temperature, crystallisation temperature and compatibility with the fluid supplier.') +
             '</div>';

@@ -42,7 +42,7 @@
     function _gas(M) { var t = M && M.fluid && M.fluid.type; return t === 'gas' || t === 'condensate' || t === 'gasinj'; }
 
     var TABS = [['env', 'Operating envelope'], ['fcst', 'Depletion forecast'], ['torn', 'Tornado'], ['mat', 'Matrix (3–4 variables)'], ['cases', 'Cases']];
-    var SENS_CAT = { pr: 'pressureA', thp: 'pressureG', psep: 'pressureG', tubingId: 'lengthSmall', gor: 'gor', glr: 'gor', J: 'productivityIndex' };
+    var SENS_CAT = { pr: 'pressureA', thp: 'pressureG', psep: 'pressureG', tubingId: 'lengthSmall', gor: 'gor', glr: 'gor', J: 'productivityIndex', wgr: 'cgr', cgr: 'cgr', kh: 'permThickness' };
     var VD_WORD = { ok: 'suitable', warn: 'marginal', fail: 'unsuitable', na: 'not applicable' };
     var STUDY_ARIA = { env: 'Operating envelope: wellhead deliverability against rate with every limit; drag the point along the curve, or focus the plot and use [ then the arrows',
         fcst: 'Depletion forecast: rate, average pressure or cumulative against time; drag the time line, or focus the plot and use [ then the arrows', torn: 'Tornado study plot',

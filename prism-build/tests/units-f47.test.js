@@ -297,4 +297,79 @@ module.exports = [
       sys(app, 'imperial');
     },
   },
+  {
+    name: 'UA10 metric sweep gate: no route shows a new imperial unit token or NaN / undefined in Metric (units-13)',
+    wp: WP,
+    run(app, assert) {
+      // Allowed imperial tokens per route in Metric (maximum counts, measured at 4.7) with the reason. A new token or a
+      // higher count fails: route it through the units layer or add it here with a reason.
+      const ALLOW = {
+    "chokeflow": { c: {"MSCFD":1}, why: "formula caption Q(MSCFD) = … (field-unit correlation)" },
+    "turbmeter": { c: {"psig":1,"psi":3,"psia":5}, why: "API MPMS 5.3 basis note (field-unit formula)" },
+    "proving": { c: {"°F":7,"psi":3}, why: "imperial companions of metric values (dual)" },
+    "sepqc": { c: {"STB":1,"bbl":1}, why: "GOR-per-STB definition note" },
+    "wts": { c: {"psig":1,"lb":1,"bbl":1,"psi":1,"°F":1}, why: "deliberately field-unit inputs (D28: Surge Tank Pressure 0–30 psig, sand rate lb/1000 bbl, desander rating class) and the T (°F) companion column" },
+    "casing": { c: {"lb":41,"ft":43,"bbl":3}, why: "tubular designations (OD — lb/ft) and the capacity formula" },
+    "flowline": { c: {"psig":1,"STB":1}, why: "PSV set point companion and FVF (rb/STB) companion" },
+    "lineheat": { c: {"°F":1,"psi":1}, why: "the \"7 °F per 100 psi\" rule name" },
+    "pipesz": { c: {"lb":1,"ft³":1}, why: "API RP 14E formula note (ρ in lb/ft³)" },
+    "prism": { c: {"psia":9,"STB":11,"Mscf":5,"ft":4,"psi":15,"psig":1,"bbl":4,"MMscf":1,"scf":1,"°F":1,"SCF":2}, why: "PRiSM is field-unit only (#prism_units_note) and its import unit selects" },
+    "oilgas": { c: {"STB":1,"Mscf":1,"psia":1,"inH2O":2,"psi":1}, why: "Send-to-PRiSM rate fields (PRiSM field units) and the AGA inH2O basis note" },
+    "solgor": { c: {"psig":2,"psia":1,"°F":1}, why: "correlation note (Ps psia, Ts °F, 100 psig separator)" },
+    "wellperf": { c: {"psi":2,"STB":15,"ft²":1,"psig":1,"psia":3,"Mscf":11,"ft":1}, why: "lift-curve / PVT table export in field units by design, Fetkovich / LIT coefficients in field units, earth diffusivity (no category), survey pressure basis select" },
+    "oilipr": { c: {"STB":1,"psig":1}, why: "paste help with example unit headers" },
+    "gasdeliv": { c: {"MMSCFD":1,"psig":1,"MSCFD":3,"psia":4}, why: "paste help with example unit headers, the field-unit C coefficient (MSCFD/psia²ⁿ)" },
+    "gaslift": { c: {"lb":13,"ft":13,"°F":1,"psi":1}, why: "tubing designations (lb/ft) and the Winkler note" },
+    "welldyn": { c: {"STB":1}, why: "FVF B (rb/STB) — the same number in both systems" },
+    "buildup": { c: {"psia":2,"psig":1,"Mscf":2,"MMscf":1,"STB":1,"ft":1,"psi":1}, why: "engines-in-field-units note and its import unit selects" },
+    "modbus": { c: {"psig":9,"MMSCFD":4,"STB":2,"bbl":2,"°F":6,"BPD":1,"psia":1}, why: "device register units (the tag units) and the simulated device values in its own units" },
+    "cheminj": { c: {"°F":4,"psi":6,"MMscf":12,"lb":8}, why: "dose unit choices (per MMscf, per lb H2S) and the \"7 °F per 100 psi\" rule name" },
+    "h2sroe": { c: {"scf":7,"ft":4,"lb":8,"psia":4,"°F":4}, why: "imperial companions of metric results and the regulatory basis (14.65 psia and 60 °F)" },
+    "wellkill": { c: {"lb":162,"ft":162}, why: "tubular designations (OD — lb/ft)" },
+    "complfluids": { c: {"ft³":1}, why: "slurry yield companion (ft³/sack)" },
+    "sephand": { c: {"ft/s":4}, why: "Souders-Brown K guideline table, ft/s (m/s)" },
+    "flare": { c: {"MMSCFD":1,"BTU":1,"SCF":1}, why: "flare inputs are native field units with SI companions" },
+    "flareghg": { c: {"scf":1}, why: "basis note \"Standard volumes (scf, 10³ Sm³)\"" },
+    "dispersion": { c: {"ft":1}, why: "companion (330 ft) of 100 m" },
+    "prv": { c: {"in²":1}, why: "API 526 orifice table (in² and mm² columns)" },
+    "gascalc": { c: {"MSCF":1,"MMSCFD":1,"psia":1,"psi":1,"ft":1}, why: "field-unit formula captions (Q(MMSCFD) ≈ …, psi/ft)" },
+    "gaspvt": { c: {"psia":3,"°F":3,"ft/s":1}, why: "standard conditions note and the NIST reference value" },
+    "chem": { c: {"BPD":1}, why: "formula caption (BPD × ppm)" },
+    "units": { c: {"SCF":2,"MSCF":3,"MMSCF":3,"scf":1,"°F":1,"psia":1}, why: "Unit Conversions page (every unit by design)" },
+    "analogsig": { c: {"BPD":1}, why: "example text (PSI, °C, BPD)" },
+      };
+      const RE = /(?:^|[^A-Za-z0-9_])(psig|psia|psi|°F|ft\/s|ft³|ft²|ft|bbls?|BPD|STB|MMSCFD|MSCFD|MMSCF|MMscf|Mscf|MSCF|scf|SCF|gpm|lbm|lb|inH2O|mph|in²|Btu|BTU)(?![A-Za-z0-9_])/g;
+      const textOf = (root) => {
+        const parts = [];
+        (function walk(n) {
+          if (!n) return;
+          if (n.nodeType === 3) { parts.push(n.textContent); return; }
+          const tn = String(n.tagName || '').toUpperCase();
+          if (tn === 'STYLE' || tn === 'SCRIPT') return;
+          (n.childNodes || []).forEach(walk);
+        })(root);
+        return parts.join(' ').replace(/\s+/g, ' ');
+      };
+      sys(app, 'metric');
+      const fails = [];
+      let nr = 0;
+      for (const rt of routes(app)) {
+        go(app, rt); nr++;
+        const t = textOf(app.el('pgBody'));
+        if (/\bNaN\b|\bundefined\b|\[object Object\]/.test(t)) fails.push(rt + ': NaN / undefined in the page text');
+        const c = {}; let m; RE.lastIndex = 0;
+        while ((m = RE.exec(t))) c[m[1]] = (c[m[1]] || 0) + 1;
+        const a = (ALLOW[rt] && ALLOW[rt].c) || {};
+        Object.keys(c).forEach((k) => {
+          if (c[k] > (a[k] || 0)) {
+            const i = t.search(new RegExp('(^|[^A-Za-z0-9_])' + k.replace(/[/^$.*+?()[\]{}|\\]/g, '\\$&') + '(?![A-Za-z0-9_])'));
+            fails.push(rt + ': ' + k + ' ×' + c[k] + ' (allowed ' + (a[k] || 0) + ') …' + t.slice(Math.max(0, i - 60), i + 20));
+          }
+        });
+      }
+      sys(app, 'imperial');
+      assert.ok(nr >= 60, 'routes swept: ' + nr);
+      assert.deepEqual(fails, [], 'imperial unit text in Metric');
+    },
+  },
 ];
