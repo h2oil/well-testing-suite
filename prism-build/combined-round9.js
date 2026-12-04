@@ -8374,7 +8374,7 @@ noRefs: 'The definitions on the page. For a formal meter factor, use [[proving]]
 related: ['proving', 'turbmeter'],
 shots: [Sv('MCF and Shrinkage page', ['#ms_ti~1', '#ms_ss~2', BTN + '~3'])]
 }),
-turbmeter: Gd('turbmeter', 'e225fe09', {
+turbmeter: Gd('turbmeter', '5c5b6037', {
 purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
 when: ['Choosing a liquid meter.', 'Low rates read badly.'],
@@ -9169,7 +9169,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: '90f1c775', units: 'dual',
+  route: 'buildup', reviewed: V, reviewedSrc: 'cba7655c', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -10237,7 +10237,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.1', reviewedSrc: '250e70ee', units: 'dual',
+  route: 'wts', reviewed: 'v4.1', reviewedSrc: 'bc0bf6dd', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -10316,7 +10316,7 @@ wts: {
         { mark: '⚠', match: 'EXCEEDS', text: 'Over the limit: larger line, lower rate or higher pressure.' }, { mark: '⚠', match: 'consider upsizing', text: 'A line is above 80 % of its limit.' },
         { mark: '⚠', match: 'flow-limited', text: 'Larger bean or lower rate.' }, { mark: '⚠', match: 'no flow possible', text: 'Separator at or above the choke inlet pressure.' },
         { mark: '⚠', match: 'limited to 30', text: 'The surge tank is atmospheric-rated.' }, { mark: '⚠', match: 'cannot dump', text: 'Surge Tank Pressure must be 10 below Operating Pressure.' },
-        { mark: '⚠', match: 'Flare line', text: 'The flare line loss exceeds the separator pressure.' }, { mark: '⚠', match: 'CK-102 limits the rate', text: 'Open CK-102 or cut the rate.' },
+        { mark: '⚠', match: 'Flare line', text: 'Loss, tip Mach or back pressure above the set point.' }, { mark: '⚠', match: 'CK-102 limits the rate', text: 'Open CK-102 or cut the rate.' },
         { mark: '⚠', match: 'subcritical with CK-102', text: 'Open CK-102.' }, { mark: '⚠', match: 'if CK-102 is closed or plugged', text: 'SITHP above the rating between the chokes.' },
         { mark: '⚠', match: 'makes CK-101 subcritical', text: 'A real rate would follow it.' },
         { mark: '⚠', match: 'design pressure of the bypass path', text: 'Above the bypass-path rating.' },
