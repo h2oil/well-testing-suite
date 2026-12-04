@@ -12,7 +12,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.7', reviewedSrc: 'd542b4fb', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: 'f9907a8b', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -57,7 +57,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.7', reviewedSrc: '8478026b', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'e4efc10a', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -141,7 +141,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.7', reviewedSrc: '509b3d24', units: 'field',
+route: 'historian', reviewed: 'v4.8', reviewedSrc: '270a591b', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -159,9 +159,9 @@ steps: [
 { t: 'Under **Export and restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
 'To restore, choose the file and **Restore mode**, then **Restore**.',
 'Under **Storage and retention**, set the limits and select **Apply retention**. A new **Storage engine** applies only after **Switch engine (moves the data)**.',
-'Select **Request persistent storage**: else a browser may clear the data when short of space.'],
+'Select **Request persistent storage**, or a browser may clear the data when low on space.'],
 inputs: [
-I('Values', 'Auto', 'Raw, or average, minimum, maximum or last per bucket.'),
+I('Values', 'Auto', 'Raw, or time-weighted or sample mean, min, max or last.'),
 I('Export format', 'CSV, one row per sample', 'Or a column per tag, .xlsx, or a .sqlite / .json backup.'),
 I('Restore mode', 'Merge into the current data', 'Replace deletes all current data first.'),
 I('Keep data for', '30 days', '0 = for ever.'),
@@ -191,7 +191,7 @@ V('✗', 0, 'Other ✗ lines (as under the trend): a store error. Reload; export
 example: { title: 'Demo history', setup: ['On an empty historian, select **Add 24 h of demo history**.'],
 result: ['Four DEMO tags, a sample every 10 s for 24 h; about 1 in 97 stale, 1 in 331 bad.'],
 check: { kind: 'manual', reason: 'Asynchronous storage; the set follows from the page generator.' } },
-tips: ['Bucket values use the good samples; averages are not time-weighted.'],
+tips: ['Buckets use the good samples; time-weighted holds each until the next.'],
 pitfalls: ['**Purge** and **Delete all historian data** cannot be undone: export a backup first.'],
 refs: [{ std: 'Steinarsson (2013)', note: 'trend downsampling' }],
 related: ['modbus', 'wellos', 'prism'],
