@@ -36,7 +36,7 @@ product or partner is named here; features are described generically. Their clai
 | Blowout & kill | `wellkill` bullhead, nodal IPR / VLP solve, AOF (Gas Deliverability) | no worst-case discharge, no dynamic kill |
 | Time & cost | — | all |
 | Data platform | accounts + cloud save / history, multi-well `WTS_wells`, project files, audit (Build-up), 5.0 L6 store / L7 audit | no well hierarchy (field / pad), no per-event audit, no public calc API |
-| Reporting | universal PDF / PNG, Quick Report, per-page snapshots, 5.0 L7 Reports 2.0 (Word, audit), 5.0 L5 method register | no spreadsheet workbook with native charts, no report templates, no run snapshot with hashes |
+| Reporting | universal PDF / PNG, Quick Report, per-page snapshots, 5.0 L7 Reports 2.0 (.docx, audit), 5.0 L5 method register | no spreadsheet workbook with native charts, no report templates, no run snapshot with hashes |
 | AI assistant | rule-based PRiSM interpretation and Build-up review, AI export (Build-up) | no assistant |
 
 The overlap with well testing is strongest in **reporting**, **test-string and well-integrity loads**, **annulus pressure during a
@@ -52,7 +52,7 @@ Round-9 plug-in file; no new runtime dependency; field units inside, `WTS_units`
 - **R1 Workbook export** (`49-calc-xlsx.js`, `WTS_xlsx`): own minimal XLSX writer (SpreadsheetML + DrawingML line / scatter charts) on the
   stored-ZIP writer already in 65 (move it to a shared helper). One sheet per report block, native editable charts whose series point at
   the sheet cells, number formats per unit, repeated print headers, landscape for wide tables. Every page gets it through
-  `collectPageReport` → "Export ▾ Excel workbook" (no per-page code). SheetJS stays for import only.
+  `collectPageReport` → "Export ▾ .xlsx workbook" (no per-page code). The lazy spreadsheet library stays for import only.
 - **R2 Report templates**: a JSON schema (sections, blocks picked by card / rbox title, charts, cover, sign-off) per page and for the
   Quick Report; built-in templates (Daily test report, End-of-test report, Integrity check); user templates as device prefs and in project
   files.
