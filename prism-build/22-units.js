@@ -691,7 +691,7 @@
                 vs_s:  'pressure',
                 vs_e:  'dimensionless',
                 vs_ca: 'lengthSmall',
-                vh_p:  'pressure',
+                vh_p:  'pressureG',
                 vh_d:  'lengthSmall',
                 vh_s:  'pressure',
                 vh_e:  'dimensionless',
