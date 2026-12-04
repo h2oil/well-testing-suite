@@ -243,7 +243,7 @@ module.exports = [
     wp: 'A11Y',
     async run(app, assert, ctx) {
       app.hook.nav('aga3'); app.flush(200);
-      const inp = app.findAll('#pgBody input[type="number"]')[0];
+      let inp = app.findAll('#pgBody input[type="number"]')[0];
       assert.ok(inp, 'a number input');
       app.input(inp, '12,5');
       assert.equal(inp.value, '12,5', 'setting off: value untouched');
@@ -251,6 +251,8 @@ module.exports = [
       app.click('wts_dec_comma');
       assert.equal(app.el('wts_dec_comma').getAttribute('aria-pressed'), 'true');
       assert.equal(app.storage.getItem('wtspref_decimal_comma'), '1');
+      // 4.7: the toggle re-formats the page (AGA-3 is rendered again), so take the field again
+      inp = app.findAll('#pgBody input[type="number"]')[0];
       app.input(inp, '12,5');
       assert.equal(inp.value, '12.5', '12 + 5/10');
       app.input(inp, '-0,75');

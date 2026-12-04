@@ -184,7 +184,7 @@
         if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) return NaN;
         return parseFloat(t);
     }
-    function _parseList(sraw) { return _listTokens(sraw).map(_listNum).filter(_fin); }
+    function _parseList(sraw) { return _listTokens(sraw).map(function (t) { return _listNum(t); }).filter(_fin); }
     function _fmtListNum(v) { var t = String(+(+v).toPrecision(6)); return _decComma() ? t.replace('.', ',') : t; }
     // on a unit-system change the rate list box is rewritten in the new display units (it is not a tagged input)
     function _qlistUnits() {
