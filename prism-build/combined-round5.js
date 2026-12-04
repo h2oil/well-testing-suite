@@ -344,6 +344,10 @@
         result.zAtHiPilot                   = zm.z(HP + P_ATM);
         result.zAtRD                        = zm.z(RD + P_ATM);
         result.timeToReachRV_ideal_s        = tFillIdeal;
+        if (zm.model === 'real' && pass && !(tFillIdeal > tResp)) {
+            result.notes.push('⚠ The pass rests on real-gas Z: with ideal gas (Z = 1, conservative) the RV is reached in '
+                + tFillIdeal.toFixed(2) + ' s, within the ' + tResp.toFixed(1) + ' s ESD response. Keep a margin or lower the Hi-Pilot.');
+        }
 
         // Build rationale narrative.
         var rationale = '';
@@ -876,8 +880,6 @@
             + _uInt(r.inventoryAtRD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Time to reach RV</td><td>'
             + _fmt(r.timeToReachRV_s, 2) + ' s</td></tr>'
-            + (r.gasModel === 'real' ? '<tr><td>Z at Hi-Pilot / RV (DAK)</td><td>' + _fmt(r.zAtHiPilot, 3) + ' / ' + _fmt(r.zAtRD, 3) + '</td></tr>'
-                + '<tr><td>Time to reach RV, ideal gas (Z = 1)</td><td>' + _fmt(r.timeToReachRV_ideal_s, 2) + ' s</td></tr>' : '')
             + '<tr><td>Gas entering section during ESD</td><td>'
             + _uInt(r.gasEnteringDuringESD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Gas released to atmos. through the RV</td><td>'
@@ -900,6 +902,9 @@
             + '<table class="dtable">'
             + '<thead><tr><th colspan="2">Computed Results</th></tr></thead>'
             + '<tbody>' + resultsRows + '</tbody></table>'
+            + (r.gasModel === 'real' ? '<table class="dtable" style="margin-top:10px"><thead><tr><th colspan="2">Real gas (Z by DAK)</th></tr></thead><tbody>'
+                + '<tr><td>Z at Hi-Pilot / RV</td><td>' + _fmt(r.zAtHiPilot, 3) + ' / ' + _fmt(r.zAtRD, 3) + '</td></tr>'
+                + '<tr><td>Time to reach RV, ideal gas (Z = 1)</td><td>' + _fmt(r.timeToReachRV_ideal_s, 2) + ' s</td></tr></tbody></table>' : '')
             + '<div style="margin-top:12px;padding:10px 12px;'
             + 'background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);'
             + 'border-radius:6px;font-size:12px;color:var(--text)">'
@@ -2173,6 +2178,8 @@
                 msg = 'NO INHIBITOR REQUIRED';
             } else if (risk === 'red') {
                 msg = 'MORE INHIBITOR HAS TO BE ADDED TO PREVENT HYDRATE FORMATION';
+            } else if (inj.noRate) {
+                msg = 'NO RATE: the required strength is beyond the method range or the lean strength';
             } else {
                 msg = 'Inject ' + inj.total_cc_min.toFixed(1) + ' cc/min at this node';
             }
@@ -2200,6 +2207,7 @@
                 water_free_lb_hr:       inj.water_free_lb_hr != null ? inj.water_free_lb_hr : qw * 350 / 24,
                 water_cond_lb_hr:       inj.water_cond_lb_hr || 0,
                 lean_pct:               inj.lean_pct != null ? inj.lean_pct : 100,
+                no_rate:                !!inj.noRate,
                 warnings:               nw,
                 message:                msg
             });
@@ -2670,7 +2678,7 @@
                     +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)       + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.depression_required_F, 'tempDelta'), 1) + '</td>'
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
-                    +   '<td>' + _fmt(rn2.injection_rate_cc_min, 1) + '</td>'
+                    +   '<td>' + (rn2.no_rate ? 'no rate' : _fmt(rn2.injection_rate_cc_min, 1)) + '</td>'
                     +   '<td>' + _fmt(local, 1)                     + '</td>'
                     +   '<td style="color:' + _riskColor(rn2.hydrate_risk) + ';font-weight:600">' + rn2.hydrate_risk.toUpperCase() + '</td>'
                     + '</tr>';
@@ -3491,12 +3499,15 @@
         + '      <td style="padding:4px 6px;text-align:right">' + roTPut + '</td></tr>'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO Adequacy</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + roOk + '</td></tr>'
+
+        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Standard-volume basis</td>'
+        + '      <td style="padding:4px 6px;text-align:right">' + (_metric() ? '15.6 °C / 101.35 kPa' : '60 °F / 14.7 psia') + ' (Cv and orifice equations)</td></tr>'
+        + '</table>'
+        + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:6px">'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Critical pressure behind the RO (choked, Cd ' + r.ro_cd.toFixed(2) + ')</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + _u(r.p_downstream_ro_psig, 'pressureG', 0, 'psig') + '</td></tr>'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO at the tank rating</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_choked_at_tank_rating ? 'choked' : 'sub-critical (passes less: the choked sizing is conservative)') + '</td></tr>'
-        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Standard-volume basis</td>'
-        + '      <td style="padding:4px 6px;text-align:right">' + (_metric() ? '15.6 °C / 101.35 kPa' : '60 °F / 14.7 psia') + ' (Cv and orifice equations)</td></tr>'
         + '</table>'
         + '<div style="margin-top:8px;padding:8px;border-radius:4px;font-size:11px;'
         +   'background:rgba(88,166,255,0.06);border:1px solid rgba(88,166,255,0.18);color:var(--text2,#c9d1d9)">'

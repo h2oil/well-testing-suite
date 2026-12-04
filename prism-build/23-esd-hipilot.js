@@ -331,6 +331,10 @@
         result.zAtHiPilot                   = zm.z(HP + P_ATM);
         result.zAtRD                        = zm.z(RD + P_ATM);
         result.timeToReachRV_ideal_s        = tFillIdeal;
+        if (zm.model === 'real' && pass && !(tFillIdeal > tResp)) {
+            result.notes.push('⚠ The pass rests on real-gas Z: with ideal gas (Z = 1, conservative) the RV is reached in '
+                + tFillIdeal.toFixed(2) + ' s, within the ' + tResp.toFixed(1) + ' s ESD response. Keep a margin or lower the Hi-Pilot.');
+        }
 
         // Build rationale narrative.
         var rationale = '';
@@ -863,8 +867,6 @@
             + _uInt(r.inventoryAtRD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Time to reach RV</td><td>'
             + _fmt(r.timeToReachRV_s, 2) + ' s</td></tr>'
-            + (r.gasModel === 'real' ? '<tr><td>Z at Hi-Pilot / RV (DAK)</td><td>' + _fmt(r.zAtHiPilot, 3) + ' / ' + _fmt(r.zAtRD, 3) + '</td></tr>'
-                + '<tr><td>Time to reach RV, ideal gas (Z = 1)</td><td>' + _fmt(r.timeToReachRV_ideal_s, 2) + ' s</td></tr>' : '')
             + '<tr><td>Gas entering section during ESD</td><td>'
             + _uInt(r.gasEnteringDuringESD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Gas released to atmos. through the RV</td><td>'
@@ -887,6 +889,9 @@
             + '<table class="dtable">'
             + '<thead><tr><th colspan="2">Computed Results</th></tr></thead>'
             + '<tbody>' + resultsRows + '</tbody></table>'
+            + (r.gasModel === 'real' ? '<table class="dtable" style="margin-top:10px"><thead><tr><th colspan="2">Real gas (Z by DAK)</th></tr></thead><tbody>'
+                + '<tr><td>Z at Hi-Pilot / RV</td><td>' + _fmt(r.zAtHiPilot, 3) + ' / ' + _fmt(r.zAtRD, 3) + '</td></tr>'
+                + '<tr><td>Time to reach RV, ideal gas (Z = 1)</td><td>' + _fmt(r.timeToReachRV_ideal_s, 2) + ' s</td></tr></tbody></table>' : '')
             + '<div style="margin-top:12px;padding:10px 12px;'
             + 'background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);'
             + 'border-radius:6px;font-size:12px;color:var(--text)">'

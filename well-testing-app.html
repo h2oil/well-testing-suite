@@ -10011,9 +10011,11 @@ function renderSepRate(body){
       <div class="btn-row"><button class="btn btn-primary" onclick="calcSepRate()">Calculate</button></div>
       <div id="sr_res"></div>
     </div><div>
-      <div class="card"><div class="card-title">Souders-Brown K Factors</div>
-        <table class="dtable" id="sr_ktbl">${_shKTable()}</table>
-        <p style="font-size:10px;color:var(--text3);margin-top:4px">Knock-out values; a mesh pad &times;1.5. One table with Separator Handling.</p>
+      <div class="card"><div class="card-title">Souders-Brown K Factors (no mesh pad; pad &times;1.5)</div>
+        <table class="dtable"><tr><th>Foaming</th><th>K (vertical)</th><th>K (horizontal)</th></tr>
+        <tr><td>Low</td><td>0.18</td><td>0.30</td></tr>
+        <tr><td>Medium</td><td>0.13</td><td>0.20</td></tr>
+        <tr><td>High</td><td>0.08</td><td>0.13</td></tr></table>
       </div>
     </div></div>`;
     loadInputs('seprate',['sr_orient','sr_id','sr_len','sr_nll','sr_mist','sr_p','sr_t','sr_qo','sr_qg','sr_api','sr_gsg','sr_z','sr_bsw','sr_foam']);
@@ -10036,7 +10038,6 @@ function _sepProvRows(e){
 window.calcSepRate=function(){
     const ids=['sr_orient','sr_id','sr_len','sr_nll','sr_mist','sr_p','sr_t','sr_qo','sr_qg','sr_api','sr_gsg','sr_z','sr_bsw','sr_foam'];
     saveInputs('seprate',ids);
-    { const kt=$('sr_ktbl'); if(kt) kt.innerHTML=_shKTable(); }
     const orient=$('sr_orient').value,ID=parseFloat($('sr_id').value),Len=parseFloat($('sr_len').value);
     const NLL=parseFloat($('sr_nll').value)/100,Pg=parseFloat($('sr_p').value),TF=parseFloat($('sr_t').value);
     const Qo=parseFloat($('sr_qo').value),Qg=parseFloat($('sr_qg').value),API=parseFloat($('sr_api').value);
@@ -10161,9 +10162,9 @@ function renderSepHandling(body){
         <table class="dtable" id="sh_ktbl">${_shKTable()}</table>
         <p style="font-size:10px;color:var(--text3);margin-top:4px">Base values (knock-out only). Mist eliminator (mesh pad) boosts K by ×1.5 — low foaming gives 0.27 ft/s vertical and 0.45 ft/s horizontal, inside the GPSA Engineering Data Book Sec. 7 mesh-pad ranges (vertical 0.18–0.35, horizontal 0.40–0.50 ft/s).</p>
         <table class="dtable" style="margin-top:8px"><tr><th>Retention target (min)</th><th>Oil</th><th>Water</th></tr>
-        <tr><td>Low emulsion</td><td>3</td><td>5</td></tr>
-        <tr><td>Medium emulsion</td><td>5</td><td>10</td></tr>
-        <tr><td>High emulsion</td><td>10</td><td>20</td></tr></table>
+        <tr><td>Low foam / emulsion</td><td>3</td><td>5</td></tr>
+        <tr><td>Medium (worse of)</td><td>5</td><td>10</td></tr>
+        <tr><td>High (worse of)</td><td>10</td><td>20</td></tr></table>
         <p style="font-size:11px;color:var(--text3);margin-top:8px">
           Vmax = K&middot;&radic;((&rho;<sub>L</sub>&minus;&rho;<sub>G</sub>)/&rho;<sub>G</sub>); Z by Dranchuk&ndash;Abou-Kassem
           (Sutton pseudo-criticals from gas SG); &rho;<sub>w</sub> = 999.5 kg/m&sup3;. One engine with Separator Rating:
@@ -10488,8 +10489,8 @@ window.calcSepHandling=function(){
            into the PDF/PNG report as verdict and note callouts. -->
       ${reasons.map(x=>`<div style="margin:4px 0;color:var(--red);font-size:13px">✗ ${x}</div>`).join('')}
       ${warnings.map(x=>`<div style="margin:4px 0;color:var(--yellow);font-size:13px">⚠ ${x}</div>`).join('')}
-      ${hints.map(x=>`<div style="margin:4px 0;color:var(--blue);font-size:13px"><strong>Recommendation</strong> ${x}</div>`).join('')}
     </div>
+    ${hints.length?`<div class="rbox" style="margin-top:10px"><div class="rbox-title">Recommendations</div>${hints.map(x=>`<div style="margin:4px 0;color:var(--blue);font-size:13px"><strong>Recommendation</strong> ${x}</div>`).join('')}</div>`:''}
     <div class="rbox" style="margin-top:10px">
       <div class="rbox-title">Vessel Capacity</div>
       <div class="rrow"><span class="rl">Z-factor (${inp.zMode==='auto'?'Sutton + DAK':'manual'})</span><span class="rv">${fmt(r.Z_used,3)}</span></div>
@@ -54572,6 +54573,10 @@ _registerPanel(6, {
         result.zAtHiPilot                   = zm.z(HP + P_ATM);
         result.zAtRD                        = zm.z(RD + P_ATM);
         result.timeToReachRV_ideal_s        = tFillIdeal;
+        if (zm.model === 'real' && pass && !(tFillIdeal > tResp)) {
+            result.notes.push('⚠ The pass rests on real-gas Z: with ideal gas (Z = 1, conservative) the RV is reached in '
+                + tFillIdeal.toFixed(2) + ' s, within the ' + tResp.toFixed(1) + ' s ESD response. Keep a margin or lower the Hi-Pilot.');
+        }
 
         // Build rationale narrative.
         var rationale = '';
@@ -55104,8 +55109,6 @@ _registerPanel(6, {
             + _uInt(r.inventoryAtRD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Time to reach RV</td><td>'
             + _fmt(r.timeToReachRV_s, 2) + ' s</td></tr>'
-            + (r.gasModel === 'real' ? '<tr><td>Z at Hi-Pilot / RV (DAK)</td><td>' + _fmt(r.zAtHiPilot, 3) + ' / ' + _fmt(r.zAtRD, 3) + '</td></tr>'
-                + '<tr><td>Time to reach RV, ideal gas (Z = 1)</td><td>' + _fmt(r.timeToReachRV_ideal_s, 2) + ' s</td></tr>' : '')
             + '<tr><td>Gas entering section during ESD</td><td>'
             + _uInt(r.gasEnteringDuringESD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Gas released to atmos. through the RV</td><td>'
@@ -55128,6 +55131,9 @@ _registerPanel(6, {
             + '<table class="dtable">'
             + '<thead><tr><th colspan="2">Computed Results</th></tr></thead>'
             + '<tbody>' + resultsRows + '</tbody></table>'
+            + (r.gasModel === 'real' ? '<table class="dtable" style="margin-top:10px"><thead><tr><th colspan="2">Real gas (Z by DAK)</th></tr></thead><tbody>'
+                + '<tr><td>Z at Hi-Pilot / RV</td><td>' + _fmt(r.zAtHiPilot, 3) + ' / ' + _fmt(r.zAtRD, 3) + '</td></tr>'
+                + '<tr><td>Time to reach RV, ideal gas (Z = 1)</td><td>' + _fmt(r.timeToReachRV_ideal_s, 2) + ' s</td></tr></tbody></table>' : '')
             + '<div style="margin-top:12px;padding:10px 12px;'
             + 'background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);'
             + 'border-radius:6px;font-size:12px;color:var(--text)">'
@@ -56401,6 +56407,8 @@ _registerPanel(6, {
                 msg = 'NO INHIBITOR REQUIRED';
             } else if (risk === 'red') {
                 msg = 'MORE INHIBITOR HAS TO BE ADDED TO PREVENT HYDRATE FORMATION';
+            } else if (inj.noRate) {
+                msg = 'NO RATE: the required strength is beyond the method range or the lean strength';
             } else {
                 msg = 'Inject ' + inj.total_cc_min.toFixed(1) + ' cc/min at this node';
             }
@@ -56428,6 +56436,7 @@ _registerPanel(6, {
                 water_free_lb_hr:       inj.water_free_lb_hr != null ? inj.water_free_lb_hr : qw * 350 / 24,
                 water_cond_lb_hr:       inj.water_cond_lb_hr || 0,
                 lean_pct:               inj.lean_pct != null ? inj.lean_pct : 100,
+                no_rate:                !!inj.noRate,
                 warnings:               nw,
                 message:                msg
             });
@@ -56898,7 +56907,7 @@ _registerPanel(6, {
                     +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)       + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.depression_required_F, 'tempDelta'), 1) + '</td>'
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
-                    +   '<td>' + _fmt(rn2.injection_rate_cc_min, 1) + '</td>'
+                    +   '<td>' + (rn2.no_rate ? 'no rate' : _fmt(rn2.injection_rate_cc_min, 1)) + '</td>'
                     +   '<td>' + _fmt(local, 1)                     + '</td>'
                     +   '<td style="color:' + _riskColor(rn2.hydrate_risk) + ';font-weight:600">' + rn2.hydrate_risk.toUpperCase() + '</td>'
                     + '</tr>';
@@ -57719,12 +57728,15 @@ _registerPanel(6, {
         + '      <td style="padding:4px 6px;text-align:right">' + roTPut + '</td></tr>'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO Adequacy</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + roOk + '</td></tr>'
+
+        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Standard-volume basis</td>'
+        + '      <td style="padding:4px 6px;text-align:right">' + (_metric() ? '15.6 °C / 101.35 kPa' : '60 °F / 14.7 psia') + ' (Cv and orifice equations)</td></tr>'
+        + '</table>'
+        + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:6px">'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Critical pressure behind the RO (choked, Cd ' + r.ro_cd.toFixed(2) + ')</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + _u(r.p_downstream_ro_psig, 'pressureG', 0, 'psig') + '</td></tr>'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO at the tank rating</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_choked_at_tank_rating ? 'choked' : 'sub-critical (passes less: the choked sizing is conservative)') + '</td></tr>'
-        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Standard-volume basis</td>'
-        + '      <td style="padding:4px 6px;text-align:right">' + (_metric() ? '15.6 °C / 101.35 kPa' : '60 °F / 14.7 psia') + ' (Cv and orifice equations)</td></tr>'
         + '</table>'
         + '<div style="margin-top:8px;padding:8px;border-radius:4px;font-size:11px;'
         +   'background:rgba(88,166,255,0.06);border:1px solid rgba(88,166,255,0.18);color:var(--text2,#c9d1d9)">'
@@ -121063,8 +121075,8 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "course": "ex1-view-d 1280 800 7aa6b66a,ex1-view-p 780 1688 229aec4d,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 735f50fe,ex11-ck2d-d 980 481 6f46341d,ex2-ck101-d 296 313 3afa5059,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 f52d00b0,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 4124da3d,ex9-ds101-d 296 349 c0f844c7",
     "dispersion": "res-d 491 488 4caee3b6,view-d 1280 800 329c3138,view-p 780 1688 fa30328b,weather-d 491 287 4664d775",
     "elec": "view-d 1280 800 e93f2161,view-p 780 1688 e2718cf7",
-    "esdhi": "res-d 449 292 3142e786,view-d 1280 800 93c00a02,view-p 780 1688 3bde589b",
-    "esdlo": "res-d 449 157 86435490,view-d 1280 800 f1ca038c,view-p 780 1688 df0b16ae",
+    "esdhi": "res-d 449 292 9aae952d,view-d 1280 800 93c00a02,view-p 780 1688 3bde589b",
+    "esdlo": "res-d 449 157 ffadc46a,view-d 1280 800 02082345,view-p 780 1688 df0b16ae",
     "flamearr": "res-d 449 455 2e387218,view-d 1280 800 e5b6f7b4,view-p 780 1688 2582e14e",
     "flare": "res-d 982 621 658333b8,view-d 1280 800 e02521a8,view-p 780 1688 ec9591b4",
     "flareghg": "res-d 491 348 4e7efb51,view-d 1280 800 d0fa0ba8,view-p 780 1688 230ff59a",
@@ -121076,19 +121088,19 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "gaspvt": "card-d 491 267 47928852,card-p 756 510 b5130c92,view-d 1280 800 adfcfd61,view-p 780 1688 b739d1f9",
     "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 6dbd598f",
     "h2sroe": "res-d 454 445 d21c980b,view-d 1280 800 3cb58b2e,view-p 780 1688 9e282456",
-    "heater": "view-d 1280 800 c215c256,view-p 780 1688 b55b4ddf",
+    "heater": "view-d 1280 800 42b3abc2,view-p 780 1688 efb1281c",
     "help": "view-d 1280 800 7847caa4,view-p 780 1688 4fe4cd44",
     "historian": "export-d 982 331 b86996b1,view-d 1280 800 6442b9ee,view-p 780 1688 38ed2737",
     "home": "view-d 1280 800 360e9101,view-p 780 1688 3e8e1358",
-    "hydrate": "sum-d 945 178 4e534143,view-d 1280 800 999e3662,view-p 780 1688 144bafc9",
+    "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 ab3b9e03,view-p 780 1688 a561dda2",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 2bd22587",
-    "liquidline": "res-d 454 229 7f858d73,view-d 1280 800 ba0c0b31,view-p 780 1688 80c5bf94",
+    "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 ba0c0b31,view-p 780 1688 80c5bf94",
     "mcfshr": "view-d 1280 800 e90bec41,view-p 780 1688 b5ae245d",
     "modbus": "devs-d 945 82 749f6aa5,sum-d 982 255 83e4c1e6,view-d 1280 800 bba2f1fc,view-p 780 1688 66e4776e",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 4f70cdef",
     "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 84c67d03",
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6c93990,view-p 780 1688 b4535154",
-    "pipelife": "res-d 940 76 96558a57,view-d 1280 800 8ed850b2,view-p 780 1688 0af05196",
+    "pipelife": "res-d 940 76 96558a57,view-d 1280 800 05efbe85,view-p 780 1688 edb071f3",
     "pipesz": "ero-d 454 429 be9a7d62,view-d 1280 800 bf0131ed,view-p 780 1688 cf57a994",
     "prism": "dfit-aca-d 622 257 40b6b215,dfit-board-d 648 635 9031b4d9,dfit-plan-d 549 290 08283526,dfit-tri-d 648 635 4c461fe5,load-d 324 528 78213a33,rail-d 341 604 10204018,tools-d 1280 800 8cd3fa16,view-d 1280 800 988d7220,view-p 780 1688 ccdf6c57",
     "privacy": "view-d 1280 800 954ea29b,view-p 780 1688 13d63a80",
@@ -121099,9 +121111,9 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "scale": "card-d 431 267 52db40a0,card-p 756 510 226ab80c,view-d 1280 800 45f67592,view-p 780 1688 8db2e33f",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 f2bbb50e",
-    "sephand": "res-d 491 217 6d084473,view-d 1280 800 7bc93501,view-p 780 1688 9a0d0c33",
+    "sephand": "res-d 491 165 c27f969a,view-d 1280 800 7bc93501,view-p 780 1688 9a0d0c33",
     "sepqc": "res-d 491 239 58385532,view-d 1280 800 d820f509,view-p 780 1688 88fa2d9c",
-    "seprate": "view-d 1280 800 0ef1d89e,view-p 780 1688 d6524cfd",
+    "seprate": "view-d 1280 800 14e7fd8d,view-p 780 1688 c1526f0e",
     "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 351b540a",
     "start": "first-d 491 395 eaced952,header-d 982 92 f3a218cf,screen-d 1280 800 be0d1689",
     "tank": "view-d 1280 800 700a3803,view-p 780 1688 5f9d6598",
@@ -121118,7 +121130,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8268908;   // total size of the image files (the offline download label)
+  M.bytes = 8261420;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

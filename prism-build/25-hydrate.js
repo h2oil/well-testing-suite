@@ -470,6 +470,8 @@
                 msg = 'NO INHIBITOR REQUIRED';
             } else if (risk === 'red') {
                 msg = 'MORE INHIBITOR HAS TO BE ADDED TO PREVENT HYDRATE FORMATION';
+            } else if (inj.noRate) {
+                msg = 'NO RATE: the required strength is beyond the method range or the lean strength';
             } else {
                 msg = 'Inject ' + inj.total_cc_min.toFixed(1) + ' cc/min at this node';
             }
@@ -497,6 +499,7 @@
                 water_free_lb_hr:       inj.water_free_lb_hr != null ? inj.water_free_lb_hr : qw * 350 / 24,
                 water_cond_lb_hr:       inj.water_cond_lb_hr || 0,
                 lean_pct:               inj.lean_pct != null ? inj.lean_pct : 100,
+                no_rate:                !!inj.noRate,
                 warnings:               nw,
                 message:                msg
             });
@@ -967,7 +970,7 @@
                     +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)       + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.depression_required_F, 'tempDelta'), 1) + '</td>'
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
-                    +   '<td>' + _fmt(rn2.injection_rate_cc_min, 1) + '</td>'
+                    +   '<td>' + (rn2.no_rate ? 'no rate' : _fmt(rn2.injection_rate_cc_min, 1)) + '</td>'
                     +   '<td>' + _fmt(local, 1)                     + '</td>'
                     +   '<td style="color:' + _riskColor(rn2.hydrate_risk) + ';font-weight:600">' + rn2.hydrate_risk.toUpperCase() + '</td>'
                     + '</tr>';

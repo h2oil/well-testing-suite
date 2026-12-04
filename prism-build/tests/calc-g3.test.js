@@ -334,7 +334,9 @@ module.exports = [
       const items = sec.items;
       assert(items.some((i) => i.type === 'kv' && i.label === 'Overall verdict' && /^FAIL/.test(i.value)), 'overall verdict row');
       assert(items.some((i) => i.type === 'note' && i.verdict && /^✗ Gas PCV \(downstream\)/.test(i.text)), 'failure reason note');
-      assert(items.some((i) => i.type === 'note' && i.title === 'Recommendation' && /upsize from 2" to/.test(i.text)), 'fix hint note');
+      // 4.8: the Recommendation lines sit in their own box under the verdict (Recommendations section of the report).
+      const rec = model.results.find((s) => /^Recommendations/.test(s.title || ''));
+      assert(rec && rec.items.some((i) => i.type === 'note' && i.title === 'Recommendation' && /upsize from 2" to/.test(i.text)), 'fix hint note');
       clean(assert, app, 'sh_res');
     },
   },
