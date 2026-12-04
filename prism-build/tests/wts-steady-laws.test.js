@@ -5,6 +5,7 @@
 //   SL2  J-T: the gas cools by the app's real-gas isenthalpic expansion (WTS_gaspvt_isenthalpic, DAK), the mixture by the gas share of
 //        the heat capacity: dry gas ≈ 96 °F (bracket 90–115 °F; the old linear rule gave the 150 °F cap), defaults ≈ 54 °F = wJT × gas;
 //        the CK-102 drop and the V-101-out block use the same law; the engine's dynamic J-T follows the host (flow.choke.jtG)
+//   SL2c the live CK-102 drop uses its own coefficient (flow.ck2.jtG2): a settled live outlet = flow.ck2.Tout within 1 °F (4.6.2 review)
 //   SL3  hydrate temperature = Towler & Mokhatab (2005) by hand = WTS_hydrate_temp = the engine's hydrateTM (78.58 °F at 3,014.7 psia,
 //        SG 0.65; the published 64.8 °F at 1,014.7 psia, SG 0.70); the engine raises HYD_wellhead on it (cfg.laws 'v341' = the old fit)
 //   SL4  inputs: an entered 0 °F / 0 psig is kept, a negative rate or pressure is set to 0 with a warning and the field marked
@@ -155,6 +156,25 @@ module.exports = [
       const s = S.create(app.toWin(JSON.parse(JSON.stringify(S.SAMPLE_FLOW))), app.toWin({ seed: 7, config: { noise: { on: false } } }));
       s.advance(120);
       assert.ok(Math.abs(s.getState().nodes.choke.dTjt - 111.26) < 0.5, 'SAMPLE_FLOW keeps its own J-T ' + s.getState().nodes.choke.dTjt);
+    },
+  },
+  {
+    name: 'SL2c engine 31: the live CK-102 J-T uses the CK-102 drop\'s own coefficient (flow.ck2.jtG2); a settled outlet = flow.ck2.Tout within 1 °F',
+    wp: WP,
+    timeoutMs: 180000,
+    run(app, assert) {
+      const S = app.win.WTS_sim;
+      [24, 32, 48].forEach((b2) => {
+        const flow = run(cNew(), { wts_bean2: String(b2) }).flow, c2 = flow.ck2;
+        assert.ok(c2 && c2.jtModel === 'realgas' && Number.isFinite(c2.jtG2) && c2.jtG2 > 0, 'bean2 ' + b2 + ': flow.ck2.jtG2 published ' + (c2 && c2.jtG2));
+        assert.ok(rel(c2.jtG2 * c2.ck1.wJT * c2.dP, c2.dTjt) < 1e-9, 'bean2 ' + b2 + ': jtG2 × wJT × dP = dTjt');
+        const sim = S.create(app.toWin(JSON.parse(JSON.stringify(GOLD.encode(flow)))), app.toWin({ seed: 7, config: { noise: { on: false } }, rigup: { heaterChoke: true } }));
+        sim.advance(1800);
+        const nk = sim.getState().nodes.heaterChoke;
+        assert.ok(nk.active === true, 'bean2 ' + b2 + ': CK-102 in line');
+        assert.ok(Math.abs(nk.dTjt - c2.dTjt) < 1, 'bean2 ' + b2 + ': live CK-102 J-T ' + nk.dTjt + ' vs steady ' + c2.dTjt);
+        assert.ok(Math.abs(nk.T - c2.Tout) < 1, 'bean2 ' + b2 + ': live CK-102 outlet ' + nk.T + ' vs steady ' + c2.Tout);
+      });
     },
   },
   {

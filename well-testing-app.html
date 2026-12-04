@@ -188869,6 +188869,7 @@ window.calcWTS=function(){
             const TmIn=ck2Pos==='midcoil'?Tp1:T3;
             // CK-102 drop Pm → Phi2 (LAWS.jt: one real-gas isenthalpic solve from the CK-102 inlet state × wJT; else 0.07 °F/psi × wJT),
             // the 150 °F cap cumulative from the CK-101 inlet (D10)
+            // (4.6.2 review: jtG2 = this drop's own secant coefficient, °F/psi incl. the factor, per wJT — the simulator's live CK-102 J-T)
             let dT2=Math.max(0,Math.min(150-dT1,0.07*wJT*(W2.Pm-W2.Phi2))),jt2='linear';
             if(jtGasOf&&W2.Pma>W2.Phi2a&&wJT>0){const ise=window.WTS_gaspvt_isenthalpic,r=ise({sg:SGg,p1:r3(W2.Pma),t1:r3(TmIn),p2:r3(W2.Phi2a)});
                 if(r&&r.ok&&isFinite(r.cooling)){dT2=Math.max(0,Math.min(150-dT1,wJT*WTS_JT_FACTOR*r.cooling));jt2=r.clamped?'realgas (bound)':'realgas';}else jt2='linear (fallback)';}
@@ -188891,7 +188892,7 @@ window.calcWTS=function(){
             if(!P.noFlow&&margin<10)ws.push({t:'warn',msg:`Hydrate margin at the CK-102 outlet ${fmt(margin,1)} °F (hydrate ${fmt(hydT,0)} °F at ${fmt(W2.Phi2,0)} psig)`});
             vws(ws,[W2.s3,W2.s4],[3,4]);
             return {v:1,bean:bean2,pos:ck2Pos,Cd:Cd_ck,skipped:false,note:'',
-                regime,noFlow,flowLimited,limiter,QmaxMMscfd:Qp,Pin:W2.Pm,Pout:W2.Phi2,dP:W2.Pm-W2.Phi2,dTjt:dT2,Tin:TmIn,Tout:TmOut,...(LAWS.jt?{jtModel:jt2}:{}),
+                regime,noFlow,flowLimited,limiter,QmaxMMscfd:Qp,Pin:W2.Pm,Pout:W2.Phi2,dP:W2.Pm-W2.Phi2,dTjt:dT2,Tin:TmIn,Tout:TmOut,...(LAWS.jt?{jtModel:jt2,jtG2:(wJT>0&&W2.Pm-W2.Phi2>0?dT2/(wJT*(W2.Pm-W2.Phi2)):0.07)}:{}),
                 hyd:{T:hydT,margin},
                 ck1:{regime:c1.regime,Pout:W2.Pco2,ratio:c1.ratio,QmaxMMscfd:c1.Qcap/1000,Tout:W2.Tco2,dTjt:dT1,wJT,...jtX(Pci-W2.Pco2)},
                 nodes:{choke:{P:W2.Pco2,T:W2.Tco2},heaterChoke:{P:W2.Phi2,Pin:W2.Pm,T:TmOut,Tin:TmIn},heater:{P:W2.Pho2,T:ToutH,Tin:htIn,duty}},
