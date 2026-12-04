@@ -786,6 +786,66 @@
         _onSettings();
         return { ok: n > 0, n: n };
     }
+    // ── the simulated build-up to PRiSM (4.8, audit welldyn-13) ──────────────
+    // The last shut-in of the recording (the well shut at the end, flowing before) goes to PRiSM through PRiSM_openExternalBuildup (the
+    // one path that writes a build-up into PRiSM: paste text, multi-rate table, C1 inputs, dataset commit, flow period): BHP (psia) vs
+    // run time (h), the surface rate history as steps (liquid STB/d or gas Mscf/d; the reservoir's prior history at negative times, so
+    // Horner / superposition time see it; q = 0 at the shut-in), and the transient reservoir's k-free inputs (h, φ, c_t, μ, B, r_w).
+    // Only a transient (line-source) reservoir gives a pressure-transient build-up; with the IPR reservoir the BHP jumps to p̄r and
+    // the hand-off is refused with the reason. The transient magnitude comes from the IPR's drawdown (plan §4.7; audit welldyn-05), so
+    // PRiSM's semilog k is the one of the simulated slope (162.6 q B μ / (m h)), not necessarily the entered k: provisional (res_sup)
+    var BU_MAXROWS = 3000;
+    function _buData() {
+        var sim = ST.sim, rec = ST.rec;
+        if (!sim || !rec || typeof rec.times !== 'function' || !(rec.count() > 4)) return { ok: false, code: 'NONE' };
+        var T = rec.times(), n = T.length, open = rec.series('open'), pw = rec.series('pwf');
+        if (!open || !pw || open[n - 1] !== 0) return { ok: false, code: 'NONE' };
+        var k0 = n - 1; while (k0 > 0 && open[k0 - 1] === 0) k0--;
+        if (k0 === 0 || n - 1 - k0 < 3) return { ok: false, code: 'NONE' };
+        var res = sim.res || {}, gas = res.kind === 'gas';
+        if (res.mode !== 'transient' || !res.params) return { ok: false, code: 'IPR', msg: 'The build-up was simulated with the IPR (steady inflow) reservoir: the BHP returns to p̄r without a pressure transient, so there is nothing to interpret in PRiSM. Set Scenario → Reservoir → Transient and run the shut-in again.' };
+        var qs = rec.series(gas ? 'qg' : 'qL'), tShut = T[k0];
+        // the surface rate steps of the run before the shut-in (a new step when the rate moves by more than 2 %)
+        var steps = [], pr = res.prior || {};
+        if (pr.kind === 'steady' && pr.qOp > 0) steps.push({ t: -pr.t_h, q: pr.qOp });
+        else if (pr.kind === 'shutin' && pr.qOp > 0) { steps.push({ t: -(pr.t_h + pr.shut_h), q: pr.qOp }); steps.push({ t: -pr.shut_h, q: 0 }); }
+        var cur = steps.length ? steps[steps.length - 1].q : null;
+        for (var i = 0; i < k0; i++) {
+            var q = qs[i]; if (!_fin(q)) continue; q = Math.max(0, q);
+            if (cur === null || Math.abs(q - cur) > 0.02 * Math.max(cur, 1e-6)) { steps.push({ t: T[i] / 3600, q: q }); cur = q; }
+        }
+        var qLast = _fin(qs[k0 - 1]) ? Math.max(0, qs[k0 - 1]) : cur;
+        if (!(qLast > 0)) return { ok: false, code: 'NOFLOW', msg: 'The well was not flowing before the shut-in: there is no build-up to send.' };
+        steps.push({ t: tShut / 3600, q: 0 });
+        var A = G.PRiSM_autoInterp;
+        if (steps.length > 40 && A && typeof A.compactHistory === 'function') {
+            try { var cp = A.compactHistory(steps, tShut / 3600, (T[n - 1] - tShut) / 3600, {}); if (cp && Array.isArray(cp.steps) && cp.steps.length) steps = cp.steps; } catch (e) { /* the full history */ }
+        }
+        // the samples: the build-up in full, the flowing part thinned to fit BU_MAXROWS
+        var rows = [], room = Math.max(10, BU_MAXROWS - (n - k0)), every = Math.max(1, Math.ceil(k0 / room));
+        for (var j = 0; j < k0; j++) if ((k0 - 1 - j) % every === 0 && _fin(pw[j])) rows.push([T[j] / 3600, pw[j]]);
+        for (var m = k0; m < n; m++) if (_fin(pw[m])) rows.push([T[m] / 3600, pw[m]]);
+        var P = res.params;
+        return { ok: true, gas: gas, tShut_h: tShut / 3600, dtEnd_h: (T[n - 1] - tShut) / 3600, pwf0: pw[k0], q: qLast, steps: steps, rows: rows,
+            well: { q: qLast, B: _fin(P.B) ? P.B : undefined, mu: P.mu, ct: P.ct, h: P.h, phi: P.phi, rw: P.rw, fluid: gas ? 'gas' : 'oil', testType: 'buildup' }, k_entered: P.k };
+    }
+    function _toPrism() {
+        var d = _buData(), f = G.PRiSM_openExternalBuildup;
+        if (!d.ok) { ST.note = d.msg || 'No shut-in at the end of the recording: shut the well in and let it build up first.'; _renderNote(); return { ok: false, code: d.code }; }
+        if (typeof f !== 'function') { ST.note = 'PRiSM is not available in this build.'; _renderNote(); return { ok: false, code: 'NO_PRISM' }; }
+        if (typeof G.confirm === 'function' && !G.confirm('This replaces the PRiSM dataset and well inputs with the simulated build-up at ' + _hms(d.tShut_h * 3600) + ' and its rate history. Continue?')) return { ok: false, code: 'CANCELLED' };
+        var pasteText = 't_hr,p_psia\n' + d.rows.map(function (r) { return Number(r[0].toFixed(6)) + ',' + Number(r[1].toFixed(3)); }).join('\n');
+        var o = { ds: { t: d.rows.map(function (r) { return r[0]; }), p: d.rows.map(function (r) { return r[1]; }), q: null, name: 'Well Dynamics build-up (simulated)', source: 'welldyn' },
+            pasteText: pasteText, multiRate: d.steps, well: d.well, tShut: d.tShut_h, pwf0: d.pwf0, modelKey: 'homogeneous', fitC4: null };
+        var r = null;
+        try { r = f(o); } catch (e) { r = { ok: false }; }
+        if (!r || r.ok === false) { ST.note = 'PRiSM could not open the simulated build-up.'; _renderNote(); return { ok: false, code: 'PRISM_REFUSED' }; }
+        ST.note = 'Sent to PRiSM: the build-up from ' + _hms(d.tShut_h * 3600) + ' (' + d.rows.length + ' points, ' + d.steps.length + ' rate steps). Provisional: the simulated transient takes its size from the IPR, so PRiSM\'s k is the one of the simulated slope, not necessarily the entered ' + _fmt(d.k_entered, 1) + ' md.';
+        _renderNote();
+        if (typeof G.WTS_nav === 'function') G.WTS_nav('prism');
+        if (typeof G.PRiSM_gotoStep === 'function') { try { G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ } }
+        return { ok: true, n: d.rows.length, steps: d.steps, tShut_h: d.tShut_h, pwf0: d.pwf0, q: d.q, well: d.well };
+    }
     function _resWrite(src) {
         var C = G.WTS_wd_cases, Wm = G.WTS_wp_model;
         if (!C || typeof C.setRes !== 'function' || !Wm || !Wm.TABLE_KEYS || Wm.TABLE_KEYS.indexOf('dyn') === -1) return;
@@ -924,6 +984,7 @@
         if (es) es.style.display = lift === 'esp' ? '' : 'none';
         var fo = _byId('wd_foam_w'); if (fo) fo.style.display = _isGas(M) ? '' : 'none';
         ['wd_ramp_w', 'wd_ramp_w0'].forEach(function (id) { var r = _byId(id); if (r) r.style.display = lift === 'esp' ? '' : 'none'; });
+        var tp = _byId('wd_toprism'); if (tp) tp.style.display = (!ST.playing && _buData().code !== 'NONE') ? '' : 'none';   // 4.8: a shut-in at the end
     }
     function _renderTimeline() {
         var sl = _byId('wd_scrub'), sp = _span(), t = _curT();
@@ -1261,6 +1322,7 @@
             '<button type="button" class="btn btn-secondary" data-act="csvopen">CSV of the run…</button>' +
             '<button type="button" class="btn btn-secondary" data-act="saverun">Save replay file (.wdrun)</button>' +
             '<button type="button" class="btn btn-secondary" data-act="openrun">Open replay file…</button>' +
+            '<button type="button" class="btn btn-secondary" data-act="toprism" id="wd_toprism" style="display:none" title="Open the last shut-in of the run in PRiSM (provisional)">Build-up to PRiSM…</button>' +
             '<input type="file" id="wd_file" accept=".wdrun,.json,application/json" style="display:none" aria-label="Open a replay file"></div></details>' +
             '<button type="button" class="btn btn-secondary" id="wd_reset" title="Rebuild the simulator from the model and the scenario (the recording is discarded)">Reset</button>' +
             '</div>';
@@ -1389,6 +1451,7 @@
                 case 'csvclose': var cb2 = _byId('wd_csvbox'); if (cb2) cb2.style.display = 'none'; ST.csvOpen = false; break;
                 case 'csvall': Array.prototype.forEach.call(document.querySelectorAll('#wd_csvcols input[data-col]'), function (c) { c.checked = true; }); break;
                 case 'csvgo': _csv(); break;
+                case 'toprism': if (ex) ex.open = false; _toPrism(); break;
                 case 'saverun': if (ex) ex.open = false; _runFile(); break;
                 case 'openrun': if (ex) ex.open = false; var f = _byId('wd_file'); if (f && f.click) f.click(); break;
                 case 'gomark': var m = (ST.rec ? ST.rec.marks() : []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; if (m) _scrub(m.t0); break;
@@ -1519,7 +1582,7 @@
         rec: function () { return ST.rec; },
         calcs: function () { return calcs; },
         play: _play, pause: function () { _pause('user'); }, frame: function (ts) { _cancel(); _frame(ts); }, step: _stepOnce,
-        csv: function (o) { return _csv(o, false); }, runFile: function () { return _runFile(false); }, load: _load, rerun: _rerun,
+        csv: function (o) { return _csv(o, false); }, toPrism: _toPrism, buData: _buData, runFile: function () { return _runFile(false); }, load: _load, rerun: _rerun,
         scenario: _preset, scrub: _scrub, cont: _cont, mark: _mark, shut: _shutToggle, speed: _setSpeed, build: function () { var r = _build('test'); _renderAll(); return r; },
         caseSave: _caseSave, caseLoad: _caseLoad, caseRemove: _caseRemove, cases: _cases, evAdd: _evAdd, importPrism: _importPrism,
         kpis: _kpis, summary: _summary, settings: _settings, tab: _setTab, verdicts: function () { return _verdicts(_summary()); }

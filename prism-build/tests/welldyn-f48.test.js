@@ -8,6 +8,13 @@
 //     note says to change the settings and Reset; Play is refused
 // WF3 Continue from here at a snapshot taken at an event time does not list that event twice (the recorder dropped the restored
 //     engine's not-yet-applied events at that time)
+// WF4 Build-up to PRiSM (audit welldyn-13): oil example, transient reservoir (k 50, h 50, φ 0.2, c_t 1.5e-5, μ 1, B 1.2, r_w 0.354,
+//     r_e 1500, S 2), the Shut-in preset cut to 4 h: the last shut-in goes to PRiSM through PRiSM_openExternalBuildup — dataset = the
+//     recorded BHP vs run time (h), rate history = the prior 720 h at q_op then q = 0 at 2 h, C1 = the reservoir inputs, testType
+//     buildup, tShut 2 h. Hand check: the late build-up slope m = Δp / log10(Δt2/Δt1) over the last half gives
+//     k = 162.6 q B μ / (m h) ≈ 71.4 md = the recorder's k ≈; PRiSM's Horner line on Δt 1–2.5 h on the handed-over data gives the
+//     same k within 3 % (not the entered 50 md: the simulated transient takes its size from the IPR — welldyn-05, said in the note)
+// WF5 the hand-off is hidden without a shut-in at the end and refused with the reason for an IPR-reservoir build-up
 'use strict';
 
 const WPK = 'WD48';
@@ -132,6 +139,71 @@ module.exports = [
       const beans = P(app).rec().events().filter((x) => x.type === 'bean');
       assert.strictEqual(beans.length, 1, 'the bean at 0:06:00 once: ' + JSON.stringify(beans));
       assert.ok(!beans[0].ignored);
+    },
+  },
+  {
+    name: 'WF4 Build-up to PRiSM: the simulated shut-in becomes the PRiSM dataset with its rate history; semilog k = hand 162.6 qBμ/(mh) (audit welldyn-13)',
+    wp: WPK, integration: true,
+    run(_a, assert, ctx) {
+      const app = app0(ctx), g = app.win;
+      openPage(app, 'oil');
+      const set = { wd_resmode: 'transient', wd_k: 50, wd_h: 50, wd_phi: 0.2, wd_ct: 1.5e-5, wd_mu: 1, wd_B: 1.2, wd_rw: 0.354, wd_re: 1500, wd_S: 2 };
+      Object.keys(set).forEach((k) => { app.input(k, String(set[k])); app.change(k, String(set[k])); });
+      P(app).scenario('shutin');
+      app.input('wd_dur', '4'); app.change('wd_dur', '4');
+      P(app).build();
+      assert.strictEqual(P(app).sim().res.mode, 'transient');
+      assert.strictEqual(app.el('wd_toprism').style.display, 'none', 'hidden before the shut-in');
+      playUntil(app);
+      assert.ok(P(app).sim().state.t >= 4 * H - 60, 'ran to the end');
+      assert.strictEqual(app.el('wd_toprism').style.display, '', 'offered after the shut-in');
+      const sum = P(app).summary();
+      g.confirm = () => true;
+      const r = P(app).toPrism();
+      assert.ok(r.ok, JSON.stringify(r));
+      assert.strictEqual(r.tShut_h, 2);
+      const ds = g.PRiSM_dataset, rec = P(app).rec(), T = rec.times(), pw = rec.series('pwf');
+      assert.strictEqual(ds.name, 'Well Dynamics build-up (simulated)');
+      assert.strictEqual(ds.t.length, T.length, 'every recorded sample (below 3,000 rows)');
+      for (const i of [0, 100, T.length - 1]) { assert.ok(Math.abs(ds.t[i] - T[i] / 3600) < 1e-12 && ds.p[i] === pw[i], 'sample ' + i); }
+      const mr = g.PRiSM.multiRate;
+      assert.strictEqual(mr.length, 2, JSON.stringify(mr));
+      assert.ok(mr[0].t === -720 && Math.abs(mr[0].q - P(app).sim().res.prior.qOp) < 1e-9, 'the prior 720 h at q_op');
+      assert.ok(mr[1].t === 2 && mr[1].q === 0, 'q = 0 at the shut-in');
+      const W = g.PRiSM_getWell();
+      assert.strictEqual(W.testType, 'buildup'); assert.strictEqual(W.tShut, 2);
+      assert.ok(W.h === 50 && W.phi === 0.2 && W.ct === 1.5e-5 && W.mu === 1 && W.B === 1.2 && W.rw === 0.354, 'C1 = the reservoir inputs');
+      assert.match(P(app).state().note, /^Sent to PRiSM: the build-up from 2:00:00 .*Provisional: .*not necessarily the entered 50(\.0)? md\.$/);
+      // hand check on the handed-over data: MDH slope over the last half of the build-up
+      const n = ds.t.length, tS = 2, dtE = ds.t[n - 1] - tS;
+      let i1 = n - 1; for (let j = n - 1; j > 0; j--) { if (ds.t[j] - tS <= 0.5 * dtE) { i1 = j; break; } }
+      const m10 = (ds.p[n - 1] - ds.p[i1]) / Math.log10(dtE / (ds.t[i1] - tS));
+      const kHand = 162.6 * r.q * 1.2 * 1 / (m10 * 50);
+      assert.ok(Math.abs(kHand - 71.4) < 1.5, 'hand k ≈ 71.4 md: ' + kHand.toFixed(2));
+      assert.ok(Math.abs(sum.buildup.k_est / kHand - 1) < 0.005, 'the recorder k ≈ ' + sum.buildup.k_est.toFixed(2) + ' = hand ' + kHand.toFixed(2));
+      const sl = g.PRiSM_semilogAnalysis(null, W, { tmin: 1, tmax: 2.5 });
+      assert.ok(sl.ok && sl.method === 'horner', 'PRiSM Horner on the handed-over rate history');
+      assert.ok(Math.abs(sl.k / kHand - 1) < 0.03, 'PRiSM k ' + sl.k.toFixed(2) + ' = hand ' + kHand.toFixed(2) + ' within 3 %');
+    },
+  },
+  {
+    name: 'WF5 Build-up to PRiSM is hidden without a shut-in and refused with the reason for an IPR-reservoir build-up',
+    wp: WPK, integration: true,
+    run(_a, assert, ctx) {
+      const app = app0(ctx), g = app.win;
+      openPage(app, 'oil');
+      playUntil(app, 600);
+      assert.strictEqual(app.el('wd_toprism').style.display, 'none', 'no shut-in: hidden');
+      assert.strictEqual(P(app).toPrism().code, 'NONE');
+      P(app).shut();
+      playUntil(app, 1500);
+      assert.strictEqual(P(app).sim().res.mode, 'ipr');
+      assert.strictEqual(app.el('wd_toprism').style.display, '', 'a shut-in: offered');
+      const before = g.PRiSM_dataset;
+      const r = P(app).toPrism();
+      assert.strictEqual(r.code, 'IPR');
+      assert.match(app.el('wd_note').textContent, /IPR \(steady inflow\) reservoir: the BHP returns to p̄r without a pressure transient/);
+      assert.strictEqual(g.PRiSM_dataset, before, 'PRiSM untouched');
     },
   },
 ];
