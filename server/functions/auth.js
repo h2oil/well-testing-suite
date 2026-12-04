@@ -232,8 +232,11 @@ async function codeVerify(ctx) {
     // from many ranges could otherwise all pass the pause / lock checks before any of them is counted (released at commit)
     await unit.sql`select pg_advisory_xact_lock(hashtextextended(${'wts.verify:' + addrKey(bidx)}, 0))`;
     if (await verifyBlocked(unit, ctx, bidx)) return unit.failAfterCommit('invalid_or_expired');
-    // under the range lock only a code sent to this client range can match (accounts-1)
-    const hm = ctx.keys.codeCandidates('signin', email, code, (await underPressure(unit, bidx)) ? rangeBind(ctx) : undefined);
+    // under the range lock only a code sent to this client range can match (accounts-1). A range-bound code is always tried
+    // for the caller's own range (its HMAC holds 'range:<caller prefix>', so it matches only a code sent to that range): a code
+    // issued under the lock still works after the daily counters roll back below it within its 15 minutes (4.7 review)
+    const rb = ctx.keys.codeCandidates('signin', email, code, rangeBind(ctx));
+    const hm = (await underPressure(unit, bidx)) ? rb : ctx.keys.codeCandidates('signin', email, code).concat(rb);
     await scopeChecks(unit, ctx);
     let outcome; let left = 0;
     try {

@@ -82,6 +82,23 @@ test.describe('4.7 accounts-1: the range lock of sign-in codes', { skip: !availa
     assert.strictEqual(T.mail.sent.filter((m) => m.to === owner && m.template === 'notice_codes_guarded').length, 1);
   });
 
+  test('a range-bound code sent under the lock still works from its range after the daily window rolls (4.7 review)', async () => {
+    const owner = 'roll@company.example';
+    await T.signIn(T.browser({ ip: '192.0.2.50' }), owner);
+    for (let r = 0; r < 21; r++) await start(T.browser({ ip: '198.25.' + r + '.9' }), owner);   // past 20 sends: the lock
+    const home = T.browser({ ip: '192.0.2.51' });
+    await start(home, owner);
+    const bound = codes(owner).pop();                              // issued under the lock: bound to the home range
+    // the window rolls at 00:00 UTC inside the code's 15 minutes: age this address's counters by one day
+    const hex = T.keys.emailBidx(owner).toString('hex').slice(0, 32);
+    await T.db.sql`update wts.rate_counters set window_start = window_start - interval '1 day' where bucket like ${'%' + hex + '%'}`;
+    // quiet again: another range still cannot use the bound code
+    let r = await verify(T.browser({ ip: '198.26.0.5' }), owner, bound);
+    assert.strictEqual(r.status, 400, 'a bound code from another range: ' + JSON.stringify(r.json));
+    r = await verify(home, owner, bound);
+    assert.strictEqual(r.status, 200, 'the range the code was sent to, after the roll: ' + JSON.stringify(r.json));
+  });
+
   test('sign-in verifies of one address are serialised (the counters are read unlocked); 40 parallel misses all counted, then the lock', async () => {
     const owner = 'parallel@company.example';
     await T.signIn(T.browser({ ip: '192.0.2.40' }), owner);
