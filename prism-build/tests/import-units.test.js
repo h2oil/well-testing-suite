@@ -4,7 +4,8 @@
 //   IU1  Build-up reader: the pressure unit named in a column header, gauge forms included (kPag, kPa(g), bar(g),
 //        MPag, "kPa gauge") — hand numbers: 1000 kPag = 1000 × 0.1450377377 + 14.696 = 159.7337 psia.
 //   IU1b Tokenised header (4.6.2 review): 'kPa, gauge', 'kPa-g', 'P_bar_g', 'WHP_psi_g', '(bar) [g]' are gauge; 'Gauge 1' /
-//        'gauge2' are instrument names (absolute) and the page warns about the unused word.
+//        'gauge2' are instrument names (absolute) and the page warns about the gauge word next to a bare unit; an explicit unit
+//        ('Downhole gauge pressure (psia)') wins without a warning.
 //   IU2  Build-up reader, historian tags: the Live Data unit convention (bare kPa / bar / MPa are gauge, as in
 //        61-modbus-station UNITS.pressureG); an unknown unit is read as psia with a UNIT_ASSUMED warning.
 //   IU3  Build-up page: "Pressure unit in the file" defaults to the file header; a kPa file reads 34,473.79 kPa as
@@ -69,7 +70,9 @@ module.exports = [
       const cases = [['Pressure (kPa, gauge)', 'kPag', false], ['Pressure kPa-g', 'kPag', false], ['P_bar_g', 'barg', false],
         ['WHP_psi_g', 'psig', false], ['Pressure (bar) [g]', 'barg', false], ['pressure (bar(g))', 'barg', false], ['p psi(g)', 'psig', false],
         ['Pressure (psi) Gauge 1', 'psia', true], ['P bar gauge2', 'bar', true], ['Gauge pressure (kPa)', 'kPa', true],
-        ['pressure kPa(a)', 'kPa', false], ['pressure (kPa) abs', 'kPa', false], ['p_psia', 'psia', false], ['barometric p', null, false]];
+        ['pressure kPa(a)', 'kPa', false], ['pressure (kPa) abs', 'kPa', false], ['p_psia', 'psia', false], ['barometric p', null, false],
+        ['Downhole gauge pressure (psia)', 'psia', false], ['Gauge pressure (psig)', 'psig', false], ['Absolute pressure (kPa(a))', 'kPa', false],
+        ['Absolute pressure (kPa)', 'kPa', false]];
       for (const [h, unit, unused] of cases) {
         const r = D.headerPUnitInfo(h);
         assert.strictEqual(r.unit, unit, h + ' → ' + r.unit);
@@ -83,7 +86,7 @@ module.exports = [
       try {
         const b = await loadGaugeFile(b2, rows.join('\n'), 'g-gauge1.csv');
         assert.near(b.rec.p[0], 3000, 1e-9, 'psi absolute');
-        assert.match(b.status, /^⚠ Pressure read as psia from the column header, which also has a gauge or absolute word/);
+        assert.match(b.status, /^⚠ Pressure read as psia from the column header, which also has the word gauge away from the unit/);
       } finally { b2.dispose(); }
     },
   },

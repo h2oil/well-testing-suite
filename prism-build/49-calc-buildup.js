@@ -1829,11 +1829,11 @@
     // choice is the user's and wins. Never silent: the status line says which unit was read and warns when the
     // header names no unit (read as psia) or names a different unit from the one chosen.
     var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
-    // unused (4.6.2 review): the header also holds a gauge / absolute word the unit did not take ("Gauge 1", "Gauge pressure (kPa)")
+    // unused (4.6.2 review): a bare unit with the word gauge elsewhere in the header ("Gauge 1", "Gauge pressure (kPa)")
     function _gaugePUnit(sel, guess, unused) {
         var lab = function (u) { return PU_LABEL[u] || u; };
         if (!sel || sel === 'auto') {
-            if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has a gauge or absolute word that was not read as part of the unit: check it, and if it is wrong choose Pressure unit in the file and load again.' };
+            if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has the word gauge away from the unit: if the values are gauge, choose Pressure unit in the file and load again.' };
             if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
             return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
         }
