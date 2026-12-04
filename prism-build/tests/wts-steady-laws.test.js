@@ -231,7 +231,7 @@ module.exports = [
         assert.ok(rel(fl.velOut, h.velOut) < 0.01 && rel(fl.machOut, h.machOut) < 0.01, 'tip velocity / Mach ' + fl.velOut + ' / ' + fl.machOut + ' vs hand ' + h.velOut + ' / ' + h.machOut);
         assert.ok(/Sep→PCV-101/.test(txt(r.page.res)) && !/Sep→Flare/.test(txt(r.page.res)), 'segment 5 named Sep→PCV-101');
         assert.ok(/Flare line \(PCV-101 outlet → tip\)/.test(txt(r.page.res)), 'flare line box');
-        assert.strictEqual(/Flare line \(PCV-101 → tip\): Mach/.test(txt(r.page.warn)), st !== 'OK', 'Mach warning only above 0.5');
+        assert.strictEqual(/Flare line \(PCV-101 → tip, screening\): Mach/.test(txt(r.page.warn)), st !== 'OK', 'Mach warning only above 0.5');
       });
       const o = run(cOld());
       assert.ok(o.flow.flareLine === null && /Sep→Flare/.test(txt(o.page.res)), 'v3.3.1 pin: no flare-line block, old name');
@@ -296,6 +296,10 @@ module.exports = [
       assert.ok(t.some((s) => /m\/s$/.test(s)) && !t.some((s) => /ft\/s$/.test(s)), 'velocity in m/s: ' + t.filter((s) => /\/s$/.test(s)).slice(0, 3).join(' | '));
       assert.ok(t.some((s) => /^ΔP:.*kPa$/.test(s)) && !t.some((s) => /^ΔP:.*psi$/.test(s)), 'ΔP in kPa');
       assert.ok(t.some((s) => /SCH\d+ \(\d+m\)$/.test(s)), 'pipe length in m');
+      // the 4.6.2 warnings follow the unit system too (flare-line tip velocity, the −80 °F bound of the J-T note)
+      app.input(app.el('wts_Qg'), '396.4'); app.change(app.el('wts_Qg'), '396.4'); app.input(app.el('wts_Twh'), '15.6'); app.change(app.el('wts_Twh'), '15.6'); app.flush(500);
+      const w = String(app.el('wts_warn').textContent);
+      assert.ok(/Mach 0\.6\d at the tip \([\d.,]+ m\/s\)/.test(w) && /below -62 °C, the bound/.test(w) && !/ft\/s|−80 °F/.test(w), 'metric warnings: ' + w.slice(0, 300));
       U.setSystem('imperial'); app.flush(400);
       app.win.calcWTS(); app.flush(400);
       assert.ok(texts().some((s) => /ft\/s$/.test(s)), 'imperial labels unchanged');

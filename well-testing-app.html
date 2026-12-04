@@ -188204,9 +188204,10 @@ window.calcWTS=function(){
     if(PsurgeRaw>30)warns.push({t:'warn',m:'Surge tank pressure limited to 30 psig (atmospheric-rated surge tank)'});
     if(PsurgeRaw>Psep-10)warns.push({t:'warn',m:'Surge tank pressure too close to separator pressure — liquids cannot dump',sepIn:true});
     if(s5.Pout<0)warns.push({t:'error',m:`${LAWS.seg5?'Sep→PCV-101 gas line':'Flare line'} &Delta;P ${fmt(s5.dP,0)} psi exceeds separator pressure ${Psep} psig`});
-    if(flBlk&&flBlk.vSt!=='OK')warns.push({t:flBlk.vSt==='EXCEED'?'error':'warn',m:`Flare line (PCV-101 → tip): Mach ${fmt(flBlk.machOut,2)} at the tip (${fmt(flBlk.velOut,0)} ft/s) — ${flBlk.vSt==='EXCEED'?'above 0.7: a larger flare line is needed':'above 0.5: consider a larger flare line'}`});
+    const uW=typeof _uFmt==='function'?_uFmt:(v,c,dp,imp)=>fmt(v,dp)+' '+imp;   // the new 4.6.2 lines follow the unit system
+    if(flBlk&&flBlk.vSt!=='OK')warns.push({t:flBlk.vSt==='EXCEED'?'error':'warn',m:`Flare line (PCV-101 → tip, screening): Mach ${fmt(flBlk.machOut,2)} at the tip (${uW(flBlk.velOut,'velocity',0,'ft/s',1)}) — ${flBlk.vSt==='EXCEED'?'above 0.7: check the flare line size (Flowline page)':'above 0.5: consider a larger flare line'}`});
     if(LAWS.jt&&jtWarn)warns.push({t:'warn',m:`J-T cooling: real-gas expansion not available (${String(jtWarn).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}), the linear estimate 0.07 °F/psi × gas heat-capacity share is shown`});
-    else if(LAWS.jt&&jtClAt(Pci-Pco))warns.push({t:'info',m:'J-T cooling: the gas alone would leave the choke below −80 °F, the bound of the real-gas correlation — the cooling shown is a lower bound'});
+    else if(LAWS.jt&&jtClAt(Pci-Pco))warns.push({t:'info',m:`J-T cooling: the gas alone would leave the choke below ${uW(-80,'temperature',0,'°F')}, the bound of the real-gas correlation — the cooling shown is a lower bound`});
     // #wts_warn and #wts_res are painted by wtsPaint at the end (v3.3.3: the rig-dependent rows of wtsRenderResults)
     // Canvas
     wtsDrawDiag(nodes,segs);
@@ -188276,7 +188277,7 @@ window.calcWTS=function(){
         <div class="rrow"><span class="rl">Back pressure at the PCV-101 outlet</span><span class="rv">${uF(flBlk.Pin_psig,'pressureG',1,'psig')} (tip at atmospheric)</span></div>
         <div class="rrow"><span class="rl">Velocity inlet / tip</span><span class="rv">${uF(flBlk.velIn,'velocity',0,'ft/s',1)} / ${uF(flBlk.velOut,'velocity',0,'ft/s',1)}</span></div>
         <div class="rrow"><span class="rl">Mach inlet / tip</span><span class="rv" style="color:${vc};font-weight:700">${fmt(flBlk.machIn,2)} / ${fmt(flBlk.machOut,2)} &middot; ${flBlk.vSt}</span></div>
-        <div class="rrow"><span class="rl">Basis</span><span class="rv">Isothermal line from the tip; warning from Mach 0.5, limit 0.7</span></div></div>`;}
+        <div class="rrow"><span class="rl">Basis</span><span class="rv">Screening: isothermal line from atmospheric at the tip; warning from Mach 0.5, limit 0.7 (assumed); the live model holds the header at its set point</span></div></div>`;}
     const paintCtx={flow:null,h,iRowCk,iRows,iRowEnd,iChokeEnd,iChokeAfter,warns,uF,UV,m:_m,Thyd,dest:sepByDest};
     // Publish the solved flow path so other modules (Pipe Service Life,
     // 3D view, reports) can consume it without re-running the walk.

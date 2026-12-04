@@ -31,7 +31,10 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   SAMPLE_FLOW anchors pin the host to the v3.3.1 laws (pinHost in two view tests, the wts3d-test host sandbox); four tests follow the
   deliberate changes (sepByP / lpLen tagged, CK-102 limits from 26/64). Gates: wts3d-test 147/149 (the two LF checks); wts-sim-perf
   min-ratio 1.030 passes, the pooled per-pair median 1.068 is over 1.05 — the untouched base gives 1.030 / 1.062 on the same loaded
-  machine, so a quiet re-run is needed. Not fixed here: welltest-11 / -12 (Beggs & Brill segments, multiphase choke law) and the
+  machine, so a quiet re-run is needed; an isolating A/B of 31 with WTS_LAWS_DEF '462' against 'v341' gives median pair ratios
+  0.96 / 1.00 / 1.01. The new flare-line and J-T-bound warnings follow the unit system (the older hydrate warnings still do not). The
+  help sim checks without a form set run on SAMPLE_FLOW; re-run on the page flow, only FS-1 sim[12] moves (V-101 out: 35.4 psig against
+  14.3), and it moves the same on the v3.3.1 laws (34.8): a SAMPLE_FLOW / page-flow difference, not this lane. Not fixed here: welltest-11 / -12 (Beggs & Brill segments, multiphase choke law) and the
   CSV Unit column of welltest-8.
 
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
