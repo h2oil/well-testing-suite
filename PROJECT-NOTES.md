@@ -31,10 +31,9 @@ Fix found by the gates: wellperf-cases WCA1 failed once in the full run (18 !== 
 were time-in-ms + a random number below 1,296, so cases made in the same millisecond could share an id and remove() dropped both; a
 per-session sequence number is now part of the id (same stored pattern). New test int-f481 IF1 (400 cases in a loop: 341 distinct ids on
 the base, 400 after).
-Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration --workers 1 in 4 shards 2578 / 2580 (644 + 717 +
-617 + 602; the two failures were the livedata help file 1 B over its cap and the wp-cases id collision, both fixed above, and the affected
-files help-content / -page / -guide-sync / -shots, wellperf-cases, wellperf-page, int-f481, app-version, ios-native then passed on the final
-build); 2581 unique tests by --list, 233 files; wts-calc-golden --check --time ok (both goldens strictly equal; 2.856 / 2.851 against 4 / 6);
+Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration --workers 1 in 4 shards on the final build
+2581 / 2581 (633 + 730 + 625 + 593; 2581 unique by --list, 233 files); a first full run before the two fixes above read 2578 / 2580 (the
+livedata help file 1 B over its cap, the wp-cases id collision); wts-calc-golden --check --time ok (both goldens strictly equal; 2.856 / 2.851 against 4 / 6);
 dfit-validate --quick 12/12, replay / spread / multiStart ok; wellperf-validate ok (D17 PASS, 62/62, 4 relative "ms over cap" rows);
 welldyn-validate ok (D17 PASS, 24/24 checks with 1 skipped, G5 gasLift 0.39 of tolerance, recorder 58.6 MB / 24 h "ok, over budget" as
 before); wts-sim-perf fails its pooled median as at 4.8 (1.064 and, alone on an idle machine, minima 1.041 / pooled 1.062 against 1.05;
@@ -58,7 +57,7 @@ Not run: server tests (no server/ or 66–69 change).
   SG 0.7: 16,044.5 MSCF/D, table 16,864.8 = 1.051). Tests: calc-f481-metering (7, all fail on f1b386d); calc-g1 dual-choke reference now
   DAK (was the page's Papay), multiphase and chokeflow expectations moved to the new basis (table identity kept on the "Table Rate" row);
   calc-f462 / calc-f48 default strings. Help: choke / chokeflow guides restamped, example numbers updated, three shots retaken (images
-  8,171,228 B, text inside the caps by trimming the metering file: 27,608 / 27,610 B). Not changed (recorded): Dual Choke k stays 1.28;
+  8,171,708 B, text inside the caps by trimming the metering file: 27,608 / 27,610 B). Not changed (recorded): Dual Choke k stays 1.28;
   P2 stays the sub-critical balance even when a choke is critical (a Gilbert-consistent P2 would differ, e.g. 871 against 735 psig on the
   24/32 case); the calcWTS / simulator Papay `zFactor` copies stay as pinned by their goldens (a DAK change there needs new goldens);
   WTS_chokeperf_compute itself still has no atmosphere input (metering-r06 is a separate finding). Behaviour notes: Dual Choke gas now

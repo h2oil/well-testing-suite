@@ -969,7 +969,7 @@ DFIT calibration (WP8):       dfit-validate.js --set all --workers 4 --write (4.
 3D simulator tests:           149 checks (wts3d-test.js; 147/149 on a Linux LF checkout — the two CRLF checks)
 Simulator perf gate:          wts-sim-perf.js (vs frozen v3.3.1: default ≈ 1.00-1.01 (4.6.2, idle machine: minima 1.024, pooled 1.035 / 1.05; both 1.508), both items in ≈ 1.45 / 1.6, ck2 ≈ 1.0 / 1.10,
                               cushion ≈ 1.10 / 1.15, line ≈ 0.9 / 1.05); wts-calc-golden.js --check --time
-Generated HTML:               ~192.7k lines (13.2 MB, LF); www bundle ~13.5 MB (+ www/help 8.2 MB images and the guide)
+Generated HTML:               ~192.9k lines (13.2 MB, LF); www bundle ~13.5 MB (+ www/help 8.2 MB images and the guide)
 ```
 
 Latest release: v4.8.1 (Review fixes, both platforms; no accounts items, no server change, no DB migration; release title "Review fixes";
