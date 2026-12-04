@@ -120469,7 +120469,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.8', reviewedSrc: 'd6308a19', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: 'cac6087d', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -184147,25 +184147,40 @@ function createController(root) {
     var TCOL = ['#58a6ff', '#f0883e', '#3fb950', '#d2a8ff', '#e3b341', '#ff7b72'];
     function drawTrends() {
         var cv = q('#wos_trend'); if (!cv || !cv.getContext) return;
+        // Layout by the canvas's CSS width (4.8): the 1100 × 300 chart was drawn at about 0.28 × on a phone (3 px text).
+        // Below 600 CSS px the canvas is drawn at its CSS width (min 300) with 72 px per trended variable: name and
+        // value on a line above each lane, the lane across the whole width, its high / low inside the lane.
+        var cssW = 0; try { cssW = cv.clientWidth || 0; } catch (e) { cssW = 0; }
+        var keys = u.trend.slice(0, 6), phone = cssW > 0 && cssW < 600;
+        var TW = phone ? Math.max(300, Math.round(cssW)) : 1100, TH = phone ? Math.max(1, keys.length) * 72 + 24 : 300;
+        if (cv.width !== TW || cv.height !== TH) { cv.width = TW; cv.height = TH; }
         var ctx = cv.getContext('2d'); if (!ctx) return;
-        var W = cv.width, H = cv.height, keys = u.trend.slice(0, 6), t1 = Date.now(), t0 = t1 - u.win * 1000;
+        var W = cv.width, H = cv.height, t1 = Date.now(), t0 = t1 - u.win * 1000;
         ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = '#0b111a'; ctx.fillRect(0, 0, W, H);
-        if (!keys.length) { ctx.fillStyle = '#8b949e'; ctx.font = '13px sans-serif'; ctx.fillText('Tick variables above to trend them.', 20, 30); return; }
-        var n = keys.length, lane = (H - 24) / n, L = 150, R = W - 10;
+        if (!keys.length) { ctx.fillStyle = '#8b949e'; ctx.font = '13px sans-serif'; ctx.fillText('Tick variables above to trend them.', phone ? 8 : 20, 30); return; }
+        var n = keys.length, lane = (H - 24) / n, L = phone ? 6 : 150, R = W - (phone ? 6 : 10);
         keys.forEach(function (k, i) {
             var V = M.VAR_BY_KEY[k], s = series(k, t0), y0 = 4 + i * lane, h = lane - 8, col = TCOL[i % TCOL.length];
             var lo = Infinity, hi = -Infinity;
             s.v.forEach(function (v) { if (isNum(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } });
-            ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 1; ctx.strokeRect(L, y0, R - L, h);
-            ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), 6, y0 + 13);
             var last = s.v.length ? s.v[s.v.length - 1] : null, dl = disp(last, V);
-            ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.fillText(dl.v + ' ' + dl.u, 6, y0 + 29);
+            if (phone) {
+                ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), L, y0 + 11);
+                ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.textAlign = 'right'; ctx.fillText(dl.v + ' ' + dl.u, R, y0 + 11); ctx.textAlign = 'left';
+                y0 += 16; h -= 16;
+            }
+            ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 1; ctx.strokeRect(L, y0, R - L, h);
+            if (!phone) {
+                ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), 6, y0 + 13);
+                ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.fillText(dl.v + ' ' + dl.u, 6, y0 + 29);
+            }
             if (!isFinite(lo)) { ctx.fillStyle = '#6e7681'; ctx.font = '11px sans-serif'; ctx.fillText('no data in window', L + 8, y0 + h / 2 + 4); return; }
             if (hi - lo < 1e-9) { hi += 0.5 * Math.max(1e-3, Math.abs(hi) * 0.01); lo -= 0.5 * Math.max(1e-3, Math.abs(lo) * 0.01); }
             var pd = (hi - lo) * 0.08; lo -= pd; hi += pd;
             ctx.fillStyle = '#6e7681'; ctx.font = '10px sans-serif';
-            ctx.fillText(disp(hi, V).v, 6, y0 + 44); ctx.fillText(disp(lo, V).v, 6, y0 + h - 2);
+            if (phone) { ctx.fillText(disp(hi, V).v, L + 3, y0 + 11); ctx.fillText(disp(lo, V).v, L + 3, y0 + h - 3); }
+            else { ctx.fillText(disp(hi, V).v, 6, y0 + 44); ctx.fillText(disp(lo, V).v, 6, y0 + h - 2); }
             ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
             var started = false;
             for (var j = 0; j < s.t.length; j++) {

@@ -4,6 +4,8 @@
 // P2 Mini WellOS levels panel (livedata-13): at a 360 CSS px canvas the four groups are stacked in 4 rows of a
 //    340 px canvas (drawn at about 1.06 ×, was 1200 px at 0.3 ×) and every label stays inside the canvas; at 520 px
 //    2 rows of 640 px; the wide panel (1200 × 230) is unchanged from 600 px up.
+// P3 Mini WellOS trend chart: below 600 CSS px drawn at its CSS width (was 1100 × 300 at about 0.28 ×), 72 px per
+//    trended variable, every name / value / high / low label inside the canvas; 1100 × 300 from 600 px up.
 'use strict';
 const WP = 'POLISH48';
 const navBtn = (app, key) => app.find('.nav-btn[data-p="' + key + '"]');
@@ -72,6 +74,35 @@ module.exports = [
       }
       const css = Array.from(app.document.querySelectorAll('style')).map((x) => x.textContent).join('\n');
       assert.ok(css.indexOf('@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;') >= 0 && /#wos_stage canvas#wts_cv\{width:900px;max-width:none\}/.test(css), '2D schematic pans on a phone');
+      assert.deepStrictEqual(app.errors.map((e) => e.message), [], 'no handler errors');
+      app.hook.nav('home'); app.flush(5000);
+    },
+  },
+  {
+    name: 'P3 Mini WellOS trend chart: drawn at its CSS width below 600 px, wide from 600 px up; labels inside', wp: WP,
+    opts: { console: 'capture' },
+    run(app, assert) {
+      app.click(navBtn(app, 'wellos')); app.flush(1500);
+      // tick two trend variables (if none are ticked by default)
+      const boxes = app.findAll ? app.findAll('[data-trend]') : [];
+      let ticked = boxes.filter((b) => b.checked).length;
+      for (let i = 0; i < boxes.length && ticked < 2; i++) if (!boxes[i].checked) { app.click(boxes[i]); ticked++; }
+      const cv = app.el('wos_trend');
+      assert.ok(cv, 'trend canvas');
+      const draw = (w) => { cv.style.width = w + 'px'; app.flush(2100); return textBoxes(cv); };
+      let tx = draw(360);
+      const n = Math.round((cv.height - 24) / 72);
+      assert.strictEqual(cv.width, 360, 'canvas width at 360 px (was 1100)');
+      assert.ok(n >= 1 && cv.height === n * 72 + 24, 'height = 72 px per variable + 24: ' + cv.height);
+      assert.ok(tx.length >= 3, 'labels drawn: ' + tx.length);
+      const outside = (W, H) => tx.filter((t) => t.x < 0 || t.x > W || t.y < 0 || t.y > H).map((t) => t.s + '@' + Math.round(t.x) + ',' + Math.round(t.y));
+      assert.deepStrictEqual(outside(360, cv.height), [], 'labels inside at 360 px');
+      tx = draw(300);
+      assert.strictEqual(cv.width, 300, 'canvas width at 300 px');
+      tx = draw(700);
+      assert.strictEqual(cv.width, 1100, 'wide chart from 600 px up');
+      assert.strictEqual(cv.height, 300, 'wide chart height');
+      assert.deepStrictEqual(outside(1100, 300), [], 'labels inside the wide chart');
       assert.deepStrictEqual(app.errors.map((e) => e.message), [], 'no handler errors');
       app.hook.nav('home'); app.flush(5000);
     },
