@@ -61,6 +61,11 @@
 
 (function () {
 'use strict';
+// Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+// Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+// which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
 var G = (typeof window !== 'undefined') ? window
       : (typeof globalThis !== 'undefined' ? globalThis : {});
@@ -790,7 +795,7 @@ function _seedsFor(key, ser, base) {
     var lt = [], lq = [];
     for (var i = 0; i < nh; i++) { lt.push(t[i]); lq.push(Math.log(q[i])); }
     var reg = _linreg(lt, lq);
-    var qMax = Math.max.apply(null, q);
+    var qMax = _aMax(q);
     var qi0 = reg ? Math.exp(reg.intercept) : q[0];
     if (!_pos(qi0) || qi0 > 10 * qMax || qi0 < qMax / 10) qi0 = q[0];
     var span = Math.max(t[n - 1] - t[0], 1e-6);
@@ -1359,7 +1364,7 @@ function PRiSM_rtaData(ds, well, opts) {
     // Gas: pseudo-pressure when available.
     var pseudo = false, mFn = null;
     if (w.fluid === 'gas' && opts.pseudo !== false) {
-        var pMax = Math.max(pi, Math.max.apply(null, withP.map(function (r) { return r.p; })));
+        var pMax = Math.max(pi, _aMax(withP.map(function (r) { return r.p; })));
         mFn = _mpFunction(w, pMax);
         if (mFn) {
             pseudo = true;
@@ -1375,7 +1380,7 @@ function PRiSM_rtaData(ds, well, opts) {
     var NpAll = new Array(rowsQ.length);
     NpAll[0] = qa[0] * rowsQ[0].t;
     for (var k = 1; k < rowsQ.length; k++) NpAll[k] = NpAll[k - 1] + 0.5 * (qa[k] + qa[k - 1]) * (rowsQ[k].t - rowsQ[k - 1].t);
-    var qMaxA = Math.max.apply(null, qa), qTol = 1e-6 * qMaxA;
+    var qMaxA = _aMax(qa), qTol = 1e-6 * qMaxA;
     var pts = [], nShut = 0, nNeg = 0;
     for (var k2 = 0; k2 < rowsQ.length; k2++) {
         var r = rowsQ[k2];

@@ -28,6 +28,11 @@
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var HAS_DOC = typeof document !== 'undefined' && !!document && typeof document.getElementById === 'function';
 
@@ -1107,7 +1112,7 @@
         if (!m.length && !s.length) return { error: 'Gradient vs depth needs analysed tests with a datum TVD.' };
         var zs = m.map(function (k) { return k.y; });
         s.forEach(function (k) { zs = zs.concat(k.y); });
-        var zmin = Math.min.apply(null, zs), zmax = Math.max.apply(null, zs);
+        var zmin = _aMin(zs), zmax = _aMax(zs);
         s.push({ x: [0.433, 0.433], y: [zmin - 500, zmax + 500], color: C.ref, dash: [4, 4], label: 'hydrostatic 0.433' });
         var ob = _num(T.inputs.rock && T.inputs.rock.sigmaVGrad) || 1.0;
         s.push({ x: [ob, ob], y: [zmin - 500, zmax + 500], color: C.v, dash: [4, 4], label: 'overburden ' + _f(ob, 2) });
@@ -1210,7 +1215,7 @@
         var s = [{ x: q, y: p, color: C.p, dots: true, r: 4, label: 'settled p' }];
         var r = sd.res;
         if (r && _isNum(r.pFrac)) {
-            var qq = [], pp = [], qm = Math.max.apply(null, q);
+            var qq = [], pp = [], qm = _aMax(q);
             for (var i = 0; i <= 20; i++) { var x = qm * i / 20; qq.push(x); pp.push(r.pFrac + (r.a || 0) * x * x + (r.b || 0) * Math.pow(x, r.beta || 0.5)); }
             s.push({ x: qq, y: pp, color: C.d2, dash: [5, 3], label: 'fit' });
         }
@@ -1271,7 +1276,7 @@
         });
         if (Vw) s.slice().forEach(function (c, j) {
             if (!c.x.length || /^wellbore/.test(c.label || '')) return;
-            var top = knees.length ? knees[0].p : Math.max.apply(null, _finiteVals(c.y)), p0 = c.y[0];
+            var top = knees.length ? knees[0].p : _aMax(_finiteVals(c.y)), p0 = c.y[0];
             if (!(top > p0)) return;
             s.push({ x: [c.x[0], c.x[0] + (top - p0) * Vw], y: [p0, top], color: C.ref, dash: [5, 4], label: j === 0 ? 'wellbore line (V_w·c_w ' + _sig(Vw, 3) + ' bbl/psi)' : '' });
         });
@@ -1295,7 +1300,7 @@
         s.push({ x: d.G, y: d.GdPdG, axis: 'R', color: C.d1, label: 'G·dP/dG' });
         s.push({ x: d.G, y: d.dPdG, axis: 'R', color: C.d2, label: 'dP/dG' });
         if (_isNum(d.mG)) {
-            var gm = Math.max.apply(null, _finiteVals(d.G));
+            var gm = _aMax(_finiteVals(d.G));
             s.push({ x: [0, gm], y: [0, d.mG * gm], axis: 'R', color: C.ref, dash: [6, 4], label: 'm_G·G' });
             if (run.isip && _isNum(run.isip.value)) s.push({ x: [0, gm], y: [run.isip.value, run.isip.value - d.mG * gm], color: C.ref, dash: [3, 3] });
         }
@@ -1426,7 +1431,7 @@
         if (!FR) return { error: 'The radial time function needs the after-closure engine.' };
         var s = [{ x: FR, y: a.p, color: C.p, dots: true, r: 2, label: 'p' }];
         var R = run.aca.nolte && run.aca.nolte.rad;
-        if (R && _isNum(R.pr) && _isNum(R.mR)) { var xm = Math.max.apply(null, _finiteVals(FR)); s.push({ x: [0, xm], y: [R.pr, R.pr + R.mR * xm], color: C.d2, dash: [6, 3], label: 'radial line' }); }
+        if (R && _isNum(R.pr) && _isNum(R.mR)) { var xm = _aMax(_finiteVals(FR)); s.push({ x: [0, xm], y: [R.pr, R.pr + R.mR * xm], color: C.d2, dash: [6, 3], label: 'radial line' }); }
         var out = { data: { series: s, xName: 'F_R', yName: 'p' }, opts: { title: 'After-closure radial (F_R)', xLabel: 'F_R', yLabel: 'Pressure (psia)' } };
         if (!_frShading) { _frShading = true; try { out.data.shade = _winShade(run, 'dfitFR'); } finally { _frShading = false; } }
         return out;
@@ -1602,7 +1607,7 @@
         if (!d || !_arr(d.G) || !_arr(d.p)) return null;
         var gAll = _finiteVals(d.G);
         if (gAll.length < 5) return null;
-        var gMax = Math.max.apply(null, gAll), last = null;
+        var gMax = _aMax(gAll), last = null;
         function take(p, g) { var x = _isNum(g) ? g : _gAtP(d, p); if (_isNum(x) && x > 0 && (last == null || x > last)) last = x; }
         (_arr(run.picks) ? run.picks : []).forEach(function (pk) { if (pk && pk.ok !== false && pk.vote && !pk.vetoed && _isNum(pk.p)) take(pk.p, pk.G); });
         var c = _closureOf(run);
@@ -1619,7 +1624,7 @@
         var ys = [];
         for (var i = 0; i < d.G.length; i++) if (_isNum(d.G[i]) && d.G[i] <= xm && _isNum(d.p[i])) ys.push(d.p[i]);
         if (ys.length < 2) return null;
-        var ylo = Math.min.apply(null, ys), yhi = Math.max.apply(null, ys), pad = 0.06 * ((yhi - ylo) || Math.abs(yhi) || 1);
+        var ylo = _aMin(ys), yhi = _aMax(ys), pad = 0.06 * ((yhi - ylo) || Math.abs(yhi) || 1);
         return { x: { min: -0.02 * xm, max: xm }, y: { min: ylo - pad, max: yhi + pad }, gMax: gMax, gLast: last };
     }
     // Applied when the G plot is drawn without a user view: on its first draw for a record (the plot's data signature) and each time

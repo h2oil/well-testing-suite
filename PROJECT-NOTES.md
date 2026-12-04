@@ -5,6 +5,10 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.6.2 (draft) — Calculation and safety fixes
+
+- Lane imports (branch f462/imports; audit dfit_buildup-1, dfit_buildup-4, livedata-01, prism-01): Build-up Surveillance reads the pressure unit from the column header by default (new "From the header" choice; kPa / kPa(g) / kPag / bar / bar(g) / barg / MPa / MPag / psi / psig / psia), says in the status line which unit was used, warns when the header names no unit (read as psia) or disagrees with a chosen unit, and warns above 30,000 psia; gauge headers add the atmosphere (1,000 kPag = 159.73 psia, was 145.04); historian tags use the Live Data unit convention (bare kPa / bar / MPa gauge, UNIT_ASSUMED warning for an unknown unit). Mini WellOS Send to PRiSM converts psig to psia (+101.325 kPa = 14.696 psi, meta.unit psia, meta.psigConverted). PRiSM Data-tab loads of more than ≈ 125k rows no longer overflow the stack: Math.min/max.apply over data arrays replaced by loop helpers in 01, 04, 07, 13, 33, 35, 36, 37, 51, 53, 57, 59, 49-calc-dfit-triage, 49-calc-buildup and two host sites (table importer width, WTS_sendRateToPRiSM end time); a load failure shows a red message naming the dataset that stays active. Tests: import-units IU1–IU4, modbus-wellos Send to PRiSM updated to psia. Help: buildup default text, reviewedSrc for buildup / wellos / prism, buildup/view-d shot re-taken (+274 bytes).
+
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 
 Review-fix round: DFIT closure cells without a §8.4 target (single low, range low) are written met:false by dfit-validate.js and

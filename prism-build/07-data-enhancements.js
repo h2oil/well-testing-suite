@@ -42,6 +42,11 @@
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
     // -----------------------------------------------------------------------
     // SAFE ACCESSORS — tiny shims so the self-test can run outside the host
@@ -579,7 +584,7 @@
         var clean = col.filter(function (v) { return isFinite(v); });
         if (clean.length < 2) return s;
         var n = clean.length;
-        var min = Math.min.apply(null, clean), max = Math.max.apply(null, clean);
+        var min = _aMin(clean), max = _aMax(clean);
         var mono = true;
         for (var i = 1; i < clean.length; i++) {
             if (clean[i] < clean[i - 1] - 1e-12) { mono = false; break; }
@@ -1399,7 +1404,22 @@
     // (or the current workbook sheet), map, convert, clean, and make the
     // result the active dataset — 'prism:dataset-loaded' fires once.
 
+    // A failure anywhere in reading, mapping or committing a file (for example a record too large for the browser)
+    // shows a red message that names the dataset still active, instead of an uncaught error and an empty message.
     function _enhParse(textArg, meta) {
+        try {
+            return _enhParseInner(textArg, meta);
+        } catch (e) {
+            var cur = W.PRiSM_dataset, n = cur && cur.t ? cur.t.length : 0;
+            _setMsg('<span style="color:var(--red);">The data could not be loaded ('
+                + _escapeHTML(String(e && e.message ? e.message : e).slice(0, 160)) + '). '
+                + (n ? 'The active dataset is still ' + _escapeHTML(String(cur.name || 'the previous dataset').slice(0, 80)) + ' (' + n + ' points).' : 'No dataset is active.')
+                + '</span>');
+            try { if (typeof console !== 'undefined' && console.error) console.error('[PRiSM] data load failed', e); } catch (e2) { /* ignore */ }
+            return null;
+        }
+    }
+    function _enhParseInner(textArg, meta) {
         var st = _getState();
         meta = (meta && typeof meta === 'object') ? meta : {};
         var fromText = (typeof textArg === 'string');
@@ -1743,7 +1763,7 @@
         var Wd = cvs.width, H = cvs.height;
         ctx.clearRect(0, 0, Wd, H);
         var pad = 6;
-        var xMin = Math.min.apply(null, x), xMax = Math.max.apply(null, x);
+        var xMin = _aMin(x), xMax = _aMax(x);
         var yMin = Infinity, yMax = -Infinity;
         for (var i = 0; i < y.length; i++) { if (isFinite(y[i])) { if (y[i] < yMin) yMin = y[i]; if (y[i] > yMax) yMax = y[i]; } }
         if (!isFinite(xMin) || xMin === xMax) xMax = xMin + 1;
@@ -1931,8 +1951,8 @@
         if (ds.period) cols.push({ label: ROLE_LABELS.period, values: ds.period });
 
         var N = ds.t.length;
-        var tMin = Math.min.apply(null, ds.t);
-        var tMax = Math.max.apply(null, ds.t);
+        var tMin = _aMin(ds.t);
+        var tMax = _aMax(ds.t);
         var dts = [];
         for (var i = 1; i < ds.t.length; i++) dts.push(ds.t[i] - ds.t[i - 1]);
         var dtSorted = dts.slice().sort(function (a, b) { return a - b; });
@@ -1960,7 +1980,7 @@
         statsHTML += '<div class="rrow"><span class="rl">Median Δt</span><span class="rv">' + _fmt(medianDt, 5) + ' h</span></div>';
         if (gaps) statsHTML += '<div class="rrow"><span class="rl" style="color:var(--yellow);">Gaps (Δt &gt; 10× median)</span><span class="rv">' + gaps + '</span></div>';
         if (ds.p) {
-            var pMin = Math.min.apply(null, ds.p), pMax = Math.max.apply(null, ds.p);
+            var pMin = _aMin(ds.p), pMax = _aMax(ds.p);
             statsHTML += '<div class="rrow"><span class="rl">Pressure (psia)</span><span class="rv">' + _fmt(pMin, 2) + ' .. ' + _fmt(pMax, 2) + '</span></div>';
         } else {
             statsHTML += '<div class="rrow"><span class="rl">Pressure</span><span class="rv">— (rates only)</span></div>';

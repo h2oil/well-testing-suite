@@ -342,7 +342,35 @@
     // ─────────────────────────────────────────────────────────────────────
     // Pressure units and depth
     // ─────────────────────────────────────────────────────────────────────
-    var KPA = 0.1450377377, BAR = 14.50377377, MPA = 145.0377377;
+    var KPA = 0.1450377377, BAR = 14.50377377, MPA = 145.0377377, KGCM2 = 98.0665 * KPA;
+    // Pressure unit named in a column header (4.6.2): the gauge forms are tested first, each unit token must end at a
+    // non-letter ("kPa gauge" → kPag; "barometric" is not bar), a bracketed (g) / (a) suffix is read, and a bare
+    // psi / kPa / bar / MPa is absolute. null = the header names no pressure unit.
+    var HDR_UNITS = [
+        [/(^|[^a-z])psi\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'psig'],
+        [/(^|[^a-z])kpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'kPag'],
+        [/(^|[^a-z])mpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'MPag'],
+        [/(^|[^a-z])bar\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'barg'],
+        [/(^|[^a-z])psi\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'psia'],
+        [/(^|[^a-z])kpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'kPa'],
+        [/(^|[^a-z])mpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'MPa'],
+        [/(^|[^a-z])bar\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'bar']];
+    function headerPUnit(h) {
+        var s = String(h || '').toLowerCase();
+        for (var i = 0; i < HDR_UNITS.length; i++) if (HDR_UNITS[i][0].test(s)) return HDR_UNITS[i][1];
+        return null;
+    }
+    // Unit text of a historian tag (Live Data convention, 61-modbus-station UNITS.pressureG): psi, kPa, MPa, bar and
+    // kg/cm2 without an "a" are gauge; psia, kPa(a), bara, MPa(a) are absolute. null = not a pressure unit / empty.
+    function tagPUnit(u) {
+        var s = String(u || '').toLowerCase().replace(/\s+/g, '').replace(/²/g, '2');
+        var T = { psig: 'psig', psi: 'psig', 'psi(g)': 'psig', 'lbf/in2': 'psig', 'lb/in2': 'psig', psia: 'psia', 'psi(a)': 'psia',
+            kpa: 'kPag', kpag: 'kPag', 'kpa(g)': 'kPag', kpaa: 'kPa', 'kpa(a)': 'kPa',
+            mpa: 'MPag', mpag: 'MPag', 'mpa(g)': 'MPag', mpaa: 'MPa', 'mpa(a)': 'MPa',
+            bar: 'barg', barg: 'barg', 'bar(g)': 'barg', bara: 'bar', 'bar(a)': 'bar',
+            'kg/cm2': 'kgcm2g', 'kgf/cm2': 'kgcm2g' };
+        return Object.prototype.hasOwnProperty.call(T, s) ? T[s] : null;
+    }
     function pUnitKey(u) {
         var s = String(u || 'psia').toLowerCase().replace(/[\s()]/g, '');
         if (s === 'psig' || s === 'psi(g)') return 'psig';
@@ -351,7 +379,8 @@
         if (s === 'bar' || s === 'bara') return 'bar';
         if (s === 'barg' || s === 'bar(g)') return 'barg';
         if (s === 'mpa' || s === 'mpaa') return 'MPa';
-        if (s === 'mpag') return 'MPag';
+        if (s === 'mpag' || s === 'mpa(g)') return 'MPag';
+        if (s === 'kgcm2g' || s === 'kgfcm2g') return 'kgcm2g';
         return 'psia';
     }
     function toPsia(v, unit, patm) {
@@ -363,6 +392,7 @@
             case 'barg': return v * BAR + patm;
             case 'MPa': return v * MPA;
             case 'MPag': return v * MPA + patm;
+            case 'kgcm2g': return v * KGCM2 + patm;
             default: return v;
         }
     }
@@ -478,7 +508,7 @@
         }
         // pressure unit guess
         var ph = hl[cols.p] || '';
-        out.pUnitGuess = /psig/.test(ph) ? 'psig' : /psia|psi/.test(ph) ? 'psia' : /kpa/.test(ph) ? 'kPa' : /mpa/.test(ph) ? 'MPa' : /barg/.test(ph) ? 'barg' : /bar/.test(ph) ? 'bar' : null;
+        out.pUnitGuess = headerPUnit(ph);
         if (cols.T >= 0 && /degc|°c|\(c\)|_c$|\bc\b/.test(hl[cols.T] || '')) out.tempUnit = 'C';
         return out;
     }
@@ -725,14 +755,6 @@
     // ─────────────────────────────────────────────────────────────────────
     // Other sources
     // ─────────────────────────────────────────────────────────────────────
-    function _unitFromText(u) {
-        var s = String(u || '').toLowerCase();
-        if (/psig/.test(s)) return 'psig';
-        if (/kpa/.test(s)) return /g\b|\(g\)|kpag/.test(s) ? 'kPag' : 'kPa';
-        if (/mpa/.test(s)) return 'MPa';
-        if (/bar/.test(s)) return /barg|\(g\)/.test(s) ? 'barg' : 'bar';
-        return 'psia';
-    }
     // {tag, from_ms, to_ms, patm} → Promise<GaugeRecord>. Bad-quality samples are dropped; 60-s rollups flag `rollup`.
     function fromHistorian(o) {
         o = o || {};
@@ -742,7 +764,7 @@
         return Promise.resolve(H.query({ tags: [o.tag], from: o.from_ms, to: o.to_ms, agg: 'raw' })).then(function (r) {
             var s = r && r.series && r.series[0];
             if (!s || !s.t || !s.t.length) throw { ok: false, code: 'NO_DATA', errors: ['The historian returned no samples for this tag.'], bad: ['tag'] };
-            var unit = _unitFromText(s.unit), t = [], p = [], roll = false;
+            var known = tagPUnit(s.unit) || headerPUnit(s.unit), unit = known || 'psia', t = [], p = [], roll = false;
             for (var i = 0; i < s.t.length; i++) {
                 if (s.q && s.q[i] === 2) continue;
                 var v = +s.v[i], tm = +s.t[i];
@@ -752,6 +774,7 @@
             }
             if (!t.length) throw { ok: false, code: 'NO_DATA', errors: ['The historian returned no good-quality samples.'], bad: ['tag'] };
             var warnings = [];
+            if (!known) warnings.push(W('UNIT_ASSUMED', 'warn', 'The tag unit "' + String(s.unit || '').slice(0, 20) + '" is not a pressure unit this reader knows; the values were read as psia. Check the tag unit.', ['Q1']));
             if (roll) warnings.push(W('ROLLUP', 'warn', 'Part of the tag history was returned as 60-second means; early build-up detail is reduced.', ['Q2']));
             var f = _finishRecord(Float64Array.from(t), Float64Array.from(p), null, t.length, {}, warnings);
             return _record(f.t, f.p, null, { source: 'historian', name: String(o.tag || ''), zone: { mode: 'utc' }, pUnitIn: unit, patm: patm, rollup: roll }, warnings);
@@ -2573,6 +2596,9 @@
     // ─────────────────────────────────────────────────────────────────────
     D.resolveZone = resolveZone;
     D.sniff = sniff;
+    D.headerPUnit = headerPUnit;
+    D.tagPUnit = tagPUnit;
+    D.pUnitKey = pUnitKey;
     D.parseJob = parseJob;
     D.parse = parse;
     D.fromHistorian = fromHistorian;
@@ -2626,6 +2652,7 @@
     var r = D.parse(csv, {});
     chk('parse elapsed hours', r && r.record && r.record.n === 3 && r.record.p[2] === 1020 && r.rateTable && r.rateTable.length === 2);
     chk('psig to psia', D.parse('t,p\n0,100\n1,101\n', { pUnit: 'psig', timeFormat: 'elapsed_h' }).record.p[0] === 114.696);
+    chk('header units', [['pressure (kPag)', 'kPag'], ['pressure kPa(g)', 'kPag'], ['pressure (bar(g))', 'barg'], ['pressure (MPag)', 'MPag'], ['pressure (kPa) gauge', 'kPag'], ['p_psia', 'psia'], ['BHP [psig]', 'psig'], ['pressure (kPa)', 'kPa'], ['barometric', null], ['pressure', null]].every(function (c) { return D.headerPUnit(c[0]) === c[1]; }));
     chk('median', D.util.median([3, 1, 2, 10]) === 2.5);
     var ts = D.util.theilSen([0, 1, 2, 3, 4], [1, 3, 5, 7, 100]);
     chk('theil-sen robust', Math.abs(ts.b - 2) < 1e-12);
