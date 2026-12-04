@@ -7,24 +7,29 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ## 4.7 (draft)
 
-- **Lane fmt (branch f47/fmt; number formats and exports; tests/fmt-f47.test.js F47-1…5, all fail at c1c30f6).** One app number
-  format (host `__numFmt` / `WTS_fmtNum` / `fmt` / `_uFmt`, new `WTS_numFormat {format, parse, decimalComma}`) set by the 1,5 option and
-  never by the browser locale: off = 1,234.5 (en-US pattern; byte-identical to before in an English browser — wts-calc-golden and help
-  shots unchanged), on = 1234,5 with no thousands separator. A de-DE browser showed "2.400" for 2400 psia and the CSV / JSON export read it as
-  2.4 (crosscut-01/02; Chromium de-DE: now "2,400" → Number 2400; Vogel pwf at 150 BPD 1,423.4 psia = hand 1423.37). With 1,5 on, AGA-3
-  showed "116,189 Sm³/d" (read back as 116.189) — now "116189" (units-02); `WTS_parseNumber` / `WTS_numFormat.parse` read every app format
-  ("1,234.5"; "1234,5", "1 234,5", "1.234,5" with the option), a paste / change into a type=number field takes them (Chromium, option on:
-  "116 737,5" → 116737.5, was 1167375; "1.234,5" → 1234.5, was 1.2345); list text fields are untouched. Toggling 1,5 fires
-  `wts:number-format-changed` + a same-system `wts:unit-system-changed` (pages re-run their results; other host pages re-render).
-  Formatters that bypassed the host one now use it (29-multiwell, 23 ESD Hi-Pilot, 30 Quick Report, 12 crop log, gas lift, wellperf,
-  welldyn, wd-view, wp-tables / view / wells / inj); wellperf `_msgU`, the wp-tables list and the Unit Conversions swap parse the app format.
-  Export splitter: ranges / relations ("3 – 5 minutes", "3 of 5", "2 / 3", "10 to 20 psi") stay text (crosscut-04, was Number 3, Unit
-  "– 5 minutes"); Unit column filled from the tagged field (active system), the column head or a known unit in the label (units-11; CSV /
-  JSON only, report snapshots unchanged). Legacy wts_<key> autosave records are written through the canonical context (crosscut-03: Metric
-  160 mm → 6.29921259843 in at once, was "160" for up to 400 ms). Not converted (point-decimal / comma-grouped in either mode): the ~470
-  `toFixed` results (a point is always a decimal mark there, so they stay unambiguous with the option on) and the hand-rolled comma grouping
-  in PRiSM / DFIT / simulator (31, 38, 32 Round 7 not touched) / historian / Mini WellOS / cheminj engine text. Help: the Units sentence on
-  1,5 rewritten (2 bytes shorter); reviewedSrc of prism / wellperf / welldyn / gaslift / esdhi / units guides updated (format-only edits).
+- **Lane fmt (branch f47/fmt; number formats and exports; tests/fmt-f47.test.js F47-1…7 — F47-1…5 fail at c1c30f6, F47-6 is a
+  regression sweep, F47-7 a toggle guard).** One app number format (host `__numFmt` / `WTS_fmtNum` / `fmt` / `_uFmt`, new
+  `WTS_numFormat {format, parse, decimalComma}`) set by the 1,5 option and never by the browser locale: off = 1,234.5 (en-US pattern;
+  byte-identical to before in an English browser — wts-calc-golden strict, help shots unchanged), on = 1234,5 with no thousands
+  separator. A de-DE browser showed "2.400" for 2400 psia and the CSV / JSON export read it as 2.4 (crosscut-01/02; Chromium de-DE now
+  "2,400" → Number 2400; Vogel pwf at 150 BPD 1,423.4 psia = hand 1423.37). With 1,5 on AGA-3 showed "116,189 Sm³/d" (read back as
+  116.189) — now "116189" (units-02); `WTS_parseNumber` / `WTS_numFormat.parse` read every app format ("1,234.5"; with the option
+  "1234,5", "1 234,5", "1.234,5"), and a paste / change into a type=number field takes them (Chromium, option on: "116 737,5" →
+  116737.5, was 1167375; "1.234,5" → 1234.5, was 1.2345); text fields (lists such as wp_gl_qlist) are untouched. Toggling 1,5 fires
+  `wts:number-format-changed` + a same-system `wts:unit-system-changed` (detail.numberFormat): plug-in / safety / simulator pages re-run,
+  host pages re-render and re-run the results that were shown; Well Performance re-writes its gas-lift rate list with the new mark (a
+  same-system event must not convert it again). Formatters that bypassed the host one now follow the option: toLocaleString in
+  29-multiwell, 23 ESD Hi-Pilot, 30 Quick Report, 12 crop log, gas lift, wellperf, welldyn, wd-view, wp-tables / view / wells / inj; hand-rolled
+  comma grouping in PRiSM 01 / 35 / 36 / 37, DFIT UI 59, historian, cheminj text, Mini WellOS, admin. Export: ranges / relations
+  ("3 – 5 minutes", "3 of 5", "2 / 3", "10 to 20 psi") stay text (crosscut-04, was Number 3, Unit "– 5 minutes"); Unit column from the
+  number, the tagged field (active system), the column head or a known unit in the label after a space (units-11; CSV / JSON only,
+  report snapshots unchanged); a select's Number is its numeric option value ("5,000 psi (34.5 MPa)" = 5000 in either mode). Legacy
+  wts_<key> autosave records are written through the canonical context (crosscut-03: Metric 160 mm → 6.29921259843 in at once, was "160"
+  for up to 400 ms). Still point-decimal or comma-grouped with the option on: the ~470 `toFixed` results (a point is always a decimal
+  mark there), DFIT engine message text (56 / 57 / triage), the simulator Round 7 files (31 alarm texts, 38 live panels, 32 3D labels —
+  a comma-grouped value there exports 1000x small with the option on), Well Performance sensitivity value lists typed before a toggle.
+  Help: the Units sentence on 1,5 rewritten (2 bytes shorter); reviewedSrc of prism / wellperf / welldyn / gaslift / esdhi / units /
+  wellos / historian / cheminj guides updated (format-only edits; recompute at integration if other lanes touch those pages).
 
 ---
 
