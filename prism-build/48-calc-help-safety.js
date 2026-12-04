@@ -29,32 +29,32 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '5ca845a0', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '78a3d4cb', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
-what: ['The gas held between the hi-pilot and the relief setting, divided by the backflow rate, is the time to relief. It must exceed the ESD response. Ideal gas: a screening check.'],
+what: ['The gas held between the hi-pilot and the relief setting, divided by the backflow rate, is the time to relief. It must exceed the ESD response. Real gas (Z).'],
 when: ['Setting a hi-pilot on the choke manifold, heater or separator inlet.', 'After a change of section, relief device or ESD system.'],
 steps: [{ t: HUB + 'ESD Hi-Pilot**.', shot: 'view' }, 'Choose the **Pre-set Location** ①; every value stays editable.',
 'Enter the **Gas Backflow Rate** and check the **Hi-Pilot Setting**, relief setting and **Section MAWP**.', 'Enter the **ESD Response Time**: pilot trip to valve closed.',
 { t: CALC + 'and read the verdict, the tables, the rationale and the notes.', shot: 'res' }, '**Reset to Preset** puts back the location values.'],
 inputs: ['Pre-set Location~loc~~Direct Steam Heater Shell', 'Section Volume~volume~V~292', 'Section Gas Temp~temp~t~23',
-'Gas Backflow Rate~q~G~39.28~Worst case.', 'Gas Specific Gravity~sg~s~0.78~Not used in the time.', 'Hi-Pilot Setting~hp~p~112~At least 10 % below the MAWP.',
+'Gas Backflow Rate~q~G~39.28~Worst case.', 'Gas Specific Gravity~sg~s~0.78~Sets Z.', 'Hi-Pilot Setting~hp~p~112~At least 10 % below the MAWP.',
 'Rupture Disc / RV Setting~rd~p~125~At or below the MAWP.', 'Section MAWP~mawp~p~125', 'ESD Response Time~tresp~~5 s'],
 outputs: ['Computed Results~Time to relief, gas vented, margin.', 'Rationale~What would pass.', 'Notes~Cautions on the set points and inputs.'],
 verdicts: ['✓~PASS — t_fill~The ESD closes before the relief setting is reached. Keep the set points and response time.',
 '✗~FAIL — Hi-pilot would NOT~The relief device lifts first. Lower the hi-pilot to the value in the rationale, or shorten the ESD response.'],
 example: { title: DEF, setup: ['Heater shell: {{292|volumeFt3}} at {{23|temperature}}, backflow {{39.28|gasRate}}, hi-pilot {{112|pressureG}}, RV and MAWP {{125|pressureG}}, ESD 5 s.'],
-result: ['✗ FAIL: relief in 0.61 s, {{1995|gasVolumeStd}} vented. A pass needs {{19|pressureG}} or less.'],
-check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125 },
-expect: { pass: false, timeToReachRV_s: 0.6115 } } },
-pitfalls: ['No Z-factor: treat a small margin as a fail.', 'Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV is flagged. So are an RV above the MAWP, gas below {{-40|temperature}} and a gas SG outside 0.55–1.20.'],
+result: ['✗ FAIL: relief in 0.66 s, {{1971|gasVolumeStd}} vented. A pass needs {{24|pressureG}} or less.'],
+check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, gasSG: 0.78, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125, gasModel: 'real' },
+expect: { pass: false, timeToReachRV_s: 0.6637 } } },
+pitfalls: ['Treat a small margin as a fail.', 'Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV is flagged. So are an RV above the MAWP, gas below {{-40|temperature}} and a gas SG outside 0.55–1.20.'],
 refs: [{ std: 'ASME BPVC VIII-1 UG-134; API 520 Part I', note: 'relief set pressure' }, { std: 'API RP 14C', note: 'safety devices' }],
 related: ['esdlo', 'prv', 'liquidline'],
 shots: [Sh('view', 'both', 'ESD Hi-Pilot inputs', '', ['#wts_esdhi_loc~1']),
 Sh('res', 'desktop', 'Computed Results table', RES, [], { target: '#wts_esdhi_results .dtable:nth-child(3)', setup: CL('#wts_esdhi_calc', '#wts_esdhi_results .dtable') })]
 }),
-esdlo: Gd('esdlo', 'baa4dd72', 'wts_esdlo_', {
+esdlo: Gd('esdlo', 'c76ff530', 'wts_esdlo_', {
 keywords: ['PSL', 'leak'],
 notDocumented: ['calc_btn~' + ST + '5', 'reset_btn~step 6'],
 purpose: 'Checks that the lo-pilot (PSL) set point trips the ESD on a target leak in time, without false trips.',
@@ -64,25 +64,25 @@ steps: [{ t: HUB + 'ESD Lo-Pilot**.', shot: 'view' }, 'Choose the **Lo-Pilot Loc
 'Set the **False-Trip Margin below P_flow**. Leave **PSL Set Point to Check** blank for the recommended value.', { t: CALC + 'and read the **Status** card.', shot: 'res' },
 '**Reset Defaults** puts every field back.'],
 inputs: ['Lo-Pilot Location~location~~Upstream of Heater Choke', 'Section Volume~volume~V~662', 'Section Flowing Pressure~pflow~p~662', 'Detectable Leak Rate~qleak~G~25',
-'Section Gas Temperature~temp~t~60', 'WHSIP~whsip~p~2100~Reference only.', 'Required Detection Time~tresp~~5 s', 'False-Trip Margin below P_flow~margin~P~5',
+'Section Gas Temperature~temp~t~60', 'Gas SG~sg~s~0.78~Sets Z.', 'WHSIP~whsip~p~2100~Reference only.', 'Required Detection Time~tresp~~5 s', 'False-Trip Margin below P_flow~margin~P~5',
 'PSL Set Point to Check~psl~p~~Blank: flowing pressure less the margin.'],
 outputs: ['PSL Setting~Recommended set point and trip window.'],
 verdicts: ['✓~PASS — PSL trips~The PSL trips in time. Use the recommended set point.', '⚠~PASS, but the drawdown~The drop is under {{2|pressure}}, close to gauge noise. Check that the pilot can resolve it.',
 '✗~inside the false-trip margin~Normal swings would trip the ESD. Lower the set point to the value shown.', '✗~at or below atmospheric~This PSL never trips. Raise it above {{0|pressureG}}.',
 '✗~FAIL — the leak takes~The leak is seen too late. Put the PSL nearer the leak, reduce the margin or detect the rate of change.'],
 example: { title: DEF, setup: ['Heater choke: {{662|volumeFt3}} at {{662|pressureG}}, leak {{25|gasRate}}, 5 s, margin {{5|pressure}}, PSL blank.'],
-result: ['A drop of {{32.1|pressure|1}} in 5 s. ✓ PASS: the PSL of {{657|pressureG}} trips after 0.78 s.'],
-check: { kind: 'compute', fn: 'WTS_esdLoPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 662, sectionFlowingPressure_psig: 662, detectableLeakRate_MMscfd: 25, esdResponseTime_s: 5 },
-expect: { pass: true, timeToTrip_s: 0.7782, psl_target_psig: 657 } } },
+result: ['A drop of {{22.5|pressure|1}} in 5 s. ✓ PASS: the PSL of {{657|pressureG}} trips after 1.12 s.'],
+check: { kind: 'compute', fn: 'WTS_esdLoPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 662, sectionFlowingPressure_psig: 662, detectableLeakRate_MMscfd: 25, esdResponseTime_s: 5, gasSG: 0.78, gasModel: 'real' },
+expect: { pass: true, timeToTrip_s: 1.1176, psl_target_psig: 657 } } },
 pitfalls: ['A real drawdown is slower: allow margin on the time.'],
 refs: [{ std: 'API RP 14C', note: 'PSL set points' }, { std: 'API RP 521', note: 'depressuring' }],
 related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '5160b050', '', {
+hydrate: Gd('hydrate', 'c0b7a7ef', '', {
 keywords: ['methanol', 'glycol'],
-notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
+notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~as segment 2'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
 what: ['Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt or Nielsen–Bucklin) that puts it a margin below the target.'],
 when: ['Will the choke form hydrates?', 'A quick inhibitor rate.'],
@@ -98,15 +98,15 @@ outputs: ['Risk badge~NO HYDRATE RISK, MARGINAL (within {{5|tempDelta}}) or HYDR
 example: { title: DEF, setup: ['Methanol, {{25|gasRate}}, {{400|liquidRate}} water, gas SG 0.78; after the choke {{885|pressureG}} at {{41|temperature}}.'],
 result: ['After the choke: hydrates at {{65.6|temperature|1}}, HYDRATE RISK; 31.3 wt % methanol. At the recommended rate the card shows NO INHIBITOR SHORTFALL.'],
 check: { kind: 'page', tol: 0.002, expectIds: { hy_thyd_1: 65.59, hy_status_1: 'NO INHIBITOR SHORTFALL' }, expectText: ['HYDRATE RISK — T_op below T_hyd'] } },
-pitfalls: ['Sweet gas and free water only: condensed water is on [[cheminj]].'],
+pitfalls: ['Sweet gas only; the engine of [[cheminj]].'],
 refs: [{ std: 'Hammerschmidt equation', note: 'depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }],
 related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', '455515b0', 'cj_', {
+cheminj: Gd('cheminj', '115d2e74', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing'],
-notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields behind the two Advanced toggles (inputs); each has an ⓘ note', 'cal_pd~label over 60 characters; described under Air pressure during the test'],
+notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields; each has an ⓘ note', 'cal_pd~see Air pressure during the test'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
 what: ['The page checks the spread for hydrates and designs the inhibitor for the coldest point each line protects; other chemicals use ppm doses. Each line gets a rate, pump setting and pressure.'],
 when: ['Hydrates, H2S or treating chemicals.', 'Setting injection pumps.'],
@@ -151,7 +151,7 @@ refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, 
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
 }),
-liquidline: Gd('liquidline', 'e91ae97b', 'wts_ll_', {
+liquidline: Gd('liquidline', 'c5133f7a', 'wts_ll_', {
 keywords: ['blowby', 'LCV'],
 notDocumented: ['calc_btn~' + ST + '4', 'gor~read-only, gas rate ÷ oil rate'],
 purpose: 'Gas blowby through a failed-open separator dump valve: is a restrictive orifice needed, and does it protect the tank?',
@@ -161,7 +161,7 @@ steps: [{ t: 'Select **Liquid Line / RO**' + TS, shot: 'view' }, 'In **Gas Blowb
 'Enter the **RO Size** in 64ths, the **Tank Max Design** and the **Vent Line** data.', { t: CALC + 'and read **RO Required?** and **RO Adequacy** ②.', shot: 'res' },
 'Keep ignition out of the **Lean Flammability Footprint**.'],
 inputs: ['Separator Press~sep_p~p~1440~Relief or design pressure.', 'Oil Rate~qoil~Q~2500', 'Oil Temp~t_oil~t~100~Also the gas temperature.', 'Oil SG~sg_oil~s~0.85',
-'Gas SG~sg_gas~s~0.78', 'Gas Flow Rate~q_gas~G~25', 'LCV Size~lcv~~“4"”~Sets the Cv.', 'LCV Type~lcvtype~~FULL PORT EQUAL %', 'RO Size~ro_size~~58',
+'Gas SG~sg_gas~s~0.78', 'Gas Flow Rate~q_gas~G~25', 'LCV Size~lcv~~“4"”~Sets the Cv.', 'LCV Type~lcvtype~~FULL PORT EQUAL %', 'RO Size~ro_size~~58', 'RO Discharge Coefficient Cd~ro_cd~~1~1 = upper bound.',
 'Tank Max Design~tank_p~p~50', 'Tank Type~tank_type~~Atmospheric', 'NPS~vent_nps~~“6"”~Vent size.', 'Schedule~vent_sch~~40', 'Length~vent_len~L~100', 'Wind Velocity~wind~W~20'],
 outputs: ['Installed RO Throughput~Adequate below the vent capacity. If not, fit a smaller RO.'],
 example: { title: DEF, setup: ['{{1440|pressureG}}, LCV “4"”, 58/64 RO, vent “6"” of {{100|length}}.'],
@@ -173,7 +173,7 @@ refs: [{ std: 'API 520 Part I', note: 'critical gas flow' }],
 related: ['sep', 'tank', 'esdhi'],
 shots: [Sh('view', 'both', 'Liquid Line / RO inputs', '', ['#wts_ll_sep_p~1']), Sh('res', 'desktop', 'Results', RES, ['#wts_ll_results table~2'], T('#wts_ll_results table'))]
 }),
-pipelife: Gd('pipelife', 'cd99e45b', 'wts_pl_', {
+pipelife: Gd('pipelife', 'e6ab65b4', 'wts_pl_', {
 keywords: ['erosion', 'sand'],
 notDocumented: ['import~step 2', '^wts_pl_seg\\d_~segment table cells: the Pipe Segments row'],
 purpose: 'Sand-erosion rate and remaining service life of each pipe segment from the wellhead to the flare.',

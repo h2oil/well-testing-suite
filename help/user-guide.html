@@ -1732,7 +1732,7 @@
 <article class="help-guide" data-help-route="esdhi"><h3 class="help-h" id="help-esdhi-top" tabindex="-1"><span class="bk-n">7.1</span> ESD Hi-Pilot</h3>
 <p class="help-purpose">Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.</p>
 <section class="help-sec" id="help-esdhi-what"><h4>What it does</h4>
-<p>The gas held between the hi-pilot and the relief setting, divided by the backflow rate, is the time to relief. It must exceed the ESD response. Ideal gas: a screening check.</p>
+<p>The gas held between the hi-pilot and the relief setting, divided by the backflow rate, is the time to relief. It must exceed the ESD response. Real gas (Z).</p>
 </section>
 <section class="help-sec" id="help-esdhi-when"><h4>When to use it</h4>
 <ul><li>Setting a hi-pilot on the choke manifold, heater or separator inlet.</li><li>After a change of section, relief device or ESD system.</li></ul>
@@ -1743,7 +1743,7 @@
 </li><li><b>Reset to Preset</b> puts back the location values.</li></ol>
 </section>
 <section class="help-sec" id="help-esdhi-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Pre-set Location</td><td>Direct Steam Heater Shell</td><td></td></tr><tr><td>Section Volume</td><td>292 ft³ (8.27 m³)</td><td></td></tr><tr><td>Section Gas Temp</td><td>23 °F (-5 °C)</td><td></td></tr><tr><td>Gas Backflow Rate</td><td>39.28 MMSCFD (1112 10³ Sm³/d)</td><td>Worst case.</td></tr><tr><td>Gas Specific Gravity</td><td>0.78</td><td>Not used in the time.</td></tr><tr><td>Hi-Pilot Setting</td><td>112 psig (772 kPa(g))</td><td>At least 10 % below the MAWP.</td></tr><tr><td>Rupture Disc / RV Setting</td><td>125 psig (862 kPa(g))</td><td>At or below the MAWP.</td></tr><tr><td>Section MAWP</td><td>125 psig (862 kPa(g))</td><td></td></tr><tr><td>ESD Response Time</td><td>5 s</td><td></td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Pre-set Location</td><td>Direct Steam Heater Shell</td><td></td></tr><tr><td>Section Volume</td><td>292 ft³ (8.27 m³)</td><td></td></tr><tr><td>Section Gas Temp</td><td>23 °F (-5 °C)</td><td></td></tr><tr><td>Gas Backflow Rate</td><td>39.28 MMSCFD (1112 10³ Sm³/d)</td><td>Worst case.</td></tr><tr><td>Gas Specific Gravity</td><td>0.78</td><td>Sets Z.</td></tr><tr><td>Hi-Pilot Setting</td><td>112 psig (772 kPa(g))</td><td>At least 10 % below the MAWP.</td></tr><tr><td>Rupture Disc / RV Setting</td><td>125 psig (862 kPa(g))</td><td>At or below the MAWP.</td></tr><tr><td>Section MAWP</td><td>125 psig (862 kPa(g))</td><td></td></tr><tr><td>ESD Response Time</td><td>5 s</td><td></td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-esdhi-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Computed Results</td><td>Time to relief, gas vented, margin.</td></tr><tr><td>Rationale</td><td>What would pass.</td></tr><tr><td>Notes</td><td>Cautions on the set points and inputs.</td></tr></tbody></table>
@@ -1753,12 +1753,12 @@
 <p><b>The default inputs</b></p>
 <ul><li>Heater shell: 292 ft³ (8.27 m³) at 23 °F (-5 °C), backflow 39.28 MMSCFD (1112 10³ Sm³/d), hi-pilot 112 psig (772 kPa(g)), RV and MAWP 125 psig (862 kPa(g)), ESD 5 s.</li></ul>
 <p>Result:</p>
-<ul><li>✗ FAIL: relief in 0.61 s, 1995 scf (56.5 Sm³) vented. A pass needs 19 psig (131 kPa(g)) or less.</li></ul>
+<ul><li>✗ FAIL: relief in 0.66 s, 1971 scf (55.8 Sm³) vented. A pass needs 24 psig (165 kPa(g)) or less.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-esdhi-tips"><h4>Tips and pitfalls</h4>
 <p><b>Pitfalls</b></p>
-<ul><li>No Z-factor: treat a small margin as a fail.</li><li>Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within 5 psi (34.5 kPa) of the RV is flagged. So are an RV above the MAWP, gas below -40 °F (-40 °C) and a gas SG outside 0.55–1.20.</li></ul>
+<ul><li>Treat a small margin as a fail.</li><li>Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within 5 psi (34.5 kPa) of the RV is flagged. So are an RV above the MAWP, gas below -40 °F (-40 °C) and a gas SG outside 0.55–1.20.</li></ul>
 </section>
 <section class="help-sec" id="help-esdhi-refs"><h4>Standards and references</h4>
 <ul><li>ASME BPVC VIII-1 UG-134; API 520 Part I — relief set pressure</li><li>API RP 14C — safety devices</li></ul>
@@ -1782,7 +1782,7 @@
 </li><li><b>Reset Defaults</b> puts every field back.</li></ol>
 </section>
 <section class="help-sec" id="help-esdlo-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Lo-Pilot Location</td><td>Upstream of Heater Choke</td><td></td></tr><tr><td>Section Volume</td><td>662 ft³ (18.7 m³)</td><td></td></tr><tr><td>Section Flowing Pressure</td><td>662 psig (4564 kPa(g))</td><td></td></tr><tr><td>Detectable Leak Rate</td><td>25 MMSCFD (708 10³ Sm³/d)</td><td></td></tr><tr><td>Section Gas Temperature</td><td>60 °F (15.6 °C)</td><td></td></tr><tr><td>WHSIP</td><td>2100 psig (14479 kPa(g))</td><td>Reference only.</td></tr><tr><td>Required Detection Time</td><td>5 s</td><td></td></tr><tr><td>False-Trip Margin below P_flow</td><td>5 psi (34.5 kPa)</td><td></td></tr><tr><td>PSL Set Point to Check</td><td></td><td>Blank: flowing pressure less the margin.</td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Lo-Pilot Location</td><td>Upstream of Heater Choke</td><td></td></tr><tr><td>Section Volume</td><td>662 ft³ (18.7 m³)</td><td></td></tr><tr><td>Section Flowing Pressure</td><td>662 psig (4564 kPa(g))</td><td></td></tr><tr><td>Detectable Leak Rate</td><td>25 MMSCFD (708 10³ Sm³/d)</td><td></td></tr><tr><td>Section Gas Temperature</td><td>60 °F (15.6 °C)</td><td></td></tr><tr><td>Gas SG</td><td>0.78</td><td>Sets Z.</td></tr><tr><td>WHSIP</td><td>2100 psig (14479 kPa(g))</td><td>Reference only.</td></tr><tr><td>Required Detection Time</td><td>5 s</td><td></td></tr><tr><td>False-Trip Margin below P_flow</td><td>5 psi (34.5 kPa)</td><td></td></tr><tr><td>PSL Set Point to Check</td><td></td><td>Blank: flowing pressure less the margin.</td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-esdlo-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>PSL Setting</td><td>Recommended set point and trip window.</td></tr></tbody></table>
@@ -1792,7 +1792,7 @@
 <p><b>The default inputs</b></p>
 <ul><li>Heater choke: 662 ft³ (18.7 m³) at 662 psig (4564 kPa(g)), leak 25 MMSCFD (708 10³ Sm³/d), 5 s, margin 5 psi (34.5 kPa), PSL blank.</li></ul>
 <p>Result:</p>
-<ul><li>A drop of 32.1 psi (221.3 kPa) in 5 s. ✓ PASS: the PSL of 657 psig (4530 kPa(g)) trips after 0.78 s.</li></ul>
+<ul><li>A drop of 22.5 psi (155.1 kPa) in 5 s. ✓ PASS: the PSL of 657 psig (4530 kPa(g)) trips after 1.12 s.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-esdlo-tips"><h4>Tips and pitfalls</h4>
@@ -1835,7 +1835,7 @@
 </section>
 <section class="help-sec" id="help-hydrate-tips"><h4>Tips and pitfalls</h4>
 <p><b>Pitfalls</b></p>
-<ul><li>Sweet gas and free water only: condensed water is on Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>).</li></ul>
+<ul><li>Sweet gas only; the engine of Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>).</li></ul>
 </section>
 <section class="help-sec" id="help-hydrate-refs"><h4>Standards and references</h4>
 <ul><li>Hammerschmidt equation — depression</li><li>Towler and Mokhatab (2005) — hydrate temperature</li></ul>
@@ -1898,7 +1898,7 @@
 </li><li>Keep ignition out of the <b>Lean Flammability Footprint</b>.</li></ol>
 </section>
 <section class="help-sec" id="help-liquidline-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Separator Press</td><td>1440 psig (9928 kPa(g))</td><td>Relief or design pressure.</td></tr><tr><td>Oil Rate</td><td>2500 BPD (397 m³/d)</td><td></td></tr><tr><td>Oil Temp</td><td>100 °F (37.8 °C)</td><td>Also the gas temperature.</td></tr><tr><td>Oil SG</td><td>0.85</td><td></td></tr><tr><td>Gas SG</td><td>0.78</td><td></td></tr><tr><td>Gas Flow Rate</td><td>25 MMSCFD (708 10³ Sm³/d)</td><td></td></tr><tr><td>LCV Size</td><td>“4&quot;”</td><td>Sets the Cv.</td></tr><tr><td>LCV Type</td><td>FULL PORT EQUAL %</td><td></td></tr><tr><td>RO Size</td><td>58</td><td></td></tr><tr><td>Tank Max Design</td><td>50 psig (345 kPa(g))</td><td></td></tr><tr><td>Tank Type</td><td>Atmospheric</td><td></td></tr><tr><td>NPS</td><td>“6&quot;”</td><td>Vent size.</td></tr><tr><td>Schedule</td><td>40</td><td></td></tr><tr><td>Length</td><td>100 ft (30.5 m)</td><td></td></tr><tr><td>Wind Velocity</td><td>20 mph (8.94 m/s)</td><td></td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Separator Press</td><td>1440 psig (9928 kPa(g))</td><td>Relief or design pressure.</td></tr><tr><td>Oil Rate</td><td>2500 BPD (397 m³/d)</td><td></td></tr><tr><td>Oil Temp</td><td>100 °F (37.8 °C)</td><td>Also the gas temperature.</td></tr><tr><td>Oil SG</td><td>0.85</td><td></td></tr><tr><td>Gas SG</td><td>0.78</td><td></td></tr><tr><td>Gas Flow Rate</td><td>25 MMSCFD (708 10³ Sm³/d)</td><td></td></tr><tr><td>LCV Size</td><td>“4&quot;”</td><td>Sets the Cv.</td></tr><tr><td>LCV Type</td><td>FULL PORT EQUAL %</td><td></td></tr><tr><td>RO Size</td><td>58</td><td></td></tr><tr><td>RO Discharge Coefficient Cd</td><td>1</td><td>1 = upper bound.</td></tr><tr><td>Tank Max Design</td><td>50 psig (345 kPa(g))</td><td></td></tr><tr><td>Tank Type</td><td>Atmospheric</td><td></td></tr><tr><td>NPS</td><td>“6&quot;”</td><td>Vent size.</td></tr><tr><td>Schedule</td><td>40</td><td></td></tr><tr><td>Length</td><td>100 ft (30.5 m)</td><td></td></tr><tr><td>Wind Velocity</td><td>20 mph (8.94 m/s)</td><td></td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-liquidline-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Installed RO Throughput</td><td>Adequate below the vent capacity. If not, fit a smaller RO.</td></tr></tbody></table>
@@ -2083,7 +2083,7 @@
 <article class="help-guide" data-help-route="sep"><h3 class="help-h" id="help-sep-top" tabindex="-1"><span class="bk-n">8.1</span> Separator Retention</h3>
 <p class="help-purpose">Estimates how long liquid stays in the separator from its capacity, the liquid level and the flow rate.</p>
 <section class="help-sec" id="help-sep-what"><h4>What it does</h4>
-<p>Retention time is the liquid held divided by the liquid rate. On a horizontal vessel a gauge reads height; the page can turn a level in % of the ID into % of volume.</p>
+<p>Retention time = liquid held ÷ liquid rate. A horizontal gauge reads height; the page can convert % of the ID to % of volume.</p>
 </section>
 <section class="help-sec" id="help-sep-when"><h4>When to use it</h4>
 <ul><li>Before a test, at the expected liquid rate.</li><li>When the rate or the level set point changes.</li></ul>
@@ -2093,7 +2093,7 @@
 </li><li>Enter the <b>Separator Capacity</b> <span class="help-co" aria-label="call-out 1">1</span> and the <b>Fluid Level</b> <span class="help-co" aria-label="call-out 2">2</span>; choose the <b>Level Basis</b> <span class="help-co" aria-label="call-out 3">3</span>.</li><li>Enter the liquid <b>Flow Rate</b> <span class="help-co" aria-label="call-out 4">4</span>: oil plus water.</li><li>Select <b>Calculate</b>. Read the time and status; compare them with the <b>Guidelines</b>.</li></ol>
 </section>
 <section class="help-sec" id="help-sep-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Separator Capacity</td><td>17.4 bbl (2.77 m³)</td><td></td></tr><tr><td>Fluid Level</td><td>50 %</td><td></td></tr><tr><td>Level Basis</td><td></td><td>% of ID height for a gauge on a horizontal vessel.</td></tr><tr><td>Flow Rate</td><td>6600 BPD (1049 m³/d)</td><td></td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Separator Capacity</td><td>17.4 bbl (2.77 m³)</td><td></td></tr><tr><td>Fluid Level</td><td>50 %</td><td></td></tr><tr><td>Level Basis</td><td></td><td>% of ID height (horizontal gauge).</td></tr><tr><td>Flow Rate</td><td>6600 BPD (1049 m³/d)</td><td></td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-sep-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Retention Time</td><td>In mm:ss and minutes.</td></tr><tr><td>Status</td><td>ADEQUATE from 3 minutes, LOW from 1, CRITICALLY LOW below: raise the level or cut the rate.</td></tr></tbody></table>
@@ -2122,7 +2122,7 @@
 <article class="help-guide" data-help-route="seprate"><h3 class="help-h" id="help-seprate-top" tabindex="-1"><span class="bk-n">8.2</span> Separator Rating</h3>
 <p class="help-purpose">Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.</p>
 <section class="help-sec" id="help-seprate-what"><h4>What it does</h4>
-<p>K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the BS&amp;W (see <a class="bk-x" href="#help-glossary-bsw">Appendix B</a>). The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z: Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>), or typed.</p>
+<p>One engine with Separator Handling (see <a class="bk-x" href="#help-sephand-top">Chapter 8.3</a>): K by orientation, foaming and mist pad; gas above the liquid (horizontal) or the full bore (vertical); water from the BS&amp;W (see <a class="bk-x" href="#help-glossary-bsw">Appendix B</a>); target 3, 5 or 10 minutes by foaming. Z: Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>), or typed.</p>
 </section>
 <section class="help-sec" id="help-seprate-when"><h4>When to use it</h4>
 <ul><li>Before a test, at the expected gas and oil rates.</li><li>When the rates rise or the fluid foams.</li></ul>
@@ -2132,7 +2132,7 @@
 </li><li>Enter <b>Separator Details</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>Fluid Data</b>.</li><li>Set the <b>Foaming Tendency</b>: it sets K and the target.</li><li>Select <b>Calculate</b>. Read PASS or FAIL, then any red row.</li></ol>
 </section>
 <section class="help-sec" id="help-seprate-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Orientation</td><td></td><td></td></tr><tr><td>Separator ID</td><td>36 in (914 mm)</td><td></td></tr><tr><td>Seam-to-Seam Length</td><td>10 ft (3.05 m)</td><td></td></tr><tr><td>Normal Liquid Level</td><td>50 %</td><td>% of the ID height.</td></tr><tr><td>Operating Pressure</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>Temperature</td><td>100 °F (37.8 °C)</td><td></td></tr><tr><td>Oil Rate</td><td>3000 BPD (477 m³/d)</td><td></td></tr><tr><td>Gas Rate</td><td>5 MMSCFD (142 10³ Sm³/d)</td><td></td></tr><tr><td>Oil API Gravity</td><td></td><td></td></tr><tr><td>Gas SG</td><td></td><td></td></tr><tr><td>Z-factor</td><td></td><td></td></tr><tr><td>BS&amp;W</td><td></td><td></td></tr><tr><td>Foaming Tendency</td><td></td><td></td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Orientation</td><td></td><td></td></tr><tr><td>Separator ID</td><td>36 in (914 mm)</td><td></td></tr><tr><td>Seam-to-Seam Length</td><td>10 ft (3.05 m)</td><td></td></tr><tr><td>Normal Liquid Level</td><td>50 %</td><td>% of the ID height.</td></tr><tr><td>Mist Eliminator</td><td></td><td></td></tr><tr><td>Operating Pressure</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>Temperature</td><td>100 °F (37.8 °C)</td><td></td></tr><tr><td>Oil Rate</td><td>3000 BPD (477 m³/d)</td><td></td></tr><tr><td>Gas Rate</td><td>5 MMSCFD (142 10³ Sm³/d)</td><td></td></tr><tr><td>Oil API Gravity</td><td></td><td></td></tr><tr><td>Gas SG</td><td></td><td></td></tr><tr><td>Z-factor</td><td></td><td></td></tr><tr><td>BS&amp;W</td><td></td><td></td></tr><tr><td>Foaming Tendency</td><td></td><td></td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-seprate-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Actual Gas Velocity</td><td>EXCEEDS LIMIT: larger ID or less gas.</td></tr><tr><td>Retention Time</td><td>Short: a longer vessel or less liquid.</td></tr></tbody></table>
@@ -2181,9 +2181,9 @@
 </section>
 <section class="help-sec" id="help-sephand-example"><h4>Worked example</h4>
 <p><b>Fixing the defaults</b></p>
-<ul><li>500 psig (3447 kPa(g)) to 100 psig (689 kPa(g)), 3000 BPD (477 m³/d), 5 MMSCFD (142 10³ Sm³/d); then PCV size and Line size 6 in (152 mm).</li></ul>
+<ul><li>500 psig (3447 kPa(g)) to 100 psig (689 kPa(g)), 3000 BPD (477 m³/d), 5 MMSCFD (142 10³ Sm³/d); then PCV and Line size 6 in (152 mm), length 17 ft (5.18 m).</li></ul>
 <p>Result:</p>
-<ul><li>Defaults: FAIL, the gas PCV and line above 20 m/s.</li><li>At 6 in (152 mm): PASS.</li></ul>
+<ul><li>Defaults: FAIL: oil retention, gas PCV and line.</li><li>Then: PASS.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-sephand-tips"><h4>Tips and pitfalls</h4>
@@ -2213,7 +2213,7 @@
 </li><li>Enter the <b>Liquid Rate</b> <span class="help-co" aria-label="call-out 1">1</span>, oil plus water, and its <b>Water Cut</b>.</li><li>Enter the <b>Inlet Temperature</b> and <b>Outlet Temperature</b> <span class="help-co" aria-label="call-out 2">2</span>.</li><li>Select <b>Calculate</b>. Read the fired duty, diesel and category.</li></ol>
 </section>
 <section class="help-sec" id="help-heater-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Liquid Rate</td><td>5000 BPD (795 m³/d)</td><td></td></tr><tr><td>API Gravity</td><td></td><td></td></tr><tr><td>Inlet Temperature</td><td>20</td><td>Degrees Celsius.</td></tr><tr><td>Outlet Temperature</td><td>65</td><td>Degrees Celsius.</td></tr><tr><td>Water Cut</td><td></td><td></td></tr><tr><td>Heater Efficiency</td><td></td><td></td></tr><tr><td>Burners</td><td></td><td>Dual adds a Per Burner row (half each).</td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Liquid Rate</td><td>5000 BPD (795 m³/d)</td><td></td></tr><tr><td>API Gravity</td><td></td><td></td></tr><tr><td>Inlet Temperature</td><td>20</td><td>Degrees Celsius.</td></tr><tr><td>Outlet Temperature</td><td>65</td><td>Degrees Celsius.</td></tr><tr><td>Water Cut</td><td></td><td></td></tr><tr><td>Heater Efficiency</td><td></td><td></td></tr><tr><td>Burners</td><td></td><td>Dual adds a Per Burner row (half each).</td></tr><tr><td>Gas Rate</td><td></td><td></td></tr><tr><td>Gas SG</td><td></td><td></td></tr><tr><td>Coil Pressure</td><td></td><td></td></tr><tr><td>Downstream Pressure</td><td></td><td>Blank: no J-T target.</td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-heater-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Fired Duty</td><td>Duty divided by the efficiency.</td></tr><tr><td>Diesel Consumption</td><td>Per hour.</td></tr><tr><td>Category</td><td>By fired duty.</td></tr></tbody></table>
@@ -2226,8 +2226,6 @@
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-heater-tips"><h4>Tips and pitfalls</h4>
-<p><b>Tips</b></p>
-<ul><li>Gas through the coil needs extra duty.</li></ul>
 <p><b>Pitfalls</b></p>
 <ul><li>The temperatures stay in degrees Celsius in Imperial mode.</li></ul>
 </section>
@@ -2282,7 +2280,7 @@
 <article class="help-guide" data-help-route="tank"><h3 class="help-h" id="help-tank-top" tabindex="-1"><span class="bk-n">8.6</span> Tank Calculator</h3>
 <p class="help-purpose">Tank volumes, fill % and strapping factors, a rate from two tank readings, and the deck loading of a full tank.</p>
 <section class="help-sec" id="help-tank-what"><h4>What it does</h4>
-<p>Five cards, each with its own Calculate button. A horizontal tank strapping factor changes with level: it is given at your level and as an average.</p>
+<p>Five cards, each with its own Calculate. A horizontal tank&#39;s strapping factor is given at your level and as an average.</p>
 </section>
 <section class="help-sec" id="help-tank-when"><h4>When to use it</h4>
 <ul><li>Gauging a gauge or surge tank in a test.</li><li>Checking a meter against the tank.</li></ul>
@@ -2404,7 +2402,7 @@
 </li><li>Enter the total <b>Air Flow</b> <span class="help-co" aria-label="call-out 1">1</span> and the <b>Required Pressure</b>.</li><li>Choose the <b>Duty Pattern</b> <span class="help-co" aria-label="call-out 2">2</span> and the other options.</li><li>Select <b>Calculate</b>. Read the capacity, receiver and type.</li></ol>
 </section>
 <section class="help-sec" id="help-aircomp-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Air Flow</td><td>150 SCFM</td><td></td></tr><tr><td>Required Pressure</td><td></td><td>Not used in the sizing.</td></tr><tr><td>Duty Pattern</td><td></td><td></td></tr><tr><td>Application</td><td></td><td></td></tr><tr><td>Oil-Free Required?</td><td></td><td></td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Air Flow</td><td>150 SCFM</td><td></td></tr><tr><td>Required Pressure</td><td></td><td>Not used in the calculation.</td></tr><tr><td>Duty Pattern</td><td></td><td></td></tr><tr><td>Application</td><td></td><td></td></tr><tr><td>Oil-Free Required?</td><td></td><td></td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-aircomp-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Selected Capacity</td><td>Demand + 10 %.</td></tr><tr><td>Compressor Type</td><td>Rotary Screw or Reciprocating.</td></tr></tbody></table>

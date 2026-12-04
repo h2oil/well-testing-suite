@@ -20,11 +20,11 @@ var g = {};
 
 g.sep = A(S('sep', 'a8436816', ['retention', 'residence time']), {
 purpose: 'Estimates how long liquid stays in the separator from its capacity, the liquid level and the flow rate.',
-what: ['Retention time is the liquid held divided by the liquid rate. On a horizontal vessel a gauge reads height; the page can turn a level in % of the ID into % of volume.'],
+what: ['Retention time = liquid held ÷ liquid rate. A horizontal gauge reads height; the page can convert % of the ID to % of volume.'],
 when: ['Before a test, at the expected liquid rate.', 'When the rate or the level set point changes.'],
 steps: [H('Separator Retention'), 'Enter the **Separator Capacity** ① and the **Fluid Level** ②; choose the **Level Basis** ③.',
 'Enter the liquid **Flow Rate** ④: oil plus water.', CALC + 'the time and status; compare them with the **Guidelines**.'],
-inputs: [I('Separator Capacity', 'sp_cap', '{{17.4|volume}}'), I('Fluid Level', 'sp_lvl', '50 %'), I('Level Basis', 'sp_basis', 0, '% of ID height for a gauge on a horizontal vessel.'), I('Flow Rate', 'sp_q', '{{6600|liquidRate}}')],
+inputs: [I('Separator Capacity', 'sp_cap', '{{17.4|volume}}'), I('Fluid Level', 'sp_lvl', '50 %'), I('Level Basis', 'sp_basis', 0, '% of ID height (horizontal gauge).'), I('Flow Rate', 'sp_q', '{{6600|liquidRate}}')],
 outputs: [O('Retention Time', 'In mm:ss and minutes.'), O('Status', 'ADEQUATE from 3 minutes, LOW from 1, CRITICALLY LOW below: raise the level or cut the rate.')],
 example: { title: DEF, setup: ['{{17.4|volume}} at 50 %, {{6600|liquidRate}}.'], result: ['{{8.7|volume|1}} held; 1.9 minutes: LOW — May be insufficient.'],
 check: P('calcSepRetention', 0, { expectIds: { sp_res: 8.7 }, expectText: ['1.9 minutes', 'LOW — May be insufficient'] }) },
@@ -32,12 +32,12 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', 'a9af7a52', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', 'a0b552c0', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
-what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z: [[gaspvt]], or typed.'],
+what: ['One engine with [[sephand]]: K by orientation, foaming and mist pad; gas above the liquid (horizontal) or the full bore (vertical); water from the [[glossary#bsw|BS&W]]; target 3, 5 or 10 minutes by foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
 steps: [H('Separator Rating'), 'Enter **Separator Details** ① and **Fluid Data**.', 'Set the **Foaming Tendency**: it sets K and the target.', CALC + 'PASS or FAIL, then any red row.'],
-inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'),
+inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'), I('Mist Eliminator', 'sr_mist'),
 I('Operating Pressure', 'sr_p', '{{500|pressureG}}'), I('Temperature', 'sr_t', '{{100|temperature}}'), I('Oil Rate', 'sr_qo', '{{3000|liquidRate}}'),
 I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('Z-factor', 'sr_z'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
 outputs: [O('Actual Gas Velocity', 'EXCEEDS LIMIT: larger ID or less gas.'), O('Retention Time', 'Short: a longer vessel or less liquid.')],
@@ -48,7 +48,7 @@ tips: ['Low pressure tends to fail the gas check; high liquid rates fail retenti
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
-g.sephand = A(S('sephand', '638a977e', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
+g.sephand = A(S('sephand', '48e57160', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
 purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
 what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
 'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],
@@ -69,25 +69,26 @@ verdicts: [{ mark: '✗', match: 'exceeds Souders-Brown', text: 'Gas too fast: l
 { mark: '✗', match: ' > limit ', text: 'Outlet too fast: upsize it or add a line.' }, { mark: '⚠', match: 'erosional', text: 'Above erosional: upsize the line or split the flow.' },
 { mark: '⚠', match: 'turbine warn', text: 'Use a larger meter bore.' }, { mark: '⚠', match: '4-phase service', text: 'Screened as 3-phase: check solids separately.' }, { mark: '⚠', match: 'slug capacity is zero', text: 'Raise the HHLL above the NLL.' }],
 verdictCases: [C({}), C({ sh_qg: '60' }), C({ sh_qg: '5', sh_qo: '6000', sh_bsw: '60', sh_service: '4', sh_hhll: '50', sh_vlimt: '2' }), C({ sh_service: '2' }), C({ sh_vlimg: '60', sh_gpcv: '4' })],
-example: { title: 'Fixing the defaults', setup: ['{{500|pressureG}} to {{100|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then PCV size and Line size {{6|lengthSmall}}.'],
-result: ['Defaults: FAIL, the gas PCV and line above 20 m/s.', 'At {{6|lengthSmall}}: PASS.'],
-check: P('calcSepHandling', { sh_service: '3', sh_qo: '3000', sh_bsw: '20', sh_hhll: '80', sh_vlimt: '6', sh_vlimg: '20', sh_gpcv: '6', sh_gline: '6' }, { expectText: ['Verdict — PASS'], absentText: ['PASS WITH WARNINGS'] }) },
+example: { title: 'Fixing the defaults', setup: ['{{500|pressureG}} to {{100|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then PCV and Line size {{6|lengthSmall}}, length {{17|length}}.'],
+result: ['Defaults: FAIL: oil retention, gas PCV and line.', 'Then: PASS.'],
+check: P('calcSepHandling', { sh_service: '3', sh_qo: '3000', sh_bsw: '20', sh_hhll: '80', sh_vlimt: '6', sh_vlimg: '20', sh_gpcv: '6', sh_gline: '6', sh_len: '17' }, { expectText: ['Verdict — PASS'], absentText: ['PASS WITH WARNINGS'] }) },
 tips: ['A PASS that fails at +20 % has little margin.'], pitfalls: ['A screening check: confirm the design with the supplier.'],
 refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['seprate', 'sep', 'turbmeter'],
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', 'd480b243', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', '1bc4d208', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
 steps: [F('Indirect Heater'), 'Enter the **Liquid Rate** ①, oil plus water, and its **Water Cut**.', 'Enter the **Inlet Temperature** and **Outlet Temperature** ②.', CALC + 'the fired duty, diesel and category.'],
 inputs: [I('Liquid Rate', 'ih_q', '{{5000|liquidRate}}'), I('API Gravity', 'ih_api'), I('Inlet Temperature', 'ih_ti', '20', DC), I('Outlet Temperature', 'ih_to', '65', DC),
-I('Water Cut', 'ih_wc'), I('Heater Efficiency', 'ih_eff'), I('Burners', 'ih_burn', 0, 'Dual adds a Per Burner row (half each).')],
+I('Water Cut', 'ih_wc'), I('Heater Efficiency', 'ih_eff'), I('Burners', 'ih_burn', 0, 'Dual adds a Per Burner row (half each).'),
+I('Gas Rate', 'ih_qg'), I('Gas SG', 'ih_gsg'), I('Coil Pressure', 'ih_p'), I('Downstream Pressure', 'ih_pdn', 0, 'Blank: no J-T target.')],
 outputs: [O('Fired Duty', 'Duty divided by the efficiency.'), O('Diesel Consumption', 'Per hour.'), O('Category', 'By fired duty.')],
 example: { title: DEF, setup: ['{{5000|liquidRate}}, 30 % water, 20 to 65 degrees Celsius.'], result: ['Fired 4.376 MMBtu/hr, diesel 31.71 gal/hr: Large.'],
 check: P('calcHeater', 0, { expectText: ['4.376 MMBtu/hr', '31.71 gal/hr', 'Large'] }) },
-tips: ['Gas through the coil needs extra duty.'], pitfalls: ['The temperatures stay in degrees Celsius in Imperial mode.'],
+pitfalls: ['The temperatures stay in degrees Celsius in Imperial mode.'],
 refs: [{ std: 'API Spec 12K', note: 'indirect heaters' }], related: ['hydrate', 'lineheat', 'fluid'],
 shots: V('Indirect Heater', ['#ih_q', '#ih_ti']) });
 
@@ -111,7 +112,7 @@ shots: V('Vessel and Pipe', ['#vs_p', '#pgBody .btn-primary']) });
 
 g.tank = A(S('tank', '7ead2018', ['strapping', 'gauge tank', 'dip']), {
 purpose: 'Tank volumes, fill % and strapping factors, a rate from two tank readings, and the deck loading of a full tank.',
-what: ['Five cards, each with its own Calculate button. A horizontal tank strapping factor changes with level: it is given at your level and as an average.'],
+what: ['Five cards, each with its own Calculate. A horizontal tank\'s strapping factor is given at your level and as an average.'],
 when: ['Gauging a gauge or surge tank in a test.', 'Checking a meter against the tank.'],
 steps: [F('Tank Calculator'), 'Fill the card for the shape ①, for example **Rectangular Tank**, and select **Calculate**.',
 'For a rate, fill **Tank Rate Estimation** and select **Calculate Rate**.', 'For the deck, fill **Tank Weight & Deck Loading**.'],
@@ -157,7 +158,7 @@ purpose: 'Picks an air compressor capacity and type, and a receiver volume, for 
 what: ['Capacity is the demand + 10 %; the receiver 5 US gallons per SCFM. Rotary screw above {{30|airFlow}}, or continuous instrument air above {{15|airFlow}}.'],
 when: ['Planning air for controllers and ESD pilots.', 'Checking a rental compressor.'],
 steps: [F('Air Compressor'), 'Enter the total **Air Flow** ① and the **Required Pressure**.', 'Choose the **Duty Pattern** ② and the other options.', CALC + 'the capacity, receiver and type.'],
-inputs: [I('Air Flow', 'ac_q', '{{150|airFlow}}'), I('Required Pressure', 'ac_p', 0, 'Not used in the sizing.'), I('Duty Pattern', 'ac_duty'), I('Application', 'ac_app'), I('Oil-Free Required?', 'ac_of')],
+inputs: [I('Air Flow', 'ac_q', '{{150|airFlow}}'), I('Required Pressure', 'ac_p', 0, NU), I('Duty Pattern', 'ac_duty'), I('Application', 'ac_app'), I('Oil-Free Required?', 'ac_of')],
 outputs: [O('Selected Capacity', 'Demand + 10 %.'), O('Compressor Type', 'Rotary Screw or Reciprocating.')],
 example: { title: DEF, setup: ['{{150|airFlow}} instrument air.'], result: ['{{165|airFlow}}, 825 gal, Rotary Screw.'], check: P('calcAirComp', 0, { expectText: ['165 SCFM', '825 gal'] }) },
 tips: ['Instrument air must be dry.'], refs: [{ std: 'ISO 8573-1', note: 'air purity' }], related: ['esdhi', 'gensz'],

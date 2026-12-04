@@ -4,6 +4,7 @@
 //   Each file registers window.WTS_calcRegistry[key] = { key, title, sub, group, icon, render(body) };
 //   the host render() / sidebar / dashboard pick the entries up (no route-table edit).
 //   • 40-calc-chemlib
+//   • 40-calc-separator
 //   • 40-calc-tubulars
 //   • 41-calc-gasdeliv
 //   • 42-calc-oilipr
@@ -891,6 +892,175 @@
 })();
 
 // ─── END 40-calc-chemlib ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 40-calc-separator ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — 40-calc-separator.js — shared separator gas-capacity / retention engine (4.8)
+//
+// Data / engine module (Round 9, no WTS_calcRegistry page of its own): window.WTS_separator,
+// the ONE engine behind Separator Rating (seprate) and Separator Handling (sephand) — audit
+// process-02 / -03 / -04 / -12 / -13. Before 4.8 the two pages in the Separators hub used
+// different K tables, Z correlations (fixed 0.90 → DAK on seprate; Papay clamped to 0.3–1.2 on
+// sephand), standard bases (14.7 psia / 520 °R) and retention rules, so they disagreed on the
+// same vessel.
+//
+// capacity(i) — field units (psig, °F, in, ft, BPD, MMscf/d):
+//   i = {orient 'H'|'V', ID_in, Len_ft, NLL (fraction of ID height), HHLL (fraction, optional),
+//        P_psig, T_F, gasSG, Qg_MMscfd, Qo_BPD (oil), Qw_BPD (water), API, foam / emul
+//        'low'|'med'|'high' (emul defaults to foam), mist 'yes'|'no', zManual (blank = DAK),
+//        service 2|3, oilFrac (3-phase oil section, fraction of the liquid volume), base
+//        {Pb_psia, Tb_R} (default 14.7 psia / 519.67 °R), droplet_um (150), mu_cp (blank = gas engine)}
+//   → {ok, Z, zSource, rho_gas, rho_liq (lb/ft³), K, Kbase, mistCredit, V_allow, V_gas (ft/s), gasOK,
+//      A_tot, A_gas, A_liq, A_liq_frac (ft²), Qg_acf (ft³/s), Leff_factor, V_liq_ft3, V_liq_bbl,
+//      retOil_min, retWat_min, retTargets {oil, water}, oilRetOK, watRetOK, slug_ft3, slug_min,
+//      governing {key, ratio, text}, lengthCorr {K, V_allow, ok, verified:false},
+//      settling {droplet_um, Vt, t_settle, t_res, ok, verified:false}, warnings[]}
+//   | {ok:false, errors[]}
+//
+// Basis (one table for both pages):
+//   • Souders–Brown K, knock-out (no mist pad): horizontal 0.30 / 0.20 / 0.13, vertical
+//     0.18 / 0.13 / 0.08 ft/s for low / medium / high foaming; a mesh pad ×1.5 (GPSA Engineering
+//     Data Book Sec. 7 mesh-pad ranges: horizontal 0.40–0.50, vertical 0.18–0.35 ft/s).
+//     V_allow = K·√((ρ_L − ρ_G)/ρ_G); gas through the segment above the NLL (horizontal) or the
+//     full bore (vertical); actual gas q = q_sc·(P_b/P)·(T/T_b)·Z.
+//   • Z from the shared Gas PVT engine (WTS_gaspvt_z: Sutton pseudo-criticals, DAK) at P, T, or typed.
+//   • Liquid volume: segment below the NLL × length × 0.85 (internals) × 0.85 / 0.75 / 0.65 for the
+//     worse of foaming and emulsion; retention targets oil 3 / 5 / 10 and water 5 / 10 / 20 minutes.
+//   • Provisional (D17 — no verified published example in the repo; shown, never in the verdict):
+//     the horizontal length correction K·(L/10)^0.56 and a droplet-settling check (150 µm, drag
+//     C' = 24/Re + 3/√Re + 0.34): horizontal gas residence L/V_gas against the settling time
+//     h_gas/V_t, vertical V_gas ≤ V_t.
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var KBASE = { H: { low: 0.30, med: 0.20, high: 0.13 }, V: { low: 0.18, med: 0.13, high: 0.08 } };
+    var MIST = 1.5, OBST = 0.85;
+    var DR = { low: 0.85, med: 0.75, high: 0.65 };
+    var RET = { low: { oil: 3, water: 5 }, med: { oil: 5, water: 10 }, high: { oil: 10, water: 20 } };
+    var SEV = { low: 0, med: 1, high: 2 }, LVL = ['low', 'med', 'high'];
+    var RHO_W = 62.4, MW_AIR = 28.97, R_GAS = 10.7316, G_FT = 32.174;
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _n(v, d) { if (v === '' || v === null || v === undefined) return d; var x = Number(v); return isFinite(x) ? x : NaN; }
+    // Liquid area fraction of a horizontal circle filled to h (fraction of the diameter).
+    function segFrac(h) {
+        h = Math.max(0, Math.min(1, h));
+        var th = 2 * Math.acos(1 - 2 * h);
+        return (th - Math.sin(th)) / (2 * Math.PI);
+    }
+    // Terminal settling velocity (ft/s) of a liquid droplet in gas: V_t = √(4·g·D_p·(ρ_L − ρ_G)/(3·ρ_G·C'))
+    // with C' = 24/Re + 3/√Re + 0.34, Re = 1488·D_p·V_t·ρ_G/μ (D_p ft, ρ lb/ft³, μ cP), by iteration.
+    function settlingVelocity(rhoL, rhoG, droplet_um, mu_cp) {
+        var dp = droplet_um * 1e-6 / 0.3048, C = 0.34, vt = 0;
+        for (var k = 0; k < 100; k++) {
+            vt = Math.sqrt(4 * G_FT * dp * (rhoL - rhoG) / (3 * rhoG * C));
+            var re = 1488 * dp * vt * rhoG / mu_cp;
+            var Cn = 24 / re + 3 / Math.sqrt(re) + 0.34;
+            if (Math.abs(Cn - C) < 1e-12 * C) { C = Cn; break; }
+            C = Cn;
+        }
+        return { Vt: Math.sqrt(4 * G_FT * dp * (rhoL - rhoG) / (3 * rhoG * C)), Cd: C };
+    }
+    function _mu(sg, tF, z, p) {
+        var f = G.WTS_gaspvt_viscosity;
+        if (typeof f !== 'function') return 0.012;
+        try {
+            var r = f(sg, tF, z, p, 0, 0, 0);
+            var v = (r && typeof r === 'object') ? (r.mu != null ? r.mu : r.mu_cp) : r;
+            return (_fin(v) && v > 0) ? v : 0.012;
+        } catch (e) { return 0.012; }
+    }
+
+    function capacity(i) {
+        i = i || {};
+        var e = [], w = [];
+        var orient = i.orient === 'V' ? 'V' : 'H';
+        var ID = _n(i.ID_in), L = _n(i.Len_ft), NLL = _n(i.NLL), HH = _n(i.HHLL, NaN);
+        var Pg = _n(i.P_psig), T = _n(i.T_F), sg = _n(i.gasSG), Qg = _n(i.Qg_MMscfd, 0), Qo = _n(i.Qo_BPD, 0), Qw = _n(i.Qw_BPD, 0);
+        var API = _n(i.API), foam = SEV[i.foam] != null ? i.foam : 'low', emul = SEV[i.emul] != null ? i.emul : foam;
+        var service = Number(i.service) >= 3 ? 3 : 2, oilFrac = _n(i.oilFrac, 0.6), dpUm = _n(i.droplet_um, 150);
+        if (!(ID > 0)) e.push('Separator ID must be > 0');
+        if (!(L > 0)) e.push('Seam-to-seam length must be > 0');
+        if (!(NLL > 0 && NLL < 1)) e.push('Normal liquid level must be between 0 and 100 % (exclusive)');
+        if (!(Pg > -14.7)) e.push('Operating pressure must be above vacuum');
+        if (!(T > -459.67)) e.push('Temperature must be above absolute zero');
+        if (!(sg > 0)) e.push('Gas SG must be > 0');
+        if (!(API > 0)) e.push('API gravity must be > 0');
+        if (!(Qg >= 0) || !(Qo >= 0) || !(Qw >= 0)) e.push('Rates must be ≥ 0');
+        if (service === 3 && !(oilFrac > 0 && oilFrac < 1)) e.push('Oil section must be between 0 and 100 % (exclusive)');
+        var zIn = _n(i.zManual, NaN), zUser = _fin(zIn);
+        if (zUser && !(zIn >= 0.2 && zIn <= 2)) e.push('Z-factor must be between 0.2 and 2 (or blank to calculate it)');
+        if (e.length) return { ok: false, errors: e };
+        var P = Pg + 14.7, TR = T + 459.67;
+        var base = i.base || {}, Pb = _fin(base.Pb_psia) ? base.Pb_psia : 14.7, Tb = _fin(base.Tb_R) ? base.Tb_R : 519.67;
+        var Z = zIn, zSource = 'entered';
+        if (!zUser) {
+            var f = G.WTS_gaspvt_z, zr = typeof f === 'function' ? f({ sg: sg, p: P, t: T }) : null;
+            if (zr && zr.ok) { Z = zr.z; zSource = 'Sutton + DAK'; (zr.warnings || []).forEach(function (x) { w.push('Z: ' + x); }); }
+            else return { ok: false, errors: ['Z-factor could not be calculated' + (zr && zr.errors && zr.errors.length ? ' (' + zr.errors[0] + ')' : '') + ': enter a Z-factor.'] };
+        }
+        // Densities (lb/ft³)
+        var Ql = Qo + Qw, bsw = Ql > 0 ? Qw / Ql : Math.max(0, Math.min(0.999, _n(i.bsw, 0)));
+        var rhoO = 141.5 / (API + 131.5) * RHO_W, rhoL = rhoO * (1 - bsw) + RHO_W * bsw;
+        var rhoG = P * sg * MW_AIR / (Z * R_GAS * TR);
+        // Gas capacity
+        var mist = i.mist === 'yes', Kb = KBASE[orient][foam], K = Kb * (mist ? MIST : 1);
+        var Vallow = K * Math.sqrt(Math.max(rhoL - rhoG, 0) / rhoG);
+        var D = ID / 12, Atot = Math.PI * D * D / 4;
+        var fr = orient === 'H' ? segFrac(NLL) : NLL;
+        var Agas = orient === 'H' ? Atot * (1 - fr) : Atot, Aliq = Atot * fr;
+        var Qacf = Qg * 1e6 * (Pb / P) * (TR / Tb) * Z / 86400;
+        var Vgas = Agas > 0 ? Qacf / Agas : Infinity, gasOK = Vgas <= Vallow;
+        // Liquid retention
+        var sev = Math.max(SEV[foam], SEV[emul]), lv = LVL[sev];
+        var Leff = OBST * DR[lv], Vliq = Aliq * L * Leff, Vbbl = Vliq / 5.614583;
+        var tgt = RET[lv], qoF = Qo * 5.614583 / 1440, qwF = Qw * 5.614583 / 1440, qlF = qoF + qwF;   // ft³/min
+        var retO, retW;
+        if (service >= 3) { retO = qoF > 0 ? Vliq * oilFrac / qoF : Infinity; retW = qwF > 0 ? Vliq * (1 - oilFrac) / qwF : Infinity; }
+        else { retO = qlF > 0 ? Vliq / qlF : Infinity; retW = NaN; }
+        var oilOK = retO >= tgt.oil, watOK = service < 3 ? true : retW >= tgt.water;
+        // Slug volume NLL → HHLL
+        var slug = NaN, slugMin = NaN;
+        if (_fin(HH) && HH > 0) {
+            var frH = orient === 'H' ? segFrac(HH) : HH;
+            slug = Math.max(0, frH - fr) * Atot * L * Leff;
+            slugMin = qlF > 0 ? slug / qlF : Infinity;
+        }
+        // Governing constraint (largest demand / capacity ratio of the verdict checks)
+        var cands = [{ key: 'gas', ratio: Vallow > 0 ? Vgas / Vallow : Infinity, text: 'gas velocity / allowable' },
+            { key: 'oil', ratio: retO > 0 ? tgt.oil / retO : Infinity, text: (service >= 3 ? 'oil' : 'liquid') + ' retention target / time' }];
+        if (service >= 3) cands.push({ key: 'water', ratio: retW > 0 ? tgt.water / retW : Infinity, text: 'water retention target / time' });
+        var gov = cands.reduce(function (a, b) { return b.ratio > a.ratio ? b : a; });
+        // Provisional checks (D17: verified:false, outside the verdict)
+        var lc = null;
+        if (orient === 'H') {
+            var KL = K * Math.pow(L / 10, 0.56), VL = KL * Math.sqrt(Math.max(rhoL - rhoG, 0) / rhoG);
+            lc = { K: KL, V_allow: VL, factor: Math.pow(L / 10, 0.56), ok: Vgas <= VL, verified: false };
+        }
+        var mu = _fin(_n(i.mu_cp, NaN)) ? Number(i.mu_cp) : _mu(sg, T, Z, P);
+        var sv = settlingVelocity(rhoL, rhoG, dpUm, mu), st;
+        if (orient === 'H') {
+            var hg = D * (1 - NLL), tS = hg / sv.Vt, tR = Vgas > 0 ? L / Vgas : Infinity;
+            st = { droplet_um: dpUm, mu_cp: mu, Vt: sv.Vt, Cd: sv.Cd, t_settle: tS, t_res: tR, ok: tR >= tS, verified: false };
+        } else st = { droplet_um: dpUm, mu_cp: mu, Vt: sv.Vt, Cd: sv.Cd, t_settle: null, t_res: null, ok: Vgas <= sv.Vt, verified: false };
+        return {
+            ok: true, orient: orient, Z: Z, zSource: zSource, P_psia: P, T_R: TR, base: { Pb_psia: Pb, Tb_R: Tb },
+            rho_gas: rhoG, rho_liq: rhoL, rho_oil: rhoO, bsw: bsw, K: K, Kbase: Kb, mistCredit: mist ? MIST : 1,
+            V_allow: Vallow, V_gas: Vgas, gasOK: gasOK, A_tot: Atot, A_gas: Agas, A_liq: Aliq, A_liq_frac: fr, Qg_acf: Qacf,
+            Leff_factor: Leff, severity: lv, V_liq_ft3: Vliq, V_liq_bbl: Vbbl, retOil_min: retO, retWat_min: retW, retTargets: tgt,
+            oilRetOK: oilOK, watRetOK: watOK, slug_ft3: slug, slug_min: slugMin, governing: gov, lengthCorr: lc, settling: st, warnings: w
+        };
+    }
+
+    G.WTS_separator = { version: 1, K_BASE: KBASE, MIST_CREDIT: MIST, OBSTRUCTION: OBST, LEFF: DR, RET_TARGETS: RET,
+        capacity: capacity, settlingVelocity: settlingVelocity, segFrac: segFrac };
+})();
+
+// ─── END 40-calc-separator ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -8721,11 +8891,11 @@ var g = {};
 
 g.sep = A(S('sep', 'a8436816', ['retention', 'residence time']), {
 purpose: 'Estimates how long liquid stays in the separator from its capacity, the liquid level and the flow rate.',
-what: ['Retention time is the liquid held divided by the liquid rate. On a horizontal vessel a gauge reads height; the page can turn a level in % of the ID into % of volume.'],
+what: ['Retention time = liquid held ÷ liquid rate. A horizontal gauge reads height; the page can convert % of the ID to % of volume.'],
 when: ['Before a test, at the expected liquid rate.', 'When the rate or the level set point changes.'],
 steps: [H('Separator Retention'), 'Enter the **Separator Capacity** ① and the **Fluid Level** ②; choose the **Level Basis** ③.',
 'Enter the liquid **Flow Rate** ④: oil plus water.', CALC + 'the time and status; compare them with the **Guidelines**.'],
-inputs: [I('Separator Capacity', 'sp_cap', '{{17.4|volume}}'), I('Fluid Level', 'sp_lvl', '50 %'), I('Level Basis', 'sp_basis', 0, '% of ID height for a gauge on a horizontal vessel.'), I('Flow Rate', 'sp_q', '{{6600|liquidRate}}')],
+inputs: [I('Separator Capacity', 'sp_cap', '{{17.4|volume}}'), I('Fluid Level', 'sp_lvl', '50 %'), I('Level Basis', 'sp_basis', 0, '% of ID height (horizontal gauge).'), I('Flow Rate', 'sp_q', '{{6600|liquidRate}}')],
 outputs: [O('Retention Time', 'In mm:ss and minutes.'), O('Status', 'ADEQUATE from 3 minutes, LOW from 1, CRITICALLY LOW below: raise the level or cut the rate.')],
 example: { title: DEF, setup: ['{{17.4|volume}} at 50 %, {{6600|liquidRate}}.'], result: ['{{8.7|volume|1}} held; 1.9 minutes: LOW — May be insufficient.'],
 check: P('calcSepRetention', 0, { expectIds: { sp_res: 8.7 }, expectText: ['1.9 minutes', 'LOW — May be insufficient'] }) },
@@ -8733,12 +8903,12 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', 'a9af7a52', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', 'a0b552c0', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
-what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z: [[gaspvt]], or typed.'],
+what: ['One engine with [[sephand]]: K by orientation, foaming and mist pad; gas above the liquid (horizontal) or the full bore (vertical); water from the [[glossary#bsw|BS&W]]; target 3, 5 or 10 minutes by foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
 steps: [H('Separator Rating'), 'Enter **Separator Details** ① and **Fluid Data**.', 'Set the **Foaming Tendency**: it sets K and the target.', CALC + 'PASS or FAIL, then any red row.'],
-inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'),
+inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'), I('Mist Eliminator', 'sr_mist'),
 I('Operating Pressure', 'sr_p', '{{500|pressureG}}'), I('Temperature', 'sr_t', '{{100|temperature}}'), I('Oil Rate', 'sr_qo', '{{3000|liquidRate}}'),
 I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('Z-factor', 'sr_z'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
 outputs: [O('Actual Gas Velocity', 'EXCEEDS LIMIT: larger ID or less gas.'), O('Retention Time', 'Short: a longer vessel or less liquid.')],
@@ -8749,7 +8919,7 @@ tips: ['Low pressure tends to fail the gas check; high liquid rates fail retenti
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
-g.sephand = A(S('sephand', '638a977e', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
+g.sephand = A(S('sephand', '48e57160', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
 purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
 what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
 'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],
@@ -8770,25 +8940,26 @@ verdicts: [{ mark: '✗', match: 'exceeds Souders-Brown', text: 'Gas too fast: l
 { mark: '✗', match: ' > limit ', text: 'Outlet too fast: upsize it or add a line.' }, { mark: '⚠', match: 'erosional', text: 'Above erosional: upsize the line or split the flow.' },
 { mark: '⚠', match: 'turbine warn', text: 'Use a larger meter bore.' }, { mark: '⚠', match: '4-phase service', text: 'Screened as 3-phase: check solids separately.' }, { mark: '⚠', match: 'slug capacity is zero', text: 'Raise the HHLL above the NLL.' }],
 verdictCases: [C({}), C({ sh_qg: '60' }), C({ sh_qg: '5', sh_qo: '6000', sh_bsw: '60', sh_service: '4', sh_hhll: '50', sh_vlimt: '2' }), C({ sh_service: '2' }), C({ sh_vlimg: '60', sh_gpcv: '4' })],
-example: { title: 'Fixing the defaults', setup: ['{{500|pressureG}} to {{100|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then PCV size and Line size {{6|lengthSmall}}.'],
-result: ['Defaults: FAIL, the gas PCV and line above 20 m/s.', 'At {{6|lengthSmall}}: PASS.'],
-check: P('calcSepHandling', { sh_service: '3', sh_qo: '3000', sh_bsw: '20', sh_hhll: '80', sh_vlimt: '6', sh_vlimg: '20', sh_gpcv: '6', sh_gline: '6' }, { expectText: ['Verdict — PASS'], absentText: ['PASS WITH WARNINGS'] }) },
+example: { title: 'Fixing the defaults', setup: ['{{500|pressureG}} to {{100|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then PCV and Line size {{6|lengthSmall}}, length {{17|length}}.'],
+result: ['Defaults: FAIL: oil retention, gas PCV and line.', 'Then: PASS.'],
+check: P('calcSepHandling', { sh_service: '3', sh_qo: '3000', sh_bsw: '20', sh_hhll: '80', sh_vlimt: '6', sh_vlimg: '20', sh_gpcv: '6', sh_gline: '6', sh_len: '17' }, { expectText: ['Verdict — PASS'], absentText: ['PASS WITH WARNINGS'] }) },
 tips: ['A PASS that fails at +20 % has little margin.'], pitfalls: ['A screening check: confirm the design with the supplier.'],
 refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['seprate', 'sep', 'turbmeter'],
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', 'd480b243', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', '1bc4d208', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
 steps: [F('Indirect Heater'), 'Enter the **Liquid Rate** ①, oil plus water, and its **Water Cut**.', 'Enter the **Inlet Temperature** and **Outlet Temperature** ②.', CALC + 'the fired duty, diesel and category.'],
 inputs: [I('Liquid Rate', 'ih_q', '{{5000|liquidRate}}'), I('API Gravity', 'ih_api'), I('Inlet Temperature', 'ih_ti', '20', DC), I('Outlet Temperature', 'ih_to', '65', DC),
-I('Water Cut', 'ih_wc'), I('Heater Efficiency', 'ih_eff'), I('Burners', 'ih_burn', 0, 'Dual adds a Per Burner row (half each).')],
+I('Water Cut', 'ih_wc'), I('Heater Efficiency', 'ih_eff'), I('Burners', 'ih_burn', 0, 'Dual adds a Per Burner row (half each).'),
+I('Gas Rate', 'ih_qg'), I('Gas SG', 'ih_gsg'), I('Coil Pressure', 'ih_p'), I('Downstream Pressure', 'ih_pdn', 0, 'Blank: no J-T target.')],
 outputs: [O('Fired Duty', 'Duty divided by the efficiency.'), O('Diesel Consumption', 'Per hour.'), O('Category', 'By fired duty.')],
 example: { title: DEF, setup: ['{{5000|liquidRate}}, 30 % water, 20 to 65 degrees Celsius.'], result: ['Fired 4.376 MMBtu/hr, diesel 31.71 gal/hr: Large.'],
 check: P('calcHeater', 0, { expectText: ['4.376 MMBtu/hr', '31.71 gal/hr', 'Large'] }) },
-tips: ['Gas through the coil needs extra duty.'], pitfalls: ['The temperatures stay in degrees Celsius in Imperial mode.'],
+pitfalls: ['The temperatures stay in degrees Celsius in Imperial mode.'],
 refs: [{ std: 'API Spec 12K', note: 'indirect heaters' }], related: ['hydrate', 'lineheat', 'fluid'],
 shots: V('Indirect Heater', ['#ih_q', '#ih_ti']) });
 
@@ -8812,7 +8983,7 @@ shots: V('Vessel and Pipe', ['#vs_p', '#pgBody .btn-primary']) });
 
 g.tank = A(S('tank', '7ead2018', ['strapping', 'gauge tank', 'dip']), {
 purpose: 'Tank volumes, fill % and strapping factors, a rate from two tank readings, and the deck loading of a full tank.',
-what: ['Five cards, each with its own Calculate button. A horizontal tank strapping factor changes with level: it is given at your level and as an average.'],
+what: ['Five cards, each with its own Calculate. A horizontal tank\'s strapping factor is given at your level and as an average.'],
 when: ['Gauging a gauge or surge tank in a test.', 'Checking a meter against the tank.'],
 steps: [F('Tank Calculator'), 'Fill the card for the shape ①, for example **Rectangular Tank**, and select **Calculate**.',
 'For a rate, fill **Tank Rate Estimation** and select **Calculate Rate**.', 'For the deck, fill **Tank Weight & Deck Loading**.'],
@@ -8858,7 +9029,7 @@ purpose: 'Picks an air compressor capacity and type, and a receiver volume, for 
 what: ['Capacity is the demand + 10 %; the receiver 5 US gallons per SCFM. Rotary screw above {{30|airFlow}}, or continuous instrument air above {{15|airFlow}}.'],
 when: ['Planning air for controllers and ESD pilots.', 'Checking a rental compressor.'],
 steps: [F('Air Compressor'), 'Enter the total **Air Flow** ① and the **Required Pressure**.', 'Choose the **Duty Pattern** ② and the other options.', CALC + 'the capacity, receiver and type.'],
-inputs: [I('Air Flow', 'ac_q', '{{150|airFlow}}'), I('Required Pressure', 'ac_p', 0, 'Not used in the sizing.'), I('Duty Pattern', 'ac_duty'), I('Application', 'ac_app'), I('Oil-Free Required?', 'ac_of')],
+inputs: [I('Air Flow', 'ac_q', '{{150|airFlow}}'), I('Required Pressure', 'ac_p', 0, NU), I('Duty Pattern', 'ac_duty'), I('Application', 'ac_app'), I('Oil-Free Required?', 'ac_of')],
 outputs: [O('Selected Capacity', 'Demand + 10 %.'), O('Compressor Type', 'Rotary Screw or Reciprocating.')],
 example: { title: DEF, setup: ['{{150|airFlow}} instrument air.'], result: ['{{165|airFlow}}, 825 gal, Rotary Screw.'], check: P('calcAirComp', 0, { expectText: ['165 SCFM', '825 gal'] }) },
 tips: ['Instrument air must be dry.'], refs: [{ std: 'ISO 8573-1', note: 'air purity' }], related: ['esdhi', 'gensz'],
@@ -9393,32 +9564,32 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '5ca845a0', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '78a3d4cb', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
-what: ['The gas held between the hi-pilot and the relief setting, divided by the backflow rate, is the time to relief. It must exceed the ESD response. Ideal gas: a screening check.'],
+what: ['The gas held between the hi-pilot and the relief setting, divided by the backflow rate, is the time to relief. It must exceed the ESD response. Real gas (Z).'],
 when: ['Setting a hi-pilot on the choke manifold, heater or separator inlet.', 'After a change of section, relief device or ESD system.'],
 steps: [{ t: HUB + 'ESD Hi-Pilot**.', shot: 'view' }, 'Choose the **Pre-set Location** ①; every value stays editable.',
 'Enter the **Gas Backflow Rate** and check the **Hi-Pilot Setting**, relief setting and **Section MAWP**.', 'Enter the **ESD Response Time**: pilot trip to valve closed.',
 { t: CALC + 'and read the verdict, the tables, the rationale and the notes.', shot: 'res' }, '**Reset to Preset** puts back the location values.'],
 inputs: ['Pre-set Location~loc~~Direct Steam Heater Shell', 'Section Volume~volume~V~292', 'Section Gas Temp~temp~t~23',
-'Gas Backflow Rate~q~G~39.28~Worst case.', 'Gas Specific Gravity~sg~s~0.78~Not used in the time.', 'Hi-Pilot Setting~hp~p~112~At least 10 % below the MAWP.',
+'Gas Backflow Rate~q~G~39.28~Worst case.', 'Gas Specific Gravity~sg~s~0.78~Sets Z.', 'Hi-Pilot Setting~hp~p~112~At least 10 % below the MAWP.',
 'Rupture Disc / RV Setting~rd~p~125~At or below the MAWP.', 'Section MAWP~mawp~p~125', 'ESD Response Time~tresp~~5 s'],
 outputs: ['Computed Results~Time to relief, gas vented, margin.', 'Rationale~What would pass.', 'Notes~Cautions on the set points and inputs.'],
 verdicts: ['✓~PASS — t_fill~The ESD closes before the relief setting is reached. Keep the set points and response time.',
 '✗~FAIL — Hi-pilot would NOT~The relief device lifts first. Lower the hi-pilot to the value in the rationale, or shorten the ESD response.'],
 example: { title: DEF, setup: ['Heater shell: {{292|volumeFt3}} at {{23|temperature}}, backflow {{39.28|gasRate}}, hi-pilot {{112|pressureG}}, RV and MAWP {{125|pressureG}}, ESD 5 s.'],
-result: ['✗ FAIL: relief in 0.61 s, {{1995|gasVolumeStd}} vented. A pass needs {{19|pressureG}} or less.'],
-check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125 },
-expect: { pass: false, timeToReachRV_s: 0.6115 } } },
-pitfalls: ['No Z-factor: treat a small margin as a fail.', 'Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV is flagged. So are an RV above the MAWP, gas below {{-40|temperature}} and a gas SG outside 0.55–1.20.'],
+result: ['✗ FAIL: relief in 0.66 s, {{1971|gasVolumeStd}} vented. A pass needs {{24|pressureG}} or less.'],
+check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, gasSG: 0.78, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125, gasModel: 'real' },
+expect: { pass: false, timeToReachRV_s: 0.6637 } } },
+pitfalls: ['Treat a small margin as a fail.', 'Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV is flagged. So are an RV above the MAWP, gas below {{-40|temperature}} and a gas SG outside 0.55–1.20.'],
 refs: [{ std: 'ASME BPVC VIII-1 UG-134; API 520 Part I', note: 'relief set pressure' }, { std: 'API RP 14C', note: 'safety devices' }],
 related: ['esdlo', 'prv', 'liquidline'],
 shots: [Sh('view', 'both', 'ESD Hi-Pilot inputs', '', ['#wts_esdhi_loc~1']),
 Sh('res', 'desktop', 'Computed Results table', RES, [], { target: '#wts_esdhi_results .dtable:nth-child(3)', setup: CL('#wts_esdhi_calc', '#wts_esdhi_results .dtable') })]
 }),
-esdlo: Gd('esdlo', 'baa4dd72', 'wts_esdlo_', {
+esdlo: Gd('esdlo', 'c76ff530', 'wts_esdlo_', {
 keywords: ['PSL', 'leak'],
 notDocumented: ['calc_btn~' + ST + '5', 'reset_btn~step 6'],
 purpose: 'Checks that the lo-pilot (PSL) set point trips the ESD on a target leak in time, without false trips.',
@@ -9428,25 +9599,25 @@ steps: [{ t: HUB + 'ESD Lo-Pilot**.', shot: 'view' }, 'Choose the **Lo-Pilot Loc
 'Set the **False-Trip Margin below P_flow**. Leave **PSL Set Point to Check** blank for the recommended value.', { t: CALC + 'and read the **Status** card.', shot: 'res' },
 '**Reset Defaults** puts every field back.'],
 inputs: ['Lo-Pilot Location~location~~Upstream of Heater Choke', 'Section Volume~volume~V~662', 'Section Flowing Pressure~pflow~p~662', 'Detectable Leak Rate~qleak~G~25',
-'Section Gas Temperature~temp~t~60', 'WHSIP~whsip~p~2100~Reference only.', 'Required Detection Time~tresp~~5 s', 'False-Trip Margin below P_flow~margin~P~5',
+'Section Gas Temperature~temp~t~60', 'Gas SG~sg~s~0.78~Sets Z.', 'WHSIP~whsip~p~2100~Reference only.', 'Required Detection Time~tresp~~5 s', 'False-Trip Margin below P_flow~margin~P~5',
 'PSL Set Point to Check~psl~p~~Blank: flowing pressure less the margin.'],
 outputs: ['PSL Setting~Recommended set point and trip window.'],
 verdicts: ['✓~PASS — PSL trips~The PSL trips in time. Use the recommended set point.', '⚠~PASS, but the drawdown~The drop is under {{2|pressure}}, close to gauge noise. Check that the pilot can resolve it.',
 '✗~inside the false-trip margin~Normal swings would trip the ESD. Lower the set point to the value shown.', '✗~at or below atmospheric~This PSL never trips. Raise it above {{0|pressureG}}.',
 '✗~FAIL — the leak takes~The leak is seen too late. Put the PSL nearer the leak, reduce the margin or detect the rate of change.'],
 example: { title: DEF, setup: ['Heater choke: {{662|volumeFt3}} at {{662|pressureG}}, leak {{25|gasRate}}, 5 s, margin {{5|pressure}}, PSL blank.'],
-result: ['A drop of {{32.1|pressure|1}} in 5 s. ✓ PASS: the PSL of {{657|pressureG}} trips after 0.78 s.'],
-check: { kind: 'compute', fn: 'WTS_esdLoPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 662, sectionFlowingPressure_psig: 662, detectableLeakRate_MMscfd: 25, esdResponseTime_s: 5 },
-expect: { pass: true, timeToTrip_s: 0.7782, psl_target_psig: 657 } } },
+result: ['A drop of {{22.5|pressure|1}} in 5 s. ✓ PASS: the PSL of {{657|pressureG}} trips after 1.12 s.'],
+check: { kind: 'compute', fn: 'WTS_esdLoPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 662, sectionFlowingPressure_psig: 662, detectableLeakRate_MMscfd: 25, esdResponseTime_s: 5, gasSG: 0.78, gasModel: 'real' },
+expect: { pass: true, timeToTrip_s: 1.1176, psl_target_psig: 657 } } },
 pitfalls: ['A real drawdown is slower: allow margin on the time.'],
 refs: [{ std: 'API RP 14C', note: 'PSL set points' }, { std: 'API RP 521', note: 'depressuring' }],
 related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '5160b050', '', {
+hydrate: Gd('hydrate', 'c0b7a7ef', '', {
 keywords: ['methanol', 'glycol'],
-notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
+notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~as segment 2'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
 what: ['Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt or Nielsen–Bucklin) that puts it a margin below the target.'],
 when: ['Will the choke form hydrates?', 'A quick inhibitor rate.'],
@@ -9462,15 +9633,15 @@ outputs: ['Risk badge~NO HYDRATE RISK, MARGINAL (within {{5|tempDelta}}) or HYDR
 example: { title: DEF, setup: ['Methanol, {{25|gasRate}}, {{400|liquidRate}} water, gas SG 0.78; after the choke {{885|pressureG}} at {{41|temperature}}.'],
 result: ['After the choke: hydrates at {{65.6|temperature|1}}, HYDRATE RISK; 31.3 wt % methanol. At the recommended rate the card shows NO INHIBITOR SHORTFALL.'],
 check: { kind: 'page', tol: 0.002, expectIds: { hy_thyd_1: 65.59, hy_status_1: 'NO INHIBITOR SHORTFALL' }, expectText: ['HYDRATE RISK — T_op below T_hyd'] } },
-pitfalls: ['Sweet gas and free water only: condensed water is on [[cheminj]].'],
+pitfalls: ['Sweet gas only; the engine of [[cheminj]].'],
 refs: [{ std: 'Hammerschmidt equation', note: 'depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }],
 related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', '455515b0', 'cj_', {
+cheminj: Gd('cheminj', '115d2e74', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing'],
-notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields behind the two Advanced toggles (inputs); each has an ⓘ note', 'cal_pd~label over 60 characters; described under Air pressure during the test'],
+notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields; each has an ⓘ note', 'cal_pd~see Air pressure during the test'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
 what: ['The page checks the spread for hydrates and designs the inhibitor for the coldest point each line protects; other chemicals use ppm doses. Each line gets a rate, pump setting and pressure.'],
 when: ['Hydrates, H2S or treating chemicals.', 'Setting injection pumps.'],
@@ -9515,7 +9686,7 @@ refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, 
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
 }),
-liquidline: Gd('liquidline', 'e91ae97b', 'wts_ll_', {
+liquidline: Gd('liquidline', 'c5133f7a', 'wts_ll_', {
 keywords: ['blowby', 'LCV'],
 notDocumented: ['calc_btn~' + ST + '4', 'gor~read-only, gas rate ÷ oil rate'],
 purpose: 'Gas blowby through a failed-open separator dump valve: is a restrictive orifice needed, and does it protect the tank?',
@@ -9525,7 +9696,7 @@ steps: [{ t: 'Select **Liquid Line / RO**' + TS, shot: 'view' }, 'In **Gas Blowb
 'Enter the **RO Size** in 64ths, the **Tank Max Design** and the **Vent Line** data.', { t: CALC + 'and read **RO Required?** and **RO Adequacy** ②.', shot: 'res' },
 'Keep ignition out of the **Lean Flammability Footprint**.'],
 inputs: ['Separator Press~sep_p~p~1440~Relief or design pressure.', 'Oil Rate~qoil~Q~2500', 'Oil Temp~t_oil~t~100~Also the gas temperature.', 'Oil SG~sg_oil~s~0.85',
-'Gas SG~sg_gas~s~0.78', 'Gas Flow Rate~q_gas~G~25', 'LCV Size~lcv~~“4"”~Sets the Cv.', 'LCV Type~lcvtype~~FULL PORT EQUAL %', 'RO Size~ro_size~~58',
+'Gas SG~sg_gas~s~0.78', 'Gas Flow Rate~q_gas~G~25', 'LCV Size~lcv~~“4"”~Sets the Cv.', 'LCV Type~lcvtype~~FULL PORT EQUAL %', 'RO Size~ro_size~~58', 'RO Discharge Coefficient Cd~ro_cd~~1~1 = upper bound.',
 'Tank Max Design~tank_p~p~50', 'Tank Type~tank_type~~Atmospheric', 'NPS~vent_nps~~“6"”~Vent size.', 'Schedule~vent_sch~~40', 'Length~vent_len~L~100', 'Wind Velocity~wind~W~20'],
 outputs: ['Installed RO Throughput~Adequate below the vent capacity. If not, fit a smaller RO.'],
 example: { title: DEF, setup: ['{{1440|pressureG}}, LCV “4"”, 58/64 RO, vent “6"” of {{100|length}}.'],
@@ -9537,7 +9708,7 @@ refs: [{ std: 'API 520 Part I', note: 'critical gas flow' }],
 related: ['sep', 'tank', 'esdhi'],
 shots: [Sh('view', 'both', 'Liquid Line / RO inputs', '', ['#wts_ll_sep_p~1']), Sh('res', 'desktop', 'Results', RES, ['#wts_ll_results table~2'], T('#wts_ll_results table'))]
 }),
-pipelife: Gd('pipelife', 'cd99e45b', 'wts_pl_', {
+pipelife: Gd('pipelife', 'e6ab65b4', 'wts_pl_', {
 keywords: ['erosion', 'sand'],
 notDocumented: ['import~step 2', '^wts_pl_seg\\d_~segment table cells: the Pipe Segments row'],
 purpose: 'Sand-erosion rate and remaining service life of each pipe segment from the wellhead to the flare.',
@@ -29132,6 +29303,7 @@ pipesz: {
 //      a refused sour correlation marks every node status 'refused' and keeps the largest adder)
 //   hydrateDose(i) → {ok, control, dT, XR, XR_ham, XR_nb, x, water, inh, freezeF, shutin, startup,
 //                     noRate, refused, underDosed, XRdesign, verdicts}
+//   nodeDose(i) → the same rule and lean / rich balance at one user node (the Hydrate page's engine, 4.8)
 //   doseRate(i) → {ok, gal_d, L_d, L_hr, gal_h, mL_min, bbl_d, gal_MMscf, activePpm, phase}
 //     (optional i.phases {oil, water}: total-liquid ppm on the phases present at the point)
 //   scavRatio(i), scavengerDose(i)   gas-phase H2S scavenger line rate (stoichiometry ÷ utilisation)
@@ -29625,30 +29797,85 @@ pipesz: {
             return res;
         }
         if (c.leanMin != null && (leanPct < c.leanMin || leanPct > c.leanMax)) warnings.push('Lean strength ' + _grp(leanPct, 1) + ' wt % is outside the usual ' + c.leanMin + '–' + c.leanMax + ' wt % for ' + c.short + '.');
-        var x = _xMol(req.W, c.thi.M);
-        res.x = x;
-        var vap = 0, lhc = 0, K = null, Lsol, loss = 0;
-        if (c.vapourLoss) {
-            var ml = methanolLoss(ctrl.p_psia, ctrl.t_F, req.W, vm, c.thi.M);
-            K = ml.K;
-            vap = Math.max(0, q.qg) * ml.lbPerMMscf;
-            lhc = Math.max(0, q.qo) * fc * x / X_REF_30;
-            if (!ml.inRange) warnings.push('Methanol vapour-loss correlation used outside its range (' + F.t0(-10) + ' to ' + F.t0(100) + ', ' + F.pA0(100) + ' to ' + F.pA0(5000) + ', up to 70 wt %).');
-            if (c.key !== 'meoh') warnings.push(c.short + ' vapour and condensate losses use the methanol correlations (conservative).');
-            Lsol = (XR * wat.total + (vap + lhc) * (1 - XR)) / (XL - XR);
-        } else {
-            var base = XR * wat.total / (XL - XR);
-            loss = base * gly / 100;
-            Lsol = base + loss;
-        }
-        var rhoI = sg * LB_GAL, rho = 1 / (XL / rhoI + (1 - XL) / LB_GAL);
-        res.inh = _inhOut(Lsol, Lsol * XL - vap - lhc - loss * XL, vap, lhc, loss, rho, XL, q.qg);
-        res.inh.K = K;
+        var bal = _balance(c, req.W, XL, wat.total, q.qg, q.qo, fc, gly, vm, sg, ctrl.p_psia, ctrl.t_F);
+        res.x = bal.x;
+        bal.warnings.forEach(function (w) { warnings.push(w); });
+        res.inh = bal.inh;
         res.freezeF = freezePoint(c.key, req.W);
         res.tMin = tMin;
         if (res.freezeF != null) {
             if (res.freezeF > tMin - 5) verdicts.push(_V('warn', 'freeze', 'Rich-phase freeze point ' + F.t(res.freezeF) + ' is within ' + F.dt(5) + ' of the coldest node (' + F.t(tMin) + ').'));
         }
+        return res;
+    }
+    // Lean / rich inhibitor balance at one node (shared by hydrateDose and nodeDose, 4.8):
+    // W wt % in the rich water, XL the lean strength, water lb/d to treat, qg MMscf/d, qo bbl/d.
+    //   alcohols:  L = (X_R·water + (vap + lhc)·(1 − X_R)) / (X_L − X_R),  vap = qg·K-value loss at (p, T)
+    //   glycols:   L = X_R·water / (X_L − X_R) · (1 + loss %)
+    function _balance(c, W, XL, water, qg, qo, fc, gly, vm, sg, pPsia, tF) {
+        var XR = W / 100, x = _xMol(W, c.thi.M), warnings = [];
+        var vap = 0, lhc = 0, K = null, Lsol, loss = 0, inRange = true;
+        if (c.vapourLoss) {
+            var ml = methanolLoss(pPsia, tF, W, vm, c.thi.M);
+            K = ml.K; inRange = !!ml.inRange;
+            vap = Math.max(0, qg) * ml.lbPerMMscf;
+            lhc = Math.max(0, qo) * fc * x / X_REF_30;
+            if (!ml.inRange) warnings.push('Methanol vapour-loss correlation used outside its range (' + F.t0(-10) + ' to ' + F.t0(100) + ', ' + F.pA0(100) + ' to ' + F.pA0(5000) + ', up to 70 wt %).');
+            if (c.key !== 'meoh') warnings.push(c.short + ' vapour and condensate losses use the methanol correlations (conservative).');
+            Lsol = (XR * water + (vap + lhc) * (1 - XR)) / (XL - XR);
+        } else {
+            var base = XR * water / (XL - XR);
+            loss = base * gly / 100;
+            Lsol = base + loss;
+        }
+        var rhoI = sg * LB_GAL, rho = 1 / (XL / rhoI + (1 - XL) / LB_GAL);
+        var inh = _inhOut(Lsol, Lsol * XL - vap - lhc - loss * XL, vap, lhc, loss, rho, XL, qg);
+        inh.K = K;
+        return { x: x, inh: inh, K: K, vapInRange: inRange, warnings: warnings };
+    }
+    // Node-level thermodynamic-inhibitor dose (4.8, audit safety-improve-single-hydrate-engine): the
+    // engine the Hydrate page calls, with the rule and balance of hydrateDose, so both pages give the
+    // same number for the same node. i = {chem, p_psia, t_F, dT (°F to depress), qw (bbl/d free water),
+    //   sgw (1.05), qg (MMscf/d), qo (bbl/d), fc (0.25), cond 'buk' | 'none', pIn_psia / tIn_F (the
+    //   saturated inflow for condensed water, Bukacek), leanPct (chemical default), glyLossPct (1),
+    //   sgc (chemical SG), vm, method ('auto'), W (rich wt % to evaluate instead of the design)}
+    // → {ok, W, W_ham, W_nb, methodUsed, overMax, marginal, noRate, reason, x, water {free, cond, total,
+    //    Win, Wout}, inh (as hydrateDose), freezeF, leanPct, warnings[]}
+    function nodeWater(i) {
+        var qg = Math.max(0, _opt(i.qg, 0)), qw = Math.max(0, _opt(i.qw, 0)), sgw = _opt(i.sgw, 1.05);
+        var free = qw * LB_BBL * sgw, Win = 0, Wout = 0, cond = 0, w = [];
+        if (i.cond !== 'none' && qg > 0 && _fin(Number(i.pIn_psia)) && _fin(Number(i.tIn_F))) {
+            var a = waterContent(Number(i.pIn_psia), Number(i.tIn_F)), b = waterContent(Number(i.p_psia), Number(i.t_F));
+            Win = a.ok ? a.W_lbMMscf : 0; Wout = b.ok ? b.W_lbMMscf : 0;
+            cond = qg * Math.max(0, Win - Wout);
+            if (Number(i.t_F) < 60) w.push('Condensed water at ' + F.t(Number(i.t_F)) + ' is extrapolated below the ' + F.t0(60) + ' limit of the Bukacek correlation.');
+        }
+        return { free: free, cond: cond, other: 0, total: free + cond, Win: Win, Wout: Wout, warnings: w };
+    }
+    function nodeDose(i) {
+        i = i || {};
+        var c = _thi(i.chem || 'meoh');
+        if (!_lib() || !c) return { ok: false, errors: ['Choose a thermodynamic hydrate inhibitor.'], bad: ['chem'] };
+        var p = Number(i.p_psia), t = Number(i.t_F), dT = Number(i.dT);
+        if (!(_fin(p) && p > 0 && _fin(t) && _fin(dT))) return { ok: false, errors: ['Node pressure, temperature and depression must be numbers.'], bad: ['p_psia'] };
+        var leanPct = _opt(i.leanPct, c.leanDef), XL = leanPct / 100, gly = _opt(i.glyLossPct, 1), vm = _opt(i.vm, _vm());
+        var sg = _opt(i.sgc, c.sg), fc = _opt(i.fc, 0.25), qg = Math.max(0, _opt(i.qg, 0)), qo = Math.max(0, _opt(i.qo, 0));
+        var wat = nodeWater(i), warnings = wat.warnings.slice();
+        var res = { ok: true, chem: c.key, W: 0, W_ham: 0, W_nb: c.thi.nb ? 0 : null, methodUsed: null, overMax: false, marginal: false,
+            noRate: false, reason: '', x: 0, water: wat, inh: _inhOut(0, 0, 0, 0, 0, 0, 1, qg), freezeF: null, leanPct: leanPct, warnings: warnings };
+        var fixed = _fin(Number(i.W)) && i.W !== '' && i.W !== null;
+        if (!fixed && !(dT > 0)) { res.reason = 'no_risk'; return res; }
+        var req = fixed ? { ok: true, W: Number(i.W), W_ham: _hamInv(c, Math.max(0, dT)), W_nb: c.thi.nb ? _nbInv(c.thi.M, Math.max(0, dT)) : null,
+            methodUsed: 'user', overMax: Number(i.W) > c.thi.maxPct, marginal: Number(i.W) > c.thi.warnPct, warnings: [] } : requiredWt(c.key, dT, i.method || 'auto');
+        req.warnings.forEach(function (w) { warnings.push(w); });
+        res.W = req.W; res.W_ham = req.W_ham; res.W_nb = req.W_nb; res.methodUsed = req.methodUsed; res.overMax = !!req.overMax; res.marginal = !!req.marginal;
+        if (!(wat.total > 0)) { res.reason = 'no_water'; return res; }
+        if (!fixed && req.overMax) { res.noRate = true; res.reason = 'beyond_range'; return res; }
+        if (!(XL > req.W / 100)) { res.noRate = true; res.reason = 'lean_too_weak'; return res; }
+        var bal = _balance(c, req.W, XL, wat.total, qg, qo, fc, gly, vm, sg, p, t);
+        res.x = bal.x; res.inh = bal.inh;
+        bal.warnings.forEach(function (w) { warnings.push(w); });
+        res.freezeF = freezePoint(c.key, req.W);
         return res;
     }
     function _inhOut(Lsol, aq, vap, lhc, loss, rho, XL, qg) {
@@ -30696,7 +30923,7 @@ pipesz: {
         version: 1,
         pvWater: pvWater, waterContent: waterContent, hydrateTemp: hydrateTemp, hydrateCurve: hydrateCurve,
         depression: depression, requiredWt: requiredWt, methanolLoss: methanolLoss, freezePoint: freezePoint,
-        spread: spread, hydrateDose: hydrateDose, doseRate: doseRate, scavRatio: scavRatio, scavengerDose: scavengerDose,
+        spread: spread, hydrateDose: hydrateDose, nodeDose: nodeDose, nodeWater: nodeWater, doseRate: doseRate, scavRatio: scavRatio, scavengerDose: scavengerDose,
         pumpSetting: pumpSetting, pumpOptions: pumpOptions, nextPlunger: function (i) { var o = pumpSetting(i); return o.ok ? (o.nextPlunger || null) : null; },
         injectionPressure: injectionPressure, supplyGas: supplyGas,
         calibration: calibration, fieldCheck: fieldCheck, tank: tank, compat: compat,
