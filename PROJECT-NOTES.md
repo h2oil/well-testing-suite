@@ -5,7 +5,10 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 4.7 (draft)
+## 2026-12-04 — v4.7 release: Units, formats and interpretation confidence
+
+Integration of six lanes (fmt, units, prism, livedata, accounts, ci) on c1c30f6 (4.6.2), branch f47/int, merged --no-ff in that order.
+Release notes v4.7 (both platforms; the four accounts items web only inside ACCT markers); App Store 4.7.
 
 - **Lane fmt (branch f47/fmt; number formats and exports; tests/fmt-f47.test.js F47-1…7 — F47-1…5 fail at c1c30f6, F47-6 is a
   regression sweep, F47-7 a toggle guard).** One app number format (host `__numFmt` / `WTS_fmtNum` / `fmt` / `_uFmt`, new
@@ -37,7 +40,6 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   Help: the Units sentence on 1,5 rewritten (2 bytes shorter); reviewedSrc of prism / wellperf / welldyn / gaslift / esdhi / units /
   wellos / historian / cheminj guides updated (format-only edits; recompute at integration if other lanes touch those pages).
 
----
 - **Units lane (branch f47/units; audit units-04 / -07 / -09 / -12 / -13, welldyn-06 / -07 / -08, wellperf-03; tests/units-f47.test.js UA1–UA12, all fail at c1c30f6).**
   New `pressureA` category (psia ↔ kPa(a), the factor of `pressure`, so stored values are unchanged): 44 absolute inputs re-tagged
   (gascalc, gaspvt, pumpsz vapour pressure, turbmeter TVP, scale, oilipr / gasdeliv incl. the test-point rows, buildup pb / pdew, wellperf
@@ -67,7 +69,6 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   (images 8,268,426 of 8,270,000 B, cap not raised); the Sm³ basis select is not yet in the help (text cap). Tests: units-f47 UA1–UA12;
   14 existing files had label pins updated (Sm³ / kPa(a) / metric-first / metric basis text; welldyn PG21 now expects the CSV to follow
   the page). The stored 15 °C basis is re-applied at bootstrap so categories added later (doseGasVol) follow it after a reload.
-## 4.7 (draft) — Units, formats and interpretation confidence
 
 - **PRiSM lane (f47/prism).** ▶ Analyse ranking (13 `PRiSM_rankCandidates`, shared by 37): every nested row (boundaries, double
   porosity, composites, fractures) is checked, not only the leader — a shape parameter at its bound / not identifiable, ω ≥ 0.95, a
@@ -91,9 +92,9 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   11/33 → 24/33 (point inside 15 → 33/33), k 15 → 17/27; still below 80 %, so `calibrated:false` and "provisional — not calibrated"
   on the step ⑤ table, frac sheet (note row) and export (dfit_buildup-3). Tests prism-confidence47, prism-ranking47, dfit-alpha47;
   wp3-automatch updated for the deliberate rule change (old rule kept and tested for a non-nested model).
-## 4.7 (draft) — Units, formats and interpretation confidence
 
 - **Lane livedata (branch f47/livedata; audit livedata-02/-03/-04/-06/-07; tests/livedata-f47.test.js LD1–LD7, all fail at c1c30f6).** Modbus station (61): after a bad / stale / exception reading the first good value is always shown (the deadband held the pre-fault 50 as good for a reading of 53; now 53); a tag refused with a Modbus exception while the device answers other reads raises its own BAD alarm (cleared by its next good read) and the device status reads "partial" (was no alarm and "online"; a device whose every read fails keeps the device COMMS alarm only); a merged block refused with exception 2 / 3 is split and each tag re-read on its own in the same cycle, and those tags are never merged again (per-device solo set, devices().splits; cost: N single reads per poll for that block until the station is rebuilt) — a valid uint16 at 1996 next to a float32 at 1999 past the end of the map was bad, now good, only the overrunning tag is bad. Historian (47): a tag keeps the unit its history was recorded in — a later sample in another unit of the same Live Data category is converted into it (344.7 barg → 4,999.451 psig; was every past sample relabelled barg; the conversion is shown only in status().unitChanges, and history already relabelled by 4.6.2 is not repaired), other units go to the sibling tag "NAME [unit]"; a CSV / backup import merged into an existing tag and the IndexedDB spool merged back into home do the same; status().unitChanges counts both. This deviates from the audit wording (unit per sample, convert on read): converting at write keeps every aggregate, rollup and export engine unchanged. Mini WellOS (63): the CSV log is module-level, so leaving the page keeps the rows (was 5 rows → 0); rows are taken only while the page is open — on return logging resumes with the gap noted, or stops (rows kept) when the data source or tag list changed; the browser asks before a reload while rows wait to be downloaded (a reload still loses them). Help: wellos / modbus / historian guides re-reviewed, one wellos line (rows kept across pages), within the caps (livedata 16,026 of 16,030 B; text 392,330 raw / 136,480 gzip). Deferred to 4.8: time-weighted bucket means (livedata-05; touches the SQL aggregation and the rollups in every engine) and an event-driven "Log form data" (livedata-14; the 5 s interval exists only while the user ticked it, and the simulator start / stop has no event outside the Round-7 file 38).
+
 - **Accounts lane (f47/accounts; web only, server/ and 69 inside ACCT markers; no database migration).** accounts-1: an address
   that had more than 20 code sends or 30 failed codes in 24 h (all client ranges together) gets a range lock — each new sign-in
   code carries the asking client range inside its HMAC and a verify computes only the caller's range binding, so a code works
@@ -117,6 +118,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   package); `npm audit --omit=dev` 0 (was 1 high); the server release verify job runs `npm audit --omit=dev --audit-level=high`.
   Gates: server tests 285/285 (+7), acct-* 164/164 on the built HTML, smoke 347/347, publish-site --check, live bundle
   build + --check, platform-migrations --check (8 files, unchanged), secret scan 0.
+
 - **CI lane (f47/ci; audit health-02 / health-03).** New read-only workflow `.github/workflows/web-ci.yml` (push / PR on Dev, master, dev-*; node 22; no secrets, no deploy): node --check of the extracted main script, smoke test, help-shots / build-user-guide / publish-site --check, iOS www sync + `git diff` / untracked check, wts-calc-golden --check, and accept-test --html --integration in 4 shards (`--workers 1`, 6144 MB). `accept-test.js` gains `--workers N` (1-8; one file per child process, results replayed in the serial order with the same per-WP summary, slowest files listed, a dead worker fails its unreported tests, help-* files run alone), `--shard i/n` (greedy largest-first on `tests/_accept-timings.json`, works with `--list`) and `--timings-out`; bad values exit 2; the serial output is unchanged, exits now wait for stdout to drain (a piped `--list` lost its tail). Measured on 4 CPUs: the one-process serial run of the full suite runs out of a 6144 MB heap in the help files (290 s, ≈ 1,019 tests) — the reason runs were done file by file; `--workers 1` 2469/2469 in 1,030 s; `--workers 2` 548 s (help files alongside others; one memcg OOM kill of the ≈ 6 GB help-shots --check child) and 596 s with help-* run alone (1.7–1.9×; 2468/2469, the one failure a race in the modbus-bridge-install e2e test — it matched the installer's Next steps lines right after the earlier OK line; it now waits for the last summary line, assertions unchanged). help-shots --check needs a 6144 MB heap (≈ 5.9 GB RSS; it runs out at 4096). Not done: making ios-sync.yml depend on the gate (other workflows untouched by lane rule). Test accept-runner AR1-AR5 (fixtures in tests/_accept-fixtures).
 
 ---
