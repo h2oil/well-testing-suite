@@ -1516,6 +1516,12 @@
             : '<span style="color:' + PVT_THEME.bad + ';">Missing: ' + _esc(w.missing.join(', ')) + '</span>';
         var nDef = (w.defaulted || []).length;
         var extra = '';
+        var bad = (w.invalid || []);
+        if (bad.length) {
+            extra += ' <span id="prism_well_invalid" style="color:' + PVT_THEME.warn + ';">· Invalid entry: ' + _esc(bad.join(', ')) +
+                     ' (must be greater than 0' + (bad.indexOf('phi') >= 0 ? ', φ a fraction below 1' : '') +
+                     ') — the value you typed is kept and not used; it is not replaced by a computed value</span>';
+        }
         if (nDef) {
             extra = ' <span style="color:' + PVT_THEME.warn + ';">· ' + nDef + ' default' + (nDef > 1 ? 's' : '') +
                     ' to review (' + _esc(w.defaulted.join(', ')) + ')</span>' +
@@ -1556,7 +1562,8 @@
                '<input type="number" inputmode="decimal" id="prism_well_' + key + '" data-well-key="' + key + '"' +
                  ' value="' + _esc(v) + '"' + (opts.step != null ? ' step="' + opts.step + '"' : '') +
                  ' placeholder="' + _esc(opts.placeholder || '') + '"' + (opts.disabled ? ' disabled' : '') +
-                 ' style="' + S_INPUT + (opts.disabled ? ' opacity:0.7;' : '') + '">' +
+                 (opts.invalid ? ' aria-invalid="true" title="Invalid: must be greater than 0"' : '') +
+                 ' style="' + S_INPUT + (opts.disabled ? ' opacity:0.7;' : '') + (opts.invalid ? ' border-color:' + PVT_THEME.warn + ';' : '') + '">' +
                '</label>';
     }
 
@@ -1684,20 +1691,21 @@
                     (qData == null ? ' <span style="color:' + PVT_THEME.text3 + ';">(no rate column)</span>' : '') +
                   '</label>' +
                 '</div>';
-        html += _numField('rw', 'Wellbore radius rw', 'ft', pvt.rw, { prov: prov.rw, step: 'any' });
-        html += _numField('h', 'Net pay h', 'ft', pvt.h, { prov: prov.h, step: 'any' });
-        html += _numField('phi', 'Porosity φ', 'fraction', pvt.phi, { prov: prov.phi, step: 'any' });
+        html += _numField('rw', 'Wellbore radius rw', 'ft', pvt.rw, { prov: prov.rw, step: 'any', invalid: ((w.invalid || []).indexOf('rw') >= 0) });
+        html += _numField('h', 'Net pay h', 'ft', pvt.h, { prov: prov.h, step: 'any', invalid: ((w.invalid || []).indexOf('h') >= 0) });
+        html += _numField('phi', 'Porosity φ', 'fraction', pvt.phi, { prov: prov.phi, step: 'any', invalid: ((w.invalid || []).indexOf('phi') >= 0) });
         html += '</div>';
 
         // Fluid.
         html += '<div style="' + S_SECT + '">Fluid</div><div style="' + S_GRID + '">';
         html += _selectField('fluidType', 'Fluid', [['oil', 'Oil'], ['gas', 'Gas'], ['water', 'Water']], fl, null);
-        html += _numField('B', 'Formation volume factor B', bUnit, eff.overB ? pvt[eff.fieldB] : null,
-                          { prov: prov.B, step: 'any', placeholder: _isPos(c.B) ? 'auto: ' + _fmtSig(c.B, 4) + ' (PVT)' : '' });
-        html += _numField('mu', 'Viscosity μ', 'cp', eff.overMu ? pvt[eff.fieldMu] : null,
-                          { prov: prov.mu, step: 'any', placeholder: _isPos(c.mu) ? 'auto: ' + _fmtSig(c.mu, 4) + ' (PVT)' : '' });
-        html += _numField('ct', 'Total compressibility ct', '1/psi', eff.overCt ? pvt.ct : null,
-                          { prov: prov.ct, step: 'any', placeholder: _isPos(c.ct) ? 'auto: ' + _fmtSig(c.ct, 3) + ' (PVT)' : '' });
+        var inv = (ctx.w && ctx.w.invalid) || [];
+        html += _numField('B', 'Formation volume factor B', bUnit, (eff.overB || inv.indexOf('B') >= 0) ? pvt[eff.fieldB] : null,
+                          { prov: prov.B, step: 'any', invalid: inv.indexOf('B') >= 0, placeholder: _isPos(c.B) ? 'auto: ' + _fmtSig(c.B, 4) + ' (PVT)' : '' });
+        html += _numField('mu', 'Viscosity μ', 'cp', (eff.overMu || inv.indexOf('mu') >= 0) ? pvt[eff.fieldMu] : null,
+                          { prov: prov.mu, step: 'any', invalid: inv.indexOf('mu') >= 0, placeholder: _isPos(c.mu) ? 'auto: ' + _fmtSig(c.mu, 4) + ' (PVT)' : '' });
+        html += _numField('ct', 'Total compressibility ct', '1/psi', (eff.overCt || inv.indexOf('ct') >= 0) ? pvt.ct : null,
+                          { prov: prov.ct, step: 'any', invalid: inv.indexOf('ct') >= 0, placeholder: _isPos(c.ct) ? 'auto: ' + _fmtSig(c.ct, 3) + ' (PVT)' : '' });
         html += '</div>';
         html += '<div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">' +
                   '<button type="button" id="prism_well_pvt_btn" style="' + S_BTN + '" aria-expanded="' + (CARD.drawerOpen ? 'true' : 'false') + '">' +

@@ -869,7 +869,9 @@
                 source: lf.source || 'regression', modelKey: lf.modelKey, phys: phys, kind: lf.kind || 'pressure',
                 params: lf.params || null, eur: rateEUR(lf),
                 ci95: lf.ci95 || {}, r2: lf.r2, rmse: lf.rmse, aic: lf.aic, dAIC: lf.dAIC,
-                converged: lf.converged, stale: !!lf.stale, pRefSource: lf.pRefSource
+                converged: lf.converged, stale: !!lf.stale, pRefSource: lf.pRefSource,
+                identifiable: lf.identifiable || null, frozen: isArr(lf.frozen) ? toArr(lf.frozen) : [],
+                held: isArr(lf.heldFixed) ? toArr(lf.heldFixed) : []
             };
             info.model = {
                 key: lf.modelKey, name: modelName(lf.modelKey), r2: lf.r2, converged: lf.converged,
@@ -879,6 +881,12 @@
                 (!_lastCandidatesHash || !lf.datasetHash || _lastCandidatesHash === lf.datasetHash)) {
                 info.model.nextDAIC = _lastCandidates[1].dAIC;
                 info.model.nextName = modelName(_lastCandidates[1].modelKey);
+                if (_lastCandidates[1].collapsed) {
+                    // the next row has a lower AIC but its extra behaviour is not seen / determined
+                    info.model.nextDAIC = (isNum(_lastCandidates[1].dAIC) && isNum(_lastCandidates[0].dAIC)) ? _lastCandidates[1].dAIC - _lastCandidates[0].dAIC : null;
+                    info.model.nextCollapsed = true;
+                    info.model.nextPossible = !!_lastCandidates[1].possible;
+                }
             }
         }
         var sl = s.semilog;
@@ -895,7 +903,8 @@
                 FE: pickNum(sl, ['FE']) != null ? pickNum(sl, ['FE']) : pickNum(sk, ['FE']),
                 DR: pickNum(sl, ['DR']) != null ? pickNum(sl, ['DR']) : pickNum(sk, ['DR']),
                 J: pickNum(sl, ['J', 'PI']) != null ? pickNum(sl, ['J', 'PI']) : pickNum(sk, ['J']),
-                pStar: pickNum(sl, ['pStar', 'pstar', 'p_star', 'pStarPsia'])
+                pStar: pickNum(sl, ['pStar', 'pstar', 'p_star', 'pStarPsia']),
+                win: (sl.window && isNum(sl.window.t0) && isNum(sl.window.t1)) ? { t0: sl.window.t0, t1: sl.window.t1, cycles: isNum(sl.window.cycles) ? sl.window.cycles : null } : null
             };
             if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
@@ -965,6 +974,32 @@
         return '<div class="prism-rail-k">' + k + '</div><div class="prism-rail-v">' + v + (extra ? ' <small>' + extra + '</small>' : '') + '</div>';
     }
 
+    // Fitted (not frozen) parameters the data do not determine: identifiable false, or a 95 %
+    // interval wider than the value itself.
+    function undeterminedKeys(f) {
+        var out = [], id = (f && f.identifiable) || {}, ci = (f && f.ci95) || {}, p = (f && f.phys) || {};
+        var fr = (f && f.frozen) || [];
+        ['k', 'S', 'C'].forEach(function (k) {
+            if (fr.indexOf(k) >= 0) return;
+            var h = ciHalf(ci[k]);
+            if (id[k] === false || (isNum(h) && isNum(p[k]) && (k === 'S' ? h > Math.max(1, Math.abs(p[k])) : h > Math.abs(p[k])))) out.push(k);
+        });
+        return out;
+    }
+    G.PRiSM_undeterminedKeys = undeterminedKeys;
+    // Keys Analyse holds fixed and refits without: C and the shape parameters of the model
+    // (never k or S, which are the answer) that are fitted and not identifiable.
+    function heldKeysFor(f) {
+        if (!f || f.kind === 'rate') return [];
+        var id = f.identifiable || {}, fr = isArr(f.frozen) ? toArr(f.frozen) : [], keys = isArr(f.fitKeys) ? toArr(f.fitKeys) : [];
+        var out = [];
+        keys.forEach(function (k) {
+            if (k === 'k' || k === 'S' || k === 'pi' || fr.indexOf(k) >= 0) return;
+            if (id[k] === false || (k === 'C' && undeterminedKeys(f).indexOf('C') >= 0)) out.push(k);
+        });
+        return out;
+    }
+
     function ciHalf(ci) { return (ci && isNum(ci[0]) && isNum(ci[1])) ? Math.abs(ci[1] - ci[0]) / 2 : null; }
 
     function railBodyHTML(info) {
@@ -989,12 +1024,21 @@
         if (f) {
             var p = f.phys || {}, ci = f.ci95 || {}, rows = [];
             var kHalf = ciHalf(ci.k), sHalf = ciHalf(ci.S), cHalf = ciHalf(ci.C);
-            if (isNum(p.k)) rows.push(kvRow('k', fmt(p.k) + ' md', isNum(kHalf) ? '±' + fmt(100 * kHalf / p.k, 2) + '%' : ''));
+            // A parameter the data do not determine (identifiable false, or a 95 % interval wider
+            // than the value) is shown as such, not as an ordinary ± (4.7, audit prism-13).
+            var und = undeterminedKeys(f);
+            var ND = '<span class="prism-rail-nd">not determined by the data</span>';
+            var HELD = '<span class="prism-rail-nd">held fixed — not determined by the data</span>';
+            var held = f.held || [];
+            if (isNum(p.k)) rows.push(kvRow('k', fmt(p.k) + ' md', und.indexOf('k') >= 0 ? ND : (isNum(kHalf) ? '±' + fmt(100 * kHalf / p.k, 2) + '%' : '')));
             if (isNum(p.kh)) rows.push(kvRow('kh', fmt(p.kh) + ' md·ft'));
-            if (isNum(p.S)) rows.push(kvRow('Skin S', fmtSigned(p.S, 2) + (isNum(sHalf) ? ' ± ' + fmtFixed(sHalf, 2) : '')));
-            if (isNum(p.C)) rows.push(kvRow('C', fmt(p.C) + ' bbl/psi', (isNum(p.Cd) ? 'C_D ' + fmt(p.Cd) : '') + (isNum(cHalf) ? ' ±' + fmt(100 * cHalf / p.C, 2) + '%' : '')));
+            if (isNum(p.S)) rows.push(kvRow('Skin S', fmtSigned(p.S, 2) + (und.indexOf('S') >= 0 ? '' : (isNum(sHalf) ? ' ± ' + fmtFixed(sHalf, 2) : '')), und.indexOf('S') >= 0 ? ND : ''));
+            if (isNum(p.C)) rows.push(kvRow('C', fmt(p.C) + ' bbl/psi', (isNum(p.Cd) ? 'C_D ' + fmt(p.Cd) : '') + (held.indexOf('C') >= 0 ? ' · ' + HELD : und.indexOf('C') >= 0 ? ' · ' + ND : (isNum(cHalf) ? ' ±' + fmt(100 * cHalf / p.C, 2) + '%' : ''))));
             else if (isNum(p.Cd)) rows.push(kvRow('C_D', fmt(p.Cd)));
-            if (isNum(p.xf)) rows.push(kvRow('x_f', fmt(p.xf) + ' ft'));
+            held.filter(function (k) { return k !== 'C'; }).forEach(function (k) {
+                if (isNum(p[k])) rows.push(kvRow(esc(k), fmt(p[k]), HELD));
+            });
+            if (isNum(p.xf) && held.indexOf('xf') < 0) rows.push(kvRow('x_f', fmt(p.xf) + ' ft'));
             if (isNum(p.Lh)) rows.push(kvRow('L_h', fmt(p.Lh) + ' ft'));
             if (p.distances_ft && typeof p.distances_ft === 'object') {
                 Object.keys(p.distances_ft).forEach(function (dk) {
@@ -1022,6 +1066,7 @@
         if (sl) {
             var srows = [];
             if (isNum(sl.m)) srows.push(kvRow('m', fmt(Math.abs(sl.m)) + ' psi/cycle'));
+            if (sl.win) srows.push(kvRow('Window', fmt(sl.win.t0) + '–' + fmt(sl.win.t1) + ' h', isNum(sl.win.cycles) ? fmtFixed(sl.win.cycles, 2) + ' log cycles' : ''));
             if (isNum(sl.k)) srows.push(kvRow('k', fmt(sl.k) + ' md'));
             else if (isNum(sl.kh)) srows.push(kvRow('kh', fmt(sl.kh) + ' md·ft'));
             if (isNum(sl.S)) srows.push(kvRow('Skin S', fmtSigned(sl.S, 2)));
@@ -1042,7 +1087,9 @@
                 : (m.converged === false ? '<span class="prism-chip prism-chip--warn">starting point</span>' : '');
             var mrows = [kvRow('Model', esc(m.name))];
             if (isNum(m.r2)) mrows.push(kvRow('R²', m.r2 >= 0.9999 ? m.r2.toFixed(5) : m.r2.toFixed(4)));
-            if (isNum(m.nextDAIC) && m.nextName) mrows.push(kvRow('ΔAIC', fmt(m.nextDAIC, 3), 'vs ' + esc(m.nextName)));
+            if (m.nextCollapsed && m.nextName) mrows.push(kvRow(m.nextPossible ? 'Possible' : 'Not adopted', esc(m.nextName),
+                'not seen above the data noise' + (isNum(m.nextDAIC) && m.nextDAIC < 0 ? ' (AIC lower by ' + fmt(-m.nextDAIC, 3) + ')' : '')));
+            else if (isNum(m.nextDAIC) && m.nextName) mrows.push(kvRow('ΔAIC', fmt(m.nextDAIC, 3), 'vs ' + esc(m.nextName)));
             else if (isNum(m.dAIC) && m.dAIC !== 0) mrows.push(kvRow('ΔAIC', fmt(m.dAIC, 3)));
             h.push('<div class="prism-rail-sec" id="prism_rail_model"><div class="prism-rail-h"><span>Model</span>' + badge + '</div>' +
                 '<div class="prism-rail-kv">' + mrows.join('') + '</div>' +
@@ -1672,18 +1719,26 @@
                 rows = toArr(rows).filter(validFitRow);
                 // Same ranking as the model library (13): AIC, then parsimony
                 // when the leader has an undeterminable parameter.
-                if (typeof G.PRiSM_rankCandidates === 'function') G.PRiSM_rankCandidates(rows, aicOf);
+                if (typeof G.PRiSM_rankCandidates === 'function') G.PRiSM_rankCandidates(rows, aicOf, { adata: ad, well: well });
                 else rows.sort(function (a, b) { return aicOf(a) - aicOf(b); });
                 var aics = rows.map(aicOf).filter(isNum);
                 var a0 = aics.length ? Math.min.apply(null, aics) : 0;
-                if (rows.length && rows[0].parsimony && rows[0].parsimonyNote) {
+                var anyCollapsed = rows.slice(0, 3).some(function (row) { return row.collapsedTo && row.collapseNote; });
+                if (anyCollapsed) { /* the collapse notes below say it */ }
+                else if (rows.length && rows[0].parsimony && rows[0].parsimonyNote) {
                     res.warnings.push(modelName(rows[0].modelKey || rows[0].model) + ' chosen: ' + rows[0].parsimonyNote + '.');
                 } else if (rows.length && rows[0].parsimony) {
                     res.warnings.push(modelName(rows[0].modelKey || rows[0].model) + ' chosen: statistically equivalent to ' +
                         modelName(rows[1].modelKey || rows[1].model).toLowerCase() + ' (ΔAIC < 2) with every parameter determined by the data.');
                 }
+                // Nested models whose extra behaviour the data do not determine or show (4.7):
+                // ranked below the homogeneous model and listed as possible, never adopted first.
+                rows.slice(0, 3).forEach(function (row) {
+                    if (row.collapsedTo && row.collapseNote) res.warnings.push(row.collapseNote + (row.possible ? ' (listed as possible).' : '.'));
+                });
                 res.candidates = rows.slice(0, 3).map(function (row) {
-                    return { modelKey: row.modelKey || row.model, dAIC: isNum(aicOf(row)) ? aicOf(row) - a0 : null, r2: row.r2 != null ? row.r2 : row.R2, row: row };
+                    return { modelKey: row.modelKey || row.model, dAIC: isNum(aicOf(row)) ? aicOf(row) - a0 : null, r2: row.r2 != null ? row.r2 : row.R2, row: row,
+                             collapsed: !!row.collapsedTo, possible: !!row.possible };
                 });
                 ui.step('race', rows.length ? 'ok' : 'warn', rows.length ? 'best: ' + modelName(res.candidates[0].modelKey).toLowerCase() : 'no candidate converged');
             }, function (e) {
@@ -1759,13 +1814,40 @@
                 fit.warnings = (isArr(fit.warnings) ? toArr(fit.warnings) : []).concat([out.note]);
             }
             if (res.candidates.length) {
-                fit.dAIC = out.cand && isNum(out.cand.dAIC) ? out.cand.dAIC : 0;
-                _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC }; });
+                // the ranked leader has ΔAIC 0 even when a collapsed row with a lower AIC ranks after it (4.7): the report reads
+                // fit.dAIC as the margin to the next model
+                fit.dAIC = out.cand && isNum(out.cand.dAIC) && res.candidates.indexOf(out.cand) > 0 ? out.cand.dAIC : 0;
+                _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC, collapsed: !!c.collapsed, possible: !!c.possible }; });
                 _lastCandidatesHash = null;
                 if (typeof G.PRiSM_datasetHash === 'function') { try { _lastCandidatesHash = G.PRiSM_datasetHash(); } catch (e) {} }
             } else { _lastCandidates = []; _lastCandidatesHash = null; }
             if (!out.committed) commitFit(fit);
             res.fit = getLastFit() || fit;
+            // Parameters the data do not determine (C when the data start after storage, a shape
+            // parameter of a nested model) are held at their fitted value and the fit repeated
+            // with the rest, so k and S are not reported with an interval inflated by a
+            // parameter the data cannot see; the rail marks the held ones (4.7, audit prism-13).
+            if (!rateOnly) {
+                var held = heldKeysFor(res.fit);
+                if (held.length && typeof G.PRiSM_fitPhysical === 'function' && sharedEngine() && opts.engine !== 'fallback') {
+                    var frz = {}, base = res.fit;
+                    toArr(base.frozen || []).forEach(function (k) { frz[k] = true; });
+                    held.forEach(function (k) { frz[k] = true; });
+                    var f2 = null;
+                    try { f2 = G.PRiSM_fitPhysical(base.modelKey, ad, well, { start: base.phys, freeze: frz, timeBudgetMs: REFINE_BUDGET_MS }); } catch (eH) { f2 = null; }
+                    if (f2 && validFitRow(f2) && !fitRejectReason(normaliseFit(f2)) && physConsistent(normaliseFit(f2), well, ad)) {
+                        var nf = normaliseFit(f2);
+                        nf.source = base.source || 'regression';
+                        nf.dAIC = base.dAIC;
+                        nf.heldFixed = held.slice();
+                        var note = held.join(', ') + ' not determined by the data: held at the fitted value (treated as fixed); the other results are conditional on it.';
+                        nf.warnings = (isArr(nf.warnings) ? toArr(nf.warnings) : []).concat([note]);
+                        res.warnings.push(note);
+                        commitFit(nf);
+                        res.fit = getLastFit() || nf;
+                    }
+                }
+            }
             var p = res.fit.phys || {}, rp = res.fit.params || {};
             ui.step('refine', res.fit.converged === false ? 'warn' : 'ok',
                 (isNum(p.k) ? 'k ' + fmt(p.k) + ' md' : '') + (isNum(p.S) ? ' · S ' + p.S.toFixed(2) : '') +
