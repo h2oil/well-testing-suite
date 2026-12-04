@@ -32,6 +32,11 @@
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var D = G.document || null;
@@ -1961,8 +1966,8 @@
             if (dv[i] > 0) ys.push(dv[i]);
         }
         if (!xs.length || !ys.length) return;
-        var lx0 = Math.floor(Math.log10(Math.min.apply(null, xs))), lx1 = Math.ceil(Math.log10(Math.max.apply(null, xs)));
-        var ly0 = Math.floor(Math.log10(Math.min.apply(null, ys))), ly1 = Math.ceil(Math.log10(Math.max.apply(null, ys)));
+        var lx0 = Math.floor(Math.log10(_aMin(xs))), lx1 = Math.ceil(Math.log10(_aMax(xs)));
+        var ly0 = Math.floor(Math.log10(_aMin(ys))), ly1 = Math.ceil(Math.log10(_aMax(ys)));
         if (lx1 === lx0) lx1++;
         if (ly1 === ly0) ly1++;
         var toX = function (v) { return plot.x + (Math.log10(v) - lx0) / (lx1 - lx0) * plot.w; };

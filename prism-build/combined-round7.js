@@ -359,6 +359,11 @@ var SURGE_LINEUP_V331 = deepFreeze({ inlet: [true, true], suction: 'both', auto:
 var SURGE2_COMP_DEF = 2;
 var SURGE_VENT_DEF = deepFreeze({ to: 'lp', nps: 3, ID_in: 3.068, L_ft: 150, P0_psig: 0.2, tipDP_psi: 0.25, designFactor: 3, minDesignMscfd: 50, tauP_s: 1, bpAlarm_psig: null, velWarnFrac: 0.8, SG: null, meter: { tag: 'FT-201', type: 'usm', lowCut_fts: null, tau_s: 600 } });
 var RIG_ROUTING_DEF = 'chain';
+// WTS_LAWS_DEF (release 4.6.2, "Calculation and safety fixes") = the steady laws the engine shares with the host walk: '462' = the
+// hydrate temperature by Towler & Mokhatab (2005) as the Hydrate page (hydrateTM, floored at 32 °F) and the dynamic J-T from the host's
+// real-gas coefficient (flow choke blocks' jtG, °F/psi of the gas alone; a flow without it keeps 0.07); cfg.laws = 'v341' = the old
+// fit (hydrateT) and 0.07 °F/psi exactly. The choke capacity and every steady state come from the host flow, so they follow it.
+var WTS_LAWS_DEF = '462';
 // LP flare line meter FT-201 / FQI-201 types (v1.7.0, cfg.surge.vent.meter.type; no UI select): default low-cut (ft/s; orifice:
 // null = a quarter of the design velocity), ΔP added to the design back pressure (psi) and the display texts. The uncertainty is
 // text only (no simulated bias); every type reads through the 600 s meter EMA.
@@ -558,6 +563,13 @@ function zFactor(Pa, TR, SGg) {               // verbatim calcWTS Papay-style Z,
   return mmax(0.3, mmin(1.2, 1 - 3.52 * pr / mpow(10, 0.9813 * tr) + 0.274 * pr * pr / mpow(10, 0.8157 * tr)));
 }
 function hydrateT(Pa, SGg) { return mmax(32, 13.47 * mlog(mmax(Pa, 15)) - 34.27 + (SGg - 0.6) * 30); }
+// Towler & Mokhatab (2005), °F at Pa psia — the formula and SG guards of WTS_hydrate_temp (25-hydrate.js; this engine loads on its own),
+// at max(Pa, 15) and floored at 32 °F as the host walk (4.6.2)
+function hydrateTM(Pa, SGg) {
+  var G = (typeof SGg === 'number' && isFinite(SGg)) ? SGg : 0.65; if (G < 0.55) G = 0.55; if (G > 1) G = 1;
+  var lnP = mlog(mmax(Pa, 15)), lnG = mlog(G);
+  return mmax(32, 13.47 * lnP + 34.27 * lnG - 1.675 * lnP * lnG - 20.35);
+}
 
 // ─── valves ──────────────────────────────────────────────────────────────────
 var FKXT_DEF = 1.28 / 1.4 * 0.72;              // Fk·xT with k = 1.28, xT = 0.72
@@ -727,7 +739,7 @@ function create(flowIn, opts) {
   var SGg, API, SGo, k10, sqRatio, bo060, Ppc, Tpc, Tamb;
   var Qg, Qo, Qw, SP, qgD, qoD, qwD, limFac, qgE, qoE, qwE;
   var Pwh_ss, Pci_ss, Pck_ss, Ph_ss, Psep_ss, Twh_ss, Tesd_ss, Tck_ss, Th_ss, Tsep_ss, Tfl_ss, Tin_ss, duty_ss, bypass, bean;
-  var chk = { regime: 'Critical', flowLimited: false, QmaxMMscfd: 0, wJT: 1, regimeBase: 'Critical' };
+  var chk = { regime: 'Critical', flowLimited: false, QmaxMMscfd: 0, wJT: 1, jtG: 0.07, regimeBase: 'Critical' };   // jtG: gas J-T °F/psi (4.6.2)
   var SS = [];                                  // steady segment data (6)
   // v1.5.0 steady-case selection (pickSteadyBlock, §5.2; reassigned on every derive): kind, the blocks in use, the destination
   // inlet P0, the V-101-out surge set point, the skipped-block note. Phi_ss = steady CK-102 outlet = H-101 inlet pressure.
@@ -789,7 +801,15 @@ function create(flowIn, opts) {
     var z = 1 - 3.52 * pr / zT_a[j] + 0.274 * pr * pr / zT_b[j];
     return z < 0.3 ? 0.3 : (z > 1.2 ? 1.2 : z);
   }
-  function Thyd(Pa) { return hydrateT(Pa, SGg); }
+  // 4.6.2: lawsNew (cfg.laws, WTS_LAWS_DEF; set in derive) picks Towler-Mokhatab; the coefficients are kept per gas gravity
+  var lawsNew = true, tmSG = NaN, tmA = 0, tmB = 0;
+  function Thyd(Pa) {
+    if (!lawsNew) return hydrateT(Pa, SGg);
+    if (SGg !== tmSG) { var G = (typeof SGg === 'number' && isFinite(SGg)) ? SGg : 0.65; if (G < 0.55) G = 0.55; if (G > 1) G = 1;
+      var lnG = mlog(G); tmSG = SGg; tmA = 13.47 - 1.675 * lnG; tmB = 34.27 * lnG - 20.35; }
+    var v = tmA * mlog(mmax(Pa, 15)) + tmB;
+    return v < 32 ? 32 : v;
+  }
   var fkxt = FKXT_DEF;                          // per-sim valve constants (cfg.sep.pcv.k / xT)
   // memo (performance only, bit-identical): the PI gain and its feed-forward bias evaluate the same valve capacity
   var gqC = [NaN, NaN, NaN, NaN], gq1 = [0, 0, 0, 0], gq2 = [0, 0, 0, 0], gqT = [0, 0, 0, 0], gqZ = [0, 0, 0, 0], gqV = [0, 0, 0, 0], gqI = 0, gqE = -1;
@@ -883,6 +903,8 @@ function create(flowIn, opts) {
     chk.flowLimited = !!fc.flowLimited;
     chk.QmaxMMscfd = num(fc.QmaxMMscfd, 0);
     chk.wJT = num(fc.wJT, 1);
+    lawsNew = (cfg.laws == null ? WTS_LAWS_DEF : String(cfg.laws)) !== 'v341';
+    chk.jtG = lawsNew ? num(fc.jtG, 0.07) : 0.07;
     chk.regimeBase = chk.regime;
     limFac = (chk.flowLimited && Qg > 0 && chk.QmaxMMscfd >= 0) ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
     qgE = qgD * limFac; qoE = qoD * limFac; qwE = qwD * limFac;
@@ -1022,6 +1044,7 @@ function create(flowIn, opts) {
       var bc = plain(sb.choke), bn = plain(sb.nodes), bh = plain(sb.heater), nc = plain(bn.choke), nh = plain(bn.heater), ns = plain(bn.sep);
       chk.regime = regimeOf(bc.regime) || chk.regime; chk.flowLimited = !!bc.flowLimited;
       chk.QmaxMMscfd = num(bc.QmaxMMscfd, chk.QmaxMMscfd); chk.wJT = num(bc.wJT, chk.wJT); chk.regimeBase = chk.regime;
+      if (lawsNew) chk.jtG = num(bc.jtG, chk.jtG);
       Pck_ss = num(nc.P, num(bc.Pout, Pck_ss)); Tck_ss = num(nc.T, Tck_ss);
       Ph_ss = num(nh.P, Ph_ss); Th_ss = num(nh.T, Th_ss); Psep_ss = num(ns.P, Psep_ss);
       Tin_ss = num(bh.Tin, Tin_ss); duty_ss = mmax(0, num(bh.dutyMMBtuHr, duty_ss));
@@ -1038,7 +1061,7 @@ function create(flowIn, opts) {
       Th_ss = num(cnh.T, Th_ss);
       Tin_ss = num(chh.Tin, num(cb.Tout, Tin_ss)); duty_ss = mmax(0, num(chh.dutyMMBtuHr, duty_ss)) / lf;
       chk.regime = regimeOf(k1.regime) || chk.regime; chk.QmaxMMscfd = num(cb.QmaxMMscfd, chk.QmaxMMscfd);
-      chk.flowLimited = !!cb.flowLimited; chk.wJT = num(k1.wJT, chk.wJT);
+      chk.flowLimited = !!cb.flowLimited; chk.wJT = num(k1.wJT, chk.wJT); if (lawsNew) chk.jtG = num(k1.jtG, chk.jtG);
       b = Array.isArray(cb.segs) ? cb.segs : [];
       for (i = 0; i < 2; i++) if (isPlainObj(b[i])) {
         var sg = segOf(b[i], 2 + i);
@@ -2550,7 +2573,7 @@ function create(flowIn, opts) {
     var c1 = flow.ck1;                              // v1.6.0 CK-101 manifold: in-service leg and both beans (64ths)
     if (isPlainObj(c1)) { N.choke.leg = c1.leg === 'fixed' ? 'fixed' : 'adj'; var ba = simNum(c1.beanAdj); N.choke.beanAdj = ba === null ? I.bean : ba; N.choke.beanFix = simNum(c1.beanFix); }
     else { N.choke.leg = 'adj'; N.choke.beanAdj = I.bean; N.choke.beanFix = null; }
-    N.choke.dTjt = X.f < 0.01 ? 0 : mmin(150, 0.07 * (cushOn ? cushS.wJTe : chk.wJT) * mmax(X.PB - P, 0));   // cushion: blended J-T weight (D8)
+    N.choke.dTjt = X.f < 0.01 ? 0 : mmin(150, chk.jtG * (cushOn ? cushS.wJTe : chk.wJT) * mmax(X.PB - P, 0));   // cushion: blended J-T weight (D8)
     N.heater.P = Pdn + (Ph_ss - Psep_ss) * fi2; N.heater.T = Tamb + (Th_ss - Tamb) * th; N.heater.Tin = Tamb + (Tin_ss - Tamb) * th;
     N.heater.bypass = bypass; N.heater.dutyMMBtuHr = duty_ss * X.f;
     if (cushOn) cushHeater(N.heater);               // v1.5.0 (WP-E2, D8): additive liquid duty, 1.25 × duty_ss cap → lower outlet T
@@ -3465,7 +3488,7 @@ function create(flowIn, opts) {
       msg += ' to below ' + uq(to, 'pressureG', 0);
       // bleed-line hydrate check at bleed start (J-T estimate of the gas let down to the skip); held to the end of the dump
       var Td = Tamb + (Tesd_ss - Tamb) * DX.th;
-      DX.Tbleed = Td - 0.07 * chk.wJT * mmax(0, X.PB - to);
+      DX.Tbleed = Td - chk.jtG * chk.wJT * mmax(0, X.PB - to);
       DS.bleedHyd = DX.Tbleed < Thyd(to + PSC);
     }
     desEmit(next, msg, DS.dumpAuto);
@@ -3725,7 +3748,7 @@ function create(flowIn, opts) {
     d.rating_psi = DD.rating; d.sithp_psi = DD.sit; d.sithpEst = DD.sitEst; d.ratingOK = DD.ratingOK; d.tempMax_F = DD.tMax; d.tempOK = DD.tempOK;
     d.carrier = DD.carrier;
     if (rDes) {
-      var Tn = Tamb + (Tesd_ss - Tamb) * DX.th, To = Tn - 0.07 * chk.wJT * DX.PD;
+      var Tn = Tamb + (Tesd_ss - Tamb) * DX.th, To = Tn - chk.jtG * chk.wJT * DX.PD;
       d.Pin = DX.PBu; d.Pout = X.PB; d.dP_psi = DX.PD; d.dPclean_psi = DD.dPss; d.dPexp_psi = DX.dPexp; d.dPdesign_psi = DD.dPss;
       d.T = Tn; d.Tout = To; d.vIn_fts = DX.vIn;
       d.rate = (!fl || byp) ? 'none' : (DX.vIn < DD.vMin ? 'low' : (DX.vIn > DD.vMax ? 'high' : 'ok'));
@@ -5084,7 +5107,7 @@ function create(flowIn, opts) {
   //     Tin (T3, or Tp1 for midcoil) with the warm-up θ; its outlet is Tin − dTjt; the hydrate check is at the outlet (Phi).
   //   • Alarms only while CK2.act; released by quiet(Q_CK2) when CK-102 leaves the rig-up (ck2Rig) or drops out of line
   //     (heater bypass, H-101 out, block gone: ck2Derive).
-  var CK2 = { act: false, Pm_ss: 0, Ph_ss: 0, dPss: 0, regime: '', bean: 0, b1: 0, pos: 'inlet', flowLimited: false, limiter: '',
+  var CK2 = { act: false, jtG2: NaN, Pm_ss: 0, Ph_ss: 0, dPss: 0, regime: '', bean: 0, b1: 0, pos: 'inlet', flowLimited: false, limiter: '',
     Tin: 0, Tout: 0, noFlow: false, designP: 1440, note: '', Qmax: 0, pahFrac: 0.9, rCrit: 0.55 };
   var CK2_NOBLOCK = 'no heater-choke data in this flow (in line, ΔP 0)';
   function ck2Lim(x) { return (x === 'CK-101' || x === 'CK-102' || x === 'both') ? x : ''; }
@@ -5113,6 +5136,8 @@ function create(flowIn, opts) {
     CK2.flowLimited = b.flowLimited === true || CK2.noFlow; CK2.limiter = ck2Lim(b.limiter);
     CK2.Qmax = mmax(0, num(b.QmaxMMscfd, chk.QmaxMMscfd));
     CK2.Tin = num(b.Tin, Tck_ss); CK2.Tout = num(b.Tout, Tin_ss);
+    // 4.6.2 review: the CK-102 drop's own J-T secant coefficient (flow.ck2.jtG2, host LAWS.jt); absent (older flows) or v341 laws → chk.jtG
+    CK2.jtG2 = lawsNew && isNum(b.jtG2) && b.jtG2 >= 0 ? b.jtG2 : NaN;
     var Pin = num(b.Pin, NaN), lf = mmin(1, limFac > 1e-9 ? limFac : 1e-9), PiB = Psep_ss + (Phi_ss - Psep_ss) * lf * lf;
     if (!isNum(Pin)) CK2.Pm_ss = Phi_ss;
     else if (lf >= 1) CK2.Pm_ss = mmax(Phi_ss, Pin);
@@ -5145,7 +5170,7 @@ function create(flowIn, opts) {
     // (CK-102 inlet − CK-101 outlet of the block: ≈ 0 'inlet', the pass-1 heating 'midcoil') with the warm-up θ
     nk.Tin = N.choke.T + (CK2.Tin - Tck_ss) * X.theta;
     var w = cushOn ? cushS.wJTe : chk.wJT;
-    nk.dTjt = X.f < 0.01 ? 0 : mmax(0, mmin(150 - N.choke.dTjt, 0.07 * w * dP));
+    nk.dTjt = X.f < 0.01 ? 0 : mmax(0, mmin(150 - N.choke.dTjt, (isNum(CK2.jtG2) ? CK2.jtG2 : chk.jtG) * w * dP));
     nk.T = nk.Tin - nk.dTjt; hydOf(nk);
     // regime from the live ratio (absolute) against the critical ratio, as the CK-101 card reads it
     var r2 = nk.Pin + PSC > 0 ? (nk.P + PSC) / (nk.Pin + PSC) : 1;
@@ -5583,7 +5608,7 @@ function create(flowIn, opts) {
   function cushTemps(Pck, Ph) {
     var c = cushS, k = c.kT * X.theta;
     if (!(k > 0)) { c.dTch = 0; c.dThi = 0; return; }
-    var j = 0.07 * c.wJTc;
+    var j = chk.jtG * c.wJTc;
     c.dTch = k * (Tesd_ss - mmin(150, j * mmax(X.PB - Pck, 0)) - Tck_ss);
     c.dThi = k * (Tesd_ss - mmin(150, j * mmax(X.PB - Ph, 0)) - Tin_ss);
   }
@@ -5799,7 +5824,7 @@ G.WTS_sim = {
   deepClone: deepClone,
   deepMerge: deepMerge,
   geom: { segArea: segArea, head21Vol1: head21Vol1, makeLUT: makeLUT },
-  pvt: { rs: pvtRs, rsEff: pvtRsEff, bo: pvtBo, boRel: pvtBoRel, zFactor: zFactor, hydrateT: hydrateT },
+  pvt: { rs: pvtRs, rsEff: pvtRsEff, bo: pvtBo, boRel: pvtBoRel, zFactor: zFactor, hydrateT: hydrateT, hydrateTM: hydrateTM },
   valve: { gasQ: function (Cv, P1a, P2a, SG, TR, Z) { return gasQ(Cv, P1a, P2a, SG, TR, Z, FKXT_DEF); }, liqQ: liqQ },
   fmtClock: fmtClock
 };

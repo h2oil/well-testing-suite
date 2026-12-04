@@ -60,8 +60,11 @@
 //   Time to fill from HiPilot setting up to RD setting at backflow Q:
 //      t_fill = [V_inv(RD) − V_inv(HP)] / (Q · 1e6 / 86400)        [s]
 //
-//   Gas vented to atmosphere through the open RV during ESD response:
-//      V_released = Q · 1e6 / 86400 · t_response                   [scf]
+//   Gas entering the section during the ESD response:
+//      V_in = Q · 1e6 / 86400 · t_response                         [scf]
+//   Gas vented through the RV (4.6.2: zero on a PASS — the RV is never
+//   reached; before, V_in was reported as vented on a PASS too):
+//      V_released = Q · 1e6 / 86400 · max(0, t_response − t_fill)   [scf]
 //
 //   Pass/fail rule:
 //      PASS  if  t_fill > t_response
@@ -215,6 +218,7 @@
             inventoryAtRD_scf: NaN,
             timeToReachRV_s: NaN,
             gasReleasedToAtmosphere_scf: NaN,
+            gasEnteringDuringESD_scf: NaN,
             pass: false,
             marginSeconds: NaN,
             rationale: '',
@@ -271,17 +275,19 @@
         // Time to fill from hi-pilot to RV during catastrophic backflow.
         var tFill = (inv_RD - inv_HP) / qScfS;
 
-        // Volume vented to atmosphere through the open RV during the
-        // ESD response.
-        var Vrel = qScfS * tResp;
-
+        // Gas that flows into the section during the ESD response, and the
+        // part of it vented through the RV: only what arrives after the RV
+        // setting is reached (t_fill) and before the ESD closes (t_resp).
+        var Vin = qScfS * tResp;
         var margin = tFill - tResp;
         var pass = (tFill > tResp);
+        var Vrel = pass ? 0 : qScfS * (tResp - tFill);
 
         result.inventoryAtHiPilot_scf       = inv_HP;
         result.inventoryAtRD_scf            = inv_RD;
         result.timeToReachRV_s              = tFill;
         result.gasReleasedToAtmosphere_scf  = Vrel;
+        result.gasEnteringDuringESD_scf     = Vin;
         result.pass                         = pass;
         result.marginSeconds                = margin;
         result.basis                        = bc;
@@ -293,8 +299,8 @@
                 + 'the section reaches the RV setting in ' + tFill.toFixed(2)
                 + ' s, leaving a margin of ' + margin.toFixed(2) + ' s above the ESD '
                 + 'response time of ' + tResp.toFixed(1) + ' s. '
-                + 'Up to ' + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' will vent to '
-                + 'atmosphere through the open RV during ESD response.';
+                + _uInt(Vin, 'gasVolumeStd', 'scf') + ' enters the section during the ESD '
+                + 'response; the RV is not reached, so nothing vents.';
         } else {
             // Suggest by how much HP must drop, OR how much tResp must shrink.
             // Solve for HP* such that t_fill_at_HPstar == tResp:
@@ -319,7 +325,8 @@
 
             rationale = 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
                 + 'the section reaches the RV in only ' + tFill.toFixed(2)
-                + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response. '
+                + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response: about '
+                + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' vents through the RV before the ESD closes. '
                 + 'To pass: drop the Hi-Pilot to ≤ ' + _u(Math.max(0, HPstar), 'pressureG', 0, 'psig')
                 + rdRaise + ', '
                 + 'OR reduce the ESD response time below ' + tFill.toFixed(2) + ' s.'
@@ -532,7 +539,7 @@
         }
 
         body.innerHTML =
-            '<div style="display:flex;flex-direction:column;gap:14px">'
+            '<div id="wts_esdhi_root" style="display:flex;flex-direction:column;gap:14px">'
           + '  <div class="info-bar">'
           + '    Hi-Pilot (PSH) sizing for ESD protection. Computes the time the section '
           + '    takes to reach the RV setting under catastrophic backflow, and compares '
@@ -635,12 +642,7 @@
             elReset.addEventListener('click', function () {
                 var k = elLoc ? elLoc.value : 'heater_shell';
                 _applyPresetToInputs(k);
-                _redrawSVG();
-                var resBox = document.getElementById('wts_esdhi_results');
-                if (resBox) {
-                    resBox.innerHTML = '<p style="color:var(--text3);font-size:12px">'
-                        + 'Press <strong>Calculate</strong> to evaluate the Hi-Pilot setpoint.</p>';
-                }
+                _onCalculate();
             });
         }
 
@@ -659,8 +661,24 @@
         if (elCalc) {
             elCalc.addEventListener('click', _onCalculate);
         }
+
+        // 4.6.2: results follow the inputs — recalculated on every edit and (host
+        // PAGE_HOOKS.esdhi → WTS_pageRecalc.esdhi) after a reload or a project
+        // open; they used to stay blank there until Calculate was pressed. A
+        // first open with nothing saved still waits for Calculate.
+        var root = document.getElementById('wts_esdhi_root');
+        if (root && typeof root.addEventListener === 'function') {
+            var onEdit = function (e) {
+                var id = (e && e.target && e.target.id) || '';
+                if (id.indexOf('wts_esdhi_') === 0) _onCalculate();
+            };
+            root.addEventListener('input', onEdit);
+            root.addEventListener('change', onEdit);
+        }
     }
     G.renderESDHiPilot = renderESDHiPilot;
+    G.WTS_pageRecalc = G.WTS_pageRecalc || {};
+    G.WTS_pageRecalc.esdhi = function () { if (document.getElementById('wts_esdhi_root')) _onCalculate(); };
 
     // Unit flip / standard-conditions change: repaint in the active system
     // (canonical context → tagged inputs read imperial).
@@ -802,7 +820,9 @@
             + _uInt(r.inventoryAtRD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Time to reach RV</td><td>'
             + _fmt(r.timeToReachRV_s, 2) + ' s</td></tr>'
-            + '<tr><td>Gas released to atmos. during ESD</td><td>'
+            + '<tr><td>Gas entering section during ESD</td><td>'
+            + _uInt(r.gasEnteringDuringESD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
+            + '<tr><td>Gas released to atmos. through the RV</td><td>'
             + _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Margin (t_fill − t_resp)</td><td>'
             + _fmt(r.marginSeconds, 2) + ' s</td></tr>'

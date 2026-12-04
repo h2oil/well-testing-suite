@@ -142,7 +142,8 @@
         if (rc && rc.classList) rc.classList.toggle('wp-off', !on);
         _glCard(on);
         if (!_byId('wpe_setcard')) { if (on) _drawPump(p); return; }
-        if (!S.tagged) { _tagAll(); S.tagged = true; _bindTable(); }
+        // tag / bind per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true; _bindTable();
         if (!on) return;
         _mdInfo(p);
         _drawPump(p);

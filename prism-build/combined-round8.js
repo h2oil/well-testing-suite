@@ -74,6 +74,11 @@
 
 (function () {
 'use strict';
+// Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+// Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+// which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
 var G = (typeof window !== 'undefined') ? window
       : (typeof globalThis !== 'undefined' ? globalThis : {});
@@ -1162,8 +1167,8 @@ G.PRiSM_physicalModel = function PRiSM_physicalModel(modelKey, well, adata, opts
         }
         var tpos = arr.filter(_pos);
         if (!tpos.length) { for (i4 = 0; i4 < n; i4++) out[i4] = NaN; return out; }
-        var lo = Math.log10(Math.min.apply(null, tpos)) - 0.5;
-        var hi = Math.log10(Math.max.apply(null, tpos)) + 0.5;
+        var lo = Math.log10(_aMin(tpos)) - 0.5;
+        var hi = Math.log10(_aMax(tpos)) + 0.5;
         var npts = Math.max(30, Math.ceil((hi - lo) * 20) + 1);
         var grid = _logspace(lo, hi, npts);
         var phys2 = {};
@@ -3310,6 +3315,11 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
 
 (function () {
 'use strict';
+// Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+// Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+// which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
 var G = (typeof window !== 'undefined') ? window
       : (typeof globalThis !== 'undefined' ? globalThis : {});
@@ -4039,7 +4049,7 @@ function _seedsFor(key, ser, base) {
     var lt = [], lq = [];
     for (var i = 0; i < nh; i++) { lt.push(t[i]); lq.push(Math.log(q[i])); }
     var reg = _linreg(lt, lq);
-    var qMax = Math.max.apply(null, q);
+    var qMax = _aMax(q);
     var qi0 = reg ? Math.exp(reg.intercept) : q[0];
     if (!_pos(qi0) || qi0 > 10 * qMax || qi0 < qMax / 10) qi0 = q[0];
     var span = Math.max(t[n - 1] - t[0], 1e-6);
@@ -4608,7 +4618,7 @@ function PRiSM_rtaData(ds, well, opts) {
     // Gas: pseudo-pressure when available.
     var pseudo = false, mFn = null;
     if (w.fluid === 'gas' && opts.pseudo !== false) {
-        var pMax = Math.max(pi, Math.max.apply(null, withP.map(function (r) { return r.p; })));
+        var pMax = Math.max(pi, _aMax(withP.map(function (r) { return r.p; })));
         mFn = _mpFunction(w, pMax);
         if (mFn) {
             pseudo = true;
@@ -4624,7 +4634,7 @@ function PRiSM_rtaData(ds, well, opts) {
     var NpAll = new Array(rowsQ.length);
     NpAll[0] = qa[0] * rowsQ[0].t;
     for (var k = 1; k < rowsQ.length; k++) NpAll[k] = NpAll[k - 1] + 0.5 * (qa[k] + qa[k - 1]) * (rowsQ[k].t - rowsQ[k - 1].t);
-    var qMaxA = Math.max.apply(null, qa), qTol = 1e-6 * qMaxA;
+    var qMaxA = _aMax(qa), qTol = 1e-6 * qMaxA;
     var pts = [], nShut = 0, nNeg = 0;
     for (var k2 = 0; k2 < rowsQ.length; k2++) {
         var r = rowsQ[k2];
@@ -5993,6 +6003,11 @@ if (typeof G.addEventListener === 'function' && !G.__prismWp12Listeners) {
 
 (function () {
 'use strict';
+// Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+// Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+// which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
 var G = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 var _hasDoc = (typeof document !== 'undefined' && document && typeof document.createElement === 'function');
@@ -7353,7 +7368,7 @@ function _withOverlay(c, spec, payload) {
     if (!d || d.overlay || !c.fit) return payload;
     try {
         if (spec.key === 'bourdet' && c.adata && c.adata.t.length) {
-            var a = c.adata, t0 = Math.min.apply(null, a.t), t1 = Math.max.apply(null, a.t);
+            var a = c.adata, t0 = _aMin(a.t), t1 = _aMax(a.t);
             var tm = _logspace(t0, t1, 120), mm = _modelAt(c, tm);
             if (mm && mm.dp) d.overlay = { t: tm, dp: mm.dp, deriv: mm.deriv || null };
         } else if (spec.key === 'cartesian' && c.adata && c.adata.t.length) {
@@ -8131,6 +8146,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var D = G.document || null;
@@ -10060,8 +10080,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (dv[i] > 0) ys.push(dv[i]);
         }
         if (!xs.length || !ys.length) return;
-        var lx0 = Math.floor(Math.log10(Math.min.apply(null, xs))), lx1 = Math.ceil(Math.log10(Math.max.apply(null, xs)));
-        var ly0 = Math.floor(Math.log10(Math.min.apply(null, ys))), ly1 = Math.ceil(Math.log10(Math.max.apply(null, ys)));
+        var lx0 = Math.floor(Math.log10(_aMin(xs))), lx1 = Math.ceil(Math.log10(_aMax(xs)));
+        var ly0 = Math.floor(Math.log10(_aMin(ys))), ly1 = Math.ceil(Math.log10(_aMax(ys)));
         if (lx1 === lx0) lx1++;
         if (ly1 === ly0) ly1++;
         var toX = function (v) { return plot.x + (Math.log10(v) - lx0) / (lx1 - lx0) * plot.w; };
@@ -12077,6 +12097,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var D = G.document || null;
@@ -12456,7 +12481,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (mode && pm.mode !== mode) return null;
         var tpos = ad.t.filter(isPos);
         if (!tpos.length) return null;
-        var t = logspace(Math.min.apply(null, tpos) / 3, Math.max.apply(null, tpos) * 3, 90);
+        var t = logspace(_aMin(tpos) / 3, _aMax(tpos) * 3, 90);
         var out = { t: t, dp: null, deriv: null, p: null, tStart: isNum(ad.tStart) ? ad.tStart : 0, tp: ad.tp };
         try { out.dp = Array.prototype.slice.call(pm.dp(t, phys)); } catch (e) { return null; }
         try { out.deriv = Array.prototype.slice.call(pm.deriv(t, phys)); } catch (e) { out.deriv = null; }
@@ -14047,6 +14072,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var AI = G.PRiSM_autoInterp = G.PRiSM_autoInterp || {};
 
@@ -15267,7 +15297,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             for (var i = ia; i <= ib; i++) {
                 ps.push(0.5 * (b.dp[i] / lvl - Math.log(kk * b.dte[i] / (w.phi * w.mu * w.ct * w.rw * w.rw)) + 7.4316));
             }
-            var pMin = Math.min.apply(null, ps), pMax = Math.max.apply(null, ps);
+            var pMin = _aMin(ps), pMax = _aMax(ps);
             var bandTol = Math.min(D.bandCap, Math.max(D.band, 3 * ws.sdMean / lvl));   // the scan's statistic (mean σ_d)
             var slopeTol = Math.min(D.slopeCap, Math.max(D.slope, 2 * se));
             return Object.assign({
@@ -19968,6 +19998,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 (function () {
   (function (Math, isFinite, Array, Object, JSON, String) {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     // ─────────────────────────────────────────────────────────────────────
@@ -22325,7 +22360,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var pr = _fin(ctx.pr) ? ctx.pr : Math.min(d.p[d.p.length - 1], sig0) - 0.5 * Math.abs(isip0 - sig0) - 1;
         var base = { isip: isip0, K: d.mG * Copen, sigmaC: sig0, sc: Math.max(10, 0.2 * Math.abs(sig0 - P.tangent.p)), fres: 0.1, sr: null, law: opts.law === 'hyp' ? 'hyp' : 'exp', pr: pr, VwCw: VwCw, AfCf: AfCf };
         var keys = opts.law === 'hyp' ? ['isip', 'K', 'sigmaC', 'sc'] : ['isip', 'K', 'sigmaC', 'sc', 'fres'];
-        var bounds = { isip: [isip0 - 200, isip0 + 200], K: [base.K * 0.2, base.K * 5], sigmaC: [Math.min.apply(null, Pf), isip0], sc: [1, 2000], fres: [0.001, 0.9] };
+        var bounds = { isip: [isip0 - 200, isip0 + 200], K: [base.K * 0.2, base.K * 5], sigmaC: [_aMin(Pf), isip0], sc: [1, 2000], fres: [0.001, 0.9] };
         function model(Garr, pp) { var q = {}; for (var k in base) q[k] = base[k]; for (k in pp) if (_fin(pp[k])) q[k] = pp[k]; if (q.law === 'hyp') q.sh = q.sc; return _vcIntegrate(Garr, q, 0.05); }
         var lm = _fn('PRiSM_lm'), res = null, p0 = {};
         keys.forEach(function (k) { p0[k] = base[k]; });
@@ -22682,7 +22717,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var curvExp = ke.k + kwb;
         var ratios = []; for (var i = iA; i <= iC; i++) if (_fin(v.D[i]) && _fin(v.Dref[i]) && v.Dref[i] > 0) ratios.push(v.D[i] / v.Dref[i]);
         var DoverDref = _median(ratios); if (!_fin(DoverDref)) DoverDref = 1;
-        var late = ratios.slice(Math.floor(ratios.length * 0.85)), DlateRatio = late.length ? Math.max.apply(null, late) : DoverDref;
+        var late = ratios.slice(Math.floor(ratios.length * 0.85)), DlateRatio = late.length ? _aMax(late) : DoverDref;
         var H = hump ? hump.H : 0, returns = hump ? hump.returns : false;
         // no-return excess: G·dP/dG above the late line from the start (tip extension) — H measured against the end slope
         var sEnd = _median(v.s.slice(Math.max(iA, iC - 3), iC + 1)), Hnr = 0;
@@ -23274,6 +23309,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     // ═════════════════════════════════════════════════════════════════════
@@ -23899,7 +23939,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (!arrOk(t) || !arrOk(p) || t.length !== p.length || t.length < 2) return fail('BAD_INPUT', 'Gas adjustment needs matching time and pressure arrays.', ['t', 'p']);
             if (!pos(ctx.pi)) return fail('BAD_INPUT', 'Gas adjustment needs a reference p_i.', ['pi']);
             if (typeof G.PRiSM_mpTable !== 'function') return fail('NO_MP', 'The pseudo-pressure table (16-pvt) is not loaded.', []);
-            var pmax = 1.2 * Math.max(ctx.pi, Math.max.apply(null, p.filter(fin)));
+            var pmax = 1.2 * Math.max(ctx.pi, _aMax(p.filter(fin)));
             var tbl = G.PRiSM_mpTable({ T_F: ctx.T_F, SG_g: ctx.SG_g, pi: ctx.pi, pmax: pmax });
             var mi = tbl.mOf(ctx.pi), dpi = Math.max(0.5, 1e-4 * ctx.pi), dm = (tbl.mOf(ctx.pi + dpi) - tbl.mOf(ctx.pi - dpi)) / (2 * dpi);
             if (!pos(dm)) return fail('NO_MP', 'dm/dp is not positive at p_i.', ['pi']);
@@ -24731,7 +24771,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 else if (it.dist === 'lognormal') { lo[it.name] = pp.p50 * Math.exp(-1.2816 * pp.sdLn); hi[it.name] = pp.p50 * Math.exp(1.2816 * pp.sdLn); }
                 else if (it.dist === 'uniform') { lo[it.name] = pp.lo + 0.1 * (pp.hi - pp.lo); hi[it.name] = pp.lo + 0.9 * (pp.hi - pp.lo); }
                 else if (it.dist === 'triangular') { lo[it.name] = pp.a + Math.sqrt(0.1 * (pp.b - pp.a) * (pp.m - pp.a)); hi[it.name] = pp.b - Math.sqrt(0.1 * (pp.b - pp.a) * (pp.b - pp.m)); }
-                else if (it.dist === 'empirical' && arrOk(pp.values)) { lo[it.name] = Math.min.apply(null, pp.values); hi[it.name] = Math.max.apply(null, pp.values); }
+                else if (it.dist === 'empirical' && arrOk(pp.values)) { lo[it.name] = _aMin(pp.values); hi[it.name] = _aMax(pp.values); }
                 var ylo = _chain(pc, C, lo), yhi = _chain(pc, C, hi); U.counts.chainEvals += 2;
                 tOut.forEach(function (ok) {
                     if (fin(ylo[ok]) && fin(yhi[ok]) && ylo[ok] !== yhi[ok]) tornado.push(Object.assign({ output: ok, input: it.name, lo: ylo[ok], hi: yhi[ok] }, single ? {} : { family: fk }));
@@ -28293,6 +28333,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var HAS_DOC = typeof document !== 'undefined' && !!document && typeof document.getElementById === 'function';
 
@@ -29372,7 +29417,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!m.length && !s.length) return { error: 'Gradient vs depth needs analysed tests with a datum TVD.' };
         var zs = m.map(function (k) { return k.y; });
         s.forEach(function (k) { zs = zs.concat(k.y); });
-        var zmin = Math.min.apply(null, zs), zmax = Math.max.apply(null, zs);
+        var zmin = _aMin(zs), zmax = _aMax(zs);
         s.push({ x: [0.433, 0.433], y: [zmin - 500, zmax + 500], color: C.ref, dash: [4, 4], label: 'hydrostatic 0.433' });
         var ob = _num(T.inputs.rock && T.inputs.rock.sigmaVGrad) || 1.0;
         s.push({ x: [ob, ob], y: [zmin - 500, zmax + 500], color: C.v, dash: [4, 4], label: 'overburden ' + _f(ob, 2) });
@@ -29475,7 +29520,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var s = [{ x: q, y: p, color: C.p, dots: true, r: 4, label: 'settled p' }];
         var r = sd.res;
         if (r && _isNum(r.pFrac)) {
-            var qq = [], pp = [], qm = Math.max.apply(null, q);
+            var qq = [], pp = [], qm = _aMax(q);
             for (var i = 0; i <= 20; i++) { var x = qm * i / 20; qq.push(x); pp.push(r.pFrac + (r.a || 0) * x * x + (r.b || 0) * Math.pow(x, r.beta || 0.5)); }
             s.push({ x: qq, y: pp, color: C.d2, dash: [5, 3], label: 'fit' });
         }
@@ -29536,7 +29581,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         });
         if (Vw) s.slice().forEach(function (c, j) {
             if (!c.x.length || /^wellbore/.test(c.label || '')) return;
-            var top = knees.length ? knees[0].p : Math.max.apply(null, _finiteVals(c.y)), p0 = c.y[0];
+            var top = knees.length ? knees[0].p : _aMax(_finiteVals(c.y)), p0 = c.y[0];
             if (!(top > p0)) return;
             s.push({ x: [c.x[0], c.x[0] + (top - p0) * Vw], y: [p0, top], color: C.ref, dash: [5, 4], label: j === 0 ? 'wellbore line (V_w·c_w ' + _sig(Vw, 3) + ' bbl/psi)' : '' });
         });
@@ -29560,7 +29605,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         s.push({ x: d.G, y: d.GdPdG, axis: 'R', color: C.d1, label: 'G·dP/dG' });
         s.push({ x: d.G, y: d.dPdG, axis: 'R', color: C.d2, label: 'dP/dG' });
         if (_isNum(d.mG)) {
-            var gm = Math.max.apply(null, _finiteVals(d.G));
+            var gm = _aMax(_finiteVals(d.G));
             s.push({ x: [0, gm], y: [0, d.mG * gm], axis: 'R', color: C.ref, dash: [6, 4], label: 'm_G·G' });
             if (run.isip && _isNum(run.isip.value)) s.push({ x: [0, gm], y: [run.isip.value, run.isip.value - d.mG * gm], color: C.ref, dash: [3, 3] });
         }
@@ -29691,7 +29736,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!FR) return { error: 'The radial time function needs the after-closure engine.' };
         var s = [{ x: FR, y: a.p, color: C.p, dots: true, r: 2, label: 'p' }];
         var R = run.aca.nolte && run.aca.nolte.rad;
-        if (R && _isNum(R.pr) && _isNum(R.mR)) { var xm = Math.max.apply(null, _finiteVals(FR)); s.push({ x: [0, xm], y: [R.pr, R.pr + R.mR * xm], color: C.d2, dash: [6, 3], label: 'radial line' }); }
+        if (R && _isNum(R.pr) && _isNum(R.mR)) { var xm = _aMax(_finiteVals(FR)); s.push({ x: [0, xm], y: [R.pr, R.pr + R.mR * xm], color: C.d2, dash: [6, 3], label: 'radial line' }); }
         var out = { data: { series: s, xName: 'F_R', yName: 'p' }, opts: { title: 'After-closure radial (F_R)', xLabel: 'F_R', yLabel: 'Pressure (psia)' } };
         if (!_frShading) { _frShading = true; try { out.data.shade = _winShade(run, 'dfitFR'); } finally { _frShading = false; } }
         return out;
@@ -29867,7 +29912,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!d || !_arr(d.G) || !_arr(d.p)) return null;
         var gAll = _finiteVals(d.G);
         if (gAll.length < 5) return null;
-        var gMax = Math.max.apply(null, gAll), last = null;
+        var gMax = _aMax(gAll), last = null;
         function take(p, g) { var x = _isNum(g) ? g : _gAtP(d, p); if (_isNum(x) && x > 0 && (last == null || x > last)) last = x; }
         (_arr(run.picks) ? run.picks : []).forEach(function (pk) { if (pk && pk.ok !== false && pk.vote && !pk.vetoed && _isNum(pk.p)) take(pk.p, pk.G); });
         var c = _closureOf(run);
@@ -29884,7 +29929,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var ys = [];
         for (var i = 0; i < d.G.length; i++) if (_isNum(d.G[i]) && d.G[i] <= xm && _isNum(d.p[i])) ys.push(d.p[i]);
         if (ys.length < 2) return null;
-        var ylo = Math.min.apply(null, ys), yhi = Math.max.apply(null, ys), pad = 0.06 * ((yhi - ylo) || Math.abs(yhi) || 1);
+        var ylo = _aMin(ys), yhi = _aMax(ys), pad = 0.06 * ((yhi - ylo) || Math.abs(yhi) || 1);
         return { x: { min: -0.02 * xm, max: xm }, y: { min: ylo - pad, max: yhi + pad }, gMax: gMax, gLast: last };
     }
     // Applied when the G plot is drawn without a user view: on its first draw for a record (the plot's data signature) and each time

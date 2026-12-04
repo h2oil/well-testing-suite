@@ -1,4 +1,4 @@
-// Help content: Metering & Chokes (docs/HELP-GUIDE-PLAN.md §4, WP-C2). Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
+// Help content: Metering & Chokes (help plan §4). Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
 // (x: exact, the line is only the mark, a table cell), call-out 'sel~n'.
 (function () {
 'use strict';
@@ -7,7 +7,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'metering', routes: ['aga3', 'orifice', 'choke', 'chokeflow', 'chokecnv', 'chokeperf', 'mcfshr', 'turbmeter', 'proving', 'sepqc'], build: function () {
 var K = { p: 'pressureG', P: 'pressure', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', q: 'gasRateSmall', Q: 'liquidRate',
-v: 'volume', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
+v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
 function sp(s) { return s.split('~'); }
 function I(s) { var a = sp(s), c = K[a[2]], o = { label: a[0], id: a[1] }; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; }
 function O(s) { var a = sp(s); return { label: a[0], text: a[1] }; }
@@ -31,7 +31,7 @@ var DEF = 'The default inputs', RES = 'Results for the default inputs';
 var BTN = '#pgBody .btn-primary', CALC = { click: BTN };
 function W(r) { return [CALC, { waitFor: '#' + r + ' .rbox' }]; }
 return { guides: {
-aga3: Gd('aga3', 'e1042f88', {
+aga3: Gd('aga3', '5735b4ad', {
 notDocumented: [B('a_ps_go', 6)],
 purpose: 'Gas rate through an orifice meter from the differential, static pressure and temperature (AGA Report No. 3).',
 what: ['Cd, Y1 and Z, then the rate at your base conditions. To choose a plate, use [[orifice]].'],
@@ -55,14 +55,14 @@ related: ['orifice', 'gaspvt', 'sepqc'],
 shots: [Sv('AGA-3 page, default inputs', ['#a_pD~1', '#a_dP~2']),
 Sr('Flow Results and Intermediate Values', ['#a_res .rbox:nth-child(1)~3'], { target: '#a_res', setup: W('a_res') })]
 }),
-orifice: Gd('orifice', '778aed14', {
+orifice: Gd('orifice', '3e80952f', {
 notDocumented: [B('op_calc', 5)],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
-what: ['The page runs the [[aga3]] calculation backwards. It finds the exact bore for your design differential, then the nearest 0.125" plate that stays inside your low and high limits.'],
-when: ['Before a test: choose the plate for the expected gas rate.', 'During a test: the differential nears the top or bottom of the range.'],
+what: ['It runs [[aga3]] backwards: the exact bore for your design differential, then the nearest 0.125" plate inside your low and high limits.'],
+when: ['Before a test: choose the plate for the expected gas rate.', 'During a test: the differential nears either end of the range.'],
 steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the meter run, line and gas data.',
 'Enter the **Transmitter range, 0 to** of your DP cell.', 'Set the window: **Low limit**, **High limit** and **Design differential**.',
-'Select **Select Plate**. The page also updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
+'Select **Select Plate**. The page updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
 { t: 'Plan plate changes with the **Plate-Change Points** table ③.', shot: 'tbl' }],
 inputs: ['Target gas rate~op_q~q~5000~At the base conditions.', 'Meter run internal diameter~op_D~L~4.026~Measured bore; at least {{2|lengthSmall}}.',
 'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
@@ -89,7 +89,7 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', '1fb5df3c', {
+choke: Gd('choke', '986fbef0', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: the API 14B equation on both beans. Multiphase: Gilbert through the equivalent bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
@@ -108,11 +108,11 @@ pitfalls: ['Pressures are gauge. The multiphase rate assumes critical flow.'],
 refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', note: 'bean correlation' }],
 related: ['chokeperf', 'chokeflow', 'chokecnv'],
 shots: [Sv('Dual Choke page, default inputs', ['#c_P1~1', '#c_P3~2']),
-Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-child(2)~3'], { target: '#c_res', setup: W('c_res') })]
+Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-child(2)~3'], { target: '#c_res > .cols-2', setup: W('c_res') })]
 }),
 chokeflow: Gd('chokeflow', 'a47f381f', {
 purpose: 'Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.',
-what: ['Gas: coefficient × absolute [[glossary#fwhp|WHP]] ÷ √(gravity × absolute temperature), for critical flow of dry gas.'],
+what: ['Gas: coefficient × [[glossary#fwhp|WHP]] ÷ √(gravity × temperature), all absolute; critical flow of dry gas.'],
 when: ['A first rate estimate.', 'Cross-checking a meter.'],
 steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, **Wellhead Pressure**, **Wellhead Temp** and **Gas Gravity**.',
 'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.',
@@ -130,7 +130,7 @@ shots: [Sv('Choke Flow Rates page', ['#cf_cs~1', '#pgBody button[onclick^="calcC
 chokecnv: Gd('chokecnv', '5fd92255', {
 units: 'none',
 purpose: 'Converts a choke size between 64ths of an inch, decimal inches and millimetres.',
-what: ['Type in one box; the others fill in. Not affected by the Metric setting.'],
+what: ['Type in one box; the others fill in. Metric has no effect.'],
 when: ['A [[glossary#bean|bean]] stamped in mm.', 'A page asks for 64ths.'],
 steps: [H('Choke Conversions'), 'Type the size in **Size**, **Decimal Inches** or **Millimeters** ①.',
 'Read the other boxes. Clearing one clears all three.', 'The **Common Sizes** table lists the usual beans ②.'],
@@ -177,8 +177,8 @@ what: ['MCF = tank volume moved ÷ metered volume. Levels are tank volumes.'],
 when: ['Oil meter against the tank.', 'Shrinkage in the tank.'],
 steps: [M('MCF & Shrinkage %'), 'At the start, enter **Turbine Meter Initial** ① and **Surge Tank Initial Level**.',
 'At the end, enter **Turbine Meter Final** and **Surge Tank Final Level**.', 'When the tank settles, enter **Surge Tank Stabilized Level** ②.', 'Select **Calculate** ③.'],
-inputs: ['Turbine Meter Initial~ms_ti~v~1000', 'Turbine Meter Final~ms_tf~v~1010', 'Surge Tank Initial Level~ms_si~v~50', 'Surge Tank Final Level~ms_sf~v~60',
-'Surge Tank Stabilized Level~ms_ss~v~58.5~Between initial and final.'],
+inputs: ['Turbine Meter Initial~ms_ti~r~1000', 'Turbine Meter Final~ms_tf~r~1010', 'Surge Tank Initial Level~ms_si~r~50', 'Surge Tank Final Level~ms_sf~r~60',
+'Surge Tank Stabilized Level~ms_ss~r~58.5~Between initial and final.'],
 outputs: ['MCF~Tank volume ÷ metered volume.', 'Shrinkage %~Lost as the tank settles.'],
 example: { title: 'The meter reads low', setup: ['Meter {{1000|volume}} to {{1009.5|volume}}; tank {{50|volume}} to {{60|volume}}, settles at {{58.5|volume}}.'],
 result: ['MCF 1.052632; shrinkage 15 %.'], check: { kind: 'page', calc: 'calcMCFShr', set: { ms_tf: '1009.5' }, expectText: ['MCF1.052632', 'Shrinkage %15 %'] } },
@@ -187,24 +187,24 @@ noRefs: 'The definitions on the page. For a formal meter factor, use [[proving]]
 related: ['proving', 'turbmeter'],
 shots: [Sv('MCF and Shrinkage page', ['#ms_ti~1', '#ms_ss~2', BTN + '~3'])]
 }),
-turbmeter: Gd('turbmeter', 'efaf81c9', {
-purpose: 'Sizes a liquid turbine meter and checks viscosity, Reynolds number and cavitation margin.',
+turbmeter: Gd('turbmeter', '5c5b6037', {
+purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
 when: ['Choosing a liquid meter.', 'Low rates read badly.'],
 steps: [M('Turbine Meter'), 'Choose the **Liquid Type** ①; enter gravity, temperature and viscosity.',
-'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the cavitation margin ③.', shot: 'res' }],
-inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_t~~40~In °C here.', 'Viscosity~tm_mu~u~5~Above {{30|viscosity}}: not suitable.',
-'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~P~~Blank: a default per liquid.'],
-outputs: ['Re @ Qmin~LOW below 10,000.', 'Cavitation Margin~LOW below {{3|pressure}}.'],
+'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the back pressure ③.', shot: 'res' }],
+inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_tf~t~104', 'Viscosity~tm_mu~u~5~Above {{30|viscosity}}: not suitable.',
+'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~P~~Blank: a default per liquid.', 'Meter Pressure Drop at Qmax~tm_dp~P~~Blank: {{5|pressure}}.'],
+outputs: ['Re @ Qmin~LOW below 10,000.', 'Back Pressure Margin~LOW below the MPMS 5.3 minimum.'],
 example: { title: DEF, setup: ['Crude, {{500|liquidRate}} to {{8000|liquidRate}} at {{500|pressureG}}.'], result: ['3-inch meter; Re 2,511 LOW; margin {{514.4|pressure|1}} OK.'],
 check: { kind: 'page', calc: 'calcTurbMeter', set: {}, expectText: ['Selected Meter: 3"', 'Re @ Qmin2,511 LOW', 'Cavitation Margin514.4 psi OK'] } },
-pitfalls: ['Separator crude is at its bubble point: enter the separator pressure (absolute) as vapour pressure.'],
+pitfalls: ['Separator crude is at its bubble point: its vapour pressure = separator pressure, abs.'],
 refs: [{ std: 'API MPMS Ch. 5.3', note: 'turbine meters' }],
 related: ['proving', 'mcfshr'],
 shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
 Sr('Selected meter box', ['#tm_res .rbox .rrow:nth-child(5)~3'], { target: '#tm_res .rbox', setup: W('tm_res').concat({ scroll: '#tm_res' }) })]
 }),
-proving: Gd('proving', 'fb01f394', {
+proving: Gd('proving', '555e665b', {
 notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, B('pv_calc', 6)],
 purpose: 'Meter factor from prover runs, repeatability, CTL and CPL, and the net standard volume ticket.',
 what: ['Average data method, MPMS 4.8 repeatability, the ticket, and the [[oilgas]] chain factor by factor.'],
@@ -213,9 +213,9 @@ steps: [M('Meter Proving & NSV'), 'In **Liquid and Prover**, set the **Commodity
 'In **Prover Runs**, enter one row per run.', 'In **Measurement Ticket**, enter the readings, temperature, pressure and S&W.',
 'For the audit, enter the Oil & Gas Rate inputs or select **Copy from Oil & Gas Rate**.', { t: 'Read the ✓ ✗ lines in each box ③.', shot: 'res' }],
 inputs: ['Commodity group~pv_grp~~Crude oil (Table 6A)', 'Observed gravity~pv_api~a~32.5', 'Hydrometer temperature~pv_th~t~75', 'Equilibrium vapour pressure~pv_pe~p~0',
-'Prover base volume~pv_bpv~v~50', 'Prover steel~pv_steel~~Carbon steel', 'Prover inside diameter~pv_pid~L~15.25', 'Prover wall thickness~pv_wall~L~0.375',
+'Prover base volume~pv_bpv~r~50', 'Prover steel~pv_steel~~Carbon steel', 'Prover inside diameter~pv_pid~L~15.25', 'Prover wall thickness~pv_wall~L~0.375',
 'Previous meter factor~pv_prev~~1.0005~Blank: no change check.', 'Meter-factor change limit~pv_mft~%~0.25', 'Round per API MPMS 12.2~pv_round~~On',
-'Opening meter reading~pv_to~v~125000', 'Closing meter reading~pv_tc~v~131250.4', 'Average meter temperature~pv_ttm~t~78', 'Average meter pressure~pv_tpm~p~100',
+'Opening meter reading~pv_to~r~125000', 'Closing meter reading~pv_tc~r~131250.4', 'Average meter temperature~pv_ttm~t~78', 'Average meter pressure~pv_tpm~p~100',
 'S&W~pv_tsw~%~0.35', 'Meter factor~pv_tmf~~~Blank: proven.', 'Copy from Oil & Gas Rate~pv_copy~~~Fills the audit inputs.'],
 outputs: ['Meter Proving~Meter factor, repeatability.', 'Net Standard Volume~IV to NSV.'],
 verdicts: ['✓~is within the~Repeatability inside the MPMS 4.8 limit.', '✗~exceeds the~Do more runs or find the cause.', '✓~Meter factor changed~Within the change limit.',
@@ -232,16 +232,16 @@ related: ['oilgas', 'mcfshr'],
 shots: [Sv('Meter Proving page', ['#pv_grp~1', '#pv_api~2']),
 Sr('Net Standard Volume ticket', ['#pv_res .rbox:nth-child(3) > div:last-child~3'], { target: '#pv_res .rbox:nth-child(3)' })]
 }),
-sepqc: Gd('sepqc', '1b3a3c07', {
+sepqc: Gd('sepqc', '701f4863', {
 notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, B('sq_calc', 6)],
 purpose: 'Corrects the gas rate and [[glossary#gor|GOR]] for the laboratory and checks the sample bottles (API RP 44).',
 what: ['Laboratory gravity and Z, shrinkage, GOR on both bases, then each bottle and the duplicates.'],
 when: ['Before samples go to the laboratory.', 'Laboratory gravity differs from the meter.'],
 steps: [M('Sampling & GOR QC'), 'In **Separator and Rates**, enter the **Separator pressure** ①, conditions, rates and **Oil rate basis**.',
-'In **Gas Gravity and Z**, enter the meter and laboratory gravities.', 'Choose the **Shrinkage source** and tolerances.', 'In **Sample Bottles**, enter one row per bottle.',
+'In **Gas Gravity and Z**, set the meter type and gravities.', 'Choose the **Shrinkage source** and tolerances.', 'In **Sample Bottles**, enter one row per bottle.',
 { t: 'Read the recombination GOR ②, then the bottle checks.', shot: 'res' }],
 inputs: ['Separator pressure~sq_psep~p~500', 'Separator temperature~sq_tsep~t~100', 'Stock-tank oil gravity~sq_api~a~40', 'Field gas rate~sq_qg~q~5000',
-'Oil rate~sq_qo~Q~2000', 'Oil rate basis~sq_basis~~Separator conditions (metered)', 'Field gas gravity used by the meter~sq_sgf~s~0.70',
+'Oil rate~sq_qo~Q~2000', 'Oil rate basis~sq_basis~~Separator conditions (metered)', 'Gas meter type~sq_mtype', 'Field gas gravity used by the meter~sq_sgf~s~0.70',
 'Laboratory gas gravity~sq_sgl~s~~Blank: mean of gas bottles.', 'Laboratory CO2~sq_co2~%~2', 'Laboratory H2S~sq_h2s~%~0', 'Laboratory N2~sq_n2~%~0.5',
 'Field Z-factor~sq_zf~~~Blank: calculated.', 'Laboratory Z-factor~sq_zl', 'Shrinkage source~sq_shrm~~Standing Bo at separator conditions',
 'Shrinkage factor, typed~sq_shr~~0.90', 'Opening-pressure tolerance~sq_tolo~%~5', 'Saturation-pressure tolerance~sq_tols~%~5', 'Duplicate-agreement tolerance~sq_told~%~2'],

@@ -362,7 +362,11 @@
         var mode = x.mode === 'nodal' || x.mode === 'valves' ? x.mode : (valves.length ? 'valves' : 'nodal');
         return { mode: mode, throttle: x.throttle !== false, valves: valves, qinj: q0, pinj: pinj, pko: _fin(+x.pko_psig) ? +x.pko_psig : pko, sg: sim.k.sgI, cdLiq: _fin(+x.cdLiq) ? +x.cdLiq : DEFAULTS.gaslift.cdLiq };
     }
-    function _glQ(sim, ctx) {
+    function _glQ(sim, ctx, shut) {
+        // a shut-in well has its surface lift-gas injection closed with the wing valve (4.6.2, audit welldyn-01; ASSUMED operating practice):
+        // the annulus keeps its gas, the tubing builds up instead of being packed by the lift gas (in sources only: the t = 0 value published
+        // by init is unchanged)
+        if (shut && !sim.state.open) return 0;
         var c = sim.state.lift && sim.state.lift.glCmd;
         if (c && _fin(c.qinj_Mscfd)) return Math.max(0, c.qinj_Mscfd);
         return ctx.q0;
@@ -414,7 +418,7 @@
             return ctx;
         },
         sources: function (sim, ctx, dt) {
-            var n = sim.n, k = sim.k, S = sim.state, q = _glQ(sim, ctx);
+            var n = sim.n, k = sim.k, S = sim.state, q = _glQ(sim, ctx, true);
             if (ctx.mode === 'nodal') {
                 ctx.qSurf = q;
                 if (!(q > 0)) return null;
@@ -568,7 +572,7 @@
             var steady = !opts || opts.start === 'steady' || opts.start == null;
             var on = x.on != null ? !!x.on : steady, f0 = _fin(+x.freq) ? +x.freq : P.f;
             var mh = _motorHp(sim);
-            var ctx = { f: on ? f0 : 0, fDrive: on ? f0 : 0, fCmd: on ? f0 : 0, ramp: _fin(+x.ramp_Hz_s) && +x.ramp_Hz_s > 0 ? +x.ramp_Hz_s : DEFAULTS.esp.ramp_Hz_s, on: on, cmdKey: null,
+            var ctx = { shutInStop: x.shutInStop !== false, f: on ? f0 : 0, fDrive: on ? f0 : 0, fCmd: on ? f0 : 0, ramp: _fin(+x.ramp_Hz_s) && +x.ramp_Hz_s > 0 ? +x.ramp_Hz_s : DEFAULTS.esp.ramp_Hz_s, on: on, cmdKey: null,
                 tripped: null, tripNow: false, tPumpoff: null, tGas: null, tUnder: null, motorHp: mh.hp, motorAssumed: mh.assumed, vent: 0, st: null, qBep0: P.pump.bep.q };
             _mark(sim, 'esp_node'); _mark(sim, 'esp_start');
             _publishEsp(sim, ctx);
@@ -584,6 +588,18 @@
                     if (c.on === false) { ctx.on = false; ctx.fCmd = 0; }
                     else { ctx.on = true; ctx.tripped = null; ctx.fCmd = _fin(c.freq) && c.freq > 0 ? c.freq : sim.C.esp.f; if (_fin(c.ramp_Hz_s) && c.ramp_Hz_s > 0) ctx.ramp = c.ramp_Hz_s; ctx.tUnder = ctx.tPumpoff = ctx.tGas = null; }
                 }
+            }
+            // the wellhead shut in (4.6.2, audit welldyn-01): the pump stops with the well (a pump dead-heading against the closed wing
+            // valve is what the shut-in interlock prevents) and restarts on the drive ramp when the well is opened again.
+            // opts.ext.esp.shutInStop:false keeps the 4.6.1 path (the pump runs on against the closed choke until the underload trip — LF11)
+            if (ctx.shutInStop === false) { /* 4.6.1 */ }
+            else if (!S.open && ctx.on && ctx.fCmd > 0) {
+                ctx.shutStop = { fCmd: ctx.fCmd, t: t }; ctx.on = false; ctx.fCmd = 0; ctx.fDrive = 0; ctx.f = 0;
+                ctx.tUnder = ctx.tPumpoff = ctx.tGas = null; ctx.locked = false; ctx.lockLvl = 0;
+                _emit(sim, 'trip', { kind: 'shutin', t: t, restart: true });
+            } else if (S.open && ctx.shutStop) {
+                if (!ctx.tripped && !(c && c.on === false)) { ctx.on = true; ctx.fCmd = ctx.shutStop.fCmd; }
+                ctx.shutStop = null;
             }
             if (ctx.tripNow) {
                 ctx.tripNow = false; ctx.on = false; ctx.fCmd = 0;
@@ -660,7 +676,9 @@
             ctx.lockLvl = lt > lv0 ? Math.min(lt, lv0 + ls) : Math.max(lt, lv0 - ls);
             var gl = run && st && (st.gvfIn > E.gaslock.gvf || ctx.locked);
             ctx.tGas = gl ? (ctx.tGas == null ? t : ctx.tGas) : null;
-            var ul = ctx.f > E.underload.fMin && Math.abs(ctx.f - ctx.fCmd) < 0.5 && load < E.underload.load;
+            // ≥ fMin (4.6.2, audit welldyn-02): the motor settles on exactly the commanded 30 Hz, and '>' left a pump turned down to the lowest
+            // allowed frequency without underload protection (dead-headed under a static column it ran on with no flow instead of tripping)
+            var ul = ctx.f >= E.underload.fMin - 1e-9 && Math.abs(ctx.f - ctx.fCmd) < 0.5 && load < E.underload.load;
             ctx.tUnder = ul ? (ctx.tUnder == null ? t : ctx.tUnder) : null;
             if (ctx.tUnder != null && t - ctx.tUnder >= E.underload.hold_s && !ctx.tripped) { ctx.tripped = 'underload'; ctx.tripNow = true; }
             _publishEsp(sim, ctx);
@@ -669,7 +687,7 @@
             if (ctx.off) return null;
             var S = sim.state, E = DEFAULTS.esp, t = S.t;
             if (ctx.tripped) return { state: 'esp_tripped', reason: 'motor underload trip (load below ' + Math.round(E.underload.load * 100) + ' % for ' + E.underload.hold_s + ' s)' };
-            if (!(ctx.f >= 1) && !(ctx.fCmd > 0)) return { state: 'esp_off', reason: 'pump stopped' };
+            if (!(ctx.f >= 1) && !(ctx.fCmd > 0)) return { state: 'esp_off', reason: ctx.shutStop ? 'pump stopped: the well is shut in' : 'pump stopped' };
             if (Math.abs(ctx.f - ctx.fCmd) > 0.5) return { state: 'esp_ramp', reason: 'ramping to ' + ctx.fCmd.toFixed(1) + ' Hz' };
             if (ctx.locked === 'pumpoff' || (ctx.tPumpoff != null && t - ctx.tPumpoff >= E.pumpoff.hold_s)) return { state: 'esp_pumpoff', reason: 'pump-off: intake ' + Math.round(ctx.pInt) + ' psia' };
             if (ctx.locked === 'gas' || (ctx.tGas != null && t - ctx.tGas >= E.gaslock.hold_s)) return { state: 'esp_gaslock', reason: (ctx.locked === 'gas' ? 'gas-locked: no liquid pumped' : 'gas lock risk') + ': intake gas fraction above ' + Math.round(E.gaslock.gvf * 100) + ' %' };

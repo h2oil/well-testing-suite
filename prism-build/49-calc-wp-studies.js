@@ -181,7 +181,8 @@
     // ── render (every solve) ─────────────────────────────────────────────────
     function render(live) {
         var p = P(); if (!p || !_byId('wpb_card')) return;
-        if (!S.tagged) { _tagAll(); S.tagged = true; }
+        // tag per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true;
         if (live) { if (_tab() === 'fcst' && S.fc) _drawFc(p); return; }
         _syncTabs(p);
         _renderTab(p);

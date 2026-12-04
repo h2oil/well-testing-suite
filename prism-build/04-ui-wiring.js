@@ -876,13 +876,19 @@ function _daysOf(ds) {
     var f = (u === 'd' || u === 'day' || u === 'days') ? 1 : 1 / 24;
     return T.map(function (x) { return x * f; });
 }
+// Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+// Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+// which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+function _prismArrMin04(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+function _prismArrMax04(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
+
 function _rateCurve(entry, params, ds, opts) {
     opts = opts || {};
     var t1 = NaN, tEnd = NaN, tMin = NaN;
     if (ds && ds.t && ds.t.length) {
         var d = _daysOf(ds).filter(function (x) { return x > 0; });
         if (d.length) {
-            tMin = Math.min.apply(null, d); var tMax = Math.max.apply(null, d);
+            tMin = _prismArrMin04(d); var tMax = _prismArrMax04(d);
             t1 = tMin;
             var horizon = _isNum(opts.horizonDays) ? opts.horizonDays : 2 * (tMax - tMin);
             tEnd = tMax + Math.max(horizon, 0);
@@ -947,7 +953,7 @@ function PRiSM_evalModelCurve(modelKey, params, opts) {
                     var tmin = 1e-3, tmax = 1e3;
                     if (ad && ad.ok && ad.t && ad.t.length) {
                         var pos = ad.t.filter(function (x) { return x > 0; });
-                        if (pos.length) { tmin = Math.min.apply(null, pos); tmax = Math.max.apply(null, pos); }
+                        if (pos.length) { tmin = _prismArrMin04(pos); tmax = _prismArrMax04(pos); }
                     }
                     var t = _logspace(_log10(tmin / 3), _log10(3 * tmax), opts.n || 150);
                     curve = {
@@ -997,7 +1003,7 @@ function _overlayFor(ad) {
     if (!tcm) return null;
     var TM = Math.pow(10, tcm.logTM);
     var tpos = ad.t.filter(function (x) { return x > 0; });
-    var need = [TM * Math.min.apply(null, tpos) / 3, TM * Math.max.apply(null, tpos) * 3];
+    var need = [TM * _prismArrMin04(tpos) / 3, TM * _prismArrMax04(tpos) * 3];
     if (c.td[0] > need[0] * 1.0001 || c.td[c.td.length - 1] < need[1] * 0.9999) {
         c = PRiSM_evalModelCurve(st.model, st.params, { adata: ad, mode: 'dimensionless', tdRange: need });
         if (!c) return null;
@@ -2357,7 +2363,7 @@ var _match = { curve: null, drag: null, ad: null, canvas: null };
 function _matchCurve(entry, params, tcm, ad) {
     var TM = Math.pow(10, tcm.logTM);
     var tpos = ad.t.filter(function (x) { return x > 0; });
-    var need = [TM * Math.min.apply(null, tpos) / 30, TM * Math.max.apply(null, tpos) * 30];
+    var need = [TM * _prismArrMin04(tpos) / 30, TM * _prismArrMax04(tpos) * 30];
     var c = _match.curve;
     var key = JSON.stringify([_st().model, params]);
     if (c && c.key === key && c.td[0] <= need[0] && c.td[c.td.length - 1] >= need[1]) return c;

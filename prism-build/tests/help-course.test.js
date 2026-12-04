@@ -31,16 +31,20 @@ const mix = (a, b) => Object.assign({}, a, b);
 // Every course / scenario id must have an entry; [] only with a reason in NO_NUMBERS.
 const CHECKS = {
   ex1: [
-    { kind: 'page', set: {}, tol: 0.005, expectState: { 'flow.choke.Pout': 157.66, 'flow.choke.Pin': 2999.26, 'flow.choke.ratio': 0.0572, 'flow.choke.regime': 'Critical',
-      'flow.choke.QmaxMMscfd': 10.71, 'flow.choke.dTjt': 111.26, 'flow.choke.dP': 2841.6, 'flow.nodes.2.T': 68.74, 'flow.heater.Tout': 150 } },
-    { kind: 'page', set: { wts_Psep: 160 }, tol: 0.005, expectState: { 'flow.choke.regime': 'Critical', 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 10.71 } },
+    // release 4.6.2 (calculation fixes): choke constant 1243.5 (capacity √2 higher), real-gas J-T × the gas heat-capacity share, Towler-Mokhatab
+    // hydrate temperature; every number of the text re-measured on the corrected steady laws
+    { kind: 'page', set: {}, tol: 0.005, expectState: { 'flow.choke.Pout': 157.86, 'flow.choke.Pin': 2999.26, 'flow.choke.ratio': 0.0573, 'flow.choke.regime': 'Critical',
+      'flow.choke.QmaxMMscfd': 15.14, 'flow.choke.dTjt': 53.69, 'flow.choke.dP': 2841.4, 'flow.nodes.2.T': 126.31, 'flow.heater.Tout': 150 } },
+    { kind: 'page', set: { wts_Psep: 160 }, tol: 0.005, expectState: { 'flow.choke.regime': 'Critical', 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 15.14 } },
     { kind: 'sim', run: 120, dt: 1, actions: [{ t: 30, sp: 160 }], expect: [{ at: 33, path: 'sep.SPeff', v: 156, tol: 0.01 }] },
   ],
   ex2: [
-    { kind: 'page', set: { wts_bean: 30 }, tol: 0.002, expectState: { 'flow.choke.flowLimited': true, 'flow.choke.QmaxMMscfd': 9.413 }, expectText: ['Choke is flow-limited — bean 30/64'] },
-    { kind: 'page', set: { wts_bean: 28 }, tol: 0.005, expectState: { 'flow.choke.flowLimited': true, 'flow.choke.QmaxMMscfd': 8.2 } },
-    { kind: 'page', set: { wts_bean: 34 }, expectState: { 'flow.choke.flowLimited': false }, absentText: ['Choke is flow-limited'] },
-    { kind: 'sim', set: { wts_bean: 30 }, run: 120, expect: [{ alarm: 'CHOKE_LIMIT', from: 0, to: 30 }] },
+    // 4.6.2: on the corrected capacity (15.14 MMscf/d on 32/64) the exercise runs at a gas rate of 14 MMscf/d, so one bean step limits
+    { kind: 'page', set: { wts_Qg: 14 }, expectState: { 'flow.choke.flowLimited': false }, absentText: ['Choke is flow-limited'] },
+    { kind: 'page', set: { wts_Qg: 14, wts_bean: 30 }, tol: 0.002, expectState: { 'flow.choke.flowLimited': true, 'flow.choke.QmaxMMscfd': 13.30 }, expectText: ['Choke is flow-limited — bean 30/64'] },
+    { kind: 'page', set: { wts_Qg: 14, wts_bean: 28 }, tol: 0.005, expectState: { 'flow.choke.flowLimited': true, 'flow.choke.QmaxMMscfd': 11.59 } },
+    { kind: 'page', set: { wts_Qg: 14, wts_bean: 34 }, expectState: { 'flow.choke.flowLimited': false }, absentText: ['Choke is flow-limited'] },
+    { kind: 'sim', set: { wts_Qg: 14, wts_bean: 30 }, run: 120, expect: [{ alarm: 'CHOKE_LIMIT', from: 0, to: 30 }] },
   ],
   ex3: [],   // its numbers are FS-1's
   ex4: [
@@ -64,10 +68,10 @@ const CHECKS = {
     { kind: 'sim', set: { wts_Psurge: 2 }, run: 3600, dt: 10, expect: [{ alarm: 'XFER_LOW_DP', from: 300, to: 3600 }] },
   ],
   ex8: [
-    { kind: 'page', set: { wts_Twh: 60 }, tol: 0.01, expectState: { 'flow.nodes.2.T': -51.3, 'flow.nodes.2.th': 36.6, 'flow.choke.dTjt': 111.3, 'flow.nodes.0.th': 75.1 },
+    { kind: 'page', set: { wts_Twh: 60 }, tol: 0.01, expectState: { 'flow.nodes.2.T': -18.3, 'flow.nodes.2.th': 37.94, 'flow.choke.dTjt': 78.3, 'flow.nodes.0.th': 78.58 },
       expectText: ['WH→ESD: Hydrate risk', 'Choke→Heater: Hydrate risk'], absentText: ['Heater→Sep: Hydrate risk'] },
-    { kind: 'page', set: { wts_Twh: 60, wts_bypass: '1' }, expectText: ['Heater→Sep: Hydrate risk', 'Sep→Flare: Hydrate risk'] },
-    { kind: 'page', set: {}, tol: 0.01, expectState: { 'flow.nodes.2.T': 68.74, 'flow.nodes.2.th': 36.59 }, absentText: ['Hydrate risk'] },
+    { kind: 'page', set: { wts_Twh: 60, wts_bypass: '1' }, expectText: ['Heater→Sep: Hydrate risk', 'Sep→PCV-101: Hydrate risk'] },
+    { kind: 'page', set: {}, tol: 0.01, expectState: { 'flow.nodes.2.T': 126.31, 'flow.nodes.2.th': 37.98 }, absentText: ['Hydrate risk'] },
     { kind: 'sim', set: { wts_Twh: 60 }, run: 120, expect: [{ alarm: 'HYD_choke', from: 0, to: 60 }] },
   ],
   // sim-equip (31 VERSION 1.4.0): SAMPLE_FLOW, DS-101 / T-202 in the rig-up (plan SIM-EQUIPMENT §4.9 anchors)
@@ -150,30 +154,35 @@ const CHECKS = {
   ],
   // 31 v1.5.0: CK-102 staging (SIM-FOLLOWUP ANCHORS_CK2; the steady walk publishes flow.ck2 whatever the rig-up)
   ex11: [
-    { kind: 'page', set: { wts_bean2: 48 }, tol: 0.002, expectState: { 'flow.ck2.Pin': 1135.1, 'flow.ck2.ck1.ratio': 0.3816, 'flow.ck2.ck1.regime': 'Critical', 'flow.ck2.limiter': 'CK-101',
-      'flow.ck2.QmaxMMscfd': 10.71, 'flow.ck2.sit_psig': 3600, 'flow.ck2.sitEst': true, 'flow.ck2.ratingOK': false } },
-    { kind: 'page', set: { wts_bean2: 32 }, tol: 0.002, expectState: { 'flow.ck2.limiter': 'CK-102', 'flow.ck2.flowLimited': true, 'flow.ck2.QmaxMMscfd': 8.92, 'flow.ck2.Pin': 2401.6, 'flow.ck2.ck1.regime': 'Subcritical' } },
-    // review round: the page states the pair at its capacity, so page and live agree (about 2,400 psig); PAH-102 from 44/64 down
-    { kind: 'page', set: { wts_bean2: 44 }, tol: 0.002, expectState: { 'flow.ck2.Pin': 1357.9, 'flow.ck2.flowLimited': false } },
-    { kind: 'page', set: { wts_bean2: 64 }, tol: 0.002, expectState: { 'flow.ck2.Pin': 634.4, 'flow.ck2.ck1.regime': 'Critical' } },
-    { kind: 'sim', needs: 'heaterChoke', set: { wts_bean2: 32 }, rig: { heaterChoke: true }, run: 120, expect: [{ alarm: 'CHOKE2_LIMIT', from: 0, to: 30 }, { alarm: 'CK1_SUBCRIT', from: 0, to: 30 }, { noAlarm: 'CHOKE_LIMIT' },
-      { at: 120, path: 'nodes.heaterChoke.Pin', v: 2400, tol: 0.01 }] },
-    { kind: 'sim', needs: 'heaterChoke', set: { wts_bean2: 44 }, rig: { heaterChoke: true }, run: 60, expect: [{ alarm: 'PAH_CK2', from: 0, to: 30 }] },
+    // 4.6.2: re-measured on the corrected choke constant (CK-102 limits from 26/64 at 10 MMscf/d; PAH-102 from 38/64 down)
+    { kind: 'page', set: { wts_bean2: 48 }, tol: 0.002, expectState: { 'flow.ck2.Pin': 850.1, 'flow.ck2.ck1.ratio': 0.2871, 'flow.ck2.ck1.regime': 'Critical', 'flow.ck2.limiter': 'CK-101',
+      'flow.ck2.QmaxMMscfd': 15.14, 'flow.ck2.sit_psig': 3600, 'flow.ck2.sitEst': true, 'flow.ck2.ratingOK': false } },
+    { kind: 'page', set: { wts_bean2: 26 }, tol: 0.002, expectState: { 'flow.ck2.limiter': 'CK-102', 'flow.ck2.flowLimited': true, 'flow.ck2.QmaxMMscfd': 9.165, 'flow.ck2.Pin': 2727.3, 'flow.ck2.ck1.regime': 'Subcritical' } },
+    // review round: the page states the pair at its capacity, so page and live agree (about 2,730 psig); PAH-102 from 38/64 down
+    { kind: 'page', set: { wts_bean2: 38 }, tol: 0.002, expectState: { 'flow.ck2.Pin': 1360.0, 'flow.ck2.flowLimited': false } },
+    { kind: 'page', set: { wts_bean2: 40 }, tol: 0.002, expectState: { 'flow.ck2.Pin': 1226.4 } },
+    { kind: 'page', set: { wts_bean2: 64 }, tol: 0.002, expectState: { 'flow.ck2.Pin': 475.5, 'flow.ck2.ck1.regime': 'Critical' } },
+    { kind: 'sim', needs: 'heaterChoke', set: { wts_bean2: 26 }, rig: { heaterChoke: true }, run: 120, expect: [{ alarm: 'CHOKE2_LIMIT', from: 0, to: 30 }, { alarm: 'CK1_SUBCRIT', from: 0, to: 30 }, { noAlarm: 'CHOKE_LIMIT' },
+      { at: 120, path: 'nodes.heaterChoke.Pin', v: 2730, tol: 0.01 }] },
+    { kind: 'sim', needs: 'heaterChoke', set: { wts_bean2: 38 }, rig: { heaterChoke: true }, run: 60, expect: [{ alarm: 'PAH_CK2', from: 0, to: 30 }] },
+    { kind: 'sim', needs: 'heaterChoke', set: { wts_bean2: 40 }, rig: { heaterChoke: true }, run: 60, expect: [{ noAlarm: 'PAH_CK2' }] },
     { kind: 'sim', needs: 'heaterChoke', set: { wts_bean2: 48 }, rig: { heaterChoke: true }, run: 60, expect: [{ noAlarm: 'PAH_CK2' }] },
   ],
   // FS-1 (a)–(d) of plan §6.2; (e) is FS-2's default-spread check. Since 31 v1.5.0 the main text is the cushion scenario (afterSim, the
   // last three sim checks); the older checks stand for the short 'today' note (the order of the pressure changes) and the legacy V-101-out path.
   'FS-1': [
     { kind: 'page', set: mix(FS1, { wts_Psurge: 25 }), tol: 0.01, expectState: { 'flow.choke.Pout': 20.5, 'flow.choke.regime': 'Critical', 'flow.choke.flowLimited': false,
-      'flow.choke.QmaxMMscfd': 1.78, 'flow.choke.ratio': 0.0684, 'flow.sim.surgeP_psig': 5 }, expectText: ['Surge tank pressure too close to separator pressure — liquids cannot dump'] },
+      'flow.choke.QmaxMMscfd': 2.515, 'flow.choke.ratio': 0.0684, 'flow.sim.surgeP_psig': 5 }, expectText: ['Surge tank pressure too close to separator pressure — liquids cannot dump'] },
     { kind: 'page', set: FS1, tol: 0.01, expectState: { 'flow.choke.Pout': 20.5, 'flow.warnings.length': 0 }, absentText: ['Surge tank pressure too close'] },
-    { kind: 'page', set: mix(FS1, { wts_Pwh: 60 }), tol: 0.02, expectState: { 'flow.choke.flowLimited': true, 'flow.choke.QmaxMMscfd': 0.25 } },
-    { kind: 'page', set: mix(FS1, { wts_Pwh: 100 }), tol: 0.02, expectState: { 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 0.387 } },
+    // 4.6.2: on the corrected choke constant 32/64 passes the 0.3 MMscf/d down to a WHP of about 50 psig (limited at 40)
+    { kind: 'page', set: mix(FS1, { wts_Pwh: 40 }), tol: 0.02, expectState: { 'flow.choke.flowLimited': true, 'flow.choke.QmaxMMscfd': 0.248 } },
+    { kind: 'page', set: mix(FS1, { wts_Pwh: 100 }), tol: 0.02, expectState: { 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 0.547 } },
     { kind: 'page', set: mix(FS1, { wts_Pwh: 2000, wts_Qg: 5, wts_Qo: 500, wts_Qw: 300 }), tol: 0.01,
-      expectState: { 'flow.choke.Pout': 24.1, 'flow.choke.QmaxMMscfd': 7.21, 'flow.choke.regime': 'Critical', 'flow.warnings.length': 0 } },
+      expectState: { 'flow.choke.Pout': 24.2, 'flow.choke.QmaxMMscfd': 10.20, 'flow.choke.regime': 'Critical', 'flow.warnings.length': 0 } },
     // the bypass rate limit quoted after the steps: breakthrough values at 10 MMscf/d
-    { kind: 'page', set: mix(FS1, { wts_Pwh: 2000, wts_Qg: 10, wts_Qo: 500, wts_Qw: 300 }), tol: 0.01, expectState: { 'flow.choke.flowLimited': true, 'flow.choke.QmaxMMscfd': 7.21 },
-      expectText: ['Choke is flow-limited — bean 32/64" at Cd=0.85 can only pass 7.21 MMSCFD', 'Heater→Sep: Velocity 291 ft/s EXCEEDS erosional limit 259 ft/s'] },
+    // (4.6.2: 32/64 now passes 10.19 MMscf/d at 2,000 psig, so the choke is no longer flow-limited here; the velocity alarm stays)
+    { kind: 'page', set: mix(FS1, { wts_Pwh: 2000, wts_Qg: 10, wts_Qo: 500, wts_Qw: 300 }), tol: 0.01, expectState: { 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 10.19 },
+      expectText: ['Heater→Sep: Velocity 291 ft/s EXCEEDS erosional limit 259 ft/s'], absentText: ['Choke is flow-limited'] },
     // FS-1 steps 1–8 in the written order on the live sim (review blocker: the old order tripped PSHH-101 / PSHH-201): no ESD,
     // ≈ 150 bbl to the burner in 90 min with the choke outlet ≈ 10.5 psig, and V-101 back in at 150 psig after the restore step
     { kind: 'sim', run: 12000, dt: 2,
@@ -223,10 +232,10 @@ const CHECKS = {
         { noAlarm: 'ESD_TRIPPED' }, { noAlarm: 'PSHH_SEPBY' }] },
   ],
   'FS-4': [
-    { kind: 'page', set: { wts_Twh: 60, wts_bypass: '1' }, tol: 0.01, expectState: { 'flow.nodes.2.T': -51.3, 'flow.nodes.2.th': 36.5 },
-      expectText: ['WH→ESD: Hydrate risk', 'Heater→Sep: Hydrate risk', 'Sep→Flare: Hydrate risk'] },
+    { kind: 'page', set: { wts_Twh: 60, wts_bypass: '1' }, tol: 0.01, expectState: { 'flow.nodes.2.T': -18.3, 'flow.nodes.2.th': 37.92 },
+      expectText: ['WH→ESD: Hydrate risk', 'Heater→Sep: Hydrate risk', 'Sep→PCV-101: Hydrate risk'] },
     { kind: 'page', set: { wts_Twh: 60 }, expectText: ['ESD→Choke: Hydrate risk', 'Choke→Heater: Hydrate risk'], absentText: ['Heater→Sep: Hydrate risk'] },
-    { kind: 'page', set: {}, tol: 0.01, expectState: { 'flow.nodes.2.T': 68.74 }, absentText: ['Hydrate risk'] },
+    { kind: 'page', set: {}, tol: 0.01, expectState: { 'flow.nodes.2.T': 126.31 }, absentText: ['Hydrate risk'] },
   ],
 };
 const NO_NUMBERS = { ex3: 'reuses FS-1 by reference; FS-1 carries the checks' };
@@ -619,7 +628,7 @@ module.exports = [
       const sh = shapeIssues(app, bad, scenarios).join(' | ');
       assert.ok(/debrief needs 3–5/.test(sh) && /form id wts_nothing/.test(sh), sh);
       const pc = pageCheck(app, 'neg', { kind: 'page', set: { wts_bean: 30 }, expectState: { 'flow.choke.QmaxMMscfd': 9.0 }, expectText: ['not on the page'] }).join(' | ');
-      assert.ok(/QmaxMMscfd = 9\.41/.test(pc) && /does not show "not on the page"/.test(pc), pc);
+      assert.ok(/QmaxMMscfd = 13\.30/.test(pc) && /does not show "not on the page"/.test(pc), pc);
       const sc = simCheck(app, 'neg', { kind: 'sim', run: 60, expect: [{ alarm: 'CHOKE_LIMIT', from: 0, to: 30 }, { at: 60, path: 'nodes.wellhead.P', v: 2000 }] }).join(' | ');
       assert.ok(/alarm CHOKE_LIMIT first at undefined/.test(sc) && /nodes\.wellhead\.P = 3000/.test(sc.replace(/3000\.\d+/, '3000')), sc);
       const sf = simCheck(app, 'neg', { kind: 'sim', run: 20, expect: [{ first: { path: 'esd.travel', v: 1 }, path: 'nodes.wellhead.P', max: 100 },

@@ -44,6 +44,11 @@
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var B = G.WTS_buildup = G.WTS_buildup || {};
     var PG = B.page = B.page || {};
@@ -435,7 +440,7 @@
             _ftxt('bu_g_t0', 'Start of elapsed time (gauge time zone)', ' value="2026-01-01T00:00"', 'datetime-local') +
             _fsel('bu_g_tz', 'Gauge time zone', TZ, 'device') + _fnum('bu_g_tzoff') +
             _ftxt('bu_g_tzname', 'Gauge time zone (resolved)', ' readonly tabindex="-1" placeholder="set at the first analysis"') +
-            _fsel('bu_g_punit', 'Pressure unit in the file', [['psia', 'psia'], ['psig', 'psig'], ['kPa', 'kPa (absolute)'], ['kPag', 'kPa (gauge)'], ['bar', 'bar (absolute)'], ['barg', 'bar (gauge)'], ['MPa', 'MPa (absolute)']], 'psia') +
+            _fsel('bu_g_punit', 'Pressure unit in the file', [['auto', 'From the header'], ['psia', 'psia'], ['psig', 'psig'], ['kPa', 'kPa (absolute)'], ['kPag', 'kPa (gauge)'], ['bar', 'bar (absolute)'], ['barg', 'bar (gauge)'], ['MPa', 'MPa (absolute)'], ['MPag', 'MPa (gauge)']], 'auto') +
             _fnum('bu_patm') +
             '</div><div class="bu-btns">' +
             _btn('bu_g_load', 'Load gauge data', 'btn-primary') + _btn('bu_h_load', 'Load from historian') + _btn('bu_p_load', 'Use the current PRiSM dataset') +
@@ -1458,7 +1463,7 @@
         } else {
             (a.rates && a.rates.days || []).forEach(function (d) { if (_fin(d.pwfMean_psia)) pr.push({ x: ((d.t0_ms + d.t1_ms) / 2 - t0) / 86400000, y: _cv(d.pwfMean_psia, 'pressure') }); });
         }
-        var ys = pr.map(function (p) { return p.y; }), pmin = ys.length ? Math.min.apply(null, ys) : 0, pmax = ys.length ? Math.max.apply(null, ys) : 1;
+        var ys = pr.map(function (p) { return p.y; }), pmin = ys.length ? _aMin(ys) : 0, pmax = ys.length ? _aMax(ys) : 1;
         var unit = a.rates && a.rates.unit === 'Mscf/d' ? 'gasRateSmall' : 'liquidRate';
         var qs = (a.rates && a.rates.days || []).map(function (d) { return d.q; }).filter(_fin), qmax = qs.length ? Math.max.apply(null, qs) : 0;
         if (qmax > 0) (a.rates.days || []).forEach(function (d) { if (_fin(d.q)) rq.push({ x: ((d.t0_ms + d.t1_ms) / 2 - t0) / 86400000, y: pmin + (d.q / qmax) * (pmax - pmin) * 0.9 }); });
@@ -1820,7 +1825,23 @@
         return out.length ? out : null;
     }
     PG._compactRates = _compactRates;
-    function _setRecord(rec, rateTable, name, hasRate) {
+    // Pressure unit of a gauge file (4.6.2): 'auto' takes the unit named in the pressure column header; any other
+    // choice is the user's and wins. Never silent: the status line says which unit was read and warns when the
+    // header names no unit (read as psia) or names a different unit from the one chosen.
+    var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
+    // unused (4.6.2 review): a bare unit with the word gauge elsewhere in the header ("Gauge 1", "Gauge pressure (kPa)")
+    function _gaugePUnit(sel, guess, unused) {
+        var lab = function (u) { return PU_LABEL[u] || u; };
+        if (!sel || sel === 'auto') {
+            if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has the word gauge away from the unit: if the values are gauge, choose Pressure unit in the file and load again.' };
+            if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
+            return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
+        }
+        if (guess && guess !== sel) return { unit: sel, level: 'warn', note: 'The header says ' + lab(guess) + ' but ' + lab(sel) + ' is chosen and was used.' };
+        return { unit: sel, level: 'ok', note: 'Pressure read as ' + lab(sel) + ' (chosen)' + (sel === 'psia' ? '.' : ', converted to psia.') };
+    }
+    PG._gaugePUnit = _gaugePUnit;
+    function _setRecord(rec, rateTable, name, hasRate, unitNote) {
         _ensure();
         _mem.record = rec;
         _mem.rateTable = _compactRates(rateTable);
@@ -1835,7 +1856,11 @@
         var n = rec.n || (rec.t ? rec.t.length : 0);
         var txt = 'Loaded ' + _nf(n, 0) + ' samples' + (rec.name ? ' from ' + rec.name : '') + '.' +
             (proposed ? ' The data has a rate column, so rate-table mode is proposed (switch back to the daily allocation if you have one).' : '');
-        _status('bu_g_status', 'ok', txt);
+        var lvl = 'ok', pmax = -Infinity, pp = rec.p || [];
+        for (var i = 0; i < pp.length; i++) if (pp[i] > pmax) pmax = pp[i];
+        if (unitNote) { txt = unitNote.note + ' ' + txt; lvl = unitNote.level || 'ok'; }
+        if (pmax > 30000) { txt = 'Pressures above 30,000 psia: check the pressure unit. ' + txt; lvl = 'warn'; }
+        _status('bu_g_status', lvl, txt);
         _syncUi();
         _checkStale();
     }
@@ -1852,7 +1877,13 @@
         var zone = _gaugeZone(false);                                  // the zone this record is read in
         var t0 = _localToMs(String(_val('bu_g_t0') || '2026-01-01T00:00'), zone);   // elapsed-time start: wall clock in that zone
         var opts = { cols: cols || null, timeFormat: tf === 'auto' ? ((sn && sn.timeFormat) || null) : tf, t0_ms: _fin(t0) ? t0 : Date.UTC(2026, 0, 1) - _offMs(zone, Date.UTC(2026, 0, 1)),
-            zone: zone, pUnit: _val('bu_g_punit') || 'psia', patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
+            zone: zone, pUnit: null, patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
+        // the unit named in the header of the pressure column actually read (a remapped column included)
+        var hdrCol = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null) ? sn.headers[cols.p] : null;
+        var hdrInfo = hdrCol != null && typeof D.headerPUnitInfo === 'function' ? D.headerPUnitInfo(hdrCol) : null;
+        var hdrUnit = hdrInfo ? hdrInfo.unit : (hdrCol != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(hdrCol) : (sn && sn.pUnitGuess);
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused));
+        opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');
         var P;
@@ -1869,7 +1900,7 @@
             }
             if (!rec.source) rec.source = source || 'csv';
             if (!rec.name) rec.name = name || '';
-            _setRecord(rec, r.rateTable || null, name, !!(sn && sn.hasRate));
+            _setRecord(rec, r.rateTable || null, name, !!(sn && sn.hasRate), pu);
             return rec;
         }, function (e) {
             if (e && e.code === 'CANCELLED') return null;
@@ -1898,7 +1929,8 @@
         G.Promise.resolve(D.fromHistorian({ tag: tag, from_ms: from, to_ms: to, patm: _readNum('bu_patm').v || 14.696 })).then(function (rec) {
             if (!rec || rec.ok === false) { _status('bu_g_status', 'bad', 'No historian data for that tag and period.'); return; }
             var badge = _byId('bu_h_load'); if (badge) badge.textContent = 'Load from historian';
-            _setRecord(rec, null, tag);
+            var wa = (rec.warnings || []).filter(function (w) { return w && w.code === 'UNIT_ASSUMED'; })[0];
+            _setRecord(rec, null, tag, false, wa ? { level: 'warn', note: wa.text } : { level: 'ok', note: 'Pressure read as ' + (PU_LABEL[rec.pUnitIn] || rec.pUnitIn || 'psia') + ' (the tag unit)' + (rec.pUnitIn === 'psia' ? '.' : ', converted to psia.') });
         }, function () { _status('bu_g_status', 'bad', 'The historian could not be read.'); });
     }
     function _loadPrism() {
@@ -2528,8 +2560,28 @@
         return _st.analysis ? { ok: true, nTests: (_st.analysis.tests || []).length } : null;
     }
     G.calcBuildup = function () { return _canonRun(_calcImpl); };
+    // 4.6.2: "Pressure unit in the file" gained 'auto' (from the header) as its default. Up to 4.6.1 the default was
+    // 'psia', which an autosave cannot tell apart from a choice, so a stored 'psia' becomes 'auto' once (marker
+    // PUNIT_MARK). Project files keep their value: opening one, New and a project change write the marker first.
+    var PUNIT_MARK = 'wts_buildup_punit_m1';
+    function _lsPut(ls, k, v) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, v); else ls.setItem(k, v); }   /* ls-raw: fallback */
+    function _punitMigrate() {
+        try {
+            var ls = G.localStorage; if (!ls || ls.getItem(PUNIT_MARK)) return;
+            var k = 'wts_page_' + PG_KEY, raw = ls.getItem(k), o = null;
+            try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+            if (o && o.f && typeof o.f === 'object' && o.f.bu_g_punit === 'psia') { o.f.bu_g_punit = 'auto'; _lsPut(ls, k, JSON.stringify(o)); }
+            _lsPut(ls, PUNIT_MARK, '1');
+        } catch (e) { /* storage unavailable: nothing to migrate */ }
+    }
+    PG._punitMigrate = _punitMigrate;
+    if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function')
+        ['wts:project-loaded', 'wts:project-new', 'wts:project-changed'].forEach(function (t) {
+            document.addEventListener(t, function () { try { var ls = G.localStorage; if (ls && !ls.getItem(PUNIT_MARK)) _lsPut(ls, PUNIT_MARK, '1'); } catch (e) { /* ignore */ } });
+        });
     function renderBuildup(body) {
         if (!body) return;
+        _punitMigrate();
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = PG_TITLE;
         if (s) s.textContent = PG_SUB;

@@ -5,6 +5,122 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-03 — v4.6.2 release: Calculation and safety fixes
+
+Six review lanes merged on 4.6.1 (cad6eea) in the order units, metering, imports, safety, simsteady, wd (branch f462/int; 4.6.1 was not yet live, so 4.6.2 ships both). Generated files (injected rounds, combined-*.js, ios-app/www, the help manifest module and help/user-guide.html) were rebuilt with the tooling, not merged; the help manifest rows were taken per file from the lane that re-took the shot (no shot was re-taken by two lanes). Integration fixes: the lanes' re-taken shots summed to 8,273,908 B, over the 8.27 MB cap (not raised), so the Dual Choke result shot (choke/res-d) is cropped to its two result boxes (`#c_res > .cols-2`, 27,164 → 18,712 B); release-notes shots re-taken; images 8,264,720 B; help text 392,327 raw / 136,469 gzip (metering help header comment shortened by 6 B to keep that file under its cap); the build-up psia-migration write is marked `ls-raw: fallback` (acct-lswrite-scan LS1 table +1) and the buildup guide review hash restamped (comment-only change). Every lane hunk was checked present after the merges (one comma in __UNIT_RECALC where units and simsteady both appended). Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration 2461/2461 (213 files, run file by file); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7, X1–X19 pass, X11 skip; budget misses as before); wellperf-validate --gate --check --time ok (D17 PASS, 62/62; 6 rows "ms over cap" (9 at 4.6.1), every E budget ok); dfit-validate --quick ok (quick-set targets missed on small counts as before); wts-calc-golden --check --time ok (v3.3.1 and 4.6.2 goldens strict; 2.92 / 2.80); wts-sim-perf ok on an idle machine (pooled 1.035, minima 1.024, both 1.508); wts3d-test 147/149 (the two LF checks); help-shots --check, build-user-guide --check, publish-site --check, ux-layout-check --web (135) ok; GUI sweep --quick of wts, hydrate, liquidline, esdhi, esdlo, aga3, turbmeter, buildup, wellos, welldyn: 0 errors / warnings / cosmetic (6 info: time budget), --mobile on hydrate: 0 findings.
+
+- **Units lane (f462/units).** Restore of a saved page in Metric now goes through `WTS_units.applyCanonical` (category display
+  rounding + memo of the stored canonical text): before, the host restore rounded every stored value with a fixed 1-dp / 4-dp rule and
+  kept no memo, so 331 edited inputs on plug-in pages drifted on a metric reopen (base pressure 14.696 → 101.3 kPa = 14.6923 psia, and
+  the field no longer followed the Std selector) — now 0 (units-01 / process-01). New `volumeReading` category (4 dp both sides) for
+  totalizer / meter / tank readings that are differenced (ms_*, og_m0/1, tk_v1/2, pv_bpv / pv_to / pv_tc / pv_am0/1 / pv_iv*): re-typing
+  a shown metric reading moved MCF +0.8 % and the audit oil rate −2.2 %, now < 0.006 % (metering-01). Metric display dp pinned for
+  temperature / tempDelta (2) and length (3) — canonical exact through the memo (units-10). Well Performance ESP / Studies inputs are
+  tagged on every render (units-03). AGA-3, Dual Choke, Choke Flow and Gas Calculations re-run their shown results on a unit switch
+  (units-06). Unit Conversions page on exact SI definitions, Sm³ = same base as scf (60 °F / 14.696 psia, the units-layer convention,
+  stated on the page), new "Sm3/d (15C)" row, Nm³ / Sm³(15 °C) = 288.15 / 273.15 (process-06 / units-08 / crosscut-06; the gas-rate
+  category labels were not relabelled to Sm³). Duplicate `sandLoading` key removed (crosscut-11). New test file
+  `tests/units-sweep.test.js` (US1–US8; US1 = per-route metric sweep, edit → save → reopen imperial / metric → canonical values
+  identical and tags kept, ≈ 21 s). Help: metering readings documented as volumeReading, Unit Conversions example 28.316847 Sm3/d and its two
+  shots re-taken (images 8,251,376 bytes); text caps unchanged. Not done: relabelling the metric gas-rate categories m³/d → Sm³/d
+  (crosscut-06 "better" option) and the imperial-token grep of units-13.
+- Lane metering (branch f462/metering; audit metering-02/-03/-04/-05/-06/-12, process-02; tests/calc-f462-metering.test.js, 12 tests,
+  all fail at cad6eea): AGA-3 engine (host WTS_aga3_compute) refuses x1 = hw/(27.707·Pf1) ≥ 1 (was 555 MSCFD at 1,000 inH2O on
+  0 psig) and a liquid-like DAK root below Tpr 1 (ρr ≥ 1; was Z 0.128 / 13,479 MSCFD at −100 °F) unless a Z is typed; ⚠ line for
+  0.2 < x1 < 1 on AGA-3 and Oil & Gas; Tpr / Ppr range notes; Orifice Plate Selection shows "—" for a limit with x1 ≥ 1. Deliberate
+  deviation: Tpr < 1 with a vapour-like Z (rich gas at low pressure, SG 1.3 / 20 psig: Z 0.977) is a note, not an error, because Oil &
+  Gas has no Z override. calc-g2's −80 °F Oil & Gas case now expects the error (it pinned the 12,448 MSCFD liquid-root rate).
+  Turbine Meter: API MPMS 5.3 minimum back pressure Pb [psig] = 2·ΔP + 1.25·Pe [psia] with a meter ΔP input (blank = 5 psi, assumed)
+  and its margin (audit case TVP 100 psia at 105 psig: 135 psig needed, margin −30 psi, was "19.7 psi OK"); temperature now tm_tf
+  (°F, tagged; an old °C tm_t record is carried over), velocity / density in the active units, Kell water density (80 °C: 971.8, was
+  955.5 kg/m³) and Table 6B CTL for diesel. Dual Choke multiphase critical ratio 0.588 (Gilbert, as Choke Performance; was 0.546) and a
+  Controlling Choke row (a critical choke 1 controls; rate basis unchanged). Separator Rating: Z from WTS_gaspvt_z at P and T (SG
+  0.75, 1,440 psig, 60 °F: 0.693, was a fixed 0.90) with a sr_z override. Sampling & GOR QC: gas meter type select (differential =
+  unchanged default; linear q·Zf/Zl; mass q·SGf/SGl). Help: 8 shots re-taken (images +16,114 B → 8,263,630 of 8,270,000), text −1 B raw (392,331) / +25 B gzip (136,400 of 136,500).
+- Lane imports (branch f462/imports; audit dfit_buildup-1, dfit_buildup-4, livedata-01, prism-01): Build-up Surveillance reads the pressure unit from the column header by default (new "From the header" choice; kPa / kPa(g) / kPag / bar / bar(g) / barg / MPa / MPag / psi / psig / psia), says in the status line which unit was used, warns when the header names no unit (read as psia) or disagrees with a chosen unit, and warns above 30,000 psia; gauge headers add the atmosphere (1,000 kPag = 159.73 psia, was 145.04); historian tags use the Live Data unit convention (bare kPa / bar / MPa gauge, UNIT_ASSUMED warning for an unknown unit). Mini WellOS Send to PRiSM converts psig to psia (+101.325 kPa = 14.696 psi, meta.unit psia, meta.psigConverted). PRiSM Data-tab loads of more than ≈ 125k rows no longer overflow the stack: Math.min/max.apply over data arrays replaced by loop helpers in 01, 04, 07, 13, 33, 35, 36, 37, 51, 53, 56, 57, 59, 49-calc-dfit-triage, 49-calc-buildup and two host sites (table importer width, WTS_sendRateToPRiSM end time); a load failure shows a red message naming the dataset that stays active. A stored 4.6.1 psia choice (the old default) becomes From the header once (marker wts_buildup_punit_m1; project files keep their value); the header of a remapped pressure column is used. The file reader catches a failure before the parse too. Tests: import-units IU1–IU5, modbus-wellos Send to PRiSM updated to psia. Help: buildup default text, reviewedSrc for buildup / wellos / prism, buildup/view-d shot re-taken (+274 bytes).
+- Lane imports, open item (not fixed, pre-existing at 4.6.1): in Chromium the load of a large gauge file is still slow because the automatic semilog / skin analysis that runs on the dataset commit (34-semilog-skin.js localLogSlope + findIARFWindow on the raw points) costs O(n × window): 20k rows ≈ 10.5 s (same at 4.6.1), 60k ≈ 101 s, 130k ≈ 412 s (4.6.1 throws at once at 130k), 300k did not finish in 10 min. The 300k load itself no longer throws (harness 3.5 s).
+- **Safety lane (branch f462/safety; Test System Safety pages, Round 5 files 23-26, host PAGE_HOOKS, tests/safety-f462.test.js S1-S10).**
+  Hydrate: the design wt % is the Chemical Injection rule (WTS_cheminj.requiredWt 'auto': the larger of Hammerschmidt and
+  Nielsen-Bucklin for MeOH / MEG; Separator BPV default 46.5 → 52.9 wt % MeOH, MEG 59.3 → 68.5) and methanol lost to the gas is
+  WTS_cheminj.methanolLoss × the gas rate at each node instead of a flat +30 % (lean gas 25 MMscf/d, 10 bbl/d, 1,000 psig / 40 °F:
+  73.1 → 100.6 lb/h; 2 bbl/d: 14.6 → 50.3 lb/h; the default 400 bbl/d WH-choke node drops 29,396 → 25,837 cc/min — the rate can fall where free water is large; rates saved by 4.6.1 come back as user-set and are judged against the new recommendation until Set all to recommended); same ΔT, wt %
+  and vapour loss as the Chemical Injection engine on the same node (the remaining differences are its condensed water and the
+  glycol loss basis: +5 % here, 1 % there). The old rule stays reachable (WTS_hydrate_compute method 'legacy'; also the fallback
+  without the engine, with a warning). One user safety margin for the risk badge, the recommendation and the segment status (the
+  status used a fixed 5 °F; set = recommended now reads NO INHIBITOR SHORTFALL); the protected temperature is the colder of T_op and
+  the target; rate fields refill when the inputs change unless the user typed them, with Set to recommended / Set all to recommended;
+  warnings for gas SG outside 0.55–1.0, T_hyd below 32 °F, the K-value range and high wt %. ESD Lo-Pilot: a drawdown past atmospheric
+  stops at 0 psig (was −21,217 psig) with a linear-model validity warning above 30 % of the absolute flowing pressure. ESD Hi-Pilot:
+  on a PASS nothing vents (the gas entering during the response is its own row); on a FAIL vent = q·(t_resp − t_fill) (default
+  2,273 → 1,995 scf). Hydrate, Liquid Line and both ESD pages recompute on every edit and once after a reload / project open
+  (host `__r5Recalc` → `WTS_pageRecalc.<route>`, silent restore; the ESD Lo-Pilot schematic is redrawn for the restored location); a first ESD open with nothing saved still waits for Calculate
+  (the results-on-open screenshots would have broken the 8.27 MB image cap). calc-g4 / calc-p7-base / cheminj-page expectations
+  updated to the new rule (hand formulas in the tests); help hydrate / esdhi example numbers, 10 help shots re-taken (8,253,450 bytes),
+  help text within the caps (safety file 35,391 of 35,400 bytes).
+- **simsteady lane (Well Test Simulator steady calculation; branch f462/simsteady).** calcWTS has corrected steady laws behind
+  `window.WTS_wtsLaws` (`'v331'` = the v3.3.1 laws; only the identity pins and the v3.3.1 golden set it): choke constant 1243.5 with the
+  general bracket (was 879.77, √2 = 29 % low; 15.14 MMscf/d at the defaults on 32/64 against 15.13 by an SI isentropic nozzle by hand;
+  CK-101 and CK-102); J-T = the raw DAK isenthalpic expansion (WTS_gaspvt_isenthalpic, a 13-node table per calc) × the gas share of the
+  mixture heat capacity, 150 °F cap kept as a bound (dry gas 150 → 96.1 °F, defaults 111.3 → 53.7 °F, fired duty 2.10 → 0.61 MMBtu/hr;
+  `WTS_JT_FACTOR` = 1 — the Chemical Injection review puts DAK 0–9 % below NIST methane and Peng-Robinson about 17 % above, a PR run here
+  gives 113 °F for dry gas; the omitted liquid J-T heating is about 7 °F at the defaults, none for dry gas, so dry-gas cooling is a best
+  estimate, not a bound; a lead decision may set 1.10 as on Chemical Injection and regenerate the 4.6.2 golden); hydrate temperature by
+  Towler & Mokhatab (WTS_hydrate_temp; 75.1 → 78.6 °F at 3,000 psig) in calcWTS and engine 31 (`hydrateTM`); segment 5 renamed
+  Sep→PCV-101 and a screening flare-line box d/s PCV-101 (isothermal line with the kinetic-energy term from atmospheric at the tip, Mach;
+  WARNING from 0.5, EXCEED from 0.7; 14.6 psig / Mach 0.47 at the defaults, = a hand calculation); 0 °F / 0 psig kept, negative rates and
+  pressures set to 0 with a warning and input-err; #wts_res re-renders on a unit switch (__UNIT_RECALC, checked in Chromium); ten Dynamic
+  Simulation inputs in the units MANIFEST (Surge Tank Pressure, the desander class, the liquid sand rate and the sand size stay field
+  units); 2D pipe labels and the gas-lift test-rack header follow the unit system. Engine 31: `WTS_LAWS_DEF` '462' (cfg.laws 'v341' =
+  the old hydrate fit and 0.07 °F/psi; a new pin "laws" in tests/_wts-lineup-pin.js, set by every legacy / v341 identity pin); the dynamic
+  J-T uses the host coefficient flow.choke.jtG (SAMPLE_FLOW, a v3.3.1 host flow without jtG, keeps 0.07). New golden
+  tests/_wts-calc-v462.js (`wts-calc-golden.js --write-v462`, checked by --check); five host test files run the v3.3.1 laws for their
+  v3.3.x anchors; tests/wts-steady-laws.test.js SL1–SL7b (fail on cad6eea, pass here). Help: course ex1 / ex2 (now at 14 MMscf/d so one bean
+  step limits) / ex8 / ex11 (CK-102 limits from 26/64, PAH-102 from 38/64) and FS-2 / FS-4 re-measured, help-course CHECKS updated, text
+  within the caps (simcourse 41,719 / 41,720 B); 11 shots whose numbers changed re-taken (Chromium 158; the manifest header still names
+  153 for the other 216), images 8,247,726 B; the wts guide example re-measured. Tests that compare against frozen v3.3 / v3.3.1 frames or
+  SAMPLE_FLOW anchors pin the host to the v3.3.1 laws (pinHost in two view tests, the wts3d-test host sandbox); four tests follow the
+  deliberate changes (sepByP / lpLen tagged, CK-102 limits from 26/64). Gates: wts3d-test 147/149 (the two LF checks); wts-sim-perf
+  min-ratio 1.030 passes, the pooled per-pair median 1.068 is over 1.05 — the untouched base gives 1.030 / 1.062 on the same loaded
+  machine, so a quiet re-run is needed; an isolating A/B of 31 with WTS_LAWS_DEF '462' against 'v341' gives median pair ratios
+  0.96 / 1.00 / 1.01. The new flare-line and J-T-bound warnings follow the unit system (the older hydrate warnings still do not). The
+  help sim checks without a form set run on SAMPLE_FLOW; re-run on the page flow, only FS-1 sim[12] moves (V-101 out: 35.4 psig against
+  14.3), and it moves the same on the v3.3.1 laws (34.8): a SAMPLE_FLOW / page-flow difference, not this lane. Not fixed here: welltest-11 / -12 (Beggs & Brill segments, multiphase choke law) and the
+  CSV Unit column of welltest-8.
+- Well Dynamics (lane wd, audit welldyn-01 … 04; engine VERSION 1.0.1): **Shut in** on a well with no surface choke now closes the
+  wellhead (49-calc-wd-engine.js `_chokePrep`: `S.open = 0` closes face n; 4.6.1 kept the fixed-THP / line boundary open, so the esp
+  example flowed 1,806.6 STB/d and the gl example ≈ 1,219 STB/d after Shut in; now 0 with the BHP at p̄r ± 0.5 psi in IPR mode, = the hand
+  value q = J(p̄r − pwf) = 0); an ESP stops with the well and restarts on Open (`ext.esp.shutInStop:false` keeps the 4.6.1 path — pump on
+  against the closed choke until the underload trip — which LF11 now selects); the surface lift gas stops while shut in (ASSUMED practice).
+  Bean 0 is a shut-in at the choke (bit-identical to Shut in; a later bean > 0 reopens; 4.6.1: STEP_FAIL at 0:35:13 and the KPI read
+  "no choke"). A natural-flow well open past its 10-min start-up with no surface flow for 60 s below p_dn(0) + 5 psi is held blocked in
+  (BLOCKED_IN, state Dead) and reopens above p_dn(0) + 25 psi; the same hold is an after-failure fallback for any well (separator 600 psig
+  on the oil example: 4.6.1 STEP_FAIL at 0:39:13, now Dead, and back to 925 STB/d at 100 psig). The ESP underload protection now acts at the
+  30 Hz minimum (`>=` fMin; ESP 30 Hz: 4.6.1 STEP_FAIL at 0:31:16, now an underload trip). ASSUMED constants: BLOCK_DP 5 psi, BLOCK_HOLD_S
+  60 s, STARTUP_S 600 s, BLOCK_RELEASE_DP 25 psi. Events editor and toolbar range checks (`_evCheck`: bean 0–128/64 or the model's largest,
+  separator 0 psig … below p̄r, ESP 0 or 30–90 Hz, lift values only on that lift; refused with the reason, never listed; an event the engine
+  ignored is logged "ignored"). The scenario event schedule is kept in the page record (registry hooks collect / restore, `x.events`; a 4.6.1
+  record gets the selected preset's events). Measured identity: the hashes of the 7 gate fixtures at 1 h and of all 10 SCEN runs (choked
+  shut-ins shutInBuildup, cycleTimer, casingHeading included) equal cad6eea and the welldyn-validate --gate --check rows are identical; runs
+  that differ by design: a no-choke shut-in, bean 0, a choked ESP shut-in (pump stops), a step that failed, and a natural-flow well that dies
+  while open (now blocked in after 60 s; e.g. LF15's bean with no stable root — passes, not hash-compared). Help: the
+  welldyn shut-in sentence now covers bean 0, the wing valve and ESP / lift gas, reworded within the caps (production file 4 bytes under its
+  cap; guide re-reviewed, reviewedSrc 382ff486). Tests: welldyn-safety WSF1–WSF8 (all fail at cad6eea; 2,416 unique tests by --list --integration, 208 files); LF11 opts into the
+  4.6.1 ESP path.
+- **Integration review round 2 (branch f462/int).** (1) Live CK-102 J-T: 31 used the CK-101 coefficient for the CK-102 drop (live outlet
+  6–26 °F warmer than the steady block, hydrate check non-conservative); calcWTS now publishes flow.ck2.jtG2 (the CK-102 drop's own secant
+  coefficient, LAWS.jt) and 31 uses it (CK2.jtG2; a flow without it or cfg.laws 'v341' keeps chk.jtG); SL2c: a settled live CK-102 outlet =
+  flow.ck2.Tout within 1 °F at 24 / 32 / 48 (fails without the fix: 25.7 against 51.4 °F at 24/64). (2) Build-up header unit tokenised
+  (49-calc-buildup-data headerPUnitInfo): a g / gauge / gage or a / abs / absolute token right after the unit, any separator; a marker
+  followed by a digit is an instrument name ('Gauge 1'); a bare unit with the word gauge elsewhere warns on the page; an explicit unit wins
+  ('Downhole gauge pressure (psia)'); IU1b. (3) Release note x1 threshold text. (4) AGA-3 / Oil & Gas x1 ≥ 1 hint unit-neutral. (5) host
+  validate() rules take {cat, imp, dp} so limits show in the active units (turbine meter temperature, operating pressure); turbine meter
+  0 / 5 psi texts through _uFmt. (6) flow.flareLine.hdrOver: a back pressure above the 5 psig header set point gets a warning and a
+  set-point row in the flare box (fires at the defaults: 14.6 psig needed at 10 MMscf/d; not at 3); the wts guide's Flare line warning entry
+  reworded. (7) CLAUDE.md simulator entry (five pins, laws). v462 golden rewritten (jtG2, hdrOver, the default warning); wts / buildup /
+  turbmeter guides re-reviewed; release-notes shots re-taken (bytes unchanged).
+
+---
+
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 
 Review-fix round: DFIT closure cells without a §8.4 target (single low, range low) are written met:false by dfit-validate.js and

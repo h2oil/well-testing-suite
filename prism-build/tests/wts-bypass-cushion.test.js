@@ -20,7 +20,9 @@ const J = (x) => JSON.parse(JSON.stringify(x));
 const mix = (...a) => Object.assign({}, ...a);
 const BASE = GOLD.SETS[0].vals;
 let CALC = null;
-function calc() { if (!CALC) CALC = GOLD.makeCalc(GOLD.hostRegion()); return CALC; }
+// 4.6.2: these host checks pin the v3.3.3 anchors of the frozen contract (_wts-fu-shapes.js), so the host runs the v3.3.1 steady laws
+// (WTS_wtsLaws 'v331'); the corrected 4.6.2 laws are pinned by tests/_wts-calc-v462.js and tests/wts-steady-laws.test.js
+function calc() { if (!CALC) CALC = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }); return CALC; }
 function flowOf(inputs, opts) { const r = calc().run(mix(BASE, inputs || {}), opts); if (!r.flow) throw new Error('no flow'); return r; }
 const warnHas = (b, tpl) => (b.warnings || []).some((w) => X.textRe(tpl).test(w.msg));
 const LINE = (P) => ({ wts_sepByDest: 'line', wts_sepByP: String(P) });
@@ -108,7 +110,7 @@ const HOST = [
     wp: WP,
     opts: false,
     run(app, assert) {
-      const C = GOLD.makeCalc(GOLD.hostRegion()), W = C.sandbox.window, $ = C.sandbox.$;
+      const C = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }), W = C.sandbox.window, $ = C.sandbox.$;
       const r = C.run(mix(BASE, { wts_Psep: '30', wts_Psurge: '25', wts_sepByDest: 'flare' }));   // v4.1: burner line pinned
       assert.ok(/Surge tank pressure too close to separator pressure/.test(r.page.warn), 'base surge warning (V-101 in)');
       W.wtsRenderResults(r.flow, mix(X.RIG_DEFAULTS, { separator: false }));
@@ -148,7 +150,8 @@ const HOST = [
       assert.strictEqual(app.el('wts_sepByDest').value, 'surge', 'page default: the surge tank');
       assert.ok(!item('wts_sepByDest').classList.contains('rp-skip'), 'destination always shown');
       assert.ok(app.el('wts_sepByP').disabled && item('wts_sepByP').classList.contains('rp-skip'), 'line pressure disabled / rp-skip with the burner line');
-      assert.ok(!app.el('wts_sepByP').getAttribute('data-wts-unit-cat'), 'line pressure untagged (card rule)');
+      // 4.6.2 (units-05): the production line pressure follows the unit system like Operating Pressure (was untagged, D28)
+      assert.strictEqual(app.el('wts_sepByP').getAttribute('data-wts-unit-cat'), 'pressureG', 'line pressure tagged pressureG');
       app.change('wts_sepByDest', 'line'); app.flush(400);
       assert.ok(!app.el('wts_sepByP').disabled && !item('wts_sepByP').classList.contains('rp-skip'), 'enabled with the production line');
       app.input('wts_sepByP', '300'); app.flush(500);
@@ -507,7 +510,9 @@ const ENGINE = [
       const S = X.loadEngine('work');
       const HYD = (s) => s.alarms.filter((A) => /^HYD_/.test(A.id)).map((A) => A.id);
       [false, true].forEach((warm) => {
-        const sim = mk(S, coldFlow(S, warm));
+        // 4.6.2: the 80 °F wellhead of coldFlow was set against the v3.3.1 hydrate fit (75 °F at 3,000 psig); the cushion column lifts the
+        // WHP above 3,000 psig, where Towler-Mokhatab (78.6 °F at 3,000 psig) crosses 80 °F, so this v3.3.3 scenario runs on the v3.3.1 laws
+        const sim = mk(S, coldFlow(S, warm), { config: { laws: 'v341' } });
         sim.advance(300);
         assert.ok(HYD(sim.getState()).indexOf('HYD_choke') >= 0, 'cold spread: hydrates before the cushion');
         sim.startCushion({});
@@ -525,7 +530,7 @@ const ENGINE = [
         else assert.ok(afterBreak.has('HYD_heater'), 'cold heater: H-101 outlet hydrates at breakthrough');
       });
       // a warm wellhead stream (no hydrates before the start): no HYD_* at any point while unloading
-      const ww = mk(S, coldFlow(S, true, 150));
+      const ww = mk(S, coldFlow(S, true, 150), { config: { laws: 'v341' } });   // 4.6.2: the 80 °F wellhead, v3.3.1 laws (see above)
       ww.advance(300);
       assert.strictEqual(HYD(ww.getState()).length, 0, 'warm wellhead: no hydrates before the cushion ' + HYD(ww.getState()).join());
       ww.startCushion({});

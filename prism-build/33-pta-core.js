@@ -51,6 +51,11 @@
 
 (function () {
 'use strict';
+// Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+// Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+// which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
 var G = (typeof window !== 'undefined') ? window
       : (typeof globalThis !== 'undefined' ? globalThis : {});
@@ -1139,8 +1144,8 @@ G.PRiSM_physicalModel = function PRiSM_physicalModel(modelKey, well, adata, opts
         }
         var tpos = arr.filter(_pos);
         if (!tpos.length) { for (i4 = 0; i4 < n; i4++) out[i4] = NaN; return out; }
-        var lo = Math.log10(Math.min.apply(null, tpos)) - 0.5;
-        var hi = Math.log10(Math.max.apply(null, tpos)) + 0.5;
+        var lo = Math.log10(_aMin(tpos)) - 0.5;
+        var hi = Math.log10(_aMax(tpos)) + 0.5;
         var npts = Math.max(30, Math.ceil((hi - lo) * 20) + 1);
         var grid = _logspace(lo, hi, npts);
         var phys2 = {};

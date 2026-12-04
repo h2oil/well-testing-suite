@@ -18,7 +18,9 @@ const J = (x) => JSON.parse(JSON.stringify(x));
 const mix = (...a) => Object.assign({}, ...a);
 const BASE = GOLD.SETS[0].vals;
 let CALC = null;
-function calc() { if (!CALC) CALC = GOLD.makeCalc(GOLD.hostRegion()); return CALC; }
+// 4.6.2: these host checks pin the v3.3.3 anchors of the frozen contract (_wts-fu-shapes.js), so the host runs the v3.3.1 steady laws
+// (WTS_wtsLaws 'v331'); the corrected 4.6.2 laws are pinned by tests/_wts-calc-v462.js and tests/wts-steady-laws.test.js
+function calc() { if (!CALC) CALC = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }); return CALC; }
 function flowOf(inputs, opts) { const r = calc().run(mix(BASE, inputs || {}), opts); if (!r.flow) throw new Error('no flow'); return r; }
 function near(v, want, rel, tag) {
   const tol = rel * Math.max(1, Math.abs(want)) + 1e-12;
@@ -163,7 +165,7 @@ const HOST = [
     wp: WP,
     opts: false,
     run(app, assert) {
-      const C = GOLD.makeCalc(GOLD.hostRegion()), W = C.sandbox.window, $ = C.sandbox.$;
+      const C = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }), W = C.sandbox.window, $ = C.sandbox.$;
       const r = C.run(mix(BASE, { wts_bean2: '48' }));
       const g = GOLD.loadGolden().sets[0].page;
       assert.strictEqual(r.page.res, g.res, 'no rig-up handed over: #wts_res = v3.3.1');
@@ -226,9 +228,10 @@ const HOST = [
       app.click(sw); app.flush(400);
       assert.ok(!row.classList.contains('rp-skip') && row.style.display !== 'none' && !row2.classList.contains('rp-skip'), 'rows shown with CK-102 in');
       assert.ok(app.el('wts_res').innerHTML.indexOf(X.LABELS.ck2Rbox) >= 0, 'CK-102 rbox shown');
-      app.input('wts_bean2', '32'); app.flush(500);
+      // 4.6.2: on the corrected choke constant CK-102 limits the pair from 26/64 at 10 MMscf/d (32/64 passes 12.4)
+      app.input('wts_bean2', '26'); app.flush(500);
       const f1 = app.win.WTS_state.flow;
-      assert.ok(f1.ck2.bean === 32 && f1.ck2.flowLimited && f1.ck2.limiter === 'CK-102', 'bean2 32 re-runs the walk');
+      assert.ok(f1.ck2.bean === 26 && f1.ck2.flowLimited && f1.ck2.limiter === 'CK-102', 'bean2 26 re-runs the walk');
       assert.ok(/CK-102 limits the rate/.test(app.el('wts_warn').innerHTML), 'limit warning on the page');
       assert.ok(JSON.stringify(JSON.parse(app.win.localStorage.getItem('wts_page_wts') || '{}')).indexOf('wts_bean2') >= 0, 'bean2 autosaved');
       // calcWTS never reads the rig-up (storage spy on a direct call)

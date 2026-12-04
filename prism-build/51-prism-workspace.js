@@ -47,6 +47,11 @@
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var D = G.document || null;
@@ -426,7 +431,7 @@
         if (mode && pm.mode !== mode) return null;
         var tpos = ad.t.filter(isPos);
         if (!tpos.length) return null;
-        var t = logspace(Math.min.apply(null, tpos) / 3, Math.max.apply(null, tpos) * 3, 90);
+        var t = logspace(_aMin(tpos) / 3, _aMax(tpos) * 3, 90);
         var out = { t: t, dp: null, deriv: null, p: null, tStart: isNum(ad.tStart) ? ad.tStart : 0, tp: ad.tp };
         try { out.dp = Array.prototype.slice.call(pm.dp(t, phys)); } catch (e) { return null; }
         try { out.deriv = Array.prototype.slice.call(pm.deriv(t, phys)); } catch (e) { out.deriv = null; }

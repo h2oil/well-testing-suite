@@ -73,8 +73,11 @@
 //   Time to fill from HiPilot setting up to RD setting at backflow Q:
 //      t_fill = [V_inv(RD) − V_inv(HP)] / (Q · 1e6 / 86400)        [s]
 //
-//   Gas vented to atmosphere through the open RV during ESD response:
-//      V_released = Q · 1e6 / 86400 · t_response                   [scf]
+//   Gas entering the section during the ESD response:
+//      V_in = Q · 1e6 / 86400 · t_response                         [scf]
+//   Gas vented through the RV (4.6.2: zero on a PASS — the RV is never
+//   reached; before, V_in was reported as vented on a PASS too):
+//      V_released = Q · 1e6 / 86400 · max(0, t_response − t_fill)   [scf]
 //
 //   Pass/fail rule:
 //      PASS  if  t_fill > t_response
@@ -228,6 +231,7 @@
             inventoryAtRD_scf: NaN,
             timeToReachRV_s: NaN,
             gasReleasedToAtmosphere_scf: NaN,
+            gasEnteringDuringESD_scf: NaN,
             pass: false,
             marginSeconds: NaN,
             rationale: '',
@@ -284,17 +288,19 @@
         // Time to fill from hi-pilot to RV during catastrophic backflow.
         var tFill = (inv_RD - inv_HP) / qScfS;
 
-        // Volume vented to atmosphere through the open RV during the
-        // ESD response.
-        var Vrel = qScfS * tResp;
-
+        // Gas that flows into the section during the ESD response, and the
+        // part of it vented through the RV: only what arrives after the RV
+        // setting is reached (t_fill) and before the ESD closes (t_resp).
+        var Vin = qScfS * tResp;
         var margin = tFill - tResp;
         var pass = (tFill > tResp);
+        var Vrel = pass ? 0 : qScfS * (tResp - tFill);
 
         result.inventoryAtHiPilot_scf       = inv_HP;
         result.inventoryAtRD_scf            = inv_RD;
         result.timeToReachRV_s              = tFill;
         result.gasReleasedToAtmosphere_scf  = Vrel;
+        result.gasEnteringDuringESD_scf     = Vin;
         result.pass                         = pass;
         result.marginSeconds                = margin;
         result.basis                        = bc;
@@ -306,8 +312,8 @@
                 + 'the section reaches the RV setting in ' + tFill.toFixed(2)
                 + ' s, leaving a margin of ' + margin.toFixed(2) + ' s above the ESD '
                 + 'response time of ' + tResp.toFixed(1) + ' s. '
-                + 'Up to ' + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' will vent to '
-                + 'atmosphere through the open RV during ESD response.';
+                + _uInt(Vin, 'gasVolumeStd', 'scf') + ' enters the section during the ESD '
+                + 'response; the RV is not reached, so nothing vents.';
         } else {
             // Suggest by how much HP must drop, OR how much tResp must shrink.
             // Solve for HP* such that t_fill_at_HPstar == tResp:
@@ -332,7 +338,8 @@
 
             rationale = 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
                 + 'the section reaches the RV in only ' + tFill.toFixed(2)
-                + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response. '
+                + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response: about '
+                + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' vents through the RV before the ESD closes. '
                 + 'To pass: drop the Hi-Pilot to ≤ ' + _u(Math.max(0, HPstar), 'pressureG', 0, 'psig')
                 + rdRaise + ', '
                 + 'OR reduce the ESD response time below ' + tFill.toFixed(2) + ' s.'
@@ -545,7 +552,7 @@
         }
 
         body.innerHTML =
-            '<div style="display:flex;flex-direction:column;gap:14px">'
+            '<div id="wts_esdhi_root" style="display:flex;flex-direction:column;gap:14px">'
           + '  <div class="info-bar">'
           + '    Hi-Pilot (PSH) sizing for ESD protection. Computes the time the section '
           + '    takes to reach the RV setting under catastrophic backflow, and compares '
@@ -648,12 +655,7 @@
             elReset.addEventListener('click', function () {
                 var k = elLoc ? elLoc.value : 'heater_shell';
                 _applyPresetToInputs(k);
-                _redrawSVG();
-                var resBox = document.getElementById('wts_esdhi_results');
-                if (resBox) {
-                    resBox.innerHTML = '<p style="color:var(--text3);font-size:12px">'
-                        + 'Press <strong>Calculate</strong> to evaluate the Hi-Pilot setpoint.</p>';
-                }
+                _onCalculate();
             });
         }
 
@@ -672,8 +674,24 @@
         if (elCalc) {
             elCalc.addEventListener('click', _onCalculate);
         }
+
+        // 4.6.2: results follow the inputs — recalculated on every edit and (host
+        // PAGE_HOOKS.esdhi → WTS_pageRecalc.esdhi) after a reload or a project
+        // open; they used to stay blank there until Calculate was pressed. A
+        // first open with nothing saved still waits for Calculate.
+        var root = document.getElementById('wts_esdhi_root');
+        if (root && typeof root.addEventListener === 'function') {
+            var onEdit = function (e) {
+                var id = (e && e.target && e.target.id) || '';
+                if (id.indexOf('wts_esdhi_') === 0) _onCalculate();
+            };
+            root.addEventListener('input', onEdit);
+            root.addEventListener('change', onEdit);
+        }
     }
     G.renderESDHiPilot = renderESDHiPilot;
+    G.WTS_pageRecalc = G.WTS_pageRecalc || {};
+    G.WTS_pageRecalc.esdhi = function () { if (document.getElementById('wts_esdhi_root')) _onCalculate(); };
 
     // Unit flip / standard-conditions change: repaint in the active system
     // (canonical context → tagged inputs read imperial).
@@ -815,7 +833,9 @@
             + _uInt(r.inventoryAtRD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Time to reach RV</td><td>'
             + _fmt(r.timeToReachRV_s, 2) + ' s</td></tr>'
-            + '<tr><td>Gas released to atmos. during ESD</td><td>'
+            + '<tr><td>Gas entering section during ESD</td><td>'
+            + _uInt(r.gasEnteringDuringESD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
+            + '<tr><td>Gas released to atmos. through the RV</td><td>'
             + _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Margin (t_fill − t_resp)</td><td>'
             + _fmt(r.marginSeconds, 2) + ' s</td></tr>'
@@ -1025,8 +1045,6 @@
         if (!_isNum(margin) || margin < 0)       margin = 0;
         if (!(T_F > -459.67 && T_F <= 1000))     T_F = 60;
 
-        // Gas released during the required detection window  (scf)
-        var gasReleased_scf = (Qleak_mmscfd * 1e6 / 86400) * tresp;
 
         // Isothermal ideal-gas mole balance on the section (pV = nRT):
         //   n_leak = Pb·V_std/(R·Tb)   →   ΔP = n_leak·R·T/V = V_std·Pb/V · T/Tb,
@@ -1039,10 +1057,20 @@
         var bc = _basis();
         var T_R = T_F + 459.67;
         var rate_psi_s = (Qleak_mmscfd * 1e6 / 86400) * bc.Pb_psia / V * (T_R / bc.Tb_R);
-        var dP_psi = rate_psi_s * tresp;
+        // 4.6.2: a leak to atmosphere cannot take the section below 0 psig. When
+        // the linear drawdown would pass it within the window, the section is
+        // empty (to atmospheric) after t_atm = P_flow/(dP/dt): ΔP, P_after and the
+        // gas released stop there (they were extrapolated to −21,217 psig).
+        var dP_lin = rate_psi_s * tresp;
+        var reachesAtm = Pflow > 0 && dP_lin > Pflow;
+        var tAtm_s = reachesAtm ? Pflow / rate_psi_s : null;
+        var dP_psi = reachesAtm ? Pflow : dP_lin;
 
         // Section pressure at the end of the required detection time  (psig)
         var Pafter_psig = Pflow - dP_psi;
+
+        // Gas released during the required detection window  (scf)
+        var gasReleased_scf = (Qleak_mmscfd * 1e6 / 86400) * (reachesAtm ? tAtm_s : tresp);
 
         // Trip criterion (v3.0). A PSL detects the leak when the section pressure
         // falls THROUGH its set point, so the set point must lie in the window
@@ -1066,6 +1094,22 @@
         var pass = nuisanceOk && aboveAtm && inTime && problems.length === 0;
         var lowSensitivity = dP_psi < 2.0;
 
+        // Validity of the constant-rate (linear) drawdown: a real leak through a
+        // fixed opening falls with the absolute pressure, so beyond ~30 % of the
+        // absolute flowing pressure the times here are optimistic.
+        var Pabs = Pflow + bc.Pb_psia;
+        var dPcheck = Math.max(dP_psi, Math.max(Pflow - psl, 0));
+        var linearValid = !(dPcheck > 0.3 * Pabs);
+        var warnings = [];
+        if (reachesAtm) {
+            warnings.push('The leak empties the section to atmospheric pressure in ' + _fmt(tAtm_s, 2) + ' s, inside the detection time: '
+                + 'the pressure is shown at ' + _u(0, 'pressureG', 0, 'psig') + ' from then on.');
+        }
+        if (!linearValid && problems.length === 0) {
+            warnings.push('Drawdown of ' + _u(dPcheck, 'pressure', 1, 'psi') + ' is more than 30 % of the absolute flowing pressure: the '
+                + 'constant-leak (linear) model is outside its range. A real leak slows as the pressure falls, so the times are optimistic.');
+        }
+
         var rationale;
         if (!nuisanceOk) {
             rationale = 'The PSL set point (' + _u(psl, 'pressureG', 1, 'psig') + ') is inside the ' + _u(margin, 'pressure', 1, 'psi') +
@@ -1080,8 +1124,11 @@
                 'a smaller false-trip margin (if the operating pressure is steady), a larger detectable leak rate, or rate-of-change detection.';
         } else {
             rationale = 'A ' + _u(Qleak_mmscfd, 'gasRate', 2, 'MMscfd', 1) + ' leak releases ' + _u(gasReleased_scf, 'gasVolumeStd', 0, 'scf', 1) +
-                ' in ' + _fmt(tresp, 1) + ' s and depressures the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section by ' + _u(dP_psi, 'pressure', 1, 'psi') +
-                ' (to ' + _u(Pafter_psig, 'pressureG', 1, 'psig') + '). A PSL at ' + _u(psl, 'pressureG', 1, 'psig') + ' trips after ' + _fmt(t_trip_s, 2) +
+                (reachesAtm
+                    ? ' and empties the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section to atmospheric pressure in ' + _fmt(tAtm_s, 2) + ' s. A PSL at '
+                    : ' in ' + _fmt(tresp, 1) + ' s and depressures the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section by ' + _u(dP_psi, 'pressure', 1, 'psi') +
+                      ' (to ' + _u(Pafter_psig, 'pressureG', 1, 'psig') + '). A PSL at ')
+                + _u(psl, 'pressureG', 1, 'psig') + ' trips after ' + _fmt(t_trip_s, 2) +
                 ' s, within the required ' + _fmt(tresp, 1) + ' s, and sits ' + _u(Pflow - psl, 'pressure', 1, 'psi') + ' below the flowing pressure.';
         }
 
@@ -1100,6 +1147,10 @@
             reachable: pass,
             pass: pass,
             lowSensitivity: lowSensitivity,
+            reachesAtmosphere: reachesAtm,
+            timeToAtmosphere_s: tAtm_s,
+            linearValid: linearValid,
+            warnings: warnings,
             rationale: rationale,
             basis: bc,
             error: problems.length ? problems.join(' ') : null
@@ -1237,7 +1288,7 @@
 
         var d = DEFAULTS.upstreamHeaterChoke;
 
-        body.innerHTML = '' +
+        body.innerHTML = '<div id="wts_esdlo_root">' +
             '<div class="cols-2">' +
 
               // ── LEFT — input form ──
@@ -1321,6 +1372,7 @@
                 '</div>' +
               '</div>' +
 
+            '</div>' +
             '</div>';
 
         // Wire interactivity
@@ -1361,17 +1413,34 @@
             if (tt) tt.value = 60;
             if (ps) ps.value = '';
             _applyLocationDefaults();
-            // Hide result card on reset
-            var rc = document.getElementById('wts_esdlo_resultcard');
-            if (rc) rc.style.display = 'none';
-            var st = document.getElementById('wts_esdlo_status');
-            if (st) st.innerHTML =
-                '<div style="color:#8b949e;font-size:12px;">' +
-                'Press <b>Calculate</b> to size the PSL setpoint for the selected location.</div>';
+            _runCalc();
         });
 
         var calcBtn = document.getElementById('wts_esdlo_calc_btn');
         if (calcBtn) calcBtn.addEventListener('click', _runCalc);
+
+        // 4.6.2: results follow the inputs — recalculated on every edit and (host
+        // PAGE_HOOKS.esdlo → WTS_pageRecalc.esdlo) after a reload or a project
+        // open; they used to stay hidden there until Calculate was pressed. A
+        // first open with nothing saved still waits for Calculate.
+        var root = document.getElementById('wts_esdlo_root');
+        if (root && typeof root.addEventListener === 'function') {
+            var onEdit = function (e) {
+                var id = (e && e.target && e.target.id) || '';
+                if (id.indexOf('wts_esdlo_') === 0) _runCalc();
+            };
+            root.addEventListener('input', onEdit);
+            root.addEventListener('change', onEdit);
+        }
+    };
+    G.WTS_pageRecalc = G.WTS_pageRecalc || {};
+    G.WTS_pageRecalc.esdlo = function () {
+        if (!_hasDoc || !document.getElementById('wts_esdlo_root')) return;
+        // The silent restore does not fire the location change: redraw the
+        // schematic for the restored location (without re-applying its defaults).
+        var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic');
+        if (sel && sch) sch.innerHTML = _schematicSVG(sel.value);
+        _runCalc();
     };
 
     // ───────────────────────────────────────────────────────────────
@@ -1490,7 +1559,10 @@
             '</div>' +
             '<div style="font-size:12px;color:#c9d1d9;line-height:1.55;">' +
               _esc(r.rationale) +
-            '</div>';
+            '</div>' +
+            (r.warnings || []).map(function (w) {
+                return '<div style="margin-top:8px;font-size:12px;color:#d29922;line-height:1.5">' + _esc('⚠ ' + w) + '</div>';
+            }).join('');
 
         var st = document.getElementById('wts_esdlo_status');
         if (st) st.innerHTML = statusHTML;
@@ -1571,16 +1643,22 @@
 //
 //   • Inhibitor model:      Hammerschmidt formula
 //                             ΔT_F = K·W / (M·(100−W))
-//                           with empirical (K, M) per inhibitor.
-//                           Industry-standard screening; over-
-//                           predicts depression beyond ~30 wt%
-//                           for MeOH (Nielsen-Bucklin recommended
-//                           there).
+//                           with empirical (K, M) per inhibitor; it
+//                           over-predicts depression beyond ~30 wt%.
+//                           Since 4.6.2 the design wt % is the
+//                           Chemical Injection rule (WTS_cheminj.
+//                           requiredWt 'auto'): the larger of
+//                           Hammerschmidt and Nielsen-Bucklin for
+//                           MeOH / MEG, Hammerschmidt for DEG / TEG.
 //
-//   • Vapour-phase loss:    +30 % allowance for MeOH (volatile),
-//                           +5 % for MEG/DEG/TEG. Engineering rule
-//                           of thumb only — a real PVT flash should
-//                           be used for tight design.
+//   • Vapour-phase loss:    MeOH: WTS_cheminj.methanolLoss (K-value
+//                           express, lb/MMscf) at each node × the gas
+//                           rate (4.6.2; was a flat +30 %, which
+//                           ignored the gas rate). MEG/DEG/TEG: +5 %
+//                           allowance. Without the Chemical Injection
+//                           engine the pre-4.6.2 rule is used, with a
+//                           warning (also reachable as method
+//                           'legacy').
 //
 //   • Field units throughout. Gas in MMSCF/d; water in bbl/d; mass
 //     in lb/hr; volume in cc/min.
@@ -1696,59 +1774,165 @@
         return W;
     }
 
+    // ───────────────────────────────────────────────────────────────
+    // 4.6.2 — design basis shared with the Chemical Injection engine
+    // (49-calc-cheminj.js, WTS_cheminj; Round 9, resolved at call time):
+    //   • wt % in the free water = WTS_cheminj.requiredWt(key, ΔT, 'auto'):
+    //     the larger of Hammerschmidt and Nielsen–Bucklin for MeOH / MEG
+    //     (Hammerschmidt under-predicts the wt % needed above ~30 wt %),
+    //     Hammerschmidt only for DEG / TEG;
+    //   • methanol lost to the gas = WTS_cheminj.methanolLoss(p, T, W)
+    //     lb/MMscf (K-value express) × the gas rate, at each node's
+    //     downstream condition — replaces the flat +30 % allowance, which
+    //     under-dosed lean gas with little free water by up to ~70 %;
+    //   • glycols keep the +5 % screening allowance (the Chemical Injection
+    //     page uses a 1 % glycol loss on its lean / rich balance).
+    // Without the engine (stand-alone loading) the page falls back to the
+    // pre-4.6.2 rule (Hammerschmidt + flat allowance) with a warning; the
+    // same rule stays reachable with opts.legacy / inputs.method 'legacy'.
+    // ───────────────────────────────────────────────────────────────
+    var CJ_KEY = { methanol: 'meoh', meg: 'meg', deg: 'deg', teg: 'teg' };
+    function _key(inhibitor) {
+        var k = ('' + (inhibitor || 'methanol')).toLowerCase();
+        return INHIB[k] ? k : 'methanol';
+    }
+    function _cj() {
+        var C = G.WTS_cheminj;
+        return (C && typeof C.requiredWt === 'function' && typeof C.methanolLoss === 'function') ? C : null;
+    }
+    function _uPa(v) {
+        return _metric() ? _fmt(_uval(v, 'pressure'), 0) + ' kPa(a)' : _fmt(v, 0) + ' psia';
+    }
+    // Design wt % for a depression dT (°F).
+    function _designWt(dT, key, legacy) {
+        var wh = WTS_hammerschmidt_invert(dT, key), C = legacy ? null : _cj();
+        if (C) {
+            var r = C.requiredWt(CJ_KEY[key], dT, 'auto');
+            if (r && r.ok) {
+                return { W: r.W, W_ham: r.W_ham, W_nb: (r.W_nb == null ? null : r.W_nb), method: r.methodUsed,
+                    marginal: !!r.marginal, overMax: !!r.overMax, warnings: (r.warnings || []).slice(), engine: true };
+            }
+        }
+        return { W: wh, W_ham: wh, W_nb: null, method: 'ham', marginal: false, overMax: wh >= 79.99,
+            warnings: legacy ? [] : ['Chemical Injection engine not loaded: Hammerschmidt only, which under-predicts the wt % needed above about 30 wt %.'],
+            engine: false };
+    }
+    // Design depression (°F) reached by W wt % (the smaller of the two methods
+    // where Nielsen–Bucklin applies — consistent with _designWt).
+    function _designDep(W, key, legacy) {
+        var C = legacy ? null : _cj();
+        if (C && typeof C.depression === 'function') {
+            var d = C.depression(CJ_KEY[key], W, 'auto');
+            if (typeof d === 'number' && isFinite(d)) return d;
+        }
+        return WTS_hammerschmidt_depression(W, key);
+    }
+    // Pure-inhibitor mass rates (lb/h) for W wt % in qw bbl/d of free water.
+    function _massAt(W, qw, key, o) {
+        var inh = INHIB[key], mWater = qw * 350 / 24;
+        var aq = (W > 0 && W < 99.999) ? mWater * W / (100 - W) : 0;
+        var vap = 0, total, inRange = true, mode;
+        if (key === 'methanol' && !o.legacy && o.engine) {
+            var qg = (typeof o.qg === 'number' && isFinite(o.qg) && o.qg > 0) ? o.qg : 0;
+            if (qg > 0 && o.P_psia > 0 && typeof o.T_F === 'number' && isFinite(o.T_F)) {
+                var ml = _cj().methanolLoss(o.P_psia, o.T_F, W);
+                vap = Math.max(0, ml.lbPerMMscf) * qg / 24;
+                inRange = !!ml.inRange;
+            }
+            total = aq + vap; mode = 'kvalue';
+        } else {
+            total = aq * inh.vapAllow; vap = total - aq; mode = 'allowance';
+        }
+        return { aq: aq, vap: vap, total: total, inRange: inRange, mode: mode };
+    }
+    function _lbhToCc(lbh, key) { var r = INHIB[key].rho; return r > 0 ? lbh / r * 3785.41 / 60 : 0; }
+
     // Required injection rate for a single segment.
     //
-    //   deltaT_F     desired depression (T_hyd_no_inhib − T_op + safety)
+    //   deltaT_F     desired depression (T_hyd_no_inhib − T_protect + margin)
     //   water_bpd    free-water rate at this segment (bbl/d)
     //   inhibitor    'methanol' | 'meg' | 'deg' | 'teg'
+    //   opts         { qg_MMscfd, P_psia, T_F } — the node's gas rate and
+    //                downstream condition (methanol vapour loss); { legacy:true }
+    //                = the pre-4.6.2 rule (Hammerschmidt + flat allowance)
     //
     // Returns:
-    //   { wt_pct_needed, inhibitor_lb_hr, inhibitor_cc_min,
-    //     allowance_factor, total_cc_min }
+    //   { wt_pct_needed, wt_pct_ham, wt_pct_nb, method_used,
+    //     inhibitor_lb_hr (to the water), vapour_lb_hr, total_lb_hr,
+    //     inhibitor_cc_min (to the water), allowance_factor (total / water),
+    //     total_cc_min, marginal, overMax, warnings[] }
     //
     // Mass balance:
     //   m_water       = water_bpd · 350 / 24                   [lb/hr]
-    //                  (350 lb/bbl ≈ fresh water)
     //   m_inhib       = m_water · W / (100 − W)                [lb/hr]
-    //   V_pure_cc_min = m_inhib · (1 / ρ_lb_gal) · 3785 / 60   [cc/min]
-    //   V_total       = V_pure · vapAllow                      [cc/min]
-    function WTS_hydrate_injection_rate(deltaT_F, water_rate_bpd, inhibitor) {
-        var inh = _inhib(inhibitor);
+    //   m_vap (MeOH)  = loss(p, T, W) [lb/MMscf] · q_g / 24    [lb/hr]
+    //   m_total       = m_inhib + m_vap   (glycols: m_inhib · 1.05)
+    //   V_total       = m_total / ρ_lb_gal · 3785.41 / 60      [cc/min]
+    function WTS_hydrate_injection_rate(deltaT_F, water_rate_bpd, inhibitor, opts) {
+        var key = _key(inhibitor), inh = INHIB[key], o = opts || {};
+        var legacy = !!o.legacy;
         var dT = (typeof deltaT_F === 'number' && isFinite(deltaT_F)) ? deltaT_F : 0;
         var qw = (typeof water_rate_bpd === 'number' && isFinite(water_rate_bpd)) ? water_rate_bpd : 0;
         if (dT <= 0 || qw <= 0) {
             return {
-                wt_pct_needed:    0,
-                inhibitor_lb_hr:  0,
-                inhibitor_cc_min: 0,
-                allowance_factor: inh.vapAllow,
-                total_cc_min:     0
+                wt_pct_needed: 0, wt_pct_ham: 0, wt_pct_nb: null, method_used: null,
+                inhibitor_lb_hr: 0, vapour_lb_hr: 0, total_lb_hr: 0, inhibitor_cc_min: 0,
+                allowance_factor: inh.vapAllow, total_cc_min: 0, marginal: false, overMax: false, warnings: []
             };
         }
-        var W = WTS_hammerschmidt_invert(dT, inhibitor);
-
-        // Free-water mass rate, lb/hr (350 lb/bbl).
-        var mWater = qw * 350 / 24;
-
-        // Pure-inhibitor mass rate to give W wt% in water phase, lb/hr.
-        var mInhib = (W < 99.999) ? (mWater * W / (100 - W)) : 0;
-
-        // Convert to cc/min:
-        //   gal/hr = lb/hr / (lb/gal)
-        //   cc/min = gal/hr · 3785.41 / 60
-        var ccMin = 0;
-        if (inh.rho > 0) {
-            ccMin = mInhib * (1 / inh.rho) * 3785.41 / 60;
+        var d = _designWt(dT, key, legacy), warnings = d.warnings.slice();
+        var m = _massAt(d.W, qw, key, { legacy: legacy, engine: d.engine, qg: o.qg_MMscfd, P_psia: o.P_psia, T_F: o.T_F });
+        if (d.method === 'nb') {
+            warnings.push('Nielsen–Bucklin governs: ' + _fmt(d.W, 1) + ' wt % (Hammerschmidt ' + _fmt(d.W_ham, 1) + ' wt % under-predicts at this strength).');
         }
-        var totalCc = ccMin * inh.vapAllow;
-
+        if (d.overMax) {
+            warnings.push('✗ Required ' + _fmt(d.W, 1) + ' wt % is beyond the method range: the rate is not reliable. Heat or stage the pressure drop.');
+        } else if (d.marginal) {
+            warnings.push('⚠ Required ' + _fmt(d.W, 1) + ' wt % is high: chemical-only inhibition is marginal. Consider heating or staging the choke.');
+        }
+        if (m.mode === 'kvalue' && !(o.qg_MMscfd > 0)) {
+            warnings.push('No gas rate entered: methanol lost to the gas is not included.');
+        }
+        if (!m.inRange) {
+            warnings.push('Methanol vapour-loss correlation used outside its range (' + _uT(-10, 0) + ' to ' + _uT(100, 0) + ', '
+                + _uPa(100) + ' to ' + _uPa(5000) + ', up to 70 wt %).');
+        }
+        if (!legacy && !d.engine && key === 'methanol') {
+            warnings.push('Methanol vapour loss: flat +30 % allowance (the gas rate is not used without the Chemical Injection engine).');
+        }
         return {
-            wt_pct_needed:    W,
-            inhibitor_lb_hr:  mInhib,
-            inhibitor_cc_min: ccMin,
-            allowance_factor: inh.vapAllow,
-            total_cc_min:     totalCc
+            wt_pct_needed:    d.W,
+            wt_pct_ham:       d.W_ham,
+            wt_pct_nb:        d.W_nb,
+            method_used:      d.method,
+            inhibitor_lb_hr:  m.aq,
+            vapour_lb_hr:     m.vap,
+            total_lb_hr:      m.total,
+            inhibitor_cc_min: _lbhToCc(m.aq, key),
+            allowance_factor: m.aq > 0 ? m.total / m.aq : inh.vapAllow,
+            total_cc_min:     _lbhToCc(m.total, key),
+            marginal:         d.marginal,
+            overMax:          d.overMax,
+            warnings:         warnings
         };
+    }
+
+    // Inverse of WTS_hydrate_injection_rate: the wt % reached in the free
+    // water by a total injection of ccMin (after the vapour loss / allowance).
+    // Bisection on W (the total mass rate rises monotonically with W).
+    function WTS_hydrate_wt_from_rate(ccMin, water_bpd, inhibitor, opts) {
+        var key = _key(inhibitor), inh = INHIB[key], o = opts || {};
+        if (!(ccMin > 0) || !(water_bpd > 0) || !(inh.rho > 0)) return 0;
+        var legacy = !!o.legacy, engine = !legacy && !!_cj();
+        var target = ccMin * 60 / 3785.41 * inh.rho;      // lb/h
+        var mo = { legacy: legacy, engine: engine, qg: o.qg_MMscfd, P_psia: o.P_psia, T_F: o.T_F };
+        var lo = 0, hi = 99.9;
+        if (_massAt(hi, water_bpd, key, mo).total <= target) return hi;
+        for (var it = 0; it < 80; it++) {
+            var mid = 0.5 * (lo + hi);
+            if (_massAt(mid, water_bpd, key, mo).total < target) lo = mid; else hi = mid;
+        }
+        return 0.5 * (lo + hi);
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -1757,6 +1941,7 @@
     //   inputs: {
     //     gasFlowRate_MMscfd, waterRate_bpd, gasSG,
     //     inhibitor: 'methanol' | 'meg' | 'deg' | 'teg',
+    //     safetyMargin_F (default 5), method ('legacy' = pre-4.6.2 rule),
     //     nodes: [
     //       { label, P_upstream_psig, T_upstream_F,
     //         P_downstream_psig, T_downstream_F, T_target_F? }
@@ -1765,23 +1950,32 @@
     //
     // For each node we evaluate hydrate risk at the DOWNSTREAM
     // condition (the colder side of any choke / Joule-Thomson drop
-    // is always more vulnerable). Risk classification:
+    // is always more vulnerable). Risk classification (m = margin):
     //
-    //   green   T_op > T_hyd + 5  (no inhibitor needed)
-    //   yellow  T_op within 5 °F of T_hyd (close — inject as a guard)
-    //   red     T_op < T_hyd      (hydrate WILL form without inhibitor)
+    //   green   T_op > T_hyd + m  (no inhibitor needed)
+    //   yellow  T_op within m of T_hyd (close — inject as a guard)
+    //   red     T_op ≤ T_hyd      (hydrate WILL form without inhibitor)
     //
-    // Required depression sized to put T_hyd below T_target with a
-    // 5 °F safety margin.
+    // Required depression puts T_hyd m below the protected temperature
+    // T_protect = min(T_op, T_target) (4.6.2; the target alone before).
     // ───────────────────────────────────────────────────────────────
     function WTS_hydrate_compute(inputs) {
         var inp = inputs || {};
         var gasSG = (typeof inp.gasSG === 'number' && isFinite(inp.gasSG)) ? inp.gasSG : 0.65;
         var qw    = (typeof inp.waterRate_bpd === 'number' && isFinite(inp.waterRate_bpd)) ? inp.waterRate_bpd : 0;
+        var qg    = (typeof inp.gasFlowRate_MMscfd === 'number' && isFinite(inp.gasFlowRate_MMscfd)) ? inp.gasFlowRate_MMscfd : 0;
         var inhibKey = inp.inhibitor || 'methanol';
         var nodes = Array.isArray(inp.nodes) ? inp.nodes : [];
+        var legacy = inp.method === 'legacy';
 
-        var safety = 5; // °F safety margin
+        var safety = (typeof inp.safetyMargin_F === 'number' && isFinite(inp.safetyMargin_F) && inp.safetyMargin_F >= 0)
+            ? inp.safetyMargin_F : 5; // °F safety margin
+
+        var warnings = [];
+        if (gasSG < 0.55 || gasSG > 1.0) {
+            warnings.push('Gas gravity ' + _fmt(gasSG, 3) + ' is outside 0.55–1.0, the range of the gas-gravity hydrate correlation: '
+                + 'the hydrate temperature is taken at the nearest limit.');
+        }
 
         var out = [];
         for (var i = 0; i < nodes.length; i++) {
@@ -1797,6 +1991,7 @@
             var T_target = (typeof n.T_target_F === 'number' && isFinite(n.T_target_F))
                 ? n.T_target_F
                 : T_dn;
+            var T_prot = legacy ? T_target : Math.min(T_dn, T_target);
 
             var T_hyd = WTS_hydrate_temp(P_dn_psia, gasSG);
 
@@ -1806,13 +2001,17 @@
             else if (T_dn > T_hyd - 0.001) risk = 'yellow';
             else risk = 'red';
 
-            // Required depression: get T_hyd below T_target by safety °F.
-            // i.e. the design depressed-T_hyd ≤ T_target − safety
-            //      ⇒ ΔT_required = T_hyd − (T_target − safety)
-            var depressionRequired = T_hyd - (T_target - safety);
+            // Required depression: get T_hyd below T_protect by safety °F.
+            var depressionRequired = T_hyd - (T_prot - safety);
             if (depressionRequired < 0) depressionRequired = 0;
 
-            var inj = WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey);
+            var inj = WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
+                { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
+            var nw = inj.warnings.slice();
+            if (T_hyd < 32) {
+                nw.push('Hydrate temperature ' + _uT(T_hyd, 1) + ' is below ' + _uT(32, 0)
+                    + ': the gas-gravity correlation is extrapolated into the ice region (screening only).');
+            }
 
             var msg;
             if (risk === 'green' && depressionRequired <= 0.001) {
@@ -1828,13 +2027,21 @@
                 P_downstream_psia:      P_dn_psia,
                 T_downstream_F:         T_dn,
                 T_target_F:             T_target,
+                T_protect_F:            T_prot,
                 T_hyd_no_inhibitor_F:   T_hyd,
                 hydrate_risk:           risk,
+                safety_margin_F:        safety,
                 depression_required_F:  depressionRequired,
                 wt_pct_needed:          inj.wt_pct_needed,
+                wt_pct_ham:             inj.wt_pct_ham,
+                wt_pct_nb:              inj.wt_pct_nb,
+                method_used:            inj.method_used,
                 injection_rate_cc_min:  inj.total_cc_min,
                 inhibitor_lb_hr:        inj.inhibitor_lb_hr,
+                vapour_lb_hr:           inj.vapour_lb_hr,
+                total_lb_hr:            inj.total_lb_hr,
                 allowance_factor:       inj.allowance_factor,
+                warnings:               nw,
                 message:                msg
             });
         }
@@ -1853,10 +2060,11 @@
             inhibitor:                inhibKey,
             gasSG:                    gasSG,
             waterRate_bpd:            qw,
-            gasFlowRate_MMscfd:       inp.gasFlowRate_MMscfd
+            gasFlowRate_MMscfd:       inp.gasFlowRate_MMscfd,
+            safetyMargin_F:           safety,
+            warnings:                 warnings
         };
     }
-
     // ═══════════════════════════════════════════════════════════════
     // UI LAYER — renderHydrateManagement(body)
     // ═══════════════════════════════════════════════════════════════
@@ -1927,6 +2135,17 @@
     // The 5 °F screening margin of the Chemical Injection banner, in the display system.
     function _cjMarginTxt() { return _uDT(5, _metric() ? 1 : 0); }
 
+    // Rate fields filled by the page (true) or typed by the user (false).
+    // A blank or zero field always counts as page-filled. After a reload the
+    // restore pass marks a field page-filled when it equals the recommendation
+    // for the restored inputs (4.6.2).
+    var _autoFill = [true, true, true, true];
+    var _lastRes = null;
+
+    function _btnSmall(id, label) {
+        return '<button type="button" class="btn btn-secondary" id="' + id + '" style="padding:3px 8px;font-size:11px;margin-top:4px">' + label + '</button>';
+    }
+
     // Build one segment card HTML.
     function _segCardHTML(seg, idx) {
         return ''
@@ -1960,6 +2179,7 @@
             +   '<div class="fg-item" style="margin-top:8px">'
             +     '<label>Local injection rate (cc/min)</label>'
             +     '<input type="number" id="wts_hydrate_inj_' + idx + '" value="0" step="1" min="0">'
+            +     _btnSmall('wts_hydrate_set_' + idx, 'Set to recommended')
             +   '</div>'
             +   '<div style="margin-top:6px;padding:8px;border-radius:6px;background:rgba(140,150,160,0.06)">'
             +     '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px">'
@@ -1972,6 +2192,7 @@
             +       '—'
             +     '</div>'
             +   '</div>'
+            +   '<div id="hy_warn_' + idx + '" style="margin-top:6px;font-size:10.5px;color:var(--yellow)"></div>'
             + '</div>';
     }
 
@@ -1986,7 +2207,7 @@
             + '<div class="info-bar" style="margin-bottom:10px">'
             +   'For each segment, increase the local injection-rate slider until the depressed hydrate temperature box turns green '
             +   '(hydrate-free). Add safety margin to your required operating depression. '
-            +   'Hydrate temperature uses a sweet-gas screening correlation; inhibitor depression uses Hammerschmidt.'
+            +   'Hydrate temperature uses a sweet-gas screening correlation; inhibitor strength uses the larger of Hammerschmidt and Nielsen–Bucklin.'
             + '</div>';
 
         // auto-fit: 4 columns on desktop, 1 column at 375 px (fixed repeat(4)
@@ -2017,7 +2238,8 @@
             +     '<div class="fg-item"><label>Safety margin (&deg;F)</label>'
             +       '<input type="number" id="wts_hydrate_safety" value="5" step="1"></div>'
             +   '</div>'
-            +   '<div class="btn-row"><button class="btn btn-primary" id="wts_hydrate_run">Recompute all nodes</button></div>'
+            +   '<div class="btn-row"><button class="btn btn-primary" id="wts_hydrate_run">Recompute all nodes</button>'
+            +     '<button type="button" class="btn btn-secondary" id="wts_hydrate_setall">Set all to recommended</button></div>'
             + '</div>';
 
         var summaryCard = ''
@@ -2027,15 +2249,17 @@
             + '</div>';
 
         // v3.2: one-line pointer to the full design on the Chemical Injection page
-        // (rp-skip: kept out of reports; this page's numbers are unchanged).
+        // (rp-skip: kept out of reports). 4.6.2: same wt % rule and methanol
+        // vapour loss as that page, on the free water only.
         var cjLink = ''
             + '<div class="info-bar rp-skip" id="wts_hydrate_cjlink" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'
-            +   '<span>Screening estimate: free water only, +30 % methanol vapour allowance, <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> default margin. '
+            +   '<span>Screening estimate: free water only, methanol vapour loss from the gas rate, <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> default margin. '
             +   'Full design with condensed water, J-T cooling and pump settings:</span>'
             +   '<button type="button" class="btn btn-secondary" id="wts_hydrate_gocj" style="padding:6px 12px">Chemical Injection &rarr;</button>'
             + '</div>';
 
-        body.innerHTML = cjLink + instr + segGrid + systemCard + summaryCard;
+        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + '</div>';
+        _autoFill = [true, true, true, true];
 
         var goCj = _byId('wts_hydrate_gocj');
         if (goCj) {
@@ -2047,17 +2271,38 @@
         if (btn) {
             btn.onclick = function () { _runHydrateUI(); };
         }
-
-        // Wire local injection sliders to refresh JUST their card on
-        // change (without re-running the full compute).
+        var all = _byId('wts_hydrate_setall');
+        if (all) {
+            all.onclick = function () {
+                for (var a = 0; a < _autoFill.length; a++) { _autoFill[a] = true; var f = _byId('wts_hydrate_inj_' + a); if (f) f.value = '0'; }
+                _runHydrateUI();
+            };
+        }
         for (var k = 0; k < DEFAULT_NODES.length; k++) {
             (function (idx) {
-                var injEl = _byId('wts_hydrate_inj_' + idx);
-                if (injEl) {
-                    injEl.addEventListener('input',  function () { _refreshSegmentLocal(idx); });
-                    injEl.addEventListener('change', function () { _refreshSegmentLocal(idx); });
-                }
+                var sb = _byId('wts_hydrate_set_' + idx);
+                if (sb) sb.onclick = function () {
+                    _autoFill[idx] = true;
+                    var f = _byId('wts_hydrate_inj_' + idx); if (f) f.value = '0';
+                    _runHydrateUI();
+                };
             })(k);
+        }
+
+        // Live recompute (4.6.2). A rate field typed by the user refreshes its
+        // card and the summary without refilling; any other input recomputes
+        // every node and refills the page-filled rate fields. The host restores
+        // the page silently and then calls WTS_pageRecalc.hydrate (one pass).
+        var root = _byId('wts_hydrate_root');
+        if (root && typeof root.addEventListener === 'function') {
+            var onEdit = function (e) {
+                var id = (e && e.target && e.target.id) || '';
+                var m = /^wts_hydrate_inj_(\d)$/.exec(id);
+                if (m) { _autoFill[+m[1]] = false; _runHydrateUI({ fill: false }); return; }
+                if (/^(hy_|wts_hydrate_)/.test(id)) _runHydrateUI();
+            };
+            root.addEventListener('input', onEdit);
+            root.addEventListener('change', onEdit);
         }
 
         // Auto-run once so the cards aren't blank.
@@ -2078,28 +2323,40 @@
         };
     }
 
-    // Update the WITH-inhibitor box for ONE segment using the local
-    // slider value (without re-running every segment).
+    // System inputs (canonical field units).
+    function _readSystem() {
+        var safety = _readNum('wts_hydrate_safety', 5);
+        return {
+            inhibKey: _key(_readSel('wts_hydrate_inhib', 'methanol')),
+            qg:       _readNum('wts_hydrate_q',   0),
+            qw:       _readNum('wts_hydrate_qw',  0),
+            gasSG:    _readNum('wts_hydrate_sg',  0.65),
+            safety:   (isFinite(safety) && safety >= 0) ? safety : 5
+        };
+    }
+
+    // Update the WITH-inhibitor box for ONE segment from its rate field.
+    // The wt % reached is the exact inverse of the recommendation (vapour
+    // loss included) and the status uses the user safety margin, so a field
+    // set to the recommended rate reads "no shortfall" and anything below
+    // it does not (4.6.2: the status used a fixed 5 °F margin).
     function _refreshSegmentLocal(idx) {
         if (!_hasDoc) return;
-        var seg = _readSegment(idx);
-        var inhibKey = _readSel('wts_hydrate_inhib', 'methanol');
-        var qw       = _readNum('wts_hydrate_qw',  0);
-        var gasSG    = _readNum('wts_hydrate_sg',  0.65);
+        var seg = _readSegment(idx), sy = _readSystem();
 
         var P_dn_psia = Math.max(seg.P_downstream_psig + 14.696, 14.696);
-        var T_hyd     = WTS_hydrate_temp(P_dn_psia, gasSG);
+        var T_hyd     = WTS_hydrate_temp(P_dn_psia, sy.gasSG);
+        var T_prot    = Math.min(seg.T_downstream_F, seg.T_target_F);
 
-        // Convert local cc/min back to wt% achieved in the water phase.
-        var W_eff = _ccmin_to_wtPct(seg.local_inj_cc_min, qw, inhibKey);
-        var dT    = WTS_hammerschmidt_depression(W_eff, inhibKey);
+        var W_eff = WTS_hydrate_wt_from_rate(seg.local_inj_cc_min, sy.qw, sy.inhibKey,
+            { qg_MMscfd: sy.qg, P_psia: P_dn_psia, T_F: seg.T_downstream_F });
+        var dT    = W_eff > 0 ? _designDep(W_eff, sy.inhibKey) : 0;
         var T_hyd_inj = T_hyd - dT;
 
-        // Risk relative to operating downstream T.
         var depressed_risk;
-        if (seg.T_downstream_F > T_hyd_inj + 5)         depressed_risk = 'green';
-        else if (seg.T_downstream_F > T_hyd_inj - 0.001) depressed_risk = 'yellow';
-        else                                              depressed_risk = 'red';
+        if (T_hyd_inj <= T_prot - sy.safety + 0.05) depressed_risk = 'green';
+        else if (T_hyd_inj < T_prot)                 depressed_risk = 'yellow';
+        else                                          depressed_risk = 'red';
 
         var injBox    = _byId('hy_thydInj_' + idx);
         var statusBox = _byId('hy_status_'  + idx);
@@ -2110,47 +2367,36 @@
             if (depressed_risk === 'green') {
                 statusBox.textContent = 'NO INHIBITOR SHORTFALL';
             } else if (depressed_risk === 'yellow') {
-                statusBox.textContent = 'MARGINAL — within ' + _uDT(5, _metric() ? 1 : 0);
+                statusBox.textContent = 'MARGINAL — within the ' + _uDT(sy.safety, _metric() ? 1 : 0) + ' margin';
             } else {
                 statusBox.textContent = 'MORE INHIBITOR HAS TO BE ADDED';
             }
         }
+        return depressed_risk;
     }
 
-    // Inverse of WTS_hydrate_injection_rate: given a cc/min injection
-    // rate and the water rate, what wt% is achieved in the water phase
-    // (after dividing out the vapour-phase allowance)?
-    function _ccmin_to_wtPct(ccMin, water_bpd, inhibitor) {
-        var inh = _inhib(inhibitor);
-        if (!(ccMin > 0) || !(water_bpd > 0) || !(inh.rho > 0)) return 0;
-
-        // Total cc/min injected is split: (1/vapAllow) goes to water
-        // phase, the rest is lost to vapour. We convert to lb/hr of
-        // pure inhibitor reaching water:
-        //   gal/hr  = ccMin · 60 / 3785.41
-        //   lb/hr   = gal/hr · ρ
-        //   m_water = water_bpd · 350 / 24
-        //   W       = 100 · m_inhib / (m_inhib + m_water)
-        var ccMinToWater = ccMin / inh.vapAllow;
-        var galHr = ccMinToWater * 60 / 3785.41;
-        var lbHr  = galHr * inh.rho;
-        var mW    = water_bpd * 350 / 24;
-        if (mW <= 0) return 0;
-        var W = 100 * lbHr / (lbHr + mW);
-        if (W < 0)  W = 0;
-        if (W > 99.9) W = 99.9;
-        return W;
+    function _warnHTML(list) {
+        var h = '';
+        for (var i = 0; i < list.length; i++) {
+            // Plain notes (no verdict glyph): the cards' status boxes carry the verdicts.
+            h += '<div>' + _esc(String(list[i]).replace(/^[✗⚠✓]\s*/, '')) + '</div>';
+        }
+        return h;
+    }
+    function _esc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     // Full recompute: read all inputs, run WTS_hydrate_compute, paint.
-    function _runHydrateUI() {
+    //   o.fill false    keep every rate field as it is (a rate is being typed)
+    //   o.restore true  after a reload / project open: a restored rate equal to
+    //                   the recommendation (or blank / 0) is page-filled
+    function _runHydrateUI(o) {
         if (!_hasDoc) return;
-
-        var inhibKey = _readSel('wts_hydrate_inhib', 'methanol');
-        var qg       = _readNum('wts_hydrate_q',   0);
-        var qw       = _readNum('wts_hydrate_qw',  0);
-        var gasSG    = _readNum('wts_hydrate_sg',  0.65);
-        var safety   = _readNum('wts_hydrate_safety', 5);
+        o = o || {};
+        var fill = o.fill !== false;
+        var sy = _readSystem();
+        var inhibKey = sy.inhibKey, qw = sy.qw, safety = sy.safety;
 
         // Build node list.
         var nodes = [];
@@ -2158,13 +2404,12 @@
             nodes.push(_readSegment(i));
         }
 
-        // Compute (using the canonical kernel, then re-evaluate locally
-        // for safety-margin override).
         var results = WTS_hydrate_compute({
-            gasFlowRate_MMscfd: qg,
+            gasFlowRate_MMscfd: sy.qg,
             waterRate_bpd:      qw,
-            gasSG:              gasSG,
+            gasSG:              sy.gasSG,
             inhibitor:          inhibKey,
+            safetyMargin_F:     safety,
             nodes: nodes.map(function (n) {
                 return {
                     label:             n.label,
@@ -2176,52 +2421,43 @@
                 };
             })
         });
+        _lastRes = results;
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.hydrate = results;
 
-        // Re-apply user safety margin (override default-5).
-        if (safety !== 5) {
-            for (var ri = 0; ri < results.nodes.length; ri++) {
-                var rn = results.nodes[ri];
-                rn.depression_required_F = rn.T_hyd_no_inhibitor_F - (rn.T_target_F - safety);
-                if (rn.depression_required_F < 0) rn.depression_required_F = 0;
-                var inj2 = WTS_hydrate_injection_rate(rn.depression_required_F, qw, inhibKey);
-                rn.wt_pct_needed         = inj2.wt_pct_needed;
-                rn.injection_rate_cc_min = inj2.total_cc_min;
-                rn.inhibitor_lb_hr       = inj2.inhibitor_lb_hr;
-                rn.allowance_factor      = inj2.allowance_factor;
-            }
-        }
-
-        // Paint each card top-half (T_hyd, risk badge) and recommended
-        // injection rate. Snap the slider to the recommended value if
-        // user has not yet typed a non-zero value.
+        var mTxt = _uDT(safety, _metric() ? 1 : 0);
         for (var c = 0; c < results.nodes.length; c++) {
             var nd = results.nodes[c];
             var thydEl  = _byId('hy_thyd_'  + c);
             var badgeEl = _byId('hy_riskBadge_' + c);
             var injEl   = _byId('wts_hydrate_inj_' + c);
+            var warnEl  = _byId('hy_warn_' + c);
 
             if (thydEl)  thydEl.textContent = _uT(nd.T_hyd_no_inhibitor_F, 1);
             if (badgeEl) {
                 badgeEl.style.background = _riskBg(nd.hydrate_risk);
                 badgeEl.style.color      = _riskColor(nd.hydrate_risk);
                 if (nd.hydrate_risk === 'green') {
-                    badgeEl.textContent = 'NO HYDRATE RISK (T_op > T_hyd + ' + _uDT(5, _metric() ? 1 : 0).replace(' ', '') + ')';
+                    badgeEl.textContent = 'NO HYDRATE RISK (T_op > T_hyd + ' + mTxt.replace(' ', '') + ')';
                 } else if (nd.hydrate_risk === 'yellow') {
-                    badgeEl.textContent = 'MARGINAL — within ' + _uDT(5, _metric() ? 1 : 0) + ' of hydrate locus';
+                    badgeEl.textContent = 'MARGINAL — within ' + mTxt + ' of hydrate locus';
                 } else {
                     badgeEl.textContent = 'HYDRATE RISK — T_op below T_hyd';
                 }
             }
-            // Snap the injection slider to the recommended cc/min if
-            // user has it at zero (don't clobber user-entered values).
             if (injEl) {
-                var current = parseFloat(injEl.value);
-                if (!isFinite(current) || current <= 0) {
-                    injEl.value = nd.injection_rate_cc_min.toFixed(1);
+                var recTxt = nd.injection_rate_cc_min.toFixed(1);
+                var cur = parseFloat(injEl.value);
+                var blank = !isFinite(cur) || cur <= 0;
+                if (o.restore) {
+                    _autoFill[c] = blank || Math.abs(cur - nd.injection_rate_cc_min) <= 0.05 + 1e-6 * nd.injection_rate_cc_min;
+                }
+                if (fill && (blank || _autoFill[c])) {
+                    injEl.value = recTxt;
+                    _autoFill[c] = true;
                 }
             }
-            // Re-evaluate the WITH-inhibitor box from current slider
-            // value (which may now equal the recommendation).
+            if (warnEl) warnEl.innerHTML = _warnHTML(nd.warnings);
             _refreshSegmentLocal(c);
         }
 
@@ -2246,6 +2482,11 @@
                     +   '<td style="color:' + _riskColor(rn2.hydrate_risk) + ';font-weight:600">' + rn2.hydrate_risk.toUpperCase() + '</td>'
                     + '</tr>';
             }
+            var lossTxt = (inhibKey === 'methanol')
+                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ m³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
+                         : 'incl. 30% vapour-phase allowance')
+                : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance';
+            var allWarn = results.warnings.slice();
             var tableHTML = ''
                 + '<div style="overflow-x:auto;max-width:100%"><table class="dtable" style="font-size:11px">'
                 +   '<tr><th>Segment</th><th>T<sub>hyd</sub> (' + _tl() + ')</th><th>T<sub>op</sub> (' + _tl() + ')</th>'
@@ -2255,10 +2496,14 @@
                 + '</table></div>'
                 + '<div style="margin-top:10px;padding:8px;border-radius:6px;background:rgba(56,139,253,0.08);font-size:12px">'
                 +   '<b>Total currently set:</b> ' + _fmt(totalCcMin, 1) + ' cc/min '
-                +   '(' + INHIB[inhibKey].label + ', incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% vapour-phase allowance)'
+                +   '(' + INHIB[inhibKey].label + ', ' + lossTxt + ')'
                 + '</div>'
+                + (allWarn.length ? '<div style="margin-top:6px;font-size:11px;color:var(--yellow)">' + _warnHTML(allWarn) + '</div>' : '')
                 + '<div style="margin-top:6px;font-size:11px;opacity:0.75">'
-                +   'Recommended rates target a ' + _uDT(5, _metric() ? 1 : 0) + ' (or user-set) safety margin below the hydrate locus. '
+                +   'Recommended rates target a ' + mTxt + ' safety margin below the hydrate locus at the colder of T_op and the target. '
+                +   (inhibKey === 'deg' || inhibKey === 'teg'
+                        ? 'wt% needed: Hammerschmidt (no Nielsen–Bucklin constants for ' + inhibKey.toUpperCase() + '). '
+                        : 'wt% needed: the larger of Hammerschmidt and Nielsen–Bucklin, as on Chemical Injection. ')
                 +   'Inject upstream of the coldest point in each pipework segment. '
                 +   'For multi-stage cooling (choke + JT separator), the largest single recommendation generally '
                 +   'protects the entire downstream system.'
@@ -2275,7 +2520,12 @@
     G.WTS_hammerschmidt_invert      = WTS_hammerschmidt_invert;
     G.WTS_hydrate_injection_rate    = WTS_hydrate_injection_rate;
     G.WTS_hydrate_compute           = WTS_hydrate_compute;
+    G.WTS_hydrate_wt_from_rate      = WTS_hydrate_wt_from_rate;
     G.renderHydrateManagement       = renderHydrateManagement;
+    // Host page-restore hook (PAGE_HOOKS.hydrate.after, canonical context): one
+    // recompute from the restored inputs after a reload / project open (4.6.2).
+    G.WTS_pageRecalc = G.WTS_pageRecalc || {};
+    G.WTS_pageRecalc.hydrate = function () { if (_byId('wts_hydrate_root')) _runHydrateUI({ restore: true }); };
 
     // Unit flip / standard-conditions change: repaint the node cards and the
     // summary in the active system (canonical context → inputs read °F / psig).
@@ -2285,7 +2535,7 @@
             if (cjm) cjm.textContent = _cjMarginTxt();
             if (!_byId('wts_hydrate_summary') || !_byId('wts_hydrate_run')) return;
             var U = G.WTS_units;
-            if (U && U.runCanonical) U.runCanonical(_runHydrateUI); else _runHydrateUI();
+            if (U && U.runCanonical) U.runCanonical(function () { _runHydrateUI(); }); else _runHydrateUI();
         });
     }
 
@@ -2805,7 +3055,7 @@
         _setText('pgTitle', 'Liquid Line / RO Sizing');
         _setText('pgSub',   'Gas blowby protection from separator → atmospheric storage tank.');
 
-        body.innerHTML = ''
+        body.innerHTML = '<div id="wts_ll_root">'
         + '<div style="margin-bottom:14px">' + SCHEMATIC_SVG + '</div>'
 
         + '<div class="cols-2">'
@@ -2893,6 +3143,7 @@
         + '    </div>'
         + '    <div id="wts_ll_results" style="margin-top:12px"></div>'
         + '  </div>'
+        + '</div>'
         + '</div>';
 
         // Wire condition-GOR auto-update
@@ -2904,12 +3155,32 @@
                 el.value = (q * 1e6 / qo).toFixed(0);
             }
         }
-        var qg = _$('wts_ll_q_gas'); if (qg) qg.addEventListener('input', _refreshGOR);
-        var qo = _$('wts_ll_qoil');  if (qo) qo.addEventListener('input', _refreshGOR);
         _refreshGOR();
 
         var btn = _$('wts_ll_calc_btn');
         if (btn) btn.onclick = function () { _renderResults(); };
+
+        // 4.6.2: results follow the inputs — recalculated on every edit and
+        // (host PAGE_HOOKS.liquidline → WTS_pageRecalc.liquidline) after a reload
+        // or a project open; they used to show the 1440 psig defaults until
+        // Calculate was pressed.
+        var root = _$('wts_ll_root');
+        if (root && typeof root.addEventListener === 'function') {
+            var onEdit = function (e) {
+                var id = (e && e.target && e.target.id) || '';
+                if (id.indexOf('wts_ll_') !== 0 || id === 'wts_ll_gor') return;
+                _refreshGOR();
+                _renderResults();
+            };
+            root.addEventListener('input', onEdit);
+            root.addEventListener('change', onEdit);
+        }
+        G.WTS_pageRecalc = G.WTS_pageRecalc || {};
+        G.WTS_pageRecalc.liquidline = function () {
+            if (!_$('wts_ll_root')) return;
+            _refreshGOR();
+            _renderResults();
+        };
 
         // First render
         _renderResults();

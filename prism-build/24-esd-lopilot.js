@@ -171,8 +171,6 @@
         if (!_isNum(margin) || margin < 0)       margin = 0;
         if (!(T_F > -459.67 && T_F <= 1000))     T_F = 60;
 
-        // Gas released during the required detection window  (scf)
-        var gasReleased_scf = (Qleak_mmscfd * 1e6 / 86400) * tresp;
 
         // Isothermal ideal-gas mole balance on the section (pV = nRT):
         //   n_leak = Pb·V_std/(R·Tb)   →   ΔP = n_leak·R·T/V = V_std·Pb/V · T/Tb,
@@ -185,10 +183,20 @@
         var bc = _basis();
         var T_R = T_F + 459.67;
         var rate_psi_s = (Qleak_mmscfd * 1e6 / 86400) * bc.Pb_psia / V * (T_R / bc.Tb_R);
-        var dP_psi = rate_psi_s * tresp;
+        // 4.6.2: a leak to atmosphere cannot take the section below 0 psig. When
+        // the linear drawdown would pass it within the window, the section is
+        // empty (to atmospheric) after t_atm = P_flow/(dP/dt): ΔP, P_after and the
+        // gas released stop there (they were extrapolated to −21,217 psig).
+        var dP_lin = rate_psi_s * tresp;
+        var reachesAtm = Pflow > 0 && dP_lin > Pflow;
+        var tAtm_s = reachesAtm ? Pflow / rate_psi_s : null;
+        var dP_psi = reachesAtm ? Pflow : dP_lin;
 
         // Section pressure at the end of the required detection time  (psig)
         var Pafter_psig = Pflow - dP_psi;
+
+        // Gas released during the required detection window  (scf)
+        var gasReleased_scf = (Qleak_mmscfd * 1e6 / 86400) * (reachesAtm ? tAtm_s : tresp);
 
         // Trip criterion (v3.0). A PSL detects the leak when the section pressure
         // falls THROUGH its set point, so the set point must lie in the window
@@ -212,6 +220,22 @@
         var pass = nuisanceOk && aboveAtm && inTime && problems.length === 0;
         var lowSensitivity = dP_psi < 2.0;
 
+        // Validity of the constant-rate (linear) drawdown: a real leak through a
+        // fixed opening falls with the absolute pressure, so beyond ~30 % of the
+        // absolute flowing pressure the times here are optimistic.
+        var Pabs = Pflow + bc.Pb_psia;
+        var dPcheck = Math.max(dP_psi, Math.max(Pflow - psl, 0));
+        var linearValid = !(dPcheck > 0.3 * Pabs);
+        var warnings = [];
+        if (reachesAtm) {
+            warnings.push('The leak empties the section to atmospheric pressure in ' + _fmt(tAtm_s, 2) + ' s, inside the detection time: '
+                + 'the pressure is shown at ' + _u(0, 'pressureG', 0, 'psig') + ' from then on.');
+        }
+        if (!linearValid && problems.length === 0) {
+            warnings.push('Drawdown of ' + _u(dPcheck, 'pressure', 1, 'psi') + ' is more than 30 % of the absolute flowing pressure: the '
+                + 'constant-leak (linear) model is outside its range. A real leak slows as the pressure falls, so the times are optimistic.');
+        }
+
         var rationale;
         if (!nuisanceOk) {
             rationale = 'The PSL set point (' + _u(psl, 'pressureG', 1, 'psig') + ') is inside the ' + _u(margin, 'pressure', 1, 'psi') +
@@ -226,8 +250,11 @@
                 'a smaller false-trip margin (if the operating pressure is steady), a larger detectable leak rate, or rate-of-change detection.';
         } else {
             rationale = 'A ' + _u(Qleak_mmscfd, 'gasRate', 2, 'MMscfd', 1) + ' leak releases ' + _u(gasReleased_scf, 'gasVolumeStd', 0, 'scf', 1) +
-                ' in ' + _fmt(tresp, 1) + ' s and depressures the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section by ' + _u(dP_psi, 'pressure', 1, 'psi') +
-                ' (to ' + _u(Pafter_psig, 'pressureG', 1, 'psig') + '). A PSL at ' + _u(psl, 'pressureG', 1, 'psig') + ' trips after ' + _fmt(t_trip_s, 2) +
+                (reachesAtm
+                    ? ' and empties the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section to atmospheric pressure in ' + _fmt(tAtm_s, 2) + ' s. A PSL at '
+                    : ' in ' + _fmt(tresp, 1) + ' s and depressures the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section by ' + _u(dP_psi, 'pressure', 1, 'psi') +
+                      ' (to ' + _u(Pafter_psig, 'pressureG', 1, 'psig') + '). A PSL at ')
+                + _u(psl, 'pressureG', 1, 'psig') + ' trips after ' + _fmt(t_trip_s, 2) +
                 ' s, within the required ' + _fmt(tresp, 1) + ' s, and sits ' + _u(Pflow - psl, 'pressure', 1, 'psi') + ' below the flowing pressure.';
         }
 
@@ -246,6 +273,10 @@
             reachable: pass,
             pass: pass,
             lowSensitivity: lowSensitivity,
+            reachesAtmosphere: reachesAtm,
+            timeToAtmosphere_s: tAtm_s,
+            linearValid: linearValid,
+            warnings: warnings,
             rationale: rationale,
             basis: bc,
             error: problems.length ? problems.join(' ') : null
@@ -383,7 +414,7 @@
 
         var d = DEFAULTS.upstreamHeaterChoke;
 
-        body.innerHTML = '' +
+        body.innerHTML = '<div id="wts_esdlo_root">' +
             '<div class="cols-2">' +
 
               // ── LEFT — input form ──
@@ -467,6 +498,7 @@
                 '</div>' +
               '</div>' +
 
+            '</div>' +
             '</div>';
 
         // Wire interactivity
@@ -507,17 +539,34 @@
             if (tt) tt.value = 60;
             if (ps) ps.value = '';
             _applyLocationDefaults();
-            // Hide result card on reset
-            var rc = document.getElementById('wts_esdlo_resultcard');
-            if (rc) rc.style.display = 'none';
-            var st = document.getElementById('wts_esdlo_status');
-            if (st) st.innerHTML =
-                '<div style="color:#8b949e;font-size:12px;">' +
-                'Press <b>Calculate</b> to size the PSL setpoint for the selected location.</div>';
+            _runCalc();
         });
 
         var calcBtn = document.getElementById('wts_esdlo_calc_btn');
         if (calcBtn) calcBtn.addEventListener('click', _runCalc);
+
+        // 4.6.2: results follow the inputs — recalculated on every edit and (host
+        // PAGE_HOOKS.esdlo → WTS_pageRecalc.esdlo) after a reload or a project
+        // open; they used to stay hidden there until Calculate was pressed. A
+        // first open with nothing saved still waits for Calculate.
+        var root = document.getElementById('wts_esdlo_root');
+        if (root && typeof root.addEventListener === 'function') {
+            var onEdit = function (e) {
+                var id = (e && e.target && e.target.id) || '';
+                if (id.indexOf('wts_esdlo_') === 0) _runCalc();
+            };
+            root.addEventListener('input', onEdit);
+            root.addEventListener('change', onEdit);
+        }
+    };
+    G.WTS_pageRecalc = G.WTS_pageRecalc || {};
+    G.WTS_pageRecalc.esdlo = function () {
+        if (!_hasDoc || !document.getElementById('wts_esdlo_root')) return;
+        // The silent restore does not fire the location change: redraw the
+        // schematic for the restored location (without re-applying its defaults).
+        var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic');
+        if (sel && sch) sch.innerHTML = _schematicSVG(sel.value);
+        _runCalc();
     };
 
     // ───────────────────────────────────────────────────────────────
@@ -636,7 +685,10 @@
             '</div>' +
             '<div style="font-size:12px;color:#c9d1d9;line-height:1.55;">' +
               _esc(r.rationale) +
-            '</div>';
+            '</div>' +
+            (r.warnings || []).map(function (w) {
+                return '<div style="margin-top:8px;font-size:12px;color:#d29922;line-height:1.5">' + _esc('⚠ ' + w) + '</div>';
+            }).join('');
 
         var st = document.getElementById('wts_esdlo_status');
         if (st) st.innerHTML = statusHTML;

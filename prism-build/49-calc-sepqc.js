@@ -11,6 +11,11 @@
 //         q_corr = q_field · √(SG_field / SG_lab) · (Fpv,lab / Fpv,field),
 //         Fpv = 1/√Z at the meter (separator) conditions  — AGA-3 /
 //         API MPMS 14.3 flow equation, q ∝ Fgr·Fpv with Fgr = 1/√G;
+//       4.6.2 (audit metering-12): that form holds for a DIFFERENTIAL meter only. A linear
+//       volumetric meter (turbine, ultrasonic) measures actual volume, so the standard volume
+//       ∝ 1/Z and q_corr = q_field·Z_field/Z_lab (no gravity term); a mass meter (Coriolis)
+//       divides mass by the standard density ∝ SG, so q_corr = q_field·SG_field/SG_lab (no Z);
+//       input meter 'dp' (default) | 'linear' | 'mass';
 //     • the recombination GOR for the laboratory (scf of separator gas per
 //       barrel of separator liquid at separator conditions);
 //     • sample validity checks per bottle: opening pressure vs separator
@@ -115,6 +120,7 @@
         var co2 = _blank(i.co2) ? 0 : Number(i.co2), h2s = _blank(i.h2s) ? 0 : Number(i.h2s), n2 = _blank(i.n2) ? 0 : Number(i.n2);
         var zF = n(i.zField), zL = n(i.zLab), qg = n(i.qGas), qo = n(i.qOil);
         var basis = i.oilBasis === 'st' ? 'st' : 'sep';
+        var meter = i.meter === 'linear' || i.meter === 'mass' ? i.meter : 'dp';
         var shrM = i.shrMethod === 'user' ? 'user' : 'standing', shrU = n(i.shrUser);
         var tolOpen = _blank(i.tolOpen) ? 5 : Number(i.tolOpen), tolSat = _blank(i.tolSat) ? 5 : Number(i.tolSat), tolDup = _blank(i.tolDup) ? 2 : Number(i.tolDup);
         var bottlesIn = Array.isArray(i.bottles) ? i.bottles : [];
@@ -170,8 +176,10 @@
         var S = shrM === 'user' ? shrU : st.S, Bsep = 1 / S;
 
         // Gas-rate correction (AGA-3: q ∝ Fgr·Fpv; Fgr = 1/√G, Fpv = 1/√Z).
-        var fgrRatio = Math.sqrt(sgF / sgL);
-        var fpvF = 1 / Math.sqrt(zF), fpvL = 1 / Math.sqrt(zL), fpvRatio = fpvL / fpvF;
+        // Linear meter: Z ratio only; mass meter: gravity ratio only (header).
+        var fgrRatio = meter === 'dp' ? Math.sqrt(sgF / sgL) : meter === 'mass' ? sgF / sgL : 1;
+        var fpvF = 1 / Math.sqrt(zF), fpvL = 1 / Math.sqrt(zL);
+        var fpvRatio = meter === 'dp' ? fpvL / fpvF : meter === 'linear' ? zF / zL : 1;
         var corr = fgrRatio * fpvRatio, qgc = qg * corr;
 
         // Oil rates on both bases.
@@ -240,7 +248,7 @@
         var fails = checks.filter(function (c) { return c.level === 'bad'; }).length;
         var warns = checks.filter(function (c) { return c.level === 'warn'; }).length;
         return {
-            ok: true, psep: psep, psepA: psepA, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
+            ok: true, meter: meter, psep: psep, psepA: psepA, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
             co2: co2, h2s: h2s, n2: n2, zField: zF, zLab: zL, zFieldSrc: zFsrc, zLabSrc: zLsrc,
             fpvField: fpvF, fpvLab: fpvL, fgrRatio: fgrRatio, fpvRatio: fpvRatio, corr: corr, gasCorrPct: gasCorrPct,
             qGas: qg, qGasCorr: qgc, qOil: qo, oilBasis: basis, qOilSep: qoSep, qOilST: qoST,
@@ -316,8 +324,8 @@
             _row('Laboratory gas gravity', _fmt(r.sgLab, 4) + (r.sgLabSrc === 'bottles' ? ' (mean of gas bottles)' : '')) +
             _row('Z, field gravity', _fmt(r.zField, 4) + ' (' + (r.zFieldSrc === 'input' ? 'typed' : r.zFieldSrc) + ')') +
             _row('Z, laboratory gas', _fmt(r.zLab, 4) + ' (' + (r.zLabSrc === 'input' ? 'typed' : r.zLabSrc) + ')') +
-            _row('Gravity factor ratio √(SG field / SG lab)', _fmt(r.fgrRatio, 5)) +
-            _row('Supercompressibility ratio Fpv,lab / Fpv,field', _fmt(r.fpvRatio, 5)) +
+            _row(r.meter === 'dp' ? 'Gravity factor ratio √(SG field / SG lab)' : r.meter === 'mass' ? 'Gravity ratio SG field / SG lab' : 'Gravity factor (linear meter: none)', _fmt(r.fgrRatio, 5)) +
+            _row(r.meter === 'dp' ? 'Supercompressibility ratio Fpv,lab / Fpv,field' : r.meter === 'linear' ? 'Z ratio Z field / Z lab' : 'Z factor (mass meter: none)', _fmt(r.fpvRatio, 5)) +
             _row('Combined correction', _fmt(r.corr, 5) + ' (' + (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %)') +
             _row('Field gas rate', Q(r.qGas)) +
             _row('Corrected gas rate', Q(r.qGasCorr)) +
@@ -363,8 +371,9 @@
             (r.fails ? _bad(r.fails + ' check(s) failed: resample or reject the flagged bottles before recombination.') :
                 r.warns ? _warn('No check failed; review the ' + r.warns + ' warning(s).') : _ok('All sample checks passed.')) +
             '</div>';
-        h += '<div><b>Notes</b> API RP 44 practice. Gas rate: AGA-3 / API MPMS 14.3 flow is proportional to Fgr·Fpv, so ' +
-            'q_corr = q_field·√(SG_field/SG_lab)·(Fpv,lab/Fpv,field) with Fpv = 1/√Z at separator conditions; the field Z uses ' +
+        h += '<div><b>Notes</b> API RP 44 practice. Gas rate, differential meter: AGA-3 / API MPMS 14.3 flow is proportional to Fgr·Fpv, so ' +
+            'q_corr = q_field·√(SG_field/SG_lab)·(Fpv,lab/Fpv,field) with Fpv = 1/√Z at separator conditions. Linear meter (actual volume ' +
+            'converted to standard with Z): q_corr = q_field·Z_field/Z_lab. Mass meter: q_corr = q_field·SG_field/SG_lab. The field Z uses ' +
             'the field gravity with no impurities, the laboratory Z the laboratory gravity and composition. The correction ' +
             'does not depend on the base conditions. Shrinkage S = 1/Bo of the separator oil (Standing 1947) unless typed ' +
             '(use the laboratory separator test when available). GOR per STB = GOR per separator bbl / S. The total GOR ' +
@@ -383,7 +392,7 @@
         return {
             psep: _num('sq_psep'), tsep: _num('sq_tsep'), api: _num('sq_api'), sgField: _num('sq_sgf'), sgLab: _num('sq_sgl'),
             co2: _num('sq_co2'), h2s: _num('sq_h2s'), n2: _num('sq_n2'), zField: _num('sq_zf'), zLab: _num('sq_zl'),
-            qGas: _num('sq_qg'), qOil: _num('sq_qo'), oilBasis: _str('sq_basis'), shrMethod: _str('sq_shrm'), shrUser: _num('sq_shr'),
+            qGas: _num('sq_qg'), qOil: _num('sq_qo'), oilBasis: _str('sq_basis'), meter: _str('sq_mtype'), shrMethod: _str('sq_shrm'), shrUser: _num('sq_shr'),
             tolOpen: _num('sq_tolo'), tolSat: _num('sq_tols'), tolDup: _num('sq_told'), bottles: bottles
         };
     }
@@ -430,6 +439,8 @@
             _selHtml('sq_basis', [['sep', 'Separator conditions (metered)'], ['st', 'Stock tank']], 'sep') + '</div>' +
             '</div></div>';
         h += '<div class="card"><div class="card-title">Gas Gravity and Z</div><div class="fg">' +
+            '<div class="fg-item"><label for="sq_mtype">Gas meter type</label>' +
+            _selHtml('sq_mtype', [['dp', 'Differential (orifice, cone)'], ['linear', 'Linear (turbine, ultrasonic)'], ['mass', 'Mass (Coriolis)']], 'dp') + '</div>' +
             _fg('sq_sgf', 'Field gas gravity used by the meter (air = 1)', '0.70') +
             _fg('sq_sgl', 'Laboratory gas gravity (blank = mean of gas bottles)', '', ' placeholder="blank = bottles"') +
             _fg('sq_co2', 'Laboratory CO2 (mol %)', '2') +

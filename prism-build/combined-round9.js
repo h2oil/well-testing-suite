@@ -3388,7 +3388,8 @@
         var Pf1 = probe.Pf1, hwCap = 0.5 * N3 * Pf1;   // x1 = 0.5: far beyond the Y1 validity (0.2)
 
         function run(d, hw) { return aga(Object.assign({}, base, { d: d, hw: hw })); }
-        function qAt(d, hw) { return run(d, hw).Qmscfd; }
+        // 4.6.2: the engine refuses x1 ≥ 1 (a high limit above the line pressure) — no rate there, not a fake one.
+        function qAt(d, hw) { var r = run(d, hw); return r.ok ? r.Qmscfd : NaN; }
         // Differential that passes q through bore d (bisection on hw; q rises with hw below x1 ≈ 0.57).
         function hwFor(d, qq) {
             if (qAt(d, hwCap) < qq) return Infinity;
@@ -7871,7 +7872,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.1', reviewedSrc: '94a758ab', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.1', reviewedSrc: '5ae6babe', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -8083,22 +8084,22 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "analogsig": "view-d 1280 800 5bfe019b,view-p 780 1688 8debff8c",
     "arc": "view-d 1280 800 f7b4fd42,view-p 780 1688 270ee7a2",
     "bottomsup": "view-d 1280 800 d1ee07ae,view-p 780 1688 01b89ad8",
-    "buildup": "res-d 982 345 be8b6dfd,view-d 1280 800 0a1f03ae,view-p 780 1688 6e37d4d5,well-d 491 635 29e23bee",
+    "buildup": "res-d 982 345 be8b6dfd,view-d 1280 800 e5863e75,view-p 780 1688 6e37d4d5,well-d 491 635 29e23bee",
     "cablesz": "view-d 1280 800 baad4860,view-p 780 1688 669aa8cf",
     "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 a6e4e46b",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 bdfaadbf",
     "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 cd5cd19d",
-    "choke": "res-d 982 376 d323b373,view-d 1280 800 49632a14,view-p 780 1688 36b2ed60",
+    "choke": "res-d 982 302 1b45c125,view-d 1280 800 44f3b102,view-p 780 1688 8cb8c2ab",
     "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 c4bb9a98",
     "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 38072e74",
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 ceea785f",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 1573f8a3",
     "complfluids": "res-d 449 203 71aef0b7,view-d 1280 800 dd954a63,view-p 780 1688 66fbd630",
-    "course": "ex1-view-d 1280 800 bd7f2d5a,ex1-view-p 780 1688 a5daa59e,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 04183165,ex11-ck2d-d 980 481 f85a4898,ex2-ck101-d 296 313 ecc60528,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 f52d00b0,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 6531ccd6,ex9-ds101-d 296 349 c0f844c7",
+    "course": "ex1-view-d 1280 800 7aa6b66a,ex1-view-p 780 1688 229aec4d,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 735f50fe,ex11-ck2d-d 980 481 6f46341d,ex2-ck101-d 296 313 3afa5059,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 f52d00b0,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 4124da3d,ex9-ds101-d 296 349 c0f844c7",
     "dispersion": "res-d 491 488 4caee3b6,view-d 1280 800 329c3138,view-p 780 1688 fa30328b,weather-d 491 287 4664d775",
     "elec": "view-d 1280 800 e93f2161,view-p 780 1688 e2718cf7",
-    "esdhi": "res-d 449 260 e988e9f5,view-d 1280 800 8caea0ea,view-p 780 1688 623de604",
-    "esdlo": "res-d 449 157 86435490,view-d 1280 800 f0122c30,view-p 780 1688 dd5a62ec",
+    "esdhi": "res-d 449 292 3142e786,view-d 1280 800 93c00a02,view-p 780 1688 3bde589b",
+    "esdlo": "res-d 449 157 86435490,view-d 1280 800 f1ca038c,view-p 780 1688 df0b16ae",
     "flamearr": "res-d 449 455 2e387218,view-d 1280 800 e5b6f7b4,view-p 780 1688 2582e14e",
     "flare": "res-d 982 621 658333b8,view-d 1280 800 e02521a8,view-p 780 1688 ec9591b4",
     "flareghg": "res-d 491 348 4e7efb51,view-d 1280 800 d0fa0ba8,view-p 780 1688 230ff59a",
@@ -8114,9 +8115,9 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "help": "view-d 1280 800 7847caa4,view-p 780 1688 4fe4cd44",
     "historian": "export-d 982 331 b86996b1,view-d 1280 800 6442b9ee,view-p 780 1688 38ed2737",
     "home": "view-d 1280 800 360e9101,view-p 780 1688 3e8e1358",
-    "hydrate": "sum-d 945 178 76d57306,view-d 1280 800 e118477f,view-p 780 1688 5c93006e",
+    "hydrate": "sum-d 945 178 4e534143,view-d 1280 800 999e3662,view-p 780 1688 144bafc9",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 2bd22587",
-    "liquidline": "res-d 454 229 7f858d73,view-d 1280 800 883a1884,view-p 780 1688 f0f9f951",
+    "liquidline": "res-d 454 229 7f858d73,view-d 1280 800 ba0c0b31,view-p 780 1688 80c5bf94",
     "mcfshr": "view-d 1280 800 e90bec41,view-p 780 1688 b5ae245d",
     "modbus": "devs-d 945 82 749f6aa5,sum-d 982 255 83e4c1e6,view-d 1280 800 bba2f1fc,view-p 780 1688 66e4776e",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 4f70cdef",
@@ -8129,18 +8130,18 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 bbb6c233,view-p 780 1688 6955910f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 011c149a",
     "pumpsz": "view-d 1280 800 cf2117d4,view-p 780 1688 ed22e300",
-    "releasenotes": "view-d 1280 800 e5e27a7e,view-p 780 1688 de74cab4",
+    "releasenotes": "view-d 1280 800 e0789202,view-p 780 1688 bec72d83",
     "scale": "card-d 431 267 52db40a0,card-p 756 510 73b70afe,view-d 1280 800 dec8fef7,view-p 780 1688 2b542a04",
-    "scenarios": "fs-1-cushion-d 980 481 3955688a,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
+    "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 f2bbb50e",
     "sephand": "res-d 491 217 e112f798,view-d 1280 800 e238ce1a,view-p 780 1688 5cc8127e",
-    "sepqc": "res-d 491 239 58385532,view-d 1280 800 9f200512,view-p 780 1688 67438f8a",
-    "seprate": "view-d 1280 800 eeea4137,view-p 780 1688 ac37ed8a",
+    "sepqc": "res-d 491 239 58385532,view-d 1280 800 d820f509,view-p 780 1688 88fa2d9c",
+    "seprate": "view-d 1280 800 0ef1d89e,view-p 780 1688 d6524cfd",
     "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 351b540a",
     "start": "first-d 491 395 eaced952,header-d 982 92 f3a218cf,screen-d 1280 800 be0d1689",
     "tank": "view-d 1280 800 700a3803,view-p 780 1688 5f9d6598",
-    "turbmeter": "res-d 449 298 169bbd66,view-d 1280 800 537337b8,view-p 780 1688 e5a2640d",
-    "units": "view-d 1280 800 62bc1859,view-p 780 1688 04f86a65",
+    "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 cf5b3e96,view-p 780 1688 0b01ce79",
+    "units": "view-d 1280 800 aec84353,view-p 780 1688 ed7f5b97",
     "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 0dc0785d",
     "vessel": "view-d 1280 800 4d6a7d0f,view-p 780 1688 6968077f",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
@@ -8148,11 +8149,11 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 452c6a6d,view-p 780 1688 d4c9432b",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
     "wells": "view-d 1280 800 5e088aea,view-p 780 1688 91822f80",
-    "wts": "card-d 296 349 f5aa0e91,card-p 752 858 21d0aa37,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 e0db8af3,view-p 780 1688 e25b67c8"
+    "wts": "card-d 296 349 77cb282c,card-p 752 858 bc625e2e,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 ad65fad3"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8247516;   // total size of the image files (the offline download label)
+  M.bytes = 8264720;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -8184,7 +8185,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-metering ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help content: Metering & Chokes (docs/HELP-GUIDE-PLAN.md §4, WP-C2). Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
+// Help content: Metering & Chokes (help plan §4). Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
 // (x: exact, the line is only the mark, a table cell), call-out 'sel~n'.
 (function () {
 'use strict';
@@ -8193,7 +8194,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'metering', routes: ['aga3', 'orifice', 'choke', 'chokeflow', 'chokecnv', 'chokeperf', 'mcfshr', 'turbmeter', 'proving', 'sepqc'], build: function () {
 var K = { p: 'pressureG', P: 'pressure', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', q: 'gasRateSmall', Q: 'liquidRate',
-v: 'volume', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
+v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
 function sp(s) { return s.split('~'); }
 function I(s) { var a = sp(s), c = K[a[2]], o = { label: a[0], id: a[1] }; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; }
 function O(s) { var a = sp(s); return { label: a[0], text: a[1] }; }
@@ -8217,7 +8218,7 @@ var DEF = 'The default inputs', RES = 'Results for the default inputs';
 var BTN = '#pgBody .btn-primary', CALC = { click: BTN };
 function W(r) { return [CALC, { waitFor: '#' + r + ' .rbox' }]; }
 return { guides: {
-aga3: Gd('aga3', 'e1042f88', {
+aga3: Gd('aga3', '5735b4ad', {
 notDocumented: [B('a_ps_go', 6)],
 purpose: 'Gas rate through an orifice meter from the differential, static pressure and temperature (AGA Report No. 3).',
 what: ['Cd, Y1 and Z, then the rate at your base conditions. To choose a plate, use [[orifice]].'],
@@ -8241,14 +8242,14 @@ related: ['orifice', 'gaspvt', 'sepqc'],
 shots: [Sv('AGA-3 page, default inputs', ['#a_pD~1', '#a_dP~2']),
 Sr('Flow Results and Intermediate Values', ['#a_res .rbox:nth-child(1)~3'], { target: '#a_res', setup: W('a_res') })]
 }),
-orifice: Gd('orifice', '778aed14', {
+orifice: Gd('orifice', '3e80952f', {
 notDocumented: [B('op_calc', 5)],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
-what: ['The page runs the [[aga3]] calculation backwards. It finds the exact bore for your design differential, then the nearest 0.125" plate that stays inside your low and high limits.'],
-when: ['Before a test: choose the plate for the expected gas rate.', 'During a test: the differential nears the top or bottom of the range.'],
+what: ['It runs [[aga3]] backwards: the exact bore for your design differential, then the nearest 0.125" plate inside your low and high limits.'],
+when: ['Before a test: choose the plate for the expected gas rate.', 'During a test: the differential nears either end of the range.'],
 steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the meter run, line and gas data.',
 'Enter the **Transmitter range, 0 to** of your DP cell.', 'Set the window: **Low limit**, **High limit** and **Design differential**.',
-'Select **Select Plate**. The page also updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
+'Select **Select Plate**. The page updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
 { t: 'Plan plate changes with the **Plate-Change Points** table ③.', shot: 'tbl' }],
 inputs: ['Target gas rate~op_q~q~5000~At the base conditions.', 'Meter run internal diameter~op_D~L~4.026~Measured bore; at least {{2|lengthSmall}}.',
 'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
@@ -8275,7 +8276,7 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', '1fb5df3c', {
+choke: Gd('choke', '986fbef0', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: the API 14B equation on both beans. Multiphase: Gilbert through the equivalent bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
@@ -8294,11 +8295,11 @@ pitfalls: ['Pressures are gauge. The multiphase rate assumes critical flow.'],
 refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', note: 'bean correlation' }],
 related: ['chokeperf', 'chokeflow', 'chokecnv'],
 shots: [Sv('Dual Choke page, default inputs', ['#c_P1~1', '#c_P3~2']),
-Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-child(2)~3'], { target: '#c_res', setup: W('c_res') })]
+Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-child(2)~3'], { target: '#c_res > .cols-2', setup: W('c_res') })]
 }),
 chokeflow: Gd('chokeflow', 'a47f381f', {
 purpose: 'Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.',
-what: ['Gas: coefficient × absolute [[glossary#fwhp|WHP]] ÷ √(gravity × absolute temperature), for critical flow of dry gas.'],
+what: ['Gas: coefficient × [[glossary#fwhp|WHP]] ÷ √(gravity × temperature), all absolute; critical flow of dry gas.'],
 when: ['A first rate estimate.', 'Cross-checking a meter.'],
 steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, **Wellhead Pressure**, **Wellhead Temp** and **Gas Gravity**.',
 'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.',
@@ -8316,7 +8317,7 @@ shots: [Sv('Choke Flow Rates page', ['#cf_cs~1', '#pgBody button[onclick^="calcC
 chokecnv: Gd('chokecnv', '5fd92255', {
 units: 'none',
 purpose: 'Converts a choke size between 64ths of an inch, decimal inches and millimetres.',
-what: ['Type in one box; the others fill in. Not affected by the Metric setting.'],
+what: ['Type in one box; the others fill in. Metric has no effect.'],
 when: ['A [[glossary#bean|bean]] stamped in mm.', 'A page asks for 64ths.'],
 steps: [H('Choke Conversions'), 'Type the size in **Size**, **Decimal Inches** or **Millimeters** ①.',
 'Read the other boxes. Clearing one clears all three.', 'The **Common Sizes** table lists the usual beans ②.'],
@@ -8363,8 +8364,8 @@ what: ['MCF = tank volume moved ÷ metered volume. Levels are tank volumes.'],
 when: ['Oil meter against the tank.', 'Shrinkage in the tank.'],
 steps: [M('MCF & Shrinkage %'), 'At the start, enter **Turbine Meter Initial** ① and **Surge Tank Initial Level**.',
 'At the end, enter **Turbine Meter Final** and **Surge Tank Final Level**.', 'When the tank settles, enter **Surge Tank Stabilized Level** ②.', 'Select **Calculate** ③.'],
-inputs: ['Turbine Meter Initial~ms_ti~v~1000', 'Turbine Meter Final~ms_tf~v~1010', 'Surge Tank Initial Level~ms_si~v~50', 'Surge Tank Final Level~ms_sf~v~60',
-'Surge Tank Stabilized Level~ms_ss~v~58.5~Between initial and final.'],
+inputs: ['Turbine Meter Initial~ms_ti~r~1000', 'Turbine Meter Final~ms_tf~r~1010', 'Surge Tank Initial Level~ms_si~r~50', 'Surge Tank Final Level~ms_sf~r~60',
+'Surge Tank Stabilized Level~ms_ss~r~58.5~Between initial and final.'],
 outputs: ['MCF~Tank volume ÷ metered volume.', 'Shrinkage %~Lost as the tank settles.'],
 example: { title: 'The meter reads low', setup: ['Meter {{1000|volume}} to {{1009.5|volume}}; tank {{50|volume}} to {{60|volume}}, settles at {{58.5|volume}}.'],
 result: ['MCF 1.052632; shrinkage 15 %.'], check: { kind: 'page', calc: 'calcMCFShr', set: { ms_tf: '1009.5' }, expectText: ['MCF1.052632', 'Shrinkage %15 %'] } },
@@ -8373,24 +8374,24 @@ noRefs: 'The definitions on the page. For a formal meter factor, use [[proving]]
 related: ['proving', 'turbmeter'],
 shots: [Sv('MCF and Shrinkage page', ['#ms_ti~1', '#ms_ss~2', BTN + '~3'])]
 }),
-turbmeter: Gd('turbmeter', 'efaf81c9', {
-purpose: 'Sizes a liquid turbine meter and checks viscosity, Reynolds number and cavitation margin.',
+turbmeter: Gd('turbmeter', '5c5b6037', {
+purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
 when: ['Choosing a liquid meter.', 'Low rates read badly.'],
 steps: [M('Turbine Meter'), 'Choose the **Liquid Type** ①; enter gravity, temperature and viscosity.',
-'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the cavitation margin ③.', shot: 'res' }],
-inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_t~~40~In °C here.', 'Viscosity~tm_mu~u~5~Above {{30|viscosity}}: not suitable.',
-'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~P~~Blank: a default per liquid.'],
-outputs: ['Re @ Qmin~LOW below 10,000.', 'Cavitation Margin~LOW below {{3|pressure}}.'],
+'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the back pressure ③.', shot: 'res' }],
+inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_tf~t~104', 'Viscosity~tm_mu~u~5~Above {{30|viscosity}}: not suitable.',
+'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~P~~Blank: a default per liquid.', 'Meter Pressure Drop at Qmax~tm_dp~P~~Blank: {{5|pressure}}.'],
+outputs: ['Re @ Qmin~LOW below 10,000.', 'Back Pressure Margin~LOW below the MPMS 5.3 minimum.'],
 example: { title: DEF, setup: ['Crude, {{500|liquidRate}} to {{8000|liquidRate}} at {{500|pressureG}}.'], result: ['3-inch meter; Re 2,511 LOW; margin {{514.4|pressure|1}} OK.'],
 check: { kind: 'page', calc: 'calcTurbMeter', set: {}, expectText: ['Selected Meter: 3"', 'Re @ Qmin2,511 LOW', 'Cavitation Margin514.4 psi OK'] } },
-pitfalls: ['Separator crude is at its bubble point: enter the separator pressure (absolute) as vapour pressure.'],
+pitfalls: ['Separator crude is at its bubble point: its vapour pressure = separator pressure, abs.'],
 refs: [{ std: 'API MPMS Ch. 5.3', note: 'turbine meters' }],
 related: ['proving', 'mcfshr'],
 shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
 Sr('Selected meter box', ['#tm_res .rbox .rrow:nth-child(5)~3'], { target: '#tm_res .rbox', setup: W('tm_res').concat({ scroll: '#tm_res' }) })]
 }),
-proving: Gd('proving', 'fb01f394', {
+proving: Gd('proving', '555e665b', {
 notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, B('pv_calc', 6)],
 purpose: 'Meter factor from prover runs, repeatability, CTL and CPL, and the net standard volume ticket.',
 what: ['Average data method, MPMS 4.8 repeatability, the ticket, and the [[oilgas]] chain factor by factor.'],
@@ -8399,9 +8400,9 @@ steps: [M('Meter Proving & NSV'), 'In **Liquid and Prover**, set the **Commodity
 'In **Prover Runs**, enter one row per run.', 'In **Measurement Ticket**, enter the readings, temperature, pressure and S&W.',
 'For the audit, enter the Oil & Gas Rate inputs or select **Copy from Oil & Gas Rate**.', { t: 'Read the ✓ ✗ lines in each box ③.', shot: 'res' }],
 inputs: ['Commodity group~pv_grp~~Crude oil (Table 6A)', 'Observed gravity~pv_api~a~32.5', 'Hydrometer temperature~pv_th~t~75', 'Equilibrium vapour pressure~pv_pe~p~0',
-'Prover base volume~pv_bpv~v~50', 'Prover steel~pv_steel~~Carbon steel', 'Prover inside diameter~pv_pid~L~15.25', 'Prover wall thickness~pv_wall~L~0.375',
+'Prover base volume~pv_bpv~r~50', 'Prover steel~pv_steel~~Carbon steel', 'Prover inside diameter~pv_pid~L~15.25', 'Prover wall thickness~pv_wall~L~0.375',
 'Previous meter factor~pv_prev~~1.0005~Blank: no change check.', 'Meter-factor change limit~pv_mft~%~0.25', 'Round per API MPMS 12.2~pv_round~~On',
-'Opening meter reading~pv_to~v~125000', 'Closing meter reading~pv_tc~v~131250.4', 'Average meter temperature~pv_ttm~t~78', 'Average meter pressure~pv_tpm~p~100',
+'Opening meter reading~pv_to~r~125000', 'Closing meter reading~pv_tc~r~131250.4', 'Average meter temperature~pv_ttm~t~78', 'Average meter pressure~pv_tpm~p~100',
 'S&W~pv_tsw~%~0.35', 'Meter factor~pv_tmf~~~Blank: proven.', 'Copy from Oil & Gas Rate~pv_copy~~~Fills the audit inputs.'],
 outputs: ['Meter Proving~Meter factor, repeatability.', 'Net Standard Volume~IV to NSV.'],
 verdicts: ['✓~is within the~Repeatability inside the MPMS 4.8 limit.', '✗~exceeds the~Do more runs or find the cause.', '✓~Meter factor changed~Within the change limit.',
@@ -8418,16 +8419,16 @@ related: ['oilgas', 'mcfshr'],
 shots: [Sv('Meter Proving page', ['#pv_grp~1', '#pv_api~2']),
 Sr('Net Standard Volume ticket', ['#pv_res .rbox:nth-child(3) > div:last-child~3'], { target: '#pv_res .rbox:nth-child(3)' })]
 }),
-sepqc: Gd('sepqc', '1b3a3c07', {
+sepqc: Gd('sepqc', '701f4863', {
 notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, B('sq_calc', 6)],
 purpose: 'Corrects the gas rate and [[glossary#gor|GOR]] for the laboratory and checks the sample bottles (API RP 44).',
 what: ['Laboratory gravity and Z, shrinkage, GOR on both bases, then each bottle and the duplicates.'],
 when: ['Before samples go to the laboratory.', 'Laboratory gravity differs from the meter.'],
 steps: [M('Sampling & GOR QC'), 'In **Separator and Rates**, enter the **Separator pressure** ①, conditions, rates and **Oil rate basis**.',
-'In **Gas Gravity and Z**, enter the meter and laboratory gravities.', 'Choose the **Shrinkage source** and tolerances.', 'In **Sample Bottles**, enter one row per bottle.',
+'In **Gas Gravity and Z**, set the meter type and gravities.', 'Choose the **Shrinkage source** and tolerances.', 'In **Sample Bottles**, enter one row per bottle.',
 { t: 'Read the recombination GOR ②, then the bottle checks.', shot: 'res' }],
 inputs: ['Separator pressure~sq_psep~p~500', 'Separator temperature~sq_tsep~t~100', 'Stock-tank oil gravity~sq_api~a~40', 'Field gas rate~sq_qg~q~5000',
-'Oil rate~sq_qo~Q~2000', 'Oil rate basis~sq_basis~~Separator conditions (metered)', 'Field gas gravity used by the meter~sq_sgf~s~0.70',
+'Oil rate~sq_qo~Q~2000', 'Oil rate basis~sq_basis~~Separator conditions (metered)', 'Gas meter type~sq_mtype', 'Field gas gravity used by the meter~sq_sgf~s~0.70',
 'Laboratory gas gravity~sq_sgl~s~~Blank: mean of gas bottles.', 'Laboratory CO2~sq_co2~%~2', 'Laboratory H2S~sq_h2s~%~0', 'Laboratory N2~sq_n2~%~0.5',
 'Field Z-factor~sq_zf~~~Blank: calculated.', 'Laboratory Z-factor~sq_zl', 'Shrinkage source~sq_shrm~~Standing Bo at separator conditions',
 'Shrinkage factor, typed~sq_shr~~0.90', 'Opening-pressure tolerance~sq_tolo~%~5', 'Saturation-pressure tolerance~sq_tols~%~5', 'Duplicate-agreement tolerance~sq_told~%~2'],
@@ -8601,19 +8602,19 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', '31e7e713', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', 'a9af7a52', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
-what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z is taken as 0.9.'],
+what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
 steps: [H('Separator Rating'), 'Enter **Separator Details** ① and **Fluid Data**.', 'Set the **Foaming Tendency**: it sets K and the target.', CALC + 'PASS or FAIL, then any red row.'],
 inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'),
 I('Operating Pressure', 'sr_p', '{{500|pressureG}}'), I('Temperature', 'sr_t', '{{100|temperature}}'), I('Oil Rate', 'sr_qo', '{{3000|liquidRate}}'),
-I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
+I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('Z-factor', 'sr_z'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
 outputs: [O('Actual Gas Velocity', 'EXCEEDS LIMIT: larger ID or less gas.'), O('Retention Time', 'Short: a longer vessel or less liquid.')],
 example: { title: 'Defaults, then a longer vessel', setup: ['{{36|lengthSmall}} × {{10|length}}, {{500|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then {{15|length}}.'],
 result: ['Gas OK, but retention short of 3 minutes: FAIL.', 'At {{15|length}}: 3.11 minutes, PASS.'],
 check: P('calcSepRate', { sr_len: '15' }, { expectText: ['Separator Rating — PASS', '3.11 min'] }) },
-tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For Z from the gas gravity and the outlets, use [[sephand]].'],
+tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For the outlets, use [[sephand]].'],
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
@@ -8770,7 +8771,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: '1c073211', units: 'field',
+  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: 'ae0d834e', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -8850,7 +8851,7 @@ var prism = {
 };
 
 var oilgas = {
-  route: 'oilgas', reviewed: V, reviewedSrc: '0314454b', units: 'dual',
+  route: 'oilgas', reviewed: V, reviewedSrc: 'b66e4988', units: 'dual',
   keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage'],
   purpose: 'Corrected oil rate from two meter readings, orifice gas rate, [[glossary#gor|GOR]] and CGR.',
   what: ['Oil: meter difference × meter factor × shrinkage × (1 − [[glossary#bsw|BS&W]]) × VCF. Gas: the [[aga3]] engine, flange taps.'],
@@ -9012,7 +9013,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.6', reviewedSrc: 'efe4ffb2', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '382ff486', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -9049,7 +9050,7 @@ var welldyn = {
     geo: { points: [[0, 60], [8000, 200]] }, heat: { tht_F: 120 } }, surface: { choke: { present: true, bean64: 32 }, psep_psig: 100, flowline: [{ len: 2000, id: 3, dz: 0 }] } },
     expect: { ok: true, n: 60, 'R0.op.q': 914.0, 'R0.pwf': 2543.0, 'state.surface.qL': 914.0, 'state.surface.regime': 'critical' } } },
   parts: [{ id: 'loading', title: 'Gas-well loading and unloading', what: ['Critical velocity per cell, Turner or Coleman by the nodal rule (provisional), with the Belfroid inclination correction as an option. States: stable, unloading, marginal, loading up, dead. With liquid fallback on, the liquid below the critical velocity falls back and builds up; a bean-up or foamer unloads it. See [[task#wdload|the task]].'] },
-  { id: 'shutin', title: 'Shut-in and build-up', what: ['**Shut in** closes the choke; the formation keeps flowing for a while (afterflow), gas rises and liquid settles. With **Transient radial (superposition)** the bottom-hole pressure builds up; the Run summary gives the build-up for [[prism]].'] },
+  { id: 'shutin', title: 'Shut-in and build-up', what: ['**Shut in** or bean 0 closes the choke or wing valve and stops ESP or lift gas; afterflow, gas rises and liquid settles. With **Transient radial (superposition)** the BHP builds up; the Run summary gives the build-up for [[prism]].'] },
   { id: 'oil', title: 'Start-up and heading', what: ['From a static well (**Start**: static) the well unloads its column and settles, or dies. A detector flags [[glossary#flowheading|flow heading]] when the wellhead pressure swings with a sustained amplitude (provisional; not seen on the example wells, which settle or die).'] },
   { id: 'lift', title: 'Gas lift and ESP', what: ['Gas lift: the casing and the installed valves of the Well Performance design; valves open and close on their pressures and the operating valve steps down (provisional). ESP: the pump curve of the model at the drive frequency, ramp, pump-off, gas lock and underload (provisional). See [[task#wdgl|the task]].'] },
   { id: 'cycles', title: 'Foamer and cycles', what: ['**Foamer ppm** lowers the surface tension and so the critical rate (provisional). Intermittent production: a timer or pressure programme of shut-ins and reopenings (provisional controller).'] },
@@ -9127,7 +9128,7 @@ var oilipr = {
 };
 
 var gaslift = {
-  route: 'gaslift', reviewed: V, reviewedSrc: 'db2eec97', units: 'dual',
+  route: 'gaslift', reviewed: V, reviewedSrc: '69e2fbf7', units: 'dual',
   keywords: ['gas lift', 'artificial lift', 'unloading', 'valve spacing'],
   purpose: 'Screening design of continuous gas lift: point of injection, gas needed, valve spacing and schedule.',
   what: ['Balances the gas column against the flowing traverse ([[flowline]] engine), then spaces and sets the valves.'],
@@ -9168,7 +9169,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: '700970d3', units: 'dual',
+  route: 'buildup', reviewed: V, reviewedSrc: 'cba7655c', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -9177,9 +9178,9 @@ var buildup = {
   steps: [open('Build-up Surveillance'), 'Enter your name in **Engineer**. Pick the **Gauge data source** ① and load it (or **Demo data**, **Load demo**).',
   'In **Rates**, load the daily allocation or a rate table.', { t: 'Fill **Well and fluid** ② (gas: gravity, temperature, impurities).', shot: 'well' },
   { t: 'Select **Analyse**; read the Summary, tests, trend and review.', shot: 'res' }, 'Decide the findings (Actions…), then sign off under **Sign-off**.'],
-  inputs: [B('Engineer', 'eng', null, 'Needed for overrides and sign-off.'), B('Gauge data source', 'src', 'File (CSV or text)'), B('Demo', 'demo_kind', 'Oil producer'),
-  B('Gauge file', 'g_file', null, 'A time and a pressure column.'), B('Historian tag', 'h_tag', null, 'From [[historian]].'), B('Time format', 'g_tfmt', 'Detect automatically'),
-  B('Gauge time zone', 'g_tz'), B('Pressure unit in the file', 'g_punit', 'psia'), B('Rate source', 'rate_mode', 'Daily allocation'),
+  inputs: [B('Engineer', 'eng', null, 'For overrides and sign-off.'), B('Gauge data source', 'src', 'File (CSV or text)'), B('Demo', 'demo_kind', 'Oil producer'),
+  B('Gauge file', 'g_file', null, 'Time and pressure columns.'), B('Historian tag', 'h_tag', null, 'From [[historian]].'), B('Time format', 'g_tfmt', 'Detect automatically'),
+  B('Gauge time zone', 'g_tz'), B('Pressure unit in the file', 'g_punit', 'From the header'), B('Rate source', 'rate_mode', 'Daily allocation'),
   B('Allocation file', 'a_file', null, 'Date, oil, gas, water, hours.'), B('History before the data', 'hist_mode', 'Unknown', 'Unknown: p* range.'), B('Well type', 'fluid', 'Oil producer'),
   B('Net pay h', 'h', '{{50|length}}'), B('Porosity', 'phi', '0.15'), B('Viscosity', 'mu', '{{1|viscosity}}'), B('Formation volume factor', 'B', '1.2'),
   B('Total compressibility', 'ct', '{{12|compressibilityMicro}}'), B('Wellbore radius rw', 'rw', '{{0.3|length}}'), inp('Drainage radius', null, null, 'Blank: r_inv, a lower bound.'),
@@ -9261,7 +9262,7 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '4b481de8', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '47c47082', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
@@ -9277,7 +9278,7 @@ outputs: ['Computed Results~Time to relief, gas vented, margin.', 'Rationale~Wha
 verdicts: ['✓~PASS — t_fill~The ESD closes before the relief setting is reached. Keep the set points and response time.',
 '✗~FAIL — Hi-pilot would NOT~The relief device lifts first. Lower the hi-pilot to the value in the rationale, or shorten the ESD response.'],
 example: { title: DEF, setup: ['Heater shell: {{292|volumeFt3}} at {{23|temperature}}, backflow {{39.28|gasRate}}, hi-pilot {{112|pressureG}}, RV and MAWP {{125|pressureG}}, ESD 5 s.'],
-result: ['✗ FAIL: relief in 0.61 s, {{2273|gasVolumeStd}} vented. A pass needs {{19|pressureG}} or less.'],
+result: ['✗ FAIL: relief in 0.61 s, {{1995|gasVolumeStd}} vented. A pass needs {{19|pressureG}} or less.'],
 check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125 },
 expect: { pass: false, timeToReachRV_s: 0.6115 } } },
 pitfalls: ['No Z-factor: treat a small margin as a fail.', 'Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV is flagged. So are an RV above the MAWP, gas below {{-40|temperature}} and a gas SG outside 0.55–1.20.'],
@@ -9286,7 +9287,7 @@ related: ['esdlo', 'prv', 'liquidline'],
 shots: [Sh('view', 'both', 'ESD Hi-Pilot inputs', '', ['#wts_esdhi_loc~1']),
 Sh('res', 'desktop', 'Computed Results table', RES, [], { target: '#wts_esdhi_results .dtable:nth-child(3)', setup: CL('#wts_esdhi_calc', '#wts_esdhi_results .dtable') })]
 }),
-esdlo: Gd('esdlo', '36f51fe8', 'wts_esdlo_', {
+esdlo: Gd('esdlo', 'baa4dd72', 'wts_esdlo_', {
 keywords: ['PSL', 'leak'],
 notDocumented: ['calc_btn~' + ST + '5', 'reset_btn~step 6'],
 purpose: 'Checks that the lo-pilot (PSL) set point trips the ESD on a target leak in time, without false trips.',
@@ -9312,25 +9313,25 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '24305ead', '', {
+hydrate: Gd('hydrate', '129b8329', '', {
 keywords: ['methanol', 'glycol'],
-notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
+notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
-what: ['Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt) that puts it a margin below the target.'],
+what: ['Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt or Nielsen–Bucklin) that puts it a margin below the target.'],
 when: ['Will the choke form hydrates?', 'A quick inhibitor rate.'],
 steps: [{ t: 'Select **Hydrate Management**' + TS, shot: 'view' }, 'In **System Inputs**, choose the **Inhibitor**, enter the **Free-water rate** and **Gas SG**.',
 'On each segment card, enter the pressures, temperatures and **Operating-T target**.', 'Select **Recompute all nodes**. Each card shows a risk badge.',
-'A **Local injection rate** of 0 is replaced by the recommended rate when you select **Recompute all nodes**; a value you type is kept.', { t: 'Read the **Inhibitor Injection Summary** ①.', shot: 'sum' }],
+'A **Local injection rate** you type is kept; **Set all to recommended** refills it.', { t: 'Read the **Inhibitor Injection Summary** ①.', shot: 'sum' }],
 inputs: ['Upstream P~hy_up_P_1~p~2000', 'Upstream T~hy_up_T_1~t~105', 'Downstream P~hy_dn_P_1~p~885~Sets the hydrate temperature.', 'Downstream T~hy_dn_T_1~t~41',
 'Operating-T target~hy_tgt_1~t~41~Coldest temperature to protect.', 'Local injection rate~wts_hydrate_inj_1~~0~cc/min.', 'Inhibitor~wts_hydrate_inhib~~Methanol (MeOH)',
 'Gas flow rate~wts_hydrate_q~G~25', 'Free-water rate~wts_hydrate_qw~Q~400', 'Gas SG~wts_hydrate_sg~s~0.78', 'Safety margin~wts_hydrate_safety~D~5'],
 outputs: ['Risk badge~NO HYDRATE RISK, MARGINAL (within {{5|tempDelta}}) or HYDRATE RISK, without inhibitor.',
-'Thyd WITH inhibitor~At the local rate. NO INHIBITOR SHORTFALL is clear. MARGINAL is within {{5|tempDelta}}: raise the rate. MORE INHIBITOR HAS TO BE ADDED: raise the rate or heat.',
+'Thyd WITH inhibitor~At the local rate. NO INHIBITOR SHORTFALL is clear. MARGINAL is within the margin: raise the rate. MORE INHIBITOR HAS TO BE ADDED: raise the rate or heat.',
 'Inhibitor Injection Summary~Depression, wt %, rates.'],
 example: { title: DEF, setup: ['Methanol, {{25|gasRate}}, {{400|liquidRate}} water, gas SG 0.78; after the choke {{885|pressureG}} at {{41|temperature}}.'],
-result: ['After the choke: hydrates at {{65.6|temperature|1}}, HYDRATE RISK; 28.9 wt % methanol. At the recommended rate the card shows MARGINAL.'],
-check: { kind: 'page', tol: 0.002, expectIds: { hy_thyd_1: 65.59, hy_status_1: 'MARGINAL — within 5 °F' }, expectText: ['HYDRATE RISK — T_op below T_hyd'] } },
-pitfalls: ['Sweet gas and free water only. Above about 30 wt % methanol, check on [[cheminj]].'],
+result: ['After the choke: hydrates at {{65.6|temperature|1}}, HYDRATE RISK; 31.3 wt % methanol. At the recommended rate the card shows NO INHIBITOR SHORTFALL.'],
+check: { kind: 'page', tol: 0.002, expectIds: { hy_thyd_1: 65.59, hy_status_1: 'NO INHIBITOR SHORTFALL' }, expectText: ['HYDRATE RISK — T_op below T_hyd'] } },
+pitfalls: ['Sweet gas and free water only: condensed water is on [[cheminj]].'],
 refs: [{ std: 'Hammerschmidt equation', note: 'depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }],
 related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
@@ -9383,7 +9384,7 @@ refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, 
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
 }),
-liquidline: Gd('liquidline', '0e937304', 'wts_ll_', {
+liquidline: Gd('liquidline', 'e91ae97b', 'wts_ll_', {
 keywords: ['blowby', 'LCV'],
 notDocumented: ['calc_btn~' + ST + '4', 'gor~read-only, gas rate ÷ oil rate'],
 purpose: 'Gas blowby through a failed-open separator dump valve: is a restrictive orifice needed, and does it protect the tank?',
@@ -9539,7 +9540,7 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
             'On the V-101 card select **+** twice next to **PCV-101 SP** ({{160|pressureG}}); watch **Setpoint** ramp.',
             'Follow the trends strip (in 3D: **Trends**) for 10 minutes of sim time, then set the SP back to {{150|pressureG}}.'],
             observe: ['Choke outlet about {{158|pressureG}} against {{2999|pressureG}} at the inlet: P2/P1 0.057, far below 0.55: **Critical**.',
-            'Capacity {{10.71|gasRate}} for {{10|gasRate}} asked: the bean is not limiting.', 'J-T cooling about {{111|tempDelta}}: choke outlet about {{69|temperature}}, heater outlet {{150|temperature}}.',
+            'Capacity {{15.14|gasRate}} for {{10|gasRate}} asked: the bean is not limiting.', 'J-T cooling about {{54|tempDelta}}: choke outlet about {{126|temperature}}, heater outlet {{150|temperature}}.',
             'The set point ramps at about {{2|pressure}} per second and the separator pressure follows it.'],
             questions: ['Why does a separator set point of {{160|pressureG}} not change the gas rate?', 'What is the choke ΔP, and where does most of the cooling happen?', 'Which reading warns you that the bean is near its limit?'],
             answers: ['In critical flow the rate does not depend on the back pressure (P2/P1 stays below about 0.55).', 'About {{2842|pressure}}. Most of the cooling is J-T across the choke.',
@@ -9556,12 +9557,12 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
             debrief: ['What would make this choke go subcritical?', 'Which readings would you log every 15 minutes?', 'Where would you look first if GOR jumped?'] } },
         { id: 'ex2', title: 'Choke capacity and bean selection', keywords: ['bean', 'CHOKE_LIMIT', 'capacity', 'flow-limited'],
             goal: 'See what happens when the bean is too small for the gas rate, and size it back.', setup: [BASE],
-            steps: ['Select CK-101 in the view to open its card.', 'Select **−** once: the bean goes to 30/64.', 'Open **Alarms**. Watch CHOKE_LIMIT and the HUD **Gas**, **Oil** and **Water**.',
+            steps: ['Set **Gas Rate** to {{14|gasRate}}; open the CK-101 card.', 'Select **−** once: the bean goes to 30/64.', 'Open **Alarms**. Watch CHOKE_LIMIT and the HUD **Gas**, **Oil** and **Water**.',
             'Select **−** again (28/64) and read **Capacity**.', 'Select **+** until the alarm clears (32/64), then once more (34/64): it stays clear.'],
-            observe: ['On 30/64 the capacity is {{9.41|gasRate}}: CK-101 raises CHOKE_LIMIT and gas, oil and water are all cut by about 6 %.',
-            'Capacity follows the bean area: 10.71 × (30/32)² ≈ 9.41.', 'The design warnings in **Alarms** say “Choke is flow-limited — bean 30/64”.'],
+            observe: ['On 30/64 the capacity is {{13.3|gasRate}}: CK-101 raises CHOKE_LIMIT and gas, oil and water are all cut by about 5 %.',
+            'Capacity follows the bean area: 15.14 × (30/32)² ≈ 13.3.', 'The design warnings in **Alarms** say “Choke is flow-limited — bean 30/64”.'],
             questions: ['What capacity do you expect on 28/64?', 'Why does the oil rate fall when only the gas capacity is short?', 'Can this check limit a liquid-only flow?'],
-            answers: ['10.71 × (28/32)² ≈ {{8.2|gasRate}}.', 'The model scales the whole stream to the gas capacity.', 'No. The check compares the gas rate only, so the bean never limits a liquid rate.'],
+            answers: ['15.14 × (28/32)² ≈ {{11.59|gasRate}}.', 'The model scales the whole stream to the gas capacity.', 'No. The check compares the gas rate only, so the bean never limits a liquid rate.'],
             form: DEF, trainer: { duration: '15–20 minutes.', fault: 'Variant: set **Adjustable choke bean** to 28 beforehand; the trainee finds CHOKE_LIMIT and diagnoses it.',
             good: 'Reads Capacity against the gas rate and clears the alarm with the smallest bean that passes it.',
             mistakes: ['Raising the bean far past the need.', 'Thinking the liquid rate sets the bean.'],
@@ -9641,9 +9642,9 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
             steps: ['In the form set **Wellhead Temp** to {{60|temperature}} (live, no Reset).', 'Watch the choke outlet temperature and the hydrate alarms in **Alarms**.',
             'Open the H-101 card and select **Bypass** (ON). See how far the hydrate risk spreads.', 'Select **Bypass** again (OFF). Watch the heater outlet warm back up.',
             'In 3D select **Colour → Temperature**.'],
-            observe: ['J-T cooling of about {{111|tempDelta}} takes the choke outlet to about {{-51|temperature}}; hydrate point about {{37|temperature}}.',
-            'Even upstream of the choke, {{60|temperature}} is below the {{75|temperature}} hydrate point at {{3000|pressureG}}.', 'With the heater in, the risk ends at the heater; bypassed, it reaches the separator and the flare line.',
-            'At {{180|temperature}} wellhead temperature the outlet is about {{69|temperature}}: about {{32|tempDelta}} of margin.'],
+            observe: ['J-T cooling of at least {{78|tempDelta}} takes the choke outlet below {{-18|temperature}}; hydrate point about {{38|temperature}}.',
+            'Even upstream of the choke, {{60|temperature}} is below the {{79|temperature}} hydrate point at {{3000|pressureG}}.', 'With the heater in, the risk ends at the heater; bypassed, it reaches the separator and the flare line.',
+            'At {{180|temperature}} wellhead temperature the outlet is about {{126|temperature}}: about {{88|tempDelta}} of margin.'],
             questions: ['Why is the heater downstream of the choke not enough here?', 'What else could protect the choke?', 'Why does the margin grow as the well warms up?'],
             answers: ['The coldest point is the choke outlet, before the heater.', 'Inhibitor injection upstream of the choke: see [[hydrate]] and [[cheminj]].', 'A hotter stream leaves the choke above the hydrate point.'],
             form: DEF, trainer: { duration: '20 minutes.', fault: 'None. Variant: start with the heater bypassed and ask for a safe start-up plan.',
@@ -9681,19 +9682,19 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
             keywords: ['production line', 'export line', 'header', 'production pressure', 'line pressure', 'back pressure'],
             intro: [{ h: 'Which pressure goes where' }, 'The flowing WHP goes in **Wellhead Pressure**; the production-line pressure in **Operating Pressure** with V-101 in.', PRESS],
             today: ['Without the bypass destination (an older simulator): V-101 in, **Operating Pressure** = the line pressure plus the header line loss.'],
-            afterSim: [{ list: ['In **Dynamic Simulation**: **With V-101 out, well stream to** → **Production line**, **Production line pressure** = the tie-in pressure (0 to {{1440|pressureG||imp}}).',
+            afterSim: [{ list: ['In **Dynamic Simulation**: **With V-101 out, well stream to** → **Production line**, **Production line pressure** = the tie-in pressure (0 to {{1440|pressureG}}).',
             'Rig-up: switch V-101 out. FS-401 may be out too: tank relief then goes to vent (HUD **To vent**).',
-            'At {{300|pressureG||imp}} the choke outlet is about {{308|pressureG}}, P2/P1 0.107, **Critical**; totals in **To production line**.',
-            'Tie-in NRV-501 / XV-501; shut in, NRV-501 holds the spread at line pressure. PSHH-104 (H-101 outlet) trips SDV-101 at 90 % of the {{1440|pressureG}} bypass-path rating: a line above about {{1290|pressureG||imp}} shuts the well in (the page warns), the ESD resets only below it. SEPBY_RATING: choke outlet above the rating.',
-            'A line pressure near the choke inlet makes CK-101 subcritical (WHP {{1000|pressureG}} into {{600|pressureG||imp}}: P2/P1 0.61); a real rate would then follow the line.'], ordered: true },
+            'At {{300|pressureG}} the choke outlet is about {{308|pressureG}}, P2/P1 0.107, **Critical**; totals in **To production line**.',
+            'Tie-in NRV-501 / XV-501; shut in, NRV-501 holds the spread at line pressure. PSHH-104 (H-101 outlet) trips SDV-101 at 90 % of the {{1440|pressureG}} bypass-path rating: a line above about {{1290|pressureG}} shuts the well in (the page warns), the ESD resets only below it. SEPBY_RATING: choke outlet above the rating.',
+            'A line pressure near the choke inlet makes CK-101 subcritical (WHP {{1000|pressureG}} into {{600|pressureG}}: P2/P1 0.61); a real rate would then follow the line.'], ordered: true },
             { h: 'What it gets wrong' }, { list: ['The line pressure is constant; a real header varies.', 'No blocked-outlet dynamics.', 'No metering by design: V-101 is out.'] }] },
         { id: 'FS-4', title: 'Cold start-up and hydrates', keywords: ['cold', 'start-up', 'hydrate', 'heater', 'inhibitor'],
             intro: ['A shut-in well arrives cold and J-T cooling takes the choke outlet far below the hydrate point: plan heater and inhibitor first.'],
             today: [{ list: ['Start with **Wellhead Temp** {{60|temperature}} and heater **Bypass** “Yes — Full Bypass” (heater not lit).',
-            'The steady check shows hydrate risk from the wellhead to the flare line: choke outlet about {{-51|temperature}}, hydrate point about {{37|temperature}}.',
+            'The steady check shows hydrate risk from the wellhead to the flare line: choke outlet below {{-18|temperature}}, hydrate point about {{38|temperature}}.',
             'Put the heater in (**Bypass** No): the risk clears downstream of it, but WH→ESD, ESD→Choke and Choke→Heater still warn.',
             'Protect the choke with inhibitor upstream of it: work out the margin on [[hydrate]] and the injection rate on [[cheminj]].',
-            'As the well warms to {{180|temperature}}, the choke outlet rises to about {{69|temperature}} and the warnings clear.'], ordered: true },
+            'As the well warms to {{180|temperature}}, the choke outlet rises to about {{126|temperature}} and the warnings clear.'], ordered: true },
             'The H-101 card shows the heater warming up over minutes ([[course#ex8|exercise 8]]).',
             { h: 'Limits' }, 'The simulator raises hydrate alarms; it does not model a hydrate plug building up or the inhibitor itself.'] }
     ];
@@ -9741,7 +9742,7 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
     scenarios.splice(2, 0, { id: 'FS-3', title: 'Clean-up with sand: the desander upstream of the choke', keywords: ['sand', 'desander', 'proppant', 'flow-back', 'clean-up', 'erosion'],
         intro: ['A clean-up after a frac or gravel pack brings back proppant; DS-101 catches it upstream of the choke ([[course#ex9|exercise 9]]).'],
         today: [{ list: ['Rig-up: switch **Cyclonic desander (upstream of the choke)** in; keep your clean-up line-up (through V-101, or to the burner as in [[fs#FS-1|FS-1]]).',
-            'Rating: set **Desander rating (psi)** and **Max shut-in wellhead pressure (psig)** (blank: 1.2 × WHP, {{3600|pressureG||imp}} here). A rating below it is ✗ on the DS-101 card: no relief valve, not fit for this well.',
+            'Rating: set **Desander rating (psi)** and **Max shut-in wellhead pressure (psig)** (blank: 1.2 × WHP, {{3600|pressureG}} here). A rating below it is ✗ on the DS-101 card: no relief valve, not fit for this well.',
             'Sand (imperial-only inputs): set **Sand rate, liquid (lb/1000 bbl)** and **Sand median size (µm)**, or start ' + DS + ' (LAH-103 about 3.5 hours later).',
             'Dump at LAH-103 (**Dump sand**, about 17 minutes; the well keeps flowing). Rising ΔP: plugged liner or packed accumulator (PDAH-103). Low ΔP: washed-out liner (PDAL-103).',
             'Keep DS-101 in line while sand comes back: at 10 lb per 1,000 bbl it cuts the choke erosion rate about 68 times (WARN without, OK with).'], ordered: true },
@@ -9753,13 +9754,13 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
         goal: 'Split the pressure drop between CK-101 and CK-102 and find which choke limits the rate.',
         setup: [BASE, 'In the **Rig-up** card switch **Heater inlet choke** in (it needs H-101). CK-102 starts on 48/64, **On the heater inlet**.'],
         steps: ['Open the CK-102 card. Read **Upstream P** (between the chokes), **Regime**, **Pair capacity** and **Limiter**.', 'Open the CK-101 card and read its regime.',
-            'In the form set **Heater choke CK-102 bean** to 32. Watch the alarms and both cards.', 'Set it to 64, then back to 48.', 'On the H-101 card select **Bypass**: CK-102 goes out of line with it. Select it again.', OUT('Heater inlet choke')],
-        observe: ['On 48/64 about {{1135|pressureG}} between the chokes: CK-101 P2/P1 0.38, **Critical**, and CK-101 limits the pair ({{10.71|gasRate}}).',
-            'On 32/64 CK-102 limits: {{8.92|gasRate}} for {{10|gasRate}} asked (CHOKE2_LIMIT), CK-101 subcritical (CK1_SUBCRIT); about {{2400|pressureG}} between the chokes at that rate (page and live).',
-            'On 64/64 about {{634|pressureG}} between the chokes.', 'Expected: the page warns that SITHP ({{3600|pressureG}}, estimated) is above the assumed {{1440|pressureG}} rating between the chokes; PAH-102 from 44/64 down ({{1296|pressureG}}).'],
-        questions: ['Why does CK-101 go subcritical on 32/64?', 'Which choke sets the rate on 48/64?', 'What protects the line between the chokes?'],
+            'In the form set **Heater choke CK-102 bean** to 26. Watch the alarms and both cards.', 'Set it to 64, then back to 48.', 'On the H-101 card select **Bypass**: CK-102 goes out of line with it. Select it again.', OUT('Heater inlet choke')],
+        observe: ['On 48/64 about {{850|pressureG}} between the chokes: CK-101 P2/P1 0.29, **Critical**, and CK-101 limits the pair ({{15.14|gasRate}}).',
+            'On 26/64 CK-102 limits: {{9.16|gasRate}} for {{10|gasRate}} asked (CHOKE2_LIMIT), CK-101 subcritical (CK1_SUBCRIT); about {{2730|pressureG}} between the chokes at that rate (page and live).',
+            'On 64/64 about {{475|pressureG}} between the chokes.', 'Expected: the page warns that SITHP ({{3600|pressureG}}, estimated) is above the assumed {{1440|pressureG}} rating between the chokes; PAH-102 from 38/64 down ({{1296|pressureG}}).'],
+        questions: ['Why does CK-101 go subcritical on 26/64?', 'Which choke sets the rate on 48/64?', 'What protects the line between the chokes?'],
         answers: ['CK-102 holds the pressure between the chokes above about 0.55 of the CK-101 inlet.', 'CK-101: it is still critical and the pair passes its capacity.', 'Its design pressure, PAH-102 at 90 % and the blocked-in check; no relief valve is modelled between the chokes.'],
-        form: DEF, trainer: { duration: '20 minutes.', fault: 'None. Variant: start on 32/64 and ask why the rate is short.',
+        form: DEF, trainer: { duration: '20 minutes.', fault: 'None. Variant: start on 26/64 and ask why the rate is short.',
             good: 'Reads the pressure between the chokes and the limiter, and opens CK-102 until CK-101 is critical again.', mistakes: ['Pinching CK-102 below the CK-101 bean.', 'Forgetting that the heater bypass takes CK-102 out of line.'],
             debrief: ['Where would a second choke sit on your spread?', 'Why stage the drop?', 'What if CK-102 plugged with hydrate?'] } });
         var T4 = F0('FS-4').today; T4.splice(T4.length - 2, 0, { h: 'Staging with CK-102' }, 'Switch **Heater inlet choke** in; pinch CK-102 as you open CK-101 so each takes part of the drop, both outlets {{10|tempDelta}} above the hydrate point (CK-102 card **Hydrate T / margin**). **Between the coil passes** heats before the second drop. Between the chokes ({{1440|pressureG}}): PAH-102, blocked-in warning ([[course#ex11|exercise 11]]).');
@@ -9772,7 +9773,7 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
     };
     var C = function (n) { return course[n - 1]; }, F = function (id) { return scenarios.filter(function (s) { return s.id === id; })[0]; }, K = '.wtsl-icard', MN = '.wtsl-menu';
     add(C(1), 'view', 'The 2D view at steady flow: HUD and the levels and pressures strip', 'The simulator at steady flow (2D view)', [RUN(10, 60)], '', 'both');
-    add(C(2), 'ck101', 'CK-101 card on a 30/64 bean with the choke limit alarm', 'CK-101 on 30/64: capacity below the gas rate', [{ set: { '#wts_bean': '30' } }, RUN(10, 60), A('simCard', 'choke')], K);
+    add(C(2), 'ck101', 'CK-101 card on a 30/64 bean with the choke limit alarm', 'CK-101 on 30/64: capacity below the gas rate', [{ set: { '#wts_Qg': '14', '#wts_bean': '30' } }, RUN(10, 60), A('simCard', 'choke')], K);
     add(C(4), 'scen', 'Scenarios menu open with the fault list', 'The Scenarios menu', [A('simMenu', 'scen')], MN);
     add(C(4), 'v101', 'V-101 card with LCV-102 stuck closed', 'V-101 after LCV-102 sticks closed', [A('simFault', 'oilDumpStuckClosed'), RUN(10, 180), A('simCard', 'separator')], K);
     add(C(4), 'alarms', 'Alarm drawer: alarms and events', 'Alarms and Events', [A('simFault', 'oilDumpStuckClosed'), RUN(10, 300), A('simMenu', 'alarms')], '.wtsl-drawer');
@@ -9790,7 +9791,7 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
     add(F('FS-1'), 'rigup', 'Rig-up card with V-101 out and its note', 'Rig-up: V-101 out for the burner', [FL, A('simRigup', { separator: 'off' })], '.wtsl-rig');
     if (G.WTS_3d && +String(G.WTS_3d.version).split('.')[1] >= 5) add(C(2), 'ck3d', '3D Wellhead & Choke view: the CK-101 square manifold, adjustable leg in service', 'The CK-101 manifold in 3D', [V3, A('simMenu', 'viewmenu'), { click: MN + ' [data-act="view"][data-v="wellhead"]' }, A('simMenu', 'labels'), { click: MN + ' [data-act="labelset"][data-v="off"]' }, RUN(1, 2)], '#wts_viz');
     if (HC) add(C(11), 'ck102', 'CK-102 card on 48/64: pressure between the chokes, pair capacity, limiter', 'The CK-102 heater inlet choke card', [A('simRigup', { heaterChoke: 'on' }), RUN(10, 60), A('simCard', 'heaterChoke')], K);
-    if (HC) add(C(11), 'ck2d', '2D view with CK-101 and CK-102 in series, CK-102 on 32/64', 'Two chokes in series in the live 2D view', [A('simRigup', { heaterChoke: 'on' }), { set: { '#wts_bean2': '32' } }, RUN(10, 60)], '#wts_viz');
+    if (HC) add(C(11), 'ck2d', '2D view with CK-101 and CK-102 in series, CK-102 on 26/64', 'Two chokes in series in the live 2D view', [A('simRigup', { heaterChoke: 'on' }), { set: { '#wts_bean2': '26' } }, RUN(10, 60)], '#wts_viz');
     add(F('FS-1'), 'cushion', 'Live view while the cushion unloads to the burner: WHP rising, CUSH_BURNER', 'Cushion unload to the burner line', [FL, A('simRigup', { separator: 'off' }), A('simMenu', 'scen'),
         { click: MN + ' [data-act="cush-open"]' }, { click: '#wtsl_cush_start' }, { click: '#wtsl_cush_x' }, RUN(60, 1200)], '#wts_viz');
     add(F('FS-3'), 'rigup', 'Rig-up card with DS-101 in', 'Rig-up with DS-101 in', [A('simRigup', { desander: 'on' })], '.wtsl-rig');
@@ -10021,7 +10022,7 @@ return { start: start, tasks: tasks, glossary: glossary, faq: faq };
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-utilities ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help content, Fluids & Utilities (docs/HELP-GUIDE-PLAN.md §4.2, WP-C9); data only.
+// Help content, Fluids & Utilities (HELP-GUIDE-PLAN §4.2); data only.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -10187,7 +10188,7 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', '0cf1dc8d', ['convert', 'psi to bar'], { units: 'none',
+units: G0('units', 'b8d8787b', ['convert', 'psi to bar'], { units: 'none',
 purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
 what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
 when: ['A sheet uses other units.', 'Checking a reading.'],
@@ -10197,7 +10198,7 @@ steps: [{ t: sel('Unit Conversions'), shot: 'view' },
 inputs: L('uc_val=From;uc_swap=⇄|Swaps units.;uc_res=To|The result.'),
 notDocumented: N('^uc_(from|to)$', 'the unlabelled unit lists beside From and To'),
 outputs: [O('Quick Reference', 'A dash: not physical.')],
-example: { title: 'Gas rate', setup: ['1000 SCF/D.'], result: ['28.31682 Sm3/d.'], check: P(null, { uc_val: '1000' }, ['Sm3/d28.31682']) },
+example: { title: 'Gas rate', setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: P(null, { uc_val: '1000' }, ['Sm3/d28.316847']) },
 pitfalls: ['Pressure is converted as a number only: atmospheric pressure is not added or removed (gauge or absolute).'], noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt'],
 shots: S('Unit Conversions', ['#pgBody .tabs', '#uc_val']) }),
 analogsig: G0('analogsig', 'fbec1fee', ['4-20 mA', 'NAMUR'], { units: 'none',
@@ -10236,7 +10237,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.1', reviewedSrc: '86a32fa7', units: 'dual',
+  route: 'wts', reviewed: 'v4.1', reviewedSrc: 'bc0bf6dd', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -10255,9 +10256,9 @@ wts: {
   ],
   example: { title: 'The default spread (steady check)',
     setup: ['[[glossary#fwhp|WHP]] {{3000|pressureG}}; {{10|gasRate}}, {{1000|liquidRate}} oil, {{200|liquidRate}} water; [[glossary#bean|bean]] 32/64; separator {{150|pressureG}}.'],
-    result: ['Choke downstream {{157.7|pressureG|1}}, P2/P1 0.057: **Critical**.', 'Maximum rate at this ratio {{10.71|gasRate|2}}: no flow limit. Fired duty {{2.103|powerLarge|3}}.'],
+    result: ['Choke downstream {{157.9|pressureG|1}}, P2/P1 0.057: **Critical**.', 'Maximum rate at this ratio {{15.14|gasRate|2}}: no flow limit. Fired duty {{0.613|powerLarge|3}}.'],
     check: { kind: 'page', calc: 'calcWTS', tol: 0.002,
-      expectState: { 'flow.choke.Pout': 157.66, 'flow.choke.regime': 'Critical', 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 10.71, 'flow.choke.ratio': 0.05719, 'flow.heater.dutyMMBtuHr': 2.1031 } } },
+      expectState: { 'flow.choke.Pout': 157.86, 'flow.choke.regime': 'Critical', 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 15.14, 'flow.choke.ratio': 0.05725, 'flow.heater.dutyMMBtuHr': 0.6132 } } },
   tips: ['Use 2D on a projector or an older device.', 'Form and rig-up changes apply live and are logged in Events.'],
   pitfalls: ['It does not predict what a well makes on a bean: the rates are inputs.'],
   refs: [{ std: 'API RP 14E', note: 'erosional velocity, C-factor' }],
@@ -10294,14 +10295,14 @@ wts: {
         { label: 'Operating Pressure', id: 'wts_Psep', def: '{{150|pressureG}}', text: 'PCV-101 set point.' },
         { label: 'Separator ID', id: 'wts_sepID', def: '36' }, { label: 'Separator Length S/S', id: 'wts_sepL', def: '10' },
         { label: 'Surge Tank Pressure', id: 'wts_Psurge', def: '25', text: 'psig; at most 30, and 10 below Operating Pressure through V-101.' },
-        { label: 'Surge Tank Capacity', id: 'wts_surgeCap', def: '100' }, { label: 'Gauge Tank Compartment', id: 'wts_gtCap', def: '100', text: 'bbl, each of two.' },
+        { label: 'Surge Tank Capacity', id: 'wts_surgeCap', def: '100' }, { label: 'Gauge Tank Compartment', id: 'wts_gtCap', def: '100', text: 'Each of two.' },
         { label: 'Sand rate, liquid', id: 'wts_sandPptb', def: '0', text: 'lb per thousand barrels.' },
-        { label: 'Sand rate, gas', id: 'wts_sandGas', def: '0', text: 'lb/MMscf of gas.' }, { label: 'Sand median size', id: 'wts_sandD50', def: '150' },
+        { label: 'Sand rate, gas', id: 'wts_sandGas', def: '0', text: 'Per gas volume.' }, { label: 'Sand median size', id: 'wts_sandD50', def: '150' },
         { label: 'Desander rating', id: 'wts_dsRating', def: '10,000', text: 'psi; no relief valve.' }, { label: 'Desander accumulator', id: 'wts_dsAcc', def: '50' },
-        { label: 'Max shut-in wellhead pressure', id: 'wts_SITHP', def: 'blank', text: 'psig, [[glossary#sithp|SITHP]]; blank = 1.2 × WHP.' },
+        { label: 'Max shut-in wellhead pressure', id: 'wts_SITHP', def: 'blank', text: '[[glossary#sithp|SITHP]]; blank = 1.2 × WHP.' },
         { label: 'Surge tank 2 capacity', id: 'wts_surge2Cap', def: '100' }, { label: 'With V-101 out, well stream to', id: 'wts_sepByDest', def: 'Surge tank T-201' },
-        { label: 'Production line pressure', id: 'wts_sepByP', def: '150', text: 'psig, 0 to 1,440.' },
-        { label: 'LP flare line size', id: 'wts_lpNps', def: '{{3|lengthSmall||imp}}', text: 'Through FT-201.' }, { label: 'LP flare line schedule', id: 'wts_lpSch', def: 'SCH 40' }, { label: 'LP flare line length', id: 'wts_lpLen', def: '{{150|length||imp}}' },
+        { label: 'Production line pressure', id: 'wts_sepByP', def: '{{150|pressureG}}', text: '0 to {{1440|pressureG}}.' },
+        { label: 'LP flare line size', id: 'wts_lpNps', def: '{{3|lengthSmall||imp}}', text: 'Through FT-201.' }, { label: 'LP flare line schedule', id: 'wts_lpSch', def: 'SCH 40' }, { label: 'LP flare line length', id: 'wts_lpLen', def: '{{150|length}}' },
         { label: 'Pipe Segments', text: 'NPS, schedule, length.' }, { label: 'C-Factor', id: 'wts_Cfac', def: '100', text: '100 clean; 125 to 150 inhibited.' },
         { label: 'Pipe Roughness', id: 'wts_eps', def: '{{0.0018|lengthSmall}}' },
       ],
@@ -10315,7 +10316,7 @@ wts: {
         { mark: '⚠', match: 'EXCEEDS', text: 'Over the limit: larger line, lower rate or higher pressure.' }, { mark: '⚠', match: 'consider upsizing', text: 'A line is above 80 % of its limit.' },
         { mark: '⚠', match: 'flow-limited', text: 'Larger bean or lower rate.' }, { mark: '⚠', match: 'no flow possible', text: 'Separator at or above the choke inlet pressure.' },
         { mark: '⚠', match: 'limited to 30', text: 'The surge tank is atmospheric-rated.' }, { mark: '⚠', match: 'cannot dump', text: 'Surge Tank Pressure must be 10 below Operating Pressure.' },
-        { mark: '⚠', match: 'Flare line', text: 'The flare line loss exceeds the separator pressure.' }, { mark: '⚠', match: 'CK-102 limits the rate', text: 'Open CK-102 or cut the rate.' },
+        { mark: '⚠', match: 'Flare line', text: 'Loss, tip Mach or back pressure above the set point.' }, { mark: '⚠', match: 'CK-102 limits the rate', text: 'Open CK-102 or cut the rate.' },
         { mark: '⚠', match: 'subcritical with CK-102', text: 'Open CK-102.' }, { mark: '⚠', match: 'if CK-102 is closed or plugged', text: 'SITHP above the rating between the chokes.' },
         { mark: '⚠', match: 'makes CK-101 subcritical', text: 'A real rate would follow it.' },
         { mark: '⚠', match: 'design pressure of the bypass path', text: 'Above the bypass-path rating.' },
@@ -10345,7 +10346,7 @@ wts: {
     { id: 'lp', title: 'LP flare line and GOR2',
       what: ['PCV-201 / 203 and PSV-201 / 202 vent via FT-201 to an LP tip on FS-401 (out: vent); T-301 vents unmetered. GOR1 = FE-101 gas ÷ oil, GOR2 = FT-201 gas ÷ oil; the HUD GOR is the total.'] },
     { id: 'ck2', title: 'CK-102 heater inlet choke',
-      steps: ['Switch **Heater inlet choke** in, in **Rig-up** (H-101 must be in).', 'Set **Heater choke CK-102 bean** and **CK-102 position** in the Heater card.', 'Its card: pressure between the chokes (PAH-102 at 90 % of an assumed {{1440|pressureG}}: on from 44/64 down), pair capacity, limiter; [[course#ex11|exercise 11]].'] },
+      steps: ['Switch **Heater inlet choke** in, in **Rig-up** (H-101 must be in).', 'Set **Heater choke CK-102 bean** and **CK-102 position** in the Heater card.', 'Its card: pressure between the chokes (PAH-102 at 90 % of an assumed {{1440|pressureG}}: on from 38/64 down), pair capacity, limiter; [[course#ex11|exercise 11]].'] },
     { id: 'alarms', title: 'Alarms and ESD',
       steps: ['The alarm bar shows the newest alarm: **Ack**.', '**Alarms**: alarms with time and tag, design warnings, **Events**; **Ack all**.', 'After a trip the banner shows the cause; **Reset ESD** once no trip alarm is active.'],
       tips: ['Every trip closes SDV-101 (5 s; 15 s to open, then 180 s grace), except LSHH-301, LSHH-202 and the LCV-201 / LCV-202 low-low.', 'Shut in, WHP builds towards 1.2 × WHP (time constant 300 s).', 'Separator set points follow **Operating Pressure**: PAH = SP + max(10 %, {{15|pressure}}), PSHH = SP + max(20 %, {{25|pressure}}).'] },
@@ -13550,7 +13551,45 @@ pipesz: {
     // ─────────────────────────────────────────────────────────────────────
     // Pressure units and depth
     // ─────────────────────────────────────────────────────────────────────
-    var KPA = 0.1450377377, BAR = 14.50377377, MPA = 145.0377377;
+    var KPA = 0.1450377377, BAR = 14.50377377, MPA = 145.0377377, KGCM2 = 98.0665 * KPA;
+    // Pressure unit named in a column header (4.6.2, tokenised after the review): the header is split into letter and digit
+    // tokens (any other character separates: space _ - , . ( ) [ ] /). The first unit token (psi / kPa / MPa / bar, or the
+    // fused psig / psia / kPag / barg / bara …) names the unit; a marker token right after it — g / gauge / gage or a / abs /
+    // absolute — makes it gauge or absolute, unless a digit token follows the marker ("Gauge 1" is an instrument name). A bare
+    // unit is absolute. unused = the unit was bare (read as absolute by default) while the header holds a gauge / gage word elsewhere
+    // ("Gauge pressure (kPa)", "(psi) Gauge 1"): the page then warns. An explicit unit (psia, kPa(g), bar g …) wins over a stray word
+    // ("Downhole gauge pressure (psia)" is psia without a warning).
+    // null unit = the header names no pressure unit ("barometric" is not bar).
+    var HDR_U = { psi: 'psi', kpa: 'kPa', mpa: 'MPa', bar: 'bar' };
+    var HDR_GAUGE = { psi: 'psig', kPa: 'kPag', MPa: 'MPag', bar: 'barg' }, HDR_ABS = { psi: 'psia', kPa: 'kPa', MPa: 'MPa', bar: 'bar' };
+    var HDR_GW = { g: 1, gauge: 1, gage: 1 }, HDR_AW = { a: 1, abs: 1, absolute: 1 }, HDR_WORDS = { gauge: 1, gage: 1 };
+    function headerPUnitInfo(h) {
+        var tk = String(h || '').toLowerCase().match(/[a-z]+|[0-9]+/g) || [], unit = null, used = -1, bare = false, i, m, base, kind;
+        for (i = 0; i < tk.length && !unit; i++) {
+            m = /^(psi|kpa|mpa|bar)([ga]?)$/.exec(tk[i]);
+            if (!m) continue;
+            base = HDR_U[m[1]]; kind = m[2];
+            if (!kind && i + 1 < tk.length && !(i + 2 < tk.length && /^[0-9]/.test(tk[i + 2]))) {
+                if (HDR_GW[tk[i + 1]]) { kind = 'g'; used = i + 1; } else if (HDR_AW[tk[i + 1]]) { kind = 'a'; used = i + 1; }
+            }
+            unit = kind === 'g' ? HDR_GAUGE[base] : HDR_ABS[base]; bare = !kind;
+        }
+        var unused = false;
+        if (bare) for (i = 0; i < tk.length; i++) if (HDR_WORDS[tk[i]] && i !== used) unused = true;
+        return { unit: unit, unused: unused };
+    }
+    function headerPUnit(h) { return headerPUnitInfo(h).unit; }
+    // Unit text of a historian tag (Live Data convention, 61-modbus-station UNITS.pressureG): psi, kPa, MPa, bar and
+    // kg/cm2 without an "a" are gauge; psia, kPa(a), bara, MPa(a) are absolute. null = not a pressure unit / empty.
+    function tagPUnit(u) {
+        var s = String(u || '').toLowerCase().replace(/\s+/g, '').replace(/²/g, '2');
+        var T = { psig: 'psig', psi: 'psig', 'psi(g)': 'psig', 'lbf/in2': 'psig', 'lb/in2': 'psig', psia: 'psia', 'psi(a)': 'psia',
+            kpa: 'kPag', kpag: 'kPag', 'kpa(g)': 'kPag', kpaa: 'kPa', 'kpa(a)': 'kPa',
+            mpa: 'MPag', mpag: 'MPag', 'mpa(g)': 'MPag', mpaa: 'MPa', 'mpa(a)': 'MPa',
+            bar: 'barg', barg: 'barg', 'bar(g)': 'barg', bara: 'bar', 'bar(a)': 'bar',
+            'kg/cm2': 'kgcm2g', 'kgf/cm2': 'kgcm2g' };
+        return Object.prototype.hasOwnProperty.call(T, s) ? T[s] : null;
+    }
     function pUnitKey(u) {
         var s = String(u || 'psia').toLowerCase().replace(/[\s()]/g, '');
         if (s === 'psig' || s === 'psi(g)') return 'psig';
@@ -13559,7 +13598,8 @@ pipesz: {
         if (s === 'bar' || s === 'bara') return 'bar';
         if (s === 'barg' || s === 'bar(g)') return 'barg';
         if (s === 'mpa' || s === 'mpaa') return 'MPa';
-        if (s === 'mpag') return 'MPag';
+        if (s === 'mpag' || s === 'mpa(g)') return 'MPag';
+        if (s === 'kgcm2g' || s === 'kgfcm2g') return 'kgcm2g';
         return 'psia';
     }
     function toPsia(v, unit, patm) {
@@ -13571,6 +13611,7 @@ pipesz: {
             case 'barg': return v * BAR + patm;
             case 'MPa': return v * MPA;
             case 'MPag': return v * MPA + patm;
+            case 'kgcm2g': return v * KGCM2 + patm;
             default: return v;
         }
     }
@@ -13686,7 +13727,7 @@ pipesz: {
         }
         // pressure unit guess
         var ph = hl[cols.p] || '';
-        out.pUnitGuess = /psig/.test(ph) ? 'psig' : /psia|psi/.test(ph) ? 'psia' : /kpa/.test(ph) ? 'kPa' : /mpa/.test(ph) ? 'MPa' : /barg/.test(ph) ? 'barg' : /bar/.test(ph) ? 'bar' : null;
+        out.pUnitGuess = headerPUnit(ph);
         if (cols.T >= 0 && /degc|°c|\(c\)|_c$|\bc\b/.test(hl[cols.T] || '')) out.tempUnit = 'C';
         return out;
     }
@@ -13933,14 +13974,6 @@ pipesz: {
     // ─────────────────────────────────────────────────────────────────────
     // Other sources
     // ─────────────────────────────────────────────────────────────────────
-    function _unitFromText(u) {
-        var s = String(u || '').toLowerCase();
-        if (/psig/.test(s)) return 'psig';
-        if (/kpa/.test(s)) return /g\b|\(g\)|kpag/.test(s) ? 'kPag' : 'kPa';
-        if (/mpa/.test(s)) return 'MPa';
-        if (/bar/.test(s)) return /barg|\(g\)/.test(s) ? 'barg' : 'bar';
-        return 'psia';
-    }
     // {tag, from_ms, to_ms, patm} → Promise<GaugeRecord>. Bad-quality samples are dropped; 60-s rollups flag `rollup`.
     function fromHistorian(o) {
         o = o || {};
@@ -13950,7 +13983,7 @@ pipesz: {
         return Promise.resolve(H.query({ tags: [o.tag], from: o.from_ms, to: o.to_ms, agg: 'raw' })).then(function (r) {
             var s = r && r.series && r.series[0];
             if (!s || !s.t || !s.t.length) throw { ok: false, code: 'NO_DATA', errors: ['The historian returned no samples for this tag.'], bad: ['tag'] };
-            var unit = _unitFromText(s.unit), t = [], p = [], roll = false;
+            var known = tagPUnit(s.unit) || headerPUnit(s.unit), unit = known || 'psia', t = [], p = [], roll = false;
             for (var i = 0; i < s.t.length; i++) {
                 if (s.q && s.q[i] === 2) continue;
                 var v = +s.v[i], tm = +s.t[i];
@@ -13960,6 +13993,7 @@ pipesz: {
             }
             if (!t.length) throw { ok: false, code: 'NO_DATA', errors: ['The historian returned no good-quality samples.'], bad: ['tag'] };
             var warnings = [];
+            if (!known) warnings.push(W('UNIT_ASSUMED', 'warn', 'The tag unit "' + String(s.unit || '').slice(0, 20) + '" is not a pressure unit this reader knows; the values were read as psia. Check the tag unit.', ['Q1']));
             if (roll) warnings.push(W('ROLLUP', 'warn', 'Part of the tag history was returned as 60-second means; early build-up detail is reduced.', ['Q2']));
             var f = _finishRecord(Float64Array.from(t), Float64Array.from(p), null, t.length, {}, warnings);
             return _record(f.t, f.p, null, { source: 'historian', name: String(o.tag || ''), zone: { mode: 'utc' }, pUnitIn: unit, patm: patm, rollup: roll }, warnings);
@@ -15781,6 +15815,10 @@ pipesz: {
     // ─────────────────────────────────────────────────────────────────────
     D.resolveZone = resolveZone;
     D.sniff = sniff;
+    D.headerPUnit = headerPUnit;
+    D.headerPUnitInfo = headerPUnitInfo;
+    D.tagPUnit = tagPUnit;
+    D.pUnitKey = pUnitKey;
     D.parseJob = parseJob;
     D.parse = parse;
     D.fromHistorian = fromHistorian;
@@ -25282,6 +25320,11 @@ pipesz: {
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var B = G.WTS_buildup = G.WTS_buildup || {};
     var PG = B.page = B.page || {};
@@ -25673,7 +25716,7 @@ pipesz: {
             _ftxt('bu_g_t0', 'Start of elapsed time (gauge time zone)', ' value="2026-01-01T00:00"', 'datetime-local') +
             _fsel('bu_g_tz', 'Gauge time zone', TZ, 'device') + _fnum('bu_g_tzoff') +
             _ftxt('bu_g_tzname', 'Gauge time zone (resolved)', ' readonly tabindex="-1" placeholder="set at the first analysis"') +
-            _fsel('bu_g_punit', 'Pressure unit in the file', [['psia', 'psia'], ['psig', 'psig'], ['kPa', 'kPa (absolute)'], ['kPag', 'kPa (gauge)'], ['bar', 'bar (absolute)'], ['barg', 'bar (gauge)'], ['MPa', 'MPa (absolute)']], 'psia') +
+            _fsel('bu_g_punit', 'Pressure unit in the file', [['auto', 'From the header'], ['psia', 'psia'], ['psig', 'psig'], ['kPa', 'kPa (absolute)'], ['kPag', 'kPa (gauge)'], ['bar', 'bar (absolute)'], ['barg', 'bar (gauge)'], ['MPa', 'MPa (absolute)'], ['MPag', 'MPa (gauge)']], 'auto') +
             _fnum('bu_patm') +
             '</div><div class="bu-btns">' +
             _btn('bu_g_load', 'Load gauge data', 'btn-primary') + _btn('bu_h_load', 'Load from historian') + _btn('bu_p_load', 'Use the current PRiSM dataset') +
@@ -26696,7 +26739,7 @@ pipesz: {
         } else {
             (a.rates && a.rates.days || []).forEach(function (d) { if (_fin(d.pwfMean_psia)) pr.push({ x: ((d.t0_ms + d.t1_ms) / 2 - t0) / 86400000, y: _cv(d.pwfMean_psia, 'pressure') }); });
         }
-        var ys = pr.map(function (p) { return p.y; }), pmin = ys.length ? Math.min.apply(null, ys) : 0, pmax = ys.length ? Math.max.apply(null, ys) : 1;
+        var ys = pr.map(function (p) { return p.y; }), pmin = ys.length ? _aMin(ys) : 0, pmax = ys.length ? _aMax(ys) : 1;
         var unit = a.rates && a.rates.unit === 'Mscf/d' ? 'gasRateSmall' : 'liquidRate';
         var qs = (a.rates && a.rates.days || []).map(function (d) { return d.q; }).filter(_fin), qmax = qs.length ? Math.max.apply(null, qs) : 0;
         if (qmax > 0) (a.rates.days || []).forEach(function (d) { if (_fin(d.q)) rq.push({ x: ((d.t0_ms + d.t1_ms) / 2 - t0) / 86400000, y: pmin + (d.q / qmax) * (pmax - pmin) * 0.9 }); });
@@ -27058,7 +27101,23 @@ pipesz: {
         return out.length ? out : null;
     }
     PG._compactRates = _compactRates;
-    function _setRecord(rec, rateTable, name, hasRate) {
+    // Pressure unit of a gauge file (4.6.2): 'auto' takes the unit named in the pressure column header; any other
+    // choice is the user's and wins. Never silent: the status line says which unit was read and warns when the
+    // header names no unit (read as psia) or names a different unit from the one chosen.
+    var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
+    // unused (4.6.2 review): a bare unit with the word gauge elsewhere in the header ("Gauge 1", "Gauge pressure (kPa)")
+    function _gaugePUnit(sel, guess, unused) {
+        var lab = function (u) { return PU_LABEL[u] || u; };
+        if (!sel || sel === 'auto') {
+            if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has the word gauge away from the unit: if the values are gauge, choose Pressure unit in the file and load again.' };
+            if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
+            return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
+        }
+        if (guess && guess !== sel) return { unit: sel, level: 'warn', note: 'The header says ' + lab(guess) + ' but ' + lab(sel) + ' is chosen and was used.' };
+        return { unit: sel, level: 'ok', note: 'Pressure read as ' + lab(sel) + ' (chosen)' + (sel === 'psia' ? '.' : ', converted to psia.') };
+    }
+    PG._gaugePUnit = _gaugePUnit;
+    function _setRecord(rec, rateTable, name, hasRate, unitNote) {
         _ensure();
         _mem.record = rec;
         _mem.rateTable = _compactRates(rateTable);
@@ -27073,7 +27132,11 @@ pipesz: {
         var n = rec.n || (rec.t ? rec.t.length : 0);
         var txt = 'Loaded ' + _nf(n, 0) + ' samples' + (rec.name ? ' from ' + rec.name : '') + '.' +
             (proposed ? ' The data has a rate column, so rate-table mode is proposed (switch back to the daily allocation if you have one).' : '');
-        _status('bu_g_status', 'ok', txt);
+        var lvl = 'ok', pmax = -Infinity, pp = rec.p || [];
+        for (var i = 0; i < pp.length; i++) if (pp[i] > pmax) pmax = pp[i];
+        if (unitNote) { txt = unitNote.note + ' ' + txt; lvl = unitNote.level || 'ok'; }
+        if (pmax > 30000) { txt = 'Pressures above 30,000 psia: check the pressure unit. ' + txt; lvl = 'warn'; }
+        _status('bu_g_status', lvl, txt);
         _syncUi();
         _checkStale();
     }
@@ -27090,7 +27153,13 @@ pipesz: {
         var zone = _gaugeZone(false);                                  // the zone this record is read in
         var t0 = _localToMs(String(_val('bu_g_t0') || '2026-01-01T00:00'), zone);   // elapsed-time start: wall clock in that zone
         var opts = { cols: cols || null, timeFormat: tf === 'auto' ? ((sn && sn.timeFormat) || null) : tf, t0_ms: _fin(t0) ? t0 : Date.UTC(2026, 0, 1) - _offMs(zone, Date.UTC(2026, 0, 1)),
-            zone: zone, pUnit: _val('bu_g_punit') || 'psia', patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
+            zone: zone, pUnit: null, patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
+        // the unit named in the header of the pressure column actually read (a remapped column included)
+        var hdrCol = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null) ? sn.headers[cols.p] : null;
+        var hdrInfo = hdrCol != null && typeof D.headerPUnitInfo === 'function' ? D.headerPUnitInfo(hdrCol) : null;
+        var hdrUnit = hdrInfo ? hdrInfo.unit : (hdrCol != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(hdrCol) : (sn && sn.pUnitGuess);
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused));
+        opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');
         var P;
@@ -27107,7 +27176,7 @@ pipesz: {
             }
             if (!rec.source) rec.source = source || 'csv';
             if (!rec.name) rec.name = name || '';
-            _setRecord(rec, r.rateTable || null, name, !!(sn && sn.hasRate));
+            _setRecord(rec, r.rateTable || null, name, !!(sn && sn.hasRate), pu);
             return rec;
         }, function (e) {
             if (e && e.code === 'CANCELLED') return null;
@@ -27136,7 +27205,8 @@ pipesz: {
         G.Promise.resolve(D.fromHistorian({ tag: tag, from_ms: from, to_ms: to, patm: _readNum('bu_patm').v || 14.696 })).then(function (rec) {
             if (!rec || rec.ok === false) { _status('bu_g_status', 'bad', 'No historian data for that tag and period.'); return; }
             var badge = _byId('bu_h_load'); if (badge) badge.textContent = 'Load from historian';
-            _setRecord(rec, null, tag);
+            var wa = (rec.warnings || []).filter(function (w) { return w && w.code === 'UNIT_ASSUMED'; })[0];
+            _setRecord(rec, null, tag, false, wa ? { level: 'warn', note: wa.text } : { level: 'ok', note: 'Pressure read as ' + (PU_LABEL[rec.pUnitIn] || rec.pUnitIn || 'psia') + ' (the tag unit)' + (rec.pUnitIn === 'psia' ? '.' : ', converted to psia.') });
         }, function () { _status('bu_g_status', 'bad', 'The historian could not be read.'); });
     }
     function _loadPrism() {
@@ -27766,8 +27836,28 @@ pipesz: {
         return _st.analysis ? { ok: true, nTests: (_st.analysis.tests || []).length } : null;
     }
     G.calcBuildup = function () { return _canonRun(_calcImpl); };
+    // 4.6.2: "Pressure unit in the file" gained 'auto' (from the header) as its default. Up to 4.6.1 the default was
+    // 'psia', which an autosave cannot tell apart from a choice, so a stored 'psia' becomes 'auto' once (marker
+    // PUNIT_MARK). Project files keep their value: opening one, New and a project change write the marker first.
+    var PUNIT_MARK = 'wts_buildup_punit_m1';
+    function _lsPut(ls, k, v) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, v); else ls.setItem(k, v); }   /* ls-raw: fallback */
+    function _punitMigrate() {
+        try {
+            var ls = G.localStorage; if (!ls || ls.getItem(PUNIT_MARK)) return;
+            var k = 'wts_page_' + PG_KEY, raw = ls.getItem(k), o = null;
+            try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+            if (o && o.f && typeof o.f === 'object' && o.f.bu_g_punit === 'psia') { o.f.bu_g_punit = 'auto'; _lsPut(ls, k, JSON.stringify(o)); }
+            _lsPut(ls, PUNIT_MARK, '1');
+        } catch (e) { /* storage unavailable: nothing to migrate */ }
+    }
+    PG._punitMigrate = _punitMigrate;
+    if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function')
+        ['wts:project-loaded', 'wts:project-new', 'wts:project-changed'].forEach(function (t) {
+            document.addEventListener(t, function () { try { var ls = G.localStorage; if (ls && !ls.getItem(PUNIT_MARK)) _lsPut(ls, PUNIT_MARK, '1'); } catch (e) { /* ignore */ } });
+        });
     function renderBuildup(body) {
         if (!body) return;
+        _punitMigrate();
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = PG_TITLE;
         if (s) s.textContent = PG_SUB;
@@ -34383,6 +34473,11 @@ pipesz: {
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     var VERSION = 't1';
@@ -34928,7 +35023,7 @@ pipesz: {
         var x = [], y = [];
         for (var i = C.iFall; i < C.n; i++) if (fin(C.pw[i])) { x.push(C.t[i] - C.ts); y.push(C.pw[i]); }
         if (x.length < 5) return { level: 'na', value: null, threshold: null, text: 'Too few falloff samples to check the gauge isolation.' };
-        var lo = Math.min.apply(null, y), hi = Math.max.apply(null, y), span = x[x.length - 1];
+        var lo = _aMin(y), hi = _aMax(y), span = x[x.length - 1];
         if (hi - lo < T.flatPsi) return { level: 'fail', value: rnd(hi - lo, 2), threshold: T.flatPsi, inWindow: true, text: 'The falloff is flat (' + fmt(hi - lo, 1) + ' psi over ' + fmt(span, 2) + ' h): is the gauge on the pump side of the valve?' };
         var r = linreg(x, y);
         var early = [], late = [];
@@ -38743,7 +38838,7 @@ pipesz: {
         else sv += _ok(r.valves.length + ' valve' + (r.valves.length > 1 ? 's' : '') + ' unload the well to the point of injection at ' + ft(r.poiValve) + '.');
         h += '<div class="rbox"><div class="rbox-title">Valve Schedule</div>' +
             _tbl(['Valve', 'Role', 'Depth', 'Spacing', 'Temperature', 'Surface opening', 'Casing opening at depth', 'Design tubing', 'Dome at T',
-                'Ct (N2)', 'Test-rack opening, 60 °F', 'Surface closing'], r.valves.map(function (x) {
+                'Ct (N2)', 'Test-rack opening, ' + (_metric() ? '15.6 °C' : '60 °F'), 'Surface closing'], r.valves.map(function (x) {
                 return [String(x.n), x.role, ft(x.d), ft(x.spacing), T(x.t), P(x.pso) + (x.kick ? ' (kickoff ' + P(r.pko) + ')' : ''), P(x.pvo), P(x.pt), P(x.pd),
                     _fmt(x.ct, 4), P(x.ptro), P(x.pvcs)];
             })) +
@@ -40761,13 +40856,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var TITLE = 'Meter Proving & Net Standard Volume';
     var SUB = 'Meter factor from prover runs with repeatability, CTL/CPL (API MPMS 11.1), S&W and net standard volume (API MPMS 12.2), with a net-oil audit trail';
     var UNITS = {
-        pv_bpv: 'volume', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
+        // meter / prover readings: volumeReading keeps 4 dp on a unit flip (4.6.2, metering-01)
+        pv_bpv: 'volumeReading', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
         pv_mft: 'percent',
-        pv_to: 'volume', pv_tc: 'volume', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
-        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volume', pv_am1: 'volume', pv_at: 'temperature',
+        pv_to: 'volumeReading', pv_tc: 'volumeReading', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
+        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volumeReading', pv_am1: 'volumeReading', pv_at: 'temperature',
         pv_absw: 'percent', pv_ap: 'pressureG', pv_agas: 'gasRateSmall'
     };
-    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volume'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
+    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volumeReading'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
     var IDS = {
         apiObs: 'pv_api', tHyd: 'pv_th', pe: 'pv_pe', bpv: 'pv_bpv', proverId: 'pv_pid', wall: 'pv_wall', prevMf: 'pv_prev', mfTol: 'pv_mft',
         tclose: 'pv_tc', ttm: 'pv_ttm', tpm: 'pv_tpm', tsw: 'pv_tsw', tmf: 'pv_tmf',
@@ -41532,6 +41628,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //         q_corr = q_field · √(SG_field / SG_lab) · (Fpv,lab / Fpv,field),
 //         Fpv = 1/√Z at the meter (separator) conditions  — AGA-3 /
 //         API MPMS 14.3 flow equation, q ∝ Fgr·Fpv with Fgr = 1/√G;
+//       4.6.2 (audit metering-12): that form holds for a DIFFERENTIAL meter only. A linear
+//       volumetric meter (turbine, ultrasonic) measures actual volume, so the standard volume
+//       ∝ 1/Z and q_corr = q_field·Z_field/Z_lab (no gravity term); a mass meter (Coriolis)
+//       divides mass by the standard density ∝ SG, so q_corr = q_field·SG_field/SG_lab (no Z);
+//       input meter 'dp' (default) | 'linear' | 'mass';
 //     • the recombination GOR for the laboratory (scf of separator gas per
 //       barrel of separator liquid at separator conditions);
 //     • sample validity checks per bottle: opening pressure vs separator
@@ -41636,6 +41737,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var co2 = _blank(i.co2) ? 0 : Number(i.co2), h2s = _blank(i.h2s) ? 0 : Number(i.h2s), n2 = _blank(i.n2) ? 0 : Number(i.n2);
         var zF = n(i.zField), zL = n(i.zLab), qg = n(i.qGas), qo = n(i.qOil);
         var basis = i.oilBasis === 'st' ? 'st' : 'sep';
+        var meter = i.meter === 'linear' || i.meter === 'mass' ? i.meter : 'dp';
         var shrM = i.shrMethod === 'user' ? 'user' : 'standing', shrU = n(i.shrUser);
         var tolOpen = _blank(i.tolOpen) ? 5 : Number(i.tolOpen), tolSat = _blank(i.tolSat) ? 5 : Number(i.tolSat), tolDup = _blank(i.tolDup) ? 2 : Number(i.tolDup);
         var bottlesIn = Array.isArray(i.bottles) ? i.bottles : [];
@@ -41691,8 +41793,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var S = shrM === 'user' ? shrU : st.S, Bsep = 1 / S;
 
         // Gas-rate correction (AGA-3: q ∝ Fgr·Fpv; Fgr = 1/√G, Fpv = 1/√Z).
-        var fgrRatio = Math.sqrt(sgF / sgL);
-        var fpvF = 1 / Math.sqrt(zF), fpvL = 1 / Math.sqrt(zL), fpvRatio = fpvL / fpvF;
+        // Linear meter: Z ratio only; mass meter: gravity ratio only (header).
+        var fgrRatio = meter === 'dp' ? Math.sqrt(sgF / sgL) : meter === 'mass' ? sgF / sgL : 1;
+        var fpvF = 1 / Math.sqrt(zF), fpvL = 1 / Math.sqrt(zL);
+        var fpvRatio = meter === 'dp' ? fpvL / fpvF : meter === 'linear' ? zF / zL : 1;
         var corr = fgrRatio * fpvRatio, qgc = qg * corr;
 
         // Oil rates on both bases.
@@ -41761,7 +41865,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var fails = checks.filter(function (c) { return c.level === 'bad'; }).length;
         var warns = checks.filter(function (c) { return c.level === 'warn'; }).length;
         return {
-            ok: true, psep: psep, psepA: psepA, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
+            ok: true, meter: meter, psep: psep, psepA: psepA, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
             co2: co2, h2s: h2s, n2: n2, zField: zF, zLab: zL, zFieldSrc: zFsrc, zLabSrc: zLsrc,
             fpvField: fpvF, fpvLab: fpvL, fgrRatio: fgrRatio, fpvRatio: fpvRatio, corr: corr, gasCorrPct: gasCorrPct,
             qGas: qg, qGasCorr: qgc, qOil: qo, oilBasis: basis, qOilSep: qoSep, qOilST: qoST,
@@ -41837,8 +41941,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _row('Laboratory gas gravity', _fmt(r.sgLab, 4) + (r.sgLabSrc === 'bottles' ? ' (mean of gas bottles)' : '')) +
             _row('Z, field gravity', _fmt(r.zField, 4) + ' (' + (r.zFieldSrc === 'input' ? 'typed' : r.zFieldSrc) + ')') +
             _row('Z, laboratory gas', _fmt(r.zLab, 4) + ' (' + (r.zLabSrc === 'input' ? 'typed' : r.zLabSrc) + ')') +
-            _row('Gravity factor ratio √(SG field / SG lab)', _fmt(r.fgrRatio, 5)) +
-            _row('Supercompressibility ratio Fpv,lab / Fpv,field', _fmt(r.fpvRatio, 5)) +
+            _row(r.meter === 'dp' ? 'Gravity factor ratio √(SG field / SG lab)' : r.meter === 'mass' ? 'Gravity ratio SG field / SG lab' : 'Gravity factor (linear meter: none)', _fmt(r.fgrRatio, 5)) +
+            _row(r.meter === 'dp' ? 'Supercompressibility ratio Fpv,lab / Fpv,field' : r.meter === 'linear' ? 'Z ratio Z field / Z lab' : 'Z factor (mass meter: none)', _fmt(r.fpvRatio, 5)) +
             _row('Combined correction', _fmt(r.corr, 5) + ' (' + (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %)') +
             _row('Field gas rate', Q(r.qGas)) +
             _row('Corrected gas rate', Q(r.qGasCorr)) +
@@ -41884,8 +41988,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             (r.fails ? _bad(r.fails + ' check(s) failed: resample or reject the flagged bottles before recombination.') :
                 r.warns ? _warn('No check failed; review the ' + r.warns + ' warning(s).') : _ok('All sample checks passed.')) +
             '</div>';
-        h += '<div><b>Notes</b> API RP 44 practice. Gas rate: AGA-3 / API MPMS 14.3 flow is proportional to Fgr·Fpv, so ' +
-            'q_corr = q_field·√(SG_field/SG_lab)·(Fpv,lab/Fpv,field) with Fpv = 1/√Z at separator conditions; the field Z uses ' +
+        h += '<div><b>Notes</b> API RP 44 practice. Gas rate, differential meter: AGA-3 / API MPMS 14.3 flow is proportional to Fgr·Fpv, so ' +
+            'q_corr = q_field·√(SG_field/SG_lab)·(Fpv,lab/Fpv,field) with Fpv = 1/√Z at separator conditions. Linear meter (actual volume ' +
+            'converted to standard with Z): q_corr = q_field·Z_field/Z_lab. Mass meter: q_corr = q_field·SG_field/SG_lab. The field Z uses ' +
             'the field gravity with no impurities, the laboratory Z the laboratory gravity and composition. The correction ' +
             'does not depend on the base conditions. Shrinkage S = 1/Bo of the separator oil (Standing 1947) unless typed ' +
             '(use the laboratory separator test when available). GOR per STB = GOR per separator bbl / S. The total GOR ' +
@@ -41904,7 +42009,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return {
             psep: _num('sq_psep'), tsep: _num('sq_tsep'), api: _num('sq_api'), sgField: _num('sq_sgf'), sgLab: _num('sq_sgl'),
             co2: _num('sq_co2'), h2s: _num('sq_h2s'), n2: _num('sq_n2'), zField: _num('sq_zf'), zLab: _num('sq_zl'),
-            qGas: _num('sq_qg'), qOil: _num('sq_qo'), oilBasis: _str('sq_basis'), shrMethod: _str('sq_shrm'), shrUser: _num('sq_shr'),
+            qGas: _num('sq_qg'), qOil: _num('sq_qo'), oilBasis: _str('sq_basis'), meter: _str('sq_mtype'), shrMethod: _str('sq_shrm'), shrUser: _num('sq_shr'),
             tolOpen: _num('sq_tolo'), tolSat: _num('sq_tols'), tolDup: _num('sq_told'), bottles: bottles
         };
     }
@@ -41951,6 +42056,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _selHtml('sq_basis', [['sep', 'Separator conditions (metered)'], ['st', 'Stock tank']], 'sep') + '</div>' +
             '</div></div>';
         h += '<div class="card"><div class="card-title">Gas Gravity and Z</div><div class="fg">' +
+            '<div class="fg-item"><label for="sq_mtype">Gas meter type</label>' +
+            _selHtml('sq_mtype', [['dp', 'Differential (orifice, cone)'], ['linear', 'Linear (turbine, ultrasonic)'], ['mass', 'Mass (Coriolis)']], 'dp') + '</div>' +
             _fg('sq_sgf', 'Field gas gravity used by the meter (air = 1)', '0.70') +
             _fg('sq_sgl', 'Laboratory gas gravity (blank = mean of gas bottles)', '', ' placeholder="blank = bottles"') +
             _fg('sq_co2', 'Laboratory CO2 (mol %)', '2') +
@@ -42085,7 +42192,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var STUBS = G.__WD_STUBS = G.__WD_STUBS || [];
     ['WTS_wd_engine.create', 'WTS_wd_engine.hash'].forEach(function (n) { var i = STUBS.indexOf(n); if (i !== -1) STUBS.splice(i, 1); });
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.0.1';                  // 1.0.1 (4.6.2): no-choke shut-in, bean 0, blocked-in hold — a 1.0.0 replay of those re-runs differently
+    var BLOCK_DP = 5, BLOCK_HOLD_S = 60, STARTUP_S = 600;    // psi, s: the blocked-in check of a dying / dead well (4.6.2, ASSUMED)
+    var BLOCK_RELEASE_DP = 25;              // psi: a blocked-in wellhead reopens this far above the back pressure (4.6.2, ASSUMED; the band
+                                            // BLOCK_DP … BLOCK_RELEASE_DP keeps a dead well from toggling at the threshold)
     var CHOKE_HOLD_DP = 1;                  // psi: the fallback choke hold applies only this close to p_dn (4.6.1; see step)
     var PATM = 14.696, RANK = 459.67, FT3 = 5.614583, GC = 32.174, GRAV = 32.174, RHO_W = 62.366, RHO_OIL = 62.37;
     var SIG_LBF = 6.852e-5;                  // lbf/ft per dyn/cm
@@ -42635,7 +42745,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var gopt = this.gopt, segs = grid.segs, anyLow = false, u1 = this.unit, glRef = this._glRef();
         // the correlation describes a produced stream: in a shut-in well (choke closed) every face takes the drift-flux closure (§4.4,
         // §4.10 — the counter-current, near-stagnant case; a correlation drift for a vanishing stream made the closed column slosh, §11.1)
-        var Sx = this.state, producing = !Sx || (Sx.open && (!this.C.choke.present || Sx.beanEff > 1e-9 || (Sx.ctl && Sx.ctl.strokeLeft_s > 0)));
+        var Sx = this.state, producing = !Sx || (Sx.open && !(Sx.ctl && Sx.ctl.blocked) && (!this.C.choke.present || Sx.beanEff > 1e-9 || (Sx.ctl && Sx.ctl.strokeLeft_s > 0)));
         if (!producing) corrOn = false;
         for (var c = 0; c < n; c++) {
             X.haveCorr[c] = 0;
@@ -42902,8 +43012,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var a0 = ctl.beanFrom * ctl.beanFrom, a1 = ctl.beanTo * ctl.beanTo;
             b = Math.sqrt(Math.max(0, a0 + (a1 - a0) * _clamp(fr, 0, 1)));
         }
-        var ch = this.ch = { bean: b, closed: !C.choke.present ? false : !(b > 1e-9) || !!this._chokeHold, mode: 'closed' };
-        if (!C.choke.present) { ch.mode = _fin(C.thpFix) && !C.maxBC ? 'fixed' : 'line'; }
+        // a well with no surface choke is shut in at the wing / master valve (4.6.2, audit welldyn-01): S.open = 0 closes face n at once
+        // (the fixed-THP or line boundary held it open before, so a shut-in ESP or gas-lift well kept flowing); a choked well closes with
+        // its bean stroke as before, and a run that never shuts in is unchanged
+        // ctl.blocked: the blocked-in fallback below (step) — a well that cannot flow against its back pressure, held closed at the wellhead
+        var ch = this.ch = { bean: b, closed: (!C.choke.present ? !S.open : !(b > 1e-9) || !!this._chokeHold) || !!ctl.blocked, mode: 'closed' };
+        if (!C.choke.present && !ch.closed) { ch.mode = _fin(C.thpFix) && !C.maxBC ? 'fixed' : 'line'; }
         // the lagged composition of the face-n stream (or of the top cell when nothing flowed)
         var FO = fs.FO[n], FW = fs.FW[n], FG = fs.FG[n], FI = fs.FI[n];
         var qL = (FO / k.O + FW / k.W) * 86400, qgT = (FG / k.G + FI / k.I) * 86400;          // STB/d, scf/d
@@ -43193,7 +43307,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return { ok: true, n: added };
     };
     P._apply = function (e) {
-        var S = this.state, ctl = S.ctl, C = this.C, a = e.args || {};
+        var S = this.state, ctl = S.ctl, C = this.C, a = e.args || {}, ign = null;
         var stroke = function (to) {
             ctl.beanFrom = S.beanEff; ctl.beanTo = to;
             ctl.strokeLeft_s = ctl.strokeTime_s > 0 ? ctl.strokeTime_s : 0;
@@ -43202,17 +43316,28 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         switch (e.type) {
             case 'open':
                 if (!S.open) { S.open = 1; S.tOpen = e.t; S.qRef = 0; this._resetLabels(e.t); }
+                ctl.beanShut = false;
                 if (C.choke.present) stroke(S.bean64 > 0 ? S.bean64 : (C.choke.bean || 16));
                 break;
             case 'shutin':
-                S.open = 0;
+                S.open = 0; ctl.beanShut = false;
                 if (C.choke.present) stroke(0); else S.beanEff = 0;
                 break;
             case 'bean':
-                if (_fin(+a.bean64) && +a.bean64 >= 0) { S.bean64 = +a.bean64; if (S.open && C.choke.present) stroke(S.bean64); }
+                // bean 0 is a shut-in at the choke (4.6.2, audit welldyn-02: the open well with a closed bean left the column on the producing
+                // closure and the run ended with STEP_FAIL); the bean kept for the next open is the last open one, and a later bean > 0
+                // reopens a well that a bean 0 shut in
+                if (_fin(+a.bean64) && +a.bean64 > 0) {
+                    S.bean64 = +a.bean64;
+                    if (!S.open && ctl.beanShut && C.choke.present) { S.open = 1; S.tOpen = e.t; S.qRef = 0; this._resetLabels(e.t); ctl.beanShut = false; }
+                    if (S.open && C.choke.present) stroke(S.bean64);
+                } else if (_fin(+a.bean64) && +a.bean64 === 0) {
+                    if (C.choke.present && S.open) { S.open = 0; ctl.beanShut = true; stroke(0); }
+                } else ign = 'the bean must be 0 or more';
+                if (!C.choke.present && !ign) ign = 'the well has no surface choke';
                 break;
             case 'psep':
-                if (_fin(+a.psig)) { S.psep_psig = +a.psig; this._buildLine(this.line ? this.line.unit : null); }
+                if (_fin(+a.psig)) { S.psep_psig = +a.psig; this._buildLine(this.line ? this.line.unit : null); } else ign = 'no separator pressure';
                 break;
             case 'foamer':
                 S.foamer.on = !!a.on; S.foamer.ppm = _fin(+a.ppm) ? +a.ppm : S.foamer.ppm; S.foamer.injMd = _fin(+a.injMd) ? +a.injMd : null;
@@ -43224,6 +43349,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             default: break;
         }
         var rec = { t: e.t, type: e.type, args: a, src: e.src || 'user' };
+        if (ign) rec.ignored = ign;                     // 4.6.2 (audit welldyn-03): an event the engine did not act on is logged as ignored
         this.log.push(rec);
         this._emit('event', rec);
     };
@@ -43352,6 +43478,27 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             }
             if (res && res.ok) this.stats.chokeHold = (this.stats.chokeHold || 0) + 1;
         }
+        if ((!res || !res.ok) && S.open && !S.ctl.blocked && this._noSurfaceFlow()) {
+            // blocked-in fallback (4.6.2, audit welldyn-02): a step that failed every halving while the open well delivered nothing at the
+            // surface — the well cannot flow against its back pressure (a separator pressure above the flowing THP, a pump turned down below
+            // the static head) and the near-stagnant column sloshed at the wellhead — is retaken with the wellhead held closed (the
+            // flowline check valve) and the drift-flux closure of a shut-in column; it reopens on its own once the closed-in THP exceeds the
+            // back pressure (_blockedRelease). A run that never failed a step never takes this branch (bit-identical)
+            this._chokeHold = false; S.ctl.blocked = true; S.ctl.blockedAt = S.t; this._prep(true);
+            dt = dt0; landing = landing0; this._dpRatio = 0;
+            for (var att3 = 0; att3 <= 8; att3++) {
+                res = this._attempt(dt, this._dpRatio);
+                if (!res.ok && res.code === 'DP_LIMIT') this._dpRatio = res.ratio;
+                if (res.ok) break;
+                code = res.code; rejects++; this.stats.rej = this.stats.rej || {}; this.stats.rej[code] = (this.stats.rej[code] || 0) + 1;
+                dt = dt / 2; landing = false;
+                if (dt < o.dtMin) break;
+            }
+            if (res && res.ok) {
+                this.stats.blocked = (this.stats.blocked || 0) + 1;
+                this._flag('BLOCKED_IN', 'The well could not flow against its back pressure at t = ' + S.t.toFixed(0) + ' s: the wellhead is held closed (dead / blocked in) until the closed-in pressure exceeds the back pressure.', 'warn');
+            } else { S.ctl.blocked = false; S.ctl.blockedAt = null; }
+        }
         this.stats.rejects += rejects;
         if (!res || !res.ok) {
             this._chokeHold = false;
@@ -43364,11 +43511,43 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         this._commit(res, dt, landing ? tEv : null);
         this._chokeHold = false;
+        if (S.ctl.blocked) this._blockedRelease(); else this._blockedCheck();
         this.stats.steps++;
         var info = { ok: true, t: S.t, dt: dt, iters: res.iters, sweeps: res.sweeps, rejects: rejects, massErr: res.massErr, applied: applied };
         this.stats.wallMs += _now() - t0w;
         this._emit('step', info);
         return info;
+    };
+    // the open well delivers nothing at the surface (the blocked-in fallback's condition): the surface basis rate below 1 % of the highest
+    // rate since the open, or below 1e-3 STB/d | Mscf/d when it never flowed
+    P._noSurfaceFlow = function () {
+        var S = this.state, su = S.surface, q = this.gasWell() ? su.qgForm : su.qL, ref = S.qRef > 0 ? S.qRef : 0;
+        return _fin(q) && q <= Math.max(1e-3, 0.01 * ref);
+    };
+    // an open natural-flow well past its start-up window that has delivered nothing at the surface for BLOCK_HOLD_S while its wellhead stays
+    // below the reopening pressure (the back pressure at zero rate + BLOCK_DP) is blocked in (4.6.2, audit welldyn-02): the choke passes
+    // nothing, and the near-stagnant column left open at the wellhead sloshed at Δt ≈ 0.03 s until a step failed (a separator raised above
+    // the flowing THP). Lift wells (gas lift, ESP) are left to the after-failure fallback in step (their start-ups and unloading pass through
+    // no-flow periods), so their runs are unchanged unless a step fails
+    P._blockedCheck = function () {
+        var S = this.state, C = this.C, ctl = S.ctl, lt = this.M && this.M.lift ? this.M.lift.type : null;
+        if (!S.open || lt === 'esp' || lt === 'gaslift' || S.t - S.tOpen < STARTUP_S || !this._noSurfaceFlow()) { ctl.blockSince = null; return; }
+        var pb = (!C.choke.present && _fin(C.thpFix) && !C.maxBC) ? C.thpFix + PATM : this._pdn(0);
+        if (!(_fin(pb) && S.surface.thp < pb + BLOCK_DP)) { ctl.blockSince = null; return; }
+        if (ctl.blockSince == null) { ctl.blockSince = S.t; return; }
+        if (S.t - ctl.blockSince < BLOCK_HOLD_S) return;
+        ctl.blocked = true; ctl.blockedAt = S.t; ctl.blockSince = null;
+        this.stats.blocked = (this.stats.blocked || 0) + 1;
+        this._flag('BLOCKED_IN', 'The well cannot flow against its back pressure (closed-in THP below the flowline pressure): the wellhead is held closed (dead / blocked in) until the closed-in pressure exceeds the back pressure.', 'warn');
+        this._prep(true);
+    };
+    // the blocked-in wellhead reopens once the closed-in THP exceeds the back pressure at zero rate by BLOCK_RELEASE_DP (the fixed THP of a
+    // no-choke well without a flowline), or when the well is shut in (the shut-in path holds it from then on)
+    P._blockedRelease = function () {
+        var S = this.state, C = this.C, ctl = S.ctl;
+        if (!S.open) { ctl.blocked = false; ctl.blockedAt = null; return; }
+        var pb = (!C.choke.present && _fin(C.thpFix) && !C.maxBC) ? C.thpFix + PATM : this._pdn(0);
+        if (_fin(pb) && S.surface.thp > pb + BLOCK_RELEASE_DP) { ctl.blocked = false; ctl.blockedAt = null; this._mark('blocked_release'); }
     };
     // one attempt with dt: the reservoir past sum, the coupled pressure / flux solve, the transport and the checks.
     // The volume balance (one equation per cell), the quasi-steady momentum (one per cell), the inflow at face 0 and the choke at
@@ -43779,7 +43958,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var dLiq = rate(L.ringLiq, 300), qNow = gas ? su.qgForm : su.qL, qRef = S.qRef > 0 ? S.qRef : qNow;
         var ratio = S.loading.ratio, cand, reason = '';
         var closed = !(S.beanEff > 1e-9) && this.C.choke.present;
-        if (!S.open || closed) { cand = 'shutin'; reason = 'choke closed'; }
+        if (!S.open || closed) { cand = 'shutin'; reason = this.C.choke.present ? 'choke closed' : 'wellhead closed'; }
+        else if (S.ctl.blocked) { cand = 'dead'; reason = 'blocked in: the well cannot flow against the back pressure'; }
         else {
             var deadQ = (qRef > 0 && qNow < 0.02 * qRef) || (qRef > 0 && (gas ? S.bottom.qg : S.bottom.qo + S.bottom.qw) < 0.01 * qRef && (this.C.pr - S.bottom.pwf) < 1);
             var deadRef = qRef <= 0 && t - S.tOpen > 600 && qNow <= 1e-6;
@@ -43874,7 +44054,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var S = this.state, cs = this.cs, fs = this.fs, self = this, ext = {};
         this.exts.forEach(function (x) { ext[x.key] = typeof x.e.snapshot === 'function' ? x.e.snapshot(x.ctx) : JSON.parse(JSON.stringify(x.ctx || null)); });
         var L = this.labels, St = this.steady, line = this.line;
-        return {
+        var out = {
             kind: 'wd-snap', v: 1, engine: VERSION, engineId: ENGINE_ID, mHash: this.mHash, n: this.n, t: S.t, steps: S.n, dtPrev: this.dtPrev, dpRatio: this.dpRatioPrev,
             cells: { mG: _arr(cs.mG), mO: _arr(cs.mO), mW: _arr(cs.mW), mI: _arr(cs.mI), mF: _arr(cs.mF), T: _arr(cs.T), p: _arr(cs.p), sigF: _arr(cs.sigF), vc: _arr(cs.vc) },
             faces: { Q: _arr(fs.Q), jg: _arr(fs.jg), jo: _arr(fs.jo), jw: _arr(fs.jw), xI: _arr(fs.xI), vd: _arr(fs.vd), c0: _arr(fs.c0), w: _arr(fs.w), p: _arr(fs.p),
@@ -43890,11 +44070,16 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             surface: JSON.parse(JSON.stringify(S.surface, function (k, v) { return (typeof v === 'number' && !isFinite(v)) ? null : v; })),
             foamer: JSON.parse(JSON.stringify(S.foamer)), lift: { glCmd: S.lift.glCmd, espCmd: S.lift.espCmd, gl: S.lift.gl, esp: S.lift.esp }, cycle: S.cycle,
             pend: this.pend.map(function (e) { return { t: e.t, type: e.type, args: e.args, src: e.src, seq: e.seq }; }), seq: this._seq || 0,
-            log: this.log.map(function (e) { return { t: e.t, type: e.type, args: e.args, src: e.src }; }), ext: ext,
+            log: this.log.map(function (e) { var r = { t: e.t, type: e.type, args: e.args, src: e.src }; if (e.ignored) r.ignored = e.ignored; return r; }), ext: ext,
             bal: { m0: Object.assign({}, this.bal.m0), cumIn: Object.assign({}, S.balance.cumIn), cumOut: Object.assign({}, S.balance.cumOut), clamp: Object.assign({}, S.balance.clamp) },
             prov: S.provisional.slice(), flags: S.flags.map(function (f) { return { code: f.code, sev: f.sev, msg: f.msg }; })
         };
+        // the blocked-in hold (4.6.2) travels only while it is on (a snapshot of a run without it is unchanged)
+        if (S.ctl.blocked) { out.ctl.blocked = true; out.ctl.blockedAt = S.ctl.blockedAt; }
+        if (S.ctl.blockSince != null) out.ctl.blockSince = S.ctl.blockSince;
+        if (S.ctl.beanShut) out.ctl.beanShut = true;
         void self;
+        return out;
     };
     P.restore = function (snap, internal) {
         if (!snap || snap.kind !== 'wd-snap') return { ok: false, code: 'FORMAT' };
@@ -43912,6 +44097,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         S.open = k.open ? 1 : 0; S.bean64 = +k.bean64 || 0; S.beanEff = +k.beanEff || 0; S.psep_psig = _fin(+k.psep_psig) ? +k.psep_psig : S.psep_psig; S.tOpen = +k.tOpen || 0; S.qRef = +k.qRef || 0;
         S.ctl.strokeLeft_s = +k.strokeLeft_s || 0; S.ctl.beanFrom = +k.beanFrom || 0; S.ctl.beanTo = +k.beanTo || 0; S.ctl.strokeTime_s = _fin(+k.strokeTime_s) ? +k.strokeTime_s : S.ctl.strokeTime_s;
         S.ctl.chokeMode = k.chokeMode || null; S.ctl.ended = !!k.ended; this.ended = !!k.ended;
+        S.ctl.blocked = !!k.blocked; S.ctl.blockedAt = k.blocked && _fin(+k.blockedAt) ? +k.blockedAt : null;
+        S.ctl.blockSince = _fin(+k.blockSince) && k.blockSince !== null ? +k.blockSince : null; S.ctl.beanShut = !!k.beanShut;
         if (snap.line && Array.isArray(snap.line.q)) this._lineFrom(snap.line);
         if (snap.res) this.res.restore(snap.res);
         var L = this.labels, lb = snap.labels || {};
@@ -43928,7 +44115,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         S.cycle = snap.cycle || null;
         this.pend = (snap.pend || []).map(function (e) { return { t: +e.t, type: e.type, args: e.args || {}, src: e.src, seq: +e.seq || 0 }; });
         this._seq = +snap.seq || 0;
-        this.log = (snap.log || []).map(function (e) { return { t: +e.t, type: e.type, args: e.args || {}, src: e.src }; });
+        this.log = (snap.log || []).map(function (e) { var r = { t: +e.t, type: e.type, args: e.args || {}, src: e.src }; if (e.ignored) r.ignored = String(e.ignored); return r; });
         var self = this;
         this.exts.forEach(function (x) { if (snap.ext && Object.prototype.hasOwnProperty.call(snap.ext, x.key)) x.ctx = typeof x.e.restore === 'function' ? x.e.restore(snap.ext[x.key]) : snap.ext[x.key]; });
         var b = snap.bal || {};
@@ -44326,7 +44513,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var mode = x.mode === 'nodal' || x.mode === 'valves' ? x.mode : (valves.length ? 'valves' : 'nodal');
         return { mode: mode, throttle: x.throttle !== false, valves: valves, qinj: q0, pinj: pinj, pko: _fin(+x.pko_psig) ? +x.pko_psig : pko, sg: sim.k.sgI, cdLiq: _fin(+x.cdLiq) ? +x.cdLiq : DEFAULTS.gaslift.cdLiq };
     }
-    function _glQ(sim, ctx) {
+    function _glQ(sim, ctx, shut) {
+        // a shut-in well has its surface lift-gas injection closed with the wing valve (4.6.2, audit welldyn-01; ASSUMED operating practice):
+        // the annulus keeps its gas, the tubing builds up instead of being packed by the lift gas (in sources only: the t = 0 value published
+        // by init is unchanged)
+        if (shut && !sim.state.open) return 0;
         var c = sim.state.lift && sim.state.lift.glCmd;
         if (c && _fin(c.qinj_Mscfd)) return Math.max(0, c.qinj_Mscfd);
         return ctx.q0;
@@ -44378,7 +44569,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             return ctx;
         },
         sources: function (sim, ctx, dt) {
-            var n = sim.n, k = sim.k, S = sim.state, q = _glQ(sim, ctx);
+            var n = sim.n, k = sim.k, S = sim.state, q = _glQ(sim, ctx, true);
             if (ctx.mode === 'nodal') {
                 ctx.qSurf = q;
                 if (!(q > 0)) return null;
@@ -44532,7 +44723,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var steady = !opts || opts.start === 'steady' || opts.start == null;
             var on = x.on != null ? !!x.on : steady, f0 = _fin(+x.freq) ? +x.freq : P.f;
             var mh = _motorHp(sim);
-            var ctx = { f: on ? f0 : 0, fDrive: on ? f0 : 0, fCmd: on ? f0 : 0, ramp: _fin(+x.ramp_Hz_s) && +x.ramp_Hz_s > 0 ? +x.ramp_Hz_s : DEFAULTS.esp.ramp_Hz_s, on: on, cmdKey: null,
+            var ctx = { shutInStop: x.shutInStop !== false, f: on ? f0 : 0, fDrive: on ? f0 : 0, fCmd: on ? f0 : 0, ramp: _fin(+x.ramp_Hz_s) && +x.ramp_Hz_s > 0 ? +x.ramp_Hz_s : DEFAULTS.esp.ramp_Hz_s, on: on, cmdKey: null,
                 tripped: null, tripNow: false, tPumpoff: null, tGas: null, tUnder: null, motorHp: mh.hp, motorAssumed: mh.assumed, vent: 0, st: null, qBep0: P.pump.bep.q };
             _mark(sim, 'esp_node'); _mark(sim, 'esp_start');
             _publishEsp(sim, ctx);
@@ -44548,6 +44739,18 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     if (c.on === false) { ctx.on = false; ctx.fCmd = 0; }
                     else { ctx.on = true; ctx.tripped = null; ctx.fCmd = _fin(c.freq) && c.freq > 0 ? c.freq : sim.C.esp.f; if (_fin(c.ramp_Hz_s) && c.ramp_Hz_s > 0) ctx.ramp = c.ramp_Hz_s; ctx.tUnder = ctx.tPumpoff = ctx.tGas = null; }
                 }
+            }
+            // the wellhead shut in (4.6.2, audit welldyn-01): the pump stops with the well (a pump dead-heading against the closed wing
+            // valve is what the shut-in interlock prevents) and restarts on the drive ramp when the well is opened again.
+            // opts.ext.esp.shutInStop:false keeps the 4.6.1 path (the pump runs on against the closed choke until the underload trip — LF11)
+            if (ctx.shutInStop === false) { /* 4.6.1 */ }
+            else if (!S.open && ctx.on && ctx.fCmd > 0) {
+                ctx.shutStop = { fCmd: ctx.fCmd, t: t }; ctx.on = false; ctx.fCmd = 0; ctx.fDrive = 0; ctx.f = 0;
+                ctx.tUnder = ctx.tPumpoff = ctx.tGas = null; ctx.locked = false; ctx.lockLvl = 0;
+                _emit(sim, 'trip', { kind: 'shutin', t: t, restart: true });
+            } else if (S.open && ctx.shutStop) {
+                if (!ctx.tripped && !(c && c.on === false)) { ctx.on = true; ctx.fCmd = ctx.shutStop.fCmd; }
+                ctx.shutStop = null;
             }
             if (ctx.tripNow) {
                 ctx.tripNow = false; ctx.on = false; ctx.fCmd = 0;
@@ -44624,7 +44827,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             ctx.lockLvl = lt > lv0 ? Math.min(lt, lv0 + ls) : Math.max(lt, lv0 - ls);
             var gl = run && st && (st.gvfIn > E.gaslock.gvf || ctx.locked);
             ctx.tGas = gl ? (ctx.tGas == null ? t : ctx.tGas) : null;
-            var ul = ctx.f > E.underload.fMin && Math.abs(ctx.f - ctx.fCmd) < 0.5 && load < E.underload.load;
+            // ≥ fMin (4.6.2, audit welldyn-02): the motor settles on exactly the commanded 30 Hz, and '>' left a pump turned down to the lowest
+            // allowed frequency without underload protection (dead-headed under a static column it ran on with no flow instead of tripping)
+            var ul = ctx.f >= E.underload.fMin - 1e-9 && Math.abs(ctx.f - ctx.fCmd) < 0.5 && load < E.underload.load;
             ctx.tUnder = ul ? (ctx.tUnder == null ? t : ctx.tUnder) : null;
             if (ctx.tUnder != null && t - ctx.tUnder >= E.underload.hold_s && !ctx.tripped) { ctx.tripped = 'underload'; ctx.tripNow = true; }
             _publishEsp(sim, ctx);
@@ -44633,7 +44838,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (ctx.off) return null;
             var S = sim.state, E = DEFAULTS.esp, t = S.t;
             if (ctx.tripped) return { state: 'esp_tripped', reason: 'motor underload trip (load below ' + Math.round(E.underload.load * 100) + ' % for ' + E.underload.hold_s + ' s)' };
-            if (!(ctx.f >= 1) && !(ctx.fCmd > 0)) return { state: 'esp_off', reason: 'pump stopped' };
+            if (!(ctx.f >= 1) && !(ctx.fCmd > 0)) return { state: 'esp_off', reason: ctx.shutStop ? 'pump stopped: the well is shut in' : 'pump stopped' };
             if (Math.abs(ctx.f - ctx.fCmd) > 0.5) return { state: 'esp_ramp', reason: 'ramping to ' + ctx.fCmd.toFixed(1) + ' Hz' };
             if (ctx.locked === 'pumpoff' || (ctx.tPumpoff != null && t - ctx.tPumpoff >= E.pumpoff.hold_s)) return { state: 'esp_pumpoff', reason: 'pump-off: intake ' + Math.round(ctx.pInt) + ' psia' };
             if (ctx.locked === 'gas' || (ctx.tGas != null && t - ctx.tGas >= E.gaslock.hold_s)) return { state: 'esp_gaslock', reason: (ctx.locked === 'gas' ? 'gas-locked: no liquid pumped' : 'gas lock risk') + ': intake gas fraction above ' + Math.round(E.gaslock.gvf * 100) + ' %' };
@@ -46900,17 +47105,55 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _act(fn) { if (!ST.sim && !_build('control')) { _renderAll(); return null; } var r = fn(ST.sim); _renderAll(); return r; }
     function _shutToggle() {
         return _act(function (sim) {
-            ST.openCmd = !ST.openCmd;
+            // 4.6.2: the toggle follows the well (a bean 0 or an intermittent programme may have shut it)
+            ST.openCmd = !(sim.state && sim.state.open);
             return ST.openCmd ? sim.open() : sim.shutIn();
         });
     }
-    function _beanApply() { var b = parseFloat(_val('wd_bean')); if (!_fin(b)) return null; return _act(function (sim) { return sim.setChoke(b); }); }
-    function _psepApply() { var p = _canon(function () { return _numv('wd_psep'); }); if (!_fin(p)) return null; return _act(function (sim) { return sim.setSeparator(p); }); }
+    // ── range checks of a control value or an event (4.6.2, audit welldyn-03): {ok, args} or {ok:false, msg} with the reason shown in #wd_note.
+    // Bean 0 … the largest of 128/64 and the model's bean list (bean 0 = shut in at the choke); separator 0 psig … below p̄r; foamer and lift
+    // gas ≥ 0; ESP 0 (off) or 30–90 Hz (the Well Performance ESP range); lift values only on a well with that lift
+    var EV_LIM = { beanMax: 128, pSepMin: 0, espMin: 30, espMax: 90 };
+    // field: the value is in field units whatever the unit system (the events editor's value box is untagged), so the limits are quoted in
+    // field units too; the toolbar's tagged fields quote them in the display units
+    function _evCheck(type, v, M, field) {
+        M = M || ST.M;
+        var fu = function (x, cat, imp) { return field ? _fmt(x, 0) + ' ' + imp : _u(x, cat, 0, imp); };
+        var lift = M && M.lift ? M.lift.type : null, chk = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false), pr = M && M.res ? +M.res.pr : NaN;
+        var bad = function (msg) { return { ok: false, msg: msg }; };
+        switch (type) {
+            case 'bean':
+                if (!chk) return bad('This well has no surface choke: use Shut in / Open.');
+                var bm = Math.max(EV_LIM.beanMax, Math.max.apply(null, _beans(M)));
+                if (!_fin(v) || v < 0 || v > bm) return bad('The bean must be between 0 and ' + bm + '/64 in (0 = shut in at the choke).');
+                return { ok: true, args: { bean64: v } };
+            case 'psep':
+                var pmax = _fin(pr) ? pr - PATM : Infinity;
+                if (!_fin(v) || v < EV_LIM.pSepMin || v >= pmax) return bad('The separator pressure must be at least ' + fu(EV_LIM.pSepMin, 'pressureG', 'psig') + (_fin(pmax) ? ' and below p̄r (' + fu(pmax, 'pressureG', 'psig') + ')' : '') + '.');
+                return { ok: true, args: { psig: v } };
+            case 'foamer':
+                if (_fin(v) && v < 0) return bad('The foamer concentration cannot be negative.');
+                return { ok: true, args: { on: _fin(v) && v > 0, ppm: _fin(v) ? v : 0, injMd: null } };
+            case 'gl':
+                if (lift !== 'gaslift') return bad('This well has no gas lift (Well Performance step ④).');
+                if (_fin(v) && v < 0) return bad('The lift-gas rate cannot be negative.');
+                return { ok: true, args: { qinj_Mscfd: _fin(v) ? v : 0, mode: 'valves' } };
+            case 'esp':
+                if (lift !== 'esp') return bad('This well has no ESP (Well Performance step ④).');
+                if (_fin(v) && v !== 0 && (v < EV_LIM.espMin || v > EV_LIM.espMax)) return bad('The ESP frequency must be 0 (off) or between ' + EV_LIM.espMin + ' and ' + EV_LIM.espMax + ' Hz.');
+                if (_fin(v) && v < 0) return bad('The ESP frequency cannot be negative.');
+                return { ok: true, args: { on: _fin(v) && v > 0, freq: _fin(v) ? v : 0, ramp_Hz_s: 1 } };
+            default: return { ok: true, args: {} };
+        }
+    }
+    function _refuse(msg) { ST.note = msg; _renderNote(); return { ok: false, code: 'RANGE', msg: msg }; }
+    function _beanApply() { var b = parseFloat(_val('wd_bean')); if (!_fin(b)) return null; var c = _evCheck('bean', b); if (!c.ok) return _refuse(c.msg); return _act(function (sim) { return sim.setChoke(b); }); }
+    function _psepApply() { var p = _canon(function () { return _numv('wd_psep'); }); if (!_fin(p)) return null; var c = _evCheck('psep', p); if (!c.ok) return _refuse(c.msg); return _act(function (sim) { return sim.setSeparator(p); }); }
     function _foamApply(on) { var ppm = _numv('wd_foam') || 0; return _act(function (sim) { return sim.setFoamer({ on: !!on && ppm > 0, ppm: ppm, injMd: null }); }); }
     function _liftApply() {
         var M = ST.M; if (!M) return null;
-        if (M.lift.type === 'esp') { var hz = _numv('wd_hz'), rp = _numv('wd_ramp'); return _act(function (sim) { return sim.setLift({ type: 'esp', on: _fin(hz) && hz > 0, freq: hz || 0, ramp_Hz_s: _fin(rp) && rp > 0 ? rp : 1 }); }); }
-        if (M.lift.type === 'gaslift') { var q = _canon(function () { return _numv('wd_glq'); }); return _act(function (sim) { return sim.setLift({ type: 'gaslift', qinj_Mscfd: q || 0, mode: 'valves' }); }); }
+        if (M.lift.type === 'esp') { var hz = _numv('wd_hz'), rp = _numv('wd_ramp'), ce = _evCheck('esp', hz, M); if (!ce.ok) return _refuse(ce.msg); return _act(function (sim) { return sim.setLift({ type: 'esp', on: _fin(hz) && hz > 0, freq: hz || 0, ramp_Hz_s: _fin(rp) && rp > 0 ? rp : 1 }); }); }
+        if (M.lift.type === 'gaslift') { var q = _canon(function () { return _numv('wd_glq'); }), cg = _evCheck('gl', q, M); if (!cg.ok) return _refuse(cg.msg); return _act(function (sim) { return sim.setLift({ type: 'gaslift', qinj_Mscfd: q || 0, mode: 'valves' }); }); }
         return null;
     }
     // WD4: an intermittent programme started now (timer or pressure trigger) or stopped (mode off)
@@ -47034,6 +47277,20 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (e.type === 'checkbox') e.checked = !!v; else e.value = String(v == null ? '' : v);
     }
     function _preset(key) {
+        var P = _presetDef(key);
+        key = P.key;
+        Object.keys(P.set).forEach(function (id) { _setCtl(id, P.set[id]); });
+        _setCtl('wd_preset', key);
+        ST.events = P.ev;
+        ST.note = P.note;
+        _syncScenario();
+        var C = G.WTS_wd_cases; if (C && typeof C.setRes === 'function' && G.WTS_wp_model && G.WTS_wp_model.TABLE_KEYS && G.WTS_wp_model.TABLE_KEYS.indexOf('dyn') !== -1) { try { C.setRes(undefined, key); } catch (e) { /* ignore */ } }
+        _build('preset');
+        _renderAll();
+        return { ok: true, key: key, events: _clone(ST.events), note: P.note };
+    }
+    // the events, control values and note of a preset (pure apart from reading the model; 4.6.2: also used on restore — welldyn-04)
+    function _presetDef(key) {
         var M = ST.M || _read(), gas = _isGas(M), b0 = (M && M.surface.choke.bean64) || 32, beans = _beans(M), H = 3600, ev = [], set = {};
         set.wd_start = 'steady'; set.wd_fallback = false; set.wd_resmode = 'ipr'; set.wd_prior = 'auto';
         var note = '';
@@ -47072,15 +47329,39 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             default:
                 key = 'steady'; set.wd_dur = 2;
         }
-        Object.keys(set).forEach(function (id) { _setCtl(id, set[id]); });
-        _setCtl('wd_preset', key);
-        ST.events = ev.map(function (e) { e.src = 'scenario'; return e; });
-        ST.note = note;
-        _syncScenario();
-        var C = G.WTS_wd_cases; if (C && typeof C.setRes === 'function' && G.WTS_wp_model && G.WTS_wp_model.TABLE_KEYS && G.WTS_wp_model.TABLE_KEYS.indexOf('dyn') !== -1) { try { C.setRes(undefined, key); } catch (e) { /* ignore */ } }
-        _build('preset');
-        _renderAll();
-        return { ok: true, key: key, events: _clone(ST.events), note: note };
+        return { key: key, ev: ev.map(function (e) { e.src = 'scenario'; return e; }), set: set, note: note };
+    }
+    // ── the scenario event schedule in the page record (4.6.2, audit welldyn-04): hooks.collect stores ST.events as x.events in
+    // wts_page_welldyn (so it reaches the autosave and project files); hooks.restore reads it back. A record from 4.6.1 (no x.events) gets
+    // the selected preset's events, so the Preset selector and the events table agree after a reload.
+    var EV_KEEP = { bean: 1, shutin: 1, open: 1, psep: 1, foamer: 1, gl: 1, esp: 1, cycle: 1, end: 1 }, EV_MAX = 200;
+    function _cleanEvents(a) {
+        if (!Array.isArray(a)) return null;
+        var out = [];
+        a.slice(0, EV_MAX).forEach(function (e) {
+            if (!_isObj(e) || !EV_KEEP[e.type]) return;
+            var t = +e.t; if (!_fin(t) || t < 0) return;
+            var args = {};
+            try { args = _isObj(e.args) ? JSON.parse(JSON.stringify(e.args)) : {}; } catch (er) { args = {}; }
+            out.push({ t: t, type: String(e.type), args: args, src: e.src === 'user' ? 'user' : 'scenario' });
+        });
+        out.sort(function (x, y) { return x.t - y.t; });
+        return out;
+    }
+    // after the silent restore (the controls hold their stored values): the stored schedule, else (a 4.6.1 record) the preset's events
+    function _eventsAfterRestore() {
+        var ev = ST.evRestored; ST.evRestored = null;
+        if (ev) { ST.events = ev; return; }
+        if (ST.events && ST.events.length) return;
+        var key = _val('wd_preset');
+        ST.events = key && key !== 'steady' ? _presetDef(key).ev : [];
+    }
+    function _storedEvents() {
+        try {
+            var st = G.localStorage, raw = st && st.getItem ? st.getItem('wts_page_' + KEY) : null, rec = raw ? JSON.parse(raw) : null;
+            var ev = rec && rec.x && _cleanEvents(rec.x.events);
+            return ev || [];
+        } catch (e) { return []; }
     }
 
     // ── CSV, replay file, cases ───────────────────────────────────────────────
@@ -47311,7 +47592,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var sk = _stateKey(v), si = _stateInfo(sk);
         var chk0 = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false);
         // review fix: no 'bean 0/64' on a well with no surface choke (gas lift / ESP examples)
-        out.push({ l: 'Well state', v: si.label, s: (v.open === 0 ? 'choke closed' : (chk0 && _fin(v.bean) && v.bean > 0 ? 'bean ' + _fmt(v.bean, 0) + '/64' : 'no choke')), st: si.st });
+        // 4.6.2: a well with no choke is closed at the wellhead; a choked well with its bean stroking to 0 reads 'choke closing', not 'no choke'
+        out.push({ l: 'Well state', v: si.label, s: (v.open === 0 ? (chk0 ? 'choke closed' : 'wellhead closed') : (chk0 ? (_fin(v.bean) && v.bean > 0 ? 'bean ' + _fmt(v.bean, 0) + '/64' : 'choke closed') : 'no choke')), st: si.st });
         if (gas) out.push({ l: 'Gas rate', v: _u(v.qg, 'gasRateSmall', 0, 'Mscf/d'), s: _fin(v.qo) ? 'cond. ' + _u(v.qo, 'liquidRate', 0, 'STB/d') : '' });
         else out.push({ l: 'Liquid rate', v: _u(v.qL, 'liquidRate', 0, 'STB/d'), s: _fin(v.qo) ? 'oil ' + _u(v.qo, 'liquidRate', 0, 'STB/d') : '' });
         out.push({ l: 'THP', v: _u(v.thp, 'pressureG', 0, 'psig'), s: '' });
@@ -47434,7 +47716,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var tb = _byId('wd_evbody'); if (!tb) return;
         var t = ST.sim ? ST.sim.state.t : 0, rows = [];
         var log = ST.rec ? ST.rec.events() : [];
-        log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>applied</td></tr>'); });
+        log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>' + (e.ignored ? 'ignored: ' + _esc(String(e.ignored).slice(0, 80)) : 'applied') + '</td></tr>'); });
         ST.events.forEach(function (e, i) {
             if (e.t < t - 1e-9 && ST.sim && t > 0) return;
             rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td><button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button></td></tr>');
@@ -47462,12 +47744,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!_fin(th) || th < 0) { ST.note = 'Enter the event time in hours (0 or more).'; _renderNote(); return null; }
         var t = th * 3600, now = ST.sim ? ST.sim.state.t : 0;
         if (ST.sim && t < now - 1e-9) { ST.note = 'Events in the past cannot be added: scrub back and continue from there, or add a later time.'; _renderNote(); return null; }
-        var args = {};
-        if (ty === 'bean') { if (!_fin(v)) { ST.note = 'Enter the bean in /64 in.'; _renderNote(); return null; } args.bean64 = v; }
-        else if (ty === 'psep') { if (!_fin(v)) { ST.note = 'Enter the separator pressure.'; _renderNote(); return null; } args.psig = v; }
-        else if (ty === 'foamer') args = { on: _fin(v) && v > 0, ppm: _fin(v) ? v : 0, injMd: null };
-        else if (ty === 'gl') args = { qinj_Mscfd: _fin(v) ? v : 0, mode: 'valves' };
-        else if (ty === 'esp') args = { on: _fin(v) && v > 0, freq: _fin(v) ? v : 0, ramp_Hz_s: 1 };
+        if (ty === 'bean' && !_fin(v)) { ST.note = 'Enter the bean in /64 in.'; _renderNote(); return null; }
+        if (ty === 'psep' && !_fin(v)) { ST.note = 'Enter the separator pressure.'; _renderNote(); return null; }
+        // 4.6.2 (audit welldyn-03): out-of-range values are refused with the reason, never listed (or logged as applied)
+        var chk = _evCheck(ty, v, null, true);
+        if (!chk.ok) { ST.note = 'Event not added: ' + chk.msg; _renderNote(); return null; }
+        var args = chk.args;
         var e = { t: t, type: ty, args: args, src: 'user' };
         ST.events.push(e); ST.events.sort(function (a, b) { return a.t - b.t; });
         if (ST.sim) ST.sim.schedule([e]);
@@ -47887,6 +48169,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── page entry points ────────────────────────────────────────────────────
     function render(body) {
         _pause('reset'); _cancel();
+        ST.evRestored = null;
         ST.M = _read();
         body.innerHTML = CSS + _bodyHtml();
         var U = _U();
@@ -47919,7 +48202,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     if (typeof document !== 'undefined' && document.addEventListener) {
         var gone = function () {
             if (!ST.sim && !ST.run) return;
-            _dispose(); ST.run = null; ST.runNote = null; ST.viewSim = null; ST.mHash = null; ST.optsHash = null; ST.events = [];
+            _dispose(); ST.run = null; ST.runNote = null; ST.viewSim = null; ST.mHash = null; ST.optsHash = null; ST.events = _storedEvents();
             ST.note = 'The well changed: the previous run was discarded.';
         };
         document.addEventListener('wts:well-changed', gone);
@@ -47958,7 +48241,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         badge: 'Production',
         bc: 'dc-b-green',
         desc: 'Play a Well Performance well in time: start-up, choke changes, shut-in and build-up, gas-well loading and unloading, foamer, intermittent production, gas-lift unloading and ESP start-up, with a recorder, replay files and cases.',
-        hooks: { silent: true, after: function () { G.calcWellDyn(); } },
+        hooks: { silent: true, after: function () { _eventsAfterRestore(); G.calcWellDyn(); },
+            collect: function () { return { events: _clone(ST.events) || [] }; },
+            restore: function (body, x) { ST.evRestored = x ? _cleanEvents(x.events) : null; } },
         render: function (body) { return G.renderWellDyn(body); }
     };
     if (Array.isArray(G.__WD_STUBS)) G.__WD_STUBS = G.__WD_STUBS.filter(function (s) { return !/^(renderWellDyn|calcWellDyn|WTS_welldyn_page|welldyn)\b/.test(String(s)); });
@@ -53884,7 +54169,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (rc && rc.classList) rc.classList.toggle('wp-off', !on);
         _glCard(on);
         if (!_byId('wpe_setcard')) { if (on) _drawPump(p); return; }
-        if (!S.tagged) { _tagAll(); S.tagged = true; _bindTable(); }
+        // tag / bind per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true; _bindTable();
         if (!on) return;
         _mdInfo(p);
         _drawPump(p);
@@ -60915,7 +61201,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── render (every solve) ─────────────────────────────────────────────────
     function render(live) {
         var p = P(); if (!p || !_byId('wpb_card')) return;
-        if (!S.tagged) { _tagAll(); S.tagged = true; }
+        // tag per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true;
         if (live) { if (_tab() === 'fcst' && S.fc) _drawFc(p); return; }
         _syncTabs(p);
         _renderTab(p);

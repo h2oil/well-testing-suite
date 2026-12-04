@@ -4,6 +4,8 @@
 //   max(3 × flash, 50 Mscf/d), P_in = P0 + K·q²), the whole-well-gas case; the three LP inputs (clamps, flow.sim); the base
 //   fields never move; the 'LP flare line / tank gas' box only once a rig-up with a surge tank is handed over (Metric display).
 'use strict';
+// 4.6.2: the host calcWTS runs in this file under the v3.3.1 steady laws (WTS_wtsLaws 'v331', GOLD.LEGACY_LAWS): its checks pin the
+// v3.3.x anchors and the v3.3.1 golden page; the corrected laws are pinned by tests/_wts-calc-v462.js and tests/wts-steady-laws.test.js
 
 const GOLD = require('../wts-calc-golden.js');
 const EQ = require('./_wts-equip-shapes.js');
@@ -14,7 +16,7 @@ const mix = (...a) => Object.assign({}, ...a);
 const BASE = GOLD.SETS[0].vals;
 const PSC = 14.696;
 let CALC = null;
-function calc() { if (!CALC) CALC = GOLD.makeCalc(GOLD.hostRegion()); return CALC; }
+function calc() { if (!CALC) CALC = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }); return CALC; }
 function flowOf(inputs, opts) { const r = calc().run(mix(BASE, inputs || {}), opts); if (!r.flow) throw new Error('no flow'); return r; }
 const rel = (a, b) => Math.abs(a - b) / Math.max(1e-12, Math.abs(b));
 const LP_TITLE = 'LP flare line / tank gas (FT-201)';
@@ -83,7 +85,7 @@ module.exports = [
     wp: WP,
     opts: false,
     run(app, assert) {
-      const C = GOLD.makeCalc(GOLD.hostRegion()), W = C.sandbox.window, $ = C.sandbox.$;
+      const C = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }), W = C.sandbox.window, $ = C.sandbox.$;
       const r = C.run(mix(BASE, {}));
       const g = GOLD.loadGolden().sets[0].page;
       assert.ok(r.page.res === g.res && r.page.res.indexOf(LP_TITLE) < 0, 'no rig-up handed over: the v3.3.1 page, no LP box');
@@ -119,7 +121,7 @@ module.exports = [
     },
   },
   {
-    name: 'WTSLPH page: the LP line inputs in the Dynamic Simulation card (untagged, autosaved, in flow.sim); the LP box in Metric shows m³/d and sm³/sm³',
+    name: 'WTSLPH page: the LP line inputs in the Dynamic Simulation card (length tagged since 4.6.2, autosaved, in flow.sim); the LP box in Metric shows m³/d and sm³/sm³',
     wp: WP,
     integration: true,
     run(app, assert) {
@@ -128,7 +130,9 @@ module.exports = [
       ['wts_lpNps', 'wts_lpSch', 'wts_lpLen'].forEach((id) => {
         const e = app.el(id); assert.ok(e, id);
         assert.strictEqual(e.closest('.card').querySelector('.card-title').textContent, 'Dynamic Simulation', id + ' card');
-        assert.ok(!e.getAttribute('data-wts-unit-cat'), id + ' untagged (D28)');
+        // 4.6.2 (units-05): the line length follows the unit system (length); the two selects stay untagged
+        if (id === 'wts_lpLen') assert.strictEqual(e.getAttribute('data-wts-unit-cat'), 'length', id + ' tagged length');
+        else assert.ok(!e.getAttribute('data-wts-unit-cat'), id + ' untagged (D28)');
       });
       assert.strictEqual(app.el('wts_lpNps').value, '3');
       app.change('wts_lpNps', '4'); app.input('wts_lpLen', '400'); app.flush(500);
@@ -170,7 +174,7 @@ module.exports = [
       assert.ok(flowOf({ wts_sepByDest: 'surge', wts_Psep: '20', wts_Psurge: '25' }).flow.sepBy.P0_psig === 25, 'no Psep − 10 bound');
       assert.strictEqual(flowOf({ wts_sepByDest: 'export' }).flow.sepBy.dest, 'flare', 'unknown → burner line');
       assert.deepStrictEqual(J(GOLD.baseFields(f)), J(GOLD.baseFields(flowOf({ wts_sepByDest: 'flare' }).flow)), 'base fields do not depend on the destination');
-      const C = GOLD.makeCalc(GOLD.hostRegion()), W = C.sandbox.window, $ = C.sandbox.$;
+      const C = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }), W = C.sandbox.window, $ = C.sandbox.$;
       const r = C.run(mix(BASE, { wts_sepByDest: 'surge' }));
       W.wtsRenderResults(r.flow, mix(RIG_ALL_IN, { separator: false }));
       const h = $('wts_res').innerHTML, w = $('wts_warn').innerHTML;
@@ -185,7 +189,7 @@ module.exports = [
     wp: WP,
     opts: false,
     run(app, assert) {
-      const C = GOLD.makeCalc(GOLD.hostRegion()), W = C.sandbox.window, $ = C.sandbox.$;
+      const C = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }), W = C.sandbox.window, $ = C.sandbox.$;
       const r = C.run(mix(BASE, { wts_sepByDest: 'surge' })), sb = r.flow.sepBy, fb = flowOf({ wts_sepByDest: 'flare' }).flow.sepBy;
       // alt = the burner-line block of the same inputs (CK-102 skipped there: the default calc stays inside the timing gate)
       const a = J(sb.alt), b = J(fb);
@@ -293,7 +297,7 @@ module.exports = [
     wp: WP,
     opts: false,
     run(app, assert) {
-      const C = GOLD.makeCalc(GOLD.hostRegion()), W = C.sandbox.window, $ = C.sandbox.$;
+      const C = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }), W = C.sandbox.window, $ = C.sandbox.$;
       const RIG2 = mix(RIG_ALL_IN, { separator: false, surge2: true });
       // 0.2 MMSCFD: over one PCV-201 (about 0.14), under PCV-201 + PCV-203 (about 0.29)
       const r = C.run(mix(BASE, { wts_sepByDest: 'surge', wts_Qg: '0.2' })), sb = r.flow.sepBy, cap = sb.gasCapEst_mmscfd;
