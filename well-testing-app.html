@@ -11538,7 +11538,7 @@ window.calcVDrop=function(){
 // platform changes only; aim for 3-10 items per release.
 const RELEASE_NOTES = [
     { ver:'v4.7', date:'2026-12-04', title:'Units, formats and interpretation confidence',
-      note:'Numbers follow the app&rsquo;s decimal-comma option instead of the browser language, absolute pressures and standard gas volumes are labelled correctly in Metric mode, PRiSM adopts a more complex model only when the data show it, DFIT closure and uncertainty labels say when they are provisional, and Live Data keeps tag values and history right after faults and unit changes.',
+      note:'Number formats, Metric pressure and gas labels, PRiSM and DFIT confidence, and Live Data fixes.',
       items:[
         ['ux', 'One number format', 'Numbers on screen, in reports and in CSV / JSON exports follow the app&rsquo;s 1,5 decimal-comma option instead of the browser language. With the option off they read 1,234.5; with it on they read 1234,5 with no thousands separator, so a copied result can no longer be read 1000 times too small or too large.'],
         ['ux', 'CSV and JSON exports', 'Exports put the correct value in the Number column in any browser language and fill the Unit column for inputs and table columns. Ranges such as &ldquo;3 &ndash; 5 minutes&rdquo; stay as text instead of being split into a wrong number and unit.'],
@@ -11549,7 +11549,7 @@ const RELEASE_NOTES = [
         ['ux', 'Metric text', 'The base-conditions text reads in &deg;C / kPa(a), vessel, separator and heater companions show the metric value first, and the Souders-Brown K values show in m/s. Mini WellOS shows metric units before data arrives.'],
         ['ux', 'Well Dynamics in Metric', 'Event values are typed in the page units (kPa(g), Sm&sup3;/d), cumulative volumes read m&sup3; / 10&sup3; Sm&sup3;, total compressibility converts, and the CSV follows the page units by default.'],
         ['ux', 'Well Performance in Metric', 'Dogleg severity in &deg;/30 m, oil compressibility in 1/kPa, the strings hint in mm, and sensitivity values for WGR, CGR and k&middot;h entered in metric units.'],
-        ['prism', 'Model choice in Analyse', 'PRiSM &#9654; Analyse adopts a boundary, double-porosity, composite or fracture model only when the derivative shows its effect above the gauge noise. A model whose extra parameter the data cannot determine is ranked below the homogeneous model and listed as possible, so infinite-acting data with gauge noise no longer report a boundary.'],
+        ['prism', 'Model choice in Analyse', 'PRiSM &#9654; Analyse adopts a boundary, double-porosity, composite or fracture model only when the derivative shows it above the gauge noise; otherwise it is listed as possible below the homogeneous model.'],
         ['prism', 'Undetermined storage', 'PRiSM holds a wellbore storage coefficient the data cannot determine at its fitted value and says so on the results rail, instead of showing an uncertainty of thousands of percent.'],
         ['prism', 'Radial-flow window and inputs', 'Straight-line analysis chooses a longer radial-flow window on noisy data and shows its length in log cycles, and no longer computes skin from a porosity of 1 or more. Well &amp; Test keeps a compressibility, formation volume factor, viscosity, thickness, porosity or wellbore radius typed as 0 or less (porosity 1 or more), marks it invalid and no longer replaces it silently.'],
         ['prism', 'DFIT closure on &alpha; = 1', 'DFIT checks the automatic closure on the &alpha; = 1 G-function; when that reading describes the data better and gives a different closure, the closure label is lowered and marked provisional. Step &#9314; shows closure, G<sub>c</sub> and efficiency for &alpha; = &frac12;, 0.75 and 1.'],
@@ -120578,7 +120578,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 bbb6c233,view-p 780 1688 6955910f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 011c149a",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 5ab9489f",
-    "releasenotes": "view-d 1280 800 e0789202,view-p 780 1688 bec72d83",
+    "releasenotes": "view-d 1280 800 6ed29894,view-p 780 1688 c50faa61",
     "scale": "card-d 431 267 52db40a0,card-p 756 510 226ab80c,view-d 1280 800 45f67592,view-p 780 1688 8db2e33f",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 f2bbb50e",
@@ -120601,7 +120601,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8269880;   // total size of the image files (the offline download label)
+  M.bytes = 8265366;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
