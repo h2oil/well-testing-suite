@@ -62,6 +62,16 @@ function set(app, vals) {
     if (String(e.tagName).toUpperCase() === 'SELECT') app.select(k, String(vals[k])); else app.input(k, String(vals[k]));
   }
 }
+// Hand reference (4.8.1 review): two Gilbert (1954) chokes in series, P2 by bisection so both pass the same rate, each at its own
+// upstream pressure (psig; ratios absolute); above 0.588 the rate × √((1 − r²)/(1 − 0.588²)) (the page's provisional extension).
+function gilbertPair(P1, P3, s1, s2, glr, pa = 14.696) {
+  const rc = 0.588, K = 435 * Math.pow(glr / 1000, 0.546);
+  const q = (pu, pd, S) => { const r = pd / pu; const f = r <= rc ? 1 : r >= 1 ? 0 : Math.sqrt((1 - r * r) / (1 - rc * rc)); return (pu - pa) * Math.pow(S, 1.89) / K * f; };
+  const P1a = P1 + pa, P3a = P3 + pa; let lo = P3a, hi = P1a;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (q(P1a, m, s1) > q(m, P3a, s2)) lo = m; else hi = m; }
+  const P2a = (lo + hi) / 2;
+  return { P2: P2a - pa, Q: q(P1a, P2a, s1), r1: P2a / P1a, r2: P3a / P2a };
+}
 function setMetric(app, on) {
   const U = app.win.WTS_units;
   if (!U || typeof U.setSystem !== 'function') throw new Error('WTS_units.setSystem missing');
@@ -345,12 +355,14 @@ module.exports = [
       app.win.calcChoke();
       const S = 64 * Math.pow(1 / (1 / Math.pow(32 / 64, 4) + 1 / Math.pow(24 / 64, 4)), 0.25);   // 22.406
       const ql = 1500 * Math.pow(S, 1.89) / (435 * Math.pow(0.72, 0.546));                     // 1471.2 (equivalent bean)
-      // subcritical quadratic balance in absolute pressure: P2² = (CA1²P1² + CA2²P3²)/(CA1²+CA2²)
-      const w1 = Math.pow(32, 4), w2 = Math.pow(24, 4), P1a = 1514.696, P3a = 514.696;
-      const P2a = Math.sqrt((w1 * P1a * P1a + w2 * P3a * P3a) / (w1 + w2));                   // 1344.1 psia; P3a/P2a 0.383 → choke 2 critical
+      // 4.8.1 review: P2 so that both chokes pass the same Gilbert rate (hand pair: P2 1,356.6 psig, r2 0.375 → choke 2 critical;
+      // the old sub-critical balance gave P2a 1,344.1 psia and a rate that rose with P3)
+      const h = gilbertPair(1500, 500, 32, 24, 720), P2a = h.P2 + 14.696;
+      assert.ok(h.r2 <= 0.588 && h.r1 > 0.588, 'hand: only choke 2 critical');
       assert.near(rv(app, 'c_res', 'Intermediate Pressure'), P2a - 14.696, 0.1);
-      // 4.8.1 (metering-r01): choke 2 controls (critical) → Gilbert through 24/64 at P2 = 1,484.8 BPD (was the equivalent bean, 1,471.2)
+      // choke 2 controls (critical) → Gilbert through 24/64 at P2 = 1,515.2 BPD (4.8: the equivalent bean, 1,471.2)
       const q2 = (P2a - 14.696) * Math.pow(24, 1.89) / (435 * Math.pow(0.72, 0.546));
+      assert.rel(q2, h.Q, 1e-6, 'hand: both chokes pass the same rate');
       assert.rel(rv(app, 'c_res', 'Liquid Rate'), q2, 1e-3, 'Gilbert liquid rate, controlling choke 2 at P2');
       assert.rel(rv(app, 'c_res', 'Oil Rate'), q2 * 0.9, 1e-3, 'oil = liquid·(1−WC)');
       assert.rel(rv(app, 'c_res', 'Equivalent-Bean Liquid Rate'), ql, 1e-3, 'equivalent bean, indicative');

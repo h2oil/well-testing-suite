@@ -71,6 +71,16 @@ function dualGasDak(P1, P3, s1, s2, cd, sg, tF) {
 }
 // Gilbert (1954): q_liq = p1[psig]·S^1.89/(435·R^0.546), R = GLR in Mscf/bbl.
 const gilbert = (p, S, glrScf) => p * Math.pow(S, 1.89) / (435 * Math.pow(glrScf / 1000, 0.546));
+// Hand reference (4.8.1 review): two Gilbert (1954) chokes in series, P2 by bisection so both pass the same rate, each at its own
+// upstream pressure (psig; ratios absolute); above 0.588 the rate × √((1 − r²)/(1 − 0.588²)) (the page's provisional extension).
+function gilbertPair(P1, P3, s1, s2, glr, pa = 14.696) {
+  const rc = 0.588, K = 435 * Math.pow(glr / 1000, 0.546);
+  const q = (pu, pd, S) => { const r = pd / pu; const f = r <= rc ? 1 : r >= 1 ? 0 : Math.sqrt((1 - r * r) / (1 - rc * rc)); return (pu - pa) * Math.pow(S, 1.89) / K * f; };
+  const P1a = P1 + pa, P3a = P3 + pa; let lo = P3a, hi = P1a;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (q(P1a, m, s1) > q(m, P3a, s2)) lo = m; else hi = m; }
+  const P2a = (lo + hi) / 2;
+  return { P2: P2a - pa, Q: q(P1a, P2a, s1), r1: P2a / P1a, r2: P3a / P2a };
+}
 const GAS = { c_ft: 'gas', c_P3: 500, c_T: 150, c_s1: 32, c_cd1: 0.85, c_s2: 24, c_cd2: 0.85, c_SG: 0.65, c_patm: 14.696 };
 
 module.exports = [
@@ -82,10 +92,12 @@ module.exports = [
       app.hook.nav('choke');
       set(app, { c_ft: 'multi', c_P1: 1500, c_P3: 100, c_s1: 24, c_s2: 32, c_cd1: 0.85, c_cd2: 0.85, c_GOR: 800, c_WC: 10, c_patm: 14.696 });
       app.win.calcChoke();
-      // P2a² = (24⁴·1514.696² + 32⁴·114.696²)/(24⁴ + 32⁴) → P2a 749.3 psia; r1 = 0.495 ≤ 0.588 → choke 1 critical, controls
-      const w1 = 24 ** 4, w2 = 32 ** 4, P2a = Math.sqrt((w1 * 1514.696 ** 2 + w2 * 114.696 ** 2) / (w1 + w2));
-      assert.near(rv(app, 'c_res', 'Intermediate Pressure'), P2a - 14.696, 0.06, 'P2 (unchanged sub-critical balance)');
-      assert.ok(P2a / 1514.696 < 0.588, 'hand: choke 1 critical');
+      // 4.8.1 review: both chokes critical → Gilbert(P1, 24) = Gilbert(P2, 32): P2 = 1,500·(24/32)^1.89 = 870.9 psig (r1 0.585 ≤ 0.588,
+      // just critical; the sub-critical balance showed 734.6 psig, which cannot pass the rate shown through 32/64)
+      const P2a = 1500 * Math.pow(24 / 32, 1.89) + 14.696;
+      assert.near(gilbertPair(1500, 100, 24, 32, 720).P2, P2a - 14.696, 0.01, 'hand pair = closed form');
+      assert.near(rv(app, 'c_res', 'Intermediate Pressure'), P2a - 14.696, 0.06, 'P2 from the Gilbert pair');
+      assert.ok(P2a / 1514.696 < 0.588 && 114.696 / P2a < 0.588, 'hand: both critical');
       assert.includes(row(app, 'c_res', 'Controlling Choke').v, 'Choke 1 (24/64") — critical');
       const q1 = gilbert(1500, 24, 720);                                         // 1,675.3 BPD
       assert.near(q1, 1675.3, 0.05, 'hand Gilbert, choke 1 alone at P1');
@@ -94,32 +106,37 @@ module.exports = [
       assert.rel(rv(app, 'c_res', 'Oil Rate'), q1 * 0.9, 1e-4, 'oil = liquid·(1 − WC)');
       const Seq = 64 * Math.pow(1 / (1 / Math.pow(24 / 64, 4) + 1 / Math.pow(32 / 64, 4)), 0.25);   // 22.41/64
       assert.rel(rv(app, 'c_res', 'Equivalent-Bean Liquid Rate (indicative)'), gilbert(1500, Seq, 720), 1e-4, 'indicative row = the old rate');
-      assert.includes(txt(app, 'c_res'), 'controlling critical choke at its own upstream pressure');
+      assert.includes(txt(app, 'c_res'), 'P2 solved so that both chokes pass the same Gilbert rate');
+      assert.ok(!/provisional/.test(row(app, 'c_res', 'Liquid Rate').l), 'choke 1 critical: the rate does not rest on the extension');
       assert.equal(app.win._chokeLast.qBasis, 'choke 1');
       clean(assert, app, 'r01 choke 1');
     },
   },
   {
-    name: 'F481 Dual Choke multiphase (metering-r01): choke 2 controls at P2; neither critical → equivalent bean, indicative; CSV carries the basis',
+    name: 'F481 Dual Choke multiphase (metering-r01): choke 2 controls at P2; neither critical → provisional sub-critical extension; CSV carries the basis',
     wp: WP,
     run(app, assert) {
       app.hook.nav('choke');
-      // 32/64 then 24/64, 1,500 → 500 psig: P2a = √((32⁴·1514.696² + 24⁴·514.696²)/(32⁴ + 24⁴)) = 1,344.1 psia, r2 = 0.383 critical
+      // 32/64 then 24/64, 1,500 → 500 psig: hand pair P2 1,356.6 psig, r1 0.905, r2 0.375 → only choke 2 critical
       set(app, { c_ft: 'multi', c_P1: 1500, c_P3: 500, c_s1: 32, c_s2: 24, c_cd1: 0.85, c_cd2: 0.85, c_GOR: 800, c_WC: 10, c_patm: 14.696 });
       app.win.calcChoke();
-      const w1 = 32 ** 4, w2 = 24 ** 4, P2a = Math.sqrt((w1 * 1514.696 ** 2 + w2 * 514.696 ** 2) / (w1 + w2)), P2 = P2a - 14.696;
-      assert.ok(514.696 / P2a < 0.588 && P2a / 1514.696 > 0.588, 'hand: only choke 2 critical');
+      const h = gilbertPair(1500, 500, 32, 24, 720), P2 = h.P2;
+      assert.ok(h.r2 < 0.588 && h.r1 > 0.588, 'hand: only choke 2 critical');
+      assert.near(rv(app, 'c_res', 'Intermediate Pressure'), P2, 0.06, 'P2 from the Gilbert pair');
       assert.includes(row(app, 'c_res', 'Controlling Choke').v, 'Choke 2 (24/64") — critical');
-      assert.rel(rv(app, 'c_res', 'Liquid Rate'), gilbert(P2, 24, 720), 1e-4, 'Gilbert through choke 2 at P2 = 1,484.8 BPD');
-      assert.includes(row(app, 'c_res', 'Liquid Rate').l, 'Choke 2 at P2');
-      // both sub-critical (P3 900 psig): Gilbert is outside its basis — the equivalent bean at P1, labelled indicative, no extra row
+      assert.rel(rv(app, 'c_res', 'Liquid Rate'), gilbert(P2, 24, 720), 1e-4, 'Gilbert through choke 2 at P2 = 1,515.2 BPD');
+      assert.includes(row(app, 'c_res', 'Liquid Rate').l, 'Choke 2 at P2 (critical), sub-critical extension — provisional, not verified against a published example');
+      // both sub-critical (P3 900 psig): the solved pair on the provisional extension, the equivalent bean as the indicative row
       set(app, { c_P3: 900 });
       app.win.calcChoke();
+      const h9 = gilbertPair(1500, 900, 32, 24, 720);
+      assert.ok(h9.r1 > 0.588 && h9.r2 > 0.588, 'hand: neither critical');
+      assert.rel(rv(app, 'c_res', 'Liquid Rate'), h9.Q, 1e-4, 'solved pair rate 1,426.8 BPD');
+      assert.includes(row(app, 'c_res', 'Liquid Rate').l, 'sub-critical extension — provisional');
       const Seq = 64 * Math.pow(1 / (1 / Math.pow(32 / 64, 4) + 1 / Math.pow(24 / 64, 4)), 0.25);
-      assert.rel(rv(app, 'c_res', 'Liquid Rate'), gilbert(1500, Seq, 720), 1e-4);
-      assert.includes(row(app, 'c_res', 'Liquid Rate').l, 'equivalent bean, indicative');
-      assert.ok(!rows(app, 'c_res').some((r) => /Equivalent-Bean Liquid Rate/.test(r.l)), 'no second indicative row');
+      assert.rel(rv(app, 'c_res', 'Equivalent-Bean Liquid Rate (indicative)'), gilbert(1500, Seq, 720), 1e-4);
       assert.includes(txt(app, 'c_res'), 'Neither choke is critical');
+      assert.includes(txt(app, 'c_res'), 'provisional — not verified against a published example');
       // CSV export: rate, basis and the indicative rate
       set(app, { c_P3: 500 });
       app.win.calcChoke();
@@ -128,9 +145,33 @@ module.exports = [
       const d = app.downloads[n0];
       assert.ok(d && /choke_results\.csv/.test(d.filename), 'CSV downloaded');
       const csv = String(d.content);
-      assert.ok(/Liquid Rate Basis[",;]+Choke 2 \(critical\)/.test(csv), 'basis in the CSV: ' + csv.slice(0, 400));
+      assert.ok(/Liquid Rate Basis[",;]+Choke 2 \(critical; sub-critical extension, provisional/.test(csv), 'basis in the CSV: ' + csv.slice(0, 400));
       assert.ok(/Equivalent-Bean Liquid Rate \(indicative\)/.test(csv), 'indicative rate in the CSV');
       clean(assert, app, 'r01 choke 2');
+    },
+  },
+  {
+    name: 'F481 Dual Choke multiphase (4.8.1 review): P2 from the Gilbert pair — 24/64 + 28.2/64 rate the same at P3 0 and 100 psig, never rising with back pressure, no jump at a bean change',
+    wp: WP,
+    run(app, assert) {
+      app.hook.nav('choke');
+      const base = { c_ft: 'multi', c_P1: 1500, c_s1: 24, c_cd1: 0.85, c_cd2: 0.85, c_GOR: 800, c_WC: 10, c_patm: 14.696 };
+      const q = (P3, s2) => { set(app, Object.assign({}, base, { c_P3: P3, c_s2: s2 })); app.win.calcChoke(); return { q: rv(app, 'c_res', 'Liquid Rate'), L: app.win._chokeLast }; };
+      // 93fb1cc: 1,675.3 BPD (choke 1) at P3 0 and 1,331.1 (choke 2) at P3 100 — −21 % for 100 psi
+      const a = q(0, 28.2), b = q(100, 28.2), h = gilbertPair(1500, 100, 24, 28.2, 720);
+      assert.ok(a.L.r2 <= 0.588 && b.L.r2 <= 0.588 && a.L.ctl === 2 && b.L.ctl === 2, 'choke 2 critical and controlling at both');
+      assert.rel(a.q, b.q, 1e-6, 'choke 2 critical: the rate does not depend on P3 (' + a.q + ' / ' + b.q + ')');
+      assert.rel(b.q, h.Q, 1e-4, 'hand pair 1,527.5 BPD');
+      // 93fb1cc: 1,318.6 → 1,454.9 BPD as P3 rose 0 → 500 psig
+      let prev = Infinity;
+      for (let P3 = 0; P3 <= 800; P3 += 50) { const x = q(P3, 28.2).q; assert.ok(x <= prev + 1e-6, 'P3 ' + P3 + ': ' + x + ' not above ' + prev); prev = x; }
+      // 93fb1cc: 1,325.5 BPD at 28.0/64 and 1,675.3 at 28.4/64 (+26 %)
+      const lo = q(100, 28.0).q, hi = q(100, 28.4).q;
+      assert.ok(Math.abs(hi / lo - 1) < 0.03, 's2 28.0 → 28.4: ' + lo + ' → ' + hi);
+      // the switch of the controlling choke is continuous: rate just either side of the bean where choke 1 becomes critical
+      const s1c = q(100, 31.6).q, s2c = q(100, 31.8).q;
+      assert.ok(Math.abs(s2c / s1c - 1) < 0.02, 'around the switch: ' + s1c + ' → ' + s2c);
+      clean(assert, app, 'review pair');
     },
   },
   // ── health-11 ───────────────────────────────────────────────────────────
@@ -277,6 +318,47 @@ module.exports = [
         assert.ok(!/MSCF|psi/.test(txt(app, 'cf_gres')), 'no field units in metric results');
       } finally { U.setSystem('imperial'); }
       clean(assert, app, 'r02 metric');
+    },
+  },
+  {
+    name: 'F481 Choke Flow gas (4.8.1 review): table / nozzle ratio at the defaults pinned (2/64 0.773, 128/64 1.186) with the 10 % warning; Downstream Pressure limit = −(local atmosphere), in display units',
+    wp: WP,
+    run(app, assert) {
+      app.hook.nav('chokeflow');
+      set(app, { cf_cs: 2, cf_whp: 3000, cf_p2: 100, cf_wht: 120, cf_sg: 0.7, cf_cd: 0.85, cf_patm: 14.696 });
+      app.win.calcChokeGas();
+      assert.near(rv(app, 'cf_gres', 'Table / Nozzle-Equation Rate'), 0.773, 0.0015, '2/64: the table reads ≈ 23 % low');
+      assert.includes(txt(app, 'cf_gres'), '⚠ The coefficient table differs from the nozzle-equation rate by -23 %');
+      set(app, { cf_cs: 16 });
+      app.win.calcChokeGas();
+      assert.near(rv(app, 'cf_gres', 'Table / Nozzle-Equation Rate'), 0.989, 0.0015, '16/64: −1.1 % (not +3 %)');
+      assert.ok(!/coefficient table differs/.test(txt(app, 'cf_gres')), 'no ratio warning inside ±10 %');
+      set(app, { cf_cs: 128 });
+      app.win.calcChokeGas();
+      assert.near(rv(app, 'cf_gres', 'Table / Nozzle-Equation Rate'), 1.186, 0.0015, '128/64: +18.6 % (not +21 %)');
+      assert.includes(txt(app, 'cf_gres'), '⚠ Above 40/64 the coefficient table implies a nozzle Cd above 1');
+      // vacuum limit from the page atmosphere: 12 psia → −12 psig; −13 psig (−1 psia) is refused, −11 psig computes
+      set(app, { cf_cs: 32, cf_patm: 12, cf_p2: -13 });
+      app.win.calcChokeGas();
+      assert.includes(txt(app, 'cf_gres'), 'Downstream Pressure must be above full vacuum (-12 psig)', txt(app, 'cf_gres'));
+      assert.ok(!/14\.696/.test(txt(app, 'cf_gres')), 'no fixed 14.696 limit');
+      set(app, { cf_p2: -11 });
+      app.win.calcChokeGas();
+      assert.ok(rv(app, 'cf_gres', 'Gas Rate') > 0, '−11 psig at 12 psia computes');
+      set(app, { cf_patm: 14.696, cf_p2: 100 });
+      app.win.calcChokeGas();
+      clean(assert, app, 'review chokeflow');
+      // Metric: −150 kPa(g) is below full vacuum; the message is in kPa(g)
+      const U = app.win.WTS_units;
+      U.setSystem('metric');
+      try {
+        app.hook.nav('chokeflow');
+        set(app, { cf_p2: -150, cf_patm: 101.325 });
+        app.win.calcChokeGas();
+        const t = txt(app, 'cf_gres');
+        assert.ok(/Downstream Pressure must be above full vacuum \(-101\.3 kPa\(g\)\)/.test(t), 'metric message: ' + t.slice(0, 300));
+        assert.ok(!/psig/.test(t), 'no psig in the metric message');
+      } finally { U.setSystem('imperial'); }
     },
   },
 ];

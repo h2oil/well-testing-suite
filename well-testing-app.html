@@ -5656,14 +5656,23 @@ window.calcChoke = function(){
         [[P1a,'choke 1'],[P2a,'choke 2']].forEach(([p,w],i)=>{const r=gz({sg:SG,p:p,t:T});
             if(r&&r.ok){ zUp[i]=r.z; (r.warnings||[]).forEach(x=>{const m='Z upstream of '+w+': '+x; if(zWarn.indexOf(m)===-1) zWarn.push(m);}); }});
     } else {
-        // Multiphase: subcritical equal-flow balance CA1²(P1²−P2²) = CA2²(P2²−P3²)
-        // in ABSOLUTE pressure → P2² = (CA1²·P1² + CA2²·P3²)/(CA1² + CA2²).
-        P2a=Math.sqrt((P1a*P1a*CA1sq+P3a*P3a*CA2sq)/(CA1sq+CA2sq));
         // Gilbert (1954): q_liq = P1(psig)·S^1.89 / (435·R^0.546), R = GLR in MSCF/STB.
         // Audit fix (G1): R is the gas-LIQUID ratio, so GLR = GOR·(1 − WC); the old code
         // used GOR directly and labelled the gross-liquid result "oil rate".
         GLR=GOR*(1-WC/100);
         QliqEq=P1*Math.pow(deq64,1.89)/(435*Math.pow(GLR/1000,0.546));   // equivalent bean at P1 (indicative only)
+        // 4.8.1 review (metering-r01 follow-up): P2 is solved from the same law that gives the rate, as on the gas branch —
+        // bisect P2 so that both chokes pass the same Gilbert rate, each at its own upstream pressure (psig; ratios absolute).
+        // At P_down/P_up ≤ 0.588 a choke passes the Gilbert rate; above it a sub-critical extension Gilbert × √((1 − r²)/(1 − 0.588²))
+        // (the old equal-flow balance shape, continuous at 0.588 and 0 at r = 1) — provisional, not verified against a published
+        // example (D17). Up to 4.8.1 P2 came from the sub-critical balance CA1²(P1²−P2²) = CA2²(P2²−P3²), which does not match
+        // Gilbert: with choke 2 critical the rate rose with P3 and jumped ≈ 26 % where the controlling choke changed. Gilbert has
+        // no Cd, so the Cd inputs act on the gas branch only.
+        const gK=435*Math.pow(GLR/1000,0.546), cSub=Math.sqrt(1-crit*crit);
+        const qG=(puA,pdA,S)=>{const r=pdA/puA, f=r<=crit?1:(r>=1?0:Math.sqrt(1-r*r)/cSub); return (puA-PATM)*Math.pow(S,1.89)/gK*f;};
+        let lo=P3a, hi=P1a;
+        for(let i=0;i<100;i++){const m=(lo+hi)/2; if(qG(P1a,m,s1)>qG(m,P3a,s2)) lo=m; else hi=m;}
+        P2a=(lo+hi)/2;
     }
     const P2=P2a-PATM;
     const dp1=P1-P2, dp2=P2-P3, dpT=P1-P3;
@@ -5679,8 +5688,10 @@ window.calcChoke = function(){
         // rate comes from the controlling critical choke — choke 1 at P1, or choke 2 at P2 (psig). The equivalent bean at P1
         // (the rate up to 4.8) read 12 % low at 24/64 + 32/64, 1,500 → 100 psig: it is kept as an indicative row. With neither
         // choke critical Gilbert is outside its basis and only the indicative equivalent-bean rate is shown.
-        if(ctlCrit){ const pu=ctl===2?P2:P1; Qliq=pu*Math.pow(ctlS,1.89)/(435*Math.pow(GLR/1000,0.546)); qBasis='choke '+ctl; }
-        else { Qliq=QliqEq; qBasis='eq'; }
+        // 4.8.1 review: the rate of the solved pair (both chokes pass it). Only a critical choke 1 fixes it without the provisional
+        // extension; otherwise P2 (and so the rate) rests on it (qBasis 'sub'). 'eq' (equivalent bean as the rate) is no longer produced.
+        { const pu=ctl===2?P2:P1, ru=ctl===2?r2:r1, f=ru<=crit?1:(ru>=1?0:Math.sqrt(1-ru*ru)/Math.sqrt(1-crit*crit));
+          Qliq=pu*Math.pow(ctlS,1.89)/(435*Math.pow(GLR/1000,0.546))*f; qBasis=c1?'choke 1':'sub'; }
         Qoil=Qliq*(1-WC/100);
     }
     // Metric mode: show a metric companion beside each field-unit result
@@ -5704,7 +5715,7 @@ window.calcChoke = function(){
         ${ft==='gas'?`<div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${fmt(Qgas,1)} MSCF/D${mC(Qgas,_sm3PerScf()*1000,0,'Sm³/d')}</span></div>
         <div class="rrow"><span class="rl">Z Upstream of Choke 1 (DAK)</span><span class="rv">${fmt(zUp[0],4)}</span></div>
         <div class="rrow"><span class="rl">Z Upstream of Choke 2 (DAK)</span><span class="rv">${fmt(zUp[1],4)}</span></div>`
-                     :`<div class="rrow"><span class="rl">Liquid Rate (Gilbert, ${qBasis==='eq'?'equivalent bean, indicative':'Choke '+ctl+' at '+(ctl===2?'P2':'P1')})</span><span class="rv">${fmt(Qliq,1)} BPD${mC(Qliq,0.158987,1,'m³/d')}</span></div>
+                     :`<div class="rrow"><span class="rl">Liquid Rate (Gilbert, ${qBasis==='eq'?'equivalent bean, indicative':qBasis==='sub'?'Choke '+ctl+' at '+(ctl===2?'P2':'P1')+' ('+(ctlCrit?'critical':'sub-critical')+'), sub-critical extension — provisional, not verified against a published example':'Choke '+ctl+' at '+(ctl===2?'P2':'P1')})</span><span class="rv">${fmt(Qliq,1)} BPD${mC(Qliq,0.158987,1,'m³/d')}</span></div>
         <div class="rrow"><span class="rl">Oil Rate (Gilbert)</span><span class="rv">${fmt(Qoil,1)} BPD${mC(Qoil,0.158987,1,'m³/d')}</span></div>
         ${qBasis==='eq'?'':`<div class="rrow"><span class="rl">Equivalent-Bean Liquid Rate (indicative)</span><span class="rv">${fmt(QliqEq,1)} BPD${mC(QliqEq,0.158987,1,'m³/d')}</span></div>`}
         <div class="rrow"><span class="rl">GLR used</span><span class="rv">${fmt(GLR,0)} SCF/STB${mC(GLR,_sm3PerScf()/0.158987294928,1,'Sm³/Sm³')}</span></div>`}
@@ -5716,7 +5727,7 @@ window.calcChoke = function(){
     </div>
     <div class="info-bar" style="margin-top:12px">${ft==='gas'
         ?'Gas: API 14B gas choke (nozzle) equation (k = 1.28, Z from the Gas PVT engine: Sutton, DAK) balanced across both chokes; critical ratio '+fmt(crit,3)+'. '+_baseNote(_bcCk)
-        :'Multiphase: P2 from a subcritical equal-flow balance; Gilbert rate (GLR = GOR &times; (1 &minus; WC)) through the controlling critical choke at its own upstream pressure; the equivalent-bean rate is indicative only; critical ratio 0.588 (Gilbert, p1 &ge; 1.7&middot;p2).'+(r1>crit&&r2>crit?' Neither choke is critical, so the Gilbert rate is outside its basis (indicative only).':'')}</div>
+        :'Multiphase: P2 solved so that both chokes pass the same Gilbert rate (GLR = GOR &times; (1 &minus; WC)), each at its own upstream pressure; critical ratio 0.588 (Gilbert, p1 &ge; 1.7&middot;p2); the equivalent-bean rate is indicative only; Cd applies to gas only.'+(r1>crit||r2>crit?' Above the critical ratio a sub-critical extension (Gilbert &times; &radic;((1 &minus; r&sup2;)/(1 &minus; 0.588&sup2;))) is used: provisional &mdash; not verified against a published example.':'')+(r1>crit&&r2>crit?' Neither choke is critical, so the Gilbert rate is outside its basis (provisional).':'')}</div>
     ${zWarn.map(w=>`<div class="info-bar" style="margin-top:8px;color:var(--orange)">&#9888; ${_rEsc(w)}</div>`).join('')}
     <div class="export-bar">
       <button class="btn-export" onclick="chokeExportCSV()">&#128196; Export CSV</button>
@@ -5735,7 +5746,7 @@ window.chokeExportCSV = function(){
         ['Controlling Choke','Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)'),''],['Critical Ratio',r.crit.toFixed(3),''],
         [r.ft==='gas'?'Gas Rate':'Oil Rate',r.ft==='gas'?r.Qgas.toFixed(1):r.Qoil.toFixed(1),r.ft==='gas'?'MSCF/D':'BPD'],
     ].concat(r.ft==='gas'?[['Z Upstream of Choke 1 (DAK)',r.zUp[0].toFixed(4),''],['Z Upstream of Choke 2 (DAK)',r.zUp[1].toFixed(4),'']]
-        :[['Liquid Rate',r.Qliq.toFixed(1),'BPD'],['Liquid Rate Basis',r.qBasis==='eq'?'Equivalent bean (indicative)':'Choke '+r.ctl+' (critical)',''],
+        :[['Liquid Rate',r.Qliq.toFixed(1),'BPD'],['Liquid Rate Basis',r.qBasis==='eq'?'Equivalent bean (indicative)':r.qBasis==='sub'?'Choke '+r.ctl+(r.ctlCrit?' (critical':' (sub-critical')+'; sub-critical extension, provisional - not verified against a published example)':'Choke '+r.ctl+' (critical)',''],
           ['Equivalent-Bean Liquid Rate (indicative)',r.QliqEq.toFixed(1),'BPD'],['GLR used',r.GLR.toFixed(0),'SCF/STB']])
      .concat(!r.metric?[]:[['Intermediate Pressure (P2)',(r.P2*6.89476).toFixed(0),'kPa(g)'],
         r.ft==='gas'?['Gas Rate',(r.Qgas*_sm3PerScf()*1000).toFixed(0),'Sm3/d']:['Oil Rate',(r.Qoil*0.158987).toFixed(1),'m3/d']]));
@@ -5757,7 +5768,7 @@ window.chokeExportPDF = function(){
         ${pair('Controlling Choke','Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)')+'; critical ratio '+fmt(r.crit,3))}
         ${pair(r.ft==='gas'?'Gas Rate':'Oil Rate (Gilbert)',(r.ft==='gas'?fmt(r.Qgas,1)+' MSCF/D':fmt(r.Qoil,1)+' BPD')
             +(r.metric?(r.ft==='gas'?' ('+fmt(r.Qgas*_sm3PerScf()*1000,0)+' Sm³/d)':' ('+fmt(r.Qoil*0.158987,1)+' m³/d)'):''))}
-        ${r.ft==='gas'?pair('Z Upstream of Choke 1 (DAK)',fmt(r.zUp[0],4))+pair('Z Upstream of Choke 2 (DAK)',fmt(r.zUp[1],4))+r.zWarn.map(w=>pair('Warning',_rEsc(w))).join(''):pair('Liquid Rate (Gilbert, '+(r.qBasis==='eq'?'equivalent bean, indicative':'Choke '+r.ctl)+')',fmt(r.Qliq,1)+' BPD')+(r.qBasis==='eq'?'':pair('Equivalent-Bean Liquid Rate (indicative)',fmt(r.QliqEq,1)+' BPD'))+pair('GLR used',fmt(r.GLR,0)+' SCF/STB')}
+        ${r.ft==='gas'?pair('Z Upstream of Choke 1 (DAK)',fmt(r.zUp[0],4))+pair('Z Upstream of Choke 2 (DAK)',fmt(r.zUp[1],4))+r.zWarn.map(w=>pair('Warning',_rEsc(w))).join(''):pair('Liquid Rate (Gilbert, '+(r.qBasis==='eq'?'equivalent bean, indicative':r.qBasis==='sub'?'Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)')+', sub-critical extension — provisional, not verified against a published example':'Choke '+r.ctl)+')',fmt(r.Qliq,1)+' BPD')+(r.qBasis==='eq'?'':pair('Equivalent-Bean Liquid Rate (indicative)',fmt(r.QliqEq,1)+' BPD'))+pair('GLR used',fmt(r.GLR,0)+' SCF/STB')}
     `);
 };
 
@@ -8731,11 +8742,15 @@ window.calcChokeGas=function(){
     saveInputs('chokeflow',CF_IDS);
     const n=id=>parseFloat($(id).value);
     const cs=n('cf_cs'),whp=n('cf_whp'),wht=n('cf_wht'),sg=n('cf_sg'),p2=n('cf_p2'),cd=n('cf_cd'),patm=n('cf_patm');
+    // 4.8.1 review: full vacuum is −(local atmosphere) psig; checked here (display units, decimal mark) — the engine's own text
+    // assumes 14.696 psia and is in psig whatever the unit system
+    if(!(p2>-patm)){$('cf_p2').classList.add('input-err');showErrors('cf_gres',['Downstream Pressure must be above full vacuum ('+_uFmt(-patm,'pressureG',3,'psig',1)+')']);return;}
     // 4.8.1 (audit metering-r02): the rate is the shared Choke Performance engine (WTS_chokeperf_compute: isentropic nozzle
     // equation, Cd, DAK Z and k from the Gas PVT engine, critical or sub-critical from the downstream pressure). The engine
     // adds 14.696 psia to gauge pressures, so both are shifted by (local atmosphere − 14.696) to carry the page atmosphere.
-    // The coefficient table read +3 % (16/64) to +21 % (128/64) above the engine (no Z, no downstream pressure, implied
-    // nozzle Cd above 1 beyond 40/64): it stays below as a labelled legacy cross-check.
+    // The coefficient table (no Z, no downstream pressure, implied nozzle Cd above 1 beyond 40/64) differs from the nozzle
+    // equation by about −23 % (2/64) to +19 % (128/64) at the defaults (3,000 → 100 psig, 120 °F, SG 0.7, Cd 0.85), reading high
+    // above about 20/64; the difference moves with pressure through Z. It stays below as a labelled legacy cross-check.
     const eng=window.WTS_chokeperf_compute;
     if(typeof eng!=='function'){showErrors('cf_gres',['The Choke Performance engine is not loaded.']);return;}
     const dA=patm-14.696, r=eng({fluid:'gas',s64:cs,p1:whp+dA,p2:p2+dA,t:wht,sg:sg,cd:cd});
@@ -8748,6 +8763,7 @@ window.calcChokeGas=function(){
     const warn=[];
     if(!r.critical) warn.push('Sub-critical flow (P2/P1 '+fmt(r.ratio,3)+' above the critical '+fmt(r.rc,3)+'): the coefficient table assumes critical flow and reads high.');
     if(cs>40) warn.push('Above 40/64 the coefficient table implies a nozzle Cd above 1: use the nozzle-equation rate.');
+    else if(r.critical&&Math.abs(Qtab/Q-1)>0.1) warn.push('The coefficient table differs from the nozzle-equation rate by '+fmt((Qtab/Q-1)*100,0)+' % (no Z in the table): use the nozzle-equation rate.');
     zWarn.forEach(w=>warn.push('Z: '+w));
     $('cf_gres').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Gas Rate Result</div>
         <div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${_uFmt(Q,'gasRateSmall',1,'MSCF/D',0)}</span></div>
@@ -11722,9 +11738,9 @@ const RELEASE_NOTES = [
     { ver:'v4.8.1', date:'2026-12-04', title:'Review fixes',
       note:'Choke rates, Dispersion in calm wind, Well Dynamics failed runs, DFIT cross-check and Live Data, Well Performance and units fixes.',
       items:[
-        ['calc', 'Dual Choke multiphase rate', 'The Gilbert rate now comes from the controlling critical choke at its own upstream pressure. The equivalent-bean rate is shown as indicative only; it read about 12 % low for a 24/64 then 32/64 pair at 1,500 &rarr; 100 psig.'],
+        ['calc', 'Dual Choke multiphase rate', 'P2 is now solved so that both chokes pass the same Gilbert rate, each at its own upstream pressure (above the 0.588 ratio on a provisional sub-critical extension). The equivalent-bean rate is shown as indicative only; it read about 12 % low for a 24/64 then 32/64 pair at 1,500 &rarr; 100 psig.'],
         ['calc', 'Dual Choke gas Z', 'Z comes from the shared Gas PVT engine (Dranchuk &amp; Abou-Kassem) with its range warnings, and the Z upstream of each choke is shown. The old fitted Z read the gas rate about 7 % high at 10,000 psig and 3 % low at 5,000 psig.'],
-        ['calc', 'Choke Flow Rates gas', 'The gas rate now uses the nozzle equation shared with Choke Performance, with new Downstream Pressure, Choke Cd and Local Atmospheric Pressure inputs, and shows Z, k and a critical or sub-critical verdict. The coefficient table, which read 3&ndash;21 % high, stays as a labelled cross-check with a warning above 40/64.'],
+        ['calc', 'Choke Flow Rates gas', 'The gas rate now uses the nozzle equation shared with Choke Performance, with new Downstream Pressure, Choke Cd and Local Atmospheric Pressure inputs, and shows Z, k and a critical or sub-critical verdict. The coefficient table (no Z) stays as a labelled cross-check: at 3,000 psig it reads about 23 % low at 2/64 to 19 % high at 128/64, with a warning above 40/64 or when it differs by more than 10 %.'],
         ['fix', 'Dispersion in calm wind', 'Below about 2 m/s at 10 m or at the release height the page warns that the plume model does not hold, and a gas below its limits is shown as &ldquo;not assessed&rdquo; instead of a green &#10003;.'],
         ['calc', 'Dispersion mixing height', 'The effective plume height is capped at an assumed 1,000 m mixing height (provisional), and the uncapped height is shown next to it.'],
         ['fix', 'Well Dynamics failed runs', 'A run that stops on a failed time step or an engine error now says so in Checks, the run summary and the report (&ldquo;Stopped (step failed)&rdquo; with the time and the cause).'],
@@ -149643,7 +149659,7 @@ pipesz: {
     // 4.8.1 (audit welltest-48-06): calm-wind / floor / mixing-height texts (each under 300 characters for the report capture)
     function _why(r) {
         var a = [];
-        if (r.calm) a.push(r.windFloored ? 'calm wind, floored at 1 m/s' : 'calm wind');
+        if (r.calm) a.push(r.windFloored ? 'calm wind, floored at ' + _u(1 / MPH, 'windSpeed', 1, 'mph', 0) : 'calm wind');
         if (r.heightCapped) a.push('plume height capped at the assumed mixing height');
         return a.join('; ');
     }
@@ -162329,6 +162345,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _parseList(sraw) { return _listTokens(sraw).map(function (t) { return _listNum(t); }).filter(_fin); }
     function _fmtListNum(v) { var t = String(+(+v).toPrecision(6)); return _decComma() ? t.replace('.', ',') : t; }
+    // 4.8.1 review: a unit-converted list value is written with the fewest significant digits (6 to 12) that stay within 1e-9 of
+    // the exact value, so a round trip (also after a reload or a switch made on another page, where the in-memory memo is gone)
+    // gives back the typed value (2700 psia → kPa(a) → 2700, not 2700.01; 800 scf/STB → Sm³/Sm³ → 800, not 799.999998)
+    function _fmtListConv(v) {
+        v = +v; var r = +v.toPrecision(12);
+        for (var p = 6; p < 12; p++) { var q = +v.toPrecision(p); if (Math.abs(q - v) <= 1e-9 * Math.abs(v)) { r = q; break; } }
+        var t = String(r); return _decComma() ? t.replace('.', ',') : t;
+    }
     // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
     // read it with the previous setting and write it with the new one (no unit conversion)
     function _qlistReformat(dcNow) {
@@ -162352,11 +162376,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var U = _U(), n = 0; if (!U || !U.convertCategory || from === to) return 0;
         _listBoxes().forEach(function (b) {
             var e = _byId(b[0]); if (!e) return;
-            // a list switched back unedited gets its typed text again (6 significant digits would turn 2700 into 2700.01)
+            // a list switched back unedited gets its typed text again (the converted text is the rounded value)
             var mm = e._wpListMemo; e._wpListMemo = null;
             if (mm && mm.to === from && mm.from === to && mm.cat === b[1] && mm.shown === e.value) { e.value = mm.text; n++; return; }
             var toks = _listTokens(e.value), any = false; if (!toks.length) return;
-            var out = toks.map(function (t) { var x = _listNum(t); if (!_fin(x)) return t; var y = U.convertCategory(x, b[1], from, to); if (!_fin(y)) return t; any = true; return _fmtListNum(y); });
+            var out = toks.map(function (t) { var x = _listNum(t); if (!_fin(x)) return t; var y = U.convertCategory(x, b[1], from, to); if (!_fin(y)) return t; any = true; return _fmtListConv(y); });
             if (any) { var was = e.value; e.value = out.join(' '); e._wpListMemo = { from: from, to: to, cat: b[1], text: was, shown: e.value }; n++; }
         });
         return n;
@@ -166811,7 +166835,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // 4.8.1 (integration): a per-session sequence number keeps ids unique when several cases are made in the same millisecond (the
     // random part alone collided about once in seven 20-case runs; a duplicate id made remove() drop two cases)
     var _seq = 0;
-    function _id() { _seq = (_seq + 1) % 46656; return 'c' + Date.now().toString(36) + _seq.toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+    function _id() { _seq = (_seq + 1) % 46656; return 'c' + Date.now().toString(36) + ('00' + _seq.toString(36)).slice(-3) + Math.floor(Math.random() * 1296).toString(36); }
     function _scalarsOk(o) {
         var W = G.WTS_wp_model, S = (W && W.SCALARS) || {}, P = (W && W.IP_PREFIX) || 'wp_ip_', out = {};
         Object.keys(o || {}).forEach(function (id) {

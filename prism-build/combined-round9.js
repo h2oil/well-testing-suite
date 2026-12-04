@@ -36490,7 +36490,7 @@ pipesz: {
     // 4.8.1 (audit welltest-48-06): calm-wind / floor / mixing-height texts (each under 300 characters for the report capture)
     function _why(r) {
         var a = [];
-        if (r.calm) a.push(r.windFloored ? 'calm wind, floored at 1 m/s' : 'calm wind');
+        if (r.calm) a.push(r.windFloored ? 'calm wind, floored at ' + _u(1 / MPH, 'windSpeed', 1, 'mph', 0) : 'calm wind');
         if (r.heightCapped) a.push('plume height capped at the assumed mixing height');
         return a.join('; ');
     }
@@ -49176,6 +49176,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _parseList(sraw) { return _listTokens(sraw).map(function (t) { return _listNum(t); }).filter(_fin); }
     function _fmtListNum(v) { var t = String(+(+v).toPrecision(6)); return _decComma() ? t.replace('.', ',') : t; }
+    // 4.8.1 review: a unit-converted list value is written with the fewest significant digits (6 to 12) that stay within 1e-9 of
+    // the exact value, so a round trip (also after a reload or a switch made on another page, where the in-memory memo is gone)
+    // gives back the typed value (2700 psia → kPa(a) → 2700, not 2700.01; 800 scf/STB → Sm³/Sm³ → 800, not 799.999998)
+    function _fmtListConv(v) {
+        v = +v; var r = +v.toPrecision(12);
+        for (var p = 6; p < 12; p++) { var q = +v.toPrecision(p); if (Math.abs(q - v) <= 1e-9 * Math.abs(v)) { r = q; break; } }
+        var t = String(r); return _decComma() ? t.replace('.', ',') : t;
+    }
     // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
     // read it with the previous setting and write it with the new one (no unit conversion)
     function _qlistReformat(dcNow) {
@@ -49199,11 +49207,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var U = _U(), n = 0; if (!U || !U.convertCategory || from === to) return 0;
         _listBoxes().forEach(function (b) {
             var e = _byId(b[0]); if (!e) return;
-            // a list switched back unedited gets its typed text again (6 significant digits would turn 2700 into 2700.01)
+            // a list switched back unedited gets its typed text again (the converted text is the rounded value)
             var mm = e._wpListMemo; e._wpListMemo = null;
             if (mm && mm.to === from && mm.from === to && mm.cat === b[1] && mm.shown === e.value) { e.value = mm.text; n++; return; }
             var toks = _listTokens(e.value), any = false; if (!toks.length) return;
-            var out = toks.map(function (t) { var x = _listNum(t); if (!_fin(x)) return t; var y = U.convertCategory(x, b[1], from, to); if (!_fin(y)) return t; any = true; return _fmtListNum(y); });
+            var out = toks.map(function (t) { var x = _listNum(t); if (!_fin(x)) return t; var y = U.convertCategory(x, b[1], from, to); if (!_fin(y)) return t; any = true; return _fmtListConv(y); });
             if (any) { var was = e.value; e.value = out.join(' '); e._wpListMemo = { from: from, to: to, cat: b[1], text: was, shown: e.value }; n++; }
         });
         return n;
@@ -53658,7 +53666,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // 4.8.1 (integration): a per-session sequence number keeps ids unique when several cases are made in the same millisecond (the
     // random part alone collided about once in seven 20-case runs; a duplicate id made remove() drop two cases)
     var _seq = 0;
-    function _id() { _seq = (_seq + 1) % 46656; return 'c' + Date.now().toString(36) + _seq.toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+    function _id() { _seq = (_seq + 1) % 46656; return 'c' + Date.now().toString(36) + ('00' + _seq.toString(36)).slice(-3) + Math.floor(Math.random() * 1296).toString(36); }
     function _scalarsOk(o) {
         var W = G.WTS_wp_model, S = (W && W.SCALARS) || {}, P = (W && W.IP_PREFIX) || 'wp_ip_', out = {};
         Object.keys(o || {}).forEach(function (id) {
