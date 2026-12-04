@@ -234,7 +234,7 @@
             w.ct = M.ct; w.h = M.h; w.phi = M.phi; w.rw = M.rw; w.fluid = M.fluidType || 'oil';
             w.source = 'sample';
         }
-        ['q', 'B', 'mu', 'ct', 'h', 'phi', 'rw'].forEach(function (k) { if (!pos(w[k])) w.missing.push(k); });
+        ['q', 'B', 'mu', 'ct', 'h', 'phi', 'rw'].forEach(function (k) { if (!pos(w[k]) || (k === 'phi' && w.phi >= 1)) w.missing.push(k); });
         w.complete = w.missing.length === 0;
         return w;
     }
@@ -831,8 +831,12 @@
         }
         if (!pos(h)) missing.push('h');
         var k = (isNum(kh) && pos(h)) ? kh / h : NaN;
-        var diffusGroup = (pos(phi) && pos(mu) && pos(ct) && pos(rw)) ? phi * mu * ct * rw * rw : NaN;
-        ['phi', 'ct', 'rw'].forEach(function (key) { if (!pos(well[key])) missing.push(key); });
+        // Porosity is a fraction: φ ≥ 1 is invalid (the core resolver lists it as missing too), so
+        // skin is not computed from it (4.7, audit prism-04).
+        var phiOk = pos(phi) && phi < 1;
+        var diffusGroup = (phiOk && pos(mu) && pos(ct) && pos(rw)) ? phi * mu * ct * rw * rw : NaN;
+        ['phi', 'ct', 'rw'].forEach(function (key) { if (!pos(well[key]) || (key === 'phi' && !phiOk)) missing.push(key); });
+        if (pos(phi) && phi >= 1) res.warnings.push('Porosity φ = ' + phi + ' is not a fraction (0 < φ < 1): skin and r_inv are not computed. Enter φ as a fraction in Well & Test.');
 
         // ── Skin, p1hr, p* ────────────────────────────────────────
         var K = refMode === 'pi' ? a * dqn / (s * qn) : a / s + W;
@@ -911,7 +915,7 @@
 
         // ── rinv at the end of the period ────────────────────────
         var tEndA = t[t.length - 1];
-        var rinv = (isNum(k) && pos(phi) && pos(mu) && pos(ct)) ? Math.sqrt(k * tEndA / (948 * phi * mu * ct)) : NaN;
+        var rinv = (isNum(k) && phiOk && pos(mu) && pos(ct)) ? Math.sqrt(k * tEndA / (948 * phi * mu * ct)) : NaN;
 
         // ── Skin deliverables ─────────────────────────────────────
         var pbar = null, pwf = null;

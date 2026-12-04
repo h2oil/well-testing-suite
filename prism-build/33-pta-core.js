@@ -470,6 +470,23 @@ function _wellCore(qData, tInfo) {
             tp: pv('tp'), tShut: pv('tShut'), pwf0: pv('pwf0')
         }
     };
+    // A value the user typed that is not physical (≤ 0, or φ ≥ 1) is kept in the store, marked
+    // invalid and listed as missing; it is never replaced by the dataset rate or the computed
+    // B / μ / ct without a message (4.7, audit prism-05). A blank field still means "compute".
+    var invalid = [];
+    function userBad(field, isPhi) {
+        var v = s[field];
+        if (!_num(v) || (pv(field) !== 'user' && pv(field) !== 'sample')) return false;
+        return v <= 0 || (isPhi && v >= 1);
+    }
+    if (userBad(eff.fieldB || 'Bo')) { invalid.push('B'); w.B = null; w.provenance.B = pv(eff.fieldB || 'Bo'); }
+    if (userBad(eff.fieldMu || 'mu_o')) { invalid.push('mu'); w.mu = null; w.provenance.mu = pv(eff.fieldMu || 'mu_o'); }
+    if (userBad('ct')) { invalid.push('ct'); w.ct = null; w.provenance.ct = pv('ct'); }
+    if (userBad('h')) invalid.push('h');
+    if (userBad('phi', true)) invalid.push('phi');
+    if (userBad('rw')) invalid.push('rw');
+    if (!useData && userBad('q')) invalid.push('q');
+    w.invalid = invalid;
     var missing = [];
     for (var k = 0; k < WELL_KEYS.length; k++) {
         var key = WELL_KEYS[k];
