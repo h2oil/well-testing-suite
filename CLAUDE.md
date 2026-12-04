@@ -895,7 +895,7 @@ Acceptance tests:             2461/2461 pass (unique, --list), 213 files (accept
 Server tests:                 278/278 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
                               Well performance course of 3 exercises (4.4), 227 screenshots (8,264,720 of the 8.27 MB cap at 4.6.2; the choke res shot is cropped to its two result boxes to fit — a new shot
-                              needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,333 / 136,459 bytes used at 4.6.2; 4.6 = the
+                              needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,327 / 136,469 bytes used at 4.6.2; 4.6 = the
                               Q21 line and Well Dynamics merged); wellperf guide complete for B (6 B card shots, wpJob action in help-shots.js), welldyn
                               guide (3 shots, welldynRun action), 17 "How do I…" tasks (wdload, wdgl in 4.6)
 Well Performance gate:        wellperf-validate.js --html --gate --check --time (D17 gate PASS, 62/62 cross-checks, every E budget ok; the ms caps are relative to one evaluation, so after the 4.6.1 speed-up 9 rows read "ms over cap" though each is faster in absolute terms — not a failure without --strict)
