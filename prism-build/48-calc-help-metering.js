@@ -110,10 +110,10 @@ related: ['chokeperf', 'chokeflow', 'chokecnv'],
 shots: [Sv('Dual Choke page, default inputs', ['#c_P1~1', '#c_P3~2']),
 Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-child(2)~3'], { target: '#c_res > .cols-2', setup: W('c_res') })]
 }),
-chokeflow: Gd('chokeflow', '5f53b36c', {
-purpose: 'Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.',
+chokeflow: Gd('chokeflow', '23ae0dfc', {
+purpose: 'Gas rate through a fixed choke; oil rate by Gilbert and Ros.',
 what: ['Gas: the [[chokeperf]] nozzle equation; the coefficient table is a legacy check.'],
-when: ['A first rate estimate.', 'Cross-checking a meter.'],
+when: ['A first estimate.', 'Cross-checking a meter.'],
 steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, pressures, temperature, gravity and Cd.',
 'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.'],
 inputs: ['Choke Size~cf_cs~n~32~Gas, 2 to 128.', 'Wellhead Pressure~cf_whp~p~3000', 'Downstream Pressure~cf_p2~p~100', 'Wellhead Temp~cf_wht~t~120', 'Gas Gravity~cf_sg~s~0.7',
@@ -122,10 +122,10 @@ inputs: ['Choke Size~cf_cs~n~32~Gas, 2 to 128.', 'Wellhead Pressure~cf_whp~p~300
 outputs: ['Gas Rate Result~Rate, regime, Z, k; table check.', 'Oil Rate Results~Gilbert and Ros rates.'],
 example: { title: 'Gas, 32/64', setup: ['{{3000|pressureG}} to {{100|pressureG}}, {{120|temperature}}, gravity 0.7.'], result: ['{{16044.5|gasRateSmall|1}}; table +5.1 %.'],
 check: { kind: 'page', calc: 'calcChokeGas', set: {}, expectText: ['Gas Rate16,044.5 MSCF/D'] } },
-pitfalls: ['The oil rates are gross liquid, for critical flow only.'],
+pitfalls: ['Oil rates are gross liquid, critical flow only.'],
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean correlations' }],
 related: ['chokeperf', 'choke'],
-shots: [Sv('Choke Flow Rates page', ['#cf_cs~1', '#pgBody button[onclick^="calcChokeGas"]~2'])]
+shots: [Sh('view', 'both', 'Choke Flow Rates page', '', ['#cf_cs~1', '#pgBody button[onclick^="calcChokeGas"]~2'], { setup: [{ scroll: '#cf_cs' }] })]
 }),
 chokecnv: Gd('chokecnv', '5fd92255', {
 units: 'none',

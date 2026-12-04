@@ -8568,7 +8568,7 @@ function renderChokeFlow(body){
     <div class="cols-2">
       <div>
         <div class="card"><div class="card-title">Gas Rate Through Fixed Choke</div>
-          <div class="info-bar">Dry gas: isentropic nozzle equation with Cd, Z (DAK) and k at wellhead conditions, critical or sub-critical (as on Choke Performance); the coefficient table is a legacy cross-check</div>
+          <div class="info-bar">Dry gas: nozzle equation with Cd, Z and k, critical or sub-critical (Choke Performance)</div>
           <div class="fg">
             <div class="fg-item"><label>Choke Size (64ths)</label><input type="number" id="cf_cs" value="32"></div>
             <div class="fg-item"><label>Wellhead Pressure (psig)</label><input type="number" id="cf_whp" value="3000"></div>
@@ -121516,9 +121516,9 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 8dc6f41e",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 34d254e5",
     "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 55fd0f17",
-    "choke": "res-d 982 302 1b45c125,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
+    "choke": "res-d 982 302 98a83701,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
     "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 4e972781",
-    "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 d59f6589",
+    "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 0d9ffa31",
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 c1e5d3b7",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
     "complfluids": "res-d 449 203 71aef0b7,view-d 1280 800 dd954a63,view-p 780 1688 5ff3f51f",
@@ -121580,7 +121580,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8173514;   // total size of the image files (the offline download label)
+  M.bytes = 8178286;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -121724,10 +121724,10 @@ related: ['chokeperf', 'chokeflow', 'chokecnv'],
 shots: [Sv('Dual Choke page, default inputs', ['#c_P1~1', '#c_P3~2']),
 Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-child(2)~3'], { target: '#c_res > .cols-2', setup: W('c_res') })]
 }),
-chokeflow: Gd('chokeflow', '5f53b36c', {
-purpose: 'Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.',
+chokeflow: Gd('chokeflow', '23ae0dfc', {
+purpose: 'Gas rate through a fixed choke; oil rate by Gilbert and Ros.',
 what: ['Gas: the [[chokeperf]] nozzle equation; the coefficient table is a legacy check.'],
-when: ['A first rate estimate.', 'Cross-checking a meter.'],
+when: ['A first estimate.', 'Cross-checking a meter.'],
 steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, pressures, temperature, gravity and Cd.',
 'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.'],
 inputs: ['Choke Size~cf_cs~n~32~Gas, 2 to 128.', 'Wellhead Pressure~cf_whp~p~3000', 'Downstream Pressure~cf_p2~p~100', 'Wellhead Temp~cf_wht~t~120', 'Gas Gravity~cf_sg~s~0.7',
@@ -121736,10 +121736,10 @@ inputs: ['Choke Size~cf_cs~n~32~Gas, 2 to 128.', 'Wellhead Pressure~cf_whp~p~300
 outputs: ['Gas Rate Result~Rate, regime, Z, k; table check.', 'Oil Rate Results~Gilbert and Ros rates.'],
 example: { title: 'Gas, 32/64', setup: ['{{3000|pressureG}} to {{100|pressureG}}, {{120|temperature}}, gravity 0.7.'], result: ['{{16044.5|gasRateSmall|1}}; table +5.1 %.'],
 check: { kind: 'page', calc: 'calcChokeGas', set: {}, expectText: ['Gas Rate16,044.5 MSCF/D'] } },
-pitfalls: ['The oil rates are gross liquid, for critical flow only.'],
+pitfalls: ['Oil rates are gross liquid, critical flow only.'],
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean correlations' }],
 related: ['chokeperf', 'choke'],
-shots: [Sv('Choke Flow Rates page', ['#cf_cs~1', '#pgBody button[onclick^="calcChokeGas"]~2'])]
+shots: [Sh('view', 'both', 'Choke Flow Rates page', '', ['#cf_cs~1', '#pgBody button[onclick^="calcChokeGas"]~2'], { setup: [{ scroll: '#cf_cs' }] })]
 }),
 chokecnv: Gd('chokecnv', '5fd92255', {
 units: 'none',

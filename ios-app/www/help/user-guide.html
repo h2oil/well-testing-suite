@@ -422,7 +422,7 @@
 </section>
 <section class="help-sec" id="help-choke-steps"><h4>Step by step</h4>
 <ol class="help-steps"><li>Select <b>Chokes</b> in <b>Metering &amp; Chokes</b>, then <b>Dual Choke</b>.<figure class="help-fig" data-help-shot="choke/view"><picture><source media="(max-width: 600px)" srcset="img/choke/view-p.webp?v=b9728e64" width="780" height="1688"><img class="help-img" src="img/choke/view-d.webp?v=50f5f779" width="1280" height="800" alt="Dual Choke page, default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Enter the <b>Upstream Pressure</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>Downstream Pressure</b> <span class="help-co" aria-label="call-out 2">2</span>.</li><li>Choose the <b>Fluid Type</b>.</li><li>Enter each choke size in 64ths and its Cd.</li><li>For multiphase, also enter the oil gravity, GOR (see <a class="bk-x" href="#help-glossary-gor">Appendix B</a>) and <b>Water Cut</b>.</li><li>Select <b>Calculate</b>. Read P2 <span class="help-co" aria-label="call-out 3">3</span>, the drop on each choke and the critical checks.<figure class="help-fig" data-help-shot="choke/res"><picture><img class="help-img" src="img/choke/res-d.webp?v=1b45c125" width="982" height="302" alt="Choke Results and Flow Estimate"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
+</li><li>Enter the <b>Upstream Pressure</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>Downstream Pressure</b> <span class="help-co" aria-label="call-out 2">2</span>.</li><li>Choose the <b>Fluid Type</b>.</li><li>Enter each choke size in 64ths and its Cd.</li><li>For multiphase, also enter the oil gravity, GOR (see <a class="bk-x" href="#help-glossary-gor">Appendix B</a>) and <b>Water Cut</b>.</li><li>Select <b>Calculate</b>. Read P2 <span class="help-co" aria-label="call-out 3">3</span>, the drop on each choke and the critical checks.<figure class="help-fig" data-help-shot="choke/res"><picture><img class="help-img" src="img/choke/res-d.webp?v=98a83701" width="982" height="302" alt="Choke Results and Flow Estimate"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Results for the default inputs</figcaption></figure>
 </li></ol>
 </section>
 <section class="help-sec" id="help-choke-inputs"><h4>Inputs</h4>
@@ -451,15 +451,15 @@
 <p class="help-rev">Reviewed for v3.3.2</p>
 </article>
 <article class="help-guide" data-help-route="chokeflow"><h3 class="help-h" id="help-chokeflow-top" tabindex="-1"><span class="bk-n">3.4</span> Choke Flow Rates</h3>
-<p class="help-purpose">Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.</p>
+<p class="help-purpose">Gas rate through a fixed choke; oil rate by Gilbert and Ros.</p>
 <section class="help-sec" id="help-chokeflow-what"><h4>What it does</h4>
 <p>Gas: the Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>) nozzle equation; the coefficient table is a legacy check.</p>
 </section>
 <section class="help-sec" id="help-chokeflow-when"><h4>When to use it</h4>
-<ul><li>A first rate estimate.</li><li>Cross-checking a meter.</li></ul>
+<ul><li>A first estimate.</li><li>Cross-checking a meter.</li></ul>
 </section>
 <section class="help-sec" id="help-chokeflow-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Chokes</b> in <b>Metering &amp; Chokes</b>, then <b>Choke Flow Rates</b>.<figure class="help-fig" data-help-shot="chokeflow/view"><picture><source media="(max-width: 600px)" srcset="img/chokeflow/view-p.webp?v=d59f6589" width="780" height="1688"><img class="help-img" src="img/chokeflow/view-d.webp?v=d9334cc6" width="1280" height="800" alt="Choke Flow Rates page"></picture><figcaption>The page as it opens</figcaption></figure>
+<ol class="help-steps"><li>Select <b>Chokes</b> in <b>Metering &amp; Chokes</b>, then <b>Choke Flow Rates</b>.<figure class="help-fig" data-help-shot="chokeflow/view"><picture><source media="(max-width: 600px)" srcset="img/chokeflow/view-p.webp?v=21d7edc6" width="780" height="1688"><img class="help-img" src="img/chokeflow/view-d.webp?v=f422a451" width="1280" height="800" alt="Choke Flow Rates page"></picture><figcaption>The page as it opens</figcaption></figure>
 </li><li>For gas, enter the <b>Choke Size</b> <span class="help-co" aria-label="call-out 1">1</span>, pressures, temperature, gravity and Cd.</li><li>Select <b>Calculate Gas Rate</b> <span class="help-co" aria-label="call-out 2">2</span>.</li><li>For oil, enter the <b>Upstream Pressure</b>, bean (see <a class="bk-x" href="#help-glossary-bean">Appendix B</a>) and GOR (see <a class="bk-x" href="#help-glossary-gor">Appendix B</a>), then select <b>Calculate Oil Rate</b>.</li></ol>
 </section>
 <section class="help-sec" id="help-chokeflow-inputs"><h4>Inputs</h4>
@@ -477,7 +477,7 @@
 </section>
 <section class="help-sec" id="help-chokeflow-tips"><h4>Tips and pitfalls</h4>
 <p><b>Pitfalls</b></p>
-<ul><li>The oil rates are gross liquid, for critical flow only.</li></ul>
+<ul><li>Oil rates are gross liquid, critical flow only.</li></ul>
 </section>
 <section class="help-sec" id="help-chokeflow-refs"><h4>Standards and references</h4>
 <ul><li>Gilbert (1954), Ros (1960) — bean correlations</li></ul>
