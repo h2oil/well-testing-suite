@@ -64822,7 +64822,15 @@ function create(flowIn, opts) {
   var SGg, API, SGo, k10, sqRatio, bo060, Ppc, Tpc, Tamb;
   var Qg, Qo, Qw, SP, qgD, qoD, qwD, limFac, qgE, qoE, qwE;
   var Pwh_ss, Pci_ss, Pck_ss, Ph_ss, Psep_ss, Twh_ss, Tesd_ss, Tck_ss, Th_ss, Tsep_ss, Tfl_ss, Tin_ss, duty_ss, bypass, bean;
-  var chk = { regime: 'Critical', flowLimited: false, QmaxMMscfd: 0, wJT: 1, jtG: 0.07, regimeBase: 'Critical' };   // jtG: gas J-T °F/psi (4.6.2)
+  var chk = { regime: 'Critical', flowLimited: false, QmaxMMscfd: 0, wJT: 1, jtG: 0.07, regimeBase: 'Critical', QLcap: NaN };   // jtG: gas J-T °F/psi (4.6.2)
+  // the rate factor of a flow-limited CK-101: the gas capacity over the gas rate; 4.8: a liquid-only stream with the host's two-phase
+  // option (flow.choke.QLcapBpd) by its liquid capacity (without it, as before, a gas-free stream is never cut)
+  function limOf() {
+    if (!chk.flowLimited) return 1;
+    if (Qg > 0) return chk.QmaxMMscfd >= 0 ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+    var ql = Qo + Qw;
+    return ql > 0 && isNum(chk.QLcap) ? mmin(1, mmax(0, chk.QLcap) / ql) : 1;
+  }
   var SS = [];                                  // steady segment data (6)
   // v1.5.0 steady-case selection (pickSteadyBlock, §5.2; reassigned on every derive): kind, the blocks in use, the destination
   // inlet P0, the V-101-out surge set point, the skipped-block note. Phi_ss = steady CK-102 outlet = H-101 inlet pressure.
@@ -64994,7 +65002,8 @@ function create(flowIn, opts) {
     lawsNew = (cfg.laws == null ? WTS_LAWS_DEF : String(cfg.laws)) !== 'v341';
     chk.jtG = lawsNew ? num(fc.jtG, 0.07) : 0.07;
     chk.regimeBase = chk.regime;
-    limFac = (chk.flowLimited && Qg > 0 && chk.QmaxMMscfd >= 0) ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+    chk.QLcap = num(fc.QLcapBpd, NaN);              // 4.8: liquid capacity of the host's two-phase choke option (absent = gas law)
+    limFac = limOf();
     qgE = qgD * limFac; qoE = qoD * limFac; qwE = qwD * limFac;
     // steady nodes
     var nW = nodeOf(flow, 'wellhead', 0), nE = nodeOf(flow, 'esd', 1), nC = nodeOf(flow, 'choke', 2), nH = nodeOf(flow, 'heater', 3),
@@ -65014,7 +65023,7 @@ function create(flowIn, opts) {
     // v1.5.0 (§5.2): the one place that chooses the steady case (base / ck2 / sepBy / sepBy+ck2); base = the lines above
     var sel = pickSteadyBlock();
     if (sel.kind !== 'base') {
-      limFac = (chk.flowLimited && Qg > 0 && chk.QmaxMMscfd >= 0) ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+      limFac = limOf();
       qgE = qgD * limFac; qoE = qoD * limFac; qwE = qwD * limFac;
     }
     if (!rHeater && !I.bypass) {                  // heater out of the rig-up (the steady calc had it firing): no temperature rise
@@ -66643,9 +66652,11 @@ function create(flowIn, opts) {
     // while raised, a bean / leg / capacity / requested-rate change refreshes the value, limit and text (the DS-101 ΔP text is
     // refreshed only on those changes, not on every ΔP move)
     var posLeg = isPlainObj(flow.ck1) && flow.ck1.leg === 'fixed';
-    var ckKey = (chk.flowLimited ? 'c' : 'd') + '|' + bean + '|' + chk.QmaxMMscfd + '|' + Qg + '|' + (posLeg ? 'pos' : 'adj');
+    var ckKey = (chk.flowLimited ? 'c' : 'd') + '|' + bean + '|' + chk.QmaxMMscfd + '|' + Qg + '|' + (posLeg ? 'pos' : 'adj') + '|' + chk.QLcap;
     if (flLim && (!A.active || A.ckKey !== ckKey)) {
-      var ckMsg = chk.flowLimited ? 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — bean ' + bean + '/64″ passes ' + uq(chk.QmaxMMscfd, 'gasRate', 2) + ' of ' + uq(Qg, 'gasRate', 2) + ' requested'
+      var liqLim = !(Qg > 0) && isNum(chk.QLcap);    // 4.8: liquid-only stream on the host's two-phase choke option
+      var ckMsg = chk.flowLimited ? 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — bean ' + bean + '/64″ passes ' +
+        (liqLim ? uq(chk.QLcap, 'liquidRate', 0) + ' of ' + uq(Qo + Qw, 'liquidRate', 0) + ' liquid requested' : uq(chk.QmaxMMscfd, 'gasRate', 2) + ' of ' + uq(Qg, 'gasRate', 2) + ' requested')
         : 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — ' + TAGS.desander + ' ΔP ' + uq(DX.PD, 'pressure') + ' lowers the choke inlet below what the rate needs';
       if (!A.active) raise(A, Qg, chk.QmaxMMscfd, ckMsg);
       else { A.value = Qg; A.limit = chk.QmaxMMscfd; if (A.msg !== ckMsg) { A.msg = ckMsg; alarmsDirty = true; } }
@@ -77601,7 +77612,8 @@ function createController(vizEl, mopts) {
         last = ts;
         // 4.8 speed lag: a slow frame (0.1-1 s) goes to the engine as it is, so the engine clamps it and reports the sim time lost and
         // the speed achieved (health.speedLag / achievedSpeed); a longer gap (hidden tab, debugger) is a pause, not lag
-        if (_sim) { try { _sim.step(dtRaw > 1 ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
+        var hid = typeof document !== 'undefined' && !!document.hidden;   // a hidden page is not "falling behind"
+        if (_sim) { try { _sim.step(dtRaw > 1 || hid ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
         var st = state();
         if (h3 && h3.disposed) h3 = null;
         if (mode === '3d' && !loading) {
@@ -122957,7 +122969,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.1', reviewedSrc: '7d87f40b', units: 'dual',
+  route: 'wts', reviewed: 'v4.1', reviewedSrc: 'fdc7d656', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -190676,7 +190688,19 @@ window.calcWTS=function(){
         }catch(e){altNH={ok:false,err:String(e&&e.message||e)};}
         return altNH;
     };
-    const paintCtx={flow:null,h,iRowCk,iRows,iRowEnd,iChokeEnd,iChokeAfter,warns,uF,UV,m:_m,Thyd,dest:sepByDest,
+    // ... and the same with V-101 out too: the whole stream to the destination dest ('flare' | 'line' | 'surge') without the heater
+    const altNHd={};
+    const noHeaterTo=dest=>{
+        if(altNHd[dest])return altNHd[dest];
+        try{
+            const P0b=dest==='line'?sepByP:dest==='surge'?wtsClamp(PsurgeRaw,0,30):P_FLARE_HDR;
+            const B=wtsWalk({P0:P0b,seg5:'multi',heater:false,noHeat:true,ck2:null,qs:1}),cb=ck1Of(B.Pco,1);
+            altNHd[dest]={ok:true,P0:P0b,Pco:B.Pco,Tco:B.Tco,P3:B.s3.Pout,T3:B.s3.Tout,Psep:B.s4.Pout,Tsep:B.s4.Tout,T5:B.s5?B.s5.Tout:NaN,
+                regime:cb.regime,flowLimited:cb.flowLimited};
+        }catch(e){altNHd[dest]={ok:false,err:String(e&&e.message||e)};}
+        return altNHd[dest];
+    };
+    const paintCtx={flow:null,h,iRowCk,iRows,iRowEnd,iChokeEnd,iChokeAfter,warns,uF,UV,m:_m,Thyd,dest:sepByDest,noHeaterTo,
         iSegRows,iSegEnd,iHtrA,iHtrB,noHeater,segNm,base:{Pwh,Pco,Tco,Psep,Tsep:Tsi,regime,flowLimited,Qg,Qo,Qw,Tho,bypass}};
     // Publish the solved flow path so other modules (Pipe Service Life,
     // 3D view, reports) can consume it without re-running the walk.
@@ -190788,10 +190812,16 @@ function wtsPaint(C,rig){
     // (the CK-101 outlet with CK-102, the whole-stream walk with V-101 out); neither active → the v3.3.1 rows exactly
     const thOf=P=>C.Thyd(Math.max(P+14.696,15));
     const rowAt=(ni,html)=>{const R=C.iRows&&C.iRows[ni];if(R)repl[ni]={a:R[0],b:R[1],html};};
+    // 4.8: V-101 and H-101 both out (rig-up handed over) → the whole-stream walk without the heater (lazy, C.noHeaterTo)
+    const aHs=sb&&sb.nodes&&rig&&typeof rig==='object'&&r.heater===false&&typeof C.noHeaterTo==='function'?C.noHeaterTo(sb.dest):null,aHsOk=!!(aHs&&aHs.ok);
     if(sb&&sb.nodes){const n=sb.nodes;
+        if(aHsOk){rowAt(2,nrow('Choke (V-101 and H-101 out)',aHs.Pco,aHs.Tco,thOf(aHs.Pco)));
+            rowAt(3,nrow('Heater H-101 (out of the rig-up: not heated)',aHs.P3,aHs.T3,thOf(aHs.P3)));
+            rowAt(4,nrow('Separator (bypassed: line at V-101)',aHs.Psep,aHs.Tsep,thOf(aHs.Psep)));}
+        else{
         if(n.choke)rowAt(2,nrow('Choke (V-101 out)',n.choke.P,n.choke.T,thOf(n.choke.P)));
         if(n.heater)rowAt(3,nrow('Heater (V-101 out)',n.heater.P,n.heater.T,thOf(n.heater.P)));
-        if(n.sep)rowAt(4,nrow('Separator (bypassed: line at V-101)',n.sep.P,n.sep.T,thOf(n.sep.P)));}
+        if(n.sep)rowAt(4,nrow('Separator (bypassed: line at V-101)',n.sep.P,n.sep.T,thOf(n.sep.P)));}}
     if(kb&&kb.nodes){const n=kb.nodes;
         if(n.choke)rowAt(2,nrow('Choke (with CK-102)',n.choke.P,n.choke.T,thOf(n.choke.P)));
         if(n.heater)rowAt(3,nrow('Heater (with CK-102)',n.heater.P,n.heater.T,thOf(n.heater.P)));}
@@ -190799,9 +190829,9 @@ function wtsPaint(C,rig){
     if(sb){const s5=sb.segs&&sb.segs[2];
         const dTx=sb.dest==='line'?'production line':sb.dest==='surge'?(recv.n>1?'surge tanks ':'surge tank ')+recv.tk:'burner line';
         // over the receiving tanks' gas capacity the destination row's verdict is the PSHH trip, not OK
-        put(C.iRowEnd,nrow('→ '+dTx,sb.P0_psig,s5?s5.Tout:NaN,C.Thyd(sb.P0_psig+14.696),sOver?recv.pshh+' TRIP (gas over '+recv.pcv+')':''));
-        put(C.iChokeEnd,rrow('With V-101 out, to '+dTx,
-            'downstream '+uF(sb.choke.Pout,'pressureG',0,'psig')+' &middot; '+sb.choke.regime+(sb.choke.flowLimited?' (flow-limited)':'')));}
+        put(C.iRowEnd,nrow('→ '+dTx,sb.P0_psig,aHsOk?aHs.T5:s5?s5.Tout:NaN,C.Thyd(sb.P0_psig+14.696),sOver?recv.pshh+' TRIP (gas over '+recv.pcv+')':''));
+        put(C.iChokeEnd,rrow('With V-101 out'+(aHsOk?' and H-101 out':'')+', to '+dTx,
+            'downstream '+uF(aHsOk?aHs.Pco:sb.choke.Pout,'pressureG',0,'psig')+' &middot; '+(aHsOk?aHs.regime:sb.choke.regime)+((aHsOk?aHs.flowLimited:sb.choke.flowLimited)?' (flow-limited)':'')));}
     if(kb)put(C.iChokeEnd,rrow('Two-stage with CK-102','P between chokes '+uF(kb.Pin,'pressureG',0,'psig')+' &middot; CK-101 '+kb.ck1.regime));
     if(inRig){
         let b='<div class="rbox" style="margin-top:10px"><div class="rbox-title">Heater choke CK-102 (API 14B)</div>';
@@ -190850,7 +190880,12 @@ function wtsPaint(C,rig){
             rrow('Separator inlet temperature',uF(aH.Tsep,'temperature',1,'°F'))+rrow('Fired duty',uF(0,'powerLarge',3,'MMBtu/hr'))+'</div>'};
         put(C.iChokeEnd,rrow('With H-101 out','downstream '+uF(aH.Pco,'pressureG',0,'psig')+' &middot; '+aH.regime+(aH.flowLimited?' (flow-limited)':'')+' &middot; J-T '+uF(aH.dTjt,'tempDelta',1,'°F')));
         rigTxt.push('H-101 out: no heating and no heater pressure drop (Choke, Heater and Separator rows, the two heater segments and the Heater box)');
-    }else if(htrOut)rigTxt.push('H-101 out: the walk without the heater could not be solved'+(aH&&aH.err?' ('+wtsEsc(aH.err)+')':'')+'; the rows show the full rig-up');
+    }else if(aHsOk){
+        if(C.iHtrA!=null&&C.iHtrB!=null)repl.htr={a:C.iHtrA,b:C.iHtrB,html:'<div class="rbox" style="margin-top:10px"><div class="rbox-title">Heater H-101 &mdash; OUT OF THE RIG-UP</div>'+
+            rrow('Status','<span style="color:var(--yellow)">Not in the rig-up</span> &mdash; with V-101 out too, the whole stream goes from the choke to the destination without heating')+
+            rrow('Fired duty',uF(0,'powerLarge',3,'MMBtu/hr'))+'</div>'};
+        rigTxt.push('H-101 out: no heating and no heater pressure drop on the V-101-out walk (Choke, Heater, Separator and destination rows, the Heater box)');
+    }else if(htrOut||(rk&&r.heater===false&&sepOut))rigTxt.push('H-101 out: the walk without the heater could not be solved'+(aH&&aH.err?' ('+wtsEsc(aH.err)+')':'')+'; the rows show the full rig-up');
     if(rk&&(r.surge===false||r.gauge===false)){
         const why=r.gauge===false?'not in line: T-301 out of the rig-up':'not in line: T-201 out of the rig-up';
         segRowAt(5,`<tr><td style="font-weight:600">${C.segNm[5]}</td><td colspan="8" style="color:var(--text3)">${why}</td></tr>`);
@@ -190864,10 +190899,10 @@ function wtsPaint(C,rig){
     if(rigTxt.length)put(0,'<div class="rrow" style="font-size:12px;color:var(--text2);margin-top:8px"><b>Rig-up</b>&nbsp;'+rigTxt.join(' &middot; ')+'</div>');
     // the design point the live run is compared with (38 Design vs live table): the active block's states (V-101 out, CK-102, H-101 out)
     {const B=C.base||{},sepOutOk=!!(sb&&sb.nodes);
-     wtsDesign={seq:fl&&fl.seq,Pwh:B.Pwh,Pco:sepOutOk&&sb.choke?sb.choke.Pout:kb?kb.Pin:aOk?aH.Pco:B.Pco,
+     wtsDesign={seq:fl&&fl.seq,Pwh:B.Pwh,Pco:aHsOk?aHs.Pco:sepOutOk&&sb.choke?sb.choke.Pout:kb?(kb.nodes&&kb.nodes.choke?kb.nodes.choke.P:kb.Pin):aOk?aH.Pco:B.Pco,
         Psep:sepOut?null:B.Psep,Tsep:sepOut?null:aOk?aH.Tsep:B.Tsep,Qg:B.Qg,Qo:B.Qo,Qw:B.Qw,
         gor:B.Qo>0?B.Qg*1e6/B.Qo:null,bsw:B.Qo+B.Qw>0?B.Qw/(B.Qo+B.Qw)*100:null,
-        basis:sepOut?'V-101 out':kb?'CK-102 in line':aOk?'H-101 out':'full rig-up'};}
+        basis:sepOut?(aHsOk?'V-101 and H-101 out':'V-101 out'):kb?'CK-102 in line':aOk?'H-101 out':'full rig-up'};}
     let h=C.h;
     // edits from the end; at one position the row replaced there goes first, then the insert (so it lands before that row)
     const eds=Object.keys(add).map(Number).map(at=>({a:at,b:at,html:add[at],k:1})).concat(Object.keys(repl).map(k=>Object.assign({k:0},repl[k])));

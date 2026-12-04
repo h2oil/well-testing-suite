@@ -2362,7 +2362,8 @@ function createController(vizEl, mopts) {
         last = ts;
         // 4.8 speed lag: a slow frame (0.1-1 s) goes to the engine as it is, so the engine clamps it and reports the sim time lost and
         // the speed achieved (health.speedLag / achievedSpeed); a longer gap (hidden tab, debugger) is a pause, not lag
-        if (_sim) { try { _sim.step(dtRaw > 1 ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
+        var hid = typeof document !== 'undefined' && !!document.hidden;   // a hidden page is not "falling behind"
+        if (_sim) { try { _sim.step(dtRaw > 1 || hid ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
         var st = state();
         if (h3 && h3.disposed) h3 = null;
         if (mode === '3d' && !loading) {

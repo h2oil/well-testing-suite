@@ -741,7 +741,15 @@ function create(flowIn, opts) {
   var SGg, API, SGo, k10, sqRatio, bo060, Ppc, Tpc, Tamb;
   var Qg, Qo, Qw, SP, qgD, qoD, qwD, limFac, qgE, qoE, qwE;
   var Pwh_ss, Pci_ss, Pck_ss, Ph_ss, Psep_ss, Twh_ss, Tesd_ss, Tck_ss, Th_ss, Tsep_ss, Tfl_ss, Tin_ss, duty_ss, bypass, bean;
-  var chk = { regime: 'Critical', flowLimited: false, QmaxMMscfd: 0, wJT: 1, jtG: 0.07, regimeBase: 'Critical' };   // jtG: gas J-T °F/psi (4.6.2)
+  var chk = { regime: 'Critical', flowLimited: false, QmaxMMscfd: 0, wJT: 1, jtG: 0.07, regimeBase: 'Critical', QLcap: NaN };   // jtG: gas J-T °F/psi (4.6.2)
+  // the rate factor of a flow-limited CK-101: the gas capacity over the gas rate; 4.8: a liquid-only stream with the host's two-phase
+  // option (flow.choke.QLcapBpd) by its liquid capacity (without it, as before, a gas-free stream is never cut)
+  function limOf() {
+    if (!chk.flowLimited) return 1;
+    if (Qg > 0) return chk.QmaxMMscfd >= 0 ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+    var ql = Qo + Qw;
+    return ql > 0 && isNum(chk.QLcap) ? mmin(1, mmax(0, chk.QLcap) / ql) : 1;
+  }
   var SS = [];                                  // steady segment data (6)
   // v1.5.0 steady-case selection (pickSteadyBlock, §5.2; reassigned on every derive): kind, the blocks in use, the destination
   // inlet P0, the V-101-out surge set point, the skipped-block note. Phi_ss = steady CK-102 outlet = H-101 inlet pressure.
@@ -913,7 +921,8 @@ function create(flowIn, opts) {
     lawsNew = (cfg.laws == null ? WTS_LAWS_DEF : String(cfg.laws)) !== 'v341';
     chk.jtG = lawsNew ? num(fc.jtG, 0.07) : 0.07;
     chk.regimeBase = chk.regime;
-    limFac = (chk.flowLimited && Qg > 0 && chk.QmaxMMscfd >= 0) ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+    chk.QLcap = num(fc.QLcapBpd, NaN);              // 4.8: liquid capacity of the host's two-phase choke option (absent = gas law)
+    limFac = limOf();
     qgE = qgD * limFac; qoE = qoD * limFac; qwE = qwD * limFac;
     // steady nodes
     var nW = nodeOf(flow, 'wellhead', 0), nE = nodeOf(flow, 'esd', 1), nC = nodeOf(flow, 'choke', 2), nH = nodeOf(flow, 'heater', 3),
@@ -933,7 +942,7 @@ function create(flowIn, opts) {
     // v1.5.0 (§5.2): the one place that chooses the steady case (base / ck2 / sepBy / sepBy+ck2); base = the lines above
     var sel = pickSteadyBlock();
     if (sel.kind !== 'base') {
-      limFac = (chk.flowLimited && Qg > 0 && chk.QmaxMMscfd >= 0) ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+      limFac = limOf();
       qgE = qgD * limFac; qoE = qoD * limFac; qwE = qwD * limFac;
     }
     if (!rHeater && !I.bypass) {                  // heater out of the rig-up (the steady calc had it firing): no temperature rise
@@ -2562,9 +2571,11 @@ function create(flowIn, opts) {
     // while raised, a bean / leg / capacity / requested-rate change refreshes the value, limit and text (the DS-101 ΔP text is
     // refreshed only on those changes, not on every ΔP move)
     var posLeg = isPlainObj(flow.ck1) && flow.ck1.leg === 'fixed';
-    var ckKey = (chk.flowLimited ? 'c' : 'd') + '|' + bean + '|' + chk.QmaxMMscfd + '|' + Qg + '|' + (posLeg ? 'pos' : 'adj');
+    var ckKey = (chk.flowLimited ? 'c' : 'd') + '|' + bean + '|' + chk.QmaxMMscfd + '|' + Qg + '|' + (posLeg ? 'pos' : 'adj') + '|' + chk.QLcap;
     if (flLim && (!A.active || A.ckKey !== ckKey)) {
-      var ckMsg = chk.flowLimited ? 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — bean ' + bean + '/64″ passes ' + uq(chk.QmaxMMscfd, 'gasRate', 2) + ' of ' + uq(Qg, 'gasRate', 2) + ' requested'
+      var liqLim = !(Qg > 0) && isNum(chk.QLcap);    // 4.8: liquid-only stream on the host's two-phase choke option
+      var ckMsg = chk.flowLimited ? 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — bean ' + bean + '/64″ passes ' +
+        (liqLim ? uq(chk.QLcap, 'liquidRate', 0) + ' of ' + uq(Qo + Qw, 'liquidRate', 0) + ' liquid requested' : uq(chk.QmaxMMscfd, 'gasRate', 2) + ' of ' + uq(Qg, 'gasRate', 2) + ' requested')
         : 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — ' + TAGS.desander + ' ΔP ' + uq(DX.PD, 'pressure') + ' lowers the choke inlet below what the rate needs';
       if (!A.active) raise(A, Qg, chk.QmaxMMscfd, ckMsg);
       else { A.value = Qg; A.limit = chk.QmaxMMscfd; if (A.msg !== ckMsg) { A.msg = ckMsg; alarmsDirty = true; } }
@@ -13520,7 +13531,8 @@ function createController(vizEl, mopts) {
         last = ts;
         // 4.8 speed lag: a slow frame (0.1-1 s) goes to the engine as it is, so the engine clamps it and reports the sim time lost and
         // the speed achieved (health.speedLag / achievedSpeed); a longer gap (hidden tab, debugger) is a pause, not lag
-        if (_sim) { try { _sim.step(dtRaw > 1 ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
+        var hid = typeof document !== 'undefined' && !!document.hidden;   // a hidden page is not "falling behind"
+        if (_sim) { try { _sim.step(dtRaw > 1 || hid ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
         var st = state();
         if (h3 && h3.disposed) h3 = null;
         if (mode === '3d' && !loading) {

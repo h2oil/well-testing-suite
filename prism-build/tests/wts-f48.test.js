@@ -107,11 +107,33 @@ module.exports = [
       assert.ok(/×600 → ×240/.test(text(chip)), 'chip text: ' + text(chip));
       assert.ok(/cannot keep up with ×600/.test(chip.getAttribute('title') || ''), 'chip title: ' + chip.getAttribute('title'));
       assert.ok(chip.classList.contains('wtsl-lag'), 'chip marked');
+      // the clock pop-up lists the achieved speed
+      const ct = app.find('[data-act="tile"][data-v="clock"]');
+      if (ct) { app.click(ct); app.flush(50); const pt = text(app.find('.wtsl-pop')); assert.ok(/Achieved\s*×240 \(falling behind\)/.test(pt), 'clock pop-up: ' + pt); app.click(ct); app.flush(20); }
+      else assert.fail('no clock tile');
       // a fresh window at a speed the device keeps up with clears it
       sim.setSpeed(10);
       app.flush(300);
       assert.ok(!/→/.test(text(chip)), 'chip after the speed change: ' + text(chip));
       assert.ok(!chip.classList.contains('wtsl-lag'), 'mark cleared');
+    }
+  },
+  {
+    name: 'F48-2b the live loop hands slow frames (0.25 s) to the engine: ×600 runs at about ×240 and the chip says so (4.7 clamped them in 38, silently)',
+    wp: WP,
+    integration: true,
+    timeoutMs: 180000,
+    run(app, assert) {
+      const sim = openWts(app);
+      sim.setSpeed(600); sim.play();
+      const W = app.win;
+      W.requestAnimationFrame = (fn) => W.setTimeout(() => fn(W.performance.now()), 250);   // a device that draws 4 frames a second
+      app.flush(4000);
+      const h = J(sim.getState().health);
+      assert.ok(h.speedLag === true && Math.abs(h.achievedSpeed - 240) < 1, 'achieved ×' + h.achievedSpeed + ' (×240 by hand: 0.1 s of 0.25 s × 600)');
+      assert.ok(h.clampSimSec > 0, 'clamped time counted: ' + h.clampSimSec);
+      const chip = app.el('wtsl_tb').querySelector('[data-act="speedcycle"]');
+      assert.ok(/×600 → ×240/.test(text(chip)), 'chip: ' + text(chip));
     }
   },
   {
@@ -270,6 +292,26 @@ module.exports = [
       const C0 = calc(false), n = C0.run(mix(BASE, opt));
       assert.ok(Math.abs(n.flow.choke.QmaxMMscfd - d0.choke.QmaxMMscfd) < 1e-9 && n.flow.laws.ck1 === 'gas (fallback)' && /Choke Performance module is not loaded/.test(txt(n.page.warn)), 'fallback');
       assert.ok(d0.laws.ck1 === undefined && d0.choke.law === undefined, 'default: no new keys');
+      // the live engine on Sachdeva flows: bean 16 with liquid (gas cut to the two-phase capacity) and a liquid-only stream on 4/64
+      const sb = { console: { log() {}, warn() {}, error() {} }, Math, JSON, Object, Array, Number, String, isFinite, isNaN, Error, Float64Array, Int32Array, Uint8Array, Symbol, Map, Set };
+      sb.window = sb; vm.createContext(sb);
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '31-wts-sim.js'), 'utf8').split('// === SELF-TEST ===')[0], sb);
+      const S = sb.WTS_sim, nul = S.NULLABLE;
+      const finite = (o, p, bad) => { if (o === null) { if (nul.indexOf(p.replace(/\[\d+\]/g, '[*]')) < 0) bad.push(p); return bad; } if (typeof o === 'number') { if (!isFinite(o)) bad.push(p); return bad; }
+        if (Array.isArray(o)) o.forEach((x, i) => finite(x, p + '[' + i + ']', bad)); else if (o && typeof o === 'object') Object.keys(o).forEach((k) => finite(o[k], p ? p + '.' + k : k, bad)); return bad; };
+      [[mix(BASE, opt, { wts_bean: '16' }), 'gas'], [mix(BASE, opt, { wts_Qg: '0', wts_bean: '4' }), 'liquid']].forEach(([v, kind]) => {
+        const fl = JSON.parse(JSON.stringify(C.run(v).flow)), sim = S.create(fl, {});
+        for (let i = 0; i < 720; i++) sim.advance(10);
+        const st = JSON.parse(JSON.stringify(sim.getState())), bad = finite(st, '', []);
+        assert.ok(fl.choke.flowLimited === true, kind + ': flow-limited on the host');
+        assert.deepStrictEqual(bad, [], kind + ': finite snapshot');
+        const al = st.alarms.filter((a) => a.id === 'CHOKE_LIMIT')[0];
+        if (kind === 'gas') assert.ok(Math.abs(st.rates.gas_mmscfd - fl.choke.QmaxMMscfd) / fl.choke.QmaxMMscfd < 0.01, 'gas cut to ' + fl.choke.QmaxMMscfd.toFixed(3) + ': live ' + st.rates.gas_mmscfd.toFixed(3));
+        else {
+          assert.ok(al && /194 STB\/d of 1,200 STB\/d liquid requested|liquid requested/.test(al.msg), 'liquid alarm: ' + (al && al.msg));
+          assert.ok(st.cum.oilIn_stb + st.cum.waterIn_bbl < 0.25 * 1200 * 2 / 24 + 5, 'liquid cut by QLcap / (Qo + Qw): ' + (st.cum.oilIn_stb + st.cum.waterIn_bbl).toFixed(1) + ' bbl in 2 h');
+        }
+      });
     }
   },
   {
