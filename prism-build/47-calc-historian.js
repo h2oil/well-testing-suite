@@ -1425,8 +1425,10 @@ function modbusTagMap() {
         out[name] = { device: cleanStr(firstDef(x.device, x.deviceName)), unit: cleanStr(firstDef(x.unit, x.units, x.engUnit), 32),
             desc: cleanStr(firstDef(x.desc, x.description), 200), pollMs: isNum(poll) && poll > 0 ? poll : null,
             enabled: (x.enabled === false || x.log === false || x.logged === false || x.historian === false) ? false : true,
-            linkedVar: cleanStr(x.linkedVar, 40), gasBase: cleanStr(x.gasBase, 20) };
+            linkedVar: cleanStr(x.linkedVar, 40) };
     });
+    // 4.8: the gas base of a gas tag (display in app units) from the Modbus configuration
+    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; }); } catch (e) {}
     return out;
 }
 
