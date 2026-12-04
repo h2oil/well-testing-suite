@@ -41,7 +41,8 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   forces the failure (the audit's ESP start-up case is checked only while it still fails, welldyn48-01 is another lane's). DFIT ↔ Build-up cross-check
   (57-prism-dfit-aca): the depth is read from analysis.depth (input.depth kept for the legacy shape), so a real WTS_buildup.run analysis is now
   compared (reference case: p* 4,002.01 + 0.35 × 100 = 4,037.01 psia at 10,000 ft). Help: dispersion / welldyn reviewedSrc restamped after review,
-  two verdict hints reworded within the per-file caps (caps not raised); help/user-guide.html regenerated.- Lane livedata (f481/livedata; re-audit findings livedata-19, livedata-18, wellperf-10, crosscut-48-01; tests/livedata-f481.test.js LF1–LF4,
+  two verdict hints reworded within the per-file caps (caps not raised); help/user-guide.html regenerated.
+- Lane livedata (f481/livedata; re-audit findings livedata-19, livedata-18, wellperf-10, crosscut-48-01; tests/livedata-f481.test.js LF1–LF4,
   each fails on f1b386d): (1) the 1,5 option re-renders the Modbus page and the live monitor now carries over (62 render holds the shared
   station under a second owner and re-attaches; 61 `syncStation` compares configs without the station's derived `_addr` / `_count` / `_cat`
   fields, so a render with an unchanged config no longer rebuilds a running station); (2) the historian time-weighted mean carries each
