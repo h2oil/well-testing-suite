@@ -26797,7 +26797,7 @@ var REGISTRY_ADDITIONS = {
             st.source = 'paste';
             st.workbook = null;
             return _enhParse(text);
-        });
+        }).catch(function (e) { return _loadFailed(e); });
     };
 
     function _readArrayBuffer(file) {
@@ -26831,14 +26831,17 @@ var REGISTRY_ADDITIONS = {
         try {
             return _enhParseInner(textArg, meta);
         } catch (e) {
-            var cur = W.PRiSM_dataset, n = cur && cur.t ? cur.t.length : 0;
-            _setMsg('<span style="color:var(--red);">The data could not be loaded ('
-                + _escapeHTML(String(e && e.message ? e.message : e).slice(0, 160)) + '). '
-                + (n ? 'The active dataset is still ' + _escapeHTML(String(cur.name || 'the previous dataset').slice(0, 80)) + ' (' + n + ' points).' : 'No dataset is active.')
-                + '</span>');
-            try { if (typeof console !== 'undefined' && console.error) console.error('[PRiSM] data load failed', e); } catch (e2) { /* ignore */ }
-            return null;
+            return _loadFailed(e);
         }
+    }
+    function _loadFailed(e) {
+        var cur = W.PRiSM_dataset, n = cur && cur.t ? cur.t.length : 0;
+        _setMsg('<span style="color:var(--red);">The data could not be loaded ('
+            + _escapeHTML(String(e && e.message ? e.message : e).slice(0, 160)) + '). '
+            + (n ? 'The active dataset is still ' + _escapeHTML(String(cur.name || 'the previous dataset').slice(0, 80)) + ' (' + n + ' points).' : 'No dataset is active.')
+            + '</span>');
+        try { if (typeof console !== 'undefined' && console.error) console.error('[PRiSM] data load failed', e); } catch (e2) { /* ignore */ }
+        return null;
     }
     function _enhParseInner(textArg, meta) {
         var st = _getState();
@@ -98949,6 +98952,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 (function () {
   (function (Math, isFinite, Array, Object, JSON, String) {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     // ─────────────────────────────────────────────────────────────────────
@@ -101306,7 +101314,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var pr = _fin(ctx.pr) ? ctx.pr : Math.min(d.p[d.p.length - 1], sig0) - 0.5 * Math.abs(isip0 - sig0) - 1;
         var base = { isip: isip0, K: d.mG * Copen, sigmaC: sig0, sc: Math.max(10, 0.2 * Math.abs(sig0 - P.tangent.p)), fres: 0.1, sr: null, law: opts.law === 'hyp' ? 'hyp' : 'exp', pr: pr, VwCw: VwCw, AfCf: AfCf };
         var keys = opts.law === 'hyp' ? ['isip', 'K', 'sigmaC', 'sc'] : ['isip', 'K', 'sigmaC', 'sc', 'fres'];
-        var bounds = { isip: [isip0 - 200, isip0 + 200], K: [base.K * 0.2, base.K * 5], sigmaC: [Math.min.apply(null, Pf), isip0], sc: [1, 2000], fres: [0.001, 0.9] };
+        var bounds = { isip: [isip0 - 200, isip0 + 200], K: [base.K * 0.2, base.K * 5], sigmaC: [_aMin(Pf), isip0], sc: [1, 2000], fres: [0.001, 0.9] };
         function model(Garr, pp) { var q = {}; for (var k in base) q[k] = base[k]; for (k in pp) if (_fin(pp[k])) q[k] = pp[k]; if (q.law === 'hyp') q.sh = q.sc; return _vcIntegrate(Garr, q, 0.05); }
         var lm = _fn('PRiSM_lm'), res = null, p0 = {};
         keys.forEach(function (k) { p0[k] = base[k]; });
@@ -101663,7 +101671,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var curvExp = ke.k + kwb;
         var ratios = []; for (var i = iA; i <= iC; i++) if (_fin(v.D[i]) && _fin(v.Dref[i]) && v.Dref[i] > 0) ratios.push(v.D[i] / v.Dref[i]);
         var DoverDref = _median(ratios); if (!_fin(DoverDref)) DoverDref = 1;
-        var late = ratios.slice(Math.floor(ratios.length * 0.85)), DlateRatio = late.length ? Math.max.apply(null, late) : DoverDref;
+        var late = ratios.slice(Math.floor(ratios.length * 0.85)), DlateRatio = late.length ? _aMax(late) : DoverDref;
         var H = hump ? hump.H : 0, returns = hump ? hump.returns : false;
         // no-return excess: G·dP/dG above the late line from the start (tip extension) — H measured against the end slope
         var sEnd = _median(v.s.slice(Math.max(iA, iC - 3), iC + 1)), Hnr = 0;
@@ -119661,7 +119669,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: '1c275cd2', units: 'field',
+  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: 'ae0d834e', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -120059,7 +120067,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: '20d18d6e', units: 'dual',
+  route: 'buildup', reviewed: V, reviewedSrc: '46fd339e', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -138031,7 +138039,9 @@ pipesz: {
         var t0 = _localToMs(String(_val('bu_g_t0') || '2026-01-01T00:00'), zone);   // elapsed-time start: wall clock in that zone
         var opts = { cols: cols || null, timeFormat: tf === 'auto' ? ((sn && sn.timeFormat) || null) : tf, t0_ms: _fin(t0) ? t0 : Date.UTC(2026, 0, 1) - _offMs(zone, Date.UTC(2026, 0, 1)),
             zone: zone, pUnit: null, patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
-        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', sn && sn.pUnitGuess);
+        // the unit named in the header of the pressure column actually read (a remapped column included)
+        var hdrUnit = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(sn.headers[cols.p]) : (sn && sn.pUnitGuess);
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit);
         opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');
@@ -138709,8 +138719,28 @@ pipesz: {
         return _st.analysis ? { ok: true, nTests: (_st.analysis.tests || []).length } : null;
     }
     G.calcBuildup = function () { return _canonRun(_calcImpl); };
+    // 4.6.2: "Pressure unit in the file" gained 'auto' (from the header) as its default. Up to 4.6.1 the default was
+    // 'psia', which an autosave cannot tell apart from a choice, so a stored 'psia' becomes 'auto' once (marker
+    // PUNIT_MARK). Project files keep their value: opening one, New and a project change write the marker first.
+    var PUNIT_MARK = 'wts_buildup_punit_m1';
+    function _lsPut(ls, k, v) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, v); else ls.setItem(k, v); }
+    function _punitMigrate() {
+        try {
+            var ls = G.localStorage; if (!ls || ls.getItem(PUNIT_MARK)) return;
+            var k = 'wts_page_' + PG_KEY, raw = ls.getItem(k), o = null;
+            try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+            if (o && o.f && typeof o.f === 'object' && o.f.bu_g_punit === 'psia') { o.f.bu_g_punit = 'auto'; _lsPut(ls, k, JSON.stringify(o)); }
+            _lsPut(ls, PUNIT_MARK, '1');
+        } catch (e) { /* storage unavailable: nothing to migrate */ }
+    }
+    PG._punitMigrate = _punitMigrate;
+    if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function')
+        ['wts:project-loaded', 'wts:project-new', 'wts:project-changed'].forEach(function (t) {
+            document.addEventListener(t, function () { try { var ls = G.localStorage; if (ls && !ls.getItem(PUNIT_MARK)) _lsPut(ls, PUNIT_MARK, '1'); } catch (e) { /* ignore */ } });
+        });
     function renderBuildup(body) {
         if (!body) return;
+        _punitMigrate();
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = PG_TITLE;
         if (s) s.textContent = PG_SUB;

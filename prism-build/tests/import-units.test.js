@@ -145,4 +145,37 @@ module.exports = [
       assert.strictEqual(W.PRiSM_dataset.t.length, N);
     },
   },
+  {
+    name: 'IU5 build-up page: a 4.6.1 autosave holding psia (the old default) becomes From the header once; a later psia choice is kept; the header of a remapped column is used',
+    wp: WP,
+    timeoutMs: 120000,
+    async run(app, assert, ctx) {
+      const st = ctx.createStorage ? ctx.createStorage() : null;
+      const a = ctx.loadApp(st ? { storage: st } : {});
+      try {
+        a.storage.setItem('wts_page_buildup', JSON.stringify({ f: { bu_g_punit: 'psia' } }));
+        a.storage.removeItem('wts_buildup_punit_m1');
+        const r = await loadGaugeFile(a, kpaCsv(100), 'g-kpa.csv');
+        assert.strictEqual(a.el('bu_g_punit').value, 'auto', 'migrated to From the header');
+        assert.near(r.rec.p[0], 34473.79 * KPA, 1e-6);
+        assert.strictEqual(a.storage.getItem('wts_buildup_punit_m1'), '1', 'marker written');
+        // a psia chosen after the migration stays
+        a.select('bu_g_punit', 'psia'); a.flush(50);
+        a.hook.nav('home'); a.flush(20); a.hook.nav('buildup'); a.flush(50);
+        assert.strictEqual(a.el('bu_g_punit').value, 'psia', 'later choice kept');
+      } finally { a.dispose(); }
+      // two pressure columns: the reader picks the first; mapping the second (bar(g)) uses its header
+      app.hook.nav('buildup'); app.flush(20);
+      const D = app.win.WTS_buildup.data;
+      const csv = ['time_h,pressure (kPa),whp (bar(g))'].concat([0, 1, 2, 3, 4, 5].map((i) => i + ',' + (30000 + i) + ',' + (100 + i))).join('\n');
+      let r1 = await loadGaugeFile(app, csv, 'two.csv');
+      assert.near(r1.rec.p[0], 30000 * KPA, 1e-6, 'first pressure column, kPa');
+      app.select('bu_g_cp', '2');
+      app.click('bu_g_load'); for (let i = 0; i < 40; i++) await app.flushAsync(1);
+      const rec2 = app.win.WTS_buildup.page.mem().record, st2 = txt(app.el('bu_g_status'));
+      assert.near(rec2.p[0], 100 * BAR + PATM, 1e-6, 'remapped column read as bar (gauge)');
+      assert.match(st2, /Pressure read as bar \(gauge\)/);
+      assert.ok(D.headerPUnit('whp (bar(g))') === 'barg');
+    },
+  },
 ];

@@ -1876,7 +1876,9 @@
         var t0 = _localToMs(String(_val('bu_g_t0') || '2026-01-01T00:00'), zone);   // elapsed-time start: wall clock in that zone
         var opts = { cols: cols || null, timeFormat: tf === 'auto' ? ((sn && sn.timeFormat) || null) : tf, t0_ms: _fin(t0) ? t0 : Date.UTC(2026, 0, 1) - _offMs(zone, Date.UTC(2026, 0, 1)),
             zone: zone, pUnit: null, patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
-        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', sn && sn.pUnitGuess);
+        // the unit named in the header of the pressure column actually read (a remapped column included)
+        var hdrUnit = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(sn.headers[cols.p]) : (sn && sn.pUnitGuess);
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit);
         opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');
@@ -2554,8 +2556,28 @@
         return _st.analysis ? { ok: true, nTests: (_st.analysis.tests || []).length } : null;
     }
     G.calcBuildup = function () { return _canonRun(_calcImpl); };
+    // 4.6.2: "Pressure unit in the file" gained 'auto' (from the header) as its default. Up to 4.6.1 the default was
+    // 'psia', which an autosave cannot tell apart from a choice, so a stored 'psia' becomes 'auto' once (marker
+    // PUNIT_MARK). Project files keep their value: opening one, New and a project change write the marker first.
+    var PUNIT_MARK = 'wts_buildup_punit_m1';
+    function _lsPut(ls, k, v) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, v); else ls.setItem(k, v); }
+    function _punitMigrate() {
+        try {
+            var ls = G.localStorage; if (!ls || ls.getItem(PUNIT_MARK)) return;
+            var k = 'wts_page_' + PG_KEY, raw = ls.getItem(k), o = null;
+            try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+            if (o && o.f && typeof o.f === 'object' && o.f.bu_g_punit === 'psia') { o.f.bu_g_punit = 'auto'; _lsPut(ls, k, JSON.stringify(o)); }
+            _lsPut(ls, PUNIT_MARK, '1');
+        } catch (e) { /* storage unavailable: nothing to migrate */ }
+    }
+    PG._punitMigrate = _punitMigrate;
+    if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function')
+        ['wts:project-loaded', 'wts:project-new', 'wts:project-changed'].forEach(function (t) {
+            document.addEventListener(t, function () { try { var ls = G.localStorage; if (ls && !ls.getItem(PUNIT_MARK)) _lsPut(ls, PUNIT_MARK, '1'); } catch (e) { /* ignore */ } });
+        });
     function renderBuildup(body) {
         if (!body) return;
+        _punitMigrate();
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = PG_TITLE;
         if (s) s.textContent = PG_SUB;

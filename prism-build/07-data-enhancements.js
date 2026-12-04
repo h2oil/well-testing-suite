@@ -1376,7 +1376,7 @@
             st.source = 'paste';
             st.workbook = null;
             return _enhParse(text);
-        });
+        }).catch(function (e) { return _loadFailed(e); });
     };
 
     function _readArrayBuffer(file) {
@@ -1410,14 +1410,17 @@
         try {
             return _enhParseInner(textArg, meta);
         } catch (e) {
-            var cur = W.PRiSM_dataset, n = cur && cur.t ? cur.t.length : 0;
-            _setMsg('<span style="color:var(--red);">The data could not be loaded ('
-                + _escapeHTML(String(e && e.message ? e.message : e).slice(0, 160)) + '). '
-                + (n ? 'The active dataset is still ' + _escapeHTML(String(cur.name || 'the previous dataset').slice(0, 80)) + ' (' + n + ' points).' : 'No dataset is active.')
-                + '</span>');
-            try { if (typeof console !== 'undefined' && console.error) console.error('[PRiSM] data load failed', e); } catch (e2) { /* ignore */ }
-            return null;
+            return _loadFailed(e);
         }
+    }
+    function _loadFailed(e) {
+        var cur = W.PRiSM_dataset, n = cur && cur.t ? cur.t.length : 0;
+        _setMsg('<span style="color:var(--red);">The data could not be loaded ('
+            + _escapeHTML(String(e && e.message ? e.message : e).slice(0, 160)) + '). '
+            + (n ? 'The active dataset is still ' + _escapeHTML(String(cur.name || 'the previous dataset').slice(0, 80)) + ' (' + n + ' points).' : 'No dataset is active.')
+            + '</span>');
+        try { if (typeof console !== 'undefined' && console.error) console.error('[PRiSM] data load failed', e); } catch (e2) { /* ignore */ }
+        return null;
     }
     function _enhParseInner(textArg, meta) {
         var st = _getState();
