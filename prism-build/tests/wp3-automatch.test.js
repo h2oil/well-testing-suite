@@ -381,14 +381,28 @@ module.exports = [
       assert.equal(a[0].modelKey, 'homogeneous');
       assert.equal(a[0].parsimony, true);
       assert.equal(a[1].modelKey, 'infiniteFrac');
-      // A real AIC gap (≥ 2) is respected even with an undetermined parameter.
+      // 4.7 (audit prism-03): a fracture whose x_f the data cannot determine is equivalent to the
+      // homogeneous model and ranks below it whatever its AIC lead (before 4.7 a gap ≥ 2 kept it first).
       const r2 = rows(); r2[1].aic = 12.5;
       const b = w.PRiSM_rankCandidates(r2);
-      assert.equal(b[0].modelKey, 'infiniteFrac');
-      assert.ok(!b[0].parsimony);
-      // A fully determined leader is never displaced.
+      assert.equal(b[0].modelKey, 'homogeneous', 'the parent takes the collapsed row\'s rank');
+      assert.equal(b[1].modelKey, 'infiniteFrac');
+      assert.equal(b[1].collapsedTo, 'homogeneous');
+      // A real AIC gap (≥ 2) is still respected for a model outside the homogeneous family
+      // (no nested parent to collapse to) even with an undetermined parameter.
+      const r4 = rows(); r4[0].modelKey = 'partialPen'; r4[0].identifiable = { k: true, S: false, hp_to_h: false }; r4[1].aic = 12.5;
+      const c = w.PRiSM_rankCandidates(r4);
+      assert.equal(c[0].modelKey, 'partialPen');
+      assert.ok(!c[0].parsimony);
+      // 4.7: a fully determined nested leader keeps its lead only beyond a BIC tie (ΔBIC ≥ 2
+      // against the homogeneous parent); within it the simpler model leads (before 4.7 it was
+      // never displaced, even at ΔAIC 0.2).
       const r3 = rows(); r3[0].identifiable = { k: true, S: true, xf: true };
-      assert.equal(w.PRiSM_rankCandidates(r3)[0].modelKey, 'infiniteFrac');
+      const d3 = w.PRiSM_rankCandidates(r3);
+      assert.equal(d3[0].modelKey, 'homogeneous');
+      assert.ok(/Bayesian information criterion/.test(d3[0].parsimonyNote));
+      const r5 = rows(); r5[0].identifiable = { k: true, S: true, xf: true }; r5[1].aic = 13.5;
+      assert.equal(w.PRiSM_rankCandidates(r5)[0].modelKey, 'infiniteFrac');
     },
   },
 ];
