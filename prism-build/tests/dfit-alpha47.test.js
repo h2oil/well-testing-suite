@@ -119,4 +119,34 @@ module.exports = [
       assert.ok(rm && /P10 \/ P50 \/ P90 are provisional — not calibrated/.test(JSON.stringify(rm)), 'report model says provisional');
     },
   },
+  {
+    name: 'A4b (4.7 review) Nolte-linear k: the ensemble k is anchored on the reported k — point inside P10–P90 on every lin-mode quick case, P50 at the point with the geometry priors fixed',
+    wp: WP, timeoutMs: 300000,
+    run(app, assert) {
+      const w = app.win, S = w.PRiSM_dfit_synth; if (!real(w.PRiSM_dfit_pipeline) || !S) return;
+      let nLin = 0;
+      for (const cs of S.cases('quick')) {
+        const mk = S.make(cs, cs.seed || 1), inp = S.inputsFor(cs, mk); if (inp.datumTvd == null) inp.datumTvd = 10000;
+        const well = S.wellFor(cs, mk), run = w.PRiSM_dfit_pipeline(mk.ds, inp, well, null, { seed: 1 });
+        const a = run.aca || {};
+        const lin = !(a.kh && a.kh.k > 0) && !(a.match && a.match.best && a.match.best.k > 0) && a.nolte && a.nolte.lin && a.nolte.lin.k > 0;
+        const u = run.unc && run.unc.outputs && run.unc.outputs.k;
+        if (!lin || !u) continue;
+        nLin++;
+        const kPt = a.nolte.lin.k;
+        // before the review fix q-gas-linear read 0.00227 / 0.00456 / 0.0100 md against the point 7.5e-5 md
+        // a range-mode run (two closure families) gives the envelope [P10 low family, P90 high family]
+        const lo = Number.isFinite(u.p10) ? u.p10 : (u.envelope ? u.envelope[0] : NaN), hi = Number.isFinite(u.p90) ? u.p90 : (u.envelope ? u.envelope[1] : NaN);
+        assert.ok(lo <= kPt && kPt <= hi, cs.id + ': point k inside P10–P90' + (u.envelope && !Number.isFinite(u.p10) ? ' (envelope)' : '') + ': ' + [lo, kPt, hi].join(' / '));
+        if (['q-reference', 'q-example-b', 'q-gas-linear'].indexOf(cs.id) >= 0) {
+          // the full band is skewed by the geometry priors (h_f triangular towards the barrier: CL ∝ h_f), so P50 sits
+          // ≈ 1.4–1.8× the point; with E′ / h_f / h_p fixed the band is centred on the point
+          const uf = w.PRiSM_dfit_uncertainty(run, { n: 400, seed: 1, kEstimator: 'point', piSplit: true, inputs: inp, well: well, fixed: ['Ep', 'hf', 'hp'] });
+          const kf = uf && uf.outputs && uf.outputs.k;
+          assert.ok(kf && Math.abs(kf.p50 / kPt - 1) <= 0.10, cs.id + ': geometry fixed, k P50 within 10 % of the point: ' + (kf && kf.p50) + ' vs ' + kPt);
+        }
+      }
+      assert.ok(nLin >= 6, 'lin-mode quick cases checked: ' + nLin);
+    },
+  },
 ];

@@ -2158,7 +2158,7 @@ function __hubTabsRender() {
 // shown result when the unit system flips, so a result computed in one
 // system is never left on screen next to inputs converted to the other
 // (the plug-in and Round-5 pages do the same from their own listeners).
-// Only results already on screen (.rrow inside the result box) are re-run.
+// Only results already on screen (.rrow or a .rbox inside the result box) are re-run.
 const __UNIT_RECALC = {
     fluid:     [['calcAPIcorr','fp_res'], ['calcBubblePoint','bp_res'], ['calcShrinkage','sf_res']],
     solgor:    [['calcSolGOR','sg_res']],
@@ -2169,7 +2169,7 @@ const __UNIT_RECALC = {
     turbmeter: [['calcTurbMeter','tm_res']],
     prv:       [['calcPRVgas','pg_res'], ['calcPRVsteam','ps_res'], ['calcPRVliquid','pl_res'], ['calcPRVinlet','pi_res']],
     arc:       [['calcARC','av_res']],
-    chem:      [['calcChem','ch_res'], ['calcChloride','cl_res']],
+    chem:      [['calcChloride','cl_res']],
     elec:      [['calcElec','el_res'], ['calcMudPump','mp_res']],
     aircomp:   [['calcAirComp','ac_res']],
     pipesz:    [['calcPipeSz','pp_res'], ['calcPipeErosion','ev_res']],
@@ -2200,7 +2200,7 @@ document.addEventListener('wts:unit-system-changed', (ev) => {
     if(fmtList) { fmtList.forEach(([fn]) => { if(typeof window[fn] === 'function') try { window[fn](); } catch(e) { console.warn('[format] recalc ' + fn + ' failed', e); } }); return; }
     (__UNIT_RECALC[page] || []).forEach(([fn, resId]) => {
         const res = $(resId);
-        if(!res || !res.querySelector || !res.querySelector('.rrow') || typeof window[fn] !== 'function') return;
+        if(!res || !res.querySelector || !(res.querySelector('.rrow') || res.querySelector('.rbox')) || typeof window[fn] !== 'function') return;
         try { window[fn](); } catch(e) { console.warn('[units] recalc ' + fn + ' failed', e); }
     });
 });
@@ -2217,7 +2217,7 @@ const __FMT_RERENDER_REG = { historian:1, modbus:1 };
 let __fmtRecalc = null;   // results shown before the re-render: re-run after it
 document.addEventListener('wts:number-format-changed', () => {
     if(__FMT_RERENDER_SKIP[page] || (window.WTS_calcRegistry && window.WTS_calcRegistry[page] && !__FMT_RERENDER_REG[page])) return;
-    const shown = (__UNIT_RECALC[page] || []).filter(([fn, resId]) => { const r = $(resId); return r && r.querySelector && r.querySelector('.rrow'); });
+    const shown = (__UNIT_RECALC[page] || []).filter(([fn, resId]) => { const r = $(resId); return r && r.querySelector && (r.querySelector('.rrow') || r.querySelector('.rbox')); });   // a result table only (Cable Sizing) counts too
     try { render(); } catch(e) { console.warn('[format] re-render failed', e); }
     __fmtRecalc = shown;
 });
@@ -11560,7 +11560,7 @@ const RELEASE_NOTES = [
         ['prism', 'Undetermined storage', 'PRiSM holds a wellbore storage coefficient the data cannot determine at its fitted value and says so on the results rail, instead of showing an uncertainty of thousands of percent.'],
         ['prism', 'Radial-flow window and inputs', 'Straight-line analysis chooses a longer radial-flow window on noisy data and shows its length in log cycles, and no longer computes skin from a porosity of 1 or more. Well &amp; Test keeps a compressibility, formation volume factor, viscosity, thickness, porosity or wellbore radius typed as 0 or less (porosity 1 or more), marks it invalid and no longer replaces it silently.'],
         ['prism', 'DFIT closure on &alpha; = 1', 'DFIT checks the automatic closure on the &alpha; = 1 G-function; when that reading describes the data better and gives a different closure, the closure label is lowered and marked provisional. Step &#9314; shows closure, G<sub>c</sub> and efficiency for &alpha; = &frac12;, 0.75 and 1.'],
-        ['prism', 'DFIT P10 / P50 / P90', 'DFIT P10 / P50 / P90 values are centred on the reported p<sub>i</sub> and permeability and are marked &ldquo;provisional &mdash; not calibrated&rdquo; on screen, in the report, the frac-design sheet and the export.'],
+        ['prism', 'DFIT P10 / P50 / P90', 'DFIT P10 / P50 / P90 values contain the reported p<sub>i</sub> and permeability and are marked &ldquo;provisional &mdash; not calibrated&rdquo; on screen, in the report, the frac-design sheet and the export.'],
         ['fix', 'Live Data after a fault', 'After a bad, stale or refused reading a tag shows its first good value instead of holding the value from before the fault inside its deadband.'],
         ['fix', 'Modbus exceptions', 'A register the device refuses with an exception raises a BAD alarm on that tag and shows the device as &ldquo;partial&rdquo;. A merged read refused for an unmapped address is split, so only the tag that really fails goes bad and neighbouring tags keep reading.'],
         ['fix', 'Historian units', 'Changing a tag&rsquo;s unit no longer relabels its stored history: new samples, imports and offline-spooled samples in another unit of the same quantity are converted into the tag&rsquo;s recorded unit, and other units are stored under &ldquo;TAG [unit]&rdquo;.'],

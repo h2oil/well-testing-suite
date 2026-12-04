@@ -265,14 +265,14 @@ module.exports = [
     },
   },
   {
-    name: 'F47-8 (4.7 review): switching 1,5 on and off keeps the shown results on every host calculator page (Pump Sizing, Analog Signal, Generator, Cable, Voltage Drop, Flame Arrester, API correction, Electrical, Chemical; Separator Handling K table formatted)',
+    name: 'F47-8 (4.7 review): switching 1,5 on and off keeps the shown results on every host calculator page (Pump Sizing, Analog Signal, Generator, Cable, Voltage Drop, Flame Arrester, API correction, Electrical; Separator Handling K table formatted)',
     wp: WP,
     run(app, assert) {
       const W = app.win;
       const pages = [['pumpsz', 'calcPumpSz', 'ps_res'], ['analogsig', 'calcAnalogSig', 'as_res'], ['gensz', 'calcGenSz', 'gs_res'],
         ['cablesz', 'calcCableSz', 'cs_res'], ['vdrop', 'calcVDrop', 'vd_res'], ['flamearr', 'calcFlameArr', 'fa_res'],
-        ['fluid', 'calcAPIcorr', 'fp_res'], ['elec', 'calcElec', 'el_res'], ['chem', 'calcChem', 'ch_res'], ['sephand', 'calcSepHandling', 'sh_res']];
-      const n = (id) => app.findAll('#' + id + ' .rrow').length;
+        ['fluid', 'calcAPIcorr', 'fp_res'], ['elec', 'calcElec', 'el_res'], ['sephand', 'calcSepHandling', 'sh_res']];
+      const n = (id) => app.findAll('#' + id + ' .rrow').length + app.findAll('#' + id + ' td').length;
       W.WTS_units.setSystem('metric');
       try {
         for (const [pg, fn, id] of pages) {
