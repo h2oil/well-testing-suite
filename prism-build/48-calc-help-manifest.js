@@ -11,7 +11,7 @@
     "analogsig": "view-d 1280 800 5bfe019b,view-p 780 1688 8debff8c",
     "arc": "view-d 1280 800 f7b4fd42,view-p 780 1688 270ee7a2",
     "bottomsup": "view-d 1280 800 d1ee07ae,view-p 780 1688 01b89ad8",
-    "buildup": "res-d 982 345 be8b6dfd,view-d 1280 800 0a1f03ae,view-p 780 1688 6e37d4d5,well-d 491 635 29e23bee",
+    "buildup": "res-d 982 345 be8b6dfd,view-d 1280 800 e5863e75,view-p 780 1688 6e37d4d5,well-d 491 635 29e23bee",
     "cablesz": "view-d 1280 800 baad4860,view-p 780 1688 669aa8cf",
     "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 a6e4e46b",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 bdfaadbf",

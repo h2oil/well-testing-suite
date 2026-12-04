@@ -600,12 +600,16 @@ function createController(root) {
         if (typeof G.PRiSM_commitDataset !== 'function') { say('✗ PRiSM is not available.', true); return null; }
         var tag = u.source === 'modbus' && station && station.getVar(key) ? station.getVar(key).tag : 'form';
         var name = 'Mini WellOS ' + V.label.replace(/ \(.*\)$/, '') + ' — ' + (u.source === 'modbus' ? 'Modbus tag ' + tag : 'form data') + ' ' + new Date(t[0]).toISOString().slice(0, 16).replace('T', ' ');
-        var ds = { t: t.map(function (x) { return (x - t[0]) / 3.6e6; }), p: p.slice(), q: null, timeUnit: 'h', name: name, source: 'modbus',
-            meta: { variable: key, tag: tag, unit: 'psig', startUtc: new Date(t[0]).toISOString(), from: 'Mini WellOS' } };
+        // PRiSM works in psia; the station's pressures are gauge (psig, canonical for every tag unit), so add the
+        // station's own atmosphere (101.325 kPa) — a psia tag then comes back exactly (4.6.2).
+        var atm = -M.toCanonical(0, 'psia', 'pressureG');
+        if (!isNum(atm) || !(atm > 0)) atm = 14.696;
+        var ds = { t: t.map(function (x) { return (x - t[0]) / 3.6e6; }), p: p.map(function (x) { return x + atm; }), q: null, timeUnit: 'h', name: name, source: 'modbus',
+            meta: { variable: key, tag: tag, unit: 'psia', psigConverted: { p: atm }, startUtc: new Date(t[0]).toISOString(), from: 'Mini WellOS' } };
         var res = G.PRiSM_commitDataset(ds, { source: 'modbus', name: name });
-        try { if (G.PRiSM_gaugeData && typeof G.PRiSM_gaugeData.add === 'function') Promise.resolve(G.PRiSM_gaugeData.add({ name: name, units: 'psig', source: 'Mini WellOS' }, ds.t, ds.p, null)).catch(function () {}); } catch (e) {}
+        try { if (G.PRiSM_gaugeData && typeof G.PRiSM_gaugeData.add === 'function') Promise.resolve(G.PRiSM_gaugeData.add({ name: name, units: 'psia', source: 'Mini WellOS' }, ds.t, ds.p, null)).catch(function () {}); } catch (e) {}
         if (!res) { say('✗ PRiSM rejected the dataset.', true); return null; }
-        say('✓ Sent ' + t.length + ' points (' + ((t[t.length - 1] - t[0]) / 3.6e6).toFixed(3) + ' h, gauge pressure psig) to PRiSM as "' + esc(name) + '". <button class="btn btn-secondary wos-btn" data-act="goto" data-p="prism">Open PRiSM</button>');
+        say('✓ Sent ' + t.length + ' points (' + ((t[t.length - 1] - t[0]) / 3.6e6).toFixed(3) + ' h; psia = psig + ' + atm.toFixed(3) + ' psi) to PRiSM as "' + esc(name) + '". <button class="btn btn-secondary wos-btn" data-act="goto" data-p="prism">Open PRiSM</button>');
         return ds;
     }
     C.sendToPrism = sendToPrism;

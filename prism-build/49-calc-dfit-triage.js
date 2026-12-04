@@ -34,6 +34,11 @@
 
 (function () {
     'use strict';
+    // Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+    // Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+    // which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+    function _aMin(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+    function _aMax(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     var VERSION = 't1';
@@ -579,7 +584,7 @@
         var x = [], y = [];
         for (var i = C.iFall; i < C.n; i++) if (fin(C.pw[i])) { x.push(C.t[i] - C.ts); y.push(C.pw[i]); }
         if (x.length < 5) return { level: 'na', value: null, threshold: null, text: 'Too few falloff samples to check the gauge isolation.' };
-        var lo = Math.min.apply(null, y), hi = Math.max.apply(null, y), span = x[x.length - 1];
+        var lo = _aMin(y), hi = _aMax(y), span = x[x.length - 1];
         if (hi - lo < T.flatPsi) return { level: 'fail', value: rnd(hi - lo, 2), threshold: T.flatPsi, inWindow: true, text: 'The falloff is flat (' + fmt(hi - lo, 1) + ' psi over ' + fmt(span, 2) + ' h): is the gauge on the pump side of the valve?' };
         var r = linreg(x, y);
         var early = [], late = [];

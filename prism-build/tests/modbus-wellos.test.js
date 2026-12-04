@@ -320,9 +320,12 @@ module.exports = [
       assert.ok(ds && W.PRiSM_dataset === ds || (W.PRiSM_dataset && W.PRiSM_dataset.name === ds.name), 'committed');
       assert.strictEqual(W.PRiSM_dataset.p.length, s.v.length);
       assert.near(W.PRiSM_dataset.t[W.PRiSM_dataset.t.length - 1], (s.t[s.t.length - 1] - s.t[0]) / 3.6e6, 1e-12, 'hours from the first sample');
-      assert.near(W.PRiSM_dataset.p[0], s.v[0], 1e-12);
+      // 4.6.2: PRiSM is psia-only, so the gauge (psig) series is sent as psia = psig + 101.325 kPa (14.69595 psi)
+      assert.near(W.PRiSM_dataset.p[0], s.v[0] + 101.325 / 6.894757293168, 1e-9);
+      assert.strictEqual(W.PRiSM_dataset.meta.unit, 'psia');
+      assert.near(W.PRiSM_dataset.meta.psigConverted.p, 14.69595, 1e-5);
       assert.strictEqual(W.PRiSM_dataset.source, 'modbus');
-      assert.match(text(app.el('wos_prism_msg')), /Sent \d+ points/);
+      assert.match(text(app.el('wos_prism_msg')), /Sent \d+ points .*psia = psig \+ 14\.696 psi/);
       // historian placeholder (no historian route in this build)
       assert.ok(app.find('[data-historian-placeholder]') || navBtn(app, 'historian'), 'historian placeholder or link');
       // leaving the page stops the animation loop and releases the station

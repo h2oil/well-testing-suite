@@ -2143,6 +2143,12 @@ function PRiSM_parseDataText(text) {
     return { rows: rows, headerSkipped: headerSkipped, errors: errors, cols: rows.length ? rows[0].length : 0 };
 }
 
+// Smallest / largest element of an array or typed array by a loop: the same result as Math.min.apply /
+// Math.max.apply (NaN if any element is NaN, ±Infinity when empty) without the engine's argument-count limit,
+// which throws "Maximum call stack size exceeded" above ≈ 125,000 elements (4.6.2: large gauge files).
+function _prismArrMin01(a) { var m = Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v < m) m = v; } return m; }
+function _prismArrMax01(a) { var m = -Infinity; if (!a) return m; for (var i = 0, n = a.length; i < n; i++) { var v = +a[i]; if (v !== v) return NaN; if (v > m) m = v; } return m; }
+
 // Summary + preview for a basic parse result (no commit).
 function PRiSM_basicShowParse(result) {
     const stats = $('prism_data_stats'), prev = $('prism_data_preview');
@@ -2156,8 +2162,8 @@ function PRiSM_basicShowParse(result) {
     const p = result.rows.map(r => r[1]);
     const q = result.rows.map(r => r.length >= 3 ? r[2] : null);
     const hasRate = q.every(v => v != null && !isNaN(v));
-    const tMin = Math.min.apply(null, t), tMax = Math.max.apply(null, t);
-    const pMin = Math.min.apply(null, p), pMax = Math.max.apply(null, p);
+    const tMin = _prismArrMin01(t), tMax = _prismArrMax01(t);
+    const pMin = _prismArrMin01(p), pMax = _prismArrMax01(p);
     const ratesSeen = hasRate ? Array.from(new Set(q.map(v => Math.round(v * 100) / 100))).sort((a, b) => a - b) : [];
 
     let statsHTML = '<div class="rbox" style="margin-bottom:0;">';
@@ -2168,7 +2174,7 @@ function PRiSM_basicShowParse(result) {
     if (hasRate) {
         const rateLabel = ratesSeen.length <= 6
             ? ratesSeen.map(v => fmt(v, 2)).join(', ')
-            : (ratesSeen.length + ' distinct (' + fmt(Math.min.apply(null, ratesSeen), 2) + ' .. ' + fmt(Math.max.apply(null, ratesSeen), 2) + ')');
+            : (ratesSeen.length + ' distinct (' + fmt(_prismArrMin01(ratesSeen), 2) + ' .. ' + fmt(_prismArrMax01(ratesSeen), 2) + ')');
         statsHTML += '<div class="rrow"><span class="rl">Rates seen</span><span class="rv">' + rateLabel + '</span></div>';
     } else {
         statsHTML += '<div class="rrow"><span class="rl">Rates</span><span class="rv">— (no rate column)</span></div>';
