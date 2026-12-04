@@ -120,7 +120,7 @@
     }
     function _num(v, dp) {
         if (!_fin(v)) return '—';
-        var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: dp == null ? 2 : dp });
+        var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (dp == null ? 2 : dp)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: dp == null ? 2 : dp }));   // 4.7
         return s === '-0' ? '0' : s;
     }
     function _ufmt(c, v, dp) { return _fin(v) ? _num(c.f(v), dp == null ? c.dp : dp) + ' ' + c.lab : '—'; }

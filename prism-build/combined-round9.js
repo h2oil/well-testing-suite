@@ -4698,7 +4698,8 @@ function fmtVal(v) {
     if (a !== 0 && (a >= 1e9 || a < 1e-4)) return v.toExponential(4);
     return String(+v.toPrecision(7));
 }
-function fmtCount(n) { return isNum(n) ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '—'; }
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+function fmtCount(n) { if (!isNum(n)) return '—'; var s = String(Math.round(n)); return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function fmtBytes(n) {
     if (!isNum(n)) return '—';
     var u = ['B', 'kB', 'MB', 'GB', 'TB'], i = 0;
@@ -7872,7 +7873,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.1', reviewedSrc: '5ae6babe', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.1', reviewedSrc: '6b379e70', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -8001,7 +8002,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.1', reviewedSrc: '9c0985f8', units: 'field',
+route: 'historian', reviewed: 'v4.1', reviewedSrc: '277378a2', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -8771,7 +8772,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: 'ae0d834e', units: 'field',
+  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: '7c996d34', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -8911,7 +8912,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: '157cfae5', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: '7adcf8dd', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -9013,7 +9014,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '382ff486', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '617e64e3', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -9128,7 +9129,7 @@ var oilipr = {
 };
 
 var gaslift = {
-  route: 'gaslift', reviewed: V, reviewedSrc: '69e2fbf7', units: 'dual',
+  route: 'gaslift', reviewed: V, reviewedSrc: '087eb1a0', units: 'dual',
   keywords: ['gas lift', 'artificial lift', 'unloading', 'valve spacing'],
   purpose: 'Screening design of continuous gas lift: point of injection, gas needed, valve spacing and schedule.',
   what: ['Balances the gas column against the flowing traverse ([[flowline]] engine), then spaces and sets the valves.'],
@@ -9262,7 +9263,7 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '47c47082', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '5ca845a0', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
@@ -9337,7 +9338,7 @@ related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', 'dce43b73', 'cj_', {
+cheminj: Gd('cheminj', '876e8b70', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing'],
 notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields behind the two Advanced toggles (inputs); each has an ⓘ note', 'cal_pd~label over 60 characters; described under Air pressure during the test'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
@@ -9861,7 +9862,7 @@ L(['**Well menu** (⋯ next to the well name): New well…, Duplicate this well�
 { id: 'units', title: 'Units and base conditions', body: [
 'Every calculation runs in oilfield (imperial) units. **Metric** converts what you type and what you read; **Imperial** goes back. Labels change with the setting, so the guides quote labels without their unit.',
 L(['**Std** sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.',
-'**1,5** turns on the decimal comma: 12,5 typed in a number field is read as 12.5. While it is on, 1,500 means 1.5.',
+'**1,5** turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5.',
 'PRiSM works in oilfield units only, and says so at the top of the page in Metric mode.'])] },
 { id: 'reports', title: 'Reports', body: [
 L(['**Export buttons** on each calculator page: **Copy results** (text; tables tab-separated), **PDF**, **PNG** (charts), **CSV** and **JSON** of the inputs and results.',
@@ -10188,7 +10189,7 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', 'b8d8787b', ['convert', 'psi to bar'], { units: 'none',
+units: G0('units', 'd8512333', ['convert', 'psi to bar'], { units: 'none',
 purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
 what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
 when: ['A sheet uses other units.', 'Checking a reading.'],
@@ -29074,9 +29075,10 @@ pipesz: {
     function _grp(v, d) {
         if (!_fin(v)) return '–';
         var s = Math.abs(v).toFixed(d), parts = s.split('.');
-        var ip = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return (v < 0 && Number(s) !== 0 ? '-' : '') + ip + (parts.length > 1 ? '.' + parts[1] : '');
+        var dc = _f47dc(), ip = dc ? parts[0] : parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (v < 0 && Number(s) !== 0 ? '-' : '') + ip + (parts.length > 1 ? (dc ? ',' : '.') + parts[1] : '');
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
     function _sig(v) { return Math.abs(v) >= 100 ? _grp(v, 0) : Math.abs(v) >= 10 ? _grp(v, 1) : _grp(v, 2); }
     function _frac(x) {
         var whole = Math.floor(x + 1e-9), rem = x - whole, n = Math.round(rem * 64), d = 64;
@@ -38409,7 +38411,7 @@ pipesz: {
     function _fin(x) { return typeof x === 'number' && isFinite(x); }
     function _fmt(v, d) {
         if (v == null || !isFinite(v)) return '—';
-        return Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) });
+        return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) }));   // 4.7: the app number format
     }
     function _metric() { var U = G.WTS_units; return !!(U && U.getSystem && U.getSystem() === 'metric'); }
     function _u(v, cat, d, impLabel, dMet) {
@@ -45952,7 +45954,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _num(v, dp) {
         if (!_fin(v)) return '—';
-        var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: dp == null ? 2 : dp });
+        var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (dp == null ? 2 : dp)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: dp == null ? 2 : dp }));   // 4.7
         return s === '-0' ? '0' : s;
     }
     function _ufmt(c, v, dp) { return _fin(v) ? _num(c.f(v), dp == null ? c.dp : dp) + ' ' + c.lab : '—'; }
@@ -46869,7 +46871,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _lab(cat, imp) { var U = _U(); return (_metric() && _hasCat(cat)) ? U.CATEGORIES[cat].metric.label : imp; }
     function _fmt(v, d) {
         if (v == null || !_fin(v)) return '—';
-        var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) });
+        var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) }));   // 4.7
         return s === '-0' ? '0' : s;
     }
     function _u(v, cat, d, imp, dMet) { if (!_fin(v)) return '—'; return _fmt(_dv(v, cat), _metric() ? (dMet == null ? d : dMet) : d) + ' ' + _lab(cat, imp); }
@@ -48355,7 +48357,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _fvfLab() { return _metric() ? 'rm³/sm³' : 'rb/STB'; }   // a volume ratio: the same number in both systems
     function _fmt(v, d) {
         if (v == null || !_fin(v)) return '—';
-        var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) });
+        var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) }));   // 4.7
         return s === '-0' ? '0' : s;
     }
     // field-unit numbers inside an engine message, shown in the display units (review fix v4.5: the B engine flags read 'ft', 'ft/s',
@@ -48364,8 +48366,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _msgU(s) {
         s = String(s == null ? '' : s);
         if (!_metric()) return s;
-        return s.replace(/(-?\d[\d,]*(?:\.\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g, function (m, num, un) {
-            var v = parseFloat(num.replace(/,/g, '')), dp = (num.split('.')[1] || '').length; if (!_fin(v)) return m;
+        // 4.7: the numbers come from the app formatter (1,234.5 or, with the decimal-comma option, 1234,5)
+        var NF = G.WTS_numFormat, dc = !!(NF && NF.decimalComma && NF.decimalComma());
+        var re = dc ? /(-?\d+(?:[.,]\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g : /(-?\d[\d,]*(?:\.\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g;
+        return s.replace(re, function (m, num, un) {
+            var v = dc ? parseFloat(num.replace(',', '.')) : parseFloat(num.replace(/,/g, '')), dp = (num.split(dc ? /[.,]/ : '.')[1] || '').length; if (!_fin(v)) return m;
             return _u(v, MSG_U[un], dp, un);
         }).replace(/(\d+(?:\.\d+)?)°\/100 ft/g, function (m, num) { return _dls(parseFloat(num)); });
     }
@@ -48423,22 +48428,22 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // a typed list of numbers: split on whitespace and ';'; on ',' only when there is no whitespace and decimal comma is off.
     // A token 'd,ddd' (normal) or 'd.ddd,d' (decimal comma) is a thousands-grouped number; with decimal comma 'd,d' is a decimal.
     function _decComma() { return !!(G.WTS_a11y && typeof G.WTS_a11y.decimalComma === 'function' && G.WTS_a11y.decimalComma()); }
-    function _listTokens(sraw) {
+    function _listTokens(sraw, dcIn) {
         sraw = String(sraw == null ? '' : sraw).trim();
         if (!sraw) return [];
-        var dc = _decComma();
+        var dc = (dcIn === undefined) ? _decComma() : !!dcIn;
         return ((/[;\s]/.test(sraw) || dc) ? sraw.split(/[;\s]+/) : sraw.split(',')).filter(function (x) { return x !== ''; });
     }
-    function _listNum(t) {
+    function _listNum(t, dcIn) {
         t = String(t).trim();
-        if (_decComma()) {
+        if ((dcIn === undefined) ? _decComma() : !!dcIn) {
             if (/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '');
             t = t.replace(',', '.');
         } else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
         if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) return NaN;
         return parseFloat(t);
     }
-    function _parseList(sraw) { return _listTokens(sraw).map(_listNum).filter(_fin); }
+    function _parseList(sraw) { return _listTokens(sraw).map(function (t) { return _listNum(t); }).filter(_fin); }
     function _fmtListNum(v) { var t = String(+(+v).toPrecision(6)); return _decComma() ? t.replace('.', ',') : t; }
     // on a unit-system change the rate list box is rewritten in the new display units (it is not a tagged input)
     function _qlistUnits() {
@@ -48446,6 +48451,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var vals = _parseList(e.value); if (!vals.length) return;
         var to = _metric() ? 'metric' : 'imperial', from = to === 'metric' ? 'imperial' : 'metric';
         e.value = vals.map(function (v) { return _fmtListNum(U.convertCategory(v, 'gasRateSmall', from, to)); }).join(' ');
+    }
+    // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
+    // read it with the previous setting and write it with the new one (no unit conversion)
+    function _qlistReformat(dcNow) {
+        var e = _byId('wp_gl_qlist'); if (!e) return;
+        var vals = _listTokens(e.value, !dcNow).map(function (t) { return _listNum(t, !dcNow); }).filter(_fin); if (!vals.length) return;
+        e.value = vals.map(_fmtListNum).join(' ');
     }
     function _relabelUntagged() {
         var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
@@ -51433,7 +51445,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // traverses re-march live, the release writes the multiplier and the well re-solves) and the RMS objective along m_h. "Apply"
     // writes wp_mult_hl / wp_mult_f through the normal input path (autosave, report, one solve); "Reset" writes 1 / 1. With
     // multipliers in the model the system plot and the traverse also show the untuned curves (m = 1) for comparison.
-    function _fx(v, d) { if (!_fin(v)) return '—'; var t = Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); return t === '-0' ? '0' : t; }
+    function _fx(v, d) { if (!_fin(v)) return '—'; var t = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, d, d) : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })); return t === '-0' ? '0' : t; }
     function _multOf(M) { var m = M && M.system && M.system.mult; var hl = m && _fin(+m.hl) ? +m.hl : 1, f = m && _fin(+m.f) ? +m.f : 1; return { hl: hl, f: f, tuned: hl !== 1 || f !== 1 }; }
     function _tuneCorr(M) { var v = (_byId('wpv_tcorr') || {}).value; if (v) return v; var c = M && M.system && M.system.corr && M.system.corr.well; if (c) return c; var R = ST.R; return R && R.corr && R.corr.well ? R.corr.well : 'bb'; }
     function _tuneBand(v) { return v < 0.9 || v > 1.1 ? 'warn' : 'ok'; }
@@ -52440,9 +52452,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         document.addEventListener('wts:wellperf-model-changed', function (e) { if (_byId('wp_root')) { if (!ST.batch) G.calcWellPerf(); if (!e || !e.detail || !e.detail.keys || e.detail.keys.indexOf('tests') !== -1) _syncMatchTests();
             // B (WP22): a geo write from elsewhere (an import, a script) shows in the geotherm and heat-layer tables unless one is being edited
             var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable); } });
-        document.addEventListener('wts:unit-system-changed', function () {
+        document.addEventListener('wts:unit-system-changed', function (ev) {
             if (!_byId('wp_root')) return;
-            _qlistUnits(); _relabelUntagged();
+            var d = ev && ev.detail;
+            if (d && d.numberFormat) _qlistReformat(_decComma());   // 4.7: a format change, not a unit flip
+            else _qlistUnits();
+            _relabelUntagged();
             _renderAllTables();
             G.calcWellPerf();
             _renderMatch();
@@ -57022,7 +57037,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _n(v) { if (typeof v === 'number') return isFinite(v) ? v : null; if (typeof v === 'string' && v.trim() !== '' && isFinite(+v)) return +v; return null; }
     function _w(code, msg, sev) { return { code: code, msg: String(msg).slice(0, 299), sev: sev === 'info' ? 'info' : 'warn' }; }
-    function _f(x, dp) { return _fin(x) ? Number(x).toLocaleString('en-US', { maximumFractionDigits: dp || 0, minimumFractionDigits: dp || 0 }) : '–'; }
+    function _f(x, dp) { return _fin(x) ? ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(x, (dp || 0), (dp || 0)) : Number(x).toLocaleString('en-US', { maximumFractionDigits: dp || 0, minimumFractionDigits: dp || 0 })) : '–'; }   // 4.7
     function _fn(path) { var p = path.split('.'), f = p.length > 1 ? (G[p[0]] || {})[p[1]] : G[p[0]]; return typeof f === 'function' ? f : null; }
     function isInjector(M) { var t = M && M.fluid && M.fluid.type; return t === 'waterinj' || t === 'gasinj'; }
     function _fail(code, errors, extra) {
@@ -63755,7 +63770,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _metric() { var U = _U(); return !!(U && U.getSystem && U.getSystem() === 'metric'); }
     function _dv(v, cat) { var U = _U(); return (_fin(v) && _metric() && U && U.CATEGORIES && U.CATEGORIES[cat] && U.convertCategory) ? U.convertCategory(v, cat, 'imperial', 'metric') : v; }
     function _lab(cat, imp) { var U = _U(); return (_metric() && U && U.CATEGORIES && U.CATEGORIES[cat]) ? U.CATEGORIES[cat].metric.label : imp; }
-    function _fmt(v, d) { if (!_fin(v)) return '—'; var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d }); return s === '-0' ? '0' : s; }
+    function _fmt(v, d) { if (!_fin(v)) return '—'; var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d })); return s === '-0' ? '0' : s; }   // 4.7: the app number format
     function _u(v, cat, d, imp) { return _fin(v) ? _fmt(_dv(v, cat), d) + ' ' + _lab(cat, imp) : '—'; }
     function _val(id) { var e = _byId(id); return e ? String(e.value == null ? '' : e.value) : ''; }
     function _set(id, v) { var e = _byId(id); if (e) e.value = v; }
@@ -63763,7 +63778,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // whitespace / ';' separated; ',' as a separator only without whitespace (field units, a decimal point)
         var t = String(s == null ? '' : s).trim(); if (!t) return [];
         var parts = /[\s;]/.test(t) ? t.split(/[\s;]+/) : t.split(',');
-        return parts.map(function (x) { return parseFloat(String(x).replace(/,/g, '')); }).filter(_fin);
+        // 4.7: each item through the app parser (1,500 = 1500; with the decimal-comma option 100,5 = 100.5)
+        return parts.map(function (x) { return (typeof G.WTS_parseNumber === 'function') ? G.WTS_parseNumber(String(x)) : parseFloat(String(x).replace(/,/g, '')); }).filter(_fin);
     }
     function _show(v) { return v.map(function (x) { return String(+(+x).toPrecision(6)); }).join(' '); }
     function _now() { try { return (G.performance && typeof G.performance.now === 'function') ? G.performance.now() : Date.now(); } catch (e) { return Date.now(); } }
@@ -64257,7 +64273,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _fmtTick(v) {
         var a = Math.abs(v);
         if (a >= 1e5) return (v / 1000).toFixed(0) + 'k';
-        if (a >= 1000) return v.toLocaleString(undefined, { maximumFractionDigits: 0 });
+        if (a >= 1000) return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, 0) : v.toLocaleString(undefined, { maximumFractionDigits: 0 }));   // 4.7
         if (a >= 10) return String(Math.round(v * 10) / 10);
         if (a >= 1) return String(Math.round(v * 100) / 100);
         return String(Math.round(v * 1000) / 1000);
@@ -64930,7 +64946,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function schematic(S, o) {
         o = o || {};
         var W0 = o.width || 420, H0 = o.height || 560, T = _theme(), fm = o.fmt || {};
-        var fmtMd = fm.md || function (v) { return Math.round(v).toLocaleString() + ' ft'; };
+        var fmtMd = fm.md || function (v) { return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(Math.round(v), 0, 0) : Math.round(v).toLocaleString()) + ' ft'; };
         // every component label carries MD and TVD (TVD by linear interpolation on the trajectory)
         var tvdOf = function (md) {
             var tj = (S && S.trajectory) || [];
@@ -68018,7 +68034,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var P = G.WTS_wellperf_page, u = P && P.ui;
         if (u) return u;
         var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-        var fmt = function (v, d) { return _fin(v) ? Number(v).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }) : '—'; };
+        var fmt = function (v, d) { return _fin(v) ? ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, (d || 0), (d || 0)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 })) : '—'; };   // 4.7
         return { esc: esc, fmt: fmt, dv: function (v) { return v; }, lab: function (c, imp) { return imp; }, u: function (v, c, d, imp) { return _fin(v) ? fmt(v, d) + ' ' + imp : '—'; }, liveScalars: function () { return null; }, drive: null, vHtml: function (v) { return '<div>' + esc(v.t) + '</div>'; } };
     }
     function _pref(k, d) { try { var s = (typeof localStorage !== 'undefined') ? localStorage.getItem('wtspref_wp_plots') : null, p = s ? JSON.parse(s) : null; return p && p[k] != null ? p[k] : d; } catch (e) { return d; } }

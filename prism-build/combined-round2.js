@@ -8079,7 +8079,8 @@ if (typeof G.PRiSM_setModel !== 'function') {
         }
         var lines = [];
         lines.push('Cropped dataset preview:');
-        lines.push('  Samples:  ' + nFull.toLocaleString() + '  →  ' + n.toLocaleString());
+        var _nf = function (x) { return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(x, 0, 0) : x.toLocaleString()); };   // 4.7: the app number format
+        lines.push('  Samples:  ' + _nf(nFull) + '  →  ' + _nf(n));
         lines.push('  Time:     ' + _eng(tMin, 4) + '  to  ' + _eng(tMax, 4) + '  hours  (Δ ' + _eng(dT, 4) + ')');
         if (sliced.p) {
             var rng = pMax - pMin;

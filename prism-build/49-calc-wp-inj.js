@@ -41,7 +41,7 @@
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _n(v) { if (typeof v === 'number') return isFinite(v) ? v : null; if (typeof v === 'string' && v.trim() !== '' && isFinite(+v)) return +v; return null; }
     function _w(code, msg, sev) { return { code: code, msg: String(msg).slice(0, 299), sev: sev === 'info' ? 'info' : 'warn' }; }
-    function _f(x, dp) { return _fin(x) ? Number(x).toLocaleString('en-US', { maximumFractionDigits: dp || 0, minimumFractionDigits: dp || 0 }) : '–'; }
+    function _f(x, dp) { return _fin(x) ? ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(x, (dp || 0), (dp || 0)) : Number(x).toLocaleString('en-US', { maximumFractionDigits: dp || 0, minimumFractionDigits: dp || 0 })) : '–'; }   // 4.7
     function _fn(path) { var p = path.split('.'), f = p.length > 1 ? (G[p[0]] || {})[p[1]] : G[p[0]]; return typeof f === 'function' ? f : null; }
     function isInjector(M) { var t = M && M.fluid && M.fluid.type; return t === 'waterinj' || t === 'gasinj'; }
     function _fail(code, errors, extra) {

@@ -98,7 +98,7 @@
     function _fvfLab() { return _metric() ? 'rm³/sm³' : 'rb/STB'; }   // a volume ratio: the same number in both systems
     function _fmt(v, d) {
         if (v == null || !_fin(v)) return '—';
-        var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) });
+        var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) }));   // 4.7
         return s === '-0' ? '0' : s;
     }
     // field-unit numbers inside an engine message, shown in the display units (review fix v4.5: the B engine flags read 'ft', 'ft/s',
@@ -107,8 +107,11 @@
     function _msgU(s) {
         s = String(s == null ? '' : s);
         if (!_metric()) return s;
-        return s.replace(/(-?\d[\d,]*(?:\.\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g, function (m, num, un) {
-            var v = parseFloat(num.replace(/,/g, '')), dp = (num.split('.')[1] || '').length; if (!_fin(v)) return m;
+        // 4.7: the numbers come from the app formatter (1,234.5 or, with the decimal-comma option, 1234,5)
+        var NF = G.WTS_numFormat, dc = !!(NF && NF.decimalComma && NF.decimalComma());
+        var re = dc ? /(-?\d+(?:[.,]\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g : /(-?\d[\d,]*(?:\.\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g;
+        return s.replace(re, function (m, num, un) {
+            var v = dc ? parseFloat(num.replace(',', '.')) : parseFloat(num.replace(/,/g, '')), dp = (num.split(dc ? /[.,]/ : '.')[1] || '').length; if (!_fin(v)) return m;
             return _u(v, MSG_U[un], dp, un);
         }).replace(/(\d+(?:\.\d+)?)°\/100 ft/g, function (m, num) { return _dls(parseFloat(num)); });
     }
@@ -166,22 +169,22 @@
     // a typed list of numbers: split on whitespace and ';'; on ',' only when there is no whitespace and decimal comma is off.
     // A token 'd,ddd' (normal) or 'd.ddd,d' (decimal comma) is a thousands-grouped number; with decimal comma 'd,d' is a decimal.
     function _decComma() { return !!(G.WTS_a11y && typeof G.WTS_a11y.decimalComma === 'function' && G.WTS_a11y.decimalComma()); }
-    function _listTokens(sraw) {
+    function _listTokens(sraw, dcIn) {
         sraw = String(sraw == null ? '' : sraw).trim();
         if (!sraw) return [];
-        var dc = _decComma();
+        var dc = (dcIn === undefined) ? _decComma() : !!dcIn;
         return ((/[;\s]/.test(sraw) || dc) ? sraw.split(/[;\s]+/) : sraw.split(',')).filter(function (x) { return x !== ''; });
     }
-    function _listNum(t) {
+    function _listNum(t, dcIn) {
         t = String(t).trim();
-        if (_decComma()) {
+        if ((dcIn === undefined) ? _decComma() : !!dcIn) {
             if (/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '');
             t = t.replace(',', '.');
         } else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
         if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) return NaN;
         return parseFloat(t);
     }
-    function _parseList(sraw) { return _listTokens(sraw).map(_listNum).filter(_fin); }
+    function _parseList(sraw) { return _listTokens(sraw).map(function (t) { return _listNum(t); }).filter(_fin); }
     function _fmtListNum(v) { var t = String(+(+v).toPrecision(6)); return _decComma() ? t.replace('.', ',') : t; }
     // on a unit-system change the rate list box is rewritten in the new display units (it is not a tagged input)
     function _qlistUnits() {
@@ -189,6 +192,13 @@
         var vals = _parseList(e.value); if (!vals.length) return;
         var to = _metric() ? 'metric' : 'imperial', from = to === 'metric' ? 'imperial' : 'metric';
         e.value = vals.map(function (v) { return _fmtListNum(U.convertCategory(v, 'gasRateSmall', from, to)); }).join(' ');
+    }
+    // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
+    // read it with the previous setting and write it with the new one (no unit conversion)
+    function _qlistReformat(dcNow) {
+        var e = _byId('wp_gl_qlist'); if (!e) return;
+        var vals = _listTokens(e.value, !dcNow).map(function (t) { return _listNum(t, !dcNow); }).filter(_fin); if (!vals.length) return;
+        e.value = vals.map(_fmtListNum).join(' ');
     }
     function _relabelUntagged() {
         var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
@@ -3176,7 +3186,7 @@
     // traverses re-march live, the release writes the multiplier and the well re-solves) and the RMS objective along m_h. "Apply"
     // writes wp_mult_hl / wp_mult_f through the normal input path (autosave, report, one solve); "Reset" writes 1 / 1. With
     // multipliers in the model the system plot and the traverse also show the untuned curves (m = 1) for comparison.
-    function _fx(v, d) { if (!_fin(v)) return '—'; var t = Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); return t === '-0' ? '0' : t; }
+    function _fx(v, d) { if (!_fin(v)) return '—'; var t = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, d, d) : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })); return t === '-0' ? '0' : t; }
     function _multOf(M) { var m = M && M.system && M.system.mult; var hl = m && _fin(+m.hl) ? +m.hl : 1, f = m && _fin(+m.f) ? +m.f : 1; return { hl: hl, f: f, tuned: hl !== 1 || f !== 1 }; }
     function _tuneCorr(M) { var v = (_byId('wpv_tcorr') || {}).value; if (v) return v; var c = M && M.system && M.system.corr && M.system.corr.well; if (c) return c; var R = ST.R; return R && R.corr && R.corr.well ? R.corr.well : 'bb'; }
     function _tuneBand(v) { return v < 0.9 || v > 1.1 ? 'warn' : 'ok'; }
@@ -4183,9 +4193,12 @@
         document.addEventListener('wts:wellperf-model-changed', function (e) { if (_byId('wp_root')) { if (!ST.batch) G.calcWellPerf(); if (!e || !e.detail || !e.detail.keys || e.detail.keys.indexOf('tests') !== -1) _syncMatchTests();
             // B (WP22): a geo write from elsewhere (an import, a script) shows in the geotherm and heat-layer tables unless one is being edited
             var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable); } });
-        document.addEventListener('wts:unit-system-changed', function () {
+        document.addEventListener('wts:unit-system-changed', function (ev) {
             if (!_byId('wp_root')) return;
-            _qlistUnits(); _relabelUntagged();
+            var d = ev && ev.detail;
+            if (d && d.numberFormat) _qlistReformat(_decComma());   // 4.7: a format change, not a unit flip
+            else _qlistUnits();
+            _relabelUntagged();
             _renderAllTables();
             G.calcWellPerf();
             _renderMatch();

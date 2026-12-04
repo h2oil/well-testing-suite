@@ -243,7 +243,7 @@ module.exports = [
     wp: 'A11Y',
     async run(app, assert, ctx) {
       app.hook.nav('aga3'); app.flush(200);
-      const inp = app.findAll('#pgBody input[type="number"]')[0];
+      let inp = app.findAll('#pgBody input[type="number"]')[0];
       assert.ok(inp, 'a number input');
       app.input(inp, '12,5');
       assert.equal(inp.value, '12,5', 'setting off: value untouched');
@@ -251,12 +251,16 @@ module.exports = [
       app.click('wts_dec_comma');
       assert.equal(app.el('wts_dec_comma').getAttribute('aria-pressed'), 'true');
       assert.equal(app.storage.getItem('wtspref_decimal_comma'), '1');
+      // 4.7: the toggle re-formats the page (AGA-3 is rendered again), so take the field again
+      inp = app.findAll('#pgBody input[type="number"]')[0];
       app.input(inp, '12,5');
       assert.equal(inp.value, '12.5', '12 + 5/10');
       app.input(inp, '-0,75');
       assert.equal(inp.value, '-0.75');
       app.input(inp, '1.234,5');
-      assert.equal(inp.value, '1.234,5', 'ambiguous grouping is left alone');
+      // 4.7 (units-02): both marks present is not ambiguous (point = groups, comma = decimal); it was left as text,
+      // which a number field and parseFloat then read as 1.234 — 1000x small
+      assert.equal(inp.value, '1234.5', 'grouped decimal-comma number → one number on change');
       assert.equal(app.win.WTS_parseNumber('3,25'), 3.25);
       // textareas (CSV paste areas) are never rewritten
       const ta = app.document.createElement('textarea'); app.el('pgBody').appendChild(ta);

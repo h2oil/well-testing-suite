@@ -5,6 +5,40 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.7 (draft)
+
+- **Lane fmt (branch f47/fmt; number formats and exports; tests/fmt-f47.test.js F47-1…7 — F47-1…5 fail at c1c30f6, F47-6 is a
+  regression sweep, F47-7 a toggle guard).** One app number format (host `__numFmt` / `WTS_fmtNum` / `fmt` / `_uFmt`, new
+  `WTS_numFormat {format, parse, decimalComma}`) set by the 1,5 option and never by the browser locale: off = 1,234.5 (en-US pattern;
+  byte-identical to before in an English browser — wts-calc-golden strict, help shots unchanged), on = 1234,5 with no thousands
+  separator. A de-DE browser showed "2.400" for 2400 psia and the CSV / JSON export read it as 2.4 (crosscut-01/02; Chromium de-DE now
+  "2,400" → Number 2400; Vogel pwf at 150 BPD 1,423.4 psia = hand 1423.37). With 1,5 on AGA-3 showed "116,189 Sm³/d" (read back as
+  116.189) — now "116189" (units-02); `WTS_parseNumber` / `WTS_numFormat.parse` read every app format ("1,234.5"; with the option
+  "1234,5", "1 234,5", "1.234,5"), and a paste / change into a type=number field takes them (Chromium, option on: "116 737,5" →
+  116737.5, was 1167375; "1.234,5" → 1234.5, was 1.2345); text fields (lists such as wp_gl_qlist) are untouched. Toggling 1,5 fires
+  `wts:number-format-changed` + a same-system `wts:unit-system-changed` (detail.numberFormat): plug-in / safety / simulator pages re-run,
+  host pages, PRiSM, historian and modbus re-render (focus is lost; host result boxes outside the unit-recalc list are cleared) and the
+  host results that were shown are re-run; Well Performance re-writes its gas-lift rate list with the new mark (a
+  same-system event must not convert it again). Formatters that bypassed the host one now follow the option: toLocaleString in
+  29-multiwell, 23 ESD Hi-Pilot, 30 Quick Report, 12 crop log, gas lift, wellperf, welldyn, wd-view, wp-tables / view / wells / inj; hand-rolled
+  comma grouping in PRiSM 01 / 35 / 36 / 37, DFIT UI 59, historian, cheminj text, Mini WellOS (the account admin page, file 69, is
+  unchanged: counts keep comma groups with the option on). Export: ranges / relations
+  ("3 – 5 minutes", "3 of 5", "2 / 3", "10 to 20 psi") stay text (crosscut-04, was Number 3, Unit "– 5 minutes"); Unit column from the
+  number, the tagged field (active system), the column head or a known unit of 2+ characters in the label after a space (units-11; CSV / JSON only,
+  report snapshots unchanged); a select's Number is its numeric option value ("5,000 psi (34.5 MPa)" = 5000 in either mode). Legacy
+  wts_<key> autosave records are written through the canonical context (crosscut-03: Metric 160 mm → 6.29921259843 in at once, was "160"
+  for up to 400 ms). Still point-decimal or comma-grouped with the option on: the ~470 `toFixed` results (a point is always a decimal
+  mark there), DFIT engine message text (56 / 57 / triage), the simulator Round 7 files (31 alarm texts, 38 live panels, 32 3D labels;
+  measured in the vm harness the simulator page's CSV — 130 numeric rows, imperial and Metric — gives the same Numbers off / toggled on /
+  fresh with it on, but a browser-only live panel was not measured), Well Performance sensitivity value lists typed before a toggle.
+  Sweep F47-6 (≥ 45 routes × 2 systems × 3 states) and a scratch probe of wts / prism / wellperf / welldyn / buildup / historian / wellos /
+  modbus: no Number differs except the live Mini WellOS values. Cost: the setting is read from storage on each format call (Chromium
+  1e5 WTS_fmtNum calls 34 → 63 ms, ≈ 0.3 µs per call; not cached).
+  Help: the Units sentence on 1,5 rewritten (2 bytes shorter); reviewedSrc of prism / wellperf / welldyn / gaslift / esdhi / units /
+  wellos / historian / cheminj guides updated (format-only edits; recompute at integration if other lanes touch those pages).
+
+---
+
 ## 2026-12-03 — v4.6.2 release: Calculation and safety fixes
 
 Six review lanes merged on 4.6.1 (cad6eea) in the order units, metering, imports, safety, simsteady, wd (branch f462/int; 4.6.1 was not yet live, so 4.6.2 ships both). Generated files (injected rounds, combined-*.js, ios-app/www, the help manifest module and help/user-guide.html) were rebuilt with the tooling, not merged; the help manifest rows were taken per file from the lane that re-took the shot (no shot was re-taken by two lanes). Integration fixes: the lanes' re-taken shots summed to 8,273,908 B, over the 8.27 MB cap (not raised), so the Dual Choke result shot (choke/res-d) is cropped to its two result boxes (`#c_res > .cols-2`, 27,164 → 18,712 B); release-notes shots re-taken; images 8,264,720 B; help text 392,327 raw / 136,469 gzip (metering help header comment shortened by 6 B to keep that file under its cap); the build-up psia-migration write is marked `ls-raw: fallback` (acct-lswrite-scan LS1 table +1) and the buildup guide review hash restamped (comment-only change). Every lane hunk was checked present after the merges (one comma in __UNIT_RECALC where units and simsteady both appended). Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration 2461/2461 (213 files, run file by file); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7, X1–X19 pass, X11 skip; budget misses as before); wellperf-validate --gate --check --time ok (D17 PASS, 62/62; 6 rows "ms over cap" (9 at 4.6.1), every E budget ok); dfit-validate --quick ok (quick-set targets missed on small counts as before); wts-calc-golden --check --time ok (v3.3.1 and 4.6.2 goldens strict; 2.92 / 2.80); wts-sim-perf ok on an idle machine (pooled 1.035, minima 1.024, both 1.508); wts3d-test 147/149 (the two LF checks); help-shots --check, build-user-guide --check, publish-site --check, ux-layout-check --web (135) ok; GUI sweep --quick of wts, hydrate, liquidline, esdhi, esdlo, aga3, turbmeter, buildup, wellos, welldyn: 0 errors / warnings / cosmetic (6 info: time budget), --mobile on hydrate: 0 findings.

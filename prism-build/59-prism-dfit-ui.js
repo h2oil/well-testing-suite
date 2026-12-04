@@ -58,9 +58,11 @@
         if (!_isNum(v)) return '—';
         dp = (dp == null) ? 0 : dp;
         var neg = v < 0, s = Math.abs(v).toFixed(dp), parts = s.split('.');
-        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return (neg ? '−' : '') + parts.join('.');
+        var dc = _f47dc();
+        if (!dc) parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (neg ? '−' : '') + parts.join(dc ? ',' : '.');
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
     // significant-figure text for small quantities (k, CL)
     function _sig(v, n) {
         if (!_isNum(v)) return '—';

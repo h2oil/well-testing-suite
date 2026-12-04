@@ -282,7 +282,7 @@
     // Display: canonical field units → active unit system (22-units.js).
     function _fmt(v, d) {
         if (v == null || !isFinite(v)) return '—';
-        return Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d });
+        return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, d) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d }));   // 4.7: the app number format
     }
     function _uv(v, cat, dp, impLabel) {
         if (v == null || !isFinite(v)) return '—';

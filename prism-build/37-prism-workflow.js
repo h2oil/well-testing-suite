@@ -79,7 +79,8 @@
         try { if (G.performance && typeof G.performance.now === 'function') return G.performance.now(); } catch (e) {}
         return Date.now();
     }
-    function thousands(s) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+    function thousands(s) { return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
     // Engineering display: 3 significant figures, thousands separators for
     // ≥ 1000, exponent for very large / very small values.
