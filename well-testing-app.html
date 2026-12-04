@@ -11656,7 +11656,7 @@ const RELEASE_NOTES = [
     { ver:'v4.8', date:'2026-12-05', title:'Engineering depth and polish',
       note:'Safety, separator and metering methods, Well Test Simulator results, Live Data totals and alarms, Well Dynamics and DFIT hand-offs, and phone layout.',
       items:[
-        ['calc', 'Hydrate Management on the Chemical Injection engine', 'Hydrate Management now uses the Chemical Injection engine and defaults: the same inhibitor strength, free plus condensed water, methanol lost to the gas, lean glycol strength and 1 % glycol loss, so both pages give the same rate for the same node and design margin. The margin defaults stay 5 °F on Hydrate Management and 10 °F on Chemical Injection; Hydrate Management warns when its margin is below 10 °F. A node beyond the method range shows &ldquo;no rate&rdquo;. Rates saved by 4.7 come back as typed values; press Set all to recommended to update them.'],
+        ['calc', 'Hydrate Management on the Chemical Injection engine', 'Hydrate Management now uses the Chemical Injection engine and defaults: the same inhibitor strength, free plus condensed water, methanol lost to the gas, lean glycol strength and 1 % glycol loss, so both pages give the same rate for the same node and margin (default 5 °F on Hydrate Management, which notes when it is below the 10 °F of Chemical Injection). A node beyond the method range shows &ldquo;no rate&rdquo;. Rates saved by 4.7 come back as typed values; press Set all to recommended to update them.'],
         ['calc', 'ESD pilots on real gas', 'ESD Hi- and Lo-Pilot use a real-gas (Z) inventory. The Lo-Pilot trip time is longer than the ideal-gas estimate (for example 4.05 s instead of 2.56 s at 1,971 psig); the Hi-Pilot shows the ideal-gas time alongside and a caution when only the real-gas case passes. The Lo-Pilot page has a gas gravity input.'],
         ['calc', 'One separator engine', 'Separator Rating and Separator Handling share one engine: one Souders-Brown K table with the mesh-pad credit, the shared Z and standard base, and one retention rule, so the same vessel gives the same result on both pages. Separator Rating vertical K is 0.18 (was 0.15) and horizontal 0.30 (was 0.35); Separator Handling&rsquo;s default example now fails on oil retention. Provisional length-correction and droplet-settling rows are shown but not used in the verdict.'],
         ['calc', 'Indirect heater gas duty', 'Indirect Heater adds the duty for gas through the coil and an optional outlet-temperature target that keeps the gas above its hydrate temperature after a downstream choke.'],
@@ -121439,7 +121439,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'e4efc10a', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'ea29571a', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -122169,7 +122169,7 @@ refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['sepra
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', '1bc4d208', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', 'ea0bbd3d', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
@@ -122836,7 +122836,7 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '532e4ed7', '', {
+hydrate: Gd('hydrate', '81b63188', '', {
 keywords: ['methanol', 'glycol'],
 notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~as segment 2'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
@@ -123760,7 +123760,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.8', reviewedSrc: '03b7b799', units: 'dual',
+  route: 'wts', reviewed: 'v4.8', reviewedSrc: '45cc9ddf', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],

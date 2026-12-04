@@ -57,7 +57,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'e4efc10a', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'ea29571a', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],

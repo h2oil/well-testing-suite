@@ -8372,7 +8372,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'e4efc10a', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'ea29571a', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -9102,7 +9102,7 @@ refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['sepra
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', '1bc4d208', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', 'ea0bbd3d', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
@@ -9769,7 +9769,7 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '532e4ed7', '', {
+hydrate: Gd('hydrate', '81b63188', '', {
 keywords: ['methanol', 'glycol'],
 notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~as segment 2'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
@@ -10693,7 +10693,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.8', reviewedSrc: '03b7b799', units: 'dual',
+  route: 'wts', reviewed: 'v4.8', reviewedSrc: '45cc9ddf', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],

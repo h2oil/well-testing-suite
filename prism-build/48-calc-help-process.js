@@ -77,7 +77,7 @@ refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['sepra
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', '1bc4d208', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', 'ea0bbd3d', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
