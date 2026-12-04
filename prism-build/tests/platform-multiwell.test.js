@@ -241,7 +241,7 @@ module.exports = [
       const m = W(app).table();
       const mc = (key, i) => m.cells[m.rows.findIndex((r) => r.key === key)][i];
       const f0 = (v) => Math.round(v).toLocaleString('en-US');
-      assert.strictEqual(mc('aof', 0), f0(1000 * 28.316846592) + ' m³/d');                     // 28,317
+      assert.strictEqual(mc('aof', 0), f0(1000 * 28.316846592) + ' Sm³/d'); // 4.7 (units-07): standard gas volumes read Sm³                     // 28,317
       assert.strictEqual(mc('roe100', 0), f0(250.4 * 0.3048) + ' m');                          // 76
       assert.strictEqual(mc('kwf', 0), (10.25 * 0.45359237 / 3.785411784).toFixed(2) + ' kg/L'); // 1.23
       assert.strictEqual(mc('J', 0), (2.5 * 0.158987294928 / 6.894757293).toFixed(3) + ' m³/d/kPa'); // 0.058

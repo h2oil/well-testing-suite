@@ -320,7 +320,7 @@
         if (S.surParse && S.surParse.warnings) S.surParse.warnings.forEach(function (w) { out += p.vHtml({ st: 'info', t: 'ℹ ' + w.msg }); });
         if (s && !s.ok) out += p.vHtml({ st: 'warn', t: '⚠ ' + ((s.errors || [])[0] || 'The survey could not be matched.') });
         else if (s && s.ok) {
-            var dl = p.lab('length', 'ft'), pl = p.lab('pressure', 'psia');
+            var dl = p.lab('length', 'ft'), pl = p.lab('pressureA', 'psia');
             out += '<div class="rbox"><div class="rbox-title">Flowing gradient survey against the model</div>' +
                 '<div class="rrow"><span class="rl">Stops on the path</span><span class="rv">' + s.n + '</span></div>' +
                 '<div class="rrow"><span class="rl">RMS / bias / worst</span><span class="rv">' + _esc(p.fmt(p.dv(s.rms, 'pressure'), 1) + ' / ' + p.fmt(p.dv(s.bias, 'pressure'), 1) + ' / ' + p.fmt(p.dv(s.maxAbs, 'pressure'), 1) + ' ' + p.lab('pressure', 'psi')) + '</span></div>' +

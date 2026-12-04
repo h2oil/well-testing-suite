@@ -1653,6 +1653,7 @@
         add('chemRate', 'gal/d', 'gal/d', GAL_L, 'L/d', 'L/d');
         add('chemRateHr', 'gal/h', 'gal/h', GAL_L, 'L/h', 'L/h');
         add('doseGasVol', 'gal/MMscf', 'gal/MMscf', GAL_L / 0.028316846592, 'L/1e6Sm3', 'L/10⁶ Sm³');
+        if (C.doseGasVol && C.doseGasVol.gasStd == null) C.doseGasVol.gasStd = -1;   // 4.7: follows the metric gas basis
         add('volPerStroke', 'in3', 'in³', ML_IN3, 'mL', 'mL');
         add('massRateDay', 'lb/d', 'lb/d', 0.45359237, 'kg/d', 'kg/d');
         add('lbPerBbl', 'lb/bbl', 'lb/bbl', 0.45359237 / 0.158987294928, 'kg/m3', 'kg/m³');
@@ -1675,6 +1676,8 @@
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
     }
     function _isM() { var U = G.WTS_units; return !!(U && typeof U.getSystem === 'function' && U.getSystem() === 'metric'); }
+    // 4.7 (units-07): Sm³ per scf (0.028316846592 unless the metric gas basis is Sm³ at 15 °C).
+    function _sm3() { var B = G.WTS_units && G.WTS_units.gasBasis; return (B && B.sm3PerScf) ? B.sm3PerScf() : 0.028316846592; }
     function _nf(v, d, dmin) {
         if (!_fin(v)) return '—';
         var mx = d == null ? 2 : d, mn = dmin == null ? 0 : Math.min(dmin, mx);
@@ -1720,7 +1723,7 @@
     function _metricFmt() {
         return {
             pG: function (v) { return _qv(v, 'pressureG', 0, 'psig', 0); },
-            pA: function (v) { return _qv(v, 'pressure', 1, 'psia', 0); },
+            pA: function (v) { return _qv(v, 'pressureA', 1, 'psia', 0); },
             dp: function (v) { return _qv(v, 'pressure', 0, 'psi', 0); },
             t: function (v) { return _qv(v, 'temperature', 1, '°F', 1); },
             dt: function (v) { return _qv(v, 'tempDelta', 1, '°F', 1); },
@@ -1728,12 +1731,12 @@
             galD: function (v) { return _qv(v, 'chemRate', 1, 'gal/d', Math.abs(v) * GAL_L < 10 ? 2 : 1); },
             gal: function (v) { return _qv(v, 'volumeSmall', 0, 'gal', 0); },
             lbD: function (v) { return _qv(v, 'massRateDay', 1, 'lb/d', 1); },
-            scfD: function (v) { return _nf(v * 0.028316846592, 1) + ' Sm³/d'; },
+            scfD: function (v) { return _nf(v * _sm3(), 1) + ' Sm³/d'; },
             psiF: function (v) { return _nf(v * 6.894757293168 * 1.8, 0) + ' kPa per °C'; },
             inch: function (v) { return _frac(v) + ' in (' + _nf(v * 25.4, 1) + ' mm)'; },
-            pA0: function (v) { return _qv(v, 'pressure', 0, 'psia', 0); },
+            pA0: function (v) { return _qv(v, 'pressureA', 0, 'psia', 0); },
             t0: function (v) { return _qv(v, 'temperature', 0, '°F', 1); },
-            scfH: function (v) { return _nf(v * 0.028316846592, 3) + ' Sm³/h'; },
+            scfH: function (v) { return _nf(v * _sm3(), 3) + ' Sm³/h'; },
             lbD4: function (v) { return _nf(v * 0.45359237, 4) + ' kg/d'; },
             galLb: function (v) { return _nf(v * GAL_L / 0.45359237, 1) + ' L/kg'; },
             jtRule: function () { return '0.56 °C per bar'; }
@@ -2316,10 +2319,10 @@
         }
         if (g && g.applies && ln.rate.gal_d > 0) {
             if (ln.pump.kind === 'plunger' && g.scf_d != null) {
-                h += _rrow('Drive gas: per stroke · per day', _isM() ? _nf(g.scf_stroke * 0.028316846592, 5) + ' Sm³ · ' + _nf(g.scf_d * 0.028316846592, 2) + ' Sm³/d'
+                h += _rrow('Drive gas: per stroke · per day', _isM() ? _nf(g.scf_stroke * _sm3(), 5) + ' Sm³ · ' + _nf(g.scf_d * _sm3(), 2) + ' Sm³/d'
                     : _nf(g.scf_stroke, 5) + ' scf · ' + _nf(g.scf_d, 0) + ' scf/d (' + _nf(g.scf_h, 1) + ' scf/h)');
             } else if (ln.pump.kind === 'airliquid') h += _rrow('Drive gas use', 'From the pump’s air-consumption curve (not computed)', true);
-            if (g.regDefault_scf_h != null) h += _rrow('Regulatory default for a gas-driven pump', _isM() ? _nf(g.regDefault_scf_h * 0.028316846592, 3) + ' Sm³/h' : _nf(g.regDefault_scf_h, 1) + ' scf/h');
+            if (g.regDefault_scf_h != null) h += _rrow('Regulatory default for a gas-driven pump', _isM() ? _nf(g.regDefault_scf_h * _sm3(), 3) + ' Sm³/h' : _nf(g.regDefault_scf_h, 1) + ' scf/h');
         }
         return h;
     }

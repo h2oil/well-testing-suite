@@ -128,15 +128,15 @@
     function _heatAsked(M) { var m = M && M.well && M.well.heat && M.well.heat.mode; return m === 'relax' || m === 'enthalpy'; }
 
     var UNITS = {
-        wp_fpsep: 'pressureG', wp_ftsep: 'temperature', wp_gor: 'gor', wp_cgr: 'cgr', wp_wgr: 'cgr', wp_pbUser: 'pressure',
-        wp_pr: 'pressure', wp_tres: 'temperature', wp_respb: 'pressure', wp_datumOff: 'length', wp_perfTop: 'length', wp_perfBot: 'length',
+        wp_fpsep: 'pressureG', wp_ftsep: 'temperature', wp_gor: 'gor', wp_cgr: 'cgr', wp_wgr: 'cgr', wp_pbUser: 'pressureA',
+        wp_pr: 'pressureA', wp_tres: 'temperature', wp_respb: 'pressureA', wp_datumOff: 'length', wp_perfTop: 'length', wp_perfBot: 'length',
         wp_midPerf: 'length', wp_surfT: 'temperature', wp_tht: 'temperature', wp_Uto: 'heatTransferCoef', wp_ke: 'thermalConductivity',
         wp_psep: 'pressureG', wp_tamb: 'temperature', wp_thp: 'pressureG', wp_stepFt: 'length', wp_gl_packer: 'length', wp_gl_pinj: 'pressureG', wp_gl_qinj: 'gasRateSmall', wp_gl_incgor: 'gor',
         wp_gl_dpv: 'pressure', wp_ip_J: 'productivityIndex', wp_ip_qmax: 'liquidRate', wp_ip_k: 'permeability', wp_ip_h: 'length',
         wp_ip_rw: 'length', wp_ip_re: 'length', wp_ip_D: 'nonDarcyD', wp_dwb: 'lengthSmall',
-        wp_pdew: 'pressure', wpl_T: 'temperature', wpl_pb: 'pressure', wpl_rsbF: 'gor',
+        wp_pdew: 'pressureA', wpl_T: 'temperature', wpl_pb: 'pressureA', wpl_rsbF: 'gor',
         wp_ip_L: 'length', wp_ip_boxA: 'length', wp_ip_boxB: 'length', wp_ip_xPos: 'length', wp_ip_zPos: 'length', wp_ip_yMid: 'length', wp_ip_yb: 'length',
-        wp_ip_xf: 'length', wp_ip_ct: 'compressibility', wp_ip_II: 'productivityIndex', wp_ip_pfrac: 'pressure',
+        wp_ip_xf: 'length', wp_ip_ct: 'compressibility', wp_ip_II: 'productivityIndex', wp_ip_pfrac: 'pressureA',
         // B (WP25): the gas-lift unloading design (49-calc-wp-glui.js draws the controls; tagged here so the host restore converts them)
         wp_gld_pko: 'pressureG', wp_gld_gs: 'pressureGradient', wp_gld_minsp: 'length', wp_gld_dpdrop: 'pressure', wp_gld_qL: 'liquidRate', wp_gld_dmax: 'length'
     };
@@ -200,9 +200,15 @@
         var vals = _listTokens(e.value, !dcNow).map(function (t) { return _listNum(t, !dcNow); }).filter(_fin); if (!vals.length) return;
         e.value = vals.map(_fmtListNum).join(' ');
     }
+    function _stringsHint() { return _metric() ? 'OD / ID in mm; roughness defaults to new steel (0.015 mm).' : 'OD / ID in inches; roughness defaults to new steel (0.0006 in).'; }
     function _relabelUntagged() {
         var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
         if (l) l.textContent = 'Performance-curve rates (' + _lab('gasRateSmall', 'Mscf/d') + ')';
+        // 4.7 (wellperf-03 / units-13): list inputs read in the display units; their captions follow
+        var q = function (id, txt) { var e = document.querySelector && document.querySelector('label[for="' + id + '"]'); if (e) e.textContent = txt; };
+        q('wpv_fc_steps', 'p̄r per step (' + _lab('pressureA', 'psia') + ')');
+        q('wpv_fc_gor', 'GOR per step (optional) (' + _lab('gor', 'scf/STB') + ')');
+        var h = _byId('wp_strings_hint'); if (h) h.textContent = _stringsHint();
     }
     function _setCtrl(id, v, canonical) {
         var e = _byId(id); if (!e) return false;
@@ -241,7 +247,7 @@
         yMid: { l: 'Lateral centre y_mid', cat: 'length', u: 'ft', ph: 'b/2' }, yb: { l: 'Distance to the constant-pressure boundary y_b', cat: 'length', u: 'ft' },
         xf: { l: 'Fracture half-length x_f', cat: 'length', u: 'ft' }, FcD: { l: 'Fracture conductivity F_cD', u: '', ph: 'blank = infinite' },
         phi: { l: 'Porosity φ', u: 'fraction' }, ct: { l: 'Total compressibility ct', cat: 'compressibility', u: '1/psi' }, tFlow: { l: 'Flowing time t', u: 'h' },
-        II: { l: 'Injectivity index II', cat: 'productivityIndex', u: 'BWPD/psi' }, pfrac: { l: 'Fracture pressure at the mid-perforations', cat: 'pressure', u: 'psia', ph: 'DFIT closure' },
+        II: { l: 'Injectivity index II', cat: 'productivityIndex', u: 'BWPD/psi' }, pfrac: { l: 'Fracture pressure at the mid-perforations', cat: 'pressureA', u: 'psia', ph: 'DFIT closure' },
         layers: { l: 'Layers', table: true }
     };
     var IPR_FALLBACK = [
@@ -548,8 +554,8 @@
         hlayers: function () { return [{ k: 0, l: 'Top MD', cat: 'length', u: 'ft' }, { k: 1, l: 'Bottom MD', cat: 'length', u: 'ft' }, { k: 2, l: 'U', cat: 'heatTransferCoef', u: 'Btu/hr·ft²·°F' }, { k: 3, l: 'k_e (opt.)', cat: 'thermalConductivity', u: 'Btu/hr·ft·°F' }]; },
         flowline: function () { return [{ k: 'name', l: 'Name', text: true }, { k: 'len', l: 'Length', cat: 'length', u: 'ft' }, { k: 'id', l: 'ID', cat: 'lengthSmall', u: 'in' }, { k: 'dz', l: 'Rise', cat: 'length', u: 'ft' }]; },
         // B (WP23): the lab table, the Rv table and the emulsion table (all inside the model key lab)
-        lab: function () { return [{ k: 'p', l: 'p', cat: 'pressure', u: 'psia' }, { k: 'rs', l: 'Rs', cat: 'gor', u: 'scf/STB' }, { k: 'bo', l: 'Bo', u: _fvfLab() }, { k: 'muo', l: 'Viscosity', u: 'cp' }]; },
-        rv: function () { return [{ k: 0, l: 'p', cat: 'pressure', u: 'psia' }, { k: 1, l: 'Rv', cat: 'cgr', u: 'STB/MMscf' }]; },
+        lab: function () { return [{ k: 'p', l: 'p', cat: 'pressureA', u: 'psia' }, { k: 'rs', l: 'Rs', cat: 'gor', u: 'scf/STB' }, { k: 'bo', l: 'Bo', u: _fvfLab() }, { k: 'muo', l: 'Viscosity', u: 'cp' }]; },
+        rv: function () { return [{ k: 0, l: 'p', cat: 'pressureA', u: 'psia' }, { k: 1, l: 'Rv', cat: 'cgr', u: 'STB/MMscf' }]; },
         emul: function () { return [{ k: 0, l: 'Water', u: '%', pct: true }, { k: 1, l: 'Viscosity ratio', u: 'emulsion / oil' }]; },
         // v4.5 WP21: per-section correlations — 'From' / 'To' are MD (length) on an MD-interval row and degrees from vertical on an
         // inclination-band row (catOf: the unit follows the row's By cell)
@@ -560,14 +566,14 @@
         },
         layers: function (M) {
             var gas = M && _isGasType(M.fluid.type);
-            return [{ k: 'name', l: 'Layer', text: true }, { k: 'topMd', l: 'Top MD', cat: 'length', u: 'ft' }, { k: 'botMd', l: 'Bottom MD', cat: 'length', u: 'ft' }, { k: 'pr', l: 'p̄r', cat: 'pressure', u: 'psia' }]
-                .concat(gas ? [{ k: 'a', l: 'LIT a (p²)', u: '' }, { k: 'b', l: 'LIT b (p²)', u: '' }] : [{ k: 'J', l: 'J', cat: 'productivityIndex', u: 'STB/d/psi' }, { k: 'pb', l: 'pb', cat: 'pressure', u: 'psia' }])
+            return [{ k: 'name', l: 'Layer', text: true }, { k: 'topMd', l: 'Top MD', cat: 'length', u: 'ft' }, { k: 'botMd', l: 'Bottom MD', cat: 'length', u: 'ft' }, { k: 'pr', l: 'p̄r', cat: 'pressureA', u: 'psia' }]
+                .concat(gas ? [{ k: 'a', l: 'LIT a (p²)', u: '' }, { k: 'b', l: 'LIT b (p²)', u: '' }] : [{ k: 'J', l: 'J', cat: 'productivityIndex', u: 'STB/d/psi' }, { k: 'pb', l: 'pb', cat: 'pressureA', u: 'psia' }])
                 .concat([{ k: 'k', l: 'k', cat: 'permeability', u: 'md' }, { k: 'h', l: 'h', cat: 'length', u: 'ft' }, { k: 'S', l: 'S', u: '' }]);
         },
         tests: function () {
             return [{ k: 'id', l: 'Test', text: true }, { k: 'date', l: 'Date', text: true }, { k: 'q_o', l: 'Oil', cat: 'liquidRate', u: 'STB/d' }, { k: 'q_w', l: 'Water', cat: 'liquidRate', u: 'BWPD' },
                     { k: 'q_g', l: 'Gas', cat: 'gasRateSmall', u: 'Mscf/d' }, { k: 'thp_psig', l: 'THP', cat: 'pressureG', u: 'psig' }, { k: 'tht_F', l: 'THT', cat: 'temperature', u: '°F' },
-                    { k: 'bean64', l: 'Bean', u: '/64' }, { k: 'gaugeMd', l: 'Gauge MD', cat: 'length', u: 'ft' }, { k: 'gauge_psia', l: 'Gauge p', cat: 'pressure', u: 'psia' },
+                    { k: 'bean64', l: 'Bean', u: '/64' }, { k: 'gaugeMd', l: 'Gauge MD', cat: 'length', u: 'ft' }, { k: 'gauge_psia', l: 'Gauge p', cat: 'pressureA', u: 'psia' },
                     // B (WP25): the casing pressure and the metered lift gas of a gas-lifted test (the gas-lift diagnosis reads them)
                     { k: 'chp_psig', l: 'CHP', cat: 'pressureG', u: 'psig' }, { k: 'qinj_Mscfd', l: 'Lift gas', cat: 'gasRateSmall', u: 'Mscf/d' }];
         }
@@ -638,11 +644,11 @@
         var three = _surveyMode(M) !== 'mdtvd';
         return {
             n: three ? 3 : 2,
-            head: three ? ['TVD (' + _lab('length', 'ft') + ')', 'Departure (' + _lab('length', 'ft') + ')', 'DLS (°/100 ft)'] : ['Inc (°)', 'Departure (' + _lab('length', 'ft') + ')'],
+            head: three ? ['TVD (' + _lab('length', 'ft') + ')', 'Departure (' + _lab('length', 'ft') + ')', (_metric() ? 'DLS (°/30 m)' : 'DLS (°/100 ft)')] : ['Inc (°)', 'Departure (' + _lab('length', 'ft') + ')'],
             cells: function (r) {
                 var md = r ? r[0] : null, s = _fin(md) ? stn.filter(function (x) { return Math.abs(x.md - md) < 0.01; })[0] : null;
                 if (!s) return three ? '<td class="ro">—</td><td class="ro">—</td><td class="ro">—</td>' : '<td class="ro">—</td><td class="ro">—</td>';
-                return three ? '<td class="ro">' + _fmt(_dv(s.tvd, 'length'), 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td><td class="ro">' + _fmt(s.dls, 2) + '</td>'
+                return three ? '<td class="ro">' + _fmt(_dv(s.tvd, 'length'), 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td><td class="ro">' + _fmt(_metric() ? s.dls * 30 / 30.48 : s.dls, 2) + '</td>'
                     : '<td class="ro">' + _fmt(s.inc, 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td>';
             }
         };
@@ -871,13 +877,13 @@
         if (gas) out.push({ k: 'rate', l: 'Gas rate', v: _fin(rates.qg) ? _u(rates.qg / 1000, 'gasRate', 2, 'MMscf/d') : '—', s: _fin(rates.qo) ? 'Cond. ' + _u(rates.qo, 'liquidRate', 0, 'STB/d') : '', st: ok ? 'ok' : (R ? 'fail' : 'none') });
         else out.push({ k: 'rate', l: 'Liquid rate', v: _fin(rates.qL) ? _u(rates.qL, 'liquidRate', 0, 'STB/d') : '—', s: _fin(rates.qo) ? 'Oil ' + _u(rates.qo, 'liquidRate', 0, 'STB/d') : '', st: ok ? (op && op.stable === false ? 'fail' : 'ok') : (R && !_isStub(R) ? 'fail' : 'none') });
         var nd = ST.W && ST.W.ok && ST.W.nodes;
-        out.push({ k: 'bhp', l: 'Flowing BHP', v: _u(pwf, 'pressure', 0, 'psia'), s: (nd && _fin(nd.midPerfTvd)) ? '@ ' + (_fin(nd.midPerfMd) ? _u(nd.midPerfMd, 'length', 0, 'ft') + ' MD · ' : '') + _u(nd.midPerfTvd, 'length', 0, 'ft') + ' TVD' : '' });
+        out.push({ k: 'bhp', l: 'Flowing BHP', v: _u(pwf, 'pressureA', 0, 'psia'), s: (nd && _fin(nd.midPerfTvd)) ? '@ ' + (_fin(nd.midPerfMd) ? _u(nd.midPerfMd, 'length', 0, 'ft') + ' MD · ' : '') + _u(nd.midPerfTvd, 'length', 0, 'ft') + ' TVD' : '' });
         out.push({ k: 'thp', l: 'THP', v: _u(thp, 'pressureG', 0, 'psig'), s: ok && R.surface && R.surface.choke && R.surface.choke.regime && R.surface.choke.regime !== 'none' ? 'choke ' + R.surface.choke.regime : (M && M.surface.choke.present === false ? 'fixed' : ''),
                    st: (ok && M && _fin(M.surface.rating.wellhead_psi) && _fin(thp)) ? (thp > M.surface.rating.wellhead_psi ? 'fail' : 'ok') : 'none' });
         var hx = ok ? _hx(R) : null;
         out.push({ k: 'tht', l: 'THT', v: _u(tht, 'temperature', 0, '°F'), s: hx ? (hx.mode === 'enthalpy' ? 'enthalpy · J-T etc. ' + _tdS(hx.dT) : 'relaxation · U ' + _u(hx.U, 'heatTransferCoef', 2, 'Btu/hr·ft²·°F')) : (M && M.well.heat.thtMeasured ? 'measured' : (ok ? 'estimated' : '')),
                    st: (ok && M && _fin(M.surface.rating.tht_max_F) && _fin(tht)) ? (tht > M.surface.rating.tht_max_F ? 'fail' : 'ok') : 'none' });
-        out.push({ k: 'dd', l: 'Drawdown', v: (_fin(pr) && _fin(pwf)) ? _u(pr - pwf, 'pressure', 0, 'psi') : '—', s: _fin(pr) ? 'p̄r ' + _u(pr, 'pressure', 0, 'psia') : 'p̄r needed', st: _fin(pr) ? 'none' : 'warn' });
+        out.push({ k: 'dd', l: 'Drawdown', v: (_fin(pr) && _fin(pwf)) ? _u(pr - pwf, 'pressure', 0, 'psi') : '—', s: _fin(pr) ? 'p̄r ' + _u(pr, 'pressureA', 0, 'psia') : 'p̄r needed', st: _fin(pr) ? 'none' : 'warn' });
         if (gas) {
             out.push({ k: 'cgr', l: 'CGR', v: M ? _u(M.fluid.cgr, 'cgr', 1, 'STB/MMscf') : '—', s: M ? 'WGR ' + _u(M.fluid.wgr, 'cgr', 1, 'STB/MMscf') : '' });
         } else {
@@ -964,7 +970,7 @@
             (R.roots || []).forEach(function (r) {
                 var isOp = R.op && Math.abs(r.q - R.op.q) < 1e-6 * Math.max(1, r.q);
                 markers.push({ x: X(r.q), y: Y(r.p), kind: r.stable ? 'filled' : 'hollow', color: r.stable ? T.accent : T.red, r: isOp ? 7 : 5.5, halo: isOp,
-                               label: isOp ? _fmt(X(r.q), 0) + ' ' + _lab(rc[0], rc[1]) + ' · ' + _fmt(Y(r.p), 0) + ' ' + _lab('pressure', 'psia') : (r.stable ? '' : 'unstable') });
+                               label: isOp ? _fmt(X(r.q), 0) + ' ' + _lab(rc[0], rc[1]) + ' · ' + _fmt(Y(r.p), 0) + ' ' + _lab('pressureA', 'psia') : (r.stable ? '' : 'unstable') });
             });
         }
         _corrOpMarkers(markers, X, Y, T);                      // WP12: the operating point of each correlation (after its Job)
@@ -979,7 +985,7 @@
         var handles = [];
         if (M) {
             var gas = _isGasType(M.fluid.type), pr = M.res.pr;
-            if (_fin(pr)) handles.push({ key: 'pr', kind: 'point', x: 0, value: Y(pr), min: Y(200), max: Y(20000), step: _metric() ? 10 : 5, label: 'p̄r', color: T.green, fmt: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } });
+            if (_fin(pr)) handles.push({ key: 'pr', kind: 'point', x: 0, value: Y(pr), min: Y(200), max: Y(20000), step: _metric() ? 10 : 5, label: 'p̄r', color: T.green, fmt: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } });
             if (M.surface.choke.present === false || injW) {
                 var thp = _fin(M.system.thp_psig) ? M.system.thp_psig : 100;
                 handles.push({ key: 'thp', kind: 'railY', value: Y(thp + PATM), min: Y(PATM), max: Y(15000), step: _metric() ? 10 : 5, label: 'THP', railLabel: 'THP', color: T.blue, fmt: function (v) { return _fmt(_dv(_fromDisp(v, 'pressure') - PATM, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig'); } });
@@ -992,7 +998,7 @@
         V.chart(cv, {
             key: 'sys:' + rc[0] + ':' + (_metric() ? 'm' : 'i'), aspect: 0.8, minH: 280, maxH: 560, w: 640,
             x: { label: (injW ? 'Injection rate' : _isGasType(M && M.fluid.type) ? 'Gas rate' : 'Liquid rate') + ' (' + _lab(rc[0], rc[1]) + ')', min: 0, short: 'q', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab(rc[0], rc[1]); } },
-            y: { label: (M && M.system.node === 'wellhead' ? 'Pressure at the node' : 'Bottom-hole pressure') + ' (' + _lab('pressure', 'psia') + ')', min: 0, max: (M && _fin(M.res.pr)) ? Y(Math.max(M.res.pr, ok ? R.op.p : 0, injW && ok && R.inj && _fin(R.inj.pFrac) ? R.inj.pFrac : 0) * (injW ? 1.15 : 1.3)) : undefined, short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+            y: { label: (M && M.system.node === 'wellhead' ? 'Pressure at the node' : 'Bottom-hole pressure') + ' (' + _lab('pressureA', 'psia') + ')', min: 0, max: (M && _fin(M.res.pr)) ? Y(Math.max(M.res.pr, ok ? R.op.p : 0, injW && ok && R.inj && _fin(R.inj.pFrac) ? R.inj.pFrac : 0) * (injW ? 1.15 : 1.3)) : undefined, short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
             series: series, markers: markers, bands: bands, vlines: vlines, hlines: hlinesB, handles: handles, readout: 'x', empty: emptyMsg,
             legendNote: sens && sens.stale ? STALE_NOTE : null,
             hidden: _plots().sysHidden || null,
@@ -1121,7 +1127,7 @@
         var o = {
             prop: prop, width: w, height: narrow ? Math.round(w * 1.2) + Math.round(Math.min(w * 0.5, 230)) : Math.round(Math.max(470, w * 1.18)),
             fmt: { depthTick: _depthFmt, md: function (v) { return _u(v, 'length', 0, 'ft'); }, p: function (v) { return _fmt(_dv(v, 'pressure'), 0); }, t: function (v) { return _fmt(_dv(v, 'temperature'), 0); }, dte: function (v) { return _tempDiff(v); }, djt: function (v) { return _tdS(v); }, U: function (v) { return _fmt(_dv(v, 'heatTransferCoef'), 2); }, hl: function (v) { return _fmt(v, 2); }, vm: function (v) { return _fmt(_dv(v, 'velocity'), 1); } },
-            labels: { tvd: 'TVD (' + _lab('length', 'ft') + ')', vs: 'Vertical section (' + _lab('length', 'ft') + '), equal scale', closure: '', earth: 'halo: earth (geotherm)', prop: { pressure: 'Pressure (' + _lab('pressure', 'psia') + ')', temperature: 'Temperature (' + _lab('temperature', '°F') + ')', heatloss: 'Fluid − earth (' + _lab('tempDiff', '°F') + ')', jt: 'Enthalpy − relaxation (' + _lab('tempDiff', '°F') + ')', holdup: 'Liquid holdup (–)', velocity: 'Mixture velocity (' + _lab('velocity', 'ft/s') + ')', pattern: 'Flow pattern', none: '' }[prop] },
+            labels: { tvd: 'TVD (' + _lab('length', 'ft') + ')', vs: 'Vertical section (' + _lab('length', 'ft') + '), equal scale', closure: '', earth: 'halo: earth (geotherm)', prop: { pressure: 'Pressure (' + _lab('pressureA', 'psia') + ')', temperature: 'Temperature (' + _lab('temperature', '°F') + ')', heatloss: 'Fluid − earth (' + _lab('tempDiff', '°F') + ')', jt: 'Enthalpy − relaxation (' + _lab('tempDiff', '°F') + ')', holdup: 'Liquid holdup (–)', velocity: 'Mixture velocity (' + _lab('velocity', 'ft/s') + ')', pattern: 'Flow pattern', none: '' }[prop] },
             empty: (ST.stubs && ST.stubs.indexOf('WTS_wp_well.build') !== -1) || _isStub(ST.SC) ? 'The well path engine draws the deviated well here once it is installed.' : 'Enter a survey and the strings (step ③) to draw the well.',
             bands: prop === 'correlation' ? [] : (_secRuns() || []).map(function (x) { return { mdTop: x.mdTop, mdBot: x.mdBot, color: _corrCol(x.corr), label: _corrShort(x.corr), title: _corrShortL(x.corr) + ' ' + _mdTvdTxt(x.mdTop, x.tvdTop) + ' to ' + _mdTvdTxt(x.mdBot, x.tvdBot) }; }),
             marks: ((ST.R && ST.R.ok && ST.R.lift && _fin(ST.R.lift.injMd)) ? [{ md: ST.R.lift.injMd, kind: 'gl', comp: 'gl', label: _glMarkLabel(), color: '#58a6ff' }].concat(_fin(ST.R.lift.packerMd) ? [{ md: ST.R.lift.packerMd, kind: 'packer', label: 'packer' }] : []) : []).concat(_schLiftMarks()),
@@ -1177,7 +1183,7 @@
         var a = _schAt(best.md), rows = ['<b>' + _u(best.md, 'length', 0, 'ft') + ' MD</b>'];
         if (_fin(a.tvd)) rows.push('<span class="k">TVD</span> ' + _u(a.tvd, 'length', 0, 'ft'));
         if (_fin(a.inc)) rows.push('<span class="k">Inclination</span> ' + _fmt(a.inc, 1) + '°');
-        if (_fin(a.p)) rows.push('<span class="k">Pressure</span> ' + _u(a.p, 'pressure', 0, 'psia'));
+        if (_fin(a.p)) rows.push('<span class="k">Pressure</span> ' + _u(a.p, 'pressureA', 0, 'psia'));
         if (_fin(a.t)) rows.push('<span class="k">Temperature</span> ' + _u(a.t, 'temperature', 1, '°F'));
         if (_fin(a.te)) rows.push('<span class="k">Earth</span> ' + _u(a.te, 'temperature', 1, '°F') + (_fin(a.t) ? ' (fluid ' + (a.t >= a.te ? '+' : '−') + _tempDiff(Math.abs(a.t - a.te)) + ')' : ''));
         if (_fin(a.hl)) rows.push('<span class="k">Holdup</span> ' + _fmt(a.hl, 3));
@@ -1231,7 +1237,7 @@
         row(gas ? 'Condensate rate' : 'Oil rate', _u(rt.qo, 'liquidRate', 0, 'STB/d'));
         row('Water rate', _u(rt.qw, 'liquidRate', 0, 'BWPD'));
         if (!gas) row('Gas rate', _u(rt.qg, 'gasRateSmall', 0, 'Mscf/d'));
-        row('Flowing bottom-hole pressure', _u(_fin(R.pwf) ? R.pwf : R.op.p, 'pressure', 0, 'psia'));
+        row('Flowing bottom-hole pressure', _u(_fin(R.pwf) ? R.pwf : R.op.p, 'pressureA', 0, 'psia'));
         row('Wellhead pressure (THP)', _u(_fin(sf.thp_psig) ? sf.thp_psig : (_fin(sf.thp) ? sf.thp - PATM : null), 'pressureG', 0, 'psig'));
         row('Wellhead temperature (THT)', _u(sf.tht, 'temperature', 0, '°F'));
         row('Stability', R.op.stable ? 'stable' : 'unstable');
@@ -1308,7 +1314,7 @@
         var hc = _byId('wp_pvtchips'), hv = _byId('wp_pvtverd'), ht = _byId('wp_pvtcmp'), hclr = _byId('wp_pvtclr');
         var T = M && M.res.T_F, ok = !!(F && F.ok && W && _fin(T));
         if (!ok) {
-            V.chart(cv, { key: 'pvt', aspect: 0.62, minH: 220, maxH: 340, w: 520, x: { label: 'Pressure (' + _lab('pressure', 'psia') + ')' }, y: { label: _pvtYLabel(cur) }, series: [],
+            V.chart(cv, { key: 'pvt', aspect: 0.62, minH: 220, maxH: 340, w: 520, x: { label: 'Pressure (' + _lab('pressureA', 'psia') + ')' }, y: { label: _pvtYLabel(cur) }, series: [],
                 empty: _isStub(F) ? 'The fluid engine draws the properties here once it is installed.' : 'Enter the fluid and the reservoir temperature (step ②) to plot the properties.' });
             [hc, hv, ht, hclr].forEach(function (h) { if (h) h.innerHTML = ''; });
             return;
@@ -1351,11 +1357,11 @@
             var selAtPb = (W.table(Fs, [pbSel], T).rows || [])[0];
             if (cur !== 'rho' && selAtPb && _fin(_pvtVal(cur, selAtPb))) markers.push({ x: X(pbSel), y: _pvtVal(cur, selAtPb), kind: 'filled', color: Tm.accent, r: 5.5, halo: true });
             handles.push({ key: 'pb', kind: 'pointX', value: X(pbSel), min: X(100), max: X(d.top), step: _metric() ? 10 : 5, label: 'pb', color: Tm.accent,
-                fmt: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia') + (_fin(pbUser) ? ' (shifted)' : ''); } });
+                fmt: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia') + (_fin(pbUser) ? ' (shifted)' : ''); } });
         }
         V.chart(cv, {
             key: 'pvt:' + cur + ':' + kind + ':' + (_metric() ? 'm' : 'i'), aspect: 0.62, minH: 230, maxH: 360, w: 520,
-            x: { label: 'Pressure (' + _lab('pressure', 'psia') + ') at ' + _u(T, 'temperature', 0, '°F'), min: 0, max: X(d.top), short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+            x: { label: 'Pressure (' + _lab('pressureA', 'psia') + ') at ' + _u(T, 'temperature', 0, '°F'), min: 0, max: X(d.top), short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
             y: { label: _pvtYLabel(cur), min: (cur === 'z' || cur === 'bo' || cur === 'bw') ? undefined : 0, short: cur, fmtR: function (v) { return _fmt(v, cur === 'mug' ? 4 : cur === 'rs' || cur === 'rho' ? 1 : 3); } },
             series: series, markers: markers, vlines: vlines, handles: handles, readout: 'x',
             hidden: _plots().pvtHidden || null, onLegend: function (hid) { _plotsSet({ pvtHidden: hid }); },
@@ -1368,7 +1374,7 @@
             },
             empty: 'No property for these inputs.'
         });
-        if (hclr) hclr.innerHTML = (kind === 'oil' && _fin(M.fluid.pbUser)) ? '<button type="button" class="btn btn-secondary" data-act="pbclear" style="font-size:11.5px;padding:4px 10px" title="Remove the bubble-point shift">Clear pb shift (' + _esc(_u(M.fluid.pbUser, 'pressure', 0, 'psia')) + ')</button>' : '<span class="wp-hint" style="margin:0">Drag the pb handle, or use [ ] and the arrow keys on the plot, to shift the bubble point.</span>';
+        if (hclr) hclr.innerHTML = (kind === 'oil' && _fin(M.fluid.pbUser)) ? '<button type="button" class="btn btn-secondary" data-act="pbclear" style="font-size:11.5px;padding:4px 10px" title="Remove the bubble-point shift">Clear pb shift (' + _esc(_u(M.fluid.pbUser, 'pressureA', 0, 'psia')) + ')</button>' : '<span class="wp-hint" style="margin:0">Drag the pb handle, or use [ ] and the arrow keys on the plot, to shift the bubble point.</span>';
         if (kind !== 'oil') { if (hclr) hclr.innerHTML = ''; }
         // family chips, spread verdict and the comparison table
         var fam = d.fam && d.fam.rows ? d.fam.rows.filter(function (r) { return r.ok; }) : [];
@@ -1376,7 +1382,7 @@
             var isSel = r.key === cr.rs;
             return '<button type="button" class="wp-fchip ' + (r.inRange ? 'st-ok' : 'st-warn') + (isSel ? ' sel' : '') + '" data-act="pvtfam" data-k="' + _esc(r.key) + '" aria-pressed="' + isSel + '" title="Use the ' + _esc(r.label) + ' family for Pb, Rs and Bo">' +
                 '<span class="n"><i style="background:' + (isSel ? Tm.accent : colOf(r.key)) + '"></i>' + _esc(r.label) + (r.verified ? '' : ' <span class="wp-chip prov" style="margin-left:0">provisional</span>') + '</span> ' +
-                '<span class="v">pb ' + _esc(_u(r.pb, 'pressure', 0, 'psia')) + '</span> <span class="s">' + (r.inRange ? 'inside its data range' : 'outside its data range') + '</span></button>';
+                '<span class="v">pb ' + _esc(_u(r.pb, 'pressureA', 0, 'psia')) + '</span> <span class="s">' + (r.inRange ? 'inside its data range' : 'outside its data range') + '</span></button>';
         }).join('');
         if (hv) {
             var vs = [];
@@ -1390,7 +1396,7 @@
         }
         if (ht) {
             if (fam.length) {
-                ht.innerHTML = '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>Black-oil family</th><th>pb<br>' + _lab('pressure', 'psia') + '</th><th>Rs at p̄r<br>' + _lab('gor', 'scf/STB') + '</th><th>Bo at pb<br>' + _fvfLab() + '</th><th>μo at pb<br>cp</th><th>Data range</th></tr></thead><tbody>' +
+                ht.innerHTML = '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>Black-oil family</th><th>pb<br>' + _lab('pressureA', 'psia') + '</th><th>Rs at p̄r<br>' + _lab('gor', 'scf/STB') + '</th><th>Bo at pb<br>' + _fvfLab() + '</th><th>μo at pb<br>cp</th><th>Data range</th></tr></thead><tbody>' +
                     fam.map(function (r) {
                         var a = r.at || {}, isSel = r.key === cr.rs;
                         return '<tr' + (isSel ? ' style="font-weight:700"' : '') + '><td>' + (isSel ? '● ' : '') + _esc(r.label) + (r.verified ? '' : '<div style="font-size:10.5px;font-weight:600;color:var(--wp-warn)"> (provisional)</div>') + '</td><td class="num">' + _fmt(_dv(r.pb, 'pressure'), 0) + '</td><td class="num">' + (a.pr ? _fmt(_dv(a.pr.rs, 'gor'), 0) : '—') +
@@ -1412,7 +1418,7 @@
     // The lab record (conditions, table, Rv and emulsion tables, the adopted match) is the model key `lab` (WTS_wp_model); the fit is
     // a Job (WTS_wp_pvtmatch.job via the existing driver) and Apply writes lab.adopt, so every solve uses the matched set (US14).
     var PVTM_PROPS = [['rs', 'Rs'], ['bo', 'Bo'], ['muo', 'μo']];
-    var LAB_IN = { wpl_T: 'temperature', wpl_pb: 'pressure', wpl_rsbF: 'gor' };
+    var LAB_IN = { wpl_T: 'temperature', wpl_pb: 'pressureA', wpl_rsbF: 'gor' };
     function _labRec(M) { var L = M && M.fluid && M.fluid.lab; return L && typeof L === 'object' ? JSON.parse(JSON.stringify(L)) : { v: 1, T_F: null, basis: 'flash', pb: null, rsbF: null, bobF: null, rows: [], rv: [], emul: [] }; }
     function _labKey(L) { try { return String(JSON.stringify([L.T_F, L.basis, L.pb, L.rsbF, L.bobF, L.rows]).length) + ':' + JSON.stringify([L.T_F, L.basis, L.pb, L.rsbF, L.bobF, L.rows]).split('').reduce(function (h, c) { return (h * 31 + c.charCodeAt(0)) >>> 0; }, 7).toString(36); } catch (e) { return ''; } }
     function _labWrite(patch, batch) {
@@ -1503,7 +1509,7 @@
         if (_pvtmStale()) out.push('<div class="wp-stalechip" role="status">The match is from the previous lab data or correlations — run it again</div>');
         var best = r.rank && r.rank.families ? r.rank.families.filter(function (x) { return x.ok; })[0] : null, sel = f.corr.rs;
         var k = [], pbE = f.pb.errPct;
-        k.push(_kpiHtml('Bubble point', _fin(f.pb.lab) ? _u(f.pb.lab, 'pressure', 0, 'psia') : '—', _fin(pbE) ? _famLabel('rs', sel).replace(/ \(provisional\)$/, '') + ' ' + (pbE >= 0 ? '+' : '') + _fmt(pbE, 1) + ' %' : 'no lab value', _fin(pbE) ? (Math.abs(pbE) <= 5 ? 'ok' : Math.abs(pbE) <= 15 ? 'warn' : 'fail') : 'none', 'Lab bubble point and the error of the selected correlation before the match (matched by the one-point factor).'));
+        k.push(_kpiHtml('Bubble point', _fin(f.pb.lab) ? _u(f.pb.lab, 'pressureA', 0, 'psia') : '—', _fin(pbE) ? _famLabel('rs', sel).replace(/ \(provisional\)$/, '') + ' ' + (pbE >= 0 ? '+' : '') + _fmt(pbE, 1) + ' %' : 'no lab value', _fin(pbE) ? (Math.abs(pbE) <= 5 ? 'ok' : Math.abs(pbE) <= 15 ? 'warn' : 'fail') : 'none', 'Lab bubble point and the error of the selected correlation before the match (matched by the one-point factor).'));
         var ed = ST.pvtmEdit;
         PVTM_PROPS.forEach(function (p) {
             var q = f.props[p[0]]; if (!q) return;
@@ -1573,7 +1579,7 @@
         if (_fin(f.pb.corr)) vl.push({ x: X(f.pb.corr), color: T.text2, label: 'pb corr.', dash: [2, 5] });
         var yl = { rs: 'Rs (' + _lab('gor', 'scf/STB') + ')', bo: 'Bo (' + _fvfLab() + ')', muo: 'μo (cp)' }[cp];
         V.chart(cv, { key: 'pvtm:' + cp + (_metric() ? 'm' : 'i'), aspect: 0.62, minH: 230, maxH: 380, w: 520, readout: 'x',
-            x: { label: 'Pressure (' + _lab('pressure', 'psia') + ') at ' + _u(f.T_F, 'temperature', 0, '°F') + ' (lab)', min: 0, short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+            x: { label: 'Pressure (' + _lab('pressureA', 'psia') + ') at ' + _u(f.T_F, 'temperature', 0, '°F') + ' (lab)', min: 0, short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
             y: { label: yl, min: cp === 'bo' ? undefined : 0, short: cp, fmtR: function (v) { return _fmt(v, cp === 'bo' ? 4 : cp === 'muo' ? 3 : 1); } },
             series: series, vlines: vl, handles: handles, onHandle: _pvtmHandle, hidden: _plots().pvtmHidden || null, onLegend: function (hid) { _plotsSet({ pvtmHidden: hid }); },
             empty: 'The lab points and the matched curve appear after a match.' });
@@ -1608,8 +1614,8 @@
         if (!on) {
             hk.innerHTML = '<div class="wp-v info">' + ((M.fluid.rv || {}).mode === 'table' ? 'Enter the Rv table (or load the example) to use the modified black oil.' : 'Wet gas (default, D14): all the condensate is liquid along the well. Choose "Modified black oil" to carry part of it vaporised in the gas by an Rv table (lab constant-volume depletion).') + '</div>';
         } else {
-            k.push(_kpiHtml('Dew point', _u(I.pd, 'pressure', 0, 'psia'), I.prAbove == null ? '' : I.prAbove ? 'below p̄r: single phase in the reservoir' : 'above p̄r: condensate in the reservoir', I.prAbove === false ? 'warn' : 'info'));
-            k.push(_kpiHtml('Drop-out starts', I.deep ? _u(I.deep.md, 'length', 0, 'ft') + ' MD' : (I.rows.length ? 'not in the well' : '—'), I.deep ? _u(I.deep.tvd, 'length', 0, 'ft') + ' TVD · ' + _u(I.deep.p, 'pressure', 0, 'psia') : (I.rows.length ? 'p above the dew point everywhere' : 'after a solve'), I.deep ? 'info' : 'ok'));
+            k.push(_kpiHtml('Dew point', _u(I.pd, 'pressureA', 0, 'psia'), I.prAbove == null ? '' : I.prAbove ? 'below p̄r: single phase in the reservoir' : 'above p̄r: condensate in the reservoir', I.prAbove === false ? 'warn' : 'info'));
+            k.push(_kpiHtml('Drop-out starts', I.deep ? _u(I.deep.md, 'length', 0, 'ft') + ' MD' : (I.rows.length ? 'not in the well' : '—'), I.deep ? _u(I.deep.tvd, 'length', 0, 'ft') + ' TVD · ' + _u(I.deep.p, 'pressureA', 0, 'psia') : (I.rows.length ? 'p above the dew point everywhere' : 'after a solve'), I.deep ? 'info' : 'ok'));
             if (I.wh && _fin(I.wh.free)) k.push(_kpiHtml('Free condensate at the wellhead', _u(I.wh.free, 'cgr', 1, 'STB/MMscf'), 'of ' + _u(I.cgr, 'cgr', 1, 'STB/MMscf') + ' (' + _fmt(100 * I.wh.free / I.cgr, 0) + ' %)', 'info'));
             hk.innerHTML = '<div class="wp-kpis wp-tkpis">' + k.join('') + '</div>' + _vHtml({ st: 'info', t: 'ℹ Modified black oil (Rv) — ' + PROVISIONAL_TXT + '. The wet-gas model (D14) stays the default.' });
         }
@@ -1626,9 +1632,9 @@
             if (cur.length) ser.push({ key: 'rv', label: 'Rv vaporised', color: T.accent, width: 2.8, pts: cur.map(function (q) { return [X(q.p), _dv(q.rv, 'cgr')]; }) }, { key: 'free', label: 'free condensate', color: T.blue, width: 2, kind: 'area', pts: cur.map(function (q) { return [X(q.p), _dv(q.free, 'cgr')]; }) });
             if (rows.length) ser.push({ key: 'tab', label: 'Rv table', color: T.green, kind: 'points', pts: rows.map(function (r) { return [X(r[0]), _dv(r[1], 'cgr')]; }) });
             var vl = []; if (_fin(M.res.pr)) vl.push({ x: X(M.res.pr), color: T.text2, label: 'p̄r', dash: [2, 4] });
-            var hs = _fin(pd) ? [{ key: 'pd', kind: 'pointX', value: X(pd), min: X(200), max: X(pMax), step: 10, label: 'dew point', color: T.accent, fmt: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } }] : [];
+            var hs = _fin(pd) ? [{ key: 'pd', kind: 'pointX', value: X(pd), min: X(200), max: X(pMax), step: 10, label: 'dew point', color: T.accent, fmt: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } }] : [];
             V.chart(cv, { key: 'rv' + (_metric() ? 'm' : 'i'), aspect: 0.6, minH: 210, maxH: 340, w: 520, readout: 'x',
-                x: { label: 'Pressure (' + _lab('pressure', 'psia') + ')', min: 0, max: X(pMax), short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+                x: { label: 'Pressure (' + _lab('pressureA', 'psia') + ')', min: 0, max: X(pMax), short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
                 y: { label: 'Condensate (' + _lab('cgr', 'STB/MMscf') + ')', min: 0, short: 'Rv', fmtR: function (v) { return _fmt(v, 2); } },
                 series: ser, vlines: vl, handles: hs, onHandle: function (key, v, phase) {
                     if (key !== 'pd') return;
@@ -1709,10 +1715,10 @@
             : ' · ' + _fmt(fl.api, 1) + ' °API · GOR ' + _u(fl.gor, 'gor', 0, 'scf/STB') + ' · WC ' + _fmt(100 * (fl.wc || 0), 1) + ' %'));
         var cr = fl.corr || {}, isOil = fl.type === 'oil', water = fl.type === 'water' || fl.type === 'waterinj';
         if (!water) row('PVT correlations', (isOil ? 'Pb / Rs ' + _famLabel('rs', cr.rs) + ' · Bo ' + _famLabel('bo', cr.bo) + ' · co ' + _famLabel('co', cr.co) + ' · μod ' + _famLabel('muod', cr.muod) + ' · μo ' + _famLabel('muo', cr.muo) + ' · σ ' + _famLabel('sigma', cr.sigma) + ' · '
-            : (fl.cgr > 0 ? 'condensate μod ' + _famLabel('muod', cr.muod) + ' · ' : '')) + 'Z ' + _famLabel('z', cr.z) + ' · μg ' + _famLabel('mug', cr.mug) + (isOil && _fin(fl.pbUser) ? ' · pb shifted to ' + _u(fl.pbUser, 'pressure', 0, 'psia') : '') +
+            : (fl.cgr > 0 ? 'condensate μod ' + _famLabel('muod', cr.muod) + ' · ' : '')) + 'Z ' + _famLabel('z', cr.z) + ' · μg ' + _famLabel('mug', cr.mug) + (isOil && _fin(fl.pbUser) ? ' · pb shifted to ' + _u(fl.pbUser, 'pressureA', 0, 'psia') : '') +
             (ST.F && ST.F.match && ST.F.match.applied ? ' · matched to the lab table' : '') + (ST.F && ST.F.rv ? ' · condensate by the Rv table (provisional)' : '') + (ST.F && ST.F.emul ? ' · emulsion viscosity ' + ST.F.emul.model + (ST.F.emul.model === 'table' ? '' : ' (provisional)') : ''));
         var I = ST.I, mods = _iprModels(), md = mods.filter(function (x) { return x.key === M.res.model; })[0];
-        row('Reservoir', 'p̄r ' + _u(M.res.pr, 'pressure', 0, 'psia') + ' · T ' + _u(M.res.T_F, 'temperature', 0, '°F'));
+        row('Reservoir', 'p̄r ' + _u(M.res.pr, 'pressureA', 0, 'psia') + ' · T ' + _u(M.res.T_F, 'temperature', 0, '°F'));
         var par = Object.keys(M.res.params || {}).filter(function (k) { return IP[k] && _fin(+M.res.params[k]) && (!md || md.needs.indexOf(k) !== -1); }).map(function (k) { return k + ' ' + _fmt(+M.res.params[k], 4); }).join(', ');
         row('Inflow model', (md ? md.label : M.res.model) + (par ? ' (' + par + ')' : '') + (I && I.ok && _fin(I.aof) ? ' · AOF ' + (gas ? _u(I.aof / 1000, 'gasRate', 2, 'MMscf/d') : _u(I.aof, 'liquidRate', 0, 'STB/d')) : ''));
         var sv = M.well.survey || [], W = ST.W, stn = W && W.ok && Array.isArray(W.stations) ? W.stations : [], last = stn.length ? stn[stn.length - 1] : null;
@@ -1752,7 +1758,7 @@
         var fl = M.fluid, cr = fl.corr || {};
         if (fl.type === 'oil') {
             var pd = ST.pvtData && ST.pvtData.fam && ST.pvtData.fam.rows ? ST.pvtData.fam : null, okF = pd ? pd.rows.filter(function (r) { return r.ok; }) : [];
-            row('PVT family (Pb / Rs / Bo)', _famLabel('rs', cr.rs) + (okF.length > 1 && _fin(pd.spreadPb) ? ' · pb across ' + okF.length + ' families ' + okF.map(function (r) { return _fmt(_dv(r.pb, 'pressure'), 0); }).join(' / ') + ' ' + _lab('pressure', 'psia') + ' (spread ' + _fmt(100 * pd.spreadPb, 0) + ' %)' : ''));
+            row('PVT family (Pb / Rs / Bo)', _famLabel('rs', cr.rs) + (okF.length > 1 && _fin(pd.spreadPb) ? ' · pb across ' + okF.length + ' families ' + okF.map(function (r) { return _fmt(_dv(r.pb, 'pressure'), 0); }).join(' / ') + ' ' + _lab('pressureA', 'psia') + ' (spread ' + _fmt(100 * pd.spreadPb, 0) + ' %)' : ''));
         }
         // B (WP23): the PVT lab match, the modified black oil and the emulsion viscosity
         var ad = fl.lab && fl.lab.adopt && fl.lab.adopt.on ? fl.lab.adopt : null, fmt3 = ST.F && ST.F.ok ? ST.F : null, pmf = ST.pvtm && ST.pvtm.fit && ST.pvtm.fit.ok ? ST.pvtm.fit : null;
@@ -1764,7 +1770,7 @@
             var bf = ST.pvtm && ST.pvtm.rank && ST.pvtm.rank.families ? ST.pvtm.rank.families.filter(function (x) { return x.ok; })[0] : null;
             if (bf) row('Best black-oil family against the lab', bf.label + (bf.verified ? '' : ' (provisional)') + ' · mean error ' + _mareTxt(bf.score) + ' (selected ' + _famLabel('rs', cr.rs) + ')');
         }
-        if (fmt3 && fmt3.rv) { var RI = _rvInfo(); row('Condensate: modified black oil (provisional)', 'dew point ' + _u(fmt3.rv.pd, 'pressure', 0, 'psia') + (RI && RI.deep ? ' · drop-out from ' + _u(RI.deep.md, 'length', 0, 'ft') + ' MD · ' + _u(RI.deep.tvd, 'length', 0, 'ft') + ' TVD' : (RI && RI.rows.length ? ' · no drop-out in the well' : '')) + (RI && RI.wh && _fin(RI.wh.free) ? ' · free at the wellhead ' + _u(RI.wh.free, 'cgr', 1, 'STB/MMscf') : '')); }
+        if (fmt3 && fmt3.rv) { var RI = _rvInfo(); row('Condensate: modified black oil (provisional)', 'dew point ' + _u(fmt3.rv.pd, 'pressureA', 0, 'psia') + (RI && RI.deep ? ' · drop-out from ' + _u(RI.deep.md, 'length', 0, 'ft') + ' MD · ' + _u(RI.deep.tvd, 'length', 0, 'ft') + ' TVD' : (RI && RI.rows.length ? ' · no drop-out in the well' : '')) + (RI && RI.wh && _fin(RI.wh.free) ? ' · free at the wellhead ' + _u(RI.wh.free, 'cgr', 1, 'STB/MMscf') : '')); }
         if (fmt3 && fmt3.emul) { var EA = _emulAt(), EN = { woelflin: 'Woelflin ' + fmt3.emul.tight + ' (chart readings, provisional)', brinkman: 'Brinkman (provisional)', table: 'user table' }[fmt3.emul.model];
             row('Liquid viscosity: emulsion', EN + (fmt3.emul.model !== 'table' ? ', inversion ' + _fmt(100 * fmt3.emul.inv, 0) + ' % water' : '') + (EA && EA.pts.length ? ' · ' + EA.pts.map(function (x) { return x.where + ' ' + _fmt(x.muL, 2) + ' cp (×' + _fmt(x.muL / x.mix, 2) + ')'; }).join(', ') : '')); }
         // temperature model and the U fitted to the test THT
@@ -1857,13 +1863,13 @@
         var gasW = _isGasType(M.fluid.type), qv = function (q) { return gasW ? _u(q / 1000, 'gasRate', 3, 'MMscf/d') : _u(q, 'liquidRate', 0, 'STB/d'); };
         if (R.injector) {
             var ri = _injRateCat();
-            add('ok', '✓ Injecting ' + _u(R.op.q, ri[0], 0, ri[1]) + ' at ' + _u(R.surface.thp_psig, 'pressureG', 0, 'psig') + ' wellhead pressure (bottom hole ' + _u(R.pwf, 'pressure', 0, 'psia') + ').');
+            add('ok', '✓ Injecting ' + _u(R.op.q, ri[0], 0, ri[1]) + ' at ' + _u(R.surface.thp_psig, 'pressureG', 0, 'psig') + ' wellhead pressure (bottom hole ' + _u(R.pwf, 'pressureA', 0, 'psia') + ').');
             _verdictsB(add);
             var eroI = _eroMax(R); if (_fin(eroI)) add(eroI > 1 ? 'fail' : eroI > 0.8 ? 'warn' : 'ok', (eroI > 1 ? '✗' : eroI > 0.8 ? '⚠' : '✓') + ' Maximum velocity is ' + _fmt(eroI * 100, 0) + ' % of the erosional velocity (C = ' + _fmt(M.system.eroC, 0) + ').');
             return out;
         }
         _verdictsB(add);
-        add(R.op.stable ? 'ok' : 'fail', (R.op.stable ? '✓ Stable operating point at ' : '✗ Unstable operating point at ') + qv(R.op.q) + ', ' + _u(R.op.p, 'pressure', 0, 'psia') + '.');
+        add(R.op.stable ? 'ok' : 'fail', (R.op.stable ? '✓ Stable operating point at ' : '✗ Unstable operating point at ') + qv(R.op.q) + ', ' + _u(R.op.p, 'pressureA', 0, 'psia') + '.');
         if (R.qs && _fin(R.qs.q)) {
             var mgq = R.op.q / R.qs.q - 1;
             if (mgq < 0.1) add('warn', '⚠ The operating point is within 10 % of the static stability limit q_s (' + qv(R.qs.q) + '): the well may head or load up.');
@@ -2163,7 +2169,7 @@
             var gp = (ST.M && ST.M.tests || []).filter(function (t) { return t.use !== false && _fin(t.gaugeMd) && _fin(t.gauge_psia); });
             if (gp.length && ST.SC && ST.SC.trajectory) ser.push({ key: 'g', label: 'Gauge (tests)', kind: 'points', color: T.green, r: 5, pts: gp.map(function (t) { return [_dv(t.gauge_psia, 'pressure'), _dv(dax === 'md' ? t.gaugeMd : (_fin(_schAt(t.gaugeMd).tvd) ? _schAt(t.gaugeMd).tvd : t.gaugeMd), 'length')]; }) });
             spec = { key: 'trav:' + dax + (_metric() ? 'm' : 'i'), aspect: 0.62, minH: 260, maxH: 440, w: 640, readout: 'y',
-                     x: { label: 'Pressure (' + _lab('pressure', 'psia') + ')', short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+                     x: { label: 'Pressure (' + _lab('pressureA', 'psia') + ')', short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
                      x2: { label: 'Temperature (' + _lab('temperature', '°F') + ')', fmtR: function (v) { return _fmt(v, 1) + ' ' + _lab('temperature', '°F'); } },
                      y: { label: (dax === 'md' ? 'MD' : 'TVD') + ' (' + dl + ')', invert: true, min: 0, short: 'Depth', fmtR: function (v) { return _depthPair(v, dax); } },
                      series: ser, hbands: hb.map(function (b) { return { y0: b.y0, y1: b.y1, color: b.color }; }), hlines: trHl, handles: trH, onHandle: _onHandle,
@@ -2340,7 +2346,7 @@
             if (selR && selR.profile.length) { var lp = selR.profile[selR.profile.length - 1]; markers.push({ x: _dv(lp.p, 'pressure'), y: dk(lp), kind: 'filled', color: T.accent, r: 6, label: 'pwf ' + _fmt(_dv(lp.p, 'pressure'), 0) }); }
         }
         V.chart(cv, { key: 'corr:' + dax + (_metric() ? 'm' : 'i'), aspect: 0.62, minH: 260, maxH: 440, w: 640, readout: 'y',
-            x: { label: 'Pressure (' + _lab('pressure', 'psia') + ')', short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+            x: { label: 'Pressure (' + _lab('pressureA', 'psia') + ')', short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
             y: { label: (dax === 'md' ? 'MD' : 'TVD') + ' (' + dl + ')', invert: true, min: 0, short: 'Depth', fmtR: function (v) { return _depthPair(v, dax); } },
             series: ser, markers: markers, hidden: _plots().cHidden || null, onLegend: function (hid) { _plotsSet({ cHidden: hid }); },
             empty: (R && R.ok) ? 'No correlation traverse for these inputs.' : 'The correlations are compared at the operating point once the well solves.' });
@@ -2368,7 +2374,7 @@
             var d = _fin(C.pSel) ? c.pwf - C.pSel : null;
             rows += '<tr class="wp-cf"><td><span class="wp-cdot" style="background:' + (x[0] === 'cs' ? 'var(--text)' : 'var(--text3)') + '"></span>' + x[1] + ' <span class="wp-chip prov" title="' + _esc(PROVISIONAL_TXT) + '">provisional</span></td><td class="num">' + _fmt(_dv(c.pwf, 'pressure'), 0) + '</td><td class="num">' + (_fin(d) ? (d >= 0 ? '+' : '') + _fmt(_dv(d, 'pressure'), 0) : '—') + '</td><td colspan="3" class="wp-hint" style="margin:0">gas phase only, cross-check</td><td class="rp-skip"></td></tr>';
         });
-        h.innerHTML = chips + '<div class="wp-tw"><table class="dtable wp-cmpt"><thead><tr><th>Correlation</th><th>BHP (' + _lab('pressure', 'psia') + ')</th><th>Δ vs selected</th><th>Gravity / friction Δp</th><th>Flow pattern along the well (top → bottom)</th><th>Own op. rate (' + _lab(rc[0], rc[1]) + ')</th><th class="rp-skip"></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        h.innerHTML = chips + '<div class="wp-tw"><table class="dtable wp-cmpt"><thead><tr><th>Correlation</th><th>BHP (' + _lab('pressureA', 'psia') + ')</th><th>Δ vs selected</th><th>Gravity / friction Δp</th><th>Flow pattern along the well (top → bottom)</th><th>Own op. rate (' + _lab(rc[0], rc[1]) + ')</th><th class="rp-skip"></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
             '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="corrop">' + (O ? 'Re-run' : 'Find') + ' the operating point of each correlation</button></div>' +
             '<div class="wp-hint">Each correlation is marched down the surveyed path from the solved wellhead pressure at the operating rate (hydrostatic on TVD, friction on MD). Provisional correlations have no verified published example yet. The operating points appear on the system plot as diamonds in the colours of this table.</div>';
     }
@@ -2411,7 +2417,7 @@
                 var k = V.patternKey(p.pattern);
                 if (!cur || cur.k !== k) { cur = { k: k, pat: p.pattern, pts: cur ? [cur.pts[cur.pts.length - 1]] : [], info: cur ? [cur.info[cur.info.length - 1]] : [] }; runs.push(cur); }
                 cur.pts.push([cx(p.x), cx(p.y)]);
-                cur.info.push([_mdTvdTxt(p.md, p.tvd) + (_fin(p.inc) ? ' · ' + _fmt(p.inc, 1) + '°' : ''), mp.axes.x.label + ' ' + _fmt(cx(p.x), 3) + ' · ' + mp.axes.y.label + ' ' + _fmt(cx(p.y), 3), String(p.pattern) + ' · p ' + _fmt(_dv(p.p, 'pressure'), 0) + ' ' + _lab('pressure', 'psia')]);
+                cur.info.push([_mdTvdTxt(p.md, p.tvd) + (_fin(p.inc) ? ' · ' + _fmt(p.inc, 1) + '°' : ''), mp.axes.x.label + ' ' + _fmt(cx(p.x), 3) + ' · ' + mp.axes.y.label + ' ' + _fmt(cx(p.y), 3), String(p.pattern) + ' · p ' + _fmt(_dv(p.p, 'pressure'), 0) + ' ' + _lab('pressureA', 'psia')]);
             });
             var seen = {};
             runs.forEach(function (r, i) { ser.push({ key: 'run' + i, label: seen[r.k] ? '' : r.pat, legend: !seen[r.k], color: V.PATTERN_COLORS[r.k] || T.text2, width: 3.2, pts: r.pts, info: r.info }); seen[r.k] = 1; });
@@ -2486,14 +2492,14 @@
     }
     function _mapInfo(p) {
         return [_fmt(_dv(p.md, 'length'), 0) + ' ' + _lab('length', 'ft') + ' MD · ' + _fmt(_dv(p.tvd, 'length'), 0) + ' ' + _lab('length', 'ft') + ' TVD' + (_fin(p.inc) ? ' · ' + _fmt(p.inc, 1) + '°' : ''),
-                'N_Lv ' + _fmt(p.NLv, 3) + ' · N_gv ' + _fmt(p.Ngv, 2) + ' · N_d ' + _fmt(p.Nd, 1), REGION_TXT[p.region] + ' · p ' + _fmt(_dv(p.p, 'pressure'), 0) + ' ' + _lab('pressure', 'psia')];
+                'N_Lv ' + _fmt(p.NLv, 3) + ' · N_gv ' + _fmt(p.Ngv, 2) + ' · N_d ' + _fmt(p.Nd, 1), REGION_TXT[p.region] + ' · p ' + _fmt(_dv(p.p, 'pressure'), 0) + ' ' + _lab('pressureA', 'psia')];
     }
     var PROVISIONAL_TXT = 'provisional — not verified against a published example';
 
     // Sensitivity variables (WTS_wp_sens.VARS, WP6): [key, label, field unit]; the fallback list keeps the page usable without the engine.
     // Values are typed in display units (SENS_CAT converts Metric entries to the field units of the engine); WC is in %.
     var SENS_FALLBACK = [['wc', 'Water cut', '%'], ['pr', 'Reservoir pressure p̄r', 'psia'], ['bean', 'Choke bean', '/64 in'], ['thp', 'Wellhead pressure (fixed, choke out of line)', 'psig'], ['gor', 'Producing GOR', 'scf/STB'], ['psep', 'Separator pressure', 'psig'], ['J', 'Productivity index J', 'STB/d/psi']];
-    var SENS_CAT = { pr: 'pressure', thp: 'pressureG', psep: 'pressureG', tubingId: 'lengthSmall', gor: 'gor', glr: 'gor', J: 'productivityIndex' };
+    var SENS_CAT = { pr: 'pressureA', thp: 'pressureG', psep: 'pressureG', tubingId: 'lengthSmall', gor: 'gor', glr: 'gor', J: 'productivityIndex', wgr: 'cgr', cgr: 'cgr', kh: 'permThickness' };
     function _sensDefs() {
         var SN = G.WTS_wp_sens;
         if (SN && SN.VARS && Array.isArray(SN.ORDER) && (G.__WP_STUBS || []).indexOf('WTS_wp_sens.job') === -1) return SN.ORDER.map(function (k) { return [k, SN.VARS[k].label, SN.VARS[k].unit]; });
@@ -2541,11 +2547,11 @@
         var h = _byId('wp_drawer_b'); if (!h) return;
         var R = ST.R, ok = !!(R && R.ok), parts = [], rc = _rateCat();
         var tbl = function (title, head, rows) { return '<div><div class="wp-sec-h" style="font-size:13px">' + _esc(title) + '</div><div class="wp-tw"><table class="dtable"><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (i ? ' class="num"' : '') + '>' + _esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + head.length + '">—</td></tr>') + '</tbody></table></div></div>'; };
-        parts.push(tbl('Roots of Δ(q) = p_out − p_in', ['Rate (' + _lab(rc[0], rc[1]) + ')', 'Pressure (' + _lab('pressure', 'psia') + ')', 'dΔ/dq', 'Stable'], ((R && R.roots) || []).map(function (r) { return [_fmt(_dv(r.q, rc[0]), 1), _fmt(_dv(r.p, 'pressure'), 1), _fmt(r.dDdq, 4), r.stable ? 'yes' : 'no']; })));
+        parts.push(tbl('Roots of Δ(q) = p_out − p_in', ['Rate (' + _lab(rc[0], rc[1]) + ')', 'Pressure (' + _lab('pressureA', 'psia') + ')', 'dΔ/dq', 'Stable'], ((R && R.roots) || []).map(function (r) { return [_fmt(_dv(r.q, rc[0]), 1), _fmt(_dv(r.p, 'pressure'), 1), _fmt(r.dDdq, 4), r.stable ? 'yes' : 'no']; })));
         parts.push(tbl('Pressure-loss breakdown', ['Component', 'Δp (' + _lab('pressure', 'psi') + ')'], ((ok && R.breakdown) || []).map(function (b) { return [BD_LABEL[b.key] || b.key, _fmt(_dv(b.dp, 'pressure'), 1)]; })));
         var prof = (ok && R.traverse && R.traverse.profile) || [], rows = [], lastMd = -1e9;
         prof.forEach(function (r, i) { if (r.md - lastMd >= 499.99 || i === prof.length - 1 || (i && r.pattern !== prof[i - 1].pattern)) { lastMd = r.md; rows.push([_fmt(_dv(r.md, 'length'), 0), _fmt(_dv(r.tvd, 'length'), 0), _fmt(r.inc, 1), _fmt(_dv(r.p, 'pressure'), 0), _fmt(_dv(r.t, 'temperature'), 1), _fmt(r.hl, 3), _fmt(_dv(r.vm, 'velocity'), 2), String(r.pattern || '')]); } });
-        parts.push(tbl('Traverse (every 500 ft and at each pattern change; full table in the CSV)', ['MD', 'TVD', 'Inc (°)', 'p', 'T', 'H_L', 'v_m', 'Pattern'], rows));
+        parts.push(tbl('Traverse (every ' + _u(500, 'length', 0, 'ft') + ' and at each pattern change; full table in the CSV)', ['MD', 'TVD', 'Inc (°)', 'p', 'T', 'H_L', 'v_m', 'Pattern'], rows));
         var sh = ST.shut;
         if (sh && sh.ok !== false && !_isStub(sh)) parts.push(tbl('Shut-in', ['Case', 'SITHP (' + _lab('pressureG', 'psig') + ')'], [['Gas-filled tubing', _fmt(_dv(sh.gasFilled, 'pressureG'), 0)], ['Actual fluid', _fmt(_dv(sh.actualFluid, 'pressureG'), 0)]].concat((sh.partLiquid || []).map(function (p) { return ['Liquid top at ' + _fmt(_dv(p.liquidTopMd, 'length'), 0) + ' MD', _fmt(_dv(p.sithp, 'pressureG'), 0)]; }))));
         h.innerHTML = parts.join('');
@@ -2563,10 +2569,10 @@
                 var pl = []; for (var i = 0; i < 6; i++) pl.push(Math.round(PATM + (M.res.pr - PATM) * i / 5));
                 var tb = _call('WTS_wp_fluid.table', F, pl, T), rows = (tb && tb.rows) || [];
                 var hasCo = rows.some(function (r) { return _fin(r.co); }), hasW = rows.some(function (r) { return _fin(r.rsw); });
-                hf.innerHTML = '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>p (' + _lab('pressure', 'psia') + ')</th><th>Rs (' + _lab('gor', 'scf/STB') + ')</th><th>Bo (' + _fvfLab() + ')</th><th>μo (cp)</th><th>Z</th><th>μg (cp)</th>' +
-                    (hasCo ? '<th>co (1e-6/psi)</th>' : '') + (hasW ? '<th>ρw (' + _lab('density', 'lbm/ft³') + ')</th><th>Rsw (' + _lab('gor', 'scf/STB') + ')</th>' : '') + '</tr></thead><tbody>' +
+                hf.innerHTML = '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>p (' + _lab('pressureA', 'psia') + ')</th><th>Rs (' + _lab('gor', 'scf/STB') + ')</th><th>Bo (' + _fvfLab() + ')</th><th>μo (cp)</th><th>Z</th><th>μg (cp)</th>' +
+                    (hasCo ? '<th>co (1e-6/' + (_metric() ? 'kPa' : 'psi') + ')</th>' : '') + (hasW ? '<th>ρw (' + _lab('density', 'lbm/ft³') + ')</th><th>Rsw (' + _lab('gor', 'scf/STB') + ')</th>' : '') + '</tr></thead><tbody>' +
                     rows.map(function (r) { return '<tr><td>' + _fmt(_dv(r.p, 'pressure'), 0) + '</td><td class="num">' + _fmt(_dv(r.rs, 'gor'), 0) + '</td><td class="num">' + _fmt(r.bo, 3) + '</td><td class="num">' + _fmt(r.muo, 3) + '</td><td class="num">' + _fmt(r.z, 3) + '</td><td class="num">' + _fmt(r.mug, 4) + '</td>' +
-                        (hasCo ? '<td class="num">' + (_fin(r.co) ? _fmt(r.co * 1e6, 2) : '—') + '</td>' : '') + (hasW ? '<td class="num">' + _fmt(_dv(r.rhoW, 'density'), 2) + '</td><td class="num">' + (_fin(r.rsw) ? _fmt(_dv(r.rsw, 'gor'), 1) : '—') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' +
+                        (hasCo ? '<td class="num">' + (_fin(r.co) ? _fmt(_dv(r.co, 'compressibility') * 1e6, _metric() ? 3 : 2) : '—') + '</td>' : '') + (hasW ? '<td class="num">' + _fmt(_dv(r.rhoW, 'density'), 2) + '</td><td class="num">' + (_fin(r.rsw) ? _fmt(_dv(r.rsw, 'gor'), 1) : '—') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' +
                     ((F.validity || []).map(function (v) { return _vHtml({ st: v.inRange === false ? 'warn' : 'ok', t: (v.inRange === false ? '⚠ ' : '✓ ') + String(v.msg || v.corr).replace(/^[✓⚠✗]\s*/, '') }); }).join(''));
             } else hf.innerHTML = '<div class="wp-v info">' + (_isStub(F) ? 'The fluid engine shows the PVT table here once it is installed.' : 'Enter the fluid, the reservoir pressure and temperature to see the PVT table.') + '</div>';
         }
@@ -2579,7 +2585,7 @@
             var tp = ((M && M.res.points) || []).map(function (p) { return [_dv(p.q, rc[0]), _dv(p.pwf, 'pressure')]; });
             if (_isInj(M)) rc = _injRateCat();
             var bx = _iprBExtras(I, function (q) { return _dv(q, rc[0]); }, function (p) { return _dv(p, 'pressure'); }, Tm);
-            V.chart(cv, { key: 'ipr:' + rc[0], aspect: 0.6, minH: 220, maxH: 360, w: 520, readout: 'x', x: { label: (_isInj(M) ? 'Injection rate' : 'Rate') + ' (' + _lab(rc[0], rc[1]) + ')', min: (I && I.layers) ? undefined : 0, short: 'q' }, y: { label: 'pwf (' + _lab('pressure', 'psia') + ')', min: 0, short: 'pwf' },
+            V.chart(cv, { key: 'ipr:' + rc[0], aspect: 0.6, minH: 220, maxH: 360, w: 520, readout: 'x', x: { label: (_isInj(M) ? 'Injection rate' : 'Rate') + ' (' + _lab(rc[0], rc[1]) + ')', min: (I && I.layers) ? undefined : 0, short: 'q' }, y: { label: 'pwf (' + _lab('pressureA', 'psia') + ')', min: 0, short: 'pwf' },
                 series: [{ key: 'ipr', label: (I && I.inj) ? 'Injectivity' : (I && I.layers) ? 'Total (commingled)' : 'IPR', color: Tm.green, width: 2.4, pts: pts }, { key: 'pts', label: 'Test points', kind: 'points', color: Tm.accent, pts: tp }].concat(bx.series),
                 hlines: ((I && I.ok && _fin(I.pb)) ? [{ y: _dv(I.pb, 'pressure'), label: 'pb', color: Tm.yellow }] : []).concat(bx.hlines), vlines: bx.vlines, markers: bx.markers,
                 empty: _isStub(I) ? 'The inflow engine draws the IPR here once it is installed.' : 'Enter p̄r and the model parameters to draw the IPR.' });
@@ -3044,7 +3050,7 @@
                 [[s.key, v1], [s.key2, v2]].forEach(function (kv) { var id = SENS_ID[kv[0]]; if (id && _byId(id)) { ids.push(id); vs.push(kv[0] === 'wc' ? kv[1] : kv[1]); } });
                 det = '<div class="rbox" style="margin-top:10px"><div class="rbox-title">Selected case</div>' +
                     '<div class="rrow"><span class="rl">' + _esc(l1) + ' · ' + _esc(l2) + '</span><span class="rv">' + _esc(_sv(s.key, v1, g.labelsX[sel.i]) + ' · ' + _sv(s.key2, v2, g.labelsY[sel.j])) + '</span></div>' +
-                    (R.ok ? '<div class="rrow"><span class="rl">Rate</span><span class="rv">' + _esc(_u(R.q, rc[0], 0, rc[1])) + (R.stable ? '' : ' (unstable)') + '</span></div><div class="rrow"><span class="rl">pwf · THP</span><span class="rv">' + _esc(_u(R.pwf, 'pressure', 0, 'psia') + ' · ' + _u(R.thp, 'pressureG', 0, 'psig')) + '</span></div>'
+                    (R.ok ? '<div class="rrow"><span class="rl">Rate</span><span class="rv">' + _esc(_u(R.q, rc[0], 0, rc[1])) + (R.stable ? '' : ' (unstable)') + '</span></div><div class="rrow"><span class="rl">pwf · THP</span><span class="rv">' + _esc(_u(R.pwf, 'pressureA', 0, 'psia') + ' · ' + _u(R.thp, 'pressureG', 0, 'psig')) + '</span></div>'
                         : _vHtml({ st: 'info', t: 'ℹ ' + (R.error || R.code || 'No operating point.') })) +
                     (ids.length && R.ok ? '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="adopt" data-prov="from the sensitivity" data-ids="' + ids.join(',') + '" data-vs="' + vs.join(',') + '">Use these values</button></div>' : '') + '</div>';
             }
@@ -3061,13 +3067,13 @@
         var nOk = s.cases.filter(function (c) { return c.R && c.R.ok; }).length;
         var head = '<div class="wp-sec-h" style="font-size:13px;margin-top:12px">Sensitivity — ' + _esc(_sensVarLabel(s.key)) + ' <span>' + nOk + ' of ' + s.cases.length + ' cases flow' + (s.family === 'ipr' ? '; one inflow curve per value' : '; one outflow curve per value') + ' on the system plot</span></div>';
         var warn = (s.warnings || []).filter(function (w) { return w && w.code !== 'CASE_NA'; }).map(function (w) {
-            var m = w.code === 'NO_BASE_CASE' && bv != null ? 'The model value ' + _fmt(_sensDv(s.key, bv), 3) + ' ' + _sensVarLabel(s.key).replace(/^.*\((.*)\)$/, '$1') + ' is not in the list: the sensitivity has no base case.' : w.msg;
+            var m = w.code === 'NO_BASE_CASE' && bv != null ? 'The model value ' + _fmt(_sensDv(s.key, bv), 3) + ' ' + _sensVarLabel(s.key).replace(/^.*?\(((?:[^()]|\([^()]*\))*)\)$/, '$1') + ' is not in the list: the sensitivity has no base case.' : w.msg;
             return _vHtml({ st: w.sev === 'info' ? 'info' : 'warn', t: (w.sev === 'info' ? 'ℹ ' : '⚠ ') + m });
         }).join('');
         if (s.stale) head += '<div class="wp-stalechip" role="status">Results are from the previous inputs — re-run the sensitivity</div>';
         h.innerHTML = head + warn + '<div class="wp-tw"><table class="dtable"><thead><tr><th>' + _esc(_sensVarLabel(s.key)) + '</th><th>Rate (' + _lab(rc[0], rc[1]) + ')</th>' +
             (gas ? '<th>Condensate (' + _lab('liquidRate', 'STB/d') + ')</th>' : '<th>Oil (' + _lab('liquidRate', 'STB/d') + ')</th><th>Gas (' + _lab('gasRateSmall', 'Mscf/d') + ')</th>') + '<th>Water (' + _lab('liquidRate', 'BWPD') + ')</th>' +
-            '<th>pwf (' + _lab('pressure', 'psia') + ')</th><th>THP (' + _lab('pressureG', 'psig') + ')</th><th>THT (' + _lab('temperature', '°F') + ')</th><th>Stable</th>' + (gas ? '<th>Loading margin</th>' : '') + '<th>Note</th></tr></thead><tbody>' +
+            '<th>pwf (' + _lab('pressureA', 'psia') + ')</th><th>THP (' + _lab('pressureG', 'psig') + ')</th><th>THT (' + _lab('temperature', '°F') + ')</th><th>Stable</th>' + (gas ? '<th>Loading margin</th>' : '') + '<th>Note</th></tr></thead><tbody>' +
             s.cases.map(function (c) {
                 var R = c.R || {}, v = +_sensVal(c), isBase = bv != null && Math.abs(v - bv) <= 1e-9 * Math.max(1, Math.abs(bv));
                 return '<tr' + (isBase ? ' style="font-weight:600"' : '') + '><td>' + _esc(c.label || _fmt(_sensDv(s.key, v), 3)) + (isBase ? ' (model)' : '') + '</td><td class="num">' + _fmt(_dv(R.q, rc[0]), 0) + '</td>' +
@@ -3120,13 +3126,13 @@
         var rk = '';
         if (cmp && cmp.ok !== false && Array.isArray(cmp.rows)) {
             var maxE = 0; cmp.rows.forEach(function (r) { if (_fin(r.errPct)) maxE = Math.max(maxE, Math.abs(r.errPct)); });
-            rk = '<div class="rbox-title">Correlation ranking — ' + _esc(tid) + (m.all ? ' (RMS)' : '') + '</div><div class="wp-tw"><table class="dtable"><thead><tr><th>#</th><th>Correlation</th>' + (m.all ? '' : '<th>Calculated (' + _lab('pressure', 'psia') + ')</th>') + '<th>' + (m.all ? 'RMS error' : 'Error') + ' (' + _lab('pressure', 'psi') + ')</th><th>Error %</th><th></th></tr></thead><tbody>' +
+            rk = '<div class="rbox-title">Correlation ranking — ' + _esc(tid) + (m.all ? ' (RMS)' : '') + '</div><div class="wp-tw"><table class="dtable"><thead><tr><th>#</th><th>Correlation</th>' + (m.all ? '' : '<th>Calculated (' + _lab('pressureA', 'psia') + ')</th>') + '<th>' + (m.all ? 'RMS error' : 'Error') + ' (' + _lab('pressure', 'psi') + ')</th><th>Error %</th><th></th></tr></thead><tbody>' +
                 cmp.rows.map(function (r) {
                     var e = _fin(r.errPct) ? r.errPct : null, w = e == null || !(maxE > 0) ? 0 : Math.min(100, 100 * Math.abs(e) / maxE), col = e == null ? 'text3' : Math.abs(e) <= 5 ? 'green' : Math.abs(e) <= 10 ? 'yellow' : 'red';
                     return '<tr><td>' + r.rank + '</td><td>' + _esc((reg[r.corr] && reg[r.corr].label) || r.label || r.corr) + (r.verified ? '' : ' <span class="wp-chip prov" title="' + _esc(r.provisional || '') + '">provisional</span>') + '</td>' +
                         (m.all ? '' : '<td class="num">' + (r.pCalc == null ? 'lost' : _fmt(_dv(r.pCalc, 'pressure'), 0)) + '</td>') + '<td class="num">' + (r.err == null ? '—' : _fmt(_dv(r.err, 'pressure'), 0)) + '</td><td class="num">' + (e == null ? '—' : _fmt(e, 1)) + '</td>' +
                         '<td><div class="wp-bar" aria-hidden="true"><i style="left:0;width:' + w.toFixed(1) + '%;background:var(--' + col + ')"></i></div></td></tr>';
-                }).join('') + '</tbody></table></div>' + (cmp.gauge ? '<div class="wp-hint">Gauge ' + _u(cmp.gauge.p, 'pressure', 0, 'psia') + ' at ' + _u(cmp.gauge.md, 'length', 0, 'ft') + ' MD / ' + _u(cmp.gauge.tvd, 'length', 0, 'ft') + ' TVD; each correlation is marched down from the THP along the surveyed path at the test rates.</div>' : '');
+                }).join('') + '</tbody></table></div>' + (cmp.gauge ? '<div class="wp-hint">Gauge ' + _u(cmp.gauge.p, 'pressureA', 0, 'psia') + ' at ' + _u(cmp.gauge.md, 'length', 0, 'ft') + ' MD / ' + _u(cmp.gauge.tvd, 'length', 0, 'ft') + ' TVD; each correlation is marched down from the THP along the surveyed path at the test rates.</div>' : '');
         } else rk = _vHtml({ st: 'warn', t: '⚠ ' + (((cmp && cmp.errors) || [])[0] || 'The comparison engine is not available yet.') });
         var dax = _plots().mdepth === 'md' ? 'md' : 'tvd', pti = _matchTravTests(m), ti = _matchTravIdx(m);
         // all used tests (RMS, 4.6.1): one traverse plot per test, picked here; each correlation's march at that test's rates
@@ -3136,9 +3142,9 @@
         // back-calculated inflow value
         var NAME = { pr: 'reservoir pressure p̄r', J: 'productivity (PI equivalent)', S: 'skin S' };
         if (ip && ip.ok !== false && _fin(ip.value)) {
-            var vtxt = m.solveFor === 'pr' ? _u(ip.value, 'pressure', 0, 'psia') : m.solveFor === 'J' ? (_isGasType((ST.M || {}).fluid && ST.M.fluid.type) ? _fmt(ip.value, 3) + ' Mscf/d/psi' : _u(ip.value, 'productivityIndex', 3, 'STB/d/psi')) : _fmt(ip.value, 2);
+            var vtxt = m.solveFor === 'pr' ? _u(ip.value, 'pressureA', 0, 'psia') : m.solveFor === 'J' ? (_isGasType((ST.M || {}).fluid && ST.M.fluid.type) ? _fmt(ip.value, 3) + ' Mscf/d/psi' : _u(ip.value, 'productivityIndex', 3, 'STB/d/psi')) : _fmt(ip.value, 2);
             var ids = Object.keys(ip.adopt || {}), vs = ids.map(function (k) { return ip.adopt[k]; });
-            out.push(_vHtml({ st: 'ok', t: '✓ Back-calculated ' + NAME[m.solveFor] + ' from test ' + (ST.match.all ? (ST.match.compare && ST.match.compare.tests ? ST.match.compare.tests[0] : '') : ST.match.test) + ': ' + vtxt + ' (pwf ' + _u(ip.pwf, 'pressure', 0, 'psia') + ' at the mid-perforations, ' + ip.method + (ip.param && ip.param !== 'pr' && ip.param !== m.solveFor ? '; model coefficient ' + ip.param : '') + ').' }) +
+            out.push(_vHtml({ st: 'ok', t: '✓ Back-calculated ' + NAME[m.solveFor] + ' from test ' + (ST.match.all ? (ST.match.compare && ST.match.compare.tests ? ST.match.compare.tests[0] : '') : ST.match.test) + ': ' + vtxt + ' (pwf ' + _u(ip.pwf, 'pressureA', 0, 'psia') + ' at the mid-perforations, ' + ip.method + (ip.param && ip.param !== 'pr' && ip.param !== m.solveFor ? '; model coefficient ' + ip.param : '') + ').' }) +
                 (ids.length ? '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="adopt" data-ids="' + _esc(ids.join(',')) + '" data-vs="' + _esc(vs.join(',')) + '">Adopt into step ②</button></div>' : ''));
         } else if (ip) out.push(_vHtml({ st: 'warn', t: '⚠ Back-calculation: ' + (((ip && ip.errors) || [])[0] || 'not available.') }));
         h.innerHTML = out.join('');
@@ -3171,7 +3177,7 @@
         var ip = m.ipr;
         if (ip && ip.ok !== false && _fin(ip.pwf) && ST.SC && ST.SC.perfs && _fin(ST.SC.perfs.midMd)) markers.push({ x: _dv(ip.pwf, 'pressure'), y: _dv(dax === 'md' ? ST.SC.perfs.midMd : (_fin(ST.SC.perfs.midTvd) ? ST.SC.perfs.midTvd : ST.SC.perfs.midMd), 'length'), kind: 'hollow', color: T.accent, r: 6, label: 'pwf' });
         V.chart(cv, { key: 'match:' + dax + (_metric() ? 'm' : 'i') + (m.all ? ':t' + _matchTravIdx(m) : ''), aspect: 0.72, minH: 260, maxH: 460, w: 560, readout: 'y',
-            x: { label: 'Pressure (' + _lab('pressure', 'psia') + ')', short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+            x: { label: 'Pressure (' + _lab('pressureA', 'psia') + ')', short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
             y: { label: (dax === 'md' ? 'MD' : 'TVD') + ' (' + dl + ')', invert: true, min: 0, short: 'Depth', fmtR: function (v) { return _depthPair(v, dax); } },
             series: ser, markers: markers, hidden: _plots().mHidden || null, onLegend: function (hid) { _plotsSet({ mHidden: hid }); },
             empty: m.all ? 'No correlation reached this test\'s gauge (the RMS ranking is on the right).' : 'The traverses appear when the comparison has a gauge pressure.' });
@@ -3278,7 +3284,7 @@
             '<div class="wp-card" style="margin:0"><div class="rbox-title" style="margin:0 0 6px">RMS error at the gauge along m_h</div><div class="chart-wrap"><canvas id="wp_cv_tobj" tabindex="0" aria-label="Objective: RMS pressure error at the gauge against the holdup multiplier, with the fitted value and the 0.9 to 1.1 range"></canvas></div>' +
             '<div class="wp-hint">m_f held at ' + _fx(r.mult.f, 3) + '. The shaded band is 0.9–1.1: outside it the correlation is being stretched.</div></div></div>');
         // residuals per test
-        out.push('<div class="wp-tw" style="margin-top:10px"><table class="dtable"><thead><tr><th>Test</th><th>Rate</th><th>Gauge MD / TVD (' + _lab('length', 'ft') + ')</th><th>Gauge (' + _lab('pressure', 'psia') + ')</th><th>Untuned</th><th>Error</th><th>Tuned</th><th>Error</th></tr></thead><tbody>' +
+        out.push('<div class="wp-tw" style="margin-top:10px"><table class="dtable"><thead><tr><th>Test</th><th>Rate</th><th>Gauge MD / TVD (' + _lab('length', 'ft') + ')</th><th>Gauge (' + _lab('pressureA', 'psia') + ')</th><th>Untuned</th><th>Error</th><th>Tuned</th><th>Error</th></tr></thead><tbody>' +
             r.residuals.map(function (x) {
                 var ec = function (e) { return !_fin(e) ? 'text3' : Math.abs(e) <= 2 ? 'green' : Math.abs(e) <= 5 ? 'yellow' : 'red'; };
                 return '<tr><td>' + _esc(x.id) + '</td><td class="num">' + _esc(_isGasType((ST.M || {}).fluid && ST.M.fluid.type) ? _u(x.q, 'gasRateSmall', 0, 'Mscf/d') : _u(x.q, 'liquidRate', 0, 'STB/d')) + '</td><td class="num">' + _fmt(_dv(x.gauge.md, 'length'), 0) + ' / ' + (_fin(x.gauge.tvd) ? _fmt(_dv(x.gauge.tvd, 'length'), 0) : '—') + '</td><td class="num">' + _fmt(_dv(x.gauge.p, 'pressure'), 0) + '</td>' +
@@ -3312,7 +3318,7 @@
         var handles = [{ key: 'hl', kind: 'railX', value: cur.hl, min: r.bounds.hl[0], max: r.bounds.hl[1], step: 0.005, label: 'm_h', railLabel: 'm_h', rail: [0, 0.5], color: T.accent, fmt: function (v) { return 'm_h ' + _fx(v, 3); } },
                        { key: 'f', kind: 'railX', value: cur.f, min: r.bounds.f[0], max: r.bounds.f[1], step: 0.005, label: 'm_f', railLabel: 'm_f', rail: [0.5, 1], color: T.purple, fmt: function (v) { return 'm_f ' + _fx(v, 3); } }];
         V.chart(cv, { key: 'tune:' + dax + (_metric() ? 'm' : 'i'), aspect: 0.72, minH: 260, maxH: 440, w: 560, readout: 'y',
-            x: { label: 'Pressure (' + _lab('pressure', 'psia') + ')', short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+            x: { label: 'Pressure (' + _lab('pressureA', 'psia') + ')', short: 'p', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
             y: { label: (dax === 'md' ? 'MD' : 'TVD') + ' (' + _lab('length', 'ft') + ')', invert: true, min: 0, short: 'Depth', fmtR: function (v) { return _depthPair(v, dax); } },
             series: ser, markers: markers, handles: handles, onHandle: _tuneHandle, hidden: _plots().tHidden || null, onLegend: function (hid) { _plotsSet({ tHidden: hid }); },
             empty: 'The traverses appear after a tuning with a gauge pressure.' });
@@ -3514,9 +3520,9 @@
         var q = function (s) { s = String(s == null ? '' : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
         L.push('Well Performance (Nodal Analysis)');
         if (R && R.ok) {
-            L.push(''); L.push('Operating point'); L.push(['Rate (' + _lab(rc[0], rc[1]) + ')', 'pwf (' + _lab('pressure', 'psia') + ')', 'Stable'].map(q).join(','));
+            L.push(''); L.push('Operating point'); L.push(['Rate (' + _lab(rc[0], rc[1]) + ')', 'pwf (' + _lab('pressureA', 'psia') + ')', 'Stable'].map(q).join(','));
             L.push([_dv(R.op.q, rc[0]), _dv(R.op.p, 'pressure'), R.op.stable].join(','));
-            L.push(''); L.push('Traverse'); L.push(['MD (' + _lab('length', 'ft') + ')', 'TVD (' + _lab('length', 'ft') + ')', 'Inclination (deg)', 'p (' + _lab('pressure', 'psia') + ')', 'T (' + _lab('temperature', '°F') + ')', 'Holdup', 'vm (' + _lab('velocity', 'ft/s') + ')', 'Pattern'].map(q).join(','));
+            L.push(''); L.push('Traverse'); L.push(['MD (' + _lab('length', 'ft') + ')', 'TVD (' + _lab('length', 'ft') + ')', 'Inclination (deg)', 'p (' + _lab('pressureA', 'psia') + ')', 'T (' + _lab('temperature', '°F') + ')', 'Holdup', 'vm (' + _lab('velocity', 'ft/s') + ')', 'Pattern'].map(q).join(','));
             ((R.traverse && R.traverse.profile) || []).forEach(function (r) { L.push([_dv(r.md, 'length'), _dv(r.tvd, 'length'), r.inc, _dv(r.p, 'pressure'), _dv(r.t, 'temperature'), r.hl, _dv(r.vm, 'velocity'), q(r.pattern)].join(',')); });
             L.push(''); L.push('Breakdown'); (R.breakdown || []).forEach(function (b) { L.push([q(BD_LABEL[b.key] || b.key), _dv(b.dp, 'pressure')].join(',')); });
             var C = _curves(); L.push(''); L.push('System curves'); L.push(['Rate', 'IPR pwf', 'Outflow pwf'].map(q).join(','));
@@ -3531,24 +3537,24 @@
             var sk = ST.sens.key;
             L.push(''); L.push(q('Sensitivity: ' + _sensVarLabel(sk)));
             L.push([_sensVarLabel(sk), 'Rate (' + _lab(rc[0], rc[1]) + ')', 'q_o (' + _lab('liquidRate', 'STB/d') + ')', 'q_w (' + _lab('liquidRate', 'BWPD') + ')', 'q_g (' + _lab('gasRateSmall', 'Mscf/d') + ')',
-                'pwf (' + _lab('pressure', 'psia') + ')', 'THP (' + _lab('pressureG', 'psig') + ')', 'THT (' + _lab('temperature', '°F') + ')', 'Stable', 'Loading margin (%)', 'Note'].map(q).join(','));
+                'pwf (' + _lab('pressureA', 'psia') + ')', 'THP (' + _lab('pressureG', 'psig') + ')', 'THT (' + _lab('temperature', '°F') + ')', 'Stable', 'Loading margin (%)', 'Note'].map(q).join(','));
             ST.sens.cases.forEach(function (c) { var R = c.R || {}; L.push([q(c.label || _sensDv(sk, _sensVal(c))), _dv(R.q, rc[0]), _dv(R.qo, 'liquidRate'), _dv(R.qw, 'liquidRate'), _dv(R.qg, 'gasRateSmall'), _dv(R.pwf, 'pressure'), _dv(R.thp, 'pressureG'), _dv(R.tht, 'temperature'),
                 R.ok ? R.stable : '', _fin(R.loadingMargin) ? 100 * R.loadingMargin : '', q(R.ok ? (R.regime || '') : (R.error || R.code || ''))].map(function (x) { return x == null ? '' : x; }).join(',')); });
             var fam = ST.sens.cases.filter(function (c) { return c.R && Array.isArray(c.R.curve) && c.R.curve.length; });
             if (fam.length) {
-                L.push(''); L.push(q('Sensitivity family curves (' + (ST.sens.family === 'ipr' ? 'inflow' : 'outflow') + ')')); L.push([_sensVarLabel(sk), 'Rate (' + _lab(rc[0], rc[1]) + ')', 'pwf (' + _lab('pressure', 'psia') + ')'].map(q).join(','));
+                L.push(''); L.push(q('Sensitivity family curves (' + (ST.sens.family === 'ipr' ? 'inflow' : 'outflow') + ')')); L.push([_sensVarLabel(sk), 'Rate (' + _lab(rc[0], rc[1]) + ')', 'pwf (' + _lab('pressureA', 'psia') + ')'].map(q).join(','));
                 fam.forEach(function (c) { var lab = q(c.label || _sensDv(sk, _sensVal(c))); c.R.curve.forEach(function (p) { L.push([lab, _dv(p.q, rc[0]), _dv(p.p, 'pressure')].join(',')); }); });
             }
         }
         if (ST.gl && ST.gl.points) {
             L.push(''); L.push('Gas-lift performance curve');
-            L.push(['q_inj (' + _lab('gasRateSmall', 'Mscf/d') + ')', 'q_L (' + _lab('liquidRate', 'STB/d') + ')', 'pwf (' + _lab('pressure', 'psia') + ')', 'THP (' + _lab('pressureG', 'psig') + ')', 'Injection MD (' + _lab('length', 'ft') + ')', 'Injection TVD (' + _lab('length', 'ft') + ')', 'Stable', 'Note'].map(q).join(','));
+            L.push(['q_inj (' + _lab('gasRateSmall', 'Mscf/d') + ')', 'q_L (' + _lab('liquidRate', 'STB/d') + ')', 'pwf (' + _lab('pressureA', 'psia') + ')', 'THP (' + _lab('pressureG', 'psig') + ')', 'Injection MD (' + _lab('length', 'ft') + ')', 'Injection TVD (' + _lab('length', 'ft') + ')', 'Stable', 'Note'].map(q).join(','));
             ST.gl.points.forEach(function (p) { L.push([_dv(p.qinj, 'gasRateSmall'), p.ok ? _dv(p.qL, 'liquidRate') : '', p.ok ? _dv(p.pwf, 'pressure') : '', p.ok ? _dv(p.thp, 'pressureG') : '', _fin(p.injMd) ? _dv(p.injMd, 'length') : '', _fin(p.injTvd) ? _dv(p.injTvd, 'length') : '', p.ok ? p.stable : '', q(p.ok ? (p.atPacker ? 'packer' : '') : (p.error || p.code || ''))].join(',')); });
         }
         var pmc = ST.pvtm && ST.pvtm.fit && ST.pvtm.fit.ok ? ST.pvtm.fit : null;
         if (pmc) {
             L.push(''); L.push(q('PVT lab match at ' + _u(pmc.T_F, 'temperature', 0, '°F') + ' (lab basis ' + pmc.basis + (pmc.flash.applied ? ', adjusted to flash' : '') + ')'));
-            L.push(['p (' + _lab('pressure', 'psia') + ')', 'Rs lab', 'Rs correlation', 'Rs matched', 'Bo lab', 'Bo correlation', 'Bo matched', 'muo lab (cp)', 'muo correlation', 'muo matched'].map(q).join(','));
+            L.push(['p (' + _lab('pressureA', 'psia') + ')', 'Rs lab', 'Rs correlation', 'Rs matched', 'Bo lab', 'Bo correlation', 'Bo matched', 'muo lab (cp)', 'muo correlation', 'muo matched'].map(q).join(','));
             var gv = function (o, k) { var v = o && o[k]; return _fin(v) ? (k === 'rs' ? _dv(v, 'gor') : v) : ''; };
             pmc.points.forEach(function (x) { L.push([_dv(x.p, 'pressure'), gv(x.lab, 'rs'), gv(x.before, 'rs'), gv(x.after, 'rs'), gv(x.lab, 'bo'), gv(x.before, 'bo'), gv(x.after, 'bo'), gv(x.lab, 'muo'), gv(x.before, 'muo'), gv(x.after, 'muo')].join(',')); });
             L.push(['property', 'a', 'b', 'points', 'error before (%)', 'error after (%)'].map(q).join(','));
@@ -3647,7 +3653,7 @@
         }
         if (key === 'wcComposite' && I.form) {
             var rc = _rateCat(), oilI = _iprWith({ fw: 0 }), watI = _iprWith({ fw: 1 }), cur = function (J0) { return J0 ? J0.curve.map(function (c) { return [_dv(c.q, rc[0]), _dv(c.pwf, 'pressure')]; }).sort(function (x, y) { return x[0] - y[0]; }) : []; };
-            return { title: 'Water-cut composite: oil, water and the weighted curve', x: { label: 'Liquid rate (' + _lab(rc[0], rc[1]) + ')', min: 0, short: 'q' }, y: { label: 'pwf (' + _lab('pressure', 'psia') + ')', min: 0, short: 'pwf' },
+            return { title: 'Water-cut composite: oil, water and the weighted curve', x: { label: 'Liquid rate (' + _lab(rc[0], rc[1]) + ')', min: 0, short: 'q' }, y: { label: 'pwf (' + _lab('pressureA', 'psia') + ')', min: 0, short: 'pwf' },
                 series: [{ key: 'oil', label: 'oil (WC 0 %)', color: Tm.green, width: 1.6, dash: [6, 4], pts: cur(oilI) }, { key: 'wat', label: 'water (WC 100 %)', color: Tm.blue, width: 1.6, dash: [6, 4], pts: cur(watI) },
                     { key: 'mix', label: 'WC ' + _fmt(100 * I.form.fw, 0) + ' %', color: Tm.accent, width: 2.6, pts: cur(I) }],
                 handle: { key: 'wc', kind: 'railX', label: 'WC', value: 100 * I.form.fw, min: 0, max: 98, step: 1, color: Tm.purple, fmt: function (v) { return _fmt(v, 0) + ' %'; } },
@@ -3704,13 +3710,13 @@
         if (I.transient) row('Transient', 'J at ' + _fmt(I.transient.t, 1) + ' h = ' + _u(I.J, 'productivityIndex', 3, 'STB/d/psi') + (_fin(I.transient.tPss) ? '; infinite acting until ≈ ' + _fmt(I.transient.tPss, 0) + ' h' : ''));
         if (M_key(I) === 'wcComposite') row('Composite', 'WC ' + _fmt(100 * f.fw, 0) + ' % · q_o,max ' + _u(f.qoMax, rc[0], 0, rc[1]) + ' · q_t,max ' + _u(f.qtMax, rc[0], 0, rc[1]));
         if (I.layers) {
-            row('Layers', I.layers.length + ' · commingled p_ws ' + _u(I.pr, 'pressure', 0, 'psia') + ' at ' + _u(f.refMd, 'length', 0, 'ft') + ' MD · ' + _u(f.refTvd, 'length', 0, 'ft') + ' TVD · gradient ' + _fmt(_dv(f.grad, 'pressureGradient'), 3) + ' ' + _lab('pressureGradient', 'psi/ft'));
+            row('Layers', I.layers.length + ' · commingled p_ws ' + _u(I.pr, 'pressureA', 0, 'psia') + ' at ' + _u(f.refMd, 'length', 0, 'ft') + ' MD · ' + _u(f.refTvd, 'length', 0, 'ft') + ' TVD · gradient ' + _fmt(_dv(f.grad, 'pressureGradient'), 3) + ' ' + _lab('pressureGradient', 'psi/ft'));
             var cf = I.crossflow; if (cf) row('Shut-in crossflow', cf.thief && cf.thief.length ? _u(cf.rate, rc[0], 0, rc[1]) + ' into ' + cf.thief.join(', ') : 'none');
         }
         if (I.inj) {
             var ru = _injRateCat();
             row('Injectivity', (ST.M && ST.M.fluid.type === 'gasinj' ? _fmt(I.II, 2) + ' Mscf/d/psi (secant, first 100 psi)' : _u(I.II, 'productivityIndex', 3, 'BWPD/psi')) + (f.IIsource ? ' · ' + f.IIsource : ''));
-            row('Pressure limit', _fin(I.pFrac) ? 'fracture ' + _u(I.pFrac, 'pressure', 0, 'psia') + ' (input) · rate there ' + _u(I.qLimit, ru[0], 0, ru[1]) : 'no fracture pressure entered');
+            row('Pressure limit', _fin(I.pFrac) ? 'fracture ' + _u(I.pFrac, 'pressureA', 0, 'psia') + ' (input) · rate there ' + _u(I.qLimit, ru[0], 0, ru[1]) : 'no fracture pressure entered');
         }
         return out;
     }
@@ -3721,13 +3727,13 @@
         var R = ST.R, M = ST.M, ok = !!(R && R.ok), out = [], rc = _injRateCat(), inj = R && R.inj ? R.inj : {};
         var nd = ST.W && ST.W.ok && ST.W.nodes;
         out.push({ k: 'rate', l: 'Injection rate', v: ok ? _u(R.op.q, rc[0], 0, rc[1]) : '—', s: M ? (M.fluid.type === 'gasinj' ? 'gas injector' : 'water injector') : '', st: ok ? 'ok' : (R ? 'fail' : 'none') });
-        out.push({ k: 'bhp', l: 'Injection BHP', v: ok ? _u(R.pwf, 'pressure', 0, 'psia') : '—', s: nd && _fin(nd.midPerfTvd) ? '@ ' + _u(nd.midPerfMd, 'length', 0, 'ft') + ' MD · ' + _u(nd.midPerfTvd, 'length', 0, 'ft') + ' TVD' : '' });
+        out.push({ k: 'bhp', l: 'Injection BHP', v: ok ? _u(R.pwf, 'pressureA', 0, 'psia') : '—', s: nd && _fin(nd.midPerfTvd) ? '@ ' + _u(nd.midPerfMd, 'length', 0, 'ft') + ' MD · ' + _u(nd.midPerfTvd, 'length', 0, 'ft') + ' TVD' : '' });
         out.push({ k: 'thp', l: 'Injection THP', v: _u(M ? M.system.thp_psig : null, 'pressureG', 0, 'psig'), s: _fin(inj.thpStart_psig) ? 'starts at ' + _u(inj.thpStart_psig, 'pressureG', 0, 'psig') : 'wellhead (boundary)',
             st: (ok && M && _fin(M.surface.rating.wellhead_psi)) ? (M.system.thp_psig > M.surface.rating.wellhead_psi ? 'fail' : 'ok') : 'none' });
-        out.push({ k: 'frac', l: 'Fracture margin', v: _fin(inj.margin) ? _u(inj.margin, 'pressure', 0, 'psi') : '—', s: _fin(inj.pFrac) ? 'p_frac ' + _u(inj.pFrac, 'pressure', 0, 'psia') + (inj.pFracProvisional ? ' (DFIT)' : '') : 'enter p_frac',
+        out.push({ k: 'frac', l: 'Fracture margin', v: _fin(inj.margin) ? _u(inj.margin, 'pressure', 0, 'psi') : '—', s: _fin(inj.pFrac) ? 'p_frac ' + _u(inj.pFrac, 'pressureA', 0, 'psia') + (inj.pFracProvisional ? ' (DFIT)' : '') : 'enter p_frac',
             st: inj.verdict === 'fail' ? 'fail' : inj.verdict === 'warn' ? 'warn' : inj.verdict === 'ok' ? 'ok' : 'none' });
         out.push({ k: 'qfrac', l: 'Max rate (no frac)', v: _fin(inj.qFrac) ? _u(inj.qFrac, rc[0], 0, rc[1]) : '—', s: _fin(inj.thpFrac_psig) ? 'THP ≤ ' + _u(inj.thpFrac_psig, 'pressureG', 0, 'psig') : '' });
-        out.push({ k: 'ii', l: 'Injectivity', v: _fin(inj.II) ? (M && M.fluid.type === 'gasinj' ? _fmt(inj.II, 1) + ' Mscf/d/psi' : _u(inj.II, 'productivityIndex', 2, 'BWPD/psi')) : '—', s: 'p̄r ' + _u(M ? M.res.pr : null, 'pressure', 0, 'psia') });
+        out.push({ k: 'ii', l: 'Injectivity', v: _fin(inj.II) ? (M && M.fluid.type === 'gasinj' ? _fmt(inj.II, 1) + ' Mscf/d/psi' : _u(inj.II, 'productivityIndex', 2, 'BWPD/psi')) : '—', s: 'p̄r ' + _u(M ? M.res.pr : null, 'pressureA', 0, 'psia') });
         out.push({ k: 'tht', l: 'Injection temperature', v: _u(ok && R.surface ? R.surface.tht : null, 'temperature', 0, '°F'), s: 'at the wellhead' });
         var ero = ok ? _eroMax(R) : null;
         out.push({ k: 'ero', l: 'Erosion ratio', v: _fin(ero) ? _fmt(ero, 2) : '—', s: M ? 'C = ' + _fmt(M.system.eroC, 0) + ' · tubing' : '', st: _fin(ero) ? (ero > 1 ? 'fail' : ero > 0.8 ? 'warn' : 'ok') : 'none' });
@@ -3756,10 +3762,10 @@
     function _opInj(row) {
         var R = ST.R, inj = R.inj || {}, rc = _injRateCat();
         row('Injection rate', _u(R.op.q, rc[0], 0, rc[1]));
-        row('Bottom-hole injection pressure', _u(R.pwf, 'pressure', 0, 'psia'));
+        row('Bottom-hole injection pressure', _u(R.pwf, 'pressureA', 0, 'psia'));
         row('Wellhead injection pressure', _u(R.surface.thp_psig, 'pressureG', 0, 'psig'));
         row('Injection drive pwf − p̄r', _u(R.pwf - R.pr, 'pressure', 0, 'psi'));
-        if (_fin(inj.pFrac)) row('Fracture pressure', _u(inj.pFrac, 'pressure', 0, 'psia') + (inj.pFracSource && inj.pFracSource !== 'input' ? ' (' + inj.pFracSource + ', provisional)' : ''));
+        if (_fin(inj.pFrac)) row('Fracture pressure', _u(inj.pFrac, 'pressureA', 0, 'psia') + (inj.pFracSource && inj.pFracSource !== 'input' ? ' (' + inj.pFracSource + ', provisional)' : ''));
         if (_fin(inj.qFrac)) row('Rate at the fracture pressure', _u(inj.qFrac, rc[0], 0, rc[1]));
         if (_fin(inj.thpFrac_psig)) row('Highest THP without fracturing', _u(inj.thpFrac_psig, 'pressureG', 0, 'psig'));
         if (_fin(inj.thpStart_psig)) row('THP to start injecting', _u(inj.thpStart_psig, 'pressureG', 0, 'psig'));
@@ -3768,8 +3774,8 @@
         var R = ST.R, I = ST.I, rc = _rateCat();
         if (R && R.injector && R.ok) {
             var inj = R.inj || {};
-            if (inj.verdict === 'fail') add('fail', '✗ Injection BHP ' + _u(R.pwf, 'pressure', 0, 'psia') + ' is above the fracture pressure ' + _u(inj.pFrac, 'pressure', 0, 'psia') + ': keep the THP below ' + _u(inj.thpFrac_psig, 'pressureG', 0, 'psig') + '.');
-            else if (inj.verdict === 'warn') add('warn', '⚠ Injection BHP within 5 % of the fracture pressure ' + _u(inj.pFrac, 'pressure', 0, 'psia') + ' (margin ' + _u(inj.margin, 'pressure', 0, 'psi') + ').');
+            if (inj.verdict === 'fail') add('fail', '✗ Injection BHP ' + _u(R.pwf, 'pressureA', 0, 'psia') + ' is above the fracture pressure ' + _u(inj.pFrac, 'pressureA', 0, 'psia') + ': keep the THP below ' + _u(inj.thpFrac_psig, 'pressureG', 0, 'psig') + '.');
+            else if (inj.verdict === 'warn') add('warn', '⚠ Injection BHP within 5 % of the fracture pressure ' + _u(inj.pFrac, 'pressureA', 0, 'psia') + ' (margin ' + _u(inj.margin, 'pressure', 0, 'psi') + ').');
             else if (inj.verdict === 'ok') add('ok', '✓ Injection BHP ' + _u(inj.margin, 'pressure', 0, 'psi') + ' below the fracture pressure; up to ' + _u(inj.thpFrac_psig, 'pressureG', 0, 'psig') + ' THP without fracturing.');
             else add('info', 'ℹ No fracture pressure: enter it in step ② or run a DFIT on this well.');
             return;
@@ -3777,7 +3783,7 @@
         if (R && R.ok && R.layers) {
             if (R.layers.thief && R.layers.thief.length) add('warn', '⚠ Crossflow while flowing: ' + R.layers.thief.join(', ') + (R.layers.thief.length === 1 ? ' takes' : ' take') + ' fluid at the operating point.');
             else add('ok', '✓ Every layer produces at the operating point (no crossflow while flowing).');
-            var cf = R.layers.crossflow; if (cf && cf.thief && cf.thief.length) add('info', 'ℹ Shut in, ' + _u(cf.rate, rc[0], 0, rc[1]) + ' cross-flows into ' + cf.thief.join(', ') + ' (commingled p_ws ' + _u(cf.pws, 'pressure', 0, 'psia') + ').');
+            var cf = R.layers.crossflow; if (cf && cf.thief && cf.thief.length) add('info', 'ℹ Shut in, ' + _u(cf.rate, rc[0], 0, rc[1]) + ' cross-flows into ' + cf.thief.join(', ') + ' (commingled p_ws ' + _u(cf.pws, 'pressureA', 0, 'psia') + ').');
         }
         if (I && I.ok && I.transient && _fin(I.transient.tPss) && I.transient.t > I.transient.tPss) add('warn', '⚠ The flowing time is past the end of infinite-acting flow: the transient IPR over-states the productivity.');
     }
@@ -3797,7 +3803,7 @@
             _syncUi(); _commit('wp_ipr');
             var t = r.test || {};
             show(r.warnings.some(function (w) { return w.sev === 'warn'; }) ? 'warn' : 'ok', (r.warnings.some(function (w) { return w.sev === 'warn'; }) ? '⚠ ' : '✓ ') + 'Imported build-up ' + t.id + (t.date ? ' (' + t.date + ')' : '') + ': k ' + _u(t.k, 'permeability', 2, 'md') + ', S ' + _fmt(t.S, 2) +
-                (_fin(sp.pr) ? ', p̄r ' + _u(sp.pr, 'pressure', 0, 'psia') : '') + (t.conf ? ' · confidence ' + t.conf : '') + (r.warnings.length ? ' — ' + r.warnings.map(function (w) { return w.msg; }).join(' ') : ''));
+                (_fin(sp.pr) ? ', p̄r ' + _u(sp.pr, 'pressureA', 0, 'psia') : '') + (t.conf ? ' · confidence ' + t.conf : '') + (r.warnings.length ? ' — ' + r.warnings.map(function (w) { return w.msg; }).join(' ') : ''));
         };
         show('info', 'ℹ Reading the build-up results…');
         var P0 = typeof BS.init === 'function' ? BS.init() : null;
@@ -3905,7 +3911,7 @@
             _card('Deviation survey', _tableBlock('survey', 'Survey stations', 'Minimum curvature gives TVD, departure and dog-leg severity for every station. Every depth on this page shows MD and TVD.',
                 { head: ' <span class="wp-seg" id="wp_svmode" style="margin-left:auto"><button type="button" data-act="svmode" data-m="mdinc">MD · Inc · Azi</button><button type="button" data-act="svmode" data-m="mdtvd">MD · TVD</button></span>',
                   btns: '<select id="wpv_dfit" aria-label="DFIT test" style="max-width:260px"></select><button type="button" class="btn btn-secondary" data-act="dfit">Import well geometry from a DFIT test</button>' }) + '<div id="wp_svmsg" class="rp-skip"></div><div id="wp_dfitmsg"></div>') +
-            '<div class="wp-2c">' + _card('Strings and flow path', _tableBlock('strings', 'Tubing, casing and liners', 'OD / ID in inches; roughness defaults to new steel (0.0006 in).') +
+            '<div class="wp-2c">' + _card('Strings and flow path', _tableBlock('strings', 'Tubing, casing and liners', '<span id="wp_strings_hint">' + _stringsHint() + '</span>') +
                 '<div class="fg" style="margin-top:12px">' + _fg('wp_path', 'Flow path', { options: [['tubing', 'Tubing'], ['annulus', 'Annulus']] }) + _fg('wp_datum', 'Depth datum', { options: [['RKB', 'RKB'], ['GL', 'Ground level'], ['MSL', 'Mean sea level']] }) + _fg('wp_datumOff', 'Datum offset', { unit: 'ft' }) + '</div>') +
             _card('Restrictions and perforations', _tableBlock('restrictions', 'SSSV, nipples, sleeves, cross-overs, downhole chokes', 'Applied at the restriction depth with a homogeneous loss coefficient (K from β when blank).') +
                 '<div class="fg" style="margin-top:12px">' + _fg('wp_perfTop', 'Top perforation (MD)', { unit: 'ft' }) + _fg('wp_perfBot', 'Bottom perforation (MD)', { unit: 'ft' }) + _fg('wp_midPerf', 'Mid-perforation (MD) — the bottom node', { unit: 'ft' }) + '</div><div id="wp_perftvd" class="wp-perftvd" aria-live="polite" style="margin-top:8px"></div>') + '</div>' +

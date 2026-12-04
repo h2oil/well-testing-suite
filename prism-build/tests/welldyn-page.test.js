@@ -581,8 +581,9 @@ module.exports = [
         assert.ok(!/psig|STB\/d/.test(k), 'no field labels');
         assert.ok(txt(app.el('wd_rsum')).indexOf(U.CATEGORIES.pressure.metric.label) !== -1);
         app.click(app.find('[data-act="csvopen"]'));
-        assert.strictEqual(app.el('wd_csv_sys').value, 'field', 'the select was rendered in field mode');
-        app.select('wd_csv_sys', 'metric');
+        // 4.7 (audit welldyn-07): the CSV units default to "Same as the page" — the CSV follows the switch to Metric
+        // without a selection (before: the select kept 'field' from the visit that built it)
+        assert.strictEqual(app.el('wd_csv_unit').value, 'page', 'default: same as the page');
         const c = P(app).csv();
         assert.ok(c.split('\r\n')[1].indexOf(U.CATEGORIES.pressureG.metric.label) !== -1);
         assert.ok(!BAD.test(txt(app.el('wd_root'))));

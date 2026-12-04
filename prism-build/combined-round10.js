@@ -2797,6 +2797,8 @@ function disp(v, V) {
     if (isNum(v) && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && U.CATEGORIES && U.CATEGORIES[cat] && typeof U.format === 'function') {
         try { var f = U.format(v, cat); if (f && isNum(+f.value)) return { v: fmtNumber(+f.value), u: f.label }; } catch (e) {}
     }
+    // 4.7 (units-09): no value yet — the unit caption still follows the system (BHP '—' read 'psig' in Metric)
+    if (!isNum(v) && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && U.CATEGORIES && U.CATEGORIES[cat]) return { v: '—', u: U.CATEGORIES[cat].metric.label };
     return { v: isNum(v) ? fmtNumber(v) : '—', u: unitLabel(V) };
 }
 var DERIVED = {
@@ -2826,8 +2828,8 @@ function tankGas(source, station) {
 
 // derived values (GOR, water cut): GOR scf/STB → sm³/sm³ in Metric (WTS_units 'gor'); water cut stays %
 function dispDerived(v, D) {
-    if (!isNum(v)) return { v: '—', u: D.unit };
     var U = G.WTS_units;
+    if (!isNum(v)) return { v: '—', u: (D.cat && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && U.CATEGORIES && U.CATEGORIES[D.cat]) ? U.CATEGORIES[D.cat].metric.label : D.unit };
     if (D.cat && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && typeof U.format === 'function') {
         try { var f = U.format(v, D.cat); if (f && isNum(+f.value)) return { v: fmtNumber(+f.value, Math.abs(+f.value) >= 100 ? 0 : 1), u: f.label }; } catch (e) {}
     }

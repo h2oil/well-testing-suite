@@ -196,7 +196,7 @@ module.exports = [
         app.hook.nav('home');
         open(app);
         const lab = app.el('oi_pr').closest('.fg-item').querySelector('label');
-        assert.ok(/\(kPa\)/.test(lab.textContent), 'label: ' + lab.textContent);
+        assert.ok(/\(kPa\(a\)\)/.test(lab.textContent), 'label: ' + lab.textContent); // 4.7 (units-04): absolute pressure reads kPa(a)
         assert.ok(/\(m³\/d\)/.test(app.find('#oi_pts th[data-wts-unit-label="liquidRate"]').textContent), 'table header');
         const met = S(app);
         for (const k of ['qmax', 'qAtPwf', 'pwfAtQ']) assert.rel(met[k], imp[k], 1e-6, 'metric ' + k);

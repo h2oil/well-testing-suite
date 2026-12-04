@@ -42,15 +42,15 @@
     function _gas(M) { var t = M && M.fluid && M.fluid.type; return t === 'gas' || t === 'condensate' || t === 'gasinj'; }
 
     var TABS = [['env', 'Operating envelope'], ['fcst', 'Depletion forecast'], ['torn', 'Tornado'], ['mat', 'Matrix (3–4 variables)'], ['cases', 'Cases']];
-    var SENS_CAT = { pr: 'pressure', thp: 'pressureG', psep: 'pressureG', tubingId: 'lengthSmall', gor: 'gor', glr: 'gor', J: 'productivityIndex' };
+    var SENS_CAT = { pr: 'pressureA', thp: 'pressureG', psep: 'pressureG', tubingId: 'lengthSmall', gor: 'gor', glr: 'gor', J: 'productivityIndex', wgr: 'cgr', cgr: 'cgr', kh: 'permThickness' };
     var VD_WORD = { ok: 'suitable', warn: 'marginal', fail: 'unsuitable', na: 'not applicable' };
     var STUDY_ARIA = { env: 'Operating envelope: wellhead deliverability against rate with every limit; drag the point along the curve, or focus the plot and use [ then the arrows',
         fcst: 'Depletion forecast: rate, average pressure or cumulative against time; drag the time line, or focus the plot and use [ then the arrows', torn: 'Tornado study plot',
         mat: 'Sensitivity matrix: rate against the column variable, one line per row value at the selected slice', cases: 'Case comparison: inflow and outflow curves of the compared cases' };
     var SENS_ID = { pr: 'wp_pr', wc: 'wp_wc', gor: 'wp_gor', thp: 'wp_thp', psep: 'wp_psep', bean: 'wp_bean', J: 'wp_ip_J', skin: 'wp_ip_S', cgr: 'wp_cgr', wgr: 'wp_wgr' };
     var KIND_LAB = { base: 'Base', matched: 'Matched', proposed: 'Proposed', other: 'Other' };
-    var UNIT_TAGS = { wpv_env_dd: 'pressure', wpv_env_pwf: 'pressure', wpv_env_qfo: 'liquidRate', wpv_env_qfg: 'gasRateSmall', wpv_fc_pi: 'pressure', wpv_fc_pab: 'pressure',
-        wpv_fc_qabo: 'liquidRate', wpv_fc_qabg: 'gasRateSmall', wpv_sc_pwf: 'pressure', wpv_sc_pinj: 'pressureG' };
+    var UNIT_TAGS = { wpv_env_dd: 'pressure', wpv_env_pwf: 'pressureA', wpv_env_qfo: 'liquidRate', wpv_env_qfg: 'gasRateSmall', wpv_fc_pi: 'pressureA', wpv_fc_pab: 'pressureA',
+        wpv_fc_qabo: 'liquidRate', wpv_fc_qabg: 'gasRateSmall', wpv_sc_pwf: 'pressureA', wpv_sc_pinj: 'pressureG' };
 
     // results kept per page instance (cleared on a well switch / project open; never stored)
     var S = { env: null, envKey: null, envSel: null, envDrag: null, envBean: null, fc: null, fcKey: null, fcI: 0, fcView: 'rate', torn: null, tornKey: null, tornSel: null,
@@ -277,7 +277,7 @@
         var rd = _byId('wpb_read'); if (!rd || !a) return;
         var M = p.ST.M, rc = _rc(p), pr = M ? M.res.pr : null, gas = _gas(M);
         var h = _rcard('Selected rate', p.u(a.q, rc[0], 0, rc[1]), a.inside ? 'inside every limit' : 'outside a limit') + _rcard('THP', p.u(a.thp, 'pressureG', 0, 'psig'), 'line ' + p.u(a.thpLine, 'pressureG', 0, 'psig')) +
-            _rcard('Choke Δp', p.u(a.chokeDp, 'pressure', 0, 'psi'), a.chokeDp < 0 ? 'beyond the maximum rate' : '') + _rcard('pwf · drawdown', p.u(a.pwf, 'pressure', 0, 'psia'), _fin(pr) && _fin(a.pwf) ? 'Δp ' + p.u(pr - a.pwf, 'pressure', 0, 'psi') : '') +
+            _rcard('Choke Δp', p.u(a.chokeDp, 'pressure', 0, 'psi'), a.chokeDp < 0 ? 'beyond the maximum rate' : '') + _rcard('pwf · drawdown', p.u(a.pwf, 'pressureA', 0, 'psia'), _fin(pr) && _fin(a.pwf) ? 'Δp ' + p.u(pr - a.pwf, 'pressure', 0, 'psi') : '') +
             _rcard('Erosional ratio', _fin(a.ero) ? p.fmt(a.ero, 2) : '—', 'tubing') + (gas ? _rcard('Loading margin', _fin(a.loadMargin) ? (a.loadMargin >= 0 ? '+' : '') + p.fmt(100 * a.loadMargin, 0) + ' %' : '—', 'provisional methods') : '');
         h += '<div class="wpb-checks" style="grid-column:1/-1">' + a.checks.map(function (c) { return '<span class="wpb-ck ' + (c.ok ? 'ok' : 'fail') + '" title="' + _esc(c.kind + ' limit ' + p.u(c.q, rc[0], 0, rc[1])) + '">' + (c.ok ? '✓ ' : '✕ ') + _esc(c.label) + '</span>'; }).join('') + '</div>';
         if (released || S.envBean) {
@@ -331,7 +331,7 @@
                     var Gb = r.tank.G_Bscf, piz = r.tank.piz;
                     series.push({ key: 'mbl', label: 'p/Z line (G = ' + p.fmt(Gb, 2) + ' Bscf)', color: T.text2, dash: [6, 4], width: 1.4, pts: [[0, p.dv(piz, 'pressure')], [Gb, 0]] });
                     series.push({ key: 'mb', label: 'Forecast steps', kind: 'points', color: T.accent, r: 4, pts: rows.filter(function (x) { return x.mb && _fin(x.mb.poz); }).map(function (x) { return [x.Gp / 1e6, p.dv(x.mb.poz, 'pressure')]; }) });
-                    xa = { label: 'Cumulative gas G_p (Bscf)', min: 0, short: 'Gp' }; ya = { label: 'p/Z (' + p.lab('pressure', 'psia') + ')', min: 0, short: 'p/Z' };
+                    xa = { label: 'Cumulative gas G_p (Bscf)', min: 0, short: 'Gp' }; ya = { label: 'p/Z (' + p.lab('pressureA', 'psia') + ')', min: 0, short: 'p/Z' };
                 } else {
                     var Nn = r.tank.N_MMstb;
                     var pts = rows.filter(function (x) { return x.mb && _fin(x.mb.Et) && _fin(x.mb.F); }).map(function (x) { return [x.mb.Et, x.mb.F / 1e6]; });
@@ -353,8 +353,8 @@
                 if (E.loading) vlines.push({ x: tank ? E.loading.t_d / 365.25 : p.dv(E.loading.pr, 'pressure'), color: T.yellow, label: 'loading starts', dash: [4, 3] });
                 if (E.lift) vlines.push({ x: tank ? E.lift.t_d / 365.25 : p.dv(E.lift.pr, 'pressure'), color: T.red, label: 'lift needed', dash: [4, 3] });
                 if (E.abandon && _fin(E.abandon.t_d)) vlines.push({ x: E.abandon.t_d / 365.25, color: T.text2, label: 'abandonment', dash: [2, 4] });
-                xa = tank ? { label: 'Time (years)', min: 0, short: 't' } : { label: 'Reservoir pressure p̄r (' + p.lab('pressure', 'psia') + ')', short: 'p̄r' };
-                ya = { label: view === 'pr' ? 'p̄r (' + p.lab('pressure', 'psia') + ')' : view === 'cum' ? (gas ? 'G_p (Bscf)' : 'N_p (MMSTB)') : 'Rate (' + p.lab(rc[0], rc[1]) + ')', min: 0, short: view === 'pr' ? 'p̄r' : 'y' };
+                xa = tank ? { label: 'Time (years)', min: 0, short: 't' } : { label: 'Reservoir pressure p̄r (' + p.lab('pressureA', 'psia') + ')', short: 'p̄r' };
+                ya = { label: view === 'pr' ? 'p̄r (' + p.lab('pressureA', 'psia') + ')' : view === 'cum' ? (gas ? 'G_p (Bscf)' : 'N_p (MMSTB)') : 'Rate (' + p.lab(rc[0], rc[1]) + ')', min: 0, short: view === 'pr' ? 'p̄r' : 'y' };
                 var cur = _fcRow();
                 if (cur && rows.length > 1) {
                     if (tank) handles.push({ key: 'fct', kind: 'lineX', value: _fcX(p, r, cur), min: 0, max: rows[rows.length - 1].t_d / 365.25, step: 0.01, label: 'Time', color: T.purple, fmt: function (v) { return p.fmt(v, 2) + ' y'; } });
@@ -376,7 +376,7 @@
             } });
         var sl = _byId('wpv_fc_t'), tv = _byId('wpb_tval');
         if (sl && r && r.ok) { sl.max = String(Math.max(1, r.rows.length - 1)); sl.value = String(S.fcI || 0); }
-        if (tv) { var cr = _fcRow(); tv.textContent = cr ? (r.mode === 'tank' ? p.fmt(cr.t_d / 365.25, 2) + ' y' : 'step ' + (cr.i + 1)) + ' · p̄r ' + p.u(cr.pr, 'pressure', 0, 'psia') : '—'; }
+        if (tv) { var cr = _fcRow(); tv.textContent = cr ? (r.mode === 'tank' ? p.fmt(cr.t_d / 365.25, 2) + ' y' : 'step ' + (cr.i + 1)) + ' · p̄r ' + p.u(cr.pr, 'pressureA', 0, 'psia') : '—'; }
         var hi = _byId('wpb_hint'); if (hi) hi.innerHTML = r && r.ok ? (r.mode === 'tank' ? 'Drag the time line (or the slider): the operating point of that time and its IPR appear on the system plot. ' : 'Move the slider through the steps: the operating point and IPR of the step appear on the system plot. ') + (r.provisional ? '<span class="wp-chip prov">provisional</span> tank material balance — ' + _esc(r.provisional) + '.' : '') : '';
     }
     function _fcSet(p, i, full) {
@@ -384,7 +384,7 @@
         var sl = _byId('wpv_fc_t'); if (sl) sl.value = String(i);
         _fcRead(p);
         var r = S.fc, cr = _fcRow(), tv = _byId('wpb_tval');
-        if (tv && cr) tv.textContent = (r.mode === 'tank' ? p.fmt(cr.t_d / 365.25, 2) + ' y' : 'step ' + (cr.i + 1)) + ' · p̄r ' + p.u(cr.pr, 'pressure', 0, 'psia');
+        if (tv && cr) tv.textContent = (r.mode === 'tank' ? p.fmt(cr.t_d / 365.25, 2) + ' y' : 'step ' + (cr.i + 1)) + ' · p̄r ' + p.u(cr.pr, 'pressureA', 0, 'psia');
         if (full) _drawFc(p);
         else if (cr && r.mode === 'tank') { var cv = _byId('wp_cv_st'), sp = cv && cv._wp && cv._wp.spec, h = sp && sp.handles && sp.handles[0]; if (h && h.key === 'fct') { h.value = cr.t_d / 365.25; G.WTS_wp_view.redraw(cv); } }
         else if (cr) _drawFc(p);
@@ -395,8 +395,8 @@
         var rd = _byId('wpb_read'), cr = _fcRow(), r = S.fc; if (!rd || !cr) return;
         var M = p.ST.M, rc = _rc(p), gas = _gas(M), ph = { flowing: ['ok', 'flowing'], loading: ['warn', 'loading'], dead: ['fail', 'lift needed'] }[cr.phase] || ['', cr.phase];
         rd.innerHTML = _rcard(r.mode === 'tank' ? 'Time' : 'Step', r.mode === 'tank' ? p.fmt(cr.t_d / 365.25, 2) + ' years' : String(cr.i + 1) + ' of ' + r.rows.length, r.mode === 'tank' ? p.fmt(cr.t_d, 0) + ' days' : '') +
-            _rcard('p̄r', p.u(cr.pr, 'pressure', 0, 'psia'), '') + _rcard(gas ? 'Gas rate' : 'Liquid rate', cr.ok ? p.u(gas ? cr.qg : cr.q, rc[0], 0, rc[1]) : '—', cr.ok && !gas && _fin(cr.qo) ? 'oil ' + p.u(cr.qo, 'liquidRate', 0, 'STB/d') : (cr.error || '')) +
-            _rcard('pwf · THP', cr.ok ? p.u(cr.pwf, 'pressure', 0, 'psia') : '—', cr.ok ? 'THP ' + p.u(cr.thp, 'pressureG', 0, 'psig') : '') +
+            _rcard('p̄r', p.u(cr.pr, 'pressureA', 0, 'psia'), '') + _rcard(gas ? 'Gas rate' : 'Liquid rate', cr.ok ? p.u(gas ? cr.qg : cr.q, rc[0], 0, rc[1]) : '—', cr.ok && !gas && _fin(cr.qo) ? 'oil ' + p.u(cr.qo, 'liquidRate', 0, 'STB/d') : (cr.error || '')) +
+            _rcard('pwf · THP', cr.ok ? p.u(cr.pwf, 'pressureA', 0, 'psia') : '—', cr.ok ? 'THP ' + p.u(cr.thp, 'pressureG', 0, 'psig') : '') +
             (r.mode === 'tank' ? _rcard(gas ? 'Cumulative gas' : 'Cumulative oil', gas ? p.fmt((cr.Gp || 0) / 1e6, 2) + ' Bscf' : p.fmt((cr.Np || 0) / 1e6, 3) + ' MMSTB', !gas && _fin(cr.gor) ? 'GOR ' + p.u(cr.gor, 'gor', 0, 'scf/STB') : '') : '') +
             (gas ? _rcard('Loading margin', _fin(cr.loadingMargin) ? (cr.loadingMargin >= 0 ? '+' : '') + p.fmt(100 * cr.loadingMargin, 0) + ' %' : '—', _fin(cr.limitingMd) ? p.mdTvdTxt(cr.limitingMd, cr.limitingTvd) : '') : '') +
             '<div class="wpb-checks" style="grid-column:1/-1"><span class="wpb-ck ' + ph[0] + '">' + _esc(ph[1]) + '</span>' + (cr.stable === false && cr.ok ? '<span class="wpb-ck fail">statically unstable</span>' : '') + '</div>';
@@ -404,9 +404,9 @@
     function _fcKpis(p, r, stale) {
         var kp = _byId('wpb_kpi'); if (!kp) return;
         var M = p.ST.M, gas = _gas(M), rc = _rc(p), E = r.events, last = r.rows[r.rows.length - 1] || {};
-        var when = function (e) { return e ? (r.mode === 'tank' ? p.fmt(e.t_d / 365.25, 1) + ' y' : 'p̄r ' + p.u(e.pr, 'pressure', 0, 'psia')) : 'not in the forecast'; };
+        var when = function (e) { return e ? (r.mode === 'tank' ? p.fmt(e.t_d / 365.25, 1) + ' y' : 'p̄r ' + p.u(e.pr, 'pressureA', 0, 'psia')) : 'not in the forecast'; };
         kp.innerHTML = (stale ? _staleChip(p) : '') +
-            _chip('First step', r.rows[0] && r.rows[0].ok ? p.u(gas ? r.rows[0].qg : r.rows[0].q, rc[0], 0, rc[1]) : '—', 'p̄r ' + p.u(r.rows[0] && r.rows[0].pr, 'pressure', 0, 'psia'), r.rows[0] && r.rows[0].ok ? 'ok' : 'warn') +
+            _chip('First step', r.rows[0] && r.rows[0].ok ? p.u(gas ? r.rows[0].qg : r.rows[0].q, rc[0], 0, rc[1]) : '—', 'p̄r ' + p.u(r.rows[0] && r.rows[0].pr, 'pressureA', 0, 'psia'), r.rows[0] && r.rows[0].ok ? 'ok' : 'warn') +
             (gas ? _chip('Liquid loading', when(E.loading), E.loading && _fin(E.loading.md) ? p.mdTvdTxt(E.loading.md, E.loading.tvd) : '', E.loading ? 'warn' : 'ok') : '') +
             _chip('Lift needed', when(E.lift), E.lift ? 'does not flow — lift needed' : 'flows to the end', E.lift ? 'warn' : 'ok') +
             (r.totals ? _chip(gas ? 'Cumulative gas (provisional)' : 'Cumulative oil (provisional)', gas ? p.fmt(r.totals.produced / 1e6, 2) + ' Bscf' : p.fmt(r.totals.produced / 1e6, 3) + ' MMSTB', 'recovery ' + p.fmt(100 * (r.tank.recovery || 0), 1) + ' % · ' + p.fmt((last.t_d || 0) / 365.25, 1) + ' y', 'warn') : '') +
@@ -415,7 +415,7 @@
     function _fcTable(p) {
         var r = S.fc; if (!r || !r.ok) return '';
         var M = p.ST.M, gas = _gas(M), rc = _rc(p), rows = r.rows, pick = rows.length <= 12 ? rows : rows.filter(function (x, i) { return i % Math.ceil(rows.length / 12) === 0 || i === rows.length - 1; });
-        return '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>' + (r.mode === 'tank' ? 'Time (y)' : 'Step') + '</th><th>p̄r (' + p.lab('pressure', 'psia') + ')</th><th>Rate (' + p.lab(rc[0], rc[1]) + ')</th><th>pwf (' + p.lab('pressure', 'psia') + ')</th><th>THP (' + p.lab('pressureG', 'psig') + ')</th>' +
+        return '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>' + (r.mode === 'tank' ? 'Time (y)' : 'Step') + '</th><th>p̄r (' + p.lab('pressureA', 'psia') + ')</th><th>Rate (' + p.lab(rc[0], rc[1]) + ')</th><th>pwf (' + p.lab('pressureA', 'psia') + ')</th><th>THP (' + p.lab('pressureG', 'psig') + ')</th>' +
             (gas ? '<th>Loading margin</th>' : '<th>GOR (' + p.lab('gor', 'scf/STB') + ')</th>') + (r.mode === 'tank' ? '<th>' + (gas ? 'G_p (Bscf)' : 'N_p (MMSTB)') + '</th>' : '') + '<th>Phase</th></tr></thead><tbody>' +
             pick.map(function (x) {
                 return '<tr><td>' + (r.mode === 'tank' ? p.fmt(x.t_d / 365.25, 2) : String(x.i + 1)) + '</td><td class="num">' + p.fmt(p.dv(x.pr, 'pressure'), 0) + '</td><td class="num">' + (x.ok ? p.fmt(p.dv(gas ? x.qg : x.q, rc[0]), 0) : '—') + '</td><td class="num">' + (x.ok ? p.fmt(p.dv(x.pwf, 'pressure'), 0) : '—') +
@@ -547,7 +547,7 @@
         box.innerHTML = list.length ? '<div class="wpb-cases">' + list.map(function (c) {
             var s = c.summary || {}, on = !!CASE_SEL[c.id], q = _qmain(M, s);
             return '<div class="wpb-case k-' + _esc(c.kind) + (on ? ' on' : '') + '"><div class="n"><span title="' + _esc(c.name) + '">' + _esc(c.name) + '</span><span class="wp-chip">' + _esc(KIND_LAB[c.kind] || c.kind) + '</span></div>' +
-                '<div class="q">' + (s.ok ? _esc(p.u(q, rc[0], 0, rc[1])) : '—') + '</div><div class="m">' + _esc(c.date || '') + (s.ok ? ' · pwf ' + _esc(p.u(s.pwf, 'pressure', 0, 'psia')) : '') + '</div>' +
+                '<div class="q">' + (s.ok ? _esc(p.u(q, rc[0], 0, rc[1])) : '—') + '</div><div class="m">' + _esc(c.date || '') + (s.ok ? ' · pwf ' + _esc(p.u(s.pwf, 'pressureA', 0, 'psia')) : '') + '</div>' +
                 '<div class="a"><button type="button" class="btn ' + (on ? 'btn-primary' : 'btn-secondary') + '" data-act="b27csel" data-id="' + _esc(c.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '✓ in comparison' : 'Compare') + '</button><button type="button" class="btn btn-secondary" data-act="b27load" data-id="' + _esc(c.id) + '">Load</button><button type="button" class="btn btn-secondary" data-act="b27del" data-id="' + _esc(c.id) + '" aria-label="Delete case ' + _esc(c.name) + '">Delete</button></div></div>';
         }).join('') + '</div>' : '<div class="wp-v info">No case yet: name the current inputs and save them (base, matched to a test, proposed…).</div>';
         var series = [], markers = [];
@@ -560,13 +560,13 @@
                 if (r.op) markers.push({ x: p.dv(r.op.q, rc[0]), y: p.dv(r.op.p, 'pressure'), kind: r.R.stable ? 'filled' : 'hollow', color: col, r: 6, label: r.name });
             });
             if (kp) kp.innerHTML = (stale ? _staleChip(p) : '') + cmp.rows.map(function (r, i) { var q = _qmain(M, r.R); return _chip(r.name, r.R.ok ? p.u(q, rc[0], 0, rc[1]) : 'no flow', i === 0 ? 'reference' : (_fin(r.dqPct) ? (r.dqPct >= 0 ? '+' : '') + p.fmt(r.dqPct, 1) + ' % vs ' + cmp.rows[0].name : ''), r.R.ok ? (i === 0 || !_fin(r.dqPct) ? '' : r.dqPct >= 0 ? 'ok' : 'warn') : 'warn'); }).join('');
-            if (bd) bd.innerHTML = '<div class="wp-tw' + (stale ? ' wpb-stale' : '') + '"><table class="dtable wp-dense"><thead><tr><th>Case</th><th>Rate (' + _esc(p.lab(rc[0], rc[1])) + ')</th><th>Δ vs first</th><th>pwf (' + _esc(p.lab('pressure', 'psia')) + ')</th><th>THP (' + _esc(p.lab('pressureG', 'psig')) + ')</th><th>Stable</th><th>Inputs that differ from the first</th></tr></thead><tbody>' +
+            if (bd) bd.innerHTML = '<div class="wp-tw' + (stale ? ' wpb-stale' : '') + '"><table class="dtable wp-dense"><thead><tr><th>Case</th><th>Rate (' + _esc(p.lab(rc[0], rc[1])) + ')</th><th>Δ vs first</th><th>pwf (' + _esc(p.lab('pressureA', 'psia')) + ')</th><th>THP (' + _esc(p.lab('pressureG', 'psig')) + ')</th><th>Stable</th><th>Inputs that differ from the first</th></tr></thead><tbody>' +
                 cmp.rows.map(function (r, i) {
                     var d = r.diff || { scalars: [], tables: [] }, names = d.scalars.map(function (x) { return _ctlLabel(x.id); }).concat(d.tables.map(function (x) { return x.key + ' table'; }));
                     return '<tr><td>' + _esc(r.name) + '</td><td class="num">' + (r.R.ok ? p.fmt(p.dv(_qmain(M, r.R), rc[0]), 0) : '—') + '</td><td class="num">' + (i && _fin(r.dqPct) ? (r.dqPct >= 0 ? '+' : '') + p.fmt(r.dqPct, 1) + ' %' : '—') + '</td><td class="num">' + (r.R.ok ? p.fmt(p.dv(r.R.pwf, 'pressure'), 0) : '—') + '</td><td class="num">' + (r.R.ok ? p.fmt(p.dv(r.R.thp, 'pressureG'), 0) : '—') + '</td><td>' + (r.R.ok ? (r.R.stable ? 'yes' : 'no') : _esc(String(r.R.error || '').slice(0, 40))) + '</td><td style="white-space:normal">' + _esc(i ? (names.slice(0, 8).join(', ') + (names.length > 8 ? ' …' : '') || 'none') : '—') + '</td></tr>';
                 }).join('') + '</tbody></table></div>';
         } else if (bd) bd.innerHTML = '<div class="wp-hint">Choose two or more cases and compare them: the IPR and outflow of each on one plot, the rate change against the first and the inputs that differ.</div>';
-        V.chart(cv, { key: 'cases:' + rc[0], aspect: p.phone() ? 0.9 : 0.55, minH: 240, maxH: 420, w: 720, readout: 'x', x: { label: 'Rate (' + p.lab(rc[0], rc[1]) + ')', min: 0, short: 'q' }, y: { label: 'Bottom-hole pressure (' + p.lab('pressure', 'psia') + ')', min: 0, short: 'p' },
+        V.chart(cv, { key: 'cases:' + rc[0], aspect: p.phone() ? 0.9 : 0.55, minH: 240, maxH: 420, w: 720, readout: 'x', x: { label: 'Rate (' + p.lab(rc[0], rc[1]) + ')', min: 0, short: 'q' }, y: { label: 'Bottom-hole pressure (' + p.lab('pressureA', 'psia') + ')', min: 0, short: 'p' },
             series: series, markers: markers, legendNote: stale ? 'Previous inputs — re-run' : null, empty: 'Compare the ticked cases to overlay their inflow and outflow curves.' });
     }
     function _ctlLabel(id) {
@@ -635,7 +635,7 @@
         var j = S.scr, stale = _stale(p, S.scrKey);
         if (j && j.ok) {
             var vals = [['Natural flow', j.natural.ok ? j.natural.q : null, j.natural.ok ? '' : (j.natural.error || '')], ['Gas lift (optimum)', j.gaslift && j.gaslift.ok ? j.gaslift.qL : null, j.gaslift ? (j.gaslift.ok ? 'at ' + p.u(j.gaslift.qinj, 'gasRateSmall', 0, 'Mscf/d') + (j.gaslift.assumedPinj ? ' (screening ' + p.u(j.gaslift.pinj_psig, 'pressureG', 0, 'psig') + ')' : '') : j.gaslift.error) : ''],
-                ['ESP', j.esp && j.esp.ok ? j.esp.q : null, j.esp ? (j.esp.ok ? '' : j.esp.error) : ''], ['Pump potential', j.potential ? j.potential.q : null, j.potential ? 'inflow at pwf ' + p.u(j.potential.pwf, 'pressure', 0, 'psia') : '']];
+                ['ESP', j.esp && j.esp.ok ? j.esp.q : null, j.esp ? (j.esp.ok ? '' : j.esp.error) : ''], ['Pump potential', j.potential ? j.potential.q : null, j.potential ? 'inflow at pwf ' + p.u(j.potential.pwf, 'pressureA', 0, 'psia') : '']];
             var top = Math.max.apply(null, vals.map(function (v) { return _fin(v[1]) ? v[1] : 0; }).concat([1]));
             h += '<div class="wpb-rates' + (stale ? ' wpb-stale' : '') + '" role="list" aria-label="Rate under each lift method">' + vals.map(function (v, i) {
                 return '<div class="wpb-rate" role="listitem"><span>' + _esc(v[0]) + '</span><span class="t"><i style="width:' + (_fin(v[1]) ? Math.max(1, 100 * v[1] / top).toFixed(1) : 0) + '%;background:' + ['var(--accent)', 'var(--blue)', 'var(--purple)', 'var(--text3)'][i] + '"></i></span><b>' + (_fin(v[1]) ? _esc(p.u(v[1], rc[0], 0, rc[1])) : '—') + '</b>' + (v[2] ? '<span class="wp-hint" style="grid-column:1/-1;margin:-4px 0 0">' + _esc(String(v[2]).slice(0, 160)) + '</span>' : '') + '</div>';
@@ -686,7 +686,7 @@
                 bst.map(function (c) { return '<tr>' + m.keys.map(function (k, d) { return '<td>' + _esc(labm(d, c.idx[d])) + '</td>'; }).join('') + '<td class="num">' + q(c.R.q) + '</td></tr>'; }).join('') + '</tbody></table></div>');
         }
         var c = S.cmp;
-        if (tab !== 'cases' && c && c.ok) box('Cases compared' + (_stale(p, S.cmpKey) ? ' (previous inputs)' : ''), '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>Case</th><th class="num">Rate (' + ql + ')</th><th class="num">Δ vs first</th><th class="num">pwf (' + _esc(p.lab('pressure', 'psia')) + ')</th></tr></thead><tbody>' +
+        if (tab !== 'cases' && c && c.ok) box('Cases compared' + (_stale(p, S.cmpKey) ? ' (previous inputs)' : ''), '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>Case</th><th class="num">Rate (' + ql + ')</th><th class="num">Δ vs first</th><th class="num">pwf (' + _esc(p.lab('pressureA', 'psia')) + ')</th></tr></thead><tbody>' +
             c.rows.map(function (r, i) { return '<tr><td>' + _esc(r.name) + '</td><td class="num">' + (r.R.ok ? q(_qmain(M, r.R)) : '—') + '</td><td class="num">' + (i && _fin(r.dqPct) ? (r.dqPct >= 0 ? '+' : '') + p.fmt(r.dqPct, 1) + ' %' : '—') + '</td><td class="num">' + (r.R.ok ? p.fmt(p.dv(r.R.pwf, 'pressure'), 0) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>');
         h.innerHTML = out.join('');
     }
@@ -776,7 +776,7 @@
         }
         var f = S.fc;
         if (f && f.ok) {
-            var gas = _gas(M), E = f.events, when = function (x) { return f.mode === 'tank' ? 'year ' + p.fmt(x.t_d / 365.25, 1) + ' (p̄r ' + p.u(x.pr, 'pressure', 0, 'psia') + ')' : 'p̄r ' + p.u(x.pr, 'pressure', 0, 'psia'); };
+            var gas = _gas(M), E = f.events, when = function (x) { return f.mode === 'tank' ? 'year ' + p.fmt(x.t_d / 365.25, 1) + ' (p̄r ' + p.u(x.pr, 'pressureA', 0, 'psia') + ')' : 'p̄r ' + p.u(x.pr, 'pressureA', 0, 'psia'); };
             rows.push(['Depletion forecast' + st(S.fcKey), (f.mode === 'tank' ? (f.kind === 'gas' ? 'gas tank G ' + p.fmt(f.tank.G_Bscf, 2) + ' Bscf' : 'oil tank N ' + p.fmt(f.tank.N_MMstb, 2) + ' MMSTB') + ', ' + p.fmt((f.totals.days || 0) / 365.25, 1) + ' y: ' + (gas ? p.fmt(f.totals.produced / 1e6, 2) + ' Bscf' : p.fmt(f.totals.produced / 1e6, 3) + ' MMSTB') + ' (' + p.fmt(100 * (f.tank.recovery || 0), 1) + ' %); ' : f.rows.length + ' p̄r steps; ') +
                 (E.loading ? 'loading from ' + when(E.loading) + (_fin(E.loading.md) ? ' at ' + p.mdTvdTxt(E.loading.md, E.loading.tvd) : '') + '; ' : '') + (E.lift ? 'lift needed at ' + when(E.lift) : 'flows to the end') + (f.provisional ? ' — provisional' : '')]);
         }

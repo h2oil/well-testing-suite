@@ -142,11 +142,11 @@
         var pr = _nv(inp.pr), pb = _nv(inp.pb);
         var prOk = isFinite(pr) && pr >= 50 && pr <= 30000;
         if (!isFinite(pr) || pr <= 0) err('Average reservoir pressure is required and must be above 0.', P + 'pr');
-        else if (!prOk) err('Average reservoir pressure must be between ' + _u(50, 'pressure', 1, 'psia') + ' and ' + _u(30000, 'pressure', 0, 'psia') + '.', P + 'pr');
+        else if (!prOk) err('Average reservoir pressure must be between ' + _u(50, 'pressureA', 1, 'psia') + ' and ' + _u(30000, 'pressureA', 0, 'psia') + '.', P + 'pr');
 
         if (!isFinite(pb)) err('AOF back-pressure is required.', P + 'pb');
         else if (pb < 0 || (prOk && pb >= pr)) err('AOF back-pressure must be 0 or more and below the average reservoir pressure.', P + 'pb');
-        else if (pb > 100) err('AOF back-pressure must not exceed ' + _u(100, 'pressure', 1, 'psia') + ' — AOF is quoted at an atmospheric sandface back-pressure.', P + 'pb');
+        else if (pb > 100) err('AOF back-pressure must not exceed ' + _u(100, 'pressureA', 1, 'psia') + ' — AOF is quoted at an atmospheric sandface back-pressure.', P + 'pb');
 
         var nAss = _nv(inp.nAssumed);
         if (type === 'single' && !(nAss >= 0.5 && nAss <= 1.0)) err('Assumed exponent n must be between 0.5 and 1.0.', P + 'nass');
@@ -376,8 +376,8 @@
     var TITLE = 'Gas Deliverability & AOF';
     var SUB = 'Back-pressure (C and n) and laminar-inertial-turbulent analysis of gas well tests — AOF, IPR table and plot';
 
-    var UNITS = { gd_pr: 'pressure', gd_pb: 'pressure', gd_pwfd: 'pressure', gd_qt: 'gasRateSmall' };
-    (function () { for (var i = 1; i <= NROWS; i++) { UNITS[P + 'q' + i] = 'gasRateSmall'; UNITS[P + 'pwf' + i] = 'pressure'; UNITS[P + 'pws' + i] = 'pressure'; } })();
+    var UNITS = { gd_pr: 'pressureA', gd_pb: 'pressureA', gd_pwfd: 'pressureA', gd_qt: 'gasRateSmall' };
+    (function () { for (var i = 1; i <= NROWS; i++) { UNITS[P + 'q' + i] = 'gasRateSmall'; UNITS[P + 'pwf' + i] = 'pressureA'; UNITS[P + 'pws' + i] = 'pressureA'; } })();
 
     var DEF_ROWS = [[2624.6, 1700], [4154.7, 1500], [5425.1, 1300]];
 
@@ -392,9 +392,9 @@
               values: { stab: /^\s*(stab|stabili[sz]ed|extended|s)\s*$/i, trans: /^\s*(trans|transient|t|iso|isochronal)\s*$/i } },
             { key: 'q', label: 'Rate q', kind: 'gasRate', cat: 'gasRateSmall', required: true, positive: true,
               names: ['q', 'qg', 'rate', 'rate q', 'gas rate', 'flow rate', 'q gas', 'gas flow rate'] },
-            { key: 'pwf', label: 'pwf', kind: 'pressure', cat: 'pressure', required: true, positive: true,
+            { key: 'pwf', label: 'pwf', kind: 'pressure', cat: 'pressureA', required: true, positive: true,
               names: ['pwf', 'p wf', 'pwf abs', 'flowing pressure', 'bottomhole flowing pressure', 'bhfp', 'fbhp'] },
-            { key: 'pws', label: 'pws', kind: 'pressure', cat: 'pressure', positive: true,
+            { key: 'pws', label: 'pws', kind: 'pressure', cat: 'pressureA', positive: true,
               names: ['pws', 'p ws', 'pws abs', 'pws before flow', 'pws before flow abs', 'shut in pressure', 'shutin pressure', 'sibhp'] }
         ],
         hint: 'One row per test point (up to ' + NROWS + '). Header names: type (stab / trans), q, pwf, pws — in any order, with units in brackets, ' +
@@ -444,8 +444,8 @@
         h += '<div style="overflow-x:auto"><table class="dtable" id="gd_pts"><thead><tr>' +
             '<th>#</th><th>Point type</th>' +
             '<th data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
-            '<th data-wts-unit-label="pressure">pwf, abs (psia)</th>' +
-            '<th data-wts-unit-label="pressure">pws before flow, abs (psia)</th>' +
+            '<th data-wts-unit-label="pressureA">pwf, abs (psia)</th>' +
+            '<th data-wts-unit-label="pressureA">pws before flow, abs (psia)</th>' +
             '</tr></thead><tbody>';
         for (var i = 1; i <= NROWS; i++) {
             var d = DEF_ROWS[i - 1] || ['', ''];
@@ -511,8 +511,10 @@
     //   q[m³/d] = C_SI·(p̄r² − pwf²)[kPa²]ⁿ,  C_SI = C·Kq/Kp^(2n)
     //   Δp²[kPa²] = a_SI·q[m³/d] + b_SI·q²,   a_SI = a·Kp²/Kq,  b_SI = b·Kp²/Kq²
     //   Kq = 28.3168466 m³ per Mscf, Kp = 6.894757293 kPa per psi (exact definitions).
-    var KQ = 28.3168466, KP = 6.894757293168;
+    var KQ0 = 28.3168466, KP = 6.894757293168;
     function coeffSI(n, C, a, b) {
+        // 4.7 (units-07): Kq follows the metric gas basis (Sm³ at 15 °C: 28.3168466 / 1.0019245)
+        var B = G.WTS_units && G.WTS_units.gasBasis, KQ = (B && B.k) ? KQ0 / B.k() : KQ0;
         return {
             C: (C != null && isFinite(C) && isFinite(n)) ? C * KQ / Math.pow(KP, 2 * n) : null,
             a: (a != null && isFinite(a)) ? a * KP * KP / KQ : null,
@@ -528,18 +530,18 @@
 
     function _resultsHtml(r) {
         var cn = r.cn, lit = r.lit, h = '';
-        var pwfdTxt = r.pwfDesign != null ? _u(r.pwfDesign, 'pressure', 1, 'psia') : '';
+        var pwfdTxt = r.pwfDesign != null ? _u(r.pwfDesign, 'pressureA', 1, 'psia') : '';
         var qtTxt = r.qTarget != null ? _u(r.qTarget, 'gasRateSmall', 1, 'MSCFD') : '';
         // 1 — back-pressure
         h += '<div class="rbox"><div class="rbox-title">Back-pressure Equation — q = C (p̄r² − pwf²)ⁿ</div>';
         h += _row('Points used', _fmt(r.type === 'single' ? 1 : r.points.length, 0) + ' (' + TYPE_SHORT[r.type] + ')');
         h += _row('Exponent n', cn.n.toFixed(4));
         h += _row('Coefficient C', cn.C.toExponential(4) + ' MSCFD/psia²ⁿ');
-        if (_metric()) h += _row('Coefficient C (metric: q in m³/d, p in kPa)', coeffSI(cn.n, cn.C).C.toExponential(4) + ' (m³/d)/kPa²ⁿ');
+        if (_metric()) h += _row('Coefficient C (metric: q in Sm³/d, p in kPa)', coeffSI(cn.n, cn.C).C.toExponential(4) + ' (Sm³/d)/kPa²ⁿ');
         if (cn.r2 != null) h += _row('Fit R² (log–log)', cn.r2.toFixed(4));
         h += _row('AOF', _aofText(cn.aof));
         if (r.pwfDesign != null) h += _row('Rate at pwf = ' + pwfdTxt, _u(cn.qAtPwf, 'gasRateSmall', 1, 'MSCFD'));
-        if (r.qTarget != null) h += _row('pwf at q = ' + qtTxt, cn.qAboveAof ? 'above AOF' : _u(cn.pwfAtQ, 'pressure', 1, 'psia'));
+        if (r.qTarget != null) h += _row('pwf at q = ' + qtTxt, cn.qAboveAof ? 'above AOF' : _u(cn.pwfAtQ, 'pressureA', 1, 'psia'));
         h += '</div>';
         // 2 — LIT
         h += '<div class="rbox"><div class="rbox-title">LIT Equation — p̄r² − pwf² = a·q + b·q²</div>';
@@ -550,12 +552,12 @@
             h += _row('b', lit.b != null ? lit.b.toExponential(4) + ' psia²/(MSCFD)²' : '—');
             if (_metric() && lit.a != null && lit.b != null) {
                 var si = coeffSI(null, null, lit.a, lit.b);
-                h += _row('a (metric: kPa², m³/d)', _fmt(si.a, 4) + ' kPa²/(m³/d)');
-                h += _row('b (metric: kPa², m³/d)', si.b.toExponential(4) + ' kPa²/(m³/d)²');
+                h += _row('a (metric: kPa², Sm³/d)', _fmt(si.a, 4) + ' kPa²/(Sm³/d)');
+                h += _row('b (metric: kPa², Sm³/d)', si.b.toExponential(4) + ' kPa²/(Sm³/d)²');
             }
             h += _row('AOF', lit.ok ? _aofText(lit.aof) : '—');
             if (r.pwfDesign != null) h += _row('Rate at pwf = ' + pwfdTxt, lit.ok ? _u(lit.qAtPwf, 'gasRateSmall', 1, 'MSCFD') : '—');
-            if (r.qTarget != null) h += _row('pwf at q = ' + qtTxt, !lit.ok ? '—' : (lit.qAboveAof ? 'above AOF' : _u(lit.pwfAtQ, 'pressure', 1, 'psia')));
+            if (r.qTarget != null) h += _row('pwf at q = ' + qtTxt, !lit.ok ? '—' : (lit.qAboveAof ? 'above AOF' : _u(lit.pwfAtQ, 'pressureA', 1, 'psia')));
             h += _row('Non-Darcy share of drawdown at AOF', lit.ok ? _fmt(lit.nonDarcyPct, 1) + ' %' : '—');
         }
         h += '</div>';
@@ -565,7 +567,7 @@
         });
         // 4 — deliverability table (values written already converted)
         h += '<div class="rbox"><div class="rbox-title">Deliverability Table</div><div style="overflow-x:auto"><table class="dtable"><thead><tr>' +
-            '<th data-wts-unit-label="pressure">pwf (' + _lab('pressure', 'psia') + ')</th>' +
+            '<th data-wts-unit-label="pressureA">pwf (' + _lab('pressureA', 'psia') + ')</th>' +
             '<th data-wts-unit-label="gasRateSmall">q (C and n) (' + _lab('gasRateSmall', 'MSCFD') + ')</th>' +
             '<th data-wts-unit-label="gasRateSmall">q (LIT) (' + _lab('gasRateSmall', 'MSCFD') + ')</th>' +
             '</tr></thead><tbody>';
@@ -577,7 +579,7 @@
         // 5 — chart
         h += '<div class="chart-wrap"><canvas id="gd_chart" width="600" height="340"></canvas></div>';
         // 6 — notes
-        h += '<div><b>Notes</b> AOF is the rate at a sandface back-pressure of ' + _u(r.pb, 'pressure', 2, 'psia') +
+        h += '<div><b>Notes</b> AOF is the rate at a sandface back-pressure of ' + _u(r.pb, 'pressureA', 2, 'psia') +
             '. Pressures are squared (p² method), which is adequate below about 2,000 psia or where μZ is nearly constant; use pseudo-pressure analysis in PRiSM for high-pressure gas. ' +
             _basisNote() + '</div>';
         return h;
@@ -607,7 +609,7 @@
         try {
             drawLineChart(cv, ds, {
                 xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')',
-                yLabel: 'pwf (' + _lab('pressure', 'psia') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0
+                yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0
             });
         } catch (e) { /* chart is cosmetic */ }
     }

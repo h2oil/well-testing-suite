@@ -423,7 +423,8 @@ module.exports = [
       go(app, 'vessel', true);
       setAll(app, { vs_p: 1440 * 6.894757, vs_r: 24 * 25.4, vs_s: 17500 * 6.894757, vs_e: 1, vs_ca: 3.175 });
       press(app, 'calcVesselShell');
-      assert.near(rowNum(app, 'vs_res', 'with CA'), 1440 * 24.125 / 16636 + 0.125, 0.0002);
+      // 4.7 (units-09): in Metric the row reads mm first (56.22 mm (2.2132 in)); mm at 2 dp = ±0.0002 in
+      assert.near(rowNum(app, 'vs_res', 'with CA') / 25.4, 1440 * 24.125 / 16636 + 0.125, 0.0004);
       clean(assert, app, 'vs_res');
     },
   },

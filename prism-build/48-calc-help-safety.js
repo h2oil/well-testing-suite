@@ -80,7 +80,7 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '129b8329', '', {
+hydrate: Gd('hydrate', '5160b050', '', {
 keywords: ['methanol', 'glycol'],
 notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
@@ -197,7 +197,7 @@ refs: [{ std: 'DNV-RP-O501; Salama (2000)', note: 'sand erosion' }, { std: 'ASME
 related: ['flowline', 'pipesz', 'wts'],
 shots: [Sh('view', 'both', 'Operating Conditions and segments', '', ['#wts_pl_import~1', '#wts_pl_sand~2']), Sh('res', 'desktop', 'Summary figures', RES, ['#wts_pl_status~3'], T('#wts_pl_res > div:nth-child(2)'))]
 }),
-h2sroe: Gd('h2sroe', '2f22325a', 'hs_', {
+h2sroe: Gd('h2sroe', 'a71dc14d', 'hs_', {
 keywords: ['sour', 'triazine'],
 notDocumented: ['^hs_calc~step 5', 'useaof~step 3'],
 purpose: 'Radius of exposure for 100 and 500 ppm H2S, SO2 from flaring sour gas, and triazine-type scavenger dosing.',
@@ -220,7 +220,7 @@ refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposu
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
 }),
-wellkill: Gd('wellkill', '757dd3a7', 'wk_', {
+wellkill: Gd('wellkill', 'c1a40bbc', 'wk_', {
 keywords: ['bullhead', 'brine'],
 notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up'],
 purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
@@ -254,7 +254,7 @@ refs: [{ std: 'API RP 59', note: 'well control' }, { std: 'API RP 13J', note: 'b
 related: ['complfluids', 'casing'],
 shots: [Sh('view', 'both', 'Well Kill input cards', '', ['#wk_pres~1']), Sh('res', 'desktop', 'Kill Fluid box', RES, [], { target: '#wk_res .rbox' })]
 }),
-complfluids: Gd('complfluids', '3fc40cf1', 'cmf_', {
+complfluids: Gd('complfluids', '6eb6d8c3', 'cmf_', {
 keywords: ['cement', 'slurry'],
 notDocumented: ['calc~step 3', 'bcalc~step 5'],
 purpose: 'Neat cement slurry water, yield, sacks and volumes, and the density of a blend of two clear brines.',

@@ -632,16 +632,16 @@
     var TITLE = 'Gas PVT';
     var SUB = 'Z-factor (DAK and Hall–Yarborough), Bg, density, viscosity, cg and speed of sound, with sour-gas correction';
     var UNITS = {
-        gp_sg: 'sg', gp_p: 'pressure', gp_t: 'temperature',
+        gp_sg: 'sg', gp_p: 'pressureA', gp_t: 'temperature',
         gp_co2: 'percent', gp_h2s: 'percent', gp_n2: 'percent',
-        gp_psep: 'pressure', gp_tsep: 'temperature'
+        gp_psep: 'pressureA', gp_tsep: 'temperature'
     };
     var IDS = { sum: 'gp_co2', sg: 'gp_sg', p: 'gp_p', t: 'gp_t', co2: 'gp_co2', h2s: 'gp_h2s', n2: 'gp_n2', psep: 'gp_psep', tsep: 'gp_tsep' };
     // Validation messages in the display system (limits are imperial).
     var MSG = {
-        p: function () { return 'Pressure must be above 0 and no more than ' + _u(30000, 'pressure', 0, 'psia') + '.'; },
+        p: function () { return 'Pressure must be above 0 and no more than ' + _u(30000, 'pressureA', 0, 'psia') + '.'; },
         t: function () { return 'Temperature must be between ' + _u(-40, 'temperature', 0, '°F') + ' and ' + _u(700, 'temperature', 0, '°F') + '.'; },
-        psep: function () { return 'Separator pressure must be above 0 and no more than ' + _u(30000, 'pressure', 0, 'psia') + ' (or leave both separator fields blank).'; },
+        psep: function () { return 'Separator pressure must be above 0 and no more than ' + _u(30000, 'pressureA', 0, 'psia') + ' (or leave both separator fields blank).'; },
         tsep: function () { return 'Separator temperature must be between ' + _u(-40, 'temperature', 0, '°F') + ' and ' + _u(700, 'temperature', 0, '°F') + ' (or leave both separator fields blank).'; },
         tpc: function (r) { return 'Temperature is below the pseudo-critical temperature (' + _u(r.tpcF, 'temperature', 1, '°F') + '); the gas correlations do not apply (Tpr must be at least 1.0).'; },
         tsepTpc: function (r) { return 'Separator temperature is below the pseudo-critical temperature (' + _u(r.tpcF, 'temperature', 1, '°F') + '); the gas correlations do not apply (Tpr must be at least 1.0).'; }
@@ -662,10 +662,10 @@
             _row('Apparent molecular weight', _fmt(r.M, 2) + (_metric() ? ' kg/kmol' : ' lb/lb-mol')) +   // same number in both
             _row('Hydrocarbon gas gravity', _fmt(r.sgHc, 4)) +
             _row('Tpc, hydrocarbon (Sutton)', _u(r.TpcHc, 'tempAbsolute', 1, '°R')) +
-            _row('Ppc, hydrocarbon (Sutton)', _u(r.PpcHc, 'pressure', 1, 'psia')) +
+            _row('Ppc, hydrocarbon (Sutton)', _u(r.PpcHc, 'pressureA', 1, 'psia')) +
             _row('Wichert–Aziz ε', _u(r.eps, 'tempAbsolute', 2, '°R')) +
             _row('Tpc, corrected', _u(r.Tpc, 'tempAbsolute', 1, '°R')) +
-            _row('Ppc, corrected', _u(r.Ppc, 'pressure', 1, 'psia')) +
+            _row('Ppc, corrected', _u(r.Ppc, 'pressureA', 1, 'psia')) +
             _row('Tpr', _fmt(r.Tpr, 4)) +
             _row('Ppr', _fmt(r.Ppr, 4)) +
             '</div>';
@@ -697,7 +697,7 @@
         if (r.sep) {
             var s = r.sep;
             h += '<div class="rbox"><div class="rbox-title">At Separator Conditions</div>' +
-                _row('Separator pressure', _u(s.p, 'pressure', 1, 'psia')) +
+                _row('Separator pressure', _u(s.p, 'pressureA', 1, 'psia')) +
                 _row('Separator temperature', _u(s.t, 'temperature', 1, '°F')) +
                 _row('Z, Dranchuk–Abou-Kassem', _fmt(s.zDAK, 4)) +
                 _row('Z, Hall–Yarborough', _fmt(s.zHY, 4)) +
@@ -715,7 +715,7 @@
         h += '<div class="rbox"><div class="rbox-title">Checks</div>' + v + '</div>';
         // 6 — Z vs pressure
         h += '<div class="rbox"><div class="rbox-title">Z vs Pressure at ' + _u(r.t, 'temperature', 1, '°F') + '</div>' +
-            '<div style="overflow-x:auto"><table class="dtable"><thead><tr><th>Pressure (' + _lab('pressure', 'psia') + ')</th><th>Ppr</th>' +
+            '<div style="overflow-x:auto"><table class="dtable"><thead><tr><th>Pressure (' + _lab('pressureA', 'psia') + ')</th><th>Ppr</th>' +
             '<th>Z (DAK)</th><th>Z (HY)</th><th>Bg (' + (met ? 'rm³/sm³' : 'ft³/scf') + ')</th></tr></thead><tbody>';
         for (var j = 0; j < r.table.length; j++) {
             var t = r.table[j];
@@ -754,7 +754,7 @@
             { label: 'Given pressure', color: '#3fb950', data: [{ x: _dv(r.p, 'pressure'), y: r.zDAK }], points: true, width: 0.001 }
         ];
         try {
-            drawLineChart(cv, ds, { xLabel: 'Pressure (' + _lab('pressure', 'psia') + ')', yLabel: 'Z', xMin: 0, xDec: 0, yDec: 2 });
+            drawLineChart(cv, ds, { xLabel: 'Pressure (' + _lab('pressureA', 'psia') + ')', yLabel: 'Z', xMin: 0, xDec: 0, yDec: 2 });
         } catch (e) { /* chart is cosmetic */ }
     }
 

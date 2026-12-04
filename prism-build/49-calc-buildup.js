@@ -84,9 +84,9 @@
     var NUM = {
         bu_h: [50, 'length', 1, 2000, 'phys'], bu_rw: [0.3, 'length', 0.1, 2, 'phys'], bu_re: ['', 'length', 1, 1e6, 'opt'],
         bu_phi: [0.15, null, 0.01, 0.5, 'phys'], bu_mu: [1.0, 'viscosity', 0.01, 1000, 'phys'], bu_B: [1.2, null, 0.5, 5, 'phys'],
-        bu_ct: [12, 'compressibilityMicro', 0.1, 1000, 'phys'], bu_pb: ['', 'pressure', 14.7, 20000, 'opt'], bu_rs: ['', 'gor', 0, 50000, 'opt'],
+        bu_ct: [12, 'compressibilityMicro', 0.1, 1000, 'phys'], bu_pb: ['', 'pressureA', 14.7, 20000, 'opt'], bu_rs: ['', 'gor', 0, 50000, 'opt'],
         bu_sg: [0.65, null, 0.55, 3, 'phys'], bu_tres: [200, 'temperature', 32, 500, 'phys'], bu_co2: [0, null, 0, 100, 'phys'],
-        bu_h2s: [0, null, 0, 100, 'phys'], bu_n2: [0, null, 0, 100, 'phys'], bu_pdew: ['', 'pressure', 14.7, 20000, 'opt'],
+        bu_h2s: [0, null, 0, 100, 'phys'], bu_n2: [0, null, 0, 100, 'phys'], bu_pdew: ['', 'pressureA', 14.7, 20000, 'opt'],
         bu_api: ['', null, 10, 90, 'opt'], bu_mo: ['', null, 50, 300, 'opt'], bu_bw: [1.02, null, 0.9, 1.5, 'phys'], bu_muw: [0.5, 'viscosity', 0.05, 5, 'phys'],
         bu_alloc_acc: [5, null, 0.5, 50, 'phys'], bu_drift: [0.01, 'pressurePerDay', 0, 10, 'phys'], bu_patm: [14.696, 'pressureBase', 10, 16, 'phys'],
         bu_dep_g: ['', 'length', 0, 40000, 'phys'], bu_dep_d: ['', 'length', 0, 40000, 'phys'], bu_dep_grad: [0.35, 'pressureGradient', 0.01, 0.6, 'phys'],
@@ -541,8 +541,8 @@
             '</div>';
     }
     var TAGS = {
-        bu_h: 'length', bu_rw: 'length', bu_re: 'length', bu_mu: 'viscosity', bu_ct: 'compressibilityMicro', bu_pb: 'pressure', bu_rs: 'gor',
-        bu_tres: 'temperature', bu_pdew: 'pressure', bu_muw: 'viscosity', bu_drift: 'pressurePerDay', bu_patm: 'pressureBase',
+        bu_h: 'length', bu_rw: 'length', bu_re: 'length', bu_mu: 'viscosity', bu_ct: 'compressibilityMicro', bu_pb: 'pressureA', bu_rs: 'gor',
+        bu_tres: 'temperature', bu_pdew: 'pressureA', bu_muw: 'viscosity', bu_drift: 'pressurePerDay', bu_patm: 'pressureBase',
         bu_dep_g: 'length', bu_dep_d: 'length', bu_dep_grad: 'pressureGradient', bu_dep_gradf: 'pressureGradient', bu_cmp_hp: 'length',
         bu_cmp_htop: 'length', bu_cmp_lp: 'lengthSmall', bu_cmp_rp: 'lengthSmall', bu_hist_cumo: 'volume', bu_hist_cumg: 'gasVolume',
         bu_d_rise: 'pressure', bu_t_price: 'pricePerVolume'

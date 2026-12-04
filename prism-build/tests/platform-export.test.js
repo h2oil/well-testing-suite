@@ -79,7 +79,7 @@ module.exports = [
         j = JSON.parse(lastDownload(app).content);
         assert.strictEqual(j.unitSystem, 'metric');
         const a2 = j.results.filter((s) => /^Back-pressure/.test(s.title))[0].items.filter((i) => i.label === 'AOF')[0];
-        assert.ok(/^m³\/d/.test(a2.unit) && Math.abs(a2.number - 9033.5 * 28.3168) / (9033.5 * 28.3168) < 1e-3, 'metric AOF: ' + JSON.stringify(a2));
+        assert.ok(/^Sm³\/d/.test(a2.unit) && Math.abs(a2.number - 9033.5 * 28.3168) / (9033.5 * 28.3168) < 1e-3, 'metric AOF: ' + JSON.stringify(a2));
       } finally { app.win.WTS_units.setSystem('imperial'); }
       // header buttons exist
       assert.ok(app.find('#exportBtns [onclick="exportPageCSV()"]') && app.find('#exportBtns [onclick="exportPageJSON()"]'), 'CSV + JSON buttons');

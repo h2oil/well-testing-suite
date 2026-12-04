@@ -321,7 +321,7 @@ var welldyn = {
 };
 
 var gasdeliv = {
-  route: 'gasdeliv', reviewed: V, reviewedSrc: 'ad557373', units: 'dual',
+  route: 'gasdeliv', reviewed: V, reviewedSrc: '950f341c', units: 'dual',
   keywords: ['AOF', 'deliverability', 'back-pressure', 'isochronal'],
   purpose: 'AOF and deliverability of a gas well from test points, by C and n and by LIT.',
   what: ['Fits q = C (p̄r² − pwf²)ⁿ and p̄r² − pwf² = a·q + b·q² to the points, then tabulates both curves.'],
@@ -329,9 +329,9 @@ var gasdeliv = {
   steps: [hub('Gas Deliverability & AOF'), 'Pick the **Test type** ①; enter p̄r and the AOF back-pressure.',
   { t: 'Fill **Test Points** ② (or **Insert example**, or paste and **Import rows**).', shot: 'points' }, { t: 'Select **Calculate**; read the verdict and both equations ③.', shot: 'res' },
   'Read the **Deliverability Table**.'],
-  inputs: [D('Test type', 'type', 'Flow-after-flow'), D('Average reservoir pressure, absolute', 'pr', '{{1952|pressure}}'),
-  D('AOF back-pressure, absolute', 'pb', '{{14.65|pressure|2}}'), D('Assumed exponent n, single-point only', 'nass', '0.85'),
-  D('Flowing pressure for rate readout, absolute', 'pwfd', '{{1000|pressure}}'), D('Target rate for pressure readout', 'qt', '{{5000|gasRateSmall}}'),
+  inputs: [D('Test type', 'type', 'Flow-after-flow'), D('Average reservoir pressure, absolute', 'pr', '{{1952|pressureA}}'),
+  D('AOF back-pressure, absolute', 'pb', '{{14.65|pressureA|2}}'), D('Assumed exponent n, single-point only', 'nass', '0.85'),
+  D('Flowing pressure for rate readout, absolute', 'pwfd', '{{1000|pressureA}}'), D('Target rate for pressure readout', 'qt', '{{5000|gasRateSmall}}'),
   inp('Point type, q, pwf, pws', null, null, 'One row per point; pws for modified isochronal transients. Absolute.')],
   notDocumented: [{ pattern: '^gd_(k|q|pwf|pws)[1-6]$', why: 'Test Points cells (input "Point type, q, pwf, pws")' }, { id: 'gd_go', why: NC }],
   outputs: [o('Exponent n, Coefficient C', 'n from 0.5 (turbulent) to 1.0 (laminar).'), o('a, b, Non-Darcy share', 'LIT terms.'), o('AOF', 'From each method.')],
@@ -354,17 +354,17 @@ var gasdeliv = {
 };
 
 var oilipr = {
-  route: 'oilipr', reviewed: V, reviewedSrc: '888c3ce4', units: 'dual',
+  route: 'oilipr', reviewed: V, reviewedSrc: '5b98076a', units: 'dual',
   keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index'],
   purpose: 'Inflow performance of an oil well from test points: PI, Vogel or composite, or Fetkovich, with a future IPR.',
   what: ['Vogel / composite: Vogel when the bubble point is at or above p̄r, else a PI line above it and Vogel below.'],
   when: ['After a flowing test: qmax, rate at a pwf.', 'Before an artificial-lift design ([[gaslift]]).'],
   steps: [hub('Oil Well IPR'), 'Pick the **IPR method** ①; enter p̄r and the bubble point.',
   { t: 'Enter the test points in **Test Points** ②; Fetkovich uses every row.', shot: 'points' }, { t: 'Select **Calculate**; read the result and the **IPR Table** ③.', shot: 'res' }],
-  inputs: [I('IPR method', 'method', 'Vogel / composite (automatic)'), I('Average reservoir pressure, absolute', 'pr', '{{2400|pressure}}'),
-  I('Bubble-point pressure, absolute', 'pb', '{{2400|pressure}}'), I('Flow efficiency FE, Standing', 'fe', '1.0', '0.3 to 2.0.'),
-  I('Flowing pressure for rate readout, absolute', 'pwfd', '{{1200|pressure}}'), I('Target rate for pressure readout', 'qt', '{{150|liquidRate}}'),
-  I('Future average reservoir pressure, absolute', 'prf', null, 'Blank = none.'), inp('Rate q, pwf', null, '{{100|liquidRate}} at {{1800|pressure}}', 'Up to four points.')],
+  inputs: [I('IPR method', 'method', 'Vogel / composite (automatic)'), I('Average reservoir pressure', 'pr', '{{2400|pressureA}}'),
+  I('Bubble-point pressure', 'pb', '{{2400|pressureA}}'), I('Flow efficiency FE, Standing', 'fe', '1.0', '0.3 to 2.0.'),
+  I('Flowing pressure for rate readout', 'pwfd', '{{1200|pressureA}}'), I('Target rate for pressure readout', 'qt', '{{150|liquidRate}}'),
+  I('Future average reservoir pressure', 'prf', null, 'Blank = none.'), inp('Rate q, pwf', null, '{{100|liquidRate}} at {{1800|pressureA}}', 'Up to four points.')],
   notDocumented: [{ pattern: '^oi_(q|pwf)[1-4]$', why: 'Test Points cells (input "Rate q, pwf")' }, { id: 'oi_go', why: NC }],
   outputs: [o('Maximum rate qmax (AOF)', 'Rate at zero pwf.'), o('J, q_b, Fetkovich n and C', 'Fit terms.'), o('Rate at pwf, pwf at q', 'Readouts.')],
   verdicts: [vd('⚠', 'below the bubble point', 'A PI line overstates it: use Vogel.'), vd('⚠', 'Future IPR is available', 'Saturated Vogel or Fetkovich only.'),
@@ -424,7 +424,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: 'cba7655c', units: 'dual',
+  route: 'buildup', reviewed: V, reviewedSrc: 'ad204db7', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',

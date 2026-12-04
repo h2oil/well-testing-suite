@@ -278,7 +278,7 @@
         }
         var v = r.cautions.map(function (c) { return c.lvl === 'bad' ? _bad(_ppgText(c.t)) : _warn(_ppgText(c.t)); }).join('');
         if (!r.cautions.length) v = _ok('No crystallisation or compatibility flags for this pair.');
-        h += v + _note('Densities at surface temperature (about 70 °F). Volumes are taken as additive; real blends can shrink by up to about 1 %. ' +
+        h += v + _note('Densities at surface temperature (about ' + (_metric() ? '21 °C' : '70 °F') + '). Volumes are taken as additive; real blends can shrink by up to about 1 %. ' +
             'Brine density falls as temperature rises. The crystallisation temperature (TCT) rises steeply near the maximum density ' +
             'and with pressure; order the blend to a TCT below the lowest temperature it will see, including seabed and surface lines. ' +
             'Guide densities from the Well Kill page brine guide.') + '</div>';

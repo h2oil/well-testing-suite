@@ -194,7 +194,7 @@
     // ── Page ─────────────────────────────────────────────────────────
     var TITLE = 'Scale & Water Analysis';
     var SUB = 'Charge balance, ionic strength, Langelier and Stiff–Davis indices, Oddo–Tomson saturation indices for calcite, barite, celestite, gypsum and anhydrite vs temperature and pressure';
-    var UNITS = { sc_t: 'temperature', sc_p: 'pressure' };
+    var UNITS = { sc_t: 'temperature', sc_p: 'pressureA' };
 
     function _byId(id) { return (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null; }
     function _num(id) { var e = _byId(id); if (!e) return NaN; var s = String(e.value).trim(); return s === '' ? NaN : parseFloat(s); }
@@ -233,7 +233,7 @@
     }
     var MSG = {
         t: function () { return 'Temperature must be between ' + _u(32, 'temperature', 0, '°F') + ' and ' + _u(392, 'temperature', 0, '°F') + '.'; },
-        p: function () { return 'Pressure must be between ' + _u(14.7, 'pressure', 1, 'psia') + ' and ' + _u(20000, 'pressure', 0, 'psia') + '.'; }
+        p: function () { return 'Pressure must be between ' + _u(14.7, 'pressureA', 1, 'psia') + ' and ' + _u(20000, 'pressureA', 0, 'psia') + '.'; }
     };
     function _verdict(nm, v, band) {
         if (band === 'none') return '';
@@ -299,7 +299,7 @@
             else v += _verdict(m.name, r.si[m.k], r.verdicts[m.k]);
         });
         h += '<div class="rbox"><div class="rbox-title">Oddo–Tomson Saturation Indices</div>' +
-            _row('Conditions', _u(r.t, 'temperature', 0, '°F') + ', ' + _u(r.p, 'pressure', 0, 'psia')) +
+            _row('Conditions', _u(r.t, 'temperature', 0, '°F') + ', ' + _u(r.p, 'pressureA', 0, 'psia')) +
             MINERALS.map(function (m) { return _row(m.name, r.si[m.k] == null ? '—' : _fx(r.si[m.k], 2)); }).join('') +
             v +
             _note('SI = log10(ion product / conditional solubility product), Oddo & Tomson (1994). SI 0 is saturation; ' +
@@ -314,7 +314,7 @@
                 return [_fmt(_disp(row.t, 'temperature'), 0)].concat(MINERALS.map(function (m) { return row[m.k] == null ? '—' : _fx(row[m.k], 2); }));
             })) +
             '<div class="chart-wrap"><canvas id="sc_chart" width="600" height="340"></canvas></div>' +
-            _note('Each row keeps the water composition, pH and pressure (' + _u(r.p, 'pressure', 0, 'psia') + ') and changes the temperature only.') +
+            _note('Each row keeps the water composition, pH and pressure (' + _u(r.p, 'pressureA', 0, 'psia') + ') and changes the temperature only.') +
             '</div>';
         res.innerHTML = h;
         _chart(r);

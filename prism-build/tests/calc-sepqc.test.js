@@ -253,7 +253,7 @@ module.exports = [
         ['S', 'zField', 'zLab', 'corr', 'qGasCorr', 'gorSepCorr', 'gorSTCorr'].forEach((k) => assert.rel(S(app)[k], imp[k], 1e-6, 'metric ' + k));
         assert.strictEqual(S(app).fails, 0, 'bottle checks unchanged in metric');
         assert.rel(rv(app, 'sq_res', 'Corrected GOR, stock-tank basis'), imp.gorSTCorr * 0.0283168466 / 0.158987294928, 1e-3, 'sm³/m³');
-        assert.includes(rowText(app, 'sq_res', 'Corrected GOR, stock-tank basis'), 'sm³/sm³');
+        assert.includes(rowText(app, 'sq_res', 'Corrected GOR, stock-tank basis'), 'Sm³/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
         assert.rel(rv(app, 'sq_res', 'Corrected gas rate'), imp.qGasCorr * 28.3168, 1e-3, 'm³/d');
         // 3447.38 kPa(g) = 500 psig
         app.input('sq_psep', '3447.38'); calc(app);

@@ -98,7 +98,7 @@
     }
     function _table() {
         var u = U(), act = _activeId();
-        var head = ['', 'Well', 'Fluid', 'Rate', 'Flowing BHP (' + u.lab('pressure', 'psia') + ')', 'THP (' + u.lab('pressureG', 'psig') + ')', 'THT (' + u.lab('temperature', '°F') + ')', 'Bean (/64 in)', 'Stability', 'Mid-perforation', 'Deviation', 'Correlation'];
+        var head = ['', 'Well', 'Fluid', 'Rate', 'Flowing BHP (' + u.lab('pressureA', 'psia') + ')', 'THP (' + u.lab('pressureG', 'psig') + ')', 'THT (' + u.lab('temperature', '°F') + ')', 'Bean (/64 in)', 'Stability', 'Mid-perforation', 'Deviation', 'Correlation'];
         var body = _rows().map(function (r, i) {
             var st = r.verdict || 'none', sel = String(r.id) === String(S.sel);
             var stab = r.status !== 'ok' ? (r.status === 'none' ? 'no inputs' : (r.error || 'no solution')) : (r.stable ? 'stable' : 'unstable') + (_fin(r.marginQs) ? ' · q/q_s ' + u.fmt(1 + r.marginQs, 2) : '') + (_fin(r.loadingMargin) ? ' · loading ' + (r.loadingMargin >= 0 ? '+' : '') + u.fmt(100 * r.loadingMargin, 0) + ' %' : '');
@@ -116,7 +116,7 @@
         var u = U(), i = _rowIdx(S.sel), r = _rows()[i], act = _activeId();
         if (!r) return '';
         var isOpen = String(r.id) === String(act) || (r.active && !act);
-        var parts = [_rate(r), _fin(r.pwf) ? 'BHP ' + u.u(r.pwf, 'pressure', 0, 'psia') : null, _fin(r.thp) ? 'THP ' + u.u(r.thp, 'pressureG', 0, 'psig') : null,
+        var parts = [_rate(r), _fin(r.pwf) ? 'BHP ' + u.u(r.pwf, 'pressureA', 0, 'psia') : null, _fin(r.thp) ? 'THP ' + u.u(r.thp, 'pressureG', 0, 'psig') : null,
             r.well && _fin(r.well.midMd) ? 'mid-perf ' + _depth(r.well.midMd, r.well.midTvd) : null, r.well ? _dev(r.well) : null].filter(Boolean);
         return '<div class="wp-wsel"><span class="wp-cdot" style="background:' + _color(i) + '"></span><b>' + u.esc(r.name) + '</b><span class="wp-wsel-t">' + u.esc(r.status === 'ok' ? parts.join(' · ') : (r.error || 'no operating point')) + '</span>' +
             (isOpen ? '<span class="wp-chip">open on this page</span>' : (r.id != null ? '<button type="button" class="btn btn-secondary" data-act="wellsopen" data-well="' + u.esc(r.id) + '">Open this well</button>' : '')) + '</div>';
@@ -158,11 +158,11 @@
                 if (show && r.curves && r.curves.vlp.length) series.push({ key: 'o' + i, label: r.name + ' outflow', color: _color(i), pts: r.curves.vlp.map(function (p) { return [u.dv(p[0], rc[0]), u.dv(p[1], 'pressure')]; }), width: dim ? 1 : 2, dash: [6, 4], legend: false });
                 var x = u.dv(r.op.q, rc[0]), y = u.dv(r.op.p, 'pressure');
                 markers.push({ x: x, y: y, kind: r.stable ? 'filled' : 'hollow', color: _color(i), r: String(r.id) === String(sel) ? 8 : 6, label: r.name });
-                series.push({ key: 'p' + i, kind: 'points', color: _color(i), pts: [[x, y]], legend: false, info: [[r.name, _rate(r) + ' · BHP ' + u.u(r.op.p, 'pressure', 0, 'psia'), _fin(r.thp) ? 'THP ' + u.u(r.thp, 'pressureG', 0, 'psig') + (r.choke && _fin(r.bean) ? ' · bean ' + r.bean + '/64' : '') : '', r.well && _fin(r.well.midMd) ? 'mid-perf ' + _depth(r.well.midMd, r.well.midTvd) : '']] });
+                series.push({ key: 'p' + i, kind: 'points', color: _color(i), pts: [[x, y]], legend: false, info: [[r.name, _rate(r) + ' · BHP ' + u.u(r.op.p, 'pressureA', 0, 'psia'), _fin(r.thp) ? 'THP ' + u.u(r.thp, 'pressureG', 0, 'psig') + (r.choke && _fin(r.bean) ? ' · bean ' + r.bean + '/64' : '') : '', r.well && _fin(r.well.midMd) ? 'mid-perf ' + _depth(r.well.midMd, r.well.midTvd) : '']] });
                 picks.push({ id: r.id, x: x, y: y });
             });
             return { key: 'wells-abs', aspect: 0.56, minH: 280, maxH: 520, w: 760,
-                x: { label: (gas ? 'Gas rate' : 'Liquid rate') + ' (' + u.lab(rc[0], rc[1]) + ')', min: 0, short: 'q' }, y: { label: 'Flowing BHP (' + u.lab('pressure', 'psia') + ')', min: 0, short: 'p_wf' },
+                x: { label: (gas ? 'Gas rate' : 'Liquid rate') + ' (' + u.lab(rc[0], rc[1]) + ')', min: 0, short: 'q' }, y: { label: 'Flowing BHP (' + u.lab('pressureA', 'psia') + ')', min: 0, short: 'p_wf' },
                 series: series, markers: markers, readout: 'near', legendNote: 'solid: inflow · dashed: outflow · filled: stable · hollow: unstable', empty: 'No ' + (gas ? 'gas' : 'liquid') + ' well has an operating point.', _picks: picks };
         }
         // normalised: q / AOF against p_wf / p̄r — oil and gas wells together
@@ -173,7 +173,7 @@
             if (show && r.curves && r.curves.vlp.length) series.push({ key: 'o' + i, label: r.name + ' outflow', color: _color(i), pts: r.curves.vlp.map(nz).filter(function (p) { return p[0] <= 1.05 && p[1] <= 1.6; }), width: dim ? 1 : 1.8, dash: [6, 4], legend: false });
             var x = r.q / r.aof, y = r.op.p / r.pr;
             markers.push({ x: x, y: y, kind: r.stable ? 'filled' : 'hollow', color: _color(i), r: String(r.id) === String(sel) ? 8 : 6, label: r.name });
-            series.push({ key: 'p' + i, kind: 'points', color: _color(i), pts: [[x, y]], legend: false, info: [[r.name, _rate(r) + ' · ' + U().fmt(100 * x, 0) + ' % of AOF', 'BHP ' + U().u(r.op.p, 'pressure', 0, 'psia') + ' · ' + U().fmt(100 * y, 0) + ' % of p̄r', r.well && _fin(r.well.midMd) ? 'mid-perf ' + _depth(r.well.midMd, r.well.midTvd) : '']] });
+            series.push({ key: 'p' + i, kind: 'points', color: _color(i), pts: [[x, y]], legend: false, info: [[r.name, _rate(r) + ' · ' + U().fmt(100 * x, 0) + ' % of AOF', 'BHP ' + U().u(r.op.p, 'pressureA', 0, 'psia') + ' · ' + U().fmt(100 * y, 0) + ' % of p̄r', r.well && _fin(r.well.midMd) ? 'mid-perf ' + _depth(r.well.midMd, r.well.midTvd) : '']] });
             picks.push({ id: r.id, x: x, y: y });
         });
         return { key: 'wells-norm', aspect: 0.56, minH: 280, maxH: 520, w: 760,

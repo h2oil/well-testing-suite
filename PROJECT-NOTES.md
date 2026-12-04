@@ -38,6 +38,35 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   wellos / historian / cheminj guides updated (format-only edits; recompute at integration if other lanes touch those pages).
 
 ---
+- **Units lane (branch f47/units; audit units-04 / -07 / -09 / -12 / -13, welldyn-06 / -07 / -08, wellperf-03; tests/units-f47.test.js UA1–UA12, all fail at c1c30f6).**
+  New `pressureA` category (psia ↔ kPa(a), the factor of `pressure`, so stored values are unchanged): 44 absolute inputs re-tagged
+  (gascalc, gaspvt, pumpsz vapour pressure, turbmeter TVP, scale, oilipr / gasdeliv incl. the test-point rows, buildup pb / pdew, wellperf
+  p̄r / pb / dew point / lab pb / fracture pressure, Studies pwf / p_i / abandonment) and their absolute result labels; `pressureBase` reads
+  kPa(a); vessel design pressure is gauge (psig / kPa(g)); `pressure` (psi / kPa) stays for differences and stresses. Before: an authored
+  "(psia)" was relabelled "(psi)" in Imperial and "(kPa)" in Metric next to "kPa(g)" fields. Metric standard gas reads Sm³ everywhere
+  (10³ Sm³/d, Sm³/d, Sm³/Sm³, m³/10⁶ Sm³, MJ/Sm³; gasRate / gasRateSmall read m³/d). Optional metric gas basis (header select, Metric only,
+  key `wts_metric_gas_basis`, default = the scf base so no result changes): "Sm³ at 15 °C" = 1.0019245 m³ at 60 °F / 14.696 psia
+  (35.38263 scf; 1,000 MSCFD shows 28,262.46 instead of 28,316.85 Sm³/d), referred from the Std setting (factor exactly 1 with Std 15 °C);
+  canonical values exact (memo), hand-converted Sm³ text follows it (AGA-3 at its entered base, Dual Choke, flare companions, flare
+  emissions intensity, Chemical Injection drive gas and dose basis, gas deliverability SI coefficients, H2S escape rate). Limit: while Std is
+  on "calculator default" the Sm³(15 °C) factor is referred from 60 °F / 14.696 psia, so on the 14.73 psia pages (Oil & Gas, Gas
+  Calculations) and H2S ROE's 14.65 psia display it is 0.23 % / 0.31 % off; the basis note says what it is referred from. Not following it (recorded): the simulator's
+  own equipment display table (38, Round 7), the compressor SCFM page, live-data tag units and the PRiSM import factor. Metric text
+  (units-09): Std basis text in °C / kPa(a) (60 °F / 14.73 psia → 15.56 °C / 101.56 kPa(a)), vessel / separator / heater companions
+  metric-first, Souders-Brown K row and guideline table in the active system, brine "Freezes at 0 °C", "about 21 °C" notes, Mini WellOS empty KPIs in
+  kPa(g) / Sm³; Well Dynamics: event value typed in the display units of its type (5,515.81 kPa(g) → 800.0 psig; it was read as
+  5,515.81 psig, or refused against p̄r with a message in kPa(g)), type labels follow, c_t tagged (1/kPa), cumulative oil / water / gas in m³ / 10³ Sm³, CSV units "Same as the page" by
+  default (select renamed wd_csv_unit so a stale autosaved 'field' no longer wins); Well Performance: survey DLS °/30 m, co in 1e-6/kPa,
+  strings hint in mm, traverse caption, forecast list captions, sensitivity units for WGR / CGR / k·h. UA10 = the metric sweep gate of
+  units-13: every route in Metric, imperial unit tokens counted against a per-route allow-list with reasons (33 routes, maximum counts
+  at 4.7) and no NaN / undefined. Not done: per-quantity metric pressure units (bar / MPa, units-12) — about 40 result strings carry
+  hand-written kPa / ×6.894757, so inputs in bar would sit next to results in kPa (deferred); metric dp per category unchanged from 4.6.2
+  (temperature / tempDelta 2, length 3). Help: 23 guides re-reviewed (reviewedSrc), pressureA / pressureG tokens (A key in the metering
+  table), the oilipr labels drop the redundant ", absolute" (page and guide), two header comments shortened to keep the metering /
+  process files under their per-file caps (totals within 392.5 kB / 136.5 kB, not raised); 26 shot files re-taken for the relabelled pages
+  (images 8,268,426 of 8,270,000 B, cap not raised); the Sm³ basis select is not yet in the help (text cap). Tests: units-f47 UA1–UA12;
+  14 existing files had label pins updated (Sm³ / kPa(a) / metric-first / metric basis text; welldyn PG21 now expects the CSV to follow
+  the page). The stored 15 °C basis is re-applied at bootstrap so categories added later (doseGasVol) follow it after a reload.
 
 ## 2026-12-03 — v4.6.2 release: Calculation and safety fixes
 
