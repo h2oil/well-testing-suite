@@ -9169,7 +9169,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: '46fd339e', units: 'dual',
+  route: 'buildup', reviewed: V, reviewedSrc: '90f1c775', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -27825,7 +27825,7 @@ pipesz: {
     // 'psia', which an autosave cannot tell apart from a choice, so a stored 'psia' becomes 'auto' once (marker
     // PUNIT_MARK). Project files keep their value: opening one, New and a project change write the marker first.
     var PUNIT_MARK = 'wts_buildup_punit_m1';
-    function _lsPut(ls, k, v) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, v); else ls.setItem(k, v); }
+    function _lsPut(ls, k, v) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, v); else ls.setItem(k, v); }   /* ls-raw: fallback */
     function _punitMigrate() {
         try {
             var ls = G.localStorage; if (!ls || ls.getItem(PUNIT_MARK)) return;

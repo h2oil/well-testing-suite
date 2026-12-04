@@ -2560,7 +2560,7 @@
     // 'psia', which an autosave cannot tell apart from a choice, so a stored 'psia' becomes 'auto' once (marker
     // PUNIT_MARK). Project files keep their value: opening one, New and a project change write the marker first.
     var PUNIT_MARK = 'wts_buildup_punit_m1';
-    function _lsPut(ls, k, v) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, v); else ls.setItem(k, v); }
+    function _lsPut(ls, k, v) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, v); else ls.setItem(k, v); }   /* ls-raw: fallback */
     function _punitMigrate() {
         try {
             var ls = G.localStorage; if (!ls || ls.getItem(PUNIT_MARK)) return;
