@@ -5,7 +5,32 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 4.8.1 (draft) — Review fixes
+## 2026-12-04 — v4.8.1 release: Review fixes
+
+Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,
+merged --no-ff in that order. Release notes v4.8.1 dated 2026-12-04 (both platforms, 12 items, no accounts items; the 4.8 entry below it
+carries 2026-12-05); App Store 4.8.1 (both MARKETING_VERSION lines, both VERSION_BASE copies, #appVersionLabel fallback). No server change
+and no DB migration. The audit report has no host patch scripts and no help section for 4.8.1: nothing to apply; caps not raised.
+Integration: conflicts only in PROJECT-NOTES; with the injected round blocks stripped the host region of well-testing-app.html equals the
+metering lane's (the only lane that edited host code) before the release edits; every file each lane changed equals the result apart from
+the regenerated files and these notes; no frozen tests/_* fixture changed. The livedata lane was merged at faab217 without lane gate
+results (its report ended while its regression runs were still going); its four tests and the neighbouring units / livedata / wellperf
+files were run here (all pass). Its source edits (47, 49-calc-wellperf, 61, 62) left the modbus / historian / wellperf guides with a stale
+reviewedSrc and the new hidden #wpls_sys control undocumented: the three guides were read against the diff (no text change needed),
+restamped (reviewed v4.8.1) and `^wpls_sys# Project Notes — Well Testing Suite
+
+Running log of significant changes, fixes, and architectural decisions. Newest entries on top.
+All changes land on `dev`; `master` is the stable tree consumed by the iOS sync workflow.
+
+---
+
+ added to the wellperf notDocumented pattern; the livedata help file then sat 1 B over its
+16.03 kB cap, paid for by dropping two commas (16,029 B). Rounds 4, 9 and 10 rebuilt (8 regenerated identically), LF, sync; release-notes
+shots re-taken (images 8,166,670 of 8,270,000 B); help text 392,226 raw / 136,443 gzip (caps 392.5 / 136.5 kB, not raised).
+Fix found by the gates: wellperf-cases WCA1 failed once in the full run (18 !== 19): Well Performance case ids (49-calc-wp-cases `_id`)
+were time-in-ms + a random number below 1,296, so cases made in the same millisecond could share an id and remove() dropped both; a
+per-session sequence number is now part of the id (same stored pattern). New test int-f481 IF1 (400 cases in a loop: 341 distinct ids on
+the base, 400 after).
 
 - **Lane metering (branch f481/metering; audit48 metering-r01, health-11, metering-r02).** Dual Choke multiphase: the Gilbert rate
   comes from the controlling critical choke at its own upstream pressure (choke 1 at P1, choke 2 at P2); the equivalent-bean rate at P1
