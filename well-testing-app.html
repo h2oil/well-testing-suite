@@ -189010,7 +189010,7 @@ window.calcWTS=function(){
             for(let it=0;it<8;it++){const a=seg(5,P1-PSC,Tf,'gas'),fLD=a.ID>0?a.ff*a.L/(a.ID/12):0;P1=Math.sqrt(P2a*P2a+2*P1*a.dP*(fLD>0?1+2*Math.log(P1/P2a)/fLD:1));}
             const s=seg(5,P1-PSC,Tf,'gas'),c=Math.sqrt(1.28*s.z*1545.35/Mg*TR*32.174),vOut=s.vel*P1/P2a,mIn=c>0?s.vel/c:0,mOut=c>0?vOut/c:0;
             flBlk={v:1,nps:s.nps,sch:s.sch,ID:s.ID,L:s.L,T:Tf,Pin_psig:P1-PSC,Pout_psig:0,dP:P1-P2a,velIn:s.vel,velOut:vOut,c_fts:c,machIn:mIn,machOut:mOut,
-                rhoIn:s.rhom,hdrSet_psig:P_FLARE_HDR,machWarn:0.5,machMax:0.7,vSt:mOut>=0.7?'EXCEED':mOut>=0.5?'WARNING':'OK'};
+                rhoIn:s.rhom,hdrSet_psig:P_FLARE_HDR,hdrOver:P1-PSC>P_FLARE_HDR+0.05,machWarn:0.5,machMax:0.7,vSt:mOut>=0.7?'EXCEED':mOut>=0.5?'WARNING':'OK'};
         }catch(e){flBlk=null;console.warn('[WTS] flare line',e);}
     }
     // Update regime indicator
@@ -189033,6 +189033,8 @@ window.calcWTS=function(){
     if(s5.Pout<0)warns.push({t:'error',m:`${LAWS.seg5?'Sep→PCV-101 gas line':'Flare line'} &Delta;P ${fmt(s5.dP,0)} psi exceeds separator pressure ${Psep} psig`});
     const uW=typeof _uFmt==='function'?_uFmt:(v,c,dp,imp)=>fmt(v,dp)+' '+imp;   // the new 4.6.2 lines follow the unit system
     if(flBlk&&flBlk.vSt!=='OK')warns.push({t:flBlk.vSt==='EXCEED'?'error':'warn',m:`Flare line (PCV-101 → tip, screening): Mach ${fmt(flBlk.machOut,2)} at the tip (${uW(flBlk.velOut,'velocity',0,'ft/s',1)}) — ${flBlk.vSt==='EXCEED'?'above 0.7: check the flare line size (Flowline page)':'above 0.5: consider a larger flare line'}`});
+    // 4.6.2 review: the line needs more back pressure than the simulator's header set point (Node table) at this gas rate
+    if(flBlk&&flBlk.hdrOver)warns.push({t:'warn',m:`Flare line (PCV-101 → tip, screening): back pressure ${uW(flBlk.Pin_psig,'pressureG',1,'psig')} at the PCV-101 outlet is above the ${uW(flBlk.hdrSet_psig,'pressureG',0,'psig')} header set point — the line cannot pass this gas rate at the set point; check the flare line size or length`});
     if(LAWS.jt&&jtWarn)warns.push({t:'warn',m:`J-T cooling: real-gas expansion not available (${String(jtWarn).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}), the linear estimate 0.07 °F/psi × gas heat-capacity share is shown`});
     else if(LAWS.jt&&jtClAt(Pci-Pco))warns.push({t:'info',m:`J-T cooling: the gas alone would leave the choke below ${uW(-80,'temperature',0,'°F')}, the bound of the real-gas correlation — the cooling shown is a lower bound`});
     // #wts_warn and #wts_res are painted by wtsPaint at the end (v3.3.3: the rig-dependent rows of wtsRenderResults)
@@ -189102,6 +189104,7 @@ window.calcWTS=function(){
         h+=`<div class="rbox" style="margin-top:10px"><div class="rbox-title">Flare line (PCV-101 outlet &rarr; tip)</div>
         <div class="rrow"><span class="rl">Line</span><span class="rv">${flBlk.nps}"/SCH${flBlk.sch} &middot; ${uF(flBlk.L,'length',0,'ft')} (segment 5 pipe)</span></div>
         <div class="rrow"><span class="rl">Back pressure at the PCV-101 outlet</span><span class="rv">${uF(flBlk.Pin_psig,'pressureG',1,'psig')} (tip at atmospheric)</span></div>
+        <div class="rrow"><span class="rl">Header set point (Node table, live model)</span><span class="rv"${flBlk.hdrOver?' style="color:var(--yellow);font-weight:700"':''}>${uF(flBlk.hdrSet_psig,'pressureG',0,'psig')}${flBlk.hdrOver?' &middot; below the back pressure this line needs: WARNING':' &middot; OK'}</span></div>
         <div class="rrow"><span class="rl">Velocity inlet / tip</span><span class="rv">${uF(flBlk.velIn,'velocity',0,'ft/s',1)} / ${uF(flBlk.velOut,'velocity',0,'ft/s',1)}</span></div>
         <div class="rrow"><span class="rl">Mach inlet / tip</span><span class="rv" style="color:${vc};font-weight:700">${fmt(flBlk.machIn,2)} / ${fmt(flBlk.machOut,2)} &middot; ${flBlk.vSt}</span></div>
         <div class="rrow"><span class="rl">Basis</span><span class="rv">Screening: isothermal line from atmospheric at the tip; warning from Mach 0.5, limit 0.7 (assumed); the live model holds the header at its set point</span></div></div>`;}

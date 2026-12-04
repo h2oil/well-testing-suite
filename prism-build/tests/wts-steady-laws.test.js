@@ -253,6 +253,14 @@ module.exports = [
         assert.ok(/Flare line \(PCV-101 outlet → tip\)/.test(txt(r.page.res)), 'flare line box');
         assert.strictEqual(/Flare line \(PCV-101 → tip, screening\): Mach/.test(txt(r.page.warn)), st !== 'OK', 'Mach warning only above 0.5');
       });
+      // 4.6.2 review: a back pressure above the simulator's header set point (Node table) is flagged; a low rate fits under it
+      [['10', true], ['3', false]].forEach(([q, over]) => {
+        const r = run(cNew(), { wts_Qg: q }), fl = r.flow.flareLine;
+        assert.strictEqual(fl.hdrOver, fl.Pin_psig > fl.hdrSet_psig + 0.05, 'hdrOver = Pin > set point at ' + q);
+        assert.strictEqual(fl.hdrOver, over, 'hdrOver at ' + q + ' MMscf/d: Pin ' + fl.Pin_psig + ' vs set ' + fl.hdrSet_psig);
+        assert.strictEqual(/Flare line \(PCV-101 → tip, screening\): back pressure .* above the .* header set point/.test(txt(r.page.warn)), over, 'set-point warning at ' + q);
+        assert.ok(/Header set point \(Node table, live model\)/.test(txt(r.page.res)), 'set-point row in the flare box');
+      });
       const o = run(cOld());
       assert.ok(o.flow.flareLine === null && /Sep→Flare/.test(txt(o.page.res)), 'v3.3.1 pin: no flare-line block, old name');
     },
