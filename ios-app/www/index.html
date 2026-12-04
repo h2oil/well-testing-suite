@@ -53364,19 +53364,36 @@ _registerPanel(6, {
         return _gasK;
     }
     // Re-derive the shown metric standard-gas fields when the factors move:
-    // flip them back to canonical with the OLD factors (memo-exact), move the
-    // factors, flip forward again; then re-run the shown results.
+    // read each field's canonical text with the OLD factors (memo-exact, else
+    // 12 significant digits, as a calc would read it), move the factors, then
+    // show the canonical value with the NEW factors and keep it in the memo
+    // (as applyCanonical), so the canonical value is unchanged bit for bit;
+    // then re-run the shown results.
     function _gasReflow() {
         var kNew = _gasKFor();
-        var cats = {};
-        for (var k in CATEGORIES) if (Object.prototype.hasOwnProperty.call(CATEGORIES, k) && _gasSign(k)) cats[k] = true;
         var met = (_state.system === 'metric') && _hasDoc && typeof document.querySelectorAll === 'function';
-        var only = function (c) { return !!cats[c]; };
         if (kNew === _gasK) { _applyGasFactors(); _refreshGasSelect(); return false; }
-        if (met) _flipAll('metric', 'imperial', only, false);
+        var keep = [];
+        if (met) {
+            var inputs;
+            try { inputs = document.querySelectorAll('[data-wts-unit-cat]'); } catch (e) { inputs = []; }
+            for (var i = 0; i < inputs.length; i++) {
+                var el = inputs[i], cat = el && el.getAttribute && el.getAttribute('data-wts-unit-cat');
+                if (!cat || !_gasSign(cat) || !('value' in el) || !el.__wts_flipped) continue;
+                var c = _canonicalText(el, cat);
+                if (c === '' || !isFinite(parseFloat(c))) continue;
+                keep.push([el, cat, c]);
+            }
+        }
         _applyGasFactors();
         if (met) {
-            _flipAll('imperial', 'metric', only, false);
+            for (var j = 0; j < keep.length; j++) {
+                var e2 = keep[j][0], cat2 = keep[j][1], cs = keep[j][2];
+                var d = convertCategory(parseFloat(cs), cat2, 'imperial', 'metric');
+                if (typeof d !== 'number' || !isFinite(d)) continue;
+                try { _nset(e2, _roundForDisplay(d, cat2, 'metric')); } catch (e) { continue; }
+                e2.__wts_memo = { cat: cat2, sys: 'imperial', orig: cs, shown: String(_nget(e2)) };
+            }
             _syncTaggedOutputs(true);
         }
         _refreshGasSelect();
