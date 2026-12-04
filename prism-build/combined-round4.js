@@ -2335,6 +2335,9 @@
             // the scf base moved (Std selector): an Sm³(15 °C) factor moves with it
             document.addEventListener('wts:base-conditions-changed', _gasSync);
             document.addEventListener('wts:project-loaded', _gasSync);
+            // 4.8.1 (crosscut-48-01): a toolbar New clears the basis key — the factor and its select follow at once (a gas value typed
+            // after New was stored with the old Sm³ (15 °C) factor)
+            document.addEventListener('wts:project-new', _gasSync);
             document.addEventListener('wts:project-changed', function (e) {
                 var keys = (e && e.detail && Array.isArray(e.detail.keys)) ? e.detail.keys : [];
                 if (keys.indexOf(GAS_BASIS_KEY) !== -1) _gasSync();

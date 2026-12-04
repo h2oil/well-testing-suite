@@ -54301,6 +54301,9 @@ _registerPanel(6, {
             // the scf base moved (Std selector): an Sm³(15 °C) factor moves with it
             document.addEventListener('wts:base-conditions-changed', _gasSync);
             document.addEventListener('wts:project-loaded', _gasSync);
+            // 4.8.1 (crosscut-48-01): a toolbar New clears the basis key — the factor and its select follow at once (a gas value typed
+            // after New was stored with the old Sm³ (15 °C) factor)
+            document.addEventListener('wts:project-new', _gasSync);
             document.addEventListener('wts:project-changed', function (e) {
                 var keys = (e && e.detail && Array.isArray(e.detail.keys)) ? e.detail.keys : [];
                 if (keys.indexOf(GAS_BASIS_KEY) !== -1) _gasSync();
@@ -118116,15 +118119,26 @@ function aggArrays(t, v, q, b) { var a = new Agg(b); for (var i = 0; i < t.lengt
 // twaBuckets(t, v, q, dt, b, from, to, holdMs) — time-weighted mean per bucket (4.8). Rows ascending in t; dt[i] > 0
 // marks a rolled-up minute (its mean held for dt[i]); a sample is held until the next row or holdMs, never past to + 1.
 // b ≤ 0 → one bucket starting at from. → [{t, n, avg, min, max, last, lt, q, nall, w (ms held), wv (Σ value × ms)}]
-function twaBuckets(t, v, q, dt, b, from, to, holdMs) {
+// env (4.8.1, livedata-18; optional): {mn, mx, n} arrays parallel to t — a rolled-up minute's own min / max / sample count, so the
+// envelope and n of a bucket keep the raw peaks (the mean, w and wv are unchanged); a null entry (a raw sample) = the value, n 1.
+// A rolled-up minute split at bucket edges puts its envelope in every bucket it touches and counts its n once (the first).
+function twaBuckets(t, v, q, dt, b, from, to, holdMs, env) {
     var map = {}, keys = [], end1 = to + 1, hold = holdMs > 0 ? holdMs : TWA_HOLD_MS;
     function key(x) { return b > 0 ? x - (((x % b) + b) % b) : from; }
     function bk(k) { var m = map[k]; if (!m) { m = map[k] = { k: k, nall: 0, g: null, s: null }; keys.push(k); } return m; }
-    function acc(m, good, val, w, ts) {
+    var eMn = env && env.mn, eMx = env && env.mx, eN = env && env.n;
+    function acc(m, good, val, w, ts, i, first) {
         var c = good ? (m.g || (m.g = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity })) : (m.s || (m.s = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity }));
-        c.w += w; c.wv += w * val; c.n++;
-        if (val < c.min) c.min = val;
-        if (val > c.max) c.max = val;
+        c.w += w; c.wv += w * val;
+        var lo = val, hi = val, cnt = 1;
+        if (env) {
+            if (eMn && eMn[i] != null && isFinite(eMn[i])) lo = eMn[i];
+            if (eMx && eMx[i] != null && isFinite(eMx[i])) hi = eMx[i];
+            if (eN && eN[i] > 0) cnt = first ? eN[i] : 0;
+        }
+        c.n += cnt;
+        if (lo < c.min) c.min = lo;
+        if (hi > c.max) c.max = hi;
         if (ts >= c.lt) { c.lt = ts; c.last = val; }
     }
     for (var i = 0; i < t.length; i++) {
@@ -118135,10 +118149,11 @@ function twaBuckets(t, v, q, dt, b, from, to, holdMs) {
         var e = ti + (dt && dt[i] > 0 ? dt[i] : hold);
         if (i + 1 < t.length && t[i + 1] < e) e = t[i + 1];
         if (e > end1) e = end1;
-        var a = ti < from ? from : ti;
+        var a = ti < from ? from : ti, first = true;
         while (a < e) {                                   // split the held segment at bucket edges
             var k = key(a), kEnd = b > 0 ? k + b : end1, seg = (kEnd < e ? kEnd : e) - a;
-            acc(bk(k), qi === 0, x, seg, ti);
+            acc(bk(k), qi === 0, x, seg, ti, i, first);
+            first = false;
             a += seg;
         }
     }
@@ -119603,15 +119618,17 @@ function twaRows(id, from, to, holdMs) {
     var hold = holdMs > 0 ? holdMs : TWA_HOLD_MS, lo = Math.max(0, from - Math.max(hold, ROLLUP_MS));
     return Promise.all([rawWithRollups(id, from, to, true), from > 0 ? E.store.getSamples(id, Math.max(0, from - hold), from - 1, 1, true) : null,
         from > 0 ? E.store.getRollups(id, lo, from - 1) : []]).then(function (r) {
-        var X = { t: [], v: [], q: [], dt: [] }, raw = r[0], pre = r[1], pr = r[2] || [];
+        // env (4.8.1, livedata-18): a rolled-up minute's own min / max / n travel with it (null for a raw sample)
+        var X = { t: [], v: [], q: [], dt: [], env: { mn: [], mx: [], n: [] } }, raw = r[0], pre = r[1], pr = r[2] || [];
         var carry = [];
-        if (pre && pre.t && pre.t.length) carry.push({ t: pre.t[0], v: pre.v[0], q: pre.q[0], dt: 0 });
-        if (pr.length) { var x = pr[pr.length - 1]; carry.push({ t: x.t, v: x.avg, q: x.q, dt: x.dt || ROLLUP_MS }); }
-        carry.sort(function (a, c) { return a.t - c.t; }).forEach(function (c) { X.t.push(c.t); X.v.push(c.v); X.q.push(c.q); X.dt.push(c.dt); });
+        if (pre && pre.t && pre.t.length) carry.push({ t: pre.t[0], v: pre.v[0], q: pre.q[0], dt: 0, mn: null, mx: null, n: null });
+        if (pr.length) { var x = pr[pr.length - 1]; carry.push({ t: x.t, v: x.avg, q: x.q, dt: x.dt || ROLLUP_MS, mn: x.min, mx: x.max, n: x.n }); }
+        function put(t, v, q, dt, mn, mx, n) { X.t.push(t); X.v.push(v); X.q.push(q); X.dt.push(dt); X.env.mn.push(mn); X.env.mx.push(mx); X.env.n.push(n); }
+        carry.sort(function (a, c) { return a.t - c.t; }).forEach(function (c) { put(c.t, c.v, c.q, c.dt, c.mn, c.mx, c.n); });
         var i = 0, j = 0, rl = raw.roll;
         while (i < raw.t.length || j < rl.length) {
-            if (j >= rl.length || (i < raw.t.length && raw.t[i] <= rl[j].t)) { X.t.push(raw.t[i]); X.v.push(raw.v[i]); X.q.push(raw.q[i]); X.dt.push(0); i++; }
-            else { var y = rl[j++]; X.t.push(y.t); X.v.push(y.avg); X.q.push(y.q); X.dt.push(y.dt || ROLLUP_MS); }
+            if (j >= rl.length || (i < raw.t.length && raw.t[i] <= rl[j].t)) { put(raw.t[i], raw.v[i], raw.q[i], 0, null, null, null); i++; }
+            else { var y = rl[j++]; put(y.t, y.avg, y.q, y.dt || ROLLUP_MS, y.min, y.max, y.n); }
         }
         return X;
     });
@@ -119627,7 +119644,7 @@ function integrate(o) {
         var out = { tag: tag, unit: m ? m.unit : null, from: from, to: to, holdMs: hold, area: 0, heldMs: 0, perDay: 0, perHour: 0, mean: null, q: 2 };
         if (!m || to < from) { out.missing = !m; return out; }
         return twaRows(m.id, from, to, hold).then(function (X) {
-            var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold)[0];
+            var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold, X.env)[0];
             if (p && p.w > 0) { out.area = p.wv; out.heldMs = p.w; out.perDay = p.wv / DAY; out.perHour = p.wv / 3600000; out.mean = p.avg; out.q = p.q; }
             return out;
         });
@@ -119661,7 +119678,7 @@ function seriesFor(tag, from, to, agg, o) {
     }
     var b = o.bucketMs;
     if (agg === 'twa') return twaRows(id, from, to, o.holdMs).then(function (X) {
-        var parts = twaBuckets(X.t, X.v, X.q, X.dt, b, from, to, o.holdMs);
+        var parts = twaBuckets(X.t, X.v, X.q, X.dt, b, from, to, o.holdMs, X.env);
         base.bucketMs = b; base.holdMs = o.holdMs > 0 ? o.holdMs : TWA_HOLD_MS;
         base.t = parts.map(function (p) { return p.t; });
         base.v = parts.map(function (p) { return p.avg; });
@@ -162296,13 +162313,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _parseList(sraw) { return _listTokens(sraw).map(function (t) { return _listNum(t); }).filter(_fin); }
     function _fmtListNum(v) { var t = String(+(+v).toPrecision(6)); return _decComma() ? t.replace('.', ',') : t; }
-    // on a unit-system change the rate list box is rewritten in the new display units (it is not a tagged input)
-    function _qlistUnits() {
-        var e = _byId('wp_gl_qlist'), U = _U(); if (!e || !U || !U.convertCategory || !_hasCat('gasRateSmall')) return;
-        var vals = _parseList(e.value); if (!vals.length) return;
-        var to = _metric() ? 'metric' : 'imperial', from = to === 'metric' ? 'imperial' : 'metric';
-        e.value = vals.map(function (v) { return _fmtListNum(U.convertCategory(v, 'gasRateSmall', from, to)); }).join(' ');
-    }
     // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
     // read it with the previous setting and write it with the new one (no unit conversion)
     function _qlistReformat(dcNow) {
@@ -162310,6 +162320,40 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var vals = _listTokens(e.value, !dcNow).map(function (t) { return _listNum(t, !dcNow); }).filter(_fin); if (!vals.length) return;
         e.value = vals.map(_fmtListNum).join(' ');
     }
+    // 4.8.1 (wellperf-10): every typed list box is in display units — on a unit-system change all of them are rewritten in the new
+    // units (the rate list as before, the sensitivity / matrix values by their variable, the forecast p̄r / GOR steps). The system
+    // the lists were written in travels with the page (#wpls_sys, autosaved), so a switch made on another page, a reload or a
+    // project written in the other system converts them on the next restore; a record without it keeps the text as it is (as before).
+    // Non-number tokens (tubing sizes by name), water cut, bean and skin lists stay as typed.
+    function _listBoxes() {
+        var SC = SENS_CAT || {}, sv = function (id) { var e = _byId(id); return e ? SC[e.value] : null; };
+        var L = [['wp_gl_qlist', 'gasRateSmall'], ['wpv_svals', sv('wpv_svar')], ['wpv_svals2', sv('wpv_svar2')], ['wpv_fc_steps', 'pressure'], ['wpv_fc_gor', 'gor']];
+        for (var i = 1; i <= 4; i++) L.push(['wpv_mxv' + i, sv('wpv_mx' + i)]);
+        return L.filter(function (x) { return x[1] && _hasCat(x[1]); });
+    }
+    function _listSys() { return _metric() ? 'metric' : 'imperial'; }
+    function _listConvert(from, to) {
+        var U = _U(), n = 0; if (!U || !U.convertCategory || from === to) return 0;
+        _listBoxes().forEach(function (b) {
+            var e = _byId(b[0]); if (!e) return;
+            // a list switched back unedited gets its typed text again (6 significant digits would turn 2700 into 2700.01)
+            var mm = e._wpListMemo; e._wpListMemo = null;
+            if (mm && mm.to === from && mm.from === to && mm.cat === b[1] && mm.shown === e.value) { e.value = mm.text; n++; return; }
+            var toks = _listTokens(e.value), any = false; if (!toks.length) return;
+            var out = toks.map(function (t) { var x = _listNum(t); if (!_fin(x)) return t; var y = U.convertCategory(x, b[1], from, to); if (!_fin(y)) return t; any = true; return _fmtListNum(y); });
+            if (any) { var was = e.value; e.value = out.join(' '); e._wpListMemo = { from: from, to: to, cat: b[1], text: was, shown: e.value }; n++; }
+        });
+        return n;
+    }
+    // → true when lists were converted (the caller saves the page)
+    function _listSysSync() {
+        var mk = _byId('wpls_sys'); if (!mk) return false;
+        var cur = _listSys(), was = mk.value, n = 0;
+        if ((was === 'imperial' || was === 'metric') && was !== cur) n = _listConvert(was, cur);
+        mk.value = cur;
+        return n > 0;
+    }
+    function _listSave() { var AS = G.WTS_pageAutosave; try { if (AS && typeof AS.page === 'function' && AS.page() === 'wellperf' && typeof AS.flush === 'function') AS.flush(); } catch (e) {} }
     function _stringsHint() { return _metric() ? 'OD / ID in mm; roughness defaults to new steel (0.015 mm).' : 'OD / ID in inches; roughness defaults to new steel (0.0006 in).'; }
     function _relabelUntagged() {
         var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
@@ -162319,6 +162363,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         q('wpv_fc_steps', 'p̄r per step (' + _lab('pressureA', 'psia') + ')');
         q('wpv_fc_gor', 'GOR per step (optional) (' + _lab('gor', 'scf/STB') + ')');
         var h = _byId('wp_strings_hint'); if (h) h.textContent = _stringsHint();
+        // 4.8.1 (wellperf-10): the sensitivity variable lists name the display unit (no change event: the values are not re-suggested)
+        ['wpv_svar', 'wpv_svar2'].forEach(function (id) {
+            var sl = _byId(id); if (!sl || !sl.querySelectorAll) return;
+            Array.prototype.forEach.call(sl.querySelectorAll('option'), function (o) { var k = o.getAttribute('value'); if (k) { var t = _sensVarLabel(k); if (o.textContent !== t) o.textContent = t; } });
+        });
     }
     function _setCtrl(id, v, canonical) {
         var e = _byId(id); if (!e) return false;
@@ -166159,6 +166208,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             (G.WTS_wp_wellsUi ? G.WTS_wp_wellsUi.html() : '') +                       // B (WP28): all wells — map of operating points
             '<div class="wp-notes" id="wp_notesbox" style="margin:var(--wp-gap) 0"></div>' +
             '</div>' +
+            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wpls_sys" tabindex="-1" autocomplete="off" aria-hidden="true"></div>' +
             '<details class="wp-drawer rp-skip" id="wp_drawer"><summary>Full results <span class="wp-hint" id="wp_drawer_sum" style="margin:0 0 0 6px"></span></summary><div class="wp-drawer-b" id="wp_drawer_b"></div></details>';
     }
 
@@ -166166,6 +166216,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         body.innerHTML = CSS + '<div id="wp_root">' + _stepsHtml() + _resHtml() + _sectionsHtml() + '</div>';
         // checkbox defaults (the model defaults; restore applies the saved values)
         _tag(UNITS);
+        var lsys = _byId('wpls_sys'); if (lsys) lsys.value = _listSys();     // the restore puts back the system of saved lists (4.8.1)
         ST.M = _read();
         _renderAllTables();
         _syncUi();
@@ -166282,7 +166333,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         badge: 'Production',
         bc: 'dc-b-green',
         desc: 'Nodal analysis of a well: inflow, vertical lift with deviation, choke and flowline to the separator; operating point and stability, choke sizing, shut-in pressure and liquid loading.',
-        hooks: { silent: true, after: function () { _syncUi(); _renderAllTables(); _sensFit(); G.calcWellPerf(); } },
+        hooks: { silent: true, after: function () { var cv = _listSysSync(); _syncUi(); _renderAllTables(); _sensFit(); if (cv) _listSave(); G.calcWellPerf(); } },
         render: function (body) { return G.renderWellPerf(body); }
     };
 
@@ -166313,7 +166364,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (!_byId('wp_root')) return;
             var d = ev && ev.detail;
             if (d && d.numberFormat) _qlistReformat(_decComma());   // 4.7: a format change, not a unit flip
-            else _qlistUnits();
+            else if (_listSysSync()) _listSave();                    // 4.8.1: every list, from the system it was written in (a same-system event converts nothing)
             _relabelUntagged();
             _renderAllTables();
             G.calcWellPerf();
@@ -184285,9 +184336,12 @@ function rebuildStation() {
 }
 // syncStation(): rebuild a running station whose config no longer matches storage
 // (project opened, storage restored) — called by the pages when they render.
+// 4.8.1 (livedata-19): the running station's tags carry derived fields (_addr, _count, _cat); they are left out of the
+// comparison, so a page render with an unchanged config keeps the running station (it was rebuilt on every render)
+function _cfgSig(c) { return JSON.stringify(c, function (k, v) { return k.charAt(0) === '_' ? undefined : v; }); }
 function syncStation() {
     if (!_station) return false;
-    if (JSON.stringify(_station.config()) === JSON.stringify(getConfig())) return false;
+    if (_cfgSig(_station.config()) === _cfgSig(getConfig())) return false;
     rebuildStation();
     return true;
 }
@@ -184822,6 +184876,10 @@ function summaryHtml(c, errors) {
 
 function render(body) {
     injectCss();
+    // 4.8.1 (livedata-19): a re-render in place (the 1,5 option, a project Open) keeps a running live monitor — a second owner holds
+    // the shared station while the old controller lets go, so the station is not disposed and polling / historian logging go on
+    var wasLive = !!(ctl && ctl.monitoring && ctl.monitoring()), HOLD = OWNER + ':rerender';
+    if (wasLive) M.acquire(HOLD);
     if (ctl) ctl.dispose();
     if (M.syncStation) M.syncStation();
     var c = M.getConfig(), n = M.normalizeConfig(c);
@@ -184847,6 +184905,7 @@ function render(body) {
         '<div id="mbc_res"></div></div>';
     var root = byId('mbc_root');
     ctl = createController(root, n);
+    if (wasLive) { try { ctl.startMonitor(); ctl.live(); } finally { M.release(HOLD); } }
     if (typeof G.calcModbusConfig === 'function') G.calcModbusConfig();
 }
 
@@ -185170,6 +185229,7 @@ function createController(root, n0) {
         monitor = null; M.release(OWNER); bar();
     }
     C.startMonitor = attachMonitor; C.stopMonitor = detachMonitor;
+    C.monitoring = function () { return !!monitor && !disposed; }; C.live = function () { if (!disposed) live(); };
     C.config = function () { return cfg; };
     function onPage(e) { if (!root.isConnected || (e && e.detail && e.detail.page !== 'modbus')) C.dispose(); }
     function onProject() { if (root.isConnected && typeof G.WTS_rerender !== 'function') { cfg = M.getConfig(); refresh(); } }
