@@ -6,7 +6,7 @@
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;
   var D = {
-    "aga3": "res-d 987 563 dda602d2,view-d 1280 800 3b861d22,view-p 780 1688 9ba33e14",
+    "aga3": "res-d 987 504 db91335f,view-d 1280 800 bd8959fe,view-p 780 1688 03e3cb8f",
     "aircomp": "view-d 1280 800 60b7528a,view-p 780 1688 ec459e29",
     "analogsig": "view-d 1280 800 5bfe019b,view-p 780 1688 8debff8c",
     "arc": "view-d 1280 800 f7b4fd42,view-p 780 1688 270ee7a2",
@@ -16,7 +16,7 @@
     "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 a6e4e46b",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 bdfaadbf",
     "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 cd5cd19d",
-    "choke": "res-d 982 302 1b45c125,view-d 1280 800 44f3b102,view-p 780 1688 8cb8c2ab",
+    "choke": "res-d 982 302 1b45c125,view-d 1280 800 50f5f779,view-p 780 1688 fa63550f",
     "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 c4bb9a98",
     "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 38072e74",
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 ceea785f",
@@ -45,11 +45,11 @@
     "hydrate": "sum-d 945 178 4e534143,view-d 1280 800 999e3662,view-p 780 1688 144bafc9",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 2bd22587",
     "liquidline": "res-d 454 229 7f858d73,view-d 1280 800 ba0c0b31,view-p 780 1688 80c5bf94",
-    "mcfshr": "view-d 1280 800 e90bec41,view-p 780 1688 b5ae245d",
+    "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 442b8f81",
     "modbus": "devs-d 945 82 749f6aa5,sum-d 982 255 83e4c1e6,view-d 1280 800 bba2f1fc,view-p 780 1688 66e4776e",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 4f70cdef",
     "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 84c67d03",
-    "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6c93990,view-p 780 1688 b4535154",
+    "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 1a9f7720,view-p 780 1688 5e148377",
     "pipelife": "res-d 940 76 96558a57,view-d 1280 800 8ed850b2,view-p 780 1688 0af05196",
     "pipesz": "ero-d 454 429 be9a7d62,view-d 1280 800 bf0131ed,view-p 780 1688 cf57a994",
     "prism": "dfit-aca-d 622 257 40b6b215,dfit-board-d 648 635 9031b4d9,dfit-plan-d 549 290 08283526,dfit-tri-d 648 635 4c461fe5,load-d 324 528 78213a33,rail-d 341 604 10204018,tools-d 1280 800 8cd3fa16,view-d 1280 800 988d7220,view-p 780 1688 ccdf6c57",
@@ -67,7 +67,7 @@
     "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 351b540a",
     "start": "first-d 491 395 eaced952,header-d 982 92 f3a218cf,screen-d 1280 800 be0d1689",
     "tank": "view-d 1280 800 700a3803,view-p 780 1688 5f9d6598",
-    "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 cf5b3e96,view-p 780 1688 0b01ce79",
+    "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 01bca84f,view-p 780 1688 0b01ce79",
     "units": "view-d 1280 800 aec84353,view-p 780 1688 ed7f5b97",
     "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 0dc0785d",
     "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 ac917dd1",
@@ -80,7 +80,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8268908;   // total size of the image files (the offline download label)
+  M.bytes = 8267818;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
