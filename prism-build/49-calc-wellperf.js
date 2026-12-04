@@ -187,13 +187,6 @@
     }
     function _parseList(sraw) { return _listTokens(sraw).map(function (t) { return _listNum(t); }).filter(_fin); }
     function _fmtListNum(v) { var t = String(+(+v).toPrecision(6)); return _decComma() ? t.replace('.', ',') : t; }
-    // on a unit-system change the rate list box is rewritten in the new display units (it is not a tagged input)
-    function _qlistUnits() {
-        var e = _byId('wp_gl_qlist'), U = _U(); if (!e || !U || !U.convertCategory || !_hasCat('gasRateSmall')) return;
-        var vals = _parseList(e.value); if (!vals.length) return;
-        var to = _metric() ? 'metric' : 'imperial', from = to === 'metric' ? 'imperial' : 'metric';
-        e.value = vals.map(function (v) { return _fmtListNum(U.convertCategory(v, 'gasRateSmall', from, to)); }).join(' ');
-    }
     // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
     // read it with the previous setting and write it with the new one (no unit conversion)
     function _qlistReformat(dcNow) {
@@ -201,6 +194,37 @@
         var vals = _listTokens(e.value, !dcNow).map(function (t) { return _listNum(t, !dcNow); }).filter(_fin); if (!vals.length) return;
         e.value = vals.map(_fmtListNum).join(' ');
     }
+    // 4.8.1 (wellperf-10): every typed list box is in display units — on a unit-system change all of them are rewritten in the new
+    // units (the rate list as before, the sensitivity / matrix values by their variable, the forecast p̄r / GOR steps). The system
+    // the lists were written in travels with the page (#wpls_sys, autosaved), so a switch made on another page, a reload or a
+    // project written in the other system converts them on the next restore; a record without it keeps the text as it is (as before).
+    // Non-number tokens (tubing sizes by name), water cut, bean and skin lists stay as typed.
+    function _listBoxes() {
+        var SC = SENS_CAT || {}, sv = function (id) { var e = _byId(id); return e ? SC[e.value] : null; };
+        var L = [['wp_gl_qlist', 'gasRateSmall'], ['wpv_svals', sv('wpv_svar')], ['wpv_svals2', sv('wpv_svar2')], ['wpv_fc_steps', 'pressure'], ['wpv_fc_gor', 'gor']];
+        for (var i = 1; i <= 4; i++) L.push(['wpv_mxv' + i, sv('wpv_mx' + i)]);
+        return L.filter(function (x) { return x[1] && _hasCat(x[1]); });
+    }
+    function _listSys() { return _metric() ? 'metric' : 'imperial'; }
+    function _listConvert(from, to) {
+        var U = _U(), n = 0; if (!U || !U.convertCategory || from === to) return 0;
+        _listBoxes().forEach(function (b) {
+            var e = _byId(b[0]); if (!e) return;
+            var toks = _listTokens(e.value), any = false; if (!toks.length) return;
+            var out = toks.map(function (t) { var x = _listNum(t); if (!_fin(x)) return t; var y = U.convertCategory(x, b[1], from, to); if (!_fin(y)) return t; any = true; return _fmtListNum(y); });
+            if (any) { e.value = out.join(' '); n++; }
+        });
+        return n;
+    }
+    // → true when lists were converted (the caller saves the page)
+    function _listSysSync() {
+        var mk = _byId('wpls_sys'); if (!mk) return false;
+        var cur = _listSys(), was = mk.value, n = 0;
+        if ((was === 'imperial' || was === 'metric') && was !== cur) n = _listConvert(was, cur);
+        mk.value = cur;
+        return n > 0;
+    }
+    function _listSave() { var AS = G.WTS_pageAutosave; try { if (AS && typeof AS.page === 'function' && AS.page() === 'wellperf' && typeof AS.flush === 'function') AS.flush(); } catch (e) {} }
     function _stringsHint() { return _metric() ? 'OD / ID in mm; roughness defaults to new steel (0.015 mm).' : 'OD / ID in inches; roughness defaults to new steel (0.0006 in).'; }
     function _relabelUntagged() {
         var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
@@ -210,6 +234,11 @@
         q('wpv_fc_steps', 'p̄r per step (' + _lab('pressureA', 'psia') + ')');
         q('wpv_fc_gor', 'GOR per step (optional) (' + _lab('gor', 'scf/STB') + ')');
         var h = _byId('wp_strings_hint'); if (h) h.textContent = _stringsHint();
+        // 4.8.1 (wellperf-10): the sensitivity variable lists name the display unit (no change event: the values are not re-suggested)
+        ['wpv_svar', 'wpv_svar2'].forEach(function (id) {
+            var sl = _byId(id); if (!sl || !sl.querySelectorAll) return;
+            Array.prototype.forEach.call(sl.querySelectorAll('option'), function (o) { var k = o.getAttribute('value'); if (k) { var t = _sensVarLabel(k); if (o.textContent !== t) o.textContent = t; } });
+        });
     }
     function _setCtrl(id, v, canonical) {
         var e = _byId(id); if (!e) return false;
@@ -4050,6 +4079,7 @@
             (G.WTS_wp_wellsUi ? G.WTS_wp_wellsUi.html() : '') +                       // B (WP28): all wells — map of operating points
             '<div class="wp-notes" id="wp_notesbox" style="margin:var(--wp-gap) 0"></div>' +
             '</div>' +
+            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wpls_sys" tabindex="-1" autocomplete="off" aria-hidden="true"></div>' +
             '<details class="wp-drawer rp-skip" id="wp_drawer"><summary>Full results <span class="wp-hint" id="wp_drawer_sum" style="margin:0 0 0 6px"></span></summary><div class="wp-drawer-b" id="wp_drawer_b"></div></details>';
     }
 
@@ -4057,6 +4087,7 @@
         body.innerHTML = CSS + '<div id="wp_root">' + _stepsHtml() + _resHtml() + _sectionsHtml() + '</div>';
         // checkbox defaults (the model defaults; restore applies the saved values)
         _tag(UNITS);
+        var lsys = _byId('wpls_sys'); if (lsys) lsys.value = _listSys();     // the restore puts back the system of saved lists (4.8.1)
         ST.M = _read();
         _renderAllTables();
         _syncUi();
@@ -4173,7 +4204,7 @@
         badge: 'Production',
         bc: 'dc-b-green',
         desc: 'Nodal analysis of a well: inflow, vertical lift with deviation, choke and flowline to the separator; operating point and stability, choke sizing, shut-in pressure and liquid loading.',
-        hooks: { silent: true, after: function () { _syncUi(); _renderAllTables(); _sensFit(); G.calcWellPerf(); } },
+        hooks: { silent: true, after: function () { var cv = _listSysSync(); _syncUi(); _renderAllTables(); _sensFit(); if (cv) _listSave(); G.calcWellPerf(); } },
         render: function (body) { return G.renderWellPerf(body); }
     };
 
@@ -4204,7 +4235,7 @@
             if (!_byId('wp_root')) return;
             var d = ev && ev.detail;
             if (d && d.numberFormat) _qlistReformat(_decComma());   // 4.7: a format change, not a unit flip
-            else _qlistUnits();
+            else if (_listSysSync()) _listSave();                    // 4.8.1: every list, from the system it was written in (a same-system event converts nothing)
             _relabelUntagged();
             _renderAllTables();
             G.calcWellPerf();

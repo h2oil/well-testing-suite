@@ -394,6 +394,10 @@ function summaryHtml(c, errors) {
 
 function render(body) {
     injectCss();
+    // 4.8.1 (livedata-19): a re-render in place (the 1,5 option, a project Open) keeps a running live monitor — a second owner holds
+    // the shared station while the old controller lets go, so the station is not disposed and polling / historian logging go on
+    var wasLive = !!(ctl && ctl.monitoring && ctl.monitoring()), HOLD = OWNER + ':rerender';
+    if (wasLive) M.acquire(HOLD);
     if (ctl) ctl.dispose();
     if (M.syncStation) M.syncStation();
     var c = M.getConfig(), n = M.normalizeConfig(c);
@@ -419,6 +423,7 @@ function render(body) {
         '<div id="mbc_res"></div></div>';
     var root = byId('mbc_root');
     ctl = createController(root, n);
+    if (wasLive) { try { ctl.startMonitor(); ctl.live(); } finally { M.release(HOLD); } }
     if (typeof G.calcModbusConfig === 'function') G.calcModbusConfig();
 }
 
@@ -742,6 +747,7 @@ function createController(root, n0) {
         monitor = null; M.release(OWNER); bar();
     }
     C.startMonitor = attachMonitor; C.stopMonitor = detachMonitor;
+    C.monitoring = function () { return !!monitor && !disposed; }; C.live = function () { if (!disposed) live(); };
     C.config = function () { return cfg; };
     function onPage(e) { if (!root.isConnected || (e && e.detail && e.detail.page !== 'modbus')) C.dispose(); }
     function onProject() { if (root.isConnected && typeof G.WTS_rerender !== 'function') { cfg = M.getConfig(); refresh(); } }
