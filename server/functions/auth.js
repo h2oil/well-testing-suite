@@ -19,7 +19,8 @@
 //     code is bound to the range that asked for it (the range is inside the code's HMAC, keys.js bind.attempt 'range:<prefix>')
 //     and a verify tries only the caller's range binding: a code is then usable only from the range it was sent to, so the
 //     owner still signs in from their own range and nobody can pause them, and before the lock at most PRESSURE.fails guesses
-//     ever met at most PRESSURE.sends codes. No schema change: code_issue / code_check are unchanged. The account owner gets one
+//     ever met at most PRESSURE.sends codes (sign-in verifies of one address are serialised by a transaction advisory lock, so
+//     parallel guesses cannot all pass the check before any is counted). No schema change: code_issue / code_check are unchanged. The account owner gets one
 //     notice a day when the lock starts (notice_codes_guarded).
 //   • code/verify for a new account without the current consent answers 409 consent_required and does NOT burn the code.
 //   • stepup_at is set by a code only (session.js); a sign-in revokes the session the request carried.
@@ -227,6 +228,9 @@ async function codeVerify(ctx) {
   const CONSENT = {};
   const res = await S.unitOf(ctx, null, async (unit) => {
     const acc = (await unit.sql`select * from wts.user_by_email(${bidx})`)[0] || null;
+    // one sign-in verify of an address at a time (accounts-1): the counters are read without a row lock, so parallel wrong codes
+    // from many ranges could otherwise all pass the pause / lock checks before any of them is counted (released at commit)
+    await unit.sql`select pg_advisory_xact_lock(hashtextextended(${'wts.verify:' + addrKey(bidx)}, 0))`;
     if (await verifyBlocked(unit, ctx, bidx)) return unit.failAfterCommit('invalid_or_expired');
     // under the range lock only a code sent to this client range can match (accounts-1)
     const hm = ctx.keys.codeCandidates('signin', email, code, (await underPressure(unit, bidx)) ? rangeBind(ctx) : undefined);

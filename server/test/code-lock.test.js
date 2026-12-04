@@ -81,4 +81,30 @@ test.describe('4.7 accounts-1: the range lock of sign-in codes', { skip: !availa
     assert.strictEqual(r.status, 200, 'the owner on their range: ' + JSON.stringify(r.json));
     assert.strictEqual(T.mail.sent.filter((m) => m.to === owner && m.template === 'notice_codes_guarded').length, 1);
   });
+
+  test('sign-in verifies of one address are serialised (the counters are read unlocked); 40 parallel misses all counted, then the lock', async () => {
+    const owner = 'parallel@company.example';
+    await T.signIn(T.browser({ ip: '192.0.2.40' }), owner);
+    const home = T.browser({ ip: '192.0.2.41' });
+    await start(home, owner);
+    const early = codes(owner).pop();                              // unbound (quiet address)
+    // a verify waits while another transaction holds the address's verify lock
+    const key = 'wts.verify:' + T.keys.emailBidx(owner).toString('hex').slice(0, 32);
+    let release = null; let held = null;
+    const gate = new Promise((r) => { held = r; });
+    const holder = T.db.sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`; held(); await new Promise((r) => { release = r; }); });
+    await gate;
+    let done = false;
+    const pending = verify(T.browser({ ip: '198.22.0.5' }), owner, '12345678').then((r) => { done = true; return r; });
+    await new Promise((r) => setTimeout(r, 400));
+    assert.strictEqual(done, false, 'the verify waits for the address lock');
+    release(); await holder;
+    assert.strictEqual((await pending).status, 400);
+    // 40 wrong codes at once from 40 ranges: no deadlock, every one counted, and the lock holds afterwards
+    const rs = await Promise.all(Array.from({ length: 40 }, (_, g) => verify(T.browser({ ip: '198.23.' + g + '.5' }), owner, String(80000000 + g))));
+    assert.ok(rs.every((r) => r.status === 400));
+    const n = (await T.db.sql`select sum(n)::int as n from wts.rate_counters where bucket = ${'codeVerifyFailAddrDay:' + T.keys.emailBidx(owner).toString('hex').slice(0, 32)}`)[0].n;
+    assert.strictEqual(n, 41, 'every miss counted');
+    assert.strictEqual((await verify(T.browser({ ip: '198.24.0.5' }), owner, early)).status, 400, 'locked: a code from another range is refused');
+  });
 });
