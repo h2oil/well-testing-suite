@@ -75640,6 +75640,7 @@ function summaryOf(st) {
         shrink_pct: isNum(R.shrink_pct) ? R.shrink_pct : null,
         batches: B.slice(Math.max(0, B.length - 10)),
         // 4.8 (appended): running batch meter factor and time-weighted batch rate over every non-cushion batch since the reset
+        designVsLive: (function (dv) { return dv ? { basis: dv.basis, rows: dv.rows.map(function (r) { return { k: r.k, design: r.design, live: r.live, d: r.d }; }) } : null; })(designVsLive(st, _sim, designOf())),
         meterFactor: (function (m) { return m ? { n: m.n, factor: isNum(m.factor) ? m.factor : null, twaRate_stbd: isNum(m.twaRate_stbd) ? m.twaRate_stbd : null,
             tankOil_stb: num(m.tankOil_stb, 0), meterOil_stb: num(m.meterOil_stb, 0) } : null; })(mfOf(st)),
         alarms: ids,
@@ -75891,6 +75892,7 @@ var CSS = [
 '.wtsl-pop{padding:8px 10px;min-width:220px}',
 '.wtsl-pop .r{display:flex;justify-content:space-between;gap:14px;padding:3px 0;font-size:12px}.wtsl-pop .r span:first-child{color:#8b949e}',
 '.wtsl-pop .r span:last-child{font:600 12px/1.3 var(--hmi-mono)}',
+'.wtsl-dvl td:not(:first-child),.wtsl-dvl th{text-align:right;font:600 11px/1.3 var(--hmi-mono)}.wtsl-dvl-n{font-size:10px;color:#8b949e;margin-top:4px;max-width:320px}',
 /* stage overlays */
 '.wtsl-paused{position:absolute;z-index:10;left:10px;top:8px;padding:5px 9px;border-radius:5px;background:rgba(13,17,23,.88);border:1px solid #30363d;',
 ' font:700 10px/1 system-ui,sans-serif;letter-spacing:1.6px;color:#8b949e;pointer-events:none}',
@@ -76240,6 +76242,44 @@ function speedLagOf(st) {
     var sp = num(st.speed, 0), ach = Math.max(0, Math.round(hl.achievedSpeed));
     return { ach: ach, msg: 'This device cannot keep up with ×' + sp + ': the simulation runs at about ×' + ach + ' (simulated time runs slower than the chosen speed; a timed exercise takes longer)' };
 }
+// 4.8 (audit simulator-improve-results-match-live) Design vs live: the host's rig-aware design point (window.wtsDesignView, the
+// steady walk of the rig-up handed over) against the live run. Pressures: the mean of the engine history over the last 300 s of sim
+// time (Pwh, Pchoke = the CK-101 outlet, Psep); separator temperature: now; rates, GOR and BS&W: the separator meters (already
+// smoothed, τ 600 s). designVsLive(st, sim, design) → {basis, rows: [{k, label, cat, design, live, d, dTxt}]} (field units)
+var DVL_WIN_S = 300;
+function histMean(sim, key, tNow) {
+    try {
+        var h = sim && typeof sim.getHistory === 'function' ? sim.getHistory(key) : null;
+        if (!h || !h.t || !h.t.length) return NaN;
+        var s = 0, n = 0;
+        for (var i = 0; i < h.t.length; i++) if (h.t[i] >= tNow - DVL_WIN_S - 1e-9 && isNum(h.y[i])) { s += h.y[i]; n++; }
+        return n ? s / n : NaN;
+    } catch (e) { return NaN; }
+}
+function designVsLive(st, sim, D) {
+    if (!st) return null;
+    var d = D && typeof D === 'object' ? D : {}, R = st.rates || {}, sepd = R.separated !== false, t = num(st.t, 0);
+    var gor = isNum(R.gorTot_scf_stb) ? R.gorTot_scf_stb : R.gor_scf_stb;
+    var rows = [
+        { k: 'Pwh', label: 'Wellhead P', cat: 'pressureG', design: d.Pwh, live: histMean(sim, 'Pwh', t), pct: true },
+        { k: 'Pco', label: 'Choke out P (CK-101)', cat: 'pressureG', design: d.Pco, live: histMean(sim, 'Pchoke', t), pct: true },
+        { k: 'Psep', label: 'Separator P', cat: 'pressureG', design: d.Psep, live: sepd ? histMean(sim, 'Psep', t) : NaN, pct: true },
+        { k: 'Tsep', label: 'Separator T', cat: 'temperature', design: d.Tsep, live: sepd && st.sep ? st.sep.T : NaN, abs: 'tempDelta' },
+        { k: 'gas', label: 'Gas', cat: 'gasRate', design: d.Qg, live: sepd ? R.gas_mmscfd : NaN, pct: true },
+        { k: 'oil', label: 'Oil', cat: 'oilRate', design: d.Qo, live: sepd ? num(R.oilMeter_stbd, R.oil_stbd) : NaN, pct: true },
+        { k: 'water', label: 'Water', cat: 'liquidRate', design: d.Qw, live: sepd ? num(R.waterMeter_bpd, R.water_bpd) : NaN, pct: true },
+        { k: 'gor', label: 'GOR', cat: 'gor', design: d.gor, live: sepd ? gor : NaN, pct: true },
+        { k: 'bsw', label: 'BS&W', cat: 'percent', design: d.bsw, live: sepd ? R.bsw_pct : NaN, pts: true }];
+    rows.forEach(function (r) {
+        r.design = isNum(r.design) ? r.design : null; r.live = isNum(r.live) ? r.live : null; r.d = null; r.dTxt = '—';
+        if (r.design === null || r.live === null) return;
+        if (r.pct && Math.abs(r.design) >= 1) { r.d = (r.live - r.design) / Math.abs(r.design) * 100; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, 'ratio', 1) + ' %'; }
+        else if (r.abs) { r.d = r.live - r.design; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, r.abs, 1); }
+        else { r.d = r.live - r.design; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, 'ratio', 1) + (r.pts ? ' pts' : ''); }
+    });
+    return { basis: d.basis || (D ? 'full rig-up' : 'no design calculation yet'), win_s: DVL_WIN_S, separated: sepd, rows: rows };
+}
+function designOf() { try { return typeof G.wtsDesignView === 'function' ? G.wtsDesignView() : null; } catch (e) { return null; } }
 // 4.8 batch meter factor block of the snapshot (gauge.mf) once a batch has closed; null before (or from an older engine)
 function mfOf(st) { var m = st && st.gauge && st.gauge.mf; return m && m.n > 0 ? m : null; }
 function hostResults(rig) {
@@ -79577,7 +79617,8 @@ function createController(vizEl, mopts) {
                 it.push({ h: 'Labels' });
                 LABEL_MODES.forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
             }
-            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!prefs.trends });
+            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!prefs.trends },
+                { act: 'dvl', label: 'Design vs live' });
             if (mode === '3d') { it.push({ h: 'Quality' }); QUALS.forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); }); }
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
         }
@@ -79587,12 +79628,14 @@ function createController(vizEl, mopts) {
     function closePop() { if (E.pop && E.pop.parentNode) E.pop.parentNode.removeChild(E.pop); E.pop = null; popGroup = null; }
     function openPop(group, anchor) {
         if (popGroup === group) { closePop(); return; }
+        // 4.8: the Design vs live button sits inside the pop it replaces — anchor the new pop where the old one was
+        var inPop = !!(E.pop && anchor && E.pop.contains && E.pop.contains(anchor)), oldR = inPop ? E.pop.getBoundingClientRect() : null;
         closeMenu(); closePop();
         if (group === 'alarm') { toggleDrawer(true); return; }
         var el = mk('div', 'wtsl-pop rp-skip'); el.setAttribute('data-wts-ui', '');
         E.pop = el; popGroup = group;
         updatePop(state());
-        var vr = vizEl.getBoundingClientRect(), ar = anchor.getBoundingClientRect();
+        var vr = vizEl.getBoundingClientRect(), ar = oldR ? { left: oldR.left, top: oldR.bottom } : anchor.getBoundingClientRect();
         el.style.visibility = 'hidden'; vizEl.appendChild(el);
         var w = el.offsetWidth, h = el.offsetHeight;
         el.style.left = clamp(ar.left - vr.left, 8, Math.max(8, vr.width - w - 8)) + 'px';
@@ -79640,7 +79683,16 @@ function createController(vizEl, mopts) {
                 (u2Dual(st) ? surgeRoles(u2s.comps, u2s, st, 'surge2') : 'inlet ' + (u2s.inlet ? 'OPEN' : 'SHUT')) + ' · LCV-202 ' + xfer2Short(st)]);
             if (rigIn(st, 'desander') && st.desander) { var ds0 = st.desander.sand || {}; rows.push(['DS-101 sand', pctStr(ds0.acc_frac) + ' · ' + fmtU(ds0.acc_lb, 'mass', 0)]); }
         }
-        setHTML(E.pop, rows.map(function (r) { return '<div class="r"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>'; }).join(''));
+        if (popGroup === 'design') {
+            var dv = designVsLive(st, _sim, designOf());
+            setHTML(E.pop, '<div class="wtsl-sh">Design vs live &middot; ' + esc(dv ? dv.basis : '—') + '</div>' + (dv ? '<table class="wtsl-bt wtsl-dvl"><tr><th></th><th>Design</th><th>Live</th><th>&Delta;</th></tr>' +
+                dv.rows.map(function (r) { return '<tr><td>' + esc(r.label) + '</td><td>' + esc(fmtU(r.design, r.cat)) + '</td><td>' + esc(fmtU(r.live, r.cat)) + '</td><td>' + esc(r.dTxt) + '</td></tr>'; }).join('') +
+                '</table><div class="wtsl-dvl-n">Live: pressures = the mean of the last 5 min of sim time, separator T now, rates = the separator meters (smoothed). Design: the steady calculation of this rig-up.</div>' : ''));
+            return;
+        }
+        if (popGroup === 'rates' || popGroup === 'press') rows.push(['', '']);
+        setHTML(E.pop, rows.map(function (r) { return r[0] === '' ? '<div class="r"><button type="button" data-wts-ui class="wtsl-b" data-act="tile" data-v="design">Design vs live &#9656;</button></div>' :
+            '<div class="r"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>'; }).join(''));
     }
     function showKeys(onOff) {
         keysOpen = onOff == null ? !keysOpen : !!onOff;
@@ -79817,6 +79869,7 @@ function createController(vizEl, mopts) {
             case 's2route': setRoute(v); break;
             case 'xfer2-reset': resetXfer2(); break;
             case 'tile': openPop(v, el); break;
+            case 'dvl': closeMenu(); openPop('design', E.h.clock || el); break;   // 4.8 (More menu, small screens)
         }
     }
     function closeToast(el) { var t = el && el.closest && el.closest('.wtsl-toast'); if (t && t.parentNode) t.parentNode.removeChild(t); }
@@ -80084,7 +80137,7 @@ G.WTS_live = {
     version: VERSION,
     mount: mount,
     getSim: function () { return _sim; },
-    speedLagOf: speedLagOf, mfOf: mfOf,             // 4.8: speed lag and batch meter factor readers (HUD, T-301 card, summary)
+    speedLagOf: speedLagOf, mfOf: mfOf, designVsLive: designVsLive,             // 4.8: speed lag and batch meter factor readers (HUD, T-301 card, summary)
     fmtU: fmtU,
     fmtParts: fmtParts,
     unitsConv: unitsConv,
@@ -184994,7 +185047,7 @@ G.WTS_modbusBridgeSetup = {
 // ══════════════════════════════════════════════════════════════
 const WTS_PIPES={'2':{'40':2.067,'80':1.939,'160':1.687},'3':{'40':3.068,'80':2.900,'160':2.624},'4':{'40':4.026,'80':3.826,'160':3.438},'6':{'40':6.065,'80':5.761,'160':5.187},'8':{'40':7.981,'80':7.625,'160':6.813},'10':{'40':10.020,'80':9.564,'160':8.500}};
 
-const WTS_IDS=['wts_Pwh','wts_Twh','wts_Qg','wts_Qo','wts_Qw','wts_SGg','wts_API','wts_bean','wts_Cd','wts_Thtr','wts_htrEff','wts_bypass','wts_Psep','wts_nps1','wts_sch1','wts_len1','wts_nps2','wts_sch2','wts_len2','wts_nps3','wts_sch3','wts_len3','wts_nps4','wts_sch4','wts_len4','wts_nps5','wts_sch5','wts_len5','wts_nps6','wts_sch6','wts_len6','wts_Cfac','wts_eps','wts_sepID','wts_sepL','wts_Psurge','wts_surgeCap','wts_gtCap','wts_sandPptb','wts_sandGas','wts_sandD50','wts_dsRating','wts_dsAcc','wts_SITHP','wts_surge2Cap','wts_bean2','wts_ck2Pos','wts_sepByDest','wts_sepByP','wts_ckLeg','wts_beanFix','wts_lpNps','wts_lpSch','wts_lpLen'];
+const WTS_IDS=['wts_lineLaw','wts_ckLaw','wts_Pwh','wts_Twh','wts_Qg','wts_Qo','wts_Qw','wts_SGg','wts_API','wts_bean','wts_Cd','wts_Thtr','wts_htrEff','wts_bypass','wts_Psep','wts_nps1','wts_sch1','wts_len1','wts_nps2','wts_sch2','wts_len2','wts_nps3','wts_sch3','wts_len3','wts_nps4','wts_sch4','wts_len4','wts_nps5','wts_sch5','wts_len5','wts_nps6','wts_sch6','wts_len6','wts_Cfac','wts_eps','wts_sepID','wts_sepL','wts_Psurge','wts_surgeCap','wts_gtCap','wts_sandPptb','wts_sandGas','wts_sandD50','wts_dsRating','wts_dsAcc','wts_SITHP','wts_surge2Cap','wts_bean2','wts_ck2Pos','wts_sepByDest','wts_sepByP','wts_ckLeg','wts_beanFix','wts_lpNps','wts_lpSch','wts_lpLen'];
 // v3.4.2 (DECISIONS 1): the V-101-out destination defaults to the surge tank T-201 on the page (the engine DEFAULTS stay 'flare').
 // One-time migration of the autosave: a stored 'flare' (legacy list wts_wts and the page record wts_page_wts) becomes 'surge'
 // unless the marker wts_sepByDest_m1 is set, then the marker is written. Project files keep their value: opening one, New and a
@@ -185087,6 +185140,8 @@ function renderWTS(body){
         <div class="fg-item"><label>C-Factor</label><input type="number" id="wts_Cfac" value="100" min="50" max="300">
           <span style="font-size:10px;color:var(--text3)">Clean:100 | Inhibited:125&ndash;150</span></div>
         <div class="fg-item"><label>Pipe Roughness (in)</label><input type="number" id="wts_eps" value="0.0018" step="0.0001"></div>
+        <div class="fg-item"><label>Line &Delta;P law (segments 1&ndash;4)</label><select id="wts_lineLaw"><option value="homog" selected>Homogeneous (default)</option><option value="bb">Beggs &amp; Brill with Payne corrections</option></select></div>
+        <div class="fg-item"><label>CK-101 capacity law</label><select id="wts_ckLaw"><option value="gas" selected>API 14B gas nozzle (default)</option><option value="sachdeva">Sachdeva two-phase (provisional)</option></select></div>
       </div></div>
       <div id="wts_res"></div>
     </div></div></div>`;
@@ -185184,6 +185239,17 @@ window.calcWTS=function(){
     const lpNpsIn=selV('wts_lpNps'),lpLenIn=gv('wts_lpLen');
     const lpNps=lpNpsIn==='2'||lpNpsIn==='4'?+lpNpsIn:3,lpSch=selV('wts_lpSch')==='80'?80:40,
           lpLen=isFinite(lpLenIn)&&lpLenIn>0?wtsClamp(lpLenIn,10,5000):150;
+    // 4.8 (audit welltest-11 / welltest-12): calculation-method options, both off by default (an absent field = the default law).
+    //   wts_lineLaw 'bb'  the multiphase segments 1-4 (and the whole-stream seg 5 with V-101 out) by the Beggs & Brill march of the
+    //                     Flowline page (WTS_flowline_march: Payne corrections, Colebrook friction, flowing PVT, horizontal pipe, the
+    //                     segment inlet temperature) for the pressure drop; velocity, erosional limit and J-T stay as before. Beggs &
+    //                     Brill is pinned to a published example (WTS_flowline_corr.bb.verified, wellperf-validate D17 'pinned'); the
+    //                     homogeneous law stays the default so the steady figures, the goldens and the help course are unchanged
+    //   wts_ckLaw 'sachdeva'  CK-101 regime and capacity from the Sachdeva et al. (1986) two-phase model (WTS_chokeperf_sachdeva;
+    //                     verified:false → labelled provisional, never a default, D17) with the page Cd, k 1.28, all gas free at the
+    //                     inlet (no Rs, as the walk); a liquid-only stream is then capacity-limited too. CK-102 keeps the gas law
+    const LINE_LAW=selV('wts_lineLaw')==='bb'?'bb':'homog',CK_LAW=selV('wts_ckLaw')==='sachdeva'?'sachdeva':'gas';
+    const lawWarn=[];
     const DESIGN_P_CK2=1440;   // psig, line CK-101 → CK-102 and the bypass path (ASME B16.5 Class 600 at ambient, ASSUMPTION; D16)
     // Gas props
     const Mg=28.97*SGg;
@@ -185233,7 +185299,9 @@ window.calcWTS=function(){
         if(Re>4000){const t=er/3.7+5.74/Math.pow(Re,0.9);ff=0.25/Math.pow(Math.log10(t),2);}
         else ff=Re>0?64/Re:0.04;
         ff=Math.min(ff,0.1);
-        const dP=L>0&&Dft>0?ff*(L/Dft)*rhom*vel*vel/(2*32.174*144):0;
+        let dP=L>0&&Dft>0?ff*(L/Dft)*rhom*vel*vel/(2*32.174*144):0,bbX=null;
+        if(LINE_LAW==='bb'&&phase==='multi'&&L>0&&Dft>0)bbX=segBB(n,P0,T0,q,L,ID);
+        if(bbX)dP=bbX.dP;
         const jt=phase==='gas'?7:phase==='liquid'?0:3;
         const dT=jt*dP/1000;
         // Liquid lines: check 10 ft/s as conservative limit (not erosional)
@@ -185241,10 +185309,24 @@ window.calcWTS=function(){
         const vSt=phase==='liquid'
             ? (vel>velLimit?'EXCEED':vel>0.8*velLimit?'WARNING':'OK')
             : (vel>ve?'EXCEED':vel>0.8*ve?'WARNING':'OK');
-        return{nps,sch,ID,L,phase,P0,Pout:Math.max(P0-dP,0),T0,Tout:T0-dT,vel,ve:velLimit,rhom,dP,dT,z,Re,ff,
+        const out={nps,sch,ID,L,phase,P0,Pout:Math.max(P0-dP,0),T0,Tout:T0-dT,vel,ve:velLimit,rhom,dP,dT,z,Re,ff,
             Thyd:Thyd(Pp),hydR:phase!=='liquid'&&T0<Thyd(Pp),
             vSt,vPct:velLimit>0?vel/velLimit*100:0};
+        if(bbX){out.law='bb';out.hl=bbX.hl;out.pattern=bbX.pattern;}
+        return out;
     };
+    // the Beggs & Brill march of one horizontal segment from its inlet (P0 psig, T0 °F) at the rate factor q; null → the homogeneous
+    // law with a warning (no Flowline module, no PVT library, a lost march)
+    function segBB(n,P0,T0,q,L,ID){
+        const M=window.WTS_flowline_march;
+        if(typeof M!=='function'){lawWarn.push('the Flowline module is not loaded');return null;}
+        try{
+            const r=M([{name:'seg'+n,len:L,id:ID,dz:0}],{qo:Qo*q,qw:Qw*q,qg:Qg*q,api:API,sgg:SGg,sgw:1.0},P0,T0,T0,{rough:epsIn,payne:true});
+            if(!r||r.ok===false||r.lost||!isFinite(r.dp)){lawWarn.push('segment '+n+(r&&r.lost?' could not be marched ('+String(r.lost.reason||'lost')+')':' has no PVT result'));return null;}
+            const pr=r.profile&&r.profile.length?r.profile[r.profile.length-1]:{};
+            return {dP:Math.max(0,r.dp),hl:isFinite(pr.hl)?pr.hl:null,pattern:pr.pattern==null?null:String(pr.pattern)};
+        }catch(e){lawWarn.push('segment '+n+': '+String(e&&e.message||e));return null;}
+    }
     // ── Walk system ──
     // Seg 1: WH → SSV (multiphase, negligible ΔP from WH)
     const s1=seg(1,Pwh,Twh,'multi');
@@ -185306,7 +185388,7 @@ window.calcWTS=function(){
         for(let it=0;it<nIt;it++){                                  // fixed point: arrival pressure → P0
             Tco=Tci-jtOf(Pci-Pco);
             s3=seg(3,Pco,Tco,'multi',qs);Phi=s3.Pout;Thi=s3.Tout;
-            Pho=Phi-hdP;Tho=bypass?Thi:Math.max(Thtr,Thi);
+            Pho=Phi-hdP;Tho=bypass||o.noHeat?Thi:Math.max(Thtr,Thi);
             s4=seg(4,Pho,Tho,'multi',qs);
             if(m5){s5=seg(5,s4.Pout,s4.Tout,'multi',qs);const R=Pco-s3.dP-hdP-s4.dP-s5.dP-P0;
                 let st=R;if(it>0&&Pco!==Pp&&(R-Rp)/(Pco-Pp)>0.2)st=R*(Pco-Pp)/(R-Rp);
@@ -185314,12 +185396,29 @@ window.calcWTS=function(){
             else Pco+=P0-s4.Pout;
         }
         Tco=Tci-jtOf(Pci-Pco);
-        s3=seg(3,Pco,Tco,'multi',qs);Phi=s3.Pout;Thi=s3.Tout;Pho=Phi-hdP;Tho=bypass?Thi:Math.max(Thtr,Thi);s4=seg(4,Pho,Tho,'multi',qs);
+        s3=seg(3,Pco,Tco,'multi',qs);Phi=s3.Pout;Thi=s3.Tout;Pho=Phi-hdP;Tho=bypass||o.noHeat?Thi:Math.max(Thtr,Thi);s4=seg(4,Pho,Tho,'multi',qs);
         if(m5)s5=seg(5,s4.Pout,s4.Tout,'multi',qs);
         return {Pco,Tco,s3,s4,s5,Phi,Thi,Pho,Tho};
     };
     // CK-101 regime and capacity at its outlet pressure (the v3.3.1 rule, at the rate Q·qs)
+    // 4.8 CK-101 by Sachdeva et al. (1986) (CK_LAW 'sachdeva'): regime from the model's critical ratio, capacity = the mass flux at
+    // max(p2/p1, y_c) × the bean area against the whole stream's mass rate; Qcap = the gas rate at that capacity (same GLR), QLcap the
+    // liquid; null → the gas law (the caller says why in a warning)
+    const mdT=mdG+mdO+mdW,rhoLiq=Qo_cfs+Qw_cfs>0?(mdO+mdW)/(Qo_cfs+Qw_cfs):rhoOil;
+    const ckSach=(P2,qs)=>{
+        const F=window.WTS_chokeperf_sachdeva;
+        if(typeof F!=='function'){lawWarn.push('the Choke Performance module is not loaded');return null;}
+        if(!(mdT>0))return null;
+        const P2a=Math.max(P2+14.696,0.01),x1=mdG/mdT;
+        const r=F({s64:bean,cd:Cd_ck,p1a:P1a,p2a:Math.min(P2a,P1a*(1-1e-9)),x1,rhoL:rhoLiq,rhoG1:rhoG(P1a,Tabs_ck),k:k_ck,sg:SGg});
+        if(!r||!r.ok||!isFinite(r.w)){lawWarn.push('CK-101: '+(r&&r.errors&&r.errors[0]||'no solution'));return null;}
+        const need=mdT*qs,ratio=P2a/P1a,f=need>0?r.w/need:0;
+        let regime=r.critical?'Critical':'Subcritical',fl=need>r.w*1.01;
+        if(P2>=Pci-0.5){regime='No Flow';fl=true;}
+        return {regime,flowLimited:fl,Qcap:regime==='No Flow'?0:Q_mscfd*qs*f,QLcap_bpd:regime==='No Flow'?0:(Qo+Qw)*qs*f,ratio,yc:r.yc,w_lbs:r.w,x1,law:'sachdeva'};
+    };
     const ck1Of=(P2,qs)=>{
+        if(CK_LAW==='sachdeva'){const c=ckSach(P2,qs);if(c)return {regime:c.regime,flowLimited:c.flowLimited,Qcap:c.Qcap,ratio:c.ratio};}
         const Qreq=Q_mscfd*qs,pr=(P2+14.696)/P1a;let regime,fl=false,cap=Q_crit_max;
         if(Qg<=0)regime='No Flow';
         else if(P2>=Pci-0.5){regime='No Flow';fl=true;cap=0;}
@@ -185380,6 +185479,8 @@ window.calcWTS=function(){
     else if(Pco>=Pci-0.5){regime='No Flow';flowLimited=true;Qcap=0;}
     else if(pratio<=rCrit){regime='Critical';flowLimited=Q_mscfd>Q_crit_max*1.01;}
     else{regime='Subcritical';Qcap=preFac*Math.sqrt(fInner(pratio));flowLimited=Q_mscfd>Qcap*1.01;}
+    const ckS=CK_LAW==='sachdeva'?ckSach(Pco,1):null;
+    if(ckS){regime=ckS.regime;flowLimited=ckS.flowLimited;Qcap=ckS.Qcap;}
     const dPchk=Pci-Pco, dTjt=jtOf(dPchk);
     const dTh=Tho-Thi;
     const CpG=0.56,CpO=0.50,CpW=1.0;
@@ -185473,7 +185574,11 @@ window.calcWTS=function(){
                 sit_psig:sitV,sitEst,designP_psig:DESIGN_P_CK2,ratingOK:sitV<=DESIGN_P_CK2,
                 warnings:ws};
         };
-        ck2Blk=ck2Block(Psep,false,regime);
+        // 4.8: a method fallback inside a block walk goes into that block's warnings, not the base page (lawWarn holds the base ones)
+        const lwTake=(blk,n0)=>{if(lawWarn.length<=n0)return;const u=lawWarn.slice(n0).filter((x,i,a)=>a.indexOf(x)===i);lawWarn.length=n0;
+            if(blk&&Array.isArray(blk.warnings))blk.warnings.push({t:'warn',msg:'Calculation method: '+u.slice(0,3).join('; ')+' — the default law is used there'});};
+        let lw0=lawWarn.length;
+        ck2Blk=ck2Block(Psep,false,regime);lwTake(ck2Blk,lw0);
         // V-101 out: the whole stream to the burner / flare line (header P_FLARE_HDR), a production line at P psig or (v3.4.2, the
         // page default; a page without the input too) the surge tank T-201 at its set point (0-30 psig, no Psep − 10 bound), walked
         // through seg 5 'multi' with the flare-line geometry like 'line' (ASSUMPTION); an unknown value → the burner line
@@ -185504,8 +185609,8 @@ window.calcWTS=function(){
             surgeP_psig:wtsClamp(PsurgeRaw,0,30),designP_psig:DESIGN_P_CK2,warnings:wb,
             ck2:noK2?{v:1,bean:bean2,pos:ck2Pos,skipped:true,note:'no surge tank in the rig-up: the burner-line fallback is walked without the two-stage CK-102 walk (choose the burner line for it)'}:ck2Block(P0b,true,cb.regime)};
         };
-        sepByBlk=sbOf(sepByDest);
-        if(sepByDest==='surge')sepByBlk.alt=sbOf('flare',true);
+        lw0=lawWarn.length;sepByBlk=sbOf(sepByDest);lwTake(sepByBlk,lw0);
+        if(sepByDest==='surge'){lw0=lawWarn.length;sepByBlk.alt=sbOf('flare',true);lwTake(sepByBlk.alt,lw0);}
     }catch(e){ck2Blk=null;sepByBlk=null;console.warn('[WTS] flow blocks',e);}
     // ── v3.4.2 LP flare line / tank gas (flow.lp; display only, the base walk is read-only). GOR1 = separator gas over the oil;
     //    GOR2 = the Standing flash from the separator to the surge tank at the separator temperature (the engine's ΔRs of qFlashD:
@@ -185593,7 +185698,7 @@ window.calcWTS=function(){
     segs.forEach((s,i)=>{
         if(s.vSt==='EXCEED')warns.push({t:'error',seg:i,m:`${segNm[i]}: Velocity ${fmt(s.vel,0)} ft/s EXCEEDS ${s.phase==='liquid'?'liquid limit':'erosional limit'} ${fmt(s.ve,0)} ft/s`});
         else if(s.vSt==='WARNING')warns.push({t:'warn',seg:i,m:`${segNm[i]}: Velocity ${fmt(s.vel,0)} ft/s is ${fmt(s.vPct,0)}% of limit — consider upsizing`});
-        if(s.hydR)warns.push({t:'info',m:`${segNm[i]}: Hydrate risk — ${fmt(s.T0,0)}&deg;F &lt; hydrate ${fmt(s.Thyd,0)}&deg;F`});
+        if(s.hydR)warns.push({t:'info',hseg:i,m:`${segNm[i]}: Hydrate risk — ${fmt(s.T0,0)}&deg;F &lt; hydrate ${fmt(s.Thyd,0)}&deg;F`});
     });
     if(flowLimited)warns.push({t:'error',m:ckFix?`Choke is flow-limited — positive choke ${bean}/64" at Cd=${Cd_ck} can only pass ${fmt(Qcap/1000,2)} MMSCFD; requested ${fmt(Qg,2)} MMSCFD. Switch to the adjustable choke (change the positive bean while its leg is on standby) or reduce rate.`:`Choke is flow-limited — bean ${bean}/64" at Cd=${Cd_ck} can only pass ${fmt(Qcap/1000,2)} MMSCFD; requested ${fmt(Qg,2)} MMSCFD. Increase bean or reduce rate.`});
     if(regime==='No Flow'&&Qg>0)warns.push({t:'error',m:'Separator back-pressure exceeds the choke upstream pressure — no flow possible'});
@@ -185604,6 +185709,10 @@ window.calcWTS=function(){
     if(flBlk&&flBlk.vSt!=='OK')warns.push({t:flBlk.vSt==='EXCEED'?'error':'warn',m:`Flare line (PCV-101 → tip, screening): Mach ${fmt(flBlk.machOut,2)} at the tip (${uW(flBlk.velOut,'velocity',0,'ft/s',1)}) — ${flBlk.vSt==='EXCEED'?'above 0.7: check the flare line size (Flowline page)':'above 0.5: consider a larger flare line'}`});
     // 4.6.2 review: the line needs more back pressure than the simulator's header set point (Node table) at this gas rate
     if(flBlk&&flBlk.hdrOver)warns.push({t:'warn',m:`Flare line (PCV-101 → tip, screening): back pressure ${uW(flBlk.Pin_psig,'pressureG',1,'psig')} at the PCV-101 outlet is above the ${uW(flBlk.hdrSet_psig,'pressureG',0,'psig')} header set point — the line cannot pass this gas rate at the set point; check the flare line size or length`});
+    // 4.8 method options: a fallback to the default law is said once; the provisional choke model is labelled (D17)
+    if(LINE_LAW!=='homog'||CK_LAW!=='gas'){const u=lawWarn.filter((x,i)=>lawWarn.indexOf(x)===i);
+        if(u.length)warns.push({t:'warn',m:'Calculation method: '+u.slice(0,3).map(x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')).join('; ')+' &mdash; the default law is used there'});
+        if(ckS)warns.push({t:'info',m:'CK-101 capacity by Sachdeva et al. (1986) two-phase model: provisional &mdash; not verified against a published example; CK-102 keeps the gas nozzle law'});}
     if(LAWS.jt&&jtWarn)warns.push({t:'warn',m:`J-T cooling: real-gas expansion not available (${String(jtWarn).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}), the linear estimate 0.07 °F/psi × gas heat-capacity share is shown`});
     else if(LAWS.jt&&jtClAt(Pci-Pco))warns.push({t:'info',m:`J-T cooling: the gas alone would leave the choke below ${uW(-80,'temperature',0,'°F')}, the bound of the real-gas correlation — the cooling shown is a lower bound`});
     // #wts_warn and #wts_res are painted by wtsPaint at the end (v3.3.3: the rig-dependent rows of wtsRenderResults)
@@ -185630,12 +185739,15 @@ window.calcWTS=function(){
     });
     const iRowEnd=h.length;
     h+='</table></div>';
-    h+='<div class="rbox" style="margin-top:10px"><div class="rbox-title">Pipe Segment Analysis</div>';
+    h+='<div class="rbox" style="margin-top:10px"><div class="rbox-title">Pipe Segment Analysis'+(LINE_LAW==='bb'?' &mdash; Beggs &amp; Brill (Payne) &Delta;P on the multiphase segments':'')+'</div>';
+    const iSegRows=[];                                          // 4.8: [start, end) of each segment row (wtsPaint marks rig-up items out of line)
     h+='<table class="dtable" style="font-size:11px"><tr><th>Segment</th><th>Pipe</th><th>ID ('+UL('lengthSmall','in')+')</th><th>Vel ('+UL('velocity','ft/s')+')</th><th>Limit ('+UL('velocity','ft/s')+')</th><th>%Limit</th><th>&Delta;P ('+UL('pressure','psi')+')</th><th>&Delta;T ('+UL('tempDelta','&deg;F')+')</th><th>Status</th></tr>';
     segs.forEach((s,i)=>{
         const vc=s.vSt==='EXCEED'?'var(--red)':s.vSt==='WARNING'?'var(--yellow)':'var(--green)';
-        h+=`<tr><td style="font-weight:600">${segNm[i]}</td><td>${s.nps}"/SCH${s.sch}</td><td>${UV(s.ID,'lengthSmall',3,1)}</td><td style="color:${vc};font-weight:700">${UV(s.vel,'velocity',1,2)}</td><td>${UV(s.ve,'velocity',0,1)}</td><td style="color:${vc}">${fmt(s.vPct,0)}%</td><td>${UV(s.dP,'pressure',1)}</td><td>${UV(s.dT,'tempDelta',1)}</td><td style="color:${vc};font-weight:700">${s.vSt}${s.hydR?' &#10052;':''}</td></tr>`;
+        iSegRows.push(h.length);
+        h+=`<tr><td style="font-weight:600">${segNm[i]}</td><td>${s.nps}"/SCH${s.sch}</td><td>${UV(s.ID,'lengthSmall',3,1)}</td><td style="color:${vc};font-weight:700">${UV(s.vel,'velocity',1,2)}</td><td>${UV(s.ve,'velocity',0,1)}</td><td style="color:${vc}">${fmt(s.vPct,0)}%</td><td>${UV(s.dP,'pressure',1)}</td><td>${UV(s.dT,'tempDelta',1)}</td><td style="color:${vc};font-weight:700">${s.vSt}${s.hydR?' &#10052;':''}${s.law==='bb'?` &middot; ${String(s.pattern||'').replace(/[<>&"]/g,'')} H<sub>L</sub> ${fmt(s.hl,2)}`:''}</td></tr>`;
     });
+    const iSegEnd=h.length;
     h+='</table></div>';
     h+=`<div class="rbox" style="margin-top:10px"><div class="rbox-title">Choke (API 14B nozzle equation)</div>
         <div class="rrow"><span class="rl">Bean / Cd</span><span class="rv">${ckFix?'positive choke ':''}${bean}/64" (${fmt(bean/64,3)}") &middot; Cd=${Cd_ck}</span></div>${ckFix?`
@@ -185644,11 +185756,14 @@ window.calcWTS=function(){
         <div class="rrow"><span class="rl">Downstream P (separator back-pressure)</span><span class="rv" style="color:var(--accent);font-weight:700">${uF(Pco,'pressureG',0,'psig')}</span></div>
         <div class="rrow"><span class="rl">P Ratio (P2/P1)</span><span class="rv">${fmt(pratio,3)}</span></div>
         <div class="rrow"><span class="rl">Flow Regime</span><span class="rv" style="color:${flowLimited?'var(--red)':regime==='Critical'?'var(--purple)':regime==='Subcritical'?'var(--green)':'var(--text3)'};font-weight:700">${regime}${flowLimited?' (flow-limited)':''}</span></div>
-        <div class="rrow"><span class="rl">Max Rate at this ratio</span><span class="rv">${uF(Qcap/1000,'gasRate',2,'MMSCFD')}</span></div>
+        <div class="rrow"><span class="rl">Max Rate at this ratio</span><span class="rv">${uF(Qcap/1000,'gasRate',2,'MMSCFD')}</span></div>${ckS?`
+        <div class="rrow"><span class="rl">Capacity law</span><span class="rv">Sachdeva et al. (1986) two-phase &middot; provisional &middot; gas mass fraction ${fmt(ckS.x1,3)} &middot; critical ratio ${fmt(ckS.yc,3)}</span></div>
+        <div class="rrow"><span class="rl">Liquid at capacity</span><span class="rv">${uF(ckS.QLcap_bpd,'liquidRate',0,'bbl/d')}</span></div>`:''}
         <div class="rrow"><span class="rl">&Delta;P Choke</span><span class="rv">${uF(dPchk,'pressure',0,'psi')}</span></div>
         <div class="rrow"><span class="rl">J-T Cooling</span><span class="rv">${uF(dTjt,'tempDelta',1,'°F')}</span></div>
     </div>`;
     const iChokeEnd=h.lastIndexOf('</div>'),iChokeAfter=h.length;
+    const iHtrA=h.length;                                       // 4.8: the Heater box [iHtrA, iHtrB) (wtsPaint replaces it with H-101 out)
     h+=`<div class="rbox" style="margin-top:10px"><div class="rbox-title">Heater${bypass?' &mdash; BYPASSED':''}</div>`;
     if(bypass){
         h+=`<div class="rrow"><span class="rl">Status</span><span class="rv" style="color:var(--yellow)">Full bypass &mdash; no heating</span></div>`;
@@ -185661,6 +185776,7 @@ window.calcWTS=function(){
         h+=`<div class="rrow"><span class="rl">Fired Duty (${(htrEff*100).toFixed(0)}% eff)</span><span class="rv">${uF(QMM,'powerLarge',3,'MMBtu/hr')}</span></div>`;
     }
     h+='</div>';
+    const iHtrB=h.length;
     h+=`<div class="rbox" style="margin-top:10px"><div class="rbox-title">Gas Properties</div>
         <div class="rrow"><span class="rl">Gas MW</span><span class="rv">${fmt(Mg,2)} g/mol</span></div>
         <div class="rrow"><span class="rl">P<sub>pc</sub> / T<sub>pc</sub></span><span class="rv">${uF(Ppc,'pressureA',1,'psia')} / ${uF(Tpc,'tempAbsolute',1,'°R')}</span></div>
@@ -185677,7 +185793,27 @@ window.calcWTS=function(){
         <div class="rrow"><span class="rl">Velocity inlet / tip</span><span class="rv">${uF(flBlk.velIn,'velocity',0,'ft/s',1)} / ${uF(flBlk.velOut,'velocity',0,'ft/s',1)}</span></div>
         <div class="rrow"><span class="rl">Mach inlet / tip</span><span class="rv" style="color:${vc};font-weight:700">${fmt(flBlk.machIn,2)} / ${fmt(flBlk.machOut,2)} &middot; ${flBlk.vSt}</span></div>
         <div class="rrow"><span class="rl">Basis</span><span class="rv">Screening: isothermal line from atmospheric at the tip; warning from Mach 0.5, limit 0.7 (assumed); the live model holds the header at its set point</span></div></div>`;}
-    const paintCtx={flow:null,h,iRowCk,iRows,iRowEnd,iChokeEnd,iChokeAfter,warns,uF,UV,m:_m,Thyd,dest:sepByDest};
+    // 4.8 (audit simulator-results-ignore-rigup): the steady walk with H-101 out of the rig-up (no heating, no 5 psi heater drop),
+    // computed only when wtsPaint is handed a rig-up with the heater out (lazy, once per calc: the rig-null page and the goldens
+    // never run it); the segment warnings of that walk use the texts of the base walk
+    let altNH=null;
+    const noHeater=()=>{
+        if(altNH)return altNH;
+        try{
+            const W=wtsWalk({P0:Psep,seg5:'none',heater:false,noHeat:true,ck2:null,qs:1}),ck=ck1Of(W.Pco,1),dP=Pci-W.Pco,ws=[];
+            const T4=W.s4.Tout,a5=seg(5,Psep,T4,'gas'),a6=seg(6,Psurge,T4,'liquid');   // the gas line and the tank transfer at that temperature
+            [[2,W.s3],[3,W.s4],[4,a5]].forEach(([i,s])=>{
+                if(s.vSt==='EXCEED')ws.push({t:'error',m:`${segNm[i]}: Velocity ${fmt(s.vel,0)} ft/s EXCEEDS erosional limit ${fmt(s.ve,0)} ft/s`});
+                else if(s.vSt==='WARNING')ws.push({t:'warn',m:`${segNm[i]}: Velocity ${fmt(s.vel,0)} ft/s is ${fmt(s.vPct,0)}% of limit — consider upsizing`});
+                if(s.hydR)ws.push({t:'info',m:`${segNm[i]}: Hydrate risk — ${fmt(s.T0,0)}&deg;F &lt; hydrate ${fmt(s.Thyd,0)}&deg;F`});});
+            altNH={ok:true,Pco:W.Pco,Tco:W.Tco,P3:W.s3.Pout,T3:W.s3.Tout,Psep,Tsep:W.s4.Tout,Parr:W.s4.Pout,regime:ck.regime,flowLimited:ck.flowLimited,
+                QmaxMMscfd:ck.Qcap/1000,dP,dTjt:jtOf(dP),warns:ws,s3:W.s3,s4:W.s4,s5:a5,s6:a6,
+                Pflare:P_FLARE_HDR,Tflare:a5.Tout,Psurge,Tgauge:a6.Tout};
+        }catch(e){altNH={ok:false,err:String(e&&e.message||e)};}
+        return altNH;
+    };
+    const paintCtx={flow:null,h,iRowCk,iRows,iRowEnd,iChokeEnd,iChokeAfter,warns,uF,UV,m:_m,Thyd,dest:sepByDest,
+        iSegRows,iSegEnd,iHtrA,iHtrB,noHeater,segNm,base:{Pwh,Pco,Tco,Psep,Tsep:Tsi,regime,flowLimited,Qg,Qo,Qw,Tho,bypass}};
     // Publish the solved flow path so other modules (Pipe Service Life,
     // 3D view, reports) can consume it without re-running the walk.
     // Flow contract v1 (plain JSON; replaced on every calc, never mutated after publishing).
@@ -185696,7 +185832,8 @@ window.calcWTS=function(){
           inputs:{Pwh,Twh,Qg,Qo,Qw,SGg,API,bean,Cd:Cd_ck,Thtr,htrEff,bypass,Psep,Cfac,eps:epsIn},
           fluid:{Mg,SGo,rhoOil,rhoWat,rhoGstd,Ppc,Tpc},
           choke:{regime,flowLimited,QmaxMMscfd:Qcap/1000,QcritMMscfd:Q_crit_max/1000,Pin:Pci,Pout:Pco,ratio:pratio,rCrit,
-                 dP:dPchk,dTjt,wJT,...jtX(dPchk)},
+                 dP:dPchk,dTjt,wJT,...jtX(dPchk),
+                 ...(ckS?{law:'sachdeva',QLcapBpd:ckS.QLcap_bpd,yc:ckS.yc,x1:ckS.x1}:{})},   // 4.8: only with the Sachdeva option
           heater:{bypass,dutyMMBtuHr:QMM,processMMBtuHr:Qdot/1e6,Tin:Thi,Tout:Tho},
           sep:{arrivalP:Parr,inletDP:Parr-Psep},
           flareHdrP:P_FLARE_HDR,
@@ -185710,7 +185847,8 @@ window.calcWTS=function(){
           ck1:{v:1,leg:ckLeg,beanAdj,beanFix,bean},                 // CK-101 manifold: leg in service, both beans, the effective bean
           lp:lpBlk,                                                 // v3.4.2 LP flare line / tank gas (GOR1 / GOR2, FT-201 line); null if unsolved
           flareLine:flBlk,                                          // 4.6.2 flare line d/s PCV-101 (LAWS.seg5; null otherwise)
-          laws:{v:1,choke:LAWS.choke?'1243.5':'v331',jt:LAWS.jt?jtModel:'v331',hyd:LAWS.hyd?'towler-mokhatab':'v331',seg5:LAWS.seg5?'sep-pcv+flareLine':'v331'}
+          laws:{v:1,choke:LAWS.choke?'1243.5':'v331',jt:LAWS.jt?jtModel:'v331',hyd:LAWS.hyd?'towler-mokhatab':'v331',seg5:LAWS.seg5?'sep-pcv+flareLine':'v331',
+                ...(LINE_LAW!=='homog'?{line:LINE_LAW}:{}),...(CK_LAW!=='gas'?{ck1:ckS?CK_LAW:'gas (fallback)'}:{})}   // 4.8: keys only off the defaults
         };
         GW.WTS_state.flow=flow;
         GW.WTS_state.nodes=nodes.map((n,i)=>{const vi=[0,1,2,3,4,null,5,null][i];
@@ -185732,7 +185870,9 @@ window.calcWTS=function(){
 // calcWTS never reads the rig-up: it paints #wts_res / #wts_warn through wtsPaint with the last rig-up the live controller
 // (38) handed to window.wtsRenderResults (null until then = the v3.3.1 page). wtsRenderResults(flow, rig) is display only:
 // no input save, no wts:calc, no setFlow, no storage read; a flow other than the last calc's is not painted.
-let wtsRC=null,wtsRig=null;
+let wtsRC=null,wtsRig=null,wtsDesign=null;
+// 4.8 design point of the last paint (rig-aware: V-101 out / CK-102 / H-101 out), read by the live Design vs live table (38)
+window.wtsDesignView=function(){return wtsDesign?Object.assign({},wtsDesign):null;};
 // v3.4.2 review: the V-101-out surge-tank warning, one text for calcWTS (generic names) and the painter (the receiving tank(s) of the
 // rig-up: T-201, T-202 or both, with their back-pressure valves and PSHH trips; cap = the gas they pass at PSHH, MMSCFD)
 const WTS_SURGE_NM={gen:{t:'the surge tank',pcv:'the back-pressure valve',pshh:'PSHH',n:1},
@@ -185822,6 +185962,48 @@ function wtsPaint(C,rig){
         }
         put(C.iChokeAfter,b+'</div>');
     }
+    // ── 4.8 (audit simulator-results-ignore-rigup): the steady block follows the handed-over rig-up for the items that change it ──
+    //   H-101 out (V-101 in): the walk without the heater (C.noHeater: no heating, no 5 psi drop) replaces the Choke / Heater /
+    //   Separator rows, the two segment rows and the Heater box, and its segment warnings replace the base ones of those segments;
+    //   T-201 or T-301 out: the Surge → Gauge Tank segment and the tank rows are marked not in line; DS-101 in, FS-401 out and T-202 in
+    //   are named in a note (their effects are in the live model only). No rig-up handed over → nothing here (the rig-null page).
+    const rigTxt=[],rk=rig&&typeof rig==='object';
+    const htrOut=rk&&r.heater===false&&!sepOut,aH=htrOut&&typeof C.noHeater==='function'?C.noHeater():null,aOk=!!(aH&&aH.ok);
+    const segRowAt=(i,html)=>{const S=C.iSegRows;if(!S||S[i]==null)return;repl['s'+i]={a:S[i],b:i+1<S.length?S[i+1]:C.iSegEnd,html};};
+    const segRow=(i,sg)=>{const vc=sg.vSt==='EXCEED'?'var(--red)':sg.vSt==='WARNING'?'var(--yellow)':'var(--green)';
+        return `<tr><td style="font-weight:600">${C.segNm[i]} (H-101 out)</td><td>${sg.nps}"/SCH${sg.sch}</td><td>${UV(sg.ID,'lengthSmall',3,1)}</td><td style="color:${vc};font-weight:700">${UV(sg.vel,'velocity',1,2)}</td><td>${UV(sg.ve,'velocity',0,1)}</td><td style="color:${vc}">${fmt(sg.vPct,0)}%</td><td>${UV(sg.dP,'pressure',1)}</td><td>${UV(sg.dT,'tempDelta',1)}</td><td style="color:${vc};font-weight:700">${sg.vSt}${sg.hydR?' &#10052;':''}</td></tr>`;};
+    const outRow=(nm,why)=>`<tr><td style="font-weight:600">${nm}</td><td colspan="5" style="color:var(--text3)">${why}</td></tr>`;
+    if(aOk){
+        rowAt(2,nrow('Choke (H-101 out)',aH.Pco,aH.Tco,thOf(aH.Pco)));
+        rowAt(3,nrow('Heater H-101 (out of the rig-up: not heated)',aH.P3,aH.T3,thOf(aH.P3)));
+        rowAt(4,nrow('Separator (H-101 out)',aH.Psep,aH.Tsep,thOf(aH.Psep)));
+        rowAt(5,nrow('Flare (header, d/s PCV-101)',aH.Pflare,aH.Tflare,thOf(aH.Pflare)));
+        rowAt(6,nrow('Surge Tank',aH.Psurge,aH.Tsep,thOf(aH.Psurge)));
+        rowAt(7,nrow('Gauge Tank',0,aH.Tgauge,C.Thyd(14.696)));
+        segRowAt(2,segRow(2,aH.s3));segRowAt(3,segRow(3,aH.s4));segRowAt(4,segRow(4,aH.s5));segRowAt(5,segRow(5,aH.s6));
+        if(C.iHtrA!=null&&C.iHtrB!=null)repl.htr={a:C.iHtrA,b:C.iHtrB,html:'<div class="rbox" style="margin-top:10px"><div class="rbox-title">Heater H-101 &mdash; OUT OF THE RIG-UP</div>'+
+            rrow('Status','<span style="color:var(--yellow)">Not in the rig-up</span> &mdash; the stream goes from the choke to the separator without heating and without the heater pressure drop')+
+            rrow('Separator inlet temperature',uF(aH.Tsep,'temperature',1,'°F'))+rrow('Fired duty',uF(0,'powerLarge',3,'MMBtu/hr'))+'</div>'};
+        put(C.iChokeEnd,rrow('With H-101 out','downstream '+uF(aH.Pco,'pressureG',0,'psig')+' &middot; '+aH.regime+(aH.flowLimited?' (flow-limited)':'')+' &middot; J-T '+uF(aH.dTjt,'tempDelta',1,'°F')));
+        rigTxt.push('H-101 out: no heating and no heater pressure drop (Choke, Heater and Separator rows, the two heater segments and the Heater box)');
+    }else if(htrOut)rigTxt.push('H-101 out: the walk without the heater could not be solved'+(aH&&aH.err?' ('+wtsEsc(aH.err)+')':'')+'; the rows show the full rig-up');
+    if(rk&&(r.surge===false||r.gauge===false)){
+        const why=r.gauge===false?'not in line: T-301 out of the rig-up':'not in line: T-201 out of the rig-up';
+        segRowAt(5,`<tr><td style="font-weight:600">${C.segNm[5]}</td><td colspan="8" style="color:var(--text3)">${why}</td></tr>`);
+        if(r.surge===false&&r.surge2!==true)rowAt(6,outRow('Surge Tank','T-201 out of the rig-up'));
+        if(r.gauge===false)rowAt(7,outRow('Gauge Tank','T-301 out of the rig-up'));
+        rigTxt.push((r.surge===false?'T-201':'')+(r.surge===false&&r.gauge===false?' and ':'')+(r.gauge===false?'T-301':'')+' out: the surge → gauge tank transfer is not in line');
+    }
+    if(rk&&r.desander===true)rigTxt.push('DS-101 in: its pressure drop is in the live model only, not in this steady walk');
+    if(rk&&r.flare===false)rigTxt.push('FS-401 out: the gas is vented; the flare-line check is the design case');
+    if(rk&&r.surge2===true&&r.surge!==false)rigTxt.push('T-202 in: the steady block shows T-201 only');
+    if(rigTxt.length)put(0,'<div class="rrow" style="font-size:12px;color:var(--text2);margin-top:8px"><b>Rig-up</b>&nbsp;'+rigTxt.join(' &middot; ')+'</div>');
+    // the design point the live run is compared with (38 Design vs live table): the active block's states (V-101 out, CK-102, H-101 out)
+    {const B=C.base||{},sepOutOk=!!(sb&&sb.nodes);
+     wtsDesign={seq:fl&&fl.seq,Pwh:B.Pwh,Pco:sepOutOk&&sb.choke?sb.choke.Pout:kb?kb.Pin:aOk?aH.Pco:B.Pco,
+        Psep:sepOut?null:B.Psep,Tsep:sepOut?null:aOk?aH.Tsep:B.Tsep,Qg:B.Qg,Qo:B.Qo,Qw:B.Qw,
+        gor:B.Qo>0?B.Qg*1e6/B.Qo:null,bsw:B.Qo+B.Qw>0?B.Qw/(B.Qo+B.Qw)*100:null,
+        basis:sepOut?'V-101 out':kb?'CK-102 in line':aOk?'H-101 out':'full rig-up'};}
     let h=C.h;
     // edits from the end; at one position the row replaced there goes first, then the insert (so it lands before that row)
     const eds=Object.keys(add).map(Number).map(at=>({a:at,b:at,html:add[at],k:1})).concat(Object.keys(repl).map(k=>Object.assign({k:0},repl[k])));
@@ -185855,6 +186037,7 @@ function wtsPaint(C,rig){
     // the active blocks carry their own segment velocity warnings: the base ones of the segments they re-walk are dropped (V-101 out:
     // seg 3-5; CK-102 in line: seg 3-4), and with both, the sepBy ones of seg 3-4 (sepBy.ck2 has them)
     if(sb)ws=ws.filter(w=>!(w.seg>=2&&w.seg<=4));else if(kb)ws=ws.filter(w=>!(w.seg>=2&&w.seg<=3));
+    else if(aOk)ws=ws.filter(w=>!(w.seg>=2&&w.seg<=4)&&!(w.hseg>=2&&w.hseg<=4)).concat(aH.warns.map(w=>({t:w.t,m:w.m+' (H-101 out)'})));
     const segW=/^(Choke→Heater|Heater→Sep): Velocity /;
     // the block's surge warning (k 'surge') is written with generic names: it is written again here with the receiving tank(s), their
     // PCV / PSHH and their capacity (the calc's text when the block has no gas rate)
