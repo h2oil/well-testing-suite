@@ -42,7 +42,7 @@
     "help": "view-d 1280 800 7847caa4,view-p 780 1688 e804bda9",
     "historian": "export-d 982 331 b86996b1,view-d 1280 800 d37714cc,view-p 780 1688 1b6b5b94",
     "home": "view-d 1280 800 360e9101,view-p 780 1688 a633cb79",
-    "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 ab3b9e03,view-p 780 1688 b425e200",
+    "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 9707fe85,view-p 780 1688 cc35d307",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
     "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 ba0c0b31,view-p 780 1688 3bb073dc",
     "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 da371b4e",
@@ -57,7 +57,7 @@
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 bbb6c233,view-p 780 1688 c055570d",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 38410f8e,view-p 780 1688 a37dd720",
+    "releasenotes": "view-d 1280 800 129309a9,view-p 780 1688 a37dd720",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -80,7 +80,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8170886;   // total size of the image files (the offline download label)
+  M.bytes = 8173514;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

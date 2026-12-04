@@ -748,7 +748,7 @@
         // vapour loss as that page, on the free water only.
         var cjLink = ''
             + '<div class="info-bar rp-skip" id="wts_hydrate_cjlink" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'
-            +   '<span>Same engine as Chemical Injection (free and condensed water, methanol lost to the gas): the same rate for the same node and margin. Default margin <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> here, <span id="wts_hydrate_cjmargin2">' + _cjMarginCjTxt() + '</span> on Chemical Injection. '
+            +   '<span>Same engine as Chemical Injection (free and condensed water, methanol lost to the gas): the same rate for the same node and margin. Default margin <span id="wts_hydrate_cjmargin" style="white-space:nowrap">' + _cjMarginTxt() + '</span> here, <span id="wts_hydrate_cjmargin2" style="white-space:nowrap">' + _cjMarginCjTxt() + '</span> on Chemical Injection. '
             +   'Spread, J-T cooling and pump settings:</span>'
             +   '<button type="button" class="btn btn-secondary" id="wts_hydrate_gocj" style="padding:6px 12px">Chemical Injection &rarr;</button>'
             + '</div>';
