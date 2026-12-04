@@ -10028,7 +10028,7 @@ function _sepEsc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')
 function _sepProvRows(e){
     const prov='<span style="color:var(--text3)"> (provisional — not verified against a published example)</span>';
     let h='';
-    if(e.lengthCorr) h+=`<div class="rrow"><span class="rl">Allowable, length-corrected K&middot;(L/10)<sup>0.56</sup>${prov}</span><span class="rv">${_uFmt(e.lengthCorr.V_allow,'velocity',2,null,3)} (K ${fmt(e.lengthCorr.K,3)})</span></div>`;
+    if(e.lengthCorr) h+=`<div class="rrow"><span class="rl">Allowable, length-corrected K&middot;(L/10)<sup>0.56</sup>${prov}</span><span class="rv">${_uFmt(e.lengthCorr.V_allow,'velocity',2,null,3)} (K ${_uFmt(e.lengthCorr.K,'velocity',3,'ft/s',4)})</span></div>`;
     const st=e.settling, um=fmt(st.droplet_um,0)+' &micro;m';
     h+=e.orient==='H'
         ? `<div class="rrow"><span class="rl">Droplet settling, ${um}: gas residence vs settling time${prov}</span><span class="rv">${fmt(st.t_res,1)} s vs ${fmt(st.t_settle,1)} s — ${st.ok?'settles':'carry-over likely'}</span></div>`
