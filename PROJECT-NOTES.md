@@ -5,6 +5,33 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.8 (draft)
+
+- **Lane wddfit (branch f48/wddfit; audit welldyn-12, welldyn-13, dfit_buildup-9; tests welldyn-f48 WF1–WF5, dfit-buildup48 XC1–XC2, all fail at a7de5ba).**
+  Well Dynamics failed step: the 4.6.1 choke hold and the 4.6.2 blocked-in hold still leave steps that fail every halving — on the page,
+  the oil example with bean 1/64 at 0:12:00 fails at 0:21:43 (NEWTON). 4.7 showed "The run stopped: STEP_FAIL." and Play then set
+  playing = true with a frame request every frame and the time stuck at the failure (a perpetual frame loop); now the page stops cleanly
+  ("The run stopped at 0:21:43: the time step failed (the pressure iteration did not converge). It followed the event "Bean 1/64" at
+  0:12:00 …"), refuses Play, scrubs to the last snapshot at or before that event and offers Continue from here, which restores there,
+  refuses the event (engine `refuse()`, additive: dropped from the schedule, logged "refused: …", removed from the scenario) and runs on
+  (back to ≈ 916 STB/d); with no operating event before the failure no Continue is offered (the engine is deterministic) and the note says
+  to change the settings and Reset. Recorder `truncate(t, {keepAt})`: Continue at a snapshot taken at an event time no longer lists that
+  event twice. `run()` also returns the last attempt's cause. No numerics changed (VERSION 1.0.1 kept; a run that never fails is unchanged).
+  Build-up to PRiSM (Export ▾, shown only with a shut-in at the end): the last shut-in goes through `PRiSM_openExternalBuildup` — BHP vs run
+  time (h), surface rate steps with the reservoir's prior history at negative times (720 h at q_op) and q = 0 at the shut-in, h / φ / c_t / μ
+  / B / r_w, testType buildup; an IPR-reservoir build-up is refused with the reason. Oil example, transient k 50 md, h 50 ft, Shut-in preset
+  cut to 4 h: hand 162.6 q B μ / (m h) on the last half = 71.4 md = the recorder's k ≈; PRiSM Horner on Δt 1–2.5 h of the handed-over data
+  72.5 md; PRiSM's automatic IARF window is not found on this build-up (afterflow hump and phase-redistribution dip before 0.3 h) and its
+  0.2–2 h line gives 89 md — the user picks the window; the entered 50 md is not recovered because the transient takes its size from the
+  IPR (welldyn-05; the note says so, provisional). DFIT ↔ Build-up cross-check (57 `PRiSM_dfit_buildupCheck`, pure, display only,
+  verified:false; card on DFIT step ④ After-closure only when the active well has both): latest interpreted, not excluded, not k-held
+  build-up; p* vs p_i only at the same datum (both entered, within 5 ft) — consistent when the DFIT bracket and the p* range overlap or
+  |Δp| ≤ max(50 psi, 1.5 % of p*); k consistent within the DFIT k bounds widened ×3 (or a factor 3 of the point k); tolerances ASSUMED,
+  depletion and h notes; nothing stored or hashed. Help: the welldyn shut-in line now names Export ▾ → PRiSM (6 bytes shorter),
+  `toprism` in notDocumented, welldyn / prism reviewedSrc (re-reviewed, reviewed v4.8); no new shot.
+
+---
+
 ## 2026-12-04 — v4.7 release: Units, formats and interpretation confidence
 
 Integration of six lanes (fmt, units, prism, livedata, accounts, ci) on c1c30f6 (4.6.2), branch f47/int, merged --no-ff in that order.
