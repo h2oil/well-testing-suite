@@ -22,4 +22,18 @@ module.exports = [
       assert.strictEqual(C.remove(L, L[0].id).list.length, 19, 'remove drops one case');
     },
   },
+  {
+    name: 'IF2 case ids: 1,000 cases with the clock held at one millisecond are all distinct (fixed-width sequence)',
+    wp: 'WPINT481', opts: false,
+    run(_a, assert, ctx) {
+      const win = S.sharedApp(ctx).win, C = win.WTS_wp_cases, D = win.Date, keep = D.now;
+      D.now = () => 1765000000000;
+      try {
+        const ids = [];
+        for (let i = 0; i < 1000; i++) ids.push(C.make({ name: 'k' + i, scalars: { wp_pr: 1000 + i } }).case.id);
+        assert.strictEqual(new Set(ids).size, 1000, 'distinct ids: ' + new Set(ids).size + ' of 1000');
+        assert.ok(ids.every((id) => /^[A-Za-z0-9_-]{1,24}$/.test(id) && id.length <= 14), 'ids keep the stored id pattern, <= 14 chars');
+      } finally { D.now = keep; }
+    },
+  },
 ];

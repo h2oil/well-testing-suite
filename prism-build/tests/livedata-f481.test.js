@@ -165,6 +165,13 @@ module.exports = [
           const g2 = String(B.el('wpv_svals').value).trim().split(/\s+/).map(Number);
           near(assert, g2[2], 800 * SCF_STB, 1e-3, 'after reload in Metric: unchanged');
           assert.strictEqual(B.win.WTS_units.getSystem(), 'metric');
+          // 4.8.1 review: back to Imperial on another page after the reload (no in-memory memo): the typed values come back exactly
+          B.win.WTS_pageAutosave.flush();
+          B.hook.nav('home'); B.flush(20);
+          B.win.WTS_units.setSystem('imperial'); B.flush(20);
+          B.hook.nav('wellperf'); B.flush(40);
+          assert.strictEqual(String(B.el('wpv_fc_steps').value).trim(), '3000 2700 2400', 'p̄r steps after reload + switch away: ' + B.el('wpv_fc_steps').value);
+          assert.strictEqual(String(B.el('wpv_svals').value).trim(), '300 500 800', 'GOR list after reload + switch away: ' + B.el('wpv_svals').value);
         } finally { B.win.WTS_units.setSystem('imperial'); B.flush(20); B.dispose(); }
       } finally { U.setSystem('imperial'); A.flush(20); }
       // a saved record without the list-system marker (4.8) keeps its text (legacy behaviour)

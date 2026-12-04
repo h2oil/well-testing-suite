@@ -6,7 +6,7 @@
 //     H2S / SO2 verdicts are "notAssessed", never "ok". At 3 mph (1.341 m/s): calm, not floored, not capped (h_eff 767.8 m) → notAssessed.
 //     At 5 mph (2.235 m/s) and the page default 20 mph: not calm, not capped → "ok", and every number is the 4.8 law (H = h_s + Δh(x),
 //     identity against the independent Briggs / Gaussian re-statement). A large flare at 20 mph is capped although not calm.
-// SF2 Dispersion page: the calm case shows "⚠ … below the TWA: not assessed (calm wind, floored at 1 m/s; plume height capped …)", the
+// SF2 Dispersion page: the calm case shows "⚠ … below the TWA: not assessed (calm wind, floored at 2.2 mph (1 m/s in metric); plume height capped …)", the
 //     calm-wind, floor and mixing-height ⚠ lines, the uncapped height row, no green ✓ and no NaN; the report model carries them; the
 //     default 20 mph page keeps "✓ H2S stays below the TWA"; metric mode shows the calm wind in m/s
 // SF3 Well Dynamics (welldyn48-02): a step failure forced at 0:05:00 on the oil example (DP_LIMIT, as welldyn-f48 WF2): the Checks show
@@ -147,7 +147,8 @@ module.exports = [
       app.input('ds_u10', '2'); app.click('ds_calc');
       v = verdictLines(app, 'ds_res');
       assert.ok(!v.some((x) => /^✓ (H2S|SO2)/.test(x)), 'no green ✓ for H2S / SO2: ' + JSON.stringify(v));
-      const why = 'calm wind, floored at 1 m/s; plume height capped at the assumed mixing height';
+      const why = 'calm wind, floored at 2.2 mph; plume height capped at the assumed mixing height';
+      assert.ok(!v.some((x) => /not assessed/.test(x) && /m\/s/.test(x)), 'imperial verdict lines carry no m/s (4.8.1 review)');
       assert.ok(v.indexOf('⚠ H2S below the TWA: not assessed (' + why + '); the plume model cannot show a safe ground-level concentration here.') !== -1, JSON.stringify(v));
       assert.ok(v.indexOf('⚠ SO2 below the TWA: not assessed (' + why + '); the plume model cannot show a safe ground-level concentration here.') !== -1);
       assert.ok(v.some((x) => /^⚠ Calm wind: 10 m wind 2 mph, at release height 2 mph, below about 4\.5 mph\. The Gaussian plume and the Briggs rise do not hold in calm air/.test(x)), 'calm line');
@@ -169,6 +170,7 @@ module.exports = [
         v = verdictLines(app, 'ds_res');
         assert.ok(v.some((x) => /^⚠ Calm wind: 10 m wind 0\.89 m\/s, at release height 0\.89 m\/s, below about 2 m\/s\./.test(x)), JSON.stringify(v));
         assert.ok(v.some((x) => /ASSUMED mixing height of 1,000 m/.test(x)), 'cap in m');
+        assert.ok(v.some((x) => /^⚠ H2S below the TWA: not assessed \(calm wind, floored at 1 m\/s; /.test(x)), 'metric floor in m/s: ' + JSON.stringify(v));
         // the 2 m/s boundary typed in metric (round trip through mph) is not calm; 1.99 m/s is
         app.input('ds_u10', '2'); app.click('ds_calc');
         assert.strictEqual(app.win.WTS_state.dispersion.result.calm, false, '2 m/s typed in metric is not calm');

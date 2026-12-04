@@ -324,7 +324,7 @@
     // 4.8.1 (audit welltest-48-06): calm-wind / floor / mixing-height texts (each under 300 characters for the report capture)
     function _why(r) {
         var a = [];
-        if (r.calm) a.push(r.windFloored ? 'calm wind, floored at 1 m/s' : 'calm wind');
+        if (r.calm) a.push(r.windFloored ? 'calm wind, floored at ' + _u(1 / MPH, 'windSpeed', 1, 'mph', 0) : 'calm wind');
         if (r.heightCapped) a.push('plume height capped at the assumed mixing height');
         return a.join('; ');
     }

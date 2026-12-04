@@ -132,7 +132,7 @@
     // 4.8.1 (integration): a per-session sequence number keeps ids unique when several cases are made in the same millisecond (the
     // random part alone collided about once in seven 20-case runs; a duplicate id made remove() drop two cases)
     var _seq = 0;
-    function _id() { _seq = (_seq + 1) % 46656; return 'c' + Date.now().toString(36) + _seq.toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+    function _id() { _seq = (_seq + 1) % 46656; return 'c' + Date.now().toString(36) + ('00' + _seq.toString(36)).slice(-3) + Math.floor(Math.random() * 1296).toString(36); }
     function _scalarsOk(o) {
         var W = G.WTS_wp_model, S = (W && W.SCALARS) || {}, P = (W && W.IP_PREFIX) || 'wp_ip_', out = {};
         Object.keys(o || {}).forEach(function (id) {

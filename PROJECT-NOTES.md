@@ -17,14 +17,7 @@ the regenerated files and these notes; no frozen tests/_* fixture changed. The l
 results (its report ended while its regression runs were still going); its four tests and the neighbouring units / livedata / wellperf
 files were run here (all pass). Its source edits (47, 49-calc-wellperf, 61, 62) left the modbus / historian / wellperf guides with a stale
 reviewedSrc and the new hidden #wpls_sys control undocumented: the three guides were read against the diff (no text change needed),
-restamped (reviewed v4.8.1) and `^wpls_sys# Project Notes — Well Testing Suite
-
-Running log of significant changes, fixes, and architectural decisions. Newest entries on top.
-All changes land on `dev`; `master` is the stable tree consumed by the iOS sync workflow.
-
----
-
- added to the wellperf notDocumented pattern; the livedata help file then sat 1 B over its
+restamped (reviewed v4.8.1) and `^wpls_sys$` added to the wellperf notDocumented pattern; the livedata help file then sat 1 B over its
 16.03 kB cap, paid for by dropping two commas (16,029 B). Rounds 4, 9 and 10 rebuilt (8 regenerated identically), LF, sync; release-notes
 shots re-taken (images 8,166,670 of 8,270,000 B); help text 392,226 raw / 136,443 gzip (caps 392.5 / 136.5 kB, not raised).
 Fix found by the gates: wellperf-cases WCA1 failed once in the full run (18 !== 19): Well Performance case ids (49-calc-wp-cases `_id`)
