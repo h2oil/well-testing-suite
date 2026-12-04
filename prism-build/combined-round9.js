@@ -10021,7 +10021,7 @@ return { start: start, tasks: tasks, glossary: glossary, faq: faq };
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-utilities ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help content, Fluids & Utilities (docs/HELP-GUIDE-PLAN.md §4.2, WP-C9); data only.
+// Help content, Fluids & Utilities (HELP-GUIDE-PLAN §4.2); data only.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
