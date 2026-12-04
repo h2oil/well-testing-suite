@@ -1,0 +1,84 @@
+'use strict';
+// server/test/code-lock.test.js — 4.7 review fix accounts-1 (functions/auth.js "range lock under pressure"): sign-in codes match
+// across client ranges only while an address is quiet; above PRESSURE.sends sends or PRESSURE.fails failed codes in 24 h (all
+// ranges together) a new code is bound to the range that asked for it and a verify tries only the caller's range, so N
+// ranges can no longer each guess against every range's codes (the audit's reproduction: 60 live codes, a code sent to
+// another range accepted). The owner on their own range is never stopped, and the owner is told once a day.
+const test = require('node:test');
+const assert = require('node:assert');
+const { harness, available } = require('./_api');
+
+test.describe('4.7 accounts-1: the range lock of sign-in codes', { skip: !available() }, () => {
+  let T;
+  test.before(async () => { T = await harness('codelock'); });
+  test.after(async () => { if (T) await T.close(); });
+  const codes = (email) => T.mail.sent.filter((m) => m.to === email && m.template === 'code_signin').map((m) => m.params.code);
+  const verify = (br, email, code) => br.call('POST', '/auth/code/verify', { email, code, publicDevice: false });
+  const start = (br, email) => br.call('POST', '/auth/code/start', { email, purpose: 'signin' });
+
+  test('quiet address: a code sent to one range still works from another (phones, dual-stack: the UX is kept)', async () => {
+    const owner = 'quiet@company.example';
+    await T.signIn(T.browser({ ip: '192.0.2.10' }), owner);
+    const a = T.browser({ ip: '192.0.2.11' });
+    await start(a, owner);
+    const c = codes(owner).pop();
+    const r = await verify(T.browser({ ip: '198.51.100.11' }), owner, c);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+  });
+
+  test('many ranges asking for codes: past 20 sends a code works only from its own range; the owner on their range still signs in; one notice', async () => {
+    const owner = 'victim@company.example';
+    await T.signIn(T.browser({ ip: '192.0.2.20' }), owner);          // 1 send (quiet: unbound)
+    const sent0 = codes(owner).length;
+    // 30 attacker ranges, 2 code requests each (the audit's reproduction)
+    for (let r = 0; r < 30; r++) {
+      const b = T.browser({ ip: '198.18.' + r + '.9' });
+      await start(b, owner); await start(b, owner);
+    }
+    const all = codes(owner).slice(sent0);
+    assert.strictEqual(all.length, 60);
+    const x = T.browser({ ip: '203.0.113.77' });                   // a range that never asked for a code
+    // a code sent before the lock (unbound, range 0) and one sent after it (range 29) are refused from range x
+    let r = await verify(x, owner, all[0]);
+    assert.strictEqual(r.status, 400, 'an unbound code is not tried under the lock: ' + JSON.stringify(r.json));
+    r = await verify(x, owner, all[all.length - 1]);
+    assert.strictEqual(r.status, 400, 'a code bound to another range: ' + JSON.stringify(r.json));
+    // the code sent to range 29 still works from range 29 (it was not burnt by x's tries)
+    r = await verify(T.browser({ ip: '198.18.29.200' }), owner, all[all.length - 1]);
+    assert.strictEqual(r.status, 200, 'the range that asked for the code: ' + JSON.stringify(r.json));
+    // the owner at home: ask, then sign in from the same range
+    const home = T.browser({ ip: '192.0.2.21' });
+    await start(home, owner);
+    r = await verify(home, owner, codes(owner).pop());
+    assert.strictEqual(r.status, 200, 'the owner on their own range: ' + JSON.stringify(r.json));
+    // the documented trade-off under the lock: a code asked from one range does not work from another
+    await start(home, owner);
+    r = await verify(T.browser({ ip: '192.0.3.21' }), owner, codes(owner).pop());
+    assert.strictEqual(r.status, 400);
+    const notices = T.mail.sent.filter((m) => m.to === owner && m.template === 'notice_codes_guarded');
+    assert.strictEqual(notices.length, 1, 'one notice a day to the account address');
+    // no notice to an address without an account
+    const nobody = 'nobody@company.example';
+    for (let k = 0; k < 22; k++) await start(T.browser({ ip: '198.19.' + k + '.1' }), nobody);
+    assert.ok(!T.mail.sent.some((m) => m.to === nobody && m.template === 'notice_codes_guarded'));
+  });
+
+  test('30 failed codes from many ranges start the lock too; before it, at most 30 guesses met at most 20 codes', async () => {
+    const owner = 'fails@company.example';
+    await T.signIn(T.browser({ ip: '192.0.2.30' }), owner);
+    const home = T.browser({ ip: '192.0.2.31' });
+    await start(home, owner);                                      // a live code, so the misses count
+    for (let g = 0; g < 30; g++) {
+      const b = T.browser({ ip: '198.20.' + Math.floor(g / 3) + '.5' }); // 3 misses per range: no range is paused
+      const rr = await verify(b, owner, String(70000000 + g));
+      assert.strictEqual(rr.status, 400);
+    }
+    const lockedCode = codes(owner).pop();                         // sent before the lock: unbound
+    let r = await verify(T.browser({ ip: '198.21.0.5' }), owner, lockedCode);
+    assert.strictEqual(r.status, 400, 'the lock holds after 30 failed codes: ' + JSON.stringify(r.json));
+    await start(home, owner);
+    r = await verify(home, owner, codes(owner).pop());
+    assert.strictEqual(r.status, 200, 'the owner on their range: ' + JSON.stringify(r.json));
+    assert.strictEqual(T.mail.sent.filter((m) => m.to === owner && m.template === 'notice_codes_guarded').length, 1);
+  });
+});
