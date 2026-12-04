@@ -23,6 +23,17 @@ the settled shut-in step "ok, over budget" as before); wellperf-validate ok (D17
 --quick 12/12, replay / spread / multiStart ok; wts-calc-golden --check --time ok (both goldens strictly equal; 3.18 / 2.90 against 4 / 6);
 wts-sim-perf failed once under load (pooled 1.064) and passed alone (1.028 / pooled 1.049, both 1.512); wts3d-test 147/149 (the two CRLF checks on
 LF); help-shots / build-user-guide / publish-site --check ok; ux-layout-check --web 135 ok; build-live --check ok (302 files).
+Review fixes (integration, after the 4.8 review): Hydrate Management keeps its 5 °F default margin; the banner and release-note item
+say both pages give the same rate for the same node and margin (5 °F here, 10 °F on Chemical Injection) and the summary notes a margin below
+WTS_chemlib.defaults.marginF (option b of the finding; measured parity is exact at equal margins). Design vs live opens at desktop widths: the
+HUD pressure / rate groups are buttons (data-act tile) that open the same pop-ups (checked at 1280 / 1440 px in Chromium; wts-f48 F48-6 asserts
+the markup and pop-up in the harness). designVsLive Δ is % for any non-zero design and the row unit for a zero design (F48-6b). Modbus Notes
+describe the per-tag Gas base; Indirect Heater coil-pressure error through _uFmt, margin and the 400 °F limit in °C (decimal comma);
+combined.js removal noted in concat-phase1-2 and the host comment. Guides modbus / heater / hydrate / wts re-reviewed (reviewedSrc); hydrate
+and release-notes shots re-taken (images 8,173,514 B; caps unchanged). Gates: smoke 347/347; accept-test --html --integration --workers 1
+2565/2565; welldyn-validate ok (D17 PASS, 24/24); wellperf-validate ok (D17 PASS, 62/62, 3 relative "ms over cap" rows); wts-calc-golden ok
+(2.96 / 2.83); wts3d-test 147/149 (CRLF checks); help-shots / build-user-guide / publish-site --check ok; wts-sim-perf pooled per-pair median
+1.056 against 1.05 in three runs (min-ratio 1.037–1.050 ok, both 1.51–1.55) with engine 31 unchanged by these fixes — the known marginal gate.
 GUI sweep (full mode, so with the Metric, decimal-comma and phone passes; routes wts, aga3, hydrate, cheminj, wellos, modbus, welldyn, prism, sepqc,
 home; 753 clicks, 1,176 fills, 329 selects): 0 errors, 0 warnings, 2 cosmetic (PRiSM field units in Metric — by design; wts "T (°F)" in Metric —
 the same finding on the 4.7 build), plus --quick --mobile on wellos: 0 findings.
