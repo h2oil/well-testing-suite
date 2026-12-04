@@ -27,7 +27,11 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   v3.3.x anchors; tests/wts-steady-laws.test.js SL1–SL7b (fail on cad6eea, pass here). Help: course ex1 / ex2 (now at 14 MMscf/d so one bean
   step limits) / ex8 / ex11 (CK-102 limits from 26/64, PAH-102 from 38/64) and FS-2 / FS-4 re-measured, help-course CHECKS updated, text
   within the caps (simcourse 41,719 / 41,720 B); 11 shots whose numbers changed re-taken (Chromium 158; the manifest header still names
-  153 for the other 216), images 8,247,726 B. Not fixed here: welltest-11 / -12 (Beggs & Brill segments, multiphase choke law) and the
+  153 for the other 216), images 8,247,726 B; the wts guide example re-measured. Tests that compare against frozen v3.3 / v3.3.1 frames or
+  SAMPLE_FLOW anchors pin the host to the v3.3.1 laws (pinHost in two view tests, the wts3d-test host sandbox); four tests follow the
+  deliberate changes (sepByP / lpLen tagged, CK-102 limits from 26/64). Gates: wts3d-test 147/149 (the two LF checks); wts-sim-perf
+  min-ratio 1.030 passes, the pooled per-pair median 1.068 is over 1.05 — the untouched base gives 1.030 / 1.062 on the same loaded
+  machine, so a quiet re-run is needed. Not fixed here: welltest-11 / -12 (Beggs & Brill segments, multiphase choke law) and the
   CSV Unit column of welltest-8.
 
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes

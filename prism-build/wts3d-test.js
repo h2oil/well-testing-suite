@@ -1229,7 +1229,9 @@ const SECTION_C = (G, src) => {
     Object.assign(vals, over || {});
     const els = {}; for (const k in vals) els[k] = { value: vals[k], style: {} };
     const events = [];
-    const sb = { window: {}, document: { dispatchEvent: e => events.push(e) }, CustomEvent: function (t, o) { this.type = t; this.detail = o && o.detail; },
+    // 4.6.2: these checks pin the v3.3.1 anchors (SAMPLE_FLOW, Appendix A), so the extracted calcWTS runs the v3.3.1 steady laws
+    // (window.WTS_wtsLaws 'v331'; the corrected laws are pinned by tests/_wts-calc-v462.js and tests/wts-steady-laws.test.js)
+    const sb = { window: { WTS_wtsLaws: 'v331' }, document: { dispatchEvent: e => events.push(e) }, CustomEvent: function (t, o) { this.type = t; this.detail = o && o.detail; },
       $: id => els[id] || (/^wts_(res|warn|regime)$/.test(id) ? (els[id] = { style: {}, innerHTML: '', textContent: '' }) : null),
       fmt: (n, d) => Number(n).toFixed(d), saveInputs: () => {}, wtsDrawDiag: () => {}, console: { warn: () => {}, log: () => {} } };
     vm.createContext(sb);
@@ -1404,7 +1406,8 @@ const SECTION_C = (G, src) => {
       // flow.sepBy block (D3), so the host flow's blocks are stripped before the shape comparison
       // (CK-101 manifold, after v3.3.3: the host flow.ck1 block {v, leg, beanAdj, beanFix, bean} is stripped the same way)
       // (4.1: the host flow.lp block {v, gor1, gor2, gorTot, …} and flow.sim.lpNps / lpSch / lpLen_ft are host-only too, C17)
-      const strip = o => { const c = JSON.parse(JSON.stringify(o)); delete c.ts; delete c.seq; delete c.ck2; delete c.sepBy; delete c.ck1; delete c.lp;
+      // (4.6.2: and flow.laws / flow.flareLine)
+      const strip = o => { const c = JSON.parse(JSON.stringify(o)); delete c.ts; delete c.seq; delete c.ck2; delete c.sepBy; delete c.ck1; delete c.lp; delete c.laws; delete c.flareLine;   // 4.6.2: laws / flareLine host-only
         if (c.sim) { delete c.sim.lpNps; delete c.sim.lpSch; delete c.sim.lpLen_ft; } return c; };
       // v3.3.1: SAMPLE_FLOW.sim carries the seven new keys (sand / desander / T-202), published by the host Dynamic Simulation
       // inputs; v1.5.0: and the two destination keys (sepByDest, sepByP_psig), published by the host since WP-C

@@ -187713,17 +187713,18 @@ function renderWTS(body){
     },50);
 }
 
-// Towler & Mokhatab (2005) hydrate temperature, °F at P psia — the same formula and guards as WTS_hydrate_temp (25-hydrate.js),
-// used by calcWTS only when the Hydrate page module is not loaded (tests/wts-steady-laws.test.js checks they agree)
-// J-T design factor on the real-gas cooling of the steady walk (4.6.2): 1 = the raw DAK isenthalpic expansion (best estimate; the
-// Chemical Injection review found DAK 0-9 % below NIST methane and Peng-Robinson about 17 % above it). The Chemical Injection page
-// designs with 1.10; a lead decision may set the same here (the 4.6.2 golden is then regenerated).
-const WTS_JT_FACTOR=1;
-function wtsHydTM(P_psia,gasSG){let P=typeof P_psia==='number'&&isFinite(P_psia)?P_psia:0;if(P<=0)P=1;
-    let SG=typeof gasSG==='number'&&isFinite(gasSG)?gasSG:0.65;if(SG<0.55)SG=0.55;if(SG>1)SG=1;
-    const lnP=Math.log(P),lnG=Math.log(SG);return 13.47*lnP+34.27*lnG-1.675*lnP*lnG-20.35;}
 let wtsCkLegNow='adj';   // CK-101 leg in service of the last calcWTS ('adj' | 'fixed'), read by wtsDrawDiag
 window.calcWTS=function(){
+    // (4.6.2: these two live inside calcWTS so the calcWTS body runs on its own, as wts3d-test extracts it)
+    // J-T design factor on the real-gas cooling of the steady walk (4.6.2): 1 = the raw DAK isenthalpic expansion (best estimate; the
+    // Chemical Injection review found DAK 0-9 % below NIST methane and Peng-Robinson about 17 % above it). The Chemical Injection page
+    // designs with 1.10; a lead decision may set the same here (the 4.6.2 golden is then regenerated).
+    const WTS_JT_FACTOR=1;
+    // Towler & Mokhatab (2005) hydrate temperature, °F at P psia — the formula and guards of WTS_hydrate_temp (25-hydrate.js), used
+    // only when the Hydrate page module is not loaded (tests/wts-steady-laws.test.js checks they agree)
+    function wtsHydTM(P_psia,gasSG){let P=typeof P_psia==='number'&&isFinite(P_psia)?P_psia:0;if(P<=0)P=1;
+        let SG=typeof gasSG==='number'&&isFinite(gasSG)?gasSG:0.65;if(SG<0.55)SG=0.55;if(SG>1)SG=1;
+        const lnP=Math.log(P),lnG=Math.log(SG);return 13.47*lnP+34.27*lnG-1.675*lnP*lnG-20.35;}
     saveInputs('wts',WTS_IDS);
     const gv=id=>{const e=$(id);return e?parseFloat(e.value):NaN;};
     if(!$('wts_Pwh'))return;
