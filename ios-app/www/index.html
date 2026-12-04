@@ -9941,10 +9941,7 @@ function renderSepHandling(body){
         <p style="font-size:12px;color:var(--text2);margin-bottom:8px">
           Screening tool. Final design must still be confirmed by vendor sizing per project standards.
         </p>
-        <table class="dtable"><tr><th>Souders-Brown K, ft/s (m/s)</th><th>Vertical</th><th>Horizontal</th></tr>
-        <tr><td>Low foaming</td><td>0.18 (0.055)</td><td>0.30 (0.091)</td></tr>
-        <tr><td>Medium foaming</td><td>0.13 (0.040)</td><td>0.20 (0.061)</td></tr>
-        <tr><td>High foaming</td><td>0.08 (0.024)</td><td>0.13 (0.040)</td></tr></table>
+        <table class="dtable" id="sh_ktbl">${_shKTable()}</table>
         <p style="font-size:10px;color:var(--text3);margin-top:4px">Base values (knock-out only). Mist eliminator (mesh pad) boosts K by ×1.5 — low foaming gives 0.27 ft/s vertical and 0.45 ft/s horizontal, inside the GPSA Engineering Data Book Sec. 7 mesh-pad ranges (vertical 0.18–0.35, horizontal 0.40–0.50 ft/s).</p>
         <table class="dtable" style="margin-top:8px"><tr><th>Retention target (min)</th><th>Oil</th><th>Water</th></tr>
         <tr><td>Low emulsion</td><td>3</td><td>5</td></tr>
@@ -10084,7 +10081,15 @@ function _shCompute(inp){
         P_psia, Pd_psia, T_R, T_K, A_total_m2, A_liq_m2, A_hhll_m2, A_gas_m2, D_m, Len_m,
     };
 }
+// 4.7 (units-09): the Souders-Brown K guideline table in the active system (m/s in Metric; refreshed by calcSepHandling,
+// which re-runs on a unit switch). 0.18 ft/s × 0.3048 = 0.055 m/s.
+function _shKTable(){
+    const m=_uMetric(), K=[['Low',0.18,0.30],['Medium',0.13,0.20],['High',0.08,0.13]];
+    return '<tr><th>Souders-Brown K ('+(m?'m/s':'ft/s')+')</th><th>Vertical</th><th>Horizontal</th></tr>'+
+        K.map(r=>'<tr><td>'+r[0]+' foaming</td><td>'+(m?(r[1]*0.3048).toFixed(3):r[1].toFixed(2))+'</td><td>'+(m?(r[2]*0.3048).toFixed(3):r[2].toFixed(2))+'</td></tr>').join('');
+}
 window.calcSepHandling=function(){
+    { const kt=$('sh_ktbl'); if(kt) kt.innerHTML=_shKTable(); }
     const ids=['sh_service','sh_orient','sh_internals','sh_mist','sh_id','sh_len','sh_nll','sh_hhll','sh_oilfrac','sh_p','sh_pd','sh_t','sh_zmode','sh_zman','sh_qbasis','sh_qo','sh_qg','sh_gsg','sh_api','sh_bsw','sh_foam','sh_emul','sh_gqty','sh_gpcv','sh_gline','sh_gdan','sh_oqty','sh_olcv','sh_oline','sh_oturb','sh_wqty','sh_wlcv','sh_wline','sh_wturb','sh_vlimg','sh_vliml','sh_vlimt','sh_vlimd','sh_dplcv','sh_travel'];
     saveInputs('sephand',ids);
     // ── Build inp object from DOM ─────────────────────────────
@@ -113615,12 +113620,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             '<div>' +
             '<div class="card"><div class="card-title">Reservoir &amp; Method</div><div class="fg">' +
             '<div class="fg-item"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div>' +
-            _field('oi_pr', 'Average reservoir pressure, absolute (psia)', '2400') +
-            _field('oi_pb', 'Bubble-point pressure, absolute (psia)', '2400') +
+            _field('oi_pr', 'Average reservoir pressure (psia)', '2400') +
+            _field('oi_pb', 'Bubble-point pressure (psia)', '2400') +
             _field('oi_fe', 'Flow efficiency FE, Standing', '1.0') +
-            _field('oi_pwfd', 'Flowing pressure for rate readout, absolute (psia)', '1200') +
+            _field('oi_pwfd', 'Flowing pressure for rate readout (psia)', '1200') +
             _field('oi_qt', 'Target rate for pressure readout (BPD)', '150') +
-            _field('oi_prf', 'Future average reservoir pressure, absolute (psia)', '') +
+            _field('oi_prf', 'Future average reservoir pressure (psia)', '') +
             '</div></div>' +
             '<div class="card"><div class="card-title">Test Points</div>' +
             '<div style="overflow-x:auto"><table class="dtable" id="oi_pts"><thead><tr><th>#</th>' +
@@ -119540,10 +119545,10 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "flareghg": "res-d 491 348 4e7efb51,view-d 1280 800 d0fa0ba8,view-p 780 1688 230ff59a",
     "flowline": "res-d 987 454 8228db6f,view-d 1280 800 06daa701,view-p 780 1688 10373e9a",
     "fluid": "view-d 1280 800 b0359383,view-p 780 1688 dd2716f7",
-    "gascalc": "view-d 1280 800 c2c43012,view-p 780 1688 5438eb1b",
-    "gasdeliv": "points-d 491 600 8732e7d7,res-d 496 640 f6976573,view-d 1280 800 35e51e80,view-p 780 1688 173d97f2",
+    "gascalc": "view-d 1280 800 46e9c574,view-p 780 1688 89804a99",
+    "gasdeliv": "points-d 491 592 2e544022,res-d 496 597 fef2e5c5,view-d 1280 800 79c98286,view-p 780 1688 f000d13d",
     "gaslift": "res-d 987 611 079651fd,system-d 982 378 dea42f65,view-d 1280 800 25758aec,view-p 780 1688 70b62306",
-    "gaspvt": "card-d 491 267 47928852,card-p 756 510 29498456,view-d 1280 800 3e9d7b95,view-p 780 1688 654cea4a",
+    "gaspvt": "card-d 491 267 47928852,card-p 756 510 b5130c92,view-d 1280 800 adfcfd61,view-p 780 1688 b739d1f9",
     "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 6dbd598f",
     "h2sroe": "res-d 454 445 8422de94,view-d 1280 800 9ecdf2df,view-p 780 1688 7701a110",
     "heater": "view-d 1280 800 c215c256,view-p 780 1688 b55b4ddf",
@@ -119556,7 +119561,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "mcfshr": "view-d 1280 800 e90bec41,view-p 780 1688 b5ae245d",
     "modbus": "devs-d 945 82 749f6aa5,sum-d 982 255 83e4c1e6,view-d 1280 800 bba2f1fc,view-p 780 1688 66e4776e",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 4f70cdef",
-    "oilipr": "points-d 491 416 c3bb4800,res-d 491 619 9d465f6a,view-d 1280 800 1abd2256,view-p 780 1688 0c6c865e",
+    "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 84c67d03",
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6c93990,view-p 780 1688 b4535154",
     "pipelife": "res-d 940 76 96558a57,view-d 1280 800 8ed850b2,view-p 780 1688 0af05196",
     "pipesz": "ero-d 454 429 be9a7d62,view-d 1280 800 bf0131ed,view-p 780 1688 cf57a994",
@@ -119564,12 +119569,12 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "privacy": "view-d 1280 800 954ea29b,view-p 780 1688 13d63a80",
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 bbb6c233,view-p 780 1688 6955910f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 011c149a",
-    "pumpsz": "view-d 1280 800 cf2117d4,view-p 780 1688 ed22e300",
+    "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 5ab9489f",
     "releasenotes": "view-d 1280 800 e0789202,view-p 780 1688 bec72d83",
-    "scale": "card-d 431 267 52db40a0,card-p 756 510 73b70afe,view-d 1280 800 dec8fef7,view-p 780 1688 2b542a04",
+    "scale": "card-d 431 267 52db40a0,card-p 756 510 226ab80c,view-d 1280 800 45f67592,view-p 780 1688 8db2e33f",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 f2bbb50e",
-    "sephand": "res-d 491 217 e112f798,view-d 1280 800 e238ce1a,view-p 780 1688 5cc8127e",
+    "sephand": "res-d 491 217 6d084473,view-d 1280 800 7bc93501,view-p 780 1688 9a0d0c33",
     "sepqc": "res-d 491 239 58385532,view-d 1280 800 d820f509,view-p 780 1688 88fa2d9c",
     "seprate": "view-d 1280 800 0ef1d89e,view-p 780 1688 d6524cfd",
     "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 351b540a",
@@ -119578,7 +119583,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 cf5b3e96,view-p 780 1688 0b01ce79",
     "units": "view-d 1280 800 aec84353,view-p 780 1688 ed7f5b97",
     "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 0dc0785d",
-    "vessel": "view-d 1280 800 4d6a7d0f,view-p 780 1688 6968077f",
+    "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 ac917dd1",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
     "wellkill": "res-d 611 315 361d37d8,view-d 1280 800 3bddfaee,view-p 780 1688 801538b1",
     "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 452c6a6d,view-p 780 1688 d4c9432b",
@@ -119588,7 +119593,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8264720;   // total size of the image files (the offline download label)
+  M.bytes = 8267288;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -120509,9 +120514,9 @@ var gasdeliv = {
   steps: [hub('Gas Deliverability & AOF'), 'Pick the **Test type** ①; enter p̄r and the AOF back-pressure.',
   { t: 'Fill **Test Points** ② (or **Insert example**, or paste and **Import rows**).', shot: 'points' }, { t: 'Select **Calculate**; read the verdict and both equations ③.', shot: 'res' },
   'Read the **Deliverability Table**.'],
-  inputs: [D('Test type', 'type', 'Flow-after-flow'), D('Average reservoir pressure, absolute', 'pr', '{{1952|pressure}}'),
-  D('AOF back-pressure, absolute', 'pb', '{{14.65|pressure|2}}'), D('Assumed exponent n, single-point only', 'nass', '0.85'),
-  D('Flowing pressure for rate readout, absolute', 'pwfd', '{{1000|pressure}}'), D('Target rate for pressure readout', 'qt', '{{5000|gasRateSmall}}'),
+  inputs: [D('Test type', 'type', 'Flow-after-flow'), D('Average reservoir pressure, absolute', 'pr', '{{1952|pressureA}}'),
+  D('AOF back-pressure, absolute', 'pb', '{{14.65|pressureA|2}}'), D('Assumed exponent n, single-point only', 'nass', '0.85'),
+  D('Flowing pressure for rate readout, absolute', 'pwfd', '{{1000|pressureA}}'), D('Target rate for pressure readout', 'qt', '{{5000|gasRateSmall}}'),
   inp('Point type, q, pwf, pws', null, null, 'One row per point; pws for modified isochronal transients. Absolute.')],
   notDocumented: [{ pattern: '^gd_(k|q|pwf|pws)[1-6]$', why: 'Test Points cells (input "Point type, q, pwf, pws")' }, { id: 'gd_go', why: NC }],
   outputs: [o('Exponent n, Coefficient C', 'n from 0.5 (turbulent) to 1.0 (laminar).'), o('a, b, Non-Darcy share', 'LIT terms.'), o('AOF', 'From each method.')],
@@ -120534,17 +120539,17 @@ var gasdeliv = {
 };
 
 var oilipr = {
-  route: 'oilipr', reviewed: V, reviewedSrc: '0e55b68e', units: 'dual',
+  route: 'oilipr', reviewed: V, reviewedSrc: '5b98076a', units: 'dual',
   keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index'],
   purpose: 'Inflow performance of an oil well from test points: PI, Vogel or composite, or Fetkovich, with a future IPR.',
   what: ['Vogel / composite: Vogel when the bubble point is at or above p̄r, else a PI line above it and Vogel below.'],
   when: ['After a flowing test: qmax, rate at a pwf.', 'Before an artificial-lift design ([[gaslift]]).'],
   steps: [hub('Oil Well IPR'), 'Pick the **IPR method** ①; enter p̄r and the bubble point.',
   { t: 'Enter the test points in **Test Points** ②; Fetkovich uses every row.', shot: 'points' }, { t: 'Select **Calculate**; read the result and the **IPR Table** ③.', shot: 'res' }],
-  inputs: [I('IPR method', 'method', 'Vogel / composite (automatic)'), I('Average reservoir pressure, absolute', 'pr', '{{2400|pressure}}'),
-  I('Bubble-point pressure, absolute', 'pb', '{{2400|pressure}}'), I('Flow efficiency FE, Standing', 'fe', '1.0', '0.3 to 2.0.'),
-  I('Flowing pressure for rate readout, absolute', 'pwfd', '{{1200|pressure}}'), I('Target rate for pressure readout', 'qt', '{{150|liquidRate}}'),
-  I('Future average reservoir pressure, absolute', 'prf', null, 'Blank = none.'), inp('Rate q, pwf', null, '{{100|liquidRate}} at {{1800|pressure}}', 'Up to four points.')],
+  inputs: [I('IPR method', 'method', 'Vogel / composite (automatic)'), I('Average reservoir pressure', 'pr', '{{2400|pressureA}}'),
+  I('Bubble-point pressure', 'pb', '{{2400|pressureA}}'), I('Flow efficiency FE, Standing', 'fe', '1.0', '0.3 to 2.0.'),
+  I('Flowing pressure for rate readout', 'pwfd', '{{1200|pressureA}}'), I('Target rate for pressure readout', 'qt', '{{150|liquidRate}}'),
+  I('Future average reservoir pressure', 'prf', null, 'Blank = none.'), inp('Rate q, pwf', null, '{{100|liquidRate}} at {{1800|pressureA}}', 'Up to four points.')],
   notDocumented: [{ pattern: '^oi_(q|pwf)[1-4]$', why: 'Test Points cells (input "Rate q, pwf")' }, { id: 'oi_go', why: NC }],
   outputs: [o('Maximum rate qmax (AOF)', 'Rate at zero pwf.'), o('J, q_b, Fetkovich n and C', 'Fit terms.'), o('Rate at pwf, pwf at q', 'Readouts.')],
   verdicts: [vd('⚠', 'below the bubble point', 'A PI line overstates it: use Vogel.'), vd('⚠', 'Future IPR is available', 'Saturated Vogel or Fetkovich only.'),

@@ -426,12 +426,12 @@
             '<div>' +
             '<div class="card"><div class="card-title">Reservoir &amp; Method</div><div class="fg">' +
             '<div class="fg-item"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div>' +
-            _field('oi_pr', 'Average reservoir pressure, absolute (psia)', '2400') +
-            _field('oi_pb', 'Bubble-point pressure, absolute (psia)', '2400') +
+            _field('oi_pr', 'Average reservoir pressure (psia)', '2400') +
+            _field('oi_pb', 'Bubble-point pressure (psia)', '2400') +
             _field('oi_fe', 'Flow efficiency FE, Standing', '1.0') +
-            _field('oi_pwfd', 'Flowing pressure for rate readout, absolute (psia)', '1200') +
+            _field('oi_pwfd', 'Flowing pressure for rate readout (psia)', '1200') +
             _field('oi_qt', 'Target rate for pressure readout (BPD)', '150') +
-            _field('oi_prf', 'Future average reservoir pressure, absolute (psia)', '') +
+            _field('oi_prf', 'Future average reservoir pressure (psia)', '') +
             '</div></div>' +
             '<div class="card"><div class="card-title">Test Points</div>' +
             '<div style="overflow-x:auto"><table class="dtable" id="oi_pts"><thead><tr><th>#</th>' +
