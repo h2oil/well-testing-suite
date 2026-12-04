@@ -229,4 +229,72 @@ module.exports = [
       sys(app, 'imperial');
     },
   },
+  {
+    name: 'UA7 Metric text: vessel / separator / heater companions metric-first, Souders-Brown K in m/s, brine note 0 °C, Mini WellOS empty KPIs in kPa(g) (units-09)',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      const T = (id) => String(app.el(id) && app.el(id).textContent || '').replace(/\s+/g, ' ');
+      sys(app, 'metric');
+      go(app, 'vessel'); W.calcVesselShell(); app.flush(10);
+      assert.match(T('vs_res'), /Min Wall \(with CA\)\s*[\d.,]+ mm \([\d.,]+ in\)/, 'vessel mm first: ' + T('vs_res').slice(0, 200));
+      sys(app, 'imperial');
+      assert.match(T('vs_res'), /Min Wall \(with CA\)\s*[\d.,]+ in \([\d.,]+ mm\)/, 'vessel in first in imperial (re-run on the switch)');
+      sys(app, 'metric');
+      go(app, 'sep'); W.calcSepRetention(); app.flush(10);
+      assert.match(T('sp_res'), /[\d.,]+ m³ \([\d.,]+ bbls\)/, 'separator m³ first');
+      go(app, 'heater'); W.calcHeater(); app.flush(10);
+      assert.match(T('ih_res'), /[\d.,]+ L\/hr \([\d.,]+ gal\/hr\)/, 'heater L/hr first');
+      go(app, 'sephand'); W.calcSepHandling(); app.flush(10);
+      const kRow = app.findAll('#sh_res .rrow').find((x) => /Souders-Brown K/.test(x.textContent));
+      assert.ok(kRow && /m\/s/.test(kRow.textContent) && !/ft\/s/.test(kRow.textContent), 'K in m/s: ' + (kRow && kRow.textContent));
+      // 0.45 ft/s (low foaming, horizontal, mist pad) = 0.1372 m/s
+      go(app, 'wellkill'); if (typeof W.calcWellKill === 'function') W.calcWellKill(); app.flush(10);
+      assert.ok(/Freezes at 0 °C/.test(T('wk_res')) && !/32 °F/.test(T('wk_res')), 'brine note in °C');
+      go(app, 'wellos'); app.flush(20);
+      const k = T('wos_kpis');
+      assert.ok(k && !/psig|psia|STB|MMSCF|scf\/STB/i.test(k), 'Mini WellOS KPIs in metric: ' + k.slice(0, 200));
+      sys(app, 'imperial');
+    },
+  },
+  {
+    name: 'UA8 Well Dynamics in Metric: event value typed in kPa(g) (5,515.8 kPa(g) → 800 psig), type labels follow, c_t tagged, cumulative in m³ / 10³ Sm³, CSV units follow the page (welldyn-06 / -07 / -08)',
+    wp: WP,
+    run(app, assert) {
+      const { installWellDynMock } = require('./_wd3-mock');
+      installWellDynMock(app.win);
+      const ex = app.win.WTS_wellperf_page.examples().oil;
+      app.storage.removeItem('wts_wellperf_model');
+      app.win.WTS_wp_model.write(app.toWin(JSON.parse(JSON.stringify(ex.tables))));
+      app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: ex.scalars }));
+      sys(app, 'metric');
+      go(app, 'welldyn'); app.win.WTS_welldyn_page.build(); app.flush(20);
+      const P = app.win.WTS_welldyn_page;
+      const opt = Array.from(app.el('wd_ev_type').options).find((o) => o.value === 'psep');
+      assert.match(String(opt.textContent), /kPa\(g\)/, 'event type label: ' + opt.textContent);
+      assert.strictEqual(app.el('wd_ct').getAttribute('data-wts-unit-cat'), 'compressibility', 'c_t tagged');
+      app.input('wd_ev_t', '1'); app.select('wd_ev_type', 'psep'); app.input('wd_ev_v', '5515.81');
+      app.click(app.find('[data-act="evadd"]')); app.flush(10);
+      const ev = P.state().events.filter((e) => e.type === 'psep').pop();
+      assert.ok(ev && Math.abs(ev.args.psig - 5515.81 / 6.89476) < 0.01, 'separator event in psig: ' + JSON.stringify(ev && ev.args));
+      P.sim().run(600); app.win.calcWellDyn(); app.flush(10);
+      const sum = String(app.el('wd_rsum').textContent);
+      const cum = (sum.match(/Cumulative oil \/ water \/ gas[^\n]*?(?=[A-Z][a-z]|$)/) || [sum])[0];
+      assert.ok(/10³ Sm³/.test(sum) && !/MMscf|STB/.test(sum), 'cumulative in metric: ' + cum.slice(0, 160));
+      assert.strictEqual(app.el('wd_csv_unit') ? app.el('wd_csv_unit').value : 'page', 'page');
+      sys(app, 'imperial');
+      try { P.pause(); } catch (e) { /* idle */ }
+    },
+  },
+  {
+    name: 'UA9 Well Performance in Metric: the strings hint reads mm (0.0006 in = 0.015 mm), not inches (wellperf-03)',
+    wp: WP,
+    run(app, assert) {
+      sys(app, 'metric'); go(app, 'wellperf');
+      const t = String(app.el('pgBody').textContent);
+      assert.ok(/OD \/ ID in mm; roughness defaults to new steel \(0\.015 mm\)/.test(t), 'strings hint in mm');
+      assert.ok(!/OD \/ ID in inches/.test(t));
+      sys(app, 'imperial');
+    },
+  },
 ];
