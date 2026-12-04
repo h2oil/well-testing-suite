@@ -7,7 +7,7 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 
 - **Web app:** <https://welltest.h2oil.co.uk>, or open `well-testing-app.html` from this repository
 - **iOS app:** free, with no in-app purchases, no account and no analytics (see [ios-app/README.md](ios-app/README.md))
-- **Current release:** v4.7 (2026-12-04); the version under the logo and on the in-app Release Notes page is always the current one
+- **Current release:** v4.8 (2026-12-05); the version under the logo and on the in-app Release Notes page is always the current one
 - **Contact:** software@h2oil.co.uk
 
 ---
@@ -607,7 +607,7 @@ node --check prism-build/.tmp/wts-main.js
 
 node prism-build/smoke-test.js                          # 347 checks: namespaces, contracts, no running timers
 NODE_OPTIONS=--max-old-space-size=6144 \
-node prism-build/accept-test.js --html --integration    # about 2,500 acceptance tests against the built HTML (count: --list)
+node prism-build/accept-test.js --html --integration    # about 2,560 acceptance tests against the built HTML (count: --list)
 node prism-build/wts3d-test.js                          # 149 Well Test Simulator / 3D checks
 ```
 
@@ -644,6 +644,7 @@ and Quick Report capture; no host edits are needed. Test it with
 
 | Version | Date | Highlights |
 |---|---|---|
+| v4.8 | 2026-12-05 | Engineering depth and polish: Hydrate Management on the Chemical Injection engine, real-gas ESD pilots, one separator engine for Separator Rating and Handling, heater gas duty, local atmospheric pressure and the AGA-3 factor table, MCF temperature correction; simulator achieved speed, meter factor, rig-aware results and Design vs live; historian time-weighted mean, more Live Data units, cumulative volumes and flat-line alarms; Well Dynamics failed-step recovery and hand-off to PRiSM, DFIT / build-up cross-check; compact phone header |
 | v4.7 | 2026-12-04 | Units, formats and interpretation confidence: one number format for the screen, reports and exports (the 1,5 option, whatever the browser language); correct CSV / JSON Number and Unit columns; absolute / gauge pressure and Sm³ labels in Metric with an optional 15 °C Sm³ basis; PRiSM adopts a boundary or other feature only when the derivative shows it above the gauge noise, holds an undetermined storage coefficient, longer radial-flow window on noisy data; DFIT closure checked on α = 1; Live Data fixes |
 | v4.6.2 | 2026-12-03 | Calculation and safety fixes: units restore and conversions, metering guards (AGA-3, turbine back pressure, dual choke, separator rating), build-up and Mini WellOS import units, hydrate inhibitor dosing and ESD pilot texts, simulator choke constant, real-gas J-T and hydrate curve, flare-line screening, Well Dynamics shut-in and event checks |
 | v4.6.1 | 2026-11-16 | Well Dynamics gas-lift unloading robustness and casing heading; DFIT closure labels calibrated (single high / medium); DFIT page fixes; Well Performance faster solves with identical results |
