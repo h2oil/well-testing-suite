@@ -1,4 +1,6 @@
 // Release 5.0 — lane L7 (Reports 2.0) — FROZEN contract fixture (docs/V5-PLAN.md §3.7, §4.7).
+// tol: ABSOLUTE, in the unit of each expected value (a number applies to every numeric field; an object gives per-field values); codes / lists
+// use tol 0. Thresholds marked "target" are set from the lane's own measurement and recorded in docs/V5-PLAN.md §10 before they are frozen.
 'use strict';
 
 const VERSION = 'v5-l7-1';

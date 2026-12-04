@@ -1,5 +1,7 @@
 // Release 5.0 — lane L3 (PRiSM test programme designer + material balance) — FROZEN contract fixture (docs/V5-PLAN.md §3.3, §4.3).
 // Field units: psia, h, STB/d, md, ft, cp, 1/psi, bbl/STB, MSTB.
+// tol: ABSOLUTE, in the unit of each expected value (a number applies to every numeric field; an object gives per-field values); codes / lists
+// use tol 0. Thresholds marked "target" are set from the lane's own measurement and recorded in docs/V5-PLAN.md §10 before they are frozen.
 'use strict';
 
 const VERSION = 'v5-l3-1';
@@ -40,7 +42,7 @@ const MB_CASES = [
     expected: { F_mstb: 3399.7096, Eo: 0.0068 }, tol: 1e-4,
     note: 'hand. The published F 3,399.71 MSTB confirms Bw = 1.0. Undersaturated: Rs = Rsi, so Eo = Bo − Boi' },
   { id: 'L3-MB-EFW', what: 'Efw at the last step from the published Eo + Efw = 0.011786', input: { EoPlusEfw: 0.011786, Eo: 0.0068, Boi: 1.3102, dp: 497 },
-    expected: { Efw: 0.004986, lumped_per_psi: 7.657e-6, N_lastPoint_mmstb: 288.453 }, tol: 1e-3,
+    expected: { Efw: 0.004986, lumped_per_psi: 7.657e-6, N_lastPoint_mmstb: 288.453 }, tol: { Efw: 1e-6, lumped_per_psi: 1e-9, N_lastPoint_mmstb: 1e-3 },
     note: 'hand: Efw = Boi·(cw·Swi + cf)/(1 − Swi)·Δp → lumped (cw·Swi + cf)/(1 − Swi) = 7.657e-6 1/psi; F/(Eo+Efw) at the last point = 288.45 MMSTB (not the answer)' },
   { id: 'L3-MB-N', what: 'best straight line through the origin over all 13 steps', input: '13 rows of the course notes (not all extracted)', expected: null, published: { N_mmstb: 257 },
     note: 'expected:null — cw / cf / Swi and the regression form (origin-constrained least squares vs free intercept) not yet sourced (O2 / O11); provisional until then' },

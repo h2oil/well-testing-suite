@@ -1,6 +1,8 @@
 // Release 5.0 — lane L2 (metering confidence + unified import) — FROZEN contract fixture (docs/V5-PLAN.md §3.2, §4.2).
 // Plain data only; frozen from Wave 0 on. Uncertainties are expanded (k = 2, ≈ 95 %) and in percent of the value.
 // Sources are cited by publication only: AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Tables 1-6 and 1-7.
+// tol: ABSOLUTE, in the unit of each expected value (a number applies to every numeric field; an object gives per-field values); codes / lists
+// use tol 0. Thresholds marked "target" are set from the lane's own measurement and recorded in docs/V5-PLAN.md §10 before they are frozen.
 'use strict';
 
 const VERSION = 'v5-l2-1';

@@ -1,4 +1,6 @@
 // Release 5.0 — lane L4 (RTA completion + PRiSM large-record speed in 34) — FROZEN contract fixture (docs/V5-PLAN.md §3.4, §4.4).
+// tol: ABSOLUTE, in the unit of each expected value (a number applies to every numeric field; an object gives per-field values); codes / lists
+// use tol 0. Thresholds marked "target" are set from the lane's own measurement and recorded in docs/V5-PLAN.md §10 before they are frozen.
 'use strict';
 
 const VERSION = 'v5-l4-1';
@@ -16,11 +18,11 @@ const CASES = [
   { id: 'L4-BLAS-EXP', what: 'rate integral of the exponential: qDdi = (1 − e^−t)/t', input: { family: 'blasingame', b: 0, tDd: 1 }, expected: { qDdi: 0.632121 }, tol: 1e-6, note: 'hand' },
   { id: 'L4-BLAS-HYP', what: 'rate integral, b = 0.5 at tDd = 1: [(1 + bt)^(1 − 1/b) − 1] / ((b − 1)·t)', input: { family: 'blasingame', b: 0.5, tDd: 1 }, expected: { qDdi: 0.666667 }, tol: 1e-6, note: 'hand' },
   { id: 'L4-STEM-LAPLACE', what: 'transient stems from the Laplace kernels with the constant-pressure inner condition: late time joins the b = 0 stem', input: { reD: [10, 100, 1000] }, expected: null,
-    note: 'self-consistency only (no published example found): |qDd − exp(−tDd)| / qDd ≤ 2 % for tDd ≥ 0.3 on every reD' },
+    note: 'self-consistency only (no published example found): late-time departure from exp(−tDd) below a target (proposed 2 % for tDd ≥ 0.3; target, set from the lane measurement)' },
   { id: 'L4-TA-CONST', what: 'material-balance pseudo-time equals real time when μ·ct is constant', input: { t_d: [1, 2, 5], q: [1, 1, 1], muCt: 'constant' }, expected: { ta_d: [1, 2, 5] }, tol: 1e-9, note: 'hand' },
   { id: 'L4-ARPS-DEFAULT', what: 'Arps stays the default decline; every new stem / match / gas form is provisional', input: null, expected: { defaultDecline: 'arps' }, tol: 0 },
   { id: 'L4-34-ID', what: 'O(n) Bourdet derivative and bounded IARF search in 34 give identical results on the existing fixtures', input: 'prism-* fixtures + a 20k-row record', expected: null,
-    note: 'bit-identical derivative on every existing test record (precedent dfit-hooks H1); IARF window identical on records ≤ 2,000 points; on larger records the search runs on ≤ 2,000 log-thinned points (new, stated) and the large-file load of 20k rows drops from ≈ 10 s to ≤ 1 s (budget, Chromium)' },
+    note: 'bit-identical derivative on every existing test record (precedent dfit-hooks H1); IARF window identical on records ≤ N_thin points; above that the search runs on ≤ N_thin log-thinned points (proposed 2,000; target) and the 20k-row load drops from ≈ 10 s (proposed ≤ 1 s, Chromium; target)' },
 ];
 module.exports = { VERSION, STEM_FIELDS, MATCH_FIELDS, CASES,
   API: {
