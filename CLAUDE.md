@@ -291,7 +291,7 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   (wall-clock budgets); --set all --workers 4 --write calibrates (out of fold, tightening-only threshold
                                   search on recorded label evidence, 3.4a-rule labels via --base-rule) and writes 49-calc-dfit-cal.js (WP8)
   smoke-test.js                 ← vm-sandboxed namespace + contract + no-perpetual-timer checks (347/347; 5 accounts checks of plan §12.3)
-  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2509 unique tests by --list; 4.7: fmt-f47, units-f47 (incl. the UA10 metric sweep gate), prism-confidence47 / prism-ranking47 / dfit-alpha47, livedata-f47; accept-runner = the runner's own --workers / --shard checks (4.7); 4.6.2 review fixes: units-sweep, calc-f462-metering, import-units, safety-f462, wts-steady-laws, welldyn-safety; welldyn-* = v4.6 / v4.6.1 Well Dynamics; wellperf-* = v4.3 / v4.4 / v4.5 Well Performance; calc-g1…g5 = host-calculator audit,
+  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2515 unique tests by --list; 4.7: fmt-f47, units-f47 (incl. the UA10 metric sweep gate), prism-confidence47 / prism-ranking47 / dfit-alpha47, livedata-f47; accept-runner = the runner's own --workers / --shard checks (4.7); 4.6.2 review fixes: units-sweep, calc-f462-metering, import-units, safety-f462, wts-steady-laws, welldyn-safety; welldyn-* = v4.6 / v4.6.1 Well Dynamics; wellperf-* = v4.3 / v4.4 / v4.5 Well Performance; calc-g1…g5 = host-calculator audit,
                                   calc-new1…4 = v1.7 calculators, calc-registry = plug-in contract, cheminj-* = v3.2
                                   Chemical Injection foundation / engine / page, buildup-* = v3.3 Build-up Surveillance
                                   (data, run, trend, synth, review, store, page, engine-a/b, shapes, integration, benchmark),
@@ -426,7 +426,7 @@ via numbered "rounds":
    one baseline "Google" remain in www/index.html (plan §9; acct-ios tests).
 
 6. **Verify**: `node --check prism-build/.tmp/wts-main.js`, `node prism-build/smoke-test.js`
-   (347/347 must pass), `node prism-build/accept-test.js --html --integration` (2509/2509; count with --list — `--file` matches by substring, so
+   (347/347 must pass), `node prism-build/accept-test.js --html --integration` (2515/2515; count with --list — `--file` matches by substring, so
    a per-file run must pass the full name, e.g. `--file wellperf-sens.test.js`) and
    `node prism-build/wts3d-test.js` (149 checks; on a Linux LF checkout the two CRLF checks fail; check 14 timing passes since v3.1);
    `--integration` needs `NODE_OPTIONS=--max-old-space-size=6144` (the default heap runs out in the help tests);
@@ -434,7 +434,7 @@ via numbered "rounds":
    15 GB machine; serial in one process runs out of a 6144 MB heap in the help files, so a full local run = --workers 1 or 2), `--shard i/n` takes a deterministic slice (works with `--list`); CI = `.github/workflows/web-ci.yml` (push / PR
    on Dev, master, dev-*: node --check, smoke, help-shots / build-user-guide / publish-site --check, www sync diff, wts-calc-golden
    --check, accept-test --html --integration in 4 shards with `--workers 1`; read-only, no secrets);
-   after server/ or accounts (66-69) changes also `node server/test/run.js` (285 tests on a throwaway cluster);
+   after server/ or accounts (66-69) changes also `node server/test/run.js` (286 tests on a throwaway cluster);
    after simulator (31/32/38) changes also `node prism-build/wts-sim-perf.js`; after host calcWTS changes
    `node prism-build/wts-calc-golden.js --check --time`.
 
@@ -806,9 +806,12 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   15 °C Sm³ basis is ≈ 0.23 % / 0.31 % off on the 14.73 / 14.65 psia pages with Std on "calculator default", the simulator equipment table (38),
   compressor SCFM, live-data tags and the PRiSM import factor do not follow it, the sephand mesh-pad note still says ft/s, the basis select is not
   in the help (text cap); PRiSM — the nested-model evidence thresholds were tuned on one synthetic well and a fault whose derivative departure
-  is ≈ 2σ of the noise (600 ft at ±0.5 psi) is now only "possible"; the noisy IARF window reaches ≥ 1 cycle, not the 4 the data hold, and at
-  ±1.5 psi 2 of 8 seeds still fall back to the last log cycle; DFIT α-sensitive runs keep η / p_n / geometry on the α = ½ closure, the pipeline
-  is ≈ 6–11 % slower, P10–P90 coverage stays below 80 % (calibrated:false); live data — historian bucket means are not time-weighted
+  is ≈ 2σ of the noise is only "possible" for some seeds (±0.5 psi: 450–700 ft adopted for 1–2 of 3 seeds) and a clean fault whose
+  departure spans < 0.5 cycle (≥ 750 ft on the 80-point test build-up) stays "possible" (4.7 review sweep); the noisy IARF window reaches ≥ 1 cycle, not the 4 the data hold, and at
+  ±1.5 psi 2 of 8 seeds still fall back to the last log cycle; DFIT α-sensitive runs keep η / p_n / geometry on the α = ½ closure, the Nolte-linear k band sits
+  above the point (P50 ≈ 1.4–1.8×, the h_f prior is skewed towards the barrier; point inside P10–P90), the pipeline
+  is ≈ 6–11 % slower, P10–P90 coverage stays below 80 % (calibrated:false); live data — leaving Mini WellOS within ≈ 0.5 s of opening can raise a SQLite OPFS-pool `isReady` page error
+  (pre-existing, a historian start racing the page switch), historian bucket means are not time-weighted
   (livedata-05) and the "Log form data" 5 s interval stays (both 4.8), history relabelled under 4.6.2 is not repaired, the Mini WellOS log pauses
   while away and is lost on reload, a split Modbus block costs N single reads per poll until rebuilt; accounts — no hard cap on code tries per
   account across client ranges (owner decision, would need a migration), the code e-mail flood remains (soft alert), docs/ACCOUNTS-PLAN.md T3 /
@@ -843,7 +846,7 @@ node prism-build/smoke-test.js
 # Expect: "[ok] all 347 smoke-test checks passed"
 # PRiSM_MODELS total: 46 entries
 node prism-build/accept-test.js --html --integration
-# Expect: "[ok] all 2509 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
+# Expect: "[ok] all 2515 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
 ```
 
 If a check fails, the test prints which one. Common failures and fixes:
@@ -915,8 +918,8 @@ Click-on-plot line tools:     24
 Decline curve types with EUR: 4 (Arps, Duong, SEPD, Fetkovich) + P10/P50/P90
 PVT correlations:             17 PRiSM PVT (Standing, DAK, Lee-Gonzalez, Beggs-Robinson, etc.); PRiSM_pvt_correlations 38 keys (18 A2 additions, provisional)
 Smoke-test checks:            347/347 pass
-Acceptance tests:             2509/2509 pass (unique, --list), 220 files (accept-test.js --html --integration --workers 1 at 4.7, ≈ 18 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
-Server tests:                 285/285 (node server/test/run.js; throwaway database cluster)
+Acceptance tests:             2515/2515 pass (unique, --list), 220 files (accept-test.js --html --integration --workers 1 at 4.7, ≈ 18 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
+Server tests:                 286/286 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
                               Well performance course of 3 exercises (4.4), 227 screenshots (8,265,366 of the 8.27 MB cap at 4.7 — the v4.7 release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
                               needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,284 / 136,475 bytes used at 4.7; 4.6 = the

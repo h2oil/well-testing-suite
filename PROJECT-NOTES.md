@@ -27,6 +27,31 @@ the route order — likely a historian engine start racing a page switch, cause 
 second Clear on an empty Mini WellOS log repeats the same note (the log is module-level since 4.7) (no-effect warning); account route swept alone (in account mode the Metric / decimal-comma passes cannot click past the
 sign-in window — same at 4.6.2); --mobile on units / aga3: 0 findings.
 
+- **4.7 review fixes (integration, after the engineering review).** PRiSM (13 / 34 / 37): the nested-model evidence span runs between the
+  interpolated threshold crossings (at most half a sample interval beyond the end samples), so a clean fault no longer flips on one sample —
+  noise-free faults 400–700 ft adopted (550 / 700 ft were "possible" at span 0.441), 750 ft and beyond "possible" with the span falling
+  steadily (0.44 → 0.19 at 1,000 ft); a run cut off by the end of the record that is far above the noise (z ≥ 10, data / model 0.8–1.25)
+  needs 0.25 cycle; when the 5 % floor and not the noise sets the threshold the reason / rail say "departure too short in the data to
+  confirm", not "not seen above the data noise". Sweep vs the pre-fix build: 80 infinite-acting runs (20 seeds × ±0.25 / 0.5 / 0.75 / 1 psi):
+  no boundary seen, as before (two ±0.75 / ±1 psi seeds adopt infiniteFrac on both builds — pre-existing); faults at ±0.5 psi 450–700 ft
+  adopted for 1–2 of 3 seeds. The local derivative noise uses a sliding window (13 `_localNoise`, 34 `_derivNoise`: the same medians, O(n·w))
+  and `PRiSM_featureEvidence` thins records above 500 points to 500 log-spaced points: Analyse on 8,000 build-up points 59 → 22 s in the vm
+  harness (pre-4.7 base 24 s), featureEvidence 12 s → 40–75 ms. 16-pvt: the Well & Test summary shows the invalid entry and the defaults to
+  review together. DFIT (57): the Nolte-linear ensemble k is anchored on the reported k (k_pt·(CL/CL_base)²·μ/μ0·φ0c_t0/(φc_t)); q-gas-linear
+  0.00227 / 0.00456 / 0.0100 md against the point 7.5e-5 → 6.7e-5 / 1.35e-4 / 2.97e-4 md; on the other lin cases the band was already built
+  on the point and P50 stays ≈ 1.4–1.8× it because the h_f prior is skewed towards the barrier (with E′ / h_f / h_p fixed P50 is within 1 %);
+  the release item now says the bands "contain" the reported p_i and k. Host: __UNIT_RECALC also lists Pump Sizing, Analog Signal,
+  Generator, Cable (a result table counts as shown), Voltage Drop, Flame Arrester, API correction and Electrical, so a decimal-comma toggle
+  keeps their results; the Souders-Brown K table, the metric Std basis text (22) and Gas Deliverability n / R² / a / verdicts / the p²
+  threshold note follow the app number format; Gas PVT Bg / E (and nonDarcyD in Well Performance, gasStd −1) follow the 15 °C Sm³ basis, labels
+  Sm³ (also Separator QC). Accounts: a range-bound sign-in code is always tried for the caller's own range, so a code issued under the lock still
+  works after the daily counters roll at 00:00 UTC (code-lock test). The GUI-sweep `isReady` error is PRE-EXISTING: reproduced on demand on
+  both 4.7 and c1c30f6 (open wellos, leave within ≈ 0.5 s; not after 0.5–2 s) — the historian engine start races a page switch; later, guard
+  the OPFS-pool callback after release / dispose in 47-calc-historian.js. Commit 51cadc8 re-created with its trailers (same tree). Help
+  reviewedSrc updated for sepqc / prism / wellperf / gasdeliv / gaspvt (guides re-checked; no text change). Tests: prism-ranking47 (+2),
+  prism-confidence47 prism-05b, dfit-alpha47 A4b, calc-gaspvt (Sm³ basis), fmt-f47 F47-8; server code-lock (+1).
+  GATES_PLACEHOLDER
+
 - **Lane fmt (branch f47/fmt; number formats and exports; tests/fmt-f47.test.js F47-1…7 — F47-1…5 fail at c1c30f6, F47-6 is a
   regression sweep, F47-7 a toggle guard).** One app number format (host `__numFmt` / `WTS_fmtNum` / `fmt` / `_uFmt`, new
   `WTS_numFormat {format, parse, decimalComma}`) set by the 1,5 option and never by the browser locale: off = 1,234.5 (en-US pattern;
