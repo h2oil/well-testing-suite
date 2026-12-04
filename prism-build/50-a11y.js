@@ -28,8 +28,8 @@
 //     toggle's tooltip). Since 4.7 the same setting drives the app's number
 //     OUTPUT (host WTS_numFormat: 1234,5 with no thousands separator when on,
 //     1,234.5 when off, never the browser locale), toggling it re-runs the page
-//     like a unit switch, and a single-number field (type=number, inputmode
-//     decimal / numeric or unit-tagged) also takes a pasted / entered grouped
+//     like a unit switch, and a single-number field (type=number) also takes
+//     a pasted / entered grouped
 //     number in the app format ("1,234.5" off; "1 234,5" or "1.234,5" on).
 //
 // Public API: window.WTS_a11y = { apply(root?), name(el), decimalComma(on?),
@@ -479,8 +479,8 @@
     // one number only (not a list field such as "0,250,500")
     function _singleNumField(t) {
         if (!_numericField(t)) return false;
-        var ty = String(t.getAttribute('type') || 'text').toLowerCase(), im = String(t.getAttribute('inputmode') || '').toLowerCase();
-        return ty === 'number' || im === 'decimal' || im === 'numeric' || !!t.getAttribute('data-wts-unit-cat');
+        // type=number only: a text field — even unit-tagged with inputmode=decimal — can hold a list ("0,250,500", wp_gl_qlist)
+        return String(t.getAttribute('type') || 'text').toLowerCase() === 'number';
     }
     // grouped app-format text → plain number text, or null
     function _plainGrouped(v) {

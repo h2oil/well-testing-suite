@@ -256,7 +256,9 @@ module.exports = [
       app.input(inp, '-0,75');
       assert.equal(inp.value, '-0.75');
       app.input(inp, '1.234,5');
-      assert.equal(inp.value, '1.234,5', 'ambiguous grouping is left alone');
+      // 4.7 (units-02): both marks present is not ambiguous (point = groups, comma = decimal); it was left as text,
+      // which a number field and parseFloat then read as 1.234 — 1000x small
+      assert.equal(inp.value, '1234.5', 'grouped decimal-comma number → one number on change');
       assert.equal(app.win.WTS_parseNumber('3,25'), 3.25);
       // textareas (CSV paste areas) are never rewritten
       const ta = app.document.createElement('textarea'); app.el('pgBody').appendChild(ta);
