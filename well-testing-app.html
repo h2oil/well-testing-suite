@@ -68431,7 +68431,7 @@ function create(flowIn, opts) {
   //     Tin (T3, or Tp1 for midcoil) with the warm-up θ; its outlet is Tin − dTjt; the hydrate check is at the outlet (Phi).
   //   • Alarms only while CK2.act; released by quiet(Q_CK2) when CK-102 leaves the rig-up (ck2Rig) or drops out of line
   //     (heater bypass, H-101 out, block gone: ck2Derive).
-  var CK2 = { act: false, Pm_ss: 0, Ph_ss: 0, dPss: 0, regime: '', bean: 0, b1: 0, pos: 'inlet', flowLimited: false, limiter: '',
+  var CK2 = { act: false, jtG2: NaN, Pm_ss: 0, Ph_ss: 0, dPss: 0, regime: '', bean: 0, b1: 0, pos: 'inlet', flowLimited: false, limiter: '',
     Tin: 0, Tout: 0, noFlow: false, designP: 1440, note: '', Qmax: 0, pahFrac: 0.9, rCrit: 0.55 };
   var CK2_NOBLOCK = 'no heater-choke data in this flow (in line, ΔP 0)';
   function ck2Lim(x) { return (x === 'CK-101' || x === 'CK-102' || x === 'both') ? x : ''; }
@@ -68460,6 +68460,8 @@ function create(flowIn, opts) {
     CK2.flowLimited = b.flowLimited === true || CK2.noFlow; CK2.limiter = ck2Lim(b.limiter);
     CK2.Qmax = mmax(0, num(b.QmaxMMscfd, chk.QmaxMMscfd));
     CK2.Tin = num(b.Tin, Tck_ss); CK2.Tout = num(b.Tout, Tin_ss);
+    // 4.6.2 review: the CK-102 drop's own J-T secant coefficient (flow.ck2.jtG2, host LAWS.jt); absent (older flows) or v341 laws → chk.jtG
+    CK2.jtG2 = lawsNew && isNum(b.jtG2) && b.jtG2 >= 0 ? b.jtG2 : NaN;
     var Pin = num(b.Pin, NaN), lf = mmin(1, limFac > 1e-9 ? limFac : 1e-9), PiB = Psep_ss + (Phi_ss - Psep_ss) * lf * lf;
     if (!isNum(Pin)) CK2.Pm_ss = Phi_ss;
     else if (lf >= 1) CK2.Pm_ss = mmax(Phi_ss, Pin);
@@ -68492,7 +68494,7 @@ function create(flowIn, opts) {
     // (CK-102 inlet − CK-101 outlet of the block: ≈ 0 'inlet', the pass-1 heating 'midcoil') with the warm-up θ
     nk.Tin = N.choke.T + (CK2.Tin - Tck_ss) * X.theta;
     var w = cushOn ? cushS.wJTe : chk.wJT;
-    nk.dTjt = X.f < 0.01 ? 0 : mmax(0, mmin(150 - N.choke.dTjt, chk.jtG * w * dP));
+    nk.dTjt = X.f < 0.01 ? 0 : mmax(0, mmin(150 - N.choke.dTjt, (isNum(CK2.jtG2) ? CK2.jtG2 : chk.jtG) * w * dP));
     nk.T = nk.Tin - nk.dTjt; hydOf(nk);
     // regime from the live ratio (absolute) against the critical ratio, as the CK-101 card reads it
     var r2 = nk.Pin + PSC > 0 ? (nk.P + PSC) / (nk.Pin + PSC) : 1;
@@ -124946,23 +124948,31 @@ pipesz: {
     // Pressure units and depth
     // ─────────────────────────────────────────────────────────────────────
     var KPA = 0.1450377377, BAR = 14.50377377, MPA = 145.0377377, KGCM2 = 98.0665 * KPA;
-    // Pressure unit named in a column header (4.6.2): the gauge forms are tested first, each unit token must end at a
-    // non-letter ("kPa gauge" → kPag; "barometric" is not bar), a bracketed (g) / (a) suffix is read, and a bare
-    // psi / kPa / bar / MPa is absolute. null = the header names no pressure unit.
-    var HDR_UNITS = [
-        [/(^|[^a-z])psi\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'psig'],
-        [/(^|[^a-z])kpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'kPag'],
-        [/(^|[^a-z])mpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'MPag'],
-        [/(^|[^a-z])bar\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'barg'],
-        [/(^|[^a-z])psi\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'psia'],
-        [/(^|[^a-z])kpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'kPa'],
-        [/(^|[^a-z])mpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'MPa'],
-        [/(^|[^a-z])bar\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'bar']];
-    function headerPUnit(h) {
-        var s = String(h || '').toLowerCase();
-        for (var i = 0; i < HDR_UNITS.length; i++) if (HDR_UNITS[i][0].test(s)) return HDR_UNITS[i][1];
-        return null;
+    // Pressure unit named in a column header (4.6.2, tokenised after the review): the header is split into letter and digit
+    // tokens (any other character separates: space _ - , . ( ) [ ] /). The first unit token (psi / kPa / MPa / bar, or the
+    // fused psig / psia / kPag / barg / bara …) names the unit; a marker token right after it — g / gauge / gage or a / abs /
+    // absolute — makes it gauge or absolute, unless a digit token follows the marker ("Gauge 1" is an instrument name). A bare
+    // unit is absolute. unused = the header holds a gauge / absolute word the unit did not take (the page then warns).
+    // null unit = the header names no pressure unit ("barometric" is not bar).
+    var HDR_U = { psi: 'psi', kpa: 'kPa', mpa: 'MPa', bar: 'bar' };
+    var HDR_GAUGE = { psi: 'psig', kPa: 'kPag', MPa: 'MPag', bar: 'barg' }, HDR_ABS = { psi: 'psia', kPa: 'kPa', MPa: 'MPa', bar: 'bar' };
+    var HDR_GW = { g: 1, gauge: 1, gage: 1 }, HDR_AW = { a: 1, abs: 1, absolute: 1 }, HDR_WORDS = { gauge: 1, gage: 1, abs: 1, absolute: 1 };
+    function headerPUnitInfo(h) {
+        var tk = String(h || '').toLowerCase().match(/[a-z]+|[0-9]+/g) || [], unit = null, used = -1, i, m, base, kind;
+        for (i = 0; i < tk.length && !unit; i++) {
+            m = /^(psi|kpa|mpa|bar)([ga]?)$/.exec(tk[i]);
+            if (!m) continue;
+            base = HDR_U[m[1]]; kind = m[2];
+            if (!kind && i + 1 < tk.length && !(i + 2 < tk.length && /^[0-9]/.test(tk[i + 2]))) {
+                if (HDR_GW[tk[i + 1]]) { kind = 'g'; used = i + 1; } else if (HDR_AW[tk[i + 1]]) { kind = 'a'; used = i + 1; }
+            }
+            unit = kind === 'g' ? HDR_GAUGE[base] : HDR_ABS[base];
+        }
+        var unused = false;
+        for (i = 0; i < tk.length; i++) if (HDR_WORDS[tk[i]] && i !== used) unused = true;
+        return { unit: unit, unused: unused };
     }
+    function headerPUnit(h) { return headerPUnitInfo(h).unit; }
     // Unit text of a historian tag (Live Data convention, 61-modbus-station UNITS.pressureG): psi, kPa, MPa, bar and
     // kg/cm2 without an "a" are gauge; psia, kPa(a), bara, MPa(a) are absolute. null = not a pressure unit / empty.
     function tagPUnit(u) {
@@ -127200,6 +127210,7 @@ pipesz: {
     D.resolveZone = resolveZone;
     D.sniff = sniff;
     D.headerPUnit = headerPUnit;
+    D.headerPUnitInfo = headerPUnitInfo;
     D.tagPUnit = tagPUnit;
     D.pUnitKey = pUnitKey;
     D.parseJob = parseJob;
@@ -138488,9 +138499,11 @@ pipesz: {
     // choice is the user's and wins. Never silent: the status line says which unit was read and warns when the
     // header names no unit (read as psia) or names a different unit from the one chosen.
     var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
-    function _gaugePUnit(sel, guess) {
+    // unused (4.6.2 review): the header also holds a gauge / absolute word the unit did not take ("Gauge 1", "Gauge pressure (kPa)")
+    function _gaugePUnit(sel, guess, unused) {
         var lab = function (u) { return PU_LABEL[u] || u; };
         if (!sel || sel === 'auto') {
+            if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has a gauge or absolute word that was not read as part of the unit: check it, and if it is wrong choose Pressure unit in the file and load again.' };
             if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
             return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
         }
@@ -138536,8 +138549,10 @@ pipesz: {
         var opts = { cols: cols || null, timeFormat: tf === 'auto' ? ((sn && sn.timeFormat) || null) : tf, t0_ms: _fin(t0) ? t0 : Date.UTC(2026, 0, 1) - _offMs(zone, Date.UTC(2026, 0, 1)),
             zone: zone, pUnit: null, patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
         // the unit named in the header of the pressure column actually read (a remapped column included)
-        var hdrUnit = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(sn.headers[cols.p]) : (sn && sn.pUnitGuess);
-        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit);
+        var hdrCol = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null) ? sn.headers[cols.p] : null;
+        var hdrInfo = hdrCol != null && typeof D.headerPUnitInfo === 'function' ? D.headerPUnitInfo(hdrCol) : null;
+        var hdrUnit = hdrInfo ? hdrInfo.unit : (hdrCol != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(hdrCol) : (sn && sn.pUnitGuess);
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused));
         opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');

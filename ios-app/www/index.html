@@ -990,11 +990,14 @@ function validate(rules) {
         inp.classList.remove('input-err');
         checks.forEach(chk => {
             let msg = null;
+            // a limit with a unit category (4.6.2 review): {min, max, cat, imp, dp} — the limits are canonical imperial; the text shows them
+            // in the active unit system with their label (_uFmt); without cat the bare number as before
+            const lim = x => (typeof chk === 'object' && chk.cat) ? _uFmt(x, chk.cat, chk.dp == null ? 0 : chk.dp, chk.imp) : x;
             if(chk === 'required' && (inp.value.trim() === '' || isNaN(v))) msg = `${label} is required and must be a number`;
             if(chk === 'positive' && v <= 0) msg = `${label} must be greater than zero`;
             if(chk === 'non-negative' && v < 0) msg = `${label} cannot be negative`;
-            if(typeof chk === 'object' && chk.min !== undefined && v < chk.min) msg = `${label} must be at least ${chk.min}`;
-            if(typeof chk === 'object' && chk.max !== undefined && v > chk.max) msg = `${label} must be at most ${chk.max}`;
+            if(typeof chk === 'object' && chk.min !== undefined && v < chk.min) msg = `${label} must be at least ${lim(chk.min)}`;
+            if(typeof chk === 'object' && chk.max !== undefined && v > chk.max) msg = `${label} must be at most ${lim(chk.max)}`;
             if(msg) { errs.push(msg); inp.classList.add('input-err'); }
         });
     });
@@ -4849,7 +4852,7 @@ window.WTS_aga3_compute = function(inp){
     const x_y=hw/(27.707*Pf1);
     // 4.6.2 (audit metering-03): x1 ≥ 1 means hw ≥ Pf1, i.e. a downstream pressure
     // Pf2 = Pf1 − hw/27.707 at or below zero absolute — impossible, so no rate.
-    if(x_y>=1) return {ok:false, errors:['The differential exceeds the static absolute pressure (x1 = hw/(27.707·Pf1) = '+fmt(x_y,3)+' ≥ 1, downstream pressure below zero absolute): check that the static pressure is psig and the differential is in inches of water.']};
+    if(x_y>=1) return {ok:false, errors:['The differential exceeds the static absolute pressure (x1 = hw/(27.707·Pf1) = '+fmt(x_y,3)+' ≥ 1, downstream pressure below zero absolute): check that the static pressure is entered as a gauge pressure and the differential in the differential unit shown.']};
     const Y1=1-(0.41+0.35*beta4)*x_y/1.3;
     // Base factors: Fpb = 14.73/Pb, Ftb = Tb/519.67 (Tb in °R). Audit fix (G1 verify):
     // Ftb was inverted (519.67/Tb), so any base temperature other than 60 °F moved the
@@ -10918,16 +10921,16 @@ window.calcTurbMeter=function(){
     const P=parseFloat($('tm_p').value);
     // G1 audit: there was no validation — zero/blank flows or viscosity gave NaN rows
     // and Qmax < Qmin was accepted.
-    const errs=validate([['tm_tf','Temperature',['required',{min:-40,max:392}]],['tm_mu','Viscosity',['required','positive']],
-        ['tm_qmin','Qmin',['required','positive']],['tm_qmax','Qmax',['required','positive']],['tm_p','Operating Pressure',['required',{min:-14.6}]]]
+    const errs=validate([['tm_tf','Temperature',['required',{min:-40,max:392,cat:'temperature',imp:'°F'}]],['tm_mu','Viscosity',['required','positive']],
+        ['tm_qmin','Qmin',['required','positive']],['tm_qmax','Qmax',['required','positive']],['tm_p','Operating Pressure',['required',{min:-14.6,cat:'pressureG',imp:'psig',dp:1}]]]
         .concat(liq==='oil'?[['tm_api','API Gravity',['required',{min:-10,max:100}]]]:[]));
     if(!errs.length&&Qmax<Qmin) errs.push('Qmax must be greater than or equal to Qmin');
     // Optional true vapour pressure (psia); blank = the per-liquid default below.
     const pvTxt=String($('tm_pv').value).trim(), PvIn=parseFloat(pvTxt);
-    if(pvTxt!==''&&!(PvIn>=0)) errs.push('Vapour pressure must be 0 psia or more (or leave it blank for the default)');
+    if(pvTxt!==''&&!(PvIn>=0)) errs.push('Vapour pressure must be '+_uFmt(0,'pressure',0,'psia')+' or more (or leave it blank for the default)');
     // Meter pressure drop at the maximum flow (psi); blank = 5 psi (assumed typical turbine drop).
     const dpTxt=String($('tm_dp').value).trim(), DpIn=parseFloat(dpTxt), dpUser=dpTxt!=='';
-    if(dpUser&&!(DpIn>=0)) errs.push('Meter pressure drop must be 0 psi or more (or leave it blank for the assumed 5 psi)');
+    if(dpUser&&!(DpIn>=0)) errs.push('Meter pressure drop must be '+_uFmt(0,'pressure',0,'psi')+' or more (or leave it blank for the assumed '+_uFmt(5,'pressure',0,'psi')+')');
     if(!showErrors('tm_res',errs))return;
     if(mu*1000>30){$('tm_res').innerHTML='<div class="val-error">Viscosity > 30 cP: Turbine meter NOT suitable. Use PD meter.</div>';return;}
     // Density at the meter (kg/m³). 4.6.2 (audit metering-06): the single expansion coefficient
@@ -10983,7 +10986,7 @@ window.calcTurbMeter=function(){
     // ΔP = meter drop at the maximum flow. The 3 psi floor above stays as a secondary check.
     const dPm=dpUser?DpIn:5;
     const PbMin=2*dPm+1.25*Pvap, bpMargin=P-PbMin, bpOK=bpMargin>=0;
-    if(!dpUser) tmNotes.push('Meter pressure drop is the assumed 5 psi: enter the meter maker\'s drop at the maximum flow.');
+    if(!dpUser) tmNotes.push('Meter pressure drop is the assumed '+_uFmt(5,'pressure',0,'psi')+': enter the meter maker\'s drop at the maximum flow.');
     $('tm_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Selected Meter: ${rec.bore}</div>
         <div class="rrow"><span class="rl">Meter Range</span><span class="rv">${_uMetric()?fmt(window.WTS_units.format(rec.qmin,'liquidRate').value,0)+' – '+_uFmt(rec.qmax,'liquidRate',0):fmt(rec.qmin,0)+' – '+fmt(rec.qmax,0)+' BPD'}</span></div>
         <div class="rrow"><span class="rl">Velocity @ Q<sub>min</sub></span><span class="rv">${_uFmt(Vmin/0.3048,'velocity',3,'ft/s')}</span></div>
@@ -11295,7 +11298,7 @@ const RELEASE_NOTES = [
         ['ux', 'Hydrate status and warnings', 'The segment status and badges use your safety margin; rate fields you did not type follow input changes, with Set to recommended buttons. Gas gravity outside 0.55 to 1.0 and hydrate temperatures below 32 °F are flagged.'],
         ['ux', 'Safety pages after a reload', 'Hydrate Management, Liquid Line / RO and the ESD Hi- and Lo-Pilot pages recalculate as you edit and show the results of the restored inputs after a reload or project open.'],
         ['calc', 'ESD pilots', 'ESD Lo-Pilot: a leak that would take the section below atmospheric now stops at 0 psig, with a warning that the constant-leak model is outside its range. ESD Hi-Pilot: on a pass nothing vents (the gas entering during the response is shown on its own row); on a fail only the gas arriving after the relief setting is reached counts as vented.'],
-        ['calc', 'AGA-3 range checks', 'AGA-3 and Oil &amp; Gas refuse a differential at or above the static absolute pressure and warn above hw/Pf1 0.2; a liquid-like Z-factor below the pseudo-critical temperature is refused unless a Z is entered, and Tpr / Ppr range notes were added. Orifice Plate Selection no longer shows a rate for a limit above the line pressure.'],
+        ['calc', 'AGA-3 range checks', 'AGA-3 and Oil &amp; Gas refuse a differential at or above the static absolute pressure and warn when x1 = hw/(27.707·Pf1) is above 0.2; a liquid-like Z-factor below the pseudo-critical temperature is refused unless a Z is entered, and Tpr / Ppr range notes were added. Orifice Plate Selection no longer shows a rate for a limit above the line pressure.'],
         ['calc', 'Turbine meter back pressure', 'The Turbine Meter page checks the API MPMS 5.3 minimum back pressure (2 x meter pressure drop + 1.25 x vapour pressure) with a pressure-drop input and a pass / fail margin. Temperature, velocity and density follow the unit system, and water and diesel densities use proper temperature corrections.'],
         ['calc', 'Dual Choke, Separator Rating, GOR QC', 'Dual Choke uses the Gilbert critical ratio 0.588, as Choke Performance does, and names the controlling choke. Separator Rating calculates the gas Z-factor at the operating pressure and temperature instead of a fixed 0.90 (a Z can still be entered). Sampling &amp; GOR QC has a gas meter type (differential, linear or mass), so the laboratory gas-rate correction matches the meter.'],
         ['calc', 'Build-up import units', 'Build-up Surveillance reads the pressure unit from the column header by default (kPa, bar and MPa, absolute or gauge, psi, psig, psia) and adds the atmosphere for gauge units; the status line names the unit used and warns when the header has none, disagrees with a chosen unit or the pressures exceed 30,000 psia. Historian tags in plain psi, kPa or bar are read as gauge, as on the Modbus station.'],
@@ -68276,7 +68279,7 @@ function create(flowIn, opts) {
   //     Tin (T3, or Tp1 for midcoil) with the warm-up θ; its outlet is Tin − dTjt; the hydrate check is at the outlet (Phi).
   //   • Alarms only while CK2.act; released by quiet(Q_CK2) when CK-102 leaves the rig-up (ck2Rig) or drops out of line
   //     (heater bypass, H-101 out, block gone: ck2Derive).
-  var CK2 = { act: false, Pm_ss: 0, Ph_ss: 0, dPss: 0, regime: '', bean: 0, b1: 0, pos: 'inlet', flowLimited: false, limiter: '',
+  var CK2 = { act: false, jtG2: NaN, Pm_ss: 0, Ph_ss: 0, dPss: 0, regime: '', bean: 0, b1: 0, pos: 'inlet', flowLimited: false, limiter: '',
     Tin: 0, Tout: 0, noFlow: false, designP: 1440, note: '', Qmax: 0, pahFrac: 0.9, rCrit: 0.55 };
   var CK2_NOBLOCK = 'no heater-choke data in this flow (in line, ΔP 0)';
   function ck2Lim(x) { return (x === 'CK-101' || x === 'CK-102' || x === 'both') ? x : ''; }
@@ -68305,6 +68308,8 @@ function create(flowIn, opts) {
     CK2.flowLimited = b.flowLimited === true || CK2.noFlow; CK2.limiter = ck2Lim(b.limiter);
     CK2.Qmax = mmax(0, num(b.QmaxMMscfd, chk.QmaxMMscfd));
     CK2.Tin = num(b.Tin, Tck_ss); CK2.Tout = num(b.Tout, Tin_ss);
+    // 4.6.2 review: the CK-102 drop's own J-T secant coefficient (flow.ck2.jtG2, host LAWS.jt); absent (older flows) or v341 laws → chk.jtG
+    CK2.jtG2 = lawsNew && isNum(b.jtG2) && b.jtG2 >= 0 ? b.jtG2 : NaN;
     var Pin = num(b.Pin, NaN), lf = mmin(1, limFac > 1e-9 ? limFac : 1e-9), PiB = Psep_ss + (Phi_ss - Psep_ss) * lf * lf;
     if (!isNum(Pin)) CK2.Pm_ss = Phi_ss;
     else if (lf >= 1) CK2.Pm_ss = mmax(Phi_ss, Pin);
@@ -68337,7 +68342,7 @@ function create(flowIn, opts) {
     // (CK-102 inlet − CK-101 outlet of the block: ≈ 0 'inlet', the pass-1 heating 'midcoil') with the warm-up θ
     nk.Tin = N.choke.T + (CK2.Tin - Tck_ss) * X.theta;
     var w = cushOn ? cushS.wJTe : chk.wJT;
-    nk.dTjt = X.f < 0.01 ? 0 : mmax(0, mmin(150 - N.choke.dTjt, chk.jtG * w * dP));
+    nk.dTjt = X.f < 0.01 ? 0 : mmax(0, mmin(150 - N.choke.dTjt, (isNum(CK2.jtG2) ? CK2.jtG2 : chk.jtG) * w * dP));
     nk.T = nk.Tin - nk.dTjt; hydOf(nk);
     // regime from the live ratio (absolute) against the critical ratio, as the CK-101 card reads it
     var r2 = nk.Pin + PSC > 0 ? (nk.P + PSC) / (nk.Pin + PSC) : 1;
@@ -124791,23 +124796,31 @@ pipesz: {
     // Pressure units and depth
     // ─────────────────────────────────────────────────────────────────────
     var KPA = 0.1450377377, BAR = 14.50377377, MPA = 145.0377377, KGCM2 = 98.0665 * KPA;
-    // Pressure unit named in a column header (4.6.2): the gauge forms are tested first, each unit token must end at a
-    // non-letter ("kPa gauge" → kPag; "barometric" is not bar), a bracketed (g) / (a) suffix is read, and a bare
-    // psi / kPa / bar / MPa is absolute. null = the header names no pressure unit.
-    var HDR_UNITS = [
-        [/(^|[^a-z])psi\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'psig'],
-        [/(^|[^a-z])kpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'kPag'],
-        [/(^|[^a-z])mpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'MPag'],
-        [/(^|[^a-z])bar\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'barg'],
-        [/(^|[^a-z])psi\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'psia'],
-        [/(^|[^a-z])kpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'kPa'],
-        [/(^|[^a-z])mpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'MPa'],
-        [/(^|[^a-z])bar\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'bar']];
-    function headerPUnit(h) {
-        var s = String(h || '').toLowerCase();
-        for (var i = 0; i < HDR_UNITS.length; i++) if (HDR_UNITS[i][0].test(s)) return HDR_UNITS[i][1];
-        return null;
+    // Pressure unit named in a column header (4.6.2, tokenised after the review): the header is split into letter and digit
+    // tokens (any other character separates: space _ - , . ( ) [ ] /). The first unit token (psi / kPa / MPa / bar, or the
+    // fused psig / psia / kPag / barg / bara …) names the unit; a marker token right after it — g / gauge / gage or a / abs /
+    // absolute — makes it gauge or absolute, unless a digit token follows the marker ("Gauge 1" is an instrument name). A bare
+    // unit is absolute. unused = the header holds a gauge / absolute word the unit did not take (the page then warns).
+    // null unit = the header names no pressure unit ("barometric" is not bar).
+    var HDR_U = { psi: 'psi', kpa: 'kPa', mpa: 'MPa', bar: 'bar' };
+    var HDR_GAUGE = { psi: 'psig', kPa: 'kPag', MPa: 'MPag', bar: 'barg' }, HDR_ABS = { psi: 'psia', kPa: 'kPa', MPa: 'MPa', bar: 'bar' };
+    var HDR_GW = { g: 1, gauge: 1, gage: 1 }, HDR_AW = { a: 1, abs: 1, absolute: 1 }, HDR_WORDS = { gauge: 1, gage: 1, abs: 1, absolute: 1 };
+    function headerPUnitInfo(h) {
+        var tk = String(h || '').toLowerCase().match(/[a-z]+|[0-9]+/g) || [], unit = null, used = -1, i, m, base, kind;
+        for (i = 0; i < tk.length && !unit; i++) {
+            m = /^(psi|kpa|mpa|bar)([ga]?)$/.exec(tk[i]);
+            if (!m) continue;
+            base = HDR_U[m[1]]; kind = m[2];
+            if (!kind && i + 1 < tk.length && !(i + 2 < tk.length && /^[0-9]/.test(tk[i + 2]))) {
+                if (HDR_GW[tk[i + 1]]) { kind = 'g'; used = i + 1; } else if (HDR_AW[tk[i + 1]]) { kind = 'a'; used = i + 1; }
+            }
+            unit = kind === 'g' ? HDR_GAUGE[base] : HDR_ABS[base];
+        }
+        var unused = false;
+        for (i = 0; i < tk.length; i++) if (HDR_WORDS[tk[i]] && i !== used) unused = true;
+        return { unit: unit, unused: unused };
     }
+    function headerPUnit(h) { return headerPUnitInfo(h).unit; }
     // Unit text of a historian tag (Live Data convention, 61-modbus-station UNITS.pressureG): psi, kPa, MPa, bar and
     // kg/cm2 without an "a" are gauge; psia, kPa(a), bara, MPa(a) are absolute. null = not a pressure unit / empty.
     function tagPUnit(u) {
@@ -127045,6 +127058,7 @@ pipesz: {
     D.resolveZone = resolveZone;
     D.sniff = sniff;
     D.headerPUnit = headerPUnit;
+    D.headerPUnitInfo = headerPUnitInfo;
     D.tagPUnit = tagPUnit;
     D.pUnitKey = pUnitKey;
     D.parseJob = parseJob;
@@ -138333,9 +138347,11 @@ pipesz: {
     // choice is the user's and wins. Never silent: the status line says which unit was read and warns when the
     // header names no unit (read as psia) or names a different unit from the one chosen.
     var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
-    function _gaugePUnit(sel, guess) {
+    // unused (4.6.2 review): the header also holds a gauge / absolute word the unit did not take ("Gauge 1", "Gauge pressure (kPa)")
+    function _gaugePUnit(sel, guess, unused) {
         var lab = function (u) { return PU_LABEL[u] || u; };
         if (!sel || sel === 'auto') {
+            if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has a gauge or absolute word that was not read as part of the unit: check it, and if it is wrong choose Pressure unit in the file and load again.' };
             if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
             return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
         }
@@ -138381,8 +138397,10 @@ pipesz: {
         var opts = { cols: cols || null, timeFormat: tf === 'auto' ? ((sn && sn.timeFormat) || null) : tf, t0_ms: _fin(t0) ? t0 : Date.UTC(2026, 0, 1) - _offMs(zone, Date.UTC(2026, 0, 1)),
             zone: zone, pUnit: null, patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
         // the unit named in the header of the pressure column actually read (a remapped column included)
-        var hdrUnit = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(sn.headers[cols.p]) : (sn && sn.pUnitGuess);
-        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit);
+        var hdrCol = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null) ? sn.headers[cols.p] : null;
+        var hdrInfo = hdrCol != null && typeof D.headerPUnitInfo === 'function' ? D.headerPUnitInfo(hdrCol) : null;
+        var hdrUnit = hdrInfo ? hdrInfo.unit : (hdrCol != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(hdrCol) : (sn && sn.pUnitGuess);
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused));
         opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');
@@ -184050,6 +184068,7 @@ window.calcWTS=function(){
             const TmIn=ck2Pos==='midcoil'?Tp1:T3;
             // CK-102 drop Pm → Phi2 (LAWS.jt: one real-gas isenthalpic solve from the CK-102 inlet state × wJT; else 0.07 °F/psi × wJT),
             // the 150 °F cap cumulative from the CK-101 inlet (D10)
+            // (4.6.2 review: jtG2 = this drop's own secant coefficient, °F/psi incl. the factor, per wJT — the simulator's live CK-102 J-T)
             let dT2=Math.max(0,Math.min(150-dT1,0.07*wJT*(W2.Pm-W2.Phi2))),jt2='linear';
             if(jtGasOf&&W2.Pma>W2.Phi2a&&wJT>0){const ise=window.WTS_gaspvt_isenthalpic,r=ise({sg:SGg,p1:r3(W2.Pma),t1:r3(TmIn),p2:r3(W2.Phi2a)});
                 if(r&&r.ok&&isFinite(r.cooling)){dT2=Math.max(0,Math.min(150-dT1,wJT*WTS_JT_FACTOR*r.cooling));jt2=r.clamped?'realgas (bound)':'realgas';}else jt2='linear (fallback)';}
@@ -184072,7 +184091,7 @@ window.calcWTS=function(){
             if(!P.noFlow&&margin<10)ws.push({t:'warn',msg:`Hydrate margin at the CK-102 outlet ${fmt(margin,1)} °F (hydrate ${fmt(hydT,0)} °F at ${fmt(W2.Phi2,0)} psig)`});
             vws(ws,[W2.s3,W2.s4],[3,4]);
             return {v:1,bean:bean2,pos:ck2Pos,Cd:Cd_ck,skipped:false,note:'',
-                regime,noFlow,flowLimited,limiter,QmaxMMscfd:Qp,Pin:W2.Pm,Pout:W2.Phi2,dP:W2.Pm-W2.Phi2,dTjt:dT2,Tin:TmIn,Tout:TmOut,...(LAWS.jt?{jtModel:jt2}:{}),
+                regime,noFlow,flowLimited,limiter,QmaxMMscfd:Qp,Pin:W2.Pm,Pout:W2.Phi2,dP:W2.Pm-W2.Phi2,dTjt:dT2,Tin:TmIn,Tout:TmOut,...(LAWS.jt?{jtModel:jt2,jtG2:(wJT>0&&W2.Pm-W2.Phi2>0?dT2/(wJT*(W2.Pm-W2.Phi2)):0.07)}:{}),
                 hyd:{T:hydT,margin},
                 ck1:{regime:c1.regime,Pout:W2.Pco2,ratio:c1.ratio,QmaxMMscfd:c1.Qcap/1000,Tout:W2.Tco2,dTjt:dT1,wJT,...jtX(Pci-W2.Pco2)},
                 nodes:{choke:{P:W2.Pco2,T:W2.Tco2},heaterChoke:{P:W2.Phi2,Pin:W2.Pm,T:TmOut,Tin:TmIn},heater:{P:W2.Pho2,T:ToutH,Tin:htIn,duty}},
@@ -184187,7 +184206,7 @@ window.calcWTS=function(){
             for(let it=0;it<8;it++){const a=seg(5,P1-PSC,Tf,'gas'),fLD=a.ID>0?a.ff*a.L/(a.ID/12):0;P1=Math.sqrt(P2a*P2a+2*P1*a.dP*(fLD>0?1+2*Math.log(P1/P2a)/fLD:1));}
             const s=seg(5,P1-PSC,Tf,'gas'),c=Math.sqrt(1.28*s.z*1545.35/Mg*TR*32.174),vOut=s.vel*P1/P2a,mIn=c>0?s.vel/c:0,mOut=c>0?vOut/c:0;
             flBlk={v:1,nps:s.nps,sch:s.sch,ID:s.ID,L:s.L,T:Tf,Pin_psig:P1-PSC,Pout_psig:0,dP:P1-P2a,velIn:s.vel,velOut:vOut,c_fts:c,machIn:mIn,machOut:mOut,
-                rhoIn:s.rhom,hdrSet_psig:P_FLARE_HDR,machWarn:0.5,machMax:0.7,vSt:mOut>=0.7?'EXCEED':mOut>=0.5?'WARNING':'OK'};
+                rhoIn:s.rhom,hdrSet_psig:P_FLARE_HDR,hdrOver:P1-PSC>P_FLARE_HDR+0.05,machWarn:0.5,machMax:0.7,vSt:mOut>=0.7?'EXCEED':mOut>=0.5?'WARNING':'OK'};
         }catch(e){flBlk=null;console.warn('[WTS] flare line',e);}
     }
     // Update regime indicator
@@ -184210,6 +184229,8 @@ window.calcWTS=function(){
     if(s5.Pout<0)warns.push({t:'error',m:`${LAWS.seg5?'Sep→PCV-101 gas line':'Flare line'} &Delta;P ${fmt(s5.dP,0)} psi exceeds separator pressure ${Psep} psig`});
     const uW=typeof _uFmt==='function'?_uFmt:(v,c,dp,imp)=>fmt(v,dp)+' '+imp;   // the new 4.6.2 lines follow the unit system
     if(flBlk&&flBlk.vSt!=='OK')warns.push({t:flBlk.vSt==='EXCEED'?'error':'warn',m:`Flare line (PCV-101 → tip, screening): Mach ${fmt(flBlk.machOut,2)} at the tip (${uW(flBlk.velOut,'velocity',0,'ft/s',1)}) — ${flBlk.vSt==='EXCEED'?'above 0.7: check the flare line size (Flowline page)':'above 0.5: consider a larger flare line'}`});
+    // 4.6.2 review: the line needs more back pressure than the simulator's header set point (Node table) at this gas rate
+    if(flBlk&&flBlk.hdrOver)warns.push({t:'warn',m:`Flare line (PCV-101 → tip, screening): back pressure ${uW(flBlk.Pin_psig,'pressureG',1,'psig')} at the PCV-101 outlet is above the ${uW(flBlk.hdrSet_psig,'pressureG',0,'psig')} header set point — the line cannot pass this gas rate at the set point; check the flare line size or length`});
     if(LAWS.jt&&jtWarn)warns.push({t:'warn',m:`J-T cooling: real-gas expansion not available (${String(jtWarn).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}), the linear estimate 0.07 °F/psi × gas heat-capacity share is shown`});
     else if(LAWS.jt&&jtClAt(Pci-Pco))warns.push({t:'info',m:`J-T cooling: the gas alone would leave the choke below ${uW(-80,'temperature',0,'°F')}, the bound of the real-gas correlation — the cooling shown is a lower bound`});
     // #wts_warn and #wts_res are painted by wtsPaint at the end (v3.3.3: the rig-dependent rows of wtsRenderResults)
@@ -184279,6 +184300,7 @@ window.calcWTS=function(){
         h+=`<div class="rbox" style="margin-top:10px"><div class="rbox-title">Flare line (PCV-101 outlet &rarr; tip)</div>
         <div class="rrow"><span class="rl">Line</span><span class="rv">${flBlk.nps}"/SCH${flBlk.sch} &middot; ${uF(flBlk.L,'length',0,'ft')} (segment 5 pipe)</span></div>
         <div class="rrow"><span class="rl">Back pressure at the PCV-101 outlet</span><span class="rv">${uF(flBlk.Pin_psig,'pressureG',1,'psig')} (tip at atmospheric)</span></div>
+        <div class="rrow"><span class="rl">Header set point (Node table, live model)</span><span class="rv"${flBlk.hdrOver?' style="color:var(--yellow);font-weight:700"':''}>${uF(flBlk.hdrSet_psig,'pressureG',0,'psig')}${flBlk.hdrOver?' &middot; below the back pressure this line needs: WARNING':' &middot; OK'}</span></div>
         <div class="rrow"><span class="rl">Velocity inlet / tip</span><span class="rv">${uF(flBlk.velIn,'velocity',0,'ft/s',1)} / ${uF(flBlk.velOut,'velocity',0,'ft/s',1)}</span></div>
         <div class="rrow"><span class="rl">Mach inlet / tip</span><span class="rv" style="color:${vc};font-weight:700">${fmt(flBlk.machIn,2)} / ${fmt(flBlk.machOut,2)} &middot; ${flBlk.vSt}</span></div>
         <div class="rrow"><span class="rl">Basis</span><span class="rv">Screening: isothermal line from atmospheric at the tip; warning from Mach 0.5, limit 0.7 (assumed); the live model holds the header at its set point</span></div></div>`;}

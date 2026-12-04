@@ -102,13 +102,16 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   rates gor1 / gor2 / gorTot (gor_scf_stb = total; null with V-101 out). Rig-up chain
                                   (cfg.rig.routing 'chain' | 'v341'): an item out passes its flow on; V-101-out destination 'surge'
                                   (whole stream to T-201 / T-202, SEPBY_SURGE_CAP, PSHH-201 at normal gas rates), P-201 booster
-                                  with T-301 out, T-202 alone. Four identity pins in tests/_wts-lineup-pin.js (lineup, surge2, vent,
-                                  routing; legacy* = all four vs v33 / v331, v341* = all but lineup vs the frozen v341). CK-101 3D
+                                  with T-301 out, T-202 alone. Five identity pins in tests/_wts-lineup-pin.js (lineup, surge2, vent,
+                                  routing, laws; legacy* = all five vs v33 / v331, v341* = all but lineup vs the frozen v341). CK-101 3D
                                   per the drawing (adjustable bottom-right / front, positive top-left). Host: wts_sepByDest surge
                                   (page default; flare | line), one-time autosave migration flare → surge, marker wts_sepByDest_m1
                                   (written on project open / new / change, so project values are kept); flow.lp (GOR1, GOR2 =
                                   Standing ΔRs separator → surge tank, FT-201 line) and inputs wts_lpNps / wts_lpSch / wts_lpLen; the
                                   LP rbox only with a handed-over rig-up with a surge tank in (the rig-null page = the golden)
+                                  v4.6.2: WTS_LAWS_DEF '462' (Towler-Mokhatab Thyd, dynamic J-T = host flow.choke.jtG, live CK-102 J-T =
+                                  flow.ck2.jtG2); cfg.laws 'v341' = hydrateT + 0.07 °F/psi; host calcWTS window.WTS_wtsLaws 'v331' (pinHost);
+                                  host flow.flareLine (PCV-101 outlet → tip screening, hdrOver = back pressure above the 5 psig header set point)
   33-pta-core.js                ← C1 getWell, C2 getAnalysisData/rateHistory, C3 physicalModel, C4 lastFit,
                                   C5 type-curve match, C8 save/restore state          (Round-8)
   34-semilog-skin.js            ← MDH/Horner/superposition straight lines, skin summary + decomposition (Round-8)

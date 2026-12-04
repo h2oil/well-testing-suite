@@ -5107,7 +5107,7 @@ function create(flowIn, opts) {
   //     Tin (T3, or Tp1 for midcoil) with the warm-up θ; its outlet is Tin − dTjt; the hydrate check is at the outlet (Phi).
   //   • Alarms only while CK2.act; released by quiet(Q_CK2) when CK-102 leaves the rig-up (ck2Rig) or drops out of line
   //     (heater bypass, H-101 out, block gone: ck2Derive).
-  var CK2 = { act: false, Pm_ss: 0, Ph_ss: 0, dPss: 0, regime: '', bean: 0, b1: 0, pos: 'inlet', flowLimited: false, limiter: '',
+  var CK2 = { act: false, jtG2: NaN, Pm_ss: 0, Ph_ss: 0, dPss: 0, regime: '', bean: 0, b1: 0, pos: 'inlet', flowLimited: false, limiter: '',
     Tin: 0, Tout: 0, noFlow: false, designP: 1440, note: '', Qmax: 0, pahFrac: 0.9, rCrit: 0.55 };
   var CK2_NOBLOCK = 'no heater-choke data in this flow (in line, ΔP 0)';
   function ck2Lim(x) { return (x === 'CK-101' || x === 'CK-102' || x === 'both') ? x : ''; }
@@ -5136,6 +5136,8 @@ function create(flowIn, opts) {
     CK2.flowLimited = b.flowLimited === true || CK2.noFlow; CK2.limiter = ck2Lim(b.limiter);
     CK2.Qmax = mmax(0, num(b.QmaxMMscfd, chk.QmaxMMscfd));
     CK2.Tin = num(b.Tin, Tck_ss); CK2.Tout = num(b.Tout, Tin_ss);
+    // 4.6.2 review: the CK-102 drop's own J-T secant coefficient (flow.ck2.jtG2, host LAWS.jt); absent (older flows) or v341 laws → chk.jtG
+    CK2.jtG2 = lawsNew && isNum(b.jtG2) && b.jtG2 >= 0 ? b.jtG2 : NaN;
     var Pin = num(b.Pin, NaN), lf = mmin(1, limFac > 1e-9 ? limFac : 1e-9), PiB = Psep_ss + (Phi_ss - Psep_ss) * lf * lf;
     if (!isNum(Pin)) CK2.Pm_ss = Phi_ss;
     else if (lf >= 1) CK2.Pm_ss = mmax(Phi_ss, Pin);
@@ -5168,7 +5170,7 @@ function create(flowIn, opts) {
     // (CK-102 inlet − CK-101 outlet of the block: ≈ 0 'inlet', the pass-1 heating 'midcoil') with the warm-up θ
     nk.Tin = N.choke.T + (CK2.Tin - Tck_ss) * X.theta;
     var w = cushOn ? cushS.wJTe : chk.wJT;
-    nk.dTjt = X.f < 0.01 ? 0 : mmax(0, mmin(150 - N.choke.dTjt, chk.jtG * w * dP));
+    nk.dTjt = X.f < 0.01 ? 0 : mmax(0, mmin(150 - N.choke.dTjt, (isNum(CK2.jtG2) ? CK2.jtG2 : chk.jtG) * w * dP));
     nk.T = nk.Tin - nk.dTjt; hydOf(nk);
     // regime from the live ratio (absolute) against the critical ratio, as the CK-101 card reads it
     var r2 = nk.Pin + PSC > 0 ? (nk.P + PSC) / (nk.Pin + PSC) : 1;

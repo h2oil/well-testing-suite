@@ -13552,23 +13552,31 @@ pipesz: {
     // Pressure units and depth
     // ─────────────────────────────────────────────────────────────────────
     var KPA = 0.1450377377, BAR = 14.50377377, MPA = 145.0377377, KGCM2 = 98.0665 * KPA;
-    // Pressure unit named in a column header (4.6.2): the gauge forms are tested first, each unit token must end at a
-    // non-letter ("kPa gauge" → kPag; "barometric" is not bar), a bracketed (g) / (a) suffix is read, and a bare
-    // psi / kPa / bar / MPa is absolute. null = the header names no pressure unit.
-    var HDR_UNITS = [
-        [/(^|[^a-z])psi\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'psig'],
-        [/(^|[^a-z])kpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'kPag'],
-        [/(^|[^a-z])mpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'MPag'],
-        [/(^|[^a-z])bar\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'barg'],
-        [/(^|[^a-z])psi\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'psia'],
-        [/(^|[^a-z])kpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'kPa'],
-        [/(^|[^a-z])mpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'MPa'],
-        [/(^|[^a-z])bar\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'bar']];
-    function headerPUnit(h) {
-        var s = String(h || '').toLowerCase();
-        for (var i = 0; i < HDR_UNITS.length; i++) if (HDR_UNITS[i][0].test(s)) return HDR_UNITS[i][1];
-        return null;
+    // Pressure unit named in a column header (4.6.2, tokenised after the review): the header is split into letter and digit
+    // tokens (any other character separates: space _ - , . ( ) [ ] /). The first unit token (psi / kPa / MPa / bar, or the
+    // fused psig / psia / kPag / barg / bara …) names the unit; a marker token right after it — g / gauge / gage or a / abs /
+    // absolute — makes it gauge or absolute, unless a digit token follows the marker ("Gauge 1" is an instrument name). A bare
+    // unit is absolute. unused = the header holds a gauge / absolute word the unit did not take (the page then warns).
+    // null unit = the header names no pressure unit ("barometric" is not bar).
+    var HDR_U = { psi: 'psi', kpa: 'kPa', mpa: 'MPa', bar: 'bar' };
+    var HDR_GAUGE = { psi: 'psig', kPa: 'kPag', MPa: 'MPag', bar: 'barg' }, HDR_ABS = { psi: 'psia', kPa: 'kPa', MPa: 'MPa', bar: 'bar' };
+    var HDR_GW = { g: 1, gauge: 1, gage: 1 }, HDR_AW = { a: 1, abs: 1, absolute: 1 }, HDR_WORDS = { gauge: 1, gage: 1, abs: 1, absolute: 1 };
+    function headerPUnitInfo(h) {
+        var tk = String(h || '').toLowerCase().match(/[a-z]+|[0-9]+/g) || [], unit = null, used = -1, i, m, base, kind;
+        for (i = 0; i < tk.length && !unit; i++) {
+            m = /^(psi|kpa|mpa|bar)([ga]?)$/.exec(tk[i]);
+            if (!m) continue;
+            base = HDR_U[m[1]]; kind = m[2];
+            if (!kind && i + 1 < tk.length && !(i + 2 < tk.length && /^[0-9]/.test(tk[i + 2]))) {
+                if (HDR_GW[tk[i + 1]]) { kind = 'g'; used = i + 1; } else if (HDR_AW[tk[i + 1]]) { kind = 'a'; used = i + 1; }
+            }
+            unit = kind === 'g' ? HDR_GAUGE[base] : HDR_ABS[base];
+        }
+        var unused = false;
+        for (i = 0; i < tk.length; i++) if (HDR_WORDS[tk[i]] && i !== used) unused = true;
+        return { unit: unit, unused: unused };
     }
+    function headerPUnit(h) { return headerPUnitInfo(h).unit; }
     // Unit text of a historian tag (Live Data convention, 61-modbus-station UNITS.pressureG): psi, kPa, MPa, bar and
     // kg/cm2 without an "a" are gauge; psia, kPa(a), bara, MPa(a) are absolute. null = not a pressure unit / empty.
     function tagPUnit(u) {
@@ -15806,6 +15814,7 @@ pipesz: {
     D.resolveZone = resolveZone;
     D.sniff = sniff;
     D.headerPUnit = headerPUnit;
+    D.headerPUnitInfo = headerPUnitInfo;
     D.tagPUnit = tagPUnit;
     D.pUnitKey = pUnitKey;
     D.parseJob = parseJob;
@@ -27094,9 +27103,11 @@ pipesz: {
     // choice is the user's and wins. Never silent: the status line says which unit was read and warns when the
     // header names no unit (read as psia) or names a different unit from the one chosen.
     var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
-    function _gaugePUnit(sel, guess) {
+    // unused (4.6.2 review): the header also holds a gauge / absolute word the unit did not take ("Gauge 1", "Gauge pressure (kPa)")
+    function _gaugePUnit(sel, guess, unused) {
         var lab = function (u) { return PU_LABEL[u] || u; };
         if (!sel || sel === 'auto') {
+            if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has a gauge or absolute word that was not read as part of the unit: check it, and if it is wrong choose Pressure unit in the file and load again.' };
             if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
             return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
         }
@@ -27142,8 +27153,10 @@ pipesz: {
         var opts = { cols: cols || null, timeFormat: tf === 'auto' ? ((sn && sn.timeFormat) || null) : tf, t0_ms: _fin(t0) ? t0 : Date.UTC(2026, 0, 1) - _offMs(zone, Date.UTC(2026, 0, 1)),
             zone: zone, pUnit: null, patm: _readNum('bu_patm').v || 14.696, source: source || 'csv', name: name || '' };
         // the unit named in the header of the pressure column actually read (a remapped column included)
-        var hdrUnit = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(sn.headers[cols.p]) : (sn && sn.pUnitGuess);
-        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit);
+        var hdrCol = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null) ? sn.headers[cols.p] : null;
+        var hdrInfo = hdrCol != null && typeof D.headerPUnitInfo === 'function' ? D.headerPUnitInfo(hdrCol) : null;
+        var hdrUnit = hdrInfo ? hdrInfo.unit : (hdrCol != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(hdrCol) : (sn && sn.pUnitGuess);
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused));
         opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');
