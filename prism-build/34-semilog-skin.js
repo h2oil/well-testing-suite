@@ -556,6 +556,21 @@
         }
         return best;
     }
+    // Robust relative scatter of a derivative about its local median (± 0.25 log cycle of x): 1.4826·MAD of ln(Δp′/median)
+    function _derivNoise(x, d) {
+        var lx = [], ld = [], i, j;
+        for (i = 0; i < x.length; i++) if (x[i] > 0 && d[i] > 0 && isNum(d[i])) { lx.push(Math.log(x[i]) / Math.LN10); ld.push(Math.log(d[i])); }
+        if (ld.length < 10) return NaN;
+        var r = [];
+        for (i = 0; i < ld.length; i++) {
+            var w = [];
+            for (j = 0; j < ld.length; j++) if (Math.abs(lx[j] - lx[i]) <= 0.25) w.push(ld[j]);
+            if (w.length >= 5) r.push(ld[i] - median(w));
+        }
+        if (r.length < 5) return NaN;
+        var m = median(r);
+        return 1.4826 * median(r.map(function (v) { return Math.abs(v - m); }));
+    }
     function _sortedInsert(arr, v) {
         var lo = 0, hi = arr.length;
         while (lo < hi) { var mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; }
@@ -794,6 +809,27 @@
         }
         if (i0 < 0) {
             var fw = findIARFWindow(xw, deriv, opts.windowOpts);
+            // Noisy data (4.7, audit prism-09): the ±10 % band and the 0.1 slope tolerance are met only by short stretches, so
+            // the window shrinks to under a cycle at the earliest times although the plateau runs for several cycles. When the
+            // derivative scatter is above 2 %, the search is repeated on a smoother derivative (L ≥ 0.5) with tolerances
+            // scaled to that scatter; the longer window is used when it is at least a quarter cycle longer and its plateau
+            // agrees with the first one within the noise. Clean data never take this path (no change to their window).
+            if (!opts.windowOpts && (!fw.found || fw.cycles < 1.5)) {
+                var nz1 = _derivNoise(xw, deriv);
+                if (isNum(nz1) && nz1 > 0.02) {
+                    var L2 = Math.max(L, 0.5), d2 = bourdet(xw, y, L2), nz2 = _derivNoise(xw, d2);
+                    var nzU = isNum(nz2) ? nz2 : nz1;
+                    var fw2 = findIARFWindow(xw, d2, { bandTol: Math.min(0.25, Math.max(0.10, 2.5 * nzU)), slopeTol: Math.min(0.3, Math.max(0.1, 4 * nzU)), minCycles: 1.0 });
+                    var pl1 = fw.found ? median(deriv.slice(fw.i0, fw.i1 + 1)) : NaN, pl2 = fw2.found ? median(d2.slice(fw2.i0, fw2.i1 + 1)) : NaN;
+                    var agree = !fw.found || (isNum(pl1) && isNum(pl2) && Math.abs(pl2 / pl1 - 1) <= Math.max(0.05, 2.5 * nzU));
+                    if (fw2.found && fw2.cycles >= (fw.found ? fw.cycles : 0) + 0.25 && agree) {
+                        res.windowNoise = { scatter: nzU, L: L2, firstCycles: fw.found ? fw.cycles : 0 };
+                        res.warnings.push('Noisy derivative (scatter ' + (100 * nzU).toFixed(1) + ' %): the radial-flow window was chosen on a smoother derivative (L ' + L2 +
+                            '), ' + fw2.cycles.toFixed(2) + ' log cycles instead of ' + (fw.found ? fw.cycles.toFixed(2) : 'none') + '.');
+                        fw = fw2;
+                    }
+                }
+            }
             if (fw.found) { i0 = fw.i0; i1 = fw.i1; winFound = true; }
             else {
                 var tEnd = t[t.length - 1];

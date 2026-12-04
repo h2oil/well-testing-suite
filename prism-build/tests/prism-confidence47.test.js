@@ -1,10 +1,28 @@
 // 4.7 "Units, formats and interpretation confidence" — PRiSM lane.
-// Audit findings prism-04 (straight-line skin with φ ≥ 1), prism-05 (q / ct ≤ 0 typed in
-// Well & Test replaced without a message). The Analyse model-ranking, IARF-window and DFIT
-// findings have their own files (prism-ranking47, dfit-alpha47, prism-iarfwin47).
+// Audit findings prism-04 (straight-line skin with φ ≥ 1), prism-05 (ct / B / μ ≤ 0 typed in
+// Well & Test replaced without a message) and prism-09 (automatic IARF window on noisy data).
+// The Analyse model ranking and DFIT have their own files (prism-ranking47, dfit-alpha47).
 'use strict';
 
 const WP = 'P47';
+
+// the synthetic build-up of prism-ranking47 (k 25 md, S 4, infinite, 96 h shut-in), uniform noise ±amp/2 psi
+function E1(x) {
+  if (x < 1) { let s = -0.5772156649 - Math.log(x), t = 1; for (let k = 1; k < 80; k++) { t *= -x / k; s -= t / k; } return s; }
+  let b = x + 1, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 300; i++) { const a = -i * i; b += 2; d = 1 / (a * d + b); c = b + a / c; const del = c * d; h *= del; if (Math.abs(del - 1) < 1e-13) break; }
+  return h * Math.exp(-x);
+}
+function synth(amp, seed) {
+  const A = 70.6 * 600 * 1.2 * 0.8 / (25 * 50), c = 948.1 * 0.15 * 0.8 * 1.5e-5 / 25;
+  const pd = (t) => t <= 0 ? 0 : A * (E1(c * 0.09 / t) + 8);
+  const ls = (a, b, n) => Array.from({ length: n }, (_, i) => Math.pow(10, a + (b - a) * i / (n - 1)));
+  const tDD = ls(-2, Math.log10(48), 40); tDD[39] = 48;
+  const tBU = ls(-3, Math.log10(96), 80).map((x) => 48 + x);
+  let sd = seed; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647 - 0.5; };
+  const t = tDD.concat(tBU), q = t.map((v) => v <= 48 ? 600 : 0);
+  return { t, p: t.map((v) => 5000 - pd(v) + (v > 48 ? pd(v - 48) : 0) + amp * rnd()), q };
+}
 
 function setUser(app, patch) {
   app.win.PRiSM_setWell(app.toWin(patch), app.toWin({ source: 'user' }));
@@ -78,6 +96,30 @@ module.exports = [
       assert.ok(ct, 'ct input rendered');
       assert.equal(String(ct.value), '0', 'the typed 0 stays visible');
       assert.equal(ct.getAttribute('aria-invalid'), 'true');
+    },
+  },
+  {
+    name: 'prism-09: ±1 psi noise — the automatic IARF window spans ≥ 1 log cycle for every seed (before 0.50–1.07); clean data unchanged (4.51 cycles)',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win;
+      const run = (amp, seed) => {
+        w.PRiSM_commitDataset(app.toWin(synth(amp, seed)), app.toWin({ source: 'paste', name: 'x' }));
+        w.PRiSM_setWell(app.toWin({ fluidType: 'oil', q: 600, Bo: 1.2, mu_o: 0.8, ct: 1.5e-5, h: 50, phi: 0.15, rw: 0.3, testType: 'auto' }), app.toWin({ source: 'user' }));
+        return w.PRiSM_semilogAnalysis();
+      };
+      const clean = run(0, 1);
+      assert.near(clean.window.cycles, 4.505, 0.01, 'clean window');
+      assert.ok(!clean.windowNoise, 'clean data never take the noisy path');
+      assert.near(clean.k, 25, 0.1, 'k (truth 25 md)'); assert.near(clean.S, 4, 0.05, 'S (truth 4)');
+      for (let seed = 1; seed <= 8; seed++) {
+        const r = run(2, seed);
+        assert.ok(r.window.found && r.window.cycles >= 1.0, 'seed ' + seed + ': window ' + r.window.cycles);
+        assert.near(r.k, 25, 0.25, 'seed ' + seed + ' k'); assert.near(r.S, 4, 0.1, 'seed ' + seed + ' S');
+      }
+      const r2 = run(2, 2);
+      // before 4.7: no plateau found (fallback "last log cycle", 0.56 cycle)
+      assert.ok(r2.windowNoise && r2.warnings.some((m) => /Noisy derivative/.test(m)), 'the noisy-window choice is stated');
     },
   },
 ];

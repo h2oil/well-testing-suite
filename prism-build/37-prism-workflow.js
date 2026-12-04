@@ -902,7 +902,8 @@
                 FE: pickNum(sl, ['FE']) != null ? pickNum(sl, ['FE']) : pickNum(sk, ['FE']),
                 DR: pickNum(sl, ['DR']) != null ? pickNum(sl, ['DR']) : pickNum(sk, ['DR']),
                 J: pickNum(sl, ['J', 'PI']) != null ? pickNum(sl, ['J', 'PI']) : pickNum(sk, ['J']),
-                pStar: pickNum(sl, ['pStar', 'pstar', 'p_star', 'pStarPsia'])
+                pStar: pickNum(sl, ['pStar', 'pstar', 'p_star', 'pStarPsia']),
+                win: (sl.window && isNum(sl.window.t0) && isNum(sl.window.t1)) ? { t0: sl.window.t0, t1: sl.window.t1, cycles: isNum(sl.window.cycles) ? sl.window.cycles : null } : null
             };
             if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
@@ -1064,6 +1065,7 @@
         if (sl) {
             var srows = [];
             if (isNum(sl.m)) srows.push(kvRow('m', fmt(Math.abs(sl.m)) + ' psi/cycle'));
+            if (sl.win) srows.push(kvRow('Window', fmt(sl.win.t0) + '–' + fmt(sl.win.t1) + ' h', isNum(sl.win.cycles) ? fmtFixed(sl.win.cycles, 2) + ' log cycles' : ''));
             if (isNum(sl.k)) srows.push(kvRow('k', fmt(sl.k) + ' md'));
             else if (isNum(sl.kh)) srows.push(kvRow('kh', fmt(sl.kh) + ' md·ft'));
             if (isNum(sl.S)) srows.push(kvRow('Skin S', fmtSigned(sl.S, 2)));
