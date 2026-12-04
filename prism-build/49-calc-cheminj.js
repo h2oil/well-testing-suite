@@ -51,6 +51,7 @@
 //      a refused sour correlation marks every node status 'refused' and keeps the largest adder)
 //   hydrateDose(i) → {ok, control, dT, XR, XR_ham, XR_nb, x, water, inh, freezeF, shutin, startup,
 //                     noRate, refused, underDosed, XRdesign, verdicts}
+//   nodeDose(i) → the same rule and lean / rich balance at one user node (the Hydrate page's engine, 4.8)
 //   doseRate(i) → {ok, gal_d, L_d, L_hr, gal_h, mL_min, bbl_d, gal_MMscf, activePpm, phase}
 //     (optional i.phases {oil, water}: total-liquid ppm on the phases present at the point)
 //   scavRatio(i), scavengerDose(i)   gas-phase H2S scavenger line rate (stoichiometry ÷ utilisation)
@@ -544,30 +545,85 @@
             return res;
         }
         if (c.leanMin != null && (leanPct < c.leanMin || leanPct > c.leanMax)) warnings.push('Lean strength ' + _grp(leanPct, 1) + ' wt % is outside the usual ' + c.leanMin + '–' + c.leanMax + ' wt % for ' + c.short + '.');
-        var x = _xMol(req.W, c.thi.M);
-        res.x = x;
-        var vap = 0, lhc = 0, K = null, Lsol, loss = 0;
-        if (c.vapourLoss) {
-            var ml = methanolLoss(ctrl.p_psia, ctrl.t_F, req.W, vm, c.thi.M);
-            K = ml.K;
-            vap = Math.max(0, q.qg) * ml.lbPerMMscf;
-            lhc = Math.max(0, q.qo) * fc * x / X_REF_30;
-            if (!ml.inRange) warnings.push('Methanol vapour-loss correlation used outside its range (' + F.t0(-10) + ' to ' + F.t0(100) + ', ' + F.pA0(100) + ' to ' + F.pA0(5000) + ', up to 70 wt %).');
-            if (c.key !== 'meoh') warnings.push(c.short + ' vapour and condensate losses use the methanol correlations (conservative).');
-            Lsol = (XR * wat.total + (vap + lhc) * (1 - XR)) / (XL - XR);
-        } else {
-            var base = XR * wat.total / (XL - XR);
-            loss = base * gly / 100;
-            Lsol = base + loss;
-        }
-        var rhoI = sg * LB_GAL, rho = 1 / (XL / rhoI + (1 - XL) / LB_GAL);
-        res.inh = _inhOut(Lsol, Lsol * XL - vap - lhc - loss * XL, vap, lhc, loss, rho, XL, q.qg);
-        res.inh.K = K;
+        var bal = _balance(c, req.W, XL, wat.total, q.qg, q.qo, fc, gly, vm, sg, ctrl.p_psia, ctrl.t_F);
+        res.x = bal.x;
+        bal.warnings.forEach(function (w) { warnings.push(w); });
+        res.inh = bal.inh;
         res.freezeF = freezePoint(c.key, req.W);
         res.tMin = tMin;
         if (res.freezeF != null) {
             if (res.freezeF > tMin - 5) verdicts.push(_V('warn', 'freeze', 'Rich-phase freeze point ' + F.t(res.freezeF) + ' is within ' + F.dt(5) + ' of the coldest node (' + F.t(tMin) + ').'));
         }
+        return res;
+    }
+    // Lean / rich inhibitor balance at one node (shared by hydrateDose and nodeDose, 4.8):
+    // W wt % in the rich water, XL the lean strength, water lb/d to treat, qg MMscf/d, qo bbl/d.
+    //   alcohols:  L = (X_R·water + (vap + lhc)·(1 − X_R)) / (X_L − X_R),  vap = qg·K-value loss at (p, T)
+    //   glycols:   L = X_R·water / (X_L − X_R) · (1 + loss %)
+    function _balance(c, W, XL, water, qg, qo, fc, gly, vm, sg, pPsia, tF) {
+        var XR = W / 100, x = _xMol(W, c.thi.M), warnings = [];
+        var vap = 0, lhc = 0, K = null, Lsol, loss = 0, inRange = true;
+        if (c.vapourLoss) {
+            var ml = methanolLoss(pPsia, tF, W, vm, c.thi.M);
+            K = ml.K; inRange = !!ml.inRange;
+            vap = Math.max(0, qg) * ml.lbPerMMscf;
+            lhc = Math.max(0, qo) * fc * x / X_REF_30;
+            if (!ml.inRange) warnings.push('Methanol vapour-loss correlation used outside its range (' + F.t0(-10) + ' to ' + F.t0(100) + ', ' + F.pA0(100) + ' to ' + F.pA0(5000) + ', up to 70 wt %).');
+            if (c.key !== 'meoh') warnings.push(c.short + ' vapour and condensate losses use the methanol correlations (conservative).');
+            Lsol = (XR * water + (vap + lhc) * (1 - XR)) / (XL - XR);
+        } else {
+            var base = XR * water / (XL - XR);
+            loss = base * gly / 100;
+            Lsol = base + loss;
+        }
+        var rhoI = sg * LB_GAL, rho = 1 / (XL / rhoI + (1 - XL) / LB_GAL);
+        var inh = _inhOut(Lsol, Lsol * XL - vap - lhc - loss * XL, vap, lhc, loss, rho, XL, qg);
+        inh.K = K;
+        return { x: x, inh: inh, K: K, vapInRange: inRange, warnings: warnings };
+    }
+    // Node-level thermodynamic-inhibitor dose (4.8, audit safety-improve-single-hydrate-engine): the
+    // engine the Hydrate page calls, with the rule and balance of hydrateDose, so both pages give the
+    // same number for the same node. i = {chem, p_psia, t_F, dT (°F to depress), qw (bbl/d free water),
+    //   sgw (1.05), qg (MMscf/d), qo (bbl/d), fc (0.25), cond 'buk' | 'none', pIn_psia / tIn_F (the
+    //   saturated inflow for condensed water, Bukacek), leanPct (chemical default), glyLossPct (1),
+    //   sgc (chemical SG), vm, method ('auto'), W (rich wt % to evaluate instead of the design)}
+    // → {ok, W, W_ham, W_nb, methodUsed, overMax, marginal, noRate, reason, x, water {free, cond, total,
+    //    Win, Wout}, inh (as hydrateDose), freezeF, leanPct, warnings[]}
+    function nodeWater(i) {
+        var qg = Math.max(0, _opt(i.qg, 0)), qw = Math.max(0, _opt(i.qw, 0)), sgw = _opt(i.sgw, 1.05);
+        var free = qw * LB_BBL * sgw, Win = 0, Wout = 0, cond = 0, w = [];
+        if (i.cond !== 'none' && qg > 0 && _fin(Number(i.pIn_psia)) && _fin(Number(i.tIn_F))) {
+            var a = waterContent(Number(i.pIn_psia), Number(i.tIn_F)), b = waterContent(Number(i.p_psia), Number(i.t_F));
+            Win = a.ok ? a.W_lbMMscf : 0; Wout = b.ok ? b.W_lbMMscf : 0;
+            cond = qg * Math.max(0, Win - Wout);
+            if (Number(i.t_F) < 60) w.push('Condensed water at ' + F.t(Number(i.t_F)) + ' is extrapolated below the ' + F.t0(60) + ' limit of the Bukacek correlation.');
+        }
+        return { free: free, cond: cond, other: 0, total: free + cond, Win: Win, Wout: Wout, warnings: w };
+    }
+    function nodeDose(i) {
+        i = i || {};
+        var c = _thi(i.chem || 'meoh');
+        if (!_lib() || !c) return { ok: false, errors: ['Choose a thermodynamic hydrate inhibitor.'], bad: ['chem'] };
+        var p = Number(i.p_psia), t = Number(i.t_F), dT = Number(i.dT);
+        if (!(_fin(p) && p > 0 && _fin(t) && _fin(dT))) return { ok: false, errors: ['Node pressure, temperature and depression must be numbers.'], bad: ['p_psia'] };
+        var leanPct = _opt(i.leanPct, c.leanDef), XL = leanPct / 100, gly = _opt(i.glyLossPct, 1), vm = _opt(i.vm, _vm());
+        var sg = _opt(i.sgc, c.sg), fc = _opt(i.fc, 0.25), qg = Math.max(0, _opt(i.qg, 0)), qo = Math.max(0, _opt(i.qo, 0));
+        var wat = nodeWater(i), warnings = wat.warnings.slice();
+        var res = { ok: true, chem: c.key, W: 0, W_ham: 0, W_nb: c.thi.nb ? 0 : null, methodUsed: null, overMax: false, marginal: false,
+            noRate: false, reason: '', x: 0, water: wat, inh: _inhOut(0, 0, 0, 0, 0, 0, 1, qg), freezeF: null, leanPct: leanPct, warnings: warnings };
+        var fixed = _fin(Number(i.W)) && i.W !== '' && i.W !== null;
+        if (!fixed && !(dT > 0)) { res.reason = 'no_risk'; return res; }
+        var req = fixed ? { ok: true, W: Number(i.W), W_ham: _hamInv(c, Math.max(0, dT)), W_nb: c.thi.nb ? _nbInv(c.thi.M, Math.max(0, dT)) : null,
+            methodUsed: 'user', overMax: Number(i.W) > c.thi.maxPct, marginal: Number(i.W) > c.thi.warnPct, warnings: [] } : requiredWt(c.key, dT, i.method || 'auto');
+        req.warnings.forEach(function (w) { warnings.push(w); });
+        res.W = req.W; res.W_ham = req.W_ham; res.W_nb = req.W_nb; res.methodUsed = req.methodUsed; res.overMax = !!req.overMax; res.marginal = !!req.marginal;
+        if (!(wat.total > 0)) { res.reason = 'no_water'; return res; }
+        if (!fixed && req.overMax) { res.noRate = true; res.reason = 'beyond_range'; return res; }
+        if (!(XL > req.W / 100)) { res.noRate = true; res.reason = 'lean_too_weak'; return res; }
+        var bal = _balance(c, req.W, XL, wat.total, qg, qo, fc, gly, vm, sg, p, t);
+        res.x = bal.x; res.inh = bal.inh;
+        bal.warnings.forEach(function (w) { warnings.push(w); });
+        res.freezeF = freezePoint(c.key, req.W);
         return res;
     }
     function _inhOut(Lsol, aq, vap, lhc, loss, rho, XL, qg) {
@@ -1615,7 +1671,7 @@
         version: 1,
         pvWater: pvWater, waterContent: waterContent, hydrateTemp: hydrateTemp, hydrateCurve: hydrateCurve,
         depression: depression, requiredWt: requiredWt, methanolLoss: methanolLoss, freezePoint: freezePoint,
-        spread: spread, hydrateDose: hydrateDose, doseRate: doseRate, scavRatio: scavRatio, scavengerDose: scavengerDose,
+        spread: spread, hydrateDose: hydrateDose, nodeDose: nodeDose, nodeWater: nodeWater, doseRate: doseRate, scavRatio: scavRatio, scavengerDose: scavengerDose,
         pumpSetting: pumpSetting, pumpOptions: pumpOptions, nextPlunger: function (i) { var o = pumpSetting(i); return o.ok ? (o.nextPlunger || null) : null; },
         injectionPressure: injectionPressure, supplyGas: supplyGas,
         calibration: calibration, fieldCheck: fieldCheck, tank: tank, compat: compat,

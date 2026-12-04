@@ -552,9 +552,17 @@ module.exports = [
       // Injection rule) and the methanol lost to the gas = K-value loss × 25 MMscf/d (was a flat
       // +30 % on Hammerschmidt: 24.7 wt %, 13,990 cc/min at this node).
       const W = Math.max(dT * 32 * 100 / (2335 + dT * 32), nbW(dT, 32.04));
-      const mi = 400 * 350 / 24 * W / (100 - W);
+      // 4.8: the Chemical Injection node engine and defaults — free water at SG 1.05 (350.2 lb/bbl) plus the water
+      // condensed between the 2,000 psig / 105 °F inflow and this node (Bukacek, Wagner–Pruss vapour pressure), neat
+      // methanol at ρ = 0.796 × 8.337 lb/gal (was free water at 350 lb/bbl and 6.6 lb/gal: 25,837 cc/min).
+      const pvW = (tF) => { const A = [-7.85951783, 1.84408259, -11.7866497, 22.6807411, -15.9618719, 1.80122502];
+        const T = (tF + 459.67) / 1.8, u = 1 - T / 647.096;
+        return 22.064e6 * Math.exp(647.096 / T * (A[0] * u + A[1] * u ** 1.5 + A[2] * u ** 3 + A[3] * u ** 3.5 + A[4] * u ** 4 + A[5] * u ** 7.5)) / 6894.757293168; };
+      const buk = (p, tF) => 47484 * pvW(tF) / p + Math.pow(10, -3083.87 / (tF + 459.6) + 6.69449);
+      const water = 400 * 350.2 * 1.05 / 24 + 25 * (buk(2000 + 14.696, 105) - buk(885 + 14.696, 41)) / 24;
+      const mi = water * W / (100 - W);
       const vap = meohLossLbMMscf(885 + 14.696, 41, W) * 25 / 24;
-      const cc = (mi + vap) / 6.6 * 3785.41 / 60;
+      const cc = (mi + vap) / (0.796 * 8.337) * 3785.411784 / 60;
       const r = trow(app, 'wts_hydrate_summary', 'WH Choke → Heater Inlet');
       assert.near(num(r[1]), TH, 0.06);
       assert.near(num(r[3]), dT, 0.06);
