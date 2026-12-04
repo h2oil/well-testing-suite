@@ -3369,12 +3369,14 @@
         var co2 = _opt(inp.co2, 0), n2 = _opt(inp.n2, 0), h2s = _opt(inp.h2s, 0);
         var urv = _nv(inp.urv), lo = _opt(inp.lo, 20), hi = _opt(inp.hi, 80), des = _opt(inp.des, 50);
         var TbF = _opt(inp.TbF, 60), Pb = _opt(inp.Pb, 14.696);
+        var Patm = _opt(inp.Patm, 14.696);   // 4.8 (metering-08): local atmospheric pressure, psia
         var sgBasis = inp.sgBasis === 'ideal' ? 'ideal' : 'real';
 
         if (!(q > 0)) err('Target gas rate must be greater than zero.', P + 'q');
         if (!(D > 0)) err('Meter run internal diameter must be greater than zero.', P + 'D');
         else if (D > 48) err('Meter run internal diameter must not exceed ' + _u(48, 'lengthSmall', 3, 'in', 0) + '.', P + 'D');
-        if (!isFinite(Ps) || Ps + 14.696 <= 0) err('Enter a valid static (line) pressure.', P + 'P');
+        if (!(Patm >= 4 && Patm <= 16)) err('Local atmospheric pressure must be between ' + _u(4, 'pressureA', 0, 'psia', 0) + ' and ' + _u(16, 'pressureA', 0, 'psia', 0) + '.', P + 'patm');
+        else if (!isFinite(Ps) || Ps + Patm <= 0) err('Enter a valid static (line) pressure.', P + 'P');
         if (!(TfF > -459.67)) err('Flowing temperature must be above absolute zero.', P + 'T');
         if (!(SG >= 0.5 && SG <= 1.8)) err('Gas specific gravity must be between 0.5 and 1.8.', P + 'SG');
         if (!(co2 >= 0 && co2 <= 100)) err('CO2 must be between 0 and 100 %.', P + 'CO2');
@@ -3390,7 +3392,7 @@
         if (!(Pb > 0)) err('Base pressure must be greater than zero.', P + 'Pb');
         if (errors.length) return fail();
 
-        var base = { D: D, Ps: Ps, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, h2s: h2s, n2: n2, TbF: TbF, Pb: Pb, tap: 'flange' };
+        var base = { D: D, Ps: Ps, Patm: Patm, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, h2s: h2s, n2: n2, TbF: TbF, Pb: Pb, tap: 'flange' };
         var probe = aga(Object.assign({}, base, { d: D / 2, hw: urv * des / 100 }));
         if (!probe.ok) { probe.errors.forEach(function (m) { err(m, null); }); return fail(); }
         base.Z = probe.Z;   // Z is independent of bore and differential
@@ -3489,7 +3491,7 @@
 
         return {
             ok: true, errors: [], errorIds: [], step: STEP, rule: rule,
-            q: q, D: D, Ps: Ps, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, n2: n2, h2s: h2s, urv: urv, lo: lo, hi: hi, des: des, TbF: TbF, Pb: Pb,
+            q: q, D: D, Ps: Ps, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, n2: n2, h2s: h2s, urv: urv, lo: lo, hi: hi, des: des, TbF: TbF, Pb: Pb, Patm: Patm,
             Z: probe.Z, Zb: probe.Zb, Fpv: probe.Fpv, Gr: probe.Gr, Gi: probe.Gi, Pf1: Pf1, Tpr: probe.Tpr, Ppr: probe.Ppr,
             hwDes: hwDes, dStar: dStar, betaStar: dStar != null ? dStar / D : null, dStarFlag: dStarFlag,
             candidates: candidates, chosen: chosen, up: up, down: down, inWindow: inWin, table: table,
@@ -3504,7 +3506,7 @@
     // ═════════════════════════════════════════════════════════════════
     var TITLE = 'Orifice Plate Selection';
     var SUB = 'Pick the orifice bore that keeps the differential inside the transmitter range at a target gas rate (inverse AGA-3)';
-    var UNITS = { op_q: 'gasRateSmall', op_D: 'lengthSmall', op_P: 'pressureG', op_T: 'temperature', op_urv: 'pressureSmall60', op_Tb: 'temperature', op_Pb: 'pressureBase' };
+    var UNITS = { op_q: 'gasRateSmall', op_D: 'lengthSmall', op_P: 'pressureG', op_T: 'temperature', op_urv: 'pressureSmall60', op_Tb: 'temperature', op_Pb: 'pressureBase', op_patm: 'pressureA' };
 
     function _field(id, label, value, extra) {
         return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' +
@@ -3519,6 +3521,7 @@
         h += '<div class="card"><div class="card-title">Operating Conditions</div><div class="fg">';
         h += _field('op_P', 'Static (line) pressure (psig)', 500);
         h += _field('op_T', 'Flowing temperature (°F)', 80);
+        h += _field('op_patm', 'Local atmospheric pressure (psia)', 14.696);
         h += '</div></div>';
         h += '<div class="card"><div class="card-title">Gas Composition</div><div class="fg">';
         h += _field('op_SG', 'Gas specific gravity (air = 1)', 0.65, ' min="0.5" max="1.8"');
@@ -3569,7 +3572,7 @@
             sgBasis: (_byId('op_sgb') && _byId('op_sgb').value === 'ideal') ? 'ideal' : 'real',
             co2: _num('op_CO2'), n2: _num('op_N2'), h2s: _num('op_H2S'),
             urv: _num('op_urv'), lo: _num('op_lo'), hi: _num('op_hi'), des: _num('op_des'),
-            TbF: _num('op_Tb'), Pb: _num('op_Pb')
+            TbF: _num('op_Tb'), Pb: _num('op_Pb'), Patm: _num('op_patm')
         };
     }
 
