@@ -2174,7 +2174,11 @@ const __UNIT_RECALC = {
     gascalc:   [['calcGasVel','gv_res'], ['calcGasQuick','gq_res'], ['calcGasGrad','gg_res'], ['calcGasGradSimple','gs_res']],
     wts:       [['calcWTS','wts_res']]   // 4.6.2: the steady results, node and segment tables and warnings follow the unit system
 };
-document.addEventListener('wts:unit-system-changed', () => {
+document.addEventListener('wts:unit-system-changed', (ev) => {
+    // 4.7: after a number-format re-render the result boxes are empty — re-run the ones that were shown
+    const fmtList = (ev && ev.detail && ev.detail.numberFormat && __fmtRecalc) ? __fmtRecalc : null;
+    __fmtRecalc = null;
+    if(fmtList) { fmtList.forEach(([fn]) => { if(typeof window[fn] === 'function') try { window[fn](); } catch(e) { console.warn('[format] recalc ' + fn + ' failed', e); } }); return; }
     (__UNIT_RECALC[page] || []).forEach(([fn, resId]) => {
         const res = $(resId);
         if(!res || !res.querySelector || !res.querySelector('.rrow') || typeof window[fn] !== 'function') return;
@@ -2182,15 +2186,19 @@ document.addEventListener('wts:unit-system-changed', () => {
     });
 });
 // 4.7 (crosscut-02): the decimal-comma option changes the number format of every result. 50-a11y fires
-// 'wts:number-format-changed' and then a same-system 'wts:unit-system-changed', so the pages above and every page
-// with its own unit listener (plug-in calculators, Test System Safety, simulator, PRiSM) re-run their shown results.
-// The other host pages are rendered again (restore + their own calc on render), so no result stays on screen in
-// the old format, where an export would read it with the new one (1,500 → 1.5).
+// 'wts:number-format-changed' and then a same-system 'wts:unit-system-changed', so every page with its own unit listener
+// (plug-in calculators, Test System Safety, simulator, PRiSM) re-runs its shown results. A host page is rendered again
+// first (restore; the result boxes its calc does not redraw on render are cleared) and the list above then re-runs
+// its results, so no result stays on screen in the old format, where an export would read it with the new one
+// (1,500 → 1.5). The simulator page (wts) re-formats through its own listener and the __UNIT_RECALC entry.
 const __FMT_RERENDER_SKIP = { home:1, prism:1, dca:1, pta:1, wts:1, releasenotes:1, gaevents:1, privacy:1, wells:1, account:1, admin:1,
     esdhi:1, esdlo:1, hydrate:1, liquidline:1, pipelife:1 };
+let __fmtRecalc = null;   // results shown before the re-render: re-run after it
 document.addEventListener('wts:number-format-changed', () => {
-    if(__UNIT_RECALC[page] || __FMT_RERENDER_SKIP[page] || (window.WTS_calcRegistry && window.WTS_calcRegistry[page])) return;
+    if(__FMT_RERENDER_SKIP[page] || (window.WTS_calcRegistry && window.WTS_calcRegistry[page])) return;
+    const shown = (__UNIT_RECALC[page] || []).filter(([fn, resId]) => { const r = $(resId); return r && r.querySelector && r.querySelector('.rrow'); });
     try { render(); } catch(e) { console.warn('[format] re-render failed', e); }
+    __fmtRecalc = shown;
 });
 
 function nav(p) {
@@ -2775,10 +2783,20 @@ function _knownUnitLabels() {
     return (__unitLabelSet = set);
 }
 function _labelUnit(label) {
-    const m = /\(((?:[^()]|\([^()]*\))+)\)\s*$/.exec(String(label || ''));
+    const m = /\s\(((?:[^()]|\([^()]*\))+)\)\s*$/.exec(String(label || ''));   // "Rate (BPD)", not "point(s)"
     if(!m) return '';
     const u = m[1].trim();
     return _knownUnitLabels().has(u) ? u : '';
+}
+// a select whose option value is a plain number shown at the start of its label ("5,000 psi (34.5 MPa)" = 5000): that
+// value is the CSV / JSON Number, whatever the label's number format (a hand-written label keeps its comma groups)
+function _selNum(c) {
+    if(!c || c.tagName !== 'SELECT') return null;
+    const o = c.options && c.options[c.selectedIndex]; if(!o) return null;
+    const v = String(o.value == null ? '' : o.value).trim();
+    if(!/^-?\d+(\.\d+)?$/.test(v)) return null;
+    const m = /^\s*([-\u2212]?[\d,]*\.?\d+)/.exec(String(o.text || ''));
+    return (m && parseFloat(m[1].replace(/,/g, '').replace('\u2212', '-')) === Number(v)) ? Number(v) : null;
 }
 function _ctlUnit(c, label) {
     if(!c || c.tagName === 'SELECT' || c.type === 'checkbox' || c.type === 'radio') return '';
@@ -2974,7 +2992,7 @@ function collectPageReport(root, opts) {
             const label = _ctlLabel(ctls[0]);
             if(!vals.length || !label) return;
             const it = { type:'kv', label, value: vals.join(' '), kind:'input' };
-            if(withUnits && vals.length === 1) { const u = _ctlUnit(ctls[0], label); if(u) it.unit = u; }
+            if(withUnits && vals.length === 1) { const u = _ctlUnit(ctls[0], label); if(u) it.unit = u; const n = _selNum(ctls[0]); if(n !== null) it.num = n; }
             sec(el).items.push(it);
         } else if(el.matches('.rrow')) {
             const vEl = el.querySelector('.rv'), l = _cleanText(el.querySelector('.rl')), v = _cleanText(vEl);
@@ -4154,7 +4172,11 @@ function _resNumUnit(v) {
 function _resultsData(model, pageKey) {
     const U = window.WTS_units;
     const secOut = s => ({ title: s.title, items: s.items.map(it => {
-        if(it.type === 'kv') { const o = { type:'value', label: it.label, value: it.value }, nu = _resNumUnit(it.value); if(nu) { o.number = nu.n; const u = nu.u || it.unit || _labelUnit(it.label); if(u) o.unit = u; } return o; }
+        if(it.type === 'kv') {
+            const o = { type:'value', label: it.label, value: it.value }, nu = _resNumUnit(it.value), n = (it.num != null) ? it.num : (nu ? nu.n : null);
+            if(n != null) { o.number = n; const u = (nu && nu.u) || it.unit || _labelUnit(it.label); if(u) o.unit = u; }
+            return o;
+        }
         if(it.type === 'table') return { type:'table', columns: it.head || null, rows: it.rows.map(r => r.map(c => c.t)) };
         if(it.type === 'note') { const o = { type: it.verdict ? 'verdict' : 'note', text: it.text }; if(it.title) o.title = it.title; if(it.sem) o.level = it.sem; return o; }
         return null;
@@ -4178,8 +4200,8 @@ function _resultsCSV(d) {
     const out = [['Part', 'Section', 'Row', 'Item', 'Value', 'Number', 'Unit']];
     // Number = a machine number (point decimal, no groups) whatever the display format; Unit = the unit after the
     // number, else the field's unit (tagged category or a known unit in the label / column head; 4.7 units-11)
-    const put = (part, sec, row, item, value, unit) => {
-        const nu = _resNumUnit(value);
+    const put = (part, sec, row, item, value, unit, num) => {
+        const nu = (num != null) ? { n: num, u: unit || '' } : _resNumUnit(value);
         out.push([part, sec, row, item, value, nu ? nu.n : '', nu ? (nu.u || unit || _labelUnit(item)) : '']);
     };
     put('Report', '', '', 'Title', d.title);
@@ -4188,7 +4210,7 @@ function _resultsCSV(d) {
     put('Report', '', '', 'Unit system', d.unitSystem);
     d.client.forEach(f => put('Client', '', '', f.label, f.value));
     [['Inputs', d.inputs], ['Results', d.results]].forEach(([part, list]) => list.forEach(s => s.items.forEach(it => {
-        if(it.type === 'value') put(part, s.title, '', it.label, it.value, it.unit);
+        if(it.type === 'value') put(part, s.title, '', it.label, it.value, it.unit, it.number);
         else if(it.type === 'table') it.rows.forEach((r, i) => r.forEach((c, j) => {
             if(c === '' || c == null) return;
             put(part, s.title, i + 1, (it.columns && it.columns[j]) || ('Column ' + (j + 1)), c);
@@ -120466,7 +120488,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: 'aaf06256', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: 'e4d80222', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -159982,15 +160004,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // a typed list of numbers: split on whitespace and ';'; on ',' only when there is no whitespace and decimal comma is off.
     // A token 'd,ddd' (normal) or 'd.ddd,d' (decimal comma) is a thousands-grouped number; with decimal comma 'd,d' is a decimal.
     function _decComma() { return !!(G.WTS_a11y && typeof G.WTS_a11y.decimalComma === 'function' && G.WTS_a11y.decimalComma()); }
-    function _listTokens(sraw) {
+    function _listTokens(sraw, dcIn) {
         sraw = String(sraw == null ? '' : sraw).trim();
         if (!sraw) return [];
-        var dc = _decComma();
+        var dc = (dcIn === undefined) ? _decComma() : !!dcIn;
         return ((/[;\s]/.test(sraw) || dc) ? sraw.split(/[;\s]+/) : sraw.split(',')).filter(function (x) { return x !== ''; });
     }
-    function _listNum(t) {
+    function _listNum(t, dcIn) {
         t = String(t).trim();
-        if (_decComma()) {
+        if ((dcIn === undefined) ? _decComma() : !!dcIn) {
             if (/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '');
             t = t.replace(',', '.');
         } else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
@@ -160005,6 +160027,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var vals = _parseList(e.value); if (!vals.length) return;
         var to = _metric() ? 'metric' : 'imperial', from = to === 'metric' ? 'imperial' : 'metric';
         e.value = vals.map(function (v) { return _fmtListNum(U.convertCategory(v, 'gasRateSmall', from, to)); }).join(' ');
+    }
+    // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
+    // read it with the previous setting and write it with the new one (no unit conversion)
+    function _qlistReformat(dcNow) {
+        var e = _byId('wp_gl_qlist'); if (!e) return;
+        var vals = _listTokens(e.value, !dcNow).map(function (t) { return _listNum(t, !dcNow); }).filter(_fin); if (!vals.length) return;
+        e.value = vals.map(_fmtListNum).join(' ');
     }
     function _relabelUntagged() {
         var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
@@ -163999,9 +164028,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         document.addEventListener('wts:wellperf-model-changed', function (e) { if (_byId('wp_root')) { if (!ST.batch) G.calcWellPerf(); if (!e || !e.detail || !e.detail.keys || e.detail.keys.indexOf('tests') !== -1) _syncMatchTests();
             // B (WP22): a geo write from elsewhere (an import, a script) shows in the geotherm and heat-layer tables unless one is being edited
             var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable); } });
-        document.addEventListener('wts:unit-system-changed', function () {
+        document.addEventListener('wts:unit-system-changed', function (ev) {
             if (!_byId('wp_root')) return;
-            _qlistUnits(); _relabelUntagged();
+            var d = ev && ev.detail;
+            if (d && d.numberFormat) _qlistReformat(_decComma());   // 4.7: a format change, not a unit flip
+            else _qlistUnits();
+            _relabelUntagged();
             _renderAllTables();
             G.calcWellPerf();
             _renderMatch();

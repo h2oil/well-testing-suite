@@ -8912,7 +8912,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: 'aaf06256', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: 'e4d80222', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -48428,15 +48428,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // a typed list of numbers: split on whitespace and ';'; on ',' only when there is no whitespace and decimal comma is off.
     // A token 'd,ddd' (normal) or 'd.ddd,d' (decimal comma) is a thousands-grouped number; with decimal comma 'd,d' is a decimal.
     function _decComma() { return !!(G.WTS_a11y && typeof G.WTS_a11y.decimalComma === 'function' && G.WTS_a11y.decimalComma()); }
-    function _listTokens(sraw) {
+    function _listTokens(sraw, dcIn) {
         sraw = String(sraw == null ? '' : sraw).trim();
         if (!sraw) return [];
-        var dc = _decComma();
+        var dc = (dcIn === undefined) ? _decComma() : !!dcIn;
         return ((/[;\s]/.test(sraw) || dc) ? sraw.split(/[;\s]+/) : sraw.split(',')).filter(function (x) { return x !== ''; });
     }
-    function _listNum(t) {
+    function _listNum(t, dcIn) {
         t = String(t).trim();
-        if (_decComma()) {
+        if ((dcIn === undefined) ? _decComma() : !!dcIn) {
             if (/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '');
             t = t.replace(',', '.');
         } else if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
@@ -48451,6 +48451,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var vals = _parseList(e.value); if (!vals.length) return;
         var to = _metric() ? 'metric' : 'imperial', from = to === 'metric' ? 'imperial' : 'metric';
         e.value = vals.map(function (v) { return _fmtListNum(U.convertCategory(v, 'gasRateSmall', from, to)); }).join(' ');
+    }
+    // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
+    // read it with the previous setting and write it with the new one (no unit conversion)
+    function _qlistReformat(dcNow) {
+        var e = _byId('wp_gl_qlist'); if (!e) return;
+        var vals = _listTokens(e.value, !dcNow).map(function (t) { return _listNum(t, !dcNow); }).filter(_fin); if (!vals.length) return;
+        e.value = vals.map(_fmtListNum).join(' ');
     }
     function _relabelUntagged() {
         var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
@@ -52445,9 +52452,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         document.addEventListener('wts:wellperf-model-changed', function (e) { if (_byId('wp_root')) { if (!ST.batch) G.calcWellPerf(); if (!e || !e.detail || !e.detail.keys || e.detail.keys.indexOf('tests') !== -1) _syncMatchTests();
             // B (WP22): a geo write from elsewhere (an import, a script) shows in the geotherm and heat-layer tables unless one is being edited
             var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable); } });
-        document.addEventListener('wts:unit-system-changed', function () {
+        document.addEventListener('wts:unit-system-changed', function (ev) {
             if (!_byId('wp_root')) return;
-            _qlistUnits(); _relabelUntagged();
+            var d = ev && ev.detail;
+            if (d && d.numberFormat) _qlistReformat(_decComma());   // 4.7: a format change, not a unit flip
+            else _qlistUnits();
+            _relabelUntagged();
             _renderAllTables();
             G.calcWellPerf();
             _renderMatch();

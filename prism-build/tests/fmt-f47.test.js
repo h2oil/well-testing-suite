@@ -118,13 +118,15 @@ module.exports = [
       const list = app.document.createElement('input'); list.type = 'text'; list.id = 'f47_list'; app.el('pgBody').appendChild(list);
       app.change(list, '0,250,500'); assert.strictEqual(list.value, '0,250,500', 'a list field is not a number');
       W.WTS_a11y.decimalComma(true);
+      app.flush(50);
+      const fld2 = app.el('a_pD');   // the toggle re-renders the page (a new element)
       try {
         assert.strictEqual(W.WTS_fmtNum(116737.25, 0, 2), '116737,25');
         assert.strictEqual(W.WTS_parseNumber(W.WTS_fmtNum(116737.25, 0, 2)), 116737.25, 'round trip');
         assert.strictEqual(W.WTS_parseNumber('1,500'), 1.5, 'comma mode: 1,500 = 1.5 (and the app never shows 1,500 for 1500 there)');
-        app.change(fld, '116 737,5'); assert.strictEqual(fld.value, '116737.5');
-        app.change(fld, '1.234,5'); assert.strictEqual(fld.value, '1234.5');
-        app.input(fld, '12,5'); assert.strictEqual(fld.value, '12.5', 'the 3.0 typed decimal comma still works');
+        app.change(fld2, '116 737,5'); assert.strictEqual(fld2.value, '116737.5');
+        app.change(fld2, '1.234,5'); assert.strictEqual(fld2.value, '1234.5');
+        app.input(fld2, '12,5'); assert.strictEqual(fld2.value, '12.5', 'the 3.0 typed decimal comma still works');
       } finally { W.WTS_a11y.decimalComma(false); }
     },
   },
@@ -169,7 +171,7 @@ module.exports = [
           { type: 'value', label: 'e', value: '12.5 psia' }, { type: 'value', label: 'f', value: '45 %' },
           { type: 'value', label: 'g', value: '10 lb/100 ft2' }, { type: 'value', label: 'Note (optional)', value: '5' },
           { type: 'value', label: 'Static pressure (kPa(g))', value: '3447.4' }, { type: 'value', label: 'h', value: '7', unit: 'mm' },
-          { type: 'value', label: 'i', value: '−3.5 °C' } ] }] };
+          { type: 'value', label: 'i', value: '−3.5 °C' }, { type: 'value', label: 'Test point(s)', value: '3' } ] }] };
       const rows = W.WTS_resultsToCSV(app.toWin(model)).split('\r\n').filter((l) => /^Results/.test(l));
       const cell = (i) => rows[i].split(',').slice(5).join(',');
       assert.deepStrictEqual([0, 1, 2, 3].map(cell), [',', ',', ',', ','], 'ranges / relations → text');
@@ -180,6 +182,7 @@ module.exports = [
       assert.strictEqual(cell(8), '3447.4,kPa(g)', 'a known unit in the label');
       assert.strictEqual(cell(9), '7,mm', 'the field unit');
       assert.strictEqual(cell(10), '-3.5,°C', 'a minus sign is read');
+      assert.strictEqual(cell(11), '3,', '"point(s)" is not a unit');
       // a live page in Metric: every numeric tagged input row carries its unit
       W.WTS_units.setSystem('metric');
       try {
@@ -191,6 +194,74 @@ module.exports = [
         const withUnit = inRows.filter((r) => r[6] !== '').length;
         assert.ok(withUnit >= Math.min(tagged, 5), withUnit + ' of ' + inRows.length + ' numeric inputs have a unit');
       } finally { W.WTS_units.setSystem('imperial'); }
+    },
+  },
+  {
+    name: 'F47-6 sweep: every route, imperial and Metric — the CSV Number column is the same with 1,5 off, after switching it on in place, and on a fresh visit with it on; inputs keep their canonical values',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, U = W.WTS_units, A = W.WTS_a11y;
+      const SKIP = /^(home|help|releasenotes|gaevents|privacy|wells|account|admin|prism|dca|pta|wts|welldyn|modbus|wellos|historian|buildup|wellperf)$/;
+      const all = Array.from(new Set(app.findAll('.nav-btn[data-p]').map((b) => b.getAttribute('data-p')).concat(Object.keys(W.WTS_calcRegistry || {})))).filter((r) => !SKIP.test(r));
+      assert.ok(all.length >= 45, 'routes: ' + all.length);
+      const run = () => {
+        app.findAll('#pgBody button').filter((b) => /^\s*(calculate|calc\b|compute|run\b|solve)/i.test(b.textContent || '')).slice(0, 6).forEach((b) => { try { app.click(b); } catch (e) { /* page error is not this test */ } });
+        app.flush(200);
+      };
+      const nums = () => {
+        const o = {};
+        let rows; try { rows = csvRows(app); } catch (e) { return o; }
+        const seen = {};
+        rows.forEach((r) => { if (r[0] !== 'Inputs' && r[0] !== 'Results') return; if (r[5] === '' || r[5] == null) return; let k = r.slice(0, 4).join('|'); seen[k] = (seen[k] || 0) + 1; k += '#' + seen[k]; o[k] = Number(r[5]); });
+        return o;
+      };
+      const canon = () => { const o = {}; app.findAll('#pgBody input[data-wts-unit-cat]').forEach((e) => { if (e.id) o[e.id] = U.runCanonical(() => e.value); }); return o; };
+      const bad = [];
+      let nCmp = 0;
+      const cmp = (rt, sy, tag, a, b) => {
+        Object.keys(a).forEach((k) => {
+          if (!(k in b)) return;
+          nCmp++;
+          const x = a[k], y = b[k];
+          if (!(x === y || Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x)))) bad.push(rt + ' ' + sy + ' ' + tag + ' ' + k + ': ' + x + ' vs ' + y);
+        });
+      };
+      try {
+        for (const sy of ['imperial', 'metric']) {
+          U.setSystem(sy); app.flush(20);
+          for (const rt of all) {
+            A.decimalComma(false);
+            app.hook.nav(rt); app.flush(50); run();
+            const a = nums(), ca = canon();
+            A.decimalComma(true); app.flush(100);
+            const b = nums(), cb = canon();
+            app.hook.nav('home'); app.flush(20); app.hook.nav(rt); app.flush(50); run();
+            const c = nums(), cc = canon();
+            cmp(rt, sy, 'toggle', a, b); cmp(rt, sy, 'fresh', a, c);
+            Object.keys(ca).forEach((id) => { if (id in cb && cb[id] !== ca[id]) bad.push(rt + ' ' + sy + ' input ' + id + ' toggle ' + ca[id] + ' → ' + cb[id]); if (id in cc && cc[id] !== ca[id]) bad.push(rt + ' ' + sy + ' input ' + id + ' fresh ' + ca[id] + ' → ' + cc[id]); });
+          }
+        }
+      } finally { A.decimalComma(false); U.setSystem('imperial'); }
+      assert.ok(nCmp > 1500, 'numbers compared: ' + nCmp);
+      assert.deepStrictEqual(bad.slice(0, 40), [], bad.length + ' mismatches');
+    },
+  },
+  {
+    name: 'F47-7 Well Performance: switching 1,5 in Metric re-writes the gas-lift rate list with the new decimal mark and does not convert it a second time',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, A = W.WTS_a11y;
+      W.WTS_units.setSystem('metric'); app.flush(20);
+      try {
+        app.hook.nav('wellperf'); app.flush(300);
+        const q = () => app.el('wp_gl_qlist');
+        assert.ok(q(), 'rate list field');
+        app.change(q(), '0 100.5 250'); app.flush(30);
+        A.decimalComma(true); app.flush(50);
+        assert.strictEqual(q().value, '0 100,5 250', 'same numbers with the decimal comma (no second unit conversion; 4.6.2 left the point text)');
+        A.decimalComma(false); app.flush(50);
+        assert.strictEqual(q().value, '0 100.5 250', 'and back');
+      } finally { A.decimalComma(false); W.WTS_units.setSystem('imperial'); }
     },
   },
 ];
