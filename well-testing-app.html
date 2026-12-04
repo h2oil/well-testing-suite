@@ -724,6 +724,29 @@
         .dash-card .dc-fav:hover, .dash-card .dc-fav:focus-visible { border-color: var(--border); color: var(--accent); outline: none; }
         .dash-card .dc-fav[aria-pressed="true"] { color: var(--accent); }
 
+        /* ── Phone header (4.8) ──
+           Below 600 px the header is one title row plus one tools row (Well menu, Quick Report and the
+           "Tools" button); File, Units / Std / 1,5 and the export buttons open under "Tools" (#pgMoreBtn,
+           .page-header.ph-more), so the page content starts near the top of the first screen. Above 600 px
+           the button is not shown and the header is unchanged. */
+        .pg-more { display: none; }
+        @media (max-width: 600px) {
+            .page-header { padding: 8px 14px 8px; row-gap: 6px !important; }
+            .page-header .pg-head { flex: 1 1 0; }
+            .page-header h2 { font-size: 16px; line-height: 1.25; }
+            .page-header #pgSub { font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .pg-help { width: 26px; height: 26px; font-size: 14px; }
+            .pg-more { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 30px; padding: 0 10px; margin-top: 0;
+                border: 1px solid var(--border); border-radius: 15px; background: var(--bg2); color: var(--text2);
+                font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+            .pg-more:hover, .pg-more:focus-visible { color: var(--accent); border-color: var(--accent); }
+            .page-header.ph-more .pg-more { color: var(--accent); border-color: var(--accent); }
+            .page-header .page-actions { margin-top: 0 !important; }
+            .page-header:not(.ph-more) #wts_project_toolbar_host,
+            .page-header:not(.ph-more) #wts_unit_toggle_host,
+            .page-header:not(.ph-more) #exportBtns { display: none !important; }
+        }
+
         /* ── Stacked input tables on phones ──
            Host __wtsStackTables() marks multi-column input tables (.wts-stack) and gives each
            cell a data-label from its column header; below 600 px each row becomes a card of
@@ -762,28 +785,6 @@
             .page-body table.wts-stack td.wts-stack-title { justify-content: flex-start; font-size: 13px; color: var(--accent); }
             .page-body table.wts-stack td.wts-stack-title::before { content: none; }
             .page-body table.wts-stack td:empty { display: none; }
-        }
-        /* ── Phone header (4.8) ──
-           Below 600 px the header is one title row plus one tools row (Well menu, Quick Report and the
-           "Tools" button); File, Units / Std / 1,5 and the export buttons open under "Tools" (#pgMoreBtn,
-           .page-header.ph-more), so the page content starts near the top of the first screen. Above 600 px
-           the button is not shown and the header is unchanged. */
-        .pg-more { display: none; }
-        @media (max-width: 600px) {
-            .page-header { padding: 8px 14px 8px; row-gap: 6px !important; }
-            .page-header .pg-head { flex: 1 1 0; }
-            .page-header h2 { font-size: 16px; line-height: 1.25; }
-            .page-header #pgSub { font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .pg-help { width: 26px; height: 26px; font-size: 14px; }
-            .pg-more { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 30px; padding: 0 10px; margin-top: 0;
-                border: 1px solid var(--border); border-radius: 15px; background: var(--bg2); color: var(--text2);
-                font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-            .pg-more:hover, .pg-more:focus-visible { color: var(--accent); border-color: var(--accent); }
-            .page-header.ph-more .pg-more { color: var(--accent); border-color: var(--accent); }
-            .page-header .page-actions { margin-top: 0 !important; }
-            .page-header:not(.ph-more) #wts_project_toolbar_host,
-            .page-header:not(.ph-more) #wts_unit_toggle_host,
-            .page-header:not(.ph-more) #exportBtns { display: none !important; }
         }
         @media (max-width: 768px) {
             .nav-group-label { padding-top: 8px; padding-bottom: 10px; }
