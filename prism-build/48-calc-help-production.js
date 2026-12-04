@@ -166,7 +166,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: '157cfae5', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: 'ab00fb00', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -268,7 +268,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '382ff486', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '4c818edf', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -321,7 +321,7 @@ var welldyn = {
 };
 
 var gasdeliv = {
-  route: 'gasdeliv', reviewed: V, reviewedSrc: 'ad557373', units: 'dual',
+  route: 'gasdeliv', reviewed: V, reviewedSrc: '9db5bb0a', units: 'dual',
   keywords: ['AOF', 'deliverability', 'back-pressure', 'isochronal'],
   purpose: 'AOF and deliverability of a gas well from test points, by C and n and by LIT.',
   what: ['Fits q = C (p̄r² − pwf²)ⁿ and p̄r² − pwf² = a·q + b·q² to the points, then tabulates both curves.'],
@@ -354,7 +354,7 @@ var gasdeliv = {
 };
 
 var oilipr = {
-  route: 'oilipr', reviewed: V, reviewedSrc: '888c3ce4', units: 'dual',
+  route: 'oilipr', reviewed: V, reviewedSrc: '0e55b68e', units: 'dual',
   keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index'],
   purpose: 'Inflow performance of an oil well from test points: PI, Vogel or composite, or Fetkovich, with a future IPR.',
   what: ['Vogel / composite: Vogel when the bubble point is at or above p̄r, else a PI line above it and Vogel below.'],
@@ -424,7 +424,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: 'cba7655c', units: 'dual',
+  route: 'buildup', reviewed: V, reviewedSrc: 'ad204db7', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',

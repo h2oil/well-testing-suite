@@ -21,7 +21,7 @@ return o;
 function N(p, w) { return { pattern: p, why: w || 'label and default on the page' }; }
 return { guides: {
 
-flare: Q('flare', '9d010033', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
+flare: Q('flare', '92cc3fab', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
 notDocumented: [N('^fl_(t1|t2|he|hp|np|ns|mw|eff|nhv|F|V|tau|clbl|ambN)$|^fl_bg', 'tabs, drawing settings, or label and default on the page')],
 purpose: 'Flame length, radiation distances and noise around a flare or burner.',
 what: ['API 521 point-source method. Inputs are not converted: MMSCFD, BTU/SCF, m, m/s, Celsius.'],
@@ -42,7 +42,7 @@ pitfalls: ['For people at grade, read **At grade from stack base, downwind**.'],
 shots: [S('view', 'Flare Simulation page', 0, ['#fl_flow@1', '#fl_t2@2']), S('res', 'Radiation results', '#fl_res > .card:first-child')]
 }),
 
-flareghg: Q('flareghg', '3289c2dd', 'GHG, CO2e, emissions, methane', '40 CFR Part 98 Subpart W; IPCC GWP-100', 'dispersion flare', {
+flareghg: Q('flareghg', 'ac1fd06c', 'GHG, CO2e, emissions, methane', '40 CFR Part 98 Subpart W; IPCC GWP-100', 'dispersion flare', {
 notDocumented: [N('^fe_(c\\d|i|n|co2|h2s|api|wc|tb|pbase|gwp)')],
 purpose: 'Flared volume, heat and CO2, CH4, N2O, CO2e and SO2 for a flaring period.',
 what: ['Totals for the flaring report.'],

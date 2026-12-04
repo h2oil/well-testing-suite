@@ -58,7 +58,7 @@ example: { title: 'Defaults', setup: ['42.8 °API at {{76|temperature}}.'], resu
 pitfalls: ['Standing is black-oil: condensates are estimates.'],
 refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'solgor', 'gaspvt'],
 shots: S('Fluid Properties, API Gravity tab', ['#flt1', '#fp_api']) }),
-gaspvt: G0('gaspvt', '44b4497f', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
+gaspvt: G0('gaspvt', '85b03c53', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
 purpose: 'Natural-gas properties at one pressure and temperature: Z by two correlations, Bg, density, viscosity, cg, k and speed of sound.',
 what: ['Sutton pseudo-criticals, Wichert–Aziz for sour gas, Z by Dranchuk–Abou-Kassem (DAK) and Hall–Yarborough (HY). A separator point adds Fpv.'],
 when: ['You need Z, Bg or density.', 'The gas carries CO2 or H2S.'],
@@ -93,7 +93,7 @@ check: P('calcChloride', {}, ['Antifoam11.32', 'Chlorides (ppm Cl⁻)103,868.5']
 pitfalls: ['Dosage is ppm by volume, not by weight.'],
 refs: [{ std: 'Standard Methods 4500-Cl⁻ B', note: 'chloride' }], related: ['cheminj', 'scale'],
 shots: S('Chemical & Dosage', ['#ch_q']) }),
-scale: G0('scale', '238919f8', ['water analysis', 'saturation index', 'calcite', 'barite'], {
+scale: G0('scale', '5eb500eb', ['water analysis', 'saturation index', 'calcite', 'barite'], {
 purpose: 'Screens a water analysis for scale: charge balance, carbonate indices and saturation indices for five minerals.',
 what: ['Charge balance, Langelier and Stiff–Davis indices, and Oddo–Tomson saturation indices (SI) at your conditions and against temperature.'],
 when: ['Before mixing waters.', 'To decide where inhibitor is needed.'],

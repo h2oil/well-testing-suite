@@ -7740,7 +7740,7 @@ return o;
 function N(p, w) { return { pattern: p, why: w || 'label and default on the page' }; }
 return { guides: {
 
-flare: Q('flare', '9d010033', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
+flare: Q('flare', '92cc3fab', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
 notDocumented: [N('^fl_(t1|t2|he|hp|np|ns|mw|eff|nhv|F|V|tau|clbl|ambN)$|^fl_bg', 'tabs, drawing settings, or label and default on the page')],
 purpose: 'Flame length, radiation distances and noise around a flare or burner.',
 what: ['API 521 point-source method. Inputs are not converted: MMSCFD, BTU/SCF, m, m/s, Celsius.'],
@@ -7761,7 +7761,7 @@ pitfalls: ['For people at grade, read **At grade from stack base, downwind**.'],
 shots: [S('view', 'Flare Simulation page', 0, ['#fl_flow@1', '#fl_t2@2']), S('res', 'Radiation results', '#fl_res > .card:first-child')]
 }),
 
-flareghg: Q('flareghg', '3289c2dd', 'GHG, CO2e, emissions, methane', '40 CFR Part 98 Subpart W; IPCC GWP-100', 'dispersion flare', {
+flareghg: Q('flareghg', 'ac1fd06c', 'GHG, CO2e, emissions, methane', '40 CFR Part 98 Subpart W; IPCC GWP-100', 'dispersion flare', {
 notDocumented: [N('^fe_(c\\d|i|n|co2|h2s|api|wc|tb|pbase|gwp)')],
 purpose: 'Flared volume, heat and CO2, CH4, N2O, CO2e and SO2 for a flaring period.',
 what: ['Totals for the flaring report.'],
@@ -7876,7 +7876,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.1', reviewedSrc: '5ae6babe', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.1', reviewedSrc: '33870106', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -8189,7 +8189,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-metering ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help content: Metering & Chokes (help plan §4). Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
+// Help content: Metering & Chokes. Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
 // (x: exact, the line is only the mark, a table cell), call-out 'sel~n'.
 (function () {
 'use strict';
@@ -8197,7 +8197,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'metering', routes: ['aga3', 'orifice', 'choke', 'chokeflow', 'chokecnv', 'chokeperf', 'mcfshr', 'turbmeter', 'proving', 'sepqc'], build: function () {
-var K = { p: 'pressureG', P: 'pressure', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', q: 'gasRateSmall', Q: 'liquidRate',
+var K = { p: 'pressureG', P: 'pressure', A: 'pressureA', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', q: 'gasRateSmall', Q: 'liquidRate',
 v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
 function sp(s) { return s.split('~'); }
 function I(s) { var a = sp(s), c = K[a[2]], o = { label: a[0], id: a[1] }; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; }
@@ -8222,7 +8222,7 @@ var DEF = 'The default inputs', RES = 'Results for the default inputs';
 var BTN = '#pgBody .btn-primary', CALC = { click: BTN };
 function W(r) { return [CALC, { waitFor: '#' + r + ' .rbox' }]; }
 return { guides: {
-aga3: Gd('aga3', '5735b4ad', {
+aga3: Gd('aga3', '6e2eab30', {
 notDocumented: [B('a_ps_go', 6)],
 purpose: 'Gas rate through an orifice meter from the differential, static pressure and temperature (AGA Report No. 3).',
 what: ['Cd, Y1 and Z, then the rate at your base conditions. To choose a plate, use [[orifice]].'],
@@ -8246,7 +8246,7 @@ related: ['orifice', 'gaspvt', 'sepqc'],
 shots: [Sv('AGA-3 page, default inputs', ['#a_pD~1', '#a_dP~2']),
 Sr('Flow Results and Intermediate Values', ['#a_res .rbox:nth-child(1)~3'], { target: '#a_res', setup: W('a_res') })]
 }),
-orifice: Gd('orifice', '3e80952f', {
+orifice: Gd('orifice', '59861837', {
 notDocumented: [B('op_calc', 5)],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
 what: ['It runs [[aga3]] backwards: the exact bore for your design differential, then the nearest 0.125" plate inside your low and high limits.'],
@@ -8280,7 +8280,7 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', '986fbef0', {
+choke: Gd('choke', 'e6cf4da5', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: the API 14B equation on both beans. Multiphase: Gilbert through the equivalent bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
@@ -8378,14 +8378,14 @@ noRefs: 'The definitions on the page. For a formal meter factor, use [[proving]]
 related: ['proving', 'turbmeter'],
 shots: [Sv('MCF and Shrinkage page', ['#ms_ti~1', '#ms_ss~2', BTN + '~3'])]
 }),
-turbmeter: Gd('turbmeter', '5c5b6037', {
+turbmeter: Gd('turbmeter', '23e75e90', {
 purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
 when: ['Choosing a liquid meter.', 'Low rates read badly.'],
 steps: [M('Turbine Meter'), 'Choose the **Liquid Type** ①; enter gravity, temperature and viscosity.',
 'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the back pressure ③.', shot: 'res' }],
 inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_tf~t~104', 'Viscosity~tm_mu~u~5~Above {{30|viscosity}}: not suitable.',
-'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~P~~Blank: a default per liquid.', 'Meter Pressure Drop at Qmax~tm_dp~P~~Blank: {{5|pressure}}.'],
+'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~A~~Blank: a default per liquid.', 'Meter Pressure Drop at Qmax~tm_dp~P~~Blank: {{5|pressure}}.'],
 outputs: ['Re @ Qmin~LOW below 10,000.', 'Back Pressure Margin~LOW below the MPMS 5.3 minimum.'],
 example: { title: DEF, setup: ['Crude, {{500|liquidRate}} to {{8000|liquidRate}} at {{500|pressureG}}.'], result: ['3-inch meter; Re 2,511 LOW; margin {{514.4|pressure|1}} OK.'],
 check: { kind: 'page', calc: 'calcTurbMeter', set: {}, expectText: ['Selected Meter: 3"', 'Re @ Qmin2,511 LOW', 'Cavitation Margin514.4 psi OK'] } },
@@ -8572,7 +8572,7 @@ shots: v('Release Notes with the category filters', 'Release Notes', [{ sel: '.r
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-process ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help content: Separation & Process (docs/HELP-GUIDE-PLAN.md §4, WP-C7). Data only.
+// Help content: Separation & Process (docs/HELP-GUIDE-PLAN.md §4, WP-C7).
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -8622,7 +8622,7 @@ tips: ['Low pressure tends to fail the gas check; high liquid rates fail retenti
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
-g.sephand = A(S('sephand', 'edc0b8df', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
+g.sephand = A(S('sephand', '6c4ce4b9', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
 purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
 what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
 'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],
@@ -8651,7 +8651,7 @@ refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['sepra
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', 'f844ff57', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', 'd480b243', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
@@ -8671,7 +8671,7 @@ what: ['Shell t = P·R / (S·E − 0.6·P); head t = P·D / (2·S·E − 0.2·P)
 when: ['Checking a vessel or spool for a design pressure.', 'Comparing a measured wall with the minimum.'],
 steps: [F('Vessel & Pipe'), 'In **Cylindrical Shell — ASME** enter the **Design Pressure** ① and the other fields.', 'Select **Calculate Shell** ②. Read the walls and the validity line.',
 'For a head, fill **2:1 Elliptical Head — ASME** and select **Calculate Head**.'],
-inputs: [I('Design Pressure', 'vs_p', '{{1440|pressure}}'), I('Inside Radius', 'vs_r', '{{24|lengthSmall}}'), I('Allowable Stress', 'vs_s', '{{17500|pressure}}', 'From the code table.'),
+inputs: [I('Design Pressure', 'vs_p', '{{1440|pressureG}}'), I('Inside Radius', 'vs_r', '{{24|lengthSmall}}'), I('Allowable Stress', 'vs_s', '{{17500|pressure}}', 'From the code table.'),
 I('Joint Efficiency', 'vs_e', 0, '0 to 1.'), I('Corrosion Allowance', 'vs_ca', '{{0.125|lengthSmall}}'), I('Design Pressure', 'vh_p', 0, 'Head card.'), I('Inside Diameter', 'vh_d', '{{42|lengthSmall}}'),
 I('Allowable Stress', 'vh_s'), I('Joint Efficiency', 'vh_e'), I('Corrosion Allowance', 'vh_ca')],
 outputs: [O('Min Wall (with CA)', 'The minimum to accept.')],
@@ -8706,7 +8706,7 @@ steps: [F('Pump Sizing'), 'Fill **Process Conditions** ① and **System**.', 'En
 inputs: [I('Flow Rate', 'ps_q', '{{5000|liquidRate}}'), I('Liquid Type', 'ps_liq'), I('API Gravity', 'ps_api', 0, 'Crude oil only.'), I('Viscosity', 'ps_mu', '{{5|viscosity}}'),
 I('Temperature', 'ps_t', 0, NU), I('Suction Pressure', 'ps_ps', '{{50|pressureG}}'), I('Discharge Pressure', 'ps_pd', '{{300|pressureG}}'),
 I('Static Head - Suction', 'ps_hs'), I('Static Head - Discharge', 'ps_hd'), I('Suction Pipe Length', 'ps_ls'), I('Discharge Pipe Length', 'ps_ld'), I('Pipe Size', 'ps_pipe'),
-I('Pump Efficiency', 'ps_eff'), I('Vapour Pressure', 'ps_vp', '{{2|pressure}}', 'Absolute.')],
+I('Pump Efficiency', 'ps_eff'), I('Vapour Pressure', 'ps_vp', '{{2|pressureA}}', 'Absolute.')],
 outputs: [O('Total Dynamic Head', 'In metres.'), O('NPSHa', 'Suction head available.'), O('Pump Type', 'By viscosity.')],
 example: { title: DEF, setup: ['{{5000|liquidRate}}, {{50|pressureG}} to {{300|pressureG}}.'], result: ['238.3 m, 28.09 kW, NPSHa 52.27 m: Centrifugal.'],
 check: P('calcPumpSz', 0, { expectText: ['238.3 m', '28.09 kW', '52.27 m', 'Centrifugal'] }) },
@@ -8915,7 +8915,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: '157cfae5', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: 'ab00fb00', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -9017,7 +9017,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '382ff486', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '4c818edf', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -9070,7 +9070,7 @@ var welldyn = {
 };
 
 var gasdeliv = {
-  route: 'gasdeliv', reviewed: V, reviewedSrc: 'ad557373', units: 'dual',
+  route: 'gasdeliv', reviewed: V, reviewedSrc: '9db5bb0a', units: 'dual',
   keywords: ['AOF', 'deliverability', 'back-pressure', 'isochronal'],
   purpose: 'AOF and deliverability of a gas well from test points, by C and n and by LIT.',
   what: ['Fits q = C (p̄r² − pwf²)ⁿ and p̄r² − pwf² = a·q + b·q² to the points, then tabulates both curves.'],
@@ -9103,7 +9103,7 @@ var gasdeliv = {
 };
 
 var oilipr = {
-  route: 'oilipr', reviewed: V, reviewedSrc: '888c3ce4', units: 'dual',
+  route: 'oilipr', reviewed: V, reviewedSrc: '0e55b68e', units: 'dual',
   keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index'],
   purpose: 'Inflow performance of an oil well from test points: PI, Vogel or composite, or Fetkovich, with a future IPR.',
   what: ['Vogel / composite: Vogel when the bubble point is at or above p̄r, else a PI line above it and Vogel below.'],
@@ -9173,7 +9173,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: 'cba7655c', units: 'dual',
+  route: 'buildup', reviewed: V, reviewedSrc: 'ad204db7', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -9317,7 +9317,7 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '129b8329', '', {
+hydrate: Gd('hydrate', '5160b050', '', {
 keywords: ['methanol', 'glycol'],
 notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
@@ -9341,7 +9341,7 @@ related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', 'dce43b73', 'cj_', {
+cheminj: Gd('cheminj', '8e796296', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing'],
 notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields behind the two Advanced toggles (inputs); each has an ⓘ note', 'cal_pd~label over 60 characters; described under Air pressure during the test'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
@@ -9457,7 +9457,7 @@ refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposu
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
 }),
-wellkill: Gd('wellkill', '757dd3a7', 'wk_', {
+wellkill: Gd('wellkill', 'c1a40bbc', 'wk_', {
 keywords: ['bullhead', 'brine'],
 notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up'],
 purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
@@ -9491,7 +9491,7 @@ refs: [{ std: 'API RP 59', note: 'well control' }, { std: 'API RP 13J', note: 'b
 related: ['complfluids', 'casing'],
 shots: [Sh('view', 'both', 'Well Kill input cards', '', ['#wk_pres~1']), Sh('res', 'desktop', 'Kill Fluid box', RES, [], { target: '#wk_res .rbox' })]
 }),
-complfluids: Gd('complfluids', '3fc40cf1', 'cmf_', {
+complfluids: Gd('complfluids', '6eb6d8c3', 'cmf_', {
 keywords: ['cement', 'slurry'],
 notDocumented: ['calc~step 3', 'bcalc~step 5'],
 purpose: 'Neat cement slurry water, yield, sacks and volumes, and the density of a blend of two clear brines.',
@@ -10086,7 +10086,7 @@ example: { title: 'Defaults', setup: ['42.8 °API at {{76|temperature}}.'], resu
 pitfalls: ['Standing is black-oil: condensates are estimates.'],
 refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'solgor', 'gaspvt'],
 shots: S('Fluid Properties, API Gravity tab', ['#flt1', '#fp_api']) }),
-gaspvt: G0('gaspvt', '44b4497f', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
+gaspvt: G0('gaspvt', '85b03c53', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
 purpose: 'Natural-gas properties at one pressure and temperature: Z by two correlations, Bg, density, viscosity, cg, k and speed of sound.',
 what: ['Sutton pseudo-criticals, Wichert–Aziz for sour gas, Z by Dranchuk–Abou-Kassem (DAK) and Hall–Yarborough (HY). A separator point adds Fpv.'],
 when: ['You need Z, Bg or density.', 'The gas carries CO2 or H2S.'],
@@ -10121,7 +10121,7 @@ check: P('calcChloride', {}, ['Antifoam11.32', 'Chlorides (ppm Cl⁻)103,868.5']
 pitfalls: ['Dosage is ppm by volume, not by weight.'],
 refs: [{ std: 'Standard Methods 4500-Cl⁻ B', note: 'chloride' }], related: ['cheminj', 'scale'],
 shots: S('Chemical & Dosage', ['#ch_q']) }),
-scale: G0('scale', '238919f8', ['water analysis', 'saturation index', 'calcite', 'barite'], {
+scale: G0('scale', '5eb500eb', ['water analysis', 'saturation index', 'calcite', 'barite'], {
 purpose: 'Screens a water analysis for scale: charge balance, carbonate indices and saturation indices for five minerals.',
 what: ['Charge balance, Langelier and Stiff–Davis indices, and Oddo–Tomson saturation indices (SI) at your conditions and against temperature.'],
 when: ['Before mixing waters.', 'To decide where inhibitor is needed.'],
@@ -10392,7 +10392,7 @@ bottomsup: {
 },
 
 casing: {
-  route: 'casing', reviewed: V, reviewedSrc: '757dd3a7', units: 'dual',
+  route: 'casing', reviewed: V, reviewedSrc: 'c1a40bbc', units: 'dual',
   keywords: ['annulus', 'capacity', 'drift', 'tubular'],
   purpose: 'Capacity and volume of casing, tubing and the annulus, from the shared tubular table.',
   what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],
