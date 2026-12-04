@@ -121261,7 +121261,7 @@ shots: [S('view', 'Flare Emissions page', 0, ['#fe_qg@1', '#fe_ce@2']),
 S('res', 'Emissions box', '#fe_res .rbox:nth-child(2)')]
 }),
 
-dispersion: Q('dispersion', '277b541e', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
+dispersion: Q('dispersion', '52742aaf', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
 notDocumented: [N('^ds_(l|h2s|heat|frad|ta|calc|hs|useh2s)')],
 purpose: 'Ground-level SO2 and H2S downwind of a flare or vent against IDLH, STEL and TWA.',
 what: ['Gaussian plume with plume rise. Screening only.'],
@@ -121757,7 +121757,7 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', '3130ae89', {
+choke: Gd('choke', '3e217687', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: API 14B on both beans, DAK Z. Multiphase: Gilbert on the controlling critical bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
@@ -122393,7 +122393,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.8.1', reviewedSrc: '0983c54f', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.8.1', reviewedSrc: '345d1bcf', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',

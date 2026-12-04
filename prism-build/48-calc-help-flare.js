@@ -65,7 +65,7 @@ shots: [S('view', 'Flare Emissions page', 0, ['#fe_qg@1', '#fe_ce@2']),
 S('res', 'Emissions box', '#fe_res .rbox:nth-child(2)')]
 }),
 
-dispersion: Q('dispersion', '277b541e', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
+dispersion: Q('dispersion', '52742aaf', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
 notDocumented: [N('^ds_(l|h2s|heat|frad|ta|calc|hs|useh2s)')],
 purpose: 'Ground-level SO2 and H2S downwind of a flare or vent against IDLH, STEL and TWA.',
 what: ['Gaussian plume with plume rise. Screening only.'],
