@@ -187828,6 +187828,12 @@ G.WTS_modbusBridgeSetup = {
 // string is escaped before it reaches innerHTML. Plain .card / .kpi / table.dtable / canvas-in-.chart-wrap markup; the route is
 // in the host skip tables (no autosave, no report snapshot, no recent tile, no page-export bar) and the root carries
 // data-acct-skip, so nothing typed here (search, invite address) is ever stored. No timers, polling or function wrapping.
+//
+// Step-up (4.7 review fix, accounts-2): the server shows full addresses, profiles and project summaries only to a session
+// confirmed with an e-mail code in the last 10 minutes. Without it the summary and the users list come back masked:true
+// (addresses n•••@domain, no profile / work / top companies, clients and fields): the page says so and offers "Show details",
+// which runs WTS_account.stepUp and reloads. A search or a user's details answer 403 reauth: the page runs the step-up once
+// and repeats the call. One step-up at a time (the dialog is shared), started only by a click.
 (function () {
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -187846,7 +187852,7 @@ G.WTS_modbusBridgeSetup = {
     && (function () { try { return G.top === G; } catch (e) { return false; } })();
   if (!ELIGIBLE) return;
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var HAS_DOC = typeof document !== 'undefined' && !!document && typeof document.createElement === 'function';
   var PAGE = 50;
   function A() { return G.WTS_account || null; }
@@ -187870,6 +187876,7 @@ G.WTS_modbusBridgeSetup = {
   function say(id, text, kind) { var e = $(id); if (e) { e.textContent = text || ''; e.setAttribute('data-kind', kind || ''); } }
   function errText(e) {
     if (e && e.code === 'not_found') return 'Not available.';
+    if (e && e.code === 'reauth') return 'Please confirm it is you with an e-mail code to see this (Show details).';
     var i = I(); return i && i.cloudErrText ? i.cloudErrText(e) : 'Something went wrong (' + String((e && e.code) || 'error') + ').';
   }
 
@@ -187891,7 +187898,7 @@ G.WTS_modbusBridgeSetup = {
   function methodName(m) { return METHOD[m] || String(m || '—'); }
 
   // ── state ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-  var view = { summary: null, users: [], next: null, q: '', loading: false, seq: 0, invites: null };
+  var view = { summary: null, users: [], next: null, q: '', loading: false, seq: 0, invites: null, masked: false };
 
   // ── render ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   function ensureCss() {
@@ -187977,6 +187984,8 @@ G.WTS_modbusBridgeSetup = {
       '<button type="button" class="btn btn-secondary" id="adm_search">Search</button>' +
       '<button type="button" class="btn btn-secondary" id="adm_csv">Export CSV</button></div>' +
       '<p class="adm-sub">Click a user for the details: profile, e-mail, locations and every cloud project with its wells, client, operator and field.</p>' +
+      '<div id="adm_unlock_box" class="adm-msg" hidden><span id="adm_unlock_note">E-mail addresses, profiles and project details are hidden until you confirm it is you with an e-mail code (valid 10 minutes).</span> ' +
+      '<button type="button" class="btn btn-secondary" id="adm_unlock">Show details</button></div>' +
       '<div id="adm_users" class="adm-scroll"><p>Loading…</p></div>' +
       '<div class="adm-bar" style="margin-top:8px"><button type="button" class="btn btn-secondary" id="adm_more" hidden>Load more</button>' +
       '<span class="adm-sub" id="adm_users_count"></span></div><div id="adm_users_msg" class="adm-msg" role="status" aria-live="polite"></div></div>' +
@@ -188000,6 +188009,7 @@ G.WTS_modbusBridgeSetup = {
     on('adm_q', 'keydown', function (ev) { if (ev && ev.key === 'Enter') search(); });
     on('adm_more', 'click', function () { loadUsers(true); });
     on('adm_csv', 'click', function () { exportCsv(); });
+    on('adm_unlock', 'click', function () { unlock(); });
     on('adm_inv_send', 'click', function () { invite(); });
     on('adm_inv_email', 'keydown', function (ev) { if (ev && ev.key === 'Enter') invite(); });
     // a click anywhere on a user row (or Enter / Space on its Details button) opens the detail panel
@@ -188012,6 +188022,36 @@ G.WTS_modbusBridgeSetup = {
   }
   function search() { var q = $('adm_q'); view.q = q ? String(q.value || '').trim().slice(0, 254) : ''; return loadUsers(false); }
 
+  // ── step-up (accounts-2) ───────────────────────────────────────────────────────────────────────────────────────────────
+  var REASON = 'Showing e-mail addresses, profiles and project details needs a fresh confirmation.';
+  // stepUp() → Promise<boolean>; the account module's public stepUp (tests may replace it), looked up at call time
+  function stepUp() {
+    var a = A(); if (!a || typeof a.stepUp !== 'function') return Promise.resolve(false);
+    return Promise.resolve().then(function () { return a.stepUp({ reason: REASON }); }).then(function (ok) { return ok !== false; }, function () { return false; });
+  }
+  // withCode(fn): fn() → Promise; on 403 reauth one step-up, then fn() once more (a cancelled step-up keeps the error); a
+  // successful step-up also reloads a masked summary
+  function withCode(fn) {
+    return fn().then(null, function (e) {
+      if (!e || e.code !== 'reauth') throw e;
+      return stepUp().then(function (ok) {
+        if (!ok) throw e;
+        if (view.summary && view.summary.masked) loadSummary();
+        return fn();
+      });
+    });
+  }
+  // "Show details": a step-up, then everything again
+  function unlock() {
+    var b = $('adm_unlock'); if (b) b.disabled = true;
+    return stepUp().then(function (ok) { if (b) b.disabled = false; return ok ? load() : null; });
+  }
+  function drawMasked() {
+    var masked = !!((view.summary && view.summary.masked) || view.masked);
+    var box = $('adm_unlock_box'); if (box) box.hidden = !masked;
+    var b = $('adm_unlock'); if (b) b.disabled = false;
+  }
+
   // load() → Promise: summary, the first page of users and the invites, side by side
   function load() {
     say('adm_msg', '');
@@ -188023,6 +188063,7 @@ G.WTS_modbusBridgeSetup = {
     return a.call('GET', '/admin/summary').then(function (r) {
       view.summary = (r && r.json) || {};
       drawSummary();
+      drawMasked();
       return view.summary;
     }, function (e) { failed(e); return null; });
   }
@@ -188058,9 +188099,10 @@ G.WTS_modbusBridgeSetup = {
     var m = $('adm_methods');
     var ms = Array.isArray(s.byMethod) ? s.byMethod : [];
     if (m) m.textContent = ms.length ? 'Sign-in method: ' + ms.map(function (x) { return methodName(x && x.method) + ' ' + int(x && x.users); }).join(' · ') : '';
-    drawTop('adm_top_companies', s.byCompany, 'company', 'users', 'Company', 'Users', 'No profiles with a company yet.');
-    drawTop('adm_top_clients', s.topClients, 'client', 'projects', 'Client', 'Projects', 'No project summaries yet.');
-    drawTop('adm_top_fields', s.topFields, 'field', 'projects', 'Field', 'Projects', 'No project summaries yet.');
+    var hid = s.masked ? 'Hidden until you confirm it is you (Show details under Users).' : null;
+    drawTop('adm_top_companies', s.byCompany, 'company', 'users', 'Company', 'Users', hid || 'No profiles with a company yet.');
+    drawTop('adm_top_clients', s.topClients, 'client', 'projects', 'Client', 'Projects', hid || 'No project summaries yet.');
+    drawTop('adm_top_fields', s.topFields, 'field', 'projects', 'Field', 'Projects', hid || 'No project summaries yet.');
     drawChart();
   }
   // one "top" table (byCompany / topClients / topFields): name and count, at most 20 rows; every name escaped
@@ -188136,10 +188178,12 @@ G.WTS_modbusBridgeSetup = {
     var qs = '?limit=' + PAGE + (more && view.next ? '&cursor=' + encodeURIComponent(view.next) : '') + (view.q ? '&q=' + encodeURIComponent(view.q) : '');
     var btn = $('adm_more'); if (btn) btn.disabled = true;
     say('adm_users_msg', more ? 'Loading more…' : '');
-    return a.call('GET', '/admin/users' + qs).then(function (r) {
+    return withCode(function () { return a.call('GET', '/admin/users' + qs); }).then(function (r) {
       if (seq !== view.seq) return null;   // superseded by a newer search / refresh
       view.loading = false;
       var j = (r && r.json) || {};
+      view.masked = j.masked === true;
+      drawMasked();
       var list = Array.isArray(j.users) ? j.users : [];
       view.users = more ? view.users.concat(list) : list;
       view.next = typeof j.next === 'string' && j.next ? j.next : null;
@@ -188249,7 +188293,14 @@ G.WTS_modbusBridgeSetup = {
     var o = detail.opener; detail.opener = null;
     try { if (o && o.focus) o.focus(); } catch (e) { /* gone */ }
   }
+  // openDetail(id): the details need a fresh step-up (accounts-2). The step-up dialog runs BEFORE the panel opens (the panel
+  // traps Tab / Escape): at once while the list is masked, or after closing the panel when the server answers 403 reauth
   function openDetail(id) {
+    if (!id) return Promise.resolve(null);
+    if (!view.masked) return showDetail(id, true);
+    return stepUp().then(function (ok) { if (!ok) return null; load(); return showDetail(id, false); });
+  }
+  function showDetail(id, retry) {
     var a = A(); if (!a || !HAS_DOC || !id) return Promise.resolve(null);
     ensureCss();
     var u = view.users.filter(function (x) { return x && x.id === id; })[0] || { id: id };
@@ -188289,6 +188340,10 @@ G.WTS_modbusBridgeSetup = {
       return j;
     }, function (e) {
       if (seq !== detail.seq) return null;
+      if (e && e.code === 'reauth' && retry) {             // the 10-minute step-up ran out: close, confirm, reopen once
+        closeDetail();
+        return stepUp().then(function (ok) { if (!ok) return null; load(); return showDetail(id, false); });
+      }
       if (e && e.code === 'not_found' && !view.users.some(function (x) { return x && x.id === id; })) { closeDetail(); failed(e); return null; }
       drawDetail(u, null, e && e.code === 'not_found' ? 'This user was not found (deleted?).' : errText(e), true);
       return null;
