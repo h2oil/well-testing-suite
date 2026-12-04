@@ -7,7 +7,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ## 4.8 (draft)
 
-- **Lane wddfit (branch f48/wddfit; audit welldyn-12, welldyn-13, dfit_buildup-9; tests welldyn-f48 WF1–WF5, dfit-buildup48 XC1–XC2, all fail at a7de5ba).**
+- **Lane wddfit (branch f48/wddfit; audit welldyn-12, welldyn-13, dfit_buildup-9; tests welldyn-f48 WF1–WF7, dfit-buildup48 XC1–XC2, all fail at a7de5ba).**
   Well Dynamics failed step: the 4.6.1 choke hold and the 4.6.2 blocked-in hold still leave steps that fail every halving — on the page,
   the oil example with bean 1/64 at 0:12:00 fails at 0:21:43 (NEWTON). 4.7 showed "The run stopped: STEP_FAIL." and Play then set
   playing = true with a frame request every frame and the time stuck at the failure (a perpetual frame loop); now the page stops cleanly
@@ -15,19 +15,28 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   0:12:00 …"), refuses Play, scrubs to the last snapshot at or before that event and offers Continue from here, which restores there,
   refuses the event (engine `refuse()`, additive: dropped from the schedule, logged "refused: …", removed from the scenario) and runs on
   (back to ≈ 916 STB/d); with no operating event before the failure no Continue is offered (the engine is deterministic) and the note says
-  to change the settings and Reset. Recorder `truncate(t, {keepAt})`: Continue at a snapshot taken at an event time no longer lists that
-  event twice. `run()` also returns the last attempt's cause. No numerics changed (VERSION 1.0.1 kept; a run that never fails is unchanged).
+  to change the settings and Reset. The Continue point is the last snapshot whose engine log does not hold the event, and the event is
+  refused only when the restore undid it; a failure reached with Step is handled the same way; an engine exception stops the run
+  ("the engine stopped with an error"); a refused event is removed from the create options and skipped by a replay re-run (a replay of the
+  continued run re-runs equal to the recording). A toolbar bean 1/64 at 0:12:00 (applied at once) does not fail on this build — only the
+  scheduled event does — so WF6 forces the failure once after a toolbar bean. Bean 1/64 on the oil example still cannot be simulated past
+  0:21:43: only the recovery is fixed (the ml example's bean 1 runs ≈ 135 s wall for 1 h, untouched). Recorder `truncate(t, {keepAt})`: Continue at a snapshot taken at an event time no longer lists that
+  event twice. `run()` also returns the last attempt's cause. No numerics changed (VERSION 1.0.1 kept): measured — the oil (bean 24 at 0:15), gas (shut-in at 0:15) and esp runs to 1 h give
+  bit-identical engine snapshots and surface readouts against the a7de5ba engine and recorder.
   Build-up to PRiSM (Export ▾, shown only with a shut-in at the end): the last shut-in goes through `PRiSM_openExternalBuildup` — BHP vs run
   time (h), surface rate steps with the reservoir's prior history at negative times (720 h at q_op) and q = 0 at the shut-in, h / φ / c_t / μ
-  / B / r_w, testType buildup; an IPR-reservoir build-up is refused with the reason. Oil example, transient k 50 md, h 50 ft, Shut-in preset
+  / B / r_w, testType buildup (B not entered: the fluid's at p̄r, f_o·B_o + f_w·B_w = 1.2158 on the oil example; gas: C1 T_F 230 °F and sg
+  0.65 for PRiSM's m(p)); an IPR-reservoir build-up is refused with the reason. Oil example, transient k 50 md, h 50 ft, Shut-in preset
   cut to 4 h: hand 162.6 q B μ / (m h) on the last half = 71.4 md = the recorder's k ≈; PRiSM Horner on Δt 1–2.5 h of the handed-over data
   72.5 md; PRiSM's automatic IARF window is not found on this build-up (afterflow hump and phase-redistribution dip before 0.3 h) and its
   0.2–2 h line gives 89 md — the user picks the window; the entered 50 md is not recovered because the transient takes its size from the
   IPR (welldyn-05; the note says so, provisional). DFIT ↔ Build-up cross-check (57 `PRiSM_dfit_buildupCheck`, pure, display only,
   verified:false; card on DFIT step ④ After-closure only when the active well has both): latest interpreted, not excluded, not k-held
   build-up; p* vs p_i only at the same datum (both entered, within 5 ft) — consistent when the DFIT bracket and the p* range overlap or
-  |Δp| ≤ max(50 psi, 1.5 % of p*); k consistent within the DFIT k bounds widened ×3 (or a factor 3 of the point k); tolerances ASSUMED,
-  depletion and h notes; nothing stored or hashed. Help: the welldyn shut-in line now names Export ▾ → PRiSM (6 bytes shorter),
+  |Δp| ≤ max(50 psi, 1.5 % of p*); k consistent within the DFIT k bounds widened ×3 (or a factor 3 of the point k), plus a kh/μ line (factor 3) when the DFIT radial
+  after-closure gives kh/μ — k is compared, not kh, because the DFIT and build-up h and μ bases differ; tolerances ASSUMED,
+  depletion and h notes; nothing stored or hashed; same well because wts_buildup_state and wts_prism_state are both per-well keys
+  (WTS_wells._isWellKey). Help: the welldyn shut-in line now names Export ▾ → PRiSM (6 bytes shorter),
   `toprism` in notDocumented, welldyn / prism reviewedSrc (re-reviewed, reviewed v4.8); no new shot.
 
 ---
