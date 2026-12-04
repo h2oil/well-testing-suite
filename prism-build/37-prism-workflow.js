@@ -1739,7 +1739,7 @@
                 });
                 res.candidates = rows.slice(0, 3).map(function (row) {
                     return { modelKey: row.modelKey || row.model, dAIC: isNum(aicOf(row)) ? aicOf(row) - a0 : null, r2: row.r2 != null ? row.r2 : row.R2, row: row,
-                             collapsed: !!row.collapsedTo, possible: !!row.possible, short: !!(row.evidence && row.evidence.seen === false && row.evidence.noiseLimited === false) };
+                             collapsed: !!row.collapsedTo, possible: !!row.possible, short: !!(row.evidence && row.evidence.shortSpan && row.evidence.noiseLimited === false) };
                 });
                 ui.step('race', rows.length ? 'ok' : 'warn', rows.length ? 'best: ' + modelName(res.candidates[0].modelKey).toLowerCase() : 'no candidate converged');
             }, function (e) {

@@ -29,10 +29,11 @@ sign-in window — same at 4.6.2); --mobile on units / aga3: 0 findings.
 
 - **4.7 review fixes (integration, after the engineering review).** PRiSM (13 / 34 / 37): the nested-model evidence span runs between the
   interpolated threshold crossings (at most half a sample interval beyond the end samples), so a clean fault no longer flips on one sample —
-  noise-free faults 400–700 ft adopted (550 / 700 ft were "possible" at span 0.441), 750 ft and beyond "possible" with the span falling
-  steadily (0.44 → 0.19 at 1,000 ft); a run cut off by the end of the record that is far above the noise (z ≥ 10, data / model 0.8–1.25)
-  needs 0.25 cycle; when the 5 % floor and not the noise sets the threshold the reason / rail say "departure too short in the data to
-  confirm", not "not seen above the data noise". Sweep vs the pre-fix build: 80 infinite-acting runs (20 seeds × ±0.25 / 0.5 / 0.75 / 1 psi):
+  and a run on clean data (local noise below the 5 % floor) or cut off by the end of the record that is far above the noise (z ≥ 10, data /
+  model 0.8–1.25) needs 0.25 cycle: noise-free faults 400–900 ft adopted (550 / 700 ft were "possible" at span 0.441), 950–1,000 ft and
+  ≥ 1,100 ft "possible" (span 0.25 → 0; 1,050 ft is adopted through a ranking quirk that the pre-fix build shows too); the end-of-record
+  branch never fired in these synthetics (the Bourdet end effect ends the run before the last point); when a run fails the span test on
+  clean data the reason / rail say "departure too short in the data to confirm", not "not seen above the data noise". Sweep vs the pre-fix build: 80 infinite-acting runs (20 seeds × ±0.25 / 0.5 / 0.75 / 1 psi):
   no boundary seen, as before (two ±0.75 / ±1 psi seeds adopt infiniteFrac on both builds — pre-existing); faults at ±0.5 psi 450–700 ft
   adopted for 1–2 of 3 seeds. The local derivative noise uses a sliding window (13 `_localNoise`, 34 `_derivNoise`: the same medians, O(n·w))
   and `PRiSM_featureEvidence` thins records above 500 points to 500 log-spaced points: Analyse on 8,000 build-up points 59 → 22 s in the vm
@@ -48,11 +49,11 @@ sign-in window — same at 4.6.2); --mobile on units / aga3: 0 findings.
   works after the daily counters roll at 00:00 UTC (code-lock test). The GUI-sweep `isReady` error is PRE-EXISTING: reproduced on demand on
   both 4.7 and c1c30f6 (open wellos, leave within ≈ 0.5 s; not after 0.5–2 s) — the historian engine start races a page switch; later, guard
   the OPFS-pool callback after release / dispose in 47-calc-historian.js. Commit 51cadc8 re-created with its trailers (same tree). Help
-  reviewedSrc updated for sepqc / prism / wellperf / gasdeliv / gaspvt (guides re-checked; no text change). Tests: prism-ranking47 (+2),
+  reviewedSrc updated for sepqc / prism / wellperf / gasdeliv / gaspvt (guides re-checked; no text change). Gas PVT: Bg / E per Sm³ use the factor from its own 14.696 psia / 60 °F base and the Notes say so. Tests: prism-ranking47 (+2),
   prism-confidence47 prism-05b, dfit-alpha47 A4b, calc-gaspvt (Sm³ basis), fmt-f47 F47-8; server code-lock (+1).
   Release-notes desktop help shot re-taken for the reworded DFIT item (images 8,268,908 of 8,270,000 B, cap not raised). Gates on the built
-  HTML after the fixes: node --check ok; smoke 347/347; accept-test --html --integration --workers 1 2515/2515 (the only failure of the first
-  run was the stale release-notes shot; help-* re-run 40/40 after the re-take); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7);
+  HTML after the fixes: node --check ok; smoke 347/347; accept-test --html --integration --workers 1 2515/2515 on the final tree (an earlier run's only
+  failure was the stale release-notes shot, re-taken); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7);
   wellperf-validate ok (D17 PASS, rows "ms over cap" vary 3–6 between runs, E ok); wts-calc-golden --check --time ok (2.99 / 2.83);
   wts-sim-perf ok (both 1.514); dfit-validate --quick as before; wts3d-test 147/149 (CRLF checks); help-shots / build-user-guide /
   publish-site --check ok; server tests 286/286.

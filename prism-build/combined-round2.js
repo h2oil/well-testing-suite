@@ -9990,7 +9990,7 @@ function PRiSM_featureEvidence(r, ctx) {
     // Δp channel "saw" spurious boundaries as strongly as a real fault at 0.5 r_inv).
     var ch = _evidenceChannel(T, DD, dC, dH, EVIDENCE_MIN_DEP);
     return { family: fam, parent: 'homogeneous', seen: ch.seen, span: ch.span, n: ch.n, ratio: ch.ratio, z: ch.z,
-             maxDep: ch.maxDep, t0: ch.t0, t1: ch.t1, reason: ch.reason, noiseLimited: ch.noiseLimited, atEnd: ch.atEnd };
+             maxDep: ch.maxDep, t0: ch.t0, t1: ch.t1, reason: ch.reason, noiseLimited: ch.noiseLimited, atEnd: ch.atEnd, shortSpan: ch.shortSpan };
 }
 // One channel (log derivative): model departure ln(c/h), data departure ln(d/h),
 // local robust noise of ln(d/c) (MAD about the local median, ± EVIDENCE_NOISE_WIN log cycles of
@@ -9998,9 +9998,9 @@ function PRiSM_featureEvidence(r, ctx) {
 // measured between the interpolated threshold crossings (half a sample interval at most beyond
 // the end samples), so it grows smoothly with the departure instead of in whole sample intervals
 // (4.7 review: on the 80-point build-up a clean fault flipped between seen and not seen on one
-// sample). A run cut off by the end of the record that is far above the noise and that the data
+// sample). A run cut off by the end of the record, or on data whose noise is below the 5 % floor, that is far above the noise and that the data
 // follow (z ≥ EVIDENCE_Z_END, data / model 0.8–1.25) needs EVIDENCE_MIN_SPAN_END only.
-var EVIDENCE_MIN_SPAN_END = 0.25;  // log cycles, a run at the end of the record
+var EVIDENCE_MIN_SPAN_END = 0.25;  // log cycles, a run at the end of the record or on clean data
 var EVIDENCE_Z_END = 10;
 // Local noise σ of res over the valid points, ± EVIDENCE_NOISE_WIN of lx: a sliding window over
 // the time-sorted points with a sorted copy of the window (the same medians as a full scan of
@@ -10097,10 +10097,14 @@ function _evidenceChannel(T, D, C, H, floor) {
     out.t0 = T[best.i0]; out.t1 = T[best.i1]; out.atEnd = !!best.atEnd;
     // the threshold is set by the noise (2σ above the 5 % floor) or by the floor (clean data)
     out.noiseLimited = _num(sBar) ? 2 * sBar >= floor : true;
-    var endOk = out.atEnd && out.z >= EVIDENCE_Z_END && out.ratio != null && out.ratio >= 0.8 && out.ratio <= 1.25;
+    // a run cut off by the end of the record, or one on data whose noise is below the 5 % floor (the floor, not the
+    // noise, sets the threshold), that is far above the noise and that the data follow needs EVIDENCE_MIN_SPAN_END only
+    // (4.7 review sweep: 80 infinite-acting runs at ±0.25–1 psi, none passes this way; clean faults to 950 ft are seen)
+    var endOk = (out.atEnd || out.noiseLimited === false) && out.z >= EVIDENCE_Z_END && out.ratio != null && out.ratio >= 0.8 && out.ratio <= 1.25;
     var minSpan = endOk ? EVIDENCE_MIN_SPAN_END : EVIDENCE_MIN_SPAN;
     var spanOk = best.span >= minSpan, agree = out.ratio != null && out.ratio >= 0.5, zOk = out.z >= EVIDENCE_Z;
     out.seen = spanOk && agree && zOk;
+    out.shortSpan = !out.seen && !spanOk;
     if (!out.seen) {
         out.reason = !spanOk ? 'the departure from the homogeneous response spans only ' + best.span.toFixed(2) + ' log cycle' +
                 (out.noiseLimited ? ' above the derivative noise' : ' above the ' + (100 * floor) + ' % threshold') + ' (at least ' + minSpan + ' needed)'
@@ -10243,7 +10247,7 @@ function _rankRows(rows, ctx) {
         r.akaikeWeight = wsum > 0 ? r.akaikeWeight / wsum : NaN;
         if (!r.converged) { r.status = 'refine'; r.label = 'Starting point — refine'; }
         else if (r.rank === 1) { r.status = 'best'; r.label = r.parsimony ? 'Best fit — simplest equivalent model' : 'Best fit'; }
-        else if (r.collapsedTo) { r.status = 'alternative'; r.label = r.possible ? (r.evidence && r.evidence.noiseLimited === false ? 'Possible — departure too short in the data to confirm' : 'Possible — not seen above the data noise') : 'Equivalent to homogeneous — extra behaviour not determined by the data'; }
+        else if (r.collapsedTo) { r.status = 'alternative'; r.label = r.possible ? (r.evidence && r.evidence.shortSpan && r.evidence.noiseLimited === false ? 'Possible — departure too short in the data to confirm' : 'Possible — not seen above the data noise') : 'Equivalent to homogeneous — extra behaviour not determined by the data'; }
         else { r.status = 'alternative'; r.label = 'Alternative'; }
         // ΔAIC relative to the next-ranked row, used by the interpretation cautions.
     });

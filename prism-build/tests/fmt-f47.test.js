@@ -290,6 +290,15 @@ module.exports = [
           W.WTS_a11y.decimalComma(false); app.flush(50);
           assert.strictEqual(n(id), n0, pg + ': rows kept with 1,5 off again');
         }
+        // the other 4.7 review number-format leftovers: the metric Std basis text and Gas Deliverability n / R²
+        W.WTS_a11y.decimalComma(true); app.flush(20);
+        assert.strictEqual(W.WTS_baseConditions.text({ Tb_F: 60, Pb_psia: 14.73 }), '15,56 °C / 101,56 kPa(a)', 'Std basis text with 1,5 on');
+        app.hook.nav('gasdeliv'); app.flush(300);
+        if (typeof W.calcGasDeliv === 'function') W.calcGasDeliv(); app.flush(50);
+        const nRow = rrow(app, 'gd_res', /^Exponent n/);
+        assert.ok(/Exponent n\s*\d,\d{4}$/.test(nRow), 'Gas Deliverability n with a decimal comma: ' + nRow);
+        assert.ok(/13790 kPa\(a\)/.test(String(app.el('gd_res').textContent)), 'p² threshold note in kPa(a)');
+        W.WTS_a11y.decimalComma(false); app.flush(20);
       } finally { W.WTS_a11y.decimalComma(false); W.WTS_units.setSystem('imperial'); }
     },
   },

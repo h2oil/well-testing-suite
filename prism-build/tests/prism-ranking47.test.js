@@ -124,19 +124,25 @@ module.exports = [
     },
   },
   {
-    name: '4.7 review: clean (noise-free) faults at 550 and 700 ft are adopted — the departure span is measured to the threshold crossings, not sample to sample',
+    name: '4.7 review: clean (noise-free) faults at 550, 700 and 850 ft are adopted — the departure span is measured to the threshold crossings, not sample to sample',
     wp: WP, timeoutMs: 240000,
     async run(app, assert) {
       // Before the review fix both were rejected ("span 0.44 < 0.5") with ΔAIC ≈ 1,200 and the fault recovered exactly.
-      for (const F of [550, 700]) {
+      for (const F of [550, 700, 850]) {
         const r = await analyse(app, 0, 1, F);
         assert.ok(r.res.ok, r.res.error);
         assert.equal(r.fit.modelKey, 'linearBoundary', 'fault ' + F + ' ft adopted');
         const dF = r.fit.phys.distances_ft && r.fit.phys.distances_ft.dF;
         assert.within(dF, 0.97 * F, 1.03 * F, 'fault distance (ft)');
         const lb = Array.from(r.am.ranked).find((x) => x.modelKey === 'linearBoundary');
-        // the span runs between the interpolated threshold crossings (7 sample intervals + up to half an interval at each end)
-        assert.ok(lb.evidence && lb.evidence.seen === true && lb.evidence.span >= 0.5, 'seen, span ' + (lb.evidence && lb.evidence.span));
+        // the span runs between the threshold crossings; on clean data (noise below the 5 % floor) a run far above the noise
+        // that the data follow needs 0.25 cycle (850 ft: 0.35)
+        assert.ok(lb.evidence && lb.evidence.seen === true && lb.evidence.span >= (F < 800 ? 0.5 : 0.25), 'seen, span ' + (lb.evidence && lb.evidence.span));
+        if (F === 850) {
+          // without the fitted parent the reference is the homogeneous model with the fault's k and S: also seen (clean)
+          const e2 = app.win.PRiSM_featureEvidence(lb, { adata: app.win.PRiSM_getAnalysisData(), well: app.win.PRiSM_getWell() });
+          assert.ok(e2 && e2.seen === true && e2.noiseLimited === false, 'no parent: seen: ' + JSON.stringify(e2));
+        }
         assert.strictEqual(lb.evidence.noiseLimited, false, 'clean data: the 5 % floor sets the threshold, not the noise');
       }
     },

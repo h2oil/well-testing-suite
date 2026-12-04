@@ -4394,7 +4394,7 @@
         // 4.7 review: Sm³ follow the metric gas basis (WTS_units.gasBasis.k() ≈ 1.0019 at 15 °C, 1 for the scf basis; as the
         // standard-gas categories: a standard volume in the numerator ÷ k — fewer Sm³ — in the denominator × k)
         var gk = 1;
-        try { var GB = G.WTS_units && G.WTS_units.gasBasis; if (met && GB && typeof GB.k === 'function') { var k0 = +GB.k(); if (k0 > 0 && isFinite(k0)) gk = k0; } } catch (e) { gk = 1; }
+        try { var GB = G.WTS_units && G.WTS_units.gasBasis; if (met && GB && typeof GB.k === 'function') { var k0 = +GB.k({ Tb_F: T_SC - 459.67, Pb_psia: P_SC }); if (k0 > 0 && isFinite(k0)) gk = k0; } } catch (e) { gk = 1; }
         var bgM = function (b) { return b * gk; };
         h += '<div class="rbox"><div class="rbox-title">Gas Properties</div>' +
             _row('Bg', met ? _sig(bgM(r.Bg_ft3scf), 4) + ' rm³/Sm³' : _sig(r.Bg_ft3scf, 4) + ' ft³/scf') +
@@ -4444,7 +4444,7 @@
         // 7 — notes
         h += '<div><b>Notes</b> Pseudo-criticals: Sutton (1985) for the hydrocarbon part, Kay mixing for N2, CO2 and H2S, ' +
             'then the Wichert–Aziz (1972) correction. Bg, density, viscosity, cg and the speed of sound use the DAK Z. ' +
-            'Standard conditions 14.696 psia and 60 °F. Viscosity is Lee–Gonzalez–Eakin at the total gas gravity; with N2, CO2 or ' +
+            'Standard conditions 14.696 psia and 60 °F' + (gk !== 1 ? ' (Bg and E per Sm³ at 15 °C / 101.325 kPa)' : '') + '. Viscosity is Lee–Gonzalez–Eakin at the total gas gravity; with N2, CO2 or ' +
             'H2S the Standing (1981) corrections (Carr–Kobayashi–Burrows chart inserts) are added to the low-pressure term and ' +
             'scaled by the same dense-gas ratio (v3.0; before, no impurity correction). Ideal k is Cp°/Cv° at the flowing ' +
             'temperature: Cp° of a paraffin gas of the hydrocarbon molecular weight (interpolated between methane, ethane and ' +
@@ -8902,7 +8902,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.7', reviewedSrc: '045e716b', units: 'field',
+  route: 'prism', reviewed: 'v4.7', reviewedSrc: 'dc7776fc', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -10213,7 +10213,7 @@ example: { title: 'Defaults', setup: ['42.8 °API at {{76|temperature}}.'], resu
 pitfalls: ['Standing is black-oil: condensates are estimates.'],
 refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'solgor', 'gaspvt'],
 shots: S('Fluid Properties, API Gravity tab', ['#flt1', '#fp_api']) }),
-gaspvt: G0('gaspvt', '70c4bb5a', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
+gaspvt: G0('gaspvt', 'd43654b7', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
 purpose: 'Natural-gas properties at one pressure and temperature: Z by two correlations, Bg, density, viscosity, cg, k and speed of sound.',
 what: ['Sutton pseudo-criticals, Wichert–Aziz for sour gas, Z by Dranchuk–Abou-Kassem (DAK) and Hall–Yarborough (HY). A separator point adds Fpv.'],
 when: ['You need Z, Bg or density.', 'The gas carries CO2 or H2S.'],

@@ -807,7 +807,7 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   compressor SCFM, live-data tags and the PRiSM import factor do not follow it, the sephand mesh-pad note still says ft/s, the basis select is not
   in the help (text cap); PRiSM — the nested-model evidence thresholds were tuned on one synthetic well and a fault whose derivative departure
   is ≈ 2σ of the noise is only "possible" for some seeds (±0.5 psi: 450–700 ft adopted for 1–2 of 3 seeds) and a clean fault whose
-  departure spans < 0.5 cycle (≥ 750 ft on the 80-point test build-up) stays "possible" (4.7 review sweep); the noisy IARF window reaches ≥ 1 cycle, not the 4 the data hold, and at
+  departure spans < 0.25 cycle (≥ 950 ft on the 80-point test build-up) stays "possible" (4.7 review sweep); the noisy IARF window reaches ≥ 1 cycle, not the 4 the data hold, and at
   ±1.5 psi 2 of 8 seeds still fall back to the last log cycle; DFIT α-sensitive runs keep η / p_n / geometry on the α = ½ closure, the Nolte-linear k band sits
   above the point (P50 ≈ 1.4–1.8×, the h_f prior is skewed towards the barrier; point inside P10–P90), the pipeline
   is ≈ 6–11 % slower, P10–P90 coverage stays below 80 % (calibrated:false); live data — leaving Mini WellOS within ≈ 0.5 s of opening can raise a SQLite OPFS-pool `isReady` page error
