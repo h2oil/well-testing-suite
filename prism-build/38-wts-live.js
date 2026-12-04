@@ -558,6 +558,9 @@ function summaryOf(st) {
             gorTot: isNum(R.gorTot_scf_stb) ? R.gorTot_scf_stb : null, lpGas_mscfd: isNum(R.lpGas_mscfd) ? R.lpGas_mscfd : null },
         shrink_pct: isNum(R.shrink_pct) ? R.shrink_pct : null,
         batches: B.slice(Math.max(0, B.length - 10)),
+        // 4.8 (appended): running batch meter factor and time-weighted batch rate over every non-cushion batch since the reset
+        meterFactor: (function (m) { return m ? { n: m.n, factor: isNum(m.factor) ? m.factor : null, twaRate_stbd: isNum(m.twaRate_stbd) ? m.twaRate_stbd : null,
+            tankOil_stb: num(m.tankOil_stb, 0), meterOil_stb: num(m.meterOil_stb, 0) } : null; })(mfOf(st)),
         alarms: ids,
         rigup: st.rigup ? { full: !!st.rigup.full, sig: String(st.rigup.sig || ''), notes: (st.rigup.notes || []).slice(),
             out: rigItems().filter(function (it) { return !it.optional && st.rigup[it.key] === false; }).map(function (it) { return it.tag; }),
@@ -663,6 +666,7 @@ var CSS = [
 '.wtsl-speeds{display:inline-flex;gap:2px;flex:none}',
 '.wtsl-speeds .wtsl-b{height:28px;min-width:0;padding:0 7px;font:600 11px/1 var(--hmi-mono)}',
 '.wtsl-speedchip{font:600 11px/1 var(--hmi-mono)!important}',
+'.wtsl-lag{color:#d29922!important}',
 '.wtsl-badge{display:inline-block;min-width:16px;height:16px;padding:0 4px;border-radius:8px;font:700 10px/16px system-ui,sans-serif;text-align:center;color:#fff;background:#f85149}',
 '.wtsl-badge[data-l=warn]{background:#9e6a03}.wtsl-badge[data-l=hyd]{background:#1f6feb}',
 '.wtsl-brand{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px 0 8px;border-radius:12px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.32);',
@@ -1147,6 +1151,16 @@ function writeRig(r) {
 // v1.5.0 (docs/SIM-FOLLOWUP-PLAN.md §3.4, §4.5): hand the effective rig-up to the host's display-only renderer of the
 // rig-dependent result rows (CK-102 rbox, node-table rows, warnings). It never saves, dispatches wts:calc, calls setFlow or
 // reads storage; a host without it (before WP-C) is left alone.
+// 4.8 speed lag (audit simulator-speed-lag-unreported): the engine reports the speed achieved in step() over ≥ 1 s of real time;
+// speedLagOf(st) → null, or {ach (rounded), msg} while it is below 0.9 × the chosen speed
+function speedLagOf(st) {
+    var hl = st && st.health;
+    if (!hl || hl.speedLag !== true || !isNum(hl.achievedSpeed) || !st.running) return null;
+    var sp = num(st.speed, 0), ach = Math.max(0, Math.round(hl.achievedSpeed));
+    return { ach: ach, msg: 'This device cannot keep up with ×' + sp + ': the simulation runs at about ×' + ach + ' (simulated time runs slower than the chosen speed; a timed exercise takes longer)' };
+}
+// 4.8 batch meter factor block of the snapshot (gauge.mf) once a batch has closed; null before (or from an older engine)
+function mfOf(st) { var m = st && st.gauge && st.gauge.mf; return m && m.n > 0 ? m : null; }
 function hostResults(rig) {
     var fn = G.wtsRenderResults, L = G.WTS_lastCalc;
     if (typeof fn !== 'function' || !L || !L.flow || !rig || typeof rig !== 'object') return false;
@@ -1325,7 +1339,7 @@ function createController(vizEl, mopts) {
     var pointerInside = false, loadingVisMs = 0, loadStepT = 0, loadStep = 0;
     var trendBuf = { gas: [], oil: [], water: [], gor: [], bsw: [], gor2: [] };
     var stats = null, lowFpsSince = 0, lowFpsShown = false, lastLowPerf = false;
-    var lastFlowInvalid = false, lastAlarmVersion = -1;
+    var lastFlowInvalid = false, lastAlarmVersion = -1, lastSpeedLag = false;
     var injected = [], orig = null, cssInjected = false;
     var supported3d = null;
 
@@ -2302,10 +2316,13 @@ function createController(vizEl, mopts) {
         if (!vizEl.isConnected) { dispose(); return; }
         raf = frameReq(loop);
         if (!isNum(ts)) ts = nowMs();
-        var dt = last ? Math.min((ts - last) / 1000, 0.1) : 0;
-        if (dt < 0) dt = 0;
+        var dtRaw = last ? (ts - last) / 1000 : 0;
+        if (!(dtRaw > 0)) dtRaw = 0;
+        var dt = Math.min(dtRaw, 0.1);
         last = ts;
-        if (_sim) { try { _sim.step(dt); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
+        // 4.8 speed lag: a slow frame (0.1-1 s) goes to the engine as it is, so the engine clamps it and reports the sim time lost and
+        // the speed achieved (health.speedLag / achievedSpeed); a longer gap (hidden tab, debugger) is a pause, not lag
+        if (_sim) { try { _sim.step(dtRaw > 1 ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
         var st = state();
         if (h3 && h3.disposed) h3 = null;
         if (mode === '3d' && !loading) {
@@ -2345,6 +2362,9 @@ function createController(vizEl, mopts) {
             }
             if (st.health && st.health.flowInvalid && !lastFlowInvalid) toast('Inputs invalid — simulation holding the last valid flow', 'bad');
             lastFlowInvalid = !!(st.health && st.health.flowInvalid);
+            var lgT = speedLagOf(st);                  // 4.8: one toast when the run starts falling behind the chosen speed
+            if (lgT && !lastSpeedLag) toast(lgT.msg, 'bad');
+            lastSpeedLag = !!lgT;
         }
         var dpr = num(G.devicePixelRatio, 1);
         if (mode === '2d' && lastDpr && Math.abs(dpr - lastDpr) > 0.01) size2d();
@@ -2379,8 +2399,11 @@ function createController(vizEl, mopts) {
         setAttr(E.play, 'title', (running ? 'Pause' : 'Play') + ' (Space)');
         E.play.disabled = !_sim;
         for (var i = 0; i < E.speedBtns.length; i++) E.speedBtns[i].classList.toggle('on', +E.speedBtns[i].getAttribute('data-v') === sp);
-        setText(E.speedchip, '×' + sp);
-        if (E.h.spd) setText(E.h.spd, '×' + sp);
+        // 4.8: when the device cannot keep up, the chip shows the speed achieved (×600 → ×240) and says so in its title
+        var lg = speedLagOf(st), spT = '×' + sp + (lg ? ' → ×' + lg.ach : '');
+        setText(E.speedchip, spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
+        setAttr(E.speedchip, 'title', lg ? lg.msg : 'Simulation speed ([ / ])');
+        if (E.h.spd) { setText(E.h.spd, spT); E.h.spd.classList.toggle('wtsl-lag', !!lg); setAttr(E.h.spd, 'title', lg ? lg.msg : 'Cycle simulation speed ([ / ])'); }
         // ESD button
         if (es === 'open') {
             setText(E.esd, 'ESD'); E.esd.classList.remove('rst'); E.esd.disabled = !_sim;
@@ -2816,6 +2839,9 @@ function createController(vizEl, mopts) {
                 ['T-301A', function (s) { return gtRow(s, 0); }, ''],
                 ['T-301B', function (s) { return gtRow(s, 1); }, ''],
                 ['Last batch', function (s) { var r = s && s.rates; return fmtU(r && r.tank_stbd, 'oilRate'); }, ''],
+                // 4.8 (audit simulator-improve-batch-vs-meter): one batch is biased by the surge-transfer cycle; the running figures are not
+                ['Batch average', function (s) { var m = mfOf(s); return m ? fmtU(m.twaRate_stbd, 'oilRate') + ' · ' + m.n + ' batch' + (m.n === 1 ? '' : 'es') : '—'; }, ''],
+                ['Meter factor', function (s) { var m = mfOf(s); return m && isNum(m.factor) ? fmtU(m.factor, "ratio", 3) + ' (tank ÷ oil meter)' : '—'; }, ''],
                 ['BS&W', function (s) { var r = s && s.rates; return fmtU(r && r.bsw_pct, 'percent', 1); }, ''],
                 ['Shrinkage', function (s) { var r = s && s.rates; return fmtU(r && r.shrink_pct, 'percent', 1); }, ''],
                 ['Auto-divert', function (s) { return autoTxt(s && s.gauge && s.gauge.auto); }, '']],
@@ -3398,9 +3424,9 @@ function createController(vizEl, mopts) {
                 var sig = rows.map(function (b) { return b.n; }).join(',') + unitsSys();
                 if (cardRefs.bt.__sig !== sig) {
                     cardRefs.bt.__sig = sig;
-                    cardRefs.bt.innerHTML = rows.length ? '<table class="wtsl-bt"><tr><th>#</th><th>Tank</th><th>Oil</th><th>Rate</th><th>BS&amp;W</th></tr>' + rows.map(function (b) {
+                    cardRefs.bt.innerHTML = rows.length ? '<table class="wtsl-bt"><tr><th>#</th><th>Tank</th><th>Oil</th><th>Rate</th><th>BS&amp;W</th><th title="tank ÷ oil meter over the batch">MF</th></tr>' + rows.map(function (b) {
                         return '<tr><td>' + b.n + '</td><td>' + esc(b.tag) + '</td><td>' + esc(fmtU(b.oil_stb, 'oilVolume', 1)) + '</td><td>' + esc(fmtU(b.oilRate_stbd, 'oilRate')) +
-                            '</td><td>' + (isNum(b.bsw_pct) ? b.bsw_pct.toFixed(1) + '%' : '—') + '</td></tr>';
+                            '</td><td>' + (isNum(b.bsw_pct) ? b.bsw_pct.toFixed(1) + '%' : '—') + '</td><td>' + (isNum(b.mf) ? esc(fmtU(b.mf, "ratio", 3)) : '—') + '</td></tr>';
                     }).join('') + '</table>' : '<div class="wtsl-empty" style="padding:6px">No batches yet — a batch is recorded after each compartment settles.</div>';
                 }
             }
@@ -4495,7 +4521,13 @@ function createController(vizEl, mopts) {
     function updatePop(st) {
         if (!E.pop || !popGroup) return;
         var N = (st && st.nodes) || {}, R = (st && st.rates) || {}, C = (st && st.cum) || {}, su = (st && st.surge) || {}, sep = (st && st.sep) || {}, rows = [];
-        if (popGroup === 'clock') rows = [['Sim time', 'T+' + (st ? st.clock : '--')], ['Speed', '×' + (st ? st.speed : prefs.speed)], ['State', E.h.state ? E.h.state.textContent : '']];
+        if (popGroup === 'clock') {
+            var hlc = st && st.health, lgc = speedLagOf(st);
+            rows = [['Sim time', 'T+' + (st ? st.clock : '--')], ['Speed', '×' + (st ? st.speed : prefs.speed)],
+                ['Achieved', hlc && isNum(hlc.achievedSpeed) ? '×' + Math.round(hlc.achievedSpeed) + (lgc ? ' (falling behind)' : '') : '—'],
+                ['Sim time lost', hlc && isNum(hlc.droppedSimSec) && hlc.droppedSimSec > 0.5 ? fmtClockLocal(hlc.droppedSimSec) : '0'],
+                ['State', E.h.state ? E.h.state.textContent : '']];
+        }
         else if (popGroup === 'press') {
             rows = [['Wellhead', fmtU(N.wellhead && N.wellhead.P, 'pressureG')], ['Choke in', fmtU(N.choke && N.choke.Pin, 'pressureG')],
                 ['Choke out', fmtU(N.choke && N.choke.P, 'pressureG')], ['Separator', fmtU(sep.P, 'pressureG')], ['Sep setpoint', fmtU(sep.SPeff, 'pressureG')],
@@ -4971,6 +5003,7 @@ G.WTS_live = {
     version: VERSION,
     mount: mount,
     getSim: function () { return _sim; },
+    speedLagOf: speedLagOf, mfOf: mfOf,             // 4.8: speed lag and batch meter factor readers (HUD, T-301 card, summary)
     fmtU: fmtU,
     fmtParts: fmtParts,
     unitsConv: unitsConv,
