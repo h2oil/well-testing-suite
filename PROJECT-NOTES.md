@@ -42,8 +42,6 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   depletion and h notes; nothing stored or hashed; same well because wts_buildup_state and wts_prism_state are both per-well keys
   (WTS_wells._isWellKey). Help: the welldyn shut-in line now names Export ▾ → PRiSM (6 bytes shorter),
   `toprism` in notDocumented, welldyn / prism reviewedSrc (re-reviewed, reviewed v4.8); no new shot.
-
----
 - **Lane polish (branch f48/polish; audit health-01, -04, -06, -07, -08, crosscut-05, -07, -08, livedata-13).** Phone header: below 600 px
   the File, Units / Std / 1,5 and export rows open under a new **Tools** button (#pgMoreBtn, .page-header.ph-more, closed on navigation; not called More, the word the
   help uses for the simulator toolbar menu);
@@ -66,6 +64,8 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   2521/2522 (v3-ux stacked-tables CSS scan hit the new .pg-more rule; the phone header CSS now sits before the stacked-table block, v3-ux 16/16);
   wts-sim-perf failed 3 runs at 1.055–1.080 while another agent ran, then passed back to back with the 4.7 base (1.038 / base 1.038; the
   engine 31 and every file the gate reads are byte-identical to the base).
+
+---
 
 ## 2026-12-04 — v4.7 release: Units, formats and interpretation confidence
 
