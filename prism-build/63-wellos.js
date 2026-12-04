@@ -37,6 +37,12 @@ var ctl = null;
 // change). Rows are taken only while the page is open; the gap is noted on return. A reload still loses the rows,
 // so the browser asks before leaving the app while rows wait to be downloaded.
 var LOG = { on: false, rows: [], cols: null, max: 200000, note: '', src: null, sig: null, left: null, saved: 0 };
+// Cumulative volumes (4.8): the oil / gas / water rates integrated over time (WTS_modbus.totals). Modbus data: the
+// totalizer of the tag linked to the rate (kept by the station on every poll, also while this page is closed);
+// form data: 'form:<var>' on a monotonic simulated clock (FC: anchored at the wall clock, or after the last total,
+// so a new page / model never runs it backwards; 10× / 60× integrate simulated time).
+var TOT_VARS = ['oil_rate', 'gas_rate', 'water_rate'];
+var FC = { clock: null, sim: null };
 function colsSig(cols) { return (cols || []).map(function (c) { return c.id + '|' + (c.unit || ''); }).join(','); }
 if (typeof G.addEventListener === 'function') G.addEventListener('beforeunload', function (e) {
     if (LOG.rows.length > LOG.saved) { try { e.preventDefault(); e.returnValue = ''; } catch (x) {} return ''; }
@@ -191,13 +197,14 @@ function pageHtml(u) {
         '<div class="chart-wrap"><canvas id="wos_trend" width="1100" height="300"></canvas></div></div>' +
         '</div><div>' +
         '<div class="card" id="wos_alcard"><div class="card-title">Alarms <span id="wos_alcount" style="float:right;font-weight:600"></span></div>' +
-        '<div class="btn-row" style="margin-top:0;margin-bottom:8px"><button class="btn btn-secondary wos-btn" data-act="ackall">Acknowledge all</button></div>' +
+        '<div class="btn-row" style="margin-top:0;margin-bottom:8px"><button class="btn btn-secondary wos-btn" data-act="ackall">Acknowledge all</button><button class="btn btn-secondary wos-btn" data-act="alcsv">Alarms CSV</button></div>' +
         '<div class="wos-alarms" id="wos_alarms"></div><div class="wos-grp">Events</div><div class="wos-ev" id="wos_events"></div></div>' +
         '<div class="card"><div class="card-title">CSV logging</div><div id="wos_log"></div></div>' +
         '<div class="card"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select data-role="prism-var">' +
         PRESSURE_KEYS.map(function (k) { return '<option value="' + k + '"' + (u.prism === k ? ' selected' : '') + '>' + esc(M.VAR_BY_KEY[k].label) + '</option>'; }).join('') + '</select></div></div>' +
         '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="prism">Send trend window to PRiSM</button></div><div class="wos-msg" id="wos_prism_msg"></div></div>' +
         '<div class="card" id="wos_hist"><div class="card-title">Historian</div><div id="wos_hist_body"></div></div>' +
+        '<div class="card"><div class="card-title">Cumulative volumes</div><div id="wos_tot"></div></div>' +
         '</div></div>' +
         '<div class="card" style="margin-top:12px"><div class="card-title">Live variables</div><div id="wos_chips"></div></div>' +
         '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Form data runs the Well Test Simulator model from the simulator page inputs (or the sample well). Modbus data shows the tags linked on the Modbus page, converted to field units; quality: good = fresh, stale = no update for 3 poll intervals, bad = comms error / exception / unit mismatch, — = not linked. In Modbus mode the 3D and 2D views keep the last form snapshot for anything not linked. GOR (sep) = gas rate ÷ oil rate; tank gas = the surge-tank gas on the LP flare line (FT-201) from the simulator page (form data only: Modbus has no FT-201 app variable yet, so in Modbus mode tank gas and the total GOR stay blank); total GOR = (gas + tank gas) ÷ oil rate; water cut = water ÷ (water + oil) rate, both from the rates shown. Representative equipment; not a safety system.</div></div>' +
@@ -305,8 +312,41 @@ function createController(root) {
         M.VARS.forEach(function (V) { var x = fv[V.key]; if (x == null) return; batch.push({ tag: V.key, device: 'form', t: t, v: x, q: 'good', raw: null, unit: unitLabel(V), desc: V.label + ' — Mini WellOS form data' }); });
         M.publishSamples(batch);
         if (logger.on) logRow();
+        formTotals(fv);
     }
     C.formSample = formSample;
+    function formTotals(fv) {
+        var T = M.totals; if (!T) return;
+        var sMs = (model.simTime ? model.simTime() : 0) * 1000;
+        if (FC.sim == null || sMs < FC.sim) {
+            var last = 0; T.list().forEach(function (x) { if (/^form:/.test(x.key) && isNum(x.lastT) && x.lastT > last) last = x.lastT; });
+            FC.clock = Math.max(Date.now(), last + 1); FC.sim = sMs;
+        }
+        var t = FC.clock + (sMs - FC.sim), hold = 3000 * (u.speed || 1) + 2000;
+        TOT_VARS.forEach(function (k) { var V = M.VAR_BY_KEY[k], x = fv[k]; T.add('form:' + k, V.label, V.cat, t, isNum(x) ? x : null, hold); });
+    }
+    // totalsNow() → [{key, label, total|null (WTS_modbus.totals entry), src}] for the three rates in the current source
+    function totalsNow() {
+        var T = M.totals;
+        return TOT_VARS.map(function (k) {
+            var V = M.VAR_BY_KEY[k], key = null, src = '';
+            if (u.source === 'form') { key = 'form:' + k; src = 'form data'; }
+            else { var x = station && station.getVar(k); if (x && x.tag) { key = x.tag; src = 'tag ' + x.tag; } else src = 'not linked'; }
+            return { key: key, label: V.label.replace(/ rate$/, ''), cat: V.cat, total: key && T ? T.get(key) : null, src: src };
+        });
+    }
+    C.totalsNow = totalsNow;
+    function renderTotals() {
+        var el = q('#wos_tot'); if (!el) return;
+        var rows = totalsNow().map(function (r) {
+            var x = r.total, d = x ? M.displayValue(x.vol, x.unit, { cat: x.volCat, mode: 'app' }) : null;
+            var v = d ? fmtNumber(d.v, Math.abs(d.v) >= 100 ? 1 : Math.abs(d.v) >= 1 ? 2 : 3) + ' ' + d.u : '—';
+            var note = x ? 'since ' + hms(x.since) + (x.gaps ? ' · ' + x.gaps + ' gap(s), ' + Math.round(x.gapMs / 1000) + ' s not counted' : '') : r.src;
+            return '<div class="rrow"><span class="rl">' + esc(r.label) + '</span><span class="rv">' + esc(v) + '</span></div><div style="font-size:10px;color:var(--text3);margin:-2px 0 4px">' + esc(r.src + (x ? ' · ' + note : '')) + '</div>';
+        }).join('');
+        el.innerHTML = rows + '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="totreset">Reset totals</button></div>';
+    }
+    C.renderTotals = renderTotals;
 
     // ── header / banner ──
     function renderHead() {
@@ -592,7 +632,7 @@ function createController(root) {
         var wall = Date.now();
         if (u.source === 'form' && wall - tSample >= 1000) { tSample = wall; formSample(wall); }
         if (ts - tUi >= 250 && dirty) { tUi = ts; dirty = u.source === 'form'; updateUi(false); if (u.view === '2d' || h3failed) draw2d(st); }
-        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); if (logger.on) renderLog(); }
+        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); }
     }
     function reqFrame(fn) { return typeof G.requestAnimationFrame === 'function' ? G.requestAnimationFrame(fn) : G.setTimeout(function () { fn(nowMs()); }, 50); }
     function cancelFrame() { if (!raf) return; if (typeof G.cancelAnimationFrame === 'function') G.cancelAnimationFrame(raf); else G.clearTimeout(raf); raf = 0; }
@@ -643,6 +683,11 @@ function createController(root) {
             }
             case 'ack': { var A = alarmsMgr(); if (A) A.ack(b.getAttribute('data-id')); renderAlarms(true); break; }
             case 'ackall': { var A2 = alarmsMgr(); if (A2) A2.ackAll(); renderAlarms(true); break; }
+            case 'alcsv': { var A3 = alarmsMgr(); if (A3 && M.download) M.download('wellos-alarms-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', A3.toCsv(), 'text/csv'); break; }
+            case 'totreset': {
+                if (typeof G.confirm === 'function' && !G.confirm('Reset the cumulative oil, gas and water volumes of ' + (u.source === 'form' ? 'the form data' : 'the linked Modbus tags') + ' to zero?')) break;
+                totalsNow().forEach(function (r) { if (r.key && M.totals) M.totals.reset(r.key); }); renderTotals(); break;
+            }
             case 'toalarms': { var c = q('#wos_alcard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
             case 'win': u.win = +b.getAttribute('data-win') || 1800; writeUi(u); root.querySelectorAll('[data-act="win"]').forEach(function (x) { var on = +x.getAttribute('data-win') === u.win; x.style.borderColor = on ? 'var(--accent)' : ''; x.style.color = on ? 'var(--accent)' : ''; }); drawTrends(); break;
             case 'logstart': logger.on = true; logger.cols = logCols(); logger.rows = []; logger.note = ''; logger.src = u.source; logger.sig = colsSig(logger.cols); logger.left = null; logger.saved = 0; logRow(); renderLog(); break;
@@ -669,7 +714,7 @@ function createController(root) {
     }
     function onPage(e) { if (!root.isConnected || (e && e.detail && e.detail.page && e.detail.page !== 'wellos')) C.dispose(); }
     function onVis() { if (typeof document !== 'undefined' && !document.hidden) start(); }
-    function onUnits() { if (h3) { try { h3.refreshUnits(); } catch (e) {} } dirty = true; updateUi(true); drawTrends(); }
+    function onUnits() { if (h3) { try { h3.refreshUnits(); } catch (e) {} } dirty = true; updateUi(true); drawTrends(); renderTotals(); }
     function onCfg() { if (!disposed) { bindStation(); renderBanner(); renderHead(); dirty = true; } }
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
@@ -700,6 +745,7 @@ function createController(root) {
 
     // init
     renderHead(); renderBanner(); renderLog(); renderHist();
+    FC.sim = null;                       // a new model: re-anchor the form-data clock
     if (u.source === 'modbus') { u.source = 'form'; setSource('modbus'); }
     initing = false;
     // back on the page with a log running: resume (gap noted) when the source and the columns are unchanged
@@ -712,7 +758,7 @@ function createController(root) {
     }
     applyView();
     updateUi(true); draw2d(displayState()); drawTrends();
-    formSample(Date.now()); tSample = Date.now();
+    formSample(Date.now()); tSample = Date.now(); renderTotals();
     start();
     return C;
 }

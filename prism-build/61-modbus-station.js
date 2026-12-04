@@ -544,7 +544,7 @@ function getTags() {
     c.devices.forEach(function (d) { dn[d.id] = d.name; });
     return c.tags.map(function (t) {
         var V = VAR_BY_KEY[t.link];
-        return { name: t.name, device: dn[t.device] || '', unit: t.unit || (V ? V.unit : ''), desc: t.desc || (V ? V.label : ''), linkedVar: t.link || null,
+        return { name: t.name, device: dn[t.device] || '', unit: t.unit || (V ? V.unit : ''), desc: t.desc || (V ? V.label : ''), linkedVar: t.link || null, gasBase: t.gasBase || '',
             engMin: t.scale.mode === 'linear' ? t.scale.engMin : (V && isNum(V.min) ? toFromCanon(V.min, t.unit, V.cat) : null),
             engMax: t.scale.mode === 'linear' ? t.scale.engMax : (V && isNum(V.max) ? toFromCanon(V.max, t.unit, V.cat) : null) };
     });
@@ -555,13 +555,22 @@ function toFromCanon(v, unit, cat) { var x = fromCanonical(v, unit, cat); return
 var CSV_COLS = ['name', 'device', 'table', 'address', 'type', 'order', 'scale_mode', 'raw_min', 'raw_max', 'eng_min', 'eng_max', 'gain', 'offset',
     'unit', 'lolo', 'lo', 'hi', 'hihi', 'deadband', 'link', 'log', 'log_deadband', 'log_min_ms', 'gas_base', 'flat_s', 'flat_band', 'desc'];
 function csvCell(v) { var s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
-function parseCsv(text) {
-    var rows = [], row = [], cell = '', q = false, s = String(text || '');
+// 4.8 (audit livedata-12): the delimiter is taken from the header line — ';' or a tab when that line has no ','
+// (the spreadsheet export of decimal-comma locales) — and a ';' file may write numbers with a decimal comma.
+function csvDelim(text) {
+    var h = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
+    if (h.indexOf(',') >= 0) return ',';
+    if (h.indexOf(';') >= 0) return ';';
+    if (h.indexOf('\t') >= 0) return '\t';
+    return ',';
+}
+function parseCsv(text, delim) {
+    var rows = [], row = [], cell = '', q = false, s = String(text || '').replace(/^\uFEFF/, ''), dl = delim || ',';
     for (var i = 0; i < s.length; i++) {
         var ch = s[i];
         if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
         if (ch === '"') q = true;
-        else if (ch === ',') { row.push(cell); cell = ''; }
+        else if (ch === dl) { row.push(cell); cell = ''; }
         else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
         else cell += ch;
     }
@@ -580,13 +589,18 @@ function tagsToCsv(cfg) {
 }
 // tagsFromCsv(text, cfg) → { tags, errors } (devices matched by name, else the first device)
 function tagsFromCsv(text, cfg) {
-    var rows = parseCsv(text), errors = [], tags = [];
+    var dl = csvDelim(text), rows = parseCsv(text, dl), errors = [], tags = [];
     if (!rows.length) return { tags: tags, errors: ['CSV is empty'] };
+    var NUMC = /^(address|raw_min|raw_max|eng_min|eng_max|gain|offset|lolo|lo|hi|hihi|deadband|log_deadband|log_min_ms|flat_s|flat_band)$/;
     var hdr = rows[0].map(function (h) { return String(h).trim().toLowerCase(); });
     if (hdr.indexOf('name') < 0 || hdr.indexOf('address') < 0) return { tags: tags, errors: ['CSV header must include at least "name" and "address"'] };
     var byName = {}; (cfg.devices || []).forEach(function (d) { byName[d.name.toLowerCase()] = d.id; });
     for (var r = 1; r < rows.length; r++) {
-        var o = {}; hdr.forEach(function (h, i) { o[h] = rows[r][i] == null ? '' : rows[r][i]; });
+        var o = {}; hdr.forEach(function (h, i) {
+            var c = rows[r][i] == null ? '' : rows[r][i];
+            if (dl === ';' && NUMC.test(h) && /^\s*[-+]?\d*,\d+(e[-+]?\d+)?\s*$/i.test(c)) c = c.replace(',', '.');
+            o[h] = c;
+        });
         var dev = byName[String(o.device || '').toLowerCase()] || (cfg.devices[0] ? cfg.devices[0].id : '');
         if (o.device && !byName[String(o.device).toLowerCase()]) errors.push('Row ' + r + ': device "' + o.device + '" not found — using ' + (cfg.devices[0] ? cfg.devices[0].name : 'none'));
         tags.push({ name: o.name, device: dev, table: o.table || 'holding', address: o.address, type: o.type || 'float32', order: o.order || '',
@@ -646,8 +660,9 @@ function alarmLevel(v, a, db, prev) {
     return null;
 }
 // ALARM / WARN / INFO: generic levels (Form-data mode maps the simulator's own alarms onto them).
-var LEVEL_SEV = { HIHI: 'alarm', LOLO: 'alarm', HI: 'warn', LO: 'warn', COMMS: 'alarm', BAD: 'warn', ALARM: 'alarm', WARN: 'warn', INFO: 'info' };
-var LEVEL_RANK = { INFO: 0, HI: 1, LO: 1, BAD: 1, WARN: 1, HIHI: 2, LOLO: 2, COMMS: 2, ALARM: 2 };
+// FLAT (4.8): flat-line / stuck value — the tag's value stayed within its band for the whole flat-line window.
+var LEVEL_SEV = { HIHI: 'alarm', LOLO: 'alarm', HI: 'warn', LO: 'warn', COMMS: 'alarm', BAD: 'warn', FLAT: 'warn', ALARM: 'alarm', WARN: 'warn', INFO: 'info' };
+var LEVEL_RANK = { INFO: 0, HI: 1, LO: 1, BAD: 1, FLAT: 1, WARN: 1, HIHI: 2, LOLO: 2, COMMS: 2, ALARM: 2 };
 function createAlarmManager(o) {
     o = o || {};
     var A = makeEmitterLocal(), map = {}, events = [], maxEvents = o.maxEvents || 500;
@@ -686,6 +701,17 @@ function createAlarmManager(o) {
     A.get = function (id) { return map[id] || null; };
     A.events = function () { return events.slice(); };
     A.log = log;
+    // toCsv() (4.8) → text: the alarm list (active / unacknowledged, as shown) then the event log (newest
+    // maxEvents only; the log lives as long as the station / page that owns it). Times in UTC (ISO 8601).
+    A.toCsv = function () {
+        function iso(t) { return isNum(t) ? new Date(t).toISOString() : ''; }
+        var L = [['section', 'time_utc', 'tag', 'device', 'level', 'severity', 'state', 'active', 'value', 'limit', 'cleared_utc', 'message'].join(',')];
+        A.list().forEach(function (a) {
+            L.push(['alarm', iso(a.tOn), a.tag, a.device, a.level, a.sev, a.state, a.active ? 1 : 0, isNum(a.value) ? a.value : '', isNum(a.limit) ? a.limit : '', iso(a.tOff), a.msg].map(csvCell).join(','));
+        });
+        events.forEach(function (e) { L.push(['event', iso(e.t), '', '', '', e.kind, '', '', '', '', '', e.msg].map(csvCell).join(',')); });
+        return L.join('\r\n') + '\r\n';
+    };
     A.counts = function () { var c = { unack: 0, active: 0, total: 0 }; Object.keys(map).forEach(function (k) { c.total++; if (map[k].active) c.active++; if (map[k].state !== 'ACK') c.unack++; }); return c; };
     return A;
 }
@@ -720,6 +746,73 @@ function makeHistory(o) {
         }
     };
 }
+
+// ─── cumulative volumes (4.8): rate integration per tag, with reset ──────────
+// One totalizer per key (Modbus: the tag name; Mini WellOS form data: 'form:<var>'), kept OUTSIDE the station
+// (pages release / rebuild the station) and saved to the device key wtspref_live_totals (not in project files) at
+// most every 10 s, on reset and when the station stops. A good reading after a good one adds the earlier rate held
+// over the interval (step-hold, as the historian's time-weighted mean): MMSCFD × d = MMscf, bbl/d × d = bbl.
+// An interval longer than the hold limit (the device's stale limit; form data 60 s of simulated time), or one that
+// starts / ends with a bad or stale reading, is NOT integrated: it is counted as a gap (gaps, gapMs).
+var TOT_KEY = 'wtspref_live_totals', TOT_SAVE_MS = 10000, DAY_MS = 86400000;
+var TOT_CAT = { gasRate: 'gasVolume', liquidRate: 'liquidVolume' };
+var _tot = null, _totSaved = 0;
+function totLoad() {
+    if (_tot) return _tot;
+    _tot = {};
+    var s = ls(), o = null;
+    try { o = s ? JSON.parse(s.getItem(TOT_KEY) || 'null') : null; } catch (e) { o = null; }
+    if (o && typeof o === 'object') Object.keys(o).forEach(function (k) {
+        var x = o[k];
+        if (x && isNum(x.vol) && TOT_CAT[x.cat]) _tot[k] = { key: k, name: str(x.name || k, 60), cat: x.cat, vol: x.vol, since: isNum(x.since) ? x.since : null,
+            lastT: isNum(x.lastT) ? x.lastT : null, lastV: null, gaps: isNum(x.gaps) ? x.gaps : 0, gapMs: isNum(x.gapMs) ? x.gapMs : 0, n: isNum(x.n) ? x.n : 0 };
+    });
+    return _tot;
+}
+function totSave(force, t) {
+    var T = totLoad(), tn = isNum(t) ? t : now();
+    if (!force && tn - _totSaved < TOT_SAVE_MS) return false;
+    _totSaved = tn;
+    var o = {};
+    Object.keys(T).forEach(function (k) { var x = T[k]; o[k] = { name: x.name, cat: x.cat, vol: x.vol, since: x.since, lastT: x.lastT, gaps: x.gaps, gapMs: x.gapMs, n: x.n }; });
+    try { lsWrite(TOT_KEY, JSON.stringify(o)); } catch (e) { return false; }
+    return true;
+}
+// totAdd(key, name, rateCat, t, rateCanon|null (bad / stale), holdMs) → the totalizer
+function totAdd(key, name, cat, t, v, holdMs) {
+    if (!TOT_CAT[cat] || !isNum(t)) return null;
+    var T = totLoad(), x = T[key];
+    if (!x || x.cat !== cat) x = T[key] = { key: key, name: name, cat: cat, vol: 0, since: t, lastT: null, lastV: null, gaps: 0, gapMs: 0, n: 0 };
+    x.name = name;
+    if (x.lastT != null && t > x.lastT) {
+        var dt = t - x.lastT;
+        if (x.lastV != null && isNum(v) && dt <= holdMs) { x.vol += x.lastV * dt / DAY_MS; x.n++; }
+        else { x.gaps++; x.gapMs += dt; }
+    }
+    if (t >= (x.lastT == null ? -Infinity : x.lastT)) { x.lastT = t; x.lastV = isNum(v) ? Math.max(0, v) : null; }
+    totSave(false, t);
+    return x;
+}
+var totals = {
+    // list() → [{key, name, cat (gasRate | liquidRate), vol (MMscf | bbl), unit, volCat, since, gaps, gapMs}]
+    list: function () { var T = totLoad(); return Object.keys(T).sort().map(function (k) { return totals.get(k); }); },
+    get: function (key) {
+        var x = totLoad()[key]; if (!x) return null;
+        return { key: x.key, name: x.name, cat: x.cat, vol: x.vol, unit: UNITS[TOT_CAT[x.cat]].canon, volCat: TOT_CAT[x.cat], since: x.since, lastT: x.lastT, gaps: x.gaps, gapMs: x.gapMs, intervals: x.n };
+    },
+    // reset(key) — one totalizer (undefined: every one; a prefix 'form:' resets that group) back to 0 from now
+    reset: function (key, t) {
+        var T = totLoad(), tn = isNum(t) ? t : now(), n = 0;
+        Object.keys(T).forEach(function (k) {
+            if (key == null || k === key || (/:$/.test(key) && k.indexOf(key) === 0)) { var x = T[k]; x.vol = 0; x.since = tn; x.gaps = 0; x.gapMs = 0; x.n = 0; x.lastT = x.lastV == null ? null : tn; n++; }
+        });
+        totSave(true, tn);
+        fire('wts:live-totals-reset', { key: key == null ? null : key, n: n });
+        return n;
+    },
+    add: totAdd, save: function () { return totSave(true); },
+    KEY: TOT_KEY, CAT: TOT_CAT
+};
 
 // ─── historian bridge ────────────────────────────────────────────────────────
 // publishSamples([{tag, device, t, v, q, raw, unit}]) → WTS_historian.record(batch) if present,
@@ -759,7 +852,7 @@ function createStation(cfgIn, env) {
     var clrT = env.clearTimeout || function (id) { G.clearTimeout(id); };
     var running = false, paused = !!cfg.paused, gen = 0;
     var alarms = createAlarmManager();
-    var devs = {}, vals = {}, hist = {}, tagsById = {}, lastLog = {};
+    var devs = {}, vals = {}, hist = {}, tagsById = {}, lastLog = {}, flat = {};
     cfg.devices.forEach(function (d) {
         devs[d.id] = { dev: d, status: 'idle', client: null, transport: null, timer: null, busy: false, fails: 0, lastOk: null, lastErr: null, lastPollMs: null, blocks: [], tags: [], solo: {}, splits: 0 };
     });
@@ -772,6 +865,8 @@ function createStation(cfgIn, env) {
         t._addr = addr; t._count = M.TABLES[t.table].bits ? 1 : M.regCount(t.type);
         vals[t.id] = { value: null, raw: null, q: 'init', ts: null, err: null, canon: null, unitErr: false, level: null };
         hist[t.id] = makeHistory();
+        t._cat = tagCat(t);
+        if (t.flatS > 0 && t.type !== 'bool' && t._cat !== 'bool') flat[t.id] = { t0: null, min: null, max: null, lastT: null, on: false };
     });
     function replan(D) {
         D.blocks = planBlocks(D.tags.map(function (t) { return { table: t.table, addr: t._addr, count: t._count, ref: t, solo: !!D.solo[t.id] }; }), { maxGap: D.dev.maxGap });
@@ -831,7 +926,7 @@ function createStation(cfgIn, env) {
     }
     function markAll(D, q, err) {
         var t = tnow();
-        D.tags.forEach(function (tg) { var r = vals[tg.id]; if (!r) return; r.q = q; r.err = err || null; r.tsBad = t; });
+        D.tags.forEach(function (tg) { var r = vals[tg.id]; if (!r) return; r.q = q; r.err = err || null; r.tsBad = t; noReading(tg, t); });
     }
     function setValue(tg, raw, eng, t) {
         var r = vals[tg.id]; if (!r) return;
@@ -853,6 +948,32 @@ function createStation(cfgIn, env) {
                 msg: lvl ? (fmtNum(r.value) + ' ' + (tg.unit || '') + (lvl === 'HI' || lvl === 'HIHI' ? ' ≥ ' : ' ≤ ') + fmtNum(lim)) : '' });
         }
         hist[tg.id].push(t, r.value);
+        var D0 = devs[tg.device];
+        // 4.8 cumulative volume of a rate tag (the reading itself, not the deadbanded display value)
+        if (TOT_CAT[tg._cat]) totAdd(tg.name, tg.name, tg._cat, t, toCanonical(eng, tg.unit, tg._cat, tg.gasBase), D0 ? staleMs(D0) : 3000);
+        if (flat[tg.id]) flatCheck(tg, eng, t, D0 ? staleMs(D0) : 3000);
+    }
+    // 4.8 flat-line alarm: the readings (not the deadbanded value) stayed within flatBand for flatS seconds. The window
+    // restarts on a bad / stale reading and when two readings are further apart than the stale limit (pause / reconnect).
+    function flatCheck(tg, eng, t, lim) {
+        var F = flat[tg.id]; if (!F) return;
+        if (eng == null || !isNum(eng)) { F.t0 = null; F.lastT = null; return; }
+        if (F.t0 == null || F.lastT == null || t - F.lastT > lim) { F.t0 = t; F.min = F.max = eng; }
+        else {
+            var mn = Math.min(F.min, eng), mx = Math.max(F.max, eng);
+            if (mx - mn > tg.flatBand) { F.t0 = t; F.min = F.max = eng; } else { F.min = mn; F.max = mx; }
+        }
+        F.lastT = t;
+        var on = t - F.t0 >= tg.flatS * 1000;
+        if (on !== F.on) {
+            F.on = on;
+            alarms.update(tg.id + ':flat', on ? 'FLAT' : null, { t: t, tag: tg.name, device: devs[tg.device] ? devs[tg.device].dev.name : '', value: eng, limit: null,
+                msg: on ? 'flat-line: within ' + fmtNum(tg.flatBand) + ' ' + (tg.unit || '') + ' for ' + Math.round((t - F.t0) / 1000) + ' s (window ' + tg.flatS + ' s)' : '' });
+        }
+    }
+    function noReading(tg, t) {
+        var F = flat[tg.id]; if (F) { F.t0 = null; F.lastT = null; }
+        if (TOT_CAT[tg._cat]) totAdd(tg.name, tg.name, tg._cat, t, null, 0);
     }
     // A register that decodes to NaN / ±Infinity (IEEE-754 sensor-fault patterns, or a scaling that cannot be
     // applied) is bad quality with a BAD alarm — never a "good" non-number. The next valid value clears it.
@@ -865,6 +986,7 @@ function createStation(cfgIn, env) {
             alarms.update(tg.id, 'BAD', { t: t, tag: tg.name, device: (devs[tg.device] || {}).dev ? devs[tg.device].dev.name : '', value: null, limit: null, msg: r.err });
         }
         hist[tg.id].push(t, null);
+        noReading(tg, t);
     }
     function decodeBlock(D, blk, data, t) {
         blk.items.forEach(function (it) {
@@ -909,7 +1031,7 @@ function createStation(cfgIn, env) {
         function markBad(blk, e) {
             var t = tnow();
             blk.items.forEach(function (it) {
-                var r = vals[it.ref.id]; if (r) { r.q = 'bad'; r.err = e.message; r.tsBad = t; }
+                var r = vals[it.ref.id]; if (r) { r.q = 'bad'; r.err = e.message; r.tsBad = t; noReading(it.ref, t); }
                 if (e.kind === 'exception') refused.push({ tg: it.ref, e: e });
             });
         }
@@ -1000,6 +1122,7 @@ function createStation(cfgIn, env) {
         if (!running) return S;
         running = false; gen++;
         Object.keys(devs).forEach(function (id) { closeDev(devs[id]); devs[id].status = 'idle'; });
+        totSave(true);
         alarms.log(tnow(), 'Modbus polling stopped', 'evt');
         S.emit('stop');
         return S;
@@ -1107,6 +1230,8 @@ function createStation(cfgIn, env) {
                 pollMs: D.dev.pollMs, blocks: D.blocks.length, tags: D.tags.length, splits: D.splits, solo: Object.keys(D.solo).length, stats: D.client ? D.client.stats() : null };
         });
     };
+    // totals() → the cumulative volumes of this station's rate tags (WTS_modbus.totals entries, keyed by tag name)
+    S.totals = function () { return cfg.tags.filter(function (tg) { return TOT_CAT[tg._cat]; }).map(function (tg) { return Object.assign({ tagId: tg.id }, totals.get(tg.name) || { key: tg.name, name: tg.name, cat: tg._cat, vol: 0, unit: UNITS[TOT_CAT[tg._cat]].canon, volCat: TOT_CAT[tg._cat], since: null, gaps: 0, gapMs: 0, intervals: 0 }); }); };
     S.history = function (tagId, t0) { return hist[tagId] ? hist[tagId].range(t0 == null ? -Infinity : t0) : { t: [], v: [] }; };
     S.alarms = alarms;
     S.config = function () { return clone(cfg); };
@@ -1172,6 +1297,7 @@ function makeFormModel(o) {
     }
     return {
         step: function (dtSec) { var s = ensure(); if (s && dtSec > 0) { try { s.advance(Math.min(dtSec, 600)); } catch (e) {} } t += dtSec || 0; },
+        simTime: function () { return t; },        // simulated seconds stepped so far (4.8: Mini WellOS form-data totals)
         state: function () { var s = ensure(); return s ? s.getState() : null; },
         values: function () { return varsFromState(this.state()); },
         sim: function () { return ensure(); },
@@ -1262,14 +1388,14 @@ M.displayValue = displayValue; M.displayMode = displayMode; M.setDisplayMode = s
 M.VARS = VARS; M.VAR_BY_KEY = VAR_BY_KEY; M.varsFromState = varsFromState; M.applyVarsToState = applyVarsToState;
 M.defaultConfig = defaultConfig; M.defaultDevice = defaultDevice; M.defaultTag = defaultTag; M.demoConfig = demoConfig; M.DEMO_MAP = DEMO_MAP;
 M.normalizeConfig = normalizeConfig; M.getConfig = getConfig; M.saveConfig = saveConfig; M.setPaused = setPaused; M.getTags = getTags;
-M.tagsToCsv = tagsToCsv; M.tagsFromCsv = tagsFromCsv; M.parseCsv = parseCsv; M.CSV_COLS = CSV_COLS;
+M.tagsToCsv = tagsToCsv; M.tagsFromCsv = tagsFromCsv; M.parseCsv = parseCsv; M.csvDelim = csvDelim; M.CSV_COLS = CSV_COLS;
 M.planBlocks = planBlocks; M.alarmLevel = alarmLevel; M.createAlarmManager = createAlarmManager; M.makeHistory = makeHistory;
 M.publishSamples = publishSamples; M.makeTransport = makeTransport; M.createStation = createStation;
 M.acquire = acquire; M.release = release; M.syncStation = syncStation; M.station = function () { return _station; }; M.owners = function () { return Object.keys(_owners); };
 M.makeFormModel = makeFormModel; M.createVirtualSlave = createVirtualSlave; M.virtualSlave = virtualSlave; M.nominalValues = nominalValues;
 M.DEMO_BHP_COLUMN_PSI = DEMO_BHP_COLUMN_PSI; M.DEMO_BHT_F = DEMO_BHT_F;
-M.fmtNum = fmtNum;
-M._reset = function () { if (_station) _station.dispose(); _station = null; _owners = {}; if (_vs && _vs.driver) _vs.driver.reset(); _vs = null; _cache = { raw: null, cfg: null }; };
+M.fmtNum = fmtNum; M.totals = totals;
+M._reset = function () { if (_station) _station.dispose(); _station = null; _owners = {}; if (_vs && _vs.driver) _vs.driver.reset(); _vs = null; _cache = { raw: null, cfg: null }; _tot = null; _totSaved = 0; };
 })();
 
 // === SELF-TEST ===
