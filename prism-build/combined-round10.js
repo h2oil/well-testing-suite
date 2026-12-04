@@ -1326,6 +1326,8 @@ function tagsFromCsv(text, cfg) {
 //   [{table, fn, start, count, items:[{ref, offset, count}]}]
 // Contiguous (or ≤ maxGap apart) addresses of the same table are merged into one
 // read, up to the protocol limits (125 registers / 2000 bits, V1.1b3 §6.1-6.4).
+// An item with solo:true (4.7: it sat in a block the device refused with exception 2 / 3) is always read on
+// its own and ends the current run, so a hole in the device map is never spanned again.
 function planBlocks(items, o) {
     o = o || {};
     var maxGap = Math.max(0, o.maxGap == null ? 4 : +o.maxGap);
@@ -1339,10 +1341,11 @@ function planBlocks(items, o) {
         var cur = null;
         list.forEach(function (it) {
             var cnt = Math.max(1, it.count || 1), end = it.addr + cnt;
-            if (cur && it.addr <= cur.start + cur.count + maxGap && Math.max(cur.start + cur.count, end) - cur.start <= lim) {
+            if (cur && !cur.solo && !it.solo && it.addr <= cur.start + cur.count + maxGap && Math.max(cur.start + cur.count, end) - cur.start <= lim) {
                 cur.count = Math.max(cur.start + cur.count, end) - cur.start;
             } else {
                 cur = { table: tb, fn: T.read, start: it.addr, count: cnt, items: [] };
+                if (it.solo) cur.solo = true;
                 out.push(cur);
             }
             cur.items.push({ ref: it.ref, offset: it.addr - cur.start, count: cnt });
@@ -1481,7 +1484,7 @@ function createStation(cfgIn, env) {
     var alarms = createAlarmManager();
     var devs = {}, vals = {}, hist = {}, tagsById = {}, lastLog = {};
     cfg.devices.forEach(function (d) {
-        devs[d.id] = { dev: d, status: 'idle', client: null, transport: null, timer: null, busy: false, fails: 0, lastOk: null, lastErr: null, lastPollMs: null, blocks: [], tags: [] };
+        devs[d.id] = { dev: d, status: 'idle', client: null, transport: null, timer: null, busy: false, fails: 0, lastOk: null, lastErr: null, lastPollMs: null, blocks: [], tags: [], solo: {}, splits: 0 };
     });
     cfg.tags.forEach(function (t) {
         tagsById[t.id] = t;
@@ -1493,17 +1496,17 @@ function createStation(cfgIn, env) {
         vals[t.id] = { value: null, raw: null, q: 'init', ts: null, err: null, canon: null, unitErr: false, level: null };
         hist[t.id] = makeHistory();
     });
-    Object.keys(devs).forEach(function (id) {
-        var D = devs[id];
-        D.blocks = planBlocks(D.tags.map(function (t) { return { table: t.table, addr: t._addr, count: t._count, ref: t }; }), { maxGap: D.dev.maxGap });
-    });
+    function replan(D) {
+        D.blocks = planBlocks(D.tags.map(function (t) { return { table: t.table, addr: t._addr, count: t._count, ref: t, solo: !!D.solo[t.id] }; }), { maxGap: D.dev.maxGap });
+    }
+    Object.keys(devs).forEach(function (id) { replan(devs[id]); });
     function staleMs(D) { return Math.max(3 * D.dev.pollMs, D.dev.pollMs + D.dev.timeoutMs * (D.dev.retries + 1)); }
     function setStatus(D, st, err) {
         if (D.status === st && D.lastErr === (err || null)) return;
         D.status = st; if (err !== undefined) D.lastErr = err || null;
         // COMMS alarm raised on error, cleared only once the device answers again (no flapping while reconnecting)
         if (st === 'error') alarms.update('dev:' + D.dev.id, 'COMMS', { t: tnow(), tag: D.dev.name, device: D.dev.name, msg: err || 'communication failure' });
-        else if (st === 'online' || st === 'paused') alarms.update('dev:' + D.dev.id, null, { t: tnow(), tag: D.dev.name });
+        else if (st === 'online' || st === 'paused' || st === 'partial') alarms.update('dev:' + D.dev.id, null, { t: tnow(), tag: D.dev.name });
         S.emit('status', { device: D.dev.id, status: st, error: D.lastErr });
     }
     function schedule(D, ms, fn) {
@@ -1555,8 +1558,11 @@ function createStation(cfgIn, env) {
     }
     function setValue(tg, raw, eng, t) {
         var r = vals[tg.id]; if (!r) return;
+        // 4.7: the deadband holds the shown value only between two GOOD readings — after bad / stale / init
+        // the first good reading is always taken (never a pre-fault value shown as good current data)
+        var wasGood = r.q === 'good';
         r.raw = raw; r.ts = t; r.q = 'good'; r.err = null;
-        if (r.value == null || !isNum(r.value) || !(tg.deadband > 0) || Math.abs(eng - r.value) >= tg.deadband || !isNum(eng)) r.value = eng;
+        if (!wasGood || r.value == null || !isNum(r.value) || !(tg.deadband > 0) || Math.abs(eng - r.value) >= tg.deadband || !isNum(eng)) r.value = eng;
         var V = VAR_BY_KEY[tg.link];
         if (V) {
             var c = V.kind === 'bool' ? (r.value ? 1 : 0) : toCanonical(r.value, tg.unit, V.cat);
@@ -1621,11 +1627,36 @@ function createStation(cfgIn, env) {
     function pollOnce(D) {
         if (!D.client) return Promise.resolve(false);
         D.busy = true;
-        var t0 = tnow(), c = D.client, anyOk = false, fatal = null, silent = null;
+        var t0 = tnow(), c = D.client, anyOk = false, fatal = null, silent = null, refused = [], replanNeeded = false;
         var chain = Promise.resolve();
         function markBad(blk, e) {
             var t = tnow();
-            blk.items.forEach(function (it) { var r = vals[it.ref.id]; if (r) { r.q = 'bad'; r.err = e.message; r.tsBad = t; } });
+            blk.items.forEach(function (it) {
+                var r = vals[it.ref.id]; if (r) { r.q = 'bad'; r.err = e.message; r.tsBad = t; }
+                if (e.kind === 'exception') refused.push({ tg: it.ref, e: e });
+            });
+        }
+        function failed(e) {
+            if (e.kind === 'closed' || e.kind === 'transport') fatal = e;
+            if (e.kind === 'timeout') silent = e;
+            D.lastErr = e.message;
+        }
+        // 4.7: a merged block the device refuses with exception 2 (illegal data address) or 3 (illegal data value)
+        // is split: each tag is read on its own in the same cycle, and the tags of that block are never merged
+        // again (D.solo), so a hole in the device map makes only the tag that really fails bad.
+        function readSplit(blk) {
+            blk.items.forEach(function (it) { D.solo[it.ref.id] = 1; });
+            D.splits++; replanNeeded = true;
+            return blk.items.reduce(function (p, it) {
+                return p.then(function () {
+                    var one = { items: [{ ref: it.ref, offset: 0, count: it.count }] };
+                    if (fatal || D.client !== c) return;
+                    if (silent) { markBad(one, silent); return; }
+                    return c.read(D.dev.unit, blk.table, blk.start + it.offset, it.count).then(function (data) {
+                        anyOk = true; decodeBlock(D, one, data, tnow());
+                    }, function (e) { markBad(one, e); failed(e); });
+                });
+            }, Promise.resolve());
         }
         D.blocks.forEach(function (blk) {
             chain = chain.then(function () {
@@ -1636,10 +1667,9 @@ function createStation(cfgIn, env) {
                 return c.read(D.dev.unit, blk.table, blk.start, blk.count).then(function (data) {
                     anyOk = true; decodeBlock(D, blk, data, tnow());
                 }, function (e) {
+                    if (e.kind === 'exception' && (e.exception === 2 || e.exception === 3) && blk.items.length > 1 && D.client === c) return readSplit(blk);
                     markBad(blk, e);
-                    if (e.kind === 'closed' || e.kind === 'transport') fatal = e;
-                    if (e.kind === 'timeout') silent = e;
-                    D.lastErr = e.message;
+                    failed(e);
                 });
             });
         });
@@ -1647,11 +1677,25 @@ function createStation(cfgIn, env) {
             D.busy = false;
             var t = tnow();
             D.lastPollMs = t - t0;
+            if (replanNeeded) replan(D);
             if (anyOk) { D.lastOk = t; D.fails = 0; }
+            // 4.7: a tag the device refused with an exception while other reads of the device succeeded gets its own
+            // BAD alarm (cleared by its next good read) and the device shows "partial"; a device that answers
+            // nothing keeps the device-level COMMS alarm only
+            if (anyOk && !fatal) refused.forEach(function (x) {
+                var r = vals[x.tg.id]; if (!r || r.q !== 'bad') return;
+                if (r.level !== 'BAD') {
+                    r.level = 'BAD';
+                    alarms.update(x.tg.id, 'BAD', { t: t, tag: x.tg.name, device: D.dev.name, value: null, limit: null, msg: x.e.message });
+                }
+            });
             refreshStale(t);
             var allBad = !anyOk && D.blocks.length;
+            var someBad = D.tags.some(function (tg) { var r = vals[tg.id]; return r && r.q === 'bad'; });
             if (fatal || allBad) setStatus(D, 'error', (fatal || { message: D.lastErr }).message);
-            else setStatus(D, paused ? 'paused' : 'online', null);
+            else if (paused) setStatus(D, 'paused', null);
+            else if (someBad) setStatus(D, 'partial', D.lastErr || null);
+            else setStatus(D, 'online', null);
             var batch = logBatch(D, t);
             publishSamples(batch);
             S.emit('poll', { device: D.dev.id, t: t, ok: anyOk, batch: batch });
@@ -1783,7 +1827,7 @@ function createStation(cfgIn, env) {
         return Object.keys(devs).map(function (id) {
             var D = devs[id];
             return { id: id, name: D.dev.name, transport: D.dev.transport, status: D.status, lastOk: D.lastOk, lastErr: D.lastErr, lastPollMs: D.lastPollMs,
-                pollMs: D.dev.pollMs, blocks: D.blocks.length, tags: D.tags.length, stats: D.client ? D.client.stats() : null };
+                pollMs: D.dev.pollMs, blocks: D.blocks.length, tags: D.tags.length, splits: D.splits, solo: Object.keys(D.solo).length, stats: D.client ? D.client.stats() : null };
         });
     };
     S.history = function (tagId, t0) { return hist[tagId] ? hist[tagId].range(t0 == null ? -Infinity : t0) : { t: [], v: [] }; };
@@ -2033,7 +2077,7 @@ function injectCss() {
         '.mb-q-good{color:var(--green)}.mb-q-stale{color:var(--orange,#d29922)}.mb-q-bad{color:var(--red)}.mb-q-init{color:var(--text3)}',
         '.mb-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:12px;border:1px solid var(--border);font-size:11px;font-weight:600;margin:2px 6px 2px 0;background:var(--bg1)}',
         '.mb-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);display:inline-block}',
-        '.mb-dot.online{background:var(--green)}.mb-dot.error{background:var(--red)}.mb-dot.connecting,.mb-dot.paused{background:var(--orange,#d29922)}',
+        '.mb-dot.online{background:var(--green)}.mb-dot.error{background:var(--red)}.mb-dot.connecting,.mb-dot.paused,.mb-dot.partial{background:var(--orange,#d29922)}',
         '.mb-btn-s{padding:5px 10px;font-size:11px}',
         '.mb-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}',
         '.mb-msgs{font-size:12px;margin-top:8px}',
@@ -2756,6 +2800,14 @@ var PRESSURE_KEYS = ['bhp', 'whp', 'sep_p', 'choke_dn_p', 'surge_p', 'flare_p'];
 // v4.1: 'gor' is the separator GOR ('GOR (sep)'); the tank gas on the LP flare line (FT-201) and the total GOR are appended
 var KPI_KEYS = ['whp', 'bhp', 'sep_p', 'gas_rate', 'oil_rate', 'water_rate', 'gor', 'wcut', 'flare_rate', 'tank_gas', 'gor_total'];
 var ctl = null;
+// CSV logger (4.7): module-level, so the rows survive leaving the page (the controller is disposed on every page
+// change). Rows are taken only while the page is open; the gap is noted on return. A reload still loses the rows,
+// so the browser asks before leaving the app while rows wait to be downloaded.
+var LOG = { on: false, rows: [], cols: null, max: 200000, note: '', src: null, sig: null, left: null, saved: 0 };
+function colsSig(cols) { return (cols || []).map(function (c) { return c.id + '|' + (c.unit || ''); }).join(','); }
+if (typeof G.addEventListener === 'function') G.addEventListener('beforeunload', function (e) {
+    if (LOG.rows.length > LOG.saved) { try { e.preventDefault(); e.returnValue = ''; } catch (x) {} return ''; }
+});
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
@@ -2850,7 +2902,7 @@ function injectCss() {
         '.wos-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;border:1px solid var(--border);font-size:11px;font-weight:600;background:var(--bg1);color:var(--text2);cursor:default}',
         '.wos-pill.alarm{border-color:var(--red);color:var(--red);cursor:pointer}.wos-pill.warn{border-color:var(--orange,#d29922);color:var(--orange,#d29922);cursor:pointer}',
         '.wos-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);display:inline-block}',
-        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.stale{background:var(--orange,#d29922)}',
+        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.partial,.wos-dot.stale{background:var(--orange,#d29922)}',
         '.wos-btn{padding:5px 10px;font-size:11px}',
         '.wos-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}',
         '.wos .kpi{background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;padding:8px 10px;border-left:3px solid var(--green)}',
@@ -2925,7 +2977,7 @@ function createController(root) {
     var model = M.makeFormModel({ seed: 5 }), formHist = {}, formAlarms = M.createAlarmManager(), formPrev = {};
     var station = null, boundStation = null, modbusState = null, baseSnap = null;
     var h3 = null, h3tok = 0, h3failed = false, raf = 0, last = 0, tUi = 0, tSlow = 0, tSample = 0, dirty = true;
-    var logger = { on: false, rows: [], cols: null, max: 200000 }, alSig = '', evSig = '';
+    var logger = LOG, alSig = '', evSig = '', initing = true;
     M.VARS.forEach(function (V) { formHist[V.key] = M.makeHistory(); });
     function q(sel) { return root.querySelector(sel); }
 
@@ -2993,7 +3045,7 @@ function createController(root) {
             boundStation = null; station = null; modbusState = null;
             M.release(OWNER);
         }
-        if (logger.on) { logger.on = false; logger.note = 'Logging stopped — data source changed.'; }
+        if (logger.on && !initing) { logger.on = false; logger.note = 'Logging stopped — data source changed.'; }
         alSig = ''; evSig = ''; dirty = true;
         renderHead(); renderBanner(); renderLog(); updateUi(true);
         G.WTS_state = G.WTS_state || {}; G.WTS_state.wellos = { source: u.source };
@@ -3360,15 +3412,15 @@ function createController(root) {
             case 'ackall': { var A2 = alarmsMgr(); if (A2) A2.ackAll(); renderAlarms(true); break; }
             case 'toalarms': { var c = q('#wos_alcard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
             case 'win': u.win = +b.getAttribute('data-win') || 1800; writeUi(u); root.querySelectorAll('[data-act="win"]').forEach(function (x) { var on = +x.getAttribute('data-win') === u.win; x.style.borderColor = on ? 'var(--accent)' : ''; x.style.color = on ? 'var(--accent)' : ''; }); drawTrends(); break;
-            case 'logstart': logger.on = true; logger.cols = logCols(); logger.rows = []; logger.note = ''; logRow(); renderLog(); break;
+            case 'logstart': logger.on = true; logger.cols = logCols(); logger.rows = []; logger.note = ''; logger.src = u.source; logger.sig = colsSig(logger.cols); logger.left = null; logger.saved = 0; logRow(); renderLog(); break;
             case 'logstop': logger.on = false; renderLog(); break;
             case 'logclear': {
                 var had = logger.rows.length;
-                logger.rows = []; logger.note = had ? 'Cleared ' + had + ' row(s).' : 'Log already empty — nothing to clear.';
+                logger.rows = []; logger.saved = 0; logger.note = had ? 'Cleared ' + had + ' row(s).' : 'Log already empty — nothing to clear.';
                 if (!logger.on) logger.cols = null; renderLog(); break;
             }
             case 'logcsv': if (!logger.rows.length) { logger.note = 'No rows logged yet — start logging first.'; renderLog(); break; }
-                if (M.download) M.download('wellos-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', csvText(), 'text/csv'); break;
+                if (M.download) { M.download('wellos-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', csvText(), 'text/csv'); logger.saved = logger.rows.length; } break;
             case 'prism': sendToPrism(); break;
         }
     }
@@ -3394,6 +3446,7 @@ function createController(root) {
     document.addEventListener('wts:modbus-config-changed', onCfg);
     C.dispose = function () {
         if (disposed) return; disposed = true;
+        if (logger.on) { logger.left = Date.now(); logger.note = 'Paused — page left at ' + hms(logger.left) + '; ' + logger.rows.length + ' row(s) kept.'; }
         cancelFrame();
         root.removeEventListener('click', onClick); root.removeEventListener('change', onChange);
         document.removeEventListener('h2oil:pagechange', onPage);
@@ -3415,6 +3468,15 @@ function createController(root) {
     // init
     renderHead(); renderBanner(); renderLog(); renderHist();
     if (u.source === 'modbus') { u.source = 'form'; setSource('modbus'); }
+    initing = false;
+    // back on the page with a log running: resume (gap noted) when the source and the columns are unchanged
+    if (logger.on && logger.left) {
+        var back = Date.now();
+        if (logger.src !== u.source || colsSig(logCols()) !== logger.sig) { logger.on = false; logger.note = 'Logging stopped — the data source or tag list changed while the page was closed; ' + logger.rows.length + ' row(s) kept.'; }
+        else logger.note = 'Gap: page left ' + hms(logger.left) + ' – back ' + hms(back) + ' (no rows while away).';
+        logger.left = null;
+        renderLog();
+    }
     applyView();
     updateUi(true); draw2d(displayState()); drawTrends();
     formSample(Date.now()); tSample = Date.now();

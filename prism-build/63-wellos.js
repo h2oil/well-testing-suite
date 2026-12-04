@@ -33,6 +33,14 @@ var PRESSURE_KEYS = ['bhp', 'whp', 'sep_p', 'choke_dn_p', 'surge_p', 'flare_p'];
 // v4.1: 'gor' is the separator GOR ('GOR (sep)'); the tank gas on the LP flare line (FT-201) and the total GOR are appended
 var KPI_KEYS = ['whp', 'bhp', 'sep_p', 'gas_rate', 'oil_rate', 'water_rate', 'gor', 'wcut', 'flare_rate', 'tank_gas', 'gor_total'];
 var ctl = null;
+// CSV logger (4.7): module-level, so the rows survive leaving the page (the controller is disposed on every page
+// change). Rows are taken only while the page is open; the gap is noted on return. A reload still loses the rows,
+// so the browser asks before leaving the app while rows wait to be downloaded.
+var LOG = { on: false, rows: [], cols: null, max: 200000, note: '', src: null, sig: null, left: null, saved: 0 };
+function colsSig(cols) { return (cols || []).map(function (c) { return c.id + '|' + (c.unit || ''); }).join(','); }
+if (typeof G.addEventListener === 'function') G.addEventListener('beforeunload', function (e) {
+    if (LOG.rows.length > LOG.saved) { try { e.preventDefault(); e.returnValue = ''; } catch (x) {} return ''; }
+});
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
@@ -127,7 +135,7 @@ function injectCss() {
         '.wos-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;border:1px solid var(--border);font-size:11px;font-weight:600;background:var(--bg1);color:var(--text2);cursor:default}',
         '.wos-pill.alarm{border-color:var(--red);color:var(--red);cursor:pointer}.wos-pill.warn{border-color:var(--orange,#d29922);color:var(--orange,#d29922);cursor:pointer}',
         '.wos-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);display:inline-block}',
-        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.stale{background:var(--orange,#d29922)}',
+        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.partial,.wos-dot.stale{background:var(--orange,#d29922)}',
         '.wos-btn{padding:5px 10px;font-size:11px}',
         '.wos-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}',
         '.wos .kpi{background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;padding:8px 10px;border-left:3px solid var(--green)}',
@@ -202,7 +210,7 @@ function createController(root) {
     var model = M.makeFormModel({ seed: 5 }), formHist = {}, formAlarms = M.createAlarmManager(), formPrev = {};
     var station = null, boundStation = null, modbusState = null, baseSnap = null;
     var h3 = null, h3tok = 0, h3failed = false, raf = 0, last = 0, tUi = 0, tSlow = 0, tSample = 0, dirty = true;
-    var logger = { on: false, rows: [], cols: null, max: 200000 }, alSig = '', evSig = '';
+    var logger = LOG, alSig = '', evSig = '', initing = true;
     M.VARS.forEach(function (V) { formHist[V.key] = M.makeHistory(); });
     function q(sel) { return root.querySelector(sel); }
 
@@ -270,7 +278,7 @@ function createController(root) {
             boundStation = null; station = null; modbusState = null;
             M.release(OWNER);
         }
-        if (logger.on) { logger.on = false; logger.note = 'Logging stopped — data source changed.'; }
+        if (logger.on && !initing) { logger.on = false; logger.note = 'Logging stopped — data source changed.'; }
         alSig = ''; evSig = ''; dirty = true;
         renderHead(); renderBanner(); renderLog(); updateUi(true);
         G.WTS_state = G.WTS_state || {}; G.WTS_state.wellos = { source: u.source };
@@ -637,15 +645,15 @@ function createController(root) {
             case 'ackall': { var A2 = alarmsMgr(); if (A2) A2.ackAll(); renderAlarms(true); break; }
             case 'toalarms': { var c = q('#wos_alcard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
             case 'win': u.win = +b.getAttribute('data-win') || 1800; writeUi(u); root.querySelectorAll('[data-act="win"]').forEach(function (x) { var on = +x.getAttribute('data-win') === u.win; x.style.borderColor = on ? 'var(--accent)' : ''; x.style.color = on ? 'var(--accent)' : ''; }); drawTrends(); break;
-            case 'logstart': logger.on = true; logger.cols = logCols(); logger.rows = []; logger.note = ''; logRow(); renderLog(); break;
+            case 'logstart': logger.on = true; logger.cols = logCols(); logger.rows = []; logger.note = ''; logger.src = u.source; logger.sig = colsSig(logger.cols); logger.left = null; logger.saved = 0; logRow(); renderLog(); break;
             case 'logstop': logger.on = false; renderLog(); break;
             case 'logclear': {
                 var had = logger.rows.length;
-                logger.rows = []; logger.note = had ? 'Cleared ' + had + ' row(s).' : 'Log already empty — nothing to clear.';
+                logger.rows = []; logger.saved = 0; logger.note = had ? 'Cleared ' + had + ' row(s).' : 'Log already empty — nothing to clear.';
                 if (!logger.on) logger.cols = null; renderLog(); break;
             }
             case 'logcsv': if (!logger.rows.length) { logger.note = 'No rows logged yet — start logging first.'; renderLog(); break; }
-                if (M.download) M.download('wellos-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', csvText(), 'text/csv'); break;
+                if (M.download) { M.download('wellos-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', csvText(), 'text/csv'); logger.saved = logger.rows.length; } break;
             case 'prism': sendToPrism(); break;
         }
     }
@@ -671,6 +679,7 @@ function createController(root) {
     document.addEventListener('wts:modbus-config-changed', onCfg);
     C.dispose = function () {
         if (disposed) return; disposed = true;
+        if (logger.on) { logger.left = Date.now(); logger.note = 'Paused — page left at ' + hms(logger.left) + '; ' + logger.rows.length + ' row(s) kept.'; }
         cancelFrame();
         root.removeEventListener('click', onClick); root.removeEventListener('change', onChange);
         document.removeEventListener('h2oil:pagechange', onPage);
@@ -692,6 +701,15 @@ function createController(root) {
     // init
     renderHead(); renderBanner(); renderLog(); renderHist();
     if (u.source === 'modbus') { u.source = 'form'; setSource('modbus'); }
+    initing = false;
+    // back on the page with a log running: resume (gap noted) when the source and the columns are unchanged
+    if (logger.on && logger.left) {
+        var back = Date.now();
+        if (logger.src !== u.source || colsSig(logCols()) !== logger.sig) { logger.on = false; logger.note = 'Logging stopped — the data source or tag list changed while the page was closed; ' + logger.rows.length + ' row(s) kept.'; }
+        else logger.note = 'Gap: page left ' + hms(logger.left) + ' – back ' + hms(back) + ' (no rows while away).';
+        logger.left = null;
+        renderLog();
+    }
     applyView();
     updateUi(true); draw2d(displayState()); drawTrends();
     formSample(Date.now()); tSample = Date.now();
