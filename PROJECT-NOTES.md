@@ -5,6 +5,30 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.7 (draft)
+
+- **Accounts lane (f47/accounts; web only, server/ and 69 inside ACCT markers; no database migration).** accounts-1: an address
+  that had more than 20 code sends or 30 failed codes in 24 h (all client ranges together) gets a range lock — each new sign-in
+  code carries the asking client range inside its HMAC and a verify computes only the caller's range binding, so a code works
+  only from the range it was sent to; below the thresholds codes still work across ranges (phones, dual-stack); the account
+  address gets one `notice_codes_guarded` a day. Audit reproduction on 4.6.2: 60 live codes after 30 ranges, a code sent to
+  another range accepted (200) → refused (400) under the lock, the owner on their own range 200; expected hits for N ranges go
+  from ≈ 9N·2N/1e8 a day to ≤ 6e-6 + N·2e-7 (N = 2,360: ≈ 1 → ≈ 5e-4). Residual: the e-mail flood to the victim remains (soft
+  alert only), and under the lock a code asked on one network does not work on another. accounts-2: admin reads of opened
+  account data (full addresses, profiles, project summaries, the top companies / clients / fields) need an e-mail code step-up
+  in the last 10 minutes; without it the summary and users list come back masked (`masked:true`), search and user details
+  answer 403 reauth to an admin (still 404 to anyone else); audit rows carry `detail.unlocked`; the admin page (69 1.1.0)
+  offers "Show details" and steps up once on a click. accounts-3: the static page's `_headers` now enforce
+  `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` on every path (frame policy only — the
+  allow-list CSP stays Report-Only); 'self' rather than 'none' because the help reader frames help/user-guide.html; the
+  live-bundle check refuses a `_headers` without them; Chromium: a cross-origin frame no longer loads, a same-origin frame
+  does. accounts-4: ws pinned to 8.23.0 through npm overrides (advisory range < 8.23.0, pulled in by the database driver
+  package); `npm audit --omit=dev` 0 (was 1 high); the server release verify job runs `npm audit --omit=dev --audit-level=high`.
+  Gates: server tests 284/284 (+6), acct-* 164/164 on the built HTML, smoke 347/347, publish-site --check, live bundle
+  build + --check, platform-migrations --check (8 files, unchanged), secret scan 0.
+
+---
+
 ## 2026-12-03 — v4.6.2 release: Calculation and safety fixes
 
 Six review lanes merged on 4.6.1 (cad6eea) in the order units, metering, imports, safety, simsteady, wd (branch f462/int; 4.6.1 was not yet live, so 4.6.2 ships both). Generated files (injected rounds, combined-*.js, ios-app/www, the help manifest module and help/user-guide.html) were rebuilt with the tooling, not merged; the help manifest rows were taken per file from the lane that re-took the shot (no shot was re-taken by two lanes). Integration fixes: the lanes' re-taken shots summed to 8,273,908 B, over the 8.27 MB cap (not raised), so the Dual Choke result shot (choke/res-d) is cropped to its two result boxes (`#c_res > .cols-2`, 27,164 → 18,712 B); release-notes shots re-taken; images 8,264,720 B; help text 392,327 raw / 136,469 gzip (metering help header comment shortened by 6 B to keep that file under its cap); the build-up psia-migration write is marked `ls-raw: fallback` (acct-lswrite-scan LS1 table +1) and the buildup guide review hash restamped (comment-only change). Every lane hunk was checked present after the merges (one comma in __UNIT_RECALC where units and simsteady both appended). Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration 2461/2461 (213 files, run file by file); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7, X1–X19 pass, X11 skip; budget misses as before); wellperf-validate --gate --check --time ok (D17 PASS, 62/62; 6 rows "ms over cap" (9 at 4.6.1), every E budget ok); dfit-validate --quick ok (quick-set targets missed on small counts as before); wts-calc-golden --check --time ok (v3.3.1 and 4.6.2 goldens strict; 2.92 / 2.80); wts-sim-perf ok on an idle machine (pooled 1.035, minima 1.024, both 1.508); wts3d-test 147/149 (the two LF checks); help-shots --check, build-user-guide --check, publish-site --check, ux-layout-check --web (135) ok; GUI sweep --quick of wts, hydrate, liquidline, esdhi, esdlo, aga3, turbmeter, buildup, wellos, welldyn: 0 errors / warnings / cosmetic (6 info: time budget), --mobile on hydrate: 0 findings.
