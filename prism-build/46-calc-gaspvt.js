@@ -679,15 +679,15 @@
             '</div>';
         // 3 — gas properties (DAK Z)
         var met = _metric();
-        // 4.7 review: Sm³ follow the metric gas basis (WTS_units.gasBasis.k(), the factor of the standard-gas categories:
-        // a standard volume in the numerator × k, in the denominator ÷ k; 1 for the scf basis)
+        // 4.7 review: Sm³ follow the metric gas basis (WTS_units.gasBasis.k() ≈ 1.0019 at 15 °C, 1 for the scf basis; as the
+        // standard-gas categories: a standard volume in the numerator ÷ k — fewer Sm³ — in the denominator × k)
         var gk = 1;
         try { var GB = G.WTS_units && G.WTS_units.gasBasis; if (met && GB && typeof GB.k === 'function') { var k0 = +GB.k(); if (k0 > 0 && isFinite(k0)) gk = k0; } } catch (e) { gk = 1; }
-        var bgM = function (b) { return b / gk; };
+        var bgM = function (b) { return b * gk; };
         h += '<div class="rbox"><div class="rbox-title">Gas Properties</div>' +
             _row('Bg', met ? _sig(bgM(r.Bg_ft3scf), 4) + ' rm³/Sm³' : _sig(r.Bg_ft3scf, 4) + ' ft³/scf') +
             _row('Bg (reservoir barrels)', met ? _sig(bgM(r.Bg_ft3scf) * 1000, 4) + ' rm³/10³ Sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
-            _row('Expansion factor E', met ? _sig(r.E * gk, 4) + ' Sm³/rm³' : _sig(r.E, 4) + ' scf/ft³') +
+            _row('Expansion factor E', met ? _sig(r.E / gk, 4) + ' Sm³/rm³' : _sig(r.E, 4) + ' scf/ft³') +
             _row('Gas density', _us(r.rho, 'density', 4, 'lb/ft³')) +
             _row('Viscosity (Lee–Gonzalez–Eakin)', _us(r.mu, 'viscosity', 4, 'cp')) +
             ((r.co2 + r.h2s + r.n2) > 0 ? _row('Standing N2/CO2/H2S viscosity correction (included)', (r.muDelta >= 0 ? '+' : '') + _us(r.muDelta, 'viscosity', 3, 'cp')) : '') +

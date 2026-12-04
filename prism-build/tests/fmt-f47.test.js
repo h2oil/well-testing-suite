@@ -264,4 +264,33 @@ module.exports = [
       } finally { A.decimalComma(false); W.WTS_units.setSystem('imperial'); }
     },
   },
+  {
+    name: 'F47-8 (4.7 review): switching 1,5 on and off keeps the shown results on every host calculator page (Pump Sizing, Analog Signal, Generator, Cable, Voltage Drop, Flame Arrester, API correction, Electrical, Chemical; Separator Handling K table formatted)',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      const pages = [['pumpsz', 'calcPumpSz', 'ps_res'], ['analogsig', 'calcAnalogSig', 'as_res'], ['gensz', 'calcGenSz', 'gs_res'],
+        ['cablesz', 'calcCableSz', 'cs_res'], ['vdrop', 'calcVDrop', 'vd_res'], ['flamearr', 'calcFlameArr', 'fa_res'],
+        ['fluid', 'calcAPIcorr', 'fp_res'], ['elec', 'calcElec', 'el_res'], ['chem', 'calcChem', 'ch_res'], ['sephand', 'calcSepHandling', 'sh_res']];
+      const n = (id) => app.findAll('#' + id + ' .rrow').length;
+      W.WTS_units.setSystem('metric');
+      try {
+        for (const [pg, fn, id] of pages) {
+          app.hook.nav(pg); app.flush(100);
+          if (typeof W[fn] !== 'function') { assert.ok(false, fn + ' missing'); continue; }
+          W[fn](); app.flush(20);
+          const n0 = n(id);
+          assert.ok(n0 > 0, pg + ': results shown (' + n0 + ')');
+          W.WTS_a11y.decimalComma(true); app.flush(50);
+          assert.strictEqual(n(id), n0, pg + ': rows kept with 1,5 on');
+          if (pg === 'sephand') {
+            const kt = String(app.el('sh_ktbl').textContent);
+            assert.ok(/0,055/.test(kt) && !/0\.055/.test(kt), 'K table in the app format: ' + kt);
+          }
+          W.WTS_a11y.decimalComma(false); app.flush(50);
+          assert.strictEqual(n(id), n0, pg + ': rows kept with 1,5 off again');
+        }
+      } finally { W.WTS_a11y.decimalComma(false); W.WTS_units.setSystem('imperial'); }
+    },
+  },
 ];

@@ -98,6 +98,50 @@ module.exports = [
     },
   },
   {
+    name: '4.7 review: the evidence test is not O(n²) — PRiSM_featureEvidence on an 8,000-point build-up takes < 300 ms per candidate',
+    wp: WP, timeoutMs: 240000,
+    async run(app, assert) {
+      const r = await analyse(app, 1, 1, 350);
+      const w = app.win, R = Array.from(r.am.ranked);
+      const lb = R.find((x) => x.modelKey === 'linearBoundary'), hm = R.find((x) => x.modelKey === 'homogeneous');
+      assert.ok(lb && hm, 'rows');
+      // the same well with 8,000 build-up points (before the fix: ≈ 12 s per candidate in this harness)
+      const A = 70.6 * 600 * 1.2 * 0.8 / (25 * 50), c = 948.1 * 0.15 * 0.8 * 1.5e-5 / 25;
+      const pd = (t) => t <= 0 ? 0 : A * (E1(c * 0.09 / t) + 8) + A * E1(c * 4 * 350 * 350 / t);
+      const t = [], p = [], q = [];
+      for (let i = 0; i < 40; i++) { const v = i === 39 ? 48 : Math.pow(10, -2 + (Math.log10(48) + 2) * i / 39); t.push(v); }
+      for (let i = 0; i < 8000; i++) t.push(48 + Math.pow(10, -3 + (Math.log10(96) + 3) * i / 7999));
+      t.forEach((v) => { q.push(v <= 48 ? 600 : 0); p.push(5000 - pd(v) + (v > 48 ? pd(v - 48) : 0)); });
+      w.PRiSM_commitDataset(app.toWin({ t, p, q }), app.toWin({ source: 'paste', name: 'big' }));
+      const ad = w.PRiSM_getAnalysisData(), wl = w.PRiSM_getWell();
+      assert.ok(ad && ad.t && ad.t.length >= 7000, 'analysis points ' + (ad && ad.t && ad.t.length));
+      const t0 = Date.now();
+      const e = w.PRiSM_featureEvidence(lb, { adata: ad, well: wl, parent: hm });
+      const ms = Date.now() - t0;
+      assert.ok(e && typeof e.seen === 'boolean', 'evidence computed');
+      assert.ok(e.seen === true, 'the 350 ft fault is seen on the dense clean record: ' + JSON.stringify(e));
+      assert.ok(ms < 300, 'featureEvidence ' + ms + ' ms');
+    },
+  },
+  {
+    name: '4.7 review: clean (noise-free) faults at 550 and 700 ft are adopted — the departure span is measured to the threshold crossings, not sample to sample',
+    wp: WP, timeoutMs: 240000,
+    async run(app, assert) {
+      // Before the review fix both were rejected ("span 0.44 < 0.5") with ΔAIC ≈ 1,200 and the fault recovered exactly.
+      for (const F of [550, 700]) {
+        const r = await analyse(app, 0, 1, F);
+        assert.ok(r.res.ok, r.res.error);
+        assert.equal(r.fit.modelKey, 'linearBoundary', 'fault ' + F + ' ft adopted');
+        const dF = r.fit.phys.distances_ft && r.fit.phys.distances_ft.dF;
+        assert.within(dF, 0.97 * F, 1.03 * F, 'fault distance (ft)');
+        const lb = Array.from(r.am.ranked).find((x) => x.modelKey === 'linearBoundary');
+        // the span runs between the interpolated threshold crossings (7 sample intervals + up to half an interval at each end)
+        assert.ok(lb.evidence && lb.evidence.seen === true && lb.evidence.span >= 0.5, 'seen, span ' + (lb.evidence && lb.evidence.span));
+        assert.strictEqual(lb.evidence.noiseLimited, false, 'clean data: the 5 % floor sets the threshold, not the noise');
+      }
+    },
+  },
+  {
     name: 'prism-13: a storage coefficient the data cannot determine is held fixed, marked on the rail, and not shown as ±%',
     wp: WP, timeoutMs: 180000,
     async run(app, assert) {

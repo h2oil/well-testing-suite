@@ -1501,6 +1501,26 @@ function _medianOf(a) {
     var m = s.length >> 1;
     return (s.length % 2) ? s[m] : 0.5 * (s[m - 1] + s[m]);
 }
+var EVIDENCE_MAX_PTS = 500;
+// indices of ≤ max points, log-spaced in time (nearest sample to each grid time, each once); null when no thinning is
+// needed or the times are not ascending
+function _logThin(T, max) {
+    var n = T.length, i;
+    if (n <= max) return null;
+    var first = -1;
+    for (i = 0; i < n; i++) { if (i > 0 && !(T[i] >= T[i - 1])) return null; if (first < 0 && _pos(T[i])) first = i; }
+    if (first < 0) return null;
+    var l0 = Math.log(T[first]), l1 = Math.log(T[n - 1]);
+    if (!(l1 > l0)) return null;
+    var out = [], j = first, last = -1;
+    for (var g = 0; g < max; g++) {
+        var lt = l0 + (l1 - l0) * g / (max - 1);
+        while (j + 1 < n && Math.log(T[j + 1]) <= lt) j++;
+        var k = (j + 1 < n && Math.abs(Math.log(T[j + 1]) - lt) < Math.abs(Math.log(T[j]) - lt)) ? j + 1 : j;
+        if (k !== last) { out.push(k); last = k; }
+    }
+    return out;
+}
 function PRiSM_featureEvidence(r, ctx) {
     var key = r && (r.modelKey || r.model), fam = _nestFamily(key);
     if (!fam || !ctx || !ctx.adata || !ctx.adata.ok || r.kind === 'rate' || r.mode === 'scale') return null;
@@ -1510,6 +1530,13 @@ function PRiSM_featureEvidence(r, ctx) {
     if (!T || !DD || T.length < 10) return null;
     var X = (_toArr(ad.x) && ad.x.length === T.length) ? _toArr(ad.x) : T;
     var Lb = _num(ad.L) ? ad.L : 0.1;
+    // a gauge-sized record is thinned to EVIDENCE_MAX_PTS log-spaced points (the two model evaluations and the noise
+    // windows scale with n; 4.7 review: 12 s per candidate at 8,000 points); records up to that size are used as they are
+    var sel = _logThin(T, EVIDENCE_MAX_PTS);
+    if (sel) {
+        var pick = function (a) { return sel.map(function (k) { return a[k]; }); };
+        T = pick(T); DD = pick(DD); X = pick(X);
+    }
     var dC, dH;
     try {
         var pmC = G.PRiSM_physicalModel(key, well, ad, { isolated: true });

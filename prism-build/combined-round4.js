@@ -2047,7 +2047,12 @@
             // keep their own wording in both systems.
             if (_near(o.Tb_F, b.Tb_F, 1e-6) && _near(o.Pb_psia, b.Pb_psia, 1e-6) && !(_state.system === 'metric' && /psia/.test(o.label))) return o.label.replace(' (normal)', '');
         }
-        var r = function (v, d) { return String(Number(v.toFixed(d))); };
+        // the app number format (decimal-comma option; 4.7 review), trailing zeros dropped as before
+        var r = function (v, d) {
+            var W = (typeof window !== 'undefined') ? window : null;
+            if (W && typeof W.WTS_fmtNum === 'function') { try { return W.WTS_fmtNum(Number(v.toFixed(d)), 0, d); } catch (e) { /* plain text below */ } }
+            return String(Number(v.toFixed(d)));
+        };
         if (_state.system === 'metric') return r((b.Tb_F - 32) * 5 / 9, 2) + ' °C / ' + r(b.Pb_psia / PSIA_PER_KPA, 3) + ' kPa(a)';
         return r(b.Tb_F, 2) + ' °F / ' + r(b.Pb_psia, 3) + ' psia';
     }

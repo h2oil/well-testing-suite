@@ -1537,7 +1537,7 @@
                      ') — the value you typed is kept and not used; it is not replaced by a computed value</span>';
         }
         if (nDef) {
-            extra = ' <span style="color:' + PVT_THEME.warn + ';">· ' + nDef + ' default' + (nDef > 1 ? 's' : '') +
+            extra += ' <span style="color:' + PVT_THEME.warn + ';">· ' + nDef + ' default' + (nDef > 1 ? 's' : '') +
                     ' to review (' + _esc(w.defaulted.join(', ')) + ')</span>' +
                     ' <button type="button" id="prism_well_accept_all" style="' + S_BTN_SM + '">Accept all</button>';
         }

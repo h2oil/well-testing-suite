@@ -324,10 +324,11 @@ module.exports = [
         open(app); calc(app);
         const k = U.gasBasis.k();
         assert.ok(Math.abs(k - 1) > 1e-4 && Math.abs(k - 1) < 0.01, 'basis factor ' + k);
-        assert.rel(rv(app, 'gp_res', 'Bg'), bg0 / k, 2e-4, 'Bg per Sm³ at 15 °C');
-        assert.rel(rv(app, 'gp_res', 'Expansion factor E'), e0 * k, 2e-4, 'E in Sm³ at 15 °C');
-        // the same direction as a standard gas rate (gasRateSmall: × k)
-        assert.rel(U.format(1000, 'gasRateSmall').value / (U.gasBasis.set('scf'), U.format(1000, 'gasRateSmall').value), k, 1e-9, 'same factor as the gas-rate category');
+        assert.rel(rv(app, 'gp_res', 'Bg'), bg0 * k, 2e-4, 'Bg per Sm³ at 15 °C (a Sm³ at 15 °C holds more gas)');
+        assert.rel(rv(app, 'gp_res', 'Expansion factor E'), e0 / k, 2e-4, 'E in Sm³ at 15 °C');
+        assert.ok(rv(app, 'gp_res', 'Expansion factor E') < e0, 'E drops');
+        // the same direction as a standard gas rate (gasRateSmall: ÷ k)
+        assert.rel(U.format(1000, 'gasRateSmall').value / (U.gasBasis.set('scf'), U.format(1000, 'gasRateSmall').value), 1 / k, 1e-9, 'same factor as the gas-rate category');
       } finally { try { U.gasBasis.set('scf'); } catch (e) {} U.setSystem('imperial'); }
     },
   },

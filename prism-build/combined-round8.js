@@ -2227,11 +2227,23 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         var lx = [], ld = [], i, j;
         for (i = 0; i < x.length; i++) if (x[i] > 0 && d[i] > 0 && isNum(d[i])) { lx.push(Math.log(x[i]) / Math.LN10); ld.push(Math.log(d[i])); }
         if (ld.length < 10) return NaN;
-        var r = [];
-        for (i = 0; i < ld.length; i++) {
-            var w = [];
-            for (j = 0; j < ld.length; j++) if (Math.abs(lx[j] - lx[i]) <= 0.25) w.push(ld[j]);
-            if (w.length >= 5) r.push(ld[i] - median(w));
+        var r = [], sorted = true;
+        for (i = 1; i < lx.length; i++) if (lx[i] < lx[i - 1]) { sorted = false; break; }
+        if (sorted) {
+            // sliding window over the time-sorted points with a sorted copy of the window: the same
+            // medians as the full scan, O(n·w) instead of O(n²·log w) (4.7 review, large gauge files)
+            var W = [], lo = 0, hi = 0;
+            for (i = 0; i < ld.length; i++) {
+                while (hi < ld.length && lx[hi] - lx[i] <= 0.25) { _sortedInsert(W, ld[hi]); hi++; }
+                while (lo < i && lx[i] - lx[lo] > 0.25) { _sortedRemove(W, ld[lo]); lo++; }
+                if (W.length >= 5) r.push(ld[i] - _sortedMedian(W));
+            }
+        } else {
+            for (i = 0; i < ld.length; i++) {
+                var w = [];
+                for (j = 0; j < ld.length; j++) if (Math.abs(lx[j] - lx[i]) <= 0.25) w.push(ld[j]);
+                if (w.length >= 5) r.push(ld[i] - median(w));
+            }
         }
         if (r.length < 5) return NaN;
         var m = median(r);
@@ -9059,6 +9071,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                     info.model.nextDAIC = (isNum(_lastCandidates[1].dAIC) && isNum(_lastCandidates[0].dAIC)) ? _lastCandidates[1].dAIC - _lastCandidates[0].dAIC : null;
                     info.model.nextCollapsed = true;
                     info.model.nextPossible = !!_lastCandidates[1].possible;
+                    info.model.nextShort = !!_lastCandidates[1].short;
                 }
             }
         }
@@ -9261,7 +9274,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             var mrows = [kvRow('Model', esc(m.name))];
             if (isNum(m.r2)) mrows.push(kvRow('R²', m.r2 >= 0.9999 ? m.r2.toFixed(5) : m.r2.toFixed(4)));
             if (m.nextCollapsed && m.nextName) mrows.push(kvRow(m.nextPossible ? 'Possible' : 'Not adopted', esc(m.nextName),
-                'not seen above the data noise' + (isNum(m.nextDAIC) && m.nextDAIC < 0 ? ' (AIC lower by ' + fmt(-m.nextDAIC, 3) + ')' : '')));
+                (m.nextShort ? 'departure too short in the data to confirm' : 'not seen above the data noise') + (isNum(m.nextDAIC) && m.nextDAIC < 0 ? ' (AIC lower by ' + fmt(-m.nextDAIC, 3) + ')' : '')));
             else if (isNum(m.nextDAIC) && m.nextName) mrows.push(kvRow('ΔAIC', fmt(m.nextDAIC, 3), 'vs ' + esc(m.nextName)));
             else if (isNum(m.dAIC) && m.dAIC !== 0) mrows.push(kvRow('ΔAIC', fmt(m.dAIC, 3)));
             h.push('<div class="prism-rail-sec" id="prism_rail_model"><div class="prism-rail-h"><span>Model</span>' + badge + '</div>' +
@@ -9911,7 +9924,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 });
                 res.candidates = rows.slice(0, 3).map(function (row) {
                     return { modelKey: row.modelKey || row.model, dAIC: isNum(aicOf(row)) ? aicOf(row) - a0 : null, r2: row.r2 != null ? row.r2 : row.R2, row: row,
-                             collapsed: !!row.collapsedTo, possible: !!row.possible };
+                             collapsed: !!row.collapsedTo, possible: !!row.possible, short: !!(row.evidence && row.evidence.seen === false && row.evidence.noiseLimited === false) };
                 });
                 ui.step('race', rows.length ? 'ok' : 'warn', rows.length ? 'best: ' + modelName(res.candidates[0].modelKey).toLowerCase() : 'no candidate converged');
             }, function (e) {
@@ -9990,7 +10003,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 // the ranked leader has ΔAIC 0 even when a collapsed row with a lower AIC ranks after it (4.7): the report reads
                 // fit.dAIC as the margin to the next model
                 fit.dAIC = out.cand && isNum(out.cand.dAIC) && res.candidates.indexOf(out.cand) > 0 ? out.cand.dAIC : 0;
-                _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC, collapsed: !!c.collapsed, possible: !!c.possible }; });
+                _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC, collapsed: !!c.collapsed, possible: !!c.possible, short: !!c.short }; });
                 _lastCandidatesHash = null;
                 if (typeof G.PRiSM_datasetHash === 'function') { try { _lastCandidatesHash = G.PRiSM_datasetHash(); } catch (e) {} }
             } else { _lastCandidates = []; _lastCandidatesHash = null; }
@@ -24703,6 +24716,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         for (var i = 0; i < 100; i++) { var m = 0.5 * (lo + hi); if (G05(Math.exp(m)) < Gc) lo = m; else hi = m; }
         return Math.exp(0.5 * (lo + hi));
     }
+    function _CLbaseOf(C) {                                         // CL of the chain at the base inputs and the run's closure (once per context)
+        if (C._CLbase !== undefined) return C._CLbase;
+        C._CLbase = null;                                           // guard: the base evaluation itself takes no k
+        var b = fin(C.pcRef) ? _chain(C.pcRef, C, {}) : null;
+        C._CLbase = b && pos(b.CL) ? b.CL : null;
+        return C._CLbase;
+    }
     function _chain(pc, C, x) {
         x = x || {};
         var isip = fin(x.isip) ? x.isip : C.isip, Ep = fin(x.Ep) ? x.Ep : C.Ep, hf = fin(x.hf) ? x.hf : C.hf, hp = fin(x.hp) ? x.hp : C.hp;
@@ -24739,7 +24759,14 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (xf != null) out.xf = xf;
             out.CL = 2 * mG * Csys / (Math.PI * rp * Af * sqtp);
             var dpCL = 0.5 * (isip + pc) - pi;
-            if (C.kMode === 'lin' && pos(C.mL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * C.mL), 2);
+            // Nolte linear k: anchored on the reported point, k = k_pt·(CL / CL_base)²·(μ/μ0)·(φ0·c_t0)/(φ·c_t), CL_base = this chain at
+            // the base inputs and the run's closure (the run's own k can use other fluid properties than the chain — gas, measured
+            // 30× apart on q-gas-linear; 4.7 review). The band is not centred on the point when the geometry priors are skewed
+            // (h_f triangular towards the barrier): fixing E′ / h_f / h_p gives P50 within 1 % of the point
+            if (C.kMode === 'lin' && pos(C.kPt) && pos(mu) && pos(phi) && pos(ct)) {
+                var CLb = _CLbaseOf(C);
+                if (pos(CLb) && pos(out.CL)) out.k = C.kPt * Math.pow(out.CL / CLb, 2) * (pos(C.mu0) ? mu / C.mu0 : 1) * (pos(C.phi) && pos(C.ct) ? (C.phi * C.ct) / (phi * ct) : 1);
+            }
             else if (!C.kMode && pos(dpCL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * dpCL), 2);
         }
         // radial (k = (kh/μ)·μ/h) and model-match k: the point estimate with the drawn viscosity
