@@ -57,6 +57,35 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   (the results-on-open screenshots would have broken the 8.27 MB image cap). calc-g4 / calc-p7-base / cheminj-page expectations
   updated to the new rule (hand formulas in the tests); help hydrate / esdhi example numbers, 10 help shots re-taken (8,253,450 bytes),
   help text within the caps (safety file 35,391 of 35,400 bytes).
+- **simsteady lane (Well Test Simulator steady calculation; branch f462/simsteady).** calcWTS has corrected steady laws behind
+  `window.WTS_wtsLaws` (`'v331'` = the v3.3.1 laws; only the identity pins and the v3.3.1 golden set it): choke constant 1243.5 with the
+  general bracket (was 879.77, √2 = 29 % low; 15.14 MMscf/d at the defaults on 32/64 against 15.13 by an SI isentropic nozzle by hand;
+  CK-101 and CK-102); J-T = the raw DAK isenthalpic expansion (WTS_gaspvt_isenthalpic, a 13-node table per calc) × the gas share of the
+  mixture heat capacity, 150 °F cap kept as a bound (dry gas 150 → 96.1 °F, defaults 111.3 → 53.7 °F, fired duty 2.10 → 0.61 MMBtu/hr;
+  `WTS_JT_FACTOR` = 1 — the Chemical Injection review puts DAK 0–9 % below NIST methane and Peng-Robinson about 17 % above, a PR run here
+  gives 113 °F for dry gas; the omitted liquid J-T heating is about 7 °F at the defaults, none for dry gas, so dry-gas cooling is a best
+  estimate, not a bound; a lead decision may set 1.10 as on Chemical Injection and regenerate the 4.6.2 golden); hydrate temperature by
+  Towler & Mokhatab (WTS_hydrate_temp; 75.1 → 78.6 °F at 3,000 psig) in calcWTS and engine 31 (`hydrateTM`); segment 5 renamed
+  Sep→PCV-101 and a screening flare-line box d/s PCV-101 (isothermal line with the kinetic-energy term from atmospheric at the tip, Mach;
+  WARNING from 0.5, EXCEED from 0.7; 14.6 psig / Mach 0.47 at the defaults, = a hand calculation); 0 °F / 0 psig kept, negative rates and
+  pressures set to 0 with a warning and input-err; #wts_res re-renders on a unit switch (__UNIT_RECALC, checked in Chromium); ten Dynamic
+  Simulation inputs in the units MANIFEST (Surge Tank Pressure, the desander class, the liquid sand rate and the sand size stay field
+  units); 2D pipe labels and the gas-lift test-rack header follow the unit system. Engine 31: `WTS_LAWS_DEF` '462' (cfg.laws 'v341' =
+  the old hydrate fit and 0.07 °F/psi; a new pin "laws" in tests/_wts-lineup-pin.js, set by every legacy / v341 identity pin); the dynamic
+  J-T uses the host coefficient flow.choke.jtG (SAMPLE_FLOW, a v3.3.1 host flow without jtG, keeps 0.07). New golden
+  tests/_wts-calc-v462.js (`wts-calc-golden.js --write-v462`, checked by --check); five host test files run the v3.3.1 laws for their
+  v3.3.x anchors; tests/wts-steady-laws.test.js SL1–SL7b (fail on cad6eea, pass here). Help: course ex1 / ex2 (now at 14 MMscf/d so one bean
+  step limits) / ex8 / ex11 (CK-102 limits from 26/64, PAH-102 from 38/64) and FS-2 / FS-4 re-measured, help-course CHECKS updated, text
+  within the caps (simcourse 41,719 / 41,720 B); 11 shots whose numbers changed re-taken (Chromium 158; the manifest header still names
+  153 for the other 216), images 8,247,726 B; the wts guide example re-measured. Tests that compare against frozen v3.3 / v3.3.1 frames or
+  SAMPLE_FLOW anchors pin the host to the v3.3.1 laws (pinHost in two view tests, the wts3d-test host sandbox); four tests follow the
+  deliberate changes (sepByP / lpLen tagged, CK-102 limits from 26/64). Gates: wts3d-test 147/149 (the two LF checks); wts-sim-perf
+  min-ratio 1.030 passes, the pooled per-pair median 1.068 is over 1.05 — the untouched base gives 1.030 / 1.062 on the same loaded
+  machine, so a quiet re-run is needed; an isolating A/B of 31 with WTS_LAWS_DEF '462' against 'v341' gives median pair ratios
+  0.96 / 1.00 / 1.01. The new flare-line and J-T-bound warnings follow the unit system (the older hydrate warnings still do not). The
+  help sim checks without a form set run on SAMPLE_FLOW; re-run on the page flow, only FS-1 sim[12] moves (V-101 out: 35.4 psig against
+  14.3), and it moves the same on the v3.3.1 laws (34.8): a SAMPLE_FLOW / page-flow difference, not this lane. Not fixed here: welltest-11 / -12 (Beggs & Brill segments, multiphase choke law) and the
+  CSV Unit column of welltest-8.
 
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 

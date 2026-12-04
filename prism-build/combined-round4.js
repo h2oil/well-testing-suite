@@ -499,7 +499,13 @@
                 wts_Cfac:    'dimensionless',  // C-factor (API RP 14E)
                 wts_eps:     'lengthSmall',    // pipe roughness in inches
                 wts_len1: 'length', wts_len2: 'length', wts_len3: 'length',
-                wts_len4: 'length', wts_len5: 'length', wts_len6: 'length'
+                wts_len4: 'length', wts_len5: 'length', wts_len6: 'length',
+                // 4.6.2 (units-05): the Dynamic Simulation inputs follow the unit system like their neighbours (calcWTS reads
+                // them in field units and clamps there). Left in field units on purpose: Surge Tank Pressure (psig, 0-30; D28),
+                // the desander rating class (a select), the liquid sand rate (lb/1000 bbl) and the sand size (µm)
+                wts_sepID: 'lengthSmall', wts_sepL: 'length', wts_surgeCap: 'volume', wts_gtCap: 'volume',
+                wts_surge2Cap: 'volume', wts_dsAcc: 'volumeSmall', wts_sandGas: 'sandLoading', wts_SITHP: 'pressureG',
+                wts_sepByP: 'pressureG', wts_lpLen: 'length'
             },
             outputs: {}
         },

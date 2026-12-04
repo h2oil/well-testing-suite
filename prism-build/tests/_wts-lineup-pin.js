@@ -10,6 +10,10 @@
 //            engine line  var SURGE_VENT_DEF = deepFreeze({…});
 //   routing  cfg.rig.routing = 'v341'                the v3.4.1 rig-up rules (4.1 default 'chain': next item downstream)
 //            engine line  var RIG_ROUTING_DEF = 'chain';
+//   laws     cfg.laws = 'v341'                     release 4.6.2: the v3.3.1 hydrate fit and the 0.07 °F/psi dynamic J-T (4.6.2 default
+//                                                    '462': Towler-Mokhatab and the host's real-gas J-T coefficient flow.choke.jtG)
+//            engine line  var WTS_LAWS_DEF = '462';
+//            The host walk has its own switch (window.WTS_wtsLaws = 'v331', see wts-calc-golden.js); pinHost(app) sets it on an app.
 // A cfg pin is set only when the key is absent (an explicit value in the test's own config wins). The pins never set
 // sep.bypass.dest (tests that use the production line keep it).
 //   legacyCfg / legacyOpts / legacyEngineOverrides()  all four pins → compare with the frozen v3.3 / v3.3.1 engines
@@ -25,9 +29,10 @@ const LEGACY_SURGE2 = Object.freeze({ compartments: 1 });
 const LEGACY_LINEUP2 = LEGACY_SURGE2;          // t202 design name (same object)
 const LEGACY_VENT = Object.freeze({ to: 'hp' });
 const LEGACY_ROUTING = 'v341';
-const ALL = Object.freeze({ lineup: true, surge2: true, vent: true, routing: true });
-const V341 = Object.freeze({ lineup: false, surge2: true, vent: true, routing: true });
-const LINEUP = Object.freeze({ lineup: true, surge2: false, vent: false, routing: false });
+const LEGACY_LAWS = 'v341';
+const ALL = Object.freeze({ lineup: true, surge2: true, vent: true, routing: true, laws: true });
+const V341 = Object.freeze({ lineup: false, surge2: true, vent: true, routing: true, laws: true });
+const LINEUP = Object.freeze({ lineup: true, surge2: false, vent: false, routing: false, laws: false });
 
 function plainCopy(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 function on(which, k) { return !which || which[k] !== false; }
@@ -40,6 +45,7 @@ function pinCfg(cfg, which) {
   if (on(which, 'surge2')) { const s2 = obj(c, 'surge2'); if (s2.compartments === undefined || s2.compartments === null) s2.compartments = LEGACY_SURGE2.compartments; }
   if (on(which, 'vent')) { const s = obj(c, 'surge'); if (s.vent === undefined || s.vent === null) s.vent = plainCopy(LEGACY_VENT); }
   if (on(which, 'routing')) { const r = obj(c, 'rig'); if (r.routing === undefined || r.routing === null) r.routing = LEGACY_ROUTING; }
+  if (on(which, 'laws')) { if (c.laws === undefined || c.laws === null) c.laws = LEGACY_LAWS; }
   return c;
 }
 // pinOpts(opts?, which?) → a fresh create() options object whose config carries the selected pins
@@ -62,7 +68,8 @@ const LINES = [
   ['lineup', /var SURGE_LINEUP_DEF = deepFreeze\(\{[^\n]*\}\);/, 'SURGE_LINEUP_DEF', () => 'var SURGE_LINEUP_DEF = deepFreeze(' + JSON.stringify(LEGACY_LINEUP) + ');'],
   ['surge2', /var SURGE2_COMP_DEF = 2;/, 'SURGE2_COMP_DEF', () => 'var SURGE2_COMP_DEF = ' + LEGACY_SURGE2.compartments + ';'],
   ['vent', /var SURGE_VENT_DEF = deepFreeze\(\{[^\n]*\}\);/, 'SURGE_VENT_DEF', () => 'var SURGE_VENT_DEF = deepFreeze(' + JSON.stringify(LEGACY_VENT) + ');'],
-  ['routing', /var RIG_ROUTING_DEF = 'chain';/, 'RIG_ROUTING_DEF', () => "var RIG_ROUTING_DEF = '" + LEGACY_ROUTING + "';"]];
+  ['routing', /var RIG_ROUTING_DEF = 'chain';/, 'RIG_ROUTING_DEF', () => "var RIG_ROUTING_DEF = '" + LEGACY_ROUTING + "';"],
+  ['laws', /var WTS_LAWS_DEF = '462';/, 'WTS_LAWS_DEF', () => "var WTS_LAWS_DEF = '" + LEGACY_LAWS + "';"]];
 function pinSource(src, which) {
   let s = src;
   for (const [k, re, name, rep] of LINES) {
@@ -79,7 +86,9 @@ function pinEngineOverrides(which) {
   return { '31-wts-sim.js': pinSource(src, which) };
 }
 function legacyEngineOverrides() { return pinEngineOverrides(ALL); }
+// pinHost(app or window, on?) — the host calcWTS laws of v3.3.1 (window.WTS_wtsLaws = 'v331'); on false removes the pin
+function pinHost(a, on) { const W = a && a.win ? a.win : a; if (!W) return; if (on === false) delete W.WTS_wtsLaws; else W.WTS_wtsLaws = 'v331'; }
 function v341EngineOverrides() { return pinEngineOverrides(V341); }
 
-module.exports = { LEGACY_LINEUP, LEGACY_SURGE2, LEGACY_LINEUP2, LEGACY_VENT, LEGACY_ROUTING, PIN_ALL: ALL, PIN_V341: V341, PIN_LINEUP: LINEUP,
+module.exports = { LEGACY_LINEUP, LEGACY_SURGE2, LEGACY_LINEUP2, LEGACY_VENT, LEGACY_ROUTING, LEGACY_LAWS, pinHost, PIN_ALL: ALL, PIN_V341: V341, PIN_LINEUP: LINEUP,
   pinCfg, pinOpts, pinSource, pinEngineOverrides, legacyCfg, legacyOpts, v341Cfg, v341Opts, lineupCfg, lineupOpts, legacyEngineOverrides, v341EngineOverrides };

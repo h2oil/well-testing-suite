@@ -8095,7 +8095,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 ceea785f",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 1573f8a3",
     "complfluids": "res-d 449 203 71aef0b7,view-d 1280 800 dd954a63,view-p 780 1688 66fbd630",
-    "course": "ex1-view-d 1280 800 bd7f2d5a,ex1-view-p 780 1688 a5daa59e,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 04183165,ex11-ck2d-d 980 481 f85a4898,ex2-ck101-d 296 313 ecc60528,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 f52d00b0,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 6531ccd6,ex9-ds101-d 296 349 c0f844c7",
+    "course": "ex1-view-d 1280 800 7aa6b66a,ex1-view-p 780 1688 229aec4d,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 735f50fe,ex11-ck2d-d 980 481 6f46341d,ex2-ck101-d 296 313 3afa5059,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 f52d00b0,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 4124da3d,ex9-ds101-d 296 349 c0f844c7",
     "dispersion": "res-d 491 488 4caee3b6,view-d 1280 800 329c3138,view-p 780 1688 fa30328b,weather-d 491 287 4664d775",
     "elec": "view-d 1280 800 e93f2161,view-p 780 1688 e2718cf7",
     "esdhi": "res-d 449 292 3142e786,view-d 1280 800 93c00a02,view-p 780 1688 3bde589b",
@@ -8132,7 +8132,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "pumpsz": "view-d 1280 800 cf2117d4,view-p 780 1688 ed22e300",
     "releasenotes": "view-d 1280 800 e5e27a7e,view-p 780 1688 de74cab4",
     "scale": "card-d 431 267 52db40a0,card-p 756 510 73b70afe,view-d 1280 800 dec8fef7,view-p 780 1688 2b542a04",
-    "scenarios": "fs-1-cushion-d 980 481 3955688a,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
+    "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 f2bbb50e",
     "sephand": "res-d 491 217 e112f798,view-d 1280 800 e238ce1a,view-p 780 1688 5cc8127e",
     "sepqc": "res-d 491 239 58385532,view-d 1280 800 d820f509,view-p 780 1688 88fa2d9c",
@@ -8149,7 +8149,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 452c6a6d,view-p 780 1688 d4c9432b",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
     "wells": "view-d 1280 800 5e088aea,view-p 780 1688 91822f80",
-    "wts": "card-d 296 349 f5aa0e91,card-p 752 858 21d0aa37,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 e0db8af3,view-p 780 1688 e25b67c8"
+    "wts": "card-d 296 349 77cb282c,card-p 752 858 bc625e2e,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 ad65fad3"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
@@ -9128,7 +9128,7 @@ var oilipr = {
 };
 
 var gaslift = {
-  route: 'gaslift', reviewed: V, reviewedSrc: 'db2eec97', units: 'dual',
+  route: 'gaslift', reviewed: V, reviewedSrc: '69e2fbf7', units: 'dual',
   keywords: ['gas lift', 'artificial lift', 'unloading', 'valve spacing'],
   purpose: 'Screening design of continuous gas lift: point of injection, gas needed, valve spacing and schedule.',
   what: ['Balances the gas column against the flowing traverse ([[flowline]] engine), then spaces and sets the valves.'],
@@ -9540,7 +9540,7 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
             'On the V-101 card select **+** twice next to **PCV-101 SP** ({{160|pressureG}}); watch **Setpoint** ramp.',
             'Follow the trends strip (in 3D: **Trends**) for 10 minutes of sim time, then set the SP back to {{150|pressureG}}.'],
             observe: ['Choke outlet about {{158|pressureG}} against {{2999|pressureG}} at the inlet: P2/P1 0.057, far below 0.55: **Critical**.',
-            'Capacity {{10.71|gasRate}} for {{10|gasRate}} asked: the bean is not limiting.', 'J-T cooling about {{111|tempDelta}}: choke outlet about {{69|temperature}}, heater outlet {{150|temperature}}.',
+            'Capacity {{15.14|gasRate}} for {{10|gasRate}} asked: the bean is not limiting.', 'J-T cooling about {{54|tempDelta}}: choke outlet about {{126|temperature}}, heater outlet {{150|temperature}}.',
             'The set point ramps at about {{2|pressure}} per second and the separator pressure follows it.'],
             questions: ['Why does a separator set point of {{160|pressureG}} not change the gas rate?', 'What is the choke ΔP, and where does most of the cooling happen?', 'Which reading warns you that the bean is near its limit?'],
             answers: ['In critical flow the rate does not depend on the back pressure (P2/P1 stays below about 0.55).', 'About {{2842|pressure}}. Most of the cooling is J-T across the choke.',
@@ -9557,12 +9557,12 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
             debrief: ['What would make this choke go subcritical?', 'Which readings would you log every 15 minutes?', 'Where would you look first if GOR jumped?'] } },
         { id: 'ex2', title: 'Choke capacity and bean selection', keywords: ['bean', 'CHOKE_LIMIT', 'capacity', 'flow-limited'],
             goal: 'See what happens when the bean is too small for the gas rate, and size it back.', setup: [BASE],
-            steps: ['Select CK-101 in the view to open its card.', 'Select **−** once: the bean goes to 30/64.', 'Open **Alarms**. Watch CHOKE_LIMIT and the HUD **Gas**, **Oil** and **Water**.',
+            steps: ['Set **Gas Rate** to {{14|gasRate}}; open the CK-101 card.', 'Select **−** once: the bean goes to 30/64.', 'Open **Alarms**. Watch CHOKE_LIMIT and the HUD **Gas**, **Oil** and **Water**.',
             'Select **−** again (28/64) and read **Capacity**.', 'Select **+** until the alarm clears (32/64), then once more (34/64): it stays clear.'],
-            observe: ['On 30/64 the capacity is {{9.41|gasRate}}: CK-101 raises CHOKE_LIMIT and gas, oil and water are all cut by about 6 %.',
-            'Capacity follows the bean area: 10.71 × (30/32)² ≈ 9.41.', 'The design warnings in **Alarms** say “Choke is flow-limited — bean 30/64”.'],
+            observe: ['On 30/64 the capacity is {{13.3|gasRate}}: CK-101 raises CHOKE_LIMIT and gas, oil and water are all cut by about 5 %.',
+            'Capacity follows the bean area: 15.14 × (30/32)² ≈ 13.3.', 'The design warnings in **Alarms** say “Choke is flow-limited — bean 30/64”.'],
             questions: ['What capacity do you expect on 28/64?', 'Why does the oil rate fall when only the gas capacity is short?', 'Can this check limit a liquid-only flow?'],
-            answers: ['10.71 × (28/32)² ≈ {{8.2|gasRate}}.', 'The model scales the whole stream to the gas capacity.', 'No. The check compares the gas rate only, so the bean never limits a liquid rate.'],
+            answers: ['15.14 × (28/32)² ≈ {{11.59|gasRate}}.', 'The model scales the whole stream to the gas capacity.', 'No. The check compares the gas rate only, so the bean never limits a liquid rate.'],
             form: DEF, trainer: { duration: '15–20 minutes.', fault: 'Variant: set **Adjustable choke bean** to 28 beforehand; the trainee finds CHOKE_LIMIT and diagnoses it.',
             good: 'Reads Capacity against the gas rate and clears the alarm with the smallest bean that passes it.',
             mistakes: ['Raising the bean far past the need.', 'Thinking the liquid rate sets the bean.'],
@@ -9642,9 +9642,9 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
             steps: ['In the form set **Wellhead Temp** to {{60|temperature}} (live, no Reset).', 'Watch the choke outlet temperature and the hydrate alarms in **Alarms**.',
             'Open the H-101 card and select **Bypass** (ON). See how far the hydrate risk spreads.', 'Select **Bypass** again (OFF). Watch the heater outlet warm back up.',
             'In 3D select **Colour → Temperature**.'],
-            observe: ['J-T cooling of about {{111|tempDelta}} takes the choke outlet to about {{-51|temperature}}; hydrate point about {{37|temperature}}.',
-            'Even upstream of the choke, {{60|temperature}} is below the {{75|temperature}} hydrate point at {{3000|pressureG}}.', 'With the heater in, the risk ends at the heater; bypassed, it reaches the separator and the flare line.',
-            'At {{180|temperature}} wellhead temperature the outlet is about {{69|temperature}}: about {{32|tempDelta}} of margin.'],
+            observe: ['J-T cooling of at least {{78|tempDelta}} takes the choke outlet below {{-18|temperature}}; hydrate point about {{38|temperature}}.',
+            'Even upstream of the choke, {{60|temperature}} is below the {{79|temperature}} hydrate point at {{3000|pressureG}}.', 'With the heater in, the risk ends at the heater; bypassed, it reaches the separator and the flare line.',
+            'At {{180|temperature}} wellhead temperature the outlet is about {{126|temperature}}: about {{88|tempDelta}} of margin.'],
             questions: ['Why is the heater downstream of the choke not enough here?', 'What else could protect the choke?', 'Why does the margin grow as the well warms up?'],
             answers: ['The coldest point is the choke outlet, before the heater.', 'Inhibitor injection upstream of the choke: see [[hydrate]] and [[cheminj]].', 'A hotter stream leaves the choke above the hydrate point.'],
             form: DEF, trainer: { duration: '20 minutes.', fault: 'None. Variant: start with the heater bypassed and ask for a safe start-up plan.',
@@ -9682,19 +9682,19 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
             keywords: ['production line', 'export line', 'header', 'production pressure', 'line pressure', 'back pressure'],
             intro: [{ h: 'Which pressure goes where' }, 'The flowing WHP goes in **Wellhead Pressure**; the production-line pressure in **Operating Pressure** with V-101 in.', PRESS],
             today: ['Without the bypass destination (an older simulator): V-101 in, **Operating Pressure** = the line pressure plus the header line loss.'],
-            afterSim: [{ list: ['In **Dynamic Simulation**: **With V-101 out, well stream to** → **Production line**, **Production line pressure** = the tie-in pressure (0 to {{1440|pressureG||imp}}).',
+            afterSim: [{ list: ['In **Dynamic Simulation**: **With V-101 out, well stream to** → **Production line**, **Production line pressure** = the tie-in pressure (0 to {{1440|pressureG}}).',
             'Rig-up: switch V-101 out. FS-401 may be out too: tank relief then goes to vent (HUD **To vent**).',
-            'At {{300|pressureG||imp}} the choke outlet is about {{308|pressureG}}, P2/P1 0.107, **Critical**; totals in **To production line**.',
-            'Tie-in NRV-501 / XV-501; shut in, NRV-501 holds the spread at line pressure. PSHH-104 (H-101 outlet) trips SDV-101 at 90 % of the {{1440|pressureG}} bypass-path rating: a line above about {{1290|pressureG||imp}} shuts the well in (the page warns), the ESD resets only below it. SEPBY_RATING: choke outlet above the rating.',
-            'A line pressure near the choke inlet makes CK-101 subcritical (WHP {{1000|pressureG}} into {{600|pressureG||imp}}: P2/P1 0.61); a real rate would then follow the line.'], ordered: true },
+            'At {{300|pressureG}} the choke outlet is about {{308|pressureG}}, P2/P1 0.107, **Critical**; totals in **To production line**.',
+            'Tie-in NRV-501 / XV-501; shut in, NRV-501 holds the spread at line pressure. PSHH-104 (H-101 outlet) trips SDV-101 at 90 % of the {{1440|pressureG}} bypass-path rating: a line above about {{1290|pressureG}} shuts the well in (the page warns), the ESD resets only below it. SEPBY_RATING: choke outlet above the rating.',
+            'A line pressure near the choke inlet makes CK-101 subcritical (WHP {{1000|pressureG}} into {{600|pressureG}}: P2/P1 0.61); a real rate would then follow the line.'], ordered: true },
             { h: 'What it gets wrong' }, { list: ['The line pressure is constant; a real header varies.', 'No blocked-outlet dynamics.', 'No metering by design: V-101 is out.'] }] },
         { id: 'FS-4', title: 'Cold start-up and hydrates', keywords: ['cold', 'start-up', 'hydrate', 'heater', 'inhibitor'],
             intro: ['A shut-in well arrives cold and J-T cooling takes the choke outlet far below the hydrate point: plan heater and inhibitor first.'],
             today: [{ list: ['Start with **Wellhead Temp** {{60|temperature}} and heater **Bypass** “Yes — Full Bypass” (heater not lit).',
-            'The steady check shows hydrate risk from the wellhead to the flare line: choke outlet about {{-51|temperature}}, hydrate point about {{37|temperature}}.',
+            'The steady check shows hydrate risk from the wellhead to the flare line: choke outlet below {{-18|temperature}}, hydrate point about {{38|temperature}}.',
             'Put the heater in (**Bypass** No): the risk clears downstream of it, but WH→ESD, ESD→Choke and Choke→Heater still warn.',
             'Protect the choke with inhibitor upstream of it: work out the margin on [[hydrate]] and the injection rate on [[cheminj]].',
-            'As the well warms to {{180|temperature}}, the choke outlet rises to about {{69|temperature}} and the warnings clear.'], ordered: true },
+            'As the well warms to {{180|temperature}}, the choke outlet rises to about {{126|temperature}} and the warnings clear.'], ordered: true },
             'The H-101 card shows the heater warming up over minutes ([[course#ex8|exercise 8]]).',
             { h: 'Limits' }, 'The simulator raises hydrate alarms; it does not model a hydrate plug building up or the inhibitor itself.'] }
     ];
@@ -9742,7 +9742,7 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
     scenarios.splice(2, 0, { id: 'FS-3', title: 'Clean-up with sand: the desander upstream of the choke', keywords: ['sand', 'desander', 'proppant', 'flow-back', 'clean-up', 'erosion'],
         intro: ['A clean-up after a frac or gravel pack brings back proppant; DS-101 catches it upstream of the choke ([[course#ex9|exercise 9]]).'],
         today: [{ list: ['Rig-up: switch **Cyclonic desander (upstream of the choke)** in; keep your clean-up line-up (through V-101, or to the burner as in [[fs#FS-1|FS-1]]).',
-            'Rating: set **Desander rating (psi)** and **Max shut-in wellhead pressure (psig)** (blank: 1.2 × WHP, {{3600|pressureG||imp}} here). A rating below it is ✗ on the DS-101 card: no relief valve, not fit for this well.',
+            'Rating: set **Desander rating (psi)** and **Max shut-in wellhead pressure (psig)** (blank: 1.2 × WHP, {{3600|pressureG}} here). A rating below it is ✗ on the DS-101 card: no relief valve, not fit for this well.',
             'Sand (imperial-only inputs): set **Sand rate, liquid (lb/1000 bbl)** and **Sand median size (µm)**, or start ' + DS + ' (LAH-103 about 3.5 hours later).',
             'Dump at LAH-103 (**Dump sand**, about 17 minutes; the well keeps flowing). Rising ΔP: plugged liner or packed accumulator (PDAH-103). Low ΔP: washed-out liner (PDAL-103).',
             'Keep DS-101 in line while sand comes back: at 10 lb per 1,000 bbl it cuts the choke erosion rate about 68 times (WARN without, OK with).'], ordered: true },
@@ -9754,13 +9754,13 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
         goal: 'Split the pressure drop between CK-101 and CK-102 and find which choke limits the rate.',
         setup: [BASE, 'In the **Rig-up** card switch **Heater inlet choke** in (it needs H-101). CK-102 starts on 48/64, **On the heater inlet**.'],
         steps: ['Open the CK-102 card. Read **Upstream P** (between the chokes), **Regime**, **Pair capacity** and **Limiter**.', 'Open the CK-101 card and read its regime.',
-            'In the form set **Heater choke CK-102 bean** to 32. Watch the alarms and both cards.', 'Set it to 64, then back to 48.', 'On the H-101 card select **Bypass**: CK-102 goes out of line with it. Select it again.', OUT('Heater inlet choke')],
-        observe: ['On 48/64 about {{1135|pressureG}} between the chokes: CK-101 P2/P1 0.38, **Critical**, and CK-101 limits the pair ({{10.71|gasRate}}).',
-            'On 32/64 CK-102 limits: {{8.92|gasRate}} for {{10|gasRate}} asked (CHOKE2_LIMIT), CK-101 subcritical (CK1_SUBCRIT); about {{2400|pressureG}} between the chokes at that rate (page and live).',
-            'On 64/64 about {{634|pressureG}} between the chokes.', 'Expected: the page warns that SITHP ({{3600|pressureG}}, estimated) is above the assumed {{1440|pressureG}} rating between the chokes; PAH-102 from 44/64 down ({{1296|pressureG}}).'],
-        questions: ['Why does CK-101 go subcritical on 32/64?', 'Which choke sets the rate on 48/64?', 'What protects the line between the chokes?'],
+            'In the form set **Heater choke CK-102 bean** to 26. Watch the alarms and both cards.', 'Set it to 64, then back to 48.', 'On the H-101 card select **Bypass**: CK-102 goes out of line with it. Select it again.', OUT('Heater inlet choke')],
+        observe: ['On 48/64 about {{850|pressureG}} between the chokes: CK-101 P2/P1 0.29, **Critical**, and CK-101 limits the pair ({{15.14|gasRate}}).',
+            'On 26/64 CK-102 limits: {{9.16|gasRate}} for {{10|gasRate}} asked (CHOKE2_LIMIT), CK-101 subcritical (CK1_SUBCRIT); about {{2730|pressureG}} between the chokes at that rate (page and live).',
+            'On 64/64 about {{475|pressureG}} between the chokes.', 'Expected: the page warns that SITHP ({{3600|pressureG}}, estimated) is above the assumed {{1440|pressureG}} rating between the chokes; PAH-102 from 38/64 down ({{1296|pressureG}}).'],
+        questions: ['Why does CK-101 go subcritical on 26/64?', 'Which choke sets the rate on 48/64?', 'What protects the line between the chokes?'],
         answers: ['CK-102 holds the pressure between the chokes above about 0.55 of the CK-101 inlet.', 'CK-101: it is still critical and the pair passes its capacity.', 'Its design pressure, PAH-102 at 90 % and the blocked-in check; no relief valve is modelled between the chokes.'],
-        form: DEF, trainer: { duration: '20 minutes.', fault: 'None. Variant: start on 32/64 and ask why the rate is short.',
+        form: DEF, trainer: { duration: '20 minutes.', fault: 'None. Variant: start on 26/64 and ask why the rate is short.',
             good: 'Reads the pressure between the chokes and the limiter, and opens CK-102 until CK-101 is critical again.', mistakes: ['Pinching CK-102 below the CK-101 bean.', 'Forgetting that the heater bypass takes CK-102 out of line.'],
             debrief: ['Where would a second choke sit on your spread?', 'Why stage the drop?', 'What if CK-102 plugged with hydrate?'] } });
         var T4 = F0('FS-4').today; T4.splice(T4.length - 2, 0, { h: 'Staging with CK-102' }, 'Switch **Heater inlet choke** in; pinch CK-102 as you open CK-101 so each takes part of the drop, both outlets {{10|tempDelta}} above the hydrate point (CK-102 card **Hydrate T / margin**). **Between the coil passes** heats before the second drop. Between the chokes ({{1440|pressureG}}): PAH-102, blocked-in warning ([[course#ex11|exercise 11]]).');
@@ -9773,7 +9773,7 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
     };
     var C = function (n) { return course[n - 1]; }, F = function (id) { return scenarios.filter(function (s) { return s.id === id; })[0]; }, K = '.wtsl-icard', MN = '.wtsl-menu';
     add(C(1), 'view', 'The 2D view at steady flow: HUD and the levels and pressures strip', 'The simulator at steady flow (2D view)', [RUN(10, 60)], '', 'both');
-    add(C(2), 'ck101', 'CK-101 card on a 30/64 bean with the choke limit alarm', 'CK-101 on 30/64: capacity below the gas rate', [{ set: { '#wts_bean': '30' } }, RUN(10, 60), A('simCard', 'choke')], K);
+    add(C(2), 'ck101', 'CK-101 card on a 30/64 bean with the choke limit alarm', 'CK-101 on 30/64: capacity below the gas rate', [{ set: { '#wts_Qg': '14', '#wts_bean': '30' } }, RUN(10, 60), A('simCard', 'choke')], K);
     add(C(4), 'scen', 'Scenarios menu open with the fault list', 'The Scenarios menu', [A('simMenu', 'scen')], MN);
     add(C(4), 'v101', 'V-101 card with LCV-102 stuck closed', 'V-101 after LCV-102 sticks closed', [A('simFault', 'oilDumpStuckClosed'), RUN(10, 180), A('simCard', 'separator')], K);
     add(C(4), 'alarms', 'Alarm drawer: alarms and events', 'Alarms and Events', [A('simFault', 'oilDumpStuckClosed'), RUN(10, 300), A('simMenu', 'alarms')], '.wtsl-drawer');
@@ -9791,7 +9791,7 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
     add(F('FS-1'), 'rigup', 'Rig-up card with V-101 out and its note', 'Rig-up: V-101 out for the burner', [FL, A('simRigup', { separator: 'off' })], '.wtsl-rig');
     if (G.WTS_3d && +String(G.WTS_3d.version).split('.')[1] >= 5) add(C(2), 'ck3d', '3D Wellhead & Choke view: the CK-101 square manifold, adjustable leg in service', 'The CK-101 manifold in 3D', [V3, A('simMenu', 'viewmenu'), { click: MN + ' [data-act="view"][data-v="wellhead"]' }, A('simMenu', 'labels'), { click: MN + ' [data-act="labelset"][data-v="off"]' }, RUN(1, 2)], '#wts_viz');
     if (HC) add(C(11), 'ck102', 'CK-102 card on 48/64: pressure between the chokes, pair capacity, limiter', 'The CK-102 heater inlet choke card', [A('simRigup', { heaterChoke: 'on' }), RUN(10, 60), A('simCard', 'heaterChoke')], K);
-    if (HC) add(C(11), 'ck2d', '2D view with CK-101 and CK-102 in series, CK-102 on 32/64', 'Two chokes in series in the live 2D view', [A('simRigup', { heaterChoke: 'on' }), { set: { '#wts_bean2': '32' } }, RUN(10, 60)], '#wts_viz');
+    if (HC) add(C(11), 'ck2d', '2D view with CK-101 and CK-102 in series, CK-102 on 26/64', 'Two chokes in series in the live 2D view', [A('simRigup', { heaterChoke: 'on' }), { set: { '#wts_bean2': '26' } }, RUN(10, 60)], '#wts_viz');
     add(F('FS-1'), 'cushion', 'Live view while the cushion unloads to the burner: WHP rising, CUSH_BURNER', 'Cushion unload to the burner line', [FL, A('simRigup', { separator: 'off' }), A('simMenu', 'scen'),
         { click: MN + ' [data-act="cush-open"]' }, { click: '#wtsl_cush_start' }, { click: '#wtsl_cush_x' }, RUN(60, 1200)], '#wts_viz');
     add(F('FS-3'), 'rigup', 'Rig-up card with DS-101 in', 'Rig-up with DS-101 in', [A('simRigup', { desander: 'on' })], '.wtsl-rig');
@@ -10237,7 +10237,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.1', reviewedSrc: '86a32fa7', units: 'dual',
+  route: 'wts', reviewed: 'v4.1', reviewedSrc: '250e70ee', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -10256,9 +10256,9 @@ wts: {
   ],
   example: { title: 'The default spread (steady check)',
     setup: ['[[glossary#fwhp|WHP]] {{3000|pressureG}}; {{10|gasRate}}, {{1000|liquidRate}} oil, {{200|liquidRate}} water; [[glossary#bean|bean]] 32/64; separator {{150|pressureG}}.'],
-    result: ['Choke downstream {{157.7|pressureG|1}}, P2/P1 0.057: **Critical**.', 'Maximum rate at this ratio {{10.71|gasRate|2}}: no flow limit. Fired duty {{2.103|powerLarge|3}}.'],
+    result: ['Choke downstream {{157.9|pressureG|1}}, P2/P1 0.057: **Critical**.', 'Maximum rate at this ratio {{15.14|gasRate|2}}: no flow limit. Fired duty {{0.613|powerLarge|3}}.'],
     check: { kind: 'page', calc: 'calcWTS', tol: 0.002,
-      expectState: { 'flow.choke.Pout': 157.66, 'flow.choke.regime': 'Critical', 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 10.71, 'flow.choke.ratio': 0.05719, 'flow.heater.dutyMMBtuHr': 2.1031 } } },
+      expectState: { 'flow.choke.Pout': 157.86, 'flow.choke.regime': 'Critical', 'flow.choke.flowLimited': false, 'flow.choke.QmaxMMscfd': 15.14, 'flow.choke.ratio': 0.05725, 'flow.heater.dutyMMBtuHr': 0.6132 } } },
   tips: ['Use 2D on a projector or an older device.', 'Form and rig-up changes apply live and are logged in Events.'],
   pitfalls: ['It does not predict what a well makes on a bean: the rates are inputs.'],
   refs: [{ std: 'API RP 14E', note: 'erosional velocity, C-factor' }],
@@ -10295,14 +10295,14 @@ wts: {
         { label: 'Operating Pressure', id: 'wts_Psep', def: '{{150|pressureG}}', text: 'PCV-101 set point.' },
         { label: 'Separator ID', id: 'wts_sepID', def: '36' }, { label: 'Separator Length S/S', id: 'wts_sepL', def: '10' },
         { label: 'Surge Tank Pressure', id: 'wts_Psurge', def: '25', text: 'psig; at most 30, and 10 below Operating Pressure through V-101.' },
-        { label: 'Surge Tank Capacity', id: 'wts_surgeCap', def: '100' }, { label: 'Gauge Tank Compartment', id: 'wts_gtCap', def: '100', text: 'bbl, each of two.' },
+        { label: 'Surge Tank Capacity', id: 'wts_surgeCap', def: '100' }, { label: 'Gauge Tank Compartment', id: 'wts_gtCap', def: '100', text: 'Each of two.' },
         { label: 'Sand rate, liquid', id: 'wts_sandPptb', def: '0', text: 'lb per thousand barrels.' },
-        { label: 'Sand rate, gas', id: 'wts_sandGas', def: '0', text: 'lb/MMscf of gas.' }, { label: 'Sand median size', id: 'wts_sandD50', def: '150' },
+        { label: 'Sand rate, gas', id: 'wts_sandGas', def: '0', text: 'Per gas volume.' }, { label: 'Sand median size', id: 'wts_sandD50', def: '150' },
         { label: 'Desander rating', id: 'wts_dsRating', def: '10,000', text: 'psi; no relief valve.' }, { label: 'Desander accumulator', id: 'wts_dsAcc', def: '50' },
-        { label: 'Max shut-in wellhead pressure', id: 'wts_SITHP', def: 'blank', text: 'psig, [[glossary#sithp|SITHP]]; blank = 1.2 × WHP.' },
+        { label: 'Max shut-in wellhead pressure', id: 'wts_SITHP', def: 'blank', text: '[[glossary#sithp|SITHP]]; blank = 1.2 × WHP.' },
         { label: 'Surge tank 2 capacity', id: 'wts_surge2Cap', def: '100' }, { label: 'With V-101 out, well stream to', id: 'wts_sepByDest', def: 'Surge tank T-201' },
-        { label: 'Production line pressure', id: 'wts_sepByP', def: '150', text: 'psig, 0 to 1,440.' },
-        { label: 'LP flare line size', id: 'wts_lpNps', def: '{{3|lengthSmall||imp}}', text: 'Through FT-201.' }, { label: 'LP flare line schedule', id: 'wts_lpSch', def: 'SCH 40' }, { label: 'LP flare line length', id: 'wts_lpLen', def: '{{150|length||imp}}' },
+        { label: 'Production line pressure', id: 'wts_sepByP', def: '{{150|pressureG}}', text: '0 to {{1440|pressureG}}.' },
+        { label: 'LP flare line size', id: 'wts_lpNps', def: '{{3|lengthSmall||imp}}', text: 'Through FT-201.' }, { label: 'LP flare line schedule', id: 'wts_lpSch', def: 'SCH 40' }, { label: 'LP flare line length', id: 'wts_lpLen', def: '{{150|length}}' },
         { label: 'Pipe Segments', text: 'NPS, schedule, length.' }, { label: 'C-Factor', id: 'wts_Cfac', def: '100', text: '100 clean; 125 to 150 inhibited.' },
         { label: 'Pipe Roughness', id: 'wts_eps', def: '{{0.0018|lengthSmall}}' },
       ],
@@ -10346,7 +10346,7 @@ wts: {
     { id: 'lp', title: 'LP flare line and GOR2',
       what: ['PCV-201 / 203 and PSV-201 / 202 vent via FT-201 to an LP tip on FS-401 (out: vent); T-301 vents unmetered. GOR1 = FE-101 gas ÷ oil, GOR2 = FT-201 gas ÷ oil; the HUD GOR is the total.'] },
     { id: 'ck2', title: 'CK-102 heater inlet choke',
-      steps: ['Switch **Heater inlet choke** in, in **Rig-up** (H-101 must be in).', 'Set **Heater choke CK-102 bean** and **CK-102 position** in the Heater card.', 'Its card: pressure between the chokes (PAH-102 at 90 % of an assumed {{1440|pressureG}}: on from 44/64 down), pair capacity, limiter; [[course#ex11|exercise 11]].'] },
+      steps: ['Switch **Heater inlet choke** in, in **Rig-up** (H-101 must be in).', 'Set **Heater choke CK-102 bean** and **CK-102 position** in the Heater card.', 'Its card: pressure between the chokes (PAH-102 at 90 % of an assumed {{1440|pressureG}}: on from 38/64 down), pair capacity, limiter; [[course#ex11|exercise 11]].'] },
     { id: 'alarms', title: 'Alarms and ESD',
       steps: ['The alarm bar shows the newest alarm: **Ack**.', '**Alarms**: alarms with time and tag, design warnings, **Events**; **Ack all**.', 'After a trip the banner shows the cause; **Reset ESD** once no trip alarm is active.'],
       tips: ['Every trip closes SDV-101 (5 s; 15 s to open, then 180 s grace), except LSHH-301, LSHH-202 and the LCV-201 / LCV-202 low-low.', 'Shut in, WHP builds towards 1.2 × WHP (time constant 300 s).', 'Separator set points follow **Operating Pressure**: PAH = SP + max(10 %, {{15|pressure}}), PSHH = SP + max(20 %, {{25|pressure}}).'] },
@@ -38823,7 +38823,7 @@ pipesz: {
         else sv += _ok(r.valves.length + ' valve' + (r.valves.length > 1 ? 's' : '') + ' unload the well to the point of injection at ' + ft(r.poiValve) + '.');
         h += '<div class="rbox"><div class="rbox-title">Valve Schedule</div>' +
             _tbl(['Valve', 'Role', 'Depth', 'Spacing', 'Temperature', 'Surface opening', 'Casing opening at depth', 'Design tubing', 'Dome at T',
-                'Ct (N2)', 'Test-rack opening, 60 °F', 'Surface closing'], r.valves.map(function (x) {
+                'Ct (N2)', 'Test-rack opening, ' + (_metric() ? '15.6 °C' : '60 °F'), 'Surface closing'], r.valves.map(function (x) {
                 return [String(x.n), x.role, ft(x.d), ft(x.spacing), T(x.t), P(x.pso) + (x.kick ? ' (kickoff ' + P(r.pko) + ')' : ''), P(x.pvo), P(x.pt), P(x.pd),
                     _fmt(x.ct, 4), P(x.ptro), P(x.pvcs)];
             })) +

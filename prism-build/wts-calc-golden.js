@@ -13,7 +13,13 @@
 //   --time    timing gate (§10): median of 10 runs (after 2 warm-ups; a run = RUN_CALLS calcWTS calls) of the working
 //             calcWTS over the frozen v3.3.1 text (tests/_wts-calc-v331-src.js) in the same process: defaults ≤ 4.0,
 //             the CK-102 + V-101-out set ≤ 6.0
+//   --write-v462  writes tests/_wts-calc-v462.js: the 4.6.2 golden of the corrected steady laws (the default; flow minus ts / seq
+//             only, every new block included), from the working host with the gas PVT and hydrate modules in the sandbox
 //   --json    machine-readable report
+// 4.6.2: calcWTS has corrected laws (choke constant, real-gas J-T, Towler-Mokhatab hydrate, segment 5 / flare line) behind
+// window.WTS_wtsLaws; the v3.3.1 golden is checked with WTS_wtsLaws = 'v331' (LEGACY_LAWS), the v4.6.2 golden with the defaults.
+// Every sandbox loads 16-pvt.js, 46-calc-gaspvt.js and 25-hydrate.js (the engines the corrected laws call), so neither golden
+// nor the timing gate runs a fallback.
 // Exit: 0 pass, 1 check / gate failed, 2 tool error.
 //
 // The calcWTS region is the host text from the line `const WTS_PIPES=` up to `\nconst WTS_DIAG_LAYOUT` (it holds
@@ -32,6 +38,10 @@ var vm = require('vm');
 var ROOT = path.resolve(__dirname, '..');
 var HOST = path.join(ROOT, 'well-testing-app.html');
 var GOLDEN = path.join(__dirname, 'tests', '_wts-calc-v331.js');
+var GOLDEN462 = path.join(__dirname, 'tests', '_wts-calc-v462.js');
+var LEGACY_LAWS = 'v331';
+var ENGINES = ['16-pvt.js', '46-calc-gaspvt.js', '25-hydrate.js'];
+var OMIT462 = ['ts', 'seq'];
 var FROZEN_SRC = path.join(__dirname, 'tests', '_wts-calc-v331-src.js');
 var PLAN = 'docs/SIM-FOLLOWUP-PLAN.md';
 var ORIGIN = '3611343';
@@ -80,7 +90,8 @@ var TIME_CK2_SEPBY = mix(BASE, { wts_bean2: '48', wts_ck2Pos: 'inlet', wts_sepBy
 // with the adjustable leg in service flow.inputs.bean / flow.chokeBean are the v3.3.1 wts_bean, checked as before)
 // v4.1 (2026-11-09): lp (the LP flare line / tank gas block) and the three LP line inputs in flow.sim are new blocks, omitted the
 // same way (the golden file is not edited; the LP box is painted only once a rig-up is handed over, so the page stays exact)
-var BASE_FIELDS_OMIT = ['ts', 'seq', 'ck2', 'sepBy', 'sim.sepByDest', 'sim.sepByP_psig', 'ck1', 'lp', 'sim.lpNps', 'sim.lpSch', 'sim.lpLen_ft'];
+// 4.6.2: laws (which law ran) and flareLine (the flare line d/s PCV-101, null under the v3.3.1 laws) are omitted the same way
+var BASE_FIELDS_OMIT = ['ts', 'seq', 'ck2', 'sepBy', 'sim.sepByDest', 'sim.sepByP_psig', 'ck1', 'lp', 'sim.lpNps', 'sim.lpSch', 'sim.lpLen_ft', 'laws', 'flareLine'];
 
 // encode: JSON-safe copy keeping -0, NaN and ±Infinity ({$n: '-0' | 'NaN' | 'Infinity' | '-Infinity'}); undefined values
 // become {$u: 1} so a key that is present but undefined is not lost
@@ -109,10 +120,10 @@ function decode(x) {
   ks.forEach(function (k) { o[k] = decode(x[k]); });
   return o;
 }
-function baseFields(flow) {
+function baseFields(flow, omit) {
   if (!flow || typeof flow !== 'object') return flow;
   var c = decode(encode(flow));
-  BASE_FIELDS_OMIT.forEach(function (p) {                       // every omitted path (top-level keys and 'sim.<key>')
+  (omit || BASE_FIELDS_OMIT).forEach(function (p) {                       // every omitted path (top-level keys and 'sim.<key>')
     var i = p.indexOf('.');
     if (i < 0) delete c[p];
     else if (c[p.slice(0, i)] && typeof c[p.slice(0, i)] === 'object') delete c[p.slice(0, i)][p.slice(i + 1)];
@@ -175,7 +186,8 @@ function fmtStub(v, d) {
 }
 // makeCalc(regionSrc) → {run(vals, opts) → {flow, lastCalc, page, events, reads}}; one vm context per call of makeCalc
 // (the region is compiled once; run() swaps the element values and the storage, then calls window.calcWTS()).
-function makeCalc(regionSrc) {
+function makeCalc(regionSrc, mopts) {
+  mopts = mopts || {};
   var cur = { els: {}, storage: memStorage(), events: [] };
   var isOut = /^wts_(res|warn|regime)$/;
   var $ = function (id) {
@@ -193,6 +205,11 @@ function makeCalc(regionSrc) {
   Object.defineProperty(sb, 'localStorage', { get: function () { return cur.storage; } });
   Object.defineProperty(win, 'localStorage', { get: function () { return cur.storage; } });
   vm.createContext(sb);
+  if (mopts.engines !== false) {                                  // the engines the corrected laws call (window = win inside them)
+    var ectx = vm.createContext({ window: win, console: sb.console, Math: Math, Date: Date });
+    ENGINES.forEach(function (fn) { vm.runInContext(fs.readFileSync(path.join(__dirname, fn), 'utf8'), ectx, { filename: fn }); });
+  }
+  if (mopts.laws !== undefined) win.WTS_wtsLaws = mopts.laws;
   vm.runInContext(regionSrc + '\n', sb, { filename: 'calcWTS-region.js' });
   if (typeof win.calcWTS !== 'function') throw new Error('wts-calc-golden: the region did not define window.calcWTS');
   return {
@@ -216,7 +233,7 @@ function makeCalc(regionSrc) {
           regime: g('wts_regime', 'textContent'), regimeColor: g('wts_regime', 'color') } };
     } };
 }
-function runSet(regionSrc, vals, opts) { return makeCalc(regionSrc).run(vals, opts); }
+function runSet(regionSrc, vals, opts) { return makeCalc(regionSrc, { laws: opts && opts.laws }).run(vals, opts); }   // opts.laws: WTS_wtsLaws ('v331')
 function jsonCopy(x) { return JSON.parse(JSON.stringify(encode(x))); }
 
 // ─── write / check ───────────────────────────────────────────────────────────
@@ -241,6 +258,42 @@ function writeGolden() {
   fs.writeFileSync(GOLDEN, hdr + '\n' + body);
   return sets.length;
 }
+function writeGolden462() {
+  var C = makeCalc(hostRegion());
+  var sets = SETS.map(function (s) {
+    var r = C.run(s.vals);
+    if (!r.flow) throw new Error('set ' + s.name + ': calcWTS published no flow');
+    if (!r.flow.laws || r.flow.laws.jt !== 'realgas') throw new Error('set ' + s.name + ': the corrected laws did not run (laws ' + JSON.stringify(r.flow.laws) + ')');
+    return { name: s.name, flow: jsonCopy(baseFields(r.flow, OMIT462)), page: r.page };
+  });
+  var hdr = [
+    '// prism-build/tests/_wts-calc-v462.js — GOLDEN calcWTS output of release 4.6.2 (corrected steady laws). GENERATED, NEVER EDIT BY HAND.',
+    '// Written by `node prism-build/wts-calc-golden.js --write-v462`: all of WTS_lastCalc.flow but ts / seq, and the page output',
+    '// (#wts_res / #wts_warn / #wts_regime) for the 12 SETS of wts-calc-golden.js, default laws, the gas PVT and hydrate modules loaded.',
+    '// Checked strictly (===) by `node prism-build/wts-calc-golden.js --check` and tests/wts-steady-laws.test.js.',
+    "'use strict';"].join('\n');
+  fs.writeFileSync(GOLDEN462, hdr + '\n' + 'module.exports = ' + JSON.stringify({ release: '4.6.2', omit: OMIT462, sets: sets }, null, 1) + ';\n');
+  return sets.length;
+}
+function loadGolden462() {
+  delete require.cache[require.resolve(GOLDEN462)];
+  return require(GOLDEN462);
+}
+// check462(opts) → {pass, failures, sets}: the corrected laws strictly against the 4.6.2 golden (plain run of each set)
+function check462(opts) {
+  opts = opts || {};
+  var G = loadGolden462(), C = makeCalc(opts.regionSrc || hostRegion()), failures = [];
+  if (G.sets.length !== SETS.length) failures.push('4.6.2 golden has ' + G.sets.length + ' sets, the tool ' + SETS.length);
+  SETS.forEach(function (s) {
+    var g = G.sets.filter(function (x) { return x.name === s.name; })[0];
+    if (!g) { failures.push(s.name + ': not in the 4.6.2 golden'); return; }
+    var r = C.run(s.vals);
+    if (!r.flow) { failures.push(s.name + ': no flow'); return; }
+    compare(decode(g.flow), baseFields(r.flow, OMIT462), 6).forEach(function (e) { failures.push('4.6.2 ' + s.name + ': flow.' + e); });
+    Object.keys(g.page).forEach(function (k) { if (g.page[k] !== r.page[k]) failures.push('4.6.2 ' + s.name + ': page.' + k + ' differs'); });
+  });
+  return { pass: failures.length === 0, failures: failures, sets: SETS.length };
+}
 function loadGolden() {
   delete require.cache[require.resolve(GOLDEN)];
   return require(GOLDEN);
@@ -248,7 +301,7 @@ function loadGolden() {
 // check(opts) → {pass, failures: [...], sets: n, variants: n}
 function check(opts) {
   opts = opts || {};
-  var G = loadGolden(), src = opts.regionSrc || hostRegion(), C = makeCalc(src), failures = [], variants = 0;
+  var G = loadGolden(), src = opts.regionSrc || hostRegion(), C = makeCalc(src, { laws: opts.laws === undefined ? LEGACY_LAWS : opts.laws }), failures = [], variants = 0;
   var byName = {};
   G.sets.forEach(function (g) { byName[g.name] = g; });
   if (G.sets.length !== SETS.length) failures.push('golden has ' + G.sets.length + ' sets, the tool ' + SETS.length);
@@ -299,7 +352,7 @@ function time(opts) {
 }
 
 function main() {
-  var argv = process.argv.slice(2), known = ['--write', '--check', '--time', '--json'];
+  var argv = process.argv.slice(2), known = ['--write', '--write-v462', '--check', '--time', '--json'];
   var bad = argv.filter(function (a) { return known.indexOf(a) < 0; });
   if (bad.length) { console.error('[wts-calc-golden] unknown argument(s): ' + bad.join(' ') + ' (known: ' + known.join(' ') + ')'); process.exitCode = 2; return; }
   var J = argv.indexOf('--json') >= 0, res = { tool: 'wts-calc-golden', plan: PLAN };
@@ -308,7 +361,11 @@ function main() {
     res.written = writeGolden();
     if (!J) console.log('[wts-calc-golden] wrote ' + path.relative(ROOT, GOLDEN) + ' (' + res.written + ' sets)');
   }
-  var doCheck = argv.indexOf('--check') >= 0 || (argv.indexOf('--write') < 0 && argv.indexOf('--time') < 0);
+  if (argv.indexOf('--write-v462') >= 0) {
+    res.written462 = writeGolden462();
+    if (!J) console.log('[wts-calc-golden] wrote ' + path.relative(ROOT, GOLDEN462) + ' (' + res.written462 + ' sets)');
+  }
+  var doCheck = argv.indexOf('--check') >= 0 || (argv.indexOf('--write') < 0 && argv.indexOf('--write-v462') < 0 && argv.indexOf('--time') < 0);
   var pass = true;
   if (doCheck || argv.indexOf('--write') >= 0) {
     res.check = check();
@@ -316,8 +373,16 @@ function main() {
     if (!J) {
       console.log('[wts-calc-golden] check: ' + res.check.sets + ' sets, ' + res.check.variants + ' runs (plain, three new-input variants, stored CK-102 / V-101-out rig-up)');
       res.check.failures.slice(0, 30).forEach(function (f) { console.log('  ✗ ' + f); });
-      console.log(res.check.pass ? '[ok] BASE_FIELDS and page output strictly equal to the v3.3.1 golden' : '[FAIL] ' + res.check.failures.length + ' difference(s)');
+      console.log(res.check.pass ? '[ok] BASE_FIELDS and page output strictly equal to the v3.3.1 golden (WTS_wtsLaws = v331)' : '[FAIL] ' + res.check.failures.length + ' difference(s)');
     }
+    if (fs.existsSync(GOLDEN462)) {
+      res.check462 = check462();
+      pass = pass && res.check462.pass;
+      if (!J) {
+        res.check462.failures.slice(0, 30).forEach(function (f) { console.log('  ✗ ' + f); });
+        console.log(res.check462.pass ? '[ok] 4.6.2 corrected laws (default): flow and page strictly equal to the 4.6.2 golden (' + res.check462.sets + ' sets)' : '[FAIL] 4.6.2 golden: ' + res.check462.failures.length + ' difference(s)');
+      }
+    } else if (!J) console.log('[wts-calc-golden] no 4.6.2 golden yet (--write-v462)');
   }
   if (argv.indexOf('--time') >= 0) {
     res.time = time();
@@ -336,7 +401,7 @@ function main() {
 
 module.exports = {
   PLAN: PLAN, ORIGIN: ORIGIN, SETS: SETS, NEW_INPUTS: NEW_INPUTS, RIG_CK2_V101OUT: RIG_CK2_V101OUT, TIME_CK2_SEPBY: TIME_CK2_SEPBY,
-  BASE_FIELDS_OMIT: BASE_FIELDS_OMIT, GATE_DEFAULT: GATE_DEFAULT, GATE_CK2_SEPBY: GATE_CK2_SEPBY,
+  BASE_FIELDS_OMIT: BASE_FIELDS_OMIT, OMIT462: OMIT462, LEGACY_LAWS: LEGACY_LAWS, GOLDEN462: GOLDEN462, check462: check462, loadGolden462: loadGolden462, GATE_DEFAULT: GATE_DEFAULT, GATE_CK2_SEPBY: GATE_CK2_SEPBY,
   region: region, hostRegion: hostRegion, frozenRegion: frozenRegion, makeCalc: makeCalc, runSet: runSet, memStorage: memStorage,
   baseFields: baseFields, encode: encode, decode: decode, compare: compare, loadGolden: loadGolden, check: check, time: time };
 

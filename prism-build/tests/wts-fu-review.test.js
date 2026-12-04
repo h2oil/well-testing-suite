@@ -21,7 +21,9 @@ const J = (x) => JSON.parse(JSON.stringify(x));
 const mix = (...a) => Object.assign({}, ...a);
 const BASE = GOLD.SETS[0].vals;
 let CALC = null;
-function calc() { if (!CALC) CALC = GOLD.makeCalc(GOLD.hostRegion()); return CALC; }
+// 4.6.2: these host checks pin the v3.3.3 anchors of the frozen contract (_wts-fu-shapes.js), so the host runs the v3.3.1 steady laws
+// (WTS_wtsLaws 'v331'); the corrected 4.6.2 laws are pinned by tests/_wts-calc-v462.js and tests/wts-steady-laws.test.js
+function calc() { if (!CALC) CALC = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }); return CALC; }
 function flowOf(inputs) { const r = calc().run(mix(BASE, inputs || {})); if (!r.flow) throw new Error('no flow'); return r; }
 const NZ = { noise: { on: false } };
 const alarm = (st, id) => st.alarms.find((a) => a.id === id) || null;
@@ -133,7 +135,7 @@ module.exports = [
     wp: WP,
     opts: false,
     run(app, assert) {
-      const C = GOLD.makeCalc(GOLD.hostRegion()), W = C.sandbox.window, $ = C.sandbox.$;
+      const C = GOLD.makeCalc(GOLD.hostRegion(), { laws: GOLD.LEGACY_LAWS }), W = C.sandbox.window, $ = C.sandbox.$;
       const row = (html, nm) => { const m = new RegExp('<tr><td style="font-weight:600">' + nm.replace(/[()]/g, '\\$&') + '</td><td>([^<]*)</td><td>([^<]*)</td>').exec(html); return m ? [m[1], m[2]] : null; };
       const r = C.run(mix(BASE, { wts_bean2: '48' }));
       W.wtsRenderResults(r.flow, mix(X.RIG_DEFAULTS, { heaterChoke: true }));

@@ -710,6 +710,7 @@ const D2 = [
     opts: { sourceOverrides: require('./_wts-lineup-pin.js').legacyEngineOverrides() },
     run(app, assert, ctx) {
       const html = v331Html();
+      require('./_wts-lineup-pin.js').pinHost(app);   // 4.6.2: the host walk on the v3.3.1 steady laws too (the frozen frame was drawn on them)
       openWts(app);
       const cv = app.el('wts_cv');
       app.flush(2000);
@@ -733,6 +734,7 @@ const D2 = [
     wp: WP,
     integration: true,
     run(app, assert) {
+      require('./_wts-lineup-pin.js').pinHost(app);   // 4.6.2: the fixture's CK-102 outlet is built from the live choke T of the v3.3.1 laws
       const real = openWts(app);
       const cv = app.el('wts_cv'), L = app.win.WTS_DIAG_LAYOUT;
       const stub = stubSim(app, real, {});
