@@ -291,7 +291,7 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   (wall-clock budgets); --set all --workers 4 --write calibrates (out of fold, tightening-only threshold
                                   search on recorded label evidence, 3.4a-rule labels via --base-rule) and writes 49-calc-dfit-cal.js (WP8)
   smoke-test.js                 ← vm-sandboxed namespace + contract + no-perpetual-timer checks (347/347; 5 accounts checks of plan §12.3)
-  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2469 unique tests by --list; accept-runner = the runner's own --workers / --shard checks (4.7); 4.6.2 review fixes: units-sweep, calc-f462-metering, import-units, safety-f462, wts-steady-laws, welldyn-safety; welldyn-* = v4.6 / v4.6.1 Well Dynamics; wellperf-* = v4.3 / v4.4 / v4.5 Well Performance; calc-g1…g5 = host-calculator audit,
+  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2509 unique tests by --list; 4.7: fmt-f47, units-f47 (incl. the UA10 metric sweep gate), prism-confidence47 / prism-ranking47 / dfit-alpha47, livedata-f47; accept-runner = the runner's own --workers / --shard checks (4.7); 4.6.2 review fixes: units-sweep, calc-f462-metering, import-units, safety-f462, wts-steady-laws, welldyn-safety; welldyn-* = v4.6 / v4.6.1 Well Dynamics; wellperf-* = v4.3 / v4.4 / v4.5 Well Performance; calc-g1…g5 = host-calculator audit,
                                   calc-new1…4 = v1.7 calculators, calc-registry = plug-in contract, cheminj-* = v3.2
                                   Chemical Injection foundation / engine / page, buildup-* = v3.3 Build-up Surveillance
                                   (data, run, trend, synth, review, store, page, engine-a/b, shapes, integration, benchmark),
@@ -426,7 +426,7 @@ via numbered "rounds":
    one baseline "Google" remain in www/index.html (plan §9; acct-ios tests).
 
 6. **Verify**: `node --check prism-build/.tmp/wts-main.js`, `node prism-build/smoke-test.js`
-   (347/347 must pass), `node prism-build/accept-test.js --html --integration` (2469/2469; count with --list — `--file` matches by substring, so
+   (347/347 must pass), `node prism-build/accept-test.js --html --integration` (2509/2509; count with --list — `--file` matches by substring, so
    a per-file run must pass the full name, e.g. `--file wellperf-sens.test.js`) and
    `node prism-build/wts3d-test.js` (149 checks; on a Linux LF checkout the two CRLF checks fail; check 14 timing passes since v3.1);
    `--integration` needs `NODE_OPTIONS=--max-old-space-size=6144` (the default heap runs out in the help tests);
@@ -434,7 +434,7 @@ via numbered "rounds":
    15 GB machine; serial in one process runs out of a 6144 MB heap in the help files, so a full local run = --workers 1 or 2), `--shard i/n` takes a deterministic slice (works with `--list`); CI = `.github/workflows/web-ci.yml` (push / PR
    on Dev, master, dev-*: node --check, smoke, help-shots / build-user-guide / publish-site --check, www sync diff, wts-calc-golden
    --check, accept-test --html --integration in 4 shards with `--workers 1`; read-only, no secrets);
-   after server/ or accounts (66-69) changes also `node server/test/run.js` (278 tests on a throwaway cluster);
+   after server/ or accounts (66-69) changes also `node server/test/run.js` (285 tests on a throwaway cluster);
    after simulator (31/32/38) changes also `node prism-build/wts-sim-perf.js`; after host calcWTS changes
    `node prism-build/wts-calc-golden.js --check --time`.
 
@@ -799,6 +799,20 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   open with nothing saved (image cap); Well Dynamics: the engine API still accepts out-of-range bean / Hz (only the page refuses them), a dead
   oil well at 600 psig separator blocks and reopens ≈ 12 times an hour, ASSUMED constants BLOCK_DP 5 psi / BLOCK_HOLD_S 60 s / STARTUP_S 600 s /
   BLOCK_RELEASE_DP 25 psi; the metric gas-rate categories still read m³/d (not Sm³/d); the simulator CSV Unit column is not converted.
+- **4.7 lanes** (PROJECT-NOTES 4.7): number format — about 470 `toFixed` results stay point-decimal with 1,5 on (a point is always a
+  decimal mark there), DFIT engine message text and the Round 7 simulator texts (31 / 32 / 38) and the account admin counts (69) keep comma groups,
+  grouped paste is handled only in type=number fields, sensitivity lists typed before a toggle are not rewritten, the setting is read from storage
+  on each format call (≈ 0.3 µs); units — per-quantity metric pressure units (bar / MPa, units-12) not done (≈ 40 hand-written kPa strings), the
+  15 °C Sm³ basis is ≈ 0.23 % / 0.31 % off on the 14.73 / 14.65 psia pages with Std on "calculator default", the simulator equipment table (38),
+  compressor SCFM, live-data tags and the PRiSM import factor do not follow it, the sephand mesh-pad note still says ft/s, the basis select is not
+  in the help (text cap); PRiSM — the nested-model evidence thresholds were tuned on one synthetic well and a fault whose derivative departure
+  is ≈ 2σ of the noise (600 ft at ±0.5 psi) is now only "possible"; the noisy IARF window reaches ≥ 1 cycle, not the 4 the data hold, and at
+  ±1.5 psi 2 of 8 seeds still fall back to the last log cycle; DFIT α-sensitive runs keep η / p_n / geometry on the α = ½ closure, the pipeline
+  is ≈ 6–11 % slower, P10–P90 coverage stays below 80 % (calibrated:false); live data — historian bucket means are not time-weighted
+  (livedata-05) and the "Log form data" 5 s interval stays (both 4.8), history relabelled under 4.6.2 is not repaired, the Mini WellOS log pauses
+  while away and is lost on reload, a split Modbus block costs N single reads per poll until rebuilt; accounts — no hard cap on code tries per
+  account across client ranges (owner decision, would need a migration), the code e-mail flood remains (soft alert), docs/ACCOUNTS-PLAN.md T3 /
+  CSP appendix not updated for the enforced frame policy; CI — web-ci.yml not yet run on a hosted runner, help-shots --check needs ≈ 6 GB.
 - **DFIT (v3.4, 3.4a; WP8 calibration 4.6.1)** (docs/DFIT-PLAN.md §8.4, §8.7, Appendix D): `PRiSM_dfit_cal` is the WP8 table
   (900 synthetic cases, out of fold, "cal" low thresholds tightened to wLow 1 τ / R_vis 0.6): closure labels single high (97.0 %,
   Wilson lo 91.6 %) and single medium (87.6 %, lo 81.2 %) are calibrated and show their hit rate; low cells are measured only
@@ -829,7 +843,7 @@ node prism-build/smoke-test.js
 # Expect: "[ok] all 347 smoke-test checks passed"
 # PRiSM_MODELS total: 46 entries
 node prism-build/accept-test.js --html --integration
-# Expect: "[ok] all 2469 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
+# Expect: "[ok] all 2509 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
 ```
 
 If a check fails, the test prints which one. Common failures and fixes:
@@ -890,7 +904,7 @@ node prism-build/gui-sweep.js --mobile                       # click sweep at 39
 
 ---
 
-## Cumulative stats (as of 2026-12-03, v4.6.2)
+## Cumulative stats (as of 2026-12-04, v4.7)
 
 ```
 PRiSM source files:           01-21 + 33-37, 39, 51-59 (Round-8; 56-59 = DFIT) + tooling
@@ -901,10 +915,10 @@ Click-on-plot line tools:     24
 Decline curve types with EUR: 4 (Arps, Duong, SEPD, Fetkovich) + P10/P50/P90
 PVT correlations:             17 PRiSM PVT (Standing, DAK, Lee-Gonzalez, Beggs-Robinson, etc.); PRiSM_pvt_correlations 38 keys (18 A2 additions, provisional)
 Smoke-test checks:            347/347 pass
-Acceptance tests:             2469/2469 pass (unique, --list), 214 files (accept-test.js --html --integration, run file by file at 4.6.2; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
-Server tests:                 278/278 (node server/test/run.js; throwaway database cluster)
+Acceptance tests:             2509/2509 pass (unique, --list), 220 files (accept-test.js --html --integration --workers 1 at 4.7, ≈ 18 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
+Server tests:                 285/285 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
-                              Well performance course of 3 exercises (4.4), 227 screenshots (8,264,720 of the 8.27 MB cap at 4.6.2; the choke res shot is cropped to its two result boxes to fit — a new shot
+                              Well performance course of 3 exercises (4.4), 227 screenshots (8,265,366 of the 8.27 MB cap at 4.7 — the v4.7 release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
                               needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,327 / 136,469 bytes used at 4.6.2; 4.6 = the
                               Q21 line and Well Dynamics merged); wellperf guide complete for B (6 B card shots, wpJob action in help-shots.js), welldyn
                               guide (3 shots, welldynRun action), 17 "How do I…" tasks (wdload, wdgl in 4.6)
@@ -917,10 +931,20 @@ DFIT calibration (WP8):       dfit-validate.js --set all --workers 4 --write (4.
 3D simulator tests:           149 checks (wts3d-test.js; 147/149 on a Linux LF checkout — the two CRLF checks)
 Simulator perf gate:          wts-sim-perf.js (vs frozen v3.3.1: default ≈ 1.00-1.01 (4.6.2, idle machine: minima 1.024, pooled 1.035 / 1.05; both 1.508), both items in ≈ 1.45 / 1.6, ck2 ≈ 1.0 / 1.10,
                               cushion ≈ 1.10 / 1.15, line ≈ 0.9 / 1.05); wts-calc-golden.js --check --time
-Generated HTML:               ~189.7k lines (12.9 MB, LF); www bundle ~13.2 MB (+ www/help 8.2 MB images and the guide)
+Generated HTML:               ~190.9k lines (13.0 MB, LF); www bundle ~13.3 MB (+ www/help 8.2 MB images and the guide)
 ```
 
-Latest release: v4.6.2 (Calculation and safety fixes, both platforms; release title "Calculation and safety fixes"; App Store 4.6.2), dated
+Latest release: v4.7 (Units, formats and interpretation confidence, both platforms; four web-only accounts items inside ACCT markers; release
+title "Units, formats and interpretation confidence"; App Store 4.7), dated 2026-12-04, merging six lanes (PROJECT-NOTES 4.7): fmt (one app
+number format set by the 1,5 option, never the browser locale — `WTS_numFormat`, `WTS_parseNumber`; CSV / JSON Number and Unit columns; paste
+of app-formatted numbers; Metric legacy autosave canonical), units (`pressureA` psia / kPa(a), Sm³ labels, optional metric gas basis
+`wts_metric_gas_basis` 15 °C, metric text fixes, Well Dynamics / Well Performance metric inputs, UA10 metric sweep gate), prism (nested-model
+collapse via `PRiSM_featureEvidence` in `PRiSM_rankCandidates`, undetermined C held fixed, noisy IARF window retry, φ ≥ 1 / invalid inputs,
+DFIT α = 1 closure check and α table, provisional P10/P50/P90), livedata (deadband after a fault, per-tag Modbus exception alarm and "partial",
+block split on exception 2 / 3, historian keeps the recorded unit, Mini WellOS log across pages), accounts (range-bound sign-in codes under a
+lock, admin step-up with masked reads, frame-ancestors / X-Frame-Options DENY, ws 8.23.0 override; no DB migration; server tests 285) and ci
+(`.github/workflows/web-ci.yml`, accept-test `--workers` / `--shard`); on top of
+v4.6.2 (Calculation and safety fixes, both platforms; release title "Calculation and safety fixes"; App Store 4.6.2), dated
 2026-12-03, merging six review lanes (PROJECT-NOTES 4.6.2): units (exact metric restore via WTS_units.applyCanonical, volumeReading category,
 unit-switch re-runs, exact Unit Conversions), metering (AGA-3 x1 / liquid-Z guards, MPMS 5.3 turbine back pressure, Dual Choke 0.588, Separator
 Rating Z, GOR QC meter type), imports (build-up header units, Mini WellOS psig → psia, no stack overflow on large gauge files), safety (hydrate
@@ -1023,7 +1047,7 @@ as the 8th row of Test System Safety, THI hydrate design with real-gas J-T × 1.
 chemicals, pump settings ranked for classified areas with the air-driven liquid pump as the H1 default, surface discharge
 pressure / relief band, drive gas, calibration, tank; Hydrate-page rp-skip banner and Chemical & Dosage cross-link; Quick
 Report final + daily entries; 3.2b — H2S scavenger card, downhole capillary, LDHI screening, second expansion, batch — still
-to do), dated 2026-10-31, on top of v3.1.1 (iOS build warnings) and v3.1 (module-by-module review with the automated GUI sweep; metric-mode fixes; simulator rig-up + pressure-driven LCV-201 transfer, ~40 % faster sim; PRiSM undersaturated PVT, crop persistence, ω ≥ 0.95 ranking rule; Modbus BAD-quality + connect timeout; proprietary LICENSE; bridge exe signing in the release workflow), integrated 2026-10-01, on top of v3.0.2 (bridge 1.2.1 allows any device by default — re-installs replace an older installer's device list — one-click Windows installer; first published bridge release tag: `modbus-bridge-v1.2.2`) on top of v3.0.1 (bridge installers + setup guide, well-menu fix) and v3.0 (Mini WellOS + Modbus, multi-well projects, PRiSM workspace + gas, gas lift, standards review of metering/erosion/ESD/simulator safety, a11y/perf, UX), integrated 2026-09-30. App Store version = the in-app version: ci_post_clone.sh stamps MARKETING_VERSION from `RELEASE_NOTES[0].ver` (the same value as the label under the logo; currently **4.6.2**; build number = CI_BUILD_NUMBER). Keep the committed MARKETING_VERSION and the script's fallback `VERSION_BASE` equal to it (`tests/ios-native.test.js`). Once a version is released on the App Store, the next upload needs a newer release-notes entry — Apple rejects a version that is not higher (ITMS-90062).
+to do), dated 2026-10-31, on top of v3.1.1 (iOS build warnings) and v3.1 (module-by-module review with the automated GUI sweep; metric-mode fixes; simulator rig-up + pressure-driven LCV-201 transfer, ~40 % faster sim; PRiSM undersaturated PVT, crop persistence, ω ≥ 0.95 ranking rule; Modbus BAD-quality + connect timeout; proprietary LICENSE; bridge exe signing in the release workflow), integrated 2026-10-01, on top of v3.0.2 (bridge 1.2.1 allows any device by default — re-installs replace an older installer's device list — one-click Windows installer; first published bridge release tag: `modbus-bridge-v1.2.2`) on top of v3.0.1 (bridge installers + setup guide, well-menu fix) and v3.0 (Mini WellOS + Modbus, multi-well projects, PRiSM workspace + gas, gas lift, standards review of metering/erosion/ESD/simulator safety, a11y/perf, UX), integrated 2026-09-30. App Store version = the in-app version: ci_post_clone.sh stamps MARKETING_VERSION from `RELEASE_NOTES[0].ver` (the same value as the label under the logo; currently **4.7**; build number = CI_BUILD_NUMBER). Keep the committed MARKETING_VERSION and the script's fallback `VERSION_BASE` equal to it (`tests/ios-native.test.js`). Once a version is released on the App Store, the next upload needs a newer release-notes entry — Apple rejects a version that is not higher (ITMS-90062).
 
 **Shared engines (reuse, never duplicate):** `PRiSM_dfit_pipeline` (57; the only place that knows the DFIT stage order, with a
 Job twin), `WTS_wellbore` (48-calc-wellbore: survey, strings, column, `convert`, `csys`, `stepRate`, `ramp`, `hammerQuick`),
