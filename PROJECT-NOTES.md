@@ -5,6 +5,22 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.6.2 (draft)
+
+- **Units lane (f462/units).** Restore of a saved page in Metric now goes through `WTS_units.applyCanonical` (category display
+  rounding + memo of the stored canonical text): before, the host restore rounded every stored value with a fixed 1-dp / 4-dp rule and
+  kept no memo, so 331 edited inputs on plug-in pages drifted on a metric reopen (base pressure 14.696 → 101.3 kPa = 14.6923 psia, and
+  the field no longer followed the Std selector) — now 0 (units-01 / process-01). New `volumeReading` category (4 dp both sides) for
+  totalizer / meter / tank readings that are differenced (ms_*, og_m0/1, tk_v1/2, pv_bpv / pv_to / pv_tc / pv_am0/1 / pv_iv*): re-typing
+  a shown metric reading moved MCF +0.8 % and the audit oil rate −2.2 %, now < 0.006 % (metering-01). Metric display dp pinned for
+  temperature / tempDelta (2) and length (3) — canonical exact through the memo (units-10). Well Performance ESP / Studies inputs are
+  tagged on every render (units-03). AGA-3, Dual Choke, Choke Flow and Gas Calculations re-run their shown results on a unit switch
+  (units-06). Unit Conversions page on exact SI definitions, Sm³ = same base as scf (60 °F / 14.696 psia, the units-layer convention,
+  stated on the page), new "Sm3/d (15C)" row, Nm³ / Sm³(15 °C) = 288.15 / 273.15 (process-06 / units-08 / crosscut-06; the gas-rate
+  category labels were not relabelled to Sm³). Duplicate `sandLoading` key removed (crosscut-11). New test file
+  `tests/units-sweep.test.js` (US1–US8; US1 = per-route metric sweep, edit → save → reopen imperial / metric → canonical values
+  identical and tags kept, ≈ 21 s).
+
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 
 Review-fix round: DFIT closure cells without a §8.4 target (single low, range low) are written met:false by dfit-validate.js and

@@ -150,7 +150,9 @@
         // Temperature with offset.
         temperature: {
             imperial: { unit: 'F',  label: '°F', factor: 5/9, offset: 32 },
-            metric:   { unit: 'C',  label: '°C', factor: 1,   offset: 0 }
+            // 4.6.2 (units-10): 2 dp in °C (60 °F shows 15.56, not 15.5556); the
+            // canonical value stays exact through the memo (see _convertInputEl).
+            metric:   { unit: 'C',  label: '°C', factor: 1,   offset: 0, dp: 2 }
         },
         // Absolute temperature (no offset).
         tempAbsolute: {
@@ -160,7 +162,7 @@
         // Length.
         length: {
             imperial: { unit: 'ft', label: 'ft', factor: 0.3048, offset: 0 },
-            metric:   { unit: 'm',  label: 'm',  factor: 1,      offset: 0 }
+            metric:   { unit: 'm',  label: 'm',  factor: 1,      offset: 0, dp: 3 }   // 4.6.2 (units-10)
         },
         lengthSmall: {
             imperial: { unit: 'in', label: 'in', factor: 25.4, offset: 0 },
@@ -187,6 +189,16 @@
         volume: {
             imperial: { unit: 'bbl', label: 'bbl', factor: 0.158987, offset: 0 },
             metric:   { unit: 'm3',  label: 'm³',  factor: 1,        offset: 0 }
+        },
+        // 4.6.2 (metering-01): meter / totalizer readings and tank gauges that a
+        // calculation DIFFERENCES (final − initial). Same units and factor as
+        // 'volume', but a flip keeps 4 decimals on both sides (0.1 L in m³,
+        // 0.0001 bbl) instead of the generic 1 dp at >= 100, so re-typing a shown
+        // reading of 123,456.78 bbl (19,628.03 m³) moves a 10 bbl difference by
+        // < 0.01 % (MPMS 12.2 discrimination 0.01 bbl / 0.001 m³).
+        volumeReading: {
+            imperial: { unit: 'bbl', label: 'bbl', factor: 0.158987, offset: 0, dp: 4 },
+            metric:   { unit: 'm3',  label: 'm³',  factor: 1,        offset: 0, dp: 4 }
         },
         volumeSmall: {
             imperial: { unit: 'gal', label: 'gal', factor: 3.78541, offset: 0 },
@@ -307,12 +319,6 @@
             imperial: { unit: 'Btu/hr/F', label: 'Btu/hr/°F', factor: 0.5275, offset: 0 },
             metric:   { unit: 'W/K',      label: 'W/K',       factor: 1,      offset: 0 }
         },
-        // v3.1: solids loading of a gas stream (sand rate per standard gas volume):
-        // 1 lb/MMscf = 0.45359237 kg / 28,316.85 Sm³ = 16.0185 kg per 10⁶ Sm³ (= mg/Sm³).
-        sandLoading: {
-            imperial: { unit: 'lb/MMscf', label: 'lb/MMscf', factor: 16.0184634, offset: 0 },
-            metric:   { unit: 'kg/1e6m3', label: 'kg/10⁶ Sm³', factor: 1, offset: 0 }
-        },
         // v3.1: liquid product volume per mass (e.g. H2S scavenger consumption):
         // 1 US gal/lb = 3.785411784 L / 0.45359237 kg = 8.34540 L/kg.
         volPerMass: {
@@ -361,7 +367,7 @@
         // Temperature DIFFERENCE (safety margins, depressions): no offset.
         tempDelta: {
             imperial: { unit: 'dF', label: '°F', factor: 5 / 9, offset: 0 },
-            metric:   { unit: 'dC', label: '°C', factor: 1,     offset: 0 }
+            metric:   { unit: 'dC', label: '°C', factor: 1,     offset: 0, dp: 2 }
         },
         // Wind speed.
         windSpeed: {
@@ -653,8 +659,8 @@
                 tc_d:    'lengthCm',
                 tc_l:    'lengthFtCm',    // feet in imperial
                 tc_fl:   'lengthCm',
-                tk_v1:   'volume',
-                tk_v2:   'volume',
+                tk_v1:   'volumeReading',
+                tk_v2:   'volumeReading',
                 tk_t1:   'time',
                 tk_t2:   'time',
                 tw_ppg:  'densityLiquid',
@@ -738,8 +744,8 @@
                 og_int:   'timeMin',
                 og_api:   'api',
                 og_ht:    'temperature',
-                og_m0:    'volume',
-                og_m1:    'volume',
+                og_m0:    'volumeReading',
+                og_m1:    'volumeReading',
                 og_olt:   'temperature',
                 og_bsw:   'percent',
                 og_mf:    'dimensionless',
@@ -755,11 +761,12 @@
         },
         mcfshr: {
             inputs: {
-                ms_ti: 'volume',
-                ms_tf: 'volume',
-                ms_si: 'volume',
-                ms_sf: 'volume',
-                ms_ss: 'volume'
+                // meter / tank readings (differenced): volumeReading (4.6.2, metering-01)
+                ms_ti: 'volumeReading',
+                ms_tf: 'volumeReading',
+                ms_si: 'volumeReading',
+                ms_sf: 'volumeReading',
+                ms_ss: 'volumeReading'
             },
             outputs: {}
         },
@@ -1178,6 +1185,33 @@
         if (shown === '' || !isFinite(n)) return shown;
         var c = convertCategory(n, cat, 'metric', 'imperial');
         return (typeof c === 'number' && isFinite(c)) ? String(Number(c.toPrecision(12))) : shown;
+    }
+    // 4.6.2 (units-01 / process-01): show a STORED canonical (imperial) value
+    // in a tagged input that already displays the active system (the host's
+    // page-autosave / project restore, after tagInput ran). The text goes
+    // through the category's display rounding (pressureBase keeps 101.325 kPa)
+    // and the memo keeps the stored text, so the canonical read returns it
+    // exactly while the field is untouched. Works in and outside a canonical
+    // context (native setter). Returns
+    //   null  — not applicable (imperial, untagged, not yet flipped, or not a
+    //           number): the caller writes the text itself;
+    //   true  — the display text or the canonical value changed;
+    //   false — nothing changed.
+    function applyCanonical(el, v) {
+        if (!el || !('value' in el)) return null;
+        var cat = (el.dataset && el.dataset.wtsUnitCat) || (el.getAttribute && el.getAttribute('data-wts-unit-cat'));
+        if (!cat || !CATEGORIES[cat] || !el.__wts_flipped || _state.system === 'imperial') return null;
+        var s = (v == null) ? '' : String(v), n = parseFloat(s);
+        if (s === '' || !isFinite(n)) return null;
+        var d = convertCategory(n, cat, 'imperial', _state.system);
+        if (typeof d !== 'number' || !isFinite(d)) return null;
+        var shownNew = String(_roundForDisplay(d, cat, _state.system));
+        var before = String(_nget(el));
+        // Canonical value the field stands for right now (memo-exact or re-derived).
+        var curCanon = parseFloat(_canonicalText(el, cat));
+        if (before !== shownNew) _nset(el, shownNew);
+        el.__wts_memo = { cat: cat, sys: 'imperial', orig: s, shown: String(_nget(el)) };
+        return before !== String(_nget(el)) || curCanon !== n;
     }
     function _accGet() {
         var cat = this.getAttribute && this.getAttribute('data-wts-unit-cat');
@@ -2191,6 +2225,8 @@
         inCanonicalContext: function () { return _ctxDepth > 0; },
         // The text actually on screen for an input, in any context.
         displayValue: function (el) { return el ? String(_nget(el)) : ''; },
+        // Restore a stored canonical value into a flipped tagged input (4.6.2).
+        applyCanonical: applyCanonical,
 
         CATEGORIES: CATEGORIES,
         MANIFEST: MANIFEST,

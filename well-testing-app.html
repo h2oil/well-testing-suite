@@ -1281,11 +1281,18 @@ function __applyCtrlValue(el, v) {
     let s = String(v);
     const cat = __unitCat(el), U = __unitsApi();
     if(cat && U && el.__wts_flipped && U.getSystem() === 'metric') {
-        // Field was already flipped to metric display — convert the canonical value.
-        const n = parseFloat(s);
-        if(isFinite(n)) {
-            const c = U.convertCategory(n, cat, 'imperial', 'metric');
-            if(typeof c === 'number' && isFinite(c)) s = String(Number(c.toFixed(Math.abs(c) >= 100 ? 1 : 4)));
+        // Field was already flipped to metric display — show the stored canonical value
+        // with the category's display rounding and keep it exact in the memo (4.6.2,
+        // units-01: the old fixed 1-dp rule turned 14.696 psia into 101.3 kPa = 14.6923).
+        if(typeof U.applyCanonical === 'function') {
+            const r = U.applyCanonical(el, s);
+            if(r !== null) return r;
+        } else {
+            const n = parseFloat(s);
+            if(isFinite(n)) {
+                const c = U.convertCategory(n, cat, 'imperial', 'metric');
+                if(typeof c === 'number' && isFinite(c)) s = String(Number(c.toFixed(Math.abs(c) >= 100 ? 1 : 4)));
+            }
         }
     }
     const before = el.value;
@@ -2093,7 +2100,12 @@ const __UNIT_RECALC = {
     elec:      [['calcMudPump','mp_res']],
     aircomp:   [['calcAirComp','ac_res']],
     pipesz:    [['calcPipeSz','pp_res'], ['calcPipeErosion','ev_res']],
-    flare:     [['calcFlare','fl_res']]
+    flare:     [['calcFlare','fl_res']],
+    // 4.6.2 (units-06): these pages also format results with _uFmt / metric companions
+    aga3:      [['calcAGA3','a_res']],
+    choke:     [['calcChoke','c_res']],
+    chokeflow: [['calcChokeGas','cf_gres'], ['calcChokeOil','cf_ores']],
+    gascalc:   [['calcGasVel','gv_res'], ['calcGasQuick','gq_res'], ['calcGasGrad','gg_res'], ['calcGasGradSimple','gs_res']]
 };
 document.addEventListener('wts:unit-system-changed', () => {
     (__UNIT_RECALC[page] || []).forEach(([fn, resId]) => {
@@ -5122,32 +5134,55 @@ window.agaExportPDF = function(){
 // ═══════════════════════════════════════
 // UNIT CONVERSIONS
 // ═══════════════════════════════════════
+// 4.6.2 (process-06 / units-08 / crosscut-06): every unit is defined by its exact SI
+// value (ft = 0.3048 m, lb = 0.45359237 kg, US gal = 231 in³, psi = lbf/in², BTU(IT),
+// atm = 101.325 kPa, mmHg = 13.5951 g/cm³ × g₀ mm) and converted through SI, so 1 ft reads
+// 30.48 cm, not 30.479999. Gas rates are in scf/d at 60 °F / 14.696 psia; 'Sm3' is a
+// cubic metre at the SAME base (the units layer's convention), 'Sm3 (15C)' and 'Nm3' are
+// at 15 °C / 0 °C and 101.325 kPa, converted to the scf base as an ideal gas (P / T).
+const UC_FT = 0.3048, UC_IN = 0.0254, UC_LB = 0.45359237, UC_G0 = 9.80665;
+const UC_FT3 = UC_FT * UC_FT * UC_FT, UC_GAL = 231 * UC_IN * UC_IN * UC_IN, UC_BBL = 42 * UC_GAL;
+const UC_PSI_KPA = UC_LB * UC_G0 / (UC_IN * UC_IN) / 1000;           // 6.894757293168 kPa
+const UC_SCF_PER_M3 = 1 / UC_FT3;                                     // 35.3146667 (same base)
+const UC_SCF_P = 14.696, UC_SCF_T = 459.67 + 60, UC_ATM_PSIA = 101.325 / UC_PSI_KPA;
+const UC_SCF_PER_M3_AT = (tC) => UC_SCF_PER_M3 * (UC_ATM_PSIA / UC_SCF_P) * (UC_SCF_T / ((tC + 273.15) * 1.8));
+const UC_BTU_KJ = 1.05505585262;
 const UC = {
-    'Gas Flow Rate': { u:['SCF/D','MSCF/D','MMSCF/D','Sm3/d','Nm3/d','Sm3/hr'], f:{
-        'SCF/D':1,'MSCF/D':1e3,'MMSCF/D':1e6,'Sm3/d':35.3147,'Nm3/d':37.326,'Sm3/hr':35.3147*24}},
+    'Gas Flow Rate': { u:['SCF/D','MSCF/D','MMSCF/D','Sm3/d','Sm3/hr','Sm3/d (15C)','Nm3/d'],
+        note:'scf at 60 °F / 14.696 psia; Sm3 = the same base; Sm3 (15C) = 15 °C, Nm3 = 0 °C, both at 101.325 kPa (ideal gas)', f:{
+        'SCF/D':1,'MSCF/D':1e3,'MMSCF/D':1e6,'Sm3/d':UC_SCF_PER_M3,'Sm3/hr':UC_SCF_PER_M3*24,
+        'Sm3/d (15C)':UC_SCF_PER_M3_AT(15),'Nm3/d':UC_SCF_PER_M3_AT(0)}},
     'Liquid Flow Rate': { u:['BPD','m3/d','gal/min','L/min','ft3/min'], f:{
-        // 1 ft³/min = 1440 ft³/d ÷ 5.614583 ft³/bbl = 256.475 BPD (audit G2: was 2.414)
-        'BPD':1,'m3/d':6.28981,'gal/min':34.2857,'L/min':9.0574,'ft3/min':256.475}},
-    'Pressure': { u:['psi','bar','kPa','MPa','atm','mmHg','inH2O','kg/cm2'], f:{
-        'psi':1,'bar':14.5038,'kPa':0.145038,'MPa':145.038,'atm':14.696,'mmHg':0.019337,'inH2O':0.036127,'kg/cm2':14.2233}},
+        // in m³/d (1 ft³/min = 1440 ft³/d = 256.475 BPD)
+        'BPD':UC_BBL,'m3/d':1,'gal/min':UC_GAL*1440,'L/min':1.44,'ft3/min':UC_FT3*1440}},
+    'Pressure': { u:['psi','bar','kPa','MPa','atm','mmHg','inH2O','kg/cm2'],
+        note:'inH2O at 39.2 °F (4 °C); mmHg at 0 °C', f:{
+        // in kPa
+        'psi':UC_PSI_KPA,'bar':100,'kPa':1,'MPa':1000,'atm':101.325,'mmHg':0.133322387415,'inH2O':0.249088908333,'kg/cm2':98.0665}},
     'Temperature': { u:['F','C','K','R'], special:true, fn:(v,f,t)=>{
         let K; if(f==='F') K=(v-32)*5/9+273.15; else if(f==='C') K=v+273.15; else if(f==='K') K=v; else K=v*5/9;
         if(t==='F') return(K-273.15)*9/5+32; if(t==='C') return K-273.15; if(t==='K') return K; if(t==='R') return K*9/5; return v;
     }},
     'Length': { u:['ft','m','in','cm','mm','km','miles','yards'], f:{
-        'ft':1,'m':3.28084,'in':1/12,'cm':0.0328084,'mm':0.00328084,'km':3280.84,'miles':5280,'yards':3}},
+        // in m
+        'ft':UC_FT,'m':1,'in':UC_IN,'cm':0.01,'mm':0.001,'km':1000,'miles':5280*UC_FT,'yards':3*UC_FT}},
     'Density': { u:['lb/ft3','kg/m3','g/cm3','lb/gal','API','SG'], special:true, fn:(v,f,t)=>{
-        let k; if(f==='lb/ft3') k=v*16.0185; else if(f==='kg/m3') k=v; else if(f==='g/cm3') k=v*1000;
-        else if(f==='lb/gal') k=v*119.826; else if(f==='API') k=141.5/(v+131.5)*999;
+        const LBFT3=UC_LB/UC_FT3, LBGAL=UC_LB/UC_GAL;                // 16.0184634, 119.826427 kg/m³
+        let k; if(f==='lb/ft3') k=v*LBFT3; else if(f==='kg/m3') k=v; else if(f==='g/cm3') k=v*1000;
+        else if(f==='lb/gal') k=v*LBGAL; else if(f==='API') k=141.5/(v+131.5)*999;
         else k=v*999;
-        if(t==='lb/ft3') return k/16.0185; if(t==='kg/m3') return k; if(t==='g/cm3') return k/1000;
-        if(t==='lb/gal') return k/119.826; if(t==='API') return 141.5/(k/999)-131.5; if(t==='SG') return k/999; return v;
+        if(t==='lb/ft3') return k/LBFT3; if(t==='kg/m3') return k; if(t==='g/cm3') return k/1000;
+        if(t==='lb/gal') return k/LBGAL; if(t==='API') return 141.5/(k/999)-131.5; if(t==='SG') return k/999; return v;
     }},
-    'Viscosity': { u:['cP','Pa.s','lb/(ft.s)'], f:{'cP':1,'Pa.s':1000,'lb/(ft.s)':1488.16}},
-    'Volume': { u:['bbl','ft3','m3','gal(US)','L'], f:{'bbl':1,'ft3':0.178108,'m3':6.28981,'gal(US)':1/42,'L':1/158.987}},
-    'Energy': { u:['BTU','kJ','MJ','therm','kWh'], f:{'BTU':1,'kJ':0.947817,'MJ':947.817,'therm':99976.1,'kWh':3412.14}},
+    // in cP (1 lb/(ft·s) = 0.45359237 / 0.3048 Pa·s)
+    'Viscosity': { u:['cP','Pa.s','lb/(ft.s)'], f:{'cP':1,'Pa.s':1000,'lb/(ft.s)':1000*UC_LB/UC_FT}},
+    // in m³
+    'Volume': { u:['bbl','ft3','m3','gal(US)','L'], f:{'bbl':UC_BBL,'ft3':UC_FT3,'m3':1,'gal(US)':UC_GAL,'L':0.001}},
+    // in kJ (BTU = International Table; US therm = 100,000 BTU at 59 °F = 105,480.4 kJ)
+    'Energy': { u:['BTU','kJ','MJ','therm','kWh'], f:{'BTU':UC_BTU_KJ,'kJ':1,'MJ':1000,'therm':105480.4,'kWh':3600}},
+    // in kg
     'Mass': { u:['lb','kg','ton(short)','tonne(metric)','oz','g'], f:{
-        'lb':1,'kg':2.20462,'ton(short)':2000,'tonne(metric)':2204.62,'oz':1/16,'g':0.00220462}},
+        'lb':UC_LB,'kg':1,'ton(short)':2000*UC_LB,'tonne(metric)':1000,'oz':UC_LB/16,'g':0.001}},
 };
 let ucCat=Object.keys(UC)[0], ucFrom='', ucTo='', ucVal=1;
 
@@ -5193,7 +5228,7 @@ function renderUnits(body) {
     </div>`);
     body.appendChild(card);
 
-    const refCard=el('div','card',`<div class="card-title">Quick Reference</div><table class="dtable" id="uc_ref"></table>`);
+    const refCard=el('div','card',`<div class="card-title">Quick Reference</div><table class="dtable" id="uc_ref"></table>${cat.note?'<div id="uc_note" style="font-size:11px;color:var(--text2);margin-top:6px">Basis: '+cat.note+'</div>':''}`);
     body.appendChild(refCard);
 
     $('uc_val').oninput=()=>{ucVal=$('uc_val').value;doConv();};
@@ -51237,7 +51272,9 @@ _registerPanel(6, {
         // Temperature with offset.
         temperature: {
             imperial: { unit: 'F',  label: '°F', factor: 5/9, offset: 32 },
-            metric:   { unit: 'C',  label: '°C', factor: 1,   offset: 0 }
+            // 4.6.2 (units-10): 2 dp in °C (60 °F shows 15.56, not 15.5556); the
+            // canonical value stays exact through the memo (see _convertInputEl).
+            metric:   { unit: 'C',  label: '°C', factor: 1,   offset: 0, dp: 2 }
         },
         // Absolute temperature (no offset).
         tempAbsolute: {
@@ -51247,7 +51284,7 @@ _registerPanel(6, {
         // Length.
         length: {
             imperial: { unit: 'ft', label: 'ft', factor: 0.3048, offset: 0 },
-            metric:   { unit: 'm',  label: 'm',  factor: 1,      offset: 0 }
+            metric:   { unit: 'm',  label: 'm',  factor: 1,      offset: 0, dp: 3 }   // 4.6.2 (units-10)
         },
         lengthSmall: {
             imperial: { unit: 'in', label: 'in', factor: 25.4, offset: 0 },
@@ -51274,6 +51311,16 @@ _registerPanel(6, {
         volume: {
             imperial: { unit: 'bbl', label: 'bbl', factor: 0.158987, offset: 0 },
             metric:   { unit: 'm3',  label: 'm³',  factor: 1,        offset: 0 }
+        },
+        // 4.6.2 (metering-01): meter / totalizer readings and tank gauges that a
+        // calculation DIFFERENCES (final − initial). Same units and factor as
+        // 'volume', but a flip keeps 4 decimals on both sides (0.1 L in m³,
+        // 0.0001 bbl) instead of the generic 1 dp at >= 100, so re-typing a shown
+        // reading of 123,456.78 bbl (19,628.03 m³) moves a 10 bbl difference by
+        // < 0.01 % (MPMS 12.2 discrimination 0.01 bbl / 0.001 m³).
+        volumeReading: {
+            imperial: { unit: 'bbl', label: 'bbl', factor: 0.158987, offset: 0, dp: 4 },
+            metric:   { unit: 'm3',  label: 'm³',  factor: 1,        offset: 0, dp: 4 }
         },
         volumeSmall: {
             imperial: { unit: 'gal', label: 'gal', factor: 3.78541, offset: 0 },
@@ -51394,12 +51441,6 @@ _registerPanel(6, {
             imperial: { unit: 'Btu/hr/F', label: 'Btu/hr/°F', factor: 0.5275, offset: 0 },
             metric:   { unit: 'W/K',      label: 'W/K',       factor: 1,      offset: 0 }
         },
-        // v3.1: solids loading of a gas stream (sand rate per standard gas volume):
-        // 1 lb/MMscf = 0.45359237 kg / 28,316.85 Sm³ = 16.0185 kg per 10⁶ Sm³ (= mg/Sm³).
-        sandLoading: {
-            imperial: { unit: 'lb/MMscf', label: 'lb/MMscf', factor: 16.0184634, offset: 0 },
-            metric:   { unit: 'kg/1e6m3', label: 'kg/10⁶ Sm³', factor: 1, offset: 0 }
-        },
         // v3.1: liquid product volume per mass (e.g. H2S scavenger consumption):
         // 1 US gal/lb = 3.785411784 L / 0.45359237 kg = 8.34540 L/kg.
         volPerMass: {
@@ -51448,7 +51489,7 @@ _registerPanel(6, {
         // Temperature DIFFERENCE (safety margins, depressions): no offset.
         tempDelta: {
             imperial: { unit: 'dF', label: '°F', factor: 5 / 9, offset: 0 },
-            metric:   { unit: 'dC', label: '°C', factor: 1,     offset: 0 }
+            metric:   { unit: 'dC', label: '°C', factor: 1,     offset: 0, dp: 2 }
         },
         // Wind speed.
         windSpeed: {
@@ -51740,8 +51781,8 @@ _registerPanel(6, {
                 tc_d:    'lengthCm',
                 tc_l:    'lengthFtCm',    // feet in imperial
                 tc_fl:   'lengthCm',
-                tk_v1:   'volume',
-                tk_v2:   'volume',
+                tk_v1:   'volumeReading',
+                tk_v2:   'volumeReading',
                 tk_t1:   'time',
                 tk_t2:   'time',
                 tw_ppg:  'densityLiquid',
@@ -51825,8 +51866,8 @@ _registerPanel(6, {
                 og_int:   'timeMin',
                 og_api:   'api',
                 og_ht:    'temperature',
-                og_m0:    'volume',
-                og_m1:    'volume',
+                og_m0:    'volumeReading',
+                og_m1:    'volumeReading',
                 og_olt:   'temperature',
                 og_bsw:   'percent',
                 og_mf:    'dimensionless',
@@ -51842,11 +51883,12 @@ _registerPanel(6, {
         },
         mcfshr: {
             inputs: {
-                ms_ti: 'volume',
-                ms_tf: 'volume',
-                ms_si: 'volume',
-                ms_sf: 'volume',
-                ms_ss: 'volume'
+                // meter / tank readings (differenced): volumeReading (4.6.2, metering-01)
+                ms_ti: 'volumeReading',
+                ms_tf: 'volumeReading',
+                ms_si: 'volumeReading',
+                ms_sf: 'volumeReading',
+                ms_ss: 'volumeReading'
             },
             outputs: {}
         },
@@ -52265,6 +52307,33 @@ _registerPanel(6, {
         if (shown === '' || !isFinite(n)) return shown;
         var c = convertCategory(n, cat, 'metric', 'imperial');
         return (typeof c === 'number' && isFinite(c)) ? String(Number(c.toPrecision(12))) : shown;
+    }
+    // 4.6.2 (units-01 / process-01): show a STORED canonical (imperial) value
+    // in a tagged input that already displays the active system (the host's
+    // page-autosave / project restore, after tagInput ran). The text goes
+    // through the category's display rounding (pressureBase keeps 101.325 kPa)
+    // and the memo keeps the stored text, so the canonical read returns it
+    // exactly while the field is untouched. Works in and outside a canonical
+    // context (native setter). Returns
+    //   null  — not applicable (imperial, untagged, not yet flipped, or not a
+    //           number): the caller writes the text itself;
+    //   true  — the display text or the canonical value changed;
+    //   false — nothing changed.
+    function applyCanonical(el, v) {
+        if (!el || !('value' in el)) return null;
+        var cat = (el.dataset && el.dataset.wtsUnitCat) || (el.getAttribute && el.getAttribute('data-wts-unit-cat'));
+        if (!cat || !CATEGORIES[cat] || !el.__wts_flipped || _state.system === 'imperial') return null;
+        var s = (v == null) ? '' : String(v), n = parseFloat(s);
+        if (s === '' || !isFinite(n)) return null;
+        var d = convertCategory(n, cat, 'imperial', _state.system);
+        if (typeof d !== 'number' || !isFinite(d)) return null;
+        var shownNew = String(_roundForDisplay(d, cat, _state.system));
+        var before = String(_nget(el));
+        // Canonical value the field stands for right now (memo-exact or re-derived).
+        var curCanon = parseFloat(_canonicalText(el, cat));
+        if (before !== shownNew) _nset(el, shownNew);
+        el.__wts_memo = { cat: cat, sys: 'imperial', orig: s, shown: String(_nget(el)) };
+        return before !== String(_nget(el)) || curCanon !== n;
     }
     function _accGet() {
         var cat = this.getAttribute && this.getAttribute('data-wts-unit-cat');
@@ -53278,6 +53347,8 @@ _registerPanel(6, {
         inCanonicalContext: function () { return _ctxDepth > 0; },
         // The text actually on screen for an input, in any context.
         displayValue: function (el) { return el ? String(_nget(el)) : ''; },
+        // Restore a stored canonical value into a flipped tagged input (4.6.2).
+        applyCanonical: applyCanonical,
 
         CATEGORIES: CATEGORIES,
         MANIFEST: MANIFEST,
@@ -151575,13 +151646,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var TITLE = 'Meter Proving & Net Standard Volume';
     var SUB = 'Meter factor from prover runs with repeatability, CTL/CPL (API MPMS 11.1), S&W and net standard volume (API MPMS 12.2), with a net-oil audit trail';
     var UNITS = {
-        pv_bpv: 'volume', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
+        // meter / prover readings: volumeReading keeps 4 dp on a unit flip (4.6.2, metering-01)
+        pv_bpv: 'volumeReading', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
         pv_mft: 'percent',
-        pv_to: 'volume', pv_tc: 'volume', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
-        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volume', pv_am1: 'volume', pv_at: 'temperature',
+        pv_to: 'volumeReading', pv_tc: 'volumeReading', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
+        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volumeReading', pv_am1: 'volumeReading', pv_at: 'temperature',
         pv_absw: 'percent', pv_ap: 'pressureG', pv_agas: 'gasRateSmall'
     };
-    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volume'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
+    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volumeReading'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
     var IDS = {
         apiObs: 'pv_api', tHyd: 'pv_th', pe: 'pv_pe', bpv: 'pv_bpv', proverId: 'pv_pid', wall: 'pv_wall', prevMf: 'pv_prev', mfTol: 'pv_mft',
         tclose: 'pv_tc', ttm: 'pv_ttm', tpm: 'pv_tpm', tsw: 'pv_tsw', tmf: 'pv_tmf',
@@ -164698,7 +164770,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (rc && rc.classList) rc.classList.toggle('wp-off', !on);
         _glCard(on);
         if (!_byId('wpe_setcard')) { if (on) _drawPump(p); return; }
-        if (!S.tagged) { _tagAll(); S.tagged = true; _bindTable(); }
+        // tag / bind per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true; _bindTable();
         if (!on) return;
         _mdInfo(p);
         _drawPump(p);
@@ -171729,7 +171802,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── render (every solve) ─────────────────────────────────────────────────
     function render(live) {
         var p = P(); if (!p || !_byId('wpb_card')) return;
-        if (!S.tagged) { _tagAll(); S.tagged = true; }
+        // tag per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true;
         if (live) { if (_tab() === 'fcst' && S.fc) _drawFc(p); return; }
         _syncTabs(p);
         _renderTab(p);

@@ -290,13 +290,14 @@
     var TITLE = 'Meter Proving & Net Standard Volume';
     var SUB = 'Meter factor from prover runs with repeatability, CTL/CPL (API MPMS 11.1), S&W and net standard volume (API MPMS 12.2), with a net-oil audit trail';
     var UNITS = {
-        pv_bpv: 'volume', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
+        // meter / prover readings: volumeReading keeps 4 dp on a unit flip (4.6.2, metering-01)
+        pv_bpv: 'volumeReading', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
         pv_mft: 'percent',
-        pv_to: 'volume', pv_tc: 'volume', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
-        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volume', pv_am1: 'volume', pv_at: 'temperature',
+        pv_to: 'volumeReading', pv_tc: 'volumeReading', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
+        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volumeReading', pv_am1: 'volumeReading', pv_at: 'temperature',
         pv_absw: 'percent', pv_ap: 'pressureG', pv_agas: 'gasRateSmall'
     };
-    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volume'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
+    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volumeReading'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
     var IDS = {
         apiObs: 'pv_api', tHyd: 'pv_th', pe: 'pv_pe', bpv: 'pv_bpv', proverId: 'pv_pid', wall: 'pv_wall', prevMf: 'pv_prev', mfTol: 'pv_mft',
         tclose: 'pv_tc', ttm: 'pv_ttm', tpm: 'pv_tpm', tsw: 'pv_tsw', tmf: 'pv_tmf',

@@ -40761,13 +40761,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var TITLE = 'Meter Proving & Net Standard Volume';
     var SUB = 'Meter factor from prover runs with repeatability, CTL/CPL (API MPMS 11.1), S&W and net standard volume (API MPMS 12.2), with a net-oil audit trail';
     var UNITS = {
-        pv_bpv: 'volume', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
+        // meter / prover readings: volumeReading keeps 4 dp on a unit flip (4.6.2, metering-01)
+        pv_bpv: 'volumeReading', pv_pid: 'lengthSmall', pv_wall: 'lengthSmall', pv_api: 'api', pv_th: 'temperature', pv_pe: 'pressureG',
         pv_mft: 'percent',
-        pv_to: 'volume', pv_tc: 'volume', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
-        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volume', pv_am1: 'volume', pv_at: 'temperature',
+        pv_to: 'volumeReading', pv_tc: 'volumeReading', pv_ttm: 'temperature', pv_tpm: 'pressureG', pv_tsw: 'percent',
+        pv_aint: 'timeMin', pv_aapi: 'api', pv_aht: 'temperature', pv_am0: 'volumeReading', pv_am1: 'volumeReading', pv_at: 'temperature',
         pv_absw: 'percent', pv_ap: 'pressureG', pv_agas: 'gasRateSmall'
     };
-    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volume'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
+    for (var ri = 1; ri <= NR; ri++) { UNITS['pv_iv' + ri] = 'volumeReading'; UNITS['pv_tp' + ri] = 'temperature'; UNITS['pv_pp' + ri] = 'pressureG'; UNITS['pv_tm' + ri] = 'temperature'; UNITS['pv_pm' + ri] = 'pressureG'; }
     var IDS = {
         apiObs: 'pv_api', tHyd: 'pv_th', pe: 'pv_pe', bpv: 'pv_bpv', proverId: 'pv_pid', wall: 'pv_wall', prevMf: 'pv_prev', mfTol: 'pv_mft',
         tclose: 'pv_tc', ttm: 'pv_ttm', tpm: 'pv_tpm', tsw: 'pv_tsw', tmf: 'pv_tmf',
@@ -53884,7 +53885,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (rc && rc.classList) rc.classList.toggle('wp-off', !on);
         _glCard(on);
         if (!_byId('wpe_setcard')) { if (on) _drawPump(p); return; }
-        if (!S.tagged) { _tagAll(); S.tagged = true; _bindTable(); }
+        // tag / bind per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true; _bindTable();
         if (!on) return;
         _mdInfo(p);
         _drawPump(p);
@@ -60915,7 +60917,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── render (every solve) ─────────────────────────────────────────────────
     function render(live) {
         var p = P(); if (!p || !_byId('wpb_card')) return;
-        if (!S.tagged) { _tagAll(); S.tagged = true; }
+        // tag per element on every render: the page DOM is rebuilt on each visit (4.6.2, units-03)
+        _tagAll(); S.tagged = true;
         if (live) { if (_tab() === 'fcst' && S.fc) _drawFc(p); return; }
         _syncTabs(p);
         _renderTab(p);
