@@ -11,10 +11,13 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   that had more than 20 code sends or 30 failed codes in 24 h (all client ranges together) gets a range lock — each new sign-in
   code carries the asking client range inside its HMAC and a verify computes only the caller's range binding, so a code works
   only from the range it was sent to; below the thresholds codes still work across ranges (phones, dual-stack); the account
-  address gets one `notice_codes_guarded` a day. Audit reproduction on 4.6.2: 60 live codes after 30 ranges, a code sent to
+  address gets one `notice_codes_guarded` a day (the accounts-5 owner notice; new mail template); sign-in verifies of one address
+  are serialised by a transaction advisory lock (the counters are read unlocked). Audit reproduction on 4.6.2: 60 live codes after 30 ranges, a code sent to
   another range accepted (200) → refused (400) under the lock, the owner on their own range 200; expected hits for N ranges go
-  from ≈ 9N·2N/1e8 a day to ≤ 6e-6 + N·2e-7 (N = 2,360: ≈ 1 → ≈ 5e-4). Residual: the e-mail flood to the victim remains (soft
-  alert only), and under the lock a code asked on one network does not work on another. accounts-2: admin reads of opened
+  from ≈ 9N·2N/1e8 a day to ≤ 6e-6 + N·2e-7 (N = 2,360: ≈ 1 → ≈ 5e-4; still linear in N — 65,536 IPv6 /48 ranges ≈ 1.3e-2 a day).
+  Partly fixed: there is still no hard cap on tries per account across ranges (a hard cap lets a stranger lock the owner out —
+  an owner decision, and it would need a migration); the e-mail flood to the victim remains (soft alert only); under the lock a
+  code asked on one network does not work on another. accounts-2: admin reads of opened
   account data (full addresses, profiles, project summaries, the top companies / clients / fields) need an e-mail code step-up
   in the last 10 minutes; without it the summary and users list come back masked (`masked:true`), search and user details
   answer 403 reauth to an admin (still 404 to anyone else); audit rows carry `detail.unlocked`; the admin page (69 1.1.0)
@@ -22,9 +25,10 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every path (frame policy only — the
   allow-list CSP stays Report-Only; the web page frames no same-origin URL: the report print frame is srcdoc and the help reader
   is iOS only); the live-bundle check refuses a `_headers` without them; Chromium: a cross-origin frame of the page no longer
-  loads (41,835 characters of text before), the app page itself loads with no CSP violation. accounts-4: ws pinned to 8.23.0 through npm overrides (advisory range < 8.23.0, pulled in by the database driver
+  loads (41,835 characters of text before), the app page itself loads with no CSP violation. The account block digest (69) changed:
+  owner release checklist. accounts-4: ws pinned to 8.23.0 through npm overrides (advisory range < 8.23.0, pulled in by the database driver
   package); `npm audit --omit=dev` 0 (was 1 high); the server release verify job runs `npm audit --omit=dev --audit-level=high`.
-  Gates: server tests 284/284 (+6), acct-* 164/164 on the built HTML, smoke 347/347, publish-site --check, live bundle
+  Gates: server tests 285/285 (+7), acct-* 164/164 on the built HTML, smoke 347/347, publish-site --check, live bundle
   build + --check, platform-migrations --check (8 files, unchanged), secret scan 0.
 
 ---
