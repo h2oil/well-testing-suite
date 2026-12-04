@@ -121565,7 +121565,7 @@ V('✓', 'Simulator demo loaded', 'The demo replaced the configuration.')],
 example: { title: 'The simulator demo', setup: ['Select **Load simulator demo**.'],
 result: ['1 device, 37 tags, 34 of 34 app variables linked.', 'The bottom-hole gauge tag is in barg; Mini WellOS shows about {{5400|pressureG}} in field units.'],
 check: { kind: 'manual', reason: LIVE } },
-tips: ['The **Built-in Modbus simulator (virtual slave)** card: its live values, and a register map to copy.'],
+tips: ['The **Built-in Modbus simulator (virtual slave)** card: its live values and a register map to copy.'],
 pitfalls: ['A switched-off device or one without tags is not polled.'],
 refs: [{ std: 'Modbus Application Protocol Specification V1.1b3', note: 'tables, function codes, exceptions' }],
 related: ['wellos', 'historian'],
@@ -121628,7 +121628,7 @@ notice: 'Values keep the unit they were recorded in; Metric mode does not conver
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
 purpose: 'Records, trends, tabulates and exports tag data from Modbus, Mini WellOS and the Well Test form, on this device.',
-what: ['It records the [[modbus]] tags, the [[wellos]] form values, and the Well Test form while **Log form data** is ticked. Times are UTC, shown in local time.'],
+what: ['It records the [[modbus]] tags, the [[wellos]] form values and the Well Test form while **Log form data** is ticked. Times are UTC, shown in local time.'],
 when: ['Review a test, tag by tag, over hours or days.', 'Export data for a report or PRiSM.', 'Back up before clearing a device or changing the engine.'],
 steps: [
 { t: 'Select **Historian** in **Live Data**.', shot: 'view' },
@@ -166808,7 +166808,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
     // ── cases ────────────────────────────────────────────────────────────────
     function _cleanName(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); }
-    function _id() { return 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+    // 4.8.1 (integration): a per-session sequence number keeps ids unique when several cases are made in the same millisecond (the
+    // random part alone collided about once in seven 20-case runs; a duplicate id made remove() drop two cases)
+    var _seq = 0;
+    function _id() { _seq = (_seq + 1) % 46656; return 'c' + Date.now().toString(36) + _seq.toString(36) + Math.floor(Math.random() * 1296).toString(36); }
     function _scalarsOk(o) {
         var W = G.WTS_wp_model, S = (W && W.SCALARS) || {}, P = (W && W.IP_PREFIX) || 'wp_ip_', out = {};
         Object.keys(o || {}).forEach(function (id) {
