@@ -70383,6 +70383,7 @@ var TIERS = {
 // Snapshot paths that may be null (copy of WTS_sim.NULLABLE; §3.3)
 var NULLABLE = ['esd.cause','esd.tripT','surge.tFull_s','surge.pump.trip','surge.transfer.trip','rates.gor_scf_stb','rates.bsw_pct','rates.tank_stbd',
   'rates.shrink_pct','alarms[*].value','alarms[*].limit','alarmLog[*].sev','gauge.batches[*].gor_scf_stb','gauge.batches[*].bsw_pct',
+  'gauge.batches[*].mf','gauge.mf.factor','gauge.mf.twaRate_stbd','gauge.mf.last','health.achievedSpeed',   // 4.8 meter factor / speed lag
   'desander.dump.lastT','surge2.tFull_s','surge2.transfer.trip',
   'inputs.bean2','inputs.ck2Pos','cushion.tBreak',   // v1.5.0 (WTS_sim 1.5.0; SIM-FOLLOWUP §5.4, §6.3)
   'nodes.choke.beanFix',
@@ -122956,7 +122957,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.1', reviewedSrc: 'e49f43df', units: 'dual',
+  route: 'wts', reviewed: 'v4.1', reviewedSrc: '7d87f40b', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
