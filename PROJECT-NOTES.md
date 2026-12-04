@@ -14,15 +14,17 @@ PROJECT-NOTES; host auto-merges kept every lane's hunks (added-line check of eac
 rounds 1+2, 3+4, 2, 3, 4, 5, 6, 8, 9, 10 rebuilt (LF), reviewedSrc recomputed for prism / wellperf / welldyn / cheminj / wellos / historian; the
 release-notes help shots were stale (new entry) and re-taken — over the image cap by 1,552 B at first, so the v4.7 note and the first PRiSM item
 were shortened: images 8,265,366 of 8,270,000 B (cap not raised). Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html
---integration --workers 1 2509/2509 unique (the one first-run failure was help-shots --check on the stale release-notes shots; fixed and re-run with
+--integration --workers 1 2509/2509 unique on the final tree (b5b77c0; the one failure of the first run was help-shots --check on the stale release-notes shots; fixed and re-run with
 the help, release-notes and CLAUDE.md files); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7, 24/24); wellperf-validate ok (D17 PASS,
 62/62, 3 rows ms over cap, E ok); dfit-validate --quick ok (quick targets missed on small counts, as before); wts-calc-golden --check --time ok
 (2.97 / 2.87); wts-sim-perf ok (1.021 / pooled 1.047, both 1.514); wts3d-test 147/149 (the two CRLF checks on LF); help-shots / build-user-guide
 / publish-site --check ok; ux-layout-check --web 135 checks ok; server tests 285/285 (port 54070); build-live + --check ok; platform-migrations
 --check 8 files (no new migration). GUI sweep (full passes incl. Metric and decimal comma) of prism, aga3, wellos, modbus, units, wellperf,
-welldyn, buildup: 0 real errors — one non-reproducible SQLite library rejection during the modbus decimal-comma re-render (`isReady` in the
-bundled sqlite3.mjs; a re-run of modbus / wellos was clean), PRiSM Metric labels in field units by design, a second Clear on an empty Mini WellOS
-log repeats the same note (no-effect warning); account route swept alone (in account mode the Metric / decimal-comma passes cannot click past the
+welldyn, buildup: one open intermittent error — `Cannot read properties of undefined (reading 'isReady')` from the bundled SQLite
+WASM library (OPFS pool, empty stack), reported on a modbus pass render (decimal comma in one run, phone in another: 2 of 3 runs of the 8-route
+sweep, 0 of 1 base run at c1c30f6; not reproduced by two aga3 / buildup / modbus sweeps, a modbus / wellos sweep or a direct Playwright replay of
+the route order — likely a historian engine start racing a page switch, cause not found); PRiSM Metric labels in field units by design; a
+second Clear on an empty Mini WellOS log repeats the same note (the log is module-level since 4.7) (no-effect warning); account route swept alone (in account mode the Metric / decimal-comma passes cannot click past the
 sign-in window — same at 4.6.2); --mobile on units / aga3: 0 findings.
 
 - **Lane fmt (branch f47/fmt; number formats and exports; tests/fmt-f47.test.js F47-1…7 — F47-1…5 fail at c1c30f6, F47-6 is a
