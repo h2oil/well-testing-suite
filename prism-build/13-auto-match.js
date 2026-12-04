@@ -1603,12 +1603,13 @@ function _evidenceChannel(T, D, C, H, floor) {
 }
 window.PRiSM_featureEvidence = PRiSM_featureEvidence;
 function _parentOk(p) { return p && p.converged !== false; }
-// The parent replaces the nested row only when it fits about as well (R² within 1e-3) and,
-// unless the evidence test ran and found the extra behaviour unseen, describes the well the
-// same way (k ±10 %, S ±0.5) — otherwise the parent fit itself is not the equivalent model.
+// When the evidence test ran and did not see the extra behaviour in the derivative, the parent
+// replaces the nested row (an R² gain on noisy data is not evidence: on ±0.75 psi noise a
+// spurious boundary gains ≈ 1e-3 in R²). Without it (structural issue only) the parent must fit
+// about as well (R² within 1e-3) and describe the well the same way (k ±10 %, S ±0.5).
 function _comparable(child, parent) {
-    if (_num(child.r2) && _num(parent.r2) && child.r2 - parent.r2 > 1e-3) return false;
     if (child.evidence && child.evidence.seen === false) return true;
+    if (_num(child.r2) && _num(parent.r2) && child.r2 - parent.r2 > 1e-3) return false;
     return _sameKS(child, parent);
 }
 function PRiSM_rankCandidates(rows, aicOf, ctx) {
