@@ -19,7 +19,9 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   stated on the page), new "Sm3/d (15C)" row, Nm³ / Sm³(15 °C) = 288.15 / 273.15 (process-06 / units-08 / crosscut-06; the gas-rate
   category labels were not relabelled to Sm³). Duplicate `sandLoading` key removed (crosscut-11). New test file
   `tests/units-sweep.test.js` (US1–US8; US1 = per-route metric sweep, edit → save → reopen imperial / metric → canonical values
-  identical and tags kept, ≈ 21 s).
+  identical and tags kept, ≈ 21 s). Help: metering readings documented as volumeReading, Unit Conversions example 28.316847 Sm3/d and its two
+  shots re-taken (images 8,251,376 bytes); text caps unchanged. Not done: relabelling the metric gas-rate categories m³/d → Sm³/d
+  (crosscut-06 "better" option) and the imperial-token grep of units-13.
 
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 
