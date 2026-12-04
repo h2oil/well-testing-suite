@@ -5173,11 +5173,13 @@ function createHandle(THREE, container, opts) {
     try { delete canvas.__h2oilSnapshot; } catch (e) {}
     cleanupDom();
     disposed = true; disposing = false;
-    // GPU teardown after any pending compileAsync has settled (health-01); at once when none is pending
-    whenCompiled(function () {
+    // GPU teardown after any pending compileAsync has settled (health-01); at once when none is pending, or when
+    // the context is already lost (a lost context never reports a program ready, so that compile never settles)
+    var teardown = function () {
       try { disposeScene(); } catch (e) {}
       try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) {}
-    });
+    };
+    if (lost) { compileWaiters.length = 0; teardown(); } else whenCompiled(teardown);
   };
   Object.defineProperty(H, 'compilePending', { get:function () { return compiling; } });
   function cleanupDom() {

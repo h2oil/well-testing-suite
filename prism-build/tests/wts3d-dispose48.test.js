@@ -32,10 +32,12 @@ module.exports = [
       const s = src32();
       const disp = fnBody(s, 'H.dispose = function');
       assert.ok(disp, 'H.dispose found');
-      const wc = disp.indexOf('whenCompiled(');
-      assert.ok(wc > 0, 'H.dispose defers through whenCompiled');
-      const ds = disp.indexOf('disposeScene()'), rd = disp.indexOf('renderer.dispose()');
-      assert.ok(ds > wc && rd > wc, 'disposeScene / renderer.dispose only inside the deferred block');
+      assert.ok(/whenCompiled\(teardown\)/.test(disp), 'H.dispose defers the teardown through whenCompiled');
+      const td = fnBody(disp, 'var teardown = function');
+      assert.ok(td.indexOf('disposeScene()') > 0 && td.indexOf('renderer.dispose()') > 0, 'disposeScene / renderer.dispose inside the teardown');
+      const rest = disp.replace(td, '');
+      assert.ok(rest.indexOf('disposeScene()') < 0 && rest.indexOf('renderer.dispose()') < 0, 'and nowhere else in H.dispose');
+      assert.ok(/if \(lost\) \{[^}]*teardown\(\)/.test(disp), 'a lost context tears down at once (its compile never settles)');
       const rb = fnBody(s, 'function rebuildTier(');
       assert.ok(rb.indexOf('whenCompiled(') >= 0 && rb.indexOf('whenCompiled(') < rb.indexOf('disposeScene()'), 'rebuildTier waits too');
       const ca = fnBody(s, 'function compileAll(');
