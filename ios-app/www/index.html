@@ -333,7 +333,8 @@
         .sb-empty { padding: 8px 18px; font-size: 12px; color: var(--text3); }
         .nav-group-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; }
         .nav-group-label::after { content: '\25BE'; font-size: 11px; color: var(--text3); transition: transform .15s; }
-        .nav-group-label:hover, .nav-group-label:focus-visible { color: var(--text2); outline: none; }
+        .nav-group-label:hover { color: var(--text2); outline: none; }
+        .nav-group-label:focus-visible { color: var(--text); outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 4px; }
         .nav-group.collapsed .nav-group-label::after { transform: rotate(-90deg); }
         .nav-group.collapsed .nav-btn:not(.active) { display: none; }
         .sidebar.sb-searching .nav-group.collapsed .nav-btn { display: flex; }
@@ -411,6 +412,29 @@
         }
         .dash-card .dc-fav:hover, .dash-card .dc-fav:focus-visible { border-color: var(--border); color: var(--accent); outline: none; }
         .dash-card .dc-fav[aria-pressed="true"] { color: var(--accent); }
+
+        /* ── Phone header (4.8) ──
+           Below 600 px the header is one title row plus one tools row (Well menu, Quick Report and the
+           "Tools" button); File, Units / Std / 1,5 and the export buttons open under "Tools" (#pgMoreBtn,
+           .page-header.ph-more), so the page content starts near the top of the first screen. Above 600 px
+           the button is not shown and the header is unchanged. */
+        .pg-more { display: none; }
+        @media (max-width: 600px) {
+            .page-header { padding: 8px 14px 8px; row-gap: 6px !important; }
+            .page-header .pg-head { flex: 1 1 0; }
+            .page-header h2 { font-size: 16px; line-height: 1.25; }
+            .page-header #pgSub { font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .pg-help { width: 26px; height: 26px; font-size: 14px; }
+            .pg-more { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 30px; padding: 0 10px; margin-top: 0;
+                border: 1px solid var(--border); border-radius: 15px; background: var(--bg2); color: var(--text2);
+                font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+            .pg-more:hover, .pg-more:focus-visible { color: var(--accent); border-color: var(--accent); }
+            .page-header.ph-more .pg-more { color: var(--accent); border-color: var(--accent); }
+            .page-header .page-actions { margin-top: 0 !important; }
+            .page-header:not(.ph-more) #wts_project_toolbar_host,
+            .page-header:not(.ph-more) #wts_unit_toggle_host,
+            .page-header:not(.ph-more) #exportBtns { display: none !important; }
+        }
 
         /* ── Stacked input tables on phones ──
            Host __wtsStackTables() marks multi-column input tables (.wts-stack) and gives each
@@ -912,6 +936,7 @@
         <div id="wtsTermsNote" class="wts-terms-note" role="region" aria-label="Terms of Use" hidden><p>By continuing to use the Well Testing Suite you accept the <a href="https://welltest.h2oil.co.uk/terms.html" id="wtsTermsNoteLink" target="_blank" rel="noopener">Terms of Use</a>. Results are aids to engineering judgement: check them, and have a competent person approve any operational decision.</p><button type="button" id="wtsTermsNoteOk">OK</button></div>
         <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px">
           <div class="pg-head"><!--help-host-patch:H3--><div><h2 id="pgTitle">Dashboard</h2><p id="pgSub">Select a module to get started</p></div><button type="button" id="pgHelpBtn" class="pg-help" aria-label="Help for this page" title="Help for this page (F1)" hidden>?</button></div>
+          <button type="button" id="pgMoreBtn" class="pg-more" aria-expanded="false" title="File, units and export tools" aria-label="Page tools: file, units and export">&#8943; Tools</button>
           <div class="page-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
             <!-- account control: web only -->
             <!-- Well switcher (multi-well projects). Wired by prism-build/29-multiwell.js. -->
@@ -2192,6 +2217,7 @@ function nav(p) {
     __uiRecordRecent(p);                       // dashboard "Recently used"
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.p === p));   // live list: includes registry buttons
     closeMobileSidebar();
+    try { __phoneHeaderMore(false); } catch(e) {}
     render();
 }
 
@@ -2205,6 +2231,20 @@ function __renderWells(body) {
 }
 // Navigate from injected modules (well switcher, comparison page).
 window.WTS_nav = p => nav(String(p || 'home'));
+
+// Phone header (4.8): #pgMoreBtn opens / closes the File, Units and Export rows (CSS hides them below 600 px
+// unless .page-header has .ph-more); a navigation closes them again.
+function __phoneHeaderMore(open) {
+    const b = $('pgMoreBtn'), h = b && b.parentNode;
+    if(!b || !h || !h.classList) return;
+    const on = (open === undefined) ? !h.classList.contains('ph-more') : !!open;
+    h.classList.toggle('ph-more', on);
+    b.setAttribute('aria-expanded', on ? 'true' : 'false');
+}
+(function () {
+    const b = $('pgMoreBtn');
+    if(b && b.addEventListener) b.addEventListener('click', () => __phoneHeaderMore());
+})();
 
 function render() {
     const body = $('pgBody');
@@ -24808,7 +24848,6 @@ function _arpsTimeToRate(qTarget, P) {
   return P.tsw + Math.log(P.qsw / qTarget) / P.Dmin;
 }
 
-function _arpsRate(t, params) { return _arpsQ(t, _arpsP(params)); }
 
 /**
  * Arps decline curve evaluator (rate vs time).
@@ -42892,7 +42931,6 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
 
     var TV_EPS = 1e-3;
     function _psi(d) { return Math.sqrt(d * d + TV_EPS * TV_EPS) - TV_EPS; }
-    function _psiSq(d) { return _psi(d); /* the residual */ }
 
     // Build the augmented residual vector.
     //   x        : full unknowns array [z_0..z_{N-1}, p_i]
@@ -43072,12 +43110,6 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
         return tv;
     }
 
-    // Smooth TV (matches ψ used in residuals).
-    function _tvSmooth(z) {
-        var tv = 0;
-        for (var j = 0; j < z.length - 1; j++) tv += _psi(z[j + 1] - z[j]);
-        return tv;
-    }
 
 
     // ═══════════════════════════════════════════════════════════════
@@ -43586,7 +43618,7 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
     //   that in the residual / Jacobian. For the simplified linear
     //   model only one extra unknown (k) needs to be added.
     //
-    //   THIS BLOCK PROVIDES THE HELPERS — the main PRiSM_deconvolve
+    //   (The unused depletion helpers were removed in 4.8.) The main PRiSM_deconvolve
     //   call uses the standard (constant-P̄) form by default and sets
     //   `gasDepletion: false` in the result diagnostics.
     //
@@ -43598,33 +43630,6 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
     //   lines we've intentionally deferred.
     //
     // ═══════════════════════════════════════════════════════════════
-
-    // Cumulative production at time t given step list (for diagnostics).
-    function _cumProduction(t, steps) {
-        // Σ q_i · (min(t, t_{i+1}) − t_i) over rate periods that have started.
-        var R = steps.length;
-        var Q = 0;
-        for (var i = 0; i < R; i++) {
-            var ts = steps[i].t_start;
-            if (ts >= t) break;
-            var te = (i + 1 < R) ? steps[i + 1].t_start : t;
-            if (te > t) te = t;
-            Q += steps[i].q * (te - ts);
-        }
-        return Q;
-    }
-
-    // Apply depletion correction to predicted pressures (linear in
-    // cumulative production). Returns a new array.
-    function _applyDepletion(pred, tObs, steps, kDepl) {
-        var n = pred.length;
-        var out = new Array(n);
-        for (var i = 0; i < n; i++) {
-            var Q = _cumProduction(tObs[i], steps);
-            out[i] = pred[i] - kDepl * Q;
-        }
-        return out;
-    }
 
 
     // ═══════════════════════════════════════════════════════════════
@@ -60324,13 +60329,6 @@ _registerPanel(6, {
 
     function _nowISO() { return new Date().toISOString(); }
 
-    function _slugify(s) {
-        return String(s == null ? 'project' : s)
-            .toLowerCase()
-            .replace(/[^a-z0-9-_]+/g, '-')
-            .replace(/^-+|-+$/g, '')
-            .substring(0, 60) || 'project';
-    }
 
     var EXT = '.h2oilproj';
 
@@ -75137,10 +75135,28 @@ function createHandle(THREE, container, opts) {
     stats.lowPerf = false; container.classList.remove('wts3d-lowperf');
   }
   var lastNps = null, builtRigSig = null;
-  async function compileAll() {
+  // health-01 (4.8): renderer.compileAsync polls the compiled materials' programs every 10 ms until they are
+  // ready. Disposing those materials (disposeScene, renderer.dispose) while it polls makes the library read
+  // `currentProgram.isReady` of a removed material and throw an uncaught TypeError. Every compile is tracked;
+  // whenCompiled(fn) runs fn once no compile is pending, and every material teardown goes through it.
+  var compiling = 0, compileWaiters = [];
+  function whenCompiled(fn) { if (compiling > 0) compileWaiters.push(fn); else fn(); }
+  function compileSettled() {
+    if (--compiling > 0) return;
+    var w = compileWaiters.splice(0);
+    for (var i = 0; i < w.length; i++) { try { w[i](); } catch (e) {} }
+  }
+  function compileAll() {
     var comp = renderer.compileAsync ? function (sc, c) { return renderer.compileAsync(sc, c); } : function (sc, c) { renderer.compile(sc, c); return Promise.resolve(); };
-    await comp(S.scene, camera);
-    if (bloom) { [bloom.thr, bloom.down, bloom.blur, bloom.comp].forEach(function (m) { bloom.quad.material = m; renderer.compile(bloom.scene, bloom.cam); }); }
+    compiling++;
+    var p;
+    try { p = Promise.resolve(comp(S.scene, camera)); } catch (e) { p = Promise.reject(e); }
+    p = p.then(function () {
+      if (disposed || disposing) return;
+      if (bloom) { [bloom.thr, bloom.down, bloom.blur, bloom.comp].forEach(function (m) { bloom.quad.material = m; renderer.compile(bloom.scene, bloom.cam); }); }
+    });
+    p.then(compileSettled, compileSettled);
+    return p;
   }
   function fadeWork(fn) { canvas.style.opacity = '0'; setTimeout(function () { if (disposed) return; try { fn(); compileAll().then(function () { canvas.style.opacity = ''; }, function () { canvas.style.opacity = ''; }); } catch (e) { canvas.style.opacity = ''; } }, 150); }
   var rebuilding = false;
@@ -75149,9 +75165,12 @@ function createHandle(THREE, container, opts) {
     canvas.style.opacity = '0';
     setTimeout(function () {
       if (disposed) { rebuilding = false; return; }
+      whenCompiled(function () {
+      if (disposed) { rebuilding = false; return; }
       try { disposeScene(); buildAll(t); gov.step = 0; govScale = 1; gpuHoldOff(); applyDpr(); resizeTargets(); attachSnapshot(); labelDirty = true;
         compileAll().then(function () { rebuilding = false; canvas.style.opacity = ''; }, function () { rebuilding = false; canvas.style.opacity = ''; });
       } catch (e) { rebuilding = false; canvas.style.opacity = ''; if (cb.error) try { cb.error(e, true); } catch (x) {} }
+      });
     }, 150);
   }
   function attachSnapshot() {
@@ -75287,12 +75306,18 @@ function createHandle(THREE, container, opts) {
     try { if (ro) ro.disconnect(); } catch (e) {}
     listeners.forEach(function (l) { try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (e) {} }); listeners.length = 0;
     clearTimeout(hintTimer);
-    try { disposeScene(); } catch (e) {}
-    try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) {}
     try { delete canvas.__h2oilSnapshot; } catch (e) {}
     cleanupDom();
     disposed = true; disposing = false;
+    // GPU teardown after any pending compileAsync has settled (health-01); at once when none is pending, or when
+    // the context is already lost (a lost context never reports a program ready, so that compile never settles)
+    var teardown = function () {
+      try { disposeScene(); } catch (e) {}
+      try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) {}
+    };
+    if (lost) { compileWaiters.length = 0; teardown(); } else whenCompiled(teardown);
   };
+  Object.defineProperty(H, 'compilePending', { get:function () { return compiling; } });
   function cleanupDom() {
     [canvas, svg, labelsEl, hintEl].forEach(function (el) { try { if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {} });
     try { releaseCss(doc); } catch (e) {}
@@ -75329,6 +75354,7 @@ function createHandle(THREE, container, opts) {
     attachListeners(); attachSnapshot();
     resize(); refit(true); if (introPending) { /* intro starts on the first frame */ }
     await compileAll();
+    if (disposed) throw mkErr('build', 'disposed');
     try { applyCamera(); renderNow(); } catch (e) {}
     if (opts.autoLoop) {
       var last = now();
@@ -101809,25 +101835,6 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var s2 = n > 2 ? ss / (n - 2) : 0, xm = sx / n;
         return { a: a, b: b, n: n, s: Math.sqrt(s2), seA: Math.sqrt(s2 * (1 / n + xm * xm / (sxx - n * xm * xm || 1e-300))), seB: Math.sqrt(s2 / ((sxx - n * xm * xm) || 1e-300)) };
     }
-    function _quadDev(x, y, i0, i1, lf) {   // max |quadratic − linear| fit over the window
-        var n = 0, xm = 0, i;
-        for (i = i0; i <= i1; i++) { n++; xm += x[i]; }
-        xm /= n;
-        var S = [0, 0, 0, 0, 0], T = [0, 0, 0];
-        for (i = i0; i <= i1; i++) { var u = x[i] - xm, u2 = u * u; S[0]++; S[1] += u; S[2] += u2; S[3] += u2 * u; S[4] += u2 * u2; T[0] += y[i]; T[1] += u * y[i]; T[2] += u2 * y[i]; }
-        // solve 3×3 normal equations
-        var M = [[S[0], S[1], S[2], T[0]], [S[1], S[2], S[3], T[1]], [S[2], S[3], S[4], T[2]]];
-        for (var c = 0; c < 3; c++) {
-            var piv = c; for (var r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
-            var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
-            if (Math.abs(M[c][c]) < 1e-300) return 0;
-            for (r = c + 1; r < 3; r++) { var f = M[r][c] / M[c][c]; for (var k = c; k < 4; k++) M[r][k] -= f * M[c][k]; }
-        }
-        var c2 = M[2][3] / M[2][2], c1 = (M[1][3] - M[1][2] * c2) / M[1][1], c0 = (M[0][3] - M[0][1] * c1 - M[0][2] * c2) / M[0][0];
-        var dev = 0;
-        for (i = i0; i <= i1; i++) { var uu = x[i] - xm, q = c0 + c1 * uu + c2 * uu * uu, l = lf.a + lf.b * x[i]; dev = Math.max(dev, Math.abs(q - l)); }
-        return dev;
-    }
     // prefix sums of 1, x, x², x³, x⁴, y, xy, x²y, y² (x centred) → every window's line and quadratic in O(1)
     function _prefix(x, y) {
         var n = x.length, xm = 0, i;
@@ -121466,8 +121473,8 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellkill": "res-d 611 315 361d37d8,view-d 1280 800 3bddfaee,view-p 780 1688 801538b1",
     "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 970086eb,view-p 780 1688 d4c9432b",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
-    "wells": "view-d 1280 800 5e088aea,view-p 780 1688 91822f80",
-    "wts": "card-d 296 349 77cb282c,card-p 752 858 bc625e2e,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 ad65fad3"
+    "wells": "view-d 1280 800 5e088aea,view-p 780 1688 95ff033d",
+    "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 21f16432"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
@@ -185046,6 +185053,8 @@ function injectCss() {
         '.wos-3d{width:100%;height:420px;position:relative}',
         '@media (max-width:700px){.wos-3d{height:300px}}',
         '.wos-stage canvas.wos-cv{width:100%;display:block}',
+        // 2D schematic on a phone (4.8): drawn 900 px wide in its own horizontal scroller, as on the simulator page
+        '@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;-webkit-overflow-scrolling:touch}#wos_stage canvas#wts_cv{width:900px;max-width:none}}',
         '.wos-note{position:absolute;left:10px;top:8px;font-size:11px;color:var(--text2);background:rgba(11,17,26,.8);padding:3px 8px;border-radius:6px;z-index:2}',
         '.wos-src{position:absolute;right:10px;top:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;z-index:2;background:rgba(11,17,26,.85)}',
         '.wos-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}',
@@ -185070,6 +185079,13 @@ function injectCss() {
 }
 
 // ─── markup ─────────────────────────────────────────────────────────────────
+// Levels panel layout for a canvas CSS width (drawLevels). g[i] = translation of group i (0 separator + oil bucket,
+// 1 surge tanks + LCV-201, 2 gauge tanks + P-201, 3 status column), drawn at their wide-panel coordinates.
+function levelsLayout(cssW) {
+    if (cssW > 0 && cssW < 440) return { mode: 'rows4', W: 340, H: 4 * 210, RH: 210, g: [[-20, 0], [-310, 210], [-680, 420], [-985, 630]] };
+    if (cssW > 0 && cssW < 600) return { mode: 'rows2', W: 640, H: 2 * 220, RH: 220, g: [[-20, 0], [0, 0], [-680, 220], [-655, 220]] };
+    return { mode: 'wide', W: 1200, H: 230, RH: 230, g: [[0, 0], [0, 0], [0, 0], [0, 0]] };
+}
 function pageHtml(u) {
     var trendSel = M.VARS.filter(function (V) { return V.kind !== 'bool'; }).map(function (V) {
         return '<label><input type="checkbox" data-trend="' + V.key + '"' + (u.trend.indexOf(V.key) >= 0 ? ' checked' : '') + '>' + esc(V.label.replace(/ \(.*\)$/, '')) + '</label>';
@@ -185386,25 +185402,41 @@ function createController(root) {
     var TCOL = ['#58a6ff', '#f0883e', '#3fb950', '#d2a8ff', '#e3b341', '#ff7b72'];
     function drawTrends() {
         var cv = q('#wos_trend'); if (!cv || !cv.getContext) return;
+        // Layout by the canvas's CSS width (4.8): the 1100 × 300 chart was drawn at about 0.28 × on a phone (3 px text).
+        // Below 480 CSS px (a phone; the desktop chart is 588–692 CSS px wide, unchanged) the canvas is drawn at its CSS
+        // width (min 300) with 72 px per trended variable: name and value on a line above each lane, the lane across the
+        // whole width, its high / low inside the lane.
+        var cssW = 0; try { cssW = cv.clientWidth || 0; } catch (e) { cssW = 0; }
+        var keys = u.trend.slice(0, 6), phone = cssW > 0 && cssW < 480;
+        var TW = phone ? Math.max(300, Math.round(cssW)) : 1100, TH = phone ? Math.max(1, keys.length) * 72 + 24 : 300;
+        if (cv.width !== TW || cv.height !== TH) { cv.width = TW; cv.height = TH; }
         var ctx = cv.getContext('2d'); if (!ctx) return;
-        var W = cv.width, H = cv.height, keys = u.trend.slice(0, 6), t1 = Date.now(), t0 = t1 - u.win * 1000;
+        var W = cv.width, H = cv.height, t1 = Date.now(), t0 = t1 - u.win * 1000;
         ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = '#0b111a'; ctx.fillRect(0, 0, W, H);
-        if (!keys.length) { ctx.fillStyle = '#8b949e'; ctx.font = '13px sans-serif'; ctx.fillText('Tick variables above to trend them.', 20, 30); return; }
-        var n = keys.length, lane = (H - 24) / n, L = 150, R = W - 10;
+        if (!keys.length) { ctx.fillStyle = '#8b949e'; ctx.font = '13px sans-serif'; ctx.fillText('Tick variables above to trend them.', phone ? 8 : 20, 30); return; }
+        var n = keys.length, lane = (H - 24) / n, L = phone ? 6 : 150, R = W - (phone ? 6 : 10);
         keys.forEach(function (k, i) {
             var V = M.VAR_BY_KEY[k], s = series(k, t0), y0 = 4 + i * lane, h = lane - 8, col = TCOL[i % TCOL.length];
             var lo = Infinity, hi = -Infinity;
             s.v.forEach(function (v) { if (isNum(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } });
-            ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 1; ctx.strokeRect(L, y0, R - L, h);
-            ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), 6, y0 + 13);
             var last = s.v.length ? s.v[s.v.length - 1] : null, dl = disp(last, V);
-            ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.fillText(dl.v + ' ' + dl.u, 6, y0 + 29);
+            if (phone) {
+                ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), L, y0 + 11);
+                ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.textAlign = 'right'; ctx.fillText(dl.v + ' ' + dl.u, R, y0 + 11); ctx.textAlign = 'left';
+                y0 += 16; h -= 16;
+            }
+            ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 1; ctx.strokeRect(L, y0, R - L, h);
+            if (!phone) {
+                ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), 6, y0 + 13);
+                ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.fillText(dl.v + ' ' + dl.u, 6, y0 + 29);
+            }
             if (!isFinite(lo)) { ctx.fillStyle = '#6e7681'; ctx.font = '11px sans-serif'; ctx.fillText('no data in window', L + 8, y0 + h / 2 + 4); return; }
             if (hi - lo < 1e-9) { hi += 0.5 * Math.max(1e-3, Math.abs(hi) * 0.01); lo -= 0.5 * Math.max(1e-3, Math.abs(lo) * 0.01); }
             var pd = (hi - lo) * 0.08; lo -= pd; hi += pd;
             ctx.fillStyle = '#6e7681'; ctx.font = '10px sans-serif';
-            ctx.fillText(disp(hi, V).v, 6, y0 + 44); ctx.fillText(disp(lo, V).v, 6, y0 + h - 2);
+            if (phone) { ctx.fillText(disp(hi, V).v, L + 3, y0 + 11); ctx.fillText(disp(lo, V).v, L + 3, y0 + h - 3); }
+            else { ctx.fillText(disp(hi, V).v, 6, y0 + 44); ctx.fillText(disp(lo, V).v, 6, y0 + h - 2); }
             ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
             var started = false;
             for (var j = 0; j < s.t.length; j++) {
@@ -185428,11 +185460,19 @@ function createController(root) {
     }
     function drawLevels(cur) {
         var cv = q('#wos_lv'); if (!cv || !cv.getContext) return;
+        // Layout by the canvas's CSS width (4.8, livedata-13): the wide panel (1200 × 230, four groups in one row)
+        // is drawn at about 0.3 × on a phone (3–4 px text). Below 600 CSS px the four groups — separator, surge
+        // tanks + LCV-201, gauge tanks + P-201, status — are stacked in 2 rows (640 px wide) or, below 440 CSS px,
+        // in 4 rows (340 px wide), so the text is drawn at about 0.7–1.1 ×. 0 (no layout yet) keeps the wide panel.
+        var cssW = 0; try { cssW = cv.clientWidth || 0; } catch (e) { cssW = 0; }
+        var LAY = levelsLayout(cssW);
+        if (cv.width !== LAY.W || cv.height !== LAY.H) { cv.width = LAY.W; cv.height = LAY.H; }
         var ctx = cv.getContext('2d'); if (!ctx) return;
-        var W = cv.width, H = cv.height, v = cur.vals, Q = cur.q;
+        var W = cv.width, H = cv.height, RH = LAY.RH, v = cur.vals, Q = cur.q;
         ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#0b111a'; ctx.fillRect(0, 0, W, H);
+        function group(i, fn) { var g = LAY.g[i]; ctx.save(); ctx.translate(g[0], g[1]); try { fn(); } finally { ctx.restore(); } }
         function tank(x, w, title, total, water, qk, valveKey, valveLbl) {
-            var y = 36, h = H - 92;
+            var y = 36, h = RH - 92;
             ctx.strokeStyle = Q[qk] === 'bad' ? '#f85149' : Q[qk] === 'stale' ? '#d29922' : '#3a4a5e'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
             if (isNum(total)) { var ht = Math.max(0, Math.min(1.05, total / 100)) * h; ctx.fillStyle = '#c98a2b'; ctx.fillRect(x + 2, y + h - ht, w - 4, ht); }
             if (isNum(water)) { var hw = Math.max(0, Math.min(1, water / 100)) * h; ctx.fillStyle = '#1f7fe0'; ctx.fillRect(x + 2, y + h - hw, w - 4, hw); }
@@ -185446,12 +185486,19 @@ function createController(root) {
             ctx.fillStyle = '#c9d1d9'; ctx.font = '10px sans-serif'; ctx.fillText(lbl + ' ' + (open == null ? '—' : open ? 'OPEN' : 'SHUT') + (qq === 'stale' ? ' (stale)' : qq === 'bad' ? ' (bad)' : ''), cx - 34, cy + 22);
         }
         // separator: inlet-compartment liquid + interface, oil bucket
+        group(0, function () {
         tank(40, 150, 'V-101 Separator', v.sep_liq_lvl, v.sep_int_lvl, 'sep_liq_lvl', 'esd_open', 'SDV-101');
         tank(210, 60, 'Oil bucket', v.sep_oil_lvl, null, 'sep_oil_lvl', null);
+        });
+        group(1, function () {
         tank(330, 90, 'T-201A Surge', v.surge_lvl_a, null, 'surge_lvl_a', 'xv201a', 'XV-201A');
         tank(440, 90, 'T-201B Surge', v.surge_lvl_b, null, 'surge_lvl_b', 'xv201b', 'XV-201B');
+        });
+        group(2, function () {   // drawn in the original order (the Help fingerprint reads the canvas text order)
         tank(700, 90, 'T-301A Gauge', v.gauge_lvl_a, null, 'gauge_lvl_a', 'xv301a', 'XV-301A');
         tank(810, 90, 'T-301B Gauge', v.gauge_lvl_b, null, 'gauge_lvl_b', 'xv301b', 'XV-301B');
+        });
+        group(1, function () {
         // surge → gauge transfer: LCV-201, driven by the surge tank pressure (no pump; the pump_running variable is
         // the transfer state, snapshot surge.pump.on). P-201 sits downstream of the gauge tank.
         var pr = v.pump_running, px = 610, py = 120, pc = pr == null ? '#6e7681' : pr ? '#3fb950' : '#8b949e';
@@ -185461,6 +185508,8 @@ function createController(root) {
         ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - 20); ctx.stroke(); ctx.beginPath(); ctx.arc(px, py - 24, 7, Math.PI, 0); ctx.closePath(); ctx.stroke();
         ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('LCV-201', px - 24, py + 30);
         ctx.font = '10px sans-serif'; ctx.fillText(pr == null ? '—' : pr ? 'OPEN' : 'SHUT', px - 12, py + 44);
+        });
+        group(2, function () {
         // P-201 gauge tank pump (T-301 → export / burner): circle + discharge triangle, green when running
         var gr = v.p201_running, gx = 945, gy = 110, gc = gr == null ? '#6e7681' : gr ? '#3fb950' : '#8b949e';
         ctx.fillStyle = gc; ctx.strokeStyle = '#e6edf3'; ctx.lineWidth = 1.5;
@@ -185468,6 +185517,7 @@ function createController(root) {
         ctx.beginPath(); ctx.moveTo(gx - 5, gy - 6); ctx.lineTo(gx + 7, gy); ctx.lineTo(gx - 5, gy + 6); ctx.closePath(); ctx.fillStyle = '#0b111a'; ctx.fill();
         ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('P-201', gx - 16, gy + 26);
         ctx.font = '10px sans-serif'; ctx.fillText(gr == null ? (Q.p201_running === 'unmapped' ? 'not linked' : '—') : gr ? 'RUNNING' : 'STOPPED', gx - 20, gy + 38);
+        });
         // status column
         var sx = 1000, lines = [
             ['ESD', v.esd_tripped ? 'TRIPPED' : v.esd_tripped === 0 ? 'NORMAL' : '—', v.esd_tripped ? '#f85149' : '#3fb950'],
@@ -185477,7 +185527,9 @@ function createController(root) {
             ['LCV-102', disp(v.lcv_oil, M.VAR_BY_KEY.lcv_oil).v + ' %', '#e6edf3'],
             ['LCV-101', disp(v.lcv_water, M.VAR_BY_KEY.lcv_water).v + ' %', '#e6edf3'],
             ['Source', u.source === 'form' ? 'Form data' : 'Modbus data', u.source === 'form' ? '#58a6ff' : '#f0883e']];
+        group(3, function () {
         lines.forEach(function (l, i) { ctx.fillStyle = '#8b949e'; ctx.font = '11px sans-serif'; ctx.fillText(l[0], sx, 40 + i * 24); ctx.fillStyle = l[2]; ctx.font = 'bold 12px "Courier New",monospace'; ctx.fillText(l[1], sx + 70, 40 + i * 24); });
+        });
         if (v.esd_tripped) { ctx.fillStyle = 'rgba(248,81,73,.9)'; ctx.fillRect(0, H - 22, W, 22); ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('ESD TRIPPED — SDV-101 closed', 12, H - 7); }
     }
 

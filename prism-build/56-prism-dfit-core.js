@@ -1186,25 +1186,6 @@
         var s2 = n > 2 ? ss / (n - 2) : 0, xm = sx / n;
         return { a: a, b: b, n: n, s: Math.sqrt(s2), seA: Math.sqrt(s2 * (1 / n + xm * xm / (sxx - n * xm * xm || 1e-300))), seB: Math.sqrt(s2 / ((sxx - n * xm * xm) || 1e-300)) };
     }
-    function _quadDev(x, y, i0, i1, lf) {   // max |quadratic − linear| fit over the window
-        var n = 0, xm = 0, i;
-        for (i = i0; i <= i1; i++) { n++; xm += x[i]; }
-        xm /= n;
-        var S = [0, 0, 0, 0, 0], T = [0, 0, 0];
-        for (i = i0; i <= i1; i++) { var u = x[i] - xm, u2 = u * u; S[0]++; S[1] += u; S[2] += u2; S[3] += u2 * u; S[4] += u2 * u2; T[0] += y[i]; T[1] += u * y[i]; T[2] += u2 * y[i]; }
-        // solve 3×3 normal equations
-        var M = [[S[0], S[1], S[2], T[0]], [S[1], S[2], S[3], T[1]], [S[2], S[3], S[4], T[2]]];
-        for (var c = 0; c < 3; c++) {
-            var piv = c; for (var r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
-            var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
-            if (Math.abs(M[c][c]) < 1e-300) return 0;
-            for (r = c + 1; r < 3; r++) { var f = M[r][c] / M[c][c]; for (var k = c; k < 4; k++) M[r][k] -= f * M[c][k]; }
-        }
-        var c2 = M[2][3] / M[2][2], c1 = (M[1][3] - M[1][2] * c2) / M[1][1], c0 = (M[0][3] - M[0][1] * c1 - M[0][2] * c2) / M[0][0];
-        var dev = 0;
-        for (i = i0; i <= i1; i++) { var uu = x[i] - xm, q = c0 + c1 * uu + c2 * uu * uu, l = lf.a + lf.b * x[i]; dev = Math.max(dev, Math.abs(q - l)); }
-        return dev;
-    }
     // prefix sums of 1, x, x², x³, x⁴, y, xy, x²y, y² (x centred) → every window's line and quadratic in O(1)
     function _prefix(x, y) {
         var n = x.length, xm = 0, i;

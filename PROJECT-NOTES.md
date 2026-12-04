@@ -44,6 +44,28 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   `toprism` in notDocumented, welldyn / prism reviewedSrc (re-reviewed, reviewed v4.8); no new shot.
 
 ---
+- **Lane polish (branch f48/polish; audit health-01, -04, -06, -07, -08, crosscut-05, -07, -08, livedata-13).** Phone header: below 600 px
+  the File, Units / Std / 1,5 and export rows open under a new **Tools** button (#pgMoreBtn, .page-header.ph-more, closed on navigation; not called More, the word the
+  help uses for the simulator toolbar menu);
+  at 390 px the page body starts at 151–212 px (was 363–450; wts 377 → 151); nothing changes from 600 px up. Mini WellOS (63) on a phone:
+  levels panel stacked in 4 rows of 340 px below 440 CSS px / 2 rows of 640 px below 600 (drawn at 1.06 ×, was 1200 × 230 at 0.30 ×), trend
+  chart drawn at its CSS width below 480 CSS px with 72 px per variable (1.00 ×, was 1100 × 300 at 0.28 ×; the desktop chart, 588–692 CSS px, is unchanged), 2D schematic pans at 900 px (was 0.30 ×). 3D view
+  (32): leaving the simulator while compileAsync still polls no longer throws "reading 'isReady'" — the GPU teardown waits for pending
+  compiles (whenCompiled), a lost context tears down at once (crosscut-07 partly: the separate SQLite OPFS-pool isReady error of Mini WellOS
+  seen at 4.7 is not addressed). Sidebar group headers show the 2 px focus outline (crosscut-05). Dead helpers removed (06 _arpsRate,
+  17 _psiSq / _tvSmooth / _applyDepletion / _cumProduction, 56 _quadDev, 29 _slugify) and prism-build/combined.js; the combined-*.js
+  intermediates stay tracked (inject-*.js reads them; untracking would give every parallel lane a modify / delete conflict). README
+  refreshed for 4.7. Help: 71 phone shots re-taken with the compact header (images 8,268,908 → 8,196,432 B; caps unchanged), wellos
+  reviewedSrc 3ff3f93f, wts reviewedSrc 6cc246ec (3D teardown; guide text unchanged). Lazy loading (health-06) measured and **skipped**: moving 2.73 of 13.03 MB (help content, DFIT, Well Dynamics,
+  build-up review, 3D) into a non-executed block cuts DCL 517 → 480 ms (7 %) unthrottled and 2,273 → 1,927 ms (15 %) at 4 × CPU in
+  Chromium (390 px, median of 5), but a slow-link first visit (≈ 21 s) is transfer-bound (the bytes stay in the file), so < 2 % there,
+  against a high risk (help search / F1, Quick Report snapshots, project open of unvisited pages, smoke / harness, ACCT stripping). Not
+  done: CLAUDE.md lines still name combined.js and the renderDCA / renderPTA bodies (stale; for the lead). Tests phone-polish48 P1–P3,
+  wts3d-dispose48 D1–D2, a11y-focus48 F1–F2 (all fail on 4.7). Gates: smoke 347/347, ux-layout-check --web 135 ok, help-shots /
+  build-user-guide / publish-site --check ok, wts3d-test 147/149 (CRLF checks); wts-calc-golden --check ok; accept-test --html --integration --workers 1
+  2521/2522 (v3-ux stacked-tables CSS scan hit the new .pg-more rule; the phone header CSS now sits before the stacked-table block, v3-ux 16/16);
+  wts-sim-perf failed 3 runs at 1.055–1.080 while another agent ran, then passed back to back with the 4.7 base (1.038 / base 1.038; the
+  engine 31 and every file the gate reads are byte-identical to the base).
 
 ## 2026-12-04 — v4.7 release: Units, formats and interpretation confidence
 

@@ -5000,10 +5000,28 @@ function createHandle(THREE, container, opts) {
     stats.lowPerf = false; container.classList.remove('wts3d-lowperf');
   }
   var lastNps = null, builtRigSig = null;
-  async function compileAll() {
+  // health-01 (4.8): renderer.compileAsync polls the compiled materials' programs every 10 ms until they are
+  // ready. Disposing those materials (disposeScene, renderer.dispose) while it polls makes the library read
+  // `currentProgram.isReady` of a removed material and throw an uncaught TypeError. Every compile is tracked;
+  // whenCompiled(fn) runs fn once no compile is pending, and every material teardown goes through it.
+  var compiling = 0, compileWaiters = [];
+  function whenCompiled(fn) { if (compiling > 0) compileWaiters.push(fn); else fn(); }
+  function compileSettled() {
+    if (--compiling > 0) return;
+    var w = compileWaiters.splice(0);
+    for (var i = 0; i < w.length; i++) { try { w[i](); } catch (e) {} }
+  }
+  function compileAll() {
     var comp = renderer.compileAsync ? function (sc, c) { return renderer.compileAsync(sc, c); } : function (sc, c) { renderer.compile(sc, c); return Promise.resolve(); };
-    await comp(S.scene, camera);
-    if (bloom) { [bloom.thr, bloom.down, bloom.blur, bloom.comp].forEach(function (m) { bloom.quad.material = m; renderer.compile(bloom.scene, bloom.cam); }); }
+    compiling++;
+    var p;
+    try { p = Promise.resolve(comp(S.scene, camera)); } catch (e) { p = Promise.reject(e); }
+    p = p.then(function () {
+      if (disposed || disposing) return;
+      if (bloom) { [bloom.thr, bloom.down, bloom.blur, bloom.comp].forEach(function (m) { bloom.quad.material = m; renderer.compile(bloom.scene, bloom.cam); }); }
+    });
+    p.then(compileSettled, compileSettled);
+    return p;
   }
   function fadeWork(fn) { canvas.style.opacity = '0'; setTimeout(function () { if (disposed) return; try { fn(); compileAll().then(function () { canvas.style.opacity = ''; }, function () { canvas.style.opacity = ''; }); } catch (e) { canvas.style.opacity = ''; } }, 150); }
   var rebuilding = false;
@@ -5012,9 +5030,12 @@ function createHandle(THREE, container, opts) {
     canvas.style.opacity = '0';
     setTimeout(function () {
       if (disposed) { rebuilding = false; return; }
+      whenCompiled(function () {
+      if (disposed) { rebuilding = false; return; }
       try { disposeScene(); buildAll(t); gov.step = 0; govScale = 1; gpuHoldOff(); applyDpr(); resizeTargets(); attachSnapshot(); labelDirty = true;
         compileAll().then(function () { rebuilding = false; canvas.style.opacity = ''; }, function () { rebuilding = false; canvas.style.opacity = ''; });
       } catch (e) { rebuilding = false; canvas.style.opacity = ''; if (cb.error) try { cb.error(e, true); } catch (x) {} }
+      });
     }, 150);
   }
   function attachSnapshot() {
@@ -5150,12 +5171,18 @@ function createHandle(THREE, container, opts) {
     try { if (ro) ro.disconnect(); } catch (e) {}
     listeners.forEach(function (l) { try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (e) {} }); listeners.length = 0;
     clearTimeout(hintTimer);
-    try { disposeScene(); } catch (e) {}
-    try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) {}
     try { delete canvas.__h2oilSnapshot; } catch (e) {}
     cleanupDom();
     disposed = true; disposing = false;
+    // GPU teardown after any pending compileAsync has settled (health-01); at once when none is pending, or when
+    // the context is already lost (a lost context never reports a program ready, so that compile never settles)
+    var teardown = function () {
+      try { disposeScene(); } catch (e) {}
+      try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) {}
+    };
+    if (lost) { compileWaiters.length = 0; teardown(); } else whenCompiled(teardown);
   };
+  Object.defineProperty(H, 'compilePending', { get:function () { return compiling; } });
   function cleanupDom() {
     [canvas, svg, labelsEl, hintEl].forEach(function (el) { try { if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {} });
     try { releaseCss(doc); } catch (e) {}
@@ -5192,6 +5219,7 @@ function createHandle(THREE, container, opts) {
     attachListeners(); attachSnapshot();
     resize(); refit(true); if (introPending) { /* intro starts on the first frame */ }
     await compileAll();
+    if (disposed) throw mkErr('build', 'disposed');
     try { applyCamera(); renderNow(); } catch (e) {}
     if (opts.autoLoop) {
       var last = now();
