@@ -120319,7 +120319,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: 'ae0d834e', units: 'field',
+  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: 'a80a649c', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -120459,7 +120459,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: '157cfae5', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.5', reviewedSrc: 'aaf06256', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -120561,7 +120561,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '382ff486', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '617e64e3', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -120676,7 +120676,7 @@ var oilipr = {
 };
 
 var gaslift = {
-  route: 'gaslift', reviewed: V, reviewedSrc: '69e2fbf7', units: 'dual',
+  route: 'gaslift', reviewed: V, reviewedSrc: '087eb1a0', units: 'dual',
   keywords: ['gas lift', 'artificial lift', 'unloading', 'valve spacing'],
   purpose: 'Screening design of continuous gas lift: point of injection, gas needed, valve spacing and schedule.',
   what: ['Balances the gas column against the flowing traverse ([[flowline]] engine), then spaces and sets the valves.'],
@@ -120810,7 +120810,7 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '47c47082', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '5ca845a0', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
@@ -121409,7 +121409,7 @@ L(['**Well menu** (⋯ next to the well name): New well…, Duplicate this well�
 { id: 'units', title: 'Units and base conditions', body: [
 'Every calculation runs in oilfield (imperial) units. **Metric** converts what you type and what you read; **Imperial** goes back. Labels change with the setting, so the guides quote labels without their unit.',
 L(['**Std** sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.',
-'**1,5** turns on the decimal comma: 12,5 typed in a number field is read as 12.5. While it is on, 1,500 means 1.5.',
+'**1,5** turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5.',
 'PRiSM works in oilfield units only, and says so at the top of the page in Metric mode.'])] },
 { id: 'reports', title: 'Reports', body: [
 L(['**Export buttons** on each calculator page: **Copy results** (text; tables tab-separated), **PDF**, **PNG** (charts), **CSV** and **JSON** of the inputs and results.',
@@ -121736,7 +121736,7 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', 'b8d8787b', ['convert', 'psi to bar'], { units: 'none',
+units: G0('units', 'd8512333', ['convert', 'psi to bar'], { units: 'none',
 purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
 what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
 when: ['A sheet uses other units.', 'Checking a reading.'],

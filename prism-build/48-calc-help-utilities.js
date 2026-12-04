@@ -164,7 +164,7 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', 'b8d8787b', ['convert', 'psi to bar'], { units: 'none',
+units: G0('units', 'd8512333', ['convert', 'psi to bar'], { units: 'none',
 purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
 what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
 when: ['A sheet uses other units.', 'Checking a reading.'],

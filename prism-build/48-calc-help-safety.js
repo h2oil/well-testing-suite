@@ -29,7 +29,7 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '47c47082', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '5ca845a0', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
