@@ -919,10 +919,10 @@ Acceptance tests:             2509/2509 pass (unique, --list), 220 files (accept
 Server tests:                 285/285 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
                               Well performance course of 3 exercises (4.4), 227 screenshots (8,265,366 of the 8.27 MB cap at 4.7 — the v4.7 release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
-                              needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,327 / 136,469 bytes used at 4.6.2; 4.6 = the
+                              needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,284 / 136,475 bytes used at 4.7; 4.6 = the
                               Q21 line and Well Dynamics merged); wellperf guide complete for B (6 B card shots, wpJob action in help-shots.js), welldyn
                               guide (3 shots, welldynRun action), 17 "How do I…" tasks (wdload, wdgl in 4.6)
-Well Performance gate:        wellperf-validate.js --html --gate --check --time (D17 gate PASS, 62/62 cross-checks, every E budget ok; the ms caps are relative to one evaluation, so after the 4.6.1 speed-up 9 rows read "ms over cap" (6 at 4.6.2) though each is faster in absolute terms — not a failure without --strict)
+Well Performance gate:        wellperf-validate.js --html --gate --check --time (D17 gate PASS, 62/62 cross-checks, every E budget ok; the ms caps are relative to one evaluation, so after the 4.6.1 speed-up 9 rows read "ms over cap" (6 at 4.6.2, 3 at 4.7) though each is faster in absolute terms — not a failure without --strict)
 Well Dynamics gate:           welldyn-validate.js --html --gate --check --time (D17 PASS at 4.6.2 too, G1–G7 within 2 % / 1 % (largest gasLift +0.78 % rate),
                               24/24 checks (X19 casing heading, 4.6.1; gasLift +0.78 % rate, X4 4.1e-15), X11 a pointer to welldyn-lift LF2; every timing row inside its fail line, §5.6 budget misses reported)
 DFIT calibration (WP8):       dfit-validate.js --set all --workers 4 --write (4.6.1): 900/900 cases scored in ≈ 1.5 min; out of fold
