@@ -210,9 +210,12 @@
         var U = _U(), n = 0; if (!U || !U.convertCategory || from === to) return 0;
         _listBoxes().forEach(function (b) {
             var e = _byId(b[0]); if (!e) return;
+            // a list switched back unedited gets its typed text again (6 significant digits would turn 2700 into 2700.01)
+            var mm = e._wpListMemo; e._wpListMemo = null;
+            if (mm && mm.to === from && mm.from === to && mm.cat === b[1] && mm.shown === e.value) { e.value = mm.text; n++; return; }
             var toks = _listTokens(e.value), any = false; if (!toks.length) return;
             var out = toks.map(function (t) { var x = _listNum(t); if (!_fin(x)) return t; var y = U.convertCategory(x, b[1], from, to); if (!_fin(y)) return t; any = true; return _fmtListNum(y); });
-            if (any) { e.value = out.join(' '); n++; }
+            if (any) { var was = e.value; e.value = out.join(' '); e._wpListMemo = { from: from, to: to, cat: b[1], text: was, shown: e.value }; n++; }
         });
         return n;
     }
