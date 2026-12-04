@@ -207,4 +207,35 @@ module.exports = [
       assert.ok(/Z at Hi-Pilot/.test(app.el('wts_esdhi_results').textContent), 'Z row on the page');
     },
   },
+  {
+    name: 'F48 S8 Liquid Line: RO Cd input (default 1 unchanged; Cd 0.61 → bore × 1/√0.61), critical pressure r_c·P1 = 787 psig (k 1.27), sub-critical note, flammability labelled illustrative',
+    wp: WP,
+    run(app, assert) {
+      const C = app.win.WTS_liquidline_compute;
+      const base = { sepDesignPressure_psig: 1440, gasSG: 0.78, gasFlowRate_MMscfd: 25, gasTemp_F: 100, lcv_size_in: 4, ro_size_64ths: 58,
+        vent_NPS: 6, vent_sch: 40, vent_length_ft: 100, tank_design_pressure_psig: 50, wind_mph: 20 };
+      const r1 = C(app.toWin(base)), r6 = C(app.toWin(Object.assign({ ro_cd: 0.61 }, base)));
+      // Hand: RO_K = 24·379.49·C·(π/4/64²)/√28.9647·1e-6, C = 520·√(k·(2/(k+1))^((k+1)/(k−1))), k 1.27
+      const k = 1.27, Cc = 520 * Math.sqrt(k * Math.pow(2 / (k + 1), (k + 1) / (k - 1)));
+      const RO_K = 24 * 379.49 * Cc * Math.PI / 4 / 4096 / Math.sqrt(28.9647) * 1e-6;
+      const P1 = 1454.7, sq = Math.sqrt(0.78 * 559.67);
+      const dReq = (cd) => Math.sqrt(r1.vent_max_capacity_MMscfd * sq / (cd * RO_K * P1));
+      assert.near(r1.ro_required_size_64ths, dReq(1), 1e-6, 'Cd 1: required bore unchanged');
+      assert.near(r6.ro_required_size_64ths, dReq(0.61), 1e-6, 'Cd 0.61: larger bore');
+      assert.near(r6.ro_required_size_64ths / r1.ro_required_size_64ths, 1 / Math.sqrt(0.61), 1e-9);
+      assert.near(r6.ro_max_throughput_MMscfd, 0.61 * RO_K * 58 * 58 * P1 / sq, 1e-9, 'installed 58/64 throughput at Cd 0.61');
+      const rc = Math.pow(2 / (k + 1), k / (k - 1));
+      assert.near(r1.p_downstream_ro_psig, rc * P1 - 14.7, 1e-9, 'critical pressure behind the RO (was 0.5·P1 = 712.7 psig)');
+      assert.within(r1.p_downstream_ro_psig, 787.0, 787.3, '≈ 787.1 psig');
+      assert.strictEqual(r1.ro_choked_at_tank_rating, true, '64.7 psia ≤ 0.551 × 1,454.7');
+      const lo = C(app.toWin(Object.assign({}, base, { sepDesignPressure_psig: 100 })));
+      assert.strictEqual(lo.ro_choked_at_tank_rating, false, '64.7 / 114.7 = 0.564 > 0.551: sub-critical at the tank rating');
+      app.hook.nav('liquidline'); app.flush(10);
+      const t = app.el('wts_ll_results').textContent;
+      assert.ok(/Illustrative only/.test(t) && /Dispersion page/.test(t), 'flammability footprint labelled illustrative');
+      assert.ok(/Critical pressure behind the RO/.test(t) && /choked/.test(t), 'critical-pressure row');
+      app.input('wts_ll_ro_cd', '0.61'); app.flush(10);
+      assert.ok(new RegExp(r6.ro_required_size_64ths.toFixed(1) + '/64').test(app.el('wts_ll_results').textContent), 'page uses the Cd input');
+    },
+  },
 ];

@@ -371,7 +371,7 @@ module.exports = [
       assert.includes(cell('Max Gas Rate Through LCV'), '10³ Sm³/d'); // 4.7 (units-07): standard gas volumes read Sm³
       assert.near(num(cell('Max Gas Rate Through LCV')), ref.max_gas_through_lcv_MMscfd * 28.3168, 0.06);
       assert.near(num(cell('Vent Line Max Capacity')), ref.vent_max_capacity_MMscfd * 28.3168, 0.06);
-      assert.near(num(cell('P downstream of RO')), ref.p_downstream_ro_psig * 6.89476, 0.6);
+      assert.near(num(cell('Critical pressure behind the RO')), ref.p_downstream_ro_psig * 6.89476, 0.6);   // 4.8: row renamed (r_c·P1)
       assert.near(num(trow(app, 'wts_ll_results', 'Vertical (y)')[1]), ref.flammability.y_ft * 0.3048, 0.06);
       // GOR (read-only, derived) shows sm³/sm³ for the default 25 MMscfd / 2500 bpd
       assert.near(shown(app, 'wts_ll_gor'), 10000 * 0.178108, 0.5);
