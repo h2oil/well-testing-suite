@@ -1719,7 +1719,7 @@
     function _metricFmt() {
         return {
             pG: function (v) { return _qv(v, 'pressureG', 0, 'psig', 0); },
-            pA: function (v) { return _qv(v, 'pressure', 1, 'psia', 0); },
+            pA: function (v) { return _qv(v, 'pressureA', 1, 'psia', 0); },
             dp: function (v) { return _qv(v, 'pressure', 0, 'psi', 0); },
             t: function (v) { return _qv(v, 'temperature', 1, '°F', 1); },
             dt: function (v) { return _qv(v, 'tempDelta', 1, '°F', 1); },
@@ -1730,7 +1730,7 @@
             scfD: function (v) { return _nf(v * 0.028316846592, 1) + ' Sm³/d'; },
             psiF: function (v) { return _nf(v * 6.894757293168 * 1.8, 0) + ' kPa per °C'; },
             inch: function (v) { return _frac(v) + ' in (' + _nf(v * 25.4, 1) + ' mm)'; },
-            pA0: function (v) { return _qv(v, 'pressure', 0, 'psia', 0); },
+            pA0: function (v) { return _qv(v, 'pressureA', 0, 'psia', 0); },
             t0: function (v) { return _qv(v, 'temperature', 0, '°F', 1); },
             scfH: function (v) { return _nf(v * 0.028316846592, 3) + ' Sm³/h'; },
             lbD4: function (v) { return _nf(v * 0.45359237, 4) + ' kg/d'; },

@@ -268,7 +268,7 @@
         sl.forEach(function (c, i) {
             var col = V.colorFor ? V.colorFor('pressure', c.thp, lo, hi === lo ? lo + 1 : hi) : th.accent;
             var pts = c.pts.map(function (p) { return [xs(p.q), ys(p.bhp)]; });
-            ser.push({ key: 'thp' + i, label: 'THP ' + _u(c.thp, 'pressure', 0, 'psia'), legend: !narrow, color: col, width: 2.2, dash: S.stale ? [4, 4] : null, pts: pts });
+            ser.push({ key: 'thp' + i, label: 'THP ' + _u(c.thp, 'pressureA', 0, 'psia'), legend: !narrow, color: col, width: 2.2, dash: S.stale ? [4, 4] : null, pts: pts });
             ser.push({ key: 'thpp' + i, label: '', legend: false, kind: 'points', color: col, pts: c.pts.filter(function (p) { return !p.filled; }).map(function (p) { return [xs(p.q), ys(p.bhp)]; }) });
             c.pts.filter(function (p) { return p.filled; }).forEach(function (p) { mk.push({ x: xs(p.q), y: ys(p.bhp), kind: 'hollow', color: th.red, r: 4, label: '' }); });
             if (ipr) { var op = _cross(c.pts.map(function (p) { return [p.q, p.bhp]; }), ipr); if (op) mk.push({ x: xs(op.x), y: ys(op.y), kind: 'filled', color: col, r: 5, label: i === sl.length - 1 || i === 0 ? _fmt(xs(op.x), 0) : '' }); }
@@ -279,7 +279,7 @@
         var handles = [{ key: 'rate', kind: 'lineX', value: xs(S.cursor), min: xs(T.axes.flo[0]), max: xs(qMax), step: _metric() ? 1 : Math.max(1, Math.round(qMax / 200)), label: 'rate', color: th.blue, fmt: function (v) { return _fmt(v, 0) + ' ' + _lab(rc[0], rc[1]); } }];
         V.chart(cv, { key: 'wplt:' + T.spec.kind + ':' + (_metric() ? 'm' : 'i'), aspect: 0.56, minH: 240, maxH: 400, w: 560, readout: 'x',
             x: { label: X.FLO[T.spec.flo.type].label + ' (' + _lab(rc[0], rc[1]) + ')', min: qMin, max: xs(qMax * 1.02), short: 'q', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab(rc[0], rc[1]); } },
-            y: { label: 'BHP at the datum (' + _lab('pressure', 'psia') + ')', short: 'BHP', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressure', 'psia'); } },
+            y: { label: 'BHP at the datum (' + _lab('pressureA', 'psia') + ')', short: 'BHP', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
             series: ser, markers: mk, handles: handles, legendNote: narrow ? null : (S.stale ? 'Previous inputs — run the table again' : (ipr ? 'Dots on the inflow: the operating point at each THP' : null)),
             onHandle: _onHandle,
             empty: 'Run the lift table to see BHP against rate.' });
@@ -299,14 +299,14 @@
         T.axes.thp.forEach(function (thp) {
             var p = X.interp(T, { flo: q, thp: thp, wfr: T.axes.wfr[S.sel.w], gfr: T.axes.gfr[S.sel.g], alq: T.axes.alq[S.sel.a] });
             var col = V && V.colorFor ? V.colorFor('pressure', thp, lo, hi === lo ? lo + 1 : hi) : 'currentColor';
-            parts.push('<span><i style="background:' + col + '"></i>' + _esc(_fmt(_dv(thp, 'pressure'), 0)) + ' → ' + _esc(_u(p, 'pressure', 0, 'psia')) + '</span>');
+            parts.push('<span><i style="background:' + col + '"></i>' + _esc(_fmt(_dv(thp, 'pressure'), 0)) + ' → ' + _esc(_u(p, 'pressureA', 0, 'psia')) + '</span>');
         });
         h.innerHTML = parts.join('');
     }
     function _table() {
         var h = _byId('wplt_tbl'), X = _X(), T = S.T; if (!h || !T || !X) return;
         var sl = X.slice(T, S.sel), rc = _rowCat(T);
-        h.innerHTML = '<table class="dtable wplt-tbl" aria-label="Lift-curve table slice: BHP for each THP and rate"><thead><tr><th>THP (' + _esc(_lab('pressure', 'psia')) + ') \\ rate (' + _esc(_lab(rc[0], rc[1])) + ')</th>' +
+        h.innerHTML = '<table class="dtable wplt-tbl" aria-label="Lift-curve table slice: BHP for each THP and rate"><thead><tr><th>THP (' + _esc(_lab('pressureA', 'psia')) + ') \\ rate (' + _esc(_lab(rc[0], rc[1])) + ')</th>' +
             T.axes.flo.map(function (q) { return '<th class="num">' + _esc(_fmt(_dv(q, rc[0]), 0)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
             sl.map(function (c) {
                 var im = 0; c.pts.forEach(function (p, i) { if (p.bhp < c.pts[im].bhp) im = i; });
@@ -341,7 +341,7 @@
         if (h) {
             var P = S.pvt;
             h.innerHTML = P && P.ok ? '<span class="wplt-pill"><b>' + P.rows.length + '</b> pressures</span><span class="wplt-pill">' + _esc(_u(P.T, 'temperature', 1, '°F')) + '</span>' +
-                (P.pb ? '<span class="wplt-pill">p_b ' + _esc(_u(P.pb, 'pressure', 0, 'psia')) + '</span>' : '') + (P.provisional.length ? '<span class="wplt-pill warn">provisional families in use</span>' : '') :
+                (P.pb ? '<span class="wplt-pill">p_b ' + _esc(_u(P.pb, 'pressureA', 0, 'psia')) + '</span>' : '') + (P.provisional.length ? '<span class="wplt-pill warn">provisional families in use</span>' : '') :
                 '<span class="wplt-pill warn">Not available: ' + _esc((P && P.errors && P.errors[0]) || 'no fluid') + '</span>';
         }
         return S.pvt;

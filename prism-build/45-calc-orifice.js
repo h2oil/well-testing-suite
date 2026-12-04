@@ -339,7 +339,7 @@
         h += _row('Z-factor (DAK)', r.Z.toFixed(4));
         h += _row('Base Z-factor (Zb) / Fpv = √(Zb/Zf)', r.Zb.toFixed(5) + ' / ' + r.Fpv.toFixed(5));
         h += _row('Gas gravity real Gr / ideal Gi', r.Gr.toFixed(4) + ' / ' + r.Gi.toFixed(4));
-        h += _row('Flowing pressure Pf1', _u(r.Pf1, 'pressure', 1, 'psia', 0));
+        h += _row('Flowing pressure Pf1', _u(r.Pf1, 'pressureA', 1, 'psia', 0));
         h += '</div>';
         // Plate-change table (values written already converted)
         var ql = _lab('gasRateSmall', 'MSCFD'), dl = _lab('pressureSmall60', 'inH2O'), bl = _metric() ? 'in (mm)' : 'in';

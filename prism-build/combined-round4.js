@@ -133,6 +133,14 @@
             imperial: { unit: 'psi',  label: 'psi',  factor: 6.89476, offset: 0 },
             metric:   { unit: 'kPa',  label: 'kPa',  factor: 1,       offset: 0 }
         },
+        // 4.7 (units-04): ABSOLUTE pressure. Same factor as 'pressure' (canonical psia,
+        // stored values unchanged); the labels keep the basis: psia / kPa(a), next to
+        // pressureG psig / kPa(g). 'pressure' (psi / kPa) is left for differences
+        // (drawdown, ΔP, margins) and stresses.
+        pressureA: {
+            imperial: { unit: 'psia', label: 'psia',   factor: 6.89476, offset: 0 },
+            metric:   { unit: 'kPa',  label: 'kPa(a)', factor: 1,       offset: 0 }
+        },
         pressureG: {
             imperial: { unit: 'psig', label: 'psig', factor: 6.89476, offset: 0 },
             metric:   { unit: 'kPa',  label: 'kPa(g)', factor: 1,     offset: 0 }
@@ -154,7 +162,7 @@
         // which re-typed is 14.692 psia) and the label keeps "psia".
         pressureBase: {
             imperial: { unit: 'psia', label: 'psia', factor: 6.89476, offset: 0, dp: 4 },
-            metric:   { unit: 'kPa',  label: 'kPa',  factor: 1,       offset: 0, dp: 3 }
+            metric:   { unit: 'kPa',  label: 'kPa(a)', factor: 1,     offset: 0, dp: 3 }
         },
         // Temperature with offset.
         temperature: {
@@ -624,17 +632,17 @@
             inputs: {
                 gv_z:   'dimensionless',
                 gv_t:   'temperature',
-                gv_p:   'pressure',
+                gv_p:   'pressureA',
                 gv_q:   'gasRateSmall',  // MSCF/D
                 gv_d:   'lengthSmall',
-                gq_p:   'pressure',
+                gq_p:   'pressureA',
                 gq_d:   'count',         // 64ths
-                gg_pwh: 'pressure',
+                gg_pwh: 'pressureA',
                 gg_sg:  'sg',
                 gg_d:   'length',
                 gg_t:   'tempAbsolute',
                 gg_z:   'dimensionless',
-                gs_p:   'pressure',
+                gs_p:   'pressureA',
                 gs_sg:  'sg',
                 gs_t:   'tempAbsolute',
                 gs_z:   'dimensionless'
@@ -687,7 +695,7 @@
         },
         vessel: {
             inputs: {
-                vs_p:  'pressure',
+                vs_p:  'pressureG',   // 4.7 (units-04): ASME design pressure is gauge
                 vs_r:  'lengthSmall',
                 vs_s:  'pressure',
                 vs_e:  'dimensionless',
@@ -819,7 +827,7 @@
                 ps_ps:  'pressureG',
                 ps_pd:  'pressureG',
                 ps_eff: 'percent',
-                ps_vp:  'pressure'
+                ps_vp:  'pressureA'
             },
             outputs: {}
         },
@@ -919,7 +927,7 @@
                 tm_qmin: 'liquidRate',
                 tm_qmax: 'liquidRate',
                 tm_p:    'pressureG',
-                tm_pv:   'pressure',     // optional true vapour pressure, absolute
+                tm_pv:   'pressureA',    // optional true vapour pressure, absolute
                 tm_dp:   'pressure'      // optional meter pressure drop at Qmax (4.6.2)
             },
             outputs: {}

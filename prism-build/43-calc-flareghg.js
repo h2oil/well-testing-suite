@@ -147,7 +147,7 @@
         if (!isFinite(tb)) err('tb', 'Base temperature is required.');
         else if (!_inR(tb, 32, 77)) err('tb', 'Base temperature must be ' + _rngText(32, 77, 'temperature', 1, '°F') + '.');
         if (!isFinite(pb)) err('pbase', 'Base pressure is required.');
-        else if (!_inR(pb, 14.0, 15.1)) err('pbase', 'Base pressure must be ' + _rngText(14.0, 15.1, 'pressure', 3, 'psia') + '.');
+        else if (!_inR(pb, 14.0, 15.1)) err('pbase', 'Base pressure must be ' + _rngText(14.0, 15.1, 'pressureA', 3, 'psia') + '.');
 
         // Composition — blank components count as 0.
         var y = inp.y || {}, x = {}, sumIn = 0, compOk = true;
