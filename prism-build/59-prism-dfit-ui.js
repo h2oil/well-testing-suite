@@ -2381,6 +2381,17 @@
         html += '<div class="prism-dfit-bar">' + (run.picks || []).filter(function (p, i, a) { return a.map(function (x) { return x.method; }).indexOf(p.method) === i; }).map(function (p) {
             return _btn('prism_dfit_why_' + p.method, 'Why ' + p.method + '?', 'why').replace('data-dfit-act="why"', 'data-dfit-act="why" data-dfit-arg="' + _esc(p.method) + '"');
         }).join('') + '</div>';
+        // α sensitivity (4.7): closure, G_c and η on the α = ½ / 0.75 / 1 G-functions (57 _alphaCheck)
+        var ac = c.alpha;
+        if (ac && _arr(ac.rows) && ac.rows.length) {
+            html += '<div class="prism-dfit-sub">G-function exponent α: closure on each G</div>' + _table(['α', 'Closure (psia)', 'G_c', 'η', 'Straight before closure (G-decades)', 'Note'], ac.rows.map(function (r) {
+                return [_f(r.alpha, 2), r.ok ? (r.mode === 'range' && _isNum(r.lo) ? _f(r.lo, 0) + '–' + _f(r.hi, 0) : _f(r.closure, 0)) : '—', r.ok ? _f(r.Gc, 2) : '—', r.ok ? _f(r.eta, 3) : '—',
+                        _isNum(r.preDecades) ? _f(r.preDecades, 2) : '—', r.run ? 'this run (' + (ac.gType === 'data' ? 'data-driven α = ½' : 'α = ½') + ')' : ''];
+            }), 'prism_dfit_alpha_tbl');
+            if (ac.sensitive) html += _verdict('warn', 'The closure depends on α: the α = 1 G-plot is straight longer before closure and gives a different closure (' +
+                _f(ac.shift, 0) + ' psi apart, tolerance ' + _f(ac.tolerance, 0) + ' psi). The label is capped at low and not calibrated; check the α choice (Options → α) before using the closure.');
+            else if (ac.differs) html += _note('The α = 1 closure differs by ' + _f(ac.shift, 0) + ' psi, but its pre-closure G-plot is the more curved one, so the α = ½ reading is kept.');
+        }
         if (c.counterfactual && c.counterfactual.text) html += _note(c.counterfactual.text);
         if (c.stability && c.stability.grid && c.stability.grid.F1) {
             var g = c.stability.grid.F1;
@@ -2804,7 +2815,8 @@
             if (o.bimodal && o.byFamily) return [k, 'F1 ' + _f(o.byFamily.F1 && o.byFamily.F1.p50, 3) + ' / F2 ' + _f(o.byFamily.F2 && o.byFamily.F2.p50, 3), '—', '—', o.unit || ''];
             return [k, _sig(o.p10, 4), _sig(o.p50, 4), _sig(o.p90, 4), o.unit || ''];
         });
-        return _rbox('Uncertainty', [_rrow('Draws', _f(U.n, 0)), _rrow('Seed', _f(U.seed, 0)), _rrow('Mode', U.mode)]) + _table(['Output', 'P10', 'P50', 'P90', 'Unit'], rows, 'prism_dfit_unc_tbl') +
+        return _rbox('Uncertainty', [_rrow('Draws', _f(U.n, 0)), _rrow('Seed', _f(U.seed, 0)), _rrow('Mode', U.mode)]) +
+               _verdict('warn', U.provisionalNote || 'P10 / P50 / P90 are provisional — not calibrated.') + _table(['Output', 'P10', 'P50', 'P90', 'Unit'], rows, 'prism_dfit_unc_tbl') +
                _table(['Input', 'Distribution', 'Provenance'], (U.inputs || []).map(function (i) { return [i.name, i.dist, i.provenance || '—']; }));
     }
     function _tellHTML() {
