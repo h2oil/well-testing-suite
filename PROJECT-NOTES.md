@@ -5,7 +5,9 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 4.6.2 (draft)
+## 2026-12-03 — v4.6.2 release: Calculation and safety fixes
+
+Six review lanes merged on 4.6.1 (cad6eea) in the order units, metering, imports, safety, simsteady, wd (branch f462/int; 4.6.1 was not yet live, so 4.6.2 ships both). INTEGRATION_PLACEHOLDER
 
 - **Units lane (f462/units).** Restore of a saved page in Metric now goes through `WTS_units.applyCanonical` (category display
   rounding + memo of the stored canonical text): before, the host restore rounded every stored value with a fixed 1-dp / 4-dp rule and
@@ -35,8 +37,6 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   Controlling Choke row (a critical choke 1 controls; rate basis unchanged). Separator Rating: Z from WTS_gaspvt_z at P and T (SG
   0.75, 1,440 psig, 60 °F: 0.693, was a fixed 0.90) with a sr_z override. Sampling & GOR QC: gas meter type select (differential =
   unchanged default; linear q·Zf/Zl; mass q·SGf/SGl). Help: 8 shots re-taken (images +16,114 B → 8,263,630 of 8,270,000), text −1 B raw (392,331) / +25 B gzip (136,400 of 136,500).
-## 4.6.2 (draft) — Calculation and safety fixes
-
 - Lane imports (branch f462/imports; audit dfit_buildup-1, dfit_buildup-4, livedata-01, prism-01): Build-up Surveillance reads the pressure unit from the column header by default (new "From the header" choice; kPa / kPa(g) / kPag / bar / bar(g) / barg / MPa / MPag / psi / psig / psia), says in the status line which unit was used, warns when the header names no unit (read as psia) or disagrees with a chosen unit, and warns above 30,000 psia; gauge headers add the atmosphere (1,000 kPag = 159.73 psia, was 145.04); historian tags use the Live Data unit convention (bare kPa / bar / MPa gauge, UNIT_ASSUMED warning for an unknown unit). Mini WellOS Send to PRiSM converts psig to psia (+101.325 kPa = 14.696 psi, meta.unit psia, meta.psigConverted). PRiSM Data-tab loads of more than ≈ 125k rows no longer overflow the stack: Math.min/max.apply over data arrays replaced by loop helpers in 01, 04, 07, 13, 33, 35, 36, 37, 51, 53, 56, 57, 59, 49-calc-dfit-triage, 49-calc-buildup and two host sites (table importer width, WTS_sendRateToPRiSM end time); a load failure shows a red message naming the dataset that stays active. A stored 4.6.1 psia choice (the old default) becomes From the header once (marker wts_buildup_punit_m1; project files keep their value); the header of a remapped pressure column is used. The file reader catches a failure before the parse too. Tests: import-units IU1–IU5, modbus-wellos Send to PRiSM updated to psia. Help: buildup default text, reviewedSrc for buildup / wellos / prism, buildup/view-d shot re-taken (+274 bytes).
 - Lane imports, open item (not fixed, pre-existing at 4.6.1): in Chromium the load of a large gauge file is still slow because the automatic semilog / skin analysis that runs on the dataset commit (34-semilog-skin.js localLogSlope + findIARFWindow on the raw points) costs O(n × window): 20k rows ≈ 10.5 s (same at 4.6.1), 60k ≈ 101 s, 130k ≈ 412 s (4.6.1 throws at once at 130k), 300k did not finish in 10 min. The 300k load itself no longer throws (harness 3.5 s).
 - **Safety lane (branch f462/safety; Test System Safety pages, Round 5 files 23-26, host PAGE_HOOKS, tests/safety-f462.test.js S1-S10).**
