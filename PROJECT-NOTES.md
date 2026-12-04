@@ -106,6 +106,18 @@ Six review lanes merged on 4.6.1 (cad6eea) in the order units, metering, imports
   welldyn shut-in sentence now covers bean 0, the wing valve and ESP / lift gas, reworded within the caps (production file 4 bytes under its
   cap; guide re-reviewed, reviewedSrc 382ff486). Tests: welldyn-safety WSF1–WSF8 (all fail at cad6eea; 2,416 unique tests by --list --integration, 208 files); LF11 opts into the
   4.6.1 ESP path.
+- **Integration review round 2 (branch f462/int).** (1) Live CK-102 J-T: 31 used the CK-101 coefficient for the CK-102 drop (live outlet
+  6–26 °F warmer than the steady block, hydrate check non-conservative); calcWTS now publishes flow.ck2.jtG2 (the CK-102 drop's own secant
+  coefficient, LAWS.jt) and 31 uses it (CK2.jtG2; a flow without it or cfg.laws 'v341' keeps chk.jtG); SL2c: a settled live CK-102 outlet =
+  flow.ck2.Tout within 1 °F at 24 / 32 / 48 (fails without the fix: 25.7 against 51.4 °F at 24/64). (2) Build-up header unit tokenised
+  (49-calc-buildup-data headerPUnitInfo): a g / gauge / gage or a / abs / absolute token right after the unit, any separator; a marker
+  followed by a digit is an instrument name ('Gauge 1'); a bare unit with the word gauge elsewhere warns on the page; an explicit unit wins
+  ('Downhole gauge pressure (psia)'); IU1b. (3) Release note x1 threshold text. (4) AGA-3 / Oil & Gas x1 ≥ 1 hint unit-neutral. (5) host
+  validate() rules take {cat, imp, dp} so limits show in the active units (turbine meter temperature, operating pressure); turbine meter
+  0 / 5 psi texts through _uFmt. (6) flow.flareLine.hdrOver: a back pressure above the 5 psig header set point gets a warning and a
+  set-point row in the flare box (fires at the defaults: 14.6 psig needed at 10 MMscf/d; not at 3); the wts guide's Flare line warning entry
+  reworded. (7) CLAUDE.md simulator entry (five pins, laws). v462 golden rewritten (jtG2, hdrOver, the default warning); wts / buildup /
+  turbmeter guides re-reviewed; release-notes shots re-taken (bytes unchanged).
 
 ---
 
