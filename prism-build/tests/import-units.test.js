@@ -3,6 +3,8 @@
 //
 //   IU1  Build-up reader: the pressure unit named in a column header, gauge forms included (kPag, kPa(g), bar(g),
 //        MPag, "kPa gauge") — hand numbers: 1000 kPag = 1000 × 0.1450377377 + 14.696 = 159.7337 psia.
+//   IU1b Tokenised header (4.6.2 review): 'kPa, gauge', 'kPa-g', 'P_bar_g', 'WHP_psi_g', '(bar) [g]' are gauge; 'Gauge 1' /
+//        'gauge2' are instrument names (absolute) and the page warns about the unused word.
 //   IU2  Build-up reader, historian tags: the Live Data unit convention (bare kPa / bar / MPa are gauge, as in
 //        61-modbus-station UNITS.pressureG); an unknown unit is read as psia with a UNIT_ASSUMED warning.
 //   IU3  Build-up page: "Pressure unit in the file" defaults to the file header; a kPa file reads 34,473.79 kPa as
@@ -56,6 +58,33 @@ module.exports = [
       }
       // an explicit unit still wins over the header (engine contract: opts.pUnit || guess)
       assert.near(D.parse('time_h,pressure (kPa)\n0,1000\n1,1000\n', { timeFormat: 'elapsed_h', pUnit: 'psia' }).record.p[0], 1000, 1e-9);
+    },
+  },
+  {
+    name: 'IU1b build-up reader: tokenised header units — gauge markers after any separator, "Gauge 1" is a name (absolute + warning)',
+    wp: WP,
+    timeoutMs: 120000,
+    async run(app, assert, ctx) {
+      const D = app.win.WTS_buildup.data;
+      const cases = [['Pressure (kPa, gauge)', 'kPag', false], ['Pressure kPa-g', 'kPag', false], ['P_bar_g', 'barg', false],
+        ['WHP_psi_g', 'psig', false], ['Pressure (bar) [g]', 'barg', false], ['pressure (bar(g))', 'barg', false], ['p psi(g)', 'psig', false],
+        ['Pressure (psi) Gauge 1', 'psia', true], ['P bar gauge2', 'bar', true], ['Gauge pressure (kPa)', 'kPa', true],
+        ['pressure kPa(a)', 'kPa', false], ['pressure (kPa) abs', 'kPa', false], ['p_psia', 'psia', false], ['barometric p', null, false]];
+      for (const [h, unit, unused] of cases) {
+        const r = D.headerPUnitInfo(h);
+        assert.strictEqual(r.unit, unit, h + ' → ' + r.unit);
+        assert.strictEqual(r.unused, unused, h + ' unused word ' + r.unused);
+        assert.strictEqual(D.headerPUnit(h), unit, h + ' headerPUnit');
+      }
+      // page: a header with an instrument name "Gauge 1" is read as psi absolute and the status line warns
+      const rows = ['time_h,Pressure (psi) Gauge 1'];
+      for (let i = 0; i < 50; i++) rows.push((i / 10).toFixed(1) + ',' + (3000 + i));
+      const b2 = ctx.loadApp({});
+      try {
+        const b = await loadGaugeFile(b2, rows.join('\n'), 'g-gauge1.csv');
+        assert.near(b.rec.p[0], 3000, 1e-9, 'psi absolute');
+        assert.match(b.status, /^⚠ Pressure read as psia from the column header, which also has a gauge or absolute word/);
+      } finally { b2.dispose(); }
     },
   },
   {

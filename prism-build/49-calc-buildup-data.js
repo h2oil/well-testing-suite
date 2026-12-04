@@ -343,23 +343,31 @@
     // Pressure units and depth
     // ─────────────────────────────────────────────────────────────────────
     var KPA = 0.1450377377, BAR = 14.50377377, MPA = 145.0377377, KGCM2 = 98.0665 * KPA;
-    // Pressure unit named in a column header (4.6.2): the gauge forms are tested first, each unit token must end at a
-    // non-letter ("kPa gauge" → kPag; "barometric" is not bar), a bracketed (g) / (a) suffix is read, and a bare
-    // psi / kPa / bar / MPa is absolute. null = the header names no pressure unit.
-    var HDR_UNITS = [
-        [/(^|[^a-z])psi\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'psig'],
-        [/(^|[^a-z])kpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'kPag'],
-        [/(^|[^a-z])mpa\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'MPag'],
-        [/(^|[^a-z])bar\s*(\(\s*g\s*\)|[)\]]?\s*(gauge|gage)|g)(?![a-z])/, 'barg'],
-        [/(^|[^a-z])psi\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'psia'],
-        [/(^|[^a-z])kpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'kPa'],
-        [/(^|[^a-z])mpa\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'MPa'],
-        [/(^|[^a-z])bar\s*(\(\s*a\s*\)|a|abs|absolute)?(?![a-z])/, 'bar']];
-    function headerPUnit(h) {
-        var s = String(h || '').toLowerCase();
-        for (var i = 0; i < HDR_UNITS.length; i++) if (HDR_UNITS[i][0].test(s)) return HDR_UNITS[i][1];
-        return null;
+    // Pressure unit named in a column header (4.6.2, tokenised after the review): the header is split into letter and digit
+    // tokens (any other character separates: space _ - , . ( ) [ ] /). The first unit token (psi / kPa / MPa / bar, or the
+    // fused psig / psia / kPag / barg / bara …) names the unit; a marker token right after it — g / gauge / gage or a / abs /
+    // absolute — makes it gauge or absolute, unless a digit token follows the marker ("Gauge 1" is an instrument name). A bare
+    // unit is absolute. unused = the header holds a gauge / absolute word the unit did not take (the page then warns).
+    // null unit = the header names no pressure unit ("barometric" is not bar).
+    var HDR_U = { psi: 'psi', kpa: 'kPa', mpa: 'MPa', bar: 'bar' };
+    var HDR_GAUGE = { psi: 'psig', kPa: 'kPag', MPa: 'MPag', bar: 'barg' }, HDR_ABS = { psi: 'psia', kPa: 'kPa', MPa: 'MPa', bar: 'bar' };
+    var HDR_GW = { g: 1, gauge: 1, gage: 1 }, HDR_AW = { a: 1, abs: 1, absolute: 1 }, HDR_WORDS = { gauge: 1, gage: 1, abs: 1, absolute: 1 };
+    function headerPUnitInfo(h) {
+        var tk = String(h || '').toLowerCase().match(/[a-z]+|[0-9]+/g) || [], unit = null, used = -1, i, m, base, kind;
+        for (i = 0; i < tk.length && !unit; i++) {
+            m = /^(psi|kpa|mpa|bar)([ga]?)$/.exec(tk[i]);
+            if (!m) continue;
+            base = HDR_U[m[1]]; kind = m[2];
+            if (!kind && i + 1 < tk.length && !(i + 2 < tk.length && /^[0-9]/.test(tk[i + 2]))) {
+                if (HDR_GW[tk[i + 1]]) { kind = 'g'; used = i + 1; } else if (HDR_AW[tk[i + 1]]) { kind = 'a'; used = i + 1; }
+            }
+            unit = kind === 'g' ? HDR_GAUGE[base] : HDR_ABS[base];
+        }
+        var unused = false;
+        for (i = 0; i < tk.length; i++) if (HDR_WORDS[tk[i]] && i !== used) unused = true;
+        return { unit: unit, unused: unused };
     }
+    function headerPUnit(h) { return headerPUnitInfo(h).unit; }
     // Unit text of a historian tag (Live Data convention, 61-modbus-station UNITS.pressureG): psi, kPa, MPa, bar and
     // kg/cm2 without an "a" are gauge; psia, kPa(a), bara, MPa(a) are absolute. null = not a pressure unit / empty.
     function tagPUnit(u) {
@@ -2597,6 +2605,7 @@
     D.resolveZone = resolveZone;
     D.sniff = sniff;
     D.headerPUnit = headerPUnit;
+    D.headerPUnitInfo = headerPUnitInfo;
     D.tagPUnit = tagPUnit;
     D.pUnitKey = pUnitKey;
     D.parseJob = parseJob;
@@ -2652,7 +2661,7 @@
     var r = D.parse(csv, {});
     chk('parse elapsed hours', r && r.record && r.record.n === 3 && r.record.p[2] === 1020 && r.rateTable && r.rateTable.length === 2);
     chk('psig to psia', D.parse('t,p\n0,100\n1,101\n', { pUnit: 'psig', timeFormat: 'elapsed_h' }).record.p[0] === 114.696);
-    chk('header units', [['pressure (kPag)', 'kPag'], ['pressure kPa(g)', 'kPag'], ['pressure (bar(g))', 'barg'], ['pressure (MPag)', 'MPag'], ['pressure (kPa) gauge', 'kPag'], ['p_psia', 'psia'], ['BHP [psig]', 'psig'], ['pressure (kPa)', 'kPa'], ['barometric', null], ['pressure', null]].every(function (c) { return D.headerPUnit(c[0]) === c[1]; }));
+    chk('header units', [['pressure (kPag)', 'kPag'], ['pressure kPa(g)', 'kPag'], ['pressure (bar(g))', 'barg'], ['pressure (MPag)', 'MPag'], ['pressure (kPa) gauge', 'kPag'], ['p_psia', 'psia'], ['BHP [psig]', 'psig'], ['pressure (kPa)', 'kPa'], ['barometric', null], ['pressure', null], ['Pressure (kPa, gauge)', 'kPag'], ['Pressure kPa-g', 'kPag'], ['P_bar_g', 'barg'], ['WHP_psi_g', 'psig'], ['Pressure (bar) [g]', 'barg'], ['Pressure (psi) Gauge 1', 'psia'], ['P bar gauge2', 'bar'], ['P (psi(a))', 'psia'], ['whp (bar(g))', 'barg']].every(function (c) { return D.headerPUnit(c[0]) === c[1]; }));
     chk('median', D.util.median([3, 1, 2, 10]) === 2.5);
     var ts = D.util.theilSen([0, 1, 2, 3, 4], [1, 3, 5, 7, 100]);
     chk('theil-sen robust', Math.abs(ts.b - 2) < 1e-12);
