@@ -22,7 +22,11 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   8,171,228 B, text inside the caps by trimming the metering file: 27,608 / 27,610 B). Not changed (recorded): Dual Choke k stays 1.28;
   P2 stays the sub-critical balance even when a choke is critical (a Gilbert-consistent P2 would differ, e.g. 871 against 735 psig on the
   24/32 case); the calcWTS / simulator Papay `zFactor` copies stay as pinned by their goldens (a DAK change there needs new goldens);
-  WTS_chokeperf_compute itself still has no atmosphere input (metering-r06 is a separate finding).
+  WTS_chokeperf_compute itself still has no atmosphere input (metering-r06 is a separate finding). Behaviour notes: Dual Choke gas now
+  refuses a gravity outside the Gas PVT range 0.55–3.0 ("Gas Z factor: …"), and Choke Flow gas refuses what WTS_chokeperf_compute refuses
+  (SG 0.55–3, −40–400 °F, Cd 0.5–1.2, P2 below P1); a stored Choke Flow project gets P2 = 100 psig, so a WHP below ≈ 190 psig now reads
+  sub-critical with a warning where the table assumed critical flow. New result rows carry one value each (CSV Number / Unit columns).
+  Help headroom after this lane: metering file 2 B, sum ≈ 300 B raw / ≈ 75 B gzip — a later metering-help change needs a trim.
 
 ## 2026-12-05 — v4.8 release: Engineering depth and polish
 
