@@ -2620,6 +2620,24 @@
         h.innerHTML = html;
         _drawIn(h);
     }
+    // 4.8 (audit dfit_buildup-9): the DFIT p_i / k against the latest interpreted build-up of the same well (Build-up Surveillance,
+    // wts_buildup_state of the active well), only when both exist; computed when shown (PRiSM_dfit_buildupCheck), never stored
+    function _xcheckData() {
+        var T = test(), s = T && T.summary, f = G.PRiSM_dfit_buildupCheck, B = G.WTS_buildup;
+        if (!s || typeof f !== 'function' || !B || !B.store || typeof B.store.loadState !== 'function') return null;
+        var raw = null; try { raw = B.store.loadState(); } catch (e) { raw = null; }
+        if (!raw || !raw.analysis) return null;
+        var w = _well(), d = { pi: s.pi || null, k: s.k, kLo: s.kLo, kHi: s.kHi, khmu: s.khmu, datumTvd: T.inputs ? T.inputs.datumTvd : null, h: w.h, at: s.at, stale: !!s.stale, forOtherDataset: !!s.forOtherDataset };
+        var r = null; try { r = f(d, raw.analysis); } catch (e) { r = null; }
+        return r && r.ok && r.available ? r : null;
+    }
+    function _xcheckHTML() {
+        var r = _xcheckData();
+        if (!r) return '';
+        var t = r.test || {};
+        return _rbox('Cross-check with Build-up Surveillance (provisional, tolerances assumed)', [_rrow('Build-up', (t.id || '—') + (t.date ? ' · ' + t.date : '')), _rrow('p_i / p*', r.p ? r.p.text : '—'), _rrow('k', r.k ? r.k.text : '—')],
+            r.notes.map(function (n) { return _note(n); }).join(''));
+    }
     function _acaHTML() {
         var run = _run(), A = run && run.aca;
         var html = '<div class="card"><div class="card-title">After-closure options</div><div class="fg">' + _select('options.aca.origin', 'Time origin') + _select('options.aca.tideRemove', 'Tide removal') + '</div>' +
@@ -2629,6 +2647,7 @@
         html += _rbox('After-closure summary', [_rrow('Regime', A.regimeSummary), _rrow('p_i (psia)', _f(A.pi && A.pi.value, 0) + ' (' + _lab(A.pi && A.pi.label, _kCal('pi')) + ')'),
                     _rrow('kh/μ (md·ft/cp)', A.kh ? _sig(A.kh.khmu, 3) : '—'), _rrow('k (md)', A.kh ? _sig(A.kh.k, 3) : (A.nolte && A.nolte.lin ? _sig(A.nolte.lin.k, 3) + ' (F_L line)' : '—')),
                     _rrow('k bounds (md)', A.bounds ? _sig(A.bounds.kLo, 3) + ' – ' + _sig(A.bounds.kHi, 3) : '—')]);
+        html += _xcheckHTML();
         html += _table(['Bracket', 'Lower (psia)', 'Upper (psia)'], [['Cartesian', br(b.cart).split(' – ')[0], (br(b.cart).split(' – ')[1] || '—')], ['Impulse', br(b.imp).split(' – ')[0], (br(b.imp).split(' – ')[1] || '—')],
                     ['Derivative', br(b.deriv).split(' – ')[0], (br(b.deriv).split(' – ')[1] || '—')], ['Combined', br(b.combined).split(' – ')[0], (br(b.combined).split(' – ')[1] || '—')]], 'prism_dfit_brackets_tbl');
         if (A.pi && A.pi.label === 'high') html += _verdict(_kCal('pi') ? 'ok' : 'warn', 'p_i ' + _f(A.pi.value, 0) + ' psia, bracket ' + _f(A.pi.lo, 0) + '–' + _f(A.pi.hi, 0) + ' psia (' + _labLong('high', _kCal('pi')) + ').');
