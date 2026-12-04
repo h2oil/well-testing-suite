@@ -327,4 +327,17 @@ module.exports = [
       assert.ok(/✗ Outlet below the J-T target/.test(t) && /Process duty at the J-T target/.test(t), t.slice(-300));
     },
   },
+  {
+    name: 'F48 S12 Pipe Service Life: a wall of at least D/6 (default Choke → Heater 3" XXS, 0.600 / 3.5 = 0.171) is flagged outside B31.3 Eq. 3a; thinner walls are not',
+    wp: WP,
+    run(app, assert) {
+      const r = app.win.WTS_pipelife_compute(app.toWin({ sand_production_lbMMscf: 50, c_constant: 300, gas_rate_MMscfd: 10, oil_rate_bpd: 2500, water_rate_bpd: 400, gasSG: 0.78 }));
+      const ck = r.segments.find((x) => /Choke/.test(x.label) && /Heater/.test(x.label));
+      assert.ok(ck, 'Choke → Heater segment');
+      assert.strictEqual(ck.thick_wall, true, '0.600 in ≥ 3.5 / 6 = 0.583 in');
+      assert.ok(ck.warnings.some((w) => /D\/6/.test(w) && /304\.1\.2/.test(w)), ck.warnings.join(' | '));
+      const thin = r.segments.filter((x) => x.applicable && x.thick_wall === false);
+      assert.ok(thin.length >= 1, 'thinner walls are not flagged');
+    },
+  },
 ];
