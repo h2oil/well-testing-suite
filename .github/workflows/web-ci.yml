@@ -1,0 +1,90 @@
+name: Web app checks
+
+# Gate for the web app (audit health-02): syntax of the built main script, the smoke test, the Help and publish
+# checks, the iOS www sync, the host calcWTS golden and the acceptance tests on the built HTML in 4 shards.
+# Read-only: no secrets, no deploy, nothing is committed or pushed.
+
+on:
+  push:
+    branches: [Dev, master, 'dev-*']
+  pull_request:
+    branches: [Dev, master, 'dev-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Build checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax check of the extracted main script
+        run: |
+          mkdir -p prism-build/.tmp
+          node -e "
+          const fs = require('fs');
+          const html = fs.readFileSync('well-testing-app.html', 'utf8');
+          const m = html.match(/<script>\s*\/\* ═+\s*WELL TESTING SUITE([\s\S]+?)<\/script>/);
+          if (!m) { console.error('main script not found'); process.exit(1); }
+          fs.writeFileSync('prism-build/.tmp/wts-main.js', '/* ═══ WELL TESTING SUITE' + m[1], 'utf8');
+          "
+          node --check prism-build/.tmp/wts-main.js
+
+      - name: Smoke test
+        run: node --max-old-space-size=4096 prism-build/smoke-test.js
+
+      - name: Help screenshots and manifest (no browser)
+        # --check needs a 6144 MB heap (it runs out at 4096)
+        run: node --max-old-space-size=6144 prism-build/help-shots.js --check
+
+      - name: User guide is up to date
+        run: node prism-build/build-user-guide.js --check
+
+      - name: Static publish allow-list
+        run: node prism-build/publish-site.js --check
+
+      - name: Host calcWTS golden
+        run: node prism-build/wts-calc-golden.js --check
+
+      - name: iOS www is in sync with the HTML
+        run: |
+          node ios-app/scripts/sync-from-main.js
+          git diff --exit-code --stat -- ios-app/www
+          if [ -n "$(git status --porcelain -- ios-app/www)" ]; then
+            git status --porcelain -- ios-app/www
+            echo "::error::ios-app/www is not in sync — run node ios-app/scripts/sync-from-main.js and commit"
+            exit 1
+          fi
+
+  accept:
+    name: Acceptance tests (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: accept-test --html --integration (one file per worker process)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: node prism-build/accept-test.js --html --integration --shard ${{ matrix.shard }}/4 --workers 1
