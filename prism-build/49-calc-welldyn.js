@@ -60,7 +60,7 @@
         M: null, mHash: null, optsHash: null, refs: {}, sim: null, rec: null, err: null, playing: false, ended: false, speed: DEF_SPEED, target: 0,
         lastTs: null, raf: 0, rafKind: null, frameN: 0, ach: { t0: null, s0: 0, w0: 0, val: null }, scrubT: null, wb: null, nav: null, tab: 'rates',
         layer: 'phase', modelStale: false, settingsStale: false, run: null, runNote: null, markStart: null, trail: [], events: [], openCmd: true,
-        endT: 4 * 3600, lastState: null, live: '', note: '', closeInfo: null, csvOpen: false
+        endT: 4 * 3600, lastState: null, live: '', note: '', closeInfo: null, csvOpen: false, fail: null
     };
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -229,7 +229,7 @@
         _pause('reset');
         if (ST.rec && ST.rec.detach) ST.rec.detach();
         if (ST.sim && typeof ST.sim.dispose === 'function') { try { ST.sim.dispose(); } catch (e) { /* ignore */ } }
-        ST.sim = null; ST.rec = null; ST.trail = []; ST.scrubT = null; ST.ended = false; ST.markStart = null; ST.lastState = null;
+        ST.sim = null; ST.rec = null; ST.trail = []; ST.scrubT = null; ST.ended = false; ST.markStart = null; ST.lastState = null; ST.fail = null;
     }
     function _hasData() { return !!(ST.rec && ST.rec.count && ST.rec.count() > 1); }
     function _build(why) {
@@ -297,6 +297,11 @@
     function _play() {
         if (ST.playing) return true;
         if (!ST.sim && !_build('play')) { _renderAll(); return false; }
+        // 4.8 (audit welldyn-12): a run stopped by a failed step does not play on (the engine has ended: Play used to request frames forever
+        // at the failure time); Continue from here or Reset are the ways on
+        if (ST.fail || (ST.sim.ended && !(ST.sim.state && ST.sim.state.ctl && ST.sim.state.ctl.ended) && ST.scrubT === null)) {
+            ST.note = _failNote(ST.fail); _syncToolbar(); _renderAll(); return false;
+        }
         if (ST.scrubT !== null) { ST.scrubT = null; }
         var S = ST.sim.state;
         if (S.t >= ST.endT - 1e-9) { ST.endT = S.t + _settings().duration_s; ST.ended = false; }
@@ -336,9 +341,45 @@
         ST.frameN++;
         _drawLive(dw / 1000);
         if (ST.frameN % 6 === 0) { _renderKpis(); _renderTimeline(); _renderChart(); }
-        if (r && r.ok === false) { ST.note = 'The run stopped: ' + (r.code || 'engine error') + '.'; _pause('error'); return; }
-        if (S.t >= ST.endT - 1e-9) { _pause('end'); return; }
+        if (r && r.ok === false) { _onFail(r); return; }
+        if ((r && r.stopped === 'end') || S.t >= ST.endT - 1e-9) { _pause('end'); return; }
         _req();
+    }
+    // ── a failed step (4.8, audit welldyn-12) ─────────────────────────────────
+    // The engine ends the run when a step fails every halving and every fallback (choke hold 4.6.1, blocked-in hold 4.6.2). The page
+    // stops cleanly, names the time, the cause and the operating event that preceded the failure, and scrubs to the last snapshot at or
+    // before that event so Continue from here resumes there without it (the event is refused: logged as refused and removed from the
+    // scenario). With no operating event before the failure the engine (deterministic) would fail again at the same moment: no
+    // Continue is offered, the settings must change (Reset)
+    var FAIL_TYPES = { bean: 1, shutin: 1, open: 1, psep: 1, foamer: 1, gl: 1, esp: 1, cycle: 1 };
+    var CAUSE_TXT = { DP_LIMIT: 'pressure change above the limit', NEWTON: 'the pressure iteration did not converge', MASS_NEG: 'a negative mass',
+        CFL: 'the time step limit' };
+    function _failEvent(sim, tFail) {
+        var log = (sim && sim.log) || [];
+        for (var i = log.length - 1; i >= 0; i--) {
+            var e = log[i];
+            if (!e || !FAIL_TYPES[e.type] || e.src === 'controller' || e.ignored || !(e.t <= tFail + 1e-9)) continue;
+            return { t: e.t, type: e.type, args: _clone(e.args) || {}, src: e.src || 'user' };
+        }
+        return null;
+    }
+    function _failNote(F) {
+        if (!F) return 'The run has ended: Reset to start again.';
+        var why = 'The run stopped at ' + _hms(F.t) + ': the time step failed' + (F.cause ? ' (' + (CAUSE_TXT[F.cause] || F.cause) + ')' : '') + '.';
+        if (!F.ev) return why + ' No operating event preceded it, so the same settings fail again at the same moment: change the settings and Reset.';
+        return why + ' It followed the event "' + _evLabel(F.ev) + '" at ' + _hms(F.ev.t) + (F.snapT != null ? '. Continue from here resumes at ' + _hms(F.snapT) +
+            ' without that event (it is refused and removed from the scenario); Reset starts again.' : '; no snapshot before it: Reset starts again.');
+    }
+    function _onFail(r) {
+        var sim = ST.sim, t = sim ? sim.state.t : 0;
+        var F = { t: t, code: r.code || 'STEP_FAIL', cause: r.cause || null, ev: _failEvent(sim, t), snapT: null };
+        if (F.ev && ST.rec) { var sn = ST.rec.snapAt(F.ev.t); if (sn) F.snapT = sn.t; }
+        ST.fail = F;
+        _pause('error');
+        ST.ended = true;
+        if (F.snapT != null) ST.scrubT = F.snapT;                   // the moment Continue from here resumes from (the button shows)
+        ST.note = _failNote(F);
+        _syncToolbar(); _renderAll();
     }
 
     // ── controls → events (WD-D8) ─────────────────────────────────────────────
@@ -486,19 +527,32 @@
             if (!sim || sim.ok === false) { ST.note = _refusal(sim && sim.code, sim); _renderAll(); return { ok: false, code: sim && sim.code }; }
             ST.sim = sim; ST.M = M; sim.on('state', _onState);
         }
-        var r = ST.sim.restore(sn);
+        var F = ST.fail, r = ST.sim.restore(sn);
         if (!r || !r.ok) {
             ST.note = r && r.code === 'MODEL_MISMATCH' ? 'This snapshot belongs to another model or settings: Continue is not possible.' : 'The snapshot could not be restored (' + (r && r.code) + ').';
             _renderAll(); return r || { ok: false };
         }
-        ST.rec.truncate(sn.t);
+        // the events at the snapshot's own time that the restored engine has not applied yet are dropped from the recording (they are
+        // applied again, or refused, from here — 4.8: a Continue at an event time listed it twice)
+        var slog = ST.sim.log || [];
+        ST.rec.truncate(sn.t, { keepAt: function (e) { return slog.some(function (l) { return Math.abs(l.t - e.t) < 1e-6 && l.type === e.type && JSON.stringify(l.args || {}) === JSON.stringify(e.args || {}); }); } });
         ST.rec.attach(ST.sim);
+        // 4.8 (audit welldyn-12): continuing from before the event that preceded a failed step refuses that event
+        var refused = null;
+        if (F && F.ev && sn.t <= F.ev.t + 1e-9) {
+            ST.sim.refuse(F.ev, 'refused: the time step failed ' + _hms(Math.max(0, F.t - F.ev.t)) + ' after it (Continue from here)');
+            var key = JSON.stringify(F.ev.args || {});
+            ST.events = ST.events.filter(function (e) { return !(Math.abs(e.t - F.ev.t) < 1e-6 && e.type === F.ev.type && JSON.stringify(e.args || {}) === key); });
+            refused = F.ev;
+        }
+        ST.fail = null;
         ST.scrubT = null; ST.target = sn.t; ST.ended = false; ST.endT = Math.max(ST.endT, sn.t + 60);
         ST.openCmd = !!ST.sim.state.open;
         if (ST.run) ST.runNote = 'Continued from the replay file at ' + _hms(sn.t) + '.';
+        ST.note = refused ? 'Continued from ' + _hms(sn.t) + ' without the event "' + _evLabel(refused) + '" at ' + _hms(refused.t) + ' (refused).' : '';
         _mountViews();
         _renderAll();
-        return { ok: true, t: sn.t };
+        return { ok: true, t: sn.t, refused: refused };
     }
     function _mark() {
         if (!ST.rec) return null;
@@ -956,7 +1010,7 @@
         var tb = _byId('wd_evbody'); if (!tb) return;
         var t = ST.sim ? ST.sim.state.t : 0, rows = [];
         var log = ST.rec ? ST.rec.events() : [];
-        log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>' + (e.ignored ? 'ignored: ' + _esc(String(e.ignored).slice(0, 80)) : 'applied') + '</td></tr>'); });
+        log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>' + (e.ignored ? (/^refused/.test(String(e.ignored)) ? '' : 'ignored: ') + _esc(String(e.ignored).slice(0, 80)) : 'applied') + '</td></tr>'); });
         ST.events.forEach(function (e, i) {
             if (e.t < t - 1e-9 && ST.sim && t > 0) return;
             rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td><button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button></td></tr>');
