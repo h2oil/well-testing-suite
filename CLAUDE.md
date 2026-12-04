@@ -953,7 +953,7 @@ Help:                         a guide for every routed page (PRiSM incl. DFIT), 
                               needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,186 / 136,444 bytes used at 4.8, 392,284 / 136,475 at 4.7; 4.6 = the
                               Q21 line and Well Dynamics merged); wellperf guide complete for B (6 B card shots, wpJob action in help-shots.js), welldyn
                               guide (3 shots, welldynRun action), 17 "How do I…" tasks (wdload, wdgl in 4.6)
-Well Performance gate:        wellperf-validate.js --html --gate --check --time (D17 gate PASS, 62/62 cross-checks, every E budget ok; the ms caps are relative to one evaluation, so after the 4.6.1 speed-up 9 rows read "ms over cap" (6 at 4.6.2, 3 at 4.7) though each is faster in absolute terms — not a failure without --strict)
+Well Performance gate:        wellperf-validate.js --html --gate --check --time (D17 gate PASS, 62/62 cross-checks, every E budget ok; the ms caps are relative to one evaluation, so after the 4.6.1 speed-up 9 rows read "ms over cap" (6 at 4.6.2, 3 at 4.7, 7 at 4.8) though each is faster in absolute terms — not a failure without --strict)
 Well Dynamics gate:           welldyn-validate.js --html --gate --check --time (D17 PASS at 4.6.2 too, G1–G7 within 2 % / 1 % (largest gasLift +0.78 % rate),
                               24/24 checks (X19 casing heading, 4.6.1; gasLift +0.78 % rate, X4 4.1e-15), X11 a pointer to welldyn-lift LF2; every timing row inside its fail line, §5.6 budget misses reported)
 DFIT calibration (WP8):       dfit-validate.js --set all --workers 4 --write (4.6.1): 900/900 cases scored in ≈ 1.5 min; out of fold
@@ -962,7 +962,7 @@ DFIT calibration (WP8):       dfit-validate.js --set all --workers 4 --write (4.
 3D simulator tests:           149 checks (wts3d-test.js; 147/149 on a Linux LF checkout — the two CRLF checks)
 Simulator perf gate:          wts-sim-perf.js (vs frozen v3.3.1: default ≈ 1.00-1.01 (4.6.2, idle machine: minima 1.024, pooled 1.035 / 1.05; both 1.508), both items in ≈ 1.45 / 1.6, ck2 ≈ 1.0 / 1.10,
                               cushion ≈ 1.10 / 1.15, line ≈ 0.9 / 1.05); wts-calc-golden.js --check --time
-Generated HTML:               ~190.9k lines (13.0 MB, LF); www bundle ~13.3 MB (+ www/help 8.2 MB images and the guide)
+Generated HTML:               ~192.7k lines (13.2 MB, LF); www bundle ~13.5 MB (+ www/help 8.2 MB images and the guide)
 ```
 
 Latest release: v4.8 (Engineering depth and polish, both platforms; no accounts items, no server change, no DB migration; release title
