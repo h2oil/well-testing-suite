@@ -364,6 +364,8 @@ S.AdminSummary = {
   'byCompany?': arr({ company: 'nestr', users: 'uint' }, { max: 20 }),
   'topClients?': arr({ client: 'nestr', projects: 'uint' }, { max: 20 }),
   'topFields?': arr({ field: 'nestr', projects: 'uint' }, { max: 20 }),
+  // 4.7 (accounts-2): true when the session has no fresh e-mail code step-up — byCompany / topClients / topFields left empty
+  'masked?': 'bool',
 };
 S.AdminUser = {
   id: 'uuid', email: 'str', method: enumOf(SIGNUP_METHODS), status: "'active'|'locked'|'deleting'", createdAt: 'iso', lastSignInAt: orNull('iso'),
@@ -378,7 +380,8 @@ S.AdminUser = {
     fields: arr('nestr', { max: 20 }), countries: arr('nestr', { max: 20 }), lastProjectAt: orNull('iso'),
   },
 };
-S.AdminUsers = { users: arr('@AdminUser', { max: 200 }), next: orNull('nestr') };
+// masked (4.7, accounts-2): without a fresh step-up the addresses are masked (n•••@domain) and profile / work are left out
+S.AdminUsers = { users: arr('@AdminUser', { max: 200 }), next: orNull('nestr'), 'masked?': 'bool' };
 S.AdminUserProject = { id: 'uuid', name: 'str', updatedAt: 'iso', bytes: 'uint', summary: orNull('@ProjectSummary'), summaryAt: orNull('iso') };
 S.AdminUserDetail = { user: '@AdminUser', projects: arr('@AdminUserProject', { max: 200 }) };
 S.AdminInviteReq = { email: 'email', 'note?': (v, p, ctx) => { if (typeof v !== 'string' || v.length > 200) err(ctx, p, 'expected a note of ≤ 200 characters, got ' + describe(v)); } };
@@ -480,9 +483,11 @@ ep('cspReport', 'POST', '/csp-report', { auth: 'report', body: 'csp', res: { 204
 ep('opsDaily', 'POST', '/ops/daily', { auth: 'hmac', req: 'EmptyReq', res: { 200: 'OpsDailyRes' }, errors: ['origin'] });
 // admin dashboard (v4.0 follow-up): an account in WTS_ADMIN_EMAILS only; everyone else (signed out included) → 404 not_found
 const ADMIN = COMMON.concat(['not_found']);
+// the reads that open account data: 403 reauth to an admin without a fresh step-up (4.7, accounts-2; anyone else: 404)
+const ADMIN_READ = ADMIN.concat(['reauth']);
 ep('adminSummary', 'GET', '/admin/summary', { res: { 200: 'AdminSummary' }, errors: ADMIN, notes: 'admin only, else 404; audited' });
-ep('adminUser', 'GET', '/admin/users/:id', { res: { 200: 'AdminUserDetail' }, errors: ADMIN, notes: 'one account and its live projects with their latest summaries; admin only, else 404 (an unknown id: 404 too)' });
-ep('adminUsers', 'GET', '/admin/users', { res: { 200: 'AdminUsers' }, errors: ADMIN, notes: '?limit=50 (1–200) &cursor=<opaque> &q=<part of an address>; newest first; admin only, else 404' });
+ep('adminUser', 'GET', '/admin/users/:id', { res: { 200: 'AdminUserDetail' }, errors: ADMIN_READ, notes: 'one account and its live projects with their latest summaries; admin only, else 404 (an unknown id: 404 too); 403 reauth without a fresh step-up' });
+ep('adminUsers', 'GET', '/admin/users', { res: { 200: 'AdminUsers' }, errors: ADMIN_READ, notes: '?limit=50 (1–200) &cursor=<opaque> &q=<part of an address>; newest first; admin only, else 404; masked without a fresh step-up, and q then answers 403 reauth' });
 ep('adminInviteAdd', 'POST', '/admin/invites', { req: 'AdminInviteReq', res: { 201: 'Ok' }, errors: ADMIN, notes: 'idempotent; admin only, else 404' });
 ep('adminInvites', 'GET', '/admin/invites', { res: { 200: 'AdminInvites' }, errors: ADMIN, notes: 'keyed indexes only: no address comes back; admin only, else 404' });
 
