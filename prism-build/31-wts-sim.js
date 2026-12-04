@@ -149,6 +149,8 @@ var NAMES = deepFreeze({ wellhead: 'Wellhead', esd: 'ESD Valve (SSV)', choke: 'C
 var NULLABLE = deepFreeze(['esd.cause', 'esd.tripT', 'surge.tFull_s', 'surge.pump.trip', 'surge.transfer.trip', 'rates.gor_scf_stb', 'rates.bsw_pct', 'rates.tank_stbd',
   'rates.shrink_pct', 'alarms[*].value', 'alarms[*].limit', 'alarmLog[*].sev',
   'gauge.batches[*].gor_scf_stb', 'gauge.batches[*].bsw_pct',
+  // 4.8: batch meter factor (below 0.1 STB metered → null; none before the first batch) and the achieved speed (none before 1 s of step())
+  'gauge.batches[*].mf', 'gauge.mf.factor', 'gauge.mf.twaRate_stbd', 'gauge.mf.last', 'health.achievedSpeed',
   'desander.dump.lastT', 'surge2.tFull_s', 'surge2.transfer.trip',
   // v1.5.0: CK-102 bean / position from the flow block (no block → null); cushion breakthrough time (none yet → null)
   'inputs.bean2', 'inputs.ck2Pos', 'cushion.tBreak',
@@ -728,7 +730,15 @@ function create(flowIn, opts) {
   var SGg, API, SGo, k10, sqRatio, bo060, Ppc, Tpc, Tamb;
   var Qg, Qo, Qw, SP, qgD, qoD, qwD, limFac, qgE, qoE, qwE;
   var Pwh_ss, Pci_ss, Pck_ss, Ph_ss, Psep_ss, Twh_ss, Tesd_ss, Tck_ss, Th_ss, Tsep_ss, Tfl_ss, Tin_ss, duty_ss, bypass, bean;
-  var chk = { regime: 'Critical', flowLimited: false, QmaxMMscfd: 0, wJT: 1, jtG: 0.07, regimeBase: 'Critical' };   // jtG: gas J-T °F/psi (4.6.2)
+  var chk = { regime: 'Critical', flowLimited: false, QmaxMMscfd: 0, wJT: 1, jtG: 0.07, regimeBase: 'Critical', QLcap: NaN };   // jtG: gas J-T °F/psi (4.6.2)
+  // the rate factor of a flow-limited CK-101: the gas capacity over the gas rate; 4.8: a liquid-only stream with the host's two-phase
+  // option (flow.choke.QLcapBpd) by its liquid capacity (without it, as before, a gas-free stream is never cut)
+  function limOf() {
+    if (!chk.flowLimited) return 1;
+    if (Qg > 0) return chk.QmaxMMscfd >= 0 ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+    var ql = Qo + Qw;
+    return ql > 0 && isNum(chk.QLcap) ? mmin(1, mmax(0, chk.QLcap) / ql) : 1;
+  }
   var SS = [];                                  // steady segment data (6)
   // v1.5.0 steady-case selection (pickSteadyBlock, §5.2; reassigned on every derive): kind, the blocks in use, the destination
   // inlet P0, the V-101-out surge set point, the skipped-block note. Phi_ss = steady CK-102 outlet = H-101 inlet pressure.
@@ -874,6 +884,11 @@ function create(flowIn, opts) {
   var H = null;
   // health
   var lastSubsteps = 0, lagging = false, droppedSimSec = 0;
+  // 4.8 speed lag: real-time frames longer than cfg.realDtCap are clamped in step(); the clamped sim time is reported (clampSimSec,
+  // also in droppedSimSec) and the achieved speed (sim s per real s over windows of ≥ 1 s real) is published, speedLag when it is
+  // below 0.9 × the chosen speed. advance() (tests, headless runs) never clamps and never sets them.
+  var clampSimSec = 0, spdWin = { real: 0, sim: 0 }, achievedSpeed = null, speedLag = false;
+  var mfSum = null;                               // 4.8 batch meter factor running sums (initState)
 
   // ───────────────────────────────────────────────────────────────────────────
   function derive() {
@@ -895,7 +910,8 @@ function create(flowIn, opts) {
     lawsNew = (cfg.laws == null ? WTS_LAWS_DEF : String(cfg.laws)) !== 'v341';
     chk.jtG = lawsNew ? num(fc.jtG, 0.07) : 0.07;
     chk.regimeBase = chk.regime;
-    limFac = (chk.flowLimited && Qg > 0 && chk.QmaxMMscfd >= 0) ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+    chk.QLcap = num(fc.QLcapBpd, NaN);              // 4.8: liquid capacity of the host's two-phase choke option (absent = gas law)
+    limFac = limOf();
     qgE = qgD * limFac; qoE = qoD * limFac; qwE = qwD * limFac;
     // steady nodes
     var nW = nodeOf(flow, 'wellhead', 0), nE = nodeOf(flow, 'esd', 1), nC = nodeOf(flow, 'choke', 2), nH = nodeOf(flow, 'heater', 3),
@@ -915,7 +931,7 @@ function create(flowIn, opts) {
     // v1.5.0 (§5.2): the one place that chooses the steady case (base / ck2 / sepBy / sepBy+ck2); base = the lines above
     var sel = pickSteadyBlock();
     if (sel.kind !== 'base') {
-      limFac = (chk.flowLimited && Qg > 0 && chk.QmaxMMscfd >= 0) ? mmin(1, chk.QmaxMMscfd / Qg) : 1;
+      limFac = limOf();
       qgE = qgD * limFac; qoE = qoD * limFac; qwE = qwD * limFac;
     }
     if (!rHeater && !I.bypass) {                  // heater out of the rig-up (the steady calc had it firing): no temperature rise
@@ -1174,7 +1190,8 @@ function create(flowIn, opts) {
       // v1.5.0 sinks (§6.2): the production line (V-101 out, dest 'line') and the vent (V-101 + FS-401 out); exactly 0 otherwise
       lineGas: 0, lineOil: 0, lineWater: 0, vent: 0,
       lpGas: 0,                                     // v1.7.0: LP flare line total (display; its flare / vent part is in flare / vent)
-      toSurgeGas: 0, toSurgeOil: 0, toSurgeWater: 0 };   // v1.7.0: the V-101-out whole stream into the surge tanks (display; in their inventories)
+      toSurgeGas: 0, toSurgeOil: 0, toSurgeWater: 0,     // v1.7.0: the V-101-out whole stream into the surge tanks (display; in their inventories)
+      meterOil: 0 };                                // 4.8: the separator oil meter reading integrated (STB; display, the batch meter factor)
     desBalance('zero', cum); surge2Inv('zero', cum); cushBalance('zero', cum);
   }
   // v1.5.0: the line / vent sinks join the balances (each term is exactly 0 while unused, so the v1.4.0 sums are unchanged)
@@ -1196,7 +1213,8 @@ function create(flowIn, opts) {
   }
   function openWindow(k) {
     var tk = tanks[k];
-    tk.win = { tOpen: X.t, openOil: tk.Vo, cumOil0: cum.gaugeOilT[k], cumWater0: cum.gaugeWaterT[k], gas0: cum.sepGasT[k], Tint: 0, tInt: 0 };
+    tk.win = { tOpen: X.t, openOil: tk.Vo, cumOil0: cum.gaugeOilT[k], cumWater0: cum.gaugeWaterT[k], gas0: cum.sepGasT[k], Tint: 0, tInt: 0,
+      meter0: cum.meterOil };                      // 4.8: the oil meter total at the window open (batch meter factor)
   }
   function initState(m) {
     mode = m === 'empty' ? 'empty' : 'steady';
@@ -1207,6 +1225,7 @@ function create(flowIn, opts) {
     ptrip.LSHH_GT = false; ptrip.PUMP_DRYRUN = false; hhK[0] = hhK[1] = false; dryMsg = ''; X.lastDraw = 0; X.lastQp = 0;
     X.Zs = 0; X.Zu = 0;
     tanks = [newTank(0), newTank(1)]; active = 0; batches = []; batchN = 0;
+    mfSum = { n: 0, oil: 0, meter: 0, hours: 0, v: mfSum ? mfSum.v + 1 : 0 };
     oilCycles = 0; waterCycles = 0;
     X.SPe = SP; X.SPeu = PspU;
     lpInit();                                      // v1.7.0: LP line pressure and FT-201 meter at t = 0 (before the limits read them)
@@ -1277,6 +1296,7 @@ function create(flowIn, opts) {
     histReset();
     histSample(true);
     lagging = false; droppedSimSec = 0; lastSubsteps = 0;
+    clampSimSec = 0; spdWin.real = 0; spdWin.sim = 0; achievedSpeed = null; speedLag = false;
   }
   var esdS = { tripped: false, manual: false, cause: null, causeMsg: '', tripT: null };
   // flux estimate from the initial state (no integration) so the t = 0 snapshot shows flows, flame and meters
@@ -1531,6 +1551,7 @@ function create(flowIn, opts) {
     var tk = tanks[k], w = tk.win; if (!w) return;
     w.tClose = X.t; w.closeOil = tk.Vo; w.oil = cum.gaugeOilT[k] - w.cumOil0; w.water = cum.gaugeWaterT[k] - w.cumWater0;
     w.gas = cum.sepGasT[k] - w.gas0; w.avgT = w.tInt > 0 ? w.Tint / w.tInt : tk.T; w.Tclose = tk.T;
+    w.meter = cum.meterOil - (w.meter0 || 0);
     tk.pend = w; tk.win = null;
   }
   function recordBatch(k, unsettled) {
@@ -1543,8 +1564,12 @@ function create(flowIn, opts) {
     var b = { n: batchN, tag: tk.tag, tOpen: w.tOpen, tClose: w.tClose, hours: hours, openOil_stb: w.openOil, closeOil_stb: w.closeOil,
       oil_stb: oil, water_bbl: water, gov_bbl: gov, bsw_pct: oil < 1e-6 ? null : water / (oil + water) * 100,
       oilRate_stbd: oil / (hours / 24), waterRate_bpd: water / (hours / 24), gas_mscf: gasM,
-      gor_scf_stb: oil < 1e-6 ? null : gasM * 1000 / oil, avgT: w.avgT, settled: !unsettled };
+      gor_scf_stb: oil < 1e-6 ? null : gasM * 1000 / oil, avgT: w.avgT, settled: !unsettled,
+      // 4.8 batch meter factor: the separator oil meter over the same window (STB) and tank ÷ meter (null below 0.1 STB metered)
+      meterOil_stb: w.meter, mf: w.meter >= 0.1 ? oil / w.meter : null };
     if (cushHas || lastCushWin) cushBatch(b, w);   // v1.5.0 (WP-E2, §6.3): a batch whose window w overlaps the cushion is tagged cushion:true
+    // 4.8 running meter factor over every batch since the reset (not only the last 20 kept): cushion batches are left out (not well oil)
+    if (!b.cushion && w.meter >= 0) { mfSum.n++; mfSum.oil += oil; mfSum.meter += w.meter; mfSum.hours += hours; mfSum.v++; }
     batches.push(b); if (batches.length > 20) batches.shift();
     var p = { type: 'batch', t: X.t }; for (var kk in b) p[kk] = b[kk];
     emit('batch', p);
@@ -2242,6 +2267,7 @@ function create(flowIn, opts) {
     // meters (EMA τ 600 s)
     var aM = 1 - mexp(-h / 600);
     X.emaOil += (oO + wO - X.emaOil) * aM; X.emaWater += (oW + wW - X.emaWater) * aM; X.emaGas += (qPcv - X.emaGas) * aM; X.emaFlash += (qFlash + qF2 - X.emaFlash) * aM;
+    cum.meterOil += X.emaOil * h;                  // 4.8: the oil meter reading integrated (display only; batch meter factor)
     if (lpOn) lpStep(h, qLP, aM);                   // v1.7.0: FT-201 reading (low-cut, EMA) and the LP back-pressure lag
     // temperatures (exact exponential mixing + ambient loss)
     // per-compartment surge temperatures: each mixes its share of the separator liquids (Tsep) with ambient loss;
@@ -2413,6 +2439,7 @@ function create(flowIn, opts) {
       comps: [], suction: 'both', blocked: false, auto: { on: false, sp: 0, hyst: 0 }, strokeS: 0,
       wellStream: false },                        // v1.7.0: the V-101-out whole stream enters T-201
     gauge: { tag: TAGS.gauge, active: 0, count: 2, tanks: [], batches: [], blocked: false, auto: { on: false, sp: 0, hyst: 0 }, strokeS: 0,
+      mf: { n: 0, tankOil_stb: 0, meterOil_stb: 0, hours: 0, factor: null, twaRate_stbd: null, last: null },   // 4.8 batch meter factor
       allowInterrupt: false, lshhReset: 0,
       // P-201 transfer pump downstream of the gauge tank (gauge tank → export / burner); mode 'gravity' without P-201
       pump: { tag: TAGS.pump, inRig: true, mode: 'pump', on: false, failed: false, q_bpd: 0, design_bpd: 0, dest: 'export',
@@ -2441,7 +2468,8 @@ function create(flowIn, opts) {
       vPct: 0, mach: 0, vSt: 'OK', sources: { t201: 0, t202: 0, psv: 0 }, psvIn: false, note: '' },
     alarms: [], alarmLog: [],
     faults: {},
-    health: { substeps: 0, lagging: false, droppedSimSec: 0, massErr: { oil: 0, water: 0, gas: 0, sand: 0 }, flowInvalid: false, dumpCycles: { oil: 0, water: 0 } },
+    health: { substeps: 0, lagging: false, droppedSimSec: 0, massErr: { oil: 0, water: 0, gas: 0, sand: 0 }, flowInvalid: false, dumpCycles: { oil: 0, water: 0 },
+      clampSimSec: 0, achievedSpeed: null, speedLag: false },   // 4.8 speed lag (step only)
     // ── v1.4.0 optional items (always present; static values while the item is out / sand is off; §6.4) ──
     desander: { tag: TAGS.desander, inRig: false, bypass: false, bypassTag: TAGS.dsBypass, Pin: 0, Pout: 0, dP_psi: 0, dPclean_psi: 0, dPexp_psi: 0,
       dPdesign_psi: 0, T: 0, Tout: 0, vIn_fts: 0, rate: 'none', gvf: 0, rhoMix: 0, carrier: 'liquid', mu_cp: 0, d50c_um: 0, eff: 0, effClean: 0,
@@ -2532,9 +2560,11 @@ function create(flowIn, opts) {
     // while raised, a bean / leg / capacity / requested-rate change refreshes the value, limit and text (the DS-101 ΔP text is
     // refreshed only on those changes, not on every ΔP move)
     var posLeg = isPlainObj(flow.ck1) && flow.ck1.leg === 'fixed';
-    var ckKey = (chk.flowLimited ? 'c' : 'd') + '|' + bean + '|' + chk.QmaxMMscfd + '|' + Qg + '|' + (posLeg ? 'pos' : 'adj');
+    var ckKey = (chk.flowLimited ? 'c' : 'd') + '|' + bean + '|' + chk.QmaxMMscfd + '|' + Qg + '|' + (posLeg ? 'pos' : 'adj') + '|' + chk.QLcap;
     if (flLim && (!A.active || A.ckKey !== ckKey)) {
-      var ckMsg = chk.flowLimited ? 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — bean ' + bean + '/64″ passes ' + uq(chk.QmaxMMscfd, 'gasRate', 2) + ' of ' + uq(Qg, 'gasRate', 2) + ' requested'
+      var liqLim = !(Qg > 0) && isNum(chk.QLcap);    // 4.8: liquid-only stream on the host's two-phase choke option
+      var ckMsg = chk.flowLimited ? 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — bean ' + bean + '/64″ passes ' +
+        (liqLim ? uq(chk.QLcap, 'liquidRate', 0) + ' of ' + uq(Qo + Qw, 'liquidRate', 0) + ' liquid requested' : uq(chk.QmaxMMscfd, 'gasRate', 2) + ' of ' + uq(Qg, 'gasRate', 2) + ' requested')
         : 'CK-101 ' + (posLeg ? 'positive leg ' : '') + 'flow-limited — ' + TAGS.desander + ' ΔP ' + uq(DX.PD, 'pressure') + ' lowers the choke inlet below what the rate needs';
       if (!A.active) raise(A, Qg, chk.QmaxMMscfd, ckMsg);
       else { A.value = Qg; A.limit = chk.QmaxMMscfd; if (A.msg !== ckMsg) { A.msg = ckMsg; alarmsDirty = true; } }
@@ -2701,6 +2731,16 @@ function create(flowIn, opts) {
     if (g.batches.length !== batches.length || (batches.length && g.batches[g.batches.length - 1].n !== batches[batches.length - 1].n)) {
       g.batches = batches.map(function (b) { var c = {}; for (var k in b) c[k] = b[k]; return c; });
     }
+    // 4.8 batch meter factor: Σ tank STB ÷ Σ meter STB over the closed (non-cushion) batch windows since the reset, and the
+    // time-weighted batch rate Σ STB ÷ Σ hours (a single batch is biased by the surge-transfer cycle; the running figures are not)
+    var mf = g.mf;
+    if (mf.v !== mfSum.v) {
+      mf.v = mfSum.v; mf.n = mfSum.n; mf.tankOil_stb = mfSum.oil; mf.meterOil_stb = mfSum.meter; mf.hours = mfSum.hours;
+      mf.factor = mfSum.meter >= 0.1 ? mfSum.oil / mfSum.meter : null;
+      mf.twaRate_stbd = mfSum.hours > 0 ? mfSum.oil / mfSum.hours * 24 : null;
+      var lb = batches.length ? batches[batches.length - 1] : null;
+      mf.last = lb ? (lb.mf == null ? null : lb.mf) : null;
+    }
     // cum (display units)
     var c = s.cum;
     c.oilIn_stb = cum.oilIn; c.waterIn_bbl = cum.waterIn; c.gasIn_mmscf = cum.gasIn / 1e6; c.flare_mmscf = cum.flare / 1e6;
@@ -2760,6 +2800,7 @@ function create(flowIn, opts) {
     e.canReset = esdS.tripped ? e.blocking.length === 0 : false;
     // health
     var hl = s.health; hl.substeps = lastSubsteps; hl.lagging = lagging; hl.droppedSimSec = droppedSimSec; massErr(hl.massErr); hl.flowInvalid = flowInvalid;
+    hl.clampSimSec = clampSimSec; hl.achievedSpeed = achievedSpeed; hl.speedLag = running && speedLag;
     hl.dumpCycles.oil = oilCycles; hl.dumpCycles.water = waterCycles;
   }
   function hydOf(n) { n.th = Thyd(mmax(n.P + PSC, 15)); n.hyd = n.T < n.th && n.P > 10; }
@@ -2817,7 +2858,19 @@ function create(flowIn, opts) {
     step: function (dtReal) {
       if (disposed || flushing || !running) return;
       var d = +dtReal; if (!(d > 0)) return;
-      advance(mmin(d, cfg.realDtCap) * speed);
+      var dc = mmin(d, cfg.realDtCap), dr0 = droppedSimSec;
+      advance(dc * speed);
+      // 4.8 (audit simulator-speed-lag-unreported): the real time above realDtCap is clamped, so that sim time is lost — count it,
+      // and measure the speed achieved (sim s advanced per real s) over windows of ≥ 1 s real
+      var lost = (d - dc) * speed, adv = mmax(0, dc * speed - (droppedSimSec - dr0));
+      if (lost > 1e-9) { droppedSimSec += lost; clampSimSec += lost; lagging = true; }
+      spdWin.real += d; spdWin.sim += adv;
+      if (spdWin.real >= 1) {
+        achievedSpeed = spdWin.sim / spdWin.real; speedLag = achievedSpeed < 0.9 * speed;
+        spdWin.real = 0; spdWin.sim = 0;
+      }
+      var hl = snap.health; hl.lagging = lagging; hl.droppedSimSec = droppedSimSec; hl.clampSimSec = clampSimSec;
+      hl.achievedSpeed = achievedSpeed; hl.speedLag = running && speedLag;
     },
     getState: function () { return snap; },
     getHistory: function (key, maxPts) {
@@ -2856,10 +2909,10 @@ function create(flowIn, opts) {
       emit('reset', { type: 'reset', t: X.t, mode: mode });
       logEntry('reset', 'SIM', null, '', 'Test reset (' + mode + ')');
     }),
-    play: mut(function () { running = true; }),
+    play: mut(function () { if (!running) { spdWin.real = 0; spdWin.sim = 0; speedLag = false; } running = true; }),
     pause: mut(function () { running = false; }),
     isRunning: function () { return running && !disposed; },
-    setSpeed: mut(function (x) { x = +x; if (cfg.speeds.indexOf(x) >= 0) speed = x; }),
+    setSpeed: mut(function (x) { x = +x; if (cfg.speeds.indexOf(x) >= 0) { if (x !== speed) { spdWin.real = 0; spdWin.sim = 0; achievedSpeed = null; speedLag = false; } speed = x; } }),
     getSpeed: function () { return speed; },
     tripESD: mut(function (reason) {
       if (esdS.tripped) return;
