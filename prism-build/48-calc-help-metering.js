@@ -232,7 +232,7 @@ related: ['oilgas', 'mcfshr'],
 shots: [Sv('Meter Proving page', ['#pv_grp~1', '#pv_api~2']),
 Sr('Net Standard Volume ticket', ['#pv_res .rbox:nth-child(3) > div:last-child~3'], { target: '#pv_res .rbox:nth-child(3)' })]
 }),
-sepqc: Gd('sepqc', '701f4863', {
+sepqc: Gd('sepqc', 'cb6bb644', {
 notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, B('sq_calc', 6)],
 purpose: 'Corrects the gas rate and [[glossary#gor|GOR]] for the laboratory and checks the sample bottles (API RP 44).',
 what: ['Laboratory gravity and Z, shrinkage, GOR on both bases, then each bottle and the duplicates.'],
