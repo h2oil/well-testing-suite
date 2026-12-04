@@ -5,6 +5,31 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.7 (draft) — Units, formats and interpretation confidence
+
+- **PRiSM lane (f47/prism).** ▶ Analyse ranking (13 `PRiSM_rankCandidates`, shared by 37): every nested row (boundaries, double
+  porosity, composites, fractures) is checked, not only the leader — a shape parameter at its bound / not identifiable, ω ≥ 0.95, a
+  boundary beyond r_inv, or a derivative that does not depart from the fitted homogeneous row by max(5 %, 2σ local noise) over
+  ≥ 0.5 log cycle of Δt with the data following it (`PRiSM_featureEvidence`; derivative only — a Δp test "saw" noise as strongly as
+  a real fault) collapses the row below the homogeneous parent, which takes its rank; a nested leader within ΔBIC < 2 yields to the
+  parent; rows carry `evidence` / `collapsedTo` / `possible`, the rail lists a boundary as "Possible". Seed sweep (synthetic build-up
+  k 25 md, S 4, 96 h shut-in): infinite-acting cases adopting homogeneous 5/25 → 25/25 (clean: double porosity ω 0.998 → homogeneous;
+  ±0.5 psi: "boundary detected" gone), fault at 350 ft (0.3 r_inv) adopted 6/7 → 6/7; a 600 ft fault with ±0.5 psi noise is now
+  homogeneous + "possible" (before: double porosity ω 0.76) — the sensitivity trade-off. Analyse holds an undetermined C / shape
+  parameter at its fitted value and refits (`heldFixed`); the rail shows "not determined by the data" instead of a ±%
+  (prism-02 / 03 / 13). Straight line: φ ≥ 1 refused (prism-04); typed B / μ / ct / h / φ / rw ≤ 0 kept, listed in `missing[]` and
+  the new `invalid[]`, shown amber on Well & Test (prism-05; q with "from data" ticked is the data rate by design, the field is
+  disabled); automatic IARF window retried on a smoother derivative with noise-scaled tolerances when the scatter is > 2 % —
+  ±1 psi windows 0.50–1.07 → 1.07–3.37 cycles, clean unchanged; 53 / 54 pass explicit windows, file 55 untouched (prism-09).
+  DFIT (57 / 59): `_alphaCheck` repeats the picks on α 0.75 / 1 once per pipeline; α-sensitive (label capped low, not calibrated,
+  K11, ALPHA_SENSITIVE) only when the α = 1 closure differs by > 2.5 τ AND its pre-closure G-plot is straight ≥ 0.3 G-decade longer
+  — hand α = 1 falloff: 8,170 psia "high" → "low" with the α = 1 row 5,211 psia (truth 5,200); quick and 900-case reports identical
+  (cal file not regenerated); step ③ α table (dfit_buildup-2 / -10). Pipeline ensemble: p_i split normal at the point, k by the
+  point's own estimator (direct `PRiSM_dfit_uncertainty` keeps the §4.21 reference chain); quick set ×3 seeds p_i coverage
+  11/33 → 24/33 (point inside 15 → 33/33), k 15 → 17/27; still below 80 %, so `calibrated:false` and "provisional — not calibrated"
+  on the step ⑤ table, frac sheet (note row) and export (dfit_buildup-3). Tests prism-confidence47, prism-ranking47, dfit-alpha47;
+  wp3-automatch updated for the deliberate rule change (old rule kept and tested for a non-nested model).
+
 ## 2026-12-03 — v4.6.2 release: Calculation and safety fixes
 
 Six review lanes merged on 4.6.1 (cad6eea) in the order units, metering, imports, safety, simsteady, wd (branch f462/int; 4.6.1 was not yet live, so 4.6.2 ships both). Generated files (injected rounds, combined-*.js, ios-app/www, the help manifest module and help/user-guide.html) were rebuilt with the tooling, not merged; the help manifest rows were taken per file from the lane that re-took the shot (no shot was re-taken by two lanes). Integration fixes: the lanes' re-taken shots summed to 8,273,908 B, over the 8.27 MB cap (not raised), so the Dual Choke result shot (choke/res-d) is cropped to its two result boxes (`#c_res > .cols-2`, 27,164 → 18,712 B); release-notes shots re-taken; images 8,264,720 B; help text 392,327 raw / 136,469 gzip (metering help header comment shortened by 6 B to keep that file under its cap); the build-up psia-migration write is marked `ls-raw: fallback` (acct-lswrite-scan LS1 table +1) and the buildup guide review hash restamped (comment-only change). Every lane hunk was checked present after the merges (one comma in __UNIT_RECALC where units and simsteady both appended). Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration 2461/2461 (213 files, run file by file); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7, X1–X19 pass, X11 skip; budget misses as before); wellperf-validate --gate --check --time ok (D17 PASS, 62/62; 6 rows "ms over cap" (9 at 4.6.1), every E budget ok); dfit-validate --quick ok (quick-set targets missed on small counts as before); wts-calc-golden --check --time ok (v3.3.1 and 4.6.2 goldens strict; 2.92 / 2.80); wts-sim-perf ok on an idle machine (pooled 1.035, minima 1.024, both 1.508); wts3d-test 147/149 (the two LF checks); help-shots --check, build-user-guide --check, publish-site --check, ux-layout-check --web (135) ok; GUI sweep --quick of wts, hydrate, liquidline, esdhi, esdlo, aga3, turbmeter, buildup, wellos, welldyn: 0 errors / warnings / cosmetic (6 info: time budget), --mobile on hydrate: 0 findings.
