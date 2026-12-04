@@ -8,6 +8,7 @@
 //   LD4  historian: a unit change never relabels history (memory engine); convertible units are converted into
 //        the stored unit, others go to the sibling tag "NAME [unit]"; live value and CSV follow
 //   LD5  historian: the same on the sql.js engine, and a CSV import in another unit
+//   LD7  historian: samples spooled to IndexedDB in another unit while home (sql.js) was away merge converted
 //   LD6  Mini WellOS CSV log survives leaving the page (h2oil:pagechange → dispose) and returning
 //
 // Expected numbers are hand values: 1 bar = 100 kPa, 1 psi = 6.894757293168 kPa (NIST SP 811), so
@@ -56,8 +57,8 @@ async function settle(app, maxRounds) {
   }
 }
 function libFile(url) { const b = path.basename(String(url)); return b === 'index.mjs' ? 'sqlite3.mjs' : b; }
-function useLibs(app) { app.win.WTS_historian._test.fetchBytes = (url) => fs.readFileSync(path.join(LIBDIR, libFile(url))); }
-function useIdb(app) { const idb = createIndexedDB(); app.win.indexedDB = idb.indexedDB; app.win.IDBKeyRange = idb.IDBKeyRange; return idb; }
+function useLibs(app, o) { app.win.WTS_historian._test.fetchBytes = (url) => { if (o && o.offline) throw new Error('offline'); return fs.readFileSync(path.join(LIBDIR, libFile(url))); }; }
+function useIdb(app, idb) { idb = idb || createIndexedDB(); app.win.indexedDB = idb.indexedDB; app.win.IDBKeyRange = idb.IDBKeyRange; return idb; }
 const arr = (a) => Array.from(a);
 const plain = (x) => JSON.parse(JSON.stringify(x));      // vm-realm values → node realm for deepStrictEqual
 
@@ -230,6 +231,36 @@ module.exports = [
       assert.strictEqual(q.series[0].unit, 'psig');
       assert.near(q.series[0].v[0], 34474 / KPA_PSI, 1e-9);
       await settle(app);
+    },
+  },
+  {
+    name: 'LD7 historian spool: a unit change spooled while home was away merges converted, not relabelled',
+    wp: WP,
+    timeoutMs: 120000,
+    async run(app, assert) {
+      const idb = useIdb(app); useLibs(app);
+      const T = Date.UTC(2026, 8, 29, 8, 0, 0);
+      app.win.WTS_historian.record([{ tag: 'S', t: T, v: 5000, unit: 'psig' }]);
+      await app.win.WTS_historian.flush();
+      assert.strictEqual(app.win.WTS_historian.status().engine, 'sqljs');
+      await app.win.WTS_historian.persist();
+      const a2 = app.reload();
+      try {
+        useIdb(a2, idb); useLibs(a2, { offline: true });
+        a2.win.WTS_historian.record([{ tag: 'S', t: T + 1000, v: 344.7, unit: 'barg' }]);
+        await a2.win.WTS_historian.flush();
+        assert.strictEqual(a2.win.WTS_historian.status().spoolFor, 'sqljs', 'spooling');
+      } finally { a2.dispose(); }
+      const a3 = app.reload();
+      try {
+        useIdb(a3, idb); useLibs(a3);
+        const r = await a3.win.WTS_historian.query({ tags: ['S'] });
+        assert.strictEqual(a3.win.WTS_historian.status().engine, 'sqljs');
+        const s0 = r.series[0];
+        assert.strictEqual(s0.unit, 'psig', 'home unit kept (4.6.2: relabelled barg)');
+        assert.strictEqual(s0.v[0], 5000);
+        assert.near(s0.v[1], 344.7 * 100 / KPA_PSI, 1e-9, 'spooled barg sample converted');
+      } finally { a3.dispose(); }
     },
   },
   {

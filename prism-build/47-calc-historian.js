@@ -1270,22 +1270,35 @@ function drainSpool() {
     }).then(function () { lsSet(LS_SPOOL, left ? '1' : '0'); return sp.close(); });
 }
 // Copy every tag, sample and rollup from one store into another (dup: 'ignore' | 'replace').
+// 4.7: a source tag whose unit differs from the destination's (a spool written while home was away) is
+// converted into the destination unit or copied to the sibling tag "NAME [unit]" — never relabelled.
 function copyStore(src, dst, dup) {
     var res = { samples: 0, rollups: 0, tags: 0, upTo: {} };        // upTo: source tag id → latest time copied
-    return src.getTags().then(function (tags) {
+    var plan = {};
+    return Promise.all([src.getTags(), dst.getTags()]).then(function (both) {
+        var tags = both[0], have = {};
         if (!tags.length) return res;
         res.tags = tags.length;
-        return dst.putTags(tags.map(function (t) { return { name: t.name, device: t.device, unit: t.unit, descr: t.descr, created: t.created }; })).then(function (dt) {
+        (both[1] || []).forEach(function (t) { if (t.unit) have[t.name] = t.unit; });
+        tags.forEach(function (t) {
+            var r = (t.unit && have[t.name]) ? reconcileUnit(t.name, t.unit, have) : { name: t.name, unit: t.unit || have[t.name] || null, conv: null };
+            if (r.conv) unitNote('converted', t.name + ': ' + t.unit + ' → ' + r.unit + ' (merge)');
+            else if (r.name !== t.name) unitNote('split', t.name + ' (' + have[t.name] + '): ' + t.unit + ' → ' + r.name + ' (merge)');
+            if (r.unit && !have[r.name]) have[r.name] = r.unit;
+            plan[t.id] = r;
+        });
+        var lin = function (cv) { return function (x) { return x === null || x === undefined || !isNum(+x) ? x : x * cv.f + cv.o; }; };
+        return dst.putTags(tags.map(function (t) { return { name: plan[t.id].name, device: t.device, unit: plan[t.id].unit, descr: t.descr, created: t.created }; })).then(function (dt) {
             var map = {};
             dt.forEach(function (t) { map[t.name] = t.id; });
             return tags.reduce(function (p, tg) {
                 return p.then(function () {
-                    var did = map[tg.name], lo = 0;
+                    var pl = plan[tg.id], did = map[pl.name], lo = 0, f = pl.conv ? lin(pl.conv) : null;
                     function more() {
                         return src.getSamples(tg.id, lo, MAXT, CHUNK).then(function (c) {
                             if (!c.t.length) return null;
                             res.upTo[tg.id] = Math.max(res.upTo[tg.id] || 0, c.t[c.t.length - 1]);
-                            return dst.putSamples(repeat(did, c.t.length), c.t, c.v, c.q, dup).then(function (r) {
+                            return dst.putSamples(repeat(did, c.t.length), c.t, f ? Array.prototype.map.call(c.v, f) : c.v, c.q, dup).then(function (r) {
                                 res.samples += r.inserted + r.updated;
                                 if (c.t.length < CHUNK) return null;
                                 lo = c.t[c.t.length - 1] + 1;
@@ -1296,6 +1309,7 @@ function copyStore(src, dst, dup) {
                     return more().then(function () { return src.getRollups(tg.id, 0, MAXT); }).then(function (rs) {
                         if (!rs.length) return null;
                         res.upTo[tg.id] = Math.max(res.upTo[tg.id] || 0, rs[rs.length - 1].t);
+                        if (f) rs.forEach(function (x) { x.avg = f(x.avg); x.min = f(x.min); x.max = f(x.max); x.last = f(x.last); });
                         return dst.putRollups(did, rs).then(function (n) { res.rollups += n; });
                     });
                 });
