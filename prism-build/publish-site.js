@@ -169,11 +169,12 @@ function cspPolicy(o) {
 }
 // Frame protection (4.7 review fix, accounts-3): ENFORCED on every page, with or without --api — the old-browser header and
 // a CSP that holds frame-ancestors only (no script, style or connect directive, so nothing the page loads can be blocked and
-// no report is ever sent). 'self' / SAMEORIGIN, not 'none' / DENY: the page may frame its own same-origin documents (the help
-// reader frames help/user-guide.html); any other site is refused, so its controls cannot be clickjacked from a framed copy.
-const FRAME_POLICY = "frame-ancestors 'self'";
+// no report is ever sent). 'none' / DENY: the web page never frames a document of its own site (the Quick Report print frame
+// is srcdoc, which carries no headers; the help reader that frames help/user-guide.html runs only in the iOS app, which has no
+// _headers), so no site — this one included — can frame it and clickjack its controls.
+const FRAME_POLICY = "frame-ancestors 'none'";
 const SECURITY_HEADERS = [
-  ['X-Frame-Options', 'SAMEORIGIN'],
+  ['X-Frame-Options', 'DENY'],
   ['Content-Security-Policy', FRAME_POLICY],
   ['X-Content-Type-Options', 'nosniff'],
   ['Referrer-Policy', 'same-origin'],

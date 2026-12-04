@@ -19,10 +19,10 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   in the last 10 minutes; without it the summary and users list come back masked (`masked:true`), search and user details
   answer 403 reauth to an admin (still 404 to anyone else); audit rows carry `detail.unlocked`; the admin page (69 1.1.0)
   offers "Show details" and steps up once on a click. accounts-3: the static page's `_headers` now enforce
-  `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` on every path (frame policy only — the
-  allow-list CSP stays Report-Only); 'self' rather than 'none' because the help reader frames help/user-guide.html; the
-  live-bundle check refuses a `_headers` without them; Chromium: a cross-origin frame no longer loads, a same-origin frame
-  does. accounts-4: ws pinned to 8.23.0 through npm overrides (advisory range < 8.23.0, pulled in by the database driver
+  `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every path (frame policy only — the
+  allow-list CSP stays Report-Only; the web page frames no same-origin URL: the report print frame is srcdoc and the help reader
+  is iOS only); the live-bundle check refuses a `_headers` without them; Chromium: a cross-origin frame of the page no longer
+  loads (41,835 characters of text before), the app page itself loads with no CSP violation. accounts-4: ws pinned to 8.23.0 through npm overrides (advisory range < 8.23.0, pulled in by the database driver
   package); `npm audit --omit=dev` 0 (was 1 high); the server release verify job runs `npm audit --omit=dev --audit-level=high`.
   Gates: server tests 284/284 (+6), acct-* 164/164 on the built HTML, smoke 347/347, publish-site --check, live bundle
   build + --check, platform-migrations --check (8 files, unchanged), secret scan 0.

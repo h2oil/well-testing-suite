@@ -178,7 +178,7 @@ test.describe('pre-bundled live functions (site/build-live.js)', { skip }, () =>
     const probs = () => NC.checkLive(out, { uploaded: true }).problems;
     try {
       const slash = keep.split(/\n(?=\/)/).find((b) => b.startsWith('/*\n'));
-      assert.ok(slash && slash.includes('\n  X-Frame-Options: SAMEORIGIN') && slash.includes("\n  Content-Security-Policy: frame-ancestors 'self'"), keep);
+      assert.ok(slash && slash.includes('\n  X-Frame-Options: DENY') && slash.includes("\n  Content-Security-Policy: frame-ancestors 'none'"), keep);
       assert.ok(!/Content-Security-Policy: .*script-src/.test(keep), 'the enforced CSP is frame-ancestors only');
       fs.writeFileSync(hf, keep.replace(/^  X-Frame-Options: .*\n/m, ''));
       assert.ok(probs().some((p) => /no X-Frame-Options on \/\*/.test(p)), probs().join('\n'));
