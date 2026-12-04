@@ -1,6 +1,6 @@
 # Well design, integrity and reporting — plan (5.1 – 5.5)
 
-Status: draft for the owner, 2026-12-04. Sits after the 5.0 release (docs/V5-PLAN.md); nothing here changes the 5.0 lanes except the
+Status: draft for the owner, 2026-12-04; the detailed implementation plan is docs/V5X-PLAN.md. Sits after the 5.0 release (docs/V5-PLAN.md); nothing here changes the 5.0 lanes except the
 two small hooks in §4 that 5.0 L5 / L7 can take if they have room.
 
 Source: a feature review of a commercial cloud well-engineering platform (owner request, 2026-12-04). Per the project rule no company,
