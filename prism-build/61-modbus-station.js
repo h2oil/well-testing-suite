@@ -473,6 +473,8 @@ function tagsFromCsv(text, cfg) {
 //   [{table, fn, start, count, items:[{ref, offset, count}]}]
 // Contiguous (or ≤ maxGap apart) addresses of the same table are merged into one
 // read, up to the protocol limits (125 registers / 2000 bits, V1.1b3 §6.1-6.4).
+// An item with solo:true (4.7: it sat in a block the device refused with exception 2 / 3) is always read on
+// its own and ends the current run, so a hole in the device map is never spanned again.
 function planBlocks(items, o) {
     o = o || {};
     var maxGap = Math.max(0, o.maxGap == null ? 4 : +o.maxGap);
@@ -486,10 +488,11 @@ function planBlocks(items, o) {
         var cur = null;
         list.forEach(function (it) {
             var cnt = Math.max(1, it.count || 1), end = it.addr + cnt;
-            if (cur && it.addr <= cur.start + cur.count + maxGap && Math.max(cur.start + cur.count, end) - cur.start <= lim) {
+            if (cur && !cur.solo && !it.solo && it.addr <= cur.start + cur.count + maxGap && Math.max(cur.start + cur.count, end) - cur.start <= lim) {
                 cur.count = Math.max(cur.start + cur.count, end) - cur.start;
             } else {
                 cur = { table: tb, fn: T.read, start: it.addr, count: cnt, items: [] };
+                if (it.solo) cur.solo = true;
                 out.push(cur);
             }
             cur.items.push({ ref: it.ref, offset: it.addr - cur.start, count: cnt });
@@ -628,7 +631,7 @@ function createStation(cfgIn, env) {
     var alarms = createAlarmManager();
     var devs = {}, vals = {}, hist = {}, tagsById = {}, lastLog = {};
     cfg.devices.forEach(function (d) {
-        devs[d.id] = { dev: d, status: 'idle', client: null, transport: null, timer: null, busy: false, fails: 0, lastOk: null, lastErr: null, lastPollMs: null, blocks: [], tags: [] };
+        devs[d.id] = { dev: d, status: 'idle', client: null, transport: null, timer: null, busy: false, fails: 0, lastOk: null, lastErr: null, lastPollMs: null, blocks: [], tags: [], solo: {}, splits: 0 };
     });
     cfg.tags.forEach(function (t) {
         tagsById[t.id] = t;
@@ -640,17 +643,17 @@ function createStation(cfgIn, env) {
         vals[t.id] = { value: null, raw: null, q: 'init', ts: null, err: null, canon: null, unitErr: false, level: null };
         hist[t.id] = makeHistory();
     });
-    Object.keys(devs).forEach(function (id) {
-        var D = devs[id];
-        D.blocks = planBlocks(D.tags.map(function (t) { return { table: t.table, addr: t._addr, count: t._count, ref: t }; }), { maxGap: D.dev.maxGap });
-    });
+    function replan(D) {
+        D.blocks = planBlocks(D.tags.map(function (t) { return { table: t.table, addr: t._addr, count: t._count, ref: t, solo: !!D.solo[t.id] }; }), { maxGap: D.dev.maxGap });
+    }
+    Object.keys(devs).forEach(function (id) { replan(devs[id]); });
     function staleMs(D) { return Math.max(3 * D.dev.pollMs, D.dev.pollMs + D.dev.timeoutMs * (D.dev.retries + 1)); }
     function setStatus(D, st, err) {
         if (D.status === st && D.lastErr === (err || null)) return;
         D.status = st; if (err !== undefined) D.lastErr = err || null;
         // COMMS alarm raised on error, cleared only once the device answers again (no flapping while reconnecting)
         if (st === 'error') alarms.update('dev:' + D.dev.id, 'COMMS', { t: tnow(), tag: D.dev.name, device: D.dev.name, msg: err || 'communication failure' });
-        else if (st === 'online' || st === 'paused') alarms.update('dev:' + D.dev.id, null, { t: tnow(), tag: D.dev.name });
+        else if (st === 'online' || st === 'paused' || st === 'partial') alarms.update('dev:' + D.dev.id, null, { t: tnow(), tag: D.dev.name });
         S.emit('status', { device: D.dev.id, status: st, error: D.lastErr });
     }
     function schedule(D, ms, fn) {
@@ -702,8 +705,11 @@ function createStation(cfgIn, env) {
     }
     function setValue(tg, raw, eng, t) {
         var r = vals[tg.id]; if (!r) return;
+        // 4.7: the deadband holds the shown value only between two GOOD readings — after bad / stale / init
+        // the first good reading is always taken (never a pre-fault value shown as good current data)
+        var wasGood = r.q === 'good';
         r.raw = raw; r.ts = t; r.q = 'good'; r.err = null;
-        if (r.value == null || !isNum(r.value) || !(tg.deadband > 0) || Math.abs(eng - r.value) >= tg.deadband || !isNum(eng)) r.value = eng;
+        if (!wasGood || r.value == null || !isNum(r.value) || !(tg.deadband > 0) || Math.abs(eng - r.value) >= tg.deadband || !isNum(eng)) r.value = eng;
         var V = VAR_BY_KEY[tg.link];
         if (V) {
             var c = V.kind === 'bool' ? (r.value ? 1 : 0) : toCanonical(r.value, tg.unit, V.cat);
@@ -768,11 +774,36 @@ function createStation(cfgIn, env) {
     function pollOnce(D) {
         if (!D.client) return Promise.resolve(false);
         D.busy = true;
-        var t0 = tnow(), c = D.client, anyOk = false, fatal = null, silent = null;
+        var t0 = tnow(), c = D.client, anyOk = false, fatal = null, silent = null, refused = [], replanNeeded = false;
         var chain = Promise.resolve();
         function markBad(blk, e) {
             var t = tnow();
-            blk.items.forEach(function (it) { var r = vals[it.ref.id]; if (r) { r.q = 'bad'; r.err = e.message; r.tsBad = t; } });
+            blk.items.forEach(function (it) {
+                var r = vals[it.ref.id]; if (r) { r.q = 'bad'; r.err = e.message; r.tsBad = t; }
+                if (e.kind === 'exception') refused.push({ tg: it.ref, e: e });
+            });
+        }
+        function failed(e) {
+            if (e.kind === 'closed' || e.kind === 'transport') fatal = e;
+            if (e.kind === 'timeout') silent = e;
+            D.lastErr = e.message;
+        }
+        // 4.7: a merged block the device refuses with exception 2 (illegal data address) or 3 (illegal data value)
+        // is split: each tag is read on its own in the same cycle, and the tags of that block are never merged
+        // again (D.solo), so a hole in the device map makes only the tag that really fails bad.
+        function readSplit(blk) {
+            blk.items.forEach(function (it) { D.solo[it.ref.id] = 1; });
+            D.splits++; replanNeeded = true;
+            return blk.items.reduce(function (p, it) {
+                return p.then(function () {
+                    var one = { items: [{ ref: it.ref, offset: 0, count: it.count }] };
+                    if (fatal || D.client !== c) return;
+                    if (silent) { markBad(one, silent); return; }
+                    return c.read(D.dev.unit, blk.table, blk.start + it.offset, it.count).then(function (data) {
+                        anyOk = true; decodeBlock(D, one, data, tnow());
+                    }, function (e) { markBad(one, e); failed(e); });
+                });
+            }, Promise.resolve());
         }
         D.blocks.forEach(function (blk) {
             chain = chain.then(function () {
@@ -783,10 +814,9 @@ function createStation(cfgIn, env) {
                 return c.read(D.dev.unit, blk.table, blk.start, blk.count).then(function (data) {
                     anyOk = true; decodeBlock(D, blk, data, tnow());
                 }, function (e) {
+                    if (e.kind === 'exception' && (e.exception === 2 || e.exception === 3) && blk.items.length > 1 && D.client === c) return readSplit(blk);
                     markBad(blk, e);
-                    if (e.kind === 'closed' || e.kind === 'transport') fatal = e;
-                    if (e.kind === 'timeout') silent = e;
-                    D.lastErr = e.message;
+                    failed(e);
                 });
             });
         });
@@ -794,11 +824,25 @@ function createStation(cfgIn, env) {
             D.busy = false;
             var t = tnow();
             D.lastPollMs = t - t0;
+            if (replanNeeded) replan(D);
             if (anyOk) { D.lastOk = t; D.fails = 0; }
+            // 4.7: a tag the device refused with an exception while other reads of the device succeeded gets its own
+            // BAD alarm (cleared by its next good read) and the device shows "partial"; a device that answers
+            // nothing keeps the device-level COMMS alarm only
+            if (anyOk && !fatal) refused.forEach(function (x) {
+                var r = vals[x.tg.id]; if (!r || r.q !== 'bad') return;
+                if (r.level !== 'BAD') {
+                    r.level = 'BAD';
+                    alarms.update(x.tg.id, 'BAD', { t: t, tag: x.tg.name, device: D.dev.name, value: null, limit: null, msg: x.e.message });
+                }
+            });
             refreshStale(t);
             var allBad = !anyOk && D.blocks.length;
+            var someBad = D.tags.some(function (tg) { var r = vals[tg.id]; return r && r.q === 'bad'; });
             if (fatal || allBad) setStatus(D, 'error', (fatal || { message: D.lastErr }).message);
-            else setStatus(D, paused ? 'paused' : 'online', null);
+            else if (paused) setStatus(D, 'paused', null);
+            else if (someBad) setStatus(D, 'partial', D.lastErr || null);
+            else setStatus(D, 'online', null);
             var batch = logBatch(D, t);
             publishSamples(batch);
             S.emit('poll', { device: D.dev.id, t: t, ok: anyOk, batch: batch });
@@ -930,7 +974,7 @@ function createStation(cfgIn, env) {
         return Object.keys(devs).map(function (id) {
             var D = devs[id];
             return { id: id, name: D.dev.name, transport: D.dev.transport, status: D.status, lastOk: D.lastOk, lastErr: D.lastErr, lastPollMs: D.lastPollMs,
-                pollMs: D.dev.pollMs, blocks: D.blocks.length, tags: D.tags.length, stats: D.client ? D.client.stats() : null };
+                pollMs: D.dev.pollMs, blocks: D.blocks.length, tags: D.tags.length, splits: D.splits, solo: Object.keys(D.solo).length, stats: D.client ? D.client.stats() : null };
         });
     };
     S.history = function (tagId, t0) { return hist[tagId] ? hist[tagId].range(t0 == null ? -Infinity : t0) : { t: [], v: [] }; };
