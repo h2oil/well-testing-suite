@@ -877,6 +877,9 @@
             inputs: {
                 ih_q:   'liquidRate',
                 ih_api: 'api',
+                ih_qg:  'gasRate',      // 4.8: gas through the coil
+                ih_p:   'pressureG',
+                ih_pdn: 'pressureG',
                 // ih_ti / ih_to are °C in the calc — left untagged.
                 ih_wc:  'percent',
                 ih_eff: 'percent'

@@ -237,12 +237,21 @@ module.exports = [
       setv(app, { wts_esdlo_volume: 4.36 * 0.028316846592, wts_esdlo_pflow: 1971 * PSI_KPA, wts_esdlo_qleak: 0.05 * 28.3168,
         wts_esdlo_whsip: 2100 * PSI_KPA, wts_esdlo_tresp: 5, wts_esdlo_margin: 5 * PSI_KPA, wts_esdlo_temp: (60 - 32) / 1.8 });
       app.click('wts_esdlo_calc_btn'); app.flush(10);
+      // 4.8: the page balances P/Z (real gas, DAK — hand check in safety-f48 S6); the ideal-gas engine result
+      // without the key still follows the ideal mole balance, and the page equals the engine at 60 °F / 212 °F.
       const dP = 0.05e6 / 86400 * 5 * 14.7 / 4.36;
-      assert.rel(app.win.WTS_state.esdLoPilot.pressureDrop_psi, dP, 1e-4, 'metric 15.56 °C = 60 °F');
-      assert.near(app.win.WTS_state.esdLoPilot.sectionTemp_F, 60, 1e-6);
+      const page60 = app.win.WTS_state.esdLoPilot.pressureDrop_psi;     // read before the engine calls below (they set WTS_state too)
+      const eng = (tF) => app.win.WTS_esdLoPilot_compute(app.toWin({ sectionVolume_ft3: 4.36, sectionFlowingPressure_psig: 1971, detectableLeakRate_MMscfd: 0.05,
+        esdResponseTime_s: 5, safetyMargin_psig: 5, sectionTemp_F: tF, gasSG: 0.78, gasModel: 'real' })).pressureDrop_psi;
+      const engI = (tF) => app.win.WTS_esdLoPilot_compute(app.toWin({ sectionVolume_ft3: 4.36, sectionFlowingPressure_psig: 1971, detectableLeakRate_MMscfd: 0.05,
+        esdResponseTime_s: 5, safetyMargin_psig: 5, sectionTemp_F: tF })).pressureDrop_psi;
+      assert.rel(engI(60), dP, 1e-9, 'ideal engine: 60 °F'); assert.rel(engI(212), dP * (212 + 459.67) / 519.67, 1e-9, 'ideal engine: ΔP ∝ T');
+      assert.rel(page60, eng(60), 1e-4, 'metric 15.56 °C = 60 °F');
       setv(app, { wts_esdlo_temp: 100 });
       app.click('wts_esdlo_calc_btn'); app.flush(10);
-      assert.rel(app.win.WTS_state.esdLoPilot.pressureDrop_psi, dP * (212 + 459.67) / 519.67, 1e-4, 'ΔP ∝ T');
+      const st = app.win.WTS_state.esdLoPilot;
+      assert.near(st.sectionTemp_F, 212, 1e-6);
+      assert.rel(st.pressureDrop_psi, eng(212), 1e-4, '100 °C = 212 °F');
       assert.includes(trow(app, 'wts_esdlo_results', 'Section gas temperature')[1], '°C');
       app.win.WTS_units.setSystem('imperial');
       clean(app, assert, 'esdlo metric');

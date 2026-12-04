@@ -62,6 +62,13 @@
 //                           warning (also reachable as method
 //                           'legacy').
 //
+//   • 4.8: the page is a view over WTS_cheminj.nodeDose (the Chemical
+//     Injection engine and defaults): free water at SG 1.05 plus water
+//     condensed from the inflow (Bukacek), lean strength (MeOH 100, MEG
+//     80 wt %), glycol loss 1 %, chemical-library densities, no rate
+//     beyond the method range. method 'v462' = the 4.6.2 basis (free
+//     water 350 lb/bbl, page densities, glycol +5 %).
+//
 //   • Field units throughout. Gas in MMSCF/d; water in bbl/d; mass
 //     in lb/hr; volume in cc/min.
 //
@@ -247,6 +254,28 @@
         }
         return { aq: aq, vap: vap, total: total, inRange: inRange, mode: mode };
     }
+    // 4.8 — the Hydrate page as a view over the Chemical Injection node engine (WTS_cheminj.nodeDose):
+    // same wt % rule, free + condensed water, methanol lost to the gas, lean strength and glycol loss,
+    // densities from the chemical library. Basis = the Chemical Injection defaults unless given:
+    // water SG 1.05, condensed water from the inflow (first segment's upstream P / T, Bukacek),
+    // lean strength = the chemical default (MeOH 100, MEG 80, DEG 90, TEG 95 wt %), glycol loss 1 %.
+    function _cjNode() { var C = _cj(); return (C && typeof C.nodeDose === 'function') ? C : null; }
+    function _basisOf(inp) {
+        var n = function (v, d) { var x = (v === '' || v == null) ? NaN : Number(v); return isFinite(x) ? x : d; };
+        return { sgw: n(inp.waterSG, 1.05), cond: inp.condensed === 'none' ? 'none' : 'buk',
+            leanPct: n(inp.leanPct, null), glyLossPct: n(inp.glyLossPct, 1), pIn_psia: n(inp.pIn_psia, null), tIn_F: n(inp.tIn_F, null) };
+    }
+    function _leanOf(key, b) {
+        if (b && b.leanPct != null) return b.leanPct;
+        var L = G.WTS_chemlib, c = L && L.find && L.find(CJ_KEY[key]);
+        return c && c.leanDef ? c.leanDef : 100;
+    }
+    function _nodeIn(key, qw, o, W) {
+        var b = o.basis || {};
+        return { chem: CJ_KEY[key], p_psia: o.P_psia, t_F: o.T_F, dT: o.dT == null ? 0 : o.dT, qw: qw, sgw: b.sgw, qg: o.qg_MMscfd,
+            cond: b.cond, pIn_psia: b.pIn_psia, tIn_F: b.tIn_F, leanPct: b.leanPct == null ? '' : b.leanPct, glyLossPct: b.glyLossPct,
+            W: W == null ? '' : W };
+    }
     function _lbhToCc(lbh, key) { var r = INHIB[key].rho; return r > 0 ? lbh / r * 3785.41 / 60 : 0; }
 
     // Required injection rate for a single segment.
@@ -324,6 +353,17 @@
     // Bisection on W (the total mass rate rises monotonically with W).
     function WTS_hydrate_wt_from_rate(ccMin, water_bpd, inhibitor, opts) {
         var key = _key(inhibitor), inh = INHIB[key], o = opts || {};
+        // 4.8: on the shared node engine (o.basis set) the wt % reached by a solution rate of ccMin
+        // is the inverse of WTS_cheminj.nodeDose (bisection on the rich wt %).
+        if (o.basis && !o.legacy && _cjNode()) {
+            if (!(ccMin > 0)) return 0;
+            var nd = function (W) { var r = _cjNode().nodeDose(_nodeIn(key, water_bpd, o, W)); return r.ok && !r.noRate ? r.inh.mL_min : Infinity; };
+            var lo2 = 0, hi2 = Math.min(99.9, _leanOf(key, o.basis) - 1e-6);
+            if (!(nd(1e-9) < Infinity) || nd(1e-9) <= 0) return 0;
+            if (nd(hi2) <= ccMin) return hi2;
+            for (var j = 0; j < 80; j++) { var md = 0.5 * (lo2 + hi2); if (nd(md) < ccMin) lo2 = md; else hi2 = md; }
+            return 0.5 * (lo2 + hi2);
+        }
         if (!(ccMin > 0) || !(water_bpd > 0) || !(inh.rho > 0)) return 0;
         var legacy = !!o.legacy, engine = !legacy && !!_cj();
         var target = ccMin * 60 / 3785.41 * inh.rho;      // lb/h
@@ -369,6 +409,14 @@
         var inhibKey = inp.inhibitor || 'methanol';
         var nodes = Array.isArray(inp.nodes) ? inp.nodes : [];
         var legacy = inp.method === 'legacy';
+        // 4.8: the shared node engine unless method 'legacy' (pre-4.6.2) or 'v462' (4.6.2: free water at
+        // 350 lb/bbl, page densities, glycol +5 %), or the Chemical Injection engine is not loaded.
+        var engine = !legacy && inp.method !== 'v462' && !!_cjNode();
+        var basis = _basisOf(inp);
+        if (basis.pIn_psia == null && nodes.length && nodes[0] && typeof nodes[0].P_upstream_psig === 'number' && isFinite(nodes[0].P_upstream_psig)
+            && typeof nodes[0].T_upstream_F === 'number' && isFinite(nodes[0].T_upstream_F)) {
+            basis.pIn_psia = Math.max(nodes[0].P_upstream_psig + 14.696, 14.696); basis.tIn_F = nodes[0].T_upstream_F;
+        }
 
         var safety = (typeof inp.safetyMargin_F === 'number' && isFinite(inp.safetyMargin_F) && inp.safetyMargin_F >= 0)
             ? inp.safetyMargin_F : 5; // °F safety margin
@@ -407,8 +455,10 @@
             var depressionRequired = T_hyd - (T_prot - safety);
             if (depressionRequired < 0) depressionRequired = 0;
 
-            var inj = WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
-                { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
+            var inj = engine
+                ? _engineNode(depressionRequired, qw, inhibKey, { qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn, dT: depressionRequired, basis: basis })
+                : WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
+                    { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
             var nw = inj.warnings.slice();
             if (T_hyd < 32) {
                 nw.push('Hydrate temperature ' + _uT(T_hyd, 1) + ' is below ' + _uT(32, 0)
@@ -420,6 +470,8 @@
                 msg = 'NO INHIBITOR REQUIRED';
             } else if (risk === 'red') {
                 msg = 'MORE INHIBITOR HAS TO BE ADDED TO PREVENT HYDRATE FORMATION';
+            } else if (inj.noRate) {
+                msg = 'NO RATE: the required strength is beyond the method range or the lean strength';
             } else {
                 msg = 'Inject ' + inj.total_cc_min.toFixed(1) + ' cc/min at this node';
             }
@@ -443,6 +495,11 @@
                 vapour_lb_hr:           inj.vapour_lb_hr,
                 total_lb_hr:            inj.total_lb_hr,
                 allowance_factor:       inj.allowance_factor,
+                solution_lb_hr:         inj.solution_lb_hr != null ? inj.solution_lb_hr : inj.total_lb_hr,
+                water_free_lb_hr:       inj.water_free_lb_hr != null ? inj.water_free_lb_hr : qw * 350 / 24,
+                water_cond_lb_hr:       inj.water_cond_lb_hr || 0,
+                lean_pct:               inj.lean_pct != null ? inj.lean_pct : 100,
+                no_rate:                !!inj.noRate,
                 warnings:               nw,
                 message:                msg
             });
@@ -464,7 +521,40 @@
             waterRate_bpd:            qw,
             gasFlowRate_MMscfd:       inp.gasFlowRate_MMscfd,
             safetyMargin_F:           safety,
+            engine:                   engine ? 'cheminj' : (legacy ? 'legacy' : 'v462'),
+            basis:                    engine ? { sgw: basis.sgw, cond: basis.cond, leanPct: _leanOf(_key(inhibKey), basis),
+                                        glyLossPct: basis.glyLossPct, pIn_psia: basis.pIn_psia, tIn_F: basis.tIn_F } : null,
             warnings:                 warnings
+        };
+    }
+    // One node on the shared engine, mapped to the WTS_hydrate_injection_rate fields (lb/h, cc/min of
+    // the injected solution). total_lb_hr = pure inhibitor injected; solution_lb_hr includes the lean water.
+    function _engineNode(dT, qw, inhibKey, o) {
+        var key = _key(inhibKey), r = _cjNode().nodeDose(_nodeIn(key, qw, o, null)), w = [];
+        if (!r.ok) {
+            return { wt_pct_needed: 0, wt_pct_ham: 0, wt_pct_nb: null, method_used: null, inhibitor_lb_hr: 0, vapour_lb_hr: 0, total_lb_hr: 0,
+                solution_lb_hr: 0, inhibitor_cc_min: 0, allowance_factor: 1, total_cc_min: 0, marginal: false, overMax: false,
+                water_free_lb_hr: 0, water_cond_lb_hr: 0, lean_pct: null, warnings: (r.errors || []).slice() };
+        }
+        var inh = r.inh, aq = inh.aq / 24, pure = inh.pure_lb_d / 24, lean = r.leanPct;
+        if (r.methodUsed === 'nb') w.push('Nielsen–Bucklin governs: ' + _fmt(r.W, 1) + ' wt % (Hammerschmidt ' + _fmt(r.W_ham, 1) + ' wt % under-predicts at this strength).');
+        r.warnings.forEach(function (x) { if (!/^(Methanol vapour-loss correlation|Condensed water at)/.test(x)) w.push(x); });
+        if (r.water && r.water.cond > 0 && o.T_F < 60) w.push('Condensed water at ' + _uT(o.T_F, 1) + ' is extrapolated below the ' + _uT(60, 0) + ' limit of the Bukacek correlation.');
+        if (r.reason === 'beyond_range') w.push('✗ Required ' + _fmt(r.W, 1) + ' wt % is beyond the method range: no rate given. Heat or stage the pressure drop.');
+        else if (r.reason === 'lean_too_weak') w.push('✗ Lean strength ' + _fmt(lean, 0) + ' wt % is not above the required ' + _fmt(r.W, 1) + ' wt %: no rate given.');
+        else if (r.marginal) w.push('⚠ Required ' + _fmt(r.W, 1) + ' wt % is high: chemical-only inhibition is marginal. Consider heating or staging the choke.');
+        if (key === 'methanol' && !(o.qg_MMscfd > 0) && dT > 0) w.push('No gas rate entered: methanol lost to the gas is not included.');
+        if (key === 'methanol' && inh.K != null && r.inh.vap > 0) {
+            var ml = _cj().methanolLoss(o.P_psia, o.T_F, r.W);
+            if (!ml.inRange) w.push('Methanol vapour-loss correlation used outside its range (' + _uT(-10, 0) + ' to ' + _uT(100, 0) + ', '
+                + _uPa(100) + ' to ' + _uPa(5000) + ', up to 70 wt %).');
+        }
+        return {
+            wt_pct_needed: dT > 0 ? r.W : 0, wt_pct_ham: dT > 0 ? r.W_ham : 0, wt_pct_nb: dT > 0 ? r.W_nb : null, method_used: dT > 0 ? r.methodUsed : null,
+            inhibitor_lb_hr: aq, vapour_lb_hr: inh.vap / 24, total_lb_hr: pure, solution_lb_hr: inh.solution_lb_d / 24,
+            inhibitor_cc_min: pure > 0 ? inh.mL_min * aq / pure : 0, allowance_factor: aq > 0 ? pure / aq : 1, total_cc_min: inh.mL_min,
+            marginal: !!r.marginal, overMax: !!r.overMax, noRate: !!r.noRate,
+            water_free_lb_hr: r.water.free / 24, water_cond_lb_hr: r.water.cond / 24, lean_pct: lean, warnings: w
         };
     }
     // ═══════════════════════════════════════════════════════════════
@@ -655,8 +745,8 @@
         // vapour loss as that page, on the free water only.
         var cjLink = ''
             + '<div class="info-bar rp-skip" id="wts_hydrate_cjlink" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'
-            +   '<span>Screening estimate: free water only, methanol vapour loss from the gas rate, <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> default margin. '
-            +   'Full design with condensed water, J-T cooling and pump settings:</span>'
+            +   '<span>Same engine as Chemical Injection (free and condensed water, methanol lost to the gas), <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> default margin. '
+            +   'Spread, J-T cooling and pump settings:</span>'
             +   '<button type="button" class="btn btn-secondary" id="wts_hydrate_gocj" style="padding:6px 12px">Chemical Injection &rarr;</button>'
             + '</div>';
 
@@ -750,8 +840,9 @@
         var T_hyd     = WTS_hydrate_temp(P_dn_psia, sy.gasSG);
         var T_prot    = Math.min(seg.T_downstream_F, seg.T_target_F);
 
+        var b = (_lastRes && _lastRes.basis) || null;
         var W_eff = WTS_hydrate_wt_from_rate(seg.local_inj_cc_min, sy.qw, sy.inhibKey,
-            { qg_MMscfd: sy.qg, P_psia: P_dn_psia, T_F: seg.T_downstream_F });
+            { qg_MMscfd: sy.qg, P_psia: P_dn_psia, T_F: seg.T_downstream_F, basis: b });
         var dT    = W_eff > 0 ? _designDep(W_eff, sy.inhibKey) : 0;
         var T_hyd_inj = T_hyd - dT;
 
@@ -879,15 +970,17 @@
                     +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)       + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.depression_required_F, 'tempDelta'), 1) + '</td>'
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
-                    +   '<td>' + _fmt(rn2.injection_rate_cc_min, 1) + '</td>'
+                    +   '<td>' + (rn2.no_rate ? 'no rate' : _fmt(rn2.injection_rate_cc_min, 1)) + '</td>'
                     +   '<td>' + _fmt(local, 1)                     + '</td>'
                     +   '<td style="color:' + _riskColor(rn2.hydrate_risk) + ';font-weight:600">' + rn2.hydrate_risk.toUpperCase() + '</td>'
                     + '</tr>';
             }
-            var lossTxt = (inhibKey === 'methanol')
-                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ Sm³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
-                         : 'incl. 30% vapour-phase allowance')
-                : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance';
+            var rb = results.basis;
+            var lossTxt = rb
+                ? _fmt(rb.leanPct, 0) + ' wt % solution; free water at SG ' + _fmt(rb.sgw, 2) + (rb.cond === 'buk' && rb.pIn_psia != null ? ' plus water condensed from the inflow' : '')
+                  + (inhibKey === 'methanol' ? ', methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ Sm³/d' : 'MMscf/d')
+                                             : ', ' + _fmt(rb.glyLossPct, 0) + '% glycol loss') + ': the Chemical Injection engine and defaults'
+                : (inhibKey === 'methanol' ? 'incl. 30% vapour-phase allowance' : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance');
             var allWarn = results.warnings.slice();
             var tableHTML = ''
                 + '<div style="overflow-x:auto;max-width:100%"><table class="dtable" style="font-size:11px">'

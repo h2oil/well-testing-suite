@@ -58,7 +58,9 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const W = app.win;
-      const node = (qg) => W.WTS_hydrate_compute(app.toWin({ gasFlowRate_MMscfd: qg, waterRate_bpd: 10, gasSG: 0.65, inhibitor: 'methanol',
+      // 4.8: the page runs on the Chemical Injection node engine (water SG 1.05, condensed water — safety-f48 S1–S3);
+      // the 4.6.2 basis checked here (free water 350 lb/bbl, ρ 6.6 lb/gal) is method 'v462'.
+      const node = (qg) => W.WTS_hydrate_compute(app.toWin({ method: 'v462', gasFlowRate_MMscfd: qg, waterRate_bpd: 10, gasSG: 0.65, inhibitor: 'methanol',
         nodes: [{ P_downstream_psig: 1000, T_downstream_F: 40 }] })).nodes[0];
       const n25 = node(25), n250 = node(250);
       const h = hand({ pg: 1000, t: 40, sg: 0.65, margin: 5, qw: 10, qg: 25 });
@@ -81,7 +83,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const W = app.win;
-      const comp = (key) => W.WTS_hydrate_compute(app.toWin({ gasFlowRate_MMscfd: 25, waterRate_bpd: 400, gasSG: 0.78, inhibitor: key,
+      const comp = (key) => W.WTS_hydrate_compute(app.toWin({ method: 'v462', gasFlowRate_MMscfd: 25, waterRate_bpd: 400, gasSG: 0.78, inhibitor: key,
         nodes: [{ label: 'Separator BPV', P_downstream_psig: 197, T_downstream_F: -13 }] }));
       const r = comp('methanol'), n = r.nodes[0];
       const h = hand({ pg: 197, t: -13, sg: 0.78, margin: 5, qw: 400, qg: 25 });
@@ -163,18 +165,25 @@ module.exports = [
       assert.includes(txt(a, 'wts_esdhi_results'), 'PASS', 'live recompute: 1 MMscfd passes');
       const b = a.reload(); b.hook.nav('esdhi'); b.flush(10);
       assert.includes(txt(b, 'wts_esdhi_results'), 'PASS', 'esdhi after reload');
-      // t_fill of the restored 1 MMscfd case: V_std·(RD − HP)/14.7 / q
+      // t_fill of the restored 1 MMscfd case: V_std·(RD − HP)/14.7 / q — 4.8: the page holds the inventory as
+      // P/Z (real gas, hand DAK check in safety-f48 S7), so the page equals the real-gas engine on the restored inputs.
       const Vstd = 292 * 519.67 / (23 + 459.67), tFill = Vstd * (125 - 112) / 14.7 / (1e6 / 86400);
-      assert.near(num(trow(b, 'wts_esdhi_results', 'Time to reach RV')[1]), tFill, 0.01);
+      const hiIn = { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 1, gasSG: 0.78, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125 };
+      assert.near(b.win.WTS_esdHiPilot_compute(b.toWin(hiIn)).timeToReachRV_s, tFill, 1e-9, 'ideal engine (no gasModel key)');
+      const tReal = b.win.WTS_esdHiPilot_compute(b.toWin(Object.assign({ gasModel: 'real' }, hiIn))).timeToReachRV_s;
+      assert.ok(tReal > tFill, 'Z < 1: longer real-gas fill');
+      assert.near(num(trow(b, 'wts_esdhi_results', 'Time to reach RV')[1]), tReal, 0.01);
       b.hook.nav('esdlo'); b.flush(10);
       set(b, { wts_esdlo_volume: 4.36, wts_esdlo_pflow: 1971, wts_esdlo_qleak: 0.05, wts_esdlo_tresp: 5, wts_esdlo_margin: 5 });
       saveNow(b);
       const c = b.reload(); c.hook.nav('esdlo'); c.flush(10);
-      const rate = 0.05e6 / 86400 * 14.7 / 4.36;
+      // 4.8: real-gas page (safety-f48 S6): the restored case equals the real-gas engine on the restored inputs.
+      const loIn = { sectionVolume_ft3: 4.36, sectionFlowingPressure_psig: 1971, detectableLeakRate_MMscfd: 0.05, esdResponseTime_s: 5, safetyMargin_psig: 5, sectionTemp_F: 60, gasSG: 0.78, gasModel: 'real' };
+      const dPr = c.win.WTS_esdLoPilot_compute(c.toWin(loIn)).pressureDrop_psi;
       assert.includes(txt(c, 'wts_esdlo_status'), 'PASS', 'esdlo after reload');
-      assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), rate * 5, 0.01);
+      assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), dPr, 0.01);
       c.win.WTS_rerender({ discardPending: true }); c.flush(10);
-      assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), rate * 5, 0.01, 'after WTS_rerender');
+      assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), dPr, 0.01, 'after WTS_rerender');
       // The restored location's schematic (the silent restore fires no change event).
       c.select('wts_esdlo_location', 'downstreamSSV'); set(c, { wts_esdlo_volume: 4.36 }); saveNow(c);
       const svg = (x) => x.el('wts_esdlo_schematic').innerHTML.replace(/\s(role|aria-label|data-a11y-auto)="[^"]*"/g, '');
@@ -195,7 +204,8 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.hook.nav('hydrate'); app.flush(10);
-      app.select('wts_hydrate_inhib', 'meg');
+      // 4.8: methanol — MEG at a 9 °F margin needs 70.2 wt %, beyond the 70 wt % method range, so the shared
+      // engine gives no rate there (safety-f48 S5).
       set(app, { wts_hydrate_safety: 9 });
       app.click('wts_hydrate_run');
       const rec = num(trow(app, 'wts_hydrate_summary', 'Separator BPV')[5]);
@@ -218,7 +228,11 @@ module.exports = [
       app.select('wts_hydrate_inhib', 'meg');
       const rec3 = num(trow(app, 'wts_hydrate_summary', 'Separator BPV')[5]);
       const hg = hand({ pg: 197, t: -13, sg: 0.78, margin: 5, qw: 400, qg: 25, key: 'meg' });
-      assert.near(rec3, hg.cc, 0.06 + 1e-3 * hg.cc, 'MEG recommendation');
+      // 4.8 basis (Chemical Injection defaults): 80 wt % lean MEG, water SG 1.05 at 350.2 lb/bbl, water condensed
+      // from the 2,000 psig / 105 °F inflow (Bukacek; 41.49 lb/h at this node — safety-f48 S2), 1 % glycol loss, ρ = 1/(0.8/(1.116·8.337) + 0.2/8.337).
+      const water48 = 400 * 350.2 * 1.05 + 41.49 * 24, XR = hg.W / 100;
+      const cc48 = XR * water48 / (0.8 - XR) * 1.01 * (0.8 / (1.116 * 8.337) + 0.2 / 8.337) * 3785.411784 / 1440;
+      assert.near(rec3, cc48, 0.06 + 1e-3 * cc48, 'MEG recommendation');
       assert.near(parseFloat(app.el('wts_hydrate_inj_3').value), rec3, 0.06, 'auto field refilled with the MEG rate');
       assert.strictEqual(app.el('wts_hydrate_inj_1').value, '12345', 'typed field kept');
       app.click('wts_hydrate_setall');

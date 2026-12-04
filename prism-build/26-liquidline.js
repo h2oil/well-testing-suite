@@ -65,7 +65,12 @@
 //     the standard expansion-factor (Y) chart and sonic ΔP/P1 limit for k = 1.3.
 //   • Flammability radii are scaled from a baseline footprint
 //       y0=20, x0=36, s0=45 ft   at Q=25 MMscfd, wind=20 mph
-//     using sqrt(Q) and small wind-tilt correction.
+//     using sqrt(Q) and small wind-tilt correction. The baseline has no
+//     published source: the page labels it illustrative (4.8) and points to
+//     the Dispersion page for a screening estimate.
+//   • 4.8: RO discharge coefficient Cd input (default 1, conservative upper
+//     bound); critical pressure behind the RO r_c·P1 (r_c 0.551, k 1.27, was
+//     0.5·P1) and a choked / sub-critical note at the tank rating.
 // ════════════════════════════════════════════════════════════════════
 
 (function () {
@@ -147,9 +152,12 @@
         if (!(Cv > 0) || !(P1_psia > 0) || !(gasSG > 0) || !(T_R > 0)) return 0;
         // Critical-flow Cv gas equation (P2 ≤ ~0.5·P1):
         //   Q [SCFH] = 816·Cv·P1 / sqrt(SG·T_R)
-        // (equivalently ISA 1360·Cv·P1·Y·sqrt(x/(G·T)) with Y = 0.667,
-        // x = xT ≈ 0.72). The old code used 1360·Cv·P1/sqrt(SG·T) as SCF/DAY,
-        // understating blowby ~14×.
+        // 4.8 (audit safety-lcv-blowby-constant-comment): this is NOT equal to the ISA
+        // choked form 1360·Cv·P1·Fk·xT·Y·sqrt(x/(G·T)) with Y = 0.667, x = xT = 0.72
+        // (1360·0.667·√0.72 = 769.7): 816 is 6 % above it for Fk = 1 and 11 % above it
+        // for natural gas (k 1.27, Fk 0.907). Kept as a conservative upper bound on the
+        // blowby (a larger blowby is the safe side for tank protection).
+        // The old code used 1360·Cv·P1/sqrt(SG·T) as SCF/DAY, understating blowby ~14×.
         var Q_scfh = 816 * Cv * P1_psia / Math.sqrt(gasSG * T_R);
         return Q_scfh * 24 * 1e-6; // MMscfd
     }
@@ -166,7 +174,14 @@
      * @param {number} T_R              gas temperature (°Rankine)
      * @returns {{d_64ths:number, d_inch:number, regime:string}}
      */
-    function WTS_ro_size(Q_target_MMscfd, P1_psia, gasSG, T_R) {
+    // 4.8 (audit safety-improve-liquidline-method): discharge coefficient Cd on the RO (default 1 =
+    // the ideal-nozzle upper bound, conservative for tank protection: the largest flow per bore, so the
+    // smallest required bore). A sharp-edged plate in choked gas flow runs below 1; a lower Cd enlarges
+    // the bore needed for the same vent capacity.
+    var K_GAS = 1.27, R_CRIT = Math.pow(2 / (K_GAS + 1), K_GAS / (K_GAS - 1));   // 0.5512
+    function _cd(cd) { cd = Number(cd); return (isFinite(cd) && cd > 0 && cd <= 1) ? cd : 1; }
+    function WTS_ro_size(Q_target_MMscfd, P1_psia, gasSG, T_R, Cd) {
+        Cd = _cd(Cd);
         Q_target_MMscfd = Number(Q_target_MMscfd);
         P1_psia = Number(P1_psia);
         gasSG   = Number(gasSG);
@@ -174,7 +189,7 @@
         if (!(Q_target_MMscfd > 0) || !(P1_psia > 0) || !(gasSG > 0) || !(T_R > 0)) {
             return { d_64ths: 0, d_inch: 0, regime: 'critical' };
         }
-        var d_sq = Q_target_MMscfd * Math.sqrt(gasSG * T_R) / (RO_K * P1_psia);
+        var d_sq = Q_target_MMscfd * Math.sqrt(gasSG * T_R) / (Cd * RO_K * P1_psia);
         var d_64 = Math.sqrt(Math.max(0, d_sq));
         return {
             d_64ths: d_64,
@@ -186,13 +201,14 @@
     /**
      * Inverse of WTS_ro_size — given bore (64ths), what flow does it pass.
      */
-    function WTS_ro_flow(d_64ths, P1_psia, gasSG, T_R) {
+    function WTS_ro_flow(d_64ths, P1_psia, gasSG, T_R, Cd) {
+        Cd = _cd(Cd);
         d_64ths = Number(d_64ths);
         P1_psia = Number(P1_psia);
         gasSG   = Number(gasSG);
         T_R     = Number(T_R);
         if (!(d_64ths > 0) || !(P1_psia > 0) || !(gasSG > 0) || !(T_R > 0)) return 0;
-        return RO_K * d_64ths * d_64ths * P1_psia / Math.sqrt(gasSG * T_R);
+        return Cd * RO_K * d_64ths * d_64ths * P1_psia / Math.sqrt(gasSG * T_R);
     }
 
     /**
@@ -310,6 +326,7 @@
         var qGas_MMscfd = Number(inputs.gasFlowRate_MMscfd);
         var T_F         = Number(inputs.gasTemp_F);
         var lcv_size    = Number(inputs.lcv_size_in);
+        var ro_cd       = _cd(inputs.ro_cd);
         var ro_size_64  = Number(inputs.ro_size_64ths);
         var vent_NPS    = Number(inputs.vent_NPS);
         var vent_sch    = Number(inputs.vent_sch);
@@ -346,19 +363,22 @@
         // 4. Required RO bore size to drop Q_lcv → Q_vent at separator pressure
         var ro_target_size = NaN;
         if (ro_required && Q_vent > 0) {
-            ro_target_size = WTS_ro_size(Q_vent, P1_psia, gasSG, T_R).d_64ths;
+            ro_target_size = WTS_ro_size(Q_vent, P1_psia, gasSG, T_R, ro_cd).d_64ths;
         }
 
         // 5. Throughput of installed RO at the design pressure
         var Q_ro_installed = isFinite(ro_size_64) && ro_size_64 > 0
-            ? WTS_ro_flow(ro_size_64, P1_psia, gasSG, T_R)
+            ? WTS_ro_flow(ro_size_64, P1_psia, gasSG, T_R, ro_cd)
             : NaN;
 
-        // 6. Pressure downstream of RO at choked flow ≈ 0.5 · P1 (critical
-        //    pressure ratio for natural gas, k≈1.27).  Subtract 14.7 to
-        //    return psig.
-        var p_down_ro_psig = 0.5 * P1_psia - 14.7;
+        // 6. Critical (choked-flow) pressure behind the RO: r_c·P1 with
+        //    r_c = (2/(k+1))^(k/(k−1)) = 0.551 for k = 1.27 (was 0.5·P1).
+        //    The RO stays choked while the tank pressure is below it; at a
+        //    higher tank pressure the RO is sub-critical and passes less than
+        //    the choked rate used above (conservative), so only a note.
+        var p_down_ro_psig = R_CRIT * P1_psia - 14.7;
         if (p_down_ro_psig < 0) p_down_ro_psig = 0;
+        var ro_choked_at_tank = (tankP_psig + 14.7) <= R_CRIT * P1_psia;
 
         // 7. Protection status
         var protection_status = 'green';
@@ -405,6 +425,10 @@
             ro_required_size_64ths: isFinite(ro_target_size) ? ro_target_size : null,
             protection_status: protection_status,
             p_downstream_ro_psig: p_down_ro_psig,
+            p_critical_ro_psig: p_down_ro_psig,
+            ro_choked_at_tank_rating: ro_choked_at_tank,
+            ro_cd: ro_cd,
+            flammability_basis: 'illustrative',
             flammability: flammability,
             rationale: rationale
         };
@@ -548,6 +572,8 @@
         + '      <div class="fg">'
         + '        <div class="fg-item"><label>RO Size (64ths in)</label>'
         + '          <input type="number" id="wts_ll_ro_size" value="58" step="1"></div>'
+        + '        <div class="fg-item"><label>RO Discharge Coefficient Cd</label>'
+        + '          <input type="number" id="wts_ll_ro_cd" value="1" step="0.01" min="0.5" max="1"></div>'
         + '        <div class="fg-item"><label>Tank Max Design (psig)</label>'
         + '          <input type="number" id="wts_ll_tank_p" value="50" step="5"></div>'
         + '        <div class="fg-item"><label>Tank Type</label>'
@@ -647,6 +673,7 @@
             gasTemp_F:                 _val('wts_ll_t_oil',  100),
             lcv_size_in:               _val('wts_ll_lcv',    4),
             ro_size_64ths:             _val('wts_ll_ro_size', 58),
+            ro_cd:                     _val('wts_ll_ro_cd', 1),
             vent_NPS:                  _val('wts_ll_vent_nps', 6),
             vent_sch:                  _val('wts_ll_vent_sch', 40),
             vent_length_ft:            _val('wts_ll_vent_len', 100),
@@ -720,10 +747,15 @@
         + '      <td style="padding:4px 6px;text-align:right">' + roTPut + '</td></tr>'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO Adequacy</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + roOk + '</td></tr>'
-        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">P downstream of RO</td>'
-        + '      <td style="padding:4px 6px;text-align:right">' + _u(r.p_downstream_ro_psig, 'pressureG', 0, 'psig') + '</td></tr>'
+
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Standard-volume basis</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + (_metric() ? '15.6 °C / 101.35 kPa' : '60 °F / 14.7 psia') + ' (Cv and orifice equations)</td></tr>'
+        + '</table>'
+        + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:6px">'
+        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Critical pressure behind the RO (choked, Cd ' + r.ro_cd.toFixed(2) + ')</td>'
+        + '      <td style="padding:4px 6px;text-align:right">' + _u(r.p_downstream_ro_psig, 'pressureG', 0, 'psig') + '</td></tr>'
+        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO at the tank rating</td>'
+        + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_choked_at_tank_rating ? 'choked' : 'sub-critical (passes less: the choked sizing is conservative)') + '</td></tr>'
         + '</table>'
         + '<div style="margin-top:8px;padding:8px;border-radius:4px;font-size:11px;'
         +   'background:rgba(88,166,255,0.06);border:1px solid rgba(88,166,255,0.18);color:var(--text2,#c9d1d9)">'
@@ -743,8 +775,8 @@
         + '          <td style="padding:4px 6px;text-align:right;font-weight:700">' + lenU(fl.s_ft) + '</td></tr>'
         + '    </table>'
         + '    <div style="margin-top:8px;font-size:10px;color:var(--text3,#8b949e)">'
-        + '      Simplified jet-flame envelope scaled by √(Q/25) with wind tilt. '
-        + '      Use for screening — confirm with detailed dispersion modelling.'
+        + '      Illustrative only: a fixed baseline footprint at a reference rate and wind, scaled by √Q '
+        + '      with a wind tilt, not a published dispersion method. For a screening estimate use the Dispersion page.'
         + '    </div>'
         + '  </div>'
         + '</div>'

@@ -313,10 +313,11 @@ module.exports = [
       app.hook.nav('hydrate'); app.flush(20);
       const ban = app.el('wts_hydrate_cjlink');
       assert.ok(ban && ban.classList.contains('rp-skip'), 'banner, rp-skip');
-      // 4.6.2: the flat +30 % methanol allowance became the gas-rate vapour loss of WTS_cheminj.
-      assert.includes(txt(ban), 'Screening estimate: free water only, methanol vapour loss from the gas rate, 5 °F default margin.');
+      // 4.6.2: the flat +30 % methanol allowance became the gas-rate vapour loss of WTS_cheminj;
+      // 4.8: the page runs on the WTS_cheminj node engine (safety-f48 S1).
+      assert.includes(txt(ban), 'Same engine as Chemical Injection (free and condensed water, methanol lost to the gas), 5 °F default margin.');
       const m = app.win.collectPageReport(app.el('pgBody'), { charts: false });
-      assert.ok(JSON.stringify(m).indexOf('Screening estimate') === -1, 'banner not in the report');
+      assert.ok(JSON.stringify(m).indexOf('Same engine as Chemical Injection') === -1, 'banner not in the report');
       assert.ok(app.findAll('#wts_hydrate_summary table tr').length > 1, 'hydrate summary still computed');
       app.click('wts_hydrate_gocj');
       assert.strictEqual(app.hook.page(), 'cheminj', 'banner opens Chemical Injection');
