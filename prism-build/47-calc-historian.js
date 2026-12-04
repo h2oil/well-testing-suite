@@ -2558,14 +2558,14 @@ function pageHtml() {
         '<button type="button" class="btn btn-secondary btn-sm" id="hist_custom_apply">Apply range</button></div>' +
         '<div class="fg" style="margin-top:12px">' +
         '<div class="fg-item"><label>Values</label><select data-h="agg">' + opts([['auto', 'Auto (raw or bucket means)'], ['raw', 'Raw samples (LTTB)']].concat(AGG_OPTS), V.agg) + '</select></div>' +
-        '<div class="fg-item"><label>Layout</label><select data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div>' +
-        '<div class="fg-item"><label>Shown in</label><select data-h="units">' + opts([['tag', 'Tag units (as recorded)'], ['app', 'App units (Imperial / Metric)']], dispMode()) + '</select></div></div>' +
+        '<div class="fg-item"><label>Layout</label><select data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div></div>' +
         '<div class="hist-chips rp-skip" id="hist_tagpick" role="group" aria-label="Tags on the trend"></div>' +
         '<div class="chart-wrap"><canvas id="hist_cv" class="hist-cv" tabindex="0" role="img" aria-label="Historian trend"></canvas>' +
         '<div id="hist_cursor" class="hist-cursor" style="display:none"></div></div>' +
         '<div id="hist_legend" class="hist-legend"></div>' +
         '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_reset_btn">Reset zoom</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_png_btn">Export PNG</button><span class="hist-muted" id="hist_trend_info"></span></div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" id="hist_png_btn">Export PNG</button>' +
+        '<label class="hist-chk">Values in <select data-h="units" aria-label="Values in">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Imperial / Metric)']], dispMode()) + '</select></label><span class="hist-muted" id="hist_trend_info"></span></div>' +
         '<div class="hist-muted rp-skip">Drag to pan, mouse wheel or pinch to zoom, double-click to reset. Keyboard on the chart: &#8592; &#8594; pan, + &#8722; zoom, 0 reset.</div></div>' +
 
         '<div class="card"><div class="card-title">Data table</div>' +

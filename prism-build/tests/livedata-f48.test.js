@@ -221,9 +221,12 @@ module.exports = [
       assert.ok(csv.some((l) => /^event,.*Acknowledged PT-1 HI$/.test(l)), 'event log rows');
       const W = app.win, M = W.WTS_modbus;
       app.click(app.find('.nav-btn[data-p="wellos"]'));
+      const C0 = M.wellos.controller();
+      if (!C0.alarms().list().length && !C0.alarms().events().length) assert.ok(!app.find('[data-act="alcsv"]'), 'no export button with nothing to export');
+      C0.alarms().update('sim:test', 'WARN', { t: Date.now(), tag: 'TEST', device: 'form', msg: 'test alarm' }); C0.updateUi(true);
       app.click(app.find('[data-act="alcsv"]'));
       const dl = app.downloads[app.downloads.length - 1];
-      assert.ok(dl && /^section,time_utc/.test(String(dl.content)), 'download from the page');
+      assert.ok(dl && /^section,time_utc/.test(String(dl.content)) && /TEST,form,WARN/.test(String(dl.content)), 'download from the page');
       const C = M.wellos.controller();
       C.ui().speed = 60;
       await app.flushAsync(3200);

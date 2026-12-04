@@ -197,7 +197,7 @@ function pageHtml(u) {
         '<div class="chart-wrap"><canvas id="wos_trend" width="1100" height="300"></canvas></div></div>' +
         '</div><div>' +
         '<div class="card" id="wos_alcard"><div class="card-title">Alarms <span id="wos_alcount" style="float:right;font-weight:600"></span></div>' +
-        '<div class="btn-row" style="margin-top:0;margin-bottom:8px"><button class="btn btn-secondary wos-btn" data-act="ackall">Acknowledge all</button><button class="btn btn-secondary wos-btn" data-act="alcsv">Alarms CSV</button></div>' +
+        '<div class="btn-row" style="margin-top:0;margin-bottom:8px"><button class="btn btn-secondary wos-btn" data-act="ackall">Acknowledge all</button><span data-role="alcsv"></span></div>' +
         '<div class="wos-alarms" id="wos_alarms"></div><div class="wos-grp">Events</div><div class="wos-ev" id="wos_events"></div></div>' +
         '<div class="card"><div class="card-title">CSV logging</div><div id="wos_log"></div></div>' +
         '<div class="card"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select data-role="prism-var">' +
@@ -413,6 +413,9 @@ function createController(root) {
             }).join('') : '<div style="font-size:12px;color:var(--text3);padding:6px">No active or unacknowledged alarms.</div>';
         }
         var ev = A ? A.events() : [], es = ev.length + ':' + (ev.length ? ev[ev.length - 1].t : 0);
+        // 4.8: the alarm list + event log as CSV, offered once there is something to export
+        var xb = q('[data-role="alcsv"]'), want = !!(list.length || ev.length);
+        if (xb && (xb.childNodes.length > 0) !== want) xb.innerHTML = want ? '<button class="btn btn-secondary wos-btn" data-act="alcsv">Alarms CSV</button>' : '';
         if (es !== evSig || force) {
             evSig = es;
             var e = q('#wos_events');
