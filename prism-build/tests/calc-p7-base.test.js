@@ -261,7 +261,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const IN = { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 1, gasSG: 0.78,
-        esdResponseTime_s: 5, hiPilotSetting_psig: 130, rdSetting_psig: 135, mawp_psig: 125 };
+        esdResponseTime_s: 5, hiPilotSetting_psig: 130, rdSetting_psig: 135, mawp_psig: 125, gasModel: 'real' };   // 4.8: the page runs the real-gas model
       const ref = app.win.WTS_esdHiPilot_compute(app.toWin(IN));
       setBase(app, '60F_14.65');
       assert.rel(app.win.WTS_esdHiPilot_compute(app.toWin(IN)).timeToReachRV_s / ref.timeToReachRV_s, 14.7 / 14.65, 1e-12);
@@ -309,9 +309,11 @@ module.exports = [
         wts_esdlo_tresp: 5, wts_esdlo_margin: met(app, 5, 'pressure') });
       app.click('wts_esdlo_calc_btn');
       const r = app.win.WTS_state.esdLoPilot;
-      assert.rel(r.pressureDrop_psi, ref.pressureDrop_psi, 1e-9);
+      // 4.8: the page runs the real-gas (P/Z) model with its gas SG (0.78): compare with that engine case.
+      const refR = app.win.WTS_esdLoPilot_compute(app.toWin(Object.assign({ gasModel: 'real', gasSG: 0.78 }, IN)));
+      assert.rel(r.pressureDrop_psi, refR.pressureDrop_psi, 1e-9);
       assert.rel(r.psl_target_psig, ref.psl_target_psig, 1e-9);
-      assert.near(num(trow(app, 'wts_esdlo_results', 'Pressure drop')[1]), ref.pressureDrop_psi * 6.89476, 0.01);
+      assert.near(num(trow(app, 'wts_esdlo_results', 'Pressure drop')[1]), refR.pressureDrop_psi * 6.89476, 0.01);
       assert.includes(trow(app, 'wts_esdlo_results', 'Pressure drop')[1], 'kPa');
       const psl = rows(app, 'wts_esdlo_results').find((x) => x.l.indexOf('Recommended PSL') === 0);
       assert.near(num(psl.v), ref.psl_target_psig * 6.89476, 0.6);

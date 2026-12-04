@@ -39,6 +39,21 @@ function handNode(o) {
   const rho = 1 / (XL / (sgc * 8.337) + (1 - XL) / 8.337);
   return { TH, dT, W, free, cond, vap, L, mLmin: L / rho * 3.785411784 * 1000 / 1440 };
 }
+// Independent Sutton (1985) pseudo-criticals + Dranchuk–Abou-Kassem (1975) Z (Newton on the reduced density).
+function dakZ(sg, pPsia, tF) {
+  const Tpc = 169.2 + 349.5 * sg - 74.0 * sg * sg, Ppc = 756.8 - 131.0 * sg - 3.6 * sg * sg;
+  const Tr = (tF + 459.67) / Tpc, Pr = pPsia / Ppc;
+  const A = [0.3265, -1.0700, -0.5339, 0.01569, -0.05165, 0.5475, -0.7361, 0.1844, 0.1056, 0.6134, 0.7210];
+  const c1 = A[0] + A[1] / Tr + A[2] / Tr ** 3 + A[3] / Tr ** 4 + A[4] / Tr ** 5, c2 = A[5] + A[6] / Tr + A[7] / Tr ** 2, c3 = A[8] * (A[6] / Tr + A[7] / Tr ** 2);
+  const zOf = (r) => 1 + c1 * r + c2 * r * r - c3 * r ** 5 + A[9] * (1 + A[10] * r * r) * (r * r / Tr ** 3) * Math.exp(-A[10] * r * r);
+  let r = 0.27 * Pr / Tr;
+  for (let k = 0; k < 200; k++) {
+    const f = zOf(r) - 0.27 * Pr / (r * Tr), h = 1e-7 * Math.max(r, 1e-3);
+    const d = (zOf(r + h) - 0.27 * Pr / ((r + h) * Tr) - f) / h, rn = r - f / d;
+    if (Math.abs(rn - r) < 1e-13) { r = rn; break; } r = rn;
+  }
+  return 0.27 * Pr / (r * Tr);
+}
 function hyNodes(W, nodes, extra) {
   return W.WTS_hydrate_compute(Object.assign({ gasFlowRate_MMscfd: 25, waterRate_bpd: 400, gasSG: 0.78, inhibitor: 'methanol', nodes }, extra || {}));
 }
@@ -139,6 +154,57 @@ module.exports = [
       assert.ok(n.warnings.some((w) => /^✗ Required .* beyond the method range/.test(w)), n.warnings.join(' | '));
       assert.strictEqual(hyNodes(W, app.toWin(DEF_NODES), { method: 'legacy' }).engine, 'legacy');
       assert.strictEqual(hyNodes(W, app.toWin(DEF_NODES), { method: 'v462' }).engine, 'v462');
+    },
+  },
+  {
+    name: 'F48 S6 ESD Lo-Pilot real gas: P/Z balance (Z by DAK) — 1,971 psig / 60 °F / SG 0.78 trips after 4.05 s, not the ideal 2.56 s',
+    wp: WP,
+    run(app, assert) {
+      const L = app.win.WTS_esdLoPilot_compute;
+      const inp = { sectionVolume_ft3: 4.36, sectionFlowingPressure_psig: 1971, detectableLeakRate_MMscfd: 0.05, esdResponseTime_s: 5, safetyMargin_psig: 5, gasSG: 0.78, sectionTemp_F: 60 };
+      const ideal = L(app.toWin(inp)), real = L(app.toWin(Object.assign({ gasModel: 'real' }, inp)));
+      // Hand: rate of P/Z = q·14.7/V (60 °F basis, T = Tb); M(p) = (p + 14.7)/Z(p + 14.7) − 14.7/Z(14.7)
+      const rate = 0.05e6 / 86400 * 14.7 / 4.36;
+      const M = (pg) => (pg + 14.7) / dakZ(0.78, pg + 14.7, 60) - 14.7 / dakZ(0.78, 14.7, 60);
+      const tTrip = (M(1971) - M(1966)) / rate;
+      assert.near(ideal.timeToTrip_s, 5 / rate, 1e-9, 'ideal-gas time unchanged without the key (2.56 s)');
+      assert.near(real.timeToTrip_s, tTrip, 2e-3 * tTrip, 'real-gas time to the PSL');
+      assert.within(real.timeToTrip_s, 4.0, 4.1, '≈ 4.05 s');
+      assert.near(real.zAtFlowing, dakZ(0.78, 1985.7, 60), 2e-3, 'Z at P_flow');
+      // Pressure at the end of the window: M(P_after) = M(P_flow) − rate·t
+      const target = M(1971) - rate * 5;
+      let lo = 0, hi = 1971; for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (M(m) < target) lo = m; else hi = m; }
+      assert.near(real.leakDrawdownPressure_psig, lo, 0.02, 'P_after');
+      assert.strictEqual(real.timeToTrip_ideal_s.toFixed(6), ideal.timeToTrip_s.toFixed(6), 'ideal time reported alongside');
+      // The page runs the real-gas model with its gas SG input.
+      app.hook.nav('esdlo'); app.flush(10);
+      for (const [k, v] of Object.entries({ wts_esdlo_volume: 4.36, wts_esdlo_pflow: 1971, wts_esdlo_qleak: 0.05, wts_esdlo_tresp: 5, wts_esdlo_margin: 5, wts_esdlo_sg: 0.78 })) app.input(k, String(v));
+      app.click('wts_esdlo_calc_btn');
+      assert.ok(/Time to reach PSL\s*4\.0\d s/.test(app.el('wts_esdlo_results').textContent), app.el('wts_esdlo_results').textContent.slice(0, 400));
+      assert.ok(/ideal gas/.test(app.el('wts_esdlo_results').textContent), 'ideal row shown');
+    },
+  },
+  {
+    name: 'F48 S7 ESD Hi-Pilot real gas: inventory as P/Z (DAK); separator inlet 1,296 → 1,440 psig fills in 2.47 s (ideal 1.54 s); suggestions inverted on P/Z',
+    wp: WP,
+    run(app, assert) {
+      const H = app.win.WTS_esdHiPilot_compute;
+      const inp = { sectionVolume_ft3: 77, sectionGasTemp_F: 100, gasFlowRate_MMscfd: 39.28, gasSG: 0.78, esdResponseTime_s: 5, hiPilotSetting_psig: 1296, rdSetting_psig: 1440, mawp_psig: 1440 };
+      const ideal = H(app.toWin(inp)), real = H(app.toWin(Object.assign({ gasModel: 'real' }, inp)));
+      const Vstd = 77 * 519.67 / 559.67, q = 39.28e6 / 86400;
+      const m = (pg) => (pg + 14.7) / dakZ(0.78, pg + 14.7, 100);
+      assert.near(ideal.timeToReachRV_s, Vstd * 144 / 14.7 / q, 1e-9, 'ideal unchanged without the key');
+      const tR = Vstd * (m(1440) - m(1296)) / 14.7 / q;
+      assert.near(real.timeToReachRV_s, tR, 2e-3 * tR, 'real-gas fill time');
+      assert.within(real.timeToReachRV_s, 2.4, 2.55, '≈ 2.47 s');
+      assert.near(real.timeToReachRV_ideal_s, ideal.timeToReachRV_s, 1e-9, 'ideal time reported alongside');
+      // Suggested Hi-Pilot: m(HP*) = m(RV) − q·t_resp·14.7/V_std; at that HP the real fill time equals the response time.
+      const hp = parseFloat(real.rationale.match(/drop the Hi-Pilot to ≤ ([\d.]+)/)[1]);
+      const chk = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', hiPilotSetting_psig: hp - 1 })));
+      assert.ok(chk.pass, 'the suggested Hi-Pilot (less 1 psi) passes its own check: ' + chk.timeToReachRV_s);
+      app.hook.nav('esdhi'); app.flush(10);
+      app.click('wts_esdhi_calc');
+      assert.ok(/Z at Hi-Pilot/.test(app.el('wts_esdhi_results').textContent), 'Z row on the page');
     },
   },
 ];

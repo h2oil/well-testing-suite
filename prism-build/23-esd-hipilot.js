@@ -56,6 +56,10 @@
 //      V_inv(P) = V · (P + 14.7)/14.7 · 519.67/(T_section + 459.67)   [scf]
 //      (ideal gas, Z = 1, at the uniform section temperature, referred to
 //       the scf standard of 14.7 psia / 60 °F.)
+//   4.8: gasModel 'real' (the page): V_inv(P) = V_std·(P_abs/Z)/P_std with Z
+//   from the shared DAK engine (WTS_gaspvt_z) at the section T and gas SG;
+//   the Hi-Pilot / RV suggestions are inverted on P/Z. The ideal fill time
+//   (shorter, the conservative bound) is reported alongside.
 //
 //   Time to fill from HiPilot setting up to RD setting at backflow Q:
 //      t_fill = [V_inv(RD) − V_inv(HP)] / (Q · 1e6 / 86400)        [s]
@@ -212,6 +216,30 @@
     //     rdSetting_psig          psig
     //     mawp_psig               psig
     // ───────────────────────────────────────────────────────────────
+    // Inventory function m(P) = P/Z (psia) for the gas model, its inverse and Z itself.
+    // 'real': WTS_gaspvt_z (DAK) at the section temperature; ideal gas (Z = 1) when the model is
+    // not 'real', the engine is missing or Z cannot be evaluated (a note says so).
+    function _zModel(model, sg, tF) {
+        var ideal = { model: 'ideal', note: null, z: function () { return 1; }, m: function (p) { return p; }, inv: function (m) { return m; } };
+        if (model !== 'real') return ideal;
+        var f = G.WTS_gaspvt_z, g = (_isNum(sg) && sg > 0) ? sg : 0.65;
+        var zf = function (p) { var r = (typeof f === 'function') ? f({ sg: g, p: Math.max(p, 0.5), t: tF }) : null; return (r && r.ok && r.z > 0) ? r.z : NaN; };
+        if (!_isNum(zf(1000)) || !_isNum(zf(14.7))) {
+            ideal.note = 'Real-gas Z could not be evaluated here (Gas PVT engine missing or the temperature below its range): ideal gas (Z = 1) used.';
+            return ideal;
+        }
+        var m = function (p) { return p / zf(p); };
+        return {
+            model: 'real', note: null, z: zf, m: m,
+            inv: function (target) {           // m(P) rises monotonically with P for natural gas
+                if (!(target > 0)) return 0;
+                var lo = 0.5, hi = 30000;
+                if (m(hi) < target) return hi;
+                for (var k = 0; k < 100; k++) { var mid = 0.5 * (lo + hi); if (m(mid) < target) lo = mid; else hi = mid; }
+                return 0.5 * (lo + hi);
+            }
+        };
+    }
     function compute(inputs) {
         var result = {
             inventoryAtHiPilot_scf: NaN,
@@ -266,8 +294,16 @@
         var bc = _basis(), P_STD = bc.Pb_psia;
         var T_use = (_isNum(T_F) && T_F > -459.67) ? T_F : 60;
         var V_std = V * bc.Tb_R / (T_use + 459.67);   // ft³ at section T → scf basis
-        var inv_HP = V_std * (HP + P_ATM) / P_STD;
-        var inv_RD = V_std * (RD + P_ATM) / P_STD;
+        // 4.8 (audit safety-improve-esd-real-gas-and-blowdown): inputs.gasModel 'real' holds the
+        // inventory as P/Z with Z from the shared DAK engine (WTS_gaspvt_z, Sutton pseudo-criticals) at
+        // the section temperature: V_inv(P) = V_std·(P_abs/Z)/P_std. Absent or 'ideal' = Z = 1 (as before).
+        // Z < 1 puts more gas between the Hi-Pilot and the RV, so the real-gas fill time is longer than the
+        // ideal one; the ideal time is reported alongside (the conservative bound).
+        var zm = _zModel(inputs.gasModel, SG, T_use);
+        if (zm.note) result.notes.push(zm.note);
+        var inv_HP = V_std * zm.m(HP + P_ATM) / P_STD;
+        var inv_RD = V_std * zm.m(RD + P_ATM) / P_STD;
+        var tFillIdeal = (V_std * (RD - HP) / P_STD) / (Q_MMscf * 1e6 / 86400);
 
         // Backflow in scf/s (1 MMSCFD = 1e6 scf / 86400 s).
         var qScfS = Q_MMscf * 1e6 / 86400;
@@ -291,6 +327,10 @@
         result.pass                         = pass;
         result.marginSeconds                = margin;
         result.basis                        = bc;
+        result.gasModel                     = zm.model;
+        result.zAtHiPilot                   = zm.z(HP + P_ATM);
+        result.zAtRD                        = zm.z(RD + P_ATM);
+        result.timeToReachRV_ideal_s        = tFillIdeal;
 
         // Build rationale narrative.
         var rationale = '';
@@ -306,9 +346,11 @@
             // Solve for HP* such that t_fill_at_HPstar == tResp:
             //   V·(RD+14.7)/14.7 − V·(HPstar+14.7)/14.7 == qScfS · tResp
             //   HPstar = RD − qScfS·tResp·14.7 / V
-            var HPstar = RD - (qScfS * tResp * P_STD) / V_std;
+            // (real gas: the same balance on P/Z, inverted for P)
+            var dM = (qScfS * tResp * P_STD) / V_std;
+            var HPstar = zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM;
             // Also solve for RD* such that t_fill at the existing HP gives tResp:
-            var RDstar = HP + (qScfS * tResp * P_STD) / V_std;
+            var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
 
             // v3.1: relief set pressure per ASME VIII-1 UG-134(a) / API 520 Part I §5 — a single
             // relief device is set at or below MAWP; 110 % of MAWP is the allowable
@@ -366,8 +408,8 @@
         }
         if (_isNum(SG) && (SG < 0.55 || SG > 1.20)) {
             result.notes.push('Gas specific gravity ' + SG.toFixed(2)
-                + ' is outside 0.55–1.20; the screening assumption '
-                + 'ignores SG, but verify with full Z-factor model for atypical gases.');
+                + ' is outside 0.55–1.20, the range of the gas-gravity pseudo-critical correlation'
+                + (zm.model === 'real' ? ' used for Z' : '') + ': verify Z with a composition for atypical gases.');
         }
 
         return result;
@@ -748,7 +790,8 @@
             esdResponseTime_s:   _readNum('wts_esdhi_tresp'),
             hiPilotSetting_psig: _readNum('wts_esdhi_hp'),
             rdSetting_psig:      _readNum('wts_esdhi_rd'),
-            mawp_psig:           _readNum('wts_esdhi_mawp')
+            mawp_psig:           _readNum('wts_esdhi_mawp'),
+            gasModel:            'real'
         };
 
         var result = compute(inputs);
@@ -820,6 +863,8 @@
             + _uInt(r.inventoryAtRD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Time to reach RV</td><td>'
             + _fmt(r.timeToReachRV_s, 2) + ' s</td></tr>'
+            + (r.gasModel === 'real' ? '<tr><td>Z at Hi-Pilot / RV (DAK)</td><td>' + _fmt(r.zAtHiPilot, 3) + ' / ' + _fmt(r.zAtRD, 3) + '</td></tr>'
+                + '<tr><td>Time to reach RV, ideal gas (Z = 1)</td><td>' + _fmt(r.timeToReachRV_ideal_s, 2) + ' s</td></tr>' : '')
             + '<tr><td>Gas entering section during ESD</td><td>'
             + _uInt(r.gasEnteringDuringESD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Gas released to atmos. through the RV</td><td>'

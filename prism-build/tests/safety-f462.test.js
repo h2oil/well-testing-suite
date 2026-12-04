@@ -165,18 +165,25 @@ module.exports = [
       assert.includes(txt(a, 'wts_esdhi_results'), 'PASS', 'live recompute: 1 MMscfd passes');
       const b = a.reload(); b.hook.nav('esdhi'); b.flush(10);
       assert.includes(txt(b, 'wts_esdhi_results'), 'PASS', 'esdhi after reload');
-      // t_fill of the restored 1 MMscfd case: V_std·(RD − HP)/14.7 / q
+      // t_fill of the restored 1 MMscfd case: V_std·(RD − HP)/14.7 / q — 4.8: the page holds the inventory as
+      // P/Z (real gas, hand DAK check in safety-f48 S7), so the page equals the real-gas engine on the restored inputs.
       const Vstd = 292 * 519.67 / (23 + 459.67), tFill = Vstd * (125 - 112) / 14.7 / (1e6 / 86400);
-      assert.near(num(trow(b, 'wts_esdhi_results', 'Time to reach RV')[1]), tFill, 0.01);
+      const hiIn = { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 1, gasSG: 0.78, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125 };
+      assert.near(b.win.WTS_esdHiPilot_compute(b.toWin(hiIn)).timeToReachRV_s, tFill, 1e-9, 'ideal engine (no gasModel key)');
+      const tReal = b.win.WTS_esdHiPilot_compute(b.toWin(Object.assign({ gasModel: 'real' }, hiIn))).timeToReachRV_s;
+      assert.ok(tReal > tFill, 'Z < 1: longer real-gas fill');
+      assert.near(num(trow(b, 'wts_esdhi_results', 'Time to reach RV')[1]), tReal, 0.01);
       b.hook.nav('esdlo'); b.flush(10);
       set(b, { wts_esdlo_volume: 4.36, wts_esdlo_pflow: 1971, wts_esdlo_qleak: 0.05, wts_esdlo_tresp: 5, wts_esdlo_margin: 5 });
       saveNow(b);
       const c = b.reload(); c.hook.nav('esdlo'); c.flush(10);
-      const rate = 0.05e6 / 86400 * 14.7 / 4.36;
+      // 4.8: real-gas page (safety-f48 S6): the restored case equals the real-gas engine on the restored inputs.
+      const loIn = { sectionVolume_ft3: 4.36, sectionFlowingPressure_psig: 1971, detectableLeakRate_MMscfd: 0.05, esdResponseTime_s: 5, safetyMargin_psig: 5, sectionTemp_F: 60, gasSG: 0.78, gasModel: 'real' };
+      const dPr = c.win.WTS_esdLoPilot_compute(c.toWin(loIn)).pressureDrop_psi;
       assert.includes(txt(c, 'wts_esdlo_status'), 'PASS', 'esdlo after reload');
-      assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), rate * 5, 0.01);
+      assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), dPr, 0.01);
       c.win.WTS_rerender({ discardPending: true }); c.flush(10);
-      assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), rate * 5, 0.01, 'after WTS_rerender');
+      assert.near(num(trow(c, 'wts_esdlo_results', 'Pressure drop')[1]), dPr, 0.01, 'after WTS_rerender');
       // The restored location's schematic (the silent restore fires no change event).
       c.select('wts_esdlo_location', 'downstreamSSV'); set(c, { wts_esdlo_volume: 4.36 }); saveNow(c);
       const svg = (x) => x.el('wts_esdlo_schematic').innerHTML.replace(/\s(role|aria-label|data-a11y-auto)="[^"]*"/g, '');
