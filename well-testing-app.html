@@ -1030,11 +1030,14 @@ function validate(rules) {
         inp.classList.remove('input-err');
         checks.forEach(chk => {
             let msg = null;
+            // a limit with a unit category (4.6.2 review): {min, max, cat, imp, dp} — the limits are canonical imperial; the text shows them
+            // in the active unit system with their label (_uFmt); without cat the bare number as before
+            const lim = x => (typeof chk === 'object' && chk.cat) ? _uFmt(x, chk.cat, chk.dp == null ? 0 : chk.dp, chk.imp) : x;
             if(chk === 'required' && (inp.value.trim() === '' || isNaN(v))) msg = `${label} is required and must be a number`;
             if(chk === 'positive' && v <= 0) msg = `${label} must be greater than zero`;
             if(chk === 'non-negative' && v < 0) msg = `${label} cannot be negative`;
-            if(typeof chk === 'object' && chk.min !== undefined && v < chk.min) msg = `${label} must be at least ${chk.min}`;
-            if(typeof chk === 'object' && chk.max !== undefined && v > chk.max) msg = `${label} must be at most ${chk.max}`;
+            if(typeof chk === 'object' && chk.min !== undefined && v < chk.min) msg = `${label} must be at least ${lim(chk.min)}`;
+            if(typeof chk === 'object' && chk.max !== undefined && v > chk.max) msg = `${label} must be at most ${lim(chk.max)}`;
             if(msg) { errs.push(msg); inp.classList.add('input-err'); }
         });
     });
@@ -4960,7 +4963,7 @@ window.WTS_aga3_compute = function(inp){
     const x_y=hw/(27.707*Pf1);
     // 4.6.2 (audit metering-03): x1 ≥ 1 means hw ≥ Pf1, i.e. a downstream pressure
     // Pf2 = Pf1 − hw/27.707 at or below zero absolute — impossible, so no rate.
-    if(x_y>=1) return {ok:false, errors:['The differential exceeds the static absolute pressure (x1 = hw/(27.707·Pf1) = '+fmt(x_y,3)+' ≥ 1, downstream pressure below zero absolute): check that the static pressure is psig and the differential is in inches of water.']};
+    if(x_y>=1) return {ok:false, errors:['The differential exceeds the static absolute pressure (x1 = hw/(27.707·Pf1) = '+fmt(x_y,3)+' ≥ 1, downstream pressure below zero absolute): check that the static pressure is entered as a gauge pressure and the differential in the differential unit shown.']};
     const Y1=1-(0.41+0.35*beta4)*x_y/1.3;
     // Base factors: Fpb = 14.73/Pb, Ftb = Tb/519.67 (Tb in °R). Audit fix (G1 verify):
     // Ftb was inverted (519.67/Tb), so any base temperature other than 60 °F moved the
@@ -11029,16 +11032,16 @@ window.calcTurbMeter=function(){
     const P=parseFloat($('tm_p').value);
     // G1 audit: there was no validation — zero/blank flows or viscosity gave NaN rows
     // and Qmax < Qmin was accepted.
-    const errs=validate([['tm_tf','Temperature',['required',{min:-40,max:392}]],['tm_mu','Viscosity',['required','positive']],
-        ['tm_qmin','Qmin',['required','positive']],['tm_qmax','Qmax',['required','positive']],['tm_p','Operating Pressure',['required',{min:-14.6}]]]
+    const errs=validate([['tm_tf','Temperature',['required',{min:-40,max:392,cat:'temperature',imp:'°F'}]],['tm_mu','Viscosity',['required','positive']],
+        ['tm_qmin','Qmin',['required','positive']],['tm_qmax','Qmax',['required','positive']],['tm_p','Operating Pressure',['required',{min:-14.6,cat:'pressureG',imp:'psig',dp:1}]]]
         .concat(liq==='oil'?[['tm_api','API Gravity',['required',{min:-10,max:100}]]]:[]));
     if(!errs.length&&Qmax<Qmin) errs.push('Qmax must be greater than or equal to Qmin');
     // Optional true vapour pressure (psia); blank = the per-liquid default below.
     const pvTxt=String($('tm_pv').value).trim(), PvIn=parseFloat(pvTxt);
-    if(pvTxt!==''&&!(PvIn>=0)) errs.push('Vapour pressure must be 0 psia or more (or leave it blank for the default)');
+    if(pvTxt!==''&&!(PvIn>=0)) errs.push('Vapour pressure must be '+_uFmt(0,'pressure',0,'psia')+' or more (or leave it blank for the default)');
     // Meter pressure drop at the maximum flow (psi); blank = 5 psi (assumed typical turbine drop).
     const dpTxt=String($('tm_dp').value).trim(), DpIn=parseFloat(dpTxt), dpUser=dpTxt!=='';
-    if(dpUser&&!(DpIn>=0)) errs.push('Meter pressure drop must be 0 psi or more (or leave it blank for the assumed 5 psi)');
+    if(dpUser&&!(DpIn>=0)) errs.push('Meter pressure drop must be '+_uFmt(0,'pressure',0,'psi')+' or more (or leave it blank for the assumed '+_uFmt(5,'pressure',0,'psi')+')');
     if(!showErrors('tm_res',errs))return;
     if(mu*1000>30){$('tm_res').innerHTML='<div class="val-error">Viscosity > 30 cP: Turbine meter NOT suitable. Use PD meter.</div>';return;}
     // Density at the meter (kg/m³). 4.6.2 (audit metering-06): the single expansion coefficient
@@ -11094,7 +11097,7 @@ window.calcTurbMeter=function(){
     // ΔP = meter drop at the maximum flow. The 3 psi floor above stays as a secondary check.
     const dPm=dpUser?DpIn:5;
     const PbMin=2*dPm+1.25*Pvap, bpMargin=P-PbMin, bpOK=bpMargin>=0;
-    if(!dpUser) tmNotes.push('Meter pressure drop is the assumed 5 psi: enter the meter maker\'s drop at the maximum flow.');
+    if(!dpUser) tmNotes.push('Meter pressure drop is the assumed '+_uFmt(5,'pressure',0,'psi')+': enter the meter maker\'s drop at the maximum flow.');
     $('tm_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Selected Meter: ${rec.bore}</div>
         <div class="rrow"><span class="rl">Meter Range</span><span class="rv">${_uMetric()?fmt(window.WTS_units.format(rec.qmin,'liquidRate').value,0)+' – '+_uFmt(rec.qmax,'liquidRate',0):fmt(rec.qmin,0)+' – '+fmt(rec.qmax,0)+' BPD'}</span></div>
         <div class="rrow"><span class="rl">Velocity @ Q<sub>min</sub></span><span class="rv">${_uFmt(Vmin/0.3048,'velocity',3,'ft/s')}</span></div>
@@ -11406,7 +11409,7 @@ const RELEASE_NOTES = [
         ['ux', 'Hydrate status and warnings', 'The segment status and badges use your safety margin; rate fields you did not type follow input changes, with Set to recommended buttons. Gas gravity outside 0.55 to 1.0 and hydrate temperatures below 32 °F are flagged.'],
         ['ux', 'Safety pages after a reload', 'Hydrate Management, Liquid Line / RO and the ESD Hi- and Lo-Pilot pages recalculate as you edit and show the results of the restored inputs after a reload or project open.'],
         ['calc', 'ESD pilots', 'ESD Lo-Pilot: a leak that would take the section below atmospheric now stops at 0 psig, with a warning that the constant-leak model is outside its range. ESD Hi-Pilot: on a pass nothing vents (the gas entering during the response is shown on its own row); on a fail only the gas arriving after the relief setting is reached counts as vented.'],
-        ['calc', 'AGA-3 range checks', 'AGA-3 and Oil &amp; Gas refuse a differential at or above the static absolute pressure and warn above hw/Pf1 0.2; a liquid-like Z-factor below the pseudo-critical temperature is refused unless a Z is entered, and Tpr / Ppr range notes were added. Orifice Plate Selection no longer shows a rate for a limit above the line pressure.'],
+        ['calc', 'AGA-3 range checks', 'AGA-3 and Oil &amp; Gas refuse a differential at or above the static absolute pressure and warn when x1 = hw/(27.707·Pf1) is above 0.2; a liquid-like Z-factor below the pseudo-critical temperature is refused unless a Z is entered, and Tpr / Ppr range notes were added. Orifice Plate Selection no longer shows a rate for a limit above the line pressure.'],
         ['calc', 'Turbine meter back pressure', 'The Turbine Meter page checks the API MPMS 5.3 minimum back pressure (2 x meter pressure drop + 1.25 x vapour pressure) with a pressure-drop input and a pass / fail margin. Temperature, velocity and density follow the unit system, and water and diesel densities use proper temperature corrections.'],
         ['calc', 'Dual Choke, Separator Rating, GOR QC', 'Dual Choke uses the Gilbert critical ratio 0.588, as Choke Performance does, and names the controlling choke. Separator Rating calculates the gas Z-factor at the operating pressure and temperature instead of a fixed 0.90 (a Z can still be entered). Sampling &amp; GOR QC has a gas meter type (differential, linear or mass), so the laboratory gas-rate correction matches the meter.'],
         ['calc', 'Build-up import units', 'Build-up Surveillance reads the pressure unit from the column header by default (kPa, bar and MPa, absolute or gauge, psi, psig, psia) and adds the atmosphere for gauge units; the status line names the unit used and warns when the header has none, disagrees with a chosen unit or the pressures exceed 30,000 psia. Historian tags in plain psi, kPa or bar are read as gauge, as on the Modbus station.'],

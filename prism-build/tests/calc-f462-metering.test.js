@@ -175,6 +175,37 @@ module.exports = [
     },
   },
   {
+    name: 'F462 review: Metric messages — turbine meter limits and the assumed 5 psi drop in the active units; the AGA-3 x1 ≥ 1 hint names no imperial unit',
+    wp: WP,
+    run(app, assert) {
+      app.win.WTS_units.setSystem('metric');
+      app.hook.nav('turbmeter');
+      set(app, { tm_liq: 'oil', tm_api: 35, tm_tf: 210, tm_mu: 5, tm_qmin: 500 * 0.158987, tm_qmax: 8000 * 0.158987, tm_p: 700, tm_pv: '', tm_dp: -1 });
+      app.win.calcTurbMeter();
+      const e = errText(app, 'tm_res');
+      assert.includes(e, 'Temperature must be at most 200 °C');
+      assert.includes(e, 'Meter pressure drop must be 0 kPa');
+      assert.includes(e, 'assumed 34 kPa');
+      assert.ok(!/392|psi/.test(e), 'no imperial limit in Metric: ' + e);
+      set(app, { tm_tf: 40, tm_dp: '' });
+      app.win.calcTurbMeter();
+      assert.includes(txt(app, 'tm_res'), 'Meter pressure drop is the assumed 34 kPa');
+      clean(assert, app, 'turbmeter metric messages');
+      app.hook.nav('aga3');
+      set(app, { a_Ps: 100, a_dP: 2500 });
+      app.win.calcAGA3();
+      const a = errText(app, 'a_res');
+      assert.includes(a, 'differential exceeds the static absolute pressure');
+      assert.ok(!/psig|inches of water/.test(a), 'unit-neutral hint: ' + a);
+      app.win.WTS_units.setSystem('imperial');
+      app.hook.nav('turbmeter');
+      set(app, { tm_tf: 400, tm_dp: -1 });
+      app.win.calcTurbMeter();
+      assert.includes(errText(app, 'tm_res'), 'Temperature must be at most 392 °F');
+      assert.includes(errText(app, 'tm_res'), 'Meter pressure drop must be 0 psi or more (or leave it blank for the assumed 5 psi)');
+    },
+  },
+  {
     name: 'F462 turbine meter (metering-02): metric — Pb in kPa(g) from the same rule',
     wp: WP,
     run(app, assert) {
