@@ -26047,7 +26047,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             var dK = pos(dfit.k) ? dfit.k : null, dLo = pos(dfit.kLo) ? dfit.kLo : null, dHi = pos(dfit.kHi) ? dfit.kHi : null;
             if (piV == null && dK == null && !(dLo && dHi)) { out.reason = 'The DFIT result has no p_i or k.'; return out; }
             out.available = true;
-            var f = best.result.final, depth = bu.input && bu.input.depth ? bu.input.depth : null;
+            // 4.8.1 (audit dfit_buildup-11): a stored WTS_buildup.run analysis keeps the depth at analysis.depth (no input key); input.depth is the legacy test shape
+            var f = best.result.final, depth = bu.depth && typeof bu.depth === 'object' ? bu.depth : bu.input && bu.input.depth ? bu.input.depth : null;
             var shift = depth && fin(+depth.grad) && fin(+depth.gaugeTVD) && fin(+depth.datumTVD) ? +depth.grad * (+depth.datumTVD - +depth.gaugeTVD) : 0;
             out.test = { id: best.id || null, date: best.date || null, tc_ms: fin(best.tc_ms) ? best.tc_ms : null, chosen: best.result.chosen ? best.result.chosen.key || null : null };
             // pressure
