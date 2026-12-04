@@ -893,43 +893,76 @@ function fire(type, detail) {
     try { if (d && typeof d.dispatchEvent === 'function' && typeof CustomEvent === 'function') d.dispatchEvent(new CustomEvent(type, { detail: detail })); } catch (e) {}
 }
 function ls() { try { return G.localStorage || null; } catch (e) { return null; } }
+// lsWrite(key, text) — the one raw-storage write of this file (WTS_lsSet when the host has it)
+function lsWrite(key, txt) { var s = ls(); if (s) (typeof WTS_lsSet === 'function' ? WTS_lsSet(key, txt, { raw: true }) : s.setItem(key, txt)); }   /* ls-raw: fallback */
 
 // ─── unit conversion: tag engineering unit → app canonical (field) unit ──────
 // Factors: NIST SP 811 (2008) Appendix B — 1 psi = 6.894 757 kPa; 1 bar = 100 kPa;
 // 1 ft³ = 0.028 316 846 592 m³ (exact); 1 bbl = 42 US gal = 0.158 987 294 928 m³ (exact);
 // 1 kgf/cm² = 98.0665 kPa; standard atmosphere 101.325 kPa = 14.695 95 psi.
-// Gas volumes: only the volume factor is applied — the 60 °F / 14.696 psia vs
-// 15 °C / 101.325 kPa base-condition difference (≈ 0.1-0.2 %) is NOT applied.
+// Gas volumes (4.8): the volume factor always; the standard-condition (base) factor only when the tag names its
+// gas base (tag.gasBase, GAS_BASES below) — then the value is referred to the app's scf base (the "Std" setting,
+// WTS_baseConditions.resolve(60, 14.696); 60 °F / 14.696 psia without it) by the ideal-gas ratio
+// (Pb_tag / Pb_app) × (Tb_app / Tb_tag) [°R]. With no gas base the volume factor alone is applied (as before 4.8:
+// the 15 °C / 101.325 kPa vs 60 °F / 14.696 psia difference, ≈ 0.19 %, is then not applied).
+// 'atm' is the standard atmosphere as an ABSOLUTE pressure (1 atm = 101.325 kPa(a) = 0 psig).
 var KPA_PSI = 6.894757293168, ATM_PSI = 101.325 / KPA_PSI, FT3 = 0.028316846592, BBL = 0.158987294928, MMCF_M3 = 1e6 * FT3;
 var UNITS = {
     pressureG: { canon: 'psig', defs: [
-        [['psig', 'psi', 'lbf/in2', 'lb/in2'], 1, 0],
-        [['psia'], 1, -ATM_PSI],
+        [['psig', 'psi', 'lbf/in2', 'lb/in2', 'psi(g)'], 1, 0],
+        [['psia', 'psi(a)'], 1, -ATM_PSI],
         [['kpa', 'kpag', 'kpa(g)'], 1 / KPA_PSI, 0],
         [['kpaa', 'kpa(a)'], 1 / KPA_PSI, -ATM_PSI],
         [['mpa', 'mpag', 'mpa(g)'], 1000 / KPA_PSI, 0],
+        [['mpaa', 'mpa(a)'], 1000 / KPA_PSI, -ATM_PSI],
         [['bar', 'barg', 'bar(g)'], 100 / KPA_PSI, 0],
         [['bara', 'bar(a)'], 100 / KPA_PSI, -ATM_PSI],
-        [['kg/cm2', 'kgf/cm2', 'kg/cm²', 'kgf/cm²'], 98.0665 / KPA_PSI, 0]] },
+        [['mbar', 'mbarg', 'mbar(g)'], 0.1 / KPA_PSI, 0],
+        [['mbara', 'mbar(a)'], 0.1 / KPA_PSI, -ATM_PSI],
+        [['atm', 'atm(a)', 'atma'], ATM_PSI, -ATM_PSI],
+        [['kg/cm2', 'kgf/cm2', 'kg/cm²', 'kgf/cm²', 'kg/cm2g', 'kgf/cm2g', 'kg/cm2(g)', 'kgf/cm2(g)'], 98.0665 / KPA_PSI, 0],
+        [['kg/cm2a', 'kgf/cm2a', 'kg/cm2(a)', 'kgf/cm2(a)', 'ata'], 98.0665 / KPA_PSI, -ATM_PSI]] },
     temperature: { canon: '°F', defs: [
         [['°f', 'f', 'degf', 'deg f'], 1, 0],
         [['°c', 'c', 'degc', 'deg c'], 9 / 5, 32],
-        [['k', 'kelvin'], 9 / 5, 32 - 273.15 * 9 / 5]] },
+        [['k', 'kelvin'], 9 / 5, 32 - 273.15 * 9 / 5],
+        [['°r', 'r', 'degr', 'deg r', 'rankine'], 1, -459.67]] },
     gasRate: { canon: 'MMSCFD', defs: [
         [['mmscfd', 'mmscf/d', 'mmcfd'], 1, 0],
         [['mscfd', 'mscf/d', 'kscfd', 'mcfd'], 1e-3, 0],
         [['scfd', 'scf/d'], 1e-6, 0],
         [['scfh', 'scf/h'], 24e-6, 0],
-        [['e3m3/d', '10³ m³/d', '10^3 m3/d', 'km3/d', '1000 m3/d'], 1000 / MMCF_M3, 0],
+        [['mscfh', 'mscf/h'], 24e-3, 0],
+        [['mmscfh', 'mmscf/h'], 24, 0],
+        [['e3m3/d', '10³ m³/d', '10^3 m3/d', 'km3/d', '1000 m3/d', 'e3sm3/d', '10³ sm³/d', '10^3 sm3/d'], 1000 / MMCF_M3, 0],
+        [['e6m3/d', '10⁶ m³/d', '10^6 m3/d', 'e6sm3/d', '10⁶ sm³/d', '10^6 sm3/d', 'mmscmd', 'mmscm/d', 'mmsm3/d'], 1e6 / MMCF_M3, 0],
         [['m3/d', 'sm3/d', 'm³/d', 'sm³/d'], 1 / MMCF_M3, 0],
-        [['m3/h', 'sm3/h', 'm³/h', 'sm³/h'], 24 / MMCF_M3, 0]] },
+        [['m3/h', 'sm3/h', 'm³/h', 'sm³/h'], 24 / MMCF_M3, 0],
+        [['m3/min', 'sm3/min', 'm³/min', 'sm³/min'], 1440 / MMCF_M3, 0]] },
     liquidRate: { canon: 'bbl/d', defs: [
         [['bpd', 'bbl/d', 'stb/d', 'stbd', 'bopd', 'bwpd', 'blpd'], 1, 0],
         [['m3/d', 'm³/d', 'sm3/d'], 1 / BBL, 0],
         [['m3/h', 'm³/h'], 24 / BBL, 0],
+        [['m3/min', 'm³/min'], 1440 / BBL, 0],
         [['l/min', 'lpm'], 1440 / (1000 * BBL), 0],
+        [['l/s', 'lps'], 86400 / (1000 * BBL), 0],
+        [['l/h'], 24 / (1000 * BBL), 0],
         [['gpm', 'usgpm', 'gal/min'], 1440 / 42, 0],
-        [['bph', 'bbl/h'], 24, 0]] },
+        [['bph', 'bbl/h'], 24, 0],
+        [['bpm', 'bbl/min'], 1440, 0]] },
+    // 4.8: volumes (cumulative totals of the rate tags; also usable as tag units)
+    gasVolume: { canon: 'MMscf', defs: [
+        [['mmscf', 'mmcf'], 1, 0],
+        [['mscf', 'mcf', 'kscf'], 1e-3, 0],
+        [['scf'], 1e-6, 0],
+        [['e3m3', '10³ m³', '10^3 m3', 'e3sm3', '10³ sm³', '10^3 sm3'], 1000 / MMCF_M3, 0],
+        [['e6m3', '10⁶ m³', '10^6 m3', 'e6sm3', '10⁶ sm³', '10^6 sm3'], 1e6 / MMCF_M3, 0],
+        [['m3', 'sm3', 'm³', 'sm³'], 1 / MMCF_M3, 0]] },
+    liquidVolume: { canon: 'bbl', defs: [
+        [['bbl', 'stb', 'bbls'], 1, 0],
+        [['m3', 'm³', 'sm3'], 1 / BBL, 0],
+        [['l', 'litre', 'liter'], 1 / (1000 * BBL), 0],
+        [['gal', 'usgal'], 1 / 42, 0]] },
     percent: { canon: '%', defs: [[['%', 'pct', 'percent'], 1, 0], [['fraction', 'frac', '0-1'], 100, 0]] },
     choke: { canon: '1/64 in', defs: [[['1/64 in', '1/64in', '/64', '64ths', '64th'], 1, 0], [['in', 'inch'], 64, 0], [['mm'], 64 / 25.4, 0]] },
     bool: { canon: '', defs: [[[''], 1, 0]] }
@@ -943,19 +976,98 @@ function unitDef(unit, cat) {
     return null;
 }
 // toCanonical(value, unit, cat) → value in the app field unit, or NaN when the unit does not fit the category.
-function toCanonical(v, unit, cat) {
+// gasBase (optional, 4.8): the tag's standard conditions (GAS_BASES key) for gasRate / gasVolume.
+function toCanonical(v, unit, cat, gasBase) {
     if (v == null || !isNum(v)) return v == null ? null : NaN;
     if (!cat || cat === 'bool') return v;
     var d = unitDef(unit, cat);
-    return d ? v * d[1] + d[2] : NaN;
+    if (!d) return NaN;
+    var x = v * d[1] + d[2];
+    return gasBase && isGasCat(cat) ? x * gasBaseFactor(gasBase) : x;
 }
-function fromCanonical(v, unit, cat) {
+function fromCanonical(v, unit, cat, gasBase) {
     if (v == null || !isNum(v)) return v;
     if (!cat || cat === 'bool') return v;
     var d = unitDef(unit, cat);
-    return d ? (v - d[2]) / d[1] : NaN;
+    if (!d) return NaN;
+    if (gasBase && isGasCat(cat)) v = v / gasBaseFactor(gasBase);
+    return (v - d[2]) / d[1];
 }
 function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, cat); }
+// unitCategories(unit) → the Live Data categories whose unit list holds this spelling (m3/d is both gasRate and
+// liquidRate: the category then has to come from the linked variable).
+function unitCategories(unit) {
+    var u = normUnit(unit), out = [];
+    if (!u) return out;
+    Object.keys(UNITS).forEach(function (k) { if (k !== 'bool' && unitDef(unit, k)) out.push(k); });
+    return out;
+}
+// ─── gas base (standard conditions) of a gas-volume tag (4.8) ───────────────
+// Keys as the app "Std" selector (WTS_baseConditions OPTIONS); '' = none named (volume factor only).
+var GAS_BASES = {
+    '60F_14.696': { Tb_F: 60, Pb_psia: 14.696, label: '60 °F / 14.696 psia' },
+    '60F_14.65': { Tb_F: 60, Pb_psia: 14.65, label: '60 °F / 14.65 psia' },
+    '60F_14.73': { Tb_F: 60, Pb_psia: 14.73, label: '60 °F / 14.73 psia' },
+    '15C_101.325': { Tb_F: 59, Pb_psia: ATM_PSI, label: '15 °C / 101.325 kPa' },
+    '0C_101.325': { Tb_F: 32, Pb_psia: ATM_PSI, label: '0 °C / 101.325 kPa (normal)' },
+    '20C_101.325': { Tb_F: 68, Pb_psia: ATM_PSI, label: '20 °C / 101.325 kPa' }
+};
+function appGasBase() {
+    var B = G.WTS_baseConditions, r = null;
+    try { r = B && typeof B.resolve === 'function' ? B.resolve(60, 14.696) : null; } catch (e) { r = null; }
+    return r && isNum(+r.Tb_F) && isNum(+r.Pb_psia) && +r.Pb_psia > 0 ? { Tb_F: +r.Tb_F, Pb_psia: +r.Pb_psia } : { Tb_F: 60, Pb_psia: 14.696 };
+}
+// gasBaseFactor(key) → multiplier from a standard volume at the tag base to the same gas at the app scf base (1 for none).
+function gasBaseFactor(key) {
+    var b = GAS_BASES[key]; if (!b) return 1;
+    var a = appGasBase();
+    return (b.Pb_psia / a.Pb_psia) * ((a.Tb_F + 459.67) / (b.Tb_F + 459.67));
+}
+function isGasCat(cat) { return cat === 'gasRate' || cat === 'gasVolume'; }
+
+// ─── one display path for live values (4.8) ─────────────────────────────────
+// Historian and the Modbus page show tag values either as recorded ('tag', the default) or in the app's units
+// ('app': the Live Data category → the app field unit → WTS_units, Metric or Imperial — the same path Mini WellOS
+// uses for its linked variables). The category comes from the caller (a linked variable) or from a unit that names
+// exactly one category; otherwise (m3/d is gas or liquid) the value stays as recorded. Alarm limits, deadbands and
+// stored data stay in tag units. Device preference wtspref_live_units ('tag' | 'app'; never in project files).
+var DISP_KEY = 'wtspref_live_units';
+var DISP_CAT = { pressureG: 'pressureG', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume' };
+function displayMode() { var s = ls(), v = null; try { v = s ? s.getItem(DISP_KEY) : null; } catch (e) { v = null; } return v === 'app' ? 'app' : 'tag'; }
+function setDisplayMode(m) {
+    m = m === 'app' ? 'app' : 'tag';
+    try { lsWrite(DISP_KEY, m); } catch (e) {}
+    fire('wts:live-units-changed', { mode: m });
+    return m;
+}
+// displayValue(v, unit, {cat, gasBase, mode}) → {v (number|null), u (label), cat, converted}
+function displayValue(v, unit, o) {
+    o = o || {};
+    var u0 = unit == null ? '' : String(unit), val = isNum(v) ? v : null, mode = o.mode || displayMode();
+    var keep = { v: val, u: u0, cat: null, converted: false };
+    if (mode !== 'app') return keep;
+    var cat = o.cat;
+    // from the unit alone: one category only, never 'choke' (mm / in are lengths too — a choke size needs its linked variable)
+    if (!cat) { var cs = unitCategories(u0); cat = cs.length === 1 ? cs[0] : (o.gasBase && cs.indexOf('gasRate') >= 0 ? 'gasRate' : null); if (cat === 'choke') cat = null; }
+    if (!cat || cat === 'bool' || !UNITS[cat] || (u0 && !unitDef(u0, cat))) return keep;
+    var c = val == null ? null : toCanonical(val, u0, cat, o.gasBase);
+    if (val != null && !isNum(c)) return keep;
+    var U = G.WTS_units, uc = DISP_CAT[cat];
+    if (U && typeof U.format === 'function' && typeof U.getSystem === 'function' && U.CATEGORIES && U.CATEGORIES[uc]) {
+        var sys = U.getSystem() === 'metric' ? 'metric' : 'imperial', lab = U.CATEGORIES[uc][sys].label;
+        var x = null;
+        if (c != null) { try { x = +U.format(c, uc).value; } catch (e) { x = NaN; } if (!isNum(x)) return keep; }
+        return { v: x, u: lab, cat: cat, converted: true };
+    }
+    return { v: c, u: UNITS[cat].canon, cat: cat, converted: true };
+}
+// fmtLive(x) — live-value text: 1 dp at ≥ 100, 2 dp at ≥ 1, else 3 significant digits; decimal comma when the app option is on
+function decComma() { var NF = G.WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }
+function fmtLive(x) {
+    if (!isNum(x)) return '—';
+    var a = Math.abs(x), t = a >= 100 ? x.toFixed(1) : a >= 1 ? x.toFixed(2) : a === 0 ? '0' : String(+x.toPrecision(3));
+    return decComma() ? t.replace('.', ',') : t;
+}
 
 // ─── well-test variables (paths into the WTS_sim snapshot, 31-wts-sim.js) ────
 function g(o, path) { try { var x = o; for (var i = 0; i < path.length; i++) x = x[path[i]]; return x; } catch (e) { return undefined; } }
@@ -1060,6 +1172,17 @@ var VARS = [
 ];
 var VAR_BY_KEY = {};
 VARS.forEach(function (v) { VAR_BY_KEY[v.key] = v; v.unit = v.unitLabel || (UNITS[v.cat] ? UNITS[v.cat].canon : ''); });
+// tagCat(tag) → the Live Data category of a tag: the linked variable's, else the one category its unit names
+// (a gas base picks gasRate / gasVolume when the spelling is shared, e.g. Sm³/d), else null.
+function tagCat(tg) {
+    if (!tg) return null;
+    var V = VAR_BY_KEY[tg.link];
+    if (V) return V.kind === 'bool' ? 'bool' : V.cat;
+    var cs = unitCategories(tg.unit);
+    if (cs.length === 1) return cs[0];
+    if (tg.gasBase) { if (cs.indexOf('gasRate') >= 0) return 'gasRate'; if (cs.indexOf('gasVolume') >= 0) return 'gasVolume'; }
+    return null;
+}
 function varsFromState(st) {
     var out = {};
     VARS.forEach(function (v) { var x = null; try { x = st ? v.get(st) : null; } catch (e) { x = null; } out[v.key] = x == null ? null : x; });
@@ -1091,7 +1214,8 @@ function defaultTag(o) {
     o = o || {};
     return { id: o.id || uid('tag'), name: 'TAG_1', desc: '', device: '', table: 'holding', address: 0, type: 'float32', order: '',
         scale: { mode: 'none', rawMin: 0, rawMax: 65535, engMin: 0, engMax: 100, gain: 1, offset: 0 },
-        unit: '', alarm: { lolo: null, lo: null, hi: null, hihi: null }, deadband: 0, link: '', log: true, logDeadband: 0, logMinMs: 0 };
+        unit: '', alarm: { lolo: null, lo: null, hi: null, hihi: null }, deadband: 0, link: '', log: true, logDeadband: 0, logMinMs: 0,
+        gasBase: '', flatS: 0, flatBand: 0 };
 }
 function defaultConfig() {
     return { v: 1, base: 0, writesEnabled: false, paused: false, devices: [], tags: [],
@@ -1231,6 +1355,12 @@ function normalizeConfig(raw) {
         t.log = t0.log !== false;
         t.logDeadband = Math.max(0, num(t0.logDeadband, 0));
         t.logMinMs = clamp(Math.round(num(t0.logMinMs, 0)), 0, 3600000);
+        // 4.8: gas base of a gas-volume tag ('' = none named), flat-line (stuck value) alarm window [s] and band [eng units]
+        t.gasBase = GAS_BASES[t0.gasBase] ? t0.gasBase : '';
+        if (t.gasBase && !isGasCat(tagCat(t)) && unitCategories(t.unit).indexOf('gasRate') < 0 && unitCategories(t.unit).indexOf('gasVolume') < 0) errs.push('gas base applies to a gas rate or gas volume unit only');
+        t.flatS = clamp(Math.round(num(t0.flatS, 0)), 0, 86400);
+        t.flatBand = Math.max(0, num(t0.flatBand, 0));
+        if (t.flatS && t.type === 'bool') t.flatS = 0;
         if (names[t.name.toLowerCase()]) errs.push('duplicate tag name');
         names[t.name.toLowerCase()] = 1;
         if (errs.length) { tagErrors[t.id] = errs; errors.push(t.name + ': ' + errs.join('; ')); }
@@ -1251,7 +1381,7 @@ function getConfig() {
 // fires 'wts:modbus-config-changed'.
 function saveConfig(cfg, opts) {
     var n = normalizeConfig(cfg), s = ls(), txt = JSON.stringify(n.config);
-    try { if (s) (typeof WTS_lsSet === 'function' ? WTS_lsSet(STORE_KEY, txt, { raw: true }) : s.setItem(STORE_KEY, txt)); } catch (e) { return { ok: false, errors: ['Could not save: ' + (e && e.message)] }; }   /* ls-raw: fallback */
+    try { if (s) lsWrite(STORE_KEY, txt); } catch (e) { return { ok: false, errors: ['Could not save: ' + (e && e.message)] }; }
     _cache = { raw: txt, cfg: n.config };
     if (!(opts && opts.keepStation)) rebuildStation();
     fire('wts:modbus-config-changed', { config: clone(n.config) });
@@ -1277,15 +1407,24 @@ function toFromCanon(v, unit, cat) { var x = fromCanonical(v, unit, cat); return
 
 // ─── CSV (RFC 4180 quoting) ──────────────────────────────────────────────────
 var CSV_COLS = ['name', 'device', 'table', 'address', 'type', 'order', 'scale_mode', 'raw_min', 'raw_max', 'eng_min', 'eng_max', 'gain', 'offset',
-    'unit', 'lolo', 'lo', 'hi', 'hihi', 'deadband', 'link', 'log', 'log_deadband', 'log_min_ms', 'desc'];
+    'unit', 'lolo', 'lo', 'hi', 'hihi', 'deadband', 'link', 'log', 'log_deadband', 'log_min_ms', 'gas_base', 'flat_s', 'flat_band', 'desc'];
 function csvCell(v) { var s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
-function parseCsv(text) {
-    var rows = [], row = [], cell = '', q = false, s = String(text || '');
+// 4.8 (audit livedata-12): the delimiter is taken from the header line — ';' or a tab when that line has no ','
+// (the spreadsheet export of decimal-comma locales) — and a ';' file may write numbers with a decimal comma.
+function csvDelim(text) {
+    var h = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
+    if (h.indexOf(',') >= 0) return ',';
+    if (h.indexOf(';') >= 0) return ';';
+    if (h.indexOf('\t') >= 0) return '\t';
+    return ',';
+}
+function parseCsv(text, delim) {
+    var rows = [], row = [], cell = '', q = false, s = String(text || '').replace(/^\uFEFF/, ''), dl = delim || ',';
     for (var i = 0; i < s.length; i++) {
         var ch = s[i];
         if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
         if (ch === '"') q = true;
-        else if (ch === ',') { row.push(cell); cell = ''; }
+        else if (ch === dl) { row.push(cell); cell = ''; }
         else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
         else cell += ch;
     }
@@ -1298,25 +1437,31 @@ function tagsToCsv(cfg) {
     (cfg.tags || []).forEach(function (t) {
         var A = t.alarm || {}, S = t.scale || {};
         lines.push([t.name, dn[t.device] || '', t.table, t.address, t.type, t.order, S.mode, S.rawMin, S.rawMax, S.engMin, S.engMax, S.gain, S.offset,
-            t.unit, A.lolo, A.lo, A.hi, A.hihi, t.deadband, t.link, t.log !== false ? 1 : 0, t.logDeadband, t.logMinMs, t.desc].map(csvCell).join(','));
+            t.unit, A.lolo, A.lo, A.hi, A.hihi, t.deadband, t.link, t.log !== false ? 1 : 0, t.logDeadband, t.logMinMs, t.gasBase || '', t.flatS || 0, t.flatBand || 0, t.desc].map(csvCell).join(','));
     });
     return lines.join('\r\n') + '\r\n';
 }
 // tagsFromCsv(text, cfg) → { tags, errors } (devices matched by name, else the first device)
 function tagsFromCsv(text, cfg) {
-    var rows = parseCsv(text), errors = [], tags = [];
+    var dl = csvDelim(text), rows = parseCsv(text, dl), errors = [], tags = [];
     if (!rows.length) return { tags: tags, errors: ['CSV is empty'] };
+    var NUMC = /^(address|raw_min|raw_max|eng_min|eng_max|gain|offset|lolo|lo|hi|hihi|deadband|log_deadband|log_min_ms|flat_s|flat_band)$/;
     var hdr = rows[0].map(function (h) { return String(h).trim().toLowerCase(); });
     if (hdr.indexOf('name') < 0 || hdr.indexOf('address') < 0) return { tags: tags, errors: ['CSV header must include at least "name" and "address"'] };
     var byName = {}; (cfg.devices || []).forEach(function (d) { byName[d.name.toLowerCase()] = d.id; });
     for (var r = 1; r < rows.length; r++) {
-        var o = {}; hdr.forEach(function (h, i) { o[h] = rows[r][i] == null ? '' : rows[r][i]; });
+        var o = {}; hdr.forEach(function (h, i) {
+            var c = rows[r][i] == null ? '' : rows[r][i];
+            if (dl === ';' && NUMC.test(h) && /^\s*[-+]?\d*,\d+(e[-+]?\d+)?\s*$/i.test(c)) c = c.replace(',', '.');
+            o[h] = c;
+        });
         var dev = byName[String(o.device || '').toLowerCase()] || (cfg.devices[0] ? cfg.devices[0].id : '');
         if (o.device && !byName[String(o.device).toLowerCase()]) errors.push('Row ' + r + ': device "' + o.device + '" not found — using ' + (cfg.devices[0] ? cfg.devices[0].name : 'none'));
         tags.push({ name: o.name, device: dev, table: o.table || 'holding', address: o.address, type: o.type || 'float32', order: o.order || '',
             scale: { mode: o.scale_mode || 'none', rawMin: o.raw_min, rawMax: o.raw_max, engMin: o.eng_min, engMax: o.eng_max, gain: o.gain, offset: o.offset },
             unit: o.unit, alarm: { lolo: o.lolo, lo: o.lo, hi: o.hi, hihi: o.hihi }, deadband: o.deadband, link: o.link,
-            log: !(o.log === '0' || /^false$/i.test(o.log)), logDeadband: o.log_deadband, logMinMs: o.log_min_ms, desc: o.desc });
+            log: !(o.log === '0' || /^false$/i.test(o.log)), logDeadband: o.log_deadband, logMinMs: o.log_min_ms,
+            gasBase: String(o.gas_base || '').trim(), flatS: o.flat_s, flatBand: o.flat_band, desc: o.desc });
     }
     return { tags: tags, errors: errors };
 }
@@ -1369,8 +1514,9 @@ function alarmLevel(v, a, db, prev) {
     return null;
 }
 // ALARM / WARN / INFO: generic levels (Form-data mode maps the simulator's own alarms onto them).
-var LEVEL_SEV = { HIHI: 'alarm', LOLO: 'alarm', HI: 'warn', LO: 'warn', COMMS: 'alarm', BAD: 'warn', ALARM: 'alarm', WARN: 'warn', INFO: 'info' };
-var LEVEL_RANK = { INFO: 0, HI: 1, LO: 1, BAD: 1, WARN: 1, HIHI: 2, LOLO: 2, COMMS: 2, ALARM: 2 };
+// FLAT (4.8): flat-line / stuck value — the tag's value stayed within its band for the whole flat-line window.
+var LEVEL_SEV = { HIHI: 'alarm', LOLO: 'alarm', HI: 'warn', LO: 'warn', COMMS: 'alarm', BAD: 'warn', FLAT: 'warn', ALARM: 'alarm', WARN: 'warn', INFO: 'info' };
+var LEVEL_RANK = { INFO: 0, HI: 1, LO: 1, BAD: 1, FLAT: 1, WARN: 1, HIHI: 2, LOLO: 2, COMMS: 2, ALARM: 2 };
 function createAlarmManager(o) {
     o = o || {};
     var A = makeEmitterLocal(), map = {}, events = [], maxEvents = o.maxEvents || 500;
@@ -1409,6 +1555,17 @@ function createAlarmManager(o) {
     A.get = function (id) { return map[id] || null; };
     A.events = function () { return events.slice(); };
     A.log = log;
+    // toCsv() (4.8) → text: the alarm list (active / unacknowledged, as shown) then the event log (newest
+    // maxEvents only; the log lives as long as the station / page that owns it). Times in UTC (ISO 8601).
+    A.toCsv = function () {
+        function iso(t) { return isNum(t) ? new Date(t).toISOString() : ''; }
+        var L = [['section', 'time_utc', 'tag', 'device', 'level', 'severity', 'state', 'active', 'value', 'limit', 'cleared_utc', 'message'].join(',')];
+        A.list().forEach(function (a) {
+            L.push(['alarm', iso(a.tOn), a.tag, a.device, a.level, a.sev, a.state, a.active ? 1 : 0, isNum(a.value) ? a.value : '', isNum(a.limit) ? a.limit : '', iso(a.tOff), a.msg].map(csvCell).join(','));
+        });
+        events.forEach(function (e) { L.push(['event', iso(e.t), '', '', '', e.kind, '', '', '', '', '', e.msg].map(csvCell).join(',')); });
+        return L.join('\r\n') + '\r\n';
+    };
     A.counts = function () { var c = { unack: 0, active: 0, total: 0 }; Object.keys(map).forEach(function (k) { c.total++; if (map[k].active) c.active++; if (map[k].state !== 'ACK') c.unack++; }); return c; };
     return A;
 }
@@ -1443,6 +1600,73 @@ function makeHistory(o) {
         }
     };
 }
+
+// ─── cumulative volumes (4.8): rate integration per tag, with reset ──────────
+// One totalizer per key (Modbus: the tag name; Mini WellOS form data: 'form:<var>'), kept OUTSIDE the station
+// (pages release / rebuild the station) and saved to the device key wtspref_live_totals (not in project files) at
+// most every 10 s, on reset and when the station stops. A good reading after a good one adds the earlier rate held
+// over the interval (step-hold, as the historian's time-weighted mean): MMSCFD × d = MMscf, bbl/d × d = bbl.
+// An interval longer than the hold limit (the device's stale limit; form data 60 s of simulated time), or one that
+// starts / ends with a bad or stale reading, is NOT integrated: it is counted as a gap (gaps, gapMs).
+var TOT_KEY = 'wtspref_live_totals', TOT_SAVE_MS = 10000, DAY_MS = 86400000;
+var TOT_CAT = { gasRate: 'gasVolume', liquidRate: 'liquidVolume' };
+var _tot = null, _totSaved = 0;
+function totLoad() {
+    if (_tot) return _tot;
+    _tot = {};
+    var s = ls(), o = null;
+    try { o = s ? JSON.parse(s.getItem(TOT_KEY) || 'null') : null; } catch (e) { o = null; }
+    if (o && typeof o === 'object') Object.keys(o).forEach(function (k) {
+        var x = o[k];
+        if (x && isNum(x.vol) && TOT_CAT[x.cat]) _tot[k] = { key: k, name: str(x.name || k, 60), cat: x.cat, vol: x.vol, since: isNum(x.since) ? x.since : null,
+            lastT: isNum(x.lastT) ? x.lastT : null, lastV: null, gaps: isNum(x.gaps) ? x.gaps : 0, gapMs: isNum(x.gapMs) ? x.gapMs : 0, n: isNum(x.n) ? x.n : 0 };
+    });
+    return _tot;
+}
+function totSave(force) {
+    var T = totLoad(), tn = now();                  // throttled on the wall clock (form totals run on a simulated one)
+    if (!force && tn - _totSaved < TOT_SAVE_MS) return false;
+    _totSaved = tn;
+    var o = {};
+    Object.keys(T).forEach(function (k) { var x = T[k]; o[k] = { name: x.name, cat: x.cat, vol: x.vol, since: x.since, lastT: x.lastT, gaps: x.gaps, gapMs: x.gapMs, n: x.n }; });
+    try { lsWrite(TOT_KEY, JSON.stringify(o)); } catch (e) { return false; }
+    return true;
+}
+// totAdd(key, name, rateCat, t, rateCanon|null (bad / stale), holdMs) → the totalizer
+function totAdd(key, name, cat, t, v, holdMs) {
+    if (!TOT_CAT[cat] || !isNum(t)) return null;
+    var T = totLoad(), x = T[key];
+    if (!x || x.cat !== cat) x = T[key] = { key: key, name: name, cat: cat, vol: 0, since: t, lastT: null, lastV: null, gaps: 0, gapMs: 0, n: 0 };
+    x.name = name;
+    if (x.lastT != null && t > x.lastT) {
+        var dt = t - x.lastT;
+        if (x.lastV != null && isNum(v) && dt <= holdMs) { x.vol += x.lastV * dt / DAY_MS; x.n++; }
+        else { x.gaps++; x.gapMs += dt; }
+    }
+    if (t >= (x.lastT == null ? -Infinity : x.lastT)) { x.lastT = t; x.lastV = isNum(v) ? Math.max(0, v) : null; }
+    totSave(false);
+    return x;
+}
+var totals = {
+    // list() → [{key, name, cat (gasRate | liquidRate), vol (MMscf | bbl), unit, volCat, since, gaps, gapMs}]
+    list: function () { var T = totLoad(); return Object.keys(T).sort().map(function (k) { return totals.get(k); }); },
+    get: function (key) {
+        var x = totLoad()[key]; if (!x) return null;
+        return { key: x.key, name: x.name, cat: x.cat, vol: x.vol, unit: UNITS[TOT_CAT[x.cat]].canon, volCat: TOT_CAT[x.cat], since: x.since, lastT: x.lastT, gaps: x.gaps, gapMs: x.gapMs, intervals: x.n };
+    },
+    // reset(key) — one totalizer (undefined: every one; a prefix 'form:' resets that group) back to 0 from now
+    reset: function (key, t) {
+        var T = totLoad(), tn = isNum(t) ? t : now(), n = 0;
+        Object.keys(T).forEach(function (k) {
+            if (key == null || k === key || (/:$/.test(key) && k.indexOf(key) === 0)) { var x = T[k]; x.vol = 0; x.since = tn; x.gaps = 0; x.gapMs = 0; x.n = 0; x.lastT = x.lastV == null ? null : tn; n++; }
+        });
+        totSave(true);
+        fire('wts:live-totals-reset', { key: key == null ? null : key, n: n });
+        return n;
+    },
+    add: totAdd, save: function () { return totSave(true); },
+    KEY: TOT_KEY, CAT: TOT_CAT
+};
 
 // ─── historian bridge ────────────────────────────────────────────────────────
 // publishSamples([{tag, device, t, v, q, raw, unit}]) → WTS_historian.record(batch) if present,
@@ -1482,7 +1706,7 @@ function createStation(cfgIn, env) {
     var clrT = env.clearTimeout || function (id) { G.clearTimeout(id); };
     var running = false, paused = !!cfg.paused, gen = 0;
     var alarms = createAlarmManager();
-    var devs = {}, vals = {}, hist = {}, tagsById = {}, lastLog = {};
+    var devs = {}, vals = {}, hist = {}, tagsById = {}, lastLog = {}, flat = {};
     cfg.devices.forEach(function (d) {
         devs[d.id] = { dev: d, status: 'idle', client: null, transport: null, timer: null, busy: false, fails: 0, lastOk: null, lastErr: null, lastPollMs: null, blocks: [], tags: [], solo: {}, splits: 0 };
     });
@@ -1495,6 +1719,8 @@ function createStation(cfgIn, env) {
         t._addr = addr; t._count = M.TABLES[t.table].bits ? 1 : M.regCount(t.type);
         vals[t.id] = { value: null, raw: null, q: 'init', ts: null, err: null, canon: null, unitErr: false, level: null };
         hist[t.id] = makeHistory();
+        t._cat = tagCat(t);
+        if (t.flatS > 0 && t.type !== 'bool' && t._cat !== 'bool') flat[t.id] = { t0: null, min: null, max: null, lastT: null, on: false };
     });
     function replan(D) {
         D.blocks = planBlocks(D.tags.map(function (t) { return { table: t.table, addr: t._addr, count: t._count, ref: t, solo: !!D.solo[t.id] }; }), { maxGap: D.dev.maxGap });
@@ -1554,7 +1780,7 @@ function createStation(cfgIn, env) {
     }
     function markAll(D, q, err) {
         var t = tnow();
-        D.tags.forEach(function (tg) { var r = vals[tg.id]; if (!r) return; r.q = q; r.err = err || null; r.tsBad = t; });
+        D.tags.forEach(function (tg) { var r = vals[tg.id]; if (!r) return; r.q = q; r.err = err || null; r.tsBad = t; noReading(tg, t); });
     }
     function setValue(tg, raw, eng, t) {
         var r = vals[tg.id]; if (!r) return;
@@ -1565,7 +1791,7 @@ function createStation(cfgIn, env) {
         if (!wasGood || r.value == null || !isNum(r.value) || !(tg.deadband > 0) || Math.abs(eng - r.value) >= tg.deadband || !isNum(eng)) r.value = eng;
         var V = VAR_BY_KEY[tg.link];
         if (V) {
-            var c = V.kind === 'bool' ? (r.value ? 1 : 0) : toCanonical(r.value, tg.unit, V.cat);
+            var c = V.kind === 'bool' ? (r.value ? 1 : 0) : toCanonical(r.value, tg.unit, V.cat, tg.gasBase);
             r.unitErr = !(c == null || isNum(c)); r.canon = r.unitErr ? null : c;
         }
         var lvl = alarmLevel(r.value, tg.alarm, tg.deadband, r.level);
@@ -1576,6 +1802,32 @@ function createStation(cfgIn, env) {
                 msg: lvl ? (fmtNum(r.value) + ' ' + (tg.unit || '') + (lvl === 'HI' || lvl === 'HIHI' ? ' ≥ ' : ' ≤ ') + fmtNum(lim)) : '' });
         }
         hist[tg.id].push(t, r.value);
+        var D0 = devs[tg.device];
+        // 4.8 cumulative volume of a rate tag (the reading itself, not the deadbanded display value)
+        if (TOT_CAT[tg._cat]) totAdd(tg.name, tg.name, tg._cat, t, toCanonical(eng, tg.unit, tg._cat, tg.gasBase), D0 ? staleMs(D0) : 3000);
+        if (flat[tg.id]) flatCheck(tg, eng, t, D0 ? staleMs(D0) : 3000);
+    }
+    // 4.8 flat-line alarm: the readings (not the deadbanded value) stayed within flatBand for flatS seconds. The window
+    // restarts on a bad / stale reading and when two readings are further apart than the stale limit (pause / reconnect).
+    function flatCheck(tg, eng, t, lim) {
+        var F = flat[tg.id]; if (!F) return;
+        if (eng == null || !isNum(eng)) { F.t0 = null; F.lastT = null; return; }
+        if (F.t0 == null || F.lastT == null || t - F.lastT > lim) { F.t0 = t; F.min = F.max = eng; }
+        else {
+            var mn = Math.min(F.min, eng), mx = Math.max(F.max, eng);
+            if (mx - mn > tg.flatBand) { F.t0 = t; F.min = F.max = eng; } else { F.min = mn; F.max = mx; }
+        }
+        F.lastT = t;
+        var on = t - F.t0 >= tg.flatS * 1000;
+        if (on !== F.on) {
+            F.on = on;
+            alarms.update(tg.id + ':flat', on ? 'FLAT' : null, { t: t, tag: tg.name, device: devs[tg.device] ? devs[tg.device].dev.name : '', value: eng, limit: null,
+                msg: on ? 'flat-line: within ' + fmtNum(tg.flatBand) + ' ' + (tg.unit || '') + ' for ' + Math.round((t - F.t0) / 1000) + ' s (window ' + tg.flatS + ' s)' : '' });
+        }
+    }
+    function noReading(tg, t) {
+        var F = flat[tg.id]; if (F) { F.t0 = null; F.lastT = null; }
+        if (TOT_CAT[tg._cat]) totAdd(tg.name, tg.name, tg._cat, t, null, 0);
     }
     // A register that decodes to NaN / ±Infinity (IEEE-754 sensor-fault patterns, or a scaling that cannot be
     // applied) is bad quality with a BAD alarm — never a "good" non-number. The next valid value clears it.
@@ -1588,6 +1840,7 @@ function createStation(cfgIn, env) {
             alarms.update(tg.id, 'BAD', { t: t, tag: tg.name, device: (devs[tg.device] || {}).dev ? devs[tg.device].dev.name : '', value: null, limit: null, msg: r.err });
         }
         hist[tg.id].push(t, null);
+        noReading(tg, t);
     }
     function decodeBlock(D, blk, data, t) {
         blk.items.forEach(function (it) {
@@ -1632,7 +1885,7 @@ function createStation(cfgIn, env) {
         function markBad(blk, e) {
             var t = tnow();
             blk.items.forEach(function (it) {
-                var r = vals[it.ref.id]; if (r) { r.q = 'bad'; r.err = e.message; r.tsBad = t; }
+                var r = vals[it.ref.id]; if (r) { r.q = 'bad'; r.err = e.message; r.tsBad = t; noReading(it.ref, t); }
                 if (e.kind === 'exception') refused.push({ tg: it.ref, e: e });
             });
         }
@@ -1723,6 +1976,7 @@ function createStation(cfgIn, env) {
         if (!running) return S;
         running = false; gen++;
         Object.keys(devs).forEach(function (id) { closeDev(devs[id]); devs[id].status = 'idle'; });
+        totSave(true);
         alarms.log(tnow(), 'Modbus polling stopped', 'evt');
         S.emit('stop');
         return S;
@@ -1780,7 +2034,7 @@ function createStation(cfgIn, env) {
         return withClient(D, function (c) { return c.read(D.dev.unit, tg.table, addr, cnt); }).then(function (data) {
             var raw = (M.TABLES[tg.table].bits || tg.type === 'bool') ? (data[0] ? 1 : 0) : M.decodeValue(data, tg.type, tg.order || D.dev.order);
             var eng = tg.type === 'bool' ? raw : M.scaleToEng(raw, tg.scale), V = VAR_BY_KEY[tg.link];
-            return { raw: raw, value: eng, canon: V ? (V.kind === 'bool' ? (eng ? 1 : 0) : toCanonical(eng, tg.unit, V.cat)) : null,
+            return { raw: raw, value: eng, canon: V ? (V.kind === 'bool' ? (eng ? 1 : 0) : toCanonical(eng, tg.unit, V.cat, tg.gasBase)) : null,
                 data: data.slice(0, cnt), unit: tg.unit, address: addr, table: tg.table };
         });
     };
@@ -1830,6 +2084,8 @@ function createStation(cfgIn, env) {
                 pollMs: D.dev.pollMs, blocks: D.blocks.length, tags: D.tags.length, splits: D.splits, solo: Object.keys(D.solo).length, stats: D.client ? D.client.stats() : null };
         });
     };
+    // totals() → the cumulative volumes of this station's rate tags (WTS_modbus.totals entries, keyed by tag name)
+    S.totals = function () { return cfg.tags.filter(function (tg) { return TOT_CAT[tg._cat]; }).map(function (tg) { return Object.assign({ tagId: tg.id }, totals.get(tg.name) || { key: tg.name, name: tg.name, cat: tg._cat, vol: 0, unit: UNITS[TOT_CAT[tg._cat]].canon, volCat: TOT_CAT[tg._cat], since: null, gaps: 0, gapMs: 0, intervals: 0 }); }); };
     S.history = function (tagId, t0) { return hist[tagId] ? hist[tagId].range(t0 == null ? -Infinity : t0) : { t: [], v: [] }; };
     S.alarms = alarms;
     S.config = function () { return clone(cfg); };
@@ -1895,6 +2151,7 @@ function makeFormModel(o) {
     }
     return {
         step: function (dtSec) { var s = ensure(); if (s && dtSec > 0) { try { s.advance(Math.min(dtSec, 600)); } catch (e) {} } t += dtSec || 0; },
+        simTime: function () { return t; },        // simulated seconds stepped so far (4.8: Mini WellOS form-data totals)
         state: function () { var s = ensure(); return s ? s.getState() : null; },
         values: function () { return varsFromState(this.state()); },
         sim: function () { return ensure(); },
@@ -1980,17 +2237,19 @@ function virtualSlave() { if (!_vs) _vs = createVirtualSlave(); return _vs; }
 // ─── public ──────────────────────────────────────────────────────────────────
 M.STORE_KEY = STORE_KEY; M.TRANSPORT_LABELS = TRANSPORTS; M.POLL_MIN = POLL_MIN; M.POLL_MAX = POLL_MAX;
 M.UNITS = UNITS; M.toCanonical = toCanonical; M.fromCanonical = fromCanonical; M.unitFits = unitFits;
+M.unitCategories = unitCategories; M.tagCat = tagCat; M.GAS_BASES = GAS_BASES; M.gasBaseFactor = gasBaseFactor; M.appGasBase = appGasBase;
+M.displayValue = displayValue; M.displayMode = displayMode; M.setDisplayMode = setDisplayMode; M.fmtLive = fmtLive; M.DISP_KEY = DISP_KEY;
 M.VARS = VARS; M.VAR_BY_KEY = VAR_BY_KEY; M.varsFromState = varsFromState; M.applyVarsToState = applyVarsToState;
 M.defaultConfig = defaultConfig; M.defaultDevice = defaultDevice; M.defaultTag = defaultTag; M.demoConfig = demoConfig; M.DEMO_MAP = DEMO_MAP;
 M.normalizeConfig = normalizeConfig; M.getConfig = getConfig; M.saveConfig = saveConfig; M.setPaused = setPaused; M.getTags = getTags;
-M.tagsToCsv = tagsToCsv; M.tagsFromCsv = tagsFromCsv; M.parseCsv = parseCsv; M.CSV_COLS = CSV_COLS;
+M.tagsToCsv = tagsToCsv; M.tagsFromCsv = tagsFromCsv; M.parseCsv = parseCsv; M.csvDelim = csvDelim; M.CSV_COLS = CSV_COLS;
 M.planBlocks = planBlocks; M.alarmLevel = alarmLevel; M.createAlarmManager = createAlarmManager; M.makeHistory = makeHistory;
 M.publishSamples = publishSamples; M.makeTransport = makeTransport; M.createStation = createStation;
 M.acquire = acquire; M.release = release; M.syncStation = syncStation; M.station = function () { return _station; }; M.owners = function () { return Object.keys(_owners); };
 M.makeFormModel = makeFormModel; M.createVirtualSlave = createVirtualSlave; M.virtualSlave = virtualSlave; M.nominalValues = nominalValues;
 M.DEMO_BHP_COLUMN_PSI = DEMO_BHP_COLUMN_PSI; M.DEMO_BHT_F = DEMO_BHT_F;
-M.fmtNum = fmtNum;
-M._reset = function () { if (_station) _station.dispose(); _station = null; _owners = {}; if (_vs && _vs.driver) _vs.driver.reset(); _vs = null; _cache = { raw: null, cfg: null }; };
+M.fmtNum = fmtNum; M.totals = totals;
+M._reset = function () { if (_station) _station.dispose(); _station = null; _owners = {}; if (_vs && _vs.driver) _vs.driver.reset(); _vs = null; _cache = { raw: null, cfg: null }; _tot = null; _totSaved = 0; };
 })();
 
 // ─── END 61-modbus-station ─────────────────────────────────────────────
@@ -2175,16 +2434,19 @@ function tagsHtml(c, tagErrors) {
             '<td style="text-align:center">' + chk('tag', t.id, 'log', t.log !== false, ' title="Log this tag to the historian"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logDeadband', t.logDeadband, 'number', 'mb-w-s', ' min="0" step="any" title="Historian log deadband (engineering units)"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logMinMs', t.logMinMs, 'number', 'mb-w-s', ' min="0" step="100" title="Minimum historian log interval (ms)"') + '</td>' +
+            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the app scf base (Std)"') + '</td>' +
+            '<td>' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : inp('tag', t.id, 'flatS', t.flatS || 0, 'number', 'mb-w-s', ' min="0" max="86400" step="1" title="Flat-line alarm window (s); 0 = off"') +
+                inp('tag', t.id, 'flatBand', t.flatBand || 0, 'number', 'mb-w-s', ' min="0" step="any" title="Flat-line band (engineering units): the alarm is raised when the readings stay within it for the whole window"')) + '</td>' +
             '<td>' + inp('tag', t.id, 'desc', t.desc, 'text', 'mb-w-l') + '</td>' +
             '<td class="mb-live" data-live="' + esc(t.id) + '">—</td>' +
             '<td style="white-space:nowrap"><button class="btn btn-secondary mb-btn-s" data-act="tag-read" data-id="' + esc(t.id) + '">Test read</button> ' +
             '<button class="btn btn-secondary mb-btn-s" data-act="tag-del" data-id="' + esc(t.id) + '" title="Delete tag">✕</button></td></tr>';
     }).join('');
     var units = []; Object.keys(M.UNITS).forEach(function (k) { M.UNITS[k].defs.forEach(function (d) { if (d[0][0]) units.push(d[0][0]); }); });
-    units = ['psig', 'psia', 'kPa', 'bar', 'barg', 'MPa', '°F', '°C', 'MMSCFD', 'MSCFD', '10³ m³/d', 'm3/d', 'm3/h', 'BPD', 'STB/d', 'bbl/d', 'gpm', 'L/min', '%', '1/64 in', 'in', 'mm'];
+    units = ['psig', 'psia', 'kPa', 'kPa(a)', 'bar', 'barg', 'bara', 'mbar', 'MPa', 'MPa(a)', 'kg/cm2', 'atm', '°F', '°C', 'K', '°R', 'MMSCFD', 'MSCFD', '10³ m³/d', '10⁶ m³/d', 'm3/d', 'm3/h', 'm3/min', 'BPD', 'STB/d', 'bbl/d', 'gpm', 'L/min', 'L/s', '%', '1/64 in', 'in', 'mm'];
     return '<datalist id="mbc_units">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist>' +
-        '<div class="mb-scroll"><table class="dtable mb-table" id="mbc_tagtable" style="min-width:2300px"><thead><tr><th>Tag</th><th>Device</th><th>Register table</th><th>Address</th><th>Data type</th><th>Word order</th><th>Scaling</th><th>Raw min / max · gain</th><th>Eng min / max · offset</th><th>Units</th><th>LOLO</th><th>LO</th><th>HI</th><th>HIHI</th><th>Deadband</th><th>Link to app variable</th><th>Log</th><th>Log deadband</th><th>Log min (ms)</th><th>Description</th><th>Live value</th><th></th></tr></thead><tbody>' +
-        (rows || '<tr><td colspan="22" class="mb-q-init">No tags yet.</td></tr>') + '</tbody></table></div>';
+        '<div class="mb-scroll"><table class="dtable mb-table" id="mbc_tagtable" style="min-width:2560px"><thead><tr><th>Tag</th><th>Device</th><th>Register table</th><th>Address</th><th>Data type</th><th>Word order</th><th>Scaling</th><th>Raw min / max · gain</th><th>Eng min / max · offset</th><th>Units</th><th>LOLO</th><th>LO</th><th>HI</th><th>HIHI</th><th>Deadband</th><th>Link to app variable</th><th>Log</th><th>Log deadband</th><th>Log min (ms)</th><th>Gas base</th><th>Flat-line (s) · band</th><th>Description</th><th>Live value</th><th></th></tr></thead><tbody>' +
+        (rows || '<tr><td colspan="24" class="mb-q-init">No tags yet.</td></tr>') + '</tbody></table></div>';
 }
 function slaveHtml(c) {
     var s = c.sim || {}, man = s.manual || {}, nom = M.nominalValues ? M.nominalValues() : {};
@@ -2387,7 +2649,7 @@ function summaryHtml(c, errors) {
         (errors.length ? '<ul class="mb-msgs" style="color:var(--text2)">' + errors.slice(0, 20).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
         (c.tags.length ? '<table class="dtable" style="margin-top:12px"><thead><tr><th>Tag</th><th>Device</th><th>Table</th><th>Address</th><th>Type</th><th>Units</th><th>Linked variable</th></tr></thead><tbody>' +
             c.tags.slice(0, 200).map(function (t) { var V = M.VAR_BY_KEY[t.link]; return '<tr><td>' + esc(t.name) + '</td><td>' + esc(dn[t.device] || '') + '</td><td>' + esc(t.table) + '</td><td>' + esc(t.address) + '</td><td>' + esc(t.type) + '</td><td>' + esc(t.unit || '—') + '</td><td>' + esc(V ? V.label : '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
-        '<div style="margin-top:12px;font-size:12px;color:var(--text2)"><b>Notes</b> Values are read-only unless "Enable writes" is ticked; every write asks for confirmation. A tag linked to an app variable is converted from its units to the app field unit (psig, °F, MMSCFD, bbl/d, %). Gas volumes convert by volume only — the difference between 60 °F / 14.696 psia and 15 °C / 101.325 kPa base conditions (about 0.1-0.2 %) is not applied. Quality: good = fresh reply, stale = no reply for 3 poll intervals, bad = timeout, exception or unit mismatch.</div>';
+        '<div style="margin-top:12px;font-size:12px;color:var(--text2)"><b>Notes</b> Values are read-only unless "Enable writes" is ticked; every write asks for confirmation. A tag linked to an app variable is converted from its units to the app field unit (psig, °F, MMSCFD, bbl/d, %). Gas volumes convert by volume only unless the tag&rsquo;s Gas base names its standard conditions; the value is then referred to the app&rsquo;s Std base (15 °C → 60 °F is about 0.2 %). Quality: good = fresh reply, stale = no reply for 3 poll intervals, bad = timeout, exception or unit mismatch.</div>';
 }
 
 function render(body) {
@@ -2479,7 +2741,7 @@ function createController(root, n0) {
     C.save = save;
     function find(kind, id) { return (kind === 'dev' ? cfg.devices : cfg.tags).filter(function (x) { return x.id === id; })[0]; }
     function setPath(o, path, v) { var p = path.split('.'); for (var i = 0; i < p.length - 1; i++) { o[p[i]] = o[p[i]] || {}; o = o[p[i]]; } o[p[p.length - 1]] = v; }
-    var NUMF = /^(port|unit|pollMs|timeoutMs|retries|maxGap|baud|stopBits|address|deadband|logDeadband|logMinMs|scale\.\w+|alarm\.\w+)$/;
+    var NUMF = /^(port|unit|pollMs|timeoutMs|retries|maxGap|baud|stopBits|address|deadband|logDeadband|logMinMs|flatS|flatBand|scale\.\w+|alarm\.\w+)$/;
     function onChange(ev) {
         var el = ev.target; if (!el || !el.getAttribute) return;
         var k = el.getAttribute('data-k'), f = el.getAttribute('data-f');
@@ -2572,6 +2834,12 @@ function createController(root, n0) {
                 cfg.tags.push(t); save({ dev: 1, tag: 1 }); break;
             }
             case 'tag-del': cfg.tags = cfg.tags.filter(function (x) { return x.id !== id; }); save({ tag: 1 }); break;
+            case 'liveunits': if (M.setDisplayMode) M.setDisplayMode(M.displayMode() === 'app' ? 'tag' : 'app'); bar(); live(); break;
+            case 'totreset': {
+                var st0 = M.station(), list = st0 && st0.totals ? st0.totals() : [];
+                if (!list.length || (typeof G.confirm === 'function' && !G.confirm('Reset the cumulative volumes of ' + list.length + ' rate tag(s) to zero?'))) break;
+                list.forEach(function (x) { M.totals.reset(x.key); }); live(); break;
+            }
             case 'tag-read': {
                 var cell = q('[data-live="' + id + '"]'); if (cell) cell.innerHTML = '<span class="mb-q-init">reading…</span>';
                 station().testRead(id).then(function (r) {
@@ -2648,7 +2916,12 @@ function createController(root, n0) {
         var dn = (find('dev', t.device) || {}).name || '';
         if (typeof G.confirm === 'function' && !G.confirm('Write ' + val + (t.unit ? ' ' + t.unit : '') + ' to ' + t.name + '?\n\nDevice: ' + dn + ', ' + M.TABLES[t.table].label + ' ' + t.address + '.')) { msg('mbc_wmsg', 'Write cancelled.', 'init'); return Promise.resolve(false); }
         return station().write(tid, val, { confirmed: true }).then(function () { msg('mbc_wmsg', '✓ Wrote ' + esc(val) + ' to ' + esc(t.name) + '.'); return true; },
-            function (e) { msg('mbc_wmsg', '✗ ' + esc(e.message), 'bad'); return false; });
+            function (e) {
+                // 4.8 (audit livedata-08): exception 1 on a write through the bridge = the bridge refuses writes
+                var dv = cfg.devices.filter(function (d) { return d.id === t.device; })[0];
+                var hint = e && e.kind === 'exception' && e.exception === 1 && dv && dv.transport === 'ws' ? ' The bridge is read-only unless it was started with --allow-writes (installer: tick Allow writes).' : '';
+                msg('mbc_wmsg', '✗ ' + esc(e.message + hint), 'bad'); return false;
+            });
     }
     C.doWrite = doWrite;
     // ── bridge setup guide actions ──
@@ -2693,16 +2966,23 @@ function createController(root, n0) {
         b.innerHTML = '<button class="btn ' + (monitor ? 'btn-secondary' : 'btn-primary') + ' mb-btn-s" data-act="monitor">' + (monitor ? '■ Stop live monitor' : '▶ Start live monitor') + '</button>' +
             '<button class="btn btn-secondary mb-btn-s" data-act="pause">' + (paused ? '▶ Resume polling' : '❚❚ Pause polling') + '</button>' +
             (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="pollnow">Poll now</button>' : '') +
+            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Imperial / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
+                (s && s.totals && s.totals().length ? '<button class="btn btn-secondary mb-btn-s" data-act="totreset" title="Cumulative volumes of the rate tags back to zero">Reset totals</button>' : '') : '') +
             devs.map(function (d) { return '<span class="mb-pill"><span class="mb-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + (d.lastOk ? ' · ' + fmtTime(d.lastOk) : '') + '</span>'; }).join('') +
             (paused ? '<span class="mb-pill"><span class="mb-dot paused"></span>Polling paused</span>' : '');
     }
     function live() {
         var s = M.station(); if (!s) return;
-        var v = s.values();
+        var v = s.values(), tots = {};
+        (s.totals ? s.totals() : []).forEach(function (x) { tots[x.name] = x; });
         Object.keys(v).forEach(function (id) {
             var cell = q('[data-live="' + id + '"]'), r = v[id]; if (!cell) return;
             var t = s.tag(id), V = t && M.VAR_BY_KEY[t.link];
-            var txt = r.q === 'init' ? '—' : (isNum(r.value) ? fmtVal(r.value) : '—') + (t && t.unit ? ' ' + t.unit : '') + (r.q !== 'good' ? ' · ' + r.q : '') + (r.unitErr ? ' · unit?' : '');
+            // 4.8: one display path (WTS_modbus.displayValue): as recorded, or in the app units; the cumulative volume of a rate tag after Σ
+            var dv = M.displayValue ? M.displayValue(r.value, t ? t.unit : '', { cat: t && M.tagCat ? M.tagCat(t) : null, gasBase: t && t.gasBase }) : { v: r.value, u: t ? t.unit : '' };
+            var tot = t && tots[t.name], td = tot && M.displayValue ? M.displayValue(tot.vol, tot.unit, { cat: tot.volCat }) : null;
+            var txt = r.q === 'init' ? '—' : (isNum(dv.v) ? fmtVal(dv.v) : '—') + (dv.u ? ' ' + dv.u : '') + (r.q !== 'good' ? ' · ' + r.q : '') + (r.unitErr ? ' · unit?' : '') +
+                (td && isNum(td.v) ? ' · Σ ' + fmtVal(td.v) + ' ' + td.u : '');
             if (V && V.kind === 'bool' && r.q !== 'init') txt = (r.value ? 'ON' : 'OFF') + (r.q !== 'good' ? ' · ' + r.q : '');
             cell.innerHTML = '<span class="mb-q-' + esc(r.q) + '" title="' + esc(r.err || '') + '">' + esc(txt) + '</span>';
         });
@@ -2804,6 +3084,12 @@ var ctl = null;
 // change). Rows are taken only while the page is open; the gap is noted on return. A reload still loses the rows,
 // so the browser asks before leaving the app while rows wait to be downloaded.
 var LOG = { on: false, rows: [], cols: null, max: 200000, note: '', src: null, sig: null, left: null, saved: 0 };
+// Cumulative volumes (4.8): the oil / gas / water rates integrated over time (WTS_modbus.totals). Modbus data: the
+// totalizer of the tag linked to the rate (kept by the station on every poll, also while this page is closed);
+// form data: 'form:<var>' on a monotonic simulated clock (FC: anchored at the wall clock, or after the last total,
+// so a new page / model never runs it backwards; 10× / 60× integrate simulated time).
+var TOT_VARS = ['oil_rate', 'gas_rate', 'water_rate'];
+var FC = { clock: null, sim: null };
 function colsSig(cols) { return (cols || []).map(function (c) { return c.id + '|' + (c.unit || ''); }).join(','); }
 if (typeof G.addEventListener === 'function') G.addEventListener('beforeunload', function (e) {
     if (LOG.rows.length > LOG.saved) { try { e.preventDefault(); e.returnValue = ''; } catch (x) {} return ''; }
@@ -2915,6 +3201,8 @@ function injectCss() {
         '.wos-3d{width:100%;height:420px;position:relative}',
         '@media (max-width:700px){.wos-3d{height:300px}}',
         '.wos-stage canvas.wos-cv{width:100%;display:block}',
+        // 2D schematic on a phone (4.8): drawn 900 px wide in its own horizontal scroller, as on the simulator page
+        '@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;-webkit-overflow-scrolling:touch}#wos_stage canvas#wts_cv{width:900px;max-width:none}}',
         '.wos-note{position:absolute;left:10px;top:8px;font-size:11px;color:var(--text2);background:rgba(11,17,26,.8);padding:3px 8px;border-radius:6px;z-index:2}',
         '.wos-src{position:absolute;right:10px;top:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;z-index:2;background:rgba(11,17,26,.85)}',
         '.wos-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}',
@@ -2939,6 +3227,13 @@ function injectCss() {
 }
 
 // ─── markup ─────────────────────────────────────────────────────────────────
+// Levels panel layout for a canvas CSS width (drawLevels). g[i] = translation of group i (0 separator + oil bucket,
+// 1 surge tanks + LCV-201, 2 gauge tanks + P-201, 3 status column), drawn at their wide-panel coordinates.
+function levelsLayout(cssW) {
+    if (cssW > 0 && cssW < 440) return { mode: 'rows4', W: 340, H: 4 * 210, RH: 210, g: [[-20, 0], [-310, 210], [-680, 420], [-985, 630]] };
+    if (cssW > 0 && cssW < 600) return { mode: 'rows2', W: 640, H: 2 * 220, RH: 220, g: [[-20, 0], [0, 0], [-680, 220], [-655, 220]] };
+    return { mode: 'wide', W: 1200, H: 230, RH: 230, g: [[0, 0], [0, 0], [0, 0], [0, 0]] };
+}
 function pageHtml(u) {
     var trendSel = M.VARS.filter(function (V) { return V.kind !== 'bool'; }).map(function (V) {
         return '<label><input type="checkbox" data-trend="' + V.key + '"' + (u.trend.indexOf(V.key) >= 0 ? ' checked' : '') + '>' + esc(V.label.replace(/ \(.*\)$/, '')) + '</label>';
@@ -2958,13 +3253,14 @@ function pageHtml(u) {
         '<div class="chart-wrap"><canvas id="wos_trend" width="1100" height="300"></canvas></div></div>' +
         '</div><div>' +
         '<div class="card" id="wos_alcard"><div class="card-title">Alarms <span id="wos_alcount" style="float:right;font-weight:600"></span></div>' +
-        '<div class="btn-row" style="margin-top:0;margin-bottom:8px"><button class="btn btn-secondary wos-btn" data-act="ackall">Acknowledge all</button></div>' +
+        '<div class="btn-row" style="margin-top:0;margin-bottom:8px"><button class="btn btn-secondary wos-btn" data-act="ackall">Acknowledge all</button><span data-role="alcsv"></span></div>' +
         '<div class="wos-alarms" id="wos_alarms"></div><div class="wos-grp">Events</div><div class="wos-ev" id="wos_events"></div></div>' +
         '<div class="card"><div class="card-title">CSV logging</div><div id="wos_log"></div></div>' +
         '<div class="card"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select data-role="prism-var">' +
         PRESSURE_KEYS.map(function (k) { return '<option value="' + k + '"' + (u.prism === k ? ' selected' : '') + '>' + esc(M.VAR_BY_KEY[k].label) + '</option>'; }).join('') + '</select></div></div>' +
         '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="prism">Send trend window to PRiSM</button></div><div class="wos-msg" id="wos_prism_msg"></div></div>' +
         '<div class="card" id="wos_hist"><div class="card-title">Historian</div><div id="wos_hist_body"></div></div>' +
+        '<div class="card"><div class="card-title">Cumulative volumes</div><div id="wos_tot"></div></div>' +
         '</div></div>' +
         '<div class="card" style="margin-top:12px"><div class="card-title">Live variables</div><div id="wos_chips"></div></div>' +
         '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Form data runs the Well Test Simulator model from the simulator page inputs (or the sample well). Modbus data shows the tags linked on the Modbus page, converted to field units; quality: good = fresh, stale = no update for 3 poll intervals, bad = comms error / exception / unit mismatch, — = not linked. In Modbus mode the 3D and 2D views keep the last form snapshot for anything not linked. GOR (sep) = gas rate ÷ oil rate; tank gas = the surge-tank gas on the LP flare line (FT-201) from the simulator page (form data only: Modbus has no FT-201 app variable yet, so in Modbus mode tank gas and the total GOR stay blank); total GOR = (gas + tank gas) ÷ oil rate; water cut = water ÷ (water + oil) rate, both from the rates shown. Representative equipment; not a safety system.</div></div>' +
@@ -3072,8 +3368,54 @@ function createController(root) {
         M.VARS.forEach(function (V) { var x = fv[V.key]; if (x == null) return; batch.push({ tag: V.key, device: 'form', t: t, v: x, q: 'good', raw: null, unit: unitLabel(V), desc: V.label + ' — Mini WellOS form data' }); });
         M.publishSamples(batch);
         if (logger.on) logRow();
+        formTotals(fv);
     }
     C.formSample = formSample;
+    function formTotals(fv) {
+        var T = M.totals; if (!T) return;
+        var sMs = (model.simTime ? model.simTime() : 0) * 1000;
+        if (FC.sim == null || sMs < FC.sim) {
+            var last = 0; T.list().forEach(function (x) { if (/^form:/.test(x.key) && isNum(x.lastT) && x.lastT > last) last = x.lastT; });
+            FC.clock = Math.max(Date.now(), last + 1); FC.sim = sMs;
+        }
+        var t = FC.clock + (sMs - FC.sim), hold = 3000 * (u.speed || 1) + 2000;
+        TOT_VARS.forEach(function (k) { var V = M.VAR_BY_KEY[k], x = fv[k]; T.add('form:' + k, V.label, V.cat, t, isNum(x) ? x : null, hold); });
+    }
+    // totalsNow() → [{key, label, total|null (WTS_modbus.totals entry), src}] for the three rates in the current source
+    function totalsNow() {
+        var T = M.totals;
+        return TOT_VARS.map(function (k) {
+            var V = M.VAR_BY_KEY[k], key = null, src = '';
+            if (u.source === 'form') { key = 'form:' + k; src = 'form data'; }
+            else { var x = station && station.getVar(k); if (x && x.tag) { key = x.tag; src = 'tag ' + x.tag; } else src = 'not linked'; }
+            return { key: key, label: V.label.replace(/ rate$/, ''), cat: V.cat, total: key && T ? T.get(key) : null, src: src };
+        });
+    }
+    C.totalsNow = totalsNow;
+    function durTxt(ms) { var m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; }
+    // updated in place every second (the Reset button keeps its focus); rebuilt only when the row set changes
+    function renderTotals() {
+        var el = q('#wos_tot'); if (!el) return;
+        var list = totalsNow(), rows = list.map(function (r) {
+            var x = r.total, d = x ? M.displayValue(x.vol, x.unit, { cat: x.volCat, mode: 'app' }) : null;
+            var v = d ? fmtNumber(d.v, Math.abs(d.v) >= 100 ? 1 : Math.abs(d.v) >= 1 ? 2 : 3) + ' ' + d.u : '—';
+            // form data runs on a simulated clock: its span, not a wall-clock time
+            var since = x ? (u.source === 'form' ? 'simulated ' + durTxt((x.lastT || x.since) - x.since) : 'since ' + hms(x.since)) : '';
+            var note = x ? since + (x.gaps ? ' · ' + x.gaps + ' gap(s), ' + Math.round(x.gapMs / 1000) + ' s not counted' : '') : '';
+            return { label: r.label, v: v, note: r.src + (note ? ' · ' + note : '') };
+        });
+        var vs = el.querySelectorAll ? el.querySelectorAll('.rv') : [];
+        if (vs.length !== rows.length || el.getAttribute('data-src') !== u.source) {
+            el.setAttribute('data-src', u.source);
+            el.innerHTML = rows.map(function (r) {
+                return '<div class="rrow"><span class="rl">' + esc(r.label) + '</span><span class="rv">' + esc(r.v) + '</span></div><div class="wos-totn" style="font-size:10px;color:var(--text3);margin:-2px 0 4px">' + esc(r.note) + '</div>';
+            }).join('') + '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="totreset">Reset totals</button></div>';
+            return;
+        }
+        var ns = el.querySelectorAll('.wos-totn');
+        rows.forEach(function (r, i) { if (vs[i].textContent !== r.v) vs[i].textContent = r.v; if (ns[i] && ns[i].textContent !== r.note) ns[i].textContent = r.note; });
+    }
+    C.renderTotals = renderTotals;
 
     // ── header / banner ──
     function renderHead() {
@@ -3140,6 +3482,9 @@ function createController(root) {
             }).join('') : '<div style="font-size:12px;color:var(--text3);padding:6px">No active or unacknowledged alarms.</div>';
         }
         var ev = A ? A.events() : [], es = ev.length + ':' + (ev.length ? ev[ev.length - 1].t : 0);
+        // 4.8: the alarm list + event log as CSV, offered once there is something to export
+        var xb = q('[data-role="alcsv"]'), want = !!(list.length || ev.length);
+        if (xb && (xb.childNodes.length > 0) !== want) xb.innerHTML = want ? '<button class="btn btn-secondary wos-btn" data-act="alcsv">Alarms CSV</button>' : '';
         if (es !== evSig || force) {
             evSig = es;
             var e = q('#wos_events');
@@ -3198,32 +3543,48 @@ function createController(root) {
         var x = station && station.getVar(key);
         if (!x || !x.tagId) return { t: [], v: [] };
         var h = station.history(x.tagId, t0), tg = station.tag(x.tagId);
-        if (V && V.kind !== 'bool' && tg) h = { t: h.t, v: h.v.map(function (y) { return M.toCanonical(y, tg.unit, V.cat); }) };
+        if (V && V.kind !== 'bool' && tg) h = { t: h.t, v: h.v.map(function (y) { return M.toCanonical(y, tg.unit, V.cat, tg.gasBase); }) };
         return h;
     }
     C.series = series;
     var TCOL = ['#58a6ff', '#f0883e', '#3fb950', '#d2a8ff', '#e3b341', '#ff7b72'];
     function drawTrends() {
         var cv = q('#wos_trend'); if (!cv || !cv.getContext) return;
+        // Layout by the canvas's CSS width (4.8): the 1100 × 300 chart was drawn at about 0.28 × on a phone (3 px text).
+        // Below 480 CSS px (a phone; the desktop chart is 588–692 CSS px wide, unchanged) the canvas is drawn at its CSS
+        // width (min 300) with 72 px per trended variable: name and value on a line above each lane, the lane across the
+        // whole width, its high / low inside the lane.
+        var cssW = 0; try { cssW = cv.clientWidth || 0; } catch (e) { cssW = 0; }
+        var keys = u.trend.slice(0, 6), phone = cssW > 0 && cssW < 480;
+        var TW = phone ? Math.max(300, Math.round(cssW)) : 1100, TH = phone ? Math.max(1, keys.length) * 72 + 24 : 300;
+        if (cv.width !== TW || cv.height !== TH) { cv.width = TW; cv.height = TH; }
         var ctx = cv.getContext('2d'); if (!ctx) return;
-        var W = cv.width, H = cv.height, keys = u.trend.slice(0, 6), t1 = Date.now(), t0 = t1 - u.win * 1000;
+        var W = cv.width, H = cv.height, t1 = Date.now(), t0 = t1 - u.win * 1000;
         ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = '#0b111a'; ctx.fillRect(0, 0, W, H);
-        if (!keys.length) { ctx.fillStyle = '#8b949e'; ctx.font = '13px sans-serif'; ctx.fillText('Tick variables above to trend them.', 20, 30); return; }
-        var n = keys.length, lane = (H - 24) / n, L = 150, R = W - 10;
+        if (!keys.length) { ctx.fillStyle = '#8b949e'; ctx.font = '13px sans-serif'; ctx.fillText('Tick variables above to trend them.', phone ? 8 : 20, 30); return; }
+        var n = keys.length, lane = (H - 24) / n, L = phone ? 6 : 150, R = W - (phone ? 6 : 10);
         keys.forEach(function (k, i) {
             var V = M.VAR_BY_KEY[k], s = series(k, t0), y0 = 4 + i * lane, h = lane - 8, col = TCOL[i % TCOL.length];
             var lo = Infinity, hi = -Infinity;
             s.v.forEach(function (v) { if (isNum(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } });
-            ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 1; ctx.strokeRect(L, y0, R - L, h);
-            ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), 6, y0 + 13);
             var last = s.v.length ? s.v[s.v.length - 1] : null, dl = disp(last, V);
-            ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.fillText(dl.v + ' ' + dl.u, 6, y0 + 29);
+            if (phone) {
+                ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), L, y0 + 11);
+                ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.textAlign = 'right'; ctx.fillText(dl.v + ' ' + dl.u, R, y0 + 11); ctx.textAlign = 'left';
+                y0 += 16; h -= 16;
+            }
+            ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 1; ctx.strokeRect(L, y0, R - L, h);
+            if (!phone) {
+                ctx.fillStyle = col; ctx.font = 'bold 11px sans-serif'; ctx.fillText(V.label.replace(/ \(.*\)$/, '').slice(0, 24), 6, y0 + 13);
+                ctx.fillStyle = '#e6edf3'; ctx.font = '12px "Courier New",monospace'; ctx.fillText(dl.v + ' ' + dl.u, 6, y0 + 29);
+            }
             if (!isFinite(lo)) { ctx.fillStyle = '#6e7681'; ctx.font = '11px sans-serif'; ctx.fillText('no data in window', L + 8, y0 + h / 2 + 4); return; }
             if (hi - lo < 1e-9) { hi += 0.5 * Math.max(1e-3, Math.abs(hi) * 0.01); lo -= 0.5 * Math.max(1e-3, Math.abs(lo) * 0.01); }
             var pd = (hi - lo) * 0.08; lo -= pd; hi += pd;
             ctx.fillStyle = '#6e7681'; ctx.font = '10px sans-serif';
-            ctx.fillText(disp(hi, V).v, 6, y0 + 44); ctx.fillText(disp(lo, V).v, 6, y0 + h - 2);
+            if (phone) { ctx.fillText(disp(hi, V).v, L + 3, y0 + 11); ctx.fillText(disp(lo, V).v, L + 3, y0 + h - 3); }
+            else { ctx.fillText(disp(hi, V).v, 6, y0 + 44); ctx.fillText(disp(lo, V).v, 6, y0 + h - 2); }
             ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
             var started = false;
             for (var j = 0; j < s.t.length; j++) {
@@ -3247,11 +3608,19 @@ function createController(root) {
     }
     function drawLevels(cur) {
         var cv = q('#wos_lv'); if (!cv || !cv.getContext) return;
+        // Layout by the canvas's CSS width (4.8, livedata-13): the wide panel (1200 × 230, four groups in one row)
+        // is drawn at about 0.3 × on a phone (3–4 px text). Below 600 CSS px the four groups — separator, surge
+        // tanks + LCV-201, gauge tanks + P-201, status — are stacked in 2 rows (640 px wide) or, below 440 CSS px,
+        // in 4 rows (340 px wide), so the text is drawn at about 0.7–1.1 ×. 0 (no layout yet) keeps the wide panel.
+        var cssW = 0; try { cssW = cv.clientWidth || 0; } catch (e) { cssW = 0; }
+        var LAY = levelsLayout(cssW);
+        if (cv.width !== LAY.W || cv.height !== LAY.H) { cv.width = LAY.W; cv.height = LAY.H; }
         var ctx = cv.getContext('2d'); if (!ctx) return;
-        var W = cv.width, H = cv.height, v = cur.vals, Q = cur.q;
+        var W = cv.width, H = cv.height, RH = LAY.RH, v = cur.vals, Q = cur.q;
         ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#0b111a'; ctx.fillRect(0, 0, W, H);
+        function group(i, fn) { var g = LAY.g[i]; ctx.save(); ctx.translate(g[0], g[1]); try { fn(); } finally { ctx.restore(); } }
         function tank(x, w, title, total, water, qk, valveKey, valveLbl) {
-            var y = 36, h = H - 92;
+            var y = 36, h = RH - 92;
             ctx.strokeStyle = Q[qk] === 'bad' ? '#f85149' : Q[qk] === 'stale' ? '#d29922' : '#3a4a5e'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
             if (isNum(total)) { var ht = Math.max(0, Math.min(1.05, total / 100)) * h; ctx.fillStyle = '#c98a2b'; ctx.fillRect(x + 2, y + h - ht, w - 4, ht); }
             if (isNum(water)) { var hw = Math.max(0, Math.min(1, water / 100)) * h; ctx.fillStyle = '#1f7fe0'; ctx.fillRect(x + 2, y + h - hw, w - 4, hw); }
@@ -3265,12 +3634,19 @@ function createController(root) {
             ctx.fillStyle = '#c9d1d9'; ctx.font = '10px sans-serif'; ctx.fillText(lbl + ' ' + (open == null ? '—' : open ? 'OPEN' : 'SHUT') + (qq === 'stale' ? ' (stale)' : qq === 'bad' ? ' (bad)' : ''), cx - 34, cy + 22);
         }
         // separator: inlet-compartment liquid + interface, oil bucket
+        group(0, function () {
         tank(40, 150, 'V-101 Separator', v.sep_liq_lvl, v.sep_int_lvl, 'sep_liq_lvl', 'esd_open', 'SDV-101');
         tank(210, 60, 'Oil bucket', v.sep_oil_lvl, null, 'sep_oil_lvl', null);
+        });
+        group(1, function () {
         tank(330, 90, 'T-201A Surge', v.surge_lvl_a, null, 'surge_lvl_a', 'xv201a', 'XV-201A');
         tank(440, 90, 'T-201B Surge', v.surge_lvl_b, null, 'surge_lvl_b', 'xv201b', 'XV-201B');
+        });
+        group(2, function () {   // drawn in the original order (the Help fingerprint reads the canvas text order)
         tank(700, 90, 'T-301A Gauge', v.gauge_lvl_a, null, 'gauge_lvl_a', 'xv301a', 'XV-301A');
         tank(810, 90, 'T-301B Gauge', v.gauge_lvl_b, null, 'gauge_lvl_b', 'xv301b', 'XV-301B');
+        });
+        group(1, function () {
         // surge → gauge transfer: LCV-201, driven by the surge tank pressure (no pump; the pump_running variable is
         // the transfer state, snapshot surge.pump.on). P-201 sits downstream of the gauge tank.
         var pr = v.pump_running, px = 610, py = 120, pc = pr == null ? '#6e7681' : pr ? '#3fb950' : '#8b949e';
@@ -3280,6 +3656,8 @@ function createController(root) {
         ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - 20); ctx.stroke(); ctx.beginPath(); ctx.arc(px, py - 24, 7, Math.PI, 0); ctx.closePath(); ctx.stroke();
         ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('LCV-201', px - 24, py + 30);
         ctx.font = '10px sans-serif'; ctx.fillText(pr == null ? '—' : pr ? 'OPEN' : 'SHUT', px - 12, py + 44);
+        });
+        group(2, function () {
         // P-201 gauge tank pump (T-301 → export / burner): circle + discharge triangle, green when running
         var gr = v.p201_running, gx = 945, gy = 110, gc = gr == null ? '#6e7681' : gr ? '#3fb950' : '#8b949e';
         ctx.fillStyle = gc; ctx.strokeStyle = '#e6edf3'; ctx.lineWidth = 1.5;
@@ -3287,6 +3665,7 @@ function createController(root) {
         ctx.beginPath(); ctx.moveTo(gx - 5, gy - 6); ctx.lineTo(gx + 7, gy); ctx.lineTo(gx - 5, gy + 6); ctx.closePath(); ctx.fillStyle = '#0b111a'; ctx.fill();
         ctx.fillStyle = '#e6edf3'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('P-201', gx - 16, gy + 26);
         ctx.font = '10px sans-serif'; ctx.fillText(gr == null ? (Q.p201_running === 'unmapped' ? 'not linked' : '—') : gr ? 'RUNNING' : 'STOPPED', gx - 20, gy + 38);
+        });
         // status column
         var sx = 1000, lines = [
             ['ESD', v.esd_tripped ? 'TRIPPED' : v.esd_tripped === 0 ? 'NORMAL' : '—', v.esd_tripped ? '#f85149' : '#3fb950'],
@@ -3296,7 +3675,9 @@ function createController(root) {
             ['LCV-102', disp(v.lcv_oil, M.VAR_BY_KEY.lcv_oil).v + ' %', '#e6edf3'],
             ['LCV-101', disp(v.lcv_water, M.VAR_BY_KEY.lcv_water).v + ' %', '#e6edf3'],
             ['Source', u.source === 'form' ? 'Form data' : 'Modbus data', u.source === 'form' ? '#58a6ff' : '#f0883e']];
+        group(3, function () {
         lines.forEach(function (l, i) { ctx.fillStyle = '#8b949e'; ctx.font = '11px sans-serif'; ctx.fillText(l[0], sx, 40 + i * 24); ctx.fillStyle = l[2]; ctx.font = 'bold 12px "Courier New",monospace'; ctx.fillText(l[1], sx + 70, 40 + i * 24); });
+        });
         if (v.esd_tripped) { ctx.fillStyle = 'rgba(248,81,73,.9)'; ctx.fillRect(0, H - 22, W, 22); ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('ESD TRIPPED — SDV-101 closed', 12, H - 7); }
     }
 
@@ -3359,7 +3740,7 @@ function createController(root) {
         var wall = Date.now();
         if (u.source === 'form' && wall - tSample >= 1000) { tSample = wall; formSample(wall); }
         if (ts - tUi >= 250 && dirty) { tUi = ts; dirty = u.source === 'form'; updateUi(false); if (u.view === '2d' || h3failed) draw2d(st); }
-        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); if (logger.on) renderLog(); }
+        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); }
     }
     function reqFrame(fn) { return typeof G.requestAnimationFrame === 'function' ? G.requestAnimationFrame(fn) : G.setTimeout(function () { fn(nowMs()); }, 50); }
     function cancelFrame() { if (!raf) return; if (typeof G.cancelAnimationFrame === 'function') G.cancelAnimationFrame(raf); else G.clearTimeout(raf); raf = 0; }
@@ -3410,6 +3791,12 @@ function createController(root) {
             }
             case 'ack': { var A = alarmsMgr(); if (A) A.ack(b.getAttribute('data-id')); renderAlarms(true); break; }
             case 'ackall': { var A2 = alarmsMgr(); if (A2) A2.ackAll(); renderAlarms(true); break; }
+            case 'alcsv': { var A3 = alarmsMgr(); if (A3 && M.download) M.download('wellos-alarms-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', A3.toCsv(), 'text/csv'); break; }
+            case 'totreset': {
+                if (typeof G.confirm === 'function' && !G.confirm('Reset the cumulative oil, gas and water volumes of ' + (u.source === 'form' ? 'the form data' : 'the linked Modbus tags') + ' to zero?')) break;
+                var tr = u.source === 'form' && FC.clock != null ? FC.clock + ((model.simTime ? model.simTime() : 0) * 1000 - FC.sim) : undefined;   // form totals: the simulated clock
+                totalsNow().forEach(function (r) { if (r.key && M.totals) M.totals.reset(r.key, tr); }); renderTotals(); break;
+            }
             case 'toalarms': { var c = q('#wos_alcard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
             case 'win': u.win = +b.getAttribute('data-win') || 1800; writeUi(u); root.querySelectorAll('[data-act="win"]').forEach(function (x) { var on = +x.getAttribute('data-win') === u.win; x.style.borderColor = on ? 'var(--accent)' : ''; x.style.color = on ? 'var(--accent)' : ''; }); drawTrends(); break;
             case 'logstart': logger.on = true; logger.cols = logCols(); logger.rows = []; logger.note = ''; logger.src = u.source; logger.sig = colsSig(logger.cols); logger.left = null; logger.saved = 0; logRow(); renderLog(); break;
@@ -3436,7 +3823,7 @@ function createController(root) {
     }
     function onPage(e) { if (!root.isConnected || (e && e.detail && e.detail.page && e.detail.page !== 'wellos')) C.dispose(); }
     function onVis() { if (typeof document !== 'undefined' && !document.hidden) start(); }
-    function onUnits() { if (h3) { try { h3.refreshUnits(); } catch (e) {} } dirty = true; updateUi(true); drawTrends(); }
+    function onUnits() { if (h3) { try { h3.refreshUnits(); } catch (e) {} } dirty = true; updateUi(true); drawTrends(); renderTotals(); }
     function onCfg() { if (!disposed) { bindStation(); renderBanner(); renderHead(); dirty = true; } }
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
@@ -3467,6 +3854,7 @@ function createController(root) {
 
     // init
     renderHead(); renderBanner(); renderLog(); renderHist();
+    FC.sim = null;                       // a new model: re-anchor the form-data clock
     if (u.source === 'modbus') { u.source = 'form'; setSource('modbus'); }
     initing = false;
     // back on the page with a log running: resume (gap noted) when the source and the columns are unchanged
@@ -3479,7 +3867,7 @@ function createController(root) {
     }
     applyView();
     updateUi(true); draw2d(displayState()); drawTrends();
-    formSample(Date.now()); tSample = Date.now();
+    formSample(Date.now()); tSample = Date.now(); renderTotals();
     start();
     return C;
 }

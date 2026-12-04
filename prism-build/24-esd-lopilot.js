@@ -19,8 +19,15 @@
 //   basis of Q_leak. WHSIP is shown for reference only (v1.0-v1.8 failed the
 //   case when P_after < WHSIP — true for every flowing well).
 //
+//   4.8: gasModel 'real' (the page) balances P/Z instead of P, Z from the
+//   shared DAK engine (WTS_gaspvt_z) at the section T and gas SG:
+//     M(p) = (p + 14.7)/Z − 14.7/Z_atm,  dM/dt = the ideal dP/dt above,
+//     t_trip = (M(P_flow) − M(PSL))/(dM/dt),  P_after = M⁻¹(M(P_flow) − dM).
+//   With Z < 1 the pressure falls more slowly, so the ideal model (still
+//   the engine default without the key, reported alongside) trips early.
+//
 //   APPROXIMATIONS:
-//     • Ideal gas (no Z): the leak's moles are a fixed standard volume.
+//     • Ideal gas (no Z) unless gasModel 'real': the leak's moles are a fixed standard volume.
 //     • Constant leak rate; well inflow and downstream outflow held at their
 //       pre-leak rates (both change to slow a real drawdown).
 //     • Isothermal — small ΔP over a short window.
@@ -139,6 +146,34 @@
     // ───────────────────────────────────────────────────────────────
     // PURE COMPUTE — independent of DOM, used by self-test.
     // ───────────────────────────────────────────────────────────────
+    // Inventory measured as a gauge-equivalent pressure M(p) (psig in, psi out): ideal gas M = p;
+    // real gas M(p) = 14.7·(m(p + 14.7) − m(14.7))/14.7 with m = P/Z, so a leak removes M at the
+    // ideal-gas rate. Minv inverts M (bisection; M rises monotonically with p); dMdP = dM/dp.
+    var P_ATM = 14.7;
+    function _zModel(model, sg, tF) {
+        var id = function (p) { return p; };
+        var ideal = { model: 'ideal', note: null, M: id, Minv: id, dMdP: function () { return 1; }, z: function () { return 1; } };
+        if (model !== 'real') return ideal;
+        var f = G.WTS_gaspvt_z, g = (_isNum(+sg) && +sg > 0) ? +sg : 0.65;
+        var zf = function (pa) { var r = (typeof f === 'function') ? f({ sg: g, p: Math.max(pa, 0.5), t: tF }) : null; return (r && r.ok && r.z > 0) ? r.z : NaN; };
+        if (!_isNum(zf(1000)) || !_isNum(zf(P_ATM))) {
+            ideal.note = 'Real-gas Z could not be evaluated here (Gas PVT engine missing or the temperature below its range): ideal gas (Z = 1) used.';
+            return ideal;
+        }
+        var z0 = zf(P_ATM);
+        var Mf = function (pg) { var pa = Math.max(pg, -P_ATM + 0.5) + P_ATM; return pa / zf(pa) - P_ATM / z0; };
+        return {
+            model: 'real', note: null, M: Mf, z: function (pg) { return zf(pg + P_ATM); },
+            Minv: function (target) {
+                if (!(target > 0)) return 0;
+                var lo = 0, hi = 30000;
+                if (Mf(hi) < target) return hi;
+                for (var k = 0; k < 100; k++) { var mid = 0.5 * (lo + hi); if (Mf(mid) < target) lo = mid; else hi = mid; }
+                return 0.5 * (lo + hi);
+            },
+            dMdP: function (pg) { var h = Math.max(0.5, 1e-3 * (pg + P_ATM)); return (Mf(pg + h) - Mf(pg - h)) / (2 * h); }
+        };
+    }
     G.WTS_esdLoPilot_compute = function (inputs) {
         inputs = inputs || {};
         var V          = +inputs.sectionVolume_ft3;
@@ -183,14 +218,22 @@
         var bc = _basis();
         var T_R = T_F + 459.67;
         var rate_psi_s = (Qleak_mmscfd * 1e6 / 86400) * bc.Pb_psia / V * (T_R / bc.Tb_R);
+        // 4.8 (audit safety-improve-esd-real-gas-and-blowdown): inputs.gasModel 'real' holds the section
+        // inventory as P/Z (Z from the shared DAK engine WTS_gaspvt_z at the section temperature and
+        // inputs.gasSG). The leak removes P/Z at the constant rate above, so with Z < 1 the pressure falls
+        // more slowly than the ideal-gas line (by ≈ Z·(1 − (P/Z)·dZ/dP) near P_flow): the ideal model trips
+        // early, which is optimistic. Absent or 'ideal' = Z = 1 (as before).
+        var zm = _zModel(inputs.gasModel, inputs.gasSG, T_F);
+        var M = zm.M, Minv = zm.Minv, MPflow = M(Pflow);
         // 4.6.2: a leak to atmosphere cannot take the section below 0 psig. When
         // the linear drawdown would pass it within the window, the section is
         // empty (to atmospheric) after t_atm = P_flow/(dP/dt): ΔP, P_after and the
         // gas released stop there (they were extrapolated to −21,217 psig).
         var dP_lin = rate_psi_s * tresp;
-        var reachesAtm = Pflow > 0 && dP_lin > Pflow;
-        var tAtm_s = reachesAtm ? Pflow / rate_psi_s : null;
-        var dP_psi = reachesAtm ? Pflow : dP_lin;
+        var reachesAtm = Pflow > 0 && dP_lin > MPflow;
+        var tAtm_s = reachesAtm ? MPflow / rate_psi_s : null;
+        var dP_psi = zm.model === 'ideal' ? (reachesAtm ? Pflow : dP_lin) : (reachesAtm ? Pflow : Pflow - Minv(MPflow - dP_lin));
+        if (zm.model === 'real') rate_psi_s = rate_psi_s / zm.dMdP(Pflow);   // initial dP/dt (psi/s) for the report
 
         // Section pressure at the end of the required detection time  (psig)
         var Pafter_psig = Pflow - dP_psi;
@@ -213,7 +256,10 @@
         // so the check essentially never passed. WHSIP is now reference only.
         var psl_rec = Pflow - margin;
         var psl = (pslIn != null) ? pslIn : psl_rec;
-        var t_trip_s = rate_psi_s > 0 ? Math.max(Pflow - psl, 0) / rate_psi_s : Infinity;
+        var t_trip_s = zm.model === 'ideal'
+            ? (rate_psi_s > 0 ? Math.max(Pflow - psl, 0) / rate_psi_s : Infinity)
+            : (dP_lin > 0 ? Math.max(MPflow - M(Math.max(psl, 0)), 0) / (dP_lin / tresp) : Infinity);
+        var tTripIdeal = (Qleak_mmscfd > 0) ? Math.max(Pflow - psl, 0) / ((Qleak_mmscfd * 1e6 / 86400) * bc.Pb_psia / V * (T_R / bc.Tb_R)) : Infinity;
         var nuisanceOk = psl <= psl_rec + 1e-9;
         var aboveAtm = psl > 0;
         var inTime = t_trip_s <= tresp + 1e-9;
@@ -227,6 +273,7 @@
         var dPcheck = Math.max(dP_psi, Math.max(Pflow - psl, 0));
         var linearValid = !(dPcheck > 0.3 * Pabs);
         var warnings = [];
+        if (zm.note) warnings.push(zm.note);
         if (reachesAtm) {
             warnings.push('The leak empties the section to atmospheric pressure in ' + _fmt(tAtm_s, 2) + ' s, inside the detection time: '
                 + 'the pressure is shown at ' + _u(0, 'pressureG', 0, 'psig') + ' from then on.');
@@ -276,6 +323,9 @@
             reachesAtmosphere: reachesAtm,
             timeToAtmosphere_s: tAtm_s,
             linearValid: linearValid,
+            gasModel: zm.model,
+            zAtFlowing: zm.z(Pflow),
+            timeToTrip_ideal_s: tTripIdeal,
             warnings: warnings,
             rationale: rationale,
             basis: bc,
@@ -454,6 +504,10 @@
                       '<input type="number" id="wts_esdlo_temp" step="1" value="60">' +
                     '</div>' +
                     '<div class="fg-item">' +
+                      '<label>Gas SG (air = 1)</label>' +
+                      '<input type="number" id="wts_esdlo_sg" step="0.01" value="0.78">' +
+                    '</div>' +
+                    '<div class="fg-item">' +
                       '<label>WHSIP (psig, reference)</label>' +
                       '<input type="number" id="wts_esdlo_whsip" step="1" value="' + d.whsip + '">' +
                     '</div>' +
@@ -538,6 +592,8 @@
             var ps = document.getElementById('wts_esdlo_psl');
             if (tt) tt.value = 60;
             if (ps) ps.value = '';
+            var sgEl = document.getElementById('wts_esdlo_sg');
+            if (sgEl) sgEl.value = 0.78;
             _applyLocationDefaults();
             _runCalc();
         });
@@ -583,7 +639,9 @@
             esdResponseTime_s:           _num('wts_esdlo_tresp',  NaN),
             safetyMargin_psig:           _num('wts_esdlo_margin', 5),
             sectionTemp_F:               _num('wts_esdlo_temp',   60),
-            pslSetpoint_psig:            _num('wts_esdlo_psl',    '')
+            pslSetpoint_psig:            _num('wts_esdlo_psl',    ''),
+            gasSG:                       _num('wts_esdlo_sg',     0.78),
+            gasModel:                    'real'
         };
 
         var r = G.WTS_esdLoPilot_compute(inputs);
@@ -610,6 +668,8 @@
                 '<tr><td>Depressurisation rate</td>' + td(_u(r.depressurisationRate_psi_s, 'pressure', 3, 'psi', 3) + '/s') + '</tr>' +
                 '<tr><td>Section pressure at end of detection time</td>' + td(_u(r.leakDrawdownPressure_psig, 'pressureG', 1, 'psig')) + '</tr>' +
                 '<tr><td>Time to reach PSL</td>' + td(isFinite(r.timeToTrip_s) ? _fmt(r.timeToTrip_s, 2) + ' s' : '—') + '</tr>' +
+                (r.gasModel === 'real' ? '<tr><td>Z at the flowing pressure (DAK)</td>' + td(_fmt(r.zAtFlowing, 3), true) + '</tr>' +
+                '<tr><td>Time to reach PSL, ideal gas (Z = 1)</td>' + td(isFinite(r.timeToTrip_ideal_s) ? _fmt(r.timeToTrip_ideal_s, 2) + ' s' : '—', true) + '</tr>' : '') +
                 '<tr><td>Section gas temperature</td>' + td(_u(r.sectionTemp_F, 'temperature', 0, '°F'), true) + '</tr>' +
                 '<tr><td>False-trip margin</td>' + td(_u(inputs.safetyMargin_psig, 'pressure', 0, 'psi'), true) + '</tr>' +
                 '<tr><td>WHSIP (reference)</td>' + td(r.whsip_psig == null ? '—' : _u(r.whsip_psig, 'pressureG', 0, 'psig'), true) + '</tr>' +
@@ -637,8 +697,8 @@
               '</div>' +
             '</div>' +
             '<div style="font-size:11px;color:#8b949e;margin-top:8px;line-height:1.5"><b>Notes</b> ' +
-              'Ideal-gas mole balance: dP/dt = q<sub>leak</sub>·P<sub>b</sub>·T/(T<sub>b</sub>·V). Pass when the set point is at least the false-trip margin ' +
-              'below P_flow, above 0 psig, and reached within the required detection time: (P_flow − PSL)/(dP/dt) ≤ t. ' +
+              'Real-gas mole balance (Z by DAK): d(P/Z)/dt = q<sub>leak</sub>·P<sub>b</sub>·T/(T<sub>b</sub>·V). Pass when the set point is at least the false-trip margin ' +
+              'below P_flow, above 0 psig, and reached within the required detection time. ' +
               'Well inflow and choke outflow are held at their pre-leak rates; both rise/fall to slow a real drawdown, so allow margin on the time. ' +
               'v3.0: the check was "drawdown pressure ≥ WHSIP", which a flowing well (P_flow &lt; WHSIP) can never meet, and the old PSL ' +
               '(end-of-window pressure less the margin) was not reached within the window.</div>';

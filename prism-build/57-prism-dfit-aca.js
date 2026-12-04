@@ -2606,6 +2606,85 @@
         } catch (e) { return fail('HANDOFF_FAILED', e && e.message || e); }
     };
 
+    // ── DFIT ↔ Build-up Surveillance cross-check (4.8, audit dfit_buildup-9; provisional, display only) ──
+    // PRiSM_dfit_buildupCheck(dfit, bu, opts) → {ok, available, verified:false, provisional, test, p, k, notes[]}
+    //   dfit {pi:{value, lo, hi, label}, k, kLo, kHi, khmu, datumTvd, h, at, stale, forOtherDataset} — the stored DFIT test summary and its inputs
+    //   bu   the Build-up Surveillance analysis of the same well (WTS_buildup.store.loadState().analysis): the latest interpreted test that is
+    //        not excluded and not k-held is compared
+    // p_i against p*: only at the same datum (both datums entered, within 5 ft; both psia); "consistent" when the DFIT p_i bracket and the
+    // p* range overlap or |Δp| ≤ max(50 psi, 1.5 % of p*). k: "consistent" when the build-up k lies within the DFIT k bounds widened by
+    // a factor 3 (or within a factor 3 of the DFIT point k); kh/μ (when the DFIT gives it) within a factor 3. The tolerances are ASSUMPTIONS (no published benchmark: verified:false); p*
+    // is below p_i once the drainage area has depleted between the two tests, and the DFIT k uses its own h and μ. Nothing here is stored
+    // or hashed: it is computed when shown.
+    var XC_TOL_PSI = 50, XC_TOL_FRAC = 0.015, XC_K_FACTOR = 3, XC_DATUM_FT = 5;
+    G.PRiSM_dfit_buildupCheck = function (dfit, bu, opts) {
+        try {
+            opts = opts || {};
+            var tolPsi = pos(opts.tolPsi) ? opts.tolPsi : XC_TOL_PSI, tolFrac = pos(opts.tolFrac) ? opts.tolFrac : XC_TOL_FRAC, kf = pos(opts.kFactor) && opts.kFactor > 1 ? opts.kFactor : XC_K_FACTOR;
+            var out = { ok: true, available: false, verified: false, provisional: 'provisional — tolerances assumed, not verified against a published example', test: null, p: null, k: null, notes: [], reason: null };
+            if (!dfit || typeof dfit !== 'object') { out.reason = 'No DFIT result for this well.'; return out; }
+            if (dfit.forOtherDataset) { out.reason = 'The DFIT result belongs to another dataset.'; return out; }
+            var tests = bu && Array.isArray(bu.tests) ? bu.tests : [], best = null;
+            tests.forEach(function (t) {
+                if (!t || t.status !== 'interpreted' || !t.result || !t.result.final || t.result.kHeld) return;
+                if (!best || (fin(t.tc_ms) && t.tc_ms > best.tc_ms)) best = t;
+            });
+            if (!best) { out.reason = 'No interpreted build-up (with its own k) for this well.'; return out; }
+            var dp = dfit.pi || {}, piV = fin(dp.value) ? dp.value : null;
+            var dK = pos(dfit.k) ? dfit.k : null, dLo = pos(dfit.kLo) ? dfit.kLo : null, dHi = pos(dfit.kHi) ? dfit.kHi : null;
+            if (piV == null && dK == null && !(dLo && dHi)) { out.reason = 'The DFIT result has no p_i or k.'; return out; }
+            out.available = true;
+            var f = best.result.final, depth = bu.input && bu.input.depth ? bu.input.depth : null;
+            var shift = depth && fin(+depth.grad) && fin(+depth.gaugeTVD) && fin(+depth.datumTVD) ? +depth.grad * (+depth.datumTVD - +depth.gaugeTVD) : 0;
+            out.test = { id: best.id || null, date: best.date || null, tc_ms: fin(best.tc_ms) ? best.tc_ms : null, chosen: best.result.chosen ? best.result.chosen.key || null : null };
+            // pressure
+            var pStar = fin(best.pStarDatum) ? best.pStarDatum : (fin(f.pStar) ? f.pStar + shift : null);
+            var pr = f.pStarRange && fin(f.pStarRange.lo) && fin(f.pStarRange.hi) ? { lo: f.pStarRange.lo + shift, hi: f.pStarRange.hi + shift } : null;
+            var buDatum = depth && fin(+depth.datumTVD) ? +depth.datumTVD : null, dfDatum = pos(dfit.datumTvd) ? dfit.datumTvd : null;
+            var P = { compared: false, dfit: piV, dfitLo: fin(dp.lo) ? dp.lo : null, dfitHi: fin(dp.hi) ? dp.hi : null, bu: pStar, buLo: pr ? pr.lo : null, buHi: pr ? pr.hi : null,
+                      dfitDatum: dfDatum, buDatum: buDatum, diff: null, tol: null, consistent: null, text: '' };
+            if (piV == null || pStar == null) P.text = 'p_i / p* not compared: ' + (piV == null ? 'the DFIT has no p_i.' : 'the build-up has no p*.');
+            else if (dfDatum == null || buDatum == null) P.text = 'p_i / p* not compared: enter the datum TVD on both pages (DFIT ' + (dfDatum == null ? 'none' : fmt(dfDatum, 0) + ' ft') + ', build-up ' + (buDatum == null ? 'none' : fmt(buDatum, 0) + ' ft') + ').';
+            else if (Math.abs(dfDatum - buDatum) > XC_DATUM_FT) P.text = 'p_i / p* not compared: the datums differ (DFIT ' + fmt(dfDatum, 0) + ' ft, build-up ' + fmt(buDatum, 0) + ' ft TVD).';
+            else {
+                P.compared = true; P.diff = pStar - piV; P.tol = Math.max(tolPsi, tolFrac * Math.abs(pStar));
+                var lo1 = P.dfitLo != null ? Math.min(P.dfitLo, piV) : piV, hi1 = P.dfitHi != null ? Math.max(P.dfitHi, piV) : piV;
+                var lo2 = pr ? Math.min(pr.lo, pStar) : pStar, hi2 = pr ? Math.max(pr.hi, pStar) : pStar;
+                var overlap = lo1 <= hi2 && lo2 <= hi1;
+                P.consistent = overlap || Math.abs(P.diff) <= P.tol;
+                P.text = 'Build-up p* ' + fmt(pStar, 0) + ' psia vs DFIT p_i ' + fmt(piV, 0) + ' psia: Δ ' + (P.diff >= 0 ? '+' : '') + fmt(P.diff, 0) + ' psi — ' +
+                    (P.consistent ? 'consistent' : 'differ') + ' (tolerance ' + (overlap ? 'ranges overlap' : '±' + fmt(P.tol, 0) + ' psi') + ').' + (!P.consistent && P.diff < 0 ? ' A lower p* is expected after depletion between the tests.' : '');
+            }
+            out.p = P;
+            // permeability
+            var bk = pos(f.k) ? f.k : null, K = { compared: false, dfit: dK, dfitLo: dLo, dfitHi: dHi, bu: bk, ratio: null, consistent: null, factor: kf, text: '' };
+            if (bk == null) K.text = 'k not compared: the build-up has no k.';
+            else if (dLo && dHi) {
+                K.compared = true; K.ratio = dK ? dK / bk : null; K.consistent = bk >= dLo / kf && bk <= dHi * kf;
+                K.text = 'Build-up k ' + fmtSig(bk, 3) + ' md vs DFIT k bounds ' + fmtSig(dLo, 3) + ' – ' + fmtSig(dHi, 3) + ' md' + (dK ? ' (point ' + fmtSig(dK, 3) + ')' : '') + ' — ' +
+                    (K.consistent ? 'consistent' : 'differ') + ' (tolerance: the bounds widened ×' + fmt(kf, 0) + ').';
+            } else if (dK) {
+                K.compared = true; K.ratio = dK / bk; K.consistent = K.ratio >= 1 / kf && K.ratio <= kf;
+                K.text = 'Build-up k ' + fmtSig(bk, 3) + ' md vs DFIT k ' + fmtSig(dK, 3) + ' md: ratio ' + fmtSig(K.ratio, 2) + ' — ' + (K.consistent ? 'consistent' : 'differ') + ' (tolerance: a factor ' + fmt(kf, 0) + ').';
+            } else K.text = 'k not compared: the DFIT has no k.';
+            // kh/μ when the DFIT after-closure radial analysis gives it (kh/μ needs neither h nor μ of the DFIT): build-up kh / μ of its well
+            var bmu = bu.well && pos(+bu.well.mu) ? +bu.well.mu : null, bkh = pos(f.kh) ? f.kh : (bk && bu.well && pos(+bu.well.h) ? bk * +bu.well.h : null);
+            if (pos(dfit.khmu) && bkh && bmu) {
+                var r2 = dfit.khmu / (bkh / bmu);
+                K.khmu = { dfit: dfit.khmu, bu: bkh / bmu, ratio: r2, consistent: r2 >= 1 / kf && r2 <= kf };
+                K.text += ' kh/μ: build-up ' + fmtSig(bkh / bmu, 3) + ' vs DFIT ' + fmtSig(dfit.khmu, 3) + ' md·ft/cp, ratio ' + fmtSig(r2, 2) + ' — ' + (K.khmu.consistent ? 'consistent' : 'differ') + '.';
+            }
+            out.k = K;
+            var bh = bu.well && pos(+bu.well.h) ? +bu.well.h : null;
+            if (pos(dfit.h) && bh && Math.abs(dfit.h / bh - 1) > 0.01) out.notes.push('h differs (DFIT ' + fmt(dfit.h, 0) + ' ft, build-up ' + fmt(bh, 0) + ' ft): each k is quoted on its own h.');
+            if (dfit.stale) out.notes.push('The DFIT result is stale: press ▶ Analyse for the current picks.');
+            out.notes.push('The DFIT after-closure k and p_i and the build-up p* come from different times and methods; the tolerances are assumed.');
+            out.notes = out.notes.map(_txt);
+            P.text = _txt(P.text); K.text = _txt(K.text);
+            return out;
+        } catch (e) { return fail('XCHECK_FAILED', e && e.message || e); }
+    };
+
     // ── summary for the rail, report key line, Quick Report and the tests table (§3.3) ──
     var RESULT_KEYS = ['isip', 'closure', 'pn', 'eta', 'CL', 'Gamma', 'xf', 'R', 'pi', 'khmu', 'k', 'kLo', 'kHi', 'triage', 'grade'];
     G.PRiSM_dfit_summarise = function (run, opts) {

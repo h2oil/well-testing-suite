@@ -174,16 +174,19 @@ function tagsHtml(c, tagErrors) {
             '<td style="text-align:center">' + chk('tag', t.id, 'log', t.log !== false, ' title="Log this tag to the historian"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logDeadband', t.logDeadband, 'number', 'mb-w-s', ' min="0" step="any" title="Historian log deadband (engineering units)"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logMinMs', t.logMinMs, 'number', 'mb-w-s', ' min="0" step="100" title="Minimum historian log interval (ms)"') + '</td>' +
+            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the app scf base (Std)"') + '</td>' +
+            '<td>' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : inp('tag', t.id, 'flatS', t.flatS || 0, 'number', 'mb-w-s', ' min="0" max="86400" step="1" title="Flat-line alarm window (s); 0 = off"') +
+                inp('tag', t.id, 'flatBand', t.flatBand || 0, 'number', 'mb-w-s', ' min="0" step="any" title="Flat-line band (engineering units): the alarm is raised when the readings stay within it for the whole window"')) + '</td>' +
             '<td>' + inp('tag', t.id, 'desc', t.desc, 'text', 'mb-w-l') + '</td>' +
             '<td class="mb-live" data-live="' + esc(t.id) + '">—</td>' +
             '<td style="white-space:nowrap"><button class="btn btn-secondary mb-btn-s" data-act="tag-read" data-id="' + esc(t.id) + '">Test read</button> ' +
             '<button class="btn btn-secondary mb-btn-s" data-act="tag-del" data-id="' + esc(t.id) + '" title="Delete tag">✕</button></td></tr>';
     }).join('');
     var units = []; Object.keys(M.UNITS).forEach(function (k) { M.UNITS[k].defs.forEach(function (d) { if (d[0][0]) units.push(d[0][0]); }); });
-    units = ['psig', 'psia', 'kPa', 'bar', 'barg', 'MPa', '°F', '°C', 'MMSCFD', 'MSCFD', '10³ m³/d', 'm3/d', 'm3/h', 'BPD', 'STB/d', 'bbl/d', 'gpm', 'L/min', '%', '1/64 in', 'in', 'mm'];
+    units = ['psig', 'psia', 'kPa', 'kPa(a)', 'bar', 'barg', 'bara', 'mbar', 'MPa', 'MPa(a)', 'kg/cm2', 'atm', '°F', '°C', 'K', '°R', 'MMSCFD', 'MSCFD', '10³ m³/d', '10⁶ m³/d', 'm3/d', 'm3/h', 'm3/min', 'BPD', 'STB/d', 'bbl/d', 'gpm', 'L/min', 'L/s', '%', '1/64 in', 'in', 'mm'];
     return '<datalist id="mbc_units">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist>' +
-        '<div class="mb-scroll"><table class="dtable mb-table" id="mbc_tagtable" style="min-width:2300px"><thead><tr><th>Tag</th><th>Device</th><th>Register table</th><th>Address</th><th>Data type</th><th>Word order</th><th>Scaling</th><th>Raw min / max · gain</th><th>Eng min / max · offset</th><th>Units</th><th>LOLO</th><th>LO</th><th>HI</th><th>HIHI</th><th>Deadband</th><th>Link to app variable</th><th>Log</th><th>Log deadband</th><th>Log min (ms)</th><th>Description</th><th>Live value</th><th></th></tr></thead><tbody>' +
-        (rows || '<tr><td colspan="22" class="mb-q-init">No tags yet.</td></tr>') + '</tbody></table></div>';
+        '<div class="mb-scroll"><table class="dtable mb-table" id="mbc_tagtable" style="min-width:2560px"><thead><tr><th>Tag</th><th>Device</th><th>Register table</th><th>Address</th><th>Data type</th><th>Word order</th><th>Scaling</th><th>Raw min / max · gain</th><th>Eng min / max · offset</th><th>Units</th><th>LOLO</th><th>LO</th><th>HI</th><th>HIHI</th><th>Deadband</th><th>Link to app variable</th><th>Log</th><th>Log deadband</th><th>Log min (ms)</th><th>Gas base</th><th>Flat-line (s) · band</th><th>Description</th><th>Live value</th><th></th></tr></thead><tbody>' +
+        (rows || '<tr><td colspan="24" class="mb-q-init">No tags yet.</td></tr>') + '</tbody></table></div>';
 }
 function slaveHtml(c) {
     var s = c.sim || {}, man = s.manual || {}, nom = M.nominalValues ? M.nominalValues() : {};
@@ -386,7 +389,7 @@ function summaryHtml(c, errors) {
         (errors.length ? '<ul class="mb-msgs" style="color:var(--text2)">' + errors.slice(0, 20).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
         (c.tags.length ? '<table class="dtable" style="margin-top:12px"><thead><tr><th>Tag</th><th>Device</th><th>Table</th><th>Address</th><th>Type</th><th>Units</th><th>Linked variable</th></tr></thead><tbody>' +
             c.tags.slice(0, 200).map(function (t) { var V = M.VAR_BY_KEY[t.link]; return '<tr><td>' + esc(t.name) + '</td><td>' + esc(dn[t.device] || '') + '</td><td>' + esc(t.table) + '</td><td>' + esc(t.address) + '</td><td>' + esc(t.type) + '</td><td>' + esc(t.unit || '—') + '</td><td>' + esc(V ? V.label : '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
-        '<div style="margin-top:12px;font-size:12px;color:var(--text2)"><b>Notes</b> Values are read-only unless "Enable writes" is ticked; every write asks for confirmation. A tag linked to an app variable is converted from its units to the app field unit (psig, °F, MMSCFD, bbl/d, %). Gas volumes convert by volume only — the difference between 60 °F / 14.696 psia and 15 °C / 101.325 kPa base conditions (about 0.1-0.2 %) is not applied. Quality: good = fresh reply, stale = no reply for 3 poll intervals, bad = timeout, exception or unit mismatch.</div>';
+        '<div style="margin-top:12px;font-size:12px;color:var(--text2)"><b>Notes</b> Values are read-only unless "Enable writes" is ticked; every write asks for confirmation. A tag linked to an app variable is converted from its units to the app field unit (psig, °F, MMSCFD, bbl/d, %). Gas volumes convert by volume only unless the tag&rsquo;s Gas base names its standard conditions; the value is then referred to the app&rsquo;s Std base (15 °C → 60 °F is about 0.2 %). Quality: good = fresh reply, stale = no reply for 3 poll intervals, bad = timeout, exception or unit mismatch.</div>';
 }
 
 function render(body) {
@@ -478,7 +481,7 @@ function createController(root, n0) {
     C.save = save;
     function find(kind, id) { return (kind === 'dev' ? cfg.devices : cfg.tags).filter(function (x) { return x.id === id; })[0]; }
     function setPath(o, path, v) { var p = path.split('.'); for (var i = 0; i < p.length - 1; i++) { o[p[i]] = o[p[i]] || {}; o = o[p[i]]; } o[p[p.length - 1]] = v; }
-    var NUMF = /^(port|unit|pollMs|timeoutMs|retries|maxGap|baud|stopBits|address|deadband|logDeadband|logMinMs|scale\.\w+|alarm\.\w+)$/;
+    var NUMF = /^(port|unit|pollMs|timeoutMs|retries|maxGap|baud|stopBits|address|deadband|logDeadband|logMinMs|flatS|flatBand|scale\.\w+|alarm\.\w+)$/;
     function onChange(ev) {
         var el = ev.target; if (!el || !el.getAttribute) return;
         var k = el.getAttribute('data-k'), f = el.getAttribute('data-f');
@@ -571,6 +574,12 @@ function createController(root, n0) {
                 cfg.tags.push(t); save({ dev: 1, tag: 1 }); break;
             }
             case 'tag-del': cfg.tags = cfg.tags.filter(function (x) { return x.id !== id; }); save({ tag: 1 }); break;
+            case 'liveunits': if (M.setDisplayMode) M.setDisplayMode(M.displayMode() === 'app' ? 'tag' : 'app'); bar(); live(); break;
+            case 'totreset': {
+                var st0 = M.station(), list = st0 && st0.totals ? st0.totals() : [];
+                if (!list.length || (typeof G.confirm === 'function' && !G.confirm('Reset the cumulative volumes of ' + list.length + ' rate tag(s) to zero?'))) break;
+                list.forEach(function (x) { M.totals.reset(x.key); }); live(); break;
+            }
             case 'tag-read': {
                 var cell = q('[data-live="' + id + '"]'); if (cell) cell.innerHTML = '<span class="mb-q-init">reading…</span>';
                 station().testRead(id).then(function (r) {
@@ -647,7 +656,12 @@ function createController(root, n0) {
         var dn = (find('dev', t.device) || {}).name || '';
         if (typeof G.confirm === 'function' && !G.confirm('Write ' + val + (t.unit ? ' ' + t.unit : '') + ' to ' + t.name + '?\n\nDevice: ' + dn + ', ' + M.TABLES[t.table].label + ' ' + t.address + '.')) { msg('mbc_wmsg', 'Write cancelled.', 'init'); return Promise.resolve(false); }
         return station().write(tid, val, { confirmed: true }).then(function () { msg('mbc_wmsg', '✓ Wrote ' + esc(val) + ' to ' + esc(t.name) + '.'); return true; },
-            function (e) { msg('mbc_wmsg', '✗ ' + esc(e.message), 'bad'); return false; });
+            function (e) {
+                // 4.8 (audit livedata-08): exception 1 on a write through the bridge = the bridge refuses writes
+                var dv = cfg.devices.filter(function (d) { return d.id === t.device; })[0];
+                var hint = e && e.kind === 'exception' && e.exception === 1 && dv && dv.transport === 'ws' ? ' The bridge is read-only unless it was started with --allow-writes (installer: tick Allow writes).' : '';
+                msg('mbc_wmsg', '✗ ' + esc(e.message + hint), 'bad'); return false;
+            });
     }
     C.doWrite = doWrite;
     // ── bridge setup guide actions ──
@@ -692,16 +706,23 @@ function createController(root, n0) {
         b.innerHTML = '<button class="btn ' + (monitor ? 'btn-secondary' : 'btn-primary') + ' mb-btn-s" data-act="monitor">' + (monitor ? '■ Stop live monitor' : '▶ Start live monitor') + '</button>' +
             '<button class="btn btn-secondary mb-btn-s" data-act="pause">' + (paused ? '▶ Resume polling' : '❚❚ Pause polling') + '</button>' +
             (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="pollnow">Poll now</button>' : '') +
+            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Imperial / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
+                (s && s.totals && s.totals().length ? '<button class="btn btn-secondary mb-btn-s" data-act="totreset" title="Cumulative volumes of the rate tags back to zero">Reset totals</button>' : '') : '') +
             devs.map(function (d) { return '<span class="mb-pill"><span class="mb-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + (d.lastOk ? ' · ' + fmtTime(d.lastOk) : '') + '</span>'; }).join('') +
             (paused ? '<span class="mb-pill"><span class="mb-dot paused"></span>Polling paused</span>' : '');
     }
     function live() {
         var s = M.station(); if (!s) return;
-        var v = s.values();
+        var v = s.values(), tots = {};
+        (s.totals ? s.totals() : []).forEach(function (x) { tots[x.name] = x; });
         Object.keys(v).forEach(function (id) {
             var cell = q('[data-live="' + id + '"]'), r = v[id]; if (!cell) return;
             var t = s.tag(id), V = t && M.VAR_BY_KEY[t.link];
-            var txt = r.q === 'init' ? '—' : (isNum(r.value) ? fmtVal(r.value) : '—') + (t && t.unit ? ' ' + t.unit : '') + (r.q !== 'good' ? ' · ' + r.q : '') + (r.unitErr ? ' · unit?' : '');
+            // 4.8: one display path (WTS_modbus.displayValue): as recorded, or in the app units; the cumulative volume of a rate tag after Σ
+            var dv = M.displayValue ? M.displayValue(r.value, t ? t.unit : '', { cat: t && M.tagCat ? M.tagCat(t) : null, gasBase: t && t.gasBase }) : { v: r.value, u: t ? t.unit : '' };
+            var tot = t && tots[t.name], td = tot && M.displayValue ? M.displayValue(tot.vol, tot.unit, { cat: tot.volCat }) : null;
+            var txt = r.q === 'init' ? '—' : (isNum(dv.v) ? fmtVal(dv.v) : '—') + (dv.u ? ' ' + dv.u : '') + (r.q !== 'good' ? ' · ' + r.q : '') + (r.unitErr ? ' · unit?' : '') +
+                (td && isNum(td.v) ? ' · Σ ' + fmtVal(td.v) + ' ' + td.u : '');
             if (V && V.kind === 'bool' && r.q !== 'init') txt = (r.value ? 'ON' : 'OFF') + (r.q !== 'good' ? ' · ' + r.q : '');
             cell.innerHTML = '<span class="mb-q-' + esc(r.q) + '" title="' + esc(r.err || '') + '">' + esc(txt) + '</span>';
         });

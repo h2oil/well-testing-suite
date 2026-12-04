@@ -69,6 +69,10 @@
 //      V_inv(P) = V · (P + 14.7)/14.7 · 519.67/(T_section + 459.67)   [scf]
 //      (ideal gas, Z = 1, at the uniform section temperature, referred to
 //       the scf standard of 14.7 psia / 60 °F.)
+//   4.8: gasModel 'real' (the page): V_inv(P) = V_std·(P_abs/Z)/P_std with Z
+//   from the shared DAK engine (WTS_gaspvt_z) at the section T and gas SG;
+//   the Hi-Pilot / RV suggestions are inverted on P/Z. The ideal fill time
+//   (shorter, the conservative bound) is reported alongside.
 //
 //   Time to fill from HiPilot setting up to RD setting at backflow Q:
 //      t_fill = [V_inv(RD) − V_inv(HP)] / (Q · 1e6 / 86400)        [s]
@@ -225,6 +229,30 @@
     //     rdSetting_psig          psig
     //     mawp_psig               psig
     // ───────────────────────────────────────────────────────────────
+    // Inventory function m(P) = P/Z (psia) for the gas model, its inverse and Z itself.
+    // 'real': WTS_gaspvt_z (DAK) at the section temperature; ideal gas (Z = 1) when the model is
+    // not 'real', the engine is missing or Z cannot be evaluated (a note says so).
+    function _zModel(model, sg, tF) {
+        var ideal = { model: 'ideal', note: null, z: function () { return 1; }, m: function (p) { return p; }, inv: function (m) { return m; } };
+        if (model !== 'real') return ideal;
+        var f = G.WTS_gaspvt_z, g = (_isNum(sg) && sg > 0) ? sg : 0.65;
+        var zf = function (p) { var r = (typeof f === 'function') ? f({ sg: g, p: Math.max(p, 0.5), t: tF }) : null; return (r && r.ok && r.z > 0) ? r.z : NaN; };
+        if (!_isNum(zf(1000)) || !_isNum(zf(14.7))) {
+            ideal.note = 'Real-gas Z could not be evaluated here (Gas PVT engine missing or the temperature below its range): ideal gas (Z = 1) used.';
+            return ideal;
+        }
+        var m = function (p) { return p / zf(p); };
+        return {
+            model: 'real', note: null, z: zf, m: m,
+            inv: function (target) {           // m(P) rises monotonically with P for natural gas
+                if (!(target > 0)) return 0;
+                var lo = 0.5, hi = 30000;
+                if (m(hi) < target) return hi;
+                for (var k = 0; k < 100; k++) { var mid = 0.5 * (lo + hi); if (m(mid) < target) lo = mid; else hi = mid; }
+                return 0.5 * (lo + hi);
+            }
+        };
+    }
     function compute(inputs) {
         var result = {
             inventoryAtHiPilot_scf: NaN,
@@ -279,8 +307,16 @@
         var bc = _basis(), P_STD = bc.Pb_psia;
         var T_use = (_isNum(T_F) && T_F > -459.67) ? T_F : 60;
         var V_std = V * bc.Tb_R / (T_use + 459.67);   // ft³ at section T → scf basis
-        var inv_HP = V_std * (HP + P_ATM) / P_STD;
-        var inv_RD = V_std * (RD + P_ATM) / P_STD;
+        // 4.8 (audit safety-improve-esd-real-gas-and-blowdown): inputs.gasModel 'real' holds the
+        // inventory as P/Z with Z from the shared DAK engine (WTS_gaspvt_z, Sutton pseudo-criticals) at
+        // the section temperature: V_inv(P) = V_std·(P_abs/Z)/P_std. Absent or 'ideal' = Z = 1 (as before).
+        // Z < 1 puts more gas between the Hi-Pilot and the RV, so the real-gas fill time is longer than the
+        // ideal one; the ideal time is reported alongside (the conservative bound).
+        var zm = _zModel(inputs.gasModel, SG, T_use);
+        if (zm.note) result.notes.push(zm.note);
+        var inv_HP = V_std * zm.m(HP + P_ATM) / P_STD;
+        var inv_RD = V_std * zm.m(RD + P_ATM) / P_STD;
+        var tFillIdeal = (V_std * (RD - HP) / P_STD) / (Q_MMscf * 1e6 / 86400);
 
         // Backflow in scf/s (1 MMSCFD = 1e6 scf / 86400 s).
         var qScfS = Q_MMscf * 1e6 / 86400;
@@ -304,6 +340,14 @@
         result.pass                         = pass;
         result.marginSeconds                = margin;
         result.basis                        = bc;
+        result.gasModel                     = zm.model;
+        result.zAtHiPilot                   = zm.z(HP + P_ATM);
+        result.zAtRD                        = zm.z(RD + P_ATM);
+        result.timeToReachRV_ideal_s        = tFillIdeal;
+        if (zm.model === 'real' && pass && !(tFillIdeal > tResp)) {
+            result.notes.push('⚠ The pass rests on real-gas Z: with ideal gas (Z = 1, conservative) the RV is reached in '
+                + tFillIdeal.toFixed(2) + ' s, within the ' + tResp.toFixed(1) + ' s ESD response. Keep a margin or lower the Hi-Pilot.');
+        }
 
         // Build rationale narrative.
         var rationale = '';
@@ -319,9 +363,11 @@
             // Solve for HP* such that t_fill_at_HPstar == tResp:
             //   V·(RD+14.7)/14.7 − V·(HPstar+14.7)/14.7 == qScfS · tResp
             //   HPstar = RD − qScfS·tResp·14.7 / V
-            var HPstar = RD - (qScfS * tResp * P_STD) / V_std;
+            // (real gas: the same balance on P/Z, inverted for P)
+            var dM = (qScfS * tResp * P_STD) / V_std;
+            var HPstar = zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM;
             // Also solve for RD* such that t_fill at the existing HP gives tResp:
-            var RDstar = HP + (qScfS * tResp * P_STD) / V_std;
+            var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
 
             // v3.1: relief set pressure per ASME VIII-1 UG-134(a) / API 520 Part I §5 — a single
             // relief device is set at or below MAWP; 110 % of MAWP is the allowable
@@ -379,8 +425,8 @@
         }
         if (_isNum(SG) && (SG < 0.55 || SG > 1.20)) {
             result.notes.push('Gas specific gravity ' + SG.toFixed(2)
-                + ' is outside 0.55–1.20; the screening assumption '
-                + 'ignores SG, but verify with full Z-factor model for atypical gases.');
+                + ' is outside 0.55–1.20, the range of the gas-gravity pseudo-critical correlation'
+                + (zm.model === 'real' ? ' used for Z' : '') + ': verify Z with a composition for atypical gases.');
         }
 
         return result;
@@ -761,7 +807,8 @@
             esdResponseTime_s:   _readNum('wts_esdhi_tresp'),
             hiPilotSetting_psig: _readNum('wts_esdhi_hp'),
             rdSetting_psig:      _readNum('wts_esdhi_rd'),
-            mawp_psig:           _readNum('wts_esdhi_mawp')
+            mawp_psig:           _readNum('wts_esdhi_mawp'),
+            gasModel:            'real'
         };
 
         var result = compute(inputs);
@@ -855,6 +902,9 @@
             + '<table class="dtable">'
             + '<thead><tr><th colspan="2">Computed Results</th></tr></thead>'
             + '<tbody>' + resultsRows + '</tbody></table>'
+            + (r.gasModel === 'real' ? '<table class="dtable" style="margin-top:10px"><thead><tr><th colspan="2">Real gas (Z by DAK)</th></tr></thead><tbody>'
+                + '<tr><td>Z at Hi-Pilot / RV</td><td>' + _fmt(r.zAtHiPilot, 3) + ' / ' + _fmt(r.zAtRD, 3) + '</td></tr>'
+                + '<tr><td>Time to reach RV, ideal gas (Z = 1)</td><td>' + _fmt(r.timeToReachRV_ideal_s, 2) + ' s</td></tr></tbody></table>' : '')
             + '<div style="margin-top:12px;padding:10px 12px;'
             + 'background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);'
             + 'border-radius:6px;font-size:12px;color:var(--text)">'
@@ -893,8 +943,15 @@
 //   basis of Q_leak. WHSIP is shown for reference only (v1.0-v1.8 failed the
 //   case when P_after < WHSIP — true for every flowing well).
 //
+//   4.8: gasModel 'real' (the page) balances P/Z instead of P, Z from the
+//   shared DAK engine (WTS_gaspvt_z) at the section T and gas SG:
+//     M(p) = (p + 14.7)/Z − 14.7/Z_atm,  dM/dt = the ideal dP/dt above,
+//     t_trip = (M(P_flow) − M(PSL))/(dM/dt),  P_after = M⁻¹(M(P_flow) − dM).
+//   With Z < 1 the pressure falls more slowly, so the ideal model (still
+//   the engine default without the key, reported alongside) trips early.
+//
 //   APPROXIMATIONS:
-//     • Ideal gas (no Z): the leak's moles are a fixed standard volume.
+//     • Ideal gas (no Z) unless gasModel 'real': the leak's moles are a fixed standard volume.
 //     • Constant leak rate; well inflow and downstream outflow held at their
 //       pre-leak rates (both change to slow a real drawdown).
 //     • Isothermal — small ΔP over a short window.
@@ -1013,6 +1070,34 @@
     // ───────────────────────────────────────────────────────────────
     // PURE COMPUTE — independent of DOM, used by self-test.
     // ───────────────────────────────────────────────────────────────
+    // Inventory measured as a gauge-equivalent pressure M(p) (psig in, psi out): ideal gas M = p;
+    // real gas M(p) = 14.7·(m(p + 14.7) − m(14.7))/14.7 with m = P/Z, so a leak removes M at the
+    // ideal-gas rate. Minv inverts M (bisection; M rises monotonically with p); dMdP = dM/dp.
+    var P_ATM = 14.7;
+    function _zModel(model, sg, tF) {
+        var id = function (p) { return p; };
+        var ideal = { model: 'ideal', note: null, M: id, Minv: id, dMdP: function () { return 1; }, z: function () { return 1; } };
+        if (model !== 'real') return ideal;
+        var f = G.WTS_gaspvt_z, g = (_isNum(+sg) && +sg > 0) ? +sg : 0.65;
+        var zf = function (pa) { var r = (typeof f === 'function') ? f({ sg: g, p: Math.max(pa, 0.5), t: tF }) : null; return (r && r.ok && r.z > 0) ? r.z : NaN; };
+        if (!_isNum(zf(1000)) || !_isNum(zf(P_ATM))) {
+            ideal.note = 'Real-gas Z could not be evaluated here (Gas PVT engine missing or the temperature below its range): ideal gas (Z = 1) used.';
+            return ideal;
+        }
+        var z0 = zf(P_ATM);
+        var Mf = function (pg) { var pa = Math.max(pg, -P_ATM + 0.5) + P_ATM; return pa / zf(pa) - P_ATM / z0; };
+        return {
+            model: 'real', note: null, M: Mf, z: function (pg) { return zf(pg + P_ATM); },
+            Minv: function (target) {
+                if (!(target > 0)) return 0;
+                var lo = 0, hi = 30000;
+                if (Mf(hi) < target) return hi;
+                for (var k = 0; k < 100; k++) { var mid = 0.5 * (lo + hi); if (Mf(mid) < target) lo = mid; else hi = mid; }
+                return 0.5 * (lo + hi);
+            },
+            dMdP: function (pg) { var h = Math.max(0.5, 1e-3 * (pg + P_ATM)); return (Mf(pg + h) - Mf(pg - h)) / (2 * h); }
+        };
+    }
     G.WTS_esdLoPilot_compute = function (inputs) {
         inputs = inputs || {};
         var V          = +inputs.sectionVolume_ft3;
@@ -1057,14 +1142,22 @@
         var bc = _basis();
         var T_R = T_F + 459.67;
         var rate_psi_s = (Qleak_mmscfd * 1e6 / 86400) * bc.Pb_psia / V * (T_R / bc.Tb_R);
+        // 4.8 (audit safety-improve-esd-real-gas-and-blowdown): inputs.gasModel 'real' holds the section
+        // inventory as P/Z (Z from the shared DAK engine WTS_gaspvt_z at the section temperature and
+        // inputs.gasSG). The leak removes P/Z at the constant rate above, so with Z < 1 the pressure falls
+        // more slowly than the ideal-gas line (by ≈ Z·(1 − (P/Z)·dZ/dP) near P_flow): the ideal model trips
+        // early, which is optimistic. Absent or 'ideal' = Z = 1 (as before).
+        var zm = _zModel(inputs.gasModel, inputs.gasSG, T_F);
+        var M = zm.M, Minv = zm.Minv, MPflow = M(Pflow);
         // 4.6.2: a leak to atmosphere cannot take the section below 0 psig. When
         // the linear drawdown would pass it within the window, the section is
         // empty (to atmospheric) after t_atm = P_flow/(dP/dt): ΔP, P_after and the
         // gas released stop there (they were extrapolated to −21,217 psig).
         var dP_lin = rate_psi_s * tresp;
-        var reachesAtm = Pflow > 0 && dP_lin > Pflow;
-        var tAtm_s = reachesAtm ? Pflow / rate_psi_s : null;
-        var dP_psi = reachesAtm ? Pflow : dP_lin;
+        var reachesAtm = Pflow > 0 && dP_lin > MPflow;
+        var tAtm_s = reachesAtm ? MPflow / rate_psi_s : null;
+        var dP_psi = zm.model === 'ideal' ? (reachesAtm ? Pflow : dP_lin) : (reachesAtm ? Pflow : Pflow - Minv(MPflow - dP_lin));
+        if (zm.model === 'real') rate_psi_s = rate_psi_s / zm.dMdP(Pflow);   // initial dP/dt (psi/s) for the report
 
         // Section pressure at the end of the required detection time  (psig)
         var Pafter_psig = Pflow - dP_psi;
@@ -1087,7 +1180,10 @@
         // so the check essentially never passed. WHSIP is now reference only.
         var psl_rec = Pflow - margin;
         var psl = (pslIn != null) ? pslIn : psl_rec;
-        var t_trip_s = rate_psi_s > 0 ? Math.max(Pflow - psl, 0) / rate_psi_s : Infinity;
+        var t_trip_s = zm.model === 'ideal'
+            ? (rate_psi_s > 0 ? Math.max(Pflow - psl, 0) / rate_psi_s : Infinity)
+            : (dP_lin > 0 ? Math.max(MPflow - M(Math.max(psl, 0)), 0) / (dP_lin / tresp) : Infinity);
+        var tTripIdeal = (Qleak_mmscfd > 0) ? Math.max(Pflow - psl, 0) / ((Qleak_mmscfd * 1e6 / 86400) * bc.Pb_psia / V * (T_R / bc.Tb_R)) : Infinity;
         var nuisanceOk = psl <= psl_rec + 1e-9;
         var aboveAtm = psl > 0;
         var inTime = t_trip_s <= tresp + 1e-9;
@@ -1101,6 +1197,7 @@
         var dPcheck = Math.max(dP_psi, Math.max(Pflow - psl, 0));
         var linearValid = !(dPcheck > 0.3 * Pabs);
         var warnings = [];
+        if (zm.note) warnings.push(zm.note);
         if (reachesAtm) {
             warnings.push('The leak empties the section to atmospheric pressure in ' + _fmt(tAtm_s, 2) + ' s, inside the detection time: '
                 + 'the pressure is shown at ' + _u(0, 'pressureG', 0, 'psig') + ' from then on.');
@@ -1150,6 +1247,9 @@
             reachesAtmosphere: reachesAtm,
             timeToAtmosphere_s: tAtm_s,
             linearValid: linearValid,
+            gasModel: zm.model,
+            zAtFlowing: zm.z(Pflow),
+            timeToTrip_ideal_s: tTripIdeal,
             warnings: warnings,
             rationale: rationale,
             basis: bc,
@@ -1328,6 +1428,10 @@
                       '<input type="number" id="wts_esdlo_temp" step="1" value="60">' +
                     '</div>' +
                     '<div class="fg-item">' +
+                      '<label>Gas SG (air = 1)</label>' +
+                      '<input type="number" id="wts_esdlo_sg" step="0.01" value="0.78">' +
+                    '</div>' +
+                    '<div class="fg-item">' +
                       '<label>WHSIP (psig, reference)</label>' +
                       '<input type="number" id="wts_esdlo_whsip" step="1" value="' + d.whsip + '">' +
                     '</div>' +
@@ -1412,6 +1516,8 @@
             var ps = document.getElementById('wts_esdlo_psl');
             if (tt) tt.value = 60;
             if (ps) ps.value = '';
+            var sgEl = document.getElementById('wts_esdlo_sg');
+            if (sgEl) sgEl.value = 0.78;
             _applyLocationDefaults();
             _runCalc();
         });
@@ -1457,7 +1563,9 @@
             esdResponseTime_s:           _num('wts_esdlo_tresp',  NaN),
             safetyMargin_psig:           _num('wts_esdlo_margin', 5),
             sectionTemp_F:               _num('wts_esdlo_temp',   60),
-            pslSetpoint_psig:            _num('wts_esdlo_psl',    '')
+            pslSetpoint_psig:            _num('wts_esdlo_psl',    ''),
+            gasSG:                       _num('wts_esdlo_sg',     0.78),
+            gasModel:                    'real'
         };
 
         var r = G.WTS_esdLoPilot_compute(inputs);
@@ -1484,6 +1592,8 @@
                 '<tr><td>Depressurisation rate</td>' + td(_u(r.depressurisationRate_psi_s, 'pressure', 3, 'psi', 3) + '/s') + '</tr>' +
                 '<tr><td>Section pressure at end of detection time</td>' + td(_u(r.leakDrawdownPressure_psig, 'pressureG', 1, 'psig')) + '</tr>' +
                 '<tr><td>Time to reach PSL</td>' + td(isFinite(r.timeToTrip_s) ? _fmt(r.timeToTrip_s, 2) + ' s' : '—') + '</tr>' +
+                (r.gasModel === 'real' ? '<tr><td>Z at the flowing pressure (DAK)</td>' + td(_fmt(r.zAtFlowing, 3), true) + '</tr>' +
+                '<tr><td>Time to reach PSL, ideal gas (Z = 1)</td>' + td(isFinite(r.timeToTrip_ideal_s) ? _fmt(r.timeToTrip_ideal_s, 2) + ' s' : '—', true) + '</tr>' : '') +
                 '<tr><td>Section gas temperature</td>' + td(_u(r.sectionTemp_F, 'temperature', 0, '°F'), true) + '</tr>' +
                 '<tr><td>False-trip margin</td>' + td(_u(inputs.safetyMargin_psig, 'pressure', 0, 'psi'), true) + '</tr>' +
                 '<tr><td>WHSIP (reference)</td>' + td(r.whsip_psig == null ? '—' : _u(r.whsip_psig, 'pressureG', 0, 'psig'), true) + '</tr>' +
@@ -1511,8 +1621,8 @@
               '</div>' +
             '</div>' +
             '<div style="font-size:11px;color:#8b949e;margin-top:8px;line-height:1.5"><b>Notes</b> ' +
-              'Ideal-gas mole balance: dP/dt = q<sub>leak</sub>·P<sub>b</sub>·T/(T<sub>b</sub>·V). Pass when the set point is at least the false-trip margin ' +
-              'below P_flow, above 0 psig, and reached within the required detection time: (P_flow − PSL)/(dP/dt) ≤ t. ' +
+              'Real-gas mole balance (Z by DAK): d(P/Z)/dt = q<sub>leak</sub>·P<sub>b</sub>·T/(T<sub>b</sub>·V). Pass when the set point is at least the false-trip margin ' +
+              'below P_flow, above 0 psig, and reached within the required detection time. ' +
               'Well inflow and choke outflow are held at their pre-leak rates; both rise/fall to slow a real drawdown, so allow margin on the time. ' +
               'v3.0: the check was "drawdown pressure ≥ WHSIP", which a flowing well (P_flow &lt; WHSIP) can never meet, and the old PSL ' +
               '(end-of-window pressure less the margin) was not reached within the window.</div>';
@@ -1659,6 +1769,13 @@
 //                           engine the pre-4.6.2 rule is used, with a
 //                           warning (also reachable as method
 //                           'legacy').
+//
+//   • 4.8: the page is a view over WTS_cheminj.nodeDose (the Chemical
+//     Injection engine and defaults): free water at SG 1.05 plus water
+//     condensed from the inflow (Bukacek), lean strength (MeOH 100, MEG
+//     80 wt %), glycol loss 1 %, chemical-library densities, no rate
+//     beyond the method range. method 'v462' = the 4.6.2 basis (free
+//     water 350 lb/bbl, page densities, glycol +5 %).
 //
 //   • Field units throughout. Gas in MMSCF/d; water in bbl/d; mass
 //     in lb/hr; volume in cc/min.
@@ -1845,6 +1962,28 @@
         }
         return { aq: aq, vap: vap, total: total, inRange: inRange, mode: mode };
     }
+    // 4.8 — the Hydrate page as a view over the Chemical Injection node engine (WTS_cheminj.nodeDose):
+    // same wt % rule, free + condensed water, methanol lost to the gas, lean strength and glycol loss,
+    // densities from the chemical library. Basis = the Chemical Injection defaults unless given:
+    // water SG 1.05, condensed water from the inflow (first segment's upstream P / T, Bukacek),
+    // lean strength = the chemical default (MeOH 100, MEG 80, DEG 90, TEG 95 wt %), glycol loss 1 %.
+    function _cjNode() { var C = _cj(); return (C && typeof C.nodeDose === 'function') ? C : null; }
+    function _basisOf(inp) {
+        var n = function (v, d) { var x = (v === '' || v == null) ? NaN : Number(v); return isFinite(x) ? x : d; };
+        return { sgw: n(inp.waterSG, 1.05), cond: inp.condensed === 'none' ? 'none' : 'buk',
+            leanPct: n(inp.leanPct, null), glyLossPct: n(inp.glyLossPct, 1), pIn_psia: n(inp.pIn_psia, null), tIn_F: n(inp.tIn_F, null) };
+    }
+    function _leanOf(key, b) {
+        if (b && b.leanPct != null) return b.leanPct;
+        var L = G.WTS_chemlib, c = L && L.find && L.find(CJ_KEY[key]);
+        return c && c.leanDef ? c.leanDef : 100;
+    }
+    function _nodeIn(key, qw, o, W) {
+        var b = o.basis || {};
+        return { chem: CJ_KEY[key], p_psia: o.P_psia, t_F: o.T_F, dT: o.dT == null ? 0 : o.dT, qw: qw, sgw: b.sgw, qg: o.qg_MMscfd,
+            cond: b.cond, pIn_psia: b.pIn_psia, tIn_F: b.tIn_F, leanPct: b.leanPct == null ? '' : b.leanPct, glyLossPct: b.glyLossPct,
+            W: W == null ? '' : W };
+    }
     function _lbhToCc(lbh, key) { var r = INHIB[key].rho; return r > 0 ? lbh / r * 3785.41 / 60 : 0; }
 
     // Required injection rate for a single segment.
@@ -1922,6 +2061,17 @@
     // Bisection on W (the total mass rate rises monotonically with W).
     function WTS_hydrate_wt_from_rate(ccMin, water_bpd, inhibitor, opts) {
         var key = _key(inhibitor), inh = INHIB[key], o = opts || {};
+        // 4.8: on the shared node engine (o.basis set) the wt % reached by a solution rate of ccMin
+        // is the inverse of WTS_cheminj.nodeDose (bisection on the rich wt %).
+        if (o.basis && !o.legacy && _cjNode()) {
+            if (!(ccMin > 0)) return 0;
+            var nd = function (W) { var r = _cjNode().nodeDose(_nodeIn(key, water_bpd, o, W)); return r.ok && !r.noRate ? r.inh.mL_min : Infinity; };
+            var lo2 = 0, hi2 = Math.min(99.9, _leanOf(key, o.basis) - 1e-6);
+            if (!(nd(1e-9) < Infinity) || nd(1e-9) <= 0) return 0;
+            if (nd(hi2) <= ccMin) return hi2;
+            for (var j = 0; j < 80; j++) { var md = 0.5 * (lo2 + hi2); if (nd(md) < ccMin) lo2 = md; else hi2 = md; }
+            return 0.5 * (lo2 + hi2);
+        }
         if (!(ccMin > 0) || !(water_bpd > 0) || !(inh.rho > 0)) return 0;
         var legacy = !!o.legacy, engine = !legacy && !!_cj();
         var target = ccMin * 60 / 3785.41 * inh.rho;      // lb/h
@@ -1967,6 +2117,14 @@
         var inhibKey = inp.inhibitor || 'methanol';
         var nodes = Array.isArray(inp.nodes) ? inp.nodes : [];
         var legacy = inp.method === 'legacy';
+        // 4.8: the shared node engine unless method 'legacy' (pre-4.6.2) or 'v462' (4.6.2: free water at
+        // 350 lb/bbl, page densities, glycol +5 %), or the Chemical Injection engine is not loaded.
+        var engine = !legacy && inp.method !== 'v462' && !!_cjNode();
+        var basis = _basisOf(inp);
+        if (basis.pIn_psia == null && nodes.length && nodes[0] && typeof nodes[0].P_upstream_psig === 'number' && isFinite(nodes[0].P_upstream_psig)
+            && typeof nodes[0].T_upstream_F === 'number' && isFinite(nodes[0].T_upstream_F)) {
+            basis.pIn_psia = Math.max(nodes[0].P_upstream_psig + 14.696, 14.696); basis.tIn_F = nodes[0].T_upstream_F;
+        }
 
         var safety = (typeof inp.safetyMargin_F === 'number' && isFinite(inp.safetyMargin_F) && inp.safetyMargin_F >= 0)
             ? inp.safetyMargin_F : 5; // °F safety margin
@@ -2005,8 +2163,10 @@
             var depressionRequired = T_hyd - (T_prot - safety);
             if (depressionRequired < 0) depressionRequired = 0;
 
-            var inj = WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
-                { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
+            var inj = engine
+                ? _engineNode(depressionRequired, qw, inhibKey, { qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn, dT: depressionRequired, basis: basis })
+                : WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
+                    { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
             var nw = inj.warnings.slice();
             if (T_hyd < 32) {
                 nw.push('Hydrate temperature ' + _uT(T_hyd, 1) + ' is below ' + _uT(32, 0)
@@ -2018,6 +2178,8 @@
                 msg = 'NO INHIBITOR REQUIRED';
             } else if (risk === 'red') {
                 msg = 'MORE INHIBITOR HAS TO BE ADDED TO PREVENT HYDRATE FORMATION';
+            } else if (inj.noRate) {
+                msg = 'NO RATE: the required strength is beyond the method range or the lean strength';
             } else {
                 msg = 'Inject ' + inj.total_cc_min.toFixed(1) + ' cc/min at this node';
             }
@@ -2041,6 +2203,11 @@
                 vapour_lb_hr:           inj.vapour_lb_hr,
                 total_lb_hr:            inj.total_lb_hr,
                 allowance_factor:       inj.allowance_factor,
+                solution_lb_hr:         inj.solution_lb_hr != null ? inj.solution_lb_hr : inj.total_lb_hr,
+                water_free_lb_hr:       inj.water_free_lb_hr != null ? inj.water_free_lb_hr : qw * 350 / 24,
+                water_cond_lb_hr:       inj.water_cond_lb_hr || 0,
+                lean_pct:               inj.lean_pct != null ? inj.lean_pct : 100,
+                no_rate:                !!inj.noRate,
                 warnings:               nw,
                 message:                msg
             });
@@ -2062,7 +2229,40 @@
             waterRate_bpd:            qw,
             gasFlowRate_MMscfd:       inp.gasFlowRate_MMscfd,
             safetyMargin_F:           safety,
+            engine:                   engine ? 'cheminj' : (legacy ? 'legacy' : 'v462'),
+            basis:                    engine ? { sgw: basis.sgw, cond: basis.cond, leanPct: _leanOf(_key(inhibKey), basis),
+                                        glyLossPct: basis.glyLossPct, pIn_psia: basis.pIn_psia, tIn_F: basis.tIn_F } : null,
             warnings:                 warnings
+        };
+    }
+    // One node on the shared engine, mapped to the WTS_hydrate_injection_rate fields (lb/h, cc/min of
+    // the injected solution). total_lb_hr = pure inhibitor injected; solution_lb_hr includes the lean water.
+    function _engineNode(dT, qw, inhibKey, o) {
+        var key = _key(inhibKey), r = _cjNode().nodeDose(_nodeIn(key, qw, o, null)), w = [];
+        if (!r.ok) {
+            return { wt_pct_needed: 0, wt_pct_ham: 0, wt_pct_nb: null, method_used: null, inhibitor_lb_hr: 0, vapour_lb_hr: 0, total_lb_hr: 0,
+                solution_lb_hr: 0, inhibitor_cc_min: 0, allowance_factor: 1, total_cc_min: 0, marginal: false, overMax: false,
+                water_free_lb_hr: 0, water_cond_lb_hr: 0, lean_pct: null, warnings: (r.errors || []).slice() };
+        }
+        var inh = r.inh, aq = inh.aq / 24, pure = inh.pure_lb_d / 24, lean = r.leanPct;
+        if (r.methodUsed === 'nb') w.push('Nielsen–Bucklin governs: ' + _fmt(r.W, 1) + ' wt % (Hammerschmidt ' + _fmt(r.W_ham, 1) + ' wt % under-predicts at this strength).');
+        r.warnings.forEach(function (x) { if (!/^(Methanol vapour-loss correlation|Condensed water at)/.test(x)) w.push(x); });
+        if (r.water && r.water.cond > 0 && o.T_F < 60) w.push('Condensed water at ' + _uT(o.T_F, 1) + ' is extrapolated below the ' + _uT(60, 0) + ' limit of the Bukacek correlation.');
+        if (r.reason === 'beyond_range') w.push('✗ Required ' + _fmt(r.W, 1) + ' wt % is beyond the method range: no rate given. Heat or stage the pressure drop.');
+        else if (r.reason === 'lean_too_weak') w.push('✗ Lean strength ' + _fmt(lean, 0) + ' wt % is not above the required ' + _fmt(r.W, 1) + ' wt %: no rate given.');
+        else if (r.marginal) w.push('⚠ Required ' + _fmt(r.W, 1) + ' wt % is high: chemical-only inhibition is marginal. Consider heating or staging the choke.');
+        if (key === 'methanol' && !(o.qg_MMscfd > 0) && dT > 0) w.push('No gas rate entered: methanol lost to the gas is not included.');
+        if (key === 'methanol' && inh.K != null && r.inh.vap > 0) {
+            var ml = _cj().methanolLoss(o.P_psia, o.T_F, r.W);
+            if (!ml.inRange) w.push('Methanol vapour-loss correlation used outside its range (' + _uT(-10, 0) + ' to ' + _uT(100, 0) + ', '
+                + _uPa(100) + ' to ' + _uPa(5000) + ', up to 70 wt %).');
+        }
+        return {
+            wt_pct_needed: dT > 0 ? r.W : 0, wt_pct_ham: dT > 0 ? r.W_ham : 0, wt_pct_nb: dT > 0 ? r.W_nb : null, method_used: dT > 0 ? r.methodUsed : null,
+            inhibitor_lb_hr: aq, vapour_lb_hr: inh.vap / 24, total_lb_hr: pure, solution_lb_hr: inh.solution_lb_d / 24,
+            inhibitor_cc_min: pure > 0 ? inh.mL_min * aq / pure : 0, allowance_factor: aq > 0 ? pure / aq : 1, total_cc_min: inh.mL_min,
+            marginal: !!r.marginal, overMax: !!r.overMax, noRate: !!r.noRate,
+            water_free_lb_hr: r.water.free / 24, water_cond_lb_hr: r.water.cond / 24, lean_pct: lean, warnings: w
         };
     }
     // ═══════════════════════════════════════════════════════════════
@@ -2132,8 +2332,11 @@
     function _tl() { return _metric() ? '°C' : '°F'; }
     function _uT(v, d)  { return _fmt(_uval(v, 'temperature'), d) + ' ' + _tl(); }   // temperature
     function _uDT(v, d) { return _fmt(_uval(v, 'tempDelta'), d) + ' ' + _tl(); }     // temperature difference
-    // The 5 °F screening margin of the Chemical Injection banner, in the display system.
+    // The 5 °F default margin of this page, in the display system (banner).
     function _cjMarginTxt() { return _uDT(5, _metric() ? 1 : 0); }
+    // The Chemical Injection margin with the correlation hydrate temperature (WTS_chemlib.marginF, 10 °F).
+    function _cjMarginF() { var L = G.WTS_chemlib, m = L && L.defaults && L.defaults.marginF; return (typeof m === 'number' && isFinite(m)) ? m : 10; }
+    function _cjMarginCjTxt() { return _uDT(_cjMarginF(), _metric() ? 1 : 0); }
 
     // Rate fields filled by the page (true) or typed by the user (false).
     // A blank or zero field always counts as page-filled. After a reload the
@@ -2253,8 +2456,8 @@
         // vapour loss as that page, on the free water only.
         var cjLink = ''
             + '<div class="info-bar rp-skip" id="wts_hydrate_cjlink" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'
-            +   '<span>Screening estimate: free water only, methanol vapour loss from the gas rate, <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> default margin. '
-            +   'Full design with condensed water, J-T cooling and pump settings:</span>'
+            +   '<span>Same engine as Chemical Injection (free and condensed water, methanol lost to the gas): the same rate for the same node and margin. Default margin <span id="wts_hydrate_cjmargin" style="white-space:nowrap">' + _cjMarginTxt() + '</span> here, <span id="wts_hydrate_cjmargin2" style="white-space:nowrap">' + _cjMarginCjTxt() + '</span> on Chemical Injection. '
+            +   'Spread, J-T cooling and pump settings:</span>'
             +   '<button type="button" class="btn btn-secondary" id="wts_hydrate_gocj" style="padding:6px 12px">Chemical Injection &rarr;</button>'
             + '</div>';
 
@@ -2348,8 +2551,9 @@
         var T_hyd     = WTS_hydrate_temp(P_dn_psia, sy.gasSG);
         var T_prot    = Math.min(seg.T_downstream_F, seg.T_target_F);
 
+        var b = (_lastRes && _lastRes.basis) || null;
         var W_eff = WTS_hydrate_wt_from_rate(seg.local_inj_cc_min, sy.qw, sy.inhibKey,
-            { qg_MMscfd: sy.qg, P_psia: P_dn_psia, T_F: seg.T_downstream_F });
+            { qg_MMscfd: sy.qg, P_psia: P_dn_psia, T_F: seg.T_downstream_F, basis: b });
         var dT    = W_eff > 0 ? _designDep(W_eff, sy.inhibKey) : 0;
         var T_hyd_inj = T_hyd - dT;
 
@@ -2477,16 +2681,23 @@
                     +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)       + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.depression_required_F, 'tempDelta'), 1) + '</td>'
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
-                    +   '<td>' + _fmt(rn2.injection_rate_cc_min, 1) + '</td>'
+                    +   '<td>' + (rn2.no_rate ? 'no rate' : _fmt(rn2.injection_rate_cc_min, 1)) + '</td>'
                     +   '<td>' + _fmt(local, 1)                     + '</td>'
                     +   '<td style="color:' + _riskColor(rn2.hydrate_risk) + ';font-weight:600">' + rn2.hydrate_risk.toUpperCase() + '</td>'
                     + '</tr>';
             }
-            var lossTxt = (inhibKey === 'methanol')
-                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ Sm³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
-                         : 'incl. 30% vapour-phase allowance')
-                : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance';
+            var rb = results.basis;
+            var lossTxt = rb
+                ? _fmt(rb.leanPct, 0) + ' wt % solution; free water at SG ' + _fmt(rb.sgw, 2) + (rb.cond === 'buk' && rb.pIn_psia != null ? ' plus water condensed from the inflow' : '')
+                  + (inhibKey === 'methanol' ? ', methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ Sm³/d' : 'MMscf/d')
+                                             : ', ' + _fmt(rb.glyLossPct, 0) + '% glycol loss') + ': the Chemical Injection engine and defaults'
+                : (inhibKey === 'methanol' ? 'incl. 30% vapour-phase allowance' : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance');
             var allWarn = results.warnings.slice();
+            // 4.8: below the Chemical Injection margin with the correlation hydrate temperature.
+            if (rb && safety < _cjMarginF() - 1e-9) {
+                allWarn.push('⚠ The ' + mTxt + ' margin is below the ' + _cjMarginCjTxt() + ' that Chemical Injection uses with the correlation hydrate temperature: '
+                    + 'rates here are lower than on that page for the same node. Use ' + _cjMarginCjTxt() + ' unless the hydrate temperature is measured.');
+            }
             var tableHTML = ''
                 + '<div style="overflow-x:auto;max-width:100%"><table class="dtable" style="font-size:11px">'
                 +   '<tr><th>Segment</th><th>T<sub>hyd</sub> (' + _tl() + ')</th><th>T<sub>op</sub> (' + _tl() + ')</th>'
@@ -2533,6 +2744,8 @@
         document.addEventListener('wts:unit-system-changed', function () {
             var cjm = _byId('wts_hydrate_cjmargin');
             if (cjm) cjm.textContent = _cjMarginTxt();
+            var cjm2 = _byId('wts_hydrate_cjmargin2');
+            if (cjm2) cjm2.textContent = _cjMarginCjTxt();
             if (!_byId('wts_hydrate_summary') || !_byId('wts_hydrate_run')) return;
             var U = G.WTS_units;
             if (U && U.runCanonical) U.runCanonical(function () { _runHydrateUI(); }); else _runHydrateUI();
@@ -2614,7 +2827,12 @@
 //     the standard expansion-factor (Y) chart and sonic ΔP/P1 limit for k = 1.3.
 //   • Flammability radii are scaled from a baseline footprint
 //       y0=20, x0=36, s0=45 ft   at Q=25 MMscfd, wind=20 mph
-//     using sqrt(Q) and small wind-tilt correction.
+//     using sqrt(Q) and small wind-tilt correction. The baseline has no
+//     published source: the page labels it illustrative (4.8) and points to
+//     the Dispersion page for a screening estimate.
+//   • 4.8: RO discharge coefficient Cd input (default 1, conservative upper
+//     bound); critical pressure behind the RO r_c·P1 (r_c 0.551, k 1.27, was
+//     0.5·P1) and a choked / sub-critical note at the tank rating.
 // ════════════════════════════════════════════════════════════════════
 
 (function () {
@@ -2696,9 +2914,12 @@
         if (!(Cv > 0) || !(P1_psia > 0) || !(gasSG > 0) || !(T_R > 0)) return 0;
         // Critical-flow Cv gas equation (P2 ≤ ~0.5·P1):
         //   Q [SCFH] = 816·Cv·P1 / sqrt(SG·T_R)
-        // (equivalently ISA 1360·Cv·P1·Y·sqrt(x/(G·T)) with Y = 0.667,
-        // x = xT ≈ 0.72). The old code used 1360·Cv·P1/sqrt(SG·T) as SCF/DAY,
-        // understating blowby ~14×.
+        // 4.8 (audit safety-lcv-blowby-constant-comment): this is NOT equal to the ISA
+        // choked form 1360·Cv·P1·Fk·xT·Y·sqrt(x/(G·T)) with Y = 0.667, x = xT = 0.72
+        // (1360·0.667·√0.72 = 769.7): 816 is 6 % above it for Fk = 1 and 11 % above it
+        // for natural gas (k 1.27, Fk 0.907). Kept as a conservative upper bound on the
+        // blowby (a larger blowby is the safe side for tank protection).
+        // The old code used 1360·Cv·P1/sqrt(SG·T) as SCF/DAY, understating blowby ~14×.
         var Q_scfh = 816 * Cv * P1_psia / Math.sqrt(gasSG * T_R);
         return Q_scfh * 24 * 1e-6; // MMscfd
     }
@@ -2715,7 +2936,14 @@
      * @param {number} T_R              gas temperature (°Rankine)
      * @returns {{d_64ths:number, d_inch:number, regime:string}}
      */
-    function WTS_ro_size(Q_target_MMscfd, P1_psia, gasSG, T_R) {
+    // 4.8 (audit safety-improve-liquidline-method): discharge coefficient Cd on the RO (default 1 =
+    // the ideal-nozzle upper bound, conservative for tank protection: the largest flow per bore, so the
+    // smallest required bore). A sharp-edged plate in choked gas flow runs below 1; a lower Cd enlarges
+    // the bore needed for the same vent capacity.
+    var K_GAS = 1.27, R_CRIT = Math.pow(2 / (K_GAS + 1), K_GAS / (K_GAS - 1));   // 0.5512
+    function _cd(cd) { cd = Number(cd); return (isFinite(cd) && cd > 0 && cd <= 1) ? cd : 1; }
+    function WTS_ro_size(Q_target_MMscfd, P1_psia, gasSG, T_R, Cd) {
+        Cd = _cd(Cd);
         Q_target_MMscfd = Number(Q_target_MMscfd);
         P1_psia = Number(P1_psia);
         gasSG   = Number(gasSG);
@@ -2723,7 +2951,7 @@
         if (!(Q_target_MMscfd > 0) || !(P1_psia > 0) || !(gasSG > 0) || !(T_R > 0)) {
             return { d_64ths: 0, d_inch: 0, regime: 'critical' };
         }
-        var d_sq = Q_target_MMscfd * Math.sqrt(gasSG * T_R) / (RO_K * P1_psia);
+        var d_sq = Q_target_MMscfd * Math.sqrt(gasSG * T_R) / (Cd * RO_K * P1_psia);
         var d_64 = Math.sqrt(Math.max(0, d_sq));
         return {
             d_64ths: d_64,
@@ -2735,13 +2963,14 @@
     /**
      * Inverse of WTS_ro_size — given bore (64ths), what flow does it pass.
      */
-    function WTS_ro_flow(d_64ths, P1_psia, gasSG, T_R) {
+    function WTS_ro_flow(d_64ths, P1_psia, gasSG, T_R, Cd) {
+        Cd = _cd(Cd);
         d_64ths = Number(d_64ths);
         P1_psia = Number(P1_psia);
         gasSG   = Number(gasSG);
         T_R     = Number(T_R);
         if (!(d_64ths > 0) || !(P1_psia > 0) || !(gasSG > 0) || !(T_R > 0)) return 0;
-        return RO_K * d_64ths * d_64ths * P1_psia / Math.sqrt(gasSG * T_R);
+        return Cd * RO_K * d_64ths * d_64ths * P1_psia / Math.sqrt(gasSG * T_R);
     }
 
     /**
@@ -2859,6 +3088,7 @@
         var qGas_MMscfd = Number(inputs.gasFlowRate_MMscfd);
         var T_F         = Number(inputs.gasTemp_F);
         var lcv_size    = Number(inputs.lcv_size_in);
+        var ro_cd       = _cd(inputs.ro_cd);
         var ro_size_64  = Number(inputs.ro_size_64ths);
         var vent_NPS    = Number(inputs.vent_NPS);
         var vent_sch    = Number(inputs.vent_sch);
@@ -2895,19 +3125,22 @@
         // 4. Required RO bore size to drop Q_lcv → Q_vent at separator pressure
         var ro_target_size = NaN;
         if (ro_required && Q_vent > 0) {
-            ro_target_size = WTS_ro_size(Q_vent, P1_psia, gasSG, T_R).d_64ths;
+            ro_target_size = WTS_ro_size(Q_vent, P1_psia, gasSG, T_R, ro_cd).d_64ths;
         }
 
         // 5. Throughput of installed RO at the design pressure
         var Q_ro_installed = isFinite(ro_size_64) && ro_size_64 > 0
-            ? WTS_ro_flow(ro_size_64, P1_psia, gasSG, T_R)
+            ? WTS_ro_flow(ro_size_64, P1_psia, gasSG, T_R, ro_cd)
             : NaN;
 
-        // 6. Pressure downstream of RO at choked flow ≈ 0.5 · P1 (critical
-        //    pressure ratio for natural gas, k≈1.27).  Subtract 14.7 to
-        //    return psig.
-        var p_down_ro_psig = 0.5 * P1_psia - 14.7;
+        // 6. Critical (choked-flow) pressure behind the RO: r_c·P1 with
+        //    r_c = (2/(k+1))^(k/(k−1)) = 0.551 for k = 1.27 (was 0.5·P1).
+        //    The RO stays choked while the tank pressure is below it; at a
+        //    higher tank pressure the RO is sub-critical and passes less than
+        //    the choked rate used above (conservative), so only a note.
+        var p_down_ro_psig = R_CRIT * P1_psia - 14.7;
         if (p_down_ro_psig < 0) p_down_ro_psig = 0;
+        var ro_choked_at_tank = (tankP_psig + 14.7) <= R_CRIT * P1_psia;
 
         // 7. Protection status
         var protection_status = 'green';
@@ -2954,6 +3187,10 @@
             ro_required_size_64ths: isFinite(ro_target_size) ? ro_target_size : null,
             protection_status: protection_status,
             p_downstream_ro_psig: p_down_ro_psig,
+            p_critical_ro_psig: p_down_ro_psig,
+            ro_choked_at_tank_rating: ro_choked_at_tank,
+            ro_cd: ro_cd,
+            flammability_basis: 'illustrative',
             flammability: flammability,
             rationale: rationale
         };
@@ -3097,6 +3334,8 @@
         + '      <div class="fg">'
         + '        <div class="fg-item"><label>RO Size (64ths in)</label>'
         + '          <input type="number" id="wts_ll_ro_size" value="58" step="1"></div>'
+        + '        <div class="fg-item"><label>RO Discharge Coefficient Cd</label>'
+        + '          <input type="number" id="wts_ll_ro_cd" value="1" step="0.01" min="0.5" max="1"></div>'
         + '        <div class="fg-item"><label>Tank Max Design (psig)</label>'
         + '          <input type="number" id="wts_ll_tank_p" value="50" step="5"></div>'
         + '        <div class="fg-item"><label>Tank Type</label>'
@@ -3196,6 +3435,7 @@
             gasTemp_F:                 _val('wts_ll_t_oil',  100),
             lcv_size_in:               _val('wts_ll_lcv',    4),
             ro_size_64ths:             _val('wts_ll_ro_size', 58),
+            ro_cd:                     _val('wts_ll_ro_cd', 1),
             vent_NPS:                  _val('wts_ll_vent_nps', 6),
             vent_sch:                  _val('wts_ll_vent_sch', 40),
             vent_length_ft:            _val('wts_ll_vent_len', 100),
@@ -3269,10 +3509,15 @@
         + '      <td style="padding:4px 6px;text-align:right">' + roTPut + '</td></tr>'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO Adequacy</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + roOk + '</td></tr>'
-        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">P downstream of RO</td>'
-        + '      <td style="padding:4px 6px;text-align:right">' + _u(r.p_downstream_ro_psig, 'pressureG', 0, 'psig') + '</td></tr>'
+
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Standard-volume basis</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + (_metric() ? '15.6 °C / 101.35 kPa' : '60 °F / 14.7 psia') + ' (Cv and orifice equations)</td></tr>'
+        + '</table>'
+        + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:6px">'
+        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Critical pressure behind the RO (choked, Cd ' + r.ro_cd.toFixed(2) + ')</td>'
+        + '      <td style="padding:4px 6px;text-align:right">' + _u(r.p_downstream_ro_psig, 'pressureG', 0, 'psig') + '</td></tr>'
+        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO at the tank rating</td>'
+        + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_choked_at_tank_rating ? 'choked' : 'sub-critical (passes less: the choked sizing is conservative)') + '</td></tr>'
         + '</table>'
         + '<div style="margin-top:8px;padding:8px;border-radius:4px;font-size:11px;'
         +   'background:rgba(88,166,255,0.06);border:1px solid rgba(88,166,255,0.18);color:var(--text2,#c9d1d9)">'
@@ -3292,8 +3537,8 @@
         + '          <td style="padding:4px 6px;text-align:right;font-weight:700">' + lenU(fl.s_ft) + '</td></tr>'
         + '    </table>'
         + '    <div style="margin-top:8px;font-size:10px;color:var(--text3,#8b949e)">'
-        + '      Simplified jet-flame envelope scaled by √(Q/25) with wind tilt. '
-        + '      Use for screening — confirm with detailed dispersion modelling.'
+        + '      Illustrative only: a fixed baseline footprint at a reference rate and wind, scaled by √Q '
+        + '      with a wind tilt, not a published dispersion method. For a screening estimate use the Dispersion page.'
         + '    </div>'
         + '  </div>'
         + '</div>'
@@ -3816,6 +4061,13 @@
             return out;
         }
 
+        // 4.8 (audit safety-pipelife-thickwall): B31.3 Eq. (3a) holds only for t < D/6 (§304.1.2(b));
+        // a thicker wall needs a special design (Lamé or equivalent): flag it, the MAWP is screening only.
+        var odTW = getOD(nps);
+        out.thick_wall = measured >= odTW / 6;
+        if (out.thick_wall) {
+            warnings.push('Wall ' + _u(measured, 'lengthSmall', 3, 'in') + ' is at least D/6 of the ' + _u(odTW, 'lengthSmall', 3, 'in') + ' OD: B31.3 Eq. 3a is outside its range (§304.1.2(b)); the MAWP is screening only (special design: Lamé).');
+        }
         // Sanity warnings.
         if (failWT >= measured) {
             warnings.push('Failure wall thickness >= measured WT — segment is already at/below failure.');

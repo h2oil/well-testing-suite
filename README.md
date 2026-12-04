@@ -7,7 +7,7 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 
 - **Web app:** <https://welltest.h2oil.co.uk>, or open `well-testing-app.html` from this repository
 - **iOS app:** free, with no in-app purchases, no account and no analytics (see [ios-app/README.md](ios-app/README.md))
-- **Current release:** v4.2 (2026-11-10)
+- **Current release:** v4.8 (2026-12-05); the version under the logo and on the in-app Release Notes page is always the current one
 - **Contact:** software@h2oil.co.uk
 
 ---
@@ -18,6 +18,7 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 - [Feature catalogue](#feature-catalogue)
 - [PRiSM: well test analysis](#prism-well-test-analysis)
 - [PRiSM DFIT: fracture injection tests](#prism-dfit-fracture-injection-tests)
+- [Well Performance and Well Dynamics](#well-performance-and-well-dynamics)
 - [Build-up Surveillance](#build-up-surveillance)
 - [Live data: Mini WellOS, Modbus and the historian](#live-data-mini-wellos-modbus-and-the-historian)
 - [Units, standard conditions and standards](#units-standard-conditions-and-standards)
@@ -33,13 +34,22 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 
 ## Highlights
 
-- **57 calculators and tools** in 9 sidebar groups: metering, chokes, flowlines, test-system safety,
-  chemical injection, well kill, separators, flare radiation and emissions, PVT, IPR and deliverability, process
-  equipment, electrical and field conversions.
+- **62 calculators and tools** (plus the Dashboard, Help, Client & Well Info, Well Comparison and Privacy pages) in
+  9 sidebar groups: metering, chokes, flowlines, test-system safety, chemical injection, well kill, separators,
+  flare radiation and emissions, PVT, nodal analysis and transient well simulation, IPR and deliverability,
+  process equipment, electrical and field conversions.
 - **Well Test Simulator:** a live process model of the test spread (wellhead → ESD valve → choke →
   heater → separator → surge tank → gauge tank, with gas to flare), in 3D or as a 2D schematic, with an
   optional second surge tank and cyclonic desander (upstream of the choke) with sand and choke erosion screening,
   + heater inlet choke, bypass destination (burner line or production line) and a cushion-unload scenario.
+- **Well Performance (nodal analysis):** inflow and outflow of the well model — operating point, stability limit,
+  maximum rate, bean for a target rate, deviated wells, 10 lift correlations (Beggs & Brill the default) and a
+  correlation per section, PVT families, flowing temperature, chokes, liquid loading, erosion and hydrate checks,
+  sensitivities, tubing design, gas lift and ESP design, VLP tuning to tests, studies (cases, depletion forecast,
+  lift screening, envelope, tornado), lift-curve / PVT table export and a run over all wells.
+- **Well Dynamics:** plays the same well model in time with a 1-D drift-flux engine — gas-well loading and
+  unloading, shut-in afterflow and build-up, bean schedules, foamer, intermittent cycles, oil start-up, gas-lift
+  unloading valve by valve and ESP start-up — with an animated wellbore, charts, recorder, replay files and reports.
 - **PRiSM:** pressure-transient and decline/rate-transient analysis with 46 models,
   Levenberg–Marquardt regression, auto-match, deconvolution, gas m(p), a skin check and a report.
 - **PRiSM DFIT:** diagnostic fracture injection tests from data health to closure, after-closure
@@ -48,7 +58,8 @@ packaged as a free iOS app, **H2Oil Well Testing**.
   tracks skin, k, p* and productivity index over time, with alerts, a rule-based review and sign-off.
 - **Mini WellOS:** a live SCADA view driven by Modbus TCP/RTU or by the simulator, with alarms,
   trends and an in-browser SQLite historian.
-- **Imperial ⇄ metric** on every page, and a standard-conditions selector for gas volumes.
+- **Imperial ⇄ metric** on every page (absolute / gauge pressure and Sm³ labels), a standard-conditions
+  selector for gas volumes, and one number format (the 1,5 decimal-comma option) for the screen, reports and exports.
 - **Reports:** PDF and PNG export of any page, a one-click Quick Report of the whole job (Daily and
   Final templates), CSV/JSON export, and `.h2oilproj` project files that hold several wells.
 - **Offline and private:** every calculation runs on your device. Without signing in there is no
@@ -59,7 +70,9 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 
 ## Feature catalogue
 
-Every page below is in the app's sidebar, in the same groups and order. Pages marked *(plug-in)*
+Every page below is in the app's sidebar. The tables group the pages by topic; the sidebar itself has nine
+groups — Overview, Metering & Chokes, Well Test & Flowlines, Production & Reservoir, Live Data, Test System
+Safety, Separation & Process, Flare & Relief, Fluids & Utilities — and its search box finds any page. Pages marked *(plug-in)*
 are self-registering files in `prism-build/4N-calc-*.js` / `6N-*.js`. The other pages are in the
 host route table (`const pages = {…}` in `well-testing-app.html`).
 
@@ -116,6 +129,8 @@ host route table (`const pages = {…}` in `well-testing-app.html`).
 | Gas Deliverability & AOF *(plug-in)* | Back-pressure (C, n) and LIT analysis of flow-after-flow, isochronal, modified isochronal and single-point tests |
 | Oil Well IPR *(plug-in)* | Straight-line PI, Vogel / composite with Standing flow efficiency, Fetkovich, future IPR |
 | Gas Lift Design *(plug-in)* | Injection-gas gradient, point of injection, gas requirement, unloading-valve spacing and valve schedule (API RP 11V6) |
+| Well Performance *(plug-in, hub)* | Nodal analysis on one well model shared with Well Dynamics: seven steps from fluid to report, IPR / VLP system plot with drag handles, traverse, sensitivities, gas lift and ESP design, VLP tuning, studies and all-wells runs (see [Well Performance and Well Dynamics](#well-performance-and-well-dynamics)); the hub also holds Oil Well IPR, Gas Deliverability & AOF and Gas Lift Quick Design |
+| Well Dynamics *(plug-in)* | Transient simulation of the same well model in time: loading / unloading, shut-in and build-up, bean schedules, gas-lift unloading, ESP start-up, recorder, replay files and reports |
 | Build-up Surveillance *(plug-in)* | Shut-ins found in permanent-gauge data, each full build-up interpreted automatically, skin / k / p* / PI trends with alerts, review and sign-off (see [Build-up Surveillance](#build-up-surveillance)) |
 
 ### Separation & Vessels
@@ -265,6 +280,33 @@ permeability and far-field extension reading (gate G6) and the uncertainty torna
 
 ---
 
+## Well Performance and Well Dynamics
+
+**Well Performance** (Production & Reservoir → Well Performance hub) is a nodal-analysis page on one
+well model per well (fluid, reservoir, well, surface), kept in the project file and shared with Well Dynamics.
+
+- **Steps:** ① Fluid ② Reservoir ③ Well ④ Surface ⑤ Solve ⑥ Match ⑦ Report, with a KPI strip, an SVG well
+  schematic coloured by a property and drag handles on the system plot.
+- **Inflow:** straight-line PI, Vogel / composite, Fetkovich, Jones-Blount-Glaze, Darcy and LIT, water-cut
+  composite, horizontal, fractured, multilayer, transient and injector models, and a hand-off from Build-up
+  Surveillance.
+- **Outflow:** Beggs & Brill (the default), Hagedorn & Brown, Gray, Duns & Ros, Cullender-Smith and others, a
+  correlation per MD / inclination section, linear, relaxation or enthalpy-balance flowing temperature, and
+  choke models.
+- **Answers:** operating points and the stability limit, rate at a bean or THP, maximum rate, bean for a target
+  rate, liquid loading, erosion and hydrate checks, one- and two-variable sensitivities, tubing-size design,
+  gas-lift and ESP design, VLP tuning to well tests, studies and lift-curve / PVT tables.
+- Methods without a verified published example are labelled *provisional* and are never the default.
+
+**Well Dynamics** (its own row after the Well Performance hub) plays the well model in time: a 1-D drift-flux
+engine along the measured depth with a mass balance every step, a radial line-source reservoir, gas-well loading
+and unloading, shut-in afterflow and build-up, bean schedules in time, foamer, intermittent cycles, oil start-up,
+gas-lift unloading valve by valve and ESP start-up and ramp. Steady runs settle on the nodal operating point.
+The page shows an animated wellbore on the true trajectory, a depth log and charts with the live IPR / VLP
+point, and keeps a recorder, CSV, `.wdrun` replay files, cases in the well model and reports.
+
+---
+
 ## Build-up Surveillance
 
 Build-up Surveillance (Production & Reservoir → Build-up Surveillance, new in v3.3) reads months of
@@ -369,13 +411,15 @@ troubleshooting are in [tools/modbus-bridge/README.md](tools/modbus-bridge/READM
 ## Units, standard conditions and standards
 
 - **Imperial ⇄ metric:** a Units switch in the header changes every page between oilfield units
-  (psi, °F, ft, bbl, MSCF/D, BPD) and metric (kPa, °C, m, m³, 10³ m³/d, sm³/sm³). Calculations run
+  (psi, °F, ft, bbl, MSCF/D, BPD) and metric (kPa, °C, m, m³, 10³ Sm³/d, Sm³/Sm³; absolute pressures read
+  psia / kPa(a) next to gauge psig / kPa(g)). Calculations run
   in field units, and conversion happens at the inputs and results, so both systems give the same
   answer.
 - **Standard conditions:** a Std selector next to Units: calculator default, 60 °F at
   14.696 / 14.65 / 14.73 psia, 15 °C at 101.325 kPa, or 0 °C at 101.325 kPa (normal). The
   gas-volume calculators state the basis they used.
-- **Decimal comma:** an optional input mode for locales that use a comma.
+- **Number format:** the 1,5 option sets one format for inputs, results, reports and CSV / JSON exports — off:
+  1,234.5; on: 1234,5 — whatever the browser language.
 
 Standards and methods cited in the calculators:
 
@@ -453,7 +497,7 @@ Or use the hosted copy at <https://welltest.h2oil.co.uk>.
 without a connection and offers a reload when a new version is available. A few optional features
 download a pinned library from a public CDN the first time they are used (three.js for the 3D
 views, SheetJS for Excel import/export, SQLite WASM / sql.js for the historian); these are cached
-too and checked against a SHA-384 hash before use (SheetJS excepted). Everything else,
+too and checked against a SHA-384 hash before use. Everything else,
 including all calculations, works with no network.
 
 ### iOS
@@ -470,13 +514,14 @@ Manager, Xcode Cloud) are in [ios-app/README.md](ios-app/README.md).
 - All calculations run on your device. Without an account no H2Oil server receives inputs, results
   or files.
 - **Web version only, optional (since v4.0; offered when the app first opens, or use it as a guest):** a cloud account — sign in with an e-mail
-  code or a supported sign-in provider — stores the projects you save to it in our UK / EU cloud database, with
+  code or a supported sign-in provider — stores the projects you save to it in our cloud database (the Privacy
+  notice says where the data is held), with
   history, export of everything and account deletion. The iOS app has no accounts. The full text is in
   the Privacy notice (<https://welltest.h2oil.co.uk/privacy.html>) and the Terms of Use
   (<https://welltest.h2oil.co.uk/terms.html>).
 - Inputs and results are stored in the browser's local storage (or the iOS app's own storage);
   exports and project files are created only when you save them.
-- **Web version only:** anonymous Google Analytics 4 usage counts (page views, fixed button and
+- **Web version only, after Accept in the consent banner:** anonymous usage counts (page views, fixed button and
   model names, a few UI counters). An allow-list filter drops everything else before sending: no
   input values, no client or well names, no results, no file contents and no typed text. Blocking
   analytics does not affect any feature.
@@ -494,7 +539,7 @@ jsPDF, html2canvas, SheetJS Community Edition, SQLite WASM, sql.js).
 ### Repository layout
 
 ```
-well-testing-app.html     Single source of truth for the web app (~153k lines)
+well-testing-app.html     Single source of truth for the web app (~191k lines, about 13 MB)
 sw.js                     Offline service worker (web only)
 prism-build/              Module sources, build scripts and tests
   01-21                   PRiSM core: engine, models, plots, regression, auto-match, PVT, deconvolution …
@@ -503,17 +548,22 @@ prism-build/              Module sources, build scripts and tests
   33-37, 39, 51-52        PRiSM workflow, semilog/skin, RTA/DCA, report, field tools, workspace, gas
   53-55                   PRiSM automatic interpretation, skin maths and Skin check, calibration table (55 is generated)
   56-59                   PRiSM DFIT: core (events, ISIP, closure, consensus), after-closure and report, leak-off model, UI
-  4N-calc-*.js            Plug-in calculators (auto-discovered), incl. 49-calc-buildup*.js (Build-up Surveillance)
-                          and the DFIT helpers 48-calc-wellbore.js, 49-calc-dfit-{triage,info,synth,cal}.js
+  4N-calc-*.js            Plug-in calculators (auto-discovered), incl. 49-calc-buildup*.js (Build-up Surveillance),
+                          49-calc-wellperf.js + 49-calc-wp-*.js (Well Performance), 49-calc-welldyn.js + 49-calc-wd-*.js
+                          (Well Dynamics), the help modules 48-calc-help-*.js and the DFIT helpers 48-calc-wellbore.js,
+                          49-calc-dfit-{triage,info,synth,cal}.js
   6N-*.js                 Live data: Modbus core/station/page, Mini WellOS, bridge pack and setup
   concat-*.js, inject-*.js  Build pipeline;  combined-*.js are generated
   smoke-test.js, accept-test.js, wts3d-test.js, tests/
   buildup-validate.js     Build-up Surveillance benchmark and calibration (writes file 55)
-  dfit-validate.js        DFIT benchmark (--quick, --perf); calibration and the cal file in 3.4.1
+  dfit-validate.js        DFIT benchmark (--quick, --perf) and the closure-label calibration (writes 49-calc-dfit-cal.js)
+  wellperf-validate.js, welldyn-validate.js   Well Performance / Well Dynamics gates (method table, cross-checks, timing)
 tools/modbus-bridge/      Modbus TCP bridge and its installers
 ios-app/                  Capacitor 8 iOS wrapper (www/ is generated from the root HTML)
 docs/ROADMAP.md           Roadmap and open engineering decisions
-docs/*-PLAN.md            Module plans (Chemical Injection, Build-up Surveillance, DFIT)
+docs/*-PLAN.md            Module plans (Chemical Injection, Build-up Surveillance, DFIT, Well Performance, Well Dynamics, accounts)
+server/                   Accounts API for the web version (never published as static content or copied to the iOS app)
+help/                     Help screenshots and the generated user guide
 wiki/                     Older per-module user notes (written before v1.3; partly out of date)
 CLAUDE.md                 Architecture, conventions, build pipeline and shared contracts
 PROJECT-NOTES.md          Running change log
@@ -555,13 +605,15 @@ mkdir -p prism-build/.tmp
 node -e "const fs=require('fs');const h=fs.readFileSync('well-testing-app.html','utf8');const m=h.match(/<script>\s*\/\* ═+\s*WELL TESTING SUITE([\s\S]+?)<\/script>/);fs.writeFileSync('prism-build/.tmp/wts-main.js','/* ═══ WELL TESTING SUITE'+m[1])"
 node --check prism-build/.tmp/wts-main.js
 
-node prism-build/smoke-test.js                          # 339 checks: namespaces, contracts, no running timers
-node prism-build/accept-test.js --html --integration    # 1615 numeric acceptance tests against the built HTML
-node prism-build/wts3d-test.js                          # 132 Well Test Simulator / 3D checks
+node prism-build/smoke-test.js                          # 347 checks: namespaces, contracts, no running timers
+NODE_OPTIONS=--max-old-space-size=6144 \
+node prism-build/accept-test.js --html --integration    # about 2,560 acceptance tests against the built HTML (count: --list)
+node prism-build/wts3d-test.js                          # 149 Well Test Simulator / 3D checks
 ```
 
 `accept-test.js` builds from the sources by default (`--sources`); `--html` tests the built file.
-It also takes `--grep`, `--file`, `--wp` and `--verbose`. The tests run headless in Node (22
+It also takes `--grep`, `--file` (a substring: pass the full file name for one file), `--wp`, `--workers N`,
+`--shard i/n`, `--list` and `--verbose`; the help tests need the larger heap shown above. The tests run headless in Node (22
 recommended) with a small DOM, a recording canvas and virtual timers (`prism-build/tests/_harness.js`).
 On a Linux/macOS (LF) checkout, the two `wts3d-test.js` checks that expect Windows CRLF line endings
 fail; that is expected.
@@ -583,7 +635,7 @@ and Quick Report capture; no host edits are needed. Test it with
   Windows working copy uses CRLF and the inject scripts detect which one is in use. On Linux/macOS,
   write LF. Do not run `sed -i` on the HTML; edit it with an editor or a small Node script.
 - `.gitattributes` keeps `*.sh` files LF on every platform (the bridge installer must run in bash).
-- `ios-app/www/index.html` is generated: the `ios-sync.yml` GitHub Action regenerates it on pushes to
+- `ios-app/www/index.html` is generated: the `ios-sync.yml` workflow regenerates it on pushes to
   `master` / `dev`, and Xcode Cloud regenerates it again before each archive.
 
 ---
@@ -592,7 +644,17 @@ and Quick Report capture; no host edits are needed. Test it with
 
 | Version | Date | Highlights |
 |---|---|---|
+| v4.8 | 2026-12-05 | Engineering depth and polish: Hydrate Management on the Chemical Injection engine, real-gas ESD pilots, one separator engine for Separator Rating and Handling, heater gas duty, local atmospheric pressure and the AGA-3 factor table, MCF temperature correction; simulator achieved speed, meter factor, rig-aware results and Design vs live; historian time-weighted mean, more Live Data units, cumulative volumes and flat-line alarms; Well Dynamics failed-step recovery and hand-off to PRiSM, DFIT / build-up cross-check; compact phone header |
+| v4.7 | 2026-12-04 | Units, formats and interpretation confidence: one number format for the screen, reports and exports (the 1,5 option, whatever the browser language); correct CSV / JSON Number and Unit columns; absolute / gauge pressure and Sm³ labels in Metric with an optional 15 °C Sm³ basis; PRiSM adopts a boundary or other feature only when the derivative shows it above the gauge noise, holds an undetermined storage coefficient, longer radial-flow window on noisy data; DFIT closure checked on α = 1; Live Data fixes |
+| v4.6.2 | 2026-12-03 | Calculation and safety fixes: units restore and conversions, metering guards (AGA-3, turbine back pressure, dual choke, separator rating), build-up and Mini WellOS import units, hydrate inhibitor dosing and ESD pilot texts, simulator choke constant, real-gas J-T and hydrate curve, flare-line screening, Well Dynamics shut-in and event checks |
+| v4.6.1 | 2026-11-16 | Well Dynamics gas-lift unloading robustness and casing heading; DFIT closure labels calibrated (single high / medium); DFIT page fixes; Well Performance faster solves with identical results |
+| v4.6 | 2026-11-14 | Well Dynamics: transient well simulator on the Well Performance well model (loading / unloading, shut-in and build-up, bean schedules, foamer, intermittent cycles, gas-lift unloading, ESP start-up), animated wellbore, recorder, replay files and reports |
+| v4.5.1 | 2026-11-13 | Well Performance help completed (every B feature, screenshots, search) |
+| v4.5 | 2026-11-12 | Well Performance: ESP and gas-lift design, more inflow models, five more lift correlations and a correlation per section, enthalpy-balance temperature, PVT lab match, studies, lift-curve / PVT tables, run all wells |
+| v4.4 | 2026-11-12 | Well Performance: PVT correlation families, Duns & Ros and Cullender-Smith, relaxation temperature, optional sub-critical choke branch, two-variable sensitivity, tubing-size design, gas-lift quick look, VLP tuning, Well performance course |
+| v4.3 | 2026-11-11 | Well Performance (nodal analysis) in a new Well Performance hub: operating points and stability, rate at a bean or THP, maximum rate, bean for a target rate, deviated wells, well schematic, liquid loading, erosion and hydrate checks, sensitivity, correlation comparison |
 | v4.2 | 2026-11-10 | Accounts open to everyone (web only): accounts on by default on the website (no beta link; `?cloud=0` opts one device out), a sign-in window on first open with Use as guest, a redesigned centred sign-in window, open sign-up, a second sign-in provider button when the server offers it, sign-in button at the bottom-left of the sidebar, optional profile, a short project summary with each cloud save, an updated Terms / Privacy step for existing accounts, owner administrator dashboard; the account API runs on the live site. Privacy notice version 3 (both platforms; the Terms of Use stay version 1 with the open sign-up wording). The iOS app has only the Privacy notice item |
+| v4.1 | 2026-11-09 | Simulator: T-202 compartments like T-201, surge tank gas on an LP flare line with GOR1 / GOR2 / total GOR, rig-up chain (an item out passes its flow on), V-101 out to the surge tank |
 | v4.0 | 2026-11-09 | Cloud accounts (beta, web only): sign in with an e-mail code or a supported sign-in provider; save and open projects in your account, history, export and delete; the account API runs as a separate functions-only site (`server/`). Escaped stored text; hash-checked spreadsheet import library. The iOS app is unchanged apart from the neutral items |
 | v3.4.2 | 2026-11-09 | Public Privacy notice and Terms of Use (privacy.html, terms.html) linked from the sidebar footer; usage analytics on the web load only after Accept in a consent banner; a Terms notice; reports state that results are aids to engineering judgement |
 | v3.4.1 | 2026-11-08 | Simulator choke manifold with an adjustable and a positive leg, independent T-201 compartment inlets, toolbar Rig-up menu; PRiSM fit status follows the adopted flag; help screenshots deployed with the web page |

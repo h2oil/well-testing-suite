@@ -1881,20 +1881,34 @@
     // ── run (§3.1): steps until the target time; never splits a step (WD-D8) ────────────────────────────────────────
     P.run = function (seconds, o) {
         o = o || {};
-        var S = this.state, target = S.t + Math.max(0, +seconds || 0), t0w = _now(), steps = 0, stopped = 'target', code;
+        var S = this.state, target = S.t + Math.max(0, +seconds || 0), t0w = _now(), steps = 0, stopped = 'target', code, cause = null;
         var maxW = _fin(+o.maxWallMs) ? +o.maxWallMs : Infinity, maxS = _fin(+o.maxSteps) ? +o.maxSteps : Infinity;
         while (S.t < target - 1e-9) {
             if (this.ended || S.ctl.ended) { stopped = 'end'; break; }
             var r = this.step();
             steps++;
-            if (!r.ok) { stopped = r.code === 'ENDED' ? 'end' : 'error'; code = r.code; break; }
+            if (!r.ok) { stopped = r.code === 'ENDED' ? 'end' : 'error'; code = r.code; cause = r.cause || null; break; }
             if (r.code === 'END') { stopped = 'end'; break; }
             if (steps >= maxS) { stopped = 'steps'; break; }
             if (_now() - t0w >= maxW) { stopped = 'wall'; break; }
         }
         var out = { ok: stopped !== 'error', t: S.t, steps: steps, wallMs: _now() - t0w, stopped: stopped };
         if (code) out.code = code;
+        if (cause) out.cause = cause;                    // 4.8 (audit welldyn-12): the last rejected attempt's code (DP_LIMIT, NEWTON, …) of a STEP_FAIL
         return out;
+    };
+    // refuse(e, why) — 4.8 (audit welldyn-12): after a failed step the page restores a snapshot from before the event that preceded the
+    // failure and refuses that event: every pending copy (same time, type and arguments) is dropped and the event is logged with
+    // ignored = why (a toolbar event that was applied at once is not pending; it is only logged). Nothing else in the state changes, so
+    // a run that never refuses an event is unchanged. Returns {ok, removed}
+    P.refuse = function (e, why) {
+        if (!e || typeof e !== 'object' || !_fin(+e.t)) return { ok: false, removed: 0 };
+        var key = JSON.stringify(e.args || {}), n0 = this.pend.length;
+        this.pend = this.pend.filter(function (p) { return !(Math.abs(p.t - +e.t) < 1e-6 && p.type === e.type && JSON.stringify(p.args || {}) === key); });
+        var rec = { t: +e.t, type: String(e.type || ''), args: e.args ? JSON.parse(JSON.stringify(e.args)) : {}, src: e.src || 'user', ignored: String(why || 'refused') };
+        this.log.push(rec);
+        this._emit('event', rec);
+        return { ok: true, removed: n0 - this.pend.length };
     };
 
     // ── snapshot / restore (§3.6) ───────────────────────────────────────────────────────────────────────────────────

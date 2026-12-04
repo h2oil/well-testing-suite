@@ -74,6 +74,21 @@ function reportHas(app, assert, needles) {
 // Nielsen–Bucklin ΔT = −129.6·ln(1 − x_inh) inverted for wt %; methanol K-value loss
 // (Moshfeghian 2011 express form), lb/MMscf at 14.696 psia / 60 °F (379.48 scf/lbmol).
 function nbW(dT, M) { const x = 1 - Math.exp(-dT / 129.6); return 100 * x * M / (18.015 + x * (M - 18.015)); }
+// 4.8: the ESD pages hold the inventory as P/Z (real gas). Independent Sutton (1985) + DAK (1975) Z for the hand checks.
+function dakZ(sg, pPsia, tF) {
+  const Tpc = 169.2 + 349.5 * sg - 74.0 * sg * sg, Ppc = 756.8 - 131.0 * sg - 3.6 * sg * sg;
+  const Tr = (tF + 459.67) / Tpc, Pr = pPsia / Ppc;
+  const A = [0.3265, -1.0700, -0.5339, 0.01569, -0.05165, 0.5475, -0.7361, 0.1844, 0.1056, 0.6134, 0.7210];
+  const c1 = A[0] + A[1] / Tr + A[2] / Tr ** 3 + A[3] / Tr ** 4 + A[4] / Tr ** 5, c2 = A[5] + A[6] / Tr + A[7] / Tr ** 2, c3 = A[8] * (A[6] / Tr + A[7] / Tr ** 2);
+  const zOf = (r) => 1 + c1 * r + c2 * r * r - c3 * r ** 5 + A[9] * (1 + A[10] * r * r) * (r * r / Tr ** 3) * Math.exp(-A[10] * r * r);
+  let r = 0.27 * Pr / Tr;
+  for (let k = 0; k < 200; k++) {
+    const f = zOf(r) - 0.27 * Pr / (r * Tr), h = 1e-7 * Math.max(r, 1e-3);
+    const d = (zOf(r + h) - 0.27 * Pr / ((r + h) * Tr) - f) / h, rn = r - f / d;
+    if (Math.abs(rn - r) < 1e-13) { r = rn; break; } r = rn;
+  }
+  return 0.27 * Pr / (r * Tr);
+}
 function meohLossLbMMscf(pPsia, tF, W) {
   const Ps = pPsia / 35, Ts = (tF + 459.67) / 615;
   const om = 2.95 - 0.02607 * Ps + 8.92828e-5 * Ps * Ps - 0.851257 / Ts;
@@ -466,18 +481,20 @@ module.exports = [
       const Vstd = 292 * 519.67 / (23 + 459.67);
       const q = 39.28e6 / 86400;
       const cell = (lbl) => num(trow(app, 'wts_esdhi_results', lbl)[1]);
-      assert.near(cell('Inventory @ Hi-Pilot'), Vstd * 126.7 / 14.7, 1);          // 2,710 scf
-      assert.near(cell('Time to reach RV'), Vstd * 13 / 14.7 / q, 0.006);         // 0.61 s
+      // 4.8: real gas — inventory V_std·(P/Z)/14.7 with Z (SG 0.78, 23 °F) by Sutton + DAK (ideal: 2,710 scf, 0.61 s).
+      const m = (pg) => (pg + 14.7) / dakZ(0.78, pg + 14.7, 23), tF = Vstd * (m(125) - m(112)) / 14.7 / q;
+      assert.near(cell('Inventory @ Hi-Pilot'), Vstd * m(112) / 14.7, 2);          // 2,816 scf
+      assert.near(cell('Time to reach RV'), tF, 0.006);                            // 0.66 s
       // defaults follow the 10 %-below-MAWP rule: no Hi-Pilot or RV caution
       assert.ok(!/Caution/.test(app.el('wts_esdhi_results').textContent), 'no caution at the defaults');
       // 4.6.2: q·t_resp is the gas entering the section; only q·(t_resp − t_fill) vents through the RV
       // (the whole q·t_resp = 2,273 scf was reported as vented, on a PASS too).
       assert.near(cell('Gas entering section'), q * 5, 1);
-      assert.near(cell('Gas released'), q * (5 - Vstd * 13 / 14.7 / q), 1);              // 1,995 scf
+      assert.near(cell('Gas released'), q * (5 - tF), 2);                                // 1,971 scf (ideal 1,995)
       assert.includes(app.el('wts_esdhi_results').textContent, 'FAIL');
       set(app, { wts_esdhi_q: 1 });
       app.click('wts_esdhi_calc');
-      assert.near(cell('Time to reach RV'), Vstd * 13 / 14.7 / (1e6 / 86400), 0.006); // 24.0 s
+      assert.near(cell('Time to reach RV'), Vstd * (m(125) - m(112)) / 14.7 / (1e6 / 86400), 0.03); // 26.1 s (ideal 24.0)
       assert.includes(app.el('wts_esdhi_results').textContent, 'PASS');
       set(app, { wts_esdhi_hp: 120 }); app.click('wts_esdhi_calc');      // 96 % of MAWP
       assert.match(app.el('wts_esdhi_results').textContent, /less than 10 % below MAWP.*≤ 113 psig/);
@@ -500,19 +517,24 @@ module.exports = [
       app.hook.nav('esdlo');
       set(app, { wts_esdlo_volume: 4.36, wts_esdlo_pflow: 1971, wts_esdlo_qleak: 0.05, wts_esdlo_whsip: 1500, wts_esdlo_tresp: 5, wts_esdlo_margin: 5 });
       app.click('wts_esdlo_calc_btn');
-      // Hand calc: 0.05e6/86400·5 = 2.8935 scf; ΔP = 2.8935·14.7/4.36 = 9.7557 psi; dP/dt = 1.9511 psi/s.
+      // Hand calc: 0.05e6/86400·5 = 2.8935 scf; ideal ΔP = 2.8935·14.7/4.36 = 9.7557 psi; dP/dt = 1.9511 psi/s.
+      // 4.8: the page balances P/Z (real gas): M(p) = (p + 14.7)/Z − 14.7/Z_atm falls at that rate (Z by Sutton + DAK).
       const dP = 0.05e6 / 86400 * 5 * 14.7 / 4.36, rate = dP / 5;
-      assert.near(num(trow(app, 'wts_esdlo_results', 'Pressure drop')[1]), dP, 0.01);
+      const Mf = (tF) => (pg) => (pg + 14.7) / dakZ(0.78, pg + 14.7, tF) - 14.7 / dakZ(0.78, 14.7, tF);
+      const inv = (M, t) => { let lo = 0, hi = 3000; for (let k = 0; k < 80; k++) { const x = (lo + hi) / 2; if (M(x) < t) lo = x; else hi = x; } return lo; };
+      const M60 = Mf(60), dPr = 1971 - inv(M60, M60(1971) - dP);
+      assert.near(num(trow(app, 'wts_esdlo_results', 'Pressure drop')[1]), dPr, 0.01);                 // 6.18 psi
       // Before (v1.8): PSL = 1971 − 9.76 − 5 = 1956 psig, status 'PSL reachable' only because WHSIP 1500 < P_after.
       assert.near(rv(app, 'wts_esdlo_results', 'Recommended PSL setpoint'), 1966, 0.51);
-      assert.near(num(trow(app, 'wts_esdlo_results', 'Time to reach PSL')[1]), 5 / rate, 0.006);   // 2.56 s
+      assert.near(num(trow(app, 'wts_esdlo_results', 'Time to reach PSL')[1]), (M60(1971) - M60(1966)) / rate, 0.01);   // 4.05 s (ideal 2.56)
       assert.includes(app.el('wts_esdlo_status').textContent, 'PASS');
       // WHSIP above the flowing pressure (every flowing well) no longer fails the case (v1.8: 'below WHSIP').
       set(app, { wts_esdlo_whsip: 2100 }); app.click('wts_esdlo_calc_btn');
       assert.includes(app.el('wts_esdlo_status').textContent, 'PASS');
-      // Section at 160 °F: ΔP × 619.67/519.67.
+      // Section at 160 °F: the P/Z rate × 619.67/519.67, Z at 160 °F.
       set(app, { wts_esdlo_temp: 160 }); app.click('wts_esdlo_calc_btn');
-      assert.near(num(trow(app, 'wts_esdlo_results', 'Pressure drop')[1]), dP * 619.67 / 519.67, 0.01);
+      const M160 = Mf(160);
+      assert.near(num(trow(app, 'wts_esdlo_results', 'Pressure drop')[1]), 1971 - inv(M160, M160(1971) - dP * 619.67 / 519.67), 0.01);
       // Too slow: 2 s required → reaches only 1971 − 2·rate·(619.67/519.67) = 1966.35 > PSL 1966 → FAIL.
       set(app, { wts_esdlo_tresp: 2 }); app.click('wts_esdlo_calc_btn');
       assert.includes(app.el('wts_esdlo_status').textContent, 'FAIL');
@@ -522,7 +544,7 @@ module.exports = [
       assert.includes(app.el('wts_esdlo_status').textContent, 'false-trip margin');
       // A checked set point below the window: 1950 psig needs 21/1.9511 = 10.8 s > 5 s → FAIL.
       set(app, { wts_esdlo_psl: 1950 }); app.click('wts_esdlo_calc_btn');
-      assert.near(app.win.WTS_state.esdLoPilot.timeToTrip_s, 21 / rate, 1e-6);
+      assert.near(app.win.WTS_state.esdLoPilot.timeToTrip_s, (M60(1971) - M60(1950)) / rate, 0.02);   // 17.0 s (ideal 10.8)
       assert.includes(app.el('wts_esdlo_status').textContent, 'FAIL');
       set(app, { wts_esdlo_volume: '' }); app.click('wts_esdlo_calc_btn');
       assert.match(app.el('wts_esdlo_results').textContent, /Section volume must be > 0/);
@@ -552,9 +574,17 @@ module.exports = [
       // Injection rule) and the methanol lost to the gas = K-value loss × 25 MMscf/d (was a flat
       // +30 % on Hammerschmidt: 24.7 wt %, 13,990 cc/min at this node).
       const W = Math.max(dT * 32 * 100 / (2335 + dT * 32), nbW(dT, 32.04));
-      const mi = 400 * 350 / 24 * W / (100 - W);
+      // 4.8: the Chemical Injection node engine and defaults — free water at SG 1.05 (350.2 lb/bbl) plus the water
+      // condensed between the 2,000 psig / 105 °F inflow and this node (Bukacek, Wagner–Pruss vapour pressure), neat
+      // methanol at ρ = 0.796 × 8.337 lb/gal (was free water at 350 lb/bbl and 6.6 lb/gal: 25,837 cc/min).
+      const pvW = (tF) => { const A = [-7.85951783, 1.84408259, -11.7866497, 22.6807411, -15.9618719, 1.80122502];
+        const T = (tF + 459.67) / 1.8, u = 1 - T / 647.096;
+        return 22.064e6 * Math.exp(647.096 / T * (A[0] * u + A[1] * u ** 1.5 + A[2] * u ** 3 + A[3] * u ** 3.5 + A[4] * u ** 4 + A[5] * u ** 7.5)) / 6894.757293168; };
+      const buk = (p, tF) => 47484 * pvW(tF) / p + Math.pow(10, -3083.87 / (tF + 459.6) + 6.69449);
+      const water = 400 * 350.2 * 1.05 / 24 + 25 * (buk(2000 + 14.696, 105) - buk(885 + 14.696, 41)) / 24;
+      const mi = water * W / (100 - W);
       const vap = meohLossLbMMscf(885 + 14.696, 41, W) * 25 / 24;
-      const cc = (mi + vap) / 6.6 * 3785.41 / 60;
+      const cc = (mi + vap) / (0.796 * 8.337) * 3785.411784 / 60;
       const r = trow(app, 'wts_hydrate_summary', 'WH Choke → Heater Inlet');
       assert.near(num(r[1]), TH, 0.06);
       assert.near(num(r[3]), dT, 0.06);

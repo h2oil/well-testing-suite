@@ -203,10 +203,10 @@ module.exports = [
         assert.ok(app.findAll('#cj_rb_line_1 .cj-v').some((e) => /at least 172 kPa above the suction head/.test(txt(e))), 'anti-siphon allowance in kPa');
         // Hydrate page banner
         app.hook.nav('hydrate'); app.flush(20);
-        assert.includes(txt(app.el('wts_hydrate_cjlink')), '2.8 °C default margin');
+        assert.includes(txt(app.el('wts_hydrate_cjlink')), 'Default margin 2.8 °C here, 5.6 °C on Chemical Injection');
       } finally { U.setSystem('imperial'); }
       app.flush(20);
-      assert.includes(txt(app.el('wts_hydrate_cjlink')), '5 °F default margin', 'banner follows the flip back');
+      assert.includes(txt(app.el('wts_hydrate_cjlink')), 'Default margin 5 °F here, 10 °F on Chemical Injection', 'banner follows the flip back');
     },
   },
   {

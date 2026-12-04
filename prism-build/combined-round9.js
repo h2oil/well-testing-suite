@@ -4,6 +4,7 @@
 //   Each file registers window.WTS_calcRegistry[key] = { key, title, sub, group, icon, render(body) };
 //   the host render() / sidebar / dashboard pick the entries up (no route-table edit).
 //   • 40-calc-chemlib
+//   • 40-calc-separator
 //   • 40-calc-tubulars
 //   • 41-calc-gasdeliv
 //   • 42-calc-oilipr
@@ -891,6 +892,175 @@
 })();
 
 // ─── END 40-calc-chemlib ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 40-calc-separator ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — 40-calc-separator.js — shared separator gas-capacity / retention engine (4.8)
+//
+// Data / engine module (Round 9, no WTS_calcRegistry page of its own): window.WTS_separator,
+// the ONE engine behind Separator Rating (seprate) and Separator Handling (sephand) — audit
+// process-02 / -03 / -04 / -12 / -13. Before 4.8 the two pages in the Separators hub used
+// different K tables, Z correlations (fixed 0.90 → DAK on seprate; Papay clamped to 0.3–1.2 on
+// sephand), standard bases (14.7 psia / 520 °R) and retention rules, so they disagreed on the
+// same vessel.
+//
+// capacity(i) — field units (psig, °F, in, ft, BPD, MMscf/d):
+//   i = {orient 'H'|'V', ID_in, Len_ft, NLL (fraction of ID height), HHLL (fraction, optional),
+//        P_psig, T_F, gasSG, Qg_MMscfd, Qo_BPD (oil), Qw_BPD (water), API, foam / emul
+//        'low'|'med'|'high' (emul defaults to foam), mist 'yes'|'no', zManual (blank = DAK),
+//        service 2|3, oilFrac (3-phase oil section, fraction of the liquid volume), base
+//        {Pb_psia, Tb_R} (default 14.7 psia / 519.67 °R), droplet_um (150), mu_cp (blank = gas engine)}
+//   → {ok, Z, zSource, rho_gas, rho_liq (lb/ft³), K, Kbase, mistCredit, V_allow, V_gas (ft/s), gasOK,
+//      A_tot, A_gas, A_liq, A_liq_frac (ft²), Qg_acf (ft³/s), Leff_factor, V_liq_ft3, V_liq_bbl,
+//      retOil_min, retWat_min, retTargets {oil, water}, oilRetOK, watRetOK, slug_ft3, slug_min,
+//      governing {key, ratio, text}, lengthCorr {K, V_allow, ok, verified:false},
+//      settling {droplet_um, Vt, t_settle, t_res, ok, verified:false}, warnings[]}
+//   | {ok:false, errors[]}
+//
+// Basis (one table for both pages):
+//   • Souders–Brown K, knock-out (no mist pad): horizontal 0.30 / 0.20 / 0.13, vertical
+//     0.18 / 0.13 / 0.08 ft/s for low / medium / high foaming; a mesh pad ×1.5 (GPSA Engineering
+//     Data Book Sec. 7 mesh-pad ranges: horizontal 0.40–0.50, vertical 0.18–0.35 ft/s).
+//     V_allow = K·√((ρ_L − ρ_G)/ρ_G); gas through the segment above the NLL (horizontal) or the
+//     full bore (vertical); actual gas q = q_sc·(P_b/P)·(T/T_b)·Z.
+//   • Z from the shared Gas PVT engine (WTS_gaspvt_z: Sutton pseudo-criticals, DAK) at P, T, or typed.
+//   • Liquid volume: segment below the NLL × length × 0.85 (internals) × 0.85 / 0.75 / 0.65 for the
+//     worse of foaming and emulsion; retention targets oil 3 / 5 / 10 and water 5 / 10 / 20 minutes.
+//   • Provisional (D17 — no verified published example in the repo; shown, never in the verdict):
+//     the horizontal length correction K·(L/10)^0.56 and a droplet-settling check (150 µm, drag
+//     C' = 24/Re + 3/√Re + 0.34): horizontal gas residence L/V_gas against the settling time
+//     h_gas/V_t, vertical V_gas ≤ V_t.
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var KBASE = { H: { low: 0.30, med: 0.20, high: 0.13 }, V: { low: 0.18, med: 0.13, high: 0.08 } };
+    var MIST = 1.5, OBST = 0.85;
+    var DR = { low: 0.85, med: 0.75, high: 0.65 };
+    var RET = { low: { oil: 3, water: 5 }, med: { oil: 5, water: 10 }, high: { oil: 10, water: 20 } };
+    var SEV = { low: 0, med: 1, high: 2 }, LVL = ['low', 'med', 'high'];
+    var RHO_W = 62.4, MW_AIR = 28.97, R_GAS = 10.7316, G_FT = 32.174;
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _n(v, d) { if (v === '' || v === null || v === undefined) return d; var x = Number(v); return isFinite(x) ? x : NaN; }
+    // Liquid area fraction of a horizontal circle filled to h (fraction of the diameter).
+    function segFrac(h) {
+        h = Math.max(0, Math.min(1, h));
+        var th = 2 * Math.acos(1 - 2 * h);
+        return (th - Math.sin(th)) / (2 * Math.PI);
+    }
+    // Terminal settling velocity (ft/s) of a liquid droplet in gas: V_t = √(4·g·D_p·(ρ_L − ρ_G)/(3·ρ_G·C'))
+    // with C' = 24/Re + 3/√Re + 0.34, Re = 1488·D_p·V_t·ρ_G/μ (D_p ft, ρ lb/ft³, μ cP), by iteration.
+    function settlingVelocity(rhoL, rhoG, droplet_um, mu_cp) {
+        var dp = droplet_um * 1e-6 / 0.3048, C = 0.34, vt = 0;
+        for (var k = 0; k < 100; k++) {
+            vt = Math.sqrt(4 * G_FT * dp * (rhoL - rhoG) / (3 * rhoG * C));
+            var re = 1488 * dp * vt * rhoG / mu_cp;
+            var Cn = 24 / re + 3 / Math.sqrt(re) + 0.34;
+            if (Math.abs(Cn - C) < 1e-12 * C) { C = Cn; break; }
+            C = Cn;
+        }
+        return { Vt: Math.sqrt(4 * G_FT * dp * (rhoL - rhoG) / (3 * rhoG * C)), Cd: C };
+    }
+    function _mu(sg, tF, z, p) {
+        var f = G.WTS_gaspvt_viscosity;
+        if (typeof f !== 'function') return 0.012;
+        try {
+            var r = f(sg, tF, z, p, 0, 0, 0);
+            var v = (r && typeof r === 'object') ? (r.mu != null ? r.mu : r.mu_cp) : r;
+            return (_fin(v) && v > 0) ? v : 0.012;
+        } catch (e) { return 0.012; }
+    }
+
+    function capacity(i) {
+        i = i || {};
+        var e = [], w = [];
+        var orient = i.orient === 'V' ? 'V' : 'H';
+        var ID = _n(i.ID_in), L = _n(i.Len_ft), NLL = _n(i.NLL), HH = _n(i.HHLL, NaN);
+        var Pg = _n(i.P_psig), T = _n(i.T_F), sg = _n(i.gasSG), Qg = _n(i.Qg_MMscfd, 0), Qo = _n(i.Qo_BPD, 0), Qw = _n(i.Qw_BPD, 0);
+        var API = _n(i.API), foam = SEV[i.foam] != null ? i.foam : 'low', emul = SEV[i.emul] != null ? i.emul : foam;
+        var service = Number(i.service) >= 3 ? 3 : 2, oilFrac = _n(i.oilFrac, 0.6), dpUm = _n(i.droplet_um, 150);
+        if (!(ID > 0)) e.push('Separator ID must be > 0');
+        if (!(L > 0)) e.push('Seam-to-seam length must be > 0');
+        if (!(NLL > 0 && NLL < 1)) e.push('Normal liquid level must be between 0 and 100 % (exclusive)');
+        if (!(Pg > -14.7)) e.push('Operating pressure must be above vacuum');
+        if (!(T > -459.67)) e.push('Temperature must be above absolute zero');
+        if (!(sg > 0)) e.push('Gas SG must be > 0');
+        if (!(API > 0)) e.push('API gravity must be > 0');
+        if (!(Qg >= 0) || !(Qo >= 0) || !(Qw >= 0)) e.push('Rates must be ≥ 0');
+        if (service === 3 && !(oilFrac > 0 && oilFrac < 1)) e.push('Oil section must be between 0 and 100 % (exclusive)');
+        var zIn = _n(i.zManual, NaN), zUser = _fin(zIn);
+        if (zUser && !(zIn >= 0.2 && zIn <= 2)) e.push('Z-factor must be between 0.2 and 2 (or blank to calculate it)');
+        if (e.length) return { ok: false, errors: e };
+        var P = Pg + 14.7, TR = T + 459.67;
+        var base = i.base || {}, Pb = _fin(base.Pb_psia) ? base.Pb_psia : 14.7, Tb = _fin(base.Tb_R) ? base.Tb_R : 519.67;
+        var Z = zIn, zSource = 'entered';
+        if (!zUser) {
+            var f = G.WTS_gaspvt_z, zr = typeof f === 'function' ? f({ sg: sg, p: P, t: T }) : null;
+            if (zr && zr.ok) { Z = zr.z; zSource = 'Sutton + DAK'; (zr.warnings || []).forEach(function (x) { w.push('Z: ' + x); }); }
+            else return { ok: false, errors: ['Z-factor could not be calculated' + (zr && zr.errors && zr.errors.length ? ' (' + zr.errors[0] + ')' : '') + ': enter a Z-factor.'] };
+        }
+        // Densities (lb/ft³)
+        var Ql = Qo + Qw, bsw = Ql > 0 ? Qw / Ql : Math.max(0, Math.min(0.999, _n(i.bsw, 0)));
+        var rhoO = 141.5 / (API + 131.5) * RHO_W, rhoL = rhoO * (1 - bsw) + RHO_W * bsw;
+        var rhoG = P * sg * MW_AIR / (Z * R_GAS * TR);
+        // Gas capacity
+        var mist = i.mist === 'yes', Kb = KBASE[orient][foam], K = Kb * (mist ? MIST : 1);
+        var Vallow = K * Math.sqrt(Math.max(rhoL - rhoG, 0) / rhoG);
+        var D = ID / 12, Atot = Math.PI * D * D / 4;
+        var fr = orient === 'H' ? segFrac(NLL) : NLL;
+        var Agas = orient === 'H' ? Atot * (1 - fr) : Atot, Aliq = Atot * fr;
+        var Qacf = Qg * 1e6 * (Pb / P) * (TR / Tb) * Z / 86400;
+        var Vgas = Agas > 0 ? Qacf / Agas : Infinity, gasOK = Vgas <= Vallow;
+        // Liquid retention
+        var sev = Math.max(SEV[foam], SEV[emul]), lv = LVL[sev];
+        var Leff = OBST * DR[lv], Vliq = Aliq * L * Leff, Vbbl = Vliq / 5.614583;
+        var tgt = RET[lv], qoF = Qo * 5.614583 / 1440, qwF = Qw * 5.614583 / 1440, qlF = qoF + qwF;   // ft³/min
+        var retO, retW;
+        if (service >= 3) { retO = qoF > 0 ? Vliq * oilFrac / qoF : Infinity; retW = qwF > 0 ? Vliq * (1 - oilFrac) / qwF : Infinity; }
+        else { retO = qlF > 0 ? Vliq / qlF : Infinity; retW = NaN; }
+        var oilOK = retO >= tgt.oil, watOK = service < 3 ? true : retW >= tgt.water;
+        // Slug volume NLL → HHLL
+        var slug = NaN, slugMin = NaN;
+        if (_fin(HH) && HH > 0) {
+            var frH = orient === 'H' ? segFrac(HH) : HH;
+            slug = Math.max(0, frH - fr) * Atot * L * Leff;
+            slugMin = qlF > 0 ? slug / qlF : Infinity;
+        }
+        // Governing constraint (largest demand / capacity ratio of the verdict checks)
+        var cands = [{ key: 'gas', ratio: Vallow > 0 ? Vgas / Vallow : Infinity, text: 'gas velocity / allowable' },
+            { key: 'oil', ratio: retO > 0 ? tgt.oil / retO : Infinity, text: (service >= 3 ? 'oil' : 'liquid') + ' retention target / time' }];
+        if (service >= 3) cands.push({ key: 'water', ratio: retW > 0 ? tgt.water / retW : Infinity, text: 'water retention target / time' });
+        var gov = cands.reduce(function (a, b) { return b.ratio > a.ratio ? b : a; });
+        // Provisional checks (D17: verified:false, outside the verdict)
+        var lc = null;
+        if (orient === 'H') {
+            var KL = K * Math.pow(L / 10, 0.56), VL = KL * Math.sqrt(Math.max(rhoL - rhoG, 0) / rhoG);
+            lc = { K: KL, V_allow: VL, factor: Math.pow(L / 10, 0.56), ok: Vgas <= VL, verified: false };
+        }
+        var mu = _fin(_n(i.mu_cp, NaN)) ? Number(i.mu_cp) : _mu(sg, T, Z, P);
+        var sv = settlingVelocity(rhoL, rhoG, dpUm, mu), st;
+        if (orient === 'H') {
+            var hg = D * (1 - NLL), tS = hg / sv.Vt, tR = Vgas > 0 ? L / Vgas : Infinity;
+            st = { droplet_um: dpUm, mu_cp: mu, Vt: sv.Vt, Cd: sv.Cd, t_settle: tS, t_res: tR, ok: tR >= tS, verified: false };
+        } else st = { droplet_um: dpUm, mu_cp: mu, Vt: sv.Vt, Cd: sv.Cd, t_settle: null, t_res: null, ok: Vgas <= sv.Vt, verified: false };
+        return {
+            ok: true, orient: orient, Z: Z, zSource: zSource, P_psia: P, T_R: TR, base: { Pb_psia: Pb, Tb_R: Tb },
+            rho_gas: rhoG, rho_liq: rhoL, rho_oil: rhoO, bsw: bsw, K: K, Kbase: Kb, mistCredit: mist ? MIST : 1,
+            V_allow: Vallow, V_gas: Vgas, gasOK: gasOK, A_tot: Atot, A_gas: Agas, A_liq: Aliq, A_liq_frac: fr, Qg_acf: Qacf,
+            Leff_factor: Leff, severity: lv, V_liq_ft3: Vliq, V_liq_bbl: Vbbl, retOil_min: retO, retWat_min: retW, retTargets: tgt,
+            oilRetOK: oilOK, watRetOK: watOK, slug_ft3: slug, slug_min: slugMin, governing: gov, lengthCorr: lc, settling: st, warnings: w
+        };
+    }
+
+    G.WTS_separator = { version: 1, K_BASE: KBASE, MIST_CREDIT: MIST, OBSTRUCTION: OBST, LEFF: DR, RET_TARGETS: RET,
+        capacity: capacity, settlingVelocity: settlingVelocity, segFrac: segFrac };
+})();
+
+// ─── END 40-calc-separator ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -3369,12 +3539,14 @@
         var co2 = _opt(inp.co2, 0), n2 = _opt(inp.n2, 0), h2s = _opt(inp.h2s, 0);
         var urv = _nv(inp.urv), lo = _opt(inp.lo, 20), hi = _opt(inp.hi, 80), des = _opt(inp.des, 50);
         var TbF = _opt(inp.TbF, 60), Pb = _opt(inp.Pb, 14.696);
+        var Patm = _opt(inp.Patm, 14.696);   // 4.8 (metering-08): local atmospheric pressure, psia
         var sgBasis = inp.sgBasis === 'ideal' ? 'ideal' : 'real';
 
         if (!(q > 0)) err('Target gas rate must be greater than zero.', P + 'q');
         if (!(D > 0)) err('Meter run internal diameter must be greater than zero.', P + 'D');
         else if (D > 48) err('Meter run internal diameter must not exceed ' + _u(48, 'lengthSmall', 3, 'in', 0) + '.', P + 'D');
-        if (!isFinite(Ps) || Ps + 14.696 <= 0) err('Enter a valid static (line) pressure.', P + 'P');
+        if (!(Patm >= 4 && Patm <= 16)) err('Local atmospheric pressure must be between ' + _u(4, 'pressureA', 0, 'psia', 0) + ' and ' + _u(16, 'pressureA', 0, 'psia', 0) + '.', P + 'patm');
+        else if (!isFinite(Ps) || Ps + Patm <= 0) err('Enter a valid static (line) pressure.', P + 'P');
         if (!(TfF > -459.67)) err('Flowing temperature must be above absolute zero.', P + 'T');
         if (!(SG >= 0.5 && SG <= 1.8)) err('Gas specific gravity must be between 0.5 and 1.8.', P + 'SG');
         if (!(co2 >= 0 && co2 <= 100)) err('CO2 must be between 0 and 100 %.', P + 'CO2');
@@ -3390,7 +3562,7 @@
         if (!(Pb > 0)) err('Base pressure must be greater than zero.', P + 'Pb');
         if (errors.length) return fail();
 
-        var base = { D: D, Ps: Ps, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, h2s: h2s, n2: n2, TbF: TbF, Pb: Pb, tap: 'flange' };
+        var base = { D: D, Ps: Ps, Patm: Patm, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, h2s: h2s, n2: n2, TbF: TbF, Pb: Pb, tap: 'flange' };
         var probe = aga(Object.assign({}, base, { d: D / 2, hw: urv * des / 100 }));
         if (!probe.ok) { probe.errors.forEach(function (m) { err(m, null); }); return fail(); }
         base.Z = probe.Z;   // Z is independent of bore and differential
@@ -3489,7 +3661,7 @@
 
         return {
             ok: true, errors: [], errorIds: [], step: STEP, rule: rule,
-            q: q, D: D, Ps: Ps, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, n2: n2, h2s: h2s, urv: urv, lo: lo, hi: hi, des: des, TbF: TbF, Pb: Pb,
+            q: q, D: D, Ps: Ps, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, n2: n2, h2s: h2s, urv: urv, lo: lo, hi: hi, des: des, TbF: TbF, Pb: Pb, Patm: Patm,
             Z: probe.Z, Zb: probe.Zb, Fpv: probe.Fpv, Gr: probe.Gr, Gi: probe.Gi, Pf1: Pf1, Tpr: probe.Tpr, Ppr: probe.Ppr,
             hwDes: hwDes, dStar: dStar, betaStar: dStar != null ? dStar / D : null, dStarFlag: dStarFlag,
             candidates: candidates, chosen: chosen, up: up, down: down, inWindow: inWin, table: table,
@@ -3504,7 +3676,7 @@
     // ═════════════════════════════════════════════════════════════════
     var TITLE = 'Orifice Plate Selection';
     var SUB = 'Pick the orifice bore that keeps the differential inside the transmitter range at a target gas rate (inverse AGA-3)';
-    var UNITS = { op_q: 'gasRateSmall', op_D: 'lengthSmall', op_P: 'pressureG', op_T: 'temperature', op_urv: 'pressureSmall60', op_Tb: 'temperature', op_Pb: 'pressureBase' };
+    var UNITS = { op_q: 'gasRateSmall', op_D: 'lengthSmall', op_P: 'pressureG', op_T: 'temperature', op_urv: 'pressureSmall60', op_Tb: 'temperature', op_Pb: 'pressureBase', op_patm: 'pressureA' };
 
     function _field(id, label, value, extra) {
         return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' +
@@ -3519,6 +3691,7 @@
         h += '<div class="card"><div class="card-title">Operating Conditions</div><div class="fg">';
         h += _field('op_P', 'Static (line) pressure (psig)', 500);
         h += _field('op_T', 'Flowing temperature (°F)', 80);
+        h += _field('op_patm', 'Local atmospheric pressure (psia)', 14.696);
         h += '</div></div>';
         h += '<div class="card"><div class="card-title">Gas Composition</div><div class="fg">';
         h += _field('op_SG', 'Gas specific gravity (air = 1)', 0.65, ' min="0.5" max="1.8"');
@@ -3569,7 +3742,7 @@
             sgBasis: (_byId('op_sgb') && _byId('op_sgb').value === 'ideal') ? 'ideal' : 'real',
             co2: _num('op_CO2'), n2: _num('op_N2'), h2s: _num('op_H2S'),
             urv: _num('op_urv'), lo: _num('op_lo'), hi: _num('op_hi'), des: _num('op_des'),
-            TbF: _num('op_Tb'), Pb: _num('op_Pb')
+            TbF: _num('op_Tb'), Pb: _num('op_Pb'), Patm: _num('op_patm')
         };
     }
 
@@ -4624,7 +4797,8 @@
 //
 // Public API (window.WTS_historian) — contract with the Modbus page:
 //   record(samples)  samples = [{tag, device, t, v, q, raw, unit}]  → count accepted
-//   query({tags, from, to, maxPoints, agg:'raw'|'avg'|'min'|'max'|'last', bucketMs})
+//   query({tags, from, to, maxPoints, agg:'raw'|'avg'|'twa'|'min'|'max'|'last', bucketMs, holdMs})
+//   integrate({tag, from, to, holdMs}) → time integral of a tag (4.8; a rate × time = a volume)
 //   listTags() stats() exportCSV(o) exportXLSX(o) exportDb(o) importFile(file, o)
 //   purge({before, tags}) setRetention({days, maxRows, downsampleAfterDays})
 //   flush() ready() engine() status() switchEngine(name)
@@ -4639,8 +4813,13 @@
 //
 // Aggregation rule (documented on the page): a bucket's avg/min/max/last use
 // its GOOD samples; if it has none, its STALE samples (bucket flagged stale);
-// with neither the bucket is a gap (bad). Averages are arithmetic means of the
-// samples, not time-weighted. Buckets start at multiples of bucketMs since the
+// with neither the bucket is a gap (bad). 'avg' is the arithmetic mean of the samples.
+// 'twa' (4.8, audit livedata-05) is the time-weighted mean: each sample is held until the next stored row of any
+// quality (a quality change is always logged) or for holdMs at most (default 1 h; the last sample before the range
+// is carried in), split at bucket edges; good time is used if the bucket has any, else stale time; bad / empty rows
+// add nothing. A rolled-up minute counts as its stored mean held for its 60 s. The page's Auto trend uses 'twa'
+// for bucketed data up to TWA_AUTO_MAX (20,000) rows per tag in the window and the sample mean above that (regularly polled
+// data, where the two agree). Buckets start at multiples of bucketMs since the
 // Unix epoch (UTC). LTTB = Steinarsson (2013), "Downsampling Time Series for
 // Visual Representation", MSc thesis, University of Iceland, §4.2.
 // ════════════════════════════════════════════════════════════════════
@@ -4655,6 +4834,7 @@ var QN = ['good', 'stale', 'bad'];
 var ROLLUP_MS = 60000, DAY = 86400000, MAXT = 8640000000000000;
 var FLUSH_MS = 2000, FLUSH_MAX = 2000, BUFFER_CAP = 200000, CHUNK = 20000;
 var RETENTION_EVERY_MS = 600000;
+var TWA_HOLD_MS = 3600000, TWA_AUTO_MAX = 20000;
 var LS_SETTINGS = 'wts_historian_settings', LS_VIEW = 'wts_historian_view';
 var LS_HOME = 'wtshist_home', LS_SPOOL = 'wtshist_spool';      // not wts_* → never copied into project files
 var IDB_NAME = 'wts-historian', SNAP_DB = 'wts-historian-sqljs', SNAP_STORE = 'files', SNAP_KEY = 'historian.sqlite';
@@ -4798,6 +4978,43 @@ Agg.prototype.push = function (t, v, q) {
 };
 Agg.prototype.result = function () { if (this.cur) { this.out.push(_fin(this.cur)); this.cur = null; } return this.out; };
 function aggArrays(t, v, q, b) { var a = new Agg(b); for (var i = 0; i < t.length; i++) a.push(t[i], v[i], q[i]); return a.result(); }
+
+// twaBuckets(t, v, q, dt, b, from, to, holdMs) — time-weighted mean per bucket (4.8). Rows ascending in t; dt[i] > 0
+// marks a rolled-up minute (its mean held for dt[i]); a sample is held until the next row or holdMs, never past to + 1.
+// b ≤ 0 → one bucket starting at from. → [{t, n, avg, min, max, last, lt, q, nall, w (ms held), wv (Σ value × ms)}]
+function twaBuckets(t, v, q, dt, b, from, to, holdMs) {
+    var map = {}, keys = [], end1 = to + 1, hold = holdMs > 0 ? holdMs : TWA_HOLD_MS;
+    function key(x) { return b > 0 ? x - (((x % b) + b) % b) : from; }
+    function bk(k) { var m = map[k]; if (!m) { m = map[k] = { k: k, nall: 0, g: null, s: null }; keys.push(k); } return m; }
+    function acc(m, good, val, w, ts) {
+        var c = good ? (m.g || (m.g = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity })) : (m.s || (m.s = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity }));
+        c.w += w; c.wv += w * val; c.n++;
+        if (val < c.min) c.min = val;
+        if (val > c.max) c.max = val;
+        if (ts >= c.lt) { c.lt = ts; c.last = val; }
+    }
+    for (var i = 0; i < t.length; i++) {
+        var ti = t[i];
+        if (ti >= from && ti <= to) bk(key(ti)).nall++;
+        var x = v[i], qi = q[i];
+        if (x === null || x === undefined || !isFinite(x) || (qi !== 0 && qi !== 1)) continue;
+        var e = ti + (dt && dt[i] > 0 ? dt[i] : hold);
+        if (i + 1 < t.length && t[i + 1] < e) e = t[i + 1];
+        if (e > end1) e = end1;
+        var a = ti < from ? from : ti;
+        while (a < e) {                                   // split the held segment at bucket edges
+            var k = key(a), kEnd = b > 0 ? k + b : end1, seg = (kEnd < e ? kEnd : e) - a;
+            acc(bk(k), qi === 0, x, seg, ti);
+            a += seg;
+        }
+    }
+    keys.sort(function (p, r) { return p - r; });
+    return keys.map(function (k) {
+        var m = map[k], c = m.g && m.g.w > 0 ? m.g : m.s && m.s.w > 0 ? m.s : null;
+        if (!c) return { t: k, n: 0, avg: null, min: null, max: null, last: null, lt: null, q: 2, nall: m.nall, w: 0, wv: 0 };
+        return { t: k, n: c.n, avg: c.wv / c.w, min: c.min, max: c.max, last: c.last, lt: c.lt, q: c === m.g ? 0 : 1, nall: m.nall, w: c.w, wv: c.wv };
+    });
+}
 
 // Combine bucket partials {t,n,avg,min,max,last,lt,q,nall} into buckets of b ms
 // (b = 0 → by exact t). Same rule as Agg: good partials if any, else stale, else a gap.
@@ -5973,10 +6190,49 @@ function modbusTagMap() {
         var poll = +firstDef(x.pollMs, x.intervalMs, x.pollRateMs, x.rateMs, x.pollIntervalMs);
         out[name] = { device: cleanStr(firstDef(x.device, x.deviceName)), unit: cleanStr(firstDef(x.unit, x.units, x.engUnit), 32),
             desc: cleanStr(firstDef(x.desc, x.description), 200), pollMs: isNum(poll) && poll > 0 ? poll : null,
-            enabled: (x.enabled === false || x.log === false || x.logged === false || x.historian === false) ? false : true };
+            enabled: (x.enabled === false || x.log === false || x.logged === false || x.historian === false) ? false : true,
+            linkedVar: cleanStr(x.linkedVar, 40) };
     });
+    // 4.8: the gas base of a gas tag (display in app units) from the Modbus configuration
+    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; }); } catch (e) {}
     return out;
 }
+
+// ── display in app units and lane keys (4.8, audit livedata-10 / -16) ──
+// The category of a historian tag: its linked Modbus variable, a Mini WellOS form tag (named after the variable),
+// else the one category its unit names (WTS_modbus.displayValue decides; m3/d alone stays as recorded).
+function tagDispInfo(name, map) {
+    var M = G.WTS_modbus, x = map && map[name], V = M && M.VAR_BY_KEY ? (M.VAR_BY_KEY[x && x.linkedVar] || M.VAR_BY_KEY[name]) : null;
+    return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
+}
+function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }
+// laneKey(unit) — one lane / axis per physical unit: spellings of the same unit (degF / °F, MMscf/d / MMSCFD, BPD / bbl/d)
+// share it; a spelling that names two categories (m3/d) keys on itself.
+function laneKey(u) {
+    var M = G.WTS_modbus, n = normU(u);
+    if (!n) return '(no unit)';
+    if (!M || typeof M.unitCategories !== 'function') return n;
+    var cs = M.unitCategories(u); if (cs.length !== 1) return n;
+    var C = M.UNITS[cs[0]];
+    if (normU(C.canon) === n) return cs[0] + ':c';
+    for (var i = 0; i < C.defs.length; i++) if (C.defs[i][0].indexOf(n) >= 0) return C.defs[i][1] === 1 && C.defs[i][2] === 0 ? cs[0] + ':c' : cs[0] + ':' + i;
+    return n;
+}
+// dispSeries(s, map, mode) → s itself (tag units; laneKey added) or a converted copy (unit = the app label)
+function dispSeries(s, map, mode) {
+    var M = G.WTS_modbus;
+    if (mode !== 'app' || !M || typeof M.displayValue !== 'function' || !s) { if (s) s.laneKey = laneKey(s.unit); return s; }
+    var inf = tagDispInfo(s.tag, map), o = { cat: inf.cat, gasBase: inf.gasBase, mode: 'app' };
+    var probe = M.displayValue(1, s.unit, o);
+    if (!probe.converted) { s.laneKey = laneKey(s.unit); return s; }
+    var cv = function (a) { return a ? a.map(function (x) { return x === null || x === undefined || !isFinite(x) ? x : M.displayValue(x, s.unit, o).v; }) : a; };
+    var c = {}; Object.keys(s).forEach(function (k) { c[k] = s[k]; });
+    c.v = cv(s.v); if (s.min) c.min = cv(s.min); if (s.max) c.max = cv(s.max);
+    c.unit = probe.u; c.recordedUnit = s.unit; c.laneKey = 'app:' + probe.cat; c.converted = true;
+    return c;
+}
+function fmtShort(v) { var M = G.WTS_modbus; return M && typeof M.fmtLive === 'function' ? M.fmtLive(v) : fmtVal(v); }
+var MODE_LABEL = { avg: 'sample mean', twa: 'time-weighted mean', min: 'minimum', max: 'maximum', last: 'last value' };
 
 // ── unit reconciliation (4.7, never relabel history) ──
 function normU(u) { return String(u == null ? '' : u).trim().toLowerCase().replace(/\s+/g, ' '); }
@@ -6196,7 +6452,7 @@ function runRetention() {
 }
 
 // ── query ──
-var AGGS = ['raw', 'avg', 'min', 'max', 'last'];
+var AGGS = ['raw', 'avg', 'twa', 'min', 'max', 'last'];
 function resolveTagNames(tags) {
     if (tags === undefined || tags === null) return Object.keys(E.byName).sort();
     var a = Array.isArray(tags) ? tags : [tags];
@@ -6206,6 +6462,42 @@ function timeArg(x, d) {
     if (x === undefined || x === null || x === '') return d;
     var n = isDateObj(x) ? x.getTime() : +x;
     return isFinite(n) ? Math.round(n) : d;
+}
+// twaRows(id, from, to, holdMs) → {t, v, q, dt}: the raw samples and rolled-up minutes of [from, to] merged in time,
+// with the last row before from carried in (a raw sample within holdMs, a rollup still open at from).
+function twaRows(id, from, to, holdMs) {
+    var hold = holdMs > 0 ? holdMs : TWA_HOLD_MS, lo = Math.max(0, from - Math.max(hold, ROLLUP_MS));
+    return Promise.all([rawWithRollups(id, from, to, true), from > 0 ? E.store.getSamples(id, Math.max(0, from - hold), from - 1, 1, true) : null,
+        from > 0 ? E.store.getRollups(id, lo, from - 1) : []]).then(function (r) {
+        var X = { t: [], v: [], q: [], dt: [] }, raw = r[0], pre = r[1], pr = r[2] || [];
+        var carry = [];
+        if (pre && pre.t && pre.t.length) carry.push({ t: pre.t[0], v: pre.v[0], q: pre.q[0], dt: 0 });
+        if (pr.length) { var x = pr[pr.length - 1]; carry.push({ t: x.t, v: x.avg, q: x.q, dt: x.dt || ROLLUP_MS }); }
+        carry.sort(function (a, c) { return a.t - c.t; }).forEach(function (c) { X.t.push(c.t); X.v.push(c.v); X.q.push(c.q); X.dt.push(c.dt); });
+        var i = 0, j = 0, rl = raw.roll;
+        while (i < raw.t.length || j < rl.length) {
+            if (j >= rl.length || (i < raw.t.length && raw.t[i] <= rl[j].t)) { X.t.push(raw.t[i]); X.v.push(raw.v[i]); X.q.push(raw.q[i]); X.dt.push(0); i++; }
+            else { var y = rl[j++]; X.t.push(y.t); X.v.push(y.avg); X.q.push(y.q); X.dt.push(y.dt || ROLLUP_MS); }
+        }
+        return X;
+    });
+}
+// integrate({tag, from, to, holdMs}) (4.8) → {tag, unit, from, to, holdMs, area (value × ms), heldMs (time with a value),
+// perDay (value × d: a rate in /d gives the volume), perHour, mean (time-weighted), q (0 good, 1 stale only, 2 none)}.
+// Same holding rule as the time-weighted mean; good samples only unless the range has none (then stale).
+function integrate(o) {
+    o = o || {};
+    return flush().catch(noop).then(ensureStore).then(function () {
+        var tag = String(firstDef(o.tag, o.name, '')), m = E.byName[tag];
+        var from = Math.max(0, timeArg(o.from, 0)), to = timeArg(o.to, Date.now()), hold = +o.holdMs > 0 ? +o.holdMs : TWA_HOLD_MS;
+        var out = { tag: tag, unit: m ? m.unit : null, from: from, to: to, holdMs: hold, area: 0, heldMs: 0, perDay: 0, perHour: 0, mean: null, q: 2 };
+        if (!m || to < from) { out.missing = !m; return out; }
+        return twaRows(m.id, from, to, hold).then(function (X) {
+            var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold)[0];
+            if (p && p.w > 0) { out.area = p.wv; out.heldMs = p.w; out.perDay = p.wv / DAY; out.perHour = p.wv / 3600000; out.mean = p.avg; out.q = p.q; }
+            return out;
+        });
+    });
 }
 function seriesFor(tag, from, to, agg, o) {
     var meta = E.byName[tag];
@@ -6234,6 +6526,18 @@ function seriesFor(tag, from, to, agg, o) {
         });
     }
     var b = o.bucketMs;
+    if (agg === 'twa') return twaRows(id, from, to, o.holdMs).then(function (X) {
+        var parts = twaBuckets(X.t, X.v, X.q, X.dt, b, from, to, o.holdMs);
+        base.bucketMs = b; base.holdMs = o.holdMs > 0 ? o.holdMs : TWA_HOLD_MS;
+        base.t = parts.map(function (p) { return p.t; });
+        base.v = parts.map(function (p) { return p.avg; });
+        base.q = parts.map(function (p) { return p.q; });
+        base.n = parts.map(function (p) { return p.n; });
+        base.min = parts.map(function (p) { return p.min; });
+        base.max = parts.map(function (p) { return p.max; });
+        base.w = parts.map(function (p) { return p.w; });
+        return base;
+    });
     return Promise.all([E.store.aggSamples(id, from, to, b), E.store.getRollups(id, from, to)]).then(function (r) {
         var parts = r[0], roll = r[1];
         if (roll.length) parts = mergePartials(parts.concat(b >= ROLLUP_MS ? mergePartials(roll, b) : roll), 0);
@@ -6262,7 +6566,8 @@ function query(o) {
     o = o || {};
     return flush().catch(noop).then(ensureStore).then(function () {
         var tags = resolveTagNames(o.tags), agg = AGGS.indexOf(o.agg) >= 0 ? o.agg : 'raw';
-        var from = Math.max(0, timeArg(o.from, 0)), to = timeArg(o.to, MAXT), b = null, mp = Math.max(0, Math.floor(+o.maxPoints || 0));
+        var from = Math.max(0, timeArg(o.from, 0)), to = timeArg(o.to, MAXT), b = null, mp = Math.max(0, Math.floor(+o.maxPoints || 0)), hold = +o.holdMs > 0 ? +o.holdMs : 0;
+        if (agg === 'twa' && to >= MAXT) to = Date.now();          // a held sample never runs into the future
         if (agg !== 'raw') {
             if (isNum(+o.bucketMs) && +o.bucketMs >= 1) b = Math.round(+o.bucketMs);
             else {
@@ -6272,8 +6577,8 @@ function query(o) {
         }
         var series = [];
         return tags.reduce(function (p, tag) {
-            return p.then(function () { return seriesFor(tag, from, to, agg, { maxPoints: mp, bucketMs: b }).then(function (s) { series.push(s); }); });
-        }, Promise.resolve()).then(function () { return { from: from, to: to, agg: agg, bucketMs: b, engine: E.engine, series: series }; });
+            return p.then(function () { return seriesFor(tag, from, to, agg, { maxPoints: mp, bucketMs: b, holdMs: hold }).then(function (s) { series.push(s); }); });
+        }, Promise.resolve()).then(function () { return { from: from, to: to, agg: agg, bucketMs: b, holdMs: agg === 'twa' ? (hold || TWA_HOLD_MS) : null, engine: E.engine, series: series }; });
     });
 }
 // Trend data for the page: per tag, raw points when they fit (LTTB above 2 px⁻¹),
@@ -6287,9 +6592,9 @@ function trendData(o) {
                 var m = E.byName[tag];
                 if (!m) { out.push({ tag: tag, t: [], v: [], q: [], unit: null, mode: 'raw', count: 0 }); return null; }
                 return Promise.all([E.store.countSamples(m.id, from, to), E.store.countRollups(m.id, from, to)]).then(function (c) {
-                    var n = c[0] + c[1], mode = o.agg && o.agg !== 'auto' ? o.agg : (n <= 3 * px ? 'raw' : 'avg');
+                    var n = c[0] + c[1], mode = o.agg && o.agg !== 'auto' ? o.agg : (n <= 3 * px ? 'raw' : n <= TWA_AUTO_MAX ? 'twa' : 'avg');
                     var b = mode === 'raw' ? null : niceBucket(span / px);
-                    return seriesFor(tag, from, to, mode, { maxPoints: mode === 'raw' ? 2 * px : 0, bucketMs: b }).then(function (s) {
+                    return seriesFor(tag, from, mode === 'twa' ? Math.min(to, Date.now()) : to, mode, { maxPoints: mode === 'raw' ? 2 * px : 0, bucketMs: b }).then(function (s) {
                         s.mode = mode; s.count = n; out.push(s);
                     });
                 });
@@ -6482,20 +6787,32 @@ function exportRows(o) {
             if (isNum(+o.bucketMs) && +o.bucketMs >= 1) b = Math.round(+o.bucketMs);
             else { var sp = dataSpan(tags); b = niceBucket(Math.max(1, Math.min(to, sp[1]) - Math.max(from, sp[0])) / 1000); }
         }
-        var X = { head: null, rows: [], layout: layout, agg: agg, bucketMs: b, tags: tags, from: from, to: to };
-        var per = {};
+        var X = { head: null, rows: [], layout: layout, agg: agg, bucketMs: b, tags: tags, from: from, to: to, units: o.units === 'app' ? 'app' : 'tag' };
+        var per = {}, tmap = X.units === 'app' ? modbusTagMap() : null;
+        if (agg === 'twa' && to >= MAXT) X.to = to = Date.now();
+        // 4.8: o.units 'app' → values and the unit column in the app units (the unit written is always that of the values)
+        function conv(name, r) {
+            if (X.units !== 'app') return r;
+            var c = dispSeries({ tag: name, unit: E.byName[name].unit, v: r.v, min: r.min, max: r.max }, tmap, 'app');
+            if (!c.converted) return r;
+            var out = {}; Object.keys(r).forEach(function (k) { out[k] = r[k]; });
+            out.v = c.v; if (r.min) out.min = c.min; if (r.max) out.max = c.max; out.unit = c.unit;
+            if (r.roll) out.roll = r.roll.map(function (x) { var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; });
+                var cc = dispSeries({ tag: name, unit: E.byName[name].unit, v: [x.avg, x.min, x.max] }, tmap, 'app'); y.avg = cc.v[0]; y.min = cc.v[1]; y.max = cc.v[2]; return y; });
+            return out;
+        }
         return tags.reduce(function (p, name) {
             return p.then(function () {
                 var m = E.byName[name];
-                if (agg === 'raw') return rawWithRollups(m.id, from, to, withRoll).then(function (r) { per[name] = r; });
-                return seriesFor(name, from, to, agg, { bucketMs: b }).then(function (s) { per[name] = s; });
+                if (agg === 'raw') return rawWithRollups(m.id, from, to, withRoll).then(function (r) { per[name] = conv(name, r); });
+                return seriesFor(name, from, to, agg, { bucketMs: b, holdMs: o.holdMs }).then(function (s) { per[name] = conv(name, s); });
             });
         }, Promise.resolve()).then(function () {
             if (layout === 'long') {
                 X.head = LONG_HEAD.slice();
-                var srcLabel = agg === 'raw' ? 'raw' : agg + ' ' + bucketLabel(b);
+                var srcLabel = agg === 'raw' ? 'raw' : (agg === 'twa' ? 'time-weighted' : agg) + ' ' + bucketLabel(b);
                 tags.forEach(function (name) {
-                    var m = E.byName[name], s = per[name], unit = m.unit || null, dev = m.device || null, i = 0, j = 0;
+                    var m = E.byName[name], s = per[name], unit = s.unit || m.unit || null, dev = m.device || null, i = 0, j = 0;
                     var roll = agg === 'raw' ? s.roll : [];
                     while (i < s.t.length || j < roll.length) {
                         if (j >= roll.length || (i < s.t.length && s.t[i] <= roll[j].t)) {
@@ -6512,7 +6829,7 @@ function exportRows(o) {
                 return X;
             }
             // Wide: one row per distinct time, one column per tag (value only; bad → empty).
-            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = E.byName[n].unit; return u ? n + ' [' + u + ']' : n; }));
+            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = per[n].unit || E.byName[n].unit; return u ? n + ' [' + u + ']' : n; }));
             var cols = tags.map(function (name) {
                 var s = per[name], mp = {};
                 if (agg === 'raw') { s.roll.forEach(function (r) { if (r.q !== 2) mp[r.t] = r.avg; }); }
@@ -6575,7 +6892,8 @@ function exportXLSX(o) {
         XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([
             ['H2Oil Well Testing Suite — historian export'], ['exported_utc', isoUTC(Date.now())], ['engine', ENGINE_LABEL[E.engine]],
             ['from_utc', X.from > 0 ? isoUTC(X.from) : 'start'], ['to_utc', X.to < MAXT ? isoUTC(X.to) : 'end'],
-            ['aggregation', X.agg === 'raw' ? 'raw samples (+ 60-s rollups of older data)' : X.agg + ' per ' + bucketLabel(X.bucketMs)],
+            ['aggregation', X.agg === 'raw' ? 'raw samples (+ 60-s rollups of older data)' : (MODE_LABEL[X.agg] || X.agg) + ' per ' + bucketLabel(X.bucketMs)],
+            ['units', X.units === 'app' ? 'app units (converted on export)' : 'tag units (as recorded)'],
             ['layout', X.layout], ['rows', X.rows.length],
             ['note', 'Times are UTC (ISO 8601); epoch_ms = milliseconds since 1970-01-01 UTC. Quality: good / stale / bad.']
         ]), 'Info');
@@ -6913,7 +7231,7 @@ function loadView() {
     if (!V.live && isNum(s.from) && isNum(s.to) && s.to > s.from) { V.from = s.from; V.to = s.to; V.preset = 'custom'; }
     if (Array.isArray(s.tags)) V.tags = s.tags.filter(function (x) { return typeof x === 'string'; }).slice(0, MAX_TREND_TAGS);
     if (s.slots && typeof s.slots === 'object') V.slots = s.slots;
-    if (['auto', 'raw', 'avg', 'min', 'max', 'last'].indexOf(s.agg) >= 0) V.agg = s.agg;
+    if (['auto', 'raw', 'avg', 'twa', 'min', 'max', 'last'].indexOf(s.agg) >= 0) V.agg = s.agg;
     if (s.layout === 'overlay' || s.layout === 'stacked') V.layout = s.layout;
     var t = s.tbl || {};
     if (AGGS.indexOf(t.mode) >= 0) V.tbl.mode = t.mode;
@@ -6983,7 +7301,7 @@ function seg(name, items, cur) {
     }).join('') + '</div>';
 }
 function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
-var AGG_OPTS = [['avg', 'Average per bucket'], ['min', 'Minimum per bucket'], ['max', 'Maximum per bucket'], ['last', 'Last value per bucket']];
+var AGG_OPTS = [['twa', 'Time-weighted mean per bucket'], ['avg', 'Sample mean per bucket'], ['min', 'Minimum per bucket'], ['max', 'Maximum per bucket'], ['last', 'Last value per bucket']];
 function pageHtml() {
     var ranges = PRESETS.map(function (p) { return [p[0], p[2]]; }).concat([['custom', 'Custom']]);
     return '<div id="hist_root" class="hist">' +
@@ -7012,7 +7330,8 @@ function pageHtml() {
         '<div id="hist_cursor" class="hist-cursor" style="display:none"></div></div>' +
         '<div id="hist_legend" class="hist-legend"></div>' +
         '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_reset_btn">Reset zoom</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_png_btn">Export PNG</button><span class="hist-muted" id="hist_trend_info"></span></div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" id="hist_png_btn">Export PNG</button>' +
+        '<label class="hist-chk">Values in <select data-h="units" aria-label="Values in">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Imperial / Metric)']], dispMode()) + '</select></label><span class="hist-muted" id="hist_trend_info"></span></div>' +
         '<div class="hist-muted rp-skip">Drag to pan, mouse wheel or pinch to zoom, double-click to reset. Keyboard on the chart: &#8592; &#8594; pan, + &#8722; zoom, 0 reset.</div></div>' +
 
         '<div class="card"><div class="card-title">Data table</div>' +
@@ -7225,29 +7544,31 @@ function cvSize(cv) {
 function trendSeries() {
     var d = V.data;
     if (!d) return [];
-    return d.series.filter(function (s) { return (V.tags || []).indexOf(s.tag) >= 0; });
+    var mode = dispMode(), U = G.WTS_units, sig = mode + '|' + (U && U.getSystem ? U.getSystem() : '');
+    if (!d._disp || d._disp.sig !== sig) { var map = modbusTagMap(); d._disp = { sig: sig, list: d.series.map(function (s) { return dispSeries(s, map, mode); }) }; }
+    return d._disp.list.filter(function (s) { return (V.tags || []).indexOf(s.tag) >= 0; });
 }
 function geometry(series, sz) {
-    var units = [];
-    series.forEach(function (s) { var u = s.unit || '(no unit)'; if (units.indexOf(u) < 0) units.push(u); });
-    if (!units.length) units.push('');
+    var units = [], keys = [];
+    series.forEach(function (s) { var k = s.laneKey || s.unit || '(no unit)'; if (keys.indexOf(k) < 0) { keys.push(k); units.push(s.unit || '(no unit)'); } });
+    if (!units.length) { units.push(''); keys.push(''); }
     var AW = sz.narrow ? 44 : 56, top = 20, bottom = 24, gap = 16, lanes = [], plot;
     if (V.layout === 'overlay') {
         var nL = Math.ceil(units.length / 2), nR = Math.floor(units.length / 2), x0 = 6 + nL * AW, x1 = sz.w - 8 - nR * AW;
         plot = { x: x0, y: top, w: Math.max(40, x1 - x0), h: sz.h - top - bottom };
         units.forEach(function (u, i) {
             var left = i % 2 === 0, k = Math.floor(i / 2);
-            lanes.push({ unit: u, y0: plot.y, y1: plot.y + plot.h, side: left ? 'L' : 'R', axisX: left ? x0 - k * AW : x1 + k * AW });
+            lanes.push({ unit: u, key: keys[i], y0: plot.y, y1: plot.y + plot.h, side: left ? 'L' : 'R', axisX: left ? x0 - k * AW : x1 + k * AW });
         });
     } else {
         var xs = 6 + AW;
         plot = { x: xs, y: top, w: Math.max(40, sz.w - xs - 12), h: sz.h - top - bottom };
         var n = units.length, lh = (plot.h - gap * (n - 1)) / n;
-        units.forEach(function (u, i) { var y0 = plot.y + i * (lh + gap); lanes.push({ unit: u, y0: y0, y1: y0 + lh, side: 'L', axisX: xs }); });
+        units.forEach(function (u, i) { var y0 = plot.y + i * (lh + gap); lanes.push({ unit: u, key: keys[i], y0: y0, y1: y0 + lh, side: 'L', axisX: xs }); });
     }
     return { plot: plot, lanes: lanes, sz: sz };
 }
-function laneOf(g, s) { var u = s.unit || '(no unit)'; for (var i = 0; i < g.lanes.length; i++) if (g.lanes[i].unit === u) return g.lanes[i]; return g.lanes[0]; }
+function laneOf(g, s) { var u = s.laneKey || s.unit || '(no unit)'; for (var i = 0; i < g.lanes.length; i++) if (g.lanes[i].key === u) return g.lanes[i]; return g.lanes[0]; }
 function laneScale(g, lane, series, from, to) {
     var lo = Infinity, hi = -Infinity;
     series.forEach(function (s) {
@@ -7280,7 +7601,7 @@ function drawSeries(ctx, g, s, col, from, to) {
     var gapT = s.bucketMs ? s.bucketMs * 1.5 + 1 : Math.max(median(dts) / stride * 5, 1);
     if (s.decimated) gapT = Math.max(gapT, span / 40);
     // min–max envelope of bucket statistics
-    if (s.min && s.max && (V.agg === 'auto' || V.agg === 'avg')) {
+    if (s.min && s.max && (V.agg === 'auto' || V.agg === 'avg' || V.agg === 'twa')) {
         ctx.fillStyle = hexA(col, 0.16);
         var a = 0;
         while (a < n) {
@@ -7397,10 +7718,10 @@ function drawCursor(ctx, g, series) {
     });
     if (!box) return;
     box.innerHTML = '<div style="color:var(--text2)">' + esc(fmtLocal(t)) + '</div>' + rows.map(function (r) {
-        var val = (r.v === null || r.v === undefined || r.q === 2) ? '<span class="q-bad">&#10007; bad / no value</span>' : '<b>' + esc(fmtVal(r.v)) + '</b> ' + esc(r.unit || '');
+        var val = (r.v === null || r.v === undefined || r.q === 2) ? '<span class="q-bad">&#10007; bad / no value</span>' : '<b>' + esc(fmtShort(r.v)) + '</b> ' + esc(r.unit || '');
         return '<div><span class="hist-sw" style="background:' + r.col + '"></span> ' + esc(r.tag) + ': ' + val +
             (r.q === 1 ? ' <span class="q-stale">&#9676; stale</span>' : '') + (r.roll ? ' <span style="color:var(--text3)">(1-min mean)</span>' : '') +
-            (r.mode && r.mode !== 'raw' ? ' <span style="color:var(--text3)">(' + esc(r.mode) + ' ' + esc(bucketLabel(r.b)) + ')</span>' : '') + '</div>';
+            (r.mode && r.mode !== 'raw' ? ' <span style="color:var(--text3)">(' + esc(MODE_LABEL[r.mode] || r.mode) + ' ' + esc(bucketLabel(r.b)) + ')</span>' : '') + '</div>';
     }).join('');
     box.style.display = 'block';
     var w = g.sz.w, left = V.cursorX + 20;                     // box is placed in .chart-wrap (canvas at 6 px)
@@ -7414,7 +7735,7 @@ function renderLegend(series) {
         var last = null;
         for (var i = s.t.length - 1; i >= 0; i--) if (s.t[i] <= V.to && s.v[i] !== null && s.q[i] !== 2) { last = s.v[i]; break; }
         return '<span><span class="hist-sw" style="background:' + colorOf(s.tag) + '"></span> <b>' + esc(s.tag) + '</b>' + (s.unit ? ' (' + esc(s.unit) + ')' : '') +
-            (last !== null ? ' — ' + esc(fmtVal(last)) : '') + '</span>';
+            (last !== null ? ' — ' + esc(fmtShort(last)) : '') + '</span>';
     });
     if (series.length) parts.push('<span style="color:var(--text3)">dashed = stale · red ticks = bad / no value' + (series.some(function (s) { return !!s.min; }) ? ' · band = min–max per bucket' : '') + '</span>');
     el.innerHTML = parts.join('');
@@ -7577,6 +7898,8 @@ function buildTable() {
     if (mode !== 'raw') o.bucketMs = V.tbl.bucket > 0 ? V.tbl.bucket : niceBucket(Math.max(1, V.to - V.from) / 500);
     return query(o).then(function (res) {
         if (seq !== V.tbl.seq || !$('hist_table_wrap')) return;
+        var dm = dispMode(), tmap = dm === 'app' ? modbusTagMap() : null;
+        res.series = res.series.map(function (s) { return dispSeries(s, tmap, dm); });
         var total = 0;
         res.series.forEach(function (s) { total += s.t.length; });
         if (total > TABLE_MAX) {
@@ -7623,7 +7946,7 @@ function renderTablePage() {
     wrap.innerHTML = h + '</tbody></table>';
     var pi = $('hist_pageinfo');
     if (pi) pi.textContent = rows.length ? 'Rows ' + fmtCount(a + 1) + '–' + fmtCount(b) + ' of ' + fmtCount(rows.length) +
-        (V.tbl.mode !== 'raw' ? ' · ' + V.tbl.mode + ' per ' + bucketLabel(V.tbl.bucketMs) : '') : '';
+        (V.tbl.mode !== 'raw' ? ' · ' + (MODE_LABEL[V.tbl.mode] || V.tbl.mode) + ' per ' + bucketLabel(V.tbl.bucketMs) : '') : '';
 }
 function tableTSV(limit) {
     var rows = V.tbl.rows || [], series = V.tbl.series || [], n = Math.min(rows.length, limit || 50000);
@@ -7646,7 +7969,7 @@ function copyTable() {
 function val(sel) { var e = pageEl(sel); return e ? e.value : ''; }
 function doExport() {
     var fmt = val('[data-h="xfmt"]') || 'csv', range = val('[data-h="xrange"]'), tagsSel = val('[data-h="xtags"]'), agg = val('[data-h="xagg"]') || 'raw';
-    var o = { tags: tagsSel === 'all' ? undefined : (V.tags || []).slice(), agg: agg, skipEmpty: true };
+    var o = { tags: tagsSel === 'all' ? undefined : (V.tags || []).slice(), agg: agg, skipEmpty: true, units: dispMode() };
     if (range !== 'all') { o.from = V.from; o.to = V.to; }
     if (o.tags && !o.tags.length) { setMsg('hist_io_res', false, 'No tags selected on the trend — choose “All tags” or select tags.'); return Promise.resolve(); }
     setMsg('hist_io_res', null, 'Exporting…');
@@ -7654,7 +7977,7 @@ function doExport() {
         : exportDb({ format: fmt === 'json' ? 'json' : 'sqlite' });
     return p.then(function (r) {
         if (r && r.empty) { setMsg('hist_io_res', false, 'No samples to export' + (range !== 'all' ? ' in the time window shown' : '') + (o.tags ? ' for the selected tags' : '') + ' — nothing was downloaded.'); return; }
-        setMsg('hist_io_res', true, 'Exported ' + (r.rows !== undefined ? fmtCount(r.rows) + ' rows' : fmtBytes(r.size)) + ' to ' + r.filename + '.');
+        setMsg('hist_io_res', true, 'Exported ' + (r.rows !== undefined ? fmtCount(r.rows) + ' rows' : fmtBytes(r.size)) + ' to ' + r.filename + (r.rows !== undefined && o.units === 'app' ? ' (values in app units)' : '') + '.');
     }, function (e) { setMsg('hist_io_res', false, errMsg(e)); });
 }
 function doImport() {
@@ -7752,6 +8075,7 @@ function wire(root) {
         if (!h) return;
         if (h === 'logform') setFormLogging(!!el.checked);
         else if (h === 'agg') { V.agg = el.value; saveView(); scheduleTrend(0); }
+        else if (h === 'units') { var MM = G.WTS_modbus; if (MM && MM.setDisplayMode) MM.setDisplayMode(el.value); requestDraw(); scheduleTable(0); }
         else if (h === 'layout') { V.layout = el.value === 'overlay' ? 'overlay' : 'stacked'; saveView(); requestDraw(); }
         else if (h === 'tmode') { V.tbl.mode = AGGS.indexOf(el.value) >= 0 ? el.value : 'raw'; V.tbl.page = 0; saveView(); scheduleTable(0); }
         else if (h === 'tbucket') { V.tbl.bucket = Math.max(0, +el.value || 0); V.tbl.page = 0; saveView(); scheduleTable(0); }
@@ -7805,7 +8129,7 @@ var API = {
     record: record,
     flush: function () { return flush(); },
     ready: function () { return ensureStore().then(status); },
-    query: query, listTags: listTags, stats: stats, status: status,
+    query: query, integrate: integrate, listTags: listTags, stats: stats, status: status,
     exportCSV: exportCSV, exportXLSX: exportXLSX, exportDb: exportDb, importFile: importFile,
     purge: purge, setRetention: setRetention,
     getRetention: function () { var s = getSettings(); return { days: s.days, maxRows: s.maxRows, downsampleAfterDays: s.downsampleAfterDays }; },
@@ -7814,9 +8138,9 @@ var API = {
     persist: function () { return persistNow(); },
     demo: { start: demoStart, stop: demoStop, history: demoHistory, running: function () { return DEMOLIVE.timer !== null; } },
     logForm: setFormLogging,
-    util: { aggregate: aggArrays, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
+    util: { aggregate: aggArrays, twa: twaBuckets, laneKey: laneKey, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
         rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg },
-    LIBS: LIBS, SHA384: HIST_SHA384, ENGINES: ENGINES.slice(), ENGINE_LABEL: ENGINE_LABEL, ROLLUP_MS: ROLLUP_MS,
+    LIBS: LIBS, SHA384: HIST_SHA384, ENGINES: ENGINES.slice(), ENGINE_LABEL: ENGINE_LABEL, ROLLUP_MS: ROLLUP_MS, TWA_HOLD_MS: TWA_HOLD_MS,
     _test: T,
     _internal: { E: E, V: V, workerSource: workerSource, HistSqlStore: HistSqlStore, histSqlJsAdapter: histSqlJsAdapter, histWasmAdapter: histWasmAdapter,
         histWorkerMain: histWorkerMain, IdbStore: IdbStore, MemStore: MemStore, WorkerStore: WorkerStore, asyncStore: asyncStore, copyStore: copyStore,
@@ -8003,7 +8327,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.7', reviewedSrc: 'd542b4fb', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: 'edb6b3c2', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -8048,7 +8372,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.7', reviewedSrc: '8478026b', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'ea29571a', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -8132,7 +8456,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.7', reviewedSrc: '509b3d24', units: 'field',
+route: 'historian', reviewed: 'v4.8', reviewedSrc: '270a591b', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -8150,9 +8474,9 @@ steps: [
 { t: 'Under **Export and restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
 'To restore, choose the file and **Restore mode**, then **Restore**.',
 'Under **Storage and retention**, set the limits and select **Apply retention**. A new **Storage engine** applies only after **Switch engine (moves the data)**.',
-'Select **Request persistent storage**: else a browser may clear the data when short of space.'],
+'Select **Request persistent storage**, or a browser may clear the data when low on space.'],
 inputs: [
-I('Values', 'Auto', 'Raw, or average, minimum, maximum or last per bucket.'),
+I('Values', 'Auto', 'Raw, or time-weighted or sample mean, min, max or last.'),
 I('Export format', 'CSV, one row per sample', 'Or a column per tag, .xlsx, or a .sqlite / .json backup.'),
 I('Restore mode', 'Merge into the current data', 'Replace deletes all current data first.'),
 I('Keep data for', '30 days', '0 = for ever.'),
@@ -8182,7 +8506,7 @@ V('✗', 0, 'Other ✗ lines (as under the trend): a store error. Reload; export
 example: { title: 'Demo history', setup: ['On an empty historian, select **Add 24 h of demo history**.'],
 result: ['Four DEMO tags, a sample every 10 s for 24 h; about 1 in 97 stale, 1 in 331 bad.'],
 check: { kind: 'manual', reason: 'Asynchronous storage; the set follows from the page generator.' } },
-tips: ['Bucket values use the good samples; averages are not time-weighted.'],
+tips: ['Buckets use the good samples; time-weighted holds each until the next.'],
 pitfalls: ['**Purge** and **Delete all historian data** cannot be undone: export a backup first.'],
 refs: [{ std: 'Steinarsson (2013)', note: 'trend downsampling' }],
 related: ['modbus', 'wellos', 'prism'],
@@ -8210,81 +8534,81 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;
   var D = {
-    "aga3": "res-d 987 563 dda602d2,view-d 1280 800 3b861d22,view-p 780 1688 9ba33e14",
-    "aircomp": "view-d 1280 800 60b7528a,view-p 780 1688 ec459e29",
-    "analogsig": "view-d 1280 800 5bfe019b,view-p 780 1688 8debff8c",
-    "arc": "view-d 1280 800 f7b4fd42,view-p 780 1688 270ee7a2",
-    "bottomsup": "view-d 1280 800 d1ee07ae,view-p 780 1688 01b89ad8",
-    "buildup": "res-d 982 345 be8b6dfd,view-d 1280 800 e5863e75,view-p 780 1688 6e37d4d5,well-d 491 635 29e23bee",
-    "cablesz": "view-d 1280 800 baad4860,view-p 780 1688 669aa8cf",
-    "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 a6e4e46b",
-    "chem": "view-d 1280 800 55f18589,view-p 780 1688 bdfaadbf",
-    "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 cd5cd19d",
-    "choke": "res-d 982 302 1b45c125,view-d 1280 800 44f3b102,view-p 780 1688 8cb8c2ab",
-    "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 c4bb9a98",
-    "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 38072e74",
-    "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 ceea785f",
-    "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 1573f8a3",
-    "complfluids": "res-d 449 203 71aef0b7,view-d 1280 800 dd954a63,view-p 780 1688 66fbd630",
-    "course": "ex1-view-d 1280 800 7aa6b66a,ex1-view-p 780 1688 229aec4d,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 735f50fe,ex11-ck2d-d 980 481 6f46341d,ex2-ck101-d 296 313 3afa5059,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 f52d00b0,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 4124da3d,ex9-ds101-d 296 349 c0f844c7",
-    "dispersion": "res-d 491 488 4caee3b6,view-d 1280 800 329c3138,view-p 780 1688 fa30328b,weather-d 491 287 4664d775",
-    "elec": "view-d 1280 800 e93f2161,view-p 780 1688 e2718cf7",
-    "esdhi": "res-d 449 292 3142e786,view-d 1280 800 93c00a02,view-p 780 1688 3bde589b",
-    "esdlo": "res-d 449 157 86435490,view-d 1280 800 f1ca038c,view-p 780 1688 df0b16ae",
-    "flamearr": "res-d 449 455 2e387218,view-d 1280 800 e5b6f7b4,view-p 780 1688 2582e14e",
-    "flare": "res-d 982 621 658333b8,view-d 1280 800 e02521a8,view-p 780 1688 ec9591b4",
-    "flareghg": "res-d 491 348 4e7efb51,view-d 1280 800 d0fa0ba8,view-p 780 1688 230ff59a",
-    "flowline": "res-d 987 454 8228db6f,view-d 1280 800 06daa701,view-p 780 1688 10373e9a",
-    "fluid": "view-d 1280 800 b0359383,view-p 780 1688 dd2716f7",
-    "gascalc": "view-d 1280 800 46e9c574,view-p 780 1688 89804a99",
-    "gasdeliv": "points-d 491 592 2e544022,res-d 496 597 fef2e5c5,view-d 1280 800 79c98286,view-p 780 1688 f000d13d",
-    "gaslift": "res-d 987 611 079651fd,system-d 982 378 dea42f65,view-d 1280 800 25758aec,view-p 780 1688 70b62306",
-    "gaspvt": "card-d 491 267 47928852,card-p 756 510 b5130c92,view-d 1280 800 adfcfd61,view-p 780 1688 b739d1f9",
-    "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 6dbd598f",
-    "h2sroe": "res-d 454 445 d21c980b,view-d 1280 800 3cb58b2e,view-p 780 1688 9e282456",
-    "heater": "view-d 1280 800 c215c256,view-p 780 1688 b55b4ddf",
-    "help": "view-d 1280 800 7847caa4,view-p 780 1688 4fe4cd44",
-    "historian": "export-d 982 331 b86996b1,view-d 1280 800 6442b9ee,view-p 780 1688 38ed2737",
-    "home": "view-d 1280 800 360e9101,view-p 780 1688 3e8e1358",
-    "hydrate": "sum-d 945 178 4e534143,view-d 1280 800 999e3662,view-p 780 1688 144bafc9",
-    "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 2bd22587",
-    "liquidline": "res-d 454 229 7f858d73,view-d 1280 800 ba0c0b31,view-p 780 1688 80c5bf94",
-    "mcfshr": "view-d 1280 800 e90bec41,view-p 780 1688 b5ae245d",
-    "modbus": "devs-d 945 82 749f6aa5,sum-d 982 255 83e4c1e6,view-d 1280 800 bba2f1fc,view-p 780 1688 66e4776e",
-    "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 4f70cdef",
-    "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 84c67d03",
-    "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6c93990,view-p 780 1688 b4535154",
-    "pipelife": "res-d 940 76 96558a57,view-d 1280 800 8ed850b2,view-p 780 1688 0af05196",
-    "pipesz": "ero-d 454 429 be9a7d62,view-d 1280 800 bf0131ed,view-p 780 1688 cf57a994",
-    "prism": "dfit-aca-d 622 257 40b6b215,dfit-board-d 648 635 9031b4d9,dfit-plan-d 549 290 08283526,dfit-tri-d 648 635 4c461fe5,load-d 324 528 78213a33,rail-d 341 604 10204018,tools-d 1280 800 8cd3fa16,view-d 1280 800 988d7220,view-p 780 1688 ccdf6c57",
-    "privacy": "view-d 1280 800 954ea29b,view-p 780 1688 13d63a80",
-    "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 bbb6c233,view-p 780 1688 6955910f",
-    "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 011c149a",
-    "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 5ab9489f",
-    "releasenotes": "view-d 1280 800 a3e9e7b3,view-p 780 1688 c50faa61",
-    "scale": "card-d 431 267 52db40a0,card-p 756 510 226ab80c,view-d 1280 800 45f67592,view-p 780 1688 8db2e33f",
+    "aga3": "res-d 987 504 db91335f,view-d 1280 800 bd8959fe,view-p 780 1688 89a87668",
+    "aircomp": "view-d 1280 800 60b7528a,view-p 780 1688 0adb3a47",
+    "analogsig": "view-d 1280 800 5bfe019b,view-p 780 1688 ca8d633b",
+    "arc": "view-d 1280 800 f7b4fd42,view-p 780 1688 281e1072",
+    "bottomsup": "view-d 1280 800 d1ee07ae,view-p 780 1688 30ce8e82",
+    "buildup": "res-d 982 345 be8b6dfd,view-d 1280 800 e5863e75,view-p 780 1688 e175c124,well-d 491 635 29e23bee",
+    "cablesz": "view-d 1280 800 baad4860,view-p 780 1688 88772be8",
+    "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 8dc6f41e",
+    "chem": "view-d 1280 800 55f18589,view-p 780 1688 34d254e5",
+    "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 55fd0f17",
+    "choke": "res-d 982 302 1b45c125,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
+    "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 4e972781",
+    "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 d59f6589",
+    "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 c1e5d3b7",
+    "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
+    "complfluids": "res-d 449 203 71aef0b7,view-d 1280 800 dd954a63,view-p 780 1688 5ff3f51f",
+    "course": "ex1-view-d 1280 800 7aa6b66a,ex1-view-p 780 1688 385fbfdc,ex10-t202-d 296 349 8e6572a1,ex11-ck102-d 296 349 735f50fe,ex11-ck2d-d 980 481 6f46341d,ex2-ck101-d 296 313 3afa5059,ex2-ck3d-d 980 481 d7104508,ex4-alarms-d 476 258 2e861243,ex4-scen-d 531 423 6d462477,ex4-v101-d 296 307 018fd267,ex5-more-p 780 1688 165747b4,ex5-reset-d 213 93 27ed6c31,ex5-trends-d 980 481 cd7e8da1,ex5-viewmenu-d 213 253 1816fecb,ex6-events-d 476 294 8028137f,ex6-t301-d 296 349 d670c1bb,ex7-t201-d 296 349 37899a01,ex8-temp3d-d 980 481 4124da3d,ex9-ds101-d 296 349 c0f844c7",
+    "dispersion": "res-d 491 488 4caee3b6,view-d 1280 800 329c3138,view-p 780 1688 8a1e94f1,weather-d 491 287 4664d775",
+    "elec": "view-d 1280 800 e93f2161,view-p 780 1688 fe92c907",
+    "esdhi": "res-d 449 292 9aae952d,view-d 1280 800 93c00a02,view-p 780 1688 95e53827",
+    "esdlo": "res-d 449 157 ffadc46a,view-d 1280 800 02082345,view-p 780 1688 aa66d54e",
+    "flamearr": "res-d 449 455 2e387218,view-d 1280 800 e5b6f7b4,view-p 780 1688 1f48ace4",
+    "flare": "res-d 982 621 658333b8,view-d 1280 800 e02521a8,view-p 780 1688 4bd50c5f",
+    "flareghg": "res-d 491 348 4e7efb51,view-d 1280 800 d0fa0ba8,view-p 780 1688 3bea2ed3",
+    "flowline": "res-d 987 454 8228db6f,view-d 1280 800 06daa701,view-p 780 1688 acb3bcac",
+    "fluid": "view-d 1280 800 b0359383,view-p 780 1688 64364973",
+    "gascalc": "view-d 1280 800 46e9c574,view-p 780 1688 aef1e8df",
+    "gasdeliv": "points-d 491 592 2e544022,res-d 496 597 fef2e5c5,view-d 1280 800 79c98286,view-p 780 1688 779a4243",
+    "gaslift": "res-d 987 611 079651fd,system-d 982 378 dea42f65,view-d 1280 800 25758aec,view-p 780 1688 831b22f8",
+    "gaspvt": "card-d 491 267 47928852,card-p 756 508 5b1e98e6,view-d 1280 800 adfcfd61,view-p 780 1688 9a171395",
+    "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 54e25dbc",
+    "h2sroe": "res-d 454 445 d21c980b,view-d 1280 800 3cb58b2e,view-p 780 1688 78d1b709",
+    "heater": "view-d 1280 800 42b3abc2,view-p 780 1688 312d542a",
+    "help": "view-d 1280 800 7847caa4,view-p 780 1688 e804bda9",
+    "historian": "export-d 982 331 b86996b1,view-d 1280 800 d37714cc,view-p 780 1688 1b6b5b94",
+    "home": "view-d 1280 800 360e9101,view-p 780 1688 a633cb79",
+    "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 9707fe85,view-p 780 1688 cc35d307",
+    "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
+    "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 ba0c0b31,view-p 780 1688 3bb073dc",
+    "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 da371b4e",
+    "modbus": "devs-d 945 82 749f6aa5,sum-d 982 255 83e4c1e6,view-d 1280 800 2e2ccfc9,view-p 780 1688 098ea251",
+    "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 ef3b2bfc",
+    "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 7e148a8c",
+    "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 1a9f7720,view-p 780 1688 fdb545ab",
+    "pipelife": "res-d 940 76 96558a57,view-d 1280 800 05efbe85,view-p 780 1688 4019933d",
+    "pipesz": "ero-d 454 429 be9a7d62,view-d 1280 800 bf0131ed,view-p 780 1688 6049aaea",
+    "prism": "dfit-aca-d 622 257 40b6b215,dfit-board-d 648 635 9031b4d9,dfit-plan-d 549 290 08283526,dfit-tri-d 648 635 4c461fe5,load-d 324 528 78213a33,rail-d 341 604 10204018,tools-d 1280 800 8cd3fa16,view-d 1280 800 988d7220,view-p 780 1688 f754b46e",
+    "privacy": "view-d 1280 800 954ea29b,view-p 780 1688 b9395fe3",
+    "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 bbb6c233,view-p 780 1688 c055570d",
+    "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
+    "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
+    "releasenotes": "view-d 1280 800 129309a9,view-p 780 1688 a37dd720",
+    "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
-    "sep": "view-d 1280 800 69685597,view-p 780 1688 f2bbb50e",
-    "sephand": "res-d 491 217 6d084473,view-d 1280 800 7bc93501,view-p 780 1688 9a0d0c33",
-    "sepqc": "res-d 491 239 58385532,view-d 1280 800 d820f509,view-p 780 1688 88fa2d9c",
-    "seprate": "view-d 1280 800 0ef1d89e,view-p 780 1688 d6524cfd",
-    "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 351b540a",
+    "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
+    "sephand": "res-d 491 165 c27f969a,view-d 1280 800 7bc93501,view-p 780 1688 fc67fe49",
+    "sepqc": "res-d 491 239 58385532,view-d 1280 800 d820f509,view-p 780 1688 2ddddab8",
+    "seprate": "view-d 1280 800 14e7fd8d,view-p 780 1688 dfe54e71",
+    "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 91715e90",
     "start": "first-d 491 395 eaced952,header-d 982 92 f3a218cf,screen-d 1280 800 be0d1689",
-    "tank": "view-d 1280 800 700a3803,view-p 780 1688 5f9d6598",
-    "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 cf5b3e96,view-p 780 1688 0b01ce79",
-    "units": "view-d 1280 800 aec84353,view-p 780 1688 ed7f5b97",
-    "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 0dc0785d",
-    "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 ac917dd1",
+    "tank": "view-d 1280 800 700a3803,view-p 780 1688 0f3dc86a",
+    "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 01bca84f,view-p 780 1688 c5a06db9",
+    "units": "view-d 1280 800 aec84353,view-p 780 1688 d25ea5b6",
+    "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 de4a03fb",
+    "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 a5f6581a",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
-    "wellkill": "res-d 611 315 361d37d8,view-d 1280 800 3bddfaee,view-p 780 1688 801538b1",
-    "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 452c6a6d,view-p 780 1688 d4c9432b",
+    "wellkill": "res-d 611 315 361d37d8,view-d 1280 800 3bddfaee,view-p 780 1688 1e1f0b63",
+    "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 970086eb,view-p 780 1688 0b0050c8",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
-    "wells": "view-d 1280 800 5e088aea,view-p 780 1688 91822f80",
-    "wts": "card-d 296 349 77cb282c,card-p 752 858 bc625e2e,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 ad65fad3"
+    "wells": "view-d 1280 800 5e088aea,view-p 780 1688 95ff033d",
+    "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 21f16432"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8268908;   // total size of the image files (the offline download label)
+  M.bytes = 8173514;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -8349,7 +8673,7 @@ var DEF = 'The default inputs', RES = 'Results for the default inputs';
 var BTN = '#pgBody .btn-primary', CALC = { click: BTN };
 function W(r) { return [CALC, { waitFor: '#' + r + ' .rbox' }]; }
 return { guides: {
-aga3: Gd('aga3', '6e2eab30', {
+aga3: Gd('aga3', 'b0d81e6a', {
 notDocumented: [B('a_ps_go', 6)],
 purpose: 'Gas rate through an orifice meter from the differential, static pressure and temperature (AGA Report No. 3).',
 what: ['Cd, Y1 and Z, then the rate at your base conditions. To choose a plate, use [[orifice]].'],
@@ -8360,7 +8684,8 @@ steps: [M('AGA-3 Gas Metering'), 'Enter the **Pipe Internal Dia** ① and the **
 inputs: ['Pipe Internal Dia~a_pD~L~4.026~Measured bore.', 'Orifice Diameter~a_oD~L~2.0', 'Tap Type~a_tap~~Flange Taps', 'Diff Pressure~a_dP~d~50',
 'Static Pressure~a_Ps~p~500~At the upstream tap.', 'Flowing Temp~a_Tf~t~80', 'Gas Specific Gravity~a_SG~s~0.65', 'Gas gravity basis~a_sgb~~Real',
 'CO2~a_CO2~%~0.5', 'H2S~a_H2S~%~0', 'N2~a_N2~%~1.0', 'Z-factor override~a_Z~~~Blank: built-in DAK Z.',
-'Use calculated Z~a_usez~~~Z from Gas PVT.', 'Base Temp~a_Tb~t~60', 'Base Pressure~a_Pb~b~14.696',
+'Use calculated Z~a_usez~~~Z from Gas PVT.', 'Local Atmospheric Pressure~a_Patm~A~14.696', 'Pseudo-criticals~a_pc~~Standing~Sutton for rich gas.',
+'Gas Viscosity~a_mu~u~0.012', 'Isentropic Exponent k~a_k~~1.3', 'Base Temp~a_Tb~t~60', 'Base Pressure~a_Pb~b~14.696',
 'Step start, hours on the PRiSM data clock~a_ps_t'],
 outputs: ['Flow Results~Gas rate at the base conditions.', 'Intermediate Values~β, Cd, Y1, Z, Fpv, Reynolds number.'],
 example: { title: DEF, setup: ['{{2|lengthSmall}} plate in a {{4.026|lengthSmall}} run, {{50|pressureSmall60}}, {{500|pressureG}}, {{80|temperature}}.'],
@@ -8371,35 +8696,34 @@ pitfalls: ['A typed Z stays in use until you clear it. The Notes then show a ⚠
 refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice flow equation' }],
 related: ['orifice', 'gaspvt', 'sepqc'],
 shots: [Sv('AGA-3 page, default inputs', ['#a_pD~1', '#a_dP~2']),
-Sr('Flow Results and Intermediate Values', ['#a_res .rbox:nth-child(1)~3'], { target: '#a_res', setup: W('a_res') })]
+Sr('Flow Results and Intermediate Values', ['#a_res .rbox:nth-child(1)~3'], { target: '#a_res > .cols-2', setup: W('a_res') })]
 }),
-orifice: Gd('orifice', '59861837', {
+orifice: Gd('orifice', 'd973e070', {
 notDocumented: [B('op_calc', 5)],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
-what: ['It runs [[aga3]] backwards: the exact bore for your design differential, then the nearest 0.125" plate inside your low and high limits.'],
-when: ['Before a test: choose the plate for the expected gas rate.', 'During a test: the differential nears either end of the range.'],
+what: ['Inverse [[aga3]]: the exact bore for the design differential, then the nearest 0.125" plate inside the limits.'],
+when: ['Before a test: the plate for the expected rate.', 'During a test: the differential nears a range end.'],
 steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the meter run, line and gas data.',
 'Enter the **Transmitter range, 0 to** of your DP cell.', 'Set the window: **Low limit**, **High limit** and **Design differential**.',
 'Select **Select Plate**. The page updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
 { t: 'Plan plate changes with the **Plate-Change Points** table ③.', shot: 'tbl' }],
-inputs: ['Target gas rate~op_q~q~5000~At the base conditions.', 'Meter run internal diameter~op_D~L~4.026~Measured bore; at least {{2|lengthSmall}}.',
-'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
+inputs: ['Target gas rate~op_q~q~5000~At the base conditions.', 'Meter run internal diameter~op_D~L~4.026',
+'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Local atmospheric pressure~op_patm~A~14.696', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
 'CO2~op_CO2~~0.5 %', 'N2~op_N2~~1.0 %~Not in the Z correction.', 'H2S~op_H2S~~0 %', 'Transmitter range, 0 to~op_urv~d~200~DP cell upper range value.',
 'Low limit~op_lo~~20 %', 'High limit~op_hi~~80 %', 'Design differential~op_des~~50 %~Where the target rate should sit.',
 'Base temperature~op_Tb~t~60~Follows the header Std setting.', 'Base pressure, absolute~op_Pb~b~14.696'],
 outputs: ['Orifice bore, Beta ratio~The plate to fit and d/D (AGA-3: 0.10 to 0.75).',
-'Exact Bore & Neighbours~Next plates up and down.', 'Plate-Change Points~Rate at the low and high % of range.'],
-verdicts: ['✓~of range at the target rate — inside~The plate reads inside the window. Fit it; confirm the bore on site.',
-'✗~plate lands inside~No 0.125" plate fits the window. Widen it or change the range.', '✗~keeps the differential below~Too much gas: use a larger run or a higher range.',
+'Exact Bore & Neighbours~The next plates.', 'Plate-Change Points~Rates at the window limits.'],
+verdicts: ['✓~of range at the target rate — inside~Inside the window. Fit it; confirm the bore on site.',
+'✗~plate lands inside~No plate fits. Widen the window or change the range.', '✗~keeps the differential below~Too much gas: use a larger run or a higher range.',
 '✗~lifts the differential above~Too little gas: use a smaller run or a lower range.', '⚠~at the target rate — above 0.2~x1 above 0.2: Y1 is outside its validated range.',
 '⚠~x1 exceeds 0.2~Line pressure is low for this range.', '⚠~below the AGA-3 minimum~Run below {{2|lengthSmall}}: an estimate only.',
-'⚠~straight lengths~β above 0.6: check the upstream straight lengths.'],
+'⚠~straight lengths~β above 0.6: check the straight lengths.'],
 verdictCases: [{ op_q: '50000' }, { op_lo: '49', op_hi: '51' }, { op_q: '20' }, { op_P: '50' }, { op_P: '20', op_urv: '400', op_q: '1500' }, { op_P: '10', op_urv: '400' }, { op_D: '1.5', op_q: '500' }],
 example: { title: DEF, setup: ['{{5000|gasRateSmall}}, {{4.026|lengthSmall}} run, {{500|pressureG}}, {{80|temperature}}, gravity 0.65, cell 0 to {{200|pressureSmall60}}.'],
 result: ['✓ {{1.875|lengthSmall|3}} plate, β 0.466, {{97.2|pressureSmall60|1}} = 48.6 % of range.', 'Change down below {{3214|gasRateSmall}}, up above {{6406|gasRateSmall}}.'],
 check: { kind: 'compute', fn: 'WTS_orifice_compute', tol: 0.001, input: { q: 5000, D: 4.026, Ps: 500, TfF: 80, SG: 0.65, co2: 0.5, n2: 1, h2s: 0, urv: 200 },
 expect: { inWindow: true, 'chosen.d': 1.875, 'chosen.beta': 0.4657, 'chosen.hw': 97.16, 'chosen.pct': 48.58, 'chosen.qLo': 3213.6, 'chosen.qHi': 6405.7 } } },
-tips: ['Keep the next plate up and down at the meter.'],
 pitfalls: ['Enter the measured tube bore ({{4.026|lengthSmall}}), not the nominal size.'],
 refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'β limits' }, { std: 'ISO 5167-1 and -2', note: 'DP range' }],
 related: ['aga3', 'proving', 'sepqc'],
@@ -8407,14 +8731,14 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', 'e6cf4da5', {
+choke: Gd('choke', '389fc99e', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: the API 14B equation on both beans. Multiphase: Gilbert through the equivalent bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
 steps: [H('Dual Choke'), 'Enter the **Upstream Pressure** ① and **Downstream Pressure** ②.', 'Choose the **Fluid Type**.',
 'Enter each choke size in 64ths and its Cd.', 'For multiphase, also enter the oil gravity, [[glossary#gor|GOR]] and **Water Cut**.',
 { t: 'Select **Calculate**. Read P2 ③, the drop on each choke and the critical checks.', shot: 'res' }],
-inputs: ['Upstream Pressure~c_P1~p~1500', 'Downstream Pressure~c_P3~p~500', 'Fluid Type~c_ft~~Gas Only', 'Flowing Temp~c_T~t~150',
+inputs: ['Upstream Pressure~c_P1~p~1500', 'Downstream Pressure~c_P3~p~500', 'Local Atmospheric Pressure~c_patm~A~14.696', 'Fluid Type~c_ft~~Gas Only', 'Flowing Temp~c_T~t~150',
 'Choke 1 Size~c_s1~n~32~Upstream choke, 64ths.', 'Choke 1 Cd~c_cd1~x~0.85', 'Choke 2 Size~c_s2~n~24', 'Choke 2 Cd~c_cd2~x~0.85',
 'Gas Specific Gravity~c_SG~s~0.65', 'Oil Gravity~c_API~a~35', 'GOR~c_GOR~g~800', 'Water Cut~c_WC~%~10'],
 outputs: ['Intermediate Pressure (P2)~Between the chokes.',
@@ -8430,7 +8754,7 @@ Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-chil
 }),
 chokeflow: Gd('chokeflow', 'a47f381f', {
 purpose: 'Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.',
-what: ['Gas: coefficient × [[glossary#fwhp|WHP]] ÷ √(gravity × temperature), all absolute; critical flow of dry gas.'],
+what: ['Gas: coefficient × [[glossary#fwhp|WHP]] ÷ √(gravity × temperature), absolute; dry gas, critical flow.'],
 when: ['A first rate estimate.', 'Cross-checking a meter.'],
 steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, **Wellhead Pressure**, **Wellhead Temp** and **Gas Gravity**.',
 'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.',
@@ -8474,10 +8798,10 @@ inputs: ['Flow through the bean~ck_fluid~~Dry gas', 'Bean size~ck_size~~24', 'Be
 'Z at upstream~ck_z~~~Blank: Gas PVT.', 'Gas–liquid ratio~ck_glr~g~800', 'Water cut~ck_wc~%~0', 'Shut-in wellhead pressure~ck_pws~p~2500~Blank holds the WHP.',
 'Measured gas rate now, optional~ck_qmg~q~~Tunes the equation.', 'Measured liquid rate now, optional~ck_qml~Q', 'Back-pressure exponent n~ck_n~~1'],
 outputs: ['Gas Flow Through the Bean~k, Z, regime, rate.', 'Bean-up Planning~The next four beans.'],
-verdicts: ['✓~Critical (sonic) flow~Downstream pressure does not change the rate.', '⚠~Subcritical flow~The rate depends on the downstream pressure.',
+verdicts: ['✓~Critical (sonic) flow~The downstream pressure has no effect.', '⚠~Subcritical flow~The downstream pressure sets the rate.',
 '✓~Critical flow: p2/p1~The correlations apply.', '⚠~Not critical~The correlations read high.', '⚠~Downstream pressure not given~Critical flow assumed.',
-'⚠~Measured rate is~Over 30 % off: check bean, Cd, wear, liquid loading.', '⚠~Shut-in WHP not given~Bean-up rates read high.',
-'⚠~largest standard size~No bean-up rows.', '⚠~not in critical flow~WHP falls below 1.7 × downstream pressure: those rates read high.', '⚠~rows are subcritical~The downstream pressure controls those rates.'],
+'⚠~Measured rate is~Over 30 % off: check bean, Cd and wear.', '⚠~Shut-in WHP not given~Bean-up rates read high.',
+'⚠~largest standard size~No bean-up rows.', '⚠~not in critical flow~WHP below 1.7 × downstream: those rates read high.', '⚠~rows are subcritical~The downstream pressure sets those.'],
 verdictCases: [{ ck_p2: '1000' }, { ck_p2: '800' }, { ck_fluid: 'liquid' }, { ck_fluid: 'liquid', ck_p2: '' }, { ck_fluid: 'liquid', ck_p2: '1000' }, { ck_qmg: '9000' }, { ck_pws: '' }, { ck_size: '128' }],
 example: { title: DEF + ' (gas)', setup: ['24/64, {{1500|pressureG}} to {{400|pressureG}}, shut-in {{2500|pressureG}}.'],
 result: ['✓ Critical, p2/p1 0.274 below 0.556; {{4496|gasRateSmall}}.', '26/64: {{4860|gasRateSmall}} at {{1388|pressureG}}.'],
@@ -8489,34 +8813,34 @@ related: ['choke', 'gaspvt', 'wts'],
 shots: [Sv('Choke Performance page, default inputs', ['#ck_fluid~1', '#ck_size~2']),
 Sr('Checks box', ['#ck_res .rbox:nth-child(3) > div:nth-child(2)~3'], { target: '#ck_res .rbox:nth-child(3)' })]
 }),
-mcfshr: Gd('mcfshr', '9f7edad6', {
-purpose: 'Meter correction factor and shrinkage from turbine meter readings and surge tank levels.',
-what: ['MCF = tank volume moved ÷ metered volume. Levels are tank volumes.'],
+mcfshr: Gd('mcfshr', '25f7c25f', {
+purpose: 'Meter correction factor and shrinkage from turbine meter and surge tank readings.',
+what: ['MCF = tank volume moved ÷ metered volume; at {{60|temperature}} with the gravity and temperatures (Table 6A).'],
 when: ['Oil meter against the tank.', 'Shrinkage in the tank.'],
-steps: [M('MCF & Shrinkage %'), 'At the start, enter **Turbine Meter Initial** ① and **Surge Tank Initial Level**.',
-'At the end, enter **Turbine Meter Final** and **Surge Tank Final Level**.', 'When the tank settles, enter **Surge Tank Stabilized Level** ②.', 'Select **Calculate** ③.'],
-inputs: ['Turbine Meter Initial~ms_ti~r~1000', 'Turbine Meter Final~ms_tf~r~1010', 'Surge Tank Initial Level~ms_si~r~50', 'Surge Tank Final Level~ms_sf~r~60',
-'Surge Tank Stabilized Level~ms_ss~r~58.5~Between initial and final.'],
+steps: [M('MCF & Shrinkage %'), 'At the start, enter **Turbine Meter Initial** ① and **Surge Tank Initial Volume**.',
+'At the end, enter **Turbine Meter Final** and **Surge Tank Final Volume**.', 'When the tank settles, enter **Surge Tank Stabilized Volume** ②.', 'Select **Calculate** ③.'],
+inputs: ['Turbine Meter Initial~ms_ti~r~1000', 'Turbine Meter Final~ms_tf~r~1010', 'Surge Tank Initial Volume~ms_si~r~50', 'Surge Tank Final Volume~ms_sf~r~60',
+'Surge Tank Stabilized Volume~ms_ss~r~58.5~Between initial and final.', 'Oil Gravity~ms_api~a', 'Meter Temperature~ms_tm~t', 'Tank Temperature~ms_tt~t'],
 outputs: ['MCF~Tank volume ÷ metered volume.', 'Shrinkage %~Lost as the tank settles.'],
 example: { title: 'The meter reads low', setup: ['Meter {{1000|volume}} to {{1009.5|volume}}; tank {{50|volume}} to {{60|volume}}, settles at {{58.5|volume}}.'],
 result: ['MCF 1.052632; shrinkage 15 %.'], check: { kind: 'page', calc: 'calcMCFShr', set: { ms_tf: '1009.5' }, expectText: ['MCF1.052632', 'Shrinkage %15 %'] } },
 tips: ['Use the same period for the meter and the tank.'],
-noRefs: 'The definitions on the page. For a formal meter factor, use [[proving]].',
+noRefs: 'Page definitions; CTL as on [[proving]].',
 related: ['proving', 'turbmeter'],
 shots: [Sv('MCF and Shrinkage page', ['#ms_ti~1', '#ms_ss~2', BTN + '~3'])]
 }),
-turbmeter: Gd('turbmeter', '23e75e90', {
+turbmeter: Gd('turbmeter', '18458f4b', {
 purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
 when: ['Choosing a liquid meter.', 'Low rates read badly.'],
 steps: [M('Turbine Meter'), 'Choose the **Liquid Type** ①; enter gravity, temperature and viscosity.',
 'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the back pressure ③.', shot: 'res' }],
-inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_tf~t~104', 'Viscosity~tm_mu~u~5~Above {{30|viscosity}}: not suitable.',
-'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'True Vapour Pressure, abs~tm_pv~A~~Blank: a default per liquid.', 'Meter Pressure Drop at Qmax~tm_dp~P~~Blank: {{5|pressure}}.'],
+inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_tf~t~104', 'Viscosity~tm_mu~u~5',
+'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'Local Atmospheric Pressure~tm_patm~A~14.7', 'True Vapour Pressure, abs~tm_pv~A~~Blank: a default per liquid.', 'Meter Pressure Drop at Qmax~tm_dp~P'],
 outputs: ['Re @ Qmin~LOW below 10,000.', 'Back Pressure Margin~LOW below the MPMS 5.3 minimum.'],
 example: { title: DEF, setup: ['Crude, {{500|liquidRate}} to {{8000|liquidRate}} at {{500|pressureG}}.'], result: ['3-inch meter; Re 2,511 LOW; margin {{514.4|pressure|1}} OK.'],
 check: { kind: 'page', calc: 'calcTurbMeter', set: {}, expectText: ['Selected Meter: 3"', 'Re @ Qmin2,511 LOW', 'Cavitation Margin514.4 psi OK'] } },
-pitfalls: ['Separator crude is at its bubble point: its vapour pressure = separator pressure, abs.'],
+pitfalls: ['Separator crude is at its bubble point: vapour pressure = separator pressure.'],
 refs: [{ std: 'API MPMS Ch. 5.3', note: 'turbine meters' }],
 related: ['proving', 'mcfshr'],
 shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
@@ -8529,12 +8853,12 @@ what: ['Average data method, MPMS 4.8 repeatability, the ticket, and the [[oilga
 when: ['Proving the oil meter.', 'Checking a ticket.'],
 steps: [M('Meter Proving & NSV'), 'In **Liquid and Prover**, set the **Commodity group** ①, **Observed gravity** ② and prover data.',
 'In **Prover Runs**, enter one row per run.', 'In **Measurement Ticket**, enter the readings, temperature, pressure and S&W.',
-'For the audit, enter the Oil & Gas Rate inputs or select **Copy from Oil & Gas Rate**.', { t: 'Read the ✓ ✗ lines in each box ③.', shot: 'res' }],
+'For the audit, select **Copy from Oil & Gas Rate** or type the inputs.', { t: 'Read the ✓ ✗ lines in each box ③.', shot: 'res' }],
 inputs: ['Commodity group~pv_grp~~Crude oil (Table 6A)', 'Observed gravity~pv_api~a~32.5', 'Hydrometer temperature~pv_th~t~75', 'Equilibrium vapour pressure~pv_pe~p~0',
 'Prover base volume~pv_bpv~r~50', 'Prover steel~pv_steel~~Carbon steel', 'Prover inside diameter~pv_pid~L~15.25', 'Prover wall thickness~pv_wall~L~0.375',
 'Previous meter factor~pv_prev~~1.0005~Blank: no change check.', 'Meter-factor change limit~pv_mft~%~0.25', 'Round per API MPMS 12.2~pv_round~~On',
 'Opening meter reading~pv_to~r~125000', 'Closing meter reading~pv_tc~r~131250.4', 'Average meter temperature~pv_ttm~t~78', 'Average meter pressure~pv_tpm~p~100',
-'S&W~pv_tsw~%~0.35', 'Meter factor~pv_tmf~~~Blank: proven.', 'Copy from Oil & Gas Rate~pv_copy~~~Fills the audit inputs.'],
+'S&W~pv_tsw~%~0.35', 'Meter factor~pv_tmf~~~Blank: proven.', 'Copy from Oil & Gas Rate~pv_copy'],
 outputs: ['Meter Proving~Meter factor, repeatability.', 'Net Standard Volume~IV to NSV.'],
 verdicts: ['✓~is within the~Repeatability inside the MPMS 4.8 limit.', '✗~exceeds the~Do more runs or find the cause.', '✓~Meter factor changed~Within the change limit.',
 '⚠~Meter factor changed~Beyond the limit: check the meter.', '✓~rounded to the API MPMS 12.2~Rounded per MPMS 12.2.', '⚠~rounding is off~Unrounded values.',
@@ -8566,16 +8890,16 @@ inputs: ['Separator pressure~sq_psep~p~500', 'Separator temperature~sq_tsep~t~10
 outputs: ['Shrinkage and GOR~GOR on both bases.', 'Sample Validity~A ✓ ⚠ ✗ per bottle.'],
 verdicts: ['✓~Recombine the separator gas~The GOR for the laboratory.', '✓~opening pressure within~No leak.', '✓~saturation pressure within~At separator equilibrium.', '✓~agree within~Duplicates agree.',
 '✓~All sample checks passed~Ready for the laboratory.', '✓~✓~Verdict column: passed.~x', '⚠~⚠~Verdict column: a warning.~x', '✗~✗~Verdict column: failed.~x',
-'✗~below the expected value~Leak or lost gas.', '⚠~above the expected value~Check bottle temperature and filling.',
+'✗~below the expected value~Leak or lost gas.', '⚠~above the expected value~Check temperature and filling.',
 '⚠~not at separator temperature~Indicative only.', '✗~below separator pressure~Gas lost from the sample.',
-'✗~above separator pressure~Free gas, or no equilibrium.', '⚠~no laboratory saturation~Not measured yet.', '⚠~only checked for oil~Not checked.',
+'✗~above separator pressure~Free gas or no equilibrium.', '⚠~no laboratory saturation~Not measured yet.', '⚠~only checked for oil~Not checked.',
 '✗~differ by~Resample.', '⚠~Fewer than two~No duplicate pair.', '⚠~change the gas rate by~Report the corrected GOR.',
-'✗~check(s) failed~Resample or reject flagged bottles.', '⚠~No check failed~Review the warnings.'],
+'✗~check(s) failed~Resample or reject those bottles.', '⚠~No check failed~Review the warnings.'],
 verdictCases: [{ sq_sgf: '0.75' }, { sq_bpo1: '400', sq_bto1: '120' }, { sq_bps2: '520', sq_bps3: '470', sq_bsg3: '0.80', sq_bpo2: '560' }, { sq_bps1: '', sq_bsg4: '', sq_bps2: '400' }, { sq_bps1: '600' }],
 example: { title: DEF, setup: ['{{500|pressureG}}, {{5000|gasRateSmall}}, {{2000|liquidRate}}, meter gravity 0.70.'],
 result: ['Gas rate −3.09 % to {{4845.6|gasRateSmall|1}}; S 0.9350.', 'Recombine at {{2422.8|gor|1}} of separator liquid.'],
 check: { kind: 'page', set: {}, tol: 0.0005, expectState: { 'sepqc.S': 0.93498, 'sepqc.qGasCorr': 4845.59, 'sepqc.gorSepCorr': 2422.8, 'sepqc.fails': 0, 'sepqc.warns': 1 } } },
-pitfalls: ['A metered separator oil rate is not a stock-tank rate: check the **Oil rate basis**.'],
+pitfalls: ['A metered separator oil rate is not a stock-tank rate.'],
 refs: [{ std: 'API RP 44', note: 'reservoir fluid sampling' }],
 related: ['aga3', 'oilgas', 'solgor'],
 shots: [Sv('Sampling and GOR QC page', ['#sq_psep~1']),
@@ -8721,11 +9045,11 @@ var g = {};
 
 g.sep = A(S('sep', 'a8436816', ['retention', 'residence time']), {
 purpose: 'Estimates how long liquid stays in the separator from its capacity, the liquid level and the flow rate.',
-what: ['Retention time is the liquid held divided by the liquid rate. On a horizontal vessel a gauge reads height; the page can turn a level in % of the ID into % of volume.'],
+what: ['Retention time = liquid held ÷ liquid rate. A horizontal gauge reads height; the page can convert % of the ID to % of volume.'],
 when: ['Before a test, at the expected liquid rate.', 'When the rate or the level set point changes.'],
 steps: [H('Separator Retention'), 'Enter the **Separator Capacity** ① and the **Fluid Level** ②; choose the **Level Basis** ③.',
 'Enter the liquid **Flow Rate** ④: oil plus water.', CALC + 'the time and status; compare them with the **Guidelines**.'],
-inputs: [I('Separator Capacity', 'sp_cap', '{{17.4|volume}}'), I('Fluid Level', 'sp_lvl', '50 %'), I('Level Basis', 'sp_basis', 0, '% of ID height for a gauge on a horizontal vessel.'), I('Flow Rate', 'sp_q', '{{6600|liquidRate}}')],
+inputs: [I('Separator Capacity', 'sp_cap', '{{17.4|volume}}'), I('Fluid Level', 'sp_lvl', '50 %'), I('Level Basis', 'sp_basis', 0, '% of ID height (horizontal gauge).'), I('Flow Rate', 'sp_q', '{{6600|liquidRate}}')],
 outputs: [O('Retention Time', 'In mm:ss and minutes.'), O('Status', 'ADEQUATE from 3 minutes, LOW from 1, CRITICALLY LOW below: raise the level or cut the rate.')],
 example: { title: DEF, setup: ['{{17.4|volume}} at 50 %, {{6600|liquidRate}}.'], result: ['{{8.7|volume|1}} held; 1.9 minutes: LOW — May be insufficient.'],
 check: P('calcSepRetention', 0, { expectIds: { sp_res: 8.7 }, expectText: ['1.9 minutes', 'LOW — May be insufficient'] }) },
@@ -8733,12 +9057,12 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', 'a9af7a52', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', '802ae726', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
-what: ['K follows the orientation and foaming. Gas flows above the liquid in a horizontal vessel, through the full bore in a vertical one. Water is added from the [[glossary#bsw|BS&W]]. The retention target is 3, 5 or 10 minutes for low, medium or high foaming. Z: [[gaspvt]], or typed.'],
+what: ['One engine with [[sephand]]: K by orientation, foaming and mist pad; gas above the liquid (horizontal) or the full bore (vertical); water from the [[glossary#bsw|BS&W]]; target 3, 5 or 10 minutes by foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
 steps: [H('Separator Rating'), 'Enter **Separator Details** ① and **Fluid Data**.', 'Set the **Foaming Tendency**: it sets K and the target.', CALC + 'PASS or FAIL, then any red row.'],
-inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'),
+inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'), I('Mist Eliminator', 'sr_mist'),
 I('Operating Pressure', 'sr_p', '{{500|pressureG}}'), I('Temperature', 'sr_t', '{{100|temperature}}'), I('Oil Rate', 'sr_qo', '{{3000|liquidRate}}'),
 I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('Z-factor', 'sr_z'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
 outputs: [O('Actual Gas Velocity', 'EXCEEDS LIMIT: larger ID or less gas.'), O('Retention Time', 'Short: a longer vessel or less liquid.')],
@@ -8749,7 +9073,7 @@ tips: ['Low pressure tends to fail the gas check; high liquid rates fail retenti
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
-g.sephand = A(S('sephand', '638a977e', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
+g.sephand = A(S('sephand', 'fcf14985', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
 purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
 what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
 'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],
@@ -8770,25 +9094,26 @@ verdicts: [{ mark: '✗', match: 'exceeds Souders-Brown', text: 'Gas too fast: l
 { mark: '✗', match: ' > limit ', text: 'Outlet too fast: upsize it or add a line.' }, { mark: '⚠', match: 'erosional', text: 'Above erosional: upsize the line or split the flow.' },
 { mark: '⚠', match: 'turbine warn', text: 'Use a larger meter bore.' }, { mark: '⚠', match: '4-phase service', text: 'Screened as 3-phase: check solids separately.' }, { mark: '⚠', match: 'slug capacity is zero', text: 'Raise the HHLL above the NLL.' }],
 verdictCases: [C({}), C({ sh_qg: '60' }), C({ sh_qg: '5', sh_qo: '6000', sh_bsw: '60', sh_service: '4', sh_hhll: '50', sh_vlimt: '2' }), C({ sh_service: '2' }), C({ sh_vlimg: '60', sh_gpcv: '4' })],
-example: { title: 'Fixing the defaults', setup: ['{{500|pressureG}} to {{100|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then PCV size and Line size {{6|lengthSmall}}.'],
-result: ['Defaults: FAIL, the gas PCV and line above 20 m/s.', 'At {{6|lengthSmall}}: PASS.'],
-check: P('calcSepHandling', { sh_service: '3', sh_qo: '3000', sh_bsw: '20', sh_hhll: '80', sh_vlimt: '6', sh_vlimg: '20', sh_gpcv: '6', sh_gline: '6' }, { expectText: ['Verdict — PASS'], absentText: ['PASS WITH WARNINGS'] }) },
+example: { title: 'Fixing the defaults', setup: ['{{500|pressureG}} to {{100|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then PCV and Line size {{6|lengthSmall}}, length {{17|length}}.'],
+result: ['Defaults: FAIL: oil retention, gas PCV and line.', 'Then: PASS.'],
+check: P('calcSepHandling', { sh_service: '3', sh_qo: '3000', sh_bsw: '20', sh_hhll: '80', sh_vlimt: '6', sh_vlimg: '20', sh_gpcv: '6', sh_gline: '6', sh_len: '17' }, { expectText: ['Verdict — PASS'], absentText: ['PASS WITH WARNINGS'] }) },
 tips: ['A PASS that fails at +20 % has little margin.'], pitfalls: ['A screening check: confirm the design with the supplier.'],
 refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['seprate', 'sep', 'turbmeter'],
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', 'd480b243', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', 'ea0bbd3d', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
 steps: [F('Indirect Heater'), 'Enter the **Liquid Rate** ①, oil plus water, and its **Water Cut**.', 'Enter the **Inlet Temperature** and **Outlet Temperature** ②.', CALC + 'the fired duty, diesel and category.'],
 inputs: [I('Liquid Rate', 'ih_q', '{{5000|liquidRate}}'), I('API Gravity', 'ih_api'), I('Inlet Temperature', 'ih_ti', '20', DC), I('Outlet Temperature', 'ih_to', '65', DC),
-I('Water Cut', 'ih_wc'), I('Heater Efficiency', 'ih_eff'), I('Burners', 'ih_burn', 0, 'Dual adds a Per Burner row (half each).')],
+I('Water Cut', 'ih_wc'), I('Heater Efficiency', 'ih_eff'), I('Burners', 'ih_burn', 0, 'Dual adds a Per Burner row (half each).'),
+I('Gas Rate', 'ih_qg'), I('Gas SG', 'ih_gsg'), I('Coil Pressure', 'ih_p'), I('Downstream Pressure', 'ih_pdn', 0, 'Blank: no J-T target.')],
 outputs: [O('Fired Duty', 'Duty divided by the efficiency.'), O('Diesel Consumption', 'Per hour.'), O('Category', 'By fired duty.')],
 example: { title: DEF, setup: ['{{5000|liquidRate}}, 30 % water, 20 to 65 degrees Celsius.'], result: ['Fired 4.376 MMBtu/hr, diesel 31.71 gal/hr: Large.'],
 check: P('calcHeater', 0, { expectText: ['4.376 MMBtu/hr', '31.71 gal/hr', 'Large'] }) },
-tips: ['Gas through the coil needs extra duty.'], pitfalls: ['The temperatures stay in degrees Celsius in Imperial mode.'],
+pitfalls: ['The temperatures stay in degrees Celsius in Imperial mode.'],
 refs: [{ std: 'API Spec 12K', note: 'indirect heaters' }], related: ['hydrate', 'lineheat', 'fluid'],
 shots: V('Indirect Heater', ['#ih_q', '#ih_ti']) });
 
@@ -8812,7 +9137,7 @@ shots: V('Vessel and Pipe', ['#vs_p', '#pgBody .btn-primary']) });
 
 g.tank = A(S('tank', '7ead2018', ['strapping', 'gauge tank', 'dip']), {
 purpose: 'Tank volumes, fill % and strapping factors, a rate from two tank readings, and the deck loading of a full tank.',
-what: ['Five cards, each with its own Calculate button. A horizontal tank strapping factor changes with level: it is given at your level and as an average.'],
+what: ['Five cards, each with its own Calculate. A horizontal tank\'s strapping factor is given at your level and as an average.'],
 when: ['Gauging a gauge or surge tank in a test.', 'Checking a meter against the tank.'],
 steps: [F('Tank Calculator'), 'Fill the card for the shape ①, for example **Rectangular Tank**, and select **Calculate**.',
 'For a rate, fill **Tank Rate Estimation** and select **Calculate Rate**.', 'For the deck, fill **Tank Weight & Deck Loading**.'],
@@ -8858,7 +9183,7 @@ purpose: 'Picks an air compressor capacity and type, and a receiver volume, for 
 what: ['Capacity is the demand + 10 %; the receiver 5 US gallons per SCFM. Rotary screw above {{30|airFlow}}, or continuous instrument air above {{15|airFlow}}.'],
 when: ['Planning air for controllers and ESD pilots.', 'Checking a rental compressor.'],
 steps: [F('Air Compressor'), 'Enter the total **Air Flow** ① and the **Required Pressure**.', 'Choose the **Duty Pattern** ② and the other options.', CALC + 'the capacity, receiver and type.'],
-inputs: [I('Air Flow', 'ac_q', '{{150|airFlow}}'), I('Required Pressure', 'ac_p', 0, 'Not used in the sizing.'), I('Duty Pattern', 'ac_duty'), I('Application', 'ac_app'), I('Oil-Free Required?', 'ac_of')],
+inputs: [I('Air Flow', 'ac_q', '{{150|airFlow}}'), I('Required Pressure', 'ac_p', 0, NU), I('Duty Pattern', 'ac_duty'), I('Application', 'ac_app'), I('Oil-Free Required?', 'ac_of')],
 outputs: [O('Selected Capacity', 'Demand + 10 %.'), O('Compressor Type', 'Rotary Screw or Reciprocating.')],
 example: { title: DEF, setup: ['{{150|airFlow}} instrument air.'], result: ['{{165|airFlow}}, 825 gal, Rotary Screw.'], check: P('calcAirComp', 0, { expectText: ['165 SCFM', '825 gal'] }) },
 tips: ['Instrument air must be dry.'], refs: [{ std: 'ISO 8573-1', note: 'air purity' }], related: ['esdhi', 'gensz'],
@@ -8902,7 +9227,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.7', reviewedSrc: 'dc7776fc', units: 'field',
+  route: 'prism', reviewed: 'v4.8', reviewedSrc: 'fb463d16', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -9144,7 +9469,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '23d162d1', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.8', reviewedSrc: '183e851e', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -9163,7 +9488,7 @@ var welldyn = {
   Y('Prior history', 'prior', 'From the start'), Y('Temperature', 'temp', 'Frozen (default)', 'Relaxation: provisional.'), Y('Liquid fallback', 'fallback', 'Off', 'Provisional; on in the gas-well presets.'),
   Y('Belfroid correction', 'belfroid', 'Off', 'Provisional.'), Y('Back-flow to the formation', 'backflow', 'On', 'Provisional.'), Y('Speed', 'speed', '×60'), Y('Bean', 'bean', null, 'Strokes the choke in time.'),
   Y('Foamer ppm', 'foam', '1000'), Y('Lift gas', 'glq', '{{600|gasRateSmall}}'), Y('ESP Hz', 'hz', '60'), Y('Trigger', 'cyc_mode', 'Timer (open / shut times)', 'Intermittent production.')],
-  notDocumented: [{ pattern: '^wd_(play|step|shut|bean_go|psep_go|foam_on|foam_off|lift_go|esp_go|mark|file|reset|cont|scrub|go_wellperf|tabsel|tab_\\w+|layer|csv_\\w+|ev_\\w+|case_name|notes)$', why: 'toolbar, timeline, export, events, cases (the steps)' },
+  notDocumented: [{ pattern: '^wd_(play|step|shut|bean_go|psep_go|foam_on|foam_off|lift_go|esp_go|mark|file|reset|cont|toprism|scrub|go_wellperf|tabsel|tab_\\w+|layer|csv_\\w+|ev_\\w+|case_name|notes)$', why: 'toolbar, timeline, export, events, cases (the steps)' },
   { pattern: '^wd_(psep|static|liquid|closure|prior_h|k|h|phi|ct|mu|B|rw|re|S|ramp|cyc_\\w+)$', why: 'details of the scenario, reservoir and lift cards' }],
   outputs: [o('KPI strip', 'Well state, bean, rate, wellhead and bottom-hole pressure, p̄r, rate over critical rate (gas), casing pressure (gas lift), pump intake (ESP), time and speed.'),
   o('Wellbore', 'The well on its true trajectory, cells coloured by phase, regime, pressure, holdup or velocity; liquid film, droplets and slugs move at the local velocity. Hover for a cell; Close-up for one cell.'),
@@ -9181,7 +9506,7 @@ var welldyn = {
     geo: { points: [[0, 60], [8000, 200]] }, heat: { tht_F: 120 } }, surface: { choke: { present: true, bean64: 32 }, psep_psig: 100, flowline: [{ len: 2000, id: 3, dz: 0 }] } },
     expect: { ok: true, n: 60, 'R0.op.q': 914.0, 'R0.pwf': 2543.0, 'state.surface.qL': 914.0, 'state.surface.regime': 'critical' } } },
   parts: [{ id: 'loading', title: 'Gas-well loading and unloading', what: ['Critical velocity per cell, Turner or Coleman by the nodal rule (provisional), with the Belfroid inclination correction as an option. States: stable, unloading, marginal, loading up, dead. With liquid fallback on, the liquid below the critical velocity falls back and builds up; a bean-up or foamer unloads it. See [[task#wdload|the task]].'] },
-  { id: 'shutin', title: 'Shut-in and build-up', what: ['**Shut in** or bean 0 closes the choke or wing valve and stops ESP or lift gas; afterflow, gas rises and liquid settles. With **Transient radial (superposition)** the BHP builds up; the Run summary gives the build-up for [[prism]].'] },
+  { id: 'shutin', title: 'Shut-in and build-up', what: ['**Shut in** or bean 0 closes the choke or wing valve and stops ESP or lift gas; afterflow, gas rises and liquid settles. With **Transient radial (superposition)** the BHP builds up; **Export ▾** sends it to [[prism]].'] },
   { id: 'oil', title: 'Start-up and heading', what: ['From a static well (**Start**: static) the well unloads its column and settles, or dies. A detector flags [[glossary#flowheading|flow heading]] when the wellhead pressure swings with a sustained amplitude (provisional; not seen on the example wells, which settle or die).'] },
   { id: 'lift', title: 'Gas lift and ESP', what: ['Gas lift: the casing and the installed valves of the Well Performance design; valves open and close on their pressures and the operating valve steps down (provisional). ESP: the pump curve of the model at the drive frequency, ramp, pump-off, gas lock and underload (provisional). See [[task#wdgl|the task]].'] },
   { id: 'cycles', title: 'Foamer and cycles', what: ['**Foamer ppm** lowers the surface tension and so the critical rate (provisional). Intermittent production: a timer or pressure programme of shut-ins and reopenings (provisional controller).'] },
@@ -9393,32 +9718,32 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '5ca845a0', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '02934464', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
-what: ['The gas held between the hi-pilot and the relief setting, divided by the backflow rate, is the time to relief. It must exceed the ESD response. Ideal gas: a screening check.'],
+what: ['The gas held between the hi-pilot and the relief setting, divided by the backflow rate, is the time to relief. It must exceed the ESD response. Real gas (Z).'],
 when: ['Setting a hi-pilot on the choke manifold, heater or separator inlet.', 'After a change of section, relief device or ESD system.'],
 steps: [{ t: HUB + 'ESD Hi-Pilot**.', shot: 'view' }, 'Choose the **Pre-set Location** ①; every value stays editable.',
 'Enter the **Gas Backflow Rate** and check the **Hi-Pilot Setting**, relief setting and **Section MAWP**.', 'Enter the **ESD Response Time**: pilot trip to valve closed.',
 { t: CALC + 'and read the verdict, the tables, the rationale and the notes.', shot: 'res' }, '**Reset to Preset** puts back the location values.'],
 inputs: ['Pre-set Location~loc~~Direct Steam Heater Shell', 'Section Volume~volume~V~292', 'Section Gas Temp~temp~t~23',
-'Gas Backflow Rate~q~G~39.28~Worst case.', 'Gas Specific Gravity~sg~s~0.78~Not used in the time.', 'Hi-Pilot Setting~hp~p~112~At least 10 % below the MAWP.',
+'Gas Backflow Rate~q~G~39.28~Worst case.', 'Gas Specific Gravity~sg~s~0.78~Sets Z.', 'Hi-Pilot Setting~hp~p~112~At least 10 % below the MAWP.',
 'Rupture Disc / RV Setting~rd~p~125~At or below the MAWP.', 'Section MAWP~mawp~p~125', 'ESD Response Time~tresp~~5 s'],
 outputs: ['Computed Results~Time to relief, gas vented, margin.', 'Rationale~What would pass.', 'Notes~Cautions on the set points and inputs.'],
 verdicts: ['✓~PASS — t_fill~The ESD closes before the relief setting is reached. Keep the set points and response time.',
 '✗~FAIL — Hi-pilot would NOT~The relief device lifts first. Lower the hi-pilot to the value in the rationale, or shorten the ESD response.'],
 example: { title: DEF, setup: ['Heater shell: {{292|volumeFt3}} at {{23|temperature}}, backflow {{39.28|gasRate}}, hi-pilot {{112|pressureG}}, RV and MAWP {{125|pressureG}}, ESD 5 s.'],
-result: ['✗ FAIL: relief in 0.61 s, {{1995|gasVolumeStd}} vented. A pass needs {{19|pressureG}} or less.'],
-check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125 },
-expect: { pass: false, timeToReachRV_s: 0.6115 } } },
-pitfalls: ['No Z-factor: treat a small margin as a fail.', 'Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV is flagged. So are an RV above the MAWP, gas below {{-40|temperature}} and a gas SG outside 0.55–1.20.'],
+result: ['✗ FAIL: relief in 0.66 s, {{1971|gasVolumeStd}} vented. A pass needs {{24|pressureG}} or less.'],
+check: { kind: 'compute', fn: 'WTS_esdHiPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 292, sectionGasTemp_F: 23, gasFlowRate_MMscfd: 39.28, gasSG: 0.78, esdResponseTime_s: 5, hiPilotSetting_psig: 112, rdSetting_psig: 125, mawp_psig: 125, gasModel: 'real' },
+expect: { pass: false, timeToReachRV_s: 0.6637 } } },
+pitfalls: ['Treat a small margin as a fail.', 'Act on each caution in the notes. A hi-pilot less than 10 % below the MAWP or within {{5|pressure}} of the RV is flagged. So are an RV above the MAWP, gas below {{-40|temperature}} and a gas SG outside 0.55–1.20.'],
 refs: [{ std: 'ASME BPVC VIII-1 UG-134; API 520 Part I', note: 'relief set pressure' }, { std: 'API RP 14C', note: 'safety devices' }],
 related: ['esdlo', 'prv', 'liquidline'],
 shots: [Sh('view', 'both', 'ESD Hi-Pilot inputs', '', ['#wts_esdhi_loc~1']),
 Sh('res', 'desktop', 'Computed Results table', RES, [], { target: '#wts_esdhi_results .dtable:nth-child(3)', setup: CL('#wts_esdhi_calc', '#wts_esdhi_results .dtable') })]
 }),
-esdlo: Gd('esdlo', 'baa4dd72', 'wts_esdlo_', {
+esdlo: Gd('esdlo', 'c76ff530', 'wts_esdlo_', {
 keywords: ['PSL', 'leak'],
 notDocumented: ['calc_btn~' + ST + '5', 'reset_btn~step 6'],
 purpose: 'Checks that the lo-pilot (PSL) set point trips the ESD on a target leak in time, without false trips.',
@@ -9428,25 +9753,25 @@ steps: [{ t: HUB + 'ESD Lo-Pilot**.', shot: 'view' }, 'Choose the **Lo-Pilot Loc
 'Set the **False-Trip Margin below P_flow**. Leave **PSL Set Point to Check** blank for the recommended value.', { t: CALC + 'and read the **Status** card.', shot: 'res' },
 '**Reset Defaults** puts every field back.'],
 inputs: ['Lo-Pilot Location~location~~Upstream of Heater Choke', 'Section Volume~volume~V~662', 'Section Flowing Pressure~pflow~p~662', 'Detectable Leak Rate~qleak~G~25',
-'Section Gas Temperature~temp~t~60', 'WHSIP~whsip~p~2100~Reference only.', 'Required Detection Time~tresp~~5 s', 'False-Trip Margin below P_flow~margin~P~5',
+'Section Gas Temperature~temp~t~60', 'Gas SG~sg~s~0.78~Sets Z.', 'WHSIP~whsip~p~2100~Reference only.', 'Required Detection Time~tresp~~5 s', 'False-Trip Margin below P_flow~margin~P~5',
 'PSL Set Point to Check~psl~p~~Blank: flowing pressure less the margin.'],
 outputs: ['PSL Setting~Recommended set point and trip window.'],
 verdicts: ['✓~PASS — PSL trips~The PSL trips in time. Use the recommended set point.', '⚠~PASS, but the drawdown~The drop is under {{2|pressure}}, close to gauge noise. Check that the pilot can resolve it.',
 '✗~inside the false-trip margin~Normal swings would trip the ESD. Lower the set point to the value shown.', '✗~at or below atmospheric~This PSL never trips. Raise it above {{0|pressureG}}.',
 '✗~FAIL — the leak takes~The leak is seen too late. Put the PSL nearer the leak, reduce the margin or detect the rate of change.'],
 example: { title: DEF, setup: ['Heater choke: {{662|volumeFt3}} at {{662|pressureG}}, leak {{25|gasRate}}, 5 s, margin {{5|pressure}}, PSL blank.'],
-result: ['A drop of {{32.1|pressure|1}} in 5 s. ✓ PASS: the PSL of {{657|pressureG}} trips after 0.78 s.'],
-check: { kind: 'compute', fn: 'WTS_esdLoPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 662, sectionFlowingPressure_psig: 662, detectableLeakRate_MMscfd: 25, esdResponseTime_s: 5 },
-expect: { pass: true, timeToTrip_s: 0.7782, psl_target_psig: 657 } } },
+result: ['A drop of {{22.5|pressure|1}} in 5 s. ✓ PASS: the PSL of {{657|pressureG}} trips after 1.12 s.'],
+check: { kind: 'compute', fn: 'WTS_esdLoPilot_compute', tol: 0.002, input: { sectionVolume_ft3: 662, sectionFlowingPressure_psig: 662, detectableLeakRate_MMscfd: 25, esdResponseTime_s: 5, gasSG: 0.78, gasModel: 'real' },
+expect: { pass: true, timeToTrip_s: 1.1176, psl_target_psig: 657 } } },
 pitfalls: ['A real drawdown is slower: allow margin on the time.'],
 refs: [{ std: 'API RP 14C', note: 'PSL set points' }, { std: 'API RP 521', note: 'depressuring' }],
 related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '5160b050', '', {
+hydrate: Gd('hydrate', 'b56b0db9', '', {
 keywords: ['methanol', 'glycol'],
-notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~same fields on the other segment cards'],
+notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~as segment 2'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
 what: ['Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt or Nielsen–Bucklin) that puts it a margin below the target.'],
 when: ['Will the choke form hydrates?', 'A quick inhibitor rate.'],
@@ -9462,15 +9787,15 @@ outputs: ['Risk badge~NO HYDRATE RISK, MARGINAL (within {{5|tempDelta}}) or HYDR
 example: { title: DEF, setup: ['Methanol, {{25|gasRate}}, {{400|liquidRate}} water, gas SG 0.78; after the choke {{885|pressureG}} at {{41|temperature}}.'],
 result: ['After the choke: hydrates at {{65.6|temperature|1}}, HYDRATE RISK; 31.3 wt % methanol. At the recommended rate the card shows NO INHIBITOR SHORTFALL.'],
 check: { kind: 'page', tol: 0.002, expectIds: { hy_thyd_1: 65.59, hy_status_1: 'NO INHIBITOR SHORTFALL' }, expectText: ['HYDRATE RISK — T_op below T_hyd'] } },
-pitfalls: ['Sweet gas and free water only: condensed water is on [[cheminj]].'],
+pitfalls: ['Sweet gas only; the engine of [[cheminj]].'],
 refs: [{ std: 'Hammerschmidt equation', note: 'depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }],
 related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', '455515b0', 'cj_', {
+cheminj: Gd('cheminj', '115d2e74', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing'],
-notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields behind the two Advanced toggles (inputs); each has an ⓘ note', 'cal_pd~label over 60 characters; described under Air pressure during the test'],
+notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields; each has an ⓘ note', 'cal_pd~see Air pressure during the test'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
 what: ['The page checks the spread for hydrates and designs the inhibitor for the coldest point each line protects; other chemicals use ppm doses. Each line gets a rate, pump setting and pressure.'],
 when: ['Hydrates, H2S or treating chemicals.', 'Setting injection pumps.'],
@@ -9515,7 +9840,7 @@ refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, 
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
 }),
-liquidline: Gd('liquidline', 'e91ae97b', 'wts_ll_', {
+liquidline: Gd('liquidline', '5211d774', 'wts_ll_', {
 keywords: ['blowby', 'LCV'],
 notDocumented: ['calc_btn~' + ST + '4', 'gor~read-only, gas rate ÷ oil rate'],
 purpose: 'Gas blowby through a failed-open separator dump valve: is a restrictive orifice needed, and does it protect the tank?',
@@ -9525,7 +9850,7 @@ steps: [{ t: 'Select **Liquid Line / RO**' + TS, shot: 'view' }, 'In **Gas Blowb
 'Enter the **RO Size** in 64ths, the **Tank Max Design** and the **Vent Line** data.', { t: CALC + 'and read **RO Required?** and **RO Adequacy** ②.', shot: 'res' },
 'Keep ignition out of the **Lean Flammability Footprint**.'],
 inputs: ['Separator Press~sep_p~p~1440~Relief or design pressure.', 'Oil Rate~qoil~Q~2500', 'Oil Temp~t_oil~t~100~Also the gas temperature.', 'Oil SG~sg_oil~s~0.85',
-'Gas SG~sg_gas~s~0.78', 'Gas Flow Rate~q_gas~G~25', 'LCV Size~lcv~~“4"”~Sets the Cv.', 'LCV Type~lcvtype~~FULL PORT EQUAL %', 'RO Size~ro_size~~58',
+'Gas SG~sg_gas~s~0.78', 'Gas Flow Rate~q_gas~G~25', 'LCV Size~lcv~~“4"”~Sets the Cv.', 'LCV Type~lcvtype~~FULL PORT EQUAL %', 'RO Size~ro_size~~58', 'RO Discharge Coefficient Cd~ro_cd~~1~1 = upper bound.',
 'Tank Max Design~tank_p~p~50', 'Tank Type~tank_type~~Atmospheric', 'NPS~vent_nps~~“6"”~Vent size.', 'Schedule~vent_sch~~40', 'Length~vent_len~L~100', 'Wind Velocity~wind~W~20'],
 outputs: ['Installed RO Throughput~Adequate below the vent capacity. If not, fit a smaller RO.'],
 example: { title: DEF, setup: ['{{1440|pressureG}}, LCV “4"”, 58/64 RO, vent “6"” of {{100|length}}.'],
@@ -9537,7 +9862,7 @@ refs: [{ std: 'API 520 Part I', note: 'critical gas flow' }],
 related: ['sep', 'tank', 'esdhi'],
 shots: [Sh('view', 'both', 'Liquid Line / RO inputs', '', ['#wts_ll_sep_p~1']), Sh('res', 'desktop', 'Results', RES, ['#wts_ll_results table~2'], T('#wts_ll_results table'))]
 }),
-pipelife: Gd('pipelife', 'cd99e45b', 'wts_pl_', {
+pipelife: Gd('pipelife', 'e6ab65b4', 'wts_pl_', {
 keywords: ['erosion', 'sand'],
 notDocumented: ['import~step 2', '^wts_pl_seg\\d_~segment table cells: the Pipe Segments row'],
 purpose: 'Sand-erosion rate and remaining service life of each pipe segment from the wellhead to the flare.',
@@ -10368,7 +10693,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v4.1', reviewedSrc: 'bc0bf6dd', units: 'dual',
+  route: 'wts', reviewed: 'v4.8', reviewedSrc: '45cc9ddf', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
@@ -10412,36 +10737,20 @@ wts: {
     { id: 'inputs', title: 'Form inputs',
       what: ['A production line: **Operating Pressure** plus the line loss through V-101, or **Production line pressure** with V-101 out ([[fs#FS-2|FS-2]]). Burner boom: [[fs#FS-1|FS-1]].'],
       inputs: [
-        { label: 'Wellhead Pressure', id: 'wts_Pwh', def: '{{3000|pressureG}}', text: 'Flowing (tubing) pressure.' },
-        { label: 'Wellhead Temp', id: 'wts_Twh', def: '{{180|temperature}}' }, { label: 'Gas Rate', id: 'wts_Qg', def: '{{10|gasRate}}' },
-        { label: 'Condensate / Oil', id: 'wts_Qo', def: '{{1000|liquidRate}}' },
-        { label: 'Water Rate', id: 'wts_Qw', def: '{{200|liquidRate}}' }, { label: 'Gas SG', id: 'wts_SGg', def: '0.65' },
-        { label: 'Oil API Gravity', id: 'wts_API', def: '35' }, { label: 'Choke in service', id: 'wts_ckLeg', def: 'Adjustable choke' },
-        { label: 'Adjustable choke bean', id: 'wts_bean', def: '32/64', text: 'Checked against the gas.' },
-        { label: 'Positive (fixed) choke bean', id: 'wts_beanFix', def: '24/64', cat: 'count', text: 'In the field, change it on standby.' },
-        { label: 'Discharge Coef', id: 'wts_Cd', def: '0.85' }, { label: 'Outlet Temp', id: 'wts_Thtr', def: '{{150|temperature}}', text: 'Heater set point.' },
-        { label: 'Efficiency', id: 'wts_htrEff', def: '80 %' }, { label: 'Bypass', id: 'wts_bypass', def: 'No', text: 'No heating; CK-102 bypassed too.' },
-        { label: 'Heater choke CK-102 bean', id: 'wts_bean2', def: '48/64', cat: 'count', text: 'While CK-102 is in.' },
-        { label: 'CK-102 position', id: 'wts_ck2Pos', def: 'On the heater inlet' },
-        { label: 'Operating Pressure', id: 'wts_Psep', def: '{{150|pressureG}}', text: 'PCV-101 set point.' },
-        { label: 'Separator ID', id: 'wts_sepID', def: '36' }, { label: 'Separator Length S/S', id: 'wts_sepL', def: '10' },
-        { label: 'Surge Tank Pressure', id: 'wts_Psurge', def: '25', text: 'psig; at most 30, and 10 below Operating Pressure through V-101.' },
-        { label: 'Surge Tank Capacity', id: 'wts_surgeCap', def: '100' }, { label: 'Gauge Tank Compartment', id: 'wts_gtCap', def: '100', text: 'Each of two.' },
-        { label: 'Sand rate, liquid', id: 'wts_sandPptb', def: '0', text: 'lb per thousand barrels.' },
-        { label: 'Sand rate, gas', id: 'wts_sandGas', def: '0', text: 'Per gas volume.' }, { label: 'Sand median size', id: 'wts_sandD50', def: '150' },
-        { label: 'Desander rating', id: 'wts_dsRating', def: '10,000', text: 'psi; no relief valve.' }, { label: 'Desander accumulator', id: 'wts_dsAcc', def: '50' },
-        { label: 'Max shut-in wellhead pressure', id: 'wts_SITHP', def: 'blank', text: '[[glossary#sithp|SITHP]]; blank = 1.2 × WHP.' },
-        { label: 'Surge tank 2 capacity', id: 'wts_surge2Cap', def: '100' }, { label: 'With V-101 out, well stream to', id: 'wts_sepByDest', def: 'Surge tank T-201' },
-        { label: 'Production line pressure', id: 'wts_sepByP', def: '{{150|pressureG}}', text: '0 to {{1440|pressureG}}.' },
-        { label: 'LP flare line size', id: 'wts_lpNps', def: '{{3|lengthSmall||imp}}', text: 'Through FT-201.' }, { label: 'LP flare line schedule', id: 'wts_lpSch', def: 'SCH 40' }, { label: 'LP flare line length', id: 'wts_lpLen', def: '{{150|length}}' },
-        { label: 'Pipe Segments', text: 'NPS, schedule, length.' }, { label: 'C-Factor', id: 'wts_Cfac', def: '100', text: '100 clean; 125 to 150 inhibited.' },
-        { label: 'Pipe Roughness', id: 'wts_eps', def: '{{0.0018|lengthSmall}}' },
+        { label: 'Wellhead Pressure', id: 'wts_Pwh', def: '{{3000|pressureG}}', text: 'Flowing (tubing) pressure.' }, { label: 'Wellhead Temp', id: 'wts_Twh', def: '{{180|temperature}}' }, { label: 'Gas Rate', id: 'wts_Qg', def: '{{10|gasRate}}' },
+        { label: 'Condensate / Oil', id: 'wts_Qo', def: '{{1000|liquidRate}}' }, { label: 'Water Rate', id: 'wts_Qw', def: '{{200|liquidRate}}' }, { label: 'Gas SG', id: 'wts_SGg', def: '0.65' }, { label: 'Oil API Gravity', id: 'wts_API', def: '35' }, { label: 'Choke in service', id: 'wts_ckLeg', def: 'Adjustable choke' }, { label: 'Adjustable choke bean', id: 'wts_bean', def: '32/64', text: 'Checked against the gas.' }, { label: 'Positive (fixed) choke bean', id: 'wts_beanFix', def: '24/64', cat: 'count', text: 'In the field, change it on standby.' },
+        { label: 'Discharge Coef', id: 'wts_Cd', def: '0.85' }, { label: 'Outlet Temp', id: 'wts_Thtr', def: '{{150|temperature}}', text: 'Heater set point.' }, { label: 'Efficiency', id: 'wts_htrEff', def: '80 %' }, { label: 'Bypass', id: 'wts_bypass', def: 'No', text: 'No heating; CK-102 bypassed too.' },
+        { label: 'Heater choke CK-102 bean', id: 'wts_bean2', def: '48/64', cat: 'count', text: 'While CK-102 is in.' }, { label: 'CK-102 position', id: 'wts_ck2Pos', def: 'On the heater inlet' },
+        { label: 'Operating Pressure', id: 'wts_Psep', def: '{{150|pressureG}}', text: 'PCV-101 set point.' }, { label: 'Separator ID', id: 'wts_sepID', def: '36' }, { label: 'Separator Length S/S', id: 'wts_sepL', def: '10' },
+        { label: 'Surge Tank Pressure', id: 'wts_Psurge', def: '25', text: 'psig; at most 30, and 10 below Operating Pressure through V-101.' }, { label: 'Surge Tank Capacity', id: 'wts_surgeCap', def: '100' }, { label: 'Gauge Tank Compartment', id: 'wts_gtCap', def: '100', text: 'Each of two.' },
+        { label: 'Sand rate, liquid', id: 'wts_sandPptb', def: '0', text: 'lb per thousand barrels.' }, { label: 'Sand rate, gas', id: 'wts_sandGas', def: '0', text: 'Per gas volume.' }, { label: 'Sand median size', id: 'wts_sandD50', def: '150' },
+        { label: 'Desander rating', id: 'wts_dsRating', def: '10,000', text: 'psi; no relief valve.' }, { label: 'Desander accumulator', id: 'wts_dsAcc', def: '50' }, { label: 'Max shut-in wellhead pressure', id: 'wts_SITHP', def: 'blank', text: '[[glossary#sithp|SITHP]]; blank = 1.2 × WHP.' }, { label: 'Surge tank 2 capacity', id: 'wts_surge2Cap', def: '100' }, { label: 'With V-101 out, well stream to', id: 'wts_sepByDest', def: 'Surge tank T-201' },
+        { label: 'Production line pressure', id: 'wts_sepByP', def: '{{150|pressureG}}', text: '0 to {{1440|pressureG}}.' }, { label: 'LP flare line size', id: 'wts_lpNps', def: '{{3|lengthSmall||imp}}', text: 'Through FT-201.' }, { label: 'LP flare line schedule', id: 'wts_lpSch', def: 'SCH 40' }, { label: 'LP flare line length', id: 'wts_lpLen', def: '{{150|length}}' },
+        { label: 'Pipe Segments', text: 'NPS, schedule, length.' }, { label: 'C-Factor', id: 'wts_Cfac', def: '100', text: '100 clean; 125 to 150 inhibited.' }, { label: 'Pipe Roughness', id: 'wts_eps', def: '{{0.0018|lengthSmall}}' }, { label: 'Line ΔP law', id: 'wts_lineLaw' }, { label: 'CK-101 law', id: 'wts_ckLaw' },
       ],
       outputs: [
         { label: 'Node Conditions', text: 'P, T and hydrate temperature per node.' }, { label: 'Pipe Segment Analysis', text: 'Velocity against the limit: OK, WARNING above 80 %, EXCEED.' },
-        { label: 'Choke (API 14B nozzle equation)', text: 'Downstream pressure, P2/P1, regime, maximum rate, J-T cooling.' },
-                { label: '❄ Hydrate risk', text: 'Below the hydrate temperature: heat or inhibit ([[hydrate]]).' },
-        { label: 'LP flare line / tank gas (FT-201)', text: 'With the live view: GOR1, GOR2, total, LP line P and velocity.' },
+        { label: 'Choke (API 14B nozzle equation)', text: 'Downstream pressure, P2/P1, regime, maximum rate, J-T cooling.' }, { label: '❄ Hydrate risk', text: 'Below the hydrate temperature: heat or inhibit ([[hydrate]]).' }, { label: 'LP flare line / tank gas (FT-201)', text: 'With the live view: GOR1, GOR2, total, LP line P and velocity.' },
       ],
       verdicts: [
         { mark: '⚠', match: 'EXCEEDS', text: 'Over the limit: larger line, lower rate or higher pressure.' }, { mark: '⚠', match: 'consider upsizing', text: 'A line is above 80 % of its limit.' },
@@ -29132,6 +29441,7 @@ pipesz: {
 //      a refused sour correlation marks every node status 'refused' and keeps the largest adder)
 //   hydrateDose(i) → {ok, control, dT, XR, XR_ham, XR_nb, x, water, inh, freezeF, shutin, startup,
 //                     noRate, refused, underDosed, XRdesign, verdicts}
+//   nodeDose(i) → the same rule and lean / rich balance at one user node (the Hydrate page's engine, 4.8)
 //   doseRate(i) → {ok, gal_d, L_d, L_hr, gal_h, mL_min, bbl_d, gal_MMscf, activePpm, phase}
 //     (optional i.phases {oil, water}: total-liquid ppm on the phases present at the point)
 //   scavRatio(i), scavengerDose(i)   gas-phase H2S scavenger line rate (stoichiometry ÷ utilisation)
@@ -29625,30 +29935,85 @@ pipesz: {
             return res;
         }
         if (c.leanMin != null && (leanPct < c.leanMin || leanPct > c.leanMax)) warnings.push('Lean strength ' + _grp(leanPct, 1) + ' wt % is outside the usual ' + c.leanMin + '–' + c.leanMax + ' wt % for ' + c.short + '.');
-        var x = _xMol(req.W, c.thi.M);
-        res.x = x;
-        var vap = 0, lhc = 0, K = null, Lsol, loss = 0;
-        if (c.vapourLoss) {
-            var ml = methanolLoss(ctrl.p_psia, ctrl.t_F, req.W, vm, c.thi.M);
-            K = ml.K;
-            vap = Math.max(0, q.qg) * ml.lbPerMMscf;
-            lhc = Math.max(0, q.qo) * fc * x / X_REF_30;
-            if (!ml.inRange) warnings.push('Methanol vapour-loss correlation used outside its range (' + F.t0(-10) + ' to ' + F.t0(100) + ', ' + F.pA0(100) + ' to ' + F.pA0(5000) + ', up to 70 wt %).');
-            if (c.key !== 'meoh') warnings.push(c.short + ' vapour and condensate losses use the methanol correlations (conservative).');
-            Lsol = (XR * wat.total + (vap + lhc) * (1 - XR)) / (XL - XR);
-        } else {
-            var base = XR * wat.total / (XL - XR);
-            loss = base * gly / 100;
-            Lsol = base + loss;
-        }
-        var rhoI = sg * LB_GAL, rho = 1 / (XL / rhoI + (1 - XL) / LB_GAL);
-        res.inh = _inhOut(Lsol, Lsol * XL - vap - lhc - loss * XL, vap, lhc, loss, rho, XL, q.qg);
-        res.inh.K = K;
+        var bal = _balance(c, req.W, XL, wat.total, q.qg, q.qo, fc, gly, vm, sg, ctrl.p_psia, ctrl.t_F);
+        res.x = bal.x;
+        bal.warnings.forEach(function (w) { warnings.push(w); });
+        res.inh = bal.inh;
         res.freezeF = freezePoint(c.key, req.W);
         res.tMin = tMin;
         if (res.freezeF != null) {
             if (res.freezeF > tMin - 5) verdicts.push(_V('warn', 'freeze', 'Rich-phase freeze point ' + F.t(res.freezeF) + ' is within ' + F.dt(5) + ' of the coldest node (' + F.t(tMin) + ').'));
         }
+        return res;
+    }
+    // Lean / rich inhibitor balance at one node (shared by hydrateDose and nodeDose, 4.8):
+    // W wt % in the rich water, XL the lean strength, water lb/d to treat, qg MMscf/d, qo bbl/d.
+    //   alcohols:  L = (X_R·water + (vap + lhc)·(1 − X_R)) / (X_L − X_R),  vap = qg·K-value loss at (p, T)
+    //   glycols:   L = X_R·water / (X_L − X_R) · (1 + loss %)
+    function _balance(c, W, XL, water, qg, qo, fc, gly, vm, sg, pPsia, tF) {
+        var XR = W / 100, x = _xMol(W, c.thi.M), warnings = [];
+        var vap = 0, lhc = 0, K = null, Lsol, loss = 0, inRange = true;
+        if (c.vapourLoss) {
+            var ml = methanolLoss(pPsia, tF, W, vm, c.thi.M);
+            K = ml.K; inRange = !!ml.inRange;
+            vap = Math.max(0, qg) * ml.lbPerMMscf;
+            lhc = Math.max(0, qo) * fc * x / X_REF_30;
+            if (!ml.inRange) warnings.push('Methanol vapour-loss correlation used outside its range (' + F.t0(-10) + ' to ' + F.t0(100) + ', ' + F.pA0(100) + ' to ' + F.pA0(5000) + ', up to 70 wt %).');
+            if (c.key !== 'meoh') warnings.push(c.short + ' vapour and condensate losses use the methanol correlations (conservative).');
+            Lsol = (XR * water + (vap + lhc) * (1 - XR)) / (XL - XR);
+        } else {
+            var base = XR * water / (XL - XR);
+            loss = base * gly / 100;
+            Lsol = base + loss;
+        }
+        var rhoI = sg * LB_GAL, rho = 1 / (XL / rhoI + (1 - XL) / LB_GAL);
+        var inh = _inhOut(Lsol, Lsol * XL - vap - lhc - loss * XL, vap, lhc, loss, rho, XL, qg);
+        inh.K = K;
+        return { x: x, inh: inh, K: K, vapInRange: inRange, warnings: warnings };
+    }
+    // Node-level thermodynamic-inhibitor dose (4.8, audit safety-improve-single-hydrate-engine): the
+    // engine the Hydrate page calls, with the rule and balance of hydrateDose, so both pages give the
+    // same number for the same node. i = {chem, p_psia, t_F, dT (°F to depress), qw (bbl/d free water),
+    //   sgw (1.05), qg (MMscf/d), qo (bbl/d), fc (0.25), cond 'buk' | 'none', pIn_psia / tIn_F (the
+    //   saturated inflow for condensed water, Bukacek), leanPct (chemical default), glyLossPct (1),
+    //   sgc (chemical SG), vm, method ('auto'), W (rich wt % to evaluate instead of the design)}
+    // → {ok, W, W_ham, W_nb, methodUsed, overMax, marginal, noRate, reason, x, water {free, cond, total,
+    //    Win, Wout}, inh (as hydrateDose), freezeF, leanPct, warnings[]}
+    function nodeWater(i) {
+        var qg = Math.max(0, _opt(i.qg, 0)), qw = Math.max(0, _opt(i.qw, 0)), sgw = _opt(i.sgw, 1.05);
+        var free = qw * LB_BBL * sgw, Win = 0, Wout = 0, cond = 0, w = [];
+        if (i.cond !== 'none' && qg > 0 && _fin(Number(i.pIn_psia)) && _fin(Number(i.tIn_F))) {
+            var a = waterContent(Number(i.pIn_psia), Number(i.tIn_F)), b = waterContent(Number(i.p_psia), Number(i.t_F));
+            Win = a.ok ? a.W_lbMMscf : 0; Wout = b.ok ? b.W_lbMMscf : 0;
+            cond = qg * Math.max(0, Win - Wout);
+            if (Number(i.t_F) < 60) w.push('Condensed water at ' + F.t(Number(i.t_F)) + ' is extrapolated below the ' + F.t0(60) + ' limit of the Bukacek correlation.');
+        }
+        return { free: free, cond: cond, other: 0, total: free + cond, Win: Win, Wout: Wout, warnings: w };
+    }
+    function nodeDose(i) {
+        i = i || {};
+        var c = _thi(i.chem || 'meoh');
+        if (!_lib() || !c) return { ok: false, errors: ['Choose a thermodynamic hydrate inhibitor.'], bad: ['chem'] };
+        var p = Number(i.p_psia), t = Number(i.t_F), dT = Number(i.dT);
+        if (!(_fin(p) && p > 0 && _fin(t) && _fin(dT))) return { ok: false, errors: ['Node pressure, temperature and depression must be numbers.'], bad: ['p_psia'] };
+        var leanPct = _opt(i.leanPct, c.leanDef), XL = leanPct / 100, gly = _opt(i.glyLossPct, 1), vm = _opt(i.vm, _vm());
+        var sg = _opt(i.sgc, c.sg), fc = _opt(i.fc, 0.25), qg = Math.max(0, _opt(i.qg, 0)), qo = Math.max(0, _opt(i.qo, 0));
+        var wat = nodeWater(i), warnings = wat.warnings.slice();
+        var res = { ok: true, chem: c.key, W: 0, W_ham: 0, W_nb: c.thi.nb ? 0 : null, methodUsed: null, overMax: false, marginal: false,
+            noRate: false, reason: '', x: 0, water: wat, inh: _inhOut(0, 0, 0, 0, 0, 0, 1, qg), freezeF: null, leanPct: leanPct, warnings: warnings };
+        var fixed = _fin(Number(i.W)) && i.W !== '' && i.W !== null;
+        if (!fixed && !(dT > 0)) { res.reason = 'no_risk'; return res; }
+        var req = fixed ? { ok: true, W: Number(i.W), W_ham: _hamInv(c, Math.max(0, dT)), W_nb: c.thi.nb ? _nbInv(c.thi.M, Math.max(0, dT)) : null,
+            methodUsed: 'user', overMax: Number(i.W) > c.thi.maxPct, marginal: Number(i.W) > c.thi.warnPct, warnings: [] } : requiredWt(c.key, dT, i.method || 'auto');
+        req.warnings.forEach(function (w) { warnings.push(w); });
+        res.W = req.W; res.W_ham = req.W_ham; res.W_nb = req.W_nb; res.methodUsed = req.methodUsed; res.overMax = !!req.overMax; res.marginal = !!req.marginal;
+        if (!(wat.total > 0)) { res.reason = 'no_water'; return res; }
+        if (!fixed && req.overMax) { res.noRate = true; res.reason = 'beyond_range'; return res; }
+        if (!(XL > req.W / 100)) { res.noRate = true; res.reason = 'lean_too_weak'; return res; }
+        var bal = _balance(c, req.W, XL, wat.total, qg, qo, fc, gly, vm, sg, p, t);
+        res.x = bal.x; res.inh = bal.inh;
+        bal.warnings.forEach(function (w) { warnings.push(w); });
+        res.freezeF = freezePoint(c.key, req.W);
         return res;
     }
     function _inhOut(Lsol, aq, vap, lhc, loss, rho, XL, qg) {
@@ -30696,7 +31061,7 @@ pipesz: {
         version: 1,
         pvWater: pvWater, waterContent: waterContent, hydrateTemp: hydrateTemp, hydrateCurve: hydrateCurve,
         depression: depression, requiredWt: requiredWt, methanolLoss: methanolLoss, freezePoint: freezePoint,
-        spread: spread, hydrateDose: hydrateDose, doseRate: doseRate, scavRatio: scavRatio, scavengerDose: scavengerDose,
+        spread: spread, hydrateDose: hydrateDose, nodeDose: nodeDose, nodeWater: nodeWater, doseRate: doseRate, scavRatio: scavRatio, scavengerDose: scavengerDose,
         pumpSetting: pumpSetting, pumpOptions: pumpOptions, nextPlunger: function (i) { var o = pumpSetting(i); return o.ok ? (o.nextPlunger || null) : null; },
         injectionPressure: injectionPressure, supplyGas: supplyGas,
         calibration: calibration, fieldCheck: fieldCheck, tank: tank, compat: compat,
@@ -44166,20 +44531,34 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── run (§3.1): steps until the target time; never splits a step (WD-D8) ────────────────────────────────────────
     P.run = function (seconds, o) {
         o = o || {};
-        var S = this.state, target = S.t + Math.max(0, +seconds || 0), t0w = _now(), steps = 0, stopped = 'target', code;
+        var S = this.state, target = S.t + Math.max(0, +seconds || 0), t0w = _now(), steps = 0, stopped = 'target', code, cause = null;
         var maxW = _fin(+o.maxWallMs) ? +o.maxWallMs : Infinity, maxS = _fin(+o.maxSteps) ? +o.maxSteps : Infinity;
         while (S.t < target - 1e-9) {
             if (this.ended || S.ctl.ended) { stopped = 'end'; break; }
             var r = this.step();
             steps++;
-            if (!r.ok) { stopped = r.code === 'ENDED' ? 'end' : 'error'; code = r.code; break; }
+            if (!r.ok) { stopped = r.code === 'ENDED' ? 'end' : 'error'; code = r.code; cause = r.cause || null; break; }
             if (r.code === 'END') { stopped = 'end'; break; }
             if (steps >= maxS) { stopped = 'steps'; break; }
             if (_now() - t0w >= maxW) { stopped = 'wall'; break; }
         }
         var out = { ok: stopped !== 'error', t: S.t, steps: steps, wallMs: _now() - t0w, stopped: stopped };
         if (code) out.code = code;
+        if (cause) out.cause = cause;                    // 4.8 (audit welldyn-12): the last rejected attempt's code (DP_LIMIT, NEWTON, …) of a STEP_FAIL
         return out;
+    };
+    // refuse(e, why) — 4.8 (audit welldyn-12): after a failed step the page restores a snapshot from before the event that preceded the
+    // failure and refuses that event: every pending copy (same time, type and arguments) is dropped and the event is logged with
+    // ignored = why (a toolbar event that was applied at once is not pending; it is only logged). Nothing else in the state changes, so
+    // a run that never refuses an event is unchanged. Returns {ok, removed}
+    P.refuse = function (e, why) {
+        if (!e || typeof e !== 'object' || !_fin(+e.t)) return { ok: false, removed: 0 };
+        var key = JSON.stringify(e.args || {}), n0 = this.pend.length;
+        this.pend = this.pend.filter(function (p) { return !(Math.abs(p.t - +e.t) < 1e-6 && p.type === e.type && JSON.stringify(p.args || {}) === key); });
+        var rec = { t: +e.t, type: String(e.type || ''), args: e.args ? JSON.parse(JSON.stringify(e.args)) : {}, src: e.src || 'user', ignored: String(why || 'refused') };
+        this.log.push(rec);
+        this._emit('event', rec);
+        return { ok: true, removed: n0 - this.pend.length };
     };
 
     // ── snapshot / restore (§3.6) ───────────────────────────────────────────────────────────────────────────────────
@@ -45285,11 +45664,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 return best ? { t: best.t, cells: best.d.cells, liquidTopMd: best.d.liquidTopMd, gasCapMd: best.d.gasCapMd } : null;
             },
             frames: function () { return snaps.map(function (x) { return x.d || null; }); },
-            truncate: function (t) {
+            // o.keepAt(e) (4.8, audit welldyn-12): an event logged at exactly t is kept only when it says so — the snapshot at t was taken
+            // before the events of the next step were applied, so an event the restored engine re-applies (or a refused one) is not doubled
+            truncate: function (t, o) {
                 var m = n; while (m > 0 && cols[0][m - 1] > t + 1e-9) m--;
                 n = m;
                 snaps = snaps.filter(function (x) { if (x.t <= t + 1e-9) return true; snapBytes -= x.b; return false; });
-                ev = ev.filter(function (e) { return !(e.t > t + 1e-9); });
+                var keepAt = o && typeof o.keepAt === 'function' ? o.keepAt : null;
+                ev = ev.filter(function (e) { if (e.t > t + 1e-9) return false; return !(keepAt && e.t >= t - 1e-9) || !!keepAt(e); });
                 mk = mk.filter(function (m0) { return m0.t0 <= t + 1e-9; }).map(function (m0) { if (m0.t1 > t) m0.t1 = t; return m0; });
                 nextT = n ? (Math.floor(cols[0][n - 1] / every + 1e-9) + 1) * every : -Infinity;
                 nextSnap = snaps.length ? (Math.floor(snaps[snaps.length - 1].t / snapEvery + 1e-9) + 1) * snapEvery : -Infinity;
@@ -46971,7 +47353,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         M: null, mHash: null, optsHash: null, refs: {}, sim: null, rec: null, err: null, playing: false, ended: false, speed: DEF_SPEED, target: 0,
         lastTs: null, raf: 0, rafKind: null, frameN: 0, ach: { t0: null, s0: 0, w0: 0, val: null }, scrubT: null, wb: null, nav: null, tab: 'rates',
         layer: 'phase', modelStale: false, settingsStale: false, run: null, runNote: null, markStart: null, trail: [], events: [], openCmd: true,
-        endT: 4 * 3600, lastState: null, live: '', note: '', closeInfo: null, csvOpen: false
+        endT: 4 * 3600, lastState: null, live: '', note: '', closeInfo: null, csvOpen: false, fail: null
     };
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -47140,7 +47522,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         _pause('reset');
         if (ST.rec && ST.rec.detach) ST.rec.detach();
         if (ST.sim && typeof ST.sim.dispose === 'function') { try { ST.sim.dispose(); } catch (e) { /* ignore */ } }
-        ST.sim = null; ST.rec = null; ST.trail = []; ST.scrubT = null; ST.ended = false; ST.markStart = null; ST.lastState = null;
+        ST.sim = null; ST.rec = null; ST.trail = []; ST.scrubT = null; ST.ended = false; ST.markStart = null; ST.lastState = null; ST.fail = null;
     }
     function _hasData() { return !!(ST.rec && ST.rec.count && ST.rec.count() > 1); }
     function _build(why) {
@@ -47208,6 +47590,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _play() {
         if (ST.playing) return true;
         if (!ST.sim && !_build('play')) { _renderAll(); return false; }
+        // 4.8 (audit welldyn-12): a run stopped by a failed step does not play on (the engine has ended: Play used to request frames forever
+        // at the failure time); Continue from here or Reset are the ways on
+        if (ST.fail || (ST.sim.ended && !(ST.sim.state && ST.sim.state.ctl && ST.sim.state.ctl.ended) && ST.scrubT === null)) {
+            ST.note = _failNote(ST.fail); _syncToolbar(); _renderAll(); return false;
+        }
         if (ST.scrubT !== null) { ST.scrubT = null; }
         var S = ST.sim.state;
         if (S.t >= ST.endT - 1e-9) { ST.endT = S.t + _settings().duration_s; ST.ended = false; }
@@ -47247,9 +47634,48 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         ST.frameN++;
         _drawLive(dw / 1000);
         if (ST.frameN % 6 === 0) { _renderKpis(); _renderTimeline(); _renderChart(); }
-        if (r && r.ok === false) { ST.note = 'The run stopped: ' + (r.code || 'engine error') + '.'; _pause('error'); return; }
-        if (S.t >= ST.endT - 1e-9) { _pause('end'); return; }
+        if (r && r.ok === false) { _onFail(r); return; }
+        if ((r && r.stopped === 'end') || S.t >= ST.endT - 1e-9) { _pause('end'); return; }
         _req();
+    }
+    // ── a failed step (4.8, audit welldyn-12) ─────────────────────────────────
+    // The engine ends the run when a step fails every halving and every fallback (choke hold 4.6.1, blocked-in hold 4.6.2). The page
+    // stops cleanly, names the time, the cause and the operating event that preceded the failure, and scrubs to the last snapshot at or
+    // before that event so Continue from here resumes there without it (the event is refused: logged as refused and removed from the
+    // scenario). With no operating event before the failure the engine (deterministic) would fail again at the same moment: no
+    // Continue is offered, the settings must change (Reset)
+    var FAIL_TYPES = { bean: 1, shutin: 1, open: 1, psep: 1, foamer: 1, gl: 1, esp: 1, cycle: 1 };
+    var CAUSE_TXT = { DP_LIMIT: 'pressure change above the limit', NEWTON: 'the pressure iteration did not converge', MASS_NEG: 'a negative mass',
+        CFL: 'the time step limit' };
+    function _failEvent(sim, tFail) {
+        var log = (sim && sim.log) || [];
+        for (var i = log.length - 1; i >= 0; i--) {
+            var e = log[i];
+            if (!e || !FAIL_TYPES[e.type] || e.src === 'controller' || e.ignored || !(e.t <= tFail + 1e-9)) continue;
+            return { t: e.t, type: e.type, args: _clone(e.args) || {}, src: e.src || 'user' };
+        }
+        return null;
+    }
+    function _sameEv(a, b) { return !!(a && b && Math.abs(a.t - b.t) < 1e-6 && a.type === b.type && JSON.stringify(a.args || {}) === JSON.stringify(b.args || {})); }
+    function _logHas(log, ev) { return (log || []).some(function (l) { return _sameEv(l, ev) && !l.ignored; }); }
+    function _failNote(F) {
+        if (!F) return 'The run has ended: Reset to start again.';
+        var why = 'The run stopped at ' + _hms(F.t) + ': ' + (F.code === 'ENGINE_ERROR' ? 'the engine stopped with an error' : 'the time step failed' + (F.cause ? ' (' + (CAUSE_TXT[F.cause] || F.cause) + ')' : '')) + '.';
+        if (!F.ev) return why + ' No operating event preceded it, so the same settings fail again at the same moment: change the settings and Reset.';
+        return why + ' It followed the event "' + _evLabel(F.ev) + '" at ' + _hms(F.ev.t) + (F.snapT != null ? '. Continue from here resumes at ' + _hms(F.snapT) +
+            ' without that event (it is refused and removed from the scenario); Reset starts again.' : '; no snapshot before it: Reset starts again.');
+    }
+    function _onFail(r) {
+        var sim = ST.sim, t = sim ? sim.state.t : 0;
+        var F = { t: t, code: r.code || 'STEP_FAIL', cause: r.cause || null, ev: _failEvent(sim, t), snapT: null };
+        // the last snapshot whose engine log does not hold the event yet (a snapshot at the event's own time normally precedes it)
+        if (F.ev && ST.rec) { var sn = ST.rec.snapAt(F.ev.t); while (sn && _logHas(sn.log, F.ev)) sn = ST.rec.snapAt(sn.t - 1e-6); if (sn) F.snapT = sn.t; }
+        ST.fail = F;
+        _pause('error');
+        ST.ended = true;
+        if (F.snapT != null) ST.scrubT = F.snapT;                   // the moment Continue from here resumes from (the button shows)
+        ST.note = _failNote(F);
+        _syncToolbar(); _renderAll();
     }
 
     // ── controls → events (WD-D8) ─────────────────────────────────────────────
@@ -47359,9 +47785,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _stepOnce() {
         if (!ST.sim && !_build('step')) { _renderAll(); return null; }
         if (ST.playing) _pause('step');
+        if (ST.fail) { ST.note = _failNote(ST.fail); _renderAll(); return { ok: false, code: 'ENDED' }; }   // keeps the Continue point
         ST.scrubT = null;
         var r; try { r = ST.sim.step(); } catch (e) { r = { ok: false, code: 'ENGINE_ERROR' }; }
         ST.target = ST.sim.state.t;
+        if (r && r.ok === false && r.code !== 'ENDED') { _onFail(r); return r; }       // 4.8: a failure reached with Step is handled as in Play
         _renderAll();
         return r;
     }
@@ -47397,19 +47825,33 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (!sim || sim.ok === false) { ST.note = _refusal(sim && sim.code, sim); _renderAll(); return { ok: false, code: sim && sim.code }; }
             ST.sim = sim; ST.M = M; sim.on('state', _onState);
         }
-        var r = ST.sim.restore(sn);
+        var F = ST.fail, r = ST.sim.restore(sn);
         if (!r || !r.ok) {
             ST.note = r && r.code === 'MODEL_MISMATCH' ? 'This snapshot belongs to another model or settings: Continue is not possible.' : 'The snapshot could not be restored (' + (r && r.code) + ').';
             _renderAll(); return r || { ok: false };
         }
-        ST.rec.truncate(sn.t);
+        // the events at the snapshot's own time that the restored engine has not applied yet are dropped from the recording (they are
+        // applied again, or refused, from here — 4.8: a Continue at an event time listed it twice)
+        var slog = ST.sim.log || [];
+        ST.rec.truncate(sn.t, { keepAt: function (e) { return slog.some(function (l) { return Math.abs(l.t - e.t) < 1e-6 && l.type === e.type && JSON.stringify(l.args || {}) === JSON.stringify(e.args || {}); }); } });
         ST.rec.attach(ST.sim);
+        // 4.8 (audit welldyn-12): continuing from before the event that preceded a failed step refuses that event
+        var refused = null;
+        if (F && F.ev && sn.t <= F.ev.t + 1e-9 && !_logHas(ST.sim.log, F.ev)) {
+            ST.sim.refuse(F.ev, 'refused: the time step failed ' + _hms(Math.max(0, F.t - F.ev.t)) + ' after it (Continue from here)');
+            ST.events = ST.events.filter(function (e) { return !_sameEv(e, F.ev); });
+            // a replay file of this run must not schedule it again (its settings carry the create options' scenario events)
+            if (ST.createOpts && Array.isArray(ST.createOpts.events)) ST.createOpts.events = ST.createOpts.events.filter(function (e) { return !_sameEv(e, F.ev); });
+            refused = F.ev;
+        }
+        ST.fail = null;
         ST.scrubT = null; ST.target = sn.t; ST.ended = false; ST.endT = Math.max(ST.endT, sn.t + 60);
         ST.openCmd = !!ST.sim.state.open;
         if (ST.run) ST.runNote = 'Continued from the replay file at ' + _hms(sn.t) + '.';
+        ST.note = refused ? 'Continued from ' + _hms(sn.t) + ' without the event "' + _evLabel(refused) + '" at ' + _hms(refused.t) + ' (refused).' : '';
         _mountViews();
         _renderAll();
-        return { ok: true, t: sn.t };
+        return { ok: true, t: sn.t, refused: refused };
     }
     function _mark() {
         if (!ST.rec) return null;
@@ -47581,7 +48023,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!M || !E || !RC) return { ok: false, code: 'MISSING_ENGINE' };
         var o = _clone(ST.run.settings) || {};
         // the scenario events of the settings plus the interactive ones of the log (controller events are re-made by the engine)
-        o.events = (Array.isArray(o.events) ? o.events : []).concat((ST.run.events || []).filter(function (e) { return e && e.src === 'user'; }));
+        // (4.8: an event refused after a failed step is not applied again)
+        o.events = (Array.isArray(o.events) ? o.events : []).concat((ST.run.events || []).filter(function (e) { return e && e.src === 'user' && !/^refused/.test(String(e.ignored || '')); }));
         var sim = E.create(M, o); if (!sim || sim.ok === false) return { ok: false, code: sim && sim.code };
         var rec = RC.create({ every_s: ST.rec.every_s, snapEvery_s: 1e9 }); rec.attach(sim);
         var dur = ST.run.duration_s || _span()[1], w0 = _now();
@@ -47642,6 +48085,75 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         ST.note = n ? 'Imported ' + n + ' reservoir value(s) from PRiSM.' : 'PRiSM has no reservoir values to import.';
         _onSettings();
         return { ok: n > 0, n: n };
+    }
+    // ── the simulated build-up to PRiSM (4.8, audit welldyn-13) ──────────────
+    // The last shut-in of the recording (the well shut at the end, flowing before) goes to PRiSM through PRiSM_openExternalBuildup (the
+    // one path that writes a build-up into PRiSM: paste text, multi-rate table, C1 inputs, dataset commit, flow period): BHP (psia) vs
+    // run time (h), the surface rate history as steps (liquid STB/d or gas Mscf/d; the reservoir's prior history at negative times, so
+    // Horner / superposition time see it; q = 0 at the shut-in), and the transient reservoir's k-free inputs (h, φ, c_t, μ, B, r_w).
+    // Only a transient (line-source) reservoir gives a pressure-transient build-up; with the IPR reservoir the BHP jumps to p̄r and
+    // the hand-off is refused with the reason. The transient magnitude comes from the IPR's drawdown (plan §4.7; audit welldyn-05), so
+    // PRiSM's semilog k is the one of the simulated slope (162.6 q B μ / (m h)), not necessarily the entered k: provisional (res_sup)
+    var BU_MAXROWS = 3000;
+    function _buData() {
+        var sim = ST.sim, rec = ST.rec;
+        if (!sim || !rec || typeof rec.times !== 'function' || !(rec.count() > 4)) return { ok: false, code: 'NONE' };
+        var T = rec.times(), n = T.length, open = rec.series('open'), pw = rec.series('pwf');
+        if (!open || !pw || open[n - 1] !== 0) return { ok: false, code: 'NONE' };
+        var k0 = n - 1; while (k0 > 0 && open[k0 - 1] === 0) k0--;
+        if (k0 === 0 || n - 1 - k0 < 3) return { ok: false, code: 'NONE' };
+        var res = sim.res || {}, gas = res.kind === 'gas';
+        if (res.mode !== 'transient' || !res.params) return { ok: false, code: 'IPR', msg: 'The build-up was simulated with the IPR (steady inflow) reservoir: the BHP returns to p̄r without a pressure transient, so there is nothing to interpret in PRiSM. Set Scenario → Reservoir → Transient and run the shut-in again.' };
+        var qs = rec.series(gas ? 'qg' : 'qL'), tShut = T[k0];
+        // the surface rate steps of the run before the shut-in (a new step when the rate moves by more than 2 %)
+        var steps = [], pr = res.prior || {};
+        if (pr.kind === 'steady' && pr.qOp > 0) steps.push({ t: -pr.t_h, q: pr.qOp });
+        else if (pr.kind === 'shutin' && pr.qOp > 0) { steps.push({ t: -(pr.t_h + pr.shut_h), q: pr.qOp }); steps.push({ t: -pr.shut_h, q: 0 }); }
+        var cur = steps.length ? steps[steps.length - 1].q : null;
+        for (var i = 0; i < k0; i++) {
+            var q = qs[i]; if (!_fin(q)) continue; q = Math.max(0, q);
+            if (cur === null || Math.abs(q - cur) > 0.02 * Math.max(cur, 1e-6)) { steps.push({ t: T[i] / 3600, q: q }); cur = q; }
+        }
+        var qLast = _fin(qs[k0 - 1]) ? Math.max(0, qs[k0 - 1]) : cur;
+        if (!(qLast > 0)) return { ok: false, code: 'NOFLOW', msg: 'The well was not flowing before the shut-in: there is no build-up to send.' };
+        steps.push({ t: tShut / 3600, q: 0 });
+        var A = G.PRiSM_autoInterp;
+        if (steps.length > 40 && A && typeof A.compactHistory === 'function') {
+            try { var cp = A.compactHistory(steps, tShut / 3600, (T[n - 1] - tShut) / 3600, {}); if (cp && Array.isArray(cp.steps) && cp.steps.length) steps = cp.steps; } catch (e) { /* the full history */ }
+        }
+        // the samples: the build-up in full, the flowing part thinned to fit BU_MAXROWS
+        var rows = [], room = Math.max(10, BU_MAXROWS - (n - k0)), every = Math.max(1, Math.ceil(k0 / room));
+        for (var j = 0; j < k0; j++) if ((k0 - 1 - j) % every === 0 && _fin(pw[j])) rows.push([T[j] / 3600, pw[j]]);
+        for (var m = k0; m < n; m++) if (_fin(pw[m])) rows.push([T[m] / 3600, pw[m]]);
+        var P = res.params, Bv = _fin(P.B) && P.B > 0 ? P.B : null, Bsrc = 'entered', M = sim.M || ST.M, Fp = null;
+        try { if (sim.C && sim.C.F && typeof sim.C.F.at === 'function') Fp = sim.C.F.at(res.pr, M && M.res ? +M.res.T_F : 200); } catch (e) { Fp = null; }
+        // no B entered (the line source does not use it): the fluid's at p̄r — the liquid basis weights oil and water by their fractions
+        if (Bv == null && !gas && Fp && _fin(Fp.bo)) { var fo = _fin(Fp.fo) ? Fp.fo : 1, fw = _fin(Fp.fw) ? Fp.fw : 0; Bv = fo * Fp.bo + fw * (_fin(Fp.bw) ? Fp.bw : 1); Bsrc = 'fluid'; }
+        var gasIn = gas ? { T_F: M && M.res && _fin(+M.res.T_F) ? +M.res.T_F : null, sg: Fp && _fin(Fp.sgGas) ? Fp.sgGas : (M && M.fluid && _fin(+M.fluid.sgg) ? +M.fluid.sgg : null) } : null;
+        return { ok: true, gas: gas, Bsrc: Bv == null ? null : Bsrc, gasIn: gasIn, tShut_h: tShut / 3600, dtEnd_h: (T[n - 1] - tShut) / 3600, pwf0: pw[k0], q: qLast, steps: steps, rows: rows,
+            well: { q: qLast, B: Bv == null ? undefined : Bv, mu: P.mu, ct: P.ct, h: P.h, phi: P.phi, rw: P.rw, fluid: gas ? 'gas' : 'oil', testType: 'buildup' }, k_entered: P.k };
+    }
+    function _toPrism() {
+        var d = _buData(), f = G.PRiSM_openExternalBuildup;
+        if (!d.ok) { ST.note = d.msg || 'No shut-in at the end of the recording: shut the well in and let it build up first.'; _renderNote(); return { ok: false, code: d.code }; }
+        if (typeof f !== 'function') { ST.note = 'PRiSM is not available in this build.'; _renderNote(); return { ok: false, code: 'NO_PRISM' }; }
+        if (typeof G.confirm === 'function' && !G.confirm('This replaces the PRiSM dataset and well inputs with the simulated build-up at ' + _hms(d.tShut_h * 3600) + ' and its rate history. Continue?')) return { ok: false, code: 'CANCELLED' };
+        var pasteText = 't_hr,p_psia\n' + d.rows.map(function (r) { return Number(r[0].toFixed(6)) + ',' + Number(r[1].toFixed(3)); }).join('\n');
+        var o = { ds: { t: d.rows.map(function (r) { return r[0]; }), p: d.rows.map(function (r) { return r[1]; }), q: null, name: 'Well Dynamics build-up (simulated)', source: 'welldyn' },
+            pasteText: pasteText, multiRate: d.steps, well: d.well, tShut: d.tShut_h, pwf0: d.pwf0, modelKey: 'homogeneous', fitC4: null };
+        var r = null;
+        // gas: PRiSM's m(p) needs the reservoir temperature and the gas gravity of this well (C1 T_F, sg) before the dataset commit
+        if (d.gasIn && typeof G.PRiSM_setWell === 'function') {
+            var gp = {}; if (_fin(d.gasIn.T_F)) gp.T_F = d.gasIn.T_F; if (_fin(d.gasIn.sg)) gp.sg = d.gasIn.sg;
+            try { G.PRiSM_setWell(gp, { source: 'user', origin: 'welldyn' }); } catch (e) { /* PRiSM keeps its own */ }
+        }
+        try { r = f(o); } catch (e) { r = { ok: false }; }
+        if (!r || r.ok === false) { ST.note = 'PRiSM could not open the simulated build-up.'; _renderNote(); return { ok: false, code: 'PRISM_REFUSED' }; }
+        ST.note = 'Sent to PRiSM: the build-up from ' + _hms(d.tShut_h * 3600) + ' (' + d.rows.length + ' points, ' + d.steps.length + ' rate steps' + (d.Bsrc === 'fluid' ? '; B ' + _fmt(d.well.B, 3) + ' from the fluid at p̄r' : '') + '). Provisional: the simulated transient takes its size from the IPR, so PRiSM\'s k is the one of the simulated slope, not necessarily the entered ' + _fmt(d.k_entered, 1) + ' md.';
+        _renderNote();
+        if (typeof G.WTS_nav === 'function') G.WTS_nav('prism');
+        if (typeof G.PRiSM_gotoStep === 'function') { try { G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ } }
+        return { ok: true, n: d.rows.length, steps: d.steps, tShut_h: d.tShut_h, pwf0: d.pwf0, q: d.q, well: d.well, Bsrc: d.Bsrc, gasIn: d.gasIn };
     }
     function _resWrite(src) {
         var C = G.WTS_wd_cases, Wm = G.WTS_wp_model;
@@ -47781,6 +48293,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (es) es.style.display = lift === 'esp' ? '' : 'none';
         var fo = _byId('wd_foam_w'); if (fo) fo.style.display = _isGas(M) ? '' : 'none';
         ['wd_ramp_w', 'wd_ramp_w0'].forEach(function (id) { var r = _byId(id); if (r) r.style.display = lift === 'esp' ? '' : 'none'; });
+        var tp = _byId('wd_toprism'); if (tp) tp.style.display = (!ST.playing && _buData().code !== 'NONE') ? '' : 'none';   // 4.8: a shut-in at the end
     }
     function _renderTimeline() {
         var sl = _byId('wd_scrub'), sp = _span(), t = _curT();
@@ -47867,7 +48380,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var tb = _byId('wd_evbody'); if (!tb) return;
         var t = ST.sim ? ST.sim.state.t : 0, rows = [];
         var log = ST.rec ? ST.rec.events() : [];
-        log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>' + (e.ignored ? 'ignored: ' + _esc(String(e.ignored).slice(0, 80)) : 'applied') + '</td></tr>'); });
+        log.forEach(function (e) { rows.push('<tr class="ro"><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || '') + '</td><td>' + (e.ignored ? (/^refused/.test(String(e.ignored)) ? '' : 'ignored: ') + _esc(String(e.ignored).slice(0, 80)) : 'applied') + '</td></tr>'); });
         ST.events.forEach(function (e, i) {
             if (e.t < t - 1e-9 && ST.sim && t > 0) return;
             rows.push('<tr><td>' + _hms(e.t) + '</td><td>' + _esc(_evLabel(e)) + '</td><td>' + _esc(e.src || 'scenario') + '</td><td><button type="button" class="btn btn-secondary wd-x" data-act="evdel" data-i="' + i + '" aria-label="Delete event">&#10005;</button></td></tr>');
@@ -48118,6 +48631,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             '<button type="button" class="btn btn-secondary" data-act="csvopen">CSV of the run…</button>' +
             '<button type="button" class="btn btn-secondary" data-act="saverun">Save replay file (.wdrun)</button>' +
             '<button type="button" class="btn btn-secondary" data-act="openrun">Open replay file…</button>' +
+            '<button type="button" class="btn btn-secondary" data-act="toprism" id="wd_toprism" style="display:none" title="Open the last shut-in of the run in PRiSM (provisional)">Build-up to PRiSM…</button>' +
             '<input type="file" id="wd_file" accept=".wdrun,.json,application/json" style="display:none" aria-label="Open a replay file"></div></details>' +
             '<button type="button" class="btn btn-secondary" id="wd_reset" title="Rebuild the simulator from the model and the scenario (the recording is discarded)">Reset</button>' +
             '</div>';
@@ -48246,6 +48760,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 case 'csvclose': var cb2 = _byId('wd_csvbox'); if (cb2) cb2.style.display = 'none'; ST.csvOpen = false; break;
                 case 'csvall': Array.prototype.forEach.call(document.querySelectorAll('#wd_csvcols input[data-col]'), function (c) { c.checked = true; }); break;
                 case 'csvgo': _csv(); break;
+                case 'toprism': if (ex) ex.open = false; _toPrism(); break;
                 case 'saverun': if (ex) ex.open = false; _runFile(); break;
                 case 'openrun': if (ex) ex.open = false; var f = _byId('wd_file'); if (f && f.click) f.click(); break;
                 case 'gomark': var m = (ST.rec ? ST.rec.marks() : []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; if (m) _scrub(m.t0); break;
@@ -48376,7 +48891,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         rec: function () { return ST.rec; },
         calcs: function () { return calcs; },
         play: _play, pause: function () { _pause('user'); }, frame: function (ts) { _cancel(); _frame(ts); }, step: _stepOnce,
-        csv: function (o) { return _csv(o, false); }, runFile: function () { return _runFile(false); }, load: _load, rerun: _rerun,
+        csv: function (o) { return _csv(o, false); }, toPrism: _toPrism, buData: _buData, runFile: function () { return _runFile(false); }, load: _load, rerun: _rerun,
         scenario: _preset, scrub: _scrub, cont: _cont, mark: _mark, shut: _shutToggle, speed: _setSpeed, build: function () { var r = _build('test'); _renderAll(); return r; },
         caseSave: _caseSave, caseLoad: _caseLoad, caseRemove: _caseRemove, cases: _cases, evAdd: _evAdd, importPrism: _importPrism,
         kpis: _kpis, summary: _summary, settings: _settings, tab: _setTab, verdicts: function () { return _verdicts(_summary()); }

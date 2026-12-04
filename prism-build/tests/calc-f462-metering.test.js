@@ -330,21 +330,22 @@ module.exports = [
       const z1 = dakSutton(0.75, 514.7, 100);
       assert.near(z1, 0.911, 0.0006, 'hand DAK');
       assert.near(num(row(app, 'sr_res', 'Gas Density').l), z1, 0.0006, 'Z shown in the label');
-      assert.near(rv(app, 'sr_res', 'Allowable Gas Velocity'), 0.35 * Math.sqrt((53.49 - rhoG(514.7, 0.75, z1, 560)) / rhoG(514.7, 0.75, z1, 560)), 0.006);
+      // 4.8: the shared separator engine (WTS_separator; safety-f48 S9): knock-out K 0.30 (was 0.35), T + 459.67
+      assert.near(rv(app, 'sr_res', 'Allowable Gas Velocity'), 0.30 * Math.sqrt((53.49 - rhoG(514.7, 0.75, z1, 559.67)) / rhoG(514.7, 0.75, z1, 559.67)), 0.006);
       // 1,440 psig, 60 °F → Z 0.693 (0.90 was +29.9 %): gas density 8.18 lb/ft³, not 6.29
       set(app, { sr_p: 1440, sr_t: 60 });
       app.win.calcSepRate();
       const z2 = dakSutton(0.75, 1454.7, 60);
       assert.near(z2, 0.693, 0.001, 'hand DAK');
       const r = rows(app, 'sr_res').find((x) => x.l.indexOf('Gas Density') !== -1);
-      assert.near(num(r.v), rhoG(1454.7, 0.75, z2, 520), 0.002);
+      assert.near(num(r.v), rhoG(1454.7, 0.75, z2, 519.67), 0.002);
       assert.includes(r.l, 'Sutton + DAK');
-      const vGas = 5e6 * (14.7 / 1454.7) * (520 / 520) * z2 / 86400 / (Math.PI * 9 / 4 * 0.5);   // NLL 50 %: half the bore
+      const vGas = 5e6 * (14.7 / 1454.7) * (519.67 / 519.67) * z2 / 86400 / (Math.PI * 9 / 4 * 0.5);   // NLL 50 %: half the bore
       assert.near(rv(app, 'sr_res', 'Actual Gas Velocity'), vGas, 0.006);
       // typed Z keeps the old basis
       set(app, { sr_z: 0.9 });
       app.win.calcSepRate();
-      assert.near(rv(app, 'sr_res', 'Gas Density'), rhoG(1454.7, 0.75, 0.9, 520), 0.002);
+      assert.near(rv(app, 'sr_res', 'Gas Density'), rhoG(1454.7, 0.75, 0.9, 519.67), 0.002);
       assert.includes(row(app, 'sr_res', 'Gas Density').l, 'entered');
       // SG 1.3 at 20 °F: below the pseudo-critical temperature — no silent fallback, ask for a Z
       set(app, { sr_z: '', sr_gsg: 1.3, sr_t: 20 });

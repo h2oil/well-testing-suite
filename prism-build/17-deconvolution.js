@@ -505,7 +505,6 @@
 
     var TV_EPS = 1e-3;
     function _psi(d) { return Math.sqrt(d * d + TV_EPS * TV_EPS) - TV_EPS; }
-    function _psiSq(d) { return _psi(d); /* the residual */ }
 
     // Build the augmented residual vector.
     //   x        : full unknowns array [z_0..z_{N-1}, p_i]
@@ -685,12 +684,6 @@
         return tv;
     }
 
-    // Smooth TV (matches ψ used in residuals).
-    function _tvSmooth(z) {
-        var tv = 0;
-        for (var j = 0; j < z.length - 1; j++) tv += _psi(z[j + 1] - z[j]);
-        return tv;
-    }
 
 
     // ═══════════════════════════════════════════════════════════════
@@ -1199,7 +1192,7 @@
     //   that in the residual / Jacobian. For the simplified linear
     //   model only one extra unknown (k) needs to be added.
     //
-    //   THIS BLOCK PROVIDES THE HELPERS — the main PRiSM_deconvolve
+    //   (The unused depletion helpers were removed in 4.8.) The main PRiSM_deconvolve
     //   call uses the standard (constant-P̄) form by default and sets
     //   `gasDepletion: false` in the result diagnostics.
     //
@@ -1211,33 +1204,6 @@
     //   lines we've intentionally deferred.
     //
     // ═══════════════════════════════════════════════════════════════
-
-    // Cumulative production at time t given step list (for diagnostics).
-    function _cumProduction(t, steps) {
-        // Σ q_i · (min(t, t_{i+1}) − t_i) over rate periods that have started.
-        var R = steps.length;
-        var Q = 0;
-        for (var i = 0; i < R; i++) {
-            var ts = steps[i].t_start;
-            if (ts >= t) break;
-            var te = (i + 1 < R) ? steps[i + 1].t_start : t;
-            if (te > t) te = t;
-            Q += steps[i].q * (te - ts);
-        }
-        return Q;
-    }
-
-    // Apply depletion correction to predicted pressures (linear in
-    // cumulative production). Returns a new array.
-    function _applyDepletion(pred, tObs, steps, kDepl) {
-        var n = pred.length;
-        var out = new Array(n);
-        for (var i = 0; i < n; i++) {
-            var Q = _cumProduction(tObs[i], steps);
-            out[i] = pred[i] - kDepl * Q;
-        }
-        return out;
-    }
 
 
     // ═══════════════════════════════════════════════════════════════

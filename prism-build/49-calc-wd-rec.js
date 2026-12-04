@@ -238,11 +238,14 @@
                 return best ? { t: best.t, cells: best.d.cells, liquidTopMd: best.d.liquidTopMd, gasCapMd: best.d.gasCapMd } : null;
             },
             frames: function () { return snaps.map(function (x) { return x.d || null; }); },
-            truncate: function (t) {
+            // o.keepAt(e) (4.8, audit welldyn-12): an event logged at exactly t is kept only when it says so — the snapshot at t was taken
+            // before the events of the next step were applied, so an event the restored engine re-applies (or a refused one) is not doubled
+            truncate: function (t, o) {
                 var m = n; while (m > 0 && cols[0][m - 1] > t + 1e-9) m--;
                 n = m;
                 snaps = snaps.filter(function (x) { if (x.t <= t + 1e-9) return true; snapBytes -= x.b; return false; });
-                ev = ev.filter(function (e) { return !(e.t > t + 1e-9); });
+                var keepAt = o && typeof o.keepAt === 'function' ? o.keepAt : null;
+                ev = ev.filter(function (e) { if (e.t > t + 1e-9) return false; return !(keepAt && e.t >= t - 1e-9) || !!keepAt(e); });
                 mk = mk.filter(function (m0) { return m0.t0 <= t + 1e-9; }).map(function (m0) { if (m0.t1 > t) m0.t1 = t; return m0; });
                 nextT = n ? (Math.floor(cols[0][n - 1] / every + 1e-9) + 1) * every : -Infinity;
                 nextSnap = snaps.length ? (Math.floor(snaps[snaps.length - 1].t / snapEvery + 1e-9) + 1) * snapEvery : -Infinity;

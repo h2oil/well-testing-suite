@@ -533,7 +533,9 @@
                 a_H2S:  'percent',
                 a_N2:   'percent',
                 a_Tb:   'temperature',
-                a_Pb:   'pressureBase'
+                a_Pb:   'pressureBase',
+                a_Patm: 'pressureA',    // 4.8: local atmospheric pressure (metering-08)
+                a_mu:   'viscosity'     // 4.8: gas viscosity (metering-09)
             },
             outputs: {}
         },
@@ -549,7 +551,8 @@
                 c_SG:   'sg',
                 c_API:  'api',
                 c_GOR:  'gor',
-                c_WC:   'percent'
+                c_WC:   'percent',
+                c_patm: 'pressureA'     // 4.8: local atmospheric pressure (metering-08)
             },
             outputs: {}
         },
@@ -793,7 +796,10 @@
                 ms_tf: 'volumeReading',
                 ms_si: 'volumeReading',
                 ms_sf: 'volumeReading',
-                ms_ss: 'volumeReading'
+                ms_ss: 'volumeReading',
+                ms_api: 'api',              // 4.8: optional Table 6A CTL (metering-11)
+                ms_tm: 'temperature',
+                ms_tt: 'temperature'
             },
             outputs: {}
         },
@@ -886,6 +892,9 @@
             inputs: {
                 ih_q:   'liquidRate',
                 ih_api: 'api',
+                ih_qg:  'gasRate',      // 4.8: gas through the coil
+                ih_p:   'pressureG',
+                ih_pdn: 'pressureG',
                 // ih_ti / ih_to are °C in the calc — left untagged.
                 ih_wc:  'percent',
                 ih_eff: 'percent'
@@ -932,6 +941,7 @@
                 tm_qmax: 'liquidRate',
                 tm_p:    'pressureG',
                 tm_pv:   'pressureA',    // optional true vapour pressure, absolute
+                tm_patm: 'pressureA',    // 4.8: local atmospheric pressure (metering-08)
                 tm_dp:   'pressure'      // optional meter pressure drop at Qmax (4.6.2)
             },
             outputs: {}

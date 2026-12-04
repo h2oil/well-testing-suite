@@ -558,6 +558,10 @@ function summaryOf(st) {
             gorTot: isNum(R.gorTot_scf_stb) ? R.gorTot_scf_stb : null, lpGas_mscfd: isNum(R.lpGas_mscfd) ? R.lpGas_mscfd : null },
         shrink_pct: isNum(R.shrink_pct) ? R.shrink_pct : null,
         batches: B.slice(Math.max(0, B.length - 10)),
+        // 4.8 (appended): running batch meter factor and time-weighted batch rate over every non-cushion batch since the reset
+        designVsLive: (function (dv) { return dv ? { basis: dv.basis, rows: dv.rows.map(function (r) { return { k: r.k, design: r.design, live: r.live, d: r.d }; }) } : null; })(designVsLive(st, _sim, designOf())),
+        meterFactor: (function (m) { return m ? { n: m.n, factor: isNum(m.factor) ? m.factor : null, twaRate_stbd: isNum(m.twaRate_stbd) ? m.twaRate_stbd : null,
+            tankOil_stb: num(m.tankOil_stb, 0), meterOil_stb: num(m.meterOil_stb, 0) } : null; })(mfOf(st)),
         alarms: ids,
         rigup: st.rigup ? { full: !!st.rigup.full, sig: String(st.rigup.sig || ''), notes: (st.rigup.notes || []).slice(),
             out: rigItems().filter(function (it) { return !it.optional && st.rigup[it.key] === false; }).map(function (it) { return it.tag; }),
@@ -645,7 +649,7 @@ var CSS = [
 ' display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;white-space:nowrap;flex:none;transition:border-color .12s,background .12s}',
 '.wtsl-b:hover{border-color:#484f58;background:rgba(33,38,45,.95)}',
 '.wtsl-b.on{border-color:var(--hmi-sel);color:var(--hmi-sel);background:rgba(240,136,62,.16)}',
-'.wtsl-b:focus-visible,.wtsl-mi:focus-visible,.wtsl-tile:focus-visible{outline:2px solid var(--hmi-sel);outline-offset:2px}',
+'.wtsl-b:focus-visible,.wtsl-mi:focus-visible,.wtsl-tile:focus-visible,.wtsl-hgb:focus-visible{outline:2px solid var(--hmi-sel);outline-offset:2px}',
 '.wtsl-b:disabled{opacity:.42;cursor:not-allowed}',
 '.wtsl-b svg{width:16px;height:16px;flex:none}',
 '.wtsl-b .wtsl-caret{width:9px;height:9px;opacity:.7}',
@@ -663,6 +667,7 @@ var CSS = [
 '.wtsl-speeds{display:inline-flex;gap:2px;flex:none}',
 '.wtsl-speeds .wtsl-b{height:28px;min-width:0;padding:0 7px;font:600 11px/1 var(--hmi-mono)}',
 '.wtsl-speedchip{font:600 11px/1 var(--hmi-mono)!important}',
+'.wtsl-lag{color:#d29922!important}',
 '.wtsl-badge{display:inline-block;min-width:16px;height:16px;padding:0 4px;border-radius:8px;font:700 10px/16px system-ui,sans-serif;text-align:center;color:#fff;background:#f85149}',
 '.wtsl-badge[data-l=warn]{background:#9e6a03}.wtsl-badge[data-l=hyd]{background:#1f6feb}',
 '.wtsl-brand{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px 0 8px;border-radius:12px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.32);',
@@ -769,6 +774,7 @@ var CSS = [
 '.wtsl-viz[data-bp=md] .wtsl-tb{gap:4px}.wtsl-viz[data-bp=md] .wtsl-sep,.wtsl-viz[data-bp=md] [data-act=labels] small{display:none}',
 '.wtsl-hg{padding:5px 10px;border-left:1px solid var(--hmi-line);min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;overflow:hidden}',
 '.wtsl-hg:first-child{border-left:0}',
+'.wtsl-hgb{cursor:pointer}.wtsl-hgb:hover{background:rgba(127,127,127,.08)}',   // 4.8: pressure / rate groups open their pop-up (Design vs live) at md / lg
 '.wtsl-hl{font:600 9px/1.15 system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
 '.wtsl-hl i{font-style:normal;font-size:8.5px;letter-spacing:0;text-transform:none;color:#565d66;margin-left:3px}',
 '.wtsl-hv{font:600 15px/1.2 var(--hmi-mono);font-variant-numeric:tabular-nums;color:#e6edf3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -806,6 +812,7 @@ var CSS = [
 '.wtsl-pop{padding:8px 10px;min-width:220px}',
 '.wtsl-pop .r{display:flex;justify-content:space-between;gap:14px;padding:3px 0;font-size:12px}.wtsl-pop .r span:first-child{color:#8b949e}',
 '.wtsl-pop .r span:last-child{font:600 12px/1.3 var(--hmi-mono)}',
+'.wtsl-dvl td:not(:first-child),.wtsl-dvl th{text-align:right;font:600 11px/1.3 var(--hmi-mono)}.wtsl-dvl-n{font-size:10px;color:#8b949e;margin-top:4px;max-width:320px}',
 /* stage overlays */
 '.wtsl-paused{position:absolute;z-index:10;left:10px;top:8px;padding:5px 9px;border-radius:5px;background:rgba(13,17,23,.88);border:1px solid #30363d;',
 ' font:700 10px/1 system-ui,sans-serif;letter-spacing:1.6px;color:#8b949e;pointer-events:none}',
@@ -1147,6 +1154,56 @@ function writeRig(r) {
 // v1.5.0 (docs/SIM-FOLLOWUP-PLAN.md §3.4, §4.5): hand the effective rig-up to the host's display-only renderer of the
 // rig-dependent result rows (CK-102 rbox, node-table rows, warnings). It never saves, dispatches wts:calc, calls setFlow or
 // reads storage; a host without it (before WP-C) is left alone.
+// 4.8 speed lag (audit simulator-speed-lag-unreported): the engine reports the speed achieved in step() over ≥ 1 s of real time;
+// speedLagOf(st) → null, or {ach (rounded), msg} while it is below 0.9 × the chosen speed
+function speedLagOf(st) {
+    var hl = st && st.health;
+    if (!hl || hl.speedLag !== true || !isNum(hl.achievedSpeed) || !st.running) return null;
+    var sp = num(st.speed, 0), ach = Math.max(0, Math.round(hl.achievedSpeed));
+    return { ach: ach, msg: 'This device cannot keep up with ×' + sp + ': the simulation runs at about ×' + ach + ' (simulated time runs slower than the chosen speed; a timed exercise takes longer)' };
+}
+// 4.8 (audit simulator-improve-results-match-live) Design vs live: the host's rig-aware design point (window.wtsDesignView, the
+// steady walk of the rig-up handed over) against the live run. Pressures: the mean of the engine history over the last 300 s of sim
+// time (Pwh, Pchoke = the CK-101 outlet, Psep); separator temperature: now; rates, GOR and BS&W: the separator meters (already
+// smoothed, τ 600 s). designVsLive(st, sim, design) → {basis, rows: [{k, label, cat, design, live, d, dTxt}]} (field units)
+var DVL_WIN_S = 300;
+function histMean(sim, key, tNow) {
+    try {
+        var h = sim && typeof sim.getHistory === 'function' ? sim.getHistory(key) : null;
+        if (!h || !h.t || !h.t.length) return NaN;
+        var s = 0, n = 0;
+        for (var i = 0; i < h.t.length; i++) if (h.t[i] >= tNow - DVL_WIN_S - 1e-9 && isNum(h.y[i])) { s += h.y[i]; n++; }
+        return n ? s / n : NaN;
+    } catch (e) { return NaN; }
+}
+function designVsLive(st, sim, D) {
+    if (!st) return null;
+    var d = D && typeof D === 'object' ? D : {}, R = st.rates || {}, sepd = R.separated !== false, t = num(st.t, 0);
+    var gor = isNum(R.gorTot_scf_stb) ? R.gorTot_scf_stb : R.gor_scf_stb;
+    var rows = [
+        { k: 'Pwh', label: 'Wellhead P', cat: 'pressureG', design: d.Pwh, live: histMean(sim, 'Pwh', t), pct: true },
+        { k: 'Pco', label: 'Choke out P (CK-101)', cat: 'pressureG', design: d.Pco, live: histMean(sim, 'Pchoke', t), pct: true },
+        { k: 'Psep', label: 'Separator P', cat: 'pressureG', design: d.Psep, live: sepd ? histMean(sim, 'Psep', t) : NaN, pct: true },
+        { k: 'Tsep', label: 'Separator T', cat: 'temperature', design: d.Tsep, live: sepd && st.sep ? st.sep.T : NaN, abs: 'tempDelta' },
+        { k: 'gas', label: 'Gas', cat: 'gasRate', design: d.Qg, live: sepd ? R.gas_mmscfd : NaN, pct: true },
+        { k: 'oil', label: 'Oil', cat: 'oilRate', design: d.Qo, live: sepd ? num(R.oilMeter_stbd, R.oil_stbd) : NaN, pct: true },
+        { k: 'water', label: 'Water', cat: 'liquidRate', design: d.Qw, live: sepd ? num(R.waterMeter_bpd, R.water_bpd) : NaN, pct: true },
+        { k: 'gor', label: 'GOR', cat: 'gor', design: d.gor, live: sepd ? gor : NaN, pct: true },
+        { k: 'bsw', label: 'BS&W', cat: 'percent', design: d.bsw, live: sepd ? R.bsw_pct : NaN, pts: true }];
+    rows.forEach(function (r) {
+        r.design = isNum(r.design) ? r.design : null; r.live = isNum(r.live) ? r.live : null; r.d = null; r.dTxt = '—';
+        if (r.design === null || r.live === null) return;
+        // 4.8 review: % whenever the design value is non-zero; a zero design shows the difference in the row's own unit
+        if (r.pct && Math.abs(r.design) > 0) { r.d = (r.live - r.design) / Math.abs(r.design) * 100; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, 'ratio', 1) + ' %'; }
+        else if (r.pct) { r.d = r.live - r.design; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, r.cat); }
+        else if (r.abs) { r.d = r.live - r.design; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, r.abs, 1); }
+        else { r.d = r.live - r.design; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, 'ratio', 1) + (r.pts ? ' pts' : ''); }
+    });
+    return { basis: d.basis || (D ? 'full rig-up' : 'no design calculation yet'), win_s: DVL_WIN_S, separated: sepd, rows: rows };
+}
+function designOf() { try { return typeof G.wtsDesignView === 'function' ? G.wtsDesignView() : null; } catch (e) { return null; } }
+// 4.8 batch meter factor block of the snapshot (gauge.mf) once a batch has closed; null before (or from an older engine)
+function mfOf(st) { var m = st && st.gauge && st.gauge.mf; return m && m.n > 0 ? m : null; }
 function hostResults(rig) {
     var fn = G.wtsRenderResults, L = G.WTS_lastCalc;
     if (typeof fn !== 'function' || !L || !L.flow || !rig || typeof rig !== 'object') return false;
@@ -1325,7 +1382,7 @@ function createController(vizEl, mopts) {
     var pointerInside = false, loadingVisMs = 0, loadStepT = 0, loadStep = 0;
     var trendBuf = { gas: [], oil: [], water: [], gor: [], bsw: [], gor2: [] };
     var stats = null, lowFpsSince = 0, lowFpsShown = false, lastLowPerf = false;
-    var lastFlowInvalid = false, lastAlarmVersion = -1;
+    var lastFlowInvalid = false, lastAlarmVersion = -1, lastSpeedLag = false;
     var injected = [], orig = null, cssInjected = false;
     var supported3d = null;
 
@@ -1578,11 +1635,11 @@ function createController(vizEl, mopts) {
             '<div class="wtsl-hg"><div class="wtsl-clock"><small>T+</small><span data-h="clock">00:00:00</span></div>' +
                 '<div class="wtsl-hst">' + btn('speedcycle', '×10', { label: 'Simulation speed', title: 'Cycle simulation speed ([ / ])' }).replace('class="wtsl-b"', 'class="wtsl-b" data-h="spd"') +
                 '<span class="wtsl-state" data-h="state" data-s="run">RUNNING</span></div></div>' +
-            '<div class="wtsl-hg"><div class="wtsl-hrow">' + item('pWh', 'WHP') + item('pCk', 'Choke in→out') +
+            '<div class="wtsl-hg wtsl-hgb" role="button" tabindex="0" data-act="tile" data-v="press" aria-label="Pressures: details and Design vs live"><div class="wtsl-hrow">' + item('pWh', 'WHP') + item('pCk', 'Choke in→out') +
                 '<div class="wtsl-hi wtsl-hsep"><span class="wtsl-hl"><span data-h="pSepL">Sep</span><i data-h="pSepU"></i></span><span class="wtsl-hv p"><span data-h="pSep">—</span></span>' +
                 '<div class="wtsl-sepbar" data-h="sepbar" title="Separator pressure vs setpoint: green ±5 psi band, amber = PAH, red = PSHH"><div class="band"></div><div class="tk" style="background:#d29922"></div><div class="tk" style="background:#f85149"></div><div class="mk"></div></div></div>' +
                 item('pSu', 'Surge') + '</div></div>' +
-            '<div class="wtsl-hg"><div class="wtsl-hrow">' + item('rG', 'Gas', '', HUD_GAS_TIP) + item('rO', 'Oil') + item('rW', 'Water') + item('rR', 'GOR', 'h-gor', HUD_GOR_TIP) + item('rB', 'BS&amp;W', 'h-bsw') + '</div>' +
+            '<div class="wtsl-hg wtsl-hgb" role="button" tabindex="0" data-act="tile" data-v="rates" aria-label="Rates: details and Design vs live"><div class="wtsl-hrow">' + item('rG', 'Gas', '', HUD_GAS_TIP) + item('rO', 'Oil') + item('rW', 'Water') + item('rR', 'GOR', 'h-gor', HUD_GOR_TIP) + item('rB', 'BS&amp;W', 'h-bsw') + '</div>' +
                 '<div class="wtsl-hsub" data-h="rRs" hidden title="' + esc(HUD_GOR_TIP) + '"></div></div>' +
             '<div class="wtsl-hg g-cum" title="Totals since test start (T+0)"><div class="wtsl-hrow">' + item('cO', 'Cum oil') + item('cW', 'Water') + item('cG', 'Gas') + item('cF', 'Flared') +
                 // v1.5.0: V-101 out to a production line / FS-401 out (hidden otherwise)
@@ -2302,10 +2359,14 @@ function createController(vizEl, mopts) {
         if (!vizEl.isConnected) { dispose(); return; }
         raf = frameReq(loop);
         if (!isNum(ts)) ts = nowMs();
-        var dt = last ? Math.min((ts - last) / 1000, 0.1) : 0;
-        if (dt < 0) dt = 0;
+        var dtRaw = last ? (ts - last) / 1000 : 0;
+        if (!(dtRaw > 0)) dtRaw = 0;
+        var dt = Math.min(dtRaw, 0.1);
         last = ts;
-        if (_sim) { try { _sim.step(dt); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
+        // 4.8 speed lag: a slow frame (0.1-1 s) goes to the engine as it is, so the engine clamps it and reports the sim time lost and
+        // the speed achieved (health.speedLag / achievedSpeed); a longer gap (hidden tab, debugger) is a pause, not lag
+        var hid = typeof document !== 'undefined' && !!document.hidden;   // a hidden page is not "falling behind"
+        if (_sim) { try { _sim.step(dtRaw > 1 || hid ? dt : dtRaw); } catch (e) { if (!ctl.__simErr) { ctl.__simErr = 1; console.warn('[WTS] sim step', e); } } }
         var st = state();
         if (h3 && h3.disposed) h3 = null;
         if (mode === '3d' && !loading) {
@@ -2345,6 +2406,9 @@ function createController(vizEl, mopts) {
             }
             if (st.health && st.health.flowInvalid && !lastFlowInvalid) toast('Inputs invalid — simulation holding the last valid flow', 'bad');
             lastFlowInvalid = !!(st.health && st.health.flowInvalid);
+            var lgT = speedLagOf(st);                  // 4.8: one toast when the run starts falling behind the chosen speed
+            if (lgT && !lastSpeedLag) toast(lgT.msg, 'bad');
+            lastSpeedLag = !!lgT;
         }
         var dpr = num(G.devicePixelRatio, 1);
         if (mode === '2d' && lastDpr && Math.abs(dpr - lastDpr) > 0.01) size2d();
@@ -2379,8 +2443,11 @@ function createController(vizEl, mopts) {
         setAttr(E.play, 'title', (running ? 'Pause' : 'Play') + ' (Space)');
         E.play.disabled = !_sim;
         for (var i = 0; i < E.speedBtns.length; i++) E.speedBtns[i].classList.toggle('on', +E.speedBtns[i].getAttribute('data-v') === sp);
-        setText(E.speedchip, '×' + sp);
-        if (E.h.spd) setText(E.h.spd, '×' + sp);
+        // 4.8: when the device cannot keep up, the chip shows the speed achieved (×600 → ×240) and says so in its title
+        var lg = speedLagOf(st), spT = '×' + sp + (lg ? ' → ×' + lg.ach : '');
+        setText(E.speedchip, spT); E.speedchip.classList.toggle('wtsl-lag', !!lg);
+        setAttr(E.speedchip, 'title', lg ? lg.msg : 'Simulation speed ([ / ])');
+        if (E.h.spd) { setText(E.h.spd, spT); E.h.spd.classList.toggle('wtsl-lag', !!lg); setAttr(E.h.spd, 'title', lg ? lg.msg : 'Cycle simulation speed ([ / ])'); }
         // ESD button
         if (es === 'open') {
             setText(E.esd, 'ESD'); E.esd.classList.remove('rst'); E.esd.disabled = !_sim;
@@ -2816,6 +2883,9 @@ function createController(vizEl, mopts) {
                 ['T-301A', function (s) { return gtRow(s, 0); }, ''],
                 ['T-301B', function (s) { return gtRow(s, 1); }, ''],
                 ['Last batch', function (s) { var r = s && s.rates; return fmtU(r && r.tank_stbd, 'oilRate'); }, ''],
+                // 4.8 (audit simulator-improve-batch-vs-meter): one batch is biased by the surge-transfer cycle; the running figures are not
+                ['Batch average', function (s) { var m = mfOf(s); return m ? fmtU(m.twaRate_stbd, 'oilRate') + ' · ' + m.n + ' batch' + (m.n === 1 ? '' : 'es') : '—'; }, ''],
+                ['Meter factor', function (s) { var m = mfOf(s); return m && isNum(m.factor) ? fmtU(m.factor, "ratio", 3) + ' (tank ÷ oil meter)' : '—'; }, ''],
                 ['BS&W', function (s) { var r = s && s.rates; return fmtU(r && r.bsw_pct, 'percent', 1); }, ''],
                 ['Shrinkage', function (s) { var r = s && s.rates; return fmtU(r && r.shrink_pct, 'percent', 1); }, ''],
                 ['Auto-divert', function (s) { return autoTxt(s && s.gauge && s.gauge.auto); }, '']],
@@ -3398,9 +3468,9 @@ function createController(vizEl, mopts) {
                 var sig = rows.map(function (b) { return b.n; }).join(',') + unitsSys();
                 if (cardRefs.bt.__sig !== sig) {
                     cardRefs.bt.__sig = sig;
-                    cardRefs.bt.innerHTML = rows.length ? '<table class="wtsl-bt"><tr><th>#</th><th>Tank</th><th>Oil</th><th>Rate</th><th>BS&amp;W</th></tr>' + rows.map(function (b) {
+                    cardRefs.bt.innerHTML = rows.length ? '<table class="wtsl-bt"><tr><th>#</th><th>Tank</th><th>Oil</th><th>Rate</th><th>BS&amp;W</th><th title="tank ÷ oil meter over the batch">MF</th></tr>' + rows.map(function (b) {
                         return '<tr><td>' + b.n + '</td><td>' + esc(b.tag) + '</td><td>' + esc(fmtU(b.oil_stb, 'oilVolume', 1)) + '</td><td>' + esc(fmtU(b.oilRate_stbd, 'oilRate')) +
-                            '</td><td>' + (isNum(b.bsw_pct) ? b.bsw_pct.toFixed(1) + '%' : '—') + '</td></tr>';
+                            '</td><td>' + (isNum(b.bsw_pct) ? b.bsw_pct.toFixed(1) + '%' : '—') + '</td><td>' + (isNum(b.mf) ? esc(fmtU(b.mf, "ratio", 3)) : '—') + '</td></tr>';
                     }).join('') + '</table>' : '<div class="wtsl-empty" style="padding:6px">No batches yet — a batch is recorded after each compartment settles.</div>';
                 }
             }
@@ -4470,7 +4540,8 @@ function createController(vizEl, mopts) {
                 it.push({ h: 'Labels' });
                 LABEL_MODES.forEach(function (o) { it.push({ act: 'labelset', v: o[0], label: o[1], check: prefs.labels === o[0] }); });
             }
-            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!prefs.trends });
+            it.push({ h: 'Display' }, { act: 'legend', label: 'Legend', check: !!prefs.legend }, { act: 'trends', label: 'Trends', check: !!prefs.trends },
+                { act: 'dvl', label: 'Design vs live' });
             if (mode === '3d') { it.push({ h: 'Quality' }); QUALS.forEach(function (o) { it.push({ act: 'quality', v: o[0], label: o[1], check: prefs.quality === o[0] }); }); }
             it.push({ h: 'Help' }, { act: 'keys', label: 'Keyboard shortcuts', key: '?' });
         }
@@ -4480,12 +4551,14 @@ function createController(vizEl, mopts) {
     function closePop() { if (E.pop && E.pop.parentNode) E.pop.parentNode.removeChild(E.pop); E.pop = null; popGroup = null; }
     function openPop(group, anchor) {
         if (popGroup === group) { closePop(); return; }
+        // 4.8: the Design vs live button sits inside the pop it replaces — anchor the new pop where the old one was
+        var inPop = !!(E.pop && anchor && E.pop.contains && E.pop.contains(anchor)), oldR = inPop ? E.pop.getBoundingClientRect() : null;
         closeMenu(); closePop();
         if (group === 'alarm') { toggleDrawer(true); return; }
         var el = mk('div', 'wtsl-pop rp-skip'); el.setAttribute('data-wts-ui', '');
         E.pop = el; popGroup = group;
         updatePop(state());
-        var vr = vizEl.getBoundingClientRect(), ar = anchor.getBoundingClientRect();
+        var vr = vizEl.getBoundingClientRect(), ar = oldR ? { left: oldR.left, top: oldR.bottom } : anchor.getBoundingClientRect();
         el.style.visibility = 'hidden'; vizEl.appendChild(el);
         var w = el.offsetWidth, h = el.offsetHeight;
         el.style.left = clamp(ar.left - vr.left, 8, Math.max(8, vr.width - w - 8)) + 'px';
@@ -4495,7 +4568,13 @@ function createController(vizEl, mopts) {
     function updatePop(st) {
         if (!E.pop || !popGroup) return;
         var N = (st && st.nodes) || {}, R = (st && st.rates) || {}, C = (st && st.cum) || {}, su = (st && st.surge) || {}, sep = (st && st.sep) || {}, rows = [];
-        if (popGroup === 'clock') rows = [['Sim time', 'T+' + (st ? st.clock : '--')], ['Speed', '×' + (st ? st.speed : prefs.speed)], ['State', E.h.state ? E.h.state.textContent : '']];
+        if (popGroup === 'clock') {
+            var hlc = st && st.health, lgc = speedLagOf(st);
+            rows = [['Sim time', 'T+' + (st ? st.clock : '--')], ['Speed', '×' + (st ? st.speed : prefs.speed)],
+                ['Achieved', hlc && isNum(hlc.achievedSpeed) ? '×' + Math.round(hlc.achievedSpeed) + (lgc ? ' (falling behind)' : '') : '—'],
+                ['Sim time lost', hlc && isNum(hlc.droppedSimSec) && hlc.droppedSimSec > 0.5 ? fmtClockLocal(hlc.droppedSimSec) : '0'],
+                ['State', E.h.state ? E.h.state.textContent : '']];
+        }
         else if (popGroup === 'press') {
             rows = [['Wellhead', fmtU(N.wellhead && N.wellhead.P, 'pressureG')], ['Choke in', fmtU(N.choke && N.choke.Pin, 'pressureG')],
                 ['Choke out', fmtU(N.choke && N.choke.P, 'pressureG')], ['Separator', fmtU(sep.P, 'pressureG')], ['Sep setpoint', fmtU(sep.SPeff, 'pressureG')],
@@ -4527,7 +4606,16 @@ function createController(vizEl, mopts) {
                 (u2Dual(st) ? surgeRoles(u2s.comps, u2s, st, 'surge2') : 'inlet ' + (u2s.inlet ? 'OPEN' : 'SHUT')) + ' · LCV-202 ' + xfer2Short(st)]);
             if (rigIn(st, 'desander') && st.desander) { var ds0 = st.desander.sand || {}; rows.push(['DS-101 sand', pctStr(ds0.acc_frac) + ' · ' + fmtU(ds0.acc_lb, 'mass', 0)]); }
         }
-        setHTML(E.pop, rows.map(function (r) { return '<div class="r"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>'; }).join(''));
+        if (popGroup === 'design') {
+            var dv = designVsLive(st, _sim, designOf());
+            setHTML(E.pop, '<div class="wtsl-sh">Design vs live &middot; ' + esc(dv ? dv.basis : '—') + '</div>' + (dv ? '<table class="wtsl-bt wtsl-dvl"><tr><th></th><th>Design</th><th>Live</th><th>&Delta;</th></tr>' +
+                dv.rows.map(function (r) { return '<tr><td>' + esc(r.label) + '</td><td>' + esc(fmtU(r.design, r.cat)) + '</td><td>' + esc(fmtU(r.live, r.cat)) + '</td><td>' + esc(r.dTxt) + '</td></tr>'; }).join('') +
+                '</table><div class="wtsl-dvl-n">Live: pressures = the mean of the last 5 min of sim time, separator T now, rates = the separator meters (smoothed). Design: the steady calculation of this rig-up.</div>' : ''));
+            return;
+        }
+        if (popGroup === 'rates' || popGroup === 'press') rows.push(['', '']);
+        setHTML(E.pop, rows.map(function (r) { return r[0] === '' ? '<div class="r"><button type="button" data-wts-ui class="wtsl-b" data-act="tile" data-v="design">Design vs live &#9656;</button></div>' :
+            '<div class="r"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>'; }).join(''));
     }
     function showKeys(onOff) {
         keysOpen = onOff == null ? !keysOpen : !!onOff;
@@ -4704,6 +4792,7 @@ function createController(vizEl, mopts) {
             case 's2route': setRoute(v); break;
             case 'xfer2-reset': resetXfer2(); break;
             case 'tile': openPop(v, el); break;
+            case 'dvl': closeMenu(); openPop('design', E.h.clock || el); break;   // 4.8 (More menu, small screens)
         }
     }
     function closeToast(el) { var t = el && el.closest && el.closest('.wtsl-toast'); if (t && t.parentNode) t.parentNode.removeChild(t); }
@@ -4741,7 +4830,7 @@ function createController(vizEl, mopts) {
     function onDocPointerDown(ev) {
         var t = ev.target;
         if (menu && menu.el && !menu.el.contains(t) && !(menu.anchor && menu.anchor.contains(t))) closeMenu();
-        if (E.pop && !E.pop.contains(t) && !(t.closest && t.closest('.wtsl-tile'))) closePop();
+        if (E.pop && !E.pop.contains(t) && !(t.closest && (t.closest('.wtsl-tile') || t.closest('.wtsl-hgb')))) closePop();
     }
     function onKey(ev) {
         if (ctl.disposed || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -4771,7 +4860,7 @@ function createController(vizEl, mopts) {
             else return;
             ev.preventDefault(); return;
         }
-        if ((k === 'Enter' || k === ' ') && t && t.classList && t.classList.contains('wtsl-tile')) { ev.preventDefault(); doAct('tile', t); return; }
+        if ((k === 'Enter' || k === ' ') && t && t.classList && (t.classList.contains('wtsl-tile') || t.classList.contains('wtsl-hgb'))) { ev.preventDefault(); doAct('tile', t); return; }
         if (tn === 'BUTTON' && (k === ' ' || k === 'Enter')) return;
         if ((k === 'ArrowLeft' || k === 'ArrowRight') && t && E.tb.contains(t)) { roveToolbar(t, k === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
         if ((k === 'ArrowDown' || k === 'ArrowUp') && menu && menu.el.contains(t)) { roveMenu(t, k === 'ArrowDown' ? 1 : -1); ev.preventDefault(); return; }
@@ -4971,6 +5060,7 @@ G.WTS_live = {
     version: VERSION,
     mount: mount,
     getSim: function () { return _sim; },
+    speedLagOf: speedLagOf, mfOf: mfOf, designVsLive: designVsLive,             // 4.8: speed lag and batch meter factor readers (HUD, T-301 card, summary)
     fmtU: fmtU,
     fmtParts: fmtParts,
     unitsConv: unitsConv,

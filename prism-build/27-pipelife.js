@@ -480,6 +480,13 @@
             return out;
         }
 
+        // 4.8 (audit safety-pipelife-thickwall): B31.3 Eq. (3a) holds only for t < D/6 (§304.1.2(b));
+        // a thicker wall needs a special design (Lamé or equivalent): flag it, the MAWP is screening only.
+        var odTW = getOD(nps);
+        out.thick_wall = measured >= odTW / 6;
+        if (out.thick_wall) {
+            warnings.push('Wall ' + _u(measured, 'lengthSmall', 3, 'in') + ' is at least D/6 of the ' + _u(odTW, 'lengthSmall', 3, 'in') + ' OD: B31.3 Eq. 3a is outside its range (§304.1.2(b)); the MAWP is screening only (special design: Lamé).');
+        }
         // Sanity warnings.
         if (failWT >= measured) {
             warnings.push('Failure wall thickness >= measured WT — segment is already at/below failure.');
