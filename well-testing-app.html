@@ -10647,6 +10647,10 @@ function renderHeater(body){
         <div class="fg-item"><label>Water Cut (%)</label><input type="number" id="ih_wc" value="30" min="0" max="100"></div>
         <div class="fg-item"><label>Heater Efficiency (%)</label><input type="number" id="ih_eff" value="80" min="50" max="95"></div>
         <div class="fg-item"><label>Burners</label><select id="ih_burn"><option value="1">Single</option><option value="2">Dual</option></select></div>
+        <div class="fg-item"><label>Gas Rate (MMSCFD)</label><input type="number" id="ih_qg" value="0" step="0.1" min="0"><span style="font-size:10px;color:var(--text3)">Gas through the coil; 0 = liquid only</span></div>
+        <div class="fg-item"><label>Gas SG (air=1)</label><input type="number" id="ih_gsg" value="0.65" step="0.01"></div>
+        <div class="fg-item"><label>Coil Pressure (psig)</label><input type="number" id="ih_p" value="1000"></div>
+        <div class="fg-item"><label>Pressure after the Downstream Choke (psig)</label><input type="number" id="ih_pdn" value="" placeholder="blank = no J-T target"></div>
       </div>
       <div class="btn-row"><button class="btn btn-primary" onclick="calcHeater()">Calculate</button></div>
       <div id="ih_res"></div>
@@ -10658,14 +10662,42 @@ function renderHeater(body){
       <tr><td>Large</td><td>2.0 – 5.0 MMBtu/hr</td></tr>
       <tr><td>Very Large</td><td>&gt; 5.0 MMBtu/hr</td></tr></table>
     </div></div></div>`;
-    loadInputs('heater',['ih_q','ih_api','ih_ti','ih_to','ih_wc','ih_eff','ih_burn']);
+    loadInputs('heater',['ih_q','ih_api','ih_ti','ih_to','ih_wc','ih_eff','ih_burn','ih_qg','ih_gsg','ih_p','ih_pdn']);
+}
+// 4.8 (audit process-11): gas through the coil and a J-T outlet target. Gas duty = the real-gas enthalpy rise at
+// the coil pressure, Δh = h(P, T_out) − h(P, T_in) (WTS_gaspvt_enthalpy, DAK departure functions) × the molar rate
+// (q_sc / V_m, V_m = 10.7316·T_b/P_b scf/lbmol on the Std basis). J-T target: the heater outlet temperature whose
+// isenthalpic expansion (WTS_gaspvt_isenthalpic, raw DAK, J-T factor 1 as on the simulator) to the downstream pressure
+// arrives at the hydrate temperature (Towler & Mokhatab, WTS_hydrate_temp) plus a 10 °F margin (the Chemical Injection
+// default). Gas rate 0 and a blank downstream pressure leave the liquid-only result unchanged.
+const HEATER_JT_MARGIN_F = 10;
+function _heaterGas(qg, sg, pg, tiC, toC){
+    const H = window.WTS_gaspvt_enthalpy; if (typeof H !== 'function' || !(qg > 0)) return null;
+    const P = pg + 14.696, ti = tiC * 9/5 + 32, to = toC * 9/5 + 32;
+    const a = H({ sg, p: P, t: ti }), b = H({ sg, p: P, t: to });
+    if (!(a && a.ok && b && b.ok)) return { ok: false, err: (a && a.errors && a.errors[0]) || (b && b.errors && b.errors[0]) || 'Gas enthalpy not available' };
+    const bc = _baseCond(60, 14.696), Vm = 10.7316 * bc.Tb_R / bc.Pb_psia;
+    const molS = qg * 1e6 / Vm * 453.59237 / 86400;            // mol/s
+    return { ok: true, W: molS * (b.h_Jmol - a.h_Jmol), dh: b.h_Jmol - a.h_Jmol, molS, Vm, cpMean: (b.h_Jmol - a.h_Jmol) / ((to - ti) / 1.8) };
+}
+function _heaterJT(sg, pg, pdg){
+    const I = window.WTS_gaspvt_isenthalpic, TH = window.WTS_hydrate_temp;
+    if (typeof I !== 'function' || typeof TH !== 'function') return { ok: false, err: 'Gas PVT / hydrate engine not loaded' };
+    const P1 = pg + 14.696, P2 = pdg + 14.696, tgt = TH(P2, sg) + HEATER_JT_MARGIN_F;
+    const t2 = (t1) => { const r = I({ sg, p1: P1, t1, p2: P2 }); return r && r.ok ? r.t2 : NaN; };
+    let lo = tgt, hi = 400;
+    if (!(t2(hi) >= tgt)) return { ok: false, err: 'J-T target not reached below 400 °F' };
+    for (let k = 0; k < 60; k++) { const m = 0.5 * (lo + hi); if (t2(m) < tgt) lo = m; else hi = m; }
+    return { ok: true, tOutMinF: hi, tHydF: tgt - HEATER_JT_MARGIN_F, targetF: tgt, t2: t2(hi) };
 }
 window.calcHeater=function(){
-    saveInputs('heater',['ih_q','ih_api','ih_ti','ih_to','ih_wc','ih_eff','ih_burn']);
+    saveInputs('heater',['ih_q','ih_api','ih_ti','ih_to','ih_wc','ih_eff','ih_burn','ih_qg','ih_gsg','ih_p','ih_pdn']);
     const Q=parseFloat($('ih_q').value),API=parseFloat($('ih_api').value);
     const Ti=parseFloat($('ih_ti').value),To=parseFloat($('ih_to').value);
     const WC=parseFloat($('ih_wc').value)/100,eff=parseFloat($('ih_eff').value)/100;
     const burners=parseInt($('ih_burn').value);
+    const qgEl=$('ih_qg'), qg=qgEl?parseFloat(qgEl.value)||0:0, gsg=$('ih_gsg')?parseFloat($('ih_gsg').value):0.65;
+    const pc=$('ih_p')?parseFloat($('ih_p').value):NaN, pdTxt=$('ih_pdn')?String($('ih_pdn').value).trim():'', pdn=parseFloat(pdTxt);
     // Input validation — NaN / reversed temperatures / zero efficiency used
     // to render NaN, negative or ∞ duties.
     const ihErr=[];
@@ -10675,6 +10707,10 @@ window.calcHeater=function(){
     else if(To<=Ti) ihErr.push('Outlet temperature must be above inlet temperature (heater adds heat)');
     if(!isFinite(WC)||WC<0||WC>1) ihErr.push('Water cut must be between 0 and 100 %');
     if(!isFinite(eff)||eff<=0||eff>1) ihErr.push('Heater efficiency must be between 0 and 100 %');
+    if(qg<0) ihErr.push('Gas rate must be ≥ 0');
+    if((qg>0||pdTxt!=='')&&!(gsg>=0.55&&gsg<=1.5)) ihErr.push('Gas SG must be between 0.55 and 1.5');
+    if((qg>0||pdTxt!=='')&&!(pc>0)) ihErr.push('Coil pressure must be > 0 psig');
+    if(pdTxt!==''&&!(pdn>=0&&pdn<pc)) ihErr.push('Pressure after the downstream choke must be ≥ 0 and below the coil pressure');
     if(ihErr.length){$('ih_res').innerHTML=ihErr.map(e=>'<div class="val-error">'+e+'</div>').join('');return;}
     const SG=141.5/(API+131.5),rho=SG*999;
     const rho_w=999;
@@ -10690,20 +10726,42 @@ window.calcHeater=function(){
     const Cp_water=4.18;
     const Cp_mix=massFlow>0?(mOil*Cp_oil+mWat*Cp_water)/massFlow:(1-WC)*Cp_oil+WC*Cp_water;
     const dT=To-Ti;
-    const Q_W=massFlow*Cp_mix*1000*dT; // Watts
+    const Q_liq=massFlow*Cp_mix*1000*dT; // Watts (liquid)
+    const gas=_heaterGas(qg,gsg,pc,Ti,To);
+    const notes=[];
+    if(gas&&!gas.ok) notes.push('Gas duty not included: '+_sepEsc(gas.err)+'.');
+    const Q_gas=gas&&gas.ok?gas.W:0;
+    const Q_W=Q_liq+Q_gas; // Watts
     const Q_MMBtu=Q_W*3.412142/1e6; // MMBtu/hr
     const firedDuty=Q_MMBtu/eff;
     const dieselGPH=firedDuty*1e6/138000;
     const category=firedDuty<0.5?'Small':firedDuty<2?'Medium':firedDuty<5?'Large':'Very Large';
+    window.WTS_state=window.WTS_state||{};
+    const jt=pdTxt!==''?_heaterJT(gsg,pc,pdn):null;
+    let jtRows='';
+    if(jt&&jt.ok){
+        const tMinC=(jt.tOutMinF-32)/1.8, ok=To>=tMinC-1e-6;
+        jtRows=`<div class="rrow"><span class="rl">Hydrate temperature after the choke (+ ${_uMetric()?'5.6 °C':'10 °F'} margin)</span><span class="rv">${fmt((jt.tHydF-32)/1.8,1)} &deg;C (+ margin: ${fmt((jt.targetF-32)/1.8,1)} &deg;C)</span></div>
+        <div class="rrow"><span class="rl">Minimum outlet temperature for the J-T target</span><span class="rv" style="color:${ok?'var(--green)':'var(--red)'}">${fmt(tMinC,1)} &deg;C</span></div>`;
+        if(!ok){
+            const gT=_heaterGas(qg,gsg,pc,Ti,tMinC), mT=massFlow*Cp_mix*1000*(tMinC-Ti)+(gT&&gT.ok?gT.W:0);
+            jtRows+=`<div class="rrow"><span class="rl">Process duty at the J-T target</span><span class="rv">${fmt(mT*3.412142/1e6,3)} MMBtu/hr (${fmt(mT/1000,1)} kW)</span></div>`;
+        }
+        jtRows+=`<div style="margin:4px 0;color:${ok?'var(--green)':'var(--red)'};font-size:13px">${ok?'✓ The outlet temperature keeps the gas out of hydrates after the downstream choke.':'✗ Outlet below the J-T target: raise it to '+fmt(tMinC,1)+' °C or inject inhibitor.'}</div>`;
+    } else if(jt) notes.push('J-T target not evaluated: '+_sepEsc(jt.err)+'.');
+    window.WTS_state.heater={Q_liq_W:Q_liq,Q_gas_W:Q_gas,Q_W,firedDuty,gas,jt};
     $('ih_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Heater Results</div>
         <div class="rrow"><span class="rl">Mass Flow Rate</span><span class="rv">${fmt(massFlow,3)} kg/s</span></div>
         <div class="rrow"><span class="rl">Mixed Cp</span><span class="rv">${fmt(Cp_mix,3)} kJ/kg.&deg;C</span></div>
+        ${Q_gas>0?`<div class="rrow"><span class="rl">Liquid Duty</span><span class="rv">${fmt(Q_liq/1000,1)} kW</span></div>
+        <div class="rrow"><span class="rl">Gas Duty (real-gas enthalpy at the coil pressure)</span><span class="rv">${fmt(Q_gas/1000,1)} kW</span></div>`:''}
         <div class="rrow"><span class="rl">Process Heat Duty</span><span class="rv">${fmt(Q_MMBtu,3)} MMBtu/hr (${fmt(Q_W/1000,1)} kW)</span></div>
         <div class="rrow"><span class="rl">Fired Duty (@${(eff*100).toFixed(0)}% eff)</span><span class="rv">${fmt(firedDuty,3)} MMBtu/hr (${fmt(Q_W/eff/1000,1)} kW)</span></div>
         <div class="rrow"><span class="rl">Diesel Consumption (138,000 Btu/US gal)</span><span class="rv">${_uMetric()?fmt(dieselGPH*3.785412,1)+' L/hr ('+fmt(dieselGPH,2)+' gal/hr)':fmt(dieselGPH,2)+' gal/hr ('+fmt(dieselGPH*3.785412,1)+' L/hr)'}</span></div>
         ${burners===2?`<div class="rrow"><span class="rl">Per Burner</span><span class="rv">${fmt(firedDuty/2,3)} MMBtu/hr | ${fmt(dieselGPH/2,2)} gal/hr</span></div>`:''}
         <div class="rrow"><span class="rl">Category</span><span class="rv">${category}</span></div>
-    </div>`;
+        ${jtRows}
+    </div>${notes.length?'<div class="info-bar" style="margin-top:8px"><b>Notes:</b> '+notes.join(' ')+'</div>':''}`;
 };
 
 // ── Pipe Sizing ──

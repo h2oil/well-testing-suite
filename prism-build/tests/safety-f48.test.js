@@ -293,4 +293,38 @@ module.exports = [
       assert.ok(/provisional — not verified against a published example/.test(t), 'provisional rows labelled');
     },
   },
+  {
+    name: 'F48 S11 heater: gas through the coil adds its real-gas enthalpy rise (10 MMscfd, SG 0.65, 1,000 psig, 20 → 65 °C: +307 kW) and a J-T outlet target to hydrate + 10 °F after the downstream choke; liquid-only defaults unchanged',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      app.hook.nav('heater'); app.flush(10);
+      W.calcHeater();
+      assert.ok(/4\.376 MMBtu\/hr/.test(app.el('ih_res').textContent), 'liquid-only default unchanged (fired 4.376 MMBtu/hr)');
+      for (const [k, v] of Object.entries({ ih_qg: 10, ih_gsg: 0.65, ih_p: 1000, ih_pdn: 500 })) app.el(k).value = String(v);
+      W.calcHeater();
+      const st = W.WTS_state.heater;
+      // Hand: molar rate = 10e6 scf/d ÷ (10.7316·519.67/14.696 scf/lbmol) × 453.59237 mol/lbmol ÷ 86400 s
+      const n = 10e6 / (10.7316 * 519.67 / 14.696) * 453.59237 / 86400;
+      assert.near(st.gas.molS, n, 1e-9 * n, 'molar rate 138.3 mol/s');
+      const H = (tC) => W.WTS_gaspvt_enthalpy(app.toWin({ sg: 0.65, p: 1014.696, t: tC * 1.8 + 32 })).h_Jmol;
+      assert.near(st.Q_gas_W, n * (H(65) - H(20)), 1e-6 * st.Q_gas_W, 'gas duty = n·Δh at the coil pressure');
+      assert.within(st.gas.cpMean, 44, 54, 'mean real-gas cp at 1,015 psia (ideal ≈ 37–40 J/mol·K + residual)');
+      assert.within(st.Q_gas_W / 1000, 300, 315, '≈ 307 kW');
+      assert.near(st.Q_W, st.Q_liq_W + st.Q_gas_W, 1e-6);
+      // J-T target: hydrate temperature at 514.7 psia (Towler & Mokhatab) + 10 °F; the minimum outlet temperature
+      // expands isenthalpically from 1,014.7 to 514.7 psia onto that target.
+      const tHyd = towler(514.696, 0.65);
+      assert.near(st.jt.tHydF, tHyd, 1e-9, 'hydrate temperature after the choke');
+      const fwd = W.WTS_gaspvt_isenthalpic(app.toWin({ sg: 0.65, p1: 1014.696, t1: st.jt.tOutMinF, p2: 514.696 }));
+      assert.near(fwd.t2, tHyd + 10, 0.01, 'outlet at the target arrives at T_hyd + 10 °F');
+      const jtPerPsi = (st.jt.tOutMinF - (tHyd + 10)) / 500;
+      assert.within(jtPerPsi, 0.03, 0.08, 'J-T cooling per psi in the natural-gas band: ' + jtPerPsi);
+      assert.ok(/Minimum outlet temperature for the J-T target/.test(app.el('ih_res').textContent));
+      // An outlet colder than the target is a ✗ with the duty at the target.
+      app.el('ih_to').value = '25'; W.calcHeater();
+      const t = app.el('ih_res').textContent;
+      assert.ok(/✗ Outlet below the J-T target/.test(t) && /Process duty at the J-T target/.test(t), t.slice(-300));
+    },
+  },
 ];
