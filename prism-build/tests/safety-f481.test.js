@@ -9,10 +9,11 @@
 // SF2 Dispersion page: the calm case shows "⚠ … below the TWA: not assessed (calm wind, floored at 1 m/s; plume height capped …)", the
 //     calm-wind, floor and mixing-height ⚠ lines, the uncapped height row, no green ✓ and no NaN; the report model carries them; the
 //     default 20 mph page keeps "✓ H2S stays below the TWA"; metric mode shows the calm wind in m/s
-// SF3 Well Dynamics (welldyn48-02): the oil example's ESP start-up preset fails at 0:00:40 (STEP_FAIL); the Checks show "✗ The run stopped
-//     at 0:00:40: the time step failed (…)" and "✗ Well state at the end: Stopped (step failed) (last computed: …)", the run summary row
-//     "State at the end" reads "Stopped (step failed) at 0:00:40 …", both in the report model; the recorder endState is unchanged; Reset
-//     clears the ✗ lines; a forced engine error reads "Stopped (engine error)"
+// SF3 Well Dynamics (welldyn48-02): a step failure forced at 0:05:00 on the oil example (DP_LIMIT, as welldyn-f48 WF2): the Checks show
+//     "✗ The run stopped at 0:05:00: the time step failed (pressure change above the limit); …" and "✗ Well state at the end: Stopped (step
+//     failed) (last computed: …)", the run summary row "State at the end" reads "Stopped (step failed) at 0:05:00 …", both in the report model;
+//     the recorder endState is unchanged; a replay of the run and Reset clear the ✗ lines; a forced engine error reads "Stopped (engine
+//     error)"; the audit case (ESP start-up preset failing at 0:00:40 on f1b386d) is checked while it still fails
 // SF4 DFIT ↔ Build-up cross-check (dfit_buildup-11) on a real WTS_buildup.run analysis (the reference case, gauge 9,900 ft, datum 10,000 ft,
 //     0.35 psi/ft) saved through WTS_buildup.store.saveState: the stored analysis keeps depth at analysis.depth; p* at datum = 4,002.01 +
 //     0.35 × 100 = 4,037.01 psia is compared with the DFIT p_i (direct call: Δ −12.99 psi vs 4,050 → consistent ±60.6 psi) and on the
@@ -168,6 +169,11 @@ module.exports = [
         v = verdictLines(app, 'ds_res');
         assert.ok(v.some((x) => /^⚠ Calm wind: 10 m wind 0\.89 m\/s, at release height 0\.89 m\/s, below about 2 m\/s\./.test(x)), JSON.stringify(v));
         assert.ok(v.some((x) => /ASSUMED mixing height of 1,000 m/.test(x)), 'cap in m');
+        // the 2 m/s boundary typed in metric (round trip through mph) is not calm; 1.99 m/s is
+        app.input('ds_u10', '2'); app.click('ds_calc');
+        assert.strictEqual(app.win.WTS_state.dispersion.result.calm, false, '2 m/s typed in metric is not calm');
+        app.input('ds_u10', '1.99'); app.click('ds_calc');
+        assert.strictEqual(app.win.WTS_state.dispersion.result.calm, true, '1.99 m/s is calm');
       } finally { U.setSystem('imperial'); }
       open(app, 'dispersion', 'ds_root');
       app.input('ds_u10', '20'); app.click('ds_calc');
@@ -178,32 +184,46 @@ module.exports = [
     wp: WP, integration: true,
     run(_a, assert, ctx) {
       const app = app0(ctx);
+      // a forced step failure with a known cause (as welldyn-f48 WF2): the oil example at 0:05:00, DP_LIMIT, no event before it
       openWd(app, 'oil');
-      P(app).scenario('espstart');
-      playUntil(app, 0, 20000);
-      const st = P(app).state();
-      assert.ok(st.fail && st.fail.code === 'STEP_FAIL', 'the ESP start-up preset fails on the oil example: ' + JSON.stringify(st.fail && { code: st.fail.code, t: st.fail.t }));
-      const hms = app.win.WTS_welldyn_page.state().fail.t;
-      assert.ok(Math.abs(hms - 40) < 1, 'fails at 0:00:40: ' + hms);
+      playUntil(app, 300);
+      let sim = P(app).sim();
+      const t0 = sim.state.t;
+      sim.run = function () { sim.ended = true; return { ok: false, t: t0, steps: 0, stopped: 'error', code: 'STEP_FAIL', cause: 'DP_LIMIT' }; };
+      P(app).play(); TS += 100; P(app).frame(TS); TS += 100; P(app).frame(TS);
+      let st = P(app).state();
+      assert.ok(st.fail && st.fail.code === 'STEP_FAIL' && st.fail.t === t0, 'the run stopped on the forced failure');
+      const H = Math.floor(t0 / 3600), M = Math.floor((t0 % 3600) / 60), Sx = Math.floor(t0 % 60);
+      const hms = H + ':' + String(M).padStart(2, '0') + ':' + String(Sx).padStart(2, '0');
       const vs = P(app).verdicts().map((x) => x.st + ' ' + x.t);
-      assert.ok(vs.some((x) => /^fail ✗ The run stopped at 0:00:40: the time step failed( \([^)]+\))?; the results end there\.$/.test(x)), JSON.stringify(vs));
+      assert.ok(vs.indexOf('fail ✗ The run stopped at ' + hms + ': the time step failed (pressure change above the limit); the results end there.') !== -1, hms + ' ' + JSON.stringify(vs));
       assert.ok(vs.some((x) => /^fail ✗ Well state at the end: Stopped \(step failed\) \(last computed: [^)]+\)$/.test(x)), JSON.stringify(vs));
       assert.ok(!vs.some((x) => /^ok ✓ Well state at the end/.test(x)), 'no ✓ end state');
       const sum = P(app).summary();
       assert.ok(sum && sum.endState && !/stop/i.test(sum.endState), 'the recorder endState is unchanged: ' + (sum && sum.endState));
       P(app).tab('report'); app.flush(5);
       const rverd = String(app.el('wd_rverd').textContent), rsum = String(app.el('wd_rsum').textContent);
-      assert.match(rverd, /✗ The run stopped at 0:00:40: the time step failed/);
+      assert.ok(rverd.indexOf('✗ The run stopped at ' + hms + ': the time step failed (pressure change above the limit)') !== -1, rverd);
       assert.match(rverd, /✗ Well state at the end: Stopped \(step failed\)/);
-      assert.match(rsum, /State at the endStopped \(step failed\) at 0:00:40 \(last computed: /);
+      assert.ok(rsum.indexOf('State at the endStopped (step failed) at ' + hms + ' (last computed: ') !== -1, rsum.slice(0, 200));
       const model = JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }));
-      assert.ok(/Stopped \(step failed\)/.test(model) && /The run stopped at 0:00:40/.test(model), 'report model carries the failure');
-      // a forced engine error reads "Stopped (engine error)"
+      assert.ok(/Stopped \(step failed\)/.test(model) && model.indexOf('The run stopped at ' + hms) !== -1, 'report model carries the failure');
+      // a replay file of the failed run opens without the live failure lines (the replay keeps the recorded end state)
+      const file = P(app).runFile();
+      assert.ok(file && P(app).load(JSON.parse(JSON.stringify(file))).ok, 'replay loaded');
+      assert.strictEqual(P(app).state().fail, null, 'loading a replay clears the live failure');
+      assert.ok(!P(app).verdicts().some((x) => /Stopped|run stopped/.test(x.t)), 'no failure lines on the replay');
+      // Reset clears the lines
+      openWd(app, 'oil'); playUntil(app, 300); sim = P(app).sim();
+      sim.run = function () { sim.ended = true; return { ok: false, t: sim.state.t, steps: 0, stopped: 'error', code: 'STEP_FAIL', cause: 'NEWTON' }; };
+      P(app).play(); TS += 100; P(app).frame(TS); TS += 100; P(app).frame(TS);
+      assert.ok(P(app).verdicts().some((x) => /the pressure iteration did not converge/.test(x.t)), 'NEWTON cause named');
       P(app).build(); app.flush(5);
       assert.ok(!P(app).verdicts().some((x) => /Stopped|run stopped/.test(x.t)), 'Reset clears the failure lines');
+      // a forced engine error reads "Stopped (engine error)"
       openWd(app, 'oil');
       playUntil(app, 300);
-      const sim = P(app).sim();
+      sim = P(app).sim();
       sim.run = function () { throw new Error('forced'); };
       P(app).play(); TS += 100; P(app).frame(TS); TS += 100; P(app).frame(TS);
       assert.strictEqual(P(app).state().fail && P(app).state().fail.code, 'ENGINE_ERROR');
@@ -212,6 +232,17 @@ module.exports = [
       assert.ok(ve.some((x) => /^✗ Well state at the end: Stopped \(engine error\)/.test(x)), JSON.stringify(ve));
       P(app).build();
       assert.strictEqual(P(app).state().fail, null);
+      // the audit case (oil example, ESP start-up preset, a real STEP_FAIL at 0:00:40 on f1b386d) — checked only while it still fails, since
+      // another lane may fix that engine failure (welldyn48-01)
+      openWd(app, 'oil');
+      P(app).scenario('espstart');
+      playUntil(app, 0, 20000);
+      st = P(app).state();
+      if (st.fail && st.fail.code === 'STEP_FAIL') {
+        const v2 = P(app).verdicts().map((x) => x.t);
+        assert.ok(v2.some((x) => /^✗ The run stopped at \d+:\d\d:\d\d: the time step failed/.test(x)) && v2.some((x) => /^✗ Well state at the end: Stopped \(step failed\)/.test(x)), JSON.stringify(v2));
+      }
+      P(app).build();
     },
   },
   {
