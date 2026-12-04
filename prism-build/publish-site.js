@@ -167,7 +167,14 @@ function cspPolicy(o) {
   if (o.reportUri) d.push(['report-uri', [o.reportUri]], ['report-to', ['csp']]);
   return d.map((x) => x[0] + ' ' + x[1].join(' ')).join('; ');
 }
+// Frame protection (4.7 review fix, accounts-3): ENFORCED on every page, with or without --api — the old-browser header and
+// a CSP that holds frame-ancestors only (no script, style or connect directive, so nothing the page loads can be blocked and
+// no report is ever sent). 'self' / SAMEORIGIN, not 'none' / DENY: the page may frame its own same-origin documents (the help
+// reader frames help/user-guide.html); any other site is refused, so its controls cannot be clickjacked from a framed copy.
+const FRAME_POLICY = "frame-ancestors 'self'";
 const SECURITY_HEADERS = [
+  ['X-Frame-Options', 'SAMEORIGIN'],
+  ['Content-Security-Policy', FRAME_POLICY],
   ['X-Content-Type-Options', 'nosniff'],
   ['Referrer-Policy', 'same-origin'],
   ['Permissions-Policy', 'publickey-credentials-get=(self), publickey-credentials-create=(self)'],
@@ -214,7 +221,7 @@ function build(o) {
   return { ok: true, errors: [], files: entries.map((e) => e.rel), hosts, headers, manifest };
 }
 
-module.exports = { ALLOW, FORBIDDEN_PREFIX, collect, readDir, checkSet, secretNames, cspHosts, cspPolicy, headersFile, SECURITY_HEADERS, build };
+module.exports = { ALLOW, FORBIDDEN_PREFIX, collect, readDir, checkSet, secretNames, cspHosts, cspPolicy, headersFile, SECURITY_HEADERS, FRAME_POLICY, build };
 
 if (require.main === module) {
   const a = process.argv.slice(2);
