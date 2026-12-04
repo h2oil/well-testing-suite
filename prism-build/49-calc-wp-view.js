@@ -130,7 +130,7 @@
     function _fmtTick(v) {
         var a = Math.abs(v);
         if (a >= 1e5) return (v / 1000).toFixed(0) + 'k';
-        if (a >= 1000) return v.toLocaleString(undefined, { maximumFractionDigits: 0 });
+        if (a >= 1000) return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, 0) : v.toLocaleString(undefined, { maximumFractionDigits: 0 }));   // 4.7
         if (a >= 10) return String(Math.round(v * 10) / 10);
         if (a >= 1) return String(Math.round(v * 100) / 100);
         return String(Math.round(v * 1000) / 1000);
@@ -803,7 +803,7 @@
     function schematic(S, o) {
         o = o || {};
         var W0 = o.width || 420, H0 = o.height || 560, T = _theme(), fm = o.fmt || {};
-        var fmtMd = fm.md || function (v) { return Math.round(v).toLocaleString() + ' ft'; };
+        var fmtMd = fm.md || function (v) { return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(Math.round(v), 0, 0) : Math.round(v).toLocaleString()) + ' ft'; };
         // every component label carries MD and TVD (TVD by linear interpolation on the trajectory)
         var tvdOf = function (md) {
             var tj = (S && S.trajectory) || [];

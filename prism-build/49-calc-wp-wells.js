@@ -37,7 +37,7 @@
         var P = G.WTS_wellperf_page, u = P && P.ui;
         if (u) return u;
         var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-        var fmt = function (v, d) { return _fin(v) ? Number(v).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }) : '—'; };
+        var fmt = function (v, d) { return _fin(v) ? ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, (d || 0), (d || 0)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 })) : '—'; };   // 4.7
         return { esc: esc, fmt: fmt, dv: function (v) { return v; }, lab: function (c, imp) { return imp; }, u: function (v, c, d, imp) { return _fin(v) ? fmt(v, d) + ' ' + imp : '—'; }, liveScalars: function () { return null; }, drive: null, vHtml: function (v) { return '<div>' + esc(v.t) + '</div>'; } };
     }
     function _pref(k, d) { try { var s = (typeof localStorage !== 'undefined') ? localStorage.getItem('wtspref_wp_plots') : null, p = s ? JSON.parse(s) : null; return p && p[k] != null ? p[k] : d; } catch (e) { return d; } }

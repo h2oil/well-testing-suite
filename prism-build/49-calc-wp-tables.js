@@ -38,7 +38,7 @@
     function _metric() { var U = _U(); return !!(U && U.getSystem && U.getSystem() === 'metric'); }
     function _dv(v, cat) { var U = _U(); return (_fin(v) && _metric() && U && U.CATEGORIES && U.CATEGORIES[cat] && U.convertCategory) ? U.convertCategory(v, cat, 'imperial', 'metric') : v; }
     function _lab(cat, imp) { var U = _U(); return (_metric() && U && U.CATEGORIES && U.CATEGORIES[cat]) ? U.CATEGORIES[cat].metric.label : imp; }
-    function _fmt(v, d) { if (!_fin(v)) return '—'; var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d }); return s === '-0' ? '0' : s; }
+    function _fmt(v, d) { if (!_fin(v)) return '—'; var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d })); return s === '-0' ? '0' : s; }   // 4.7: the app number format
     function _u(v, cat, d, imp) { return _fin(v) ? _fmt(_dv(v, cat), d) + ' ' + _lab(cat, imp) : '—'; }
     function _val(id) { var e = _byId(id); return e ? String(e.value == null ? '' : e.value) : ''; }
     function _set(id, v) { var e = _byId(id); if (e) e.value = v; }
@@ -46,7 +46,8 @@
         // whitespace / ';' separated; ',' as a separator only without whitespace (field units, a decimal point)
         var t = String(s == null ? '' : s).trim(); if (!t) return [];
         var parts = /[\s;]/.test(t) ? t.split(/[\s;]+/) : t.split(',');
-        return parts.map(function (x) { return parseFloat(String(x).replace(/,/g, '')); }).filter(_fin);
+        // 4.7: each item through the app parser (1,500 = 1500; with the decimal-comma option 100,5 = 100.5)
+        return parts.map(function (x) { return (typeof G.WTS_parseNumber === 'function') ? G.WTS_parseNumber(String(x)) : parseFloat(String(x).replace(/,/g, '')); }).filter(_fin);
     }
     function _show(v) { return v.map(function (x) { return String(+(+x).toPrecision(6)); }).join(' '); }
     function _now() { try { return (G.performance && typeof G.performance.now === 'function') ? G.performance.now() : Date.now(); } catch (e) { return Date.now(); } }

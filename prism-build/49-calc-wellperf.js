@@ -98,7 +98,7 @@
     function _fvfLab() { return _metric() ? 'rm³/sm³' : 'rb/STB'; }   // a volume ratio: the same number in both systems
     function _fmt(v, d) {
         if (v == null || !_fin(v)) return '—';
-        var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) });
+        var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) }));   // 4.7
         return s === '-0' ? '0' : s;
     }
     // field-unit numbers inside an engine message, shown in the display units (review fix v4.5: the B engine flags read 'ft', 'ft/s',
@@ -107,8 +107,11 @@
     function _msgU(s) {
         s = String(s == null ? '' : s);
         if (!_metric()) return s;
-        return s.replace(/(-?\d[\d,]*(?:\.\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g, function (m, num, un) {
-            var v = parseFloat(num.replace(/,/g, '')), dp = (num.split('.')[1] || '').length; if (!_fin(v)) return m;
+        // 4.7: the numbers come from the app formatter (1,234.5 or, with the decimal-comma option, 1234,5)
+        var NF = G.WTS_numFormat, dc = !!(NF && NF.decimalComma && NF.decimalComma());
+        var re = dc ? /(-?\d+(?:[.,]\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g : /(-?\d[\d,]*(?:\.\d+)?)\s?(ft\/s|bbl\/d|STB\/d|psig|psia|psi|°F|ft|hp)(?![\w\/])/g;
+        return s.replace(re, function (m, num, un) {
+            var v = dc ? parseFloat(num.replace(',', '.')) : parseFloat(num.replace(/,/g, '')), dp = (num.split(dc ? /[.,]/ : '.')[1] || '').length; if (!_fin(v)) return m;
             return _u(v, MSG_U[un], dp, un);
         }).replace(/(\d+(?:\.\d+)?)°\/100 ft/g, function (m, num) { return _dls(parseFloat(num)); });
     }
@@ -3176,7 +3179,7 @@
     // traverses re-march live, the release writes the multiplier and the well re-solves) and the RMS objective along m_h. "Apply"
     // writes wp_mult_hl / wp_mult_f through the normal input path (autosave, report, one solve); "Reset" writes 1 / 1. With
     // multipliers in the model the system plot and the traverse also show the untuned curves (m = 1) for comparison.
-    function _fx(v, d) { if (!_fin(v)) return '—'; var t = Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); return t === '-0' ? '0' : t; }
+    function _fx(v, d) { if (!_fin(v)) return '—'; var t = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, d, d) : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })); return t === '-0' ? '0' : t; }
     function _multOf(M) { var m = M && M.system && M.system.mult; var hl = m && _fin(+m.hl) ? +m.hl : 1, f = m && _fin(+m.f) ? +m.f : 1; return { hl: hl, f: f, tuned: hl !== 1 || f !== 1 }; }
     function _tuneCorr(M) { var v = (_byId('wpv_tcorr') || {}).value; if (v) return v; var c = M && M.system && M.system.corr && M.system.corr.well; if (c) return c; var R = ST.R; return R && R.corr && R.corr.well ? R.corr.well : 'bb'; }
     function _tuneBand(v) { return v < 0.9 || v > 1.1 ? 'warn' : 'ok'; }
