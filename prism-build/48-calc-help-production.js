@@ -26,7 +26,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.7', reviewedSrc: 'dc7776fc', units: 'field',
+  route: 'prism', reviewed: 'v4.8', reviewedSrc: 'ca6bbf07', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -268,7 +268,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.6.2', reviewedSrc: '23d162d1', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.8', reviewedSrc: '7843ac3b', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -287,7 +287,7 @@ var welldyn = {
   Y('Prior history', 'prior', 'From the start'), Y('Temperature', 'temp', 'Frozen (default)', 'Relaxation: provisional.'), Y('Liquid fallback', 'fallback', 'Off', 'Provisional; on in the gas-well presets.'),
   Y('Belfroid correction', 'belfroid', 'Off', 'Provisional.'), Y('Back-flow to the formation', 'backflow', 'On', 'Provisional.'), Y('Speed', 'speed', '×60'), Y('Bean', 'bean', null, 'Strokes the choke in time.'),
   Y('Foamer ppm', 'foam', '1000'), Y('Lift gas', 'glq', '{{600|gasRateSmall}}'), Y('ESP Hz', 'hz', '60'), Y('Trigger', 'cyc_mode', 'Timer (open / shut times)', 'Intermittent production.')],
-  notDocumented: [{ pattern: '^wd_(play|step|shut|bean_go|psep_go|foam_on|foam_off|lift_go|esp_go|mark|file|reset|cont|scrub|go_wellperf|tabsel|tab_\\w+|layer|csv_\\w+|ev_\\w+|case_name|notes)$', why: 'toolbar, timeline, export, events, cases (the steps)' },
+  notDocumented: [{ pattern: '^wd_(play|step|shut|bean_go|psep_go|foam_on|foam_off|lift_go|esp_go|mark|file|reset|cont|toprism|scrub|go_wellperf|tabsel|tab_\\w+|layer|csv_\\w+|ev_\\w+|case_name|notes)$', why: 'toolbar, timeline, export, events, cases (the steps)' },
   { pattern: '^wd_(psep|static|liquid|closure|prior_h|k|h|phi|ct|mu|B|rw|re|S|ramp|cyc_\\w+)$', why: 'details of the scenario, reservoir and lift cards' }],
   outputs: [o('KPI strip', 'Well state, bean, rate, wellhead and bottom-hole pressure, p̄r, rate over critical rate (gas), casing pressure (gas lift), pump intake (ESP), time and speed.'),
   o('Wellbore', 'The well on its true trajectory, cells coloured by phase, regime, pressure, holdup or velocity; liquid film, droplets and slugs move at the local velocity. Hover for a cell; Close-up for one cell.'),
@@ -305,7 +305,7 @@ var welldyn = {
     geo: { points: [[0, 60], [8000, 200]] }, heat: { tht_F: 120 } }, surface: { choke: { present: true, bean64: 32 }, psep_psig: 100, flowline: [{ len: 2000, id: 3, dz: 0 }] } },
     expect: { ok: true, n: 60, 'R0.op.q': 914.0, 'R0.pwf': 2543.0, 'state.surface.qL': 914.0, 'state.surface.regime': 'critical' } } },
   parts: [{ id: 'loading', title: 'Gas-well loading and unloading', what: ['Critical velocity per cell, Turner or Coleman by the nodal rule (provisional), with the Belfroid inclination correction as an option. States: stable, unloading, marginal, loading up, dead. With liquid fallback on, the liquid below the critical velocity falls back and builds up; a bean-up or foamer unloads it. See [[task#wdload|the task]].'] },
-  { id: 'shutin', title: 'Shut-in and build-up', what: ['**Shut in** or bean 0 closes the choke or wing valve and stops ESP or lift gas; afterflow, gas rises and liquid settles. With **Transient radial (superposition)** the BHP builds up; the Run summary gives the build-up for [[prism]].'] },
+  { id: 'shutin', title: 'Shut-in and build-up', what: ['**Shut in** or bean 0 closes the choke or wing valve and stops ESP or lift gas; afterflow, gas rises and liquid settles. With **Transient radial (superposition)** the BHP builds up; **Export ▾** sends it to [[prism]].'] },
   { id: 'oil', title: 'Start-up and heading', what: ['From a static well (**Start**: static) the well unloads its column and settles, or dies. A detector flags [[glossary#flowheading|flow heading]] when the wellhead pressure swings with a sustained amplitude (provisional; not seen on the example wells, which settle or die).'] },
   { id: 'lift', title: 'Gas lift and ESP', what: ['Gas lift: the casing and the installed valves of the Well Performance design; valves open and close on their pressures and the operating valve steps down (provisional). ESP: the pump curve of the model at the drive frequency, ramp, pump-off, gas lock and underload (provisional). See [[task#wdgl|the task]].'] },
   { id: 'cycles', title: 'Foamer and cycles', what: ['**Foamer ppm** lowers the surface tension and so the critical rate (provisional). Intermittent production: a timer or pressure programme of shut-ins and reopenings (provisional controller).'] },
