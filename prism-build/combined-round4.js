@@ -908,12 +908,13 @@
         turbmeter: {
             inputs: {
                 tm_api:  'api',
-                // tm_t is °C in the calc — left untagged.
+                tm_tf:   'temperature',  // 4.6.2: was tm_t in °C, untagged (render migrates an old record)
                 tm_mu:   'viscosity',
                 tm_qmin: 'liquidRate',
                 tm_qmax: 'liquidRate',
                 tm_p:    'pressureG',
-                tm_pv:   'pressure'      // optional true vapour pressure, absolute
+                tm_pv:   'pressure',     // optional true vapour pressure, absolute
+                tm_dp:   'pressure'      // optional meter pressure drop at Qmax (4.6.2)
             },
             outputs: {}
         },

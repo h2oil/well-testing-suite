@@ -135,7 +135,8 @@
         var Pf1 = probe.Pf1, hwCap = 0.5 * N3 * Pf1;   // x1 = 0.5: far beyond the Y1 validity (0.2)
 
         function run(d, hw) { return aga(Object.assign({}, base, { d: d, hw: hw })); }
-        function qAt(d, hw) { return run(d, hw).Qmscfd; }
+        // 4.6.2: the engine refuses x1 ≥ 1 (a high limit above the line pressure) — no rate there, not a fake one.
+        function qAt(d, hw) { var r = run(d, hw); return r.ok ? r.Qmscfd : NaN; }
         // Differential that passes q through bore d (bisection on hw; q rises with hw below x1 ≈ 0.57).
         function hwFor(d, qq) {
             if (qAt(d, hwCap) < qq) return Infinity;

@@ -155,7 +155,7 @@ module.exports = [
     run(app, assert) {
       go(app, 'seprate');
       const o = { orient: 'H', id: 36, len: 10, nll: 0.5, p: 500, t: 100, qo: 3000, qg: 5, api: 35, gsg: 0.75, bsw: 0.05, foam: 'low' };
-      setAll(app, { sr_orient: 'H', sr_id: 36, sr_len: 10, sr_nll: 50, sr_p: 500, sr_t: 100, sr_qo: 3000, sr_qg: 5, sr_api: 35, sr_gsg: 0.75, sr_bsw: 5, sr_foam: 'low' });
+      setAll(app, { sr_orient: 'H', sr_id: 36, sr_len: 10, sr_nll: 50, sr_p: 500, sr_t: 100, sr_qo: 3000, sr_qg: 5, sr_api: 35, sr_gsg: 0.75, sr_z: 0.9, sr_bsw: 5, sr_foam: 'low' });   // 4.6.2: typed Z (blank = Gas PVT)
       press(app, 'calcSepRate');
       const r = sepRateRef(o);   // ρg 2.068 lb/ft³, v_allow 1.746, v_gas 0.453 ft/s, 4.55 bbl, 2.07 min
       assert.near(rowNum(app, 'sr_res', 'Gas Density'), r.rhoG, 0.001);
@@ -173,7 +173,7 @@ module.exports = [
     run(app, assert) {
       go(app, 'seprate');
       const base = { id: 36, len: 10, p: 500, t: 100, qo: 3000, qg: 5, api: 35, gsg: 0.75, bsw: 0.05, foam: 'low' };
-      setAll(app, { sr_orient: 'H', sr_id: 36, sr_len: 10, sr_nll: 25, sr_p: 500, sr_t: 100, sr_qo: 3000, sr_qg: 5, sr_api: 35, sr_gsg: 0.75, sr_bsw: 5, sr_foam: 'low' });
+      setAll(app, { sr_orient: 'H', sr_id: 36, sr_len: 10, sr_nll: 25, sr_p: 500, sr_t: 100, sr_qo: 3000, sr_qg: 5, sr_api: 35, sr_gsg: 0.75, sr_z: 0.9, sr_bsw: 5, sr_foam: 'low' });
       press(app, 'calcSepRate');
       let r = sepRateRef(Object.assign({ orient: 'H', nll: 0.25 }, base));
       assert.near(rowNum(app, 'sr_res', 'Actual Gas Velocity'), r.vGas, 0.006);
@@ -207,7 +207,7 @@ module.exports = [
       go(app, 'seprate', true);
       // 914.4 mm, 3.048 m, 3447.38 kPa(g), 37.778 °C, 476.96 m³/d, 141.584 Mm³/d
       setAll(app, { sr_orient: 'H', sr_id: 914.4, sr_len: 3.048, sr_nll: 50, sr_p: 500 * 6.894757, sr_t: (100 - 32) / 1.8,
-        sr_qo: 3000 * BBL_M3, sr_qg: 5 * 28.316847, sr_api: 35, sr_gsg: 0.75, sr_bsw: 5, sr_foam: 'low' });
+        sr_qo: 3000 * BBL_M3, sr_qg: 5 * 28.316847, sr_api: 35, sr_gsg: 0.75, sr_z: 0.9, sr_bsw: 5, sr_foam: 'low' });
       press(app, 'calcSepRate');
       const r = sepRateRef({ orient: 'H', id: 36, len: 10, nll: 0.5, p: 500, t: 100, qo: 3000, qg: 5, api: 35, gsg: 0.75, bsw: 0.05, foam: 'low' });
       assert.near(rowNum(app, 'sr_res', 'Actual Gas Velocity'), r.vGas * 0.3048, 0.002);   // m/s

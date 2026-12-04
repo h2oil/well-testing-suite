@@ -59,17 +59,18 @@ module.exports = [
     wp: 'V3L',
     run(app, assert) {
       go(app, 'turbmeter');
-      setAll(app, { tm_liq: 'oil', tm_api: 35, tm_t: 40, tm_mu: 5, tm_qmin: 100, tm_qmax: 8000, tm_p: 500 });
+      setAll(app, { tm_liq: 'oil', tm_api: 35, tm_tf: 104, tm_mu: 5, tm_qmin: 100, tm_qmax: 8000, tm_p: 500 });
       press(app, 'calcTurbMeter');
       const t = text(app, 'tm_res');
       assert.includes(t, 'Selected Meter: 3"');
       assert(t.indexOf('exceeds the largest meter') === -1, 'Qmax 8,000 BPD is inside the 3" rating — no over-range note: ' + t.slice(0, 300));
       assert.includes(t, 'below the 3" meter\'s rated minimum');
       assert.includes(t, 'wider than one meter covers');
-      // 3" bore 0.0779 m: A = π·0.0779²/4 = 4.76612e-3 m²; q = BPD·0.158987/86400
+      // 3" bore 0.0779 m: A = π·0.0779²/4 = 4.76612e-3 m²; q = BPD·0.158987/86400.
+      // 4.6.2: velocity shown in the active system (ft/s in Imperial; was m/s in both).
       const A = Math.PI * 0.0779 * 0.0779 / 4;
-      assert.near(rowNum(app, 'tm_res', 'Velocity @ Q', 0), 100 * BBL_M3 / 86400 / A, 6e-4, 'v @ Qmin (0.0386 m/s)');
-      assert.near(rowNum(app, 'tm_res', 'Velocity @ Q', 1), 8000 * BBL_M3 / 86400 / A, 6e-3, 'v @ Qmax (3.089 m/s)');
+      assert.near(rowNum(app, 'tm_res', 'Velocity @ Q', 0), 100 * BBL_M3 / 86400 / A / 0.3048, 6e-4, 'v @ Qmin (0.127 ft/s)');
+      assert.near(rowNum(app, 'tm_res', 'Velocity @ Q', 1), 8000 * BBL_M3 / 86400 / A / 0.3048, 6e-3, 'v @ Qmax (10.13 ft/s)');
       clean(assert, app, 'tm_res');
     },
   },
@@ -78,7 +79,7 @@ module.exports = [
     wp: 'V3L',
     run(app, assert) {
       go(app, 'turbmeter');
-      setAll(app, { tm_liq: 'water', tm_t: 20, tm_mu: 1, tm_qmin: 6000, tm_qmax: 70000, tm_p: 100 });
+      setAll(app, { tm_liq: 'water', tm_tf: 68, tm_mu: 1, tm_qmin: 6000, tm_qmax: 70000, tm_p: 100 });
       press(app, 'calcTurbMeter');
       const t = text(app, 'tm_res');
       assert.includes(t, 'Selected Meter: 8"');

@@ -22,6 +22,19 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   identical and tags kept, ≈ 21 s). Help: metering readings documented as volumeReading, Unit Conversions example 28.316847 Sm3/d and its two
   shots re-taken (images 8,251,376 bytes); text caps unchanged. Not done: relabelling the metric gas-rate categories m³/d → Sm³/d
   (crosscut-06 "better" option) and the imperial-token grep of units-13.
+- Lane metering (branch f462/metering; audit metering-02/-03/-04/-05/-06/-12, process-02; tests/calc-f462-metering.test.js, 12 tests,
+  all fail at cad6eea): AGA-3 engine (host WTS_aga3_compute) refuses x1 = hw/(27.707·Pf1) ≥ 1 (was 555 MSCFD at 1,000 inH2O on
+  0 psig) and a liquid-like DAK root below Tpr 1 (ρr ≥ 1; was Z 0.128 / 13,479 MSCFD at −100 °F) unless a Z is typed; ⚠ line for
+  0.2 < x1 < 1 on AGA-3 and Oil & Gas; Tpr / Ppr range notes; Orifice Plate Selection shows "—" for a limit with x1 ≥ 1. Deliberate
+  deviation: Tpr < 1 with a vapour-like Z (rich gas at low pressure, SG 1.3 / 20 psig: Z 0.977) is a note, not an error, because Oil &
+  Gas has no Z override. calc-g2's −80 °F Oil & Gas case now expects the error (it pinned the 12,448 MSCFD liquid-root rate).
+  Turbine Meter: API MPMS 5.3 minimum back pressure Pb [psig] = 2·ΔP + 1.25·Pe [psia] with a meter ΔP input (blank = 5 psi, assumed)
+  and its margin (audit case TVP 100 psia at 105 psig: 135 psig needed, margin −30 psi, was "19.7 psi OK"); temperature now tm_tf
+  (°F, tagged; an old °C tm_t record is carried over), velocity / density in the active units, Kell water density (80 °C: 971.8, was
+  955.5 kg/m³) and Table 6B CTL for diesel. Dual Choke multiphase critical ratio 0.588 (Gilbert, as Choke Performance; was 0.546) and a
+  Controlling Choke row (a critical choke 1 controls; rate basis unchanged). Separator Rating: Z from WTS_gaspvt_z at P and T (SG
+  0.75, 1,440 psig, 60 °F: 0.693, was a fixed 0.90) with a sr_z override. Sampling & GOR QC: gas meter type select (differential =
+  unchanged default; linear q·Zf/Zl; mass q·SGf/SGl). Help: 8 shots re-taken (images +16,114 B → 8,263,630 of 8,270,000), text −1 B raw (392,331) / +25 B gzip (136,400 of 136,500).
 
 ## 2026-11-16 — v4.6.1 release: Well Dynamics, DFIT and Well Performance fixes
 
