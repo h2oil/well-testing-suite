@@ -294,7 +294,7 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   (wall-clock budgets); --set all --workers 4 --write calibrates (out of fold, tightening-only threshold
                                   search on recorded label evidence, 3.4a-rule labels via --base-rule) and writes 49-calc-dfit-cal.js (WP8)
   smoke-test.js                 ← vm-sandboxed namespace + contract + no-perpetual-timer checks (347/347; 5 accounts checks of plan §12.3)
-  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2564 unique tests by --list; 4.8: safety-f48, calc-f48-metering,
+  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2565 unique tests by --list; 4.8: safety-f48, calc-f48-metering,
                                   wts-f48, livedata-f48, welldyn-f48, dfit-buildup48, wts3d-dispose48, phone-polish48, a11y-focus48; 4.7: fmt-f47, units-f47 (incl. the UA10 metric sweep gate), prism-confidence47 / prism-ranking47 / dfit-alpha47, livedata-f47; accept-runner = the runner's own --workers / --shard checks (4.7); 4.6.2 review fixes: units-sweep, calc-f462-metering, import-units, safety-f462, wts-steady-laws, welldyn-safety; welldyn-* = v4.6 / v4.6.1 Well Dynamics; wellperf-* = v4.3 / v4.4 / v4.5 Well Performance; calc-g1…g5 = host-calculator audit,
                                   calc-new1…4 = v1.7 calculators, calc-registry = plug-in contract, cheminj-* = v3.2
                                   Chemical Injection foundation / engine / page, buildup-* = v3.3 Build-up Surveillance
@@ -430,7 +430,7 @@ via numbered "rounds":
    one baseline "Google" remain in www/index.html (plan §9; acct-ios tests).
 
 6. **Verify**: `node --check prism-build/.tmp/wts-main.js`, `node prism-build/smoke-test.js`
-   (347/347 must pass), `node prism-build/accept-test.js --html --integration` (2564/2564; count with --list — `--file` matches by substring, so
+   (347/347 must pass), `node prism-build/accept-test.js --html --integration` (2565/2565; count with --list — `--file` matches by substring, so
    a per-file run must pass the full name, e.g. `--file wellperf-sens.test.js`) and
    `node prism-build/wts3d-test.js` (149 checks; on a Linux LF checkout the two CRLF checks fail; check 14 timing passes since v3.1);
    `--integration` needs `NODE_OPTIONS=--max-old-space-size=6144` (the default heap runs out in the help tests);
@@ -842,7 +842,7 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   entered k is not recovered because the transient reservoir takes its size from the IPR, welldyn-05) and an IPR-reservoir build-up is refused;
   DFIT — the build-up cross-check compares p_i / k (plus kh/μ), not raw kh, with assumed tolerances, and does not hand DFIT results into Build-up
   Surveillance; polish — the Mini WellOS SQLite OPFS-pool `isReady` race (4.7) is not addressed, lazy loading was measured and skipped (7 % / 15 %
-  under 4× CPU, high risk), the combined-*.js bundles stay tracked, ios-webkit-check not run (no WebKit); help — images 8,170,886 B, text 392,186 /
+  under 4× CPU, high risk), the combined-*.js bundles stay tracked, ios-webkit-check not run (no WebKit); help — images 8,173,514 B, text 392,186 /
   136,444 B of the caps; wts and wellos reviewedSrc were restamped mechanically at integration (two lanes each).
 - **DFIT (v3.4, 3.4a; WP8 calibration 4.6.1)** (docs/DFIT-PLAN.md §8.4, §8.7, Appendix D): `PRiSM_dfit_cal` is the WP8 table
   (900 synthetic cases, out of fold, "cal" low thresholds tightened to wLow 1 τ / R_vis 0.6): closure labels single high (97.0 %,
@@ -874,7 +874,7 @@ node prism-build/smoke-test.js
 # Expect: "[ok] all 347 smoke-test checks passed"
 # PRiSM_MODELS total: 46 entries
 node prism-build/accept-test.js --html --integration
-# Expect: "[ok] all 2564 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
+# Expect: "[ok] all 2565 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
 ```
 
 If a check fails, the test prints which one. Common failures and fixes:
@@ -946,10 +946,10 @@ Click-on-plot line tools:     24
 Decline curve types with EUR: 4 (Arps, Duong, SEPD, Fetkovich) + P10/P50/P90
 PVT correlations:             17 PRiSM PVT (Standing, DAK, Lee-Gonzalez, Beggs-Robinson, etc.); PRiSM_pvt_correlations 38 keys (18 A2 additions, provisional)
 Smoke-test checks:            347/347 pass
-Acceptance tests:             2564/2564 pass (unique, --list), 229 files (accept-test.js --html --integration --workers 1 --shard i/4 at 4.8, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
+Acceptance tests:             2565/2565 pass (unique, --list), 229 files (accept-test.js --html --integration --workers 1 --shard i/4 at 4.8, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
 Server tests:                 286/286 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
-                              Well performance course of 3 exercises (4.4), 227 screenshots (8,170,886 of the 8.27 MB cap at 4.8 — the 4.8 phone shots with the compact header freed ≈ 72 kB; at 4.7 the release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
+                              Well performance course of 3 exercises (4.4), 227 screenshots (8,173,514 of the 8.27 MB cap at 4.8 — the 4.8 phone shots with the compact header freed ≈ 72 kB; at 4.7 the release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
                               needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,186 / 136,444 bytes used at 4.8, 392,284 / 136,475 at 4.7; 4.6 = the
                               Q21 line and Well Dynamics merged); wellperf guide complete for B (6 B card shots, wpJob action in help-shots.js), welldyn
                               guide (3 shots, welldynRun action), 17 "How do I…" tasks (wdload, wdgl in 4.6)
