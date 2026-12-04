@@ -41,7 +41,19 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   forces the failure (the audit's ESP start-up case is checked only while it still fails, welldyn48-01 is another lane's). DFIT ↔ Build-up cross-check
   (57-prism-dfit-aca): the depth is read from analysis.depth (input.depth kept for the legacy shape), so a real WTS_buildup.run analysis is now
   compared (reference case: p* 4,002.01 + 0.35 × 100 = 4,037.01 psia at 10,000 ft). Help: dispersion / welldyn reviewedSrc restamped after review,
-  two verdict hints reworded within the per-file caps (caps not raised); help/user-guide.html regenerated.
+  two verdict hints reworded within the per-file caps (caps not raised); help/user-guide.html regenerated.- Lane livedata (f481/livedata; re-audit findings livedata-19, livedata-18, wellperf-10, crosscut-48-01; tests/livedata-f481.test.js LF1–LF4,
+  each fails on f1b386d): (1) the 1,5 option re-renders the Modbus page and the live monitor now carries over (62 render holds the shared
+  station under a second owner and re-attaches; 61 `syncStation` compares configs without the station's derived `_addr` / `_count` / `_cat`
+  fields, so a render with an unchanged config no longer rebuilds a running station); (2) the historian time-weighted mean carries each
+  rolled-up minute's own min / max / n into `twaBuckets` (optional 9th argument; absent = 4.8 output) — 20-s 900 psig spikes in 100 psig
+  history now show max 900 (was 366.67) and n 360 per hour, mean unchanged 104.444; (3) Well Performance list boxes (gas-lift rates,
+  sensitivity values 1 / 2, forecast p̄r / GOR steps, matrix values 1–4) are rewritten in the new units on a unit switch and the sensitivity
+  variable options relabelled; the system the lists were written in is autosaved (`wpls_sys`), so a switch on another page, a reload or a
+  project from the other system converts on the next restore; a record without it is kept as typed (4.8 behaviour); same-system unit events
+  (gas basis, 1,5) convert nothing (the old rate-list code converted again there); `_qlistUnits` removed; (4) 22-units listens for
+  `wts:project-new` and re-syncs the metric gas basis factor and select (1,000 Sm³/d after New = 35.3147 MSCFD, was 35.3827). The header Std
+  select after New (units-48-01 / crosscut-48-02) is the lead's Wave 0 item and is not changed here. Not done: lists do not follow a change of
+  the Sm³ basis (scf ↔ 15 °C, ≈ 0.19 %) — only the system is recorded.
 
 ## 2026-12-05 — v4.8 release: Engineering depth and polish
 

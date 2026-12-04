@@ -216,15 +216,26 @@ function aggArrays(t, v, q, b) { var a = new Agg(b); for (var i = 0; i < t.lengt
 // twaBuckets(t, v, q, dt, b, from, to, holdMs) — time-weighted mean per bucket (4.8). Rows ascending in t; dt[i] > 0
 // marks a rolled-up minute (its mean held for dt[i]); a sample is held until the next row or holdMs, never past to + 1.
 // b ≤ 0 → one bucket starting at from. → [{t, n, avg, min, max, last, lt, q, nall, w (ms held), wv (Σ value × ms)}]
-function twaBuckets(t, v, q, dt, b, from, to, holdMs) {
+// env (4.8.1, livedata-18; optional): {mn, mx, n} arrays parallel to t — a rolled-up minute's own min / max / sample count, so the
+// envelope and n of a bucket keep the raw peaks (the mean, w and wv are unchanged); a null entry (a raw sample) = the value, n 1.
+// A rolled-up minute split at bucket edges puts its envelope in every bucket it touches and counts its n once (the first).
+function twaBuckets(t, v, q, dt, b, from, to, holdMs, env) {
     var map = {}, keys = [], end1 = to + 1, hold = holdMs > 0 ? holdMs : TWA_HOLD_MS;
     function key(x) { return b > 0 ? x - (((x % b) + b) % b) : from; }
     function bk(k) { var m = map[k]; if (!m) { m = map[k] = { k: k, nall: 0, g: null, s: null }; keys.push(k); } return m; }
-    function acc(m, good, val, w, ts) {
+    var eMn = env && env.mn, eMx = env && env.mx, eN = env && env.n;
+    function acc(m, good, val, w, ts, i, first) {
         var c = good ? (m.g || (m.g = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity })) : (m.s || (m.s = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity }));
-        c.w += w; c.wv += w * val; c.n++;
-        if (val < c.min) c.min = val;
-        if (val > c.max) c.max = val;
+        c.w += w; c.wv += w * val;
+        var lo = val, hi = val, cnt = 1;
+        if (env) {
+            if (eMn && eMn[i] != null && isFinite(eMn[i])) lo = eMn[i];
+            if (eMx && eMx[i] != null && isFinite(eMx[i])) hi = eMx[i];
+            if (eN && eN[i] > 0) cnt = first ? eN[i] : 0;
+        }
+        c.n += cnt;
+        if (lo < c.min) c.min = lo;
+        if (hi > c.max) c.max = hi;
         if (ts >= c.lt) { c.lt = ts; c.last = val; }
     }
     for (var i = 0; i < t.length; i++) {
@@ -235,10 +246,11 @@ function twaBuckets(t, v, q, dt, b, from, to, holdMs) {
         var e = ti + (dt && dt[i] > 0 ? dt[i] : hold);
         if (i + 1 < t.length && t[i + 1] < e) e = t[i + 1];
         if (e > end1) e = end1;
-        var a = ti < from ? from : ti;
+        var a = ti < from ? from : ti, first = true;
         while (a < e) {                                   // split the held segment at bucket edges
             var k = key(a), kEnd = b > 0 ? k + b : end1, seg = (kEnd < e ? kEnd : e) - a;
-            acc(bk(k), qi === 0, x, seg, ti);
+            acc(bk(k), qi === 0, x, seg, ti, i, first);
+            first = false;
             a += seg;
         }
     }
@@ -1703,15 +1715,17 @@ function twaRows(id, from, to, holdMs) {
     var hold = holdMs > 0 ? holdMs : TWA_HOLD_MS, lo = Math.max(0, from - Math.max(hold, ROLLUP_MS));
     return Promise.all([rawWithRollups(id, from, to, true), from > 0 ? E.store.getSamples(id, Math.max(0, from - hold), from - 1, 1, true) : null,
         from > 0 ? E.store.getRollups(id, lo, from - 1) : []]).then(function (r) {
-        var X = { t: [], v: [], q: [], dt: [] }, raw = r[0], pre = r[1], pr = r[2] || [];
+        // env (4.8.1, livedata-18): a rolled-up minute's own min / max / n travel with it (null for a raw sample)
+        var X = { t: [], v: [], q: [], dt: [], env: { mn: [], mx: [], n: [] } }, raw = r[0], pre = r[1], pr = r[2] || [];
         var carry = [];
-        if (pre && pre.t && pre.t.length) carry.push({ t: pre.t[0], v: pre.v[0], q: pre.q[0], dt: 0 });
-        if (pr.length) { var x = pr[pr.length - 1]; carry.push({ t: x.t, v: x.avg, q: x.q, dt: x.dt || ROLLUP_MS }); }
-        carry.sort(function (a, c) { return a.t - c.t; }).forEach(function (c) { X.t.push(c.t); X.v.push(c.v); X.q.push(c.q); X.dt.push(c.dt); });
+        if (pre && pre.t && pre.t.length) carry.push({ t: pre.t[0], v: pre.v[0], q: pre.q[0], dt: 0, mn: null, mx: null, n: null });
+        if (pr.length) { var x = pr[pr.length - 1]; carry.push({ t: x.t, v: x.avg, q: x.q, dt: x.dt || ROLLUP_MS, mn: x.min, mx: x.max, n: x.n }); }
+        function put(t, v, q, dt, mn, mx, n) { X.t.push(t); X.v.push(v); X.q.push(q); X.dt.push(dt); X.env.mn.push(mn); X.env.mx.push(mx); X.env.n.push(n); }
+        carry.sort(function (a, c) { return a.t - c.t; }).forEach(function (c) { put(c.t, c.v, c.q, c.dt, c.mn, c.mx, c.n); });
         var i = 0, j = 0, rl = raw.roll;
         while (i < raw.t.length || j < rl.length) {
-            if (j >= rl.length || (i < raw.t.length && raw.t[i] <= rl[j].t)) { X.t.push(raw.t[i]); X.v.push(raw.v[i]); X.q.push(raw.q[i]); X.dt.push(0); i++; }
-            else { var y = rl[j++]; X.t.push(y.t); X.v.push(y.avg); X.q.push(y.q); X.dt.push(y.dt || ROLLUP_MS); }
+            if (j >= rl.length || (i < raw.t.length && raw.t[i] <= rl[j].t)) { put(raw.t[i], raw.v[i], raw.q[i], 0, null, null, null); i++; }
+            else { var y = rl[j++]; put(y.t, y.avg, y.q, y.dt || ROLLUP_MS, y.min, y.max, y.n); }
         }
         return X;
     });
@@ -1727,7 +1741,7 @@ function integrate(o) {
         var out = { tag: tag, unit: m ? m.unit : null, from: from, to: to, holdMs: hold, area: 0, heldMs: 0, perDay: 0, perHour: 0, mean: null, q: 2 };
         if (!m || to < from) { out.missing = !m; return out; }
         return twaRows(m.id, from, to, hold).then(function (X) {
-            var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold)[0];
+            var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold, X.env)[0];
             if (p && p.w > 0) { out.area = p.wv; out.heldMs = p.w; out.perDay = p.wv / DAY; out.perHour = p.wv / 3600000; out.mean = p.avg; out.q = p.q; }
             return out;
         });
@@ -1761,7 +1775,7 @@ function seriesFor(tag, from, to, agg, o) {
     }
     var b = o.bucketMs;
     if (agg === 'twa') return twaRows(id, from, to, o.holdMs).then(function (X) {
-        var parts = twaBuckets(X.t, X.v, X.q, X.dt, b, from, to, o.holdMs);
+        var parts = twaBuckets(X.t, X.v, X.q, X.dt, b, from, to, o.holdMs, X.env);
         base.bucketMs = b; base.holdMs = o.holdMs > 0 ? o.holdMs : TWA_HOLD_MS;
         base.t = parts.map(function (p) { return p.t; });
         base.v = parts.map(function (p) { return p.avg; });
