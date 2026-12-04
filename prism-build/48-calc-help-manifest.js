@@ -68,7 +68,7 @@
     "start": "first-d 491 395 eaced952,header-d 982 92 f3a218cf,screen-d 1280 800 be0d1689",
     "tank": "view-d 1280 800 700a3803,view-p 780 1688 5f9d6598",
     "turbmeter": "res-d 449 298 169bbd66,view-d 1280 800 537337b8,view-p 780 1688 e5a2640d",
-    "units": "view-d 1280 800 62bc1859,view-p 780 1688 04f86a65",
+    "units": "view-d 1280 800 aec84353,view-p 780 1688 ed7f5b97",
     "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 0dc0785d",
     "vessel": "view-d 1280 800 4d6a7d0f,view-p 780 1688 6968077f",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
@@ -80,7 +80,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8247516;   // total size of the image files (the offline download label)
+  M.bytes = 8251376;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
