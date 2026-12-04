@@ -430,8 +430,8 @@ via numbered "rounds":
    a per-file run must pass the full name, e.g. `--file wellperf-sens.test.js`) and
    `node prism-build/wts3d-test.js` (149 checks; on a Linux LF checkout the two CRLF checks fail; check 14 timing passes since v3.1);
    `--integration` needs `NODE_OPTIONS=--max-old-space-size=6144` (the default heap runs out in the help tests);
-   `--workers N` (4.7) runs one file per child process (same result lines / summary, help-* never two at once; at most 2 on a
-   15 GB machine), `--shard i/n` takes a deterministic slice (works with `--list`); CI = `.github/workflows/web-ci.yml` (push / PR
+   `--workers N` (4.7) runs one file per child process (same result lines / summary, help-* files run alone; at most 2 on a
+   15 GB machine; serial in one process runs out of a 6144 MB heap in the help files, so a full local run = --workers 1 or 2), `--shard i/n` takes a deterministic slice (works with `--list`); CI = `.github/workflows/web-ci.yml` (push / PR
    on Dev, master, dev-*: node --check, smoke, help-shots / build-user-guide / publish-site --check, www sync diff, wts-calc-golden
    --check, accept-test --html --integration in 4 shards with `--workers 1`; read-only, no secrets);
    after server/ or accounts (66-69) changes also `node server/test/run.js` (278 tests on a throwaway cluster);

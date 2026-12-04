@@ -24,7 +24,7 @@
 //   --list         list the selected tests and exit
 //   --workers N    run the test files in N child processes (1-8; one file per child, each test still gets a
 //                  fresh app). Output is buffered and printed in the serial order, then the same summary plus
-//                  the slowest files. Files matching HEAVY (help-*) never run two at a time (memory). Without
+//                  the slowest files. Files matching HEAVY (help-*) run alone (memory). Without
 //                  --workers the runner is the serial one, unchanged.
 //   --shard i/n    only the i-th of n deterministic slices of the selected test files (1 <= i <= n; CI matrix).
 //                  Files are spread by weight (tests/_accept-timings.json seconds, else the test count) with a
@@ -57,7 +57,7 @@ const fileFilter = val('--file');
 const grep = val('--grep') ? new RegExp(val('--grep'), 'i') : null;
 // --workers / --shard / --child (internal) / --tests-dir (internal, for the runner's own tests)
 const badFlag = (m) => { console.error('[accept] ' + m); process.exit(2); };
-const HEAVY = /^help-/;                           // --workers: help-* files need a 6144 MB heap, never two at once
+const HEAVY = /^help-/;                           // --workers: help-* files need a 6144 MB heap (help-shots spawns a ≈ 6 GB --check): they run alone
 const childFile = val('--child');                 // internal: run exactly this file and report over IPC
 let workers = 0;
 if (argv.includes('--workers')) {
@@ -266,7 +266,8 @@ function runParallel(t0) {
   return new Promise((resolve) => {
     const pick = () => {
       for (let i = 0; i < queue.length; i++) {
-        if (HEAVY.test(queue[i]) && heavyRunning) continue;
+        if (heavyRunning) return null;                       // a heavy file runs alone
+        if (HEAVY.test(queue[i]) && running) continue;       // … and waits for the others to finish
         return queue.splice(i, 1)[0];
       }
       return null;
