@@ -5,6 +5,25 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 4.8.1 (draft) — Review fixes
+
+- **Lane metering (branch f481/metering; audit48 metering-r01, health-11, metering-r02).** Dual Choke multiphase: the Gilbert rate
+  comes from the controlling critical choke at its own upstream pressure (choke 1 at P1, choke 2 at P2); the equivalent-bean rate at P1
+  is an "indicative" row, and the only rate when neither choke is critical (24/64 + 32/64, 1,500 → 100 psig, GOR 800, WC 10 %: 1,675.3
+  BPD, was 1,471.2). Dual Choke gas: Z from WTS_gaspvt_z (Sutton + DAK) with its range warnings (Tpr 1.05–3.0, Ppr ≤ 15, Sutton gravity)
+  instead of Papay clamped to 0.3–1.2 (10,000 psig: Z 1.4392 against 1.2000, rate 21,893.5 MSCF/D; default 4,146.7 → 4,155.3 MSCF/D,
+  P2 1,400.7 → 1,400.8 psig; Z upstream of each choke shown). Choke Flow Rates gas: WTS_chokeperf_compute (Cd, DAK Z, Gas PVT k,
+  critical / sub-critical from the new Downstream Pressure, page atmosphere via a gauge shift of (Patm − 14.696)); new inputs cf_p2
+  (100 psig), cf_cd (0.85), cf_patm (14.696 psia), tagged in the render after loadInputs; the coefficient table is a "legacy" cross-check
+  box (coefficient, table rate, table / nozzle ratio) with ⚠ above 40/64 and on sub-critical flow (default 32/64, 3,000 → 100 psig, 120 °F,
+  SG 0.7: 16,044.5 MSCF/D, table 16,864.8 = 1.051). Tests: calc-f481-metering (7, all fail on f1b386d); calc-g1 dual-choke reference now
+  DAK (was the page's Papay), multiphase and chokeflow expectations moved to the new basis (table identity kept on the "Table Rate" row);
+  calc-f462 / calc-f48 default strings. Help: choke / chokeflow guides restamped, example numbers updated, three shots retaken (images
+  8,171,228 B, text inside the caps by trimming the metering file: 27,608 / 27,610 B). Not changed (recorded): Dual Choke k stays 1.28;
+  P2 stays the sub-critical balance even when a choke is critical (a Gilbert-consistent P2 would differ, e.g. 871 against 735 psig on the
+  24/32 case); the calcWTS / simulator Papay `zFactor` copies stay as pinned by their goldens (a DAK change there needs new goldens);
+  WTS_chokeperf_compute itself still has no atmosphere input (metering-r06 is a separate finding).
+
 ## 2026-12-05 — v4.8 release: Engineering depth and polish
 
 Integration of six lanes (safety, metering, sim, livedata, wddfit, polish) on a7de5ba (4.7; f47/int had no later commits), branch f48/int,
