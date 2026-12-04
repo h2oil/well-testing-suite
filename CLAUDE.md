@@ -921,7 +921,7 @@ Smoke-test checks:            347/347 pass
 Acceptance tests:             2515/2515 pass (unique, --list), 220 files (accept-test.js --html --integration --workers 1 at 4.7, ≈ 18 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
 Server tests:                 286/286 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
-                              Well performance course of 3 exercises (4.4), 227 screenshots (8,265,366 of the 8.27 MB cap at 4.7 — the v4.7 release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
+                              Well performance course of 3 exercises (4.4), 227 screenshots (8,268,908 of the 8.27 MB cap at 4.7 (after the review fixes) — the v4.7 release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
                               needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,284 / 136,475 bytes used at 4.7; 4.6 = the
                               Q21 line and Well Dynamics merged); wellperf guide complete for B (6 B card shots, wpJob action in help-shots.js), welldyn
                               guide (3 shots, welldynRun action), 17 "How do I…" tasks (wdload, wdgl in 4.6)

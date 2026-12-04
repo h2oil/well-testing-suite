@@ -50,7 +50,12 @@ sign-in window — same at 4.6.2); --mobile on units / aga3: 0 findings.
   the OPFS-pool callback after release / dispose in 47-calc-historian.js. Commit 51cadc8 re-created with its trailers (same tree). Help
   reviewedSrc updated for sepqc / prism / wellperf / gasdeliv / gaspvt (guides re-checked; no text change). Tests: prism-ranking47 (+2),
   prism-confidence47 prism-05b, dfit-alpha47 A4b, calc-gaspvt (Sm³ basis), fmt-f47 F47-8; server code-lock (+1).
-  GATES_PLACEHOLDER
+  Release-notes desktop help shot re-taken for the reworded DFIT item (images 8,268,908 of 8,270,000 B, cap not raised). Gates on the built
+  HTML after the fixes: node --check ok; smoke 347/347; accept-test --html --integration --workers 1 2515/2515 (the only failure of the first
+  run was the stale release-notes shot; help-* re-run 40/40 after the re-take); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7);
+  wellperf-validate ok (D17 PASS, rows "ms over cap" vary 3–6 between runs, E ok); wts-calc-golden --check --time ok (2.99 / 2.83);
+  wts-sim-perf ok (both 1.514); dfit-validate --quick as before; wts3d-test 147/149 (CRLF checks); help-shots / build-user-guide /
+  publish-site --check ok; server tests 286/286.
 
 - **Lane fmt (branch f47/fmt; number formats and exports; tests/fmt-f47.test.js F47-1…7 — F47-1…5 fail at c1c30f6, F47-6 is a
   regression sweep, F47-7 a toggle guard).** One app number format (host `__numFmt` / `WTS_fmtNum` / `fmt` / `_uFmt`, new
