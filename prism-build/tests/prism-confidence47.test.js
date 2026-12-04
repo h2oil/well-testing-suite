@@ -99,6 +99,30 @@ module.exports = [
     },
   },
   {
+    name: 'prism-05b: a user-loaded dataset with p_i defaulted shows both the invalid entry and the default to review',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win;
+      app.openPRiSM();
+      app.seedSample();
+      const T = [], P = [], Q = [];
+      for (let i = 0; i < 60; i++) { const t = Math.pow(10, -2 + 4 * i / 59); T.push(t); P.push(4000 - 50 * Math.log10(t + 1)); Q.push(500); }
+      w.PRiSM_commitDataset(app.toWin({ t: T, p: P, q: Q }), app.toWin({ source: 'paste', name: 'u' }));
+      w.PRiSM_setWell(app.toWin({ fluidType: 'oil', q: 600, Bo: 1.2, mu_o: 0.8, ct: 0, h: 50, phi: 0.15, rw: 0.3 }), app.toWin({ source: 'user' }));
+      const W = w.PRiSM_getWell();
+      assert.ok(W.invalid.indexOf('ct') >= 0 && W.defaulted.indexOf('pi') >= 0, 'ct invalid, p_i defaulted: ' + JSON.stringify([W.invalid, W.defaulted]));
+      const host = app.document.createElement('div');
+      host.id = 'p47_well_host2';
+      app.el('pgBody').appendChild(host);
+      if (typeof w.PRiSM_renderWellCard === 'function') w.PRiSM_renderWellCard(host);
+      else if (typeof w.PRiSM_mountWellCard === 'function') w.PRiSM_mountWellCard(host);
+      const sum = app.el('prism_well_summary');
+      assert.ok(sum, 'well card summary rendered');
+      assert.includes(sum.textContent, 'Invalid entry: ct');
+      assert.includes(sum.textContent, '1 default to review');
+    },
+  },
+  {
     name: 'prism-09: ±1 psi noise — the automatic IARF window spans ≥ 1 log cycle for every seed (before 0.50–1.07); clean data unchanged (4.51 cycles)',
     wp: WP,
     run(app, assert) {

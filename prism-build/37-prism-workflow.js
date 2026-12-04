@@ -886,6 +886,7 @@
                     info.model.nextDAIC = (isNum(_lastCandidates[1].dAIC) && isNum(_lastCandidates[0].dAIC)) ? _lastCandidates[1].dAIC - _lastCandidates[0].dAIC : null;
                     info.model.nextCollapsed = true;
                     info.model.nextPossible = !!_lastCandidates[1].possible;
+                    info.model.nextShort = !!_lastCandidates[1].short;
                 }
             }
         }
@@ -1088,7 +1089,7 @@
             var mrows = [kvRow('Model', esc(m.name))];
             if (isNum(m.r2)) mrows.push(kvRow('R²', m.r2 >= 0.9999 ? m.r2.toFixed(5) : m.r2.toFixed(4)));
             if (m.nextCollapsed && m.nextName) mrows.push(kvRow(m.nextPossible ? 'Possible' : 'Not adopted', esc(m.nextName),
-                'not seen above the data noise' + (isNum(m.nextDAIC) && m.nextDAIC < 0 ? ' (AIC lower by ' + fmt(-m.nextDAIC, 3) + ')' : '')));
+                (m.nextShort ? 'departure too short in the data to confirm' : 'not seen above the data noise') + (isNum(m.nextDAIC) && m.nextDAIC < 0 ? ' (AIC lower by ' + fmt(-m.nextDAIC, 3) + ')' : '')));
             else if (isNum(m.nextDAIC) && m.nextName) mrows.push(kvRow('ΔAIC', fmt(m.nextDAIC, 3), 'vs ' + esc(m.nextName)));
             else if (isNum(m.dAIC) && m.dAIC !== 0) mrows.push(kvRow('ΔAIC', fmt(m.dAIC, 3)));
             h.push('<div class="prism-rail-sec" id="prism_rail_model"><div class="prism-rail-h"><span>Model</span>' + badge + '</div>' +
@@ -1738,7 +1739,7 @@
                 });
                 res.candidates = rows.slice(0, 3).map(function (row) {
                     return { modelKey: row.modelKey || row.model, dAIC: isNum(aicOf(row)) ? aicOf(row) - a0 : null, r2: row.r2 != null ? row.r2 : row.R2, row: row,
-                             collapsed: !!row.collapsedTo, possible: !!row.possible };
+                             collapsed: !!row.collapsedTo, possible: !!row.possible, short: !!(row.evidence && row.evidence.seen === false && row.evidence.noiseLimited === false) };
                 });
                 ui.step('race', rows.length ? 'ok' : 'warn', rows.length ? 'best: ' + modelName(res.candidates[0].modelKey).toLowerCase() : 'no candidate converged');
             }, function (e) {
@@ -1817,7 +1818,7 @@
                 // the ranked leader has ΔAIC 0 even when a collapsed row with a lower AIC ranks after it (4.7): the report reads
                 // fit.dAIC as the margin to the next model
                 fit.dAIC = out.cand && isNum(out.cand.dAIC) && res.candidates.indexOf(out.cand) > 0 ? out.cand.dAIC : 0;
-                _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC, collapsed: !!c.collapsed, possible: !!c.possible }; });
+                _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC, collapsed: !!c.collapsed, possible: !!c.possible, short: !!c.short }; });
                 _lastCandidatesHash = null;
                 if (typeof G.PRiSM_datasetHash === 'function') { try { _lastCandidatesHash = G.PRiSM_datasetHash(); } catch (e) {} }
             } else { _lastCandidates = []; _lastCandidatesHash = null; }

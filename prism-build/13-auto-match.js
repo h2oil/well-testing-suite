@@ -1545,13 +1545,65 @@ function PRiSM_featureEvidence(r, ctx) {
     // Δp channel "saw" spurious boundaries as strongly as a real fault at 0.5 r_inv).
     var ch = _evidenceChannel(T, DD, dC, dH, EVIDENCE_MIN_DEP);
     return { family: fam, parent: 'homogeneous', seen: ch.seen, span: ch.span, n: ch.n, ratio: ch.ratio, z: ch.z,
-             maxDep: ch.maxDep, t0: ch.t0, t1: ch.t1, reason: ch.reason };
+             maxDep: ch.maxDep, t0: ch.t0, t1: ch.t1, reason: ch.reason, noiseLimited: ch.noiseLimited, atEnd: ch.atEnd };
 }
 // One channel (log derivative): model departure ln(c/h), data departure ln(d/h),
 // local robust noise of ln(d/c) (MAD about the local median, ± EVIDENCE_NOISE_WIN log cycles of
-// Δt), then the longest same-sign run where |departure| ≥ max(floor, 2σ).
+// Δt), then the longest same-sign run where |departure| ≥ max(floor, 2σ). The run's span is
+// measured between the interpolated threshold crossings (half a sample interval at most beyond
+// the end samples), so it grows smoothly with the departure instead of in whole sample intervals
+// (4.7 review: on the 80-point build-up a clean fault flipped between seen and not seen on one
+// sample). A run cut off by the end of the record that is far above the noise and that the data
+// follow (z ≥ EVIDENCE_Z_END, data / model 0.8–1.25) needs EVIDENCE_MIN_SPAN_END only.
+var EVIDENCE_MIN_SPAN_END = 0.25;  // log cycles, a run at the end of the record
+var EVIDENCE_Z_END = 10;
+// Local noise σ of res over the valid points, ± EVIDENCE_NOISE_WIN of lx: a sliding window over
+// the time-sorted points with a sorted copy of the window (the same medians as a full scan of
+// every point, O(n·w) instead of O(n²·log w); 4.7 review: Analyse on 8,000-point build-ups).
+function _localNoise(lx, res) {
+    var n = lx.length, sig = new Array(n), idx = [], i, j;
+    for (i = 0; i < n; i++) { sig[i] = NaN; if (_num(lx[i])) idx.push(i); }
+    var sorted = true;
+    for (i = 1; i < idx.length; i++) if (lx[idx[i]] < lx[idx[i - 1]]) { sorted = false; break; }
+    if (!sorted) {                                   // unsorted times: the plain scan
+        for (i = 0; i < n; i++) {
+            if (!_num(lx[i])) continue;
+            var win = [];
+            for (j = 0; j < n; j++) if (_num(lx[j]) && Math.abs(lx[j] - lx[i]) <= EVIDENCE_NOISE_WIN) win.push(res[j]);
+            if (win.length < 5) continue;
+            var med = _medianOf(win);
+            sig[i] = 1.4826 * _medianOf(win.map(function (v) { return Math.abs(v - med); }));
+        }
+        return sig;
+    }
+    var W = [], lo = 0, hi = 0, m = idx.length, nanCount = 0;
+    function ins(v) { if (!_num(v)) { nanCount++; return; } var a = 0, b = W.length; while (a < b) { var c = (a + b) >> 1; if (W[c] < v) a = c + 1; else b = c; } W.splice(a, 0, v); }
+    function rem(v) { if (!_num(v)) { nanCount--; return; } var a = 0, b = W.length; while (a < b) { var c = (a + b) >> 1; if (W[c] < v) a = c + 1; else b = c; } if (a < W.length && W[a] === v) W.splice(a, 1); }
+    for (var k = 0; k < m; k++) {
+        var x0 = lx[idx[k]];
+        while (hi < m && lx[idx[hi]] - x0 <= EVIDENCE_NOISE_WIN) { ins(res[idx[hi]]); hi++; }
+        while (lo < k && x0 - lx[idx[lo]] > EVIDENCE_NOISE_WIN) { rem(res[idx[lo]]); lo++; }
+        var cnt = W.length + nanCount;
+        if (cnt < 5) continue;
+        var L = W.length;
+        if (!L) continue;
+        var h = L >> 1, md = (L % 2) ? W[h] : 0.5 * (W[h - 1] + W[h]);
+        // the absolute deviations in ascending order: merge outward from the median
+        var r = h, l = h - 1, need = (L >> 1) + 1, got = 0, prev = NaN, cur = NaN;
+        if (L % 2 === 0) { r = h; l = h - 1; }
+        while (got < need) {
+            var dl = l >= 0 ? md - W[l] : Infinity, dr = r < L ? W[r] - md : Infinity;
+            prev = cur;
+            if (dl <= dr) { cur = Math.abs(W[l] - md); l--; } else { cur = Math.abs(W[r] - md); r++; }
+            got++;
+        }
+        var mad = (L % 2) ? cur : 0.5 * (prev + cur);
+        sig[idx[k]] = 1.4826 * mad;
+    }
+    return sig;
+}
 function _evidenceChannel(T, D, C, H, floor) {
-    var n = T.length, lx = [], dep = [], ev = [], res = [], i, j;
+    var n = T.length, lx = [], dep = [], ev = [], res = [], i;
     for (i = 0; i < n; i++) {
         // spans and noise windows in log cycles of elapsed time Δt (the plot axis): the
         // superposition time compresses the late build-up
@@ -1561,29 +1613,35 @@ function _evidenceChannel(T, D, C, H, floor) {
         ev.push(ok ? Math.log(D[i] / H[i]) : NaN);
         res.push(ok ? Math.log(D[i] / C[i]) : NaN);
     }
-    var sig = [];
-    for (i = 0; i < n; i++) {
-        if (!_num(lx[i])) { sig.push(NaN); continue; }
-        var win = [];
-        for (j = 0; j < n; j++) if (_num(lx[j]) && Math.abs(lx[j] - lx[i]) <= EVIDENCE_NOISE_WIN) win.push(res[j]);
-        if (win.length < 5) { sig.push(NaN); continue; }
-        var med = _medianOf(win);
-        sig.push(1.4826 * _medianOf(win.map(function (v) { return Math.abs(v - med); })));
+    var sig = _localNoise(lx, res);
+    var thrOf = function (k) { return Math.max(floor, _num(sig[k]) ? 2 * sig[k] : Infinity); };
+    var firstV = -1, lastV = -1;
+    for (i = 0; i < n; i++) if (_num(lx[i])) { if (firstV < 0) firstV = i; lastV = i; }
+    // the threshold crossing between the run end e and its outside neighbour q (valid points only)
+    function edge(e, q, sg) {
+        if (q < 0 || q >= n || !_num(lx[q])) return lx[e];
+        var fe = sg * dep[e] - thrOf(e), fq = sg * dep[q] - thrOf(q), half = 0.5 * (lx[q] - lx[e]);
+        if (!_num(fq) || !(fe > fq)) return lx[e] + half;
+        var fr = Math.min(1, fe / (fe - fq));
+        return lx[e] + Math.min(0.5, fr) * 2 * half;
     }
+    function prevValid(k) { for (var q = k - 1; q >= 0; q--) if (_num(lx[q])) return q; return -1; }
+    function nextValid(k) { for (var q = k + 1; q < n; q++) if (_num(lx[q])) return q; return -1; }
     var best = null, cur = null;
     for (i = 0; i < n; i++) {
-        var thr = Math.max(floor, _num(sig[i]) ? 2 * sig[i] : Infinity);
+        var thr = thrOf(i);
         var inZone = _num(dep[i]) && Math.abs(dep[i]) >= thr;
         var sg = inZone ? (dep[i] > 0 ? 1 : -1) : 0;
         if (inZone && cur && cur.sign === sg) { cur.i1 = i; cur.idx.push(i); }
-        else if (inZone) { cur = { sign: sg, i0: i, i1: i, idx: [i] }; }
+        else if (inZone) { cur = { sign: sg, i0: i, i1: i, idx: [i] }; cur.x0 = edge(i, prevValid(i), sg); }
         else cur = null;
         if (cur) {
-            cur.span = lx[cur.i1] - lx[cur.i0];
+            cur.atEnd = (cur.i1 === lastV);
+            cur.span = edge(cur.i1, nextValid(cur.i1), cur.sign) - cur.x0;
             if (!best || cur.span > best.span || (cur.span === best.span && cur.idx.length > best.idx.length)) best = cur;
         }
     }
-    var out = { span: 0, n: 0, ratio: null, z: null, seen: false, maxDep: 0, run: null };
+    var out = { span: 0, n: 0, ratio: null, z: null, seen: false, maxDep: 0, run: null, noiseLimited: null, atEnd: false };
     for (i = 0; i < n; i++) if (_num(dep[i]) && Math.abs(dep[i]) > out.maxDep) out.maxDep = Math.abs(dep[i]);
     if (!best) { out.reason = 'the model departs from the homogeneous response by less than ' + (100 * floor) + ' % or less than twice the derivative noise everywhere in the data'; return out; }
     var sd = 0, se = 0, sgs = [];
@@ -1591,11 +1649,16 @@ function _evidenceChannel(T, D, C, H, floor) {
     var m = best.idx.length, mDep = sd / m, mEv = se / m, sBar = _medianOf(sgs);
     out.run = { sign: best.sign }; out.span = best.span; out.n = m; out.ratio = mDep !== 0 ? mEv / mDep : null;
     out.z = (_pos(sBar) && m > 1) ? Math.abs(mEv) / (sBar / Math.sqrt(Math.max(1, m / 2))) : (Math.abs(mEv) > 0 ? Infinity : 0);
-    out.t0 = T[best.i0]; out.t1 = T[best.i1];
-    var spanOk = best.span >= EVIDENCE_MIN_SPAN, agree = out.ratio != null && out.ratio >= 0.5, zOk = out.z >= EVIDENCE_Z;
+    out.t0 = T[best.i0]; out.t1 = T[best.i1]; out.atEnd = !!best.atEnd;
+    // the threshold is set by the noise (2σ above the 5 % floor) or by the floor (clean data)
+    out.noiseLimited = _num(sBar) ? 2 * sBar >= floor : true;
+    var endOk = out.atEnd && out.z >= EVIDENCE_Z_END && out.ratio != null && out.ratio >= 0.8 && out.ratio <= 1.25;
+    var minSpan = endOk ? EVIDENCE_MIN_SPAN_END : EVIDENCE_MIN_SPAN;
+    var spanOk = best.span >= minSpan, agree = out.ratio != null && out.ratio >= 0.5, zOk = out.z >= EVIDENCE_Z;
     out.seen = spanOk && agree && zOk;
     if (!out.seen) {
-        out.reason = !spanOk ? 'the departure from the homogeneous response spans only ' + best.span.toFixed(2) + ' log cycle above the derivative noise (at least ' + EVIDENCE_MIN_SPAN + ' needed)'
+        out.reason = !spanOk ? 'the departure from the homogeneous response spans only ' + best.span.toFixed(2) + ' log cycle' +
+                (out.noiseLimited ? ' above the derivative noise' : ' above the ' + (100 * floor) + ' % threshold') + ' (at least ' + minSpan + ' needed)'
             : !agree ? 'the data derivative does not follow the model departure (' + Math.round(100 * (out.ratio || 0)) + ' % of it)'
             : 'the data departure is within ' + EVIDENCE_Z + ' standard errors of the noise';
     }
@@ -1735,7 +1798,7 @@ function _rankRows(rows, ctx) {
         r.akaikeWeight = wsum > 0 ? r.akaikeWeight / wsum : NaN;
         if (!r.converged) { r.status = 'refine'; r.label = 'Starting point — refine'; }
         else if (r.rank === 1) { r.status = 'best'; r.label = r.parsimony ? 'Best fit — simplest equivalent model' : 'Best fit'; }
-        else if (r.collapsedTo) { r.status = 'alternative'; r.label = r.possible ? 'Possible — not seen above the data noise' : 'Equivalent to homogeneous — extra behaviour not determined by the data'; }
+        else if (r.collapsedTo) { r.status = 'alternative'; r.label = r.possible ? (r.evidence && r.evidence.noiseLimited === false ? 'Possible — departure too short in the data to confirm' : 'Possible — not seen above the data noise') : 'Equivalent to homogeneous — extra behaviour not determined by the data'; }
         else { r.status = 'alternative'; r.label = 'Alternative'; }
         // ΔAIC relative to the next-ranked row, used by the interpretation cautions.
     });

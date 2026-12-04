@@ -561,11 +561,23 @@
         var lx = [], ld = [], i, j;
         for (i = 0; i < x.length; i++) if (x[i] > 0 && d[i] > 0 && isNum(d[i])) { lx.push(Math.log(x[i]) / Math.LN10); ld.push(Math.log(d[i])); }
         if (ld.length < 10) return NaN;
-        var r = [];
-        for (i = 0; i < ld.length; i++) {
-            var w = [];
-            for (j = 0; j < ld.length; j++) if (Math.abs(lx[j] - lx[i]) <= 0.25) w.push(ld[j]);
-            if (w.length >= 5) r.push(ld[i] - median(w));
+        var r = [], sorted = true;
+        for (i = 1; i < lx.length; i++) if (lx[i] < lx[i - 1]) { sorted = false; break; }
+        if (sorted) {
+            // sliding window over the time-sorted points with a sorted copy of the window: the same
+            // medians as the full scan, O(n·w) instead of O(n²·log w) (4.7 review, large gauge files)
+            var W = [], lo = 0, hi = 0;
+            for (i = 0; i < ld.length; i++) {
+                while (hi < ld.length && lx[hi] - lx[i] <= 0.25) { _sortedInsert(W, ld[hi]); hi++; }
+                while (lo < i && lx[i] - lx[lo] > 0.25) { _sortedRemove(W, ld[lo]); lo++; }
+                if (W.length >= 5) r.push(ld[i] - _sortedMedian(W));
+            }
+        } else {
+            for (i = 0; i < ld.length; i++) {
+                var w = [];
+                for (j = 0; j < ld.length; j++) if (Math.abs(lx[j] - lx[i]) <= 0.25) w.push(ld[j]);
+                if (w.length >= 5) r.push(ld[i] - median(w));
+            }
         }
         if (r.length < 5) return NaN;
         var m = median(r);

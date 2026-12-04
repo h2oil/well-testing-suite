@@ -83,7 +83,8 @@
         if (!C) return;
         function add(k, iu, il, f, mu, ml) { if (!C[k]) C[k] = { imperial: { unit: iu, label: il, factor: f, offset: 0 }, metric: { unit: mu, label: ml, factor: 1, offset: 0 } }; }
         add('pressureGradient', 'psi/ft', 'psi/ft', 6.894757 / 0.3048, 'kPa/m', 'kPa/m');
-        add('nonDarcyD', 'd/Mscf', 'd/Mscf', 1 / 28.3168, 'd/sm3', 'd/sm³');
+        add('nonDarcyD', 'd/Mscf', 'd/Mscf', 1 / 28.3168, 'd/sm3', 'd/Sm³');
+        if (C.nonDarcyD && C.nonDarcyD.gasStd == null) C.nonDarcyD.gasStd = -1;   // 4.7 review: per standard volume, follows the metric gas basis
         add('heatTransferCoef', 'Btu/hr/ft2/F', 'Btu/hr·ft²·°F', 5.678263, 'W/m2/K', 'W/m²·K');
         add('thermalConductivity', 'Btu/hr/ft/F', 'Btu/hr·ft·°F', 1.730735, 'W/m/K', 'W/m·K');
         add('specificHeat', 'Btu/lb/F', 'Btu/lb·°F', 4.1868, 'kJ/kg/K', 'kJ/kg·K');

@@ -71,6 +71,11 @@
         if (v == null || !isFinite(v)) return '—';
         return (G.WTS_fmtNum ? G.WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) }));
     }
+    // fixed decimals in the app number format (decimal-comma option; 4.7 review)
+    function _fx(v, d) {
+        if (v == null || !isFinite(v)) return '—';
+        return G.WTS_fmtNum ? G.WTS_fmtNum(v, d, d) : Number(v).toFixed(d);
+    }
     function _metric() { var U = G.WTS_units; return !!(U && U.getSystem && U.getSystem() === 'metric' && U.format); }
     // Value in the display system; impLabel is the imperial text shown in imperial.
     function _u(v, cat, d, impLabel) {
@@ -266,14 +271,14 @@
         // ── Verdicts ──
         var verdicts = [];
         function v(level, text) { verdicts.push({ level: level, text: text }); }
-        var n3 = n.toFixed(3);
+        var n3 = _fx(n, 3);
         if (n >= 0.5 && n <= 1.0) v('ok', '✓ Exponent n = ' + n3 + ' is within the physical range 0.5–1.0.');
         else v('warn', '⚠ Exponent n = ' + n3 + ' is outside 0.5–1.0 — check stabilisation, liquid loading, rate/pressure timing or a changing skin.');
         if (type !== 'single' && lit.b != null && !(lit.b > 0)) v('warn', '⚠ LIT coefficient b ≤ 0 — the points show no non-Darcy flow; LIT results are not reported.');
         if (type !== 'single' && lit.a != null && !(lit.a > 0)) v('warn', '⚠ LIT coefficient a ≤ 0 — the stabilised point is inconsistent with the transient points; LIT results are not reported.');
-        if (r2 != null && r2 < 0.98) v('warn', '⚠ Points scatter about the back-pressure line (R² = ' + r2.toFixed(4) + ').');
+        if (r2 != null && r2 < 0.98) v('warn', '⚠ Points scatter about the back-pressure line (R² = ' + _fx(r2, 4) + ').');
         var dMax = Math.max.apply(null, deltas);
-        if (dMax / dAOF < 0.10) v('warn', '⚠ The largest test drawdown is only ' + (dMax / dAOF * 100).toFixed(1) + ' % of the AOF drawdown — the AOF is a long extrapolation.');
+        if (dMax / dAOF < 0.10) v('warn', '⚠ The largest test drawdown is only ' + _fx(dMax / dAOF * 100, 1) + ' % of the AOF drawdown — the AOF is a long extrapolation.');
         if (type === 'single') v('warn', '⚠ Single-point AOF uses an assumed n = ' + _fmt(n, 3) + '; confirm with a multipoint test.');
         if ((type === 'iso' || type === 'miso') && stabs.length > 1) v('warn', '⚠ More than one stabilised point — the last one was used.');
 
@@ -535,10 +540,10 @@
         // 1 — back-pressure
         h += '<div class="rbox"><div class="rbox-title">Back-pressure Equation — q = C (p̄r² − pwf²)ⁿ</div>';
         h += _row('Points used', _fmt(r.type === 'single' ? 1 : r.points.length, 0) + ' (' + TYPE_SHORT[r.type] + ')');
-        h += _row('Exponent n', cn.n.toFixed(4));
+        h += _row('Exponent n', _fx(cn.n, 4));
         h += _row('Coefficient C', cn.C.toExponential(4) + ' MSCFD/psia²ⁿ');
         if (_metric()) h += _row('Coefficient C (metric: q in Sm³/d, p in kPa)', coeffSI(cn.n, cn.C).C.toExponential(4) + ' (Sm³/d)/kPa²ⁿ');
-        if (cn.r2 != null) h += _row('Fit R² (log–log)', cn.r2.toFixed(4));
+        if (cn.r2 != null) h += _row('Fit R² (log–log)', _fx(cn.r2, 4));
         h += _row('AOF', _aofText(cn.aof));
         if (r.pwfDesign != null) h += _row('Rate at pwf = ' + pwfdTxt, _u(cn.qAtPwf, 'gasRateSmall', 1, 'MSCFD'));
         if (r.qTarget != null) h += _row('pwf at q = ' + qtTxt, cn.qAboveAof ? 'above AOF' : _u(cn.pwfAtQ, 'pressureA', 1, 'psia'));
@@ -548,7 +553,7 @@
         if (r.type === 'single') {
             h += _row('Status', 'LIT needs at least two points');
         } else {
-            h += _row('a', lit.a != null ? lit.a.toFixed(2) + ' psia²/MSCFD' : '—');
+            h += _row('a', lit.a != null ? _fx(lit.a, 2) + ' psia²/MSCFD' : '—');
             h += _row('b', lit.b != null ? lit.b.toExponential(4) + ' psia²/(MSCFD)²' : '—');
             if (_metric() && lit.a != null && lit.b != null) {
                 var si = coeffSI(null, null, lit.a, lit.b);
@@ -580,7 +585,7 @@
         h += '<div class="chart-wrap"><canvas id="gd_chart" width="600" height="340"></canvas></div>';
         // 6 — notes
         h += '<div><b>Notes</b> AOF is the rate at a sandface back-pressure of ' + _u(r.pb, 'pressureA', 2, 'psia') +
-            '. Pressures are squared (p² method), which is adequate below about 2,000 psia or where μZ is nearly constant; use pseudo-pressure analysis in PRiSM for high-pressure gas. ' +
+            '. Pressures are squared (p² method), which is adequate below about ' + _u(2000, 'pressureA', 0, 'psia') + ' or where μZ is nearly constant; use pseudo-pressure analysis in PRiSM for high-pressure gas. ' +
             _basisNote() + '</div>';
         return h;
     }

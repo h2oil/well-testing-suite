@@ -679,10 +679,15 @@
             '</div>';
         // 3 — gas properties (DAK Z)
         var met = _metric();
+        // 4.7 review: Sm³ follow the metric gas basis (WTS_units.gasBasis.k(), the factor of the standard-gas categories:
+        // a standard volume in the numerator × k, in the denominator ÷ k; 1 for the scf basis)
+        var gk = 1;
+        try { var GB = G.WTS_units && G.WTS_units.gasBasis; if (met && GB && typeof GB.k === 'function') { var k0 = +GB.k(); if (k0 > 0 && isFinite(k0)) gk = k0; } } catch (e) { gk = 1; }
+        var bgM = function (b) { return b / gk; };
         h += '<div class="rbox"><div class="rbox-title">Gas Properties</div>' +
-            _row('Bg', met ? _sig(r.Bg_ft3scf, 4) + ' rm³/sm³' : _sig(r.Bg_ft3scf, 4) + ' ft³/scf') +
-            _row('Bg (reservoir barrels)', met ? _sig(r.Bg_ft3scf * 1000, 4) + ' rm³/10³ sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
-            _row('Expansion factor E', _sig(r.E, 4) + (met ? ' sm³/rm³' : ' scf/ft³')) +
+            _row('Bg', met ? _sig(bgM(r.Bg_ft3scf), 4) + ' rm³/Sm³' : _sig(r.Bg_ft3scf, 4) + ' ft³/scf') +
+            _row('Bg (reservoir barrels)', met ? _sig(bgM(r.Bg_ft3scf) * 1000, 4) + ' rm³/10³ Sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
+            _row('Expansion factor E', met ? _sig(r.E * gk, 4) + ' Sm³/rm³' : _sig(r.E, 4) + ' scf/ft³') +
             _row('Gas density', _us(r.rho, 'density', 4, 'lb/ft³')) +
             _row('Viscosity (Lee–Gonzalez–Eakin)', _us(r.mu, 'viscosity', 4, 'cp')) +
             ((r.co2 + r.h2s + r.n2) > 0 ? _row('Standing N2/CO2/H2S viscosity correction (included)', (r.muDelta >= 0 ? '+' : '') + _us(r.muDelta, 'viscosity', 3, 'cp')) : '') +
@@ -701,7 +706,7 @@
                 _row('Separator temperature', _u(s.t, 'temperature', 1, '°F')) +
                 _row('Z, Dranchuk–Abou-Kassem', _fmt(s.zDAK, 4)) +
                 _row('Z, Hall–Yarborough', _fmt(s.zHY, 4)) +
-                _row('Bg', met ? _sig(s.Bg_ft3scf, 4) + ' rm³/sm³' : _sig(s.Bg_ft3scf, 4) + ' ft³/scf') +
+                _row('Bg', met ? _sig(bgM(s.Bg_ft3scf), 4) + ' rm³/Sm³' : _sig(s.Bg_ft3scf, 4) + ' ft³/scf') +
                 _row('Gas density', _us(s.rho, 'density', 4, 'lb/ft³')) +
                 _row('Viscosity (Lee–Gonzalez–Eakin)', _us(s.mu, 'viscosity', 4, 'cp')) +
                 _row('Supercompressibility Fpv = √(Zb/Z)', _fmt(s.Fpv, 4) + ' (Zb ' + _fmt(s.Zb, 5) + ')') +
@@ -716,11 +721,11 @@
         // 6 — Z vs pressure
         h += '<div class="rbox"><div class="rbox-title">Z vs Pressure at ' + _u(r.t, 'temperature', 1, '°F') + '</div>' +
             '<div style="overflow-x:auto"><table class="dtable"><thead><tr><th>Pressure (' + _lab('pressureA', 'psia') + ')</th><th>Ppr</th>' +
-            '<th>Z (DAK)</th><th>Z (HY)</th><th>Bg (' + (met ? 'rm³/sm³' : 'ft³/scf') + ')</th></tr></thead><tbody>';
+            '<th>Z (DAK)</th><th>Z (HY)</th><th>Bg (' + (met ? 'rm³/Sm³' : 'ft³/scf') + ')</th></tr></thead><tbody>';
         for (var j = 0; j < r.table.length; j++) {
             var t = r.table[j];
             h += '<tr><td>' + _fmt(_dv(t.p, 'pressure'), 0) + '</td><td>' + _fmt(t.Ppr, 3) + '</td><td>' + _fmt(t.zDAK, 4) +
-                '</td><td>' + _fmt(t.zHY, 4) + '</td><td>' + _sig(t.Bg_ft3scf, 4) + '</td></tr>';
+                '</td><td>' + _fmt(t.zHY, 4) + '</td><td>' + _sig(met ? bgM(t.Bg_ft3scf) : t.Bg_ft3scf, 4) + '</td></tr>';
         }
         h += '</tbody></table></div>' +
             '<div class="chart-wrap"><canvas id="gp_chart" width="600" height="320"></canvas></div></div>';

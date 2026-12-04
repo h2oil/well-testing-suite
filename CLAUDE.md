@@ -798,7 +798,7 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   build-up autosave holding psia is migrated once to "From the header" (`wts_buildup_punit_m1`); the ESD pages show "Press Calculate" on a first
   open with nothing saved (image cap); Well Dynamics: the engine API still accepts out-of-range bean / Hz (only the page refuses them), a dead
   oil well at 600 psig separator blocks and reopens ≈ 12 times an hour, ASSUMED constants BLOCK_DP 5 psi / BLOCK_HOLD_S 60 s / STARTUP_S 600 s /
-  BLOCK_RELEASE_DP 25 psi; the metric gas-rate categories still read m³/d (not Sm³/d); the simulator CSV Unit column is not converted.
+  BLOCK_RELEASE_DP 25 psi; the simulator CSV Unit column is not converted.
 - **4.7 lanes** (PROJECT-NOTES 4.7): number format — about 470 `toFixed` results stay point-decimal with 1,5 on (a point is always a
   decimal mark there), DFIT engine message text and the Round 7 simulator texts (31 / 32 / 38) and the account admin counts (69) keep comma groups,
   grouped paste is handled only in type=number fields, sensitivity lists typed before a toggle are not rewritten, the setting is read from storage

@@ -1284,6 +1284,13 @@
         for (var i = 0; i < 100; i++) { var m = 0.5 * (lo + hi); if (G05(Math.exp(m)) < Gc) lo = m; else hi = m; }
         return Math.exp(0.5 * (lo + hi));
     }
+    function _CLbaseOf(C) {                                         // CL of the chain at the base inputs and the run's closure (once per context)
+        if (C._CLbase !== undefined) return C._CLbase;
+        C._CLbase = null;                                           // guard: the base evaluation itself takes no k
+        var b = fin(C.pcRef) ? _chain(C.pcRef, C, {}) : null;
+        C._CLbase = b && pos(b.CL) ? b.CL : null;
+        return C._CLbase;
+    }
     function _chain(pc, C, x) {
         x = x || {};
         var isip = fin(x.isip) ? x.isip : C.isip, Ep = fin(x.Ep) ? x.Ep : C.Ep, hf = fin(x.hf) ? x.hf : C.hf, hp = fin(x.hp) ? x.hp : C.hp;
@@ -1320,7 +1327,14 @@
             if (xf != null) out.xf = xf;
             out.CL = 2 * mG * Csys / (Math.PI * rp * Af * sqtp);
             var dpCL = 0.5 * (isip + pc) - pi;
-            if (C.kMode === 'lin' && pos(C.mL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * C.mL), 2);
+            // Nolte linear k: anchored on the reported point, k = k_pt·(CL / CL_base)²·(μ/μ0)·(φ0·c_t0)/(φ·c_t), CL_base = this chain at
+            // the base inputs and the run's closure (the run's own k can use other fluid properties than the chain — gas, measured
+            // 30× apart on q-gas-linear; 4.7 review). The band is not centred on the point when the geometry priors are skewed
+            // (h_f triangular towards the barrier): fixing E′ / h_f / h_p gives P50 within 1 % of the point
+            if (C.kMode === 'lin' && pos(C.kPt) && pos(mu) && pos(phi) && pos(ct)) {
+                var CLb = _CLbaseOf(C);
+                if (pos(CLb) && pos(out.CL)) out.k = C.kPt * Math.pow(out.CL / CLb, 2) * (pos(C.mu0) ? mu / C.mu0 : 1) * (pos(C.phi) && pos(C.ct) ? (C.phi * C.ct) / (phi * ct) : 1);
+            }
             else if (!C.kMode && pos(dpCL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * dpCL), 2);
         }
         // radial (k = (kh/μ)·μ/h) and model-match k: the point estimate with the drawn viscosity
