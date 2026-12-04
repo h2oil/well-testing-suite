@@ -50,7 +50,7 @@ const MB_CASES = [
 
 module.exports = { VERSION, SPEC_FIELDS, PLAN_FIELDS, DESIGN_CASES, MB_FIELDS, MB_CASES,
   REGISTRATION: {
-    tools: "PRiSM_toolCatalogueExtra.push({id:'design', label:'Test programme', modes:'*', open}) and {id:'matbal', label:'Material balance', modes:['pta','rta']}",
+    tools: "PRiSM_toolCatalogueExtra.push({id:'design', fn:'PRiSM_renderDesignTool', group:'Plan', title:'Test programme', sub:'Durations from objectives', modes:'*'}) and {id:'matbal', fn:'PRiSM_renderMatbalTool', group:'Analysis', title:'Material balance', sub:'In-place volume check', modes:'*'} (shape of 37: {id, fn, group, title, sub, modes})",
     panel: "PRiSM_registerTabPanel(2, {id:'prism_mb', title:'Material balance', order:60, when, render})",
     report: "PRiSM_reportSectionsExtra (frozen hook in 36, L7): {id:'design'|'matbal', title, order, when(), blocks()}",
     storage: "33 STATE_FIELDS gains 'design' and 'matbal' (lead, Wave 0); 29 PRISM_KEYS unchanged (they travel inside wts_prism_state)"

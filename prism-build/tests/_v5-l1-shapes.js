@@ -30,7 +30,7 @@ const PERIOD_FIELDS = {
   sepAtSample: 'null | {sep_psig, sep_F, gor_scf_stb, stable} — at the last sampling event in the period (E8)'
 };
 // Validation finding.
-const FINDING_FIELDS = { code: "'GAP'|'FROZEN'|'DUAL_GAUGE'|'CLOCK'|'MASS'|'CHOKE_RATE'|'RANGE'", severity: "'info'|'warn'", rows: '[index]', text: 'plain ≤ 200 chars', provisional: 'true for CHOKE_RATE (inherits the choke correlation status)' };
+const FINDING_FIELDS = { code: "'TIME_GAP'|'FROZEN'|'DUAL_GAUGE'|'CLOCK'|'MASS'|'CHOKE_RATE'|'RANGE'", severity: "'info'|'warn'", rows: '[index]', text: 'plain ≤ 200 chars', provisional: 'true for CHOKE_RATE (inherits the choke correlation status)' };
 
 // Rule R-CUM (frozen): a rate on row i applies to the interval (t_{i−1}, t_i]; the first row of a period opens the period and adds no volume.
 // Rule R-STAB (frozen): stable when the last `window_rows` rated rows of the period all lie within ±tol_pct of their mean, per channel.
@@ -51,7 +51,7 @@ const CASES = [
     note: 'hand: mean 1198.333; worst 18.333 / 1198.333 = 1.5299 % ≤ 5 %' },
   { id: 'L1-STAB-2', what: 'R-STAB fails', input: { rates: [1000, 1100, 1200, 1300], window_rows: 3, tol_pct: 5 }, expected: { stable: false, worst_pct: 8.3333 }, tol: 1e-3,
     note: 'mean 1200; worst 100 / 1200 = 8.333 %' },
-  { id: 'L1-VAL-GAP', what: 'gap longer than gapMax_h', input: { t: [0, 1, 2, 5], gapMax_h: 2 }, expected: { codes: ['GAP'], rows: [3] }, tol: 0 },
+  { id: 'L1-VAL-TIMEGAP', what: 'gap longer than gapMax_h', input: { t: [0, 1, 2, 5], gapMax_h: 2 }, expected: { codes: ['TIME_GAP'], rows: [3] }, tol: 0 },
   { id: 'L1-VAL-FROZEN', what: 'frozen value: frozenN = 4 identical consecutive WHP readings',
     input: { whp_psig: [850, 850, 850, 850, 842], frozenN: 4 }, expected: { codes: ['FROZEN'], rows: [0, 1, 2, 3] }, tol: 0 },
   { id: 'L1-VAL-DUAL', what: 'dual-gauge disagreement above tol_psi', input: { a_psig: [850, 851], b_psig: [849, 858], tol_psi: 5 }, expected: { codes: ['DUAL_GAUGE'], rows: [1] }, tol: 0 },
