@@ -124,13 +124,6 @@
 
     function _nowISO() { return new Date().toISOString(); }
 
-    function _slugify(s) {
-        return String(s == null ? 'project' : s)
-            .toLowerCase()
-            .replace(/[^a-z0-9-_]+/g, '-')
-            .replace(/^-+|-+$/g, '')
-            .substring(0, 60) || 'project';
-    }
 
     var EXT = '.h2oilproj';
 

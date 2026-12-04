@@ -24934,7 +24934,6 @@ function _arpsTimeToRate(qTarget, P) {
   return P.tsw + Math.log(P.qsw / qTarget) / P.Dmin;
 }
 
-function _arpsRate(t, params) { return _arpsQ(t, _arpsP(params)); }
 
 /**
  * Arps decline curve evaluator (rate vs time).
@@ -43018,7 +43017,6 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
 
     var TV_EPS = 1e-3;
     function _psi(d) { return Math.sqrt(d * d + TV_EPS * TV_EPS) - TV_EPS; }
-    function _psiSq(d) { return _psi(d); /* the residual */ }
 
     // Build the augmented residual vector.
     //   x        : full unknowns array [z_0..z_{N-1}, p_i]
@@ -43198,12 +43196,6 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
         return tv;
     }
 
-    // Smooth TV (matches ψ used in residuals).
-    function _tvSmooth(z) {
-        var tv = 0;
-        for (var j = 0; j < z.length - 1; j++) tv += _psi(z[j + 1] - z[j]);
-        return tv;
-    }
 
 
     // ═══════════════════════════════════════════════════════════════
@@ -43712,7 +43704,7 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
     //   that in the residual / Jacobian. For the simplified linear
     //   model only one extra unknown (k) needs to be added.
     //
-    //   THIS BLOCK PROVIDES THE HELPERS — the main PRiSM_deconvolve
+    //   (The unused depletion helpers were removed in 4.8.) The main PRiSM_deconvolve
     //   call uses the standard (constant-P̄) form by default and sets
     //   `gasDepletion: false` in the result diagnostics.
     //
@@ -43724,33 +43716,6 @@ G.PRiSM_formatWithCI = PRiSM_formatWithCI;
     //   lines we've intentionally deferred.
     //
     // ═══════════════════════════════════════════════════════════════
-
-    // Cumulative production at time t given step list (for diagnostics).
-    function _cumProduction(t, steps) {
-        // Σ q_i · (min(t, t_{i+1}) − t_i) over rate periods that have started.
-        var R = steps.length;
-        var Q = 0;
-        for (var i = 0; i < R; i++) {
-            var ts = steps[i].t_start;
-            if (ts >= t) break;
-            var te = (i + 1 < R) ? steps[i + 1].t_start : t;
-            if (te > t) te = t;
-            Q += steps[i].q * (te - ts);
-        }
-        return Q;
-    }
-
-    // Apply depletion correction to predicted pressures (linear in
-    // cumulative production). Returns a new array.
-    function _applyDepletion(pred, tObs, steps, kDepl) {
-        var n = pred.length;
-        var out = new Array(n);
-        for (var i = 0; i < n; i++) {
-            var Q = _cumProduction(tObs[i], steps);
-            out[i] = pred[i] - kDepl * Q;
-        }
-        return out;
-    }
 
 
     // ═══════════════════════════════════════════════════════════════
@@ -60198,13 +60163,6 @@ _registerPanel(6, {
 
     function _nowISO() { return new Date().toISOString(); }
 
-    function _slugify(s) {
-        return String(s == null ? 'project' : s)
-            .toLowerCase()
-            .replace(/[^a-z0-9-_]+/g, '-')
-            .replace(/^-+|-+$/g, '')
-            .substring(0, 60) || 'project';
-    }
 
     var EXT = '.h2oilproj';
 
@@ -101570,25 +101528,6 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var s2 = n > 2 ? ss / (n - 2) : 0, xm = sx / n;
         return { a: a, b: b, n: n, s: Math.sqrt(s2), seA: Math.sqrt(s2 * (1 / n + xm * xm / (sxx - n * xm * xm || 1e-300))), seB: Math.sqrt(s2 / ((sxx - n * xm * xm) || 1e-300)) };
     }
-    function _quadDev(x, y, i0, i1, lf) {   // max |quadratic − linear| fit over the window
-        var n = 0, xm = 0, i;
-        for (i = i0; i <= i1; i++) { n++; xm += x[i]; }
-        xm /= n;
-        var S = [0, 0, 0, 0, 0], T = [0, 0, 0];
-        for (i = i0; i <= i1; i++) { var u = x[i] - xm, u2 = u * u; S[0]++; S[1] += u; S[2] += u2; S[3] += u2 * u; S[4] += u2 * u2; T[0] += y[i]; T[1] += u * y[i]; T[2] += u2 * y[i]; }
-        // solve 3×3 normal equations
-        var M = [[S[0], S[1], S[2], T[0]], [S[1], S[2], S[3], T[1]], [S[2], S[3], S[4], T[2]]];
-        for (var c = 0; c < 3; c++) {
-            var piv = c; for (var r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
-            var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
-            if (Math.abs(M[c][c]) < 1e-300) return 0;
-            for (r = c + 1; r < 3; r++) { var f = M[r][c] / M[c][c]; for (var k = c; k < 4; k++) M[r][k] -= f * M[c][k]; }
-        }
-        var c2 = M[2][3] / M[2][2], c1 = (M[1][3] - M[1][2] * c2) / M[1][1], c0 = (M[0][3] - M[0][1] * c1 - M[0][2] * c2) / M[0][0];
-        var dev = 0;
-        for (i = i0; i <= i1; i++) { var uu = x[i] - xm, q = c0 + c1 * uu + c2 * uu * uu, l = lf.a + lf.b * x[i]; dev = Math.max(dev, Math.abs(q - l)); }
-        return dev;
-    }
     // prefix sums of 1, x, x², x³, x⁴, y, xy, x²y, y² (x centred) → every window's line and quadratic in O(1)
     function _prefix(x, y) {
         var n = x.length, xm = 0, i;
@@ -120529,7 +120468,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.7', reviewedSrc: 'd542b4fb', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: 'd6308a19', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',

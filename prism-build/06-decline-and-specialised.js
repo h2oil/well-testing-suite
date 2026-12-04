@@ -469,7 +469,6 @@ function _arpsTimeToRate(qTarget, P) {
   return P.tsw + Math.log(P.qsw / qTarget) / P.Dmin;
 }
 
-function _arpsRate(t, params) { return _arpsQ(t, _arpsP(params)); }
 
 /**
  * Arps decline curve evaluator (rate vs time).
