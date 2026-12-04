@@ -70,6 +70,8 @@ module.exports = [
         const out = tx.filter((t) => t.x < 0 || t.x > W - 30 || t.y < 0 || t.y > H);
         assert.deepStrictEqual(out.map((t) => t.s + '@' + Math.round(t.x) + ',' + Math.round(t.y)), [], 'labels inside the canvas at ' + w + ' px');
       }
+      const css = Array.from(app.document.querySelectorAll('style')).map((x) => x.textContent).join('\n');
+      assert.ok(css.indexOf('@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;') >= 0 && /#wos_stage canvas#wts_cv\{width:900px;max-width:none\}/.test(css), '2D schematic pans on a phone');
       assert.deepStrictEqual(app.errors.map((e) => e.message), [], 'no handler errors');
       app.hook.nav('home'); app.flush(5000);
     },
