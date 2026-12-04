@@ -41,6 +41,15 @@
 //   6. Effective height H(x) = flare tip / vent height + Δh(x). The flame
 //      length that SCREEN3 adds is not included (conservative).
 //   7. ppm = mg/m³ × 24.45 / MW (25 °C, 1 atm, the NIOSH / ACGIH basis).
+//   8. Calm wind and mixing lid (4.8.1, audit welltest-48-06; provisional — not
+//      verified against a published example): a 10 m wind or a wind at the
+//      release height below 2 m/s is "calm" (the plume model and the 1/u rise
+//      do not hold); the effective height H(x) is capped at an ASSUMED mixing
+//      height of 1,000 m (no lid reflection, no penetration model). When the
+//      wind is calm (which includes the 1 m/s floor) or the height is capped,
+//      a gas that stays below its limits is "not assessed" instead of ✓; the
+//      ✗ / ⚠ exceedance verdicts are unchanged. Below the cap and at 2 m/s or
+//      more every number is the 4.8 one.
 //
 // EXPOSURE LIMITS (defaults, editable; ppm)
 //   H2S : IDLH 100 (NIOSH); STEL 10 = NIOSH REL ceiling (10 min);
@@ -81,6 +90,8 @@
     var X_MIN = 10, X_MAX = 10000;                    // m, curve range
     var DEF_LIMITS = { h2sIdlh: 100, h2sStel: 10, h2sTwa: 1, so2Idlh: 100, so2Stel: 5, so2Twa: 2 };
     var TABLE_FT = [100, 250, 500, 1000, 2000, 3000, 5000, 10000, 20000, 32800];
+    // 4.8.1 (audit welltest-48-06): calm-wind threshold and the ASSUMED mixing height (provisional, D17)
+    var CALM_MS = 2, ZI_M = 1000;
 
     function sigma(cls, x) {
         var sy, sz, r = 1 / Math.sqrt(1 + 0.0001 * x);
@@ -154,7 +165,10 @@
 
         var hsM = hs * FT, u10M = u10 * MPH, TaK = (ta - 32) / 1.8 + 273.15;
         var hRef = Math.max(hsM, 10);
-        var u = Math.max(1, u10M * Math.pow(hRef / 10, P_EXP[cls]));
+        var uRel = u10M * Math.pow(hRef / 10, P_EXP[cls]);   // wind at the release height before the 1 m/s floor
+        var u = Math.max(1, uRel);
+        var floored = uRel < 1, calm = u10M < CALM_MS || uRel < CALM_MS;
+        var capH = Math.max(hsM, ZI_M);                       // the effective height never exceeds the assumed mixing height
         // Plume rise
         var QH_W = 0, F = 0, dhF = 0, xf = 0, stableUsed = false;
         if (src === 'flare') {
@@ -171,8 +185,9 @@
         function rise(x) { return F > 0 ? Math.min(dhF, 1.6 * Math.pow(F, 1 / 3) * Math.pow(x, 2 / 3) / u) : 0; }
         var qs = { so2: so2 * LBHR_GS, h2s: h2s * LBHR_GS };   // g/s
         // unit-release ground-level concentration, (g/m³) per (g/s)
+        function hAt(x) { return Math.min(hsM + rise(x), capH); }
         function chi1(x) {
-            var sg = sigma(cls, x), H = hsM + rise(x);
+            var sg = sigma(cls, x), H = hAt(x);
             return Math.exp(-H * H / (2 * sg.sz * sg.sz)) / (Math.PI * u * sg.sy * sg.sz);
         }
         function ppm(gas, x) { return qs[gas] * chi1(x) * 1000 * VM25 / MW[gas]; }
@@ -226,19 +241,30 @@
         };
         var table = TABLE_FT.map(function (xft) {
             var x = xft * FT, sg = sigma(cls, x), dh = rise(x);
-            return { x_ft: xft, x_m: x, sy_m: sg.sy, sz_m: sg.sz, rise_m: dh, H_m: hsM + dh, so2: ppm('so2', x), h2s: ppm('h2s', x) };
+            return { x_ft: xft, x_m: x, sy_m: sg.sy, sz_m: sg.sz, rise_m: dh, H_m: hAt(x), so2: ppm('so2', x), h2s: ppm('h2s', x) };
         });
         var warn = [];
         var u10ms = u10M;
         if (cls === 'A' && u10ms > 3) warn.push('Class A is normally limited to 10 m winds below about 3 m/s (6.7 mph).');
         if (cls === 'B' && u10ms > 5) warn.push('Class B is normally limited to 10 m winds below about 5 m/s (11 mph).');
         if ((cls === 'E' || cls === 'F') && u10ms > 5) warn.push('Stable classes E and F normally occur only with 10 m winds below about 5 m/s (11 mph) at night.');
+        var capped = hsM + dhF > capH;
+        var verdict = {};
+        ['so2', 'h2s'].forEach(function (gas) {
+            var E = ex[gas];
+            verdict[gas] = E.idlh.none ? 'none' : E.idlh.reached ? 'idlh' : E.stel.reached ? 'stel' : E.twa.reached ? 'twa' : (calm || capped) ? 'notAssessed' : 'ok';
+        });
         return {
             ok: true, src: src, cls: cls, limits: lim,
             q_gs: qs, u_ms: u, u_mph: u / MPH, p: P_EXP[cls], ta_K: TaK,
             qh_W: QH_W, qh_MMBtuhr: QH_W / MMBTUHR_W, F: F,
             rise_m: dhF, rise_ft: dhF / FT, xf_m: xf, xf_ft: xf / FT, stableRise: stableUsed,
-            hs_m: hsM, hEff_m: hsM + dhF, hEff_ft: (hsM + dhF) / FT,
+            hs_m: hsM, hEff_m: Math.min(hsM + dhF, capH), hEff_ft: Math.min(hsM + dhF, capH) / FT,
+            // 4.8.1 (audit welltest-48-06; provisional): calm wind, 1 m/s floor, assumed mixing-height cap, per-gas verdict
+            u10_ms: u10M, uRel_ms: uRel, calm: calm, windFloored: floored, calmLimit_ms: CALM_MS,
+            zi_m: ZI_M, zi_ft: ZI_M / FT, ziAssumed: true, heightCapped: capped, hEffUncapped_m: hsM + dhF, hEffUncapped_ft: (hsM + dhF) / FT,
+            assessed: !(calm || capped), verdict: verdict,
+            provisional: 'provisional — not verified against a published example',
             peak: pk, exceed: ex, table: table, curve: curve, warnings: warn,
             chi: function (gas, xm) { return ppm(gas, xm); }
         };
@@ -295,6 +321,21 @@
         return (e.fromEdge ? 'from the source' : 'from ' + ftx(e.from_ft)) + ' to ' + (e.toEdge ? 'beyond ' : '') + ftx(e.to_ft);
     }
 
+    // 4.8.1 (audit welltest-48-06): calm-wind / floor / mixing-height texts (each under 300 characters for the report capture)
+    function _why(r) {
+        var a = [];
+        if (r.calm) a.push(r.windFloored ? 'calm wind, floored at 1 m/s' : 'calm wind');
+        if (r.heightCapped) a.push('plume height capped at the assumed mixing height');
+        return a.join('; ');
+    }
+    function _calmWarn(r) {
+        var h = '';
+        if (r.calm) h += _warn('Calm wind: 10 m wind ' + _u(r.u10_ms / MPH, 'windSpeed', 1, 'mph', 2) + ', at release height ' + _u(r.uRel_ms / MPH, 'windSpeed', 1, 'mph', 2) +
+            ', below about ' + _u(r.calmLimit_ms / MPH, 'windSpeed', 1, 'mph', 0) + '. The Gaussian plume and the Briggs rise do not hold in calm air (the rise grows as 1/u, the wind meanders).');
+        if (r.windFloored) h += _warn('The wind at release height is below the model floor and is taken as ' + _u(1 / MPH, 'windSpeed', 1, 'mph', 0) + '.');
+        if (r.heightCapped) h += _warn('Effective height capped at an ASSUMED mixing height of ' + _u(r.zi_ft, 'length', 0, 'ft', 0) + ' (provisional — not verified against a published example). No lid reflection or plume penetration is modelled.');
+        return h;
+    }
     function _paint(r) {
         var res = _byId('ds_res');
         if (!res) return;
@@ -321,8 +362,9 @@
                 _row('Buoyancy flux F', _fmt(r.F, 2) + ' m⁴/s³') +
                 _row('Final plume rise', _u(r.rise_ft, 'length', 0, 'ft', 1) + (r.stableRise ? ' (stable formula)' : '')) +
                 _row('Distance to final rise', _u(r.xf_ft, 'length', 0, 'ft', 0)) : _row('Plume rise', 'none (cold vent, no buoyancy)')) +
-            _row('Effective height after final rise', _u(r.hEff_ft, 'length', 0, 'ft', 1)) +
-            r.warnings.map(_warn).join('') + '</div>';
+            _row('Effective height after final rise', _u(r.hEff_ft, 'length', 0, 'ft', 1) + (r.heightCapped ? ' (capped at the assumed mixing height)' : '')) +
+            (r.heightCapped ? _row('Effective height without the cap', _u(r.hEffUncapped_ft, 'length', 0, 'ft', 1)) : '') +
+            r.warnings.map(_warn).join('') + _calmWarn(r) + '</div>';
 
         // Exceedance
         var L = r.limits, rows = [], v = '';
@@ -335,6 +377,7 @@
             if (E.idlh.reached) v += _bad(nm + ' exceeds IDLH ' + _exText(E.idlh) + ' downwind.');
             else if (E.stel.reached) v += _warn(nm + ' exceeds the STEL ' + _exText(E.stel) + ' downwind; IDLH not reached.');
             else if (E.twa.reached) v += _warn(nm + ' exceeds the TWA ' + _exText(E.twa) + ' downwind.');
+            else if (r.verdict && r.verdict[gas] === 'notAssessed') v += _warn(nm + ' below the TWA: not assessed (' + _why(r) + '); the plume model cannot show a safe ground-level concentration here.');
             else v += _ok(nm + ' stays below the TWA at ground level at every distance.');
         });
         h += '<div class="rbox"><div class="rbox-title">Ground-Level Maximum &amp; Exceedance Distances</div>' +

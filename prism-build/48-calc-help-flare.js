@@ -65,7 +65,7 @@ shots: [S('view', 'Flare Emissions page', 0, ['#fe_qg@1', '#fe_ce@2']),
 S('res', 'Emissions box', '#fe_res .rbox:nth-child(2)')]
 }),
 
-dispersion: Q('dispersion', '60076f3d', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
+dispersion: Q('dispersion', '277b541e', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
 notDocumented: [N('^ds_(l|h2s|heat|frad|ta|calc|hs|useh2s)')],
 purpose: 'Ground-level SO2 and H2S downwind of a flare or vent against IDLH, STEL and TWA.',
 what: ['Gaussian plume with plume rise. Screening only.'],
@@ -80,7 +80,7 @@ inputs: L(['Source|ds_src|Flare', 'SO2 release rate|ds_so2|{{400|massRate}}|0 fo
 outputs: O(['Plume Rise & Effective Height|The plume spreads from **Effective height after final rise**.',
 'Ground-Level Maximum & Exceedance Distances|Peak ppm, where it occurs, and the band where each limit is exceeded.',
 'Concentration vs Distance|ppm by distance: read a fence line.']),
-verdicts: V(['⚠|Screening only|Always shown; design needs a site study.', '✓|stays below|No exposure zone.',
+verdicts: V(['⚠|Screening only|Always shown; design needs a site study.', '✓|stays below|No zone; not in calm air.',
 '⚠|exceeds the|Control access and monitor in the band.', '✗|exceeds IDLH|Keep people out; cut the release.',
 '⚠|normally|A needs wind below {{6.7|windSpeed|1}}; B, E, F below {{11|windSpeed|0}}.', '⚠|outside|Peak beyond the curves: rough only.']),
 verdictCases: [{ set: { ds_cls: 'E', ds_heat: '5000' } }, { set: { ds_src: 'vent', ds_so2: '0', ds_h2s: '100', ds_hs: '0', ds_u10: '5', ds_cls: 'F' } }],

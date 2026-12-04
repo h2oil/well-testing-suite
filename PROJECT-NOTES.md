@@ -27,6 +27,21 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   (SG 0.55–3, −40–400 °F, Cd 0.5–1.2, P2 below P1); a stored Choke Flow project gets P2 = 100 psig, so a WHP below ≈ 190 psig now reads
   sub-critical with a warning where the table assumed critical flow. New result rows carry one value each (CSV Number / Unit columns).
   Help headroom after this lane: metering file 2 B, sum ≈ 300 B raw / ≈ 75 B gzip — a later metering-help change needs a trim.
+- Lane safety (branch f481/safety; audit welltest-48-06, welldyn48-02, dfit_buildup-11; test tests/safety-f481.test.js SF1–SF4, each fails on
+  f1b386d). Dispersion (49-calc-dispersion): a 10 m or release-height wind below 2 m/s is "calm" (⚠ line), the 1 m/s floor has its own ⚠, and
+  the effective height H(x) is capped at an ASSUMED mixing height of 1,000 m (3,281 ft; provisional — not verified against a published example;
+  no lid reflection or penetration). When calm or capped, a gas below its TWA reads "⚠ … below the TWA: not assessed (…)" instead of the green ✓;
+  ✗ / ⚠ exceedances are unchanged; new compute keys calm / windFloored / heightCapped / zi_m / hEffUncapped_* / verdict / assessed. Page default
+  (20 mph, class D, 200 MMBtu/hr) and every case at ≥ 2 m/s below the cap are bit-identical to 4.8 (A/B against f1b386d: 2,499 of 3,900 grid cases
+  not calm and not capped, all identical in table / curve / peak / exceedances) (the audit case 2 mph: rise 1,017 m, h_eff
+  capped 1,000 m, verdict not assessed; 3 mph: calm, h_eff 767.8 m, not assessed). Deviation recorded: the default verdict of a calm or capped
+  case changes by design. Well Dynamics (49-calc-welldyn): a run stopped by a failed step / engine error shows "✗ The run stopped at h:mm:ss: …"
+  and "✗ Well state at the end: Stopped (step failed | engine error) (last computed: …)" in Checks and the run summary (report model too); the
+  recorder endState is unchanged (a replay or saved case of a failed run still reads its recorded end state: not changed); the test
+  forces the failure (the audit's ESP start-up case is checked only while it still fails, welldyn48-01 is another lane's). DFIT ↔ Build-up cross-check
+  (57-prism-dfit-aca): the depth is read from analysis.depth (input.depth kept for the legacy shape), so a real WTS_buildup.run analysis is now
+  compared (reference case: p* 4,002.01 + 0.35 × 100 = 4,037.01 psia at 10,000 ft). Help: dispersion / welldyn reviewedSrc restamped after review,
+  two verdict hints reworded within the per-file caps (caps not raised); help/user-guide.html regenerated.
 
 ## 2026-12-05 — v4.8 release: Engineering depth and polish
 
