@@ -10,11 +10,40 @@
 //          checked against an independent integral of the snapshot oil-meter rate and the batch list (SAMPLE_FLOW, 1,000 STB/d, 12 h:
 //          single batches 851–1,106 STB/d, the time-weighted rate 1,014.9 STB/d, factor 1.015)
 //   F48-4  the T-301 card shows the batch average and the meter factor, the batch table an MF column, WTS_state.sim.meterFactor
+//   F48-5  rig-aware steady block (simulator-results-ignore-rigup): with H-101 out handed over, the Choke / Heater / Separator rows,
+//          the heater segments and the Heater box come from the walk without the heater (separator 126.1 °F = WHT − J-T by hand, duty 0;
+//          4.7: 150 °F and 0.61 MMBtu/hr); the live engine with H-101 out settles within 0.5 °F of it; T-301 out marks its rows;
+//          no rig-up → the page of the goldens
+//   F48-6  Design vs live (simulator-improve-results-match-live): WTS_live.designVsLive against the rig-aware design point
+//          (window.wtsDesignView), Δ % = (live − design) / design by hand; the rates / press pop-ups open it; WTS_state.sim.designVsLive
+//   F48-7  CK-101 Sachdeva option (welltest-12): provisional label, gas only = the API 14B nozzle (15.14 MMscf/d), liquid only = the
+//          incompressible orifice by hand (12,391 bbl/d at 32/64, Cd 0.85), the default stream's gas capacity falls with the liquid
+//   F48-8  Beggs & Brill option (welltest-11): segments 1-4 take the Flowline page's march (dP = a direct WTS_flowline_march call,
+//          pattern and holdup shown), the choke outlet moves 157.86 → 159.6 psig at the defaults; the default law is unchanged
+//          (goldens) and a missing Flowline module falls back with a warning
 'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const GOLD = require('../wts-calc-golden.js');
 
 const WP = 'WTSF48';
 const J = (o) => JSON.parse(JSON.stringify(o));
 const text = (el) => String(el ? el.textContent : '').trim();
+const mix = (...a) => Object.assign({}, ...a);
+const BASE = GOLD.SETS[0].vals;
+const txt = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&deg;/g, '°').replace(/&mdash;/g, '—').replace(/&middot;/g, '·').replace(/&rarr;/g, '→').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+// the calcWTS region in the golden sandbox, optionally with the Flowline and Choke Performance modules (the option engines)
+function calc(withOpt) {
+  const C = GOLD.makeCalc(GOLD.hostRegion());
+  if (withOpt) {
+    const ectx = vm.createContext({ window: C.sandbox.window, console: { log() {}, warn() {}, error() {} }, Math, Date });
+    ['49-calc-flowline.js', '49-calc-chokeperf.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('// === SELF-TEST ===')[0], ectx, { filename: f }));
+  }
+  return C;
+}
+const res = (C) => C.sandbox.$('wts_res').innerHTML;
 
 function openWts(app) {
   const b = app.find('.nav-btn[data-p="wts"]');
@@ -140,6 +169,129 @@ module.exports = [
       const fx = m.factor.toFixed(3);
       assert.ok(t.indexOf(fx + ' (tank ÷ oil meter)') >= 0, 'factor ' + fx + ' shown');
       assert.ok(/MF/.test(t), 'MF column');
+    }
+  },
+  {
+    name: 'F48-5 rig-aware steady block: H-101 out → separator 126.1 °F = WHT − J-T by hand, duty 0, heater box replaced; the live engine agrees within 0.5 °F; T-301 out marks its rows',
+    wp: WP,
+    opts: false,
+    timeoutMs: 180000,
+    run(app, assert) {
+      const C = calc(false), r = C.run(BASE), f = r.flow, page0 = r.page.res;
+      assert.ok(Math.abs(f.nodes[4].T - 150) < 0.05 && f.heater.dutyMMBtuHr > 0.5, 'base: heated to 150 °F: ' + f.nodes[4].T + ' / ' + f.heater.dutyMMBtuHr);
+      assert.strictEqual(C.sandbox.window.wtsRenderResults(f, { heater: false }), true, 'painted');
+      const h = res(C), t = txt(h), D = C.sandbox.window.wtsDesignView();
+      assert.ok(h !== page0, 'the page changed with H-101 out (4.7: identical, the heater still heating)');
+      assert.ok(/Heater H-101 — OUT OF THE RIG-UP/.test(t) && /Fired duty 0\.000 MMBtu\/hr/.test(t), 'heater box: ' + t.slice(t.indexOf('Heater H-101 —'), t.indexOf('Heater H-101 —') + 220));
+      assert.ok(/Separator \(H-101 out\)/.test(t) && /Rig-up H-101 out/.test(t), 'rows and note');
+      // hand: no heating → the separator sees the choke outlet temperature less the small segment J-T: WHT − ΔT_JT(Pci − Pco') − seg ΔT
+      const dT = D.Tsep - 180;
+      assert.ok(D.basis === 'H-101 out' && Math.abs(D.Tsep - 126.15) < 0.1, 'design separator T ' + D.Tsep);
+      assert.ok(Math.abs(-dT - f.choke.dTjt) < 0.5, 'separator T = WHT − the choke J-T (' + f.choke.dTjt.toFixed(2) + ' °F) within the segment J-T: ' + dT.toFixed(2));
+      assert.ok(Math.abs(D.Pco - (f.choke.Pout - 5)) < 0.5, 'choke outlet without the 5 psi heater drop: ' + D.Pco.toFixed(2) + ' vs ' + f.choke.Pout.toFixed(2));
+      // the live engine with H-101 out (same host flow) settles on the same separator temperature
+      const sb = { console: { log() {}, warn() {}, error() {} }, Math, JSON, Object, Array, Number, String, isFinite, isNaN, Error, Float64Array, Int32Array, Uint8Array, Symbol, Map, Set };
+      sb.window = sb; vm.createContext(sb);
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '31-wts-sim.js'), 'utf8').split('// === SELF-TEST ===')[0], sb);
+      const sim = sb.WTS_sim.create(JSON.parse(JSON.stringify(f)), { rigup: { heater: false } });
+      for (let i = 0; i < 720; i++) sim.advance(10);
+      const Tl = sim.getState().sep.T;
+      assert.ok(Math.abs(Tl - D.Tsep) < 0.5, 'live separator ' + Tl.toFixed(2) + ' vs steady ' + D.Tsep.toFixed(2));
+      // T-301 out: the transfer segment and the gauge tank row are marked not in line
+      C.sandbox.window.wtsRenderResults(f, { gauge: false });
+      const t2 = txt(res(C));
+      assert.ok(/Surge→Gauge Tank not in line: T-301 out of the rig-up/.test(t2) && /Gauge Tank T-301 out of the rig-up/.test(t2), 'T-301 rows');
+      // the full rig-up handed over: no rig-up note and the base rows (the page adds only its v3.4.2 LP flare line box)
+      C.sandbox.window.wtsRenderResults(f, { heater: true, gauge: true });
+      const h3 = res(C);
+      assert.ok(!/Rig-up/.test(txt(h3)) && !/H-101 out/.test(h3) && h3.indexOf(page0.slice(0, page0.indexOf('Gas Properties'))) === 0, 'full rig-up: the base rows, no note');
+    }
+  },
+  {
+    name: 'F48-6 Design vs live: rows against the rig-aware design point, Δ % by hand; the pop-up and WTS_state.sim.designVsLive',
+    wp: WP,
+    integration: true,
+    timeoutMs: 240000,
+    run(app, assert) {
+      const sim = openWts(app);
+      sim.pause();
+      for (let i = 0; i < 720; i++) sim.advance(10);
+      app.win.WTS_live.hostResults && app.win.WTS_live._internals && 0;
+      const D = app.win.wtsDesignView && app.win.wtsDesignView();
+      assert.ok(D && D.basis === 'full rig-up' && D.Pwh === 3000, 'design point: ' + JSON.stringify(D && J(D)));
+      const st = sim.getState(), dv = J(app.win.WTS_live.designVsLive(st, sim, D));
+      const row = (k) => dv.rows.filter((r) => r.k === k)[0];
+      ['Pwh', 'Pco', 'Psep', 'Tsep', 'gas', 'oil', 'water', 'gor', 'bsw'].forEach((k) => assert.ok(row(k) && row(k).design !== null && row(k).live !== null, k + ' ' + JSON.stringify(row(k))));
+      // hand: the history mean of the last 300 s and Δ % = (live − design) / design × 100
+      const h = sim.getHistory('Psep'), tN = st.t; let s = 0, n = 0;
+      for (let i = 0; i < h.t.length; i++) if (h.t[i] >= tN - 300 - 1e-9) { s += h.y[i]; n++; }
+      const pm = s / n, rp = row('Psep');
+      assert.ok(Math.abs(rp.live - pm) < 1e-9, 'Psep live = 5-min mean ' + pm);
+      assert.ok(Math.abs(rp.d - (pm - D.Psep) / D.Psep * 100) < 1e-9, 'Δ % by hand');
+      const rg = row('gas');
+      assert.ok(Math.abs(rg.d - (st.rates.gas_mmscfd - 10) / 10 * 100) < 1e-9 && Math.abs(rg.d) < 5, 'gas Δ ' + rg.d);
+      assert.ok(Math.abs(row('Tsep').live - row('Tsep').design) < 1, 'separator T live ' + row('Tsep').live + ' design ' + row('Tsep').design);
+      // the rates pop-up carries the Design vs live button; it opens the table
+      const tile = app.find('[data-act="tile"][data-v="rates"]');
+      assert.ok(tile, 'rates tile');
+      app.click(tile); app.flush(50);
+      const b = app.find('.wtsl-pop [data-act="tile"][data-v="design"]');
+      assert.ok(b, 'Design vs live button in the rates pop-up');
+      app.click(b); app.flush(300);
+      const pt = text(app.find('.wtsl-pop'));
+      assert.ok(/Design vs live · full rig-up/.test(pt) && /Separator P/.test(pt) && /BS&W/.test(pt), 'pop-up: ' + pt.slice(0, 300));
+      app.flush(5600);
+      const sm = app.win.WTS_state.sim;
+      assert.ok(sm && sm.designVsLive && sm.designVsLive.rows.length === 9 && sm.designVsLive.basis === 'full rig-up', 'summary ' + JSON.stringify(sm && sm.designVsLive && sm.designVsLive.basis));
+    }
+  },
+  {
+    name: 'F48-7 CK-101 Sachdeva option (provisional): gas only = the API 14B nozzle, liquid only = the incompressible orifice by hand (12,391 bbl/d), liquid lowers the gas capacity',
+    wp: WP,
+    opts: false,
+    timeoutMs: 120000,
+    run(app, assert) {
+      const C = calc(true), opt = { wts_ckLaw: 'sachdeva' };
+      const g0 = C.run(mix(BASE, { wts_Qo: '0', wts_Qw: '0' })).flow, g1 = C.run(mix(BASE, opt, { wts_Qo: '0', wts_Qw: '0' })).flow;
+      assert.strictEqual(g1.laws.ck1, 'sachdeva', 'laws.ck1');
+      assert.ok(Math.abs(g1.choke.QmaxMMscfd - g0.choke.QmaxMMscfd) / g0.choke.QmaxMMscfd < 0.002, 'gas only: ' + g1.choke.QmaxMMscfd.toFixed(3) + ' vs nozzle ' + g0.choke.QmaxMMscfd.toFixed(3));
+      // liquid only: Q = Cd·A·√(2·g_c·144·ρ_L·Δp) / ρ_L by hand (ρ_L of 1,000 STB/d oil at API 35 + 200 bbl/d water)
+      const rl = C.run(mix(BASE, opt, { wts_Qg: '0' })), L = rl.flow;
+      const rhoO = 141.5 / (35 + 131.5) * 62.4, rhoL = (1000 * rhoO + 200 * 62.4) / 1200, A = Math.PI / 4 * Math.pow(32 / 64 / 12, 2);
+      const dp = (L.choke.Pin + 14.696) - (L.choke.Pout + 14.696);
+      const qHand = 0.85 * A * Math.sqrt(2 * 32.174 * 144 * rhoL * dp) / rhoL * 86400 / 5.614583;
+      assert.ok(Math.abs(L.choke.QLcapBpd - qHand) / qHand < 0.001, 'liquid only: ' + L.choke.QLcapBpd.toFixed(1) + ' vs hand ' + qHand.toFixed(1));
+      assert.ok(L.choke.regime === 'Subcritical', 'liquid only is never critical: ' + L.choke.regime);
+      // the default stream: gas capacity below the gas-only nozzle (liquid takes part of the bean)
+      const d0 = C.run(BASE).flow, d1 = C.run(mix(BASE, opt));
+      assert.ok(d1.flow.choke.QmaxMMscfd < 0.9 * d0.choke.QmaxMMscfd, 'with liquid ' + d1.flow.choke.QmaxMMscfd.toFixed(2) + ' < gas law ' + d0.choke.QmaxMMscfd.toFixed(2));
+      assert.ok(/Sachdeva et al\. \(1986\).*provisional/.test(txt(d1.page.warn)) && /provisional/.test(txt(d1.page.res)), 'provisional label');
+      // a page without the Choke Performance module: the gas law with a warning
+      const C0 = calc(false), n = C0.run(mix(BASE, opt));
+      assert.ok(Math.abs(n.flow.choke.QmaxMMscfd - d0.choke.QmaxMMscfd) < 1e-9 && n.flow.laws.ck1 === 'gas (fallback)' && /Choke Performance module is not loaded/.test(txt(n.page.warn)), 'fallback');
+      assert.ok(d0.laws.ck1 === undefined && d0.choke.law === undefined, 'default: no new keys');
+    }
+  },
+  {
+    name: 'F48-8 Beggs & Brill option: segments 1-4 = a direct WTS_flowline_march (pattern, holdup); choke outlet 157.86 → 159.6 psig; default unchanged; fallback warning',
+    wp: WP,
+    opts: false,
+    timeoutMs: 180000,
+    run(app, assert) {
+      const C = calc(true), d = C.run(BASE).flow, r = C.run(mix(BASE, { wts_lineLaw: 'bb' })), b = r.flow, W = C.sandbox.window;
+      assert.strictEqual(b.laws.line, 'bb', 'laws.line');
+      b.segs.slice(0, 4).forEach((sg, i) => {
+        assert.strictEqual(sg.law, 'bb', 'seg ' + (i + 1) + ' law');
+        const m = W.WTS_flowline_march([{ name: 'x', len: sg.L, id: sg.ID, dz: 0 }], { qo: 1000, qw: 200, qg: 10, api: 35, sgg: 0.65, sgw: 1.0 }, sg.P0, sg.T0, sg.T0, { rough: 0.0018, payne: true });
+        assert.ok(Math.abs(m.dp - sg.dP) < 1e-9, 'seg ' + (i + 1) + ' dP ' + sg.dP + ' = march ' + m.dp);
+        assert.ok(typeof sg.pattern === 'string' && sg.hl > 0 && sg.hl < 1, 'pattern / holdup');
+      });
+      assert.ok(Math.abs(d.choke.Pout - 157.86) < 0.01 && Math.abs(b.choke.Pout - 159.56) < 0.05, 'choke outlet ' + d.choke.Pout.toFixed(2) + ' → ' + b.choke.Pout.toFixed(2));
+      assert.ok(b.segs[2].dP > d.segs[2].dP, 'slip holdup raises the loss of the choke → heater segment');
+      assert.ok(!/provisional/.test(txt(r.page.res)) && /Beggs & Brill \(Payne\)/.test(txt(r.page.res)), 'label (verified, not provisional)');
+      assert.ok(d.laws.line === undefined && d.segs[0].law === undefined, 'default: no new keys');
+      const n = calc(false).run(mix(BASE, { wts_lineLaw: 'bb' }));
+      assert.ok(Math.abs(n.flow.choke.Pout - d.choke.Pout) < 1e-9 && /Flowline module is not loaded/.test(txt(n.page.warn)), 'fallback: ' + txt(n.page.warn).slice(0, 200));
     }
   }
 ];
