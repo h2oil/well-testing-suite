@@ -4,8 +4,9 @@
 // P2 Mini WellOS levels panel (livedata-13): at a 360 CSS px canvas the four groups are stacked in 4 rows of a
 //    340 px canvas (drawn at about 1.06 ×, was 1200 px at 0.3 ×) and every label stays inside the canvas; at 520 px
 //    2 rows of 640 px; the wide panel (1200 × 230) is unchanged from 600 px up.
-// P3 Mini WellOS trend chart: below 600 CSS px drawn at its CSS width (was 1100 × 300 at about 0.28 ×), 72 px per
-//    trended variable, every name / value / high / low label inside the canvas; 1100 × 300 from 600 px up.
+// P3 Mini WellOS trend chart: below 480 CSS px drawn at its CSS width (was 1100 × 300 at about 0.28 ×), 72 px per
+//    trended variable, every name / value / high / low label inside the canvas; 1100 × 300 from 480 px up (the desktop
+//    chart is 588 CSS px wide at a 1280 px window and must not change).
 'use strict';
 const WP = 'POLISH48';
 const navBtn = (app, key) => app.find('.nav-btn[data-p="' + key + '"]');
@@ -28,10 +29,12 @@ function textBoxes(cv) {
 
 module.exports = [
   {
-    name: 'P1 phone header: More button toggles the File / Units / Export rows, navigation closes them', wp: WP,
+    name: 'P1 phone header: Tools button toggles the File / Units / Export rows, navigation closes them', wp: WP,
     run(app, assert) {
       const b = app.el('pgMoreBtn'), h = b && b.parentNode;
-      assert.ok(b && h && /\bpage-header\b/.test(h.className), 'More button inside .page-header');
+      assert.ok(b && h && /\bpage-header\b/.test(h.className), 'Tools button inside .page-header');
+      // labelled Tools, not More: the help sends phone users to the simulator toolbar's More menu
+      assert.ok(/Tools/.test(b.textContent) && !/More/.test(b.textContent), 'button text: ' + b.textContent);
       assert.strictEqual(b.getAttribute('aria-expanded'), 'false');
       app.click(b);
       assert.ok(h.classList.contains('ph-more'), 'opened');
@@ -79,7 +82,7 @@ module.exports = [
     },
   },
   {
-    name: 'P3 Mini WellOS trend chart: drawn at its CSS width below 600 px, wide from 600 px up; labels inside', wp: WP,
+    name: 'P3 Mini WellOS trend chart: drawn at its CSS width below 480 px, wide from 480 px up; labels inside', wp: WP,
     opts: { console: 'capture' },
     run(app, assert) {
       app.click(navBtn(app, 'wellos')); app.flush(1500);
@@ -99,8 +102,10 @@ module.exports = [
       assert.deepStrictEqual(outside(360, cv.height), [], 'labels inside at 360 px');
       tx = draw(300);
       assert.strictEqual(cv.width, 300, 'canvas width at 300 px');
-      tx = draw(700);
-      assert.strictEqual(cv.width, 1100, 'wide chart from 600 px up');
+      tx = draw(588);
+      assert.strictEqual(cv.width, 1100, 'desktop chart (588 CSS px at a 1280 px window) unchanged');
+      tx = draw(480);
+      assert.strictEqual(cv.width, 1100, 'wide chart from 480 px up');
       assert.strictEqual(cv.height, 300, 'wide chart height');
       assert.deepStrictEqual(outside(1100, 300), [], 'labels inside the wide chart');
       assert.deepStrictEqual(app.errors.map((e) => e.message), [], 'no handler errors');

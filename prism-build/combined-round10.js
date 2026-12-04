@@ -3215,10 +3215,11 @@ function createController(root) {
     function drawTrends() {
         var cv = q('#wos_trend'); if (!cv || !cv.getContext) return;
         // Layout by the canvas's CSS width (4.8): the 1100 × 300 chart was drawn at about 0.28 × on a phone (3 px text).
-        // Below 600 CSS px the canvas is drawn at its CSS width (min 300) with 72 px per trended variable: name and
-        // value on a line above each lane, the lane across the whole width, its high / low inside the lane.
+        // Below 480 CSS px (a phone; the desktop chart is 588–692 CSS px wide, unchanged) the canvas is drawn at its CSS
+        // width (min 300) with 72 px per trended variable: name and value on a line above each lane, the lane across the
+        // whole width, its high / low inside the lane.
         var cssW = 0; try { cssW = cv.clientWidth || 0; } catch (e) { cssW = 0; }
-        var keys = u.trend.slice(0, 6), phone = cssW > 0 && cssW < 600;
+        var keys = u.trend.slice(0, 6), phone = cssW > 0 && cssW < 480;
         var TW = phone ? Math.max(300, Math.round(cssW)) : 1100, TH = phone ? Math.max(1, keys.length) * 72 + 24 : 300;
         if (cv.width !== TW || cv.height !== TH) { cv.width = TW; cv.height = TH; }
         var ctx = cv.getContext('2d'); if (!ctx) return;

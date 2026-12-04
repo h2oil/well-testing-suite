@@ -765,7 +765,7 @@
         }
         /* ── Phone header (4.8) ──
            Below 600 px the header is one title row plus one tools row (Well menu, Quick Report and the
-           "More" button); File, Units / Std / 1,5 and the export buttons open under "More" (#pgMoreBtn,
+           "Tools" button); File, Units / Std / 1,5 and the export buttons open under "Tools" (#pgMoreBtn,
            .page-header.ph-more), so the page content starts near the top of the first screen. Above 600 px
            the button is not shown and the header is unchanged. */
         .pg-more { display: none; }
@@ -925,7 +925,7 @@
         <div id="wtsTermsNote" class="wts-terms-note" role="region" aria-label="Terms of Use" hidden><p>By continuing to use the Well Testing Suite you accept the <a href="terms.html" id="wtsTermsNoteLink" target="_blank" rel="noopener">Terms of Use</a>. Results are aids to engineering judgement: check them, and have a competent person approve any operational decision.</p><button type="button" id="wtsTermsNoteOk">OK</button></div>
         <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px">
           <div class="pg-head"><!--help-host-patch:H3--><div><h2 id="pgTitle">Dashboard</h2><p id="pgSub">Select a module to get started</p></div><button type="button" id="pgHelpBtn" class="pg-help" aria-label="Help for this page" title="Help for this page (F1)" hidden>?</button></div>
-          <button type="button" id="pgMoreBtn" class="pg-more" aria-expanded="false" title="File, units and export tools">&#8943; More</button>
+          <button type="button" id="pgMoreBtn" class="pg-more" aria-expanded="false" title="File, units and export tools" aria-label="Page tools: file, units and export">&#8943; Tools</button>
           <div class="page-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
             <!-- ACCT:START --><div id="wts_account_host"></div><!-- ACCT:END -->
             <!-- Well switcher (multi-well projects). Wired by prism-build/29-multiwell.js. -->
@@ -120469,7 +120469,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.8', reviewedSrc: 'cac6087d', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: '3ff3f93f', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -184148,10 +184148,11 @@ function createController(root) {
     function drawTrends() {
         var cv = q('#wos_trend'); if (!cv || !cv.getContext) return;
         // Layout by the canvas's CSS width (4.8): the 1100 × 300 chart was drawn at about 0.28 × on a phone (3 px text).
-        // Below 600 CSS px the canvas is drawn at its CSS width (min 300) with 72 px per trended variable: name and
-        // value on a line above each lane, the lane across the whole width, its high / low inside the lane.
+        // Below 480 CSS px (a phone; the desktop chart is 588–692 CSS px wide, unchanged) the canvas is drawn at its CSS
+        // width (min 300) with 72 px per trended variable: name and value on a line above each lane, the lane across the
+        // whole width, its high / low inside the lane.
         var cssW = 0; try { cssW = cv.clientWidth || 0; } catch (e) { cssW = 0; }
-        var keys = u.trend.slice(0, 6), phone = cssW > 0 && cssW < 600;
+        var keys = u.trend.slice(0, 6), phone = cssW > 0 && cssW < 480;
         var TW = phone ? Math.max(300, Math.round(cssW)) : 1100, TH = phone ? Math.max(1, keys.length) * 72 + 24 : 300;
         if (cv.width !== TW || cv.height !== TH) { cv.width = TW; cv.height = TH; }
         var ctx = cv.getContext('2d'); if (!ctx) return;
