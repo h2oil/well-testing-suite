@@ -32,7 +32,7 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', 'a0b552c0', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', '802ae726', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
 what: ['One engine with [[sephand]]: K by orientation, foaming and mist pad; gas above the liquid (horizontal) or the full bore (vertical); water from the [[glossary#bsw|BS&W]]; target 3, 5 or 10 minutes by foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
@@ -48,7 +48,7 @@ tips: ['Low pressure tends to fail the gas check; high liquid rates fail retenti
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
-g.sephand = A(S('sephand', '48e57160', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
+g.sephand = A(S('sephand', 'fcf14985', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
 purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
 what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
 'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],

@@ -29,7 +29,7 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '78a3d4cb', 'wts_esdhi_', {
+esdhi: Gd('esdhi', '02934464', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
@@ -80,7 +80,7 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', 'c0b7a7ef', '', {
+hydrate: Gd('hydrate', '532e4ed7', '', {
 keywords: ['methanol', 'glycol'],
 notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~as segment 2'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
@@ -151,7 +151,7 @@ refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, 
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
 }),
-liquidline: Gd('liquidline', 'c5133f7a', 'wts_ll_', {
+liquidline: Gd('liquidline', '5211d774', 'wts_ll_', {
 keywords: ['blowby', 'LCV'],
 notDocumented: ['calc_btn~' + ST + '4', 'gor~read-only, gas rate ÷ oil rate'],
 purpose: 'Gas blowby through a failed-open separator dump valve: is a restrictive orifice needed, and does it protect the tank?',
