@@ -171,7 +171,7 @@ related: ['choke', 'gaspvt', 'wts'],
 shots: [Sv('Choke Performance page, default inputs', ['#ck_fluid~1', '#ck_size~2']),
 Sr('Checks box', ['#ck_res .rbox:nth-child(3) > div:nth-child(2)~3'], { target: '#ck_res .rbox:nth-child(3)' })]
 }),
-mcfshr: Gd('mcfshr', '05c7ee16', {
+mcfshr: Gd('mcfshr', '25f7c25f', {
 purpose: 'Meter correction factor and shrinkage from turbine meter and surge tank readings.',
 what: ['MCF = tank volume moved ÷ metered volume; at {{60|temperature}} with the gravity and temperatures (Table 6A).'],
 when: ['Oil meter against the tank.', 'Shrinkage in the tank.'],

@@ -193,7 +193,11 @@ module.exports = [
       W.calcChoke();
       assert.near(rv(app, 'c_res', 'Gas Rate'), q1, 0.051, 'rate depends on absolute pressures only');
       assert.near(rv(app, 'c_res', 'Intermediate Pressure') + 2.496, p2a, 0.11, 'P2 gauge shifts by the atmosphere difference');
-      assert.ok(q1 < q0, 'lower absolute upstream pressure → lower critical gas rate');
+      assert.ok(q1 < q0, 'lower absolute upstream pressure → lower critical gas rate (4,146.7 → 4,139.6 MSCF/D)');
+      // hand: total ratio (abs) = (500 + Patm)/(1500 + Patm): 514.696/1514.696 = 0.3398 → 512.2/1512.2 = 0.3387
+      set(app, { c_patm: '12.2', c_P1: '1500', c_P3: '500' });
+      W.calcChoke();
+      assert.near(rv(app, 'c_res', 'Total Pressure Ratio (abs)'), 512.2 / 1512.2, 0.0006);
       // Turbine: cavitation margin = P + Patm − Pv = 500 + 12.2 − 0.3 = 511.9 psi (was 514.4 at the fixed 14.7)
       app.hook.nav('turbmeter');
       W.calcTurbMeter();
@@ -228,6 +232,14 @@ module.exports = [
       assert.near(rv(app, 'ms_res', 'MCF'), mcf, 6e-7, 'MCF = (ΔV_tank·CTL_tank)/(ΔV_meter·CTL_meter)');
       assert.ok(mcf > 1.0095 && mcf < 1.0100, '20 °F on 35 API ≈ +0.97 %: ' + mcf);
       assert.near(rv(app, 'ms_res', 'Shrinkage %'), 15, 1e-9, 'shrinkage at one tank temperature (CTL cancels)');
+      // metric: the 60 °F basis is shown in °C
+      app.win.WTS_units.setSystem('metric');
+      app.hook.nav('home'); app.hook.nav('mcfshr');
+      app.win.calcMCFShr();
+      assert.ok(/at 15\.56 °C/.test(app.el('ms_res').textContent) && !/°F/.test(app.el('ms_res').textContent), 'metric basis text');
+      assert.near(rv(app, 'ms_res', 'MCF'), mcf, 2e-6, 'same MCF in metric');
+      app.win.WTS_units.setSystem('imperial');
+      app.hook.nav('home'); app.hook.nav('mcfshr');
       set(app, { ms_tt: '' });
       app.win.calcMCFShr();
       assert.ok(/leave all three blank/.test(app.el('ms_res').textContent), 'partial entry refused');
