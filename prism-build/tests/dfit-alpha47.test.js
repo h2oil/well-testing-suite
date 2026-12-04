@@ -115,6 +115,8 @@ module.exports = [
       assert.ok(/provisional — not calibrated/.test(sheet.csv), 'frac sheet says provisional');
       const ex = w.PRiSM_dfit_exportText(ref.run, 'default', {});
       assert.ok(ex && /# P10 \/ P50 \/ P90 are provisional — not calibrated/.test(ex.text), 'export says provisional');
+      const rm = w.PRiSM_dfit_reportModel(ref.run, {});
+      assert.ok(rm && /P10 \/ P50 \/ P90 are provisional — not calibrated/.test(JSON.stringify(rm)), 'report model says provisional');
     },
   },
 ];
