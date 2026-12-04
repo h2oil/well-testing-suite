@@ -2186,16 +2186,18 @@ document.addEventListener('wts:unit-system-changed', (ev) => {
     });
 });
 // 4.7 (crosscut-02): the decimal-comma option changes the number format of every result. 50-a11y fires
-// 'wts:number-format-changed' and then a same-system 'wts:unit-system-changed', so every page with its own unit listener
-// (plug-in calculators, Test System Safety, simulator, PRiSM) re-runs its shown results. A host page is rendered again
-// first (restore; the result boxes its calc does not redraw on render are cleared) and the list above then re-runs
-// its results, so no result stays on screen in the old format, where an export would read it with the new one
-// (1,500 → 1.5). The simulator page (wts) re-formats through its own listener and the __UNIT_RECALC entry.
-const __FMT_RERENDER_SKIP = { home:1, prism:1, dca:1, pta:1, wts:1, releasenotes:1, gaevents:1, privacy:1, wells:1, account:1, admin:1,
+// 'wts:number-format-changed' and then a same-system 'wts:unit-system-changed', so the plug-in calculators, the Test
+// System Safety pages and the simulator re-run their shown results from their own unit listeners. A host page, PRiSM
+// (its data preview and rail do not follow a unit event) and the plug-in pages without a unit listener (historian,
+// modbus) are rendered again first (restore; result boxes a calc does not redraw on render are cleared); the list
+// above then re-runs the host results that were shown. So no result stays on screen in the old format, where an
+// export would read it with the new one (1,500 → 1.5).
+const __FMT_RERENDER_SKIP = { home:1, wts:1, releasenotes:1, gaevents:1, privacy:1, wells:1, account:1, admin:1,
     esdhi:1, esdlo:1, hydrate:1, liquidline:1, pipelife:1 };
+const __FMT_RERENDER_REG = { historian:1, modbus:1 };
 let __fmtRecalc = null;   // results shown before the re-render: re-run after it
 document.addEventListener('wts:number-format-changed', () => {
-    if(__FMT_RERENDER_SKIP[page] || (window.WTS_calcRegistry && window.WTS_calcRegistry[page])) return;
+    if(__FMT_RERENDER_SKIP[page] || (window.WTS_calcRegistry && window.WTS_calcRegistry[page] && !__FMT_RERENDER_REG[page])) return;
     const shown = (__UNIT_RECALC[page] || []).filter(([fn, resId]) => { const r = $(resId); return r && r.querySelector && r.querySelector('.rrow'); });
     try { render(); } catch(e) { console.warn('[format] re-render failed', e); }
     __fmtRecalc = shown;
@@ -2786,7 +2788,7 @@ function _labelUnit(label) {
     const m = /\s\(((?:[^()]|\([^()]*\))+)\)\s*$/.exec(String(label || ''));   // "Rate (BPD)", not "point(s)"
     if(!m) return '';
     const u = m[1].trim();
-    return _knownUnitLabels().has(u) ? u : '';
+    return (u.length >= 2 || u === '%') && _knownUnitLabels().has(u) ? u : '';   // "(V)", "(d)", "(A)" may be a name, not a unit
 }
 // a select whose option value is a plain number shown at the start of its label ("5,000 psi (34.5 MPa)" = 5000): that
 // value is the CSV / JSON Number, whatever the label's number format (a hand-written label keeps its comma groups)
@@ -188051,8 +188053,7 @@ G.WTS_modbusBridgeSetup = {
   function $(id) { return HAS_DOC ? document.getElementById(id) : null; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function num(n) { n = Number(n); return isFinite(n) ? n : 0; }
-  function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
-  function int(n) { var s = String(Math.round(num(n))); return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function int(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function day(iso) { return iso ? esc(String(iso).slice(0, 10)) : '—'; }
   function when(iso) { if (!iso) return '—'; var s = String(iso); return esc(s.slice(0, 10) + ' ' + s.slice(11, 16)); }
   // the app's decimal-comma setting (50-a11y) for every decimal on the page
