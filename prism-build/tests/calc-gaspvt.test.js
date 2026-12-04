@@ -282,7 +282,7 @@ module.exports = [
       U.setSystem('metric');
       try {
         open(app);
-        assert.match(String(app.el('gp_p').closest('.fg-item').querySelector('label').textContent), /\(kPa\)/, 'pressure label');
+        assert.match(String(app.el('gp_p').closest('.fg-item').querySelector('label').textContent), /\(kPa\(a\)\)/, 'pressure label'); // 4.7 (units-04): absolute pressure reads kPa(a)
         assert.match(String(app.el('gp_t').closest('.fg-item').querySelector('label').textContent), /\(°C\)/, 'temperature label');
         ['z', 'zHY', 'Tpc', 'Ppc', 'Bg_ft3scf', 'rho', 'mu', 'cg', 'c', 'k'].forEach((k) => assert.rel(S(app)[k], imp[k], 1e-6, 'metric ' + k));
         assert.rel(S(app).sep.zDAK, imp.sep.zDAK, 1e-6, 'metric separator Z');

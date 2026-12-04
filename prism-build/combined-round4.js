@@ -223,18 +223,22 @@
         },
         // Gas volume / rate (canonical = m³, so MMSCF -> 28316.8 m³;
         // the metric unit is 1000 m³, so factor on metric = 1000). Label
-        // "10³ m³" — "Mm³" reads as million m³ (audit G2).
+        // "10³ Sm³" — "Mm³" reads as million m³ (audit G2). 4.7 (units-07):
+        // every STANDARD gas volume is labelled Sm³ (it was m³/d here and
+        // Sm³/d on other pages); by default an Sm³ is at the same base as the
+        // scf (a pure volume factor), the optional metric gas basis (Sm³ at
+        // 15 °C / 101.325 kPa, GAS_STD below) scales these factors.
         gasVolume: {
             imperial: { unit: 'MMSCF', label: 'MMSCF',  factor: 28316.8, offset: 0 },
-            metric:   { unit: 'Mm3',   label: '10³ m³', factor: 1000,    offset: 0 }
+            metric:   { unit: 'Mm3',   label: '10³ Sm³', factor: 1000,   offset: 0 }
         },
         gasRate: {
             imperial: { unit: 'MMSCFD', label: 'MMSCFD',   factor: 28316.8, offset: 0 },
-            metric:   { unit: 'Mm3/d',  label: '10³ m³/d', factor: 1000,    offset: 0 }
+            metric:   { unit: 'Mm3/d',  label: '10³ Sm³/d', factor: 1000,   offset: 0 }
         },
         gasRateSmall: {
             imperial: { unit: 'MSCFD', label: 'MSCFD', factor: 28.3168, offset: 0 },
-            metric:   { unit: 'm3/d',  label: 'm³/d',  factor: 1,       offset: 0 }
+            metric:   { unit: 'm3/d',  label: 'Sm³/d', factor: 1,       offset: 0 }
         },
         // Liquid rate.
         liquidRate: {
@@ -315,7 +319,7 @@
         // Heating value (energy per gas volume).
         heatingValue: {
             imperial: { unit: 'BTU/SCF', label: 'BTU/SCF', factor: 0.0372589, offset: 0 },
-            metric:   { unit: 'MJ/m3',   label: 'MJ/m³',   factor: 1,         offset: 0 }
+            metric:   { unit: 'MJ/m3',   label: 'MJ/Sm³',  factor: 1,         offset: 0 }
         },
         // Force.
         force: {
@@ -360,9 +364,9 @@
         noise:    { imperial: { unit: 'dBA',  label: 'dBA',  factor: 1, offset: 0 }, metric: { unit: 'dBA',  label: 'dBA',  factor: 1, offset: 0 } },
         ratio:    { imperial: { unit: '',     label: '',     factor: 1, offset: 0 }, metric: { unit: '',     label: '',     factor: 1, offset: 0 } },
         // Gas-oil ratio: 1 scf/STB = 0.0283168 m³ / 0.158987 m³ = 0.178108 sm³/sm³.
-        gor:      { imperial: { unit: 'scf/stb', label: 'SCF/STB', factor: 0.0283168466 / 0.158987294928, offset: 0 }, metric: { unit: 'sm3/sm3', label: 'sm³/sm³', factor: 1, offset: 0 } },
+        gor:      { imperial: { unit: 'scf/stb', label: 'SCF/STB', factor: 0.0283168466 / 0.158987294928, offset: 0 }, metric: { unit: 'sm3/sm3', label: 'Sm³/Sm³', factor: 1, offset: 0 } },
         // Condensate-gas ratio: 1 bbl/MMscf = 0.158987 m³ / 28316.8 m³ = 5.61458 m³/10⁶ m³.
-        cgr:      { imperial: { unit: 'bbl/MMscf', label: 'bbl/MMscf', factor: 0.158987294928 / 28316.8466 * 1e6, offset: 0 }, metric: { unit: 'm3/1e6m3', label: 'm³/10⁶ m³', factor: 1, offset: 0 } },
+        cgr:      { imperial: { unit: 'bbl/MMscf', label: 'bbl/MMscf', factor: 0.158987294928 / 28316.8466 * 1e6, offset: 0 }, metric: { unit: 'm3/1e6m3', label: 'm³/10⁶ Sm³', factor: 1, offset: 0 } },
         // Productivity index: 1 STB/d/psi = 0.158987 m³/d / 6.89476 kPa = 0.0230592 m³/d/kPa.
         productivityIndex: { imperial: { unit: 'stb/d/psi', label: 'STB/d/psi', factor: 0.158987 / 6.89476, offset: 0 }, metric: { unit: 'm3/d/kPa', label: 'm³/d/kPa', factor: 1, offset: 0 } },
         time:     { imperial: { unit: 'hr',   label: 'hr',   factor: 1, offset: 0 }, metric: { unit: 'hr',   label: 'hr',   factor: 1, offset: 0 } },
@@ -1636,6 +1640,27 @@
     // the page, converts its visible value, and rewrites its label.
     // Idempotent: if oldSystem == newSystem, returns immediately.
     // ───────────────────────────────────────────────────────────────
+    // Walk every tagged input across the page and flip it fromSys -> toSys
+    // (memo-exact round trip, see _convertInputEl). only(cat) limits the walk
+    // (the metric gas basis re-shows the standard-gas fields only).
+    function _flipAll(fromSys, toSys, only, relabel) {
+        var inputs;
+        try { inputs = document.querySelectorAll('[data-wts-unit-cat]'); } catch (e) { inputs = []; }
+        for (var i = 0; i < inputs.length; i++) {
+            var el = inputs[i];
+            if (!el || !('value' in el)) continue;
+            var cat = (el.dataset && el.dataset.wtsUnitCat) ||
+                      (el.getAttribute && el.getAttribute('data-wts-unit-cat'));
+            if (!cat || (only && !only(cat))) continue;
+            _convertInputEl(el, cat, fromSys, toSys);
+            el.__wts_flipped = true;
+            if (relabel) {
+                var lab = _findLabelFor(el);
+                if (lab) _updateLabelText(lab, cat);
+            }
+        }
+    }
+
     function setSystem(newSystem) {
         if (newSystem !== 'imperial' && newSystem !== 'metric') {
             _warn('[WTS_units] Invalid system:', newSystem);
@@ -1647,31 +1672,14 @@
         _writePersisted(newSystem);
 
         if (_hasDoc && typeof document.querySelectorAll === 'function') {
-            // Walk every tagged input across the page.
-            var inputs;
-            try {
-                inputs = document.querySelectorAll('[data-wts-unit-cat]');
-            } catch (e) {
-                inputs = [];
-            }
-            for (var i = 0; i < inputs.length; i++) {
-                var el = inputs[i];
-                if (!el || !('value' in el)) continue;
-                var cat = (el.dataset && el.dataset.wtsUnitCat) ||
-                          (el.getAttribute && el.getAttribute('data-wts-unit-cat'));
-                if (!cat) continue;
-                _convertInputEl(el, cat, oldSystem, newSystem);
-                el.__wts_flipped = true;
-                // Rewrite label.
-                var lab = _findLabelFor(el);
-                if (lab) _updateLabelText(lab, cat);
-            }
+            _flipAll(oldSystem, newSystem, null, true);
             _refreshUnitLabels();
             _syncTaggedOutputs(true);
         }
 
         // Update any visible toggle button styling.
         try { _refreshToggleVisuals(); } catch (e) {}
+        try { _refreshGasSelect(); } catch (e) {}
 
         // Notify any live calculators.
         try {
@@ -2034,10 +2042,13 @@
         if (!b || !isFinite(b.Tb_F) || !isFinite(b.Pb_psia)) return 'calculator default';
         for (var i = 1; i < BASE_OPTIONS.length; i++) {
             var o = BASE_OPTIONS[i];
-            if (_near(o.Tb_F, b.Tb_F, 1e-6) && _near(o.Pb_psia, b.Pb_psia, 1e-6)) return o.label.replace(' (normal)', '');
+            // 4.7 (units-09): in Metric an imperial preset reads in °C / kPa(a)
+            // (60 °F / 14.73 psia → 15.56 °C / 101.560 kPa(a)); the metric presets
+            // keep their own wording in both systems.
+            if (_near(o.Tb_F, b.Tb_F, 1e-6) && _near(o.Pb_psia, b.Pb_psia, 1e-6) && !(_state.system === 'metric' && /psia/.test(o.label))) return o.label.replace(' (normal)', '');
         }
         var r = function (v, d) { return String(Number(v.toFixed(d))); };
-        if (_state.system === 'metric') return r((b.Tb_F - 32) * 5 / 9, 2) + ' °C / ' + r(b.Pb_psia / PSIA_PER_KPA, 3) + ' kPa';
+        if (_state.system === 'metric') return r((b.Tb_F - 32) * 5 / 9, 2) + ' °C / ' + r(b.Pb_psia / PSIA_PER_KPA, 3) + ' kPa(a)';
         return r(b.Tb_F, 2) + ' °F / ' + r(b.Pb_psia, 3) + ' psia';
     }
     function baseResolve(defTb_F, defPb_psia) {
@@ -2054,8 +2065,9 @@
     }
     function baseMolarVolume(b) { return 10.73159 * (b.Tb_F + 459.67) / b.Pb_psia; }
     function baseNote(b) {
-        return 'Standard volumes (scf' + (_state.system === 'metric' ? ', Sm³' : '') + ') are at ' + baseText(b) +
-            (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it with the "Std" selector in the header)') + '.';
+        return 'Standard volumes (scf' + (_state.system === 'metric' && gasBasisGet() !== '15C' ? ', Sm³' : '') + ') are at ' + baseText(b) +
+            (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it with the "Std" selector in the header)') + '.' +
+            (_state.system === 'metric' && gasBasisGet() === '15C' ? ' Sm³ are at 15 °C / 101.325 kPa(a).' : '');
     }
 
     // Base / contract condition INPUT fields that follow the setting while the
@@ -2136,6 +2148,7 @@
             sel.addEventListener('change', function () { baseSet(sel.value); });
         }
         _refreshBaseSelect();
+        _renderGasSelect(container);
         return sel;
     }
     function _refreshBaseSelect() {
@@ -2165,6 +2178,138 @@
         } catch (e) {}
     }
     _baseLast = _baseKey();
+
+    // ───────────────────────────────────────────────────────────────
+    // 4.7 (units-07 / units-12) METRIC GAS BASIS — what an Sm³ means in
+    // Metric mode. 'scf' (the default, no key stored): an Sm³ is at the SAME
+    // base conditions as the scf it converts (a pure volume factor,
+    // 1 scf = 0.028316846592 Sm³), so existing results do not change.
+    // '15C': an Sm³ is at 15 °C / 101.325 kPa (ISO 13443). The scf base it is
+    // referred from is the "Std" setting, or 60 °F / 14.696 psia while that is
+    // on "calculator default" (the units-layer convention):
+    //   1 Sm³(15 °C) = (14.6959488 / 14.696) × (519.67 / 518.67) = 1.0019245 m³
+    //   at 60 °F / 14.696 psia, i.e. 35.38263 scf; with Std = 15 °C the
+    //   factor is exactly 1 (no double correction).
+    // Canonical (imperial) values never change: only the metric side's factor
+    // of the standard-gas categories below is scaled (+1: gas volume in the
+    // numerator, -1: in the denominator), and the shown metric fields are
+    // re-derived from their canonical values (memo-exact).
+    // A category added by another module can join with  cat.gasStd = ±1.
+    // ───────────────────────────────────────────────────────────────
+    var GAS_BASIS_KEY = 'wts_metric_gas_basis';
+    var GAS_STD = { gasVolume: 1, gasRate: 1, gasRateSmall: 1, gasVolumeStd: 1, gor: 1, cgr: -1, sandLoading: -1, heatingValue: -1 };
+    var GAS_BASIS_15C = { Tb_F: 59, Pb_psia: ATM_PSIA };
+    var _gasK = 1;
+    function _gasSign(cat) {
+        if (Object.prototype.hasOwnProperty.call(GAS_STD, cat)) return GAS_STD[cat];
+        var c = CATEGORIES[cat];
+        return (c && (c.gasStd === 1 || c.gasStd === -1)) ? c.gasStd : 0;
+    }
+    function gasBasisGet() { return _lsGet(GAS_BASIS_KEY) === '15C' ? '15C' : 'scf'; }
+    // The scf base the canonical values refer to (Std setting, else 60 °F / 14.696 psia).
+    function _gasFrom() {
+        var b = baseGet();
+        return b.perCalc ? { Tb_F: 60, Pb_psia: 14.696 } : { Tb_F: b.Tb_F, Pb_psia: b.Pb_psia };
+    }
+    // m³ at the scf base per metric Sm³ (1 for the default basis).
+    function _gasKFor(from) {
+        return gasBasisGet() === '15C' ? baseVolumeFactor(GAS_BASIS_15C, from || _gasFrom()) : 1;
+    }
+    function _applyGasFactors() {
+        _gasK = _gasKFor();
+        for (var k in CATEGORIES) {
+            if (!Object.prototype.hasOwnProperty.call(CATEGORIES, k)) continue;
+            var sg = _gasSign(k), m = CATEGORIES[k] && CATEGORIES[k].metric;
+            if (!sg || !m) continue;
+            if (typeof m._f0 !== 'number') m._f0 = m.factor;
+            m.factor = (_gasK === 1) ? m._f0 : (sg > 0 ? m._f0 * _gasK : m._f0 / _gasK);
+        }
+        return _gasK;
+    }
+    // Re-derive the shown metric standard-gas fields when the factors move:
+    // flip them back to canonical with the OLD factors (memo-exact), move the
+    // factors, flip forward again; then re-run the shown results.
+    function _gasReflow() {
+        var kNew = _gasKFor();
+        var cats = {};
+        for (var k in CATEGORIES) if (Object.prototype.hasOwnProperty.call(CATEGORIES, k) && _gasSign(k)) cats[k] = true;
+        var met = (_state.system === 'metric') && _hasDoc && typeof document.querySelectorAll === 'function';
+        var only = function (c) { return !!cats[c]; };
+        if (kNew === _gasK) { _applyGasFactors(); _refreshGasSelect(); return false; }
+        if (met) _flipAll('metric', 'imperial', only, false);
+        _applyGasFactors();
+        if (met) {
+            _flipAll('imperial', 'metric', only, false);
+            _syncTaggedOutputs(true);
+        }
+        _refreshGasSelect();
+        if (met) {
+            try {
+                if (typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+                    document.dispatchEvent(new CustomEvent('wts:unit-system-changed', {
+                        detail: { system: 'metric', previous: 'metric', gasBasis: gasBasisGet() }
+                    }));
+                }
+            } catch (e) {}
+        }
+        return true;
+    }
+    function gasBasisSet(key) {
+        key = (key === '15C') ? '15C' : 'scf';
+        if (key === gasBasisGet()) { _refreshGasSelect(); return false; }
+        _lsSet(GAS_BASIS_KEY, key === '15C' ? '15C' : null);
+        return _gasReflow();
+    }
+    // Sm³ per scf for display code that converts by hand (AGA-3, Dual Choke,
+    // compressor, emissions, chemical injection …): from = the scf base of
+    // that page's numbers (default: the Std setting / 60 °F / 14.696 psia).
+    function gasSm3PerScf(from) { return 0.028316846592 / _gasKFor(from); }
+    function gasBasisText() {
+        return gasBasisGet() === '15C' ? '15 °C / 101.325 kPa' : 'the scf base';
+    }
+    function _renderGasSelect(container) {
+        if (!_hasDoc || !container || typeof container.appendChild !== 'function') return null;
+        var sel = _byId('wts_gasbasis_select');
+        if (!sel) {
+            sel = document.createElement('select');
+            sel.id = 'wts_gasbasis_select';
+            sel.setAttribute('aria-label', 'Metric standard gas volume basis (Sm³)');
+            sel.setAttribute('data-no-persist', '1');
+            sel.style.cssText = 'font-size:11px;padding:2px 4px;max-width:124px;border-radius:4px;' +
+                'border:1px solid var(--border,#30363d);background:var(--bg2,#161b22);color:var(--text2,#8b949e);cursor:pointer;';
+            sel.innerHTML = '<option value="scf">Sm³ = scf base</option><option value="15C">Sm³ at 15 °C</option>';
+            try { container.appendChild(sel); } catch (e) { return null; }
+        }
+        if (!sel.__wts_wired) {
+            sel.__wts_wired = true;
+            sel.addEventListener('change', function () { gasBasisSet(sel.value); });
+        }
+        _refreshGasSelect();
+        return sel;
+    }
+    function _refreshGasSelect() {
+        var sel = _byId('wts_gasbasis_select');
+        if (!sel) return;
+        var k = gasBasisGet();
+        if (sel.value !== k) sel.value = k;
+        sel.setAttribute('title', 'Metric standard gas volumes (Sm³): ' + (k === '15C'
+            ? 'at 15 °C / 101.325 kPa (1 Sm³ = ' + String(Number((35.3146667 * _gasK).toFixed(4))) + ' scf at ' + baseText(_gasFrom()) + ')'
+            : 'at the same base as the scf (1 Sm³ = 35.3147 scf)'));
+        if (sel.style) sel.style.display = (_state.system === 'metric') ? '' : 'none';
+    }
+    if (_hasDoc && typeof document.addEventListener === 'function') {
+        try {
+            var _gasSync = function () { try { _gasReflow(); } catch (e) {} };
+            // the scf base moved (Std selector): an Sm³(15 °C) factor moves with it
+            document.addEventListener('wts:base-conditions-changed', _gasSync);
+            document.addEventListener('wts:project-loaded', _gasSync);
+            document.addEventListener('wts:project-changed', function (e) {
+                var keys = (e && e.detail && Array.isArray(e.detail.keys)) ? e.detail.keys : [];
+                if (keys.indexOf(GAS_BASIS_KEY) !== -1) _gasSync();
+            });
+        } catch (e) {}
+    }
+    _applyGasFactors();
 
     var WTS_baseConditions = {
         get: baseGet,
@@ -2251,6 +2396,10 @@
         displayValue: function (el) { return el ? String(_nget(el)) : ''; },
         // Restore a stored canonical value into a flipped tagged input (4.6.2).
         applyCanonical: applyCanonical,
+        // 4.7 metric gas basis (units-07): get() 'scf' | '15C', set(key),
+        // k() = m³ at the scf base per Sm³, sm3PerScf(from?), text().
+        gasBasis: { get: gasBasisGet, set: gasBasisSet, k: function (from) { return from ? _gasKFor(from) : _gasK; },
+                    sm3PerScf: gasSm3PerScf, text: gasBasisText, STORAGE_KEY: GAS_BASIS_KEY, CATEGORIES: GAS_STD },
 
         CATEGORIES: CATEGORIES,
         MANIFEST: MANIFEST,

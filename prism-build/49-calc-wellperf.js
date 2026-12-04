@@ -628,11 +628,11 @@
         var three = _surveyMode(M) !== 'mdtvd';
         return {
             n: three ? 3 : 2,
-            head: three ? ['TVD (' + _lab('length', 'ft') + ')', 'Departure (' + _lab('length', 'ft') + ')', 'DLS (°/100 ft)'] : ['Inc (°)', 'Departure (' + _lab('length', 'ft') + ')'],
+            head: three ? ['TVD (' + _lab('length', 'ft') + ')', 'Departure (' + _lab('length', 'ft') + ')', (_metric() ? 'DLS (°/30 m)' : 'DLS (°/100 ft)')] : ['Inc (°)', 'Departure (' + _lab('length', 'ft') + ')'],
             cells: function (r) {
                 var md = r ? r[0] : null, s = _fin(md) ? stn.filter(function (x) { return Math.abs(x.md - md) < 0.01; })[0] : null;
                 if (!s) return three ? '<td class="ro">—</td><td class="ro">—</td><td class="ro">—</td>' : '<td class="ro">—</td><td class="ro">—</td>';
-                return three ? '<td class="ro">' + _fmt(_dv(s.tvd, 'length'), 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td><td class="ro">' + _fmt(s.dls, 2) + '</td>'
+                return three ? '<td class="ro">' + _fmt(_dv(s.tvd, 'length'), 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td><td class="ro">' + _fmt(_metric() ? s.dls * 30 / 30.48 : s.dls, 2) + '</td>'
                     : '<td class="ro">' + _fmt(s.inc, 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td>';
             }
         };
@@ -2535,7 +2535,7 @@
         parts.push(tbl('Pressure-loss breakdown', ['Component', 'Δp (' + _lab('pressure', 'psi') + ')'], ((ok && R.breakdown) || []).map(function (b) { return [BD_LABEL[b.key] || b.key, _fmt(_dv(b.dp, 'pressure'), 1)]; })));
         var prof = (ok && R.traverse && R.traverse.profile) || [], rows = [], lastMd = -1e9;
         prof.forEach(function (r, i) { if (r.md - lastMd >= 499.99 || i === prof.length - 1 || (i && r.pattern !== prof[i - 1].pattern)) { lastMd = r.md; rows.push([_fmt(_dv(r.md, 'length'), 0), _fmt(_dv(r.tvd, 'length'), 0), _fmt(r.inc, 1), _fmt(_dv(r.p, 'pressure'), 0), _fmt(_dv(r.t, 'temperature'), 1), _fmt(r.hl, 3), _fmt(_dv(r.vm, 'velocity'), 2), String(r.pattern || '')]); } });
-        parts.push(tbl('Traverse (every 500 ft and at each pattern change; full table in the CSV)', ['MD', 'TVD', 'Inc (°)', 'p', 'T', 'H_L', 'v_m', 'Pattern'], rows));
+        parts.push(tbl('Traverse (every ' + _u(500, 'length', 0, 'ft') + ' and at each pattern change; full table in the CSV)', ['MD', 'TVD', 'Inc (°)', 'p', 'T', 'H_L', 'v_m', 'Pattern'], rows));
         var sh = ST.shut;
         if (sh && sh.ok !== false && !_isStub(sh)) parts.push(tbl('Shut-in', ['Case', 'SITHP (' + _lab('pressureG', 'psig') + ')'], [['Gas-filled tubing', _fmt(_dv(sh.gasFilled, 'pressureG'), 0)], ['Actual fluid', _fmt(_dv(sh.actualFluid, 'pressureG'), 0)]].concat((sh.partLiquid || []).map(function (p) { return ['Liquid top at ' + _fmt(_dv(p.liquidTopMd, 'length'), 0) + ' MD', _fmt(_dv(p.sithp, 'pressureG'), 0)]; }))));
         h.innerHTML = parts.join('');
@@ -2554,9 +2554,9 @@
                 var tb = _call('WTS_wp_fluid.table', F, pl, T), rows = (tb && tb.rows) || [];
                 var hasCo = rows.some(function (r) { return _fin(r.co); }), hasW = rows.some(function (r) { return _fin(r.rsw); });
                 hf.innerHTML = '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>p (' + _lab('pressureA', 'psia') + ')</th><th>Rs (' + _lab('gor', 'scf/STB') + ')</th><th>Bo (' + _fvfLab() + ')</th><th>μo (cp)</th><th>Z</th><th>μg (cp)</th>' +
-                    (hasCo ? '<th>co (1e-6/psi)</th>' : '') + (hasW ? '<th>ρw (' + _lab('density', 'lbm/ft³') + ')</th><th>Rsw (' + _lab('gor', 'scf/STB') + ')</th>' : '') + '</tr></thead><tbody>' +
+                    (hasCo ? '<th>co (1e-6/' + (_metric() ? 'kPa' : 'psi') + ')</th>' : '') + (hasW ? '<th>ρw (' + _lab('density', 'lbm/ft³') + ')</th><th>Rsw (' + _lab('gor', 'scf/STB') + ')</th>' : '') + '</tr></thead><tbody>' +
                     rows.map(function (r) { return '<tr><td>' + _fmt(_dv(r.p, 'pressure'), 0) + '</td><td class="num">' + _fmt(_dv(r.rs, 'gor'), 0) + '</td><td class="num">' + _fmt(r.bo, 3) + '</td><td class="num">' + _fmt(r.muo, 3) + '</td><td class="num">' + _fmt(r.z, 3) + '</td><td class="num">' + _fmt(r.mug, 4) + '</td>' +
-                        (hasCo ? '<td class="num">' + (_fin(r.co) ? _fmt(r.co * 1e6, 2) : '—') + '</td>' : '') + (hasW ? '<td class="num">' + _fmt(_dv(r.rhoW, 'density'), 2) + '</td><td class="num">' + (_fin(r.rsw) ? _fmt(_dv(r.rsw, 'gor'), 1) : '—') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' +
+                        (hasCo ? '<td class="num">' + (_fin(r.co) ? _fmt(_dv(r.co, 'compressibility') * 1e6, _metric() ? 3 : 2) : '—') + '</td>' : '') + (hasW ? '<td class="num">' + _fmt(_dv(r.rhoW, 'density'), 2) + '</td><td class="num">' + (_fin(r.rsw) ? _fmt(_dv(r.rsw, 'gor'), 1) : '—') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' +
                     ((F.validity || []).map(function (v) { return _vHtml({ st: v.inRange === false ? 'warn' : 'ok', t: (v.inRange === false ? '⚠ ' : '✓ ') + String(v.msg || v.corr).replace(/^[✓⚠✗]\s*/, '') }); }).join(''));
             } else hf.innerHTML = '<div class="wp-v info">' + (_isStub(F) ? 'The fluid engine shows the PVT table here once it is installed.' : 'Enter the fluid, the reservoir pressure and temperature to see the PVT table.') + '</div>';
         }
@@ -3051,7 +3051,7 @@
         var nOk = s.cases.filter(function (c) { return c.R && c.R.ok; }).length;
         var head = '<div class="wp-sec-h" style="font-size:13px;margin-top:12px">Sensitivity — ' + _esc(_sensVarLabel(s.key)) + ' <span>' + nOk + ' of ' + s.cases.length + ' cases flow' + (s.family === 'ipr' ? '; one inflow curve per value' : '; one outflow curve per value') + ' on the system plot</span></div>';
         var warn = (s.warnings || []).filter(function (w) { return w && w.code !== 'CASE_NA'; }).map(function (w) {
-            var m = w.code === 'NO_BASE_CASE' && bv != null ? 'The model value ' + _fmt(_sensDv(s.key, bv), 3) + ' ' + _sensVarLabel(s.key).replace(/^.*\((.*)\)$/, '$1') + ' is not in the list: the sensitivity has no base case.' : w.msg;
+            var m = w.code === 'NO_BASE_CASE' && bv != null ? 'The model value ' + _fmt(_sensDv(s.key, bv), 3) + ' ' + _sensVarLabel(s.key).replace(/^.*?\(((?:[^()]|\([^()]*\))*)\)$/, '$1') + ' is not in the list: the sensitivity has no base case.' : w.msg;
             return _vHtml({ st: w.sev === 'info' ? 'info' : 'warn', t: (w.sev === 'info' ? 'ℹ ' : '⚠ ') + m });
         }).join('');
         if (s.stale) head += '<div class="wp-stalechip" role="status">Results are from the previous inputs — re-run the sensitivity</div>';
@@ -3895,7 +3895,7 @@
             _card('Deviation survey', _tableBlock('survey', 'Survey stations', 'Minimum curvature gives TVD, departure and dog-leg severity for every station. Every depth on this page shows MD and TVD.',
                 { head: ' <span class="wp-seg" id="wp_svmode" style="margin-left:auto"><button type="button" data-act="svmode" data-m="mdinc">MD · Inc · Azi</button><button type="button" data-act="svmode" data-m="mdtvd">MD · TVD</button></span>',
                   btns: '<select id="wpv_dfit" aria-label="DFIT test" style="max-width:260px"></select><button type="button" class="btn btn-secondary" data-act="dfit">Import well geometry from a DFIT test</button>' }) + '<div id="wp_svmsg" class="rp-skip"></div><div id="wp_dfitmsg"></div>') +
-            '<div class="wp-2c">' + _card('Strings and flow path', _tableBlock('strings', 'Tubing, casing and liners', 'OD / ID in inches; roughness defaults to new steel (0.0006 in).') +
+            '<div class="wp-2c">' + _card('Strings and flow path', _tableBlock('strings', 'Tubing, casing and liners', (_metric() ? 'OD / ID in mm; roughness defaults to new steel (0.015 mm).' : 'OD / ID in inches; roughness defaults to new steel (0.0006 in).')) +
                 '<div class="fg" style="margin-top:12px">' + _fg('wp_path', 'Flow path', { options: [['tubing', 'Tubing'], ['annulus', 'Annulus']] }) + _fg('wp_datum', 'Depth datum', { options: [['RKB', 'RKB'], ['GL', 'Ground level'], ['MSL', 'Mean sea level']] }) + _fg('wp_datumOff', 'Datum offset', { unit: 'ft' }) + '</div>') +
             _card('Restrictions and perforations', _tableBlock('restrictions', 'SSSV, nipples, sleeves, cross-overs, downhole chokes', 'Applied at the restriction depth with a homogeneous loss coefficient (K from β when blank).') +
                 '<div class="fg" style="margin-top:12px">' + _fg('wp_perfTop', 'Top perforation (MD)', { unit: 'ft' }) + _fg('wp_perfBot', 'Bottom perforation (MD)', { unit: 'ft' }) + _fg('wp_midPerf', 'Mid-perforation (MD) — the bottom node', { unit: 'ft' }) + '</div><div id="wp_perftvd" class="wp-perftvd" aria-live="polite" style="margin-top:8px"></div>') + '</div>' +

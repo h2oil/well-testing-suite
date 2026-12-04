@@ -511,8 +511,10 @@
     //   q[m³/d] = C_SI·(p̄r² − pwf²)[kPa²]ⁿ,  C_SI = C·Kq/Kp^(2n)
     //   Δp²[kPa²] = a_SI·q[m³/d] + b_SI·q²,   a_SI = a·Kp²/Kq,  b_SI = b·Kp²/Kq²
     //   Kq = 28.3168466 m³ per Mscf, Kp = 6.894757293 kPa per psi (exact definitions).
-    var KQ = 28.3168466, KP = 6.894757293168;
+    var KQ0 = 28.3168466, KP = 6.894757293168;
     function coeffSI(n, C, a, b) {
+        // 4.7 (units-07): Kq follows the metric gas basis (Sm³ at 15 °C: 28.3168466 / 1.0019245)
+        var B = G.WTS_units && G.WTS_units.gasBasis, KQ = (B && B.k) ? KQ0 / B.k() : KQ0;
         return {
             C: (C != null && isFinite(C) && isFinite(n)) ? C * KQ / Math.pow(KP, 2 * n) : null,
             a: (a != null && isFinite(a)) ? a * KP * KP / KQ : null,

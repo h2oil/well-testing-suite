@@ -221,7 +221,7 @@ module.exports = [
         app.hook.nav('home'); app.flush(10);
         go(app);
         const lbl = (id) => text(app.el(id).closest('.fg-item').querySelector('label'));
-        assert(/\(kPa\)/.test(lbl('fe_pbase')), lbl('fe_pbase'));
+        assert(/\(kPa\(a\)\)/.test(lbl('fe_pbase')), lbl('fe_pbase')); // 4.7 (units-04): absolute pressure reads kPa(a)
         assert(/\(°C\)/.test(lbl('fe_tb')), lbl('fe_tb'));
         assert(/\(10³ m³\/d\)/.test(lbl('fe_qg')), lbl('fe_qg'));
         assert(/\(m³\/d\)/.test(lbl('fe_qo')), lbl('fe_qo'));

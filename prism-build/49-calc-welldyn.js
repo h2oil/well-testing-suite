@@ -39,6 +39,22 @@
     var PRESETS = [['steady', 'Steady flow'], ['beanup', 'Bean-up steps'], ['shutin', 'Shut-in build-up'], ['gasload', 'Gas-well loading'],
         ['foamer', 'Foamer'], ['cycle', 'Intermittent'], ['glunload', 'Gas-lift unloading'], ['espstart', 'ESP start']];
     var EV_TYPES = [['bean', 'Bean (/64 in)'], ['shutin', 'Shut in'], ['open', 'Open'], ['psep', 'Separator (psig)'], ['foamer', 'Foamer (ppm)'], ['gl', 'Lift gas (Mscf/d)'], ['esp', 'ESP (Hz)']];
+    // 4.7 (audit welldyn-08): the events editor value is typed in the display units of its type (it was always read as
+    // field units next to metric toolbar fields: 5,515 typed for 800 psig scheduled a 5,515 psig separator).
+    var EV_CAT = { psep: ['pressureG', 'psig'], gl: ['gasRateSmall', 'Mscf/d'] };
+    function _evTypes() { return EV_TYPES.map(function (x) { var c = EV_CAT[x[0]]; return c ? [x[0], x[1].replace(/\([^()]*\)$/, '(' + _lab(c[0], c[1]) + ')')] : x; }); }
+    // 4.7 (audit welldyn-07): the CSV units follow the page by default ('page'); the old select (wd_csv_sys, autosaved with the
+    // system of the visit that built it) is replaced, so a stale 'field' no longer wins after a switch to Metric.
+    function _csvSys() { var v = _val('wd_csv_unit'); return v === 'metric' || v === 'field' ? v : (_metric() ? 'metric' : 'field'); }
+    function _evTypeLabels() {
+        var sel = _byId('wd_ev_type'); if (!sel || !sel.options) return;
+        var L = _evTypes();
+        for (var i = 0; i < sel.options.length; i++) for (var j = 0; j < L.length; j++) if (sel.options[i].value === L[j][0]) sel.options[i].textContent = L[j][1];
+    }
+    function _evValue(ty, v) {
+        var c = EV_CAT[ty], U = _U();
+        return (c && _fin(v) && _metric() && U && U.convertCategory) ? U.convertCategory(v, c[0], 'metric', 'imperial') : v;
+    }
     var calcs = 0;
     var ST = {
         M: null, mHash: null, optsHash: null, refs: {}, sim: null, rec: null, err: null, playing: false, ended: false, speed: DEF_SPEED, target: 0,
@@ -603,7 +619,7 @@
         Array.prototype.forEach.call((typeof document !== 'undefined' && document.querySelectorAll) ? document.querySelectorAll('#wd_csvcols input[data-col]') : [], function (c) { if (c.checked) cols.push(c.getAttribute('data-col')); });
         var from = _numv('wd_csv_from'), to = _numv('wd_csv_to'), ev = _numv('wd_csv_every');
         return { cols: cols.length ? cols : null, from: _fin(from) ? from * 3600 : null, to: _fin(to) ? to * 3600 : null, every_s: _fin(ev) && ev > 0 ? ev : null,
-            system: _val('wd_csv_sys') === 'metric' ? 'metric' : 'field', decimalComma: _decComma(), hms: true, stateNames: true,
+            system: _csvSys(), decimalComma: _decComma(), hms: true, stateNames: true,
             title: 'Well Dynamics — ' + _wellName() + ' — ' + new Date().toISOString().slice(0, 16).replace('T', ' ') };
     }
     function _csv(o, download) {
@@ -964,7 +980,7 @@
         }
     }
     function _evAdd() {
-        var th = _numv('wd_ev_t'), ty = _val('wd_ev_type'), v = _canon(function () { return _numv('wd_ev_v'); });
+        var th = _numv('wd_ev_t'), ty = _val('wd_ev_type'), v = _evValue(ty, _canon(function () { return _numv('wd_ev_v'); }));
         if (!_fin(th) || th < 0) { ST.note = 'Enter the event time in hours (0 or more).'; _renderNote(); return null; }
         var t = th * 3600, now = ST.sim ? ST.sim.state.t : 0;
         if (ST.sim && t < now - 1e-9) { ST.note = 'Events in the past cannot be added: scrub back and continue from there, or add a later time.'; _renderNote(); return null; }
@@ -1050,7 +1066,7 @@
             rr('Highest THP / BHP', _u(sum.thpMax_psig, 'pressureG', 0, 'psig') + ' / ' + _u(sum.pwfMax, 'pressureA', 0, 'psia'));
             rr('Most liquid in the well', _u(sum.liqMax_bbl, 'volume', 1, 'bbl'));
             if (sum.tLoading_h > 0 || sum.tDead_h > 0) rr('Time loading / dead', _fmt(sum.tLoading_h, 2) + ' h / ' + _fmt(sum.tDead_h, 2) + ' h');
-            rr('Cumulative oil / water / gas', _u(sum.cumO_STB, 'liquidVolume', 0, 'STB') + ' / ' + _u(sum.cumW_STB, 'liquidVolume', 0, 'STB') + ' / ' + _fmt(sum.cumG_MMscf, 3) + ' MMscf');
+            rr('Cumulative oil / water / gas', _u(sum.cumO_STB, 'volume', _metric() ? 1 : 0, 'STB') + ' / ' + _u(sum.cumW_STB, 'volume', _metric() ? 1 : 0, 'STB') + ' / ' + _u(sum.cumG_MMscf, 'gasVolume', 3, 'MMscf'));   // 4.7 (welldyn-06)
             _liftRows(s).rows.slice(0, 6).forEach(function (x) { rr(x[0], x[1]); });
             if (sum.buildup) rr('Build-up', 'p_ws ' + _u(sum.buildup.pws_end, 'pressureA', 0, 'psia') + ' · dp/dln Δt ' + _u(sum.buildup.dpdlnDt, 'pressure', 1, 'psi') + (_fin(sum.buildup.k_est) ? ' · k ≈ ' + _fmt(sum.buildup.k_est, 1) + ' md' : ''));
         }
@@ -1203,7 +1219,7 @@
             '<div class="wd-sub" style="margin-top:0">CSV of the run</div>' +
             '<div class="wd-cols" id="wd_csvcols">' + keys.filter(function (k) { return k !== 't'; }).map(function (k) { var m = RC.channelMeta(k); return '<label><input type="checkbox" data-col="' + k + '"' + (on(k) ? ' checked' : '') + '> ' + _esc(m.label) + '</label>'; }).join('') + '</div>' +
             '<div class="fg">' + _fg('wd_csv_from', 'From', { unit: 'h', def: '' }) + _fg('wd_csv_to', 'To', { unit: 'h', def: '' }) + _fg('wd_csv_every', 'Every', { unit: 's', def: '' }) +
-            _fg('wd_csv_sys', 'Units', { options: [['field', 'Field units'], ['metric', 'Metric']], def: _metric() ? 'metric' : 'field' }) + '</div>' +
+            _fg('wd_csv_unit', 'Units', { options: [['page', 'Same as the page'], ['field', 'Field units'], ['metric', 'Metric']], def: 'page' }) + '</div>' +
             '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-act="csvgo">Download CSV</button><button type="button" class="btn btn-secondary" data-act="csvall">All columns</button><button type="button" class="btn btn-secondary" data-act="csvclose">Close</button></div></div>';
     }
     function _bodyHtml() {
@@ -1259,7 +1275,7 @@
                 _fg('wd_rw', 'Wellbore radius r_w', { unit: 'ft', ph: '—' }) + _fg('wd_re', 'Drainage radius r_e', { unit: 'ft', ph: '—' }) + _fg('wd_S', 'Skin S', { ph: '—' }) +
                 '<div class="wd-hint" id="wd_res_miss" style="grid-column:1/-1"></div></div>' +
                 '<div class="wd-sub">Events</div><div class="wd-tw"><table class="dtable wd-et"><thead><tr><th>Time</th><th>Event</th><th>Source</th><th></th></tr></thead><tbody id="wd_evbody"></tbody></table></div>' +
-                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: EV_TYPES, def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) +
+                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: _evTypes(), def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) +
                 '<div class="fg-item"><label>&nbsp;</label><button type="button" class="btn btn-secondary" data-act="evadd">Add event</button></div></div>' +
                 '<div class="fg" style="margin-top:10px"><div class="fg-item" style="grid-column:1/-1"><label for="wd_notes">Engineer notes (printed in the Notes)</label><textarea id="wd_notes" rows="2" placeholder="Assumptions, data sources, decisions…"></textarea></div></div>', { id: 'wd_scen' });
         var liftc = _card('Lift and intermittent production', '<div class="rbox" id="wd_liftstat"></div>' +
@@ -1397,7 +1413,7 @@
         ST.M = _read();
         body.innerHTML = CSS + _bodyHtml();
         var U = _U();
-        if (U && U.tagInput) [['wd_psep', 'pressureG'], ['wd_level', 'length'], ['wd_h', 'length'], ['wd_rw', 'length'], ['wd_re', 'length'], ['wd_glq', 'gasRateSmall'], ['wd_cyc_pon', 'pressureG'], ['wd_cyc_poff', 'pressureG'], ['wd_cyc_qoff', 'gasRateSmall']].forEach(function (x) { if (_byId(x[0])) U.tagInput(x[0], x[1]); });
+        if (U && U.tagInput) [['wd_psep', 'pressureG'], ['wd_ct', 'compressibility'], ['wd_level', 'length'], ['wd_h', 'length'], ['wd_rw', 'length'], ['wd_re', 'length'], ['wd_glq', 'gasRateSmall'], ['wd_cyc_pon', 'pressureG'], ['wd_cyc_poff', 'pressureG'], ['wd_cyc_qoff', 'gasRateSmall']].forEach(function (x) { if (_byId(x[0])) U.tagInput(x[0], x[1]); });
         _bind();
         ST.wb = null; ST.nav = null; ST.rwb = null;
         _setTab(ST.tab);
@@ -1438,7 +1454,7 @@
             if (_hasData() || ST.playing) { ST.modelStale = true; _banner(); }
             else G.calcWellDyn();
         });
-        document.addEventListener('wts:unit-system-changed', function () { if (_byId('wd_root')) { _renderAll(); } });
+        document.addEventListener('wts:unit-system-changed', function () { if (_byId('wd_root')) { _evTypeLabels(); _renderAll(); } });
         document.addEventListener('visibilitychange', function () { if (document.hidden && ST.playing) { _pause('hidden'); ST.note = 'Paused: the page was hidden.'; _renderNote(); } });
     }
 

@@ -1196,6 +1196,13 @@ function _baseCond(defTbF, defPb) {
     if(B && typeof B.resolve === 'function') return B.resolve(defTbF, defPb);
     return { Tb_F: defTbF, Tb_R: Number((defTbF + 459.67).toFixed(6)), Pb_psia: defPb, label: defTbF + ' °F / ' + defPb + ' psia', fromSetting: false };
 }
+// 4.7 (units-07): Sm³ per scf for result text converted by hand — 0.028316846592 (the same
+// base) unless the metric gas basis is "Sm³ at 15 °C / 101.325 kPa" (WTS_units.gasBasis);
+// from = the scf base of the numbers (default: the Std setting, else 60 °F / 14.696 psia).
+function _sm3PerScf(from) {
+    const G = window.WTS_units && window.WTS_units.gasBasis;
+    return (G && typeof G.sm3PerScf === 'function') ? G.sm3PerScf(from) : 0.028316846592;
+}
 function _baseNote(b) {
     const B = window.WTS_baseConditions;
     return (B && typeof B.note === 'function') ? B.note(b) : 'Standard volumes are at ' + b.label + '.';
@@ -2086,7 +2093,12 @@ const __UNIT_RECALC = {
     choke:     [['calcChoke','c_res']],
     chokeflow: [['calcChokeGas','cf_gres'], ['calcChokeOil','cf_ores']],
     gascalc:   [['calcGasVel','gv_res'], ['calcGasQuick','gq_res'], ['calcGasGrad','gg_res'], ['calcGasGradSimple','gs_res']],
-    wts:       [['calcWTS','wts_res']]   // 4.6.2: the steady results, node and segment tables and warnings follow the unit system
+    wts:       [['calcWTS','wts_res']],   // 4.6.2: the steady results, node and segment tables and warnings follow the unit system
+    // 4.7 (units-09): metric-first companions and the Souders-Brown K row
+    vessel:    [['calcVesselShell','vs_res'], ['calcVesselHead','vh_res']],
+    sep:       [['calcSepRetention','sp_res']],
+    heater:    [['calcHeater','ih_res']],
+    sephand:   [['calcSepHandling','sh_res']],
 };
 document.addEventListener('wts:unit-system-changed', () => {
     (__UNIT_RECALC[page] || []).forEach(([fn, resId]) => {
@@ -4954,7 +4966,8 @@ window.calcAGA3 = function(){
     // and the flowing density in kg/m³ — field-unit rows stay for continuity.
     let agaMetric=false;
     try{ agaMetric=!!(window.WTS_units&&WTS_units.getSystem&&WTS_units.getSystem()==='metric'); }catch(e){}
-    if(agaMetric) agaNotes.push('Sm³ are at the entered base conditions (1 SCF = 0.0283168 Sm³).');
+    const agaSm3=_sm3PerScf({Tb_F:r.TbF,Pb_psia:r.Pb});
+    if(agaMetric) agaNotes.push(agaSm3===0.028316846592?'Sm³ are at the entered base conditions (1 SCF = 0.0283168 Sm³).':'Sm³ are at 15 °C / 101.325 kPa(a) (1 SCF at the entered base = '+agaSm3.toFixed(7)+' Sm³).');
     // v3.0 (AGA-3 Part 3 factor form): Fpv = √(Zb/Zf) with the base Z; before v3.0 Zb was taken as 1.
     agaNotes.push('Supercompressibility Fpv = √(Zb/Zf), Zb = DAK Z at the base conditions (v3.0; the former 1/√Zf read ≈ 0.1–0.3 % high).');
 
@@ -4964,8 +4977,8 @@ window.calcAGA3 = function(){
         <div class="rrow"><span class="rl">Gas Rate (SCF/hr)</span><span class="rv">${fmt(Qv,1)}</span></div>
         <div class="rrow"><span class="rl">Gas Rate (MSCF/D)</span><span class="rv">${fmt(Qmscfd,2)}</span></div>
         <div class="rrow"><span class="rl">Gas Rate (MMSCF/D)</span><span class="rv">${fmt(Qmmscfd,4)}</span></div>
-        ${agaMetric?`<div class="rrow"><span class="rl">Gas Rate (Sm&#179;/h)</span><span class="rv">${fmt(Qv*0.0283168466,1)}</span></div>
-        <div class="rrow"><span class="rl">Gas Rate (Sm&#179;/d)</span><span class="rv">${fmt(Qv*24*0.0283168466,0)}</span></div>`:''}
+        ${agaMetric?`<div class="rrow"><span class="rl">Gas Rate (Sm&#179;/h)</span><span class="rv">${fmt(Qv*agaSm3,1)}</span></div>
+        <div class="rrow"><span class="rl">Gas Rate (Sm&#179;/d)</span><span class="rv">${fmt(Qv*24*agaSm3,0)}</span></div>`:''}
       </div>
       <div class="rbox"><div class="rbox-title" style="color:var(--blue)">Intermediate Values</div>
         <div class="rrow"><span class="rl">Beta Ratio (d/D)</span><span class="rv">${fmt(beta,4)}</span></div>
@@ -4991,7 +5004,7 @@ window.calcAGA3 = function(){
       <button class="btn-export" onclick="agaExportPDF()">&#128424; Print Report</button>
     </div>`;
     // Store last results for export
-    window._agaLast={D,d,beta,Cd,Ev,Y1,Z,Zb,Fpv,Gr,Gi,sgBasis:r.sgBasis,Tpr,Ppr,rho_f,Qv,Qmscfd,Qmmscfd,Ps,Tf_F,SG,co2,h2s,hw,metric:agaMetric,zSrc:zSrcTxt};
+    window._agaLast={D,d,beta,Cd,Ev,Y1,Z,Zb,Fpv,Gr,Gi,sgBasis:r.sgBasis,Tpr,Ppr,rho_f,Qv,Qmscfd,Qmmscfd,Ps,Tf_F,SG,co2,h2s,hw,metric:agaMetric,sm3:agaSm3,zSrc:zSrcTxt};
 };
 // "Use calculated Z" (AGA-3): fills the Z override from the Gas PVT engine
 // (46-calc-gaspvt.js, WTS_gaspvt_compute: Sutton pseudo-criticals + Kay mixing
@@ -5034,7 +5047,7 @@ window.agaExportCSV = function(){
     const r=window._agaLast;
     exportCSV('aga3_results.csv',['Parameter','Value','Unit'],[
         ['Gas Rate',r.Qv.toFixed(1),'SCF/hr'],['Gas Rate',r.Qmscfd.toFixed(2),'MSCF/D'],['Gas Rate',r.Qmmscfd.toFixed(4),'MMSCF/D'],
-        ...(r.metric?[['Gas Rate',(r.Qv*24*0.0283168466).toFixed(0),'Sm3/d'],['Gas Density',(r.rho_f*16.018463).toFixed(2),'kg/m3']]:[]),
+        ...(r.metric?[['Gas Rate',(r.Qv*24*(r.sm3||0.0283168466)).toFixed(0),'Sm3/d'],['Gas Density',(r.rho_f*16.018463).toFixed(2),'kg/m3']]:[]),
         ['Beta Ratio',r.beta.toFixed(4),''],['Discharge Coeff',r.Cd.toFixed(5),''],['Expansion Factor',r.Y1.toFixed(5),''],
         ['Z-Factor',r.Z.toFixed(4),''],['Z Source',r.zSrc||'',''],['Base Z-Factor (Zb)',r.Zb.toFixed(5),''],['Fpv = sqrt(Zb/Zf)',r.Fpv.toFixed(5),''],
         ['Gas Gravity real Gr',r.Gr.toFixed(4),''],['Gas Gravity ideal Gi',r.Gi.toFixed(4),''],['Gas Density',r.rho_f.toFixed(3),'lb/ft3'],
@@ -5053,7 +5066,7 @@ window.agaExportPDF = function(){
         ${pair('Diff Pressure',r.hw+' inH2O')}${pair('Temperature',r.Tf_F+' °F')}${pair('Gas SG ('+(r.sgBasis==='ideal'?'ideal':'real')+')',r.SG)}
         ${pair('CO2',r.co2+'%')}${pair('H2S',r.h2s+'%')}
         <h2>Flow Results</h2>
-        ${pair('Gas Rate (SCF/hr)',fmt(r.Qv,1))}${pair('Gas Rate (MSCF/D)',fmt(r.Qmscfd,2))}${pair('Gas Rate (MMSCF/D)',fmt(r.Qmmscfd,4))}${r.metric?pair('Gas Rate (Sm³/d)',fmt(r.Qv*24*0.0283168466,0)):''}
+        ${pair('Gas Rate (SCF/hr)',fmt(r.Qv,1))}${pair('Gas Rate (MSCF/D)',fmt(r.Qmscfd,2))}${pair('Gas Rate (MMSCF/D)',fmt(r.Qmmscfd,4))}${r.metric?pair('Gas Rate (Sm³/d)',fmt(r.Qv*24*(r.sm3||0.0283168466),0)):''}
         <h2>Intermediate Values</h2>
         ${pair('Beta Ratio',fmt(r.beta,4))}${pair('Discharge Coeff (Cd)',fmt(r.Cd,5))}${pair('Velocity of Approach (Ev)',fmt(r.Ev,5))}
         ${pair('Expansion Factor (Y1)',fmt(r.Y1,5))}${pair('Z-Factor',fmt(r.Z,4))}${pair('Base Z-Factor (Zb)',fmt(r.Zb,5))}${pair('Fpv = √(Zb/Zf)',fmt(r.Fpv,5))}${pair('Gas Density',fmt(r.rho_f,3)+' lb/ft³')}
@@ -5320,10 +5333,10 @@ window.calcChoke = function(){
         <div class="rrow"><span class="rl">Controlling Choke</span><span class="rv">${ctlTxt}</span></div>
       </div>
       <div class="rbox"><div class="rbox-title" style="color:var(--blue)">Flow Estimate</div>
-        ${ft==='gas'?`<div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${fmt(Qgas,1)} MSCF/D${mC(Qgas,28.3168466,0,'Sm³/d')}</span></div>`
+        ${ft==='gas'?`<div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${fmt(Qgas,1)} MSCF/D${mC(Qgas,_sm3PerScf()*1000,0,'Sm³/d')}</span></div>`
                      :`<div class="rrow"><span class="rl">Liquid Rate (Gilbert)</span><span class="rv">${fmt(Qliq,1)} BPD${mC(Qliq,0.158987,1,'m³/d')}</span></div>
         <div class="rrow"><span class="rl">Oil Rate (Gilbert)</span><span class="rv">${fmt(Qoil,1)} BPD${mC(Qoil,0.158987,1,'m³/d')}</span></div>
-        <div class="rrow"><span class="rl">GLR used</span><span class="rv">${fmt(GLR,0)} SCF/STB${mC(GLR,0.178108,1,'Sm³/Sm³')}</span></div>`}
+        <div class="rrow"><span class="rl">GLR used</span><span class="rv">${fmt(GLR,0)} SCF/STB${mC(GLR,_sm3PerScf()/0.158987294928,1,'Sm³/Sm³')}</span></div>`}
         <div class="rrow"><span class="rl">Total Pressure Ratio (abs)</span><span class="rv">${fmt(rT,3)}</span></div>
         <div class="rrow"><span class="rl">Choke 1 Area</span><span class="rv">${fmt(A1,4)} in2${mC(A1,645.16,1,'mm²')}</span></div>
         <div class="rrow"><span class="rl">Choke 2 Area</span><span class="rv">${fmt(A2,4)} in2${mC(A2,645.16,1,'mm²')}</span></div>
@@ -5351,7 +5364,7 @@ window.chokeExportCSV = function(){
         [r.ft==='gas'?'Gas Rate':'Oil Rate',r.ft==='gas'?r.Qgas.toFixed(1):r.Qoil.toFixed(1),r.ft==='gas'?'MSCF/D':'BPD'],
     ].concat(r.ft==='gas'?[]:[['Liquid Rate',r.Qliq.toFixed(1),'BPD'],['GLR used',r.GLR.toFixed(0),'SCF/STB']])
      .concat(!r.metric?[]:[['Intermediate Pressure (P2)',(r.P2*6.89476).toFixed(0),'kPa(g)'],
-        r.ft==='gas'?['Gas Rate',(r.Qgas*28.3168466).toFixed(0),'Sm3/d']:['Oil Rate',(r.Qoil*0.158987).toFixed(1),'m3/d']]));
+        r.ft==='gas'?['Gas Rate',(r.Qgas*_sm3PerScf()*1000).toFixed(0),'Sm3/d']:['Oil Rate',(r.Qoil*0.158987).toFixed(1),'m3/d']]));
 };
 window.chokeExportPDF = function(){
     if(!window._chokeLast) return;
@@ -5369,7 +5382,7 @@ window.chokeExportPDF = function(){
         ${pair('Choke 2 Critical?',(r.r2<=r.crit?'YES':'No')+' (P3/P2='+fmt(r.r2,3)+')')}
         ${pair('Controlling Choke','Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)')+'; critical ratio '+fmt(r.crit,3))}
         ${pair(r.ft==='gas'?'Gas Rate':'Oil Rate (Gilbert)',(r.ft==='gas'?fmt(r.Qgas,1)+' MSCF/D':fmt(r.Qoil,1)+' BPD')
-            +(r.metric?(r.ft==='gas'?' ('+fmt(r.Qgas*28.3168466,0)+' Sm³/d)':' ('+fmt(r.Qoil*0.158987,1)+' m³/d)'):''))}
+            +(r.metric?(r.ft==='gas'?' ('+fmt(r.Qgas*_sm3PerScf()*1000,0)+' Sm³/d)':' ('+fmt(r.Qoil*0.158987,1)+' m³/d)'):''))}
         ${r.ft==='gas'?'':pair('Liquid Rate (Gilbert)',fmt(r.Qliq,1)+' BPD')+pair('GLR used',fmt(r.GLR,0)+' SCF/STB')}
     `);
 };
@@ -7648,8 +7661,8 @@ const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau
     const flareSI = () => {
         const met = _uMetric(), q = parseFloat(($('fl_flow')||{}).value), h = parseFloat(($('fl_nhv')||{}).value);
         const a = $('fl_flow_si'), b = $('fl_nhv_si');
-        if (a) a.textContent = (met && isFinite(q)) ? '= ' + fmt(q*28.3168466,1) + ' 10³ m³/d (standard)' : '';
-        if (b) b.textContent = (met && isFinite(h)) ? '= ' + fmt(h*0.0372589,2) + ' MJ/m³ (standard)' : '';
+        if (a) a.textContent = (met && isFinite(q)) ? '= ' + fmt(q*_sm3PerScf()*1000,1) + ' 10³ Sm³/d' : '';
+        if (b) b.textContent = (met && isFinite(h)) ? '= ' + fmt(h*1.05505585/_sm3PerScf()/1000,2) + ' MJ/Sm³' : '';
     };
     ['fl_flow','fl_nhv'].forEach(id => { const el = $(id); if (el) { el.addEventListener('input', flareSI); el.addEventListener('change', flareSI); } });
     flareSI();
@@ -8934,8 +8947,8 @@ window.calcVesselShell=function(){
     // Mandatory Appendix 1-2 (thick-wall) governs.
     const thick=P>0.385*S*E||tP>(R+CA)/2;
     $('vs_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Shell Wall Thickness</div>
-        <div class="rrow"><span class="rl">Min Wall (without CA)</span><span class="rv">${fmt(tP,4)} in (${fmt(tP*25.4,2)} mm)</span></div>
-        <div class="rrow"><span class="rl">Min Wall (with CA)</span><span class="rv">${fmt(t,4)} in (${fmt(t*25.4,2)} mm)</span></div>
+        <div class="rrow"><span class="rl">Min Wall (without CA)</span><span class="rv">${_uMetric()?fmt(tP*25.4,2)+' mm ('+fmt(tP,4)+' in)':fmt(tP,4)+' in ('+fmt(tP*25.4,2)+' mm)'}</span></div>
+        <div class="rrow"><span class="rl">Min Wall (with CA)</span><span class="rv">${_uMetric()?fmt(t*25.4,2)+' mm ('+fmt(t,4)+' in)':fmt(t,4)+' in ('+fmt(t*25.4,2)+' mm)'}</span></div>
         <div class="rrow"><span class="rl">Validity (UG-27(c)(1) thin wall)</span><span class="rv" style="color:${thick?'var(--red)':'var(--green)'}">${thick?'✗ Outside thin-wall limits (P &gt; 0.385·S·E or t &gt; R/2) — use ASME VIII-1 Appendix 1-2':'✓ Within limits (P ≤ 0.385·S·E, t ≤ R/2)'}</span></div>
     </div>`;
 };
@@ -8949,8 +8962,8 @@ window.calcVesselHead=function(){
     // D in the corroded condition (UG-16(e)) = D + 2·CA.
     const tP=P*(D+2*CA)/denom, t=tP+CA;
     $('vh_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Head Wall Thickness</div>
-        <div class="rrow"><span class="rl">Min Wall (without CA)</span><span class="rv">${fmt(tP,4)} in (${fmt(tP*25.4,2)} mm)</span></div>
-        <div class="rrow"><span class="rl">Min Wall (with CA)</span><span class="rv">${fmt(t,4)} in (${fmt(t*25.4,2)} mm)</span></div>
+        <div class="rrow"><span class="rl">Min Wall (without CA)</span><span class="rv">${_uMetric()?fmt(tP*25.4,2)+' mm ('+fmt(tP,4)+' in)':fmt(tP,4)+' in ('+fmt(tP*25.4,2)+' mm)'}</span></div>
+        <div class="rrow"><span class="rl">Min Wall (with CA)</span><span class="rv">${_uMetric()?fmt(t*25.4,2)+' mm ('+fmt(t,4)+' in)':fmt(t,4)+' in ('+fmt(t*25.4,2)+' mm)'}</span></div>
     </div>`;
 };
 
@@ -9197,7 +9210,7 @@ window.calcSepRetention=function(){
     const warn=retMin<1?'var(--red)':retMin<3?'var(--yellow)':'var(--green)';
     $('sp_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Retention Time</div>
         ${hh?`<div class="rrow"><span class="rl">Liquid share of vessel volume (${fmt(lvl,1)} % of ID height)</span><span class="rv">${fmt(volFrac*100,1)} %</span></div>`:''}
-        <div class="rrow"><span class="rl">Fluid Volume in Sep.</span><span class="rv">${fmt(fluidVol,2)} bbls (${fmt(fluidVol*0.158987,3)} m³)</span></div>
+        <div class="rrow"><span class="rl">Fluid Volume in Sep.</span><span class="rv">${_uMetric()?fmt(fluidVol*0.158987,3)+' m³ ('+fmt(fluidVol,2)+' bbls)':fmt(fluidVol,2)+' bbls ('+fmt(fluidVol*0.158987,3)+' m³)'}</span></div>
         <div class="rrow"><span class="rl">Retention Time</span><span class="rv" style="color:${warn}">${mins}:${secs.toString().padStart(2,'0')} (mm:ss)</span></div>
         <div class="rrow"><span class="rl">Retention Time</span><span class="rv" style="color:${warn}">${fmt(retMin,2)} minutes</span></div>
         <div class="rrow"><span class="rl">Status</span><span class="rv" style="color:${warn}">${retMin<1?'CRITICALLY LOW':retMin<3?'LOW — May be insufficient':'ADEQUATE'}</span></div>
@@ -9928,10 +9941,10 @@ function renderSepHandling(body){
         <p style="font-size:12px;color:var(--text2);margin-bottom:8px">
           Screening tool. Final design must still be confirmed by vendor sizing per project standards.
         </p>
-        <table class="dtable"><tr><th>Souders-Brown K (ft/s)</th><th>Vertical</th><th>Horizontal</th></tr>
-        <tr><td>Low foaming</td><td>0.18</td><td>0.30</td></tr>
-        <tr><td>Medium foaming</td><td>0.13</td><td>0.20</td></tr>
-        <tr><td>High foaming</td><td>0.08</td><td>0.13</td></tr></table>
+        <table class="dtable"><tr><th>Souders-Brown K, ft/s (m/s)</th><th>Vertical</th><th>Horizontal</th></tr>
+        <tr><td>Low foaming</td><td>0.18 (0.055)</td><td>0.30 (0.091)</td></tr>
+        <tr><td>Medium foaming</td><td>0.13 (0.040)</td><td>0.20 (0.061)</td></tr>
+        <tr><td>High foaming</td><td>0.08 (0.024)</td><td>0.13 (0.040)</td></tr></table>
         <p style="font-size:10px;color:var(--text3);margin-top:4px">Base values (knock-out only). Mist eliminator (mesh pad) boosts K by ×1.5 — low foaming gives 0.27 ft/s vertical and 0.45 ft/s horizontal, inside the GPSA Engineering Data Book Sec. 7 mesh-pad ranges (vertical 0.18–0.35, horizontal 0.40–0.50 ft/s).</p>
         <table class="dtable" style="margin-top:8px"><tr><th>Retention target (min)</th><th>Oil</th><th>Water</th></tr>
         <tr><td>Low emulsion</td><td>3</td><td>5</td></tr>
@@ -10327,7 +10340,7 @@ window.calcSepHandling=function(){
       <div class="rrow"><span class="rl">Z-factor (${inp.zMode==='auto'?'Papay/Sutton':'manual'})</span><span class="rv">${fmt(r.Z_used,3)}${inp.zMode==='auto'?` (Papay raw ${fmt(r.Z_papay,3)})`:''}</span></div>
       <div class="rrow"><span class="rl">Gas density @ vessel</span><span class="rv">${fmt(r.rho_gas,2)} kg/m³ (${fmt(r.rho_gas_pcf,3)} lb/ft³)</span></div>
       <div class="rrow"><span class="rl">Liquid density (oil+water blend)</span><span class="rv">${fmt(r.rho_liq,1)} kg/m³</span></div>
-      <div class="rrow"><span class="rl">Souders-Brown K</span><span class="rv">${fmt(r.K,3)} ft/s ${inp.mist==='yes'?'<span style="color:var(--green)">(mist pad ×1.5)</span>':'<span style="color:var(--text3)">(no mist pad)</span>'}</span></div>
+      <div class="rrow"><span class="rl">Souders-Brown K</span><span class="rv">${_uFmt(r.K,'velocity',3,'ft/s',4)} ${inp.mist==='yes'?'<span style="color:var(--green)">(mist pad ×1.5)</span>':'<span style="color:var(--text3)">(no mist pad)</span>'}</span></div>
       <div class="rrow"><span class="rl">Allowable gas velocity</span><span class="rv">${fmt(r.v_allow_ms,2)} m/s</span></div>
       <div class="rrow"><span class="rl">Actual gas velocity</span><span class="rv" style="color:${r.gasOK?'var(--green)':'var(--red)'}">${fmt(r.v_gas_actual_ms,2)} m/s ${r.gasOK?'✓':'✗'}</span></div>
       <div class="rrow"><span class="rl">Effective length factor</span><span class="rv">${fmt(r.Leff_factor,2)} (foam ${inp.foam}, emulsion ${inp.emul})</span></div>
@@ -10530,7 +10543,7 @@ window.calcHeater=function(){
         <div class="rrow"><span class="rl">Mixed Cp</span><span class="rv">${fmt(Cp_mix,3)} kJ/kg.&deg;C</span></div>
         <div class="rrow"><span class="rl">Process Heat Duty</span><span class="rv">${fmt(Q_MMBtu,3)} MMBtu/hr (${fmt(Q_W/1000,1)} kW)</span></div>
         <div class="rrow"><span class="rl">Fired Duty (@${(eff*100).toFixed(0)}% eff)</span><span class="rv">${fmt(firedDuty,3)} MMBtu/hr (${fmt(Q_W/eff/1000,1)} kW)</span></div>
-        <div class="rrow"><span class="rl">Diesel Consumption (138,000 Btu/US gal)</span><span class="rv">${fmt(dieselGPH,2)} gal/hr (${fmt(dieselGPH*3.785412,1)} L/hr)</span></div>
+        <div class="rrow"><span class="rl">Diesel Consumption (138,000 Btu/US gal)</span><span class="rv">${_uMetric()?fmt(dieselGPH*3.785412,1)+' L/hr ('+fmt(dieselGPH,2)+' gal/hr)':fmt(dieselGPH,2)+' gal/hr ('+fmt(dieselGPH*3.785412,1)+' L/hr)'}</span></div>
         ${burners===2?`<div class="rrow"><span class="rl">Per Burner</span><span class="rv">${fmt(firedDuty/2,3)} MMBtu/hr | ${fmt(dieselGPH/2,2)} gal/hr</span></div>`:''}
         <div class="rrow"><span class="rl">Category</span><span class="rv">${category}</span></div>
     </div>`;
@@ -51347,18 +51360,22 @@ _registerPanel(6, {
         },
         // Gas volume / rate (canonical = m³, so MMSCF -> 28316.8 m³;
         // the metric unit is 1000 m³, so factor on metric = 1000). Label
-        // "10³ m³" — "Mm³" reads as million m³ (audit G2).
+        // "10³ Sm³" — "Mm³" reads as million m³ (audit G2). 4.7 (units-07):
+        // every STANDARD gas volume is labelled Sm³ (it was m³/d here and
+        // Sm³/d on other pages); by default an Sm³ is at the same base as the
+        // scf (a pure volume factor), the optional metric gas basis (Sm³ at
+        // 15 °C / 101.325 kPa, GAS_STD below) scales these factors.
         gasVolume: {
             imperial: { unit: 'MMSCF', label: 'MMSCF',  factor: 28316.8, offset: 0 },
-            metric:   { unit: 'Mm3',   label: '10³ m³', factor: 1000,    offset: 0 }
+            metric:   { unit: 'Mm3',   label: '10³ Sm³', factor: 1000,   offset: 0 }
         },
         gasRate: {
             imperial: { unit: 'MMSCFD', label: 'MMSCFD',   factor: 28316.8, offset: 0 },
-            metric:   { unit: 'Mm3/d',  label: '10³ m³/d', factor: 1000,    offset: 0 }
+            metric:   { unit: 'Mm3/d',  label: '10³ Sm³/d', factor: 1000,   offset: 0 }
         },
         gasRateSmall: {
             imperial: { unit: 'MSCFD', label: 'MSCFD', factor: 28.3168, offset: 0 },
-            metric:   { unit: 'm3/d',  label: 'm³/d',  factor: 1,       offset: 0 }
+            metric:   { unit: 'm3/d',  label: 'Sm³/d', factor: 1,       offset: 0 }
         },
         // Liquid rate.
         liquidRate: {
@@ -51439,7 +51456,7 @@ _registerPanel(6, {
         // Heating value (energy per gas volume).
         heatingValue: {
             imperial: { unit: 'BTU/SCF', label: 'BTU/SCF', factor: 0.0372589, offset: 0 },
-            metric:   { unit: 'MJ/m3',   label: 'MJ/m³',   factor: 1,         offset: 0 }
+            metric:   { unit: 'MJ/m3',   label: 'MJ/Sm³',  factor: 1,         offset: 0 }
         },
         // Force.
         force: {
@@ -51484,9 +51501,9 @@ _registerPanel(6, {
         noise:    { imperial: { unit: 'dBA',  label: 'dBA',  factor: 1, offset: 0 }, metric: { unit: 'dBA',  label: 'dBA',  factor: 1, offset: 0 } },
         ratio:    { imperial: { unit: '',     label: '',     factor: 1, offset: 0 }, metric: { unit: '',     label: '',     factor: 1, offset: 0 } },
         // Gas-oil ratio: 1 scf/STB = 0.0283168 m³ / 0.158987 m³ = 0.178108 sm³/sm³.
-        gor:      { imperial: { unit: 'scf/stb', label: 'SCF/STB', factor: 0.0283168466 / 0.158987294928, offset: 0 }, metric: { unit: 'sm3/sm3', label: 'sm³/sm³', factor: 1, offset: 0 } },
+        gor:      { imperial: { unit: 'scf/stb', label: 'SCF/STB', factor: 0.0283168466 / 0.158987294928, offset: 0 }, metric: { unit: 'sm3/sm3', label: 'Sm³/Sm³', factor: 1, offset: 0 } },
         // Condensate-gas ratio: 1 bbl/MMscf = 0.158987 m³ / 28316.8 m³ = 5.61458 m³/10⁶ m³.
-        cgr:      { imperial: { unit: 'bbl/MMscf', label: 'bbl/MMscf', factor: 0.158987294928 / 28316.8466 * 1e6, offset: 0 }, metric: { unit: 'm3/1e6m3', label: 'm³/10⁶ m³', factor: 1, offset: 0 } },
+        cgr:      { imperial: { unit: 'bbl/MMscf', label: 'bbl/MMscf', factor: 0.158987294928 / 28316.8466 * 1e6, offset: 0 }, metric: { unit: 'm3/1e6m3', label: 'm³/10⁶ Sm³', factor: 1, offset: 0 } },
         // Productivity index: 1 STB/d/psi = 0.158987 m³/d / 6.89476 kPa = 0.0230592 m³/d/kPa.
         productivityIndex: { imperial: { unit: 'stb/d/psi', label: 'STB/d/psi', factor: 0.158987 / 6.89476, offset: 0 }, metric: { unit: 'm3/d/kPa', label: 'm³/d/kPa', factor: 1, offset: 0 } },
         time:     { imperial: { unit: 'hr',   label: 'hr',   factor: 1, offset: 0 }, metric: { unit: 'hr',   label: 'hr',   factor: 1, offset: 0 } },
@@ -52760,6 +52777,27 @@ _registerPanel(6, {
     // the page, converts its visible value, and rewrites its label.
     // Idempotent: if oldSystem == newSystem, returns immediately.
     // ───────────────────────────────────────────────────────────────
+    // Walk every tagged input across the page and flip it fromSys -> toSys
+    // (memo-exact round trip, see _convertInputEl). only(cat) limits the walk
+    // (the metric gas basis re-shows the standard-gas fields only).
+    function _flipAll(fromSys, toSys, only, relabel) {
+        var inputs;
+        try { inputs = document.querySelectorAll('[data-wts-unit-cat]'); } catch (e) { inputs = []; }
+        for (var i = 0; i < inputs.length; i++) {
+            var el = inputs[i];
+            if (!el || !('value' in el)) continue;
+            var cat = (el.dataset && el.dataset.wtsUnitCat) ||
+                      (el.getAttribute && el.getAttribute('data-wts-unit-cat'));
+            if (!cat || (only && !only(cat))) continue;
+            _convertInputEl(el, cat, fromSys, toSys);
+            el.__wts_flipped = true;
+            if (relabel) {
+                var lab = _findLabelFor(el);
+                if (lab) _updateLabelText(lab, cat);
+            }
+        }
+    }
+
     function setSystem(newSystem) {
         if (newSystem !== 'imperial' && newSystem !== 'metric') {
             _warn('[WTS_units] Invalid system:', newSystem);
@@ -52771,31 +52809,14 @@ _registerPanel(6, {
         _writePersisted(newSystem);
 
         if (_hasDoc && typeof document.querySelectorAll === 'function') {
-            // Walk every tagged input across the page.
-            var inputs;
-            try {
-                inputs = document.querySelectorAll('[data-wts-unit-cat]');
-            } catch (e) {
-                inputs = [];
-            }
-            for (var i = 0; i < inputs.length; i++) {
-                var el = inputs[i];
-                if (!el || !('value' in el)) continue;
-                var cat = (el.dataset && el.dataset.wtsUnitCat) ||
-                          (el.getAttribute && el.getAttribute('data-wts-unit-cat'));
-                if (!cat) continue;
-                _convertInputEl(el, cat, oldSystem, newSystem);
-                el.__wts_flipped = true;
-                // Rewrite label.
-                var lab = _findLabelFor(el);
-                if (lab) _updateLabelText(lab, cat);
-            }
+            _flipAll(oldSystem, newSystem, null, true);
             _refreshUnitLabels();
             _syncTaggedOutputs(true);
         }
 
         // Update any visible toggle button styling.
         try { _refreshToggleVisuals(); } catch (e) {}
+        try { _refreshGasSelect(); } catch (e) {}
 
         // Notify any live calculators.
         try {
@@ -53158,10 +53179,13 @@ _registerPanel(6, {
         if (!b || !isFinite(b.Tb_F) || !isFinite(b.Pb_psia)) return 'calculator default';
         for (var i = 1; i < BASE_OPTIONS.length; i++) {
             var o = BASE_OPTIONS[i];
-            if (_near(o.Tb_F, b.Tb_F, 1e-6) && _near(o.Pb_psia, b.Pb_psia, 1e-6)) return o.label.replace(' (normal)', '');
+            // 4.7 (units-09): in Metric an imperial preset reads in °C / kPa(a)
+            // (60 °F / 14.73 psia → 15.56 °C / 101.560 kPa(a)); the metric presets
+            // keep their own wording in both systems.
+            if (_near(o.Tb_F, b.Tb_F, 1e-6) && _near(o.Pb_psia, b.Pb_psia, 1e-6) && !(_state.system === 'metric' && /psia/.test(o.label))) return o.label.replace(' (normal)', '');
         }
         var r = function (v, d) { return String(Number(v.toFixed(d))); };
-        if (_state.system === 'metric') return r((b.Tb_F - 32) * 5 / 9, 2) + ' °C / ' + r(b.Pb_psia / PSIA_PER_KPA, 3) + ' kPa';
+        if (_state.system === 'metric') return r((b.Tb_F - 32) * 5 / 9, 2) + ' °C / ' + r(b.Pb_psia / PSIA_PER_KPA, 3) + ' kPa(a)';
         return r(b.Tb_F, 2) + ' °F / ' + r(b.Pb_psia, 3) + ' psia';
     }
     function baseResolve(defTb_F, defPb_psia) {
@@ -53178,8 +53202,9 @@ _registerPanel(6, {
     }
     function baseMolarVolume(b) { return 10.73159 * (b.Tb_F + 459.67) / b.Pb_psia; }
     function baseNote(b) {
-        return 'Standard volumes (scf' + (_state.system === 'metric' ? ', Sm³' : '') + ') are at ' + baseText(b) +
-            (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it with the "Std" selector in the header)') + '.';
+        return 'Standard volumes (scf' + (_state.system === 'metric' && gasBasisGet() !== '15C' ? ', Sm³' : '') + ') are at ' + baseText(b) +
+            (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it with the "Std" selector in the header)') + '.' +
+            (_state.system === 'metric' && gasBasisGet() === '15C' ? ' Sm³ are at 15 °C / 101.325 kPa(a).' : '');
     }
 
     // Base / contract condition INPUT fields that follow the setting while the
@@ -53260,6 +53285,7 @@ _registerPanel(6, {
             sel.addEventListener('change', function () { baseSet(sel.value); });
         }
         _refreshBaseSelect();
+        _renderGasSelect(container);
         return sel;
     }
     function _refreshBaseSelect() {
@@ -53289,6 +53315,138 @@ _registerPanel(6, {
         } catch (e) {}
     }
     _baseLast = _baseKey();
+
+    // ───────────────────────────────────────────────────────────────
+    // 4.7 (units-07 / units-12) METRIC GAS BASIS — what an Sm³ means in
+    // Metric mode. 'scf' (the default, no key stored): an Sm³ is at the SAME
+    // base conditions as the scf it converts (a pure volume factor,
+    // 1 scf = 0.028316846592 Sm³), so existing results do not change.
+    // '15C': an Sm³ is at 15 °C / 101.325 kPa (ISO 13443). The scf base it is
+    // referred from is the "Std" setting, or 60 °F / 14.696 psia while that is
+    // on "calculator default" (the units-layer convention):
+    //   1 Sm³(15 °C) = (14.6959488 / 14.696) × (519.67 / 518.67) = 1.0019245 m³
+    //   at 60 °F / 14.696 psia, i.e. 35.38263 scf; with Std = 15 °C the
+    //   factor is exactly 1 (no double correction).
+    // Canonical (imperial) values never change: only the metric side's factor
+    // of the standard-gas categories below is scaled (+1: gas volume in the
+    // numerator, -1: in the denominator), and the shown metric fields are
+    // re-derived from their canonical values (memo-exact).
+    // A category added by another module can join with  cat.gasStd = ±1.
+    // ───────────────────────────────────────────────────────────────
+    var GAS_BASIS_KEY = 'wts_metric_gas_basis';
+    var GAS_STD = { gasVolume: 1, gasRate: 1, gasRateSmall: 1, gasVolumeStd: 1, gor: 1, cgr: -1, sandLoading: -1, heatingValue: -1 };
+    var GAS_BASIS_15C = { Tb_F: 59, Pb_psia: ATM_PSIA };
+    var _gasK = 1;
+    function _gasSign(cat) {
+        if (Object.prototype.hasOwnProperty.call(GAS_STD, cat)) return GAS_STD[cat];
+        var c = CATEGORIES[cat];
+        return (c && (c.gasStd === 1 || c.gasStd === -1)) ? c.gasStd : 0;
+    }
+    function gasBasisGet() { return _lsGet(GAS_BASIS_KEY) === '15C' ? '15C' : 'scf'; }
+    // The scf base the canonical values refer to (Std setting, else 60 °F / 14.696 psia).
+    function _gasFrom() {
+        var b = baseGet();
+        return b.perCalc ? { Tb_F: 60, Pb_psia: 14.696 } : { Tb_F: b.Tb_F, Pb_psia: b.Pb_psia };
+    }
+    // m³ at the scf base per metric Sm³ (1 for the default basis).
+    function _gasKFor(from) {
+        return gasBasisGet() === '15C' ? baseVolumeFactor(GAS_BASIS_15C, from || _gasFrom()) : 1;
+    }
+    function _applyGasFactors() {
+        _gasK = _gasKFor();
+        for (var k in CATEGORIES) {
+            if (!Object.prototype.hasOwnProperty.call(CATEGORIES, k)) continue;
+            var sg = _gasSign(k), m = CATEGORIES[k] && CATEGORIES[k].metric;
+            if (!sg || !m) continue;
+            if (typeof m._f0 !== 'number') m._f0 = m.factor;
+            m.factor = (_gasK === 1) ? m._f0 : (sg > 0 ? m._f0 * _gasK : m._f0 / _gasK);
+        }
+        return _gasK;
+    }
+    // Re-derive the shown metric standard-gas fields when the factors move:
+    // flip them back to canonical with the OLD factors (memo-exact), move the
+    // factors, flip forward again; then re-run the shown results.
+    function _gasReflow() {
+        var kNew = _gasKFor();
+        var cats = {};
+        for (var k in CATEGORIES) if (Object.prototype.hasOwnProperty.call(CATEGORIES, k) && _gasSign(k)) cats[k] = true;
+        var met = (_state.system === 'metric') && _hasDoc && typeof document.querySelectorAll === 'function';
+        var only = function (c) { return !!cats[c]; };
+        if (kNew === _gasK) { _applyGasFactors(); _refreshGasSelect(); return false; }
+        if (met) _flipAll('metric', 'imperial', only, false);
+        _applyGasFactors();
+        if (met) {
+            _flipAll('imperial', 'metric', only, false);
+            _syncTaggedOutputs(true);
+        }
+        _refreshGasSelect();
+        if (met) {
+            try {
+                if (typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+                    document.dispatchEvent(new CustomEvent('wts:unit-system-changed', {
+                        detail: { system: 'metric', previous: 'metric', gasBasis: gasBasisGet() }
+                    }));
+                }
+            } catch (e) {}
+        }
+        return true;
+    }
+    function gasBasisSet(key) {
+        key = (key === '15C') ? '15C' : 'scf';
+        if (key === gasBasisGet()) { _refreshGasSelect(); return false; }
+        _lsSet(GAS_BASIS_KEY, key === '15C' ? '15C' : null);
+        return _gasReflow();
+    }
+    // Sm³ per scf for display code that converts by hand (AGA-3, Dual Choke,
+    // compressor, emissions, chemical injection …): from = the scf base of
+    // that page's numbers (default: the Std setting / 60 °F / 14.696 psia).
+    function gasSm3PerScf(from) { return 0.028316846592 / _gasKFor(from); }
+    function gasBasisText() {
+        return gasBasisGet() === '15C' ? '15 °C / 101.325 kPa' : 'the scf base';
+    }
+    function _renderGasSelect(container) {
+        if (!_hasDoc || !container || typeof container.appendChild !== 'function') return null;
+        var sel = _byId('wts_gasbasis_select');
+        if (!sel) {
+            sel = document.createElement('select');
+            sel.id = 'wts_gasbasis_select';
+            sel.setAttribute('aria-label', 'Metric standard gas volume basis (Sm³)');
+            sel.setAttribute('data-no-persist', '1');
+            sel.style.cssText = 'font-size:11px;padding:2px 4px;max-width:124px;border-radius:4px;' +
+                'border:1px solid var(--border,#30363d);background:var(--bg2,#161b22);color:var(--text2,#8b949e);cursor:pointer;';
+            sel.innerHTML = '<option value="scf">Sm³ = scf base</option><option value="15C">Sm³ at 15 °C</option>';
+            try { container.appendChild(sel); } catch (e) { return null; }
+        }
+        if (!sel.__wts_wired) {
+            sel.__wts_wired = true;
+            sel.addEventListener('change', function () { gasBasisSet(sel.value); });
+        }
+        _refreshGasSelect();
+        return sel;
+    }
+    function _refreshGasSelect() {
+        var sel = _byId('wts_gasbasis_select');
+        if (!sel) return;
+        var k = gasBasisGet();
+        if (sel.value !== k) sel.value = k;
+        sel.setAttribute('title', 'Metric standard gas volumes (Sm³): ' + (k === '15C'
+            ? 'at 15 °C / 101.325 kPa (1 Sm³ = ' + String(Number((35.3146667 * _gasK).toFixed(4))) + ' scf at ' + baseText(_gasFrom()) + ')'
+            : 'at the same base as the scf (1 Sm³ = 35.3147 scf)'));
+        if (sel.style) sel.style.display = (_state.system === 'metric') ? '' : 'none';
+    }
+    if (_hasDoc && typeof document.addEventListener === 'function') {
+        try {
+            var _gasSync = function () { try { _gasReflow(); } catch (e) {} };
+            // the scf base moved (Std selector): an Sm³(15 °C) factor moves with it
+            document.addEventListener('wts:base-conditions-changed', _gasSync);
+            document.addEventListener('wts:project-loaded', _gasSync);
+            document.addEventListener('wts:project-changed', function (e) {
+                var keys = (e && e.detail && Array.isArray(e.detail.keys)) ? e.detail.keys : [];
+                if (keys.indexOf(GAS_BASIS_KEY) !== -1) _gasSync();
+            });
+        } catch (e) {}
+    }
+    _applyGasFactors();
 
     var WTS_baseConditions = {
         get: baseGet,
@@ -53375,6 +53533,10 @@ _registerPanel(6, {
         displayValue: function (el) { return el ? String(_nget(el)) : ''; },
         // Restore a stored canonical value into a flipped tagged input (4.6.2).
         applyCanonical: applyCanonical,
+        // 4.7 metric gas basis (units-07): get() 'scf' | '15C', set(key),
+        // k() = m³ at the scf base per Sm³, sm3PerScf(from?), text().
+        gasBasis: { get: gasBasisGet, set: gasBasisSet, k: function (from) { return from ? _gasKFor(from) : _gasK; },
+                    sm3PerScf: gasSm3PerScf, text: gasBasisText, STORAGE_KEY: GAS_BASIS_KEY, CATEGORIES: GAS_STD },
 
         CATEGORIES: CATEGORIES,
         MANIFEST: MANIFEST,
@@ -55890,7 +56052,7 @@ _registerPanel(6, {
                     + '</tr>';
             }
             var lossTxt = (inhibKey === 'methanol')
-                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ m³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
+                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ Sm³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
                          : 'incl. 30% vapour-phase allowance')
                 : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance';
             var allWarn = results.warnings.slice();
@@ -112837,8 +112999,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     //   q[m³/d] = C_SI·(p̄r² − pwf²)[kPa²]ⁿ,  C_SI = C·Kq/Kp^(2n)
     //   Δp²[kPa²] = a_SI·q[m³/d] + b_SI·q²,   a_SI = a·Kp²/Kq,  b_SI = b·Kp²/Kq²
     //   Kq = 28.3168466 m³ per Mscf, Kp = 6.894757293 kPa per psi (exact definitions).
-    var KQ = 28.3168466, KP = 6.894757293168;
+    var KQ0 = 28.3168466, KP = 6.894757293168;
     function coeffSI(n, C, a, b) {
+        // 4.7 (units-07): Kq follows the metric gas basis (Sm³ at 15 °C: 28.3168466 / 1.0019245)
+        var B = G.WTS_units && G.WTS_units.gasBasis, KQ = (B && B.k) ? KQ0 / B.k() : KQ0;
         return {
             C: (C != null && isFinite(C) && isFinite(n)) ? C * KQ / Math.pow(KP, 2 * n) : null,
             a: (a != null && isFinite(a)) ? a * KP * KP / KQ : null,
@@ -113950,6 +114114,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     // Metric (v3.0): molar volume m³/kmol (1 scf/lbmol = 0.0283168466/0.45359237),
     // molar mass kg/kmol (same number), intensity per 10³ Sm³ (1 MMSCF = 28.3168466 10³ Sm³).
     function _isMet() { return !!(G.WTS_units && G.WTS_units.getSystem && G.WTS_units.getSystem() === 'metric'); }
+    // 4.7 (units-07): Sm³ per scf at this page's base (1 unless the metric gas basis is 15 °C).
+    function _sm3(inp) { var B = G.WTS_units && G.WTS_units.gasBasis; return (B && B.sm3PerScf) ? B.sm3PerScf({ Tb_F: +inp.tb, Pb_psia: +inp.pbase }) : 0.028316846592; }
     function _resultsHtml(r, inp) {
         var met = _isMet();
         var h = '<div class="rbox"><div class="rbox-title">Flared Gas</div>' +
@@ -113975,7 +114141,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             _row('Unburned H2S', _fmt(r.h2sUnburned_kg, 2) + ' kg') +
             _row('Total CO2e (' + r.gwpLabel + ')', _t(r.co2e_t) + ' t') +
             _row('CO2e per day', _t(r.co2ePerDay_t) + ' t/d') +
-            _row('Intensity (gas CO2e)', (r.intensity == null ? '—' : met ? _fmt(r.intensity / 28.3168466, 4) + ' t CO2e per 10³ Sm³' : _fmt(r.intensity, 2) + ' t CO2e per MMSCF')) +
+            _row('Intensity (gas CO2e)', (r.intensity == null ? '—' : met ? _fmt(r.intensity / (_sm3(inp) * 1000), 4) + ' t CO2e per 10³ Sm³' : _fmt(r.intensity, 2) + ' t CO2e per MMSCF')) +
             _row('Tier-1 reference CO2 (ethane proxy)', _t(r.tier1_t) + ' t') +
             '</div>';
         h += r.verdicts.map(_verdictHtml).join('');
@@ -124264,7 +124430,7 @@ pipesz: {
         h += '<div class="rbox"><div class="rbox-title">Brine Selection Guide</div>' +
             _tbl(_metric() ? ['Brine', 'Max kg/m³', 'Max SG', 'Max ppg', 'Reaches kill fluid', 'Crystallisation / notes']
                            : ['Brine', 'Max ppg', 'Max SG', 'Max kg/m³', 'Reaches kill fluid', 'Crystallisation / notes'], r.brines.map(function (x) {
-                return _metric() ? [x.name, _fmt(x.kgm3, 0), _fixed(x.sg, 2), _fixed(x.ppg, 2), x.reaches ? 'yes' : 'no', x.note]
+                return _metric() ? [x.name, _fmt(x.kgm3, 0), _fixed(x.sg, 2), _fixed(x.ppg, 2), x.reaches ? 'yes' : 'no', String(x.note).replace('Freezes at 32 °F', 'Freezes at 0 °C')]   // 4.7 (units-09)
                                  : [x.name, _fixed(x.ppg, 2), _fixed(x.sg, 2), _fmt(x.kgm3, 0), x.reaches ? 'yes' : 'no', x.note];
             })) +
             bv +
@@ -141854,6 +142020,7 @@ pipesz: {
         add('chemRate', 'gal/d', 'gal/d', GAL_L, 'L/d', 'L/d');
         add('chemRateHr', 'gal/h', 'gal/h', GAL_L, 'L/h', 'L/h');
         add('doseGasVol', 'gal/MMscf', 'gal/MMscf', GAL_L / 0.028316846592, 'L/1e6Sm3', 'L/10⁶ Sm³');
+        if (C.doseGasVol && C.doseGasVol.gasStd == null) C.doseGasVol.gasStd = -1;   // 4.7: follows the metric gas basis
         add('volPerStroke', 'in3', 'in³', ML_IN3, 'mL', 'mL');
         add('massRateDay', 'lb/d', 'lb/d', 0.45359237, 'kg/d', 'kg/d');
         add('lbPerBbl', 'lb/bbl', 'lb/bbl', 0.45359237 / 0.158987294928, 'kg/m3', 'kg/m³');
@@ -141876,6 +142043,8 @@ pipesz: {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
     }
     function _isM() { var U = G.WTS_units; return !!(U && typeof U.getSystem === 'function' && U.getSystem() === 'metric'); }
+    // 4.7 (units-07): Sm³ per scf (0.028316846592 unless the metric gas basis is Sm³ at 15 °C).
+    function _sm3() { var B = G.WTS_units && G.WTS_units.gasBasis; return (B && B.sm3PerScf) ? B.sm3PerScf() : 0.028316846592; }
     function _nf(v, d, dmin) {
         if (!_fin(v)) return '—';
         var mx = d == null ? 2 : d, mn = dmin == null ? 0 : Math.min(dmin, mx);
@@ -141929,12 +142098,12 @@ pipesz: {
             galD: function (v) { return _qv(v, 'chemRate', 1, 'gal/d', Math.abs(v) * GAL_L < 10 ? 2 : 1); },
             gal: function (v) { return _qv(v, 'volumeSmall', 0, 'gal', 0); },
             lbD: function (v) { return _qv(v, 'massRateDay', 1, 'lb/d', 1); },
-            scfD: function (v) { return _nf(v * 0.028316846592, 1) + ' Sm³/d'; },
+            scfD: function (v) { return _nf(v * _sm3(), 1) + ' Sm³/d'; },
             psiF: function (v) { return _nf(v * 6.894757293168 * 1.8, 0) + ' kPa per °C'; },
             inch: function (v) { return _frac(v) + ' in (' + _nf(v * 25.4, 1) + ' mm)'; },
             pA0: function (v) { return _qv(v, 'pressureA', 0, 'psia', 0); },
             t0: function (v) { return _qv(v, 'temperature', 0, '°F', 1); },
-            scfH: function (v) { return _nf(v * 0.028316846592, 3) + ' Sm³/h'; },
+            scfH: function (v) { return _nf(v * _sm3(), 3) + ' Sm³/h'; },
             lbD4: function (v) { return _nf(v * 0.45359237, 4) + ' kg/d'; },
             galLb: function (v) { return _nf(v * GAL_L / 0.45359237, 1) + ' L/kg'; },
             jtRule: function () { return '0.56 °C per bar'; }
@@ -142517,10 +142686,10 @@ pipesz: {
         }
         if (g && g.applies && ln.rate.gal_d > 0) {
             if (ln.pump.kind === 'plunger' && g.scf_d != null) {
-                h += _rrow('Drive gas: per stroke · per day', _isM() ? _nf(g.scf_stroke * 0.028316846592, 5) + ' Sm³ · ' + _nf(g.scf_d * 0.028316846592, 2) + ' Sm³/d'
+                h += _rrow('Drive gas: per stroke · per day', _isM() ? _nf(g.scf_stroke * _sm3(), 5) + ' Sm³ · ' + _nf(g.scf_d * _sm3(), 2) + ' Sm³/d'
                     : _nf(g.scf_stroke, 5) + ' scf · ' + _nf(g.scf_d, 0) + ' scf/d (' + _nf(g.scf_h, 1) + ' scf/h)');
             } else if (ln.pump.kind === 'airliquid') h += _rrow('Drive gas use', 'From the pump’s air-consumption curve (not computed)', true);
-            if (g.regDefault_scf_h != null) h += _rrow('Regulatory default for a gas-driven pump', _isM() ? _nf(g.regDefault_scf_h * 0.028316846592, 3) + ' Sm³/h' : _nf(g.regDefault_scf_h, 1) + ' scf/h');
+            if (g.regDefault_scf_h != null) h += _rrow('Regulatory default for a gas-driven pump', _isM() ? _nf(g.regDefault_scf_h * _sm3(), 3) + ' Sm³/h' : _nf(g.regDefault_scf_h, 1) + ' scf/h');
         }
         return h;
     }
@@ -158067,6 +158236,22 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var PRESETS = [['steady', 'Steady flow'], ['beanup', 'Bean-up steps'], ['shutin', 'Shut-in build-up'], ['gasload', 'Gas-well loading'],
         ['foamer', 'Foamer'], ['cycle', 'Intermittent'], ['glunload', 'Gas-lift unloading'], ['espstart', 'ESP start']];
     var EV_TYPES = [['bean', 'Bean (/64 in)'], ['shutin', 'Shut in'], ['open', 'Open'], ['psep', 'Separator (psig)'], ['foamer', 'Foamer (ppm)'], ['gl', 'Lift gas (Mscf/d)'], ['esp', 'ESP (Hz)']];
+    // 4.7 (audit welldyn-08): the events editor value is typed in the display units of its type (it was always read as
+    // field units next to metric toolbar fields: 5,515 typed for 800 psig scheduled a 5,515 psig separator).
+    var EV_CAT = { psep: ['pressureG', 'psig'], gl: ['gasRateSmall', 'Mscf/d'] };
+    function _evTypes() { return EV_TYPES.map(function (x) { var c = EV_CAT[x[0]]; return c ? [x[0], x[1].replace(/\([^()]*\)$/, '(' + _lab(c[0], c[1]) + ')')] : x; }); }
+    // 4.7 (audit welldyn-07): the CSV units follow the page by default ('page'); the old select (wd_csv_sys, autosaved with the
+    // system of the visit that built it) is replaced, so a stale 'field' no longer wins after a switch to Metric.
+    function _csvSys() { var v = _val('wd_csv_unit'); return v === 'metric' || v === 'field' ? v : (_metric() ? 'metric' : 'field'); }
+    function _evTypeLabels() {
+        var sel = _byId('wd_ev_type'); if (!sel || !sel.options) return;
+        var L = _evTypes();
+        for (var i = 0; i < sel.options.length; i++) for (var j = 0; j < L.length; j++) if (sel.options[i].value === L[j][0]) sel.options[i].textContent = L[j][1];
+    }
+    function _evValue(ty, v) {
+        var c = EV_CAT[ty], U = _U();
+        return (c && _fin(v) && _metric() && U && U.convertCategory) ? U.convertCategory(v, c[0], 'metric', 'imperial') : v;
+    }
     var calcs = 0;
     var ST = {
         M: null, mHash: null, optsHash: null, refs: {}, sim: null, rec: null, err: null, playing: false, ended: false, speed: DEF_SPEED, target: 0,
@@ -158631,7 +158816,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         Array.prototype.forEach.call((typeof document !== 'undefined' && document.querySelectorAll) ? document.querySelectorAll('#wd_csvcols input[data-col]') : [], function (c) { if (c.checked) cols.push(c.getAttribute('data-col')); });
         var from = _numv('wd_csv_from'), to = _numv('wd_csv_to'), ev = _numv('wd_csv_every');
         return { cols: cols.length ? cols : null, from: _fin(from) ? from * 3600 : null, to: _fin(to) ? to * 3600 : null, every_s: _fin(ev) && ev > 0 ? ev : null,
-            system: _val('wd_csv_sys') === 'metric' ? 'metric' : 'field', decimalComma: _decComma(), hms: true, stateNames: true,
+            system: _csvSys(), decimalComma: _decComma(), hms: true, stateNames: true,
             title: 'Well Dynamics — ' + _wellName() + ' — ' + new Date().toISOString().slice(0, 16).replace('T', ' ') };
     }
     function _csv(o, download) {
@@ -158992,7 +159177,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
     }
     function _evAdd() {
-        var th = _numv('wd_ev_t'), ty = _val('wd_ev_type'), v = _canon(function () { return _numv('wd_ev_v'); });
+        var th = _numv('wd_ev_t'), ty = _val('wd_ev_type'), v = _evValue(ty, _canon(function () { return _numv('wd_ev_v'); }));
         if (!_fin(th) || th < 0) { ST.note = 'Enter the event time in hours (0 or more).'; _renderNote(); return null; }
         var t = th * 3600, now = ST.sim ? ST.sim.state.t : 0;
         if (ST.sim && t < now - 1e-9) { ST.note = 'Events in the past cannot be added: scrub back and continue from there, or add a later time.'; _renderNote(); return null; }
@@ -159078,7 +159263,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             rr('Highest THP / BHP', _u(sum.thpMax_psig, 'pressureG', 0, 'psig') + ' / ' + _u(sum.pwfMax, 'pressureA', 0, 'psia'));
             rr('Most liquid in the well', _u(sum.liqMax_bbl, 'volume', 1, 'bbl'));
             if (sum.tLoading_h > 0 || sum.tDead_h > 0) rr('Time loading / dead', _fmt(sum.tLoading_h, 2) + ' h / ' + _fmt(sum.tDead_h, 2) + ' h');
-            rr('Cumulative oil / water / gas', _u(sum.cumO_STB, 'liquidVolume', 0, 'STB') + ' / ' + _u(sum.cumW_STB, 'liquidVolume', 0, 'STB') + ' / ' + _fmt(sum.cumG_MMscf, 3) + ' MMscf');
+            rr('Cumulative oil / water / gas', _u(sum.cumO_STB, 'volume', _metric() ? 1 : 0, 'STB') + ' / ' + _u(sum.cumW_STB, 'volume', _metric() ? 1 : 0, 'STB') + ' / ' + _u(sum.cumG_MMscf, 'gasVolume', 3, 'MMscf'));   // 4.7 (welldyn-06)
             _liftRows(s).rows.slice(0, 6).forEach(function (x) { rr(x[0], x[1]); });
             if (sum.buildup) rr('Build-up', 'p_ws ' + _u(sum.buildup.pws_end, 'pressureA', 0, 'psia') + ' · dp/dln Δt ' + _u(sum.buildup.dpdlnDt, 'pressure', 1, 'psi') + (_fin(sum.buildup.k_est) ? ' · k ≈ ' + _fmt(sum.buildup.k_est, 1) + ' md' : ''));
         }
@@ -159231,7 +159416,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             '<div class="wd-sub" style="margin-top:0">CSV of the run</div>' +
             '<div class="wd-cols" id="wd_csvcols">' + keys.filter(function (k) { return k !== 't'; }).map(function (k) { var m = RC.channelMeta(k); return '<label><input type="checkbox" data-col="' + k + '"' + (on(k) ? ' checked' : '') + '> ' + _esc(m.label) + '</label>'; }).join('') + '</div>' +
             '<div class="fg">' + _fg('wd_csv_from', 'From', { unit: 'h', def: '' }) + _fg('wd_csv_to', 'To', { unit: 'h', def: '' }) + _fg('wd_csv_every', 'Every', { unit: 's', def: '' }) +
-            _fg('wd_csv_sys', 'Units', { options: [['field', 'Field units'], ['metric', 'Metric']], def: _metric() ? 'metric' : 'field' }) + '</div>' +
+            _fg('wd_csv_unit', 'Units', { options: [['page', 'Same as the page'], ['field', 'Field units'], ['metric', 'Metric']], def: 'page' }) + '</div>' +
             '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-act="csvgo">Download CSV</button><button type="button" class="btn btn-secondary" data-act="csvall">All columns</button><button type="button" class="btn btn-secondary" data-act="csvclose">Close</button></div></div>';
     }
     function _bodyHtml() {
@@ -159287,7 +159472,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 _fg('wd_rw', 'Wellbore radius r_w', { unit: 'ft', ph: '—' }) + _fg('wd_re', 'Drainage radius r_e', { unit: 'ft', ph: '—' }) + _fg('wd_S', 'Skin S', { ph: '—' }) +
                 '<div class="wd-hint" id="wd_res_miss" style="grid-column:1/-1"></div></div>' +
                 '<div class="wd-sub">Events</div><div class="wd-tw"><table class="dtable wd-et"><thead><tr><th>Time</th><th>Event</th><th>Source</th><th></th></tr></thead><tbody id="wd_evbody"></tbody></table></div>' +
-                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: EV_TYPES, def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) +
+                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: _evTypes(), def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) +
                 '<div class="fg-item"><label>&nbsp;</label><button type="button" class="btn btn-secondary" data-act="evadd">Add event</button></div></div>' +
                 '<div class="fg" style="margin-top:10px"><div class="fg-item" style="grid-column:1/-1"><label for="wd_notes">Engineer notes (printed in the Notes)</label><textarea id="wd_notes" rows="2" placeholder="Assumptions, data sources, decisions…"></textarea></div></div>', { id: 'wd_scen' });
         var liftc = _card('Lift and intermittent production', '<div class="rbox" id="wd_liftstat"></div>' +
@@ -159425,7 +159610,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         ST.M = _read();
         body.innerHTML = CSS + _bodyHtml();
         var U = _U();
-        if (U && U.tagInput) [['wd_psep', 'pressureG'], ['wd_level', 'length'], ['wd_h', 'length'], ['wd_rw', 'length'], ['wd_re', 'length'], ['wd_glq', 'gasRateSmall'], ['wd_cyc_pon', 'pressureG'], ['wd_cyc_poff', 'pressureG'], ['wd_cyc_qoff', 'gasRateSmall']].forEach(function (x) { if (_byId(x[0])) U.tagInput(x[0], x[1]); });
+        if (U && U.tagInput) [['wd_psep', 'pressureG'], ['wd_ct', 'compressibility'], ['wd_level', 'length'], ['wd_h', 'length'], ['wd_rw', 'length'], ['wd_re', 'length'], ['wd_glq', 'gasRateSmall'], ['wd_cyc_pon', 'pressureG'], ['wd_cyc_poff', 'pressureG'], ['wd_cyc_qoff', 'gasRateSmall']].forEach(function (x) { if (_byId(x[0])) U.tagInput(x[0], x[1]); });
         _bind();
         ST.wb = null; ST.nav = null; ST.rwb = null;
         _setTab(ST.tab);
@@ -159466,7 +159651,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (_hasData() || ST.playing) { ST.modelStale = true; _banner(); }
             else G.calcWellDyn();
         });
-        document.addEventListener('wts:unit-system-changed', function () { if (_byId('wd_root')) { _renderAll(); } });
+        document.addEventListener('wts:unit-system-changed', function () { if (_byId('wd_root')) { _evTypeLabels(); _renderAll(); } });
         document.addEventListener('visibilitychange', function () { if (document.hidden && ST.playing) { _pause('hidden'); ST.note = 'Paused: the page was hidden.'; _renderNote(); } });
     }
 
@@ -160137,11 +160322,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var three = _surveyMode(M) !== 'mdtvd';
         return {
             n: three ? 3 : 2,
-            head: three ? ['TVD (' + _lab('length', 'ft') + ')', 'Departure (' + _lab('length', 'ft') + ')', 'DLS (°/100 ft)'] : ['Inc (°)', 'Departure (' + _lab('length', 'ft') + ')'],
+            head: three ? ['TVD (' + _lab('length', 'ft') + ')', 'Departure (' + _lab('length', 'ft') + ')', (_metric() ? 'DLS (°/30 m)' : 'DLS (°/100 ft)')] : ['Inc (°)', 'Departure (' + _lab('length', 'ft') + ')'],
             cells: function (r) {
                 var md = r ? r[0] : null, s = _fin(md) ? stn.filter(function (x) { return Math.abs(x.md - md) < 0.01; })[0] : null;
                 if (!s) return three ? '<td class="ro">—</td><td class="ro">—</td><td class="ro">—</td>' : '<td class="ro">—</td><td class="ro">—</td>';
-                return three ? '<td class="ro">' + _fmt(_dv(s.tvd, 'length'), 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td><td class="ro">' + _fmt(s.dls, 2) + '</td>'
+                return three ? '<td class="ro">' + _fmt(_dv(s.tvd, 'length'), 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td><td class="ro">' + _fmt(_metric() ? s.dls * 30 / 30.48 : s.dls, 2) + '</td>'
                     : '<td class="ro">' + _fmt(s.inc, 1) + '</td><td class="ro">' + _fmt(_dv(s.dep, 'length'), 1) + '</td>';
             }
         };
@@ -162044,7 +162229,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         parts.push(tbl('Pressure-loss breakdown', ['Component', 'Δp (' + _lab('pressure', 'psi') + ')'], ((ok && R.breakdown) || []).map(function (b) { return [BD_LABEL[b.key] || b.key, _fmt(_dv(b.dp, 'pressure'), 1)]; })));
         var prof = (ok && R.traverse && R.traverse.profile) || [], rows = [], lastMd = -1e9;
         prof.forEach(function (r, i) { if (r.md - lastMd >= 499.99 || i === prof.length - 1 || (i && r.pattern !== prof[i - 1].pattern)) { lastMd = r.md; rows.push([_fmt(_dv(r.md, 'length'), 0), _fmt(_dv(r.tvd, 'length'), 0), _fmt(r.inc, 1), _fmt(_dv(r.p, 'pressure'), 0), _fmt(_dv(r.t, 'temperature'), 1), _fmt(r.hl, 3), _fmt(_dv(r.vm, 'velocity'), 2), String(r.pattern || '')]); } });
-        parts.push(tbl('Traverse (every 500 ft and at each pattern change; full table in the CSV)', ['MD', 'TVD', 'Inc (°)', 'p', 'T', 'H_L', 'v_m', 'Pattern'], rows));
+        parts.push(tbl('Traverse (every ' + _u(500, 'length', 0, 'ft') + ' and at each pattern change; full table in the CSV)', ['MD', 'TVD', 'Inc (°)', 'p', 'T', 'H_L', 'v_m', 'Pattern'], rows));
         var sh = ST.shut;
         if (sh && sh.ok !== false && !_isStub(sh)) parts.push(tbl('Shut-in', ['Case', 'SITHP (' + _lab('pressureG', 'psig') + ')'], [['Gas-filled tubing', _fmt(_dv(sh.gasFilled, 'pressureG'), 0)], ['Actual fluid', _fmt(_dv(sh.actualFluid, 'pressureG'), 0)]].concat((sh.partLiquid || []).map(function (p) { return ['Liquid top at ' + _fmt(_dv(p.liquidTopMd, 'length'), 0) + ' MD', _fmt(_dv(p.sithp, 'pressureG'), 0)]; }))));
         h.innerHTML = parts.join('');
@@ -162063,9 +162248,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 var tb = _call('WTS_wp_fluid.table', F, pl, T), rows = (tb && tb.rows) || [];
                 var hasCo = rows.some(function (r) { return _fin(r.co); }), hasW = rows.some(function (r) { return _fin(r.rsw); });
                 hf.innerHTML = '<div class="wp-tw"><table class="dtable wp-dense"><thead><tr><th>p (' + _lab('pressureA', 'psia') + ')</th><th>Rs (' + _lab('gor', 'scf/STB') + ')</th><th>Bo (' + _fvfLab() + ')</th><th>μo (cp)</th><th>Z</th><th>μg (cp)</th>' +
-                    (hasCo ? '<th>co (1e-6/psi)</th>' : '') + (hasW ? '<th>ρw (' + _lab('density', 'lbm/ft³') + ')</th><th>Rsw (' + _lab('gor', 'scf/STB') + ')</th>' : '') + '</tr></thead><tbody>' +
+                    (hasCo ? '<th>co (1e-6/' + (_metric() ? 'kPa' : 'psi') + ')</th>' : '') + (hasW ? '<th>ρw (' + _lab('density', 'lbm/ft³') + ')</th><th>Rsw (' + _lab('gor', 'scf/STB') + ')</th>' : '') + '</tr></thead><tbody>' +
                     rows.map(function (r) { return '<tr><td>' + _fmt(_dv(r.p, 'pressure'), 0) + '</td><td class="num">' + _fmt(_dv(r.rs, 'gor'), 0) + '</td><td class="num">' + _fmt(r.bo, 3) + '</td><td class="num">' + _fmt(r.muo, 3) + '</td><td class="num">' + _fmt(r.z, 3) + '</td><td class="num">' + _fmt(r.mug, 4) + '</td>' +
-                        (hasCo ? '<td class="num">' + (_fin(r.co) ? _fmt(r.co * 1e6, 2) : '—') + '</td>' : '') + (hasW ? '<td class="num">' + _fmt(_dv(r.rhoW, 'density'), 2) + '</td><td class="num">' + (_fin(r.rsw) ? _fmt(_dv(r.rsw, 'gor'), 1) : '—') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' +
+                        (hasCo ? '<td class="num">' + (_fin(r.co) ? _fmt(_dv(r.co, 'compressibility') * 1e6, _metric() ? 3 : 2) : '—') + '</td>' : '') + (hasW ? '<td class="num">' + _fmt(_dv(r.rhoW, 'density'), 2) + '</td><td class="num">' + (_fin(r.rsw) ? _fmt(_dv(r.rsw, 'gor'), 1) : '—') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' +
                     ((F.validity || []).map(function (v) { return _vHtml({ st: v.inRange === false ? 'warn' : 'ok', t: (v.inRange === false ? '⚠ ' : '✓ ') + String(v.msg || v.corr).replace(/^[✓⚠✗]\s*/, '') }); }).join(''));
             } else hf.innerHTML = '<div class="wp-v info">' + (_isStub(F) ? 'The fluid engine shows the PVT table here once it is installed.' : 'Enter the fluid, the reservoir pressure and temperature to see the PVT table.') + '</div>';
         }
@@ -162560,7 +162745,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var nOk = s.cases.filter(function (c) { return c.R && c.R.ok; }).length;
         var head = '<div class="wp-sec-h" style="font-size:13px;margin-top:12px">Sensitivity — ' + _esc(_sensVarLabel(s.key)) + ' <span>' + nOk + ' of ' + s.cases.length + ' cases flow' + (s.family === 'ipr' ? '; one inflow curve per value' : '; one outflow curve per value') + ' on the system plot</span></div>';
         var warn = (s.warnings || []).filter(function (w) { return w && w.code !== 'CASE_NA'; }).map(function (w) {
-            var m = w.code === 'NO_BASE_CASE' && bv != null ? 'The model value ' + _fmt(_sensDv(s.key, bv), 3) + ' ' + _sensVarLabel(s.key).replace(/^.*\((.*)\)$/, '$1') + ' is not in the list: the sensitivity has no base case.' : w.msg;
+            var m = w.code === 'NO_BASE_CASE' && bv != null ? 'The model value ' + _fmt(_sensDv(s.key, bv), 3) + ' ' + _sensVarLabel(s.key).replace(/^.*?\(((?:[^()]|\([^()]*\))*)\)$/, '$1') + ' is not in the list: the sensitivity has no base case.' : w.msg;
             return _vHtml({ st: w.sev === 'info' ? 'info' : 'warn', t: (w.sev === 'info' ? 'ℹ ' : '⚠ ') + m });
         }).join('');
         if (s.stale) head += '<div class="wp-stalechip" role="status">Results are from the previous inputs — re-run the sensitivity</div>';
@@ -163404,7 +163589,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _card('Deviation survey', _tableBlock('survey', 'Survey stations', 'Minimum curvature gives TVD, departure and dog-leg severity for every station. Every depth on this page shows MD and TVD.',
                 { head: ' <span class="wp-seg" id="wp_svmode" style="margin-left:auto"><button type="button" data-act="svmode" data-m="mdinc">MD · Inc · Azi</button><button type="button" data-act="svmode" data-m="mdtvd">MD · TVD</button></span>',
                   btns: '<select id="wpv_dfit" aria-label="DFIT test" style="max-width:260px"></select><button type="button" class="btn btn-secondary" data-act="dfit">Import well geometry from a DFIT test</button>' }) + '<div id="wp_svmsg" class="rp-skip"></div><div id="wp_dfitmsg"></div>') +
-            '<div class="wp-2c">' + _card('Strings and flow path', _tableBlock('strings', 'Tubing, casing and liners', 'OD / ID in inches; roughness defaults to new steel (0.0006 in).') +
+            '<div class="wp-2c">' + _card('Strings and flow path', _tableBlock('strings', 'Tubing, casing and liners', (_metric() ? 'OD / ID in mm; roughness defaults to new steel (0.015 mm).' : 'OD / ID in inches; roughness defaults to new steel (0.0006 in).')) +
                 '<div class="fg" style="margin-top:12px">' + _fg('wp_path', 'Flow path', { options: [['tubing', 'Tubing'], ['annulus', 'Annulus']] }) + _fg('wp_datum', 'Depth datum', { options: [['RKB', 'RKB'], ['GL', 'Ground level'], ['MSL', 'Mean sea level']] }) + _fg('wp_datumOff', 'Datum offset', { unit: 'ft' }) + '</div>') +
             _card('Restrictions and perforations', _tableBlock('restrictions', 'SSSV, nipples, sleeves, cross-overs, downhole chokes', 'Applied at the restriction depth with a homogeneous loss coefficient (K from β when blank).') +
                 '<div class="fg" style="margin-top:12px">' + _fg('wp_perfTop', 'Top perforation (MD)', { unit: 'ft' }) + _fg('wp_perfBot', 'Bottom perforation (MD)', { unit: 'ft' }) + _fg('wp_midPerf', 'Mid-perforation (MD) — the bottom node', { unit: 'ft' }) + '</div><div id="wp_perftvd" class="wp-perftvd" aria-live="polite" style="margin-top:8px"></div>') + '</div>' +
@@ -182343,6 +182528,8 @@ function disp(v, V) {
     if (isNum(v) && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && U.CATEGORIES && U.CATEGORIES[cat] && typeof U.format === 'function') {
         try { var f = U.format(v, cat); if (f && isNum(+f.value)) return { v: fmtNumber(+f.value), u: f.label }; } catch (e) {}
     }
+    // 4.7 (units-09): no value yet — the unit caption still follows the system (BHP '—' read 'psig' in Metric)
+    if (!isNum(v) && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && U.CATEGORIES && U.CATEGORIES[cat]) return { v: '—', u: U.CATEGORIES[cat].metric.label };
     return { v: isNum(v) ? fmtNumber(v) : '—', u: unitLabel(V) };
 }
 var DERIVED = {
@@ -182372,8 +182559,8 @@ function tankGas(source, station) {
 
 // derived values (GOR, water cut): GOR scf/STB → sm³/sm³ in Metric (WTS_units 'gor'); water cut stays %
 function dispDerived(v, D) {
-    if (!isNum(v)) return { v: '—', u: D.unit };
     var U = G.WTS_units;
+    if (!isNum(v)) return { v: '—', u: (D.cat && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && U.CATEGORIES && U.CATEGORIES[D.cat]) ? U.CATEGORIES[D.cat].metric.label : D.unit };
     if (D.cat && U && typeof U.getSystem === 'function' && U.getSystem() === 'metric' && typeof U.format === 'function') {
         try { var f = U.format(v, D.cat); if (f && isNum(+f.value)) return { v: fmtNumber(+f.value, Math.abs(+f.value) >= 100 ? 0 : 1), u: f.label }; } catch (e) {}
     }

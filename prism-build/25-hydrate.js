@@ -885,7 +885,7 @@
                     + '</tr>';
             }
             var lossTxt = (inhibKey === 'methanol')
-                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ m³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
+                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ Sm³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
                          : 'incl. 30% vapour-phase allowance')
                 : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance';
             var allWarn = results.warnings.slice();
