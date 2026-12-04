@@ -113,11 +113,11 @@ module.exports = [
       assert.deepStrictEqual(JSON.parse(JSON.stringify(M.wellos.dispDerived(10012, D))), { v: '10,012', u: 'scf/STB' }, 'imperial');
       metric(app);
       const m = M.wellos.dispDerived(10012, D);
-      assert.strictEqual(m.u, 'sm³/sm³');
+      assert.strictEqual(m.u, 'Sm³/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
       assert.near(+m.v.replace(/,/g, ''), 10012 * 0.0283168466 / 0.158987294928, 1, 'scf/STB → sm³/sm³');
       app.click(navBtn(app, 'wellos')); app.flush(1200);
       const kpi = app.findAll('#wos_kpis .kpi').find((k) => /GOR/.test(text(k)));
-      assert.ok(kpi && /\d sm³\/sm³$/.test(text(kpi.querySelector('.kpi-v'))), 'KPI text: ' + text(kpi && kpi.querySelector('.kpi-v')));
+      assert.ok(kpi && /\d Sm³\/Sm³$/.test(text(kpi.querySelector('.kpi-v'))), 'KPI text: ' + text(kpi && kpi.querySelector('.kpi-v')));
       app.click(app.find('[data-act="logclear"]'));
       assert.match(text(app.el('wos_log')), /Log already empty/);
       app.click(app.find('[data-act="logstart"]')); app.flush(2100); app.click(app.find('[data-act="logstop"]'));

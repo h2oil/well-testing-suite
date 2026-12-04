@@ -366,7 +366,7 @@ module.exports = [
         wts_ll_vent_len: met(app, 150, 'length'), wts_ll_wind: met(app, 15, 'windSpeed') });
       app.click('wts_ll_calc_btn');
       const cell = (l) => trow(app, 'wts_ll_results', l)[1];
-      assert.includes(cell('Max Gas Rate Through LCV'), '10³ m³/d');
+      assert.includes(cell('Max Gas Rate Through LCV'), '10³ Sm³/d'); // 4.7 (units-07): standard gas volumes read Sm³
       assert.near(num(cell('Max Gas Rate Through LCV')), ref.max_gas_through_lcv_MMscfd * 28.3168, 0.06);
       assert.near(num(cell('Vent Line Max Capacity')), ref.vent_max_capacity_MMscfd * 28.3168, 0.06);
       assert.near(num(cell('P downstream of RO')), ref.p_downstream_ro_psig * 6.89476, 0.6);
@@ -412,7 +412,7 @@ module.exports = [
       setBase(app, '60F_14.73');
       const v1 = app.win.WTS_pipelife_mixture_velocity(app.toWin(segIn), app.toWin(gasOnly));
       assert.rel(v1 / v0, 14.73 / 14.696, 1e-12);
-      assert.includes(app.el('wts_pl_basis').textContent, '14.73 psia');
+      assert.includes(app.el('wts_pl_basis').textContent, '15.56 °C / 101.56 kPa(a)');   // 4.7 (units-09): the basis reads metric in Metric (14.73 psia × 6.894757 = 101.56 kPa)
       assert.deepEqual(app.consoleErrors(), []);
     },
   },

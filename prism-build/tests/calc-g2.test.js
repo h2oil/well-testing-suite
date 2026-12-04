@@ -338,7 +338,7 @@ module.exports = [
       assert.rel(rv(app, 'og_res', 'CGR'), oilBpd / (OG_DEF.mscfd / 1000) * 5.61458, 2e-3);
       const t = String(app.el('og_res').textContent);
       assert.ok(!/BPD|MSCFD|scf|bbl/.test(t), 'no field units in metric results: ' + t);
-      assert.includes(t, 'm³/d'); assert.includes(t, 'sm³/sm³'); assert.includes(t, 'm³/10⁶ m³');
+      assert.includes(t, 'm³/d'); assert.includes(t, 'Sm³/Sm³'); assert.includes(t, 'm³/10⁶ Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
       reportHas(app, assert, ['Oil Rate', 'Gas Rate', 'Hydrometer Temp']);
     },
   },
@@ -495,7 +495,7 @@ module.exports = [
       assert.near(rv(app, 'sg_res', 'Vasquez'), 87.18 * 0.178108, 0.011);
       assert.near(rv(app, 'sg_res', 'Gas Gravity (V'), 0.75, 1e-4);
       assert.includes(app.el('sg_psep').parentNode.querySelector('label').textContent, 'kPa');
-      assert.includes(rvText(app, 'sg_res', 'Standing'), 'sm³/sm³');
+      assert.includes(rvText(app, 'sg_res', 'Standing'), 'Sm³/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
       reportHas(app, assert, ['Rs (Standing)', 'Separator Pressure']);
     },
   },
@@ -737,7 +737,7 @@ module.exports = [
       app.click('flt2');
       const C = (f) => (f - 32) * 5 / 9;
       const lab = (id) => String(app.el(id).parentNode.querySelector('label').textContent);
-      assert.includes(lab('bp_sp'), 'kPa(g)'); assert.includes(lab('bp_rt'), '°C'); assert.includes(lab('bp_gor'), 'sm³/sm³');
+      assert.includes(lab('bp_sp'), 'kPa(g)'); assert.includes(lab('bp_rt'), '°C'); assert.includes(lab('bp_gor'), 'Sm³/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
       set(app, { bp_api: 45, bp_gor: 300 * 0.178108, bp_gg: 0.7, bp_st: C(110), bp_sp: 500 * 6.89476, bp_rt: C(440) });
       clickIn(app, '#pgBody', 'Calculate Bubble Point');
       const ygs = 0.7 * (1 + 5.912e-5 * 45 * 110 * Math.log10(514.7 / 114.7));
@@ -753,7 +753,7 @@ module.exports = [
       const bo = 0.9759 + 0.00012 * Math.pow(rs * Math.sqrt(0.751 / go) + 1.25 * 121, 1.2);
       assert.near(rv(app, 'sf_res', 'Bo (FVF)'), bo, 1e-4);
       assert.near(rv(app, 'sf_res', 'Solution GOR'), rs * 0.178108, 0.011);
-      assert.includes(rvText(app, 'sf_res', 'Solution GOR'), 'sm³/sm³');
+      assert.includes(rvText(app, 'sf_res', 'Solution GOR'), 'Sm³/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
       // Stored values stay canonical imperial: back in Imperial the inputs read psig / °F.
       setMetric(app, false);
       assert.near(parseFloat(app.el('sf_sp').value), 710, 0.01);
@@ -774,7 +774,7 @@ module.exports = [
       assert.includes(t, 'm³/min');
       assert.near(rv(app, 'bu_res', 'Flow Rate'), 5000 / 1440 * 0.158987, 1e-4);
       const U = app.win.WTS_units;
-      assert.equal(U.label('gasRate'), '10³ m³/d');
+      assert.equal(U.label('gasRate'), '10³ Sm³/d'); // 4.7 (units-07): standard gas volumes read Sm³
       assert.rel(U.convertCategory(1000, 'gor', 'imperial', 'metric'), 178.108, 1e-4);
       assert.rel(U.convertCategory(1, 'cgr', 'imperial', 'metric'), 5.61458, 1e-4);
       assert.rel(U.convertCategory(1, 'capacity', 'imperial', 'metric'), 0.521612, 1e-5);

@@ -334,7 +334,7 @@ module.exports = [
         open(app);
         const lab = app.el('gd_pr').closest('.fg-item').querySelector('label');
         assert.match(String(lab.textContent), /\(kPa\(a\)\)/, 'pressure label'); // 4.7 (units-04): absolute pressure reads kPa(a)
-        assert.match(String(app.el('gd_qt').closest('.fg-item').querySelector('label').textContent), /\(m³\/d\)/, 'rate label');
+        assert.match(String(app.el('gd_qt').closest('.fg-item').querySelector('label').textContent), /\(Sm³\/d\)/, 'rate label'); // 4.7 (units-07): standard gas volumes read Sm³
         const s = st(app);
         ['n', 'C', 'r2', 'aofCn', 'a', 'b', 'aofLit'].forEach((k) => assert.rel(s[k], imp[k], 1e-6, 'metric ' + k));
         // AOF row shown in metric: 9033.5 MSCFD × 28.3168 = 255,799 m³/d
