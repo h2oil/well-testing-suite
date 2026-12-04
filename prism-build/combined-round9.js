@@ -4624,7 +4624,8 @@
 //
 // Public API (window.WTS_historian) — contract with the Modbus page:
 //   record(samples)  samples = [{tag, device, t, v, q, raw, unit}]  → count accepted
-//   query({tags, from, to, maxPoints, agg:'raw'|'avg'|'min'|'max'|'last', bucketMs})
+//   query({tags, from, to, maxPoints, agg:'raw'|'avg'|'twa'|'min'|'max'|'last', bucketMs, holdMs})
+//   integrate({tag, from, to, holdMs}) → time integral of a tag (4.8; a rate × time = a volume)
 //   listTags() stats() exportCSV(o) exportXLSX(o) exportDb(o) importFile(file, o)
 //   purge({before, tags}) setRetention({days, maxRows, downsampleAfterDays})
 //   flush() ready() engine() status() switchEngine(name)
@@ -4639,8 +4640,13 @@
 //
 // Aggregation rule (documented on the page): a bucket's avg/min/max/last use
 // its GOOD samples; if it has none, its STALE samples (bucket flagged stale);
-// with neither the bucket is a gap (bad). Averages are arithmetic means of the
-// samples, not time-weighted. Buckets start at multiples of bucketMs since the
+// with neither the bucket is a gap (bad). 'avg' is the arithmetic mean of the samples.
+// 'twa' (4.8, audit livedata-05) is the time-weighted mean: each sample is held until the next stored row of any
+// quality (a quality change is always logged) or for holdMs at most (default 1 h; the last sample before the range
+// is carried in), split at bucket edges; good time is used if the bucket has any, else stale time; bad / empty rows
+// add nothing. A rolled-up minute counts as its stored mean held for its 60 s. The page's Auto trend uses 'twa'
+// for bucketed data up to TWA_AUTO_MAX rows per tag in the window and the sample mean above that (regularly polled
+// data, where the two agree). Buckets start at multiples of bucketMs since the
 // Unix epoch (UTC). LTTB = Steinarsson (2013), "Downsampling Time Series for
 // Visual Representation", MSc thesis, University of Iceland, §4.2.
 // ════════════════════════════════════════════════════════════════════
@@ -4655,6 +4661,7 @@ var QN = ['good', 'stale', 'bad'];
 var ROLLUP_MS = 60000, DAY = 86400000, MAXT = 8640000000000000;
 var FLUSH_MS = 2000, FLUSH_MAX = 2000, BUFFER_CAP = 200000, CHUNK = 20000;
 var RETENTION_EVERY_MS = 600000;
+var TWA_HOLD_MS = 3600000, TWA_AUTO_MAX = 100000;
 var LS_SETTINGS = 'wts_historian_settings', LS_VIEW = 'wts_historian_view';
 var LS_HOME = 'wtshist_home', LS_SPOOL = 'wtshist_spool';      // not wts_* → never copied into project files
 var IDB_NAME = 'wts-historian', SNAP_DB = 'wts-historian-sqljs', SNAP_STORE = 'files', SNAP_KEY = 'historian.sqlite';
@@ -4798,6 +4805,43 @@ Agg.prototype.push = function (t, v, q) {
 };
 Agg.prototype.result = function () { if (this.cur) { this.out.push(_fin(this.cur)); this.cur = null; } return this.out; };
 function aggArrays(t, v, q, b) { var a = new Agg(b); for (var i = 0; i < t.length; i++) a.push(t[i], v[i], q[i]); return a.result(); }
+
+// twaBuckets(t, v, q, dt, b, from, to, holdMs) — time-weighted mean per bucket (4.8). Rows ascending in t; dt[i] > 0
+// marks a rolled-up minute (its mean held for dt[i]); a sample is held until the next row or holdMs, never past to + 1.
+// b ≤ 0 → one bucket starting at from. → [{t, n, avg, min, max, last, lt, q, nall, w (ms held), wv (Σ value × ms)}]
+function twaBuckets(t, v, q, dt, b, from, to, holdMs) {
+    var map = {}, keys = [], end1 = to + 1, hold = holdMs > 0 ? holdMs : TWA_HOLD_MS;
+    function key(x) { return b > 0 ? x - (((x % b) + b) % b) : from; }
+    function bk(k) { var m = map[k]; if (!m) { m = map[k] = { k: k, nall: 0, g: null, s: null }; keys.push(k); } return m; }
+    function acc(m, good, val, w, ts) {
+        var c = good ? (m.g || (m.g = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity })) : (m.s || (m.s = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity }));
+        c.w += w; c.wv += w * val; c.n++;
+        if (val < c.min) c.min = val;
+        if (val > c.max) c.max = val;
+        if (ts >= c.lt) { c.lt = ts; c.last = val; }
+    }
+    for (var i = 0; i < t.length; i++) {
+        var ti = t[i];
+        if (ti >= from && ti <= to) bk(key(ti)).nall++;
+        var x = v[i], qi = q[i];
+        if (x === null || x === undefined || !isFinite(x) || (qi !== 0 && qi !== 1)) continue;
+        var e = ti + (dt && dt[i] > 0 ? dt[i] : hold);
+        if (i + 1 < t.length && t[i + 1] < e) e = t[i + 1];
+        if (e > end1) e = end1;
+        var a = ti < from ? from : ti;
+        while (a < e) {                                   // split the held segment at bucket edges
+            var k = key(a), kEnd = b > 0 ? k + b : end1, seg = (kEnd < e ? kEnd : e) - a;
+            acc(bk(k), qi === 0, x, seg, ti);
+            a += seg;
+        }
+    }
+    keys.sort(function (p, r) { return p - r; });
+    return keys.map(function (k) {
+        var m = map[k], c = m.g && m.g.w > 0 ? m.g : m.s && m.s.w > 0 ? m.s : null;
+        if (!c) return { t: k, n: 0, avg: null, min: null, max: null, last: null, lt: null, q: 2, nall: m.nall, w: 0, wv: 0 };
+        return { t: k, n: c.n, avg: c.wv / c.w, min: c.min, max: c.max, last: c.last, lt: c.lt, q: c === m.g ? 0 : 1, nall: m.nall, w: c.w, wv: c.wv };
+    });
+}
 
 // Combine bucket partials {t,n,avg,min,max,last,lt,q,nall} into buckets of b ms
 // (b = 0 → by exact t). Same rule as Agg: good partials if any, else stale, else a gap.
@@ -5973,10 +6017,49 @@ function modbusTagMap() {
         var poll = +firstDef(x.pollMs, x.intervalMs, x.pollRateMs, x.rateMs, x.pollIntervalMs);
         out[name] = { device: cleanStr(firstDef(x.device, x.deviceName)), unit: cleanStr(firstDef(x.unit, x.units, x.engUnit), 32),
             desc: cleanStr(firstDef(x.desc, x.description), 200), pollMs: isNum(poll) && poll > 0 ? poll : null,
-            enabled: (x.enabled === false || x.log === false || x.logged === false || x.historian === false) ? false : true };
+            enabled: (x.enabled === false || x.log === false || x.logged === false || x.historian === false) ? false : true,
+            linkedVar: cleanStr(x.linkedVar, 40) };
     });
+    // 4.8: the gas base of a gas tag (display in app units) from the Modbus configuration
+    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; }); } catch (e) {}
     return out;
 }
+
+// ── display in app units and lane keys (4.8, audit livedata-10 / -16) ──
+// The category of a historian tag: its linked Modbus variable, a Mini WellOS form tag (named after the variable),
+// else the one category its unit names (WTS_modbus.displayValue decides; m3/d alone stays as recorded).
+function tagDispInfo(name, map) {
+    var M = G.WTS_modbus, x = map && map[name], V = M && M.VAR_BY_KEY ? (M.VAR_BY_KEY[x && x.linkedVar] || M.VAR_BY_KEY[name]) : null;
+    return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
+}
+function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }
+// laneKey(unit) — one lane / axis per physical unit: spellings of the same unit (degF / °F, MMscf/d / MMSCFD, BPD / bbl/d)
+// share it; a spelling that names two categories (m3/d) keys on itself.
+function laneKey(u) {
+    var M = G.WTS_modbus, n = normU(u);
+    if (!n) return '(no unit)';
+    if (!M || typeof M.unitCategories !== 'function') return n;
+    var cs = M.unitCategories(u); if (cs.length !== 1) return n;
+    var C = M.UNITS[cs[0]];
+    if (normU(C.canon) === n) return cs[0] + ':c';
+    for (var i = 0; i < C.defs.length; i++) if (C.defs[i][0].indexOf(n) >= 0) return C.defs[i][1] === 1 && C.defs[i][2] === 0 ? cs[0] + ':c' : cs[0] + ':' + i;
+    return n;
+}
+// dispSeries(s, map, mode) → s itself (tag units; laneKey added) or a converted copy (unit = the app label)
+function dispSeries(s, map, mode) {
+    var M = G.WTS_modbus;
+    if (mode !== 'app' || !M || typeof M.displayValue !== 'function' || !s) { if (s) s.laneKey = laneKey(s.unit); return s; }
+    var inf = tagDispInfo(s.tag, map), o = { cat: inf.cat, gasBase: inf.gasBase, mode: 'app' };
+    var probe = M.displayValue(1, s.unit, o);
+    if (!probe.converted) { s.laneKey = laneKey(s.unit); return s; }
+    var cv = function (a) { return a ? a.map(function (x) { return x === null || x === undefined || !isFinite(x) ? x : M.displayValue(x, s.unit, o).v; }) : a; };
+    var c = {}; Object.keys(s).forEach(function (k) { c[k] = s[k]; });
+    c.v = cv(s.v); if (s.min) c.min = cv(s.min); if (s.max) c.max = cv(s.max);
+    c.unit = probe.u; c.recordedUnit = s.unit; c.laneKey = 'app:' + probe.cat; c.converted = true;
+    return c;
+}
+function fmtShort(v) { var M = G.WTS_modbus; return M && typeof M.fmtLive === 'function' ? M.fmtLive(v) : fmtVal(v); }
+var MODE_LABEL = { avg: 'sample mean', twa: 'time-weighted mean', min: 'minimum', max: 'maximum', last: 'last value' };
 
 // ── unit reconciliation (4.7, never relabel history) ──
 function normU(u) { return String(u == null ? '' : u).trim().toLowerCase().replace(/\s+/g, ' '); }
@@ -6196,7 +6279,7 @@ function runRetention() {
 }
 
 // ── query ──
-var AGGS = ['raw', 'avg', 'min', 'max', 'last'];
+var AGGS = ['raw', 'avg', 'twa', 'min', 'max', 'last'];
 function resolveTagNames(tags) {
     if (tags === undefined || tags === null) return Object.keys(E.byName).sort();
     var a = Array.isArray(tags) ? tags : [tags];
@@ -6206,6 +6289,42 @@ function timeArg(x, d) {
     if (x === undefined || x === null || x === '') return d;
     var n = isDateObj(x) ? x.getTime() : +x;
     return isFinite(n) ? Math.round(n) : d;
+}
+// twaRows(id, from, to, holdMs) → {t, v, q, dt}: the raw samples and rolled-up minutes of [from, to] merged in time,
+// with the last row before from carried in (a raw sample within holdMs, a rollup still open at from).
+function twaRows(id, from, to, holdMs) {
+    var hold = holdMs > 0 ? holdMs : TWA_HOLD_MS, lo = Math.max(0, from - Math.max(hold, ROLLUP_MS));
+    return Promise.all([rawWithRollups(id, from, to, true), from > 0 ? E.store.getSamples(id, Math.max(0, from - hold), from - 1, 1, true) : null,
+        from > 0 ? E.store.getRollups(id, lo, from - 1) : []]).then(function (r) {
+        var X = { t: [], v: [], q: [], dt: [] }, raw = r[0], pre = r[1], pr = r[2] || [];
+        var carry = [];
+        if (pre && pre.t && pre.t.length) carry.push({ t: pre.t[0], v: pre.v[0], q: pre.q[0], dt: 0 });
+        if (pr.length) { var x = pr[pr.length - 1]; carry.push({ t: x.t, v: x.avg, q: x.q, dt: x.dt || ROLLUP_MS }); }
+        carry.sort(function (a, c) { return a.t - c.t; }).forEach(function (c) { X.t.push(c.t); X.v.push(c.v); X.q.push(c.q); X.dt.push(c.dt); });
+        var i = 0, j = 0, rl = raw.roll;
+        while (i < raw.t.length || j < rl.length) {
+            if (j >= rl.length || (i < raw.t.length && raw.t[i] <= rl[j].t)) { X.t.push(raw.t[i]); X.v.push(raw.v[i]); X.q.push(raw.q[i]); X.dt.push(0); i++; }
+            else { var y = rl[j++]; X.t.push(y.t); X.v.push(y.avg); X.q.push(y.q); X.dt.push(y.dt || ROLLUP_MS); }
+        }
+        return X;
+    });
+}
+// integrate({tag, from, to, holdMs}) (4.8) → {tag, unit, from, to, holdMs, area (value × ms), heldMs (time with a value),
+// perDay (value × d: a rate in /d gives the volume), perHour, mean (time-weighted), q (0 good, 1 stale only, 2 none)}.
+// Same holding rule as the time-weighted mean; good samples only unless the range has none (then stale).
+function integrate(o) {
+    o = o || {};
+    return flush().catch(noop).then(ensureStore).then(function () {
+        var tag = String(firstDef(o.tag, o.name, '')), m = E.byName[tag];
+        var from = Math.max(0, timeArg(o.from, 0)), to = timeArg(o.to, Date.now()), hold = +o.holdMs > 0 ? +o.holdMs : TWA_HOLD_MS;
+        var out = { tag: tag, unit: m ? m.unit : null, from: from, to: to, holdMs: hold, area: 0, heldMs: 0, perDay: 0, perHour: 0, mean: null, q: 2 };
+        if (!m || to < from) { out.missing = !m; return out; }
+        return twaRows(m.id, from, to, hold).then(function (X) {
+            var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold)[0];
+            if (p && p.w > 0) { out.area = p.wv; out.heldMs = p.w; out.perDay = p.wv / DAY; out.perHour = p.wv / 3600000; out.mean = p.avg; out.q = p.q; }
+            return out;
+        });
+    });
 }
 function seriesFor(tag, from, to, agg, o) {
     var meta = E.byName[tag];
@@ -6234,6 +6353,18 @@ function seriesFor(tag, from, to, agg, o) {
         });
     }
     var b = o.bucketMs;
+    if (agg === 'twa') return twaRows(id, from, to, o.holdMs).then(function (X) {
+        var parts = twaBuckets(X.t, X.v, X.q, X.dt, b, from, to, o.holdMs);
+        base.bucketMs = b; base.holdMs = o.holdMs > 0 ? o.holdMs : TWA_HOLD_MS;
+        base.t = parts.map(function (p) { return p.t; });
+        base.v = parts.map(function (p) { return p.avg; });
+        base.q = parts.map(function (p) { return p.q; });
+        base.n = parts.map(function (p) { return p.n; });
+        base.min = parts.map(function (p) { return p.min; });
+        base.max = parts.map(function (p) { return p.max; });
+        base.w = parts.map(function (p) { return p.w; });
+        return base;
+    });
     return Promise.all([E.store.aggSamples(id, from, to, b), E.store.getRollups(id, from, to)]).then(function (r) {
         var parts = r[0], roll = r[1];
         if (roll.length) parts = mergePartials(parts.concat(b >= ROLLUP_MS ? mergePartials(roll, b) : roll), 0);
@@ -6262,7 +6393,8 @@ function query(o) {
     o = o || {};
     return flush().catch(noop).then(ensureStore).then(function () {
         var tags = resolveTagNames(o.tags), agg = AGGS.indexOf(o.agg) >= 0 ? o.agg : 'raw';
-        var from = Math.max(0, timeArg(o.from, 0)), to = timeArg(o.to, MAXT), b = null, mp = Math.max(0, Math.floor(+o.maxPoints || 0));
+        var from = Math.max(0, timeArg(o.from, 0)), to = timeArg(o.to, MAXT), b = null, mp = Math.max(0, Math.floor(+o.maxPoints || 0)), hold = +o.holdMs > 0 ? +o.holdMs : 0;
+        if (agg === 'twa' && to >= MAXT) to = Date.now();          // a held sample never runs into the future
         if (agg !== 'raw') {
             if (isNum(+o.bucketMs) && +o.bucketMs >= 1) b = Math.round(+o.bucketMs);
             else {
@@ -6272,8 +6404,8 @@ function query(o) {
         }
         var series = [];
         return tags.reduce(function (p, tag) {
-            return p.then(function () { return seriesFor(tag, from, to, agg, { maxPoints: mp, bucketMs: b }).then(function (s) { series.push(s); }); });
-        }, Promise.resolve()).then(function () { return { from: from, to: to, agg: agg, bucketMs: b, engine: E.engine, series: series }; });
+            return p.then(function () { return seriesFor(tag, from, to, agg, { maxPoints: mp, bucketMs: b, holdMs: hold }).then(function (s) { series.push(s); }); });
+        }, Promise.resolve()).then(function () { return { from: from, to: to, agg: agg, bucketMs: b, holdMs: agg === 'twa' ? (hold || TWA_HOLD_MS) : null, engine: E.engine, series: series }; });
     });
 }
 // Trend data for the page: per tag, raw points when they fit (LTTB above 2 px⁻¹),
@@ -6287,9 +6419,9 @@ function trendData(o) {
                 var m = E.byName[tag];
                 if (!m) { out.push({ tag: tag, t: [], v: [], q: [], unit: null, mode: 'raw', count: 0 }); return null; }
                 return Promise.all([E.store.countSamples(m.id, from, to), E.store.countRollups(m.id, from, to)]).then(function (c) {
-                    var n = c[0] + c[1], mode = o.agg && o.agg !== 'auto' ? o.agg : (n <= 3 * px ? 'raw' : 'avg');
+                    var n = c[0] + c[1], mode = o.agg && o.agg !== 'auto' ? o.agg : (n <= 3 * px ? 'raw' : n <= TWA_AUTO_MAX ? 'twa' : 'avg');
                     var b = mode === 'raw' ? null : niceBucket(span / px);
-                    return seriesFor(tag, from, to, mode, { maxPoints: mode === 'raw' ? 2 * px : 0, bucketMs: b }).then(function (s) {
+                    return seriesFor(tag, from, mode === 'twa' ? Math.min(to, Date.now()) : to, mode, { maxPoints: mode === 'raw' ? 2 * px : 0, bucketMs: b }).then(function (s) {
                         s.mode = mode; s.count = n; out.push(s);
                     });
                 });
@@ -6482,20 +6614,32 @@ function exportRows(o) {
             if (isNum(+o.bucketMs) && +o.bucketMs >= 1) b = Math.round(+o.bucketMs);
             else { var sp = dataSpan(tags); b = niceBucket(Math.max(1, Math.min(to, sp[1]) - Math.max(from, sp[0])) / 1000); }
         }
-        var X = { head: null, rows: [], layout: layout, agg: agg, bucketMs: b, tags: tags, from: from, to: to };
-        var per = {};
+        var X = { head: null, rows: [], layout: layout, agg: agg, bucketMs: b, tags: tags, from: from, to: to, units: o.units === 'app' ? 'app' : 'tag' };
+        var per = {}, tmap = X.units === 'app' ? modbusTagMap() : null;
+        if (agg === 'twa' && to >= MAXT) X.to = to = Date.now();
+        // 4.8: o.units 'app' → values and the unit column in the app units (the unit written is always that of the values)
+        function conv(name, r) {
+            if (X.units !== 'app') return r;
+            var c = dispSeries({ tag: name, unit: E.byName[name].unit, v: r.v, min: r.min, max: r.max }, tmap, 'app');
+            if (!c.converted) return r;
+            var out = {}; Object.keys(r).forEach(function (k) { out[k] = r[k]; });
+            out.v = c.v; if (r.min) out.min = c.min; if (r.max) out.max = c.max; out.unit = c.unit;
+            if (r.roll) out.roll = r.roll.map(function (x) { var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; });
+                var cc = dispSeries({ tag: name, unit: E.byName[name].unit, v: [x.avg, x.min, x.max] }, tmap, 'app'); y.avg = cc.v[0]; y.min = cc.v[1]; y.max = cc.v[2]; return y; });
+            return out;
+        }
         return tags.reduce(function (p, name) {
             return p.then(function () {
                 var m = E.byName[name];
-                if (agg === 'raw') return rawWithRollups(m.id, from, to, withRoll).then(function (r) { per[name] = r; });
-                return seriesFor(name, from, to, agg, { bucketMs: b }).then(function (s) { per[name] = s; });
+                if (agg === 'raw') return rawWithRollups(m.id, from, to, withRoll).then(function (r) { per[name] = conv(name, r); });
+                return seriesFor(name, from, to, agg, { bucketMs: b, holdMs: o.holdMs }).then(function (s) { per[name] = conv(name, s); });
             });
         }, Promise.resolve()).then(function () {
             if (layout === 'long') {
                 X.head = LONG_HEAD.slice();
-                var srcLabel = agg === 'raw' ? 'raw' : agg + ' ' + bucketLabel(b);
+                var srcLabel = agg === 'raw' ? 'raw' : (agg === 'twa' ? 'time-weighted' : agg) + ' ' + bucketLabel(b);
                 tags.forEach(function (name) {
-                    var m = E.byName[name], s = per[name], unit = m.unit || null, dev = m.device || null, i = 0, j = 0;
+                    var m = E.byName[name], s = per[name], unit = s.unit || m.unit || null, dev = m.device || null, i = 0, j = 0;
                     var roll = agg === 'raw' ? s.roll : [];
                     while (i < s.t.length || j < roll.length) {
                         if (j >= roll.length || (i < s.t.length && s.t[i] <= roll[j].t)) {
@@ -6512,7 +6656,7 @@ function exportRows(o) {
                 return X;
             }
             // Wide: one row per distinct time, one column per tag (value only; bad → empty).
-            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = E.byName[n].unit; return u ? n + ' [' + u + ']' : n; }));
+            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = per[n].unit || E.byName[n].unit; return u ? n + ' [' + u + ']' : n; }));
             var cols = tags.map(function (name) {
                 var s = per[name], mp = {};
                 if (agg === 'raw') { s.roll.forEach(function (r) { if (r.q !== 2) mp[r.t] = r.avg; }); }
@@ -6575,7 +6719,8 @@ function exportXLSX(o) {
         XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([
             ['H2Oil Well Testing Suite — historian export'], ['exported_utc', isoUTC(Date.now())], ['engine', ENGINE_LABEL[E.engine]],
             ['from_utc', X.from > 0 ? isoUTC(X.from) : 'start'], ['to_utc', X.to < MAXT ? isoUTC(X.to) : 'end'],
-            ['aggregation', X.agg === 'raw' ? 'raw samples (+ 60-s rollups of older data)' : X.agg + ' per ' + bucketLabel(X.bucketMs)],
+            ['aggregation', X.agg === 'raw' ? 'raw samples (+ 60-s rollups of older data)' : (MODE_LABEL[X.agg] || X.agg) + ' per ' + bucketLabel(X.bucketMs)],
+            ['units', X.units === 'app' ? 'app units (converted on export)' : 'tag units (as recorded)'],
             ['layout', X.layout], ['rows', X.rows.length],
             ['note', 'Times are UTC (ISO 8601); epoch_ms = milliseconds since 1970-01-01 UTC. Quality: good / stale / bad.']
         ]), 'Info');
@@ -6913,7 +7058,7 @@ function loadView() {
     if (!V.live && isNum(s.from) && isNum(s.to) && s.to > s.from) { V.from = s.from; V.to = s.to; V.preset = 'custom'; }
     if (Array.isArray(s.tags)) V.tags = s.tags.filter(function (x) { return typeof x === 'string'; }).slice(0, MAX_TREND_TAGS);
     if (s.slots && typeof s.slots === 'object') V.slots = s.slots;
-    if (['auto', 'raw', 'avg', 'min', 'max', 'last'].indexOf(s.agg) >= 0) V.agg = s.agg;
+    if (['auto', 'raw', 'avg', 'twa', 'min', 'max', 'last'].indexOf(s.agg) >= 0) V.agg = s.agg;
     if (s.layout === 'overlay' || s.layout === 'stacked') V.layout = s.layout;
     var t = s.tbl || {};
     if (AGGS.indexOf(t.mode) >= 0) V.tbl.mode = t.mode;
@@ -6983,7 +7128,7 @@ function seg(name, items, cur) {
     }).join('') + '</div>';
 }
 function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
-var AGG_OPTS = [['avg', 'Average per bucket'], ['min', 'Minimum per bucket'], ['max', 'Maximum per bucket'], ['last', 'Last value per bucket']];
+var AGG_OPTS = [['twa', 'Time-weighted mean per bucket'], ['avg', 'Sample mean per bucket'], ['min', 'Minimum per bucket'], ['max', 'Maximum per bucket'], ['last', 'Last value per bucket']];
 function pageHtml() {
     var ranges = PRESETS.map(function (p) { return [p[0], p[2]]; }).concat([['custom', 'Custom']]);
     return '<div id="hist_root" class="hist">' +
@@ -7006,7 +7151,8 @@ function pageHtml() {
         '<button type="button" class="btn btn-secondary btn-sm" id="hist_custom_apply">Apply range</button></div>' +
         '<div class="fg" style="margin-top:12px">' +
         '<div class="fg-item"><label>Values</label><select data-h="agg">' + opts([['auto', 'Auto (raw or bucket means)'], ['raw', 'Raw samples (LTTB)']].concat(AGG_OPTS), V.agg) + '</select></div>' +
-        '<div class="fg-item"><label>Layout</label><select data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div></div>' +
+        '<div class="fg-item"><label>Layout</label><select data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div>' +
+        '<div class="fg-item"><label>Shown in</label><select data-h="units">' + opts([['tag', 'Tag units (as recorded)'], ['app', 'App units (Imperial / Metric)']], dispMode()) + '</select></div></div>' +
         '<div class="hist-chips rp-skip" id="hist_tagpick" role="group" aria-label="Tags on the trend"></div>' +
         '<div class="chart-wrap"><canvas id="hist_cv" class="hist-cv" tabindex="0" role="img" aria-label="Historian trend"></canvas>' +
         '<div id="hist_cursor" class="hist-cursor" style="display:none"></div></div>' +
@@ -7225,29 +7371,31 @@ function cvSize(cv) {
 function trendSeries() {
     var d = V.data;
     if (!d) return [];
-    return d.series.filter(function (s) { return (V.tags || []).indexOf(s.tag) >= 0; });
+    var mode = dispMode(), U = G.WTS_units, sig = mode + '|' + (U && U.getSystem ? U.getSystem() : '');
+    if (!d._disp || d._disp.sig !== sig) { var map = modbusTagMap(); d._disp = { sig: sig, list: d.series.map(function (s) { return dispSeries(s, map, mode); }) }; }
+    return d._disp.list.filter(function (s) { return (V.tags || []).indexOf(s.tag) >= 0; });
 }
 function geometry(series, sz) {
-    var units = [];
-    series.forEach(function (s) { var u = s.unit || '(no unit)'; if (units.indexOf(u) < 0) units.push(u); });
-    if (!units.length) units.push('');
+    var units = [], keys = [];
+    series.forEach(function (s) { var k = s.laneKey || s.unit || '(no unit)'; if (keys.indexOf(k) < 0) { keys.push(k); units.push(s.unit || '(no unit)'); } });
+    if (!units.length) { units.push(''); keys.push(''); }
     var AW = sz.narrow ? 44 : 56, top = 20, bottom = 24, gap = 16, lanes = [], plot;
     if (V.layout === 'overlay') {
         var nL = Math.ceil(units.length / 2), nR = Math.floor(units.length / 2), x0 = 6 + nL * AW, x1 = sz.w - 8 - nR * AW;
         plot = { x: x0, y: top, w: Math.max(40, x1 - x0), h: sz.h - top - bottom };
         units.forEach(function (u, i) {
             var left = i % 2 === 0, k = Math.floor(i / 2);
-            lanes.push({ unit: u, y0: plot.y, y1: plot.y + plot.h, side: left ? 'L' : 'R', axisX: left ? x0 - k * AW : x1 + k * AW });
+            lanes.push({ unit: u, key: keys[i], y0: plot.y, y1: plot.y + plot.h, side: left ? 'L' : 'R', axisX: left ? x0 - k * AW : x1 + k * AW });
         });
     } else {
         var xs = 6 + AW;
         plot = { x: xs, y: top, w: Math.max(40, sz.w - xs - 12), h: sz.h - top - bottom };
         var n = units.length, lh = (plot.h - gap * (n - 1)) / n;
-        units.forEach(function (u, i) { var y0 = plot.y + i * (lh + gap); lanes.push({ unit: u, y0: y0, y1: y0 + lh, side: 'L', axisX: xs }); });
+        units.forEach(function (u, i) { var y0 = plot.y + i * (lh + gap); lanes.push({ unit: u, key: keys[i], y0: y0, y1: y0 + lh, side: 'L', axisX: xs }); });
     }
     return { plot: plot, lanes: lanes, sz: sz };
 }
-function laneOf(g, s) { var u = s.unit || '(no unit)'; for (var i = 0; i < g.lanes.length; i++) if (g.lanes[i].unit === u) return g.lanes[i]; return g.lanes[0]; }
+function laneOf(g, s) { var u = s.laneKey || s.unit || '(no unit)'; for (var i = 0; i < g.lanes.length; i++) if (g.lanes[i].key === u) return g.lanes[i]; return g.lanes[0]; }
 function laneScale(g, lane, series, from, to) {
     var lo = Infinity, hi = -Infinity;
     series.forEach(function (s) {
@@ -7280,7 +7428,7 @@ function drawSeries(ctx, g, s, col, from, to) {
     var gapT = s.bucketMs ? s.bucketMs * 1.5 + 1 : Math.max(median(dts) / stride * 5, 1);
     if (s.decimated) gapT = Math.max(gapT, span / 40);
     // min–max envelope of bucket statistics
-    if (s.min && s.max && (V.agg === 'auto' || V.agg === 'avg')) {
+    if (s.min && s.max && (V.agg === 'auto' || V.agg === 'avg' || V.agg === 'twa')) {
         ctx.fillStyle = hexA(col, 0.16);
         var a = 0;
         while (a < n) {
@@ -7397,10 +7545,10 @@ function drawCursor(ctx, g, series) {
     });
     if (!box) return;
     box.innerHTML = '<div style="color:var(--text2)">' + esc(fmtLocal(t)) + '</div>' + rows.map(function (r) {
-        var val = (r.v === null || r.v === undefined || r.q === 2) ? '<span class="q-bad">&#10007; bad / no value</span>' : '<b>' + esc(fmtVal(r.v)) + '</b> ' + esc(r.unit || '');
+        var val = (r.v === null || r.v === undefined || r.q === 2) ? '<span class="q-bad">&#10007; bad / no value</span>' : '<b>' + esc(fmtShort(r.v)) + '</b> ' + esc(r.unit || '');
         return '<div><span class="hist-sw" style="background:' + r.col + '"></span> ' + esc(r.tag) + ': ' + val +
             (r.q === 1 ? ' <span class="q-stale">&#9676; stale</span>' : '') + (r.roll ? ' <span style="color:var(--text3)">(1-min mean)</span>' : '') +
-            (r.mode && r.mode !== 'raw' ? ' <span style="color:var(--text3)">(' + esc(r.mode) + ' ' + esc(bucketLabel(r.b)) + ')</span>' : '') + '</div>';
+            (r.mode && r.mode !== 'raw' ? ' <span style="color:var(--text3)">(' + esc(MODE_LABEL[r.mode] || r.mode) + ' ' + esc(bucketLabel(r.b)) + ')</span>' : '') + '</div>';
     }).join('');
     box.style.display = 'block';
     var w = g.sz.w, left = V.cursorX + 20;                     // box is placed in .chart-wrap (canvas at 6 px)
@@ -7414,7 +7562,7 @@ function renderLegend(series) {
         var last = null;
         for (var i = s.t.length - 1; i >= 0; i--) if (s.t[i] <= V.to && s.v[i] !== null && s.q[i] !== 2) { last = s.v[i]; break; }
         return '<span><span class="hist-sw" style="background:' + colorOf(s.tag) + '"></span> <b>' + esc(s.tag) + '</b>' + (s.unit ? ' (' + esc(s.unit) + ')' : '') +
-            (last !== null ? ' — ' + esc(fmtVal(last)) : '') + '</span>';
+            (last !== null ? ' — ' + esc(fmtShort(last)) : '') + '</span>';
     });
     if (series.length) parts.push('<span style="color:var(--text3)">dashed = stale · red ticks = bad / no value' + (series.some(function (s) { return !!s.min; }) ? ' · band = min–max per bucket' : '') + '</span>');
     el.innerHTML = parts.join('');
@@ -7577,6 +7725,8 @@ function buildTable() {
     if (mode !== 'raw') o.bucketMs = V.tbl.bucket > 0 ? V.tbl.bucket : niceBucket(Math.max(1, V.to - V.from) / 500);
     return query(o).then(function (res) {
         if (seq !== V.tbl.seq || !$('hist_table_wrap')) return;
+        var dm = dispMode(), tmap = dm === 'app' ? modbusTagMap() : null;
+        res.series = res.series.map(function (s) { return dispSeries(s, tmap, dm); });
         var total = 0;
         res.series.forEach(function (s) { total += s.t.length; });
         if (total > TABLE_MAX) {
@@ -7623,7 +7773,7 @@ function renderTablePage() {
     wrap.innerHTML = h + '</tbody></table>';
     var pi = $('hist_pageinfo');
     if (pi) pi.textContent = rows.length ? 'Rows ' + fmtCount(a + 1) + '–' + fmtCount(b) + ' of ' + fmtCount(rows.length) +
-        (V.tbl.mode !== 'raw' ? ' · ' + V.tbl.mode + ' per ' + bucketLabel(V.tbl.bucketMs) : '') : '';
+        (V.tbl.mode !== 'raw' ? ' · ' + (MODE_LABEL[V.tbl.mode] || V.tbl.mode) + ' per ' + bucketLabel(V.tbl.bucketMs) : '') : '';
 }
 function tableTSV(limit) {
     var rows = V.tbl.rows || [], series = V.tbl.series || [], n = Math.min(rows.length, limit || 50000);
@@ -7646,7 +7796,7 @@ function copyTable() {
 function val(sel) { var e = pageEl(sel); return e ? e.value : ''; }
 function doExport() {
     var fmt = val('[data-h="xfmt"]') || 'csv', range = val('[data-h="xrange"]'), tagsSel = val('[data-h="xtags"]'), agg = val('[data-h="xagg"]') || 'raw';
-    var o = { tags: tagsSel === 'all' ? undefined : (V.tags || []).slice(), agg: agg, skipEmpty: true };
+    var o = { tags: tagsSel === 'all' ? undefined : (V.tags || []).slice(), agg: agg, skipEmpty: true, units: dispMode() };
     if (range !== 'all') { o.from = V.from; o.to = V.to; }
     if (o.tags && !o.tags.length) { setMsg('hist_io_res', false, 'No tags selected on the trend — choose “All tags” or select tags.'); return Promise.resolve(); }
     setMsg('hist_io_res', null, 'Exporting…');
@@ -7654,7 +7804,7 @@ function doExport() {
         : exportDb({ format: fmt === 'json' ? 'json' : 'sqlite' });
     return p.then(function (r) {
         if (r && r.empty) { setMsg('hist_io_res', false, 'No samples to export' + (range !== 'all' ? ' in the time window shown' : '') + (o.tags ? ' for the selected tags' : '') + ' — nothing was downloaded.'); return; }
-        setMsg('hist_io_res', true, 'Exported ' + (r.rows !== undefined ? fmtCount(r.rows) + ' rows' : fmtBytes(r.size)) + ' to ' + r.filename + '.');
+        setMsg('hist_io_res', true, 'Exported ' + (r.rows !== undefined ? fmtCount(r.rows) + ' rows' : fmtBytes(r.size)) + ' to ' + r.filename + (r.rows !== undefined && o.units === 'app' ? ' (values in app units)' : '') + '.');
     }, function (e) { setMsg('hist_io_res', false, errMsg(e)); });
 }
 function doImport() {
@@ -7752,6 +7902,7 @@ function wire(root) {
         if (!h) return;
         if (h === 'logform') setFormLogging(!!el.checked);
         else if (h === 'agg') { V.agg = el.value; saveView(); scheduleTrend(0); }
+        else if (h === 'units') { var MM = G.WTS_modbus; if (MM && MM.setDisplayMode) MM.setDisplayMode(el.value); requestDraw(); scheduleTable(0); }
         else if (h === 'layout') { V.layout = el.value === 'overlay' ? 'overlay' : 'stacked'; saveView(); requestDraw(); }
         else if (h === 'tmode') { V.tbl.mode = AGGS.indexOf(el.value) >= 0 ? el.value : 'raw'; V.tbl.page = 0; saveView(); scheduleTable(0); }
         else if (h === 'tbucket') { V.tbl.bucket = Math.max(0, +el.value || 0); V.tbl.page = 0; saveView(); scheduleTable(0); }
@@ -7805,7 +7956,7 @@ var API = {
     record: record,
     flush: function () { return flush(); },
     ready: function () { return ensureStore().then(status); },
-    query: query, listTags: listTags, stats: stats, status: status,
+    query: query, integrate: integrate, listTags: listTags, stats: stats, status: status,
     exportCSV: exportCSV, exportXLSX: exportXLSX, exportDb: exportDb, importFile: importFile,
     purge: purge, setRetention: setRetention,
     getRetention: function () { var s = getSettings(); return { days: s.days, maxRows: s.maxRows, downsampleAfterDays: s.downsampleAfterDays }; },
@@ -7814,9 +7965,9 @@ var API = {
     persist: function () { return persistNow(); },
     demo: { start: demoStart, stop: demoStop, history: demoHistory, running: function () { return DEMOLIVE.timer !== null; } },
     logForm: setFormLogging,
-    util: { aggregate: aggArrays, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
+    util: { aggregate: aggArrays, twa: twaBuckets, laneKey: laneKey, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
         rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg },
-    LIBS: LIBS, SHA384: HIST_SHA384, ENGINES: ENGINES.slice(), ENGINE_LABEL: ENGINE_LABEL, ROLLUP_MS: ROLLUP_MS,
+    LIBS: LIBS, SHA384: HIST_SHA384, ENGINES: ENGINES.slice(), ENGINE_LABEL: ENGINE_LABEL, ROLLUP_MS: ROLLUP_MS, TWA_HOLD_MS: TWA_HOLD_MS,
     _test: T,
     _internal: { E: E, V: V, workerSource: workerSource, HistSqlStore: HistSqlStore, histSqlJsAdapter: histSqlJsAdapter, histWasmAdapter: histWasmAdapter,
         histWorkerMain: histWorkerMain, IdbStore: IdbStore, MemStore: MemStore, WorkerStore: WorkerStore, asyncStore: asyncStore, copyStore: copyStore,
@@ -8003,7 +8154,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.7', reviewedSrc: 'd542b4fb', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: '085be6c3', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -8048,7 +8199,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.7', reviewedSrc: '8478026b', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8', reviewedSrc: '2367d3ab', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -8132,7 +8283,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.7', reviewedSrc: '509b3d24', units: 'field',
+route: 'historian', reviewed: 'v4.8', reviewedSrc: '088cda37', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -8150,9 +8301,9 @@ steps: [
 { t: 'Under **Export and restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
 'To restore, choose the file and **Restore mode**, then **Restore**.',
 'Under **Storage and retention**, set the limits and select **Apply retention**. A new **Storage engine** applies only after **Switch engine (moves the data)**.',
-'Select **Request persistent storage**: else a browser may clear the data when short of space.'],
+'Select **Request persistent storage**, or a browser may clear the data when low on space.'],
 inputs: [
-I('Values', 'Auto', 'Raw, or average, minimum, maximum or last per bucket.'),
+I('Values', 'Auto', 'Raw, or time-weighted or sample mean, min, max or last.'),
 I('Export format', 'CSV, one row per sample', 'Or a column per tag, .xlsx, or a .sqlite / .json backup.'),
 I('Restore mode', 'Merge into the current data', 'Replace deletes all current data first.'),
 I('Keep data for', '30 days', '0 = for ever.'),
@@ -8182,7 +8333,7 @@ V('✗', 0, 'Other ✗ lines (as under the trend): a store error. Reload; export
 example: { title: 'Demo history', setup: ['On an empty historian, select **Add 24 h of demo history**.'],
 result: ['Four DEMO tags, a sample every 10 s for 24 h; about 1 in 97 stale, 1 in 331 bad.'],
 check: { kind: 'manual', reason: 'Asynchronous storage; the set follows from the page generator.' } },
-tips: ['Bucket values use the good samples; averages are not time-weighted.'],
+tips: ['Buckets use the good samples; time-weighted holds each until the next.'],
 pitfalls: ['**Purge** and **Delete all historian data** cannot be undone: export a backup first.'],
 refs: [{ std: 'Steinarsson (2013)', note: 'trend downsampling' }],
 related: ['modbus', 'wellos', 'prism'],
