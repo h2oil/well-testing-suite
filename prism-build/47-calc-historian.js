@@ -119,7 +119,8 @@ function fmtVal(v) {
     if (a !== 0 && (a >= 1e9 || a < 1e-4)) return v.toExponential(4);
     return String(+v.toPrecision(7));
 }
-function fmtCount(n) { return isNum(n) ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '—'; }
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+function fmtCount(n) { if (!isNum(n)) return '—'; var s = String(Math.round(n)); return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function fmtBytes(n) {
     if (!isNum(n)) return '—';
     var u = ['B', 'kB', 'MB', 'GB', 'TB'], i = 0;

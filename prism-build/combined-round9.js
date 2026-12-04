@@ -4698,7 +4698,8 @@ function fmtVal(v) {
     if (a !== 0 && (a >= 1e9 || a < 1e-4)) return v.toExponential(4);
     return String(+v.toPrecision(7));
 }
-function fmtCount(n) { return isNum(n) ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '—'; }
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+function fmtCount(n) { if (!isNum(n)) return '—'; var s = String(Math.round(n)); return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function fmtBytes(n) {
     if (!isNum(n)) return '—';
     var u = ['B', 'kB', 'MB', 'GB', 'TB'], i = 0;
@@ -7872,7 +7873,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.1', reviewedSrc: '5ae6babe', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.1', reviewedSrc: '6b379e70', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -8001,7 +8002,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.1', reviewedSrc: '9c0985f8', units: 'field',
+route: 'historian', reviewed: 'v4.1', reviewedSrc: '277378a2', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -8771,7 +8772,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: 'a80a649c', units: 'field',
+  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: '7c996d34', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -9337,7 +9338,7 @@ related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', 'dce43b73', 'cj_', {
+cheminj: Gd('cheminj', '876e8b70', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing'],
 notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields behind the two Advanced toggles (inputs); each has an ⓘ note', 'cal_pd~label over 60 characters; described under Air pressure during the test'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
@@ -29074,9 +29075,10 @@ pipesz: {
     function _grp(v, d) {
         if (!_fin(v)) return '–';
         var s = Math.abs(v).toFixed(d), parts = s.split('.');
-        var ip = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return (v < 0 && Number(s) !== 0 ? '-' : '') + ip + (parts.length > 1 ? '.' + parts[1] : '');
+        var dc = _f47dc(), ip = dc ? parts[0] : parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (v < 0 && Number(s) !== 0 ? '-' : '') + ip + (parts.length > 1 ? (dc ? ',' : '.') + parts[1] : '');
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
     function _sig(v) { return Math.abs(v) >= 100 ? _grp(v, 0) : Math.abs(v) >= 10 ? _grp(v, 1) : _grp(v, 2); }
     function _frac(x) {
         var whole = Math.floor(x + 1e-9), rem = x - whole, n = Math.round(rem * 64), d = 64;

@@ -3417,9 +3417,10 @@ function _esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
 function _commas(n) {
     var s = String(Math.round(Math.abs(n)));
-    s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (!_f47dc()) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return (n < 0 ? '−' : '') + s;
 }
 function _trim0(s) {
@@ -7651,9 +7652,10 @@ var PROV_LABELS = { user: 'entered', sample: 'demo data', dataset: 'from the dat
 function _provLabel(p) { return PROV_LABELS[p] || (p ? _humanize(p) : ''); }
 
 // Volumes: rounded, with thousands separators and the fluid's volume unit.
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
 function _vol(v, u, bare) {
     if (!_isNum(v)) return '';
-    var s = Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    var s = Math.round(v).toString(); if (!_f47dc()) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return bare ? s : s + ' ' + ((u && u.vol) || 'STB');
 }
 function _declineHTML(d, u, pdf) {
@@ -8193,7 +8195,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         try { if (G.performance && typeof G.performance.now === 'function') return G.performance.now(); } catch (e) {}
         return Date.now();
     }
-    function thousands(s) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+    function thousands(s) { return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
     // Engineering display: 3 significant figures, thousands separators for
     // ≥ 1000, exponent for very large / very small values.
@@ -28363,9 +28366,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!_isNum(v)) return '—';
         dp = (dp == null) ? 0 : dp;
         var neg = v < 0, s = Math.abs(v).toFixed(dp), parts = s.split('.');
-        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return (neg ? '−' : '') + parts.join('.');
+        var dc = _f47dc();
+        if (!dc) parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (neg ? '−' : '') + parts.join(dc ? ',' : '.');
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
     // significant-figure text for small quantities (k, CL)
     function _sig(v, n) {
         if (!_isNum(v)) return '—';

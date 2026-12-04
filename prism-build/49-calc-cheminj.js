@@ -124,9 +124,10 @@
     function _grp(v, d) {
         if (!_fin(v)) return '–';
         var s = Math.abs(v).toFixed(d), parts = s.split('.');
-        var ip = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return (v < 0 && Number(s) !== 0 ? '-' : '') + ip + (parts.length > 1 ? '.' + parts[1] : '');
+        var dc = _f47dc(), ip = dc ? parts[0] : parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (v < 0 && Number(s) !== 0 ? '-' : '') + ip + (parts.length > 1 ? (dc ? ',' : '.') + parts[1] : '');
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
     function _sig(v) { return Math.abs(v) >= 100 ? _grp(v, 0) : Math.abs(v) >= 10 ? _grp(v, 1) : _grp(v, 2); }
     function _frac(x) {
         var whole = Math.floor(x + 1e-9), rem = x - whole, n = Math.round(rem * 64), d = 64;

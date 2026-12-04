@@ -13545,9 +13545,10 @@ const PRiSM_SHELL = (function () {
         if (!ds || !ds.t || !ds.t.length) return 'No data loaded';
         const name = ds.name || (ds.source === 'sample' ? 'Demo data' : 'Data');
         let n = String(ds.t.length);
-        n = n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        if (!_f47dc()) n = n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         return name + ' · ' + n + ' pts';
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
 
     function periodLabel(snap) {
         if (!snap.has) return '—';
@@ -83020,9 +83021,10 @@ function _esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
 function _commas(n) {
     var s = String(Math.round(Math.abs(n)));
-    s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (!_f47dc()) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return (n < 0 ? '−' : '') + s;
 }
 function _trim0(s) {
@@ -87254,9 +87256,10 @@ var PROV_LABELS = { user: 'entered', sample: 'demo data', dataset: 'from the dat
 function _provLabel(p) { return PROV_LABELS[p] || (p ? _humanize(p) : ''); }
 
 // Volumes: rounded, with thousands separators and the fluid's volume unit.
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
 function _vol(v, u, bare) {
     if (!_isNum(v)) return '';
-    var s = Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    var s = Math.round(v).toString(); if (!_f47dc()) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return bare ? s : s + ' ' + ((u && u.vol) || 'STB');
 }
 function _declineHTML(d, u, pdf) {
@@ -87796,7 +87799,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         try { if (G.performance && typeof G.performance.now === 'function') return G.performance.now(); } catch (e) {}
         return Date.now();
     }
-    function thousands(s) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+    function thousands(s) { return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
     // Engineering display: 3 significant figures, thousands separators for
     // ≥ 1000, exponent for very large / very small values.
@@ -107966,9 +107970,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!_isNum(v)) return '—';
         dp = (dp == null) ? 0 : dp;
         var neg = v < 0, s = Math.abs(v).toFixed(dp), parts = s.split('.');
-        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return (neg ? '−' : '') + parts.join('.');
+        var dc = _f47dc();
+        if (!dc) parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (neg ? '−' : '') + parts.join(dc ? ',' : '.');
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
     // significant-figure text for small quantities (k, CL)
     function _sig(v, n) {
         if (!_isNum(v)) return '—';
@@ -116246,7 +116252,8 @@ function fmtVal(v) {
     if (a !== 0 && (a >= 1e9 || a < 1e-4)) return v.toExponential(4);
     return String(+v.toPrecision(7));
 }
-function fmtCount(n) { return isNum(n) ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '—'; }
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+function fmtCount(n) { if (!isNum(n)) return '—'; var s = String(Math.round(n)); return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function fmtBytes(n) {
     if (!isNum(n)) return '—';
     var u = ['B', 'kB', 'MB', 'GB', 'TB'], i = 0;
@@ -119420,7 +119427,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.1', reviewedSrc: '5ae6babe', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.1', reviewedSrc: '6b379e70', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -119549,7 +119556,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.1', reviewedSrc: '9c0985f8', units: 'field',
+route: 'historian', reviewed: 'v4.1', reviewedSrc: '277378a2', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -120319,7 +120326,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: 'a80a649c', units: 'field',
+  route: 'prism', reviewed: 'v4.6.1', reviewedSrc: '7c996d34', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -120885,7 +120892,7 @@ related: ['cheminj', 'wts', 'gaspvt'],
 shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
 Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
 }),
-cheminj: Gd('cheminj', 'dce43b73', 'cj_', {
+cheminj: Gd('cheminj', '876e8b70', 'cj_', {
 keywords: ['MEG', 'pump', 'dosing'],
 notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields behind the two Advanced toggles (inputs); each has an ⓘ note', 'cal_pd~label over 60 characters; described under Air pressure during the test'],
 purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
@@ -140622,9 +140629,10 @@ pipesz: {
     function _grp(v, d) {
         if (!_fin(v)) return '–';
         var s = Math.abs(v).toFixed(d), parts = s.split('.');
-        var ip = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-        return (v < 0 && Number(s) !== 0 ? '-' : '') + ip + (parts.length > 1 ? '.' + parts[1] : '');
+        var dc = _f47dc(), ip = dc ? parts[0] : parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return (v < 0 && Number(s) !== 0 ? '-' : '') + ip + (parts.length > 1 ? (dc ? ',' : '.') + parts[1] : '');
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
     function _sig(v) { return Math.abs(v) >= 100 ? _grp(v, 0) : Math.abs(v) >= 10 ? _grp(v, 1) : _grp(v, 2); }
     function _frac(x) {
         var whole = Math.floor(x + 1e-9), rem = x - whole, n = Math.round(rem * 64), d = 64;
@@ -182635,7 +182643,8 @@ function unitLabel(V) {
     return V.unit || '';
 }
 function dpFor(x) { var a = Math.abs(x); return a >= 1000 ? 0 : a >= 100 ? 1 : a >= 10 ? 1 : 2; }
-function fmtNumber(x, dp) { if (!isNum(x)) return '—'; var s = x.toFixed(dp == null ? dpFor(x) : dp); return Math.abs(x) >= 10000 ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : s; }
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+function fmtNumber(x, dp) { if (!isNum(x)) return '—'; var s = x.toFixed(dp == null ? dpFor(x) : dp); if (_f47dc()) return s.replace('.', ','); return Math.abs(x) >= 10000 ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : s; }
 function disp(v, V) {
     if (!V) return { v: isNum(v) ? fmtNumber(v) : '—', u: '' };
     if (V.kind === 'bool') { var t = BOOL_TXT[V.key] || ['OPEN', 'SHUT']; return { v: v == null ? '—' : (v ? t[0] : t[1]), u: '' }; }
@@ -188010,7 +188019,8 @@ G.WTS_modbusBridgeSetup = {
   function $(id) { return HAS_DOC ? document.getElementById(id) : null; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function num(n) { n = Number(n); return isFinite(n) ? n : 0; }
-  function int(n) { return String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+  function int(n) { var s = String(Math.round(num(n))); return _f47dc() ? s : s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function day(iso) { return iso ? esc(String(iso).slice(0, 10)) : '—'; }
   function when(iso) { if (!iso) return '—'; var s = String(iso); return esc(s.slice(0, 10) + ' ' + s.slice(11, 16)); }
   // the app's decimal-comma setting (50-a11y) for every decimal on the page

@@ -1196,9 +1196,10 @@ const PRiSM_SHELL = (function () {
         if (!ds || !ds.t || !ds.t.length) return 'No data loaded';
         const name = ds.name || (ds.source === 'sample' ? 'Demo data' : 'Data');
         let n = String(ds.t.length);
-        n = n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        if (!_f47dc()) n = n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         return name + ' · ' + n + ' pts';
     }
+    function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
 
     function periodLabel(snap) {
         if (!snap.has) return '—';
