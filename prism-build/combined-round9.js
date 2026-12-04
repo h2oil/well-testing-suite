@@ -4618,6 +4618,11 @@
 // Tag metadata from window.WTS_modbus.getTags() when present.
 // Fires document event 'wts:historian-updated' after every write.
 //
+// Units (4.7): a tag keeps the unit its history was recorded in. A sample (or an imported series) in another
+// unit of the same Live Data category (WTS_modbus units: 344.7 barg → 4,999.45 psig) is converted into the
+// stored unit; a unit that cannot be converted (or with no WTS_modbus to convert) goes to a sibling tag
+// "NAME [unit]". Stored samples are never relabelled. status().unitChanges counts both cases.
+//
 // Aggregation rule (documented on the page): a bucket's avg/min/max/last use
 // its GOOD samples; if it has none, its STALE samples (bucket flagged stale);
 // with neither the bucket is a gap (bad). Averages are arithmetic means of the
@@ -5683,7 +5688,8 @@ var E = {
     chain: Promise.resolve(), buf: [], timer: null, timerMs: -1,
     byName: {}, byId: {}, stat: {}, live: {}, tot: { samples: 0, rollups: 0, tags: 0 },
     lastFlush: 0, lastFlushMs: 0, flushes: 0, written: 0, dropped: 0, rejected: 0, errors: 0, lastError: '',
-    lastRetention: 0, lastRetentionResult: null, dirty: false, persistTimer: null, lastPersist: 0
+    lastRetention: 0, lastRetentionResult: null, dirty: false, persistTimer: null, lastPersist: 0,
+    unitChanges: { converted: 0, split: 0, last: [] }
 };
 function lock(fn) { var p = E.chain.then(fn, fn); E.chain = p.then(noop, noop); return p; }
 function perfNow() { try { return G.performance && G.performance.now ? G.performance.now() : Date.now(); } catch (e) { return Date.now(); } }
@@ -5943,6 +5949,69 @@ function modbusTagMap() {
     return out;
 }
 
+// ── unit reconciliation (4.7, never relabel history) ──
+function normU(u) { return String(u == null ? '' : u).trim().toLowerCase().replace(/\s+/g, ' '); }
+// unitConv(from, to) → {f, o} with v_to = v_from · f + o when both units belong to one WTS_modbus category
+// (every category that holds both must agree), else null.
+function unitConv(from, to) {
+    var M = G.WTS_modbus;
+    if (!from || !to || !M || !M.UNITS || typeof M.toCanonical !== 'function') return null;
+    var res = null, bad = false;
+    Object.keys(M.UNITS).forEach(function (cat) {
+        if (cat === 'bool' || bad) return;
+        var a0 = M.toCanonical(0, from, cat), a1 = M.toCanonical(1, from, cat), b0 = M.toCanonical(0, to, cat), b1 = M.toCanonical(1, to, cat);
+        if (!isNum(a0) || !isNum(a1) || !isNum(b0) || !isNum(b1)) return;
+        var fa = a1 - a0, fb = b1 - b0;
+        if (!fa || !fb) return;
+        var c = { f: fa / fb, o: (a0 - b0) / fb };
+        if (!res) res = c;
+        else if (Math.abs(res.f - c.f) > 1e-12 * Math.abs(c.f) || Math.abs(res.o - c.o) > 1e-9 * (1 + Math.abs(c.o))) bad = true;
+    });
+    return bad ? null : res;
+}
+function unitNote(kind, msg) {
+    var U = E.unitChanges;
+    U[kind]++; U.last.push(msg); if (U.last.length > 20) U.last.shift();
+}
+// reconcileUnit(name, unit, have) → {name, unit, conv} for a series arriving in `unit` for tag `name`;
+// have = {tag: unit} already established (stored tags + earlier samples of the same batch).
+function reconcileUnit(name, unit, have) {
+    for (var guard = 0; guard < 3; guard++) {
+        var base = have[name];
+        if (!unit || !base || normU(unit) === normU(base)) return { name: name, unit: base || unit, conv: null };
+        var c = unitConv(unit, base);
+        if (c) return { name: name, unit: base, conv: (c.f === 1 && c.o === 0) ? null : c, from: unit };
+        name = cleanStr(name + ' [' + unit + ']', 128);
+    }
+    return { name: name, unit: unit, conv: null };
+}
+function reconcileBatch(batch) {
+    var have = {}, seen = {};
+    Object.keys(E.byName).forEach(function (n) { if (E.byName[n].unit) have[n] = E.byName[n].unit; });
+    batch.forEach(function (s) {
+        if (!s.unit) { if (have[s.tag]) s.unit = have[s.tag]; return; }
+        var orig = s.tag, r = reconcileUnit(s.tag, s.unit, have);
+        if (r.conv) {
+            if (s.v !== null) s.v = s.v * r.conv.f + r.conv.o;
+            var k = 'c|' + orig + '|' + s.unit;
+            if (!seen[k]) { seen[k] = 1; unitNote('converted', orig + ': ' + s.unit + ' → ' + r.unit); }
+        } else if (r.name !== orig) {
+            var k2 = 's|' + orig + '|' + s.unit;
+            if (!seen[k2]) { seen[k2] = 1; unitNote('split', orig + ' (' + have[orig] + '): samples in ' + s.unit + ' → ' + r.name); }
+        }
+        s.tag = r.name; s.unit = r.unit;
+        if (!have[s.tag]) have[s.tag] = s.unit;
+        if (orig !== s.tag || r.conv) {
+            // the live value shown by listTags follows the stored series
+            var L = E.live[orig];
+            if (L && L.t === s.t) {
+                if (orig !== s.tag) { delete E.live[orig]; E.live[s.tag] = { t: s.t, v: s.v, q: s.q, raw: s.raw, device: s.device, unit: s.unit }; }
+                else { L.v = s.v; L.unit = s.unit; }
+            }
+        }
+    });
+}
+
 // ── record / flush ──
 function record(samples) {
     if (!samples) return 0;
@@ -5977,6 +6046,7 @@ function doFlush() {
     E.buf = [];
     return ensureStore().then(function () {
         var mb = modbusTagMap(), list = [];
+        reconcileBatch(batch);
         batch.forEach(function (s) {
             var w = want[s.tag] || (want[s.tag] = { name: s.tag, device: null, unit: null, descr: null });
             if (s.device) w.device = s.device;
@@ -5986,7 +6056,8 @@ function doFlush() {
         names = Object.keys(want);
         names.forEach(function (name) {
             var w = want[name], cur = E.byName[name], m = mb[name];
-            if (m) { if (!w.unit) w.unit = m.unit; if (!w.device) w.device = m.device; if (m.desc) w.descr = m.desc; }
+            // the Modbus page's unit labels a tag only while it has none stored (never relabels history)
+            if (m) { if (!w.unit && !(cur && cur.unit)) w.unit = m.unit; if (!w.device) w.device = m.device; if (m.desc) w.descr = m.desc; }
             if (!cur || (w.unit && w.unit !== cur.unit) || (w.device && w.device !== cur.device) || (w.descr && w.descr !== cur.descr)) list.push(w);
         });
         return list.length ? E.store.putTags(list).then(function (all) { all.forEach(indexTag); E.tot.tags = all.length; }) : null;
@@ -6242,7 +6313,8 @@ function status() {
         ready: !!E.store, engine: E.engine, label: E.engine ? ENGINE_LABEL[E.engine] : null, home: E.home, spoolFor: E.spoolFor,
         reasons: E.reasons.slice(), notes: E.notes.slice(), buffer: E.buf.length, dropped: E.dropped, rejected: E.rejected,
         flushes: E.flushes, written: E.written, lastFlush: E.lastFlush || null, lastFlushMs: E.lastFlushMs, lastError: E.lastError || null,
-        samples: E.tot.samples, rollups: E.tot.rollups, tags: Object.keys(E.byId).length, lib: JSON.parse(JSON.stringify(E.lib))
+        samples: E.tot.samples, rollups: E.tot.rollups, tags: Object.keys(E.byId).length, lib: JSON.parse(JSON.stringify(E.lib)),
+        unitChanges: { converted: E.unitChanges.converted, split: E.unitChanges.split, last: E.unitChanges.last.slice() }
     };
 }
 function stats() {
@@ -6620,6 +6692,35 @@ function readXlsx(buf) {
         return d;
     });
 }
+// 4.7: an imported tag whose unit differs from the stored one is converted into the stored unit (samples and
+// rollup avg / min / max / last; f > 0 for every Live Data unit, so min / max keep their order) or, when the
+// units cannot be converted, imported as the sibling tag "NAME [unit]". Stored samples are never relabelled.
+function reconcileImport(d, names, res) {
+    var have = {};
+    Object.keys(E.byName).forEach(function (n) { if (E.byName[n].unit) have[n] = E.byName[n].unit; });
+    res.unitsConverted = []; res.unitsSplit = [];
+    return names.map(function (n) {
+        var t = d.tags[n];
+        if (!t || !t.unit || !have[n]) return n;
+        var r = reconcileUnit(n, t.unit, have);
+        if (r.conv) {
+            var f = r.conv.f, o = r.conv.o, lin = function (x) { return x === null || x === undefined || !isNum(+x) ? x : x * f + o; };
+            if (d.samples[n]) d.samples[n].v = d.samples[n].v.map(lin);
+            if (d.rollups[n]) d.rollups[n].forEach(function (x) { x.avg = lin(x.avg); x.min = lin(x.min); x.max = lin(x.max); x.last = lin(x.last); });
+            t.unit = r.unit; res.unitsConverted.push(n + ': ' + r.from + ' → ' + r.unit); unitNote('converted', n + ': ' + r.from + ' → ' + r.unit + ' (import)');
+            return n;
+        }
+        if (r.name !== n) {
+            d.tags[r.name] = t; delete d.tags[n];
+            if (d.samples[n]) { d.samples[r.name] = d.samples[n]; delete d.samples[n]; }
+            if (d.rollups[n]) { d.rollups[r.name] = d.rollups[n]; delete d.rollups[n]; }
+            res.unitsSplit.push(n + ' → ' + r.name); unitNote('split', n + ' (' + have[n] + '): import in ' + t.unit + ' → ' + r.name + ' (import)');
+            return r.name;
+        }
+        t.unit = r.unit;
+        return n;
+    });
+}
 function importData(d, o) {
     var dup = o.dup === 'overwrite' ? 'replace' : 'ignore', mode = o.mode === 'replace' ? 'replace' : 'merge';
     var names = uniq(Object.keys(d.tags).concat(Object.keys(d.samples)).concat(Object.keys(d.rollups)));
@@ -6629,6 +6730,7 @@ function importData(d, o) {
     return ensureStore().then(function () {
         return mode === 'replace' ? E.store.clear().then(reloadMeta) : null;
     }).then(function () {
+        if (mode === 'merge') names = reconcileImport(d, names, res);
         res.tagsCreated = names.filter(function (n) { return !E.byName[n]; }).length;
         if (!names.length) return null;
         return E.store.putTags(names.map(function (n) { var t = d.tags[n] || {}; return { name: n, device: t.device || null, unit: t.unit || null, descr: t.descr || null }; }))
@@ -7872,12 +7974,12 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.1', reviewedSrc: '5ae6babe', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.7', reviewedSrc: '6010b4cb', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
-what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on the [[modbus]] page, each with a quality mark. The [[historian]] records every value.'],
-when: ['Watch a live test from the gauges and the PLC, all alarms in one list.', 'Train a crew on the simulator model before any hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
+what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records every value.'],
+when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
 steps: [
 { t: 'Select **Mini WellOS** in **Live Data**.', shot: 'view' },
 'Choose the data source ①: **Form data** or **Modbus data**.',
@@ -7887,7 +7989,7 @@ steps: [
 'Read the tiles and **Live variables**: each value shows its quality and source.',
 'Under **Trends**, tick up to six variables; pick the window, **5 min** to **12 h**.',
 'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history.',
-'Under **CSV logging**: **Start logging**, then **Download CSV**.',
+'Under **CSV logging**: **Start logging**, then **Download CSV** (rows kept across pages).',
 'Under **Send to PRiSM**, choose the **Pressure gauge** ([[glossary#fwhp|WHP]] by default) and select **Send trend window to PRiSM**.'],
 inputs: [
 I('Data source', 'Form data', 'The simulator model, or the linked Modbus tags.'),
@@ -7917,12 +8019,12 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v3.3.2', reviewedSrc: '8fa4158b', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.7', reviewedSrc: '8478026b', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
 purpose: 'Connects PLCs, RTUs and gauges over Modbus TCP or RTU, scales registers into tags and links them to app variables.',
-what: ['Add the devices, then one tag per register. A linked tag feeds [[wellos]]; the [[historian]] records it. The page is read-only unless writes are enabled.'],
+what: ['Add devices, then one tag per register. A linked tag feeds [[wellos]]; the [[historian]] records it. The page is read-only unless writes are enabled.'],
 when: ['Before a test: map the gauge or PLC registers.', 'Training with no hardware: load the simulator.', 'A value reads wrong: check table, address, type and word order.'],
 steps: [
 { t: 'Select **Modbus Config** in **Live Data**.', shot: 'view' },
@@ -8001,7 +8103,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.1', reviewedSrc: '9c0985f8', units: 'field',
+route: 'historian', reviewed: 'v4.7', reviewedSrc: 'a8e7f437', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
