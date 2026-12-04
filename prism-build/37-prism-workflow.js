@@ -1813,7 +1813,9 @@
                 fit.warnings = (isArr(fit.warnings) ? toArr(fit.warnings) : []).concat([out.note]);
             }
             if (res.candidates.length) {
-                fit.dAIC = out.cand && isNum(out.cand.dAIC) ? out.cand.dAIC : 0;
+                // the ranked leader has ΔAIC 0 even when a collapsed row with a lower AIC ranks after it (4.7): the report reads
+                // fit.dAIC as the margin to the next model
+                fit.dAIC = out.cand && isNum(out.cand.dAIC) && res.candidates.indexOf(out.cand) > 0 ? out.cand.dAIC : 0;
                 _lastCandidates = res.candidates.map(function (c) { return { modelKey: c.modelKey, dAIC: c.dAIC, collapsed: !!c.collapsed, possible: !!c.possible }; });
                 _lastCandidatesHash = null;
                 if (typeof G.PRiSM_datasetHash === 'function') { try { _lastCandidatesHash = G.PRiSM_datasetHash(); } catch (e) {} }

@@ -78,6 +78,9 @@ module.exports = [
       assert.includes(r.rail.textContent, 'Possible');
       const lb = Array.from(r.am.ranked).find((x) => x.modelKey === 'linearBoundary');
       assert.ok(lb && lb.evidence && lb.evidence.seen === false && lb.possible === true, 'evidence recorded on the row');
+      // no false "AIC prefers homogeneous by ΔAIC" (the fault has the lower AIC; homogeneous leads by parsimony)
+      assert.ok(!Array.from((r.interp && r.interp.cautions) || []).some((m) => /AIC prefers Homogeneous/i.test(m)), 'cautions: ' + JSON.stringify(r.interp && r.interp.cautions));
+      assert.ok(!(r.fit.dAIC > 0), 'leader ΔAIC 0, got ' + r.fit.dAIC);
     },
   },
   {
@@ -108,6 +111,34 @@ module.exports = [
       assert.ok(!/C_D [0-9.]+ ±[0-9,]+%/.test(txt), 'no ±% on an undetermined C: ' + txt.slice(0, 400));
       const und = app.win.PRiSM_undeterminedKeys(app.toWin({ phys: { k: 10, S: 2, C: 1e-3 }, ci95: { C: [-1e-2, 1.2e-2], k: [9, 11] }, identifiable: { k: true, C: true } }));
       assert.deepEqual(Array.from(und), ['C'], 'a 95 % interval wider than the value counts as undetermined');
+    },
+  },
+  {
+    name: 'true positive kept: real double porosity (ω 0.05, λ 1e-6, ±0.5 psi noise) leads with its evidence seen; not collapsed',
+    wp: WP, timeoutMs: 180000,
+    async run(app, assert) {
+      const w = app.win;
+      app.openPRiSM();
+      await app.flushAsync(100);
+      const well = { fluidType: 'oil', q: 600, Bo: 1.2, mu_o: 0.8, ct: 1.5e-5, h: 50, phi: 0.15, rw: 0.3, testType: 'auto' };
+      const d = synth(0, 1, 0);
+      w.PRiSM_commitDataset(app.toWin(d), app.toWin({ source: 'paste', name: 'x' }));
+      w.PRiSM_setWell(app.toWin(well), app.toWin({ source: 'user' }));
+      // the build-up Δp of the double-porosity model (same rate history) on the same times, plus noise
+      const ad = w.PRiSM_getAnalysisData();
+      const pm = w.PRiSM_physicalModel('doublePorosity', w.PRiSM_getWell(), ad, app.toWin({ isolated: true }));
+      const dp = pm.dp(ad.t, app.toWin({ k: 25, C: 2e-5, S: 4, omega: 0.05, lambda: 1e-6, interporosityMode: 'pss' }));
+      let sd = 1; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647 - 0.5; };
+      const p = d.p.slice(), pw = p[d.t.indexOf(48)]; let j = 0;
+      for (let i = 0; i < d.t.length; i++) if (d.t[i] > 48) p[i] = pw + dp[j++] + rnd();
+      w.PRiSM_commitDataset(app.toWin({ t: d.t, p, q: d.q }), app.toWin({ source: 'paste', name: 'dpor' }));
+      w.PRiSM_setWell(app.toWin(well), app.toWin({ source: 'user' }));
+      const r = await settle(app, w.PRiSM_autoMatch(app.toWin({ candidates: ['homogeneous', 'doublePorosity', 'linearBoundary', 'infiniteFrac'], topN: 8, maxIter: 40, silent: true })));
+      const top = r.ranked[0];
+      assert.equal(top.modelKey, 'doublePorosity');
+      assert.ok(!top.collapsedTo, 'not collapsed');
+      assert.ok(top.evidence && top.evidence.seen === true, 'dip seen over ' + (top.evidence && top.evidence.span) + ' log cycle');
+      assert.near(top.params.omega, 0.05, 0.01, 'ω'); assert.near(top.phys.k, 25, 0.5, 'k');
     },
   },
 ];

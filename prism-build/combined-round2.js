@@ -10157,7 +10157,13 @@ function _rankRows(rows, ctx) {
         // ΔAIC relative to the next-ranked row, used by the interpretation cautions.
     });
     for (var i = 0; i < rows.length; i++) {
-        if (i === 0 && rows.length > 1) { rows[i].dAICnext = Math.abs(rows[1].aic - rows[0].aic); rows[i].secondModelKey = rows[1].modelKey; }
+        // Only a real AIC margin is reported: when the leader is there by parsimony (the next row has the lower AIC but its
+        // extra behaviour is not determined / not seen), "AIC prefers the leader by |Δ|" would be false (4.7).
+        if (i === 0 && rows.length > 1) {
+            var dN = rows[1].aic - rows[0].aic;
+            if (dN > 0) { rows[i].dAICnext = dN; rows[i].secondModelKey = rows[1].modelKey; }
+            else { rows[i].nextLowerAIC = { modelKey: rows[1].modelKey, dAIC: -dN, collapsed: !!rows[1].collapsedTo }; }
+        }
     }
     return rows;
 }
