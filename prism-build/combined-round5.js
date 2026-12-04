@@ -2332,8 +2332,11 @@
     function _tl() { return _metric() ? '°C' : '°F'; }
     function _uT(v, d)  { return _fmt(_uval(v, 'temperature'), d) + ' ' + _tl(); }   // temperature
     function _uDT(v, d) { return _fmt(_uval(v, 'tempDelta'), d) + ' ' + _tl(); }     // temperature difference
-    // The 5 °F screening margin of the Chemical Injection banner, in the display system.
+    // The 5 °F default margin of this page, in the display system (banner).
     function _cjMarginTxt() { return _uDT(5, _metric() ? 1 : 0); }
+    // The Chemical Injection margin with the correlation hydrate temperature (WTS_chemlib.marginF, 10 °F).
+    function _cjMarginF() { var L = G.WTS_chemlib, m = L && L.defaults && L.defaults.marginF; return (typeof m === 'number' && isFinite(m)) ? m : 10; }
+    function _cjMarginCjTxt() { return _uDT(_cjMarginF(), _metric() ? 1 : 0); }
 
     // Rate fields filled by the page (true) or typed by the user (false).
     // A blank or zero field always counts as page-filled. After a reload the
@@ -2453,7 +2456,7 @@
         // vapour loss as that page, on the free water only.
         var cjLink = ''
             + '<div class="info-bar rp-skip" id="wts_hydrate_cjlink" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'
-            +   '<span>Same engine as Chemical Injection (free and condensed water, methanol lost to the gas), <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> default margin. '
+            +   '<span>Same engine as Chemical Injection (free and condensed water, methanol lost to the gas): the same rate for the same node and margin. Default margin <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> here, <span id="wts_hydrate_cjmargin2">' + _cjMarginCjTxt() + '</span> on Chemical Injection. '
             +   'Spread, J-T cooling and pump settings:</span>'
             +   '<button type="button" class="btn btn-secondary" id="wts_hydrate_gocj" style="padding:6px 12px">Chemical Injection &rarr;</button>'
             + '</div>';
@@ -2690,6 +2693,11 @@
                                              : ', ' + _fmt(rb.glyLossPct, 0) + '% glycol loss') + ': the Chemical Injection engine and defaults'
                 : (inhibKey === 'methanol' ? 'incl. 30% vapour-phase allowance' : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance');
             var allWarn = results.warnings.slice();
+            // 4.8: below the Chemical Injection margin with the correlation hydrate temperature.
+            if (rb && safety < _cjMarginF() - 1e-9) {
+                allWarn.push('⚠ The ' + mTxt + ' margin is below the ' + _cjMarginCjTxt() + ' that Chemical Injection uses with the correlation hydrate temperature: '
+                    + 'rates here are lower than on that page for the same node. Use ' + _cjMarginCjTxt() + ' unless the hydrate temperature is measured.');
+            }
             var tableHTML = ''
                 + '<div style="overflow-x:auto;max-width:100%"><table class="dtable" style="font-size:11px">'
                 +   '<tr><th>Segment</th><th>T<sub>hyd</sub> (' + _tl() + ')</th><th>T<sub>op</sub> (' + _tl() + ')</th>'
@@ -2736,6 +2744,8 @@
         document.addEventListener('wts:unit-system-changed', function () {
             var cjm = _byId('wts_hydrate_cjmargin');
             if (cjm) cjm.textContent = _cjMarginTxt();
+            var cjm2 = _byId('wts_hydrate_cjmargin2');
+            if (cjm2) cjm2.textContent = _cjMarginCjTxt();
             if (!_byId('wts_hydrate_summary') || !_byId('wts_hydrate_run')) return;
             var U = G.WTS_units;
             if (U && U.runCanonical) U.runCanonical(function () { _runHydrateUI(); }); else _runHydrateUI();

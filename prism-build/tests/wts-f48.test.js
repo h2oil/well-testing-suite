@@ -262,6 +262,15 @@ module.exports = [
       app.click(b); app.flush(300);
       const pt = text(app.find('.wtsl-pop'));
       assert.ok(/Design vs live · full rig-up/.test(pt) && /Separator P/.test(pt) && /BS&W/.test(pt), 'pop-up: ' + pt.slice(0, 300));
+      // 4.8 review: the desktop HUD pressure / rate groups (md / lg widths, no tiles) open the same pop-ups
+      ['press', 'rates'].forEach((g) => {
+        const hg = app.find('.wtsl-hgrid [data-act="tile"][data-v="' + g + '"]');
+        assert.ok(hg && hg.classList.contains('wtsl-hg') && hg.getAttribute('role') === 'button', 'HUD group ' + g + ' is a button');
+      });
+      app.click(app.find('.wtsl-hgrid [data-act="tile"][data-v="press"]')); app.flush(50);
+      assert.ok(app.find('.wtsl-pop [data-act="tile"][data-v="design"]'), 'Design vs live button from the HUD pressure group');
+      app.click(app.find('.wtsl-pop [data-act="tile"][data-v="design"]')); app.flush(300);
+      assert.ok(/Design vs live · full rig-up/.test(text(app.find('.wtsl-pop'))), 'table from the HUD group');
       app.flush(5600);
       const sm = app.win.WTS_state.sim;
       assert.ok(sm && sm.designVsLive && sm.designVsLive.rows.length === 9 && sm.designVsLive.basis === 'full rig-up', 'summary ' + JSON.stringify(sm && sm.designVsLive && sm.designVsLive.basis));
@@ -312,6 +321,18 @@ module.exports = [
           assert.ok(st.cum.oilIn_stb + st.cum.waterIn_bbl < 0.25 * 1200 * 2 / 24 + 5, 'liquid cut by QLcap / (Qo + Qw): ' + (st.cum.oilIn_stb + st.cum.waterIn_bbl).toFixed(1) + ' bbl in 2 h');
         }
       });
+    }
+  },
+  {
+    name: 'F48-6b Design vs live Δ: % for any non-zero design (also below 1), a zero design in the row unit',
+    wp: WP,
+    run(app, assert) {
+      const L = app.win.WTS_live;
+      assert.ok(L && typeof L.designVsLive === 'function', 'WTS_live.designVsLive');
+      const dv = L.designVsLive({ t: 0, rates: { gas_mmscfd: 0.9, oil_stbd: 100, water_bpd: 5 } }, null, { Qg: 0.8, Qo: 100, Qw: 0, basis: 'full rig-up' });
+      const row = (k) => dv.rows.filter((r) => r.k === k)[0];
+      assert.ok(Math.abs(row('gas').d - 12.5) < 1e-9 && /^\+12\.5 %$/.test(row('gas').dTxt), 'gas 0.8 → 0.9: ' + row('gas').dTxt);
+      assert.ok(row('water').d === 5 && /^\+5/.test(row('water').dTxt) && /[a-z]/i.test(row('water').dTxt) && !/%/.test(row('water').dTxt), 'zero design: unit ' + row('water').dTxt);
     }
   },
   {

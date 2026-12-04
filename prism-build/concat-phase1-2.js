@@ -6,7 +6,7 @@
 //
 // Run with:  node prism-build/concat-phase1-2.js
 // Writes:    prism-build/combined-phase1-2.js
-// (combined.js is the historical Phase 1+2 artefact and is left untouched.)
+// (combined.js, the historical Phase 1+2 artefact, was removed in 4.8.)
 //
 // Strip rule per file: remove from the `// === SELF-TEST ===` marker line
 // (the LAST such marker) through the column-0 `})();` that closes the

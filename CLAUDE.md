@@ -939,7 +939,7 @@ node prism-build/gui-sweep.js --mobile                       # click sweep at 39
 
 ```
 PRiSM source files:           01-21 + 33-37, 39, 51-59 (Round-8; 56-59 = DFIT) + tooling
-Plug-in calculators:          24 pages in WTS_calcRegistry (22 Round-9 incl. historian, cheminj, buildup, help, wellperf and welldyn; 2 Round-10) + data modules WTS_tubulars, WTS_chemlib, the DFIT helpers (WTS_wellbore, triage, info, synth, cal); live data (Round-10): modbus, wellos
+Plug-in calculators:          24 pages in WTS_calcRegistry (22 Round-9 incl. historian, cheminj, buildup, help, wellperf and welldyn; 2 Round-10) + data modules WTS_tubulars, WTS_chemlib, WTS_separator, the DFIT helpers (WTS_wellbore, triage, info, synth, cal); live data (Round-10): modbus, wellos
 Type-curve models:            46 in PRiSM_MODELS (42 transient + 4 decline)
 SVG schematics:               47 (covers all 46 models + generic placeholder)
 Click-on-plot line tools:     24

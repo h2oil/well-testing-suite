@@ -10822,7 +10822,7 @@ function _heaterJT(sg, pg, pdg){
     const P1 = pg + 14.696, P2 = pdg + 14.696, tgt = TH(P2, sg) + HEATER_JT_MARGIN_F;
     const t2 = (t1) => { const r = I({ sg, p1: P1, t1, p2: P2 }); return r && r.ok ? r.t2 : NaN; };
     let lo = tgt, hi = 400;
-    if (!(t2(hi) >= tgt)) return { ok: false, err: 'J-T target not reached below 400 °F' };
+    if (!(t2(hi) >= tgt)) return { ok: false, err: 'J-T target not reached below ' + fmt((400 - 32) / 1.8, 0) + ' °C' };   // °C page
     for (let k = 0; k < 60; k++) { const m = 0.5 * (lo + hi); if (t2(m) < tgt) lo = m; else hi = m; }
     return { ok: true, tOutMinF: hi, tHydF: tgt - HEATER_JT_MARGIN_F, targetF: tgt, t2: t2(hi) };
 }
@@ -10845,7 +10845,7 @@ window.calcHeater=function(){
     if(!isFinite(eff)||eff<=0||eff>1) ihErr.push('Heater efficiency must be between 0 and 100 %');
     if(qg<0) ihErr.push('Gas rate must be ≥ 0');
     if((qg>0||pdTxt!=='')&&!(gsg>=0.55&&gsg<=1.5)) ihErr.push('Gas SG must be between 0.55 and 1.5');
-    if((qg>0||pdTxt!=='')&&!(pc>0)) ihErr.push('Coil pressure must be > 0 psig');
+    if((qg>0||pdTxt!=='')&&!(pc>0)) ihErr.push('Coil pressure must be above '+_uFmt(0,'pressureG',0,'psig'));
     if(pdTxt!==''&&!(pdn>=0&&pdn<pc)) ihErr.push('Pressure after the downstream choke must be ≥ 0 and below the coil pressure');
     if(ihErr.length){$('ih_res').innerHTML=ihErr.map(e=>'<div class="val-error">'+e+'</div>').join('');return;}
     const SG=141.5/(API+131.5),rho=SG*999;
@@ -10877,7 +10877,7 @@ window.calcHeater=function(){
     let jtRows='';
     if(jt&&jt.ok){
         const tMinC=(jt.tOutMinF-32)/1.8, ok=To>=tMinC-1e-6;
-        jtRows=`<div class="rrow"><span class="rl">Hydrate temperature after the choke (+ ${_uMetric()?'5.6 °C':'10 °F'} margin)</span><span class="rv">${fmt((jt.tHydF-32)/1.8,1)} &deg;C (+ margin: ${fmt((jt.targetF-32)/1.8,1)} &deg;C)</span></div>
+        jtRows=`<div class="rrow"><span class="rl">Hydrate temperature after the choke (+ ${fmt(HEATER_JT_MARGIN_F/1.8,1)} &deg;C margin)</span><span class="rv">${fmt((jt.tHydF-32)/1.8,1)} &deg;C (+ margin: ${fmt((jt.targetF-32)/1.8,1)} &deg;C)</span></div>
         <div class="rrow"><span class="rl">Minimum outlet temperature for the J-T target</span><span class="rv" style="color:${ok?'var(--green)':'var(--red)'}">${fmt(tMinC,1)} &deg;C</span></div>`;
         if(!ok){
             const gT=_heaterGas(qg,gsg,pc,Ti,tMinC), mT=massFlow*Cp_mix*1000*(tMinC-Ti)+(gT&&gT.ok?gT.W:0);
@@ -11656,7 +11656,7 @@ const RELEASE_NOTES = [
     { ver:'v4.8', date:'2026-12-05', title:'Engineering depth and polish',
       note:'Safety, separator and metering methods, Well Test Simulator results, Live Data totals and alarms, Well Dynamics and DFIT hand-offs, and phone layout.',
       items:[
-        ['calc', 'Hydrate Management on the Chemical Injection engine', 'Hydrate Management now uses the Chemical Injection engine and defaults: the same inhibitor strength, free plus condensed water, methanol lost to the gas, lean glycol strength and 1 % glycol loss, so both pages give the same rate for the same node. A node beyond the method range shows &ldquo;no rate&rdquo;. Rates saved by 4.7 come back as typed values; press Set all to recommended to update them.'],
+        ['calc', 'Hydrate Management on the Chemical Injection engine', 'Hydrate Management now uses the Chemical Injection engine and defaults: the same inhibitor strength, free plus condensed water, methanol lost to the gas, lean glycol strength and 1 % glycol loss, so both pages give the same rate for the same node and design margin. The margin defaults stay 5 °F on Hydrate Management and 10 °F on Chemical Injection; Hydrate Management warns when its margin is below 10 °F. A node beyond the method range shows &ldquo;no rate&rdquo;. Rates saved by 4.7 come back as typed values; press Set all to recommended to update them.'],
         ['calc', 'ESD pilots on real gas', 'ESD Hi- and Lo-Pilot use a real-gas (Z) inventory. The Lo-Pilot trip time is longer than the ideal-gas estimate (for example 4.05 s instead of 2.56 s at 1,971 psig); the Hi-Pilot shows the ideal-gas time alongside and a caution when only the real-gas case passes. The Lo-Pilot page has a gas gravity input.'],
         ['calc', 'One separator engine', 'Separator Rating and Separator Handling share one engine: one Souders-Brown K table with the mesh-pad credit, the shared Z and standard base, and one retention rule, so the same vessel gives the same result on both pages. Separator Rating vertical K is 0.18 (was 0.15) and horizontal 0.30 (was 0.35); Separator Handling&rsquo;s default example now fails on oil retention. Provisional length-correction and droplet-settling rows are shown but not used in the verdict.'],
         ['calc', 'Indirect heater gas duty', 'Indirect Heater adds the duty for gas through the coil and an optional outlet-temperature target that keeps the gas above its hydrate temperature after a downstream choke.'],
@@ -12557,7 +12557,7 @@ try {
 
 // ══════════════════════════════════════════════════════════════
 // ── PRiSM — Advanced Well Test Analysis (PTA + DCA unified) ──
-// Auto-injected from prism-build/combined.js (Phase 1+2 launch)
+// Auto-injected from prism-build/combined-phase1-2.js (Phase 1+2 launch)
 // ══════════════════════════════════════════════════════════════
 
 // ── PRiSM Phase 1+2 injection START ──
@@ -56698,8 +56698,11 @@ _registerPanel(6, {
     function _tl() { return _metric() ? '°C' : '°F'; }
     function _uT(v, d)  { return _fmt(_uval(v, 'temperature'), d) + ' ' + _tl(); }   // temperature
     function _uDT(v, d) { return _fmt(_uval(v, 'tempDelta'), d) + ' ' + _tl(); }     // temperature difference
-    // The 5 °F screening margin of the Chemical Injection banner, in the display system.
+    // The 5 °F default margin of this page, in the display system (banner).
     function _cjMarginTxt() { return _uDT(5, _metric() ? 1 : 0); }
+    // The Chemical Injection margin with the correlation hydrate temperature (WTS_chemlib.marginF, 10 °F).
+    function _cjMarginF() { var L = G.WTS_chemlib, m = L && L.defaults && L.defaults.marginF; return (typeof m === 'number' && isFinite(m)) ? m : 10; }
+    function _cjMarginCjTxt() { return _uDT(_cjMarginF(), _metric() ? 1 : 0); }
 
     // Rate fields filled by the page (true) or typed by the user (false).
     // A blank or zero field always counts as page-filled. After a reload the
@@ -56819,7 +56822,7 @@ _registerPanel(6, {
         // vapour loss as that page, on the free water only.
         var cjLink = ''
             + '<div class="info-bar rp-skip" id="wts_hydrate_cjlink" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'
-            +   '<span>Same engine as Chemical Injection (free and condensed water, methanol lost to the gas), <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> default margin. '
+            +   '<span>Same engine as Chemical Injection (free and condensed water, methanol lost to the gas): the same rate for the same node and margin. Default margin <span id="wts_hydrate_cjmargin">' + _cjMarginTxt() + '</span> here, <span id="wts_hydrate_cjmargin2">' + _cjMarginCjTxt() + '</span> on Chemical Injection. '
             +   'Spread, J-T cooling and pump settings:</span>'
             +   '<button type="button" class="btn btn-secondary" id="wts_hydrate_gocj" style="padding:6px 12px">Chemical Injection &rarr;</button>'
             + '</div>';
@@ -57056,6 +57059,11 @@ _registerPanel(6, {
                                              : ', ' + _fmt(rb.glyLossPct, 0) + '% glycol loss') + ': the Chemical Injection engine and defaults'
                 : (inhibKey === 'methanol' ? 'incl. 30% vapour-phase allowance' : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance');
             var allWarn = results.warnings.slice();
+            // 4.8: below the Chemical Injection margin with the correlation hydrate temperature.
+            if (rb && safety < _cjMarginF() - 1e-9) {
+                allWarn.push('⚠ The ' + mTxt + ' margin is below the ' + _cjMarginCjTxt() + ' that Chemical Injection uses with the correlation hydrate temperature: '
+                    + 'rates here are lower than on that page for the same node. Use ' + _cjMarginCjTxt() + ' unless the hydrate temperature is measured.');
+            }
             var tableHTML = ''
                 + '<div style="overflow-x:auto;max-width:100%"><table class="dtable" style="font-size:11px">'
                 +   '<tr><th>Segment</th><th>T<sub>hyd</sub> (' + _tl() + ')</th><th>T<sub>op</sub> (' + _tl() + ')</th>'
@@ -57102,6 +57110,8 @@ _registerPanel(6, {
         document.addEventListener('wts:unit-system-changed', function () {
             var cjm = _byId('wts_hydrate_cjmargin');
             if (cjm) cjm.textContent = _cjMarginTxt();
+            var cjm2 = _byId('wts_hydrate_cjmargin2');
+            if (cjm2) cjm2.textContent = _cjMarginCjTxt();
             if (!_byId('wts_hydrate_summary') || !_byId('wts_hydrate_run')) return;
             var U = G.WTS_units;
             if (U && U.runCanonical) U.runCanonical(function () { _runHydrateUI(); }); else _runHydrateUI();
@@ -76273,7 +76283,7 @@ var CSS = [
 ' display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;white-space:nowrap;flex:none;transition:border-color .12s,background .12s}',
 '.wtsl-b:hover{border-color:#484f58;background:rgba(33,38,45,.95)}',
 '.wtsl-b.on{border-color:var(--hmi-sel);color:var(--hmi-sel);background:rgba(240,136,62,.16)}',
-'.wtsl-b:focus-visible,.wtsl-mi:focus-visible,.wtsl-tile:focus-visible{outline:2px solid var(--hmi-sel);outline-offset:2px}',
+'.wtsl-b:focus-visible,.wtsl-mi:focus-visible,.wtsl-tile:focus-visible,.wtsl-hgb:focus-visible{outline:2px solid var(--hmi-sel);outline-offset:2px}',
 '.wtsl-b:disabled{opacity:.42;cursor:not-allowed}',
 '.wtsl-b svg{width:16px;height:16px;flex:none}',
 '.wtsl-b .wtsl-caret{width:9px;height:9px;opacity:.7}',
@@ -76398,6 +76408,7 @@ var CSS = [
 '.wtsl-viz[data-bp=md] .wtsl-tb{gap:4px}.wtsl-viz[data-bp=md] .wtsl-sep,.wtsl-viz[data-bp=md] [data-act=labels] small{display:none}',
 '.wtsl-hg{padding:5px 10px;border-left:1px solid var(--hmi-line);min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;overflow:hidden}',
 '.wtsl-hg:first-child{border-left:0}',
+'.wtsl-hgb{cursor:pointer}.wtsl-hgb:hover{background:rgba(127,127,127,.08)}',   // 4.8: pressure / rate groups open their pop-up (Design vs live) at md / lg
 '.wtsl-hl{font:600 9px/1.15 system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:#6e7681;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
 '.wtsl-hl i{font-style:normal;font-size:8.5px;letter-spacing:0;text-transform:none;color:#565d66;margin-left:3px}',
 '.wtsl-hv{font:600 15px/1.2 var(--hmi-mono);font-variant-numeric:tabular-nums;color:#e6edf3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -76816,7 +76827,9 @@ function designVsLive(st, sim, D) {
     rows.forEach(function (r) {
         r.design = isNum(r.design) ? r.design : null; r.live = isNum(r.live) ? r.live : null; r.d = null; r.dTxt = '—';
         if (r.design === null || r.live === null) return;
-        if (r.pct && Math.abs(r.design) >= 1) { r.d = (r.live - r.design) / Math.abs(r.design) * 100; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, 'ratio', 1) + ' %'; }
+        // 4.8 review: % whenever the design value is non-zero; a zero design shows the difference in the row's own unit
+        if (r.pct && Math.abs(r.design) > 0) { r.d = (r.live - r.design) / Math.abs(r.design) * 100; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, 'ratio', 1) + ' %'; }
+        else if (r.pct) { r.d = r.live - r.design; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, r.cat); }
         else if (r.abs) { r.d = r.live - r.design; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, r.abs, 1); }
         else { r.d = r.live - r.design; r.dTxt = (r.d >= 0 ? '+' : '') + fmtU(r.d, 'ratio', 1) + (r.pts ? ' pts' : ''); }
     });
@@ -77256,11 +77269,11 @@ function createController(vizEl, mopts) {
             '<div class="wtsl-hg"><div class="wtsl-clock"><small>T+</small><span data-h="clock">00:00:00</span></div>' +
                 '<div class="wtsl-hst">' + btn('speedcycle', '×10', { label: 'Simulation speed', title: 'Cycle simulation speed ([ / ])' }).replace('class="wtsl-b"', 'class="wtsl-b" data-h="spd"') +
                 '<span class="wtsl-state" data-h="state" data-s="run">RUNNING</span></div></div>' +
-            '<div class="wtsl-hg"><div class="wtsl-hrow">' + item('pWh', 'WHP') + item('pCk', 'Choke in→out') +
+            '<div class="wtsl-hg wtsl-hgb" role="button" tabindex="0" data-act="tile" data-v="press" aria-label="Pressures: details and Design vs live"><div class="wtsl-hrow">' + item('pWh', 'WHP') + item('pCk', 'Choke in→out') +
                 '<div class="wtsl-hi wtsl-hsep"><span class="wtsl-hl"><span data-h="pSepL">Sep</span><i data-h="pSepU"></i></span><span class="wtsl-hv p"><span data-h="pSep">—</span></span>' +
                 '<div class="wtsl-sepbar" data-h="sepbar" title="Separator pressure vs setpoint: green ±5 psi band, amber = PAH, red = PSHH"><div class="band"></div><div class="tk" style="background:#d29922"></div><div class="tk" style="background:#f85149"></div><div class="mk"></div></div></div>' +
                 item('pSu', 'Surge') + '</div></div>' +
-            '<div class="wtsl-hg"><div class="wtsl-hrow">' + item('rG', 'Gas', '', HUD_GAS_TIP) + item('rO', 'Oil') + item('rW', 'Water') + item('rR', 'GOR', 'h-gor', HUD_GOR_TIP) + item('rB', 'BS&amp;W', 'h-bsw') + '</div>' +
+            '<div class="wtsl-hg wtsl-hgb" role="button" tabindex="0" data-act="tile" data-v="rates" aria-label="Rates: details and Design vs live"><div class="wtsl-hrow">' + item('rG', 'Gas', '', HUD_GAS_TIP) + item('rO', 'Oil') + item('rW', 'Water') + item('rR', 'GOR', 'h-gor', HUD_GOR_TIP) + item('rB', 'BS&amp;W', 'h-bsw') + '</div>' +
                 '<div class="wtsl-hsub" data-h="rRs" hidden title="' + esc(HUD_GOR_TIP) + '"></div></div>' +
             '<div class="wtsl-hg g-cum" title="Totals since test start (T+0)"><div class="wtsl-hrow">' + item('cO', 'Cum oil') + item('cW', 'Water') + item('cG', 'Gas') + item('cF', 'Flared') +
                 // v1.5.0: V-101 out to a production line / FS-401 out (hidden otherwise)
@@ -80451,7 +80464,7 @@ function createController(vizEl, mopts) {
     function onDocPointerDown(ev) {
         var t = ev.target;
         if (menu && menu.el && !menu.el.contains(t) && !(menu.anchor && menu.anchor.contains(t))) closeMenu();
-        if (E.pop && !E.pop.contains(t) && !(t.closest && t.closest('.wtsl-tile'))) closePop();
+        if (E.pop && !E.pop.contains(t) && !(t.closest && (t.closest('.wtsl-tile') || t.closest('.wtsl-hgb')))) closePop();
     }
     function onKey(ev) {
         if (ctl.disposed || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -80481,7 +80494,7 @@ function createController(vizEl, mopts) {
             else return;
             ev.preventDefault(); return;
         }
-        if ((k === 'Enter' || k === ' ') && t && t.classList && t.classList.contains('wtsl-tile')) { ev.preventDefault(); doAct('tile', t); return; }
+        if ((k === 'Enter' || k === ' ') && t && t.classList && (t.classList.contains('wtsl-tile') || t.classList.contains('wtsl-hgb'))) { ev.preventDefault(); doAct('tile', t); return; }
         if (tn === 'BUTTON' && (k === ' ' || k === 'Enter')) return;
         if ((k === 'ArrowLeft' || k === 'ArrowRight') && t && E.tb.contains(t)) { roveToolbar(t, k === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
         if ((k === 'ArrowDown' || k === 'ArrowUp') && menu && menu.el.contains(t)) { roveMenu(t, k === 'ArrowDown' ? 1 : -1); ev.preventDefault(); return; }
@@ -184685,7 +184698,7 @@ function summaryHtml(c, errors) {
         (errors.length ? '<ul class="mb-msgs" style="color:var(--text2)">' + errors.slice(0, 20).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
         (c.tags.length ? '<table class="dtable" style="margin-top:12px"><thead><tr><th>Tag</th><th>Device</th><th>Table</th><th>Address</th><th>Type</th><th>Units</th><th>Linked variable</th></tr></thead><tbody>' +
             c.tags.slice(0, 200).map(function (t) { var V = M.VAR_BY_KEY[t.link]; return '<tr><td>' + esc(t.name) + '</td><td>' + esc(dn[t.device] || '') + '</td><td>' + esc(t.table) + '</td><td>' + esc(t.address) + '</td><td>' + esc(t.type) + '</td><td>' + esc(t.unit || '—') + '</td><td>' + esc(V ? V.label : '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
-        '<div style="margin-top:12px;font-size:12px;color:var(--text2)"><b>Notes</b> Values are read-only unless "Enable writes" is ticked; every write asks for confirmation. A tag linked to an app variable is converted from its units to the app field unit (psig, °F, MMSCFD, bbl/d, %). Gas volumes convert by volume only — the difference between 60 °F / 14.696 psia and 15 °C / 101.325 kPa base conditions (about 0.1-0.2 %) is not applied. Quality: good = fresh reply, stale = no reply for 3 poll intervals, bad = timeout, exception or unit mismatch.</div>';
+        '<div style="margin-top:12px;font-size:12px;color:var(--text2)"><b>Notes</b> Values are read-only unless "Enable writes" is ticked; every write asks for confirmation. A tag linked to an app variable is converted from its units to the app field unit (psig, °F, MMSCFD, bbl/d, %). Gas volumes convert by volume only unless the tag&rsquo;s Gas base names its standard conditions; the value is then referred to the app&rsquo;s Std base (15 °C → 60 °F is about 0.2 %). Quality: good = fresh reply, stale = no reply for 3 poll intervals, bad = timeout, exception or unit mismatch.</div>';
 }
 
 function render(body) {

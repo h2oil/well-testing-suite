@@ -77,8 +77,8 @@ the same finding on the 4.7 build), plus --quick --mobile on wellos: 0 findings.
   reviewedSrc 3ff3f93f, wts reviewedSrc 6cc246ec (3D teardown; guide text unchanged). Lazy loading (health-06) measured and **skipped**: moving 2.73 of 13.03 MB (help content, DFIT, Well Dynamics,
   build-up review, 3D) into a non-executed block cuts DCL 517 → 480 ms (7 %) unthrottled and 2,273 → 1,927 ms (15 %) at 4 × CPU in
   Chromium (390 px, median of 5), but a slow-link first visit (≈ 21 s) is transfer-bound (the bytes stay in the file), so < 2 % there,
-  against a high risk (help search / F1, Quick Report snapshots, project open of unvisited pages, smoke / harness, ACCT stripping). Not
-  done: CLAUDE.md lines still name combined.js and the renderDCA / renderPTA bodies (stale; for the lead). Tests phone-polish48 P1–P3,
+  against a high risk (help search / F1, Quick Report snapshots, project open of unvisited pages, smoke / harness, ACCT stripping). The
+  stale CLAUDE.md lines on combined.js and the renderDCA / renderPTA bodies were fixed by the lead at integration. Tests phone-polish48 P1–P3,
   wts3d-dispose48 D1–D2, a11y-focus48 F1–F2 (all fail on 4.7). Gates: smoke 347/347, ux-layout-check --web 135 ok, help-shots /
   build-user-guide / publish-site --check ok, wts3d-test 147/149 (CRLF checks); wts-calc-golden --check ok; accept-test --html --integration --workers 1
   2521/2522 (v3-ux stacked-tables CSS scan hit the new .pg-more rule; the phone header CSS now sits before the stacked-table block, v3-ux 16/16);

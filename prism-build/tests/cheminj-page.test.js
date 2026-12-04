@@ -315,7 +315,12 @@ module.exports = [
       assert.ok(ban && ban.classList.contains('rp-skip'), 'banner, rp-skip');
       // 4.6.2: the flat +30 % methanol allowance became the gas-rate vapour loss of WTS_cheminj;
       // 4.8: the page runs on the WTS_cheminj node engine (safety-f48 S1).
-      assert.includes(txt(ban), 'Same engine as Chemical Injection (free and condensed water, methanol lost to the gas), 5 °F default margin.');
+      assert.includes(txt(ban), 'Same engine as Chemical Injection (free and condensed water, methanol lost to the gas): the same rate for the same node and margin. Default margin 5 °F here, 10 °F on Chemical Injection.');
+      // 4.8 review: the 5 °F default is below the Chemical Injection margin → ⚠ note in the summary
+      assert.ok(/margin is below the 10 °F that Chemical Injection uses/.test(txt(app.el('wts_hydrate_summary'))), 'margin note at the 5 °F default');
+      app.input('wts_hydrate_safety', '10'); app.flush(20);
+      assert.ok(!/margin is below the 10 °F/.test(txt(app.el('wts_hydrate_summary'))), 'no margin note at 10 °F');
+      app.input('wts_hydrate_safety', '5'); app.flush(20);
       const m = app.win.collectPageReport(app.el('pgBody'), { charts: false });
       assert.ok(JSON.stringify(m).indexOf('Same engine as Chemical Injection') === -1, 'banner not in the report');
       assert.ok(app.findAll('#wts_hydrate_summary table tr').length > 1, 'hydrate summary still computed');
