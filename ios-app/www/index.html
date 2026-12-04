@@ -5591,7 +5591,8 @@ window.calcChoke = function(){
       </div>
       <div class="rbox"><div class="rbox-title" style="color:var(--blue)">Flow Estimate</div>
         ${ft==='gas'?`<div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${fmt(Qgas,1)} MSCF/D${mC(Qgas,_sm3PerScf()*1000,0,'Sm³/d')}</span></div>
-        <div class="rrow"><span class="rl">Z Upstream of Choke 1 / Choke 2 (DAK)</span><span class="rv">${fmt(zUp[0],4)} / ${fmt(zUp[1],4)}</span></div>`
+        <div class="rrow"><span class="rl">Z Upstream of Choke 1 (DAK)</span><span class="rv">${fmt(zUp[0],4)}</span></div>
+        <div class="rrow"><span class="rl">Z Upstream of Choke 2 (DAK)</span><span class="rv">${fmt(zUp[1],4)}</span></div>`
                      :`<div class="rrow"><span class="rl">Liquid Rate (Gilbert, ${qBasis==='eq'?'equivalent bean, indicative':'Choke '+ctl+' at '+(ctl===2?'P2':'P1')})</span><span class="rv">${fmt(Qliq,1)} BPD${mC(Qliq,0.158987,1,'m³/d')}</span></div>
         <div class="rrow"><span class="rl">Oil Rate (Gilbert)</span><span class="rv">${fmt(Qoil,1)} BPD${mC(Qoil,0.158987,1,'m³/d')}</span></div>
         ${qBasis==='eq'?'':`<div class="rrow"><span class="rl">Equivalent-Bean Liquid Rate (indicative)</span><span class="rv">${fmt(QliqEq,1)} BPD${mC(QliqEq,0.158987,1,'m³/d')}</span></div>`}
@@ -5645,7 +5646,7 @@ window.chokeExportPDF = function(){
         ${pair('Controlling Choke','Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)')+'; critical ratio '+fmt(r.crit,3))}
         ${pair(r.ft==='gas'?'Gas Rate':'Oil Rate (Gilbert)',(r.ft==='gas'?fmt(r.Qgas,1)+' MSCF/D':fmt(r.Qoil,1)+' BPD')
             +(r.metric?(r.ft==='gas'?' ('+fmt(r.Qgas*_sm3PerScf()*1000,0)+' Sm³/d)':' ('+fmt(r.Qoil*0.158987,1)+' m³/d)'):''))}
-        ${r.ft==='gas'?pair('Z Upstream of Choke 1 / Choke 2 (DAK)',fmt(r.zUp[0],4)+' / '+fmt(r.zUp[1],4))+r.zWarn.map(w=>pair('Warning',_rEsc(w))).join(''):pair('Liquid Rate (Gilbert, '+(r.qBasis==='eq'?'equivalent bean, indicative':'Choke '+r.ctl)+')',fmt(r.Qliq,1)+' BPD')+(r.qBasis==='eq'?'':pair('Equivalent-Bean Liquid Rate (indicative)',fmt(r.QliqEq,1)+' BPD'))+pair('GLR used',fmt(r.GLR,0)+' SCF/STB')}
+        ${r.ft==='gas'?pair('Z Upstream of Choke 1 (DAK)',fmt(r.zUp[0],4))+pair('Z Upstream of Choke 2 (DAK)',fmt(r.zUp[1],4))+r.zWarn.map(w=>pair('Warning',_rEsc(w))).join(''):pair('Liquid Rate (Gilbert, '+(r.qBasis==='eq'?'equivalent bean, indicative':'Choke '+r.ctl)+')',fmt(r.Qliq,1)+' BPD')+(r.qBasis==='eq'?'':pair('Equivalent-Bean Liquid Rate (indicative)',fmt(r.QliqEq,1)+' BPD'))+pair('GLR used',fmt(r.GLR,0)+' SCF/STB')}
     `);
 };
 
@@ -8640,8 +8641,11 @@ window.calcChokeGas=function(){
     $('cf_gres').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Gas Rate Result</div>
         <div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${_uFmt(Q,'gasRateSmall',1,'MSCF/D',0)}</span></div>
         <div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${_uFmt(Q/1000,'gasRate',3,'MMSCF/D',2)}</span></div>
-        <div class="rrow"><span class="rl">Flow Regime</span><span class="rv">${r.critical?'Critical':'Sub-critical'} (P2/P1 ${fmt(r.ratio,3)}, critical ${fmt(r.rc,3)})</span></div>
-        <div class="rrow"><span class="rl">Z (DAK) / k (Cp/Cv) at Wellhead</span><span class="rv">${fmt(r.z,4)} / ${fmt(r.k,3)}</span></div>
+        <div class="rrow"><span class="rl">Flow Regime</span><span class="rv">${r.critical?'Critical':'Sub-critical'}</span></div>
+        <div class="rrow"><span class="rl">Pressure Ratio P2/P1 (abs)</span><span class="rv">${fmt(r.ratio,3)}</span></div>
+        <div class="rrow"><span class="rl">Critical Pressure Ratio</span><span class="rv">${fmt(r.rc,3)}</span></div>
+        <div class="rrow"><span class="rl">Z at Wellhead (DAK)</span><span class="rv">${fmt(r.z,4)}</span></div>
+        <div class="rrow"><span class="rl">k (Cp/Cv) at Wellhead</span><span class="rv">${fmt(r.k,3)}</span></div>
     </div>
     <div class="rbox" style="margin-top:12px"><div class="rbox-title">Coefficient Table Cross-Check (legacy)</div>
         <div class="rrow"><span class="rl">Choke Coefficient</span><span class="rv">${fmt(coeff,3)}</span></div>
@@ -121516,7 +121520,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 8dc6f41e",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 34d254e5",
     "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 55fd0f17",
-    "choke": "res-d 982 302 98a83701,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
+    "choke": "res-d 982 302 0a1f7fd2,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
     "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 4e972781",
     "chokeflow": "view-d 1280 800 f422a451,view-p 780 1688 21d7edc6",
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 c1e5d3b7",
@@ -121580,7 +121584,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8171228;   // total size of the image files (the offline download label)
+  M.bytes = 8171708;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -121703,7 +121707,7 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', 'ca22bc14', {
+choke: Gd('choke', '3130ae89', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: API 14B on both beans, DAK Z. Multiphase: Gilbert on the controlling critical bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],

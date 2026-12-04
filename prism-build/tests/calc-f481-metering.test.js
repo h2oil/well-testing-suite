@@ -145,8 +145,8 @@ module.exports = [
         const ref = dualGasDak(P1, 500, 32, 24, 0.85, 0.65, 150);
         assert.rel(rv(app, 'c_res', 'Gas Rate'), ref.Q, 5e-4, P1 + ' psig: gas rate vs the DAK balance');
         assert.near(rv(app, 'c_res', 'Intermediate Pressure'), ref.P2, 0.5, P1 + ' psig: P2');
-        const z = row(app, 'c_res', 'Z Upstream of Choke 1 / Choke 2').v.split('/').map(num);
-        assert.near(z[0], ref.Z1, 2e-4, P1 + ' psig: Z1'); assert.near(z[1], ref.Z2, 2e-4, P1 + ' psig: Z2');
+        assert.near(rv(app, 'c_res', 'Z Upstream of Choke 1'), ref.Z1, 2e-4, P1 + ' psig: Z1');
+        assert.near(rv(app, 'c_res', 'Z Upstream of Choke 2'), ref.Z2, 2e-4, P1 + ' psig: Z2');
       }
       // hand: Z at 10,014.7 psia, 150 °F, SG 0.65 — Tpr 1.670, Ppr 14.94 → DAK 1.4392 (Papay 1.2000 after its clamp)
       assert.near(dakZ(0.65, 10014.696, 150), 1.4392, 1e-4, 'hand DAK at 10,000 psig');
@@ -174,6 +174,18 @@ module.exports = [
       assert.includes(t, 'Z upstream of choke 2: Ppr =');
       const ref = dualGasDak(20000, 500, 32, 24, 0.85, 0.65, 150);
       assert.rel(rv(app, 'c_res', 'Gas Rate'), ref.Q, 5e-4, 'rate still computed (extrapolated Z, warned)');
+      // to atmosphere at a local 12.2 psia (P3 0 psig): DAK at 12.2 psia is fine, the rate is the hand balance at those pressures
+      set(app, { c_P1: 1500, c_P3: 0, c_patm: 12.2 });
+      app.win.calcChoke();
+      const A1 = Math.PI / 4 * 0.25, A2 = Math.PI / 4 * (24 / 64) ** 2, q = (CA, pu, pd) => nozzle(CA, pu, pd, 0.65, 609.67, 1.28, dakZ(0.65, pu, 150));
+      let lo = 12.2, hi = 1512.2;
+      for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (q(0.85 * A1, 1512.2, m) > q(0.85 * A2, m, 12.2)) lo = m; else hi = m; }
+      assert.rel(rv(app, 'c_res', 'Gas Rate'), q(0.85 * A1, 1512.2, (lo + hi) / 2), 5e-4, 'to atmosphere at 12.2 psia');
+      // the Gas PVT engine refuses a gravity it has no basis for: an error line, not NaN
+      set(app, { c_patm: 14.696, c_P3: 500, c_SG: 0.3 });
+      app.win.calcChoke();
+      assert.includes(txt(app, 'c_res'), 'Gas Z factor:');
+      assert.ok(!rows(app, 'c_res').length, 'no result rows on a refused input');
       clean(assert, app, 'health-11 warnings');
     },
   },
@@ -193,8 +205,9 @@ module.exports = [
       assert.near(q, 16044.5, 2, 'hand nozzle rate');
       assert.rel(rv(app, 'cf_gres', 'Gas Rate'), q, 5e-4, 'page gas rate (base: 16,864.8 table rate)');
       assert.includes(row(app, 'cf_gres', 'Flow Regime').v, 'Critical');
-      const zk = row(app, 'cf_gres', 'Z (DAK) / k').v.split('/').map(num);
-      assert.near(zk[0], z, 2e-4); assert.near(zk[1], k, 1e-3);
+      assert.near(rv(app, 'cf_gres', 'Z at Wellhead'), z, 2e-4); assert.near(rv(app, 'cf_gres', 'k (Cp/Cv)'), k, 1e-3);
+      assert.near(rv(app, 'cf_gres', 'Pressure Ratio P2/P1'), 114.696 / 3014.696, 6e-4);
+      assert.near(rv(app, 'cf_gres', 'Critical Pressure Ratio'), Math.pow(2 / (k + 1), k / (k - 1)), 6e-4);
       // the legacy table stays as a labelled cross-check: C(32) = 112.72 → 112.72·3014.7/√(0.7·580) = 16,864.8
       const qt = 112.72 * 3014.7 / Math.sqrt(0.7 * 580);
       assert.near(rv(app, 'cf_gres', 'Choke Coefficient'), 112.72, 1e-9);
@@ -258,6 +271,9 @@ module.exports = [
         const k = app.win.WTS_gaspvt_compute({ sg: 0.7, p: 3014.696, t: 120 }).k;
         const q = nozzle(0.85 * Math.PI / 4 * 0.25, 3014.696, 114.696, 0.7, 579.67, k, dakZ(0.7, 3014.696, 120));
         assert.rel(rv(app, 'cf_gres', 'Gas Rate'), q * 28.3168, 1e-3, 'm³/d');
+        const r2 = rows(app, 'cf_gres').filter((x) => x.l === 'Gas Rate')[1];
+        assert.ok(r2 && /10³/.test(r2.v), 'second rate row in 10³ m³/d: ' + (r2 && r2.v));
+        assert.rel(num(r2.v), q / 1000 * 28.3168, 1e-3, '10³ m³/d');
         assert.ok(!/MSCF|psi/.test(txt(app, 'cf_gres')), 'no field units in metric results');
       } finally { U.setSystem('imperial'); }
       clean(assert, app, 'r02 metric');
