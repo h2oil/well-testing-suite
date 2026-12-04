@@ -44,10 +44,10 @@ module.exports = [
         W.WTS_a11y.decimalComma(true); app.flush(50);
         const ctl = M.page.controller();
         assert.ok(ctl && ctl.root === app.el('mbc_root'), 'the page was rendered again (new root)');
-        assert.ok(ctl.monitoring(), 'the new controller owns the monitor');
-        assert.strictEqual(M.station(), st0, 'the same shared station (not disposed and rebuilt)');
+        assert.strictEqual(M.station(), st0, 'the same shared station (4.8: released and disposed → null)');
         assert.ok(st0.isRunning(), 'still polling');
         assert.match(String(app.find('[data-act="monitor"]').textContent), /Stop live monitor/, 'button: ' + app.find('[data-act="monitor"]').textContent);
+        assert.ok(ctl.monitoring(), 'the new controller owns the monitor');
         const t0 = W.Date.now();
         await st0.pollNow(); app.flush(5);
         const cells = app.findAll('#mbc_root [data-live]').map((c) => String(c.textContent).trim());
@@ -69,11 +69,6 @@ module.exports = [
     wp: WP, timeoutMs: 120000,
     async run(app, assert) {
       const W = app.win, H = W.WTS_historian, U = H.util;
-      // util.twa: no envelope argument = 4.8 output; with it a split rollup carries its envelope into both buckets, n once
-      const e8 = U.twa([30000], [5], [0], [60000], 60000, 0, 119999, HOUR);
-      const e9 = U.twa([30000], [5], [0], [60000], 60000, 0, 119999, HOUR, { mn: [2], mx: [9], n: [6] });
-      assert.deepStrictEqual(JSON.parse(JSON.stringify(e8.map((x) => [x.t, x.w, x.min, x.max, x.n]))), [[0, 30000, 5, 5, 1], [60000, 30000, 5, 5, 1]], '8 arguments: as 4.8');
-      assert.deepStrictEqual(JSON.parse(JSON.stringify(e9.map((x) => [x.t, x.w, x.avg, x.min, x.max, x.n]))), [[0, 30000, 5, 2, 9, 6], [60000, 30000, 5, 2, 9, 0]], 'envelope in both buckets, n counted once');
       app.storage.setItem('wts_historian_settings', JSON.stringify({ engine: 'memory' }));
       const now = W.Date.now(), H0 = Math.floor((now - 12 * DAY) / HOUR) * HOUR, s = [];
       for (let t = H0; t < H0 + DAY; t += 10000) { const ph = (t - H0) % (6 * HOUR); s.push({ tag: 'P', t, v: ph < 20000 ? 900 : 100, q: 'good', unit: 'psig' }); }
@@ -104,6 +99,11 @@ module.exports = [
       const x = d.series[0];
       assert.strictEqual(x.mode, 'twa', 'Auto picks the time-weighted mean');
       assert.strictEqual(Math.max.apply(null, x.max.filter((v) => v != null)), 900, 'band max 900 (4.8: 366.67)');
+      // util.twa: no envelope argument = 4.8 output; with it a split rollup carries its envelope into both buckets, n once
+      const e8 = U.twa([30000], [5], [0], [60000], 60000, 0, 119999, HOUR);
+      const e9 = U.twa([30000], [5], [0], [60000], 60000, 0, 119999, HOUR, { mn: [2], mx: [9], n: [6] });
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(e8.map((x) => [x.t, x.w, x.min, x.max, x.n]))), [[0, 30000, 5, 5, 1], [60000, 30000, 5, 5, 1]], '8 arguments: as 4.8');
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(e9.map((x) => [x.t, x.w, x.avg, x.min, x.max, x.n]))), [[0, 30000, 5, 2, 9, 6], [60000, 30000, 5, 2, 9, 0]], 'envelope in both buckets, n counted once');
       // export rows (long layout): n / min / max columns
       const ex = await H.exportCSV({ tags: ['P'], agg: 'twa', bucketMs: HOUR, from: H0, to: H0 + DAY - 1, download: false });
       const row0 = ex.text.trim().split(/\r?\n/)[1].split(',');
