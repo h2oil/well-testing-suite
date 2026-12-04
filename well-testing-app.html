@@ -644,7 +644,8 @@
         .sb-empty { padding: 8px 18px; font-size: 12px; color: var(--text3); }
         .nav-group-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; }
         .nav-group-label::after { content: '\25BE'; font-size: 11px; color: var(--text3); transition: transform .15s; }
-        .nav-group-label:hover, .nav-group-label:focus-visible { color: var(--text2); outline: none; }
+        .nav-group-label:hover { color: var(--text2); outline: none; }
+        .nav-group-label:focus-visible { color: var(--text); outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 4px; }
         .nav-group.collapsed .nav-group-label::after { transform: rotate(-90deg); }
         .nav-group.collapsed .nav-btn:not(.active) { display: none; }
         .sidebar.sb-searching .nav-group.collapsed .nav-btn { display: flex; }
