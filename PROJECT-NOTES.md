@@ -32,8 +32,8 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   hand-written kPa / ×6.894757, so inputs in bar would sit next to results in kPa (deferred); metric dp per category unchanged from 4.6.2
   (temperature / tempDelta 2, length 3). Help: 23 guides re-reviewed (reviewedSrc), pressureA / pressureG tokens (A key in the metering
   table), the oilipr labels drop the redundant ", absolute" (page and guide), two header comments shortened to keep the metering /
-  process files under their per-file caps (totals within 392.5 kB / 136.5 kB, not raised); 21 shots re-taken for the relabelled pages
-  (images 8,267,288 of 8,270,000 B, cap not raised); the Sm³ basis select is not yet in the help (text cap). Tests: units-f47 UA1–UA12;
+  process files under their per-file caps (totals within 392.5 kB / 136.5 kB, not raised); 23 shots re-taken for the relabelled pages
+  (images 8,268,426 of 8,270,000 B, cap not raised); the Sm³ basis select is not yet in the help (text cap). Tests: units-f47 UA1–UA12;
   14 existing files had label pins updated (Sm³ / kPa(a) / metric-first / metric basis text; welldyn PG21 now expects the CSV to follow
   the page). The stored 15 °C basis is re-applied at bootstrap so categories added later (doseGasVol) follow it after a reload.
 

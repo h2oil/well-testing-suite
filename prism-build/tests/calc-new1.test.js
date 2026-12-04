@@ -347,7 +347,7 @@ module.exports = [
         // b_SI = b·6.894757²/28.3168466² (1 Mscf = 28.3168466 m³, 1 psi = 6.894757 kPa).
         assert.includes(rvText(app, 'Coefficient C'), 'MSCFD/psia²ⁿ', 'C stays in field units');
         const cSI = rvText(app, 'Coefficient C (metric');
-        assert.ok(cSI && /\(m³\/d\)\/kPa²ⁿ/.test(cSI), 'metric C row: ' + cSI);
+        assert.ok(cSI && /\(Sm³\/d\)\/kPa²ⁿ/.test(cSI), 'metric C row: ' + cSI);
         assert.rel(parseFloat(cSI), imp.C * 28.3168466 / Math.pow(6.894757, 2 * imp.n), 2e-4, 'C in m³/d and kPa');
         const aSI = rvText(app, 'a (metric'), bSI = rvText(app, 'b (metric');
         assert.rel(parseFloat(aSI.replace(/,/g, '')), imp.a * 6.894757 ** 2 / 28.3168466, 2e-4, 'a in kPa²/(m³/d)');
