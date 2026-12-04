@@ -25,8 +25,10 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   against a high risk (help search / F1, Quick Report snapshots, project open of unvisited pages, smoke / harness, ACCT stripping). Not
   done: CLAUDE.md lines still name combined.js and the renderDCA / renderPTA bodies (stale; for the lead). Tests phone-polish48 P1–P3,
   wts3d-dispose48 D1–D2, a11y-focus48 F1–F2 (all fail on 4.7). Gates: smoke 347/347, ux-layout-check --web 135 ok, help-shots /
-  build-user-guide / publish-site --check ok, wts3d-test 147/149 (CRLF checks); wts-sim-perf pooled ratio 1.055–1.080 on this branch vs 1.044
-  on the 4.7 base in the same session while another agent ran — 31-wts-sim.js is byte-identical in both trees, so this is load noise.
+  build-user-guide / publish-site --check ok, wts3d-test 147/149 (CRLF checks); wts-calc-golden --check ok; accept-test --html --integration --workers 1
+  2521/2522 (v3-ux stacked-tables CSS scan hit the new .pg-more rule; the phone header CSS now sits before the stacked-table block, v3-ux 16/16);
+  wts-sim-perf failed 3 runs at 1.055–1.080 while another agent ran, then passed back to back with the 4.7 base (1.038 / base 1.038; the
+  engine 31 and every file the gate reads are byte-identical to the base).
 
 ## 2026-12-04 — v4.7 release: Units, formats and interpretation confidence
 
