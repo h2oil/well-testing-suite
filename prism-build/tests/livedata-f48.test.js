@@ -233,6 +233,10 @@ module.exports = [
       const tot = C.totalsNow().find((r) => r.key === 'form:oil_rate');
       assert.ok(tot && tot.total && tot.total.vol > 0, 'form-data oil total grows: ' + (tot && tot.total && tot.total.vol));
       assert.match(String(app.el('wos_tot').textContent), /Oil[\s\S]*bbl/, 'card shows the oil volume');
+      assert.match(String(app.el('wos_tot').textContent), /simulated \d/, 'form totals show their simulated span, not a wall-clock time');
+      const btn = app.find('#wos_tot [data-act="totreset"]');
+      C.renderTotals();
+      assert.strictEqual(app.find('#wos_tot [data-act="totreset"]'), btn, 'updated in place: the Reset button is not rebuilt');
       app.click(app.find('.nav-btn[data-p="home"]'));
     },
   },
@@ -248,6 +252,8 @@ module.exports = [
         assert.strictEqual(M.displayValue(10, 'm3/d', { mode: 'app' }).converted, false, 'm³/d alone (gas or liquid) stays as recorded');
         near(assert, M.displayValue(10, 'm3/d', { mode: 'app', cat: 'liquidRate' }).v, 10, 1e-3, 'liquid m³/d with its category');
         assert.strictEqual(M.displayValue(10, 'barg', {}).converted, false, 'default display mode = tag units');
+        assert.strictEqual(M.displayValue(10, 'mm', { mode: 'app' }).converted, false, 'mm alone is not taken as a choke size');
+        near(assert, M.displayValue(8, 'mm', { mode: 'app', cat: 'choke' }).v, 8 * 64 / 25.4, 1e-9, 'a linked choke tag in mm → 1/64 in');
         app.click(app.find('.nav-btn[data-p="modbus"]'));
         app.click(app.find('[data-act="demo"]'));
         app.click(app.find('[data-act="monitor"]'));

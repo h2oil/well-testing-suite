@@ -194,7 +194,8 @@ function displayValue(v, unit, o) {
     var keep = { v: val, u: u0, cat: null, converted: false };
     if (mode !== 'app') return keep;
     var cat = o.cat;
-    if (!cat) { var cs = unitCategories(u0); cat = cs.length === 1 ? cs[0] : (o.gasBase && cs.indexOf('gasRate') >= 0 ? 'gasRate' : null); }
+    // from the unit alone: one category only, never 'choke' (mm / in are lengths too — a choke size needs its linked variable)
+    if (!cat) { var cs = unitCategories(u0); cat = cs.length === 1 ? cs[0] : (o.gasBase && cs.indexOf('gasRate') >= 0 ? 'gasRate' : null); if (cat === 'choke') cat = null; }
     if (!cat || cat === 'bool' || !UNITS[cat] || (u0 && !unitDef(u0, cat))) return keep;
     var c = val == null ? null : toCanonical(val, u0, cat, o.gasBase);
     if (val != null && !isNum(c)) return keep;
@@ -769,8 +770,8 @@ function totLoad() {
     });
     return _tot;
 }
-function totSave(force, t) {
-    var T = totLoad(), tn = isNum(t) ? t : now();
+function totSave(force) {
+    var T = totLoad(), tn = now();                  // throttled on the wall clock (form totals run on a simulated one)
     if (!force && tn - _totSaved < TOT_SAVE_MS) return false;
     _totSaved = tn;
     var o = {};
@@ -790,7 +791,7 @@ function totAdd(key, name, cat, t, v, holdMs) {
         else { x.gaps++; x.gapMs += dt; }
     }
     if (t >= (x.lastT == null ? -Infinity : x.lastT)) { x.lastT = t; x.lastV = isNum(v) ? Math.max(0, v) : null; }
-    totSave(false, t);
+    totSave(false);
     return x;
 }
 var totals = {
@@ -806,7 +807,7 @@ var totals = {
         Object.keys(T).forEach(function (k) {
             if (key == null || k === key || (/:$/.test(key) && k.indexOf(key) === 0)) { var x = T[k]; x.vol = 0; x.since = tn; x.gaps = 0; x.gapMs = 0; x.n = 0; x.lastT = x.lastV == null ? null : tn; n++; }
         });
-        totSave(true, tn);
+        totSave(true);
         fire('wts:live-totals-reset', { key: key == null ? null : key, n: n });
         return n;
     },

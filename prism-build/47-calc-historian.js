@@ -52,7 +52,7 @@
 // quality (a quality change is always logged) or for holdMs at most (default 1 h; the last sample before the range
 // is carried in), split at bucket edges; good time is used if the bucket has any, else stale time; bad / empty rows
 // add nothing. A rolled-up minute counts as its stored mean held for its 60 s. The page's Auto trend uses 'twa'
-// for bucketed data up to TWA_AUTO_MAX rows per tag in the window and the sample mean above that (regularly polled
+// for bucketed data up to TWA_AUTO_MAX (20,000) rows per tag in the window and the sample mean above that (regularly polled
 // data, where the two agree). Buckets start at multiples of bucketMs since the
 // Unix epoch (UTC). LTTB = Steinarsson (2013), "Downsampling Time Series for
 // Visual Representation", MSc thesis, University of Iceland, §4.2.
@@ -68,7 +68,7 @@ var QN = ['good', 'stale', 'bad'];
 var ROLLUP_MS = 60000, DAY = 86400000, MAXT = 8640000000000000;
 var FLUSH_MS = 2000, FLUSH_MAX = 2000, BUFFER_CAP = 200000, CHUNK = 20000;
 var RETENTION_EVERY_MS = 600000;
-var TWA_HOLD_MS = 3600000, TWA_AUTO_MAX = 100000;
+var TWA_HOLD_MS = 3600000, TWA_AUTO_MAX = 20000;
 var LS_SETTINGS = 'wts_historian_settings', LS_VIEW = 'wts_historian_view';
 var LS_HOME = 'wtshist_home', LS_SPOOL = 'wtshist_spool';      // not wts_* → never copied into project files
 var IDB_NAME = 'wts-historian', SNAP_DB = 'wts-historian-sqljs', SNAP_STORE = 'files', SNAP_KEY = 'historian.sqlite';

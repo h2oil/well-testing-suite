@@ -116948,7 +116948,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 // quality (a quality change is always logged) or for holdMs at most (default 1 h; the last sample before the range
 // is carried in), split at bucket edges; good time is used if the bucket has any, else stale time; bad / empty rows
 // add nothing. A rolled-up minute counts as its stored mean held for its 60 s. The page's Auto trend uses 'twa'
-// for bucketed data up to TWA_AUTO_MAX rows per tag in the window and the sample mean above that (regularly polled
+// for bucketed data up to TWA_AUTO_MAX (20,000) rows per tag in the window and the sample mean above that (regularly polled
 // data, where the two agree). Buckets start at multiples of bucketMs since the
 // Unix epoch (UTC). LTTB = Steinarsson (2013), "Downsampling Time Series for
 // Visual Representation", MSc thesis, University of Iceland, §4.2.
@@ -116964,7 +116964,7 @@ var QN = ['good', 'stale', 'bad'];
 var ROLLUP_MS = 60000, DAY = 86400000, MAXT = 8640000000000000;
 var FLUSH_MS = 2000, FLUSH_MAX = 2000, BUFFER_CAP = 200000, CHUNK = 20000;
 var RETENTION_EVERY_MS = 600000;
-var TWA_HOLD_MS = 3600000, TWA_AUTO_MAX = 100000;
+var TWA_HOLD_MS = 3600000, TWA_AUTO_MAX = 20000;
 var LS_SETTINGS = 'wts_historian_settings', LS_VIEW = 'wts_historian_view';
 var LS_HOME = 'wtshist_home', LS_SPOOL = 'wtshist_spool';      // not wts_* → never copied into project files
 var IDB_NAME = 'wts-historian', SNAP_DB = 'wts-historian-sqljs', SNAP_STORE = 'files', SNAP_KEY = 'historian.sqlite';
@@ -120457,7 +120457,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.8', reviewedSrc: '89b7f69e', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: 'f9907a8b', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -120586,7 +120586,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.8', reviewedSrc: '7b605ae8', units: 'field',
+route: 'historian', reviewed: 'v4.8', reviewedSrc: '270a591b', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -181968,7 +181968,8 @@ function displayValue(v, unit, o) {
     var keep = { v: val, u: u0, cat: null, converted: false };
     if (mode !== 'app') return keep;
     var cat = o.cat;
-    if (!cat) { var cs = unitCategories(u0); cat = cs.length === 1 ? cs[0] : (o.gasBase && cs.indexOf('gasRate') >= 0 ? 'gasRate' : null); }
+    // from the unit alone: one category only, never 'choke' (mm / in are lengths too — a choke size needs its linked variable)
+    if (!cat) { var cs = unitCategories(u0); cat = cs.length === 1 ? cs[0] : (o.gasBase && cs.indexOf('gasRate') >= 0 ? 'gasRate' : null); if (cat === 'choke') cat = null; }
     if (!cat || cat === 'bool' || !UNITS[cat] || (u0 && !unitDef(u0, cat))) return keep;
     var c = val == null ? null : toCanonical(val, u0, cat, o.gasBase);
     if (val != null && !isNum(c)) return keep;
@@ -182543,8 +182544,8 @@ function totLoad() {
     });
     return _tot;
 }
-function totSave(force, t) {
-    var T = totLoad(), tn = isNum(t) ? t : now();
+function totSave(force) {
+    var T = totLoad(), tn = now();                  // throttled on the wall clock (form totals run on a simulated one)
     if (!force && tn - _totSaved < TOT_SAVE_MS) return false;
     _totSaved = tn;
     var o = {};
@@ -182564,7 +182565,7 @@ function totAdd(key, name, cat, t, v, holdMs) {
         else { x.gaps++; x.gapMs += dt; }
     }
     if (t >= (x.lastT == null ? -Infinity : x.lastT)) { x.lastT = t; x.lastV = isNum(v) ? Math.max(0, v) : null; }
-    totSave(false, t);
+    totSave(false);
     return x;
 }
 var totals = {
@@ -182580,7 +182581,7 @@ var totals = {
         Object.keys(T).forEach(function (k) {
             if (key == null || k === key || (/:$/.test(key) && k.indexOf(key) === 0)) { var x = T[k]; x.vol = 0; x.since = tn; x.gaps = 0; x.gapMs = 0; x.n = 0; x.lastT = x.lastV == null ? null : tn; n++; }
         });
-        totSave(true, tn);
+        totSave(true);
         fire('wts:live-totals-reset', { key: key == null ? null : key, n: n });
         return n;
     },
@@ -184303,15 +184304,28 @@ function createController(root) {
         });
     }
     C.totalsNow = totalsNow;
+    function durTxt(ms) { var m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; }
+    // updated in place every second (the Reset button keeps its focus); rebuilt only when the row set changes
     function renderTotals() {
         var el = q('#wos_tot'); if (!el) return;
-        var rows = totalsNow().map(function (r) {
+        var list = totalsNow(), rows = list.map(function (r) {
             var x = r.total, d = x ? M.displayValue(x.vol, x.unit, { cat: x.volCat, mode: 'app' }) : null;
             var v = d ? fmtNumber(d.v, Math.abs(d.v) >= 100 ? 1 : Math.abs(d.v) >= 1 ? 2 : 3) + ' ' + d.u : '—';
-            var note = x ? 'since ' + hms(x.since) + (x.gaps ? ' · ' + x.gaps + ' gap(s), ' + Math.round(x.gapMs / 1000) + ' s not counted' : '') : r.src;
-            return '<div class="rrow"><span class="rl">' + esc(r.label) + '</span><span class="rv">' + esc(v) + '</span></div><div style="font-size:10px;color:var(--text3);margin:-2px 0 4px">' + esc(r.src + (x ? ' · ' + note : '')) + '</div>';
-        }).join('');
-        el.innerHTML = rows + '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="totreset">Reset totals</button></div>';
+            // form data runs on a simulated clock: its span, not a wall-clock time
+            var since = x ? (u.source === 'form' ? 'simulated ' + durTxt((x.lastT || x.since) - x.since) : 'since ' + hms(x.since)) : '';
+            var note = x ? since + (x.gaps ? ' · ' + x.gaps + ' gap(s), ' + Math.round(x.gapMs / 1000) + ' s not counted' : '') : '';
+            return { label: r.label, v: v, note: r.src + (note ? ' · ' + note : '') };
+        });
+        var vs = el.querySelectorAll ? el.querySelectorAll('.rv') : [];
+        if (vs.length !== rows.length || el.getAttribute('data-src') !== u.source) {
+            el.setAttribute('data-src', u.source);
+            el.innerHTML = rows.map(function (r) {
+                return '<div class="rrow"><span class="rl">' + esc(r.label) + '</span><span class="rv">' + esc(r.v) + '</span></div><div class="wos-totn" style="font-size:10px;color:var(--text3);margin:-2px 0 4px">' + esc(r.note) + '</div>';
+            }).join('') + '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="totreset">Reset totals</button></div>';
+            return;
+        }
+        var ns = el.querySelectorAll('.wos-totn');
+        rows.forEach(function (r, i) { if (vs[i].textContent !== r.v) vs[i].textContent = r.v; if (ns[i] && ns[i].textContent !== r.note) ns[i].textContent = r.note; });
     }
     C.renderTotals = renderTotals;
 
@@ -184656,7 +184670,8 @@ function createController(root) {
             case 'alcsv': { var A3 = alarmsMgr(); if (A3 && M.download) M.download('wellos-alarms-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', A3.toCsv(), 'text/csv'); break; }
             case 'totreset': {
                 if (typeof G.confirm === 'function' && !G.confirm('Reset the cumulative oil, gas and water volumes of ' + (u.source === 'form' ? 'the form data' : 'the linked Modbus tags') + ' to zero?')) break;
-                totalsNow().forEach(function (r) { if (r.key && M.totals) M.totals.reset(r.key); }); renderTotals(); break;
+                var tr = u.source === 'form' && FC.clock != null ? FC.clock + ((model.simTime ? model.simTime() : 0) * 1000 - FC.sim) : undefined;   // form totals: the simulated clock
+                totalsNow().forEach(function (r) { if (r.key && M.totals) M.totals.reset(r.key, tr); }); renderTotals(); break;
             }
             case 'toalarms': { var c = q('#wos_alcard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
             case 'win': u.win = +b.getAttribute('data-win') || 1800; writeUi(u); root.querySelectorAll('[data-act="win"]').forEach(function (x) { var on = +x.getAttribute('data-win') === u.win; x.style.borderColor = on ? 'var(--accent)' : ''; x.style.color = on ? 'var(--accent)' : ''; }); drawTrends(); break;

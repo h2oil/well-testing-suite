@@ -1047,7 +1047,8 @@ function displayValue(v, unit, o) {
     var keep = { v: val, u: u0, cat: null, converted: false };
     if (mode !== 'app') return keep;
     var cat = o.cat;
-    if (!cat) { var cs = unitCategories(u0); cat = cs.length === 1 ? cs[0] : (o.gasBase && cs.indexOf('gasRate') >= 0 ? 'gasRate' : null); }
+    // from the unit alone: one category only, never 'choke' (mm / in are lengths too — a choke size needs its linked variable)
+    if (!cat) { var cs = unitCategories(u0); cat = cs.length === 1 ? cs[0] : (o.gasBase && cs.indexOf('gasRate') >= 0 ? 'gasRate' : null); if (cat === 'choke') cat = null; }
     if (!cat || cat === 'bool' || !UNITS[cat] || (u0 && !unitDef(u0, cat))) return keep;
     var c = val == null ? null : toCanonical(val, u0, cat, o.gasBase);
     if (val != null && !isNum(c)) return keep;
@@ -1622,8 +1623,8 @@ function totLoad() {
     });
     return _tot;
 }
-function totSave(force, t) {
-    var T = totLoad(), tn = isNum(t) ? t : now();
+function totSave(force) {
+    var T = totLoad(), tn = now();                  // throttled on the wall clock (form totals run on a simulated one)
     if (!force && tn - _totSaved < TOT_SAVE_MS) return false;
     _totSaved = tn;
     var o = {};
@@ -1643,7 +1644,7 @@ function totAdd(key, name, cat, t, v, holdMs) {
         else { x.gaps++; x.gapMs += dt; }
     }
     if (t >= (x.lastT == null ? -Infinity : x.lastT)) { x.lastT = t; x.lastV = isNum(v) ? Math.max(0, v) : null; }
-    totSave(false, t);
+    totSave(false);
     return x;
 }
 var totals = {
@@ -1659,7 +1660,7 @@ var totals = {
         Object.keys(T).forEach(function (k) {
             if (key == null || k === key || (/:$/.test(key) && k.indexOf(key) === 0)) { var x = T[k]; x.vol = 0; x.since = tn; x.gaps = 0; x.gapMs = 0; x.n = 0; x.lastT = x.lastV == null ? null : tn; n++; }
         });
-        totSave(true, tn);
+        totSave(true);
         fire('wts:live-totals-reset', { key: key == null ? null : key, n: n });
         return n;
     },
@@ -3382,15 +3383,28 @@ function createController(root) {
         });
     }
     C.totalsNow = totalsNow;
+    function durTxt(ms) { var m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; }
+    // updated in place every second (the Reset button keeps its focus); rebuilt only when the row set changes
     function renderTotals() {
         var el = q('#wos_tot'); if (!el) return;
-        var rows = totalsNow().map(function (r) {
+        var list = totalsNow(), rows = list.map(function (r) {
             var x = r.total, d = x ? M.displayValue(x.vol, x.unit, { cat: x.volCat, mode: 'app' }) : null;
             var v = d ? fmtNumber(d.v, Math.abs(d.v) >= 100 ? 1 : Math.abs(d.v) >= 1 ? 2 : 3) + ' ' + d.u : '—';
-            var note = x ? 'since ' + hms(x.since) + (x.gaps ? ' · ' + x.gaps + ' gap(s), ' + Math.round(x.gapMs / 1000) + ' s not counted' : '') : r.src;
-            return '<div class="rrow"><span class="rl">' + esc(r.label) + '</span><span class="rv">' + esc(v) + '</span></div><div style="font-size:10px;color:var(--text3);margin:-2px 0 4px">' + esc(r.src + (x ? ' · ' + note : '')) + '</div>';
-        }).join('');
-        el.innerHTML = rows + '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="totreset">Reset totals</button></div>';
+            // form data runs on a simulated clock: its span, not a wall-clock time
+            var since = x ? (u.source === 'form' ? 'simulated ' + durTxt((x.lastT || x.since) - x.since) : 'since ' + hms(x.since)) : '';
+            var note = x ? since + (x.gaps ? ' · ' + x.gaps + ' gap(s), ' + Math.round(x.gapMs / 1000) + ' s not counted' : '') : '';
+            return { label: r.label, v: v, note: r.src + (note ? ' · ' + note : '') };
+        });
+        var vs = el.querySelectorAll ? el.querySelectorAll('.rv') : [];
+        if (vs.length !== rows.length || el.getAttribute('data-src') !== u.source) {
+            el.setAttribute('data-src', u.source);
+            el.innerHTML = rows.map(function (r) {
+                return '<div class="rrow"><span class="rl">' + esc(r.label) + '</span><span class="rv">' + esc(r.v) + '</span></div><div class="wos-totn" style="font-size:10px;color:var(--text3);margin:-2px 0 4px">' + esc(r.note) + '</div>';
+            }).join('') + '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="totreset">Reset totals</button></div>';
+            return;
+        }
+        var ns = el.querySelectorAll('.wos-totn');
+        rows.forEach(function (r, i) { if (vs[i].textContent !== r.v) vs[i].textContent = r.v; if (ns[i] && ns[i].textContent !== r.note) ns[i].textContent = r.note; });
     }
     C.renderTotals = renderTotals;
 
@@ -3735,7 +3749,8 @@ function createController(root) {
             case 'alcsv': { var A3 = alarmsMgr(); if (A3 && M.download) M.download('wellos-alarms-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', A3.toCsv(), 'text/csv'); break; }
             case 'totreset': {
                 if (typeof G.confirm === 'function' && !G.confirm('Reset the cumulative oil, gas and water volumes of ' + (u.source === 'form' ? 'the form data' : 'the linked Modbus tags') + ' to zero?')) break;
-                totalsNow().forEach(function (r) { if (r.key && M.totals) M.totals.reset(r.key); }); renderTotals(); break;
+                var tr = u.source === 'form' && FC.clock != null ? FC.clock + ((model.simTime ? model.simTime() : 0) * 1000 - FC.sim) : undefined;   // form totals: the simulated clock
+                totalsNow().forEach(function (r) { if (r.key && M.totals) M.totals.reset(r.key, tr); }); renderTotals(); break;
             }
             case 'toalarms': { var c = q('#wos_alcard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
             case 'win': u.win = +b.getAttribute('data-win') || 1800; writeUi(u); root.querySelectorAll('[data-act="win"]').forEach(function (x) { var on = +x.getAttribute('data-win') === u.win; x.style.borderColor = on ? 'var(--accent)' : ''; x.style.color = on ? 'var(--accent)' : ''; }); drawTrends(); break;
