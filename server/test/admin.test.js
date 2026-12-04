@@ -276,7 +276,7 @@ test.describe('admin dashboard and country capture (database)', { skip }, () => 
     const q2 = (await admin.call('GET', '/admin/users?limit=2&q=user@&cursor=' + q1.next)).json;
     assert.strictEqual(q2.users.length, 1); assert.strictEqual(q2.next, null);
     assert.strictEqual(new Set(q1.users.concat(q2.users).map((u) => u.id)).size, 3);
-    assert.deepStrictEqual((await admin.call('GET', '/admin/users?q=nobody-here')).json, { users: [], next: null });
+    assert.deepStrictEqual((await admin.call('GET', '/admin/users?q=nobody-here')).json, { users: [], next: null, masked: false });
     for (const bad of ['limit=0', 'limit=201', 'limit=abc', 'cursor=zzz', 'q=' + 'a'.repeat(255)]) {
       const r = await admin.call('GET', '/admin/users?' + bad);
       assert.strictEqual(r.status, 400, bad); assert.strictEqual(r.json.error, 'bad_request');
@@ -328,6 +328,57 @@ test.describe('admin dashboard and country capture (database)', { skip }, () => 
     assert.strictEqual(n, before + 40);
     const v = await auditVerify(T.db.sql);
     assert.deepStrictEqual(v.bad, []);
+  });
+
+  test('4.7 accounts-2: without a fresh step-up the admin reads are masked; search and user detail answer 403 reauth (non-admins: 404)', async () => {
+    const uid = await T.userId(ADMIN);
+    const other = T.browser();
+    await signInWith(other, 'plain.user@company.example', {});
+    await T.age`update wts.sessions set stepup_at = now() - interval '11 minutes' where stepup_at is not null`;
+    const before = (await rowsAudit(ADMIN, 'admin.users')).length;
+    const sm = await admin.call('GET', '/admin/summary');
+    assert.strictEqual(sm.status, 200);
+    assert.ok(S.checkResponse('adminSummary', 200, sm.json).ok, JSON.stringify(S.checkResponse('adminSummary', 200, sm.json).errors));
+    assert.strictEqual(sm.json.masked, true);
+    assert.deepStrictEqual([sm.json.byCompany, sm.json.topClients, sm.json.topFields], [[], [], []], 'nothing opened with a key ring');
+    assert.ok(sm.json.totals.users >= 6, 'counts stay');
+    const us = await admin.call('GET', '/admin/users?limit=200');
+    assert.strictEqual(us.status, 200);
+    assert.ok(S.checkResponse('adminUsers', 200, us.json).ok, JSON.stringify(S.checkResponse('adminUsers', 200, us.json).errors));
+    assert.strictEqual(us.json.masked, true);
+    assert.ok(us.json.users.length >= 6);
+    for (const u of us.json.users) {
+      assert.match(u.email, /^[a-z]•••@company\.example$/, 'masked address: ' + u.email);
+      assert.strictEqual(u.profile, null);
+      assert.deepStrictEqual([u.work.wells, u.work.clients, u.work.fields], [[], [], []]);
+    }
+    const target = us.json.users.find((u) => u.email === 'g•••@company.example').id;
+    const qs = await admin.call('GET', '/admin/users?q=user@');
+    assert.strictEqual(qs.status, 403); assert.strictEqual(qs.json.error, 'reauth');
+    const d = await admin.call('GET', '/admin/users/' + target);
+    assert.strictEqual(d.status, 403); assert.strictEqual(d.json.error, 'reauth');
+    // a non-admin without a step-up still sees an unknown route (the reauth answer is an admin's only)
+    for (const p of ['/admin/users/' + target, '/admin/users?q=user@', '/admin/summary']) {
+      const r = await other.call('GET', p);
+      assert.strictEqual(r.status, 404, p); assert.strictEqual(r.json.error, 'not_found');
+    }
+    const aud = await rowsAudit(ADMIN, 'admin.users');
+    assert.strictEqual(aud.length, before + 1, 'the masked list read is audited; the refused search is not a read');
+    assert.strictEqual(aud[aud.length - 1].detail.unlocked, false);
+    // an e-mail code step-up unlocks the full rows and the detail for 10 minutes
+    await admin.call('POST', '/auth/code/start', { purpose: 'stepup' });
+    const su = T.lastMail(ADMIN, 'code_stepup');
+    assert.strictEqual((await admin.call('POST', '/auth/code/verify', { code: su.params.code, publicDevice: false })).status, 200);
+    const full = (await admin.call('GET', '/admin/users?limit=200')).json;
+    assert.strictEqual(full.masked, false);
+    assert.ok(full.users.some((u) => u.email === 'gb.user@company.example'));
+    assert.strictEqual((await admin.call('GET', '/admin/users?q=gb.user')).json.users.length, 1);
+    const d2 = await admin.call('GET', '/admin/users/' + target);
+    assert.strictEqual(d2.status, 200); assert.strictEqual(d2.json.user.email, 'gb.user@company.example');
+    const det = await rowsAudit(ADMIN, 'admin.user');
+    assert.strictEqual(det[det.length - 1].detail.unlocked, true);
+    assert.strictEqual((await admin.call('GET', '/admin/summary')).json.masked, false);
+    assert.ok(uid);
   });
 
   test('rate limit per admin; the admin gate also needs an active account', async () => {

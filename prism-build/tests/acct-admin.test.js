@@ -16,6 +16,9 @@
 //   AW8  a load with #admin opens the admin route ("Not available" for a normal account); the route is in the host skip tables
 //   AW9  a Search while the first users page is still loading wins (the late unfiltered answer is dropped, view.q / next agree);
 //        the country caption names the sign-up fallback; the share column follows the decimal-comma setting
+//   AW10 4.7 (accounts-2): a server without a fresh step-up answers masked:true / 403 reauth — the page shows the "Show details"
+//        note, runs one step-up on a click (never on its own), then reloads full rows; a search or a user's details step up first;
+//        a cancelled step-up keeps the masked view
 'use strict';
 
 const T = require('./_acct-app');
@@ -56,7 +59,16 @@ function boot(ctx, o) {
       admin.log.push({ url, path: p, method, body, headers: Object.assign({}, (i && i.headers) || {}) });
       if (!admin.on) return json(404, { error: 'not_found' });
       const q = new URL(url).searchParams;
-      if (p === '/api/v1/admin/summary') return json(200, SUMMARY);
+      // AW10: admin.locked = the session has no fresh step-up (4.7, accounts-2)
+      const mask = (e) => e[0] + '•••' + e.slice(e.indexOf('@'));
+      if (admin.locked) {
+        if (p === '/api/v1/admin/summary') return json(200, Object.assign({}, SUMMARY, { byCompany: [], topClients: [], topFields: [], masked: true }));
+        if (p === '/api/v1/admin/users' && q.get('q')) return json(403, { error: 'reauth', message: 'Please confirm it is you with a code.' });
+        if (p === '/api/v1/admin/users') return json(200, { users: PAGE1.slice(1).map((u) => Object.assign({}, u, { email: mask(u.email) })), next: null, masked: true });
+        if (/^\/api\/v1\/admin\/users\//.test(p)) return json(403, { error: 'reauth', message: 'Please confirm it is you with a code.' });
+      }
+      if (/^\/api\/v1\/admin\/users\//.test(p)) return json(200, { user: PAGE1[1], projects: [] });
+      if (p === '/api/v1/admin/summary') return json(200, Object.assign({}, SUMMARY, { byCompany: [{ company: 'Operator Energy Ltd', users: 1 }], masked: false }));
       if (p === '/api/v1/admin/users' && admin.hold) {
         // a held answer (AW9): resolved by the test, so a later request can overtake it
         const h = admin.hold; admin.hold = null;
@@ -586,6 +598,54 @@ module.exports = [
         assert(/66,7 %/.test(ct) && /33,3 %/.test(ct) && !/66\.7/.test(ct), ct);
         assert(/2,5 MB/.test(t.text('adm_k_storage')), t.text('adm_k_storage'));
         t.w.WTS_a11y.decimalComma(false);
+      } finally { t.dispose(); }
+    },
+  },
+  {
+    name: 'AW10 4.7 accounts-2: masked admin reads without a fresh step-up; Show details / search / details run one step-up, then full rows', wp: WP, opts: false,
+    async run(app, assert, ctx) {
+      const t = await signedIn(ctx, { admin: true });
+      try {
+        t.admin.locked = true;
+        let steps = 0; let answer = false;
+        t.w.WTS_account.stepUp = () => { steps++; if (answer) t.admin.locked = false; return Promise.resolve(answer); };
+        t.w.WTS_nav('admin');
+        await t.until(() => t.el('adm_users_table') && t.el('adm_countries_table'), 'masked page drawn');
+        await t.settle(20);
+        assert.strictEqual(steps, 0, 'no step-up on its own');
+        assert(!t.el('adm_unlock_box').hidden, 'the hidden-details note is shown');
+        const ut = t.text('adm_users_table');
+        assert(/b•••@company\.example/.test(ut) && !/b@company\.example/.test(ut), ut);
+        assert(/Hidden until you confirm it is you/.test(t.text('adm_top_companies')), t.text('adm_top_companies'));
+        // a cancelled step-up keeps the masked view
+        t.click('adm_unlock');
+        await t.settle(20);
+        assert.strictEqual(steps, 1);
+        assert(!t.el('adm_unlock_box').hidden && t.w.WTS_accountAdmin._view().masked === true, 'still masked');
+        // the details of a user while masked: the step-up runs before the panel opens; cancelled → no panel, no detail request
+        const nDet = () => t.admin.log.filter((x) => /\/admin\/users\/./.test(x.path)).length;
+        t.click(t.a.find('#adm_users_table .adm-open'));
+        await t.settle(20);
+        assert.strictEqual(steps, 2); assert(!t.el('adm_detail_ov'), 'no panel'); assert.strictEqual(nDet(), 0);
+        // a search while masked: 403 reauth → one step-up (cancelled) → the reauth message, no retry
+        t.a.input('adm_q', 'company'); t.click('adm_search');
+        await t.settle(20);
+        assert.strictEqual(steps, 3);
+        assert(/confirm it is you/i.test(t.text('adm_users_msg')), t.text('adm_users_msg'));
+        // now the step-up succeeds: the search repeats once and the full rows come back
+        answer = true;
+        t.click('adm_search');
+        await t.until(() => /b@company\.example/.test(t.text('adm_users_table')), 'full rows after the step-up');
+        assert.strictEqual(steps, 4, 'one step-up');
+        await t.settle(20);
+        assert(t.el('adm_unlock_box').hidden, 'the note goes once both lists are full');
+        assert(/Operator Energy Ltd/.test(t.text('adm_top_companies')), 'the masked summary reloads after the step-up');
+        const users = t.admin.log.filter((x) => x.path === '/api/v1/admin/users' && /q=company/.test(x.url));
+        assert.strictEqual(users.length, 3, 'search: refused, refused, repeated after the step-up');
+        // details while unlocked: no step-up
+        t.click(t.a.find('#adm_users_table .adm-open'));
+        await t.until(() => t.el('adm_detail_ov') && /b@company\.example/.test(t.text('adm_detail_body')), 'detail panel');
+        assert.strictEqual(steps, 4);
       } finally { t.dispose(); }
     },
   },

@@ -12,6 +12,16 @@
 //     10 failures per address and range per 24 h pause that pair for 1 h (§8.3, review fix: a stranger elsewhere can neither
 //     use up nor pause the owner's codes). Session-bound codes are limited per session. The e-mail revert proof is a
 //     130-bit key, not an 8-digit code.
+//   • Range lock under pressure (4.7 review fix, accounts-1): a sign-in code normally works from any client range (a phone or a
+//     dual-stack connection may change range between the send and the code), but a wrong guess only spends tries on the
+//     caller's own range (050), so N ranges each asking for codes could each guess against all of them. Once an address has
+//     had more than PRESSURE.sends code sends or PRESSURE.fails failed codes in 24 h (all ranges together), every NEW sign-in
+//     code is bound to the range that asked for it (the range is inside the code's HMAC, keys.js bind.attempt 'range:<prefix>')
+//     and a verify tries only the caller's range binding: a code is then usable only from the range it was sent to, so the
+//     owner still signs in from their own range and nobody can pause them, and before the lock at most PRESSURE.fails guesses
+//     ever met at most PRESSURE.sends codes (sign-in verifies of one address are serialised by a transaction advisory lock, so
+//     parallel guesses cannot all pass the check before any is counted). No schema change: code_issue / code_check are unchanged. The account owner gets one
+//     notice a day when the lock starts (notice_codes_guarded).
 //   • code/verify for a new account without the current consent answers 409 consent_required and does NOT burn the code.
 //   • stepup_at is set by a code only (session.js); a sign-in revokes the session the request carried.
 
@@ -54,6 +64,24 @@ async function mayStart(unit, ctx, bidx) {
   if (all.over && all.n === all.limit + 1) ctx.log.warn('alert: one address above 50 code sends in 24 h (all client ranges together)');
   return h.allowed && d.allowed;
 }
+// the range lock (accounts-1): the address had more than PRESSURE.sends sends or PRESSURE.fails failed codes in 24 h, all
+// client ranges together (the soft counters codeStartAddrDay / codeVerifyFailAddrDay, read without counting)
+const PRESSURE = { sends: 20, fails: 30 };
+async function underPressure(unit, bidx) {
+  const k = addrKey(bidx);
+  if ((await R.peek(unit.sql, 'codeStartAddrDay', k)).n > PRESSURE.sends) return true;
+  return (await R.peek(unit.sql, 'codeVerifyFailAddrDay', k)).n >= PRESSURE.fails;
+}
+// the HMAC binding of a range-locked sign-in code: the caller's client range (never stored in a column: only in the HMAC)
+const rangeBind = (ctx) => ({ attempt: 'range:' + (ctx.ipPrefix || '-') });
+// the owner of an account is told once a day that the lock started (never a mail to an address without an account)
+async function noticeGuarded(unit, ctx, bidx, email) {
+  const acc = (await unit.sql`select * from wts.user_by_email(${bidx})`)[0];
+  if (!acc || !email) return;
+  const once = await R.hit(unit.sql, 'noticeOnceDay', 'codes:' + acc.user_id);
+  if (once.n === 1) await unit.mail(email, 'notice_codes_guarded', { at: S.whenText(Date.now()) });
+}
+
 // codes bound to a session (step-up, e-mail change, recovery add): counted per session, never in the address buckets, so a
 // stranger's sends to the address cannot block the signed-in owner's step-up
 async function mayStartSession(unit, s) {
@@ -72,7 +100,7 @@ async function issueCode(unit, ctx, o) {
   const code = o.purpose === 'email_revert' ? revertKey() : code8();
   // the revert code is checked before anyone is signed in (old address + code only), so its HMAC carries no binding; the
   // row still names its user
-  const { kid, hmac } = ctx.keys.codeHmac(o.purpose, o.email, code, o.purpose === 'email_revert' ? null : o.bind);
+  const { kid, hmac } = ctx.keys.codeHmac(o.purpose, o.email, code, o.purpose === 'email_revert' ? null : (o.hbind || o.bind));
   await unit.sql`select wts.code_issue(${ctx.keys.emailBidx(o.email)}, ${hmac}, ${kid}, ${o.purpose}, ${(o.bind && o.bind.user) || null},
     ${(o.bind && o.bind.sid) || null}, ${null}, ${null}, ${ctx.ipPrefix})`;
   if (o.template) await unit.mail(o.email, o.template, Object.assign(mailParams(unit), { code }, o.params || {}));
@@ -87,6 +115,10 @@ async function noteFailure(unit, ctx, bidx, email, attemptsLeft) {
   const f = await R.hit(unit.sql, 'codeVerifyFailDay', k);
   const all = await R.hit(unit.sql, 'codeVerifyFailAddrDay', addrKey(bidx));
   if (all.over && all.n === all.limit + 1) ctx.log.warn('alert: one address above 50 failed codes in 24 h (all client ranges together)');
+  if (all.n === PRESSURE.fails) {                          // the range lock starts with the next send / verify (accounts-1)
+    ctx.log.warn('alert: an address reached ' + PRESSURE.fails + ' failed codes in 24 h (all client ranges) — sign-in codes locked to their range');
+    await noticeGuarded(unit, ctx, bidx, email);
+  }
   if (f.n === f.limit) {                                    // the 10th failure in 24 h from one range: that pair pauses for 1 h
     await R.hit(unit.sql, 'codePauseHour', k);
     ctx.log.warn('alert: an address reached 10 failed codes in 24 h from one client range — paused there for 1 h');
@@ -132,7 +164,13 @@ async function startSignin(ctx, email) {
       if (site.over || ctx.config.signup === 'off') return;
       if (ctx.config.signup === 'invite' && !(await inviteListed(ctx.config, email, async () => (await unit.sql`select wts.allowlist_has(${bidx}) as ok`)[0].ok))) return;
     }
-    await issueCode(unit, ctx, { purpose: 'signin', email, template: 'code_signin' });
+    // the range lock (accounts-1): above the address-wide thresholds the new code works only from this client range
+    const locked = await underPressure(unit, bidx);
+    if (locked) {
+      if ((await R.peek(unit.sql, 'codeStartAddrDay', addrKey(bidx))).n === PRESSURE.sends + 1) ctx.log.warn('alert: an address passed ' + PRESSURE.sends + ' code sends in 24 h (all client ranges) — sign-in codes locked to their range');
+      await noticeGuarded(unit, ctx, bidx, email);         // once a day per account (noticeOnceDay)
+    }
+    await issueCode(unit, ctx, { purpose: 'signin', email, template: 'code_signin', hbind: locked ? rangeBind(ctx) : null });
   });
 }
 async function startForSession(ctx, b, email) {
@@ -190,8 +228,12 @@ async function codeVerify(ctx) {
   const CONSENT = {};
   const res = await S.unitOf(ctx, null, async (unit) => {
     const acc = (await unit.sql`select * from wts.user_by_email(${bidx})`)[0] || null;
-    const hm = ctx.keys.codeCandidates('signin', email, code);
+    // one sign-in verify of an address at a time (accounts-1): the counters are read without a row lock, so parallel wrong codes
+    // from many ranges could otherwise all pass the pause / lock checks before any of them is counted (released at commit)
+    await unit.sql`select pg_advisory_xact_lock(hashtextextended(${'wts.verify:' + addrKey(bidx)}, 0))`;
     if (await verifyBlocked(unit, ctx, bidx)) return unit.failAfterCommit('invalid_or_expired');
+    // under the range lock only a code sent to this client range can match (accounts-1)
+    const hm = ctx.keys.codeCandidates('signin', email, code, (await underPressure(unit, bidx)) ? rangeBind(ctx) : undefined);
     await scopeChecks(unit, ctx);
     let outcome; let left = 0;
     try {
@@ -426,5 +468,5 @@ module.exports = {
     passkeyRegisterVerify: notImplemented, passkeyRename: notImplemented, passkeyRemove: notImplemented,
     // methods / unlink live in functions/oauth.js (WP-O)
   },
-  _internal: { signInBody, addresses, issueCode, mailParams, mayStart, noteFailure, verifyBlocked, scopeChecks, ADDR },
+  _internal: { signInBody, addresses, issueCode, mailParams, mayStart, noteFailure, verifyBlocked, scopeChecks, underPressure, rangeBind, PRESSURE, ADDR },
 };

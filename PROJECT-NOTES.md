@@ -94,6 +94,31 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ## 4.7 (draft) — Units, formats and interpretation confidence
 
 - **Lane livedata (branch f47/livedata; audit livedata-02/-03/-04/-06/-07; tests/livedata-f47.test.js LD1–LD7, all fail at c1c30f6).** Modbus station (61): after a bad / stale / exception reading the first good value is always shown (the deadband held the pre-fault 50 as good for a reading of 53; now 53); a tag refused with a Modbus exception while the device answers other reads raises its own BAD alarm (cleared by its next good read) and the device status reads "partial" (was no alarm and "online"; a device whose every read fails keeps the device COMMS alarm only); a merged block refused with exception 2 / 3 is split and each tag re-read on its own in the same cycle, and those tags are never merged again (per-device solo set, devices().splits; cost: N single reads per poll for that block until the station is rebuilt) — a valid uint16 at 1996 next to a float32 at 1999 past the end of the map was bad, now good, only the overrunning tag is bad. Historian (47): a tag keeps the unit its history was recorded in — a later sample in another unit of the same Live Data category is converted into it (344.7 barg → 4,999.451 psig; was every past sample relabelled barg; the conversion is shown only in status().unitChanges, and history already relabelled by 4.6.2 is not repaired), other units go to the sibling tag "NAME [unit]"; a CSV / backup import merged into an existing tag and the IndexedDB spool merged back into home do the same; status().unitChanges counts both. This deviates from the audit wording (unit per sample, convert on read): converting at write keeps every aggregate, rollup and export engine unchanged. Mini WellOS (63): the CSV log is module-level, so leaving the page keeps the rows (was 5 rows → 0); rows are taken only while the page is open — on return logging resumes with the gap noted, or stops (rows kept) when the data source or tag list changed; the browser asks before a reload while rows wait to be downloaded (a reload still loses them). Help: wellos / modbus / historian guides re-reviewed, one wellos line (rows kept across pages), within the caps (livedata 16,026 of 16,030 B; text 392,330 raw / 136,480 gzip). Deferred to 4.8: time-weighted bucket means (livedata-05; touches the SQL aggregation and the rollups in every engine) and an event-driven "Log form data" (livedata-14; the 5 s interval exists only while the user ticked it, and the simulator start / stop has no event outside the Round-7 file 38).
+- **Accounts lane (f47/accounts; web only, server/ and 69 inside ACCT markers; no database migration).** accounts-1: an address
+  that had more than 20 code sends or 30 failed codes in 24 h (all client ranges together) gets a range lock — each new sign-in
+  code carries the asking client range inside its HMAC and a verify computes only the caller's range binding, so a code works
+  only from the range it was sent to; below the thresholds codes still work across ranges (phones, dual-stack); the account
+  address gets one `notice_codes_guarded` a day (the accounts-5 owner notice; new mail template); sign-in verifies of one address
+  are serialised by a transaction advisory lock (the counters are read unlocked). Audit reproduction on 4.6.2: 60 live codes after 30 ranges, a code sent to
+  another range accepted (200) → refused (400) under the lock, the owner on their own range 200; expected hits for N ranges go
+  from ≈ 9N·2N/1e8 a day to ≤ 6e-6 + N·2e-7 (N = 2,360: ≈ 1 → ≈ 5e-4; still linear in N — 65,536 IPv6 /48 ranges ≈ 1.3e-2 a day).
+  Partly fixed: there is still no hard cap on tries per account across ranges (a hard cap lets a stranger lock the owner out —
+  an owner decision, and it would need a migration); the e-mail flood to the victim remains (soft alert only); under the lock a
+  code asked on one network does not work on another. accounts-2: admin reads of opened
+  account data (full addresses, profiles, project summaries, the top companies / clients / fields) need an e-mail code step-up
+  in the last 10 minutes; without it the summary and users list come back masked (`masked:true`), search and user details
+  answer 403 reauth to an admin (still 404 to anyone else); audit rows carry `detail.unlocked`; the admin page (69 1.1.0)
+  offers "Show details" and steps up once on a click. accounts-3: the static page's `_headers` now enforce
+  `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every path (frame policy only — the
+  allow-list CSP stays Report-Only; the web page frames no same-origin URL: the report print frame is srcdoc and the help reader
+  is iOS only); the live-bundle check refuses a `_headers` without them; Chromium: a cross-origin frame of the page no longer
+  loads (41,835 characters of text before), the app page itself loads with no CSP violation. The account block digest (69) changed:
+  owner release checklist. accounts-4: ws pinned to 8.23.0 through npm overrides (advisory range < 8.23.0, pulled in by the database driver
+  package); `npm audit --omit=dev` 0 (was 1 high); the server release verify job runs `npm audit --omit=dev --audit-level=high`.
+  Gates: server tests 285/285 (+7), acct-* 164/164 on the built HTML, smoke 347/347, publish-site --check, live bundle
+  build + --check, platform-migrations --check (8 files, unchanged), secret scan 0.
+
+---
 
 ## 2026-12-03 — v4.6.2 release: Calculation and safety fixes
 
