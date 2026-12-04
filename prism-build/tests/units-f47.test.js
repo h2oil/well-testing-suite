@@ -251,6 +251,9 @@ module.exports = [
       // 0.45 ft/s (low foaming, horizontal, mist pad) = 0.1372 m/s
       go(app, 'wellkill'); if (typeof W.calcWellKill === 'function') W.calcWellKill(); app.flush(10);
       assert.ok(/Freezes at 0 °C/.test(T('wk_res')) && !/32 °F/.test(T('wk_res')), 'brine note in °C');
+      // H2S ROE: the escape rate reads standard m³ (283,168 Sm³/d = 10,000,000 scf/d × 0.028316847) and the rest of the box still renders
+      go(app, 'h2sroe'); app.flush(20);
+      assert.match(T('hs_roe_res'), /Escape rate\s*283,168 Sm³\/d \(10,000,000 scf\/d\)\s*100 ppm radius of exposure/, 'H2S ROE escape rate: ' + T('hs_roe_res').slice(0, 160));
       go(app, 'wellos'); app.flush(20);
       const k = T('wos_kpis');
       assert.ok(k && !/psig|psia|STB|MMSCF|scf\/STB/i.test(k), 'Mini WellOS KPIs in metric: ' + k.slice(0, 200));
@@ -281,6 +284,12 @@ module.exports = [
       const sum = String(app.el('wd_rsum').textContent);
       const cum = (sum.match(/Cumulative oil \/ water \/ gas[^\n]*?(?=[A-Z][a-z]|$)/) || [sum])[0];
       assert.ok(/10³ Sm³/.test(sum) && !/MMscf|STB/.test(sum), 'cumulative in metric: ' + cum.slice(0, 160));
+      // numbers: oil in m³ = STB × 0.158987 (1 dp), gas in 10³ Sm³ = MMscf × 28.3168 (3 dp)
+      const S0 = app.win.WTS_state.welldyn && app.win.WTS_state.welldyn.summary;
+      const row = app.findAll('#wd_rsum .rrow').find((x) => /Cumulative oil/.test(x.textContent));
+      const parts = String(row.querySelector('.rv').textContent).split('/').map(num);
+      assert.ok(Math.abs(parts[0] - S0.cumO_STB * 0.158987) <= 0.051 + 1e-9, 'oil ' + parts[0] + ' m³ vs ' + S0.cumO_STB + ' STB');
+      assert.ok(Math.abs(parts[2] - S0.cumG_MMscf * 28.3168) <= 0.0006 + 1e-9, 'gas ' + parts[2] + ' 10³ Sm³ vs ' + S0.cumG_MMscf + ' MMscf');
       assert.strictEqual(app.el('wd_csv_unit') ? app.el('wd_csv_unit').value : 'page', 'page');
       sys(app, 'imperial');
       try { P.pause(); } catch (e) { /* idle */ }
@@ -327,7 +336,7 @@ module.exports = [
     "h2sroe": { c: {"scf":7,"ft":4,"lb":8,"psia":4,"°F":4}, why: "imperial companions of metric results and the regulatory basis (14.65 psia and 60 °F)" },
     "wellkill": { c: {"lb":162,"ft":162}, why: "tubular designations (OD — lb/ft)" },
     "complfluids": { c: {"ft³":1}, why: "slurry yield companion (ft³/sack)" },
-    "sephand": { c: {"ft/s":4}, why: "Souders-Brown K guideline table, ft/s (m/s)" },
+    "sephand": { c: {"ft/s":3}, why: "known leftover: the mesh-pad prose note under the K table (0.27 / 0.45 ft/s, GPSA ranges)" },
     "flare": { c: {"MMSCFD":1,"BTU":1,"SCF":1}, why: "flare inputs are native field units with SI companions" },
     "flareghg": { c: {"scf":1}, why: "basis note \"Standard volumes (scf, 10³ Sm³)\"" },
     "dispersion": { c: {"ft":1}, why: "companion (330 ft) of 100 m" },
@@ -370,6 +379,62 @@ module.exports = [
       sys(app, 'imperial');
       assert.ok(nr >= 60, 'routes swept: ' + nr);
       assert.deepEqual(fails, [], 'imperial unit text in Metric');
+    },
+  },
+  {
+    name: 'UA11 a stored 15 °C gas basis survives a reload (also categories added later, doseGasVol); gas deliverability SI coefficients scale 1/k, k, k² (units-07)',
+    wp: WP,
+    run(app, assert) {
+      app.win.WTS_units.gasBasis.set('15C'); sys(app, 'metric');
+      const b = app.reload(); b.flush(50);
+      const U = b.win.WTS_units, C = U.CATEGORIES;
+      try {
+        assert.strictEqual(U.gasBasis.get(), '15C', 'stored basis');
+        assert.ok(Math.abs(U.gasBasis.k() - K15) < 1e-12, 'k after reload ' + U.gasBasis.k());
+        assert.ok(Math.abs(C.gasRateSmall.metric.factor - K15) < 1e-12, 'gasRateSmall factor = k');
+        assert.ok(C.doseGasVol && Math.abs(C.doseGasVol.metric.factor * K15 - 1) < 1e-12, 'doseGasVol (gas in the denominator) = 1/k: ' + (C.doseGasVol && C.doseGasVol.metric.factor));
+        b.hook.nav('gascalc'); b.flush(50);
+        b.input('gv_q', '28262.455'); b.flush(20);
+        assert.ok(Math.abs(parseFloat(U.runCanonical(() => b.el('gv_q').value)) - 1000) < 0.01, 'typed after reload → 1000 MSCFD');
+        // q = C_SI·Δ(p²)ⁿ in Sm³/d: C_SI ∝ Kq = 28.3168466 / k; a_SI ∝ 1/Kq; b_SI ∝ 1/Kq²
+        const on = b.win.WTS_gasdeliv_coeffSI(0.87, 0.017, 2.5, 1e-4);
+        U.gasBasis.set('scf'); b.flush(10);
+        const off = b.win.WTS_gasdeliv_coeffSI(0.87, 0.017, 2.5, 1e-4);
+        assert.ok(Math.abs(on.C / off.C - 1 / K15) < 1e-12 && Math.abs(on.a / off.a - K15) < 1e-12 && Math.abs(on.b / off.b - K15 * K15) < 1e-12, 'SI coefficients');
+        assert.ok(Math.abs(off.C - 0.017 * 28.3168466 / Math.pow(6.894757293168, 2 * 0.87)) < 1e-15, 'default C_SI = C·28.3168466 / 6.894757²ⁿ');
+      } finally { try { b.win.WTS_units.gasBasis.set('scf'); b.win.WTS_units.setSystem('imperial'); } catch (e) { /* closed */ } }
+    },
+  },
+  {
+    name: 'UA12 Well Performance: co shown in 1e-6/kPa = 1e-6/psi ÷ 6.89476; a WGR sensitivity typed in m³/10⁶ Sm³ reaches the engine in STB/MMscf (wellperf-03)',
+    wp: WP,
+    async run(app, assert) {
+      const A = app, G = app.win, U = G.WTS_units;
+      sys(A, 'imperial'); go(A, 'wellperf');
+      A.click(A.find('[data-act="example"][data-ex="oil"]')); A.flush(30);
+      const coCell = (ri) => { const t = A.find('#wp_pvt table'); if (!t) return null; const h = Array.from(t.querySelectorAll('th')).findIndex((x) => /^co/.test(String(x.textContent))); if (h < 0) return null; const rows = Array.from(t.querySelectorAll('tbody tr')); const i = ri != null ? ri : rows.findIndex((r) => isFinite(num(r.querySelectorAll('td')[h].textContent))); return i < 0 ? null : [String(t.querySelectorAll('th')[h].textContent), num(rows[i].querySelectorAll('td')[h].textContent), i]; };
+      const ci = coCell();
+      assert.ok(ci, 'co column with a value (oil example)');
+      if (ci) {
+        sys(A, 'metric'); A.flush(20);
+        const cm = coCell(ci[2]);
+        assert.match(cm[0], /1e-6\/kPa/, 'header ' + cm[0]);
+        assert.ok(Math.abs(cm[1] - ci[1] / 6.89476) <= 0.006, 'co ' + ci[1] + ' /psi → ' + cm[1] + ' /kPa');
+        sys(A, 'imperial');
+      }
+      A.click(A.find('[data-act="example"][data-ex="gas"]')); A.flush(30);
+      sys(A, 'metric');
+      try {
+        const sv = A.el('wpv_svar'); sv.value = 'wgr'; A.fire(sv, 'change'); A.flush(5);
+        const k = 0.158987294928 / 28316.8466 * 1e6;      // m³/10⁶ Sm³ per STB/MMscf = 5.61458
+        A.el('wpv_svals').value = [10, 20].map((x) => (x * k).toFixed(4)).join(' ');
+        G.WTS_state.wellperf.sens = null;
+        A.click(A.find('[data-act="sens"]'));
+        for (let i = 0; i < 40 && !(G.WTS_state.wellperf && G.WTS_state.wellperf.sens); i++) await A.flushAsync(1);
+        const s2 = G.WTS_state.wellperf.sens;
+        assert.ok(s2 && s2.cases && s2.cases.length === 2, 'sensitivity ran');
+        assert.ok(Math.abs(s2.cases[0].values.wgr - 10) < 1e-3 && Math.abs(s2.cases[1].values.wgr - 20) < 1e-3, 'WGR in STB/MMscf: ' + s2.cases.map((c) => c.values.wgr).join(', '));
+      } finally { sys(A, 'imperial'); }
     },
   },
 ];

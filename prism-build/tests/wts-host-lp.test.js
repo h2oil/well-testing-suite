@@ -145,7 +145,7 @@ module.exports = [
       const L = app.win.WTS_lastCalc;
       app.win.wtsRenderResults(L.flow, J(RIG_ALL_IN));
       const h = app.el('wts_res').innerHTML;
-      assert.ok(h.indexOf(LP_TITLE) > 0 && /sm³\/sm³/.test(h) && /m³\/d/.test(h) && !/SCF\/STB|Mscf\/d/.test(h.slice(h.indexOf(LP_TITLE))), 'Metric LP box');
+      assert.ok(h.indexOf(LP_TITLE) > 0 && /Sm³\/Sm³/.test(h) && /m³\/d/.test(h) && !/SCF\/STB|Mscf\/d/.test(h.slice(h.indexOf(LP_TITLE))), 'Metric LP box');   // 4.7 (units-07): Sm³/Sm³
       U.setSystem('imperial'); app.flush(200);
       assert.strictEqual(app.consoleErrors().length, 0, 'no console errors: ' + app.consoleErrors().join(' | '));
     },

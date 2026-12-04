@@ -321,7 +321,7 @@ var welldyn = {
 };
 
 var gasdeliv = {
-  route: 'gasdeliv', reviewed: V, reviewedSrc: '9db5bb0a', units: 'dual',
+  route: 'gasdeliv', reviewed: V, reviewedSrc: '950f341c', units: 'dual',
   keywords: ['AOF', 'deliverability', 'back-pressure', 'isochronal'],
   purpose: 'AOF and deliverability of a gas well from test points, by C and n and by LIT.',
   what: ['Fits q = C (p̄r² − pwf²)ⁿ and p̄r² − pwf² = a·q + b·q² to the points, then tabulates both curves.'],

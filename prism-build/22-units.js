@@ -2058,7 +2058,7 @@
     function baseNote(b) {
         return 'Standard volumes (scf' + (_state.system === 'metric' && gasBasisGet() !== '15C' ? ', Sm³' : '') + ') are at ' + baseText(b) +
             (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it with the "Std" selector in the header)') + '.' +
-            (_state.system === 'metric' && gasBasisGet() === '15C' ? ' Sm³ are at 15 °C / 101.325 kPa(a).' : '');
+            (_state.system === 'metric' && gasBasisGet() === '15C' ? ' Sm³ are at 15 °C / 101.325 kPa(a), referred from scf at ' + baseText(_gasFrom()) + '.' : '');
     }
 
     // Base / contract condition INPUT fields that follow the setting while the
@@ -2349,6 +2349,8 @@
     function _bootstrap() {
         if (_mounted) return;
         _mounted = true;
+        // 4.7: categories other modules add after this file loads (cat.gasStd, e.g. doseGasVol) join the stored metric gas basis
+        try { _applyGasFactors(); } catch (e) {}
         _installCalculateWrapper();
         _installAutosaveCanonicaliser();
         _patchNavHide();

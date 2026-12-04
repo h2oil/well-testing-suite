@@ -597,7 +597,7 @@
         html.ios-app { touch-action: manipulation; }
         /* The header standard-conditions picker is capped at 124 px inline for 11 px text; at 16 px
            its label would be cut ("Std: calc de…"). */
-        html.ios-app #wts_base_select { max-width: 180px !important; }
+        html.ios-app #wts_base_select, html.ios-app #wts_gasbasis_select { max-width: 180px !important; }   /* 4.7: the metric Sm³ basis picker too */
 
         /* 2. Grid and flex children may shrink to the screen instead of pushing it wider. */
         html.ios-app .cols-2 > *, html.ios-app .cols-3 > *,
@@ -53209,7 +53209,7 @@ _registerPanel(6, {
     function baseNote(b) {
         return 'Standard volumes (scf' + (_state.system === 'metric' && gasBasisGet() !== '15C' ? ', Sm³' : '') + ') are at ' + baseText(b) +
             (b && b.fromSetting ? ' (app setting)' : ' (this calculator\'s default; change it with the "Std" selector in the header)') + '.' +
-            (_state.system === 'metric' && gasBasisGet() === '15C' ? ' Sm³ are at 15 °C / 101.325 kPa(a).' : '');
+            (_state.system === 'metric' && gasBasisGet() === '15C' ? ' Sm³ are at 15 °C / 101.325 kPa(a), referred from scf at ' + baseText(_gasFrom()) + '.' : '');
     }
 
     // Base / contract condition INPUT fields that follow the setting while the
@@ -53500,6 +53500,8 @@ _registerPanel(6, {
     function _bootstrap() {
         if (_mounted) return;
         _mounted = true;
+        // 4.7: categories other modules add after this file loads (cat.gasStd, e.g. doseGasVol) join the stored metric gas basis
+        try { _applyGasFactors(); } catch (e) {}
         _installCalculateWrapper();
         _installAutosaveCanonicaliser();
         _patchNavHide();
@@ -113047,7 +113049,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         h += _row('Points used', _fmt(r.type === 'single' ? 1 : r.points.length, 0) + ' (' + TYPE_SHORT[r.type] + ')');
         h += _row('Exponent n', cn.n.toFixed(4));
         h += _row('Coefficient C', cn.C.toExponential(4) + ' MSCFD/psia²ⁿ');
-        if (_metric()) h += _row('Coefficient C (metric: q in m³/d, p in kPa)', coeffSI(cn.n, cn.C).C.toExponential(4) + ' (m³/d)/kPa²ⁿ');
+        if (_metric()) h += _row('Coefficient C (metric: q in Sm³/d, p in kPa)', coeffSI(cn.n, cn.C).C.toExponential(4) + ' (Sm³/d)/kPa²ⁿ');
         if (cn.r2 != null) h += _row('Fit R² (log–log)', cn.r2.toFixed(4));
         h += _row('AOF', _aofText(cn.aof));
         if (r.pwfDesign != null) h += _row('Rate at pwf = ' + pwfdTxt, _u(cn.qAtPwf, 'gasRateSmall', 1, 'MSCFD'));
@@ -113062,8 +113064,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             h += _row('b', lit.b != null ? lit.b.toExponential(4) + ' psia²/(MSCFD)²' : '—');
             if (_metric() && lit.a != null && lit.b != null) {
                 var si = coeffSI(null, null, lit.a, lit.b);
-                h += _row('a (metric: kPa², m³/d)', _fmt(si.a, 4) + ' kPa²/(m³/d)');
-                h += _row('b (metric: kPa², m³/d)', si.b.toExponential(4) + ' kPa²/(m³/d)²');
+                h += _row('a (metric: kPa², Sm³/d)', _fmt(si.a, 4) + ' kPa²/(Sm³/d)');
+                h += _row('b (metric: kPa², Sm³/d)', si.b.toExponential(4) + ' kPa²/(Sm³/d)²');
             }
             h += _row('AOF', lit.ok ? _aofText(lit.aof) : '—');
             if (r.pwfDesign != null) h += _row('Rate at pwf = ' + pwfdTxt, lit.ok ? _u(lit.qAtPwf, 'gasRateSmall', 1, 'MSCFD') : '—');
@@ -114500,7 +114502,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         res.innerHTML =
             '<div class="rbox"><div class="rbox-title">Radius of Exposure</div>' +
             _row('H2S mole fraction', _fmt(r.mf, 6)) +
-            _row('Escape rate', _pair(r.Q, 'scf/d', r.Q * SCF_TO_M3, 'm³/d')) +
+            _row('Escape rate', _pair(r.Q, 'scf/d', r.Q * ((G.WTS_units && G.WTS_units.gasBasis) ? G.WTS_units.gasBasis.sm3PerScf({ Tb_F: 60, Pb_psia: 14.65 }) : SCF_TO_M3), 'Sm³/d')) +   // 4.7 (units-07): standard m³, follows the metric gas basis
             _row('100 ppm radius of exposure', _pair(r.x100_ft, 'ft', r.x100_m, 'm')) +
             _row('500 ppm radius of exposure', _pair(r.x500_ft, 'ft', r.x500_m, 'm')) +
             _row('H2S release', _pair(r.h2s_lbd, 'lb/d', r.h2s_kgd, 'kg/d')) +
@@ -120506,7 +120508,7 @@ var welldyn = {
 };
 
 var gasdeliv = {
-  route: 'gasdeliv', reviewed: V, reviewedSrc: '9db5bb0a', units: 'dual',
+  route: 'gasdeliv', reviewed: V, reviewedSrc: '950f341c', units: 'dual',
   keywords: ['AOF', 'deliverability', 'back-pressure', 'isochronal'],
   purpose: 'AOF and deliverability of a gas well from test points, by C and n and by LIT.',
   what: ['Fits q = C (p̄r² − pwf²)ⁿ and p̄r² − pwf² = a·q + b·q² to the points, then tabulates both curves.'],
@@ -120870,7 +120872,7 @@ refs: [{ std: 'DNV-RP-O501; Salama (2000)', note: 'sand erosion' }, { std: 'ASME
 related: ['flowline', 'pipesz', 'wts'],
 shots: [Sh('view', 'both', 'Operating Conditions and segments', '', ['#wts_pl_import~1', '#wts_pl_sand~2']), Sh('res', 'desktop', 'Summary figures', RES, ['#wts_pl_status~3'], T('#wts_pl_res > div:nth-child(2)'))]
 }),
-h2sroe: Gd('h2sroe', '2f22325a', 'hs_', {
+h2sroe: Gd('h2sroe', 'a71dc14d', 'hs_', {
 keywords: ['sour', 'triazine'],
 notDocumented: ['^hs_calc~step 5', 'useaof~step 3'],
 purpose: 'Radius of exposure for 100 and 500 ppm H2S, SO2 from flaring sour gas, and triazine-type scavenger dosing.',

@@ -197,7 +197,7 @@ refs: [{ std: 'DNV-RP-O501; Salama (2000)', note: 'sand erosion' }, { std: 'ASME
 related: ['flowline', 'pipesz', 'wts'],
 shots: [Sh('view', 'both', 'Operating Conditions and segments', '', ['#wts_pl_import~1', '#wts_pl_sand~2']), Sh('res', 'desktop', 'Summary figures', RES, ['#wts_pl_status~3'], T('#wts_pl_res > div:nth-child(2)'))]
 }),
-h2sroe: Gd('h2sroe', '2f22325a', 'hs_', {
+h2sroe: Gd('h2sroe', 'a71dc14d', 'hs_', {
 keywords: ['sour', 'triazine'],
 notDocumented: ['^hs_calc~step 5', 'useaof~step 3'],
 purpose: 'Radius of exposure for 100 and 500 ppm H2S, SO2 from flaring sour gas, and triazine-type scavenger dosing.',
