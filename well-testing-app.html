@@ -8712,9 +8712,11 @@ function renderChokeFlow(body){
         </div>
       </div>
     </div>`;
-    // 4.8.1: the new gas inputs are tagged here (no Round-4 manifest edit), before the autosave restore
-    try{ const U=window.WTS_units; if(U&&U.tagInput){ U.tagInput('cf_p2','pressureG'); U.tagInput('cf_patm','pressureA'); } }catch(e){}
     loadInputs('chokeflow',CF_IDS);
+    // 4.8.1: the new gas inputs are tagged here (a host page; no Round-4 manifest edit) — after loadInputs, so restored
+    // imperial values flip once (as the Pipe Sizing erosional card)
+    const U=window.WTS_units;
+    if(U&&U.tagInput){ U.tagInput('cf_p2','pressureG'); U.tagInput('cf_patm','pressureA'); }
 }
 const CF_IDS=['cf_cs','cf_whp','cf_wht','cf_sg','cf_op','cf_ocs','cf_gor','cf_p2','cf_cd','cf_patm'];
 window.calcChokeGas=function(){
