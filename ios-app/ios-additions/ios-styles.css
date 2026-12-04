@@ -120,7 +120,7 @@
         html.ios-app { touch-action: manipulation; }
         /* The header standard-conditions picker is capped at 124 px inline for 11 px text; at 16 px
            its label would be cut ("Std: calc de…"). */
-        html.ios-app #wts_base_select { max-width: 180px !important; }
+        html.ios-app #wts_base_select, html.ios-app #wts_gasbasis_select { max-width: 180px !important; }   /* 4.7: the metric Sm³ basis picker too */
 
         /* 2. Grid and flex children may shrink to the screen instead of pushing it wider. */
         html.ios-app .cols-2 > *, html.ios-app .cols-3 > *,

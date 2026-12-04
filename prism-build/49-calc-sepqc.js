@@ -351,7 +351,7 @@
             _row('Separator pressure', _u(r.psep, 'pressureG', 1, 'psig', 0)) +
             _row('Separator temperature', _u(r.tsep, 'temperature', 1, '°F')) +
             _ok('Recombine the separator gas and liquid samples at ' + _fmt(_metric() ? G.WTS_units.format(r.gorSepCorr, 'gor').value : r.gorSepCorr, _metric() ? 2 : 1) +
-                ' ' + (_metric() ? 'sm³/m³' : 'scf/bbl') + ' of separator liquid at separator conditions.') +
+                ' ' + (_metric() ? 'Sm³/m³' : 'scf/bbl') + ' of separator liquid at separator conditions.') +
             '</div>';
         // 4 — samples
         var ex = function (v) { return v == null || !_fin(v) ? '—' : _fmt(_dv(v, 'pressureG'), _metric() ? 0 : 1); };

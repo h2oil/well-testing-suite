@@ -70,7 +70,7 @@
     }
     function _fmtInt(v) {
         if (!_isNum(v)) return '—';
-        return Math.round(v).toLocaleString('en-US');
+        return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(Math.round(v), 0, 0) : Math.round(v).toLocaleString('en-US'));   // 4.7: the app number format
     }
     function _statusBadge(text, color) {
         return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;' +

@@ -114,13 +114,13 @@
             return { cat: cat, lab: ok ? C[cat].metric.label : imp, dp: ok ? (dpM == null ? dpI : dpM) : dpI,
                      f: ok ? function (v) { return _fin(v) ? U.convertCategory(v, cat, 'imperial', 'metric') : v; } : function (v) { return v; } };
         }
-        return { metric: !!(metric && C), p: mk('pressure', 'psia', 0, 0), pg: mk('pressureG', 'psig', 0, 0), T: mk('temperature', '°F', 0, 0),
+        return { metric: !!(metric && C), p: mk('pressureA', 'psia', 0, 0), pg: mk('pressureG', 'psig', 0, 0), T: mk('temperature', '°F', 0, 0),
                  md: mk('length', 'ft', 0, 0), v: mk('velocity', 'ft/s', 2, 2), ql: mk('liquidRate', 'STB/d', 0, 1), qg: mk('gasRateSmall', 'Mscf/d', 0, 0),
                  qgMM: mk('gasRate', 'MMscf/d', 3, 1), vol: mk('volume', 'bbl', 1, 2), id: mk('lengthSmall', 'in', 3, 1), cat: mk };
     }
     function _num(v, dp) {
         if (!_fin(v)) return '—';
-        var s = Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: dp == null ? 2 : dp });
+        var s = ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, (dp == null ? 2 : dp)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: dp == null ? 2 : dp }));   // 4.7
         return s === '-0' ? '0' : s;
     }
     function _ufmt(c, v, dp) { return _fin(v) ? _num(c.f(v), dp == null ? c.dp : dp) + ' ' + c.lab : '—'; }

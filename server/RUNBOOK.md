@@ -241,6 +241,10 @@ sign-ups per day (90 days), the account list (newest first, search by part of an
   never the repository). Unset = the `WTS_INVITE_BOOTSTRAP` addresses, so the owner is admin with no extra variable. A change
   reaches the functions on the next deploy (step L4 "Redeploy"). Anyone else — signed out, not listed, locked — gets the same
   404 as an unknown route; `GET /api/v1/me` carries `admin: true|false` for the page.
+- **Step-up (4.7):** full addresses, profiles, project summaries and the top companies / clients / fields show only for 10
+  minutes after an e-mail code (a code sign-in counts; a Google / LinkedIn sign-in does not). Otherwise the page shows masked
+  addresses and a **Show details** button that sends a code; a search or a user's details ask for the code first. Each read
+  is audited with `detail.unlocked`.
 - **Country and city** come from the hosting platform's geolocation request headers, read only in same-site mode and validated
   (a two-letter country code, a short plain city name, otherwise unknown); the IP address is never stored for this. Sign-up
   stores `signup_country`; every sign-in updates `last_country` / `last_city` (migration `060-admin.sql`). Accounts created

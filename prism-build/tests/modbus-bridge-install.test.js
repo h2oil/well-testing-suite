@@ -595,7 +595,8 @@ module.exports = [
         const c = M.createClient(tr, { timeout: 2000, retries: 0 });
         assert.deepStrictEqual(Array.from(await c.readHoldingRegisters(1, 10, 3)).map(Number), [10, 11, 12]);
         await c.close();
-        await until(() => /OK: the WTS Modbus bridge is running - v[\d.]+, read-only/.test(out), 5000, 'installer summary');
+        // wait for the whole summary (its last line is Uninstall:), not only the OK line — under load the rest arrives later
+        await until(() => /OK: the WTS Modbus bridge is running - v[\d.]+, read-only/.test(out) && /Uninstall: +bash /.test(out), 5000, 'installer summary');
         assert.match(out, /Next steps in the Well Testing Suite/); assert.match(out, /Uninstall: +bash ".*install\.sh" --uninstall/);
         // stop (Ctrl+C / closing the window → trap stops the bridge)
         child.kill('SIGTERM');

@@ -58,7 +58,7 @@ example: { title: 'Defaults', setup: ['42.8 °API at {{76|temperature}}.'], resu
 pitfalls: ['Standing is black-oil: condensates are estimates.'],
 refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'solgor', 'gaspvt'],
 shots: S('Fluid Properties, API Gravity tab', ['#flt1', '#fp_api']) }),
-gaspvt: G0('gaspvt', '44b4497f', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
+gaspvt: G0('gaspvt', 'd43654b7', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
 purpose: 'Natural-gas properties at one pressure and temperature: Z by two correlations, Bg, density, viscosity, cg, k and speed of sound.',
 what: ['Sutton pseudo-criticals, Wichert–Aziz for sour gas, Z by Dranchuk–Abou-Kassem (DAK) and Hall–Yarborough (HY). A separator point adds Fpv.'],
 when: ['You need Z, Bg or density.', 'The gas carries CO2 or H2S.'],
@@ -93,7 +93,7 @@ check: P('calcChloride', {}, ['Antifoam11.32', 'Chlorides (ppm Cl⁻)103,868.5']
 pitfalls: ['Dosage is ppm by volume, not by weight.'],
 refs: [{ std: 'Standard Methods 4500-Cl⁻ B', note: 'chloride' }], related: ['cheminj', 'scale'],
 shots: S('Chemical & Dosage', ['#ch_q']) }),
-scale: G0('scale', '238919f8', ['water analysis', 'saturation index', 'calcite', 'barite'], {
+scale: G0('scale', '5eb500eb', ['water analysis', 'saturation index', 'calcite', 'barite'], {
 purpose: 'Screens a water analysis for scale: charge balance, carbonate indices and saturation indices for five minerals.',
 what: ['Charge balance, Langelier and Stiff–Davis indices, and Oddo–Tomson saturation indices (SI) at your conditions and against temperature.'],
 when: ['Before mixing waters.', 'To decide where inhibitor is needed.'],
@@ -164,7 +164,7 @@ outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.'
 example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
 pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
 shots: S('Electrical & Pumps', ['#el_v']) }),
-units: G0('units', 'b8d8787b', ['convert', 'psi to bar'], { units: 'none',
+units: G0('units', 'd8512333', ['convert', 'psi to bar'], { units: 'none',
 purpose: 'Converts oilfield units: rates, pressure, temperature, length, density, viscosity, volume, energy and mass.',
 what: ['**Quick Reference** lists the value in every other unit of the group. The Metric setting does not change this page.'],
 when: ['A sheet uses other units.', 'Checking a reading.'],

@@ -274,7 +274,7 @@ module.exports = [
         const lab = (id) => String(app.el(id).closest('.fg-item').querySelector('label').textContent);
         assert.match(lab('ck_p1'), /kPa\(g\)/);
         assert.match(lab('ck_t'), /°C/);
-        assert.match(lab('ck_glr'), /sm³\/sm³/);
+        assert.match(lab('ck_glr'), /Sm³\/Sm³/);   // 4.7 (units-07)
         ['q', 'k', 'z', 'rc'].forEach((k) => assert.rel(S(app)[k], imp[k], 1e-5, 'restored ' + k));
         assert.includes(rtext(app, 'ck_res', 'Gas rate'), 'm³/d');
         assert.includes(rtext(app, 'ck_res', 'Bean size'), 'mm');

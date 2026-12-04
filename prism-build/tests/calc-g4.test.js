@@ -184,7 +184,7 @@ module.exports = [
         set(app, { fl_flow: 10, fl_nhv: 1000 });
         // 1 MMSCF = 10⁶·0.0283168466 m³ = 28.3168 10³ m³; 1 Btu/scf = 1055.056 J / 0.0283168466 m³ = 0.0372589 MJ/m³
         const qt = String(app.el('fl_flow_si').textContent), ht = String(app.el('fl_nhv_si').textContent);
-        assert.includes(qt, '10³ m³/d'); assert.includes(ht, 'MJ/m³');
+        assert.includes(qt, '10³ Sm³/d'); assert.includes(ht, 'MJ/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
         assert.near(num(qt.replace('= ', '')), 10 * 28.3168466, 0.06, 'flow companion');
         assert.near(num(ht.replace('= ', '')), 1000 * 1055.05585 / 0.0283168466 / 1e6, 0.006, 'NHV companion');
         // The inputs themselves are not converted (the page is natively mixed-unit)

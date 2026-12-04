@@ -37,7 +37,7 @@
 'use strict';
 
 const ORIFICE = {
-  route: 'orifice', reviewed: 'v3.3.2', reviewedSrc: '3e80952f', units: 'dual',
+  route: 'orifice', reviewed: 'v3.3.2', reviewedSrc: '59861837', units: 'dual',
   keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change'],
   notDocumented: [{ id: 'op_calc', why: 'the Select Plate button (step 5)' }],
   purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',

@@ -214,7 +214,7 @@ module.exports = [
         assert.ok(sv && sv.cases.length === 2, 'metric run done');
         assert.near(sv.cases[0].values.pr, U.convertCategory(kv[0], 'pressure', 'metric', 'imperial'), 1e-6, 'metric entry → psia in the engine');
         assert.ok(sv.cases.every((c) => c.R.ok), 'both metric cases flow');
-        const lab = U.CATEGORIES.pressure.metric.label, t2 = txt(A.el('wp_senstbl'));
+        const lab = U.CATEGORIES.pressureA.metric.label, t2 = txt(A.el('wp_senstbl'));   // 4.7 (units-04): p̄r is absolute, kPa(a)
         assert.ok(t2.indexOf('(' + lab + ')') !== -1 && !/psia/.test(t2), 'table in metric units: ' + t2.slice(0, 160));
       } finally { U.setSystem('imperial'); A.flush(30); }
       assert.strictEqual(A.consoleErrors().length, 0, 'no console errors');

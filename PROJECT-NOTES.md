@@ -5,6 +5,172 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-04 — v4.7 release: Units, formats and interpretation confidence
+
+Integration of six lanes (fmt, units, prism, livedata, accounts, ci) on c1c30f6 (4.6.2), branch f47/int, merged --no-ff in that order.
+Release notes v4.7 (both platforms; the four accounts items web only inside ACCT markers); App Store 4.7.
+Integration: conflicts only in generated files (combined-round9, injected Round-9 block, www, help manifest bytes) and help reviewedSrc /
+PROJECT-NOTES; host auto-merges kept every lane's hunks (added-line check of each lane vs base: nothing lost except the superseded hashes);
+rounds 1+2, 3+4, 2, 3, 4, 5, 6, 8, 9, 10 rebuilt (LF), reviewedSrc recomputed for prism / wellperf / welldyn / cheminj / wellos / historian; the
+release-notes help shots were stale (new entry) and re-taken — over the image cap by 1,552 B at first, so the v4.7 note and the first PRiSM item
+were shortened: images 8,265,366 of 8,270,000 B (cap not raised). Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html
+--integration --workers 1 2509/2509 unique on the final tree (b5b77c0; the one failure of the first run was help-shots --check on the stale release-notes shots; fixed and re-run with
+the help, release-notes and CLAUDE.md files); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7, 24/24); wellperf-validate ok (D17 PASS,
+62/62, 3 rows ms over cap, E ok); dfit-validate --quick ok (quick targets missed on small counts, as before); wts-calc-golden --check --time ok
+(2.97 / 2.87); wts-sim-perf ok (1.021 / pooled 1.047, both 1.514); wts3d-test 147/149 (the two CRLF checks on LF); help-shots / build-user-guide
+/ publish-site --check ok; ux-layout-check --web 135 checks ok; server tests 285/285 (port 54070); build-live + --check ok; platform-migrations
+--check 8 files (no new migration). GUI sweep (full passes incl. Metric and decimal comma) of prism, aga3, wellos, modbus, units, wellperf,
+welldyn, buildup: one open intermittent error — `Cannot read properties of undefined (reading 'isReady')` from the bundled SQLite
+WASM library (OPFS pool, empty stack), reported on a modbus pass render (decimal comma in one run, phone in another: 2 of 3 runs of the 8-route
+sweep, 0 of 1 base run at c1c30f6; not reproduced by two aga3 / buildup / modbus sweeps, a modbus / wellos sweep or a direct Playwright replay of
+the route order — likely a historian engine start racing a page switch, cause not found); PRiSM Metric labels in field units by design; a
+second Clear on an empty Mini WellOS log repeats the same note (the log is module-level since 4.7) (no-effect warning); account route swept alone (in account mode the Metric / decimal-comma passes cannot click past the
+sign-in window — same at 4.6.2); --mobile on units / aga3: 0 findings.
+
+- **4.7 review fixes (integration, after the engineering review).** PRiSM (13 / 34 / 37): the nested-model evidence span runs between the
+  interpolated threshold crossings (at most half a sample interval beyond the end samples), so a clean fault no longer flips on one sample —
+  and a run on clean data (local noise below the 5 % floor) or cut off by the end of the record that is far above the noise (z ≥ 10, data /
+  model 0.8–1.25) needs 0.25 cycle: noise-free faults 400–900 ft adopted (550 / 700 ft were "possible" at span 0.441), 950–1,000 ft and
+  ≥ 1,100 ft "possible" (span 0.25 → 0; 1,050 ft is adopted through a ranking quirk that the pre-fix build shows too); the end-of-record
+  branch never fired in these synthetics (the Bourdet end effect ends the run before the last point); when a run fails the span test on
+  clean data the reason / rail say "departure too short in the data to confirm", not "not seen above the data noise". Sweep vs the pre-fix build: 80 infinite-acting runs (20 seeds × ±0.25 / 0.5 / 0.75 / 1 psi):
+  no boundary seen, as before (two ±0.75 / ±1 psi seeds adopt infiniteFrac on both builds — pre-existing); faults at ±0.5 psi 450–700 ft
+  adopted for 1–2 of 3 seeds. The local derivative noise uses a sliding window (13 `_localNoise`, 34 `_derivNoise`: the same medians, O(n·w))
+  and `PRiSM_featureEvidence` thins records above 500 points to 500 log-spaced points: Analyse on 8,000 build-up points 59 → 22 s in the vm
+  harness (pre-4.7 base 24 s), featureEvidence 12 s → 40–75 ms. 16-pvt: the Well & Test summary shows the invalid entry and the defaults to
+  review together. DFIT (57): the Nolte-linear ensemble k is anchored on the reported k (k_pt·(CL/CL_base)²·μ/μ0·φ0c_t0/(φc_t)); q-gas-linear
+  0.00227 / 0.00456 / 0.0100 md against the point 7.5e-5 → 6.7e-5 / 1.35e-4 / 2.97e-4 md; on the other lin cases the band was already built
+  on the point and P50 stays ≈ 1.4–1.8× it because the h_f prior is skewed towards the barrier (with E′ / h_f / h_p fixed P50 is within 1 %);
+  the release item now says the bands "contain" the reported p_i and k. Host: __UNIT_RECALC also lists Pump Sizing, Analog Signal,
+  Generator, Cable (a result table counts as shown), Voltage Drop, Flame Arrester, API correction and Electrical, so a decimal-comma toggle
+  keeps their results; the Souders-Brown K table, the metric Std basis text (22) and Gas Deliverability n / R² / a / verdicts / the p²
+  threshold note follow the app number format; Gas PVT Bg / E (and nonDarcyD in Well Performance, gasStd −1) follow the 15 °C Sm³ basis, labels
+  Sm³ (also Separator QC). Accounts: a range-bound sign-in code is always tried for the caller's own range, so a code issued under the lock still
+  works after the daily counters roll at 00:00 UTC (code-lock test). The GUI-sweep `isReady` error is PRE-EXISTING: reproduced on demand on
+  both 4.7 and c1c30f6 (open wellos, leave within ≈ 0.5 s; not after 0.5–2 s) — the historian engine start races a page switch; later, guard
+  the OPFS-pool callback after release / dispose in 47-calc-historian.js. Commit 51cadc8 re-created with its trailers (same tree). Help
+  reviewedSrc updated for sepqc / prism / wellperf / gasdeliv / gaspvt (guides re-checked; no text change). Gas PVT: Bg / E per Sm³ use the factor from its own 14.696 psia / 60 °F base and the Notes say so. Tests: prism-ranking47 (+2),
+  prism-confidence47 prism-05b, dfit-alpha47 A4b, calc-gaspvt (Sm³ basis), fmt-f47 F47-8; server code-lock (+1).
+  Release-notes desktop help shot re-taken for the reworded DFIT item (images 8,268,908 of 8,270,000 B, cap not raised). Gates on the built
+  HTML after the fixes: node --check ok; smoke 347/347; accept-test --html --integration --workers 1 2515/2515 on the final tree (an earlier run's only
+  failure was the stale release-notes shot, re-taken); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7);
+  wellperf-validate ok (D17 PASS, rows "ms over cap" vary 3–6 between runs, E ok); wts-calc-golden --check --time ok (2.99 / 2.83);
+  wts-sim-perf ok (both 1.514); dfit-validate --quick as before; wts3d-test 147/149 (CRLF checks); help-shots / build-user-guide /
+  publish-site --check ok; server tests 286/286.
+
+- **Lane fmt (branch f47/fmt; number formats and exports; tests/fmt-f47.test.js F47-1…7 — F47-1…5 fail at c1c30f6, F47-6 is a
+  regression sweep, F47-7 a toggle guard).** One app number format (host `__numFmt` / `WTS_fmtNum` / `fmt` / `_uFmt`, new
+  `WTS_numFormat {format, parse, decimalComma}`) set by the 1,5 option and never by the browser locale: off = 1,234.5 (en-US pattern;
+  byte-identical to before in an English browser — wts-calc-golden strict, help shots unchanged), on = 1234,5 with no thousands
+  separator. A de-DE browser showed "2.400" for 2400 psia and the CSV / JSON export read it as 2.4 (crosscut-01/02; Chromium de-DE now
+  "2,400" → Number 2400; Vogel pwf at 150 BPD 1,423.4 psia = hand 1423.37). With 1,5 on AGA-3 showed "116,189 Sm³/d" (read back as
+  116.189) — now "116189" (units-02); `WTS_parseNumber` / `WTS_numFormat.parse` read every app format ("1,234.5"; with the option
+  "1234,5", "1 234,5", "1.234,5"), and a paste / change into a type=number field takes them (Chromium, option on: "116 737,5" →
+  116737.5, was 1167375; "1.234,5" → 1234.5, was 1.2345); text fields (lists such as wp_gl_qlist) are untouched. Toggling 1,5 fires
+  `wts:number-format-changed` + a same-system `wts:unit-system-changed` (detail.numberFormat): plug-in / safety / simulator pages re-run,
+  host pages, PRiSM, historian and modbus re-render (focus is lost; host result boxes outside the unit-recalc list are cleared) and the
+  host results that were shown are re-run; Well Performance re-writes its gas-lift rate list with the new mark (a
+  same-system event must not convert it again). Formatters that bypassed the host one now follow the option: toLocaleString in
+  29-multiwell, 23 ESD Hi-Pilot, 30 Quick Report, 12 crop log, gas lift, wellperf, welldyn, wd-view, wp-tables / view / wells / inj; hand-rolled
+  comma grouping in PRiSM 01 / 35 / 36 / 37, DFIT UI 59, historian, cheminj text, Mini WellOS (the account admin page, file 69, is
+  unchanged: counts keep comma groups with the option on). Export: ranges / relations
+  ("3 – 5 minutes", "3 of 5", "2 / 3", "10 to 20 psi") stay text (crosscut-04, was Number 3, Unit "– 5 minutes"); Unit column from the
+  number, the tagged field (active system), the column head or a known unit of 2+ characters in the label after a space (units-11; CSV / JSON only,
+  report snapshots unchanged); a select's Number is its numeric option value ("5,000 psi (34.5 MPa)" = 5000 in either mode). Legacy
+  wts_<key> autosave records are written through the canonical context (crosscut-03: Metric 160 mm → 6.29921259843 in at once, was "160"
+  for up to 400 ms). Still point-decimal or comma-grouped with the option on: the ~470 `toFixed` results (a point is always a decimal
+  mark there), DFIT engine message text (56 / 57 / triage), the simulator Round 7 files (31 alarm texts, 38 live panels, 32 3D labels;
+  measured in the vm harness the simulator page's CSV — 130 numeric rows, imperial and Metric — gives the same Numbers off / toggled on /
+  fresh with it on, but a browser-only live panel was not measured), Well Performance sensitivity value lists typed before a toggle.
+  Sweep F47-6 (≥ 45 routes × 2 systems × 3 states) and a scratch probe of wts / prism / wellperf / welldyn / buildup / historian / wellos /
+  modbus: no Number differs except the live Mini WellOS values. Cost: the setting is read from storage on each format call (Chromium
+  1e5 WTS_fmtNum calls 34 → 63 ms, ≈ 0.3 µs per call; not cached).
+  Help: the Units sentence on 1,5 rewritten (2 bytes shorter); reviewedSrc of prism / wellperf / welldyn / gaslift / esdhi / units /
+  wellos / historian / cheminj guides updated (format-only edits; recompute at integration if other lanes touch those pages).
+
+- **Units lane (branch f47/units; audit units-04 / -07 / -09 / -12 / -13, welldyn-06 / -07 / -08, wellperf-03; tests/units-f47.test.js UA1–UA12, all fail at c1c30f6).**
+  New `pressureA` category (psia ↔ kPa(a), the factor of `pressure`, so stored values are unchanged): 44 absolute inputs re-tagged
+  (gascalc, gaspvt, pumpsz vapour pressure, turbmeter TVP, scale, oilipr / gasdeliv incl. the test-point rows, buildup pb / pdew, wellperf
+  p̄r / pb / dew point / lab pb / fracture pressure, Studies pwf / p_i / abandonment) and their absolute result labels; `pressureBase` reads
+  kPa(a); vessel design pressure is gauge (psig / kPa(g)); `pressure` (psi / kPa) stays for differences and stresses. Before: an authored
+  "(psia)" was relabelled "(psi)" in Imperial and "(kPa)" in Metric next to "kPa(g)" fields. Metric standard gas reads Sm³ everywhere
+  (10³ Sm³/d, Sm³/d, Sm³/Sm³, m³/10⁶ Sm³, MJ/Sm³; gasRate / gasRateSmall read m³/d). Optional metric gas basis (header select, Metric only,
+  key `wts_metric_gas_basis`, default = the scf base so no result changes): "Sm³ at 15 °C" = 1.0019245 m³ at 60 °F / 14.696 psia
+  (35.38263 scf; 1,000 MSCFD shows 28,262.46 instead of 28,316.85 Sm³/d), referred from the Std setting (factor exactly 1 with Std 15 °C);
+  canonical values exact (memo), hand-converted Sm³ text follows it (AGA-3 at its entered base, Dual Choke, flare companions, flare
+  emissions intensity, Chemical Injection drive gas and dose basis, gas deliverability SI coefficients, H2S escape rate). Limit: while Std is
+  on "calculator default" the Sm³(15 °C) factor is referred from 60 °F / 14.696 psia, so on the 14.73 psia pages (Oil & Gas, Gas
+  Calculations) and H2S ROE's 14.65 psia display it is 0.23 % / 0.31 % off; the basis note says what it is referred from. Not following it (recorded): the simulator's
+  own equipment display table (38, Round 7), the compressor SCFM page, live-data tag units and the PRiSM import factor. Metric text
+  (units-09): Std basis text in °C / kPa(a) (60 °F / 14.73 psia → 15.56 °C / 101.56 kPa(a)), vessel / separator / heater companions
+  metric-first, Souders-Brown K row and guideline table in the active system, brine "Freezes at 0 °C", "about 21 °C" notes, Mini WellOS empty KPIs in
+  kPa(g) / Sm³; Well Dynamics: event value typed in the display units of its type (5,515.81 kPa(g) → 800.0 psig; it was read as
+  5,515.81 psig, or refused against p̄r with a message in kPa(g)), type labels follow, c_t tagged (1/kPa), cumulative oil / water / gas in m³ / 10³ Sm³, CSV units "Same as the page" by
+  default (select renamed wd_csv_unit so a stale autosaved 'field' no longer wins); Well Performance: survey DLS °/30 m, co in 1e-6/kPa,
+  strings hint in mm, traverse caption, forecast list captions, sensitivity units for WGR / CGR / k·h. UA10 = the metric sweep gate of
+  units-13: every route in Metric, imperial unit tokens counted against a per-route allow-list with reasons (33 routes, maximum counts
+  at 4.7) and no NaN / undefined. Not done: per-quantity metric pressure units (bar / MPa, units-12) — about 40 result strings carry
+  hand-written kPa / ×6.894757, so inputs in bar would sit next to results in kPa (deferred); metric dp per category unchanged from 4.6.2
+  (temperature / tempDelta 2, length 3). Help: 23 guides re-reviewed (reviewedSrc), pressureA / pressureG tokens (A key in the metering
+  table), the oilipr labels drop the redundant ", absolute" (page and guide), two header comments shortened to keep the metering /
+  process files under their per-file caps (totals within 392.5 kB / 136.5 kB, not raised); 26 shot files re-taken for the relabelled pages
+  (images 8,268,426 of 8,270,000 B, cap not raised); the Sm³ basis select is not yet in the help (text cap). Tests: units-f47 UA1–UA12;
+  14 existing files had label pins updated (Sm³ / kPa(a) / metric-first / metric basis text; welldyn PG21 now expects the CSV to follow
+  the page). The stored 15 °C basis is re-applied at bootstrap so categories added later (doseGasVol) follow it after a reload.
+
+- **PRiSM lane (f47/prism).** ▶ Analyse ranking (13 `PRiSM_rankCandidates`, shared by 37): every nested row (boundaries, double
+  porosity, composites, fractures) is checked, not only the leader — a shape parameter at its bound / not identifiable, ω ≥ 0.95, a
+  boundary beyond r_inv, or a derivative that does not depart from the fitted homogeneous row by max(5 %, 2σ local noise) over
+  ≥ 0.5 log cycle of Δt with the data following it (`PRiSM_featureEvidence`; derivative only — a Δp test "saw" noise as strongly as
+  a real fault) collapses the row below the homogeneous parent, which takes its rank; a nested leader within ΔBIC < 2 yields to the
+  parent; rows carry `evidence` / `collapsedTo` / `possible`, the rail lists a boundary as "Possible". Seed sweep (synthetic build-up
+  k 25 md, S 4, 96 h shut-in): infinite-acting cases adopting homogeneous 5/25 → 25/25 (clean: double porosity ω 0.998 → homogeneous;
+  ±0.5 psi: "boundary detected" gone), fault at 350 ft (0.3 r_inv) adopted 6/7 → 6/7; a 600 ft fault with ±0.5 psi noise is now
+  homogeneous + "possible" (before: double porosity ω 0.76) — the sensitivity trade-off. Analyse holds an undetermined C / shape
+  parameter at its fitted value and refits (`heldFixed`); the rail shows "not determined by the data" instead of a ±%
+  (prism-02 / 03 / 13). Straight line: φ ≥ 1 refused (prism-04); typed B / μ / ct / h / φ / rw ≤ 0 kept, listed in `missing[]` and
+  the new `invalid[]`, shown amber on Well & Test (prism-05; q with "from data" ticked is the data rate by design, the field is
+  disabled); automatic IARF window retried on a smoother derivative with noise-scaled tolerances when the scatter is > 2 % —
+  ±1 psi windows 0.50–1.07 → 1.07–3.37 cycles, clean unchanged; 53 / 54 pass explicit windows, file 55 untouched (prism-09).
+  DFIT (57 / 59): `_alphaCheck` repeats the picks on α 0.75 / 1 once per pipeline; α-sensitive (label capped low, not calibrated,
+  K11, ALPHA_SENSITIVE) only when the α = 1 closure differs by > 2.5 τ AND its pre-closure G-plot is straight ≥ 0.3 G-decade longer
+  — hand α = 1 falloff: 8,170 psia "high" → "low" with the α = 1 row 5,211 psia (truth 5,200); quick and 900-case reports identical
+  (cal file not regenerated); step ③ α table (dfit_buildup-2 / -10). Pipeline ensemble: p_i split normal at the point, k by the
+  point's own estimator (direct `PRiSM_dfit_uncertainty` keeps the §4.21 reference chain); quick set ×3 seeds p_i coverage
+  11/33 → 24/33 (point inside 15 → 33/33), k 15 → 17/27; still below 80 %, so `calibrated:false` and "provisional — not calibrated"
+  on the step ⑤ table, frac sheet (note row) and export (dfit_buildup-3). Tests prism-confidence47, prism-ranking47, dfit-alpha47;
+  wp3-automatch updated for the deliberate rule change (old rule kept and tested for a non-nested model).
+
+- **Lane livedata (branch f47/livedata; audit livedata-02/-03/-04/-06/-07; tests/livedata-f47.test.js LD1–LD7, all fail at c1c30f6).** Modbus station (61): after a bad / stale / exception reading the first good value is always shown (the deadband held the pre-fault 50 as good for a reading of 53; now 53); a tag refused with a Modbus exception while the device answers other reads raises its own BAD alarm (cleared by its next good read) and the device status reads "partial" (was no alarm and "online"; a device whose every read fails keeps the device COMMS alarm only); a merged block refused with exception 2 / 3 is split and each tag re-read on its own in the same cycle, and those tags are never merged again (per-device solo set, devices().splits; cost: N single reads per poll for that block until the station is rebuilt) — a valid uint16 at 1996 next to a float32 at 1999 past the end of the map was bad, now good, only the overrunning tag is bad. Historian (47): a tag keeps the unit its history was recorded in — a later sample in another unit of the same Live Data category is converted into it (344.7 barg → 4,999.451 psig; was every past sample relabelled barg; the conversion is shown only in status().unitChanges, and history already relabelled by 4.6.2 is not repaired), other units go to the sibling tag "NAME [unit]"; a CSV / backup import merged into an existing tag and the IndexedDB spool merged back into home do the same; status().unitChanges counts both. This deviates from the audit wording (unit per sample, convert on read): converting at write keeps every aggregate, rollup and export engine unchanged. Mini WellOS (63): the CSV log is module-level, so leaving the page keeps the rows (was 5 rows → 0); rows are taken only while the page is open — on return logging resumes with the gap noted, or stops (rows kept) when the data source or tag list changed; the browser asks before a reload while rows wait to be downloaded (a reload still loses them). Help: wellos / modbus / historian guides re-reviewed, one wellos line (rows kept across pages), within the caps (livedata 16,026 of 16,030 B; text 392,330 raw / 136,480 gzip). Deferred to 4.8: time-weighted bucket means (livedata-05; touches the SQL aggregation and the rollups in every engine) and an event-driven "Log form data" (livedata-14; the 5 s interval exists only while the user ticked it, and the simulator start / stop has no event outside the Round-7 file 38).
+
+- **Accounts lane (f47/accounts; web only, server/ and 69 inside ACCT markers; no database migration).** accounts-1: an address
+  that had more than 20 code sends or 30 failed codes in 24 h (all client ranges together) gets a range lock — each new sign-in
+  code carries the asking client range inside its HMAC and a verify computes only the caller's range binding, so a code works
+  only from the range it was sent to; below the thresholds codes still work across ranges (phones, dual-stack); the account
+  address gets one `notice_codes_guarded` a day (the accounts-5 owner notice; new mail template); sign-in verifies of one address
+  are serialised by a transaction advisory lock (the counters are read unlocked). Audit reproduction on 4.6.2: 60 live codes after 30 ranges, a code sent to
+  another range accepted (200) → refused (400) under the lock, the owner on their own range 200; expected hits for N ranges go
+  from ≈ 9N·2N/1e8 a day to ≤ 6e-6 + N·2e-7 (N = 2,360: ≈ 1 → ≈ 5e-4; still linear in N — 65,536 IPv6 /48 ranges ≈ 1.3e-2 a day).
+  Partly fixed: there is still no hard cap on tries per account across ranges (a hard cap lets a stranger lock the owner out —
+  an owner decision, and it would need a migration); the e-mail flood to the victim remains (soft alert only); under the lock a
+  code asked on one network does not work on another. accounts-2: admin reads of opened
+  account data (full addresses, profiles, project summaries, the top companies / clients / fields) need an e-mail code step-up
+  in the last 10 minutes; without it the summary and users list come back masked (`masked:true`), search and user details
+  answer 403 reauth to an admin (still 404 to anyone else); audit rows carry `detail.unlocked`; the admin page (69 1.1.0)
+  offers "Show details" and steps up once on a click. accounts-3: the static page's `_headers` now enforce
+  `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every path (frame policy only — the
+  allow-list CSP stays Report-Only; the web page frames no same-origin URL: the report print frame is srcdoc and the help reader
+  is iOS only); the live-bundle check refuses a `_headers` without them; Chromium: a cross-origin frame of the page no longer
+  loads (41,835 characters of text before), the app page itself loads with no CSP violation. The account block digest (69) changed:
+  owner release checklist. accounts-4: ws pinned to 8.23.0 through npm overrides (advisory range < 8.23.0, pulled in by the database driver
+  package); `npm audit --omit=dev` 0 (was 1 high); the server release verify job runs `npm audit --omit=dev --audit-level=high`.
+  Gates: server tests 285/285 (+7), acct-* 164/164 on the built HTML, smoke 347/347, publish-site --check, live bundle
+  build + --check, platform-migrations --check (8 files, unchanged), secret scan 0.
+
+- **CI lane (f47/ci; audit health-02 / health-03).** New read-only workflow `.github/workflows/web-ci.yml` (push / PR on Dev, master, dev-*; node 22; no secrets, no deploy): node --check of the extracted main script, smoke test, help-shots / build-user-guide / publish-site --check, iOS www sync + `git diff` / untracked check, wts-calc-golden --check, and accept-test --html --integration in 4 shards (`--workers 1`, 6144 MB). `accept-test.js` gains `--workers N` (1-8; one file per child process, results replayed in the serial order with the same per-WP summary, slowest files listed, a dead worker fails its unreported tests, help-* files run alone), `--shard i/n` (greedy largest-first on `tests/_accept-timings.json`, works with `--list`) and `--timings-out`; bad values exit 2; the serial output is unchanged, exits now wait for stdout to drain (a piped `--list` lost its tail). Measured on 4 CPUs: the one-process serial run of the full suite runs out of a 6144 MB heap in the help files (290 s, ≈ 1,019 tests) — the reason runs were done file by file; `--workers 1` 2469/2469 in 1,030 s; `--workers 2` 548 s (help files alongside others; one memcg OOM kill of the ≈ 6 GB help-shots --check child) and 596 s with help-* run alone (1.7–1.9×; 2468/2469, the one failure a race in the modbus-bridge-install e2e test — it matched the installer's Next steps lines right after the earlier OK line; it now waits for the last summary line, assertions unchanged). help-shots --check needs a 6144 MB heap (≈ 5.9 GB RSS; it runs out at 4096). Not done: making ios-sync.yml depend on the gate (other workflows untouched by lane rule). Test accept-runner AR1-AR5 (fixtures in tests/_accept-fixtures).
+
+---
+
 ## 2026-12-03 — v4.6.2 release: Calculation and safety fixes
 
 Six review lanes merged on 4.6.1 (cad6eea) in the order units, metering, imports, safety, simsteady, wd (branch f462/int; 4.6.1 was not yet live, so 4.6.2 ships both). Generated files (injected rounds, combined-*.js, ios-app/www, the help manifest module and help/user-guide.html) were rebuilt with the tooling, not merged; the help manifest rows were taken per file from the lane that re-took the shot (no shot was re-taken by two lanes). Integration fixes: the lanes' re-taken shots summed to 8,273,908 B, over the 8.27 MB cap (not raised), so the Dual Choke result shot (choke/res-d) is cropped to its two result boxes (`#c_res > .cols-2`, 27,164 → 18,712 B); release-notes shots re-taken; images 8,264,720 B; help text 392,327 raw / 136,469 gzip (metering help header comment shortened by 6 B to keep that file under its cap); the build-up psia-migration write is marked `ls-raw: fallback` (acct-lswrite-scan LS1 table +1) and the buildup guide review hash restamped (comment-only change). Every lane hunk was checked present after the merges (one comma in __UNIT_RECALC where units and simsteady both appended). Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration 2461/2461 (213 files, run file by file); welldyn-validate --gate --check --time ok (D17 PASS, G1–G7, X1–X19 pass, X11 skip; budget misses as before); wellperf-validate --gate --check --time ok (D17 PASS, 62/62; 6 rows "ms over cap" (9 at 4.6.1), every E budget ok); dfit-validate --quick ok (quick-set targets missed on small counts as before); wts-calc-golden --check --time ok (v3.3.1 and 4.6.2 goldens strict; 2.92 / 2.80); wts-sim-perf ok on an idle machine (pooled 1.035, minima 1.024, both 1.508); wts3d-test 147/149 (the two LF checks); help-shots --check, build-user-guide --check, publish-site --check, ux-layout-check --web (135) ok; GUI sweep --quick of wts, hydrate, liquidline, esdhi, esdlo, aga3, turbmeter, buildup, wellos, welldyn: 0 errors / warnings / cosmetic (6 info: time budget), --mobile on hydrate: 0 findings.

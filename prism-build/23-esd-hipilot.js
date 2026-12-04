@@ -99,7 +99,7 @@
     }
     function _fmtInt(v) {
         if (!_isNum(v)) return '—';
-        return Math.round(v).toLocaleString('en-US');
+        return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(Math.round(v), 0, 0) : Math.round(v).toLocaleString('en-US'));   // 4.7: the app number format
     }
     // Display in the active unit system (22-units.js). Calcs stay imperial;
     // _u(v, cat, dp, impLabel) formats a canonical value for the screen.

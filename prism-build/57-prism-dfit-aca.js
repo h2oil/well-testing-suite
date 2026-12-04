@@ -1257,7 +1257,15 @@
             mu: pos(well.mu) ? well.mu : null, phi: pos(well.phi) ? well.phi : null, ct: pos(well.ct) ? well.ct : null,
             pi: aca && aca.pi && fin(aca.pi.value) ? aca.pi.value : (pos(well.pi) ? well.pi : null),
             piLo: aca && aca.pi ? aca.pi.lo : null, piHi: aca && aca.pi ? aca.pi.hi : null,
-            khmu: aca && aca.kh && pos(aca.kh.khmu) ? aca.kh.khmu : null
+            khmu: aca && aca.kh && pos(aca.kh.khmu) ? aca.kh.khmu : null,
+            // the after-closure k estimator of the point result (same precedence as PRiSM_dfit_summarise), so the ensemble k is
+            // the same estimator with drawn inputs, not the Carter leak-off k (4.7, audit dfit_buildup-3)
+            kMode: opts.kEstimator !== 'point' ? null : aca && aca.kh && pos(aca.kh.k) ? 'rad' : (aca && aca.match && aca.match.best && pos(aca.match.best.k) ? 'match'
+                : (aca && aca.nolte && aca.nolte.lin && pos(aca.nolte.lin.k) && pos(aca.nolte.lin.mL) ? 'lin' : null)),
+            kPt: aca && aca.kh && pos(aca.kh.k) ? aca.kh.k : (aca && aca.match && aca.match.best && pos(aca.match.best.k) ? aca.match.best.k
+                : (aca && aca.nolte && aca.nolte.lin && pos(aca.nolte.lin.k) ? aca.nolte.lin.k : null)),
+            mL: aca && aca.nolte && aca.nolte.lin && pos(aca.nolte.lin.mL) ? aca.nolte.lin.mL : null,
+            mu0: pos(well.mu) ? well.mu : null
         };
     }
     function _GcOf(C, pc) {                                         // G at p = σ_c along the recorded falloff (p falls with G)
@@ -1275,6 +1283,13 @@
         var lo = Math.log(1e-9), hi = Math.log(1e7), G05 = function (d) { return 4 / Math.PI * ((1 + d) * Math.asin(1 / Math.sqrt(1 + d)) + Math.sqrt(d) - Math.PI / 2); };
         for (var i = 0; i < 100; i++) { var m = 0.5 * (lo + hi); if (G05(Math.exp(m)) < Gc) lo = m; else hi = m; }
         return Math.exp(0.5 * (lo + hi));
+    }
+    function _CLbaseOf(C) {                                         // CL of the chain at the base inputs and the run's closure (once per context)
+        if (C._CLbase !== undefined) return C._CLbase;
+        C._CLbase = null;                                           // guard: the base evaluation itself takes no k
+        var b = fin(C.pcRef) ? _chain(C.pcRef, C, {}) : null;
+        C._CLbase = b && pos(b.CL) ? b.CL : null;
+        return C._CLbase;
     }
     function _chain(pc, C, x) {
         x = x || {};
@@ -1312,12 +1327,23 @@
             if (xf != null) out.xf = xf;
             out.CL = 2 * mG * Csys / (Math.PI * rp * Af * sqtp);
             var dpCL = 0.5 * (isip + pc) - pi;
-            if (pos(dpCL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * dpCL), 2);
+            // Nolte linear k: anchored on the reported point, k = k_pt·(CL / CL_base)²·(μ/μ0)·(φ0·c_t0)/(φ·c_t), CL_base = this chain at
+            // the base inputs and the run's closure (the run's own k can use other fluid properties than the chain — gas, measured
+            // 30× apart on q-gas-linear; 4.7 review). The band is not centred on the point when the geometry priors are skewed
+            // (h_f triangular towards the barrier): fixing E′ / h_f / h_p gives P50 within 1 % of the point
+            if (C.kMode === 'lin' && pos(C.kPt) && pos(mu) && pos(phi) && pos(ct)) {
+                var CLb = _CLbaseOf(C);
+                if (pos(CLb) && pos(out.CL)) out.k = C.kPt * Math.pow(out.CL / CLb, 2) * (pos(C.mu0) ? mu / C.mu0 : 1) * (pos(C.phi) && pos(C.ct) ? (C.phi * C.ct) / (phi * ct) : 1);
+            }
+            else if (!C.kMode && pos(dpCL) && pos(mu) && pos(phi) && pos(ct)) out.k = mu / (phi * ct) * Math.pow(out.CL / (KC.invmL * dpCL), 2);
         }
+        // radial (k = (kh/μ)·μ/h) and model-match k: the point estimate with the drawn viscosity
+        if ((C.kMode === 'rad' || C.kMode === 'match') && pos(C.kPt)) out.k = C.kPt * (pos(mu) && pos(C.mu0) ? mu / C.mu0 : 1);
         if (fin(pi)) out.pi = pi;
         if (pos(C.khmu)) out.khmu = C.khmu;
         return out;
     }
+    var UNC_PROV = 'P10 / P50 / P90 are provisional — not calibrated: input uncertainty only, coverage of the true value not verified';
     var OUT_UNITS = { closure: 'psia', pn: 'psi', eta: '–', etaF: '–', Csys: 'bbl/psi', AfCf: 'bbl/psi', Rvis: '–', xf: 'ft', R: 'ft', CL: 'ft/√min', Gamma: 'psi/√min', k: 'md', khmu: 'md·ft/cp', pi: 'psia' };
     var CLOSURE_FREE = { Gamma: true, khmu: true, pi: true };
     function _lognormalOf(r, med, sdLn) { return med * Math.exp(sdLn * gauss(r)); }
@@ -1365,7 +1391,13 @@
         if (pos(C.ct)) add('ct', 'lognormal', { p50: C.ct, sdLn: 0.3 }, 'C1');
         if (pos(C.phi)) add('phi', 'lognormal', { p50: C.phi, sdLn: 0.1 }, 'C1');
         if (pos(C.VwCw)) add('VwCw', 'normal', { mu: C.VwCw, sd: (C.VwCwTheory ? 0.5 : 0.1) * C.VwCw }, C.VwCwTheory ? 'theory' : 'ramp');
-        if (fin(C.pi)) add('pi', 'normal', { mu: C.pi, sd: fin(C.piLo) && fin(C.piHi) ? Math.max(0.5, (C.piHi - C.piLo) / 4) : 5, lo: C.piLo, hi: C.piHi }, 'after-closure');
+        // p_i: a split normal with its median at the point estimate, each side scaled to its own end of the bracket (the bracket is
+        // asymmetric about the point; a symmetric normal truncated to it put the point below its own P10 — 4.7, dfit_buildup-3)
+        // (opts.piSplit, set by the pipeline; without it the §6.6 truncated normal of the reference chain)
+        if (fin(C.pi) && opts.piSplit) {
+            var sdL = fin(C.piLo) && C.piLo < C.pi ? Math.max(0.5, (C.pi - C.piLo) / 2) : 5, sdH = fin(C.piHi) && C.piHi > C.pi ? Math.max(0.5, (C.piHi - C.pi) / 2) : 5;
+            add('pi', 'normal', { mu: C.pi, sd: 0.5 * (sdL + sdH), split: true, sdLo: sdL, sdHi: sdH, lo: C.piLo, hi: C.piHi }, 'after-closure');
+        } else if (fin(C.pi)) add('pi', 'normal', { mu: C.pi, sd: fin(C.piLo) && fin(C.piHi) ? Math.max(0.5, (C.piHi - C.piLo) / 4) : 5, lo: C.piLo, hi: C.piHi }, 'after-closure');
         // tp choice: discrete, equal weights over the event values (pump / breakdown / veq, §6.6); fixed when they all agree
         var tpv = (C.tps || []).map(function (o) { return o.tp; }), tpc = (C.tps || []).map(function (o) { return o.choice; });
         var tpDiff = tpv.some(function (v) { return Math.abs(v - tpv[0]) > 1e-9 * tpv[0]; });
@@ -1401,7 +1433,9 @@
         if (b.phi) x.phi = b.phi.dist === 'fixed' ? C.phi : b.phi.params.p50 * Math.exp(b.phi.params.sdLn * z1);
         num('VwCw', function (p) { return Math.max(0, p.mu + p.sd * gauss(r)); });
         // p_i: normal truncated to the bracket by redrawing (≤ 50 tries, then the nearest bracket edge)
-        num('pi', function (p) { var v = p.mu + p.sd * gauss(r), k = 0; while (((fin(p.lo) && v < p.lo) || (fin(p.hi) && v > p.hi)) && k++ < 50) v = p.mu + p.sd * gauss(r); if (fin(p.lo) && v < p.lo) v = p.lo; if (fin(p.hi) && v > p.hi) v = p.hi; return v; });
+        num('pi', function (p) {
+            if (p.split) { var z = Math.abs(gauss(r)), up = r() < 0.5, v2 = up ? p.mu + p.sdHi * z : p.mu - p.sdLo * z; if (fin(p.lo) && v2 < p.lo) v2 = p.lo; if (fin(p.hi) && v2 > p.hi) v2 = p.hi; return v2; }
+            var v = p.mu + p.sd * gauss(r), k = 0; while (((fin(p.lo) && v < p.lo) || (fin(p.hi) && v > p.hi)) && k++ < 50) v = p.mu + p.sd * gauss(r); if (fin(p.lo) && v < p.lo) v = p.lo; if (fin(p.hi) && v > p.hi) v = p.hi; return v; });
         if (b.tp) x.tp = b.tp.dist === 'fixed' ? C.tp : b.tp.params.values[Math.min(b.tp.params.values.length - 1, Math.floor(r() * b.tp.params.values.length))];
         if (x.hp != null && x.hf != null && x.hp > x.hf) x.hp = x.hf;
         return x;
@@ -1490,7 +1524,8 @@
             U.inputs.forEach(function (it) {
                 if (it.dist === 'fixed' || it.name === 'closure') return;
                 var lo = {}, hi = {}, pp = it.params;
-                if (it.dist === 'normal') { lo[it.name] = pp.mu - 1.2816 * pp.sd; hi[it.name] = pp.mu + 1.2816 * pp.sd; }
+                if (it.dist === 'normal' && pp.split) { lo[it.name] = pp.mu - 1.2816 * pp.sdLo; hi[it.name] = pp.mu + 1.2816 * pp.sdHi; }
+                else if (it.dist === 'normal') { lo[it.name] = pp.mu - 1.2816 * pp.sd; hi[it.name] = pp.mu + 1.2816 * pp.sd; }
                 else if (it.dist === 'lognormal') { lo[it.name] = pp.p50 * Math.exp(-1.2816 * pp.sdLn); hi[it.name] = pp.p50 * Math.exp(1.2816 * pp.sdLn); }
                 else if (it.dist === 'uniform') { lo[it.name] = pp.lo + 0.1 * (pp.hi - pp.lo); hi[it.name] = pp.lo + 0.9 * (pp.hi - pp.lo); }
                 else if (it.dist === 'triangular') { lo[it.name] = pp.a + Math.sqrt(0.1 * (pp.b - pp.a) * (pp.m - pp.a)); hi[it.name] = pp.b - Math.sqrt(0.1 * (pp.b - pp.a) * (pp.b - pp.m)); }
@@ -1509,7 +1544,11 @@
             ok: true, n: U.n, seed: U.seed, mode: U.mode, familyWeight: { F1: U.wF1, F2: 1 - U.wF1 },
             inputs: U.inputs.map(function (it) { return { name: it.name, dist: it.dist, params: it.params, provenance: it.provenance }; }),
             outputs: outputs, tornado: tornado, ev: ['U1'], counts: { draws: U.counts.draws, chainEvals: U.counts.chainEvals, ops: U.counts.ops }, log: log,
-            note: U.mode === 'range' ? 'Range mode: closure-dependent outputs are given per family; the family weight is an interpretive weight, not a probability.' : null
+            note: U.mode === 'range' ? 'Range mode: closure-dependent outputs are given per family; the family weight is an interpretive weight, not a probability.' : null,
+            // 4.7 (audit dfit_buildup-3): the bands propagate the input distributions through the point-estimate chain; their coverage
+            // of the truth is not calibrated (measured on the quick set it is well below 80 % for p_i, k and η), so every display and
+            // export says so
+            calibrated: false, provisionalNote: UNC_PROV
         };
     }
     G.PRiSM_dfit_uncertainty = function (run, opts) {
@@ -2227,6 +2266,7 @@
                         outs.forEach(function (o) { var u = unc.outputs[o[1]]; if (!u) return; tb2.rows.push([o[0], sig(u.p10, 5), sig(u.p50, 5), sig(u.p90, 5), u.unit, _evOk(EVI, [o[2]]).join(' ')]); });
                         s1.blocks.push(tb2);
                     }
+                    s1.blocks.push({ kind: 'notes', text: _txt(UNC_PROV + '.') });
                 }
                 var vl = cl.mode === 'single' ? (cl.label === 'high' && _clCal('single', 'high') ? 'ok' : 'warn') : cl.mode === 'range' ? 'warn' : 'bad';
                 var vt = cl.mode === 'single' ? '✓ Closure ' + fmt(cl.value, 0) + ' psia (single, ' + _plLong(cl.label, _clCal(cl.mode, cl.label)) + ').'
@@ -2314,7 +2354,7 @@
                     else if (unc.mode === 'range') tbU.rows.push([k, fmtSig(u.p10, 4) + ' – ' + fmtSig(u.p90, 4), 'same', '–', u.unit, rnd(u.closureShare, 2), _evOk(EVI, ['U1']).join(' ')]);
                     else tbU.rows.push([k, sig(u.p10, 5), sig(u.p50, 5), sig(u.p90, 5), u.unit, drv ? drv.input : '–', _evOk(EVI, ['U1']).join(' ')]);
                 });
-                s9.blocks.push({ kind: 'notes', text: _txt('Seeded draws: n ' + unc.n + ', seed ' + unc.seed + (unc.mode === 'range' ? '; family weight F1 ' + fmt(unc.familyWeight.F1, 2) + ' (an interpretive weight, not a probability).' : '.')) });
+                s9.blocks.push({ kind: 'notes', text: _txt(UNC_PROV + '. Seeded draws: n ' + unc.n + ', seed ' + unc.seed + (unc.mode === 'range' ? '; family weight F1 ' + fmt(unc.familyWeight.F1, 2) + ' (an interpretive weight, not a probability).' : '.')) });
             }
             // 19 hand-off and geomechanics
             if (want('dfit-handoff') && ch) {
@@ -2450,6 +2490,7 @@
             (arrOk(tpl.log) ? tpl.log : []).forEach(function (e) { L.push('# log ' + e.seq + ' ' + (e.at || '') + ' ' + (e.who || '') + ': ' + e.item + ' ' + _logVal(e.old) + ' → ' + _logVal(e.new) + (e.reason ? ' (' + String(e.reason).replace(/[\r\n]+/g, ' ') + ')' : '')); });
             L.push('# RESULTS');
             if (ch) L.push('# p_n psi ' + fmt(ch.pn, 1) + '; eta ' + fmt(ch.eta ? ch.eta.matched : null, 4) + '; Gamma ' + fmt(ch.Gamma, 3) + '; CL ' + fmtSig(ch.geometry && ch.geometry.byModel.PKN ? ch.geometry.byModel.PKN.CL : null, 4) + '; xf ft ' + fmt(ch.geometry && ch.geometry.byModel.PKN ? ch.geometry.byModel.PKN.xf : null, 1));
+            if (run.unc && run.unc.outputs) L.push('# ' + UNC_PROV);
             if (run.unc && run.unc.outputs) Object.keys(run.unc.outputs).forEach(function (k) {
                 var u = run.unc.outputs[k];
                 L.push('# ' + k + ' ' + (u.byFamily ? 'F1 ' + fmtSig(u.byFamily.F1.p10, 5) + '/' + fmtSig(u.byFamily.F1.p50, 5) + '/' + fmtSig(u.byFamily.F1.p90, 5) + ' F2 ' + fmtSig(u.byFamily.F2.p10, 5) + '/' + fmtSig(u.byFamily.F2.p50, 5) + '/' + fmtSig(u.byFamily.F2.p90, 5)
@@ -2507,6 +2548,7 @@
             if (run.aca && run.aca.pi) row('p_i', null, run.aca.pi.value, 'psia', 'default', 'A1', 'pi');
             if (run.aca && run.aca.kh) row('k (after-closure radial)', null, run.aca.kh.k, 'md', 'default', 'A1', null);
             else if (run.aca && run.aca.bounds) { row('k lower bound', null, run.aca.bounds.kLo, 'md', 'default', 'A1', null); row('k upper bound', null, run.aca.bounds.kHi, 'md', 'default', 'A1', null); }
+            if (unc) rows.push([UNC_PROV, null, null, null, null, null, null, null, null]);
             var head = ['name', 'family', 'p10', 'value', 'p90', 'unit', 'lens', 'ev', 'p50'];
             var esc = function (v) { if (v == null) return ''; if (fin(v)) return String(+v.toPrecision(8)); var s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
             var csv = [head.join(',')].concat(rows.map(function (r) { return r.map(esc).join(','); })).join('\n') + '\n';
@@ -2637,6 +2679,100 @@
                  dOpts: { alpha: alphaOpt == null ? 'auto' : alphaOpt, tp: o.tp || 'pump', L: fin(o.L) ? o.L : 0.1, gMin: o.gMin == null ? 'auto' : o.gMin },
                  extra: { ramps: [], hammer: null, stepDown: null, stepRate: null }, consJob: null, uncJob: null };
     }
+    // ── α sensitivity of the closure (4.7, audit dfit_buildup-2 / -10) ──
+    // The automatic G-function is the data-driven α = ½ one. Every case of the WP8 calibration set is α = ½, so a calibrated
+    // label is only valid when the closure does not depend on α. The picks are repeated once on α = 0.75 and α = 1 (one extra
+    // derivative + pick pass each, consensusLite — never inside the stability grid or the ensemble); when the α = 1 closure
+    // differs from the run's by more than 2.5 τ the result is α-sensitive: the label is capped at low, no hit rate is shown and
+    // the table gives both readings. A user-chosen α (0.5 / 1 / general) is respected and not checked.
+    var ALPHA_ROWS = [0.5, 0.75, 1];
+    function _closureVal(c) {
+        if (!c) return null;
+        if (c.mode === 'single' && fin(c.value)) return c.value;
+        if (c.mode === 'range' && c.range && fin(c.range.lo) && fin(c.range.hi)) return 0.5 * (c.range.lo + c.range.hi);
+        return null;
+    }
+    function _gcAt(d, pc) {
+        if (!d || !arrOk(d.G) || !arrOk(d.p) || !fin(pc)) return null;
+        var G = d.G, p = d.p, n = Math.min(G.length, p.length), prev = -1;
+        for (var i = 0; i < n; i++) {
+            if (!fin(G[i]) || !fin(p[i])) continue;
+            if (p[i] <= pc) {
+                if (prev < 0) return G[i];
+                var f = (p[prev] - pc) / ((p[prev] - p[i]) || 1);
+                return G[prev] + f * (G[i] - G[prev]);
+            }
+            prev = i;
+        }
+        return null;
+    }
+    // straightness of the pre-closure G-plot: dP/dG over G_min … 0.9·G_c (a normal leak-off on the right α is a straight
+    // line, dP/dG constant): G-decades covered and the robust relative spread (P90 − P10) / median of dP/dG there
+    function _straight(d, Gc) {
+        if (!d || !arrOk(d.G) || !arrOk(d.dPdG) || !fin(Gc) || !(Gc > 0)) return null;
+        var gLo = fin(d.gMin) && d.gMin > 0 ? d.gMin : null, ys = [], g0 = null;
+        for (var i = 0; i < d.G.length; i++) {
+            var g = d.G[i], y = d.dPdG[i];
+            if (!fin(g) || !(g > 0) || !fin(y) || g > 0.9 * Gc || (gLo !== null && g < gLo)) continue;
+            if (g0 === null) g0 = g;
+            ys.push(Math.abs(y));
+        }
+        if (ys.length < 5 || g0 === null) return { decades: 0, dev: null, n: ys.length };
+        ys.sort(function (x, y) { return x - y; });
+        var med = quant(ys, 0.5);
+        return { decades: Math.log(0.9 * Gc / g0) / Math.LN10, dev: med > 0 ? (quant(ys, 0.9) - quant(ys, 0.1)) / med : null, n: ys.length };
+    }
+    function _alphaCheck(P) {
+        var r = P.run, c = r.consensus;
+        if (!c || c.ok === false || c.mode === 'none' || !r.derivs || r.derivs.ok === false || !r.prep || !r.events) return;
+        var a = P.dOpts && P.dOpts.alpha;
+        if (!(a == null || a === 'auto' || a === 'data')) return;
+        if (!realFn(G.PRiSM_dfit_derivs) || !realFn(G.PRiSM_dfit_closurePicks) || !realFn(G.PRiSM_dfit_consensusLite)) return;
+        var tau = fin(c.tau) && c.tau > 0 ? c.tau : null, v0 = _closureVal(c);
+        if (tau === null || v0 === null) return;
+        var rows = [], d0 = r.derivs;
+        ALPHA_ROWS.forEach(function (al) {
+            var d = d0, cl = c, own = al === 0.5;
+            if (!own) {
+                var dO = {}; for (var k in P.dOpts) dO[k] = P.dOpts[k];
+                if (al === 1) dO.alpha = 1; else { dO.alpha = 'general'; dO.alphaGeneral = al; }
+                if (r.isip && fin(r.isip.value)) dO.isip = r.isip.value;
+                try { d = G.PRiSM_dfit_derivs(r.prep, r.events, dO); } catch (e) { d = null; }
+                if (!d || d.ok === false) { rows.push({ alpha: al, ok: false }); return; }
+                var pk = null;
+                try { pk = G.PRiSM_dfit_closurePicks(d, { ramps: P.extra.ramps, lkFit: P.opts.lkFit || null, user: {}, events: r.events, isip: r.isip, inputs: P.inputs, well: P.well }); } catch (e2) { pk = null; }
+                try { cl = arrOk(pk) ? G.PRiSM_dfit_consensusLite(pk, d, _ctxOf(P)) : null; } catch (e3) { cl = null; }
+                if (!cl || cl.mode === 'none') { rows.push({ alpha: al, ok: false }); return; }
+            }
+            var v = _closureVal(cl), Gc = _gcAt(d, v), g0 = d.gSpec && pos(d.gSpec.g0) ? d.gSpec.g0 : null;
+            var sc = _straight(d, Gc);
+            rows.push({ alpha: al, ok: fin(v), mode: cl.mode, closure: fin(v) ? rnd(v, 1) : null,
+                        lo: cl.mode === 'range' && cl.range ? cl.range.lo : null, hi: cl.mode === 'range' && cl.range ? cl.range.hi : null,
+                        Gc: fin(Gc) ? rnd(Gc, 3) : null, eta: fin(Gc) && Gc > 0 ? rnd(_etaOf(Gc, al, own ? g0 : null), 4) : null, run: own,
+                        preDecades: sc ? rnd(sc.decades, 3) : null, preDev: sc ? rnd(sc.dev, 4) : null, preN: sc ? sc.n : 0 });
+        });
+        var r1 = rows.filter(function (x) { return x.alpha === 1 && x.ok; })[0];
+        var rh = rows.filter(function (x) { return x.alpha === 0.5 && x.ok; })[0];
+        var dv = r1 ? Math.abs(r1.closure - v0) : null, tol = 2.5 * tau;
+        // α-sensitive only when the α = 1 reading is also the better leak-off description: its pre-closure G-plot is straight
+        // over at least 0.3 G-decade more than the α = ½ one and no less straight (measured 4.7: on the α = ½ quick set the
+        // α = 1 closure differs by more than 2.5 τ in 4 of 5 high cases, but its pre-closure dP/dG is curved there)
+        var better = !!(r1 && rh && fin(r1.preDecades) && fin(rh.preDecades) && r1.preDecades >= rh.preDecades + 0.3 &&
+                        (!fin(rh.preDev) || (fin(r1.preDev) && r1.preDev <= rh.preDev)));
+        var sens = dv !== null && dv > tol && better;
+        c.alpha = { rows: rows, tolerance: rnd(tol, 1), shift: dv !== null ? rnd(dv, 1) : null, differs: dv !== null && dv > tol, alpha1Straighter: better, sensitive: sens, gType: d0.gType || null };
+        if (Array.isArray(c.rules)) c.rules.push({ id: 'K11', fired: sens, value: dv !== null ? rnd(dv, 1) : null, threshold: rnd(tol, 1),
+            text: _txt(dv === null ? 'The α = 1 G-function gave no closure, so the α sensitivity could not be checked.'
+                : 'The closure on the α = 1 G-function differs by ' + fmt(dv, 0) + ' psi from the α = ½ reading (tolerance 2.5 τ = ' + fmt(tol, 0) + ' psi)' +
+                  (dv > tol ? (better ? ', and its pre-closure G-plot is the straighter one: α-sensitive.' : '; the α = ½ pre-closure G-plot is the straighter one, so the α = ½ reading stands.') : '.')) });
+        if (sens) {
+            if (c.confidence === 'high' || c.confidence === 'medium') c.confidence = 'low';
+            c.calibrated = false; c.hitRate = null;
+            c.label = c.confidence + ' (provisional — the closure depends on the G-function α: α = ½ ' + fmt(v0, 0) + ' psia, α = 1 ' + fmt(r1.closure, 0) + ' psia)';
+            P.W.push(W('ALPHA_SENSITIVE', 'warn', _txt('The closure depends on the G-function exponent α: ' + fmt(v0, 0) + ' psia with α = ½ (the automatic choice) and ' +
+                fmt(r1.closure, 0) + ' psia with α = 1. The label is capped at low and is not calibrated; see the α table on step ③.'), ['C1']));
+        }
+    }
     function _ctxOf(P) { var r = P.run; return { events: r.events, isip: r.isip, inputs: P.inputs, well: P.well, prep: r.prep, user: P.picks.closure, ramps: P.extra.ramps, lkFit: P.opts.lkFit || null }; }
     var STAGES = [
         { id: 'prepare', fn: function (P) {
@@ -2734,11 +2870,12 @@
         { id: 'consensus', skipFast: true, job: true, fn: function (P) {
             var r = P.run, c = _call('PRiSM_dfit_consensus', [r.picks, r.derivs, _ctxOf(P)], P.W, 'CONSENSUS_FAILED');
             r.consensus = c && c.ok !== false ? c : null;
+            _alphaCheck(P);
         }, start: function (P) {
             var r = P.run;
             if (!realFn(G.PRiSM_dfit_consensusJob)) return null;
             try { return G.PRiSM_dfit_consensusJob(r.picks, r.derivs, _ctxOf(P)); } catch (e) { return null; }
-        }, finish: function (P, res) { P.run.consensus = res && res.ok !== false ? res : null; if (res && res.ok === false) P.W.push(W('CONSENSUS_FAILED', 'warn', 'consensus: ' + (res.errors && res.errors[0] || res.code), [])); } },
+        }, finish: function (P, res) { P.run.consensus = res && res.ok !== false ? res : null; if (res && res.ok === false) P.W.push(W('CONSENSUS_FAILED', 'warn', 'consensus: ' + (res.errors && res.errors[0] || res.code), [])); _alphaCheck(P); } },
         { id: 'frac', fn: function (P) {
             var r = P.run, c = r.consensus || (r.consensusLite && r.consensusLite.ok !== false ? r.consensusLite : null) || {}, uc = P.picks.closure, fams = c.families || {};
             var pc = null, fam = null, method = 'consensus';
@@ -2850,7 +2987,8 @@
         var P = _pipeInit(ds, inputs, well, picks, opts);
         P.uncOpts = function () {
             var o = P.inputs.options || {}, uo = o.unc || {};
-            return { n: fin(P.opts.uncN) ? P.opts.uncN : (fin(uo.n) ? uo.n : 1000), seed: P.run.seed, inputs: P.inputs, well: P.well,
+            // the pipeline's ensemble: k by the point result's own after-closure estimator, p_i split at the point (4.7, dfit_buildup-3)
+            return { n: fin(P.opts.uncN) ? P.opts.uncN : (fin(uo.n) ? uo.n : 1000), seed: P.run.seed, inputs: P.inputs, well: P.well, kEstimator: 'point', piSplit: true,
                      familyWeightF1: fin(o.familyWeightF1) ? o.familyWeightF1 : 0.5, prevFamilyWeightF1: P.opts.prevFamilyWeightF1 };
         };
         return P;

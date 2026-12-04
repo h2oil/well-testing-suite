@@ -130,7 +130,7 @@ module.exports = [
       sys(app, 'metric');
       calcBtn(app, 'calcSolGOR');
       const rsMet = num(rvText(app, 'sg_res', 'Rs (Standing)'));
-      assert.includes(rvText(app, 'sg_res', 'Rs (Standing)'), 'sm³/sm³');
+      assert.includes(rvText(app, 'sg_res', 'Rs (Standing)'), 'Sm³/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
       sys(app, 'imperial');
       assert.includes(rvText(app, 'sg_res', 'Rs (Standing)'), 'scf/STB');
       // 1 sm³/sm³ = 0.158987294928 / 0.028316846592 = 5.6146 scf/STB

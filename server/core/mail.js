@@ -37,6 +37,7 @@ const TEMPLATES = {
   notice_read_burst: { kind: 'notice', params: ['at'] },
   notice_commit_burst: { kind: 'notice', params: ['at'] },
   notice_codes_paused: { kind: 'notice', params: ['at'] },                // 10 failed codes in 24 h (§8.3; WP-S1)
+  notice_codes_guarded: { kind: 'notice', params: ['at'] },               // the range lock of sign-in codes started (4.7, accounts-1)
   notice_inactivity: { kind: 'notice', params: ['deleteAt'] },            // 23 / 23.5 months without a sign-in (§8.5; WP-S1)
   notice_delete_done: { kind: 'notice', params: ['at'] },                 // the purge ran (§4.9; WP-S1)
   notice_ops_test: { kind: 'notice', params: ['at'] },                    // the operator's delivery test (site/handler.js ops self-test)
@@ -128,6 +129,9 @@ const BODIES = {
   notice_codes_paused: (p) => ['Sign-in codes for your Well Testing Suite account are paused', [
     'Ten wrong codes were entered for this address in 24 hours (the last at ' + fmtWhen(p.at) + '). Codes for it are paused for one hour.',
     'If this was not you, someone may be guessing; nothing else changed.']],
+  notice_codes_guarded: (p) => ['Unusual sign-in code requests for your Well Testing Suite account', [
+    'Many sign-in codes were asked for or entered wrongly for this address in 24 hours (the last at ' + fmtWhen(p.at) + '). For the rest of the day a new code works only on the network it was asked from.',
+    'If this was not you, someone may be guessing; nothing else changed. Ask for the code and enter it on the same connection.']],
   notice_inactivity: (p) => ['Your Well Testing Suite account will be deleted for inactivity', [
     'Nobody has signed in to your Well Testing Suite account for 23 months. It will be deleted after ' + fmtWhen(p.deleteAt) + ' unless you sign in at ' + SITE + ' before then.']],
   notice_delete_done: (p) => ['Your Well Testing Suite account was deleted', [

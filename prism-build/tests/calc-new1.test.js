@@ -333,8 +333,8 @@ module.exports = [
         app.hook.nav('home');
         open(app);
         const lab = app.el('gd_pr').closest('.fg-item').querySelector('label');
-        assert.match(String(lab.textContent), /\(kPa\)/, 'pressure label');
-        assert.match(String(app.el('gd_qt').closest('.fg-item').querySelector('label').textContent), /\(m³\/d\)/, 'rate label');
+        assert.match(String(lab.textContent), /\(kPa\(a\)\)/, 'pressure label'); // 4.7 (units-04): absolute pressure reads kPa(a)
+        assert.match(String(app.el('gd_qt').closest('.fg-item').querySelector('label').textContent), /\(Sm³\/d\)/, 'rate label'); // 4.7 (units-07): standard gas volumes read Sm³
         const s = st(app);
         ['n', 'C', 'r2', 'aofCn', 'a', 'b', 'aofLit'].forEach((k) => assert.rel(s[k], imp[k], 1e-6, 'metric ' + k));
         // AOF row shown in metric: 9033.5 MSCFD × 28.3168 = 255,799 m³/d
@@ -347,7 +347,7 @@ module.exports = [
         // b_SI = b·6.894757²/28.3168466² (1 Mscf = 28.3168466 m³, 1 psi = 6.894757 kPa).
         assert.includes(rvText(app, 'Coefficient C'), 'MSCFD/psia²ⁿ', 'C stays in field units');
         const cSI = rvText(app, 'Coefficient C (metric');
-        assert.ok(cSI && /\(m³\/d\)\/kPa²ⁿ/.test(cSI), 'metric C row: ' + cSI);
+        assert.ok(cSI && /\(Sm³\/d\)\/kPa²ⁿ/.test(cSI), 'metric C row: ' + cSI);
         assert.rel(parseFloat(cSI), imp.C * 28.3168466 / Math.pow(6.894757, 2 * imp.n), 2e-4, 'C in m³/d and kPa');
         const aSI = rvText(app, 'a (metric'), bSI = rvText(app, 'b (metric');
         assert.rel(parseFloat(aSI.replace(/,/g, '')), imp.a * 6.894757 ** 2 / 28.3168466, 2e-4, 'a in kPa²/(m³/d)');

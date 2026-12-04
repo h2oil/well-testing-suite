@@ -147,7 +147,7 @@
         if (!isFinite(tb)) err('tb', 'Base temperature is required.');
         else if (!_inR(tb, 32, 77)) err('tb', 'Base temperature must be ' + _rngText(32, 77, 'temperature', 1, '°F') + '.');
         if (!isFinite(pb)) err('pbase', 'Base pressure is required.');
-        else if (!_inR(pb, 14.0, 15.1)) err('pbase', 'Base pressure must be ' + _rngText(14.0, 15.1, 'pressure', 3, 'psia') + '.');
+        else if (!_inR(pb, 14.0, 15.1)) err('pbase', 'Base pressure must be ' + _rngText(14.0, 15.1, 'pressureA', 3, 'psia') + '.');
 
         // Composition — blank components count as 0.
         var y = inp.y || {}, x = {}, sumIn = 0, compOk = true;
@@ -331,6 +331,8 @@
     // Metric (v3.0): molar volume m³/kmol (1 scf/lbmol = 0.0283168466/0.45359237),
     // molar mass kg/kmol (same number), intensity per 10³ Sm³ (1 MMSCF = 28.3168466 10³ Sm³).
     function _isMet() { return !!(G.WTS_units && G.WTS_units.getSystem && G.WTS_units.getSystem() === 'metric'); }
+    // 4.7 (units-07): Sm³ per scf at this page's base (1 unless the metric gas basis is 15 °C).
+    function _sm3(inp) { var B = G.WTS_units && G.WTS_units.gasBasis; return (B && B.sm3PerScf) ? B.sm3PerScf({ Tb_F: +inp.tb, Pb_psia: +inp.pbase }) : 0.028316846592; }
     function _resultsHtml(r, inp) {
         var met = _isMet();
         var h = '<div class="rbox"><div class="rbox-title">Flared Gas</div>' +
@@ -356,7 +358,7 @@
             _row('Unburned H2S', _fmt(r.h2sUnburned_kg, 2) + ' kg') +
             _row('Total CO2e (' + r.gwpLabel + ')', _t(r.co2e_t) + ' t') +
             _row('CO2e per day', _t(r.co2ePerDay_t) + ' t/d') +
-            _row('Intensity (gas CO2e)', (r.intensity == null ? '—' : met ? _fmt(r.intensity / 28.3168466, 4) + ' t CO2e per 10³ Sm³' : _fmt(r.intensity, 2) + ' t CO2e per MMSCF')) +
+            _row('Intensity (gas CO2e)', (r.intensity == null ? '—' : met ? _fmt(r.intensity / (_sm3(inp) * 1000), 4) + ' t CO2e per 10³ Sm³' : _fmt(r.intensity, 2) + ' t CO2e per MMSCF')) +
             _row('Tier-1 reference CO2 (ethane proxy)', _t(r.tier1_t) + ' t') +
             '</div>';
         h += r.verdicts.map(_verdictHtml).join('');

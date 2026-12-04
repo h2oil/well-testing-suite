@@ -163,9 +163,10 @@ function _esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
 function _commas(n) {
     var s = String(Math.round(Math.abs(n)));
-    s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (!_f47dc()) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return (n < 0 ? '−' : '') + s;
 }
 function _trim0(s) {

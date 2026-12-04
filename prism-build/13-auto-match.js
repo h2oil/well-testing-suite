@@ -1441,13 +1441,343 @@ function _sameKS(a, b) {
     if (_num(sa) && _num(sb) && Math.abs(sa - sb) > 0.5) return false;
     return true;
 }
-function PRiSM_rankCandidates(rows, aicOf) {
+// ── Identifiability and evidence of the extra behaviour (4.7, audit prism-02 / 03 / 13) ──
+// A model that nests the homogeneous model (boundaries, double porosity, composites, a
+// fracture) is only worth its extra parameters when the data show the extra behaviour.
+// Two tests, both reported on the row and never changing the fit itself:
+//   1. structural: a shape parameter the fit could not determine (identifiable false, at its
+//      bound), double porosity at its degenerate limit (ω ≥ 0.95), a boundary beyond r_inv;
+//   2. evidence (needs the analysis data): the candidate's derivative departs from that of
+//      the fitted homogeneous row of the same race (without one: the homogeneous model with
+//      the candidate's k, C and S; for a fracture S + ln(2 r_w / x_f)) by more than
+//      max(5 %, 2 × the local derivative noise), over at least half a log cycle of Δt in one
+//      direction, and the data derivative departs the same way (at least half the model
+//      departure, beyond 3 standard errors of the noise).
+// A row that fails either test is ranked just below its homogeneous parent and marked
+// `collapsedTo` / `possible`; its AIC is unchanged. The AIC objective is the log Δp and log
+// derivative residual (05), so on clean data tiny systematic differences give large ΔAIC,
+// and on noisy build-ups the late, compressed superposition-time derivative is the noisiest
+// part of the record — neither is evidence of a boundary on its own.
+var EVIDENCE_MIN_DEP = 0.05;      // ln units: 5 % derivative departure
+var EVIDENCE_MIN_SPAN = 0.5;      // log cycles
+var EVIDENCE_NOISE_WIN = 0.25;    // ± log cycles for the local noise
+var EVIDENCE_Z = 3;
+var NEST_HOMOGENEOUS = { doublePorosity: 'dpor', radialComposite: 'composite', linearComposite: 'composite',
+                         genHetRadial: 'composite', genHetRadialLinear: 'composite',
+                         infiniteFrac: 'frac', finiteFrac: 'frac', finiteFracSkin: 'frac' };
+function _nestFamily(key) {
+    if (!key || key === 'homogeneous') return null;
+    if (NEST_HOMOGENEOUS[key]) return NEST_HOMOGENEOUS[key];
+    var e = (G.PRiSM_MODELS || {})[key];
+    return (e && e.category === 'boundary') ? 'boundary' : null;
+}
+var _CORE_KEYS = { k: 1, C: 1, S: 1, pi: 1, Cd: 1, kh: 1, A: 1, T: 1, CDe2S: 1 };
+function _structuralIssues(r) {
+    var key = r && (r.modelKey || r.model), fam = _nestFamily(key), out = [];
+    if (!fam) return out;
+    var p = _rowParams(r), id = r.identifiable || {}, ph = r.phys || {};
+    var atB = [].concat(Array.isArray(r.atBoundKeys) ? r.atBoundKeys : [], Array.isArray(r.stalledAtBound) ? r.stalledAtBound : []);
+    if (fam === 'dpor' && _num(p.omega) && p.omega >= 0.95) out.push('ω = ' + p.omega.toFixed(3) + ' ≥ 0.95 (no visible dip)');
+    var seen = {};
+    function shape(k) { return !_CORE_KEYS[k] && !seen[k]; }
+    atB.forEach(function (k) { if (shape(k)) { seen[k] = 1; out.push(k + ' at its bound'); } });
+    // a wide / correlated shape parameter counts unless the evidence test sees the behaviour
+    if (!(r.evidence && r.evidence.seen)) {
+        Object.keys(id).forEach(function (k) {
+            if (id[k] === false && shape(k)) { seen[k] = 1; out.push(k + ' not determined by the data'); }
+        });
+    }
+    if (fam === 'boundary' && ph.distances_ft && _pos(ph.rinv)) {
+        Object.keys(ph.distances_ft).forEach(function (dk) {
+            var d = ph.distances_ft[dk];
+            if (_num(d) && d >= ph.rinv) out.push(dk + ' ' + Math.round(d) + ' ft beyond r_inv ' + Math.round(ph.rinv) + ' ft');
+        });
+    }
+    return out;
+}
+function _medianOf(a) {
+    var s = a.filter(function (v) { return _num(v); }).sort(function (x, y) { return x - y; });
+    if (!s.length) return NaN;
+    var m = s.length >> 1;
+    return (s.length % 2) ? s[m] : 0.5 * (s[m - 1] + s[m]);
+}
+var EVIDENCE_MAX_PTS = 500;
+// indices of ≤ max points, log-spaced in time (nearest sample to each grid time, each once); null when no thinning is
+// needed or the times are not ascending
+function _logThin(T, max) {
+    var n = T.length, i;
+    if (n <= max) return null;
+    var first = -1;
+    for (i = 0; i < n; i++) { if (i > 0 && !(T[i] >= T[i - 1])) return null; if (first < 0 && _pos(T[i])) first = i; }
+    if (first < 0) return null;
+    var l0 = Math.log(T[first]), l1 = Math.log(T[n - 1]);
+    if (!(l1 > l0)) return null;
+    var out = [], j = first, last = -1;
+    for (var g = 0; g < max; g++) {
+        var lt = l0 + (l1 - l0) * g / (max - 1);
+        while (j + 1 < n && Math.log(T[j + 1]) <= lt) j++;
+        var k = (j + 1 < n && Math.abs(Math.log(T[j + 1]) - lt) < Math.abs(Math.log(T[j]) - lt)) ? j + 1 : j;
+        if (k !== last) { out.push(k); last = k; }
+    }
+    return out;
+}
+function PRiSM_featureEvidence(r, ctx) {
+    var key = r && (r.modelKey || r.model), fam = _nestFamily(key);
+    if (!fam || !ctx || !ctx.adata || !ctx.adata.ok || r.kind === 'rate' || r.mode === 'scale') return null;
+    var ad = ctx.adata, well = ctx.well, ph = r.phys || {};
+    if (!_pos(ph.k) || !_num(ph.S) || typeof G.PRiSM_physicalModel !== 'function' || typeof G.PRiSM_compute_bourdet !== 'function') return null;
+    var T = _toArr(ad.t), DD = _toArr(ad.deriv);
+    if (!T || !DD || T.length < 10) return null;
+    var X = (_toArr(ad.x) && ad.x.length === T.length) ? _toArr(ad.x) : T;
+    var Lb = _num(ad.L) ? ad.L : 0.1;
+    // a gauge-sized record is thinned to EVIDENCE_MAX_PTS log-spaced points (the two model evaluations and the noise
+    // windows scale with n; 4.7 review: 12 s per candidate at 8,000 points); records up to that size are used as they are
+    var sel = _logThin(T, EVIDENCE_MAX_PTS);
+    if (sel) {
+        var pick = function (a) { return sel.map(function (k) { return a[k]; }); };
+        T = pick(T); DD = pick(DD); X = pick(X);
+    }
+    var dC, dH;
+    try {
+        var pmC = G.PRiSM_physicalModel(key, well, ad, { isolated: true });
+        var pmH = G.PRiSM_physicalModel('homogeneous', well, ad, { isolated: true });
+        if (!pmC || !pmC.ok || !pmH || !pmH.ok) return null;
+        var phC = {}, kk;
+        for (kk in (r.params || {})) if (Object.prototype.hasOwnProperty.call(r.params, kk)) phC[kk] = r.params[kk];
+        for (kk in ph) if (Object.prototype.hasOwnProperty.call(ph, kk)) phC[kk] = ph[kk];
+        // Reference: the fitted homogeneous row of the same race when there is one (does the extra
+        // behaviour explain data the simpler model cannot?), else the homogeneous model with the
+        // candidate's k, C and S (for a fracture S + ln(2 r_w / x_f), the pseudo-radial equivalent).
+        var par = ctx.parent && ctx.parent.phys, phH;
+        if (par && _pos(par.k) && _num(par.S)) {
+            phH = { k: par.k, S: par.S };
+            if (_num(par.C)) phH.C = par.C;
+            if (_num(par.pi)) phH.pi = par.pi;
+        } else {
+            var sEq = ph.S;
+            if (fam === 'frac') {
+                if (!_pos(ph.xf) || !_pos(well && well.rw)) return null;
+                sEq = ph.S + Math.log(2 * well.rw / ph.xf);
+            }
+            phH = { k: ph.k, S: sEq };
+            if (_num(ph.C)) phH.C = ph.C;
+            if (_num(ph.pi)) phH.pi = ph.pi;
+        }
+        dC = _toArr(G.PRiSM_compute_bourdet(X, _toArr(pmC.dp(T, phC)), Lb));
+        dH = _toArr(G.PRiSM_compute_bourdet(X, _toArr(pmH.dp(T, phH)), Lb));
+    } catch (e) { return null; }
+    if (!dC || !dH) return null;
+    // The derivative only: a cumulative Δp difference between two fits of the same noisy
+    // record is not evidence (measured 4.7: on infinite-acting build-ups with ±0.5 psi noise the
+    // Δp channel "saw" spurious boundaries as strongly as a real fault at 0.5 r_inv).
+    var ch = _evidenceChannel(T, DD, dC, dH, EVIDENCE_MIN_DEP);
+    return { family: fam, parent: 'homogeneous', seen: ch.seen, span: ch.span, n: ch.n, ratio: ch.ratio, z: ch.z,
+             maxDep: ch.maxDep, t0: ch.t0, t1: ch.t1, reason: ch.reason, noiseLimited: ch.noiseLimited, atEnd: ch.atEnd, shortSpan: ch.shortSpan };
+}
+// One channel (log derivative): model departure ln(c/h), data departure ln(d/h),
+// local robust noise of ln(d/c) (MAD about the local median, ± EVIDENCE_NOISE_WIN log cycles of
+// Δt), then the longest same-sign run where |departure| ≥ max(floor, 2σ). The run's span is
+// measured between the interpolated threshold crossings (half a sample interval at most beyond
+// the end samples), so it grows smoothly with the departure instead of in whole sample intervals
+// (4.7 review: on the 80-point build-up a clean fault flipped between seen and not seen on one
+// sample). A run cut off by the end of the record, or on data whose noise is below the 5 % floor, that is far above the noise and that the data
+// follow (z ≥ EVIDENCE_Z_END, data / model 0.8–1.25) needs EVIDENCE_MIN_SPAN_END only.
+var EVIDENCE_MIN_SPAN_END = 0.25;  // log cycles, a run at the end of the record or on clean data
+var EVIDENCE_Z_END = 10;
+// Local noise σ of res over the valid points, ± EVIDENCE_NOISE_WIN of lx: a sliding window over
+// the time-sorted points with a sorted copy of the window (the same medians as a full scan of
+// every point, O(n·w) instead of O(n²·log w); 4.7 review: Analyse on 8,000-point build-ups).
+function _localNoise(lx, res) {
+    var n = lx.length, sig = new Array(n), idx = [], i, j;
+    for (i = 0; i < n; i++) { sig[i] = NaN; if (_num(lx[i])) idx.push(i); }
+    var sorted = true;
+    for (i = 1; i < idx.length; i++) if (lx[idx[i]] < lx[idx[i - 1]]) { sorted = false; break; }
+    if (!sorted) {                                   // unsorted times: the plain scan
+        for (i = 0; i < n; i++) {
+            if (!_num(lx[i])) continue;
+            var win = [];
+            for (j = 0; j < n; j++) if (_num(lx[j]) && Math.abs(lx[j] - lx[i]) <= EVIDENCE_NOISE_WIN) win.push(res[j]);
+            if (win.length < 5) continue;
+            var med = _medianOf(win);
+            sig[i] = 1.4826 * _medianOf(win.map(function (v) { return Math.abs(v - med); }));
+        }
+        return sig;
+    }
+    var W = [], lo = 0, hi = 0, m = idx.length, nanCount = 0;
+    function ins(v) { if (!_num(v)) { nanCount++; return; } var a = 0, b = W.length; while (a < b) { var c = (a + b) >> 1; if (W[c] < v) a = c + 1; else b = c; } W.splice(a, 0, v); }
+    function rem(v) { if (!_num(v)) { nanCount--; return; } var a = 0, b = W.length; while (a < b) { var c = (a + b) >> 1; if (W[c] < v) a = c + 1; else b = c; } if (a < W.length && W[a] === v) W.splice(a, 1); }
+    for (var k = 0; k < m; k++) {
+        var x0 = lx[idx[k]];
+        while (hi < m && lx[idx[hi]] - x0 <= EVIDENCE_NOISE_WIN) { ins(res[idx[hi]]); hi++; }
+        while (lo < k && x0 - lx[idx[lo]] > EVIDENCE_NOISE_WIN) { rem(res[idx[lo]]); lo++; }
+        var cnt = W.length + nanCount;
+        if (cnt < 5) continue;
+        var L = W.length;
+        if (!L) continue;
+        var h = L >> 1, md = (L % 2) ? W[h] : 0.5 * (W[h - 1] + W[h]);
+        // the absolute deviations in ascending order: merge outward from the median
+        var r = h, l = h - 1, need = (L >> 1) + 1, got = 0, prev = NaN, cur = NaN;
+        if (L % 2 === 0) { r = h; l = h - 1; }
+        while (got < need) {
+            var dl = l >= 0 ? md - W[l] : Infinity, dr = r < L ? W[r] - md : Infinity;
+            prev = cur;
+            if (dl <= dr) { cur = Math.abs(W[l] - md); l--; } else { cur = Math.abs(W[r] - md); r++; }
+            got++;
+        }
+        var mad = (L % 2) ? cur : 0.5 * (prev + cur);
+        sig[idx[k]] = 1.4826 * mad;
+    }
+    return sig;
+}
+function _evidenceChannel(T, D, C, H, floor) {
+    var n = T.length, lx = [], dep = [], ev = [], res = [], i;
+    for (i = 0; i < n; i++) {
+        // spans and noise windows in log cycles of elapsed time Δt (the plot axis): the
+        // superposition time compresses the late build-up
+        var ok = _pos(T[i]) && _pos(D[i]) && _pos(C[i]) && _pos(H[i]);
+        lx.push(ok ? Math.log(T[i]) / Math.LN10 : NaN);
+        dep.push(ok ? Math.log(C[i] / H[i]) : NaN);
+        ev.push(ok ? Math.log(D[i] / H[i]) : NaN);
+        res.push(ok ? Math.log(D[i] / C[i]) : NaN);
+    }
+    var sig = _localNoise(lx, res);
+    var thrOf = function (k) { return Math.max(floor, _num(sig[k]) ? 2 * sig[k] : Infinity); };
+    var firstV = -1, lastV = -1;
+    for (i = 0; i < n; i++) if (_num(lx[i])) { if (firstV < 0) firstV = i; lastV = i; }
+    // the threshold crossing between the run end e and its outside neighbour q (valid points only)
+    function edge(e, q, sg) {
+        if (q < 0 || q >= n || !_num(lx[q])) return lx[e];
+        var fe = sg * dep[e] - thrOf(e), fq = sg * dep[q] - thrOf(q), half = 0.5 * (lx[q] - lx[e]);
+        if (!_num(fq) || !(fe > fq)) return lx[e] + half;
+        var fr = Math.min(1, fe / (fe - fq));
+        return lx[e] + Math.min(0.5, fr) * 2 * half;
+    }
+    function prevValid(k) { for (var q = k - 1; q >= 0; q--) if (_num(lx[q])) return q; return -1; }
+    function nextValid(k) { for (var q = k + 1; q < n; q++) if (_num(lx[q])) return q; return -1; }
+    var best = null, cur = null;
+    for (i = 0; i < n; i++) {
+        var thr = thrOf(i);
+        var inZone = _num(dep[i]) && Math.abs(dep[i]) >= thr;
+        var sg = inZone ? (dep[i] > 0 ? 1 : -1) : 0;
+        if (inZone && cur && cur.sign === sg) { cur.i1 = i; cur.idx.push(i); }
+        else if (inZone) { cur = { sign: sg, i0: i, i1: i, idx: [i] }; cur.x0 = edge(i, prevValid(i), sg); }
+        else cur = null;
+        if (cur) {
+            cur.atEnd = (cur.i1 === lastV);
+            cur.span = edge(cur.i1, nextValid(cur.i1), cur.sign) - cur.x0;
+            if (!best || cur.span > best.span || (cur.span === best.span && cur.idx.length > best.idx.length)) best = cur;
+        }
+    }
+    var out = { span: 0, n: 0, ratio: null, z: null, seen: false, maxDep: 0, run: null, noiseLimited: null, atEnd: false };
+    for (i = 0; i < n; i++) if (_num(dep[i]) && Math.abs(dep[i]) > out.maxDep) out.maxDep = Math.abs(dep[i]);
+    if (!best) { out.reason = 'the model departs from the homogeneous response by less than ' + (100 * floor) + ' % or less than twice the derivative noise everywhere in the data'; return out; }
+    var sd = 0, se = 0, sgs = [];
+    best.idx.forEach(function (k) { sd += dep[k]; se += ev[k]; sgs.push(sig[k]); });
+    var m = best.idx.length, mDep = sd / m, mEv = se / m, sBar = _medianOf(sgs);
+    out.run = { sign: best.sign }; out.span = best.span; out.n = m; out.ratio = mDep !== 0 ? mEv / mDep : null;
+    out.z = (_pos(sBar) && m > 1) ? Math.abs(mEv) / (sBar / Math.sqrt(Math.max(1, m / 2))) : (Math.abs(mEv) > 0 ? Infinity : 0);
+    out.t0 = T[best.i0]; out.t1 = T[best.i1]; out.atEnd = !!best.atEnd;
+    // the threshold is set by the noise (2σ above the 5 % floor) or by the floor (clean data)
+    out.noiseLimited = _num(sBar) ? 2 * sBar >= floor : true;
+    // a run cut off by the end of the record, or one on data whose noise is below the 5 % floor (the floor, not the
+    // noise, sets the threshold), that is far above the noise and that the data follow needs EVIDENCE_MIN_SPAN_END only
+    // (4.7 review sweep: 80 infinite-acting runs at ±0.25–1 psi, none passes this way; clean faults to 950 ft are seen)
+    var endOk = (out.atEnd || out.noiseLimited === false) && out.z >= EVIDENCE_Z_END && out.ratio != null && out.ratio >= 0.8 && out.ratio <= 1.25;
+    var minSpan = endOk ? EVIDENCE_MIN_SPAN_END : EVIDENCE_MIN_SPAN;
+    var spanOk = best.span >= minSpan, agree = out.ratio != null && out.ratio >= 0.5, zOk = out.z >= EVIDENCE_Z;
+    out.seen = spanOk && agree && zOk;
+    out.shortSpan = !out.seen && !spanOk;
+    if (!out.seen) {
+        out.reason = !spanOk ? 'the departure from the homogeneous response spans only ' + best.span.toFixed(2) + ' log cycle' +
+                (out.noiseLimited ? ' above the derivative noise' : ' above the ' + (100 * floor) + ' % threshold') + ' (at least ' + minSpan + ' needed)'
+            : !agree ? 'the data derivative does not follow the model departure (' + Math.round(100 * (out.ratio || 0)) + ' % of it)'
+            : 'the data departure is within ' + EVIDENCE_Z + ' standard errors of the noise';
+    }
+    return out;
+}
+window.PRiSM_featureEvidence = PRiSM_featureEvidence;
+function _parentOk(p) { return p && p.converged !== false; }
+// When the evidence test ran and did not see the extra behaviour in the derivative, the parent
+// replaces the nested row (an R² gain on noisy data is not evidence: on ±0.75 psi noise a
+// spurious boundary gains ≈ 1e-3 in R²). Without it (structural issue only) the parent must fit
+// about as well (R² within 1e-3) and describe the well the same way (k ±10 %, S ±0.5).
+function _comparable(child, parent) {
+    if (child.evidence && child.evidence.seen === false) return true;
+    if (_num(child.r2) && _num(parent.r2) && child.r2 - parent.r2 > 1e-3) return false;
+    return _sameKS(child, parent);
+}
+function PRiSM_rankCandidates(rows, aicOf, ctx) {
     aicOf = aicOf || function (r) { return r.aic; };
     rows.sort(function (a, b) {
         var d = aicOf(a) - aicOf(b);
         if (d !== 0 && !isNaN(d)) return d;
         return (b.r2 || -Infinity) - (a.r2 || -Infinity);
     });
+    // Identifiability / evidence collapse: a nested model whose extra behaviour is not
+    // determined by, or not visible in, the data ranks just below its homogeneous parent.
+    var parentIdx = -1;
+    for (var h = 0; h < rows.length; h++) if ((rows[h].modelKey || rows[h].model) === 'homogeneous') { parentIdx = h; break; }
+    rows.forEach(function (r) {
+        var key = r.modelKey || r.model;
+        if (!_nestFamily(key)) return;
+        if (r.evidence === undefined && ctx) {
+            var pr = parentIdx >= 0 ? rows[parentIdx] : null;
+            r.evidence = PRiSM_featureEvidence(r, { adata: ctx.adata, well: ctx.well, parent: (pr && pr.converged !== false) ? pr : null }) || null;
+        }
+        var issues = _structuralIssues(r);
+        if (r.evidence && r.evidence.seen === false) issues.push('extra behaviour not seen: ' + r.evidence.reason);
+        r.undeterminedShape = issues;
+    });
+    if (parentIdx >= 0 && _parentOk(rows[parentIdx])) {
+        var parent = rows[parentIdx], firstC = -1;
+        for (var q = 0; q < parentIdx; q++) {
+            var rq = rows[q];
+            if (rq.undeterminedShape && rq.undeterminedShape.length && _comparable(rq, parent)) {
+                rq.collapsedTo = 'homogeneous';
+                rq.possible = (_nestFamily(rq.modelKey || rq.model) === 'boundary');
+                rq.collapseNote = PRiSM_modelPlainName(rq.modelKey || rq.model) + ' not adopted: ' + rq.undeterminedShape.join('; ') +
+                    ' — equivalent to the homogeneous model with the same k and S';
+                if (firstC < 0) firstC = q;
+            }
+        }
+        if (firstC >= 0) {
+            // the parent takes the rank of the best collapsed row (what the data see of that fit is
+            // the homogeneous response); the collapsed rows follow it, then the rest in AIC order
+            var head = rows.slice(0, firstC), collapsed = [], rest = [];
+            for (var q2 = firstC; q2 < rows.length; q2++) {
+                if (q2 === parentIdx) continue;
+                if (rows[q2].collapsedTo && q2 < parentIdx) collapsed.push(rows[q2]); else rest.push(rows[q2]);
+            }
+            rows.length = 0;
+            Array.prototype.push.apply(rows, head.concat([parent], collapsed, rest));
+            if (!head.length) {
+                parent.parsimony = true;
+                parent.parsimonyNote = PRiSM_modelPlainName(collapsed[0].modelKey || collapsed[0].model).toLowerCase() + ' was ranked higher, but ' +
+                    collapsed[0].undeterminedShape.join('; ') + ' — the homogeneous model with the same k and S is preferred';
+            }
+            parentIdx = head.length;
+        }
+        // BIC tie → the simpler model: a nested model that leads the parent by less than its
+        // extra-parameter BIC penalty (≥ 2 BIC units) does not lead.
+        var lead = rows[0];
+        if (parentIdx > 0 && _nestFamily(lead.modelKey || lead.model) && lead.converged !== false) {
+            var nPts = (lead.nPoints && _num(lead.nPoints.dp) ? lead.nPoints.dp + (lead.nPoints.deriv || 0) : null);
+            var kLead = Array.isArray(lead.fitKeys) ? lead.fitKeys.length - (Array.isArray(lead.frozen) ? lead.frozen.length : 0) : null;
+            var kPar = Array.isArray(parent.fitKeys) ? parent.fitKeys.length - (Array.isArray(parent.frozen) ? parent.frozen.length : 0) : null;
+            var dK = (_num(kLead) && _num(kPar)) ? kLead - kPar : 1;
+            var pen = (_pos(nPts) ? Math.log(nPts) - 2 : 0) * Math.max(1, dK);
+            var dBic = aicOf(parent) - aicOf(lead) - pen;
+            if (parentIdx === 1 && dBic < 2) {
+                rows.splice(1, 1); rows.unshift(parent);
+                parent.parsimony = true;
+                parent.parsimonyNote = PRiSM_modelPlainName(lead.modelKey || lead.model).toLowerCase() + ' is not better than the homogeneous model by the Bayesian information criterion (ΔBIC ' + dBic.toFixed(1) + ' < 2), so the simpler model leads';
+                lead.collapsedTo = 'homogeneous';
+                lead.possible = (_nestFamily(lead.modelKey || lead.model) === 'boundary');
+                lead.collapseNote = PRiSM_modelPlainName(lead.modelKey || lead.model) + ' not adopted: ΔBIC ' + dBic.toFixed(1) + ' < 2 against the homogeneous model';
+                return rows;
+            }
+        }
+    }
     // Physical significance: a nested model whose extra behaviour sits at its
     // degenerate limit (double porosity with ω ≥ 0.95 has a derivative dip too
     // shallow to see) reproduces the simpler model; its AIC lead then only
@@ -1485,8 +1815,8 @@ function PRiSM_rankCandidates(rows, aicOf) {
 }
 window.PRiSM_rankCandidates = PRiSM_rankCandidates;
 
-function _rankRows(rows) {
-    PRiSM_rankCandidates(rows);
+function _rankRows(rows, ctx) {
+    PRiSM_rankCandidates(rows, null, ctx);
     var best = rows.length ? Math.min.apply(null, rows.map(function (r) { return r.aic; })) : NaN;
     var wsum = 0;
     rows.forEach(function (r, i) {
@@ -1499,11 +1829,18 @@ function _rankRows(rows) {
         r.akaikeWeight = wsum > 0 ? r.akaikeWeight / wsum : NaN;
         if (!r.converged) { r.status = 'refine'; r.label = 'Starting point — refine'; }
         else if (r.rank === 1) { r.status = 'best'; r.label = r.parsimony ? 'Best fit — simplest equivalent model' : 'Best fit'; }
+        else if (r.collapsedTo) { r.status = 'alternative'; r.label = r.possible ? (r.evidence && r.evidence.shortSpan && r.evidence.noiseLimited === false ? 'Possible — departure too short in the data to confirm' : 'Possible — not seen above the data noise') : 'Equivalent to homogeneous — extra behaviour not determined by the data'; }
         else { r.status = 'alternative'; r.label = 'Alternative'; }
         // ΔAIC relative to the next-ranked row, used by the interpretation cautions.
     });
     for (var i = 0; i < rows.length; i++) {
-        if (i === 0 && rows.length > 1) { rows[i].dAICnext = Math.abs(rows[1].aic - rows[0].aic); rows[i].secondModelKey = rows[1].modelKey; }
+        // Only a real AIC margin is reported: when the leader is there by parsimony (the next row has the lower AIC but its
+        // extra behaviour is not determined / not seen), "AIC prefers the leader by |Δ|" would be false (4.7).
+        if (i === 0 && rows.length > 1) {
+            var dN = rows[1].aic - rows[0].aic;
+            if (dN > 0) { rows[i].dAICnext = dN; rows[i].secondModelKey = rows[1].modelKey; }
+            else { rows[i].nextLowerAIC = { modelKey: rows[1].modelKey, dAIC: -dN, collapsed: !!rows[1].collapsedTo }; }
+        }
     }
     return rows;
 }
@@ -1637,7 +1974,7 @@ function _fitPressureCandidate(ctx, key) {
 function _finish(ctx, pRows, rRows) {
     var opts = ctx.opts;
     var topN = Math.max(1, Math.min(8, opts.topN || 5));
-    _rankRows(pRows); _rankRows(rRows);
+    _rankRows(pRows, ctx && ctx.adata ? { adata: ctx.adata, well: ctx.well } : null); _rankRows(rRows);
     var primaryKind = ctx.runPressure && pRows.length ? 'pressure' : 'rate';
     var primary = primaryKind === 'pressure' ? pRows : rRows;
     var ranked = primary.slice(0, topN);

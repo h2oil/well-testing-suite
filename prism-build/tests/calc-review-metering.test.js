@@ -103,7 +103,7 @@ module.exports = [
         for (const [route, id] of [['aga3', 'a_Pb'], ['flareghg', 'fe_pbase'], ['orifice', 'op_Pb']]) {
           app.hook.nav(route); app.flush(40);
           assert.strictEqual(shownText(app, id), '101.325', route + ' shows 101.325 kPa');
-          assert.match(labelOf(app, id), /\(kPa\)/, route + ' label kPa');
+          assert.match(labelOf(app, id), /\(kPa\(a\)\)/, route + ' label kPa(a)'); // 4.7 (units-04): absolute pressure reads kPa(a)
           assert.rel(canon(app, id), ATM, 1e-6, route + ' canonical psia');
         }
         // 14.73 psia × 6.89476 = 101.5598 kPa → 3 dp

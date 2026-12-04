@@ -221,16 +221,16 @@ module.exports = [
         app.hook.nav('home'); app.flush(10);
         go(app);
         const lbl = (id) => text(app.el(id).closest('.fg-item').querySelector('label'));
-        assert(/\(kPa\)/.test(lbl('fe_pbase')), lbl('fe_pbase'));
+        assert(/\(kPa\(a\)\)/.test(lbl('fe_pbase')), lbl('fe_pbase')); // 4.7 (units-04): absolute pressure reads kPa(a)
         assert(/\(°C\)/.test(lbl('fe_tb')), lbl('fe_tb'));
-        assert(/\(10³ m³\/d\)/.test(lbl('fe_qg')), lbl('fe_qg'));
+        assert(/\(10³ Sm³\/d\)/.test(lbl('fe_qg')), lbl('fe_qg')); // 4.7 (units-07): standard gas volumes read Sm³
         assert(/\(m³\/d\)/.test(lbl('fe_qo')), lbl('fe_qo'));
         const met = app.win.WTS_state.flareghg;
         STATE_KEYS.forEach((k) => {
           if (imp[k] === 0) assert.strictEqual(met[k], 0, k);
           else assert.rel(met[k], imp[k], 1e-6, 'metric ' + k);
         });
-        assert(/MJ\/m³/.test(rowText(app, 'Heating value HHV')), 'HHV in MJ/m³');
+        assert(/MJ\/Sm³/.test(rowText(app, 'Heating value HHV')), 'HHV in MJ/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
         assert.rel(firstNum(rowText(app, 'Heating value HHV')), 1131.0 * 0.0372589, 2e-3);
         // v3.0 metric rows: molar volume R·Tb/Pb in SI (8.314462·288.706 K/101.3529 kPa = 23.684 m³/kmol
         // at 60 °F / 14.696 psia), molar mass in kg/kmol (same number), intensity per 10³ Sm³.

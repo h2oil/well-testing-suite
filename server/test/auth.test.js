@@ -283,10 +283,13 @@ test.describe('auth (§3.3, §4)', { skip }, () => {
     // ten wrong verifies from the stranger's range
     for (let i = 0; i < 12; i++) await stranger.call('POST', '/auth/code/verify', { email: owner, code: String(20000000 + i), publicDevice: false });
     // the owner, from another range, still gets a sign-in code and it works
-    const n = T.mailsTo(owner).length;
+    // (4.7: past 20 sends in 24 h the address is under the range lock — the owner also gets one notice_codes_guarded)
+    const codeMails = () => T.mailsTo(owner).filter((m) => m.template === 'code_signin').length;
+    const n = codeMails();
     const other = T.browser({ ip: '203.0.113.50' });
     await other.call('POST', '/auth/code/start', { email: owner, purpose: 'signin' });
-    assert.strictEqual(T.mailsTo(owner).length, n + 1, 'the owner\'s sign-in code is sent');
+    assert.strictEqual(codeMails(), n + 1, 'the owner\'s sign-in code is sent');
+    assert.strictEqual(T.mailsTo(owner).filter((m) => m.template === 'notice_codes_guarded').length, 1, 'the owner is told about the lock once');
     const c = T.codeFor(owner, 'code_signin');
     for (let i = 0; i < 4; i++) await stranger.call('POST', '/auth/code/start', { email: owner, purpose: 'signin' });
     for (let i = 0; i < 6; i++) await stranger.call('POST', '/auth/code/verify', { email: owner, code: String(30000000 + i), publicDevice: false });

@@ -282,7 +282,7 @@ module.exports = [
       U.setSystem('metric');
       try {
         open(app);
-        assert.match(String(app.el('gp_p').closest('.fg-item').querySelector('label').textContent), /\(kPa\)/, 'pressure label');
+        assert.match(String(app.el('gp_p').closest('.fg-item').querySelector('label').textContent), /\(kPa\(a\)\)/, 'pressure label'); // 4.7 (units-04): absolute pressure reads kPa(a)
         assert.match(String(app.el('gp_t').closest('.fg-item').querySelector('label').textContent), /\(°C\)/, 'temperature label');
         ['z', 'zHY', 'Tpc', 'Ppc', 'Bg_ft3scf', 'rho', 'mu', 'cg', 'c', 'k'].forEach((k) => assert.rel(S(app)[k], imp[k], 1e-6, 'metric ' + k));
         assert.rel(S(app).sep.zDAK, imp.sep.zDAK, 1e-6, 'metric separator Z');
@@ -292,7 +292,7 @@ module.exports = [
         assert.rel(rv(app, 'gp_res', 'Ppc, corrected'), imp.Ppc * 6.89476, 1e-3, 'kPa');
         assert.rel(rv(app, 'gp_res', 'Tpc, corrected'), imp.Tpc * 5 / 9, 1e-3, 'K');
         assert.rel(rv(app, 'gp_res', 'Gas compressibility cg'), imp.cg / 6.89476, 1e-3, '1/kPa');
-        assert.includes(rowText(app, 'gp_res', 'Bg'), 'rm³/sm³');
+        assert.includes(rowText(app, 'gp_res', 'Bg'), 'rm³/Sm³');
         // v3.0: molar mass in kg/kmol in metric (numerically equal to lb/lb-mol)
         assert.includes(rowText(app, 'gp_res', 'Apparent molecular weight'), 'kg/kmol');
         assert.ok(!/lb/.test(rowText(app, 'gp_res', 'Apparent molecular weight')), 'no lb/lb-mol in metric');
@@ -306,6 +306,30 @@ module.exports = [
       } finally { U.setSystem('imperial'); }
       assert.rel(S(app).z, imp.z, 1e-6, 'recalc after flip keeps the physical value');
       assert.match(String(app.el('gp_p').closest('.fg-item').querySelector('label').textContent), /\(psia?\)/);
+    },
+  },
+  {
+    name: 'GASPVT metric Sm³ basis (4.7 review): Bg / E follow the 15 °C basis like the standard-gas categories; labels Sm³',
+    wp: WP,
+    run(app, assert) {
+      open(app); calc(app);
+      const U = app.win.WTS_units;
+      U.setSystem('metric');
+      try {
+        open(app); calc(app);
+        const bg0 = rv(app, 'gp_res', 'Bg'), e0 = rv(app, 'gp_res', 'Expansion factor E');
+        assert.includes(rowText(app, 'gp_res', 'Expansion factor E'), 'Sm³/rm³');
+        assert.ok(!/ sm³/.test(String(app.el('gp_res').textContent)), 'no lower-case sm³');
+        U.gasBasis.set('15C');
+        open(app); calc(app);
+        const k = U.gasBasis.k();
+        assert.ok(Math.abs(k - 1) > 1e-4 && Math.abs(k - 1) < 0.01, 'basis factor ' + k);
+        assert.rel(rv(app, 'gp_res', 'Bg'), bg0 * k, 6e-4, 'Bg per Sm³ at 15 °C (a Sm³ at 15 °C holds more gas)');
+        assert.rel(rv(app, 'gp_res', 'Expansion factor E'), e0 / k, 6e-4, 'E in Sm³ at 15 °C');
+        assert.ok(rv(app, 'gp_res', 'Expansion factor E') < e0, 'E drops');
+        // the same direction as a standard gas rate (gasRateSmall: ÷ k)
+        assert.rel(U.format(1000, 'gasRateSmall').value / (U.gasBasis.set('scf'), U.format(1000, 'gasRateSmall').value), 1 / k, 1e-9, 'same factor as the gas-rate category');
+      } finally { try { U.gasBasis.set('scf'); } catch (e) {} U.setSystem('imperial'); }
     },
   },
   {

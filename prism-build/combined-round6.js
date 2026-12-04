@@ -3134,7 +3134,7 @@
     // Display: canonical field units → active unit system (22-units.js).
     function _fmt(v, d) {
         if (v == null || !isFinite(v)) return '—';
-        return Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d });
+        return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(v, 0, d) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: d }));   // 4.7: the app number format
     }
     function _uv(v, cat, dp, impLabel) {
         if (v == null || !isFinite(v)) return '—';
@@ -3962,7 +3962,7 @@
     }
     function _fmtInt(v) {
         if (!_isNum(v)) return '—';
-        return Math.round(v).toLocaleString('en-US');
+        return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(Math.round(v), 0, 0) : Math.round(v).toLocaleString('en-US'));   // 4.7: the app number format
     }
     function _statusBadge(text, color) {
         return '<span style="display:inline-block;padding:2px 8px;border-radius:3px;' +
@@ -4666,7 +4666,12 @@
 //     travel in project files): "12,5" typed or pasted into a numeric field is
 //     read as 12.5. Only a single comma with digits after it and no point is
 //     converted, so "1,500" becomes 1.5 while the setting is on (stated in the
-//     toggle's tooltip).
+//     toggle's tooltip). Since 4.7 the same setting drives the app's number
+//     OUTPUT (host WTS_numFormat: 1234,5 with no thousands separator when on,
+//     1,234.5 when off, never the browser locale), toggling it re-runs the page
+//     like a unit switch, and a single-number field (type=number) also takes
+//     a pasted / entered grouped
+//     number in the app format ("1,234.5" off; "1 234,5" or "1.234,5" on).
 //
 // Public API: window.WTS_a11y = { apply(root?), name(el), decimalComma(on?),
 //   parseNumber(str) }, window.WTS_parseNumber(str).
@@ -5082,15 +5087,52 @@
     function _prefGet() { try { return G.localStorage && G.localStorage.getItem(PREF_KEY) === '1'; } catch (e) { return false; } }
     function decimalComma(on) {
         if (on === undefined) return _prefGet();
+        var was = _prefGet();
         try { if (on) (typeof WTS_lsSet === 'function' ? WTS_lsSet(PREF_KEY, '1', { raw: true }) : G.localStorage.setItem(PREF_KEY, '1')); else (typeof WTS_lsRemove === 'function' ? WTS_lsRemove(PREF_KEY) : G.localStorage.removeItem(PREF_KEY)); } catch (e) { /* storage blocked */ }   /* ls-raw: fallback */
         _renderDecimalToggle();
+        if (was !== !!on) _fire(!!on);
         return !!on;
+    }
+    function _fire(on) {
+        if (!_hasDoc || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+        try { document.dispatchEvent(new CustomEvent('wts:number-format-changed', { detail: { decimalComma: !!on } })); } catch (e) { /* ignore */ }
+        // every page already re-runs its shown results on a unit switch: the same pass re-formats them (4.7)
+        try {
+            var U = G.WTS_units, sys = (U && typeof U.getSystem === 'function') ? U.getSystem() : 'imperial';
+            document.dispatchEvent(new CustomEvent('wts:unit-system-changed', { detail: { system: sys, previous: sys, numberFormat: true } }));
+        } catch (e) { /* ignore */ }
+    }
+    // 4.7: strict app-format reader (host WTS_numFormat.parse) first — "1,234.5" (setting off) and "1 234,5" /
+    // "1.234,5" (on) are one number; anything else keeps the old loose read (parseFloat after a decimal comma)
+    function _strict(s) {
+        var F = G.WTS_numFormat;
+        if (F && typeof F.parse === 'function') return F.parse(s, _prefGet());
+        return NaN;
     }
     function parseNumber(s) {
         if (typeof s === 'number') return s;
         s = String(s == null ? '' : s);
+        var n = _strict(s);
+        if (isFinite(n)) return n;
         if (_prefGet()) { var m = DEC_COMMA_RE.exec(s); if (m) s = m[1] + '.' + m[2]; }
         return parseFloat(s);
+    }
+    // one number only (not a list field such as "0,250,500")
+    function _singleNumField(t) {
+        if (!_numericField(t)) return false;
+        // type=number only: a text field — even unit-tagged with inputmode=decimal — can hold a list ("0,250,500", wp_gl_qlist)
+        return String(t.getAttribute('type') || 'text').toLowerCase() === 'number';
+    }
+    // grouped app-format text → plain number text, or null
+    function _plainGrouped(v) {
+        v = String(v == null ? '' : v).trim();
+        if (!/[ \u00a0\u2009\u202f,.]/.test(v) || !/^[-+]?\d/.test(v)) return null;
+        var on = _prefGet();
+        var grouped = on ? /^[-+]?\d{1,3}(([ \u00a0\u2009\u202f]\d{3})+([.,]\d+)?|(\.\d{3})+,\d+|(,\d{3})+\.\d+)$/.test(v)
+                         : /^[-+]?\d{1,3}((,\d{3})+(\.\d+)?|([ \u00a0\u2009\u202f]\d{3})+(\.\d+)?)$/.test(v);
+        if (!grouped) return null;
+        var n = _strict(v);
+        return isFinite(n) ? String(n) : null;
     }
     function _numericField(t) {
         if (!t || String(t.localName || '').toLowerCase() !== 'input') return false;
@@ -5100,8 +5142,14 @@
     }
     function _onValue(ev) {
         var t = ev.target;
-        if (!_numericField(t) || !_prefGet()) return;
-        var v = String(t.value == null ? '' : t.value), m = DEC_COMMA_RE.exec(v);
+        if (!_numericField(t)) return;
+        var v = String(t.value == null ? '' : t.value);
+        if (ev.type === 'change' && _singleNumField(t)) {
+            var p = _plainGrouped(v);
+            if (p !== null) { try { t.value = p; } catch (e) { /* ignore */ } return; }
+        }
+        if (!_prefGet()) return;
+        var m = DEC_COMMA_RE.exec(v);
         if (m) { try { t.value = m[1] + '.' + m[2]; } catch (e) { /* ignore */ } }
     }
     function _insert(text) {
@@ -5115,9 +5163,14 @@
     }
     function _onPaste(ev) {
         var t = ev.target;
-        if (!_numericField(t) || !_prefGet()) return;
+        if (!_numericField(t)) return;
         var d = ev.clipboardData || G.clipboardData, s = '';
         try { s = d ? d.getData('text') : ''; } catch (e) { s = ''; }
+        if (_singleNumField(t)) {
+            var p = _plainGrouped(s);   // a pasted app result: "116,737" (off) / "116 737,5" (on) → one number (units-02)
+            if (p !== null && _insert(p)) { ev.preventDefault(); return; }
+        }
+        if (!_prefGet()) return;
         var m = DEC_COMMA_RE.exec(String(s || ''));
         if (m && _insert(m[1] + '.' + m[2])) ev.preventDefault();
     }
@@ -5132,8 +5185,8 @@
             b.id = 'wts_dec_comma';
             b.className = 'btn btn-secondary';
             b.textContent = '1,5';
-            b.setAttribute('title', 'Decimal comma: when on, 12,5 typed or pasted into a number field is read as 12.5 ' +
-                '(a single comma with digits after it and no point; 1,500 then means 1.5)');
+            b.setAttribute('title', 'Decimal comma: when on, results show 1234,5 (no thousands separator) and 12,5 typed or ' +
+                'pasted into a number field is read as 12.5 (1,500 then means 1.5); when off, results show 1,234.5');
             b.style.cssText = 'padding:3px 8px;font-size:11px;border-radius:4px;border:1px solid var(--border,#30363d);' +
                 'cursor:pointer;background:transparent;color:var(--text2,#8b949e);margin-left:6px;';
             b.addEventListener('click', function () { decimalComma(!_prefGet()); });
@@ -5141,7 +5194,7 @@
         }
         var on = _prefGet();
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.setAttribute('aria-label', 'Accept decimal comma in number fields');
+        b.setAttribute('aria-label', on ? 'Decimal comma on: numbers shown as 1234,5' : 'Decimal comma off: numbers shown as 1,234.5');
         b.style.background = on ? 'var(--accent, #f0883e)' : 'transparent';
         b.style.color = on ? 'var(--on-accent, #0d1117)' : 'var(--text2, #8b949e)';
     }

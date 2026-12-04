@@ -632,16 +632,16 @@
     var TITLE = 'Gas PVT';
     var SUB = 'Z-factor (DAK and Hall–Yarborough), Bg, density, viscosity, cg and speed of sound, with sour-gas correction';
     var UNITS = {
-        gp_sg: 'sg', gp_p: 'pressure', gp_t: 'temperature',
+        gp_sg: 'sg', gp_p: 'pressureA', gp_t: 'temperature',
         gp_co2: 'percent', gp_h2s: 'percent', gp_n2: 'percent',
-        gp_psep: 'pressure', gp_tsep: 'temperature'
+        gp_psep: 'pressureA', gp_tsep: 'temperature'
     };
     var IDS = { sum: 'gp_co2', sg: 'gp_sg', p: 'gp_p', t: 'gp_t', co2: 'gp_co2', h2s: 'gp_h2s', n2: 'gp_n2', psep: 'gp_psep', tsep: 'gp_tsep' };
     // Validation messages in the display system (limits are imperial).
     var MSG = {
-        p: function () { return 'Pressure must be above 0 and no more than ' + _u(30000, 'pressure', 0, 'psia') + '.'; },
+        p: function () { return 'Pressure must be above 0 and no more than ' + _u(30000, 'pressureA', 0, 'psia') + '.'; },
         t: function () { return 'Temperature must be between ' + _u(-40, 'temperature', 0, '°F') + ' and ' + _u(700, 'temperature', 0, '°F') + '.'; },
-        psep: function () { return 'Separator pressure must be above 0 and no more than ' + _u(30000, 'pressure', 0, 'psia') + ' (or leave both separator fields blank).'; },
+        psep: function () { return 'Separator pressure must be above 0 and no more than ' + _u(30000, 'pressureA', 0, 'psia') + ' (or leave both separator fields blank).'; },
         tsep: function () { return 'Separator temperature must be between ' + _u(-40, 'temperature', 0, '°F') + ' and ' + _u(700, 'temperature', 0, '°F') + ' (or leave both separator fields blank).'; },
         tpc: function (r) { return 'Temperature is below the pseudo-critical temperature (' + _u(r.tpcF, 'temperature', 1, '°F') + '); the gas correlations do not apply (Tpr must be at least 1.0).'; },
         tsepTpc: function (r) { return 'Separator temperature is below the pseudo-critical temperature (' + _u(r.tpcF, 'temperature', 1, '°F') + '); the gas correlations do not apply (Tpr must be at least 1.0).'; }
@@ -662,10 +662,10 @@
             _row('Apparent molecular weight', _fmt(r.M, 2) + (_metric() ? ' kg/kmol' : ' lb/lb-mol')) +   // same number in both
             _row('Hydrocarbon gas gravity', _fmt(r.sgHc, 4)) +
             _row('Tpc, hydrocarbon (Sutton)', _u(r.TpcHc, 'tempAbsolute', 1, '°R')) +
-            _row('Ppc, hydrocarbon (Sutton)', _u(r.PpcHc, 'pressure', 1, 'psia')) +
+            _row('Ppc, hydrocarbon (Sutton)', _u(r.PpcHc, 'pressureA', 1, 'psia')) +
             _row('Wichert–Aziz ε', _u(r.eps, 'tempAbsolute', 2, '°R')) +
             _row('Tpc, corrected', _u(r.Tpc, 'tempAbsolute', 1, '°R')) +
-            _row('Ppc, corrected', _u(r.Ppc, 'pressure', 1, 'psia')) +
+            _row('Ppc, corrected', _u(r.Ppc, 'pressureA', 1, 'psia')) +
             _row('Tpr', _fmt(r.Tpr, 4)) +
             _row('Ppr', _fmt(r.Ppr, 4)) +
             '</div>';
@@ -679,10 +679,15 @@
             '</div>';
         // 3 — gas properties (DAK Z)
         var met = _metric();
+        // 4.7 review: Sm³ follow the metric gas basis (WTS_units.gasBasis.k() ≈ 1.0019 at 15 °C, 1 for the scf basis; as the
+        // standard-gas categories: a standard volume in the numerator ÷ k — fewer Sm³ — in the denominator × k)
+        var gk = 1;
+        try { var GB = G.WTS_units && G.WTS_units.gasBasis; if (met && GB && typeof GB.k === 'function') { var k0 = +GB.k({ Tb_F: T_SC - 459.67, Pb_psia: P_SC }); if (k0 > 0 && isFinite(k0)) gk = k0; } } catch (e) { gk = 1; }
+        var bgM = function (b) { return b * gk; };
         h += '<div class="rbox"><div class="rbox-title">Gas Properties</div>' +
-            _row('Bg', met ? _sig(r.Bg_ft3scf, 4) + ' rm³/sm³' : _sig(r.Bg_ft3scf, 4) + ' ft³/scf') +
-            _row('Bg (reservoir barrels)', met ? _sig(r.Bg_ft3scf * 1000, 4) + ' rm³/10³ sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
-            _row('Expansion factor E', _sig(r.E, 4) + (met ? ' sm³/rm³' : ' scf/ft³')) +
+            _row('Bg', met ? _sig(bgM(r.Bg_ft3scf), 4) + ' rm³/Sm³' : _sig(r.Bg_ft3scf, 4) + ' ft³/scf') +
+            _row('Bg (reservoir barrels)', met ? _sig(bgM(r.Bg_ft3scf) * 1000, 4) + ' rm³/10³ Sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
+            _row('Expansion factor E', met ? _sig(r.E / gk, 4) + ' Sm³/rm³' : _sig(r.E, 4) + ' scf/ft³') +
             _row('Gas density', _us(r.rho, 'density', 4, 'lb/ft³')) +
             _row('Viscosity (Lee–Gonzalez–Eakin)', _us(r.mu, 'viscosity', 4, 'cp')) +
             ((r.co2 + r.h2s + r.n2) > 0 ? _row('Standing N2/CO2/H2S viscosity correction (included)', (r.muDelta >= 0 ? '+' : '') + _us(r.muDelta, 'viscosity', 3, 'cp')) : '') +
@@ -697,11 +702,11 @@
         if (r.sep) {
             var s = r.sep;
             h += '<div class="rbox"><div class="rbox-title">At Separator Conditions</div>' +
-                _row('Separator pressure', _u(s.p, 'pressure', 1, 'psia')) +
+                _row('Separator pressure', _u(s.p, 'pressureA', 1, 'psia')) +
                 _row('Separator temperature', _u(s.t, 'temperature', 1, '°F')) +
                 _row('Z, Dranchuk–Abou-Kassem', _fmt(s.zDAK, 4)) +
                 _row('Z, Hall–Yarborough', _fmt(s.zHY, 4)) +
-                _row('Bg', met ? _sig(s.Bg_ft3scf, 4) + ' rm³/sm³' : _sig(s.Bg_ft3scf, 4) + ' ft³/scf') +
+                _row('Bg', met ? _sig(bgM(s.Bg_ft3scf), 4) + ' rm³/Sm³' : _sig(s.Bg_ft3scf, 4) + ' ft³/scf') +
                 _row('Gas density', _us(s.rho, 'density', 4, 'lb/ft³')) +
                 _row('Viscosity (Lee–Gonzalez–Eakin)', _us(s.mu, 'viscosity', 4, 'cp')) +
                 _row('Supercompressibility Fpv = √(Zb/Z)', _fmt(s.Fpv, 4) + ' (Zb ' + _fmt(s.Zb, 5) + ')') +
@@ -715,19 +720,19 @@
         h += '<div class="rbox"><div class="rbox-title">Checks</div>' + v + '</div>';
         // 6 — Z vs pressure
         h += '<div class="rbox"><div class="rbox-title">Z vs Pressure at ' + _u(r.t, 'temperature', 1, '°F') + '</div>' +
-            '<div style="overflow-x:auto"><table class="dtable"><thead><tr><th>Pressure (' + _lab('pressure', 'psia') + ')</th><th>Ppr</th>' +
-            '<th>Z (DAK)</th><th>Z (HY)</th><th>Bg (' + (met ? 'rm³/sm³' : 'ft³/scf') + ')</th></tr></thead><tbody>';
+            '<div style="overflow-x:auto"><table class="dtable"><thead><tr><th>Pressure (' + _lab('pressureA', 'psia') + ')</th><th>Ppr</th>' +
+            '<th>Z (DAK)</th><th>Z (HY)</th><th>Bg (' + (met ? 'rm³/Sm³' : 'ft³/scf') + ')</th></tr></thead><tbody>';
         for (var j = 0; j < r.table.length; j++) {
             var t = r.table[j];
             h += '<tr><td>' + _fmt(_dv(t.p, 'pressure'), 0) + '</td><td>' + _fmt(t.Ppr, 3) + '</td><td>' + _fmt(t.zDAK, 4) +
-                '</td><td>' + _fmt(t.zHY, 4) + '</td><td>' + _sig(t.Bg_ft3scf, 4) + '</td></tr>';
+                '</td><td>' + _fmt(t.zHY, 4) + '</td><td>' + _sig(met ? bgM(t.Bg_ft3scf) : t.Bg_ft3scf, 4) + '</td></tr>';
         }
         h += '</tbody></table></div>' +
             '<div class="chart-wrap"><canvas id="gp_chart" width="600" height="320"></canvas></div></div>';
         // 7 — notes
         h += '<div><b>Notes</b> Pseudo-criticals: Sutton (1985) for the hydrocarbon part, Kay mixing for N2, CO2 and H2S, ' +
             'then the Wichert–Aziz (1972) correction. Bg, density, viscosity, cg and the speed of sound use the DAK Z. ' +
-            'Standard conditions 14.696 psia and 60 °F. Viscosity is Lee–Gonzalez–Eakin at the total gas gravity; with N2, CO2 or ' +
+            'Standard conditions 14.696 psia and 60 °F' + (gk !== 1 ? ' (Bg and E per Sm³ at 15 °C / 101.325 kPa)' : '') + '. Viscosity is Lee–Gonzalez–Eakin at the total gas gravity; with N2, CO2 or ' +
             'H2S the Standing (1981) corrections (Carr–Kobayashi–Burrows chart inserts) are added to the low-pressure term and ' +
             'scaled by the same dense-gas ratio (v3.0; before, no impurity correction). Ideal k is Cp°/Cv° at the flowing ' +
             'temperature: Cp° of a paraffin gas of the hydrocarbon molecular weight (interpolated between methane, ethane and ' +
@@ -754,7 +759,7 @@
             { label: 'Given pressure', color: '#3fb950', data: [{ x: _dv(r.p, 'pressure'), y: r.zDAK }], points: true, width: 0.001 }
         ];
         try {
-            drawLineChart(cv, ds, { xLabel: 'Pressure (' + _lab('pressure', 'psia') + ')', yLabel: 'Z', xMin: 0, xDec: 0, yDec: 2 });
+            drawLineChart(cv, ds, { xLabel: 'Pressure (' + _lab('pressureA', 'psia') + ')', yLabel: 'Z', xMin: 0, xDec: 0, yDec: 2 });
         } catch (e) { /* chart is cosmetic */ }
     }
 

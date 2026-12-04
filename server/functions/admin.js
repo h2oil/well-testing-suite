@@ -21,6 +21,13 @@
 // audit row on the admin's chain (actor 'admin', action admin.summary / admin.users / admin.user / admin.invite — add and list); a signed-in non-admin's
 // call writes 'admin.denied' (actor 'user'; the first 30 an hour, rate adminDeniedUserHour, still 404 after). Parameters and
 // bodies are checked only behind the gate, and core/app.js answers 404 for any refusal before the handler. The search text and invited addresses are never written to the audit.
+//
+// Step-up (4.7 review fix, accounts-2): what is opened with an account's key ring — full addresses, profiles, project summaries —
+// is shown only to an admin session confirmed with an e-mail code in the last 10 minutes (stepup_at, session.js; a provider
+// sign-in never sets it). Without it the summary leaves out byCompany / topClients / topFields and the user list carries
+// masked addresses (V.maskEmail) and no profile or work, both with masked:true; a search (q filters on opened addresses) and
+// GET /admin/users/:id answer 403 reauth to an admin (never to anyone else: they still get 404). Every read is audited with
+// detail.unlocked.
 
 const { fail, ApiError } = require('../core/errors');
 const V = require('../core/validate');
@@ -39,8 +46,11 @@ const SCAN = 500;                                    // rows read per batch whil
 function adminBidxs(ctx) { return Array.from(ctx.config.adminEmails || []).map((e) => ctx.keys.emailBidx(e)); }
 
 // the admin gate: fn(unit, s, admins) runs in the session's transaction only for an admin; everyone else → 404 not_found
-async function asAdmin(ctx, fn) {
+// fn(unit, s, admins, unlocked): unlocked = the session ran an e-mail code step-up in the last 10 minutes; o.stepup = refuse
+// an admin without it with 403 reauth (the page runs the step-up and repeats the call)
+async function asAdmin(ctx, fn, o) {
   if (!ctx.config.adminEmails || !ctx.config.adminEmails.size) fail('not_found');
+  let admin = false;
   try {
     return await SE.withSession(ctx, {}, async (unit, s) => {
       const a = await A.addresses(unit);
@@ -51,9 +61,13 @@ async function asAdmin(ctx, fn) {
         if (!h.over) await unit.audit('admin.denied', { deviceId: s.deviceId, detail: { route: ctx.endpoint.id } });
         return unit.failAfterCommit('not_found');
       }
-      return fn(unit, s, arr(unit.sql, adminBidxs(ctx)));
+      admin = true;
+      const unlocked = !!s.stepupOk;
+      if (o && o.stepup && !unlocked) fail('reauth');      // nothing was read: the transaction rolls back
+      return fn(unit, s, arr(unit.sql, adminBidxs(ctx)), unlocked);
     });
   } catch (e) {
+    if (admin && e instanceof ApiError && e.code === 'reauth') throw e;
     if (e instanceof ApiError && ['signed_out', 'locked', 'gone', 'reauth', 'paused'].indexOf(e.code) !== -1) fail('not_found');
     throw e;
   }
@@ -124,12 +138,13 @@ function userRow(r, email, ins) {
 }
 
 async function adminSummary(ctx) {
-  const body = await asAdmin(ctx, async (unit, s, admins) => {
+  const body = await asAdmin(ctx, async (unit, s, admins, unlocked) => {
     await R.enforce(unit.sql, 'adminReadUserHour', s.userId);
     const r = (await unit.sql`select wts.admin_summary(${admins}) as v`)[0].v;
-    const ins = Array.from((await insightOf(ctx, unit, admins, null)).values());
+    // the profiles and summaries are opened only behind a fresh step-up (accounts-2)
+    const ins = unlocked ? Array.from((await insightOf(ctx, unit, admins, null)).values()) : [];
     const sums = [].concat(...ins.map((x) => x.summaries));
-    await unit.audit('admin.summary', { actor: 'admin', deviceId: s.deviceId, detail: { users: r.totals.users } });
+    await unit.audit('admin.summary', { actor: 'admin', deviceId: s.deviceId, detail: { users: r.totals.users, unlocked } });
     const n = (v) => Number(v) || 0;
     return {
       generatedAt: new Date().toISOString(),
@@ -141,6 +156,7 @@ async function adminSummary(ctx) {
       byCompany: I.top(ins.map((x) => x.profile && x.profile.company), 20).map((t) => ({ company: t.value, users: t.n })),
       topClients: I.top(sums.map((x) => x.client), 20).map((t) => ({ client: t.value, projects: t.n })),
       topFields: I.top(sums.map((x) => x.field), 20).map((t) => ({ field: t.value, projects: t.n })),
+      masked: !unlocked,
     };
   });
   return { status: 200, body };
@@ -148,10 +164,11 @@ async function adminSummary(ctx) {
 
 async function adminUsers(ctx) {
   // the parameters are checked only behind the gate: a non-admin gets 404 whatever they send
-  const body = await asAdmin(ctx, async (unit, s, admins) => {
+  const body = await asAdmin(ctx, async (unit, s, admins, unlocked) => {
     const limit = parseLimit(ctx.query);
     const cursor = parseCursor(ctx.query);
     const q = parseSearch(ctx.query);
+    if (q && !unlocked) fail('reauth');                 // a search filters on the opened addresses: a step-up first
     await R.enforce(unit.sql, 'adminReadUserHour', s.userId);
     const out = [];
     let before = cursor;
@@ -173,11 +190,12 @@ async function adminUsers(ctx) {
       const last = rows[rows.length - 1];
       before = { at: last.created_us, id: last.id };
     }
-    await unit.audit('admin.users', { actor: 'admin', deviceId: s.deviceId, detail: { limit, n: out.length, search: !!q, page: cursor ? 'next' : 'first' } });
-    const ins = out.length ? await insightOf(ctx, unit, admins, out.map((x) => x.r.id)) : new Map();
+    await unit.audit('admin.users', { actor: 'admin', deviceId: s.deviceId, detail: { limit, n: out.length, search: !!q, page: cursor ? 'next' : 'first', unlocked } });
+    const ins = out.length && unlocked ? await insightOf(ctx, unit, admins, out.map((x) => x.r.id)) : new Map();
     return {
-      users: out.map(({ r, email }) => userRow(r, email, ins.get(r.id))),
+      users: out.map(({ r, email }) => (unlocked ? userRow(r, email, ins.get(r.id)) : userRow(r, V.maskEmail(email) || '', null))),
       next: more && out.length ? makeCursor(out[out.length - 1].r) : null,
+      masked: !unlocked,
     };
   });
   return { status: 200, body };
@@ -188,7 +206,7 @@ async function adminUser(ctx) {
     await R.enforce(unit.sql, 'adminReadUserHour', s.userId);
     const id = String(ctx.params.id || '');
     const r = UUID_RE.test(id) ? (await unit.sql`select * from wts.admin_user_get(${admins}, ${id}::uuid)`)[0] : null;
-    await unit.audit('admin.user', { actor: 'admin', deviceId: s.deviceId, target: r ? r.id : null, detail: { found: !!r } });
+    await unit.audit('admin.user', { actor: 'admin', deviceId: s.deviceId, target: r ? r.id : null, detail: { found: !!r, unlocked: true } });
     if (!r) return unit.failAfterCommit('not_found');
     // the projects' own names (meta_enc) are never opened here: the name shown is the one in the summary the page sent with a
     // save (privacy notice v2, "Accounts"); a project without a summary — or of an account that has not accepted the current
@@ -202,7 +220,7 @@ async function adminUser(ctx) {
         summary, summaryAt: summary ? iso(p.summary_at) : null };
     });
     return { user: userRow(r, openEmail(ctx, r), ins), projects };
-  });
+  }, { stepup: true });
   return { status: 200, body };
 }
 

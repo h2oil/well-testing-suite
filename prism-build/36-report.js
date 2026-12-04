@@ -1712,9 +1712,10 @@ var PROV_LABELS = { user: 'entered', sample: 'demo data', dataset: 'from the dat
 function _provLabel(p) { return PROV_LABELS[p] || (p ? _humanize(p) : ''); }
 
 // Volumes: rounded, with thousands separators and the fluid's volume unit.
+function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
 function _vol(v, u, bare) {
     if (!_isNum(v)) return '';
-    var s = Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    var s = Math.round(v).toString(); if (!_f47dc()) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return bare ? s : s + ' ' + ((u && u.vol) || 'STB');
 }
 function _declineHTML(d, u, pdf) {

@@ -32,12 +32,12 @@
     "flareghg": "res-d 491 348 4e7efb51,view-d 1280 800 d0fa0ba8,view-p 780 1688 230ff59a",
     "flowline": "res-d 987 454 8228db6f,view-d 1280 800 06daa701,view-p 780 1688 10373e9a",
     "fluid": "view-d 1280 800 b0359383,view-p 780 1688 dd2716f7",
-    "gascalc": "view-d 1280 800 c2c43012,view-p 780 1688 5438eb1b",
-    "gasdeliv": "points-d 491 600 8732e7d7,res-d 496 640 f6976573,view-d 1280 800 35e51e80,view-p 780 1688 173d97f2",
+    "gascalc": "view-d 1280 800 46e9c574,view-p 780 1688 89804a99",
+    "gasdeliv": "points-d 491 592 2e544022,res-d 496 597 fef2e5c5,view-d 1280 800 79c98286,view-p 780 1688 f000d13d",
     "gaslift": "res-d 987 611 079651fd,system-d 982 378 dea42f65,view-d 1280 800 25758aec,view-p 780 1688 70b62306",
-    "gaspvt": "card-d 491 267 47928852,card-p 756 510 29498456,view-d 1280 800 3e9d7b95,view-p 780 1688 654cea4a",
+    "gaspvt": "card-d 491 267 47928852,card-p 756 510 b5130c92,view-d 1280 800 adfcfd61,view-p 780 1688 b739d1f9",
     "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 6dbd598f",
-    "h2sroe": "res-d 454 445 8422de94,view-d 1280 800 9ecdf2df,view-p 780 1688 7701a110",
+    "h2sroe": "res-d 454 445 d21c980b,view-d 1280 800 3cb58b2e,view-p 780 1688 9e282456",
     "heater": "view-d 1280 800 c215c256,view-p 780 1688 b55b4ddf",
     "help": "view-d 1280 800 7847caa4,view-p 780 1688 4fe4cd44",
     "historian": "export-d 982 331 b86996b1,view-d 1280 800 6442b9ee,view-p 780 1688 38ed2737",
@@ -48,20 +48,20 @@
     "mcfshr": "view-d 1280 800 e90bec41,view-p 780 1688 b5ae245d",
     "modbus": "devs-d 945 82 749f6aa5,sum-d 982 255 83e4c1e6,view-d 1280 800 bba2f1fc,view-p 780 1688 66e4776e",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 4f70cdef",
-    "oilipr": "points-d 491 416 c3bb4800,res-d 491 619 9d465f6a,view-d 1280 800 1abd2256,view-p 780 1688 0c6c865e",
+    "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 84c67d03",
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6c93990,view-p 780 1688 b4535154",
     "pipelife": "res-d 940 76 96558a57,view-d 1280 800 8ed850b2,view-p 780 1688 0af05196",
     "pipesz": "ero-d 454 429 be9a7d62,view-d 1280 800 bf0131ed,view-p 780 1688 cf57a994",
-    "prism": "dfit-aca-d 622 257 40b6b215,dfit-board-d 648 635 9031b4d9,dfit-plan-d 549 290 08283526,dfit-tri-d 648 635 4c461fe5,load-d 324 528 78213a33,rail-d 341 604 10204018,tools-d 1280 800 b5709ad6,view-d 1280 800 ee011959,view-p 780 1688 ccdf6c57",
+    "prism": "dfit-aca-d 622 257 40b6b215,dfit-board-d 648 635 9031b4d9,dfit-plan-d 549 290 08283526,dfit-tri-d 648 635 4c461fe5,load-d 324 528 78213a33,rail-d 341 604 10204018,tools-d 1280 800 8cd3fa16,view-d 1280 800 988d7220,view-p 780 1688 ccdf6c57",
     "privacy": "view-d 1280 800 954ea29b,view-p 780 1688 13d63a80",
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 bbb6c233,view-p 780 1688 6955910f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 011c149a",
-    "pumpsz": "view-d 1280 800 cf2117d4,view-p 780 1688 ed22e300",
-    "releasenotes": "view-d 1280 800 e0789202,view-p 780 1688 bec72d83",
-    "scale": "card-d 431 267 52db40a0,card-p 756 510 73b70afe,view-d 1280 800 dec8fef7,view-p 780 1688 2b542a04",
+    "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 5ab9489f",
+    "releasenotes": "view-d 1280 800 a3e9e7b3,view-p 780 1688 c50faa61",
+    "scale": "card-d 431 267 52db40a0,card-p 756 510 226ab80c,view-d 1280 800 45f67592,view-p 780 1688 8db2e33f",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 f2bbb50e",
-    "sephand": "res-d 491 217 e112f798,view-d 1280 800 e238ce1a,view-p 780 1688 5cc8127e",
+    "sephand": "res-d 491 217 6d084473,view-d 1280 800 7bc93501,view-p 780 1688 9a0d0c33",
     "sepqc": "res-d 491 239 58385532,view-d 1280 800 d820f509,view-p 780 1688 88fa2d9c",
     "seprate": "view-d 1280 800 0ef1d89e,view-p 780 1688 d6524cfd",
     "solgor": "calc-d 491 551 eac40ac6,res-d 449 224 c8e07ca1,view-d 1280 800 94b6bdd0,view-p 780 1688 351b540a",
@@ -70,7 +70,7 @@
     "turbmeter": "res-d 449 391 0568342c,view-d 1280 800 cf5b3e96,view-p 780 1688 0b01ce79",
     "units": "view-d 1280 800 aec84353,view-p 780 1688 ed7f5b97",
     "vdrop": "view-d 1280 800 afd58e50,view-p 780 1688 0dc0785d",
-    "vessel": "view-d 1280 800 4d6a7d0f,view-p 780 1688 6968077f",
+    "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 ac917dd1",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
     "wellkill": "res-d 611 315 361d37d8,view-d 1280 800 3bddfaee,view-p 780 1688 801538b1",
     "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 452c6a6d,view-p 780 1688 d4c9432b",
@@ -80,7 +80,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8264720;   // total size of the image files (the offline download label)
+  M.bytes = 8268908;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

@@ -1,4 +1,4 @@
-// Help content: Separation & Process (docs/HELP-GUIDE-PLAN.md §4, WP-C7). Data only.
+// Help content: Separation & Process (docs/HELP-GUIDE-PLAN.md §4, WP-C7).
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -48,7 +48,7 @@ tips: ['Low pressure tends to fail the gas check; high liquid rates fail retenti
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
-g.sephand = A(S('sephand', 'edc0b8df', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
+g.sephand = A(S('sephand', '638a977e', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
 purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
 what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
 'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],
@@ -77,7 +77,7 @@ refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['sepra
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', 'f844ff57', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', 'd480b243', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
@@ -97,7 +97,7 @@ what: ['Shell t = P·R / (S·E − 0.6·P); head t = P·D / (2·S·E − 0.2·P)
 when: ['Checking a vessel or spool for a design pressure.', 'Comparing a measured wall with the minimum.'],
 steps: [F('Vessel & Pipe'), 'In **Cylindrical Shell — ASME** enter the **Design Pressure** ① and the other fields.', 'Select **Calculate Shell** ②. Read the walls and the validity line.',
 'For a head, fill **2:1 Elliptical Head — ASME** and select **Calculate Head**.'],
-inputs: [I('Design Pressure', 'vs_p', '{{1440|pressure}}'), I('Inside Radius', 'vs_r', '{{24|lengthSmall}}'), I('Allowable Stress', 'vs_s', '{{17500|pressure}}', 'From the code table.'),
+inputs: [I('Design Pressure', 'vs_p', '{{1440|pressureG}}'), I('Inside Radius', 'vs_r', '{{24|lengthSmall}}'), I('Allowable Stress', 'vs_s', '{{17500|pressure}}', 'From the code table.'),
 I('Joint Efficiency', 'vs_e', 0, '0 to 1.'), I('Corrosion Allowance', 'vs_ca', '{{0.125|lengthSmall}}'), I('Design Pressure', 'vh_p', 0, 'Head card.'), I('Inside Diameter', 'vh_d', '{{42|lengthSmall}}'),
 I('Allowable Stress', 'vh_s'), I('Joint Efficiency', 'vh_e'), I('Corrosion Allowance', 'vh_ca')],
 outputs: [O('Min Wall (with CA)', 'The minimum to accept.')],
@@ -132,7 +132,7 @@ steps: [F('Pump Sizing'), 'Fill **Process Conditions** ① and **System**.', 'En
 inputs: [I('Flow Rate', 'ps_q', '{{5000|liquidRate}}'), I('Liquid Type', 'ps_liq'), I('API Gravity', 'ps_api', 0, 'Crude oil only.'), I('Viscosity', 'ps_mu', '{{5|viscosity}}'),
 I('Temperature', 'ps_t', 0, NU), I('Suction Pressure', 'ps_ps', '{{50|pressureG}}'), I('Discharge Pressure', 'ps_pd', '{{300|pressureG}}'),
 I('Static Head - Suction', 'ps_hs'), I('Static Head - Discharge', 'ps_hd'), I('Suction Pipe Length', 'ps_ls'), I('Discharge Pipe Length', 'ps_ld'), I('Pipe Size', 'ps_pipe'),
-I('Pump Efficiency', 'ps_eff'), I('Vapour Pressure', 'ps_vp', '{{2|pressure}}', 'Absolute.')],
+I('Pump Efficiency', 'ps_eff'), I('Vapour Pressure', 'ps_vp', '{{2|pressureA}}', 'Absolute.')],
 outputs: [O('Total Dynamic Head', 'In metres.'), O('NPSHa', 'Suction head available.'), O('Pump Type', 'By viscosity.')],
 example: { title: DEF, setup: ['{{5000|liquidRate}}, {{50|pressureG}} to {{300|pressureG}}.'], result: ['238.3 m, 28.09 kW, NPSHa 52.27 m: Centrifugal.'],
 check: P('calcPumpSz', 0, { expectText: ['238.3 m', '28.09 kW', '52.27 m', 'Centrifugal'] }) },

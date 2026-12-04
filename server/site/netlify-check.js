@@ -256,6 +256,12 @@ function checkLive(root, o) {
     LIVE_PUBLIC_REQUIRED.forEach((r) => { if (!listed.has(r)) problems.push('public/' + r + ': required'); });
   }
   if (pub.indexOf('_headers') === -1) problems.push('public/_headers: missing');
+  else {
+    // frame protection of the static page (4.7 review fix, accounts-3): both headers on every path
+    let hd = ''; try { hd = fs.readFileSync(path.join(root, 'public', '_headers'), 'utf8'); } catch (e) { hd = ''; }
+    if (!/^\/\*\n(?:  .+\n)*  X-Frame-Options: (?:DENY|SAMEORIGIN)\n/m.test(hd)) problems.push('public/_headers: no X-Frame-Options on /*');
+    if (!/^\/\*\n(?:  .+\n)*  Content-Security-Policy: frame-ancestors '(?:none|self)'\n/m.test(hd)) problems.push('public/_headers: no enforced frame-ancestors on /*');
+  }
   pub.forEach((r) => { const bad = PUBLIC_FORBIDDEN.find((re) => re.test(r)); if (bad) problems.push('public/' + r + ': forbidden in the publish folder'); });
   // secret values: every server text file (rules of ci/secret-scan.js); PEM private keys anywhere, the published files included
   files.forEach((f) => {

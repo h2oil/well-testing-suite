@@ -54,13 +54,17 @@ module.exports = [
         ['X-Content-Type-Options: nosniff', 'Referrer-Policy: same-origin', 'Strict-Transport-Security: max-age=31536000',
           'Permissions-Policy: publickey-credentials-get=(self), publickey-credentials-create=(self)'].forEach((x) => assert(h.includes(x), 'header ' + x));
         assert(/\/sw\.js\n  Cache-Control: no-cache/.test(h) && /\/well-testing-app\.html\n  Cache-Control: no-cache/.test(h), 'no-cache on page and worker');
-        assert(!/Content-Security-Policy/.test(h), 'no CSP without --api (the live site behaves as v3.4)');
+        // 4.7 (accounts-3): frame protection is enforced on every page; the only enforced CSP is frame-ancestors (no allow-list)
+        assert(/^\/\*\n(?:  .+\n)*  X-Frame-Options: DENY\n/m.test(h), 'X-Frame-Options on /*');
+        assert(/^\/\*\n(?:  .+\n)*  Content-Security-Policy: frame-ancestors 'none'\n/m.test(h), 'enforced frame-ancestors on /*');
+        assert.deepStrictEqual(h.split('\n').filter((l) => /^\s*Content-Security-Policy:/.test(l)).map((l) => l.trim()), ["Content-Security-Policy: frame-ancestors 'none'"], 'the enforced CSP holds frame-ancestors only');
+        assert(!/Content-Security-Policy-Report-Only/.test(h), 'no Report-Only CSP without --api (the live site behaves as v3.4)');
         assert(!fs.existsSync(path.join(out, 'server')) && !fs.existsSync(path.join(out, 'prism-build')), 'no server / build folders');
         const r2 = P.build({ out, api: true, extraConnect: 'collect.analytics.example', extraImg: 'img.analytics.example' });
         const h2 = fs.readFileSync(path.join(out, '_headers'), 'utf8');
         const line = h2.split('\n').find((l) => l.includes('Content-Security-Policy-Report-Only:'));
         assert(line, 'CSP Report-Only with --api');
-        assert(!/^\s*Content-Security-Policy:/m.test(h2), 'never enforced here (enforced at the end of Phase 1)');
+        assert.deepStrictEqual(h2.split('\n').filter((l) => /^\s*Content-Security-Policy:/.test(l)).map((l) => l.trim()), ["Content-Security-Policy: frame-ancestors 'none'"], 'the allow-list is never enforced here (enforced at the end of Phase 1); only the frame policy is');
         assert(line.includes('report-uri /api/v1/csp-report') && line.includes('report-to csp') && h2.includes('Reporting-Endpoints: csp="/api/v1/csp-report"'), 'reports to the API');
         r2.hosts.forEach((x) => assert(line.includes('https://' + x), 'page host in CSP: ' + x));
         assert(line.includes('https://collect.analytics.example') && line.includes('img-src \'self\' data: blob: https://img.analytics.example'), 'owner extras');

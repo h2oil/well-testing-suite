@@ -574,11 +574,11 @@
         h += '<div class="rbox"><div class="rbox-title">Brine Selection Guide</div>' +
             _tbl(_metric() ? ['Brine', 'Max kg/m³', 'Max SG', 'Max ppg', 'Reaches kill fluid', 'Crystallisation / notes']
                            : ['Brine', 'Max ppg', 'Max SG', 'Max kg/m³', 'Reaches kill fluid', 'Crystallisation / notes'], r.brines.map(function (x) {
-                return _metric() ? [x.name, _fmt(x.kgm3, 0), _fixed(x.sg, 2), _fixed(x.ppg, 2), x.reaches ? 'yes' : 'no', x.note]
+                return _metric() ? [x.name, _fmt(x.kgm3, 0), _fixed(x.sg, 2), _fixed(x.ppg, 2), x.reaches ? 'yes' : 'no', String(x.note).replace('Freezes at 32 °F', 'Freezes at 0 °C')]   // 4.7 (units-09)
                                  : [x.name, _fixed(x.ppg, 2), _fixed(x.sg, 2), _fmt(x.kgm3, 0), x.reaches ? 'yes' : 'no', x.note];
             })) +
             bv +
-            _note('Guidance only. Maximum densities are typical values at about 70 °F. Crystallisation temperature rises steeply ' +
+            _note('Guidance only. Maximum densities are typical values at about ' + (_metric() ? '21 °C' : '70 °F') + '. Crystallisation temperature rises steeply ' +
                 'near the maximum density, and pressure raises it further. Brine density falls as temperature rises. Confirm ' +
                 'density at well temperature, crystallisation temperature and compatibility with the fluid supplier.') +
             '</div>';

@@ -58,6 +58,10 @@ jobs:
         working-directory: server
         run: npm ci --ignore-scripts
 
+      - name: Runtime dependency advisories (high or worse fails the release)
+        working-directory: server
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Server tests (throwaway local database cluster)
         working-directory: server
         env:

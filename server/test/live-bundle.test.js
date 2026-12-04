@@ -172,6 +172,23 @@ test.describe('pre-bundled live functions (site/build-live.js)', { skip }, () =>
     } finally { fs.writeFileSync(api, keep); fs.writeFileSync(info, keepInfo); }
   });
 
+  test('4.7 accounts-3: the static page carries frame protection; the check refuses a _headers without it', () => {
+    const hf = path.join(out, 'public', '_headers');
+    const keep = fs.readFileSync(hf, 'utf8');
+    const probs = () => NC.checkLive(out, { uploaded: true }).problems;
+    try {
+      const slash = keep.split(/\n(?=\/)/).find((b) => b.startsWith('/*\n'));
+      assert.ok(slash && slash.includes('\n  X-Frame-Options: DENY') && slash.includes("\n  Content-Security-Policy: frame-ancestors 'none'"), keep);
+      assert.ok(!/Content-Security-Policy: .*script-src/.test(keep), 'the enforced CSP is frame-ancestors only');
+      fs.writeFileSync(hf, keep.replace(/^  X-Frame-Options: .*\n/m, ''));
+      assert.ok(probs().some((p) => /no X-Frame-Options on \/\*/.test(p)), probs().join('\n'));
+      fs.writeFileSync(hf, keep.replace(/^  Content-Security-Policy: frame-ancestors .*\n/m, ''));
+      assert.ok(probs().some((p) => /no enforced frame-ancestors on \/\*/.test(p)), probs().join('\n'));
+      fs.writeFileSync(hf, keep);
+      assert.deepStrictEqual(probs(), []);
+    } finally { fs.writeFileSync(hf, keep); }
+  });
+
   test('reproducible: a second build of the same tree gives the same function files', () => {
     const again = BL.build({ out: path.join(dir, 'again'), commit: 'c0ffee'.repeat(6) + 'abcd', depsCache: DEPS_CACHE });
     for (const k of Object.keys(r.info.bundle.functions)) assert.strictEqual(again.info.bundle.functions[k].sha256, r.info.bundle.functions[k].sha256, k);

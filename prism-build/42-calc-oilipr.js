@@ -371,8 +371,8 @@
     G.WTS_oilipr_fetkCMetric = fetkCMetric;
 
     // ── Page ─────────────────────────────────────────────────────────────
-    var UNITS = { oi_pr: 'pressure', oi_pb: 'pressure', oi_pwfd: 'pressure', oi_prf: 'pressure', oi_qt: 'liquidRate' };
-    for (var ui = 1; ui <= NPTS; ui++) { UNITS['oi_q' + ui] = 'liquidRate'; UNITS['oi_pwf' + ui] = 'pressure'; }
+    var UNITS = { oi_pr: 'pressureA', oi_pb: 'pressureA', oi_pwfd: 'pressureA', oi_prf: 'pressureA', oi_qt: 'liquidRate' };
+    for (var ui = 1; ui <= NPTS; ui++) { UNITS['oi_q' + ui] = 'liquidRate'; UNITS['oi_pwf' + ui] = 'pressureA'; }
 
     // CSV paste / file import of the test points (host WTS_csv, P9): q and pwf,
     // converted to BPD / psia; values without a unit are in the page's units.
@@ -381,7 +381,7 @@
         columns: [
             { key: 'q', label: 'Rate q', kind: 'liquidRate', cat: 'liquidRate', required: true, positive: true,
               names: ['q', 'qo', 'ql', 'rate', 'rate q', 'oil rate', 'liquid rate', 'flow rate', 'q oil', 'test rate'] },
-            { key: 'pwf', label: 'pwf', kind: 'pressure', cat: 'pressure', required: true, positive: true,
+            { key: 'pwf', label: 'pwf', kind: 'pressure', cat: 'pressureA', required: true, positive: true,
               names: ['pwf', 'p wf', 'pwf abs', 'flowing pressure', 'bottomhole flowing pressure', 'bhfp', 'fbhp'] }
         ],
         hint: 'One row per test point (up to ' + NPTS + '). Header names q and pwf in any order, units in brackets, e.g. <b>q (STB/d)</b>, <b>q [m3/d]</b>, ' +
@@ -426,17 +426,17 @@
             '<div>' +
             '<div class="card"><div class="card-title">Reservoir &amp; Method</div><div class="fg">' +
             '<div class="fg-item"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div>' +
-            _field('oi_pr', 'Average reservoir pressure, absolute (psia)', '2400') +
-            _field('oi_pb', 'Bubble-point pressure, absolute (psia)', '2400') +
+            _field('oi_pr', 'Average reservoir pressure (psia)', '2400') +
+            _field('oi_pb', 'Bubble-point pressure (psia)', '2400') +
             _field('oi_fe', 'Flow efficiency FE, Standing', '1.0') +
-            _field('oi_pwfd', 'Flowing pressure for rate readout, absolute (psia)', '1200') +
+            _field('oi_pwfd', 'Flowing pressure for rate readout (psia)', '1200') +
             _field('oi_qt', 'Target rate for pressure readout (BPD)', '150') +
-            _field('oi_prf', 'Future average reservoir pressure, absolute (psia)', '') +
+            _field('oi_prf', 'Future average reservoir pressure (psia)', '') +
             '</div></div>' +
             '<div class="card"><div class="card-title">Test Points</div>' +
             '<div style="overflow-x:auto"><table class="dtable" id="oi_pts"><thead><tr><th>#</th>' +
             '<th data-wts-unit-label="liquidRate">Rate q (' + _lab('liquidRate', 'BPD') + ')</th>' +
-            '<th data-wts-unit-label="pressure">pwf, abs (' + _lab('pressure', 'psia') + ')</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            '<th data-wts-unit-label="pressureA">pwf, abs (' + _lab('pressureA', 'psia') + ')</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
             '<div style="font-size:12px;color:var(--text2);margin-top:6px">Vogel and straight-line PI use test point 1; Fetkovich fits every filled row.</div>' +
             '<div id="oi_csv_host"></div>' +
             '<div class="btn-row"><button class="btn btn-primary" id="oi_go" onclick="calcOilIPR()">Calculate</button></div>' +
@@ -478,7 +478,7 @@
         }
         var inp = _readInputs();
         var fmtUI = {
-            p: function (v) { return _u(v, 'pressure', 1, 'psia'); },
+            p: function (v) { return _u(v, 'pressureA', 1, 'psia'); },
             q: function (v) { return _u(v, 'liquidRate', 1, 'BPD'); }
         };
         var r = compute(inp, fmtUI);
@@ -536,7 +536,7 @@
             h += '<div style="color:' + col + ';margin:6px 0">' + _esc(vd.text) + '</div>';
         });
 
-        var qL = _lab('liquidRate', 'BPD'), pL = _lab('pressure', 'psia'), anyHeld = false;
+        var qL = _lab('liquidRate', 'BPD'), pL = _lab('pressureA', 'psia'), anyHeld = false;
         h += '<div class="rbox"><div class="rbox-title">IPR Table</div><div style="overflow-x:auto"><table class="dtable" id="oi_tbl"><thead><tr>' +
             '<th>pwf (' + pL + ')</th><th>q (' + qL + ')</th>' + (r.future ? '<th>q future (' + qL + ')</th>' : '') + '</tr></thead><tbody>';
         r.table.forEach(function (row) {
@@ -571,7 +571,7 @@
         if (tp.length) ds.push({ label: 'Test points', color: '#3fb950', data: tp, points: true, width: 0.001 });
         try {
             draw(cv, ds, {
-                xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressure', 'psia') + ')',
+                xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')',
                 xMin: 0, yMin: 0, xDec: 0, yDec: 0
             });
         } catch (e) { /* chart is decorative; results stay valid */ }

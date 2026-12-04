@@ -112,7 +112,7 @@
     }
     function _fmtInt(v) {
         if (!_isNum(v)) return '—';
-        return Math.round(v).toLocaleString('en-US');
+        return ((typeof (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum === 'function') ? (typeof window !== 'undefined' ? window : globalThis).WTS_fmtNum(Math.round(v), 0, 0) : Math.round(v).toLocaleString('en-US'));   // 4.7: the app number format
     }
     // Display in the active unit system (22-units.js). Calcs stay imperial;
     // _u(v, cat, dp, impLabel) formats a canonical value for the screen.
@@ -2483,7 +2483,7 @@
                     + '</tr>';
             }
             var lossTxt = (inhibKey === 'methanol')
-                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ m³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
+                ? (_cj() ? 'incl. methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ Sm³/d' : 'MMscf/d') + ' (K-value correlation at each node)'
                          : 'incl. 30% vapour-phase allowance')
                 : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance';
             var allWarn = results.warnings.slice();
