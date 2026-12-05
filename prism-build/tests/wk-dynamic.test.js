@@ -176,4 +176,28 @@ module.exports = [
       assert.ok(!/NaN|Infinity/.test(JSON.stringify(r)), 'no NaN');
     },
   },
+  {
+    name: 'WKD8 fromWcd (R-DK3): p̄r psia → psig (− 14.696), p_exit 0, the path segments from WTS_wp_well.segmentsFor on the WCD model; annulus → tubing injection; compute runs on it',
+    wp: WP,
+    opts: HD.opts(),
+    run(app, assert) {
+      const W = app.win, D = W.WTS_wk_dynamic, S = require(path.join(__dirname, '_wellperf-shapes.js'));
+      const M = J(S.FIX.oilWell), strs = M.well.strings;
+      strs.push({ kind: 'casing', tubKey: null, rough: 0.0006, topMd: 0, botMd: strs[strs.length - 1].topMd, id: 6.276, od: 7, wall: 0.362 });
+      const a = D.fromWcd(null, app.toWin(M), 'annulus');
+      assert.ok(a.ok, JSON.stringify(a.errors));
+      near(assert, a.input.p_res_psig, M.res.pr - 14.696, 'p̄r psia → psig', 1e-9);
+      assert.strictEqual(a.input.p_exit_psig, 0, 'exit 0 psig');
+      assert.ok(a.warnings.some((w) => w.code === 'NO_WCD_RUN'), 'no WCD run in memory: note');
+      const sg = a.input.path.segments;
+      assert.ok(sg.length >= 1 && sg.some((x) => x.kind === 'annulus'), 'annulus segments');
+      near(assert, Math.max.apply(null, sg.map((x) => Math.max(x.tvd0, x.tvd1))), a.input.path.tvd_ft, 'deepest segment = mid-perforation TVD', 1e-6);
+      assert.strictEqual(a.input.inj.kind, 'pipe', 'annulus blowout → kill down the tubing');
+      const r = D.compute(app.toWin(Object.assign({}, a.input, { kill_ppg: 7, rheo: { model: 'newtonian', mu_cp: 1 } })));
+      assert.ok(r.ok && r.minRate && r.minRate.gpm > 0, 'compute on the pulled path: ' + JSON.stringify(r.errors));
+      const t = D.fromWcd({ paths: [{ key: 'tubing', label: 'tubing', base: { q: 1816 } }], rateUnit: 'STB/d', spec: {} }, app.toWin(M), 'tubing');
+      assert.ok(t.ok && t.input.inj.kind === 'none' && t.wcdRate.q === 1816, 'tubing: separate injection line; the WCD rate travels');
+      assert.strictEqual(D.fromWcd(null, null, 'tubing').code, 'NO_MODEL');
+    },
+  },
 ];
