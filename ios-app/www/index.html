@@ -132289,6 +132289,7 @@ pipesz: {
         var rsw = _rheoSel().warn, kr = _byId('wk_res');
         if (rsw && kr && a.ok) kr.insertAdjacentHTML ? kr.insertAdjacentHTML('afterbegin', _warn(_esc(rsw))) : (kr.innerHTML = _warn(_esc(rsw)) + kr.innerHTML);
         _dkToggle();
+        _listSync();
         if (_dkOpen()) _calcDyn(a);
         G.WTS_state = G.WTS_state || {};
         G.WTS_state.wellkill = {
@@ -132336,6 +132337,10 @@ pipesz: {
         wk_dk_ppg: 'densityLiquid', wk_dk_injd: 'lengthSmall', wk_dk_hhp: 'power' };
     var DK_LABEL = 'provisional — not verified against a published example';
     var DK = { pulled: null };
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    (G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); })({
+        key: 'wk.bullhead.rheology', module: 'wellkill', title: 'Bullhead friction with a non-Newtonian kill fluid (Bingham, power law, Herschel-Bulkley from the project fluid list)', status: 'provisional', kind: 'method',
+        source: 'the hydraulics engine WTS_hydraulics (hydr.* rows); Newtonian (Bourgoyne et al. 1986) stays the default', test: 'wk-v53.test.js WK-RH-1', usedBy: ['wellkill'], isDefault: false });
     function _fluids() {
         try { var ls = G.localStorage; var a = ls ? JSON.parse(ls.getItem(FLUIDS_KEY) || '[]') : []; return Array.isArray(a) ? a.filter(function (f) { return f && typeof f.id === 'string'; }).slice(0, 8) : []; } catch (e) { return []; }
     }
@@ -132356,19 +132361,42 @@ pipesz: {
         var on = _str('wk_rheo') === 'fluid';
         ['wk_rheo', 'wk_rh_fluid'].forEach(function (id) { var e = _byId(id), it = e && e.closest ? e.closest('.fg-item') : null; if (it && it.classList) it.classList.toggle('rp-skip', !on); });
     }
-    // the pump curve and the sensitivity lists are typed in field units in both unit systems (gpm, psi, ppg; labelled so), so a unit
-    // switch never re-reads typed text in other units
+    // the pump curve and the sensitivity lists are typed in the display units; the hidden wk_dk_lsys (autosaved with them) records the unit
+    // system they were written in, and a list written in the other system is rewritten once (a unit switch, a restore) — the wellperf
+    // wpls_sys rule — so typed text is never read in the wrong units
+    var LIST_CATS = { wk_dk_gppg: ['densityLiquid'], wk_dk_ggpm: ['liquidRateSmall'], wk_dk_curve: ['liquidRateSmall', 'pressure'] };
+    function _sysNow() { return _metric() ? 'metric' : 'imperial'; }
+    function _cv(v, cat, from, to) { var U = G.WTS_units; return (from === to || !U || !U.convertCategory) ? v : U.convertCategory(v, cat, from, to); }
+    function _r6(v) { return String(+v.toPrecision(6)); }
+    function _listSync() {
+        var ls = _byId('wk_dk_lsys'), now = _sysNow(); if (!ls) return;
+        var was = ls.value === 'metric' || ls.value === 'imperial' ? ls.value : now;
+        if (was !== now) {
+            Object.keys(LIST_CATS).forEach(function (id) {
+                var e = _byId(id); if (!e || !String(e.value || '').trim()) return;
+                var cats = LIST_CATS[id];
+                if (id === 'wk_dk_curve') e.value = String(e.value).split(/\r?\n/).map(function (l) { var p = l.trim().split(/[\s;\t]+/); if (p.length < 2) return l; var a = parseFloat(p[0].replace(',', '.')), b = parseFloat(p[1].replace(',', '.')); return (_fin(a) && _fin(b)) ? _r6(_cv(a, cats[0], was, now)) + ' ' + _r6(_cv(b, cats[1], was, now)) : l; }).join('\n');
+                else e.value = String(e.value).replace(/;/g, ' ').trim().split(/\s+/).map(function (t) { var v = parseFloat(t.replace(',', '.')); return _fin(v) ? _r6(_cv(v, cats[0], was, now)) : t; }).join(' ');
+            });
+        }
+        ls.value = now;
+        var lab = function (id, t) { var l = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('label[for="' + id + '"]') : null; if (l) l.textContent = t; };
+        lab('wk_dk_curve', _curveLabel()); lab('wk_dk_gppg', _gppgLabel()); lab('wk_dk_ggpm', _ggpmLabel());
+    }
+    function _curveLabel() { return 'Pump curve: rate and maximum pressure per line (' + (_metric() ? 'L/min, kPa' : 'gpm, psi') + ')'; }
+    function _gppgLabel() { return 'Sensitivity densities, up to 10 (' + (_metric() ? 'kg/m³' : 'ppg') + ')'; }
+    function _ggpmLabel() { return 'Sensitivity rates, up to 12 (' + (_metric() ? 'L/min' : 'gpm') + ')'; }
     function _lst(id) {
-        var s = _str(id).replace(/;/g, ' ').trim();
+        var s = _str(id).replace(/;/g, ' ').trim(), cat = LIST_CATS[id][0], sys = _sysNow();
         if (!s) return [];
-        return s.split(/[\s]+/).map(function (t) { var v = parseFloat(t.replace(',', '.')); return _fin(v) ? v : null; }).filter(function (v) { return v != null; });
+        return s.split(/[\s]+/).map(function (t) { var v = parseFloat(t.replace(',', '.')); return _fin(v) ? _cv(v, cat, sys, 'imperial') : null; }).filter(function (v) { return v != null; });
     }
     function _curve() {
         var out = [];
         _str('wk_dk_curve').split(/\r?\n/).forEach(function (l) {
             var p = l.trim().split(/[\s;\t]+/); if (p.length < 2) return;
             var q = parseFloat(p[0].replace(',', '.')), pp = parseFloat(p[1].replace(',', '.')); if (!_fin(q) || !_fin(pp)) return;
-            out.push([q, pp]);
+            out.push([_cv(q, 'liquidRateSmall', _sysNow(), 'imperial'), _cv(pp, 'pressure', _sysNow(), 'imperial')]);
         });
         return out;
     }
@@ -132445,7 +132473,7 @@ pipesz: {
         h += '<div class="rbox"><div class="rbox-title">Dynamic Kill</div>' +
             (DK.pulled ? _row('Blowout path', 'Well Performance ' + _esc(DK.pulled.label || DK.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)') : _row('Blowout path', inp.path.kind === 'annulus' ? 'annulus ' + _fixed(inp.path.d2_in, 3) + ' × ' + _fixed(inp.path.d1_in, 3) + ' in' : 'pipe ' + _fixed(inp.path.d_in, 3) + ' in')) +
             _row('Static kill density', _ppgTriple(r.staticKill.ppg)) +
-            _row('Static kill density rounded up', _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
+            _row('Static kill density rounded up', _metric() ? _den(r.staticKill.ppgUp) : _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
             _row('Kill fluid hydrostatic', P(r.hyd_psi)) +
             (k ? _row('Minimum kill rate', Q(k.gpm) + ' · ' + _fmt(k.bpm, 2) + ' bbl/min') + _row('Blowout path at the kill rate: regime / Reynolds number', String(k.regime || '—') + ' / ' + _fmt(k.nre, 0)) : '') +
             (m ? _row('BHP at the kill rate', P(m.bhp)) + (m.pPump != null ? _row('Pump pressure at the kill rate', P(m.pPump)) + _row('Hydraulic power', _u(m.hhp, 'power', 0, 'hp')) : '') +
@@ -132503,7 +132531,8 @@ pipesz: {
         var D = G.WTS_wk_dynamic, Mm = G.WTS_wp_model, msg = _byId('wk_dk_pullmsg');
         var say = function (t) { if (msg) msg.innerHTML = t; };
         if (!D || D.NOT_BUILT || !Mm || typeof Mm.read !== 'function') { say(_warn('Well Performance is not loaded.')); return; }
-        var S = G.WTS_state && G.WTS_state.wcd, wr = S && S.result && S.result.ok ? S.result : null, key = _str('wk_dk_wpath');
+        var S = G.WTS_state && G.WTS_state.wcd, wr = S && S.result && S.result.ok && !S.stale ? S.result : null, key = _str('wk_dk_wpath');
+        var staleNote = (S && S.result && S.stale) ? _warn('The last worst-case discharge run is from previous inputs: it is not used; the path is taken from the stored well model.') : '';
         if (key === 'auto' || !key) key = wr && wr.maxP10 ? wr.maxP10.key : 'tubing';
         var r = D.fromWcd(wr, Mm.read(), key);
         if (!r || !r.ok) { say(_bad(_esc((r && r.errors && r.errors[0]) || 'The path could not be taken from the well model.'))); return; }
@@ -132512,7 +132541,7 @@ pipesz: {
         set('wk_dk_pres', r.input.p_res_psig); set('wk_dk_pexit', 0); set('wk_dk_md', r.input.path.md_ft); set('wk_dk_tvd', r.input.path.tvd_ft);
         var pe = _byId('wk_dk_path'); if (pe) pe.value = r.input.path.kind === 'annulus' ? 'annulus' : 'pipe';
         say(_ok('Path taken from Well Performance: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
-            (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''));
+            staleNote + (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''));
         G.calcWellKill();
     }
     function _dkUnpull() { DK.pulled = null; var m = _byId('wk_dk_pullmsg'); if (m) m.innerHTML = ''; G.calcWellKill(); }
@@ -132522,19 +132551,20 @@ pipesz: {
             '<div class="fg"><div class="fg-item"><label for="wk_dk_on"><input type="checkbox" id="wk_dk_on"> Open the dynamic kill (kill rate and density to stop a flowing well; provisional)</label></div></div>' +
             '<div id="wk_dk_body" style="display:none"><div class="fg">' +
             _sel('wk_dk_path', 'Blowout path', [{ v: 'annulus', t: 'Annulus (casing × tubing)' }, { v: 'pipe', t: 'Pipe (tubing or casing bore)' }], 'annulus') +
-            _fg('wk_dk_d2', 'Path ID / casing ID (in), blank = casing below packer (annulus) or tubing (pipe)', '', ' min="0"' + ph) +
-            _fg('wk_dk_d1', 'Tubing OD in the annulus (in), blank = tubing', '', ' min="0"' + ph) +
-            _fg('wk_dk_md', 'Path MD (ft), blank = path TVD', '', ' min="0"' + ph) +
-            _fg('wk_dk_tvd', 'Path TVD (ft), blank = top perforation TVD', '', ' min="0"' + ph) +
-            _fg('wk_dk_pres', 'Reservoir pressure (psi), blank = reservoir pressure above', '', ' min="0"' + ph) +
+            _fg('wk_dk_d2', 'Path ID / casing ID, blank = casing below packer (annulus) or tubing (pipe) (in)', '', ' min="0"' + ph) +
+            _fg('wk_dk_d1', 'Tubing OD in the annulus, blank = tubing (in)', '', ' min="0"' + ph) +
+            _fg('wk_dk_md', 'Path MD, blank = path TVD (ft)', '', ' min="0"' + ph) +
+            _fg('wk_dk_tvd', 'Path TVD, blank = top perforation TVD (ft)', '', ' min="0"' + ph) +
+            _fg('wk_dk_pres', 'Reservoir pressure, blank = reservoir pressure above (psi)', '', ' min="0"' + ph) +
             _fg('wk_dk_pexit', 'Exit pressure at surface (psi)', '0', ' min="0"') +
-            _fg('wk_dk_ppg', 'Kill fluid density (ppg), blank = kill fluid used', '', ' min="0"' + ph) +
+            _fg('wk_dk_ppg', 'Kill fluid density, blank = kill fluid used (ppg)', '', ' min="0"' + ph) +
             _sel('wk_dk_inj', 'Injection path', [{ v: 'pipe', t: 'Down the tubing (out of its bottom)' }, { v: 'annulus', t: 'Down the annulus' }, { v: 'none', t: 'Separate line (no pump pressure)' }], 'pipe') +
-            _fg('wk_dk_injd', 'Injection pipe ID (in), blank = tubing ID', '', ' min="0"' + ph) +
-            '<div class="fg-item"><label for="wk_dk_curve">Pump curve: rate (gpm) and maximum pressure (psi) per line, field units</label><textarea id="wk_dk_curve" rows="4" placeholder="200 5000&#10;400 4500&#10;600 3500&#10;800 2500"></textarea></div>' +
+            _fg('wk_dk_injd', 'Injection pipe ID, blank = tubing ID (in)', '', ' min="0"' + ph) +
+            '<div class="fg-item"><label for="wk_dk_curve">' + _curveLabel() + '</label><textarea id="wk_dk_curve" rows="4" placeholder="200 5000&#10;400 4500&#10;600 3500&#10;800 2500"></textarea></div>' +
             _fg('wk_dk_hhp', 'Pump hydraulic power limit, optional (hp)', '', ' min="0"') +
-            '<div class="fg-item"><label for="wk_dk_gppg">Sensitivity densities (ppg, up to 10)</label><input type="text" id="wk_dk_gppg" value="" placeholder="9 9.5 10"></div>' +
-            '<div class="fg-item"><label for="wk_dk_ggpm">Sensitivity rates (gpm, up to 12)</label><input type="text" id="wk_dk_ggpm" value="" placeholder="300 600 900"></div>' +
+            '<div class="fg-item"><label for="wk_dk_gppg">' + _gppgLabel() + '</label><input type="text" id="wk_dk_gppg" value="" placeholder="9 9.5 10"></div>' +
+            '<div class="fg-item"><label for="wk_dk_ggpm">' + _ggpmLabel() + '</label><input type="text" id="wk_dk_ggpm" value="" placeholder="300 600 900"></div>' +
+            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wk_dk_lsys" tabindex="-1" autocomplete="off" value="' + _sysNow() + '"></div>' +
             _sel('wk_dk_wpath', 'Well Performance path to take', [{ v: 'auto', t: 'Highest P10 of the last run (else tubing)' }, { v: 'tubing', t: 'Tubing' }, { v: 'annulus', t: 'Annulus' }, { v: 'openhole', t: 'Open hole' }], 'auto') +
             '</div><div class="btn-row"><button class="btn btn-secondary" id="wk_dk_pull" type="button">Take the Well Performance worst case</button>' +
             '<button class="btn btn-secondary" id="wk_dk_unpull" type="button">Use the manual conduit</button>' +
@@ -132544,6 +132574,7 @@ pipesz: {
 
     function render(body) {
         if (!body) return;
+        DK.pulled = null;                        // 5.3/L2: a pulled path is never kept across a render (a revisit, a well switch, a project open)
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = TITLE;
         if (s) s.textContent = SUB;
@@ -196250,7 +196281,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var KEY_CAT = { pr: ['pressureA', 'psia'], kmult: [null, '×'], skin: [null, ''], gor: ['gor', 'scf/STB'], cgr: ['cgr', 'STB/MMscf'], wc: ['percent', '%'] };
     var DIST_T = { none: 'none', uniform: 'uniform (low, high)', tri: 'triangular (low, mode, high)', logn: 'lognormal (P90, P10)' };
     var FIELDS = ['lo', 'mode', 'hi', 'p90', 'p10'];
-    var S = { res: null, stale: false, ts: null };
+    var S = { res: null, stale: false, ts: null, key: null };   // key: the page's model key (ui().mkey) of the run — the Studies rule for staleness
 
     function P() { var p = G.WTS_wellperf_page; return p && p.ui ? (typeof p.ui === 'function' ? p.ui() : null) : null; }
     function _byId(id) { return (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null; }
@@ -196298,7 +196329,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             return '<tr><td>' + _esc(KEY_T[k]) + ' <span class="wp-u">(' + _esc(_lab(p, cat[0], cat[1])) + ')</span>' + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
         }).join('');
         return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist><div class="card-title">Worst-case discharge — inputs</div>' +
-            '<div class="wp-hint">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (0 psig or the floor the solve allows). ' +
+            '<div class="wp-hint">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +
             'Weights of the paths that are on must sum to 1. Uncertain inputs are sampled independently with the seed (Monte Carlo). Provisional — engineering screening, not a regulatory submission.</div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Path</th><th>Weight</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Uncertain input</th><th>Distribution</th><th>Low</th><th>Mode</th><th>High</th><th>P90</th><th>P10</th></tr></thead><tbody>' + urows + '</tbody></table></div>' +
@@ -196343,7 +196374,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return true;
     }
     // re-fill from M.wcd in the display units (a unit switch, a well switch, a project open), except the control being edited
-    function render() {
+    function render(live) {
+        if (live) return;                                    // a drag solve: nothing of this part changes
+        _staleCheck();
         if (!_byId('wpv_wcd_card')) { _mount(); return; }
         var p = P(), R = _rec(), ae = (typeof document !== 'undefined') ? document.activeElement : null, M = p && p.ST && p.ST.M ? p.ST.M : _model(), ap = _appl(M);
         var put = function (id, v, chk) { var e = _byId(id); if (!e || e === ae) return; if (chk) e.checked = !!v; else e.value = v; };
@@ -196402,6 +196435,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         h += warn('Worst-case discharge: ' + (r.label || 'provisional — not verified against a published example') + '. ' + (r.screening || 'engineering screening — not a regulatory submission') + '.');
         return h + '</div>';
     }
+    // a scalar edit (p̄r, GOR, WC, the inflow model …) changes the page's model key without a table write: stale as well (the Studies rule)
+    function _staleCheck() {
+        var p = P(); if (!S.res || S.stale || !p || !p.ST || !p.ST.M || typeof p.mkey !== 'function' || S.key == null) return;
+        if (p.mkey(p.ST.M) !== S.key) { S.stale = true; if (G.WTS_state && G.WTS_state.wcd) G.WTS_state.wcd.stale = true; }
+    }
     function resHtml() { return (S.res && _C()) ? '<div id="wpv_wcd_wrap">' + _inner() + '</div>' : ''; }
     // put the box into #wp_res after a run (resHtml was '' when the page rendered): before #wp_valid, the element that follows the
     // extension blocks in #wp_res
@@ -196444,12 +196482,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (a !== 'wcdrun') return false;
         var p = P(), C = _C(), msg = _byId('wpv_wcd_msg'); if (!p || !C) return true;
         var M = p.ST && p.ST.M ? p.ST.M : _model(); if (!M) return true;
+        var key = typeof p.mkey === 'function' ? p.mkey(M) : null;
         var spec = _rec(), on = PATHS.filter(function (k) { return spec.paths[k].on; });
         if (!on.length) { if (msg) msg.innerHTML = p.vHtml({ st: 'warn', t: '⚠ Switch at least one path on.' }); return true; }
         if (msg) msg.innerHTML = '';
         p.drive(C.job(M, spec), function (r) {
             if (!r) return;
-            S.res = r; S.stale = false; S.ts = Date.now();
+            S.res = r; S.stale = false; S.ts = Date.now(); S.key = key;
             G.WTS_state = G.WTS_state || {};
             G.WTS_state.wcd = { result: r, ts: S.ts, stale: false };
             _mount();
@@ -196480,7 +196519,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return ['Worst-case discharge (provisional — not verified against a published example; engineering screening, not a regulatory submission): each path is the well model with the choke and the flowline removed, solved by the same nodal solve at the lowest stable exit pressure of the ladder 0 … 500 psig; the open hole is a pseudo-string of the hole size from the shoe to TD; gas exits are held at or below the speed of sound; Monte Carlo on independent inputs with the seeded generator, failed samples count as zero; P90 is the low percentile; the weighted rate uses the entered weights on the path means.'];
     }
     function reset() {
-        S.res = null; S.stale = false; S.ts = null;
+        S.res = null; S.stale = false; S.ts = null; S.key = null;
         if (G.WTS_state && G.WTS_state.wcd) G.WTS_state.wcd = null;
         var w = _byId('wpv_wcd_wrap'); if (w && w.parentNode) w.parentNode.removeChild(w);
     }
