@@ -8,6 +8,9 @@
 //   TP6 Import… with a WTS_import result (fake engine): time from t_ms
 //   TP7 per-well rows (switch wells) and the project file round trip
 //   TP8 registry status() (L8 STATUS fields)
+//   TP9 the no-argument engine calls off the page = the page result (non-default Metric set-up); status cleared on a well switch
+//   TP10 one wall-time rule (typed clocks + historian fill, site zone)
+//   TP11 readings CSV export (cell rule, separators, units)
 // Grid tests type through app.input on the text cells or paste a block (fixture rule: a programmatic '44,81' on a type=number
 // field reads '' — the grid cells are text inputs read with the app number format).
 'use strict';
@@ -185,7 +188,8 @@ module.exports = [
       const W = app.win;
       open(app);
       app.select('tl_gasmode', 'rate'); app.flush(10);
-      // stub engine: Import… says so and adds nothing
+      // stub engine (installed here): Import… says so and adds nothing
+      W.WTS_import = app.toWin({ NOT_BUILT: true });
       app.click('tl_import'); app.flush(5);
       assert.ok(/not available/.test(app.el('tl_msg').textContent), 'stub importer → notice');
       assert.strictEqual(stored(app).length, 0);
@@ -258,6 +262,95 @@ module.exports = [
       for (let i = 0; i < 4; i++) app.input(cell(app, i, 'whp_psig'), '850');
       app.flush(20);
       assert.strictEqual(e.status().state, 'warn', 'data checks to review');
+    },
+  },
+  {
+    name: 'TP9 the no-argument engine calls off the page (L7 / L8 path) equal the page result with a non-default Metric set-up; status cleared on a well switch',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, T = W.WTS_testlog;
+      open(app);
+      // non-default set-up typed in Metric: orifice run 102.2604 mm (4.026 in), bore 50.8 mm (2 in), patm 95.83 kPa(a), gross liquid meter,
+      // water meter readings, tolerance 3 %
+      W.WTS_units.setSystem('metric'); app.flush(20);
+      app.select('tl_watmode', 'meter'); app.flush(5);
+      app.input('tl_D', '102.2604'); app.input('tl_d', '50.8'); app.input('tl_patm', '95.83'); app.input('tl_tol', '3'); app.input('tl_api', '35');
+      const g = app.el('tl_gross'); g.checked = true; g.dispatchEvent(new W.Event('change', { bubbles: true }));
+      W.WTS_units.setSystem('imperial'); app.flush(20);
+      const rows = [];
+      for (let i = 0; i < 4; i++) rows.push({ t: i, whp_psig: 900 + i, sep_psig: 150, oil: { m1_bbl: 1000 + 52 * i }, bsw_pct: 10, water: { m1_bbl: 200 + 5 * i }, gas: { hw_inH2O: 50 + i, ps_psig: 150, tf_F: 90 } });
+      W.WTS_testlog_store.save(app.toWin(rows));
+      W.calcTestLog(); app.flush(20);
+      const onPage = JSON.stringify(W.WTS_state.testlog.periods);
+      const su = W.WTS_testlog_store.load().setup;
+      assert.ok(Math.abs(su.gas.D_in - 4.026) < 1e-6 && Math.abs(su.gas.d_in - 2) < 1e-9 && su.oil.gross === true && su.water.mode === 'meter' && su.tol.tol_pct === 3, 'page set-up canonical: ' + JSON.stringify(su));
+      W.WTS_pageAutosave.flush();
+      W.__WTS_TEST__.nav('aga3'); app.flush(20);
+      assert.ok(!app.el('tl_root'), 'off the page');
+      const off = W.WTS_testlog_store.load().setup;
+      assert.strictEqual(JSON.stringify(off), JSON.stringify(su), 'the saved scalars give the same set-up (canonical values, checkbox, selects)');
+      assert.strictEqual(JSON.stringify(T.periods()), onPage, 'WTS_testlog.periods() off the page = the page result');
+      assert.ok(Array.isArray(T.validate()) && T.reportModel().sections.length === 4, 'validate() / reportModel() without arguments');
+      // a well switch clears the last result (status no longer reports the previous well)
+      const c = W.WTS_wells.create('W2'); const id2 = (c && (c.id || (c.well && c.well.id)));
+      W.WTS_wells.switchTo(id2); app.flush(20);
+      assert.strictEqual(W.WTS_state.testlog, null, 'WTS_state.testlog cleared');
+      assert.strictEqual(W.WTS_calcRegistry.testlog.status().state, 'empty', 'status of the new (empty) well');
+    },
+  },
+  {
+    name: 'TP10 one wall-time rule: typed clock rows then a historian fill give no CLOCK finding (also in a non-UTC zone); site zone respected',
+    wp: WP,
+    async run(app, assert) {
+      const W = app.win;
+      open(app);
+      app.click('tl_add'); app.flush(5);
+      app.input(cell(app, 0, 't'), '0'); app.input(cell(app, 0, 'clock'), '2026-12-01T08:00'); app.input(cell(app, 0, 'whp_psig'), '900');
+      const at = (txt) => new Date(txt).getTime();   // wall text in the browser zone (no site zone set)
+      W.WTS_historian = { query: () => Promise.resolve({ series: [{ tag: 'WHP', unit: 'psig', t: [at('2026-12-01T09:00'), at('2026-12-01T10:00')], v: [905, 910] }] }) };
+      app.input('tl_h_from', '2026-12-01T08:30'); app.input('tl_h_to', '2026-12-01T10:30'); app.input('tl_h_whp', 'WHP');
+      app.click('tl_h_go'); await app.flushAsync(0); await app.flushAsync(0); app.flush(20);
+      let rows = stored(app);
+      assert.strictEqual(rows.length, 3);
+      assert.strictEqual(rows[1].clock, '2026-12-01T09:00', 'clock = wall time: ' + rows[1].clock);
+      assert.strictEqual(rows[1].t, 1, 't from the clock difference'); assert.strictEqual(rows[2].t, 2);
+      assert.strictEqual(W.WTS_state.testlog.findings.filter((f) => f.code === 'CLOCK').length, 0, 'no CLOCK finding');
+      // with a site zone +04:00 the historian clock is the site wall time
+      const wid = W.WTS_wells.active();
+      assert.ok(W.WTS_wells.meta(wid, app.toWin({ tz: '+04:00' })).ok, 'site zone set');
+      W.WTS_historian = { query: () => Promise.resolve({ series: [{ tag: 'WHP', unit: 'psig', t: [Date.parse('2026-12-01T07:00:00Z')], v: [915] }] }) };
+      app.click('tl_h_go'); await app.flushAsync(0); await app.flushAsync(0); app.flush(20);
+      rows = stored(app);
+      assert.strictEqual(rows[3].clock, '2026-12-01T11:00', '07:00 UTC = 11:00 at +04:00');
+    },
+  },
+  {
+    name: 'TP11 readings CSV: unit headers, the host cell rule (formula guard, quoting), ";" and the decimal comma with 1,5; Metric values converted',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      open(app);
+      app.select('tl_gasmode', 'rate'); app.flush(5);
+      W.WTS_testlog_store.save(app.toWin([{ t: 0.5, whp_psig: 1000, oil: { m1_bbl: 1234.5 }, gas: { rate_mscfd: 1500 }, remark: '=SUM(A1:A2)' }, { t: 1, remark: 'a, "b"' }]));
+      W.calcTestLog(); app.flush(5);
+      let csv = W.WTS_testlog_page.csv().split('\r\n');
+      const head = csv[0].split(',');
+      assert.ok(head.indexOf('WHP (psig)') !== -1 && head.indexOf('Oil meter (bbl)') !== -1 && head.indexOf('Gas rate (Mscf/d)') !== -1, 'unit headers: ' + csv[0]);
+      const r1 = csv[1].split(',');
+      assert.strictEqual(r1[head.indexOf('WHP (psig)')], '1000'); assert.strictEqual(r1[0], '0.5');
+      assert.ok(csv[1].indexOf("'=SUM(A1:A2)") !== -1, 'formula guarded with a leading apostrophe: ' + csv[1]);
+      assert.ok(csv[2].indexOf('"a, ""b"""') !== -1, 'quotes / separator quoted: ' + csv[2]);
+      // decimal comma: ";" separator and "0,5"; Metric: WHP in kPa(g)
+      W.WTS_a11y.decimalComma(true); W.WTS_units.setSystem('metric'); app.flush(10);
+      csv = W.WTS_testlog_page.csv().split('\r\n');
+      const h2 = csv[0].split(';'), v2 = csv[1].split(';');
+      // a value with a decimal comma is quoted (the host cell rule quotes a comma), so a ";" file reads back unambiguously
+      assert.strictEqual(v2[0], '"0,5"', 'decimal comma: ' + csv.slice(0, 2).join(' / '));
+      const iw = h2.findIndex((x) => /^WHP \(/.test(x));
+      assert.ok(/kPa/.test(h2[iw]), 'metric unit in the header: ' + h2[iw]);
+      assert.ok(Math.abs(parseFloat(v2[iw].replace(/"/g, '').replace(',', '.')) - 6894.757) < 0.01, 'WHP 1000 psig in kPa(g): ' + v2[iw]);
+      assert.strictEqual(h2.length, v2.length, 'no stray separator');
+      W.WTS_a11y.decimalComma(false); W.WTS_units.setSystem('imperial');
     },
   },
 ];

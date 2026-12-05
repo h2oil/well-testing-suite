@@ -96,21 +96,33 @@
         var d = Date.parse(t);
         return isFinite(d) ? { tod: false, ms: d } : null;
     }
-    // t (h) for rows that have only a clock: relative to the first row with both, else the first clock (time-of-day text rolls over midnight).
+    // t (h) for rows that have only a clock. Two clock kinds: a full date-time ('abs', parsed as wall text) and a time of day ('tod').
+    // A time of day after a dated clock takes that row's local date (rolling over midnight); time-of-day rows before any dated clock count
+    // days from the first one. Each kind has its own reference (a row with both t and a clock of that kind), so the two are never mixed.
+    function _midnight(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
     function _fillTimes(rows) {
-        var ref = null, prevTod = null, dayAdd = 0, ms = [];
+        var ref = { abs: null, tod: null }, prevTod = null, dayAdd = 0, lastAbs = null, ms = [], kind = [];
         for (var i = 0; i < rows.length; i++) {
-            var c = _clockMs(rows[i].clock);
-            if (c && c.tod) {
-                if (prevTod !== null && c.ms + dayAdd < prevTod - 6 * 3600000) dayAdd += 86400000;
-                prevTod = c.ms + dayAdd; ms.push(prevTod);
-            } else ms.push(c ? c.ms : null);
-            if (ref === null && ms[i] !== null && _fin(rows[i].t)) ref = { ms: ms[i], t: rows[i].t };
+            var c = _clockMs(rows[i].clock), m = null, k = null;
+            if (c && !c.tod) { m = c.ms; k = 'abs'; lastAbs = m; prevTod = null; }
+            else if (c && c.tod) {
+                if (lastAbs !== null) {   // anchored on the date of the last dated clock
+                    m = _midnight(lastAbs) + c.ms;
+                    if (m < lastAbs - 6 * 3600000) m += 86400000;
+                    lastAbs = m; k = 'abs';
+                } else {
+                    if (prevTod !== null && c.ms + dayAdd < prevTod - 6 * 3600000) dayAdd += 86400000;
+                    prevTod = c.ms + dayAdd; m = prevTod; k = 'tod';
+                }
+            }
+            ms.push(m); kind.push(k);
+            if (k && ref[k] === null && _fin(rows[i].t)) ref[k] = { ms: m, t: rows[i].t };
         }
-        if (ref === null) for (var j = 0; j < rows.length; j++) if (ms[j] !== null) { ref = { ms: ms[j], t: 0 }; break; }
-        for (var k = 0; k < rows.length; k++) {
-            if (!_fin(rows[k].t) && ms[k] !== null && ref) rows[k].t = ref.t + (ms[k] - ref.ms) / 3600000;
-            rows[k]._clockMs = ms[k];
+        ['abs', 'tod'].forEach(function (k) { if (ref[k] === null) for (var j = 0; j < rows.length; j++) if (kind[j] === k) { ref[k] = { ms: ms[j], t: (k === 'tod' && ref.abs) ? null : 0 }; break; } });
+        for (var q = 0; q < rows.length; q++) {
+            var rf = kind[q] ? ref[kind[q]] : null;
+            if (!_fin(rows[q].t) && ms[q] !== null && rf && rf.t !== null) rows[q].t = rf.t + (ms[q] - rf.ms) / 3600000;
+            rows[q]._clockMs = ms[q]; rows[q]._clockKind = kind[q];
         }
     }
 
@@ -371,18 +383,28 @@
     // metered phase — orifice gas: basis 'orifice-gas' on that row's AGA-3 input; oil meter: basis 'liquid-meter' on its R-NET inputs; GOR:
     // basis 'gor' on the two phase results (RSS, L2-GOR-1). Typed rates carry no budget. Input uncertainties: setup.u_pct.{gas, oil} (the
     // user's judgement), else the budget engine's own defaults. null while WTS_uncert is the Wave-0 stub or not loaded, or setup.u95 === false.
+    var U95_MEMO = { fn: null, n: 0, m: {} };   // budgets memoised by spec (a keystroke re-runs periods(); unchanged windows cost nothing)
     function _u95(R, s, tol, setup) {
         var U = G.WTS_uncert;
         if (setup.u95 === false || !U || U.NOT_BUILT || typeof U.budget !== 'function') return null;
         var body = s.rows.slice(1).filter(function (i) { return R[i].rated; });
         var win = body.length >= tol.window_rows ? body.slice(body.length - tol.window_rows) : body;
         if (!win.length) return null;
-        var up = _o(setup.u_pct), out = { oil_pct: null, gas_pct: null, gor_pct: null, basis: {}, verified: false /* O10 default: a screening estimate */, label: null, row: win[win.length - 1] };
-        function bud(spec) { try { var b = U.budget(spec); return (b && b.ok && _fin(b.U95_pct)) ? b : null; } catch (e) { return null; } }
+        var up = _o(setup.u_pct), bases = [], out = { oil_pct: null, gas_pct: null, gor_pct: null, basis: '', verified: false /* O10 default: a screening estimate */, label: null, row: win[win.length - 1] };
+        function bud(spec) {
+            var key = JSON.stringify(spec);
+            if (U95_MEMO.fn !== U.budget || U95_MEMO.n > 500) { U95_MEMO = { fn: U.budget, n: 0, m: {} }; }
+            if (Object.prototype.hasOwnProperty.call(U95_MEMO.m, key)) return U95_MEMO.m[key];
+            var b = null;
+            try { b = U.budget(spec); b = (b && b.ok && _fin(b.U95_pct)) ? { U95_pct: b.U95_pct, label: b.label || null } : null; } catch (e) { b = null; }
+            U95_MEMO.m[key] = b; U95_MEMO.n++;
+            return b;
+        }
         var last = R[win[win.length - 1]];
-        if (last.aga3_in) { var bg = bud({ basis: 'orifice-gas', inputs: _clone(last.aga3_in), u_pct: up.gas ? _clone(up.gas) : undefined }); if (bg) { out.gas_pct = bg.U95_pct; out.basis.gas = 'orifice-gas'; out.label = bg.label || null; } }
-        if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _clone(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; out.basis.oil = 'liquid-meter'; out.label = out.label || bo.label || null; } }
-        if (out.gas_pct !== null && out.oil_pct !== null) { var bq = bud({ basis: 'gor', inputs: { gas_pct: out.gas_pct, oil_pct: out.oil_pct } }); if (bq) { out.gor_pct = bq.U95_pct; out.basis.gor = 'gor'; } }
+        if (last.aga3_in) { var bg = bud({ basis: 'orifice-gas', inputs: _clone(last.aga3_in), u_pct: up.gas ? _clone(up.gas) : undefined }); if (bg) { out.gas_pct = bg.U95_pct; bases.push('gas: orifice-gas'); out.label = bg.label; } }
+        if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _clone(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; bases.push('oil: liquid-meter'); out.label = out.label || bo.label; } }
+        if (out.gas_pct !== null && out.oil_pct !== null) { var bq = bud({ basis: 'gor', inputs: { gas_pct: out.gas_pct, oil_pct: out.oil_pct } }); if (bq) { out.gor_pct = bq.U95_pct; bases.push('GOR: gor (RSS)'); } }
+        out.basis = bases.join('; ');
         return (out.gas_pct === null && out.oil_pct === null) ? null : out;
     }
 
@@ -470,10 +492,11 @@
         R.forEach(function (r, j) { if (_fin(r.whp_psig) && _fin(r.whp2_psig) && Math.abs(r.whp_psig - r.whp2_psig) > tol.dual_psi + 1e-12) dual.push(j); });
         if (dual.length) add('DUAL_GAUGE', 'warn', dual, 'The two WHP gauges differ by more than ' + _f(tol.dual_psi, 1) + ' psi on ' + dual.length + ' row' + (dual.length > 1 ? 's' : '') + '.');
         // CLOCK
-        var ref = null, drift = [];
+        var refs = {}, drift = [];
         R.forEach(function (r, j) {
-            if (!_fin(r.t) || r._clockMs == null || r.clock == null || r.clock === '') return;
-            if (!ref) { ref = { ms: r._clockMs, t: r.t }; return; }
+            if (!_fin(r.t) || r._clockMs == null || r.clock == null || r.clock === '' || !r._clockKind) return;
+            var ref = refs[r._clockKind];
+            if (!ref) { refs[r._clockKind] = { ms: r._clockMs, t: r.t }; return; }
             var dm = Math.abs((r._clockMs - ref.ms) / 60000 - (r.t - ref.t) * 60);
             if (dm > tol.clock_min + 1e-9) drift.push(j);
         });

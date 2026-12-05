@@ -9,6 +9,7 @@
 //   TE6  §11.3 re-checks: CHOKE_RATE = the Choke Performance engine (provisional); oil tank mode refused; R-SIM (no simulator read)
 //   TE7  methods register entries (queue) and the 1,000-row budget (compute ≤ 50 ms; periods + validate ≤ 30 ms, plan §4.1 Budgets)
 //   TE8  sand erosion per row = the Erosional Velocity page engine on the same inputs (and its DNV bend kernel)
+//   TE10 clock kinds (date-time / time of day) and the CLOCK check
 //   TE9  period ±U95 through WTS_uncert.budget (plan §4.2; fake engine — L2 builds the real one), null with the Wave-0 stub
 'use strict';
 
@@ -245,6 +246,7 @@ module.exports = [
         oil: { mode: 'meter', m1_bbl: 1000 + i * 12.5, api_obs: 35, t_hyd_F: 75, t_line_F: 90 }, gas: { mode: 'orifice', hw_inH2O: 40 + (i % 50) * 0.37, ps_psig: 150, tf_F: 95 },
         water: { mode: 'rate', rate_bwpd: 40 }, event: i % 100 === 0 ? { type: 'choke' } : null });
       const setup = { oil: { mf: 1, shrink: 0.95 }, gas: { D_in: 4.026, d_in: 2, sg: 0.7 } };
+      app.win.WTS_uncert = app.toWin({ NOT_BUILT: true });   // the timing below is without U95 budgets …
       T.compute(rows.slice(0, 50), setup);   // warm-up
       let t0 = process.hrtime.bigint();
       const c = T.compute(rows, setup);
@@ -257,6 +259,19 @@ module.exports = [
       assert.ok(Array.isArray(V));
       assert.ok(ms1 <= 50, 'compute 1,000 rows ' + ms1.toFixed(1) + ' ms ≤ 50 ms');
       assert.ok(ms2 <= 30, 'periods + validate ' + ms2.toFixed(1) + ' ms ≤ 30 ms');
+      // … and with a budget engine attached (fake, ≈ 2 ms per budget): the first call pays the budgets once, a repeat (the next keystroke on
+      // an unchanged window) stays inside the 30 ms budget through the memo
+      let nb = 0;
+      app.win.WTS_uncert = app.toWin({});
+      app.win.WTS_uncert.budget = (spec) => { nb++; const e = Date.now() + 2; while (Date.now() < e) { /* cost */ } return { ok: true, U95_pct: spec.basis === 'gor' ? 1.2 : 0.7, label: 'x' }; };
+      const Pu = T.periods(c.rows, { setup });
+      assert.ok(Pu[1].u95 && Pu[1].u95.gas_pct === 0.7, 'u95 filled');
+      const nb1 = nb;
+      t0 = process.hrtime.bigint();
+      T.periods(c.rows, { setup }); T.validate(c.rows, {});
+      const ms3 = Number(process.hrtime.bigint() - t0) / 1e6;
+      assert.strictEqual(nb, nb1, 'no budget recomputed on a repeat call');
+      assert.ok(ms3 <= 30, 'periods + validate with memoised U95 ' + ms3.toFixed(1) + ' ms ≤ 30 ms');
     },
   },
   {
@@ -294,7 +309,9 @@ module.exports = [
       const rows = [];
       for (let i = 0; i < 5; i++) rows.push({ t: i, oil: { mode: 'meter', m1_bbl: 1000 + 50 * i, api_obs: 35 }, bsw_pct: 2, gas: { mode: 'orifice', hw_inH2O: 50, ps_psig: 500, tf_F: 80 } });
       const setup = { oil: { shrink: 0.95 }, gas: { D_in: 4.026, d_in: 2, sg: 0.65 }, patm_psia: 14.696, u_pct: { gas: { hw: 0.5 } } };
-      // the Wave-0 stub (or no engine): u95 null
+      // the Wave-0 stub: u95 null (installed here, so the test does not depend on which build is loaded)
+      W.WTS_uncert = app.toWin({ NOT_BUILT: true });
+      W.WTS_uncert.budget = () => ({ ok: false, code: 'NOT_BUILT' });
       const P0 = T.periods(app.toWin(rows), app.toWin({ setup }));
       assert.strictEqual(P0[0].u95, null, 'stub / absent engine → u95 null');
       const calls = [];
@@ -311,6 +328,10 @@ module.exports = [
       assert.ok(Math.abs(u.gor_pct - 1.2000) < 1e-4, 'GOR = RSS (L2-GOR-1): ' + u.gor_pct);
       assert.strictEqual(u.verified, false, 'never verified (O10)');
       assert.strictEqual(u.row, 4, 'budget of the last row of the R-MEAN window');
+      assert.strictEqual(u.basis, 'gas: orifice-gas; oil: liquid-meter; GOR: gor (RSS)', 'basis text');
+      const nCalls = calls.length;
+      T.periods(app.toWin(rows), app.toWin({ setup }));
+      assert.strictEqual(calls.length, nCalls, 'a repeat periods() call reuses the memoised budgets (no new engine call)');
       const g = calls.find((c) => c.basis === 'orifice-gas'), o = calls.find((c) => c.basis === 'liquid-meter');
       const ai = T.aga3Input(rows[4].gas, setup);
       assert.deepStrictEqual(g.inputs, JSON.parse(JSON.stringify(ai)), 'orifice-gas inputs = the row AGA-3 input');
@@ -329,6 +350,24 @@ module.exports = [
       assert.strictEqual(T.periods(app.toWin(rows), app.toWin({ setup }))[0].u95, null, 'a throwing engine → u95 null');
       const off = T.periods(app.toWin(rows), app.toWin({ setup: Object.assign({}, setup, { u95: false }) }));
       assert.strictEqual(off[0].u95, null, 'setup.u95 false → off');
+    },
+  },
+  {
+    name: 'TE10 clocks: time-of-day after a dated clock takes its date (midnight roll-over); kinds never mixed in t or in the CLOCK check',
+    wp: WP,
+    run(app, assert) {
+      const T = app.win.WTS_testlog;
+      // dated first row, then times of day across midnight: t from the clock (h) = 0, 1, 2, 3
+      const r = T.compute(app.toWin([{ t: 0, clock: '2026-12-01T22:00' }, { clock: '23:00' }, { clock: '00:00' }, { clock: '2026-12-02T01:00' }]), {}).rows;
+      assert.strictEqual(JSON.stringify(r.map((x) => x.t)), '[0,1,2,3]', 'time of day anchored on the dated clock, rolling over midnight: ' + JSON.stringify(r.map((x) => x.t)));
+      assert.strictEqual(T.validate(r, {}).filter((f) => f.code === 'CLOCK').length, 0, 'no CLOCK finding');
+      // time-of-day only (no date): days counted from the first row
+      const r2 = T.compute(app.toWin([{ t: 0, clock: '23:30' }, { clock: '00:30' }]), {}).rows;
+      assert.strictEqual(r2[1].t, 1, 'time of day only: 23:30 → 00:30 = 1 h');
+      // a real clock drift is still found: row 3 typed 15 min late
+      const d = T.compute(app.toWin([{ t: 0, clock: '2026-12-01T08:00' }, { t: 1, clock: '2026-12-01T09:00' }, { t: 2, clock: '2026-12-01T10:15' }]), {}).rows;
+      const ck = T.validate(d, {}).filter((f) => f.code === 'CLOCK');
+      assert.ok(ck.length === 1 && JSON.stringify(ck[0].rows) === '[2]', 'CLOCK on the drifting row: ' + JSON.stringify(ck));
     },
   },
 ];

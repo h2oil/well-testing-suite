@@ -57,7 +57,7 @@
         return _dc() ? s.replace('.', ',') : s;
     }
     function _csvCell(v) {
-        if (typeof G.WTS_csvCell === 'function') return G.WTS_csvCell(v);
+        if (typeof G.WTS_csvCell === 'function') { var h = String(G.WTS_csvCell(v)); return (h.indexOf(';') !== -1 && h.charAt(0) !== '"') ? '"' + h.replace(/"/g, '""') + '"' : h; }   // + ';' (the 1,5 separator)
         var s = v == null ? '' : String(v);
         if (/^[=+\-@\t\r]/.test(s) && !/^[-+]?(\d+[.,]?\d*|[.,]\d+)([eE][-+]?\d+)?$/.test(s)) s = "'" + s;
         return /[",;\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -392,30 +392,44 @@
         };
         inp.click();
     }
-    // rows of a WTS_import.map result (IMPORT_RESULT of _v5-l2-shapes.js): canonical values keyed by the grid keys. Time from t_ms (UTC epoch
-    // ms) unless the file gave t: clock = the site wall time (res.tz '+hh:mm', else UTC) as ISO text; t (h) continues the sheet — from the
-    // last row's clock when it has one, else one file step (or the sheet's last interval, else 1 h) after the last row; 0 on an empty sheet.
-    function _addImported(res) {
-        var keys = {}; _cols(ST.setup).forEach(function (c) { keys[c.k] = 1; });
-        var tms = res.t_ms && typeof res.t_ms.length === 'number' ? res.t_ms : null, n = 0;
-        var tz = /^([+-])(\d{2}):(\d{2})$/.exec(String(res.tz || '')), off = tz ? (tz[1] === '-' ? -1 : 1) * ((+tz[2]) * 60 + (+tz[3])) * 60000 : 0;
-        var wall = function (ms) { return new Date(ms + off).toISOString().slice(0, 16); };
-        var L = ST.rows.length, base = L ? ST.rows[L - 1] : null, prev = L > 1 ? ST.rows[L - 2] : null;
+    // ── one wall-time rule for rows made from absolute times (import t_ms, historian buckets) ──
+    // clock text = the wall time in the well's site zone (WTS_wells.meta(active).tz '+hh:mm'), else the zone given with the data (the
+    // importer's tz), else the browser's local zone — the same wall-text basis the engine parses typed clocks on. t (h) continues the sheet:
+    // from the last row's clock when it has one, else one data step (or the sheet's last interval, else 1 h) after the last row; 0 on an
+    // empty sheet.
+    function _tzOff(tz) { var m = /^([+-])(\d{2}):(\d{2})$/.exec(String(tz || '')); return m ? (m[1] === '-' ? -1 : 1) * ((+m[2]) * 60 + (+m[3])) * 60000 : null; }
+    function _siteTz() { var W = G.WTS_wells; try { var m = (W && typeof W.meta === 'function') ? W.meta() : null; return m && m.tz ? m.tz : null; } catch (e) { return null; } }
+    function _wall(ms, tz) {
+        var off = _tzOff(tz);
+        if (off !== null) return new Date(ms + off).toISOString().slice(0, 16);
+        var d = new Date(ms), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
+        return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    }
+    function _placer(msList, dataTz) {
+        var tz = _siteTz() || dataTz || null, L = ST.rows.length, base = L ? ST.rows[L - 1] : null, prev = L > 1 ? ST.rows[L - 2] : null;
         var baseT = base && _fin(base.t) ? base.t : null, baseC = base && base.clock ? Date.parse(base.clock) : NaN;
         var ms0 = null, step = null;
-        if (tms) for (var j = 0; j < tms.length; j++) if (_fin(tms[j])) { ms0 = tms[j]; for (var k2 = j + 1; k2 < tms.length; k2++) if (_fin(tms[k2]) && tms[k2] > ms0) { step = (tms[k2] - ms0) / 3600000; break; } break; }
+        for (var j = 0; j < msList.length; j++) if (_fin(msList[j])) { ms0 = msList[j]; for (var k = j + 1; k < msList.length; k++) if (_fin(msList[k]) && msList[k] > ms0) { step = (msList[k] - ms0) / 3600000; break; } break; }
         var gap = step || (baseT !== null && prev && _fin(prev.t) && baseT > prev.t ? baseT - prev.t : 1);
+        return function (ms) {
+            if (!_fin(ms) || ms0 === null) return null;
+            var cl = _wall(ms, tz), t = null;
+            if (baseT !== null && isFinite(baseC)) { var tc = baseT + (Date.parse(cl) - baseC) / 3600000; if (tc > baseT) t = tc; }
+            if (t === null) t = (baseT === null ? 0 : baseT + gap) + (ms - ms0) / 3600000;
+            return { t: Math.round(t * 1e6) / 1e6, clock: cl };
+        };
+    }
+    // rows of a WTS_import.map result (IMPORT_RESULT of _v5-l2-shapes.js): canonical values keyed by the grid keys; time from t_ms (UTC
+    // epoch ms) through the wall-time rule unless the file gave t.
+    function _addImported(res) {
+        var keys = {}; _cols(ST.setup).forEach(function (c) { keys[c.k] = 1; });
+        var tms = res.t_ms && typeof res.t_ms.length === 'number' ? Array.prototype.slice.call(res.t_ms) : [], n = 0;
+        var place = _placer(tms, res.tz);
         res.rows.forEach(function (row, i) {
             if (!row || typeof row !== 'object' || ST.rows.length >= MAXROWS) return;
             var r = {};
             Object.keys(row).forEach(function (k) { if (keys[k] || k === 't') _set(r, k, row[k]); });
-            if (!_fin(r.t) && tms && _fin(tms[i]) && ms0 !== null) {
-                var cl = wall(tms[i]), t = null;
-                if (baseT !== null && isFinite(baseC)) { var tc = baseT + (Date.parse(cl) - baseC) / 3600000; if (tc > baseT) t = tc; }
-                if (t === null) t = (baseT === null ? 0 : baseT + gap) + (tms[i] - ms0) / 3600000;
-                r.t = Math.round(t * 1e6) / 1e6;
-                if (r.clock == null) r.clock = cl;
-            }
+            if (!_fin(r.t)) { var pl = place(tms[i]); if (pl) { r.t = pl.t; if (r.clock == null) r.clock = pl.clock; } }
             ST.rows.push(r); n++;
         });
         return n;
@@ -432,7 +446,9 @@
     function _fillHistorian() {
         var H = G.WTS_historian;
         if (!H || typeof H.query !== 'function') return _note('The historian is not available (Live Data → Mini WellOS).');
-        var from = Date.parse(($('tl_h_from') || {}).value || ''), to = Date.parse(($('tl_h_to') || {}).value || ''), step = _parse(($('tl_h_step') || {}).value || '60');
+        // From / To are wall times: in the site zone when the well has one, else the browser's zone (the same rule as the clock text)
+        var soff = _tzOff(_siteTz()), wallMs = function (v) { v = String(v || ''); return soff === null ? Date.parse(v) : Date.parse(v.length === 16 ? v + ':00Z' : v + 'Z') - soff; };
+        var from = wallMs(($('tl_h_from') || {}).value), to = wallMs(($('tl_h_to') || {}).value), step = _parse(($('tl_h_step') || {}).value || '60');
         if (!isFinite(from) || !isFinite(to) || !(to > from)) return _note('Enter the From and To times (To after From).');
         if (!(_fin(step) && step >= 1)) return _note('Row step must be at least 1 min.');
         var tags = [], map = {};
@@ -447,10 +463,9 @@
             });
             var times = Object.keys(byT).map(Number).sort(function (a, b) { return a - b; });
             if (!times.length) return _note('The historian has no data for these tags in that window.');
-            var base = ST.rows.length ? ST.rows[ST.rows.length - 1] : null, t0 = base && _fin(base.t) ? base.t : 0, ms0 = times[0];
-            var off = base ? step / 60 : 0;
+            var place = _placer(times, null);
             times.forEach(function (tm) {
-                var r = { t: Math.round((t0 + off + (tm - ms0) / 3600000) * 1e6) / 1e6, clock: new Date(tm).toISOString().slice(0, 16), remark: 'historian (time-weighted mean)' };
+                var pl = place(tm), r = { t: pl.t, clock: pl.clock, remark: 'historian (time-weighted mean)' };
                 Object.keys(byT[tm]).forEach(function (k) { r[k] = byT[tm][k]; });
                 ST.rows.push(r);
             });
@@ -606,7 +621,7 @@
         document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { G.calcTestLog(); _renderGrid(); } });
         document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) _renderGrid(); });
         // another well or project: the rows are read again from storage on the next calc / store read
-        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.last = null; }); });
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
     }
     // test hook
     G.WTS_testlog_page = { state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, cols: function () { return _cols(ST.setup || _setupDom()); } };
