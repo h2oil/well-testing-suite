@@ -1040,6 +1040,9 @@
         var b = sim.state.ctl && _fin(sim.state.ctl.bean64) ? sim.state.ctl.bean64 : (_fin(sim.state.bean64) ? sim.state.bean64 : null);
         if (!_fin(b) || b <= 0) return;
         var v = String(Math.round(b * 100) / 100), has = false;
+        // only when the engine's bean changed since the last sync: a bean picked in the select (not yet Set) survives Play / Pause
+        if (sel.__wdBeanSynced === v && sim === sel.__wdBeanSim) return;
+        sel.__wdBeanSynced = v; sel.__wdBeanSim = sim;
         if (sel.querySelectorAll) Array.prototype.forEach.call(sel.querySelectorAll('option'), function (o) { if (o.getAttribute('value') === v) has = true; });
         if (!has && typeof document !== 'undefined' && document.createElement) { var o = document.createElement('option'); o.setAttribute('value', v); o.textContent = v + '/64'; sel.appendChild(o); }
         if (sel.value !== v) sel.value = v;

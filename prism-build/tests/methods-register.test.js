@@ -94,7 +94,9 @@ module.exports = [
       // every pending row of the wellperf table is provisional in the register, every met DFIT cell verified, unmet provisional
       M.list({ from: 'dfit-cal' }).forEach((e) => { const [, , m, l] = e.key.split('.'); assert.strictEqual(e.status, H[m][l].met ? 'verified' : 'provisional', e.key); });
       // the central table of modules with no 5.0 owner
-      ['cheminj', 'gaslift', 'dfit', 'buildup', 'prism'].forEach((mod) => assert.ok(M.list({ from: 'central', module: mod }).length >= 1, 'central rows for ' + mod));
+      ['cheminj', 'gaslift', 'dfit', 'buildup', 'prism'].forEach((mod) => assert.ok(M.list({ from: 'register', module: mod }).filter((e) => /^central table/.test(e.note)).length >= 1, 'central rows for ' + mod));
+      // every `from` is in the frozen vocabulary
+      M.list().forEach((e) => assert.ok(/^(register|wellperf-gate|welldyn-gate|pvt-corrInfo|dfit-cal)$/.test(e.from), 'from ' + e.from + ' (' + e.key + ')'));
       assert.deepStrictEqual(plain(M.warnings()), [], 'no warning in the shipped register');
     },
   },

@@ -825,7 +825,7 @@
         if (!def) return _fail('UNKNOWN_MODEL', 'Unknown inflow model "' + key.slice(0, 40) + '".');
         var pr = _n(spec.pr);
         // 5.0 (wellperf-01 / -02): a typed p̄r outside 0 < p̄r ≤ 30,000 psia is a range error, not "needed"
-        if (_fin(pr) && pr !== 0 && !(pr > 0 && pr <= PR_MAX)) return _fail('PR_RANGE', 'p̄r must be above 0 and at most ' + PR_MAX.toLocaleString('en-US') + ' psia (' + pr + ' psia entered).', { key: key, kind: def.kind });
+        if (_fin(pr) && pr !== 0 && !(pr > 0 && pr <= PR_MAX)) return _fail('PR_RANGE', 'p̄r must be above 0 and at most 30,000 psia (' + pr + ' psia entered).', { key: key, kind: def.kind });
         if (!_pos(pr)) return _fail('PR_NEEDED', 'p̄r needed: enter the average reservoir pressure (it is never defaulted).', { key: key, kind: def.kind });
         var warnings = [], P = _plainParams(spec.params);
         var s = { model: key, pr: pr, T_F: spec.T_F, pb: spec.pb, params: P, points: spec.points, layers: spec.layers, perf: spec.perf };

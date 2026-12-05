@@ -180,4 +180,34 @@ module.exports = [
       W.WTS_units.setSystem('imperial'); app.flush(40);
     },
   },
+  {
+    name: 'WI7 the card writes only the edited field: a unit switch in place or a record changed underneath (well switch / project open) never re-reads stale text; not autosaved twice',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, Mm = W.WTS_wp_model;
+      app.storage.removeItem('wts_wellperf_model');
+      app.hook.nav('home'); app.flush(10); app.hook.nav('wellperf'); app.flush(60);
+      const set = (id, v) => { const e = app.el(id); e.value = String(v); app.fire(e, 'change'); app.flush(10); };
+      set('wpv_int_A_G_ann_psi_ft', 0.468); set('wpv_int_A_shoe_tvd_ft', 5000); set('wpv_int_A_FG_psi_ft', 0.75); set('wpv_int_A_wellhead_psi', 5000);
+      // unit switch on the page (no revisit), then one edit: the shoe TVD and the MAASP stay as stored
+      W.WTS_units.setSystem('metric'); app.flush(80);
+      assert.ok(Math.abs(parseFloat(app.el('wpv_int_A_shoe_tvd_ft').value) - 1524) < 0.01, 'the input is refilled in m: ' + app.el('wpv_int_A_shoe_tvd_ft').value);
+      set('wpv_int_A_wellhead_psi', 34473.8);   // kPa
+      const a = Mm.read().integrity.annuli[0];
+      assert.strictEqual(a.shoe_tvd_ft, 5000, 'shoe TVD unchanged (was re-read as 5,000 m)');
+      assert.ok(Math.abs(a.wellhead_psi - 34473.8 / 6.89476) < 0.01, 'the edited field from kPa');
+      assert.ok(Math.abs(W.WTS_wp_integrity.compute(Mm.read()).annuli[0].maasp_psi - 1410) < 1e-6, 'MAASP unchanged');
+      W.WTS_units.setSystem('imperial'); app.flush(80);
+      // the record changes underneath (another well / a project): the card refills from it; an edit keeps the new record's fields
+      Mm.write({ integrity: { v: 1, annuli: [{ name: 'A', G_ann_psi_ft: 0.5, shoe_tvd_ft: 8000, FG_psi_ft: 0.8 }] } }); app.flush(80);
+      assert.strictEqual(app.el('wpv_int_A_shoe_tvd_ft').value, '8000', 'refilled from the new record');
+      set('wpv_int_A_wellhead_psi', 6000);
+      const b = Mm.read().integrity.annuli[0];
+      assert.ok(b.shoe_tvd_ft === 8000 && b.G_ann_psi_ft === 0.5 && b.FG_psi_ft === 0.8 && b.wellhead_psi === 6000, 'the other fields are the new record\'s: ' + JSON.stringify(b));
+      // the card is not page-autosaved (the model key is its one store)
+      if (W.WTS_pageAutosave && typeof W.WTS_pageAutosave.flush === 'function') W.WTS_pageAutosave.flush();
+      app.flush(1200);
+      assert.ok(!/wpv_int_/.test(app.storage.getItem('wts_page_wellperf') || ''), 'no wpv_int_ control in wts_page_wellperf');
+    },
+  },
 ];

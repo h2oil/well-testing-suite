@@ -100,12 +100,17 @@ module.exports = [
       const pf = JSON.parse(app.storage.getItem('wts_page_wellperf')); pf.f.wp_lift = 'gaslift'; pf.f.wp_gl_qinj = 600; app.storage.setItem('wts_page_wellperf', JSON.stringify(pf));
       g.WTS_wp_model.write({ glValves: [] });
       app.hook.nav('home'); app.flush(20); app.hook.nav('welldyn'); app.flush(30);
-      if (g.WTS_wp_model.read().lift.type === 'gaslift') {
-        r = P(app).scenario('glunload');
-        assert.ok(r.ok, JSON.stringify(r));
-        assert.match(P(app).state().note, /No gas-lift valves are designed/);
-      }
+      assert.strictEqual(g.WTS_wp_model.read().lift.type, 'gaslift', 'a gas-lift well without valves');
+      r = P(app).scenario('glunload');
+      assert.ok(r.ok, JSON.stringify(r));
+      assert.deepStrictEqual(plain(r.events.map((e) => e.type)), ['open', 'gl'], 'gas-lift unloading: open with the lift gas on (WD4)');
+      assert.match(P(app).state().note, /No gas-lift valves are designed/);
       void M;
+      // the ESP start preset on an ESP well is applied (open at t = 0, then the ESP command — WD4)
+      openPage(app, 'esp');
+      r = P(app).scenario('espstart');
+      assert.ok(r.ok, JSON.stringify(r));
+      assert.deepStrictEqual(plain(r.events.map((e) => e.type)), ['open', 'esp']);
       openPage(app, 'gas');
       r = P(app).scenario('foamer');
       assert.ok(r.ok);
@@ -125,6 +130,8 @@ module.exports = [
       playUntil(app, 0.05 * H);
       const sel = app.el('wd_bean');
       assert.strictEqual(sel.value, '12', 'the select shows the engine bean (12 is not in the model list)');
+      sel.value = '24'; P(app).play(); P(app).pause();
+      assert.strictEqual(sel.value, '24', 'a bean picked but not yet Set survives Play / Pause');
       playUntil(app);
       const k = P(app).kpis().find((x) => x.l === 'Time');
       assert.ok(P(app).state().ended, 'ended');

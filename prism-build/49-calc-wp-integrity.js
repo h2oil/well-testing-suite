@@ -190,6 +190,8 @@
         ['FG_psi_ft', 'Fracture gradient at the shoe', null, 'psi/ft'], ['wellhead_psi', 'Wellhead / annulus rating', 'pressure', 'psi'],
         ['DF_burst', 'Design factor burst', null, ''], ['DF_collapse', 'Design factor collapse', null, '']];
     var TEXTF = { outer_key: 1, outer_grade: 1 };
+    // a pressure in the display units with the page's number format (groups / decimal comma)
+    function _pf(U, v) { var d = _dv(U, v, 'pressure'); return (U && typeof U.fmt === 'function') ? U.fmt(d, 1) : String(Math.round(d * 10) / 10); }
     function _dv(U, v, cat) { return U && cat && typeof U.dv === 'function' && _fin(v) ? U.dv(v, cat) : v; }
     function _lab(U, cat, u) { return U && cat && typeof U.lab === 'function' ? U.lab(cat, u) : u; }
     function _annSpec(a) {   // the stored row → the compute spec (outer key / grade → rating)
@@ -208,7 +210,7 @@
                 return '<td><input id="wpv_int_' + nm + '_' + f[0] + '" data-int="' + nm + '" data-f="' + f[0] + '" ' + (TEXTF[f[0]] ? 'type="text"' : 'type="number" step="any" inputmode="decimal"') + ' value="' + _esc(txt) + '" aria-label="' + _esc('Annulus ' + nm + ' ' + f[1]) + '"></td>';
             }).join('') + '</tr>';
         }).join('');
-        return '<div class="card" id="wpv_int_card"><div class="card-title">Annulus pressure limits (screening)</div>' +
+        return '<div class="card" id="wpv_int_card" data-no-persist><div class="card-title">Annulus pressure limits (screening)</div>' +
             '<div class="wp-tw"><table class="dtable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
             '<div class="fg"><div class="fg-item"><label for="wpv_int_fgsrc">Fracture gradient source</label><select id="wpv_int_fgsrc"><option value="entered"' + (R.fgSource !== 'dfit' ? ' selected' : '') + '>Entered</option><option value="dfit"' + (R.fgSource === 'dfit' ? ' selected' : '') + '>DFIT closure gradient (provisional)</option></select></div>' +
             '<div class="fg-item"><label for="wpv_int_scp">Sustained casing pressure log (t h, p psig, bleed)</label><textarea id="wpv_int_scp" rows="3" placeholder="0 850&#10;0.5 120 bleed&#10;24 610">' + _esc((R.scp || []).map(function (r) { return [r.t_h, r.p_psig].concat(r.event === 'bleed' ? ['bleed'] : []).join(' '); }).join('\n')) + '</textarea></div></div>' +
@@ -221,9 +223,9 @@
         var h = '<div class="rbox"><div class="rbox-title">Annulus limits at surface — ' + _esc(LABEL) + '</div>';
         if (!C.ok && !(C.annuli || []).length) h += '<div class="rrow"><span class="rl">Status</span><span class="rv">enter an annulus fluid gradient and at least one limit</span></div>';
         (C.annuli || []).forEach(function (a) {
-            h += '<table class="dtable"><thead><tr><th>Annulus ' + _esc(a.name) + ' limit</th><th>At surface (' + _esc(_lab(U, 'pressure', 'psi')) + ')</th><th>Basis</th></tr></thead><tbody>' +
-                a.limits.map(function (l) { var g = l.kind === a.governing; return '<tr' + (g ? ' style="font-weight:700"' : '') + '><td>' + _esc(l.kind) + (g ? ' (governing)' : '') + '</td><td class="num">' + _esc(String(Math.round(_dv(U, l.psi, 'pressure') * 10) / 10)) + '</td><td>' + _esc(l.basis) + '</td></tr>'; }).join('') + '</tbody></table>';
-            if (a.governing) h += '<div class="rrow"><span class="rl">MAASP annulus ' + _esc(a.name) + '</span><span class="rv">' + _esc(String(Math.round(_dv(U, a.maasp_psi, 'pressure') * 10) / 10)) + ' ' + _esc(_lab(U, 'pressure', 'psi')) + ' (' + _esc(a.governing) + ')</span></div>';
+            h += '<table class="dtable"><thead><tr><th>Annulus ' + _esc(a.name) + ' limit</th><th>At surface (' + _esc(_lab(U, 'pressure', 'psi')) + ')</th><th>Basis (field units)</th></tr></thead><tbody>' +
+                a.limits.map(function (l) { var g = l.kind === a.governing; return '<tr' + (g ? ' style="font-weight:700"' : '') + '><td>' + _esc(l.kind) + (g ? ' (governing)' : '') + '</td><td class="num">' + _esc(_pf(U, l.psi)) + '</td><td>' + _esc(l.basis) + '</td></tr>'; }).join('') + '</tbody></table>';
+            if (a.governing) h += '<div class="rrow"><span class="rl">MAASP annulus ' + _esc(a.name) + '</span><span class="rv">' + _esc(_pf(U, a.maasp_psi)) + ' ' + _esc(_lab(U, 'pressure', 'psi')) + ' (' + _esc(a.governing) + ')</span></div>';
         });
         (C.warnings || []).forEach(function (w) { h += '<div class="wp-v warn">⚠ ' + _esc(w.msg) + '</div>'; });
         (C.errors || []).forEach(function (e) { h += '<div class="wp-v info">ℹ ' + _esc(e) + '</div>'; });
@@ -235,40 +237,55 @@
         h += '<div class="wp-v warn">⚠ ' + _esc(PROVISIONAL) + ': ratings by Barlow or as entered (the API TR 5C3 tables are not read), design factors assumed — ' + _esc(LABEL) + '.</div></div>';
         return h;
     }
-    function _collect() {
-        var R = _clone(_rec()) || { v: 1 }, names = ['A', 'B', 'C'], ann = [];
-        names.forEach(function (nm, i) {
-            var a = (R.annuli && R.annuli[i]) ? R.annuli[i] : {}, any = false, U = _ui();
-            a.name = nm;
-            FIELDS.forEach(function (f) {
-                var e = _byId('wpv_int_' + nm + '_' + f[0]); if (!e) return;
-                var raw = String(e.value == null ? '' : e.value).trim();
-                if (TEXTF[f[0]]) { a[f[0]] = raw ? raw.slice(0, 40) : null; if (raw) any = true; return; }
-                var v = raw === '' ? null : parseFloat(raw.replace(',', '.'));
-                if (_fin(v) && f[2] && U && typeof U.fromDisp === 'function') v = U.fromDisp(v, f[2]);
-                a[f[0]] = _fin(v) ? v : null; if (_fin(v)) any = true;
-            });
-            if (any || (R.annuli && R.annuli[i])) ann[i] = a;
-        });
-        R.annuli = ann.filter(Boolean);
-        var fs = _byId('wpv_int_fgsrc'); if (fs) R.fgSource = fs.value === 'dfit' ? 'dfit' : 'entered';
-        var ta = _byId('wpv_int_scp');
-        if (ta) R.scp = String(ta.value || '').split(/\r?\n/).map(function (l) { var p = l.trim().split(/[\s;\t]+/); return p.length >= 2 ? { t_h: _num(p[0]), p_psig: _num(p[1]), event: /^bleed$/i.test(p[2] || '') ? 'bleed' : 'reading' } : null; }).filter(function (r) { return r && r.t_h != null && r.p_psig != null; });
+    // one edited control → one field of the stored record (the other fields keep their stored canonical values: a unit switch or a well
+    // switch between drawing and editing can never re-read stale or other-unit text into the model)
+    function _patch(el) {
+        var R = _clone(_rec()) || { v: 1 }, U = _ui();
+        if (!Array.isArray(R.annuli)) R.annuli = [];
+        if (el.id === 'wpv_int_fgsrc') { R.fgSource = el.value === 'dfit' ? 'dfit' : 'entered'; return R; }
+        if (el.id === 'wpv_int_scp') {
+            R.scp = String(el.value || '').split(/\r?\n/).map(function (l) { var p = l.trim().split(/[\s;\t]+/); return p.length >= 2 ? { t_h: _num(p[0]), p_psig: _num(p[1]), event: /^bleed$/i.test(p[2] || '') ? 'bleed' : 'reading' } : null; })
+                .filter(function (r) { return r && r.t_h != null && r.p_psig != null; });
+            return R;
+        }
+        var nm = el.getAttribute ? el.getAttribute('data-int') : null, k = el.getAttribute ? el.getAttribute('data-f') : null, idx = ['A', 'B', 'C'].indexOf(nm);
+        var f = FIELDS.filter(function (x) { return x[0] === k; })[0]; if (idx < 0 || !f) return null;
+        for (var j = 0; j <= idx; j++) if (!R.annuli[j]) R.annuli[j] = { name: ['A', 'B', 'C'][j] };
+        var a = R.annuli[idx], raw = String(el.value == null ? '' : el.value).trim();
+        a.name = nm;
+        if (TEXTF[k]) a[k] = raw ? raw.slice(0, 40) : null;
+        else { var v = raw === '' ? null : parseFloat(raw.replace(',', '.')); if (_fin(v) && f[2] && U && typeof U.fromDisp === 'function') v = U.fromDisp(v, f[2]); a[k] = _fin(v) ? v : null; }
         return R;
     }
     function change(el) {
         if (!el || !el.id || el.id.indexOf('wpv_int_') !== 0) return false;
         var Mm = G.WTS_wp_model; if (!Mm || typeof Mm.write !== 'function') return true;
-        var r = Mm.write({ integrity: _collect() });
+        var R = _patch(el); if (!R) return true;
+        var r = Mm.write({ integrity: R });
         var box = _byId('wpv_int_res'); if (box) box.innerHTML = (r && !r.ok ? '<div class="wp-v fail">✗ ' + _esc((r.errors || []).join(' ') || r.code) + '</div>' : '') + resHtmlInner();
         return true;
     }
-    function render() { var box = _byId('wpv_int_res'); if (box) box.innerHTML = resHtmlInner(); }
+    // the inputs are refilled from the stored record in the display units on every page render (a unit switch, a well switch, a project
+    // open), except the control being edited; the results follow
+    function render() {
+        var R = _rec(), U = _ui(), ae = (typeof document !== 'undefined') ? document.activeElement : null;
+        ['A', 'B', 'C'].forEach(function (nm, i) {
+            var a = (R.annuli && R.annuli[i]) || {};
+            FIELDS.forEach(function (f) {
+                var e = _byId('wpv_int_' + nm + '_' + f[0]); if (!e || e === ae) return;
+                var v = a[f[0]];
+                e.value = TEXTF[f[0]] ? (v == null ? '' : String(v)) : (_fin(v) ? String(Math.round(_dv(U, v, f[2]) * 1e6) / 1e6) : '');
+            });
+        });
+        var fs = _byId('wpv_int_fgsrc'); if (fs && fs !== ae) fs.value = R.fgSource === 'dfit' ? 'dfit' : 'entered';
+        var ta = _byId('wpv_int_scp'); if (ta && ta !== ae) ta.value = (R.scp || []).map(function (r) { return [r.t_h, r.p_psig].concat(r.event === 'bleed' ? ['bleed'] : []).join(' '); }).join('\n');
+        var box = _byId('wpv_int_res'); if (box) box.innerHTML = resHtmlInner();
+    }
     function csv() {
         var C = compute(_model()); if (!C.annuli || !C.annuli.length) return null;
         var L = ['Annulus pressure limits (screening; ' + PROVISIONAL + ')', 'Annulus,Limit,At surface (psi),Governing'];
         C.annuli.forEach(function (a) { a.limits.forEach(function (l) { L.push(a.name + ',' + l.kind + ',' + l.psi + ',' + (l.kind === a.governing ? 'yes' : '')); }); });
-        return L;
+        return L.join('\n');   // one block (the page puts a blank line before each returned item)
     }
     G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};
     G.WTS_wellperf_ext.integrity = { stepHtml: stepHtml, change: change, render: render, csv: csv };

@@ -28,7 +28,7 @@
 // verified:false → provisional; PRiSM_dfit_cal cell met → verified (calibrated on the generated synthetic benchmark — the label the DFIT page
 // shows as calibrated), otherwise provisional.
 // Files with no 5.0 owner (Chemical Injection, DFIT 56–58, Build-up, Gas Lift Quick Design, 53 / 55) are registered CENTRALLY below
-// (CENTRAL), read against their own exported metadata where it exists — no edit to those files.
+// (CENTRAL; from 'register', note "central table …"), read against their own exported metadata where it exists — no edit to those files.
 //
 // PUBLIC: window.WTS_methods = { queue, register(entry), list(filter?) → entry[], warnings() → string[], badge(key) → {status, label, key},
 //                                 render(el), PROVISIONAL, VERSION }
@@ -149,13 +149,13 @@
             { key: 'gaslift.rp11v6', module: 'gaslift', title: 'Gas Lift Quick Design: API RP 11V6 valve spacing', status: 'provisional', kind: 'method',
               source: 'API RP 11V6 spacing — hand calculations and an independent RK4 gas column only, no published worked example checked', test: null, usedBy: ['gaslift', 'wellperf'], isDefault: true },
             { key: 'dfit.closure.consensus', module: 'dfit', title: 'DFIT closure consensus (families F0–F4, single | range)', status: 'provisional', kind: 'method',
-              source: 'Nolte (1979) G-function; Barree et al. (2009) holistic picks — no published worked example pinned', test: null, usedBy: ['prism'], isDefault: true },
+              source: 'Nolte G-function and the closure-method families F0–F4 — no published worked example pinned', test: null, usedBy: ['prism'], isDefault: true },
             { key: 'dfit.leakoff.type', module: 'dfit', title: 'DFIT leak-off type classification (rule scores, no confidence)', status: 'provisional', kind: 'method',
               source: 'rule scores, right in 16.4 % of the 900 benchmark cases', test: null, usedBy: ['prism'], isDefault: true },
             { key: 'dfit.aca.kh', module: 'dfit', title: 'DFIT after-closure p_i bracket and kh/μ or k bounds', status: 'provisional', kind: 'method',
-              source: 'Soliman et al. after-closure analysis forms — no published worked example pinned', test: null, usedBy: ['prism'], isDefault: true },
+              source: 'Nolte after-closure linear / radial lines and impulse lines — no published worked example pinned', test: null, usedBy: ['prism'], isDefault: true },
             { key: 'dfit.pumping.viscous', module: 'dfit', title: 'KGD / radial pumping pressures: viscous term (similarity constants)', status: 'provisional', kind: 'method',
-              source: 'Geertsma & de Klerk (1969); Nordgren (1972) similarity solutions — constants pending verification', test: null, usedBy: ['prism'], isDefault: false },
+              source: 'KGD / radial similarity pumping-pressure terms — constants pending verification', test: null, usedBy: ['prism'], isDefault: false },
             { key: 'dfit.minimodel', module: 'dfit', title: 'Lumped leak-off mini-model (Γ primary; apparent toughness not a rock property)', status: 'provisional', kind: 'method',
               source: 'approximate lumped model — no published example', test: null, usedBy: ['prism'], isDefault: false },
             { key: 'dfit.hfunction', module: 'dfit', title: 'DFIT h-function plot (deferred to 3.4b, gate G6)', status: 'provisional', kind: 'method',
@@ -174,10 +174,11 @@
         // read against the exported metadata: the h-function gate flag (56) and the file-55 calibration flag
         try { var hf = G.PRiSM_dfit_hFn && G.PRiSM_dfit_hFn.gate; if (hf && hf.verified === true) rows[8].status = 'verified'; } catch (e) { /* ignore */ }
         try { var ac = G.PRiSM_autoInterpCal; if (ac && ac.calibrated === true) rows[12].note = 'table calibrated:true (cal-1); the headline medium label misses its Wilson bound'; } catch (e) { /* ignore */ }
-        rows.forEach(function (r) { r.from = 'central'; });
+        // the frozen `from` vocabulary has no 'central': these rows are registrations made by this file (from 'register'), marked in the note
+        rows.forEach(function (r) { r.note = 'central table (no 5.0 owner of the module file)' + (r.note ? '; ' + r.note : ''); });
         return rows;
     }
-    var COLLECTORS = [['wellperf-gate', collectWellperf], ['welldyn-gate', collectWelldyn], ['pvt-corrInfo', collectPvt], ['dfit-cal', collectDfitCal], ['central', collectCentral]];
+    var COLLECTORS = [['wellperf-gate', collectWellperf], ['welldyn-gate', collectWelldyn], ['pvt-corrInfo', collectPvt], ['dfit-cal', collectDfitCal], ['register', collectCentral]];
 
     // the full register: drained registrations first (they win a duplicate), then each collected table, in this order
     function _all() {
@@ -185,7 +186,7 @@
         var map = {}, order = [], warn = WARN.slice();
         ORDER.forEach(function (k) { map[k] = REG[k]; order.push(k); });
         COLLECTORS.forEach(function (c) {
-            var rows; try { rows = c[1]() || []; } catch (e) { warn.push('COLLECT_FAILED ' + c[0]); rows = []; }
+            var rows; try { rows = c[1]() || []; } catch (e) { warn.push('COLLECT_FAILED ' + (c[1] === collectCentral ? 'central' : c[0])); rows = []; }
             rows.forEach(function (r) { var n = _add(map, order, warn, r, c[0]); if (n && r.ref) n.ref = r.ref; if (n && r.gateStatus) n.gateStatus = r.gateStatus; });
         });
         return { map: map, order: order, warnings: warn };
