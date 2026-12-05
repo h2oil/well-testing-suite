@@ -135,7 +135,7 @@ module.exports = [
       setFit(app, FIT);
       const r = app.win.PRiSM_buildReportCSV();
       const lines = r.text.split('\n');
-      assert.equal(lines[0], 't_hr,p_psia,q,dp_psi,dp_deriv_psi,model_dp_psi,model_dp_deriv_psi,residual_psi');
+      assert.equal(lines[0], 'dt_hr,p_psia,q_stb_d,dp_psi,dp_deriv_psi,model_dp_psi,model_dp_deriv_psi,residual_psi,t_hr');   // 5.0 L7 (audit prism-10): Δt named dt_hr, q with its unit, test time t_hr appended
       assert.equal(r.rows.length, 55);
       const last = r.rows[r.rows.length - 1];
       assert.near(last[0], 120, 1e-9);
@@ -165,7 +165,8 @@ module.exports = [
       w.PRiSM_dataset = app.toWin({ t, p: null, q });
       setFit(app, { modelKey: 'arps', kind: 'rate', source: 'regression', params: { qi: 1000, Di: 0.01, b: 0.5 }, r2: 1, rmse: 0, aic: -50 });
       const r = w.PRiSM_buildReportCSV();
-      assert.equal(r.text.split('\n')[0], 't_day,q,model_q,residual_q');
+      assert.equal(r.text.split('\n')[0].replace(/_(stb|mscf)_d/g, ''), 't_day,q,model_q,residual_q');   // 5.0 L7 (prism-10): the rate columns name their unit
+      assert.ok(/^t_day,q_(stb|mscf)_d,model_q_(stb|mscf)_d,residual_q_(stb|mscf)_d$/.test(r.text.split('\n')[0]), 'rate unit in the header');
       assert.near(r.rows[9][0], 10, 1e-9);
       assert.near(r.rows[9][2], r.rows[9][1], 1e-6);
       const txt = text(app.renderTab(7));

@@ -702,7 +702,7 @@ module.exports = [
       assert.ok(html.slice(i).indexOf(sTxt) !== -1, 'latest S ' + sTxt + ' in the section');
       const T = app.win.WTS_reportTemplates;
       const daily = T.get('daily'), fin = T.get('final');
-      assert.strictEqual(daily.sections.length, 7, 'daily template unchanged');
+      assert.strictEqual(daily.sections.filter((x) => x.type !== 'periods').length, 7, 'daily template unchanged (5.0 L7 adds only the flow-period section)');
       assert.ok(!daily.sections.some((x) => (x.pages || []).indexOf('buildup') !== -1));
       const k = fin.sections.findIndex((x) => x.type === 'prism');
       assert.deepStrictEqual(JSON.parse(JSON.stringify(fin.sections[k + 1])), { type: 'pages', heading: 'Build-up surveillance', pages: ['buildup'], detail: 'results' });

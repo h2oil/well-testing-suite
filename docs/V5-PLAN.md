@@ -1091,6 +1091,76 @@ one label + `kind`, O12 hydrate provisional).
   -names, wellperf-names / -identity (FI1–FI9) pass; the six new files fail on `v5/w0` (33 / 33) and pass here. help-content fails only on
   reviewedSrc of the prism, wellperf, welldyn and hydrate guides (integrator restamp after reading the diff).
 
+#### 10.7 L7 record — Reports 2.0 (2026-12-05, branch `v5/L7` from `v5/w0`)
+
+Owner decisions at their defaults (O7 initials + role, no names; O8 no sharing). Files: `49-calc-audit.js`, `49-calc-docx.js` (stubs replaced),
+`v5-report-host-patch.js` (R1–R9), `36-report.js`, `30-quick-report.js`; tests `audit` (AJ1–AJ6), `docx` (DX1–DX3), `report-v5` (RV1–RV12);
+`v5-names` FILES += the three test files.
+
+**Built.** R1 eight `RT_TYPES` (fixture labels and order); R2 `final` + periods, uncert, objectives, samples, quality (after Rates) and signoff
+(before Safety checks), `daily` + periods (after Rates); R3 the sections render through `_itemHTML` and emit nothing on a Wave-0 stub / empty source;
+R4 snapshot `ctx` (only for a Metric or 1,5 capture — an Imperial / point snapshot is stored byte-identical to 4.8), capture on leave (the pending
+900 ms snapshot is taken in `nav()` before the page changes); R5 job / page PDF wrapping (document header only with settings, contents only with
+`toc`, fingerprint line on every PDF incl. the iOS `__reportOverride` path, a `report` journal entry); R6 picker buttons (.docx, .xlsx tables,
+Document…, Sign-off…, Check report…, Journal) and the opened-but-not-captured list; R7 quoted host `exportCSV` (metering-r04), more label units,
+the Number / Unit rule (`__v5ResClean`: evidence tags dropped, parenthesised companions / percentages and text after " | " are not unit, a
+second number after a space = composite → Number / Unit empty); R8 `@page` size from `wtspref_report_doc` (A4 default); R9 the block:
+`WTS_report` {canon, sha256, fingerprint (Promise, crypto.subtle), fingerprintSync, canonicalModel, pageModel, jobModel, sections, runFields, doc,
+job, sign, check, checkFile, readZipText, exportDocx, exportXLSX, tables, viewedNotCaptured, openDialog, closeDialog}, `window.exportPageDOCX`.
+36: CSV `dt_hr` (analysis Δt) first, `q_stb_d | q_mscf_d`, test time `t_hr` appended (positions 1–8 unchanged; prism-10), PRiSM PDF fingerprint
+(`PRiSM_reportFingerprintModel`, field units) + journal. 30: sign-off block (nothing without sign-offs), legacy fallback goes to the iOS override.
+Run-snapshot fields (WELL-DESIGN-PLAN §4): `model.run` {app.ver, at, scope, unitSystem, decimalComma, methods (WTS_methods.list({usedBy}) when
+built), warnings}; outside the fingerprint; `runFields(model)` adds the fingerprint.
+
+**Numbers vs fixtures.** L1-NET-1 1,117.2 STB/d in the period table; Metric 1,117.2 × 0.158987294928 = 177.62 m³/d; budget share 0.892 →
+89.2 %; objectives with the longest shut-in 24 h: radial P10 / P50 / P90 8 / 12 / 20 h → met (P90), r_inv 18 / 30 / 48 h → partly (P10);
+L7-J-CHAIN brokenAt 3 (a re-hashed edit breaks the next link, 4); SHA-256 FIPS 180-4 vectors "" and "abc", multi-block UTF-8 vs node crypto;
+L7-FP-UNITS / -COMMA equal (AGA-3 defaults; the as-shown Metric model differs), L7-FP-EDIT differs; fingerprint() = fingerprintSync() = node SHA-256
+of `canon(model)`. Harness timings (vm, small job): final model 2 ms, .docx 2 ms, fingerprint 1 ms — not measured in Chromium in this lane.
+
+**Deviations / decisions (closest honest thing).**
+- *Check report* compares a fingerprint printed on an exported file (pasted, or read from a .docx footer — stored, or deflated through
+  `DecompressionStream`) with the fingerprints the app gives now (the active page re-collected canonically + every template); "unchanged / changed
+  since export", plus the journal's export entry when known. It cannot read edits made inside a PDF (compressed text) and says so.
+- *Canonical scope.* A page is re-collected canonically only when a context switch re-runs its shown results synchronously (plug-in
+  calculators, host pages in `__UNIT_RECALC`, the Round-5 pages); the job model is built inside ONE canonical switch (live sections, rates,
+  the active page's re-collection), restored in `finally`.
+- *Synchronous SHA-256* for the export paths (a popup must open in the click; the iOS bridge calls `buildReportHTML(title, body)` itself, so the line
+  is part of the body). It equals crypto.subtle (tested); `fingerprint()` keeps the contract (Promise, crypto.subtle; hash16 labelled without it).
+  5.1 `WTS_runSnap` can reuse `WTS_report.sha256` (one hash definition, X-D5).
+- The fingerprint covers the report content only: no dates or capture times (the summary's Captured column is `volatileCols`), no sign-off
+  section (a sign-off records the fingerprint), no pictures, no run fields. A Quick Report section from a foreign-context snapshot carries its
+  `ctx` key; the active page is re-collected canonically. Pages that recompute asynchronously (wellperf, welldyn, buildup, historian, modbus,
+  wellos, wts) are not switched: as shown + ctx.
+- No .docx button in the page header (it would change every page header and the help shots / layout check): page .docx / .xlsx are in the Report
+  dialog (Document tab), template .docx / .xlsx in the picker.
+- Journal: no automatic `save` / `open` entries (L6 OPEN_WRITES is exact, and a save entry would change the cloud vhash on every save) — the API
+  is there for 29 (L6) / 5.5; `report` on every export, `signoff` on sign-off. **R55-C1 request (L6, 29-multiwell):** `wts_audit_journal` is not in
+  `JOB_KEYS`, so it is parked per well today; add it (and `wts_report_job` if the document number should be job-wide).
+- Operations log (PRiSM sequence of events — test data sheet events reach it through `PRiSM_addEvent`) and the gauge register are sub-sections of
+  `periods`; emissions totals stay the Flare GHG page in `final`. No fingerprint on PNG export (separate canvas renderer).
+- metering-r04: quoting only; the extra AGA-3 CSV rows (base conditions, tap, composition, Re_D, notes) are AGA-3 page code (L8 calc patch).
+  crosscut-48-09: pending edits are captured on leave; untouched pages are listed (picker, empty alert), not captured automatically.
+- Tests outside the lane list, updated because the plan changes what they pin: `wp9-report` (two CSV headers, prism-10), `buildup-page` PG9 and
+  `platform-reports` picker test (daily gains periods; both pass with and without the patch). AJ6 is a static wording guard.
+- Anchors (for L8): R4 inserts one line at the top of `nav()` and one in `_snapshotPage`, R5 replaces the `exportReport` call of
+  `WTS_exportJobReport` / `exportPagePDF`, R6 the picker list / click handler, R9 sits before "Export results as CSV / JSON (P9)".
+- For 5.1: R0-C1 `WTS_report.jobModel(opts)` → {format 'wts-report-model', v 1, kind 'job', template {id, name}, title, subtitle, client, date,
+  ctx, empty, sections [{type, part, title, items, page?, kind?, ctx?}], run}; R0-C2 `WTS_report.openDialog('check')` / picker `data-rt="v5check"`;
+  R0-C3 `WTS_report.exportXLSX(scope)` and `WTS_docx.build(model, {date})` (the export passes no date → now); R0-C4 `WTS_report.canon(model)` = the
+  exact text hashed (`PRiSM_autoInterp.canon(projection, 'inputs')`).
+
+**Gates.** `node --check` of the main script built from sources with and without the patch; smoke 351 / 351 on both (`--main`; WTS_docx /
+WTS_audit no longer stubs); `v5-patches`, `v5-names`, `v5-shapes` pass; RS1 / RS2 pins unchanged with the patch (RV1); snapshot ≤ 60 kB per page
+(RV1); every non-help test file (237 files, incl. help-page) passes with the patch applied in memory (scratch wrapper around `loadApp`, one process
+at a time) on the final code, except `wts-equipment` WTSEQ "--sources = --html" — expected on a lane branch: rounds 6, 8 and 9 and the www sync were
+NOT rebuilt / committed here, so `--html`, `rebuild-check.js` and that self-check pass only after the integrator rebuilds. Without the patch the
+files touching 36 / 30 / the template pins were re-run (wp9-report, dfit-hooks, dfit-ui, wts-ck101-host, wts-host-lp, wp7-ui, wp10-tools,
+prism-skincheck, platform-reports, buildup-page): pass. audit / docx / report-v5 fail on `v5/w0` (except the static AJ6) and pass here. RV13: the
+ten RS1 pages give the same fingerprint in Imperial, Metric, 1,5 and Metric + 1,5 and are restored as shown; a host page outside `__UNIT_RECALC`
+(chokecnv) is taken as shown with its context; the final-template job fingerprint is invariant over the four contexts, also with the active page
+captured in Metric.
+
 ### 10.9 Integration and release record
 *(empty)*
 
