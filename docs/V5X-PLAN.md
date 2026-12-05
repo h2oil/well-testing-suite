@@ -1850,6 +1850,82 @@ model). A Chromium check of the built page with the fixture well seeded: first r
 (budget 150), no page error, no horizontal page scroll at 390 px (scrollWidth = clientWidth), no result box wider than itself.
 Not run here (integrator): the full `accept-test --html --integration`, `gui-sweep --route casing`, help (no help text in this lane).
 
+##### Lane 5.2/L2 — String forces + annulus temperatures (2026-12-05, branch `v52/L2` from `v52/w0`)
+
+Delivered (files owned by the lane only; no shared file edited except the rebuilt Round 9 bundle, the built HTML and www, which the integrator regenerates):
+- `prism-build/49-calc-wp-integ-tsf.js` (replaces the Wave-0 stub; merges into `G.WTS_wp_integrity`, never `NOT_BUILT` on the namespace; removes
+  `'WTS_wp_integrity:tsf'` from `__V5_STUBS`): `stringForces(M, steps, opts)` with the pure `stringForces.kernel(spec)` and `stringForces.buckleOnset`,
+  `annulusTemps(M, step, opts)` with the pure one-depth `annulusTemps.network(spec)`, `steps.fromTestlog(periodIds, opts)` (+ `steps.KINDS`, `steps.MAX` 20),
+  `TSF_CONST`. Methods queued: `integrity.tsf.lubinski`, `.tsf.hammerlindl` (provisional), `.tsf.seal` (assumption), `integrity.buckle.sin`, `.buckle.hel`
+  (provisional) and `integrity.annt.network` (provisional; the register lower-cases keys, so the plan's `integrity.annT.network` is listed as
+  `integrity.annt.network`). No register warning.
+- `prism-build/49-calc-integ-tsfui.js` (replaces the stub; removes `'WTS_integrity_ext.tsf'`): tab ④ as `WTS_integrity_ext.tsf` = {tabHtml(4), render(ctx),
+  act, change, notes, csv, reset} (+ `resHtml(M)`), the four frozen result boxes "Test-string movement", "Packer forces", "Space-out", "Annulus
+  temperatures", the unit-category add-if-absent block (identical to wellperf `_cats()`).
+- Tests (21, every one red on `v52/w0` and green here, `--sources` and `--html`): `integ-tsf` TSF1–TSF10, `integ-annt` ANT1–ANT5, `integ-tsfui` TUI1–TUI6.
+
+Numbers against the fixture (each through the shipped well model `FIXTURE_RECORD` + `FIXTURE_SCALARS` → `WTS_wp_model.read()`, with the fixture's own
+tolerances): T52-AREAS (A_o 9.62113, A_i 7.03093, A_p 12.56637, A_s 2.59019, I 3.43234, r_c 1.388, w 0.67847 — the 9.3 lb/ft nominal weight is found in
+`WTS_tubulars` by OD / ID because the fixture strings have `tubKey: null`); T52-STEP1 ΔL1 −42.7415, ΔL3 −32.5733, ΔL4 −24.84, F_f 62,831.85, n 7,717.32 ft,
+ΔL2 −13.6083, free −113.7632, F1 / F3 / F4 27,677.18 / 21,092.80 / 16,085.10, anchored F_pk 64,855.08 with ΔL2 0; T52-STEP1-BOTTOM F_b −39,260.52 /
+25,594.56, σ_a 9,881.33, σ_θ 27,672.44, VME 32,177.51, SF 2.48621, packer-to-casing 156,700.23; T52-HEAT-FREE +49.68; T52-HEAT-LANDED F_pk −30,142.20,
+ΔL2 −3.1318, n 3,702.22 ft, F4 −32,170.20; T52-SPACEOUT free 113.7632 + 49.68 → 15.6203 ft (governing step1 / heat+60), landed + 20,000 lbf 81.4986 in up,
+0 down → 8.7916 ft, heating F_pk −47,934.31, slack-off Hooke −30.8857 / buckling −1.3788, `SLACKOFF_NEEDS_LOCATOR` on free and anchored; T52-BUCKLE-CRIT
+10,033.26 / 14,189.17; A52-NET t_D 229.603, f(t_D) 3.13264, R [0.00096, 0.25817, 0.00067, 0.06180, 0.35613], ΣR 0.67773, q′ 73.776, T [250, 249.929, 230.882,
+230.833, 226.274, 200], T_A 240.406, U_to 3.3935 (19.269 W/m²·K) — also through `annulusTemps` on the fixture well (radii from the strings, k_e / α / t /
+d_wb from `M.well.heat`). Independent hand checks in the tests: a 2-7/8" × 3-1/2" combination string (cross-over piston, ballooning per section,
+bottom-section buckling, pressure-area top force), a 40° deviated well (TVD hydrostatics and weight, MD lengths), two-casing U per section.
+
+Decisions where the plan leaves the method open (all provisional / recorded here):
+- **Buckling in inclined holes**: ΔL2 uses Lubinski's helical strain r_c²F/(4EI) from zero compressive force at every inclination (exact per grid interval
+  for a linearly falling force; one vertical section = −r_c²F²/(8EIw) with the neutral-point correction); the axial weight per inch is
+  (w_air·ΔTVD + Δp_i·A_i − Δp_o·A_o)/ΔMD. The state none / sinusoidal / helical is reported against F_sin / F_hel at the packer inclination; no shortening
+  is withheld below the onset load (conservative for the seal travel).
+- **Combination strings** (Hammerlindl 1977): a piston force at every cross-over ΔF = Δp_o(A_o,below − A_o,above) − Δp_i(A_i,below − A_i,above) stretching
+  the string above it (the seal bore is "below" at the packer); ballooning ∫(Δp_i A_i − Δp_o A_o)/A_s per section; the effective force is continuous across
+  cross-overs. Two identical rows = one string within 1e-9.
+- **Landed packer**: free upward, anchored downward; slack-off S sets F_pk,set = −S and every step is relative to that state (fixture rule).
+- **Stresses**: the buckling bending stress D·r_c·F/(4I) on both sides of σ_a (larger VME); top VME from the pressure-area top force with Lamé at the THP /
+  casing pressure; SF = Yp / max(VME, 1 psi) (an unloaded set state shows "> 99"); Yp from `integrity.ratings` of the tubing string (Yp_psi or the grade),
+  none → `NO_RATING`, sf null.
+- **Step inputs** (stored shape unchanged; L1's `validateRec` passes `steps` / `annT` through): `q` is a number on the fluid's rate basis or an object
+  `{qo, qw, qg_Mscfd}` (the Test Data Sheet import); a uniform ΔT̄ override exists only as the engine option `opts.dTbar {stepId: °F}` (not stored).
+  `annT.stepId` (the step shown on tab ④) is added to the `annT` object. Default gradients: annulus = the packer fluid; tubing = the packer fluid for set /
+  test / inject / stim / custom, the reservoir fluid column (gas_psift for a gas or condensate well, else oil_psift) for shut-in; a flow step takes the shape
+  p(md) − p(0) of a traverse (`opts.traverse`, else `WTS_state.wellperf.traverse` when the well is solved) anchored at the step's THP, none → `NO_TRAVERSE`
+  and the fluid column; a traverse taken from the solved Well Performance result (its own operating rate) adds the info warning `TRAVERSE_SHAPE`.
+  The engine never runs a solve (budget).
+- **Temperatures**: set / test / shut-in / custom = the static geotherm (custom with THT: linear THT → geotherm at the packer); flow = `WTS_wp_well.relax`
+  at q (fallback linear or static, `NO_FLOW_TEMP`). **Partly V52-D5**: a model in heat mode `enthalpy` also gets the relaxation profile per step
+  (`enthalpy()` needs a traverse at the step's rate, which the engine does not solve) with the warning `ENTHALPY_AS_RELAX`; inject / stim = `WTS_wellbore.flowingTemp` direction 'inject' from tInj_F with w = q × 350.17 × SG
+  (packer fluid) / 24 and c_p 1.0 (water, ASSUMED). ΔT̄ is the length-weighted mean of T_step − T_set (100 ft grid + string / survey breaks).
+- **Annulus temperatures**: the plan's test "as the annulus R → 0 the network U tends to the relax U" is read as (a) with a k_ann that makes the network
+  wellbore resistance 1/(2π r_to U) of `relax` (its own r_to and U), the network heat loss per ft equals relax's w·c_p·(T_f − T_ei)/A to 1e-9, and (b)
+  k_ann → ∞ gives U = 1/(2π r_to (R_tubing + R_casing + R_cement)) (ANT3). The relax r_to is the length-weighted OD of the flow path, slightly above the
+  tubing OD on the fixture well (the casing below the tubing), so the two U values are not identical by construction. Annuli B / C appear where a further
+  casing covers the depth (fluid-filled, k_ann.B / .C); cement from the outermost string to the hole (d_wb = `heat.dwb_in`, else the largest OD). The
+  layers table = one row per completion section (an interval's midpoint decides its section), U on the model's `Ubasis` (U_ti = U_to·r_to/r_ti), k_e
+  from `heat.ke`, at most 20 rows; written to `geo.layers` (other `geo` keys kept, the single U unchanged) only by the button.
+- **UI contract** (read on the 5.2/L1 WIP page, `49-calc-integrity.js`: tabs switch input panes, results in `#ig_res`, ctx = {model, loads, triaxial,
+  state, box(name), units}, `data-act` dispatched to every extension first): `render(ctx)` takes `ctx.model` (else `WTS_wp_model.read()`) and fills
+  `ctx.box('tsf')` (`#ig_res_tsf`, so the four result boxes reach the report); without a host box it fills `#ig_tsf_res`, the fallback container of
+  tabHtml(4), which stays empty otherwise; it returns `{html}`. Actions `tsf-add`, `tsf-del` (+ `data-tsf-i`), `tsf-defaults`, `tsf-layers`; `act` returns
+  false for every other action and `change(el)` for every control outside `ig_tsf_*`. The input cards carry `data-no-persist` (the host autosave skips them,
+  `__isPersistableCtrl`); they are refilled from the stored record in display units on every render. "Steps from the Test Data Sheet" is the page's
+  button (`data-act="steps"`, tab ①, §5.2.8); tab ④ has none. Note for 5.2/L1: that action writes `r.steps` alone, so the set step is replaced; the
+  engine then adds a balanced default set step (0 psig both sides, the static geotherm) — keeping the user's set step would match the tab ④ table better.
+  The rate column is shown in the units of its basis (`liquidRate` m³/d for liquid wells and injection, `gasRateSmall` Sm³/d for gas wells) and stored
+  canonical; the heat loss per length is converted by hand (1 Btu/hr·ft = 0.961519 W/m, no 22-units category). `.wp-v` / `.wp-tw` / `.btn-sm` are the
+  Well Performance / host classes; the integrator checks their styling on this page in the GUI sweep.
+
+Gates run by the lane: `node --check` of the extracted main script; smoke 357 / 357; `rebuild-check.js` ok (Round 9 rebuilt, LF, www synced);
+`accept-test --sources` and `--html`: `integ-tsf` 10 / 10, `integ-annt` 5 / 5, `integ-tsfui` 5 / 5, `v5x-52-shapes` 6 / 6, `v5-shapes` 8 / 8, `v5-names` 1 / 1,
+`methods-register` 6 / 6, `wp-integrity` 7 / 7, `calc-registry` 6 / 6, `units-f47` 12 / 12, `units-sweep` 8 / 8, `fmt-f47` 8 / 8, `a11y` 11 / 11, `v3-ux` 16 / 16 (these
+scan the routed page, which is still L1's; run again at integration); `int-v5` 4 / 5 (IV1 red by design: the L1 / L3 stubs `WTS_integrity_ext.apb`, `integrity page`,
+`WTS_wp_integrity:apb`, `WTS_wp_integrity:loads` remain; the two L2 names are gone). Budget: string forces ≈ 0.7 ms per step with the relaxation
+profile (budget 15 ms). Not run (integrator gates): the full `--integration` run, `wellperf-validate`, help, `gui-sweep`. The committed generated files (`well-testing-app.html`,
+`combined-round9.js`, `ios-app/www/index.html`) will conflict with L1 / L3: the integrator regenerates them; the plan records and PROJECT-NOTES merge by union.
+
 
 ---
 

@@ -13,6 +13,15 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   result box in `#ig_res`, extension host for ④ / ⑤), 5.0 `WTS_wp_integrity` reads the 5.2 ratings only when present + `validateRec` for the 5.2
   sub-keys + card link / verdict row, the `wellintegrity` template's integrity section; tests integ-ratings / -loads / -triaxial / -page / -identity.
 
+- Lane 5.2/L2 (branch v52/L2): test-string movement and packer forces between the operating steps of a test (`WTS_wp_integrity.stringForces`:
+  piston, ballooning, helical buckling, temperature; free / anchored / landed packers, slack-off with a locator, combination strings, packer-to-casing
+  load, tubing VME / SF) with the seal-travel envelope over all steps (space-out), annulus temperatures on the concentric completion
+  (`annulusTemps`, conduction-only annuli, U per section, explicit "Use these U values on Well Performance"), steps from the Test Data Sheet, and tab ④
+  of the Well Integrity page (`WTS_integrity_ext.tsf`). Every method provisional (D17); fixture T52-* / A52-NET reproduced; tests integ-tsf / integ-annt /
+  integ-tsfui (21). Records: docs/V5X-PLAN.md §5.2.14 "Lane 5.2/L2".
+
+---
+
 ## 2026-12-05 — v5.1 release: Reporting workbook and run snapshots
 
 Integration of Wave 0 and the two 5.1 lanes (docs/V5X-PLAN.md §5.1; records §5.1-12) on 43a11ca (5.0 as merged), branch v51/int: v51/w0
