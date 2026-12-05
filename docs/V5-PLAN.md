@@ -765,6 +765,46 @@ wellperf-10, crosscut-48-01) are re-check items of their owning lanes only.
 ### 10.1–10.8 Lane records (L1 … L8)
 *(empty)*
 
+#### 10.3 L3 record — PRiSM test programme designer + material balance (2026-12-05, branch `v5/L3` from `v5/w0`)
+
+- **Built.** `39-prism-design.js` (`PRiSM_design`: `plan` synchronous = the frozen PLAN, `planJob` for `PRiSM_autoInterp.drive`, `run`,
+  pure helpers `rinv` / `tRinv` / `dpResolve` / `flaring` / `shortcuts`), `52-prism-matbal.js` (`PRiSM_matbal`: `oil`, `gas`, `aquifer`,
+  `parse`, `kernels`), `39-prism-fieldtools.js` (optional gauge fields `tempRating` °F, `memory` readings, `battery` h, `sample` s — set
+  only when given, so a 4.8 record keeps its shape — and `PRiSM_gaugeAdvice` with codes RANGE / TEMP / MEMORY / BATTERY / RESOLUTION;
+  RESOLUTION reuses `PRiSM_gaugeSamplingLimit`). Registration exactly as REGISTRATION of the fixture (Tools `design` group Plan, `matbal`
+  group Analysis, Tab-2 panel `prism_mb` order 60, report sections `design` order 80 / `matbal` order 82; state `PRiSM_state.design` /
+  `.matbal` written only by "Keep for the report"). Method entries queued for the register (`prism.design.*`, `prism.matbal.*`; none
+  verified). Tests `prism-design.test.js` PD1–PD10 and `prism-matbal.test.js` MB1–MB10 (20; the plan's ≈ 30 was an estimate) — every one
+  fails on `v5/w0`.
+- **Designer method (ASSUMED thresholds, `PRiSM_design.ASSUMED`).** Forward runs through `PRiSM_physicalModel` (isolated, physical) with
+  the schedule as the rate history; each period's Δp from its start and its derivative on the superposition time, plateau
+  70.6·|Δq|·B·μ/(k·h) (`PRiSM_convert`). wbsEnd = the derivative stays within 10 % of a run with C × 1e-4; radial = within 10 % of the
+  plateau for 0.5 log cycle (time = end of that window); boundary = departs > 10 % after radial (with no distance key and a target, the
+  shipped `linearBoundary` model with a sealing fault at the target); dpResolve = (m/ln10)·dX/dΔt ≥ 10 × (resolution per 1 h + drift / 24),
+  the 10 × of the existing gauge check; horizon 10 × the last period; grid 20 points per cycle from 1e-4 h, crossings interpolated in
+  ln t. Sweep uniform ±%, P10/P50/P90 type-7 percentiles. Gas wells: liquid-equivalent Δp with B = Bg (warning). Flaring: oil wells need
+  `flare.gor_scf_stb` (warning NO_GOR otherwise); composition from the spec, else the Flare page autosave, else the Flare page defaults
+  (warning FLARE_COMP_DEFAULT).
+- **Measured.** L3-RINV-1 229.658 ft, L3-RINV-2 47.4 h, L3-DPRES-1 m 390.24 / dp/dt 3.5755 / resolvable, L3-FLARE-1 2,500 Mscf (CO2e =
+  the flare engine exactly), L3-SWEEP-1 bit-identical; homogeneous n = 64 sweep ≈ 0.27 s in the test harness (budget 3 s), largest slice
+  31 ms (the base step), median 3.5 ms (budget 50 ms); a horizontal-family sample ≈ 1 s (SLOW_MODEL notice, no `PRiSM_runAsync` kind
+  exists for it). L3-MB-F 3,399.7096 / 0.0068, L3-MB-EFW lumped 7.657e-6 → N 288.453 MMSTB, L3-MB-PZ G 10 Bscf; a hand saturated row with
+  a gas cap (F 1,960.2 Mrb, N 15.6415 MMSTB); W_D within 0.1 % of the Edwardson et al. (1962) polynomial (recalled) at t_D 0.1–100 and the
+  bounded limit (reD² − 1)/2; MB fit 0.08 ms volumetric, 2.6 ms with three aquifer models on 13 rows (budget 20 ms).
+- **Deviations.** (1) L3-MB-PZ prints `intercept_psia: 3529.4118` with `tol: 1e-6`, but p_i/z_i = 3000/0.85 = 3529.411765 (3.5e-5 apart):
+  the engine is not rounded; MB3 asserts the exact p_i/z_i at 1e-6 and the printed value at its printed precision (5e-5). Lead: a fixture
+  bump (v5-l3-2) could print 3529.411765. (2) The aquifer models need a time column: rows take an optional additive `t_days`; without it
+  `aquifer()` answers `code:'NO_TIME'`. (3) "Reuse the forward tank terms of `WTS_wp_cases`": those terms are closures on a Well Performance
+  model, so they cannot be called on a pasted table; the F / Et formulas are written once in 52 and MB8 pins the identity with
+  `WTS_wp_forecast.tank(FIX.oilWell).at()` below the bubble point (same F and Et to 1e-10, N recovered). (4) Bg is rb/Mscf (the 16-pvt unit).
+  (5) The Tab-2 panel shows in decline mode or once a result is kept (the Tools entry is always there), so the transient Diagnose tab does
+  not grow a card for every user. (6) Stretch E7 ("Is this build-up long enough?") not built (5.0.x).
+- **Gates.** smoke 351/351 after a Round-8 rebuild (PRiSM_MODELS 46; PRiSM_design / PRiSM_matbal no longer stubs); `node --check` of the
+  extracted main script ok; `--sources` and `--html`: prism-design 10/10, prism-matbal 10/10, v5-shapes 5/5, v5-names 1/1,
+  wp14-fieldtools 11/11, dfit-designer 6/6, dfit-hooks 14/14, dfit-review 13/13, dfit-ui 20/20, wp13-workflow 16/16, wp15-gas 9/9,
+  wp15-workspace 7/7, wp16-prism-review 9/9, prism-skincheck 16/16, prism-closedcircle 6/6, prism-confidence47 5/5, prism-ranking47 7/7.
+  Generated files (HTML, combined-round8.js) were restored before committing.
+
 ### 10.9 Integration and release record
 *(empty)*
 

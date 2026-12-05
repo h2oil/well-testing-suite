@@ -5,6 +5,21 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.0 (draft)
+
+- **L3 — PRiSM test programme designer + material balance** (branch v5/L3; docs/V5-PLAN.md §4.3, record §10.3). `39-prism-design.js`
+  (`PRiSM_design.plan / planJob / run`, Tools → "Test programme"): forward runs of a shipped model over a flow / shut-in schedule
+  (superposition through `PRiSM_physicalModel`), objectives end of storage / radial flow / r_inv to a distance / late-time Δp resolvable
+  / boundary with P10 / P50 / P90 from a seeded ±% sweep of h, φ, ct, μ (n ≤ 64, a Job through `PRiSM_autoInterp.drive`), flaring per
+  flowing period through `WTS_flareghg_compute`, gauge advice from the register, shortcut formulas off by default; report section
+  `design`. `52-prism-matbal.js` (`PRiSM_matbal.oil / gas / aquifer`, Tools + Tab-2 panel "Material balance"): Havlena-Odeh F vs Et
+  (origin and free line), gas p/z with an optional overpressured correction, Campbell / Cole diagnostics, drive indices, Fetkovich /
+  van Everdingen-Hurst (Stehfest on the Laplace W_D, matches the Edwardson polynomial within 0.1 %) / Carter-Tracy aquifers side by side;
+  report section `matbal`. `39-prism-fieldtools.js`: optional gauge fields (temperature rating, memory, battery, sample interval; absent
+  when not given) and `PRiSM_gaugeAdvice`. Everything verified:false with the provisional label; no default changed; PRiSM_MODELS 46.
+  Tests prism-design (10) and prism-matbal (10), all failing on v5/w0. Fixture note: L3-MB-PZ prints 3,529.4118 with tol 1e-6 while
+  p_i/z_i = 3,529.411765 (3.5e-5 apart) — asserted exactly against p_i/z_i and against the printed value at its precision.
+
 ## 2026-12-04 — v4.8.1 release: Review fixes
 
 Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,
