@@ -322,7 +322,7 @@
     }
     function _pasteBlock(text, row0, col0) {
         var cells = _splitBlock(text), cols = _cols(ST.setup);
-        if (!cells.length) return 0;
+        if (!cells.length) { _note('Nothing to paste: copy rows from a spreadsheet into the box first.'); return 0; }
         // a header row (first cell not a number and not empty in a numeric column) is skipped
         if (cells.length > 1 && cols[col0] && !cols[col0].type && cells[0][0] !== '' && !_fin(_parse(cells[0][0]))) cells.shift();
         if (row0 + cells.length > MAXROWS) { _note('The sheet holds at most ' + MAXROWS + ' rows.'); cells = cells.slice(0, Math.max(0, MAXROWS - row0)); }
