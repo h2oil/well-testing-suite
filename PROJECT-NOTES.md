@@ -55,10 +55,10 @@ welldyn, buildup. Shots re-taken: help/view, historian/view, historian/export (t
 8,166,972 of 8,270,000 B. help-shots --check needs 8192 MB (6144 runs out on 5.0 too).
 
 Gates (built HTML, LF): node --check ok; smoke 355/355 (__V5_STUBS empty); rebuild-check ok; accept-test --html --integration --workers 1
-(6144 MB) 2,931 unique tests by --list in 282 files, 1,626 s: 2,918 pass on the first run, the 13 failures re-run green file by file —
-help-shots 9 (the worker ran out of the 6144 MB heap; passes alone at 8192 MB, as at 5.0), platform-reports 2 (the built-in list now has
-`wellintegrity`; test updated), acct-lswrite-scan 1 (ls-raw marks, above), wts-equipment 1 (sources ≠ HTML only because the two comment
-marks were edited mid-run; Round 9 rebuilt) → 2,931 / 2,931. welldyn-validate D17 PASS, G1–G7 within tolerance (largest rate gap gasLift 0.39 %),
+on the final head (8192 MB): 2,934 unique tests by --list in 282 files, 1,665 s, 2,933 pass; the one failure is help-shots HS "--check passes":
+its in-test spawn of a second help-shots --check (another 8 GB heap while the parent holds ≈ 6.5 GB) was killed by the container's memory
+limit (kernel OOM, exit null) — the file passes alone (9/9, 83 s) and `help-shots --check` passes on its own; not a 5.1 change (the same
+spawn exists at 5.0). An earlier run (6144 MB) found the platform-reports / acct-lswrite-scan items fixed above. welldyn-validate D17 PASS, G1–G7 within tolerance (largest rate gap gasLift 0.39 %),
 24/24 checks (1 skipped); wellperf-validate D17 PASS, 62/62 checks, every E budget ok (6 rows "ms over cap", not a failure); dfit-validate
 --quick ok; wts-calc-golden --check --time both goldens strict, ratios 3.00 / 2.86 (≤ 4 / 6); wts-sim-perf ok (minima 1.034, pooled 1.044 ≤
 1.05; both 1.508, ck2 1.007, cushion 1.089, line 0.964, surge 1.013); wts3d-test 147/149 (the two CRLF checks on LF); help-shots --check ok
