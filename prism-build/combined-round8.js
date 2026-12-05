@@ -32116,6 +32116,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         _batch('begin');
         var ended = false;
         var finish = function () { if (!ended) { ended = true; _batch('end'); } if (_job && _job.token === tok) _job = null; var el = _byId('prism_dfit_progress'); if (el) el.style.display = 'none'; };
+        var _jobDone = function () {
+            try {
+                if (typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+                var W = G.WTS_wells, wid = null; try { wid = W && typeof W.active === 'function' ? (W.active() || null) : null; } catch (e) { wid = null; }
+                document.dispatchEvent(new CustomEvent('wts:job-done', { detail: { route: 'prism', kind: 'dfit', ok: true, label: 'DFIT analysis', wellId: wid, at: new Date().toISOString() } }));
+            } catch (e) { /* a listener never breaks the analysis */ }
+        };
         var done = function (run) {
             if (!run || run.ok === false) {
                 finish();
@@ -32125,6 +32132,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             try { _apply(run, { fast: false, what: 'all', source: 'auto' }); } catch (e) { finish(); throw e; }
             finish();
             _nAnalyse++;
+            _jobDone();   // 5.1 (C51-6): route 'prism', kind 'dfit' — only here (never on cancel, failure or a missing engine)
             _setStatus('✓ Analysis ' + _nAnalyse + ' complete' + (run && run.counts && _isNum(run.counts.evals) ? ' (' + _f(run.counts.evals, 0) + ' evaluations)' : '') + '.', 'ok');
             return run;
         };
