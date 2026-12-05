@@ -853,6 +853,61 @@ machine-speed dependent in the worker exactly as on the main thread (the harness
 decide whether to drop the wall-clock cap in favour of an iteration cap). Partly met: the 50 ms slice budget at CPU ×4 (55–58 ms job start, measured
 on the demo build-up, not the horizontal fixture); the A2 fallback runs lm / deconvolution as one slice; 31 new tests against ≈ 35 planned.
 
+#### 10.2 L2 record — metering confidence + unified import (2026-12-05, branch `v5/L2` from `v5/w0`)
+
+Owner decisions at their §6 defaults (O10: every budget provisional). Files: new `49-calc-uncert.js`, `49-calc-import.js` (stubs replaced
+wholesale), edited `49-calc-proving.js`, `49-calc-sepqc.js`, `07-data-enhancements.js` (import functions: LAS only), `49-calc-buildup-data.js`,
+`47-calc-historian.js`, `61-modbus-station.js`, `63-wellos.js`; tests `uncert-engine` (9), `uncert-page` (4), `import-engine` (9),
+`import-adapters` (3), `livedata-v5` (7) — all 32 fail on `v5/w0` — plus `_v5-l2-adapter-samples.js` (own sample texts); `livedata-f48` LE5
+updated for the appended alarm-CSV unit column (two assertions: header, event-row regex). `60-modbus-core.js` and `62-modbus-page.js` unchanged.
+
+| Item | Result (fixture value → measured) |
+|---|---|
+| L2-AGA-LIQ / -GAS | 0.5728 % / 0.6634 % reproduced (tol 1e-4); D row 0.0011 vs printed 0.0110 stated in the method note |
+| L2-PERT-1 / GOR-1 / REC-1 | S ½ / −½, U95 1.118034 %; GOR 1.2000 %; En 0.8900 consistent |
+| Orifice gas over WTS_aga3_compute | Table 1-7 conditions (4.026 in, β 0.5, 250 psia, 50 inH2O, SG 0.6): U95 0.662 %; chain-rule cross-check against the analytic factor form (Cd, Zb, Z terms read from the engine) residual ≤ 3e-8 for d, D, ΔP, P, T, G, Z. With Z re-solved, S(P) 0.523 and S(T) −0.570 (the Z(P, T) term); with Z held −0.499. S(d) 2.157 vs the table's 2.133 (Cd(β) term +0.024). P1: at the Re_D 4,000 floor every perturbed row is S = null + PERTURB_CLAMP. P2: a probe Z (`zProbe:true`) is dropped for P / T steps. Budget 4.6–5.3 ms (vm; ≤ 20 ms) |
+| Liquid meter | over the net-oil chain, `round:false`; S(IV) = S(MF) = S(shr) = 1, S(BS&W) −b/(1 − b), S(T_line) −0.2814 per % of absolute °R (hand −T_R·α(1 + 1.6αΔt)); defaults 0.552 % |
+| L2-IMP-1…4, GAUGE, SM3 | all pass at the fixture tolerances with the EXACT factors; L2-IMP-4 gives DATE_AMBIGUOUS **and** TZ_DEFAULT (no zone in the case) — the test checks inclusion |
+| L2-LAS-1 | own 3-curve sample: write → read equal to 6 significant digits (values written with 12), null −999.25, WRAP YES read; LAS 3.0 `~Test_*` sections read (DLM COMMA) |
+| L2-IMP-RT (U4) | historian wide CSV in app units (Metric, 1,5 on) → WTS_import: WHP, QG, QO, WHT back within 1e-9 relative (livedata-25: `displayValue` scales the 6-digit WTS_units result by exact / 6-digit; ratio 1 once 22-units is exact) |
+| L2-ID-PRISM (+ Build-up, historian) | SHA-256 of the 4.8.1 output on 11 own sample texts captured on `v5/w0` before any edit; unchanged after |
+| Import budget | 100,000 rows: text → table 79 ms, map 216 ms (Node vm; Chromium not measured); detection on 1,000 rows < 1 ms |
+
+**Deviations and hand-offs.** (1) U1: `WTS_units.unitTable()` lists only CATEGORIES units / labels — bar, barg, bara, MPa, Sm3/d, kg/cm2, inH2O
+are missing and the Wave-0 lead edit did not add them; the one field-unit spelling table (exact factors) is `WTS_import.unitTable()` in
+`49-calc-import.js` (unitTable is consulted only for spellings it lacks). `61-modbus-station.js` keeps its own UNITS list (extended for
+livedata-22 / -27); `livedata-v5` LV7 pins that every Live Data spelling converts exactly as WTS_import does. Moving the table into 22-units is
+an integrator item (one place either way). (2) U2 vs Build-up: the Build-up reader keeps reading a BARE header unit as absolute (4.6.2 rule,
+self-test pinned); the fix for dfit_buildup-16 is on the writer side (historian wide CSV writes `kPa(g)` / `psig` explicitly) plus
+`WTS_buildup.data.headerPUnitBare(h)` / `BARE_NOTE` for a warn-level note — showing it is in `49-calc-buildup.js` (L8), as is `.las` in that
+page's file-input accept list. (3) livedata-14 / -20 "Log form data": recorded on `wts:calc`; the simulator summary interval exists only while
+the simulator runs and stops itself; there is still no simulator start event outside Round-7 file 38 (re-armed on the next form calculation or
+toggle). (4) The OPFS-pool `isReady` guard (worker ops wait for the pending open; late library rejections kept inside the worker) is not
+reproducible in the vm harness — unverified in Chromium. (5) livedata-28: resolution (≥ 3 significant figures) and pagehide / hidden save done;
+per-well totals not done (would change the device-pref shape; owner / O9 territory). (6) livedata-23 chips / tag table show the display unit
+with the recorded one in a tooltip; livedata-22: `psid` / `pressureD` category, the form choke ΔP shown as a difference (its recorded unit
+stays `psi`, so history is not split). (7) Uncertainty cards render beside the results (`#pv_unc`, `#sq_unc`) so `calc-proving` /
+`calc-sepqc` pass unedited. (8) Help: the wellos, historian and proving guides' `reviewedSrc` no longer match their page sources
+(help-content fails until the integrator re-reviews / restamps; no help text was edited by the lane). Full `help-content` list (50 items):
+stale `reviewedSrc` for wellos, historian, proving, sepqc, prism (07 LAS path) and buildup (buildup-data); 7 new Meter Proving controls
+(`pv_u_iv`, `pv_u_mf`, `pv_u_tl`, `pv_u_api`, `pv_u_bsw`, `pv_u_shr`, `pv_u_pl`) and 24 Sep QC controls (`sq_ugas`, `sq_uoil`, `sq_mpo`, `sq_mpw`,
+`sq_mpg`, `sq_mpu`, `sq_sqw`, `sq_uw`, `sq_mpprev`, `sq_mpdays`, `sq_btm`, `sq_bpm`, `sq_btl`, `sq_bpl`, `sq_ua_cd`, `sq_ua_y`, `sq_ua_d`, `sq_ua_dd`,
+`sq_ua_dp`, `sq_ua_p`, `sq_ua_t`, `sq_ua_g`, `sq_ua_z`, buttons `sq_uaga`, `sq_upv`) need `inputs[]` or `notDocumented` entries, and one ⚠ verdict
+per page ("Screening estimate — input …") needs a `verdicts[]` entry — a help-byte cost for §7 (a `notDocumented` list alone ≈ 350 B raw).
+`help-shots.js --check`: `proving/view` and `sepqc/view` stale (structural fingerprint) — re-take at integration (image headroom 102,976 B).
+(9) The unified import is **partly** adopted: the three importers keep their own CSV parsers and unit tables for their current files
+(identity); only LAS files (PRiSM, Build-up) and the decimal comma of ';' restores (historian) go through WTS_import, and the column mapper
+and templates have no UI in L2's files (L1's Test Data Sheet "Import…" is the first caller). (10) "Log form data": with the simulator started
+later and no form calculation, the summary resumes on the next Historian page refresh, form calculation or toggle (re-armed from
+`refreshAll`), not on the simulator start itself. `WTS_historian.demo.start()` called with the page not mounted stops within a second.
+(11) Not done: dfit_buildup-16 "accept kg/cm2" in Build-up headers (`49-calc-buildup-data.js` header reader unchanged for identity),
+B7 "metric labels when empty" (not identified on the current pages), per-well totals (5).
+
+**§11.3 re-checks.** livedata-18 (time-weighted envelope on rollups) and livedata-19 (1,5 toggle keeps the monitor) — fixed in 4.8.1,
+`livedata-f481` passes on this branch. metering-r03: the budget guards the clamp (P1); the AGA-3 page warnings are L8's host patch.
+metering-i05: Sep QC uses the site atmospheric pressure when set (no key = the 4.8 constants 14.696 / 14.7); Meter Proving has no gauge →
+absolute conversion. WTS_import adds `WTS_baseConditions.patm.resolve(14.696)` for gauge → absolute (rule U2).
+
 ### 10.9 Integration and release record
 *(empty)*
 

@@ -384,6 +384,10 @@ function tickLabel(t, step, span) {
 }
 
 // ─── §3 CSV / time parsing ───────────────────────────────────────────
+// 5.0 (L2, audit dfit_buildup-16): a bare pressure unit is gauge in Live Data; written explicitly in a column header ("BHP [kPa(g)]")
+// so a header reader that takes a bare unit as absolute (the Build-up importer) reads the app's own file right.
+var BARE_GAUGE = { psi: 'psig', kpa: 'kPa(g)', bar: 'barg', mbar: 'mbar(g)', mpa: 'MPa(g)', 'kg/cm2': 'kg/cm2(g)', 'kgf/cm2': 'kgf/cm2(g)', 'kg/cm²': 'kg/cm²(g)', 'kgf/cm²': 'kgf/cm²(g)' };
+function explicitUnit(u) { var k = String(u == null ? '' : u).trim().toLowerCase(); return Object.prototype.hasOwnProperty.call(BARE_GAUGE, k) ? BARE_GAUGE[k] : u; }
 function csvCell(s) { s = (s === null || s === undefined) ? '' : String(s); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function csvLine(row) { return row.map(csvCell).join(',') + '\r\n'; }
 function parseDelimited(text) {
@@ -412,7 +416,20 @@ function parseDelimited(text) {
         cell += c; i++;
     }
     if (cell !== '' || row.length) { row.push(cell); if (!(row.length === 1 && row[0] === '')) rows.push(row); }
+    rows.delim = d;                                                    // 5.0 (livedata-21): ';' / tab files may carry decimal commas
     return rows;
+}
+// 5.0 (L2, audit livedata-21): a number cell. In a ';' or tab file a decimal comma is read ("12,5" = 12.5, "1.234,5" = 1234.5;
+// WTS_import.parseNumber when loaded, the same rule otherwise); a comma file keeps the plain JavaScript reading.
+function numText(c, dc) {
+    if (c === null || c === undefined || String(c).trim() === '') return null;
+    if (typeof c === 'number') return isFinite(c) ? c : NaN;
+    var x = +c;
+    if (isFinite(x) || !dc) return isFinite(x) ? x : NaN;
+    var I = G.WTS_import;
+    if (I && !I.NOT_BUILT && typeof I.parseNumber === 'function') { var y = I.parseNumber(c, true); return isFinite(y) ? y : NaN; }
+    var t = String(c).trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+    return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t) ? +t : NaN;
 }
 // Time cell → epoch ms. ISO strings with Z/offset → exact; "YYYY-MM-DD HH:MM[:SS[.mmm]]"
 // without a zone → local time; numbers: > 1e11 epoch ms, > 1e9 epoch s, else an Excel
@@ -459,7 +476,8 @@ function rowsToImport(aoa) {
     var out = { format: '', tags: {}, samples: {}, rollups: {}, invalid: 0, rows: 0 };
     var timeOf = function (row) { var t = cE >= 0 ? parseTime(row[cE]) : NaN; if (!isFinite(t) && cT >= 0) t = parseTime(row[cT]); return t; };
     var ser = function (tag) { return out.samples[tag] || (out.samples[tag] = { t: [], v: [], q: [] }); };
-    var numCell = function (c) { if (c === null || c === undefined || String(c).trim() === '') return null; var x = +c; return isFinite(x) ? x : NaN; };
+    var dcomma = aoa.delim === ';' || aoa.delim === '\t';
+    var numCell = function (c) { return numText(c, dcomma); };
     if (cE < 0 && cT < 0) throw new Error('No time column found — expected time_utc, epoch_ms or timestamp.');
     var cTag = col(['tag', 'tag_name', 'name', 'tagname']), cV = col(['value', 'v', 'val', 'avg']);
     if (cTag >= 0 && cV >= 0) {
@@ -1025,15 +1043,23 @@ function histWorkerMain(S) {
             return meta;
         });
     }
+    // 5.0 (L2, the OPFS-pool "isReady" race noted at 4.7): a close or call that arrives while the pool is still being
+    // installed waits for the open to settle, so the pool is never released under the library's own start-up; a late
+    // library rejection stays inside the worker instead of reaching the page.
+    var opening = null;
+    if (typeof S.addEventListener === 'function') S.addEventListener('unhandledrejection', function (e) { if (e && e.preventDefault) e.preventDefault(); });
+    function closeNow() { try { if (db) db.close(); } catch (e) {} db = null; store = null; return true; }
+    function call(m) {
+        if (!store || typeof store[m.method] !== 'function') throw new Error('storage worker: no method ' + m.method);
+        return store[m.method].apply(store, m.args || []);
+    }
     S.onmessage = function (ev) {
         var m = (ev && ev.data) || {}, p;
         try {
             if (m.op === 'probe') p = probe();
-            else if (m.op === 'open') p = open(m);
-            else if (m.op === 'call') {
-                if (!store || typeof store[m.method] !== 'function') throw new Error('storage worker: no method ' + m.method);
-                p = store[m.method].apply(store, m.args || []);
-            } else if (m.op === 'close') { if (db) db.close(); db = null; store = null; p = true; }
+            else if (m.op === 'open') { p = opening = open(m); opening.then(function () { opening = null; }, function () { opening = null; }); }
+            else if (m.op === 'call') p = opening ? opening.then(function () { return call(m); }) : call(m);
+            else if (m.op === 'close') p = opening ? opening.then(closeNow, closeNow) : closeNow();
             else throw new Error('storage worker: bad op ' + m.op);
         } catch (e) { p = Promise.reject(e); }
         Promise.resolve(p).then(function (r) {
@@ -1447,8 +1473,12 @@ function modbusTagMap() {
 // ── display in app units and lane keys (4.8, audit livedata-10 / -16) ──
 // The category of a historian tag: its linked Modbus variable, a Mini WellOS form tag (named after the variable),
 // else the one category its unit names (WTS_modbus.displayValue decides; m3/d alone stays as recorded).
+var DIFF_TAGS = { 'FORM.CHOKE_DP': 1 };
 function tagDispInfo(name, map) {
     var M = G.WTS_modbus, x = map && map[name], V = M && M.VAR_BY_KEY ? (M.VAR_BY_KEY[x && x.linkedVar] || M.VAR_BY_KEY[name]) : null;
+    // 5.0 (L2, audit livedata-22): the form's choke ΔP is a DIFFERENTIAL (recorded in bare psi, which Live Data reads as gauge) —
+    // shown in the difference category (psi / kPa), never psig / kPa(g)
+    if (!V && DIFF_TAGS[name]) return { cat: 'pressureD', gasBase: '' };
     return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
 }
 function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }
@@ -1477,6 +1507,13 @@ function dispSeries(s, map, mode) {
     c.unit = probe.u; c.recordedUnit = s.unit; c.laneKey = 'app:' + probe.cat; c.converted = true;
     return c;
 }
+// 5.0 (L2, audit livedata-23): the unit a tag is SHOWN in — its app-unit label in "Values in: app units", else the recorded one
+function shownUnit(name, unit) {
+    if (!unit || dispMode() !== 'app') return unit;
+    var c = dispSeries({ tag: name, unit: unit, v: [1] }, modbusTagMap(), 'app');
+    return c && c.converted ? c.unit : unit;
+}
+function unitTitle(name, unit) { var u = shownUnit(name, unit); return unit && u !== unit ? ' title="recorded in ' + esc(unit) + '"' : ''; }
 function fmtShort(v) { var M = G.WTS_modbus; return M && typeof M.fmtLive === 'function' ? M.fmtLive(v) : fmtVal(v); }
 var MODE_LABEL = { avg: 'sample mean', twa: 'time-weighted mean', min: 'minimum', max: 'maximum', last: 'last value' };
 
@@ -1743,6 +1780,11 @@ function integrate(o) {
         return twaRows(m.id, from, to, hold).then(function (X) {
             var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold, X.env)[0];
             if (p && p.w > 0) { out.area = p.wv; out.heldMs = p.w; out.perDay = p.wv / DAY; out.perHour = p.wv / 3600000; out.mean = p.avg; out.q = p.q; }
+            // 5.0 (L2, audit livedata-24): how much of the range had a value — a reading logged by exception and held for at most
+            // holdMs leaves gaps, so the area is a lower bound when coverage < 1 (partial; gapMs not integrated)
+            var span = Math.max(0, to - from);
+            out.coverage = span > 0 ? Math.min(1, out.heldMs / span) : null; out.gapMs = Math.max(0, span - out.heldMs);
+            out.partial = out.coverage !== null && out.coverage < 0.999;
             return out;
         });
     });
@@ -2044,7 +2086,7 @@ function exportRows(o) {
             var c = dispSeries({ tag: name, unit: E.byName[name].unit, v: r.v, min: r.min, max: r.max }, tmap, 'app');
             if (!c.converted) return r;
             var out = {}; Object.keys(r).forEach(function (k) { out[k] = r[k]; });
-            out.v = c.v; if (r.min) out.min = c.min; if (r.max) out.max = c.max; out.unit = c.unit;
+            out.v = c.v; if (r.min) out.min = c.min; if (r.max) out.max = c.max; out.unit = c.unit; out.converted = true;
             if (r.roll) out.roll = r.roll.map(function (x) { var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; });
                 var cc = dispSeries({ tag: name, unit: E.byName[name].unit, v: [x.avg, x.min, x.max] }, tmap, 'app'); y.avg = cc.v[0]; y.min = cc.v[1]; y.max = cc.v[2]; return y; });
             return out;
@@ -2077,7 +2119,7 @@ function exportRows(o) {
                 return X;
             }
             // Wide: one row per distinct time, one column per tag (value only; bad → empty).
-            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = per[n].unit || E.byName[n].unit; return u ? n + ' [' + u + ']' : n; }));
+            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = per[n].unit || E.byName[n].unit; return u ? n + ' [' + (per[n].converted || DIFF_TAGS[n] ? u : explicitUnit(u)) + ']' : n; }));
             var cols = tags.map(function (name) {
                 var s = per[name], mp = {};
                 if (agg === 'raw') { s.roll.forEach(function (r) { if (r.q !== 2) mp[r.t] = r.avg; }); }
@@ -2410,7 +2452,7 @@ function demoStart() {
     DEMOLIVE.rnd = lcg(Date.now() & 0xffff); DEMOLIVE.until = Date.now() + 3600000;      // stops by itself after 1 h
     DEMOLIVE.timer = setInterval(function () {
         var t = Date.now();
-        if (t > DEMOLIVE.until) { demoStop(); return; }
+        if (t > DEMOLIVE.until || !pageMounted()) { demoStop(); return; }   // 5.0 (livedata-20): only while the page is open
         record(demoBatch(t - (t % 1000), DEMOLIVE.rnd, DEMOLIVE.k++));
     }, 1000);
     updateButtons();
@@ -2444,13 +2486,27 @@ function simSamples(t) {
     add('SIM.GOR1', R.gor1, 'scf/STB'); add('SIM.GOR2', R.gor2, 'scf/STB'); add('SIM.QG_LP', R.lpGas_mscfd, 'Mscf/d');
     return out;
 }
+// 5.0 (L2, audit livedata-14 / -20): event-driven. The form is recorded on 'wts:calc'; the simulator summary every 5 s only
+// WHILE the simulator runs (the timer stops itself when it stops). The simulator has no start event outside the Round-7 file 38,
+// so after a stop the summary resumes on the next form calculation or Log form data toggle (recorded limit).
+function simArm() {
+    if (!FORM.on || FORM.timer !== null) return;
+    var s = G.WTS_state && G.WTS_state.sim;
+    if (!s || !s.running) return;
+    FORM.timer = setInterval(function () {
+        var x = G.WTS_state && G.WTS_state.sim;
+        if (!FORM.on || !x || !x.running) { clearInterval(FORM.timer); FORM.timer = null; return; }
+        var smp = simSamples(Date.now()); if (smp.length) record(smp);
+    }, 5000);
+}
 function setFormLogging(on) {
     on = !!on;
     if (FORM.on === on) return on;
     FORM.on = on;
     if (on) {
         if (G.WTS_lastCalc) record(formSamples(G.WTS_lastCalc, Date.now()));
-        FORM.timer = setInterval(function () { var s = simSamples(Date.now()); if (s.length) record(s); }, 5000);
+        var s0 = simSamples(Date.now()); if (s0.length) record(s0);
+        simArm();
     } else if (FORM.timer !== null) { clearInterval(FORM.timer); FORM.timer = null; }
     var cb = pageEl('[data-h="logform"]');
     if (cb) cb.checked = on;
@@ -2723,7 +2779,7 @@ function refreshTags() {
                 var on = V.tags.indexOf(n) >= 0, x = list.filter(function (y) { return y.tag === n; })[0] || {};
                 return '<button type="button" class="hist-chip' + (on ? ' on' : '') + '" data-tag="' + esc(n) + '" aria-pressed="' + on + '">' +
                     '<span class="hist-sw" style="background:' + (on ? colorOf(n) : 'transparent') + ';border:1px solid ' + (on ? colorOf(n) : 'var(--border-light)') + '"></span>' +
-                    esc(n) + (x.unit ? ' <span style="color:var(--text3)">' + esc(x.unit) + '</span>' : '') + '</button>';
+                    esc(n) + (x.unit ? ' <span style="color:var(--text3)"' + unitTitle(n, x.unit) + '>' + esc(shownUnit(n, x.unit)) + '</span>' : '') + '</button>';
             }).join('') : '<span class="hist-muted" style="margin:0">No data recorded yet — start Modbus polling, tick “Log form data”, or add demo data.</span>';
         }
         renderTagTable(list);
@@ -2739,13 +2795,14 @@ function renderTagTable(list) {
     w.innerHTML = '<table class="dtable" id="hist_tags_table"><thead><tr><th>Tag</th><th>Device</th><th>Unit</th><th>Samples</th><th>Last sample</th><th>Last value</th><th>Quality</th><th>Status</th></tr></thead><tbody>' +
         list.map(function (x) {
             var s = sym[x.status.code] || sym.idle;
-            return '<tr><td>' + esc(x.tag) + '</td><td>' + esc(x.device || '') + '</td><td>' + esc(x.unit || '') + '</td><td>' + fmtCount(x.count + x.rollups) + '</td>' +
+            return '<tr><td>' + esc(x.tag) + '</td><td>' + esc(x.device || '') + '</td><td' + unitTitle(x.tag, x.unit) + '>' + esc(shownUnit(x.tag, x.unit) || '') + '</td><td>' + fmtCount(x.count + x.rollups) + '</td>' +
                 '<td>' + esc(x.last !== null ? fmtLocal(x.last) : '—') + '</td><td>' + esc(fmtVal(x.lastValue)) + '</td>' +
                 '<td class="' + (x.lastQuality === 'good' ? 'q-good' : x.lastQuality === 'stale' ? 'q-stale' : x.lastQuality === 'bad' ? 'q-bad' : '') + '">' + esc(x.lastQuality || '—') + '</td>' +
                 '<td class="' + s[1] + '">' + s[0] + ' ' + esc(x.status.label) + '</td></tr>';
         }).join('') + '</tbody></table>';
 }
 function refreshAll() {
+    simArm();                                  // 5.0: "Log form data" picks up a simulator started since the last form calculation
     if (!pageMounted()) return Promise.resolve();
     return ensureStore().then(function () { return refreshStatus(); }).then(function () { return refreshTags(); }).then(function () {
         if (V.live) { var span = (V.to - V.from) || presetMs(V.preset); V.to = Date.now(); V.from = V.to - span; }
@@ -3323,7 +3380,7 @@ function wire(root) {
         if (!h) return;
         if (h === 'logform') setFormLogging(!!el.checked);
         else if (h === 'agg') { V.agg = el.value; saveView(); scheduleTrend(0); }
-        else if (h === 'units') { var MM = G.WTS_modbus; if (MM && MM.setDisplayMode) MM.setDisplayMode(el.value); requestDraw(); scheduleTable(0); }
+        else if (h === 'units') { var MM = G.WTS_modbus; if (MM && MM.setDisplayMode) MM.setDisplayMode(el.value); requestDraw(); scheduleTable(0); refreshTags().catch(noop); }
         else if (h === 'layout') { V.layout = el.value === 'overlay' ? 'overlay' : 'stacked'; saveView(); requestDraw(); }
         else if (h === 'tmode') { V.tbl.mode = AGGS.indexOf(el.value) >= 0 ? el.value : 'raw'; V.tbl.page = 0; saveView(); scheduleTable(0); }
         else if (h === 'tbucket') { V.tbl.bucket = Math.max(0, +el.value || 0); V.tbl.page = 0; saveView(); scheduleTable(0); }
@@ -3362,7 +3419,7 @@ function onUpdated() {
 }
 if (hasDoc() && typeof document.addEventListener === 'function') {
     document.addEventListener('wts:modbus-samples', function (e) { var d = e && e.detail; if (d) record(d); });
-    document.addEventListener('wts:calc', function (e) { if (FORM.on) record(formSamples(e && e.detail, Date.now())); });
+    document.addEventListener('wts:calc', function (e) { if (FORM.on) { record(formSamples(e && e.detail, Date.now())); simArm(); } });
     document.addEventListener('wts:historian-updated', onUpdated);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') onHide(); });
     document.addEventListener('app-backgrounded', onHide);

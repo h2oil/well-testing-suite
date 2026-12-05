@@ -215,10 +215,11 @@ module.exports = [
       A.update('t2:flat', 'FLAT', { t: H0 + 1000, tag: 'PT-2', device: 'D', value: 50, msg: 'flat-line, "stuck"' });
       A.ack('t1', H0 + 2000);
       const csv = A.toCsv().trim().split('\r\n');
-      assert.strictEqual(csv[0], 'section,time_utc,tag,device,level,severity,state,active,value,limit,cleared_utc,message');
+      // 5.0 (L2, livedata-26): a unit column appended last
+      assert.strictEqual(csv[0], 'section,time_utc,tag,device,level,severity,state,active,value,limit,cleared_utc,message,unit');
       assert.ok(csv.some((l) => l.startsWith('alarm,2026-09-29T06:00:00.000Z,PT-1,D,HI,warn,ACK,1,3400,3300,')), 'acknowledged HI row');
       assert.ok(csv.some((l) => l.indexOf(',PT-2,D,FLAT,warn,UNACK,1,50,,,"flat-line, ""stuck"""') > 0), 'FLAT row, RFC 4180 quoting');
-      assert.ok(csv.some((l) => /^event,.*Acknowledged PT-1 HI$/.test(l)), 'event log rows');
+      assert.ok(csv.some((l) => /^event,.*Acknowledged PT-1 HI,[^,]*$/.test(l)), 'event log rows (5.0: the unit column follows the message)');
       const W = app.win, M = W.WTS_modbus;
       app.click(app.find('.nav-btn[data-p="wellos"]'));
       const C0 = M.wellos.controller();
