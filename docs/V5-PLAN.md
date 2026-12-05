@@ -803,8 +803,10 @@ changed. **Deviations and decisions:**
 - **Gates.** smoke 351 / 351 on a temp build of rounds 5 / 8 / 9 / 10 + both patches; `node --check` of the extract; `ux-layout-check.js --web`
   136 checks ok (Well Test & Flowlines unchanged here — `testlog` is L1); `publish-site.js --check` ok; `wts-calc-golden.js --check` unchanged;
   acct-ios, analytics-consent, sw-offline, sidebar-nav, report-snapshots, calc-g1…g5 green with the patches applied; the lane's three test files
-  fail on `v5/w0`. Help: the guides of touched pages (esdhi, esdlo, pipelife, liquidline, chokeperf, orifice, complfluids, buildup, prism, DFIT)
-  may need a `reviewedSrc` restamp (integrator).
+  fail on `v5/w0` (23 + 9 + 5 of 37). GUI sweep (`--quick`, 2 workers) on _header, home, heater, sephand, aga3, chokeperf, orifice, pipelife,
+  liquidline, complfluids, buildup: 0 findings (200 clicks); `--mobile` on _header, home, buildup: 0 findings. **Help (integrator, Wave 3):**
+  `help-content.test.js` flags reviewedSrc restamps for orifice, chokeperf, prism and buildup, `#op_patm` now `pressureBase` in the orifice guide,
+  `#ck_patm` (chokeperf) and `#bu_so_ack` (buildup) to add to `inputs[]` or `notDocumented` — no byte growth needed beyond those entries.
 
 ### 10.9 Integration and release record
 *(empty)*
