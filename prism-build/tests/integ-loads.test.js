@@ -160,6 +160,11 @@ module.exports = [
       // stored df edits work the same (the page writes integrity.df)
       const M3 = seed(app, (r) => { r.integrity.df.tension = 3.0; });
       assert.strictEqual(I.loads(M3, { solve: false }).cases.find((c) => c.id === 'tleak').verdict, 'fail', 'tension DF 3.0 > SF 2.61');
+      // an out-of-range stored fluid input falls back to its default and says so
+      const Mf = seed(app, (r) => { r.integrity.fluids.packer_ppg = 45; });
+      const Lf = I.loads(Mf, { solve: false });
+      assert.ok(Lf.warnings.some((w) => w.code === 'FLUID_DEFAULTED'), 'FLUID_DEFAULTED'); assert.strictEqual(Lf.fluids.packer_ppg, 8.6);
+      assert.ok(!L.warnings.some((w) => w.code === 'FLUID_DEFAULTED'), 'not on the fixture');
       // load-case selection
       assert.deepStrictEqual(J(I.loads(M, { solve: false, use: ['evac'] }).cases.map((c) => c.id)), ['evac']);
       // empty / incomplete models

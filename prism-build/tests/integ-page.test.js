@@ -148,6 +148,10 @@ module.exports = [
         W.WTS_a11y.decimalComma(true); app.flush(50);
         app.change('ig_df_burst', '1,2'); app.flush(50);
         assert.strictEqual(Mm.read().integrity.df.burst, 1.2, '"1,2" read as 1.2');
+        // a tagged field in Metric with a decimal comma: 34473,8 kPa → 5,000 psi (to the kPa factor)
+        app.change('ig_r_1_coll', '34473,8'); app.flush(50);
+        assert.ok(Math.abs(Mm.read().integrity.ratings.find((r) => r.str === 1).collapse_psi - 34473.8 / 6.89476) < 1e-6, 'comma + kPa → psi: ' + Mm.read().integrity.ratings.find((r) => r.str === 1).collapse_psi);
+        app.change('ig_r_1_coll', String(5000 * 6.89476).replace('.', ',')); app.flush(50);
       } finally { W.WTS_a11y.decimalComma(false); U.setSystem('imperial'); app.flush(50); }
       assert.ok(Math.abs(W.WTS_parseNumber(app.el('ig_r_1_coll').value) - 5000) < 1e-6, 'back in psi: ' + app.el('ig_r_1_coll').value);
       const C = U.CATEGORIES;
@@ -207,6 +211,37 @@ module.exports = [
       assert.ok(/Well Integrity \(load cases\)/.test(lk.textContent) && /⚠ collapse rating needed/.test(lk.textContent), 'verdict row: ' + lk.textContent);
       app.click('wpv_int_go'); app.flush(300);
       assert.strictEqual(app.hook.page(), 'integrity', 'the link opens the page');
+    },
+  },
+  {
+    name: 'IP5 first use on an existing well (strings, no integrity sub-keys): no throw, no NaN / undefined, the missing grade named (not "collapse"); the schematic marks the governing depths',
+    wp: WP,
+    run(app, assert) {
+      built(app, assert);
+      const W = app.win;
+      seed(app, (r) => { r.integrity = { v: 1, annuli: [{ name: 'A', G_ann_psi_ft: 0.45 }] }; });
+      open(app);
+      const txt = app.el('pgBody').textContent;
+      ['NaN', 'undefined', 'Infinity', '[object Object]', 'null'].forEach((b) => assert.ok(txt.indexOf(b) === -1, 'no ' + b + ' on the page'));
+      const S = W.WTS_state.integrity;
+      assert.strictEqual(S.ok, true); assert.strictEqual(S.verdict, 'needsRating');
+      assert.ok(/grade needed \(string 1, 2\)/.test(S.needText), 'the grade is named: ' + S.needText);
+      const sum = app.findAll('#ig_res .rbox').find((b) => /Integrity summary/.test(b.textContent)).textContent;
+      assert.ok(/⚠ grade needed \(string 1, 2\)/.test(sum), 'summary names the grade: ' + sum.slice(0, 300));
+      assert.ok(/Triaxial check/.test(app.el('ig_res').textContent) && /needs a grade/.test(app.el('ig_res').textContent), 'the limit plot asks for a grade');
+      // defaults shown in the inputs (packer fluid 8.6 ppg, gradients) without writing the model
+      assert.strictEqual(W.WTS_parseNumber(app.el('ig_fl_pk').value), 8.6);
+      assert.ok(!('fluids' in W.WTS_wp_model.read().integrity), 'nothing written by opening the page');
+      // the card on Well Performance names the grade too
+      app.hook.nav('wellperf'); app.flush(300);
+      assert.ok(/⚠ grade needed/.test(app.el('wpv_int_link').textContent), app.el('wpv_int_link').textContent);
+      // with grades: the schematic (pane ③, rp-skip) marks the packer and the governing depths
+      seed(app); open(app);
+      const sch = app.el('ig_sch');
+      assert.ok(sch && sch.classList.contains('rp-skip') && /<svg/.test(sch.innerHTML), 'schematic in pane ③');
+      assert.ok(/packer/.test(sch.innerHTML) && /Tubing leak burst SF 1/.test(sch.innerHTML), 'packer and governing marks');
+      const m = W.collectPageReport(app.el('pgBody'), { charts: false });
+      assert.ok(!JSON.stringify(m).includes('Tubing leak burst SF'), 'the schematic is not in the report (rp-skip)');
     },
   },
 ];

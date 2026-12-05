@@ -283,12 +283,12 @@
     }
     // 5.2/L1 (V52-D11): one link to the Well Integrity page and, once that page has computed, one verdict row read from WTS_state.integrity
     // (no recompute). Both sit in an .rp-skip box, so the Well Performance report and its snapshot are unchanged.
-    var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ collapse rating needed', none: 'no load case' };
+    var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', none: 'no load case' };
     function _linkHtml() {
         var S = G.WTS_state && G.WTS_state.integrity, row = '';
         if (S && S.ts && S.verdict) {
             var g = (S.governing || [])[0];
-            row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(VERD_TXT[S.verdict] || S.verdict) +
+            row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(S.verdict === 'needsRating' && S.needText ? '⚠ ' + S.needText : (VERD_TXT[S.verdict] || S.verdict)) +
                 (g && g.text ? ' — ' + _esc(g.text) : '') + '</span></div>';
         }
         return row + '<button type="button" class="btn btn-sm" data-act="gointegrity" id="wpv_int_go">Open Casing &amp; Integrity</button>';

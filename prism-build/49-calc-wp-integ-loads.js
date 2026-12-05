@@ -44,6 +44,7 @@
 //   vme(sigmaA, pi, po, od, id)→ {sr, st, sa, vme}
 //   sithp(M, opts)             → {ok, psig, source: 'user' | 'testlog:<id>' | 'shutIn' | 'prColumn', …}
 //   (points per case: the surface / string ends, every survey station, the packer, the TOC and every 500 ft TVD, ≤ 200)
+//   (needs:[{what:'grade'|'burst rating'|'collapse rating', str, text}] lists what an open (needsRating) check is missing)
 //   loads(M, opts)             → {ok, cases:[{id, string, pts, governing (smallest SF / DF of every check), byKind {burst, collapse, axial, tri}}], strings:[…], df, sithp, sithpSource, packer, axial:[…], warnings, verified:false, label}
 //   triaxial(pipe, pts, df)    → {ok, envelope:{x, yBurst, yColl}, points, box, ellipse:{info:true, x, ypa}, verified:false}
 //   pipeFor(M, i)              → the pipe spec of string i (geometry + rating row + nominal weight)
@@ -274,6 +275,8 @@
         var W = _build(M);
         if (!W || !W.ok) return _fail(W && W.code === 'MISSING_ENGINE' ? 'MISSING_ENGINE' : 'NO_WELL', (W && W.errors && W.errors[0]) || 'the well is incomplete', { cases: [] });
         var I = _I(M), L = _isObj(I.loads) ? I.loads : {}, df = _df(M, opts), fl = _fluids(M), warnings = [];
+        var flIn = _isObj(I.fluids) ? I.fluids : {};
+        Object.keys(FLUIDS_DEF).forEach(function (k) { if (k !== 'backup' && flIn[k] != null && flIn[k] !== '' && _num(flIn[k]) !== fl[k]) warnings.push(_w('FLUID_DEFAULTED', 'Fluid input ' + k + ' (' + String(flIn[k]).slice(0, 12) + ') is out of range: the default ' + FLUIDS_DEF[k] + ' is used.')); });
         var use = Array.isArray(opts.use) ? opts.use : (Array.isArray(L.use) ? L.use : CASE_IDS);
         use = CASE_IDS.filter(function (k) { return use.indexOf(k) !== -1; });
         var S = _strings(M), pipes = [];
@@ -345,9 +348,21 @@
         });
         if (pipes.some(function (P) { return P.kind !== 'tubing' && P !== prod; })) warnings.push(_w('OUTER_STRINGS_RATINGS_ONLY', 'Outer casing strings are rated, not loaded: the load cases run on the tubing and the production casing.'));
         var verdict = cases.some(function (c) { return c.verdict === 'fail'; }) ? 'fail' : (cases.some(function (c) { return c.verdict === 'needsRating'; }) ? 'needsRating' : (cases.length ? 'ok' : 'none'));
+        // what is missing where a load has no rating: a grade (minimum yield) and / or a collapse rating, per string
+        var needs = [];
+        cases.forEach(function (c) {
+            c.pts.forEach(function (p) {
+                var P = pipes.filter(function (x) { return x.idx === c.strIdx; })[0], tag = P ? 'string ' + (P.idx + 1) + ' (' + P.kind + ')' : c.string;
+                var add = function (what) { if (!needs.some(function (n) { return n.what === what && n.str === c.strIdx; })) needs.push({ what: what, str: c.strIdx, text: what + ' for ' + tag }); };
+                if (!(P && P.rating.Yp_psi > 0)) add('grade');
+                if (p.dp > 0 && p.sf.burst == null && P && P.rating.Yp_psi > 0) add('burst rating');   // without a grade, the grade is the missing item
+                if (p.dp < 0 && p.sf.collapse == null) add('collapse rating');
+            });
+        });
         return _res({ ok: cases.length > 0, errors: cases.length ? [] : ['no load case could be built (strings, packer, pressures)'], warnings: warnings, cases: cases, strings: strings,
                       df: df, fluids: fl, sithp: SI.ok ? SI.psig : null, sithpSource: SI.ok ? SI.source : null, sithpShut: SIo && SIo.ok ? SIo.psig : null, sithpShutSource: SIo && SIo.ok ? SIo.source : null,
-                      packer: { md: pk > 0 ? pk : null, tvd: pk > 0 ? W.tvdAt(pk) : null, source: pk > 0 ? pkSrc : null }, production: prod ? prod.idx : null, verdict: verdict, gBack: gBack });
+                      packer: { md: pk > 0 ? pk : null, tvd: pk > 0 ? W.tvdAt(pk) : null, source: pk > 0 ? pkSrc : null }, production: prod ? prod.idx : null, verdict: verdict, gBack: gBack,
+                      needs: needs });
     }
 
     // ── triaxial envelope (p_o = 0 frame; the shift identity makes it exact for every point) ─────────────────────────────────────

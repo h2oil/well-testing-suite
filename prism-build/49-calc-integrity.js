@@ -178,11 +178,25 @@
             _num('ig_df_tension', 'Tension (body yield)', df.tension, null, '') + _num('ig_df_triaxial', 'Triaxial (von Mises)', df.triaxial, null, '') + '</div></div>';
         return h;
     }
+    function _schematic(M, L) {
+        var WB = G.WTS_wp_well, V = G.WTS_wp_view;
+        if (!M || !L || !L.ok || !WB || typeof WB.build !== 'function' || typeof WB.schematic !== 'function' || !V || typeof V.schematic !== 'function') return '';
+        try {
+            var W = WB.build(M.well, { res: M.res }); if (!W || !W.ok) return '';
+            var S = WB.schematic(W, null); if (!S || S.ok === false) return '';
+            var marks = [], at = {};
+            if (L.packer && _fin(L.packer.md)) marks.push({ md: L.packer.md, kind: 'packer', label: 'packer' });
+            L.cases.forEach(function (c) { var g = c.governing; if (!g) return; var k = Math.round(g.md); (at[k] = at[k] || []).push(CASE_LAB[c.id] + ' ' + KIND_LAB[g.kind].split(' ')[0] + (g.sf == null ? ' (rating needed)' : ' SF ' + _fmt(g.sf, 2))); });
+            Object.keys(at).forEach(function (k) { marks.push({ md: +k, kind: 'tick', label: at[k].join('; ').slice(0, 80) }); });
+            var out = V.schematic(S, { prop: 'none', width: 420, height: 520, marks: marks, deviation: true, fmt: { md: function (v) { return _u(v, 'length', 0) + ' ' + _lab('length', 'ft'); } } });
+            return out && out.svg ? '<div class="rp-skip" id="ig_sch" style="max-width:440px">' + out.svg + '<div class="info-bar">Governing depth of each load case marked on the strings of the well model.</div></div>' : '';
+        } catch (e) { return ''; }
+    }
     function _pane3(L) {
         var opts = (L && L.strings ? L.strings : []).map(function (s) { return [String(s.idx), 'String ' + (s.idx + 1) + ' — ' + s.kind + ' ' + s.od_in + '"']; });
         if (!opts.length) opts = [['', '—']];
         return '<div class="card"><div class="card-title">Limit plot</div><div class="fg">' + _sel('ig_plotStr', 'String on the plot', opts, _scalar('ig_plotStr') || (L && L.production != null ? String(L.production) : opts[0][0])) + '</div>' +
-            '<div class="info-bar">Axial force on x, p_i − p_o on y: the von Mises envelope at the triaxial design factor, the uniaxial rating box (the collapse side only with a rating) and every load-case point. The reduced-yield curve is information only.</div></div>';
+            '<div class="info-bar">Axial force on x, p_i − p_o on y: the von Mises envelope at the triaxial design factor, the uniaxial rating box (the collapse side only with a rating) and every load-case point. The reduced-yield curve is information only.</div>' + _schematic(ST.M, L) + '</div>';
     }
     function _pane6() {
         return '<div class="card"><div class="card-title">Summary and export</div><div class="info-bar">The Integrity summary below lists every limit and names the governing one. The report template "Well Integrity Check" collects this page with the annulus limits and the sign-off.</div>' +
@@ -268,6 +282,10 @@
         if (!(T.box.collapse < 0)) h += '<div>⚠ collapse rating needed: the collapse side of the rating box is not drawn.</div>';
         return h + '</div>';
     }
+    function _needText(L) {   // what an open check is missing (a grade, a burst or a collapse rating), named per string
+        var by = {}; (L.needs || []).forEach(function (n) { (by[n.what] = by[n.what] || []).push(n.str + 1); });
+        return ['grade', 'burst rating', 'collapse rating'].filter(function (w) { return by[w]; }).map(function (w) { return w + ' needed (string ' + by[w].sort(function (a, b) { return a - b; }).join(', ') + ')'; }).join('; ');
+    }
     function _summaryBox(L, C50) {
         var h = '<div class="rbox"><div class="rbox-title">' + RB.summary + '</div>', gov = [];
         L.cases.forEach(function (c) { if (c.governing) gov.push({ c: c, g: c.governing }); });
@@ -281,8 +299,8 @@
         });
         h += '</tbody></table></div>';
         var first = gov[0];
-        if (first) h += _rrow('Governing check', _esc(CASE_LAB[first.c.id]) + ', ' + KIND_LAB[first.g.kind] + ' at ' + _u(first.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.g.sf == null ? ' — collapse rating needed' : ', SF ' + _fmt(first.g.sf, 3)));
-        h += '<div>' + (L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ collapse rating needed — the collapse checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
+        if (first) h += _rrow('Governing check', _esc(CASE_LAB[first.c.id]) + ', ' + KIND_LAB[first.g.kind] + ' at ' + _u(first.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.g.sf == null ? ' — ' + (first.g.kind === 'collapse' ? 'collapse rating' : first.g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed' : ', SF ' + _fmt(first.g.sf, 3)));
+        h += '<div>' + (L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ ' + _esc(_needText(L) || 'a rating is needed') + ' — those checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
         (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; }).slice(0, 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(w.msg) + '</div>'; });
         return h + '</div>';
     }
@@ -343,12 +361,13 @@
         if (typeof NS.loads !== 'function' || NS.loads.NOT_BUILT) { G.WTS_state.integrity = { ok: false, code: 'MISSING_ENGINE', governing: [], apb: { worst: null }, ts: null }; return; }
         var L = M ? NS.loads(M, _opts()) : { ok: false, code: 'NO_MODEL', errors: ['no well model'], cases: [], warnings: [] };
         ST.L = L;
-        var state = { ok: !!L.ok, verdict: L.ok ? L.verdict : null, code: L.ok ? undefined : L.code, governing: [], apb: { worst: null }, ts: Date.now(), verified: false, label: PROVISIONAL };
+        var state = { ok: !!L.ok, verdict: L.ok ? L.verdict : null, code: L.ok ? undefined : L.code, governing: [], apb: { worst: null }, ts: Date.now(), verified: false, label: PROVISIONAL,
+                      needText: L.ok && L.verdict === 'needsRating' ? _needText(L) : null };
         if (L.ok) {
             L.cases.forEach(function (c) {
                 var g = c.governing; if (!g) return;
                 state.governing.push({ case: c.id, string: c.string, md: g.md, kind: g.kind, sf: g.sf, df: g.df, verdict: c.verdict,
-                    text: CASE_LAB[c.id] + ', ' + KIND_LAB[g.kind] + ' at ' + Math.round(g.md) + ' ft MD' + (g.sf == null ? ' (rating needed)' : ', SF ' + (Math.round(g.sf * 1000) / 1000)) });
+                    text: CASE_LAB[c.id] + ', ' + KIND_LAB[g.kind] + ' at ' + Math.round(g.md) + ' ft MD' + (g.sf == null ? ' (' + (g.kind === 'collapse' ? 'collapse rating' : g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed)' : ', SF ' + (Math.round(g.sf * 1000) / 1000)) });
             });
             state.governing.sort(function (a, b) { var ra = a.sf == null ? -1 : a.sf / a.df, rb = b.sf == null ? -1 : b.sf / b.df; return ra - rb; });
         }
@@ -532,7 +551,7 @@
     function _onPage() { return !!_byId('ig_root'); }
     if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
         document.addEventListener('wts:unit-system-changed', function () { if (_onPage()) { _paint(); G.calcIntegrity(); } });
-        document.addEventListener('wts:wellperf-model-changed', function () { if (!_onPage()) return; if (!ST.selfWrite) _paint(); G.calcIntegrity(); });
+        document.addEventListener('wts:wellperf-model-changed', function () { if (!_onPage()) return; if (!ST.selfWrite) { _ext('reset'); _paint(); } G.calcIntegrity(); });
     }
     G.calcIntegrity = calcIntegrity;
     G.WTS_integrity_page.csv = csv;
