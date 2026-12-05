@@ -2743,8 +2743,9 @@ Deviations from the plan text (the shipped code wins; each proven in a test):
 3. `WTS_wp_wcd.spec` (engine) takes n ≥ 1 for a direct call (tests run n = 8, MC-2 n = 5); the stored record keeps 20–1000.
 4. The run uses the page Job driver, not `PRiSM_runAsync('study')` (W53-C8: a WCD run and a Studies-tab job would abort each other).
 5. The WCD card converts its inputs itself (the 5.0 integrity-card pattern: display ↔ canonical through `ui().dv / fromDisp`) instead of `tagInput`
-   (the ext `change()` does not run in the canonical context). The wellkill pump curve and the grid lists are typed in field units (gpm, psi, ppg) in
-   both unit systems (labelled), so a unit switch never re-reads typed text.
+   (the ext `change()` does not run in the canonical context). The wellkill pump curve and the two grid lists are typed in the display units; a hidden
+   `wk_dk_lsys` (autosaved with them, the wellperf `wpls_sys` rule) records the system they were written in and a list in the other system is rewritten
+   once (unit switch or restore), so typed text is never read in the wrong units (units-f47 UA10 sweep gate green).
 6. Every uncertain key that does not apply to the model (VARS types or inflow model: `gor` on a gas well, `cgr` / `wc` per fluid type, `kmult` / `skin`
    on a non-Darcy IPR) is off and draws nothing (`WCD_VAR_UNSUPPORTED`), not only kmult / skin; a row with a bad distribution is off (`WCD_DIST_BAD`);
    sampled values outside a VARS range are clamped (`WCD_CLAMPED`). The applicability probe calls the VARS setter once on a clone.
@@ -2772,8 +2773,19 @@ Gates: smoke 360 / 360; `node --check` of the extracted script; `rebuild-check` 
 v53-names 1, wp-integrity 7, methods-register 6, v5-shapes 9, v5-names 1, v5x-52-shapes 6, wellperf-identity 10, wellperf-page 14, wellperf-shapes 4,
 wellperf-v5 7, report-snapshots 2, d17-sprint 4, calc-wellkill 8, calc-review-pvt-wellkill 4; `int-v5` IV1 red only for `WTS_circUi`, `WTS_hydraulics`
 (5.3/L1 stubs, by design until the merge). `gui-sweep.js --route wellkill,wellperf` desktop and `--mobile`: 0 errors / 0 warnings, one cosmetic
-finding that predates 5.3 (the ppg triple and the tubular labels on wellkill in Metric). Not run: the full `accept-test --integration`, help tests
-(no help text written; the integrator restamps `reviewedSrc` of wellkill — the page source changed — and writes the help need of §5.3.11).
+finding that predates 5.3 (the ppg triple and the tubular labels on wellkill in Metric). Also green (one process each, 4096 MB): every other
+`wellperf-*` (36 files), `welldyn-*` (9), `integ-*` (10), units-f47, units-sweep, fmt-f47, calc-v31-sweep, calc-v3-followups, calc-disp-scale,
+calc-registry, review-units-reports, v3-ux, sidebar-nav, a11y-focus48, phone-polish48, async-identity, autoreport, reptpl, xlsx-page / -writer,
+int-v51 / -v52 / -f481, platform-multiwell, v53-scope, testlog-handoff, cheminj-page, prism-matbal, safety-f481, livedata-f481.
+**Red for the integrator:** `help-content.test.js` (run alone, `--integration`, 6144 MB) "every shipped guide …": the wellkill guide's `reviewedSrc`
+`c1a40bbc` ≠ the page source now `6778cc64`, and the new wellkill controls (`wk_rheo`, `wk_rh_fluid`, `wk_dk_*`) are not in the guide's inputs /
+notDocumented — the help text and the restamp are the integrator's (§5.3.11, O53-1); the lane wrote no help. Not run: the full `accept-test --integration`.
+
+Review fixes on the lane (advisor pass, same day): a pulled kill path is cleared on every wellkill render (a revisit, well switch or project open
+never keeps another well's segments; WKV4); the WCD result is also marked stale when the page's model key (`ui().mkey`, the Studies rule) changes
+without a table write — a p̄r / GOR / WC / inflow edit (WCP2) — and "Take the Well Performance worst case" ignores a stale run (stored model, with a
+note); `wk.bullhead.rheology` is queued in the methods register (provisional, WK-RH-1; no register warning); the open card's labels end with the unit
+(metric relabel), the rounded static kill density follows Metric; `render(live)` of the WCD part returns at once on a drag solve.
 
 ---
 
