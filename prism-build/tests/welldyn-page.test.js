@@ -317,11 +317,13 @@ module.exports = [
       r = PR('gasload'); assert.ok(app.el('wd_fallback').checked && /meant for a gas well/.test(r.note));
       r = PR('foamer'); assert.strictEqual(r.events[0].type, 'foamer'); assert.strictEqual(r.events[0].args.ppm, 1000);
       r = PR('cycle'); assert.deepStrictEqual(plain(r.events[0].args), { mode: 'timer', open_h: 2, shut_h: 2, cycles: 3 });
-      r = PR('glunload'); assert.strictEqual(app.el('wd_start').value, 'static'); assert.strictEqual(P(app).sim().opts.reservoir.prior.kind, 'none');
-      assert.match(r.note, /Set gas lift/);
-      // WD4: the static-start lift presets open the well at t = 0 (a static start is shut in), then the lift command
-      assert.deepStrictEqual(plain(r.events.map((e) => e.type)), ['open', 'gl'], 'gas-lift unloading opens the well with the lift gas on');
-      r = PR('espstart'); assert.deepStrictEqual(plain(r.events.map((e) => e.type)), ['open', 'esp']);
+      // 5.0 (audit welldyn48-03): a lift preset on a well without that lift is refused with the event range-check message (4.8.1 applied it
+      // with a note and scheduled a lift event the well cannot take); the static-start lift presets on wells with the lift (open at t = 0, then
+      // the lift command, WD4) are covered by welldyn-lift
+      r = PR('glunload'); assert.ok(r.ok === false && r.code === 'RANGE', 'gas-lift preset refused on a natural-flow well');
+      assert.match(P(app).state().note, /^Preset not applied: This well has no gas lift/);
+      assert.ok(!P(app).state().events.some((e) => e.type === 'gl'), 'no lift event scheduled');
+      r = PR('espstart'); assert.ok(r.ok === false && r.code === 'RANGE' && /no ESP/.test(P(app).state().note), 'ESP preset refused');
       r = PR('steady'); assert.strictEqual(r.events.length, 0); assert.strictEqual(app.el('wd_start').value, 'steady');
       assert.ok(app.el('wd_evbody').querySelectorAll('tr').length >= 1);
       leave(app); fresh(app);
