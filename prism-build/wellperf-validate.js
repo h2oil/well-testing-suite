@@ -43,7 +43,7 @@ const BENCH = (function () {
   const src = require('fs').readFileSync(path.join(ROOT, '49-calc-wp-vlp.js'), 'utf8');
   const a = src.indexOf('// ── D17 METHOD TABLE START ──'), b = src.indexOf('// ── D17 METHOD TABLE END ──');
   if (a < 0 || b < a) throw new Error('wellperf-validate: the D17 method table markers are missing in 49-calc-wp-vlp.js');
-  return require('vm').runInNewContext(src.slice(a, b) + '\n;METHOD_TABLE');
+  return JSON.parse(JSON.stringify(require('vm').runInNewContext(src.slice(a, b) + '\n;METHOD_TABLE')));   // plain arrays of this realm
 })();
 
 // §16: evaluation budgets (E = one fine well traverse + flowline march + choke; a coarse evaluation = ½ E)

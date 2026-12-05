@@ -77,7 +77,7 @@ const METHOD_TABLE = (function () {
   const src = fs.readFileSync(path.join(ROOT, '49-calc-wd-engine.js'), 'utf8');
   const a = src.indexOf('// ── D17 METHOD TABLE START ──'), b = src.indexOf('// ── D17 METHOD TABLE END ──');
   if (a < 0 || b < a) throw new Error('welldyn-validate: the D17 method table markers are missing in 49-calc-wd-engine.js');
-  return require('vm').runInNewContext(src.slice(a, b) + '\n;METHOD_TABLE');
+  return JSON.parse(JSON.stringify(require('vm').runInNewContext(src.slice(a, b) + '\n;METHOD_TABLE')));   // plain arrays of this realm
 })();
 // the keys never active in a default (gate) run — §4.14 "never a default" plus the options that are off by default
 const NEVER_DEFAULT = METHOD_TABLE.filter((m) => m.never).map((m) => m.key);
