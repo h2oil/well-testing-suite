@@ -168,7 +168,7 @@
         p.value = a0.Qv; p.Qmscfd = a0.Qmscfd; p.engine = { Re_D: a0.Re_D, Cd: a0.Cd, Y1: a0.Y1, beta: a0.beta, Z: a0.Z, zSource: a0.zSource };
         if (_clampOf(a0)) _w(p, 'PERTURB_CLAMP', 'The base point sits on an engine limit (Re_D ' + Math.round(a0.Re_D) + ', Cd ' + a0.Cd.toFixed(4) + '): the d, D, ΔP, P, T, G and Z sensitivities are not given.');
         if (p.ok) p.check = orificeCheck(inp, a0, p.S, opts.h);
-        p.method = 'uncert.orificeGas';
+        p.method = 'uncert.orificegas';
         return p;
     }
     // Chain-rule cross-check: S_engine = S_closed + S(Cd) + ½·S(Zb) − ½·S(Z) for each input, where S_closed is the analytic
@@ -240,7 +240,7 @@
         Object.keys(x0).forEach(function (k) { if (u[k] !== undefined && u[k] !== null && u[k] !== '') uu[k] = u[k]; });
         var p = perturb(fn, x0, uu, { basis: 'liquid-meter', h: opts && opts.h, offsets: { tLine: 459.67, pLine: patm } });
         if (!p.ok && !p.errors.length) p.errors.push('The audit-trail calculation failed: check the inputs.');
-        p.method = 'uncert.liquidMeter';
+        p.method = 'uncert.liquidmeter';
         return p;
     }
 

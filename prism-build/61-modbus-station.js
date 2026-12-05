@@ -734,8 +734,9 @@ function createAlarmManager(o) {
     };
     A.ack = function (id, t) {
         var a = map[id]; if (!a) return false;
-        if (a.state === 'RTN') delete map[id]; else if (a.state === 'UNACK') a.state = 'ACK'; else return false;
-        log(t || now(), 'Acknowledged ' + (a.tag || id) + ' ' + a.level, 'ack', id);
+        if (a.state !== 'RTN' && a.state !== 'UNACK') return false;
+        log(t || now(), 'Acknowledged ' + (a.tag || id) + ' ' + a.level, 'ack', id);   // 5.0 (livedata-26): logged before an RTN alarm is removed
+        if (a.state === 'RTN') delete map[id]; else a.state = 'ACK';
         A.emit('change', a);
         return true;
     };
@@ -1066,9 +1067,9 @@ function createStation(cfgIn, env) {
             var v = r.q === 'bad' ? null : (isNum(r.value) ? r.value : null), L = lastLog[tg.id];
             // 5.0 (L2, audit livedata-24): a heartbeat — an unchanged reading is still logged every HEARTBEAT_MS (30 min, inside the
             // historian's 1 h time-weighted hold), so a steady rate logged by exception is not cut off by the hold
-            if (L && L.q === r.q && t - L.t < HEARTBEAT_MS) {
+            if (L && L.q === r.q) {
                 if (tg.logMinMs > 0 && t - L.t < tg.logMinMs) return;
-                if (tg.logDeadband > 0 && v != null && L.v != null && Math.abs(v - L.v) < tg.logDeadband) return;
+                if (t - L.t < HEARTBEAT_MS && tg.logDeadband > 0 && v != null && L.v != null && Math.abs(v - L.v) < tg.logDeadband) return;
             }
             lastLog[tg.id] = { t: t, v: v, q: r.q };
             batch.push({ tag: tg.name, device: D.dev.name, t: t, v: v, q: r.q, raw: r.q === 'bad' ? null : (isNum(r.raw) ? r.raw : null), unit: tg.unit || '' });

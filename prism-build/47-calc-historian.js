@@ -2119,7 +2119,7 @@ function exportRows(o) {
                 return X;
             }
             // Wide: one row per distinct time, one column per tag (value only; bad → empty).
-            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = per[n].unit || E.byName[n].unit; return u ? n + ' [' + (per[n].converted ? u : explicitUnit(u)) + ']' : n; }));
+            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = per[n].unit || E.byName[n].unit; return u ? n + ' [' + (per[n].converted || DIFF_TAGS[n] ? u : explicitUnit(u)) + ']' : n; }));
             var cols = tags.map(function (name) {
                 var s = per[name], mp = {};
                 if (agg === 'raw') { s.roll.forEach(function (r) { if (r.q !== 2) mp[r.t] = r.avg; }); }
@@ -2802,6 +2802,7 @@ function renderTagTable(list) {
         }).join('') + '</tbody></table>';
 }
 function refreshAll() {
+    simArm();                                  // 5.0: "Log form data" picks up a simulator started since the last form calculation
     if (!pageMounted()) return Promise.resolve();
     return ensureStore().then(function () { return refreshStatus(); }).then(function () { return refreshTags(); }).then(function () {
         if (V.live) { var span = (V.to - V.from) || presetMs(V.preset); V.to = Date.now(); V.from = V.to - span; }

@@ -139,6 +139,10 @@ module.exports = [
       M.setDisplayMode('app');
       const x = await Hh.exportCSV({ tags: ['FORM.CHOKE_DP', 'PT-9'], layout: 'wide', units: 'app', download: false });
       assert.ok(/FORM\.CHOKE_DP \[kPa\]/.test(x.text.split('\r\n')[0]), 'choke ΔP exported as kPa: ' + x.text.split('\r\n')[0]);
+      M.setDisplayMode('tag');
+      const xt = await Hh.exportCSV({ tags: ['FORM.CHOKE_DP', 'PT-9'], layout: 'wide', download: false });
+      assert.strictEqual(xt.text.split('\r\n')[0], 'time_utc,epoch_ms,FORM.CHOKE_DP [psi],PT-9 [psig]', 'tag units: the ΔP stays psi (never psig)');
+      M.setDisplayMode('app');
       openHist(app); await settle(app);
       const chip = app.find('#hist_tagpick [data-tag="PT-9"]');
       assert.ok(chip && /kPa\(g\)/.test(chip.textContent) && !/psig/.test(chip.textContent), 'chip shows the display unit: ' + (chip && chip.textContent));
@@ -179,6 +183,13 @@ module.exports = [
       for (let k = 0; k <= 7; k++) { await st.pollNow(); t += 600000; }
       assert.deepStrictEqual(logged.map((x) => (x - 1e9) / 60000), [0, 30, 60], 'steady reading logged at 0, 30, 60 min (4.8.1: 0 only)');
       st.dispose();
+      const st2 = M.createStation({ devices: [{ id: 'd1', name: 'PLC', transport: 'sim', pollMs: 1000, timeoutMs: 50, retries: 0 }],
+        tags: [{ id: 'a', name: 'QO', device: 'd1', table: 'holding', address: 0, type: 'float32', unit: 'bbl/d', logDeadband: 10, logMinMs: 3600000 }] }, { now: () => t, slave: S });
+      const logged2 = [], t0b = t;
+      st2.on('poll', (e) => (e.batch || []).forEach((b) => logged2.push(b.t)));
+      for (let k = 0; k <= 7; k++) { await st2.pollNow(); t += 600000; }
+      assert.deepStrictEqual(logged2.map((x) => (x - t0b) / 60000), [0, 60], 'logMinMs 1 h still wins over the 30 min heartbeat');
+      st2.dispose();
     }
   },
   {
@@ -195,7 +206,12 @@ module.exports = [
       const ev = lines.filter((l) => /^event,/.test(l));
       assert.ok(ev.length >= 2 && ev.every((l) => /^event,[^,]+,PT-1,D,HI,/.test(l)), 'event rows name the tag / device / level: ' + ev.join(' | '));
       assert.ok(ev.every((l) => /,psig$/.test(l)), 'and the unit');
-      assert.ok(lines.some((l) => /^alarm,.*,PT-1,D,HI,.*,psig$/.test(l)));
+      A.update('t2', 'HI', { t: T0 + 2000, tag: 'PT-2', device: 'D', value: 99, limit: 90, unit: 'bar' });
+      const l2 = A.toCsv().trim().split('\r\n');
+      assert.ok(l2.some((l) => /^alarm,.*,PT-2,D,HI,.*,bar$/.test(l)), 'active alarm row with its unit');
+      assert.ok(A.ack('t1', T0 + 3000), 'acknowledge the returned alarm (removed from the list)');
+      const ackRow = A.toCsv().trim().split('\r\n').filter((l) => /Acknowledged PT-1/.test(l))[0];
+      assert.ok(ackRow && /^event,[^,]+,PT-1,D,HI,ack,/.test(ackRow) && /,psig$/.test(ackRow), 'the ack of an RTN alarm keeps its tag fields: ' + ackRow);
       // every Live Data pressure / rate spelling converts the same way through the one import table (exact factors)
       const sp = [['psig', 'pressureG', 'x_psig'], ['kPa', 'pressureG', 'x_psig'], ['barg', 'pressureG', 'x_psig'], ['bara', 'pressureG', 'x_psig'], ['kPa(a)', 'pressureG', 'x_psig'],
         ['MPa', 'pressureG', 'x_psig'], ['kgf/cm2', 'pressureG', 'x_psig'], ['psid', 'pressureD', 'x_psi'], ['inH2O', 'pressureD', 'x_psi'], ['bbl/d', 'liquidRate', 'x_stbd'],
