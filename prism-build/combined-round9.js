@@ -42889,6 +42889,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!body) return;
         body.innerHTML = '<div id="tl_root"><div class="card"><div class="card-title">Test Data Sheet</div>' +
             '<div class="info-bar">This page is being built for release 5.0: hourly readings, flow periods, stabilised rates and data checks.</div>' +
+            '<div><b>Notes</b> Not built yet: nothing is calculated or stored on this page.</div>' +
             '</div></div>';
         if (typeof G.calcTestLog === 'function') G.calcTestLog();
     }

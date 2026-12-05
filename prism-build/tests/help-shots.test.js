@@ -331,7 +331,10 @@ module.exports = [
     run(app, assert) {
       const yml = fs.readFileSync(path.join(REPO, '.github', 'workflows', 'ios-sync.yml'), 'utf8');
       const paths = (/paths:\s*\n((?:\s+- .*\n)+)/.exec(yml) || [])[1] || '';
-      assert.ok(/- 'help\/\*\*'/.test(paths), 'help/** in the push paths');
+      // 5.0 Wave 0 (health-10): the sync may instead run after the web checks on every master push (workflow_run, no path filter),
+      // which covers help/** too
+      const afterChecks = /workflow_run:\s*\n\s+workflows:\s*\[['"]Web app checks['"]\]/.test(yml) && /branches:\s*\[master\]/.test(yml);
+      assert.ok(afterChecks || /- 'help\/\*\*'/.test(paths), 'help/** in the push paths (or every master push after the web checks)');
       assert.ok(/git add ios-app\/www\//.test(yml), 'www/ (incl. www/help) staged');
       const ga = fs.readFileSync(path.join(REPO, '.gitattributes'), 'utf8');
       assert.ok(/^\*\.webp binary$/m.test(ga), '*.webp binary');
