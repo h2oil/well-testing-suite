@@ -777,7 +777,10 @@ changed. **Deviations and decisions:**
 - *DFIT (B4).* -14: bounds keep null for a missing edge (the frozen shape allows null), the reversed-trend bound is dropped with `TREND_REVERSED`;
   -12: `alpha.unchecked` caps at low when the α = 1 row gives no closure and the α = ½ pre-closure span is < 1.2 G-decades; -21: extra α rows
   must be straight over ≥ 1.5 decades to be suggested; -17: `atDatum` from the prepare flags; -8: rail point k + bounds. `dfit-validate.js --quick`
-  unchanged (12 / 12, replay / spread / multi-start ok; the small-count target note is pre-existing). **Not fixed: -13** (leak verdict on the
+  unchanged (12 / 12, replay / spread / multi-start ok; the small-count target note is pre-existing). Full benchmark without `--write`
+  (900 cases, 2 workers): single high 97.0 % of 101 (unchanged), single medium 88.8 % of 143 (v5/w0: 88.2 % of 144 — one wrong medium moved to
+  low), single low 26.6 % of 244, range unchanged (medium 92.3 % of 26, low 73.8 % of 84): the new caps only tighten. The cross-check compares a
+  one-sided DFIT k one-sided (`k.oneSided`); `PRiSM_dfit_kConstraint` gives no point k from one bound. **Not fixed: -13** (leak verdict on the
   conventional-radial / tight-linear demos: q_k 1.83 / 0.25 bbl/d over a floor of 0.28 / 0.0092 with no leak — a form / window bias of the leak
   regression, not the floor rule; the verdict ignores q_k,max; needs its own investigation, 5.0.x). Not done: -23 (Build-up Trend DFIT row), -20
   (restore rounding, host autosave).
@@ -787,9 +790,12 @@ changed. **Deviations and decisions:**
   Report host div, the blob-saver comment, `window.calcHeater`, Separator Handling / Rating lines, the AGA-3 RG loop, `// ── Pipe Sizing ──`;
   disjoint from L7, help and wts; v5-patches green in sources mode). Heater mixture target 21.0 °C against the gas-only 32.4 °C (audit case, hand
   energy balance in M14), provisional row, the verdict stays gas-only. MCF "level" → "volume" (metering-r07) dropped: `calc-g1` pins the old
-  wording — integrator's call. Turbine keeps its 14.7 default (pinned results).
+  wording — integrator's call. Turbine keeps its 14.7 default (pinned results). C5 remembers the site values it adopted during the visit, so a
+  change made while away is followed on the next visit; after a reload a field still holding an older site value counts as typed (no new key).
 - *Workbench.* Palette / Settings / dashboard / stale chips / B9 offer / backup nudge as specified; PRiSM events are on `window`; stale clears on a
-  newer snapshot or a new fit. Measured (vm harness): palette open ≤ 50 ms and search median ≤ 10 ms (SH8), dashboard render ≤ 100 ms (SH6).
+  newer snapshot or a new fit. Measured (vm harness): palette open 7.3 ms, search median 0.09 ms (max 0.26 ms over 20 queries), dashboard
+  render 0.3 ms (budgets 50 / 10 / 100 ms; SH6 / SH8 assert the budgets). Settings "delete all data" (two-step) was not built (New project covers
+  clearing; recorded). The cloud switch writes through `WTS_lsSet` / `WTS_lsRemove` (acct-lswrite-scan pins the host's raw writes).
   `wtspref_analytics_consent` never appears literally in the host (CB7 greps it): the key comes from `WTS_consent.key` inside a `WEB` block that
   `sync-from-main.js` strips; the cloud row is in ACCT blocks.
 - *Installable.* sw: `api/…` bypass keeps the `why: 'not-app-asset'` string (pinned by sw-offline) with `api: true`; redirected / JSON (not
@@ -799,7 +805,9 @@ changed. **Deviations and decisions:**
   stated), metering-i01 / -i02 / -i03 / -i04, units-48-04, metering-r08, process-48-03 / -06 / -07 / -I1 / -I3, welltest-48-09, units-48-06,
   crosscut-48-08 (chart ticks), health-16 (dead helpers in files of other lanes), Pipe Service Life red defaults and Liquid Line unused inputs (help
   shots), ESD presets review, accounts-8 … -11 (server / file 69 / help — outside L8's files), phone pass with `gui-sweep --mobile` over every route.
-  README still names `wiki/` (lead's file).
+  README still names `wiki/` (lead's file). Pipe Service Life's default layout now also shows HIGH VELOCITY on Separator → Flare Tip (321 ft/s)
+  and advisories on two more segments (the new screen working on the existing defaults). `v5-patches.test.js` in `--html` mode fails once the
+  patches are applied to the HTML (the anchors are consumed) — an integrator item for that Wave-0 test. No `ux-layout-check --ios` run (WebKit).
 - **Gates.** smoke 351 / 351 on a temp build of rounds 5 / 8 / 9 / 10 + both patches; `node --check` of the extract; `ux-layout-check.js --web`
   136 checks ok (Well Test & Flowlines unchanged here — `testlog` is L1); `publish-site.js --check` ok; `wts-calc-golden.js --check` unchanged;
   acct-ios, analytics-consent, sw-offline, sidebar-nav, report-snapshots, calc-g1…g5 green with the patches applied; the lane's three test files
