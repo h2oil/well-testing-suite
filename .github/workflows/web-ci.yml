@@ -43,7 +43,7 @@ jobs:
       - name: Syntax check of the extracted main script
         run: node --check prism-build/.tmp/wts-main.js
 
-      - name: Bundle-size budget (perf-baseline.json; startup is reported, CI timing is noisy)
+      - name: Bundle-size and startup budget (perf-baseline.json; startup fails only when both the ratio and the best time exceed the baseline)
         run: node --max-old-space-size=4096 prism-build/perf-budget.js --runs 3
 
       - name: Help screenshots and manifest (no browser)

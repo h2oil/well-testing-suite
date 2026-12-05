@@ -339,7 +339,7 @@ manifest.webmanifest, icons/, sw.js ← installable web app (L8; web only — sy
                                   (wall-clock budgets); --set all --workers 4 --write calibrates (out of fold, tightening-only threshold
                                   search on recorded label evidence, 3.4a-rule labels via --base-rule) and writes 49-calc-dfit-cal.js (WP8)
   smoke-test.js                 ← vm-sandboxed namespace + contract + no-perpetual-timer checks (351/351 since 5.0 Wave 0; 5 accounts checks of plan §12.3)
-  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2835 unique tests by --list at 5.0; 5.0: v5-*, testlog-*, uncert-*, import-*,
+  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2841 unique tests by --list at 5.0; 5.0: v5-* (v5-review = the second review fixes RV1–RV6), testlog-*, uncert-*, import-*,
                                   livedata-v5, prism-design / -matbal / -rtatc / -gaspt / -34perf / -refs, methods-register, d17-sprint, wp-integrity, wellperf-v5,
                                   welldyn-v5, hydrate-v5, store-*, async-identity, automatch-l6, audit, docx, report-v5, calc-v5-minors, shell-v5, install-v5, int-v5; 4.8.1: calc-f481-metering, safety-f481, livedata-f481, int-f481; 4.8: safety-f48, calc-f48-metering,
                                   wts-f48, livedata-f48, welldyn-f48, dfit-buildup48, wts3d-dispose48, phone-polish48, a11y-focus48; 4.7: fmt-f47, units-f47 (incl. the UA10 metric sweep gate), prism-confidence47 / prism-ranking47 / dfit-alpha47, livedata-f47; accept-runner = the runner's own --workers / --shard checks (4.7); 4.6.2 review fixes: units-sweep, calc-f462-metering, import-units, safety-f462, wts-steady-laws, welldyn-safety; welldyn-* = v4.6 / v4.6.1 Well Dynamics; wellperf-* = v4.3 / v4.4 / v4.5 Well Performance; calc-g1…g5 = host-calculator audit,
@@ -479,7 +479,7 @@ via numbered "rounds":
 6. **Verify**: `node prism-build/smoke-test.js` (since 5.0 Wave 0 it extracts the main script from the HTML itself and writes
    `prism-build/.tmp/wts-main.js`), then `node --check prism-build/.tmp/wts-main.js`; `node prism-build/rebuild-check.js` fails when the
    committed HTML is not the build of the sources (CI runs it first)
-   (351/351 must pass), `node prism-build/accept-test.js --html --integration` (2835/2835 at 5.0; count with --list — `--file` matches by substring, so
+   (351/351 must pass), `node prism-build/accept-test.js --html --integration` (2841/2841 at 5.0; count with --list — `--file` matches by substring, so
    a per-file run must pass the full name, e.g. `--file wellperf-sens.test.js`) and
    `node prism-build/wts3d-test.js` (149 checks; on a Linux LF checkout the two CRLF checks fail; check 14 timing passes since v3.1);
    `--integration` needs `NODE_OPTIONS=--max-old-space-size=8192` since 5.0 (help-shots.test.js spawns help-shots --check, ≈ 6.5 GB; 6144 runs out);
@@ -921,7 +921,8 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   its first caller), the three old importers keep their parsers, 61-modbus-station keeps its own (extended) spelling list, Build-up kg/cm²
   headers and per-well totals not done, the OPFS isReady guard unverified in a browser. L4: PRiSM pd′ Stehfest N 12 is 5–7e-4 off the
   converged value at the storage hump / closed-circle transition (5.0.x decision). L8: ESD Lo-Pilot keeps the ideal default (real-gas time
-  reported alongside); dfit_buildup-13 (leak verdict), Dual Choke real-gas k, metering-i01…-i04 / -r08, units-48-04 / -06, process-48-03 /
+  reported alongside); dfit_buildup-13 (leak check: the fixed-form fit reads the linear → radial passage of the leak-free demos as a
+  leak; since the 5.0 review the verdict shows as a provisional possible leak, never ✗; root cause open), Dual Choke real-gas k, metering-i01…-i04 / -r08, units-48-04 / -06, process-48-03 /
   -06 / -07, crosscut-48-08, welltest-48-09 not built; the full phone pass and ux-layout-check --ios not run. Well Dynamics welldyn48-01
   open: a water-killed oil well opened with back-flow on still stops (DP_LIMIT ≈ 149 s; start warning and failure attribution only).
   22-units exact constants (units-48-08) deferred. help-shots --check needs ≈ 6.5 GB (harness apps retain ≈ 35 MB each): CI heap 8192.
@@ -955,7 +956,7 @@ node prism-build/smoke-test.js
 # Expect: "[ok] all 351 smoke-test checks passed"
 # PRiSM_MODELS total: 46 entries
 node prism-build/accept-test.js --html --integration
-# Expect: "[ok] all 2835 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB, help-shots 8192 MB since 5.0)
+# Expect: "[ok] all 2841 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB, help-shots 8192 MB since 5.0)
 ```
 
 If a check fails, the test prints which one. Common failures and fixes:
@@ -1027,7 +1028,7 @@ Click-on-plot line tools:     24
 Decline curve types with EUR: 4 (Arps, Duong, SEPD, Fetkovich) + P10/P50/P90
 PVT correlations:             17 PRiSM PVT (Standing, DAK, Lee-Gonzalez, Beggs-Robinson, etc.); PRiSM_pvt_correlations 38 keys (18 A2 additions, provisional)
 Smoke-test checks:            351/351 pass (__V5_STUBS empty at 5.0)
-Acceptance tests:             2835/2835 pass (unique, --list), 271 files at 5.0 (≈ 24 min with --workers 1; 2584 / 233 files at 4.8.1: accept-test.js --html --integration --workers 1 --shard i/4 at 4.8.1, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
+Acceptance tests:             2841/2841 pass (unique, --list), 272 files at 5.0 (≈ 24 min with --workers 1; 2584 / 233 files at 4.8.1: accept-test.js --html --integration --workers 1 --shard i/4 at 4.8.1, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
 Server tests:                 286/286 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
                               Well performance course of 3 exercises (4.4), 227 screenshots (8,167,024 of the 8.27 MB cap at 4.8.1, 8,173,514 at 4.8 — the 4.8 phone shots with the compact header freed ≈ 72 kB; at 4.7 the release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
