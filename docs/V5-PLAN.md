@@ -1213,7 +1213,19 @@ changed. **Deviations and decisions:**
   `#ck_patm` (chokeperf) and `#bu_so_ack` (buildup) to add to `inputs[]` or `notDocumented` — no byte growth needed beyond those entries.
 
 ### 10.9 Integration and release record
-*(empty)*
+**2026-12-05, branch `v5/int` from 7e658e3.** Merged v5/w0, then L6, L2, L1, L3, L4, L5, L7, L8 (`--no-ff`, none skipped); conflicts only
+in PROJECT-NOTES and this plan's records. Every line added by each lane (diff against v5/w0) is in the result. §5.3 host patches applied in
+order (help / wts already present; v5-report R1–R9, v5-shell S1–S5, v5-calc C1–C5); re-applying them with the round rebuilds to the
+pre-patch HTML reproduces the committed HTML byte for byte. Rounds rebuilt: phase 3+4, 2, 3, 4, 5, 6, 8, 9, 10 (not 7). Owner decisions at
+their §6 defaults; O5 = the `testlog` route with its guide, funded inside the caps (§7: help-file comment lines removed, −3.8 kB raw /
+−1.8 kB gzip; per-file caps moved with the sums unchanged; text 391,833 / 135,885 B; no new shot; 30 stale shot files re-taken, images
+8,165,222 B). Integration fixes (tests/int-v5.test.js): Test Data Sheet liquid-meter U95 shape, Import… key aliases, Build-up bare-unit
+note and `.las`, `wts_audit_journal` job-wide, Settings → Methods register, iOS offline-status WEB block, testlog unit labels, ESD Hi-Pilot
+Z-range fallback. Deferred: Well Dynamics Run through `PRiSM_runAsync` (main-thread adapter, no gain), units-48-08 exact constants and the
+22-units spelling table (pinned metric strings), the L3-MB-PZ fixture print (frozen), welldyn48-01 (start warning only), the file-37
+refine wall-clock cap (§10.6). Gates: see PROJECT-NOTES 5.0 (smoke 351/351, `__V5_STUBS` empty, full acceptance, both validators, DFIT
+quick, golden, sim perf, wts3d 147/149, perf-budget, help / guide / publish checks, ux-layout --web, server 286/286, live bundle check,
+GUI sweep). No DB migration. Not pushed, not deployed.
 
 ---
 

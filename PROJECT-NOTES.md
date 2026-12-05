@@ -5,7 +5,58 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 5.0 (draft)
+## 2026-12-05 — v5.0 release: Well test job, end to end
+
+Integration of Wave 0 and the eight 5.0 lanes (docs/V5-PLAN.md; record §10.9) on 7e658e3 (4.8.1 live + the plans), branch v5/int: v5/w0
+first, then L6, L2, L1, L3, L4, L5, L7, L8 with --no-ff. Conflicts only in PROJECT-NOTES / the plan records (union); the lanes' file sets
+were disjoint apart from tests/buildup-page.test.js (L7 + L8, merged cleanly). Every line each lane added (diff against v5/w0) is in the
+result (checked line by line). Host patches applied in the plan order (help and wts already present; v5-report R1–R9, v5-shell S1–S5,
+v5-calc C1–C5); applying them and the round rebuilds to the pre-patch HTML reproduces the committed HTML byte for byte. Rounds rebuilt:
+phase 3+4, 2, 3, 4, 5, 6, 8, 9, 10 (Round 7 untouched — golden unchanged); LF; sync-from-main. Release notes v5.0 dated 2026-12-05 (16
+items, the installable web app item platform:'web', one accounts item inside ACCT markers); App Store 5.0 (both MARKETING_VERSION lines,
+both VERSION_BASE copies, #appVersionLabel fallback). No server code change and no DB migration (server tests 286/286; the live bundle
+builds and checks). Owner decisions O1–O12 at their §6 defaults.
+
+Integration fixes (cross-lane seams, each lane had tested against fakes / stubs of the others; tests/int-v5.test.js IV1–IV5):
+- Test Data Sheet ±U95: the liquid-meter budget received the R-NET field names and returned no result, so oil and GOR U95 were always null;
+  now mapped to the audit-trail names (example: oil 0.55 %, gas 0.66 %, GOR 0.86 % = RSS). testlog-engine TE9 updated.
+- Test Data Sheet Import…: importer keys (oil_rate_stbd, gas_rate_mscfd, bs_w_pct …) never matched the grid keys (oil.rate_stbd, bsw_pct),
+  so only WHP survived an import; alias map added and unmatched columns are named in the status line.
+- Build-up: the bare-header-unit note (dfit_buildup-16, L2's BARE_NOTE) is shown as a warn-level status (short form, the 290-character
+  status cap); `.las` in the gauge file accept list. import-units IU3 updated to the new ⚠ text.
+- wts_audit_journal is a job-wide key (JOB_KEYS, L7's request R55-C1).
+- The methods register had no entry point: Settings → Methods register (Show / Hide) renders WTS_methods.render; the palette ACTIONS list is
+  frozen in _v5-l8-shapes, so the register is reached through the palette's Settings action.
+- iOS bundle: the Settings offline-status code named WTS_offline outside a WEB block (platform-export failed); wrapped, with an iOS default.
+- Test Data Sheet set-up options follow the unit system (bbl / STB/d / Mscf/d labels in Metric, UA10); sand lb/1000 bbl allowed (no metric
+  category); PRiSM's material-balance temperature added to the PRiSM field-unit allowance.
+- ESD Hi-Pilot: an RV setting beyond the Z correlation range gave NaN (GUI sweep, 1e12 psig); now ideal gas with a note.
+- Tests adapted to the integrated build (lanes pinned stub or lane-only behaviour): report-v5 RV3, testlog-engine TE7 (register keys lower case),
+  v5-patches V5P1 (applied host), acct-ops OP5 (manifest / icons at the root), acct-lswrite-scan (testlog's marked fallback), v5-names (every
+  new 5.0 test file).
+Deferred, recorded: Well Dynamics Run through PRiSM_runAsync (its wdRun adapter runs on the main thread, so the page would gain nothing);
+22-units exact constants / the bar–MPa spellings in unitTable (units-48-08; would change pinned metric strings); L3-MB-PZ fixture print
+precision (frozen fixture left alone, plan §10.3); welldyn48-01 (water-killed oil well with back-flow still stops; start warning only).
+
+Help (O1, fit inside the caps): the testlog guide (2.1 kB raw), the 5.0 page entries and the home job-overview verdict are paid for by
+removing the comment lines of the help files (line 1 kept; −3.8 kB raw / −1.8 kB gzip); 2.2 kB of per-file headroom moved from
+49-calc-help, print and production to welltest, metering and overview, SUM_CAP / GZIP_CAP unchanged; GUIDE_PENDING empty. Text 391,833 raw /
+135,885 gzip of 392,500 / 136,500. 21 guides restamped after reading their page diffs (aga3, orifice, chokeperf, proving, sepqc, wellos,
+historian, help, seprate, sephand, heater, prism, wellperf, welldyn, buildup, esdhi, esdlo, hydrate, liquidline, pipelife, complfluids;
+the testlog guide is new). 30 stale shot files re-taken (17 shots, desktop / phone, incl. releasenotes, home, help, start): images 8,165,222 of 8,270,000 B.
+help-shots --check now needs ≈ 6.5 GB (the harness keeps ≈ 35 MB per loaded app, as at 4.8.1 ≈ 34 MB): web-ci runs it and the accept shards
+with an 8192 MB heap.
+
+Gates (built HTML): node --check ok; smoke 351/351 (__V5_STUBS empty); accept-test --html --integration --workers 1 ACCEPT_RESULT;
+wellperf-validate D17 PASS, 62/62 checks, every budget ok; welldyn-validate D17 PASS, G1–G7 (largest rate gap gasLift 0.39 %), 24/24 checks
+(X11 skipped as before); dfit-validate --quick ok; wts-calc-golden --check --time both goldens strict, 2.92 / 2.84 (≤ 4 / 6);
+wts-sim-perf ok (median of minima 1.029, pooled 1.044 ≤ 1.05; both 1.517, ck2 1.010, cushion 1.095, line 0.963); wts3d-test 147/149 (the two
+LF checks); perf-budget ok (startup ratio 9.87 ≤ 10.03; html 13,973 kB, gzip 3,958 kB); help-shots / build-user-guide / publish-site --check
+ok; ux-layout-check --web 136 checks ok; server 286/286; build-live --out + --check ok (306 files). GUI sweep: quick desktop on the 17 named
+routes 0 errors / 0 warnings; full (Metric + decimal comma passes) 1 warning (the ESD Hi-Pilot NaN, fixed) and 1 cosmetic (PRiSM imperial
+units in Metric — field units by design); --mobile on testlog 0 findings.
+
+Lane records (folded from the 5.0 drafts):
 
 - **L6 platform core** (branch v5/L6; docs/V5-PLAN.md §4.6, record §10.6): `WTS_store` (40-calc-store.js; IndexedDB 'wts_store' → memory,
   synchronous mirror, serialised writes, one quota notice) holds parked wells (`well/<id>`, read localStorage-first then mirror; switch / copy /
