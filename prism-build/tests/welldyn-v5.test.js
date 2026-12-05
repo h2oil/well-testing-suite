@@ -156,10 +156,10 @@ module.exports = [
       // drift floor: a shut-in, zero-rate ring reads 0 % (was 100 %)
       const sim = P(app).sim(), R = sim.steady;
       R.ringT = []; R.ringQ = []; R.ringPwf = []; R.ringThp = [];
-      for (let i = 0; i < 400; i++) { R.ringT.push(i * 3); R.ringQ.push(i < 200 ? 0.001 : 0.0); R.ringPwf.push(2500); R.ringThp.push(i < 200 ? 300 : 300.5); }
+      for (let i = 0; i < 400; i++) { R.ringT.push(i * 10); R.ringQ.push(i < 340 ? 0 : 1e-6); R.ringPwf.push(2500); R.ringThp.push(i < 340 ? 300 : 300.5); }   // STEADY_DT 10 s: the last two 600 s windows are 280–339 and 340–399
       const c = sim.steadyCheck(600);
-      assert.ok(c.dq < 0.01, 'rate drift floor: ' + c.dq);
-      assert.ok(c.dthp > 0.1 && c.dthp <= 0.5 + 1e-9 && !c.steady, 'THP drift reported (' + c.dthp + ' psi) and not steady');
+      assert.ok(c.dq < 1e-4, 'rate drift floor (was 100 % on 1e-6 vs 0 Mscf/d): ' + c.dq);
+      assert.ok(Math.abs(c.dthp - 0.5) < 1e-9 && !c.steady, 'THP drift 0.5 psi reported (' + c.dthp + ') and not steady');
     },
   },
   {
