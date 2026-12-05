@@ -37,6 +37,9 @@ module.exports = [
       assert.strictEqual(r.wall_in, 0.48, 'wall from WTS_tubulars');
       assert.strictEqual(r.Yp_psi, 80000); assert.strictEqual(r.source, 'barlow'); near(r.burst_psi, 5024.3, 0.1, 'rating burst', assert);
       assert.strictEqual(r.collapse_psi, null, 'collapse null until API TR 5C3 (L5-COLLAPSE expected:null)');
+      // the ratings live in WTS_wp_integrity.rating, not on WTS_tubulars: wellperf-identity FI6 compares the whole catalogue namespace with
+      // the frozen v4.2 copy, so neither entry fields nor a new member can be added there (plan §3.5 deviation, recorded in §10.5)
+      assert.ok(!('burst_psi' in app.win.WTS_tubulars.find('casing-13.375-68')) && !('rating' in app.win.WTS_tubulars), 'catalogue unchanged (FI6)');
       const t = I.rating({ key: 'casing-13.375-68', grade: 'N80', burst_psi: 5020 });
       assert.strictEqual(t.source, 'table'); assert.strictEqual(t.burst_psi, 5020);
       assert.strictEqual(I.barlow(0, 0.5, 80000), null, 'refuses a bad pipe');
