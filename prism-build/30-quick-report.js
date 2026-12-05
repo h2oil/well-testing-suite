@@ -94,7 +94,8 @@
         { key: 'hydrate',    label: 'Hydrate Management' },
         { key: 'liquidline', label: 'Liquid Line / RO Sizing' },
         { key: 'pipelife',   label: 'Pipe Service Life' },
-        { key: 'prism',      label: 'PRiSM Well Test Analysis' }
+        { key: 'prism',      label: 'PRiSM Well Test Analysis' },
+        { key: 'signoff',    label: 'Prepared / checked / approved' }   // 5.0 L7: sign-off block from WTS_audit (initials + role only)
     ];
 
     var SELECTED = null;   // null = all; otherwise array of keys
@@ -123,6 +124,7 @@
 
     function _hasState(key) {
         switch (key) {
+            case 'signoff': var S5 = _signoffs(); return !!(S5.prepared || S5.checked || S5.approved);
             case 'wts':        return !!(G.WTS_state && (G.WTS_state.nodes || G.WTS_state.flow));
             case 'esdhi':      return !!(G.WTS_state && G.WTS_state.esdHiPilot);
             case 'esdlo':      return !!(G.WTS_state && G.WTS_state.esdLoPilot);
@@ -528,6 +530,24 @@
     // ───────────────────────────────────────────────────────────────
     // CSS (print-friendly)
     // ───────────────────────────────────────────────────────────────
+    // 5.0 L7 (docs/V5-PLAN.md §3.7): Prepared / checked / approved from the project journal (WTS_audit, read at call time). Initials and
+    // role only (owner decision O7). Nothing is rendered when nobody has signed (no placeholder), so a report without sign-offs is unchanged.
+    function _signoffs() {
+        var A = G.WTS_audit;
+        try { return (A && !A.NOT_BUILT && typeof A.signoffs === 'function') ? (A.signoffs() || {}) : {}; } catch (e) { return {}; }
+    }
+    function _renderSignoff() {
+        var S = _signoffs(), roles = ['prepared', 'checked', 'approved'], LBL = { prepared: 'Prepared', checked: 'Checked', approved: 'Approved' }, rows = '';
+        for (var i = 0; i < roles.length; i++) {
+            var r = S[roles[i]];
+            rows += '<tr><td>' + LBL[roles[i]] + '</td><td>' + (r ? _esc(r.initials) : '&nbsp;') + '</td><td>' + (r ? _esc(String(r.at || '').replace('T', ' ').slice(0, 16)) : '&nbsp;') +
+                '</td><td>' + (r && r.fingerprint ? _esc(r.fingerprint) : '&nbsp;') + '</td></tr>';
+        }
+        if (!S.prepared && !S.checked && !S.approved) return '';
+        return _section('Prepared / checked / approved', '<table class="qr-table"><thead><tr><th>Role</th><th>Initials</th><th>Date (UTC)</th><th>Fingerprint at signing</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<p class="qr-note">Initials and roles only. The fingerprint compares a report with the one that was signed (edit detection, not a signature).</p>');
+    }
+
     function _styles() {
         return [
             '@page { size: A4 portrait; margin: 14mm 12mm; }',
@@ -588,6 +608,7 @@
             case 'liquidline': return _renderLiquidLine();
             case 'pipelife':   return _renderPipeLife();
             case 'prism':      return _renderPRiSM();
+            case 'signoff':    return _renderSignoff();
             default:           return '';
         }
     }
@@ -639,6 +660,12 @@
             catch (e) { _warn('job report failed — falling back to legacy quick report', e); }
         }
         var html = _buildHTML(opts);
+        // One PDF path (5.0 L7): in the iOS app the host's PDF override receives the report (the same path the job report uses);
+        // a web browser keeps the print window below.
+        if (typeof G.__reportOverride === 'function') {
+            try { G.__reportOverride('Quick Report', html.replace(/^[\s\S]*<body[^>]*>/, '').replace(/<\/body>[\s\S]*$/, '').replace(/<div class="qr-controls">[\s\S]*?<\/div>/, ''), ''); return { html: html, opened: true, method: 'override' }; }
+            catch (eO) { _warn('Quick Report PDF override failed — using the print window', eO); }
+        }
         if (!_hasWin || typeof G.open !== 'function') {
             return { html: html, opened: false };
         }

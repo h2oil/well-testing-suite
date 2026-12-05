@@ -221,6 +221,7 @@ function __v5Sorted(v) {
 }
 function __v5Proj(m) {   // what the fingerprint covers: no dates / capture times, no sign-off section, volatile columns dropped
     if(!m || typeof m !== 'object') return null;
+    if(m.format === 'prism') { const o = JSON.parse(JSON.stringify(m)); delete o.format; delete o.date; return { kind: 'prism', data: o }; }   // 36 PRiSM report content (field units)
     const it = items => (items || []).filter(x => x && x.type !== 'chart' && x.type !== 'img').map(x => {
         if(x.type === 'table' && Array.isArray(x.volatileCols)) return { type: 'table', head: (x.head || []).filter((_, i) => x.volatileCols.indexOf(i) === -1), rows: (x.rows || []).map(r => r.filter((_, i) => x.volatileCols.indexOf(i) === -1)) };
         return x;
@@ -360,7 +361,12 @@ function __v5JobModel(opts) {
         } else if(s.type === 'prism') {
             if(P.html) {
                 const items = [{ type: 'kv', label: 'Key result', value: P.key || '—', kind: 'result' }];
-                try { const R = typeof window.PRiSM_reportResults === 'function' ? window.PRiSM_reportResults() : null; if(R && Array.isArray(R.rows)) R.rows.forEach(r => items.push({ type: 'kv', label: String(r[0] || r.label || ''), value: String(r[1] || r.value || ''), kind: 'result' })); } catch(e) {}
+                try {   // result rows (field units; PRiSM has no metric display) and the straight-line / data warnings (prism-15)
+                    const D = typeof window.PRiSM_reportData === 'function' ? window.PRiSM_reportData() : null;
+                    if(D && Array.isArray(D.results)) D.results.forEach(r => { if(r && isFinite(r.value)) items.push({ type: 'kv', label: String(r.label || r.key || ''), value: String(+Number(r.value).toPrecision(r.sig || 4)) + (r.unit ? ' ' + r.unit : ''), kind: 'result' }); });
+                    const W = [].concat(D && D.semilog && Array.isArray(D.semilog.warnings) ? D.semilog.warnings : [], D && Array.isArray(D.warnings) ? D.warnings : []);
+                    W.filter((x, i, a) => x && a.indexOf(x) === i).forEach(x => items.push({ type: 'note', sem: 'amber', title: '⚠', text: String(x) }));
+                } catch(e) {}
                 out.push({ type: 'prism', part: head || 'PRiSM Well Test Analysis', title: 'PRiSM well test analysis', items });
                 __V5_RT.prismExtra().forEach(sec => out.push({ type: 'prismExtra', part: head || 'PRiSM Well Test Analysis', title: sec.title, items: sec.items }));
             }
@@ -529,7 +535,9 @@ function __v5DlgHTML() {
             '<label>Logo (PNG / JPEG ≤ 200 kB, this device)<input type="file" accept="image/png,image/jpeg" data-v5f="logo"></label>' +
             '<div>' + (d.logo ? '<img src="' + d.logo + '" alt="Logo" style="max-height:40px"> <button class="btn btn-secondary" data-v5r="nologo">Remove logo</button>' : '<span class="muted">No logo</span>') + '</div></div>' +
             '<label style="display:block;margin-top:8px">Test objectives (one per line; travel in the project file)<textarea data-v5f="objectives" rows="3" maxlength="4000">' + _rEsc(j.objectives.join('\n')) + '</textarea></label>' +
-            '<div class="wts-rt-btns"><button class="btn btn-primary" data-v5r="save">Save</button></div>';
+            '<div class="wts-rt-btns"><button class="btn btn-primary" data-v5r="save">Save</button>' +
+            (_REPORT_SKIP[page] ? '' : '<button class="btn btn-secondary" data-v5r="pagedocx">This page as .docx</button><button class="btn btn-secondary" data-v5r="pagexlsx">This page\'s tables as .xlsx</button>') +
+            (__v5UI.tpl ? '<button class="btn btn-secondary" data-v5r="tpldocx">Template as .docx</button>' : '') + '</div>';
     } else if(t === 'sign') {
         const S = A ? A.signoffs() : {};
         h += '<div class="muted" style="margin-top:8px">Initials and role only (no names). Signing stores the current fingerprint of the chosen report in the project journal.</div>' +
@@ -579,6 +587,9 @@ function __v5DlgClick(ev) {
         const ok = __lsSet(__V5_JOB_KEY, JSON.stringify(job)) && __lsSet(__V5_DOC_KEY, JSON.stringify(doc));
         __v5UI.msg = ok ? 'Saved.' : 'Could not save — device storage is full.'; __v5DlgPaint(); return;
     }
+    if(a === 'pagedocx') { __v5DlgClose(); __v5ExportDocx(null); return; }
+    if(a === 'pagexlsx') { __v5DlgClose(); __v5ExportXLSX(null); return; }
+    if(a === 'tpldocx') { const t = __v5UI.tpl; __v5DlgClose(); __v5ExportDocx({ template: t }); return; }
     if(a === 'nologo') { const doc = __v5Read(__V5_DOC_KEY); delete doc.logo; __lsSet(__V5_DOC_KEY, JSON.stringify(doc)); __v5UI.msg = 'Logo removed.'; __v5DlgPaint(); return; }
     if(a === 'sign') {
         const r = __v5Sign({ template: __v5UI.tpl, role: __v5DlgVal('role'), initials: __v5DlgVal('initials'), note: __v5DlgVal('note') });
@@ -667,10 +678,8 @@ const EDITS = [
         "        '<button class=\"btn btn-secondary\" data-rt=\"v5doc\">Document…</button><button class=\"btn btn-secondary\" data-rt=\"v5sign\">Sign-off…</button>' +\n" +
         "        '<button class=\"btn btn-secondary\" data-rt=\"v5check\">Check report…</button><button class=\"btn btn-secondary\" data-rt=\"v5journal\">Journal</button>' +" },
     { find: "    if(act === 'generate') { const id = pick();",
-      replace: "    if(/^v5/.test(act)) { __v5RtAction(act, pick()); return; }   " + MS('R6', 'act') + "\n    if(act === 'generate') { const id = pick();" },
-    { find: "              <button class=\"btn-export\" onclick=\"exportPageJSON()\" title=\"Export inputs and results as JSON\">{ } JSON</button>",
-      replace: "              <button class=\"btn-export\" onclick=\"exportPageJSON()\" title=\"Export inputs and results as JSON\">{ } JSON</button>\n" +
-        "              <button class=\"btn-export\" onclick=\"exportPageDOCX()\" title=\"Export the page report as a .docx document\">&#128462; .docx</button><!-- " + M('R6').slice(3, -3) + "-docx -->" }] },
+      replace: "    if(/^v5/.test(act)) { __v5RtAction(act, pick()); return; }   " + MS('R6', 'act') + "\n    if(act === 'generate') { const id = pick();" }
+  ] },
   { id: 'R7', marker: M('R7'), steps: [
     { find: "function exportCSV(filename, headers, rows) {\n    const csv = [headers.join(','), ...rows.map(r=>r.join(','))].join('\\n');",
       replace: "function exportCSV(filename, headers, rows) {\n    const csv = [headers.map(_csvCell).join(','), ...rows.map(r=>r.map(_csvCell).join(','))].join('\\n');   " + M('R7') + " // metering-r04: every cell quoted by the RFC 4180 rule" },

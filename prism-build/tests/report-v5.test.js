@@ -373,4 +373,71 @@ module.exports = [
       assert.ok(tModel < 1500 && tDocx < 3000 && tFp < 1000, 'within 5× the plan budgets in the vm harness');
     },
   },
+  {
+    name: 'RV11 PRiSM report: CSV dt_hr / q unit / t_hr (prism-10); PDF fingerprint + journal; straight-line warnings carried (prism-15 re-check)',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const W = app.win;
+      app.openPRiSM();
+      app.seedSample();
+      W.PRiSM_setWell(app.toWin({ pi: 4200, testType: 'drawdown', q: 850, Bo: 1.25, mu_o: 1.1, ct: 1.2e-5, h: 35, phi: 0.18, rw: 0.354, fluidType: 'oil' }), app.toWin({ source: 'sample' }));
+      const fit = { modelKey: 'homogeneous', kind: 'pressure', source: 'regression', params: { Cd: 80, S: 2.5 }, phys: { k: 45.0, kh: 1575, C: 8.48e-4, Cd: 80, S: 2.5 },
+        r2: 0.99999, rmse: 0.31, aic: -120.4, iterations: 7, converged: true, scales: { A: 104.78, B: 39854 }, pRef: 4200, pRefSource: 'pi' };
+      W.PRiSM_state.model = 'homogeneous'; W.PRiSM_state.params = app.toWin(fit.params); W.PRiSM_setLastFit(app.toWin(fit));
+      const SL = { ok: true, method: 'mdh', methodLabel: 'MDH (drawdown semilog)', m: 120.7, kh: 1575, k: 45.0, p1hr: 3340.9, S: 2.5,
+        window: { t0: 10, t1: 120 }, line: { kind: 'mdh', m: -120.7, b: 3340.9, t0: 10, t1: 120 }, warnings: ['Straight line before the end of storage — check the window'] };
+      W.PRiSM_state.semilog = app.toWin(SL);
+      const r = W.PRiSM_buildReportCSV();
+      assert.strictEqual(r.text.split('\n')[0], 'dt_hr,p_psia,q_stb_d,dp_psi,dp_deriv_psi,model_dp_psi,model_dp_deriv_psi,residual_psi,t_hr');
+      const last = r.rows[r.rows.length - 1];
+      assert.strictEqual(last.length, 9);
+      const a = W.PRiSM_getAnalysisData(W.PRiSM_dataset);
+      assert.ok(Number.isFinite(last[8]) && Math.abs(last[8] - a.tAbs[a.tAbs.length - 1]) < 1e-9, 't_hr = the test time of the sample (' + last[8] + ')');
+      // gas: Mscf/d
+      W.PRiSM_setWell(app.toWin({ fluidType: 'gas' }), app.toWin({ source: 'user' }));
+      assert.ok(/,q_mscf_d,/.test(W.PRiSM_buildReportCSV().text.split('\n')[0]), 'gas rate unit');
+      W.PRiSM_setWell(app.toWin({ fluidType: 'oil' }), app.toWin({ source: 'user' }));
+      W.PRiSM_state.semilog = app.toWin(SL);                // a well change may clear the line; set it again
+      // PDF: fingerprint line + journal; the straight-line warning is in the PDF and in the job model
+      const before = app.opened.length;
+      W.PRiSM_exportReport();
+      const html = app.opened.length > before ? app.opened[app.opened.length - 1].html() : '';
+      const fp = W.WTS_report.fingerprintSync(W.PRiSM_reportFingerprintModel());
+      assert.ok(html.includes('Fingerprint ' + fp.hex16), 'PRiSM PDF fingerprint');
+      assert.ok(html.includes('Straight line before the end of storage'), 'straight-line warning in the PRiSM PDF');
+      const J = W.WTS_audit.list().filter((e) => e.route === 'prism');
+      assert.ok(J.length >= 1 && J[J.length - 1].text.indexOf(fp.hex16) !== -1, 'journal entry');
+      const jm = W.WTS_report.jobModel({ template: 'final' });
+      const ps = jm.sections.filter((x) => x.type === 'prism')[0];
+      assert.ok(ps && ps.items.some((i) => i.type === 'note' && /Straight line before the end of storage/.test(i.text)), 'warning in the job model PRiSM section');
+      assert.ok(ps.items.some((i) => i.type === 'kv' && /^Permeability k$/.test(i.label) && /^45 md$/.test(i.value)), 'k row in the job model: ' + JSON.stringify(ps.items.slice(0, 3)));
+      // field units only: the PRiSM fingerprint does not move with the display system
+      W.WTS_units.setSystem('metric'); app.flush(20);
+      assert.strictEqual(W.WTS_report.fingerprintSync(W.PRiSM_reportFingerprintModel()).hex16, fp.hex16, 'PRiSM fingerprint independent of Metric');
+      W.WTS_units.setSystem('imperial'); app.flush(20);
+    },
+  },
+  {
+    name: 'RV12 Quick Report layer (30): sign-off block from the journal (nothing without sign-offs); the iOS PDF override path when the job report fails',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const W = app.win, Q = W.WTS_quickReport;
+      const base = Q.preview();
+      assert.ok(base.indexOf('Prepared / checked / approved') === -1 && Q.availableModules().indexOf('signoff') === -1, 'no block without sign-offs');
+      W.WTS_audit.append(app.toWin({ kind: 'signoff', sign: { role: 'approved', initials: 'AP', fingerprint: '00112233aabbccdd' } }));
+      const h = Q.preview();
+      assert.ok(h.indexOf('Prepared / checked / approved') !== -1 && h.indexOf('>AP<') !== -1 && h.indexOf('00112233aabbccdd') !== -1, 'sign-off block');
+      assert.ok(Q.availableModules().indexOf('signoff') !== -1);
+      // the host job report throws → legacy layer; on iOS it goes to the PDF override (one path), never a print window
+      const keep = W.WTS_exportJobReport;
+      let got = null; const opened = app.opened.length;
+      W.WTS_exportJobReport = () => { throw new Error('boom'); };
+      W.__reportOverride = (t, body) => { got = { t, body }; };
+      try {
+        const r = Q.generate();
+        assert.ok(r && r.method === 'override' && got && /Prepared \/ checked \/ approved/.test(got.body) && !/qr-controls/.test(got.body), 'override received the body');
+        assert.strictEqual(app.opened.length, opened, 'no print window on the override path');
+      } finally { W.WTS_exportJobReport = keep; W.__reportOverride = undefined; }
+    },
+  },
 ];
