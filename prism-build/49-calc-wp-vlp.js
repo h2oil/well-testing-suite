@@ -1605,7 +1605,93 @@
         return { ok: r.ok, code: r.code, pEnd: r.pEnd, profile: r.profile, warnings: r.warnings || [], errors: r.errors || [], lost: r.lost || null };
     }
 
+    // ── D17 METHOD TABLE START ── (moved from wellperf-validate.js in 5.0, docs/V5-PLAN.md §3.5 R-M1: the gate and the methods register
+    // read this one export; wellperf-validate.js evaluates the text between the START / END markers in a small vm, so keep it a plain literal).
+    // §15.1: method → published example status. status: 'verified' (page reference checked) | 'pinned' (an existing published-example
+    // test in the app) | 'pending' (Q9: the book is not available — the method ships provisional) | 'format' (a file format, no method).
+    // kind = where the gate looks. test = the '<file>.test.js <id>' that pins a pinned / format row (null for pending rows and user data).
+    var METHOD_TABLE = [
+        { kind: 'corr', key: 'bb', status: 'pinned', source: 'Brill & Mukherjee Ex. 4.7 (calc-flowline tests)', test: "calc-flowline.test.js FLOW Beggs & Brill: published Example 4.7" },
+        { kind: 'corr', key: 'hb', status: 'pending', source: 'Brown vol. 1; Brill & Mukherjee (Hagedorn & Brown traverse), ±3 % on Δp', test: null },
+        { kind: 'corr', key: 'gray', status: 'pending', source: 'Economides et al.; Guo, Lyons & Ghalambor (Gray), ±3 %', test: null },
+        { kind: 'corr', key: 'nsl', status: 'pending', source: 'homogeneous no-slip (hand calculation only — a cross-check is not a verification)', test: null },
+        { kind: 'corr', key: 'single', status: 'pending', source: 'Darcy-Weisbach + Colebrook (hand calculation only)', test: null },
+        { kind: 'corr', key: 'gasTZ', status: 'pending', source: 'Economides et al.; Guo et al. (average T and Z), ±1 %', test: null },
+        // WP12 (A2): Q9 — no books, so both ship provisional; the chart readings of Duns & Ros are pinned to their own values (wellperf-vlp2)
+        { kind: 'corr', key: 'dr', status: 'pending', source: 'Brill & Mukherjee (Duns & Ros traverse), ±3 % on Δp', test: null },
+        { kind: 'corr', key: 'gasCS', status: 'pending', source: 'Economides et al.; Brill & Mukherjee (Cullender-Smith), ±1 %', test: null },
+        // WP21 (B): Q9 — no books, so all five ship provisional; their explicit equations are pinned by hand calculations (wellperf-vlp3)
+        { kind: 'corr', key: 'ork', status: 'pending', source: 'Brill & Mukherjee §4.2.3; Brown vol. 1 (Orkiszewski traverse), ±3 % on Δp', test: null },
+        { kind: 'corr', key: 'agf', status: 'pending', source: 'Brill & Mukherjee §4.2.5 (Aziz, Govier & Fogarasi traverse), ±3 % on Δp', test: null },
+        { kind: 'corr', key: 'mb', status: 'pending', source: 'Brill & Mukherjee §4.3.3; Mukherjee & Brill (1985) example, ±3 % on Δp', test: null },
+        { kind: 'corr', key: 'ansari', status: 'pending', source: 'Brill & Mukherjee §4.4 (Ansari et al. 1994 example), ±3 % on Δp', test: null },
+        { kind: 'corr', key: 'hk', status: 'pending', source: 'Hasan & Kabir, Fluid Flow and Heat Transfer in Wellbores ch. 4 (drift-flux example), ±3 % on Δp', test: null },
+        { kind: 'ipr', key: 'pi', status: 'pinned', source: 'calc-new oilipr tests (WTS_oilipr_compute)', test: "calc-new2.test.js NEW2 oilipr compute" },
+        { kind: 'ipr', key: 'vogel', status: 'pinned', source: 'Ahmed; Brown vol. 1 — calc-new oilipr tests', test: "calc-new2.test.js NEW2 oilipr compute" },
+        { kind: 'ipr', key: 'composite', status: 'pinned', source: 'Ahmed — calc-new oilipr tests', test: "calc-new2.test.js NEW2 oilipr compute" },
+        { kind: 'ipr', key: 'fetkovich', status: 'pinned', source: 'Ahmed — calc-new oilipr tests', test: "calc-new2.test.js NEW2 oilipr compute" },
+        { kind: 'ipr', key: 'backPressure', status: 'pinned', source: 'calc-new gasdeliv tests (WTS_gasdeliv_compute)', test: "calc-new1.test.js NEW1 gasdeliv compute" },
+        { kind: 'ipr', key: 'litP2', status: 'pinned', source: 'calc-new gasdeliv tests (WTS_gasdeliv_compute)', test: "calc-new1.test.js NEW1 gasdeliv compute" },
+        { kind: 'ipr', key: 'jbgOil', status: 'pending', source: 'Economides et al.; Golan & Whitson (Jones-Blount-Glaze), ±1 %', test: null },
+        { kind: 'ipr', key: 'darcyOil', status: 'pending', source: 'Economides et al. (Darcy radial), ±1 %', test: null },
+        { kind: 'ipr', key: 'litMp', status: 'pending', source: 'Golan & Whitson (LIT in m(p)), ±1 %', test: null },
+        { kind: 'ipr', key: 'darcyGas', status: 'pending', source: 'Economides et al. (Darcy gas with D), ±1 %', test: null },
+        { kind: 'loading', key: 'turner', status: 'pending', source: 'Lea, Nickens & Wells; Guo et al. (Turner critical rate), ±1 %', test: null },
+        { kind: 'loading', key: 'coleman', status: 'pending', source: 'Lea, Nickens & Wells (Coleman critical rate), ±1 %', test: null },
+        { kind: 'loading', key: 'li', status: 'pending', source: 'Li et al. (2001) flat-droplet critical rate', test: null },
+        { kind: 'system', key: 'nodal', status: 'pending', source: 'Beggs, Production Optimization Using Nodal Analysis — operating point ±2 % q', test: null },
+        { kind: 'well', key: 'minCurvature', status: 'pinned', source: 'closed-form circular arc (FIX.devSurvey, wellperf-well) ±0.01 ft', test: "wellperf-well.test.js WW1" },
+        { kind: 'temp', key: 'relax', status: 'pending', source: 'Hasan & Kabir, Fluid Flow and Heat Transfer in Wellbores (Ramey / Hasan-Kabir relaxation), ±2 °F — A2 WP14; closed form + RK4 cross-check X16 only', test: null },
+        // B (WP22)
+        { kind: 'temp', key: 'enthalpy', status: 'pending', source: 'Alves, Alhanati & Shoham (1992) unified wellbore temperature model; Hasan & Kabir — no verifiable published traverse (Q9); identities X40–X42 only', test: null },
+        // A2
+        { kind: 'lift', key: 'glpc', status: 'pending', source: 'Takacs, Gas Lift Manual (GLPC), ±3 % — a B item; A2 checks the point of balance and the natural-flow identity only', test: null },
+        // B (WP23): PVT lab match (least squares — needs no published example), the differential → flash adjustment, the modified black oil
+        // and the emulsion viscosity (Q9: no books → provisional, never a default)
+        { kind: 'pvt', key: 'pvtmatch', status: 'pinned', source: 'least squares on the user\'s lab points; LM = closed-form weighted least squares (X22)', test: "wellperf-pvtmatch.test.js PM2" },
+        { kind: 'pvt', key: 'diffFlash', status: 'pending', source: 'McCain, The Properties of Petroleum Fluids (differential to flash adjustment) — algebra pinned (wellperf-pvtmatch PM1)', test: null },
+        { kind: 'pvt', key: 'rv', status: 'pending', source: 'modified black oil with an Rv table (Whitson & Torp; Coats) — mass balance X23 only', test: null },
+        { kind: 'pvt', key: 'woelflin', status: 'pending', source: 'Woelflin (1942) emulsion curves — chart readings to verify against the figure', test: null },
+        { kind: 'pvt', key: 'brinkman', status: 'pending', source: 'Brinkman (1952) suspension viscosity — closed form only', test: null },
+        { kind: 'pvt', key: 'table', status: 'pinned', source: 'user emulsion table (user data)', test: null },
+        // B (WP24): the increment-B inflow models — Q9, no books, all pending (provisional, never a default)
+        { kind: 'ipr', key: 'wcComposite', status: 'pending', source: 'Brown, The Technology of Artificial Lift Methods vol. 4 / Ahmed (water-cut-weighted composite), ±1 %', test: null },
+        { kind: 'ipr', key: 'joshi', status: 'pending', source: 'Joshi (1988); Economides et al. (horizontal well, anisotropy form), ±1 %', test: null },
+        { kind: 'ipr', key: 'babuOdeh', status: 'pending', source: 'Babu & Odeh (1989) worked example; Economides et al., ±1 %', test: null },
+        { kind: 'ipr', key: 'furui', status: 'pending', source: 'Furui, Zhu & Hill (2003); Economides et al., ±1 %', test: null },
+        { kind: 'ipr', key: 'frac', status: 'pending', source: 'Cinco-Ley & Samaniego (1981) F_cD curve; Economides et al. (closed-form fit), ±2 %', test: null },
+        { kind: 'ipr', key: 'fracGas', status: 'pending', source: 'as frac, gas form (Darcy gas with s_f)', test: null },
+        { kind: 'ipr', key: 'transient', status: 'pending', source: 'Lee / Earlougher line-source log approximation — cross-checked against the exponential-integral solution (X30) only', test: null },
+        { kind: 'ipr', key: 'multilayer', status: 'pending', source: 'commingled layers with crossflow (Economides et al.) — mass balance and single-layer identities (X31) only', test: null },
+        { kind: 'ipr', key: 'injector', status: 'pending', source: 'injectivity index with a fracture limit (Economides et al.) — closure and march identities (X32, X33) only', test: null },
+        { kind: 'choke', key: 'sachdeva', status: 'pending', source: 'Brill & Mukherjee, choke chapter (Sachdeva et al. 1986), ±3 % — limits checked: isentropic gas, incompressible liquid', test: null },
+        // B (WP20): a table export is a format, not a method — no published example applies; the gate checks that the table carries the
+        // provisional label of every unverified method it used and changes no default (the round trip and the solver identity are X43–X46)
+        { kind: 'export', key: 'liftTable', status: 'format', source: 'lift-curve table text format (producer / injector) + CSV — round-trip parser, solver identity (X43–X45)', test: "wellperf-export.test.js" },
+        { kind: 'export', key: 'pvtTable', status: 'format', source: 'PVT table CSV + black-oil PVT table text format — the fluid engine\'s rows, round trip (X46)', test: "wellperf-export.test.js" },
+        // B (WP27): the depletion-forecast tank models and the lift-screening ranges — no published example checked (Q9); closed-form and
+        // material-balance identities only (X49 / X50), so they ship provisional and the tank is never the default forecast mode
+        { kind: 'forecast', key: 'gasTank', status: 'pending', source: 'volumetric gas p/Z material balance (e.g. Craft & Hawkins) — closed form X49 only', test: null },
+        { kind: 'forecast', key: 'oilTank', status: 'pending', source: 'Havlena & Odeh (1963) straight line with Corey gas flow above S_gc — identity X50 only', test: null },
+        { kind: 'screen', key: 'lift', status: 'pending', source: 'Brown (1982); Clegg, Bucaram & Hein (1993) — indicative screening ranges', test: null },
+        // B (WP25): the gas-lift design is the existing API RP 11V6 engine (49-calc-gaslift.js, pinned by calc-gaslift against an independent
+        // RK4 gas column) on the shared model (identity X55); the valve throughput and the stability numbers have no checked example (Q9)
+        // review fix (v4.5): the calc-gaslift tests check hand calculations and an independent RK4 gas column, not a published worked example,
+        // and the B design on the deviated path with the model's inflow / correlation / temperatures is new → pending (D17), labelled provisional
+        { kind: 'lift', key: 'glDesign', status: 'pending', source: 'API RP 11V6 spacing — no published worked example checked (Q9); calc-gaslift hand / RK4 tests and the vertical-path identity X55 only', test: null },
+        { kind: 'lift', key: 'thornhillCraver', status: 'pending', source: 'Thornhill & Craver; API RP 11V2, Brown vol. 2a — no worked example checked (Q9); isentropic-nozzle cross-check X54 only', test: null },
+        { kind: 'lift', key: 'asheim', status: 'pending', source: 'static stability and injection loop gain (screening, after Asheim 1988; casing heading not modelled) — not the published criteria (Q9); identities X57 only', test: null },
+        // B (WP26): the ESP — the affinity laws are exact similarity relations (pinned: X60); the viscosity correction, the natural separation,
+        // the gas criterion and the motor / cable basics have no checked published example (Q9: Takacs, Electrical Submersible Pumps Manual)
+        { kind: 'esp', key: 'affinity', status: 'pinned', source: 'affinity laws q ∝ f, H ∝ f², P ∝ f³ — exact (X60, wellperf-esp ES2)', test: "wellperf-esp.test.js ES2" },
+        { kind: 'esp', key: 'turzo', status: 'pending', source: 'Turzo, Takacs & Zsuga (2000); Takacs, Electrical Submersible Pumps Manual — coefficients to verify (Q9); water identity only', test: null },
+        { kind: 'esp', key: 'alhanati', status: 'pending', source: 'Alhanati (1993) natural separation (simplified v∞ / (v∞ + v_SL)); Takacs ESP manual, ±3 % — hand check only', test: null },
+        { kind: 'esp', key: 'turpin', status: 'pending', source: 'Turpin, Lea & Bearden (1986) gas-handling criterion — closed form only', test: null },
+        { kind: 'esp', key: 'motor', status: 'pending', source: 'motor load and copper cable voltage drop (basics) — hand check only', test: null },
+    ];
+    // ── D17 METHOD TABLE END ──
     var NS = G.WTS_wp_vlp = G.WTS_wp_vlp || {};
+    NS.METHOD_TABLE = JSON.parse(JSON.stringify(METHOD_TABLE));   // 5.0: the D17 method table (wellperf-validate BENCH, WTS_methods R-M1)
     NS.traverse = traverse; NS.curve = curve; NS.family = family; NS.gasDry = gasDry; NS.singlePhase = singlePhase;
     NS.defaultCorr = defaultCorr; NS.list = list; NS.hbBubbleLimit = hbBubbleLimit;
     // WP12 (A2): Cullender-Smith closed form, the Ros flow-pattern map and the Duns & Ros chart readings

@@ -803,7 +803,9 @@
         return _chart(cv, {
             key: spec.key || ('wd-trend:' + keys.join(',')), aspect: spec.aspect || 0.34, minH: spec.minH || 200, maxH: spec.maxH || 320, w: spec.w || 640,
             x: { label: 'time (h)', min: win ? win[0] / 3600 : undefined, max: win ? win[1] / 3600 : undefined, fmt: function (v) { return _fmtT(v * 3600).replace(/:\d\d$/, ''); } },
-            y: { label: spec.yLabel || (multi ? keys.map(function (k) { return _chMeta(rec, k).label; }).join(' / ') : ylab || ''), min: spec.yMin },
+            // 5.0 (welldyn48-11, partly): a mixed-unit chart titles its axis with the units only (the series names are in the legend) — the old
+            // title listed every series and was clipped; a second y axis is not available in the shared chart
+            y: { label: spec.yLabel || (multi ? Object.keys(cats).filter(Boolean).join(' · ') : ylab || ''), min: spec.yMin },
             series: series, bands: bands, handles: handles, readout: 'x',
             empty: spec.empty || 'No recorded data yet: press Play.',
             onHandle: function (k, v, phase) { if (k === 'cursor' && spec.onScrub) spec.onScrub(v * 3600, phase); }

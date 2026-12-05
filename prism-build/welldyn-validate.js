@@ -71,32 +71,14 @@ function _fixturesBase() {
 // ── D17 method table (§4.14): key → shipped verified flag, whether it is ever a default, where the user meets the label ──
 //   verified: true | 'identity' | 'as …' (string) | false;  never: true = must never be active in a default run (gate rule)
 //   ui: the page control id whose label must say "(provisional)" (the methods a user switches on)
-const METHOD_TABLE = [
-  { key: 'cons', verified: 'identity', never: false, source: 'mass balance to round-off (EN2, X4), volume-balance sign (EN23) — a numerical property' },
-  { key: 'corr', verified: 'as the correlation', never: false, source: 'the consistency gate G1–G7 (X1): steady run = nodal solve' },
-  { key: 'driftflux', verified: false, never: false, source: 'Shi et al. drift-flux data tables (Q9)' },
-  { key: 'godunov', verified: 'identity', never: false, source: 'positivity, sharp level (EN25, X15)' },
-  { key: 'compliance', verified: false, never: false, source: 'a published shut-in storage example' },
-  { key: 'res_ipr', verified: 'identity', never: false, source: '= WTS_wp_ipr' },
-  { key: 'res_back', verified: false, never: false, ui: 'wd_backflow', source: 'a published kill / cross-flow example' },
-  { key: 'res_ls', verified: true, never: false, source: 'E1 line source = PRiSM model #1 (RS1, X7)' },
-  { key: 'res_sup', verified: false, never: true, source: 'a published multi-rate example' },
-  { key: 'choke_crit', verified: 'as the nodal choke', never: false, source: '= the nodal solve (X1 regime row)' },
-  { key: 'choke_sub', verified: false, never: true, source: 'a published sub-critical choke example' },
-  { key: 'liftgas_mix', verified: 'identity', never: false, source: '= the nodal C.gl.Finj (G5, WD4)' },
-  { key: 'esp_node', verified: 'identity', never: false, source: '= the nodal pump node (G6, WD4)' },
-  { key: 'temp_relax', verified: false, never: true, ui: 'wd_temp', source: 'field data' },
-  { key: 'settle', verified: false, never: false, source: 'a published settling example' },
-  { key: 'fallback', verified: false, never: true, ui: 'wd_fallback', source: 'a published loading transient (Q1)' },
-  { key: 'turner', verified: false, never: false, source: 'Turner et al. (1969) worked examples (Q9)' },
-  { key: 'coleman', verified: false, never: false, source: 'Coleman et al. (1991) worked examples (Q9)' },
-  { key: 'belfroid', verified: false, never: true, ui: 'wd_belfroid', source: 'Belfroid et al. (2008) examples (Q9, Q16)' },
-  { key: 'foamer', verified: false, never: true, source: 'published lab data (Q10)' },
-  { key: 'regime_lowv', verified: false, never: false, source: 'Taitel, Barnea & Dukler maps (Q9)' },
-  { key: 'gl_valves', verified: false, never: false, source: 'a published unloading example' },
-  { key: 'esp_start', verified: false, never: false, source: 'field data' },
-  { key: 'states', verified: false, never: false, source: 'owner review (Q15)' },
-];
+// the §4.14 table lives in 49-calc-wd-engine.js (WTS_wd_engine.METHOD_TABLE, 5.0 §3.5 R-M1); it is evaluated here from the text between its
+// START / END markers, so this script and its tests need no app for it
+const METHOD_TABLE = (function () {
+  const src = fs.readFileSync(path.join(ROOT, '49-calc-wd-engine.js'), 'utf8');
+  const a = src.indexOf('// ── D17 METHOD TABLE START ──'), b = src.indexOf('// ── D17 METHOD TABLE END ──');
+  if (a < 0 || b < a) throw new Error('welldyn-validate: the D17 method table markers are missing in 49-calc-wd-engine.js');
+  return JSON.parse(JSON.stringify(require('vm').runInNewContext(src.slice(a, b) + '\n;METHOD_TABLE')));   // plain arrays of this realm
+})();
 // the keys never active in a default (gate) run — §4.14 "never a default" plus the options that are off by default
 const NEVER_DEFAULT = METHOD_TABLE.filter((m) => m.never).map((m) => m.key);
 

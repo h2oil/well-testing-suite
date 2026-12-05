@@ -247,12 +247,15 @@
     }
 
     // ── context: fluid, inflow, well, correlations ───────────────────────────
+    // 5.0 (wellperf-11): a table row kept as invalid by WTS_wp_model.validate → its message (row number as typed)
+    function _invalidMsg(iv) { return (iv.table === 'flowline' ? 'Flowline' : 'Strings') + ' row ' + ((+iv.at || 0) + 1) + ': ' + (iv.why || 'invalid') + ' — the row is not used until it is corrected.'; }
     function _ctx(M, o) {
         o = o || {};
         var errs = [], need = ['WTS_wp_fluid.build', 'WTS_wp_ipr.curve', 'WTS_wp_well.build', 'WTS_wp_vlp.traverse'];
         for (var i = 0; i < need.length; i++) if (!_fn(need[i])) return { fail: _fail('MISSING_ENGINE', [need[i] + ' is not available'], { name: need[i] }) };
         if (typeof G.WTS_flowline_march !== 'function') return { fail: _fail('MISSING_ENGINE', ['WTS_flowline_march is not available'], { name: 'WTS_flowline_march' }) };
         if (!M || !M.fluid || !M.res || !M.well) return { fail: _fail('NO_MODEL', ['the model is incomplete']) };
+        if (M.meta && Array.isArray(M.meta.invalid) && M.meta.invalid.length) return { fail: _fail('ROW_INVALID', M.meta.invalid.map(_invalidMsg)) };   // 5.0 (wellperf-11)
         var type = M.fluid.type || 'oil';
         if (type === 'waterinj' || type === 'gasinj') return { fail: _fail('INJECTOR', ['Injection wells: the operating point and the fracture limit are solved (WTS_wp_inj); design, bean schedule and the choke studies are for producers.']) };
         // the (p, T)-binned property table of the marcher (§4.5, WP0b FI9: < 0.05 % in BHP) — built once per solve; o.table false = exact props
@@ -1208,7 +1211,7 @@
         } else {
             if (roots.length) { R.code = 'UNSTABLE_ONLY'; R.errors.push('Only statically unstable intersections: the well does not flow steadily at these settings.'); }
             else if (R.discontinuities.length) { R.code = 'DISCONTINUITY'; R.errors.push('The outflow curve jumps across the inflow curve (a correlation discontinuity): no operating point.'); }
-            else if (pts.every(function (p) { return p.delta >= BIG; })) { R.code = 'CANNOT_LIFT'; R.errors.push('The well cannot lift at any rate with this outflow (every march was lost: ' + Object.keys(C.lostSeen).join(', ') + ').'); }
+            else if (pts.every(function (p) { return p.delta >= BIG; })) { R.code = 'CANNOT_LIFT'; R.errors.push('The well cannot lift at any rate with this outflow (every march was lost: ' + (Object.keys(C.lostSeen).join(', ') || 'no march reason was recorded — check p̄r, the temperatures and the strings') + ').'); }
             else { R.code = 'NO_FLOW'; R.errors.push('The outflow curve lies above the inflow curve: the well does not flow at these settings.'); }
             R.warnings.push(_w('NO_OP', R.errors[0]));
         }
@@ -1340,6 +1343,14 @@
         if (wc != null && !(wc >= 0 && wc <= 1)) add('WC_RANGE', 'error', 'wp_wc', 'Water cut must be 0–100 %.');
         var pr = _n(res.pr);
         if (pr == null) add('PR_MISSING', 'error', 'wp_pr', 'p̄r needed: the average reservoir pressure is never defaulted.');
+        // 5.0 (wellperf-01 / -02 / -14): ranges — a p̄r outside 0–30,000 psia, a reservoir temperature outside 32–500 °F (ASSUMED plausible
+        // bounds) are errors; the checks that compare against p̄r are skipped while it is out of range
+        var prBad = pr != null && !(pr > 0 && pr <= 30000);
+        if (prBad) add('PR_RANGE', 'error', 'wp_pr', 'p̄r must be above 0 and at most 30,000 psia (' + _f(pr, 0) + ' psia entered).');
+        var tres = _n(res.T_F);
+        if (tres != null && !(tres >= 32 && tres <= 500)) add('TRES_RANGE', 'error', 'wp_tres', 'The reservoir temperature must be between 32 and 500 °F (' + _f(tres, 0) + ' °F entered).');
+        // 5.0 (wellperf-11): rows of the strings / flowline tables that were kept as invalid are not used — the solve refuses until corrected
+        ((M.meta && Array.isArray(M.meta.invalid)) ? M.meta.invalid : []).forEach(function (iv) { add('ROW_INVALID', 'error', iv.table === 'flowline' ? 'wp_flowline' : 'wp_strings', _invalidMsg(iv)); });
         // saturated reservoir
         var F = _fn('WTS_wp_fluid.build') ? G.WTS_wp_fluid.build(fl, { T_F: res.T_F }) : null, pb = null;
         if (F && F.ok && fl.type === 'oil') {
@@ -1360,8 +1371,8 @@
             if (sf.choke && sf.choke.present) add('INJ_CHOKE', 'info', 'wp_choke', 'Injection well: the surface choke is not used.');
         } else {
             if (res.model === 'injector') add('INJ_MODEL_PROD', 'error', 'wp_ipr', 'The injector inflow model is for injection wells: choose the water or gas injector fluid type, or a producer inflow model.');
-            if (_fin(pr) && _fin(thp) && !(sf.choke && sf.choke.present) && thp + PATM >= pr) add('THP_GE_PR', 'error', 'wp_thp', 'The wellhead pressure must be below p̄r.');
-            if (_fin(pr) && _fin(_n(sf.psep_psig)) && +sf.psep_psig + PATM >= pr) add('PSEP_GE_PR', 'error', 'wp_psep', 'The separator pressure must be below p̄r.');
+            if (!prBad && _fin(pr) && _fin(thp) && !(sf.choke && sf.choke.present) && thp + PATM >= pr) add('THP_GE_PR', 'error', 'wp_thp', 'The wellhead pressure must be below p̄r.');
+            if (!prBad && _fin(pr) && _fin(_n(sf.psep_psig)) && +sf.psep_psig + PATM >= pr) add('PSEP_GE_PR', 'error', 'wp_psep', 'The separator pressure must be below p̄r.');
             (Array.isArray(M.tests) ? M.tests : []).forEach(function (t) {
                 if (_fin(pr) && _fin(+t.gauge_psia) && +t.gauge_psia >= pr) add('TEST_PWF_GE_PR', 'warn', 'wp_tests', 'Test ' + (t.id || '') + ': the gauge pressure is not below p̄r.');
             });
@@ -1370,7 +1381,7 @@
         var IPm = (G.WTS_wp_ipr && G.WTS_wp_ipr.models) || {}, ipd = IPm[res.model];
         if (ipd && ipd.verified === false && (G.WTS_wp_ipr.B_KEYS || []).indexOf(res.model) !== -1) validity.push({ corr: res.model, label: ipd.label, inRange: true, provisional: true, msg: ipd.label + ': inflow model in use.' });
         var I = null;
-        if (F && F.ok && _fin(pr) && _fn('WTS_wp_ipr.curve')) { I = G.WTS_wp_ipr.curve(res, F); if (I && !I.ok) (I.errors || []).forEach(function (e) { add('IPR', 'error', 'wp_ipr', e); }); }
+        if (F && F.ok && _fin(pr) && !prBad && _fn('WTS_wp_ipr.curve')) { I = G.WTS_wp_ipr.curve(res, F); if (I && !I.ok) (I.errors || []).forEach(function (e) { add('IPR', 'error', 'wp_ipr', e); }); }
         if (I && I.ok && _fin(I.aof)) (M.tests || []).forEach(function (t) {
             var q = gas ? +t.q_g : (+t.q_o || 0) + (+t.q_w || 0);
             if (q > I.aof) add('TEST_GT_AOF', 'warn', 'wp_tests', 'Test ' + (t.id || '') + ': the rate is above the AOF of the inflow model.');

@@ -171,8 +171,19 @@
             60:  row(0.813, -1.898, 0.1023, 1.3654, 1.6490, 3.0e-4, 7.509),
             45:  row(0.860, -1.788, 0.2398, 1.1915, 1.6392, 4.6e-5, 8.791)
         }),
-        range: Object.freeze({ hDMax: 10, rDMin: 0.01 })
+        range: Object.freeze({ hDMax: 10, rDMin: 0.01 }),
+        // 5.0 verification sprint (docs/V5-PLAN.md §4.5, BENCH_STATUS): the 0° row's a_theta 0.250 and a1 −2.091 match an open
+        // reproduction; that is corroboration by a copy, not the paper, so nothing is flipped and the split stays hidden (verified:false)
+        partial: Object.freeze({ phase: 0, a_theta: 0.250, a1: -2.091, state: 'corroborated by a reproduction — the paper not read' })
     });
+    // methods register entry (5.0 §3.5; queue pattern, drained when the register is read)
+    (function () {
+        G.WTS_methods = G.WTS_methods || { queue: [] };
+        (G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); })({ key: 'prism.skin.karakastariq', module: 'prism',
+            title: 'Perforation skin (Karakas & Tariq coefficient table) — hidden until verified', status: KT.verified ? 'verified' : 'provisional', kind: 'method',
+            source: 'Karakas & Tariq (1991), Semianalytical productivity models for perforated completions — table not yet checked against the paper', test: KT.verified ? 'prism-skincheck.test.js SK1' : null,
+            usedBy: ['prism', 'buildup', 'wellperf'], isDefault: false, note: 'the 0° row (a 0.250, a1 −2.091) is corroborated by a reproduction only' });
+    })();
 
     // The Karakas–Tariq arithmetic, independent of the verification flag.
     // Internal (exposed as _ktCompute for the table-consistency test only);

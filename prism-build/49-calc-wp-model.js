@@ -13,7 +13,8 @@
 //                       layers (B, WP24: multilayer rows → M.res.layers),
 //                       glValves (B, WP25: installed gas-lift valves [{md ft, port /64 in, ptro psig, R, kind 'ipo'|'orifice'|'dummy'}], ≤ 20,
 //                       sorted by MD → M.lift.gl.valves),
-//                       dyn (v4.6, Well Dynamics: {v:1, cases ≤ 20, res, preset} ≤ 24 kB → M.dyn, present only when the record has dyn)};
+//                       dyn (v4.6, Well Dynamics: {v:1, cases ≤ 20, res, preset} ≤ 24 kB → M.dyn, present only when the record has dyn),
+//                       integrity (5.0 A52-1: annulus limits + SCP log, WTS_wp_integrity.validateRec, ≤ 24 kB → M.integrity, present only when the record has it)};
 //                       read() also copies the perforations to M.res.perf
 //
 // API (field units, §3.0; nothing throws for user data)
@@ -38,8 +39,8 @@
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     var KEY = 'wts_wellperf_model', PAGE_KEY = 'wts_page_wellperf', VERSION = 1;
-    var CAP_BYTES = 256 * 1024, MAX_SURVEY = 2000, MAX_ROWS = 500;
-    var TABLE_KEYS = ['survey', 'strings', 'restrictions', 'geo', 'flowline', 'rating', 'beans', 'tests', 'lab', 'pump', 'cases', 'corrSections', 'layers', 'glValves', 'dyn'];   // corrSections: v4.5 WP21; layers: B (WP24); glValves: B (WP25); dyn: Well Dynamics (v4.6)
+    var CAP_BYTES = 256 * 1024, MAX_SURVEY = 2000, MAX_ROWS = 500, INTEGRITY_CAP = 24576;   // INTEGRITY_CAP: 5.0 A52-1
+    var TABLE_KEYS = ['survey', 'strings', 'restrictions', 'geo', 'flowline', 'rating', 'beans', 'tests', 'lab', 'pump', 'cases', 'corrSections', 'layers', 'glValves', 'dyn', 'integrity'];   // 5.0 A52-1: 'integrity' APPENDED (never reorder: 5.3 'wcd', 5.4 'plan' follow); corrSections: v4.5 WP21; layers: B (WP24); glValves: B (WP25); dyn: Well Dynamics (v4.6)
     var SEC_BY = ['md', 'inc'], SEC_MAX = 12;
     var RESTR_KINDS = ['sssv', 'nipple', 'sleeve', 'xo', 'downholeChoke'];
     var STRING_KINDS = ['tubing', 'casing', 'liner'];
@@ -243,7 +244,7 @@
         return out;
     }
     function validate(rec) {
-        var r = _isObj(rec) ? rec : {}, out = empty(), warnings = [];
+        var r = _isObj(rec) ? rec : {}, out = empty(), warnings = [], invalid = [];
         // survey: [[md, tvd]] or [[md, inc, azi]] (one form per record), MD strictly ascending
         var raw = Array.isArray(r.survey) ? r.survey : [];
         var three = raw.length && Array.isArray(raw[0]) && raw[0].length >= 3;
@@ -262,9 +263,15 @@
                       id: _num(s.id), od: _num(s.od), wall: _num(s.wall), rough: _num(s.rough), topMd: _num(s.topMd), botMd: _num(s.botMd) };
             if (c.wall === null && _fin(c.id) && _fin(c.od)) c.wall = (c.od - c.id) / 2;
             return c;
-        }).filter(function (c) {
+        }).filter(function (c, i) {
             var ok = _fin(c.id) && c.id > 0 && _fin(c.od) && c.od > c.id && _fin(c.topMd) && _fin(c.botMd) && c.botMd > c.topMd;
-            if (!ok) warnings.push(_w('ROWS_DROPPED', 'strings: a row without id < od and top MD < bottom MD was dropped'));
+            if (!ok) {
+                // 5.0 (wellperf-11 / -17): the row is kept in the record's additive 'invalid' list (never in strings, so no engine uses it)
+                // and named in the warning; WTS_wp_check / the solve refuse with a row-specific error until it is corrected
+                var why = !(_fin(c.id) && c.id > 0) ? 'ID must be above 0' : (!(_fin(c.od) && c.od > c.id) ? 'ID must be below the OD' : 'top MD must be above the bottom MD');
+                invalid.push({ table: 'strings', at: i, why: why, row: c });
+                warnings.push(_w('ROWS_DROPPED', 'strings: row ' + (i + 1) + ' (' + why + ') is not used until it is corrected'));
+            }
             return ok;
         }).slice(0, 10);
         out.restrictions = (Array.isArray(r.restrictions) ? r.restrictions : []).filter(_isObj).map(function (x) {
@@ -285,7 +292,20 @@
         }
         out.flowline = (Array.isArray(r.flowline) ? r.flowline : []).filter(_isObj).map(function (s) {
             return { name: String(s.name == null ? '' : s.name).slice(0, 40), len: _num(s.len), id: _num(s.id), dz: _num(s.dz) || 0 };
-        }).filter(function (s) { return _fin(s.len) && s.len > 0 && _fin(s.id) && s.id > 0; }).slice(0, 10);
+        }).filter(function (s, i) {
+            var ok = _fin(s.len) && s.len > 0 && _fin(s.id) && s.id > 0;
+            if (!ok) {   // 5.0 (wellperf-11): kept as invalid, not silently dropped
+                var why = !(_fin(s.len) && s.len > 0) ? 'length must be above 0' : 'ID must be above 0';
+                invalid.push({ table: 'flowline', at: i, why: why, row: s });
+                warnings.push(_w('ROWS_DROPPED', 'flowline: row ' + (i + 1) + ' (' + why + ') is not used until it is corrected'));
+            }
+            return ok;
+        }).slice(0, 10);
+        // invalid rows carried from the stored record for a table this validation did not receive new rows for (write() clears a table's
+        // entries when it writes that table); present only when there are any, so a valid record validates exactly as before
+        (Array.isArray(r.invalid) ? r.invalid : []).filter(function (x) { return _isObj(x) && (x.table === 'strings' || x.table === 'flowline') && !invalid.some(function (y) { return y.table === x.table; }); })
+            .slice(0, 20).forEach(function (x) { invalid.push({ table: x.table, at: Math.max(0, Math.min(99, Math.floor(+x.at || 0))), why: String(x.why || 'invalid').slice(0, 80), row: _isObj(x.row) ? _clone(x.row) : {} }); });
+        if (invalid.length) out.invalid = invalid;
         var rt = _isObj(r.rating) ? r.rating : {};
         out.rating = { wellhead_psi: _num(rt.wellhead_psi), tht_max_F: _num(rt.tht_max_F) };
         var bn = (Array.isArray(r.beans) ? r.beans : out.beans).map(_num).filter(function (b) { return _fin(b) && b >= 4 && b <= 192; });
@@ -315,6 +335,16 @@
         // Well Dynamics (v4.6, docs/WELL-DYNAMICS-PLAN.md §7): {v:1, cases:[Case] ≤ 20, res, preset} ≤ 24 kB; kept only when present
         // (a record without dyn validates and reads exactly as before)
         if (_isObj(r.dyn)) out.dyn = _dynClean(r.dyn);
+        // 5.0 amendment A52-1 (docs/V5X-PLAN.md XR-7 / XR-8): the additive integrity key — handed to WTS_wp_integrity.validateRec when that is
+        // built, else kept as a plain object; over 24 kB (JSON) it is dropped with INTEGRITY_TOO_BIG. A record without it validates exactly as before.
+        if (_isObj(r.integrity)) {
+            var IV = G.WTS_wp_integrity, vi = null;
+            if (IV && !IV.NOT_BUILT && typeof IV.validateRec === 'function') { try { vi = IV.validateRec(r.integrity); } catch (e) { vi = null; } }
+            if (!vi || vi.code === 'NOT_BUILT') vi = { ok: true, rec: _clone(r.integrity), warnings: [] };
+            if (vi.ok && vi.rec && JSON.stringify(vi.rec).length <= INTEGRITY_CAP) out.integrity = vi.rec;
+            else warnings.push(_w('INTEGRITY_TOO_BIG', (vi.warnings && vi.warnings[0] && vi.warnings[0].msg) || ('integrity: the record is above the 24 kB limit — not kept')));
+            (vi.ok && vi.warnings ? vi.warnings : []).forEach(function (w) { warnings.push(_w(w.code || 'INTEGRITY', w.msg || String(w))); });
+        }
         // per-section correlations (v4.5 WP21): [{by:'md'|'inc', from, to, corr}] — MD in ft, inclination in degrees from vertical; a key
         // string of WTS_flowline_corr (checked by the engines: an unknown key is skipped there, with a warning)
         out.corrSections = (Array.isArray(r.corrSections) ? r.corrSections : []).filter(_isObj).map(function (x) {
@@ -433,12 +463,14 @@
             M.res.layers = rec.layers || [];
             M.lift.gl.valves = rec.glValves || [];   // B (WP25)
             if (rec.dyn) M.dyn = rec.dyn;                // Well Dynamics (v4.6): present only when the record has dyn
+            if (rec.integrity) M.integrity = rec.integrity;   // 5.0 A52-1: present only when the record has integrity
         }
         var f = Object.assign({}, _pageScalars(o), _isObj(o.scalars) ? o.scalars : {});
         _applyScalars(M, f, notes);
         // B (WP24): the perforation interval travels with the inflow spec (horizontal lateral length, multilayer reference depth)
         M.res.perf = { topMd: M.well.perfTopMd, botMd: M.well.perfBotMd, midMd: M.well.midPerfMd };
         M.meta = { status: raw.status, readOnly: readOnly, notes: notes, bytes: raw.bytes };
+        if (rec && rec.invalid) M.meta.invalid = _clone(rec.invalid);   // 5.0 (wellperf-11): rows kept as invalid (the page shows them; the solve refuses)
         return _freeze(M);
     }
 
@@ -459,6 +491,7 @@
         if (raw.status === 'future') return { ok: false, code: 'READ_ONLY', errors: ['this model was saved by a newer app version and is read-only'], warnings: [] };
         var base = raw.status === 'ok' ? raw.rec : empty(), keys = [];
         Object.keys(patch).forEach(function (k) { if (TABLE_KEYS.indexOf(k) !== -1) { base[k] = _clone(patch[k]); keys.push(k); } });
+        if (Array.isArray(base.invalid)) { base.invalid = base.invalid.filter(function (x) { return x && keys.indexOf(x.table) === -1; }); if (!base.invalid.length) delete base.invalid; }   // 5.0 (wellperf-11)
         if (!keys.length) return { ok: false, code: 'NO_KEYS', errors: ['nothing to write (table keys: ' + TABLE_KEYS.join(', ') + ')'], warnings: [] };
         var dec = decimate(Array.isArray(base.survey) ? base.survey : [], MAX_SURVEY);
         base.survey = dec.rows;
