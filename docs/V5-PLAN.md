@@ -767,7 +767,7 @@ wellperf-10, crosscut-48-01) are re-check items of their owning lanes only.
 **10.1 L1 — Test Data Sheet (2026-12-05, branch `v5/L1` from `v5/w0`).** Owner decisions at their §6 defaults (O5: the `testlog` route).
 Files: `49-calc-testlog-engine.js` (`WTS_testlog`, replaces the Wave-0 stub), `49-calc-testlog.js` (page, route `testlog`, ids `tl_*`), tests
 `testlog-engine` (TE1–TE10), `testlog-page` (TP1–TP11), `testlog-handoff` (TH1–TH5), `testlog-report` (TR1–TR3) — 29 tests, every one fails
-on `v5/w0` (checked for the first 25; TE10 / TP9–TP11 call engine / page functions the stub does not have) and passes on `v5/L1`
+on `v5/w0` (29 / 29 checked with the two source files checked out from `v5/w0`) and passes on `v5/L1`
 (`--sources`, `--html` after a Round-9 rebuild, and with TZ=Asia/Dubai / America/New_York). Fixture `_v5-l1-shapes.js` (v5-l1-2) unchanged.
 - Numbers vs the fixture: L1-NET-1 1,117.2 STB/d (exact); L1-GOR-1 1,342.642; L1-CUM-1 200 STB / 1,200 STB/d / stable; L1-STAB-1 1.5299 %
   stable, -2 8.3333 % not stable; L1-VAL-TIMEGAP / FROZEN / DUAL rows as pinned; L1-GAS-ID and L1-OILGAS-ID are exact identities
