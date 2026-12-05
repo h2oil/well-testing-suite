@@ -79,7 +79,7 @@ const _rtStr = (v, n) =>` }] },
   { id: 'T5', marker: M('T5'), steps: [{
     find: `    return __lsSet(RT_KEY, JSON.stringify({ v: 1, defaultId: st.defaultId, templates: st.templates.map(_rtSanitize).filter(Boolean) }));`,
     replace: `    const __o = { v: 1, defaultId: st.defaultId, templates: st.templates.map(_rtSanitize).filter(Boolean) };
-    if(st.pageDefault && typeof st.pageDefault === 'object' && Object.keys(st.pageDefault).length) __o.pageDefault = st.pageDefault;   ` + M('T5') + ` // only when non-empty: 5.0 bytes otherwise
+    { const T = __v51T(); const ids = RT_BUILTIN.map(x => x.id).concat(__o.templates.map(x => x.id)); const pd = (T && st.pageDefault) ? T.sanitizePageDefault(st.pageDefault, ids.concat(T.library.templates(ids).map(x => x.id))) : null; if(pd) __o.pageDefault = pd; }   ` + M('T5') + ` // only when non-empty: 5.0 bytes otherwise
     return __lsSet(RT_KEY, JSON.stringify(__o));` }] },
   { id: 'T6', marker: M('T6'), steps: [{
     find: `function _rtAll() { return RT_BUILTIN.map(_rtClone).concat(_rtLoad().templates); }`,
