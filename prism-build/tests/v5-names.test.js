@@ -1,0 +1,75 @@
+// Release 5.0 naming rule (docs/V5-PLAN.md V5-D12, §5.4; lead, Wave 0).
+//
+// Every new or edited 5.0 file, the fixtures and both plans are scanned with the banned-name lists of tests/wellperf-names.test.js —
+// READ from that file (character codes; no name is written here), never copied — plus a web-address rule: the only address allowed in
+// these files is the app's own host. The account / server exceptions of CLAUDE.md (two sign-in providers; the hosting platform and the
+// e-mail service inside server/) do not apply to any file listed here. The list grows as lanes add files (append below).
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const WP = 'V5W0';
+const REPO = path.join(__dirname, '..', '..');
+// 5.0 files (Wave 0). Lanes append their new files; a listed file that does not exist yet is skipped.
+const FILES = [
+  'docs/V5-PLAN.md', 'docs/V5X-PLAN.md',
+  'prism-build/tests/_v5-l1-shapes.js', 'prism-build/tests/_v5-l2-shapes.js', 'prism-build/tests/_v5-l3-shapes.js', 'prism-build/tests/_v5-l4-shapes.js',
+  'prism-build/tests/_v5-l5-shapes.js', 'prism-build/tests/_v5-l6-shapes.js', 'prism-build/tests/_v5-l7-shapes.js', 'prism-build/tests/_v5-l8-shapes.js',
+  'prism-build/49-calc-testlog.js', 'prism-build/49-calc-testlog-engine.js', 'prism-build/49-calc-uncert.js', 'prism-build/49-calc-import.js',
+  'prism-build/49-calc-methods.js', 'prism-build/49-calc-wp-integrity.js', 'prism-build/40-calc-store.js', 'prism-build/49-calc-worker.js',
+  'prism-build/49-calc-docx.js', 'prism-build/49-calc-audit.js', 'prism-build/35-rta-tc.js', 'prism-build/39-prism-design.js',
+  'prism-build/52-prism-matbal.js', 'prism-build/v5-report-host-patch.js', 'prism-build/v5-shell-host-patch.js', 'prism-build/v5-calc-host-patch.js',
+  'prism-build/tests/v5-shapes.test.js', 'prism-build/tests/v5-names.test.js', 'prism-build/tests/v5-patches.test.js',
+  'prism-build/tests/v5-w0-units.test.js', 'prism-build/tests/report-snapshots.test.js', 'manifest.webmanifest',
+];
+// The banned lists, read from the Well Performance naming test (single source).
+function lists() {
+  const src = fs.readFileSync(path.join(__dirname, 'wellperf-names.test.js'), 'utf8');
+  const grab = (name) => {
+    const m = src.match(new RegExp('const ' + name + ' = (\\[[\\s\\S]*?\\]);\\n'));
+    if (!m) throw new Error('list ' + name + ' not found in wellperf-names.test.js');
+    return JSON.parse(m[1].replace(/\s+/g, '').replace(/,\]/g, ']'));
+  };
+  return { CI: grab('CI'), CS: grab('CS') };
+}
+const cc = (a) => String.fromCharCode.apply(null, a);
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
+function patterns(L) {
+  return [new RegExp('\\b(' + L.CI.map(cc).map(esc).join('|') + ')\\b', 'gi'), new RegExp('\\b(' + L.CS.map(cc).map(esc).join('|') + ')\\b', 'g')];
+}
+function scan(text, res) {
+  const hits = [];
+  res.forEach((re) => { re.lastIndex = 0; let m; while ((m = re.exec(text))) hits.push(m[1]); });
+  return hits;
+}
+// Web addresses: only the app's own host may appear.
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s'"`)<>\]]+/gi;
+const OWN = /^(?:https?:\/\/)?(?:www\.)?welltest\.h2oil\.co\.uk(?:[/?#]|$)/i;
+
+module.exports = [
+  {
+    name: 'V5N1 names: no company, product or vendor name and no foreign web address in any 5.0 file, fixture or plan; the check bites',
+    wp: WP,
+    opts: false,
+    run(app, assert) {
+      const L = lists(), res = patterns(L), bad = [];
+      assert.ok(L.CI.length >= 40 && L.CS.length >= 8, 'lists read from wellperf-names.test.js');
+      const present = FILES.filter((f) => fs.existsSync(path.join(REPO, f)));
+      assert.ok(present.length >= 31, 'files scanned: ' + present.length);
+      present.forEach((f) => {
+        const lines = fs.readFileSync(path.join(REPO, f), 'utf8').split('\n');
+        lines.forEach((ln, i) => {
+          const h = scan(ln, res);
+          (ln.match(URL_RE) || []).forEach((u) => { if (!OWN.test(u)) h.push('address ' + u); });
+          if (h.length) bad.push(f + ':' + (i + 1) + ' ' + h.join(', '));
+        });
+      });
+      assert.strictEqual(bad.length, 0, 'banned names / addresses:\n  ' + bad.slice(0, 30).join('\n  '));
+      assert.ok(scan('see ' + cc(L.CI[0]) + ' for it', res).length === 1, 'any-case name found');
+      assert.ok(scan('a ' + cc(L.CS[0]) + ' chart', res).length === 1 && scan('a ' + cc(L.CS[0]).toLowerCase() + ' chart', res).length === 0, 'exact-case acronym');
+      const other = 'https:' + '//other.example/x';
+      assert.ok((other.match(URL_RE) || []).length === 1 && !OWN.test(other) && OWN.test('https://welltest.h2oil.co.uk/well-testing-app.html'), 'address rule bites');
+    },
+  },
+];

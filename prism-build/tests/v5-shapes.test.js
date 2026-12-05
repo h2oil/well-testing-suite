@@ -1,0 +1,156 @@
+// Release 5.0 — frozen contract fixtures (docs/V5-PLAN.md §3.0, §3.9 item 1; lead, Wave 0).
+//
+//   V5S1 hash pins: each of the eight lane fixtures tests/_v5-l<n>-shapes.js is pinned by the SHA-256 of its text (LF). A contract
+//        change goes through the lead: a plan §10 record, a VERSION bump inside the fixture and a new pin here (never in a lane).
+//   V5S2 each fixture loads as plain data (module.exports, VERSION 'v5-l<n>-<k>', CASES / API objects), case ids unique per fixture.
+//   V5S3 every 5.0 namespace a fixture names exists on window: built, or the Wave-0 stub ({ok:false, code:'NOT_BUILT'} and listed in
+//        window.__V5_STUBS). Once a lane replaces its stub the namespace must not be NOT_BUILT any more (no half-stub).
+//   V5S4 the Wave-0 wiring: Round-8 FILES carry the three new names in place, STATE_FIELDS / PRISM_KEYS carry design / matbal /
+//        rtaMatch, PRiSM_reportSectionsExtra is an array whose entries reach the PRiSM report model, the testlog row sits after wts.
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const WP = 'V5W0';
+const DIR = __dirname;
+// SHA-256 of the fixture text with CRLF → LF (Wave 0, 2026-12-05; plan §10.0 lists the corrections behind each VERSION).
+const PINS = {
+  '_v5-l1-shapes.js': { version: 'v5-l1-2', sha256: 'ee2cec4d522379bfcd281df4d2e499ed490ea22e7d04ea90e5496dae5aed8b25' },
+  '_v5-l2-shapes.js': { version: 'v5-l2-2', sha256: 'e2a3ebf3a411414cfae54b5d53cd216dcdea229ef5dc0737a09c451ee7a95d3a' },
+  '_v5-l3-shapes.js': { version: 'v5-l3-1', sha256: 'a4de294bb542d855539b2781b053d76ff16e507c881d9ecc921428debc92c8e4' },
+  '_v5-l4-shapes.js': { version: 'v5-l4-2', sha256: '74c7abeddf8babb7134d9f43b0667435109a9ef92a6c954d6b73acd2b5d26933' },
+  '_v5-l5-shapes.js': { version: 'v5-l5-2', sha256: '902f768aab974d6d50326d8154c03c0feff8edee4919ece488b85341d7ec8f20' },
+  '_v5-l6-shapes.js': { version: 'v5-l6-2', sha256: '81a89c06fbf2b2c476169a3528a83ceb0d4d1707c902e5179e8138686d3e53bb' },
+  '_v5-l7-shapes.js': { version: 'v5-l7-2', sha256: '819b3b6d2db422573f5d7bcdcb89cfeedba04147ec454186a8c54bc3185fd857' },
+  '_v5-l8-shapes.js': { version: 'v5-l8-2', sha256: 'acec021dadad7c4b6f94c8c526a9c85fe2197a4c1aa53b6958f089133ad09d1a' },
+};
+// The namespaces each lane delivers (stubbed at Wave 0 by the lead; the lane replaces the file).
+const NAMESPACES = {
+  WTS_testlog: { lane: 'L1', file: '49-calc-testlog-engine.js', fns: ['compute', 'periods', 'validate', 'cleanup', 'reportModel', 'toPrism', 'toGasdeliv', 'toWpTests'] },
+  WTS_uncert: { lane: 'L2', file: '49-calc-uncert.js', fns: ['combine', 'budget', 'perturb', 'reconcile'] },
+  WTS_import: { lane: 'L2', file: '49-calc-import.js', fns: ['map', 'detect', 'datum', 'gaugeDiff'] },
+  PRiSM_design: { lane: 'L3', file: '39-prism-design.js', fns: ['plan'] },
+  PRiSM_matbal: { lane: 'L3', file: '52-prism-matbal.js', fns: ['oil', 'gas', 'aquifer'] },
+  PRiSM_rtaTC: { lane: 'L4', file: '35-rta-tc.js', fns: ['stems', 'match', 'qc'] },
+  WTS_methods: { lane: 'L5', file: '49-calc-methods.js', fns: ['list', 'badge', 'render'] },
+  WTS_wp_integrity: { lane: 'L5', file: '49-calc-wp-integrity.js', fns: ['compute', 'sustained', 'validateRec'] },
+  WTS_store: { lane: 'L6', file: '40-calc-store.js', fns: ['init', 'get', 'put', 'list', 'remove', 'usage', 'getSync', 'migrate'] },
+  WTS_docx: { lane: 'L7', file: '49-calc-docx.js', fns: ['build'] },
+  WTS_audit: { lane: 'L7', file: '49-calc-audit.js', fns: ['append', 'list', 'verify', 'chainHash'] },
+};
+const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
+
+module.exports = [
+  {
+    name: 'V5S1 the eight 5.0 lane fixtures are frozen: SHA-256 pins and VERSION strings (bump only through the lead, plan §3.0)',
+    wp: WP,
+    opts: false,
+    run(app, assert) {
+      const files = fs.readdirSync(DIR).filter((f) => /^_v5-l\d-shapes\.js$/.test(f)).sort();
+      assert.strictEqual(JSON.stringify(files), JSON.stringify(Object.keys(PINS).sort()), 'exactly the eight lane fixtures');
+      Object.keys(PINS).forEach((f) => {
+        assert.strictEqual(sha(f), PINS[f].sha256, f + ' changed: a contract change needs a plan §10 record, a VERSION bump and a new pin');
+        assert.strictEqual(require(path.join(DIR, f)).VERSION, PINS[f].version, f + ' VERSION');
+      });
+    },
+  },
+  {
+    name: 'V5S2 fixtures are plain data: VERSION, unique case ids, no functions',
+    wp: WP,
+    opts: false,
+    run(app, assert) {
+      Object.keys(PINS).forEach((f) => {
+        const F = require(path.join(DIR, f));
+        const n = f.match(/l(\d)/)[1];
+        assert.match(F.VERSION, new RegExp('^v5-l' + n + '-\\d+$'), f + ' VERSION form');
+        const ids = [];
+        Object.keys(F).forEach((k) => { if (Array.isArray(F[k])) F[k].forEach((c) => { if (c && typeof c === 'object' && c.id) ids.push(c.id); }); });
+        assert.ok(ids.length > 0, f + ' has cases');
+        assert.strictEqual(new Set(ids).size, ids.length, f + ' case ids unique: ' + ids.join(', '));
+        const hasFn = (o) => typeof o === 'function' || (o && typeof o === 'object' && Object.keys(o).some((k) => hasFn(o[k])));
+        assert.ok(!hasFn(F), f + ' holds no functions (plain data)');
+      });
+    },
+  },
+  {
+    name: 'V5S3 every 5.0 namespace exists: built, or a Wave-0 stub answering NOT_BUILT and listed in __V5_STUBS; PRiSM_runAsync likewise',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, stubs = Array.isArray(W.__V5_STUBS) ? W.__V5_STUBS : [];
+      Object.keys(NAMESPACES).forEach((ns) => {
+        const N = NAMESPACES[ns], v = W[ns];
+        assert.ok(v && typeof v === 'object', ns + ' (' + N.file + ', ' + N.lane + ') exists');
+        N.fns.forEach((f) => assert.strictEqual(typeof v[f], 'function', ns + '.' + f));
+        assert.ok(fs.existsSync(path.join(DIR, '..', N.file)), N.file + ' exists');
+        if (v.NOT_BUILT) {
+          assert.ok(stubs.indexOf(ns) !== -1, ns + ' stub listed in __V5_STUBS');
+          const syncFns = N.fns.filter((f) => !(ns === 'WTS_store' && f !== 'getSync'));
+          syncFns.filter((f) => !(ns === 'WTS_store' && f === 'getSync')).forEach((f) => {
+            const r = v[f]();
+            assert.strictEqual(r && r.code, 'NOT_BUILT', ns + '.' + f + '() → NOT_BUILT');
+            assert.strictEqual(r.ok, false);
+          });
+        } else {
+          assert.ok(stubs.indexOf(ns) === -1, ns + ' is built: it must not be listed as a stub');
+        }
+      });
+      assert.strictEqual(typeof W.PRiSM_runAsync, 'function', 'PRiSM_runAsync');
+      assert.ok(Array.isArray(W.WTS_methods.queue), 'WTS_methods keeps the queue (entries registered before the collector are never lost)');
+      assert.strictEqual(W.WTS_methods.register === undefined || typeof W.WTS_methods.register === 'function', true);
+      const e = W.WTS_calcRegistry && W.WTS_calcRegistry.testlog;
+      assert.ok(e && e.group === 'Well Test & Flowlines' && e.title === 'Test Data Sheet', 'testlog registry entry');
+    },
+  },
+  {
+    name: 'V5S4 Wave-0 wiring: Round-8 FILES, STATE_FIELDS / PRISM_KEYS, PRiSM_reportSectionsExtra reaches the report model, testlog after wts',
+    wp: WP,
+    run(app, assert) {
+      const R8 = require(path.join(DIR, '..', 'concat-round8.js')).FILES;
+      [['35-rta-dca.js', '35-rta-tc.js'], ['39-prism-fieldtools.js', '39-prism-design.js'], ['52-prism-gas.js', '52-prism-matbal.js']].forEach(([a, b]) => {
+        assert.strictEqual(R8.indexOf(b), R8.indexOf(a) + 1, b + ' right after ' + a + ' in the Round-8 FILES list');
+      });
+      const src33 = fs.readFileSync(path.join(DIR, '..', '33-pta-core.js'), 'utf8');
+      const src29 = fs.readFileSync(path.join(DIR, '..', '29-project-save.js'), 'utf8');
+      const sf = src33.match(/var STATE_FIELDS = \[([\s\S]*?)\];/)[1], pk = src29.match(/var PRISM_KEYS = \[([\s\S]*?)\];/)[1];
+      ['design', 'matbal', 'rtaMatch'].forEach((k) => {
+        assert.ok(sf.indexOf("'" + k + "'") !== -1, 'STATE_FIELDS has ' + k);
+        assert.ok(pk.indexOf("'" + k + "'") !== -1, 'PRISM_KEYS has ' + k);
+      });
+      // a PRiSM_reportSectionsExtra entry lands in the report model; when() false or a throwing block is skipped
+      const W = app.win;
+      assert.ok(Array.isArray(W.PRiSM_reportSectionsExtra), 'array hook');
+      // restore round trip of the new state fields (plain objects; absent = as before)
+      W.PRiSM_state = W.PRiSM_state || {};
+      W.PRiSM_state.design = { v: 1, objectives: [{ kind: 'radial' }] };
+      const snap = W.PRiSM_saveState();
+      assert.ok(snap && snap.design && snap.design.v === 1, 'design saved');
+      delete W.PRiSM_state.design;
+      W.PRiSM_restoreState(snap);
+      assert.ok(W.PRiSM_state.design && W.PRiSM_state.design.v === 1, 'design restored');
+      delete W.PRiSM_state.design;
+      const html = fs.readFileSync(path.join(DIR, '..', '..', 'well-testing-app.html'), 'utf8');
+      assert.match(html, /'wts', 'testlog', 'bottomsup'/, '__NAV_ORDER: testlog after wts');
+    },
+  },
+  {
+    name: 'V5S5 PRiSM_reportSectionsExtra: an entry with when() true reaches the PRiSM report model as a block section; when() false / a throw are skipped',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      W.PRiSM_reportSectionsExtra.push({ id: 'w0demo', title: 'Wave-0 demo', order: 5, when: () => true, blocks: () => [{ kind: 'kv', pairs: [['a', '1']] }] });
+      W.PRiSM_reportSectionsExtra.push({ id: 'w0off', title: 'Off', when: () => false, blocks: () => [] });
+      W.PRiSM_reportSectionsExtra.push({ id: 'w0bad', title: 'Bad', blocks: () => { throw new Error('boom'); } });
+      app.seedSample();
+      const m = W.PRiSM_reportData();
+      assert.ok(m && Array.isArray(m.extra), 'report model with extra sections (PRiSM_reportData)');
+      const ids = m.extra.map((s) => s.id);
+      assert.ok(ids.indexOf('w0demo') !== -1, 'entry reached the model: ' + ids.join(', '));
+      assert.ok(ids.indexOf('w0off') === -1 && ids.indexOf('w0bad') === -1, 'when() false and a throwing entry are skipped');
+      const s = m.extra.filter((x) => x.id === 'w0demo')[0];
+      assert.strictEqual(JSON.stringify(s.blocks), JSON.stringify([{ kind: 'kv', pairs: [['a', '1']] }]), 'blocks normalised');
+      W.PRiSM_reportSectionsExtra.length = 0;
+    },
+  },
+];
