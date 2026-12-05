@@ -29,8 +29,8 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 48.52, '49-calc-help-print.js': 15.68, '48-calc-help-start.js': 22.45, '48-calc-help-overview.js': 9.98,
-  '48-calc-help-metering.js': 27.61, '48-calc-help-welltest.js': 35.38, '48-calc-help-production.js': 69.25, '48-calc-help-livedata.js': 16.03,
+  '49-calc-help.js': 47.45, '49-calc-help-print.js': 14.7, '48-calc-help-start.js': 22.45, '48-calc-help-overview.js': 10,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 37.26, '48-calc-help-production.js': 69.1, '48-calc-help-livedata.js': 16.03,
   '48-calc-help-safety.js': 35.4, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 11.98, '48-calc-help-utilities.js': 19.99,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.75,
 };
@@ -98,11 +98,17 @@ const CAPS = {
 // plus a small margin (the Well Dynamics share approved under Q4, 2026-11-16): production 69.25 kB (measured 69,040), start 22.45 kB (measured 22,241: 17 tasks), sum 392.5 kB raw (measured
 // 392,027) and 136.5 kB gzip (measured 136,245); help-shots images 8.27 MB (measured 8,254,838) and module 9.1 kB (measured 9,001).
 // Tasks 10–16 → 10–17.
+// Release 5.0 (integrator, 2026-12-05; docs/V5-PLAN.md §7, owner decision O1 default — fit inside the caps, per-file caps moved with
+// the sums unchanged): the testlog guide (2.1 kB raw: the Test Data Sheet route, plan O5) and the 5.0 page entries (proving / sepqc
+// Rate Uncertainty notDocumented patterns and verdicts, chokeperf ck_patm, buildup bu_so_ack, orifice op_patm basis, the home job
+// overview verdict) are paid for by removing the comment lines of the help files (line 1 kept; 3.8 kB raw / 1.8 kB gzip). 2.2 kB of
+// unused headroom moved from 49-calc-help (1.07), print (0.98) and production (0.15) to welltest (+1.88), metering (+0.30) and overview
+// (+0.02); SUM_CAP / GZIP_CAP unchanged. Measured: see PROJECT-NOTES 5.0.
 const SUM_CAP = 392.5 * KB, GZIP_CAP = 136.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
-const GUIDE_PENDING = ['testlog'];
+const GUIDE_PENDING = [];   // 5.0: the testlog guide shipped
 const guidePending = (app, r) => GUIDE_PENDING.includes(r);
 const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'];
 // §4.1: manual examples only for the simulator, PRiSM fits, Live Data and Overview (buildup and cheminj have pure engines)

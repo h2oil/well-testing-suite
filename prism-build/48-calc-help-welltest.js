@@ -115,10 +115,10 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v5.0', reviewedSrc: '00000000', units: 'dual',
+  route: 'testlog', reviewed: 'v5.0', reviewedSrc: '50077f0f', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }],
-  purpose: 'Test readings turned into net rates, GOR and cumulatives per flow period, with stability and data checks.',
+  purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
   what: ['One row per reading. A period gives its net rates, GOR and volumes; checks flag gaps, frozen gauges and gauge disagreement.'],
   when: ['During the test: is the period stable?', 'After it: periods for the report, [[prism]] and [[gasdeliv]].'],
   steps: [
@@ -127,12 +127,12 @@ testlog: {
     { t: 'Type or paste a row per reading in **Readings** ②; mark the events.' },
     { t: 'Read the periods and checks; use **Hand-offs** ⑥.' },
   ],
-  inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, BS&W, sand.' },
+  inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, [[glossary#bsw|BS&W]], sand.' },
     { label: 'Tolerances', text: 'Your stability and clean-up criteria, not a standard.' }],
   outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).' }],
   verdicts: [{ mark: '✓', match: 'No data-check', text: 'No gap, frozen gauge or gauge disagreement found.' }],
   example: { title: 'One hour on the oil meter',
-    setup: ['50 bbl, meter factor 1, 35 °API at 60 °F, BS&W 2 %, shrinkage 0.95.'],
+    setup: ['{{50|volume}}, meter factor 1, 35 °API at {{60|temperature}}, BS&W 2 %, shrinkage 0.95.'],
     result: ['**1,117.2 STB/d** net oil.'],
     check: { kind: 'compute', fn: 'WTS_testlog.compute', tol: 1e-6, input: [{ t: 0, bsw_pct: 2, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 } }],
       expect: { 'rows.0.oil_stbd': 1117.2 } } },

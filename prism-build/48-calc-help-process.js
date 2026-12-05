@@ -32,7 +32,7 @@ tips: ['More level or less rate gives more time; then check the gas on [[seprate
 refs: [J12], related: ['seprate', 'sephand', 'sepqc'],
 shots: V('Separator Retention', ['#sp_cap', '#sp_lvl', '#sp_basis', '#sp_q']) });
 
-g.seprate = A(S('seprate', '802ae726', ['Souders-Brown', 'gas capacity']), {
+g.seprate = A(S('seprate', 'dab88cd2', ['Souders-Brown', 'gas capacity']), {
 purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
 what: ['One engine with [[sephand]]: K by orientation, foaming and mist pad; gas above the liquid (horizontal) or the full bore (vertical); water from the [[glossary#bsw|BS&W]]; target 3, 5 or 10 minutes by foaming. Z: [[gaspvt]], or typed.'],
 when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
@@ -48,7 +48,7 @@ tips: ['Low pressure tends to fail the gas check; high liquid rates fail retenti
 refs: [J12], related: ['sep', 'sephand', 'gascalc'],
 shots: V('Separator Rating', ['#sr_orient']) });
 
-g.sephand = A(S('sephand', 'fcf14985', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
+g.sephand = A(S('sephand', '92809698', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
 purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
 what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
 'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],
@@ -77,7 +77,7 @@ refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['sepra
 shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
 alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
 
-g.heater = A(S('heater', 'ea0bbd3d', ['line heater', 'water bath', 'diesel']), {
+g.heater = A(S('heater', 'aed0a3e0', ['line heater', 'water bath', 'diesel']), {
 purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
 what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
 when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
