@@ -2774,7 +2774,7 @@ v53-names 1, wp-integrity 7, methods-register 6, v5-shapes 9, v5-names 1, v5x-52
 wellperf-v5 7, report-snapshots 2, d17-sprint 4, calc-wellkill 8, calc-review-pvt-wellkill 4; `int-v5` IV1 red only for `WTS_circUi`, `WTS_hydraulics`
 (5.3/L1 stubs, by design until the merge). `gui-sweep.js --route wellkill,wellperf` desktop and `--mobile`: 0 errors / 0 warnings, one cosmetic
 finding that predates 5.3 (the ppg triple and the tubular labels on wellkill in Metric). Also green (one process each, 4096 MB): every other
-`wellperf-*` (36 files), `welldyn-*` (9), `integ-*` (10), units-f47, units-sweep, fmt-f47, calc-v31-sweep, calc-v3-followups, calc-disp-scale,
+`wellperf-*` file, `welldyn-*` (9; f48 / safety have no unit tests in sources mode), `integ-*` (10), units-f47, units-sweep, fmt-f47, calc-v31-sweep, calc-v3-followups, calc-disp-scale,
 calc-registry, review-units-reports, v3-ux, sidebar-nav, a11y-focus48, phone-polish48, async-identity, autoreport, reptpl, xlsx-page / -writer,
 int-v51 / -v52 / -f481, platform-multiwell, v53-scope, testlog-handoff, cheminj-page, prism-matbal, safety-f481, livedata-f481.
 **Red for the integrator:** `help-content.test.js` (run alone, `--integration`, 6144 MB) "every shipped guide …": the wellkill guide's `reviewedSrc`
