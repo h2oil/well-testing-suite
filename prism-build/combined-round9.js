@@ -11025,7 +11025,7 @@ S('clientinfo', 'Check the header details and select Save Information.'),
 S('', 'Calculate the day’s pages: each calculation is captured for the report.', 'snapshots'),
 S('', 'Quick Report ▾ → Daily well-test report.')] },
 { id: 'workbook', title: 'Export a workbook and check it later', purpose: 'An editable .xlsx with the numbers, charts and a run snapshot.', steps: [
-S('', 'Calculate the page, then select Workbook in the export bar; for the whole job, Quick Report ▾, pick a template and tick .xlsx workbook.', 'run snapshot'),
+S('', 'Calculate the page, then select Workbook in the export bar (on a phone under ⋯ Tools); for the whole job, Quick Report ▾, pick a template and select .xlsx workbook.', 'run snapshot'),
 S('', 'Later, Quick Report ▾ → Check report… on the file: values unchanged since export, or the first changed cells. It detects edits; it is not a signature.')] },
 { id: 'hydrate', title: 'Check hydrate risk at the choke', purpose: 'Find the cold point and protect it.', steps: [
 S('wts', 'Choke outlet pressure and temperature (or [[choke]]).', 'choke outlet P and T'),
@@ -44345,6 +44345,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (model && _obj(model.data)) pg.data = _clone(model.data);
         return pg;
     }
+    // the number format of the export: the hashed copy in shown.head (5.1 review), else the readable top-level field
+    function _dcOf(snap) { var h = snap && snap.shown && snap.shown.head; return (h && typeof h.dc === 'boolean') ? h.dc : !!(snap && snap.decimalComma); }
     // the model a snapshot was exported from, rebuilt from shown (Verify regenerates the workbook grid from it)
     function modelOf(snap) {
         var sh = snap && snap.shown, h = (sh && sh.head) || {};
@@ -44353,7 +44355,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var m2 = (h.kind === 'job') ? { format: 'wts-report-model', v: 1, kind: 'job', title: h.title, subtitle: h.subtitle, client: _clone(sh.inputs) || [], sections: _clone(sh.outputs) || [] }
             : { title: h.title, subtitle: h.subtitle, client: _clone(h.client) || [], inputs: _clone(sh.inputs) || [], results: _clone(sh.outputs) || [] };
         if (h.date) m2.date = h.date;
-        if (h.units) m2.ctx = { units: h.units, decimalComma: !!snap.decimalComma };
+        if (h.units) m2.ctx = { units: h.units, decimalComma: _dcOf(snap) };
         if (h.template) m2.template = _clone(h.template);
         if (h.notes) m2.notes = h.notes;
         if (_obj(sh.data)) m2.data = _clone(sh.data);
@@ -44411,8 +44413,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _appVer(model) {
         if (model && model.run && model.run.app && model.run.app.ver) return String(model.run.app.ver);
+        // 5.1 review: the host getter first (RELEASE_NOTES is a host const, not on window); the label fallback keeps only the version
+        try { if (typeof G.WTS_appVersion === 'function') { var av = G.WTS_appVersion(); if (av) return _str(String(av), 20); } } catch (e) { /* ignore */ }
         try { var RN = G.RELEASE_NOTES; if (Array.isArray(RN) && RN[0] && RN[0].ver) return String(RN[0].ver); } catch (e) { /* ignore */ }
-        try { var t = (typeof document !== 'undefined') && document.getElementById && document.getElementById('appVersionLabel'); if (t && t.textContent) return _str(t.textContent.replace(/^v/i, ''), 20); } catch (e) { /* ignore */ }
+        try { var t = (typeof document !== 'undefined') && document.getElementById && document.getElementById('appVersionLabel'), mv = t && /v?(\d+(?:\.\d+)+)/.exec(String(t.textContent || '')); if (mv) return 'v' + mv[1]; } catch (e) { /* ignore */ }
         return '';
     }
 
@@ -44440,17 +44444,22 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             (model.sections || []).forEach(function (sx) { var r = sx && (sx.page || (/^prism/.test(String(sx.type || '')) ? 'prism' : '')); if (r && routes.indexOf(r) === -1) routes.push(r); });
         }
         var methods = _methods(route, routes), warnings = _warnings(cp.parsed, route), refs = _refs(ctx.refs);
-        var shown = _shown(model), shownText = JSON.stringify(shown);
-        var hashes = { algo: 'sha256', inputs: sha256(canon(cp.inputs)), outputs: sha256(canon(cp.outputs)), methods: sha256(canon(methods)), shown: sha256(shownText), run: '' };
-        hashes.run = _runHash(hashes, route, warnings, refs);
         var g = _obj(ctx.grid) ? ctx.grid : {};
         var blk = _obj(g.blocks) ? { include: Array.isArray(g.blocks.include) ? g.blocks.include.slice(0, 40) : [], exclude: Array.isArray(g.blocks.exclude) ? g.blocks.exclude.slice(0, 40) : [] } : null;
+        var gridRec = { v: (typeof g.v === 'number' && g.v >= 1) ? Math.floor(g.v) : 1, charts: g.charts === 'image' || g.charts === 'none' ? g.charts : 'native', blocks: blk };
+        // 5.1 review: every field Verify rebuilds the grid from (layout version, charts, blocks, number format) sits in shown.head, so
+        // hashes.shown covers it (the top-level grid / decimalComma stay as the readable copy; Verify reads the hashed one)
+        var shown = _shown(model);
+        shown.head.grid = _clone(gridRec); shown.head.dc = !!c.decimalComma;
+        var shownText = JSON.stringify(shown);
+        var hashes = { algo: 'sha256', inputs: sha256(canon(cp.inputs)), outputs: sha256(canon(cp.outputs)), methods: sha256(canon(methods)), shown: sha256(shownText), run: '' };
+        hashes.run = _runHash(hashes, route, warnings, refs);
         var snap = {
             format: 'wts-run-snapshot', v: 1, app: { ver: _appVer(model) }, at: typeof ctx.at === 'string' ? ctx.at : new Date().toISOString(), route: route,
             title: _str(ctx.title || model.title, 200), well: _obj(ctx.well) ? { id: _str(ctx.well.id, 64), name: _str(ctx.well.name, 80) } : _well(),
             unitSystem: c.units, decimalComma: c.decimalComma,
             template: _obj(ctx.template) && ctx.template.id ? { id: _str(ctx.template.id, 60), v: ctx.template.v === 2 ? 2 : 1 } : null,
-            grid: { v: (typeof g.v === 'number' && g.v >= 1) ? Math.floor(g.v) : 1, charts: g.charts === 'image' || g.charts === 'none' ? g.charts : 'native', blocks: blk },
+            grid: gridRec,
             canon: { inputs: cp.inputs, outputs: cp.outputs }, shown: shown, methods: methods, warnings: warnings
         };
         if (refs.length) snap.refs = refs;
@@ -44578,8 +44587,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
     // ── fragments for the exports ───────────────────────────────────────────────────────────────────────────────────────────────────────
     function jsonChunks(snap) {
-        var t = JSON.stringify(snap), out = [];
-        for (var i = 0; i < t.length; i += CAP.jsonChunk) out.push(t.slice(i, i + CAP.jsonChunk));
+        var t = JSON.stringify(snap), out = [], i = 0;
+        // 5.1 review: a chunk never ends between the two halves of a surrogate pair (a lone half is dropped from the cell text)
+        while (i < t.length) {
+            var e = Math.min(t.length, i + CAP.jsonChunk), cc = t.charCodeAt(e - 1);
+            if (e < t.length && cc >= 0xd800 && cc <= 0xdbff) e--;
+            out.push(t.slice(i, e)); i = e;
+        }
         return out.length ? out : [''];
     }
     // rows of the workbook "Run snapshot" sheet (lane 5.1/L1 writes them; the order is the plan's): key / value rows, the methods table,
@@ -44741,13 +44755,22 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             try { snap = JSON.parse(js.text); } catch (e) { snap = null; }
             if (!_obj(snap) || js.broken) return _V('changed', { hashMismatch: ['json'], via: rd.code || null });
             var ck = check(snap), changes = [];
-            if (typeof X.grid === 'function' && typeof X.fromReportModel === 'function') {
+            // 5.1 review: fail closed — the grid is rebuilt from the hashed shown.head.grid / .dc; an unknown layout, no compared sheet, a
+            // top-level grid that disagrees with the hashed one, or no grid engine all read "changed"
+            var hd = (snap.shown && _obj(snap.shown.head)) ? snap.shown.head : {}, g = _obj(hd.grid) ? hd.grid : null;
+            if (!g) changes = [{ sheet: '', cell: '', was: 'grid', now: 'not recorded in the snapshot' }];
+            else if (typeof X.grid !== 'function' || typeof X.fromReportModel !== 'function') changes = [{ sheet: '', cell: '', was: 'grid', now: 'could not be regenerated' }];
+            else {
                 try {
-                    var g = snap.grid || {}, m = modelOf(snap);
-                    var book = X.fromReportModel(m, { charts: g.charts, blocks: g.blocks, now: snap.at, route: snap.route, unitSystem: snap.unitSystem, decimalComma: !!snap.decimalComma });
-                    var want = X.grid(book, { gridV: g.v || 1 });
-                    changes = _compareGrids(want && want.sheets ? want.sheets : want, rd.sheets);
+                    var m = modelOf(snap);
+                    var book = X.fromReportModel(m, { charts: g.charts, blocks: g.blocks, now: snap.at, route: snap.route, unitSystem: snap.unitSystem, decimalComma: _dcOf(snap) });
+                    var want = X.grid(book, { gridV: g.v || 1 }), ws = want && want.sheets ? want.sheets : want;
+                    if (!_obj(ws)) changes = [{ sheet: '', cell: '', was: 'grid v' + (g.v || 1), now: 'unknown layout' }];
+                    else if (!Object.keys(ws).some(function (k) { return GRID_SHEET_RE.test(k); })) changes = [{ sheet: '', cell: '', was: 'grid', now: 'no sheet to compare' }];
+                    else changes = _compareGrids(ws, rd.sheets);
                 } catch (e) { changes = [{ sheet: '', cell: '', was: 'grid', now: 'could not be regenerated' }]; }
+                if (_obj(snap.grid) && canon(snap.grid) !== canon(g)) changes.unshift({ sheet: 'Run snapshot', cell: 'grid', was: 'grid v' + (g.v || 1), now: 'grid v' + (snap.grid.v || '?') });
+                if (typeof snap.decimalComma === 'boolean' && snap.decimalComma !== _dcOf(snap)) changes.unshift({ sheet: 'Run snapshot', cell: 'decimalComma', was: String(_dcOf(snap)), now: String(snap.decimalComma) });
             }
             var out = { hashMismatch: ck.bad, changes: changes.slice(0, CAP.changes), nChanges: changes.length, run: snap.hashes && snap.hashes.run, via: rd.code || null, snapshot: snap };
             return _V(ck.ok && !changes.length ? 'unchanged' : 'changed', out);
@@ -44768,7 +44791,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return isFinite(y) ? y : null;
     }
     function _jsonDiff(obj, snap) {
-        var sh = snap.shown || {}, out = [], dc = !!snap.decimalComma;
+        var sh = snap.shown || {}, out = [], dc = _dcOf(snap);
         function cmp(part, mine, theirs) {
             var a = Array.isArray(mine) ? mine : [], b = Array.isArray(theirs) ? theirs : [];
             var n = Math.max(a.length, b.length);
@@ -75431,7 +75454,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // cell text: the value a reader gets back (clean + truncated), then the open-XML escapes: a literal _xHHHH_ → _x005F_xHHHH_, CR → _x000D_
     function cellText(s, warns) {
         var t = clean(s);
-        if (t.length > LIMITS.textCell) { t = t.slice(0, LIMITS.textCell); if (warns) warns.push(w('TEXT_TRUNCATED', 'a text cell was cut at 32,767 characters')); }
+        // 5.1 review: clean again after the cut, so a pair split at 32,767 loses its lone half here as it does in the written XML
+        if (t.length > LIMITS.textCell) { t = clean(t.slice(0, LIMITS.textCell)); if (warns) warns.push(w('TEXT_TRUNCATED', 'a text cell was cut at 32,767 characters')); }
         return t;
     }
     function cellXml(t) { return esc(t.replace(/_(x[0-9A-Fa-f]{4}_)/g, '_x005F_$1').replace(/\r/g, '_x000D_')); }
@@ -75468,6 +75492,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function numStyle(shown, dc) {
         var m = NUM_TOKEN.exec(String(shown == null ? '' : shown));
         if (!m) return null;
+        // 5.1 review: a value shown in exponent form keeps the General format (its mantissa decimals would show 1.0e-6 as 0.000)
+        if (/[eE][-+]?\d+$/.test(m[1])) return null;
         var t = m[1].replace(/^[-+−]/, '').replace(/[eE][-+]?\d+$/, ''), grouped = false, dec = '';
         if (/[    ]/.test(t)) { grouped = true; var g = /[.,](\d+)$/.exec(t); dec = g ? g[1] : ''; }
         else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(t)) { grouped = true; dec = t.split('.')[1]; }
@@ -75656,8 +75682,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         rows.push([{ v: 'Key', s: 'header' }, { v: 'Status', s: 'header' }, { v: 'Label', s: 'header' }, { v: 'Source', s: 'header' }]);
         ms.forEach(function (m) { rows.push([String(m.key || ''), String(m.status || ''), String(m.label || ''), String(m.source || '')]); });
         rows.push([]);
-        var json = JSON.stringify(snap), n = Math.max(1, Math.ceil(json.length / LIMITS.jsonChunk));
-        for (var i = 0; i < n; i++) rows.push(['json ' + (i + 1) + '/' + n, json.slice(i * LIMITS.jsonChunk, (i + 1) * LIMITS.jsonChunk)]);
+        // 5.1 review: a chunk never ends between the two halves of a surrogate pair (clean() would drop both halves)
+        var json = JSON.stringify(snap), parts = [], i0 = 0;
+        while (i0 < json.length) {
+            var e = Math.min(json.length, i0 + LIMITS.jsonChunk), cc = json.charCodeAt(e - 1);
+            if (e < json.length && cc >= 0xd800 && cc <= 0xdbff) e--;
+            parts.push(json.slice(i0, e)); i0 = e;
+        }
+        if (!parts.length) parts.push('');
+        parts.forEach(function (p, i) { rows.push(['json ' + (i + 1) + '/' + parts.length, p]); });
         return { name: 'Run snapshot', rows: rows, cols: [16, 70, 40, 30], print: { landscape: false } };
     }
     // the exact JSON text back from a read() grid (rows "json i/n" in column A, the text in column B), else null
@@ -75884,7 +75917,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (m.notes) summary.push(['Notes', String(m.notes)]);
         var inputs = [[H('Section'), H('Item'), H('Value (as shown)'), H('Number'), H('Unit')]], results = [inputs[0].slice()];
         var tables = [], chartsOut = [], omitted = [];
-        var addItems = function (secTitle, items, isInput, dataSec) {
+        var addItems = function (secTitle, items, isInput, dataSec, secDc) {
+            var sdc = typeof secDc === 'boolean' ? secDc : dc;
             var di = 0, dItems = dataSec && Array.isArray(dataSec.items) ? dataSec.items : null;
             (items || []).forEach(function (it) {
                 if (!it || typeof it !== 'object') return;
@@ -75892,15 +75926,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (it.type === 'kv') {
                     var d = dItems ? dItems[di++] : null, num = null, unit = null;
                     if (d && d.type === 'value') { num = isNum(d.number) ? d.number : null; unit = d.unit || null; }
-                    else { var nu = isNum(it.num) ? { n: it.num, u: '' } : numUnit(it.value, dc); if (nu) { num = nu.n; unit = nu.u || it.unit || null; } }
-                    target.push(valueRow(secTitle, String(it.label || ''), it.value, num, unit, dc));
+                    else { var nu = isNum(it.num) ? { n: it.num, u: '' } : numUnit(it.value, sdc); if (nu) { num = nu.n; unit = nu.u || it.unit || null; } }
+                    target.push(valueRow(secTitle, String(it.label || ''), it.value, num, unit, sdc));
                 } else if (it.type === 'note') {
                     if (dItems) di++;
                     target.push([secTitle, it.title ? String(it.title) : (it.verdict ? 'Verdict' : 'Note'), String(it.text || ''), null, null]);
                 } else if (it.type === 'table') {
                     if (dItems) di++;
                     var rows = Array.isArray(it.rows) ? it.rows.map(function (r) { return Array.isArray(r) ? r : []; }) : [];
-                    if (rows.length) tables.push({ title: secTitle || 'Table', rows: tableRows(Array.isArray(it.head) ? it.head : null, rows, dc) });
+                    if (rows.length) tables.push({ title: secTitle || 'Table', rows: tableRows(Array.isArray(it.head) ? it.head : null, rows, sdc) });
                 } else if (it.type === 'chart' || it.type === 'img') {
                     if (it.svg) { omitted.push({ kind: 'svg', title: secTitle || 'Diagram' }); return; }
                     if (charts === 'none') return;
@@ -75912,7 +75946,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (Array.isArray(m.sections)) {
             blockFilter(m.sections.filter(function (s) { return s && typeof s === 'object'; }), opts.blocks).forEach(function (s) {
                 var st = s.part && s.title && s.part !== s.title ? s.part + ' — ' + s.title : String(s.title || s.part || '');
-                addItems(st, s.items, null, null);
+                // 5.1 review: a job page section is read in the number format it was captured in (ctx null = Imperial, point decimal)
+                addItems(st, s.items, null, null, s.type === 'page' ? !!(s.ctx && s.ctx.decimalComma) : undefined);
             });
         } else {
             var di = m.data && Array.isArray(m.data.inputs) ? m.data.inputs : null, dr = m.data && Array.isArray(m.data.results) ? m.data.results : null;
@@ -76034,7 +76069,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         try { var s = S.build(model, ctx); return (s && typeof s === 'object' && s.ok !== false && s.format) ? s : null; } catch (e) { return null; }
     }
     function finish(model, o, route, tpl) {
-        var charts = (tpl && (tpl.charts === 'image' || tpl.charts === 'none')) ? tpl.charts : 'native', blocks = o.blocks || tplBlocks(tpl, route);
+        // 5.1 review: a job model has already applied each template section's blocks (host __v51JCur): only page exports filter here
+        var isJob = !!model && (model.kind === 'job' || Array.isArray(model.sections));
+        var charts = (tpl && (tpl.charts === 'image' || tpl.charts === 'none')) ? tpl.charts : 'native', blocks = o.blocks || (isJob ? null : tplBlocks(tpl, route));
         var snap = o.snapshot === false ? null : snapFor(model, { route: route, template: tpl ? { id: tpl.id, v: tpl.v || 1 } : null, grid: { v: 1, charts: charts, blocks: blocks || null } });
         var book = fromReportModel(model, { charts: charts, blocks: blocks });
         var r = build(book, { now: o.now, snapshot: snap, pageSize: o.pageSize });

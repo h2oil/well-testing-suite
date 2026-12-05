@@ -9192,7 +9192,10 @@ function _rmSeries(key, payload, u) {
     } else {
         add('Pressure', d.t, d.p, '#58a6ff');
         if (ov && ov.p) add('Model pressure', ov.t, ov.p, '#3fb950', true);
-        xl = xl || 't (hr)'; yl = yl || 'p (psia)';
+        // 5.1 review: the history plot carries its rate too (own column pair; the axis title names both quantities)
+        var hasQ = Array.isArray(d.q) || (d.q && typeof d.q.length === 'number');
+        if (hasQ) { add('Rate', d.t, d.q, '#f0883e'); if (ov && ov.q) add('Model rate', ov.t, ov.q, '#d2a8ff', true); }
+        xl = xl || 't (hr)'; yl = yl || (hasQ && out.some(function (x) { return x.label === 'Rate'; }) ? 'p (psia), q (' + ((u && u.q) || 'rate') + ')' : 'p (psia)');
     }
     return { series: out, xLabel: xl, yLabel: yl };
 }
@@ -9201,7 +9204,7 @@ function reportModel(opts) {
     var m = reportData(), ext = _modeExt(), hx = ext ? _extHeader(ext, m) : null, hd = m.header, u = m.units, secs = [];
     var title = hx ? hx.title : 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '');
     secs.push({ title: hx ? hx.title : 'Well test', items: _rmKV([['Client', hd.client], ['Well', hd.well], ['Field', hd.field], ['Test type', hd.testLabel],
-        ['Analysed period', hd.periodLabel], ['Data points', hd.nPoints ? String(hd.nPoints) : ''], ['Model', m.model ? m.model.label : ''], ['Report date', m.generatedAt]]) });
+        ['Analysed period', hd.periodLabel], ['Data points', hd.nPoints ? String(hd.nPoints) : ''], ['Model', m.model ? m.model.label : '']]) });   // 5.1 review: no 'Report date' row (time stays outside the run hashes; the date is model.date)
     if (hx && (hx.keyRows.length || hx.keyLine)) secs.push({ title: 'Key results (field units)', items: _rmKV(hx.keyRows).concat(hx.keyLine ? [{ type: 'note', text: hx.keyLine, kind: 'result' }] : []) });
     var legacy = !(ext && ext.reportLegacySections === false);
     if (!m.hasData) secs.push({ title: 'No data', items: [{ type: 'note', sem: 'amber', text: '⚠ Load pressure or rate data in PRiSM before issuing a report.', kind: 'result' }] });

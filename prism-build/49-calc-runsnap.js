@@ -637,7 +637,7 @@
                     else if (!Object.keys(ws).some(function (k) { return GRID_SHEET_RE.test(k); })) changes = [{ sheet: '', cell: '', was: 'grid', now: 'no sheet to compare' }];
                     else changes = _compareGrids(ws, rd.sheets);
                 } catch (e) { changes = [{ sheet: '', cell: '', was: 'grid', now: 'could not be regenerated' }]; }
-                if (_obj(snap.grid) && canon(snap.grid) !== canon(g)) changes.unshift({ sheet: 'Run snapshot', cell: 'grid', was: 'grid v' + (g.v || 1), now: 'grid v' + (snap.grid.v || '?') });
+                if (_obj(snap.grid) && canon(snap.grid) !== canon(g)) changes.unshift({ sheet: 'Run snapshot', cell: 'grid', was: 'as hashed', now: 'edited' });
                 if (typeof snap.decimalComma === 'boolean' && snap.decimalComma !== _dcOf(snap)) changes.unshift({ sheet: 'Run snapshot', cell: 'decimalComma', was: String(_dcOf(snap)), now: String(snap.decimalComma) });
             }
             var out = { hashMismatch: ck.bad, changes: changes.slice(0, CAP.changes), nChanges: changes.length, run: snap.hashes && snap.hashes.run, via: rd.code || null, snapshot: snap };
