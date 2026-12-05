@@ -828,7 +828,20 @@ unchanged. The audit's own pwA.js cases were not available; the measured cases a
 "multi-rate superposition (equivalent time)"; the public name `PRiSM_sandface_convolution` is kept. The measured sandface-rate channel itself is not
 in 5.0.
 
-*Gates.* See the lane report (smoke, `node --check`, per-file accept, full `--html --integration`, perf budget, `--worker`, server tests).
+*Chromium (`perf-budget.js --worker`, the container's engine, rebuilt HTML served over http).* lm / automatch / deconv worker results identical to
+the main thread on the demo build-up, desktop and 390 px with CPU ×4. Worker start 31–34 ms desktop, 38–47 ms at ×4 (W0-S1 budget 1.5 s / 4 s).
+Main-thread blocking, synchronous → worker: desktop lm 21 → 0 ms, automatch 117 → 0 ms, deconvolution 315 → 0 ms; ×4: 71 → 58 ms, 418 → 54 ms,
+1,320 → 0 ms (longest main-thread task while the worker ran). The ≈ 55 ms at ×4 is the job start (first cut of the worker source from the
+13 MB script, structured clone of the job) — just over the 50 ms slice budget on the phone proxy; desktop is inside it. No job left running,
+every worker terminated.
+
+*Gates (on the branch head, rounds phase 3+4 / 2 / 3 / 6 / 9 / 10 rebuilt locally, not committed).* `node --check` of the extracted main script ok;
+`rebuild-check.js` ok; smoke 351 / 351 (the stub warning no longer lists `WTS_store` / `PRiSM_runAsync`); new files store-engine 6, store-migrate 6,
+store-project 5, async-identity 9, automatch-l6 5 (31 tests) pass with `--html` and `--sources`; gate files acct-cloud 27, acct-migrate 14,
+acct-lswrite-scan 2, platform-multiwell 12, prism-ranking47 7, prism-confidence47 5, wp2 / wp3 / wp13, prism-closedcircle pass; full
+`accept-test --html --integration --workers 2`: 2,632 tests in 243 files, 6 failures on the first pass, all fixed (acct-lswrite-scan table:
+raw fallbacks removed; acct-migrate: an engine without `getAll` and the marker after a public-expiry wipe; wts-equipment: a stale local HTML)
+and re-run; `perf-budget.js` ok (startup ratio 7.51 ≤ 10.03, bundles within +10 %); `node server/test/run.js` 286 / 286 (port 54006).
 
 ### 10.9 Integration and release record
 *(empty)*

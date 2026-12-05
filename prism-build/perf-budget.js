@@ -257,6 +257,7 @@ async function worker() {
       try { po.observe({ type: 'longtask', buffered: false }); } catch (e) { /* no long-task API */ }
       async function one(name, sync, job) {
         const t0 = performance.now(); const a = sync(); const syncMs = performance.now() - t0;
+        await new Promise((res) => setTimeout(res, 100));   // the sync call's own long-task entry arrives after it; drop it
         longest = 0;
         const t1 = performance.now(); const w = await R(job); const asyncMs = performance.now() - t1;
         await new Promise((res) => setTimeout(res, 50));
