@@ -1771,6 +1771,67 @@ Gates at Wave 0:
   `gui-sweep`, `ux-layout-check`, `wts3d-test`, server tests (no server change).
 - The hash pins of the frozen fixtures (V5S1 5.0, V5S6 5.1) are unchanged; no frozen fixture or engine was edited.
 
+##### 5.2/L1 — Ratings, load cases, page shell (lane, 2026-12-05, branch `v52/L1` from `v52/w0`)
+
+Owner decisions at their defaults (O52-2 collapse entered only, O52-3 design factors 1.10 / 1.00 / 1.30 / 1.25 assumed and editable, O52-7 bending on).
+Files: new engine `49-calc-wp-integ-loads.js` (replaces the Wave-0 stub: `ratings`, `sithp`, `bendingStress`, `loads`, `triaxial`, plus `reducedYield`,
+`vme`, `pipeFor`, `LOAD_CASES`, `DF_52`, `FLUIDS_52`); the page part of `49-calc-integrity.js` (the Wave-0 writer block kept byte-identical, checked
+against `v52/w0`); edits to `49-calc-wp-integrity.js` (5.0) and `49-calc-reptpl.js` (5.1); tests `integ-ratings` (6), `integ-loads` (5), `integ-triaxial` (3),
+`integ-page` (4), `integ-identity` (3) and `reptpl` RT5 updated (W0-C5). Round 9 rebuilt, www synced.
+
+Numbers against the fixture (engine value = fixture within its tolerance AND an independent hand line in the test): Barlow 7,240.000 / 10,160.000 psi;
+A_s 7.549109 in², body yield 603,928.71 lbf; D/t 19.33702, `lameYield_psi` 7,846.387 (engine field, absent from the page, the CSV and the report model);
+L52-TLEAK ΔP 4,000 / 3,822, SF 1.81; L52-TEST 3,000 / 2,822, SF 2.41333; L52-GTS 4,000 / 528, SF 2.54; L52-INJ tubing ΔP 5,000, SF 2.032, casing below
+the packer 4,822 / 4,816.66, burst SF 1.50145 at 10,000 ft; L52-SHUT 1,500 → 5,000 (ΔP 1,500 / 528), SITHP 1,447.5 with the mid-perforation datum;
+L52-EVAC 4,820.4 psi at the shoe, SF 1.03726 with the entered 5,000 (null / needsRating without a rating); L52-AXIAL top 231,410.28 lbf, σ_a 30,653.99,
+SF 2.60977, at the packer −28,589.72 lbf (σ_a −3,787.17), BF 0.86260, effective 231,003.05 lbf; L52-VME-TOP σ_θ 36,783.10, VME 38,090.20, SF 2.10028;
+L52-VME-PACKER σ_θ 30,496.25, VME 36,849.87 = VME(862.83, 3,822, 0); R52-ELLIPSE 60,139.88; T52-BEND 4,581.49 psi (k 218.1662); M52-MAASP-A through the
+5.0 `compute(model)` fed by the 5.2 ratings: burst 6,581.82, collapse 6,528.0 (governing), wellhead 10,000. A deviated case (kick-off 2,000 ft, 3°/100 ft
+to 30° at 3,000 ft) checks the weight term on TVD and σ_b only in the build against hand minimum-curvature arithmetic.
+
+Deviations and decisions (the shipped tree wins; each is in the code header and a test):
+- **Governing check of L52-INJ below the packer.** The fixture's "governs at 10,000 ft, SF 1.50145" is the **burst** check. Over every check the
+  von Mises point at the shoe is a hair worse (Yp/VME 1.70575 / DF 1.25 = ratio 1.36460 against 1.50145 / 1.10 = 1.36495), so each case returns
+  `governing` (smallest SF / DF of all checks — here triaxial at 10,300 ft) and `byKind {burst, collapse, axial, tri}`; the test pins the fixture
+  value on `byKind.burst` and the triaxial value by hand.
+- **Nominal weight** (L52-AXIAL needs 26 lb/ft; the fixture strings carry `tubKey: null`): the rating row's optional `lbft`, else the catalogue row
+  of `tubKey`, else the `WTS_tubulars` row with the same OD and ID (casing-7-26 → 26, tubing-3.5-9.3 → 9.3), else plain-end steel 490/144·A_s with
+  `WEIGHT_FROM_AREA`. `lbft` is an additive optional field of a `ratings` row.
+- **SITHP per case** (V52-D12 order user → Test Data Sheet → `shutIn(M)` → p̄r column): tubing leak / gas to surface use the gas column (0.10 psi/ft) or
+  the shut-in solve's gas-filled `sithp`; the shut-in-on-oil case uses the oil gradient for the p̄r column and, from the solve, `actualFluid` (a
+  gas-filled SITHP under an oil column would exceed p̄r at depth). `opts.solve:false` skips the solve (the L52-SHUT test); `opts.prDatumTvd` moves the
+  datum (W0-C8); `opts.testlog {id, psig}` = source `testlog:<id>` (page select `ig_ld_sisrc`, data-no-persist).
+- **Strings loaded**: the production casing (innermost casing / liner covering the packer) and every tubing section; outer casings are rated, not loaded
+  (`OUTER_STRINGS_RATINGS_ONLY`). Injection inside = the packer-fluid gradient (as the fixture). Points also at every survey station (dogleg changes).
+- **Load verdicts** use raw SF ratios against the design factors; a point with a load and no rating is `needsRating`, never ok.
+- **5.0 file** (`49-calc-wp-integrity.js`): `compute(model)` and the step-① card take the I1 ratings only when `integrity.ratings` exists (annulus j:
+  inner / outer = the strings starting at the surface ordered by ID; an entered annulus value wins); `validateRec` cleans the 5.2 sub-keys in place
+  (numbers coerced, bad enums dropped, wrong shapes removed with `INTEGRITY_52_SHAPE`; `v52`, unknown keys and the steps / apb / annT shapes of L2 / L3
+  kept; the size rule counts the larger of the incoming and cleaned record); the card gains an `.rp-skip` box with "Open Casing & Integrity"
+  (through the wellperf `data-act` route, `act('gointegrity')`) and, once the page has run, one verdict row from `WTS_state.integrity`; the
+  `integrity.df` register entry is edited there (title 1.10 / 1.00 / 1.30 / 1.25) instead of a second registration (R-M4 first wins).
+- **Units**: ppg inputs use `densityLiquid` (the plan's `density` is lb/ft³ in 22-units). The k / U inputs belong to the annulus temperatures (L2, tab
+  ④); L1 registers `pressureGradient` / `heatTransferCoef` / `thermalConductivity` / `tempDiff` add-if-absent with lines identical to wellperf `_cats()`
+  (tested) and never uses `heatTransfer`.
+- **Page**: the tabs switch input panes only; every result box sits in `#ig_res`, always shown, because `collectPageReport` drops hidden elements (a
+  tabbed result would leave the report and the template). Model-backed controls are in `data-no-persist` panes and written through
+  `WTS_integrity_page.write`; `ig_plotStr` autosaves. Extension contract as built: `ctx = {model, loads, triaxial, state, box(name) → #ig_res_<name>,
+  units}`; an extension may fill `ctx.state.apb.worst` before `WTS_state.integrity` is published; "Steps from the Test Data Sheet" calls
+  `WTS_wp_integrity.steps.fromTestlog(periodIds, {})` and writes `steps` when it answers `{ok, steps:[…]}` (L2).
+- **Methods register**: seven `integrity.*` entries (rating.barlow, rating.lame, collapse, vme, ellipse, loads, bending), all provisional / assumption,
+  `test: null` (the checking test is named in the note; R-M3 keeps `test` for verified rows).
+
+Gates (container, one node process at a time, ≤ 4096 MB): smoke 357 / 357; `node --check` of the extracted main script; `rebuild-check` ok;
+`accept-test --sources` and `--html` per file: integ-ratings 6 / 6, integ-loads 5 / 5, integ-triaxial 3 / 3, integ-page 4 / 4, integ-identity 3 / 3,
+reptpl 13 / 13, v5x-52-shapes 6 / 6, wp-integrity 7 / 7; `--sources`: methods-register 6, calc-registry 6, v3-ux 16, sidebar-nav 9, v5-names 1,
+report-snapshots 2, platform-reports 6, int-v51 7, int-v51r 9, shell-v5 9, units-sweep 8, units-f47 12, fmt-f47 8, a11y 11, calc-g2 25,
+wellperf-identity 10, wellperf-page 14, review-units-reports 5; int-v5 4 / 5 (IV1 lists only the L2 / L3 stubs now — red until those lanes land);
+`wellperf-validate --html --gate --check` 62 / 62. The five new files and RT5 fail on `v52/w0` (checked in a scratch base worktree). Budgets
+(container Node, best of 10): loads 3 strings × 7 cases ≈ 1.0 ms (20), triaxial envelope ≈ 0.1 ms (5); page render in the harness ≈ 46 ms (the
+Chromium 150 ms budget is for the integrator's sweep); the fixture's integrity record 651 B (24 kB); Quick Report snapshot of the page ≈ 16.5 kB (60).
+Not run here (integrator): the full `accept-test --html --integration`, `gui-sweep --route integrity,casing` (desktop / `--mobile`; the harness does
+not lay out, so the 390 px check is the sweep — result tables sit in `overflow-x:auto` wrappers), help (no help text in this lane).
+
 
 ---
 

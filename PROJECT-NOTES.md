@@ -5,6 +5,14 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.2 (draft)
+
+- **5.2/L1 — ratings, load cases, Well Integrity page** (branch `v52/L1`, docs/V5X-PLAN.md §5.2.14 lane record): `49-calc-wp-integ-loads.js` (Barlow /
+  entered ratings, SITHP source order, the seven load cases with pressure-area axial loads, Lamé + von Mises at the inner wall with dogleg bending
+  218.166·OD·DLS, the triaxial envelope; all provisional, collapse only as entered → "collapse rating needed"), the `integrity` page (tabs ①–⑥, every
+  result box in `#ig_res`, extension host for ④ / ⑤), 5.0 `WTS_wp_integrity` reads the 5.2 ratings only when present + `validateRec` for the 5.2
+  sub-keys + card link / verdict row, the `wellintegrity` template's integrity section; tests integ-ratings / -loads / -triaxial / -page / -identity.
+
 ## 2026-12-05 — v5.1 release: Reporting workbook and run snapshots
 
 Integration of Wave 0 and the two 5.1 lanes (docs/V5X-PLAN.md §5.1; records §5.1-12) on 43a11ca (5.0 as merged), branch v51/int: v51/w0
