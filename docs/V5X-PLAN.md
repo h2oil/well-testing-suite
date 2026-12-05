@@ -237,7 +237,7 @@ and an assembler note at the head of each affected section repeats the rule.
 | XR-6 | Percentiles | 5.3 ships first and copies 35's `_pct` into `49-calc-wp-wcd.js` (source-text test WCD-PCT). 5.5 exposes 05's `_percentile` once as `PRiSM_percentile`. Both are type 7 on finite arrays; 5.3.x may switch wp-wcd to `PRiSM_percentile` only if WCD-PCT stays green. No other copy is allowed. |
 | XR-7 | Well-model keys | `TABLE_KEYS` grows by append only: 5.0 `integrity` (A52-1) → 5.3 `wcd` → 5.4 `plan`. A record without any of them validates and reads byte-identically (each release's identity test). |
 | XR-8 | Amendment A52-1 to 5.0 | 5.0 L5 also owns `49-calc-wp-model.js` for the `integrity` key (`TABLE_KEYS`, `validate()` delegate to `WTS_wp_integrity.validateRec`, 24 kB cap, round-trip test). Needed by 5.0 §3.5 itself; 5.2 asserts it at Wave 0 and blocks if missing (O52-9). |
-| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-4` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C8 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-1` (draft '5.3-w0'), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
+| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-4` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C8 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-2` (drafted as `v5x-53-1`; Wave-0 corrections W0-C1 … C4 in §5.3.15), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
 | XR-11 | Audit kinds used by 5.4 | 5.4 adds no audit kind (and does not edit `49-calc-audit.js`): plan adopt / undo append kind `well` (added by 5.5) with the text "survey replaced by plan <hash8>" / "survey restored <hash8>" to the job journal. |
 | XR-10 | 5.2 nav tables | The 5.2 integrator adds `__NAV_HUBS.tubulars` and `'integrity'` in `__NAV_ORDER` as a data edit of the host, the same class as `RELEASE_NOTES`. If the owner holds V5-D10 strictly, the same two lines go into a 3-line idempotent `v52-nav-host-patch.js` applied after the v51 pair (XO-1). |
 
@@ -2058,7 +2058,7 @@ publish, perf-budget, sweeps ok; wts-sim-perf NOT green: 1.055 / 1.057 / 1.066 a
 
 ### 5.3 — Blowout, kill and test-string hydraulics
 
-> **Assembler note (cross-release consistency, §3.0):** XR-3: no 5.2 file is edited. XR-4: the `JOB_KEYS` line in `29-multiwell.js` precedes the 5.5 edits of that file. XR-5: `v53-patch.test.js` applies the 5.0 scripts, then the v51 pair, then v53. XR-6: the `_pct` copy is the only percentile copy until 5.5. XR-7: `wcd` is appended to `TABLE_KEYS` after the 5.0 `integrity` key. XR-9: fixture VERSION `v5x-53-1`.
+> **Assembler note (cross-release consistency, §3.0):** XR-3: no 5.2 file is edited. XR-4: the `JOB_KEYS` line in `29-multiwell.js` precedes the 5.5 edits of that file. XR-5: `v53-patch.test.js` applies the 5.0 scripts, then the v51 pair, then v53. XR-6: the `_pct` copy is the only percentile copy until 5.5. XR-7: `wcd` is appended to `TABLE_KEYS` after the 5.0 `integrity` key. XR-9: fixture VERSION `v5x-53-2` (drafted `v5x-53-1`; §5.3.15).
 
 > Status: revised plan section, 2026-12-04 (critic round 1 applied). Builds on the tree **after 5.2** (order 5.1 → 5.2 → 5.3,
 > WELL-DESIGN-PLAN §5 item 5). The 5.0 contracts (V5-PLAN §3) are taken as given: the `WTS_methods` queue (§3.5), `PRiSM_runAsync`
@@ -2160,7 +2160,7 @@ branch from the 5.2 integration tip and the frozen copies are taken there (W53-C
 `49-calc-wp-model.js` again (adding its keys after `wcd`) and may call `WTS_hydraulics` / `WTS_wp_wcd`. 5.3 edits no 5.1 / 5.2 file except the
 four named above.
 
-#### 5.3.5 Frozen contracts (`_v5x-53-shapes.js`, hash-pinned by `v53-shapes.test.js`)
+#### 5.3.5 Frozen contracts (`_v5x-53-shapes.js`, hash-pinned by `v53-shapes.test.js`; VERSION `v5x-53-2` since the Wave 0 — the corrections W0-C1 … C4 of §5.3.15 win over the text below)
 
 **Units.** Engines use field units: ppg, psi (gauge unless named `_psia`), ft, in, gal/min (gpm), cp, lbf/100 ft², lbf·sⁿ/100 ft², ft/min,
 bbl. Display goes through `WTS_units` (`_u` / tagged inputs). Dial readings are dimensionless and untagged.
@@ -2610,6 +2610,95 @@ from the guides' current sizes and the 5.0 testlog draft rate:
 - Eccentric annulus correction; roughness in the non-Newtonian turbulent fit.
 - Tool-joint losses (enter them as tool Δp).
 - A WCD regulatory report format.
+
+#### 5.3.15 Records
+
+##### Wave 0 (lead, 2026-12-05, branch `v53/w0` from `c77ca82` = 5.2 as merged)
+
+Owner decisions: O53-1 … O53-8 are taken at their defaults (§5.3.13). O53-4: no reference document is in the repo, so no "(title to confirm)" citation
+was confirmed; those titles stay author + year in METHODS (the lanes write none from memory). Owner decision on memory (2026-12-05): `help-shots.test.js`
+may be run as split runs (its `--check` run alone) when the full run is killed by the container memory limit; the 5.3 gates record which form ran.
+
+Delivered (§5.3.9 items 1–6):
+- **Fixture** `_v5x-53-shapes.js` **`v5x-53-1` → `v5x-53-2`**, SHA-256 (LF) `8b283c366f6c67d119e0dac743d9787ae0b4b9ff57e52e310713e2a1a16b5985` (was
+  `3afe269b2170d0cd4e7b179db8f48217c1efd7048f2a2442799d920a6a72cdda`), pinned in `v53-shapes.test.js` X53-1 and `v5-shapes.test.js` V5S9. Every
+  engineering value was recomputed by an independent scratch script (136 checks at half a unit of the printed precision) and again inside the repo by
+  X53-2 (no engine): **all hold except EMW at bottom incl. back pressure** (W0-C2). HYD-NEWT-ID is anchored on the shipped code: `WTS_wellkill_compute`
+  bullhead friction at 84 and 31.5 gpm equals the hand R-NEWT pipe bit for bit (X53-3); `PRiSM_rng(1)` = standard mulberry32 = `MC.u`.
+- **Frozen copies** (5.2 tip `c77ca82`, self-tests kept; never edit): `prism-build/tests/_v53-frozen/48-calc-wellkill.js` SHA-256
+  `c1a40bbcedfaec8fbdb67f923b55cbb2778e21c933bb61c579febf725ca1c1ad` and `prism-build/tests/_v53-frozen/49-calc-fluids.js`
+  `9d1cd36763fd63c3564e26cb839d9bff90027e845a1e97f048f3ec19ae7e2b6f` (both identical to the shipped files; pinned in X53-1 and V5S9).
+- **Stubs** (5.1 pattern, Round 9, helper-module header, nothing queued in the methods register): `49-calc-hydraulics.js` (`WTS_hydraulics`:
+  `fitReadings`, `rheo`, `pipe`, `annulus`, `circulate`, `surgeSwab`, `METHODS: []`), `49-calc-circ.js` (`WTS_circUi.mount`, touches nothing; no
+  `window.calc*`), `48-calc-wk-dynamic.js` (`WTS_wk_dynamic.compute / fromWcd`), `49-calc-wp-wcd.js` (`WTS_wp_wcd.model / base / job / sample / pct`),
+  `49-calc-wp-wcdui.js` (`WTS_wellperf_ext.wcd`, merged into the extension host, **inert**: `stepHtml` / `resHtml` / `studies` null, `csv` / `notes` [],
+  `act` / `change` false). Each answers `{ok:false, code:'NOT_BUILT'}` and its name is in `window.__V5_STUBS` (`WTS_hydraulics`, `WTS_circUi`,
+  `WTS_wk_dynamic`, `WTS_wp_wcd`, `WTS_wellperf_ext.wcd`). Smoke: three stub-aware 5.3 checks (**357 → 360**).
+- **`22-units.js`** (Round 4): `shearStress` lbf/100 ft² ↔ Pa, `consistency` lbf·sⁿ/100 ft² ↔ Pa·sⁿ (factor 4.4482216152605 / 9.290304 =
+  0.47880259, the exact definitions; the plan's ×0.4788026 to 8 digits), `tripSpeed` ft/min ↔ m/min (×0.3048), appended at the end of `CATEGORIES`;
+  `unitTable()` is first-wins, so no older spelling changes category (`psi`, `kpa` checked) and the new spellings (`pa`, `ft/min`, `m/min`, …) did
+  not exist before (import-engine, import-units, v5-w0-units, units-f47, units-sweep green).
+- **`29-multiwell.js`** (Round 6): `JOB_KEYS.wts_rheo_fluids = 1` (XR-4). `v53-scope.test.js` VS1–VS3: a new well and a switch keep the list (the 5.2
+  file would park it with the first well — the check bites); the project file carries it once at `modules.storage.keys` and restores it; a pre-5.3
+  project opens into byte-identical storage against the 5.2 tip.
+- **Host patch** `v53-host-patch.js` skeleton (`EDITS` empty, `ANCHOR_B1` exported; the HTML is not patched at Wave 0) + `v53-patch.test.js` V53P1–P3:
+  v53 after the five fixed patches and the v51 pair in either order gives the same HTML and is idempotent; the B1 anchor
+  `loadInputs('bottomsup',['bu_q','bu_vol']);` occurs once in the fully patched host, inside `renderBottomsUp`, and overlaps no other patch's find /
+  replace text; the planned B1 line applied in memory with the stub leaves Bottoms Up unchanged (2,400 BPD / 58 bbl → "34.8 minutes", "0:34:48",
+  same report model). Harness: `'v53'` appended to `HOST_PATCH_ORDER` (after the v51 pair); `v5-patches` V5P4 now checks the v51 pair right after
+  `v5-calc` instead of the last two entries.
+- **Names**: `v53-names.test.js` (the wellperf-names lists read from that file + an instrument-maker list in character codes, word-bounded so the
+  friction-factor name stays legal; the 5.3 files incl. the edited ones and the frozen copies; the "rotational viscometer" wording); the new 5.3
+  files appended to `v5-names` FILES.
+- Rounds 4, 6 and 9 rebuilt, www synced, `rebuild-check.js` ok.
+
+Corrections (each proven on the shipped tree):
+
+| # | Fixture key / rule | Was | Now | Why |
+|---|---|---|---|---|
+| W0-C1 | `STORAGE.wcdIdsPrefix` (+ new `STORAGE.wcdCardNoPersist`); §5.3.5 Storage, §5.3.7 page part, W53-C10 | ids `wpw_*`; "a copy may also land in `wts_page_wellperf` …, but `M.wcd` wins on render" | ids **`wpv_wcd_*`**; the WCD inputs card carries **`data-no-persist`** (the 5.0 `wpv_int_card` rule) | `49-calc-wellperf.js` hands a control to the extensions' `change()` / `input()` only when its id starts with `wpv_` (root listeners), and 5.3 may not edit that file: a `wpw_` control never reaches `change()` (X53-6, probed). The generic restore runs **after** the render and silently puts an autosaved value back, so without `data-no-persist` the stale page value beats the `M.wcd` re-fill after a revisit or a well switch (X53-6); with it the control is not autosaved and the re-fill wins |
+| W0-C2 | `ECD1.back200.emwBottom_ppg` | 10.6868 | **10.6869** | (200 + 5,200 + 157.168) / 520 = 10.68686; 10.6868 was the rounded ECD 10.3022 + 200/520. The only value of the fixture off by more than half a unit of its printed precision |
+| W0-C3 | new `EXIT_FLOOR` (R-W1, R-EXIT; budgets §5.3.7) | "exit at 0 psig" with the sonic rule on top | the exit pressure is the first value of the ladder 0, 5, 10, 15, 25, 50, 75, 100, 150, 200, 300, 500 psig whose solve **and** the next value's both have a stable operating point; above 0 the path is flagged `WCD_EXIT_FLOOR`; none in the ladder → the path does not flow (reason listed); R-EXIT may only raise it; ≤ 12 extra solves per path in `base` only (Monte Carlo samples reuse the base exit pressure) | **W53-C1 fails**: on clones of `FIX.oilWell` / `FIX.gasWell` with the choke out (`VARS.thp.apply(M, 0)`), `flowline = []` and node `bottom`, `WTS_wp_system.solve` answers "Only statically unstable intersections" at 0 psig, and between 0 and the floor the answers alternate between that and "The outflow curve jumps across the inflow curve" (oil: 0 U, 5 D, 10 → 1,816 STB/d; gas: 0–15 U, 25 / 50 D, 75 → 15,078 Mscf/d). At the floor the exit Mach (v_sg / c from `WTS_gaspvt_state`) is only 0.10 (oil) / 0.47 (gas) while the acceleration term is 0.64–0.70 of the top gradient: the marcher's own kinetic term, not the sonic rule, sets the floor. The rate moves by ≈ 0.1 % between the floor and the next rung, so the floor costs little. `WTS_wp_check` accepts the clones (one info item). X53-5 asserts a floor ≤ 100 psig on both wells (the measured values are information) |
+| W0-C4 | R-PCT prose (no fixture change) | "a non-finite neighbour returns the finite one" | the copy follows the shipped `_pct` text: a non-finite neighbour returns the **nearer neighbour by position** (`pos − lo < 0.5` → lower, else upper), which may be the non-finite one; n = 1 → the value; empty → NaN | read from `35-rta-dca.js` l.126–134 and run (X53-3: `[1, ∞]` at 0.9 → ∞). WCD-PCT compares with the extracted source text, so the lane copies it whole |
+
+Re-checks W53-C1 … C10 on the 5.2 tree:
+
+| Re-check | Result | Consequence for the lanes |
+|---|---|---|
+| W53-C1 | **Fails** (W0-C3) | R-W1 uses the exit floor ladder; `base` budget + ≤ 12 solves per path |
+| W53-C2 | **Pass.** `WTS_gaspvt_state(sg, p, tF, yco2, yh2s, yn2)` (mole fractions) returns `{p, t, z, rho, M, Tpc, Ppc, k, kReal, cp, cpReal, c, muJT}`; c = 1,344 ft/s at 500 psia / 120 °F, γ 0.65; null below Tpr 1 or without the PVT library | R-EXIT reads `.c`; the fixture fluids carry `yCO2` / `yH2S` / `yN2` |
+| W53-C3 | Measured (median of 7 after a warm-up). vm harness: FIX.oilWell 43 ms, FIX.gasWell 48 ms per solve. Chromium (built page): oil 27.5 ms stored model / 24.0 ms WCD clone at the floor; gas 33.9 / 29.1 ms | default n = 200 kept: 600 solves ≈ 15–20 s in Chromium (budget 40 s), one solve per slice |
+| W53-C4 | **No change.** 5.2 edited none of `48-calc-wellkill.js`, `49-calc-fluids.js`, `49-calc-wp-model.js`, `29-multiwell.js`, `40-calc-tubulars.js` (`git log 70725a1..c77ca82` empty for each) | frozen copies = the 5.2 tip = the 5.0 / 4.x text |
+| W53-C5 | **Route confirmed.** `TABLE_KEYS` ends `…, dyn, integrity`; a write with only `wcd` is refused ("nothing to write (table keys: …)") and `validate()` drops unknown keys, so `wcd` needs `TABLE_KEYS` + `_wcdClean` + the `read()` line exactly as 5.0 did for `integrity` (A52-1). The model key is a well key: it travels in project files and follows a well switch | 5.3/L2 as planned; WCD-ID-1 |
+| W53-C6 | **Pass.** With the planned B1 line and a probe card, `mount` runs inside `renderBottomsUp` and the generic restore runs after it: `circ_*` controls are autosaved to `wts_page_bottomsup` (`{f:{circ_q, bu_q, bu_vol, circ_on}}`) and restored on a revisit; a re-render keeps one `#circ_root` when `mount` replaces it in place | restore-before-mount does not occur with B1; keep the card's own restore only as a fallback. The card must **not** carry `data-no-persist` (the generic autosave is its store) |
+| W53-C7 | **Pass.** `collectPageReport` models of `wellkill`, `complfluids`, `bottomsup` and `wellperf` are identical with the five stubs and the new units / JOB key against the 5.2 tip (sources build with the stub files absent and 22 / 29 at `c77ca82`) | lanes keep the cards closed / `.rp-skip` and `resHtml` empty until a run |
+| W53-C8 | **Pass.** `PRiSM_runAsync` kind `'study'` takes any Job `{step() → {done, progress?}, result(), cancel?()}` on the main thread (the file names 5.3 there). Rule A3: a new job of a kind aborts the running one of the same kind | a WCD run and a Studies-tab job abort each other; the WCD part says so or uses `ui().drive` |
+| W53-C9 | **Pass.** `R.traverse.profile[]` rows carry `md, tvd, inc, p (psia), t, hl, pattern, vm, vsl, vsg, rhoS, gradEl, gradF, gradAcc, ero, tHyd, te`; the top row is `md 0` with p = THP + 14.696; `R.surface.thp_psig / tht` | R-EXIT reads the traverse row (`vSrc:'traverse'`); the computed fallback stays for safety |
+| W53-C10 | **Different** (W0-C1): the generic autosave stores `wpv_*` ext controls unless the card is `data-no-persist`, and its restore wins over the render | `data-no-persist` on the WCD inputs card |
+
+Help budget (§5.3.11, measured on the 5.2 tip; no cap changed at Wave 0):
+- Text: 398,920 B raw of the 398.92 kB `SUM_CAP` (**0 B left**), 138,367 B gzip of 138.45 kB (83 B left). Per file: welltest 41,712 / 41,740 (28 left),
+  safety 35,201 / 35,210 (9), production 68,997 / 69,100 (103), start 24,340 / 24,340 (0).
+- **Per-guide serialised caps** (not in the §5.3.11 table): `wellkill` 6,144 B of its 6 kB cap (**0 left**), `complfluids` 4,668 of 6 kB, `bottomsup`
+  1,737 of 6 kB, `wellperf` 23,991 of `GUIDE_CAP_KB.wellperf` 23.5 kB (73 left). Under O53-1 the integrator raises `SUM_CAP` / `GZIP_CAP`, the four
+  per-file caps **and** `GUIDE_CAP_KB.wellkill` / `.wellperf` by exactly the measured need of the written text.
+- **reviewedSrc**: the guides are stamped with their page source hash — `wellkill` `c1a40bbc` (= the frozen copy), `complfluids` `9d1cd367` (= the frozen
+  copy), `bottomsup` `5beb6488` (host `renderBottomsUp` + `calcBottomsUp`, so B1 changes it), `wellperf` `246f4795` (only `49-calc-wellperf.js`; the
+  WCD files register no `key:'wellperf'`). The lanes' edits make the first three stale: the integrator re-stamps them with the help text.
+- Images: 8,180,962 B of 8,270,000 (no new shot, O53-1). Shots that may show a closed 5.3 card: `bottomsup` / `wellkill` / `complfluids` `view-p`
+  (accepted stale by default) and `wellperf` `sys-d` (step ⑤ System, gains the closed WCD inputs card).
+
+Gates at Wave 0:
+- `node --check` of the extracted main script; smoke **360 / 360** (the 5.0 stub warning lists the five 5.3 stubs); `rebuild-check.js` ok.
+- `accept-test --sources` (one process at a time, 4096 MB; help-content 6144 MB): v53-shapes 6 / 6, v53-scope 3 / 3, v53-patch 3 / 3, v53-names 1 / 1,
+  v5-shapes 9 / 9, v5-names 1 / 1, v5-patches 5 / 5; regressions v5-w0-units 6, import-engine 9, import-units 6, units-f47 12, units-sweep 8,
+  calc-registry 6, calc-wellkill 8, calc-review-pvt-wellkill 4, calc-g2 25, calc-disp-scale 9, calc-v31-sweep 6, calc-v5-minors 23, cheminj-page 9,
+  review-units-reports 5, report-snapshots 2, wp-integrity 7, wellperf-identity 10, wellperf-page 14, wellperf-v5 7, wellperf-shapes 4, v3-ux 16,
+  store-project 5, sidebar-nav 9, int-v51 7, int-v52 5, v5x-52-shapes 6, help-content 8 — all green. `int-v5` 4 / 5: IV1 ("no Wave-0 stub left") is
+  **red by design** until both 5.3 lanes merge (release gate).
+- Hash pins: V5S1 (5.0), V5S6 (5.1), V5S8 (5.2) unchanged; V5S9 (5.3) new; `_wellperf-shapes.js`, `tests/_wp-v42/` and every other frozen fixture untouched.
+- Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `help-shots --check`,
+  `gui-sweep`, `ux-layout-check`, `wts3d-test`, server tests (no server change).
 
 
 ---
