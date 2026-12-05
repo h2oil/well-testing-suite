@@ -10112,6 +10112,7 @@ var wellperf = {
   'Enter the **Target liquid rate**, then **Size the stages** or **Frequency for this rate**.', '**Rate against frequency**: one solve per frequency (a Job); green inside the range, amber in down- or upthrust.'],
   inputs: [W('Gas separator efficiency', 'esp_sep', null, '0 = no rotary separator.'), W('Pump and motor OD', 'esp_od', '{{4|lengthSmall}}', 'The casing gap for the velocity past the motor.'), W('Motor power (base frequency)', 'esp_hp'),
   W('Motor voltage', 'esp_volt', null, 'Nameplate, for the motor-load check.'), W('Motor current', 'esp_amp', null, 'Nameplate.'), W('Cable', 'esp_awg', '#2', 'Copper; size for the voltage-drop check.'), W('Cable length', 'esp_clen', null, 'Blank = pump MD + {{100|length}}.')] },
+  { id: 'wcd', title: 'Open-flow rate', what: ['[[glossary#wcd|Worst-case discharge]]: **Run worst-case discharge** in ⑤ flows each path (tubing, annulus, open hole) with no choke or flowline, from the lowest stable exit pressure, sonic-checked for gas. Monte Carlo on the uncertain inputs: P90 / P50 / P10, a weighted rate, the sandface AOF as a bound. Provisional screening, not a regulatory figure; [[wellkill]] takes it for a [[glossary#dynkill|dynamic kill]].'] },
   { id: 'screen', title: 'Lift screening', what: ['**Lift screening** in ④ (provisional: indicative ranges after Brown (1982) and Clegg, Bucaram and Hein (1993); a screening aid, not a design). One matrix per solve: natural flow, gas lift, ESP, rod pump, progressing-cavity pump, jet pump and plunger lift against the well, deviation, dogleg and depth first. The pump-setting window (MD and TVD) is bracketed on the schematic.',
   '**Compare the lift rates**: natural flow, optimum gas lift at the ④ injection pressure (else the **Screening injection pressure**, blank = {{1000|pressureG}}) and ESP, with the **Pump potential at pwf**. Rod pump, PCP, jet pump and plunger lift are screened only (no rate model).'] }],
   boldExempt: ['Use this bean'],
@@ -10570,21 +10571,22 @@ refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposu
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
 }),
-wellkill: Gd('wellkill', 'c1a40bbc', 'wk_', {
+wellkill: Gd('wellkill', '6778cc64', 'wk_', {
 keywords: ['bullhead', 'brine'],
-notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up'],
+notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up', '^wk_(dk_\\w+|rh_fluid)$~Dynamic Kill card (the steps); the project fluid'],
 purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
 what: ['Kill weight, bullhead volume and surface limits against fracture; and a column pressure.'],
 when: ['A bullhead kill.', 'A column pressure.'],
 steps: [{ t: 'Select **Well Kill & Bullhead**' + TS, shot: 'view' }, 'In **Well & Kill Fluid** ①, enter the reservoir pressure, depth, **Overbalance** and fracture gradient.',
 'In **Completion & Pumping**, choose the **Tubing**, then the depths and pump data.', { t: CALC + 'and read **Kill Fluid** and **Surface Pressure Limits**.', shot: 'res' },
-'Pump to the **Static Pumping Schedule**.', 'For a column, use **Liquid / Mixed Gradient**.'],
+'Pump to the **Static Pumping Schedule**.', 'For a column, use **Liquid / Mixed Gradient**.',
+'[[glossary#dynkill|Dynamic kill]] of an open flow: open **Dynamic Kill**: kill density, or the rate of a lighter fluid; pump and fracture checks. **Take the Well Performance worst case** pulls the path from [[wellperf]]. Provisional.'],
 inputs: ['Reservoir pressure at top perforation~pres~P~5400', 'Top perforation TVD~tvd~L~10000', 'Overbalance~ob~P~200', 'Kill fluid density to use, blank = calculated~kwo~d',
 'Fracture gradient at top perforation, EMW~fg~d~15', 'Well fluid density before the kill, EMW~wf~d~1.9', 'Annulus / packer fluid density~ann~d~8.6',
 'Casing shoe TVD, optional~stvd~L~~With its gradient, the shoe limit is checked too.', 'Fracture gradient at shoe, EMW~sfg~d', 'Tubing~tub~~“2-7/8" 6.50 lb/ft”',
 'Casing / liner below packer~cas~~“7" 29.00 lb/ft”', 'Packer MD~pmd~L~9800', 'Top perforation MD~tmd~L~10150', 'Tailpipe end (WLEG) MD below the packer, blank = none~tpmd~L~~Adds the tailpipe volume.',
 'Displace to~to~~Top perforation', 'Over-displacement~od~%~10', 'Pump output per stroke~pump~v~0.1', 'Pump speed, strokes per minute~spm~n~40',
-'Kill fluid viscosity, Newtonian~mu~c~2~Sets the friction.', 'Pipe roughness~rough~l~0.0018',
+'Kill fluid viscosity, Newtonian~mu~c~2~Sets the friction.', 'Kill fluid rheology for friction~rheo~~Newtonian~Or a [[complfluids]] fluid (provisional).', 'Pipe roughness~rough~l~0.0018',
 'Pressure given at~gdir~~Surface, find bottomhole', 'Known pressure~gp~p~1500', 'Column TVD~gtvd~L~10000'],
 outputs: ['Bullhead Volume~Total and strokes.', 'Surface Pressure Limits~Start and end; pump pressure with friction.'],
 verdicts: ['✓~overbalance at the top~It kills the well.', '✗~below the balance density~It will not kill: use a heavier fluid.',
@@ -10599,19 +10601,20 @@ verdictCases: [{ wk_kwo: '10' }, { wk_kwo: '10.5' }, { wk_fg: '10.6' }, { wk_tpm
 example: { title: DEF, setup: ['{{5400|pressure}} at {{10000|length}}, overbalance {{200|pressure}}, the default tubing and casing.'],
 result: ['Kill weight {{10.77|densityLiquid|2}}, {{10.8|densityLiquid|1}} used; {{76.7|volume|1}} pumped, 767 strokes; maximum surface pressure {{6812|pressure}} at the start.'],
 check: PG({ 'wellkill.kwf': 10.769, 'wellkill.strokes': 767, 'wellkill.maspStart': 6812 }) },
-pitfalls: ['Static pressures: no gas migration.'],
+pitfalls: ['Static pressures: no gas migration.', 'A rheology fluid in turbulent flow reads lower friction than the Newtonian rule.'],
 refs: [{ std: 'API RP 59', note: 'well control' }, { std: 'API RP 13J', note: 'brines' }],
 related: ['complfluids', 'casing'],
 shots: [Sh('view', 'both', 'Well Kill input cards', '', ['#wk_pres~1']), Sh('res', 'desktop', 'Kill Fluid box', RES, [], { target: '#wk_res .rbox' })]
 }),
-complfluids: Gd('complfluids', '9d1cd367', 'cmf_', {
+complfluids: Gd('complfluids', '50a7a3fd', 'cmf_', {
 keywords: ['cement', 'slurry'],
-notDocumented: ['calc~step 3', 'bcalc~step 5'],
+notDocumented: ['calc~step 3', 'bcalc~step 5', '^cmf_rh_\\w+$~Fluid Rheology card (the step)'],
 purpose: 'Neat cement slurry water, yield, sacks and volumes, and the density of a blend of two clear brines.',
 what: ['Water, yield and volume of a neat slurry from its density; the blend of two brines and the volumes for a target density.'],
 when: ['A cement plug or casing job.', 'Making a brine from two stock brines.'],
 steps: [{ t: 'Select **Cement & Brines**' + TS, shot: 'view' }, 'In **Cement Slurry** ①, enter the sizes, depths and **Open-hole excess**.',
-{ t: 'Enter the **Slurry density**, select **Calculate** and read **Slurry Design**.', shot: 'res' }, 'In **Brine Blending**, choose **Brine A** and **Brine B**.', 'Enter a **Target density**; read the cautions.'],
+{ t: 'Enter the **Slurry density**, select **Calculate** and read **Slurry Design**.', shot: 'res' }, 'In **Brine Blending**, choose **Brine A** and **Brine B**.', 'Enter a **Target density**; read the cautions.',
+'Open **Fluid Rheology**: rotational-viscometer dial readings θ600 … θ3, **Fit** (Newtonian, Bingham, power law, Herschel-Bulkley; provisional), **Save as fluid**: the project list (8) for [[bottomsup]] and [[wellkill]].'],
 inputs: ['Hole diameter~dh~l~8.5', 'Casing OD~od~l~7', 'Casing ID~cid~l~6.276', 'Casing shoe depth, MD~shoe~L~10000', 'Top of cement, MD~toc~L~8000', 'Shoe track length~track~L~80',
 'Open-hole excess~ex~%~20', 'Slurry density~rho~d~15.8', 'Cement specific gravity~sgc~s~3.14', 'Sack weight~sack~m~94', 'Brine A~a~~CaBr2', 'Brine A density~ra~d~14.2',
 'Brine A volume~va~v~100', 'Brine B~b~~CaCl2', 'Brine B density~rb~d~11.6', 'Brine B volume~vb~v~100', 'Target density, optional~tgt~d~13.0', 'Final blend volume for the target~vt~v~300'],
@@ -11087,7 +11090,10 @@ S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings
 S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },
 { id: 'apb', title: 'Space out the seals and check annulus pressure', purpose: 'Tubing movement and trapped-annulus pressure over the test steps.', steps: [
 S('testlog', 'Log the periods of the test.', 'periods'),
-S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] }];
+S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] },
+{ id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
+S('wellperf', 'Run worst-case discharge in step ⑤.', 'rate per path'),
+S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },
@@ -11122,7 +11128,11 @@ intermittent: { term: 'intermittent production', def: 'Producing a weak well in 
 ballooning: { term: 'ballooning', def: 'Tubing shortens when its inside pressure rises more than the outside (and lengthens the other way).' },
 fictitious: { term: 'fictitious force', def: 'Packer bore area times the inside minus outside pressure at the packer; above zero it buckles the tubing.' },
 slackoff: { term: 'slack-off', def: 'Tubing weight set down on a landed packer.' },
-sealtravel: { term: 'seal travel', variants: ['space-out'], def: 'The seals\' up and down movement over all steps; with a margin, the seal length needed.' } };
+sealtravel: { term: 'seal travel', variants: ['space-out'], def: 'The seals\' up and down movement over all steps; with a margin, the seal length needed.' },
+ecd: { term: 'ECD', variants: ['equivalent circulating density'], def: 'Bottom-hole pressure while circulating, as a mud weight: static column plus annulus friction.' },
+yp: { term: 'yield point', variants: ['YP'], def: 'Bingham-plastic stress at zero shear rate, from the dial readings.' },
+wcd: { term: 'worst-case discharge', variants: ['WCD'], def: 'The rate an uncontrolled well makes through an open path.' },
+dynkill: { term: 'dynamic kill', def: 'Stopping an open flow by pumping: column weight plus friction.' } };
 
 var faq = [
 { id: 'pressure', q: 'Which pressure goes where in the Well Test Simulator?', a: [L([
@@ -11498,7 +11508,7 @@ testlog: {
 },
 
 bottomsup: {
-  route: 'bottomsup', reviewed: V, reviewedSrc: '5beb6488', units: 'dual',
+  route: 'bottomsup', reviewed: V, reviewedSrc: 'b65cf945', units: 'dual',
   keywords: ['lag time', 'returns', 'sample arrival'],
   purpose: 'Time for fluid at the bottom of the tubing to reach surface at a given rate.',
   what: ['Tubing volume ÷ rate: when a sample, a [[glossary#cushion|cushion]] tail or a pill reaches surface.'],
@@ -11508,7 +11518,10 @@ bottomsup: {
     { t: 'Enter the **Flow Rate** ①.' },
     { t: 'Enter the **Tubing Volume** ②, from [[casing]].' },
     { t: 'Select **Calculate** ③: minutes and HH:MM:SS.' },
+    { t: 'Open **Circulation hydraulics**. **① Circulate**: strings, hole, fluid, rate: pump pressure, BHP, [[glossary#ecd|ECD]], EMW at bottom with back pressure, bottoms-up forward and reverse.' },
+    { t: '**② Trip (surge / swab)**: surge and swab EMW, the fastest safe trip (clinging constant 0.45, assumed). Provisional.' },
   ],
+  notDocumented: [{ pattern: '^circ_\\w+$', why: 'Circulation hydraulics card (the steps)' }],
   inputs: [
     { label: 'Flow Rate', id: 'bu_q', def: '{{5000|liquidRate}}', text: 'Displacement rate; above zero.' },
     { label: 'Tubing Volume', id: 'bu_vol', def: '{{25|volume}}', text: 'Bottom to surface; above zero.' },
@@ -11518,7 +11531,7 @@ bottomsup: {
     setup: ['**Flow Rate** {{2400|liquidRate}}, **Tubing Volume** {{58|volume}}.'],
     result: ['**34.8 minutes** (0:34:48).'],
     check: { kind: 'page', calc: 'calcBottomsUp', set: { bu_q: '2400', bu_vol: '58' }, expectText: ['34.8 minutes', '0:34:48'] } },
-  tips: ['Add the surface line volume for arrival at the separator.'],
+  tips: ['Add the surface line volume for arrival at the separator.', 'The card takes the strings from [[wellperf]]; its string volume can fill **Tubing Volume**.'],
   pitfalls: ['A gassy stream arrives sooner: the time is a guide.'],
   noRefs: 'Volume ÷ rate; no standard applies.',
   related: ['casing', 'wts'],
@@ -11527,7 +11540,7 @@ bottomsup: {
 },
 
 casing: {
-  route: 'casing', reviewed: V, reviewedSrc: 'c1a40bbc', units: 'dual',
+  route: 'casing', reviewed: V, reviewedSrc: '6778cc64', units: 'dual',
   keywords: ['annulus', 'capacity', 'drift', 'tubular'],
   purpose: 'Capacity and volume of casing, tubing and the annulus, from the shared tubular table.',
   what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],
