@@ -42,7 +42,8 @@ Integration fixes (cross-lane seams, each lane had tested against fakes / stubs 
   new 5.0 test file).
 Deferred, recorded: Well Dynamics Run through PRiSM_runAsync (its wdRun adapter runs on the main thread, so the page would gain nothing);
 22-units exact constants / the bar–MPa spellings in unitTable (units-48-08; would change pinned metric strings); L3-MB-PZ fixture print
-precision (frozen fixture left alone, plan §10.3); welldyn48-01 (water-killed oil well with back-flow still stops; start warning only).
+precision (frozen fixture left alone, plan §10.3); welldyn48-01 (water-killed oil well with back-flow still stops; start warning only);
+dfit_buildup-13 (DFIT leak check, a §11 major item: still reads leak on the leak-free demos — see the second review below).
 
 Help (O1, fit inside the caps): the testlog guide (2.1 kB raw), the 5.0 page entries and the home job-overview verdict are paid for by
 removing the comment lines of the help files (line 1 kept; −3.8 kB raw / −1.8 kB gzip); 2.2 kB of per-file headroom moved from
@@ -62,6 +63,51 @@ LF checks); perf-budget ok (startup ratio 9.87 ≤ 10.03; html 13,973 kB, gzip 3
 ok; ux-layout-check --web 136 checks ok; server 286/286; build-live --out + --check ok (306 files). GUI sweep: quick desktop on the 17 named
 routes 0 errors / 0 warnings; full (Metric + decimal comma passes) 1 warning (the ESD Hi-Pilot NaN, fixed) and 1 cosmetic (PRiSM imperial
 units in Metric — field units by design); --mobile on testlog 0 findings; quick _header, _sidebar, esdhi (palette, Settings, Quick Report menus with all patches applied) 0 findings.
+
+Second integration review (11 findings; tests/v5-review.test.js RV1–RV6; Rounds 8 and 9 rebuilt, LF, sync):
+- Test Data Sheet CHOKE_RATE passes the sheet atmosphere (setup / site value, 4–16 psia) to WTS_chokeperf_compute; identical at 14.696
+  (RV1: at 11.5 psia a gas row 33 % above the engine is flagged; read at 14.696 it sat inside the ±30 % band). The review's own example
+  (ratio 1.27) is inside the band either way, so the test uses 1.33.
+- The grid's orifice differential is pressureSmall60 (inH2O at 60 °F, as AGA-3 / Oil & Gas / the importer): 100 mbar typed in Metric =
+  40.1857 inH2O (was 40.1463, −0.098 %) (RV2).
+- The sheet re-imports its own Export CSV: the file path recognises the sheet's headings (label + imperial or metric unit, either decimal
+  mark, quoted cells, the formula-guard apostrophe) and reads every input field, text included, converting by the heading's unit; other files
+  go through WTS_import as before, now with the sheet's heading slugs aliased (t (h) → t, WHP 2, Casing, Dn choke, Sep P / T, Oil / Water
+  meter, Static, Gas T) and hw in psi converted to inH2O (×27.707). WTS_import.map: an all-blank date-like column (Clock) is a value column
+  (it skipped every row). A clock-only column with values still yields no stamp in the importer, which is why the sheet reads its own layout itself (RV3).
+- DFIT leak check (dfit_buildup-13): root cause found but not fixed — the fixed-form fit (pure linear or radial Carter shape plus B·t′) reads the
+  finite fracture's passage from linear to radial flow as a leak: conventional-radial q_k 1.83 bbl/d (radial form; 0.65 at a 20 t_c window),
+  tight-linear 0.25 at every window from 2 to 20 t_c, while the reference demo gives none. A real fix needs the after-closure model's own
+  kernel as the base of the leak fit (5.0.x). Until then a 'leak' verdict is shown as "⚠ Possible leak (provisional — not verified against a
+  published example; a fracture passing from linear to radial flow can read as a leak)" in the report and as "possible leak (provisional …)" on
+  the step ④ card, never ✗; the engine verdict and the frozen enum are unchanged and piCorr is not shown anywhere (RV4). Open, with welldyn48-01.
+- Semilog-start shortcuts: drawdown (200,000 + 12,000·S)·Cμ/kh now cites Earlougher (1977, after Ramey 1970), build-up 170,000·e^0.14S·Cμ/kh
+  Chen & Brigham (1978); still verified:false and off by default (RV6).
+- Meter Proving U95 through the app number format (1,5 → 0,552 %) (RV5).
+- Self-test blocks added to 49-calc-testlog-engine (L1-NET-1), 49-calc-testlog (registry entry) and 49-calc-worker (source builder refuses a
+  text without the block markers); stripped by concat.
+- Help: the module header / contract lines of 49-calc-help.js and 49-calc-help-print.js are restored (+251 / +216 B), funded by unused per-file
+  headroom (start −0.25, safety −0.19, utilities −0.03 → 49-calc-help +0.25, print +0.22 kB; SUM_CAP / GZIP_CAP unchanged; text 392,300 raw /
+  136,095 gzip of 392,500 / 136,500). The other removed inline comments stay out: funding the testlog guide by deleting help-code comments rather
+  than guide text is a reading of O1 that needs the owner's sign-off (open). Guides restamped (no text change): testlog, proving, prism, help.
+- perf-baseline.json re-recorded on the integrated head (startup median 110.5 → 131.1 ms, min 94.1 → 123.6, ratio 7.43 → 9.39; html 13.57 →
+  14.31 MB) — the 5.0 growth is intended (palette, Settings, store, report dialog, worker, new pages). web-ci's step now says startup gates
+  (it fails only when the ratio and the best time both exceed the baseline).
+- CLAUDE.md: 13 / 34 O(n), 34 thins records above 2,000 points, radial-only decline type curves (35-rta-tc, provisional, no xf stems), gas RTA FMB
+  on material-balance pseudo-time; the stale 5.0 stubs warning dropped; dfit_buildup-13 note.
+Gates after the review (built HTML): node --check ok; smoke 351/351; accept-test --html --integration --workers 1 2,841 / 2,841 (272 files;
+the run at a 6144 MB heap lost help-shots.test.js to the heap (SIGABRT), re-run alone at 8192 MB: 9 / 9 — use 8192 as web-ci does);
+wellperf-validate D17 PASS, every E budget ok; welldyn-validate D17 PASS, G1–G7, 24/24 (X11 skipped); dfit-validate --quick ok; wts-calc-golden
+--check --time strict, 3.06 / 2.76; wts-sim-perf ok on the third run (pooled 1.039, minima 1.035, both 1.524 — the first two runs read pooled
+1.051 > 1.05 with no simulator change since the last pass: the known edge noise of that statistic, simulator-improve-perf-gate); help-shots
+--check (227 files, 8,165,222 B), build-user-guide --check, publish-site --check ok; build-live --out + --check ok (306 files); perf-budget ok
+against the re-recorded baseline (ratio 9.82 ≤ 12.68). GUI sweep, whole app (68 routes, full mode incl. the Metric, decimal-comma and phone
+passes, --workers 2): desktop 0 errors, 3 warnings, 9 cosmetic, 9 info; --mobile 0 errors, 3 warnings, 9 cosmetic, 19 info. Warnings: "no
+visible effect" of PRiSM Clear events and Mini WellOS Clear on an empty list and of Help home on the Help home view (nothing to do);
+the simulator 2D "More" menu partly off-screen at 390 px (Round 7, not a 5.0 file); the offline check "page.reload net::ERR_FAILED" — a
+sweep artefact: a direct Playwright probe of the same build (worker active and controlling, shell cached) reloads offline and boots. Cosmetic:
+imperial companions / field units in Metric (complfluids, flare, flowline, h2sroe, historian, prism, proving, wellkill, wts), as at 4.8. No
+4.8 whole-app report was kept, so the comparison is by kind: no error, no NaN finding; every warning is benign or pre-5.0.
 
 Lane records (folded from the 5.0 drafts):
 

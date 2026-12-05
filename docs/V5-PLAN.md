@@ -1227,6 +1227,14 @@ refine wall-clock cap (§10.6). Gates: see PROJECT-NOTES 5.0 (smoke 351/351, `__
 quick, golden, sim perf, wts3d 147/149, perf-budget, help / guide / publish checks, ux-layout --web, server 286/286, live bundle check,
 GUI sweep). No DB migration. Not pushed, not deployed.
 
+**Second review (2026-12-05).** Fixed: Test Data Sheet CHOKE_RATE atmosphere, hw on the 60 °F basis, own-CSV re-import (and an all-blank date
+column in WTS_import), proving U95 format, semilog-start citations, self-tests in 49-calc-testlog-engine / -testlog / -worker, help module
+headers (per-file caps moved, sums unchanged), CLAUDE.md limitations, perf baseline re-recorded (startup 110.5 → 131.1 ms median, intended)
+with the CI step renamed (tests/v5-review.test.js RV1–RV6). Open: dfit_buildup-13 — the leak fit reads the linear → radial passage of the
+leak-free demos as a leak (root cause found, fix 5.0.x); the verdict is shown as a provisional possible leak, never ✗. Owner sign-off pending:
+funding the testlog guide by help-code comments (O1 reading). §5.5 whole-app GUI sweep run (desktop and --mobile, 68 routes, Metric /
+decimal comma / phone): 0 errors; warnings benign or pre-5.0 (PROJECT-NOTES 5.0). Gates: PROJECT-NOTES 5.0.
+
 ---
 
 ## 11. Re-audit intake (4.8 re-audit, 2026-12-04, of f1b386d)
