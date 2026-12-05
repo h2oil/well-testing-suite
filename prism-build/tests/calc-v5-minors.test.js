@@ -253,4 +253,63 @@ module.exports = [
       assert.ok(c.errors.some((e) => /above 8\.83 ppg \(water \+ 0\.5 ppg\)/.test(e)), c.errors.join(' | '));
     },
   },
+  {
+    name: 'V5 M14 Indirect Heater (host patch C1): with liquid flowing the mixture J-T target (21.0 °C, gas + liquid energy balance, provisional) is shown beside the gas-only verdict (32.4 °C); no J-T rows at zero gas; SG > 1 warning',
+    wp: WP, opts: { hostPatches: ['v5-calc'] },
+    run(app, assert) {
+      app.hook.nav('heater'); app.flush(5);
+      const set = (id, v) => { app.el(id).value = String(v); };
+      set('ih_qg', 10); set('ih_p', 1000); set('ih_pdn', 500);
+      app.win.calcHeater();
+      const jt = app.win.WTS_state.heater.jt, H = app.win.WTS_gaspvt_enthalpy, sg = 0.65, P1 = 1014.696, P2 = 514.696;
+      // independent energy balance (hand loop, not the patch's function): n·h(P1,t1) + C·t1 = n·h(P2,t2) + C·t2
+      const molS = 10e6 / (10.7316 * 519.67 / 14.696) * 453.59237 / 86400, C = 8.39535 * 2.716;
+      const hm = (p, t) => H({ sg, p, t }).h_Jmol;
+      const t2 = (t1) => { const h1 = hm(P1, t1); let lo = t1 - 100, hi = t1; for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (molS * (hm(P2, m) - h1) + C * 1000 * (m - t1) / 1.8 > 0) hi = m; else lo = m; } return (lo + hi) / 2; };
+      let lo = jt.targetF, hi = 200; for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (t2(m) < jt.targetF) lo = m; else hi = m; }
+      assert.near((jt.tOutMinF - 32) / 1.8, 32.4, 0.05, 'gas-only target unchanged');
+      assert.near((jt.mix.tOutMinF - 32) / 1.8, (hi - 32) / 1.8, 0.05, 'mixture target = hand energy balance ' + ((hi - 32) / 1.8).toFixed(2));
+      assert.near((jt.mix.tOutMinF - 32) / 1.8, 21.0, 0.1, 'audit value 21.0 °C');
+      assert.strictEqual(jt.mix.verified, false);
+      assert.ok(/provisional, not verified against a published example/.test(app.el('ih_res').textContent));
+      set('ih_qg', 0); app.win.calcHeater();
+      assert.strictEqual(app.win.WTS_state.heater.jt, null, 'no J-T target without gas');
+      assert.ok(/No gas through the coil/.test(app.el('ih_res').textContent) && !/✓ The outlet temperature keeps/.test(app.el('ih_res').textContent));
+      set('ih_qg', 10); set('ih_gsg', 1.4); app.win.calcHeater();
+      assert.ok(/caps it at 1\.0/.test(app.el('ih_res').textContent), 'SG note');
+    },
+  },
+  {
+    name: 'V5 M15 Separator Handling (host patch C2 / C3): downstream ≥ operating pressure is refused (was a silent 1 psi PCV ΔP); a failing retention never reads as the target (2.99 min, not "3 min < target 3 min")',
+    wp: WP, opts: { hostPatches: ['v5-calc'] },
+    run(app, assert) {
+      app.hook.nav('sephand'); app.flush(5);
+      app.el('sh_pd').value = '600'; app.win.calcSepHandling();
+      assert.ok(/Downstream pressure must be below the operating pressure/.test(app.el('sh_res').textContent), app.el('sh_res').textContent.slice(0, 120));
+      app.el('sh_pd').value = '100'; app.el('sh_len').value = '16.81'; app.win.calcSepHandling();
+      const e = app.win.WTS_state.sephand, t = app.el('sh_res').textContent;
+      assert.ok(e.retOil_min < 3 && e.retOil_min > 2.99, 'retention ' + e.retOil_min);
+      assert.ok(!/3 min < target 3 min/.test(t) && /2\.99 min < target 3 min/.test(t), t.slice(0, 400));
+    },
+  },
+  {
+    name: 'V5 M16 AGA-3 (host patch C4): a low-flow case reports the true pipe Reynolds number (4·ṁ/(π·D·μ)) with a below-4,000 warning, the rate unchanged; μ > 1 cP refused, 5 cP warned',
+    wp: WP, opts: { hostPatches: ['v5-calc'] },
+    run(app, assert) {
+      const A = app.win.WTS_aga3_compute;
+      const IN = { D: 2.067, d: 0.5, hw: 0.5, Ps: 5, TfF: 60, SG: 0.65, co2: 0, h2s: 0, TbF: 60, Pb: 14.73, tap: 'flange' };
+      const r = A(app.toWin(IN));
+      assert.ok(r.ok, (r.errors || []).join(' | '));
+      // hand: Re_D = 4·ṁ/(π·D·μ), ṁ = Qv/3600·ρb, ρb = Pb·28.9625·Gi/(Zb·10.7316·Tb), μ 0.012 cP = 0.012·6.7197e-4 lb/(ft·s)
+      const rhoB = 14.73 * 28.9625 * r.Gi / (r.Zb * 10.7316 * 519.67), re = 4 * (r.Qv / 3600 * rhoB) / (Math.PI * 2.067 / 12 * 0.012 * 6.7197e-4);
+      assert.near(r.ReD_raw, re, 2e-3 * re, 'true Re_D ' + re.toFixed(0));
+      assert.ok(r.ReD_raw < 4000 && r.Re_D === 4000, 'Cd still at the 4,000 floor (numbers unchanged)');
+      assert.ok(r.warnings.some((w) => /below 4,000/.test(w)), r.warnings.join(' | '));
+      assert.strictEqual(A(app.toWin(Object.assign({}, IN, { mu: 1e12 }))).ok, false, 'μ 1e12 refused');
+      const w5 = A(app.toWin(Object.assign({}, IN, { hw: 50, Ps: 500, mu: 0.5 })));
+      assert.ok(w5.ok && w5.warnings.some((w) => /outside the usual 0\.005–0\.1 cP/.test(w)), 'μ range warning');
+      const big = A(app.toWin(Object.assign({}, IN, { D: 4.026, d: 2, hw: 50, Ps: 500 })));
+      assert.ok(!big.warnings.some((w) => /below 4,000|outside the usual/.test(w)), 'a normal case gets no new warning');
+    },
+  },
 ];
