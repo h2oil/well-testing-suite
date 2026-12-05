@@ -503,15 +503,22 @@
         });
         if (cur.length >= 5) runs.push(cur);
         var inRuns = runs.reduce(function (a, r) { return a + r.length; }, 0);
-        if (runs.length && inRuns >= 0.3 * rows.length) add('RATE_ALLOCATED', [].concat.apply([], runs), inRuns + ' of ' + rows.length + ' rows sit in runs of an identical rate (≥ 5 rows): the rates look allocated rather than measured — normalised rates will show steps.');
+        // one constant-rate run is a constant-rate test; three or more plateaus covering ≥ 30 % of the rows look like allocation
+        if (runs.length >= 3 && inRuns >= 0.3 * rows.length) add('RATE_ALLOCATED', [].concat.apply([], runs), inRuns + ' of ' + rows.length + ' rows sit in ' + runs.length + ' runs of an identical rate (≥ 5 rows each): the rates look allocated rather than measured — normalised rates will show steps.');
         // time gaps
         if (rows.length >= 4) {
             var dts = [];
             for (var g = 1; g < rows.length; g++) dts.push(rows[g].t - rows[g - 1].t);
-            var sd = dts.slice().sort(function (a, b) { return a - b; }), med = sd[Math.floor(sd.length / 2)];
+            // a gap = an interval more than 10 × the median of its neighbours (±3 intervals), so log-spaced sampling is not a gap
             var gaps = [];
-            for (var g2 = 1; g2 < rows.length; g2++) if (med > 0 && rows[g2].t - rows[g2 - 1].t > 10 * med) gaps.push(rows[g2].i);
-            if (gaps.length) add('TIME_GAP', gaps, gaps.length + ' gap(s) longer than 10 × the median sampling interval: shut-ins or missing records change the material-balance time.');
+            for (var g2 = 0; g2 < dts.length; g2++) {
+                var nb = [];
+                for (var j2 = Math.max(0, g2 - 3); j2 <= Math.min(dts.length - 1, g2 + 3); j2++) if (j2 !== g2) nb.push(dts[j2]);
+                nb.sort(function (a, b) { return a - b; });
+                var med = nb.length ? nb[Math.floor(nb.length / 2)] : 0;
+                if (med > 0 && dts[g2] > 10 * med) gaps.push(rows[g2 + 1].i);
+            }
+            if (gaps.length) add('TIME_GAP', gaps, gaps.length + ' gap(s) longer than 10 × the neighbouring sampling intervals: shut-ins or missing records change the material-balance time.');
         }
         var pi = isNum(opts.pi) ? opts.pi : null;
         if (pi === null && typeof G.PRiSM_getWell === 'function') { try { var w = G.PRiSM_getWell(); if (w && pos(w.pi)) pi = w.pi; } catch (e) { /* none */ } }
