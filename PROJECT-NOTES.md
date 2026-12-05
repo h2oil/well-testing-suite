@@ -46,6 +46,31 @@ Integration fixes:
 - acct-lswrite-scan LS1: the raw localStorage fallbacks of 49-calc-reptpl / 49-calc-runsnap (only when WTS_lsSet is absent, the smoke stub)
   are marked `ls-raw:` and counted (1 each).
 
+Review fixes (second 5.1 review; new tests int-v51r R51-1 … R51-9; runsnap RS4 updated):
+- Verify now fails closed. The grid Verify rebuilds from (grid v / charts / blocks) and the export's decimal mark are copied into
+  `shown.head.grid` / `shown.head.dc`, so `hashes.shown` covers them; Verify, `modelOf` and the JSON diff read the hashed copy. An unknown
+  layout, a grid with no compared sheet, a missing grid engine, no `head.grid`, or a top-level `grid` / `decimalComma` that disagrees with
+  the hashed copy all read "changed". The run hash, the canon hashes and the F8 values are unchanged (`shown` is outside the run hash; the
+  F8 notHashed list still holds for the top-level fields).
+- Job workbooks no longer re-apply template blocks (the job model already applied each section's blocks): a v2 template with an
+  `allPages` block list kept the client / pages sections in the PDF but dropped them from the workbook.
+- A job page section is read in the number format it was captured in (`s.ctx`, null = point): a page captured with the point and exported
+  with 1,5 had its grouped numbers 1000× too small (and Verify agreed).
+- Snapshot JSON chunks (sheet and `jsonChunks`) never end between surrogate halves; `cellText` cleans again after the 32,767 cut. Fresh
+  exports with emoji in notes read "unchanged".
+- Values shown in exponent form keep the General format (1.000e-6 no longer shows as 0.000).
+- PRiSM `reportModel()` no longer carries a 'Report date' row (the date is `model.date`), so two builds of one analysis give equal outputs /
+  run hashes; the history plot carries Rate / Model rate (own column pairs).
+- Run snapshots record the release version (`WTS_appVersion`), not the truncated label text.
+- Host `_thText`: a `name<br>unit` header is collected as `name (unit)` (Well Performance fluid table, Test Log rates) in every export.
+- Gates after the review fixes (head of this commit, built HTML, LF): smoke 355/355; accept-test --html --integration --workers 1 (6144 MB)
+  2,943 tests in 283 files, 2,934 pass, the 9 help-shots tests aborted on heap (pass alone at 8192 MB, 9/9); welldyn-validate ok (D17 PASS,
+  24/24, 1 skipped); wellperf-validate D17 PASS, 62/62, budgets ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.90 / 2.79);
+  wts-sim-perf ok on the second run (the first read pooled 1.074 > 1.05 with a parallel agent running; minima 1.033); help-shots /
+  build-user-guide / publish-site --check ok; build-live --out / --check ok (306 files). No server/ or 66–69 change.
+- Help: the workbook task says "select" and names ⋯ Tools on a phone (start 23,099 of 23,100 B; sum 393,199 of 393,200 B; caps unchanged);
+  the prism guide restamped (36-report source changed, no text change).
+
 Help (OD51-2 default: raise by the measured need, no shots): one "How do I…" task (Export a workbook and check it later; tasks 17 → 18, limit
 10–18) and two lines in Getting started → Reports (the Workbook button, PRiSM Tab 7, Quick Report templates, template blocks / page default /
 device / build when a run finishes) — in start rather than the overview file (start's Reports section is the export section). Measured
