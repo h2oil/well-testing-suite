@@ -5,14 +5,22 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 5.3 (draft)
+## 2026-12-05 — v5.3 release: Blowout, kill and hydraulics
 
+Integration of Wave 0 and the two 5.3 lanes (docs/V5X-PLAN.md §5.3; records §5.3.15) on c77ca82 (5.2 as merged), branch v53/int: v53/w0, then
+v53/L1, v53/L2 with --no-ff. Conflicts only in PROJECT-NOTES (union); every lane source / test file equals its lane copy. Round 9 rebuilt (Rounds 4
+and 6 as built by Wave 0; rebuild-check ok), the eight host patches applied in order (help → wts → v5-report → v5-shell → v5-calc → v51-xlsx →
+v51-tpl → v53; only v53 B1 new: the Circulation hydraulics card mounts on Bottoms Up), www synced, HTML LF (210,763 lines, 15.04 MB). Owner
+decisions O53-1 … O53-8 at their defaults. Both platforms; no web-only item, no accounts item, no server change, no DB migration (ACCT blocks
+unchanged); App Store 5.3.
+
+Lanes (folded from the drafts):
 - **5.3/L1 — Hydraulics** (branch `v53/L1`, docs/V5X-PLAN.md §5.3.6, lane record in §5.3.15): new data module `49-calc-hydraulics.js`
   (`WTS_hydraulics`: rheology from rotational-viscometer dial readings — Newtonian, Bingham plastic, two-region power law, Herschel-Bulkley with
   RSS per model; exact laminar flow in pipe and narrow-slot annulus, the Well Kill Newtonian pipe friction copied bit for bit, the Newtonian annulus
   rule, a smooth-wall generalised-Reynolds turbulent fit for the rheology models (0.640× the Newtonian annulus rule at the dynamic-kill conditions,
   stated); circulation pump pressure / BHP / ECD / EMW incl. back pressure / bottoms-up both ways; surge / swab with K_c 0.45 ASSUMED), the
-  "Circulation hydraulics" card on Bottoms Up (`49-calc-circ.js`, mounted by `v53-host-patch.js` B1 — not applied to the committed HTML), and the
+  "Circulation hydraulics" card on Bottoms Up (`49-calc-circ.js`, mounted by `v53-host-patch.js` B1, applied at integration), and the
   "Fluid Rheology" card + project fluid list `wts_rheo_fluids` on Cement & Completion Fluids (`49-calc-fluids.js`). Every method provisional (D17);
   fixture numbers reproduced (n_p 0.71947, ECD 10.3022, EMW at bottom 10.6869, surge EMW 10.3124, ratio 0.6402). Tests hydr-rheology / -flow / -surge /
   -circ, fluids-rheo (34).
@@ -24,6 +32,24 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   until used; WTS_wellkill_compute identical to the frozen 5.2 copy without them), `49-calc-wp-model.js` (`wcd` appended to TABLE_KEYS after
   integrity). Every method provisional. Tests wk-dynamic 8, wcd-engine 8, wcd-page 5, wk-v53 4 (fail on v53/w0, pass here); WTS_hydraulics
   is the Wave-0 stub on the lane branch, so the L2 tests load the contract double tests/_v53-hyd-double.js until 5.3/L1 merges.
+
+Integration fixes: V53P3 builds its baseline with `unpatchedHtml(['v53'])` (B1 is on disk); acct-lswrite-scan counts the reviewed WTS_lsSet
+fallback of 49-calc-fluids.js (1); UA10 (units-f47) allows the tubular designations (lb/ft ×411) of the circulation card's string / casing
+selects on bottomsup, and the circ YP label reads "(dial units)" (the imperial gloss is gone in Metric).
+Help (O53-1 default, measured need, no new shots): bottomsup circulation steps, wellkill dynamic kill + rheology select, complfluids rheology card,
+wellperf part "Open-flow rate" (worst-case discharge), task dkill (20 → 21) and glossary ECD / yield point / worst-case discharge / dynamic kill;
+reviewedSrc restamped for wellkill / casing (6778cc64), complfluids (50a7a3fd), bottomsup (b65cf945). Caps to the measured sizes: start 25.19,
+welltest 42.24, production 69.47, safety 35.97 kB; SUM 401.53 kB raw (401,527) / GZIP 139.4 kB (139,399); serialised guide caps wellperf
+23.5 → 23.9 kB (24,459 B) and wellkill 6 → 6.54 kB (6,693 B) — not named in O53-1, owner sign-off asked. Shots re-taken because help-shots
+--check flags the structural fingerprint (bottomsup, complfluids, wellkill, help, release notes; d + p): images 8,180,962 → 8,208,656 of 8,270,000 B.
+Gates (built HTML): node --check, smoke 360/360 (__V5_STUBS empty), rebuild-check ok; accept-test --html --integration --workers 1 in four
+shards at 6144 MB: 3,093 unique tests, 309 files — all pass after the integration fixes except help-shots.test.js, whose in-test spawn is
+killed by the container memory limit (as at 5.1 / 5.2); per the owner decision it ran split: its 9 tests by name at 6144 MB (all pass) and
+help-shots --check alone at 8192 MB (ok). wellperf-validate D17 PASS, 62/62, E ok (3 rows "ms over cap", no --strict); welldyn-validate D17
+PASS, 24/24 (1 skipped), timing ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.995 / 2.770); wts-sim-perf NOT green on the
+pooled median (1.064 / 1.051 against 1.05; minima 1.031 / 1.033) — the unchanged 5.2 tree read 1.058 at the same time, no simulator file
+changed (machine noise, as at 5.2); wts3d-test 147/149 (the two CRLF checks); ux-layout-check --web ok (137); help-shots --check,
+build-user-guide --check, publish-site --check ok; server tests not run (no server / 66-69 change); build-live --out / --check ok.
 
 ---
 

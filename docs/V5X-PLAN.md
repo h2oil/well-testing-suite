@@ -2870,6 +2870,32 @@ without a table write — a p̄r / GOR / WC / inflow edit (WCP2) — and "Take t
 note); `wk.bullhead.rheology` is queued in the methods register (provisional, WK-RH-1; no register warning); the open card's labels end with the unit
 (metric relabel), the rounded static kill density follows Metric; `render(live)` of the WCD part returns at once on a drag solve.
 
+##### Integration and release record (2026-12-05, branch `v53/int` from `c77ca82`)
+
+Merged `v53/w0`, then `v53/L1`, then `v53/L2` (`--no-ff`; the plan's branch names `v53/lh-hyd` / `v53/lk-kill` were not used). Conflict only in
+PROJECT-NOTES (union, then folded into one 5.3 entry); every lane source / test file equals its lane copy (diff per lane against `v53/w0`).
+Round 9 rebuilt (Rounds 4 / 6 as built by the Wave 0, rebuild-check ok); host patches applied in the XR-5 order, only v53 B1 new; www synced; LF.
+Owner decisions O53-1 … O53-8 at their defaults; the release title follows the integration brief ("Blowout, kill and hydraulics"), not §5.3.10.
+- **I-1** `v53-patch` V53P3 builds its baseline with `H.unpatchedHtml(['v53'])` (B1 is on disk; the lane's suggested fix).
+- **I-2** `acct-lswrite-scan` LS1: the reviewed WTS_lsSet fallback of `49-calc-fluids.js` (wts_rheo_fluids, smoke stub only) added to MARKED (1).
+- **I-3** `units-f47` UA10: the circulation card on bottomsup carries the tubular designations (lb/ft ×411) in its string / casing selects —
+  allowed with that reason; the circ YP label "(dial units, lbf/100 ft²)" → "(dial units)" (no imperial gloss in Metric; the value is a dial reading).
+- **Help** (O53-1): text as in PROJECT-NOTES 5.3, measured +2,607 B raw / +1,032 B gzip (plan estimate 3.7 / 1.45 kB); per-file caps, SUM / GZIP and
+  two serialised guide caps (wellperf 23.9, wellkill 6.54 kB — not named in O53-1, owner sign-off asked); task limit 10–20 → 10–21. **Deviation from
+  O53-1 "no screenshots":** help-shots --check flags the structural fingerprint, so the view shots of bottomsup, complfluids, wellkill, help and the
+  release notes (d + p) were re-taken; images 8,180,962 → 8,208,656 of 8,270,000 B (cap unchanged).
+- **Gates**: smoke 360/360 (`__V5_STUBS` empty); accept-test 3,093 unique / 309 files, all pass after I-1 … I-3 except `help-shots.test.js`, run
+  split per the owner's memory decision (its 9 tests by name at 6144 MB pass; help-shots --check alone at 8192 MB ok — the full in-test spawn is
+  killed by the container memory cgroup, ≈ 7 GB); wellperf-validate D17 PASS 62/62; welldyn-validate D17 PASS 24/24; dfit-validate --quick ok;
+  wts-calc-golden ok; wts-sim-perf pooled median 1.064 / 1.051 (minima 1.031 / 1.033) vs the unchanged 5.2 tree 1.058 in the same minutes — noise,
+  no simulator file changed; wts3d 147/149; ux-layout-check --web ok (137); publish-site / build-user-guide --check ok; gui-sweep on wellkill,
+  complfluids, bottomsup, wellperf, integrity, home (desktop + phone layout + Metric + decimal comma) 0 errors, 0 warnings, 2 cosmetic (the existing
+  ppg / gal / ft³ companions on complfluids and wellkill), `--mobile` bottomsup 0 findings; a cross-card Chromium pass (Metric, decimal comma, 1280 and
+  390 px: save a fluid, WCD n 20 on the oil example → 1,816 STB/d weighted, wellkill rheology fluid + "Take the Well Performance worst case", bottomsup
+  Take the strings / Use the string volume / Trip) — no page error, NaN or horizontal scroll. Server tests not run (no server / 66-69 change; ACCT
+  blocks byte-identical); build-live --out / --check ok (306 files); no new DB migration.
+- Kept: `tests/_v53-hyd-double.js` (used only while WTS_hydraulics is a stub). The three merge commits carry no trailer lines.
+
 ---
 
 ### 5.4 — "Well path planning view" — implementation plan (revised)
