@@ -2706,6 +2706,75 @@ Gates at Wave 0:
   `gui-sweep`, `ux-layout-check`, `wts3d-test`, server tests (no server change).
 
 
+##### Lane 5.3/L2 — Blowout & kill (2026-12-05, branch `v53/L2` from `v53/w0`)
+
+Delivered (K1, K2, K3d; every method provisional, D17 — no default changed):
+- `49-calc-wp-wcd.js` **WTS_wp_wcd** `model / base / job / sample / pct` + `weighted`, `spec`, `LADDER`, `METHODS`: R-W1…W6 on a deep clone (the stored
+  model is never written; a frozen `WTS_wp_model.read()` model is accepted), the W0-C3 exit floor ladder (first rung whose solve and the next one's are
+  stable; `WCD_EXIT_FLOOR`; ≤ 12 solves per path), R-EXIT (traverse top row `vm`, `vSrc 'traverse'`, else q_g·B_g/A_top `'computed'`; Mach > 1 on a gas
+  path → THP bisection ≤ 30 solves, |Δ| < 0.5 psi, `sonic`; oil: `WCD_SONIC_OIL` warning only), R-MC (common random numbers, fixed key order, `none`
+  draws nothing, Box-Muller two uniforms), the sample rule (base exit pressure, climb ≤ 3 rungs → `floorUp`, else failed = 0), R-PCT copied whole from
+  35 `_pct`, R-WT, the sandface AOF (`R.I.aof`, else `WTS_wp_ipr.curve`), 20-bin histogram, rows ≤ 1000. Four register entries (`wcd.paths`, `wcd.sonicexit`,
+  `wcd.mc`, `wcd.weighted`; author / source text only, no title from memory).
+- `49-calc-wp-wcdui.js` **WTS_wellperf_ext.wcd** (W0-C1): step ⑤ card `wpv_wcd_card` (`.rp-skip` + `data-no-persist`, built by hand), paths / weights /
+  open-hole size, shoe, roughness, six uncertain-input rows (kmult / skin / gor / cgr / wc rows disabled with the `WTS_wp_sens.vars` reason where they do
+  not apply), n, seed, options, Run (`data-act="wcdrun"`) through `WTS_wellperf_page.ui().drive` (box `wpv_wcd_job`, kind `'wcd'`); `change()` writes one
+  field of `M.wcd`; `render()` re-fills from `M.wcd`; `resHtml()` = `''` until a result exists; after a run the box `#wpv_wcd_wrap` is inserted in `#wp_res`
+  before `#wp_valid` (the element after the extension blocks) — run spec, per-path table, weighted rate, highest P10, AOF bound, histogram `wp_cv_wcd`,
+  label lines, stale chip `wpv_wcd_stale` on `wts:wellperf-model-changed`; `studies()` two rows, `csv()` one block, `notes()` one text; `reset()` clears
+  `WTS_state.wcd` (well switch / project open).
+- `48-calc-wk-dynamic.js` **WTS_wk_dynamic** `compute / fromWcd` (R-DK1…R-DK3), register entry `wk.dynamic.killfluidonly`.
+- `48-calc-wellkill.js`: (a) `wk_rheo` (`newtonian` | `fluid`) + `wk_rh_fluid` in Completion & Pumping — both `.fg-item.rp-skip` while Newtonian;
+  `WTS_wellkill_compute` takes an optional `rheo` spec: absent / `newtonian` = the old code (no call to WTS_hydraulics), else the friction rows from
+  `WTS_hydraulics.pipe` with `friction.rheo` (provisional); engine missing / bad fluid → Newtonian + `friction.rheoFallback`; a missing fluid id → ⚠ on
+  the page. (b) card `wk_dkcard` "Dynamic Kill" after the gradient card, `.rp-skip` and its body hidden until `wk_dk_on`; inputs `wk_dk_*`; buttons
+  "Take the Well Performance worst case" / "Use the manual conduit" / Calculate; results `#wk_dkres` (static kill density + rounded, minimum rate gpm and
+  bbl/min with regime / NRe, BHP / pump pressure / HHP, pump-curve verdict, largest pump rate, fracture at the perforations (`wk_fg`) and the shoe
+  (`wk_stvd`, `wk_sfg`), MAASP rows when the stored model has an integrity record with a MAASP, grid table + margin canvas `wk_dk_cv`, R-TURB note with a
+  rheology model); `WTS_state.wkdyn`.
+- `49-calc-wp-model.js`: `'wcd'` appended after `'integrity'`, `_wcdClean` (≤ 4 kB, ≤ 6 rows one per key, n 20–1000, seed |round|, unknown keys dropped,
+  `WCD_TOO_BIG`), `read()` line.
+
+Deviations from the plan text (the shipped code wins; each proven in a test):
+1. **Open-hole pseudo-string od = hole size + 0.01 in** (wall 0.005 in, ASSUMED), not od = hole size: `WTS_wp_well` drops a string with od ≤ id
+   (`STRING_DROPPED`). The od sets only the heat-transfer outside radius (WCD2 runs relax and enthalpy on it).
+2. **`wp-integrity.test.js` WI5 pinned `integrity` as the LAST table key** (`i === TK.length − 1`); the plan said the TABLE_KEYS tests check `indexOf`
+   only. WI5 now allows exactly the later keys in order (`wcd`, then `plan`) after `integrity` — the one edit outside the lane's files (a test, not a fixture).
+3. `WTS_wp_wcd.spec` (engine) takes n ≥ 1 for a direct call (tests run n = 8, MC-2 n = 5); the stored record keeps 20–1000.
+4. The run uses the page Job driver, not `PRiSM_runAsync('study')` (W53-C8: a WCD run and a Studies-tab job would abort each other).
+5. The WCD card converts its inputs itself (the 5.0 integrity-card pattern: display ↔ canonical through `ui().dv / fromDisp`) instead of `tagInput`
+   (the ext `change()` does not run in the canonical context). The wellkill pump curve and the grid lists are typed in field units (gpm, psi, ppg) in
+   both unit systems (labelled), so a unit switch never re-reads typed text.
+6. Every uncertain key that does not apply to the model (VARS types or inflow model: `gor` on a gas well, `cgr` / `wc` per fluid type, `kmult` / `skin`
+   on a non-Darcy IPR) is off and draws nothing (`WCD_VAR_UNSUPPORTED`), not only kmult / skin; a row with a bad distribution is off (`WCD_DIST_BAD`);
+   sampled values outside a VARS range are clamped (`WCD_CLAMPED`). The applicability probe calls the VARS setter once on a clone.
+7. `fromWcd` injection path: annulus blowout → down the tubing (its segments); tubing / open-hole blowout → `none` (a separate line, no pump pressure).
+   The speed of sound uses the separator gas gravity `fluid.sgg` (ASSUMED; not the well-stream gravity) and mole fractions = model mol % / 100.
+8. R-DK1 bisection stops at |Δq| < 1e-6 gpm (inside the plan's 0.01 gpm) so q_min reproduces 527.71 to half a unit of the fixture.
+9. `WTS_hydraulics` is the Wave-0 stub on this branch (5.3/L1 builds it in parallel): the engines treat the stub / a `NOT_BUILT` answer as
+   `MISSING_ENGINE`; the 5.3/L2 tests load the contract double `tests/_v53-hyd-double.js` (R-NEWT pipe / annulus exactly, laminar R-LAM for the others)
+   **only while** `49-calc-hydraulics.js` is the stub, and assert only frozen FLOW fields and R-NEWT fixture values, so they run unchanged on the real
+   engine after the merge (integrator: re-run wk-dynamic / wk-v53 after merging 5.3/L1; WK-RH-1 checks HYD-LAM-2 within 0.3 %).
+
+Numbers (fixture §5.3.8; tolerance half a unit of the printed precision): DK-1 10.0 / ppgUp 10.0 / dead0; DK-1b 10.15228 / 10.2 / dead0 at exactly ρ_s
+(1e-6 lighter → not dead, q_min < 5 gpm); DK-2 q_min 527.71 gpm, 12.564 bbl/min, V 7.9433, NRe 100,154, f 0.0053637, BHP = 5,200; DK-3 p_pump 3,639.1 psi,
+HHP 1,120, p_max 3,861.5, largest pump rate 539.71 gpm at 3,801.5; DK-4 all six margins; shoe hand check 3,120 psi (TVD 6,000 ft). MC-1 five draws,
+MC-2 P90 6,964.412 / P50 7,509.098 / P10 8,026.081 / mean 7,526.723 (stub solver), MC-3 x1 1.68617, WT-1 25,640 (0.9 → ✗), PCT = the 35 text (n = 1, ∞
+neighbour). Nodal (expected:null, regression pins in WCD6): FIX.oilWell tubing 1,816.06 STB/d at the 10 psig floor, FIX.gasWell tubing 15,077.6 Mscf/d at the
+75 psig floor (= the Wave-0 measurement), subsonic (Mach 0.11 / 0.47). Probe (information): oil with a 7" casing over the tubing — tubing 1,816 (10 psig),
+annulus 2,938 (0), open hole 6.125" from 7,700 ft 370 (0); gas — 15,078 (75), 17,672 (25), 17,839 (10); AOF 6,000 STB/d / 17,913 Mscf/d.
+Timing (vm harness, ≈ 40–50 ms per solve): base 3 paths oil 8 solves 0.4 s, gas 18 solves 0.9 s; job n = 20 × 3 paths 3.4 / 4.3 s. Dynamic kill
+compute with a 10 × 12 grid 1.5–3 ms single conduit, ≈ 20 ms with 40 segments (budgets 30 / 150 ms; with the double). Chromium WCD timing not measured.
+
+Tests (all fail on `v53/w0`, pass here; run per file, `--sources`, 4096 MB): wk-dynamic 8, wcd-engine 8, wcd-page 5, wk-v53 4 (25).
+Gates: smoke 360 / 360; `node --check` of the extracted script; `rebuild-check` ok (Round 9 rebuilt, www synced, HTML LF); `wellperf-validate.js --html
+--gate --check --time` D17 PASS, 62 / 62 cross-checks, budgets "E ok" (one row "ms over cap", the known relative-cap note); regressions green: v53-shapes 6,
+v53-names 1, wp-integrity 7, methods-register 6, v5-shapes 9, v5-names 1, v5x-52-shapes 6, wellperf-identity 10, wellperf-page 14, wellperf-shapes 4,
+wellperf-v5 7, report-snapshots 2, d17-sprint 4, calc-wellkill 8, calc-review-pvt-wellkill 4; `int-v5` IV1 red only for `WTS_circUi`, `WTS_hydraulics`
+(5.3/L1 stubs, by design until the merge). `gui-sweep.js --route wellkill,wellperf` desktop and `--mobile`: 0 errors / 0 warnings, one cosmetic
+finding that predates 5.3 (the ppg triple and the tubular labels on wellkill in Metric). Not run: the full `accept-test --integration`, help tests
+(no help text written; the integrator restamps `reviewedSrc` of wellkill — the page source changed — and writes the help need of §5.3.11).
+
 ---
 
 ### 5.4 — "Well path planning view" — implementation plan (revised)
