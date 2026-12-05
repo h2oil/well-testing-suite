@@ -796,6 +796,9 @@ of `canon(model)`. Harness timings (vm, small job): final model 2 ms, .docx 2 ms
 - *Check report* compares a fingerprint printed on an exported file (pasted, or read from a .docx footer — stored, or deflated through
   `DecompressionStream`) with the fingerprints the app gives now (the active page re-collected canonically + every template); "unchanged / changed
   since export", plus the journal's export entry when known. It cannot read edits made inside a PDF (compressed text) and says so.
+- *Canonical scope.* A page is re-collected canonically only when a context switch re-runs its shown results synchronously (plug-in
+  calculators, host pages in `__UNIT_RECALC`, the Round-5 pages); the job model is built inside ONE canonical switch (live sections, rates,
+  the active page's re-collection), restored in `finally`.
 - *Synchronous SHA-256* for the export paths (a popup must open in the click; the iOS bridge calls `buildReportHTML(title, body)` itself, so the line
   is part of the body). It equals crypto.subtle (tested); `fingerprint()` keeps the contract (Promise, crypto.subtle; hash16 labelled without it).
   5.1 `WTS_runSnap` can reuse `WTS_report.sha256` (one hash definition, X-D5).
@@ -821,10 +824,16 @@ of `canon(model)`. Harness timings (vm, small job): final model 2 ms, .docx 2 ms
   R0-C3 `WTS_report.exportXLSX(scope)` and `WTS_docx.build(model, {date})` (the export passes no date → now); R0-C4 `WTS_report.canon(model)` = the
   exact text hashed (`PRiSM_autoInterp.canon(projection, 'inputs')`).
 
-**Gates.** `node --check` of the main script built from sources with and without the patch; smoke 351 / 351 on both; `v5-patches`, `v5-names`,
-`v5-shapes` pass; RS1 / RS2 pins unchanged with the patch (RV1); the affected existing test files (≈ 60, incl. acct-*, buildup-page, calc-*,
-cheminj-*, dfit-*, fmt-f47, units-f47, units-sweep, historian, livedata-*, platform-*, wellperf-*, welldyn-page, wp*, help-page) pass with the
-patch applied in memory and without it; audit / docx / report-v5 fail on `v5/w0` (except the static AJ6) and pass here.
+**Gates.** `node --check` of the main script built from sources with and without the patch; smoke 351 / 351 on both (`--main`; WTS_docx /
+WTS_audit no longer stubs); `v5-patches`, `v5-names`, `v5-shapes` pass; RS1 / RS2 pins unchanged with the patch (RV1); snapshot ≤ 60 kB per page
+(RV1); every non-help test file (237 files, incl. help-page) passes with the patch applied in memory (scratch wrapper around `loadApp`, one process
+at a time) on the final code, except `wts-equipment` WTSEQ "--sources = --html" — expected on a lane branch: rounds 6, 8 and 9 and the www sync were
+NOT rebuilt / committed here, so `--html`, `rebuild-check.js` and that self-check pass only after the integrator rebuilds. Without the patch the
+files touching 36 / 30 / the template pins were re-run (wp9-report, dfit-hooks, dfit-ui, wts-ck101-host, wts-host-lp, wp7-ui, wp10-tools,
+prism-skincheck, platform-reports, buildup-page): pass. audit / docx / report-v5 fail on `v5/w0` (except the static AJ6) and pass here. RV13: the
+ten RS1 pages give the same fingerprint in Imperial, Metric, 1,5 and Metric + 1,5 and are restored as shown; a host page outside `__UNIT_RECALC`
+(chokecnv) is taken as shown with its context; the final-template job fingerprint is invariant over the four contexts, also with the active page
+captured in Metric.
 
 ### 10.9 Integration and release record
 *(empty)*
