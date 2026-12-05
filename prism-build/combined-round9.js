@@ -33865,23 +33865,522 @@ pipesz: {
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-circ ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-circ.js — release 5.3 WAVE-0 STUB (docs/V5X-PLAN.md §5.3.6 lane 5.3/L1; fixture tests/_v5x-53-shapes.js).
-// Lane 5.3/L1 replaces this file: the "Circulation hydraulics" card (ids circ_*, root #circ_root) mounted on the host Bottoms Up page by
-// WTS_circUi.mount(body) from the one-line host patch v53-host-patch.js B1, and window.calcCirc().
-// helper module: does not add a page to window.WTS_calcRegistry (Round 9; the host route keeps renderBottomsUp).
-// Until the lane lands mount() touches nothing and answers {ok:false, code:'NOT_BUILT'}; 'WTS_circUi' is listed in window.__V5_STUBS. The stub
-// defines no window.calc* function. No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// =============================================================================
+// WTS — 49-calc-circ.js  (Round 9; helper module: does not add a page to window.WTS_calcRegistry — the host route keeps renderBottomsUp)
+// -----------------------------------------------------------------------------
+// Release 5.3, lane 5.3/L1 — the "Circulation hydraulics" card on the host Bottoms Up page (docs/V5X-PLAN.md §5.3.6 K3b / K3c).
+// Mounted by WTS_circUi.mount(body) from the one-line host patch v53-host-patch.js B1 (end of renderBottomsUp, after loadInputs).
+//
+//   ① Circulate: forward / reverse circulation of the test string — pump pressure, BHP, ECD (without back pressure), EMW at bottom incl.
+//      back pressure (the fracture verdict), a per-section table, an ECD profile and the string / annulus volumes with bottoms-up both ways;
+//      "Use the string volume above" writes the legacy Tubing Volume field (bu_vol) through WTS_units.applyCanonical and recalculates it.
+//   ② Trip (surge / swab, option): surge and swab EMW at a trip speed, closed / open end, K_c, and the maximum trip speeds.
+//   Geometry: up to three string sections and three hole / casing sections (bottom MD each, from the row above), or "Take the strings and
+//   survey from the Well Performance well model" (read-only at call time: WTS_wp_model.read + WTS_wp_well.build; MD → TVD by the survey).
+//   Fluid: Newtonian μ (default), inline PV / YP (Bingham, YP in dial units) or a fluid saved on Cement & Completion Fluids (wts_rheo_fluids).
+// Engine: WTS_hydraulics (49-calc-hydraulics.js), resolved at call time. Every number is provisional — not verified against a published
+// example (D17).
+//
+// Storage: ids circ_* go through the generic page autosave into wts_page_bottomsup (no data-no-persist; W53-C6). The card starts closed
+// and is .rp-skip until opened (circ_on), so the default report and Quick Report snapshot of Bottoms Up are unchanged. The id prefix is
+// circ_ (ci_ belongs to Client & Well Info). Listeners on #circ_root only. State: WTS_state.hydraulics.{circulate, surge}.
+// PUBLIC: window.WTS_circUi = { VERSION, mount(body), calc(), take() }, window.calcCirc()
+// No timers, polling or function wrapping.
+// =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var NAME = 'WTS_circUi';
-    if (G.WTS_circUi && !G.WTS_circUi.NOT_BUILT) return;   // the lane's build is already loaded
-    G.WTS_circUi = {
-        NOT_BUILT: true,
-        mount: function () { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_circUi.mount is not built yet (5.3 lane 5.3/L1)'], warnings: [] }; }
+    var VERSION = '1.0.0';
+    var LABEL = 'provisional — not verified against a published example';
+    var FLUIDS_KEY = 'wts_rheo_fluids';
+    var NROW = 3;
+    var UNITS = {
+        circ_q: 'liquidRateSmall', circ_rho: 'densityLiquid', circ_mu: 'viscosity', circ_tvd: 'length',
+        circ_surf: 'pressure', circ_tools: 'pressure', circ_back: 'pressure', circ_frac: 'densityLiquid',
+        circ_vp: 'tripSpeed', circ_pore: 'densityLiquid', circ_tfrac: 'densityLiquid'
     };
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+    for (var _i = 1; _i <= NROW; _i++) {
+        UNITS['circ_s' + _i + '_md'] = 'length'; UNITS['circ_s' + _i + '_id'] = 'lengthSmall'; UNITS['circ_s' + _i + '_od'] = 'lengthSmall'; UNITS['circ_s' + _i + '_rough'] = 'lengthSmall';
+        UNITS['circ_h' + _i + '_md'] = 'length'; UNITS['circ_h' + _i + '_id'] = 'lengthSmall'; UNITS['circ_h' + _i + '_rough'] = 'lengthSmall';
+    }
+
+    function _byId(id) { return (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null; }
+    function _num(id) { var e = _byId(id); if (!e) return NaN; var s = String(e.value).trim(); return s === '' ? NaN : parseFloat(s); }
+    function _str(id) { var e = _byId(id); return e ? String(e.value) : ''; }
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function _fmt(v, d) {
+        if (v == null || !isFinite(v)) return '—';
+        return (G.WTS_fmtNum ? G.WTS_fmtNum(v, 0, (d == null ? 2 : d)) : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: (d == null ? 2 : d) }));
+    }
+    function _metric() { var U = G.WTS_units; return !!(U && U.getSystem && U.getSystem() === 'metric'); }
+    function _u(v, cat, d, impLabel, dMet) {
+        var U = G.WTS_units;
+        if (v == null || !isFinite(v)) return '—';
+        if (_metric() && U.format) { var f = U.format(v, cat); return _fmt(f.value, dMet == null ? d : dMet) + ' ' + f.label; }
+        return _fmt(v, d) + ' ' + impLabel;
+    }
+    function _den(v) { return _u(v, 'densityLiquid', 4, 'ppg', 4); }
+    function _p(v) { return _u(v, 'pressure', 1, 'psi', 0); }
+    function _tag(map) { var U = G.WTS_units; if (!U || !U.tagInput) return; for (var id in map) U.tagInput(id, map[id]); }
+    function _canon(fn) { var U = G.WTS_units; return (U && U.runCanonical) ? U.runCanonical(fn) : fn(); }
+    function _setVal(id, v) {   // a canonical (imperial) value into a control, whatever the unit system and context
+        var el = _byId(id); if (!el) return;
+        var U = G.WTS_units, s = v == null ? '' : String(v);
+        if (s !== '' && U && typeof U.applyCanonical === 'function' && U.applyCanonical(el, s) !== null) return;
+        el.value = s;
+    }
+    function _fg(id, label, val, extra) {
+        return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" value="' + val + '" step="any"' + (extra || '') + '></div>';
+    }
+    function _sel(id, label, opts, val) {
+        var h = '<div class="fg-item"><label for="' + id + '">' + label + '</label><select id="' + id + '">';
+        opts.forEach(function (o) {
+            if (o.group != null) { h += o.group ? '<optgroup label="' + _esc(o.group) + '">' : '</optgroup>'; return; }
+            h += '<option value="' + _esc(o.v) + '"' + (o.v === val ? ' selected' : '') + '>' + _esc(o.t) + '</option>';
+        });
+        return h + '</select></div>';
+    }
+    function _row(l, v) { return '<div class="rrow"><span class="rl">' + l + '</span><span class="rv">' + v + '</span></div>'; }
+    function _ok(t) { return '<div style="color:var(--green)">✓ ' + t + '</div>'; }
+    function _warn(t) { return '<div style="color:var(--yellow)">⚠ ' + t + '</div>'; }
+    function _bad(t) { return '<div style="color:var(--red)">✗ ' + t + '</div>'; }
+    function _note(t) { return '<div style="margin-top:10px;font-size:12px;color:var(--text2)"><b>Notes</b> ' + t + '</div>'; }
+    function _tbl(head, rows) {
+        return '<div style="overflow-x:auto;max-width:100%"><table class="dtable"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
+            '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
+            '</tbody></table></div>';
+    }
+    function _errs(resId, list) {
+        var res = _byId(resId); if (!res) return;
+        res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + list.map(function (e) { return '<li>' + _esc(e) + '</li>'; }).join('') + '</ul></div>';
+        res.setAttribute('data-done', '1');
+    }
+    function _H() { var H = G.WTS_hydraulics; return (H && !H.NOT_BUILT && typeof H.circulate === 'function') ? H : null; }
+
+    // ── the project fluid list (written by Cement & Completion Fluids) ─────────────────────────────────────────────
+    function _fluids() {
+        try {
+            var ls = G.localStorage, raw = ls ? ls.getItem(FLUIDS_KEY) : null, a = raw ? JSON.parse(raw) : [];
+            return Array.isArray(a) ? a.filter(function (f) { return f && typeof f.id === 'string' && f.readings && typeof f.readings === 'object'; }).slice(0, 8) : [];
+        } catch (e) { return []; }
+    }
+    var MODEL_NAME = { newtonian: 'Newtonian', bingham: 'Bingham plastic', powerLaw: 'power law', hb: 'Herschel-Bulkley' };
+    function _fluidOpts() {
+        var o = [{ v: 'newtonian', t: 'Newtonian (viscosity)' }, { v: 'pvyp', t: 'Bingham plastic (PV / YP typed here)' }];
+        _fluids().forEach(function (f) { o.push({ v: 'f:' + f.id, t: 'Saved fluid: ' + String(f.name || '').slice(0, 24) + ' (' + (MODEL_NAME[f.model] || f.model) + ')' }); });
+        return o;
+    }
+    function _tubOpts(kind) {
+        var T = G.WTS_tubulars, o = [{ v: '', t: 'Custom (type the sizes)' }];
+        if (!T) return o;
+        if (kind === 'string') {
+            o.push({ group: 'Tubing' }); T.tubing.forEach(function (e) { o.push({ v: e.key, t: e.label }); }); o.push({ group: '' });
+            if (T.drillpipe) { o.push({ group: 'Drill pipe' }); T.drillpipe.forEach(function (e) { o.push({ v: e.key, t: e.label }); }); o.push({ group: '' }); }
+        } else {
+            o.push({ group: 'Casing' }); T.casing.forEach(function (e) { o.push({ v: e.key, t: e.label }); }); o.push({ group: '' });
+            if (T.liners) { o.push({ group: 'Liner' }); T.liners.forEach(function (e) { o.push({ v: e.key, t: e.label }); }); o.push({ group: '' }); }
+        }
+        return o;
+    }
+
+    // ── markup ──────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _html() {
+        var s = '', h = '';
+        for (var i = 1; i <= NROW; i++) {
+            s += '<div class="circ-sec" style="margin-top:8px"><div style="font-size:12px;font-weight:600;color:var(--text2)">String section ' + i + (i === 1 ? ' (from surface)' : ' (below the one above; blank = none)') + '</div><div class="fg">' +
+                _sel('circ_s' + i + '_tub', 'Size', _tubOpts('string'), '') +
+                _fg('circ_s' + i + '_md', 'Bottom MD (ft)', i === 1 ? '10000' : '', ' min="0"') +
+                _fg('circ_s' + i + '_id', 'ID (in)', i === 1 ? '2.992' : '', ' min="0"') +
+                _fg('circ_s' + i + '_od', 'OD (in)', i === 1 ? '3.5' : '', ' min="0"') +
+                _fg('circ_s' + i + '_rough', 'Roughness (in)', i === 1 ? '0.0018' : '', ' min="0"') + '</div></div>';
+            h += '<div class="circ-sec" style="margin-top:8px"><div style="font-size:12px;font-weight:600;color:var(--text2)">Hole / casing section ' + i + (i === 1 ? ' (from surface)' : ' (below the one above; blank = none)') + '</div><div class="fg">' +
+                _sel('circ_h' + i + '_cas', 'Size', _tubOpts('hole'), '') +
+                _fg('circ_h' + i + '_md', 'Bottom MD (ft)', i === 1 ? '10000' : '', ' min="0"') +
+                _fg('circ_h' + i + '_id', 'ID / hole diameter (in)', i === 1 ? '6.276' : '', ' min="0"') +
+                _fg('circ_h' + i + '_rough', 'Roughness (in)', i === 1 ? '0.0018' : '', ' min="0"') + '</div></div>';
+        }
+        return '' +
+            '<div class="card-title" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">' +
+              '<span>Circulation hydraulics</span>' +
+              '<span class="rp-skip"><label for="circ_on" style="font-size:12px;font-weight:600;cursor:pointer"><input type="checkbox" id="circ_on"> Open</label></span></div>' +
+            '<div id="circ_closed" style="font-size:12px;color:var(--text2)">Pump pressure, BHP and ECD while circulating or reverse circulating the test string, bottoms-up both ways, and surge / swab while tripping. Open to use (' + LABEL + ').</div>' +
+            '<div id="circ_body" style="display:none">' +
+              '<div class="info-bar" style="margin-bottom:10px">Every result on this card is ' + LABEL + ' (engineering screening). Readings are used at their test temperature.</div>' +
+              '<div class="tabs" role="tablist"><button type="button" class="tab-btn active" id="circ_tab1" data-circ-tab="1">① Circulate</button>' +
+                '<button type="button" class="tab-btn" id="circ_tab2" data-circ-tab="2">② Trip (surge / swab)</button></div>' +
+              '<div id="circ_fluid_box"><div class="fg">' +
+                _sel('circ_fluid', 'Fluid', _fluidOpts(), 'newtonian') +
+                _fg('circ_rho', 'Fluid density (ppg)', '10', ' min="0"') +
+                '<div class="fg-item" id="circ_mu_box"><label for="circ_mu">Viscosity (cp)</label><input type="number" id="circ_mu" value="1.5" step="any" min="0"></div>' +
+                '<div class="fg-item" id="circ_pv_box" style="display:none"><label for="circ_pv">Plastic viscosity PV (cp)</label><input type="number" id="circ_pv" value="22" step="any" min="0"></div>' +
+                '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp">Yield point YP (dial units, lbf/100 ft²)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
+              '</div></div>' +
+              '<div id="circ_t1">' +
+                '<div class="fg">' +
+                  _sel('circ_mode', 'Direction', [{ v: 'forward', t: 'Forward (down the string, up the annulus)' }, { v: 'reverse', t: 'Reverse (down the annulus, up the string)' }], 'forward') +
+                  _fg('circ_q', 'Circulation rate (gpm)', '84', ' min="0"') +
+                  _sel('circ_tvdsrc', 'MD to TVD', [{ v: 'linear', t: 'Linear to the string bottom TVD' }, { v: 'model', t: 'Survey of the Well Performance well model' }], 'linear') +
+                  _fg('circ_tvd', 'String bottom TVD (ft)', '10000', ' min="0"') +
+                  _fg('circ_surf', 'Surface-line Δp (psi)', '0', ' min="0"') +
+                  _fg('circ_tools', 'Tool Δp (psi)', '0', ' min="0"') +
+                  _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"') +
+                  _fg('circ_frac', 'Fracture EMW at bottom, optional (ppg)', '', ' min="0"') +
+                '</div>' +
+                '<div style="overflow-x:auto;max-width:100%">' + s + h + '</div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_calc">Calculate</button>' +
+                  '<button type="button" class="btn btn-secondary" id="circ_take">Take the strings and survey from the Well Performance well model</button></div>' +
+                '<div id="circ_msg" class="rp-skip"></div>' +
+                '<div id="circ_res" style="margin-top:12px"></div>' +
+              '</div>' +
+              '<div id="circ_t2" style="display:none">' +
+                '<div class="fg">' +
+                  _fg('circ_vp', 'Trip speed (ft/min)', '90', ' min="0"') +
+                  _sel('circ_end', 'String end', [{ v: 'closed', t: 'Closed end' }, { v: 'open', t: 'Open end (inner flow ignored, ASSUMED)' }], 'closed') +
+                  _fg('circ_kc', 'Clinging constant K_c (ASSUMED 0.45)', '0.45', ' min="0" max="1"') +
+                  _fg('circ_pore', 'Pore-pressure EMW, optional (ppg)', '', ' min="0"') +
+                  _fg('circ_tfrac', 'Fracture EMW, optional (ppg)', '', ' min="0"') +
+                '</div>' +
+                '<div style="font-size:12px;color:var(--text2)">The string, hole, fluid, TVD and back pressure come from the Circulate tab.</div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_scalc">Calculate</button></div>' +
+                '<div id="circ_sres" style="margin-top:12px"></div>' +
+              '</div>' +
+            '</div>';
+    }
+
+    // ── reading the card ───────────────────────────────────────────────────────────────────────────────────────────
+    function _rows(prefix, hasOd) {
+        var out = [], top = 0;
+        for (var i = 1; i <= NROW; i++) {
+            var md = _num(prefix + i + '_md');
+            if (!_fin(md)) continue;
+            var r = { md0: top, md1: md, d_in: _num(prefix + i + '_id'), rough_in: _num(prefix + i + '_rough') };
+            if (hasOd) r.od_in = _num(prefix + i + '_od');
+            if (!_fin(r.rough_in)) delete r.rough_in;
+            out.push(r); top = md;
+        }
+        return out;
+    }
+    function _rheoSpec() {
+        var f = _str('circ_fluid'), warn = null;
+        if (f === 'pvyp') return { spec: { model: 'bingham', pv_cp: _num('circ_pv'), yp: _num('circ_yp') }, warn: null, name: 'Bingham plastic, PV / YP typed' };
+        if (f.indexOf('f:') === 0) {
+            var id = f.slice(2), fl = _fluids().filter(function (x) { return x.id === id; })[0];
+            if (fl) return { spec: { model: fl.model, readings: fl.readings }, warn: null, name: 'saved fluid "' + _esc(String(fl.name || '').slice(0, 24)) + '" (' + (MODEL_NAME[fl.model] || '') + ')', fluid: fl };
+            warn = 'The saved fluid is no longer in the project list: the Newtonian viscosity is used.';
+        }
+        return { spec: { model: 'newtonian', mu_cp: _num('circ_mu') }, warn: warn, name: 'Newtonian' };
+    }
+    function _modelSurvey(md) {   // [{md, tvd}] along the stored well model's trajectory, or null
+        var WM = G.WTS_wp_model, WW = G.WTS_wp_well;
+        if (!WM || !WW || typeof WM.read !== 'function' || typeof WW.build !== 'function') return null;
+        try {
+            var M = WM.read(), W = WW.build(M.well);
+            if (!W || W.ok === false || typeof W.tvdAt !== 'function') return null;
+            var pts = [], n = 40;
+            for (var k = 0; k <= n; k++) { var z = md * k / n, t = W.tvdAt(z); if (_fin(t)) pts.push({ md: z, tvd: t }); }
+            return pts.length >= 2 ? pts : null;
+        } catch (e) { return null; }
+    }
+    function _spec() {
+        var str = _rows('circ_s', true), hole = _rows('circ_h', false);
+        var md = str.length ? str[str.length - 1].md1 : NaN, src = _str('circ_tvdsrc'), survey = null, tvd = _num('circ_tvd');
+        if (src === 'model' && _fin(md)) { survey = _modelSurvey(md); if (survey) tvd = survey[survey.length - 1].tvd; }
+        var back = _num('circ_back'), frac = _num('circ_frac');
+        return {
+            mode: _str('circ_mode') === 'reverse' ? 'reverse' : 'forward', q_gpm: _num('circ_q'), rho_ppg: _num('circ_rho'), md_ft: md,
+            tvd_ft: _fin(tvd) ? tvd : undefined, survey: survey || undefined, string: str, hole: hole,
+            surface_psi: _num('circ_surf'), tools_psi: _num('circ_tools'), back_psi: _fin(back) ? back : 0, frac_ppg: _fin(frac) ? frac : undefined,
+            tvdSrc: src, surveyMissing: src === 'model' && !survey
+        };
+    }
+
+    // ── ① circulate ────────────────────────────────────────────────────────────────────────────────────────────────
+    function _drawProfile(r) {
+        var cv = _byId('circ_chart');
+        var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
+        if (!cv || !draw || !cv.getContext) return;
+        var U = G.WTS_units, met = _metric();
+        var cx = function (v, cat) { return met && U && U.convertCategory ? U.convertCategory(v, cat, 'imperial', 'metric') : v; };
+        var data = r.profile.map(function (p) { return { x: cx(p.md, 'length'), y: cx(p.ecd, 'densityLiquid') }; });
+        var ds = [{ label: 'ECD', color: '#f0883e', data: data }];
+        if (r.frac_ppg) ds.push({ label: 'Fracture EMW', color: '#f85149', dash: [6, 4], data: [{ x: data[0].x, y: cx(r.frac_ppg, 'densityLiquid') }, { x: data[data.length - 1].x, y: cx(r.frac_ppg, 'densityLiquid') }] });
+        try { draw(cv, ds, { xLabel: 'MD (' + (met ? 'm' : 'ft') + ')', yLabel: 'ECD (' + (met ? 'kg/L' : 'ppg') + ')', yDec: 3, xDec: 0 }); } catch (e) {}
+    }
+    function _calcCirc() {
+        var res = _byId('circ_res'); if (!res) return null;
+        var H = _H();
+        if (!H) { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
+        var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec);
+        if (!R.ok) { _errs('circ_res', R.errors); return null; }
+        sp.rheo = R;
+        var r = H.circulate(sp);
+        if (!r.ok) { _errs('circ_res', r.errors); return r; }
+        var v = '';
+        if (rs.warn) v += _warn(rs.warn);
+        if (sp.surveyMissing) v += _warn('The Well Performance well model has no usable survey: MD to TVD is linear to the TVD above.');
+        if (r.fracOk === true) v += _ok('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        else if (r.fracOk === false) v += _bad('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is above the fracture EMW ' + _den(r.frac_ppg) + '.');
+        var turbAnn = r.sections.some(function (x) { return x.kind === 'annulus' && x.regime !== 'laminar'; });
+        if (R.model !== 'newtonian' && turbAnn) v += _warn('Turbulent annulus flow with a rheology model: the result is below the Newtonian rule (smooth-wall fit), so the ECD and fracture margin read low.');
+        var cmp = '';
+        if (R.model !== 'newtonian' && turbAnn && rs.spec.readings) {   // the same fluid's Newtonian fit, side by side (plan §5.3.12)
+            var fit = H.fitReadings(rs.spec.readings), sp2 = Object.assign({}, sp, { rheo: H.rheo({ model: 'newtonian', mu_cp: fit.newtonian.mu_cp }) }), r2 = H.circulate(sp2);
+            if (r2.ok) cmp = _row('ECD with the same fluid\'s Newtonian fit (' + _fmt(fit.newtonian.mu_cp, 1) + ' cp)', _den(r2.ecd_ppg));
+        }
+        var rows = r.sections.map(function (x) {
+            var dia = x.kind === 'string' ? _u(x.d_in, 'lengthSmall', 3, 'in', 1) : _u(x.d2_in, 'lengthSmall', 3, 'in', 1) + ' × ' + _u(x.d1_in, 'lengthSmall', 3, 'in', 1);
+            return [x.kind === 'string' ? 'String' : 'Annulus', _u(x.md0, 'length', 0, 'ft', 1) + ' – ' + _u(x.md1, 'length', 0, 'ft', 1), dia,
+                _u(x.v, 'velocity', 2, 'ft/s', 2), _fmt(x.nre, 0), x.regime, _p(x.dp)];
+        });
+        var mode = r.mode === 'forward' ? 'forward' : 'reverse';
+        res.innerHTML = v +
+            '<div class="rbox"><div class="rbox-title">Circulation, ' + mode + '</div>' +
+            _row('Pump pressure', _p(r.pump_psi)) +
+            _row('Bottom-hole pressure', _p(r.bhp_psi)) +
+            _row('ECD at the string bottom (without back pressure)', _den(r.ecd_ppg)) +
+            _row('EMW at bottom incl. back pressure', _den(r.emwBottom_ppg)) + cmp +
+            _row('Δp string', _p(r.dpString)) + _row('Δp annulus', _p(r.dpAnnulus)) +
+            _row('Surface-line + tool Δp', _p(r.surface_psi + r.tools_psi)) + _row('Back pressure', _p(r.back_psi)) +
+            _row('String bottom MD / TVD', _u(r.md_ft, 'length', 0, 'ft', 1) + ' / ' + _u(r.tvd_ft, 'length', 0, 'ft', 1)) +
+            _tbl(['Section', 'MD', 'Diameter', 'Velocity', 'Re', 'Regime', 'Δp'], rows) +
+            '<div class="chart-wrap"><canvas id="circ_chart" width="640" height="260" style="max-width:100%"></canvas></div>' +
+            '</div>' +
+            '<div class="rbox"><div class="rbox-title">Volumes &amp; bottoms-up</div>' +
+            _row('String volume', _u(r.bottomsUp.string_bbl, 'volume', 2, 'bbl', 3)) +
+            _row('Annulus volume', _u(r.bottomsUp.annulus_bbl, 'volume', 2, 'bbl', 3)) +
+            _row('Bottoms-up, forward (annulus)', _fmt(r.bottomsUp.fwd_min, 1) + ' min') +
+            _row('Bottoms-up, reverse (string)', _fmt(r.bottomsUp.rev_min, 1) + ' min') +
+            '<div class="btn-row rp-skip"><button type="button" class="btn btn-secondary" id="circ_usevol">Use the string volume above (Tubing Volume)</button></div>' +
+            '</div>' +
+            _note('Fluid: ' + rs.name + '. ' + LABEL + '. Pressures are gauge. Forward: BHP = back pressure + 0.052·ρ·TVD + Δp annulus; reverse: + Δp string. ' +
+                'ECD = (BHP − back pressure)/(0.052·TVD); the fracture verdict uses the EMW incl. back pressure. Newtonian: Fanning / Colebrook in the string ' +
+                '(the Well Kill method) and the annulus rule 757 / 21.1 on 0.816·(d2 − d1); rheology models: exact laminar flow and a smooth-wall turbulent fit ' +
+                '(roughness ignored). Switching between Newtonian and a rheology model changes the turbulent annulus correlation. No tool-joint, eccentricity or ' +
+                'temperature effects; MD to TVD ' + (sp.tvdSrc === 'model' && !sp.surveyMissing ? 'by the well model survey' : 'linear') + '.');
+        res.setAttribute('data-done', '1');
+        _drawProfile(r);
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.hydraulics = G.WTS_state.hydraulics || {};
+        G.WTS_state.hydraulics.circulate = r;
+        G.WTS_state.hydraulics.ts = Date.now();
+        return r;
+    }
+
+    // ── ② trip ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _calcSurge() {
+        var res = _byId('circ_sres'); if (!res) return null;
+        var H = _H();
+        if (!H) { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
+        var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec);
+        if (!R.ok) { _errs('circ_sres', R.errors); return null; }
+        // the annulus sections of the circulation geometry (same rule as circulate)
+        var c = H.circulate(Object.assign({}, sp, { q_gpm: 1, rheo: R }));
+        if (!c.ok) { _errs('circ_sres', c.errors); return c; }
+        var end = _str('circ_end') === 'open' ? 'open' : 'closed';
+        var secs = c.sections.filter(function (x) { return x.kind === 'annulus'; }).map(function (x) {
+            var st = sp.string.filter(function (s) { return s.md0 <= x.md0 + 1e-9 && s.md1 >= x.md1 - 1e-9; })[0];
+            return { d2_in: x.d2_in, d1_in: x.d1_in, di_in: st ? st.d_in : null, L_ft: x.md1 - x.md0 };
+        });
+        var kc = _num('circ_kc'), pore = _num('circ_pore'), fr = _num('circ_tfrac');
+        var r = H.surgeSwab({ vp_ftmin: _num('circ_vp'), end: end, kc: _fin(kc) ? kc : undefined, sections: secs, tvd_ft: c.tvd_ft, rho_ppg: sp.rho_ppg,
+            back_psi: sp.back_psi, rheo: R, pore_ppg: _fin(pore) ? pore : undefined, frac_ppg: _fin(fr) ? fr : undefined });
+        if (!r.ok) { _errs('circ_sres', r.errors); return r; }
+        var v = '';
+        if (rs.warn) v += _warn(rs.warn);
+        if (r.swabOk === true) v += _ok('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
+        else if (r.swabOk === false) v += _bad('Swab EMW ' + _den(r.swabEmw) + ' is below the pore-pressure EMW ' + _den(r.pore_ppg) + ': trip slower.');
+        if (r.surgeOk === true) v += _ok('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        else if (r.surgeOk === false) v += _bad('Surge EMW ' + _den(r.surgeEmw) + ' is above the fracture EMW ' + _den(r.frac_ppg) + ': trip slower.');
+        var lim = function (x) { return x == null ? 'above ' + _u(1000, 'tripSpeed', 0, 'ft/min', 0) : _u(x, 'tripSpeed', 1, 'ft/min', 1); };
+        res.innerHTML = v +
+            '<div class="rbox"><div class="rbox-title">Surge / swab, ' + (end === 'open' ? 'open end' : 'closed end') + '</div>' +
+            _row('Trip speed', _u(r.vp, 'tripSpeed', 1, 'ft/min', 1)) +
+            _row('Annular velocity at the bottom section', _u(r.vae, 'velocity', 3, 'ft/s', 3)) +
+            _row('Annulus Δp', _p(r.dp)) +
+            _row('Surge EMW (incl. back pressure)', _den(r.surgeEmw)) +
+            _row('Swab EMW', _den(r.swabEmw)) +
+            (r.pore_ppg != null ? _row('Maximum trip speed, swab', lim(r.vMaxSwab)) : '') +
+            (r.frac_ppg != null ? _row('Maximum trip speed, surge', lim(r.vMaxSurge)) : '') +
+            _tbl(['Trip speed', 'Δp', 'Surge EMW', 'Swab EMW'], r.table.map(function (x) { return [_u(x.vp, 'tripSpeed', 0, 'ft/min', 1), _p(x.dp), _den(x.surgeEmw), _den(x.swabEmw)]; })) +
+            '</div>' +
+            _note('Fluid: ' + rs.name + '. ' + LABEL + '. Annular velocity v = (trip speed / 60)·(displaced area / annulus area + K_c); K_c ' + _fmt(r.kc, 2) +
+                ' and the open-end rule (flow into the string ignored) are ASSUMED. Surge EMW = ρ + (Δp + back pressure)/(0.052·TVD); swab EMW = ρ − Δp/(0.052·TVD). ' +
+                'Steady flow only (no pressure waves, gel breaking or heave).');
+        res.setAttribute('data-done', '1');
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.hydraulics = G.WTS_state.hydraulics || {};
+        G.WTS_state.hydraulics.surge = r;
+        G.WTS_state.hydraulics.ts = Date.now();
+        return r;
+    }
+
+    // ── take from the well model ───────────────────────────────────────────────────────────────────────────────────
+    function _msg(html) { var m = _byId('circ_msg'); if (m) m.innerHTML = html; }
+    function _take() {
+        var WM = G.WTS_wp_model, WW = G.WTS_wp_well;
+        if (!WM || typeof WM.read !== 'function' || !WW || typeof WW.build !== 'function') { _msg(_warn('The Well Performance engines are not loaded.')); return { ok: false, code: 'MISSING_ENGINE' }; }
+        var M, W;
+        try { M = WM.read(); W = WW.build(M.well); } catch (e) { _msg(_warn('The Well Performance well model could not be read.')); return { ok: false, code: 'READ' }; }
+        var strings = (M.well && Array.isArray(M.well.strings)) ? M.well.strings : [];
+        var tub = strings.filter(function (s) { return s && s.kind === 'tubing' && _fin(s.botMd) && _fin(s.id) && _fin(s.od); }).sort(function (a, b) { return (a.topMd || 0) - (b.topMd || 0); });
+        if (!tub.length) { _msg(_warn('The Well Performance well model has no tubing string: nothing was taken.')); return { ok: false, code: 'NO_TUBING' }; }
+        var notes = [];
+        if (tub.length > NROW) { notes.push('The well model has ' + tub.length + ' tubing sections; the first ' + NROW + ' were taken.'); tub = tub.slice(0, NROW); }
+        var bot = tub[tub.length - 1].botMd;
+        // casing / liner (innermost) around the string from the surface to its bottom
+        var cas = strings.filter(function (s) { return s && (s.kind === 'casing' || s.kind === 'liner') && _fin(s.topMd) && _fin(s.botMd) && _fin(s.id); });
+        var cut = [0, bot]; cas.forEach(function (s) { [s.topMd, s.botMd].forEach(function (z) { if (z > 0 && z < bot) cut.push(z); }); });
+        cut = cut.sort(function (a, b) { return a - b; }).filter(function (z, i, a) { return !i || z - a[i - 1] > 1e-6; });
+        var hole = [], gap = null;
+        for (var k = 0; k < cut.length - 1; k++) {
+            var mid = 0.5 * (cut[k] + cut[k + 1]), c = cas.filter(function (s) { return s.topMd <= mid && s.botMd >= mid; }).sort(function (a, b) { return a.id - b.id; })[0];
+            if (!c) { if (!gap) gap = [cut[k], cut[k + 1]]; else gap[1] = cut[k + 1]; continue; }
+            var last = hole[hole.length - 1];
+            if (last && last.id === c.id && last.rough === c.rough) last.md = cut[k + 1]; else hole.push({ md: cut[k + 1], id: c.id, rough: c.rough });
+        }
+        for (var i = 1; i <= NROW; i++) {
+            var t = tub[i - 1];
+            var ts = _byId('circ_s' + i + '_tub'); if (ts) ts.value = '';
+            _setVal('circ_s' + i + '_md', t ? t.botMd : ''); _setVal('circ_s' + i + '_id', t ? t.id : ''); _setVal('circ_s' + i + '_od', t ? t.od : '');
+            _setVal('circ_s' + i + '_rough', t && _fin(t.rough) ? t.rough : '');
+        }
+        var holeTaken = false;
+        if (gap) notes.push('The well model has no casing around the tubing between ' + _u(gap[0], 'length', 0, 'ft', 1) + ' and ' + _u(gap[1], 'length', 0, 'ft', 1) + ' MD: enter the hole / casing sections yourself (they were left as they were).');
+        else if (hole.length > NROW) notes.push('The well model has ' + hole.length + ' casing sections around the tubing; only ' + NROW + ' fit on the card, so the hole / casing sections were left as they were.');
+        else {
+            holeTaken = true;
+            for (var j = 1; j <= NROW; j++) {
+                var hh = hole[j - 1], cs = _byId('circ_h' + j + '_cas'); if (cs) cs.value = '';
+                _setVal('circ_h' + j + '_md', hh ? hh.md : ''); _setVal('circ_h' + j + '_id', hh ? hh.id : ''); _setVal('circ_h' + j + '_rough', hh && _fin(hh.rough) ? hh.rough : '');
+            }
+        }
+        var tvd = (W && W.ok !== false && typeof W.tvdAt === 'function') ? W.tvdAt(bot) : NaN;
+        if (_fin(tvd)) _setVal('circ_tvd', Math.round(tvd * 10) / 10);
+        var src = _byId('circ_tvdsrc'); if (src) src.value = 'model';
+        _msg('<div style="font-size:12px;color:var(--text2)">Taken from the Well Performance well model: ' + tub.length + ' string section(s) to ' + _u(bot, 'length', 0, 'ft', 1) + ' MD' +
+            (holeTaken ? ', ' + hole.length + ' hole / casing section(s)' : '') + '; MD to TVD by its survey.</div>' + notes.map(_warn).join(''));
+        G.calcCirc();
+        return { ok: true, strings: tub.length, hole: holeTaken ? hole.length : 0, tvd: tvd, notes: notes };
+    }
+
+    function _useVol() {
+        var r = G.WTS_state && G.WTS_state.hydraulics && G.WTS_state.hydraulics.circulate, el = _byId('bu_vol');
+        if (!r || !r.ok || !el) return false;
+        _setVal('bu_vol', String(Math.round(r.bottomsUp.string_bbl * 100) / 100));
+        if (typeof G.calcBottomsUp === 'function') G.calcBottomsUp();
+        return true;
+    }
+
+    // ── view state ─────────────────────────────────────────────────────────────────────────────────────────────────
+    function _isOpen() { var c = _byId('circ_on'); return !!(c && c.checked); }
+    function _applyOpen() {
+        var root = _byId('circ_root'), on = _isOpen(), b = _byId('circ_body'), cl = _byId('circ_closed');
+        if (!root) return;
+        if (root.classList) { if (on) root.classList.remove('rp-skip'); else root.classList.add('rp-skip'); }
+        if (b) b.style.display = on ? '' : 'none';
+        if (cl) cl.style.display = on ? 'none' : '';
+    }
+    function _tab(n) {
+        [1, 2].forEach(function (k) {
+            var b = _byId('circ_tab' + k), p = _byId('circ_t' + k);
+            if (b && b.classList) { if (k === n) b.classList.add('active'); else b.classList.remove('active'); }
+            if (p) p.style.display = k === n ? '' : 'none';
+        });
+    }
+    function _fluidUi() {
+        var f = _str('circ_fluid'), mu = _byId('circ_mu_box'), pv = _byId('circ_pv_box'), yp = _byId('circ_yp_box');
+        var newt = f === 'newtonian' || (f.indexOf('f:') === 0 && !_fluids().some(function (x) { return 'f:' + x.id === f; }));
+        if (mu) mu.style.display = newt ? '' : 'none';
+        if (pv) pv.style.display = f === 'pvyp' ? '' : 'none';
+        if (yp) yp.style.display = f === 'pvyp' ? '' : 'none';
+    }
+    function _fillSize(sel) {
+        var m = /^circ_([sh])(\d)_(tub|cas)$/.exec(sel.id || ''), T = G.WTS_tubulars;
+        if (!m || !T || !sel.value) return;
+        var e = T.find(sel.value); if (!e) return;
+        var p = 'circ_' + m[1] + m[2] + '_';
+        _setVal(p + 'id', e.id);
+        if (m[1] === 's') _setVal(p + 'od', e.od);
+    }
+    function _done(id) { var r = _byId(id); return !!(r && r.getAttribute && r.getAttribute('data-done') === '1'); }
+    function _recalc() { if (!_isOpen()) return; G.calcCirc(); if (_done('circ_sres')) G.calcCircSurge(); }
+
+    function _bind(root) {
+        if (!root || !root.addEventListener) return;
+        root.addEventListener('change', function (e) {
+            var t = e && e.target, id = (t && t.id) || '';
+            if (!/^circ_/.test(id)) return;
+            if (id === 'circ_on') { _applyOpen(); if (_isOpen() && !_done('circ_res')) G.calcCirc(); return; }
+            if (/^circ_[sh]\d_(tub|cas)$/.test(id)) _fillSize(t);
+            if (id === 'circ_fluid') _fluidUi();
+            if (_done('circ_res') || _done('circ_sres')) _recalc();
+        });
+        root.addEventListener('click', function (e) {
+            var t = e && e.target; if (!t) return;
+            var b = (typeof t.closest === 'function') ? t.closest('button') : t;
+            if (!b || !b.id) return;
+            if (b.id === 'circ_tab1') _tab(1);
+            else if (b.id === 'circ_tab2') { _tab(2); if (_isOpen() && !_done('circ_sres')) G.calcCircSurge(); }
+            else if (b.id === 'circ_calc') G.calcCirc();
+            else if (b.id === 'circ_scalc') G.calcCircSurge();
+            else if (b.id === 'circ_take') _canon(_take);
+            else if (b.id === 'circ_usevol') _useVol();
+        });
+    }
+
+    // values to put on a freshly built card BEFORE its inputs are tagged (canonical imperial text, as the host restore stores it):
+    // the card it replaces (a second mount) or, as the fallback for a restore that ran before the mount, the page's autosave record
+    function _ctrls(root) { return root && root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll('input[id],select[id],textarea[id]')) : []; }
+    function _carry(old) {
+        var f = {};
+        if (old) {
+            _canon(function () { _ctrls(old).forEach(function (el) { if (/^circ_/.test(el.id)) f[el.id] = (el.type === 'checkbox') ? !!el.checked : String(el.value); }); });
+            return f;
+        }
+        try {
+            var ls = G.localStorage, raw = ls ? ls.getItem('wts_page_bottomsup') : null, rec = raw ? JSON.parse(raw) : null;
+            if (rec && rec.f && typeof rec.f === 'object') Object.keys(rec.f).forEach(function (k) { if (/^circ_/.test(k) && rec.f[k] != null && typeof rec.f[k] !== 'object') f[k] = rec.f[k]; });
+        } catch (e) {}
+        return f;
+    }
+    function _put(root, f) {
+        _ctrls(root).forEach(function (el) {
+            if (!Object.prototype.hasOwnProperty.call(f, el.id)) return;
+            var v = f[el.id];
+            if (el.type === 'checkbox') { el.checked = !!v; return; }
+            if (el.tagName === 'SELECT') { var ok = Array.prototype.some.call(el.options, function (o) { return o.value === String(v); }); if (ok) el.value = String(v); return; }
+            el.value = String(v);
+        });
+    }
+    function mount(body) {
+        if (!body || typeof document === 'undefined' || !document.createElement) return { ok: false, code: 'NO_BODY' };
+        var old = _byId('circ_root'), carried = _carry(old);
+        var root = document.createElement('div');
+        root.id = 'circ_root';
+        root.className = 'card rp-skip';
+        root.setAttribute('style', 'margin-top:16px');
+        root.innerHTML = _html();
+        _put(root, carried);
+        if (old && old.parentNode) old.parentNode.replaceChild(root, old);
+        else body.appendChild(root);
+        _tag(UNITS);
+        _bind(root);
+        _fluidUi();
+        _applyOpen();
+        if (_isOpen()) G.calcCirc();
+        return { ok: true, restored: Object.keys(carried).length };
+    }
+
+    G.calcCirc = function () { return _canon(_calcCirc); };
+    G.calcCircSurge = function () { return _canon(_calcSurge); };
+    G.WTS_circUi = { VERSION: VERSION, mount: mount, calc: function () { return G.calcCirc(); }, surge: function () { return G.calcCircSurge(); },
+        take: function () { return _canon(_take); }, useVolume: _useVol, FLUIDS_KEY: FLUIDS_KEY };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('wts:unit-system-changed', function () { if (_byId('circ_root') && (_done('circ_res') || _done('circ_sres'))) _recalc(); });
+    }
 })();
 
 // ─── END 49-calc-circ ─────────────────────────────────────────────
@@ -39841,8 +40340,15 @@ pipesz: {
 //   WTS_complfluids_compute(input) → {ok, cement, blend} (each card validated separately)
 //   WTS_cement_slurry(input), WTS_brine_blend(input)
 //
+//   C. Fluid rheology (release 5.3, lane 5.3/L1, docs/V5X-PLAN.md §5.3.6 K3a): rotational-viscometer dial readings θ600 … θ3 fitted to
+//      Newtonian, Bingham plastic, power law (pipe and annulus) and Herschel-Bulkley by WTS_hydraulics.fitReadings (49-calc-hydraulics.js,
+//      resolved at call time), with the residual sum of squares per model (information only) and a rheogram; "Save as fluid" keeps up to 8
+//      fluids in the project-wide list wts_rheo_fluids (JOB_KEYS) that the Bottoms Up circulation card (and the Well Kill page) offer.
+//      The card sits after the brine card, starts closed and is .rp-skip until opened (cmf_rh_on): the cement / brine results, their state and
+//      the default report are unchanged. Every fit is provisional — not verified against a published example (D17).
+//
 // STATE  WTS_state.complfluids = {slurryBbl, sacks, yieldFt3, waterGalSk, mixWaterBbl, dispBbl,
-//                                 blendPpg, vA, vB, ts, cement, blend}
+//                                 blendPpg, vA, vB, ts, cement, blend};  WTS_state.hydraulics.fit = the last rheology fit (5.3)
 // Registers window.WTS_calcRegistry.complfluids (group "Test System Safety", next to Well Kill).
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -40125,6 +40631,184 @@ pipesz: {
     }
     G.calcComplFluids = function () { return _canon(_calcImpl); };
 
+    // ── C. Fluid rheology card (5.3, lane 5.3/L1) ─────────────────────────────────────────────────────────────────
+    var RH_LABEL = 'provisional — not verified against a published example';
+    var RH_KEY = 'wts_rheo_fluids', RH_MAX = 8, RH_NAME = 24;
+    var RH_R = [['r600', 600], ['r300', 300], ['r200', 200], ['r100', 100], ['r6', 6], ['r3', 3]];
+    var RH_DEF = { r600: '56', r300: '34', r200: '26', r100: '17', r6: '4', r3: '3' };
+    var RH_UNITS = { cmf_rh_ppg: 'densityLiquid', cmf_rh_t: 'temperature' };   // dial readings are dimensionless (untagged)
+    var RH_MODELS = [{ v: 'bingham', t: 'Bingham plastic' }, { v: 'powerLaw', t: 'Power law' }, { v: 'hb', t: 'Herschel-Bulkley' }, { v: 'newtonian', t: 'Newtonian' }];
+    var RH_MNAME = { newtonian: 'Newtonian', bingham: 'Bingham plastic', powerLaw: 'Power law', hb: 'Herschel-Bulkley' };
+    var _rhSeq = 0;
+    function _esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function _ls() { try { return (typeof G.localStorage !== 'undefined' && G.localStorage) ? G.localStorage : null; } catch (e) { return null; } }
+    function _lsSet(k, v) {
+        if (typeof G.WTS_lsSet === 'function') { try { return G.WTS_lsSet(k, v) !== false; } catch (e) { return false; } }
+        var ls = _ls(); try { if (!ls) return false; ls.setItem(k, v); return true; } catch (e) { return false; }   /* ls-raw: no host (smoke stub) */
+    }
+    function _rhStored() {
+        var ls = _ls(), a = null;
+        try { a = JSON.parse((ls && ls.getItem(RH_KEY)) || '[]'); } catch (e) { a = null; }
+        return Array.isArray(a) ? a.filter(function (f) { return f && typeof f.id === 'string' && f.readings && typeof f.readings === 'object'; }).slice(0, RH_MAX) : [];
+    }
+    function _rhCleanName(n) { return String(n == null ? '' : n).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, RH_NAME); }
+    function _rhCard() {
+        var f = '';
+        RH_R.forEach(function (r) { f += _fg('cmf_rh_' + r[0], 'Dial reading θ' + r[1] + ' (' + r[1] + ' rpm)', RH_DEF[r[0]], ' min="0"'); });
+        return '<div class="card rp-skip" id="cmf_rh_card">' +
+            '<div class="card-title" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>Fluid Rheology</span>' +
+            '<span class="rp-skip"><label for="cmf_rh_on" style="font-size:12px;font-weight:600;cursor:pointer"><input type="checkbox" id="cmf_rh_on"> Open</label></span></div>' +
+            '<div id="cmf_rh_closed" style="font-size:12px;color:var(--text2)">Fit rotational-viscometer dial readings to Newtonian, Bingham plastic, power-law and Herschel-Bulkley models and save the fluid for the circulation card. Open to use (' + RH_LABEL + ').</div>' +
+            '<div id="cmf_rh_body" style="display:none">' +
+            '<div class="fg">' + f +
+            _fg('cmf_rh_ppg', 'Fluid density (ppg)', '10', ' min="0"') +
+            _fg('cmf_rh_t', 'Test temperature, information (°F)', '120') +
+            '</div>' +
+            '<div class="btn-row"><button type="button" class="btn btn-primary" id="cmf_rh_calc">Fit</button></div>' +
+            '<div id="cmf_rh_res" style="margin-top:14px"></div>' +
+            '<div class="rp-skip" style="margin-top:12px"><div style="font-size:12px;font-weight:600;color:var(--text2)">Project fluid list (up to ' + RH_MAX + ', shared by the whole project)</div><div class="fg">' +
+            '<div class="fg-item"><label for="cmf_rh_name">Fluid name</label><input type="text" id="cmf_rh_name" maxlength="' + RH_NAME + '" value=""></div>' +
+            _sel('cmf_rh_model', 'Model the fluid uses', RH_MODELS, 'powerLaw') +
+            '<div class="fg-item"><label for="cmf_rh_list">Saved fluids</label><select id="cmf_rh_list" data-no-persist></select></div>' +
+            '</div><div class="btn-row"><button type="button" class="btn btn-secondary" id="cmf_rh_save">Save as fluid</button>' +
+            '<button type="button" class="btn btn-secondary" id="cmf_rh_load">Load readings</button>' +
+            '<button type="button" class="btn btn-secondary" id="cmf_rh_del">Delete</button></div>' +
+            '<div id="cmf_rh_msg"></div><div id="cmf_rh_tbl"></div></div>' +
+            '</div></div>';
+    }
+    function _rhIsOpen() { var c = _byId('cmf_rh_on'); return !!(c && c.checked); }
+    function _rhOpen() {
+        var card = _byId('cmf_rh_card'), on = _rhIsOpen(), b = _byId('cmf_rh_body'), cl = _byId('cmf_rh_closed');
+        if (!card) return;
+        if (card.classList) { if (on) card.classList.remove('rp-skip'); else card.classList.add('rp-skip'); }
+        if (b) b.style.display = on ? '' : 'none';
+        if (cl) cl.style.display = on ? 'none' : '';
+    }
+    function _rhReadings() { var o = {}; RH_R.forEach(function (r) { var v = _num('cmf_rh_' + r[0]); o[r[0]] = isFinite(v) ? v : null; }); return o; }
+    function _rhDone() { var r = _byId('cmf_rh_res'); return !!(r && r.getAttribute && r.getAttribute('data-done') === '1'); }
+    function _rhChange(id) {
+        if (id === 'cmf_rh_on') { _rhOpen(); if (_rhIsOpen() && !_rhDone()) G.calcRheology(); return; }
+        if (id === 'cmf_rh_name' || id === 'cmf_rh_list' || id === 'cmf_rh_model') return;
+        if (_rhDone()) G.calcRheology();
+    }
+    function _rhMsg(h) { var m = _byId('cmf_rh_msg'); if (m) m.innerHTML = h; }
+    function _rhList() {
+        var list = _rhStored(), sel = _byId('cmf_rh_list'), tb = _byId('cmf_rh_tbl');
+        if (sel) {
+            var cur = sel.value;
+            sel.innerHTML = list.length ? list.map(function (f) { return '<option value="' + _esc(f.id) + '">' + _esc(f.name) + '</option>'; }).join('') : '<option value="">(none saved)</option>';
+            if (list.some(function (f) { return f.id === cur; })) sel.value = cur;
+        }
+        if (tb) tb.innerHTML = list.length ? _tbl(['Fluid', 'Model', 'θ600 / θ300 / θ200 / θ100 / θ6 / θ3', 'Density'], list.map(function (f) {
+            return [_esc(f.name), _esc(RH_MNAME[f.model] || f.model), RH_R.map(function (r) { var v = f.readings[r[0]]; return v == null ? '—' : _esc(v); }).join(' / '),
+                typeof f.ppg === 'number' ? _den(f.ppg) : '—'];
+        })) : '';
+        return list;
+    }
+    function _rhClick(id) {
+        if (id === 'cmf_rh_calc') { G.calcRheology(); return; }
+        if (id === 'cmf_rh_save') { _canon(_rhSave); return; }
+        var sel = _byId('cmf_rh_list'), list = _rhStored(), f = sel ? list.filter(function (x) { return x.id === sel.value; })[0] : null;
+        if (id === 'cmf_rh_del') {
+            if (!f) { _rhMsg(_warn('Select a saved fluid first.')); return; }
+            _lsSet(RH_KEY, JSON.stringify(list.filter(function (x) { return x.id !== f.id; })));
+            _rhList(); _rhMsg(_ok('Deleted "' + _esc(f.name) + '".'));
+        } else if (id === 'cmf_rh_load') {
+            if (!f) { _rhMsg(_warn('Select a saved fluid first.')); return; }
+            _canon(function () {
+                RH_R.forEach(function (r) { var e = _byId('cmf_rh_' + r[0]); if (e) e.value = f.readings[r[0]] == null ? '' : String(f.readings[r[0]]); });
+                var p = _byId('cmf_rh_ppg'); if (p && typeof f.ppg === 'number') p.value = String(f.ppg);
+                var tt = _byId('cmf_rh_t'); if (tt && typeof f.t_F === 'number') tt.value = String(f.t_F);
+                var m = _byId('cmf_rh_model'); if (m && RH_MNAME[f.model]) m.value = f.model;
+                var n = _byId('cmf_rh_name'); if (n) n.value = f.name;
+            });
+            G.calcRheology(); _rhMsg(_ok('Loaded "' + _esc(f.name) + '".'));
+        }
+    }
+    function _rhSave() {
+        var name = _rhCleanName(_str('cmf_rh_name')), model = _str('cmf_rh_model'), H = G.WTS_hydraulics;
+        if (!name) { _rhMsg(_warn('Type a fluid name first.')); return { ok: false, code: 'NO_NAME' }; }
+        if (!RH_MNAME[model]) model = 'powerLaw';
+        var rd = _rhReadings();
+        if (H && typeof H.fitReadings === 'function' && !H.NOT_BUILT) {
+            var fit = H.fitReadings(rd);
+            if (!fit.ok) { _rhMsg(_warn('Not saved: ' + _esc(fit.errors.join(' ')))); return { ok: false, code: 'BAD_READINGS' }; }
+            var R = H.rheo({ model: model, readings: rd });
+            if (!R.ok) { _rhMsg(_warn('Not saved: ' + _esc(R.errors.join(' ')))); return { ok: false, code: 'BAD_MODEL' }; }
+        }
+        var list = _rhStored(), same = list.filter(function (x) { return String(x.name).toLowerCase() === name.toLowerCase(); })[0];
+        if (!same && list.length >= RH_MAX) { _rhMsg(_warn('The list holds ' + RH_MAX + ' fluids: delete one first.')); return { ok: false, code: 'FULL' }; }
+        var ppg = _num('cmf_rh_ppg'), tF = _num('cmf_rh_t');
+        var e = { id: same ? same.id : 'f' + Date.now().toString(36) + (++_rhSeq).toString(36), name: name, model: model, readings: rd,
+            ppg: isFinite(ppg) ? ppg : null, t_F: isFinite(tF) ? tF : null, at: Date.now() };
+        var out = same ? list.map(function (x) { return x.id === same.id ? e : x; }) : list.concat([e]);
+        if (!_lsSet(RH_KEY, JSON.stringify(out))) { _rhMsg(_bad('The fluid could not be saved (storage full or blocked).')); return { ok: false, code: 'STORAGE' }; }
+        _rhList();
+        var sel = _byId('cmf_rh_list'); if (sel) sel.value = e.id;
+        _rhMsg(_ok((same ? 'Updated' : 'Saved') + ' "' + _esc(name) + '" (' + RH_MNAME[model] + ').'));
+        return { ok: true, id: e.id };
+    }
+    function _rhShear(v) {   // a physical shear stress (lbf/100 ft²)
+        return _metric() ? _fmt(v * 0.47880259, 3) + ' Pa' : _fmt(v, 3) + ' lbf/100 ft²';
+    }
+    function _rhYp(v) {      // a dial-unit yield point: 0.51126 Pa per dial unit in Metric (R-DIAL), never the plain shear-stress factor
+        return _metric() ? _fmt(v * 1.0678 * 0.47880259, 3) + ' Pa' : _fmt(v, 2) + ' lbf/100 ft² (dial)';
+    }
+    function _rhK(v) { return _metric() ? _fmt(v * 0.47880259, 4) + ' Pa·sⁿ' : _fmt(v, 4) + ' lbf·sⁿ/100 ft²'; }
+    function _rhChart(fit) {
+        var cv = _byId('cmf_rh_chart');
+        var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
+        if (!cv || !draw || !cv.getContext) return;
+        var f = _metric() ? 0.47880259 : 1, K0 = 0.0020885, gs = [];
+        for (var k = 0; k <= 40; k++) gs.push(1022 * k / 40);
+        var curve = function (fn) { return gs.map(function (g) { return { x: g, y: fn(g) * f }; }); };
+        var ds = [{ label: 'Dial readings', color: '#e6edf3', points: true, width: 0, data: RH_R.filter(function (r) { return fit.readings[r[0]] != null; }).map(function (r) { return { x: 1.7033 * r[1], y: 1.0678 * fit.readings[r[0]] * f }; }) },
+            { label: 'Newtonian', color: '#8b949e', dash: [4, 4], data: curve(function (g) { return K0 * fit.newtonian.mu_cp * g; }) },
+            { label: 'Bingham', color: '#58a6ff', data: curve(function (g) { return fit.bingham.ty + K0 * fit.bingham.pv_cp * g; }) },
+            { label: 'Power law', color: '#3fb950', data: curve(function (g) { return fit.powerLaw.pipe.K * Math.pow(g, fit.powerLaw.pipe.n); }) }];
+        if (fit.hb) ds.push({ label: 'Herschel-Bulkley', color: '#f0883e', data: curve(function (g) { return fit.hb.ty + fit.hb.K * Math.pow(g, fit.hb.n); }) });
+        try { draw(cv, ds, { xLabel: 'Shear rate (1/s)', yLabel: 'Shear stress (' + (_metric() ? 'Pa' : 'lbf/100 ft²') + ')', xDec: 0, yDec: 1 }); } catch (e) {}
+    }
+    function _rhCalc() {
+        var res = _byId('cmf_rh_res'); if (!res) return null;
+        var H = G.WTS_hydraulics;
+        if (!H || H.NOT_BUILT || typeof H.fitReadings !== 'function') { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
+        var fit = H.fitReadings(_rhReadings());
+        if (!fit.ok) {
+            res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + fit.errors.map(function (e) { return '<li>' + _esc(e) + '</li>'; }).join('') + '</ul></div>';
+            res.setAttribute('data-done', '1'); return fit;
+        }
+        var v = fit.warnings.map(function (w) { return _warn(_esc(w.msg)); }).join('');
+        var rss = [['newtonian', 'Newtonian'], ['bingham', 'Bingham plastic'], ['powerLaw', 'Power law (pipe constants)'], ['hb', 'Herschel-Bulkley']].map(function (m) {
+            var x = fit.rss[m[0]];
+            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * 0.47880259 * 0.47880259, 3) + ' Pa²' : _fmt(x, 3) + ' (lbf/100 ft²)²')];
+        });
+        res.innerHTML = v +
+            '<div class="rbox"><div class="rbox-title">Rheology Fit</div>' +
+            _row('Bingham plastic viscosity PV', _fmt(fit.bingham.pv_cp, 2) + ' cp') +
+            _row('Bingham yield point YP', _rhYp(fit.bingham.yp)) +
+            _row('Yield stress τy used in the calculations', _rhShear(fit.bingham.ty)) +
+            _row('Apparent viscosity AV (θ600 / 2)', _fmt(fit.newtonian.av_cp, 2) + ' cp') +
+            _row('Newtonian viscosity (least squares)', _fmt(fit.newtonian.mu_cp, 2) + ' cp') +
+            _row('Power law, pipe: n', _fmt(fit.powerLaw.pipe.n, 5)) + _row('Power law, pipe: K', _rhK(fit.powerLaw.pipe.K)) +
+            (fit.powerLaw.ann ? _row('Power law, annulus: n', _fmt(fit.powerLaw.ann.n, 5)) + _row('Power law, annulus: K', _rhK(fit.powerLaw.ann.K)) : '') +
+            (fit.hb ? _row('Herschel-Bulkley τy', _rhShear(fit.hb.ty)) + _row('Herschel-Bulkley n', _fmt(fit.hb.n, 5)) + _row('Herschel-Bulkley K', _rhK(fit.hb.K)) : '') +
+            _tbl(['Model', 'Residual sum of squares'], rss) +
+            '<div class="chart-wrap"><canvas id="cmf_rh_chart" width="560" height="260" style="max-width:100%"></canvas></div>' +
+            _note('Every fit is ' + RH_LABEL + '. Shear stress τ = 1.0678·θ lbf/100 ft², shear rate 1.7033·rpm s⁻¹. PV = θ600 − θ300; YP = θ300 − PV in dial units ' +
+                '(×1.0678 for τy). Power law: pipe n = 3.32·log(θ600/θ300), annulus n = 0.657·log(θ100/θ3). Herschel-Bulkley: τy from 2θ3 − θ6, three-point fit. ' +
+                'The best fit is information only; the model a page uses is chosen there. Readings are used at their test temperature (no temperature correction).') +
+            '</div>';
+        res.setAttribute('data-done', '1');
+        _rhChart(fit);
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.hydraulics = G.WTS_state.hydraulics || {};
+        G.WTS_state.hydraulics.fit = fit;
+        return fit;
+    }
+    G.calcRheology = function () { return _canon(_rhCalc); };
+    G.WTS_complfluidsRheo = { KEY: RH_KEY, MAX: RH_MAX, list: _rhStored, save: function () { return _canon(_rhSave); } };
+
     function _brineOpt(b) { return b.name + ' (max ' + _u(b.ppg, 'densityLiquid', 1, 'ppg', 3) + ')'; }
     function render(body) {
         if (!body) return;
@@ -40164,15 +40848,25 @@ pipesz: {
             _fg('cmf_tgt', 'Target density, optional (ppg)', '13.0', ' min="0"') +
             _fg('cmf_vt', 'Final blend volume for the target (bbl)', '300', ' min="0"') +
             '</div>' + btn.replace('<button', '<button id="cmf_bcalc"') + '<div id="cmf_bres" style="margin-top:14px"></div></div>' +
+            _rhCard() +
             '</div>' +
             '</div></div>';
         _tag(UNITS);
+        _tag(RH_UNITS);
         var root = _byId('cmf_root');
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
-                if (e && e.target && /^cmf_/.test(e.target.id || '')) G.calcComplFluids();
+                var id = (e && e.target && e.target.id) || '';
+                if (/^cmf_rh_/.test(id)) { _rhChange(id); return; }   // 5.3: the rheology card never re-runs the cement / brine calculation
+                if (/^cmf_/.test(id)) G.calcComplFluids();
+            });
+            root.addEventListener('click', function (e) {
+                var t = e && e.target, b = t && (typeof t.closest === 'function' ? t.closest('button') : t);
+                if (b && /^cmf_rh_/.test(b.id || '')) _rhClick(b.id);
             });
         }
+        _rhList();
+        _rhOpen();
         G.calcComplFluids();
     }
     G.renderComplFluids = render;
@@ -40198,6 +40892,8 @@ pipesz: {
                 var sel = _byId(sid), bl = sel && sel.options ? _brines() : null;
                 if (bl) for (var o = 0; o < sel.options.length && o < bl.length; o++) if (sel.options[o].value === String(o)) sel.options[o].textContent = _brineOpt(bl[o]);
             });
+            var rr = _byId('cmf_rh_res');
+            if (rr && rr.getAttribute && rr.getAttribute('data-done') === '1') G.calcRheology();
             var ids = ['cmf_cres', 'cmf_bres'];
             for (var n = 0; n < ids.length; n++) {
                 var r = _byId(ids[n]);
@@ -41872,29 +42568,526 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-hydraulics ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-hydraulics.js — release 5.3 WAVE-0 STUB (docs/V5X-PLAN.md §5.3.5 WTS_hydraulics, §5.3.6 lane 5.3/L1; fixture tests/_v5x-53-shapes.js).
-// Lane 5.3/L1 replaces this file: drilling-fluid rheology from rotational-viscometer dial readings, pipe / annulus pressure loss, circulation
-// (pump pressure, BHP, ECD, bottoms-up both ways) and surge / swab.
-// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; a data module with no page).
-// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_hydraulics' is listed in window.__V5_STUBS (the smoke
-// test warns; the 5.3 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). The stub queues
-// nothing in the methods register. No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// =============================================================================
+// WTS — 49-calc-hydraulics.js  (Round 9; helper module: does not add a page to window.WTS_calcRegistry)
+// -----------------------------------------------------------------------------
+// Release 5.3, lane 5.3/L1 — drilling / completion fluid HYDRAULICS (docs/V5X-PLAN.md §5.3.5, §5.3.6; fixture tests/_v5x-53-shapes.js).
+// One engine for the Fluid rheology card (complfluids), the Circulation hydraulics card (bottomsup), the Well Kill bullhead option and the
+// dynamic kill (5.3/L2) — never duplicated elsewhere. The Newtonian PIPE path is a deliberate copy of the Well Kill bullhead friction
+// (48-calc-wellkill.js _pipe / _fanning, Bourgoyne et al. 1986 §4.6 + Colebrook 1939): Well Kill must run without this module and keep
+// its frozen identity, so the copy is pinned bit for bit by HYD-NEWT-ID (tests/hydr-flow.test.js) — an accepted duplicate.
+//
+// Field units inside: ppg, psi (gauge), ft, in, gal/min (gpm), cp, ft/s, lbf/100 ft² (τ), lbf·sⁿ/100 ft² (K), ft/min (trip speed), bbl.
+// The rotational-viscometer dial readings θ600 … θ3 are dimensionless.
+//
+// RULES (plan §5.3.5)
+//   R-DIAL τ = 1.0678·θ lbf/100 ft²; PV = θ600 − θ300 cp, YP = θ300 − PV (dial units; τy = 1.0678·YP for the calculation).
+//          Power law: pipe n = 3.32·log10(θ600/θ300), K = 1.0678·θ600/1022ⁿ; annulus n = 0.657·log10(θ100/θ3), K = 1.0678·θ100/170.2ⁿ.
+//          Herschel-Bulkley: θy = 2θ3 − θ6, τy = 1.0678·θy, n = 3.32·log10((θ600 − θy)/(θ300 − θy)), K = 1.0678·(θ300 − θy)/511ⁿ.
+//          Newtonian from readings: least-squares slope through the origin of τ against γ = 1.7033·N s⁻¹. RSS per model (information only).
+//   R-VEL  V = q / (2.448·A) ft/s, A = d² (pipe) or d2² − d1² (annulus).
+//   R-LAM  laminar flow exact through τ = τy + K·γⁿ: pipe (Rabinowitsch-Mooney) 96V/D = (4/τw³)∫τ²γ(τ)dτ, dp/dL = τw/(300·D);
+//          annulus as a narrow slot 144V/(d2 − d1) = (3/τw²)∫τγ(τ)dτ, dp/dL = τw/(300·(d2 − d1)). Closed forms: Newtonian, power law,
+//          Buckingham-Reiner (pipe τw(1 − 4x/3 + x⁴/3) = μpγN; slot τw(1 − 3x/2 + x³/2) = μpγN). Otherwise Simpson (128) + bisection.
+//   R-NEWT model 'newtonian' only: pipe = the Well Kill formula bit for bit; annulus NRe = 757ρV(d2−d1)/μ, laminar μV/(1000(d2−d1)²),
+//          turbulent fρV²/(21.1(d2−d1)) with Colebrook on 0.816(d2−d1).
+//   R-TURB non-Newtonian turbulence (Dodge & Metzner 1959 as fitted in API RP 13D 2010): Re_g = 928ρVDe/μeff (μeff from the laminar τw),
+//          n′ = d ln τw / d ln γN, laminar below 3470 − 1370n′, turbulent above 4270 − 1370n′, linear blend of f between,
+//          f = a/Re_gᵇ (a = (log10 n′ + 3.93)/50, b = (1.75 − log10 n′)/7), dp/dL = fρV²/(25.8·De); smooth wall (roughness ignored).
+//          The laminar friction factor of the blend is the one of the exact laminar τw (it equals 16/Re_g, 24/Re_g within 1e-4).
+//          Stated discontinuity: in a turbulent annulus a rheology model does NOT tend to the Newtonian result (HYD-TURB-2, 0.640×).
+//   R-ECD  forward BHP = p_back + 0.052ρTVD + Δp_annulus; reverse BHP = p_back + 0.052ρTVD + Δp_string; ECD = (BHP − p_back)/(0.052TVD);
+//          EMW at bottom incl. back pressure = BHP/(0.052TVD) (used for every fracture verdict); pump = Δp_string + Δp_annulus +
+//          Δp_surface + Δp_tools + p_back. MD → TVD linear (the Well Kill rule) or through a survey [{md, tvd}].
+//   R-SURGE v_ae = (v_p/60)·(d1²/(d2² − d1²) + K_c) closed end, (v_p/60)·((d1² − di²)/(d2² − d1²) + K_c) open end (inner flow ignored,
+//          ASSUMED); K_c 0.45 (ASSUMED, Burkhardt 1961); surge EMW = ρ + (Δp + p_back)/(0.052TVD), swab EMW = ρ − Δp/(0.052TVD);
+//          maximum trip speeds by bisection.
+// D17: every method here is provisional — not verified against a published example (no book example is in the repo); the Newtonian pipe
+// is the shipped Well Kill method (verified:null). The numbers are pinned by our own arithmetic in tests/_v5x-53-shapes.js.
+//
+// PUBLIC: window.WTS_hydraulics = { VERSION, fitReadings, rheo, pipe, annulus, circulate, surgeSwab, METHODS, LABEL, _lam (test hook) }
+// Every result is {ok, errors[], warnings[{code, msg}]}; nothing throws on user data. No DOM, storage or timers.
+// =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var NAME = 'WTS_hydraulics';
-    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_hydraulics.' + fn + ' is not built yet (5.3 lane 5.3/L1)'], warnings: [], verified: false }; }
-    if (G.WTS_hydraulics && !G.WTS_hydraulics.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub', METHODS: [] };
-    ns.fitReadings = function () { return NB('fitReadings'); };
-    ns.rheo = function () { return NB('rheo'); };
-    ns.pipe = function () { return NB('pipe'); };
-    ns.annulus = function () { return NB('annulus'); };
-    ns.circulate = function () { return NB('circulate'); };
-    ns.surgeSwab = function () { return NB('surgeSwab'); };
-    G.WTS_hydraulics = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+    var VERSION = '1.0.0';
+    var LABEL = 'provisional — not verified against a published example';
+    var DF = 1.0678;            // lbf/100 ft² per dial unit (R-DIAL; 5.11 dyn/cm² would give 1.0672)
+    var K0 = 0.0020885;         // lbf·s/100 ft² per cp
+    var GRPM = 1.7033;          // s⁻¹ per rpm
+    var RPM = { r600: 600, r300: 300, r200: 200, r100: 100, r6: 6, r3: 3 };
+    var RKEYS = ['r600', 'r300', 'r200', 'r100', 'r6', 'r3'];
+    var KC_DEF = 0.45;          // clinging constant (ASSUMED, O53-5)
+    var ROUGH_DEF = 0.0018;     // in, pipe roughness when none is given (the fixture value; Newtonian only)
+    var SPEEDS = [10, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];   // ft/min, surge / swab table
+    var VMAX_TRIP = 1000;       // ft/min, the bisection ceiling for the maximum trip speeds
+    var TURB_NOTE = 'Switching between Newtonian and a rheology model changes the turbulent annulus correlation (Newtonian: Colebrook with roughness on 0.816·(d2 − d1); rheology models: a smooth-wall fit on d2 − d1), so the results jump.';
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _num(x) { if (x == null || x === '') return null; var v = Number(x); return isFinite(v) ? v : null; }
+    function _w(code, msg) { return { code: code, msg: String(msg).slice(0, 299) }; }
+    function _bad(errors, warnings, code) { return { ok: false, code: code || 'BAD_INPUT', errors: errors, warnings: warnings || [], verified: false }; }
+    function _r(v, d) { var f = Math.pow(10, d); return Math.round(v * f) / f; }
+
+    // ── R-DIAL: fit the dial readings ─────────────────────────────────────────────────────────────────────────────────
+    function fitReadings(rd) {
+        rd = rd || {};
+        var errors = [], warnings = [], R = {};
+        RKEYS.forEach(function (k) {
+            var v = _num(rd[k]);
+            if (v != null && v < 0) { errors.push('Dial reading θ' + k.slice(1) + ' cannot be negative.'); v = null; }
+            R[k] = v;
+        });
+        if (R.r600 == null || !(R.r600 > 0)) errors.push('Dial reading θ600 is needed (above 0).');
+        if (R.r300 == null || !(R.r300 > 0)) errors.push('Dial reading θ300 is needed (above 0).');
+        if (!errors.length && !(R.r600 > R.r300)) errors.push('Dial reading θ600 must be greater than θ300.');
+        if (errors.length) return _bad(errors, warnings);
+        // readings must not rise as the speed falls
+        var seq = RKEYS.filter(function (k) { return R[k] != null; });
+        for (var i = 1; i < seq.length; i++) if (R[seq[i]] > R[seq[i - 1]] + 1e-12) { warnings.push(_w('NOT_MONOTONE', 'The dial reading at ' + RPM[seq[i]] + ' rpm is above the one at ' + RPM[seq[i - 1]] + ' rpm: check the readings.')); break; }
+        var pts = seq.map(function (k) { return { k: k, g: GRPM * RPM[k], t: DF * R[k] }; });
+        // Newtonian: least squares through the origin
+        var stg = 0, sgg = 0;
+        pts.forEach(function (p) { stg += p.t * p.g; sgg += p.g * p.g; });
+        var newt = { mu_cp: (stg / sgg) / K0, av_cp: R.r600 / 2 };
+        // Bingham (field values stay as read)
+        var pv = R.r600 - R.r300, yp = R.r300 - pv;
+        if (yp < 0) warnings.push(_w('NEG_YP', 'The yield point θ300 − PV is negative (' + _r(yp, 2) + '): the Bingham model does not fit these readings.'));
+        var bing = { pv_cp: pv, yp: yp, ty: DF * yp };
+        // power law: pipe from θ600 / θ300, annulus from θ100 / θ3
+        var np = 3.32 * Math.log10(R.r600 / R.r300);
+        var pl = { pipe: { n: np, K: DF * R.r600 / Math.pow(1022, np) }, ann: null };
+        if (R.r100 != null && R.r3 != null && R.r100 > 0 && R.r3 > 0 && R.r100 > R.r3) {
+            var na = 0.657 * Math.log10(R.r100 / R.r3);
+            pl.ann = { n: na, K: DF * R.r100 / Math.pow(170.2, na) };
+        } else warnings.push(_w('NO_ANN_FIT', 'θ100 and θ3 (θ100 above θ3) are needed for the annulus power-law fit; the pipe values are used in the annulus.'));
+        // Herschel-Bulkley (three-point)
+        var hb = null;
+        if (R.r6 != null && R.r3 != null) {
+            var thy = 2 * R.r3 - R.r6;
+            if (thy < 0) { warnings.push(_w('HB_TY_NEG', '2θ3 − θ6 is negative: the Herschel-Bulkley yield stress is taken as 0.')); thy = 0; }
+            if (thy < R.r300) {
+                var nH = 3.32 * Math.log10((R.r600 - thy) / (R.r300 - thy));
+                hb = { ty: DF * thy, n: nH, K: DF * (R.r300 - thy) / Math.pow(511, nH) };
+            } else warnings.push(_w('HB_NO_FIT', 'The Herschel-Bulkley yield stress 2θ3 − θ6 is not below θ300: no Herschel-Bulkley fit.'));
+        } else warnings.push(_w('NO_HB', 'θ6 and θ3 are needed for the Herschel-Bulkley fit.'));
+        // residual sum of squares on the readings given (lbf/100 ft²)²
+        function rss(fn) { var s = 0; pts.forEach(function (p) { var e = fn(p.g) - p.t; s += e * e; }); return s; }
+        var RSS = {
+            newtonian: rss(function (g) { return K0 * newt.mu_cp * g; }),
+            bingham: rss(function (g) { return bing.ty + K0 * pv * g; }),
+            powerLaw: rss(function (g) { return pl.pipe.K * Math.pow(g, pl.pipe.n); }),
+            hb: hb ? rss(function (g) { return hb.ty + hb.K * Math.pow(g, hb.n); }) : null
+        };
+        var best = null;
+        Object.keys(RSS).forEach(function (k) { if (RSS[k] != null && isFinite(RSS[k]) && (best == null || RSS[k] < RSS[best])) best = k; });
+        var rdOut = {}; RKEYS.forEach(function (k) { rdOut[k] = R[k]; });
+        return { ok: true, errors: [], warnings: warnings, readings: rdOut, newtonian: newt, bingham: bing, powerLaw: pl, hb: hb, rss: RSS, best: best,
+            dialFactor: DF, verified: false, label: LABEL };
+    }
+
+    // ── RHEO: one Herschel-Bulkley description of any model ───────────────────────────────────────────────────────────
+    var MODELS = { newtonian: 1, bingham: 1, powerLaw: 1, hb: 1 };
+    function rheo(spec) {
+        spec = spec || {};
+        var model = spec.model, errors = [], warnings = [];
+        if (!MODELS[model]) return _bad(['Unknown rheology model "' + String(model).slice(0, 20) + '" (newtonian, bingham, powerLaw or hb).']);
+        var fit = null, src = 'input';
+        if (spec.readings) {
+            fit = fitReadings(spec.readings);
+            if (!fit.ok) return _bad(fit.errors, fit.warnings);
+            warnings = fit.warnings.slice(); src = 'readings';
+        }
+        var out = { ok: true, errors: [], warnings: warnings, model: model, src: src, verified: model === 'newtonian' ? null : false };
+        if (model === 'newtonian') {
+            var mu = _num(spec.mu_cp); if (mu == null && fit) mu = fit.newtonian.mu_cp;
+            if (!(mu > 0)) return _bad(['A Newtonian viscosity above 0 cp is needed.'], warnings);
+            out.mu_cp = mu; out.ty = 0; out.n = 1; out.K = K0 * mu; out.nAnn = 1; out.KAnn = out.K;
+        } else if (model === 'bingham') {
+            var pv = _num(spec.pv_cp), yp = _num(spec.yp);
+            if (fit) { if (pv == null) pv = fit.bingham.pv_cp; if (yp == null) yp = fit.bingham.yp; }
+            if (!(pv > 0)) errors.push('A plastic viscosity PV above 0 cp is needed.');
+            if (yp == null || yp < 0) errors.push('A yield point YP of 0 or more (dial units, lbf/100 ft²) is needed.');
+            if (errors.length) return _bad(errors, warnings);
+            out.pv_cp = pv; out.yp = yp; out.ty = DF * yp; out.n = 1; out.K = K0 * pv; out.nAnn = 1; out.KAnn = out.K;
+        } else if (model === 'powerLaw') {
+            var n = _num(spec.n), K = _num(spec.K), nA = _num(spec.nAnn), KA = _num(spec.KAnn);
+            if (fit) {
+                if (n == null) n = fit.powerLaw.pipe.n; if (K == null) K = fit.powerLaw.pipe.K;
+                if (nA == null && fit.powerLaw.ann) nA = fit.powerLaw.ann.n; if (KA == null && fit.powerLaw.ann) KA = fit.powerLaw.ann.K;
+            }
+            if (nA == null) nA = n; if (KA == null) KA = K;
+            if (!(n > 0 && n <= 2) || !(nA > 0 && nA <= 2)) errors.push('The flow behaviour index n must be above 0 and no more than 2.');
+            if (!(K > 0) || !(KA > 0)) errors.push('The consistency index K must be above 0.');
+            if (errors.length) return _bad(errors, warnings);
+            out.ty = 0; out.n = n; out.K = K; out.nAnn = nA; out.KAnn = KA;
+        } else {
+            var ty = _num(spec.ty), nh = _num(spec.n), Kh = _num(spec.K);
+            if (fit) {
+                if (!fit.hb) return _bad(['The readings give no Herschel-Bulkley fit (θ6 and θ3 are needed, with 2θ3 − θ6 below θ300).'], warnings);
+                if (ty == null) ty = fit.hb.ty; if (nh == null) nh = fit.hb.n; if (Kh == null) Kh = fit.hb.K;
+            }
+            if (ty == null || ty < 0) errors.push('A yield stress τy of 0 or more is needed.');
+            if (!(nh > 0 && nh <= 2)) errors.push('The flow behaviour index n must be above 0 and no more than 2.');
+            if (!(Kh > 0)) errors.push('The consistency index K must be above 0.');
+            if (errors.length) return _bad(errors, warnings);
+            out.ty = ty; out.n = nh; out.K = Kh; out.nAnn = nh; out.KAnn = Kh;
+        }
+        return out;
+    }
+    function _R(r) {   // a RHEO, or a spec that becomes one
+        if (r && r.ok === true && _fin(r.K) && _fin(r.n) && _fin(r.ty) && MODELS[r.model]) return r;
+        return rheo(r || {});
+    }
+
+    // ── R-LAM: exact laminar wall stress ──────────────────────────────────────────────────────────────────────────────
+    function _simpson(fn, a, b, n) { var h = (b - a) / n, s = fn(a) + fn(b); for (var i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * fn(a + i * h); return s * h / 3; }
+    function _bisect(fn, lo, hi, rtol) {   // fn increasing, fn(lo) < 0 < fn(hi); ≤ 60 halvings, |Δτw| < 1e-12·τw (closed forms) / 1e-9·τw (Simpson)
+        for (var i = 0; i < 60; i++) {
+            var m = 0.5 * (lo + hi);
+            if (fn(m) < 0) lo = m; else hi = m;
+            if (hi - lo < (rtol || 1e-12) * hi) break;
+        }
+        return 0.5 * (lo + hi);
+    }
+    function _bracket(fn, lo, hi) { for (var i = 0; i < 200 && fn(hi) < 0; i++) hi = lo + 2 * (hi - lo); return hi; }
+    // geom 'pipe' | 'slot'; gN = 96V/D (pipe) or 144V/(d2 − d1) (slot); returns τw lbf/100 ft². opt.simpson forces the numerical path.
+    function _lam(geom, gN, ty, K, n, opt) {
+        if (!(gN > 0) || !(K > 0) || !(n > 0) || !(ty >= 0)) return NaN;
+        var simpson = !!(opt && opt.simpson), slot = geom === 'slot';
+        if (!simpson) {
+            if (ty === 0) return K * Math.pow((slot ? (2 * n + 1) / (3 * n) : (3 * n + 1) / (4 * n)) * gN, n);   // power law / Newtonian
+            if (n === 1) {   // Buckingham-Reiner
+                var rhs = K * gN;
+                var f = slot ? function (tw) { var x = ty / tw; return tw * (1 - 1.5 * x + x * x * x / 2) - rhs; }
+                             : function (tw) { var x = ty / tw; return tw * (1 - 4 * x / 3 + x * x * x * x / 3) - rhs; };
+                return _bisect(f, ty, (slot ? 1.5 : 4 / 3) * ty + rhs);
+            }
+        }
+        var inv = 1 / n;
+        var gam = function (t) { return t <= ty ? 0 : Math.pow((t - ty) / K, inv); };
+        var g = slot ? function (tw) { return (3 / (tw * tw)) * _simpson(function (t) { return t * gam(t); }, ty, tw, 128) - gN; }
+                     : function (tw) { return (4 / (tw * tw * tw)) * _simpson(function (t) { return t * t * gam(t); }, ty, tw, 128) - gN; };
+        var lo = ty * (1 + 1e-12) + 1e-12, hi = _bracket(g, lo, ty + K * Math.pow(3 * gN, n) + 1e-9);
+        return _bisect(g, lo, hi, 1e-9);
+    }
+    // nominal shear rate of a given wall stress (the inverse map of _lam; used for n′ without a second solve)
+    function _gN(geom, tw, ty, K, n) {
+        if (!(tw > ty)) return 0;
+        var inv = 1 / n, gam = function (t) { return t <= ty ? 0 : Math.pow((t - ty) / K, inv); };
+        return geom === 'slot' ? (3 / (tw * tw)) * _simpson(function (t) { return t * gam(t); }, ty, tw, 128)
+                               : (4 / (tw * tw * tw)) * _simpson(function (t) { return t * t * gam(t); }, ty, tw, 128);
+    }
+
+    // ── R-NEWT: the Well Kill friction (copy; HYD-NEWT-ID) ──────────────────────────────────────────────────────────
+    function _fanning(nre, rr) {
+        if (nre < 2100) return 16 / nre;
+        var x = -4 * Math.log(rr / 3.7 + 5.74 / Math.pow(nre, 0.9)) / Math.LN10;   // 1/√f, Swamee–Jain start
+        for (var k = 0; k < 60; k++) {
+            var xn = -4 * Math.log(rr / 3.7 + 1.255 * x / nre) / Math.LN10;
+            if (Math.abs(xn - x) < 1e-12) { x = xn; break; }
+            x = xn;
+        }
+        return 1 / (x * x);
+    }
+
+    // one flow element at mean velocity V (ft/s); geom 'pipe' (De = d) or 'ann' (De = d2 − d1)
+    function _flowV(geom, V, d, d2, d1, L, rho, rough, R, q) {
+        var pipeG = geom === 'pipe', De = pipeG ? d : d2 - d1, out;
+        if (R.model === 'newtonian') {
+            var mu = R.mu_cp, v, nre, f, g;
+            if (pipeG) {
+                v = q / (2.448 * d * d); nre = 928 * rho * v * d / mu;
+                f = _fanning(nre, rough / d); g = f * rho * v * v / (25.8 * d);
+                out = { v: v, gN: 96 * v / d, nre: nre, regime: nre < 2100 ? 'laminar' : 'turbulent', f: f, grad: g, method: 'hydr.newtonian.pipe', verified: null };
+            } else {
+                var dd = d2 - d1;
+                v = V; nre = 757 * rho * v * dd / mu;
+                if (nre < 2100) { g = mu * v / (1000 * dd * dd); f = g * 21.1 * dd / (rho * v * v); }
+                else { f = _fanning(nre, rough / (0.816 * dd)); g = f * rho * v * v / (21.1 * dd); }
+                out = { v: v, gN: 144 * v / dd, nre: nre, regime: nre < 2100 ? 'laminar' : 'turbulent', f: f, grad: g, method: 'hydr.newtonian.annulus', verified: false };
+            }
+            out.tw = out.grad * 300 * De; out.nPrime = 1; out.muEff = mu;
+        } else {
+            var slot = !pipeG, n = slot ? R.nAnn : R.n, K = slot ? R.KAnn : R.K, ty = R.ty;
+            var gN = (slot ? 144 : 96) * V / De;
+            var tw = _lam(slot ? 'slot' : 'pipe', gN, ty, K, n);
+            var gLam = tw / (300 * De), muEff = tw / (K0 * gN), reG = 928 * rho * V * De / muEff;
+            var nP;
+            if (ty === 0) nP = n;
+            else {
+                // n′ = d ln τw / d ln γN by a central difference of ±1 % taken on τw through the inverse map γN(τw) (two integrals, no re-solve)
+                var gp = _gN(slot ? 'slot' : 'pipe', tw * 1.01, ty, K, n), gm = _gN(slot ? 'slot' : 'pipe', tw * 0.99, ty, K, n);
+                nP = (Math.log(1.01) - Math.log(0.99)) / (Math.log(gp) - Math.log(gm));
+                if (!(nP > 1e-3)) nP = 1e-3;
+            }
+            var r1 = 3470 - 1370 * nP, r2 = 4270 - 1370 * nP;
+            var fLam = gLam * 25.8 * De / (rho * V * V), lg = Math.log10(nP);
+            var fT = ((lg + 3.93) / 50) / Math.pow(reG, (1.75 - lg) / 7);
+            var regime, fr, gr;
+            if (reG <= r1) { regime = 'laminar'; fr = fLam; gr = gLam; }
+            else if (reG >= r2) { regime = 'turbulent'; fr = fT; gr = fT * rho * V * V / (25.8 * De); }
+            else { regime = 'transition'; fr = fLam + (reG - r1) / (r2 - r1) * (fT - fLam); gr = fr * rho * V * V / (25.8 * De); }
+            out = { v: V, gN: gN, tw: regime === 'laminar' ? tw : gr * 300 * De, twLam: tw, nre: reG, nPrime: nP, muEff: muEff, regime: regime,
+                    reLam: r1, reTurb: r2, f: fr, grad: gr, method: regime === 'laminar' ? 'hydr.laminar.exact' : 'hydr.turbulent', verified: false };
+        }
+        out.ok = true; out.errors = []; out.warnings = [];
+        out.L = L; out.dp = out.grad * L; out.De = De;
+        return out;
+    }
+
+    function _common(s, errors) {
+        var q = _num(s.q_gpm), L = _num(s.L_ft), rho = _num(s.rho_ppg), rough = _num(s.rough_in);
+        if (!(q > 0)) errors.push('The flow rate must be above 0 gpm.');
+        if (L == null || L < 0) errors.push('The length must be 0 ft or more.');
+        if (!(rho > 0)) errors.push('The fluid density must be above 0 ppg.');
+        if (rough == null) rough = ROUGH_DEF; else if (rough < 0) errors.push('The roughness cannot be negative.');
+        return { q: q, L: L, rho: rho, rough: rough };
+    }
+    function pipe(s) {
+        s = s || {};
+        var errors = [], c = _common(s, errors), d = _num(s.d_in);
+        if (!(d > 0)) errors.push('The pipe inside diameter must be above 0 in.');
+        var R = _R(s.rheo);
+        if (!R.ok) errors = errors.concat(R.errors);
+        if (errors.length) return _bad(errors);
+        var V = c.q / (2.448 * d * d);
+        var o = _flowV('pipe', V, d, null, null, c.L, c.rho, c.rough, R, c.q);
+        o.d_in = d; o.q_gpm = c.q;
+        return o;
+    }
+    function annulus(s) {
+        s = s || {};
+        var errors = [], c = _common(s, errors), d2 = _num(s.d2_in), d1 = _num(s.d1_in);
+        if (!(d1 > 0)) errors.push('The inner (string) outside diameter must be above 0 in.');
+        if (!(d2 > 0) || (d1 > 0 && !(d2 > d1))) errors.push('The outer (hole / casing) diameter must be larger than the inner diameter.');
+        var R = _R(s.rheo);
+        if (!R.ok) errors = errors.concat(R.errors);
+        if (errors.length) return _bad(errors);
+        var V = c.q / (2.448 * (d2 * d2 - d1 * d1));
+        var o = _flowV('ann', V, null, d2, d1, c.L, c.rho, c.rough, R, c.q);
+        o.d2_in = d2; o.d1_in = d1; o.q_gpm = c.q;
+        return o;
+    }
+
+    // ── R-ECD: circulation ────────────────────────────────────────────────────────────────────────────────────────────
+    function _tvdFn(md, tvd, survey) {
+        if (Array.isArray(survey) && survey.length >= 2) {
+            var st = survey.map(function (p) { return { md: Number(p.md), tvd: Number(p.tvd) }; }).filter(function (p) { return _fin(p.md) && _fin(p.tvd); })
+                .sort(function (a, b) { return a.md - b.md; });
+            if (st.length >= 2) return function (z) {
+                if (z <= st[0].md) return st[0].md > 0 ? st[0].tvd * z / st[0].md : st[0].tvd;
+                for (var i = 1; i < st.length; i++) if (z <= st[i].md) return st[i - 1].tvd + (z - st[i - 1].md) / (st[i].md - st[i - 1].md) * (st[i].tvd - st[i - 1].tvd);
+                var a = st[st.length - 2], b = st[st.length - 1];
+                return b.tvd + (z - b.md) * (b.tvd - a.tvd) / (b.md - a.md);
+            };
+        }
+        return function (z) { return z * tvd / md; };
+    }
+    function circulate(s) {
+        s = s || {};
+        var errors = [], warnings = [];
+        var mode = s.mode === 'reverse' ? 'reverse' : 'forward';
+        var q = _num(s.q_gpm), rho = _num(s.rho_ppg), md = _num(s.md_ft), tvd = _num(s.tvd_ft);
+        var surf = _num(s.surface_psi) || 0, tools = _num(s.tools_psi) || 0, back = _num(s.back_psi) || 0, frac = _num(s.frac_ppg);
+        if (!(q > 0)) errors.push('The circulation rate must be above 0 gpm.');
+        if (!(rho > 0)) errors.push('The fluid density must be above 0 ppg.');
+        if (surf < 0 || tools < 0 || back < 0) errors.push('Surface-line, tool and back pressures cannot be negative.');
+        var str = (Array.isArray(s.string) ? s.string : []).map(function (x) { return { md0: _num(x.md0), md1: _num(x.md1), d: _num(x.d_in), od: _num(x.od_in), rough: _num(x.rough_in) }; });
+        var hole = (Array.isArray(s.hole) ? s.hole : []).map(function (x) { return { md0: _num(x.md0), md1: _num(x.md1), d: _num(x.d_in), rough: _num(x.rough_in) }; });
+        if (!str.length) errors.push('At least one string section is needed.');
+        if (!hole.length) errors.push('At least one hole / casing section is needed.');
+        str.sort(function (a, b) { return a.md0 - b.md0; }); hole.sort(function (a, b) { return a.md0 - b.md0; });
+        str.forEach(function (x, i) {
+            if (!(x.md0 >= 0 && x.md1 > x.md0)) errors.push('String section ' + (i + 1) + ': the bottom MD must be below the top MD.');
+            if (!(x.d > 0 && x.od > x.d)) errors.push('String section ' + (i + 1) + ': the ID must be above 0 and below the OD.');
+            if (x.rough != null && x.rough < 0) errors.push('String section ' + (i + 1) + ': the roughness cannot be negative.');
+        });
+        hole.forEach(function (x, i) {
+            if (!(x.md0 >= 0 && x.md1 > x.md0)) errors.push('Hole / casing section ' + (i + 1) + ': the bottom MD must be below the top MD.');
+            if (!(x.d > 0)) errors.push('Hole / casing section ' + (i + 1) + ': the inside diameter must be above 0.');
+        });
+        if (!errors.length) {
+            if (Math.abs(str[0].md0) > 0.5) errors.push('The first string section must start at the surface (0 MD).');
+            for (var i = 1; i < str.length; i++) if (Math.abs(str[i].md0 - str[i - 1].md1) > 0.5) errors.push('String sections must follow on without a gap or overlap (section ' + (i + 1) + ').');
+            var bot = str[str.length - 1].md1;
+            if (md == null) md = bot;
+            else if (Math.abs(md - bot) > 0.5) errors.push('The string bottom MD must equal the bottom of the last string section.');
+        }
+        if (!(md > 0)) errors.push('The string bottom MD must be above 0 ft.');
+        if (tvd == null && md > 0 && !(Array.isArray(s.survey) && s.survey.length >= 2)) tvd = md;
+        if (errors.length) return _bad(errors, warnings);
+        var tvdAt = _tvdFn(md, tvd, s.survey);
+        if (tvd == null) tvd = tvdAt(md);
+        if (!(tvd > 0)) return _bad(['The string bottom TVD must be above 0 ft.'], warnings);
+        if (tvd > md + 0.5) warnings.push(_w('TVD_GT_MD', 'The string bottom TVD is below its MD: check the depths.'));
+        var R = _R(s.rheo);
+        if (!R.ok) return _bad(R.errors, R.warnings);
+        warnings = warnings.concat(R.warnings || []);
+        // string sections
+        var sections = [], dpS = 0, dpA = 0, strBbl = 0, annBbl = 0, annLen = 0, flowErr = [];
+        str.forEach(function (x) {
+            var L = x.md1 - x.md0, r = pipe({ q_gpm: q, d_in: x.d, L_ft: L, rho_ppg: rho, rough_in: x.rough, rheo: R });
+            if (!r.ok) { flowErr = flowErr.concat(r.errors); return; }
+            r.kind = 'string'; r.md0 = x.md0; r.md1 = x.md1; sections.push(r); dpS += r.dp; strBbl += x.d * x.d / 1029.4 * L;
+        });
+        // annulus = overlap of each string section with each hole / casing section above the string bottom
+        str.forEach(function (x) {
+            hole.forEach(function (h) {
+                var a = Math.max(x.md0, h.md0), b = Math.min(x.md1, h.md1, md);
+                if (!(b - a > 1e-9)) return;
+                if (!(h.d > x.od)) { flowErr.push('The hole / casing ID ' + _r(h.d, 3) + ' in is not larger than the string OD ' + _r(x.od, 3) + ' in between ' + _r(a, 0) + ' and ' + _r(b, 0) + ' ft MD.'); return; }
+                var r = annulus({ q_gpm: q, d2_in: h.d, d1_in: x.od, L_ft: b - a, rho_ppg: rho, rough_in: h.rough, rheo: R });
+                if (!r.ok) { flowErr = flowErr.concat(r.errors); return; }
+                r.kind = 'annulus'; r.md0 = a; r.md1 = b; sections.push(r); dpA += r.dp; annLen += b - a; annBbl += (h.d * h.d - x.od * x.od) / 1029.4 * (b - a);
+            });
+        });
+        if (!flowErr.length && Math.abs(annLen - md) > 0.5) flowErr.push('The hole / casing sections must cover the string from the surface to its bottom (' + _r(annLen, 0) + ' of ' + _r(md, 0) + ' ft covered).');
+        if (flowErr.length) return _bad(flowErr, warnings);
+        sections.sort(function (a, b) { return a.kind === b.kind ? a.md0 - b.md0 : (a.kind === 'string' ? -1 : 1); });
+        var hyd = 0.052 * rho * tvd;
+        var bhp = back + hyd + (mode === 'forward' ? dpA : dpS);
+        var ecd = (bhp - back) / (0.052 * tvd), emw = bhp / (0.052 * tvd);
+        var pump = dpS + dpA + surf + tools + back;
+        // ECD profile along the return path (annulus forward, string reverse)
+        var ret = sections.filter(function (x) { return x.kind === (mode === 'forward' ? 'annulus' : 'string'); });
+        var zs = {}; ret.forEach(function (x) { zs[x.md0] = 1; zs[x.md1] = 1; });
+        for (var k = 1; k <= 20; k++) zs[md * k / 20] = 1;
+        var profile = Object.keys(zs).map(Number).filter(function (z) { return z > 0 && z <= md + 1e-9; }).sort(function (a, b) { return a - b; }).map(function (z) {
+            var fr = 0;
+            ret.forEach(function (x) { var a = x.md0, b = Math.min(x.md1, z); if (b > a) fr += x.grad * (b - a); });
+            var tz = tvdAt(z);
+            return { md: z, tvd: tz, ecd: tz > 0 ? (0.052 * rho * tz + fr) / (0.052 * tz) : null };
+        }).filter(function (p) { return p.ecd != null && isFinite(p.ecd); });
+        var bpm = q / 42;
+        if (R.model !== 'newtonian' && sections.some(function (x) { return x.kind === 'annulus' && x.regime !== 'laminar'; })) warnings.push(_w('RTURB_NOTE', TURB_NOTE));
+        var out = {
+            ok: true, errors: [], warnings: warnings, mode: mode, q_gpm: q, rho_ppg: rho, md_ft: md, tvd_ft: tvd,
+            pump_psi: pump, bhp_psi: bhp, hyd_psi: hyd, ecd_ppg: ecd, emwBottom_ppg: emw, fracOk: frac != null && frac > 0 ? emw <= frac : null, frac_ppg: frac,
+            dpString: dpS, dpAnnulus: dpA, surface_psi: surf, tools_psi: tools, back_psi: back, sections: sections,
+            bottomsUp: { string_bbl: strBbl, annulus_bbl: annBbl, fwd_min: annBbl / bpm, rev_min: strBbl / bpm },
+            profile: profile, rheo: R, verified: false, label: LABEL
+        };
+        return out;
+    }
+
+    // ── R-SURGE: surge / swab while tripping ──────────────────────────────────────────────────────────────────────────
+    // spec.sections (optional, additive): [{d2_in, d1_in, di_in?, L_ft, rough_in?}] summed along the string (the card's multi-section
+    // geometry); without it the single section d2_in / d1_in / di_in / L_ft of the frozen contract.
+    function surgeSwab(s) {
+        s = s || {};
+        var errors = [], warnings = [];
+        var vp = _num(s.vp_ftmin), end = s.end === 'open' ? 'open' : 'closed', kc = _num(s.kc);
+        var tvd = _num(s.tvd_ft), rho = _num(s.rho_ppg);
+        var back = _num(s.back_psi) || 0, pore = _num(s.pore_ppg), frac = _num(s.frac_ppg), rough = _num(s.rough_in);
+        var raw = Array.isArray(s.sections) && s.sections.length ? s.sections
+            : [{ d2_in: s.d2_in, d1_in: s.d1_in, di_in: s.di_in, L_ft: s.L_ft, rough_in: s.rough_in }];
+        var secs = raw.map(function (x) { x = x || {}; return { d2: _num(x.d2_in), d1: _num(x.d1_in), di: _num(x.di_in), L: _num(x.L_ft), rough: _num(x.rough_in) }; });
+        if (!(vp > 0)) errors.push('The trip speed must be above 0 ft/min.');
+        if (kc == null) { kc = KC_DEF; warnings.push(_w('KC_ASSUMED', 'Clinging constant K_c = 0.45 (ASSUMED).')); }
+        else if (!(kc >= 0 && kc <= 1)) errors.push('The clinging constant K_c must be between 0 and 1.');
+        secs.forEach(function (x, i) {
+            var w = secs.length > 1 ? 'Section ' + (i + 1) + ': ' : '';
+            if (!(x.d1 > 0)) errors.push(w + 'The string OD must be above 0 in.');
+            if (!(x.d2 > 0) || (x.d1 > 0 && !(x.d2 > x.d1))) errors.push(w + 'The hole / casing ID must be larger than the string OD.');
+            if (end === 'open' && (x.di == null || !(x.di >= 0) || (x.d1 > 0 && !(x.di < x.d1)))) errors.push(w + 'An open-end string needs its ID (0 or more, below the OD).');
+            if (!(x.L > 0)) errors.push(w + 'The string length in the hole must be above 0 ft.');
+            if (x.rough != null && x.rough < 0) errors.push(w + 'The roughness cannot be negative.');
+        });
+        if (!(tvd > 0)) errors.push('The TVD must be above 0 ft.');
+        if (!(rho > 0)) errors.push('The fluid density must be above 0 ppg.');
+        if (back < 0) errors.push('The back pressure cannot be negative.');
+        if (pore != null && !(pore > 0)) errors.push('The pore-pressure EMW must be above 0.');
+        if (frac != null && !(frac > 0)) errors.push('The fracture EMW must be above 0.');
+        if (errors.length) return _bad(errors, warnings);
+        var R = _R(s.rheo);
+        if (!R.ok) return _bad(R.errors, warnings);
+        warnings = warnings.concat(R.warnings || []);
+        if (end === 'open') warnings.push(_w('OPEN_END', 'Open end: the flow into the string is ignored (ASSUMED); the result is the closed-end ratio less the steel displacement only.'));
+        if (R.model !== 'newtonian') warnings.push(_w('SMOOTH_WALL', 'Rheology models: turbulent flow on a smooth-wall fit (wall roughness ignored).'));
+        secs.forEach(function (x) {
+            x.area = x.d2 * x.d2 - x.d1 * x.d1;
+            x.ratio = (end === 'open' ? (x.d1 * x.d1 - x.di * x.di) : x.d1 * x.d1) / x.area + kc;
+            if (x.rough == null) x.rough = rough == null ? ROUGH_DEF : rough;
+        });
+        var h = 0.052 * tvd, last = secs.length - 1;
+        function at(v) {
+            var dp = 0, per = [], reg = 'laminar', vae0 = 0, tw0 = 0;
+            secs.forEach(function (x, i) {
+                var vae = v / 60 * x.ratio;
+                var r = _flowV('ann', vae, null, x.d2, x.d1, x.L, rho, x.rough, R, vae * 2.448 * x.area);
+                dp += r.dp; per.push({ vae: vae, dp: r.dp, regime: r.regime, tw: r.tw });
+                if (r.regime === 'turbulent' || (r.regime === 'transition' && reg === 'laminar')) reg = r.regime;
+                if (i === last) { vae0 = vae; tw0 = r.tw; }
+            });
+            return { vp: v, vae: vae0, tw: tw0, dp: dp, regime: reg, surgeEmw: rho + (dp + back) / h, swabEmw: rho - dp / h, per: per };
+        }
+        var main = at(vp);
+        function vmax(fn) {   // fn(v) ≥ 0 allowed; decreasing in v
+            var lo = 1e-6, hi = VMAX_TRIP;
+            if (fn(at(lo)) < 0) return 0;
+            if (fn(at(hi)) >= 0) return null;
+            for (var i = 0; i < 100; i++) { var m = 0.5 * (lo + hi); if (fn(at(m)) >= 0) lo = m; else hi = m; if (hi - lo < 1e-9) break; }
+            return 0.5 * (lo + hi);
+        }
+        var vSw = pore != null ? vmax(function (x) { return x.swabEmw - pore; }) : null;
+        var vSu = frac != null ? vmax(function (x) { return frac - x.surgeEmw; }) : null;
+        if (pore != null && vSw === 0) warnings.push(_w('SWAB_STATIC', 'The swab EMW is below the pore-pressure EMW even at a crawl: the fluid is too light.'));
+        if (frac != null && vSu === 0) warnings.push(_w('SURGE_STATIC', 'The surge EMW is above the fracture EMW even at a crawl.'));
+        if (pore != null && vSw == null) warnings.push(_w('SWAB_ABOVE', 'Swab stays above the pore-pressure EMW up to ' + VMAX_TRIP + ' ft/min.'));
+        if (frac != null && vSu == null) warnings.push(_w('SURGE_ABOVE', 'Surge stays below the fracture EMW up to ' + VMAX_TRIP + ' ft/min.'));
+        var speeds = Array.isArray(s.speeds) && s.speeds.length ? s.speeds.map(Number).filter(function (v) { return v > 0; }).slice(0, 24) : SPEEDS;
+        var table = speeds.map(function (v) { var x = at(v); return { vp: v, vae: x.vae, dp: x.dp, regime: x.regime, surgeEmw: x.surgeEmw, swabEmw: x.swabEmw }; });
+        return { ok: true, errors: [], warnings: warnings, vp: vp, end: end, kc: kc, vae: main.vae, dp: main.dp, regime: main.regime, tw: main.tw,
+            sections: main.per, surgeEmw: main.surgeEmw, swabEmw: main.swabEmw, pore_ppg: pore, frac_ppg: frac, vMaxSwab: vSw, vMaxSurge: vSu,
+            swabOk: pore != null ? main.swabEmw >= pore : null, surgeOk: frac != null ? main.surgeEmw <= frac : null,
+            table: table, rheo: R, verified: false, label: LABEL };
+    }
+
+    // ── D17 method table + the 5.0 methods register ─────────────────────────────────────────────────────────────────
+    var METHODS = [
+        { key: 'hydr.newtonian.pipe', title: 'Newtonian pipe friction (Fanning, Colebrook turbulent) — the Well Kill bullhead method', status: 'provisional',
+          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986 (§4.6); Colebrook, 1939', test: 'hydr-flow.test.js HYD-NEWT-ID', isDefault: true,
+          note: 'the shipped Well Kill friction copied bit for bit (identity test); the default fluid model of the circulation card' },
+        { key: 'hydr.newtonian.annulus', title: 'Newtonian annulus friction (757 / 21.1, Colebrook on 0.816·(d2 − d1))', status: 'provisional',
+          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986', test: 'hydr-flow.test.js HYD-NA-1', isDefault: true },
+        { key: 'hydr.fit.bingham', title: 'Bingham plastic PV / YP from dial readings (1.0678 lbf/100 ft² per dial unit)', status: 'provisional',
+          source: 'Bingham, Fluidity and Plasticity, 1922; API RP 13D, Rheology and Hydraulics of Oil-well Drilling Fluids, 2010', test: 'hydr-rheology.test.js HYD-FIT-1', isDefault: false },
+        { key: 'hydr.fit.powerLaw', title: 'Power law, two-region fit (pipe θ600 / θ300, annulus θ100 / θ3)', status: 'provisional',
+          source: 'API RP 13D, Rheology and Hydraulics of Oil-well Drilling Fluids, 2010', test: 'hydr-rheology.test.js HYD-FIT-1', isDefault: false },
+        { key: 'hydr.fit.hb', title: 'Herschel-Bulkley three-point fit (τy = 2θ3 − θ6)', status: 'provisional',
+          source: 'Herschel & Bulkley, 1926; API RP 13D, Rheology and Hydraulics of Oil-well Drilling Fluids, 2010', test: 'hydr-rheology.test.js HYD-FIT-1', isDefault: false },
+        { key: 'hydr.laminar.exact', title: 'Exact laminar flow of a Herschel-Bulkley fluid (pipe and narrow slot; Simpson + bisection)', status: 'provisional',
+          source: 'Buckingham, 1921; Rabinowitsch, 1929; Mooney, 1931', test: 'hydr-flow.test.js HYD-LAM-1…5', isDefault: false },
+        { key: 'hydr.turbulent', title: 'Non-Newtonian turbulent friction (generalised Reynolds number, smooth wall)', status: 'provisional',
+          source: 'Dodge & Metzner, 1959; API RP 13D, Rheology and Hydraulics of Oil-well Drilling Fluids, 2010', test: 'hydr-flow.test.js HYD-TURB-2', isDefault: false,
+          note: 'differs from the Newtonian annulus rule (0.640× at the dynamic-kill conditions); roughness ignored' },
+        { key: 'hydr.ecd', title: 'Circulation BHP, ECD and EMW at bottom incl. back pressure', status: 'assumption', kind: 'assumption',
+          source: 'definition', test: 'hydr-circ.test.js HYD-ECD-1', isDefault: true },
+        { key: 'hydr.bottomsUp', title: 'String / annulus volumes and bottoms-up time both ways', status: 'assumption', kind: 'assumption',
+          source: 'volume arithmetic', test: 'hydr-circ.test.js HYD-BU-1', isDefault: true },
+        { key: 'hydr.surgeSwab', title: 'Surge / swab while tripping (annular velocity with clinging constant K_c 0.45 ASSUMED)', status: 'provisional',
+          source: 'Burkhardt, 1961', test: 'hydr-surge.test.js HYD-SURGE-1', isDefault: false, note: 'K_c 0.45 and the open-end rule (inner flow ignored) are ASSUMED' }
+    ];
+
+    if (G.WTS_hydraulics && !G.WTS_hydraulics.NOT_BUILT && G.WTS_hydraulics.VERSION === VERSION) return;   // already loaded (no second registration)
+    var NS = {
+        VERSION: VERSION, LABEL: LABEL, DIAL_FACTOR: DF, KC_DEFAULT: KC_DEF, SPEEDS: SPEEDS.slice(), TURB_NOTE: TURB_NOTE,
+        fitReadings: fitReadings, rheo: rheo, pipe: pipe, annulus: annulus, circulate: circulate, surgeSwab: surgeSwab,
+        METHODS: METHODS.map(function (m) { return { key: m.key, title: m.title, status: m.status, source: m.source, test: m.test }; }),
+        _lam: _lam   // test hook (HYD-LAM-4: the Simpson path against the closed forms)
+    };
+    G.WTS_hydraulics = NS;
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    var reg = G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); };
+    var USED = { 'hydr.newtonian.pipe': ['bottomsup', 'complfluids', 'wellkill'], 'hydr.surgeSwab': ['bottomsup'], 'hydr.ecd': ['bottomsup'], 'hydr.bottomsUp': ['bottomsup'] };
+    METHODS.forEach(function (m) {
+        reg({ key: m.key, module: 'hydraulics', title: m.title, status: m.status, kind: m.kind || 'method', source: m.source, test: m.test,
+            usedBy: USED[m.key] || ['bottomsup', 'complfluids'], isDefault: !!m.isDefault, note: m.note });
+    });
 })();
 
 // ─── END 49-calc-hydraulics ─────────────────────────────────────────────
