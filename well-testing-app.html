@@ -128017,7 +128017,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v5.1', reviewedSrc: '633ddae2', units: 'field',
+  route: 'prism', reviewed: 'v5.1', reviewedSrc: 'cee20e41', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -129162,7 +129162,7 @@ S('clientinfo', 'Check the header details and select Save Information.'),
 S('', 'Calculate the day’s pages: each calculation is captured for the report.', 'snapshots'),
 S('', 'Quick Report ▾ → Daily well-test report.')] },
 { id: 'workbook', title: 'Export a workbook and check it later', purpose: 'An editable .xlsx with the numbers, charts and a run snapshot.', steps: [
-S('', 'Calculate the page, then select Workbook in the export bar (on a phone under ⋯ Tools); for the whole job, Quick Report ▾, pick a template and select .xlsx workbook.', 'run snapshot'),
+S('', 'Calculate the page, select Workbook in the export bar (phone: ⋯ Tools); for the job, Quick Report ▾, pick a template, select .xlsx workbook.', 'run snapshot'),
 S('', 'Later, Quick Report ▾ → Check report… on the file: values unchanged since export, or the first changed cells. It detects edits; it is not a signature.')] },
 { id: 'hydrate', title: 'Check hydrate risk at the choke', purpose: 'Find the cold point and protect it.', steps: [
 S('wts', 'Choke outlet pressure and temperature (or [[choke]]).', 'choke outlet P and T'),
@@ -162906,7 +162906,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     else if (!Object.keys(ws).some(function (k) { return GRID_SHEET_RE.test(k); })) changes = [{ sheet: '', cell: '', was: 'grid', now: 'no sheet to compare' }];
                     else changes = _compareGrids(ws, rd.sheets);
                 } catch (e) { changes = [{ sheet: '', cell: '', was: 'grid', now: 'could not be regenerated' }]; }
-                if (_obj(snap.grid) && canon(snap.grid) !== canon(g)) changes.unshift({ sheet: 'Run snapshot', cell: 'grid', was: 'grid v' + (g.v || 1), now: 'grid v' + (snap.grid.v || '?') });
+                if (_obj(snap.grid) && canon(snap.grid) !== canon(g)) changes.unshift({ sheet: 'Run snapshot', cell: 'grid', was: 'as hashed', now: 'edited' });
                 if (typeof snap.decimalComma === 'boolean' && snap.decimalComma !== _dcOf(snap)) changes.unshift({ sheet: 'Run snapshot', cell: 'decimalComma', was: String(_dcOf(snap)), now: String(snap.decimalComma) });
             }
             var out = { hashMismatch: ck.bad, changes: changes.slice(0, CAP.changes), nChanges: changes.length, run: snap.hashes && snap.hashes.run, via: rd.code || null, snapshot: snap };

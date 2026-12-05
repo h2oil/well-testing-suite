@@ -4,7 +4,7 @@
 //   RS1  SHA-256 F1 vectors; equal to crypto.subtle and to the 5.0 WTS_report.sha256; bytes input
 //   RS2  canon through the shipped 53 (CANON_CASES); the F8 toy hashes reproduced through build() (methods filtered by usedBy, R0-C5)
 //   RS3  Imperial ↔ Metric and decimal comma on / off → equal inputs / outputs / run (oilgas, and h2sroe with ⚠ verdicts); shown differs
-//   RS4  the envelope is not hashed (at / well / template / grid / unit system); one changed digit changes outputs and run
+//   RS4  the envelope is not hashed (at / well / template / unit system; grid only through shown.head, 5.1 review); one changed digit changes outputs and run
 //   RS5  fingerprint = WTS_report.fingerprint(model).hex16 (crypto.subtle) for a page and a job model
 //   RS6  device caps: a 21st snapshot drops the oldest; a snapshot over 60 kB is stored without shown (warning SHOWN_DROPPED)
 //   RS7  project module runs: absent when empty (payload byte-equal); last 5 per well; ≤ 150 kB; L6 round trip into a fresh device
@@ -122,7 +122,12 @@ module.exports = [
       const R = app.win.WTS_runSnap;
       const a = R.build(app.toWin(TOY()), app.toWin({ route: 'oilgas', at: '2026-01-01T00:00:00Z', well: { id: 'w1', name: 'A' } }));
       const b = R.build(app.toWin(TOY()), app.toWin({ route: 'oilgas', at: '2027-05-05T05:05:05Z', well: { id: 'w9', name: 'B' }, template: { id: 'final', v: 1 }, grid: { v: 3, charts: 'image', blocks: { include: ['x'] } } }));
-      assert.deepStrictEqual(J(b.hashes), J(a.hashes), 'same hashes');
+      // 5.1 review: the grid Verify rebuilds from (v / charts / blocks) and the number format are copied into shown.head, so hashes.shown
+      // covers them (Verify fails closed); inputs / outputs / methods / run and the fingerprint stay envelope-free
+      ['algo', 'inputs', 'outputs', 'methods', 'run'].forEach((k) => assert.strictEqual(b.hashes[k], a.hashes[k], 'same ' + k));
+      assert.notStrictEqual(b.hashes.shown, a.hashes.shown, 'shown covers the grid record');
+      const b2 = R.build(app.toWin(TOY()), app.toWin({ route: 'oilgas', at: '2027-05-05T05:05:05Z', well: { id: 'w9', name: 'B' }, template: { id: 'final', v: 1 } }));
+      assert.deepStrictEqual(J(b2.hashes), J(a.hashes), 'same hashes with the same grid');
       assert.strictEqual(b.fingerprint, a.fingerprint);
       assert.notStrictEqual(a.at, b.at); assert.strictEqual(b.grid.v, 3); assert.deepStrictEqual(J(b.template), { id: 'final', v: 1 });
       const m = TOY(); m.results[0].items[0].value = '1117.3 STB/d';
