@@ -3,6 +3,7 @@
 'use strict';
 
 const WP = 'V5L8M';
+const BUS = require('./_buildup-shapes');
 
 // Dranchuk & Abou-Kassem Z with Sutton pseudo-criticals (independent re-implementation).
 function dakZ(sg, pPsia, tF) {
@@ -346,6 +347,52 @@ module.exports = [
       w.PRiSM_renderRail(); h = app.el('prism_rail').innerHTML;
       assert.ok(!/>dF</.test(h), 'no raw key row: ' + (h.match(/dF[^<]{0,40}/g) || []).join(' | '));
       assert.strictEqual((h.match(/354/g) || []).length, 1, 'the distance shows once (in ft)');
+    },
+  },
+  {
+    name: 'V5 M19 Build-up: absolute results (p*, p_ext, pwf0, Pb, sandface pwf) carry pressureA (psia / kPa(a), not psi / kPa) while differences stay pressure (dfit_buildup-18)',
+    wp: WP,
+    run(app, assert) {
+      const R = app.win.WTS_buildup.review, an = app.toWin(JSON.parse(JSON.stringify(BUS.FIX.analysis)));
+      const ev = R.evidence(an), vals = ev && (ev.values || ev);
+      const all = []; (function walk(o) { if (!o || typeof o !== 'object') return; if (typeof o.path === 'string' && 'cat' in o) all.push(o); Object.keys(o).forEach((k) => walk(o[k])); })(ev);
+      const abs = all.filter((x) => /(\.pwf0|\.pStar|\.pExt|well\.Pb|pwfSand_(lo|hi))$/.test(x.path));
+      const dif = all.filter((x) => /(pwf0SE|Ts_psi|rise_psi|dpSkin_psi|extraDrawdown_psi)$/.test(x.path));
+      assert.ok(abs.length >= 3, 'absolute values found: ' + abs.length);
+      abs.forEach((x) => assert.strictEqual(x.cat, 'pressureA', x.path));
+      dif.forEach((x) => assert.strictEqual(x.cat, 'pressure', x.path + ' (a difference)'));
+      const pw = abs.filter((x) => /\.pwf0$/.test(x.path))[0];
+      assert.ok(/ psia$/.test(app.win.WTS_buildup.page.fmt(pw.v, pw.cat, 1)), 'page text says psia: ' + app.win.WTS_buildup.page.fmt(pw.v, pw.cat, 1));
+    },
+  },
+  {
+    name: 'V5 M20 Build-up settings: an out-of-range setting is still limited but no longer silent — the notice names it with its limits (rise threshold 0.145 psi → 0.5 psi used) (dfit_buildup-6)',
+    wp: WP,
+    run(app, assert) {
+      app.hook.nav('buildup'); app.flush(10);
+      const g0 = app.win.WTS_buildup.page.gather();
+      assert.deepStrictEqual(Array.from(g0.notices || []), [], 'defaults: no notice');
+      app.el('bu_d_rise').value = '0.145';
+      const g = app.win.WTS_buildup.page.gather();
+      assert.near(g.input.settings.detect.riseMin, 0.5, 1e-12, 'limited to 0.5 psi (as before)');
+      assert.strictEqual(g.notices.length, 1, JSON.stringify(g.notices));
+      assert.ok(/0\.145 psi is outside 0\.5–500 psi: 0\.5 psi is used/.test(g.notices[0]), g.notices[0]);
+    },
+  },
+  {
+    name: 'V5 M21 Build-up sign-off: a confirmed skin alert (delta at B6 on the fixture) needs the alert acknowledgement before sign-off (dfit_buildup-22)',
+    wp: WP,
+    run(app, assert) {
+      app.hook.nav('buildup'); app.flush(10);
+      const PG = app.win.WTS_buildup.page, R = app.win.WTS_buildup.review, st = PG.state();
+      const an = app.toWin(JSON.parse(JSON.stringify(BUS.FIX.analysis)));
+      assert.strictEqual(an.trend.alerts.delta.status, 'confirmed', 'fixture alert confirmed');
+      st.analysis = an; st.review = R.run(an, null, { at: '2026-06-25T08:00:00Z' });
+      assert.ok(R.canSign(st.review).ok, 'no open review finding: canSign alone would allow it');
+      app.el('bu_so_name').value = 'Reviewer A'; app.el('bu_so_ok').checked = true; app.el('bu_so_sign').disabled = false;
+      app.click('bu_so_sign'); app.flush(3);
+      assert.ok(/Skin alert confirmed \(delta at B6\)/.test(app.el('bu_so_status').textContent), app.el('bu_so_status').textContent);
+      assert.ok(!st.signoff, 'not signed');
     },
   },
 ];
