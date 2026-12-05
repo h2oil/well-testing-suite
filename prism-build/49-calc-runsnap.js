@@ -320,6 +320,8 @@
     function _storedCopy(snap) {
         var c = _clone(snap), w = [], b = _bytesOf(c);
         if (b > CAP.eachBytes) { delete c.shown; c.shownDropped = true; w.push({ code: 'SHOWN_DROPPED', msg: 'The stored copy keeps the hashes and the canonical values; the shown values (' + b + ' bytes) stay in the exported file only.' }); b = _bytesOf(c); }
+        // still over the cap (the canonical values alone are larger): keep the hashes, methods and warnings only
+        if (b > CAP.eachBytes) { delete c.canon; c.canonDropped = true; w.push({ code: 'CANON_DROPPED', msg: 'The stored copy keeps the hashes only; the values stay in the exported file.' }); b = _bytesOf(c); }
         return { copy: c, bytes: b, warnings: w };
     }
     function keep(snap) {
