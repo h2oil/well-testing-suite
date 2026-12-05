@@ -37,6 +37,8 @@
 //
 // PUBLIC API (window.*)
 //   PRiSM_gasPseudoTime(dt[], p[], {p0, T_F, SG_g, ct, pNorm, Sg}) → {ok, ta[], info}
+//   PRiSM_gas_pseudoTime(ds, well, opts) → {ok, ta_h, tca_h, pAvg_psia, iterations, converged, G_mscf}
+//       (5.0, L4: material-balance pseudo-time for RTA at the p/z average pressure; provisional, D17)
 //   PRiSM_gasSkinSummary({S, m | (kh, q, T_R), pbar, pwf, table, rw, CD})
 //   PRiSM_gasBasis()                    → gas m(p) basis for the panel / report
 //   PRiSM_skinVsRate(opts?)             → {ok, rows[], fit{S, D, r2}}; st.rateSkin
@@ -188,6 +190,178 @@
             ok: true, ta: ta,
             info: { pNorm: pNorm, p0: p0, Sg: Sg, ctRef: ctRef, ctOther: ctOther, muRef: ref.mu, cgRef: ref.cg,
                     ratioMin: rMin, ratioMax: rMax, warning: warn }
+        };
+    }
+
+    // =========================================================================
+    // SECTION 2b — MATERIAL-BALANCE PSEUDO-TIME FOR RTA (5.0, lane L4, plan §3.4 / §4.4)
+    // =========================================================================
+    // PRiSM_gas_pseudoTime(ds, well, opts) → {ok, ta_h, tca_h, pAvg_psia, iterations, converged, G_mscf, ...}
+    //   For production data (t hours, pwf psia, q Mscf/d). The average reservoir pressure p̄(t) follows the p/z
+    //   material balance p̄/Z(p̄) = (pi/Zi)·(1 − Gp/G); the pseudo-time is evaluated at p̄ (not at pwf):
+    //     t_a(t)   = ∫₀^t (μ ct)_i / (μ ct)(p̄(τ)) dτ
+    //     t_ca(t)  = (1/q(t)) ∫₀^t q(τ)·(μ ct)_i / (μ ct)(p̄(τ)) dτ        (material-balance pseudo-time)
+    //   G comes from the boundary-dominated line of the normalised pseudo-pressure
+    //     Δp_p/q = b_pss + t_ca/(G·ct_i),  p_p = (μZ/2p)_i·m(p)  (psi),
+    //   fitted on the later points (opts.bdfFrom, default the last half by t_ca); p̄, t_a and G are iterated until G
+    //   changes by less than opts.tol (1e-4 relative) or opts.maxIter (50) is reached (then converged:false and a
+    //   warning). ct(p) = ct_other + Sg·cg(p) as in PRiSM_gasPseudoTime (one PVT basis: 16-pvt DAK Z, Lee-Gonzalez-
+    //   Eakin μg, Sutton pseudo-criticals). opts.muCt (a function of p) replaces μ·ct (tests: constant μ·ct gives
+    //   t_a = t exactly). opts.G (Mscf) fixes G (no iteration).
+    //   Methods after Agarwal (1979), Fraim & Wattenbarger (1987), Palacio & Blasingame (1993): no published worked
+    //   example is pinned in the repo, so the result is verified:false and carries the provisional label (D17).
+    var PROVISIONAL = 'provisional — not verified against a published example';
+    function _gasTankBasis(well) {
+        well = well || {};
+        var T_F = isNum(well.T_F) ? well.T_F : (isNum(well.T_res) ? well.T_res : (isNum(well.T_R) ? well.T_R - 459.67 : null));
+        var sg = isPos(well.sg) ? well.sg : (isPos(well.SG_g) ? well.SG_g : null);
+        var props = gasPropsFn(T_F, sg);
+        return { T_F: T_F, sg: sg, props: props };
+    }
+    function _ppTable(props, pTop) {
+        // m(p) = 2∫ p/(μZ) dp by the trapezoid rule on 400 steps from 0 (integrand → 0 at p → 0)
+        var N = 400, P = [0], M = [0], prev = 0;
+        for (var i = 1; i <= N; i++) {
+            var p = pTop * i / N, g = props(p), f = 2 * p / (g.mu * g.Z);
+            if (!isNum(f)) return null;
+            M.push(M[i - 1] + 0.5 * (prev + f) * (pTop / N)); P.push(p); prev = f;
+        }
+        return function (x) {
+            if (!(x > 0)) return 0;
+            if (x >= pTop) return M[N] + (M[N] - M[N - 1]) / (P[N] - P[N - 1]) * (x - pTop);
+            var j = Math.floor(x / pTop * N), a = P[j], b = P[j + 1];
+            return M[j] + (M[j + 1] - M[j]) * (x - a) / (b - a);
+        };
+    }
+    function gasPseudoTimeRTA(ds, well, opts) {
+        opts = opts || {};
+        if (ds === undefined || ds === null) ds = G.PRiSM_dataset || null;
+        var warnings = [];
+        if (!ds || !isArr(ds.t) || !isArr(ds.q) || ds.t.length < 2) return { ok: false, reason: 'Pseudo-time needs time and rate.', warnings: warnings };
+        well = well || getWell() || {};
+        var pi = isPos(opts.pi) ? opts.pi : (isPos(well.pi) ? well.pi : (isPos(well.p_res) ? well.p_res : null));
+        if (!pi) return { ok: false, reason: 'Pseudo-time needs the initial pressure pi.', warnings: warnings };
+        var hasP = isArr(ds.p);
+        var rows = [];
+        for (var i = 0; i < ds.t.length; i++) {
+            var t = +ds.t[i], q = +ds.q[i], p = hasP ? +ds.p[i] : NaN;
+            if (!isNum(t) || !isNum(q) || t < 0) continue;
+            rows.push({ t: t, q: Math.max(0, q), p: p, i: i });
+        }
+        rows.sort(function (a, b) { return a.t - b.t || a.i - b.i; });
+        if (rows.length < 2) return { ok: false, reason: 'Pseudo-time needs at least 2 rows with time and rate.', warnings: warnings };
+        var n = rows.length;
+        // cumulative Gp (Mscf), t in days inside
+        var tD = new Array(n), Gp = new Array(n);
+        for (var k = 0; k < n; k++) tD[k] = rows[k].t / 24;
+        Gp[0] = rows[0].q * tD[0];
+        for (k = 1; k < n; k++) Gp[k] = Gp[k - 1] + 0.5 * (rows[k].q + rows[k - 1].q) * (tD[k] - tD[k - 1]);
+
+        var muCtFn = typeof opts.muCt === 'function' ? opts.muCt : null, props = null, basis = null, Sg = 1, ctOther = 0, Zf = null;
+        if (!muCtFn || !isPos(opts.G)) {
+            basis = _gasTankBasis(well);
+            props = basis.props;
+        }
+        if (!muCtFn) {
+            if (!props) return { ok: false, reason: 'Pseudo-time needs the gas temperature and gravity (Well & Test) and the 16-pvt correlations.', warnings: warnings };
+            Sg = gasSaturation(opts.Sg !== undefined ? { Sg: opts.Sg } : well);
+            var refI = props(pi);
+            var ctI = isPos(opts.ct) ? opts.ct : (isPos(well.ct) ? well.ct : Sg * refI.cg);
+            ctOther = Math.max(0, ctI - Sg * refI.cg);
+            muCtFn = function (P) { var g = props(P); return g.mu * (ctOther + Sg * g.cg); };
+        }
+        if (props) Zf = function (P) { return props(P).Z; };
+        var muCtI = muCtFn(pi);
+        if (!isPos(muCtI)) return { ok: false, reason: 'μ·ct is not defined at pi.', warnings: warnings };
+
+        // p̄ from p/z for a given G (bisection on [1, pi]); constant μ·ct or no Z → p̄ is not needed (w = 1 is exact only then)
+        var ZI = Zf ? Zf(pi) : 1;
+        function pAvgFor(gp, Gm) {
+            if (!Zf || !isPos(Gm)) return pi;
+            var target = (pi / ZI) * (1 - gp / Gm);
+            if (!(target > 0)) return NaN;
+            var lo = 1, hi = pi;
+            for (var it = 0; it < 80; it++) {
+                var mid = 0.5 * (lo + hi);
+                if (mid / Zf(mid) > target) hi = mid; else lo = mid;
+                if (hi - lo < 1e-9 * pi) break;
+            }
+            return 0.5 * (lo + hi);
+        }
+        function times(Gm) {
+            var ta = new Array(n), tca = new Array(n), pAvg = new Array(n), accT = 0, accQ = 0, wPrev = 1, tPrev = 0, qPrev = rows[0].q, bad = false;
+            for (var j = 0; j < n; j++) {
+                var pb = pAvgFor(Gp[j], Gm);
+                var mc = isNum(pb) ? muCtFn(pb) : NaN;
+                var w = isPos(mc) ? muCtI / mc : NaN;
+                if (!isNum(w)) { bad = true; w = wPrev; }
+                accT += 0.5 * (wPrev + w) * (tD[j] - tPrev);
+                accQ += 0.5 * (qPrev * wPrev + rows[j].q * w) * (tD[j] - tPrev);
+                ta[j] = accT; tca[j] = rows[j].q > 0 ? accQ / rows[j].q : NaN; pAvg[j] = pb;
+                wPrev = w; tPrev = tD[j]; qPrev = rows[j].q;
+            }
+            return { ta: ta, tca: tca, pAvg: pAvg, bad: bad };
+        }
+        // pseudo-pressure line for G (needs pwf and the PVT basis)
+        var ppFn = null, ppI = null, normI = null, ctIused = null;
+        if (props && hasP) {
+            var pTop = Math.max(pi, 1) * 1.05;
+            var mFn = _ppTable(props, pTop);
+            var gI = props(pi);
+            if (mFn && isPos(gI.mu) && isPos(gI.Z)) { normI = gI.mu * gI.Z / (2 * pi); ppFn = function (P) { return normI * mFn(P); }; ppI = ppFn(pi); }
+            ctIused = ctOther + Sg * gI.cg;
+        }
+        var bdfFrom = isNum(opts.bdfFrom) ? Math.min(0.95, Math.max(0, opts.bdfFrom)) : 0.5;
+        function fitG(tr) {
+            var xs = [], ys = [];
+            for (var j = 0; j < n; j++) {
+                var r = rows[j];
+                if (!(r.q > 0) || !isNum(r.p) || !isNum(tr.tca[j])) continue;
+                var dpp = ppI - ppFn(r.p);
+                if (!(dpp > 0)) continue;
+                xs.push(tr.tca[j]); ys.push(dpp / r.q);
+            }
+            if (xs.length < 3) return null;
+            var order = xs.map(function (_, ii) { return ii; }).sort(function (a, b) { return xs[a] - xs[b]; });
+            var sel = order.slice(Math.floor(bdfFrom * order.length));
+            if (sel.length < 3) sel = order.slice(-3);
+            var sx = 0, sy = 0, m = sel.length;
+            sel.forEach(function (ii) { sx += xs[ii]; sy += ys[ii]; });
+            var mx = sx / m, my = sy / m, sxx = 0, sxy = 0;
+            sel.forEach(function (ii) { sxx += (xs[ii] - mx) * (xs[ii] - mx); sxy += (xs[ii] - mx) * (ys[ii] - my); });
+            if (!(sxx > 0)) return null;
+            var slope = sxy / sxx;
+            return { slope: slope, bpss: my - slope * mx, n: m };
+        }
+        var Gm = isPos(opts.G) ? opts.G : null, iter = 0, converged = !!Gm || !Zf, tr = times(Gm), line = null;
+        var maxIter = isPos(opts.maxIter) ? Math.floor(opts.maxIter) : 50, tol = isPos(opts.tol) ? opts.tol : 1e-4;
+        if (!isPos(opts.G) && ppFn && isPos(ctIused) && Zf) {
+            converged = false;
+            for (iter = 1; iter <= maxIter; iter++) {
+                line = fitG(tr);
+                if (!line || !(line.slope > 0)) { warnings.push('No boundary-dominated trend in the normalised pseudo-pressure (Δp_p/q must grow with t_ca): G and p̄ are not estimated, t_a uses μ·ct at pi.'); Gm = null; tr = times(null); break; }
+                var Gn = 1 / (line.slope * ctIused);
+                if (Gp[n - 1] >= Gn) Gn = 1.0001 * Gp[n - 1];
+                var done = isPos(Gm) && Math.abs(Gn - Gm) <= tol * Gn;
+                Gm = Gn; tr = times(Gm);
+                if (done) { converged = true; break; }
+            }
+            if (iter > maxIter) iter = maxIter;
+            if (!converged && isPos(Gm)) warnings.push('The average-pressure iteration did not converge in ' + maxIter + ' iterations (noisy data?): the last G was used.');
+        } else if (!isPos(opts.G) && !muCtFn && !ppFn) {
+            warnings.push('No flowing pressure: G cannot be estimated, t_a uses μ·ct at pi.');
+        }
+        if (tr.bad) warnings.push('μ·ct undefined at some average pressures: the previous value was carried.');
+        var ta_h = tr.ta.map(function (v) { return v * 24; }), tca_h = tr.tca.map(function (v) { return v * 24; });
+        return {
+            ok: true, n: n, idx: rows.map(function (r) { return r.i; }), t_h: rows.map(function (r) { return r.t; }),
+            ta_h: ta_h, tca_h: tca_h, pAvg_psia: tr.pAvg, Gp_mscf: Gp,
+            G_mscf: isPos(Gm) ? Gm : null, iterations: iter, converged: converged,
+            bpss: line ? line.bpss : null, ct_i: ctIused, muCt_i: muCtI, ppNorm_i: normI, pi: pi,
+            mu_i: props ? props(pi).mu : null, Z_i: props ? props(pi).Z : null,
+            Bg_i: (props && isNum(basis && basis.T_F)) ? 5.035 * props(pi).Z * (basis.T_F + 459.67) / pi : null, Sg: Sg,
+            ppOf: ppFn, verified: false, label: PROVISIONAL, warnings: warnings,
+            method: 'p/z material balance, pseudo-time at p̄ (Agarwal 1979; Fraim & Wattenbarger 1987; Palacio & Blasingame 1993)'
         };
     }
 
@@ -882,6 +1056,7 @@
     // SECTION 8 — EXPORTS
     // =========================================================================
     G.PRiSM_gasPseudoTime = gasPseudoTime;
+    G.PRiSM_gas_pseudoTime = gasPseudoTimeRTA;           // 5.0 (L4): material-balance pseudo-time for RTA
     G.PRiSM_gasSkinSummary = gasSkinSummary;
     G.PRiSM_gasBasis = gasBasis;
     G.PRiSM_setGasOption = setGasOption;

@@ -121,11 +121,21 @@
 
     // Bourdet derivative d(y)/d(ln x) with smoothing window L (natural-log
     // units); one-sided differences at the ends so the last point is usable.
+    // 5.0 (L4, plan §4.4): when every ln x is finite and non-decreasing (the usual case) the two neighbours
+    // are found with two forward pointers — O(n) — instead of the backward / forward scans, which cost
+    // O(n·k) with k points inside ±L (≈ 10 s at 20k rows). The neighbour test is the same expression
+    // (lx[i] − lx[j] > 0 && ≥ L) on the same doubles, monotone in i and j, so the neighbours and
+    // therefore every derivative value are bit-identical (precedent: the 02 / 33 derivative, dfit-hooks H1).
+    // Any other input (NaN, unsorted superposition time) keeps the original scans.
     function bourdet(x, y, L) {
         var n = x.length, d = new Array(n), i;
         L = isNum(L) && L > 0 ? L : 0;
-        var lx = new Array(n);
-        for (i = 0; i < n; i++) lx[i] = x[i] > 0 ? Math.log(x[i]) : NaN;
+        var lx = new Array(n), mono = true;
+        for (i = 0; i < n; i++) {
+            lx[i] = x[i] > 0 ? Math.log(x[i]) : NaN;
+            if (!isNum(lx[i]) || (i > 0 && lx[i] < lx[i - 1])) mono = false;
+        }
+        if (mono) return _bourdetMono(lx, y, L, d);
         for (i = 0; i < n; i++) {
             d[i] = NaN;
             if (!isNum(lx[i]) || !isNum(y[i])) continue;
@@ -133,6 +143,28 @@
             var i1 = i - 1, i2 = i + 1;
             while (i1 >= 0 && !(isNum(lx[i1]) && lx[i] - lx[i1] > 0 && lx[i] - lx[i1] >= L)) i1--;
             while (i2 < n && !(isNum(lx[i2]) && lx[i2] - lx[i] > 0 && lx[i2] - lx[i] >= L)) i2++;
+            var hasL = i1 >= 0 && isNum(y[i1]), hasR = i2 < n && isNum(y[i2]);
+            if (hasL && hasR) {
+                var dl1 = lx[i] - lx[i1], dl2 = lx[i2] - lx[i], dlT = dl1 + dl2;
+                d[i] = (y[i] - y[i1]) / dl1 * (dl2 / dlT) + (y[i2] - y[i]) / dl2 * (dl1 / dlT);
+            } else if (hasL) {
+                d[i] = (y[i] - y[i1]) / (lx[i] - lx[i1]);
+            } else if (hasR) {
+                d[i] = (y[i2] - y[i]) / (lx[i2] - lx[i]);
+            }
+        }
+        return d;
+    }
+    function _bourdetMono(lx, y, L, d) {
+        var n = lx.length, i, a = -1, b = 1;
+        // a = the largest j < i with lx[i] − lx[j] > 0 && ≥ L (−1 if none); b = the smallest j > i with the same test.
+        for (i = 0; i < n; i++) {
+            while (a + 1 < i && lx[i] - lx[a + 1] > 0 && lx[i] - lx[a + 1] >= L) a++;
+            if (b < i + 1) b = i + 1;
+            while (b < n && !(lx[b] - lx[i] > 0 && lx[b] - lx[i] >= L)) b++;
+            d[i] = NaN;
+            if (!isNum(y[i])) continue;
+            var i1 = a, i2 = b;
             var hasL = i1 >= 0 && isNum(y[i1]), hasR = i2 < n && isNum(y[i2]);
             if (hasL && hasR) {
                 var dl1 = lx[i] - lx[i1], dl2 = lx[i2] - lx[i], dlT = dl1 + dl2;
@@ -170,6 +202,56 @@
         }
         return out;
     }
+
+    // 5.0 (L4): the same local slope at one point only (identical arithmetic to localLogSlope for that i),
+    // for the unit-slope scan, which stops after the first few points: O(k) per point instead of O(n·k).
+    function _logArrays(x, v) {
+        var lx = new Array(x.length), lv = new Array(x.length);
+        for (var i = 0; i < x.length; i++) { lx[i] = x[i] > 0 ? Math.log(x[i]) : NaN; lv[i] = v[i] > 0 ? Math.log(v[i]) : NaN; }
+        return { lx: lx, lv: lv };
+    }
+    function _localLogSlopeAt(la, i, hw) {
+        var lx = la.lx, lv = la.lv, n = lx.length, j;
+        if (!isNum(lx[i]) || !isNum(lv[i])) return NaN;
+        var xs = [], ys = [];
+        for (j = i; j >= 0 && (!isNum(lx[j]) || lx[i] - lx[j] <= hw); j--) {
+            if (isNum(lx[j]) && isNum(lv[j])) { xs.push(lx[j]); ys.push(lv[j]); }
+        }
+        for (j = i + 1; j < n && (!isNum(lx[j]) || lx[j] - lx[i] <= hw); j++) {
+            if (isNum(lx[j]) && isNum(lv[j])) { xs.push(lx[j]); ys.push(lv[j]); }
+        }
+        if (xs.length < 3) return NaN;
+        var f = linfit(xs, ys);
+        return f.ok ? f.b : NaN;
+    }
+    // 5.0 (L4, plan §4.4 — the 4.6.2 open item): records above N_THIN points are searched for the IARF window
+    // on at most N_THIN log-thinned points (one per equal ln x bin, the sample nearest the bin centre; the first
+    // and last points always kept). Records of N_THIN points or fewer are never thinned (unchanged bit for bit).
+    // Returns the kept indices (increasing) or null. Needs x > 0 and non-decreasing; else null (no thinning).
+    var N_THIN = 2000;
+    function _logThinIdx(x, nMax) {
+        var n = x.length;
+        nMax = nMax || N_THIN;
+        if (n <= nMax) return null;
+        var lx = new Array(n), i;
+        for (i = 0; i < n; i++) {
+            if (!(x[i] > 0) || !isFinite(x[i]) || (i > 0 && x[i] < x[i - 1])) return null;
+            lx[i] = Math.log(x[i]);
+        }
+        var a = lx[0], b = lx[n - 1];
+        if (!(b > a)) return null;
+        var nb = nMax - 2, w = (b - a) / nb, idx = [0], best = -1, bestD = Infinity, curBin = -1;
+        for (i = 1; i < n - 1; i++) {
+            var bin = Math.min(nb - 1, Math.floor((lx[i] - a) / w));
+            if (bin !== curBin) { if (best > 0) idx.push(best); curBin = bin; best = -1; bestD = Infinity; }
+            var dd = Math.abs(lx[i] - (a + (bin + 0.5) * w));
+            if (dd < bestD) { bestD = dd; best = i; }
+        }
+        if (best > 0) idx.push(best);
+        idx.push(n - 1);
+        return idx;
+    }
+    function _pick(arr, idx) { var o = new Array(idx.length); for (var i = 0; i < idx.length; i++) o[i] = arr[idx[i]]; return o; }
 
     function dsHash(ds) {
         if (!ds || !ds.t || !ds.p) return '';
@@ -820,19 +902,25 @@
             }
         }
         if (i0 < 0) {
-            var fw = findIARFWindow(xw, deriv, opts.windowOpts);
+            // Large records (5.0, L4): the search runs on ≤ N_THIN log-thinned points and its window is mapped back to
+            // the full arrays (the line is fitted on every point inside it). thin = null keeps the original path.
+            var thin = _logThinIdx(xw), xwS = thin ? _pick(xw, thin) : xw, derivS = thin ? _pick(deriv, thin) : deriv;
+            if (thin) res.windowSearch = { thinned: true, n: t.length, searched: thin.length };
+            var fw = findIARFWindow(xwS, derivS, opts.windowOpts);
             // Noisy data (4.7, audit prism-09): the ±10 % band and the 0.1 slope tolerance are met only by short stretches, so
             // the window shrinks to under a cycle at the earliest times although the plateau runs for several cycles. When the
             // derivative scatter is above 2 %, the search is repeated on a smoother derivative (L ≥ 0.5) with tolerances
             // scaled to that scatter; the longer window is used when it is at least a quarter cycle longer and its plateau
             // agrees with the first one within the noise. Clean data never take this path (no change to their window).
             if (!opts.windowOpts && (!fw.found || fw.cycles < 1.5)) {
-                var nz1 = _derivNoise(xw, deriv);
+                var nz1 = _derivNoise(xwS, derivS);
                 if (isNum(nz1) && nz1 > 0.02) {
-                    var L2 = Math.max(L, 0.5), d2 = bourdet(xw, y, L2), nz2 = _derivNoise(xw, d2);
+                    var L2 = Math.max(L, 0.5), d2 = bourdet(xw, y, L2);
+                    if (thin) d2 = _pick(d2, thin);
+                    var nz2 = _derivNoise(xwS, d2);
                     var nzU = isNum(nz2) ? nz2 : nz1;
-                    var fw2 = findIARFWindow(xw, d2, { bandTol: Math.min(0.25, Math.max(0.10, 2.5 * nzU)), slopeTol: Math.min(0.3, Math.max(0.1, 4 * nzU)), minCycles: 1.0 });
-                    var pl1 = fw.found ? median(deriv.slice(fw.i0, fw.i1 + 1)) : NaN, pl2 = fw2.found ? median(d2.slice(fw2.i0, fw2.i1 + 1)) : NaN;
+                    var fw2 = findIARFWindow(xwS, d2, { bandTol: Math.min(0.25, Math.max(0.10, 2.5 * nzU)), slopeTol: Math.min(0.3, Math.max(0.1, 4 * nzU)), minCycles: 1.0 });
+                    var pl1 = fw.found ? median(derivS.slice(fw.i0, fw.i1 + 1)) : NaN, pl2 = fw2.found ? median(d2.slice(fw2.i0, fw2.i1 + 1)) : NaN;
                     var agree = !fw.found || (isNum(pl1) && isNum(pl2) && Math.abs(pl2 / pl1 - 1) <= Math.max(0.05, 2.5 * nzU));
                     if (fw2.found && fw2.cycles >= (fw.found ? fw.cycles : 0) + 0.25 && agree) {
                         res.windowNoise = { scatter: nzU, L: L2, firstCycles: fw.found ? fw.cycles : 0 };
@@ -842,7 +930,7 @@
                     }
                 }
             }
-            if (fw.found) { i0 = fw.i0; i1 = fw.i1; winFound = true; }
+            if (fw.found) { i0 = thin ? thin[fw.i0] : fw.i0; i1 = thin ? thin[fw.i1] : fw.i1; winFound = true; }
             else {
                 var tEnd = t[t.length - 1];
                 i1 = t.length - 1; i0 = i1;
@@ -879,6 +967,10 @@
         }
         if (!pos(h)) missing.push('h');
         var k = (isNum(kh) && pos(h)) ? kh / h : NaN;
+        // 5.0 (L4, prism-17): a value that is entered but not positive is named (it is not just "missing").
+        var badVals = [];
+        [['h', h], ['B', B], ['mu', mu]].forEach(function (kv) { if (isNum(kv[1]) && !(kv[1] > 0)) badVals.push(kv[0] + ' = ' + kv[1]); });
+        if (badVals.length) res.warnings.push('Invalid input ' + badVals.join(', ') + ' (must be > 0): k and S are not computed. Correct it in Well & Test.');
         // Porosity is a fraction: φ ≥ 1 is invalid (the core resolver lists it as missing too), so
         // skin is not computed from it (4.7, audit prism-04).
         var phiOk = pos(phi) && phi < 1;
@@ -926,8 +1018,12 @@
             }
             if (isNum(kh) && isNum(khLL)) cross.khDiffPct = Math.abs(kh - khLL) / khLL * 100;
             if (isNum(S) && isNum(cross.S_ll)) cross.dS = Math.abs(S - cross.S_ll);
-            cross.pass = (isNum(cross.khDiffPct) ? cross.khDiffPct <= 5 : true) && (isNum(cross.dS) ? cross.dS <= 0.3 : true) &&
-                (isNum(cross.khDiffPct) || isNum(cross.dS));
+            // 5.0 (L4, audit prism-17): nothing compared (k or S not computable, e.g. μ missing) → pass = null and no
+            // "disagree" warning; before, pass was false and the warning read "kh —, ΔS —".
+            cross.compared = isNum(cross.khDiffPct) || isNum(cross.dS);
+            cross.pass = cross.compared
+                ? ((isNum(cross.khDiffPct) ? cross.khDiffPct <= 5 : true) && (isNum(cross.dS) ? cross.dS <= 0.3 : true))
+                : null;
             if (cross.pass === false) {
                 res.warnings.push('Straight-line and derivative-plateau results disagree (kh ' +
                     (isNum(cross.khDiffPct) ? cross.khDiffPct.toFixed(1) + ' %' : '—') + ', ΔS ' +
@@ -937,10 +1033,12 @@
 
         // ── Unit slope (wellbore storage) ────────────────────────
         var us = { found: false };
-        var lsl = localLogSlope(t, y, 0.2);
+        // per-point local slope, evaluated only where the scan looks (same values as localLogSlope(t, y, 0.2))
+        var lsa = _logArrays(t, y);
         var run = [];
         for (var u = 0; u < t.length; u++) {
-            if (isNum(lsl[u]) && Math.abs(lsl[u] - 1) <= 0.1) run.push(u);
+            var lslU = _localLogSlopeAt(lsa, u, 0.2);
+            if (isNum(lslU) && Math.abs(lslU - 1) <= 0.1) run.push(u);
             else if (run.length) break;
             else if (u >= 2) break;         // storage must be at the start of the period
         }
@@ -1042,6 +1140,10 @@
         res.C = us.found ? us.C : NaN; res.CD = us.found && isNum(us.CD) ? us.CD : NaN;
         res.unitSlope = us; res.tIARF = tIARF;
         res.crossCheck = cross;
+        // 5.0 (L4, prism-15 / prism-17 plumbing): one flag consumers (rail, report) can show next to k / S / FE without
+        // parsing the warning text — true when the window is the last-cycle fallback, the plateau check failed, or the
+        // window starts before the end of storage.
+        res.indicative = !winFound || cross.pass === false || (isNum(tIARF) && t[i0] < 0.5 * tIARF);
         res.pRef = pRef; res.yRef = firstNum(adata.pRef); res.pRefSource = src || null; res.pbar = pbar; res.pwf = pwf;
         if (pseudo) {
             res.dm1hr = Y1; res.dmStar = (qn === 0) ? a : NaN;
@@ -1294,9 +1396,9 @@
         html += '</table></div>';
         var c = r.crossCheck || {};
         if (isNum(c.dpPrime_r)) {
-            var okCls = c.pass ? 'prism-sl-ok' : 'prism-sl-bad';
+            var okCls = c.pass ? 'prism-sl-ok' : (c.pass === null ? '' : 'prism-sl-bad');
             html += '<div id="prism_sl_cross" style="margin-top:6px">' +
-                '<span class="prism-sl-badge ' + okCls + '">' + (c.pass ? '✓' : '✗') + ' Derivative-plateau check</span>' +
+                '<span class="prism-sl-badge ' + okCls + '">' + (c.pass ? '✓' : (c.pass === null ? '—' : '✗')) + ' Derivative-plateau check' + (c.pass === null ? ' (not compared: k / S not computed)' : '') + '</span>' +
                 '<span class="prism-sl-badge">plateau Δp′ ' + _fmt(c.dpPrime_r, 4) + ' psi</span>' +
                 '<span class="prism-sl-badge">k ' + _fmt(c.k_ll, 4) + ' md (' + (isNum(c.khDiffPct) ? c.khDiffPct.toFixed(1) + ' %' : '—') + ')</span>' +
                 '<span class="prism-sl-badge">S ' + _fmt(c.S_ll, 3) + ' (ΔS ' + (isNum(c.dS) ? c.dS.toFixed(2) : '—') + ')</span></div>';

@@ -1369,7 +1369,7 @@ function PRiSM_rtaData(ds, well, opts) {
         mFn = _mpFunction(w, pMax);
         if (mFn) {
             pseudo = true;
-            warnings.push('Gas: pseudo-pressure Δm(p) is used; material-balance pseudo-time is not applied yet (tc uses real time), so boundary-dominated results are approximate.');
+            warnings.push('Gas: pseudo-pressure Δm(p) is used; the RTA plots keep real time (tc = Gp/q); the flowing material balance and the dimensionless plot use material-balance pseudo-time at the p/z average pressure (provisional — not verified against a published example).');
         } else {
             warnings.push('Gas: m(p) is unavailable (needs gas gravity and temperature) — plain Δp in psi is used.');
         }
@@ -1391,7 +1391,7 @@ function PRiSM_rtaData(ds, well, opts) {
         if (!(dp > 0)) { nNeg++; continue; }
         var tc = NpAll[k2] / qa[k2];
         if (!(tc > 0)) continue;
-        pts.push({ t: r.t, tc: tc, q: qa[k2], p: r.p, dp: dp, Np: NpAll[k2], i: r.i });
+        pts.push({ t: r.t, tc: tc, q: qa[k2], p: r.p, dp: dp, Np: NpAll[k2], i: r.i, k: k2 });
     }
     if (nShut) warnings.push(nShut + ' point(s) with no flow were skipped (they still count in the cumulative).');
     if (nNeg) warnings.push(nNeg + ' point(s) with Δp ≤ 0 were skipped — check pi and the test type.');
@@ -1422,7 +1422,24 @@ function PRiSM_rtaData(ds, well, opts) {
     var units = _rateUnits(w.fluid);
     var missing = ['B', 'mu', 'ct', 'h', 'phi', 'rw'].filter(function (k3) { return !_pos(+w[k3]); });
     var qs = pts.map(function (o) { return o.q; }), dps = pts.map(function (o) { return o.dp; });
+    // 5.0 (L4): gas material-balance pseudo-time (52 PRiSM_gas_pseudoTime, provisional) — additive fields only
+    // (tca, dpn, gasPT); tc and every existing series stay real-time as before.
+    var gasPT = null, tcaArr = null, dpnArr = null;
+    if (pseudo && typeof G.PRiSM_gas_pseudoTime === 'function') {
+        try {
+            var gds = { t: rowsQ.map(function (r) { return r.t * 24; }), q: qa, p: rowsQ.map(function (r) { return r.p; }) };
+            var gr = G.PRiSM_gas_pseudoTime(gds, { pi: pi, T_F: w.T_F, T_res: w.T_res, T_R: w.T_R, sg: w.sg, SG_g: w.SG_g, ct: w.ct, Sg: w.Sg },
+                { bdfFrom: _num(opts.bdfFrom) ? opts.bdfFrom : undefined });
+            if (gr && gr.ok && _pos(gr.ppNorm_i)) {
+                gasPT = { ok: true, G_mscf: gr.G_mscf, iterations: gr.iterations, converged: gr.converged, ct_i: gr.ct_i, mu_i: gr.mu_i, Z_i: gr.Z_i,
+                          Bg_i: gr.Bg_i, Sg: gr.Sg, ppNorm_i: gr.ppNorm_i, verified: false, label: gr.label, method: gr.method, warnings: gr.warnings };
+                tcaArr = pts.map(function (o) { return gr.tca_h[o.k] / 24; });
+                dpnArr = pts.map(function (o) { return o.dp * gr.ppNorm_i; });
+            } else gasPT = { ok: false, reason: (gr && gr.reason) || 'pseudo-time not available', verified: false };
+        } catch (eG) { gasPT = { ok: false, reason: String(eG && eG.message || eG), verified: false }; }
+    }
     return {
+        tca: tcaArr, dpn: dpnArr, gasPT: gasPT,
         ok: true, n: n, fluid: w.fluid, pseudo: pseudo, injection: inj,
         pi: pi, piSource: piSource, L: L, well: w, missing: missing, units: units,
         dpUnit: pseudo ? 'psi²/cp' : 'psi',
@@ -1453,7 +1470,7 @@ function _selectByRange(v, lo, hi) {
 function PRiSM_rtaFMB(rta, opts) {
     opts = opts || {};
     if (!rta || !rta.ok) return { ok: false, reason: (rta && rta.reason) || 'No rate-transient data.' };
-    if (rta.pseudo) return { ok: false, reason: 'Gas flowing material balance needs material-balance pseudo-time, which is not available yet — oil and water only.' };
+    if (rta.pseudo) return _gasFMB(rta, opts);
     var w = rta.well, ct = _pos(opts.ct) ? +opts.ct : (_pos(+w.ct) ? +w.ct : null);
     if (!ct) return { ok: false, reason: 'Total compressibility ct is missing — set it in Well & Test on the Data step.' };
     var n = rta.n, x = [], y = [], warnings = [];
@@ -1510,6 +1527,69 @@ function PRiSM_rtaFMB(rta, opts) {
             out.k = out.kh / h;
         }
     } else { if (!_pos(mu)) out.missing.push('mu'); if (!_pos(rw)) out.missing.push('rw'); }
+    if (out.missing.length) warnings.push('Missing well inputs (' + out.missing.join(', ') + ') — area and permeability cannot be computed.');
+    if (!_num(opts.S)) warnings.push('kh assumes zero skin (enter S to refine).');
+    return out;
+}
+
+// 5.0 (L4): gas flowing material balance on material-balance pseudo-time (52 PRiSM_gas_pseudoTime) and normalised
+// pseudo-pressure Δp_p = (μZ/2p)_i·Δm(p): q/Δp_p vs q·t_ca/(ct_i·Δp_p) → x-intercept G (Mscf); Vp = G·Bg_i/Sg,
+// A = 5.615·Vp/(h·φ), kh = 141.2·Bg_i·μ_i/b_pss·[ln(re/rwa) − ¾]. Provisional (D17): verified:false and the label.
+var RTA_PROVISIONAL = 'provisional — not verified against a published example';
+function _gasFMB(rta, opts) {
+    var gp = rta.gasPT;
+    if (!gp || !gp.ok || !_isArr(rta.tca) || !_isArr(rta.dpn)) {
+        return { ok: false, gas: true, verified: false, reason: 'Gas flowing material balance needs material-balance pseudo-time (gas gravity, temperature and pi): ' + ((gp && gp.reason) || 'not available') + '.' };
+    }
+    var n = rta.n, x = [], y = [], warnings = [RTA_PROVISIONAL + ' (gas material-balance pseudo-time and flowing material balance).'];
+    (gp.warnings || []).forEach(function (wv) { warnings.push(wv); });
+    var ct = _pos(opts.ct) ? +opts.ct : gp.ct_i;
+    if (!_pos(ct)) return { ok: false, gas: true, verified: false, reason: 'Total compressibility at pi is not defined.' };
+    var rnpn = [];
+    for (var i = 0; i < n; i++) { x.push(rta.q[i] * rta.tca[i] / (ct * rta.dpn[i])); y.push(rta.q[i] / rta.dpn[i]); rnpn.push(rta.dpn[i] / rta.q[i]); }
+    var sel = null, method;
+    if (_num(opts.tcMin) || _num(opts.tcMax)) {
+        sel = _selectByRange(rta.tca, _num(opts.tcMin) ? opts.tcMin : 0, _num(opts.tcMax) ? opts.tcMax : Infinity);
+        method = 'manual t_ca window';
+    } else {
+        var lnT = rta.tca.map(Math.log), d = _logDeriv(lnT, rnpn, rta.L), sl = _llSlope(lnT, d, 0.2);
+        var blocks = _blocks(sl.map(function (s) { return s >= 0.85; }));
+        var minLen = Math.max(5, Math.ceil(0.08 * n));
+        for (var b = blocks.length - 1; b >= 0; b--) {
+            if (blocks[b][1] - blocks[b][0] + 1 >= minLen) {
+                var end = (blocks[b][1] >= n - 4) ? n - 1 : blocks[b][1];
+                sel = []; for (var k = blocks[b][0]; k <= end; k++) sel.push(k);
+                method = 'auto: unit-slope derivative on t_ca (boundary-dominated flow)';
+                break;
+            }
+        }
+        if (!sel) {
+            sel = []; for (var k2 = Math.floor(0.7 * n); k2 < n; k2++) sel.push(k2);
+            method = 'auto: last 30 % of points';
+            warnings.push('Boundary-dominated flow is not clearly identified — the last 30 % of points were used.');
+        }
+    }
+    if (sel.length < 3) return { ok: false, gas: true, verified: false, x: x, y: y, reason: 'Fewer than 3 points in the material-balance window.' };
+    var reg = _linreg(sel.map(function (k3) { return x[k3]; }), sel.map(function (k3) { return y[k3]; }));
+    if (!reg || !(reg.slope < 0) || !(reg.intercept > 0)) {
+        return { ok: false, gas: true, verified: false, idx: sel, method: method, x: x, y: y, reason: 'No boundary-dominated decline on the selected points (q/Δp_p must fall as q·t_ca/(ct·Δp_p) grows).' };
+    }
+    var Gm = -reg.intercept / reg.slope, bpss = 1 / reg.intercept;
+    var S = _num(opts.S) ? +opts.S : 0, w = rta.well, h = +w.h, phi = +w.phi, rw = +w.rw;
+    var Bg = gp.Bg_i, mu = gp.mu_i, Sg = _pos(gp.Sg) ? gp.Sg : 1;
+    var out = {
+        ok: true, gas: true, verified: false, label: RTA_PROVISIONAL, n: sel.length, idx: sel, method: method, slope: reg.slope, intercept: reg.intercept, r2: reg.r2,
+        x: x, y: y, X: Gm, G_mscf: Gm, G_mmscf: Gm / 1000, N: null, Sw: 1 - Sg, S: S, ct: ct, b_pss: bpss, Bg_i: Bg, mu_i: mu,
+        Vp_rb: null, A_ft2: null, A_acres: null, re_ft: null, kh: null, k: null, warnings: warnings, missing: [], iterG_mscf: gp.G_mscf
+    };
+    if (_pos(Bg)) out.Vp_rb = Gm * Bg / Sg;
+    if (out.Vp_rb && _pos(h) && _pos(phi)) {
+        out.A_ft2 = 5.615 * out.Vp_rb / (h * phi); out.A_acres = out.A_ft2 / 43560; out.re_ft = Math.sqrt(out.A_ft2 / Math.PI);
+    } else { if (!_pos(h)) out.missing.push('h'); if (!_pos(phi)) out.missing.push('phi'); }
+    if (out.re_ft && _pos(mu) && _pos(rw) && _pos(Bg)) {
+        var lnTerm = Math.log(out.re_ft / (rw * Math.exp(-S))) - 0.75;
+        if (lnTerm > 0) { out.kh = 141.2 * Bg * mu / bpss * lnTerm; out.k = _pos(h) ? out.kh / h : null; }
+    } else if (!_pos(rw)) out.missing.push('rw');
     if (out.missing.length) warnings.push('Missing well inputs (' + out.missing.join(', ') + ') — area and permeability cannot be computed.');
     if (!_num(opts.S)) warnings.push('kh assumes zero skin (enter S to refine).');
     return out;
@@ -1595,11 +1675,11 @@ function PRiSM_rtaAG(rta, opts) {
     var kh = _pos(opts.kh) ? +opts.kh : (fmb && fmb.ok ? fmb.kh : null);
     var k = _pos(opts.k) ? +opts.k : (fmb && fmb.ok ? fmb.k : null);
     var A = _pos(opts.A_ft2) ? +opts.A_ft2 : (fmb && fmb.ok ? fmb.A_ft2 : null);
+    if (rta.pseudo) return _gasAG(rta, fmb, kh, k, A);
     var w = rta.well, B = +w.B, mu = +w.mu, phi = +w.phi, ct = +w.ct;
     if (!_pos(kh) || !_pos(k) || !_pos(A) || !_pos(B) || !_pos(mu) || !_pos(phi) || !_pos(ct)) {
         return { ok: false, reason: 'The dimensionless plot needs k·h and the drainage area — available once the flowing material balance finds a boundary-dominated trend (and B, μ, φ, ct are set).' };
     }
-    if (rta.pseudo) return { ok: false, reason: 'Gas dimensionless rate needs pseudo-time — not available yet.' };
     var cq = 141.2 * B * mu / kh, ctA = 0.0002637 * k * 24 / (phi * mu * ct * A);
     var bD = (fmb && fmb.ok && _pos(fmb.b_pss)) ? kh * fmb.b_pss / (141.2 * B * mu) : null;
     return {
@@ -1608,6 +1688,29 @@ function PRiSM_rtaAG(rta, opts) {
         qD: rta.qdp.map(function (v) { return cq * v; }),
         qDi: rta.qdpi.map(function (v) { return cq * v; }),
         qDid: rta.qdpid.map(function (v) { return cq * v; })
+    };
+}
+
+// 5.0 (L4): gas Agarwal–Gardner plot on material-balance pseudo-time and normalised pseudo-pressure (provisional).
+function _gasAG(rta, fmb, kh, k, A) {
+    var gp = rta.gasPT, w = rta.well, phi = +w.phi;
+    if (!gp || !gp.ok || !_isArr(rta.tca)) return { ok: false, verified: false, reason: 'Gas dimensionless rate needs material-balance pseudo-time (gas gravity, temperature and pi).' };
+    var Bg = gp.Bg_i, mu = gp.mu_i, ct = gp.ct_i;
+    if (!_pos(kh) || !_pos(k) || !_pos(A) || !_pos(Bg) || !_pos(mu) || !_pos(phi) || !_pos(ct)) {
+        return { ok: false, verified: false, reason: 'The dimensionless plot needs k·h and the drainage area — available once the gas flowing material balance finds a boundary-dominated trend (and h, φ, rw are set).' };
+    }
+    var cq = 141.2 * Bg * mu / kh, ctA = 0.0002637 * k * 24 / (phi * mu * ct * A), n = rta.n;
+    var qn = [], qi = [], qid = [], I = 0;
+    for (var j = 0; j < n; j++) {
+        var v = rta.q[j] / rta.dpn[j];
+        if (j === 0) I = v * rta.tca[0]; else I += 0.5 * (v + qn[j - 1]) * (rta.tca[j] - rta.tca[j - 1]);
+        qn.push(v); qi.push(I / rta.tca[j]); qid.push(I / rta.tca[j] - v);
+    }
+    var bD = (fmb && fmb.ok && _pos(fmb.b_pss)) ? kh * fmb.b_pss / (141.2 * Bg * mu) : null;
+    return {
+        ok: true, gas: true, verified: false, label: RTA_PROVISIONAL, kh: kh, k: k, A_ft2: A, bD: bD,
+        tDA: rta.tca.map(function (t) { return ctA * t; }),
+        qD: qn.map(function (v) { return cq * v; }), qDi: qi.map(function (v) { return cq * v; }), qDid: qid.map(function (v) { return cq * v; })
     };
 }
 
@@ -2056,7 +2159,7 @@ function _drawRtaPlot(canvas, key, rta, extra, opts) {
             { x: rta.tc, y: rta.rnpd, color: T.green, label: 'RNP′ (derivative)' },
             { x: rta.tc, y: rta.rnpid, color: T.purple, type: 'hollow', label: 'RNPi′ (integral-derivative)' }
         ];
-        if (fmb.ok && _pos(fmb.ct) && _pos(fmb.X)) {
+        if (fmb.ok && !fmb.gas && _pos(fmb.ct) && _pos(fmb.X)) {
             var gx = [], gy = [];
             for (i = 0; i <= 60; i++) { var tcv = rta.tc[0] * Math.pow(rta.tc[rta.n - 1] / rta.tc[0], i / 60); gx.push(tcv); gy.push(fmb.b_pss + tcv / (fmb.ct * fmb.X)); }
             spec.series.push({ x: gx, y: gy, color: T.blue, type: 'line', dash: [6, 4], width: 1.5, label: 'Boundary-dominated line (FMB)', range: false });
@@ -2069,7 +2172,7 @@ function _drawRtaPlot(canvas, key, rta, extra, opts) {
             { x: rta.tc, y: rta.qdpi, color: T.blue, label: '(q/Δp)i integral' },
             { x: rta.tc, y: rta.qdpid, color: T.green, type: 'hollow', label: '(q/Δp)id integral-derivative' }
         ];
-        if (fmb.ok && _pos(fmb.ct) && _pos(fmb.X)) {
+        if (fmb.ok && !fmb.gas && _pos(fmb.ct) && _pos(fmb.X)) {
             var bx = [], by = [], byi = [], cX = fmb.ct * fmb.X;
             for (i = 0; i <= 60; i++) {
                 var tv = rta.tc[0] * Math.pow(rta.tc[rta.n - 1] / rta.tc[0], i / 60);
@@ -2081,7 +2184,7 @@ function _drawRtaPlot(canvas, key, rta, extra, opts) {
     } else if (key === 'ag') {
         var ag = PRiSM_rtaAG(rta, { fmb: fmb });
         if (!ag.ok) { spec.message = ag.reason; return _drawChart(canvas, spec, opts); }
-        spec.xKind = 'log'; spec.yKind = 'log'; spec.xLabel = 'tDA (dimensionless area time)'; spec.yLabel = 'qD';
+        spec.xKind = 'log'; spec.yKind = 'log'; spec.xLabel = ag.gas ? 'tDA on material-balance pseudo-time (provisional)' : 'tDA (dimensionless area time)'; spec.yLabel = 'qD';
         spec.series = [
             { x: ag.tDA, y: ag.qD, color: T.accent, label: 'qD' },
             { x: ag.tDA, y: ag.qDi, color: T.blue, label: 'qDi integral' },
@@ -2095,18 +2198,19 @@ function _drawRtaPlot(canvas, key, rta, extra, opts) {
         spec.notes = ['k·h ' + _fmt(ag.kh, 3) + ' md·ft · A ' + _fmt(ag.A_ft2 / 43560, 3) + ' acres (from FMB)'];
     } else if (key === 'fmb') {
         if (!fmb.ok && !_isArr(fmb.x)) { spec.message = fmb.reason; return _drawChart(canvas, spec, opts); }
-        var xAll = fmb.x || [], idx = fmb.idx || [];
+        var xAll = fmb.x || [], idx = fmb.idx || [], yAll = (fmb.gas && _isArr(fmb.y)) ? fmb.y : rta.qdp;
         spec.xKind = 'lin'; spec.yKind = 'lin'; spec.xZero = true; spec.yZero = true;
-        spec.xLabel = 'Np/(ct·Δp), ' + rta.units.vol;
-        spec.yLabel = 'q/Δp, ' + rta.units.rate + '/psi';
+        spec.xLabel = fmb.gas ? 'q·t_ca/(ct_i·Δp_p), Mscf (pseudo-time, provisional)' : 'Np/(ct·Δp), ' + rta.units.vol;
+        spec.yLabel = fmb.gas ? 'q/Δp_p, Mscf/d/psi (normalised pseudo-pressure)' : 'q/Δp, ' + rta.units.rate + '/psi';
         spec.series = [
-            { x: xAll, y: rta.qdp, color: T.text3, r: 2.2, label: 'All points' },
-            { x: pick(xAll, idx), y: pick(rta.qdp, idx), color: T.accent, r: 3.2, label: 'Boundary-dominated' }
+            { x: xAll, y: yAll, color: T.text3, r: 2.2, label: 'All points' },
+            { x: pick(xAll, idx), y: pick(yAll, idx), color: T.accent, r: 3.2, label: 'Boundary-dominated' }
         ];
         if (fmb.ok) {
             spec.series.push({ x: [0, fmb.X], y: [fmb.intercept, 0], color: T.blue, type: 'line', dash: [6, 4], width: 1.5, label: 'Fit', range: false });
             spec.extraX = [fmb.X]; spec.extraY = [fmb.intercept];
-            spec.notes = ['N ≈ ' + _fmt(fmb.N, 4) + ' ' + rta.units.vol + (fmb.k ? ' · k ≈ ' + _fmt(fmb.k, 3) + ' md' : '')];
+            spec.notes = [fmb.gas ? ('G ≈ ' + _fmt(fmb.G_mmscf, 4) + ' MMscf' + (fmb.k ? ' · k ≈ ' + _fmt(fmb.k, 3) + ' md' : '') + ' — ' + RTA_PROVISIONAL)
+                                  : ('N ≈ ' + _fmt(fmb.N, 4) + ' ' + rta.units.vol + (fmb.k ? ' · k ≈ ' + _fmt(fmb.k, 3) + ' md' : ''))];
         } else {
             spec.notes = [fmb.reason];
         }
@@ -2456,11 +2560,11 @@ function _fmbCardHTML(fmb, o, rta) {
     if (!fmb.ok) return h + _notes([fmb.reason]) + '</div>';
     var u = rta.units;
     h += '<div class="prism-kv-grid">' +
-        _kv('Oil in place N', _fmt(fmb.N, 5), _esc(u.vol), true) +
+        (fmb.gas ? _kv('Gas in place G', _fmt(fmb.G_mmscf, 5), 'MMscf', true) : _kv('Oil in place N', _fmt(fmb.N, 5), _esc(u.vol), true)) +
         _kv('Pore volume', _fmt(fmb.Vp_rb, 5), 'RB') +
         _kv('Drainage area', _fmt(fmb.A_acres, 4), 'acres · re ' + _fmt(fmb.re_ft, 4) + ' ft') +
         _kv('k·h', _fmt(fmb.kh, 4), 'md·ft · k ' + _fmt(fmb.k, 4) + ' md') +
-        _kv('b_pss', _fmt(fmb.b_pss, 4), 'psi/(' + _esc(u.rate) + ')') +
+        _kv('b_pss', _fmt(fmb.b_pss, 4), 'psi/(' + _esc(u.rate) + ')' + (fmb.gas ? ' (normalised pseudo-pressure)' : '')) +
         _kv('Points used', String(fmb.n), 'R² ' + _fmt(fmb.r2, 4)) +
         '</div><div class="prism-muted">' + _esc(fmb.method) + '</div>' + _notes(fmb.warnings);
     return h + '</div>';
