@@ -5,6 +5,17 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.1 (draft)
+
+- 5.1/L1 workbook writer (branch v51/L1; docs/V5X-PLAN.md §5.1-12 record): `WTS_zip` (40-calc-zip.js, the stored-ZIP writer / reader moved out
+  of 65, which delegates with identical bytes; .docx prefers it), `WTS_xlsx` (49-calc-xlsx.js: .xlsx workbooks with native scatter charts whose
+  series point at sheet cells, PNG pictures for other canvases, reader + `GRID[1]`, byte-stable for a fixed time), the v51-xlsx host patch
+  (Workbook button, `WTS_reportModel`, `canvas.__wtsSeries`, OD51-1 result-table redirect), `PRiSM_reportModel` + Tab-7 workbook (36),
+  historian native writer opt-in (47). Tests zip-shared / xlsx-writer / xlsx-charts / xlsx-page / historian-xlsx (37), report-v5 RV10 retargeted,
+  docx DX3 adjusted.
+
+---
+
 ## 2026-12-05 — v5.0 release: Well test job, end to end
 
 Integration of Wave 0 and the eight 5.0 lanes (docs/V5-PLAN.md; record §10.9) on 7e658e3 (4.8.1 live + the plans), branch v5/int: v5/w0

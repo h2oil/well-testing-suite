@@ -1027,6 +1027,82 @@ Gates at Wave 0:
 - `int-v5.test.js`: 4 of 5 pass; IV1 is red by design (above).
 - The hash pins of the 5.0 fixtures (V5S1) are unchanged.
 
+##### 5.1/L1 — Workbook writer (lane, 2026-12-05, branch `v51/L1` from `v51/w0`)
+
+Delivered (files owned by 5.1/L1 only):
+- `40-calc-zip.js` `WTS_zip` (C51-1): 65's CRC-32 and stored writer byte for byte, plus `dos` / `unix` profiles, a central-directory
+  reader with CRC check, `DecompressionStream('deflate-raw')` for method 8 (else `DEFLATE_UNAVAILABLE`), `ZIP_TOO_LARGE` (an Error with that
+  code) for a part / archive ≥ 4 GiB or > 65,535 parts. 65 `zip` / `crc32` delegate (`WTS_zip.write(entries, {date: date || new Date(),
+  unix:true})`) with the 5.0 bodies kept as the fallback; `49-calc-docx.js` prefers `WTS_zip` (same bytes, ZS8) and adds a "Run snapshot"
+  appendix only with `docOpts.snapshot`.
+- `49-calc-xlsx.js` `WTS_xlsx` (C51-2): the part list / order, styles (F5), worksheet order, chart-part whitelist and child orders of
+  §5.1-4; `fromReportModel` for page models (with `model.data` = the host `_resultsData`), the 5.0 job model and `format:'prism'`; `GRID[1]`;
+  `read` (inline / shared strings, `_xHHHH_` decoded, numbers, booleans; `VIA_LIBRARY` through `PRiSM_loadXLSX` when a part is deflated and
+  the platform has no `DecompressionStream`); `exportPage` / `exportJob`; `snapshotRows` / `readSnapshot` (the Run snapshot sheet of the L2
+  section: 16 rows, the methods table, `json i/n` chunks of 32,000 characters in column B); `PRISM_AXES` (F11), `LIMITS`, `SERIES_EXCLUDE`
+  (fixture C4), `decimate`, `colName`, `sheetName`.
+- `v51-xlsx-host-patch.js` (X1 – X6, never applied with `--apply` by the lane): X1 the Workbook button after JSON; X2 `WTS_resNumUnit`,
+  `WTS_reportModel {page, job, stored, save}`, `exportPageXLSX`, `__v51Series` and the OD51-1 writer `__v51ResultTablesXLSX`; X3 the
+  `canvas.__wtsSeries` stash beside the `__chartSummary` call; X4 `collectPageReport(root, {series:true})`; X5 `_resNumUnit(v, dc)`; X6 the
+  OD51-1 redirect inside `__v5ExportXLSX` (the library path stays when `WTS_xlsx` is not built). Anchors are 4.7 host text except X6
+  (5.0 v5-report text); all disjoint from v51-tpl's (V5P4 green in both orders).
+- `36-report.js`: `PRiSM_reportModel(opts)` (sections of kv / table / note items + plots; built-in plots carry their series from
+  `_plotPayload`, so the straight line and the model overlay are the drawn ones; mode-extension plots are PNG pictures through
+  `_blockPlotURL`), `PRiSM_exportWorkbook(opts)` and the Tab-7 ".xlsx workbook" button (`#prism_report_xlsx`).
+- `47-calc-historian.js`: `exportXLSX(o)` native path only with `o.writer === 'native'` or `wtspref_hist_xlsx_native === '1'` and ≤ 2,000,000
+  cells (test override `_test.nativeCells`); the tick "Write without the library download" sits in the export card's rp-skip row.
+- Tests (37 new, as planned 8 + 12 + 9 + 6 + 2): `zip-shared`, `xlsx-writer`, `xlsx-charts`, `xlsx-page`, `historian-xlsx`. Every one fails
+  on `v51/w0` (run in a detached worktree with only the test files copied) and passes on the lane. `report-v5` RV10 retargeted (reads
+  `SUPERSEDES['L7-XLSX']`; library not called; same sheets and cells read back).
+
+Numbers against the fixture (all asserted in the tests):
+- F2 / F2b: CRC 0xCBF43926 / 0x3610A686; 113 bytes; default-profile and 65-profile SHA-256; dosTime 25,692, dosDate 23,870; 0x81A40000 /
+  0x81ED0000; 1980 stamp date 33 / time 0. 65 `packageZip(new Date(2026,8,30,12,34,56))` = the frozen `_zip65-v50.js` writer over the same
+  entries, and = 65 built without `WTS_zip`.
+- F3 column letters; F4 decimation 4,001 / 3,334 / 5,000 / 2,501, worst case 5,000 (n ≤ 60,000); 181,818 rows; picture 1,200 × 600 →
+  5,715,000 × 2,857,500 EMU. F5: `1,117.2 STB/d` → `<c r="D2" s="3"><v>1117.2</v></c>` and E2 `STB/d`; `1.0025` → s 14; `2026` → s 10;
+  column B width 18. F6 refs and anchor F1 → col 15 / row 20. F9: the 17 parts in order. F11 axes.
+- Byte stability: a fixed `now` gives the same bytes under TZ UTC, Asia/Tokyo and America/Los_Angeles (the DOS stamp is built from the UTC
+  parts of `now`; `WTS_xlsx` never passes `date` to `WTS_zip`).
+- Independent reader: the bundled spreadsheet library (ios-additions/libs) reads our workbooks to the same values as `grid(book)`; its
+  compressed re-save reads back through `DecompressionStream` and through `VIA_LIBRARY` to the same values, and `readSnapshot` reassembles the
+  exact snapshot JSON from the re-saved file.
+- Budgets (measured, vm harness / node): page workbook 5 – 19 ms (aga3, gasdeliv, oilgas, wellperf; target ≤ 150 ms); PRiSM workbook 6 plots ×
+  2 series × 2,000 points 35 ms (≤ 600 ms); 1,000,000 historian cells 1.1 s and ≈ 37 MB heap in node (the Chromium budget ≤ 4 s / ≤ 300 MB is
+  not measured here); the five `xlsx-*` / zip / historian test files ≈ 15 s together (≤ 20 s).
+
+Deviations and decisions (closest honest reading of the plan):
+- **docx.test.js DX3** (5.0 L7, not in the lane's file list) removed only `WTS_modbusBridgeSetup` to provoke `MISSING_ENGINE`. With the
+  plan's "WTS_docx calls WTS_zip first" the writer no longer misses it, so DX3 now removes both helpers (two lines, test intent unchanged).
+- **Run snapshot sheet** is written by `WTS_xlsx.build` when `opts.snapshot` is given; the exports call `WTS_runSnap.build(model, {route,
+  template, grid:{v:1, charts, blocks}})` at call time and write no snapshot while 5.1/L2's file is still the Wave-0 stub. `readSnapshot`
+  is an extra helper for L2's Verify (not in C51-2).
+- **Number / unit split** uses the host `_resNumUnit` (exposed as `WTS_resNumUnit`, X5 adds an explicit decimal-comma argument, absent = the
+  current setting, so every existing caller is unchanged). `fromReportModel` passes the model's `ctx.decimalComma`, so a workbook rebuilt
+  from a snapshot in another context gives the same grid. A composite cell ("15,56 °C / 101,56 kPa(a)") keeps Number empty (the host rule).
+- **Page models** carry `data = _resultsData(model, page)`; Inputs / Results take number / unit from it, so the sheets equal
+  `WTS_pageResults()` exactly (XP2). Job and PRiSM sections split kv items by `kind` ('input' → Inputs); a section is named
+  "part — title".
+- **Chart sheets** C sheets are one per chart item with a series or one per picture (picture sheets hold the title in A1 and the PNG at A2).
+  On a log axis a non-positive x blanks the point and a non-positive y blanks the y cell; `c:crossesAt` = the decade below the other log
+  axis' smallest positive value (1 when unknown). Series without a colour take the first unused colour of the 8-colour cycle.
+- **Font names** are left out of `styles.xml` (size and bold only), so no product name appears; readers use their default font.
+- **OD51-1 result-table workbook** keeps 5.0's sheets and cell text (strings, as the 5.0 `aoa_to_sheet` wrote them), its `Info` sheet,
+  return shape (+ `writer:'WTS_xlsx'`, `bytes`) and journal line. Its sheet names follow `WTS_xlsx`'s rule (strip, not the 5.0 space
+  replacement).
+- **Picture items in the harness**: `_chartItem` drops a blank canvas, and the recording canvas reads as blank, so the page tests give the
+  canvases a `__h2oilSnapshot` PNG; nothing in the app changes for that.
+- **Not done in the lane:** the owner check OD51-6 (three workbooks in two spreadsheet programs) is the owner's; the Quick Report picker button
+  is 5.1/L2's (it calls `WTS_xlsx.exportJob({template})`, which saves through `WTS_reportModel.save`). `int-v5` IV1 stays red until L2
+  replaces its two stubs (`WTS_reportTpl`, `WTS_runSnap`).
+
+Gates (lane): `node --check` of the extracted main script; smoke 355 / 355; `accept-test --html` per file: the five new files, `report-v5`,
+`docx`, `v5-shapes`, `v5-patches`, `v5-names`, `report-snapshots`, `platform-export`, `platform-csv`, `platform-reports`, `calc-report-tables`,
+`wellperf-export`, `historian` (unedited), `modbus-bridge`, `modbus-bridge-install`, `modbus-bridge-exe`, `calc-registry`, `audit`,
+`dfit-report`, `dfit-ui`, `dfit-hooks`, `wp7-ui`, `wp8-shell`, `wp9-report`, `prism-skincheck`, `acct-host`, `acct-lswrite-scan`,
+`acct-thirdparty`, `privacy-analytics` all green; `int-v5` 4 / 5 (IV1, above); `publish-site --check` ok; `acct-hash.js` value unchanged
+(sha384-bje9GPPG…Ljp8, as on `v51/w0`). Rounds 8, 9 and 10 rebuilt, www synced; no host patch applied to the HTML.
+
 ---
 
 ### 5.2 — Test string and well integrity — implementation plan (revised after review)
