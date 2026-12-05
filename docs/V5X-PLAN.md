@@ -1210,6 +1210,10 @@ docx 3, audit 6, `v5-*` 48, platform-multiwell 12, acct-cloud 27, `testlog-*` 29
   - I1 (seam bug, new test `int-v51` I51-1 … I51-4): a fresh workbook verified as "changed" — `shown` lacked the Summary-sheet fields and the
     page `data` that `fromReportModel` reads; `49-calc-runsnap.js` `_shown` adds `head.date / units / template / notes` and `data`, `modelOf`
     restores them. F8 and the CANON cases unchanged (`shown` is not in the run hash).
+  - I1b (I51-5): PRiSM mode-extension plot PNG data URLs left out of `canon.outputs` (`_noPics`) and `shown` (plots stripped like items); the
+    prism hashes no longer depend on the renderer. I51-6 / I51-7 cover the auto-report download and page-default blocks (both unchanged).
+  - Story U5 for .docx: the template `runsnap` section reaches the .docx through the job model's Run snapshot section (T8); the 49-calc-docx
+    `docOpts.snapshot` appendix is not called by any host path (kept for a later caller).
   - I2 `tests/_harness.js` `unpatchedHtml(names, mode)`: the 5.0 baseline of XC9 / XP3 / RT1 / RT8 is the built host with the named v51
     patches reversed (the default app is patched since this integration).
   - I3 verify VF4: on lane L1's writer the Number cell holds the shown-precision value (116189), so the edit callback leaves it; the JSON edit

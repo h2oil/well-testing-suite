@@ -44157,7 +44157,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //   grid / note are not hashed.
 // Model kinds (5.1 record): page model → canon.inputs = {sections: R-FP inputs}, canon.outputs = {sections: R-FP results}; job model (5.0
 //   WTS_report.jobModel) → inputs = {sections:[client]}, outputs = {sections: R-FP sections}; PRiSM model (format 'prism') → inputs = data.inputs
-//   (or null), outputs = the rest of the data. shown = {inputs, outputs, head:{kind, title, subtitle, client}} (head is additive, for Verify).
+//   (or null), outputs = the rest of the data. shown = {inputs, outputs, head:{kind, title, subtitle, client, date?, units?, template?, notes?}, data?} (head / data are additive, for
+//   Verify: the Summary rows and the page's Number / Unit data; 5.1 integration); picture bytes are never in shown.
 //
 // Storage: keys run/<wellId>.<yyyymmddThhmmssZ>.<route>[.<n>] and run/index.<wellId>; project module 'runs' = the last 5 per well, ≤ 150 kB in
 // total (null when none, so a project without snapshots is byte-equal to 5.0); run/* cleared on 'wts:project-new', on runs.write(null) and for a
@@ -44281,13 +44282,20 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (Array.isArray(m.sections)) return 'job';
         return 'page';
     }
+    // 5.1 integration: picture data URLs (a mode-extension plot's PNG) never enter canon — they depend on the renderer, not on the run
+    function _noPics(v) {
+        if (Array.isArray(v)) return v.map(_noPics);
+        if (!_obj(v)) return v;
+        var o = {}; Object.keys(v).forEach(function (k) { var x = v[k]; if (typeof x === 'string' && /^data:image\//.test(x)) return; o[k] = _noPics(x); });
+        return o;
+    }
     // R-FP canonical sections of a model → {inputs, outputs} (the wrapper {sections:[…]} of F8)
     function _canonParts(model) {
         var s = _rfpCanon(model), p = null, k = _kind(model);
         try { p = JSON.parse(s); } catch (e) { p = null; }
         if (!_obj(p)) return { inputs: { sections: [] }, outputs: { sections: [] }, rfp: s, parsed: null };
         if (k === 'prism') {
-            var d = _obj(p.data) ? _clone(p.data) : {}, inp = _own(d, 'inputs') ? d.inputs : null;
+            var d = _obj(p.data) ? _noPics(_clone(p.data)) : {}, inp = _own(d, 'inputs') ? d.inputs : null;
             delete d.inputs;
             return { inputs: inp, outputs: d, rfp: s, parsed: p };
         }
@@ -44322,6 +44330,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (k === 'prism') {
             var d = _clone(model) || {}, inp = _own(d, 'inputs') ? d.inputs : null;
             delete d.inputs;
+            // 5.1 integration: no picture bytes in the snapshot (mode-extension plots carry a PNG data URL in src); a picture sheet is
+            // written without its image, so Verify's grid is the same
+            if (Array.isArray(d.plots)) d.plots = d.plots.map(function (p) {
+                if (!_obj(p)) return p;
+                var o = {}; Object.keys(p).forEach(function (k) { if (k !== 'src' && k !== 'dataUrl' && k !== 'png' && k !== 'image') o[k] = p[k]; });
+                return o;
+            });
+            if (Array.isArray(d.sections)) d.sections = _shownSecs(d.sections);
             return { inputs: inp, outputs: d, head: head };
         }
         if (k === 'job') return { inputs: head.client, outputs: _shownSecs(model.sections), head: head };

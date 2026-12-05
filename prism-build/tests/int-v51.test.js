@@ -128,4 +128,72 @@ module.exports = [
       } finally { W.PRiSM_reportModel = orig; }
     },
   },
+  {
+    name: 'I51-5 PRiSM Tab-7 workbook (DFIT reference demo, ext plots as pictures) verifies "unchanged"; no picture data in the snapshot JSON',
+    wp: WP, opts: OPTS,
+    async run(app, assert) {
+      const W = app.win;
+      app.openPRiSM();
+      W.PRiSM.setMode('dfit'); app.flush(50);
+      assert.ok(W.PRiSM_dfit_ui.loadDemo('reference'), 'reference demo loaded');
+      let done = false, run = null;
+      Promise.resolve(W.PRiSM_dfit_analyse()).then((v) => { done = true; run = v; }, (e) => { done = true; run = e; });
+      for (let i = 0; i < 4000 && !done; i++) await app.flushAsync(5);
+      assert.ok(run && run.ok === true, 'analysed');
+      const r = await W.PRiSM_exportWorkbook(app.toWin({ save: false }));
+      assert.ok(r && r.ok && r.snapshot && r.snapshot.route === 'prism', 'Tab-7 workbook with a prism snapshot: ' + JSON.stringify(r && r.errors));
+      const js = JSON.stringify(r.snapshot);
+      assert.ok(!/data:image\//.test(js), 'no picture data URL in the snapshot (' + js.length + ' chars)');
+      const v = J(await W.WTS_runSnap.verifyWorkbook(r.bytes));
+      assert.strictEqual(v.state, 'unchanged', v.text);
+      W.PRiSM.setMode('transient'); app.flush(50);
+    },
+  },
+  {
+    name: 'I51-6 auto-report download (plain, and with a template of chart mode image + blocks) verifies "unchanged"',
+    wp: WP, opts: OPTS,
+    async run(app, assert) {
+      const W = app.win, R = W.WTS_runSnap;
+      await W.WTS_store.init(); await settle(app, 6);
+      show(app, 'wellperf', null); app.flushUntilIdle(8000); await settle(app, 4);
+      const m0 = W.WTS_reportModel.page({ charts: true, units: true, series: true });
+      const keep = m0.results.map((x) => x.title).filter(Boolean).slice(0, 2);
+      assert.ok(keep.length, 'results blocks to keep');
+      W.WTS_reportTemplates.save(app.toWin({ id: 'ui516', name: 'Blocks', title: 'Blocks', v: 2, charts: 'image',
+        sections: [{ type: 'pages', heading: 'Well', pages: ['wellperf'], blocks: { include: keep } }] }));
+      for (const tpl of [null, 'ui516']) {
+        R.autoreport.setPref(app.toWin({ on: { wellperf: true }, kinds: { wellperf: ['study', 'screen', 'wells'] }, mode: 'keep', template: tpl }));
+        const h = R.autoreport.handle(app.toWin({ route: 'wellperf', kind: 'study', ok: true, label: 'Studies' }));
+        assert.ok(h && h.snap, (tpl || 'plain') + ': handled');
+        const n0 = app.downloads.length;
+        await R.autoreport.download(); await settle(app, 4);
+        const d = app.downloads[n0];
+        assert.ok(d && d.bytes, (tpl || 'plain') + ': downloaded');
+        const v = J(await R.verifyWorkbook(d.bytes));
+        assert.strictEqual(v.state, 'unchanged', (tpl || 'plain') + ': ' + v.text);
+      }
+    },
+  },
+  {
+    name: 'I51-7 a page default template with blocks: the Workbook export verifies "unchanged"',
+    wp: WP, opts: OPTS,
+    async run(app, assert) {
+      const W = app.win;
+      await W.WTS_store.init(); await settle(app, 6);
+      show(app, 'oilgas', 'calcOilGas');
+      const m0 = W.WTS_reportModel.page({ charts: true, units: true, series: true });
+      const keep = m0.results.map((x) => x.title).filter(Boolean).slice(0, 1);
+      W.WTS_reportTemplates.save(app.toWin({ id: 'ui517', name: 'Page', title: 'Page', v: 2, scope: 'page', route: 'oilgas',
+        sections: [{ type: 'pages', heading: 'Rates', pages: ['oilgas'], blocks: { include: keep } }] }));
+      W.WTS_reportTpl.setPageDefault('oilgas', 'ui517');
+      const pt = W.WTS_reportTpl.pageTemplate('oilgas');
+      assert.ok(pt && pt.id === 'ui517', 'page default set');
+      const { r, d } = await exportNow(app);
+      assert.ok(r && r.ok && d && d.bytes, 'exported');
+      const rd = await W.WTS_xlsx.read(d.bytes);
+      assert.ok(rd.sheets.Results.slice(1).every((row) => row[0] === keep[0]), 'only the kept block on Results');
+      const v = J(await W.WTS_runSnap.verifyWorkbook(d.bytes));
+      assert.strictEqual(v.state, 'unchanged', v.text);
+    },
+  },
 ];

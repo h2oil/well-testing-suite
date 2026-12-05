@@ -33,6 +33,10 @@ Integration fixes:
   (`model.data`), so Verify's regenerated grid differed from the file. `49-calc-runsnap.js` `_shown` now carries them in `head` / `data` and
   `modelOf` restores them; oilgas, wellperf in Metric with 1,5, the Quick Report template path and the picker's .xlsx row now verify
   "unchanged", and one edited Results number names exactly that cell. The F8 hashes are unchanged (`shown` is outside the run hash).
+- Second seam bug (int-v51 I51-5): on PRiSM (DFIT mode-extension plots) the PNG data URLs entered both `canon.outputs` and `shown`, so the
+  hashes depended on the renderer and the embedded JSON carried every picture; `_canonParts` / `_shown` now leave picture data URLs out (a
+  picture sheet is written without them, so Verify's grid is unchanged). I51-5 … I51-7 also verify the PRiSM Tab-7 workbook, the auto-report
+  download (plain and with a template of chart mode image + blocks) and a page default template with blocks: all "unchanged".
 - Tests on the patched host: the built HTML carries the v51 patches, so 5.0-identity tests that loaded "the default app" as the unpatched
   host compared the patched host with itself; `tests/_harness.js` `unpatchedHtml(names, mode)` builds the 5.0 baseline by reversing the named
   patches' steps (xlsx-charts XC9, xlsx-page XP3, reptpl RT1 / RT8). verify VF4: lane 5.1/L1's writer stores the number at its shown
