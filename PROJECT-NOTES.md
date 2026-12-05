@@ -50,7 +50,17 @@ Guides restamped after reading the diffs (no text change; the new rows are an rp
 welldyn, buildup. Shots re-taken: help/view, historian/view, historian/export (the new tick row), releasenotes/view (d + p): images
 8,166,972 of 8,270,000 B. help-shots --check needs 8192 MB (6144 runs out on 5.0 too).
 
-GATES_PLACEHOLDER
+Gates (built HTML, LF): node --check ok; smoke 355/355 (__V5_STUBS empty); rebuild-check ok; accept-test --html --integration --workers 1
+(6144 MB) 2,931 unique tests by --list in 282 files, 1,626 s: 2,918 pass on the first run, the 13 failures re-run green file by file —
+help-shots 9 (the worker ran out of the 6144 MB heap; passes alone at 8192 MB, as at 5.0), platform-reports 2 (the built-in list now has
+`wellintegrity`; test updated), acct-lswrite-scan 1 (ls-raw marks, above), wts-equipment 1 (sources ≠ HTML only because the two comment
+marks were edited mid-run; Round 9 rebuilt) → 2,931 / 2,931. welldyn-validate D17 PASS, G1–G7 within tolerance (largest rate gap gasLift 0.39 %),
+24/24 checks (1 skipped); wellperf-validate D17 PASS, 62/62 checks, every E budget ok (6 rows "ms over cap", not a failure); dfit-validate
+--quick ok; wts-calc-golden --check --time both goldens strict, ratios 3.00 / 2.86 (≤ 4 / 6); wts-sim-perf ok (minima 1.034, pooled 1.044 ≤
+1.05; both 1.508, ck2 1.007, cushion 1.089, line 0.964, surge 1.013); wts3d-test 147/149 (the two CRLF checks on LF); help-shots --check ok
+(8192 MB; 227 files, 8,166,972 B); build-user-guide --check ok; publish-site --check ok (238 files); ux-layout-check --web ok (136 checks);
+perf-budget ok (html 14,170 kB, startup ratio 8.41 ≤ 12.68); build-live --out / --check ok (306 files); acct-hash value unchanged
+(sha384-bje9GPPG…); no server/ or 66–69 change, so server tests not run; no DB migration. GUI sweep: SWEEP_PLACEHOLDER
 
 ---
 
