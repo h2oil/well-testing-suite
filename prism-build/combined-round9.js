@@ -42461,9 +42461,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── reading the scalars (canonical through the units layer) and the run ─────────────────────────────────────────────────────────
     function _scalar(id, cat) {
         var e = _byId(id); if (!e) return null;
-        var U = _U();
-        if (cat && U && typeof U.runCanonical === 'function' && e.dataset && e.dataset.wtsUnitCat) { var v = null; try { v = U.runCanonical(function () { return _parse(e.value); }); } catch (x) { v = null; } return v; }
-        var d = _parse(e.value); return cat ? _fromD(d, cat) : d;
+        // the text on screen (display units, the app number format incl. the decimal comma), converted here — the units layer's canonical
+        // reader parses a decimal comma in a text field as an integer part only
+        var U = _U(), t = (U && typeof U.displayValue === 'function') ? U.displayValue(e) : e.value;
+        var d = _parse(t); return cat ? _fromD(d, cat) : d;
     }
     function _opts() {
         var o = {};
@@ -42540,13 +42541,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     // ── extension hooks ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    function render(ctx) {
-        void ctx;
+    function render(ctx) { void ctx; _render(false); }
+    // force: rebuild the card even when a control inside it has the focus (structural edits: include, step kind, add / remove)
+    function _render(force) {
         var card = _byId('ig_apb_card'); if (!card) return;
         var U = _U();
         if (U && typeof U.tagInput === 'function') { U.tagInput('ig_apb_p0', 'pressureG'); U.tagInput('ig_apb_t0', 'temperature'); }
         var M = _model(), R = _apbRec(), ae = (typeof document !== 'undefined') ? document.activeElement : null;
-        if (!(ae && ae.id && ae.id.indexOf('ig_apb_') === 0 && card.contains && card.contains(ae))) card.innerHTML = '<div class="card-title">Annuli and steps</div>' + _annTable(R, M) + _chainTable(R, M);
+        if (force || !(ae && ae.id && ae.id.indexOf('ig_apb_') === 0 && card.contains && card.contains(ae))) card.innerHTML = '<div class="card-title">Annuli and steps</div>' + _annTable(R, M) + _chainTable(R, M);
         var box = _byId('ig_apb_res'); if (box) box.innerHTML = _resHtml(run());
     }
     function _rebuild() {
@@ -42557,6 +42559,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var id = el.id, m;
         if (!Array.isArray(R.annuli)) R.annuli = [];
         if (!Array.isArray(R.chain)) R.chain = [];
+        // nothing stored = annulus A implied (the engine default): make it explicit before the edit, so B joins A and A can be unticked
+        if (!R.annuli.length) R.annuli = [{ name: 'A', V_bbl: null, fluid: 'water', alpha: null, c: null, gasV_bbl: 0, ballooning: 'thin', open: false }];
         if ((m = /^ig_apb_(on|V|fl|al|c|gas|bal|open)_([ABC])$/.exec(id))) {
             var f = m[1], nm = m[2], a = _annRow(R, nm);
             if (f === 'on') {
@@ -42592,7 +42596,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!R) return true;
         var w = _write(R);
         var structural = /^ig_apb_(on_|k_)/.test(el.id);
-        if (structural) render();
+        if (structural) _render(true);
         else { var b = _byId('ig_apb_res'); if (b) b.innerHTML = (w && w.ok === false ? '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc((w.errors || []).join(' ') || w.code) + '</div>' : '') + _resHtml(run()); }
         return true;
     }
@@ -42602,7 +42606,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!R.annuli.length) R.annuli = [{ name: 'A', V_bbl: null, fluid: 'water', alpha: null, c: null, gasV_bbl: 0, ballooning: 'thin', open: false }];
         if (a === 'apb-add') { if (R.chain.length >= MAXCH) return true; R.chain.push({ kind: 'heat', dT: null, to_psig: null, stepId: null }); }
         else { var i = btn && btn.getAttribute ? parseInt(btn.getAttribute('data-i'), 10) : NaN; if (!(i >= 0 && i < R.chain.length)) return true; R.chain.splice(i, 1); }
-        _write(R); render();
+        _write(R); _render(true);
         return true;
     }
     function notes() {
@@ -42620,7 +42624,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         r.annuli.forEach(function (a) { var l = a.limit || {}; L.push([a.name, l.maasp, l.burstOuter, l.collapseInner, l.allowable, a.pMax_psig, a.verdict].map(function (x) { return x == null ? '' : x; }).join(',')); });
         return L;
     }
-    function reset() { last = null; _write({ annuli: [], chain: [] }); render(); }
+    function reset() { last = null; _write({ annuli: [], chain: [] }); _render(true); }
     function worst() { var r = last || run(); return r ? r.worst || null : null; }
 
     X.apb = { tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
@@ -64514,6 +64518,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // fluid properties
         var fluid = ['water', 'brine', 'oil', 'custom'].indexOf(spec.fluid) !== -1 ? spec.fluid : 'water';
         var aU = _num(spec.alpha), cU = _num(spec.c), constant = aU > 0 && cU != null && cU >= 0;
+        if (!constant && (aU != null || cU != null) && (fluid === 'water' || fluid === 'brine'))
+            warnings.push(_w('PROPS_PARTIAL', 'Annulus ' + name + ': enter both α and c to use your own values — the B_w correlation is used.'));
         if (!constant && (fluid === 'oil' || fluid === 'custom')) { errors.push('annulus ' + name + ': a ' + (fluid === 'oil' ? 'base oil' : 'custom fluid') + ' needs the thermal expansion α (1/°F) and the compressibility c (1/psi) — NEEDS_PROPS'); out.code = 'NEEDS_PROPS'; return out; }
         // initial state
         var p0 = _per(ctx.opts.p0_psig, name); if (!_fin(p0)) p0 = 0;
@@ -64728,7 +64734,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var WW = G.WTS_wp_well;
         if (WW && typeof WW.build === 'function' && M.well) { try { var Wb = WW.build(M.well, { res: M.res }); if (Wb && Wb.ok && typeof Wb.tvdAt === 'function') tvdAt = Wb.tvdAt; } catch (e) { /* vertical */ } }
         var NS = G.WTS_wp_integrity || {}, Cf = _fn(NS, 'compute'), C = null;
-        if (Cf) { try { C = Cf(M, {}); } catch (e) { C = null; } }
+        // the 5.0 limits exactly as the Well Performance ① card computes them (its _annSpec: a catalogue key / grade becomes the outer string,
+        // the record-level fgSource 'dfit' the shoe gradient source; rows without an annulus gradient are not computed)
+        if (Cf) {
+            var rows = (Array.isArray(I.annuli) ? I.annuli : []).filter(function (a) { return _isObj(a) && a.G_ann_psi_ft != null; }).map(function (a) {
+                var sp = Object.assign({}, a);
+                if (!_num(a.outer_burst_psi) && (a.outer_key || a.outer_grade)) { sp.outer = { key: a.outer_key || null, grade: a.outer_grade || null }; delete sp.outer_burst_psi; }
+                if (I.fgSource === 'dfit') sp.FG_source = 'dfit';
+                return sp;
+            });
+            if (rows.length) { try { C = Cf(null, { annuli: rows }); } catch (e) { C = null; } }
+        }
         var ctx = { opts: opts, tvdAt: tvdAt, compute: C };
         var annuli = specs.map(function (s) { var r = _runAnnulus(M, s, chain, ctx); errors = errors.concat(r.errors); delete r.errors; return r; });
         var order = { fail: 4, needsRating: 3, warn: 2, ok: 1 }, worst = null;

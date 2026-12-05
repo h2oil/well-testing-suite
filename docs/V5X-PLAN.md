@@ -1775,7 +1775,7 @@ Gates at Wave 0:
 
 Owner decisions at their defaults (O52-5 no worked example → every row provisional; O52-6 B_w range 260 °F / 5,000 psia with `PROPS_EXTRAPOLATED`,
 constant mode as the option). Files: `49-calc-wp-integ-apb.js` (engine, replaces the stub), `49-calc-integ-apbui.js` (tab ⑤, replaces the stub),
-tests `integ-apb` (AP1–AP10) and `integ-apbui` (AU1–AU6). No other source file edited; Round 9 rebuilt, www synced.
+tests `integ-apb` (AP1–AP10) and `integ-apbui` (AU1–AU6, AU3b). No other source file edited; Round 9 rebuilt, www synced.
 
 Built: `WTS_wp_integrity.apb(model, chain, opts)` merged into the 5.0 namespace (helpers on the function: `apb.props`, `apb.compliance`,
 `apb.geometry`, `RANGE`, `LIMITS`); annulus A / B / C volumes from the strings (tapered strings by depth segment, A to the packer — integrity packer,
@@ -1816,10 +1816,30 @@ Deviations from the plan text:
   again with the real L1 / L2.
 - Not modelled (Notes): annuli uncoupled, steady temperatures, rigid cement / formation, no leak-off at an open shoe, no steel thermal expansion;
   salinity does not change α / c in the B_w correlation.
+- **MAASP input mapping (L3-5).** The engine computes the 5.0 limits exactly as the Well Performance ① card does (its `_annSpec`: a catalogue
+  `outer_key` / `outer_grade` becomes the outer string, the record's `fgSource: 'dfit'` the shoe gradient source, rows without `G_ann_psi_ft`
+  skipped), then `compute(null, {annuli})`; calling `compute(M)` on the raw rows would drop a catalogue-key burst limit (non-conservative).
+- **Low-pressure water compressibility (L3-6, for the owner with O52-6).** The B_w correlation gives c = 9.0e-7 1/psi at 500 psia / 150 °F
+  (7.0e-7 at 100, 1.16e-6 at 1,000, 1.79e-6 at 2,250, 3.20e-6 at 5,000 psia) — about a third of the usual ≈ 3e-6 at shallow annulus pressures,
+  so the correlation build-up per °F is higher there than with typical constant values (conservative for the pressure, but a reason to confirm the
+  correlation's validity before relying on it; constant mode is the alternative).
 
-Gates: `integ-apb` 10 / 10 and `integ-apbui` 6 / 6 (`--sources` and `--html`; both 0 / 10 and 0 / 6 on the base sources); smoke 357 / 357;
-`node --check` ok; `rebuild-check` ok; `v5x-52-shapes` 6 / 6, `v5-shapes` 8 / 8, `methods-register` 6 / 6, `v5-names` 1 / 1, `wp-integrity` 7 / 7;
-`int-v5` IV1 still red by design (now lists only the L1 / L2 names).
+Cross-lane notes for the integrator: the extension is self-contained — `tabHtml(5)` builds the set-up card with the default p0 / T0 text, so the
+page host must mount it once per page render and let the host autosave restore `ig_apb_*` (re-calling `tabHtml` later resets the two scalars
+to their defaults until the restore); `X.apb.worst()` is the value for `WTS_state.integrity.apb.worst`; `ratings()` is called with
+`{od_in, id_in, wall_in, Yp_psi, burst_psi, collapse_psi, tension_lbf}` from the stored row; `annulusTemps(M, step)` is called with the stored
+`set` step or a synthetic `{id:'set', kind:'set'}` for the initial temperature, and the annulus mean is taken from its `tAt(md)` over the annulus
+depth range (`tMean` as the fallback).
+
+Tests: 17 (plan "≈ 25"), by plan item — P52-RIGID / BALLOON AP2; P52-CHAIN AP3; chain order AP4; P52-GASCAP + real gas AP5; P52-WPROPS /
+EXTRAP, constant vs correlation, brine, NEEDS_PROPS, PROPS_PARTIAL AP6; P52-MAASP-CHECK, 5.0 limits reused (spy) and the card mapping,
+needsRating, NEAR_LIMIT, L1 ratings AP7; volumes / compliance / Lamé AP8; step items, open annulus, bad input AP9; budget AP10; contract and
+register AP1; UI AU1–AU6 + AU3b (each test holds several plan checks).
+
+Gates: `integ-apb` 10 / 10 and `integ-apbui` 7 / 7 (`--sources` and `--html`; all red on the base sources); smoke 357 / 357; `node --check` ok;
+`rebuild-check` ok; `v5x-52-shapes` 6 / 6, `v5-shapes` 8 / 8, `methods-register` 6 / 6, `v5-names` 1 / 1, `wp-integrity` 7 / 7, `fmt-f47` 8 / 8,
+`units-f47` 12 / 12, `units-sweep` 8 / 8, `a11y` 11 / 11, `v3-ux` 16 / 16, `calc-registry` 6 / 6, `int-v51` 7 / 7; `perf-budget` ok (+71,372 B html
+and www vs `v52/w0`, within +10 %); `int-v5` IV1 still red by design (now lists only the L1 / L2 names).
 
 
 ---

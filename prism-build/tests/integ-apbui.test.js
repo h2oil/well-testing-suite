@@ -104,8 +104,15 @@ module.exports = [
         assert.match(txt(app.el('ig_apb_res')), /annulus B needs 2 casing strings/, 'B refused on the fixture well (one casing)');
         assert.strictEqual(X.act('apb-add', app.findAll('[data-act="apb-add"]')[0]), true);
         assert.strictEqual(W.WTS_wp_model.read().integrity.apb.chain.length, 2); assert.ok(app.el('ig_apb_k_1'), 'row mounted');
-        const k1 = app.el('ig_apb_k_1'); k1.value = 'bleed'; X.change(k1);
+        let k1 = app.el('ig_apb_k_1'); k1.focus(); assert.strictEqual(app.document.activeElement, k1, 'the select has the focus (as in a browser)');
+        k1.value = 'bleed'; X.change(k1);
         assert.deepStrictEqual(J(W.WTS_wp_model.read().integrity.apb.chain[1]), { kind: 'bleed', dT: null, to_psig: 0, stepId: null });
+        assert.match(txt(app.el('ig_apb_chain')), /psig/, 'the row re-rendered with the pressure unit although the select had the focus');
+        k1 = app.el('ig_apb_k_1'); k1.focus(); k1.value = 'step'; X.change(k1);
+        assert.ok(app.el('ig_apb_sv_1') && !app.el('ig_apb_v_1'), 'a step row shows the operating-step select');
+        k1 = app.el('ig_apb_k_1'); k1.value = 'bleed'; X.change(k1);
+        const addB = app.findAll('[data-act="apb-add"]')[0]; addB.focus(); X.act('apb-add', addB); assert.ok(app.el('ig_apb_k_2'), 'Add re-renders with the focus on the button');
+        X.act('apb-del', app.findAll('[data-act="apb-del"][data-i="2"]')[0]);
         X.act('apb-del', app.findAll('[data-act="apb-del"][data-i="0"]')[0]);
         assert.strictEqual(W.WTS_wp_model.read().integrity.apb.chain.length, 1); assert.strictEqual(W.WTS_wp_model.read().integrity.apb.chain[0].kind, 'bleed');
         for (let i = 0; i < 25; i++) X.act('apb-add', null);
@@ -114,6 +121,20 @@ module.exports = [
         assert.ok(writes.length >= 8 && writes.every((k) => k.length === 1 && k[0] === 'apb'), 'only the apb sub-key is written: ' + JSON.stringify(writes));
         assert.ok(ev.length >= 8 && ev.every((k) => Array.isArray(k) && k.join() === 'apb'), 'wts:integrity-changed {keys:[apb]}');
       } finally { P.write = ow; }
+    },
+  },
+  {
+    name: 'AU3b nothing stored = annulus A implied: ticking B keeps A, A can be unticked',
+    wp: WP,
+    run(app, assert) {
+      const X = built(app, assert), W = app.win;
+      setup(app, { annuli: [], chain: [{ kind: 'heat', dT: 50, to_psig: null, stepId: null }] });
+      assert.ok(app.el('ig_apb_on_A').checked && !app.el('ig_apb_on_B').checked, 'A shown as included');
+      assert.match(txt(app.el('ig_apb_res')), /Annulus A volume\s*263\.63 bbl/, 'the engine runs A by default');
+      const onB = app.el('ig_apb_on_B'); onB.checked = true; X.change(onB);
+      assert.deepStrictEqual(J(W.WTS_wp_model.read().integrity.apb.annuli.map((a) => a.name)), ['A', 'B'], 'B joins A');
+      const onA = app.el('ig_apb_on_A'); onA.checked = false; X.change(onA);
+      assert.deepStrictEqual(J(W.WTS_wp_model.read().integrity.apb.annuli.map((a) => a.name)), ['B'], 'A unticked');
     },
   },
   {
@@ -158,6 +179,13 @@ module.exports = [
       near(assert, W.WTS_wp_model.read().integrity.apb.annuli[0].V_bbl, 31.797 / 0.158987, 1e-6, 'm³ → bbl');
       const al = app.el('ig_apb_al_A'); al.value = '4,5e-4'; X.change(al);
       near(assert, W.WTS_wp_model.read().integrity.apb.annuli[0].alpha, 2.5e-4, 1e-12, '1/°C → 1/°F');
+      // the set-up scalars in Metric: 1 378,952 kPa(g) = 200 psig (hand 200 × 6.89476); T0 65,556 °C = 150 °F
+      const al2 = app.el('ig_apb_al_A'); al2.value = '4,5e-4'; X.change(al2);
+      const vv = app.el('ig_apb_v_0'); vv.value = '55,5556'; X.change(vv);
+      const p0 = app.el('ig_apb_p0'); p0.value = '1378,952'; X.change(p0);
+      const w = X.worst(); near(assert, w.pMax_psig, 200 + 0.025 * (100.00008 / 100) / (3.125e-6 + 1.0460942e-6), 0.05, 'p0 read canonical (psig) from kPa');
+      const t0 = app.el('ig_apb_t0'); t0.value = '65,5556'; X.change(t0);
+      near(assert, X.last().annuli[0].T0_F, 150, 1e-3, 'T0 read canonical (°F) from °C');
       W.WTS_units.setSystem('imperial'); W.WTS_a11y.decimalComma(false); app.flush(20);
     },
   },

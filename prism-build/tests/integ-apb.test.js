@@ -188,6 +188,8 @@ module.exports = [
       assert.ok(r.steps[0].p_psig > 4000 && r.steps[0].p_psig < 8000, 'water build-up in the expected range: ' + r.steps[0].p_psig);
       const rb = I.apb(M, [{ kind: 'heat', dT }], { annuli: [{ name: 'A', V_bbl: 200, fluid: 'brine' }], T0_F: T0 }).annuli[0];
       near(assert, rb.steps[0].p_psig, r.steps[0].p_psig, 1e-6, 'brine = water (no salinity term in the correlation)');
+      const rp = I.apb(M, [{ kind: 'heat', dT: 10 }], { annuli: [{ name: 'A', V_bbl: 200, fluid: 'water', alpha: 2.5e-4 }], T0_F: T0 }).annuli[0];
+      assert.ok(rp.props.source === 'correlation' && rp.warnings.some((w) => w.code === 'PROPS_PARTIAL'), 'α without c is said, the correlation is used');
       // entered α / c on water = constant mode
       const rc = I.apb(M, [{ kind: 'heat', dT: 100 }], { annuli: [{ name: 'A', V_bbl: 200, fluid: 'water', alpha: 2.5e-4, c: 3.125e-6 }] }).annuli[0];
       assert.strictEqual(rc.props.source, 'user'); near(assert, rc.steps[0].p_psig, caseOf('P52-BALLOON').expected.dp, 0.01, 'constant mode');
@@ -233,6 +235,19 @@ module.exports = [
       const w = I.apb(M3, [{ kind: 'heat', dT: 50 }], { annuli: [A0] }).annuli[0];
       assert.strictEqual(w.limit.maasp, null); assert.strictEqual(w.verdict, 'warn'); assert.ok(w.warnings.some((x) => x.code === 'NO_MAASP'));
       near(assert, w.limit.allowable, 7240 / 1.1, 0.05, 'outer burst / DF 1.10');
+      // the 5.0 limits as the Well Performance ① card computes them: a catalogue key / grade row (no typed burst) gives the outer burst with the
+      // hydrostatic term — hand: 7,240 / 1.1 − (0.50 − 0.465)·10,000 = 6,231.82 (burst governs; collapse 12,000 − 0.40·10,000 = 8,000)
+      const M4 = model(); M4.integrity.annuli = [{ name: 'A', G_ann_psi_ft: 0.5, G_back_psi_ft: 0.465, bottom_tvd_ft: 10000, outer_key: 'casing-7-26', outer_grade: 'L80',
+        inner_collapse_psi: 12000, G_in_psi_ft: 0.1, DF_burst: 1.1, DF_collapse: 1, wellhead_psi: 10000 }];
+      const k4 = I.apb(M4, [{ kind: 'heat', dT: 50 }], { annuli: [A0] }).annuli[0];
+      near(assert, k4.limit.maasp, 7240 / 1.1 - 0.035 * 10000, 0.05, 'catalogue-key MAASP (burst with the hydrostatic term)'); assert.strictEqual(k4.limit.governing, 'burst');
+      near(assert, k4.limit.allowable, 6231.82, 0.01, 'allowable = that MAASP');
+      // the DFIT shoe gradient source of the record reaches compute(): no closure gradient → its NO_DFIT_FG path (the card's behaviour)
+      const M5 = model(); M5.integrity.fgSource = 'dfit'; M5.integrity.annuli = [Object.assign({}, MAASP_SPEC, { shoe_tvd_ft: 10300, FG_psi_ft: 0.8 })];
+      app.win.WTS_state = app.win.WTS_state || {}; app.win.WTS_state.dfit = { closureGrad: 0.5 };
+      const k5 = I.apb(M5, [{ kind: 'heat', dT: 50 }], { annuli: [A0] }).annuli[0];
+      near(assert, k5.limit.maasp, (0.5 - 0.4472) * 10300, 0.05, 'DFIT closure gradient as the shoe FG (as on the card)'); assert.strictEqual(k5.limit.governing, 'shoe');
+      delete app.win.WTS_state.dfit;
       // the 5.2/L1 ratings() is used when it is built (looked up at call time)
       const o2 = I.ratings; const fake = function (p) { return { ok: true, burst_psi: 1234, collapse_psi: p.collapse_psi == null ? null : 999, verified: false }; };
       I.ratings = fake;
