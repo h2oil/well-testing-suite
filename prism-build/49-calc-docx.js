@@ -16,7 +16,7 @@
 //            items: {type:'kv', label, value} | {type:'note', title?, text} | {type:'table', head?:[…], rows:[[cell]]} (cell = text or {t})
 //                   | {type:'chart'|'img', src:'data:image/png|jpeg;base64,…'}.
 //            A section may carry part (a heading-1 group title); sections of the same part follow it as heading 2.
-//   docOpts = {date: Date, fingerprint: {hex16, algo}, doc: {docNo, rev, company, logo, pageSize:'A4'|'Letter', toc, numbered},
+//   docOpts = {date: Date | ISO text | ms, fingerprint: {hex16, algo}, doc: {docNo, rev, company, logo, pageSize:'A4'|'Letter', toc, numbered},
 //              generatedBy?: text}
 // Fingerprint in the footer of every page ("Fingerprint <hex16>"), with document number, revision and page number. The fingerprint is edit
 // detection of the report model, never a tamper-proof or electronic-record feature.
@@ -142,7 +142,8 @@
         if (dn) body += para(dn, 'DocMeta');
         body += para(M.title, 'Title');
         if (M.subtitle) body += para(M.subtitle, 'Subtitle');
-        var date = docOpts.date instanceof Date ? docOpts.date : new Date();
+        var date = (docOpts.date != null && docOpts.date !== '') ? new Date(typeof docOpts.date === 'object' && typeof docOpts.date.getTime === 'function' ? docOpts.date.getTime() : docOpts.date) : new Date();
+        if (!isFinite(date.getTime())) date = new Date();
         body += para('Generated ' + date.toISOString().slice(0, 10) + (docOpts.generatedBy ? ' · ' + String(docOpts.generatedBy).slice(0, 80) : ''), 'DocMeta');
         if (M.client.length) body += table(['Client & well information', ''], M.client.map(function (f) { return [String(f.label || ''), String(f.value || '')]; }));
         if (doc.toc) {
