@@ -14,7 +14,9 @@
 //                       glValves (B, WP25: installed gas-lift valves [{md ft, port /64 in, ptro psig, R, kind 'ipo'|'orifice'|'dummy'}], ≤ 20,
 //                       sorted by MD → M.lift.gl.valves),
 //                       dyn (v4.6, Well Dynamics: {v:1, cases ≤ 20, res, preset} ≤ 24 kB → M.dyn, present only when the record has dyn),
-//                       integrity (5.0 A52-1: annulus limits + SCP log, WTS_wp_integrity.validateRec, ≤ 24 kB → M.integrity, present only when the record has it)};
+//                       integrity (5.0 A52-1: annulus limits + SCP log, WTS_wp_integrity.validateRec, ≤ 24 kB → M.integrity, present only when the record has it),
+//                       wcd (5.3/L2, docs/V5X-PLAN.md §5.3.5: the worst-case discharge inputs {v:1, paths, unc ≤ 6, n, seed, keepRestrictions, zeroSkin}
+//                       ≤ 4 kB, cleaned by _wcdClean → M.wcd, present only when the record has it)};
 //                       read() also copies the perforations to M.res.perf
 //
 // API (field units, §3.0; nothing throws for user data)
@@ -39,8 +41,8 @@
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     var KEY = 'wts_wellperf_model', PAGE_KEY = 'wts_page_wellperf', VERSION = 1;
-    var CAP_BYTES = 256 * 1024, MAX_SURVEY = 2000, MAX_ROWS = 500, INTEGRITY_CAP = 24576;   // INTEGRITY_CAP: 5.0 A52-1
-    var TABLE_KEYS = ['survey', 'strings', 'restrictions', 'geo', 'flowline', 'rating', 'beans', 'tests', 'lab', 'pump', 'cases', 'corrSections', 'layers', 'glValves', 'dyn', 'integrity'];   // 5.0 A52-1: 'integrity' APPENDED (never reorder: 5.3 'wcd', 5.4 'plan' follow); corrSections: v4.5 WP21; layers: B (WP24); glValves: B (WP25); dyn: Well Dynamics (v4.6)
+    var CAP_BYTES = 256 * 1024, MAX_SURVEY = 2000, MAX_ROWS = 500, INTEGRITY_CAP = 24576, WCD_CAP = 4096;   // INTEGRITY_CAP: 5.0 A52-1; WCD_CAP: 5.3/L2
+    var TABLE_KEYS = ['survey', 'strings', 'restrictions', 'geo', 'flowline', 'rating', 'beans', 'tests', 'lab', 'pump', 'cases', 'corrSections', 'layers', 'glValves', 'dyn', 'integrity', 'wcd'];   // 5.0 A52-1: 'integrity' APPENDED; 5.3/L2: 'wcd' appended after it (never reorder: 5.4 'plan' follows); corrSections: v4.5 WP21; layers: B (WP24); glValves: B (WP25); dyn: Well Dynamics (v4.6)
     var SEC_BY = ['md', 'inc'], SEC_MAX = 12;
     var RESTR_KINDS = ['sssv', 'nipple', 'sleeve', 'xo', 'downholeChoke'];
     var STRING_KINDS = ['tubing', 'casing', 'liner'];
@@ -345,6 +347,13 @@
             else warnings.push(_w('INTEGRITY_TOO_BIG', (vi.warnings && vi.warnings[0] && vi.warnings[0].msg) || ('integrity: the record is above the 24 kB limit — not kept')));
             (vi.ok && vi.warnings ? vi.warnings : []).forEach(function (w) { warnings.push(_w(w.code || 'INTEGRITY', w.msg || String(w))); });
         }
+        // 5.3/L2 (docs/V5X-PLAN.md §5.3.5 Storage, XR-7): the additive worst-case discharge inputs; kept only when present, so a record without
+        // wcd validates and reads exactly as before (WCD-ID-1); over 4 kB (JSON) it is dropped with WCD_TOO_BIG
+        if (_isObj(r.wcd)) {
+            var wc = _wcdClean(r.wcd);
+            if (JSON.stringify(wc).length <= WCD_CAP) out.wcd = wc;
+            else warnings.push(_w('WCD_TOO_BIG', 'wcd: the worst-case discharge inputs are above the 4 kB limit — not kept'));
+        }
         // per-section correlations (v4.5 WP21): [{by:'md'|'inc', from, to, corr}] — MD in ft, inclination in degrees from vertical; a key
         // string of WTS_flowline_corr (checked by the engines: an unknown key is skipped there, with a warning)
         out.corrSections = (Array.isArray(r.corrSections) ? r.corrSections : []).filter(_isObj).map(function (x) {
@@ -366,6 +375,29 @@
             o.res.source = typeof d.res.source === 'string' ? d.res.source.replace(/[\u0000-\u001f<>]/g, '').slice(0, 40) : null;
         }
         while (o.cases.length > 1 && JSON.stringify(o).length > 24000) o.cases.shift();
+        return o;
+    }
+    // 5.3/L2: the worst-case discharge inputs (§5.3.5): paths {tubing, annulus, openhole} each {on, w} (+ open hole: holeId_in, shoeMd, rough_in),
+    // uncertain inputs [{key, dist, lo, mode, hi, p90, p10}] ≤ 6 (keys pr, kmult, skin, gor, cgr, wc; dist none | uniform | tri | logn), n 20–1000
+    // (default 200), seed (integer, default 1), keepRestrictions / zeroSkin (default false). Numbers are field units (pr psia, wc %).
+    var WCD_PATHS = ['tubing', 'annulus', 'openhole'], WCD_KEYS = ['pr', 'kmult', 'skin', 'gor', 'cgr', 'wc'], WCD_DISTS = ['none', 'uniform', 'tri', 'logn'];
+    function _wcdClean(d) {
+        var o = { v: 1, paths: {}, unc: [], n: 200, seed: 1, keepRestrictions: d.keepRestrictions === true, zeroSkin: d.zeroSkin === true };
+        var P = _isObj(d.paths) ? d.paths : {};
+        WCD_PATHS.forEach(function (k) {
+            var p = _isObj(P[k]) ? P[k] : {}, w = _num(p.w);
+            var x = { on: p.on === true, w: _fin(w) && w >= 0 && w <= 1 ? w : 0 };
+            if (k === 'openhole') ['holeId_in', 'shoeMd', 'rough_in'].forEach(function (f) { var v = _num(p[f]); x[f] = _fin(v) && v >= 0 ? v : null; });
+            o.paths[k] = x;
+        });
+        var seen = {};
+        o.unc = (Array.isArray(d.unc) ? d.unc : []).filter(function (u) { return _isObj(u) && WCD_KEYS.indexOf(u.key) !== -1 && !seen[u.key] && (seen[u.key] = 1); }).slice(0, 6).map(function (u) {
+            var x = { key: u.key, dist: WCD_DISTS.indexOf(u.dist) !== -1 ? u.dist : 'none' };
+            ['lo', 'mode', 'hi', 'p90', 'p10'].forEach(function (f) { x[f] = _num(u[f]); });
+            return x;
+        });
+        var n = _num(d.n); if (_fin(n)) o.n = Math.max(20, Math.min(1000, Math.round(n)));
+        var sd = _num(d.seed); if (_fin(sd)) o.seed = Math.max(0, Math.min(4294967295, Math.round(Math.abs(sd))));
         return o;
     }
     // the pump curve (B, WP26): {v, name, f0 Hz, rows:[[q bbl/d, head ft/stage, efficiency %, BHP hp/stage]], qMin, qMax (bbl/d at f0), od_in,
@@ -464,6 +496,7 @@
             M.lift.gl.valves = rec.glValves || [];   // B (WP25)
             if (rec.dyn) M.dyn = rec.dyn;                // Well Dynamics (v4.6): present only when the record has dyn
             if (rec.integrity) M.integrity = rec.integrity;   // 5.0 A52-1: present only when the record has integrity
+            if (rec.wcd) M.wcd = rec.wcd;                // 5.3/L2: present only when the record has wcd
         }
         var f = Object.assign({}, _pageScalars(o), _isObj(o.scalars) ? o.scalars : {});
         _applyScalars(M, f, notes);
