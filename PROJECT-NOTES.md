@@ -11,7 +11,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   of 65, which delegates with identical bytes; .docx prefers it), `WTS_xlsx` (49-calc-xlsx.js: .xlsx workbooks with native scatter charts whose
   series point at sheet cells, PNG pictures for other canvases, reader + `GRID[1]`, byte-stable for a fixed time), the v51-xlsx host patch
   (Workbook button, `WTS_reportModel`, `canvas.__wtsSeries`, OD51-1 result-table redirect), `PRiSM_reportModel` + Tab-7 workbook (36),
-  historian native writer opt-in (47). Tests zip-shared / xlsx-writer / xlsx-charts / xlsx-page / historian-xlsx (37), report-v5 RV10 retargeted,
+  historian native writer opt-in (47). Tests zip-shared / xlsx-writer / xlsx-charts / xlsx-page / historian-xlsx (39), report-v5 RV10 retargeted,
   docx DX3 adjusted.
 
 ---

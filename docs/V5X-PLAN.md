@@ -1051,7 +1051,8 @@ Delivered (files owned by 5.1/L1 only):
   `_blockPlotURL`), `PRiSM_exportWorkbook(opts)` and the Tab-7 ".xlsx workbook" button (`#prism_report_xlsx`).
 - `47-calc-historian.js`: `exportXLSX(o)` native path only with `o.writer === 'native'` or `wtspref_hist_xlsx_native === '1'` and ≤ 2,000,000
   cells (test override `_test.nativeCells`); the tick "Write without the library download" sits in the export card's rp-skip row.
-- Tests (37 new, as planned 8 + 12 + 9 + 6 + 2): `zip-shared`, `xlsx-writer`, `xlsx-charts`, `xlsx-page`, `historian-xlsx`. Every one fails
+- Tests (39 new: the planned 8 + 12 + 9 + 6 + 2, plus XW13 Verify path and XP7 DFIT model): `zip-shared`, `xlsx-writer`, `xlsx-charts`,
+  `xlsx-page`, `historian-xlsx`. Every one fails
   on `v51/w0` (run in a detached worktree with only the test files copied) and passes on the lane. `report-v5` RV10 retargeted (reads
   `SUPERSEDES['L7-XLSX']`; library not called; same sheets and cells read back).
 
@@ -1086,13 +1087,21 @@ Deviations and decisions (closest honest reading of the plan):
 - **Chart sheets** C sheets are one per chart item with a series or one per picture (picture sheets hold the title in A1 and the PNG at A2).
   On a log axis a non-positive x blanks the point and a non-positive y blanks the y cell; `c:crossesAt` = the decade below the other log
   axis' smallest positive value (1 when unknown). Series without a colour take the first unused colour of the 8-colour cycle.
+- **Verify path (for 5.1/L2):** an empty text is an empty cell everywhere (writer, `GRID[1]`, reader), because spreadsheet programs drop empty
+  cells on a re-save. A picture item always gets its C sheet (title in A1) and the PNG only when the item still has its data URL, so the
+  snapshot's `shown` copy may drop `src` and the value grid does not change (XW13: grid of the JSON copy without `src` = `read()` of the bytes,
+  native and after a compressed re-save). The v1 layout lives in `fromReportModel` as well as in `GRID[1]`: a later layout change must branch
+  on `gridV` in both.
+- **`_resNumUnit(v, dc)` callers:** the host's two existing calls (`_resultsData`, `_resultsCSV`) pass one argument; there is no callback use
+  (`.map(_resNumUnit)`), so `dc` is undefined for them and nothing changes.
 - **Font names** are left out of `styles.xml` (size and bold only), so no product name appears; readers use their default font.
 - **OD51-1 result-table workbook** keeps 5.0's sheets and cell text (strings, as the 5.0 `aoa_to_sheet` wrote them), its `Info` sheet,
   return shape (+ `writer:'WTS_xlsx'`, `bytes`) and journal line. Its sheet names follow `WTS_xlsx`'s rule (strip, not the 5.0 space
   replacement).
 - **Picture items in the harness**: `_chartItem` drops a blank canvas, and the recording canvas reads as blank, so the page tests give the
   canvases a `__h2oilSnapshot` PNG; nothing in the app changes for that.
-- **Not done in the lane:** the owner check OD51-6 (three workbooks in two spreadsheet programs) is the owner's; the Quick Report picker button
+- **Not done in the lane:** the owner check OD51-6 (three workbooks in two spreadsheet programs; please look at the font-less `styles.xml` too)
+  is the owner's; the Quick Report picker button
   is 5.1/L2's (it calls `WTS_xlsx.exportJob({template})`, which saves through `WTS_reportModel.save`). `int-v5` IV1 stays red until L2
   replaces its two stubs (`WTS_reportTpl`, `WTS_runSnap`).
 

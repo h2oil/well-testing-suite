@@ -192340,7 +192340,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (v == null) return null;
         if (typeof v === 'number') return isFinite(v) ? (v === 0 ? 0 : v) : null;
         if (typeof v === 'boolean') return v;
-        return cellText(v, null);
+        var t = cellText(v, null);
+        return t === '' ? null : t;   // an empty text is an empty cell (readers and spreadsheet programs drop it)
     }
     function trimRows(rows) {
         var out = rows.map(function (r) { var a = r.slice(); while (a.length && a[a.length - 1] == null) a.pop(); return a; });
@@ -192373,7 +192374,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     cells += '<c r="' + addr + '"' + sAttr + '><v>' + String(v === 0 ? 0 : v) + '</v></c>'; len = String(v).length;
                 } else if (typeof v === 'boolean') {
                     cells += '<c r="' + addr + '"' + sAttr + ' t="b"><v>' + (v ? 1 : 0) + '</v></c>'; len = 5;
-                } else if (v != null) {
+                } else if (v != null && cellText(v, null) !== '') {
                     var t = cellText(v, warns);
                     cells += '<c r="' + addr + '"' + sAttr + ' t="inlineStr"><is><t xml:space="preserve">' + cellXml(t) + '</t></is></c>';
                     len = t.split('\n').reduce(function (m, x) { return Math.max(m, x.length); }, 0);
@@ -192678,7 +192679,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             }), at: { col: 2 * cols.length + 1, row: 0, cols: 10, rows: 20 } });
         return sheet;
     }
-    function pictureSheet(title, item) { return { name: title, rows: [[{ v: title, s: 'title' }]], print: { landscape: true }, pictures: [{ png: item.src || item.png, w: item.w, h: item.h, at: { col: 0, row: 1 } }] }; }
+    // a picture C sheet always exists (title in A1), the PNG only when the item still has one: a model rebuilt from a run snapshot whose
+    // shown copy dropped the data URL gives the same value grid
+    function pictureSheet(title, item) {
+        var src = item && (item.src || item.png);
+        return { name: title, rows: [[{ v: title, s: 'title' }]], print: { landscape: true }, pictures: src ? [{ png: src, w: item.w, h: item.h, at: { col: 0, row: 1 } }] : [] };
+    }
     function fromReportModel(model, opts) {
         opts = opts || {};
         var m = model || {}, warns = [], charts = opts.charts === 'image' || opts.charts === 'none' ? opts.charts : 'native';
@@ -192717,7 +192723,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     if (it.svg) { omitted.push({ kind: 'svg', title: secTitle || 'Diagram' }); return; }
                     if (charts === 'none') return;
                     if (charts === 'native' && it.series && Array.isArray(it.series.datasets)) chartsOut.push({ title: secTitle || 'Chart', spec: { title: secTitle || '', datasets: it.series.datasets, xLabel: it.series.xLabel, yLabel: it.series.yLabel, xLog: !!it.series.xLog, yLog: !!it.series.yLog } });
-                    else if (it.src) chartsOut.push({ title: secTitle || 'Chart', picture: it });
+                    else chartsOut.push({ title: secTitle || 'Chart', picture: it });
                 }
             });
         };
@@ -192739,7 +192745,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (Array.isArray(m.plots) && charts !== 'none') {
             m.plots.forEach(function (p) {
                 if (!p || typeof p !== 'object') return;
-                if (p.ext || !Array.isArray(p.series) || charts === 'image') { if (p.src) chartsOut.push({ title: String(p.title || p.key || 'Plot'), picture: p }); return; }
+                if (p.ext || !Array.isArray(p.series) || charts === 'image') { chartsOut.push({ title: String(p.title || p.key || 'Plot'), picture: p }); return; }
                 var ax = PRISM_AXES[p.key] || (p.kind === 'loglog' ? ['log', 'log'] : ['lin', 'lin']);
                 chartsOut.push({ title: String(p.title || p.key), spec: { title: String(p.title || p.key), datasets: p.series, xLabel: p.xLabel, yLabel: p.yLabel, xLog: ax[0] === 'log', yLog: ax[1] === 'log' } });
             });
@@ -192784,7 +192790,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 else if (type === 'str' || type === 'e') v = vm ? unx(xmlDecode(vm[1])) : null;
                 else if (type === 'b') v = vm ? vm[1].trim() === '1' : null;
                 else if (vm) { var n = parseFloat(vm[1]); v = isFinite(n) ? (n === 0 ? 0 : n) : null; }
-                if (v != null) { (rows[ri] = rows[ri] || [])[c] = v; }
+                if (v != null && v !== '') { (rows[ri] = rows[ri] || [])[c] = v; }
                 ci = c + 1; autoR++;
             }
         }

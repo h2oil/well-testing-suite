@@ -10,6 +10,8 @@
 //   XP4 PRiSM Tab 7: PRiSM_reportModel() (sections + plots with series), the ".xlsx workbook" button, log-log and semilog plots as native charts
 //   XP5 Metric + decimal comma: numbers stay numbers (the shown "1234,5" parsed with the model's decimal comma, ungrouped style)
 //   XP6 job workbooks for the built-in daily and final templates (WTS_xlsx.exportJob, the 5.0 job model); the template's name on Summary
+//   XP7 PRiSM_reportModel in a mode extension (DFIT reference demo): non-empty, the mode's header and key rows, its block sections, its plots as
+//       ext pictures (picture sheets), and the workbook builds
 'use strict';
 
 const crypto = require('crypto');
@@ -197,6 +199,36 @@ module.exports = [
       await W.WTS_xlsx.exportJob(app.toWin({ template: 'final' }));
       app.flush(50);
       assert.ok(app.downloads.length === n0 + 1 && /\.xlsx$/.test(app.downloads[n0].filename), 'saved through WTS_reportModel.save');
+    },
+  },
+  {
+    name: 'XP7 PRiSM_reportModel in DFIT mode (reference demo): header, key rows, block sections, ext plots as pictures; workbook builds',
+    wp: WP, opts: OPTS,
+    async run(app, assert) {
+      const W = app.win;
+      app.openPRiSM();
+      W.PRiSM.setMode('dfit'); app.flush(50);
+      assert.strictEqual(W.PRiSM.mode, 'dfit', 'DFIT mode');
+      assert.ok(W.PRiSM_dfit_ui.loadDemo('reference'), 'reference demo loaded');
+      let done = false, run = null;
+      Promise.resolve(W.PRiSM_dfit_analyse()).then((v) => { done = true; run = v; }, (e) => { done = true; run = e; });
+      for (let i = 0; i < 4000 && !done; i++) await app.flushAsync(5);
+      assert.ok(run && run.ok === true, 'analysed');
+      const X = W.PRiSM_modeExt.dfit, hx = X.reportHeader(W.PRiSM_reportData());
+      const m = W.PRiSM_reportModel();
+      assert.ok(m && !m.empty && m.mode === 'dfit', 'non-empty DFIT model');
+      assert.strictEqual(m.title, hx.title, 'the mode header title: ' + hx.title);
+      const key = m.sections.find((s) => s.title === 'Key results (field units)');
+      assert.ok(key && hx.keyRows.length && hx.keyRows.every((r) => key.items.some((it) => it.type === 'kv' && it.label === r[0] && it.value === String(r[1]))), 'key rows');
+      ['DFIT headline', 'Closure board', 'After-closure analysis'].forEach((t) => assert.ok(m.sections.some((s) => s.title === t && s.items.length > 0), 'block section ' + t));
+      assert.ok(!m.sections.some((s) => /Semilog|Horner/.test(s.title)), 'no PTA-only sections');
+      assert.ok(m.plots.length > 0 && m.plots.every((p) => p.ext === true && !p.series), 'mode plots are ext pictures (' + m.plots.length + ')');
+      const r = await W.WTS_xlsx.exportPage(app.toWin({ model: JSON.parse(JSON.stringify(m)), route: 'prism', now: '2026-12-04T10:15:00Z' }));
+      assert.ok(r && r.ok, 'workbook built: ' + (r && r.errors && r.errors.join('; ')));
+      assert.strictEqual(r.sheets.filter((n) => /^C\d+ /.test(n)).length, m.plots.length, 'one picture sheet per mode plot');
+      const rd = await W.WTS_xlsx.read(r.bytes);
+      assert.ok(rd.sheets.Results.some((row) => /^DFIT headline/.test(String(row[0]))), 'DFIT rows on Results');
+      W.PRiSM.setMode('transient'); app.flush(50);
     },
   },
 ];

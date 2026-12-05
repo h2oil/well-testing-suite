@@ -19,6 +19,8 @@
 //   XW11 byte stability: a fixed now gives the same bytes, also after changing process.env.TZ; the DOS stamp = the UTC parts of now
 //   XW12 read(build(book)) deep-equals grid(book): stored, and after a deflated re-save by the spreadsheet library (DecompressionStream and
 //        the VIA_LIBRARY path); the library reads the original file to the same values (independent reader)
+//   XW13 Verify's path: grid(fromReportModel(JSON round trip of the model, picture data URL dropped)) = read() of the exported bytes, native and
+//        after a compressed re-save, with an untitled section, a blank client value, an empty value, a picture item and a null point
 'use strict';
 
 const path = require('path');
@@ -350,6 +352,36 @@ module.exports = [
         const rd4 = await b.win.WTS_xlsx.read(new b.win.Uint8Array(re));
         assert.ok(rd4.ok === false && rd4.code === 'DEFLATE_UNAVAILABLE', 'no reader at all → not ok, no throw');
       } finally { b.dispose && b.dispose(); }
+    },
+  },
+  {
+    name: 'XW13 Verify path: the grid rebuilt from a JSON copy of the model (picture src dropped) = read() of the bytes, also after a re-save',
+    wp: WP,
+    opts: { streams: 'node' },
+    async run(app, assert) {
+      const XL = require(LIB), X = app.win.WTS_xlsx;
+      const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
+      const m = pageModel();
+      m.client.push({ label: 'Field', value: '' });
+      m.inputs.unshift({ title: '', items: [{ type: 'kv', label: 'Loose value', value: '12.5 ft', kind: 'input' }, { type: 'kv', label: 'Empty', value: '', kind: 'input' }] });
+      m.results[1].items[0].series.datasets[0].data[4] = null;
+      m.results.push({ title: 'Well view', items: [{ type: 'chart', src: PNG, w: 1200, h: 600 }] });
+      const book = X.fromReportModel(app.toWin(m), app.toWin({}));
+      const r = X.build(book, app.toWin({ now: '2026-12-04T10:15:00Z' }));
+      assert.ok(r.ok && r.parts.indexOf('xl/media/image1.png') !== -1, 'the export carries the picture');
+      const shown = JSON.parse(JSON.stringify(m));
+      delete shown.results[2].items[0].src;
+      const g = plain(X.grid(X.fromReportModel(app.toWin(shown), app.toWin({}))));
+      assert.deepStrictEqual(Object.keys(g), plain(r.sheets), 'same sheets without the data URL (the picture sheet stays)');
+      const rd = await X.read(r.bytes);
+      Object.keys(g).forEach((n) => assert.deepStrictEqual(plain(rd.sheets[n]), g[n], 'native: ' + n));
+      assert.ok(g.Inputs.some((row) => row[0] == null && row[1] === 'Loose value'), 'untitled section → empty Section cell');
+      assert.ok(g.Inputs.some((row) => row[1] === 'Empty' && row.length === 2), 'empty value → empty cells');
+      const wb = XL.read(Buffer.from(r.bytes), { type: 'buffer' });
+      const re = new app.win.Uint8Array(XL.write(wb, { type: 'buffer', bookType: 'xlsx', compression: true }));
+      const rd2 = await X.read(re);
+      assert.ok(rd2.ok, 're-saved read');
+      Object.keys(g).forEach((n) => assert.deepStrictEqual(plain(rd2.sheets[n]), g[n], 're-saved: ' + n));
     },
   },
 ];
