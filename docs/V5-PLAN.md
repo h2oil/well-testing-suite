@@ -1011,6 +1011,25 @@ on `v5/w0` (29 / 29 checked with the two source files checked out from `v5/w0`) 
   accept-runner 5/5.
   Generated files (HTML, combined-round8.js) were restored before committing.
 
+#### 10.4 L4 record (2026-12-05, branch `v5/L4` from `v5/w0` 04b3946)
+
+Files: `35-rta-tc.js` (replaces the stub), `35-rta-dca.js`, `52-prism-gas.js`, `34-semilog-skin.js`, tests `prism-rtatc` (RT1–RT8),
+`prism-gaspt` (GP1–GP4), `prism-34perf` (P1–P5), `prism-refs` (REF1–REF7). No other file edited; 55 and the Build-up benchmark untouched.
+
+| Item | Result |
+|---|---|
+| Stems | four families, 9 radial stems reD 4 … 10,000 (+ 11 Arps stems for Fetkovich / Blasingame); NPI stems carry pDd / pDdi / pDdid in the qDd fields (`quantity:'pressure'`). Radial stems = an independent generator (own Bessel, Stehfest) within 1e-4; Blasingame late time = the exact van Everdingen-Hurst PSS within 1e-6. Fetkovich transient stems end at tDd 1 (Stehfest N 16 there ≤ 1e-4; at tDd 3 0.2 %, at 5 4 %). |
+| L4-STEM-LAPLACE target (measured) | departure of the Fetkovich stems from e^−tDd on tDd 0.3 … 1: 4.5 % at reD 10, 2.7 % at 100, 2.1 % at 1,000, 1.7 % at 10,000 → target ≤ 5 % / 3 % / 2.5 % (reD ≤ 10 / ≤ 100 / ≥ 1,000). The cause is Fetkovich's (ln reD − ½) normalisation against the exact pseudo-steady ¾, not numerics (the proposed 2 % is not met for reD < 1,000). |
+| Match | automatic over the drawn stems, then golden refinement of reD (2 … 1e5) and, for Fetkovich, b; matched on q/Δp (integral optional; NPI on RNPi with a power-law first panel). Round trips on independent closed-circle data (k 5 md, re 1,000 ft, S 0 / 2 / −2): Blasingame / AG k within 0.2 %, S within 0.02, N within 0.1 %; NPI k within 3 %; Fetkovich on constant pwf N −2.2 … −3.3 %, k +3 … +5 %, S +0.13 … +0.31; constant-pwf data on Blasingame N +0.2 %. Deviation: fracture (xf) stems are not built (radial only). |
+| Gas | `PRiSM_gas_pseudoTime` uses μ·cg (the p/z balance has no rock / water term; Sg only converts G to Vp). p/z tank (G 5 Bcf): G within 0.0075 % (b_pss 1) / 0.003 % (b_pss 3), 8–11 iterations; gas FMB G within 0.004 %. Old gas `rtaData` fields unchanged (additive `tca`, `dpn`, `gasPT`); one warning text changed. p/Z and μ·cg are tabulated (2,000 steps) once per call: 5,000 gas rows 2.1 s → 0.10 s in the vm harness (≈ 0.02 s without pseudo-time). |
+| Budgets | Chromium (container): stems cold 3–9 ms per family; match 285 ms; drag step median 1.7 ms, max 3.1 ms (≤ 16 ms). |
+| 34 large records | O(n) Bourdet bit-identical (P1, incl. NaN / repeated / unsorted fallback); the semilog results of 8 fixtures × 3 options equal the w0 values bit for bit (P2); N_THIN = 2,000. 20k rows (audit file): Chromium commit 6,951 → 157 ms, semilog 2,815 → 30 ms; k 52.805362 → 52.805745 (+7e-6), window start 0.199 → 0.19 h (1,130 thinned points searched). vm harness: 129 s → 0.2 s. Target ≤ 1 s met. The commit cost was the semilog run itself (no other file involved). 20k-row build-ups (P6): Horner and two-rate superposition are both monotone and thinned (vm semilog 0.17 s, k 25.006 for 25, S 4.000). |
+| prism-17 | `crossCheck.pass` null with `compared:false` when nothing is compared (no "disagree" warning); entered non-positive h / B / μ named. Decision: `ok` stays true for slope-only results (52 deliverability uses p* with k missing; μ < 0 resolves to "missing" in C1), so `ok:false` was not introduced. `res.indicative` added for L7 / L8 (prism-15). |
+| prism-20 / prism-11 | REF1–REF6 pass at the audit tolerances (type curves 5e-4, regression 0.5 %, Horner 0.1 %, m(p) 1e-4, EUR 1e-4). **Finding F1** (01 / 53, not L4 files): pd′ from Stehfest N 12 is 6.7e-4 off the converged N 14–18 value at the storage hump (tD 3,000, Cd 100, S 0) and 5.1–5.6e-4 at the closed-circle transition (tD 1e6); those 6 points are held to 1e-3 and listed in the test; a fix (N 14/16) moves every pinned number — 5.0.x decision. |
+| dfit_buildup-7 | engine-level noise-free case (k 20, S 3, no storage, 5-min samples): final match k 19.9999, S 2.99993; line k 20.0048, S 2.99996, p* 5,000. The +4 % is not in 53; it comes from the page import path (allocation-file rate history) — not reproduced here; no change. |
+| R13 / R15 | dynamic drainage area (π·min(r_inv, re)²) per point and at the end; the R15 ct builder feeds C1 ct already; R13 events are not drawn on the type-curve plot (not needed by the match). |
+| Gates | `buildup-validate.js --quick` (60 cases): every case identical to w0 (timings excluded); `wts-calc-golden.js --check` unchanged; smoke 351 / 351 and `node --check` on a Round-8 rebuild (not committed); 70 PRiSM / Build-up / DFIT / v5 test files pass `--sources`. P1, P2 and REF1–REF7 are identity / reference tests and pass on w0 too; the other new tests fail on w0. |
+
 ### 10.9 Integration and release record
 *(empty)*
 
