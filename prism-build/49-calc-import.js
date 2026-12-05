@@ -297,7 +297,7 @@
             if (!_isDateHeader(h)) return;
             data.slice(0, 500).forEach(function (r) { var m = typeof r[c] === 'string' ? RE_DMY.exec(r[c].trim()) : null; if (!m) return; if (+m[1] > 12) df = true; else if (+m[2] > 12 && df === null) df = false; });
         });
-        var stampCol = function (c) { var n = 0, hit = 0; for (var i = 0; i < data.length && n < 50; i++) { var x = data[i] && data[i][c]; if (x === null || x === undefined || String(x).trim() === '') continue; n++; if (parseStamp(x, true, true)) hit++; } return n === 0 || hit > 0; };
+        var stampCol = function (c) { var n = 0, hit = 0; for (var i = 0; i < data.length && n < 50; i++) { var x = data[i] && data[i][c]; if (x === null || x === undefined || String(x).trim() === '') continue; n++; if (parseStamp(x, true, true)) hit++; } return n > 0 && hit > 0; };   // 5.0 review: an all-blank date column is not a date column (it dropped every row)
         var cols = head.map(function (h, c) { var hu = headerUnit(h), u = hu.unit ? pick(hu.unit, null, hu.name) : null; return { match: String(h), key: _isDateHeader(h) && !hu.unit && stampCol(c) ? 't' : keyFor(hu.name, u), unit: hu.unit }; });
         return { id: null, name: 'detected', dayFirst: df, decimalComma: dc, tz: null, gasBasis: null, columns: cols, skipRows: skip, sheet: null };
     }
@@ -332,7 +332,7 @@
         var specs = Array.isArray(tp.columns) ? tp.columns : [];
         var dateCols = [], valCols = [];
         // a "Time" column of elapsed numbers (0, 0.5, 1 …) is a value column, not a date: at least one cell must read as a stamp
-        var stampCol = function (c) { var n = 0, hit = 0; for (var i = 0; i < data.length && n < 50; i++) { var x = data[i][c]; if (x === null || x === undefined || String(x).trim() === '') continue; n++; if (parseStamp(x, true, true)) hit++; } return n === 0 || hit > 0; };
+        var stampCol = function (c) { var n = 0, hit = 0; for (var i = 0; i < data.length && n < 50; i++) { var x = data[i][c]; if (x === null || x === undefined || String(x).trim() === '') continue; n++; if (parseStamp(x, true, true)) hit++; } return n > 0 && hit > 0; };   // 5.0 review: an all-blank date column is not a date column (it dropped every row)
         head.forEach(function (h, c) {
             var hs = String(h == null ? '' : h).trim();
             var sp = specs.filter(function (s) { return _matches(s, hs); })[0] || null;

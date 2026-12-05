@@ -146,7 +146,7 @@
         else c.push({ k: 'oil.m1_bbl', l: 'Oil meter', cat: 'volumeReading', u: 'bbl' });
         c.push({ k: 'bsw_pct', l: 'BS&W', u: '%' });
         if (setup.gas.mode === 'rate') c.push({ k: 'gas.rate_mscfd', l: 'Gas rate', cat: 'gasRateSmall', u: 'Mscf/d' });
-        else c.push({ k: 'gas.hw_inH2O', l: 'hw', cat: 'pressureSmall', u: 'inH2O' }, { k: 'gas.ps_psig', l: 'Static', cat: 'pressureG', u: 'psig' }, { k: 'gas.tf_F', l: 'Gas T', cat: 'temperature', u: '°F' });
+        else c.push({ k: 'gas.hw_inH2O', l: 'hw', cat: 'pressureSmall60', u: 'inH2O' }, { k: 'gas.ps_psig', l: 'Static', cat: 'pressureG', u: 'psig' }, { k: 'gas.tf_F', l: 'Gas T', cat: 'temperature', u: '°F' });
         if (setup.water.mode === 'meter') c.push({ k: 'water.m1_bbl', l: 'Water meter', cat: 'volumeReading', u: 'bbl' });
         else if (setup.water.mode === 'rate') c.push({ k: 'water.rate_bwpd', l: 'Water rate', cat: 'liquidRate', u: 'bbl/d' });
         c.push({ k: 'sand_pptb', l: 'Sand', u: 'lb/1000 bbl' }, { k: 'h2s_ppm', l: 'H2S', u: 'ppm' }, { k: 'co2_pct', l: 'CO2', u: '%' }, { k: 'cl_ppm', l: 'Cl', u: 'mg/l' },
@@ -381,16 +381,68 @@
         inp.onchange = function () {
             var f = inp.files && inp.files[0]; if (!f || typeof G.FileReader !== 'function') return;
             var fr = new G.FileReader();
-            fr.onload = function () {
-                var table = _splitBlock(String(fr.result || '')), res = null;
-                try { res = I.map(table, null); } catch (e) { res = null; }
-                if (!res || !res.ok || !Array.isArray(res.rows)) return _note('Import: the file could not be mapped' + (res && res.errors && res.errors.length ? ' — ' + res.errors[0] : '') + '.');
-                var n = _addImported(res);
-                _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (UNMATCHED.length ? ' Columns not matched to the sheet (left out): ' + UNMATCHED.slice(0, 6).join(', ') + (UNMATCHED.length > 6 ? ', …' : '') + '.' : ''));
-            };
+            fr.onload = function () { _importText(String(fr.result || '')); };
             fr.readAsText(f);
         };
         inp.click();
+    }
+    // a file: the sheet's own Export CSV is read column by column (every input field, text included, converted by the unit in its
+    // heading, imperial or metric, either decimal mark); any other file goes through the unified importer (5.0 review: round trip)
+    function _importText(text) {
+        var I = G.WTS_import, table = null;
+        try { table = (I && typeof I.table === 'function') ? I.table(text) : _splitBlock(text); } catch (e) { table = _splitBlock(text); }
+        var n = _readOwn(table), how = 'own';
+        if (n === null) {
+            if (!I || I.NOT_BUILT || typeof I.map !== 'function') { _note('Import uses the unified importer, which is not available in this build: paste the rows instead.'); return null; }
+            var res = null;
+            try { res = I.map(table, null); } catch (e) { res = null; }
+            if (!res || !res.ok || !Array.isArray(res.rows)) { _note('Import: the file could not be mapped' + (res && res.errors && res.errors.length ? ' — ' + res.errors[0] : '') + '.'); return null; }
+            n = _addImported(res); how = 'importer';
+        }
+        _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (UNMATCHED.length ? ' Columns not matched to the sheet (left out): ' + UNMATCHED.slice(0, 6).join(', ') + (UNMATCHED.length > 6 ? ', …' : '') + '.' : ''));
+        return { n: n, how: how, unmatched: UNMATCHED.slice() };
+    }
+    function _ownNum(x) {
+        if (typeof x === 'number') return isFinite(x) ? x : null;
+        var s = String(x == null ? '' : x).trim(); if (s === '') return null;
+        if (s.indexOf('.') === -1) s = s.replace(',', '.');
+        return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s) ? parseFloat(s) : NaN;
+    }
+    // null = not the sheet's own layout (needs the "t (h)" heading and at least three other headings of this sheet)
+    function _readOwn(table) {
+        if (!Array.isArray(table) || table.length < 1 || !Array.isArray(table[0])) return null;
+        var U = _U(), CAT = U && U.CATEGORIES ? U.CATEGORIES : null, cols = _cols(ST.setup), byHead = {};
+        var norm = function (h) { return String(h == null ? '' : h).replace(/^\uFEFF/, '').trim().toLowerCase(); };
+        cols.forEach(function (c) {
+            byHead[norm(c.l + (c.u ? ' (' + c.u + ')' : ''))] = { c: c, sys: 'imperial' };
+            var ml = (c.cat && CAT && CAT[c.cat] && CAT[c.cat].metric) ? CAT[c.cat].metric.label : null;
+            if (ml && !byHead[norm(c.l + ' (' + ml + ')')]) byHead[norm(c.l + ' (' + ml + ')')] = { c: c, sys: 'metric' };
+        });
+        var head = table[0], map = head.map(function (h) { return byHead[norm(h)] || null; });
+        var hasT = map.some(function (m) { return m && m.c.k === 't'; }), hits = map.filter(Boolean).length;
+        if (!hasT || hits < 4) return null;
+        UNMATCHED = []; head.forEach(function (h, j) { if (!map[j] && String(h || '').trim()) UNMATCHED.push(String(h).trim()); });
+        var n = 0;
+        table.slice(1).forEach(function (cells) {
+            if (!Array.isArray(cells) || ST.rows.length >= MAXROWS) return;
+            var r = {}, any = false;
+            map.forEach(function (m, j) {
+                if (!m) return;
+                var raw = cells[j], c = m.c;
+                if (c.type) {
+                    var tx = String(raw == null ? '' : raw);
+                    if (/^'[=+\-@\t\r]/.test(tx)) tx = tx.slice(1);      // the export's formula guard
+                    if (tx.trim() === '') return;
+                    _set(r, c.k, tx); any = true; return;
+                }
+                var v = _ownNum(raw);
+                if (!_fin(v)) return;
+                if (m.sys === 'metric' && U && c.cat) v = U.convertCategory(v, c.cat, 'metric', 'imperial');
+                _set(r, c.k, v); any = true;
+            });
+            if (any) { ST.rows.push(r); n++; }
+        });
+        return n;
     }
     // ── one wall-time rule for rows made from absolute times (import t_ms, historian buckets) ──
     // clock text = the wall time in the well's site zone (WTS_wells.meta(active).tz '+hh:mm'), else the zone given with the data (the
@@ -423,10 +475,16 @@
     // epoch ms) through the wall-time rule unless the file gave t.
     // importer keys (WTS_import slug + unit suffix, e.g. oil_rate_stbd, bs_w_pct) → grid keys (oil.rate_stbd, bsw_pct); integration fix 5.0
     var IMP_ALIAS = { bs_w_pct: 'bsw_pct', bsw: 'bsw_pct', choke: 'choke_64', bean: 'choke_64', choke_size: 'choke_64', h2s: 'h2s_ppm', co2: 'co2_pct',
-        chloride_ppm: 'cl_ppm', chlorides_ppm: 'cl_ppm', casing_pressure_psig: 'csg_psig', separator_pressure_psig: 'sep_psig', sep_pressure_psig: 'sep_psig' };
+        chloride_ppm: 'cl_ppm', chlorides_ppm: 'cl_ppm', casing_pressure_psig: 'csg_psig', separator_pressure_psig: 'sep_psig', sep_pressure_psig: 'sep_psig',
+        // the sheet's own headings as the importer slugs them (5.0 review)
+        t_h: 't', whp_2_psig: 'whp2_psig', casing_psig: 'csg_psig', dn_choke_psig: 'dsc_psig', sep_p_psig: 'sep_psig', sep_t_F: 'sep_F', sep_t_f: 'sep_F',
+        oil_meter_bbl: 'oil.m1_bbl', water_meter_bbl: 'water.m1_bbl', static_psig: 'gas.ps_psig', gas_t_F: 'gas.tf_F', gas_t_f: 'gas.tf_F' };
+    // importer value (its canonical unit) → the grid column's unit; the differential arrives in psi, the grid keeps inH2O at 60 °F
+    var IMP_FACTOR = { hw_psi: ['gas.hw_inH2O', 27.707] };
     var UNMATCHED = [];
     function _impKey(k, keys) {
         if (keys[k]) return k;
+        if (IMP_FACTOR[k] && keys[IMP_FACTOR[k][0]]) return IMP_FACTOR[k][0];
         var m = /^(oil|gas|water|sample|event)_(.+)$/.exec(k);
         if (m && keys[m[1] + '.' + m[2]]) return m[1] + '.' + m[2];
         return IMP_ALIAS[k] && keys[IMP_ALIAS[k]] ? IMP_ALIAS[k] : null;
@@ -439,7 +497,11 @@
         res.rows.forEach(function (row, i) {
             if (!row || typeof row !== 'object' || ST.rows.length >= MAXROWS) return;
             var r = {};
-            Object.keys(row).forEach(function (k) { var g = k === 't' ? 't' : _impKey(k, keys); if (g) _set(r, g, row[k]); else if (UNMATCHED.indexOf(k) === -1) UNMATCHED.push(k); });
+            Object.keys(row).forEach(function (k) {
+                var g = k === 't' ? 't' : _impKey(k, keys), v = row[k];
+                if (g && IMP_FACTOR[k] && IMP_FACTOR[k][0] === g && _fin(v)) v = v * IMP_FACTOR[k][1];
+                if (g) _set(r, g, v); else if (UNMATCHED.indexOf(k) === -1) UNMATCHED.push(k);
+            });
             if (!_fin(r.t)) { var pl = place(tms[i]); if (pl) { r.t = pl.t; if (r.clock == null) r.clock = pl.clock; } }
             ST.rows.push(r); n++;
         });
@@ -635,6 +697,13 @@
         ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
     }
     // test hook
-    G.WTS_testlog_page = { state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, cols: function () { return _cols(ST.setup || _setupDom()); } };
+    G.WTS_testlog_page = { state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, importText: function (text) { return _importText(text); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('testlog page'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
+})();
+// === SELF-TEST ===
+(function () {
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var e = G.WTS_calcRegistry && G.WTS_calcRegistry.testlog;
+    var ok = !!e && e.key === 'testlog' && typeof e.render === 'function' && typeof G.calcTestLog === 'function';
+    if (!ok && typeof console !== 'undefined') console.error('[testlog page self-test] registry entry or calcTestLog missing');
 })();

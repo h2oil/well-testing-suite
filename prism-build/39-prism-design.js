@@ -187,9 +187,9 @@
         var kh = i.k * i.h;
         return [
             { name: 'semilog start, drawdown: (200000 + 12000·S)·C·μ/(k·h)', value: (200000 + 12000 * i.S) * i.C * i.mu / kh, unit: 'h', verified: false, label: PROV,
-              source: 'Chen & Brigham (1978), start of the semilog straight line (recalled)' },
+              source: 'Earlougher (1977), Advances in Well Test Analysis (after Ramey 1970), t_D > (60 + 3.5 s)·C_D (recalled)' },
             { name: 'semilog start, build-up: 170000·e^(0.14·S)·C·μ/(k·h)', value: 170000 * Math.exp(0.14 * i.S) * i.C * i.mu / kh, unit: 'h', verified: false, label: PROV,
-              source: 'Earlougher (1977), Advances in Well Test Analysis, start of the semilog straight line (recalled)' }
+              source: 'Chen & Brigham (1978), pressure build-up with storage and skin, Δt_D > 50·C_D·e^(0.14 s) (recalled)' }
         ];
     }
 
@@ -825,7 +825,7 @@
               source: 'engineering choice', test: 'prism-design.test.js PD3' },
             { key: 'prism.design.sweep', title: 'Uniform ± % sweep of h, phi, ct, mu', status: 'assumption', kind: 'assumption', source: 'engineering choice', test: 'prism-design.test.js PD4' },
             { key: 'prism.design.shortcuts', title: 'Start of the semilog line shortcuts', status: 'provisional', kind: 'method',
-              source: 'Chen & Brigham (1978); Earlougher (1977) Advances in Well Test Analysis (recalled)', test: null }
+              source: 'drawdown: Earlougher (1977) Advances in Well Test Analysis, after Ramey (1970); build-up: Chen & Brigham (1978) (recalled)', test: null }
         ].forEach(function (e) { e.module = 'prism'; e.usedBy = ['prism']; e.isDefault = false; e.from = 'register'; reg(e); });
     })();
     void NS;

@@ -543,6 +543,8 @@
         var f = G.WTS_chokeperf_compute, out = { checked: 0, flagged: [], rows: [] };
         if (typeof f !== 'function') return out;
         var gsg = _pick(_o(setup.gas).sg);
+        // the sheet's atmosphere for gauge → absolute, as the pre-screen above (5.0 review: metering-r06 on the sheet); the engine takes 4–16 psia
+        var paIn = (_fin(pa) && pa >= 4 && pa <= 16) ? pa : undefined;
         R.forEach(function (r, j) {
             if (!(r.kind === 'reading' || r.event) || !_fin(r.choke_64) || !_fin(r.whp_psig) || r.choke_64 < 2) return;
             var liq = (_fin(r.oil_stbd) ? r.oil_stbd : 0) + (_fin(r.water_bwpd) ? r.water_bwpd : 0);
@@ -553,13 +555,13 @@
                 if (!(glr >= 10 && glr <= 100000)) return;
                 if (_fin(r.dsc_psig) && (r.dsc_psig + pa) / (r.whp_psig + pa) > GILBERT_CRIT) return;   // sub-critical: outside the correlation
                 var wc = _fin(r.water_bwpd) && liq > 0 ? 100 * r.water_bwpd / liq : 0;
-                res = f({ fluid: 'liquid', s64: r.choke_64, p1: r.whp_psig, p2: _fin(r.dsc_psig) ? r.dsc_psig : null, glr: glr, wc: wc });
+                res = f({ fluid: 'liquid', s64: r.choke_64, p1: r.whp_psig, p2: _fin(r.dsc_psig) ? r.dsc_psig : null, glr: glr, wc: wc, patm: paIn });
                 meas = liq;
             } else if (gas > 0) {
                 var sgv = _pick(r.gas && r.gas.sg, gsg);
                 if (!_fin(r.dsc_psig) || !_fin(r.wht_F) || !_fin(sgv)) return;
                 res = f({ fluid: 'gas', s64: r.choke_64, p1: r.whp_psig, p2: r.dsc_psig, t: r.wht_F, sg: sgv, cd: CHOKE_CD,
-                    co2: _pick(r.gas && r.gas.co2_pct, _o(setup.gas).co2_pct, 0), h2s: _pick(r.gas && r.gas.h2s_pct, _o(setup.gas).h2s_pct, 0), n2: _pick(r.gas && r.gas.n2_pct, _o(setup.gas).n2_pct, 0) });
+                    co2: _pick(r.gas && r.gas.co2_pct, _o(setup.gas).co2_pct, 0), h2s: _pick(r.gas && r.gas.h2s_pct, _o(setup.gas).h2s_pct, 0), n2: _pick(r.gas && r.gas.n2_pct, _o(setup.gas).n2_pct, 0), patm: paIn });
                 meas = gas;
             } else return;
             if (!res || !res.ok || !(res.q > 0)) return;
@@ -759,4 +761,13 @@
         rows: function () { return _clone(_stored().rows); }, setup: function () { return _clone(_stored().setup); }
     };
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('WTS_testlog'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
+})();
+// === SELF-TEST ===
+(function () {
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var T = G.WTS_testlog; if (!T || typeof T.compute !== 'function') return;
+    // L1-NET-1: 50 bbl × MF 1 × CTL 1 × (1 − 0.02) × 0.95 × 24 = 1,117.2 STB/d
+    var r = T.compute([{ t: 1, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 }, bsw_pct: 2 }], {});
+    var ok = r.ok && Math.abs(r.rows[0].oil_stbd - 1117.2) < 1e-9;
+    if (!ok && typeof console !== 'undefined') console.error('[testlog self-test] L1-NET-1 failed', JSON.stringify(r).slice(0, 300));
 })();

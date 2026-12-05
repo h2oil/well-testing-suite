@@ -461,7 +461,7 @@
         if (!b.ok) return h + '<div style="color:var(--red)">✗ ' + String(b.errors[0] || 'The uncertainty budget failed.').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div></div>';
         var q = a.cpl != null ? a.rateCpl : a.rate;
         h += _row('Net oil rate' + (a.cpl != null ? ' (with CPL)' : ''), _u(q, 'liquidRate', 2, 'BPD', 3) + ' ± ' + _u(q * b.U95_pct / 100, 'liquidRate', 2, 'BPD', 3)) +
-            _row('Expanded uncertainty U95 (k = 2)', _fx(b.U95_pct, 3) + ' %') +
+            _row('Expanded uncertainty U95 (k = 2)', _fmt(b.U95_pct, 3) + ' %') +
             U.tableHtml(b) +
             (b.warnings || []).filter(function (w) { return w.code === 'ZERO_INPUT'; }).slice(0, 1).map(function (w) { return _warn(String(w.msg).replace(/</g, '&lt;')); }).join('') +
             _warn('Screening estimate — input uncertainties are your judgement (temperature and pressure rows in % of the absolute value); provisional — not verified against a published example.') +

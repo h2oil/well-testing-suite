@@ -565,7 +565,7 @@ $N prism-build/accept-test.js --html --integration | tail -3
   blocks / modes, exportItems); `PRiSM_undoExtras` (with `events`) and `PRiSM_undoBatch`; `PRiSM_toolCatalogueExtra` (`modes:'*'`);
   `PRiSM_drawPlot`, `PRiSM_plot_overlay`, the canvas pointer owner; analysis keys with `store:false`; `PRiSM_rng` (seeded);
   `PRiSM_reportKeyLine` / `PRiSM_reportReady` (Quick Report). Built-in modes are unchanged when no ext is registered.
-  The Bourdet derivative in 02 / 33 is O(n) (identical to the old loops, `dfit-hooks` H1); 13 and 34 still use O(n²) loops.
+  The Bourdet derivative in 02 / 33 is O(n) (identical to the old loops, `dfit-hooks` H1); since 5.0 13 (`_bourdet`, two forward pointers) and 34 are O(n) too.
 - **C9 shell**: five steps (① Data ② Flow periods ③ Diagnose ④ Model & fit ⑤ Report) over tabs 1-7;
   `PRiSM_gotoStep(n,{tab})`, `PRiSM_currentStep()`; header `#prism_analyse_btn` → `PRiSM_analyse()`,
   `#prism_tools_btn` → `PRiSM_openTools()`, undo/redo; `#prism_rail` filled by `PRiSM_renderRail`
@@ -726,8 +726,10 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
 - **Water injection model** uses piston-front displacement, not full Buckley-Leverett saturation fan, and has `timeInput:'days'`, so `PRiSM_physicalModel` refuses it (no physical-unit pressure fit).
 - **fogBoundary** is a constant partial-image approximation of a leaky fault; `partialPenFrac` is a Green's-function shortcut.
 - **Horizontal-family fits are slow** (≈40-90 ms per pd+pd′ evaluation): a physical LM fit of `horizontal` takes ~20 s.
-- **Gas**: deconvolution, inverse simulation and RTA FMB use liquid-equivalent Δp or warn (semilog p1hr / p* / ΔpS are converted back to psia since v3.0).
-- **Decline type-curve matching** (Blasingame / Agarwal-Gardner stems for k, S, re) is not implemented; the RTA panel gives FMB and √t linear-flow only.
+- **Gas**: deconvolution and inverse simulation use liquid-equivalent Δp or warn (semilog p1hr / p* / ΔpS are converted back to psia since v3.0); since 5.0 the gas
+  RTA FMB runs on material-balance pseudo-time with m(p) (52-prism-gas `PRiSM_gas_pseudoTime`, prism-gaspt GP1–GP3).
+- **Decline type-curve matching** (5.0, 35-rta-tc `PRiSM_rtaTC`): radial (closed-circle) stems only — Fetkovich, Blasingame, Agarwal-Gardner, NPI —
+  all provisional (no published worked example pinned); no fractured-well (xf) stems.
 - Derived datasets (tide-corrected, deconvolved) are not persisted across a reload. The crop window (`wts_prism_crop`,
   keyed by the full record's hash, re-applied by `PRiSM_restorePersistedCrop` after the restore commit) and the step ②
   selection (`st.activePeriod` in `wts_prism_state`) are kept since v3.1.
@@ -844,8 +846,8 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   (factor 1.001 at vertical); the help cap raises for the welldyn guide and shots were approved under the plan's Q4 (owner, 2026-11-16;
   images 8.27 MB, text 392.5 kB raw / 136.5 kB gzip — a new shot or text growth needs another owner cap decision).
 - **4.6.2 review fixes** (PROJECT-NOTES 4.6.2): large gauge files no longer overflow, but in the browser the automatic semilog / skin
-  analysis (34-semilog-skin `localLogSlope` / `findIARFWindow`) is O(n²) — ≈ 10 s at 20k rows, ≈ 7 min at 130k, the tab frozen meanwhile
-  (fix needs a decision: bound the window or thin the points); the MPMS 5.3 back pressure is Pb [psig] = 2·ΔP + 1.25·Pe [psia] from memory of
+  analysis (34-semilog-skin `localLogSlope` / `findIARFWindow`) was O(n²) — closed in 5.0: O(n) derivative and records above N_THIN = 2,000
+  points searched on log-thinned points (20,000 rows ≈ 0.2 s; records of ≤ 2,000 points unchanged bit for bit); the MPMS 5.3 back pressure is Pb [psig] = 2·ΔP + 1.25·Pe [psia] from memory of
   the standard (owner to confirm the basis); the simulator J-T uses `WTS_JT_FACTOR` = 1 (raw real-gas engine; 1.10 = the Chemical Injection design
   factor would need the 4.6.2 golden and help figures regenerated), omits the liquid J-T heating (≈ 7 °F at the defaults) and the flare-line
   check thresholds (Mach 0.5 / 0.7) are assumptions; historian tags in bare psi / kPa / bar / MPa are gauge (Live Data convention); a 4.6.1
@@ -950,7 +952,7 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
 
 ```bash
 node prism-build/smoke-test.js
-# Expect: "[ok] all 351 smoke-test checks passed" (5.0 Wave 0: plus a [warn] line naming the 5.0 stubs until their lanes land)
+# Expect: "[ok] all 351 smoke-test checks passed"
 # PRiSM_MODELS total: 46 entries
 node prism-build/accept-test.js --html --integration
 # Expect: "[ok] all 2835 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB, help-shots 8192 MB since 5.0)

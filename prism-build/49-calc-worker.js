@@ -376,3 +376,11 @@
     G.PRiSM_runAsync = runAsync;
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('PRiSM_runAsync'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
 })();
+// === SELF-TEST ===
+(function () {
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var R = G.PRiSM_runAsync; if (!R) return;
+    // the worker source is cut from the page script by its block markers: a text without them gives null (never a partial worker)
+    var ok = typeof R.workerSource === 'function' && R.workerSource('no markers here') === null && Array.isArray(R.KINDS) && R.KINDS.length > 0;
+    if (!ok && typeof console !== 'undefined') console.error('[worker self-test] source builder or kinds failed');
+})();
