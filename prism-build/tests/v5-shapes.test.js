@@ -9,6 +9,8 @@
 //        pinned by SHA-256 (LF) and VERSION; the 5.1 fixture is plain data. Later 5.x fixtures are pinned at their own release's Wave 0.
 //   V5S7 every 5.1 namespace (WTS_zip, WTS_xlsx, WTS_reportTpl, WTS_runSnap) exists, built or a Wave-0 stub listed in __V5_STUBS; the frozen
 //        _zip65-v50.js zip() gives the bytes of the shipped 65 WTS_modbusBridgeSetup.zip and the fixture digests (F2, F2b).
+//   V5S8 (5.2 Wave 0, docs/V5X-PLAN.md §5.2.9 / §5.2.14) the 5.2 fixture tests/_v5x-52-shapes.js is pinned (SHA-256 of the LF text + VERSION),
+//        the same pin as v5x-52-shapes.test.js X52-1 (each fixture pinned twice: its release test and this shared list).
 //   V5S4 the Wave-0 wiring: Round-8 FILES carry the three new names in place, STATE_FIELDS / PRISM_KEYS carry design / matbal /
 //        rtaMatch, PRiSM_reportSectionsExtra is an array whose entries reach the PRiSM report model, the testlog row sits after wts.
 'use strict';
@@ -55,6 +57,10 @@ const NAMESPACES51 = {
   WTS_xlsx: { lane: '5.1/L1', file: '49-calc-xlsx.js', fns: ['build', 'fromReportModel', 'grid', 'read', 'exportPage', 'exportJob'], async: ['read'] },
   WTS_reportTpl: { lane: '5.1/L2', file: '49-calc-reptpl.js', fns: ['sanitizeExtra', 'sanitizePageDefault', 'applyBlocks', 'pageTemplate'], async: [] },
   WTS_runSnap: { lane: '5.1/L2', file: '49-calc-runsnap.js', fns: ['sha256', 'build', 'check', 'keep', 'list', 'clear', 'verifyWorkbook', 'verifyJson'], async: ['keep', 'verifyWorkbook'] },
+};
+// 5.2 Wave 0 (2026-12-05; docs/V5X-PLAN.md §5.2.14 lists the corrections behind v5x-52-3).
+const PINS52 = {
+  '_v5x-52-shapes.js': { version: 'v5x-52-3', sha256: '2e51f10fec987ebf16861e333c392d05d55ec3e57d77436c1a1385c7943211df' },
 };
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 
@@ -227,6 +233,21 @@ module.exports = [
       assert.strictEqual(dv.getUint16(10, true), F.ZIP.profile65.dosTime, 'dosTime');
       assert.strictEqual(dv.getUint16(12, true), F.ZIP.profile65.dosDate, 'dosDate');
       assert.strictEqual(dv.getUint32(40 + 38, true), F.ZIP.profile65.extAttr644, 'external attributes 0o644');
+    },
+  },
+  {
+    name: 'V5S8 the 5.2 fixture is pinned (SHA-256 + VERSION; bump only through the lead, V5X-PLAN §5.2.14) and is plain data',
+    wp: WP,
+    opts: false,
+    run(app, assert) {
+      Object.keys(PINS52).forEach((f) => {
+        assert.strictEqual(sha(f), PINS52[f].sha256, f + ' changed: a contract change needs a §5.2.14 record, a VERSION bump and a new pin');
+        assert.strictEqual(require(path.join(DIR, f)).VERSION, PINS52[f].version, f + ' VERSION');
+      });
+      const F = require(path.join(DIR, '_v5x-52-shapes.js'));
+      const hasFn = (o) => typeof o === 'function' || (o && typeof o === 'object' && Object.keys(o).some((k) => hasFn(o[k])));
+      assert.ok(!hasFn(F), 'plain data');
+      assert.strictEqual(F.ROUTE.key, 'integrity');
     },
   },
 ];

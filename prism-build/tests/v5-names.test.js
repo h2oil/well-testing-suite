@@ -40,6 +40,12 @@ const FILES = [
   'prism-build/tests/historian-xlsx.test.js', 'prism-build/tests/reptpl.test.js', 'prism-build/tests/runsnap.test.js', 'prism-build/tests/verify.test.js',
   'prism-build/tests/autoreport.test.js',
   'prism-build/tests/int-v51.test.js',
+  // release 5.2 (docs/V5X-PLAN.md §2.2; Wave 0 lists every new 5.2 file, the lanes' tests are skipped until they exist)
+  'prism-build/tests/_v5x-52-shapes.js', 'prism-build/tests/v5x-52-shapes.test.js', 'prism-build/49-calc-wp-integ-loads.js', 'prism-build/49-calc-integrity.js',
+  'prism-build/49-calc-wp-integ-tsf.js', 'prism-build/49-calc-integ-tsfui.js', 'prism-build/49-calc-wp-integ-apb.js', 'prism-build/49-calc-integ-apbui.js',
+  'prism-build/tests/integ-ratings.test.js', 'prism-build/tests/integ-loads.test.js', 'prism-build/tests/integ-triaxial.test.js', 'prism-build/tests/integ-page.test.js',
+  'prism-build/tests/integ-identity.test.js', 'prism-build/tests/integ-tsf.test.js', 'prism-build/tests/integ-annt.test.js', 'prism-build/tests/integ-tsfui.test.js',
+  'prism-build/tests/integ-apb.test.js', 'prism-build/tests/integ-apbui.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).
