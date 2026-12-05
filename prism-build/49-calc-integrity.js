@@ -209,14 +209,14 @@
     function _src(s) { return { barlow: 'Barlow 87.5 % wall', user: 'entered', table: 'table', bodyYield: 'body yield' }[s] || '—'; }
     function _ratingsBox(L) {
         var h = '<div class="rbox"><div class="rbox-title">' + RB.ratings + '</div>';
-        h += '<table class="dtable"><thead><tr><th>String</th><th>Grade / Yp (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Burst (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Collapse (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Tension (' + _esc(_lab('force', 'lbf')) + ')</th><th>Weight (lb/ft)</th></tr></thead><tbody>';
+        h += '<div class="ig-tw"><table class="dtable"><thead><tr><th>String</th><th>Grade / Yp (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Burst (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Collapse (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Tension (' + _esc(_lab('force', 'lbf')) + ')</th><th>Weight (lb/ft)</th></tr></thead><tbody>';
         L.strings.forEach(function (s) {
             h += '<tr><td>' + (s.idx + 1) + ' ' + _esc(s.kind) + ' ' + _esc(s.od_in) + '"' + (s.role === 'production' ? ' (production)' : '') + '</td><td>' + _esc(s.grade || '—') + ' / ' + _u(s.Yp_psi, 'pressure', 0) + '</td>' +
                 '<td>' + _u(s.burst_psi, 'pressure', 0) + ' (' + _src(s.burstSource) + ')</td>' +
                 '<td>' + (s.collapse_psi > 0 ? _u(s.collapse_psi, 'pressure', 0) + ' (' + _src(s.collapseSource) + ')' : '⚠ collapse rating needed') + '</td>' +
                 '<td>' + _u(s.tension_lbf, 'force', 0) + ' (' + _src(s.tensionSource) + ')</td><td>' + _fmt(s.lbft, 2) + (s.weightSource === 'area' ? ' (plain-end steel)' : '') + '</td></tr>';
         });
-        h += '</tbody></table>';
+        h += '</tbody></table></div>';
         L.strings.forEach(function (s) {
             h += _rrow('String ' + (s.idx + 1) + ' axial at the top (as landed)', _u(s.Ftop_lbf, 'force', 0) + ' ' + _esc(_lab('force', 'lbf')) + ' · σ_a ' + _u(s.sigmaAtop_psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) +
                 (s.sfAxialTop != null ? ' · SF ' + _fmt(s.sfAxialTop, 2) : '') + ' · effective (buoyancy ' + _fmt(s.BF, 4) + ', information) ' + _u(s.FeffTop_lbf, 'force', 0));
@@ -243,14 +243,14 @@
         var h = '<div class="rbox"><div class="rbox-title">' + (kind === 'tubing' ? RB.tubing : RB.casing) + '</div>';
         if (!C.length) return h + '<div>ℹ No ' + kind + ' load case (see the warnings in the summary).</div></div>';
         var pu = _esc(_lab('pressureG', 'psig')), du = _esc(_lab('pressure', 'psi'));
-        h += '<table class="dtable"><thead><tr><th>Case</th><th>MD (' + _esc(_lab('length', 'ft')) + ')</th><th>p_i (' + pu + ')</th><th>p_o (' + pu + ')</th><th>ΔP (' + du + ')</th><th>Axial (' + _esc(_lab('force', 'lbf')) + ')</th><th>VME (' + du + ')</th><th>Safety factors</th><th></th></tr></thead><tbody>';
+        h += '<div class="ig-tw"><table class="dtable"><thead><tr><th>Case</th><th>MD (' + _esc(_lab('length', 'ft')) + ')</th><th>p_i (' + pu + ')</th><th>p_o (' + pu + ')</th><th>ΔP (' + du + ')</th><th>Axial (' + _esc(_lab('force', 'lbf')) + ')</th><th>VME (' + du + ')</th><th>Safety factors</th><th></th></tr></thead><tbody>';
         C.forEach(function (c) {
             _keyPts(c).forEach(function (p, j) {
                 h += '<tr><td>' + (j === 0 ? _esc(CASE_LAB[c.id] + (c.string === 'casingBelowPacker' ? ' (below the packer)' : '')) : '') + '</td><td>' + _u(p.md, 'length', 0) + '</td><td>' + _u(p.pi, 'pressureG', 0) + '</td><td>' + _u(p.po, 'pressureG', 0) + '</td><td>' + _u(p.dp, 'pressure', 0) +
                     '</td><td>' + _u(p.Fa, 'force', 0) + '</td><td>' + _u(p.vme, 'pressure', 0) + '</td><td>' + _sfTxt(p) + '</td><td>' + (VERD[p.verdict] || '') + '</td></tr>';
             });
         });
-        h += '</tbody></table>';
+        h += '</tbody></table></div>';
         C.forEach(function (c) {
             var g = c.governing;
             h += _rrow(CASE_LAB[c.id] + (c.string === 'casingBelowPacker' ? ' (below the packer)' : '') + ' — governing', g ? (VERD[c.verdict] || '') + ' ' + KIND_LAB[g.kind] + ' at ' + _u(g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD, SF ' + (g.sf == null ? 'n/a (rating needed)' : _fmt(g.sf, 3) + ' vs DF ' + _fmt(g.df, 2)) : '—');
@@ -272,14 +272,14 @@
         var h = '<div class="rbox"><div class="rbox-title">' + RB.summary + '</div>', gov = [];
         L.cases.forEach(function (c) { if (c.governing) gov.push({ c: c, g: c.governing }); });
         gov.sort(function (a, b) { var ra = a.g.ratio == null ? -1 : a.g.ratio, rb = b.g.ratio == null ? -1 : b.g.ratio; return ra - rb; });
-        h += '<table class="dtable"><thead><tr><th>Check</th><th>Governing</th><th>SF</th><th>DF</th><th>Verdict</th></tr></thead><tbody>';
+        h += '<div class="ig-tw"><table class="dtable"><thead><tr><th>Check</th><th>Governing</th><th>SF</th><th>DF</th><th>Verdict</th></tr></thead><tbody>';
         gov.forEach(function (x) {
             h += '<tr><td>' + _esc(CASE_LAB[x.c.id] + ' — ' + (x.c.string === 'casingBelowPacker' ? 'casing below the packer' : x.c.string.replace(/:(\d+)/, function (m, i) { return ' string ' + (+i + 1); }))) + '</td><td>' + KIND_LAB[x.g.kind] + ' at ' + _u(x.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + '</td><td>' + (x.g.sf == null ? 'n/a' : _fmt(x.g.sf, 3)) + '</td><td>' + _fmt(x.g.df, 2) + '</td><td>' + (VERD[x.c.verdict] || '') + '</td></tr>';
         });
         (C50 && C50.annuli || []).forEach(function (a) {
             (a.limits || []).forEach(function (l) { h += '<tr><td>' + _esc('Annulus ' + a.name + ' limit — ' + l.kind) + '</td><td>at surface</td><td>' + _u(l.psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + '</td><td></td><td>' + (l.kind === a.governing ? 'governing (MAASP)' : '') + '</td></tr>'; });
         });
-        h += '</tbody></table>';
+        h += '</tbody></table></div>';
         var first = gov[0];
         if (first) h += _rrow('Governing check', _esc(CASE_LAB[first.c.id]) + ', ' + KIND_LAB[first.g.kind] + ' at ' + _u(first.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.g.sf == null ? ' — collapse rating needed' : ', SF ' + _fmt(first.g.sf, 3)));
         h += '<div>' + (L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ collapse rating needed — the collapse checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
@@ -513,7 +513,7 @@
         }).join('') + '</div>';
         var ext = function (n) { var h = _ext('tabHtml', n).filter(function (x) { return typeof x === 'string' && x; }).join(''); return h || '<div class="info-bar">Not available in this build.</div>'; };
         body.innerHTML = '<div id="ig_root"><style>#ig_root .wp-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}#ig_root .wp-tabs button{padding:4px 10px;border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:4px;cursor:pointer}' +
-            '#ig_root .wp-tabs button[aria-selected=true]{background:var(--accent);color:#fff}#ig_root .ig-notes{margin-top:8px;font-size:12px}#ig_root canvas{max-width:100%}#ig_root .dtable td,#ig_root .dtable th{white-space:nowrap}</style>' +
+            '#ig_root .wp-tabs button[aria-selected=true]{background:var(--accent);color:#fff}#ig_root .ig-notes{margin-top:8px;font-size:12px}#ig_root canvas{max-width:100%}#ig_root .ig-tw{overflow-x:auto;max-width:100%}#ig_root .dtable td,#ig_root .dtable th{white-space:nowrap}</style>' +
             '<div class="info-bar" style="margin-bottom:8px">Screening checks on the well of Well Performance — ' + _esc(SCREEN) + '; ' + _esc(PROVISIONAL) + '.</div>' + tabs +
             '<div id="ig_pn_1" role="tabpanel" aria-labelledby="ig_tab_1" data-no-persist></div>' +
             '<div id="ig_pn_2" role="tabpanel" aria-labelledby="ig_tab_2" data-no-persist hidden></div>' +
