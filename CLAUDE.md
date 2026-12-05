@@ -482,7 +482,7 @@ via numbered "rounds":
    (351/351 must pass), `node prism-build/accept-test.js --html --integration` (2835/2835 at 5.0; count with --list — `--file` matches by substring, so
    a per-file run must pass the full name, e.g. `--file wellperf-sens.test.js`) and
    `node prism-build/wts3d-test.js` (149 checks; on a Linux LF checkout the two CRLF checks fail; check 14 timing passes since v3.1);
-   `--integration` needs `NODE_OPTIONS=--max-old-space-size=6144` (the default heap runs out in the help tests);
+   `--integration` needs `NODE_OPTIONS=--max-old-space-size=8192` since 5.0 (help-shots.test.js spawns help-shots --check, ≈ 6.5 GB; 6144 runs out);
    `--workers N` (4.7) runs one file per child process (same result lines / summary, help-* files run alone; at most 2 on a
    15 GB machine; serial in one process runs out of a 6144 MB heap in the help files, so a full local run = --workers 1 or 2), `--shard i/n` takes a deterministic slice (works with `--list`); CI = `.github/workflows/web-ci.yml` (push / PR
    on Dev, master, dev-*: node --check, smoke, help-shots / build-user-guide / publish-site --check, www sync diff, wts-calc-golden
@@ -953,7 +953,7 @@ node prism-build/smoke-test.js
 # Expect: "[ok] all 351 smoke-test checks passed" (5.0 Wave 0: plus a [warn] line naming the 5.0 stubs until their lanes land)
 # PRiSM_MODELS total: 46 entries
 node prism-build/accept-test.js --html --integration
-# Expect: "[ok] all 2835 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
+# Expect: "[ok] all 2835 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB, help-shots 8192 MB since 5.0)
 ```
 
 If a check fails, the test prints which one. Common failures and fixes:

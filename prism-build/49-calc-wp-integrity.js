@@ -168,10 +168,10 @@
     G.WTS_methods = G.WTS_methods || { queue: [] };
     var reg = G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); };
     reg({ key: 'integrity.burst.barlow', module: 'wellperf', title: 'Casing burst rating by Barlow (87.5 % wall) when no table value is entered', status: 'provisional', kind: 'method',
-        source: 'Barlow thin-wall formula with the API 87.5 % minimum-wall tolerance; the API TR 5C3 table is not read (O2)', test: null, usedBy: ['wellperf'], isDefault: true,
+        source: 'Barlow thin-wall formula with the API 87.5 % minimum-wall tolerance; the API TR 5C3 table is not read (O2)', test: null, usedBy: ['wellperf'], isDefault: false,
         note: 'wp-integrity.test.js L5-BURST-1 reproduces the formula only (5,024.3 → 5,020 psi)' });
     reg({ key: 'integrity.maasp', module: 'wellperf', title: 'Annulus pressure limits (screening MAASP): shoe, burst, collapse, wellhead', status: 'provisional', kind: 'method',
-        source: 'limit at surface = min(rating / DF − hydrostatic difference, (FG − G_ann)·TVD_shoe, wellhead rating) — screening arithmetic, no published worked example', test: null, usedBy: ['wellperf'], isDefault: true,
+        source: 'limit at surface = min(rating / DF − hydrostatic difference, (FG − G_ann)·TVD_shoe, wellhead rating) — screening arithmetic, no published worked example', test: null, usedBy: ['wellperf'], isDefault: false,
         note: 'design factors burst 1.1 / collapse 1.0 ASSUMED and editable; screening — not a design certification' });
     reg({ key: 'integrity.df', module: 'wellperf', title: 'Integrity design factors burst 1.1 / collapse 1.0', status: 'assumption', kind: 'assumption',
         source: 'engineering choice (editable)', test: null, usedBy: ['wellperf'], isDefault: true });

@@ -22,6 +22,8 @@ module.exports = [
       const M = W.WTS_methods;
       assert.ok(M.list().length >= 100, 'register lists every lane: ' + M.list().length);
       assert.strictEqual(JSON.stringify(M.warnings()), '[]', 'no register warning');
+      const pd = M.list().filter((e) => e.status === 'provisional' && e.isDefault === true && /^(uncert|testlog|design|matbal|rtatc|prism\.(design|matbal|rta)|integrity)/.test(String(e.key)));
+      assert.strictEqual(pd.map((e) => e.key).join(', '), '', 'no provisional 5.0 method is a default (D17)');
     },
   },
   {

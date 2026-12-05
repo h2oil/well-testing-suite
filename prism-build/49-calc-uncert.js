@@ -320,13 +320,13 @@
 
     var METHODS = [
         { key: 'uncert.combine', module: 'uncert', title: 'Uncertainty combination (RSS of S·u, k = 2)', status: 'provisional', kind: 'method',
-            source: 'AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Table 1-6', test: 'uncert-engine.test.js L2-AGA-LIQ', usedBy: ['proving', 'sepqc'], isDefault: true },
+            source: 'AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Table 1-6', test: 'uncert-engine.test.js L2-AGA-LIQ', usedBy: ['proving', 'sepqc'], isDefault: false },
         { key: 'uncert.orificegas', module: 'uncert', title: 'Orifice gas rate budget (perturbation over the AGA-3 engine)', status: 'provisional', kind: 'method',
-            source: 'AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Table 1-7 (formula rows ±0.6634 %; printed ±0.67 % with a misprinted D row)', test: 'uncert-engine.test.js L2-AGA-GAS', usedBy: ['sepqc'], isDefault: true },
+            source: 'AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Table 1-7 (formula rows ±0.6634 %; printed ±0.67 % with a misprinted D row)', test: 'uncert-engine.test.js L2-AGA-GAS', usedBy: ['sepqc'], isDefault: false },
         { key: 'uncert.liquidmeter', module: 'uncert', title: 'Liquid meter rate budget (perturbation over the net-oil chain)', status: 'provisional', kind: 'method',
-            source: 'none found', test: null, usedBy: ['proving'], isDefault: true },
-        { key: 'uncert.gor', module: 'uncert', title: 'GOR budget (independent phase budgets)', status: 'provisional', kind: 'method', source: 'none found', test: 'uncert-engine.test.js L2-GOR-1', usedBy: ['sepqc'], isDefault: true },
-        { key: 'uncert.mpfm', module: 'uncert', title: 'Multiphase meter vs separator normalised error', status: 'provisional', kind: 'method', source: 'none found', test: 'uncert-engine.test.js L2-REC-1', usedBy: ['sepqc'], isDefault: true }
+            source: 'none found', test: null, usedBy: ['proving'], isDefault: false },
+        { key: 'uncert.gor', module: 'uncert', title: 'GOR budget (independent phase budgets)', status: 'provisional', kind: 'method', source: 'none found', test: 'uncert-engine.test.js L2-GOR-1', usedBy: ['sepqc'], isDefault: false },
+        { key: 'uncert.mpfm', module: 'uncert', title: 'Multiphase meter vs separator normalised error', status: 'provisional', kind: 'method', source: 'none found', test: 'uncert-engine.test.js L2-REC-1', usedBy: ['sepqc'], isDefault: false }
     ];
     // methods register queue (works before or after 49-calc-methods.js loads; docs/V5-PLAN.md §3.5)
     G.WTS_methods = G.WTS_methods || { queue: [] };

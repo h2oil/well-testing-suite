@@ -9691,7 +9691,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.8', reviewedSrc: 'a89f9fc9', units: 'field',
+  route: 'prism', reviewed: 'v4.8', reviewedSrc: '7c702ba2', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -46407,13 +46407,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
     var METHODS = [
         { key: 'uncert.combine', module: 'uncert', title: 'Uncertainty combination (RSS of S·u, k = 2)', status: 'provisional', kind: 'method',
-            source: 'AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Table 1-6', test: 'uncert-engine.test.js L2-AGA-LIQ', usedBy: ['proving', 'sepqc'], isDefault: true },
+            source: 'AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Table 1-6', test: 'uncert-engine.test.js L2-AGA-LIQ', usedBy: ['proving', 'sepqc'], isDefault: false },
         { key: 'uncert.orificegas', module: 'uncert', title: 'Orifice gas rate budget (perturbation over the AGA-3 engine)', status: 'provisional', kind: 'method',
-            source: 'AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Table 1-7 (formula rows ±0.6634 %; printed ±0.67 % with a misprinted D row)', test: 'uncert-engine.test.js L2-AGA-GAS', usedBy: ['sepqc'], isDefault: true },
+            source: 'AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5, Table 1-7 (formula rows ±0.6634 %; printed ±0.67 % with a misprinted D row)', test: 'uncert-engine.test.js L2-AGA-GAS', usedBy: ['sepqc'], isDefault: false },
         { key: 'uncert.liquidmeter', module: 'uncert', title: 'Liquid meter rate budget (perturbation over the net-oil chain)', status: 'provisional', kind: 'method',
-            source: 'none found', test: null, usedBy: ['proving'], isDefault: true },
-        { key: 'uncert.gor', module: 'uncert', title: 'GOR budget (independent phase budgets)', status: 'provisional', kind: 'method', source: 'none found', test: 'uncert-engine.test.js L2-GOR-1', usedBy: ['sepqc'], isDefault: true },
-        { key: 'uncert.mpfm', module: 'uncert', title: 'Multiphase meter vs separator normalised error', status: 'provisional', kind: 'method', source: 'none found', test: 'uncert-engine.test.js L2-REC-1', usedBy: ['sepqc'], isDefault: true }
+            source: 'none found', test: null, usedBy: ['proving'], isDefault: false },
+        { key: 'uncert.gor', module: 'uncert', title: 'GOR budget (independent phase budgets)', status: 'provisional', kind: 'method', source: 'none found', test: 'uncert-engine.test.js L2-GOR-1', usedBy: ['sepqc'], isDefault: false },
+        { key: 'uncert.mpfm', module: 'uncert', title: 'Multiphase meter vs separator normalised error', status: 'provisional', kind: 'method', source: 'none found', test: 'uncert-engine.test.js L2-REC-1', usedBy: ['sepqc'], isDefault: false }
     ];
     // methods register queue (works before or after 49-calc-methods.js loads; docs/V5-PLAN.md §3.5)
     G.WTS_methods = G.WTS_methods || { queue: [] };
@@ -62474,10 +62474,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     G.WTS_methods = G.WTS_methods || { queue: [] };
     var reg = G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); };
     reg({ key: 'integrity.burst.barlow', module: 'wellperf', title: 'Casing burst rating by Barlow (87.5 % wall) when no table value is entered', status: 'provisional', kind: 'method',
-        source: 'Barlow thin-wall formula with the API 87.5 % minimum-wall tolerance; the API TR 5C3 table is not read (O2)', test: null, usedBy: ['wellperf'], isDefault: true,
+        source: 'Barlow thin-wall formula with the API 87.5 % minimum-wall tolerance; the API TR 5C3 table is not read (O2)', test: null, usedBy: ['wellperf'], isDefault: false,
         note: 'wp-integrity.test.js L5-BURST-1 reproduces the formula only (5,024.3 → 5,020 psi)' });
     reg({ key: 'integrity.maasp', module: 'wellperf', title: 'Annulus pressure limits (screening MAASP): shoe, burst, collapse, wellhead', status: 'provisional', kind: 'method',
-        source: 'limit at surface = min(rating / DF − hydrostatic difference, (FG − G_ann)·TVD_shoe, wellhead rating) — screening arithmetic, no published worked example', test: null, usedBy: ['wellperf'], isDefault: true,
+        source: 'limit at surface = min(rating / DF − hydrostatic difference, (FG − G_ann)·TVD_shoe, wellhead rating) — screening arithmetic, no published worked example', test: null, usedBy: ['wellperf'], isDefault: false,
         note: 'design factors burst 1.1 / collapse 1.0 ASSUMED and editable; screening — not a design certification' });
     reg({ key: 'integrity.df', module: 'wellperf', title: 'Integrity design factors burst 1.1 / collapse 1.0', status: 'assumption', kind: 'assumption',
         source: 'engineering choice (editable)', test: null, usedBy: ['wellperf'], isDefault: true });

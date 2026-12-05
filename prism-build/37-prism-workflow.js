@@ -910,7 +910,8 @@
                 // derived FE / Δp_skin / J are not shown there (a meaningless k / S stays labelled, never silent)
                 warnings: isArr(sl.warnings) ? toArr(sl.warnings).map(function (w) { return String(w && w.text ? w.text : w); }).filter(function (w) { return w; }) : []
             };
-            info.semilog.indicative = info.semilog.warnings.some(function (w) { return /indicative|disagree|storage|decreases|not a fraction|fewer than|biased/i.test(w); });
+            info.semilog.indicative = sl.indicative === true || info.semilog.warnings.some(function (w) {   // 5.0 integration: file 34's res.indicative too
+                 return /indicative|disagree|storage|decreases|not a fraction|fewer than|biased/i.test(w); });
             if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
         // Only a real fit gets a headline: st.interp can hold a 'manual' reading of the

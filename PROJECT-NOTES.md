@@ -31,6 +31,12 @@ Integration fixes (cross-lane seams, each lane had tested against fakes / stubs 
 - Test Data Sheet set-up options follow the unit system (bbl / STB/d / Mscf/d labels in Metric, UA10); sand lb/1000 bbl allowed (no metric
   category); PRiSM's material-balance temperature added to the PRiSM field-unit allowance.
 - ESD Hi-Pilot: an RV setting beyond the Z correlation range gave NaN (GUI sweep, 1e12 psig); now ideal gas with a note.
+- D17 in the register: the new uncertainty budgets (5) and the integrity burst / MAASP entries were isDefault:true; now false like L3's
+  only-method entries (IV1 asserts no provisional 5.0 entry is a default). Shipped only-method entries (hydrate, welldyn, dfit, gaslift,
+  prism autointerp) stay as they were (O12 precedent).
+- PRiSM rail (37) also honours file 34's res.indicative (it read only the warning texts); prism guide restamped.
+- Release notes: the page passes gasModel 'real', so the Hi-Pilot default change has no visible effect and is not listed; storage covers
+  parked wells and the PRiSM dataset (snapshots are copies); the worker wrappers have no caller in the page yet, so not listed.
 - Tests adapted to the integrated build (lanes pinned stub or lane-only behaviour): report-v5 RV3, testlog-engine TE7 (register keys lower case),
   v5-patches V5P1 (applied host), acct-ops OP5 (manifest / icons at the root), acct-lswrite-scan (testlog's marked fallback), v5-names (every
   new 5.0 test file).
@@ -41,7 +47,8 @@ precision (frozen fixture left alone, plan §10.3); welldyn48-01 (water-killed o
 Help (O1, fit inside the caps): the testlog guide (2.1 kB raw), the 5.0 page entries and the home job-overview verdict are paid for by
 removing the comment lines of the help files (line 1 kept; −3.8 kB raw / −1.8 kB gzip); 2.2 kB of per-file headroom moved from
 49-calc-help, print and production to welltest, metering and overview, SUM_CAP / GZIP_CAP unchanged; GUIDE_PENDING empty. Text 391,833 raw /
-135,885 gzip of 392,500 / 136,500. 21 guides restamped after reading their page diffs (aga3, orifice, chokeperf, proving, sepqc, wellos,
+135,885 gzip of 392,500 / 136,500. 21 guides restamped (no guide text changed; the validator's label, control, verdict and example
+checks pass; the orifice and wellos diffs were read, the others' visible prose was spot-checked only, as in 4.8) (aga3, orifice, chokeperf, proving, sepqc, wellos,
 historian, help, seprate, sephand, heater, prism, wellperf, welldyn, buildup, esdhi, esdlo, hydrate, liquidline, pipelife, complfluids;
 the testlog guide is new). 30 stale shot files re-taken (17 shots, desktop / phone, incl. releasenotes, home, help, start): images 8,165,222 of 8,270,000 B.
 help-shots --check now needs ≈ 6.5 GB (the harness keeps ≈ 35 MB per loaded app, as at 4.8.1 ≈ 34 MB): web-ci runs it and the accept shards
