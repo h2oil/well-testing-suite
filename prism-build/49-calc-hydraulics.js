@@ -174,11 +174,11 @@
 
     // ── R-LAM: exact laminar wall stress ──────────────────────────────────────────────────────────────────────────────
     function _simpson(fn, a, b, n) { var h = (b - a) / n, s = fn(a) + fn(b); for (var i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * fn(a + i * h); return s * h / 3; }
-    function _bisect(fn, lo, hi) {   // fn increasing, fn(lo) < 0 < fn(hi); ≤ 60 halvings, |Δτw| < 1e-12·τw
+    function _bisect(fn, lo, hi, rtol) {   // fn increasing, fn(lo) < 0 < fn(hi); ≤ 60 halvings, |Δτw| < 1e-12·τw (closed forms) / 1e-9·τw (Simpson)
         for (var i = 0; i < 60; i++) {
             var m = 0.5 * (lo + hi);
             if (fn(m) < 0) lo = m; else hi = m;
-            if (hi - lo < 1e-12 * hi) break;
+            if (hi - lo < (rtol || 1e-12) * hi) break;
         }
         return 0.5 * (lo + hi);
     }
@@ -201,7 +201,14 @@
         var g = slot ? function (tw) { return (3 / (tw * tw)) * _simpson(function (t) { return t * gam(t); }, ty, tw, 128) - gN; }
                      : function (tw) { return (4 / (tw * tw * tw)) * _simpson(function (t) { return t * t * gam(t); }, ty, tw, 128) - gN; };
         var lo = ty * (1 + 1e-12) + 1e-12, hi = _bracket(g, lo, ty + K * Math.pow(3 * gN, n) + 1e-9);
-        return _bisect(g, lo, hi);
+        return _bisect(g, lo, hi, 1e-9);
+    }
+    // nominal shear rate of a given wall stress (the inverse map of _lam; used for n′ without a second solve)
+    function _gN(geom, tw, ty, K, n) {
+        if (!(tw > ty)) return 0;
+        var inv = 1 / n, gam = function (t) { return t <= ty ? 0 : Math.pow((t - ty) / K, inv); };
+        return geom === 'slot' ? (3 / (tw * tw)) * _simpson(function (t) { return t * gam(t); }, ty, tw, 128)
+                               : (4 / (tw * tw * tw)) * _simpson(function (t) { return t * t * gam(t); }, ty, tw, 128);
     }
 
     // ── R-NEWT: the Well Kill friction (copy; HYD-NEWT-ID) ──────────────────────────────────────────────────────────
@@ -241,8 +248,9 @@
             var nP;
             if (ty === 0) nP = n;
             else {
-                var tp = _lam(slot ? 'slot' : 'pipe', gN * 1.01, ty, K, n), tm = _lam(slot ? 'slot' : 'pipe', gN * 0.99, ty, K, n);
-                nP = (Math.log(tp) - Math.log(tm)) / (Math.log(1.01) - Math.log(0.99));
+                // n′ = d ln τw / d ln γN by a central difference of ±1 % taken on τw through the inverse map γN(τw) (two integrals, no re-solve)
+                var gp = _gN(slot ? 'slot' : 'pipe', tw * 1.01, ty, K, n), gm = _gN(slot ? 'slot' : 'pipe', tw * 0.99, ty, K, n);
+                nP = (Math.log(1.01) - Math.log(0.99)) / (Math.log(gp) - Math.log(gm));
                 if (!(nP > 1e-3)) nP = 1e-3;
             }
             var r1 = 3470 - 1370 * nP, r2 = 4270 - 1370 * nP;
