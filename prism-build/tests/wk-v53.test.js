@@ -150,7 +150,10 @@ module.exports = [
       W.WTS_units.setSystem('metric'); app.flush(20); W.calcWellKill(); app.flush(10);
       assert.ok(Math.abs(W.WTS_state.wkdyn.result.minRate.gpm - DK.DK2.qmin_gpm) < 0.005, 'Metric: same q_min ' + W.WTS_state.wkdyn.result.minRate.gpm);
       assert.ok(/L\/min/.test(app.el('wk_dkres').textContent), 'Metric rate unit');
-      W.WTS_units.setSystem('imperial'); app.flush(20);
+      assert.ok(Math.abs(parseFloat(app.el('wk_dk_curve').value) - 200 * 3.78541) < 0.01 && app.el('wk_dk_lsys').value === 'metric', 'the pump curve is rewritten in L/min: ' + app.el('wk_dk_curve').value.split('\n')[0]);
+      assert.ok(/L\/min, kPa/.test(app.find('label[for="wk_dk_curve"]').textContent), 'curve label in Metric');
+      W.WTS_units.setSystem('imperial'); app.flush(20); W.calcWellKill(); app.flush(10);
+      assert.strictEqual(app.el('wk_dk_curve').value.split('\n')[0], '200 5000', 'back to gpm / psi');
       // phone width
       app.resize(375, 800); app.flush(10);
       const wide = app.findAll('#wk_dkcard *').filter((e) => e.style && /^\d+px$/.test(e.style.width || '') && parseInt(e.style.width, 10) > 375);
@@ -168,6 +171,20 @@ module.exports = [
       assert.ok(W.WTS_state.wkdyn.result.ok && W.WTS_state.wkdyn.result.minRate, 'kill rate on the pulled path: ' + JSON.stringify(W.WTS_state.wkdyn.result.errors));
       app.click('wk_dk_unpull'); app.flush(10);
       assert.ok(!W.WTS_state.wkdyn.pulled, 'manual conduit again');
+      // a pulled path never survives a re-render (revisit / well switch / project open): the manual conduit is used again
+      app.click('wk_dk_pull'); app.flush(10);
+      assert.ok(W.WTS_state.wkdyn.pulled, 'pulled again');
+      openPage(app); app.flush(50); W.calcWellKill(); app.flush(10);
+      assert.ok(!W.WTS_state.wkdyn.pulled && !W.WTS_state.wkdyn.input.path.segments, 'after a re-render the manual conduit is used');
+      // methods register: the bullhead rheology row and the dynamic kill row, provisional, no register warning about them
+      const reg = W.WTS_methods.list().filter((e) => e.key === 'wk.bullhead.rheology' || e.key === 'wk.dynamic.killfluidonly');
+      assert.strictEqual(reg.length, 2); assert.ok(reg.every((e) => e.status === 'provisional' && e.isDefault === false));
+      assert.ok(!W.WTS_methods.warnings().some((w) => /wk\.|wcd\./.test(w)), 'no register warning: ' + W.WTS_methods.warnings().join(', '));
+      // Metric labels of the open card end with the metric unit
+      set(app, 'wk_dk_on', true); W.WTS_units.setSystem('metric'); app.flush(30); openPage(app); app.flush(30);
+      const lab = (id) => app.find('label[for="' + id + '"]').textContent;
+      assert.ok(/\(m\)$/.test(lab('wk_dk_tvd').trim()) && /\(kPa\)$/.test(lab('wk_dk_pres').trim()) && /\(mm\)$/.test(lab('wk_dk_d2').trim()), 'metric labels: ' + [lab('wk_dk_tvd'), lab('wk_dk_pres'), lab('wk_dk_d2')].join(' | '));
+      W.WTS_units.setSystem('imperial'); app.flush(30); openPage(app);
       set(app, 'wk_dk_on', false); app.flush(10);
       assert.ok(app.el('wk_dkcard').classList.contains('rp-skip') && app.el('wk_dkres').innerHTML === '', 'closed again: out of the report');
     },

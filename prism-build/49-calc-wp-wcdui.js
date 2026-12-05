@@ -32,7 +32,7 @@
     var KEY_CAT = { pr: ['pressureA', 'psia'], kmult: [null, '×'], skin: [null, ''], gor: ['gor', 'scf/STB'], cgr: ['cgr', 'STB/MMscf'], wc: ['percent', '%'] };
     var DIST_T = { none: 'none', uniform: 'uniform (low, high)', tri: 'triangular (low, mode, high)', logn: 'lognormal (P90, P10)' };
     var FIELDS = ['lo', 'mode', 'hi', 'p90', 'p10'];
-    var S = { res: null, stale: false, ts: null };
+    var S = { res: null, stale: false, ts: null, key: null };   // key: the page's model key (ui().mkey) of the run — the Studies rule for staleness
 
     function P() { var p = G.WTS_wellperf_page; return p && p.ui ? (typeof p.ui === 'function' ? p.ui() : null) : null; }
     function _byId(id) { return (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null; }
@@ -80,7 +80,7 @@
             return '<tr><td>' + _esc(KEY_T[k]) + ' <span class="wp-u">(' + _esc(_lab(p, cat[0], cat[1])) + ')</span>' + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
         }).join('');
         return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist><div class="card-title">Worst-case discharge — inputs</div>' +
-            '<div class="wp-hint">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (0 psig or the floor the solve allows). ' +
+            '<div class="wp-hint">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +
             'Weights of the paths that are on must sum to 1. Uncertain inputs are sampled independently with the seed (Monte Carlo). Provisional — engineering screening, not a regulatory submission.</div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Path</th><th>Weight</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Uncertain input</th><th>Distribution</th><th>Low</th><th>Mode</th><th>High</th><th>P90</th><th>P10</th></tr></thead><tbody>' + urows + '</tbody></table></div>' +
@@ -125,7 +125,9 @@
         return true;
     }
     // re-fill from M.wcd in the display units (a unit switch, a well switch, a project open), except the control being edited
-    function render() {
+    function render(live) {
+        if (live) return;                                    // a drag solve: nothing of this part changes
+        _staleCheck();
         if (!_byId('wpv_wcd_card')) { _mount(); return; }
         var p = P(), R = _rec(), ae = (typeof document !== 'undefined') ? document.activeElement : null, M = p && p.ST && p.ST.M ? p.ST.M : _model(), ap = _appl(M);
         var put = function (id, v, chk) { var e = _byId(id); if (!e || e === ae) return; if (chk) e.checked = !!v; else e.value = v; };
@@ -184,6 +186,11 @@
         h += warn('Worst-case discharge: ' + (r.label || 'provisional — not verified against a published example') + '. ' + (r.screening || 'engineering screening — not a regulatory submission') + '.');
         return h + '</div>';
     }
+    // a scalar edit (p̄r, GOR, WC, the inflow model …) changes the page's model key without a table write: stale as well (the Studies rule)
+    function _staleCheck() {
+        var p = P(); if (!S.res || S.stale || !p || !p.ST || !p.ST.M || typeof p.mkey !== 'function' || S.key == null) return;
+        if (p.mkey(p.ST.M) !== S.key) { S.stale = true; if (G.WTS_state && G.WTS_state.wcd) G.WTS_state.wcd.stale = true; }
+    }
     function resHtml() { return (S.res && _C()) ? '<div id="wpv_wcd_wrap">' + _inner() + '</div>' : ''; }
     // put the box into #wp_res after a run (resHtml was '' when the page rendered): before #wp_valid, the element that follows the
     // extension blocks in #wp_res
@@ -226,12 +233,13 @@
         if (a !== 'wcdrun') return false;
         var p = P(), C = _C(), msg = _byId('wpv_wcd_msg'); if (!p || !C) return true;
         var M = p.ST && p.ST.M ? p.ST.M : _model(); if (!M) return true;
+        var key = typeof p.mkey === 'function' ? p.mkey(M) : null;
         var spec = _rec(), on = PATHS.filter(function (k) { return spec.paths[k].on; });
         if (!on.length) { if (msg) msg.innerHTML = p.vHtml({ st: 'warn', t: '⚠ Switch at least one path on.' }); return true; }
         if (msg) msg.innerHTML = '';
         p.drive(C.job(M, spec), function (r) {
             if (!r) return;
-            S.res = r; S.stale = false; S.ts = Date.now();
+            S.res = r; S.stale = false; S.ts = Date.now(); S.key = key;
             G.WTS_state = G.WTS_state || {};
             G.WTS_state.wcd = { result: r, ts: S.ts, stale: false };
             _mount();
@@ -262,7 +270,7 @@
         return ['Worst-case discharge (provisional — not verified against a published example; engineering screening, not a regulatory submission): each path is the well model with the choke and the flowline removed, solved by the same nodal solve at the lowest stable exit pressure of the ladder 0 … 500 psig; the open hole is a pseudo-string of the hole size from the shoe to TD; gas exits are held at or below the speed of sound; Monte Carlo on independent inputs with the seeded generator, failed samples count as zero; P90 is the low percentile; the weighted rate uses the entered weights on the path means.'];
     }
     function reset() {
-        S.res = null; S.stale = false; S.ts = null;
+        S.res = null; S.stale = false; S.ts = null; S.key = null;
         if (G.WTS_state && G.WTS_state.wcd) G.WTS_state.wcd = null;
         var w = _byId('wpv_wcd_wrap'); if (w && w.parentNode) w.parentNode.removeChild(w);
     }

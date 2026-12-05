@@ -80,6 +80,9 @@ module.exports = [
       assert.ok(csv.length === 1 && /^Worst-case discharge/.test(csv[0]) && /tubing,1,/.test(csv[0]), 'csv lines');
       assert.ok(W.WTS_wellperf_ext.wcd.notes().length === 1, 'notes');
       assert.ok(!app.el('wpv_wcd_stale'), 'fresh');
+      // a scalar edit (p̄r on step ②) changes the page model without a table write: stale (the Studies rule, ui().mkey)
+      const prEl = app.el('wp_pr'); prEl.value = String(+prEl.value + 50); app.fire(prEl, 'change'); app.flush(80);
+      assert.ok(app.el('wpv_wcd_stale') && W.WTS_state.wcd.stale === true, 'stale after a p̄r edit');
       chg(app, 'wpv_wcd_seed', 7);
       assert.ok(app.el('wpv_wcd_stale'), 'stale chip after a model change');
       assert.strictEqual(W.WTS_state.wcd.stale, true);
