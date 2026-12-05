@@ -23,8 +23,14 @@
 //   shared DAK engine (WTS_gaspvt_z) at the section T and gas SG:
 //     M(p) = (p + 14.7)/Z − 14.7/Z_atm,  dM/dt = the ideal dP/dt above,
 //     t_trip = (M(P_flow) − M(PSL))/(dM/dt),  P_after = M⁻¹(M(P_flow) − dM).
-//   With Z < 1 the pressure falls more slowly, so the ideal model (still
-//   the engine default without the key, reported alongside) trips early.
+//   With Z < 1 the pressure falls more slowly, so the ideal model (reported
+//   alongside) trips early, which is optimistic.
+//   5.0 (audit safety-esd-ideal-default-nonconservative-hp): without the key
+//   the engine still answers ideal gas (pinned by the v3.0–4.8 tests), but it
+//   now evaluates real gas too and, when the real-gas drawdown is SLOWER (the
+//   ideal answer optimistic — Z < 1, below ≈ 2,500 psia), says so in a
+//   note (realGasNote) with the real-gas trip time (realGasTimeToTrip_s). Above
+//   ≈ 2,500 psia the ideal answer is the slower (conservative) one.
 //
 //   APPROXIMATIONS:
 //     • Ideal gas (no Z) unless gasModel 'real': the leak's moles are a fixed standard volume.
@@ -222,8 +228,16 @@
         // inventory as P/Z (Z from the shared DAK engine WTS_gaspvt_z at the section temperature and
         // inputs.gasSG). The leak removes P/Z at the constant rate above, so with Z < 1 the pressure falls
         // more slowly than the ideal-gas line (by ≈ Z·(1 − (P/Z)·dZ/dP) near P_flow): the ideal model trips
-        // early, which is optimistic. Absent or 'ideal' = Z = 1 (as before).
-        var zm = _zModel(inputs.gasModel, inputs.gasSG, T_F);
+        // early, which is optimistic. Absent or 'ideal' = Z = 1 (as before); 5.0: absent also checks real gas (below).
+        var gmIn = inputs.gasModel, unset = (gmIn !== 'real' && gmIn !== 'ideal');
+        var zm = _zModel(gmIn, inputs.gasSG, T_F);
+        var zr = unset ? _zModel('real', inputs.gasSG, T_F) : null, realCheck = null;
+        if (zr && zr.model === 'real') {
+            var dLin0 = rate_psi_s * tresp, Mp0 = zr.M(Pflow);
+            var dReal0 = (Pflow > 0 && dLin0 > Mp0) ? Pflow : Pflow - zr.Minv(Mp0 - dLin0);
+            var dIdeal0 = (Pflow > 0 && dLin0 > Pflow) ? Pflow : dLin0;
+            realCheck = { pressureDrop_psi: dReal0, slower: dReal0 < dIdeal0 - 1e-9, zr: zr, rate: rate_psi_s };
+        }
         var M = zm.M, Minv = zm.Minv, MPflow = M(Pflow);
         // 4.6.2: a leak to atmosphere cannot take the section below 0 psig. When
         // the linear drawdown would pass it within the window, the section is
@@ -305,6 +319,13 @@
                 ' s, within the required ' + _fmt(tresp, 1) + ' s, and sits ' + _u(Pflow - psl, 'pressure', 1, 'psi') + ' below the flowing pressure.';
         }
 
+        var tTripReal = realCheck ? (realCheck.rate > 0 ? Math.max(realCheck.zr.M(Pflow) - realCheck.zr.M(Math.max(psl, 0)), 0) / realCheck.rate : Infinity) : null;
+        var realGasNote = null;   // a separate field (the warnings list of the ideal answer is pinned by the 4.6.2 tests)
+        if (realCheck && realCheck.slower) {
+            realGasNote = ('⚠ Ideal gas (Z = 1) is optimistic here: with real-gas Z the section falls more slowly ('
+                + _u(realCheck.pressureDrop_psi, 'pressure', 1, 'psi') + ' in ' + _fmt(tresp, 1) + ' s) and the PSL trips after '
+                + (isFinite(tTripReal) ? _fmt(tTripReal, 2) + ' s' : 'never') + '. Use the real-gas model (gasModel \'real\', as the page does).');
+        }
         var result = {
             gasReleasedDuringResponse_scf: gasReleased_scf,
             pressureDrop_psi: dP_psi,
@@ -324,6 +345,10 @@
             timeToAtmosphere_s: tAtm_s,
             linearValid: linearValid,
             gasModel: zm.model,
+            gasModelBasis: unset ? 'unset' : zm.model,
+            realGasPressureDrop_psi: realCheck ? realCheck.pressureDrop_psi : null,
+            realGasTimeToTrip_s: tTripReal,
+            realGasNote: realGasNote,
             zAtFlowing: zm.z(Pflow),
             timeToTrip_ideal_s: tTripIdeal,
             warnings: warnings,
