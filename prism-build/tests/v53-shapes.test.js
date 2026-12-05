@@ -1,6 +1,6 @@
 // Release 5.3 "Blowout, kill and test-string hydraulics" — Wave 0 (docs/V5X-PLAN.md §5.3.9, records §5.3.15; fixture tests/_v5x-53-shapes.js).
 //
-//   X53-1 the fixture is pinned (SHA-256 of the LF text + VERSION v5x-53-2; a change goes through the lead: record + VERSION bump + new pin, also in
+//   X53-1 the fixture is pinned (SHA-256 of the LF text + VERSION v5x-53-3; a change goes through the lead: record + VERSION bump + new pin, also in
 //         v5-shapes.test.js V5S9), is plain data, and the two frozen copies tests/_v53-frozen/48-calc-wellkill.js / 49-calc-fluids.js are pinned
 //         (taken at the 5.2 tip c77ca82; never edit).
 //   X53-2 every engineering value of the fixture re-computed by hand arithmetic (independent of any engine; R-DIAL, R-VEL, R-LAM by closed forms
@@ -12,7 +12,8 @@
 //         wellperf HTML, studies, CSV or notes); the three unit categories with exact factors; JOB_KEYS.wts_rheo_fluids; the shipped engines the
 //         lanes call (WTS_wp_sens.VARS setters, WTS_gaspvt_state().c, PRiSM_runAsync kind 'study', traverse rows with vm / vsg / p / t at MD 0).
 //   X53-5 W0-C3 exit floor: on clones of FIX.oilWell / FIX.gasWell (choke out, flowline [], node bottom) the EXIT_FLOOR ladder rule finds a floor
-//         in the ladder (≤ 100 psig) for both wells; the measured values are information only.
+//         in the ladder (≤ 100 psig) for both wells; 16 perturbed oil-well samples (PRiSM_rng(7)) that lose their stable root at the base floor
+//         recover within sampleMaxClimb ladder values (the sample rule); the measured values are information only.
 //   X53-6 W0-C1 ids: Well Performance hands only wpv_* controls to an extension's change(); a card with data-no-persist keeps its controls out of
 //         wts_page_wellperf so the render re-fill from M.wcd wins after a revisit (a persisted wpv_ control is put back by the restore instead).
 'use strict';
@@ -24,7 +25,7 @@ const crypto = require('crypto');
 const WP = 'V53W0';
 const DIR = __dirname;
 const FILE = '_v5x-53-shapes.js';
-const PIN = { version: 'v5x-53-2', sha256: '8b283c366f6c67d119e0dac743d9787ae0b4b9ff57e52e310713e2a1a16b5985' };
+const PIN = { version: 'v5x-53-3', sha256: 'e31f7e9cfec1d2bfa1dd5187f0ff20ad5e0a2d276ee879aaa751a3e4e62053d4' };
 const FROZEN = {
   '_v53-frozen/48-calc-wellkill.js': 'c1a40bbcedfaec8fbdb67f923b55cbb2778e21c933bb61c579febf725ca1c1ad',
   '_v53-frozen/49-calc-fluids.js': '9d1cd36763fd63c3564e26cb839d9bff90027e845a1e97f048f3ec19ae7e2b6f',
@@ -81,7 +82,7 @@ function exitFloor(W, SN, SY, M0) {
 
 module.exports = [
   {
-    name: 'X53-1 the 5.3 fixture is pinned (SHA-256 + VERSION v5x-53-2), plain data; the frozen wellkill / fluids copies are pinned',
+    name: 'X53-1 the 5.3 fixture is pinned (SHA-256 + VERSION v5x-53-3), plain data; the frozen wellkill / fluids copies are pinned',
     wp: WP,
     opts: false,
     run(app, assert) {
@@ -291,7 +292,7 @@ module.exports = [
     },
   },
   {
-    name: 'X53-5 W0-C3 exit floor: the ladder rule finds a floor ≤ 100 psig on both fixture wells (0 psig had no stable root at Wave 0: information)',
+    name: 'X53-5 W0-C3 exit floor: the ladder rule finds a floor ≤ 100 psig on both fixture wells; perturbed samples lost at the floor recover within the climb',
     wp: WP,
     run(app, assert) {
       const W = app.win, SN = W.WTS_wp_sens, SY = W.WTS_wp_system, S = require('./_wellperf-shapes.js'), E = F.EXIT_FLOOR;
@@ -302,6 +303,19 @@ module.exports = [
         assert.ok(r.q > 0, k + ': rate at the floor');
       });
       assert.strictEqual(E.code, 'WCD_EXIT_FLOOR');
+      // the sample rule: perturbed clones at the oil well's base floor that lose their stable root recover within sampleMaxClimb ladder values
+      const M0 = S.FIX.oilWell, fl = exitFloor(app, SN, SY, M0).floor, L = E.ladder_psig, rng = W.PRiSM_rng(7), b = (k) => SN.VARS[k].base(M0);
+      let lost = 0, recovered = 0;
+      for (let i = 0; i < 16; i++) {
+        const M = J(M0), f = () => 0.8 + 0.4 * rng();
+        SN.VARS.pr.apply(M, b('pr') * (0.9 + 0.2 * rng())); SN.VARS.gor.apply(M, b('gor') * f()); SN.VARS.wc.apply(M, Math.min(95, b('wc') * f()));
+        M.surface.flowline = []; M.system.node = 'bottom';
+        const at = (t) => { SN.VARS.thp.apply(M, t); const R = SY.solve(app.toWin(M)); return !!(R && R.ok && R.op && R.op.stable !== false); };
+        if (at(fl)) continue;
+        lost++;
+        if (L.filter((t) => t > fl).slice(0, E.sampleMaxClimb).some(at)) recovered++;
+      }
+      assert.strictEqual(recovered, lost, 'every sample lost at the floor (' + lost + ' of 16) recovers within ' + E.sampleMaxClimb + ' ladder values');
     },
   },
   {

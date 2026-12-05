@@ -7,7 +7,7 @@
 // lbf/100 ft² (tau), lbf·s^n/100 ft² (K), ft/min (trip speed). Dial factor 1.0678 (recalled; 5.11 dyn/cm² would give 1.0672).
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'v5x-53-2',                                                         // Wave 0 corrections W0-C1 … W0-C3 (plan §5.3.15)
+  VERSION: 'v5x-53-3',                                                         // Wave 0 corrections W0-C1 … W0-C3 (plan §5.3.15)
   READINGS: { r600: 56, r300: 34, r200: 26, r100: 17, r6: 4, r3: 3 },          // rotational-viscometer dial readings
   FIT: {                                                                        // HYD-FIT-1 (R-DIAL)
     dialFactor: 1.0678,
@@ -75,7 +75,10 @@ module.exports = Object.freeze({
     ladder_psig: [0, 5, 10, 15, 25, 50, 75, 100, 150, 200, 300, 500],
     rule: 'exit pressure = the first ladder value whose solve AND the next value\'s solve both have a stable operating point; > 0 flagged WCD_EXIT_FLOOR; none → the path does not flow (reason listed); R-EXIT may only raise it',
     code: 'WCD_EXIT_FLOOR', maxSolves: 12,
+    sampleRule: 'a Monte Carlo sample with no stable root at the base exit pressure climbs the ladder from the next value up (at most sampleMaxClimb values) and is counted in floorUp; only a sample with no stable value within the climb counts as failed (rate 0)',
+    sampleMaxClimb: 3, sampleCode: 'WCD_FLOOR_UP',
     measured: { note: 'information, measured at Wave 0 on c77ca82 with R-W1 only (choke out, flowline [], node bottom), not a pin; ladder entries: rate, U = only statically unstable roots, D = outflow discontinuity (no operating point)',
-      oilWell: { ladder: ['U', 'D', 1816, 1814], floor_psig: 10, q: 1816 }, gasWell: { ladder: ['U', 'U', 'U', 'U', 'D', 'D', 15078, 15076], floor_psig: 75, q: 15078 } } },
+      oilWell: { ladder: ['U', 'D', 1816, 1814], floor_psig: 10, q: 1816 }, gasWell: { ladder: ['U', 'U', 'U', 'U', 'D', 'D', 15078, 15076], floor_psig: 75, q: 15078 },
+      samples: { note: '16 clones per well, PRiSM_rng(7): p̄r ×0.9–1.1, GOR / CGR / WC ×0.8–1.2, at the base floor', oilWell: { failedAtFloor: 2, recoveredNextValue: 2 }, gasWell: { failedAtFloor: 0 } } } },
   LABEL: 'provisional — not verified against a published example'
 });
