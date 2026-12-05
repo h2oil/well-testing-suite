@@ -2030,8 +2030,8 @@ below the plan estimate. Shots re-taken because the pages changed (home phone vi
 
 Release: RELEASE_NOTES v5.2 (2026-12-05, "Test string and well integrity", both platforms, 8 items), #appVersionLabel fallback, MARKETING_VERSION
 (both lines) and VERSION_BASE (both ci_post_clone.sh copies) 5.2. Gates on the built HTML: see PROJECT-NOTES 5.2 (accept-test 3,015 unique / 295
-files, 3,006 pass at 6144 MB, help-shots 8 / 9 alone at 8192 MB with the known in-test spawn OOM, help-shots --check ok; validators, goldens, layout,
-publish, perf-budget, sweeps ok; wts-sim-perf pooled 1.055 / 1.057 on a loaded machine with no simulator change). No new DB migration; build-live ok.
+files, 3,006 pass at 6144 MB, help-shots.test.js 8 / 9 alone at 8192 MB (NOT green: the known in-test spawn OOM, as at 5.1), help-shots --check ok; validators, goldens, layout,
+publish, perf-budget, sweeps ok; wts-sim-perf NOT green: 1.055 / 1.057 / 1.066 against 1.05, the unchanged 5.1 tree 1.069 at the same time — machine noise). No new DB migration; build-live ok.
 
 ---
 

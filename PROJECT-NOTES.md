@@ -45,7 +45,8 @@ migration, no accounts item.
   in-test spawn of a second help-shots --check killed by the container memory limit (as at 5.1); `help-shots --check` on its own: ok (227 files,
   8,173,876 B). wellperf-validate D17 PASS, 62/62, budgets ok; welldyn-validate D17 PASS, G1–G7 within tolerance, 24/24 (1 skipped); dfit-validate --quick
   ok; wts-calc-golden --check --time both goldens strict (ratios 3.02 / 2.87); wts-sim-perf pooled median 1.055 / 1.057 against 1.05 on two runs with a
-  parallel agent loaded (load ≈ 1.2) — no simulator file changed since 5.1 (5.1: 1.044); wts3d-test 147/149 (the two CRLF checks on LF); build-user-guide
+  parallel agent loaded (load ≈ 1.2) and 1.066 at load 0.8 — NOT green; no simulator file changed since 5.1 and the 5.1 tree (ca3d2f0) reads 1.069
+  on the same machine at the same time, so the miss is the machine, not 5.2 (5.1 recorded 1.044); wts3d-test 147/149 (the two CRLF checks on LF); build-user-guide
   --check ok; publish-site --check ok; ux-layout-check --web ok (137 checks); perf-budget ok (html 14,451 kB, startup ratio 8.44); gui-sweep --quick
   integrity, casing, wellperf, welldyn, testlog, home: 0 findings; full sweep integrity, casing incl. Metric / decimal comma / phone: 0 findings;
   Chromium on the fixture well with steps and an APB chain at 1280 / 390 px, Imperial / Metric / decimal comma: ten result boxes, no page error, no
