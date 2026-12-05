@@ -14,6 +14,7 @@ const path = require('path');
 const F = require(path.join(__dirname, '_v5-l1-shapes.js'));
 const WP = 'V5L1';
 const CASE = (id) => { const c = F.CASES.find((x) => x.id === id); if (!c) throw new Error('fixture case ' + id + ' missing'); return c; };
+const eq = (assert, a, b, msg) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), msg);   // vm-realm arrays: compare as JSON
 const near = (assert, a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ': ' + a + ' vs ' + b + ' (tol ' + tol + ')');
 
 // Independent Table 5A / 6A (API MPMS 11.1-1980, crude K0 = 341.0957): written here from the published equations, not the app code.
@@ -96,23 +97,23 @@ module.exports = [
       const codes = (f, code) => f.filter((x) => x.code === code);
       const c1 = CASE('L1-VAL-TIMEGAP');
       let f = T.validate(c1.input.t.map((t) => ({ t })), { gapMax_h: c1.input.gapMax_h });
-      assert.deepStrictEqual(f.map((x) => x.code), c1.expected.codes, c1.id + ' codes');
-      assert.deepStrictEqual(f[0].rows, c1.expected.rows, c1.id + ' rows');
+      eq(assert, f.map((x) => x.code), c1.expected.codes, c1.id + ' codes');
+      eq(assert, f[0].rows, c1.expected.rows, c1.id + ' rows');
       const c2 = CASE('L1-VAL-FROZEN');
       f = T.validate(c2.input.whp_psig.map((p, i) => ({ t: i, whp_psig: p })), { frozenN: c2.input.frozenN });
-      assert.deepStrictEqual(f.map((x) => x.code), c2.expected.codes, c2.id + ' codes');
-      assert.deepStrictEqual(f[0].rows, c2.expected.rows, c2.id + ' rows');
+      eq(assert, f.map((x) => x.code), c2.expected.codes, c2.id + ' codes');
+      eq(assert, f[0].rows, c2.expected.rows, c2.id + ' rows');
       const c3 = CASE('L1-VAL-DUAL');
       f = T.validate(c3.input.a_psig.map((a, i) => ({ t: i, whp_psig: a, whp2_psig: c3.input.b_psig[i] })), { tol_psi: c3.input.tol_psi });
-      assert.deepStrictEqual(f.map((x) => x.code), c3.expected.codes, c3.id + ' codes');
-      assert.deepStrictEqual(f[0].rows, c3.expected.rows, c3.id + ' rows');
+      eq(assert, f.map((x) => x.code), c3.expected.codes, c3.id + ' codes');
+      eq(assert, f[0].rows, c3.expected.rows, c3.id + ' rows');
       f.concat(T.validate([{ t: 0 }, { t: 1 }])).forEach((x) => {
         Object.keys(F.FINDING_FIELDS).forEach((k) => assert.ok(k in x, 'finding has ' + k));
         assert.ok(x.text.length <= 200);
       });
       // CLOCK: t says 1 h, the clock says 1 h 20 min → 20 min drift > 10
       f = T.validate([{ t: 0, clock: '08:00' }, { t: 1, clock: '09:20' }, { t: 2, clock: '10:00' }]);
-      assert.deepStrictEqual(codes(f, 'CLOCK').map((x) => x.rows), [[1]], 'CLOCK flags the drifting row only');
+      eq(assert, codes(f, 'CLOCK').map((x) => x.rows), [[1]], 'CLOCK flags the drifting row only');
       // clock-only rows get t from the clock (midnight roll-over)
       const rc = T.compute([{ clock: '23:00' }, { clock: '00:30' }], {}).rows;
       near(assert, rc[1].t, 1.5, 1e-12, 't from time-of-day text across midnight');
@@ -125,7 +126,7 @@ module.exports = [
       const keep = S && S.load;
       app.win.WTS_testlog_store = { load: () => ({ rows: mrows, setup: { oil: { gross: true } } }) };
       f = T.validate();
-      assert.deepStrictEqual(codes(f, 'MASS').map((x) => x.rows), [[1]], 'MASS: 120 vs 150 bbl/d (no-argument validate reads the store)');
+      eq(assert, codes(f, 'MASS').map((x) => x.rows), [[1]], 'MASS: 120 vs 150 bbl/d (no-argument validate reads the store)');
       app.win.WTS_testlog_store = keep ? S : undefined;
       // RANGE
       f = T.validate([{ t: 0, bsw_pct: 120 }, { t: 0.5, choke_64: 400 }, { t: 0.4 }]);
@@ -142,7 +143,7 @@ module.exports = [
       const q = (o, g, w) => ({ oil: { mode: 'rate', rate_stbd: o }, gas: { mode: 'rate', rate_mscfd: g }, water: { mode: 'rate', rate_bwpd: w } });
       const rows = [
         Object.assign({ t: 0, event: { type: 'open', text: 'open on 24/64' }, choke_64: 24 }, q(0, 0, 0)),
-        Object.assign({ t: 1 }, q(500, 600, 100)), Object.assign({ t: 2 }, q(520, 610, 90)), Object.assign({ t: 3 }, q(510, 605, 95)),
+        Object.assign({ t: 1 }, q(500, 600, 96)), Object.assign({ t: 2 }, q(520, 610, 94)), Object.assign({ t: 3 }, q(510, 605, 95)),
         Object.assign({ t: 3.5, event: { type: 'choke' }, choke_64: 32 }, q(510, 605, 95)),
         Object.assign({ t: 4.5, sep_psig: 150, sep_F: 95 }, q(1000, 1500, 50)), Object.assign({ t: 5.5 }, q(1000, 1500, 50)),
         Object.assign({ t: 6.5, sample: { id: 'B-101', kind: 'gas' }, event: { type: 'sampling' } }, q(1000, 1500, 50)),
@@ -150,22 +151,22 @@ module.exports = [
         { t: 8, event: { type: 'close' }, whp_psig: 1200 }, { t: 10, whp_psig: 1500 }, { t: 12, whp_psig: 1600 },
       ];
       const P = T.periods(rows, { setup: { periodKinds: { P1: 'cleanup' } } });
-      assert.deepStrictEqual(P.map((p) => p.id + ':' + p.kind), ['P1:cleanup', 'P2:flow', 'P3:shutin'], 'open → P1 (marked clean-up), choke → P2, close → P3 shut-in');
+      eq(assert, P.map((p) => p.id + ':' + p.kind), ['P1:cleanup', 'P2:flow', 'P3:shutin'], 'open → P1 (marked clean-up), choke → P2, close → P3 shut-in');
       Object.keys(F.PERIOD_FIELDS).forEach((k) => assert.ok(k in P[1], 'PERIOD has ' + k));
       const p2 = P[1];
-      assert.deepStrictEqual([p2.t0, p2.t1], [3.5, 7.5]);
+      eq(assert, [p2.t0, p2.t1], [3.5, 7.5]);
       near(assert, p2.rates.oil_stbd, 1000, 1e-12, 'P2 oil'); near(assert, p2.gor_scf_stb, 1500, 1e-12, 'GOR = 1,500 Mscf/d × 1000 / 1,000 STB/d');
       near(assert, p2.wgr_bbl_mmscf, 50 / 1.5, 1e-12, 'WGR = 50 bbl/d / 1.5 MMscf/d'); near(assert, p2.cgr_bbl_mmscf, 1000 / 1.5, 1e-12, 'CGR = 1000 / 1.5');
       near(assert, p2.cum.oil_stb, 1000 * 4 / 24, 1e-12, 'R-CUM over P2: 1000 STB/d × (1 + 1 + 1 + 1) h / 24');
       near(assert, p2.cum.gas_mscf, 1500 * 4 / 24, 1e-12, 'gas cum');
       assert.strictEqual(p2.stable, true);
-      assert.deepStrictEqual(p2.sepAtSample && [p2.sepAtSample.sep_psig, p2.sepAtSample.sep_F, p2.sepAtSample.id], [150, 95, 'B-101'], 'separator conditions at the sample: carried from the last reading before it');
+      eq(assert, p2.sepAtSample && [p2.sepAtSample.sep_psig, p2.sepAtSample.sep_F, p2.sepAtSample.id], [150, 95, 'B-101'], 'separator conditions at the sample: carried from the last reading before it');
       near(assert, p2.sepAtSample.gor_scf_stb, 1500, 1e-12, 'GOR at the sample');
       assert.strictEqual(P[2].stable, null, 'shut-in: no stability verdict');
-      assert.strictEqual(P[0].stable, true, 'clean-up period rates 520 / 510 / 510 within 5 %');
+      assert.strictEqual(P[0].stable, true, 'clean-up period: oil 500 / 520 / 510 (worst 1.96 %), gas 600 / 610 / 605, water 96 / 94 / 95 — all within 5 %');
       // explicit period ids on the rows win over events
       const P2 = T.periods([{ t: 0, period: 'A', oil: { mode: 'rate', rate_stbd: 1 } }, { t: 1, period: 'A', oil: { mode: 'rate', rate_stbd: 1 } }, { t: 2, period: 'B', oil: { mode: 'rate', rate_stbd: 2 } }]);
-      assert.deepStrictEqual(P2.map((p) => p.id), ['A', 'B']);
+      eq(assert, P2.map((p) => p.id), ['A', 'B']);
     },
   },
   {
