@@ -490,7 +490,9 @@
             var NS = _NS(), TL = G.WTS_testlog, ids = [];
             if (TL && typeof TL.periods === 'function') { try { ids = (TL.periods() || []).map(function (p) { return p.id; }); } catch (e) { ids = []; } }
             var r = NS.steps && typeof NS.steps.fromTestlog === 'function' ? NS.steps.fromTestlog(ids, {}) : { ok: false, code: 'MISSING_ENGINE' };
-            if (r && r.ok && Array.isArray(r.steps)) { var w = _write({ steps: r.steps }); ST.msg = w && w.ok ? 'ℹ ' + r.steps.length + ' steps copied from the Test Data Sheet (tab ④).' : ST.msg; }
+            // the copied periods replace the other steps; the user's set step (the reference state of every movement) is kept (5.2 integration)
+            if (r && r.ok && Array.isArray(r.steps)) { var curI = G.WTS_integrity_page.read() || {}, keepSet = (Array.isArray(curI.steps) ? curI.steps : []).filter(function (s) { return s && s.kind === 'set'; }).slice(0, 1);
+                var w = _write({ steps: keepSet.concat(r.steps).slice(0, 20) }); ST.msg = w && w.ok ? 'ℹ ' + r.steps.length + ' steps copied from the Test Data Sheet (tab ④).' : ST.msg; }
             else ST.msg = 'ℹ ' + (r && r.code === 'NOT_BUILT' ? 'The test-string steps are not available in this build.' : (r && r.errors && r.errors[0]) || 'No Test Data Sheet periods to copy.');
             _paint(); window_calc(); return;
         }

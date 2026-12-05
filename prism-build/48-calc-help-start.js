@@ -157,7 +157,13 @@ S('welldyn', 'Bean up on the toolbar, or Foamer ppm On, and watch it unload; Mar
 { id: 'wdgl', title: 'Unload a gas-lift well step by step', purpose: 'Valve by valve from a killed well to lifting.', steps: [
 S('wellperf', 'Load the Gas lift example; when its valve design is done, Use this design in step ④ installs the valves.', 'installed valves'),
 S('welldyn', 'Preset Gas-lift unloading, Apply preset, Play; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),
-S('welldyn', 'Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer to unload fully). Export or save a case.')] }];
+S('welldyn', 'Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer to unload fully). Export or save a case.')] },
+{ id: 'integ', title: 'Check the casing and tubing for a test', purpose: 'Burst, collapse and triaxial checks for the test pressures.', steps: [
+S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings'),
+S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },
+{ id: 'apb', title: 'Space out the seals and check annulus pressure', purpose: 'Tubing movement and trapped-annulus pressure over the test steps.', steps: [
+S('testlog', 'Log the periods of the test.', 'periods'),
+S('integrity', 'Steps from the Test Data Sheet on ④: seal length; heating steps on ⑤: annulus pressure against MAASP.')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },
@@ -188,7 +194,11 @@ afterflow: { term: 'afterflow', def: 'Flow from the formation into the well afte
 driftflux: { term: 'drift flux', variants: ['drift-flux'], def: 'A two-phase model: the gas moves at the mixture velocity times a profile factor plus a drift velocity.' },
 flowheading: { term: 'flow heading', def: 'A slow, self-sustained swing of rate and wellhead pressure in a well near its stability limit.' },
 fallback: { term: 'liquid fallback', def: 'Liquid that the gas can no longer carry falls back down the tubing below the critical velocity.' },
-intermittent: { term: 'intermittent production', def: 'Producing a weak well in cycles: shut in to build pressure, then open to unload.' } };
+intermittent: { term: 'intermittent production', def: 'Producing a weak well in cycles: shut in to build pressure, then open to unload.' },
+ballooning: { term: 'ballooning', def: 'Tubing shortens when its inside pressure rises more than the outside (and lengthens the other way).' },
+fictitious: { term: 'fictitious force', def: 'Packer bore area times the inside minus outside pressure at the packer; above zero it buckles the tubing.' },
+slackoff: { term: 'slack-off', def: 'Tubing weight set down on a landed packer.' },
+sealtravel: { term: 'seal travel', variants: ['space-out'], def: 'The seals\' up and down movement over all steps; with a margin, the seal length needed.' } };
 
 var faq = [
 { id: 'pressure', q: 'Which pressure goes where in the Well Test Simulator?', a: [L([

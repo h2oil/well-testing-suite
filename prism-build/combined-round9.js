@@ -11076,7 +11076,13 @@ S('welldyn', 'Bean up on the toolbar, or Foamer ppm On, and watch it unload; Mar
 { id: 'wdgl', title: 'Unload a gas-lift well step by step', purpose: 'Valve by valve from a killed well to lifting.', steps: [
 S('wellperf', 'Load the Gas lift example; when its valve design is done, Use this design in step ④ installs the valves.', 'installed valves'),
 S('welldyn', 'Preset Gas-lift unloading, Apply preset, Play; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),
-S('welldyn', 'Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer to unload fully). Export or save a case.')] }];
+S('welldyn', 'Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer to unload fully). Export or save a case.')] },
+{ id: 'integ', title: 'Check the casing and tubing for a test', purpose: 'Burst, collapse and triaxial checks for the test pressures.', steps: [
+S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings'),
+S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },
+{ id: 'apb', title: 'Space out the seals and check annulus pressure', purpose: 'Tubing movement and trapped-annulus pressure over the test steps.', steps: [
+S('testlog', 'Log the periods of the test.', 'periods'),
+S('integrity', 'Steps from the Test Data Sheet on ④: seal length; heating steps on ⑤: annulus pressure against MAASP.')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },
@@ -11107,7 +11113,11 @@ afterflow: { term: 'afterflow', def: 'Flow from the formation into the well afte
 driftflux: { term: 'drift flux', variants: ['drift-flux'], def: 'A two-phase model: the gas moves at the mixture velocity times a profile factor plus a drift velocity.' },
 flowheading: { term: 'flow heading', def: 'A slow, self-sustained swing of rate and wellhead pressure in a well near its stability limit.' },
 fallback: { term: 'liquid fallback', def: 'Liquid that the gas can no longer carry falls back down the tubing below the critical velocity.' },
-intermittent: { term: 'intermittent production', def: 'Producing a weak well in cycles: shut in to build pressure, then open to unload.' } };
+intermittent: { term: 'intermittent production', def: 'Producing a weak well in cycles: shut in to build pressure, then open to unload.' },
+ballooning: { term: 'ballooning', def: 'Tubing shortens when its inside pressure rises more than the outside (and lengthens the other way).' },
+fictitious: { term: 'fictitious force', def: 'Packer bore area times the inside minus outside pressure at the packer; above zero it buckles the tubing.' },
+slackoff: { term: 'slack-off', def: 'Tubing weight set down on a landed packer.' },
+sealtravel: { term: 'seal travel', variants: ['space-out'], def: 'The seals\' up and down movement over all steps; with a margin, the seal length needed.' } };
 
 var faq = [
 { id: 'pressure', q: 'Which pressure goes where in the Well Test Simulator?', a: [L([
@@ -11344,7 +11354,7 @@ shots: S('Analog Signal', ['#as_type', '#as_lo']) })
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['wts', 'testlog', 'bottomsup', 'casing', 'flowline', 'lineheat', 'pipesz'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['wts', 'testlog', 'bottomsup', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
 var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
@@ -11518,7 +11528,7 @@ casing: {
   what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],
   when: ['Plan a kill, a circulation or a [[glossary#cushion|cushion]].', 'Get the tubing volume for [[bottomsup]].'],
   steps: [
-    { t: 'Select **Casing & Tubing** in **Well Test & Flowlines**.', shot: 'view' },
+    { t: 'Select **Casing & Integrity** in **Well Test & Flowlines**; this page is its first tab.', shot: 'view' },
     { t: 'Choose the **Casing** ① and the **Tubing** ②.' },
     { t: 'Enter the **Casing Length** ③ and the **Tubing Length**.' },
     { t: 'Select **Calculate** ④.' },
@@ -11537,9 +11547,54 @@ casing: {
   tips: ['“does not fit inside the casing ID”: choose a smaller tubing or a larger casing.'],
   pitfalls: ['Plain pipe: no allowance for couplings or packers.'],
   refs: [{ std: 'API Spec 5CT', note: 'sizes, weights, drift' }],
-  related: ['bottomsup', 'wellkill', 'complfluids'],
+  related: ['integrity', 'bottomsup', 'wellkill', 'complfluids'],
   shots: [{ id: 'view', view: 'both', alt: 'Casing and Tubing Size page', caption: 'The page as it opens',
     callouts: [{ sel: '#ct_cas', n: 1 }, { sel: '#ct_tub', n: 2 }, { sel: '#ct_cl', n: 3 }, { sel: '#pgBody .btn-primary', n: 4 }] }],
+},
+
+integrity: {
+  route: 'integrity', reviewed: 'v5.2', reviewedSrc: '03456d10', units: 'dual',
+  keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP'],
+  notDocumented: [{ pattern: '^ig_', why: 'model-backed inputs on tabs ① to ⑤, labelled on the page and in the Notes' }],
+  purpose: 'Screening checks of the casing and the test string for the well of [[wellperf]]: load cases, packer forces and annulus pressure.',
+  what: ['Strings, survey and temperatures come from the Well Performance model; grades, packer and steps are saved with it. Every method is provisional: a screening check, not a design certification.'],
+  when: ['Before a test: will the tubing and casing take the test pressures?', 'Packer forces and the seal length for the operating steps.', 'Annulus pressure when the well heats up.'],
+  steps: [
+    { t: 'Describe the well on [[wellperf]] ③ (survey, tubing, casing).' },
+    { t: 'Select **Casing & Integrity** in **Well Test & Flowlines**, then the **Integrity** tab.' },
+    { t: 'On **① Well & pipe** give each string a grade or ratings, the packer and the fluids.' },
+    { t: '**② Load cases**: tick the cases, the test and injection pressures and the design factors.' },
+    { t: '**④ Test string**: add the steps (a set step first), or **Steps from the Test Data Sheet**.' },
+    { t: '**⑤ Annulus pressure**: tick the annuli and add heating, bleed or top-up steps.' },
+    { t: 'Read the boxes and the **Integrity summary**; **③ Limit plot** shows the triaxial envelope.' },
+  ],
+  inputs: [
+    { label: 'Ratings', text: 'Burst: Barlow on 87.5 % of the wall unless entered. Collapse only as entered: without it the check reads "collapse rating needed".' },
+    { label: 'Load cases', text: 'Tubing leak, annulus test, gas to surface, injection, shut-in on oil, full evacuation, tubing evacuated. [[glossary#sithp|SITHP]]: entered, Test Data Sheet, shut-in solve or p̄r less a column; the source is shown.' },
+    { label: 'Steps', text: 'Tubing and casing pressures, temperature and rate per step, each relative to the set step. [[glossary#slackoff|Slack-off]] needs a landed packer.' },
+    { label: 'Annuli', text: 'Volume from the strings or entered; water and brine properties from the B_w correlation, others entered; gas cap, [[glossary#ballooning|ballooning]].' },
+  ],
+  outputs: [
+    { label: 'Load cases, Triaxial check', text: 'Safety factor per case and string with the governing depth; positive axial load = tension; dogleg bending included.' },
+    { label: 'Test-string movement, Packer forces', text: 'Piston, ballooning, buckling and temperature; packer force, [[glossary#fictitious|fictitious force]]; [[glossary#sealtravel|seal travel]] over all steps + {{2|length}} margin (assumed): Space-out.' },
+    { label: 'Annulus temperatures, Annulus pressure build-up', text: 'Conduction-only annulus temperatures; pressure per step against MAASP and the burst / collapse ratings.' },
+  ],
+  verdicts: [
+    { mark: '✓', match: 'every load case is within', text: 'All cases at or above their design factors.' },
+    { mark: '✗', match: 'below its design factor', text: 'A case fails: see the governing row.' },
+    { mark: '⚠', match: 'collapse rating needed', text: 'A check is open, never passed: enter the rating.' },
+    { mark: '⚠', match: 'has no tubing string', text: 'Add the tubing on Well Performance ③.' },
+    { mark: '✗', match: 'no volume', text: 'Enter the annulus volume or add the strings.' },
+    { mark: '⚠', match: 'not a design certification', text: 'The provisional label of every block.' },
+  ],
+  example: { title: 'Burst rating of the L80 production casing',
+    setup: ['OD {{7|lengthSmall}}, wall {{0.362|lengthSmall|3}}, minimum yield {{80000|pressure|0}}.'],
+    result: ['Barlow burst {{7240|pressure|0}}.'],
+    check: { kind: 'compute', fn: 'WTS_wp_integrity.ratings', tol: 1e-6, input: { od_in: 7, wall_in: 0.362, Yp_psi: 80000 }, expect: { burst_psi: 7240 } } },
+  tips: ['Use the Casing & Tubing selection on ① to fill the strings from the casing page.'],
+  pitfalls: ['Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.'],
+  noRefs: 'Barlow, Lamé, von Mises, Lubinski 1962, Hammerlindl 1977 and Halal & Mitchell 1994: provisional, own arithmetic.',
+  related: ['wellperf', 'casing', 'testlog'],
 },
 
 flowline: {
@@ -43472,7 +43527,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var NS = _NS(), TL = G.WTS_testlog, ids = [];
             if (TL && typeof TL.periods === 'function') { try { ids = (TL.periods() || []).map(function (p) { return p.id; }); } catch (e) { ids = []; } }
             var r = NS.steps && typeof NS.steps.fromTestlog === 'function' ? NS.steps.fromTestlog(ids, {}) : { ok: false, code: 'MISSING_ENGINE' };
-            if (r && r.ok && Array.isArray(r.steps)) { var w = _write({ steps: r.steps }); ST.msg = w && w.ok ? 'ℹ ' + r.steps.length + ' steps copied from the Test Data Sheet (tab ④).' : ST.msg; }
+            // the copied periods replace the other steps; the user's set step (the reference state of every movement) is kept (5.2 integration)
+            if (r && r.ok && Array.isArray(r.steps)) { var curI = G.WTS_integrity_page.read() || {}, keepSet = (Array.isArray(curI.steps) ? curI.steps : []).filter(function (s) { return s && s.kind === 'set'; }).slice(0, 1);
+                var w = _write({ steps: keepSet.concat(r.steps).slice(0, 20) }); ST.msg = w && w.ok ? 'ℹ ' + r.steps.length + ' steps copied from the Test Data Sheet (tab ④).' : ST.msg; }
             else ST.msg = 'ℹ ' + (r && r.code === 'NOT_BUILT' ? 'The test-string steps are not available in this build.' : (r && r.errors && r.errors[0]) || 'No Test Data Sheet periods to copy.');
             _paint(); window_calc(); return;
         }

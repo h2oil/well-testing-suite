@@ -12,6 +12,7 @@
 //         without an inner collapse rating, never ok)
 //   I52-4 the integrity record with 20 steps and a 20-item chain stays ≤ 24 kB and is written; the methods register lists every integrity.*
 //         key of §5.2.6 once (no DUP), none verified
+//   I52-5 "Steps from the Test Data Sheet" (L1 button) takes L2's steps.fromTestlog answer: the periods replace the steps, the user's set step stays
 'use strict';
 
 const F = require('./_v5x-52-shapes.js');
@@ -138,6 +139,24 @@ module.exports = [
       L.forEach((x) => assert.notStrictEqual(x.status, 'verified', x.key + ' not verified'));
       const warn = typeof W.WTS_methods.warnings === 'function' ? W.WTS_methods.warnings() : [];
       assert.ok(!(warn || []).some((x) => x && x.code === 'DUP' && /^integrity\./.test(x.key || '')), 'no DUP among integrity keys');
+    },
+  },
+  {
+    name: 'I52-5 Steps from the Test Data Sheet: L2 steps replace the steps, the set step is kept',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      seed(app); open(app);
+      const rows = [{ t: 0, whp_psig: 900, csg_psig: 40, wht_F: 110, period: 'F1', oil: { rate_stbd: 800 } }, { t: 1, whp_psig: 950, csg_psig: 42, wht_F: 112, period: 'F1', oil: { rate_stbd: 820 } }];
+      W.WTS_testlog_store = { load: () => ({ rows: rows, setup: {} }) };
+      app.click(app.find('#ig_root [data-act="steps"]')); app.flush(50);
+      const S = W.WTS_wp_model.read().integrity.steps;
+      assert.ok(/steps copied from the Test Data Sheet/.test(app.el('ig_msg').textContent), 'message: ' + app.el('ig_msg').textContent);
+      assert.strictEqual(S[0].id, 'set', 'the user set step stays first');
+      assert.ok(S.length >= 2 && S.slice(1).every((x) => /^testlog:/.test(x.source)), 'copied steps: ' + JSON.stringify(S.map((x) => x.source)));
+      const last = S[S.length - 1]; assert.strictEqual(last.thp_psig, 950, 'last reading of the period');
+      const r = W.WTS_wp_integrity.stringForces(W.WTS_wp_model.read(), S);
+      assert.ok(r && r.ok, 'string forces run on the copied steps');
     },
   },
 ];
