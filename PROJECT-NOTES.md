@@ -60,7 +60,10 @@ marks were edited mid-run; Round 9 rebuilt) → 2,931 / 2,931. welldyn-validate 
 1.05; both 1.508, ck2 1.007, cushion 1.089, line 0.964, surge 1.013); wts3d-test 147/149 (the two CRLF checks on LF); help-shots --check ok
 (8192 MB; 227 files, 8,166,972 B); build-user-guide --check ok; publish-site --check ok (238 files); ux-layout-check --web ok (136 checks);
 perf-budget ok (html 14,170 kB, startup ratio 8.41 ≤ 12.68); build-live --out / --check ok (306 files); acct-hash value unchanged
-(sha384-bje9GPPG…); no server/ or 66–69 change, so server tests not run; no DB migration. GUI sweep: SWEEP_PLACEHOLDER
+(sha384-bje9GPPG…); no server/ or 66–69 change, so server tests not run; no DB migration. GUI sweep: --quick on aga3, testlog, prism, wellperf, welldyn, historian,
+home, buildup and _header (44 views, 558 clicks, 42 downloads, 513 s) 0 errors / warnings / cosmetic, 6 info (PRiSM tab 1 / Tools time
+budget, three DFIT and one Quick Report menu real-click fallbacks); the full mode on aga3 + oilgas with the Metric, decimal-comma and phone
+passes and --mobile on oilgas: 0 findings.
 
 ---
 
