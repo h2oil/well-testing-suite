@@ -63,6 +63,9 @@ module.exports = [
       assert.ok(app.win.WTS_report && typeof app.win.WTS_report.fingerprint === 'function', 'patch applied');
       SNAP[0].run(app, assert);
       SNAP[1].run(app, assert);
+      const snaps = JSON.parse(app.win.localStorage.getItem('wts_report_snapshots') || '{}');
+      Object.keys(snaps).forEach((k) => assert.ok(Buffer.byteLength(JSON.stringify(snaps[k])) <= 60 * 1024, 'snapshot ≤ 60 kB per page (plan §4.7 gate): ' + k));
+      assert.ok(Object.keys(snaps).length >= 10, 'ten snapshots measured');
     },
   },
   {
@@ -213,7 +216,7 @@ module.exports = [
     run(app, assert) {
       const W = app.win;
       const csv = (items) => W.WTS_resultsToCSV(app.toWin({ title: 'T', subtitle: '', exported: 'x', unitSystem: 'metric', client: [], inputs: [], results: [{ title: 'R', items }] }));
-      const row = (text, label) => { const lines = text.trim().split('\r\n'); const l = lines.find((x) => x.indexOf(label) !== -1); return l; };
+      const row = (text, label) => { const lines = text.trim().split('\r\n'); const l = lines.find((x) => x.indexOf(',' + label + ',') !== -1 || x.indexOf(',"' + label + '",') !== -1); return l; };
       const cases = [
         ['Upstream', '1400.9 psig (9659 kPa(g))', '1400.9', 'psig'],               // metering-r05 companion
         ['Pressure drop', '684 psi (684 kPa) (9,9%)', '684', 'psi'],
@@ -230,6 +233,12 @@ module.exports = [
         ['Gas Rate (MMSCF/D)', '4.103', '4.103', 'MMSCF/D'],
         ['Gas Rate (MSCF/D)', '4,103.2', '4103.2', 'MSCF/D'],
         ['Duration', '3 – 5 minutes', '', ''],                                       // 4.7 crosscut-04 unchanged
+        ['Clock', '12:30', '', ''],                                                  // text stays text (the separator is kept)
+        ['Elapsed', '00:12:30', '', ''],
+        ['Stage', '2nd stage', '', ''],
+        ['Separator', '3-phase', '', ''],
+        ['Gas Rate 2 (SCF/hr)', '170,966 (4,841 Sm³/h)', '170966', 'SCF/hr'],          // companion right after the number; unit from the label
+        ['Ratio', '12.5%', '12.5', '%'],
       ];
       const text = csv(cases.map(([l, v]) => ({ type: 'value', label: l, value: v })));
       cases.forEach(([l, v, n, u]) => {
@@ -443,6 +452,49 @@ module.exports = [
         assert.ok(r && r.method === 'override' && got && /Prepared \/ checked \/ approved/.test(got.body) && !/qr-controls/.test(got.body), 'override received the body');
         assert.strictEqual(app.opened.length, opened, 'no print window on the override path');
       } finally { W.WTS_exportJobReport = keep; W.__reportOverride = undefined; }
+    },
+  },
+  {
+    name: 'RV13 canonical re-collection over the ten RS1 pages (+ chokecnv, outside the unit re-run list → as shown + ctx): fingerprint equal in every context, page restored; job fingerprint invariant',
+    wp: WP, opts: OPTS, timeoutMs: 240000,
+    async run(app, assert) {
+      const W = app.win, R = W.WTS_report;
+      const PAGES = { aga3: 'calcAGA3', oilgas: 'calcOilGas', choke: 'calcChoke', gascalc: 'calcGasVel', seprate: 'calcSepRate',
+        flareghg: null, esdhi: '#wts_esdhi_calc', hydrate: null, gasdeliv: null, oilipr: null, chokecnv: null };
+      const shown = () => JSON.stringify(W.collectPageReport(app.el('pgBody'), { charts: false }).results);
+      const ctxs = [['metric', false], ['imperial', true], ['metric', true]];
+      const set = (u, dc) => { W.WTS_units.setSystem(u); app.flush(30); W.WTS_a11y.decimalComma(dc); app.flush(30); };
+      for (const r of Object.keys(PAGES)) {
+        app.hook.nav(r); app.flush(200);
+        if (PAGES[r] && PAGES[r][0] === '#') { app.click(PAGES[r].slice(1)); app.flush(50); }
+        else if (PAGES[r] && typeof W[PAGES[r]] === 'function') { W[PAGES[r]](); app.flush(50); }
+        const base = R.fingerprintSync();
+        const asIs = r === 'chokecnv';   // a host page outside the unit re-run list (and not a Round-5 page): taken as shown + ctx
+        for (const [u, dc] of ctxs) {
+          set(u, dc);
+          const before = shown();
+          const f = R.fingerprintSync();
+          if (asIs) assert.notStrictEqual(f.hex16, base.hex16, r + ' ' + u + (dc ? ' 1,5' : '') + ': taken as shown, tagged with its context');
+          else assert.strictEqual(f.hex16, base.hex16, r + ' ' + u + (dc ? ' 1,5' : '') + ': same fingerprint as Imperial');
+          app.flush(30);
+          assert.strictEqual(shown(), before, r + ' ' + u + (dc ? ' 1,5' : '') + ': the shown page is restored');
+          assert.strictEqual(W.WTS_units.getSystem(), u); assert.strictEqual(W.WTS_a11y.decimalComma(), dc);
+          set('imperial', false);
+        }
+        W.WTS_snapshotNow();
+      }
+      // job fingerprint with the L1 / L2 / L3 shaped sections, rates and the ten snapshots: invariant over the display context
+      installMocks(W, app);
+      app.hook.nav('home'); app.flush(30);
+      const job = () => R.fingerprintSync(R.jobModel({ template: 'final', canonical: true })).hex16;
+      const j0 = job();
+      for (const [u, dc] of ctxs) { set(u, dc); assert.strictEqual(job(), j0, 'job fingerprint ' + u + (dc ? ' 1,5' : '')); set('imperial', false); }
+      // the active page captured in Metric is re-collected canonically: same job fingerprint as its Imperial capture
+      app.hook.nav('aga3'); app.flush(200); W.calcAGA3(); app.flush(50);
+      set('metric', false); W.WTS_snapshotNow();
+      assert.ok(JSON.parse(W.localStorage.getItem('wts_report_snapshots')).aga3.ctx, 'aga3 captured in Metric');
+      assert.strictEqual(job(), j0, 'job fingerprint unchanged with the active page captured in Metric');
+      set('imperial', false);
     },
   },
 ];

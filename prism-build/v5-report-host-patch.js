@@ -283,26 +283,40 @@ function __v5Fp(m) {
     }).catch(() => { const h = __v5Hash16(c); return { hex16: h, full: h, algo: 'hash16' }; });
 }
 // ── canonical re-collection of the active page (R-FP): Imperial + point decimal, collect, then restore the user's context ──
-const __V5_CANON_ASIS = { wellperf:1, welldyn:1, buildup:1, historian:1, modbus:1, wellos:1, wts:1 };   // recompute asynchronously: as shown + ctx
+const __V5_CANON_ASIS = { wellperf:1, welldyn:1, buildup:1, historian:1, modbus:1, wellos:1, wts:1, prism:1, dca:1, pta:1 };   // recompute asynchronously / field units only: as shown + ctx
 function __v5Collect() { const b = $('pgBody'); return b ? collectPageReport(b, { charts:false }) : null; }
-function __v5CanonicalModel(route) {
-    if(route && route !== page) return null;                 // only the active page can be re-collected
+// Run fn in the canonical display context (Imperial, point decimal) and restore the user's context in finally. Re-entrant: inside a
+// switch, or when the user is already canonical, fn runs as it is. Snapshots are not taken while switched (__v5CanonBusy).
+function __v5InCanon(fn) {
     const ctx = __v5Ctx();
-    if(__v5CtxCanon(ctx)) return __v5Collect();
-    if(__V5_CANON_ASIS[page]) { const m = __v5Collect(); if(m) m.ctx = ctx; return m; }
+    if(__v5CanonBusy || __v5CtxCanon(ctx)) return fn();
     const U = window.WTS_units, A = window.WTS_a11y;
-    let m = null;
     __v5CanonBusy = true;
     try {
         if(ctx.decimalComma && A && typeof A.decimalComma === 'function') A.decimalComma(false);
         if(ctx.units === 'metric' && U && typeof U.setSystem === 'function') U.setSystem('imperial');
-        m = __v5Collect();
+        return fn();
     } finally {
         try { if(ctx.units === 'metric' && U && typeof U.setSystem === 'function') U.setSystem('metric'); } catch(e) {}
         try { if(ctx.decimalComma && A && typeof A.decimalComma === 'function') A.decimalComma(true); } catch(e) {}
         __v5CanonBusy = false;
     }
-    return m;
+}
+// A page is re-collected canonically only when a context switch re-runs its shown results synchronously: the plug-in calculators (their own
+// unit listeners) and the host pages listed in __UNIT_RECALC. A host page outside that list would keep its old text (units) or lose its result
+// boxes (the decimal-comma re-render), and the asynchronous pages would be collected half-way: those are taken as shown, tagged with ctx.
+const __V5_CANON_OWN = { esdhi:1, esdlo:1, hydrate:1, liquidline:1, pipelife:1 };   // Round-5 pages: re-run from their own unit listeners
+function __v5AsIs(p) {
+    if(__V5_CANON_ASIS[p] || _REPORT_SKIP[p]) return true;
+    const reg = !!(window.WTS_calcRegistry && window.WTS_calcRegistry[p]);
+    return !reg && !__UNIT_RECALC[p] && !__V5_CANON_OWN[p];
+}
+function __v5CanonicalModel(route) {
+    if(route && route !== page) return null;                 // only the active page can be re-collected
+    const ctx = __v5Ctx();
+    if(__v5CtxCanon(ctx)) return __v5Collect();
+    if(__v5AsIs(page)) { const m = __v5Collect(); if(m) m.ctx = ctx; return m; }
+    return __v5InCanon(() => __v5Collect());
 }
 // ── job-level report model (5.1 R0-C1): the sections _rtBuild renders, as data ──
 function __v5KeyResult(s) {   // the summary's key result (same rule as _rtBuild keyResult)
@@ -321,7 +335,10 @@ function __v5Tpl(opts) {
 }
 function __v5JobModel(opts) {
     opts = opts || {};
-    const tpl = __v5Tpl(opts), canonical = !!opts.canonical;
+    return opts.canonical ? __v5InCanon(() => __v5JobModelIn(opts, true)) : __v5JobModelIn(opts, false);
+}
+function __v5JobModelIn(opts, canonical) {
+    const tpl = __v5Tpl(opts);
     const order = [...document.querySelectorAll('.nav-btn[data-p]')].map(b => b.dataset.p);
     const captured = Object.keys(_reportSnaps).filter(k => !_REPORT_SKIP[k] && _reportSnaps[k]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
     const placed = {}; tpl.sections.forEach(s => { if(s.type === 'pages') s.pages.forEach(k => { placed[k] = 1; }); });
@@ -332,9 +349,15 @@ function __v5JobModel(opts) {
         ks.forEach(k => { if(pages.indexOf(k) === -1) pages.push(k); });
     });
     const out = [], ci = getClientInfo();
+    // canonical build: the active page's snapshot taken in another context is replaced by its canonical re-collection (we are switched here)
+    const over = {};
+    if(canonical && page && _reportSnaps[page] && !__v5CtxCanon(__v5CtxOf(_reportSnaps[page])) && !__v5AsIs(page)) {
+        const m = __v5Collect();
+        if(m && m.results.length) over[page] = { title: m.title, subtitle: m.subtitle, inputs: m.inputs, results: m.results, at: _reportSnaps[page].at };
+    }
+    const snapOf = k => over[k] || _reportSnaps[k];
     const snapSecs = (k, detail, part) => {
-        let s = _reportSnaps[k], ctx = __v5CtxOf(s);
-        if(canonical && !__v5CtxCanon(ctx) && k === page && !__V5_CANON_ASIS[k]) { const m = __v5CanonicalModel(); if(m) { s = { title: m.title, subtitle: m.subtitle, inputs: m.inputs, results: m.results }; ctx = { units: 'imperial', decimalComma: false }; } }
+        const s = snapOf(k), ctx = __v5CtxOf(s);
         const tag = __v5CtxCanon(ctx) ? null : ctx;
         const add = (list, kind) => list.forEach(sec => out.push({ type: 'page', page: k, part, title: sec.title, items: sec.items, kind, ctx: tag }));
         if(detail !== 'results') add(s.inputs, 'input');
@@ -344,7 +367,7 @@ function __v5JobModel(opts) {
     tpl.sections.forEach(s => {
         const head = s.heading;
         if(s.type === 'summary') {
-            const rows = pages.map((k, i) => __v5Cells([String(i + 1).padStart(2, '0'), _reportSnaps[k].title, __v5KeyResult(_reportSnaps[k]), String(_reportSnaps[k].at || '').slice(0, 16)]));
+            const rows = pages.map((k, i) => __v5Cells([String(i + 1).padStart(2, '0'), snapOf(k).title, __v5KeyResult(snapOf(k)), String(snapOf(k).at || '').slice(0, 16)]));
             if(wantPrism && P.html) rows.push(__v5Cells([String(pages.length + 1).padStart(2, '0'), 'PRiSM Well Test Analysis', P.key, '—']));
             if(rows.length) out.push({ type: 'summary', part: head || 'Summary', title: head ? 'Pages in this report' : 'Calculators in this report', items: [{ type: 'table', head: ['#', 'Calculator', 'Key result', 'Captured'], rows, volatileCols: [3] }] });
         } else if(s.type === 'client') {
@@ -720,9 +743,10 @@ function __v5ResClean(v) {
     const m = /^([-+−]?(?:\d[\d,.]*\d|\d|[.,]\d+)(?:[eE][-+]?\d+)?)(\s*)(.*)$/.exec(s);
     if(!m) return s;
     let rest = m[3].replace(/\s*\|.*$/, '');
-    rest = rest.replace(/\s+\((?:[^()]|\([^()]*\))*\)/g, '').trim();           // companions "(9,659 kPa(g))", "(9,9%)", "(+ margin: -1.9 °C)"
-    if(/(^|\s)[-+−]?\d/.test(rest)) return null;                        // a second number: composite
-    return (m[1] + (rest ? (/^[%°]/.test(rest) ? '' : ' ') + rest : '')).trim();
+    if(m[2] && /^\(/.test(rest)) rest = ' ' + rest;                               // a companion right after the number: "170,966 (4,841 Sm³/h)"
+    rest = rest.replace(/\s+\((?:[^()]|\([^()]*\))*\)/g, '').trim();        // companions "(9,659 kPa(g))", "(9,9%)", "(+ margin: -1.9 °C)"
+    if(/(^|\s)[-+\u2212]?\d/.test(rest)) return null;                           // a second number after a space: composite
+    return rest ? m[1] + (m[2] || '') + rest : m[1];                               // the separator is kept ("12:30", "2nd stage" stay text)
 }
 // ── Export results as CSV / JSON (P9) ──` }] },
 ];
