@@ -1997,6 +1997,35 @@ Gates: `integ-apb` 10 / 10 and `integ-apbui` 7 / 7 (`--sources` and `--html`; al
 and www vs `v52/w0`, within +10 %); `int-v5` IV1 still red by design (now lists only the L1 / L2 names).
 
 
+
+##### Integration and release record (2026-12-05, branch `v52/int` from `70725a1`)
+
+Merged with --no-ff in the plan order: `v52/w0`, `v52/L1`, `v52/L2`, `v52/L3`. Conflicts only in PROJECT-NOTES.md and these records (union);
+the lanes' source file sets were disjoint and every lane source / test file equals its lane copy (checked per file against `v52/w0`), every
+added line of each lane's plan record and notes is in the result. No host patch script in 5.2 (X-D8); the seven existing patches re-applied with
+`--apply` are no-ops ("already"). Round 9 rebuilt (LF), www synced. Owner decisions O52-1 … O52-9 and XO-1 at their defaults.
+
+Seams found by `int-v52` (new, 5 tests) on the fixture well with steps and an APB chain — each lane had tested against stubs:
+- **I-1** the APB result box sat in the hidden tab-⑤ input pane: not in `#ig_res`, not in the report or the Well Integrity Check template, and
+  `WTS_state.integrity.apb.worst` stayed null. `WTS_integrity_ext.apb.render(ctx)` now moves `#ig_apb_res` into `ctx.box('apb')` and sets
+  `ctx.state.apb.worst`; the Integrity summary lists the worst annulus.
+- **I-2** an extension's write through `WTS_integrity_page.write` looked like "another writer" to the page, which then ran every `reset()`;
+  L3's `reset()` wrote empty APB rows, so the first edit on tab ⑤ wiped the chain (and a project open would have wiped the opened rows). The writer
+  marks its own writes (`WTS_integrity_page.busy`), the page skips reset / repaint for them, and `apb.reset()` drops its cache only (AU6 updated).
+- **I-3** one Notes box cut at 590 characters dropped the test-string and APB lines mid-sentence, and the APB box's own Notes (≈ 700) exceeded the
+  report's 600-character note limit. Notes are packed whole into boxes of ≤ 580; an extension with `ownNotes:true` (apb) is not repeated.
+- **I-4** the extension slots followed name order (apb before tsf), breaking the frozen box order; slots now follow `ext.tab` (tsf 4, apb 5).
+- **I-5** the extension tables were not scroll-wrapped / `.wp-tw` was scoped to `#wp_root`: tables wrapped, `#ig_root .wp-tw` / `.wp-v` styles added;
+  tsf verdict lines carry their colour (v3-ux); the tsf note "seal margin 2 ft" is converted in Metric (units-f47 UA10).
+- **I-6** "Steps from the Test Data Sheet" replaced the user's set step: the copied periods now replace the other steps and the set step is kept.
+Lane tests adjusted to the integrated page: integ-page IP1 / IP2 (all ten boxes in frozen order, Notes per box), integ-tsfui TUI1 / TUI6 (inline
+colour styles), integ-apbui AU6 (reset semantics).
+
+Help (O52-1 default, measured need, no new shots): the `integrity` guide (welltest routes, GUIDE_PENDING empty), the casing step through the hub,
+two tasks (integ, apb; the task limit 10–18 → 10–20) and four glossary terms (ballooning, fictitious force, slack-off, seal travel). Measured +4,475 B
+welltest (cap 37.26 → 41.74 kB), +1,236 B start (23.1 → 24.34 kB), SUM_CAP 393.2 → 398.92 kB (398,908), GZIP_CAP 136.5 → 138.45 kB (138,361) —
+below the plan estimate. Shots re-taken because the pages changed (home phone view: the hub; release notes d + p): images 8,173,876 of 8,270,000 B.
+
 ---
 
 ### 5.3 — Blowout, kill and test-string hydraulics

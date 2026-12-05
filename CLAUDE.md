@@ -293,6 +293,31 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   `screen`, all wells `wells`, envelope bean `null` = none), buildup `analyse` (refs id / inputHash), DFIT (route prism,
                                   kind dfit), welldyn `wdRun` at the run end; never on cancel / failure. 36 adds PRiSM_reportModel() + Tab-7 workbook;
                                   47 adds the native historian writer opt-in (o.writer:'native' / wtspref_hist_xlsx_native, ≤ 2,000,000 cells)
+  5.2 files (docs/V5X-PLAN.md §5.2; fixture tests/_v5x-52-shapes.js VERSION v5x-52-4, hash-pinned in v5x-52-shapes X52-1 and v5-shapes V5S8;
+  every method provisional / assumption, "screening — not a design certification"; field units inside):
+  49-calc-wp-integ-loads.js     ← (L1) merges into WTS_wp_integrity (never NOT_BUILT on the namespace; loads BEFORE the 5.0 49-calc-wp-integrity.js,
+                                  which keeps validateRec / GRADES): ratings (Barlow 87.5 % wall unless entered; collapse only entered → null =
+                                  "collapse rating needed", never ✓; lameYield_psi engine-only), sithp (user → Test Data Sheet → shutIn(M) → p̄r
+                                  column, source tag), bendingStress 218.166·OD·DLS (the one bending formula, XR-2), loads (seven cases, pressure-area
+                                  axial, Lamé + von Mises at the inner wall, governing + byKind), triaxial (181-point envelope, rating box, reduced-yield
+                                  information curve), pipeFor, vme, reducedYield; production casing + tubing loaded, outer casings rated only
+  49-calc-wp-integ-tsf.js       ← (L2) stringForces (Lubinski / Hammerlindl: piston, ballooning, helical buckling, temperature; free / anchored /
+                                  landed; slack-off only landed; combination strings; every step relative to the set step; seal envelope + 2 ft),
+                                  annulusTemps (concentric radial network on the relax profile, conduction-only annuli, layers per section),
+                                  steps.fromTestlog (last row of each period, source testlog:<id>), TSF_CONST
+  49-calc-wp-integ-apb.js       ← (L3) apb(M, chain, opts): annulus volumes from the strings, thin-wall / Lamé ballooning, water / brine α, c from
+                                  WTS_wellbore.rhoAt (PROPS_EXTRAPOLATED outside 260 °F / 5,000 psia), gas cap on WTS_gaspvt_z, heat / step / bleed /
+                                  top-up chain with the 0 psig floor (assumption), limits = 5.0 compute() MAASP (card mapping) + L1 burst / collapse
+  49-calc-integrity.js          ← the page (route integrity, ids ig_*, hub member of `tubulars` "Casing & Integrity" with casing; tabs ① Well &
+                                  pipe … ⑥ Summary switch input panes only, every result box in #ig_res), WTS_integrity_page.read / write(patch)
+                                  (the ONE 5.2 sub-key writer: read-merge-write, refuses above 24 kB, marks its own writes with .busy, fires
+                                  wts:integrity-changed {keys}), WTS_integrity_ext host (tabHtml / render(ctx) with ctx.box(name) slots ordered by
+                                  ext.tab / act / change / notes (packed into ≤ 590-char Notes boxes unless ext.ownNotes) / csv / reset = another
+                                  writer changed the model, never a write), WTS_state.integrity {ok, verdict, governing, apb.worst, ts}
+  49-calc-integ-tsfui.js, 49-calc-integ-apbui.js ← tabs ④ / ⑤ (WTS_integrity_ext.tsf / .apb; model-backed cards data-no-persist, writes only
+                                  through WTS_integrity_page.write; ig_apb_p0 / t0 / gasz / gassg are page scalars)
+                                  5.2 tests: integ-ratings / -loads / -triaxial / -page / -identity, integ-tsf / -annt / -tsfui, integ-apb / -apbui,
+                                  v5x-52-shapes, int-v52 (the lane seams)
   rebuild-check.js              ← fails when the committed HTML is not the build of the current sources (CI)
 manifest.webmanifest, icons/, sw.js ← installable web app (L8; web only — sync-from-main strips the manifest link; sw.js never caches api/…)
   50-a11y.js                    ← keyboard/ARIA/contrast layer + decimal-comma option (Round-6, v3.0)
@@ -620,9 +645,9 @@ wells, privacy). Use one of these `group` labels (old labels are
 mapped by `__NAV_GROUP_ALIAS`); add the key to the host `__NAV_ORDER` to place the button inside its group
 (unknown keys go last). Test System Safety and Fluids & Utilities are full at 8 rows since v3.2 (`cheminj`
 sits right after `hydrate`): a new page there needs a hub or another group. Well Test & Flowlines has 7 of 8 rows since 5.0 (`testlog` right
-after `wts`). Production & Reservoir has 6 of 8 rows
+after `wts`; since 5.2 the casing row is the `tubulars` hub "Casing & Integrity" = casing / integrity). Production & Reservoir has 6 of 8 rows
 since v4.6 (prism, oilgas, solgor, the Well Performance hub, welldyn, buildup — welldyn is its own row after the hub, in `__NAV_ORDER`); DFIT (v3.4) goes inside PRiSM as a workspace mode, not a sidebar row. Keep every group at ≤ 8 rows (`tests/sidebar-nav.test.js`; `ux-layout-check.js`
-measures the fit). **Hubs** (`__NAV_HUBS`: Chokes, ESD Pilots, Separators, Electrical, Well Performance `perf` = wellperf / oilipr / gasdeliv / gaslift since v4.3) are one `.nav-hub`
+measures the fit). **Hubs** (`__NAV_HUBS`: Chokes, ESD Pilots, Separators, Electrical, Well Performance `perf` = wellperf / oilipr / gasdeliv / gaslift since v4.3, Casing & Integrity `tubulars` = casing / integrity since 5.2 — a static hub button in the host markup) are one `.nav-hub`
 row standing for hidden `.nav-hub-member` buttons; each member keeps its own route / `wts_page_<route>` /
 report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release Notes is the
 `#sbReleaseNotes` "What's new" link under `#appVersionLabel`, not a group row; `#sbHelp` ("? Help") sits inline after it.
