@@ -87,6 +87,12 @@
     add(['m3/h', 'm3/hr', 'sm3/h'], 'gasRate', 24 * FT3_PER_M3 / 1000, 0);
     add(['e3m3/d', 'e3sm3/d', '10^3m3/d', '10^3sm3/d', '1000m3/d', '1000sm3/d', 'km3/d'], 'gasRate', FT3_PER_M3, 0);
     add(['e6m3/d', 'e6sm3/d', '10^6m3/d', '10^6sm3/d', 'mmsm3/d'], 'gasRate', 1000 * FT3_PER_M3, 0);
+    // normal cubic metres (0 °C / 101.325 kPa): the volume factor, then referred to the app scf base at conversion (NORMAL below)
+    add(['nm3/d', 'nm3/day'], 'gasRate', FT3_PER_M3 / 1000, 0);
+    add(['nm3/h', 'nm3/hr'], 'gasRate', 24 * FT3_PER_M3 / 1000, 0);
+    add(['lb/h', 'lb/hr', 'lbm/h'], 'massRate', 1, 0);
+    add(['kg/h', 'kg/hr'], 'massRate', 1 / 0.45359237, 0);
+    add(['t/d', 'tonne/d', 'te/d'], 'massRate', 1000 / 0.45359237 / 24, 0);
     add(['bbl', 'stb', 'bbls'], 'liquidVolume', 1, 0);
     add(['m3', 'sm3'], 'liquidVolume', BBL_PER_M3, 0);
     add(['mscf', 'mcf'], 'gasVolume', 1, 0);
@@ -104,10 +110,11 @@
     add(['%', 'pct', 'percent'], 'percent', 1, 0);
     add(['1/64in', '/64', '64ths', '1/64'], 'choke', 1, 0);
     // Gas volumes and rates in Sm³ follow U3 (scaled at conversion time when the basis is 15 °C)
+    var NORMAL = { 'nm3/d': 1, 'nm3/day': 1, 'nm3/h': 1, 'nm3/hr': 1 };
     var SM3 = { 'sm3/d': 1, 'sm3/day': 1, 'sm3/h': 1, 'e3sm3/d': 1, '10^3sm3/d': 1, '1000sm3/d': 1, 'e6sm3/d': 1, '10^6sm3/d': 1, 'mmsm3/d': 1, sm3: 1 };
 
-    var SUFFIX = { temperature: 'F', liquidRate: 'stbd', gasRate: 'mscfd', liquidVolume: 'bbl', gasVolume: 'mscf', length: 'ft', lengthSmall: 'in', time: 'h', percent: 'pct', choke: '64' };
-    var SUFFIX_FAM = { psia: ['pressure', true], psig: ['pressure', false], psi: ['pressure', 'd'], F: ['temperature'], stbd: ['liquidRate'], bwpd: ['liquidRate'], bpd: ['liquidRate'],
+    var SUFFIX = { massRate: 'lbh', temperature: 'F', liquidRate: 'stbd', gasRate: 'mscfd', liquidVolume: 'bbl', gasVolume: 'mscf', length: 'ft', lengthSmall: 'in', time: 'h', percent: 'pct', choke: '64' };
+    var SUFFIX_FAM = { lbh: ['massRate'], psia: ['pressure', true], psig: ['pressure', false], psi: ['pressure', 'd'], F: ['temperature'], stbd: ['liquidRate'], bwpd: ['liquidRate'], bpd: ['liquidRate'],
         mscfd: ['gasRate'], bbl: ['liquidVolume'], mscf: ['gasVolume'], ft: ['length'], in: ['lengthSmall'], h: ['time'], pct: ['percent'], 64: ['choke'] };
 
     function _fin(x) { return typeof x === 'number' && isFinite(x); }
@@ -117,6 +124,11 @@
         var B = G.WTS_baseConditions;
         try { if (B && B.patm && typeof B.patm.resolve === 'function') return B.patm.resolve(14.696).psia; } catch (e) {}
         return 14.696;
+    }
+    function _appBase() {
+        var B = G.WTS_baseConditions, r = null;
+        try { r = B && typeof B.resolve === 'function' ? B.resolve(60, 14.696) : null; } catch (e) { r = null; }
+        return r && _fin(+r.Tb_F) && _fin(+r.Pb_psia) && +r.Pb_psia > 0 ? { Tb_F: +r.Tb_F, Pb_psia: +r.Pb_psia } : { Tb_F: 60, Pb_psia: 14.696 };
     }
     function _gasK(tpl) {
         var basis = tpl && tpl.gasBasis, U = G.WTS_units;
@@ -150,7 +162,7 @@
         }
         var want = typeof fam === 'string' && !SUFFIX_FAM[fam] && fam.indexOf('_') < 0 ? fam : (famOfKey(fam) || {}).family;
         var d = (want ? defs.filter(function (x) { return x.family === want; })[0] : null) || (defs.length === 1 || !want ? defs[0] : null);
-        return d ? { family: d.family, factor: d.factor, offset: d.offset, abs: d.abs, sm3: !!SM3[norm(sp)] } : null;
+        return d ? { family: d.family, factor: d.factor, offset: d.offset, abs: d.abs, sm3: !!SM3[norm(sp)], normal: !!NORMAL[norm(sp)] } : null;
     }
     function unitTable() {
         var out = [];
@@ -180,6 +192,7 @@
             else if (u.abs === true && tf.abs === false) o -= pa;
         }
         if (u.sm3 && (u.family === 'gasRate' || u.family === 'gasVolume')) f *= _gasK(tpl);
+        if (u.normal) { var ab = _appBase(); f *= (ATM_PSIA / ab.Pb_psia) * ((ab.Tb_F + 459.67) / 491.67); }
         return { family: u.family, factor: f, offset: o, abs: u.abs };
     }
     function toCanon(v, sp, key, tpl) { var c = conv(sp, key, tpl, null); return c && _fin(v) ? v * c.factor + c.offset : NaN; }
