@@ -39,6 +39,7 @@ const FILES = [
   'prism-build/tests/zip-shared.test.js', 'prism-build/tests/xlsx-writer.test.js', 'prism-build/tests/xlsx-charts.test.js', 'prism-build/tests/xlsx-page.test.js',
   'prism-build/tests/historian-xlsx.test.js', 'prism-build/tests/reptpl.test.js', 'prism-build/tests/runsnap.test.js', 'prism-build/tests/verify.test.js',
   'prism-build/tests/autoreport.test.js',
+  'prism-build/tests/int-v51.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).

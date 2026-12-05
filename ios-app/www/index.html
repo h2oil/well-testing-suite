@@ -162273,21 +162273,36 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var k = _kind(model);
         var head = { kind: k, title: _str(model && model.title, 200), subtitle: _str(model && model.subtitle, 300),
             client: Array.isArray(model && model.client) ? model.client.map(function (f) { return { label: String(f && f.label || ''), value: String(f && f.value == null ? '' : f.value) }; }) : [] };
+        // 5.1 integration: the Summary-sheet fields and the page's number / unit data travel too, so Verify rebuilds the exact grid
+        // (fromReportModel writes Date / Unit system / Template / Notes rows and reads the Number / Unit columns from model.data)
+        var ctx = _obj(model && model.ctx) ? model.ctx : {};
+        if (model && model.date) head.date = String(model.date);
+        if (ctx.units || (model && _obj(model.data) && model.data.unitSystem)) head.units = String(ctx.units || model.data.unitSystem);
+        if (model && _obj(model.template) && model.template.name) head.template = { id: model.template.id || null, name: String(model.template.name) };
+        if (model && model.notes) head.notes = String(model.notes);
         if (k === 'prism') {
             var d = _clone(model) || {}, inp = _own(d, 'inputs') ? d.inputs : null;
             delete d.inputs;
             return { inputs: inp, outputs: d, head: head };
         }
         if (k === 'job') return { inputs: head.client, outputs: _shownSecs(model.sections), head: head };
-        return { inputs: _shownSecs(model && model.inputs), outputs: _shownSecs(model && model.results), head: head };
+        var pg = { inputs: _shownSecs(model && model.inputs), outputs: _shownSecs(model && model.results), head: head };
+        if (model && _obj(model.data)) pg.data = _clone(model.data);
+        return pg;
     }
     // the model a snapshot was exported from, rebuilt from shown (Verify regenerates the workbook grid from it)
     function modelOf(snap) {
         var sh = snap && snap.shown, h = (sh && sh.head) || {};
         if (!sh) return null;
         if (h.kind === 'prism') { var m = _clone(sh.outputs) || {}; if (sh.inputs != null) m.inputs = _clone(sh.inputs); m.format = 'prism'; return m; }
-        if (h.kind === 'job') return { format: 'wts-report-model', v: 1, kind: 'job', title: h.title, subtitle: h.subtitle, client: _clone(sh.inputs) || [], sections: _clone(sh.outputs) || [] };
-        return { title: h.title, subtitle: h.subtitle, client: _clone(h.client) || [], inputs: _clone(sh.inputs) || [], results: _clone(sh.outputs) || [] };
+        var m2 = (h.kind === 'job') ? { format: 'wts-report-model', v: 1, kind: 'job', title: h.title, subtitle: h.subtitle, client: _clone(sh.inputs) || [], sections: _clone(sh.outputs) || [] }
+            : { title: h.title, subtitle: h.subtitle, client: _clone(h.client) || [], inputs: _clone(sh.inputs) || [], results: _clone(sh.outputs) || [] };
+        if (h.date) m2.date = h.date;
+        if (h.units) m2.ctx = { units: h.units, decimalComma: !!snap.decimalComma };
+        if (h.template) m2.template = _clone(h.template);
+        if (h.notes) m2.notes = h.notes;
+        if (_obj(sh.data)) m2.data = _clone(sh.data);
+        return m2;
     }
     function _methods(route, routes) {
         var M = _built(G.WTS_methods), out = [], want = Array.isArray(routes) && routes.length ? routes : [route];
