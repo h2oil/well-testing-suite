@@ -13,7 +13,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   clean-up advisory on the user's criteria, data checks (CHOKE_RATE through Choke Performance, provisional), sand erosion through the
   Erosional Velocity engine, period ±U95 through `WTS_uncert.budget` when L2 is built, report model (readings / periods / samples / quality),
   hand-offs to PRiSM events + rate history, Gas Deliverability points and Well Performance tests; rows per well in `wts_testlog_rows`
-  (≤ 400 kB). Tests testlog-engine / -page / -handoff / -report (25, all fail on v5/w0).
+  (≤ 400 kB). Tests testlog-engine / -page / -handoff / -report (29). U95 and Import tested against fake engines (L2 builds the real ones).
 
 ## 2026-12-04 — v4.8.1 release: Review fixes
 

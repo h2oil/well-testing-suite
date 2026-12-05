@@ -766,14 +766,17 @@ wellperf-10, crosscut-48-01) are re-check items of their owning lanes only.
 
 **10.1 L1 — Test Data Sheet (2026-12-05, branch `v5/L1` from `v5/w0`).** Owner decisions at their §6 defaults (O5: the `testlog` route).
 Files: `49-calc-testlog-engine.js` (`WTS_testlog`, replaces the Wave-0 stub), `49-calc-testlog.js` (page, route `testlog`, ids `tl_*`), tests
-`testlog-engine` (TE1–TE9), `testlog-page` (TP1–TP8), `testlog-handoff` (TH1–TH5), `testlog-report` (TR1–TR3) — 25 tests, every one fails on
-`v5/w0` and passes on `v5/L1` (`--sources` and `--html` after a Round-9 rebuild). Fixture `_v5-l1-shapes.js` (v5-l1-2) unchanged.
+`testlog-engine` (TE1–TE10), `testlog-page` (TP1–TP11), `testlog-handoff` (TH1–TH5), `testlog-report` (TR1–TR3) — 29 tests, every one fails
+on `v5/w0` (checked for the first 25; TE10 / TP9–TP11 call engine / page functions the stub does not have) and passes on `v5/L1`
+(`--sources`, `--html` after a Round-9 rebuild, and with TZ=Asia/Dubai / America/New_York). Fixture `_v5-l1-shapes.js` (v5-l1-2) unchanged.
 - Numbers vs the fixture: L1-NET-1 1,117.2 STB/d (exact); L1-GOR-1 1,342.642; L1-CUM-1 200 STB / 1,200 STB/d / stable; L1-STAB-1 1.5299 %
   stable, -2 8.3333 % not stable; L1-VAL-TIMEGAP / FROZEN / DUAL rows as pinned; L1-GAS-ID and L1-OILGAS-ID are exact identities
   (`===`) with `WTS_aga3_compute` and the Oil & Gas page (CTL ≠ 1: 75 / 90 °F), also with Patm / μ / k / pc / CO2 / N2 set. R-NET with
   CTL ≠ 1 matches an independent Table 5A / 6A evaluation written in the test (1e-9 relative).
 - Budgets (container Node, vm harness, 1,000 rows of oil meter + orifice gas with a full AGA-3 solve per row): compute ≈ 22 ms (≤ 50),
-  periods + validate ≈ 9–15 ms (≤ 30). Chromium first render not measured separately (gui-sweep render 1 s incl. load).
+  periods + validate ≈ 9–15 ms (≤ 30; also ≤ 30 with a budget engine attached once its memo is warm, TE7). Chromium first render of the
+  page with a 400-row sheet (nav click → periods table, headless, container): 180 ms cold, 136–146 ms warm — **the cold render misses the
+  150 ms budget by ≈ 30 ms** (it includes the host navigation and autosave restore).
 - §11.3 re-checks: CHOKE_RATE runs through the Choke Performance engine `WTS_chokeperf_compute` at its default method (Gilbert liquids,
   isentropic nozzle gas, Cd 0.85), never the host Choke Flow / Dual Choke pages; flagged rows carry `provisional:true` and the D17 label;
   register entry `testlog.chokeRate` provisional, not a default. AGA-3 real names through `AGA3_MAP` (= the fixture's). No strapping
@@ -782,7 +785,9 @@ Files: `49-calc-testlog-engine.js` (`WTS_testlog`, replaces the Wave-0 stub), `4
 - Period ±U95 (plan §4.2 "L1 calls `WTS_uncert.budget`"): wired behind a not-stub check — orifice gas `{basis:'orifice-gas', inputs: the
   row's AGA-3 input (engine names), u_pct: setup.u_pct.gas}`, oil meter `{basis:'liquid-meter', inputs: the R-NET parameter set {m0, m1,
   interval_min, mf, shrink, api_obs, t_hyd_F, t_line_F, bsw_pct, group}, u_pct: setup.u_pct.oil}`, GOR `{basis:'gor', inputs:{gas_pct,
-  oil_pct}}`, on the last row of the R-MEAN window; typed rates carry none; `verified:false` always (O10). Tested with a fake engine only
+  oil_pct}}`, on the last row of the R-MEAN window; typed rates carry none; `verified:false` always (O10); budgets memoised by spec (a keystroke re-runs
+  periods()). `u95` = `{oil_pct, gas_pct, gor_pct, basis}` as the fixture, `basis` a text ('gas: orifice-gas; oil: liquid-meter; GOR: gor
+  (RSS)'), plus the extensions `verified`, `label`, `row`. Tested with a fake engine only
   (TE9): **the integrator must confirm the `inputs` shapes against L2's built `budget`** (the L2 fixture does not freeze them) — until then
   a mismatch gives `u95:null`, never a wrong number. No set-up inputs for u_pct on the page yet (the engine defaults apply).
 - Sand (V5-D2 names `WTS_sandErosion_compute`): the testlog calls the Erosional Velocity page engine `WTS_pipeErosion_compute` (which
@@ -799,13 +804,21 @@ Files: `49-calc-testlog-engine.js` (`WTS_testlog`, replaces the Wave-0 stub), `4
   vs a total liquid meter" — the row has no total-liquid-meter field in the frozen contract. Period segmentation (no `opts.periods`): a
   changed `period` id or an open / choke / close event opens a period; ids P1, P2 … when none is typed; a period with only zero rates and no
   opening event is a shut-in.
-- Import: `WTS_import.map` result rows are taken by grid key; time from `t_ms` with the site zone `tz` as the clock text (TP6, fake engine);
+- Clock text, one wall-time rule: rows made from absolute times (import `t_ms`, historian buckets) get the wall time in the well's site zone
+  (`WTS_wells.meta().tz`), else the importer's zone, else the browser zone, and t continues from the last row's clock — so typed clocks and
+  filled rows never raise a false CLOCK finding (TP10). The engine keeps two clock kinds (date-time, time of day; a time of day after a
+  dated row takes its date and rolls over midnight) and never mixes them in t or in CLOCK (TE10).
+- Import: `WTS_import.map` result rows are taken by grid key; time from `t_ms` through that rule (TP6, fake engine);
   the file picker accepts `.csv` / `.txt` only (`.las` / `.xlsx` go through L2's own entry points when built). The page CSV export uses the
   host cell rule (`WTS_csvCell` when L7 exposes it, else the same rule inline).
-- Gates: smoke 351/351 (the L1 stubs gone from the `[warn]` list); `node --check` ok; the four testlog files `--html` 25/25; v5-shapes,
+- Partly done: period U95 and Import are tested against fake engines only (L2 builds the real ones); the page has no inputs for the
+  per-input uncertainties (`setup.u_pct`; the budget engine's defaults apply); Fill from historian takes four tags (WHP, WHT, casing,
+  separator pressure); MASS as above.
+- Gates: smoke 351/351 (the L1 stubs gone from the `[warn]` list); `node --check` ok; the four testlog files `--html` 29/29;
+  `wts-calc-golden.js --check` both goldens strictly equal; v5-shapes,
   v5-names, v5-patches, v5-w0-units, sidebar-nav, calc-registry, report-snapshots, help-content (6144 MB), calc-g1…g5, calc-proving,
-  calc-new2, calc-f462 / f48 / f481-metering, wp14-fieldtools all pass. `gui-sweep --route testlog` desktop and `--mobile`: 0 errors, one
-  warning each — `#tl_paste_go` "not visible" (it sits inside the collapsed "Paste rows" `<details>`; an empty paste now says so).
+  calc-new2, calc-f462 / f48 / f481-metering, wp14-fieldtools all pass. `gui-sweep --route testlog` desktop and `--mobile` on the final build: 0 findings (an earlier
+  build had one warning, the empty "Append pasted rows" button; an empty paste now says so).
   `v5-names.test.js` (lead file) does not list the four new test files; an ad-hoc scan with its banned list over them and both source files
   finds nothing — the integrator should append them.
 
