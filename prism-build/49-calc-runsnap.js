@@ -583,7 +583,15 @@
         }, function () { return _V('unreadable', { code: 'UNREADABLE' }); });
     }
     // JSON: a snapshot, or a results export (format 'h2oil-wts-results') carrying runSnapshot — its values are compared with snapshot.shown
-    function _numOf(v) { var N = G.WTS_numFormat; try { if (N && typeof N.parse === 'function') { var x = N.parse(String(v)); if (typeof x === 'number' && isFinite(x)) return x; } } catch (e) { /* ignore */ } return null; }
+    // the leading number of a shown value, read by the app's own parser (WTS_numFormat.parse: group marks / decimal comma as shown)
+    function _numOf(v) {
+        var m = /^\s*([-+\u2212]?(?:\d[\d,.\u00a0\u202f']*\d|\d|[.,]\d+)(?:[eE][-+]?\d+)?)/.exec(String(v == null ? '' : v));
+        if (!m) return null;
+        var N = G.WTS_numFormat, t = m[1].replace(/\u2212/, '-');
+        try { if (N && typeof N.parse === 'function') { var x = N.parse(t); if (typeof x === 'number' && isFinite(x)) return x; } } catch (e) { /* ignore */ }
+        var y = Number(t.replace(/[,\u00a0\u202f']/g, ''));
+        return isFinite(y) ? y : null;
+    }
     function _jsonDiff(obj, snap) {
         var sh = snap.shown || {}, out = [];
         function cmp(part, mine, theirs) {
