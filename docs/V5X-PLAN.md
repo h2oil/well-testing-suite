@@ -1112,6 +1112,15 @@ Gates (lane): `node --check` of the extracted main script; smoke 355 / 355; `acc
 `acct-thirdparty`, `privacy-analytics` all green; `int-v5` 4 / 5 (IV1, above); `publish-site --check` ok; `acct-hash.js` value unchanged
 (sha384-bje9GPPG…Ljp8, as on `v51/w0`). Rounds 8, 9 and 10 rebuilt, www synced; no host patch applied to the HTML.
 
+Full sweep (`accept-test --html --integration --workers 1`, 277 files, 2,884 tests, 1,626 s): 11 failures, none in a lane test, all for
+the lead / integrator:
+- `int-v5` IV1: the two 5.1/L2 stubs (by design until L2 merges).
+- `help-content`: guides `historian` and `prism` "not re-reviewed since its page changed" (the reviewedSrc stamps of 47 and 36 moved). The
+  lane does not restamp (help modules are the lead's); the help text is unaffected apart from the new export tick / Tab-7 button.
+- `help-shots` (9 tests): the worker ran out of a 6,144 MB heap in the sweep; alone with 7,168 MB 8 of 9 pass and `--check` reports the shots
+  historian/view and historian/export stale (the export card gained the tick row). They need `help-shots --changed` in the Linux container
+  (image cap headroom to check) at integration.
+
 ---
 
 ### 5.2 — Test string and well integrity — implementation plan (revised after review)
