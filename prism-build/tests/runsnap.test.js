@@ -153,6 +153,13 @@ module.exports = [
       const jm = W.WTS_report.jobModel({ template: 'daily', canonical: true });
       assert.strictEqual(js.fingerprint, (await W.WTS_report.fingerprint(jm)).hex16, 'job');
       assert.strictEqual(js.route, 'job'); assert.deepStrictEqual(J(js.template), { id: 'daily', v: 1 });
+      // a job snapshot lists the methods of every page it reports (the real register: hydrate has entries, oilgas none)
+      page(app, 'hydrate', null); W.WTS_snapshotNow(); app.hook.nav('home'); app.flush(50);
+      const tpl = app.toWin({ id: 'urs5', name: 'H', title: 'H', sections: [{ type: 'pages', heading: 'Pages', pages: ['hydrate', 'oilgas'] }] });
+      const jh = R.fromJob(tpl), want = J(W.WTS_methods.list()).filter((e) => e.usedBy.indexOf('hydrate') !== -1).map((e) => e.key).sort();
+      assert.ok(want.length >= 1, 'the register has hydrate entries');
+      assert.deepStrictEqual(J(jh.methods).map((m) => m.key), want, 'job methods = the union of its pages\' entries');
+      assert.ok(J(jh.methods).every((m) => m.label && m.status && m.source !== undefined), 'label / status / source');
     },
   },
   {
@@ -219,6 +226,28 @@ module.exports = [
         assert.deepStrictEqual(J(b.win.WTS_runSnap.project.read()), runs, 'module round trip (L6)');
         assert.strictEqual(J(b.win.WTS_runSnap.get(L[0].key)).hashes.run, runs.wells.w1[4].hashes.run, 'content kept');
       } finally { b.dispose(); }
+      // a project opened without a runs module does not inherit this device's snapshots (well ids repeat across projects)
+      const other = J(pl); delete other.modules.runs;
+      const c = ctx.loadApp({ idb: 'fake', hostPatches: ['v51-tpl'] });
+      try {
+        await c.win.WTS_store.init(); await settle(c, 10);
+        for (let i = 0; i < 2; i++) { await c.win.WTS_runSnap.keep(bigSnap(c, i, 'w1', 1)); await settle(c, 4); }
+        assert.strictEqual(J(c.win.WTS_runSnap.list('w1')).length, 2, 'two local snapshots');
+        const r2 = c.win.WTS_project.loadFromObject(c.toWin(other)); await Promise.all((r2 && r2._waits) || []); await settle(c, 20);
+        assert.strictEqual(J(c.win.WTS_runSnap.list()).length, 0, 'cleared by the Open of a project without runs');
+        assert.ok(!('runs' in J(c.win.WTS_project.payload()).modules), 'and not written into its file');
+        // a well switch (source 'well') keeps them
+        await c.win.WTS_runSnap.keep(bigSnap(c, 9, 'w1', 1)); await settle(c, 6);
+        c.fire('document', 'wts:project-loaded', c.toWin({ loaded: ['wts'], skipped: [], source: 'well' })); await settle(c, 6);
+        assert.strictEqual(J(c.win.WTS_runSnap.list()).length, 1, 'a well switch keeps them');
+        // after a reload: still listed, still in the payload
+        const d = c.reload({ idb: c.idb, hostPatches: ['v51-tpl'] });
+        try {
+          await d.win.WTS_store.init(); await settle(d, 20);
+          assert.strictEqual(J(d.win.WTS_runSnap.list('w1')).length, 1, 'listed after a reload');
+          assert.ok(J(d.win.WTS_project.payload()).modules.runs, 'in the payload after a reload');
+        } finally { d.dispose(); }
+      } finally { c.dispose(); }
       // over 150 kB: oldest dropped
       for (let i = 0; i < 5; i++) { await R.keep(bigSnap(app, 40 + i, 'w4', 45)); await settle(app, 4); }
       const runs2 = J(W.WTS_project.payload()).modules.runs;
@@ -239,6 +268,15 @@ module.exports = [
       app.fire('document', 'wts:well-changed', app.toWin({ id: 'w1', list: [{ id: 'w1', name: 'A' }] }));   // w2 deleted
       await settle(app, 10);
       assert.deepStrictEqual(J(R.list()).map((e) => e.well), ['w1'], 'w2 cleared');
+      // after a reload the known wells come back from the store (run/index.*): a deleted well is still cleared
+      await R.keep(bigSnap(app, 3, 'w7')); await settle(app, 10);
+      const b2 = app.reload({ idb: app.idb, hostPatches: ['v51-tpl'] });
+      try {
+        await b2.win.WTS_store.init(); await settle(b2, 20);
+        assert.deepStrictEqual(J(b2.win.WTS_runSnap.list()).map((e) => e.well).sort(), ['w1', 'w7'], 'known after a reload');
+        b2.fire('document', 'wts:well-changed', b2.toWin({ id: 'w1', list: [{ id: 'w1', name: 'A' }] })); await settle(b2, 10);
+        assert.deepStrictEqual(J(b2.win.WTS_runSnap.list()).map((e) => e.well), ['w1'], 'w7 cleared after a reload');
+      } finally { b2.dispose(); }
       W.WTS_project['new'](); await settle(app, 20);
       assert.strictEqual(J(R.list()).length, 0, 'cleared on New');
       const u = await W.WTS_store.usage();

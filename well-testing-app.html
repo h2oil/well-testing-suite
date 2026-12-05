@@ -161719,12 +161719,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function blockChooserHTML(s, i) {
         if (!s || s.type !== 'pages' || !Array.isArray(s.pages) || s.pages.length !== 1) return '';
-        var cap = capturedTitles(s.pages[0]), titles = cap.slice(), inc = (s.blocks && s.blocks.include) || [];
+        var cap = capturedTitles(s.pages[0]), titles = cap.slice(), inc = (s.blocks && s.blocks.include) || [], exc = ((s.blocks && s.blocks.exclude) || []).map(_norm);
         (inc || []).forEach(function (t) { if (titles.indexOf(t) === -1) titles.push(t); });
         if (!titles.length) return '<div class="t">Blocks: run the page once to choose its blocks.</div>';
         var all = !inc.length;
         return '<div class="t">Blocks of this page (all ticked = the whole page)</div>' + titles.map(function (t) {
-            var on = all || inc.map(_norm).indexOf(_norm(t)) !== -1;
+            var on = (all || inc.map(_norm).indexOf(_norm(t)) !== -1) && exc.indexOf(_norm(t)) === -1;   // the chooser shows the include set an exclude list gives
             return '<label class="t" style="display:flex;gap:5px;align-items:center"><input type="checkbox" data-rt-b="' + i + '"' + (cap.indexOf(t) !== -1 ? ' data-cap="1"' : '') + ' value="' + _esc(t) + '"' + (on ? ' checked' : '') + '> ' + _esc(t) + '</label>';
         }).join('');
     }
@@ -161988,15 +161988,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (h.kind === 'job') return { format: 'wts-report-model', v: 1, kind: 'job', title: h.title, subtitle: h.subtitle, client: _clone(sh.inputs) || [], sections: _clone(sh.outputs) || [] };
         return { title: h.title, subtitle: h.subtitle, client: _clone(h.client) || [], inputs: _clone(sh.inputs) || [], results: _clone(sh.outputs) || [] };
     }
-    function _methods(route) {
-        var M = _built(G.WTS_methods), out = [];
+    function _methods(route, routes) {
+        var M = _built(G.WTS_methods), out = [], want = Array.isArray(routes) && routes.length ? routes : [route];
         if (!M || typeof M.list !== 'function') return out;
         var L = null;
         try { L = M.list(); } catch (e) { L = null; }
         L = Array.isArray(L) ? L : (L && Array.isArray(L.list) ? L.list : []);
         // R0-C5: list() ignores usedBy, so the register is filtered here
+        var seen = {};
         L.forEach(function (e) {
-            if (!e || !Array.isArray(e.usedBy) || e.usedBy.indexOf(route) === -1) return;
+            if (!e || !Array.isArray(e.usedBy) || seen[e.key] || !want.some(function (r) { return e.usedBy.indexOf(r) !== -1; })) return;
+            seen[e.key] = 1;
             var b = null; try { b = typeof M.badge === 'function' ? M.badge(e.key) : null; } catch (x) { b = null; }
             out.push({ key: String(e.key || ''), status: String(e.status || ''), label: String((b && b.label) || e.label || ''), source: String(e.source || '') });
         });
@@ -162060,7 +162062,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var route = ROUTE_RE.test(String(ctx.route || '')) ? String(ctx.route) : (model.template ? 'job' : 'page');
         var cm = _obj(ctx.canonModel) ? ctx.canonModel : model;
         var cp = _canonParts(cm), c = _ctx();
-        var methods = _methods(route), warnings = _warnings(cp.parsed, route), refs = _refs(ctx.refs);
+        // a job model: the methods of every page it reports (the union of its sections' routes; PRiSM sections → 'prism')
+        var routes = null;
+        if (_kind(model) === 'job') {
+            routes = [];
+            (model.sections || []).forEach(function (sx) { var r = sx && (sx.page || (/^prism/.test(String(sx.type || '')) ? 'prism' : '')); if (r && routes.indexOf(r) === -1) routes.push(r); });
+        }
+        var methods = _methods(route, routes), warnings = _warnings(cp.parsed, route), refs = _refs(ctx.refs);
         var shown = _shown(model), shownText = JSON.stringify(shown);
         var hashes = { algo: 'sha256', inputs: sha256(canon(cp.inputs)), outputs: sha256(canon(cp.outputs)), methods: sha256(canon(methods)), shown: sha256(shownText), run: '' };
         hashes.run = _runHash(hashes, route, warnings, refs);
@@ -162365,7 +162373,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (typeof X.grid === 'function' && typeof X.fromReportModel === 'function') {
                 try {
                     var g = snap.grid || {}, m = modelOf(snap);
-                    var book = X.fromReportModel(m, { charts: g.charts, blocks: g.blocks, now: snap.at, route: snap.route });
+                    var book = X.fromReportModel(m, { charts: g.charts, blocks: g.blocks, now: snap.at, route: snap.route, unitSystem: snap.unitSystem, decimalComma: !!snap.decimalComma });
                     var want = X.grid(book, { gridV: g.v || 1 });
                     changes = _compareGrids(want && want.sheets ? want.sheets : want, rd.sheets);
                 } catch (e) { changes = [{ sheet: '', cell: '', was: 'grid', now: 'could not be regenerated' }]; }
@@ -162376,16 +162384,20 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     // JSON: a snapshot, or a results export (format 'h2oil-wts-results') carrying runSnapshot — its values are compared with snapshot.shown
     // the leading number of a shown value, read by the app's own parser (WTS_numFormat.parse: group marks / decimal comma as shown)
-    function _numOf(v) {
-        var m = /^\s*([-+\u2212]?(?:\d[\d,.\u00a0\u202f']*\d|\d|[.,]\d+)(?:[eE][-+]?\d+)?)/.exec(String(v == null ? '' : v));
+    // read in the number format of the export (snapshot.decimalComma), not the current setting: 1,5 on → "1.234,5"; off → "1,234.5"
+    function _numOf(v, dc) {
+        var m = /^\s*([-+\u2212]?(?:\d[\d,.\u00a0\u202f' ]*\d|\d|[.,]\d+)(?:[eE][-+]?\d+)?)/.exec(String(v == null ? '' : v));
         if (!m) return null;
-        var N = G.WTS_numFormat, t = m[1].replace(/\u2212/, '-');
-        try { if (N && typeof N.parse === 'function') { var x = N.parse(t); if (typeof x === 'number' && isFinite(x)) return x; } } catch (e) { /* ignore */ }
-        var y = Number(t.replace(/[,\u00a0\u202f']/g, ''));
+        var N = G.WTS_numFormat, raw = m[1].trim();
+        // the app's own parser with the export's mode (4.7 rules: with 1,5 a point is still a decimal mark; groups are spaces)
+        try { if (N && typeof N.parse === 'function') { var x = N.parse(raw, !!dc); if (typeof x === 'number' && isFinite(x)) return x; } } catch (e) { /* fall through */ }
+        var t = raw.replace(/\u2212/, '-').replace(/[\u00a0\u202f\u2009' ]/g, '');
+        t = dc ? t.replace(',', '.') : t.replace(/,/g, '');
+        var y = Number(t);
         return isFinite(y) ? y : null;
     }
     function _jsonDiff(obj, snap) {
-        var sh = snap.shown || {}, out = [];
+        var sh = snap.shown || {}, out = [], dc = !!snap.decimalComma;
         function cmp(part, mine, theirs) {
             var a = Array.isArray(mine) ? mine : [], b = Array.isArray(theirs) ? theirs : [];
             var n = Math.max(a.length, b.length);
@@ -162402,7 +162414,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                         var lab = title + ' / ' + (x.label || '');
                         if (String(x.label || '') !== String(y.label || '')) out.push({ sheet: part, cell: lab, was: _show(x.label), now: _show(y.label) });
                         if (String(x.value == null ? '' : x.value) !== String(y.value == null ? '' : y.value)) out.push({ sheet: part, cell: lab, was: _show(x.value), now: _show(y.value) });
-                        else if (y.number != null) { var nv = _numOf(x.value); if (nv != null && !_cellEq(nv, Number(y.number))) out.push({ sheet: part, cell: lab + ' (number)', was: _show(nv), now: _show(y.number) }); }
+                        else if (y.number != null) { var nv = _numOf(x.value, dc); if (nv != null && !_cellEq(nv, Number(y.number))) out.push({ sheet: part, cell: lab + ' (number)', was: _show(nv), now: _show(y.number) }); }
                     } else if (x.type === 'table') {
                         var ra = x.rows || [], rb = y.rows || [];
                         for (var r = 0; r < Math.max(ra.length, rb.length); r++) {
@@ -162563,7 +162575,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var kp = keep(snap);
         var shownOn = (route === 'prism') ? _byId('prism_tabs') : root;
         if (shownOn) _banner(route === 'prism' ? (shownOn.parentNode || shownOn) : shownOn);
-        if (p.mode === 'download' && !_ios()) download();
+        if (p.mode === 'download' && !_ios()) {
+            if (p.format === 'pdf' && route !== 'prism' && root && typeof G.exportPagePDF === 'function') { try { G.exportPagePDF(); } catch (e) { /* the banner stays */ } }
+            else download();
+        }
         return { snap: snap, kept: kp };
     }
     function _onJobDone(ev) { try { handle(ev && ev.detail); } catch (e) { /* never breaks the emitter */ } }
@@ -162575,6 +162590,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         try { if (G.WTS_project && typeof G.WTS_project.registerModule === 'function') G.WTS_project.registerModule('runs', { read: _projRead, write: _projWrite }); } catch (e) { /* ignore */ }
         if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
         document.addEventListener('wts:project-new', function () { clear({}); });
+        // a project opened without a runs module must not inherit this device's snapshots (well ids repeat across projects); a well switch
+        // (source 'well') and a kept module (H3) leave them
+        document.addEventListener('wts:project-loaded', function (ev) {
+            var d = (ev && ev.detail) || {};
+            if (d.source === 'well') return;
+            if (Array.isArray(d.loaded) && d.loaded.indexOf('runs') !== -1) return;
+            if (Array.isArray(d.keep) && d.keep.indexOf('runs') !== -1) return;
+            clear({});
+        });
         document.addEventListener('wts:well-changed', function (ev) {
             var L = ev && ev.detail && ev.detail.list;
             if (!Array.isArray(L)) return;                       // a missing list never reads as "every well gone"

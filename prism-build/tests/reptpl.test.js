@@ -5,7 +5,7 @@
 //   RT1  v1 byte identity: a v1 template saves to the same stored bytes as the unpatched 5.0 host (no v, no pageDefault); v2-only fields dropped
 //   RT2  v2 round trip: v / scope / route / layout / charts / blocks kept; unknown fields and bad values dropped
 //   RT3  blocks include / exclude: applyBlocks unit cases; the job report (HTML) and the job model keep only the chosen blocks of a page
-//   RT4  page template: the page's default template filters the page PDF (popup path) and the .docx page model
+//   RT4  page template: the page's default template filters the page PDF (popup path) and the .docx page export
 //   RT5  wellintegrity: in RT_BUILTIN, fixture order F7, name / title / builtin; the wellperf include list = the 5.0 card titles (LABEL at run time)
 //   RT6  all / daily / final and the ten page models keep their 5.0 pins with the patch (report-snapshots RS1 / RS2)
 //   RT7  pageDefault travels in the project payload and survives _rtSave (a later template save)
@@ -105,14 +105,17 @@ module.exports = [
     },
   },
   {
-    name: 'RT4 page template: the page default filters the page PDF and the .docx page model; without one the PDF body is unchanged',
-    wp: WP, opts: OPTS,
-    run(app, assert) {
+    name: 'RT4 page template: the page default filters the page PDF and the .docx page export; without one the PDF body is unchanged',
+    wp: WP, opts: Object.assign({}, OPTS, { blob: 'binary' }),
+    async run(app, assert) {
       const W = app.win, T = W.WTS_reportTpl;
       const m = oilgas(app), keep = m.results[0].title, drop = titles(m).filter((x) => x !== keep);
       let got = null;
       W.__reportOverride = (t, body) => { got = body; };
       W.exportPagePDF(); const before = got;
+      const cnt = (txt, t) => txt.split('>' + t + '<').length - 1;
+      await W.exportPageDOCX(); app.flush(10);
+      const dx0 = Buffer.from(app.downloads[app.downloads.length - 1].bytes).toString('utf8');
       assert.ok(drop.every((d) => before.indexOf('<h2>' + d + '</h2>') !== -1), 'no page default: every block');
       W.WTS_reportTemplates.save(app.toWin({ id: 'urt4', name: 'Oil gas page', title: 'Oil gas', v: 2, scope: 'page', route: 'oilgas', sections: [{ type: 'pages', pages: ['oilgas'], blocks: { include: [keep] } }] }));
       assert.ok(T.setPageDefault('oilgas', 'urt4'), 'page default set');
@@ -123,6 +126,11 @@ module.exports = [
       assert.ok(got.indexOf('<h2>' + keep) !== -1, 'kept block in the PDF');
       drop.forEach((d) => assert.ok(got.indexOf('<h2>' + d + '</h2>') === -1, 'dropped block not in the PDF: ' + d));
       W.__reportOverride = undefined;
+      // .docx page export (stored ZIP: the document text is readable in the bytes)
+      await W.exportPageDOCX(); app.flush(10);
+      const dx = Buffer.from(app.downloads[app.downloads.length - 1].bytes).toString('utf8');
+      assert.strictEqual(cnt(dx, keep), cnt(dx0, keep), '.docx keeps the kept block (' + cnt(dx0, keep) + ')');
+      drop.forEach((d) => assert.ok(cnt(dx, d) < cnt(dx0, d), '.docx leaves out the dropped block: ' + d + ' (' + cnt(dx0, d) + ' → ' + cnt(dx, d) + ')'));
       assert.ok(T.setPageDefault('oilgas', null), 'cleared');
       assert.strictEqual(T.pageTemplate('oilgas'), null, 'no default any more');
       assert.ok(!/pageDefault/.test(app.storage.getItem(KEY)), 'pageDefault removed when empty');
@@ -238,6 +246,8 @@ module.exports = [
       const s = JSON.stringify(J(W.WTS_project.payload()));
       assert.ok(s.indexOf('wtspref_report_tpl_lib') === -1 && s.indexOf('"ul3"') === -1, 'library not in the project file');
       assert.ok(app.storage.getItem('wtspref_report_tpl_lib'), 'device key written');
+      assert.ok(W.WTS_reportTemplates.setDefault('ul4'), 'a library template can be the Quick Report default');
+      assert.strictEqual(W.WTS_reportTemplates.getDefault(), 'ul4', 'kept on the next load');
       assert.ok(L.remove('ul3') && !J(W.WTS_reportTemplates.get('ul3')), 'removed');
     },
   },
@@ -283,6 +293,13 @@ module.exports = [
       // the snapshot in the section is the snapshot of the template without it
       const rest = W.WTS_runSnap.build(W.WTS_report.jobModel({ template: app.toWin({ id: 'urt12', name: 'Snap', title: 'Snap', sections: [{ type: 'pages', heading: 'Rates', pages: ['oilgas'] }] }), canonical: true }), { route: 'job' });
       assert.strictEqual(rest.hashes.run, run, 'section run hash = the snapshot of the other sections');
+      // Metric + decimal comma: the section is built from the canonical job model, so the run hash is the same
+      W.WTS_units.setSystem('metric'); W.WTS_a11y.decimalComma(true); app.flush(100);
+      const pm = W.WTS_reportParts.job({ template: 'urt12' });
+      const runM = /Hash run[\s\S]*?([0-9a-f]{64})/.exec(pm.html);
+      assert.ok(runM && runM[1] === run, 'Metric + 1,5: same run hash in the section');
+      assert.strictEqual(W.WTS_units.getSystem(), 'metric', 'the user context is restored');
+      W.WTS_a11y.decimalComma(false); W.WTS_units.setSystem('imperial'); app.flush(100);
       // empty template → no section
       const e = W.WTS_runSnap.section(app.toWin({ id: 'ux', sections: [{ type: 'runsnap' }] }));
       assert.strictEqual(e.length, 0, 'nothing else → no section');

@@ -73,8 +73,9 @@ const _rtStr = (v, n) =>` }] },
       replace: `    return __v51TplX(t, { id, name, title: _rtStr(t.title, 120) || name, sections });   // 5.1 v2 template fields (none for a v1 template)` }] },
   { id: 'T4', marker: M('T4'), steps: [{
     find: `    return { v: 1, defaultId: (typeof o.defaultId === 'string' && ids.indexOf(o.defaultId) !== -1) ? o.defaultId : 'all', templates };`,
-    replace: `    const __st = { v: 1, defaultId: (typeof o.defaultId === 'string' && ids.indexOf(o.defaultId) !== -1) ? o.defaultId : 'all', templates };
-    { const T = __v51T(); const pd = T ? T.sanitizePageDefault(o.pageDefault, ids.concat(T.library.templates(ids).map(x => x.id))) : null; if(pd) __st.pageDefault = pd; }   ` + M('T4') + `
+    replace: `    const __T = __v51T(), __lib = __T ? __T.library.templates(ids).map(x => x.id) : [];   ` + M('T4') + ` // 5.1: a device-library template can be a default
+    const __st = { v: 1, defaultId: (typeof o.defaultId === 'string' && (ids.indexOf(o.defaultId) !== -1 || __lib.indexOf(o.defaultId) !== -1)) ? o.defaultId : 'all', templates };
+    { const pd = __T ? __T.sanitizePageDefault(o.pageDefault, ids.concat(__lib)) : null; if(pd) __st.pageDefault = pd; }
     return __st;` }] },
   { id: 'T5', marker: M('T5'), steps: [{
     find: `    return __lsSet(RT_KEY, JSON.stringify({ v: 1, defaultId: st.defaultId, templates: st.templates.map(_rtSanitize).filter(Boolean) }));`,
@@ -156,7 +157,9 @@ const _rtStr = (v, n) =>` }] },
     { find: `    if(buf[0] === 0x50 && buf[1] === 0x4b) text =`,
       replace: `    { const v51 = await __v51Verify(buf); if(v51) return v51; }   ` + M('T12') + `
     if(buf[0] === 0x50 && buf[1] === 0x4b) text =` },
-    { find: `accept=".docx,.html,.htm,.txt,.pdf"`, replace: `accept=".docx,.xlsx,.json,.html,.htm,.txt,.pdf"` }] },
+    { find: `accept=".docx,.html,.htm,.txt,.pdf"`, replace: `accept=".docx,.xlsx,.json,.html,.htm,.txt,.pdf"` },
+    { find: `Edit detection only: it does not read edits made inside a PDF and it is not a signature.</div>`,
+      replace: `Edit detection only: it does not read edits made inside a PDF and it is not a signature. An .xlsx workbook or a JSON export with a run snapshot is compared value by value; a cell and its snapshot edited alike, with every hash recomputed, is not detected.</div>` }] },
   { id: 'T13', marker: M('T13'), steps: [{
     find: `    const blob = new Blob([JSON.stringify(_resultsData(model, page), null, 2)], { type:'application/json' });`,
     replace: `    const blob = new Blob([JSON.stringify(__v51Json(_resultsData(model, page)), null, 2)], { type:'application/json' });   ` + M('T13') + ` // + runSnapshot only with wtspref_report_runsnap_json` }] },

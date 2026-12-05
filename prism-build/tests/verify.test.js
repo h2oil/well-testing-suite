@@ -277,6 +277,18 @@ module.exports = [
       assert.ok(v2.changes.some((c) => c.sheet === 'Results' && c.was === was && c.now === '999 bbl/d'), 'named: ' + JSON.stringify(v2.changes));
       const r = J(await W.WTS_report.checkFile(new W.File([Buffer.from(txt)], 'r.json')));
       assert.strictEqual(r.state, 'unchanged', 'the Check-report file input reads the JSON: ' + r.msg);
+      // exported with the decimal comma on, checked with it off (and the reverse): an untouched file reads unchanged
+      W.WTS_a11y.decimalComma(true); app.flush(100); W.calcOilGas(); app.flush(50);
+      await W.exportPageJSON(); app.flush(10);
+      const dcObj = JSON.parse(Buffer.from(app.downloads[app.downloads.length - 1].bytes).toString('utf8'));
+      assert.strictEqual(dcObj.runSnapshot.decimalComma, true);
+      assert.ok(JSON.stringify(dcObj.results).match(/\d,\d/), 'values written with the decimal comma');
+      W.WTS_a11y.decimalComma(false); app.flush(100);
+      const v3 = J(R.verifyJson(app.toWin(dcObj)));
+      assert.strictEqual(v3.state, 'unchanged', '1,5 export checked with 1,5 off: ' + JSON.stringify(v3.changes).slice(0, 200));
+      W.WTS_a11y.decimalComma(true); app.flush(50);
+      assert.strictEqual(J(R.verifyJson(app.toWin(obj))).state, 'unchanged', 'point export checked with 1,5 on');
+      W.WTS_a11y.decimalComma(false); app.flush(50);
       const nos = J(ed); delete nos.runSnapshot;
       assert.strictEqual(J(R.verifyJson(app.toWin(nos))).state, 'no-snapshot');
       assert.strictEqual(J(R.verifyJson('not json')).state, 'unreadable');

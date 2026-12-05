@@ -239,12 +239,12 @@
     }
     function blockChooserHTML(s, i) {
         if (!s || s.type !== 'pages' || !Array.isArray(s.pages) || s.pages.length !== 1) return '';
-        var cap = capturedTitles(s.pages[0]), titles = cap.slice(), inc = (s.blocks && s.blocks.include) || [];
+        var cap = capturedTitles(s.pages[0]), titles = cap.slice(), inc = (s.blocks && s.blocks.include) || [], exc = ((s.blocks && s.blocks.exclude) || []).map(_norm);
         (inc || []).forEach(function (t) { if (titles.indexOf(t) === -1) titles.push(t); });
         if (!titles.length) return '<div class="t">Blocks: run the page once to choose its blocks.</div>';
         var all = !inc.length;
         return '<div class="t">Blocks of this page (all ticked = the whole page)</div>' + titles.map(function (t) {
-            var on = all || inc.map(_norm).indexOf(_norm(t)) !== -1;
+            var on = (all || inc.map(_norm).indexOf(_norm(t)) !== -1) && exc.indexOf(_norm(t)) === -1;   // the chooser shows the include set an exclude list gives
             return '<label class="t" style="display:flex;gap:5px;align-items:center"><input type="checkbox" data-rt-b="' + i + '"' + (cap.indexOf(t) !== -1 ? ' data-cap="1"' : '') + ' value="' + _esc(t) + '"' + (on ? ' checked' : '') + '> ' + _esc(t) + '</label>';
         }).join('');
     }
