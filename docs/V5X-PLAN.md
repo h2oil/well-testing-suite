@@ -2018,6 +2018,8 @@ Seams found by `int-v52` (new, 5 tests) on the fixture well with steps and an AP
 - **I-5** the extension tables were not scroll-wrapped / `.wp-tw` was scoped to `#wp_root`: tables wrapped, `#ig_root .wp-tw` / `.wp-v` styles added;
   tsf verdict lines carry their colour (v3-ux); the tsf note "seal margin 2 ft" is converted in Metric (units-f47 UA10).
 - **I-6** "Steps from the Test Data Sheet" replaced the user's set step: the copied periods now replace the other steps and the set step is kept.
+- **I-7** a tab-⑤ set-up scalar (ig_apb_p0 / t0 / gasz / gassg) refreshed only the APB box, so the summary row and `apb.worst` went stale (also after
+  the autosave restore); on the page it now recalculates through `calcIntegrity()` (int-v52 I52-2).
 Lane tests adjusted to the integrated page: integ-page IP1 / IP2 (all ten boxes in frozen order, Notes per box), integ-tsfui TUI1 / TUI6 (inline
 colour styles), integ-apbui AU6 (reset semantics).
 

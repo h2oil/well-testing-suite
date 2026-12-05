@@ -42661,7 +42661,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function change(el) {
         if (!el || !el.id || el.id.indexOf('ig_apb_') !== 0) return false;
-        if (/^ig_apb_(p0|t0|gasz|gassg)$/.test(el.id)) { var box = _byId('ig_apb_res'); if (box) box.innerHTML = _resHtml(run()); return true; }
+        if (/^ig_apb_(p0|t0|gasz|gassg)$/.test(el.id)) {
+            // on the page the scalars change the worst annulus too: recalculate it (summary row, WTS_state.integrity.apb.worst; also after the autosave restore) — 5.2 integration
+            var hs = _byId('ig_res'), box = _byId('ig_apb_res');
+            if (hs && box && hs.contains && hs.contains(box) && typeof G.calcIntegrity === 'function') { G.calcIntegrity(); return true; }
+            if (box) box.innerHTML = _resHtml(run()); return true;
+        }
         var R = _applyEdit(_rebuild(), el);
         if (!R) return true;
         var w = _write(R);

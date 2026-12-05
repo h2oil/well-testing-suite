@@ -35,7 +35,8 @@ migration, no accounts item.
   `#ig_res` (report, template, `WTS_state.integrity.apb.worst`, summary row); an extension's own write no longer triggers the extensions'
   `reset()` (L3's reset wiped the stored APB rows; reset now only drops the cache); Notes packed whole into ≤ 590-character boxes (the report's
   600 limit); result slots follow the tab (frozen box order); `.wp-tw` / `.wp-v` styled on the page, tsf verdict colours, metric seal margin;
-  "Steps from the Test Data Sheet" keeps the user's set step.
+  "Steps from the Test Data Sheet" keeps the user's set step; a tab-⑤ set-up scalar (initial pressure / temperature, gas cap) recalculates the
+  page so the summary row and `WTS_state.integrity.apb.worst` follow it (also after the autosave restore).
 - Help (O52-1, measured need): integrity guide, casing step through the hub, two tasks (limit 10–20), four glossary terms; welltest 37.26 → 41.74 kB,
   start 23.1 → 24.34 kB, SUM_CAP 393.2 → 398.92 kB (398,908), GZIP_CAP 136.5 → 138.45 kB (138,361). Shots re-taken: home phone, release notes d + p
   (images 8,173,876 of 8,270,000 B).

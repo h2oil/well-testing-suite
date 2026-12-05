@@ -79,6 +79,13 @@ module.exports = [
       assert.strictEqual(I.apb.annuli[0].V_bbl, 200, 'annulus row kept');
       assert.strictEqual(I.steps.length, 2, 'tab-④ steps kept');
       assert.ok(/2,996\.8/.test(app.el('ig_apb_res').textContent), 'result follows the edit');
+      // a set-up scalar (initial annulus pressure) moves the box, the summary row and WTS_state.integrity.apb.worst together
+      const p0 = app.el('ig_apb_p0'); p0.value = '1000'; app.change('ig_apb_p0'); app.flush(50);
+      const wst = W.WTS_state.integrity.apb.worst;
+      assert.ok(wst && Math.abs(wst.pMax_psig - 3996.8) < 0.2, 'worst follows p0: ' + (wst && wst.pMax_psig));
+      const sum = app.findAll('#ig_res .rbox').find((x) => x.querySelector('.rbox-title').textContent === 'Integrity summary');
+      assert.ok(/Annulus A: 3,997 psig/.test(sum.textContent), 'summary row follows p0');
+      assert.ok(/3,996\.8/.test(app.el('ig_apb_res').textContent), 'box follows p0');
       // another writer (a project open / Well Performance) writes the whole record: the page re-reads it, the rows stay
       const rec = JSON.parse(app.storage.getItem('wts_wellperf_model'));
       W.WTS_wp_model.write({ integrity: rec.integrity }); app.flush(50);
