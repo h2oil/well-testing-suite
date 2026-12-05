@@ -130,6 +130,10 @@
     //   Returns T_hyd in °F (the first temperature at which hydrate
     //   forms at this pressure with no inhibitor in the water phase).
     //
+    // 5.0 (safety-improve-hydrate-pressure-range): the gas-gravity fit states no pressure range; the page warns above this node pressure.
+    // ASSUMED screening limit (the gas-gravity chart is read to a few thousand psia); WTS_hydrate_temp itself is unchanged (Chemical
+    // Injection's kernel too) — the note is a page / register sidecar only.
+    var HYD_P_RANGE_PSIA = 4000;
     // Correlation: Towler & Mokhatab (2005) — see body.
     function WTS_hydrate_temp(P_psia, gasSG) {
         var P = (typeof P_psia === 'number' && isFinite(P_psia)) ? P_psia : 0;
@@ -1025,6 +1029,25 @@
     G.WTS_hydrate_compute           = WTS_hydrate_compute;
     G.WTS_hydrate_wt_from_rate      = WTS_hydrate_wt_from_rate;
     G.renderHydrateManagement       = renderHydrateManagement;
+    // 5.0 (docs/V5-PLAN.md §4.5, O12): methods register entries (queue pattern, drained when the register is read). The hydrate methods
+    // stay provisional until a worked example's outputs are pinned; they name both files — these kernels and the Chemical Injection
+    // engine (49-calc-cheminj.js, register only) that the page's design rate uses since 4.8.
+    (function () {
+        G.WTS_methods = G.WTS_methods || { queue: [] };
+        var reg = G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); };
+        reg({ key: 'hydrate.temp.towlermokhatab', module: 'hydrate', title: 'Hydrate temperature: Towler & Mokhatab gas-gravity fit', status: 'provisional', kind: 'method',
+            source: 'Towler & Mokhatab (2005), quick hydrate-temperature prediction fitted to the Katz gas-gravity chart', test: null, usedBy: ['hydrate', 'cheminj', 'wellperf'], isDefault: true,
+            note: '25-hydrate.js WTS_hydrate_temp: SG clamped to 0.55–1.0 silently; the fit states no pressure range — the Hydrate page warns above ' + HYD_P_RANGE_PSIA + ' psia (ASSUMED screening limit); sweet gas only' });
+        reg({ key: 'hydrate.inhib.hammerschmidt', module: 'hydrate', title: 'Inhibitor depression: Hammerschmidt', status: 'provisional', kind: 'method',
+            source: 'Hammerschmidt (1934) depression formula with per-inhibitor constants', test: null, usedBy: ['hydrate', 'cheminj'], isDefault: true,
+            note: 'kernels 25-hydrate.js (WTS_hammerschmidt_depression / _invert); design rule 49-calc-cheminj.js WTS_cheminj.requiredWt(key, dT, auto|ham|nb) — page methods default | v462 | legacy' });
+        reg({ key: 'hydrate.inhib.nielsenbucklin', module: 'hydrate', title: 'Inhibitor depression: Nielsen-Bucklin (MeOH / MEG, the larger of the two rules)', status: 'provisional', kind: 'method',
+            source: 'Nielsen & Bucklin (1983) logarithmic depression for methanol and glycols', test: null, usedBy: ['hydrate', 'cheminj'], isDefault: true,
+            note: 'engine 49-calc-cheminj.js (WTS_cheminj.nodeDose / nodeWater / requiredWt / depression; unowned in 5.0, register only); the Hydrate page reads it through 25-hydrate.js' });
+        reg({ key: 'hydrate.meoh.loss', module: 'hydrate', title: 'Methanol vapour-phase loss from the gas rate (K-value express)', status: 'provisional', kind: 'method',
+            source: 'gas-processing K-value express for methanol loss (no worked example pinned)', test: null, usedBy: ['hydrate', 'cheminj'], isDefault: true,
+            note: '49-calc-cheminj.js WTS_cheminj.methanolLoss / waterContent, used by 25-hydrate.js at each node' });
+    })();
     // Host page-restore hook (PAGE_HOOKS.hydrate.after, canonical context): one
     // recompute from the restored inputs after a reload / project open (4.6.2).
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};

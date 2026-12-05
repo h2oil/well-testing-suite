@@ -122,6 +122,38 @@
         states: { label: 'Well-state thresholds', verified: false }
     });
 
+    // ── D17 METHOD TABLE START ── (moved from welldyn-validate.js in 5.0, docs/V5-PLAN.md §3.5 R-M1: the gate and the methods register read
+    // this one export; welldyn-validate.js evaluates the text between the START / END markers in a small vm, so keep it a plain literal).
+    // §4.14: key → expected shipped verified flag (true | 'identity' | 'as …' | false), never: true = must never be active in a default run,
+    // ui: the page control whose label says "(provisional)"; test: the '<file>.test.js <id>' that pins a verified / identity row (null when false).
+    var METHOD_TABLE = [
+        { key: 'cons', verified: 'identity', never: false, source: 'mass balance to round-off (EN2, X4), volume-balance sign (EN23) — a numerical property', test: "welldyn-engine.test.js EN2" },
+        { key: 'corr', verified: 'as the correlation', never: false, source: 'the consistency gate G1–G7 (X1): steady run = nodal solve', test: "welldyn-gate.test.js G1" },
+        { key: 'driftflux', verified: false, never: false, source: 'Shi et al. drift-flux data tables (Q9)', test: null },
+        { key: 'godunov', verified: 'identity', never: false, source: 'positivity, sharp level (EN25, X15)', test: "welldyn-engine.test.js EN25" },
+        { key: 'compliance', verified: false, never: false, source: 'a published shut-in storage example', test: null },
+        { key: 'res_ipr', verified: 'identity', never: false, source: '= WTS_wp_ipr', test: "welldyn-res.test.js" },
+        { key: 'res_back', verified: false, never: false, ui: 'wd_backflow', source: 'a published kill / cross-flow example', test: null },
+        { key: 'res_ls', verified: true, never: false, source: 'E1 line source = PRiSM model #1 (RS1, X7)', test: "welldyn-res.test.js RS1" },
+        { key: 'res_sup', verified: false, never: true, source: 'a published multi-rate example', test: null },
+        { key: 'choke_crit', verified: 'as the nodal choke', never: false, source: '= the nodal solve (X1 regime row)', test: "welldyn-gate.test.js G1" },
+        { key: 'choke_sub', verified: false, never: true, source: 'a published sub-critical choke example', test: null },
+        { key: 'liftgas_mix', verified: 'identity', never: false, source: '= the nodal C.gl.Finj (G5, WD4)', test: "welldyn-gate.test.js G5" },
+        { key: 'esp_node', verified: 'identity', never: false, source: '= the nodal pump node (G6, WD4)', test: "welldyn-gate.test.js G6" },
+        { key: 'temp_relax', verified: false, never: true, ui: 'wd_temp', source: 'field data', test: null },
+        { key: 'settle', verified: false, never: false, source: 'a published settling example', test: null },
+        { key: 'fallback', verified: false, never: true, ui: 'wd_fallback', source: 'a published loading transient (Q1)', test: null },
+        { key: 'turner', verified: false, never: false, source: 'Turner et al. (1969) worked examples (Q9)', test: null },
+        { key: 'coleman', verified: false, never: false, source: 'Coleman et al. (1991) worked examples (Q9)', test: null },
+        { key: 'belfroid', verified: false, never: true, ui: 'wd_belfroid', source: 'Belfroid et al. (2008) examples (Q9, Q16)', test: null },
+        { key: 'foamer', verified: false, never: true, source: 'published lab data (Q10)', test: null },
+        { key: 'regime_lowv', verified: false, never: false, source: 'Taitel, Barnea & Dukler maps (Q9)', test: null },
+        { key: 'gl_valves', verified: false, never: false, source: 'a published unloading example', test: null },
+        { key: 'esp_start', verified: false, never: false, source: 'field data', test: null },
+        { key: 'states', verified: false, never: false, source: 'owner review (Q15)', test: null },
+    ];
+    // ── D17 METHOD TABLE END ──
+
     // drift-flux constants (Shi et al. 2005 form; "to verify" — Q9, provisional)
     var DF = { A: 1.2, B: 0.3, Fv: 1, a1: 0.06, a2: 0.21, m0: 1.27, n1: 0.24, n2: 1.08, CK: 75, Cw: 0.008 };
     var J_LO = 0.05, J_HI = 0.10;
@@ -2001,7 +2033,7 @@
     // ── namespace ────────────────────────────────────────────────────────────────────────────────────────────────────
     var NS = G.WTS_wd_engine = G.WTS_wd_engine || {};
     NS.ext = NS.ext || {};
-    NS.create = create; NS.COMP = COMP; NS.REGIMES = REGIMES; NS.STATES = STATES; NS.STATE_ORDER = STATE_ORDER; NS.CHANNELS = CHANNELS; NS.METHODS = METHODS;
+    NS.create = create; NS.COMP = COMP; NS.REGIMES = REGIMES; NS.STATES = STATES; NS.STATE_ORDER = STATE_ORDER; NS.CHANNELS = CHANNELS; NS.METHODS = METHODS; NS.METHOD_TABLE = JSON.parse(JSON.stringify(METHOD_TABLE));
     NS.VERSION = VERSION; NS.engineId = ENGINE_ID; NS.hash = hash; NS.canon = canon; NS.PROVISIONAL = PROVISIONAL;
     NS.GILBERT_YC = function () { return (G.WTS_wp_system && _fin(G.WTS_wp_system.GILBERT_YC)) ? G.WTS_wp_system.GILBERT_YC : 0.588; };
     NS.BEL_BETA_MIN = BEL_BETA_MIN; NS.DF = DF; NS.buildGrid = buildGrid; NS._Sim = Sim;
