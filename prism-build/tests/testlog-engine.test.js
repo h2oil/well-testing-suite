@@ -319,7 +319,7 @@ module.exports = [
       // report periods table carries the U95 columns (L7 SECTION_TYPES.periods)
       const m = T.reportModel(app.toWin({ rows, setup }));
       const pt = m.sections.find((s) => s.type === 'periods').items[0];
-      assert.strictEqual(pt.head[pt.head.length - 2], 'U95 oil (%)'); assert.strictEqual(pt.rows[0][pt.rows[0].length - 1], '±0.66');
+      assert.strictEqual(pt.head[pt.head.length - 2], '±U95 oil (%)'); assert.strictEqual(pt.rows[0][pt.rows[0].length - 1], '±0.66');
       // a typed-rate period carries no budget; a throwing engine never breaks periods()
       const rr = rows.map((x) => ({ t: x.t, oil: { mode: 'rate', rate_stbd: 1000 } }));
       const nb = calls.length;

@@ -615,7 +615,7 @@
         var rows = pick.map(function (i) { var r = R[i]; return READ_COLS.map(function (col) { return col[0] === 'period' ? (r.period || pid[i] || '') : _cell(r, col); }); });
         var txt = function (v, d) { return _fin(v) ? Number(v).toFixed(d) : '—'; };
         var u = function (p, k) { return p.u95 && _fin(p.u95[k]) ? '±' + txt(p.u95[k], 2) : '—'; };
-        var perTable = { type: 'table', kind: 'periods', head: ['Period', 'Kind', 'Start (h)', 'End (h)', 'Oil (STB/d)', 'Gas (Mscf/d)', 'Water (bbl/d)', 'GOR (scf/STB)', 'Cum oil (STB)', 'Cum gas (Mscf)', 'Stable', 'U95 oil (%)', 'U95 gas (%)'],
+        var perTable = { type: 'table', kind: 'periods', head: ['Period', 'Kind', 'Start (h)', 'End (h)', 'Oil (STB/d)', 'Gas (Mscf/d)', 'Water (bbl/d)', 'GOR (scf/STB)', 'Cum oil (STB)', 'Cum gas (Mscf)', 'Stable', '±U95 oil (%)', '±U95 gas (%)'],
             rows: P.map(function (p) { return [p.id, p.kind, txt(p.t0, 2), txt(p.t1, 2), txt(p.rates.oil_stbd, 1), txt(p.rates.gas_mscfd, 1), txt(p.rates.water_bwpd, 1), txt(p.gor_scf_stb, 0),
                 txt(p.cum.oil_stb, 1), txt(p.cum.gas_mscf, 1), p.stable === null ? '—' : (p.stable ? 'yes' : 'no'), u(p, 'oil_pct'), u(p, 'gas_pct')]; }) };
         var samples = [];
