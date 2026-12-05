@@ -251,9 +251,11 @@ module.exports = [
     async run(app, assert) {
       const W = app.win, R = W.WTS_runSnap;
       await ready(app);
-      for (const w of ['w1', 'w2', 'w3', 'w4']) for (let i = 0; i < 6; i++) { await R.keep(bigSnap(app, i, w, 55)); await settle(app, 3); }
+      for (const w of ['w1', 'w2', 'w3', 'w4']) for (let i = 0; i < 6; i++) { const r = await R.keep(bigSnap(app, i, w, 55)); await settle(app, 3); assert.ok(r && r.ok, 'kept ' + w + ' ' + i); }
+      assert.strictEqual(J(R.list()).length >= 4, true, 'snapshots on the device');
       const body = JSON.stringify(J(W.WTS_project.payload()));
       const runs = JSON.stringify(J(W.WTS_project.payload()).modules.runs || null);
+      assert.ok(runs !== 'null' && JSON.parse(runs).v === 1, 'the runs module is in the project');
       assert.ok(Buffer.byteLength(runs) <= F.STORE.projectMaxBytes, 'runs ≤ 150 kB: ' + Buffer.byteLength(runs));
       assert.ok(Buffer.byteLength(body) < F.STORE.cloudBodyCap, 'project body < 512 kB: ' + Buffer.byteLength(body));
       const cap = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'server', 'core', 'http.js'), 'utf8');

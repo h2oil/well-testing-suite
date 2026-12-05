@@ -145,6 +145,8 @@ module.exports = [
       W.WTS_wellperf_page.ui.drive(okJob(app), () => {}, 'Bean for 1,000 STB/d', 'wpb_msg', null); await flushN(app);
       W.WTS_wellperf_page.ui().drive(okJob(app), () => {}, 'Bean', 'wpb_msg', null); await flushN(app);
       assert.strictEqual(ev.length, 0, 'kind null → no event');
+      W.WTS_wellperf_page.ui.drive(okJob(app), () => {}, 'Studies', 'wpb_msg', 'study'); await flushN(app);
+      assert.strictEqual(ev.length, 1, 'control: the same job with a kind emits once');
       const tb = SRC('49-calc-wp-tables.js');
       assert.ok(tb.indexOf('wts:job-done') === -1 && /AI\.drive\(job, \{ shouldCancel/.test(tb), 'the table export drives AI.drive directly and never emits');
       assert.strictEqual(F.EVENT.wellperf.tablesExport, 'no emit');

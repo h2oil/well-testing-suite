@@ -180,6 +180,7 @@ module.exports = [
     name: 'RT8 no pageDefault: setDefault / save / remove store the same bytes as the 5.0 host; a stale id is dropped on load',
     wp: WP, opts: OPTS,
     run(app, assert, ctx) {
+      assert.ok(app.win.WTS_reportTpl && !app.win.WTS_reportTpl.NOT_BUILT && Array.isArray(app.win.WTS_rtBuiltin), 'lane built and the v51-tpl patch applied (identity is checked under it)');
       const seq = (a) => {
         const T = a.win.WTS_reportTemplates;
         T.save(a.toWin({ id: 'ua', name: 'A', title: 'A', sections: [{ type: 'summary' }, { type: 'notes', heading: 'N', text: 'x' }] }));

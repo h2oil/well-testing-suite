@@ -221,12 +221,15 @@ module.exports = [
     wp: WP, opts: OPTS,
     async run(app, assert) {
       const W = app.win, E = engine(app);
-      if (!E.real) {
-        console.log('      not proven in lane 5.1/L2: shared-string decoding is inside the WTS_xlsx reader (lane 5.1/L1)');
-        assert.strictEqual(typeof W.WTS_runSnap.verifyWorkbook, 'function');
-        return;
-      }
-      assert.ok(typeof E.X.read === 'function', 'reader');
+      const R = W.WTS_runSnap;
+      // a text with a carriage return (what _x000D_ decodes to): the decoded text must compare equal to the snapshot's (trimmed at the ends only)
+      const m = model(); m.results[0].items.push({ type: 'kv', label: 'Remark', value: 'line 1\r\nline 2' });
+      const snap = R.build(app.toWin(m), app.toWin({ route: 'oilgas' }));
+      const v = J(await R.verifyWorkbook(workbook(app, E.X, m, snap)));
+      assert.strictEqual(v.state, 'unchanged', 'CR / LF inside a text cell: ' + v.text);
+      const v2 = J(await R.verifyWorkbook(workbook(app, E.X, m, snap, (book) => { const s2 = book.sheets.find((x) => x.name === 'Results'); s2.rows.forEach((r) => r.forEach((c, i) => { if (c === 'line 1\r\nline 2') r[i] = 'line 1 line 2'; })); })));
+      assert.strictEqual(v2.state, 'changed', 'the CR / LF is part of the compared text');
+      if (!E.real) console.log('      the _x000D_ decoding itself is inside the WTS_xlsx reader (lane 5.1/L1): not proven in lane 5.1/L2');
     },
   },
   {
