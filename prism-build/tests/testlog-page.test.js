@@ -5,6 +5,9 @@
 //   TP3 Metric + decimal comma round trip: typed "6894,76" kPa(g) → 1000 psig; the other cells unchanged bit for bit
 //   TP4 400-row paste: 400 grid rows, report snapshot ≤ 60 kB (grid out of reports), the 400 kB cap with a notice
 //   TP5 phone 390 px: the grid scrolls inside its own wrapper; Fill from historian on a button press (fake historian)
+//   TP6 Import… with a WTS_import result (fake engine): time from t_ms
+//   TP7 per-well rows (switch wells) and the project file round trip
+//   TP8 registry status() (L8 STATUS fields)
 // Grid tests type through app.input on the text cells or paste a block (fixture rule: a programmatic '44,81' on a type=number
 // field reads '' — the grid cells are text inputs read with the app number format).
 'use strict';
@@ -173,6 +176,88 @@ module.exports = [
       assert.ok(Math.abs(rows[1].whp_psig - 6894.76 / 6.89476) < 1e-9 && rows[1].wht_F === 120, 'kPa → psig: ' + JSON.stringify(rows[1]));
       assert.ok(Math.abs(rows[2].t - rows[1].t - 1) < 1e-9, 'hourly t');
       assert.strictEqual(app.errors.length, 0, 'no page errors: ' + app.errors.map((x) => x.message).join('; '));
+    },
+  },
+  {
+    name: 'TP6 Import… maps a WTS_import result (fake engine): canonical values kept, time from t_ms (UTC epoch ms) → t (h) and clock',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      open(app);
+      app.select('tl_gasmode', 'rate'); app.flush(10);
+      // stub engine: Import… says so and adds nothing
+      app.click('tl_import'); app.flush(5);
+      assert.ok(/not available/.test(app.el('tl_msg').textContent), 'stub importer → notice');
+      assert.strictEqual(stored(app).length, 0);
+      const t0 = Date.parse('2026-12-01T06:00:00Z');
+      const res = { ok: true, errors: [], warnings: [], columns: [], tz: '+00:00', template: {}, t_ms: [t0, t0 + 1800000, t0 + 3600000],
+        rows: [{ whp_psig: 900, 'gas.rate_mscfd': 1500, junk: 5 }, { whp_psig: 901, 'gas.rate_mscfd': 1510 }, { whp_psig: 902, 'gas.rate_mscfd': 1520 }] };
+      const n = W.WTS_testlog_page.imported(app.toWin(res)); app.flush(10);
+      assert.strictEqual(n, 3, 'three rows added');
+      const rows = stored(app);
+      assert.deepStrictEqual(rows.map((r) => r.t), [0, 0.5, 1], 't from t_ms (h from the first row)');
+      assert.strictEqual(rows[1].clock, '2026-12-01T06:30', 'clock from t_ms (ISO, UTC)');
+      assert.strictEqual(rows[2].gas.rate_mscfd, 1520); assert.strictEqual(rows[0].whp_psig, 900);
+      assert.ok(!('junk' in rows[0]), 'keys outside the grid are dropped');
+      // a second import continues after the last row (one step later)
+      W.WTS_testlog_page.imported(app.toWin({ ok: true, rows: [{ whp_psig: 903 }], t_ms: [t0 + 7200000], tz: '+00:00' })); app.flush(5);
+      assert.strictEqual(stored(app)[3].t, 2, 'continues from the last row\'s clock (06:00 → 08:00 = t 2 h)');
+      // site zone +04:00: the clock is the site wall time
+      W.WTS_testlog_page.imported(app.toWin({ ok: true, rows: [{ whp_psig: 904 }], t_ms: [t0 + 3 * 3600000], tz: '+04:00' })); app.flush(5);
+      assert.strictEqual(stored(app)[4].clock, '2026-12-01T13:00', 'site wall time with the +04:00 zone');
+      assert.strictEqual(W.WTS_state.testlog.periods[0].rows.length, 5, 'all rows in the period (none lost for want of a time)');
+      assert.strictEqual(app.errors.length, 0, 'no page errors');
+    },
+  },
+  {
+    name: 'TP7 rows are per well (switching wells swaps the sheet) and travel in project files (save → new → open)',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      open(app);
+      typeRows(app);
+      const a = JSON.stringify(stored(app));
+      assert.strictEqual(stored(app).length, 4);
+      const w1 = W.WTS_wells.active();
+      const c = W.WTS_wells.create('Second well');
+      const w2 = (c && (c.id || (c.well && c.well.id))) || null;
+      assert.ok(w2, 'second well: ' + JSON.stringify(c));
+      const sw = W.WTS_wells.switchTo(w2); app.flush(20);
+      assert.ok(sw && sw.ok !== false, 'switched');
+      assert.strictEqual(stored(app).length, 0, 'the new well has its own (empty) sheet');
+      W.__WTS_TEST__.nav('testlog'); app.flush(20);
+      assert.strictEqual(W.WTS_testlog.rows().length, 0, 'engine store reads the active well');
+      W.WTS_wells.switchTo(w1); app.flush(20);
+      assert.strictEqual(JSON.stringify(stored(app)), a, 'switching back restores the first well\'s rows');
+      // project file round trip
+      const payload = JSON.parse(JSON.stringify(W.WTS_project._buildPayload()));
+      W.WTS_project['new'](); app.flush(20);
+      assert.strictEqual(W.localStorage.getItem('wts_testlog_rows'), null, 'New clears the sheet');
+      W.WTS_project.loadFromObject(app.toWin(payload)); app.flush(20);
+      assert.strictEqual(JSON.stringify(stored(app)), a, 'Open brings the rows back');
+      W.__WTS_TEST__.nav('testlog'); app.flush(20);
+      assert.ok(Math.abs(W.WTS_state.testlog.periods[0].rates.oil_stbd - 1117.2) < 1e-9, 'and the periods recompute');
+    },
+  },
+  {
+    name: 'TP8 registry status(): empty → result → warn (L8 STATUS_FIELDS)',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, e = W.WTS_calcRegistry.testlog;
+      assert.strictEqual(typeof e.status, 'function', 'status() present');
+      open(app);
+      let s = e.status();
+      assert.strictEqual(s.state, 'empty');
+      typeRows(app);
+      s = e.status();
+      assert.strictEqual(s.state, 'result', JSON.stringify(s));
+      assert.ok(typeof s.text === 'string' && s.text.length <= 80 && /1 period, 4 readings/.test(s.text), s.text);
+      assert.ok(s.at && !isNaN(Date.parse(s.at)), 'ISO time');
+      assert.deepStrictEqual(Object.keys(s).sort(), ['at', 'next', 'state', 'text'], 'STATUS fields');
+      // a frozen WHP (4 identical rows) → warn
+      for (let i = 0; i < 4; i++) app.input(cell(app, i, 'whp_psig'), '850');
+      app.flush(20);
+      assert.strictEqual(e.status().state, 'warn', 'data checks to review');
     },
   },
 ];

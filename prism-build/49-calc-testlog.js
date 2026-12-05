@@ -377,7 +377,7 @@
         var I = G.WTS_import;
         if (!I || I.NOT_BUILT || typeof I.map !== 'function') return _note('Import uses the unified importer (column mapper with units and dates), which is not available in this build: paste the rows instead.');
         var d = _doc(); if (!d) return;
-        var inp = d.createElement('input'); inp.type = 'file'; inp.accept = '.csv,.txt,.las,.xlsx';
+        var inp = d.createElement('input'); inp.type = 'file'; inp.accept = '.csv,.txt';
         inp.onchange = function () {
             var f = inp.files && inp.files[0]; if (!f || typeof G.FileReader !== 'function') return;
             var fr = new G.FileReader();
@@ -385,14 +385,40 @@
                 var table = _splitBlock(String(fr.result || '')), res = null;
                 try { res = I.map(table, null); } catch (e) { res = null; }
                 if (!res || !res.ok || !Array.isArray(res.rows)) return _note('Import: the file could not be mapped' + (res && res.errors && res.errors.length ? ' — ' + res.errors[0] : '') + '.');
-                var keys = {}; _cols(ST.setup).forEach(function (c) { keys[c.k] = 1; });
-                var n = 0;
-                res.rows.forEach(function (row) { if (!row || typeof row !== 'object') return; var r = {}; Object.keys(row).forEach(function (k) { if (keys[k] || k === 't') _set(r, k, row[k]); }); ST.rows.push(r); n++; });
+                var n = _addImported(res);
                 _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.');
             };
             fr.readAsText(f);
         };
         inp.click();
+    }
+    // rows of a WTS_import.map result (IMPORT_RESULT of _v5-l2-shapes.js): canonical values keyed by the grid keys. Time from t_ms (UTC epoch
+    // ms) unless the file gave t: clock = the site wall time (res.tz '+hh:mm', else UTC) as ISO text; t (h) continues the sheet — from the
+    // last row's clock when it has one, else one file step (or the sheet's last interval, else 1 h) after the last row; 0 on an empty sheet.
+    function _addImported(res) {
+        var keys = {}; _cols(ST.setup).forEach(function (c) { keys[c.k] = 1; });
+        var tms = res.t_ms && typeof res.t_ms.length === 'number' ? res.t_ms : null, n = 0;
+        var tz = /^([+-])(\d{2}):(\d{2})$/.exec(String(res.tz || '')), off = tz ? (tz[1] === '-' ? -1 : 1) * ((+tz[2]) * 60 + (+tz[3])) * 60000 : 0;
+        var wall = function (ms) { return new Date(ms + off).toISOString().slice(0, 16); };
+        var L = ST.rows.length, base = L ? ST.rows[L - 1] : null, prev = L > 1 ? ST.rows[L - 2] : null;
+        var baseT = base && _fin(base.t) ? base.t : null, baseC = base && base.clock ? Date.parse(base.clock) : NaN;
+        var ms0 = null, step = null;
+        if (tms) for (var j = 0; j < tms.length; j++) if (_fin(tms[j])) { ms0 = tms[j]; for (var k2 = j + 1; k2 < tms.length; k2++) if (_fin(tms[k2]) && tms[k2] > ms0) { step = (tms[k2] - ms0) / 3600000; break; } break; }
+        var gap = step || (baseT !== null && prev && _fin(prev.t) && baseT > prev.t ? baseT - prev.t : 1);
+        res.rows.forEach(function (row, i) {
+            if (!row || typeof row !== 'object' || ST.rows.length >= MAXROWS) return;
+            var r = {};
+            Object.keys(row).forEach(function (k) { if (keys[k] || k === 't') _set(r, k, row[k]); });
+            if (!_fin(r.t) && tms && _fin(tms[i]) && ms0 !== null) {
+                var cl = wall(tms[i]), t = null;
+                if (baseT !== null && isFinite(baseC)) { var tc = baseT + (Date.parse(cl) - baseC) / 3600000; if (tc > baseT) t = tc; }
+                if (t === null) t = (baseT === null ? 0 : baseT + gap) + (tms[i] - ms0) / 3600000;
+                r.t = Math.round(t * 1e6) / 1e6;
+                if (r.clock == null) r.clock = cl;
+            }
+            ST.rows.push(r); n++;
+        });
+        return n;
     }
     // Fill from historian: one row per step (time-weighted bucket means, WTS_historian.query 'twa'); values taken in the tag's recorded
     // unit converted to field units through the one spelling table (WTS_units.unitTable) when it names the unit; else as recorded.
@@ -496,12 +522,14 @@
         var h = '<div class="rbox"><div class="rbox-title">③ Flow periods and stabilised rates</div>';
         if (!P.length) h += '<div class="info-bar">No readings yet: add rows, paste a block or fill from the historian.</div>';
         else {
+            var anyU = P.some(function (p) { return p.u95; });
             h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ptable"><thead><tr><th>Period</th><th>Kind</th><th>Start (h)</th><th>End (h)</th><th>Oil (' + _esc(_ulab('liquidRate', 'STB/d')) + ')</th><th>Gas (' + _esc(_ulab('gasRateSmall', 'Mscf/d')) +
-                ')</th><th>Water (' + _esc(_ulab('liquidRate', 'bbl/d')) + ')</th><th>GOR (' + _esc(_ulab('gor', 'scf/STB')) + ')</th><th>Cum oil (' + _esc(_ulab('volume', 'bbl')) + ')</th><th>Cum gas (' + _esc(_ulab('gasVolume', 'MMscf')) + ')</th><th>Stable</th></tr></thead><tbody>';
+                ')</th><th>Water (' + _esc(_ulab('liquidRate', 'bbl/d')) + ')</th><th>GOR (' + _esc(_ulab('gor', 'scf/STB')) + ')</th><th>Cum oil (' + _esc(_ulab('volume', 'bbl')) + ')</th><th>Cum gas (' + _esc(_ulab('gasVolume', 'MMscf')) + ')</th><th>Stable</th>' + (anyU ? '<th>U95 oil (%)</th><th>U95 gas (%)</th>' : '') + '</tr></thead><tbody>';
             P.forEach(function (p) {
                 h += '<tr><td>' + _esc(p.id) + '</td><td>' + _esc(p.kind) + '</td><td>' + _fmt(p.t0, 2) + '</td><td>' + _fmt(p.t1, 2) + '</td><td>' + _cmp(p.rates.oil_stbd, 'liquidRate', 1) + '</td><td>' + _cmp(p.rates.gas_mscfd, 'gasRateSmall', 1) +
                     '</td><td>' + _cmp(p.rates.water_bwpd, 'liquidRate', 1) + '</td><td>' + _cmp(p.gor_scf_stb, 'gor', 0) + '</td><td>' + _cmp(p.cum.oil_stb, 'volume', 1) + '</td><td>' + (_fin(p.cum.gas_mscf) ? _cmp(p.cum.gas_mscf / 1000, 'gasVolume', 4) : '—') +
-                    '</td><td>' + (p.stable === null ? '—' : (p.stable ? '&#10003; yes' : '&#9888; no')) + '</td></tr>';
+                    '</td><td>' + (p.stable === null ? '—' : (p.stable ? '&#10003; yes' : '&#9888; no')) + '</td>' +
+                    (anyU ? '<td>' + (p.u95 && _fin(p.u95.oil_pct) ? '±' + _fmt(p.u95.oil_pct, 2) : '—') + '</td><td>' + (p.u95 && _fin(p.u95.gas_pct) ? '±' + _fmt(p.u95.gas_pct, 2) : '—') + '</td>' : '') + '</tr>';
             });
             h += '</tbody></table></div>';
             var lastFlow = P.filter(function (p) { return p.kind !== 'shutin'; }).pop();
@@ -549,7 +577,9 @@
         h += '</div>';
         h += '<div class="info-bar" style="margin-top:8px"><b>Notes</b> Oil: (m1 − m0) × meter factor × CTL (API MPMS 11.1 Table 6A, as the Oil &amp; Gas Rate page) × (1 − BS&amp;W) × shrinkage × 1440 / interval. Gas: the AGA-3 engine of the AGA-3 page (flange taps). ' +
             'A rate on a row applies from the previous row; the row that opens a period adds no volume. A period is stable when its last rated rows are within the tolerance of their mean — your criteria, not a standard. ' +
-            'The rate-vs-bean check uses the Choke Performance engine and is provisional — not verified against a published example. Shut-in periods have no stability verdict.</div>';
+            'The rate-vs-bean check uses the Choke Performance engine and is provisional — not verified against a published example. Shut-in periods have no stability verdict. ' +
+            'Sand erosion (with a flowline ID): the Erosional Velocity page engine at the downstream-of-choke (else separator) pressure and temperature, liquid SG 0.85, Z 0.9, 250 µm sand, bend R/D 1.5, continuous service — its page defaults. ' +
+            'U95 (when shown): screening estimate — input uncertainties are your judgement (provisional).</div>';
         return h;
     }
 
@@ -561,6 +591,14 @@
         group: 'Well Test & Flowlines',
         icon: '&#9783;',
         desc: 'Log the test readings; periods, net rates, GOR, cumulatives, stability and data checks',
+        status: function () {
+            var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? ST.rows : _rowsLoad();
+            if (!rows.length) return { state: 'empty', at: null, text: 'No readings yet', next: null };
+            if (!s || !Array.isArray(s.periods)) return { state: 'inputs', at: null, text: rows.length + ' readings', next: null };
+            var at = s.ts ? new Date(s.ts).toISOString() : null, warn = (s.findings || []).some(function (f) { return f.severity === 'warn'; });
+            var txt = (s.periods.length + ' period' + (s.periods.length === 1 ? '' : 's') + ', ' + rows.length + ' readings' + (warn ? ', data checks to review' : '')).slice(0, 80);
+            return { state: warn ? 'warn' : 'result', at: at, text: txt, next: s.periods.length ? { route: 'prism', label: 'Send the periods to PRiSM' } : null };
+        },
         hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); G.calcTestLog(); _renderGrid(); } } },
         render: render
     };
@@ -571,6 +609,6 @@
         ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.last = null; }); });
     }
     // test hook
-    G.WTS_testlog_page = { state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
+    G.WTS_testlog_page = { state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, cols: function () { return _cols(ST.setup || _setupDom()); } };
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('testlog page'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
 })();

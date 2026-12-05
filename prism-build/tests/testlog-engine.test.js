@@ -8,6 +8,8 @@
 //   TE5  clean-up advisory on user criteria (labelled "your criteria — not a standard"); null without criteria
 //   TE6  §11.3 re-checks: CHOKE_RATE = the Choke Performance engine (provisional); oil tank mode refused; R-SIM (no simulator read)
 //   TE7  methods register entries (queue) and the 1,000-row budget (compute ≤ 50 ms; periods + validate ≤ 30 ms, plan §4.1 Budgets)
+//   TE8  sand erosion per row = the Erosional Velocity page engine on the same inputs (and its DNV bend kernel)
+//   TE9  period ±U95 through WTS_uncert.budget (plan §4.2; fake engine — L2 builds the real one), null with the Wave-0 stub
 'use strict';
 
 const path = require('path');
@@ -255,6 +257,78 @@ module.exports = [
       assert.ok(Array.isArray(V));
       assert.ok(ms1 <= 50, 'compute 1,000 rows ' + ms1.toFixed(1) + ' ms ≤ 50 ms');
       assert.ok(ms2 <= 30, 'periods + validate ' + ms2.toFixed(1) + ' ms ≤ 30 ms');
+    },
+  },
+  {
+    name: 'TE8 sand erosion per row = the Erosional Velocity page engine (WTS_pipeErosion_compute → WTS_sandErosion_compute, DNV bend) on the same inputs',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, T = W.WTS_testlog;
+      // 1,000 STB/d oil + 200 bbl/d water, 1,500 Mscf/d gas, 10 lb/1000 bbl sand → 12 lb/d; flowline 3.068 in at 150 psig / 100 °F
+      const row = { t: 1, dsc_psig: 150, dsc_F: 100, oil: { mode: 'rate', rate_stbd: 1000 }, water: { mode: 'rate', rate_bwpd: 200 }, gas: { mode: 'rate', rate_mscfd: 1500 }, sand_pptb: 10 };
+      const none = T.compute(app.toWin([row]), {});
+      assert.strictEqual(none.rows[0].erosion, null, 'no flowline ID → no erosion check');
+      assert.ok(Math.abs(none.rows[0].sand_lbd_c - 12) < 1e-12, 'sand 10 lb/1000 bbl × 1,200 bbl/d / 1000 = 12 lb/d');
+      const r = T.compute(app.toWin([row]), app.toWin({ gas: { sg: 0.7 }, sand: { id_in: 3.068 } })).rows[0];
+      assert.ok(r.erosion && r.erosion.ok, 'erosion computed: ' + JSON.stringify(r.erosion));
+      // the page engine on the hand-built input: glr = 1.5e6 / 1200 = 1250 scf/bbl; sand 12 lb/d / 1.5 MMscf/d = 8 lb/MMscf
+      const inp = { svc: 'cont', sol: 'sand', p: 150, t: 100, ql: 1200, glr: 1250, sl: 0.85, sg: 0.7, z: 0.9, id: 3.068, sand: 8, dp: 250, rd: 1.5 };
+      const ref = W.WTS_pipeErosion_compute(app.toWin(inp));
+      assert.ok(ref.ok, 'reference ok');
+      assert.strictEqual(r.erosion.E_mm_y, ref.Emm, 'erosion identity (exact)');
+      assert.strictEqual(r.erosion.Vm, ref.Vm, 'velocity identity'); assert.strictEqual(r.erosion.Ve, ref.Ve, 'erosional velocity identity');
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(r.erosion.input)), inp, 'the input handed to the engine');
+      // and the DNV kernel itself on the page's mixture velocity: sand_lb_d = 8 × 1.5 = 12 lb/d
+      const k = W.WTS_sandErosion_compute(app.toWin({ model: 'dnv_bend', sand_lb_d: 12, v_fps: ref.Vm, D_in: 3.068, rho_m_lbft3: ref.rho, mu_m_cp: ref.mu, particle_um: 250, bend_RD: 1.5, GF: 1 }));
+      assert.ok(Math.abs(k.E_mm_y - r.erosion.E_mm_y) <= 1e-12 * Math.max(1, k.E_mm_y) && k.E_mm_y > 0, 'DNV bend kernel = the row value: ' + k.E_mm_y);
+      // no gas on the row → the page engine needs lb/MMscf → no check (never invented)
+      const ng = T.compute(app.toWin([Object.assign({}, row, { gas: null })]), app.toWin({ sand: { id_in: 3.068 } })).rows[0];
+      assert.strictEqual(ng.erosion, null, 'no gas rate → no erosion check');
+    },
+  },
+  {
+    name: 'TE9 period ±U95 through WTS_uncert.budget (fake engine): orifice-gas / liquid-meter / gor specs from the R-MEAN window; null with the stub',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, T = W.WTS_testlog;
+      const rows = [];
+      for (let i = 0; i < 5; i++) rows.push({ t: i, oil: { mode: 'meter', m1_bbl: 1000 + 50 * i, api_obs: 35 }, bsw_pct: 2, gas: { mode: 'orifice', hw_inH2O: 50, ps_psig: 500, tf_F: 80 } });
+      const setup = { oil: { shrink: 0.95 }, gas: { D_in: 4.026, d_in: 2, sg: 0.65 }, patm_psia: 14.696, u_pct: { gas: { hw: 0.5 } } };
+      // the Wave-0 stub (or no engine): u95 null
+      const P0 = T.periods(app.toWin(rows), app.toWin({ setup }));
+      assert.strictEqual(P0[0].u95, null, 'stub / absent engine → u95 null');
+      const calls = [];
+      W.WTS_uncert = app.toWin({});
+      W.WTS_uncert.budget = (spec) => {
+        calls.push(JSON.parse(JSON.stringify(spec)));
+        const U = spec.basis === 'orifice-gas' ? 0.6634 : spec.basis === 'liquid-meter' ? 1.0 : Math.sqrt(spec.inputs.gas_pct ** 2 + spec.inputs.oil_pct ** 2);
+        return { ok: true, errors: [], warnings: [], U95_pct: U, k: 2, rows: [], verified: false, basis: spec.basis, label: 'screening estimate — input uncertainties are your judgement' };
+      };
+      const P = T.periods(app.toWin(rows), app.toWin({ setup }));
+      const u = P[0].u95;
+      assert.ok(u, 'u95 filled');
+      assert.strictEqual(u.gas_pct, 0.6634); assert.strictEqual(u.oil_pct, 1.0);
+      assert.ok(Math.abs(u.gor_pct - 1.2000) < 1e-4, 'GOR = RSS (L2-GOR-1): ' + u.gor_pct);
+      assert.strictEqual(u.verified, false, 'never verified (O10)');
+      assert.strictEqual(u.row, 4, 'budget of the last row of the R-MEAN window');
+      const g = calls.find((c) => c.basis === 'orifice-gas'), o = calls.find((c) => c.basis === 'liquid-meter');
+      const ai = T.aga3Input(rows[4].gas, setup);
+      assert.deepStrictEqual(g.inputs, JSON.parse(JSON.stringify(ai)), 'orifice-gas inputs = the row AGA-3 input');
+      assert.deepStrictEqual(g.u_pct, { hw: 0.5 }, 'the user input uncertainties passed through');
+      assert.ok(o.inputs.m0 === 1150 && o.inputs.m1 === 1200 && o.inputs.interval_min === 60 && o.inputs.shrink === 0.95, 'liquid-meter inputs = the R-NET inputs: ' + JSON.stringify(o.inputs));
+      // report periods table carries the U95 columns (L7 SECTION_TYPES.periods)
+      const m = T.reportModel(app.toWin({ rows, setup }));
+      const pt = m.sections.find((s) => s.type === 'periods').items[0];
+      assert.strictEqual(pt.head[pt.head.length - 2], 'U95 oil (%)'); assert.strictEqual(pt.rows[0][pt.rows[0].length - 1], '±0.66');
+      // a typed-rate period carries no budget; a throwing engine never breaks periods()
+      const rr = rows.map((x) => ({ t: x.t, oil: { mode: 'rate', rate_stbd: 1000 } }));
+      const nb = calls.length;
+      assert.strictEqual(T.periods(app.toWin(rr), app.toWin({ setup }))[0].u95, null, 'typed rates → no budget');
+      assert.strictEqual(calls.length, nb, 'no budget call for typed rates');
+      W.WTS_uncert.budget = () => { throw new Error('boom'); };
+      assert.strictEqual(T.periods(app.toWin(rows), app.toWin({ setup }))[0].u95, null, 'a throwing engine → u95 null');
+      const off = T.periods(app.toWin(rows), app.toWin({ setup: Object.assign({}, setup, { u95: false }) }));
+      assert.strictEqual(off[0].u95, null, 'setup.u95 false → off');
     },
   },
 ];

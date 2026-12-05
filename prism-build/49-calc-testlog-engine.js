@@ -222,10 +222,11 @@
                     if (_fin(m0) && _fin(iv) && iv > 0) {
                         if (oil.m1_bbl < m0) warn('METER_BACK', 'Row ' + (i + 1) + ': oil meter reading is below the previous reading.', i);
                         else {
-                            var no = netOil({ m0: m0, m1: oil.m1_bbl, interval_min: iv, mf: _pick(oil.mf, so.mf, 1), shrink: _pick(oil.shrink, so.shrink, 1),
+                            var nin = { m0: m0, m1: oil.m1_bbl, interval_min: iv, mf: _pick(oil.mf, so.mf, 1), shrink: _pick(oil.shrink, so.shrink, 1),
                                 api_obs: _pick(oil.api_obs, so.api_obs), t_hyd_F: _pick(oil.t_hyd_F, so.t_hyd_F, 60), t_line_F: _pick(oil.t_line_F, so.t_line_F, 60),
-                                bsw_pct: _pick(r.bsw_pct, 0), group: _crude(setup) });
-                            if (no.ok) { r.oil_stbd = no.oil_stbd; r.liq_gross_bpd = no.gross_bpd; r.vcf = no.vcf; r.src.oil = 'meter'; r._iv = iv; r._m0 = m0; }
+                                bsw_pct: _pick(r.bsw_pct, 0), group: _crude(setup) };
+                            var no = netOil(nin);
+                            if (no.ok) { r.oil_stbd = no.oil_stbd; r.liq_gross_bpd = no.gross_bpd; r.vcf = no.vcf; r.src.oil = 'meter'; r._iv = iv; r._m0 = m0; r.net_in = nin; }
                             else errors.push(no.errors[0]);
                         }
                     }
@@ -241,7 +242,7 @@
                     else {
                         var key = JSON.stringify(ai), g = agaMemo[key];
                         if (!g) { g = G.WTS_aga3_compute(ai); agaMemo[key] = g; nAga++; }
-                        if (g.ok) { r.gas_mscfd = g.Qmscfd; r.src.gas = 'orifice'; r.aga3 = { Cd: g.Cd, Z: g.Z, Fn: g.Fn, FcFsl: g.FcFsl, Re_D: g.Re_D, warnings: (g.warnings || []).slice() }; }
+                        if (g.ok) { r.gas_mscfd = g.Qmscfd; r.src.gas = 'orifice'; r.aga3_in = ai; r.aga3 = { Cd: g.Cd, Z: g.Z, Fn: g.Fn, FcFsl: g.FcFsl, Re_D: g.Re_D, warnings: (g.warnings || []).slice() }; }
                         else warn('AGA3', 'Row ' + (i + 1) + ': ' + (g.errors || ['AGA-3 input error']).join('; '), i);
                     }
                 } else if (gm === 'rate' && _fin(gas.rate_mscfd)) { r.gas_mscfd = gas.rate_mscfd; r.src.gas = 'rate'; }
@@ -366,6 +367,25 @@
         return { stable: worst <= tol_pct + 1e-12, worst_pct: worst, mean: mean, n: n };
     }
 
+    // ±U95 of a period (plan §4.2: "Period u95 for L1 through WTS_uncert.budget"): the budget of the last rated row of the R-MEAN window, per
+    // metered phase — orifice gas: basis 'orifice-gas' on that row's AGA-3 input; oil meter: basis 'liquid-meter' on its R-NET inputs; GOR:
+    // basis 'gor' on the two phase results (RSS, L2-GOR-1). Typed rates carry no budget. Input uncertainties: setup.u_pct.{gas, oil} (the
+    // user's judgement), else the budget engine's own defaults. null while WTS_uncert is the Wave-0 stub or not loaded, or setup.u95 === false.
+    function _u95(R, s, tol, setup) {
+        var U = G.WTS_uncert;
+        if (setup.u95 === false || !U || U.NOT_BUILT || typeof U.budget !== 'function') return null;
+        var body = s.rows.slice(1).filter(function (i) { return R[i].rated; });
+        var win = body.length >= tol.window_rows ? body.slice(body.length - tol.window_rows) : body;
+        if (!win.length) return null;
+        var up = _o(setup.u_pct), out = { oil_pct: null, gas_pct: null, gor_pct: null, basis: {}, verified: false /* O10 default: a screening estimate */, label: null, row: win[win.length - 1] };
+        function bud(spec) { try { var b = U.budget(spec); return (b && b.ok && _fin(b.U95_pct)) ? b : null; } catch (e) { return null; } }
+        var last = R[win[win.length - 1]];
+        if (last.aga3_in) { var bg = bud({ basis: 'orifice-gas', inputs: _clone(last.aga3_in), u_pct: up.gas ? _clone(up.gas) : undefined }); if (bg) { out.gas_pct = bg.U95_pct; out.basis.gas = 'orifice-gas'; out.label = bg.label || null; } }
+        if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _clone(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; out.basis.oil = 'liquid-meter'; out.label = out.label || bo.label || null; } }
+        if (out.gas_pct !== null && out.oil_pct !== null) { var bq = bud({ basis: 'gor', inputs: { gas_pct: out.gas_pct, oil_pct: out.oil_pct } }); if (bq) { out.gor_pct = bq.U95_pct; out.basis.gor = 'gor'; } }
+        return (out.gas_pct === null && out.oil_pct === null) ? null : out;
+    }
+
     function periods(rows, opts) {
         opts = _o(opts);
         var c = _computed(rows, opts.setup), R = c.rows, setup = c.setup, tol = _tol(opts, setup);
@@ -410,7 +430,7 @@
                 wgr_bbl_mmscf: (q.gas_mscfd > 0 && _fin(q.water_bwpd)) ? q.water_bwpd / (q.gas_mscfd / 1000) : null,
                 cgr_bbl_mmscf: (q.gas_mscfd > 0 && _fin(q.oil_stbd)) ? q.oil_stbd / (q.gas_mscfd / 1000) : null,
                 cum: { oil_stb: cum.oil, gas_mscf: cum.gas, water_bbl: cum.water },
-                stable: stable, stability: stab, u95: null, sepAtSample: smp
+                stable: stable, stability: stab, u95: s.kind === 'shutin' ? null : _u95(R, s, tol, setup), sepAtSample: smp
             });
         });
         return out;
@@ -594,9 +614,10 @@
         var head = READ_COLS.map(function (x) { return x[1]; }), units = READ_COLS.map(function (x) { return x[2]; });
         var rows = pick.map(function (i) { var r = R[i]; return READ_COLS.map(function (col) { return col[0] === 'period' ? (r.period || pid[i] || '') : _cell(r, col); }); });
         var txt = function (v, d) { return _fin(v) ? Number(v).toFixed(d) : '—'; };
-        var perTable = { type: 'table', kind: 'periods', head: ['Period', 'Kind', 'Start (h)', 'End (h)', 'Oil (STB/d)', 'Gas (Mscf/d)', 'Water (bbl/d)', 'GOR (scf/STB)', 'Cum oil (STB)', 'Cum gas (Mscf)', 'Stable'],
+        var u = function (p, k) { return p.u95 && _fin(p.u95[k]) ? '±' + txt(p.u95[k], 2) : '—'; };
+        var perTable = { type: 'table', kind: 'periods', head: ['Period', 'Kind', 'Start (h)', 'End (h)', 'Oil (STB/d)', 'Gas (Mscf/d)', 'Water (bbl/d)', 'GOR (scf/STB)', 'Cum oil (STB)', 'Cum gas (Mscf)', 'Stable', 'U95 oil (%)', 'U95 gas (%)'],
             rows: P.map(function (p) { return [p.id, p.kind, txt(p.t0, 2), txt(p.t1, 2), txt(p.rates.oil_stbd, 1), txt(p.rates.gas_mscfd, 1), txt(p.rates.water_bwpd, 1), txt(p.gor_scf_stb, 0),
-                txt(p.cum.oil_stb, 1), txt(p.cum.gas_mscf, 1), p.stable === null ? '—' : (p.stable ? 'yes' : 'no')]; }) };
+                txt(p.cum.oil_stb, 1), txt(p.cum.gas_mscf, 1), p.stable === null ? '—' : (p.stable ? 'yes' : 'no'), u(p, 'oil_pct'), u(p, 'gas_pct')]; }) };
         var samples = [];
         R.forEach(function (r, i) {
             if (!r.sample) return;
@@ -608,7 +629,8 @@
         var sections = [
             { type: 'readings', title: 'Test data sheet (readings)', items: [{ type: 'table', kind: 'readings', head: head.map(function (h, k) { return units[k] ? h + ' (' + units[k] + ')' : h; }),
                 rows: rows.map(function (rw) { return rw.map(function (v, k) { return (typeof v === 'number') ? Number(v).toFixed(READ_COLS[k][3]) : (v == null ? '—' : v); }); }) }] },
-            { type: 'periods', title: 'Flow periods and stabilised rates', items: [perTable, { type: 'note', kind: 'criteria', text: 'Stable: the last ' + _tol(opts.tol, c.setup).window_rows + ' rated rows within ±' + _tol(opts.tol, c.setup).tol_pct + ' % of their mean — ' + LABEL_CRITERIA + '.' }] },
+            { type: 'periods', title: 'Flow periods and stabilised rates', items: [perTable, { type: 'note', kind: 'criteria', text: 'Stable: the last ' + _tol(opts.tol, c.setup).window_rows + ' rated rows within ±' + _tol(opts.tol, c.setup).tol_pct + ' % of their mean — ' + LABEL_CRITERIA + '.' +
+                (P.some(function (p) { return p.u95; }) ? ' U95: screening estimate — input uncertainties are your judgement (provisional).' : '') }] },
             { type: 'samples', title: 'Samples', items: samples.length ? [{ type: 'table', kind: 'samples', head: ['Bottle', 'Kind', 't (h)', 'Period', 'Sep P (psig)', 'Sep T (°F)', 'GOR (scf/STB)', 'Period stable'], rows: samples }]
                 : [{ type: 'note', kind: 'samples', text: 'No sampling rows.' }] },
             { type: 'quality', title: 'Data quality', items: quality.length ? [{ type: 'table', kind: 'findings', head: ['Check', 'Severity', 'Rows', 'Finding'], rows: quality }]
