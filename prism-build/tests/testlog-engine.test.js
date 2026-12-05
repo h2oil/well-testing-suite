@@ -235,7 +235,7 @@ module.exports = [
     run(app, assert) {
       const T = app.win.WTS_testlog, M = app.win.WTS_methods;
       const all = (Array.isArray(M.queue) ? M.queue : []).concat(typeof M.list === 'function' && !M.NOT_BUILT ? (M.list() || []) : []);
-      const by = (k) => all.find((e) => e && e.key === k);
+      const by = (k) => all.find((e) => e && String(e.key).toLowerCase() === k.toLowerCase());   // the built register stores keys lower case (R-M2)
       assert.strictEqual(by('testlog.stability') && by('testlog.stability').status, 'assumption');
       assert.strictEqual(by('testlog.cleanup') && by('testlog.cleanup').status, 'assumption');
       assert.strictEqual(by('testlog.chokeRate') && by('testlog.chokeRate').status, 'provisional');
@@ -336,7 +336,8 @@ module.exports = [
       const ai = T.aga3Input(rows[4].gas, setup);
       assert.deepStrictEqual(g.inputs, JSON.parse(JSON.stringify(ai)), 'orifice-gas inputs = the row AGA-3 input');
       assert.deepStrictEqual(g.u_pct, { hw: 0.5 }, 'the user input uncertainties passed through');
-      assert.ok(o.inputs.m0 === 1150 && o.inputs.m1 === 1200 && o.inputs.interval_min === 60 && o.inputs.shrink === 0.95, 'liquid-meter inputs = the R-NET inputs: ' + JSON.stringify(o.inputs));
+      const au = o.inputs.audit || {};   // integration 5.0: the R-NET inputs in the budget engine's audit-trail field names
+      assert.ok(au.m0 === 1150 && au.m1 === 1200 && au.interval === 60 && au.shr === 0.95 && au.tLine === 60 && au.apiObs === 35, 'liquid-meter inputs = the R-NET inputs: ' + JSON.stringify(o.inputs));
       // report periods table carries the U95 columns (L7 SECTION_TYPES.periods)
       const m = T.reportModel(app.toWin({ rows, setup }));
       const pt = m.sections.find((s) => s.type === 'periods').items[0];

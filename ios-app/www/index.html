@@ -5570,6 +5570,7 @@ const WTS_shell = (function () {
             '<div class="v5-set-row"><span class="v5-set-l">Metric gas basis (Sm³)</span><span>' + esc(gb === '15' || gb === '15C' ? '15 °C' : (gb || 'calculator default')) + '</span>' + clsTag('wts_metric_gas_basis') + '</div>' +
             '<div class="v5-set-row"><label for="wtsSetPatm">Site atmospheric pressure (psia)</label><input type="number" id="wtsSetPatm" min="4" max="16" step="0.001" value="' + (patm == null ? '' : esc(patm)) + '" placeholder="blank = each page’s default"><button type="button" class="btn btn-secondary" id="wtsSetPatmOk">Apply</button>' + clsTag('wts_site_patm') + '</div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Storage</span><span id="wtsSetStore">…</span><button type="button" class="btn btn-secondary" id="wtsSetPersist">Keep data on this device</button></div>' +
+            '<div class="v5-set-row"><span class="v5-set-l">Methods register</span><span class="v5-muted">every method and assumption, verified or provisional</span><button type="button" class="btn btn-secondary" id="wtsSetMethods" aria-expanded="false" aria-controls="wtsSetMethodsBox">Show</button><div id="wtsSetMethodsBox" style="width:100%"></div></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Offline</span><span id="wtsSetOffline">' + esc(offlineText()) + '</span>' + (installEvt ? '<button type="button" class="btn btn-secondary" id="wtsSetInstall">Install app</button>' : '') + '</div>';
 // (web only — stripped from the iOS bundle)
 // (accounts and cloud sync: web only — stripped from the iOS bundle)
@@ -5582,6 +5583,7 @@ const WTS_shell = (function () {
         const msg = t => { const e = $('wtsSetMsg'); if (e) e.textContent = t; };
         ov.addEventListener('mousedown', e => { if (e.target === ov) closeSettings(); });
         $('wtsSetX').addEventListener('click', () => closeSettings());
+        $('wtsSetMethods').addEventListener('click', e => { const box = $('wtsSetMethodsBox'), M = window.WTS_methods; if (!box) return; const open = !box.firstChild; box.innerHTML = ''; if (open && M && typeof M.render === 'function') { try { M.render(box); } catch (er) { box.textContent = 'The methods register could not be shown.'; } } e.target.textContent = open ? 'Hide' : 'Show'; e.target.setAttribute('aria-expanded', open ? 'true' : 'false'); });
         $('wtsSetUnits').addEventListener('change', e => { if (U && U.setSystem) U.setSystem(e.target.value === 'metric' ? 'metric' : 'imperial'); });
         $('wtsSetDc').addEventListener('change', e => { if (A && A.decimalComma) A.decimalComma(!!e.target.checked); });
         $('wtsSetPatmOk').addEventListener('click', () => {
@@ -63660,7 +63662,7 @@ _registerPanel(6, {
     // Job-level settings shared by every well of the project.
     // 5.0 Wave 0: the metric Sm³ basis (crosscut-48-04), the site atmospheric pressure (metering-i05) and the per-well metadata
     // table are job-wide like the Std base conditions (a parked well's old copy of the basis is ignored on switch: the job value stays).
-    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1 };
+    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1, wts_audit_journal: 1 };   // 5.0: the project journal is job-wide (R55-C1)
     var META_KEY = 'wts_wells_meta';
     var META_MAX = 2048;   // JSON bytes per well
     // Project-file modules that hold a well's in-memory state (registry order
@@ -144495,7 +144497,7 @@ pipesz: {
             '<div class="card" id="bu_card_data"><div class="card-title">Data sources</div><div class="fg">' +
             _ftxt('bu_eng', 'Engineer', nd + ' maxlength="80" autocomplete="off"') +
             _fsel('bu_src', 'Gauge data source', [['file', 'File (CSV or text)'], ['paste', 'Paste'], ['historian', 'Historian tag'], ['prism', 'Current PRiSM dataset'], ['demo', 'Demo data']], 'file') +
-            '<div class="fg-item">' + _lab('bu_g_file', 'Gauge file (.csv, .txt, .xlsx)') + '<input type="file" id="bu_g_file" accept=".csv,.txt,.tsv,.dat,.xlsx,text/csv,text/plain"></div>' +
+            '<div class="fg-item">' + _lab('bu_g_file', 'Gauge file (.csv, .txt, .xlsx)') + '<input type="file" id="bu_g_file" accept=".csv,.txt,.tsv,.dat,.xlsx,.las,text/csv,text/plain"></div>' +
             '<div class="fg-item">' + _lab('bu_g_paste', 'Paste gauge data') + '<textarea id="bu_g_paste" rows="4"' + np + nd + ' spellcheck="false" placeholder="time, pressure"></textarea></div>' +
             _fsel('bu_h_tag', 'Historian tag', [['', '—']], '', np) +
             _ftxt('bu_h_from', 'Historian data from (gauge time zone)', '', 'datetime-local') +
@@ -145901,10 +145903,13 @@ pipesz: {
     // header names no unit (read as psia) or names a different unit from the one chosen.
     var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
     // unused (4.6.2 review): a bare unit with the word gauge elsewhere in the header ("Gauge 1", "Gauge pressure (kPa)")
-    function _gaugePUnit(sel, guess, unused) {
+    // bare (5.0, audit dfit_buildup-16; D.headerPUnitBare): the header names psi / kPa / bar / MPa with no g / a marker — still read as
+    // absolute (4.6.2 rule), but warn-level (a short form of D.BARE_NOTE), because Live Data and the import tool read a bare unit as gauge
+    function _gaugePUnit(sel, guess, unused, bare) {
         var lab = function (u) { return PU_LABEL[u] || u; };
         if (!sel || sel === 'auto') {
             if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has the word gauge away from the unit: if the values are gauge, choose Pressure unit in the file and load again.' };
+            if (guess && bare) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from a bare header unit (no g / a; Live Data reads it as gauge): if gauge, choose Pressure unit in the file.' };
             if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
             return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
         }
@@ -145953,7 +145958,7 @@ pipesz: {
         var hdrCol = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null) ? sn.headers[cols.p] : null;
         var hdrInfo = hdrCol != null && typeof D.headerPUnitInfo === 'function' ? D.headerPUnitInfo(hdrCol) : null;
         var hdrUnit = hdrInfo ? hdrInfo.unit : (hdrCol != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(hdrCol) : (sn && sn.pUnitGuess);
-        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused));
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused), !!(hdrCol != null && typeof D.headerPUnitBare === 'function' && D.headerPUnitBare(hdrCol)));
         opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');
@@ -162719,6 +162724,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // basis 'gor' on the two phase results (RSS, L2-GOR-1). Typed rates carry no budget. Input uncertainties: setup.u_pct.{gas, oil} (the
     // user's judgement), else the budget engine's own defaults. null while WTS_uncert is the Wave-0 stub or not loaded, or setup.u95 === false.
     var U95_MEMO = { fn: null, n: 0, m: {} };   // budgets memoised by spec (a keystroke re-runs periods(); unchanged windows cost nothing)
+    // R-NET inputs → the liquid-meter budget's audit-trail shape (WTS_proving_compute audit field names; integration fix 5.0)
+    function _lmIn(n) {
+        return { audit: { m0: n.m0, m1: n.m1, interval: n.interval_min, mf: n.mf, shr: n.shrink, apiObs: n.api_obs, tHyd: n.t_hyd_F, tLine: n.t_line_F,
+            bsw: n.bsw_pct, group: n.group } };
+    }
     function _u95(R, s, tol, setup) {
         var U = G.WTS_uncert;
         if (setup.u95 === false || !U || U.NOT_BUILT || typeof U.budget !== 'function') return null;
@@ -162737,7 +162747,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         var last = R[win[win.length - 1]];
         if (last.aga3_in) { var bg = bud({ basis: 'orifice-gas', inputs: _clone(last.aga3_in), u_pct: up.gas ? _clone(up.gas) : undefined }); if (bg) { out.gas_pct = bg.U95_pct; bases.push('gas: orifice-gas'); out.label = bg.label; } }
-        if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _clone(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; bases.push('oil: liquid-meter'); out.label = out.label || bo.label; } }
+        if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _lmIn(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; bases.push('oil: liquid-meter'); out.label = out.label || bo.label; } }
         if (out.gas_pct !== null && out.oil_pct !== null) { var bq = bud({ basis: 'gor', inputs: { gas_pct: out.gas_pct, oil_pct: out.oil_pct } }); if (bq) { out.gor_pct = bq.U95_pct; bases.push('GOR: gor (RSS)'); } }
         out.basis = bases.join('; ');
         return (out.gas_pct === null && out.oil_pct === null) ? null : out;
@@ -163485,7 +163495,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 try { res = I.map(table, null); } catch (e) { res = null; }
                 if (!res || !res.ok || !Array.isArray(res.rows)) return _note('Import: the file could not be mapped' + (res && res.errors && res.errors.length ? ' — ' + res.errors[0] : '') + '.');
                 var n = _addImported(res);
-                _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.');
+                _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (UNMATCHED.length ? ' Columns not matched to the sheet (left out): ' + UNMATCHED.slice(0, 6).join(', ') + (UNMATCHED.length > 6 ? ', …' : '') + '.' : ''));
             };
             fr.readAsText(f);
         };
@@ -163520,14 +163530,25 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     // rows of a WTS_import.map result (IMPORT_RESULT of _v5-l2-shapes.js): canonical values keyed by the grid keys; time from t_ms (UTC
     // epoch ms) through the wall-time rule unless the file gave t.
+    // importer keys (WTS_import slug + unit suffix, e.g. oil_rate_stbd, bs_w_pct) → grid keys (oil.rate_stbd, bsw_pct); integration fix 5.0
+    var IMP_ALIAS = { bs_w_pct: 'bsw_pct', bsw: 'bsw_pct', choke: 'choke_64', bean: 'choke_64', choke_size: 'choke_64', h2s: 'h2s_ppm', co2: 'co2_pct',
+        chloride_ppm: 'cl_ppm', chlorides_ppm: 'cl_ppm', casing_pressure_psig: 'csg_psig', separator_pressure_psig: 'sep_psig', sep_pressure_psig: 'sep_psig' };
+    var UNMATCHED = [];
+    function _impKey(k, keys) {
+        if (keys[k]) return k;
+        var m = /^(oil|gas|water|sample|event)_(.+)$/.exec(k);
+        if (m && keys[m[1] + '.' + m[2]]) return m[1] + '.' + m[2];
+        return IMP_ALIAS[k] && keys[IMP_ALIAS[k]] ? IMP_ALIAS[k] : null;
+    }
     function _addImported(res) {
         var keys = {}; _cols(ST.setup).forEach(function (c) { keys[c.k] = 1; });
+        UNMATCHED = [];
         var tms = res.t_ms && typeof res.t_ms.length === 'number' ? Array.prototype.slice.call(res.t_ms) : [], n = 0;
         var place = _placer(tms, res.tz);
         res.rows.forEach(function (row, i) {
             if (!row || typeof row !== 'object' || ST.rows.length >= MAXROWS) return;
             var r = {};
-            Object.keys(row).forEach(function (k) { if (keys[k] || k === 't') _set(r, k, row[k]); });
+            Object.keys(row).forEach(function (k) { var g = k === 't' ? 't' : _impKey(k, keys); if (g) _set(r, g, row[k]); else if (UNMATCHED.indexOf(k) === -1) UNMATCHED.push(k); });
             if (!_fin(r.t)) { var pl = place(tms[i]); if (pl) { r.t = pl.t; if (r.clock == null) r.clock = pl.clock; } }
             ST.rows.push(r); n++;
         });

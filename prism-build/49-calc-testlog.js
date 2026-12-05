@@ -386,7 +386,7 @@
                 try { res = I.map(table, null); } catch (e) { res = null; }
                 if (!res || !res.ok || !Array.isArray(res.rows)) return _note('Import: the file could not be mapped' + (res && res.errors && res.errors.length ? ' — ' + res.errors[0] : '') + '.');
                 var n = _addImported(res);
-                _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.');
+                _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (UNMATCHED.length ? ' Columns not matched to the sheet (left out): ' + UNMATCHED.slice(0, 6).join(', ') + (UNMATCHED.length > 6 ? ', …' : '') + '.' : ''));
             };
             fr.readAsText(f);
         };
@@ -421,14 +421,25 @@
     }
     // rows of a WTS_import.map result (IMPORT_RESULT of _v5-l2-shapes.js): canonical values keyed by the grid keys; time from t_ms (UTC
     // epoch ms) through the wall-time rule unless the file gave t.
+    // importer keys (WTS_import slug + unit suffix, e.g. oil_rate_stbd, bs_w_pct) → grid keys (oil.rate_stbd, bsw_pct); integration fix 5.0
+    var IMP_ALIAS = { bs_w_pct: 'bsw_pct', bsw: 'bsw_pct', choke: 'choke_64', bean: 'choke_64', choke_size: 'choke_64', h2s: 'h2s_ppm', co2: 'co2_pct',
+        chloride_ppm: 'cl_ppm', chlorides_ppm: 'cl_ppm', casing_pressure_psig: 'csg_psig', separator_pressure_psig: 'sep_psig', sep_pressure_psig: 'sep_psig' };
+    var UNMATCHED = [];
+    function _impKey(k, keys) {
+        if (keys[k]) return k;
+        var m = /^(oil|gas|water|sample|event)_(.+)$/.exec(k);
+        if (m && keys[m[1] + '.' + m[2]]) return m[1] + '.' + m[2];
+        return IMP_ALIAS[k] && keys[IMP_ALIAS[k]] ? IMP_ALIAS[k] : null;
+    }
     function _addImported(res) {
         var keys = {}; _cols(ST.setup).forEach(function (c) { keys[c.k] = 1; });
+        UNMATCHED = [];
         var tms = res.t_ms && typeof res.t_ms.length === 'number' ? Array.prototype.slice.call(res.t_ms) : [], n = 0;
         var place = _placer(tms, res.tz);
         res.rows.forEach(function (row, i) {
             if (!row || typeof row !== 'object' || ST.rows.length >= MAXROWS) return;
             var r = {};
-            Object.keys(row).forEach(function (k) { if (keys[k] || k === 't') _set(r, k, row[k]); });
+            Object.keys(row).forEach(function (k) { var g = k === 't' ? 't' : _impKey(k, keys); if (g) _set(r, g, row[k]); else if (UNMATCHED.indexOf(k) === -1) UNMATCHED.push(k); });
             if (!_fin(r.t)) { var pl = place(tms[i]); if (pl) { r.t = pl.t; if (r.clock == null) r.clock = pl.clock; } }
             ST.rows.push(r); n++;
         });

@@ -234,6 +234,7 @@ const WTS_shell = (function () {
             '<div class="v5-set-row"><span class="v5-set-l">Metric gas basis (Sm³)</span><span>' + esc(gb === '15' || gb === '15C' ? '15 °C' : (gb || 'calculator default')) + '</span>' + clsTag('wts_metric_gas_basis') + '</div>' +
             '<div class="v5-set-row"><label for="wtsSetPatm">Site atmospheric pressure (psia)</label><input type="number" id="wtsSetPatm" min="4" max="16" step="0.001" value="' + (patm == null ? '' : esc(patm)) + '" placeholder="blank = each page’s default"><button type="button" class="btn btn-secondary" id="wtsSetPatmOk">Apply</button>' + clsTag('wts_site_patm') + '</div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Storage</span><span id="wtsSetStore">…</span><button type="button" class="btn btn-secondary" id="wtsSetPersist">Keep data on this device</button></div>' +
+            '<div class="v5-set-row"><span class="v5-set-l">Methods register</span><span class="v5-muted">every method and assumption, verified or provisional</span><button type="button" class="btn btn-secondary" id="wtsSetMethods" aria-expanded="false" aria-controls="wtsSetMethodsBox">Show</button><div id="wtsSetMethodsBox" style="width:100%"></div></div>' +
             '<div class="v5-set-row"><span class="v5-set-l">Offline</span><span id="wtsSetOffline">' + esc(offlineText()) + '</span>' + (installEvt ? '<button type="button" class="btn btn-secondary" id="wtsSetInstall">Install app</button>' : '') + '</div>';
 // ── WEB:START — Settings: analytics consent (web only; the iOS app has no analytics) ──
         const consent = window.WTS_consent && typeof window.WTS_consent.choice === 'function' ? (window.WTS_consent.choice() || 'not asked') : null;
@@ -251,6 +252,7 @@ const WTS_shell = (function () {
         const msg = t => { const e = $('wtsSetMsg'); if (e) e.textContent = t; };
         ov.addEventListener('mousedown', e => { if (e.target === ov) closeSettings(); });
         $('wtsSetX').addEventListener('click', () => closeSettings());
+        $('wtsSetMethods').addEventListener('click', e => { const box = $('wtsSetMethodsBox'), M = window.WTS_methods; if (!box) return; const open = !box.firstChild; box.innerHTML = ''; if (open && M && typeof M.render === 'function') { try { M.render(box); } catch (er) { box.textContent = 'The methods register could not be shown.'; } } e.target.textContent = open ? 'Hide' : 'Show'; e.target.setAttribute('aria-expanded', open ? 'true' : 'false'); });
         $('wtsSetUnits').addEventListener('change', e => { if (U && U.setSystem) U.setSystem(e.target.value === 'metric' ? 'metric' : 'imperial'); });
         $('wtsSetDc').addEventListener('change', e => { if (A && A.decimalComma) A.decimalComma(!!e.target.checked); });
         $('wtsSetPatmOk').addEventListener('click', () => {

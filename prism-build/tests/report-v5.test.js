@@ -89,9 +89,8 @@ module.exports = [
     wp: WP, opts: OPTS,
     run(app, assert) {
       const W = app.win;
-      // stubs (Wave 0) → nothing, no throw
-      assert.ok(W.WTS_testlog.NOT_BUILT, 'Wave-0 stub present');
-      ['readings', 'periods', 'uncert', 'objectives', 'samples', 'quality', 'signoff', 'prismExtra'].forEach((t) => assert.deepStrictEqual(Array.from(W.WTS_report.sections(app.toWin({ type: t }))), [], t + ' empty on a stub'));
+      // Wave-0 stubs (lane branch) or the built engines with no data (integrated build, 5.0) → nothing, no throw
+      ['readings', 'periods', 'uncert', 'objectives', 'samples', 'quality', 'signoff', 'prismExtra'].forEach((t) => assert.deepStrictEqual(Array.from(W.WTS_report.sections(app.toWin({ type: t }))), [], t + ' empty on a stub / with no data'));
       installMocks(W, app);
       const fin = W.WTS_reportParts.job({ template: 'final' });
       assert.ok(fin, 'final report has content from the new sections alone');

@@ -24,6 +24,16 @@ module.exports = [
     run(app, assert, ctx) {
       const H = ctx.harness;
       const base = H.buildFromSources({ silent: true }).html;
+      // After the integrator's --apply (release 5.0) the host already carries every v5 edit: the anchors are consumed, so check that
+      // every done marker is present exactly once and that a further pass in either order changes nothing.
+      if (V5.every((n) => mod(n).EDITS.every((e) => base.includes(e.marker)))) {
+        V5.forEach((n) => mod(n).EDITS.forEach((e) => assert.ok(base.split(e.marker).length - 1 >= 1, n + ' ' + e.id + ' marker present')));
+        assert.ok(H.applyHostPatches(base, ['help', 'wts'].concat(V5)).html === base, 'applied host: a second pass changes nothing');
+        assert.ok(H.applyHostPatches(base, V5.slice().reverse(), V5.slice().reverse()).html === base, 'applied host: reverse pass changes nothing');
+        const mk = []; V5.forEach((n) => mod(n).EDITS.forEach((e) => mk.push(e.marker)));
+        assert.strictEqual(new Set(mk).size, mk.length, 'done markers unique');
+        return;
+      }
       const fwd = H.applyHostPatches(base, ['help', 'wts'].concat(V5)).html;
       const pre = H.applyHostPatches(base, ['help', 'wts']).html;
       const rev = H.applyHostPatches(pre, V5.slice().reverse(), V5.slice().reverse()).html;

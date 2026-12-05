@@ -429,7 +429,7 @@
             '<div class="card" id="bu_card_data"><div class="card-title">Data sources</div><div class="fg">' +
             _ftxt('bu_eng', 'Engineer', nd + ' maxlength="80" autocomplete="off"') +
             _fsel('bu_src', 'Gauge data source', [['file', 'File (CSV or text)'], ['paste', 'Paste'], ['historian', 'Historian tag'], ['prism', 'Current PRiSM dataset'], ['demo', 'Demo data']], 'file') +
-            '<div class="fg-item">' + _lab('bu_g_file', 'Gauge file (.csv, .txt, .xlsx)') + '<input type="file" id="bu_g_file" accept=".csv,.txt,.tsv,.dat,.xlsx,text/csv,text/plain"></div>' +
+            '<div class="fg-item">' + _lab('bu_g_file', 'Gauge file (.csv, .txt, .xlsx)') + '<input type="file" id="bu_g_file" accept=".csv,.txt,.tsv,.dat,.xlsx,.las,text/csv,text/plain"></div>' +
             '<div class="fg-item">' + _lab('bu_g_paste', 'Paste gauge data') + '<textarea id="bu_g_paste" rows="4"' + np + nd + ' spellcheck="false" placeholder="time, pressure"></textarea></div>' +
             _fsel('bu_h_tag', 'Historian tag', [['', '—']], '', np) +
             _ftxt('bu_h_from', 'Historian data from (gauge time zone)', '', 'datetime-local') +
@@ -1835,10 +1835,13 @@
     // header names no unit (read as psia) or names a different unit from the one chosen.
     var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
     // unused (4.6.2 review): a bare unit with the word gauge elsewhere in the header ("Gauge 1", "Gauge pressure (kPa)")
-    function _gaugePUnit(sel, guess, unused) {
+    // bare (5.0, audit dfit_buildup-16; D.headerPUnitBare): the header names psi / kPa / bar / MPa with no g / a marker — still read as
+    // absolute (4.6.2 rule), but warn-level (a short form of D.BARE_NOTE), because Live Data and the import tool read a bare unit as gauge
+    function _gaugePUnit(sel, guess, unused, bare) {
         var lab = function (u) { return PU_LABEL[u] || u; };
         if (!sel || sel === 'auto') {
             if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has the word gauge away from the unit: if the values are gauge, choose Pressure unit in the file and load again.' };
+            if (guess && bare) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from a bare header unit (no g / a; Live Data reads it as gauge): if gauge, choose Pressure unit in the file.' };
             if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
             return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
         }
@@ -1887,7 +1890,7 @@
         var hdrCol = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null) ? sn.headers[cols.p] : null;
         var hdrInfo = hdrCol != null && typeof D.headerPUnitInfo === 'function' ? D.headerPUnitInfo(hdrCol) : null;
         var hdrUnit = hdrInfo ? hdrInfo.unit : (hdrCol != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(hdrCol) : (sn && sn.pUnitGuess);
-        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused));
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused), !!(hdrCol != null && typeof D.headerPUnitBare === 'function' && D.headerPUnitBare(hdrCol)));
         opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');

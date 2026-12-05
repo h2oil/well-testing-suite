@@ -23,6 +23,16 @@ const FILES = [
   'prism-build/tests/v5-shapes.test.js', 'prism-build/tests/v5-names.test.js', 'prism-build/tests/v5-patches.test.js',
   'prism-build/tests/v5-w0-units.test.js', 'prism-build/tests/report-snapshots.test.js', 'prism-build/rebuild-check.js', 'manifest.webmanifest',
   'prism-build/tests/report-v5.test.js', 'prism-build/tests/docx.test.js', 'prism-build/tests/audit.test.js',   // lane L7
+  // integration (5.0): every other new 5.0 test file and the service worker
+  'prism-build/tests/_store-helpers.js', 'prism-build/tests/_v5-l2-adapter-samples.js', 'prism-build/tests/_worker-emu.js', 'prism-build/tests/async-identity.test.js',
+  'prism-build/tests/automatch-l6.test.js', 'prism-build/tests/calc-v5-minors.test.js', 'prism-build/tests/d17-sprint.test.js', 'prism-build/tests/hydrate-v5.test.js',
+  'prism-build/tests/import-adapters.test.js', 'prism-build/tests/import-engine.test.js', 'prism-build/tests/install-v5.test.js', 'prism-build/tests/livedata-v5.test.js',
+  'prism-build/tests/methods-register.test.js', 'prism-build/tests/prism-34perf.test.js', 'prism-build/tests/prism-design.test.js', 'prism-build/tests/prism-gaspt.test.js',
+  'prism-build/tests/prism-matbal.test.js', 'prism-build/tests/prism-refs.test.js', 'prism-build/tests/prism-rtatc.test.js', 'prism-build/tests/shell-v5.test.js',
+  'prism-build/tests/store-engine.test.js', 'prism-build/tests/store-migrate.test.js', 'prism-build/tests/store-project.test.js', 'prism-build/tests/testlog-engine.test.js',
+  'prism-build/tests/testlog-handoff.test.js', 'prism-build/tests/testlog-page.test.js', 'prism-build/tests/testlog-report.test.js', 'prism-build/tests/uncert-engine.test.js',
+  'prism-build/tests/uncert-page.test.js', 'prism-build/tests/welldyn-v5.test.js', 'prism-build/tests/wellperf-v5.test.js', 'prism-build/tests/wp-integrity.test.js',
+  'prism-build/tests/int-v5.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).

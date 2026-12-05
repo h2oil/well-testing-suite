@@ -2931,7 +2931,7 @@
     // Job-level settings shared by every well of the project.
     // 5.0 Wave 0: the metric Sm³ basis (crosscut-48-04), the site atmospheric pressure (metering-i05) and the per-well metadata
     // table are job-wide like the Std base conditions (a parked well's old copy of the basis is ignored on switch: the job value stays).
-    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1 };
+    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1, wts_audit_journal: 1 };   // 5.0: the project journal is job-wide (R55-C1)
     var META_KEY = 'wts_wells_meta';
     var META_MAX = 2048;   // JSON bytes per well
     // Project-file modules that hold a well's in-memory state (registry order

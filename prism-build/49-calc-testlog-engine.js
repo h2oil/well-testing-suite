@@ -384,6 +384,11 @@
     // basis 'gor' on the two phase results (RSS, L2-GOR-1). Typed rates carry no budget. Input uncertainties: setup.u_pct.{gas, oil} (the
     // user's judgement), else the budget engine's own defaults. null while WTS_uncert is the Wave-0 stub or not loaded, or setup.u95 === false.
     var U95_MEMO = { fn: null, n: 0, m: {} };   // budgets memoised by spec (a keystroke re-runs periods(); unchanged windows cost nothing)
+    // R-NET inputs → the liquid-meter budget's audit-trail shape (WTS_proving_compute audit field names; integration fix 5.0)
+    function _lmIn(n) {
+        return { audit: { m0: n.m0, m1: n.m1, interval: n.interval_min, mf: n.mf, shr: n.shrink, apiObs: n.api_obs, tHyd: n.t_hyd_F, tLine: n.t_line_F,
+            bsw: n.bsw_pct, group: n.group } };
+    }
     function _u95(R, s, tol, setup) {
         var U = G.WTS_uncert;
         if (setup.u95 === false || !U || U.NOT_BUILT || typeof U.budget !== 'function') return null;
@@ -402,7 +407,7 @@
         }
         var last = R[win[win.length - 1]];
         if (last.aga3_in) { var bg = bud({ basis: 'orifice-gas', inputs: _clone(last.aga3_in), u_pct: up.gas ? _clone(up.gas) : undefined }); if (bg) { out.gas_pct = bg.U95_pct; bases.push('gas: orifice-gas'); out.label = bg.label; } }
-        if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _clone(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; bases.push('oil: liquid-meter'); out.label = out.label || bo.label; } }
+        if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _lmIn(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; bases.push('oil: liquid-meter'); out.label = out.label || bo.label; } }
         if (out.gas_pct !== null && out.oil_pct !== null) { var bq = bud({ basis: 'gor', inputs: { gas_pct: out.gas_pct, oil_pct: out.oil_pct } }); if (bq) { out.gor_pct = bq.U95_pct; bases.push('GOR: gor (RSS)'); } }
         out.basis = bases.join('; ');
         return (out.gas_pct === null && out.oil_pct === null) ? null : out;
