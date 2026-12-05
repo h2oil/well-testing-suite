@@ -312,4 +312,40 @@ module.exports = [
       assert.ok(!big.warnings.some((w) => /below 4,000|outside the usual/.test(w)), 'a normal case gets no new warning');
     },
   },
+  {
+    name: 'V5 M17 PRiSM rail: straight-line warnings reach the checks and an indicative line hides Δp_skin / FE / J (prism-15); a build-up from its pwf0 reference does not report a defaulted p_i (prism-19)',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win; app.hook.nav('prism'); app.flush(10); app.seedSample();
+      w.PRiSM_setWell(app.toWin({ testType: 'buildup', pwf0: 3000 }), app.toWin({ source: 'user' }));
+      w.PRiSM_pvt.provenance.p_res = 'default';
+      assert.ok(w.PRiSM_getWell().defaulted.indexOf('pi') >= 0, 'p_i is defaulted in the well inputs');
+      const i = w.PRiSM_railInfo(), txt = i.warnings.map((x) => x.text);
+      assert.ok(!txt.some((t) => /Defaulted inputs: .*p_i|Defaulted inputs: .*Initial/.test(t)), 'no defaulted p_i on a build-up: ' + txt.join(' | '));
+      assert.ok(txt.some((t) => /^Straight line: .*indicative only/.test(t)), 'semilog warning in the checks');
+      assert.strictEqual(i.semilog.indicative, true);
+      w.PRiSM_renderRail(); const hs = (app.el('prism_rail').innerHTML.split('prism_rail_semilog')[1] || '').split('prism-rail-sec')[0];
+      assert.ok(/indicative/.test(hs) && !/rail-k">Δp_skin</.test(hs) && !/rail-k">FE</.test(hs) && !/rail-k">J</.test(hs), 'rail semilog block: ' + hs.slice(0, 300));
+      // a drawdown still reports the defaulted p_i (it needs it)
+      w.PRiSM_setWell(app.toWin({ testType: 'drawdown' }), app.toWin({ source: 'user' }));
+      w.PRiSM_pvt.provenance.p_res = 'default';
+      assert.ok(w.PRiSM_railInfo().warnings.some((x) => /Defaulted inputs/.test(x.text)), 'drawdown keeps the check');
+    },
+  },
+  {
+    name: 'V5 M18 PRiSM rail results: a held parameter by its label and unit, a distance not repeated (prism-16); radial composite "k inner" with k outer = k/M (prism-18)',
+    wp: WP,
+    run(app, assert) {
+      const w = app.win; app.hook.nav('prism'); app.flush(10); app.seedSample();
+      const fitOf = (o) => app.toWin(Object.assign({ source: 'regression', kind: 'pressure', converged: true, r2: 0.99, ci95: {} }, o));
+      w.PRiSM_setLastFit(fitOf({ modelKey: 'radialComposite', params: { Cd: 100, S: 0, M: 0.913, F: 1, R: 50 }, phys: { k: 0.913, kh: 31.9, S: 0.2, C: 0.01 } }));
+      w.PRiSM_renderRail(); let h = app.el('prism_rail').innerHTML;
+      assert.ok(/k inner/.test(h), 'k inner label');
+      assert.ok(/k outer/.test(h) && /k\/M, M = 0\.913/.test(h), 'k outer row');
+      w.PRiSM_setLastFit(fitOf({ modelKey: 'linearBoundary', params: { Cd: 100, S: 0, dF: 1000 }, heldFixed: ['dF'], phys: { k: 10, kh: 350, S: 1, C: 0.01, dF: 1000, distances_ft: { dF: 354 } } }));
+      w.PRiSM_renderRail(); h = app.el('prism_rail').innerHTML;
+      assert.ok(!/>dF</.test(h), 'no raw key row: ' + (h.match(/dF[^<]{0,40}/g) || []).join(' | '));
+      assert.strictEqual((h.match(/354/g) || []).length, 1, 'the distance shows once (in ft)');
+    },
+  },
 ];
