@@ -6,6 +6,10 @@
 //   V5P2 each v5 patch script has the help-host-patch.js API (EDITS, patch, patchReport, main) and a dry run never writes.
 //   V5P3 harness hooks: loadApp({hostPatches}) applies them in the fixed order whatever the given order; loadApp({idb:'fake'}) puts the
 //        IndexedDB fake on the global before the app loads and shares it across reload(); loadApp({worker:'shim'}) sets the shim flag.
+//   V5P4 (5.1 Wave 0, docs/V5X-PLAN.md X-D8 / §5.1-4) the two v51 patches (v51-xlsx, v51-tpl) apply after the five fixed patches in EITHER order
+//        with the same HTML, a second pass changes nothing, done markers are unique, each anchor occurs once in the patched 5.0 host and the
+//        anchors of the two v51 patches are disjoint; both scripts have the shared API, a dry run never writes, and loadApp({hostPatches})
+//        takes them. The Wave-0 skeletons have empty EDITS; the check bites once the lanes fill them.
 'use strict';
 
 const fs = require('fs');
@@ -14,6 +18,7 @@ const path = require('path');
 const WP = 'V5W0';
 const BUILD = path.join(__dirname, '..');
 const V5 = ['v5-report', 'v5-shell', 'v5-calc'];
+const V51 = ['v51-xlsx', 'v51-tpl'];
 const mod = (n) => require(path.join(BUILD, n + '-host-patch.js'));
 
 module.exports = [
@@ -98,6 +103,49 @@ module.exports = [
       const c = b.reload();
       assert.ok(c.win.indexedDB === b.idb.indexedDB, 'reload shares the IndexedDB fake');
       b.dispose && b.dispose(); c.dispose && c.dispose();
+    },
+  },
+  {
+    name: 'V5P4 v51 host patches: either order after the five fixed ones, idempotent, unique markers, anchors once and disjoint; API; harness hook',
+    wp: WP,
+    opts: false,
+    run(app, assert, ctx) {
+      const H = ctx.harness;
+      const fixed = ['help', 'wts'].concat(V5);
+      const base = H.applyHostPatches(H.buildFromSources({ silent: true }).html, fixed).html;   // the 5.0 host (already applied: a no-op)
+      const ab = H.applyHostPatches(base, V51, V51).html, ba = H.applyHostPatches(base, V51, V51.slice().reverse()).html;
+      assert.ok(ab === ba, 'v51-xlsx → v51-tpl and v51-tpl → v51-xlsx give the same HTML');
+      assert.ok(H.applyHostPatches(ab, fixed.concat(V51)).html === ab, 'a second pass of all seven changes nothing');
+      const markers = [], anchors = [];
+      V51.forEach((n) => {
+        const M = mod(n);
+        assert.ok(Array.isArray(M.EDITS), n + ' EDITS');
+        ['patch', 'patchReport', 'main'].forEach((fn) => assert.strictEqual(typeof M[fn], 'function', n + '.' + fn));
+        M.EDITS.forEach((e) => {
+          assert.ok(e.id && e.marker && Array.isArray(e.steps) && e.steps.length, n + ' edit shape ' + e.id);
+          assert.ok(e.marker.indexOf(n + '-host-patch:') !== -1, n + ' ' + e.id + ' marker names its script');
+          markers.push(e.marker);
+          if (base.includes(e.marker)) return;   // already applied to the host (after the integrator's --apply)
+          e.steps.forEach((st) => {
+            const k = base.split(st.find).length - 1;
+            assert.strictEqual(k, 1, n + ' ' + e.id + ': anchor occurs once in the 5.0 host (' + k + ')');
+            anchors.push({ n, id: e.id, at: base.indexOf(st.find), end: base.indexOf(st.find) + st.find.length });
+          });
+        });
+      });
+      assert.strictEqual(new Set(markers).size, markers.length, 'done markers unique');
+      for (let i = 0; i < anchors.length; i++) for (let j = i + 1; j < anchors.length; j++) {
+        const a = anchors[i], b = anchors[j];
+        if (a.n === b.n) continue;
+        assert.ok(a.end <= b.at || b.end <= a.at, 'anchors of ' + a.n + ' ' + a.id + ' and ' + b.n + ' ' + b.id + ' overlap');
+      }
+      const html = path.join(BUILD, '..', 'well-testing-app.html'), before = fs.statSync(html).mtimeMs;
+      V51.forEach((n) => { const log = console.log; console.log = () => {}; try { assert.strictEqual(mod(n).main([]), 0, n + ' dry run ok'); } finally { console.log = log; } });
+      assert.strictEqual(fs.statSync(html).mtimeMs, before, 'the HTML was not written');
+      assert.strictEqual(H.HOST_PATCH_ORDER.slice(-2).join(','), 'v51-xlsx,v51-tpl', 'harness order: the v51 pair after v5-calc');
+      const a = ctx.loadApp({ hostPatches: ['v51-tpl', 'v5-calc', 'v51-xlsx'] });
+      assert.strictEqual(a.hostPatches.join(','), 'v5-calc,v51-xlsx,v51-tpl', 'loadApp takes the v51 names in the fixed order');
+      a.dispose && a.dispose();
     },
   },
 ];
