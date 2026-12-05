@@ -686,14 +686,14 @@ const EDITS = [
       replace: BLOCK.replace(/^\n/, '') + String.raw`
 // CSV / JSON Number / Unit rule (5.0, metering-r05, units-48-05, crosscut-48-05, welltest-48-08, dfit_buildup-19): evidence tags "[…]" are
 // dropped, a metric / imperial companion or a percentage in parentheses is not part of the unit, the unit stops at " | " or "(", and a cell
-// that holds a second number after its unit ("103 m/s / 205,6 m/s") is a composite: Number and Unit stay empty (the Value keeps the text).
+// that holds a second number after its unit (after a space) ("103 m/s / 205,6 m/s") is a composite: Number and Unit stay empty (the Value keeps the text).
 function __v5ResClean(v) {
     let s = String(v == null ? '' : v).replace(/\s*\[[^\]]*\]\s*$/g, '').trim();
     const m = /^([-+−]?(?:\d[\d,.]*\d|\d|[.,]\d+)(?:[eE][-+]?\d+)?)(\s*)(.*)$/.exec(s);
     if(!m) return s;
     let rest = m[3].replace(/\s*\|.*$/, '');
     rest = rest.replace(/\s+\((?:[^()]|\([^()]*\))*\)/g, '').trim();           // companions "(9,659 kPa(g))", "(9,9%)", "(+ margin: -1.9 °C)"
-    if(/(^|[\s\/])[-+−]?\d/.test(rest)) return null;                        // a second number: composite
+    if(/(^|\s)[-+−]?\d/.test(rest)) return null;                        // a second number: composite
     return (m[1] + (rest ? (/^[%°]/.test(rest) ? '' : ' ') + rest : '')).trim();
 }
 // ── Export results as CSV / JSON (P9) ──` }] },
