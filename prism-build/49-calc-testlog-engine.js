@@ -24,7 +24,8 @@
 //        'rate'  → as typed.
 //   water 'meter' / 'rate' as oil without corrections; no water reading and an oil meter with a
 //                  BS&W reading → water = (m1 − m0)·MF·BS&W/100·1440/interval (source 'bsw').
-//   sand  sand_lbd, else sand_pptb × (oil + water)/1000.
+//   sand  sand_lbd, else sand_pptb × (oil + water)/1000; with a flowline ID in the set-up, the Erosional Velocity
+//                  page engine (WTS_pipeErosion_compute, DNV bend default) gives velocity / erosion per row (row.erosion).
 //
 // FROZEN RULES (fixture): R-CUM, R-STAB, R-MEAN, R-NET, R-SIM (never an instantaneous simulator
 //   meter: only typed / imported readings).
@@ -265,6 +266,7 @@
             }
             var liq = (_fin(r.oil_stbd) ? r.oil_stbd : 0) + (_fin(r.water_bwpd) ? r.water_bwpd : 0);
             r.sand_lbd_c = _fin(r.sand_lbd) ? r.sand_lbd : (_fin(r.sand_pptb) && (_fin(r.oil_stbd) || _fin(r.water_bwpd)) ? r.sand_pptb * liq / 1000 : null);
+            r.erosion = sandCheck(r, setup);
             r.gor_scf_stb = (_fin(r.gas_mscfd) && _fin(r.oil_stbd) && r.oil_stbd > 0) ? r.gas_mscfd * 1000 / r.oil_stbd : null;
             r.wgr_bbl_mmscf = (_fin(r.water_bwpd) && _fin(r.gas_mscfd) && r.gas_mscfd > 0) ? r.water_bwpd / (r.gas_mscfd / 1000) : null;
             r.cgr_bbl_mmscf = (_fin(r.oil_stbd) && _fin(r.gas_mscfd) && r.gas_mscfd > 0) ? r.oil_stbd / (r.gas_mscfd / 1000) : null;
@@ -272,6 +274,23 @@
             r._c = true;
         }
         return { ok: errors.length === 0, errors: errors, warnings: warnings, rows: out, aga3Calls: nAga };
+    }
+
+    // Sand: the Erosional Velocity page engine (WTS_pipeErosion_compute: API RP 14E velocity + the DNV bend erosion of WTS_sandErosion_compute,
+    // the page default) at the row's flowline conditions — only when the set-up names the flowline ID (setup.sand.id_in). Pressure / temperature
+    // downstream of the choke, else the separator; the sand rate as lb/MMscf of the row's gas (the page's input). No new method (V5-D2).
+    function sandCheck(r, setup) {
+        var sd = _o(setup.sand), f = G.WTS_pipeErosion_compute;
+        var id = _n(sd.id_in);
+        if (!(id > 0) || typeof f !== 'function' || !(r.sand_lbd_c > 0)) return null;
+        var ql = (_fin(r.oil_stbd) ? r.oil_stbd : 0) + (_fin(r.water_bwpd) ? r.water_bwpd : 0), qg = _fin(r.gas_mscfd) ? r.gas_mscfd / 1000 : 0;
+        var p = _pick(r.dsc_psig, r.sep_psig), t = _pick(r.dsc_F, r.sep_F, r.wht_F);
+        if (!(ql > 0) || !(qg > 0) || p === null || t === null) return null;
+        var inp = { svc: sd.svc === 'int' ? 'int' : 'cont', sol: 'sand', p: p, t: t, ql: ql, glr: qg * 1e6 / ql, sl: _pick(sd.sl, 0.85),
+            sg: _pick(r.gas && r.gas.sg, _o(setup.gas).sg, 0.65), z: _pick(sd.z, 0.9), id: id, sand: r.sand_lbd_c / qg, dp: _pick(sd.dp_um, 250), rd: _pick(sd.rd, 1.5) };
+        var e = f(inp);
+        if (!e || !e.ok) return { ok: false, input: inp, errors: (e && e.errors) || [] };
+        return { ok: true, input: inp, Vm: e.Vm, Ve: e.Ve, ratio: e.ratio, E_mpy: e.E, E_mm_y: e.Emm, velOk: e.velOk, sandOk: e.sandOk };
     }
 
     // ── store (the page sets WTS_testlog_store = {load() → {rows, setup}}) ──
@@ -686,7 +705,7 @@
         VERSION: VERSION, TOL: TOL, LABEL_CRITERIA: LABEL_CRITERIA, LABEL_PROV: LABEL_PROV, AGA3_MAP: AGA3_MAP, CHOKE_BAND: CHOKE_BAND,
         compute: compute, periods: periods, validate: validate, cleanup: cleanup, reportModel: reportModel,
         toPrism: toPrism, sendToPrism: sendToPrism, toGasdeliv: toGasdeliv, toWpTests: toWpTests,
-        stability: stability, aga3Input: aga3Input, netOil: netOil, chokeCheck: function (rows, setup) { var c = _computed(rows, setup); return chokeCheck(c.rows, c.setup, _patm(c.setup)); },
+        stability: stability, aga3Input: aga3Input, netOil: netOil, sandCheck: sandCheck, chokeCheck: function (rows, setup) { var c = _computed(rows, setup); return chokeCheck(c.rows, c.setup, _patm(c.setup)); },
         rows: function () { return _clone(_stored().rows); }, setup: function () { return _clone(_stored().setup); }
     };
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('WTS_testlog'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }

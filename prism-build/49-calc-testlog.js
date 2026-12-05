@@ -99,7 +99,7 @@
     var NUM = { mf: 'tl_mf', shrink: 'tl_shrink', api_obs: 'tl_api', t_hyd_F: 'tl_thyd', t_line_F: 'tl_tline', D_in: 'tl_D', d_in: 'tl_d', sg: 'tl_sg', co2_pct: 'tl_co2', h2s_pct: 'tl_h2s',
         n2_pct: 'tl_n2', mu_cp: 'tl_mu', k: 'tl_k', patm_psia: 'tl_patm', window_rows: 'tl_win', tol_pct: 'tl_tol', gapMax_h: 'tl_gap', frozenN: 'tl_frozen', dual_psi: 'tl_dual',
         clock_min: 'tl_clockmin', mass_pct: 'tl_mass', bsw_pct_max: 'tl_c_bsw', sand_pptb_max: 'tl_c_sand', loadRecovered_pct_min: 'tl_c_load', load_bbl: 'tl_c_loadbbl',
-        whp_trend_tol_pct: 'tl_c_whp', rows: 'tl_c_rows' };
+        whp_trend_tol_pct: 'tl_c_whp', rows: 'tl_c_rows', id_in: 'tl_sand_id' };
     var SEL = { oilmode: 'tl_oilmode', gasmode: 'tl_gasmode', watmode: 'tl_watmode', cl: 'tl_c_cl', pc: 'tl_pc' };
     function _setupFrom(get) {
         var n = function (k) { var v = get(NUM[k]); if (v === null || v === undefined || v === '') return null; var x = (typeof v === 'number') ? v : _parse(v); return _fin(x) ? x : null; };
@@ -109,7 +109,7 @@
             oil: { mode: om === 'rate' ? 'rate' : 'meter', mf: n('mf'), shrink: n('shrink'), api_obs: n('api_obs'), t_hyd_F: n('t_hyd_F'), t_line_F: n('t_line_F'), gross: get('tl_gross') === true || get('tl_gross') === 'true' },
             gas: { mode: gm === 'rate' ? 'rate' : 'orifice', D_in: n('D_in'), d_in: n('d_in'), sg: n('sg'), co2_pct: n('co2_pct'), h2s_pct: n('h2s_pct'), n2_pct: n('n2_pct'), mu_cp: n('mu_cp'), k: n('k') },
             water: { mode: wm === 'meter' ? 'meter' : (wm === 'rate' ? 'rate' : null) },
-            patm_psia: n('patm_psia'),
+            patm_psia: n('patm_psia'), sand: { id_in: n('id_in') },
             tol: {}, criteria: {}, periodKinds: {}
         };
         if (s('pc') === 'sutton') setup.gas.pc = 'sutton';
@@ -217,6 +217,7 @@
             _fg('tl_co2', 'CO2 (mol %)', 0) + _fg('tl_h2s', 'H2S (mol %)', 0) + _fg('tl_n2', 'N2 (mol %)', 0) +
             _fg('tl_patm', 'Local atmospheric pressure (psia; blank = site setting, else 14.696)', '') + _fg('tl_mu', 'Gas viscosity (cP; blank = 0.012)', '') + _fg('tl_k', 'Isentropic exponent k (blank = 1.3)', '') +
             _sel('tl_pc', 'Pseudo-criticals', [['standing', 'Standing (AGA-3 page default)'], ['sutton', 'Sutton']], 'standing') +
+            _fg('tl_sand_id', 'Flowline ID for the sand erosion check (in; blank = no check)', '') +
             _sel('tl_watmode', 'Water reading', [['bsw', 'From the BS&W of a liquid meter'], ['meter', 'Water meter readings (bbl)'], ['rate', 'Water rate (bbl/d)']], 'bsw') +
             '</div></div>';
         h += '<div class="card"><div class="card-title">Tolerances and clean-up criteria (your criteria — not a standard)</div><div class="fg">' +
@@ -251,7 +252,7 @@
         body.innerHTML = h;
         var U = _U();
         if (U && typeof U.tagInput === 'function') {
-            [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
+            [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
         }
         ST.rows = _rowsLoad(); ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = '';
         var root = $('tl_root');
@@ -513,6 +514,13 @@
                     '<div class="rrow"><span class="rl">WGR</span><span class="rv">' + _uf(lastFlow.wgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + '</span></div>' +
                     '<div class="rrow"><span class="rl">CGR</span><span class="rv">' + _uf(lastFlow.cgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + '</span></div>';
                 if (lastFlow.sepAtSample) h += '<div class="rrow"><span class="rl">Separator at sample ' + _esc(lastFlow.sepAtSample.id || '') + '</span><span class="rv">' + _uf(lastFlow.sepAtSample.sep_psig, 'pressureG', 0, 'psig') + ', ' + _uf(lastFlow.sepAtSample.sep_F, 'temperature', 0, '°F') + '</span></div>';
+                var ero = lastFlow.rows.map(function (i) { return c.rows[i] && c.rows[i].erosion; }).filter(function (e) { return e && e.ok; });
+                if (ero.length) {
+                    var worst = ero.reduce(function (a, e) { return (e.E_mm_y > a.E_mm_y) ? e : a; }, ero[0]), vr = ero.reduce(function (a, e) { return Math.max(a, e.ratio); }, 0);
+                    h += '<div class="rrow"><span class="rl">Sand erosion (largest, Erosional Velocity engine)</span><span class="rv">' + _fmt(worst.E_mm_y, 3) + ' mm/y</span></div>' +
+                        '<div class="rrow"><span class="rl">Flowline velocity / erosional velocity (largest)</span><span class="rv">' + _fmt(vr, 2) + '</span></div>';
+                    if (ero.some(function (e) { return e.sandOk === false || e.velOk === false; })) h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion above 0.1 mm/y or flowline velocity above the erosional velocity on a row of ' + _esc(lastFlow.id) + ' (Erosional Velocity page rules).</div>';
+                }
                 var st = lastFlow.stability;
                 if (lastFlow.stable === true) h += '<div class="verdict-ok" style="color:var(--green)">✓ ' + _esc(lastFlow.id) + ' is stable: the last ' + st.window_rows + ' rated rows are within ±' + _fmt(st.tol_pct, 1) + ' % of their mean (worst ' + _fmt(st.worst_pct, 2) + ' %, ' + _esc(st.channel) + ').</div>';
                 else if (lastFlow.stable === false) h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(lastFlow.id) + ' is not yet stable: ' + _esc(st.channel) + ' varies ' + _fmt(st.worst_pct, 2) + ' % from its mean on the last ' + st.window_rows + ' rated rows (tolerance ±' + _fmt(st.tol_pct, 1) + ' %).</div>';
