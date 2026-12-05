@@ -1,30 +1,568 @@
-// prism-build/49-calc-testlog.js — release 5.0 WAVE-0 STUB of the Test Data Sheet page (docs/V5-PLAN.md §3.1, §4.1; route testlog,
-// ids tl_*; fixture _v5-l1-shapes.js ROUTE). Lane L1 replaces this file. The registry entry is final (key, title, group, icon); the page
-// says it is not built yet. Group 'Well Test & Flowlines' (7 of 8 rows with this row), placed after 'wts' by the host __NAV_ORDER.
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 plug-in calculator — Test Data Sheet (route testlog, ids tl_*), release 5.0 lane L1
+// (docs/V5-PLAN.md §3.1, §4.1; contract tests/_v5-l1-shapes.js). Engine: WTS_testlog (49-calc-testlog-engine.js).
+//
+//   ① Set-up card (oil / gas / water modes, meter factor, shrinkage, API and temperatures for CTL, orifice meter run, local
+//     atmospheric pressure, tolerances, clean-up criteria) — id'd controls, autosaved to wts_page_testlog by the host.
+//   ② Readings grid — cells have NO ids (they are not page scalars) and the grid is .rp-skip (kept out of reports); the rows
+//     are stored canonical (field units) in wts_testlog_rows through WTS_lsSet (≤ 400 kB; a larger sheet is not saved and a
+//     notice says so). A cell converts from the display unit system only when it is edited (no round-trip drift). Text cells
+//     read the app number format (decimal comma) through WTS_numFormat.parse. Add / insert / delete rows, paste a block
+//     (from a spreadsheet: tab, semicolon or comma separated), Import… (WTS_import when built), Fill from historian (a button
+//     press; WTS_historian.query 'twa' buckets — no polling), CSV export (cell rule as the host _csvCell).
+//   ③ Periods table #tl_res (.rbox, table.dtable, ✓ / ⚠ verdicts, Notes) ④ clean-up advisory ⑤ data checks
+//   ⑥ hand-offs: Send to PRiSM (writes PRiSM events with stable ids — a re-send updates them — and seeds the rate history),
+//     Copy to Gas Deliverability (CSV in its import format on the clipboard), Copy to Well Performance tests (after a confirm).
+//
+// Publishes window.calcTestLog, WTS_state.testlog = {ok, periods, findings, ts}, document event 'wts:testlog-changed'
+// {wellId, periods: n, rows: n}, and WTS_testlog_store.load() → {rows, setup} (the engine's no-argument calls).
 // No timers, polling or function wrapping.
+// ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    G.WTS_calcRegistry = G.WTS_calcRegistry || {};
-    if (G.WTS_calcRegistry.testlog && !G.WTS_calcRegistry.testlog.NOT_BUILT) return;
+    var KEY = 'testlog', ROWS_KEY = 'wts_testlog_rows', PAGE_KEY = 'wts_page_testlog', CAP = 400000, VIEW = 400, MAXROWS = 5000;
+    var ST = { rows: null, setup: null, page: 0, msg: '', last: null };
+
+    function _doc() { return typeof document !== 'undefined' ? document : null; }
+    function $(id) { var d = _doc(); return d ? d.getElementById(id) : null; }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _ls() { try { return G.localStorage || null; } catch (e) { return null; } }
+    function _U() { var U = G.WTS_units; return (U && typeof U.getSystem === 'function' && typeof U.convertCategory === 'function') ? U : null; }
+    function _metric() { var U = _U(); return !!(U && U.getSystem() === 'metric'); }
+    function _dc() { var N = G.WTS_numFormat; try { return !!(N && N.decimalComma && N.decimalComma()); } catch (e) { return false; } }
+    function _parse(s) {
+        s = String(s == null ? '' : s).trim();
+        if (s === '') return null;
+        var N = G.WTS_numFormat, v = (N && typeof N.parse === 'function') ? N.parse(s) : parseFloat(s.replace(',', '.'));
+        return _fin(v) ? v : NaN;
+    }
+    function _fmt(v, d) {
+        if (!_fin(v)) return '—';
+        return (typeof G.WTS_fmtNum === 'function') ? G.WTS_fmtNum(v, d, d) : Number(v).toFixed(d);
+    }
+    function _uf(v, cat, d, imp, dMet) {
+        if (!_fin(v)) return '—';
+        var U = _U();
+        if (U && _metric() && cat && typeof U.format === 'function') { var f = U.format(v, cat); return _fmt(f.value, dMet == null ? d : dMet) + ' ' + f.label; }
+        return _fmt(v, d) + (imp ? ' ' + imp : '');
+    }
+    function _ulab(cat, imp) { var U = _U(); if (U && _metric() && cat && typeof U.format === 'function') return U.format(1, cat).label; return imp; }
+    function _toDisp(v, cat) { var U = _U(); return (U && cat && _metric()) ? U.convertCategory(v, cat, 'imperial', 'metric') : v; }
+    function _fromDisp(v, cat) { var U = _U(); return (U && cat && _metric()) ? U.convertCategory(v, cat, 'metric', 'imperial') : v; }
+    function _cellText(v, cat) {
+        if (!_fin(v)) return '';
+        var x = _toDisp(v, cat), s = String(Number(Number(x).toPrecision(10)));
+        return _dc() ? s.replace('.', ',') : s;
+    }
+    function _csvCell(v) {
+        if (typeof G.WTS_csvCell === 'function') return G.WTS_csvCell(v);
+        var s = v == null ? '' : String(v);
+        if (/^[=+\-@\t\r]/.test(s) && !/^[-+]?(\d+[.,]?\d*|[.,]\d+)([eE][-+]?\d+)?$/.test(s)) s = "'" + s;
+        return /[",;\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+
+    // ── storage ───────────────────────────────────────────────────────
+    function _rowsLoad() {
+        var ls = _ls(), raw = null;
+        try { raw = ls ? ls.getItem(ROWS_KEY) : null; } catch (e) { raw = null; }
+        if (!raw) return [];
+        try { var o = JSON.parse(raw); return (o && Array.isArray(o.rows)) ? o.rows.slice(0, MAXROWS) : (Array.isArray(o) ? o.slice(0, MAXROWS) : []); } catch (e) { return []; }
+    }
+    function _clean(r) {   // the stored row: input fields only (no computed values)
+        var o = {};
+        ['t', 'clock', 'period', 'kind', 'event', 'choke_64', 'ck_leg', 'whp_psig', 'whp2_psig', 'wht_F', 'csg_psig', 'dsc_psig', 'dsc_F', 'sep_psig', 'sep_F',
+            'oil', 'gas', 'water', 'bsw_pct', 'sand_pptb', 'sand_lbd', 'h2s_ppm', 'co2_pct', 'cl_ppm', 'gauge', 'sample', 'remark'].forEach(function (k) {
+            var v = r[k];
+            if (v === null || v === undefined || v === '') return;
+            if (typeof v === 'object') { var c = {}, any = false; Object.keys(v).forEach(function (kk) { if (v[kk] !== null && v[kk] !== undefined && v[kk] !== '') { c[kk] = v[kk]; any = true; } }); if (any) o[k] = c; }
+            else o[k] = v;
+        });
+        return o;
+    }
+    function _rowsSave(rows) {
+        var s = JSON.stringify({ v: 1, rows: rows.map(_clean) });
+        if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Save the project to a file (File → Save) or remove rows.'; return false; }
+        var ok = false;
+        try { ok = (typeof G.WTS_lsSet === 'function') ? G.WTS_lsSet(ROWS_KEY, s) !== false : (_ls() ? (_ls().setItem(ROWS_KEY, s), true) : false); } catch (e) { ok = false; }   /* ls-raw: no host (smoke stub) */
+        if (!ok) ST.msg = 'The readings could not be saved on this device (storage full or unavailable).';
+        return ok;
+    }
+    function _savedScalars() {
+        var ls = _ls(), raw = null;
+        try { raw = ls ? ls.getItem(PAGE_KEY) : null; } catch (e) { raw = null; }
+        try { var o = raw ? JSON.parse(raw) : null; return (o && o.f && typeof o.f === 'object') ? o.f : {}; } catch (e) { return {}; }
+    }
+
+    // ── set-up (scalars → engine set-up; canonical values) ────────────
+    var NUM = { mf: 'tl_mf', shrink: 'tl_shrink', api_obs: 'tl_api', t_hyd_F: 'tl_thyd', t_line_F: 'tl_tline', D_in: 'tl_D', d_in: 'tl_d', sg: 'tl_sg', co2_pct: 'tl_co2', h2s_pct: 'tl_h2s',
+        n2_pct: 'tl_n2', mu_cp: 'tl_mu', k: 'tl_k', patm_psia: 'tl_patm', window_rows: 'tl_win', tol_pct: 'tl_tol', gapMax_h: 'tl_gap', frozenN: 'tl_frozen', dual_psi: 'tl_dual',
+        clock_min: 'tl_clockmin', mass_pct: 'tl_mass', bsw_pct_max: 'tl_c_bsw', sand_pptb_max: 'tl_c_sand', loadRecovered_pct_min: 'tl_c_load', load_bbl: 'tl_c_loadbbl',
+        whp_trend_tol_pct: 'tl_c_whp', rows: 'tl_c_rows' };
+    var SEL = { oilmode: 'tl_oilmode', gasmode: 'tl_gasmode', watmode: 'tl_watmode', cl: 'tl_c_cl', pc: 'tl_pc' };
+    function _setupFrom(get) {
+        var n = function (k) { var v = get(NUM[k]); if (v === null || v === undefined || v === '') return null; var x = (typeof v === 'number') ? v : _parse(v); return _fin(x) ? x : null; };
+        var s = function (k) { var v = get(SEL[k]); return v == null ? '' : String(v); };
+        var om = s('oilmode') || 'meter', gm = s('gasmode') || 'orifice', wm = s('watmode') || 'bsw';
+        var setup = {
+            oil: { mode: om === 'rate' ? 'rate' : 'meter', mf: n('mf'), shrink: n('shrink'), api_obs: n('api_obs'), t_hyd_F: n('t_hyd_F'), t_line_F: n('t_line_F'), gross: get('tl_gross') === true || get('tl_gross') === 'true' },
+            gas: { mode: gm === 'rate' ? 'rate' : 'orifice', D_in: n('D_in'), d_in: n('d_in'), sg: n('sg'), co2_pct: n('co2_pct'), h2s_pct: n('h2s_pct'), n2_pct: n('n2_pct'), mu_cp: n('mu_cp'), k: n('k') },
+            water: { mode: wm === 'meter' ? 'meter' : (wm === 'rate' ? 'rate' : null) },
+            patm_psia: n('patm_psia'),
+            tol: {}, criteria: {}, periodKinds: {}
+        };
+        if (s('pc') === 'sutton') setup.gas.pc = 'sutton';
+        ['window_rows', 'tol_pct', 'gapMax_h', 'frozenN', 'dual_psi', 'clock_min', 'mass_pct'].forEach(function (k) { var v = n(k); if (v !== null) setup.tol[k] = v; });
+        ['bsw_pct_max', 'sand_pptb_max', 'loadRecovered_pct_min', 'load_bbl', 'whp_trend_tol_pct', 'rows'].forEach(function (k) { var v = n(k); if (v !== null) setup.criteria[k] = v; });
+        if (s('cl') === 'falling' || s('cl') === 'flat') setup.criteria.cl_ppm_trend = s('cl');
+        String(get('tl_cleanup') || '').split(/[\s,;]+/).forEach(function (id) { if (id) setup.periodKinds[id] = 'cleanup'; });
+        return setup;
+    }
+    function _setupDom() {
+        return _setupFrom(function (id) { var e = $(id); if (!e) return null; if (e.type === 'checkbox') return !!e.checked; return e.value; });
+    }
+    function _mounted() { return !!$('tl_root') && Array.isArray(ST.rows); }
+    G.WTS_testlog_store = {
+        load: function () {
+            if (_mounted()) return { rows: ST.rows, setup: ST.setup || _setupFrom(function (id) { return _savedScalars()[id]; }) };
+            var f = _savedScalars();
+            return { rows: _rowsLoad(), setup: _setupFrom(function (id) { return f[id]; }) };
+        },
+        save: function (rows) { var ok = _rowsSave(rows || []); if (_mounted()) { ST.rows = _rowsLoad(); } return ok; },
+        KEY: ROWS_KEY, CAP: CAP
+    };
+
+    // ── grid columns ──────────────────────────────────────────────────
+    function _cols(setup) {
+        var c = [
+            { k: 't', l: 't', u: 'h' }, { k: 'clock', l: 'Clock', type: 'text', w: 5 }, { k: 'event.type', l: 'Event', type: 'sel', opts: ['', 'open', 'choke', 'close', 'sampling', 'note'] },
+            { k: 'period', l: 'Period', type: 'text', w: 3 }, { k: 'choke_64', l: 'Choke', u: '/64"' },
+            { k: 'whp_psig', l: 'WHP', cat: 'pressureG', u: 'psig' }, { k: 'whp2_psig', l: 'WHP 2', cat: 'pressureG', u: 'psig' }, { k: 'wht_F', l: 'WHT', cat: 'temperature', u: '°F' },
+            { k: 'csg_psig', l: 'Casing', cat: 'pressureG', u: 'psig' }, { k: 'dsc_psig', l: 'Dn choke', cat: 'pressureG', u: 'psig' }, { k: 'sep_psig', l: 'Sep P', cat: 'pressureG', u: 'psig' },
+            { k: 'sep_F', l: 'Sep T', cat: 'temperature', u: '°F' }
+        ];
+        if (setup.oil.mode === 'rate') c.push({ k: 'oil.rate_stbd', l: 'Oil rate', cat: 'liquidRate', u: 'STB/d' });
+        else c.push({ k: 'oil.m1_bbl', l: 'Oil meter', cat: 'volumeReading', u: 'bbl' });
+        c.push({ k: 'bsw_pct', l: 'BS&W', u: '%' });
+        if (setup.gas.mode === 'rate') c.push({ k: 'gas.rate_mscfd', l: 'Gas rate', cat: 'gasRateSmall', u: 'Mscf/d' });
+        else c.push({ k: 'gas.hw_inH2O', l: 'hw', cat: 'pressureSmall', u: 'inH2O' }, { k: 'gas.ps_psig', l: 'Static', cat: 'pressureG', u: 'psig' }, { k: 'gas.tf_F', l: 'Gas T', cat: 'temperature', u: '°F' });
+        if (setup.water.mode === 'meter') c.push({ k: 'water.m1_bbl', l: 'Water meter', cat: 'volumeReading', u: 'bbl' });
+        else if (setup.water.mode === 'rate') c.push({ k: 'water.rate_bwpd', l: 'Water rate', cat: 'liquidRate', u: 'bbl/d' });
+        c.push({ k: 'sand_pptb', l: 'Sand', u: 'lb/1000 bbl' }, { k: 'h2s_ppm', l: 'H2S', u: 'ppm' }, { k: 'co2_pct', l: 'CO2', u: '%' }, { k: 'cl_ppm', l: 'Cl', u: 'mg/l' },
+            { k: 'sample.id', l: 'Sample', type: 'text', w: 5 }, { k: 'sample.kind', l: 'Kind', type: 'sel', opts: ['', 'oil', 'gas', 'water'] }, { k: 'remark', l: 'Remark', type: 'text', w: 10 });
+        return c;
+    }
+    function _get(r, k) { var p = k.split('.'); var v = r[p[0]]; if (p.length === 1) return v; return (v && typeof v === 'object') ? v[p[1]] : undefined; }
+    function _set(r, k, v) {
+        var p = k.split('.');
+        if (p.length === 1) { if (v === null || v === '') delete r[k]; else r[k] = v; return; }
+        var o = (r[p[0]] && typeof r[p[0]] === 'object') ? r[p[0]] : {};
+        if (v === null || v === '') delete o[p[1]]; else o[p[1]] = v;
+        if (Object.keys(o).length) r[p[0]] = o; else delete r[p[0]];
+        if (p[0] === 'event') { if (r.event && r.event.type) r.kind = 'event'; else { delete r.event; delete r.kind; } }
+    }
+    function _colUnit(c) { return c.cat ? _ulab(c.cat, c.u) : (c.u || ''); }
+
+    function _gridHtml() {
+        var setup = ST.setup, cols = _cols(setup), rows = ST.rows, n = rows.length;
+        var pages = Math.max(1, Math.ceil(n / VIEW));
+        if (ST.page >= pages) ST.page = pages - 1;
+        var a = ST.page * VIEW, b = Math.min(n, a + VIEW);
+        var comp = ST.last ? ST.last.rows : [];
+        var h = '<div class="tl-gridwrap" style="max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="dtable tl-grid" id="tl_grid" aria-label="Readings" style="font-size:12px;white-space:nowrap"><thead><tr><th>#</th>';
+        cols.forEach(function (c) { var u = _colUnit(c); h += '<th>' + _esc(c.l) + (u ? '<br><span style="font-weight:400;opacity:.75">' + _esc(u) + '</span>' : '') + '</th>'; });
+        h += '<th>Oil<br><span style="font-weight:400;opacity:.75">' + _esc(_ulab('liquidRate', 'STB/d')) + '</span></th><th>Gas<br><span style="font-weight:400;opacity:.75">' + _esc(_ulab('gasRateSmall', 'Mscf/d')) +
+            '</span></th><th>Water<br><span style="font-weight:400;opacity:.75">' + _esc(_ulab('liquidRate', 'bbl/d')) + '</span></th><th>GOR<br><span style="font-weight:400;opacity:.75">' + _esc(_ulab('gor', 'scf/STB')) + '</span></th></tr></thead><tbody>';
+        for (var i = a; i < b; i++) {
+            var r = rows[i] || {};
+            h += '<tr data-r="' + i + '"><td><input type="checkbox" class="tl-sel" data-r="' + i + '" aria-label="Select row ' + (i + 1) + '"> ' + (i + 1) + '</td>';
+            cols.forEach(function (c) {
+                var v = _get(r, c.k), aria = ' aria-label="' + _esc(c.l + ' row ' + (i + 1)) + '"';
+                if (c.type === 'sel') {
+                    h += '<td><select class="tl-cell" data-r="' + i + '" data-k="' + c.k + '"' + aria + '>' + c.opts.map(function (o) { return '<option value="' + o + '"' + (String(v || '') === o ? ' selected' : '') + '>' + (o || '—') + '</option>'; }).join('') + '</select></td>';
+                } else if (c.type === 'text') {
+                    h += '<td><input type="text" class="tl-cell" data-r="' + i + '" data-k="' + c.k + '" value="' + _esc(v == null ? '' : v) + '" size="' + (c.w || 6) + '"' + aria + '></td>';
+                } else {
+                    h += '<td><input type="text" inputmode="decimal" class="tl-cell" data-r="' + i + '" data-k="' + c.k + '"' + (c.cat ? ' data-cat="' + c.cat + '"' : '') + ' value="' + _esc(_cellText(v, c.cat)) + '" size="6"' + aria + '></td>';
+                }
+            });
+            var cr = comp[i] || {};
+            h += '<td class="tl-c" data-c="oil">' + _cmp(cr.oil_stbd, 'liquidRate', 1) + '</td><td class="tl-c" data-c="gas">' + _cmp(cr.gas_mscfd, 'gasRateSmall', 1) + '</td><td class="tl-c" data-c="water">' +
+                _cmp(cr.water_bwpd, 'liquidRate', 1) + '</td><td class="tl-c" data-c="gor">' + _cmp(cr.gor_scf_stb, 'gor', 0) + '</td></tr>';
+        }
+        h += '</tbody></table></div>';
+        if (pages > 1) h += '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn btn-secondary" id="tl_prev"' + (ST.page === 0 ? ' disabled' : '') + '>&#9664; Rows</button><span style="align-self:center">Rows ' + (a + 1) + '–' + b + ' of ' + n +
+            '</span><button type="button" class="btn btn-secondary" id="tl_next"' + (ST.page >= pages - 1 ? ' disabled' : '') + '>Rows &#9654;</button></div>';
+        return h;
+    }
+    function _cmp(v, cat, d) { if (!_fin(v)) return '—'; var x = _toDisp(v, cat); return _fmt(x, d); }
+    function _renderGrid() { var g = $('tl_gridhost'); if (g) g.innerHTML = _gridHtml(); var c = $('tl_count'); if (c) c.textContent = ST.rows.length + ' row' + (ST.rows.length === 1 ? '' : 's'); }
+
+    // ── page ──────────────────────────────────────────────────────────
+    function _fg(id, label, val, extra) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" step="any" id="' + id + '" value="' + (val == null ? '' : val) + '"' + (extra || '') + '></div>'; }
+    function _sel(id, label, opts, val) {
+        return '<div class="fg-item"><label for="' + id + '">' + label + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+    }
     function render(body) {
         if (!body) return;
-        body.innerHTML = '<div id="tl_root"><div class="card"><div class="card-title">Test Data Sheet</div>' +
-            '<div class="info-bar">This page is being built for release 5.0: hourly readings, flow periods, stabilised rates and data checks.</div>' +
-            '<div><b>Notes</b> Not built yet: nothing is calculated or stored on this page.</div>' +
+        var h = '<div id="tl_root">';
+        h += '<div class="card"><div class="card-title">① Set-up</div><div class="fg">' +
+            _sel('tl_oilmode', 'Oil reading', [['meter', 'Meter readings (cumulative, bbl)'], ['rate', 'Rate (STB/d)']], 'meter') +
+            _fg('tl_mf', 'Meter factor', 1, ' min="0.5" max="1.5"') + _fg('tl_shrink', 'Shrinkage factor', 1) + _fg('tl_api', 'Oil gravity (observed, °API)', '') +
+            _fg('tl_thyd', 'Hydrometer temperature (°F)', 60) + _fg('tl_tline', 'Oil line / meter temperature (°F)', 60) +
+            '<div class="fg-item"><label for="tl_gross"><input type="checkbox" id="tl_gross"> Oil meter reads gross liquid (two-phase separator: BS&amp;W gives the water)</label></div>' +
+            _sel('tl_gasmode', 'Gas reading', [['orifice', 'Orifice (hw, static, T)'], ['rate', 'Rate (Mscf/d)']], 'orifice') +
+            _fg('tl_D', 'Meter run ID (in)', 4.026) + _fg('tl_d', 'Orifice bore (in)', 2) + _fg('tl_sg', 'Gas gravity (air = 1, real)', 0.65) +
+            _fg('tl_co2', 'CO2 (mol %)', 0) + _fg('tl_h2s', 'H2S (mol %)', 0) + _fg('tl_n2', 'N2 (mol %)', 0) +
+            _fg('tl_patm', 'Local atmospheric pressure (psia; blank = site setting, else 14.696)', '') + _fg('tl_mu', 'Gas viscosity (cP; blank = 0.012)', '') + _fg('tl_k', 'Isentropic exponent k (blank = 1.3)', '') +
+            _sel('tl_pc', 'Pseudo-criticals', [['standing', 'Standing (AGA-3 page default)'], ['sutton', 'Sutton']], 'standing') +
+            _sel('tl_watmode', 'Water reading', [['bsw', 'From the BS&W of a liquid meter'], ['meter', 'Water meter readings (bbl)'], ['rate', 'Water rate (bbl/d)']], 'bsw') +
             '</div></div>';
-        if (typeof G.calcTestLog === 'function') G.calcTestLog();
+        h += '<div class="card"><div class="card-title">Tolerances and clean-up criteria (your criteria — not a standard)</div><div class="fg">' +
+            _fg('tl_win', 'Stability window (rated rows)', 3, ' min="2"') + _fg('tl_tol', 'Stability tolerance (± %)', 5) + _fg('tl_gap', 'Largest time gap (h)', 2) +
+            _fg('tl_frozen', 'Frozen value: identical rows', 4, ' min="3"') + _fg('tl_dual', 'Dual WHP gauges: largest difference (psi)', 5) + _fg('tl_clockmin', 'Clock vs elapsed time (min)', 10) +
+            _fg('tl_mass', 'Water balance tolerance (%)', 5) +
+            '<div class="fg-item"><label for="tl_cleanup">Clean-up periods (ids, e.g. P1)</label><input type="text" id="tl_cleanup" value=""></div>' +
+            _fg('tl_c_rows', 'Criteria hold on the last n rows', 3) + _fg('tl_c_bsw', 'BS&amp;W at most (%)', '') + _fg('tl_c_sand', 'Sand at most (lb/1000 bbl)', '') +
+            _sel('tl_c_cl', 'Chlorides', [['', '—'], ['falling', 'Falling'], ['flat', 'Flat (within 5 %)']], '') +
+            _fg('tl_c_load', 'Load fluid recovered at least (%)', '') + _fg('tl_c_loadbbl', 'Load fluid pumped (bbl)', '') + _fg('tl_c_whp', 'WHP steady within (± %)', '') +
+            '</div></div>';
+        h += '<div class="card"><div class="card-title">② Readings <span id="tl_count" style="font-weight:400;opacity:.75"></span></div>' +
+            '<div class="rp-skip" data-rp-nosnap data-no-persist>' +
+            '<div class="btn-row" style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tl_add">Add row</button><button type="button" class="btn btn-secondary" id="tl_ins">Insert above selected</button>' +
+            '<button type="button" class="btn btn-secondary" id="tl_del">Delete selected</button><button type="button" class="btn btn-secondary" id="tl_import">Import…</button>' +
+            '<button type="button" class="btn btn-secondary" id="tl_csv">Export CSV</button><button type="button" class="btn btn-secondary" id="tl_clear">Clear sheet</button></div>' +
+            '<div id="tl_gridhost"></div>' +
+            '<details style="margin-top:8px"><summary>Paste rows from a spreadsheet</summary><textarea id="tl_paste" rows="4" style="width:100%" aria-label="Rows to paste (columns in the grid order, tab / semicolon / comma separated)"></textarea>' +
+            '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tl_paste_go">Append pasted rows</button></div></details>' +
+            '<details style="margin-top:8px"><summary>Fill from historian (Live Data)</summary><div class="fg" id="tl_hist">' +
+            '<div class="fg-item"><label for="tl_h_from">From</label><input type="datetime-local" id="tl_h_from"></div><div class="fg-item"><label for="tl_h_to">To</label><input type="datetime-local" id="tl_h_to"></div>' +
+            '<div class="fg-item"><label for="tl_h_step">Row every (min)</label><input type="text" inputmode="decimal" id="tl_h_step" value="60"></div>' +
+            '<div class="fg-item"><label for="tl_h_whp">WHP tag</label><input type="text" id="tl_h_whp"></div><div class="fg-item"><label for="tl_h_wht">WHT tag</label><input type="text" id="tl_h_wht"></div>' +
+            '<div class="fg-item"><label for="tl_h_csg">Casing tag</label><input type="text" id="tl_h_csg"></div><div class="fg-item"><label for="tl_h_sep">Separator pressure tag</label><input type="text" id="tl_h_sep"></div>' +
+            '</div><div class="btn-row"><button type="button" class="btn btn-secondary" id="tl_h_go">Fill rows</button></div></details>' +
+            '<div id="tl_msg" class="info-bar" style="margin-top:8px;display:none"></div></div></div>';
+        h += '<div id="tl_res"></div>';
+        h += '<div class="card rp-skip" data-rp-nosnap><div class="card-title">⑥ Hand-offs</div><div class="btn-row" style="flex-wrap:wrap">' +
+            '<button type="button" class="btn btn-primary" id="tl_toprism">Send periods to PRiSM</button><button type="button" class="btn btn-secondary" id="tl_togd">Copy to Gas Deliverability</button>' +
+            '<button type="button" class="btn btn-secondary" id="tl_towp">Copy to Well Performance tests</button></div><div id="tl_hand" class="info-bar" style="margin-top:8px;display:none"></div></div>';
+        h += '</div>';
+        body.innerHTML = h;
+        var U = _U();
+        if (U && typeof U.tagInput === 'function') {
+            [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
+        }
+        ST.rows = _rowsLoad(); ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = '';
+        var root = $('tl_root');
+        if (root && typeof root.addEventListener === 'function') {
+            root.addEventListener('input', _onCell);
+            root.addEventListener('change', _onChange);
+            root.addEventListener('click', _onClick);
+            root.addEventListener('paste', _onPaste);
+        }
+        G.calcTestLog();
     }
-    G.calcTestLog = G.calcTestLog || function () { G.WTS_state = G.WTS_state || {}; G.WTS_state.testlog = { ok: false, code: 'NOT_BUILT', periods: [], findings: [], ts: null }; };
+
+    function _onCell(ev) {
+        var t = ev && ev.target;
+        if (!t || !t.classList || !t.classList.contains('tl-cell')) return;
+        var i = +t.getAttribute('data-r'), k = t.getAttribute('data-k'), cat = t.getAttribute('data-cat');
+        var r = ST.rows[i]; if (!r) return;
+        if (t.tagName === 'SELECT' || t.type === 'text' && !t.hasAttribute('inputmode')) { _set(r, k, t.value === '' ? null : String(t.value).slice(0, k === 'remark' ? 300 : 40)); return; }
+        var v = _parse(t.value);
+        if (v === null) _set(r, k, null);
+        else if (_fin(v)) _set(r, k, _fromDisp(v, cat));
+        else t.setAttribute('aria-invalid', 'true');
+        if (_fin(v) || v === null) t.removeAttribute('aria-invalid');
+    }
+    function _onChange(ev) {
+        var t = ev && ev.target;
+        if (!t) return;
+        if (t.classList && t.classList.contains('tl-cell')) { _onCell(ev); _rowsSave(ST.rows); G.calcTestLog(); return; }
+        if (t.classList && t.classList.contains('tl-sel')) return;
+        if (t.id && /^tl_(oilmode|gasmode|watmode)$/.test(t.id)) { G.calcTestLog(); _renderGrid(); return; }
+        if (t.id && /^tl_(?!paste|h_)/.test(t.id)) G.calcTestLog();
+    }
+    function _selected() { var d = _doc(); if (!d) return []; return Array.prototype.slice.call(d.querySelectorAll('#tl_grid .tl-sel')).filter(function (c) { return c.checked; }).map(function (c) { return +c.getAttribute('data-r'); }); }
+    function _newRow() {
+        var last = ST.rows[ST.rows.length - 1], r = {};
+        if (last && _fin(last.t)) r.t = Math.round((last.t + 1) * 1e6) / 1e6; else if (!last) r.t = 0;
+        if (last && _fin(last.choke_64)) r.choke_64 = last.choke_64;
+        return r;
+    }
+    function _onClick(ev) {
+        var t = ev && ev.target; if (!t || !t.id) return;
+        var id = t.id;
+        if (id === 'tl_add') { if (ST.rows.length >= MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows.'); ST.rows.push(_newRow()); ST.page = Math.ceil(ST.rows.length / VIEW) - 1; _commit(true); }
+        else if (id === 'tl_ins') { var s = _selected(); if (!s.length) return _note('Tick a row first.'); var r0 = ST.rows[s[0]] || {}, prev = ST.rows[s[0] - 1]; var nr = {}; if (_fin(r0.t)) nr.t = prev && _fin(prev.t) ? (prev.t + r0.t) / 2 : r0.t; ST.rows.splice(s[0], 0, nr); _commit(true); }
+        else if (id === 'tl_del') { var sd = _selected(); if (!sd.length) return _note('Tick the rows to delete.'); sd.sort(function (a, b) { return b - a; }).forEach(function (i) { ST.rows.splice(i, 1); }); _commit(true); }
+        else if (id === 'tl_clear') { if (typeof G.confirm === 'function' && !G.confirm('Clear every reading of this well\'s test data sheet?')) return; ST.rows = []; _commit(true); }
+        else if (id === 'tl_paste_go') { var ta = $('tl_paste'); var n = _pasteBlock(ta ? ta.value : '', ST.rows.length, 0); if (ta && n > 0) ta.value = ''; }
+        else if (id === 'tl_csv') _exportCsv();
+        else if (id === 'tl_import') _import();
+        else if (id === 'tl_h_go') _fillHistorian();
+        else if (id === 'tl_prev') { ST.page = Math.max(0, ST.page - 1); _renderGrid(); }
+        else if (id === 'tl_next') { ST.page++; _renderGrid(); }
+        else if (id === 'tl_toprism') _toPrism();
+        else if (id === 'tl_togd') _toGd();
+        else if (id === 'tl_towp') _toWp();
+    }
+    function _note(s) { ST.msg = s; _showMsg(); }
+    function _showMsg() { var m = $('tl_msg'); if (!m) return; m.textContent = ST.msg || ''; m.style.display = ST.msg ? '' : 'none'; }
+    function _commit(regrid) { _rowsSave(ST.rows); if (regrid) _renderGrid(); G.calcTestLog(); }
+
+    // paste: a block in the grid's column order (the visible editable columns), from the given row / column
+    function _splitBlock(text) {
+        var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
+        if (!lines.length) return [];
+        var sep = lines[0].indexOf('\t') !== -1 ? '\t' : (lines[0].indexOf(';') !== -1 ? ';' : ',');
+        return lines.map(function (l) { return l.split(sep).map(function (x) { return x.trim().replace(/^"(.*)"$/, '$1'); }); });
+    }
+    function _pasteBlock(text, row0, col0) {
+        var cells = _splitBlock(text), cols = _cols(ST.setup);
+        if (!cells.length) return 0;
+        // a header row (first cell not a number and not empty in a numeric column) is skipped
+        if (cells.length > 1 && cols[col0] && !cols[col0].type && cells[0][0] !== '' && !_fin(_parse(cells[0][0]))) cells.shift();
+        if (row0 + cells.length > MAXROWS) { _note('The sheet holds at most ' + MAXROWS + ' rows.'); cells = cells.slice(0, Math.max(0, MAXROWS - row0)); }
+        cells.forEach(function (line, j) {
+            var r = ST.rows[row0 + j]; if (!r) { r = {}; ST.rows[row0 + j] = r; }
+            line.forEach(function (txt, m) {
+                var c = cols[col0 + m]; if (!c) return;
+                if (c.type === 'sel') { if (txt === '' || c.opts.indexOf(txt) !== -1) _set(r, c.k, txt || null); return; }
+                if (c.type === 'text') { _set(r, c.k, txt === '' ? null : txt.slice(0, c.k === 'remark' ? 300 : 40)); return; }
+                var v = _parse(txt);
+                if (v === null) _set(r, c.k, null); else if (_fin(v)) _set(r, c.k, _fromDisp(v, c.cat));
+            });
+        });
+        ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1);
+        _commit(true);
+        _note('Pasted ' + cells.length + ' row' + (cells.length === 1 ? '' : 's') + '.');
+        return cells.length;
+    }
+    function _onPaste(ev) {
+        var t = ev && ev.target;
+        if (!t || !t.classList || !t.classList.contains('tl-cell')) return;
+        var cd = ev.clipboardData || G.clipboardData, text = cd && typeof cd.getData === 'function' ? cd.getData('text') : '';
+        if (!text || !/[\t\n;]/.test(text)) return;   // one value: the browser's own paste
+        if (ev.preventDefault) ev.preventDefault();
+        var cols = _cols(ST.setup), k = t.getAttribute('data-k'), c0 = 0;
+        for (var i = 0; i < cols.length; i++) if (cols[i].k === k) { c0 = i; break; }
+        _pasteBlock(text, +t.getAttribute('data-r'), c0);
+    }
+
+    function _exportCsv() {
+        var cols = _cols(ST.setup), sep = _dc() ? ';' : ',';
+        var head = cols.map(function (c) { var u = _colUnit(c); return _csvCell(c.l + (u ? ' (' + u + ')' : '')); });
+        var lines = [head.join(sep)];
+        ST.rows.forEach(function (r) {
+            lines.push(cols.map(function (c) {
+                var v = _get(r, c.k);
+                if (c.type) return _csvCell(v == null ? '' : v);
+                if (!_fin(v)) return '';
+                var s = String(Number(Number(_toDisp(v, c.cat)).toPrecision(12)));
+                return _csvCell(_dc() ? s.replace('.', ',') : s);
+            }).join(sep));
+        });
+        var text = lines.join('\r\n') + '\r\n';
+        ST.csv = text;
+        try {
+            var d = _doc(), blob = new G.Blob([text], { type: 'text/csv' }), a = d.createElement('a');
+            a.href = G.URL.createObjectURL(blob); a.download = 'test-data-sheet.csv'; a.click();
+        } catch (e) { _note('CSV export is not available in this browser.'); }
+        return text;
+    }
+    function _import() {
+        var I = G.WTS_import;
+        if (!I || I.NOT_BUILT || typeof I.map !== 'function') return _note('Import uses the unified importer (column mapper with units and dates), which is not available in this build: paste the rows instead.');
+        var d = _doc(); if (!d) return;
+        var inp = d.createElement('input'); inp.type = 'file'; inp.accept = '.csv,.txt,.las,.xlsx';
+        inp.onchange = function () {
+            var f = inp.files && inp.files[0]; if (!f || typeof G.FileReader !== 'function') return;
+            var fr = new G.FileReader();
+            fr.onload = function () {
+                var table = _splitBlock(String(fr.result || '')), res = null;
+                try { res = I.map(table, null); } catch (e) { res = null; }
+                if (!res || !res.ok || !Array.isArray(res.rows)) return _note('Import: the file could not be mapped' + (res && res.errors && res.errors.length ? ' — ' + res.errors[0] : '') + '.');
+                var keys = {}; _cols(ST.setup).forEach(function (c) { keys[c.k] = 1; });
+                var n = 0;
+                res.rows.forEach(function (row) { if (!row || typeof row !== 'object') return; var r = {}; Object.keys(row).forEach(function (k) { if (keys[k] || k === 't') _set(r, k, row[k]); }); ST.rows.push(r); n++; });
+                _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.');
+            };
+            fr.readAsText(f);
+        };
+        inp.click();
+    }
+    // Fill from historian: one row per step (time-weighted bucket means, WTS_historian.query 'twa'); values taken in the tag's recorded
+    // unit converted to field units through the one spelling table (WTS_units.unitTable) when it names the unit; else as recorded.
+    var HCH = [['tl_h_whp', 'whp_psig', 'pressureG'], ['tl_h_wht', 'wht_F', 'temperature'], ['tl_h_csg', 'csg_psig', 'pressureG'], ['tl_h_sep', 'sep_psig', 'pressureG']];
+    function _toField(v, unit, cat) {
+        var U = _U(); if (!U || typeof U.unitTable !== 'function' || !unit) return v;
+        var sp = String(unit).toLowerCase().replace(/\s+/g, ''), e = U.unitTable().filter(function (x) { return x.spelling === sp; })[0];
+        if (!e || (cat.indexOf('pressure') === 0 ? e.cat.indexOf('pressure') !== 0 : e.cat !== cat)) return v;
+        return e.system === 'imperial' ? v : U.convertCategory(v, cat, 'metric', 'imperial');
+    }
+    function _fillHistorian() {
+        var H = G.WTS_historian;
+        if (!H || typeof H.query !== 'function') return _note('The historian is not available (Live Data → Mini WellOS).');
+        var from = Date.parse(($('tl_h_from') || {}).value || ''), to = Date.parse(($('tl_h_to') || {}).value || ''), step = _parse(($('tl_h_step') || {}).value || '60');
+        if (!isFinite(from) || !isFinite(to) || !(to > from)) return _note('Enter the From and To times (To after From).');
+        if (!(_fin(step) && step >= 1)) return _note('Row step must be at least 1 min.');
+        var tags = [], map = {};
+        HCH.forEach(function (c) { var v = (($(c[0]) || {}).value || '').trim(); if (v) { tags.push(v); map[v] = c; } });
+        if (!tags.length) return _note('Name at least one tag.');
+        _note('Reading the historian…');
+        return Promise.resolve(H.query({ tags: tags, from: from, to: to, agg: 'twa', bucketMs: step * 60000 })).then(function (res) {
+            var byT = {};
+            ((res && res.series) || []).forEach(function (s) {
+                var c = map[s.tag]; if (!c) return;
+                (s.t || []).forEach(function (t, j) { var v = s.v && s.v[j]; if (!_fin(v)) return; (byT[t] = byT[t] || {})[c[1]] = _toField(v, s.unit, c[2]); });
+            });
+            var times = Object.keys(byT).map(Number).sort(function (a, b) { return a - b; });
+            if (!times.length) return _note('The historian has no data for these tags in that window.');
+            var base = ST.rows.length ? ST.rows[ST.rows.length - 1] : null, t0 = base && _fin(base.t) ? base.t : 0, ms0 = times[0];
+            var off = base ? step / 60 : 0;
+            times.forEach(function (tm) {
+                var r = { t: Math.round((t0 + off + (tm - ms0) / 3600000) * 1e6) / 1e6, clock: new Date(tm).toISOString().slice(0, 16), remark: 'historian (time-weighted mean)' };
+                Object.keys(byT[tm]).forEach(function (k) { r[k] = byT[tm][k]; });
+                ST.rows.push(r);
+            });
+            _commit(true); _note('Filled ' + times.length + ' row' + (times.length === 1 ? '' : 's') + ' from the historian.');
+        }, function (e) { _note('Historian: ' + ((e && e.message) || 'read failed') + '.'); });
+    }
+
+    // ── hand-offs ─────────────────────────────────────────────────────
+    function _hand(html) { var h = $('tl_hand'); if (h) { h.innerHTML = html; h.style.display = html ? '' : 'none'; } }
+    function _toPrism() {
+        var T = G.WTS_testlog; if (!T || typeof T.sendToPrism !== 'function') return;
+        var r = T.sendToPrism(null, {});
+        if (!r.ok) return _hand(_esc((r.errors || ['Nothing to send.'])[0]));
+        _hand('&#10003; ' + r.events.length + ' event' + (r.events.length === 1 ? '' : 's') + ' sent to PRiSM (' + _esc(r.fluid) + ' rates; a re-send updates them)' + (r.seed && r.seed.ok ? ', rate history seeded from them' : '') +
+            '. The sheet\'s t = 0 is taken as the dataset\'s t = 0.' + (r.warnings.length ? '<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') : ''));
+    }
+    function _toGd() {
+        var T = G.WTS_testlog; if (!T) return;
+        var r = T.toGasdeliv(null, {});
+        if (!r.ok) return _hand(_esc((r.errors || ['Nothing to copy.'])[0]));
+        var csv = 'type,q (MSCFD),pwf (psia),pws (psia)\n' + r.rows.map(function (p) { return [p.kind, Number(p.q.toPrecision(10)), Number(p.pwf.toPrecision(10)), p.pws == null ? '' : Number(p.pws.toPrecision(10))].join(','); }).join('\n');
+        ST.clip = csv;
+        try { if (G.navigator && G.navigator.clipboard && typeof G.navigator.clipboard.writeText === 'function') G.navigator.clipboard.writeText(csv); } catch (e) { /* shown below */ }
+        _hand('&#10003; ' + r.rows.length + ' test point' + (r.rows.length === 1 ? '' : 's') + ' copied in the Gas Deliverability import format: open Gas Deliverability &amp; AOF and paste them into its CSV import.<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') +
+            '<pre style="white-space:pre-wrap;margin:6px 0 0">' + _esc(csv) + '</pre>');
+    }
+    function _toWp() {
+        var T = G.WTS_testlog, M = G.WTS_wp_model; if (!T) return;
+        var r = T.toWpTests(null, {});
+        if (!r.ok) return _hand(_esc((r.errors || ['Nothing to copy.'])[0]));
+        if (!M || typeof M.read !== 'function' || typeof M.write !== 'function') return _hand('Well Performance is not available.');
+        if (typeof G.confirm === 'function' && !G.confirm('Add ' + r.rows.length + ' test' + (r.rows.length === 1 ? '' : 's') + ' from this sheet to the Well Performance tests of the active well?')) return;
+        var cur = (M.read().tests || []).filter(function (x) { return !r.rows.some(function (y) { return y.id === x.id; }); });
+        var all = cur.concat(r.rows).slice(0, 50);
+        var w = M.write({ tests: JSON.parse(JSON.stringify(all)) });
+        _hand(w && w.ok ? '&#10003; ' + r.rows.length + ' test' + (r.rows.length === 1 ? '' : 's') + ' written to Well Performance (tests with the same id are replaced).' : '&#10007; ' + _esc((w && w.errors && w.errors[0]) || 'not written'));
+    }
+
+    // ── calc ──────────────────────────────────────────────────────────
+    function _wellId() { var W = G.WTS_wells; try { return (W && typeof W.active === 'function') ? W.active() : null; } catch (e) { return null; } }
+    G.calcTestLog = function () {
+        G.WTS_state = G.WTS_state || {};
+        if (!$('tl_root')) return;
+        if (!Array.isArray(ST.rows)) ST.rows = _rowsLoad();
+        ST.setup = _setupDom();
+        var T = G.WTS_testlog, res = $('tl_res');
+        if (!T || typeof T.compute !== 'function' || T.NOT_BUILT) { if (res) res.innerHTML = '<div class="val-error">The Test Data Sheet engine is not loaded.</div>'; return; }
+        var c = T.compute(ST.rows, ST.setup);
+        ST.last = c;
+        var P = T.periods(c.rows, { setup: ST.setup }), Fd = T.validate(c.rows, ST.setup.tol), cu = T.cleanup(c.rows, ST.setup.criteria);
+        G.WTS_state.testlog = { ok: c.ok, periods: P, findings: Fd, cleanup: cu, ts: Date.now() };
+        if (!$('tl_grid')) _renderGrid();
+        else {   // refresh the computed cells in place (keeps the focus in the grid)
+            var d = _doc();
+            Array.prototype.slice.call(d.querySelectorAll('#tl_grid tr[data-r]')).forEach(function (tr) {
+                var cr = c.rows[+tr.getAttribute('data-r')] || {};
+                Array.prototype.slice.call(tr.querySelectorAll('.tl-c')).forEach(function (td) {
+                    var w = td.getAttribute('data-c');
+                    td.textContent = w === 'oil' ? _cmp(cr.oil_stbd, 'liquidRate', 1) : w === 'gas' ? _cmp(cr.gas_mscfd, 'gasRateSmall', 1) : w === 'water' ? _cmp(cr.water_bwpd, 'liquidRate', 1) : _cmp(cr.gor_scf_stb, 'gor', 0);
+                });
+            });
+            var cn = $('tl_count'); if (cn) cn.textContent = ST.rows.length + ' row' + (ST.rows.length === 1 ? '' : 's');
+        }
+        if (res) res.innerHTML = _resHtml(c, P, Fd, cu);
+        _showMsg();
+        try { var d2 = _doc(); if (d2 && typeof G.CustomEvent === 'function') d2.dispatchEvent(new G.CustomEvent('wts:testlog-changed', { detail: { wellId: _wellId(), periods: P.length, rows: ST.rows.length } })); } catch (e) { /* ignore */ }
+    };
+    function _resHtml(c, P, Fd, cu) {
+        var h = '<div class="rbox"><div class="rbox-title">③ Flow periods and stabilised rates</div>';
+        if (!P.length) h += '<div class="info-bar">No readings yet: add rows, paste a block or fill from the historian.</div>';
+        else {
+            h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ptable"><thead><tr><th>Period</th><th>Kind</th><th>Start (h)</th><th>End (h)</th><th>Oil (' + _esc(_ulab('liquidRate', 'STB/d')) + ')</th><th>Gas (' + _esc(_ulab('gasRateSmall', 'Mscf/d')) +
+                ')</th><th>Water (' + _esc(_ulab('liquidRate', 'bbl/d')) + ')</th><th>GOR (' + _esc(_ulab('gor', 'scf/STB')) + ')</th><th>Cum oil (' + _esc(_ulab('volume', 'bbl')) + ')</th><th>Cum gas (' + _esc(_ulab('gasVolume', 'MMscf')) + ')</th><th>Stable</th></tr></thead><tbody>';
+            P.forEach(function (p) {
+                h += '<tr><td>' + _esc(p.id) + '</td><td>' + _esc(p.kind) + '</td><td>' + _fmt(p.t0, 2) + '</td><td>' + _fmt(p.t1, 2) + '</td><td>' + _cmp(p.rates.oil_stbd, 'liquidRate', 1) + '</td><td>' + _cmp(p.rates.gas_mscfd, 'gasRateSmall', 1) +
+                    '</td><td>' + _cmp(p.rates.water_bwpd, 'liquidRate', 1) + '</td><td>' + _cmp(p.gor_scf_stb, 'gor', 0) + '</td><td>' + _cmp(p.cum.oil_stb, 'volume', 1) + '</td><td>' + (_fin(p.cum.gas_mscf) ? _cmp(p.cum.gas_mscf / 1000, 'gasVolume', 4) : '—') +
+                    '</td><td>' + (p.stable === null ? '—' : (p.stable ? '&#10003; yes' : '&#9888; no')) + '</td></tr>';
+            });
+            h += '</tbody></table></div>';
+            var lastFlow = P.filter(function (p) { return p.kind !== 'shutin'; }).pop();
+            if (lastFlow) {
+                h += '<div class="rrow"><span class="rl">Last flow period</span><span class="rv">' + _esc(lastFlow.id) + '</span></div>' +
+                    '<div class="rrow"><span class="rl">Oil rate</span><span class="rv">' + _uf(lastFlow.rates.oil_stbd, 'liquidRate', 1, 'STB/d') + '</span></div>' +
+                    '<div class="rrow"><span class="rl">Gas rate</span><span class="rv">' + _uf(lastFlow.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d') + '</span></div>' +
+                    '<div class="rrow"><span class="rl">Water rate</span><span class="rv">' + _uf(lastFlow.rates.water_bwpd, 'liquidRate', 1, 'bbl/d') + '</span></div>' +
+                    '<div class="rrow"><span class="rl">GOR</span><span class="rv">' + _uf(lastFlow.gor_scf_stb, 'gor', 0, 'scf/STB') + '</span></div>' +
+                    '<div class="rrow"><span class="rl">WGR</span><span class="rv">' + _uf(lastFlow.wgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + '</span></div>' +
+                    '<div class="rrow"><span class="rl">CGR</span><span class="rv">' + _uf(lastFlow.cgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + '</span></div>';
+                if (lastFlow.sepAtSample) h += '<div class="rrow"><span class="rl">Separator at sample ' + _esc(lastFlow.sepAtSample.id || '') + '</span><span class="rv">' + _uf(lastFlow.sepAtSample.sep_psig, 'pressureG', 0, 'psig') + ', ' + _uf(lastFlow.sepAtSample.sep_F, 'temperature', 0, '°F') + '</span></div>';
+                var st = lastFlow.stability;
+                if (lastFlow.stable === true) h += '<div class="verdict-ok" style="color:var(--green)">✓ ' + _esc(lastFlow.id) + ' is stable: the last ' + st.window_rows + ' rated rows are within ±' + _fmt(st.tol_pct, 1) + ' % of their mean (worst ' + _fmt(st.worst_pct, 2) + ' %, ' + _esc(st.channel) + ').</div>';
+                else if (lastFlow.stable === false) h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(lastFlow.id) + ' is not yet stable: ' + _esc(st.channel) + ' varies ' + _fmt(st.worst_pct, 2) + ' % from its mean on the last ' + st.window_rows + ' rated rows (tolerance ±' + _fmt(st.tol_pct, 1) + ' %).</div>';
+                else h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(lastFlow.id) + ': fewer than ' + st.window_rows + ' rated rows after the period start — no stability verdict yet.</div>';
+            }
+        }
+        h += '</div>';
+        // ④ clean-up
+        h += '<div class="rbox"><div class="rbox-title">④ Clean-up advisory (your criteria — not a standard)</div>';
+        if (!cu.items.length) h += '<div class="info-bar">Set clean-up criteria in the set-up card to see the advisory.</div>';
+        else {
+            cu.items.forEach(function (it) { h += '<div class="rrow"><span class="rl">' + _esc(it.label) + '</span><span class="rv">' + (it.pass === null ? '— not enough rows' : (it.pass ? '✓ ' : '⚠ ') + (_fin(it.value) ? _fmt(it.value, 2) : _esc(it.value)) + ' (criterion ' + (_fin(it.limit) ? _fmt(it.limit, 2) : _esc(it.limit)) + ')') + '</span></div>'; });
+            h += cu.advisory === 'complete' ? '<div style="color:var(--green)">✓ Clean-up complete against your criteria (advice, not a standard).</div>' : '<div style="color:var(--yellow)">⚠ Clean-up not yet complete against your criteria (advice, not a standard).</div>';
+        }
+        h += '</div>';
+        // ⑤ checks
+        h += '<div class="rbox"><div class="rbox-title">⑤ Data checks</div>';
+        if (!Fd.length) h += '<div style="color:var(--green)">✓ No data-check findings.</div>';
+        else {
+            h += '<table class="dtable" id="tl_ftable"><thead><tr><th>Check</th><th>Rows</th><th>Finding</th></tr></thead><tbody>';
+            Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + _esc(f.code) + '</td><td>' + _esc(f.rows.slice(0, 12).map(function (x) { return x + 1; }).join(', ') + (f.rows.length > 12 ? ' …' : '')) + '</td><td>' + _esc(f.text) + '</td></tr>'; });
+            h += '</tbody></table>';
+        }
+        (c.warnings || []).slice(0, 5).forEach(function (w) { h += '<div style="color:var(--yellow);margin-top:4px">⚠ ' + _esc(w.msg) + '</div>'; });
+        (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
+        h += '</div>';
+        h += '<div class="info-bar" style="margin-top:8px"><b>Notes</b> Oil: (m1 − m0) × meter factor × CTL (API MPMS 11.1 Table 6A, as the Oil &amp; Gas Rate page) × (1 − BS&amp;W) × shrinkage × 1440 / interval. Gas: the AGA-3 engine of the AGA-3 page (flange taps). ' +
+            'A rate on a row applies from the previous row; the row that opens a period adds no volume. A period is stable when its last rated rows are within the tolerance of their mean — your criteria, not a standard. ' +
+            'The rate-vs-bean check uses the Choke Performance engine and is provisional — not verified against a published example. Shut-in periods have no stability verdict.</div>';
+        return h;
+    }
+
+    G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.testlog = {
         key: 'testlog',
         title: 'Test Data Sheet',
         sub: 'Hourly readings, flow periods, stabilised rates and data checks',
         group: 'Well Test & Flowlines',
         icon: '&#9783;',
-        NOT_BUILT: true,
+        desc: 'Log the test readings; periods, net rates, GOR, cumulatives, stability and data checks',
+        hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); G.calcTestLog(); _renderGrid(); } } },
         render: render
     };
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('testlog page') === -1) G.__V5_STUBS.push('testlog page');
+    if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { G.calcTestLog(); _renderGrid(); } });
+        document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) _renderGrid(); });
+        // another well or project: the rows are read again from storage on the next calc / store read
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.last = null; }); });
+    }
+    // test hook
+    G.WTS_testlog_page = { state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
+    if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('testlog page'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
 })();
