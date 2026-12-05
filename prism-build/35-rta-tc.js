@@ -450,6 +450,8 @@
         res.on = family === 'fetkovich' ? 'q' : (family === 'npi' ? 'rnpi' : (opts.on === 'integral' ? 'integral' : 'q'));
         (d.warnings || []).forEach(function (w) { res.warnings.push(w); });
         if (!res.manual && isNum(best.rms) && best.rms > 0.08) res.warnings.push('Match RMS ' + fmt(best.rms, 2) + ' log cycles: the data do not follow one stem closely.');
+        if (!res.manual && isNum(cand.reD) && (cand.reD <= 2.0001 || cand.reD >= 0.9999e5 || cand.reD < DEF_REDS[0] || cand.reD > DEF_REDS[DEF_REDS.length - 1]))
+            res.warnings.push('The matched stem (reD ' + fmt(cand.reD, 3) + ') is outside the drawn set ' + DEF_REDS[0] + ' … ' + DEF_REDS[DEF_REDS.length - 1] + ' (refined beyond the drawn stems)' + ((cand.reD <= 2.0001 || cand.reD >= 0.9999e5) ? ' and at the search bound: the data do not fix reD, so k and S are weakly defined (N / G stays usable).' : '.'));
         res.datasetHash = (typeof G.PRiSM_datasetHash === 'function') ? (function () { try { return G.PRiSM_datasetHash(); } catch (e) { return null; } })() : null;
         res.timestamp = Date.now();
         if (opts.store !== false) {
