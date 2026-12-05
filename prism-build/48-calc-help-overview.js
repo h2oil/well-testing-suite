@@ -1,5 +1,4 @@
 // prism-build/48-calc-help-overview.js — Help content: Overview (docs/HELP-GUIDE-PLAN.md §4.2, WP-C1).
-// Data only. The factory runs on the first Help open (WTS_help.load()).
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;

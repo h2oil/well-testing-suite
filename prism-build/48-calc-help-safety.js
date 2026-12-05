@@ -1,5 +1,4 @@
 // prism-build/48-calc-help-safety.js — Help content: Test System Safety (docs/HELP-GUIDE-PLAN.md §4, WP-C6).
-// Data only; the factory runs on the first Help open. Rows: input 'label~id~cat~def~text' (id after the guide's px), output 'label~text', verdict 'mark~match~text'.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;

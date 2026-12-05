@@ -564,7 +564,7 @@ docs/ROADMAP.md           Roadmap and open engineering decisions
 docs/*-PLAN.md            Module plans (Chemical Injection, Build-up Surveillance, DFIT, Well Performance, Well Dynamics, accounts)
 server/                   Accounts API for the web version (never published as static content or copied to the iOS app)
 help/                     Help screenshots and the generated user guide
-wiki/                     Older per-module user notes (written before v1.3; partly out of date)
+manifest.webmanifest, icons/, sw.js   Installable web app: manifest, icons and the offline service worker (web only)
 CLAUDE.md                 Architecture, conventions, build pipeline and shared contracts
 PROJECT-NOTES.md          Running change log
 ```

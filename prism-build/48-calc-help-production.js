@@ -17,10 +17,8 @@ function view(alt, co) { return { id: 'view', view: 'both', alt: alt, caption: '
 function res(target, alt, caption, co, setup) { var o = { id: 'res', view: 'desktop', target: target, alt: alt, caption: caption }; if (co) o.callouts = co; if (setup) o.setup = setup; return o; }
 function crop(id, target, alt, caption, co) { return { id: id, view: 'desktop', target: target, alt: alt, caption: caption, callouts: co }; }
 function open(t) { return { t: 'Select **' + t + '** in **Production & Reservoir**.', shot: 'view' }; }
-// hub members (plan §2.1): one note per guide
 function hub(t) { return { t: 'Open the **Well Performance** hub in **Production & Reservoir**, then the **' + t + '** tab.', shot: 'view' }; }
 
-// DFIT shot recipes
 function df(id, t, c, n, more) {
   return { id: id, view: 'desktop', target: t, alt: c, caption: c,
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
@@ -156,10 +154,8 @@ var solgor = {
   crop('calc', '#pgBody .cols-2 > div > .card:first-child', 'Inputs and Calculate', 'Inputs', [sel(1, '#sg_p'), sel(2, '#pgBody .btn-primary')]), res('#sg_res .rbox', 'Solution GOR Results: Rs by both correlations', 'Default inputs', null, [{ click: '#pgBody .btn-primary' }, { waitFor: '#sg_res .rbox' }])]
 };
 
-// Well Performance (plan §14)
 function W(l, id, d, t) { return inp(l, 'wp_' + id, d, t); }
 function ws(id, t, alt, ex, more) { return { id: id, view: 'desktop', target: t, alt: alt, caption: alt, setup: [{ click: '#wp_steps [data-ex=' + ex + ']' }].concat(more || []) }; }
-// B shots: a step, an optional Job (wpJob: click, then wait for `done`), the target scrolled to the top under the hidden step bar
 function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   var j = { done: done }; if (click) j.click = click;
   var o = ws(id, t, alt, ex, [{ click: '#wp_steps [data-step="' + n + '"]' }].concat(pre || [], [{ action: 'wpJob', args: j }, { scroll: sc || t }]));
@@ -452,7 +448,7 @@ var buildup = {
   { pattern: '^bu_(a_(paste|gunit|dayfirst|wcond|cd|co|cg|cw|ch)|pd_.*|hist_(date|cumo|cumg))$', why: 'allocation options' },
   { pattern: '^bu_(re|rs|api|mo|bw|muw|alloc_acc|drift|well_prism)$|^bu_cmp_', why: 'Drainage radius (row above); optional data' },
   { pattern: '^bu_(adv|rep_detail|t_(enabled|base|basevar|confirm|price))$|^bu_[dis]_|^bu_sr_', why: 'Settings: calibrated defaults' },
-  { pattern: '^bu_(cancel|test_sel|val_run)$|^bu_qa_|^bu_dlg_(x|model|time|cancel|ok)$|^bu_so_(role|ok|unsign)$|^bu_ai_(deid|free|dl)$', why: 'result tools, rest of the dialog' }],
+  { pattern: '^bu_(cancel|test_sel|val_run)$|^bu_qa_|^bu_dlg_(x|model|time|cancel|ok)$|^bu_so_(role|ok|unsign|ack)$|^bu_ai_(deid|free|dl)$', why: 'result tools, rest of the dialog' }],
   outputs: [o('Summary', 'Latest and baseline skin, change, k, labels, onset.'), o('Build-up tests', 'Per test: IARF grade, k, S, S_err, C, model.'),
   o('Trend and alerts', 'Skin, k, p* and PI against time.'), o('Automated rule-based review', 'Findings and an evidence check.')],
   verdicts: [vd('✓', 'samples from', 'Gauge data read.'), vd('✓', 'days of allocation', 'Allocation read.'), vd('⚠', 'lines skipped', 'Check those lines.'),

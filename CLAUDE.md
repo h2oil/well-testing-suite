@@ -221,6 +221,50 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
   47-calc-historian.js          ← Mini WellOS historian (v3.0): WTS_historian (SQLite WASM/OPFS → sql.js/IndexedDB →
                                   IndexedDB → memory), trend viewer, table, CSV/XLSX/.sqlite export + restore; libs lazy,
                                   SHA-384 pinned, bundled for iOS in ios-additions/libs
+  5.0 files (docs/V5-PLAN.md; fixtures tests/_v5-l1…l8-shapes.js frozen, hash-pinned in v5-shapes.test.js):
+  49-calc-testlog-engine.js     ← WTS_testlog (L1): compute / periods / validate / cleanup / reportModel / toPrism / sendToPrism / toGasdeliv /
+                                  toWpTests; net oil = the Oil & Gas chain (R-NET), orifice gas = WTS_aga3_compute (AGA3_MAP), rules R-CUM /
+                                  R-STAB / R-MEAN / R-SIM, checks TIME_GAP / FROZEN / DUAL_GAUGE / CLOCK / MASS / CHOKE_RATE (provisional) / RANGE,
+                                  period ±U95 through WTS_uncert.budget (liquid meter in the audit-trail field names)
+  49-calc-testlog.js            ← Test Data Sheet page (route testlog, ids tl_*, Well Test & Flowlines row 7 after wts): set-up, readings grid
+                                  (paste, Import… through WTS_import with key aliases, Fill from historian), periods, checks, hand-offs;
+                                  rows per well in wts_testlog_rows (≤ 400 kB); WTS_testlog_page test hook; event wts:testlog-changed
+  49-calc-uncert.js             ← WTS_uncert (L2): combine (RSS, k = 2), perturb (central differences, rule P1 clamp → S null), budget bases
+                                  orifice-gas / orifice-liquid / liquid-meter / gor / perturb, reconcile (MPFM En + drift), baseCheck, tableHtml;
+                                  every budget verified:false "screening estimate"; cards on Meter Proving and Sep QC
+  49-calc-import.js             ← WTS_import (L2): table / detect / map (header units, gauge rule U2 with the site atmosphere, day-first from the
+                                  values, serial / ISO dates, well site zone, decimal comma, Sm³ / Nm³, templates wtspref_import_templates ≤ 30),
+                                  LAS 2.0 read / write, LAS 3.0 ~Test sections, datum, gaugeDiff; the one exact-factor unit table (unitTable())
+  49-calc-methods.js            ← WTS_methods (L5): the methods register — register() only queues, list() drains; keys qualified lower case;
+                                  R-M3 (verified without a test → provisional, NO_TEST), R-M4 (first wins, DUP); badge / warnings / render(el);
+                                  shown from Settings → Methods register; one copy of each method table (WTS_wp_vlp.METHOD_TABLE,
+                                  WTS_wd_engine.METHOD_TABLE read by the validators between START / END markers)
+  49-calc-wp-integrity.js       ← WTS_wp_integrity (L5): annulus limits (burst, collapse, shoe, wellhead → screening MAASP), sustained casing
+                                  pressure log, validateRec; card on Well Performance step ①; record key `integrity` appended to TABLE_KEYS (A52-1)
+  40-calc-store.js              ← WTS_store (L6): IndexedDB 'wts_store' → memory, synchronous mirror (getSync), serialised writes; areas well/,
+                                  prism/, snap/, testlog/; one-time migration copy → re-read → compare → remove, marker wts_store_m1 last, keep flag
+                                  wtspref_store_keep_ls; WTS_project.payload()
+  49-calc-worker.js             ← PRiSM_runAsync (L6): lm / automatch / deconv in a Worker built from the page's own Phase 1+2 / 3+4 / round 2 / 3
+                                  blocks + file 33 (blob URL; CSP worker-src blob:), bit-identical; harness shim; sliced fallback; wdRun / study
+                                  adapters run on the main thread
+  49-calc-audit.js              ← WTS_audit (L7): project journal wts_audit_journal (job-wide key; ≤ 500 entries / 200 kB, folded summary keeps
+                                  the chain hash); kinds save / open / report / signoff / import / note; sign-off = initials + role
+  49-calc-docx.js               ← WTS_docx.build(model, docOpts) (L7): stored OOXML from the report model; fingerprint in the footer
+  35-rta-tc.js                  ← PRiSM_rtaTC (L4, Round 8): Fetkovich / Blasingame / Agarwal-Gardner / NPI stems (closed-circle Laplace kernel,
+                                  Stehfest N 16), overlay match + drag, k / S / re / N or G, production-data QC; st.rtaMatch; provisional
+  39-prism-design.js            ← PRiSM_design (L3, Round 8): test programme designer (plan / planJob / run; objectives wbsEnd / radial / rinv /
+                                  dpResolve / boundary; seeded P10/P50/P90 sweep; flaring; gauge advice); Tools 'design'; provisional
+  52-prism-matbal.js            ← PRiSM_matbal (L3, Round 8): oil Havlena-Odeh F vs Et, gas p/z, Fetkovich / van Everdingen-Hurst / Carter-Tracy
+                                  aquifers side by side; Tools 'matbal' + Tab-2 panel prism_mb; provisional
+  v5-report-host-patch.js       ← host patch R1–R9 (L7): report section types, job model, WTS_report.fingerprint (SHA-256, R-FP), Check report,
+                                  document settings, sign-off, snapshot ctx, capture on leave, CSV Number / Unit rule, .docx / .xlsx exports
+  v5-shell-host-patch.js        ← host patch S1–S5 (L8): manifest link, command palette (Ctrl/Cmd+K; ACTIONS frozen in _v5-l8-shapes), Settings
+                                  view (incl. the Methods register row), job dashboard, stale chips, file launch, backup nudge (WEB / ACCT blocks)
+  v5-calc-host-patch.js         ← host patch C1–C5 (L8): heater gas + liquid J-T target, Separator Handling downstream check, retention display,
+                                  AGA-3 Re_D / Cd / viscosity warnings, site atmosphere on AGA-3 / Dual Choke / Choke Flow / Turbine
+                                  (the five host patches are applied in the order help → wts → v5-report → v5-shell → v5-calc; all applied at 5.0)
+  rebuild-check.js              ← fails when the committed HTML is not the build of the current sources (CI)
+manifest.webmanifest, icons/, sw.js ← installable web app (L8; web only — sync-from-main strips the manifest link; sw.js never caches api/…)
   50-a11y.js                    ← keyboard/ARIA/contrast layer + decimal-comma option (Round-6, v3.0)
   51-prism-workspace.js         ← N1 saved fits / compare / branches / model browser (Round-8, v3.0)
   52-prism-gas.js               ← N3 gas m(p) straight lines, pseudo-time, skin-vs-rate, AOF/IPR (Round-8, v3.0)

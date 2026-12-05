@@ -6,7 +6,6 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'chem', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig'], build: function () {
 var FU = ' in **Fluids & Utilities**.', AT = 'Absolute temperature, not °F.', EL = ['gensz', 'cablesz', 'vdrop', 'elec'];
-// L: inputs as 'id=label|text;…'
 function I(l, id, t) { var o = { label: l }; if (id) o.id = id; if (t) o.text = t; return o; }
 function O(l, t) { return { label: l, text: t }; }
 function V(m, k, t) { return { mark: m, match: k, text: t }; }
