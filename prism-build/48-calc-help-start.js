@@ -112,7 +112,7 @@ S('clientinfo', 'Check the header details and select Save Information.'),
 S('', 'Calculate the day’s pages: each calculation is captured for the report.', 'snapshots'),
 S('', 'Quick Report ▾ → Daily well-test report.')] },
 { id: 'workbook', title: 'Export a workbook and check it later', purpose: 'An editable .xlsx with the numbers, charts and a run snapshot.', steps: [
-S('', 'Calculate the page, then select Workbook in the export bar; for the whole job, Quick Report ▾, pick a template and tick .xlsx workbook.', 'run snapshot'),
+S('', 'Calculate the page, then select Workbook in the export bar (on a phone under ⋯ Tools); for the whole job, Quick Report ▾, pick a template and select .xlsx workbook.', 'run snapshot'),
 S('', 'Later, Quick Report ▾ → Check report… on the file: values unchanged since export, or the first changed cells. It detects edits; it is not a signature.')] },
 { id: 'hydrate', title: 'Check hydrate risk at the choke', purpose: 'Find the cold point and protect it.', steps: [
 S('wts', 'Choke outlet pressure and temperature (or [[choke]]).', 'choke outlet P and T'),

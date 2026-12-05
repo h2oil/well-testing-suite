@@ -76,7 +76,8 @@
     // cell text: the value a reader gets back (clean + truncated), then the open-XML escapes: a literal _xHHHH_ → _x005F_xHHHH_, CR → _x000D_
     function cellText(s, warns) {
         var t = clean(s);
-        if (t.length > LIMITS.textCell) { t = t.slice(0, LIMITS.textCell); if (warns) warns.push(w('TEXT_TRUNCATED', 'a text cell was cut at 32,767 characters')); }
+        // 5.1 review: clean again after the cut, so a pair split at 32,767 loses its lone half here as it does in the written XML
+        if (t.length > LIMITS.textCell) { t = clean(t.slice(0, LIMITS.textCell)); if (warns) warns.push(w('TEXT_TRUNCATED', 'a text cell was cut at 32,767 characters')); }
         return t;
     }
     function cellXml(t) { return esc(t.replace(/_(x[0-9A-Fa-f]{4}_)/g, '_x005F_$1').replace(/\r/g, '_x000D_')); }
@@ -113,6 +114,8 @@
     function numStyle(shown, dc) {
         var m = NUM_TOKEN.exec(String(shown == null ? '' : shown));
         if (!m) return null;
+        // 5.1 review: a value shown in exponent form keeps the General format (its mantissa decimals would show 1.0e-6 as 0.000)
+        if (/[eE][-+]?\d+$/.test(m[1])) return null;
         var t = m[1].replace(/^[-+−]/, '').replace(/[eE][-+]?\d+$/, ''), grouped = false, dec = '';
         if (/[    ]/.test(t)) { grouped = true; var g = /[.,](\d+)$/.exec(t); dec = g ? g[1] : ''; }
         else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(t)) { grouped = true; dec = t.split('.')[1]; }
@@ -301,8 +304,15 @@
         rows.push([{ v: 'Key', s: 'header' }, { v: 'Status', s: 'header' }, { v: 'Label', s: 'header' }, { v: 'Source', s: 'header' }]);
         ms.forEach(function (m) { rows.push([String(m.key || ''), String(m.status || ''), String(m.label || ''), String(m.source || '')]); });
         rows.push([]);
-        var json = JSON.stringify(snap), n = Math.max(1, Math.ceil(json.length / LIMITS.jsonChunk));
-        for (var i = 0; i < n; i++) rows.push(['json ' + (i + 1) + '/' + n, json.slice(i * LIMITS.jsonChunk, (i + 1) * LIMITS.jsonChunk)]);
+        // 5.1 review: a chunk never ends between the two halves of a surrogate pair (clean() would drop both halves)
+        var json = JSON.stringify(snap), parts = [], i0 = 0;
+        while (i0 < json.length) {
+            var e = Math.min(json.length, i0 + LIMITS.jsonChunk), cc = json.charCodeAt(e - 1);
+            if (e < json.length && cc >= 0xd800 && cc <= 0xdbff) e--;
+            parts.push(json.slice(i0, e)); i0 = e;
+        }
+        if (!parts.length) parts.push('');
+        parts.forEach(function (p, i) { rows.push(['json ' + (i + 1) + '/' + parts.length, p]); });
         return { name: 'Run snapshot', rows: rows, cols: [16, 70, 40, 30], print: { landscape: false } };
     }
     // the exact JSON text back from a read() grid (rows "json i/n" in column A, the text in column B), else null
@@ -529,7 +539,8 @@
         if (m.notes) summary.push(['Notes', String(m.notes)]);
         var inputs = [[H('Section'), H('Item'), H('Value (as shown)'), H('Number'), H('Unit')]], results = [inputs[0].slice()];
         var tables = [], chartsOut = [], omitted = [];
-        var addItems = function (secTitle, items, isInput, dataSec) {
+        var addItems = function (secTitle, items, isInput, dataSec, secDc) {
+            var sdc = typeof secDc === 'boolean' ? secDc : dc;
             var di = 0, dItems = dataSec && Array.isArray(dataSec.items) ? dataSec.items : null;
             (items || []).forEach(function (it) {
                 if (!it || typeof it !== 'object') return;
@@ -537,15 +548,15 @@
                 if (it.type === 'kv') {
                     var d = dItems ? dItems[di++] : null, num = null, unit = null;
                     if (d && d.type === 'value') { num = isNum(d.number) ? d.number : null; unit = d.unit || null; }
-                    else { var nu = isNum(it.num) ? { n: it.num, u: '' } : numUnit(it.value, dc); if (nu) { num = nu.n; unit = nu.u || it.unit || null; } }
-                    target.push(valueRow(secTitle, String(it.label || ''), it.value, num, unit, dc));
+                    else { var nu = isNum(it.num) ? { n: it.num, u: '' } : numUnit(it.value, sdc); if (nu) { num = nu.n; unit = nu.u || it.unit || null; } }
+                    target.push(valueRow(secTitle, String(it.label || ''), it.value, num, unit, sdc));
                 } else if (it.type === 'note') {
                     if (dItems) di++;
                     target.push([secTitle, it.title ? String(it.title) : (it.verdict ? 'Verdict' : 'Note'), String(it.text || ''), null, null]);
                 } else if (it.type === 'table') {
                     if (dItems) di++;
                     var rows = Array.isArray(it.rows) ? it.rows.map(function (r) { return Array.isArray(r) ? r : []; }) : [];
-                    if (rows.length) tables.push({ title: secTitle || 'Table', rows: tableRows(Array.isArray(it.head) ? it.head : null, rows, dc) });
+                    if (rows.length) tables.push({ title: secTitle || 'Table', rows: tableRows(Array.isArray(it.head) ? it.head : null, rows, sdc) });
                 } else if (it.type === 'chart' || it.type === 'img') {
                     if (it.svg) { omitted.push({ kind: 'svg', title: secTitle || 'Diagram' }); return; }
                     if (charts === 'none') return;
@@ -557,7 +568,8 @@
         if (Array.isArray(m.sections)) {
             blockFilter(m.sections.filter(function (s) { return s && typeof s === 'object'; }), opts.blocks).forEach(function (s) {
                 var st = s.part && s.title && s.part !== s.title ? s.part + ' — ' + s.title : String(s.title || s.part || '');
-                addItems(st, s.items, null, null);
+                // 5.1 review: a job page section is read in the number format it was captured in (ctx null = Imperial, point decimal)
+                addItems(st, s.items, null, null, s.type === 'page' ? !!(s.ctx && s.ctx.decimalComma) : undefined);
             });
         } else {
             var di = m.data && Array.isArray(m.data.inputs) ? m.data.inputs : null, dr = m.data && Array.isArray(m.data.results) ? m.data.results : null;
@@ -679,7 +691,9 @@
         try { var s = S.build(model, ctx); return (s && typeof s === 'object' && s.ok !== false && s.format) ? s : null; } catch (e) { return null; }
     }
     function finish(model, o, route, tpl) {
-        var charts = (tpl && (tpl.charts === 'image' || tpl.charts === 'none')) ? tpl.charts : 'native', blocks = o.blocks || tplBlocks(tpl, route);
+        // 5.1 review: a job model has already applied each template section's blocks (host __v51JCur): only page exports filter here
+        var isJob = !!model && (model.kind === 'job' || Array.isArray(model.sections));
+        var charts = (tpl && (tpl.charts === 'image' || tpl.charts === 'none')) ? tpl.charts : 'native', blocks = o.blocks || (isJob ? null : tplBlocks(tpl, route));
         var snap = o.snapshot === false ? null : snapFor(model, { route: route, template: tpl ? { id: tpl.id, v: tpl.v || 1 } : null, grid: { v: 1, charts: charts, blocks: blocks || null } });
         var book = fromReportModel(model, { charts: charts, blocks: blocks });
         var r = build(book, { now: o.now, snapshot: snap, pageSize: o.pageSize });

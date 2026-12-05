@@ -2855,6 +2855,13 @@ function _cleanText(el) {
 // Header cells often carry a unit line in a child <div> — render as "Label (unit)".
 function _thText(th) {
     const sub = th.querySelector('div');
+    if(!sub && th.querySelector('br')) {   // 5.1 review: 'name<br>unit' headers read 'name (unit)', never glued together
+        const c = th.cloneNode(true);
+        c.querySelectorAll('br').forEach((n, i) => n.parentNode.replaceChild(document.createTextNode(i ? ' ' : '\u0001'), n));
+        const t = _cleanText(c), k = t.indexOf('\u0001');
+        const main = (k < 0 ? t : t.slice(0, k)).trim(), unit = k < 0 ? '' : t.slice(k + 1).trim();
+        return unit ? (main ? main + ' (' + unit + ')' : unit) : main;
+    }
     if(!sub) return _cleanText(th);
     const c = th.cloneNode(true); c.querySelectorAll('div').forEach(n => n.remove());
     const main = _cleanText(c), unit = _cleanText(sub);
