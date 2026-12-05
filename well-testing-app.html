@@ -897,7 +897,8 @@
             <div class="nav-group-label">Well Test & Flowlines</div>
             <div class="nav-btn" data-p="wts"><span class="nav-icon">&#9733;</span><span>Well Test Simulator</span></div>
             <div class="nav-btn" data-p="bottomsup"><span class="nav-icon">&#8987;</span><span>Bottoms Up Time</span></div>
-            <div class="nav-btn" data-p="casing"><span class="nav-icon">&#9674;</span><span>Casing & Tubing</span></div>
+            <div class="nav-btn nav-hub" data-hub="tubulars"><span class="nav-icon">&#9674;</span><span>Casing & Integrity</span></div>
+            <div class="nav-btn nav-hub-member" data-p="casing"><span class="nav-icon">&#9674;</span><span>Casing & Tubing</span></div>
             <div class="nav-btn" data-p="pipesz"><span class="nav-icon">&#9472;</span><span>Pipe Sizing</span></div>
         </div>
         <div class="nav-group">
@@ -1721,7 +1722,7 @@ const __NAV_GROUP_ALIAS = {
 const __NAV_ORDER = [
     'home', 'help', /* help-host-patch:H1 */ 'clientinfo', 'wells', 'privacy',
     'aga3', 'orifice', 'choke', 'chokeflow', 'chokecnv', 'chokeperf', 'mcfshr', 'turbmeter', 'proving', 'sepqc',
-    'wts', 'testlog', 'bottomsup', 'casing', 'flowline', 'lineheat', 'pipesz',   /* 5.0: Test Data Sheet after the simulator */
+    'wts', 'testlog', 'bottomsup', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz',   /* 5.0: Test Data Sheet after the simulator; 5.2: integrity in the tubulars hub */
     'prism', 'oilgas', 'solgor', 'wellperf', 'oilipr', 'gasdeliv', 'gaslift', 'welldyn', 'buildup',
     'wellos', 'modbus', 'historian',
     'esdhi', 'esdlo', 'hydrate', 'cheminj', 'liquidline', 'pipelife', 'h2sroe', 'wellkill', 'complfluids',
@@ -1737,7 +1738,8 @@ const __NAV_HUBS = {
     esd:        { title: 'ESD Pilots', members: ['esdhi', 'esdlo'] },
     separators: { title: 'Separators', members: ['sep', 'seprate', 'sephand'] },
     electrical: { title: 'Electrical', members: ['gensz', 'cablesz', 'vdrop', 'elec'] },
-    perf:       { title: 'Well Performance', members: ['wellperf', 'oilipr', 'gasdeliv', 'gaslift'] }
+    perf:       { title: 'Well Performance', members: ['wellperf', 'oilipr', 'gasdeliv', 'gaslift'] },
+    tubulars:   { title: 'Casing & Integrity', members: ['casing', 'integrity'] }   // 5.2 (docs/V5X-PLAN.md V52-D1, XR-10): the hub row takes the casing slot
 };
 const __navRank = k => { const i = __NAV_ORDER.indexOf(k); return i === -1 ? Infinity : i; };
 function __navBtnRank(b) {
@@ -118191,6 +118193,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-help-print
 //   • 49-calc-help
 //   • 49-calc-import
+//   • 49-calc-integ-apbui
+//   • 49-calc-integ-tsfui
+//   • 49-calc-integrity
 //   • 49-calc-lineheat
 //   • 49-calc-methods
 //   • 49-calc-proving
@@ -118219,6 +118224,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-wp-gldesign
 //   • 49-calc-wp-glui
 //   • 49-calc-wp-inj
+//   • 49-calc-wp-integ-apb
+//   • 49-calc-wp-integ-loads
+//   • 49-calc-wp-integ-tsf
 //   • 49-calc-wp-integrity
 //   • 49-calc-wp-ipr
 //   • 49-calc-wp-lift
@@ -160455,6 +160463,142 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-integ-apbui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-integ-apbui.js — release 5.2 WAVE-0 STUB (docs/V5X-PLAN.md §5.2.4 WTS_integrity_ext, §5.2.5 tab ⑤, lane 5.2/L3).
+// Lane 5.2/L3 replaces this file: tab ⑤ "Annulus pressure" of the Well Integrity page as the page extension WTS_integrity_ext.apb.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9). It sorts BEFORE the page file 49-calc-integrity.js, so
+// WTS_integrity_ext is merge-created here (the page never replaces it). The stub says the tab is not built yet; 'WTS_integrity_ext.apb' is in
+// window.__V5_STUBS. No timers, polling or function wrapping.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var X = G.WTS_integrity_ext = G.WTS_integrity_ext || {};   // merge, never replace
+    if (X.apb && !X.apb.NOT_BUILT) return;
+    X.apb = {
+        NOT_BUILT: true,
+        tabHtml: function (n) { return n === 5 ? '<div class="card"><div class="card-title">Annulus pressure</div><div class="info-bar">Annulus pressure build-up (heating, ballooning, gas cap, bleed / top-up) is being built for release 5.2.</div></div>' : null; },
+        render: function () {}, act: function () { return false; }, change: function () { return false; },
+        notes: function () { return []; }, csv: function () { return []; }, reset: function () {}
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_integrity_ext.apb') === -1) G.__V5_STUBS.push('WTS_integrity_ext.apb');
+})();
+
+// ─── END 49-calc-integ-apbui ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-integ-tsfui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-integ-tsfui.js — release 5.2 WAVE-0 STUB (docs/V5X-PLAN.md §5.2.4 WTS_integrity_ext, §5.2.5 tab ④, lane 5.2/L2).
+// Lane 5.2/L2 replaces this file: tab ④ "Test string" of the Well Integrity page as the page extension WTS_integrity_ext.tsf.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9). It sorts BEFORE the page file 49-calc-integrity.js, so
+// WTS_integrity_ext is merge-created here (the page never replaces it). The stub says the tab is not built yet; 'WTS_integrity_ext.tsf' is in
+// window.__V5_STUBS. No timers, polling or function wrapping.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var X = G.WTS_integrity_ext = G.WTS_integrity_ext || {};   // merge, never replace
+    if (X.tsf && !X.tsf.NOT_BUILT) return;
+    X.tsf = {
+        NOT_BUILT: true,
+        tabHtml: function (n) { return n === 4 ? '<div class="card"><div class="card-title">Test string</div><div class="info-bar">Test-string movement, packer forces and space-out are being built for release 5.2.</div></div>' : null; },
+        render: function () {}, act: function () { return false; }, change: function () { return false; },
+        notes: function () { return []; }, csv: function () { return []; }, reset: function () {}
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_integrity_ext.tsf') === -1) G.__V5_STUBS.push('WTS_integrity_ext.tsf');
+})();
+
+// ─── END 49-calc-integ-tsfui ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-integrity ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-integrity.js — release 5.2 WAVE-0 STUB of the Well Integrity page (docs/V5X-PLAN.md §5.2.5; route integrity, ids ig_*;
+// fixture tests/_v5x-52-shapes.js ROUTE / STORAGE). Lane 5.2/L1 replaces the page part of this file. The registry entry is final (key, title,
+// navTitle, sub, group, icon); the page says it is not built yet. It is a hidden member of the host hub __NAV_HUBS.tubulars "Casing & Integrity"
+// (members casing, integrity; the hub row takes the casing slot, so Well Test & Flowlines keeps 7 visible rows).
+// FINAL at Wave 0 (5.2/L1 keeps it unchanged; fixture STORAGE.write, record §5.2.14 W0-5): window.WTS_integrity_page.read() / .write(patch) —
+// the ONE writer of the 5.2 sub-keys of wts_wellperf_model.integrity: read the stored integrity record, replace only the named 5.2 sub-keys,
+// keep every other key (the 5.0 annuli / scp / fgSource and v52), WTS_wp_model.write({integrity}) (which fires wts:wellperf-model-changed), then
+// dispatch document 'wts:integrity-changed' {keys}. Lanes 5.2/L2 and 5.2/L3 call it at call time; the 5.0 Well Performance card keeps its own
+// read-clone-write of the whole record, which preserves the 5.2 sub-keys.
+// window.WTS_integrity_ext is merge-created (the two extension files sort before this one). No timers, polling or function wrapping.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var SUB_KEYS = ['df', 'ratings', 'fluids', 'packer', 'loads', 'steps', 'apb', 'annT'];
+
+    // ── FINAL: the integrity sub-key writer (contract STORAGE.write) ─────────────────────────────────────────────────────────────────
+    function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+    function _clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+    function read() {
+        var M = G.WTS_wp_model; var m = null;
+        try { m = M && typeof M.read === 'function' ? M.read() : null; } catch (e) { m = null; }
+        return m && _isObj(m.integrity) ? _clone(m.integrity) : null;
+    }
+    function write(patch) {
+        var Mm = G.WTS_wp_model;
+        if (!Mm || typeof Mm.write !== 'function') return { ok: false, code: 'MISSING_ENGINE', errors: ['the well model is not loaded'], warnings: [], keys: [] };
+        if (!_isObj(patch)) return { ok: false, code: 'NO_KEYS', errors: ['nothing to write'], warnings: [], keys: [] };
+        var keys = Object.keys(patch).filter(function (k) { return SUB_KEYS.indexOf(k) !== -1; });
+        if (!keys.length) return { ok: false, code: 'NO_KEYS', errors: ['nothing to write (5.2 integrity sub-keys: ' + SUB_KEYS.join(', ') + ')'], warnings: [], keys: [] };
+        var R = read() || { v: 1 };
+        keys.forEach(function (k) { if (patch[k] === undefined || patch[k] === null) delete R[k]; else R[k] = _clone(patch[k]); });
+        R.v52 = 1;
+        var r = Mm.write({ integrity: R });
+        if (r && r.ok && typeof document !== 'undefined' && document && typeof document.dispatchEvent === 'function') {
+            var ev = null, detail = { keys: keys.slice() };
+            try {
+                if (typeof CustomEvent === 'function') ev = new CustomEvent('wts:integrity-changed', { detail: detail });
+                else if (document.createEvent) { ev = document.createEvent('CustomEvent'); ev.initCustomEvent('wts:integrity-changed', false, false, detail); }
+            } catch (e) { ev = null; }
+            if (ev) { try { document.dispatchEvent(ev); } catch (e) { /* a listener's error never breaks the write */ } }
+        }
+        return Object.assign({}, r || {}, { keys: keys });
+    }
+    G.WTS_integrity_page = G.WTS_integrity_page || {};
+    G.WTS_integrity_page.read = read;
+    G.WTS_integrity_page.write = write;
+    G.WTS_integrity_page.SUB_KEYS = SUB_KEYS.slice();
+    G.WTS_integrity_ext = G.WTS_integrity_ext || {};   // merge, never replace (the extension files load first)
+
+    // ── STUB: the page (lane 5.2/L1 replaces from here) ──────────────────────────────────────────────────────────────────────────────
+    G.WTS_calcRegistry = G.WTS_calcRegistry || {};
+    if (G.WTS_calcRegistry.integrity && !G.WTS_calcRegistry.integrity.NOT_BUILT) return;
+    function render(body) {
+        if (!body) return;
+        body.innerHTML = '<div id="ig_root"><div class="card"><div class="card-title">Well Integrity</div>' +
+            '<div class="info-bar">This page is being built for release 5.2: pipe ratings and load cases, test-string movement and packer forces, ' +
+            'annulus temperatures and annulus pressure build-up, checked against the annulus pressure limits.</div>' +
+            '</div></div>';
+        if (typeof G.calcIntegrity === 'function') G.calcIntegrity();
+    }
+    G.calcIntegrity = G.calcIntegrity || function () {
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.integrity = { ok: false, code: 'NOT_BUILT', governing: [], apb: { worst: null }, ts: null };
+    };
+    G.WTS_calcRegistry.integrity = {
+        key: 'integrity',
+        title: 'Well Integrity',
+        navTitle: 'Integrity',
+        sub: 'Casing and tubing load cases, test-string forces and annulus pressure build-up (screening)',
+        group: 'Well Test & Flowlines',
+        icon: '&#9636;',
+        NOT_BUILT: true,
+        render: render
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('integrity page') === -1) G.__V5_STUBS.push('integrity page');
+})();
+
+// ─── END 49-calc-integrity ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-lineheat ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -181970,6 +182114,91 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-wp-inj ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-integ-apb ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-integ-apb.js — release 5.2 WAVE-0 STUB (docs/V5X-PLAN.md §5.2.4, §5.2.8 lane 5.2/L3; fixture tests/_v5x-52-shapes.js).
+// Lane 5.2/L3 replaces this file: annulus pressure build-up (apb) with ballooning, gas cap, bleed / top-up chain, checked against the 5.0 MAASP.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js).
+// LOAD ORDER: sorts BEFORE the 5.0 49-calc-wp-integrity.js — merges into G.WTS_wp_integrity and never sets NOT_BUILT on the namespace.
+// Until the lane lands apb() answers {ok:false, code:'NOT_BUILT'} and carries fn.NOT_BUILT = true; 'WTS_wp_integrity:apb' is listed in
+// window.__V5_STUBS. No timers, polling or function wrapping; nothing runs at load except the namespace merge.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wp_integrity:apb';
+    var NS = G.WTS_wp_integrity = G.WTS_wp_integrity || {};   // merge, never replace; never NOT_BUILT on the namespace
+    if (typeof NS.apb === 'function' && !NS.apb.NOT_BUILT) return;
+    var f = function () { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wp_integrity.apb is not built yet (5.2 lane 5.2/L3)'], warnings: [], verified: false }; };
+    f.NOT_BUILT = true;
+    NS.apb = f;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-wp-integ-apb ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-integ-loads ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-integ-loads.js — release 5.2 WAVE-0 STUB (docs/V5X-PLAN.md §5.2.4, §5.2.8 lane 5.2/L1; fixture tests/_v5x-52-shapes.js).
+// Lane 5.2/L1 replaces this file: pipe ratings, SITHP source, dogleg bending, the seven load cases, the triaxial envelope.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js).
+// LOAD ORDER (§5.2.3 "File numbering"): this file sorts BEFORE the 5.0 49-calc-wp-integrity.js, so it MERGES into G.WTS_wp_integrity and never
+// sets NOT_BUILT on the namespace itself (the 5.0 file starts a new object when the namespace carries NOT_BUILT, and WTS_wp_model.validate
+// skips validateRec then). GRADES and validateRec are 5.0 names: the 5.0 file loads last and assigns them, so 5.2/L1 extends validateRec
+// inside 49-calc-wp-integrity.js (record §5.2.14 W0-3), not here. Until the lane lands every function below answers
+// {ok:false, code:'NOT_BUILT'} and carries fn.NOT_BUILT = true; 'WTS_wp_integrity:loads' is listed in window.__V5_STUBS (the 5.2 release
+// gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design).
+// No timers, polling or function wrapping; nothing runs at load except the namespace merge.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wp_integrity:loads';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wp_integrity.' + fn + ' is not built yet (5.2 lane 5.2/L1)'], warnings: [], verified: false }; }
+    var NS = G.WTS_wp_integrity = G.WTS_wp_integrity || {};   // merge, never replace; never NOT_BUILT on the namespace
+    if (typeof NS.loads === 'function' && !NS.loads.NOT_BUILT) return;   // the lane's build is already loaded
+    ['ratings', 'sithp', 'bendingStress', 'loads', 'triaxial'].forEach(function (fn) {
+        var f = function () { return NB(fn); };
+        f.NOT_BUILT = true;
+        NS[fn] = f;
+    });
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-wp-integ-loads ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-integ-tsf ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-integ-tsf.js — release 5.2 WAVE-0 STUB (docs/V5X-PLAN.md §5.2.4, §5.2.8 lane 5.2/L2; fixture tests/_v5x-52-shapes.js).
+// Lane 5.2/L2 replaces this file: test-string movement and packer forces (stringForces), the step importer (steps.fromTestlog) and the
+// annulus temperatures (annulusTemps).
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js).
+// LOAD ORDER: sorts BEFORE the 5.0 49-calc-wp-integrity.js — merges into G.WTS_wp_integrity and never sets NOT_BUILT on the namespace.
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and carries fn.NOT_BUILT = true; 'WTS_wp_integrity:tsf' is listed
+// in window.__V5_STUBS. No timers, polling or function wrapping; nothing runs at load except the namespace merge.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wp_integrity:tsf';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wp_integrity.' + fn + ' is not built yet (5.2 lane 5.2/L2)'], warnings: [], verified: false }; }
+    var NS = G.WTS_wp_integrity = G.WTS_wp_integrity || {};   // merge, never replace; never NOT_BUILT on the namespace
+    if (typeof NS.stringForces === 'function' && !NS.stringForces.NOT_BUILT) return;
+    var sf = function () { return NB('stringForces'); }; sf.NOT_BUILT = true; NS.stringForces = sf;
+    var at = function () { return NB('annulusTemps'); }; at.NOT_BUILT = true; NS.annulusTemps = at;
+    var ft = function () { return NB('steps.fromTestlog'); }; ft.NOT_BUILT = true;
+    NS.steps = { NOT_BUILT: true, fromTestlog: ft };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-wp-integ-tsf ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
