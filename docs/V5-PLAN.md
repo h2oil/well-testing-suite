@@ -770,7 +770,8 @@ one label + `kind`, O12 hydrate provisional).
 
 - *Register.* `WTS_methods` keeps the Wave-0 queue object; `register()` only queues, `list()` drains and collects. Keys are qualified and lower
   case (`wellperf.<kind>.<key>`, `welldyn.<key>`, `pvt.corr.<key>`, `dfit.cal.<mode>.<label>`) because turner / coleman and several BENCH keys
-  repeat. Status mapping: Well Performance pinned / verified → verified (each pinned row now names its test), pinned without a test (the user
+  repeat. The central rows use `from: 'register'` (the frozen `from` list has no 'central') with the note "central table …", and cite only
+  what their module headers name (Nolte G-function / after-closure lines, API RP 11V6, the Chemical Injection decided defaults). Status mapping: Well Performance pinned / verified → verified (each pinned row now names its test), pinned without a test (the user
   emulsion table) → assumption, pending → provisional, format (lift / PVT table exports) → assumption; Well Dynamics true / 'identity' /
   'as …' → verified with the test that pins the identity (the underlying correlation keeps its own row), false → provisional; DFIT cal cells
   met → verified (calibration on the own benchmark, the label the DFIT page shows calibrated), else provisional. `isDefault` is derived
@@ -788,8 +789,11 @@ one label + `kind`, O12 hydrate provisional).
   annulus bottom TVD (else at the surface, warned NO_BACKUP); collapse from entered ratings only (G_in default 0 = evacuated); shoe FG entered or
   the DFIT closure gradient (`WTS_state.dfit.closureGrad`, a lower bound, provisional); design factors 1.1 / 1.0 ASSUMED. Deviation: the rating
   fields are returned by `WTS_wp_integrity.rating(spec)` (and `barlow`), not added to `WTS_tubulars` — wellperf-identity FI6 compares the whole
-  tubulars namespace with the frozen v4.2 copy, so an entry field or a new member fails it; 40-calc-tubulars.js is unchanged. Gradients stay
-  psi/ft in Metric (no gradient category in 22-units). Operating envelope plot: not done (the card lists every limit and the SCP table).
+  tubulars namespace with the frozen v4.2 copy, so an entry field or a new member fails it; 40-calc-tubulars.js is unchanged. The card
+  (`data-no-persist`: the model key is its one store) writes only the edited field and refills its inputs from the record on every page render
+  (unit switch, well switch, project open); gradients show in kPa/m in Metric with a card-local factor 22.62059 (no gradient category in
+  22-units), the SCP log in the display gauge-pressure unit; the basis text stays in field units (column "Basis (field units)"). Operating
+  envelope plot: not done (the card lists every limit and the SCP table).
 - *A52-1.* `integrity` appended after `dyn`; `validate()` hands it to `validateRec` when built (else a plain clone), drops it over 24 kB with
   INTEGRITY_TOO_BIG; a record without it reads byte-identically (WI5); unknown sub-keys (v52) pass through a project round trip.
 - *Well Performance (§11.2).* wellperf-11/-17: invalid strings / flowline rows go to an additive record key `invalid` ([{table, at, why, row}],
@@ -815,8 +819,10 @@ one label + `kind`, O12 hydrate provisional).
   the old clamps), the pressure-range note above 4,000 psia (ASSUMED screening limit; `WTS_hydrate_temp` unchanged — Chemical Injection's
   kernel), the largest single recommendation next to the sum. report-snapshots unchanged.
 - *Gates.* smoke 351/351 (rounds 5, 8, 9 rebuilt locally, not committed; stubs left: the other lanes'); `node --check` of the extract ok;
-  wellperf-validate --gate --check --time: D17 PASS, 62/62, every E budget ok; welldyn-validate --gate --check --time: D17 PASS, G1–G7 PASS,
-  24/24 (1 skipped), timing rows ok; every wellperf-* / welldyn-* file, report-snapshots, safety-f48 / -f462, prism-skincheck, v5-shapes /
+  wellperf-validate --gate --check --time: D17 PASS, 62/62, every E budget ok; welldyn-validate --gate --check --time: D17 PASS, G1–G7 pass
+  (X1 rows not diffed against v5/w0; the steady-check floor changes nothing above 1 rate unit), 24/24 (1 skipped), timing rows ok; units-f47
+  (UA10 metric sweep, no new token), units-sweep, fmt-f47, v5-w0-units, sidebar-nav, calc-registry, v3-ux, a11y, cheminj-*, safety-f481,
+  int-f481, calc-v31-sweep pass; every wellperf-* / welldyn-* file, report-snapshots, safety-f48 / -f462, prism-skincheck, v5-shapes /
   -names, wellperf-names / -identity (FI1–FI9) pass; the six new files fail on `v5/w0` (33 / 33) and pass here. help-content fails only on
   reviewedSrc of the prism, wellperf, welldyn and hydrate guides (integrator restamp after reading the diff).
 
