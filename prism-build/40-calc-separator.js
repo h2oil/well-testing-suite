@@ -142,6 +142,11 @@
             var KL = K * Math.pow(L / 10, 0.56), VL = KL * Math.sqrt(Math.max(rhoL - rhoG, 0) / rhoG);
             lc = { K: KL, V_allow: VL, factor: Math.pow(L / 10, 0.56), ok: Vgas <= VL, verified: false };
         }
+        // 5.0 (audit process-48-I2): slenderness L/D (seam to seam / ID) against the usual design ranges — horizontal 3–5,
+        // vertical 2–4 (a rule of thumb for an economical vessel, not a capacity limit): an advisory warning outside them.
+        var LD = (L * 12) / ID, ldR = orient === 'H' ? [3, 5] : [2, 4];
+        if (LD < ldR[0] || LD > ldR[1]) w.push('Slenderness L/D ' + LD.toFixed(1) + ' is outside the usual ' + ldR[0] + '–' + ldR[1] + ' for a '
+            + (orient === 'H' ? 'horizontal' : 'vertical') + ' separator (advisory — check the vessel dimensions).');
         var mu = _fin(_n(i.mu_cp, NaN)) ? Number(i.mu_cp) : _mu(sg, T, Z, P);
         var sv = settlingVelocity(rhoL, rhoG, dpUm, mu), st;
         if (orient === 'H') {
@@ -153,7 +158,8 @@
             rho_gas: rhoG, rho_liq: rhoL, rho_oil: rhoO, bsw: bsw, K: K, Kbase: Kb, mistCredit: mist ? MIST : 1,
             V_allow: Vallow, V_gas: Vgas, gasOK: gasOK, A_tot: Atot, A_gas: Agas, A_liq: Aliq, A_liq_frac: fr, Qg_acf: Qacf,
             Leff_factor: Leff, severity: lv, V_liq_ft3: Vliq, V_liq_bbl: Vbbl, retOil_min: retO, retWat_min: retW, retTargets: tgt,
-            oilRetOK: oilOK, watRetOK: watOK, slug_ft3: slug, slug_min: slugMin, governing: gov, lengthCorr: lc, settling: st, warnings: w
+            oilRetOK: oilOK, watRetOK: watOK, slug_ft3: slug, slug_min: slugMin, governing: gov, lengthCorr: lc, settling: st,
+            slenderness: LD, slendernessRange: ldR, warnings: w
         };
     }
 

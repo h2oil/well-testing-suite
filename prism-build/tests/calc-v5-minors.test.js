@@ -191,4 +191,66 @@ module.exports = [
       assert.strictEqual(cat, 'pressureBase', 'tagged pressureBase (3 decimals in kPa(a))');
     },
   },
+  {
+    name: 'V5 M10 Pipe Service Life: clean-gas 321 ft/s flare segment gets the API RP 14E advisory (V_e = 100/√ρ_m) — "HIGH VELOCITY", not "OK"; a derating warning above 400 °F',
+    wp: WP,
+    run(app, assert) {
+      const S = app.win.WTS_pipelife_segment;
+      const IN = { material: 'A106B', nps_in: 4, schedule_in: '80', sand_rate_lbMMscf: 0, mixture_velocity_fps: 321.2, rho_m_lbft3: 0.204,
+        design_pressure_psig: 285, design_temp_F: 100, gas_rate_MMscfd: 25 };
+      const r = S(app.toWin(IN));
+      const ve = 100 / Math.sqrt(0.204);                // hand: 221.4 ft/s
+      assert.near(r.erosional_velocity_fps, ve, 1e-9); assert.near(r.erosional_ratio, 321.2 / ve, 1e-9);
+      assert.strictEqual(r.velocity_advisory, true);
+      assert.strictEqual(r.ok_to_operate, true, 'advisory only — no erosion life rests on it');
+      assert.ok(r.warnings.some((w) => /API RP 14E/.test(w)), r.warnings.join(' | '));
+      const slow = S(app.toWin(Object.assign({}, IN, { mixture_velocity_fps: 100 })));
+      assert.strictEqual(slow.velocity_advisory, false);
+      const hot = S(app.toWin(Object.assign({}, IN, { design_temp_F: 500 })));
+      assert.ok(hot.warnings.some((w) => /no temperature derating/.test(w)), 'derating note');
+      app.hook.nav('pipelife'); app.flush(10);
+      const st = app.el('wts_pl_seg5_stat'), v = app.el('wts_pl_seg5_vel');
+      assert.ok(Number(v.textContent) > 300 && st.textContent === 'HIGH VELOCITY', 'Separator → Flare Tip: ' + v.textContent + ' ft/s ' + st.textContent);
+    },
+  },
+  {
+    name: 'V5 M11 Liquid Line schematic: the RO label says P₂ ≤ 0.55·P₁ (choked), matching r_c·P1 = 0.551 (was "P₂ ≈ 0.5·P₁")',
+    wp: WP,
+    run(app, assert) {
+      app.hook.nav('liquidline'); app.flush(10);
+      const html = app.el('pgBody').innerHTML;
+      assert.ok(/P₂ ≤ 0\.55·P₁ \(choked\)/.test(html), 'new label'); assert.ok(!/P₂ ≈ 0\.5·P₁/.test(html), 'old label gone');
+    },
+  },
+  {
+    name: 'V5 M12 Separator engine: L/D advisory outside 3–5 (horizontal) / 2–4 (vertical) — a 36 in × 2 ft horizontal vessel (L/D 0.67) warns; 36 in × 10 ft (3.33) does not',
+    wp: WP,
+    run(app, assert) {
+      const C = app.win.WTS_separator.capacity;
+      const IN = { orient: 'H', ID_in: 36, Len_ft: 10, NLL: 0.5, P_psig: 500, T_F: 100, gasSG: 0.75, Qg_MMscfd: 5, Qo_BPD: 3000, Qw_BPD: 157.9, API: 35, foam: 'low', zManual: 0.9 };
+      const a = C(app.toWin(IN)), b = C(app.toWin(Object.assign({}, IN, { Len_ft: 2 })));
+      assert.near(a.slenderness, 120 / 36, 1e-12); assert.ok(!a.warnings.some((w) => /L\/D/.test(w)), 'in range: no warning');
+      assert.near(b.slenderness, 24 / 36, 1e-12); assert.ok(b.warnings.some((w) => /L\/D 0\.7 .*3–5/.test(w)), b.warnings.join(' | '));
+      const v = C(app.toWin(Object.assign({}, IN, { orient: 'V', Len_ft: 15 })));      // 180/36 = 5 > 4
+      assert.ok(v.warnings.some((w) => /L\/D 5\.0 .*2–4/.test(w)), 'vertical range');
+      assert.strictEqual(b.V_allow, C(app.toWin(Object.assign({}, IN, { Len_ft: 2 }))).V_allow, 'capacity numbers unchanged by the advisory');
+    },
+  },
+  {
+    name: 'V5 M13 Completion Fluids in Metric: brine options show kg/L (3 decimals), not "ppg"; slurry message names 8.83 as water + 0.5',
+    wp: WP,
+    run(app, assert) {
+      app.win.WTS_units.setSystem('metric'); app.flush(2);
+      app.hook.nav('complfluids'); app.flush(10);
+      const sel = app.el('cmf_a'), txt = Array.from(sel.options || []).map((o) => o.textContent).join(' | ');
+      assert.ok(!/ppg/.test(txt), 'no ppg in Metric: ' + txt.slice(0, 160));
+      assert.ok(/max \d\.\d{3} kg\/L/.test(txt), 'kg/L shown: ' + txt.slice(0, 120));
+      app.win.WTS_units.setSystem('imperial'); app.flush(2);
+      const txt2 = Array.from(app.el('cmf_a').options || []).map((o) => o.textContent).join(' | ');
+      assert.ok(/ppg/.test(txt2), 'labels follow the switch back: ' + txt2.slice(0, 80));
+      const c = app.win.WTS_cement_slurry(app.toWin({ dh: 8.5, od: 7, cid: 6.276, shoe: 10000, toc: 8000, track: 80, excess: 20, rho: 8.6, sgc: 3.14, sack: 94 }));
+      assert.strictEqual(c.ok, false);
+      assert.ok(c.errors.some((e) => /above 8\.83 ppg \(water \+ 0\.5 ppg\)/.test(e)), c.errors.join(' | '));
+    },
+  },
 ];
