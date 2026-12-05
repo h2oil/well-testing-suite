@@ -95,5 +95,25 @@ module.exports = [
       near(assert, +app.el('sq_uoil').value, Math.round(pv * 1000) / 1000, 1e-12, 'oil U95 from Meter Proving');
       near(assert, W.WTS_state.uncert.sepqc.gor.U95_pct, Math.sqrt(Math.pow(Math.round(direct.U95_pct * 1000) / 1000, 2) + Math.pow(Math.round(pv * 1000) / 1000, 2)), 1e-12, 'GOR from both');
     }
+  },
+  {
+    name: 'UP4 metering-i05 in Sep QC: the site atmospheric pressure (when set) replaces 14.696 / 14.7 in gauge → absolute; no setting = the 4.8 numbers',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, F = W.WTS_sepqc_compute;
+      const inp = { psep: 500, tsep: 100, api: 40, sgField: 0.70, sgLab: 0.75, co2: 2, h2s: 0, n2: 0.5, qGas: 5000, qOil: 2000, oilBasis: 'sep', shrMethod: 'standing',
+        bottles: [{ id: 'A', kind: 'oil', pOpen: 495, tOpen: 100, psat: 505 }] };
+      const a = F(inp);
+      assert.ok(a.ok && a.patm === 14.696 && a.patmFromSite === false);
+      const hand = (pAbs) => { const go = 141.5 / 171.5, Rs = 0.75 * Math.pow((pAbs / 18.2 + 1.4) * Math.pow(10, 0.5 - 0.091), 1.2048); return 1 / (0.9759 + 0.00012 * Math.pow(Rs * Math.sqrt(0.75 / go) + 125, 1.2)); };
+      near(assert, a.S, hand(514.7), 1e-12, 'no setting: Standing at psep + 14.7 (4.8)');
+      assert.ok(W.WTS_baseConditions.patm.set(13.9).ok);
+      const b = F(inp);
+      assert.strictEqual(b.patm, 13.9); assert.strictEqual(b.patmFromSite, true);
+      near(assert, b.psepA, 513.9, 1e-12, 'absolute separator pressure');
+      near(assert, b.S, hand(513.9), 1e-12, 'Standing at psep + site atmosphere');
+      W.WTS_baseConditions.patm.set(null);
+      near(assert, F(inp).S, a.S, 0, 'cleared → 4.8 again');
+    }
   }
 ];

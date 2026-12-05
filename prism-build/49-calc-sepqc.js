@@ -61,7 +61,15 @@
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
-    var P_ATM = 14.696, RANKINE = 459.67;
+    var RANKINE = 459.67;
+    // site atmospheric pressure (5.0 Wave 0 setting) or an explicit input; null = none (legacy constants)
+    function _patmOf(i) {
+        var v = i && i.patm !== undefined && i.patm !== null && i.patm !== '' ? Number(i.patm) : NaN;
+        if (_fin(v) && v >= 4 && v <= 16) return v;
+        var B = G.WTS_baseConditions;
+        try { if (B && B.patm && typeof B.patm.get === 'function') { var g = B.patm.get(); if (_fin(g)) return g; } } catch (e) {}
+        return null;
+    }
     var NB = 6;                           // bottle rows in the sample table
 
     // ── Helpers ──────────────────────────────────────────────────────
@@ -89,16 +97,17 @@
     // ── Pure compute ─────────────────────────────────────────────────
 
     // Standing (1947) separator oil: Rs, Bo and shrinkage at separator p (psig), T (°F).
-    function standing(psepPsig, tF, api, sg) {
+    function standing(psepPsig, tF, api, sg, patm) {
         var go = 141.5 / (api + 131.5);
-        var Rs = sg * Math.pow(((psepPsig + 14.7) / 18.2 + 1.4) * Math.pow(10, 0.0125 * api - 0.00091 * tF), 1.2048);
+        var Rs = sg * Math.pow(((psepPsig + (_fin(patm) ? patm : 14.7)) / 18.2 + 1.4) * Math.pow(10, 0.0125 * api - 0.00091 * tF), 1.2048);
         var F = Rs * Math.sqrt(sg / go) + 1.25 * tF;
         var Bo = 0.9759 + 0.00012 * Math.pow(Math.max(F, 0), 1.2);
         return { Rs: Rs, F: F, Bo: Bo, S: 1 / Bo, go: go };
     }
 
     // Z at separator conditions: 46-calc-gaspvt (Sutton + DAK) or host AGA-3 (Standing + DAK).
-    function zAt(sg, pPsia, tF, co2, h2s, n2) {
+    function zAt(sg, pPsia, tF, co2, h2s, n2, patm) {
+        var P_ATM = _fin(patm) ? patm : 14.696;
         if (typeof G.WTS_gaspvt_compute === 'function') {
             var r = G.WTS_gaspvt_compute({ sg: sg, p: pPsia, t: tF, co2: co2, h2s: h2s, n2: n2 });
             if (r && r.ok) return { z: r.z, src: 'Sutton + DAK (Gas PVT)' };
@@ -107,7 +116,7 @@
         if (typeof G.WTS_aga3_compute === 'function') {
             // Only Z is used; the orifice geometry is a placeholder the Z does not depend on.
             // sgBasis 'ideal': the gravity here is the same M/M_air gravity Gas PVT takes.
-            var a = G.WTS_aga3_compute({ D: 4, d: 2, hw: 50, Ps: pPsia - P_ATM, TfF: tF, SG: sg, sgBasis: 'ideal', co2: co2, h2s: h2s, n2: n2 });
+            var a = G.WTS_aga3_compute({ D: 4, d: 2, hw: 50, Ps: pPsia - P_ATM, TfF: tF, SG: sg, sgBasis: 'ideal', co2: co2, h2s: h2s, n2: n2, Patm: P_ATM });
             if (a && a.ok) return { z: a.Z, src: 'Standing + DAK (AGA-3)' };
         }
         return { z: NaN, err: 'No Z-factor engine is loaded; type the Z-factors.' };
@@ -163,16 +172,19 @@
         if (!(_fin(sgL) && sgL >= 0.55 && sgL <= 2)) err('sgLab', 'Laboratory gas gravity must be between 0.55 and 2.0 (or blank with gas bottle gravities entered).');
         if (errors.length) return { ok: false, errors: errors, bad: bad, keys: keys };
 
+        // 5.0 (L2, metering-i05): the site atmospheric pressure (WTS_baseConditions.patm, job key wts_site_patm) when it is set, or
+        // i.patm; no setting = the 4.8 constants (14.696 psia here, 14.7 in the Standing correlation) — results unchanged
+        var PA = _patmOf(i), siteP = PA !== null, P_ATM = siteP ? PA : 14.696;
         var psepA = psep + P_ATM, tsepR = tsep + RANKINE;
 
         // Z-factors at the meter (separator) conditions.
         var zFsrc = 'input', zLsrc = 'input';
-        if (!_fin(zF)) { var a = zAt(sgF, psepA, tsep, 0, 0, 0); zF = a.z; zFsrc = a.src; if (!_fin(zF)) { err('zField', 'Field Z could not be computed: ' + (a.err || '') + ' Type the Z-factor.'); } }
-        if (!_fin(zL)) { var b2 = zAt(sgL, psepA, tsep, co2, h2s, n2); zL = b2.z; zLsrc = b2.src; if (!_fin(zL)) { err('zLab', 'Laboratory Z could not be computed: ' + (b2.err || '') + ' Type the Z-factor.'); } }
+        if (!_fin(zF)) { var a = zAt(sgF, psepA, tsep, 0, 0, 0, P_ATM); zF = a.z; zFsrc = a.src; if (!_fin(zF)) { err('zField', 'Field Z could not be computed: ' + (a.err || '') + ' Type the Z-factor.'); } }
+        if (!_fin(zL)) { var b2 = zAt(sgL, psepA, tsep, co2, h2s, n2, P_ATM); zL = b2.z; zLsrc = b2.src; if (!_fin(zL)) { err('zLab', 'Laboratory Z could not be computed: ' + (b2.err || '') + ' Type the Z-factor.'); } }
         if (errors.length) return { ok: false, errors: errors, bad: bad, keys: keys };
 
         // Shrinkage.
-        var st = standing(psep, tsep, api, sgL);
+        var st = standing(psep, tsep, api, sgL, siteP ? P_ATM : undefined);
         var S = shrM === 'user' ? shrU : st.S, Bsep = 1 / S;
 
         // Gas-rate correction (AGA-3: q ∝ Fgr·Fpv; Fgr = 1/√G, Fpv = 1/√Z).
@@ -248,7 +260,7 @@
         var fails = checks.filter(function (c) { return c.level === 'bad'; }).length;
         var warns = checks.filter(function (c) { return c.level === 'warn'; }).length;
         return {
-            ok: true, meter: meter, psep: psep, psepA: psepA, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
+            ok: true, meter: meter, psep: psep, psepA: psepA, patm: P_ATM, patmFromSite: siteP, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
             co2: co2, h2s: h2s, n2: n2, zField: zF, zLab: zL, zFieldSrc: zFsrc, zLabSrc: zLsrc,
             fpvField: fpvF, fpvLab: fpvL, fgrRatio: fgrRatio, fpvRatio: fpvRatio, corr: corr, gasCorrPct: gasCorrPct,
             qGas: qg, qGasCorr: qgc, qOil: qo, oilBasis: basis, qOilSep: qoSep, qOilST: qoST,
