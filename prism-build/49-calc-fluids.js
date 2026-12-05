@@ -29,8 +29,15 @@
 //   WTS_complfluids_compute(input) → {ok, cement, blend} (each card validated separately)
 //   WTS_cement_slurry(input), WTS_brine_blend(input)
 //
+//   C. Fluid rheology (release 5.3, lane 5.3/L1, docs/V5X-PLAN.md §5.3.6 K3a): rotational-viscometer dial readings θ600 … θ3 fitted to
+//      Newtonian, Bingham plastic, power law (pipe and annulus) and Herschel-Bulkley by WTS_hydraulics.fitReadings (49-calc-hydraulics.js,
+//      resolved at call time), with the residual sum of squares per model (information only) and a rheogram; "Save as fluid" keeps up to 8
+//      fluids in the project-wide list wts_rheo_fluids (JOB_KEYS) that the Bottoms Up circulation card (and the Well Kill page) offer.
+//      The card sits after the brine card, starts closed and is .rp-skip until opened (cmf_rh_on): the cement / brine results, their state and
+//      the default report are unchanged. Every fit is provisional — not verified against a published example (D17).
+//
 // STATE  WTS_state.complfluids = {slurryBbl, sacks, yieldFt3, waterGalSk, mixWaterBbl, dispBbl,
-//                                 blendPpg, vA, vB, ts, cement, blend}
+//                                 blendPpg, vA, vB, ts, cement, blend};  WTS_state.hydraulics.fit = the last rheology fit (5.3)
 // Registers window.WTS_calcRegistry.complfluids (group "Test System Safety", next to Well Kill).
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -313,6 +320,184 @@
     }
     G.calcComplFluids = function () { return _canon(_calcImpl); };
 
+    // ── C. Fluid rheology card (5.3, lane 5.3/L1) ─────────────────────────────────────────────────────────────────
+    var RH_LABEL = 'provisional — not verified against a published example';
+    var RH_KEY = 'wts_rheo_fluids', RH_MAX = 8, RH_NAME = 24;
+    var RH_R = [['r600', 600], ['r300', 300], ['r200', 200], ['r100', 100], ['r6', 6], ['r3', 3]];
+    var RH_DEF = { r600: '56', r300: '34', r200: '26', r100: '17', r6: '4', r3: '3' };
+    var RH_UNITS = { cmf_rh_ppg: 'densityLiquid', cmf_rh_t: 'temperature' };   // dial readings are dimensionless (untagged)
+    var RH_MODELS = [{ v: 'bingham', t: 'Bingham plastic' }, { v: 'powerLaw', t: 'Power law' }, { v: 'hb', t: 'Herschel-Bulkley' }, { v: 'newtonian', t: 'Newtonian' }];
+    var RH_MNAME = { newtonian: 'Newtonian', bingham: 'Bingham plastic', powerLaw: 'Power law', hb: 'Herschel-Bulkley' };
+    var _rhSeq = 0;
+    function _esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function _ls() { try { return (typeof G.localStorage !== 'undefined' && G.localStorage) ? G.localStorage : null; } catch (e) { return null; } }
+    function _lsSet(k, v) {
+        if (typeof G.WTS_lsSet === 'function') { try { return G.WTS_lsSet(k, v) !== false; } catch (e) { return false; } }
+        var ls = _ls(); try { if (!ls) return false; ls.setItem(k, v); return true; } catch (e) { return false; }   /* ls-raw: no host (smoke stub) */
+    }
+    function _rhStored() {
+        var ls = _ls(), a = null;
+        try { a = JSON.parse((ls && ls.getItem(RH_KEY)) || '[]'); } catch (e) { a = null; }
+        return Array.isArray(a) ? a.filter(function (f) { return f && typeof f.id === 'string' && f.readings && typeof f.readings === 'object'; }).slice(0, RH_MAX) : [];
+    }
+    function _rhCleanName(n) { return String(n == null ? '' : n).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, RH_NAME); }
+    function _rhCard() {
+        var f = '';
+        RH_R.forEach(function (r) { f += _fg('cmf_rh_' + r[0], 'Dial reading θ' + r[1] + ' (' + r[1] + ' rpm)', RH_DEF[r[0]], ' min="0"'); });
+        return '<div class="card rp-skip" id="cmf_rh_card">' +
+            '<div class="card-title" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>Fluid Rheology</span>' +
+            '<span class="rp-skip"><label for="cmf_rh_on" style="font-size:12px;font-weight:600;cursor:pointer"><input type="checkbox" id="cmf_rh_on"> Open</label></span></div>' +
+            '<div id="cmf_rh_closed" style="font-size:12px;color:var(--text2)">Fit rotational-viscometer dial readings to Newtonian, Bingham plastic, power-law and Herschel-Bulkley models and save the fluid for the circulation card. Open to use (' + RH_LABEL + ').</div>' +
+            '<div id="cmf_rh_body" style="display:none">' +
+            '<div class="fg">' + f +
+            _fg('cmf_rh_ppg', 'Fluid density (ppg)', '10', ' min="0"') +
+            _fg('cmf_rh_t', 'Test temperature, information (°F)', '120') +
+            '</div>' +
+            '<div class="btn-row"><button type="button" class="btn btn-primary" id="cmf_rh_calc">Fit</button></div>' +
+            '<div id="cmf_rh_res" style="margin-top:14px"></div>' +
+            '<div class="rp-skip" style="margin-top:12px"><div style="font-size:12px;font-weight:600;color:var(--text2)">Project fluid list (up to ' + RH_MAX + ', shared by the whole project)</div><div class="fg">' +
+            '<div class="fg-item"><label for="cmf_rh_name">Fluid name</label><input type="text" id="cmf_rh_name" maxlength="' + RH_NAME + '" value=""></div>' +
+            _sel('cmf_rh_model', 'Model the fluid uses', RH_MODELS, 'powerLaw') +
+            '<div class="fg-item"><label for="cmf_rh_list">Saved fluids</label><select id="cmf_rh_list" data-no-persist></select></div>' +
+            '</div><div class="btn-row"><button type="button" class="btn btn-secondary" id="cmf_rh_save">Save as fluid</button>' +
+            '<button type="button" class="btn btn-secondary" id="cmf_rh_load">Load readings</button>' +
+            '<button type="button" class="btn btn-secondary" id="cmf_rh_del">Delete</button></div>' +
+            '<div id="cmf_rh_msg"></div><div id="cmf_rh_tbl"></div></div>' +
+            '</div></div>';
+    }
+    function _rhIsOpen() { var c = _byId('cmf_rh_on'); return !!(c && c.checked); }
+    function _rhOpen() {
+        var card = _byId('cmf_rh_card'), on = _rhIsOpen(), b = _byId('cmf_rh_body'), cl = _byId('cmf_rh_closed');
+        if (!card) return;
+        if (card.classList) { if (on) card.classList.remove('rp-skip'); else card.classList.add('rp-skip'); }
+        if (b) b.style.display = on ? '' : 'none';
+        if (cl) cl.style.display = on ? 'none' : '';
+    }
+    function _rhReadings() { var o = {}; RH_R.forEach(function (r) { var v = _num('cmf_rh_' + r[0]); o[r[0]] = isFinite(v) ? v : null; }); return o; }
+    function _rhDone() { var r = _byId('cmf_rh_res'); return !!(r && r.getAttribute && r.getAttribute('data-done') === '1'); }
+    function _rhChange(id) {
+        if (id === 'cmf_rh_on') { _rhOpen(); if (_rhIsOpen() && !_rhDone()) G.calcRheology(); return; }
+        if (id === 'cmf_rh_name' || id === 'cmf_rh_list' || id === 'cmf_rh_model') return;
+        if (_rhDone()) G.calcRheology();
+    }
+    function _rhMsg(h) { var m = _byId('cmf_rh_msg'); if (m) m.innerHTML = h; }
+    function _rhList() {
+        var list = _rhStored(), sel = _byId('cmf_rh_list'), tb = _byId('cmf_rh_tbl');
+        if (sel) {
+            var cur = sel.value;
+            sel.innerHTML = list.length ? list.map(function (f) { return '<option value="' + _esc(f.id) + '">' + _esc(f.name) + '</option>'; }).join('') : '<option value="">(none saved)</option>';
+            if (list.some(function (f) { return f.id === cur; })) sel.value = cur;
+        }
+        if (tb) tb.innerHTML = list.length ? _tbl(['Fluid', 'Model', 'θ600 / θ300 / θ200 / θ100 / θ6 / θ3', 'Density'], list.map(function (f) {
+            return [_esc(f.name), _esc(RH_MNAME[f.model] || f.model), RH_R.map(function (r) { var v = f.readings[r[0]]; return v == null ? '—' : _esc(v); }).join(' / '),
+                typeof f.ppg === 'number' ? _den(f.ppg) : '—'];
+        })) : '';
+        return list;
+    }
+    function _rhClick(id) {
+        if (id === 'cmf_rh_calc') { G.calcRheology(); return; }
+        if (id === 'cmf_rh_save') { _canon(_rhSave); return; }
+        var sel = _byId('cmf_rh_list'), list = _rhStored(), f = sel ? list.filter(function (x) { return x.id === sel.value; })[0] : null;
+        if (id === 'cmf_rh_del') {
+            if (!f) { _rhMsg(_warn('Select a saved fluid first.')); return; }
+            _lsSet(RH_KEY, JSON.stringify(list.filter(function (x) { return x.id !== f.id; })));
+            _rhList(); _rhMsg(_ok('Deleted "' + _esc(f.name) + '".'));
+        } else if (id === 'cmf_rh_load') {
+            if (!f) { _rhMsg(_warn('Select a saved fluid first.')); return; }
+            _canon(function () {
+                RH_R.forEach(function (r) { var e = _byId('cmf_rh_' + r[0]); if (e) e.value = f.readings[r[0]] == null ? '' : String(f.readings[r[0]]); });
+                var p = _byId('cmf_rh_ppg'); if (p && typeof f.ppg === 'number') p.value = String(f.ppg);
+                var tt = _byId('cmf_rh_t'); if (tt && typeof f.t_F === 'number') tt.value = String(f.t_F);
+                var m = _byId('cmf_rh_model'); if (m && RH_MNAME[f.model]) m.value = f.model;
+                var n = _byId('cmf_rh_name'); if (n) n.value = f.name;
+            });
+            G.calcRheology(); _rhMsg(_ok('Loaded "' + _esc(f.name) + '".'));
+        }
+    }
+    function _rhSave() {
+        var name = _rhCleanName(_str('cmf_rh_name')), model = _str('cmf_rh_model'), H = G.WTS_hydraulics;
+        if (!name) { _rhMsg(_warn('Type a fluid name first.')); return { ok: false, code: 'NO_NAME' }; }
+        if (!RH_MNAME[model]) model = 'powerLaw';
+        var rd = _rhReadings();
+        if (H && typeof H.fitReadings === 'function' && !H.NOT_BUILT) {
+            var fit = H.fitReadings(rd);
+            if (!fit.ok) { _rhMsg(_warn('Not saved: ' + _esc(fit.errors.join(' ')))); return { ok: false, code: 'BAD_READINGS' }; }
+            var R = H.rheo({ model: model, readings: rd });
+            if (!R.ok) { _rhMsg(_warn('Not saved: ' + _esc(R.errors.join(' ')))); return { ok: false, code: 'BAD_MODEL' }; }
+        }
+        var list = _rhStored(), same = list.filter(function (x) { return String(x.name).toLowerCase() === name.toLowerCase(); })[0];
+        if (!same && list.length >= RH_MAX) { _rhMsg(_warn('The list holds ' + RH_MAX + ' fluids: delete one first.')); return { ok: false, code: 'FULL' }; }
+        var ppg = _num('cmf_rh_ppg'), tF = _num('cmf_rh_t');
+        var e = { id: same ? same.id : 'f' + Date.now().toString(36) + (++_rhSeq).toString(36), name: name, model: model, readings: rd,
+            ppg: isFinite(ppg) ? ppg : null, t_F: isFinite(tF) ? tF : null, at: Date.now() };
+        var out = same ? list.map(function (x) { return x.id === same.id ? e : x; }) : list.concat([e]);
+        if (!_lsSet(RH_KEY, JSON.stringify(out))) { _rhMsg(_bad('The fluid could not be saved (storage full or blocked).')); return { ok: false, code: 'STORAGE' }; }
+        _rhList();
+        var sel = _byId('cmf_rh_list'); if (sel) sel.value = e.id;
+        _rhMsg(_ok((same ? 'Updated' : 'Saved') + ' "' + _esc(name) + '" (' + RH_MNAME[model] + ').'));
+        return { ok: true, id: e.id };
+    }
+    function _rhShear(v) {   // a physical shear stress (lbf/100 ft²)
+        return _metric() ? _fmt(v * 0.47880259, 3) + ' Pa' : _fmt(v, 3) + ' lbf/100 ft²';
+    }
+    function _rhYp(v) {      // a dial-unit yield point: 0.51126 Pa per dial unit in Metric (R-DIAL), never the plain shear-stress factor
+        return _metric() ? _fmt(v * 1.0678 * 0.47880259, 3) + ' Pa' : _fmt(v, 2) + ' lbf/100 ft² (dial)';
+    }
+    function _rhK(v) { return _metric() ? _fmt(v * 0.47880259, 4) + ' Pa·sⁿ' : _fmt(v, 4) + ' lbf·sⁿ/100 ft²'; }
+    function _rhChart(fit) {
+        var cv = _byId('cmf_rh_chart');
+        var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
+        if (!cv || !draw || !cv.getContext) return;
+        var f = _metric() ? 0.47880259 : 1, K0 = 0.0020885, gs = [];
+        for (var k = 0; k <= 40; k++) gs.push(1022 * k / 40);
+        var curve = function (fn) { return gs.map(function (g) { return { x: g, y: fn(g) * f }; }); };
+        var ds = [{ label: 'Dial readings', color: '#e6edf3', points: true, width: 0, data: RH_R.filter(function (r) { return fit.readings[r[0]] != null; }).map(function (r) { return { x: 1.7033 * r[1], y: 1.0678 * fit.readings[r[0]] * f }; }) },
+            { label: 'Newtonian', color: '#8b949e', dash: [4, 4], data: curve(function (g) { return K0 * fit.newtonian.mu_cp * g; }) },
+            { label: 'Bingham', color: '#58a6ff', data: curve(function (g) { return fit.bingham.ty + K0 * fit.bingham.pv_cp * g; }) },
+            { label: 'Power law', color: '#3fb950', data: curve(function (g) { return fit.powerLaw.pipe.K * Math.pow(g, fit.powerLaw.pipe.n); }) }];
+        if (fit.hb) ds.push({ label: 'Herschel-Bulkley', color: '#f0883e', data: curve(function (g) { return fit.hb.ty + fit.hb.K * Math.pow(g, fit.hb.n); }) });
+        try { draw(cv, ds, { xLabel: 'Shear rate (1/s)', yLabel: 'Shear stress (' + (_metric() ? 'Pa' : 'lbf/100 ft²') + ')', xDec: 0, yDec: 1 }); } catch (e) {}
+    }
+    function _rhCalc() {
+        var res = _byId('cmf_rh_res'); if (!res) return null;
+        var H = G.WTS_hydraulics;
+        if (!H || H.NOT_BUILT || typeof H.fitReadings !== 'function') { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
+        var fit = H.fitReadings(_rhReadings());
+        if (!fit.ok) {
+            res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + fit.errors.map(function (e) { return '<li>' + _esc(e) + '</li>'; }).join('') + '</ul></div>';
+            res.setAttribute('data-done', '1'); return fit;
+        }
+        var v = fit.warnings.map(function (w) { return _warn(_esc(w.msg)); }).join('');
+        var rss = [['newtonian', 'Newtonian'], ['bingham', 'Bingham plastic'], ['powerLaw', 'Power law (pipe constants)'], ['hb', 'Herschel-Bulkley']].map(function (m) {
+            var x = fit.rss[m[0]];
+            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * 0.47880259 * 0.47880259, 3) + ' Pa²' : _fmt(x, 3) + ' (lbf/100 ft²)²')];
+        });
+        res.innerHTML = v +
+            '<div class="rbox"><div class="rbox-title">Rheology Fit</div>' +
+            _row('Bingham plastic viscosity PV', _fmt(fit.bingham.pv_cp, 2) + ' cp') +
+            _row('Bingham yield point YP', _rhYp(fit.bingham.yp)) +
+            _row('Yield stress τy used in the calculations', _rhShear(fit.bingham.ty)) +
+            _row('Apparent viscosity AV (θ600 / 2)', _fmt(fit.newtonian.av_cp, 2) + ' cp') +
+            _row('Newtonian viscosity (least squares)', _fmt(fit.newtonian.mu_cp, 2) + ' cp') +
+            _row('Power law, pipe: n', _fmt(fit.powerLaw.pipe.n, 5)) + _row('Power law, pipe: K', _rhK(fit.powerLaw.pipe.K)) +
+            (fit.powerLaw.ann ? _row('Power law, annulus: n', _fmt(fit.powerLaw.ann.n, 5)) + _row('Power law, annulus: K', _rhK(fit.powerLaw.ann.K)) : '') +
+            (fit.hb ? _row('Herschel-Bulkley τy', _rhShear(fit.hb.ty)) + _row('Herschel-Bulkley n', _fmt(fit.hb.n, 5)) + _row('Herschel-Bulkley K', _rhK(fit.hb.K)) : '') +
+            _tbl(['Model', 'Residual sum of squares'], rss) +
+            '<div class="chart-wrap"><canvas id="cmf_rh_chart" width="560" height="260" style="max-width:100%"></canvas></div>' +
+            _note('Every fit is ' + RH_LABEL + '. Shear stress τ = 1.0678·θ lbf/100 ft², shear rate 1.7033·rpm s⁻¹. PV = θ600 − θ300; YP = θ300 − PV in dial units ' +
+                '(×1.0678 for τy). Power law: pipe n = 3.32·log(θ600/θ300), annulus n = 0.657·log(θ100/θ3). Herschel-Bulkley: τy from 2θ3 − θ6, three-point fit. ' +
+                'The best fit is information only; the model a page uses is chosen there. Readings are used at their test temperature (no temperature correction).') +
+            '</div>';
+        res.setAttribute('data-done', '1');
+        _rhChart(fit);
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.hydraulics = G.WTS_state.hydraulics || {};
+        G.WTS_state.hydraulics.fit = fit;
+        return fit;
+    }
+    G.calcRheology = function () { return _canon(_rhCalc); };
+    G.WTS_complfluidsRheo = { KEY: RH_KEY, MAX: RH_MAX, list: _rhStored, save: function () { return _canon(_rhSave); } };
+
     function _brineOpt(b) { return b.name + ' (max ' + _u(b.ppg, 'densityLiquid', 1, 'ppg', 3) + ')'; }
     function render(body) {
         if (!body) return;
@@ -352,15 +537,25 @@
             _fg('cmf_tgt', 'Target density, optional (ppg)', '13.0', ' min="0"') +
             _fg('cmf_vt', 'Final blend volume for the target (bbl)', '300', ' min="0"') +
             '</div>' + btn.replace('<button', '<button id="cmf_bcalc"') + '<div id="cmf_bres" style="margin-top:14px"></div></div>' +
+            _rhCard() +
             '</div>' +
             '</div></div>';
         _tag(UNITS);
+        _tag(RH_UNITS);
         var root = _byId('cmf_root');
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
-                if (e && e.target && /^cmf_/.test(e.target.id || '')) G.calcComplFluids();
+                var id = (e && e.target && e.target.id) || '';
+                if (/^cmf_rh_/.test(id)) { _rhChange(id); return; }   // 5.3: the rheology card never re-runs the cement / brine calculation
+                if (/^cmf_/.test(id)) G.calcComplFluids();
+            });
+            root.addEventListener('click', function (e) {
+                var t = e && e.target, b = t && (typeof t.closest === 'function' ? t.closest('button') : t);
+                if (b && /^cmf_rh_/.test(b.id || '')) _rhClick(b.id);
             });
         }
+        _rhList();
+        _rhOpen();
         G.calcComplFluids();
     }
     G.renderComplFluids = render;
@@ -386,6 +581,8 @@
                 var sel = _byId(sid), bl = sel && sel.options ? _brines() : null;
                 if (bl) for (var o = 0; o < sel.options.length && o < bl.length; o++) if (sel.options[o].value === String(o)) sel.options[o].textContent = _brineOpt(bl[o]);
             });
+            var rr = _byId('cmf_rh_res');
+            if (rr && rr.getAttribute && rr.getAttribute('data-done') === '1') G.calcRheology();
             var ids = ['cmf_cres', 'cmf_bres'];
             for (var n = 0; n < ids.length; n++) {
                 var r = _byId(ids[n]);
