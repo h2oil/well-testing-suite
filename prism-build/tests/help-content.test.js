@@ -115,7 +115,9 @@ const SUM_CAP = 393.2 * KB, GZIP_CAP = 136.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
-const GUIDE_PENDING = [];   // 5.0: the testlog guide shipped
+// 5.2 Wave 0 (docs/V5X-PLAN.md §5.2.9 item 6, §5.2.14 W0-8): the integrity route ships its guide at the 5.2 integration (owner decision O52-1:
+// caps raised by the measured need then); a stub guide does not fit the caps at Wave 0, so the route waits here. Empty again at the 5.2 gate.
+const GUIDE_PENDING = ['integrity'];   // 5.0: the testlog guide shipped
 const guidePending = (app, r) => GUIDE_PENDING.includes(r);
 const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'];
 // §4.1: manual examples only for the simulator, PRiSM fits, Live Data and Overview (buildup and cheminj have pure engines)

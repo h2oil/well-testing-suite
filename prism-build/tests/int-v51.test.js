@@ -33,7 +33,8 @@ module.exports = [
     async run(app, assert) {
       const W = app.win;
       assert.ok(W.WTS_xlsx && !W.WTS_xlsx.NOT_BUILT && W.WTS_runSnap && !W.WTS_runSnap.NOT_BUILT, 'both lanes built');
-      assert.strictEqual((W.__V5_STUBS || []).length, 0, 'no stub left');
+      // 5.2 Wave 0 (docs/V5X-PLAN.md §5.2.14): scoped to the 5.1 namespaces — the release-wide "no stub left" gate is int-v5 IV1
+      assert.strictEqual((W.__V5_STUBS || []).filter((n) => ['WTS_zip', 'WTS_xlsx', 'WTS_reportTpl', 'WTS_runSnap'].indexOf(n) !== -1).join(','), '', 'no 5.1 stub left');
       await W.WTS_store.init(); await settle(app, 6);
       show(app, 'oilgas', 'calcOilGas');
       const { r, d } = await exportNow(app);
