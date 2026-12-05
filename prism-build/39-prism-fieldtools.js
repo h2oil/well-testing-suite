@@ -26,6 +26,8 @@
 //   PRiSM_setPrimaryGauge(id) / PRiSM_primaryGauge()
 //   PRiSM_gaugeResolutionCheck(opts?)        → check result (see below)
 //   PRiSM_gaugeSamplingLimit(m, dtSample, resolution) → Δt (h)
+//   PRiSM_gaugeAdvice(opts)                  → {ok, advice:[{gauge, code, ok, text}], warnings} (5.0 L3: range, temperature
+//                                              rating, memory / battery vs the schedule, resolution — for the test designer)
 //   PRiSM_addEvent(evt) / PRiSM_listEvents() / PRiSM_removeEvent(id)
 //   PRiSM_clearEvents() / PRiSM_setEventClock(time)
 //   PRiSM_eventsToRateSchedule(events?)      → {ok, rows:[{t,q}], warnings}
@@ -197,6 +199,11 @@
         setNum('resolution', 0, 'Resolution (psi)', true);
         setNum('accuracy', 0, 'Accuracy (psi)', false);
         setNum('depth', 0, 'Depth (ft)', false);
+        // 5.0 (L3, test designer gauge advice): optional fields, kept absent when not given (a 4.8 record is unchanged)
+        setNum('tempRating', 0, 'Temperature rating (°F)', true);
+        setNum('memory', 0, 'Memory (readings)', true);
+        setNum('battery', 0, 'Battery life (h)', true);
+        setNum('sample', 0, 'Sample interval (s)', true);
         if (Object.prototype.hasOwnProperty.call(g, 'calDate')) {
             var cd = str(g.calDate, 10);
             if (cd === '') out.calDate = null;
@@ -389,6 +396,46 @@
             // Conservative choice (open decision): calibration older than 12 months is flagged.
             out.checks.push({ key: 'calibration', ok: age <= 365 && age >= 0, text: 'Calibrated ' + g.calDate + ' (' + Math.round(age) + ' days before the test)' });
         }
+        return out;
+    }
+
+    // ── Gauge advice for a planned schedule (5.0 L3, PRiSM_design) ──────────
+    // opts {gaugeIds?:[id] (default: every registered gauge), gauges?:[record] (used instead of the register), duration_h (whole
+    // schedule), pmax_psia (highest expected pressure, e.g. p_i), T_F (reservoir temperature), m_psi_cycle (expected semilog slope),
+    // tEnd_h (duration of the analysed period)}. Each check needs its gauge field; a check without its field is not listed and the
+    // missing fields are named in one warning. RESOLUTION reuses samplingLimit: successive readings Δs apart still change by one
+    // resolution step until Δt = m·Δs/(ln10·r); the check passes when that time is not before tEnd_h.
+    function gaugeAdvice(opts) {
+        opts = opts || {};
+        var list = isArr(opts.gauges) ? Array.prototype.slice.call(opts.gauges).map(function (g) { var r = normGauge(g || {}, null).gauge; if (g && g.id != null) r.id = String(g.id); return r; }) : clone(ft().gauges) || [];
+        if (isArr(opts.gaugeIds)) {
+            var ids = Array.prototype.slice.call(opts.gaugeIds).map(String);
+            list = list.filter(function (g) { return ids.indexOf(String(g.id)) !== -1; });
+        }
+        var out = { ok: true, advice: [], warnings: [] };
+        if (!list.length) { out.warnings.push({ code: 'NO_GAUGES', msg: 'No gauge in the register: add the gauges for this job to get range, temperature, memory, battery and resolution advice.' }); return out; }
+        var dur = num(opts.duration_h), pmax = num(opts.pmax_psia), T = num(opts.T_F), m = num(opts.m_psi_cycle), tEnd = num(opts.tEnd_h);
+        var missing = [];
+        list.forEach(function (g) {
+            var name = g.serial || g.id || 'gauge';
+            function add(code, ok, text) { out.advice.push({ gauge: g.id != null ? String(g.id) : name, code: code, ok: !!ok, text: 'Gauge ' + name + ': ' + text }); }
+            if (isPos(g.range) && isPos(pmax)) add('RANGE', pmax <= g.range, 'highest expected pressure ' + fmt(pmax, 5) + ' psia is ' + fmt(100 * pmax / g.range, 3) + ' % of the ' + fmt(g.range, 5) + ' psi range');
+            else if (!isPos(g.range)) missing.push(name + ' range');
+            if (isPos(g.tempRating) && isNum(T)) add('TEMP', T <= g.tempRating, 'reservoir temperature ' + fmt(T, 4) + ' °F vs a rating of ' + fmt(g.tempRating, 4) + ' °F');
+            else if (!isPos(g.tempRating)) missing.push(name + ' temperature rating');
+            if (isPos(g.memory) && isPos(g.sample) && isPos(dur)) {
+                var need = dur * 3600 / g.sample;
+                add('MEMORY', need <= g.memory, fmt(need, 4) + ' readings at ' + fmt(g.sample, 4) + ' s over ' + fmt(dur, 4) + ' h vs a memory of ' + fmt(g.memory, 4));
+            } else if (!isPos(g.memory) || !isPos(g.sample)) missing.push(name + ' memory / sample interval');
+            if (isPos(g.battery) && isPos(dur)) add('BATTERY', dur <= g.battery, 'schedule ' + fmt(dur, 4) + ' h vs a battery life of ' + fmt(g.battery, 4) + ' h');
+            else if (!isPos(g.battery)) missing.push(name + ' battery life');
+            if (isPos(g.resolution) && isPos(g.sample) && isPos(m) && isPos(tEnd)) {
+                var tl = samplingLimit(m, g.sample / 3600, g.resolution);
+                add('RESOLUTION', tl >= tEnd, 'readings ' + fmt(g.sample, 4) + ' s apart change by one ' + fmt(g.resolution, 3) + ' psi step until Δt ≈ ' + fmt(tl, 4) +
+                    ' h (m = ' + fmt(m, 4) + ' psi/cycle) vs a ' + fmt(tEnd, 4) + ' h period');
+            } else if (!isPos(g.resolution)) missing.push(name + ' resolution');
+        });
+        if (missing.length) out.warnings.push({ code: 'GAUGE_FIELDS', msg: 'Not checked (enter in the gauge register): ' + missing.join(', ') + '.' });
         return out;
     }
 
@@ -921,6 +968,10 @@
              field('prism_ft_g_acc', 'Accuracy (psi)', '') +
              field('prism_ft_g_cal', 'Calibration date (YYYY-MM-DD)', '', 'text') +
              field('prism_ft_g_depth', 'Depth (ft MD)', '') +
+             field('prism_ft_g_temp', 'Temperature rating (°F)', '') +
+             field('prism_ft_g_mem', 'Memory (readings)', '') +
+             field('prism_ft_g_bat', 'Battery life (h)', '') +
+             field('prism_ft_g_smp', 'Sample interval (s)', '') +
              '</div><div class="prism-ft-row"><button type="button" class="prism-ft-btn prism-ft-btn--primary" id="prism_ft_g_add">Add gauge</button>' +
              '<span id="prism_ft_g_msg" class="prism-ft-hint"></span></div>';
         var chk = gaugeResolutionCheck();
@@ -937,11 +988,16 @@
             var pr = t.getAttribute('data-ft-primary');
             if (pr) { setPrimaryGauge(pr); return; }
             if (t.id === 'prism_ft_g_add') {
-                var r = setGauge({
+                var gin = {
                     serial: val('prism_ft_g_serial'), type: val('prism_ft_g_type') || 'quartz',
                     range: val('prism_ft_g_range'), resolution: val('prism_ft_g_res'), accuracy: val('prism_ft_g_acc'),
                     calDate: val('prism_ft_g_cal'), depth: val('prism_ft_g_depth')
+                };
+                // 5.0 optional fields: passed only when typed, so a gauge added without them has the 4.8 record shape
+                [['tempRating', 'prism_ft_g_temp'], ['memory', 'prism_ft_g_mem'], ['battery', 'prism_ft_g_bat'], ['sample', 'prism_ft_g_smp']].forEach(function (x) {
+                    var v = val(x[1]); if (v !== '' && v != null) gin[x[0]] = v;
                 });
+                var r = setGauge(gin);
                 if (!r.ok) { var m = $('prism_ft_g_msg'); if (m) m.textContent = r.errors.join(' '); }
             }
         });
@@ -1181,6 +1237,7 @@
     G.PRiSM_primaryGauge = primaryGauge;
     G.PRiSM_gaugeResolutionCheck = gaugeResolutionCheck;
     G.PRiSM_gaugeSamplingLimit = samplingLimit;
+    G.PRiSM_gaugeAdvice = gaugeAdvice;
     G.PRiSM_addEvent = addEvent;
     G.PRiSM_listEvents = listEvents;
     G.PRiSM_removeEvent = removeEvent;
