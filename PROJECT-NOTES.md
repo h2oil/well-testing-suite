@@ -47,7 +47,11 @@ migration, no accounts item.
   Integrity summary, triaxial plot ticks / DPR, ratings units / OD format; "Steps from the Test Data Sheet" texts → tab ② (+12 B help, 398,920 of the
   cap); casing shots re-taken for the hub (images 8,180,962 B). Gates after the fixes (built HTML, LF): smoke 357/357; rebuild-check ok;
   accept-test --html --integration --workers 1 (8192 MB): 3,020 tests, 3,011 pass — the 9 failures are help-shots.test.js killed by the container
-  memory limit (alone at 8192 MB also killed this time; help-shots --check on its own ok, 227 files, 8,180,962 B); build-user-guide --check ok;
+  memory limit (the whole file alone at 8192 MB was killed twice this time — NOT green; its 8 tests without the in-test spawn pass by --grep, and
+  the spawned check passes on its own: help-shots --check ok, 227 files, 8,180,962 B); build-user-guide --check ok; perf-budget ok (html 14,462 kB,
+  ratio 7.68); Chromium on the built HTML at 1280 px / DPR 1 and 390 px / DPR 3: the triaxial canvas keeps its size over repeated recalcs and a unit
+  switch (898×505 / 882×495 backing for 294×165 CSS px), ticks legible, tab ④ header psig → kPa(g) live, the report holds the plot and the Inputs rows,
+  no page error, no horizontal scroll;
   wellperf-validate ok; welldyn-validate ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.92 / 2.88); wts-sim-perf passed
   (both 1.522, ck2 1.020, cushion 1.088, line 0.964, surge 1.011); publish-site --check ok (238 files); build-live + --check ok (306 files).
 - Gates (built HTML, LF): node --check ok; smoke 357/357; rebuild-check ok; accept-test --html --integration --workers 1 (6144 MB): 3,015 unique tests
