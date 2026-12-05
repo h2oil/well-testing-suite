@@ -1,0 +1,786 @@
+# Release 5.0 — "From test programme to signed report: the whole well-test job in one app" — implementation plan
+
+> **Status: draft for owner review, revision 1** (2026-12-04, branch `v5/plan` on `f47/int` = a7de5ba, v4.7). Nothing is built yet.
+> 5.0 starts from the tree **after 4.8** (branches `f48/*`, being built in parallel; both were still empty when this plan was written,
+> so 4.8 is known only from its lane briefs). Everything that depends on a 4.8 outcome is listed in §11 "Re-audit intake" as a named
+> re-check, never assumed.
+> Test counts are relative to the 4.7 gates: smoke 347, acceptance 2,515 (unique), server 286. Help usage measured on `f47/int`:
+> text 392,284 of 392,500 B raw (216 B free), 136,472 of 136,500 B gzip (28 B free); `48-calc-help-welltest.js` 35,374 of 35,380 B;
+> images 8,268,908 of 8,270,000 B (1,092 B free, PROJECT-NOTES 4.7).
+> Published methods are cited by author, title and year only. A method without a verified published example in the repo is
+> `verified:false`, labelled "provisional — not verified against a published example" and is never a default (D17). 5.0 changes **no
+> default method** (hard rule, §6 O3).
+> Input: the ranked 5.0 scope and its critic review (14 items, owner questions O1–O12). This plan keeps the item numbers #1–#14.
+
+| | |
+|---|---|
+| Release | 5.0, both platforms (web + iOS); web-only parts named (installable app; accounts items inside ACCT markers) |
+| Theme | the job backbone (test data sheet → periods → rates with ± → interpretation → signed report), test planning, RTA / material balance, honest method status, field-ready storage and speed |
+| New sidebar rows | one: `testlog` (Test Data Sheet) in Well Test & Flowlines, after `wts` (6 → 7 of 8 rows) — §6 O5 |
+| New files | Round 9: `49-calc-testlog.js`, `49-calc-testlog-engine.js`, `49-calc-uncert.js`, `49-calc-import.js`, `49-calc-methods.js`, `49-calc-wp-integrity.js`, `40-calc-store.js`, `49-calc-worker.js`, `49-calc-docx.js`, `49-calc-audit.js`. Round 8 (FILES list, lead): `35-rta-tc.js`, `39-prism-design.js`, `52-prism-matbal.js`. Host patch scripts: `prism-build/v5-report-host-patch.js`, `prism-build/v5-shell-host-patch.js`, `prism-build/v5-calc-host-patch.js`. Web: `manifest.webmanifest`, `icons/` (3 PNG). Fixtures: `prism-build/tests/_v5-l1-shapes.js` … `_v5-l8-shapes.js` (written with this plan) |
+| Host edits | integrator only: `__NAV_ORDER` (`'testlog'` after `'wts'`), `RELEASE_NOTES` 5.0, applying the three host patch scripts (§5.3) |
+| Lanes | L1 Operations · L2 Metering confidence + import · L3 PRiSM design + material balance · L4 RTA + PRiSM large records · L5 Methods, verification, integrity · L6 Platform core · L7 Reports 2.0 · L8 Workbench, installable, close-out (§2.2) |
+
+---
+
+## 0. Decisions at a glance
+
+| # | Decision | Section |
+|---|---|---|
+| V5-D1 | **One backbone page.** The test data sheet `testlog` holds the readings; every period-based number in 5.0 (stabilised rates, cumulatives, ±U95, report periods, dashboard phases, PRiSM rate history seed) is derived from `WTS_testlog.periods()` — no second readings store. | §3.1, §4.1 |
+| V5-D2 | **Reuse the rate engines, never re-derive.** Net oil = the Oil & Gas / Proving chain (`WTS_proving_compute`); orifice gas = `WTS_aga3_compute`; sand = `WTS_sandErosion_compute`; flaring = `WTS_flareghg_compute`. Identity tests pin "one testlog row = the page result for the same inputs". | §4.1 |
+| V5-D3 | **No default method changes in 5.0.** The verification sprint (#5) pins what it can reproduce and prepares the plan-D5 switch; it switches nothing (fixtures `_wellperf-shapes.js` / `_welldyn-shapes.js` resolve defaults by key, so any switch would break hash-pinned gates). | §4.5, §6 O3 |
+| V5-D4 | **Everything new and numerical is provisional** unless a published worked example is pinned in a test: uncertainty budgets (even the AGA-3 table reproduction, §6 O10), material balance, RTA stems, MAASP, test-design shortcuts. The register (#6) shows it. | §4, §6 |
+| V5-D5 | **Methods register is collected, not restated.** It drains a load-order-free queue at read time and reads the existing D17 tables (wellperf / welldyn gates, `PRiSM_pvt_corrInfo`, `PRiSM_dfit_cal`). A completeness test fails when a `verified:false` key has no entry. | §3.5 |
+| V5-D6 | **One writer per file type.** `.docx` = our own OOXML writer on the stored-ZIP helpers of `WTS_modbusBridgeSetup` (looked up at call time); `.xlsx` = the existing lazy, hash-pinned spreadsheet library path used by the historian (`PRiSM_loadXLSX`), no second `.xlsx` writer. | §4.7 |
+| V5-D7 | **Fingerprint = edit detection.** SHA-256 (`crypto.subtle`) over the canonical report model (imperial values, point-decimal text) — unit system and decimal comma never change it; "Check report" says "unchanged / changed since export". Never called tamper-proof or an electronic-record feature. The journal keeps the Build-up recipe (`hash16` chain) and the same wording. | §3.7 |
+| V5-D8 | **Store beyond localStorage, without losing a byte.** `WTS_store` (IndexedDB → memory) for parked wells, report snapshots, parked PRiSM datasets and testlog rows; a synchronous mirror keeps Save / reports synchronous; the migration copies, re-reads, compares, then removes, and is pinned by a project round-trip identity test at the `wts_*` key level. | §3.6, §4.6 |
+| V5-D9 | **Async compute with one code path.** `PRiSM_runAsync(job)` returns the same object as the synchronous call (bit-identical); a Wave-0 spike decides how the worker gets the source; when a worker is not possible the job runs sliced on the main thread (`PRiSM_autoInterp.drive`). No timers, no polling. | §3.6, §4.6 |
+| V5-D10 | **Host stays patch-only.** Lanes never edit `well-testing-app.html`; L7 / L8 deliver idempotent host patch scripts with disjoint anchors, applied by the integrator in a fixed order and tested in memory in both orders. | §5.3 |
+| V5-D11 | **Help fits inside the caps** (O1 default). The one new route gets a minimal guide (measured draft 1,585 B serialised) funded by trimming existing help text; per-file caps may move between files only with the sums unchanged; no new screenshots. If that cannot be done, `testlog` ships without a route (§6 O5 fallback). | §7 |
+| V5-D12 | **Naming rule** (CLAUDE.md): no company, product, vendor, site or domain in code, comments, labels, help, tests, fixtures, commits or this plan; methods by their authors; file types as ".docx" / ".xlsx"; "on supported desktop browsers" for file handlers. A `v5-names.test.js` greps every 5.0 file with the banned list of `tests/wellperf-names.test.js`. | §5.4 |
+| V5-D13 | **Frozen fixtures stay frozen.** No lane edits `tests/_wts-*`, `tests/_wp-v42/`, `tests/_welldyn-shapes.js`, `tests/_wellperf-shapes.js`, `tests/_buildup-shapes.js`, `tests/_dfit-shapes.js`, `tests/_acct-shapes.js`, `tests/_pvt16-v43.js`; the eight `_v5-l*-shapes.js` are frozen from Wave 0 and hash-pinned by `v5-shapes.test.js`. | §3.0 |
+
+---
+
+## 1. Scope
+
+### 1.1 What 5.0 does (user stories; each is an acceptance item in the named test file)
+
+| # | Story | Item | Test file |
+|---|---|---|---|
+| US1 | I log hourly readings (choke, WHP / WHT, casing, separator P / T, meter readings or rates, gas orifice readings, BS&W, sand, H2S / CO2, chlorides, remarks) and see net rates, GOR / WGR / CGR and cumulatives per flow period. | #1 | testlog-engine, testlog-page |
+| US2 | A period shows "stable" against my tolerance; the clean-up panel tracks BS&W, solids, chlorides, load fluid recovered and the WHP trend against my criteria (advice, not a standard). | #1 | testlog-engine |
+| US3 | Data checks flag gaps, frozen values, dual-gauge disagreement, clock offset, phase mass balance and rate vs choke consistency. | #1 | testlog-engine |
+| US4 | I send the periods to PRiSM (events / rate history), to Gas Deliverability and to Well Performance test points; a sampling row records the bottle and the separator conditions. | #1 | testlog-handoff |
+| US5 | Each reported rate and the GOR carry ±U95 with a budget table (share per input); a multiphase meter is reconciled against the separator. | #2 | uncert-engine, uncert-page |
+| US6 | I import a contractor spreadsheet / gauge ASCII / LAS file with a column mapper that detects units, day-first or serial dates and the site time zone, and I save the mapping. | #12 | import-engine, import-adapters |
+| US7 | Before the job I plan flow and shut-in durations from objectives (end of storage, radial flow, r_inv to a boundary, late-time Δp vs gauge resolution), see P10 / P50 / P90 times, the flared volume, and a gauge check. | #3 | prism-design |
+| US8 | I check in-place volume with a material balance (oil F vs Eo + Ef,w, gas p/z, drive indices, aquifer models). | #7 | prism-matbal |
+| US9 | I match production data on decline type curves and get k, skin / xf, drainage radius and in-place; gas uses pseudo-time. | #8 | prism-rtatc, prism-gaspt |
+| US10 | I export the final report as PDF or .docx with a document number, revision, logo, numbered sections, objectives vs achieved, flow-period table with ±U, samples, data quality, a Prepared / Checked / Approved block and a fingerprint; "Check report" tells me whether a file changed since export. | #4 | report-v5, docx, audit |
+| US11 | I see which methods are verified, provisional or model assumptions, where each is used and which test pins it. | #6 | methods-register |
+| US12 | I screen annulus pressure limits per annulus with every limit shown and the governing one named. | #9 | wp-integrity |
+| US13 | Large projects no longer evict snapshots; I install the web app and it works offline; I see the storage use. | #10 | store-*, shell-v5 |
+| US14 | Long fits and runs no longer freeze the page. | #11 | async-* |
+| US15 | A job dashboard, a command palette (Ctrl/Cmd+K), one Settings view, stale-result chips and a phone pass. | #13 | shell-v5 |
+| US16 | The audit minors that no 4.x batch fixed are closed. | #14 | per owning lane |
+
+### 1.2 Baseline: done before 5.0 (not re-planned)
+
+| Done in | What | 5.0 relies on it for |
+|---|---|---|
+| 4.6.2 | regenerated simulator golden / identity pins; build-up header units; large gauge files without overflow | stable pins before lanes branch; the import lane builds on the header-unit reader |
+| 4.7 | one number formatter `WTS_numFormat` (decimal comma), locale-safe CSV / JSON + Unit column; units batch (`pressureA`, Sm³ basis); PRiSM undetermined-parameter flags; DFIT band re-centring; CI workflow `web-ci.yml` and `accept-test --workers`; accounts notice (accounts-5), duplicate `sandLoading` key (crosscut-11) | every number L1 / L2 / L7 write or read; CI per lane |
+| 4.8 (planned, lane briefs) | **safety**: one shared hydrate engine (Hydrate page = view over Chemical Injection), one shared separator engine with an L/D / settling check, line-heater gas duty and J-T target, real-gas ESD pilots, Liquid Line Cd / flammability basis. **metering**: local atmospheric pressure, AGA-3 μ / k inputs and factor table, AGA-3 Z on the shared gas PVT engine, MCF strapping + CTL, GOR-QC meter type. **sim**: Beggs & Brill burner-line option, multiphase choke option, design-vs-live table, batch meter factor, rig-up-aware steady block, speed-lag report. **livedata**: time-weighted averages, more units incl. standard gas volume, one metric display path, cumulative volumes per tag, alarm CSV, flat-line alarms. **wddfit**: Well Dynamics failed-step recovery, Well Dynamics → PRiSM shut-in hand-off, DFIT ↔ Build-up cross-check. **polish**: phone header, levels canvas on a phone, lazy loading (only if ≥ 10 % gain), README, removal of unused generated bundles and the dead `renderDCA` / `renderPTA`, the 3-D dispose race | 5.0 does **none** of these again. L1 uses the 4.8 metering inputs (atmospheric pressure, μ / k) through `WTS_aga3_compute`; L2 budgets the 4.8 factor table; L5 registers the 4.8 shared hydrate engine's methods; L6 builds on the 4.8 lazy-init structure. Each dependency is a §11 re-check. |
+
+### 1.3 What 5.0 does NOT include
+
+| Not in 5.0 | Why / where it goes |
+|---|---|
+| Live wellsite supervision, live shut-in advice, DFIT live co-pilot | needs #3 objectives and #11 workers first; 5.1 on the historian event feed (no polling). An **offline** "is this build-up long enough?" check is a #3 stretch (§4.3). |
+| Any simulator change (31 / 32 / 38, host `calcWTS`) | Round-7 workstream; the scope's B1 simulator bullets ("Sep → Flare" segment, silently replaced inputs) move there (critic D1). `wts-calc-golden.js --check --time` must be unchanged. |
+| A default-method switch (H&B oil, Gray gas, average T-Z dry gas) | O3: only with a reproduced book example + owner approval + a "previous defaults" identity pin — a later release |
+| CO2 injection wells, rod pump / plunger / PCP / jet pump, wax / asphaltene / corrosion / slugging / pigging | provisional screening or XL; 5.x |
+| New PRiSM models (multi-frac horizontal trilinear, changing storage), multi-well deconvolution, numerical PTA | NONE FOUND verified; slow fits until #11 lands |
+| Plausible-alternatives card (R10) | lives in `13-auto-match.js`, owned by L6 in 5.0; 5.0.x |
+| DFIT 3.4b, Build-up calibration follow-ups | large, provisional |
+| Accounts Phase 2 / 3, sharing, read-only links, server countersign of the journal | web only, server capacity, legal facts pending (O8) |
+| Industry data-exchange export, MQTT / REST pull in the bridge, OPC UA | need a bridge release / schema pin; 5.1 |
+| Photo capture in the log, translations, light theme, app-wide undo, PRiSM metric display | project size / help caps / large surface |
+| Closed-chamber / DST rate page (C21) | no page today; NONE recorded for D17; 5.x |
+| Flaring event log, sour / CO2 per node, sampling QC card | regulation text to re-verify; testlog captures separator conditions at sampling so a later card has the data |
+| Strict CSP / security pass, host calculator refactor | after CI; quota on the live site |
+| Real-device iOS checks | need a Mac / device; before the App Store upload if one is available (§8) |
+
+---
+
+## 2. Architecture
+
+### 2.1 Numbering and placement (checked on `f47/int`)
+
+- **Round 9** discovers `^4[0-9]-calc-[\w.-]+\.js$` (no FILES list; ties sort by name). All new plug-ins and data modules are Round 9.
+  `40-calc-store.js` sorts before the calculators that may read it at call time (nothing reads it at load).
+- **Round 8** uses an explicit FILES list (`concat-round8.js`, only the lead edits it); no other concat script globs `3N` / `5N` names
+  (rounds 2 / 3 / phase 3+4 have explicit lists; round 10 matches `^6[0-9]-`), and `tests/_harness.js` builds Round 8 from that list.
+  New names: `35-rta-tc.js` (after `35-rta-dca.js`), `39-prism-design.js` (after `39-prism-fieldtools.js`), `52-prism-matbal.js`
+  (after `52-prism-gas.js`) — the lead adds all three at Wave 0 (missing files are skipped with a warning until the lane lands).
+- **Round 10** (`6N-*`) has no free number (60–69 used); 5.0 adds no Round-10 file.
+- **Sidebar** (≤ 8 rows per group, `tests/sidebar-nav.test.js`): Well Test & Flowlines 6 → 7 (`testlog`). Every other 5.0 feature is a card,
+  a PRiSM tool / panel, a header overlay or a Help-page section: Test System Safety and Fluids & Utilities stay full at 8, Metering &
+  Chokes 7, Production & Reservoir 6. No hub change (`__NAV_HUBS` untouched).
+- The scope's per-contract fixture names (`_testlog-shapes.js`, `_report-shapes.js`, …) are replaced by one fixture per lane; a
+  cross-lane contract lives in its owner's file: readings / periods → L1; uncertainty and import → L2; design / material balance → L3;
+  RTA → L4; methods register and integrity → L5; store and async → L6; report sections, journal, fingerprint → L7; page status,
+  palette, settings → L8.
+
+### 2.2 Lanes and file sets (disjoint)
+
+| Lane | Items | Creates | Edits (owned in 5.0; nobody else touches them) |
+|---|---|---|---|
+| **L1 Operations** | #1 (+ critic E5, E6, E8, C46) | `49-calc-testlog.js` (page, route `testlog`, ids `tl_*`), `49-calc-testlog-engine.js` (`WTS_testlog`), tests `testlog-engine`, `testlog-page`, `testlog-handoff`, `testlog-report` | — (reads `WTS_proving_compute`, `WTS_aga3_compute`, `WTS_sandErosion_compute`, `PRiSM_addEvent`, `WTS_gasdeliv_model`, `WTS_wp_match`, `WTS_import`, `WTS_uncert` at call time) |
+| **L2 Metering confidence + import** | #2, #12 (+ E2 gauge-to-gauge / datum correction), B1 metering parts in its files, B7 | `49-calc-uncert.js` (`WTS_uncert`), `49-calc-import.js` (`WTS_import`), tests `uncert-engine`, `uncert-page`, `import-engine`, `import-adapters`, `livedata-v5` | `49-calc-proving.js`, `49-calc-sepqc.js` (uncertainty / reconciliation cards), `07-data-enhancements.js` (import functions only), `49-calc-buildup-data.js` (import adapter), `47-calc-historian.js` (importer, B7 timers, the OPFS-pool `isReady` guard noted in PROJECT-NOTES 4.7), `60-modbus-core.js`, `61-modbus-station.js`, `62-modbus-page.js`, `63-wellos.js` (B7 minors) |
+| **L3 PRiSM design + material balance** | #3 (+ E7 stretch), #7 | `39-prism-design.js` (`PRiSM_design`), `52-prism-matbal.js` (`PRiSM_matbal`), tests `prism-design`, `prism-matbal` | `39-prism-fieldtools.js` (gauge advisor: range, temperature rating, memory / battery vs schedule; reuses the existing resolution check) |
+| **L4 RTA + PRiSM large records** | #8 (+ R13, R15), C11 for 34, the 4.6.2 large-file open item, B4 prism-11 (the audit's independent-reference scripts as tests) and dfit_buildup-7 (investigate the +4 % k on noise-free data; record; a fix in 53 is 5.0.x since 53 has no 5.0 owner) | `35-rta-tc.js` (`PRiSM_rtaTC`), tests `prism-rtatc`, `prism-gaspt`, `prism-34perf` | `35-rta-dca.js`, `52-prism-gas.js`, `34-semilog-skin.js` (O(n) Bourdet derivative, bounded IARF search on large records) |
+| **L5 Methods, verification, integrity** | #5, #6, #9, B5, B6 (+ async buttons of Well Dynamics / Studies) | `49-calc-methods.js` (`WTS_methods`), `49-calc-wp-integrity.js` (`WTS_wp_integrity`), tests `methods-register`, `d17-sprint`, `wp-integrity` | `49-calc-wp-vlp.js` (BENCH rows), `49-calc-wp-ipr.js`, `49-calc-wp-system.js`, `49-calc-wellperf.js` (B5 + one integrity card mount via `WTS_wellperf_ext`), `49-calc-wp-studies.js`, `49-calc-welldyn.js`, `49-calc-wd-*.js` (B6 only), `40-calc-tubulars.js` (additive rating fields), `16-pvt.js` (`PRiSM_pvt_corrInfo` only), `54-prism-skin.js` (Karakas-Tariq table metadata only), the Hydrate engine file left by 4.8 (`25-hydrate.js` today; register entries + the B2 hydrate minor), `wellperf-validate.js`, `welldyn-validate.js` (method-table export only) |
+| **L6 Platform core** | #10 (store), #11, B4 prism-08 (dataset over quota), C11 for 13, C22 (sandface channel rename) | `40-calc-store.js` (`WTS_store`), `49-calc-worker.js` (`PRiSM_runAsync`), tests `store-engine`, `store-migrate`, `store-project`, `async-identity` | `29-project-save.js`, `29-multiwell.js`, `19-data-managers.js`, `67-cloud-sync.js` (vhash over the store mirror only; inside its ACCT block), `05-regression.js`, `13-auto-match.js`, `17-deconvolution.js` (thin async wrappers; O(n) derivative in 13), `perf-baseline.json`, `perf-budget.js`, `tests/_harness.js` (after the Wave-0 hooks) |
+| **L7 Reports 2.0** | #4 | `prism-build/v5-report-host-patch.js`, `49-calc-docx.js` (`WTS_docx`), `49-calc-audit.js` (`WTS_audit`), tests `report-v5`, `docx`, `audit`, `report-snapshots` | `36-report.js` (PRiSM report sections + the `PRiSM_reportSectionsExtra` renderer; the hook stub is a Wave-0 lead edit), `30-quick-report.js` (one PDF path, sign-off block in the Quick Report) |
+| **L8 Workbench, installable, close-out** | #13 (+ E1 stale chips), #10 installable part, #14 leftovers: B1 host metering (metering-06 / -07), B2 (not hydrate), B3, B4 (buildup trend, DFIT rail), B8 (focus outline, sign-up dialog height), B9 settings offer, C41, D1 docs, UX16 | `prism-build/v5-shell-host-patch.js`, `prism-build/v5-calc-host-patch.js`, `manifest.webmanifest`, `icons/` (192, 512, maskable 512 PNG), tests `shell-v5`, `calc-v5-minors`, `install-v5` | `sw.js`, `prism-build/publish-site.js` (allow-list + types; CSP already has `worker-src 'self' blob:`), `ios-app/scripts/sync-from-main.js` (strip the manifest link), `ios-app/ios-additions/ios-styles.css` (palette / settings safe-area rules), `50-a11y.js`, `23-esd-hipilot.js`, `24-esd-lopilot.js`, `26-liquidline.js`, `27-pipelife.js` (B2 minors not done by 4.8), `49-calc-buildup-trend.js`, `59-prism-dfit-ui.js` (B4 rail), `66-account.js` (B8 dialog height only, ACCT), `docs/ROADMAP.md`, `wiki/` (reconcile or retire) |
+| **Integrator / lead** | Wave 0, help, release | `prism-build/tests/v5-shapes.test.js`, `v5-names.test.js`, `v5-patches.test.js` | host (`__NAV_ORDER`, `RELEASE_NOTES`, version label fallback, applying patches), `concat-round8.js` FILES, `smoke-test.js`, `33-pta-core.js` + `29-project-save.js` STATE_FIELDS / PRISM_KEYS (Wave 0 only: `design`, `matbal`, `rtaMatch`), the `PRiSM_reportSectionsExtra` stub in `36-report.js` (Wave 0 only), `22-units.js` (categories requested by lanes, B9 bar / barg / MPa), `tests/_harness.js` hooks (Wave 0), `tests/sidebar-nav.test.js`, every help module + `help-content.test.js` CAPS, `help-shots.js` recipes, generated files, CLAUDE.md, PROJECT-NOTES.md, `ios-app` version files |
+
+Load: L5, L6 and L7 carry the riskiest work; L1–L4 are M–L. If capacity is short: palette + job dashboard (L8) → 5.0.x first, then
+#8 RTA stems (L4) → 5.1. The headline (#1–#4) survives either cut.
+
+### 2.3 Data flow
+
+```
+ readings (typed / pasted / WTS_import / "fill from historian" on a button press)
+     │                                      WTS_uncert.budget ──► period.u95
+     ▼                                              ▲
+ WTS_testlog.compute(rows, setup) ──► rows with net rates ──► WTS_testlog.periods() ──► PERIOD[]
+     │  (WTS_proving_compute, WTS_aga3_compute,            │        │          │           │
+     │   WTS_sandErosion_compute)                          │        │          │           └► L8 dashboard phases
+     ▼                                                     │        │          └► L7 report: readings / periods / samples / quality
+ WTS_testlog.validate() ──► FINDING[]                      │        └► Gas Deliverability points, WTS_wp_match test points (copy, user action)
+                                                           └► PRiSM_addEvent (open / close / choke / rate / sampling) → PRiSM rate history (C2)
+ PRiSM_design.plan(spec) ──► objectives ──► L7 "objectives vs achieved"
+ PRiSM_matbal / PRiSM_rtaTC ──► PRiSM_reportSectionsExtra ──► 36 report + Quick Report
+ WTS_methods.list() ◄── queue + wellperf / welldyn method tables + PRiSM_pvt_corrInfo + PRiSM_dfit_cal
+ WTS_store ◄── 29 project save / multi-well, report snapshots, testlog rows (mirror = synchronous reads)
+```
+
+---
+
+## 3. Frozen contracts (Wave 0)
+
+### 3.0 Common rules
+
+- Each lane's contract is its fixture `prism-build/tests/_v5-<lane>-shapes.js` (plain data: field lists with units, storage keys, events,
+  APIs, cases with hand-computed expected values; `expected:null` + a note where no hand or published value exists). `v5-shapes.test.js`
+  (lead, Wave 0) pins each file by SHA-256 and checks that every API named in a fixture exists on `window` once its lane has merged
+  (before that, the Wave-0 stub returns `{ok:false, code:'NOT_BUILT'}` and pushes its name to `window.__V5_STUBS`; the smoke test lists the
+  stubs as a warning, not a failure, until the release gate, where the list must be empty).
+- Engines are field units (psia / psig named, °F, STB/d, Mscf/d, bbl, ft, in, md, cp, h; time in h unless a field says s or ms);
+  display goes through the units layer (`_uFmt`, tagged inputs, `WTS_numFormat`). New unit categories are requested from the integrator
+  at Wave 0 (`22-units.js`, Round 4) — none is expected beyond B9's bar / barg / MPa presets.
+- Results `{ok, errors[], warnings[{code, msg}]}`; nothing throws on user data. No timers (one-shot `setTimeout(0)` mounts excepted, as
+  today), no polling, no function wrapping. Cross-file calls are resolved at call time (`typeof G.X === 'function'`, else
+  `{ok:false, code:'MISSING_ENGINE'}`), so load order never matters.
+- A contract change goes through the lead: a §10 record, a fixture version bump (`VERSION` string) and a new hash in `v5-shapes.test.js`.
+
+### 3.1 L1 — readings, periods, findings (`_v5-l1-shapes.js`)
+
+- `WTS_testlog.compute(rows, setup) → {ok, errors, warnings, rows:[row + {oil_stbd, gas_mscfd, water_bwpd, gor_scf_stb, …}]}`;
+  `WTS_testlog.periods(rows?, opts) → PERIOD[]`; `WTS_testlog.validate(rows?, tol) → FINDING[]`; `WTS_testlog.cleanup(rows?, criteria) →
+  {ok, advisory:'complete'|'not yet'|null, items[]}` (labelled "your criteria — not a standard"); `WTS_testlog.reportModel(opts)`;
+  `WTS_testlog.toPrism(periodIds)`; `WTS_testlog.toGasdeliv(periodIds)` / `toWpTests(periodIds)` (return rows in the target's own
+  input shape; the page offers "Copy to …", never writes another page's storage silently).
+- Row fields (all of E5 included): `t, clock, period, kind, event, choke_64, ck_leg, whp_psig, wht_F, csg_psig, dsc_psig, dsc_F,
+  sep_psig, sep_F, oil{mode:'meter'|'rate'|'tank', m0_bbl, m1_bbl, interval_min, rate_stbd, tank_dip_in, mf, api_obs, t_obs_F, shrink},
+  gas{mode:'orifice'|'rate', D_in, d_in, hw_inH2O, ps_psig, tf_F, sg, co2_pct, h2s_pct, n2_pct, rate_mscfd}, water{…}, bsw_pct,
+  sand_pptb | sand_lbd, h2s_ppm, co2_pct, cl_ppm, gauge{whp, csg, bh}, sample{id, kind}, remark`.
+- Frozen rules: **R-CUM** (a rate on row i applies to (t_{i−1}, t_i]; the first row of a period adds no volume), **R-STAB** (the last
+  `window_rows` rated rows within ±tol % of their mean, per channel), **R-NET** (= the Oil & Gas / Proving chain, CTL Table 6A).
+- Storage: `wts_page_testlog` (scalars, autosave); rows in `wts_testlog_rows` (≤ 400 kB through `WTS_lsSet`) until L6 lands, then
+  `WTS_store` key `testlog/<wellId>` with the mirror; per-well through `WTS_wells` like other well-scoped keys; travels in project files.
+- Event: `document` `wts:testlog-changed` `{wellId, rows, periods}`. Registry entry `testlog` (group Well Test & Flowlines, icon a
+  numeric entity, title "Test Data Sheet", optional `status()` per §3.8). `WTS_state.testlog = {ok, periods, findings, ts}`.
+
+### 3.2 L2 — uncertainty and import (`_v5-l2-shapes.js`)
+
+- `WTS_uncert.combine(rows)`, `.budget({basis, inputs, u_pct})`, `.perturb(fn, x0, u_pct, opts)` (central differences, h = 1e-4
+  relative), `.reconcile({mpfm, sep})` (normalised error En, |En| ≤ 1 consistent). BUDGET =
+  `{ok, errors, warnings, U95_pct, k:2, rows:[{name, u_pct, S, contrib, share}], verified:false, basis, label}`; `label` is always
+  "screening estimate — input uncertainties are your judgement". `WTS_state.uncert` holds the last budget per page.
+- `WTS_import.map(table, template) → {ok, errors, warnings, columns[{src, key, unit, cat, factor, offset}], t_ms, rows, tz, template}`,
+  `.detect(table)`, `.las.read(text)` / `.las.write(obj)` (LAS 2.0; LAS 3.0 test-section read only). Templates
+  `{id:'u…', name, dayFirst, decimalComma, tz:'+hh:mm'|null, columns[{match, key, unit}], skipRows, sheet}` in the device pref
+  `wtspref_import_templates` (≤ 30). Gauge headers keep the 4.6.2 rule (gauge + atmosphere where the target is absolute; 4.8 local
+  atmospheric pressure when set — §11 re-check). Gauge-to-gauge difference and datum (gradient) correction (E2) are `WTS_import.datum(ds,
+  {from_ft, to_ft, grad_psi_ft})` and `.gaugeDiff(a, b)` — arithmetic, D17 N/A.
+
+### 3.3 L3 — test programme and material balance (`_v5-l3-shapes.js`)
+
+- `PRiSM_design.plan(spec) → PLAN` (forward runs of shipped `PRiSM_MODELS` only; sweeps seeded by `PRiSM_rng`; runs as a Job through
+  `PRiSM_autoInterp.drive`, and through `PRiSM_runAsync` once L6 lands). Objectives `wbsEnd | radial | rinv | dpResolve | boundary`;
+  outputs P10 / P50 / P90 times, flaring totals (`WTS_flareghg_compute`), gauge advice, `shortcuts` off by default (each `verified:false`).
+- `PRiSM_matbal.oil(input) / .gas(input) / .aquifer(input)`; fit forms `F_vs_Et_origin`, `F_over_Et_vs_We_over_Et`, `p_over_z`; every
+  result `verified:false` with the provisional label. Reuses 16-pvt Bo / Bg / Rs / z and the forward tank terms of `WTS_wp_cases` (its forecast `tank` spec)
+  (read only; no duplicate formula).
+- Registration: Tools entries through `PRiSM_toolCatalogueExtra` (`{id, fn, group, title, sub, modes}`: `design` → `PRiSM_renderDesignTool`, `matbal` → `PRiSM_renderMatbalTool`), a Tab-2 panel through `PRiSM_registerTabPanel`,
+  report blocks through `PRiSM_reportSectionsExtra` (§3.7). State in `wts_prism_state` under the new STATE_FIELDS `design`, `matbal`
+  (lead adds them to 33 `STATE_FIELDS` and 29 `PRISM_KEYS` at Wave 0).
+
+### 3.4 L4 — RTA (`_v5-l4-shapes.js`)
+
+- `PRiSM_rtaTC.stems(family, opts) → STEM[]` (families `fetkovich | blasingame | agarwalGardner | npi`; radial stems from the existing
+  Laplace kernels with a constant-pressure inner condition; one named dimensionless convention per plot), `.match(rtaData, opts) → MATCH`
+  (C5-style overlay match; `st.rtaMatch`, STATE_FIELD added at Wave 0), `.qc(ds)` (production-data QC). `PRiSM_gas_pseudoTime(ds, well)`
+  in 52 replaces the two "not available yet" branches of 35 (material-balance pseudo-time with the average-pressure iteration).
+  Arps stays the default decline.
+
+### 3.5 L5 — methods register, integrity (`_v5-l5-shapes.js`)
+
+- Queue pattern (works from any round, before or after `49-calc-methods.js` loads):
+  `G.WTS_methods = G.WTS_methods || {queue: []}; (G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); })(entry)`.
+  Entry `{key, module, title, status:'verified'|'provisional'|'assumption', kind:'method'|'assumption', source, test, usedBy[], isDefault}`.
+  `WTS_methods.list(filter)` drains the queue **at read time** and collects (rules R-M1…R-M4) the wellperf / welldyn method tables (exported
+  by their engines; the validate tools read the same export), `PRiSM_pvt_corrInfo` and `PRiSM_dfit_cal`. `source` holds a publication
+  citation only. `WTS_methods.badge(key)` gives the one badge text every module uses; `WTS_methods.render(el)` draws the register view,
+  reached from a link on the Help page (one line in `49-calc-help.js`, integrator) and from the dashboard.
+- `WTS_wp_integrity.compute(model, opts)` (per annulus: limits `[{kind:'burst'|'collapse'|'shoe'|'wellhead', psi, basis}]`, governing,
+  `maasp_psi`, `verified:false`, label "screening — not a design certification"); `.sustained(log)` for the bleed-down / build-up log.
+  Tubular ratings are **additive** fields on `WTS_tubulars` entries (`grade, Yp_psi, burst_psi, collapse_psi, source:'table'|'barlow'`);
+  `tests/_wp-v42/` is untouched and FI1–FI9 still pass. Integrity inputs live in the additive `integrity` key of `wts_wellperf_model`.
+
+### 3.6 L6 — store and async (`_v5-l6-shapes.js`)
+
+- `WTS_store.init / get / put / list / remove / usage / getSync / migrate` (§ fixture). Keys `'<area>/<id>'`; areas `well`, `snap`,
+  `prism`, `testlog`. The migration writes the marker `wts_store_m1` last and never removes a localStorage key before the copy re-reads
+  equal; the project payload (new public `WTS_project.payload()`, a synchronous wrapper of 29's internal `_buildPayload`, added by L6) reads the mirror so a project file is byte-equal at the `wts_*` key level before and after.
+  `WTS_cloudSync` vhash is computed over the same collected object (unchanged for the same content; `node server/test/run.js` in the gate).
+- `PRiSM_runAsync({kind:'lm'|'automatch'|'deconv'|'wdRun'|'study', input, onProgress?, signal?}) → Promise<result>`, result deep-equal
+  to the synchronous function (`PRiSM_lm` / `PRiSM_fitPhysical`, `PRiSM_autoMatch`, `PRiSM_deconvolve`, `WTS_wd_engine` run, Studies job
+  runners of `WTS_wellperf_ext.studies`). Rules A1–A5 in the fixture.
+
+### 3.7 L7 — report model additions, journal, fingerprint (`_v5-l7-shapes.js`)
+
+- New `RT_TYPES` (host patch): `readings`, `periods`, `uncert`, `objectives`, `samples`, `quality`, `signoff`, `prismExtra`; the
+  built-in `final` template gains `objectives`, `periods`, `uncert`, `samples`, `quality`, `signoff` (order frozen in the fixture's
+  `SECTION_TYPES` keys); `daily` gains `periods`. Each renders into the existing report model (`sections[{title, items[{type:'kv'|'note'|
+  'table'|'img', …, kind}]}]`), so PDF, PNG, Quick Report and the new `.docx` share one model.
+- `PRiSM_reportSectionsExtra` (array; stub added to 36 by the lead at Wave 0): `{id, title, order, when(), blocks()}` — L3 / L4 register
+  here and never edit 36.
+- Document settings `wtspref_report_doc` (device: company, logo ≤ 200 kB through `_safeImgSrc`, page size) and `wts_report_job` (docNo,
+  rev, objectives — project files). Sign-off `{role, initials ≤ 8, at, fingerprint, note}` (O7: initials only).
+- `WTS_audit.append / list / verify / chainHash` on `wts_audit_journal` (≤ 500 entries / 200 kB, oldest folded, Build-up recipe).
+- `WTS_report.fingerprint(model) → Promise<{hex16, full, algo}>` — rule R-FP in the fixture (§0 V5-D7).
+
+### 3.8 L8 — page status, dashboard, palette, settings, install (`_v5-l8-shapes.js`)
+
+- Optional registry flag `WTS_calcRegistry.<key>.status() → {state:'empty'|'inputs'|'result'|'stale'|'warn', at, text, next}`; host
+  routes get a generic status from `wts_report_snapshots` times (shell patch). Stale = an input the result depends on changed (Client &
+  Well Info, C1 well via `prism:well-changed`, base conditions, `wts_wellperf_model`) — event-driven, never changes an input (E1).
+- Palette: one index shared with the sidebar search (`sb-searching`), items `{id, kind:'page'|'action'|'well', label, keywords, run}`;
+  Ctrl/Cmd+K, header button on touch, combobox ARIA; never takes Ctrl+Z / Ctrl+Y / Ctrl+S.
+- Settings overlay keys: reused `wts_unit_system`, `wtspref_decimal_comma`, `wtspref_analytics_consent`, `wtspref_cloud_off` (ACCT);
+  new `wtspref_backup_nudge_at` (a nudge only on save / visibility change). `navigator.storage.persist()` only on a button press.
+- Install (web only): `manifest.webmanifest` (start_url `./well-testing-app.html`, display standalone, icons 192 / 512 / maskable 512,
+  file handlers for `.h2oilproj` and `.wdrun` "on supported desktop browsers"); the link tag is stripped from the iOS bundle.
+
+### 3.9 Wave-0 deliverables of the lead (before any lane branches; branch `v5/w0` from the 4.8 integration tip)
+
+1. The eight fixtures (this commit) re-checked against the 4.8 tree (§11), then `v5-shapes.test.js` (hash pins), `v5-names.test.js`
+   (banned list of `wellperf-names.test.js` over every 5.0 file incl. this plan), `v5-patches.test.js` (applies the three new host patches
+   plus `help-host-patch.js` / `wts-host-patch.js` in memory in both orders; anchors disjoint; idempotent).
+2. Stubs for every new file of §2.2 (single IIFE, namespace with `NOT_BUILT` functions, `__V5_STUBS`); the `testlog` registry entry with
+   a stub page; `'testlog'` in `__NAV_ORDER` after `'wts'`; `sidebar-nav.test.js` row list for Well Test & Flowlines updated (7 rows).
+3. `WTS_wells.meta(id, patch?)` in 29-multiwell (additive; the `tz` field for L2); `concat-round8.js` FILES + the three Round-8 names; `smoke-test.js` checks for the new namespaces (stub-aware); 33 `STATE_FIELDS` and 29
+   `PRISM_KEYS` + `design`, `matbal`, `rtaMatch`; the `PRiSM_reportSectionsExtra` stub (empty array + renderer no-op) in 36.
+4. Harness hooks (critic D4) in `tests/_harness.js`: `loadApp({idb:'fake'|'none'})` (reusing `tests/_idb-mock.js`),
+   `loadApp({worker:'shim'})`, `loadApp({hostPatches:[…]})`. After Wave 0, `_harness.js` belongs to L6 (reviewed by the lead).
+5. Report-model snapshot tests (`report-snapshots.test.js`) of the all / daily / final templates and 10 representative pages on the 4.8
+   tree, so L7 starts from a pinned model.
+6. A stub `testlog` guide (minimal, measured, no shot) and the help budget measurement of §7; check whether any help or dashboard text
+   states a page / tile count that the new route changes (help-host-patch H8 dashboard count) and budget the bytes.
+7. `RELEASE_NOTES` 5.0 placeholder entry (not shown until the release; `ver` stays 4.8 until §8).
+8. Spike W0-S1 (½ day, recorded in §10): how the worker gets its source in the single-file build — (a) the PRiSM round blocks cut from the
+   main script text between their sentinels at first use, or (b) the whole main script text captured once at load; criteria: worker
+   start ≤ 1.5 s desktop / ≤ 4 s phone, extra memory ≤ 150 MB, results bit-identical on the L6 fixture cases. If neither meets them, A2
+   (sliced main thread) is the 5.0 behaviour and the worker moves to 5.0.x.
+9. Checks on the 4.8 tree, recorded in §10.0: **W0-C1** whether the Tank page exports a strapping / dip engine L1 can call (else the
+   testlog tank mode is dropped); **W0-C2** the input shapes of `WTS_gasdeliv_model` test points and `WTS_wp_match.iprFromTest` (L1
+   hand-offs); **W0-C3** the field names of `WTS_aga3_compute` after the 4.8 metering lane (fixture L1-GAS-ID); every §11 row.
+
+---
+
+## 4. Lanes
+
+Each lane branches from the Wave-0 tip (`v5/int` after `v5/w0` merged) as `v5/<lane>`, works only on its files (§2.2), tests with
+`accept-test --sources` per file (full file names), never commits the built HTML or generated files, and adds a PROJECT-NOTES "5.0 (draft)"
+bullet. Gates per lane are listed below; the release gates are in §5.5. Budgets are container Node (vm harness) unless "Chromium" is said;
+phone ≈ 3× for planning.
+
+### 4.1 L1 — Operations: Test Data Sheet (#1)
+
+**Goal / outcome.** The wellsite engineer logs the test in one table and gets per-period net rates, GOR / WGR / CGR, cumulatives, a
+stability verdict, a clean-up advisory and data checks; periods feed PRiSM, Gas Deliverability, Well Performance, the report and the
+dashboard.
+
+**Page** (`49-calc-testlog.js`, route `testlog`, ids `tl_*`, plug-in contract of CLAUDE.md "Adding a calculator"): ① Set-up card (oil
+mode, meter factor, shrinkage, API / temperature for CTL, gas meter run D / d / SG / CO2 / H2S / N2, tolerances: window rows, tol %, gap
+h, frozen N, dual-gauge psi); ② readings grid (virtualised render of ≤ 400 visible rows, add / insert / delete row, paste a block,
+"Import…" through `WTS_import`, "Fill from historian" on a button press for chosen tags and a time range — no polling); ③ period table
+`#tl_res` (`.rbox` + `table.dtable`, ✓ / ⚠ verdicts, Notes box); ④ clean-up panel; ⑤ checks list; ⑥ hand-off buttons (Send to PRiSM,
+Copy to Gas Deliverability, Copy to Well Performance tests). Unit inputs tagged with existing categories (`pressure` gauge, `pressureA`,
+`temperature`, `liquidRate`, `gasRate`, `volumeReading`, `length`); the grid cells convert through `WTS_units` on read.
+
+**Engine** (`49-calc-testlog-engine.js`, pure, no DOM / storage): §3.1. Rates per row: oil `meter` → `WTS_proving_compute` audit chain
+(R-NET); `rate` → as typed; `tank` → dip × strapping of the Tank page engine if one is exported (Wave-0 check W0-C1), else rate mode
+only. Gas `orifice` → `WTS_aga3_compute` (with the 4.8 atmospheric pressure / μ / k inputs when present — §11), `rate` → as typed. Water
+and BS&W per the Oil & Gas page. Sand: `WTS_sandErosion_compute` on the reading's sand rate and the choke / flowline velocity (DNV default
+as the page). Validation: TIME_GAP, FROZEN, DUAL_GAUGE, CLOCK (clock vs t drift), MASS (oil + water vs total liquid meter when both read),
+CHOKE_RATE (rate vs bean through the choke page's correlation — **provisional**, inherits the correlation's D17 status, critic B4), RANGE.
+
+**Methods (D17).** No new method: R-NET = the shipped proving chain (MPMS 11.1 Table 6A CTL, tests exist); orifice gas = the shipped
+AGA-3 engine; R-CUM / R-STAB / validation = arithmetic on user tolerances (N/A; labelled "your criteria — not a standard"). Register
+entries: `testlog.stability` (assumption), `testlog.cleanup` (assumption), `testlog.chokeRate` (provisional, source = the choke page's).
+
+**Tests** (≈ +40): `testlog-engine` (every L1 case; R-CUM / R-STAB / R-NET; findings; GOR / WGR / CGR; tank mode if W0-C1 passes),
+`testlog-page` (render, autosave, Metric + decimal comma round trip, 400-row paste, report snapshot ≤ 60 kB, phone 390 px), `testlog-handoff`
+(PRiSM events with q; `PRiSM_rateHistory` periods equal the testlog periods; copy rows accepted by `WTS_gasdeliv_model` / `WTS_wp_match`;
+identity L1-GAS-ID and L1-OILGAS-ID), `testlog-report` (sections `readings` / `periods` / `samples` / `quality` from the model).
+
+**Gates.** smoke; the four files; `calc-g*`, `calc-proving*`, Oil & Gas and AGA-3 tests unchanged; `gui-sweep.js --route testlog` desktop
+and `--mobile` (no new errors).
+
+**Budgets.** compute 1,000 rows ≤ 50 ms; periods + validate ≤ 30 ms; first render ≤ 150 ms (Chromium); autosave ≤ 400 kB.
+
+**Risks.** Storage size before L6 (cap + notice); the advisory must never read as a regulatory criterion; hand-off targets' input shapes
+(W0-C2: the lead confirms `WTS_gasdeliv_model` test-point rows and `WTS_wp_match.iprFromTest` inputs on the 4.8 tree).
+
+### 4.2 L2 — Metering confidence + unified import (#2, #12, B1 metering parts, B7)
+
+**Goal / outcome.** Reported rates and the GOR carry ±U95 with a budget; a multiphase meter is reconciled per phase; every importer uses
+one column mapper with units, dates, time zones, decimal comma, saved templates and LAS.
+
+**Uncertainty.** `49-calc-uncert.js` (data module, no page). Budgets: orifice gas and liquid by `perturb` over `WTS_aga3_compute` (each
+input ± its u, S by central difference) and the analytic AGA-3 form as a cross-check; liquid meter (MF, CTL, CPL, BS&W, shrinkage) by
+`perturb` over `WTS_proving_compute`; GOR / WGR = RSS of the phase budgets (independent inputs; correlation not modelled — stated).
+Cards: "Rate uncertainty" on Proving (liquid) and on Sep QC (gas, GOR, MPFM reconciliation, standard-conditions check against PVT, drift
+between verifications). Period u95 for L1 through `WTS_uncert.budget` (L1 calls it; L2 does not edit L1).
+
+**Import.** `49-calc-import.js`: detection (header units incl. the 4.6.2 gauge rule, day-first vs month-first by the values, spreadsheet
+serial dates, ISO, decimal comma), per-well site zone (a NEW additive `tz` field in the `wts_wells` well entries, read / written through a NEW `WTS_wells.meta(id, patch?)` that the lead adds to 29-multiwell at Wave 0; default UTC with a warning), templates, drag-and-drop /
+paste, LAS 2.0 read / write, LAS 3.0 test-section read, gauge-to-gauge difference and datum correction. Adapters: PRiSM file loader
+(`07-data-enhancements.js` import functions), Build-up (`49-calc-buildup-data.js`), historian import (`47-calc-historian.js`); each keeps
+its current output for current files (identity).
+
+**B7 / livedata.** Re-check against 4.8 first (§11). If still open: "Log form data" becomes event-driven (record on a form change event,
+no 5 s interval; the simulator start / stop limit stays as recorded at 4.7), the demo-live timer runs only while its view is open and stops on
+leave (smoke no-pending-timer), the OPFS-pool `isReady` race guarded after release / dispose, `--allow-writes` hint on "Illegal function",
+metric labels when empty, unit spellings normalised in one table, semicolon tag CSV. O9 (Modbus config per well or per job): unchanged.
+
+**Methods (D17)** (all provisional in 5.0 — O10 default):
+
+| Key | Source | Status | Pinned |
+|---|---|---|---|
+| `uncert.combine` (RSS, k = 2) | AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) §1.12.5 Table 1-6 | provisional (badge) — the table reproduces exactly (L2-AGA-LIQ), but the 1990 text is not yet checked against the current edition | L2-AGA-LIQ |
+| `uncert.orificeGas` | same, Table 1-7 | provisional; formula rows give ±0.6634 %, printed ±0.67 % with a misprinted D row (0.0110 for 0.0011) — recorded in the method note | L2-AGA-GAS |
+| `uncert.liquidMeter`, `uncert.gor`, `uncert.mpfm` | NONE FOUND | provisional, display only (never an input to another calculation) | L2-PERT-1, L2-GOR-1, L2-REC-1 (arithmetic) |
+| `import.*` | N/A (conformance: own LAS round trip; golden import files) | — | L2-IMP-*, L2-LAS-1 |
+
+**Tests** (≈ +45): `uncert-engine` (L2 cases; perturb on AGA-3 vs the analytic sensitivities within 1e-3), `uncert-page` (cards on
+Proving / Sep QC, reports, Metric), `import-engine` (L2-IMP-*, LAS, templates, warnings), `import-adapters` (identity on the existing
+sample files of PRiSM, Build-up and historian imports), `livedata-v5` (B7 items, no pending timer after leaving the view).
+
+**Gates.** proving / sepqc / AGA-3 / PRiSM import / Build-up data / historian / modbus / wellos tests unchanged; smoke timer check.
+
+**Budgets.** a gas budget (≈ 20 AGA-3 evaluations) ≤ 20 ms; import 100k rows ≤ 3 s (Chromium), detection ≤ 50 ms.
+
+**Risks.** Users reading the budget as fiscal-grade (label); parser regressions (identity tests first); the 4.8 AGA-3 factor table shape
+(§11).
+
+### 4.3 L3 — PRiSM test programme designer + material balance (#3, #7)
+
+**Designer** (`39-prism-design.js`, Tools drawer entry "Test programme", modes `*`): schedule editor (flow / shut-in periods with rates),
+objectives, sweep of h, φ, ct, μ (± %, n ≤ 64, seeded), forward runs of the chosen shipped model (each model keeps its own D17 status),
+objective times per period with P10 / P50 / P90, r_inv by the existing 948 form (34), late-time Δp rate vs the gauge resolution and drift,
+flaring of the plan (`WTS_flareghg_compute`), gauge advice (39 register: range, temperature rating, memory / battery vs the schedule, the
+existing resolution check reused — critic A1), printable programme (report blocks via `PRiSM_reportSectionsExtra`). Shortcut formulas
+(end of storage etc.) off by default, provisional. Reuse the DFIT designer's sweep / P50 structure (58) as a pattern, not its code.
+Stretch (E7): "Is this build-up long enough?" on loaded data with `PRiSM_autoInterp` reach / IARF window against the objectives.
+
+**Material balance** (`52-prism-matbal.js`, Tab-2 panel "Material balance" + Tools entry): paste a p / cumulative table; oil F vs Eo +
+Ef,w (Havlena-Odeh forms), gas p/z (with the overpressured correction as an option), Campbell / Cole diagnostics, drive indices; aquifers
+Fetkovich pseudo-steady state, van Everdingen-Hurst, Carter-Tracy with alternatives shown (non-uniqueness). Names: never the short commercial-looking abbreviation in ids
+(critic F1): `PRiSM_matbal`, `prism_mb_*`.
+
+**Methods (D17).**
+
+| Key | Source | Status / evidence |
+|---|---|---|
+| `design.forward` | shipped models | inherits each model's status |
+| `design.rinv` | existing 34 form (948 constant) | unchanged status; L3-RINV-1/2 pin the arithmetic |
+| `design.shortcuts` | test-design chapters of SPE Monograph 5 / textbooks (numbers not retrieved) | provisional, off by default |
+| `matbal.oilUndersat` | Havlena & Odeh (1963) form; course-notes example (field unnamed): pi 3,685 psia → 3,188 psia, N = 257 MMSTB best line | provisional (O11): F and Eo of the last step reproduce by hand (L3-MB-F), cw / cf / Swi and the regression form not yet sourced (L3-MB-N expected:null) |
+| `matbal.gasPz`, `matbal.overpressured`, `matbal.gasCap`, `matbal.aquifer.*` | Fetkovich (1971), van Everdingen & Hurst (1949), Carter & Tracy (1960) (recalled) | provisional; synthetic self-consistency only (L3-MB-PZ) |
+
+**Tests** (≈ +30): `prism-design` (L3 design cases, determinism, Job slicing, no pending timer, flaring identity), `prism-matbal`
+(L3-MB cases, aquifer alternatives listed, provisional labels, report blocks).
+
+**Gates.** smoke (PRiSM_MODELS count unchanged at 46); every `prism-*` test; `dfit-*` designer tests unchanged.
+
+**Budgets.** homogeneous sweep n = 64 ≤ 3 s as a Job (≤ 50 ms per slice); horizontal-family sweep allowed only through `PRiSM_runAsync`
+or with a "slow" notice; MB fit ≤ 20 ms.
+
+**Risks.** r_inv read as a hard limit (label); scope creep into a full job planner (keep PRiSM + flaring + gauges); provisional N read as
+booked reserves (label).
+
+### 4.4 L4 — RTA completion + PRiSM large records (#8, C11 in 34, 4.6.2 open item)
+
+**RTA** (`35-rta-tc.js` + edits in 35 / 52-gas): Fetkovich, Blasingame (rate, integral, integral-derivative), Agarwal-Gardner and NPI
+stems; radial stems from the existing Laplace kernels with a constant-pressure inner condition (reD 4 … 10,000), depletion stems from Arps
+in dimensionless form; overlay match with drag (C5 style) → k, S or xf, re, N or G; gas material-balance pseudo-time with the average-
+pressure iteration (closes the two "not available yet" messages); production-data QC (rate vs pressure consistency, allocation sanity);
+dynamic drainage area (R15) as a derived output. One dimensionless convention per plot, named on the plot.
+
+**34 large records.** O(n) Bourdet derivative in 34 (bit-identical, precedent `dfit-hooks` H1); the IARF window search runs on ≤ 2,000
+log-thinned points for larger records (records ≤ 2,000 points unchanged bit for bit) — closes the 4.6.2 open item (20k rows ≈ 10.5 s,
+130k ≈ 412 s on dataset commit). Re-check first that 4.8 did not already change it (§11).
+
+**Methods (D17).** Palacio & Blasingame (1993), Fetkovich (1980), Blasingame, McCray & Johnston (1991), Agarwal et al. (1999), Mattar &
+Anderson (2005) — NONE FOUND with a published worked example → every stem, match and gas form `verified:false`, provisional; Arps stays
+the default decline (L4-ARPS-DEFAULT). Stems are checked by definition (L4-ARPS-*, L4-BLAS-*) and self-consistency (L4-STEM-LAPLACE).
+
+**Tests** (≈ +30): `prism-rtatc`, `prism-gaspt` (L4-TA-CONST, convergence, gas FMB now available), `prism-34perf` (L4-34-ID identity on
+every existing fixture; 20k-row commit time — target set from the measurement, proposed ≤ 1 s Chromium), `prism-refs` (prism-11: the audit's
+independent reference calculations as tests; dfit_buildup-7 investigation recorded).
+
+**Gates.** existing RTA / gas / semilog / skin / Build-up tests identical; `buildup-validate.js` benchmark snapshot unchanged (34 is in its
+path); file 55 untouched.
+
+**Budgets.** stems for one family ≤ 500 ms cold, cached afterwards; match drag ≤ 16 ms per frame.
+
+**Risks.** Author conventions differ (pin one per plot); the gas iteration may not converge on noisy data (bounded iterations, warning).
+
+### 4.5 L5 — Methods register, verification sprint, well integrity (#5, #6, #9, B5, B6)
+
+**Register** (`49-calc-methods.js`): §3.5. Every module's provisional / assumption items registered by the lane that owns the file
+(one-line queue pushes against the frozen contract); L5 registers the Well Performance, Well Dynamics, PVT, skin, hydrate entries and
+collects the tables. Files with no 5.0 owner (Chemical Injection 49-calc-cheminj*, DFIT 56–58, Build-up 49-calc-buildup-*, gas lift
+49-calc-gaslift.js, 53 / 55) are registered **centrally** in `49-calc-methods.js` (a table with their keys, read against their own
+exported metadata where it exists) — no edit to those files. View: a table with filters (module, status, default), "where used" and "pinned by" columns, reached from the Help
+page and the dashboard. O4 default: one label, a `kind` column.
+
+**Verification sprint** (no default change, V5-D3): BENCH rows that need no owner books — single-phase Darcy-Weisbach + Colebrook against a
+pipe-flow textbook example, Hall-Yarborough Z against a published Standing-Katz tabulation, line-source Ei drawdown against a classic
+textbook example, the Karakas-Tariq 0° row (a 0.250, a1 −2.091; the full table needs the paper), the ASME B16.5 class lookup behind the
+CK-102 1,440 psig assumption (documentation only; the class choice stays an assumption). A row flips to verified **only** when the book
+answer is reproduced in a test; excerpt or re-implementation values are never pinned. Hydrate (O12 default): register entry +
+"provisional" label on the shared hydrate engine's Hammerschmidt / Nielsen-Bucklin until a worked example's outputs are pinned.
+Book-dependent rows (O2) stay provisional.
+
+**Integrity** (`49-calc-wp-integrity.js`, card on wellperf step ① via `WTS_wellperf_ext.integrity`): per annulus A / B / C the limits
+(outer burst, inner collapse, shoe from the fracture gradient — the DFIT closure gradient when present, provisional — wellhead rating)
+less the hydrostatic difference, with design factors; every limit and the governing one shown; operating envelope plot; sustained casing
+pressure log (bleed-down / build-up). Ratings: additive `WTS_tubulars` fields; `source:'barlow'` until the API TR 5C3 table is read (O2).
+
+**B5 / B6** (re-check against 4.8 wddfit first): wellperf p̄r / p_sep range checks and the "lost" reason list, the Vogel FE > 1 warning
+passed through, the gas-well "no test" info verdict; Well Dynamics kh-implied J vs IPR J > 10 % warning, CSV units follow a unit switch,
+preset notices (gas lift without valves, foamer on a non-loading well), rates chart second axis / legend. Run buttons of Well Dynamics and
+Studies call `PRiSM_runAsync` when present (L6), else today's path.
+
+**Methods (D17).** Register: N/A (reports status). Integrity: Barlow burst (87.5 % wall) reproduces the formula only (L5-BURST-1:
+5,024.3 → 5,020 psi); table burst / collapse expected:null until API TR 5C3 (O2); MAASP method: screening, provisional (L5-MAASP-1
+arithmetic).
+
+**Tests** (≈ +35): `methods-register` (L5-REG-*, completeness R-M2 over every collected table, R-M3 default rule, citation format = no web
+address), `d17-sprint` (one test per pinned BENCH row; none unless reproduced), `wp-integrity` (L5 integrity cases, every limit listed,
+labels, Metric), B5 / B6 tests in the existing wellperf / welldyn files' new siblings (`wellperf-v5`, `welldyn-v5`).
+
+**Gates.** `wellperf-validate.js --html --gate --check --time` (D17 PASS); `welldyn-validate.js --html --gate --check --time` (G1–G7
+unchanged); wellperf-identity FI1–FI9; `tests/_wp-v42/` and `_welldyn-shapes.js` untouched.
+
+**Risks.** Safety-critical integrity output (show every limit, never a certification); register drift (generated, completeness test);
+a "verified" flip without the book (forbidden by R-M3 + review).
+
+### 4.6 L6 — Platform core: project store + compute workers (#10 store, #11)
+
+**Store** (`40-calc-store.js` + 29 / 29-multiwell / 19 / 67): §3.6. Migration on first load after the update (no timer: on the first
+`WTS_store.init()` call by 29 at app start); parked wells, report snapshots, parked PRiSM datasets and testlog rows move; the active well's
+keys stay where pages read them (`WTS_wells` rule). 19: a dataset over the localStorage quota goes to the store instead of being replaced by
+the demo after a reload (B4 prism-08). 67: vhash over the collected project (unchanged for the same content).
+
+**Async** (`49-calc-worker.js` + wrappers in 05 / 13 / 17): per the Wave-0 spike W0-S1; job kinds of §3.6; the Well Dynamics and Studies
+adapters call the engines unchanged; the harness shim runs the same code path synchronously. 13 also gets the O(n) Bourdet derivative
+(C11, bit-identical). C22: the measured sandface-rate channel label "sandface convolution" (wording only).
+
+**Perf budget.** Re-record `perf-baseline.json` with `perf-budget.js` on the 4.8 tree **before** any change (the file was ≈ 1.32× the
+baseline against a 1.10 limit), then gate L6 against it; measure a real browser at 390 px with CPU throttling ×4 (Chromium) as the phone
+proxy.
+
+**Methods.** N/A — results bit-identical worker vs main thread.
+
+**Tests** (≈ +35): `store-engine` (API, memory fallback, quota error, mirror), `store-migrate` (idempotent, copy-verify-remove, marker,
+interrupted migration resumes), `store-project` (L6-ST-RT round trip, multi-well switch identity, cloud vhash), `async-identity` (L6-AS-*:
+LM, auto-match, deconvolution, Well Dynamics G1–G7 time-means, abort, no pending timer).
+
+**Gates.** project / multi-well / cloud-sync / acct-* tests; `node server/test/run.js` (vhash path; a free port 54000 + lane number);
+welldyn G1–G7 through the adapter; perf budget.
+
+**Budgets.** migration of 5 MB ≤ 2 s; `getSync` ≤ 0.1 ms; worker start per W0-S1; LM fit of the horizontal fixture never blocks the
+main thread > 50 ms per slice.
+
+**Risks.** Highest in the release: data loss on migration (copy-verify-remove + marker + identity tests; a "keep localStorage copy" flag
+for one release), iOS web-view storage eviction (persist on the Settings button; the project file stays the backup), worker source in the
+single-file build (W0-S1 with the sliced fallback).
+
+### 4.7 L7 — Reports 2.0 (#4)
+
+**Report** (host patch `v5-report-host-patch.js` + 36 + 30): document header (docNo, rev, company, logo), numbered sections, table of
+contents, page size A4 / Letter; the final template with objectives vs achieved (L3 plan objectives vs testlog periods / PRiSM results),
+operations log (testlog events + 39 sequence of events), gauges (39 register), flow-period table with ±U, samples, emissions totals,
+data-quality notes (testlog findings + PRiSM data checks), Prepared / Checked / Approved block (initials, O7), fingerprint in every PDF /
+.docx footer, "Check report" (paste or open an exported file → recompute → "unchanged / changed since export"). One PDF path on web and
+iOS where the iOS bundled libraries allow it (`ios-additions/libs`); otherwise the iOS share path stays and is tested.
+
+**.docx** (`49-calc-docx.js`): minimal OOXML (content types, document, styles, numbering, footer, images as PNG) from the report model;
+stored ZIP through `WTS_modbusBridgeSetup.zip / crc32` looked up at call time (Round 10 loads after Round 9). **.xlsx**: result tables
+through the existing lazy, hash-pinned spreadsheet library (`PRiSM_loadXLSX`) — no second writer (V5-D6).
+
+**Journal** (`49-calc-audit.js`): project-wide chain of save / open / report / sign-off / import / note entries (Build-up recipe; travels
+in project files); edit detection wording only.
+
+**Methods.** N/A. **Privacy (O7).** Initials only; no names in the journal; the notice sentence waits for the next privacy-version bump the
+owner approves.
+
+**Tests** (≈ +35): `report-snapshots` (Wave 0, then must stay green for every page without new sections), `report-v5` (new section types
+on the L1 / L2 / L3 fixtures, template order, Metric, decimal comma), `docx` (unzip + XML parse + structure), `audit` (L7-J-CHAIN, folding,
+project round trip), fingerprint cases L7-FP-*.
+
+**Gates.** Quick Report / report / export tests unchanged; `v5-patches.test.js`; iOS PDF path test; snapshot ≤ 60 kB per page.
+
+**Budgets.** final report model ≤ 300 ms; .docx build ≤ 1 s; fingerprint ≤ 200 ms (Chromium).
+
+**Risks.** Snapshot regressions (Wave-0 snapshot tests first); OOXML size (template strings minimal, measured); fingerprint drift across
+locale / units (canonical rule R-FP + tests); any wording that suggests regulatory electronic-record compliance (forbidden).
+
+### 4.8 L8 — Job workbench, installable web app, close-out (#13, #10 installable, #14 leftovers)
+
+**Workbench** (`v5-shell-host-patch.js`): job dashboard on `renderHome` (active well, phase timeline from testlog periods, page status
+chips with next-step links, last export + fingerprint); palette (Ctrl/Cmd+K; one index with the sidebar search); Settings overlay (§3.8);
+stale chips (E1, generalising the wellperf stale chip, event-driven); phone pass at 390 px over every route (collapsible results,
+consistent plot gestures) with `gui-sweep.js --mobile`. Must not reorder `__NAV_ORDER`.
+
+**Installable** (web only): manifest + icons, "offline ready" state from `sw.js`, `persist()` on the Settings button, file handlers, backup
+nudge on save / visibility change, storage meter (`WTS_store.usage()`); `publish-site.js` allow-list (the manifest name is already
+allowed; icons + types added); `sync-from-main.js` strips the manifest link (acct-ios / sync tests).
+
+**Close-out** (re-check each against 4.7 / 4.8 first, §11): B2 safety minors not done by 4.8 (Pipe Service Life thick-wall warning and
+derating note, default layout opening red; ESD presets that look wrong; Liquid Line unused inputs if 4.8 left them), B3 process minors
+(native-SI inputs on imperial pages, flare rate / HV conversion, Standing Pb range check and total γg, continuous heater oil Cp, cable
+insulation selector, vessel head linked to shell ID) in `v5-calc-host-patch.js` with `calc-g*` in the gate (critic D9), B4 (Build-up trend
+settings clamped silently → visible notice; DFIT rail), B8 (sidebar group focus outline, sign-up dialog height inside ACCT), B9 (offer to
+switch base conditions to 15 °C / 101.325 kPa when Metric is picked; the bar / barg / MPa presets are the integrator's 22-units edit),
+C41 (choke page real-gas k through `WTS_gaspvt`), B1 host metering items not done by 4.8 (turbine page tag `tm_t`, `_uFmt` outputs and liquid-specific CTL — metering-06; Choke Flow gas optional Z / p2 with a critical verdict — metering-07) in `v5-calc-host-patch.js`, B8 sign-up dialog height (`66-account.js`, inside its ACCT block), D1 (stale ROADMAP pipe-life text), UX16 (wiki reconciled or retired).
+
+**Methods.** N/A, except C41 (real-gas k from the shipped `WTS_gaspvt` engine; the choke correlation's own status unchanged).
+
+**Tests** (≈ +30): `shell-v5` (dashboard model, palette search / keys / ARIA, settings, stale chips, phone layout checks), `install-v5`
+(manifest fields, publish allow-list, iOS strip), `calc-v5-minors` (one test per minor, each failing before).
+
+**Gates.** `sidebar-nav.test.js`; `ux-layout-check.js --web` at 1280×800 and 390 px; `publish-site.js --check`; acct-ios / sync strip tests;
+whole-app `gui-sweep.js` desktop + `--mobile` (no new errors vs the 4.8 report); a11y tests; `calc-g*`.
+
+**Budgets.** palette open ≤ 50 ms, search ≤ 10 ms per keystroke; dashboard render ≤ 100 ms.
+
+**Risks.** Shortcut clashes (rules in §3.8); two host patch scripts (order test); help text for the palette / settings (none — on-page
+hints only, §7).
+
+---
+
+## 5. Integration
+
+### 5.1 Waves and order
+
+| Wave | Work | Branches |
+|---|---|---|
+| 0 | lead: §3.9 (≈ 2 days) | `v5/w0` → `v5/int` |
+| 1 | all eight lanes in parallel | `v5/l1-ops`, `v5/l2-meter`, `v5/l3-design`, `v5/l4-rta`, `v5/l5-methods`, `v5/l6-core`, `v5/l7-report`, `v5/l8-shell` |
+| 2 | merge into `v5/int` with `--no-ff` in the order **L6, L2, L1, L3, L4, L5, L7, L8** (store / async and the uncertainty / import contracts first; the report and shell last because they consume every other lane's models); after each merge: rebuild the touched rounds, `accept-test --sources` on the merged lanes' files + the Wave-0 tests | `v5/int` |
+| 3 | integrator: help (§7), release notes, versions, full gates (§5.5), GUI sweep, review fixes | `v5/int` |
+
+### 5.2 Generated files
+
+Rounds rebuilt by the integrator only (CLAUDE.md names): phase 3+4 (05, 07), Round-2 (13), Round-3 (16-pvt metadata, 17), Round-4
+(22-units presets), Round-5 (25 hydrate metadata; 23 / 24 / 26 / 27 minors), Round-6 (29, 29-multiwell, 30, 50), Round-8 (33
+STATE_FIELDS, 34, 35, 35-rta-tc, 36, 39, 39-prism-design, 52, 52-prism-matbal, 54, 59), Round-9, Round-10 (60–63, 66, 67); phase 1+2
+only if a lane touched 01–03 (none planned); **not** Round-7. LF everywhere in git; `node ios-app/scripts/sync-from-main.js`; help manifest / user guide
+regenerated after any shot (none planned); file 55 and `49-calc-dfit-cal.js` untouched.
+
+### 5.3 Host patch order
+
+`help-host-patch.js` → `wts-host-patch.js` → `v5-report-host-patch.js` → `v5-shell-host-patch.js` → `v5-calc-host-patch.js`, each `--apply`
+once by the integrator; `v5-patches.test.js` applies them in memory in this order and reversed (the three v5 patches) and checks equal
+results, idempotence and that no two patches touch the same anchor.
+
+### 5.4 Naming check
+
+`v5-names.test.js` (Wave 0) scans every new or edited 5.0 file, the fixtures and this plan with the character-code banned list of
+`tests/wellperf-names.test.js` (any-case and exact-case lists) plus a web-address pattern for `source` fields and help text; the hosting
+platform / e-mail service names stay inside `server/` only.
+
+### 5.5 Release gates (integrator, on the built HTML)
+
+`node --check` of the extracted main script; smoke (347 + the new checks; `__V5_STUBS` empty); `accept-test --html --integration --workers 1`
+(≈ 2,515 + 290 new; `NODE_OPTIONS=--max-old-space-size=6144`); `wts3d-test.js` (147 / 149 on LF); `wellperf-validate.js --html --gate --check
+--time`; `welldyn-validate.js --html --gate --check --time`; `dfit-validate.js --quick`; `wts-calc-golden.js --check --time` (unchanged — no
+calcWTS change); `wts-sim-perf.js` (unchanged); `perf-budget.js` against the re-recorded baseline; `node server/test/run.js`;
+`help-shots.js --check`, `build-user-guide.js --check`, `publish-site.js --check`; `ux-layout-check.js --web`; whole-app `gui-sweep.js` desktop
++ `--mobile` + Metric + decimal comma (no new errors vs 4.8); forbidden-name and ACCT strip checks; CRLF check = 0 LF-only lines in the
+Windows working copy only (git stays LF).
+
+---
+
+## 6. Owner decisions (each with the default the lanes build with)
+
+| # | Decision | Default used in 5.0 |
+|---|---|---|
+| O1 | Help caps for 5.0 | **Fit inside the caps** (no raise). The `testlog` guide (≤ 1.6 kB serialised) is funded by trimming existing help text; per-file caps may be moved between files with the sum caps unchanged (§7). No new screenshots. All other 5.0 help is on-page Notes / verdict text / hints. *Owner to confirm that moving per-file caps (sums unchanged) does not count as a raise; if it does, O5 falls back.* |
+| O2 | Provide the books / standards (multiphase-flow monograph, artificial-lift and gas-production textbooks, deliquification text, reservoir-engineering handbook, SPE Monograph 5, API TR 5C3, the MAASP field-case paper) | Verify only the no-book rows (§4.5); everything else stays provisional |
+| O3 | Switch the plan-D5 defaults once a book example is reproduced | **No default change in 5.0** (hard rule, V5-D3) |
+| O4 | Split the D17 label into "provisional — not verified" and "model assumption — engineering choice" | Keep the single label; the register shows a `kind` column |
+| O5 | New sidebar row `testlog` | **Yes**, Well Test & Flowlines 6 → 7, with the funded minimal guide (O1). Fallback if the guide cannot be funded or O1 rules otherwise: no route — the Test Data Sheet opens from the PRiSM Tools drawer (`PRiSM_toolCatalogueExtra`, registered from `49-calc-testlog.js`) and from the dashboard; cards on the host `wts` page are **not** used (they would change the page that `wts-calc-golden.js --check` pins). Without a route there is no `wts_page_testlog` autosave or page snapshot: the set-up scalars go to `wts_testlog_setup` (JSON, written by the page module, a `wts_*` key so it travels in project files) and the report sections come from `WTS_testlog.reportModel` only. The default is **conditional on the Wave-0 measurement** of §7 (no minimum-shot rule was found in `help-content.test.js`; the welltest factory `routes` list gains `'testlog'` ≈ 10 B; the Help page's group lists are built from the sidebar DOM, so they need no bytes) |
+| O6 | Version and title | 5.0 on web and App Store; release title "Well test job, end to end" |
+| O7 | Names in the sign-off block / journal | Initials + role + time only; the privacy-notice sentence at the next approved privacy-version bump; no server countersign |
+| O8 | Legal facts for public pages / sharing | No sharing in 5.0 |
+| O9 | Modbus configuration per well or per job | Unchanged; stated in the Notes |
+| O10 | Uncertainty wording; may the gas-orifice budget be called verified with the 0.6634 vs 0.67 note | Everything "screening estimate", provisional, until the 1990 tables are checked against the current edition; Table 1-6 / 1-7 tests pinned anyway |
+| O11 | Material-balance N before cw / cf / Swi are sourced | Shown, provisional, no verified badge |
+| O12 | Pre-D17 only-method features (Hydrate page Hammerschmidt / Nielsen-Bucklin, shared with Chemical Injection) | Provisional label + register entry (shipped precedent); pin a worked example as soon as one is retrieved |
+
+---
+
+## 7. Help budget (O1 default: fit inside the caps)
+
+Measured on `f47/int` with the test's own rule (`help-content.test.js` `sizeIssues`: self-tests stripped, manifest included): raw 392,284 /
+392,500 B, gzip 136,472 / 136,500 B; per-file headroom ≤ 12 B (welltest 6, metering 3, manifest 12); images 1,092 B. Plan:
+
+1. Wave 0: the lead writes the minimal `testlog` guide (draft measured 1,585 B serialised; no shots; `example.check` kind `compute` on
+   L1-NET-1 = 1,117.2 STB/d) and re-measures on the 4.8 tree (4.8 may have changed help text — §11).
+2. Integrator, Wave 3: free ≥ 2,000 B raw and ≥ 800 B gzip by shortening existing guide text (repeated phrasing, over-long tips /
+   pitfalls, duplicated cross-references), recording each trimmed guide's new `reviewedSrc`; move per-file caps between files with
+   `SUM_CAP` / `GZIP_CAP` unchanged (the welltest file gains what the donors lose).
+3. Release notes: the 5.0 entry must not grow the re-taken release-notes shots past the image cap (4.7 had to shorten its entry by
+   1,552 B): write the entry short, re-take, measure, shorten if needed. No other shot is re-taken unless a lane changed what it shows.
+4. Everything else in 5.0 explains itself on the page (Notes boxes, ✓ / ⚠ text, hints) — the register view is generated from code
+   metadata, not help text (owner to confirm under O1).
+5. If step 2 cannot free the bytes without losing content the owner wants: O5 fallback (no route, no guide needed).
+
+---
+
+## 8. Version-bump checklist (integrator, Wave 3)
+
+- `RELEASE_NOTES` 5.0 on top of 4.8 (engineering changes only; both platforms; the installable item `platform:'web'`; accounts items
+  inside ACCT markers; title "Well test job, end to end"; no company or product names; the hosting platform / e-mail service unnamed).
+- `#appVersionLabel` fallback = 5.0 (the label itself comes from `RELEASE_NOTES[0].ver`).
+- Both `MARKETING_VERSION` lines in `ios-app/ios/App/App.xcodeproj/project.pbxproj` = 5.0; `VERSION_BASE` = 5.0 in both identical
+  `ci_post_clone.sh` copies (`tests/ios-native.test.js`); 5.0 > 4.8 for the App Store (ITMS-90062).
+- CLAUDE.md: "Latest release", stats (smoke / acceptance / server counts, help usage), repo-layout rows for every new file, the Round-8
+  FILES note (35-rta-tc, 39-prism-design, 52-prism-matbal), the sidebar row counts (Well Test & Flowlines 7 of 8), known limitations
+  (every provisional 5.0 method, the store migration, W0-S1 outcome), shared engines (`WTS_testlog`, `WTS_uncert`, `WTS_import`,
+  `WTS_store`, `PRiSM_runAsync`, `WTS_methods`, `WTS_audit`, `WTS_docx`).
+- PROJECT-NOTES 5.0 entry (folded lane drafts + integration record); this plan's §10 records filled.
+- iOS: `Package.resolved` unchanged (no plugin change); `ios-styles.css` safe-area rules for the palette and Settings overlays.
+
+---
+
+## 9. Risks (release level)
+
+| Risk | Mitigation |
+|---|---|
+| Store migration loses or reorders data (L6) | copy-verify-remove, marker last, identity test at the `wts_*` key level, cloud vhash test, server tests; one-release fallback keeps localStorage copies |
+| 4.8 changes a file 5.0 plans to edit (hydrate, AGA-3, historian, welldyn, lazy loading) | §11 re-audit before Wave 0; fixtures re-checked; contracts frozen only after |
+| Help caps block the one new route | §7 funding; O5 fallback without a route |
+| Host patch conflicts | disjoint anchors, fixed order, both-order test (§5.3) |
+| Provisional numbers read as verified / fiscal / certified | register + badges + labels; R-M3; integrity and uncertainty labels; review checklist item |
+| Worker source extraction fails on iOS | W0-S1 criteria; sliced main-thread fallback (A2) |
+| Test-suite time grows ≈ 290 tests | `accept-test --workers` in CI shards (4.7); heavy files listed in `_accept-timings.json` |
+| Naming rule slip in fixtures / commits | `v5-names.test.js` over files incl. the plan; commit messages reviewed at integration |
+
+---
+
+## 10. Records (filled by the lead and the lanes: date, branch, decisions at their defaults, measured numbers, deviations)
+
+### 10.0 Wave-0 record
+*(empty)*
+
+### 10.1–10.8 Lane records (L1 … L8)
+*(empty)*
+
+### 10.9 Integration and release record
+*(empty)*
+
+---
+
+## 11. Re-audit intake (4.8 re-audit, 2026-12-04, of f1b386d)
+
+Source: the verified re-audit of 4.8 (157 findings, 147 confirmed, 21 major; report kept outside the repo). Release **4.8.1 "Review fixes"** ships before 5.0 and fixes: welltest-48-06 (Dispersion calm wind), metering-r01 / metering-r02 / health-11 (Dual Choke, Choke Flow Rates), welldyn48-02, dfit_buildup-11, livedata-18 / -19, wellperf-10 and crosscut-48-01 — Wave 0 starts from the 4.8.1 head and drops those ids from the lane lists below (the lane re-checks the fix rather than redoing it). Everything else below is in 5.0 scope by owning lane; "Round-7" items stay with the separate simulator workstream (not a 5.0 lane) and the golden decision for welltest-48-01 / -05 is taken there.
+
+### 11.1 Results for the §11 re-check rows
+
+| Re-check | Result |
+|---|---|
+| 4.8 safety: shared hydrate engine and method keys | The engine is in `49-calc-cheminj.js` (unowned in 5.0): `WTS_cheminj.nodeDose`, `nodeWater`, `requiredWt(key, dT, 'auto'\|'ham'\|'nb')`, `depression`, `methanolLoss`, `waterContent`. Its kernels are in `25-hydrate.js` (`WTS_hydrate_temp`, `WTS_hammerschmidt_depression` / `_invert`). Page methods: default, `'v462'`, `'legacy'`. L5 register entries (O12) must name both files and must not edit cheminj. `WTS_hydrate_temp` clamps SG to 0.55–1.0 silently, and there is no pressure-range note (process-48-02, safety-improve-hydrate-pressure-range). |
+| 4.8 safety: shared separator engine API | `WTS_separator.capacity(i)` (40-calc-separator, Round 9, no page). Inputs are in field units: orient, ID_in, Len_ft, NLL / HHLL, P_psig, T_F, gasSG, Qg, Qo, Qw, API, foam / emul / mist, zManual, service, oilFrac, base, droplet_um, mu_cp. Returns ok, V_allow, V_gas, retOil / retWat, governing, plus lengthCorr and settling (verified:false) and warnings. Gauge to absolute uses +14.7. There is no L/D check (process-48-I2). Sep QC has no gas-capacity code, so an L2 card must call this engine. |
+| 4.8 metering: `WTS_aga3_compute` inputs / factor table | Pin the real names: inputs `Patm`, `mu`, `k`, `pc` ('standing' \| 'sutton'), `Z`, `sgBasis`, `tap`, `TbF`, `Pb`; outputs add `Fn`, `FcFsl`, `sqrtHwPf1`, `warnings[]`, `Patm`, `k`, `pc`. The L1 gas-row field list (plan line 180) lacks them. L2 central differences hit the Re_D floor of 4,000 and the Cd clamp (metering-r03). The plan's single atmospheric pressure does not exist: there are four per-page inputs (metering-i05). |
+| 4.8 metering: MCF strapping / CTL, turbine CTL | CTL (Table 6A) and the Volume labels are done; there is no strapping or level input, so L1 `tank_dip_in` has no source (metering-i03). Turbine metering-06 was done in 4.6.2: remove it from L8's B1 list (plan lines 566, 716). |
+| 4.8 livedata | "Log form data" 5 s interval still open; demo-live timer runs for up to 1 h after leaving (livedata-20). Cumulative volumes are per device and keyed by tag (livedata-28). FLAT alarm works. Unit table: 4.8 spellings OK, but common forms are missing (livedata-27) and the 6-digit export factors break the round trip (livedata-25). "Fill from historian" must wait for livedata-18 and livedata-24. The decimal-comma toggle must not stop the monitor (livedata-19). Drop the four items 4.8 fixed from B7. |
+| 4.8 wddfit | The Well Dynamics recovery path (`refuse()`, `run()` last cause, ST.fail, the Continue rule) must be carried by the L6 adapter. Failure path defects: welldyn48-01 / -02 / -05. Add a killed-well start fixture to G1–G7. The DFIT ↔ Build-up cross-check reads the wrong depth path (dfit_buildup-11) and treats one-sided k as closed (dfit_buildup-14). Fix both before freezing the shape. |
+| 4.8 polish | Lazy loading was skipped, so W0-S1 sees the whole 13.4 MB script; the sentinel comments must survive any minify (health-12). combined.js was removed; the other bundles are tracked. 15 dead helpers remain (health-16). The phone header Tools panel needs Escape, aria-controls and 32 px targets (crosscut-48-06). CLAUDE.md line anchors are stale (health-14). |
+| 4.8 sim: host regions the v5 patches anchor on | The calcWTS region changed (rig-aware block and wtsDesign, about html:192146-192290; wts_lineLaw / wts_ckLaw in WTS_IDS about :191311); the separator and heater host anchors moved (renderSepRate about 10123, Separator Handling about 10224, renderHeater about 10779). v5-calc-host-patch must re-anchor. The new snapshot shapes `WTS_state.sim.designVsLive` and `meterFactor` will change when the simulator majors are fixed, so do not freeze them yet. |
+| Help text / image usage | Unchanged by this audit: images 8,173,514 B, text 392,186 / 136,444 B. Search keywords for Sm³ / gas basis / Tools are a few bytes (crosscut-48-07). |
+| 34 large-record load time | Unchanged by 4.8. Test browser: 20k uniform rows take 7.0 s to commit and 2.5 s for the semilog (the vm harness is about 15× slower; do not use it for timing). The L4 bounded-window plan stands. |
+| Test counts | Smoke 347; acceptance 2565 in 229 files; wts3d 147/149 on LF; server 286/286. Re-record perf-baseline.json before the lanes (health-13). Regenerate tests/_accept-timings.json (214 of 229 files). wts-sim-perf is marginal (1.053–1.056 against 1.05): decide the gate statistic (simulator-improve-perf-gate). |
+| Other audit findings | Itemised below. |
+
+### 11.2 Items 5.0 must fix or re-check, by owning lane
+
+"Lead" means the integrator's files (host via patches, 22-units, smoke-test, help, CLAUDE.md). "Round-7" means the separate simulator workstream (31 / 32 / 38 and host calcWTS, which no 5.0 lane owns). "Unowned → L8" follows the §11 default for files with no 5.0 owner; the lead should confirm.
+
+| Lane | Item | Ids |
+|---|---|---|
+| **HOTFIX** (4.8.x, before 5.0) | Dispersion: calm-wind ✓ for H2S / SO2 with about 1 km plume rise. Add a calm-wind ⚠ and downgrade the ✓ (49-calc-dispersion, unowned). | welltest-48-06 |
+| HOTFIX candidate (owner call) | Choke Flow Rates +21 % and Dual Choke −12 % / +7.4 %. Not safety numbers, but field rates that are wrong live; both are S-size host fixes. | metering-r02, metering-r01, health-11 |
+| Lead (Wave 0) | Add a `wts:project-new` listener for Std and gas basis; register seprate / sephand / heater in BASE_RECALC; give gasPI gasStd; add completeness tests. | units-48-01, -02, -03, -10, crosscut-48-01, -02 |
+| Lead (Wave 0) | Decide the scope of `wts_metric_gas_basis` (JOB_KEYS or device preference) before the §3.8 settings contract. | crosscut-48-04 |
+| Lead (Wave 0) | One shared local atmospheric pressure setting before L1 / L2 freeze; one unit table; exact factors. | metering-i05, units-48-07, -08, -11, livedata-25 |
+| Lead (Wave 0) | CI: rebuild-and-diff, LF-aware wts3d, perf-budget, ios-sync gated on CI, dedupe SHA; smoke-test extracts by itself; regenerate the shard timing table; fix ios-sync 'Dev' and Node 22; update CLAUDE.md anchors. | health-10, -13, -15, -14 |
+| Lead | Metric sweep gate on result values (respairs / sweep ports); help keywords; per-category input decimals. | units-48-09, crosscut-48-07, safety-metric-input-decimals-partial |
+| L2 | Historian: time-weighted envelope on rollups; heartbeat / held time in integrate(); demo timer on dispose; decimal-comma restore; app-units chips; explicit units in the wide CSV header. | livedata-18, -24, -20, -21, -23, dfit_buildup-16 |
+| L2 | Modbus / Mini WellOS: monitor survives the 1,5 toggle; psid category; alarm CSV unit and tag columns; more unit spellings; totals resolution and save on pagehide. | livedata-19, -22, -26, -27, -28 |
+| L2 | Build-up importer: bare header unit warning (shared reader with the historian rule). | dfit_buildup-16 |
+| L4 | Independent reference tests (prism-refs, 0.05 % tolerance); straight-line warning plumbing in 34; `cross.pass` null / ok:false. | prism-20, prism-17 |
+| L5 (49-calc-wp-model / wp-tables / wp-export unowned — lead to confirm) | Well Performance: convert list inputs on a unit switch; keep and show invalid rows; ratings labels and single-field write; table cell round trip; CSV rounding and units; p̄r / T_res ranges; Vogel FE warning; correlation prompt; injectivity sig-figs; lift-table units. | wellperf-10, -11, -17, -12, -13, -04, -01, -02, -14, -07, -08, -16, -18 |
+| L5 | Well Dynamics: killed-well open; ✗ line for failed runs; preset `_evCheck`; bean select sync; load note; pressureA / liftgas categories; k·h vs IPR warning; drift floor; no-valve and foamer notes; chart legend; phone targets; reopen preset; IARF summary; "end of run". | welldyn48-01, -02, -03, -04, -05, -06, -07, -08, -09, -10, -11, -12, -13, -14, -15 |
+| L5 | Hydrate (25-hydrate): no-water message; negative / sub-atmospheric refusals; pressure-range note (register provisional); single-point summary. | safety-hydrate-nowater-contradiction, safety-hydrate-negative-inputs-silent, safety-improve-hydrate-pressure-range, safety-improve-hydrate-single-point-summary |
+| L5 | Units: refresh the wpl_bobF label on a switch. | units-48-06 (part) |
+| L6 | PRiSM auto-match: multi-start the homogeneous fit; bound-collapse rules when the parent did not converge (13 / 05). Settle `_parentOk` before freezing 13's contract. | prism-14 |
+| L6 | Persistence: the committed PRiSM dataset and its meta (demo, tpMin, hfWindows, psigConverted) through WTS_store; a "not restored" banner; reload identity tests. | prism-08, dfit_buildup-15 |
+| L6 | WTS_store round-trip test must expect the migration markers and PRiSM default keys written on Open. perf-baseline re-record. | (crosscut summary), health-13 |
+| L7 | Quick Report: store the unit system and decimal mark per snapshot, re-capture or mark foreign sections, capture on leave; the report model keeps canonical numbers (V5-D7 fingerprint). | crosscut-48-03, crosscut-48-09 |
+| L7 | CSV Number / Unit split (host exporter): quote cells, strip companions and evidence tags, leave composites blank, take the unit from the label; PRiSM CSV q / dt columns. | metering-r04, metering-r05, units-48-05, crosscut-48-05, welltest-48-08, dfit_buildup-19, prism-10 |
+| L8 (host via v5-calc-host-patch) | Metering host: Choke Flow Rates via WTS_chokeperf_compute; Dual Choke rate basis, DAK Z and metric-first; AGA-3 Re_D / Cd-clamp / μ warnings; "level" wording; API "at 60 °F" label, turbine notes; one choke engine; AGA-3 edition; MCF strapping and CPL. | metering-r02, -r01, health-11, metering-r03, -r07, -r08, -i01, -i02, -i03, -i04, units-48-04 |
+| L8 (unowned: 49-calc-chokeperf, 45-orifice) | Atmospheric input on Choke Performance; Orifice blank rule. | metering-r06, units-48-07 |
+| L8 (host B3) | Separator pages and Heater: J-T mixture target, J-T rows at zero gas and SG range, mixed velocity units, retention rounding, downstream pressure validation, K table units, ∞ s / Z wording; Pipe Sizing velocity units and hidden μ / T / Z; flare companions. | process-48-01, -02, -03, -04, -05, -06, -07, welltest-48-09, units-48-06 (part) |
+| L8 (unowned: 40-calc-separator) | L/D warning; three-phase interface level; sizing mode. | process-48-I2, -I1, -I3 |
+| L8 (B2: 23 / 24 / 26 / 27; 49-calc-fluids unowned — lead to confirm) | ESD engines default to real gas (or report min) and correct the "conservative" comments; Liquid Line schematic label; Pipe Service Life velocity screen; Completion Fluids option labels. | safety-esd-ideal-default-nonconservative-hp, safety-liquidline-schematic-0p5, safety-improve-pipelife-velocity-check, safety-complfluids-metric-ppg |
+| L8 (37-prism-workflow, unowned) | Rail: semilog warnings, held-parameter labels, k inner / outer, no "Defaulted p_i" on build-ups. | prism-15, -16, -18, -19 |
+| L8 (B4: 59-prism-dfit-ui; 57 / 49-calc-buildup* unowned) | DFIT: cross-check depth path, α guard, leak verdict, one-sided k, pi.datum double shift, α suggestion, rail point k. Build-up: pressureA labels, range errors, restore rounding, sign-off with alerts, DFIT row on the Trend tab. Pin the 57 shapes before 5.0 freezes the DFIT contracts. | dfit_buildup-11, -12, -13, -14, -17, -21, -8, -18, -6, -20, -22, -23 |
+| L8 (shell) | Phone Tools panel (Escape, aria, 32 px targets); chart nice ticks and zero clamp; dead helpers. | crosscut-48-06, crosscut-48-08, health-16 |
+| L8 (66, ACCT) / server release (outside lanes) | Admin-view audit row on the user's log (or privacy wording at the O7 bump); in-flight code under the range lock and the help line; masked CSV marker; admin step-up e2e test. | accounts-8, -9, -10, -11 |
+| L8 (installable, from the accounts audit) | Service worker must not cache /api/v1/* or the provider callback; keep frame-ancestors 'none'; strip the manifest link for iOS. | (accounts summary) |
+| Round-7 (not a 5.0 lane) | calcWTS: converge the walk; reverse-march Beggs & Brill; Sachdeva labels; liquid-only regime; DAK Z (golden change); B&B default decision; segment hand-off; sand erosion. | welltest-48-01, -02, -03, -04, -05, -10, -11, -12 |
+| Round-7 (not a 5.0 lane) | Simulator: totaliser rates for Design-vs-live / HUD; inventory-corrected meter factor; input ranges; slow-frame lag; shut-in state; toasts; HUD labels; settled-rates panel; perf gate statistic. | simulator-dvl-meter-swing, simulator-mf-inventory-bias, welltest-48-07, simulator-input-validation, simulator-slow-frame-silent-pause, simulator-dvl-shut-in-unflagged, simulator-toasts-overlap-popups, simulator-hud-labels-truncated, simulator-improve-steady-indicator, simulator-improve-perf-gate |
+| Owner decision | accounts-7: the /48 arithmetic (≈ 1.3 % per day per /32) for the recorded no-hard-cap decision. Publish-time minify (−27 % transfer). | accounts-7, health-12 |
+
+### 11.3 Contract re-checks that are not findings (from the area auditors)
+
+These items need no fix today. 5.0 must settle them before Wave 0 freezes the contracts.
+
+| Lane | Re-check |
+|---|---|
+| L6 | PRiSM async identity (V5-D9): the vm harness and the page gave different Analyse outcomes on the same built file and data. On clean lowk5 the harness found "no acceptable fit" and the page adopted a radial composite; at ±0.02 psi they gave linearBoundary and homogeneous respectively. The wall-clock budgets (`REFINE_BUDGET_MS` 15000, `timeBudgetMs`) are the suspected cause. Pin them in the PRiSM_runAsync identity tests, or the result depends on machine speed. |
+| L6 | `67-cloud-sync` vhash over the store mirror must give the same hash for the same content, and projects saved by 4.x must still open (server tests + acct-cloud). The stored Well Dynamics event schedule (`x.events` in `wts_page_welldyn`) must survive the store migration and project round trips. Opening a project writes keys that are not in the file (`wts_buildup_punit_m1`, `wts_sepByDest_m1`, default `wts_prism_pvt` / `wts_prism_state`); the byte-equal round-trip test must expect them. |
+| L6 | The Well Dynamics adapter must carry the 4.8 failure path: `refuse()`, `run()` returning the last cause, ST.fail and the Continue snapshot rule. |
+| L1 | CHOKE_RATE (plan line 323) says "the choke page's correlation", but the hub pages disagree by up to 21 %; name the page, preferably Choke Performance. The frozen flow contract must include the 4.8 option-only keys `flow.laws.line` / `ck1`, `segs[].law` / `hl` / `pattern`, `choke.law` / `QLcapBpd`, `window.wtsDesignView` and `WTS_state.sim.designVsLive`. A stabilisation rule must not read instantaneous simulator meters (they swing ±20–60 %); use cumulative or windowed rates. Test-log grid tests must type through the keyboard or paste, because a programmatic `value = "44,81"` on a type=number field gives "". Totals are per device and keyed by tag name: decide before L1 reads them. |
+| L1 | The L1 gas-row field list must take the real `WTS_aga3_compute` names (see 5.1). MCF has no level / strapping source for `tank_dip_in`. Any L1 / L7 export must use `_csvCell`, not the host `exportCSV`. |
+| L2 | Orifice Plate Selection reuses the probe Z as a Z override for every bore, so a P or T perturbation must re-probe. `_agaBaseCache` holds one entry, so SG / base perturbations recompute it on every call. Central-difference budgets must guard the Re_D 4,000 floor and the Cd clamp. Import engine (US6): one unit table; pin the gauge rule ('psi' = gauge) and the gas-base factor in the fixture; pin an app-units export → import identity. |
+| Lead | B9 bar / barg / MPa presets: about 41 hand-written ×6.89476 / 6.894757 conversions in the host and about 35 "kPa" literals in 16 module files (buildup-data 8, buildup 6, proving 3 …) must go through `_uFmt` first. Any new `_baseCond` page must be in BASE_RECALC, and any new Sm³ category must carry gasStd. Settings keys: `wts_base_conditions`, `wts_base_auto`, `wts_metric_gas_basis` are project keys today (they overwrite the device choice on Open); `wts_unit_system` and `wtspref_decimal_comma` are preferences. Pin the class of each. Well Test & Flowlines goes from 6 to 7 rows with testlog: re-run sidebar-nav and ux-layout. |
+| Lead | wts-calc-golden must stay unchanged in 5.0 (plan line 82), but fixing welltest-48-01 (converged walk; inletDP moves in the last bits on the SETS) and -05 (DAK Z) changes the strict golden. Take the Round-7 decision before the lanes branch. Several CLAUDE.md layout lines are stale (health-14); the v5 host patches anchor on those regions. |
+| L5 | Re-tagging Well Dynamics channels pwf / pr / pint as pressureA changes CHANNELS metadata only (key order unchanged), but tests/welldyn-view.test.js:106 pins cat:'pressure'. Drop "CSV units follow a unit switch" from B6 (done in 4.7, `wd_csv_unit`). Add a killed-well start case to the G1–G7 fixtures (they all start from steady flow). Every free-text list input of Well Performance needs a canonical store. The model write must surface ROWS_DROPPED before the integrity card adds its key. |
+| L5 / L8 | The B2 list is stale: the thick-wall warning is done in 4.8. Still open: the derating note, the red default layout, the ESD presets and the Liquid Line unused inputs. B3 host anchors moved in 4.8 (see 5.1). Drop metering-06 (turbine) from L8's B1 list (plan lines 566, 716). The ESD ideal-gas default must be fixed before any contract pins it. |
+| L7 | The PRiSM report sections must carry the straight-line warnings (prism-15). Report fingerprint (V5-D7): `collectPageReport` walks the display DOM (Metric text, companions, 1,5), so either render canonically for the fingerprint or build the model from engine outputs. Compare `wts_report_snapshots` for one page in Imperial and in Metric first. |
+| L8 | B8 sign-up dialog height (accounts-6) is still open, inside the ACCT block. The settings overlay reuses `wtspref_cloud_off`, and the `?cloud=0` / `?cloud=1` kill switch must keep working. The installable app: manifest and icons in the publish-site allow-list and the live bundle; the service worker must not cache /api/v1/*, the provider callback, 303 or JSON answers; frame-ancestors 'none' / DENY stay; strip the manifest link for iOS. The phone header Tools panel is new chrome: the palette and settings overlay should reuse its open / close and Escape handling. |
+| L4 | The independent-reference generator (gen.js style) needs the r_wa form for negative skin; a naive Laplace kernel with S < 0 is unstable. Mini WellOS "Send to PRiSM" must be covered by the prism-08 fix (L6). |
