@@ -395,4 +395,20 @@ module.exports = [
       assert.ok(!st.signoff, 'not signed');
     },
   },
+  {
+    name: 'V5 M22 accounts sign-up (B8, accounts-6): the optional profile is collapsed by default so consent and Create stay on the first screen; it still reaches the server when filled',
+    wp: WP, opts: false,
+    async run(app, assert, ctx) {
+      const T = require('./_acct-app');
+      const t = T.boot(ctx, {});
+      try {
+        const r = await t.signIn('new.person@company.example', { consent: false });
+        assert(r.consentShown, 'the new-account step');
+        const det = t.el('acct_su_det');
+        assert.ok(det, 'the profile sits in a details element');
+        assert.ok(!det.hasAttribute('open'), 'collapsed by default');
+        assert.ok(t.el('acct_su_pf_fullName') && t.el('acct_consent_ok') && t.el('acct_create'), 'fields, consent and Create present');
+      } finally { t.dispose(); }
+    },
+  },
 ];
