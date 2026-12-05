@@ -160,7 +160,12 @@ module.exports = [
       const ed = JSON.parse(JSON.stringify(snap).split('116189.4567').join('116189.4'));   // every copy in the JSON, canon included
       assert.strictEqual(R.check(app.toWin(Object.assign(J(ed), { hashes: snap.hashes }))).bad.join(), 'shown', 'canon rounds to 6 s.f.: only shown differs');
       let at = null;
-      const bytes = workbook(app, E.X, m, app.toWin(ed), (book) => { at = findNum(book, 'Inputs', 116189.4567); at.s.rows[at.r][at.c] = 116189.4; });
+      const bytes = workbook(app, E.X, m, app.toWin(ed), (book) => {
+        // the C51-2 double keeps item.number (116189.4567) in the cell; lane 5.1/L1's writer stores the number at its shown precision
+        // (116189, from the shown text), which the edit leaves unchanged — either way cells and JSON stay consistent with each other
+        at = findNum(book, 'Inputs', 116189.4567);
+        if (at) at.s.rows[at.r][at.c] = 116189.4; else at = findNum(book, 'Inputs', 116189);
+      });
       assert.ok(at, 'number cell');
       const v = J(await R.verifyWorkbook(bytes));
       assert.strictEqual(v.state, 'changed', v.text);

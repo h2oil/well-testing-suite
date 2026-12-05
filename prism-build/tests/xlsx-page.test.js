@@ -91,7 +91,7 @@ module.exports = [
     run(app, assert, ctx) {
       const PINS = { aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3' };   // report-snapshots.test.js (5.0 Wave 0)
       assert.ok(typeof app.win.exportPageXLSX === 'function' && typeof app.win.WTS_reportModel === 'object', 'the v51-xlsx patch is applied (this test compares the patched host with the 5.0 host)');
-      const b = ctx.loadApp({});
+      const b = ctx.loadApp({ html: ctx.harness.unpatchedHtml(['v51-xlsx'], ctx.mode) });   // the 5.0 host (the built HTML is patched since 5.1)
       try {
         ['aga3', 'oilgas', 'gasdeliv'].forEach((route) => {
           show(app, route); show(b, route);

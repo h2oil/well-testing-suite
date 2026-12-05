@@ -44,7 +44,7 @@ module.exports = [
       assert.ok(W.WTS_reportTpl && !W.WTS_reportTpl.NOT_BUILT, 'WTS_reportTpl built');
       assert.ok(W.WTS_reportTemplates.save(app.toWin(V1)), 'saved');
       const mine = app.storage.getItem(KEY);
-      const base = ctx.loadApp({});
+      const base = ctx.loadApp({ html: ctx.harness.unpatchedHtml(['v51-tpl'], ctx.mode) });
       try {
         assert.ok(base.win.WTS_reportTemplates.save(base.toWin(V1)), 'saved on the 5.0 host');
         assert.strictEqual(mine, base.storage.getItem(KEY), 'identical stored bytes');
@@ -197,7 +197,7 @@ module.exports = [
         return a.storage.getItem(KEY);
       };
       const mine = seq(app);
-      const base = ctx.loadApp({});
+      const base = ctx.loadApp({ html: ctx.harness.unpatchedHtml(['v51-tpl'], ctx.mode) });
       try { assert.strictEqual(mine, seq(base), 'identical bytes to the 5.0 host'); } finally { base.dispose && base.dispose(); }
       // a stored stale / malformed pageDefault is sanitised away on the next save
       app.storage.setItem(KEY, JSON.stringify({ v: 1, defaultId: 'all', templates: [], pageDefault: { aga3: 'unope', 'Bad': 'all', oilgas: 7 } }));

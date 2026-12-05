@@ -268,7 +268,7 @@ module.exports = [
       assert.ok(S && S.v === 1 && S.w === cv.width && S.h === cv.height && S.xLog === false && S.yLog === false, 'stash shape');
       assert.ok(S.datasets.length >= 1 && Array.isArray(S.datasets[0].data) && S.datasets[0].data.length > 3, 'datasets');
       assert.ok(!cv.hasAttribute('data-wts-series') && Object.keys(S).indexOf('datasets') !== -1, 'a property, not an attribute');
-      const b = ctx.loadApp({});
+      const b = ctx.loadApp({ html: ctx.harness.unpatchedHtml(['v51-xlsx'], ctx.mode) });
       try {
         openPage(b, 'oilipr', 'oi_root');
         const cv0 = b.el('oi_chart');

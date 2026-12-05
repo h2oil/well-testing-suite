@@ -262,6 +262,9 @@ module.exports = [
       const r = R.autoreport.handle(app.toWin({ route: 'wellperf', kind: 'study', ok: true, label: 'Studies' }));
       assert.ok(r && r.snap, 'handled');
       await settle(app, 10);
+      // download mode saves through the host's saveBlobWithDialog, whose fallback revokes the object URL with a one-shot 1 s timer (every
+      // export does); once that has run nothing is left pending — the listener itself starts no timer (source check below)
+      app.flush(1500);
       assert.strictEqual(app.pendingTimers(), before, 'no new timer (' + before + ' → ' + app.pendingTimers() + ')');
       assert.ok(SRC('49-calc-runsnap.js').search(/setTimeout|setInterval|requestAnimationFrame/) === -1, 'no timer API in 49-calc-runsnap.js');
       assert.ok(SRC('49-calc-reptpl.js').search(/setTimeout|setInterval|requestAnimationFrame/) === -1, 'none in 49-calc-reptpl.js');

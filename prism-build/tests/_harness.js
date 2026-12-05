@@ -236,6 +236,27 @@ function applyHostPatches(html, names, order) {
   return { html, applied };
 }
 
+// 5.1 integration: the built HTML carries the v51 host patches, so identity tests that compare the patched host with the 5.0 host build
+// their baseline by reversing the named patches' steps (each replacement text must occur once; anchors are disjoint, v5-patches V5P4).
+// mode 'html' starts from well-testing-app.html, otherwise from the in-memory source build. Returns HTML for loadApp({html}).
+function unpatchedHtml(names, mode) {
+  let html = mode === 'html' ? fs.readFileSync(HTML_PATH, 'utf8') : buildFromSources({ silent: true }).html;
+  const crlf = html.includes('\r\n'), eol = (t) => (crlf ? t.replace(/\r?\n/g, '\r\n') : t);
+  for (const name of names.slice().reverse()) {
+    const mod = require(path.join(BUILD_DIR, name + '-host-patch.js'));
+    for (const e of (mod.EDITS || []).slice().reverse()) {
+      if (!html.includes(e.marker)) continue;
+      for (const st of e.steps.slice().reverse()) {
+        const rep = eol(st.replace);
+        if (html.split(rep).length !== 2) throw new Error('[harness] unpatchedHtml: ' + name + ' ' + e.id + ' replacement not found once');
+        html = html.replace(rep, () => eol(st.find));
+      }
+      if (html.includes(e.marker)) throw new Error('[harness] unpatchedHtml: ' + name + ' ' + e.id + ' marker left after reversal');
+    }
+  }
+  return html;
+}
+
 function extractMain(html) {
   const m = html.match(MAIN_RE);
   if (!m) throw new Error('[harness] could not locate the WELL TESTING SUITE main <script>');
@@ -905,7 +926,7 @@ function loadApp(opts) {
 }
 
 module.exports = {
-  loadApp, createStorage, buildFromSources, extractMain, fileAtLine, gitShowHead, applyHostPatch, applyHostPatches, HOST_PATCH_ORDER,
+  loadApp, createStorage, buildFromSources, extractMain, fileAtLine, gitShowHead, applyHostPatch, applyHostPatches, HOST_PATCH_ORDER, unpatchedHtml,
   REPO, BUILD_DIR, HTML_PATH, PIPELINE,
   _resetBuildCache: () => { _buildCache = null; },
 };
