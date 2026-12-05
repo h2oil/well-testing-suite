@@ -493,7 +493,7 @@
             var gorV = r.gorSTCorr;
             h += _row('Gas rate (laboratory-corrected)', pm(r.qGasCorr, x.ugas, Q)) +
                 _row('Oil rate (' + (r.oilBasis === 'st' ? 'stock tank' : 'separator') + ')', pm(r.oilBasis === 'st' ? r.qOilST : r.qOilSep, x.uoil, L)) +
-                _row('GOR per STB (laboratory-corrected)', pm(gorV, gor.U95_pct, function (v) { return _u(v, 'gor', 0, 'scf/bbl', 1); })) +
+                _row('Stock-tank GOR (laboratory-corrected)', pm(gorV, gor.U95_pct, function (v) { return _u(v, 'gor', 0, 'scf/bbl', 1); })) +
                 U.tableHtml(gor);
             if (_agaBudget && _agaBudget.ok) {
                 st.gas = _agaBudget;

@@ -5,6 +5,30 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.0 (draft)
+
+- **Lane L2 (branch v5/L2; docs/V5-PLAN.md §4.2, record §10.2): metering confidence + unified import.** `WTS_uncert` (49-calc-uncert.js): RSS
+  combination (k = 2; AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) Table 1-6 reproduced to its 4 decimals, 0.5728 %; Table 1-7 formula rows
+  0.6634 % — the printed 0.67 % carries a misprinted D row), central-difference `perturb` (h 1e-4, offsets for absolute P / T, rule P1 clamp →
+  S null + PERTURB_CLAMP, zero input → S 0), budgets orifice-gas (over WTS_aga3_compute, Cd / Y rows S = 1, P2 probe-Z re-solve, chain-rule
+  cross-check against the analytic AGA-3 factor form, residual ≤ 3e-8), orifice-liquid, liquid-meter (over WTS_proving_compute, unrounded),
+  GOR (independent phases, stated), MPFM normalised error + drift, standard-conditions check; every budget verified:false, label "screening
+  estimate — input uncertainties are your judgement", five provisional register entries queued. Cards: "Rate Uncertainty" on Meter Proving
+  and "Rate Uncertainty and Meter Reconciliation" on Sep QC (beside the results, so the 4.8 tables and tests are unchanged; Sep QC can take the
+  gas U95 from an orifice budget of the saved AGA-3 page inputs and the oil U95 from Meter Proving; Sep QC uses the site atmospheric pressure
+  when it is set). `WTS_import` (49-calc-import.js): one column mapper (header units with the gauge rule U2, day-first / month-first from the
+  values, spreadsheet serial dates, ISO, the well site zone from WTS_wells.meta, decimal comma, templates in wtspref_import_templates ≤ 30),
+  LAS 2.0 read / write and the LAS 3.0 test-section read, datum and gauge-to-gauge arithmetic; the field-unit spelling table with exact
+  factors lives there (22-units' unitTable lacks bar / MPa / Sm³ … — recorded deviation from U1). Adapters: LAS files through WTS_import in
+  the PRiSM loader and the Build-up reader; identity of the 4.8.1 output on own sample texts (hash-pinned). Live Data (§11.2): ';' restores
+  read decimal commas (livedata-21), demo stops on leave and "Log form data" keeps no interval unless the simulator runs (livedata-20 / -14,
+  the simulator start still has no event outside Round 7), wide CSV writes gauge units explicitly (dfit_buildup-16; the Build-up bare-header
+  flag `headerPUnitBare` + note for the page, L8), differential psi (livedata-22), display units on chips (-23), integrate() coverage and a
+  30 min heartbeat log (-24), exact app-unit display (-25, U4 identity 1e-9), alarm CSV unit column and event tags (-26), more spellings
+  (-27), totals ≥ 3 significant figures and saved on pagehide (-28; per-well totals not done), storage-worker ops wait for the pending open
+  (the OPFS-pool isReady race; not reproducible in the vm harness). Tests: uncert-engine 9, uncert-page 4, import-engine 9, import-adapters 3,
+  livedata-v5 7 (all fail on v5/w0); livedata-f48 LE5 updated for the appended unit column.
+
 ## 2026-12-04 — v4.8.1 release: Review fixes
 
 Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,

@@ -53,7 +53,7 @@ module.exports = [
       const s0 = W.WTS_state.uncert.sepqc;
       assert.ok(s0 && s0.gor && s0.gor.ok);
       near(assert, s0.gor.U95_pct, Math.sqrt(0.66 * 0.66 + 1), 1e-12, 'GOR U95 at the defaults');
-      assert.ok(/GOR per STB \(laboratory-corrected\)/.test(txt(app, 'sq_unc')));
+      assert.ok(/Stock-tank GOR \(laboratory-corrected\)/.test(txt(app, 'sq_unc')));
       set(app, { sq_qo: '1000', sq_basis: 'sep', sq_mpo: '1050', sq_mpu: '5', sq_uoil: '2', sq_mpprev: '2', sq_mpdays: '30' }); app.click('sq_calc');
       const rc = W.WTS_state.uncert.sepqc.reconcile;
       assert.ok(rc && rc.ok, JSON.stringify(rc && rc.errors));

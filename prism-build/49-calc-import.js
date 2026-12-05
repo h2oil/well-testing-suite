@@ -518,7 +518,7 @@
     function _tplRead() { try { var s = G.localStorage, a = s ? JSON.parse(s.getItem(TPL_KEY) || '[]') : []; return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.id === 'string'; }) : []; } catch (e) { return []; } }
     function _tplWrite(a) {
         var txt = JSON.stringify(a);
-        try { if (typeof G.WTS_lsSet === 'function') return G.WTS_lsSet(TPL_KEY, txt, { raw: true }) !== false; if (G.localStorage) { G.localStorage.setItem(TPL_KEY, txt); return true; } } catch (e) {}   /* ls-raw: fallback */
+        try { if (typeof G.WTS_lsSet === 'function') return G.WTS_lsSet(TPL_KEY, txt, { raw: true }) !== false; } catch (e) {}   // the host's one write path
         return false;
     }
     function _cleanTpl(t) {
