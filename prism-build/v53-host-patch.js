@@ -5,7 +5,7 @@
 // renderBottomsUp (it occurs once in the fully patched host — v53-patch.test.js V53P1), marker /* v53-host-patch:B1 */, appended text
 // `if (window.WTS_circUi && window.WTS_circUi.mount) window.WTS_circUi.mount(body);`. Nothing else in the host changes
 // (__UNIT_RECALC.bottomsup keeps calcBottomsUp only).
-// WAVE-0 SKELETON: EDITS is empty (the lane fills it). Same contract as help-host-patch.js: every edit is anchored on stable text
+// Lane 5.3/L1 filled EDITS with B1 (one step, anchored on ANCHOR_B1). Same contract as help-host-patch.js: every edit is anchored on stable text
 // (never a line number), guarded by a done marker (/* v53-host-patch:B1 */) so a second run changes nothing, keeps the file's line
 // endings, and its anchor is disjoint from every other host patch (tests/v53-patch.test.js applies the two existing patches and the three
 // 5.0 scripts in their fixed order (docs/V5X-PLAN.md X-D8), then the v51 pair in either order, then v53 (XR-5), and compares).
@@ -22,7 +22,12 @@ const DEFAULT_HTML = path.join(__dirname, '..', 'well-testing-app.html');
 
 // The planned B1 anchor (frozen in the plan; tests check it occurs once and is disjoint from every other host patch's anchors).
 const ANCHOR_B1 = "loadInputs('bottomsup',['bu_q','bu_vol']);";
-const EDITS = [];
+const MARK_B1 = '/* v53-host-patch:B1 */';
+const LINE_B1 = 'if (window.WTS_circUi && window.WTS_circUi.mount) window.WTS_circUi.mount(body);';
+const EDITS = [
+  // B1 (lane 5.3/L1): mount the Circulation hydraulics card (49-calc-circ.js) after the legacy Bottoms Up grid, once the legacy inputs are loaded.
+  { id: 'B1', marker: MARK_B1, steps: [{ find: ANCHOR_B1, replace: ANCHOR_B1 + ' ' + MARK_B1 + ' ' + LINE_B1 }] },
+];
 
 const count = (s, sub) => { let n = 0, i = 0; while ((i = s.indexOf(sub, i)) !== -1) { n++; i += sub.length; } return n; };
 function patchReport(html) {

@@ -404,19 +404,28 @@
     }
 
     // ── R-SURGE: surge / swab while tripping ──────────────────────────────────────────────────────────────────────────
+    // spec.sections (optional, additive): [{d2_in, d1_in, di_in?, L_ft, rough_in?}] summed along the string (the card's multi-section
+    // geometry); without it the single section d2_in / d1_in / di_in / L_ft of the frozen contract.
     function surgeSwab(s) {
         s = s || {};
         var errors = [], warnings = [];
         var vp = _num(s.vp_ftmin), end = s.end === 'open' ? 'open' : 'closed', kc = _num(s.kc);
-        var d2 = _num(s.d2_in), d1 = _num(s.d1_in), di = _num(s.di_in), L = _num(s.L_ft), tvd = _num(s.tvd_ft), rho = _num(s.rho_ppg);
+        var tvd = _num(s.tvd_ft), rho = _num(s.rho_ppg);
         var back = _num(s.back_psi) || 0, pore = _num(s.pore_ppg), frac = _num(s.frac_ppg), rough = _num(s.rough_in);
+        var raw = Array.isArray(s.sections) && s.sections.length ? s.sections
+            : [{ d2_in: s.d2_in, d1_in: s.d1_in, di_in: s.di_in, L_ft: s.L_ft, rough_in: s.rough_in }];
+        var secs = raw.map(function (x) { x = x || {}; return { d2: _num(x.d2_in), d1: _num(x.d1_in), di: _num(x.di_in), L: _num(x.L_ft), rough: _num(x.rough_in) }; });
         if (!(vp > 0)) errors.push('The trip speed must be above 0 ft/min.');
         if (kc == null) { kc = KC_DEF; warnings.push(_w('KC_ASSUMED', 'Clinging constant K_c = 0.45 (ASSUMED).')); }
         else if (!(kc >= 0 && kc <= 1)) errors.push('The clinging constant K_c must be between 0 and 1.');
-        if (!(d1 > 0)) errors.push('The string OD must be above 0 in.');
-        if (!(d2 > 0) || (d1 > 0 && !(d2 > d1))) errors.push('The hole / casing ID must be larger than the string OD.');
-        if (end === 'open') { if (di == null || !(di >= 0) || (d1 > 0 && !(di < d1))) errors.push('An open-end string needs its ID (0 or more, below the OD).'); }
-        if (!(L > 0)) errors.push('The string length in the hole must be above 0 ft.');
+        secs.forEach(function (x, i) {
+            var w = secs.length > 1 ? 'Section ' + (i + 1) + ': ' : '';
+            if (!(x.d1 > 0)) errors.push(w + 'The string OD must be above 0 in.');
+            if (!(x.d2 > 0) || (x.d1 > 0 && !(x.d2 > x.d1))) errors.push(w + 'The hole / casing ID must be larger than the string OD.');
+            if (end === 'open' && (x.di == null || !(x.di >= 0) || (x.d1 > 0 && !(x.di < x.d1)))) errors.push(w + 'An open-end string needs its ID (0 or more, below the OD).');
+            if (!(x.L > 0)) errors.push(w + 'The string length in the hole must be above 0 ft.');
+            if (x.rough != null && x.rough < 0) errors.push(w + 'The roughness cannot be negative.');
+        });
         if (!(tvd > 0)) errors.push('The TVD must be above 0 ft.');
         if (!(rho > 0)) errors.push('The fluid density must be above 0 ppg.');
         if (back < 0) errors.push('The back pressure cannot be negative.');
@@ -428,11 +437,22 @@
         warnings = warnings.concat(R.warnings || []);
         if (end === 'open') warnings.push(_w('OPEN_END', 'Open end: the flow into the string is ignored (ASSUMED); the result is the closed-end ratio less the steel displacement only.'));
         if (R.model !== 'newtonian') warnings.push(_w('SMOOTH_WALL', 'Rheology models: turbulent flow on a smooth-wall fit (wall roughness ignored).'));
-        var area = d2 * d2 - d1 * d1, ratio = (end === 'open' ? (d1 * d1 - di * di) : d1 * d1) / area + kc, h = 0.052 * tvd;
+        secs.forEach(function (x) {
+            x.area = x.d2 * x.d2 - x.d1 * x.d1;
+            x.ratio = (end === 'open' ? (x.d1 * x.d1 - x.di * x.di) : x.d1 * x.d1) / x.area + kc;
+            if (x.rough == null) x.rough = rough == null ? ROUGH_DEF : rough;
+        });
+        var h = 0.052 * tvd, last = secs.length - 1;
         function at(v) {
-            var vae = v / 60 * ratio;
-            var r = _flowV('ann', vae, null, d2, d1, L, rho, rough == null ? ROUGH_DEF : rough, R, vae * 2.448 * area);
-            return { vp: v, vae: vae, dp: r.dp, regime: r.regime, surgeEmw: rho + (r.dp + back) / h, swabEmw: rho - r.dp / h, flow: r };
+            var dp = 0, per = [], reg = 'laminar', vae0 = 0, tw0 = 0;
+            secs.forEach(function (x, i) {
+                var vae = v / 60 * x.ratio;
+                var r = _flowV('ann', vae, null, x.d2, x.d1, x.L, rho, x.rough, R, vae * 2.448 * x.area);
+                dp += r.dp; per.push({ vae: vae, dp: r.dp, regime: r.regime, tw: r.tw });
+                if (r.regime === 'turbulent' || (r.regime === 'transition' && reg === 'laminar')) reg = r.regime;
+                if (i === last) { vae0 = vae; tw0 = r.tw; }
+            });
+            return { vp: v, vae: vae0, tw: tw0, dp: dp, regime: reg, surgeEmw: rho + (dp + back) / h, swabEmw: rho - dp / h, per: per };
         }
         var main = at(vp);
         function vmax(fn) {   // fn(v) ≥ 0 allowed; decreasing in v
@@ -450,8 +470,8 @@
         if (frac != null && vSu == null) warnings.push(_w('SURGE_ABOVE', 'Surge stays below the fracture EMW up to ' + VMAX_TRIP + ' ft/min.'));
         var speeds = Array.isArray(s.speeds) && s.speeds.length ? s.speeds.map(Number).filter(function (v) { return v > 0; }).slice(0, 24) : SPEEDS;
         var table = speeds.map(function (v) { var x = at(v); return { vp: v, vae: x.vae, dp: x.dp, regime: x.regime, surgeEmw: x.surgeEmw, swabEmw: x.swabEmw }; });
-        return { ok: true, errors: [], warnings: warnings, vp: vp, end: end, kc: kc, vae: main.vae, dp: main.dp, regime: main.regime, tw: main.flow.tw,
-            surgeEmw: main.surgeEmw, swabEmw: main.swabEmw, pore_ppg: pore, frac_ppg: frac, vMaxSwab: vSw, vMaxSurge: vSu,
+        return { ok: true, errors: [], warnings: warnings, vp: vp, end: end, kc: kc, vae: main.vae, dp: main.dp, regime: main.regime, tw: main.tw,
+            sections: main.per, surgeEmw: main.surgeEmw, swabEmw: main.swabEmw, pore_ppg: pore, frac_ppg: frac, vMaxSwab: vSw, vMaxSurge: vSu,
             swabOk: pore != null ? main.swabEmw >= pore : null, surgeOk: frac != null ? main.surgeEmw <= frac : null,
             table: table, rheo: R, verified: false, label: LABEL };
     }

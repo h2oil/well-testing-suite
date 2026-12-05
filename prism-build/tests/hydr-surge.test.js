@@ -7,6 +7,8 @@
 //   HS3 open end: v_ae = (v_p/60)·((d1² − di²)/(d2² − d1²) + K_c) by hand (inner flow ignored, warned ASSUMED) and below the closed end; an
 //       open end without an ID is refused; K_c left blank → 0.45 with the KC_ASSUMED warning.
 //   HS4 back pressure counts only on the surge side; bad inputs → ok:false with messages and no NaN.
+//   HS5 the additive sections form (the card's multi-section geometry): one section = the single form exactly; two sections = the sum of their
+//       own Δp (each with its own annular velocity); a bad section is named.
 'use strict';
 
 const fs = require('fs');
@@ -99,6 +101,23 @@ module.exports = [
         assert.ok(r.ok === false && r.errors.length && noNaN(r), JSON.stringify(x) + ' → ' + JSON.stringify(r.errors));
       });
       assert.ok(H.surgeSwab(null).ok === false && noNaN(H.surgeSwab({})), 'null / empty refused');
+    },
+  },
+  {
+    name: 'HS5 sections form: one section = the single form exactly; two sections = the sum of their own Δp; a bad section is named',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const H = engine(), base = spec(H, 'powerLaw');
+      const one = H.surgeSwab(Object.assign({}, base, { d2_in: undefined, d1_in: undefined, L_ft: undefined, sections: [{ d2_in: A.d2_in, d1_in: A.d1_in, L_ft: 10000 }] }));
+      const ref = H.surgeSwab(base);
+      assert.ok(one.ok && one.dp === ref.dp && one.surgeEmw === ref.surgeEmw && one.vae === ref.vae, 'one section = the single form');
+      const two = H.surgeSwab(Object.assign({}, base, { sections: [{ d2_in: 8.681, d1_in: 3.5, L_ft: 4000 }, { d2_in: A.d2_in, d1_in: A.d1_in, L_ft: 6000 }] }));
+      const a = H.surgeSwab(Object.assign({}, base, { d2_in: 8.681, L_ft: 4000 })), b = H.surgeSwab(Object.assign({}, base, { L_ft: 6000 }));
+      near(assert, two.dp, a.dp + b.dp, 'Δp = Σ sections', 1e-9);
+      near(assert, two.surgeEmw, 10 + (a.dp + b.dp) / 520, 'surge EMW on the total', 1e-9);
+      assert.ok(two.vae === b.vae && two.sections.length === 2 && two.sections[0].vae < two.sections[1].vae, 'v_ae reported for the bottom section; the wider top section is slower');
+      const bad = H.surgeSwab(Object.assign({}, base, { sections: [{ d2_in: 8.681, d1_in: 3.5, L_ft: 4000 }, { d2_in: 3, d1_in: 3.5, L_ft: 6000 }] }));
+      assert.ok(bad.ok === false && /Section 2/.test(bad.errors.join(' ')), 'section named: ' + JSON.stringify(bad.errors));
     },
   },
 ];
