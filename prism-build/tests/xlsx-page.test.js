@@ -88,6 +88,7 @@ module.exports = [
     wp: WP, opts: OPTS,
     run(app, assert, ctx) {
       const PINS = { aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3' };   // report-snapshots.test.js (5.0 Wave 0)
+      assert.ok(typeof app.win.exportPageXLSX === 'function' && typeof app.win.WTS_reportModel === 'object', 'the v51-xlsx patch is applied (this test compares the patched host with the 5.0 host)');
       const b = ctx.loadApp({});
       try {
         ['aga3', 'oilgas', 'gasdeliv'].forEach((route) => {

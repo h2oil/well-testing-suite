@@ -147,7 +147,8 @@ module.exports = [
     name: 'XW4 every XML part is well-formed',
     wp: WP,
     run(app, assert) {
-      const { parts } = make(app);
+      const { r, parts } = make(app);
+      assert.ok(r.ok && parts.length === 17, 'built (17 parts)');
       parts.filter((p) => /\.(xml|rels)$/.test(p.name)).forEach((p) => {
         assert.ok(/^<\?xml version="1\.0" encoding="UTF-8" standalone="yes"\?>\n/.test(p.text), p.name + ' XML declaration');
         assert.strictEqual(wellFormed(p.text), '', p.name);
