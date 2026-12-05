@@ -1926,6 +1926,76 @@ scan the routed page, which is still L1's; run again at integration); `int-v5` 4
 profile (budget 15 ms). Not run (integrator gates): the full `--integration` run, `wellperf-validate`, help, `gui-sweep`. The committed generated files (`well-testing-app.html`,
 `combined-round9.js`, `ios-app/www/index.html`) will conflict with L1 / L3: the integrator regenerates them; the plan records and PROJECT-NOTES merge by union.
 
+##### Lane 5.2/L3 — Annulus pressure build-up (2026-12-05, branch `v52/L3` from `v52/w0`)
+
+Owner decisions at their defaults (O52-5 no worked example → every row provisional; O52-6 B_w range 260 °F / 5,000 psia with `PROPS_EXTRAPOLATED`,
+constant mode as the option). Files: `49-calc-wp-integ-apb.js` (engine, replaces the stub), `49-calc-integ-apbui.js` (tab ⑤, replaces the stub),
+tests `integ-apb` (AP1–AP10) and `integ-apbui` (AU1–AU6, AU3b). No other source file edited; Round 9 rebuilt, www synced.
+
+Built: `WTS_wp_integrity.apb(model, chain, opts)` merged into the 5.0 namespace (helpers on the function: `apb.props`, `apb.compliance`,
+`apb.geometry`, `RANGE`, `LIMITS`); annulus A / B / C volumes from the strings (tapered strings by depth segment, A to the packer — integrity packer,
+else `lift.gl.packerMd`, else the tubing bottom with `NO_PACKER`; B / C between surface casings to the shallower shoe, `VOLUME_TO_SHOE`), a user
+volume overrides; thin-wall compliance (the csys convention, volume-weighted), Lamé (plane stress, ν 0.30) and off; water / brine α and c by central
+differences of `WTS_wellbore.rhoAt` (B_w ∝ 1/ρ) at the annulus mean pressure, pressure-stepped midpoint march (≤ 2 °F, ≤ 100 psi); entered α / c =
+the exact linear form; base oil / custom without α / c → `NEEDS_PROPS` (no invented defaults); chain heat / step / bleed / top-up with the state
+carried (a vacuum void is filled by the next heating before the pressure rises); the 0 psig floor (assumption); gas cap by bisection (real gas via
+`WTS_gaspvt_z`, `opts.gas.z:'ideal'`, z = 1 + `Z_IDEAL` when unavailable; a sealed gas cap may go sub-atmospheric, no floor); open annulus; limits = the
+5.0 `compute()` MAASP of the same annulus (reused — a spy test proves it), the outer burst and inner collapse from 5.2/L1 `ratings()` when built,
+else the stored `integrity.ratings` rows through the 5.0 `rating()`; allowable = min(MAASP, burst / DF_b, collapse / DF_c); four register entries
+(`integrity.apb`, `.apb.water`, `.apb.gascap` provisional, `.apb.vacuum` assumption). Tab ⑤ extension `WTS_integrity_ext.apb` (+ `worst()`, `last()`
+for the page summary): set-up scalars `ig_apb_p0` / `ig_apb_t0` / `ig_apb_gasz` / `ig_apb_gassg` (page values, autosaved), the model-backed annuli /
+chain card (`data-no-persist`, written only through `WTS_integrity_page.write({apb})`), rbox "Annulus pressure build-up" with ✓ / ⚠ / ✗ lines,
+Metric / decimal-comma conversions (α 1/°F ↔ 1/°C here), CSV, Notes.
+
+Numbers against the fixture (all inside its tolerances): P52-RIGID 8,000.000; P52-BALLOON c_ann 1.04609422e-6, 5,993.631; P52-CHAIN 5,993.631 →
+1,000 (bleed 4.165781 bbl) → 0 (unfloored −4,993.631, vacuum, top-up 4.165781); P52-GASCAP 33.00295 ideal / 32.91128 with c_f + ballooning (real gas
+32.8918, equal to an independent bisection on `WTS_gaspvt_z`); P52-WPROPS α 2.77825e-4, c 3.19502e-6, no warning; P52-EXTRAP warned at 5,001 psia and
+261 °F; P52-MAASP-CHECK rigid fail, ballooned ok, margin 534.37. Hand checks: A volume 263.631 bbl; B volume and compliance; tapered compliance;
+Lamé hand value and its thin-wall limit; correlation march 60 °F from 120 °F = 4,264.89 psi against a converged 4,265.01 (RK2 0.05 °F reference within
+0.5 psi). Budget: 3 annuli × 20 steps on the correlation ≈ 9 ms (≤ 20 ms).
+
+Deviations from the plan text:
+- **Verdict near the limit (L3-1).** §5.2.8 says `warn` above 90 % of the limit, but the frozen fixture P52-MAASP-CHECK pins 5,993.63 against 6,528
+  (91.8 %) as `ok`. The fixture wins: the verdict stays `ok` and the closeness is a `NEAR_LIMIT` warning (⚠ line). `warn` is used when the 5.0 MAASP
+  of the annulus is not entered (ratings only), when the properties were extrapolated, or when a defaulted initial temperature matters.
+- **Chain shared by the annuli (L3-2).** The frozen storage has one `apb.chain` and no per-annulus field, so every chain item applies to every annulus
+  (a bleed bleeds each to `to_psig`); the engine also takes `dT` as `{A, B, C}`. No field was added to the stored rows.
+- **Initial state (L3-3).** The stored schema has no initial pressure / temperature; they are page scalars (`ig_apb_p0`, `ig_apb_t0`) passed as
+  `opts.p0_psig` / `opts.T0_F`; without T0 the engine takes the 5.2/L2 `annulusTemps` of the `set` step, else the static geotherm mean over the annulus,
+  else 100 °F with `T0_DEFAULT` (only when it matters: correlation props or a gas cap). The gas-cap atmosphere is `opts.patm_psia` (default 14.696;
+  P52-GASCAP uses 14.7).
+- **Linear increments on a fixed reference volume (L3-4).** The fixture's chain (bleed and void = V·(c_f + c_ann)·Δp with V = 200) is the incremental
+  linear model on the reference volume; a gas cap is solved on the current volumes (P52-GASCAP); a sealed gas cap is not floored.
+- **5.2/L1 and 5.2/L2 are stubs on this branch.** `ratings()` / `annulusTemps()` are looked up at call time (a `NOT_BUILT` stub = absent); a `step`
+  item says `MISSING_ENGINE` until 5.2/L2 lands (tested with a fake of the §5.2.4 shape); the integrator's cross-lane test should run AP7 / AP9
+  again with the real L1 / L2.
+- Not modelled (Notes): annuli uncoupled, steady temperatures, rigid cement / formation, no leak-off at an open shoe, no steel thermal expansion;
+  salinity does not change α / c in the B_w correlation.
+- **MAASP input mapping (L3-5).** The engine computes the 5.0 limits exactly as the Well Performance ① card does (its `_annSpec`: a catalogue
+  `outer_key` / `outer_grade` becomes the outer string, the record's `fgSource: 'dfit'` the shoe gradient source, rows without `G_ann_psi_ft`
+  skipped), then `compute(null, {annuli})`; calling `compute(M)` on the raw rows would drop a catalogue-key burst limit (non-conservative).
+- **Low-pressure water compressibility (L3-6, for the owner with O52-6).** The B_w correlation gives c = 9.0e-7 1/psi at 500 psia / 150 °F
+  (7.0e-7 at 100, 1.16e-6 at 1,000, 1.79e-6 at 2,250, 3.20e-6 at 5,000 psia) — about a third of the usual ≈ 3e-6 at shallow annulus pressures,
+  so the correlation build-up per °F is higher there than with typical constant values (conservative for the pressure, but a reason to confirm the
+  correlation's validity before relying on it; constant mode is the alternative).
+
+Cross-lane notes for the integrator: the extension is self-contained — `tabHtml(5)` builds the set-up card with the default p0 / T0 text, so the
+page host must mount it once per page render and let the host autosave restore `ig_apb_*` (re-calling `tabHtml` later resets the two scalars
+to their defaults until the restore); `X.apb.worst()` is the value for `WTS_state.integrity.apb.worst`; `ratings()` is called with
+`{od_in, id_in, wall_in, Yp_psi, burst_psi, collapse_psi, tension_lbf}` from the stored row; `annulusTemps(M, step)` is called with the stored
+`set` step or a synthetic `{id:'set', kind:'set'}` for the initial temperature, and the annulus mean is taken from its `tAt(md)` over the annulus
+depth range (`tMean` as the fallback).
+
+Tests: 17 (plan "≈ 25"), by plan item — P52-RIGID / BALLOON AP2; P52-CHAIN AP3; chain order AP4; P52-GASCAP + real gas AP5; P52-WPROPS /
+EXTRAP, constant vs correlation, brine, NEEDS_PROPS, PROPS_PARTIAL AP6; P52-MAASP-CHECK, 5.0 limits reused (spy) and the card mapping,
+needsRating, NEAR_LIMIT, L1 ratings AP7; volumes / compliance / Lamé AP8; step items, open annulus, bad input AP9; budget AP10; contract and
+register AP1; UI AU1–AU6 + AU3b (each test holds several plan checks).
+
+Gates: `integ-apb` 10 / 10 and `integ-apbui` 7 / 7 (`--sources` and `--html`; all red on the base sources); smoke 357 / 357; `node --check` ok;
+`rebuild-check` ok; `v5x-52-shapes` 6 / 6, `v5-shapes` 8 / 8, `methods-register` 6 / 6, `v5-names` 1 / 1, `wp-integrity` 7 / 7, `fmt-f47` 8 / 8,
+`units-f47` 12 / 12, `units-sweep` 8 / 8, `a11y` 11 / 11, `v3-ux` 16 / 16, `calc-registry` 6 / 6, `int-v51` 7 / 7; `perf-budget` ok (+71,372 B html
+and www vs `v52/w0`, within +10 %); `int-v5` IV1 still red by design (now lists only the L1 / L2 names).
+
 
 ---
 
