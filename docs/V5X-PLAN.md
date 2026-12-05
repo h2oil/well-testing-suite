@@ -237,7 +237,7 @@ and an assembler note at the head of each affected section repeats the rule.
 | XR-6 | Percentiles | 5.3 ships first and copies 35's `_pct` into `49-calc-wp-wcd.js` (source-text test WCD-PCT). 5.5 exposes 05's `_percentile` once as `PRiSM_percentile`. Both are type 7 on finite arrays; 5.3.x may switch wp-wcd to `PRiSM_percentile` only if WCD-PCT stays green. No other copy is allowed. |
 | XR-7 | Well-model keys | `TABLE_KEYS` grows by append only: 5.0 `integrity` (A52-1) → 5.3 `wcd` → 5.4 `plan`. A record without any of them validates and reads byte-identically (each release's identity test). |
 | XR-8 | Amendment A52-1 to 5.0 | 5.0 L5 also owns `49-calc-wp-model.js` for the `integrity` key (`TABLE_KEYS`, `validate()` delegate to `WTS_wp_integrity.validateRec`, 24 kB cap, round-trip test). Needed by 5.0 §3.5 itself; 5.2 asserts it at Wave 0 and blocks if missing (O52-9). |
-| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-3` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C7 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-1` (draft '5.3-w0'), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
+| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-4` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C8 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-1` (draft '5.3-w0'), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
 | XR-11 | Audit kinds used by 5.4 | 5.4 adds no audit kind (and does not edit `49-calc-audit.js`): plan adopt / undo append kind `well` (added by 5.5) with the text "survey replaced by plan <hash8>" / "survey restored <hash8>" to the job journal. |
 | XR-10 | 5.2 nav tables | The 5.2 integrator adds `__NAV_HUBS.tubulars` and `'integrity'` in `__NAV_ORDER` as a data edit of the host, the same class as `RELEASE_NOTES`. If the owner holds V5-D10 strictly, the same two lines go into a 3-line idempotent `v52-nav-host-patch.js` applied after the v51 pair (XO-1). |
 
@@ -1323,7 +1323,7 @@ In 5.2, `v5x-52-shapes.test.js` asserts `WTS_wp_model.TABLE_KEYS.indexOf('integr
 
 None of them may change a 5.2 fixture value (new fixtures `_v5x-53-shapes.js` …).
 
-#### 5.2.4 Frozen contracts (`prism-build/tests/_v5x-52-shapes.js`, VERSION `v5x-52-3` since the Wave 0; the corrections W0-C1 … C7 of §5.2.14 win over the text below)
+#### 5.2.4 Frozen contracts (`prism-build/tests/_v5x-52-shapes.js`, VERSION `v5x-52-4` since the Wave 0; the corrections W0-C1 … C8 of §5.2.14 win over the text below)
 
 **Common rules:**
 - Units inside the engines: psi / psig named, °F, ft, in, lbf, bbl, 1/psi, 1/°F, Btu/hr·ft·°F, Btu/hr·ft²·°F.
@@ -1686,12 +1686,12 @@ Delivered:
 - **Stubs** (5.0 / 5.1 pattern, adapted to a shared namespace). `49-calc-wp-integ-loads.js` (`ratings`, `sithp`, `bendingStress`, `loads`, `triaxial`),
   `49-calc-wp-integ-tsf.js` (`stringForces`, `annulusTemps`, `steps.fromTestlog`) and `49-calc-wp-integ-apb.js` (`apb`) MERGE into
   `G.WTS_wp_integrity`; each function answers `{ok:false, code:'NOT_BUILT'}` and carries `fn.NOT_BUILT = true`, and the names
-  `'WTS_wp_integrity:loads'` / `':tsf'` / `':apb'` are in `window.__V5_STUBS`. The namespace object never carries `NOT_BUILT` (see W0-3).
+  `'WTS_wp_integrity:loads'` / `':tsf'` / `':apb'` are in `window.__V5_STUBS`. The namespace object never carries `NOT_BUILT` (W52-C2 below).
   `49-calc-integ-tsfui.js` / `49-calc-integ-apbui.js` merge-create `WTS_integrity_ext` and register `tsf` / `apb` stubs (tab ④ / ⑤ notice;
   `'WTS_integrity_ext.tsf'` / `'.apb'` listed). `49-calc-integrity.js` registers the final registry entry (`integrity`, "Well Integrity", navTitle
   "Integrity", group Well Test & Flowlines, icon `&#9636;`, `NOT_BUILT:true`, listed as `'integrity page'`), a not-built page with a Notes box
   (v3-ux requires one on every plug-in page) and `calcIntegrity()` publishing `WTS_state.integrity {ok:false, code:'NOT_BUILT', governing:[], apb:{worst:null}, ts:null}`.
-  It also carries the **final** sub-key writer `WTS_integrity_page.read() / write(patch)` (W0-C4), which 5.2/L1 keeps unchanged.
+  It also carries the **final** sub-key writer `WTS_integrity_page.read() / write(patch)` (W0-C4, W0-C8: refuses above 24 kB), which 5.2/L1 keeps unchanged.
 - **Host** (XR-10 / XO-1, a data edit of the host, plus the markup the two table lines need): `__NAV_HUBS.tubulars = {title:'Casing & Integrity',
   members:['casing','integrity']}`, `'integrity'` after `'casing'` in `__NAV_ORDER`, and — not in XR-10's two lines but required because the casing
   button is static markup (the `chokes` precedent) — a static `.nav-hub` button `data-hub="tubulars"` (icon `&#9674;`, label "Casing & Integrity")
@@ -1708,7 +1708,8 @@ Delivered:
 - `tests/int-v5.test.js` IV1 ("no Wave-0 stub left") is **red on the Wave-0 branch by design** (six names); it goes green when the three lanes have
   replaced their stubs and is part of the 5.2 release gate.
 
-Fixture `_v5x-52-shapes.js`: **`v5x-52-2` → `v5x-52-3`**, SHA-256 (LF) `2e51f10fec987ebf16861e333c392d05d55ec3e57d77436c1a1385c7943211df` (was
+Fixture `_v5x-52-shapes.js`: **`v5x-52-2` → `v5x-52-4`** (`v5x-52-3` was an intermediate Wave-0 pin, never branched from), SHA-256 (LF)
+`2e757342cf5ed254cb0d9ab3eb5941f0b122856d3baf4a90e7462626b172a54f` (was
 `69aae4f775f82672ce0e8244cd8aff35a6c01eb2b62154476b5ec775752767d6`), pinned in `v5x-52-shapes.test.js` X52-1 and `v5-shapes.test.js` V5S8. Every
 numeric value of CASES was recomputed (108 hand checks in a scratch script, then X52-6 in the repo): **all hold**; the water α / c (2.7782e-4 / 3.1950e-6
 at 5,000 psia / 150 °F) are central differences of the shipped `_BwLocal` (16-pvt `Bw_meehan` has the same coefficients).
@@ -1724,18 +1725,19 @@ Corrections (each proven on the shipped tree):
 | W0-C5 | `TEMPLATE`, `RBOX_TITLES` (new) | XR-1 in prose only | the `wellintegrity` built-in gains `{type:'pages', heading:'Well integrity', pages:['integrity'], blocks:{include: RBOX_TITLES}}` right after the section headed "Annulus pressure limits"; section types `client,pages×6,signoff,runsnap` | `reptpl.test.js` RT5 deep-compares the built-in with the frozen 5.1 F7; 5.2/L1 updates RT5 to F7 + this section (reptpl.test.js is a test, the 5.1 fixture stays frozen) |
 | W0-C6 | `SOURCES` (new) | §5.2.2 / W52-C6 assumed `PERIOD.rows` are rows | `PERIOD.rows` are **indices** into `WTS_testlog.compute(rows, setup).rows`; `shutIn(M)` returns `sithp` (psig); `WTS_tubulars` has no rating fields | Run in the harness (X52-4) |
 | W0-C7 | `ROUTE.hubButton` (new) | — | label "Casing & Integrity", icon `&#9674;` (the casing row's), member labels | The hub button is static host markup (W0 host item above) |
+| W0-C8 | `STORAGE.write`, `SOURCES.casingPage`, `L52-SHUT` | writer without a size rule; casing page "`{f: {ct_cas, ct_tub, …}}`" unprobed; `L52-SHUT input {pr: 5000}` | the writer refuses above the 24 kB cap (`INTEGRITY_TOO_BIG`, nothing written, no event); `wts_page_casing = {v:1, t, f:{ct_cas, ct_tub, ct_cl, ct_tl} (strings; ct_cas / ct_tub = option indices)}` + the flat legacy copy `wts_casing`; `L52-SHUT input {pr_psig: 5000, prDatumTvd: 10000}`, expected adds `sithpAtMidPerfDatum: 1447.5` | Over the cap `WTS_wp_model.write` answers `ok:true` with `INTEGRITY_TOO_BIG` and drops the whole key — the 5.0 annuli and SCP log with it (5.0 WI5) — so the writer must refuse first (X52-2). The casing page was opened in the harness: index 5 = `casing-5-18` = the 6th option (X52-4). `M.res.pr` is psia (W0-C1); the hand numbers put p̄r at the packer (10,000 ft TVD) while the well builder's reference is the mid-perforation (10,150 ft, X52-3): `sithp(M, opts)` takes the column from `opts.prDatumTvd` when given, else from `W.nodes.midPerfTvd` |
 
 Re-checks W52-C2 … C7 and the other assumed shapes on the 5.1 tree:
 
 | Re-check | Result | Consequence for the lanes |
 |---|---|---|
 | A52-1 (W52-C1) | **Pass** (above) | none — no 5.0 fix |
-| W52-C2 | **Pass, with a condition.** The 5.0 file merges (`NS = existing && !existing.NOT_BUILT ? existing : {}`), loads after every `49-calc-wp-integ-*.js` (order confirmed in `combined-round9.js`: integ-apbui, integ-tsfui, integrity, …, wp-integ-apb, wp-integ-loads, wp-integ-tsf, wp-integrity) and removes only the exact name `'WTS_wp_integrity'` from `__V5_STUBS`. `WTS_wp_model.validate` also skips `validateRec` when the namespace is `NOT_BUILT` | **Never set `NOT_BUILT` on `WTS_wp_integrity`** (stubs flag functions); the 5.0 file needs no edit for the merge. W0-C3 for `validateRec` / `GRADES` |
+| W52-C2 | **Pass, with a condition.** The 5.0 file merges (`NS = existing && !existing.NOT_BUILT ? existing : {}`), loads after every `49-calc-wp-integ-*.js` (order read from the `// ─── BEGIN …` markers of the rebuilt `combined-round9.js`: integ-apbui, integ-tsfui, integrity, …, wp-integ-apb, wp-integ-loads, wp-integ-tsf, wp-integrity) and removes only the exact name `'WTS_wp_integrity'` from `__V5_STUBS`. `WTS_wp_model.validate` also skips `validateRec` when the namespace is `NOT_BUILT` | **Never set `NOT_BUILT` on `WTS_wp_integrity`** (stubs flag functions); the 5.0 file needs no edit for the merge. W0-C3 for `validateRec` / `GRADES` |
 | W52-C4 | **Fails.** `WTS_tubulars` rows (`40-calc-tubulars.js`) carry no `grade / Yp_psi / burst_psi / collapse_psi / source`; the 5.0 ratings live in `WTS_wp_integrity.rating({key, grade})` (wellperf-identity FI6 pins the catalogue). `rating()` of `casing-7-26` L80 = Barlow 7,240, collapse null | 5.2/L1 takes catalogue ratings from `rating()` (Barlow) and never from `WTS_tubulars`; collapse stays user-entered (V52-D8, O52-2) |
 | W52-C5 | **Pass.** Module `49-calc-reptpl.js` (`WTS_reportTpl.BUILTINS`, pushed into `RT_BUILTIN` by `ensureBuiltins`); block rule: `blocksFor(tpl, route)` takes the first section with `blocks` whose `pages` contain the route; `applyBlocks` keeps the input / result sections whose title equals an `include` entry (normalised), minus `exclude` | W0-C5. With `include` = the ten rbox titles only, the input cards of the integrity page are not in that template (the plan's choice; the page report itself is unaffected) |
 | W52-C6 | **Pass, with a different shape** (W0-C6). Fields `whp_psig`, `wht_F`, `csg_psig` (and `t` in h) on the computed rows; a shut-in period has `kind 'shutin'` | `steps.fromTestlog` reads `compute(...).rows[P.rows[last]]` (or the stored rows when called without rows) |
 | W52-C7 | **Pass.** `49-calc-wellperf.js` `_cats()` registers `pressureGradient`, `heatTransferCoef` (×5.678263), `thermalConductivity` (×1.730735), `tempDiff` add-if-absent in `WTS_units.CATEGORIES` | `49-calc-integrity.js` repeats the same block (V52-D10) |
-| V52-D2 | **Pass.** `wts_page_casing` ids and `WTS_tubulars.hostCasingKeys` / `hostTubingKeys` exist | — |
+| V52-D2 | **Pass** (probed, W0-C8). `wts_page_casing` holds the option indices; `WTS_tubulars.hostCasingKeys` / `hostTubingKeys` map them | — |
 | V52-D5 | **Pass.** `WTS_wp_well.relax` returns `U_to, U_in, Ubasis, r_to, r_ti, rwb, rwbSource, ke, alpha, t_hr, tProd_d`; `NS.enthalpy`, `NS.heatFlow`, `NS.schematic` exported | — |
 | V52-D6 | **Pass.** `_BwLocal` / `_Bw` (16-pvt `Bw_meehan` first) and `WTS_wellbore.rhoAt(p, T, fluid)` exported; `_BwLocal` itself is not exported, so the lane differentiates `rhoAt` (or `Bw_meehan`) | — |
 | V52-D12 | **Pass, field named** (W0-C6): `WTS_wp_system.shutIn(M).sithp` psig; on the fixture well (oil defaults) 3,989.3 psig (gas-filled worst case) | source tag `'shutIn'` reads `.sithp` |
@@ -1754,14 +1756,19 @@ Other differences between the plan and the shipped tree:
   Tubing** in **Well Test & Flowlines**"** (l. 181), which after the hub reads through "Casing & Integrity" — the integrator rewrites it with the guide
   (help cap); `48-calc-help-safety.js` `related: ['casing']` (still a live route). No `help-shots.js`, `gui-sweep.js` or `ux-layout-check.js` reference.
   Also green with the hub and the new page: sidebar-nav 9, a11y 11, help-page 11, help-content 8, v3-ux 16, calc-registry 6, units-f47 12, units-sweep 8,
-  fmt-f47 8, reptpl 13, report-snapshots 2, platform-reports 6, wp-integrity 7, buildup-review 19, dfit-ui 20.
+  fmt-f47 8, reptpl 13, report-snapshots 2, platform-reports 6, wp-integrity 7, buildup-review 19, dfit-ui 20, shell-v5 9 (the palette lists the hub
+  members), wellperf-page 14, wellperf-course 5, welldyn-page 24, cheminj-page 9, buildup-page 32; `build-user-guide.js --check` ok.
+- **`tests/int-v51.test.js` I51-1** asserted the whole `__V5_STUBS` list empty, a second release-wide gate. It is scoped to the four 5.1 names (the
+  release-wide gate stays int-v5 IV1), so 5.1's own integration test stays green while 5.2 stubs exist: 7 / 7.
 - **Load order (§5.2.3 "File numbering")** confirmed, and it also covers the UI files: `49-calc-integ-*ui.js` load before the page `49-calc-integrity.js`,
   so `WTS_integrity_ext` is merge-created by whichever loads first.
 
 Gates at Wave 0:
 - `node --check` of the extracted main script; smoke 357 / 357; `rebuild-check.js` ok.
-- `accept-test --sources`: `v5x-52-shapes` 6 / 6, `v5-shapes` 8 / 8, `v5-names` 1 / 1, `sidebar-nav` 9 / 9, `help-content` 8 / 8 (6144 MB) and the
-  regressions listed above. `int-v5` 4 / 5 (IV1 red by design).
+- `accept-test --sources`: `v5x-52-shapes` 6 / 6 (also `--html`), `v5-shapes` 8 / 8, `v5-names` 1 / 1, `sidebar-nav` 9 / 9, `help-content` 8 / 8
+  (6144 MB), `int-v51` 7 / 7 and the regressions listed above. `int-v5` 4 / 5 (IV1 red by design).
+- Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `help-shots --check`,
+  `gui-sweep`, `ux-layout-check`, `wts3d-test`, server tests (no server change).
 - The hash pins of the frozen fixtures (V5S1 5.0, V5S6 5.1) are unchanged; no frozen fixture or engine was edited.
 
 
