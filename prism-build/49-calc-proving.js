@@ -446,6 +446,29 @@
         return h;
     }
 
+    // ── 5.0 (L2, docs/V5-PLAN.md §4.2): rate uncertainty of the net-oil rate (audit-trail chain) — WTS_uncert liquid-meter budget,
+    // a perturbation over this page's own compute (unrounded); screening estimate, provisional, display only.
+    var U_IDS = { iv: 'pv_u_iv', mf: 'pv_u_mf', tLine: 'pv_u_tl', apiObs: 'pv_u_api', bsw: 'pv_u_bsw', shr: 'pv_u_shr', pLine: 'pv_u_pl' };
+    function _uncHtml(r) {
+        var U = G.WTS_uncert, a = r.audit;
+        if (!U || U.NOT_BUILT || typeof U.budget !== 'function' || !a || !a.ok) return '';
+        var au = _readInputs().audit, u = {};
+        Object.keys(U_IDS).forEach(function (k) { var v = _num(U_IDS[k]); if (_fin(v)) u[k] = v; });
+        var b = U.budget({ basis: 'liquid-meter', inputs: Object.assign({}, au, { mf: a.mf }), u_pct: u });
+        G.WTS_state.uncert = G.WTS_state.uncert || {};
+        G.WTS_state.uncert.proving = b;
+        var h = '<div class="rbox"><div class="rbox-title">Rate Uncertainty (screening estimate)</div>';
+        if (!b.ok) return h + '<div style="color:var(--red)">✗ ' + String(b.errors[0] || 'The uncertainty budget failed.').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div></div>';
+        var q = a.cpl != null ? a.rateCpl : a.rate;
+        h += _row('Net oil rate' + (a.cpl != null ? ' (with CPL)' : ''), _u(q, 'liquidRate', 2, 'BPD', 3) + ' ± ' + _u(q * b.U95_pct / 100, 'liquidRate', 2, 'BPD', 3)) +
+            _row('Expanded uncertainty U95 (k = 2)', _fx(b.U95_pct, 3) + ' %') +
+            U.tableHtml(b) +
+            (b.warnings || []).filter(function (w) { return w.code === 'ZERO_INPUT'; }).slice(0, 1).map(function (w) { return _warn(String(w.msg).replace(/</g, '&lt;')); }).join('') +
+            _warn('Screening estimate — input uncertainties are your judgement (temperature and pressure rows in % of the absolute value); provisional — not verified against a published example.') +
+            '</div>';
+        return h;
+    }
+
     function _readInputs() {
         var runs = [];
         for (var k = 1; k <= NR; k++) runs.push({ iv: _num('pv_iv' + k), tp: _num('pv_tp' + k), pp: _num('pv_pp' + k), tm: _num('pv_tm' + k), pm: _num('pv_pm' + k) });
@@ -474,7 +497,7 @@
                 var ids = m ? ['pv_iv' + m[1], 'pv_tp' + m[1], 'pv_pp' + m[1], 'pv_tm' + m[1], 'pv_pm' + m[1]] : [IDS[k]];
                 ids.forEach(function (id) { var el = _byId(id); if (el && el.classList) el.classList.add('input-err'); });
             });
-            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); }
+            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('pv_unc'); if (unc0) unc0.innerHTML = '';
             return r;
         }
         var pv = r.prove, tk = r.ticket, a = r.audit;
@@ -486,6 +509,8 @@
             auditRate: a && a.ok ? a.rate : null, ts: Date.now()
         };
         if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
+        // 5.0 (L2): the rate-uncertainty box sits beside the results (#pv_unc), so the result tables above are unchanged
+        var unc = _byId('pv_unc'); if (unc) unc.innerHTML = _uncHtml(r);
         return r;
     }
     G.calcProving = function () { return _canon(_calcImpl); };
@@ -580,7 +605,18 @@
             '<div class="btn-row"><button class="btn btn-secondary" id="pv_copy" onclick="copyOilGasToProving()">Copy from Oil &amp; Gas Rate</button>' +
             '<button class="btn btn-primary" id="pv_calc" onclick="calcProving()">Calculate</button></div>' +
             '<div class="info-bar" id="pv_copymsg" style="margin-top:8px">Defaults match the Oil &amp; Gas Rate page.</div></div>';
-        h += '</div><div style="min-width:0"><div id="pv_res"></div></div></div></div>';
+        // 5.0 (L2): rate uncertainty inputs (expanded U95, % of each value; T and P in % of the absolute value)
+        var DU = (G.WTS_uncert && G.WTS_uncert.DEFAULT_U && G.WTS_uncert.DEFAULT_U.meter) || { iv: 0.1, mf: 0.05, tLine: 0.1, apiObs: 0.5, bsw: 10, shr: 0.5, pLine: 1 };
+        h += '<div class="card"><div class="card-title">Rate Uncertainty (screening)</div><div class="fg">' +
+            _fg('pv_u_iv', 'Indicated volume U95 (%)', String(DU.iv)) +
+            _fg('pv_u_mf', 'Meter factor U95 (%)', String(DU.mf)) +
+            _fg('pv_u_tl', 'Line temperature U95 (% of absolute)', String(DU.tLine)) +
+            _fg('pv_u_api', 'Observed API U95 (%)', String(DU.apiObs)) +
+            _fg('pv_u_bsw', 'BS&W U95 (% of the BS&W value)', String(DU.bsw)) +
+            _fg('pv_u_shr', 'Shrinkage U95 (%)', String(DU.shr)) +
+            _fg('pv_u_pl', 'Line pressure U95 (% of absolute, with CPL)', String(DU.pLine)) +
+            '</div><div class="info-bar" style="margin-top:8px">The budget perturbs the audit-trail chain above (each input ± its uncertainty) and combines the rows as a root sum of squares, k = 2. Your judgement sets the input uncertainties.</div></div>';
+        h += '</div><div style="min-width:0"><div id="pv_res"></div><div id="pv_unc"></div></div></div></div>';
         return h;
     }
 
