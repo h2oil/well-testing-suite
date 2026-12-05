@@ -2,9 +2,12 @@
 // Plain data only. Written at the 5.1 Wave 0, then frozen: a change goes through the lead (record + hash bump in v5-shapes.test.js).
 // Field units inside. Every engineering value is our own arithmetic on the plan's rules (verified:false unless the plan says otherwise);
 // expected:null = needs a document the repo does not have. Never edit an earlier _v5x-*-shapes.js file; add a new one.
+// v5x-51-3 (5.1 Wave 0 re-checks on the shipped 5.0 tree, docs/V5X-PLAN.md §5.1-12): ZIP.lines65.zip 357-387 → 357-388 (the closing brace);
+// INTEGRITY gains name + builtin:true (every RT_BUILTIN reader uses tpl.name) and the R0-C8 block titles read on the shipped wellperf page;
+// XLSX_SERIES_EXCLUDE added (R0-C11: the Build-up trend canvases draw their legend, open circles and range bars over drawLineChart).
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'v5x-51-2',
+  VERSION: 'v5x-51-3',
   SUPERSEDES: { 'L7-XLSX': 'only under OD51-1: the result-table .xlsx comes from WTS_xlsx (51-D1); the spreadsheet library stays for import, the historian default and the Verify re-saved-file reader' },
   // F1 SHA-256 (FIPS 180-4 vectors; checked with node crypto)
   SHA256: {
@@ -21,7 +24,7 @@ module.exports = Object.freeze({
     profile65: { date: 'new Date(2026,8,30,12,34,56)', dosTime: 25692 /* 12*2048 + 34*32 + 28 */, dosDate: 23870 /* 46*512 + 9*32 + 30 */,
       extAttr644: 0x81A40000, extAttr755: 0x81ED0000, unix: true, sha256: '3806c0aab152b7efb1d6357ccb0ca7cb41c36a23e8e9c62b46250db2d551603a' },
     delegate65: 'WTS_modbusBridgeSetup.zip(entries, date) === WTS_zip.write(entries, {date: date || new Date(), unix: true})',
-    lines65: { crc32: 350, zip: '357-387', packageZip: 389 }
+    lines65: { crc32: 350, zip: '357-388', packageZip: 389 }
   },
   // F3 column letters (bijective base 26)
   COLS: { 1: 'A', 26: 'Z', 27: 'AA', 52: 'AZ', 53: 'BA', 702: 'ZZ', 703: 'AAA', 16384: 'XFD' },
@@ -55,11 +58,14 @@ module.exports = Object.freeze({
     anchor: { fromCol: 5 /* 2*2 + 1 = F */, fromRow: 0, toCol: 15, toRow: 20 }
   },
   // F7 built-in 'wellintegrity' template (pushed into host RT_BUILTIN), order frozen
-  INTEGRITY: { id: 'wellintegrity', title: 'Well Integrity Check', sections: [
+  INTEGRITY: { id: 'wellintegrity', name: 'Well Integrity Check', title: 'Well Integrity Check', builtin: true, sections: [
     { type: 'client' }, { type: 'pages', heading: 'Casing and tubing', pages: ['casing'] },
-    { type: 'pages', heading: 'Annulus pressure limits', pages: ['wellperf'], blocks: { include: ['<5.0 L5 integrity card title, read at run time (R0-C8)>'] } },
+    { type: 'pages', heading: 'Annulus pressure limits', pages: ['wellperf'], blocks: { include: ['Annulus pressure limits (screening)', 'Annulus limits at surface — screening — not a design certification'] } },
     { type: 'pages', heading: 'Pipe service life', pages: ['pipelife'] }, { type: 'pages', heading: 'Liquid line / relief', pages: ['liquidline'] },
-    { type: 'pages', heading: 'ESD pilots', pages: ['esdhi', 'esdlo'] }, { type: 'signoff' }, { type: 'runsnap' } ] },
+    { type: 'pages', heading: 'ESD pilots', pages: ['esdhi', 'esdlo'] }, { type: 'signoff' }, { type: 'runsnap' } ],
+    includeFrom: 'R0-C8: the 5.0 L5 step-1 card title (input section) and its result box title (\'Annulus limits at surface — \' + WTS_wp_integrity.LABEL), as collected and stored on the shipped wellperf page; tests still read LABEL at run time' },
+  // R0-C11: canvases whose drawLineChart series is not the whole picture → a PNG picture in workbooks (case-insensitive id patterns)
+  XLSX_SERIES_EXCLUDE: { patterns: ['^bu_ch_'], flags: 'i', why: 'Build-up trend() (49-calc-buildup-plot.js) calls drawLineChart with blank labels, then draws its own legend, open circles (excluded tests) and p* range bars on top' },
   // F8 toy run snapshot; canon = PRiSM_autoInterp.canon(x, 'inputs'), run with the shipped 53-prism-autointerp.js
   RUNSNAP_TOY: {
     inputsCanon: '{"sections":[{"items":[{"label":"Gas rate","value":"116189 Mscf/d"}],"title":"Inputs"}]}',

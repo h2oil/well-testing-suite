@@ -117684,6 +117684,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 40-calc-separator
 //   • 40-calc-store
 //   • 40-calc-tubulars
+//   • 40-calc-zip
 //   • 41-calc-gasdeliv
 //   • 42-calc-oilipr
 //   • 43-calc-flareghg
@@ -117733,6 +117734,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-lineheat
 //   • 49-calc-methods
 //   • 49-calc-proving
+//   • 49-calc-reptpl
+//   • 49-calc-runsnap
 //   • 49-calc-scale
 //   • 49-calc-sepqc
 //   • 49-calc-testlog-engine
@@ -117770,6 +117773,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-wp-vlp
 //   • 49-calc-wp-well
 //   • 49-calc-wp-wells
+//   • 49-calc-xlsx
 // ═══════════════════════════════════════════════════════════════════════
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -119303,6 +119307,33 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 })();
 
 // ─── END 40-calc-tubulars ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 40-calc-zip ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/40-calc-zip.js — release 5.1 WAVE-0 STUB (docs/V5X-PLAN.md §5.1-3 C51-1, fixture tests/_v5x-51-shapes.js). Lane 5.1/L1 replaces this file.
+// shared stored-ZIP writer / reader + CRC-32 (moved from 65-modbus-bridge-setup.js; 65 keeps its own zip / crc32 until the lane delegates).
+// Round 9 (discovered by concat-round9.js; no page, no registry entry). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'}
+// (a Promise of it for the asynchronous ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the 5.1 release gate
+// needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design until both 5.1 lanes have merged).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_zip' + (name ? '.' + name : '') + ' is not built yet (5.1 lane 5.1/L1)'], warnings: [] }; }
+    if (G.WTS_zip && !G.WTS_zip.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.crc32 = function () { return NB('crc32'); };
+    ns.utf8 = function () { return NB('utf8'); };
+    ns.write = function () { return NB('write'); };
+    ns.read = function () { return Promise.resolve(NB('read')); };   // asynchronous in the contract
+    G.WTS_zip = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_zip') === -1) G.__V5_STUBS.push('WTS_zip');
+})();
+
+// ─── END 40-calc-zip ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -161257,6 +161288,64 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-reptpl ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-reptpl.js — release 5.1 WAVE-0 STUB (docs/V5X-PLAN.md §5.1-3 C51-4, fixture tests/_v5x-51-shapes.js). Lane 5.1/L2 replaces this file.
+// report templates v2 (blocks, page scope, page defaults, device library) and the built-in wellintegrity; the stub pushes nothing into RT_BUILTIN.
+// Round 9 (discovered by concat-round9.js; no page, no registry entry). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'}
+// (a Promise of it for the asynchronous ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the 5.1 release gate
+// needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design until both 5.1 lanes have merged).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_reportTpl' + (name ? '.' + name : '') + ' is not built yet (5.1 lane 5.1/L2)'], warnings: [] }; }
+    if (G.WTS_reportTpl && !G.WTS_reportTpl.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.sanitizeExtra = function () { return NB('sanitizeExtra'); };
+    ns.sanitizePageDefault = function () { return NB('sanitizePageDefault'); };
+    ns.applyBlocks = function () { return NB('applyBlocks'); };
+    ns.pageTemplate = function () { return NB('pageTemplate'); };
+    G.WTS_reportTpl = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_reportTpl') === -1) G.__V5_STUBS.push('WTS_reportTpl');
+})();
+
+// ─── END 49-calc-reptpl ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-runsnap ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-runsnap.js — release 5.1 WAVE-0 STUB (docs/V5X-PLAN.md §5.1-3 C51-5 / C51-6, fixture tests/_v5x-51-shapes.js). Lane 5.1/L2 replaces this file.
+// run snapshot (hashes, store, project module runs), Verify of workbooks / JSON, wts:job-done auto-report listener; the stub registers no module and no listener.
+// Round 9 (discovered by concat-round9.js; no page, no registry entry). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'}
+// (a Promise of it for the asynchronous ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the 5.1 release gate
+// needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design until both 5.1 lanes have merged).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_runSnap' + (name ? '.' + name : '') + ' is not built yet (5.1 lane 5.1/L2)'], warnings: [] }; }
+    if (G.WTS_runSnap && !G.WTS_runSnap.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.sha256 = function () { return NB('sha256'); };
+    ns.build = function () { return NB('build'); };
+    ns.check = function () { return NB('check'); };
+    ns.list = function () { return NB('list'); };
+    ns.clear = function () { return NB('clear'); };
+    ns.verifyJson = function () { return NB('verifyJson'); };
+    ns.keep = function () { return Promise.resolve(NB('keep')); };   // asynchronous in the contract
+    ns.verifyWorkbook = function () { return Promise.resolve(NB('verifyWorkbook')); };   // asynchronous in the contract
+    G.WTS_runSnap = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_runSnap') === -1) G.__V5_STUBS.push('WTS_runSnap');
+})();
+
+// ─── END 49-calc-runsnap ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-scale ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -191582,6 +191671,35 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-wp-wells ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-xlsx ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-xlsx.js — release 5.1 WAVE-0 STUB (docs/V5X-PLAN.md §5.1-3 C51-2, fixture tests/_v5x-51-shapes.js). Lane 5.1/L1 replaces this file.
+// .xlsx workbook writer with native chart parts (ISO/IEC 29500 subset), reader for Verify.
+// Round 9 (discovered by concat-round9.js; no page, no registry entry). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'}
+// (a Promise of it for the asynchronous ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the 5.1 release gate
+// needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design until both 5.1 lanes have merged).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_xlsx' + (name ? '.' + name : '') + ' is not built yet (5.1 lane 5.1/L1)'], warnings: [] }; }
+    if (G.WTS_xlsx && !G.WTS_xlsx.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.build = function () { return NB('build'); };
+    ns.fromReportModel = function () { return NB('fromReportModel'); };
+    ns.grid = function () { return NB('grid'); };
+    ns.exportPage = function () { return NB('exportPage'); };
+    ns.exportJob = function () { return NB('exportJob'); };
+    ns.read = function () { return Promise.resolve(NB('read')); };   // asynchronous in the contract
+    G.WTS_xlsx = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_xlsx') === -1) G.__V5_STUBS.push('WTS_xlsx');
+})();
+
+// ─── END 49-calc-xlsx ─────────────────────────────────────────────
 
 
 // ── Round-9 (calculators) injection END ──

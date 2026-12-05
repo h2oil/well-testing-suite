@@ -237,7 +237,7 @@ and an assembler note at the head of each affected section repeats the rule.
 | XR-6 | Percentiles | 5.3 ships first and copies 35's `_pct` into `49-calc-wp-wcd.js` (source-text test WCD-PCT). 5.5 exposes 05's `_percentile` once as `PRiSM_percentile`. Both are type 7 on finite arrays; 5.3.x may switch wp-wcd to `PRiSM_percentile` only if WCD-PCT stays green. No other copy is allowed. |
 | XR-7 | Well-model keys | `TABLE_KEYS` grows by append only: 5.0 `integrity` (A52-1) → 5.3 `wcd` → 5.4 `plan`. A record without any of them validates and reads byte-identically (each release's identity test). |
 | XR-8 | Amendment A52-1 to 5.0 | 5.0 L5 also owns `49-calc-wp-model.js` for the `integrity` key (`TABLE_KEYS`, `validate()` delegate to `WTS_wp_integrity.validateRec`, 24 kB cap, round-trip test). Needed by 5.0 §3.5 itself; 5.2 asserts it at Wave 0 and blocks if missing (O52-9). |
-| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-2`, `_v5x-52-shapes.js` `v5x-52-2`, `_v5x-53-shapes.js` `v5x-53-1` (draft '5.3-w0'), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
+| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-2`, `_v5x-53-shapes.js` `v5x-53-1` (draft '5.3-w0'), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
 | XR-11 | Audit kinds used by 5.4 | 5.4 adds no audit kind (and does not edit `49-calc-audit.js`): plan adopt / undo append kind `well` (added by 5.5) with the text "survey replaced by plan <hash8>" / "survey restored <hash8>" to the job journal. |
 | XR-10 | 5.2 nav tables | The 5.2 integrator adds `__NAV_HUBS.tubulars` and `'integrity'` in `__NAV_ORDER` as a data edit of the host, the same class as `RELEASE_NOTES`. If the owner holds V5-D10 strictly, the same two lines go into a 3-line idempotent `v52-nav-host-patch.js` applied after the v51 pair (XO-1). |
 
@@ -924,6 +924,108 @@ Total **≈ 1,070 B raw / ≈ 480 B gzip (estimate)**, to be measured at Wave 0 
     - historian native writer opt-in;
   - test counts.
 - PROJECT-NOTES 5.1.
+
+#### 5.1-12 Records
+
+##### Wave 0 (lead, 2026-12-05, branch `v51/w0` from `43a11ca` = 5.0 as merged)
+
+Owner decisions: OD51-1 … OD51-8 are taken at their defaults (§5.1-10). OD51-1 = yes, so 5.1/L1 redirects the 5.0 result-table .xlsx
+(host `__v5ExportXLSX`, exposed as `WTS_report.exportXLSX`) to `WTS_xlsx` through the v51-xlsx patch, and `SUPERSEDES['L7-XLSX']` applies.
+
+Delivered:
+- Stubs `40-calc-zip.js` (`WTS_zip`), `49-calc-xlsx.js` (`WTS_xlsx`), `49-calc-reptpl.js` (`WTS_reportTpl`) and `49-calc-runsnap.js` (`WTS_runSnap`), in
+  the 5.0 pattern: every function answers `{ok:false, code:'NOT_BUILT'}` (a Promise of it for `read`, `keep` and `verifyWorkbook`), each name is in
+  `window.__V5_STUBS`. The reptpl stub pushes nothing into `RT_BUILTIN`; the runsnap stub registers no project module and no listener.
+- Patch skeletons `v51-xlsx-host-patch.js` (markers `/* v51-xlsx-host-patch:Xn */`) and `v51-tpl-host-patch.js` (`/* v51-tpl-host-patch:Tn */`), with
+  empty `EDITS` and the help-host-patch API. The harness `HOST_PATCH_ORDER` gains `'v51-xlsx', 'v51-tpl'` after `'v5-calc'`. Every existing
+  caller names its patches explicitly; none applies the whole list, so the addition is a no-op for them.
+- Harness hooks for the workbook lanes (probed first). The vm window has `crypto.subtle`, `TextEncoder` / `TextDecoder` and `Blob`. It has no
+  `DecompressionStream`, `Response` or `Blob.stream()`, and its `Blob` decodes every part as UTF-8, so a ZIP did not survive a Blob round trip
+  (6 binary bytes became size 12). New options:
+  - `loadApp({blob:'binary'})`: a byte-exact `Blob` / `File` (`arrayBuffer`, `size`, `slice` by byte, `stream()`), plus `app.downloads[i].bytes`.
+  - `loadApp({streams:'node'})`: Node's `DecompressionStream`, `CompressionStream`, `Response` and `ReadableStream`; implies `blob:'binary'`.
+    `globals:{DecompressionStream: undefined}` takes one away again.
+  Both are opt-in, and the default app is unchanged. The recording canvas's `toDataURL` returns an empty PNG data URL; picture tests set
+  `canvas.toDataURL` or `__h2oilSnapshot` to a fixed PNG, so no hook is needed for that.
+- Frozen identity copy `tests/_zip65-v50.js`: 65's `utf8` (l. 165–171), `crc32` and `zip` (l. 348–388), byte for byte as shipped in 5.0.
+- Tests: `v5-shapes` V5S6 (pins) and V5S7 (namespaces; frozen zip = shipped 65 zip = F2 / F2b digests), `v5-patches` V5P4 (the v51 pair in
+  both orders after the five fixed patches, idempotent, unique markers, anchors once and disjoint, API, dry run, harness hook), and
+  `v5-names` FILES (every new 5.1 file in §2.2), and `v5-patches` V5P5 (the two harness hooks). Smoke: four stub-aware checks, one per namespace (351 → 355). Round 9 rebuilt, www synced.
+- `tests/int-v5.test.js` IV1 ("no Wave-0 stub left") is red on the Wave-0 branch **by design**. It goes green when both lanes have replaced
+  their stubs; it is part of the 5.1 release gate and is not exempted. No other test reads the stub list beyond its own namespace.
+
+Fixture `_v5x-51-shapes.js`: **`v5x-51-2` → `v5x-51-3`**, SHA-256 (LF) `84717730c64f31c1386aa5cecfc793e9eb7c438cb6feae8978b0ab5bf8203842`. The
+frozen copy `_zip65-v50.js` has SHA-256 `3005eb14b0db4ef4e684220981dfe9752b0316dc1704d1bb31409314bba68375`. Both are pinned in `v5-shapes.test.js`.
+XR-9 now names `v5x-51-3`.
+
+Every numeric value of the fixture was recomputed on the shipped tree and holds:
+- F1 and F2: node crypto.
+- F2b: 113 bytes; both profiles' SHA-256 values; dosTime 25,692 and dosDate 23,870; attributes `0x81A40000` / `0x81ED0000`. The 65 profile
+  equals the bytes of the shipped `WTS_modbusBridgeSetup.zip`.
+- F3 and F4: decimation 4,001 / 3,334 / 5,000 / 2,501; worst case 5,000 by brute force; 181,818 rows; 3 chunks; 5,715,000 × 2,857,500 EMU.
+- F8: all four hashes and the canon cases, run with the shipped 53 `PRiSM_autoInterp.canon`.
+- F10: well ids are `w<1–6 digits>` (29 `ID_RE`), so the longest key id is ≤ 57 characters.
+- The historian long layout has 11 columns.
+- The cloud body cap is 512 kB (server/core/http.js l. 17).
+
+Corrections (each proven on the shipped tree):
+
+| # | Fixture key | Was | Now | Why |
+|---|---|---|---|---|
+| C1 | `ZIP.lines65.zip` | `'357-387'` | `'357-388'` | 65's `zip` closes at l. 388 (`packageZip` starts at l. 389) |
+| C2 | `INTEGRITY` | `{id, title, sections}` | `+ name: 'Well Integrity Check', builtin: true` | Every `RT_BUILTIN` reader uses `tpl.name`: the picker, the `_jobReportParts` / `__v5JobModel` subtitles and the "Nothing captured yet" alert. `builtin:true` is set on every shipped built-in. Without them, a pushed built-in reads "undefined" |
+| C3 | `INTEGRITY.sections[2].blocks.include` | a placeholder ("read at run time, R0-C8") | `['Annulus pressure limits (screening)', 'Annulus limits at surface — screening — not a design certification']`, plus `includeFrom` | R0-C8 run in the harness on the shipped wellperf page (below); the tests still read `WTS_wp_integrity.LABEL` at run time |
+| C4 | `XLSX_SERIES_EXCLUDE` (new) | — | `{patterns:['^bu_ch_'], flags:'i'}` | R0-C11 (below) |
+
+Re-checks R0-C1 … R0-C11 on the shipped 5.0 tree:
+
+| Re-check | Result | Consequence for the lanes |
+|---|---|---|
+| R0-C1 | **Pass, with a different shape.** The 5.0 job-level model is host `__v5JobModel(opts)`, exposed as `WTS_report.jobModel({template, canonical})`. It returns `{format:'wts-report-model', v:1, kind:'job', template:{id, name}, title, subtitle, client, date, ctx, empty, sections:[{type, page?, part, title, items, kind?, ctx?}], run}`, with flat sections rather than per-page models. Page models: `WTS_report.pageModel()` (as shown, with `ctx` and `run`) and `WTS_report.canonicalModel(route?)` (active page only) | `WTS_reportModel.job` = `WTS_report.jobModel`; no host anchor needed. `fromReportModel` handles `sections` (job), `inputs` / `results` (page) and `format:'prism'` |
+| R0-C2 | **Pass.** Dialog: `WTS_report.openDialog('check', tpl)`; text: `WTS_report.check(text)`; file: `WTS_report.checkFile(file)` → host `__v5CheckFile`. That function reads a ZIP's `word/footer*.xml` through `WTS_report.readZipText`, which handles stored and deflated entries (`DecompressionStream`). The file input is `accept=".docx,.html,.htm,.txt,.pdf"` | v51-tpl anchors on `__v5CheckFile` (the `0x50 0x4b` line) and on the accept list; both are 5.0-inserted text, already applied in the host. `readZipText` overlaps `WTS_zip.read`; the host reader is left as it is (no 5.0 edit), and the .xlsx branch goes to `WTS_runSnap.verifyWorkbook` |
+| R0-C3 | **Pass.** The result-table .xlsx is `__v5ExportXLSX(scope)`: `PRiSM_loadXLSX`, `__v5Tables(m)`, an `Info` sheet with the fingerprint, and the journal line `.xlsx exported, fingerprint …`. It is reached from the dialog (`pagexlsx`) and the template picker (`v5xlsx`). `WTS_docx` gets no `date` from `__v5ExportDocx`, so `buildParts` takes `new Date()`, and the bytes come from `WTS_modbusBridgeSetup.zip(entries, date)` with `mode 420` | The OD51-1 redirect is a v51-xlsx edit inside `__v5ExportXLSX`. The docx delegate `WTS_zip.write(entries, {date: p.date, unix:true})` gives the same bytes (zip-shared) |
+| R0-C4 | **Pass, with a different shape.** `WTS_report.canon(m)` returns the canonical **string** `PRiSM_autoInterp.canon(__v5Proj(m), 'inputs')`, not model sections. `__v5Proj` drops charts and pictures, volatile columns and sign-off sections. 5.0 also exports `WTS_report.sha256` (a synchronous pure-JS SHA-256 over UTF-8), `fingerprint(m)` (async) and `fingerprintSync(m)`. With `crypto.subtle`: `{hex16, full, algo:'sha256'}`. Without: the labelled `hash16` fallback. The vm harness has `crypto.subtle` | `canon.inputs` / `canon.outputs` = `JSON.parse(WTS_report.canon(model))` `.inputs` / `.results` (page) or `.sections` (job). Re-canonicalising that parse gives the same string. `fingerprint` = `WTS_report.fingerprintSync(model).hex16`. Run in the harness on `oilgas`: the parsed keys are client, ctx, inputs, kind, notes, results, subtitle and title, and re-canonicalising the parse gives the same string. `WTS_runSnap.sha256` must equal `WTS_report.sha256` on strings (test); it also takes bytes, and may delegate strings to the host when that is present. One definition, no second canonicaliser. The fallback (a patch exposing the builder) is not needed |
+| R0-C5 | **Fails.** `WTS_methods.list(filter)` ignores `usedBy`: it filters only module, status, kind, from and isDefault, so the harness returns 157 entries with or without `{usedBy:'aga3'}`. `badge(key).label` is "verified against a published example" for `verified` and the provisional label otherwise (including `assumption`). `source` is on the list entries, not on the badge | **Fallback:** `methods` = `WTS_methods.list().filter(e => e.usedBy.indexOf(route) !== -1)`, mapped to `{key, status, label: badge(key).label, source: e.source}`. The host `__v5Run` (5.0) passes `usedBy` too and therefore lists every entry. That is a 5.0 behaviour, recorded here; 5.1 does not change it, and the snapshot does not use `model.run.methods` |
+| R0-C6 | **Pass.** No Studies, screening, all-wells or Well Dynamics run moved to `PRiSM_runAsync` (its callers are 05 `lm`, 13 `automatch` and 17 `deconv`). wellperf hands `_drive` out twice: as `p.drive: _drive` (l. 4248, ext context) and as the four-argument wrapper `w.drive` (l. 4255) | The `kind` argument must pass through **both**. Emit points stay in `_drive`, buildup `.then`, DFIT `done` and welldyn `_pause('end')` |
+| R0-C8 | **Pass (run, not grepped).** Run in the harness on wellperf step ① with an annulus entered. The collected page model and the stored `wts_report_snapshots.wellperf` both carry the input section "Annulus pressure limits (screening)" and the result section "Annulus limits at surface — screening — not a design certification". The card's `data-no-persist` does not keep it out of the report | Fixture C3 |
+| R0-C9 | **Pass (run with `idb:'fake'`).** `put('run/w1.20261204T101500Z.oilgas')` → `{ok, engine:'idb'}`; `usage().byArea.run` counts it; `getSync` reads it; `WTS_project.payload()` does not carry it (modules `wts, pvt, prism, storage`). The store's header comment already names area `run` (areas are not whitelisted) | No fallback |
+| R0-C10 | **Pass, with a different anchor.** The last 5.0 entry in `RT_TYPES` is `prismExtra: 'PRiSM additions'`; `signoff` is not last. `RT_BUILTIN` is `const` (l. 3757–3788); template sections render through `_rtBuild` / `__v5JobModel` via the host `__V5_RT` table (`readings`, `periods`, `uncert`, `objectives`, `samples`, `quality`, `signoff`, `prismExtra`). `_rtSanitize` accepts page keys `/^[a-z][a-z0-9_]{0,31}$/` | v51-tpl anchors `RT_TYPES.runsnap` after `prismExtra: 'PRiSM additions'`. A `runsnap` section needs an `__V5_RT.runsnap` entry (host table, so a v51-tpl edit), or it is skipped |
+| R0-C11 | **One family qualifies.** No host page calls `drawLineChart`; its callers are 11 plug-in files: 41, 42, 45, 46, buildup-plot, cheminj, chokeperf, dispersion, flowline, lineheat and scale. flareghg, buildup and gaslift only name it in comments, against the "14 plug-in files" of §5.1-1. The Build-up `trend()` (49-calc-buildup-plot.js), used by every `bu_ch_*` canvas except the log-log `bu_ch_ll*` (own renderer, no series), calls `drawLineChart` with blank labels, then draws its own legend, open circles (excluded tests) and p* range bars on top. The other ten callers draw nothing on the canvas after their call. Every Build-up review-model chart id is `bu_ch_*` (`_chart('bu_ch_j' | 'k' | 'll' | 'ov' | 'pi' | 'pwf' | 'rate' | 'skin' | 'sl')` in 49-calc-buildup-review.js, plus per-test `_B<n>` suffixes) | Fixture C4: `^bu_ch_` → picture. The `__wtsSeries` stash anchors on the `__chartSummary(canvas, datasets, opts);` call inside `drawLineChart` (l. 2468), not inside `__chartSummary`, which returns early when the author set a label |
+
+Other differences between the plan and the shipped tree:
+- **Unit independence of the snapshot hashes (C51-5, runsnap test).** 5.0 re-collects canonically (Imperial, point decimal) only the active
+  page, and only where a context switch re-runs its results at once. `__V5_CANON_ASIS` (wellperf, welldyn, buildup, historian, modbus, wellos,
+  wts, prism, dca, pta), `_REPORT_SKIP` pages and host pages outside `__UNIT_RECALC` are taken as shown, tagged with `ctx`. Their collected
+  text is in display units, so their `inputs` / `outputs` / `run` hashes differ between Imperial and Metric. In the page projection `ctx` is a
+  top-level key, outside `inputs` / `results`. This was run in the harness: on wellperf both sections differ, while `oilgas` (a
+  `__UNIT_RECALC` page, like `aga3`) gives the same `inputs`, `outputs` and whole string in Imperial and Metric. The "Imperial ↔ Metric and comma
+  on / off → equal hashes" claim is therefore scoped to canonically re-collected routes (registry calculators, `__UNIT_RECALC` host pages,
+  the Round-5 pages); the test uses such a route (for example `oilgas` or `aga3`). The four auto-report routes (welldyn, wellperf, buildup,
+  prism) are hashed as shown, with `ctx` recorded. This is stated, not chased, in 5.1/L2.
+- **`model.run` exists in 5.0** (`__v5Run`: app, at, scope, unitSystem, decimalComma, methods, warnings; `WTS_report.runFields(m)` adds the
+  fingerprint). Its warnings are display text from ⚠ / ✗ notes, and its methods are unfiltered (R0-C5). The snapshot takes `app`, `at` and the
+  context from it, and builds `methods` / `warnings` per C51-5.
+- **There is no well-delete event.** `WTS_wells.remove(id)` emits only `wts:well-changed` `{id: <active>, list}`. `WTS_runSnap` clears
+  `run/<id>.*` for every well id that is no longer in `detail.list`; there is no edit to 29.
+- **F11 `PRISM_AXES` is unchanged.** The 35 registry entries `rnp`, `blasingame`, `ag`, `declineD` (log / log) and `declineB` (log / lin) carry
+  no `kind`, but 36 `_plotSpecs` never emits them: the report plots are `bourdet`, `mdh` | `horner` | `superposition` and `cartesian` (rate:
+  `rateSemi`, `rateCum`), and mode-extension plots are pictures. A later release that reports them adds the axes in its own fixture.
+- **Line drift** (anchor by function name; informational): wellperf `_drive` l. 2906 (plan 2820) with the synchronous fallback at l. 2917;
+  buildup analysis `.then` l. 1730; DFIT `done` / `_nAnalyse++` l. 637; welldyn `_pause` l. 314 (`'end'` at l. 345); 36 `PRiSM_reportData` /
+  `PRiSM_reportResults` l. 2195–2196; historian `exportXLSX` l. 2169; host `#exportBtns` l. 977, `drawLineChart` l. 2399, `_chartItem` l. 2982,
+  `collectPageReport` l. 3038, `_REPORT_SKIP` l. 3667, `RT_TYPES` l. 3743, `_jobReportParts` l. 4052, `_resNumUnit` l. 4938 / `_resultsData` l. 4947.
+- **Help need, measured at Wave 0** (no cap change at Wave 0). The help files hold 392,300 B raw of the 392,500 cap (200 B left) and 136,095 B
+  gzip of the 136,500 cap (405 B left). `48-calc-help-start.js` is at 22,199 / 22,200 and `48-calc-help-overview.js` at 9,997 / 10,000. The 5.1
+  text (estimate ≈ 1,070 B raw / ≈ 480 B gzip, §5.1-9) does not fit in the headroom. Under OD51-2 (default: raise by the measured need), the
+  integrator measures the written text and raises `SUM_CAP` / `GZIP_CAP` and the two per-file caps by exactly that amount, recorded in
+  `help-content.test.js` and here.
+
+Gates at Wave 0:
+- `node --check` of the extracted main script; smoke 355 / 355.
+- `accept-test --sources` for `v5-shapes.test.js` (7), `v5-patches.test.js` (5) and `v5-names.test.js` (1): all pass. `report-v5.test.js`,
+  `docx.test.js` and `calc-registry.test.js` also pass.
+- `int-v5.test.js`: 4 of 5 pass; IV1 is red by design (above).
+- The hash pins of the 5.0 fixtures (V5S1) are unchanged.
 
 ---
 
