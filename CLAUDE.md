@@ -1003,6 +1003,9 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   9.0e-7 1/psi at 500 psia (shallow annuli build more per °F, L3-6, owner to confirm with O52-6); the k / U inputs are on tab ④ only; engine
   warnings (e.g. NO_TRAVERSE "psi/ft column") are in field units in Metric; the APB box shows ✗ "no volume" on an empty model; the Notes text of
   tab ⑤ is in its own box (ownNotes); help-shots --check needs 8192 MB and its in-test spawn still runs out of memory inside a full run.
+  Review fixes (§5.2.14 R-1…R-14, integ-review52): a tapered tubing string is loaded as one connected chain (`P.below`; cross-over terms at the
+  landing gradient, = tsf trueTop at the set step); the buckling onset uses the full buoyed weight (`geom.wb`); the SITHP Test Data Sheet choice is
+  stored in `integrity.loads.sithpFrom`; the inputs reach the report as "Inputs —" rows in the Integrity summary (no new result box).
 - **DFIT (v3.4, 3.4a; WP8 calibration 4.6.1)** (docs/DFIT-PLAN.md §8.4, §8.7, Appendix D): `PRiSM_dfit_cal` is the WP8 table
   (900 synthetic cases, out of fold, "cal" low thresholds tightened to wLow 1 τ / R_vis 0.6): closure labels single high (97.0 %,
   Wilson lo 91.6 %) and single medium (87.6 %, lo 81.2 %) are calibrated and show their hit rate; low cells are measured only
@@ -1109,7 +1112,7 @@ Acceptance tests:             3015 unique (--list), 295 files at 5.2 (3,006 pass
 Server tests:                 286/286 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
                               Well performance course of 3 exercises (4.4), 227 screenshots (8,167,024 of the 8.27 MB cap at 4.8.1, 8,173,514 at 4.8 — the 4.8 phone shots with the compact header freed ≈ 72 kB; at 4.7 the release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
-                              needs an owner cap decision); help text 398.92 kB raw / 138.45 kB gzip caps (398,908 / 138,361 at 5.2, O52-1 raise by the measured need with the integrity guide; images 8,173,876 at 5.2; 393.2 / 136.5 kB at 5.1: 393,190 / 136,407, OD51-2 raise +0.7 kB raw; images 8,166,972 at 5.1; 392.5 kB raw cap until 5.0: 391,833 / 135,885 at 5.0 with the testlog guide, comment lines of the help files removed; images 8,165,222 at 5.0; 392,186 / 136,444 bytes used at 4.8, 392,284 / 136,475 at 4.7; 4.6 = the
+                              needs an owner cap decision); help text 398.92 kB raw / 138.45 kB gzip caps (398,908 / 138,361 at 5.2, O52-1 raise by the measured need with the integrity guide; images 8,180,962 at 5.2 (casing shots re-taken for the hub in the review); 393.2 / 136.5 kB at 5.1: 393,190 / 136,407, OD51-2 raise +0.7 kB raw; images 8,166,972 at 5.1; 392.5 kB raw cap until 5.0: 391,833 / 135,885 at 5.0 with the testlog guide, comment lines of the help files removed; images 8,165,222 at 5.0; 392,186 / 136,444 bytes used at 4.8, 392,284 / 136,475 at 4.7; 4.6 = the
                               Q21 line and Well Dynamics merged); wellperf guide complete for B (6 B card shots, wpJob action in help-shots.js), welldyn
                               guide (3 shots, welldynRun action), 20 "How do I…" tasks (wdload, wdgl in 4.6; workbook in 5.1; integ, apb in 5.2)
 Well Performance gate:        wellperf-validate.js --html --gate --check --time (D17 gate PASS, 62/62 cross-checks, every E budget ok; the ms caps are relative to one evaluation, so after the 4.6.1 speed-up 9 rows read "ms over cap" (6 at 4.6.2, 3 at 4.7, 7 at 4.8) though each is faster in absolute terms — not a failure without --strict)

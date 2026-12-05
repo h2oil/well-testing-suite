@@ -40,6 +40,16 @@ migration, no accounts item.
 - Help (O52-1, measured need): integrity guide, casing step through the hub, two tasks (limit 10–20), four glossary terms; welltest 37.26 → 41.74 kB,
   start 23.1 → 24.34 kB, SUM_CAP 393.2 → 398.92 kB (398,908), GZIP_CAP 136.5 → 138.45 kB (138,361). Shots re-taken: home phone, release notes d + p
   (images 8,173,876 of 8,270,000 B).
+- Review fixes (plan §5.2.14 "Review fixes" R-1 … R-14; new test integ-review52 IR1–IR5): tapered tubing loaded as one connected chain (3-1/2" × 2-7/8"
+  top force 69,156.6 lbf, was 40,708.3; = the test-string set step); buckling onset on the full buoyed weight (geom.wb; 60° and horizontal wells);
+  tab ④ rebuilt on a live unit switch; the SITHP Test Data Sheet choice stored in `integrity.loads.sithpFrom` (and the shut-in list read the stored
+  rows — it was always empty); Well Performance integrity row, Test Data Sheet rates, movement headers, Notes design factors, Inputs-used rows in the
+  Integrity summary, triaxial plot ticks / DPR, ratings units / OD format; "Steps from the Test Data Sheet" texts → tab ② (+12 B help, 398,920 of the
+  cap); casing shots re-taken for the hub (images 8,180,962 B). Gates after the fixes (built HTML, LF): smoke 357/357; rebuild-check ok;
+  accept-test --html --integration --workers 1 (8192 MB): 3,020 tests, 3,011 pass — the 9 failures are help-shots.test.js killed by the container
+  memory limit (alone at 8192 MB also killed this time; help-shots --check on its own ok, 227 files, 8,180,962 B); build-user-guide --check ok;
+  wellperf-validate ok; welldyn-validate ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.92 / 2.88); wts-sim-perf passed
+  (both 1.522, ck2 1.020, cushion 1.088, line 0.964, surge 1.011); publish-site --check ok (238 files); build-live + --check ok (306 files).
 - Gates (built HTML, LF): node --check ok; smoke 357/357; rebuild-check ok; accept-test --html --integration --workers 1 (6144 MB): 3,015 unique tests
   by --list in 295 files, 1,445 s, 3,006 pass — the 9 failures are help-shots.test.js out of heap; alone at 8192 MB 8/9 pass and the one failure is its
   in-test spawn of a second help-shots --check killed by the container memory limit (as at 5.1); `help-shots --check` on its own: ok (227 files,

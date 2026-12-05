@@ -2023,6 +2023,26 @@ Seams found by `int-v52` (new, 5 tests) on the fixture well with steps and an AP
 Lane tests adjusted to the integrated page: integ-page IP1 / IP2 (all ten boxes in frozen order, Notes per box), integ-tsfui TUI1 / TUI6 (inline
 colour styles), integ-apbui AU6 (reset semantics).
 
+Review fixes (5.2 review, new test `integ-review52` IR1–IR5; integ-tsfui TUI4 adjusted to the rate unit):
+- **R-1** tapered tubing: the load cases hung each section from its own bottom. `loads()` now gives each tubing section the connected sections
+  below it (`P.below`, top of the next within 1 ft): F(z) = own weight + the weight below + the cross-over terms p·ΔA_o − p·ΔA_i at the landing
+  gradient − p·A_s of the deepest section — the set-step arithmetic of tsf `trueTop`. 3-1/2" 9.3 over 2-7/8" 6.5, L80, packer 10,000 ft:
+  69,156.6 lbf at the surface (was 40,708.3), equal to `stringForces` set-step top.Fa; a single section is unchanged (IL2). FeffTop sums the chain.
+- **R-2** buckling onset: F_sin = 2√(E·I·w_b·sinθ / r_c) now takes the full buoyed weight w_b (iv.w / cosθ; at θ > 89.4° from the fluid gradients
+  of the nearest interval above), not its axial component; `geom.wb` added, iv.w stays in the ΔL2 integral; vertical wells unchanged.
+- **R-3** a live unit switch rebuilds the tab-④ pane from `tabHtml(4)` (headers, rate units, k labels).
+- **R-4** the SITHP Test Data Sheet choice is stored in the well model (`integrity.loads.sithpFrom`, 'testlog:<id>', cleaned in `_clean52`); a lost
+  period stays listed "not found" and the summary warns SITHP_PERIOD_MISSING. Found on the way: the page read the shut-ins with
+  `WTS_testlog.compute()` (no rows → "rows must be an array"), so no period was ever offered; it now computes the stored rows.
+- **R-5 … R-12** display: the Well Performance integrity row built at display time in the display units / number format; Test Data Sheet rates with
+  their units (converted); movement headers with the length unit and "Packer-force stretch"; Notes design factors as edited; Inputs-used rows in the
+  Integrity summary (load cases, design factors, packer, fluids, steps, APB annuli) so the report has the inputs whatever tab is open (no new
+  result box: the frozen RBOX_TITLES stay); triaxial plot tick labels, backing store = CSS width × devicePixelRatio, font kept at its CSS size;
+  ratings box force unit and OD / ID in the number format; the "Steps from the Test Data Sheet" texts point to tab ② (tsf empty state, welltest guide,
+  start task; +12 B help text, 398,920 of the 398.92 kB cap); the integrity reviewedSrc restamped.
+- **R-13** casing shots re-taken for the hub (view d + p): images 8,180,962 of 8,270,000 B. **R-14** the Notes box limit is 580 in the records.
+
+
 Help (O52-1 default, measured need, no new shots): the `integrity` guide (welltest routes, GUIDE_PENDING empty), the casing step through the hub,
 two tasks (integ, apb; the task limit 10–18 → 10–20) and four glossary terms (ballooning, fictitious force, slack-off, seal travel). Measured +4,475 B
 welltest (cap 37.26 → 41.74 kB), +1,236 B start (23.1 → 24.34 kB), SUM_CAP 393.2 → 398.92 kB (398,908), GZIP_CAP 136.5 → 138.45 kB (138,361) —
