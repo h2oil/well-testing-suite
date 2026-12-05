@@ -120,7 +120,7 @@
             tx.oncomplete = function () { res(out); };
             tx.onerror = function () { rej(tx.error || new Error('IndexedDB transaction failed')); };
             tx.onabort = function () { rej(tx.error || new Error('IndexedDB transaction aborted')); };
-            try { fn(tx.objectStore(OS), function (v) { out = v; }); } catch (e) { try { tx.abort(); } catch (x) { /* none */ } rej(e); }
+            try { fn(tx.objectStore(OS), function (v) { out = v; }); } catch (e) { rej(e); try { tx.abort(); } catch (x) { /* none */ } }
         });
     }
     function _idbAll() {
@@ -279,7 +279,15 @@
         try { if (G.WTS_wells && typeof G.WTS_wells.active === 'function') { var a = G.WTS_wells.active(); if (a) return String(a); } } catch (e) { /* none */ }
         return 'w1';
     }
+    var _migP = null;   // single flight: a call while a migration runs gets the same promise
     function migrate() {
+        if (_migP) return _migP;
+        _migP = _migrate();
+        var done = function () { _migP = null; };
+        _migP.then(done, done);
+        return _migP;
+    }
+    function _migrate() {
         return init().then(function () {
             var res = { ok: true, moved: [], kept: [], marker: _lsGet(MARKER) || null, errors: [] };
             if (_engine !== 'idb') { res.kept.push({ key: '*', reason: 'memory engine — localStorage stays the durable store' }); return res; }
