@@ -324,7 +324,10 @@
         var zm = _zModel(governing ? 'real' : gmIn, SG, T_use);
         var tFillIdeal = (V_std * (RD - HP) / P_STD) / (Q_MMscf * 1e6 / 86400);
         var tFillReal = (zm.model === 'real') ? (V_std * (zm.m(RD + P_ATM) - zm.m(HP + P_ATM)) / P_STD) / (Q_MMscf * 1e6 / 86400) : null;
-        if (governing) {
+        if (zm.model === 'real' && !isFinite(tFillReal)) {   // 5.0 integration (GUI sweep): Z outside the DAK range → ideal gas, said so
+            zm = _zModel('ideal', SG, T_use);
+            zm.note = 'Real-gas Z could not be evaluated at these pressures (outside the correlation range): the ideal-gas inventory is used.';
+        } else if (governing) {
             if (zm.model === 'real' && !(tFillReal < tFillIdeal)) zm = _zModel('ideal', SG, T_use);
             else if (zm.model !== 'real') zm.note = null;          // engine missing: ideal, as before (no note without a request)
         }
