@@ -2903,13 +2903,21 @@
     }
 
     // ── jobs (design, bean schedule, sensitivity, comparison) ────────────────
-    function _drive(job, onDone, label, boxId) {
+    // 5.1 (C51-6): 'wts:job-done' once per completed job — never on cancel or failure; kind undefined → 'job', null → no event
+    function _jobDone(kind, label) {
+        try {
+            if (typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+            var W = G.WTS_wells, wid = null; try { wid = W && typeof W.active === 'function' ? (W.active() || null) : null; } catch (e) { wid = null; }
+            document.dispatchEvent(new CustomEvent('wts:job-done', { detail: { route: 'wellperf', kind: kind, ok: true, label: String(label || ''), wellId: wid, at: new Date().toISOString() } }));
+        } catch (e) { /* a listener never breaks the job */ }
+    }
+    function _drive(job, onDone, label, boxId, kind) {
         var box = _byId(boxId || 'wp_jobbox');
         if (!job || typeof job.step !== 'function') { if (box) box.innerHTML = _vHtml({ st: 'warn', t: '⚠ ' + ((job && (job.errors || [])[0]) || (label + ' is not available yet.')) }); return; }
         var cancelled = false; ST.job = { cancel: function () { cancelled = true; } };
         var show = function (p, l) { if (box) box.innerHTML = '<div class="wp-v info">' + _esc(label + ' — ' + (l || 'running')) + ' <button type="button" class="btn btn-secondary" data-act="cancel" style="padding:3px 9px;margin-left:8px">Cancel</button></div><div class="wp-prog"><i style="width:' + Math.round(100 * (p || 0)) + '%"></i></div>'; };
         show(0);
-        var fin = function (res, err) { ST.job = null; if (box) box.innerHTML = err ? _vHtml({ st: err.code === 'CANCELLED' ? 'info' : 'fail', t: (err.code === 'CANCELLED' ? 'ℹ ' + label + ' cancelled.' : '✗ ' + label + ' failed: ' + (err.message || err.code || err)) }) : ''; if (!err) onDone(res); };
+        var fin = function (res, err) { ST.job = null; if (box) box.innerHTML = err ? _vHtml({ st: err.code === 'CANCELLED' ? 'info' : 'fail', t: (err.code === 'CANCELLED' ? 'ℹ ' + label + ' cancelled.' : '✗ ' + label + ' failed: ' + (err.message || err.code || err)) }) : ''; if (!err) { onDone(res); if (!cancelled && kind !== null && res && res.ok !== false) _jobDone(kind === undefined ? 'job' : kind, label); } };
         var AI = G.PRiSM_autoInterp;
         if (AI && typeof AI.drive === 'function') {
             AI.drive(job, { shouldCancel: function () { return cancelled; }, onProgress: show }).then(function (r) { fin(r); }, function (e) { fin(null, e || { code: 'FAILED' }); });
@@ -4252,7 +4260,7 @@
                     goStep: function (n) { _goStep(n, true); }, solveNow: _solveNow, mkey: _mkey,
                     solveLive: function () { if (!ST.slow && _liveMs() <= LIVE_MS) { _solveLive(); return true; } return false; } };
             };
-            var w = { u: _u, dv: _dv, lab: _lab, fmt: _fmt, esc: _esc, vHtml: _vHtml, drive: function (job, onDone, label, boxId) { _drive(job, onDone, label, boxId); },
+            var w = { u: _u, dv: _dv, lab: _lab, fmt: _fmt, esc: _esc, vHtml: _vHtml, drive: function (job, onDone, label, boxId, kind) { _drive(job, onDone, label, boxId, kind); },
               liveScalars: function () { return _byId('wp_root') ? _liveScalars() : null; }, reduced: _reduced, phone: _phone };
             Object.keys(w).forEach(function (k) { f[k] = w[k]; });
             return f;
