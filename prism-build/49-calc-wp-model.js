@@ -244,7 +244,7 @@
         return out;
     }
     function validate(rec) {
-        var r = _isObj(rec) ? rec : {}, out = empty(), warnings = [];
+        var r = _isObj(rec) ? rec : {}, out = empty(), warnings = [], invalid = [];
         // survey: [[md, tvd]] or [[md, inc, azi]] (one form per record), MD strictly ascending
         var raw = Array.isArray(r.survey) ? r.survey : [];
         var three = raw.length && Array.isArray(raw[0]) && raw[0].length >= 3;
@@ -263,9 +263,15 @@
                       id: _num(s.id), od: _num(s.od), wall: _num(s.wall), rough: _num(s.rough), topMd: _num(s.topMd), botMd: _num(s.botMd) };
             if (c.wall === null && _fin(c.id) && _fin(c.od)) c.wall = (c.od - c.id) / 2;
             return c;
-        }).filter(function (c) {
+        }).filter(function (c, i) {
             var ok = _fin(c.id) && c.id > 0 && _fin(c.od) && c.od > c.id && _fin(c.topMd) && _fin(c.botMd) && c.botMd > c.topMd;
-            if (!ok) warnings.push(_w('ROWS_DROPPED', 'strings: a row without id < od and top MD < bottom MD was dropped'));
+            if (!ok) {
+                // 5.0 (wellperf-11 / -17): the row is kept in the record's additive 'invalid' list (never in strings, so no engine uses it)
+                // and named in the warning; WTS_wp_check / the solve refuse with a row-specific error until it is corrected
+                var why = !(_fin(c.id) && c.id > 0) ? 'ID must be above 0' : (!(_fin(c.od) && c.od > c.id) ? 'ID must be below the OD' : 'top MD must be above the bottom MD');
+                invalid.push({ table: 'strings', at: i, why: why, row: c });
+                warnings.push(_w('ROWS_DROPPED', 'strings: row ' + (i + 1) + ' (' + why + ') is not used until it is corrected'));
+            }
             return ok;
         }).slice(0, 10);
         out.restrictions = (Array.isArray(r.restrictions) ? r.restrictions : []).filter(_isObj).map(function (x) {
@@ -286,7 +292,20 @@
         }
         out.flowline = (Array.isArray(r.flowline) ? r.flowline : []).filter(_isObj).map(function (s) {
             return { name: String(s.name == null ? '' : s.name).slice(0, 40), len: _num(s.len), id: _num(s.id), dz: _num(s.dz) || 0 };
-        }).filter(function (s) { return _fin(s.len) && s.len > 0 && _fin(s.id) && s.id > 0; }).slice(0, 10);
+        }).filter(function (s, i) {
+            var ok = _fin(s.len) && s.len > 0 && _fin(s.id) && s.id > 0;
+            if (!ok) {   // 5.0 (wellperf-11): kept as invalid, not silently dropped
+                var why = !(_fin(s.len) && s.len > 0) ? 'length must be above 0' : 'ID must be above 0';
+                invalid.push({ table: 'flowline', at: i, why: why, row: s });
+                warnings.push(_w('ROWS_DROPPED', 'flowline: row ' + (i + 1) + ' (' + why + ') is not used until it is corrected'));
+            }
+            return ok;
+        }).slice(0, 10);
+        // invalid rows carried from the stored record for a table this validation did not receive new rows for (write() clears a table's
+        // entries when it writes that table); present only when there are any, so a valid record validates exactly as before
+        (Array.isArray(r.invalid) ? r.invalid : []).filter(function (x) { return _isObj(x) && (x.table === 'strings' || x.table === 'flowline') && !invalid.some(function (y) { return y.table === x.table; }); })
+            .slice(0, 20).forEach(function (x) { invalid.push({ table: x.table, at: Math.max(0, Math.min(99, Math.floor(+x.at || 0))), why: String(x.why || 'invalid').slice(0, 80), row: _isObj(x.row) ? _clone(x.row) : {} }); });
+        if (invalid.length) out.invalid = invalid;
         var rt = _isObj(r.rating) ? r.rating : {};
         out.rating = { wellhead_psi: _num(rt.wellhead_psi), tht_max_F: _num(rt.tht_max_F) };
         var bn = (Array.isArray(r.beans) ? r.beans : out.beans).map(_num).filter(function (b) { return _fin(b) && b >= 4 && b <= 192; });
@@ -451,6 +470,7 @@
         // B (WP24): the perforation interval travels with the inflow spec (horizontal lateral length, multilayer reference depth)
         M.res.perf = { topMd: M.well.perfTopMd, botMd: M.well.perfBotMd, midMd: M.well.midPerfMd };
         M.meta = { status: raw.status, readOnly: readOnly, notes: notes, bytes: raw.bytes };
+        if (rec && rec.invalid) M.meta.invalid = _clone(rec.invalid);   // 5.0 (wellperf-11): rows kept as invalid (the page shows them; the solve refuses)
         return _freeze(M);
     }
 
@@ -471,6 +491,7 @@
         if (raw.status === 'future') return { ok: false, code: 'READ_ONLY', errors: ['this model was saved by a newer app version and is read-only'], warnings: [] };
         var base = raw.status === 'ok' ? raw.rec : empty(), keys = [];
         Object.keys(patch).forEach(function (k) { if (TABLE_KEYS.indexOf(k) !== -1) { base[k] = _clone(patch[k]); keys.push(k); } });
+        if (Array.isArray(base.invalid)) { base.invalid = base.invalid.filter(function (x) { return x && keys.indexOf(x.table) === -1; }); if (!base.invalid.length) delete base.invalid; }   // 5.0 (wellperf-11)
         if (!keys.length) return { ok: false, code: 'NO_KEYS', errors: ['nothing to write (table keys: ' + TABLE_KEYS.join(', ') + ')'], warnings: [] };
         var dec = decimate(Array.isArray(base.survey) ? base.survey : [], MAX_SURVEY);
         base.survey = dec.rows;

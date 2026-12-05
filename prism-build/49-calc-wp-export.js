@@ -731,6 +731,7 @@
         var unit = function (c) {
             if (!metric || !c[3]) return c[2] === 'rb/STB' && metric ? 'rm3/sm3' : c[2];
             if (c[3] === 'bg') return 'rm3/sm3';
+            if (c[2] === 'psia') return 'kPa(a)';                                // 5.0 (wellperf-04): absolute pressure keeps its (a) marker
             var C = U.CATEGORIES[c[3]]; return C ? String(C.metric.unit) : c[2];
         };
         var conv = function (c, v) {

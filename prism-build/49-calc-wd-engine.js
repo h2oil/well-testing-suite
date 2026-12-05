@@ -78,9 +78,10 @@
         esp_tripped: { label: 'ESP tripped', sev: 'fail', kinds: ['esp'] }
     });
     function _ch(key, label, unit, cat, dp) { return Object.freeze({ key: key, label: label, unit: unit, cat: cat, dp: dp }); }
+    // 5.0 (welldyn48-06): pwf / pr / pint carry the absolute-pressure category pressureA (metadata only; key order unchanged)
     var CHANNELS = Object.freeze([
         _ch('t', 'Time', 's', null, 0), _ch('thp', 'THP', 'psig', 'pressureG', 1), _ch('tht', 'THT', '°F', 'temperature', 1),
-        _ch('pwf', 'BHP', 'psia', 'pressure', 1), _ch('pr', 'Reservoir pressure', 'psia', 'pressure', 1), _ch('pcs', 'Casing pressure', 'psig', 'pressureG', 1),
+        _ch('pwf', 'BHP', 'psia', 'pressureA', 1), _ch('pr', 'Reservoir pressure', 'psia', 'pressureA', 1), _ch('pcs', 'Casing pressure', 'psig', 'pressureG', 1),
         _ch('qo', 'Oil rate', 'STB/d', 'liquidRate', 1), _ch('qw', 'Water rate', 'STB/d', 'liquidRate', 1), _ch('qL', 'Liquid rate', 'STB/d', 'liquidRate', 1),
         _ch('qg', 'Gas rate (total)', 'Mscf/d', 'gasRateSmall', 1), _ch('qo_res', 'Sandface oil rate', 'STB/d', 'liquidRate', 1),
         _ch('qw_res', 'Sandface water rate', 'STB/d', 'liquidRate', 1), _ch('qg_res', 'Sandface gas rate', 'Mscf/d', 'gasRateSmall', 1),
@@ -88,7 +89,7 @@
         _ch('open', 'Open', '0/1', null, 0), _ch('state', 'Well state', 'index', null, 0), _ch('lratio', 'Rate / critical rate', '–', null, 3),
         _ch('qc', 'Critical rate', 'MMscf/d', null, 3), _ch('liq', 'Liquid in the tubing', 'bbl', null, 2), _ch('gascap', 'Gas–liquid interface', 'ft', 'length', 0),
         _ch('qinj', 'Lift gas injection', 'Mscf/d', 'gasRateSmall', 1), _ch('opValve', 'Operating valve', 'n', null, 0),
-        _ch('pint', 'Pump intake pressure', 'psia', 'pressure', 1), _ch('freq', 'ESP frequency', 'Hz', null, 1), _ch('load', 'Motor load', 'fraction', null, 3),
+        _ch('pint', 'Pump intake pressure', 'psia', 'pressureA', 1), _ch('freq', 'ESP frequency', 'Hz', null, 1), _ch('load', 'Motor load', 'fraction', null, 3),
         _ch('foam', 'Foamer at the bottom', 'ppm', null, 0), _ch('dt', 'Time step', 's', null, 3), _ch('massErr', 'Mass balance error', 'relative', null, 12),
         _ch('qgForm', 'Formation gas rate', 'Mscf/d', 'gasRateSmall', 1), _ch('gorForm', 'Formation GOR', 'scf/STB', 'gor', 0),
         _ch('qvent', 'ESP vent gas', 'Mscf/d', 'gasRateSmall', 1), _ch('liftgas', 'Lift gas in the tubing', 'Mscf', null, 2),
@@ -1905,7 +1906,8 @@
         var q1 = mean(R.ringQ, b1, N), q0 = mean(R.ringQ, b0, b1), p1 = mean(R.ringPwf, b1, N), p0 = mean(R.ringPwf, b0, b1), t1 = mean(R.ringThp, b1, N), t0 = mean(R.ringThp, b0, b1);
         out.qMean = q1; out.pwfMean = p1; out.thpMean = t1;
         out.ampQ = amp(R.ringQ, b1, N); out.ampP = amp(R.ringPwf, b1, N);
-        out.dq = q1 !== 0 ? Math.abs(q1 - q0) / Math.abs(q1) : Math.abs(q1 - q0); out.dp = Math.abs(p1 - p0); out.dthp = Math.abs(t1 - t0);
+        // 5.0 (welldyn48-08): the relative rate drift has an absolute floor of 1 rate unit (a shut-in well no longer reads 100 %)
+        out.dq = Math.abs(q1 - q0) / Math.max(Math.abs(q1), 1); out.dp = Math.abs(p1 - p0); out.dthp = Math.abs(t1 - t0);
         out.steady = out.dq < 1e-3 && out.dp < 0.05 && out.dthp < 0.05;
         return out;
     };

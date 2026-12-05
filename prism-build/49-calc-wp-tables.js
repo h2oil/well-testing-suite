@@ -87,6 +87,8 @@
             '<div class="fg-item"><label for="wplt_no">Table number</label><input id="wplt_no" type="number" min="1" step="1" value="1"></div>' +
             '<div class="fg-item"><label for="wplt_datum">Datum MD (ft) — blank = mid-perforations</label><input id="wplt_datum" type="number" step="any" inputmode="decimal" value="" placeholder="mid-perforations"><div class="wp-hint" id="wplt_datumtvd" aria-live="polite"></div></div>' +
             '</div>' +
+            // 5.0 (wellperf-18, partly): the lift-curve file format is field units by design — said once in Metric, next to the inputs
+            (_metric() ? '<div class="wp-v info rp-skip" id="wplt_fieldnote">ℹ Lift-curve tables are a field-unit file format: the datum is entered in ft, THP in psia and the axis values in the format\'s own units; the export stays in field units.</div>' : '') +
             '<div class="wplt-axes rp-skip">' + ax('flo', 'Rate', X.FLO, 'OIL') +
             '<div class="wplt-ax" data-ltax="thp"><div class="fg-item"><label>THP</label><div class="wplt-fix">Wellhead pressure · psia</div></div><div class="fg-item"><label for="wplt_thpv">Values</label><input id="wplt_thpv" type="text" spellcheck="false" autocomplete="off" inputmode="decimal" value=""></div></div>' +
             ax('wfr', 'Water fraction', X.WFR, 'WCT') + ax('gfr', 'Gas fraction', X.GFR, 'GOR') + ax('alq', 'Lift quantity', X.ALQ, '') + '</div>' +

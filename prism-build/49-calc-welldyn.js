@@ -365,8 +365,20 @@
     }
     function _sameEv(a, b) { return !!(a && b && Math.abs(a.t - b.t) < 1e-6 && a.type === b.type && JSON.stringify(a.args || {}) === JSON.stringify(b.args || {})); }
     function _logHas(log, ev) { return (log || []).some(function (l) { return _sameEv(l, ev) && !l.ignored; }); }
+    // 5.0 (welldyn48-01 / -13): a static start whose column is heavier than the reservoir (first BHP above p̄r) with back-flow on — the
+    // column drains into the formation and the tubing top can fall towards a vacuum; the engine does not take this start robustly in 5.0
+    function _killStart() {
+        var set = ST.run ? (ST.run.settings || {}) : _settings(), sim = ST.sim, rec = ST.rec;
+        if (!set || set.start !== 'static' || (set.reservoir && set.reservoir.backflow === false) || !rec) return null;
+        var pw = rec.series ? rec.series('pwf') : null, pr = sim && sim.C ? sim.C.pr : (ST.M && ST.M.res ? +ST.M.res.pr : NaN);
+        var b0 = pw && pw.length ? pw[0] : NaN;
+        return (_fin(b0) && _fin(pr) && b0 > pr + 1) ? { bhp0: b0, pr: pr } : null;
+    }
+    function _killStartTxt(K) { return 'The static column starts at BHP ' + _u(K.bhp0, 'pressureA', 0, 'psia') + ', above p̄r ' + _u(K.pr, 'pressureA', 0, 'psia') + ': with back-flow on it drains into the formation and the tubing top can fall towards a vacuum, not yet simulated robustly — switch back-flow off or start from a level.'; }
     function _failNote(F) {
         if (!F) return 'The run has ended: Reset to start again.';
+        var K = _killStart();
+        if (K) return 'The run stopped at ' + _hms(F.t) + ': the time step failed' + (F.cause ? ' (' + (CAUSE_TXT[F.cause] || F.cause) + ')' : '') + '. ' + _killStartTxt(K) + ' Reset starts again.';   // the event is not the cause here
         var why = 'The run stopped at ' + _hms(F.t) + ': ' + (F.code === 'ENGINE_ERROR' ? 'the engine stopped with an error' : 'the time step failed' + (F.cause ? ' (' + (CAUSE_TXT[F.cause] || F.cause) + ')' : '')) + '.';
         if (!F.ev) return why + ' No operating event preceded it, so the same settings fail again at the same moment: change the settings and Reset.';
         return why + ' It followed the event "' + _evLabel(F.ev) + '" at ' + _hms(F.ev.t) + (F.snapT != null ? '. Continue from here resumes at ' + _hms(F.snapT) +
@@ -579,6 +591,15 @@
     function _preset(key) {
         var P = _presetDef(key);
         key = P.key;
+        // 5.0 (welldyn48-03): a preset's events pass the same range checks as typed events; a lift preset on a well without that lift is refused
+        var Mp = ST.M || _read();
+        for (var pi = 0; pi < P.ev.length; pi++) {
+            var pe = P.ev[pi], pv = pe.type === 'esp' ? (pe.args && pe.args.freq) : (pe.type === 'gl' ? (pe.args && pe.args.qinj_Mscfd) : (pe.type === 'bean' ? (pe.args && pe.args.bean64) : null));
+            if (pe.type !== 'esp' && pe.type !== 'gl' && pe.type !== 'bean') continue;
+            var pc = _evCheck(pe.type, pv, Mp, true);
+            if (!pc.ok) { ST.note = 'Preset not applied: ' + pc.msg; _renderNote(); var ps = _byId('wd_preset'); if (ps && ST.presetKey) ps.value = ST.presetKey; return { ok: false, code: 'RANGE', msg: pc.msg }; }
+        }
+        ST.presetKey = key;
         Object.keys(P.set).forEach(function (id) { _setCtl(id, P.set[id]); });
         _setCtl('wd_preset', key);
         ST.events = P.ev;
@@ -611,7 +632,12 @@
                 set.wd_dur = 8; if (!gas) note = 'This preset is meant for a gas well.'; break;
             case 'foamer':
                 set.wd_fallback = true; ev = [{ t: 4 * H, type: 'foamer', args: { on: true, ppm: 1000, injMd: null } }]; set.wd_dur = 10;
-                if (!gas) note = 'This preset is meant for a gas well.'; break;
+                if (!gas) note = 'This preset is meant for a gas well.';
+                else {   // 5.0 (welldyn48-10): a foamer only acts on a loading well
+                    var lr = ST.sim && ST.sim.state && ST.sim.state.loading ? ST.sim.state.loading.ratio : null;
+                    note = (_fin(lr) && lr > 1.1 ? 'The well is not loading now (rate / critical rate ' + _fmt(lr, 2) + '): ' : '') + 'A foamer acts only on a loading well — if the rate is above the critical rate, cut the bean first (Gas well loading preset) to see its effect.';
+                }
+                break;
             case 'cycle':
                 ev = [{ t: 0, type: 'cycle', args: { mode: 'timer', open_h: 2, shut_h: 2, cycles: 3 } }]; set.wd_dur = 12; break;
             case 'glunload':
@@ -621,7 +647,10 @@
                 set.wd_start = 'static'; set.wd_static = bl ? 'level' : 'liquid'; set.wd_liquid = 'water'; set.wd_prior = 'none'; if (bl) set.wd_level = Math.round(_dv(bl.md, 'length'));   // the tagged input shows display units
                 var q = M && M.lift.gl && M.lift.gl.qinj_Mscfd ? M.lift.gl.qinj_Mscfd : 600;
                 ev = [{ t: 0, type: 'open', args: {} }, { t: 0, type: 'gl', args: { qinj_Mscfd: q, mode: 'valves' } }]; set.wd_dur = 12;
-                if (!M || M.lift.type !== 'gaslift') note = 'Set gas lift in Well Performance step ④ first.'; break;
+                if (!M || M.lift.type !== 'gaslift') note = 'Set gas lift in Well Performance step ④ first.';
+                // 5.0 (welldyn48-09): without designed valves the unloading runs at the nodal injection point — say so
+                else if (!(M.lift.gl && Array.isArray(M.lift.gl.valves) && M.lift.gl.valves.length)) note = 'No gas-lift valves are designed (Well Performance step ④ → valve design): this run injects at the nodal balance point, not valve by valve.';
+                break;
             case 'espstart':
                 set.wd_start = 'static'; set.wd_static = 'liquid'; set.wd_liquid = 'water'; set.wd_prior = 'none';
                 ev = [{ t: 0, type: 'open', args: {} }, { t: 0, type: 'esp', args: { on: true, freq: M && M.lift.esp && M.lift.esp.freq ? M.lift.esp.freq : 60, ramp_Hz_s: 1 } }]; set.wd_dur = 2;
@@ -707,7 +736,7 @@
         var r = RC.fromFile(src);
         if (!r.ok) { ST.note = 'The replay file could not be opened: ' + (r.errors && r.errors[0] || r.code) + '.'; _renderAll(); return r; }
         _dispose();
-        ST.run = r.run; ST.rec = r.rec; ST.err = null;
+        ST.run = r.run; ST.rec = r.rec; ST.err = null; ST.note = ''; ST.fail = null;   // 5.0 (welldyn48-05): a successful load clears an earlier error note
         var sp = r.rec.span(); ST.scrubT = sp[1];
         ST.endT = Math.max(sp[1], r.run.duration_s || 0);
         ST.runNote = 'Replay of "' + r.run.well.name + '" (' + _hmin(sp[1] - sp[0]) + ', recorded ' + String(r.run.created || '').slice(0, 10) + '). The stored well model is not changed.' +
@@ -978,7 +1007,8 @@
         }
         out.push({ l: 'Liquid in the well', v: _u(v.liq, 'volume', 1, 'bbl'), s: '' });
         var ach = ST.ach && ST.ach.val, slow = ST.playing && _fin(ach) && ach < 0.8 * ST.speed;
-        out.push({ l: 'Time', v: _hms(_curT()), s: ST.scrubT !== null ? 'recorded moment' : (ST.playing ? '×' + ST.speed + (_fin(ach) ? ' · achieved ×' + _fmt(ach, 0) : '') : 'paused · ×' + ST.speed),
+        // 5.0 (welldyn48-15): a finished run says so (not "paused")
+        out.push({ l: 'Time', v: _hms(_curT()), s: ST.scrubT !== null && !(ST.ended && !ST.fail && ST.scrubT >= _span()[1] - 1e-6) ? 'recorded moment' : (ST.playing ? '×' + ST.speed + (_fin(ach) ? ' · achieved ×' + _fmt(ach, 0) : '') : (ST.ended ? (ST.fail ? 'stopped' : 'end of run') : 'paused · ×' + ST.speed)),
             st: slow ? 'warn' : 'none' });
         if (slow) out[out.length - 1].s = 'running slower than ×' + ST.speed + ' (×' + _fmt(ach, 0) + ')';
         return out;
@@ -1001,6 +1031,18 @@
         var fo = _byId('wd_foam_w'); if (fo) fo.style.display = _isGas(M) ? '' : 'none';
         ['wd_ramp_w', 'wd_ramp_w0'].forEach(function (id) { var r = _byId(id); if (r) r.style.display = lift === 'esp' ? '' : 'none'; });
         var tp = _byId('wd_toprism'); if (tp) tp.style.display = (!ST.playing && _buData().code !== 'NONE') ? '' : 'none';   // 4.8: a shut-in at the end
+        _syncBeanSel();
+    }
+    // 5.0 (welldyn48-04): the toolbar bean select shows the engine's bean, adding it as an option when the model list lacks it
+    function _syncBeanSel() {
+        var sel = _byId('wd_bean'), sim = ST.sim; if (!sel || !sim || !sim.state) return;
+        var ae = (typeof document !== 'undefined') ? document.activeElement : null; if (ae === sel) return;
+        var b = sim.state.ctl && _fin(sim.state.ctl.bean64) ? sim.state.ctl.bean64 : (_fin(sim.state.bean64) ? sim.state.bean64 : null);
+        if (!_fin(b) || b <= 0) return;
+        var v = String(Math.round(b * 100) / 100), has = false;
+        if (sel.querySelectorAll) Array.prototype.forEach.call(sel.querySelectorAll('option'), function (o) { if (o.getAttribute('value') === v) has = true; });
+        if (!has && typeof document !== 'undefined' && document.createElement) { var o = document.createElement('option'); o.setAttribute('value', v); o.textContent = v + '/64'; sel.appendChild(o); }
+        if (sel.value !== v) sel.value = v;
     }
     function _renderTimeline() {
         var sl = _byId('wd_scrub'), sp = _span(), t = _curT();
@@ -1118,7 +1160,7 @@
         if (ty === 'bean' && !_fin(v)) { ST.note = 'Enter the bean in /64 in.'; _renderNote(); return null; }
         if (ty === 'psep' && !_fin(v)) { ST.note = 'Enter the separator pressure.'; _renderNote(); return null; }
         // 4.6.2 (audit welldyn-03): out-of-range values are refused with the reason, never listed (or logged as applied)
-        var chk = _evCheck(ty, v, null, true);
+        var chk = _evCheck(ty, v, null, false);   // 5.0 (welldyn48-06): the value box reads display units (_evValue), so the refusal quotes them too
         if (!chk.ok) { ST.note = 'Event not added: ' + chk.msg; _renderNote(); return null; }
         var args = chk.args;
         var e = { t: t, type: ty, args: args, src: 'user' };
@@ -1162,6 +1204,7 @@
         var out = [], s = _vsim();
         if (ST.err) out.push({ st: 'fail', t: '✗ ' + ST.err.msg });
         if (ST.fail) out.push({ st: 'fail', t: _failLine(ST.fail) });
+        var Ks = _killStart(); if (Ks) out.push({ st: 'warn', t: '⚠ ' + _killStartTxt(Ks) });
         var gt = sum && sum.gate;
         if (gt && gt.nodal && _fin(gt.nodal.dq) && _fin(gt.nodal.dp)) {
             // the distance of the last 10-min means from the nodal operating point (review fix: not the drift between windows)
@@ -1170,12 +1213,25 @@
                 (gt.changed ? ' (the run changed the well: not gated)' : ' (gate 2 % / 1 %)') });
         }
         if (gt && _fin(gt.dq) && _fin(gt.dp))
-            out.push({ st: 'info', t: (gt.steady ? 'Settled' : 'Still changing') + ' — drift over the last 10 min: rate ' + _fmt(Math.abs(gt.dq) * 100, 2) + ' %, BHP ' + _u(Math.abs(gt.dp), 'pressure', 2, 'psi') });
+            out.push({ st: 'info', t: (gt.steady ? 'Settled' : 'Still changing') + ' — drift over the last 10 min: rate ' + _fmt(Math.abs(gt.dq) * 100, 2) + ' %, BHP ' + _u(Math.abs(gt.dp), 'pressure', 2, 'psi') + (_fin(gt.dthp) ? ', THP ' + _u(Math.abs(gt.dthp), 'pressure', 2, 'psi') : '') });   // 5.0 (welldyn48-08): THP shown
         if (sum && _fin(sum.massErr)) out.push({ st: Math.abs(sum.massErr) < 1e-6 ? 'ok' : 'warn', t: (Math.abs(sum.massErr) < 1e-6 ? '✓ ' : '⚠ ') + 'Mass balance error ' + sum.massErr.toExponential(1) + ' (cumulative, relative)' });
         if (ST.fail && sum) out.push({ st: 'fail', t: '✗ Well state at the end: ' + _stoppedLabel() + (sum.endState ? ' (last computed: ' + _stateInfo(sum.endState).label + ')' : '') });
         else if (sum && sum.endState) { var si = _stateInfo(sum.endState); out.push({ st: si.st === 'fail' ? 'fail' : si.st === 'warn' ? 'warn' : 'ok', t: (si.st === 'fail' ? '✗ ' : si.st === 'warn' ? '⚠ ' : '✓ ') + 'Well state at the end: ' + si.label }); }
+        // 5.0 (welldyn48-07): the transient reservoir's k·h against the IPR it is sized from
+        var kj = _khVsIpr(s);
+        if (kj && Math.abs(kj.ratio - 1) > 0.1) out.push({ st: 'warn', t: '⚠ The entered k·h gives a Darcy J of ' + _u(kj.Jkh, 'productivityIndex', 3, 'STB/d/psi') + ' against the IPR J ' + _u(kj.Jipr, 'productivityIndex', 3, 'STB/d/psi') + ' (' + _fmt((kj.ratio - 1) * 100, 0) + ' %): the transient takes its size from the IPR, so a build-up k read from this run is "IPR-sized".' });
         if (s && s.mock) out.push({ st: 'warn', t: '⚠ Stand-in engine: not a simulation' });
         return out;
+    }
+    // pseudo-steady Darcy J = k·h / (141.2·B·μ·(ln(re/rw) − 0.75 + S)) of the entered transient inputs vs the IPR slope at p̄r (oil wells)
+    function _khVsIpr(s) {
+        var sim = s || ST.sim, set = ST.run ? (ST.run.settings || {}) : _settings(), r = set.reservoir || {};
+        if (!sim || !sim.res || r.mode !== 'transient' || _isGas(sim.M || ST.M)) return null;
+        var k = +r.k, h = +r.h, B = +r.B, mu = +r.mu, rw = +r.rw, re = +r.re, S = _fin(+r.S) ? +r.S : 0, Jipr = sim.res.Jr;
+        if (!(k > 0 && h > 0 && B > 0 && mu > 0 && rw > 0 && re > rw && _fin(Jipr) && Jipr > 0)) return null;
+        var den = Math.log(re / rw) - 0.75 + S; if (!(den > 0)) return null;
+        var Jkh = k * h / (141.2 * B * mu * den);
+        return { Jkh: Jkh, Jipr: Jipr, ratio: Jkh / Jipr };
     }
     function _renderReport() {
         var h = _byId('wd_rsum'); if (!h) return;
@@ -1208,7 +1264,9 @@
             if (sum.tLoading_h > 0 || sum.tDead_h > 0) rr('Time loading / dead', _fmt(sum.tLoading_h, 2) + ' h / ' + _fmt(sum.tDead_h, 2) + ' h');
             rr('Cumulative oil / water / gas', _u(sum.cumO_STB, 'volume', _metric() ? 1 : 0, 'STB') + ' / ' + _u(sum.cumW_STB, 'volume', _metric() ? 1 : 0, 'STB') + ' / ' + _u(sum.cumG_MMscf, 'gasVolume', 3, 'MMscf'));   // 4.7 (welldyn-06)
             _liftRows(s).rows.slice(0, 6).forEach(function (x) { rr(x[0], x[1]); });
-            if (sum.buildup) rr('Build-up', 'p_ws ' + _u(sum.buildup.pws_end, 'pressureA', 0, 'psia') + ' · dp/dln Δt ' + _u(sum.buildup.dpdlnDt, 'pressure', 1, 'psi') + (_fin(sum.buildup.k_est) ? ' · k ≈ ' + _fmt(sum.buildup.k_est, 1) + ' md' : ''));
+            if (sum.buildup) rr('Build-up', 'p_ws ' + _u(sum.buildup.pws_end, 'pressureA', 0, 'psia') + ' · dp/dln Δt ' + _u(sum.buildup.dpdlnDt, 'pressure', 1, 'psi') + (_fin(sum.buildup.k_est) ? ' · k implied (IPR-sized) ' + _fmt(sum.buildup.k_est, 1) + ' md' : ''));   // 5.0 (welldyn48-07)
+            var ia = sum.buildup && sum.buildup.iarf;   // 5.0 (welldyn48-14): flat-derivative window, k / S / p* (provisional)
+            if (ia) rr('Build-up IARF window', _hmin(ia.from_s) + ' – ' + _hmin(ia.to_s) + ' after shut-in · m ' + _u(ia.m, 'pressure', 1, 'psi') + '/ln cycle' + (_fin(ia.k) ? ' · k ' + _fmt(ia.k, 1) + ' md' : '') + (_fin(ia.S) ? ' · S ' + _fmt(ia.S, 1) : '') + (_fin(ia.pstar) ? ' · p* ' + _u(ia.pstar, 'pressureA', 0, 'psia') : '') + ' — ' + PROVISIONAL_TXT);
         }
         h.innerHTML = '<div class="rbox-title">Run summary</div>' + (rows.length ? rows.join('') : '<div class="wd-hint">The summary appears once the run has data (press Play).</div>');
         var kc = _byId('wd_rkpi'); if (kc) kc.innerHTML = _kpis().slice(0, 6).map(function (k) { return _kpiHtml(k.l, k.v, k.s, k.st); }).join('');
@@ -1323,7 +1381,10 @@
         '@media (max-width:600px){#wd_root .wd-tb{padding:6px}#wd_root .wd-tb .wd-opt{display:none}#wd_root .wd-tabs{display:none}#wd_root .wd-tabsel{display:block;width:100%}' +
         '#wd_root #wd_cv_well{width:240px;height:360px}#wd_root #wd_cv_nav{width:56px;height:360px}' +
         '#wd_root #wd_cv_rwell{width:270px;height:360px}#wd_root #wd_cv_rtrend{width:100%;height:200px}#wd_root .wd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#wd_root .wd-kpi .kpi-v{font-size:15px}' +
-        '#wd_root .wd-tl{grid-template-columns:auto minmax(0,1fr)}}' +
+        '#wd_root .wd-tl{grid-template-columns:auto minmax(0,1fr)}' +
+        // 5.0 (welldyn48-12): touch targets on a phone — toolbar buttons / selects 40 px, option boxes 20 px, a 24 px scrub thumb
+        '#wd_root .wd-tb .btn,#wd_root .wd-tb select,#wd_root .wd-tb input{min-height:40px}#wd_root input[type=checkbox]{width:20px;height:20px}' +
+        '#wd_root #wd_scrub{min-height:24px}#wd_root #wd_scrub::-webkit-slider-thumb{width:24px;height:24px}#wd_root #wd_scrub::-moz-range-thumb{width:24px;height:24px}}' +
         '@media (prefers-reduced-motion:reduce){#wd_root *{transition:none!important;animation:none!important}}' +
         '</style>';
     function _toolbarHtml() {
