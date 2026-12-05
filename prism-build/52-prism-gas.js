@@ -205,8 +205,9 @@
     //     Δp_p/q = b_pss + t_ca/(G·ct_i),  p_p = (μZ/2p)_i·m(p)  (psi),
     //   fitted on the later points (opts.bdfFrom, default the last half by t_ca); p̄, t_a and G are iterated until G
     //   changes by less than opts.tol (1e-4 relative) or opts.maxIter (50) is reached (then converged:false and a
-    //   warning). ct(p) = ct_other + Sg·cg(p) as in PRiSM_gasPseudoTime (one PVT basis: 16-pvt DAK Z, Lee-Gonzalez-
-    //   Eakin μg, Sutton pseudo-criticals). opts.muCt (a function of p) replaces μ·ct (tests: constant μ·ct gives
+    //   warning). The compressibility is the gas term cg(p) (the p/z balance has no rock / water term), on the same
+    //   PVT basis as PRiSM_gasPseudoTime (16-pvt DAK Z, Lee-Gonzalez-Eakin μg, Sutton pseudo-criticals); Sg only turns
+    //   G into a pore volume. opts.muCt (a function of p) replaces μ·cg (tests: constant μ·ct gives
     //   t_a = t exactly). opts.G (Mscf) fixes G (no iteration).
     //   Methods after Agarwal (1979), Fraim & Wattenbarger (1987), Palacio & Blasingame (1993): no published worked
     //   example is pinned in the repo, so the result is verified:false and carries the provisional label (D17).
@@ -257,18 +258,18 @@
         Gp[0] = rows[0].q * tD[0];
         for (k = 1; k < n; k++) Gp[k] = Gp[k - 1] + 0.5 * (rows[k].q + rows[k - 1].q) * (tD[k] - tD[k - 1]);
 
-        var muCtFn = typeof opts.muCt === 'function' ? opts.muCt : null, props = null, basis = null, Sg = 1, ctOther = 0, Zf = null;
+        var muCtFn = typeof opts.muCt === 'function' ? opts.muCt : null, props = null, basis = null, Sg = 1, Zf = null;
         if (!muCtFn || !isPos(opts.G)) {
             basis = _gasTankBasis(well);
             props = basis.props;
         }
+        Sg = gasSaturation(opts.Sg !== undefined ? { Sg: opts.Sg } : well);
         if (!muCtFn) {
             if (!props) return { ok: false, reason: 'Pseudo-time needs the gas temperature and gravity (Well & Test) and the 16-pvt correlations.', warnings: warnings };
-            Sg = gasSaturation(opts.Sg !== undefined ? { Sg: opts.Sg } : well);
-            var refI = props(pi);
-            var ctI = isPos(opts.ct) ? opts.ct : (isPos(well.ct) ? well.ct : Sg * refI.cg);
-            ctOther = Math.max(0, ctI - Sg * refI.cg);
-            muCtFn = function (P) { var g = props(P); return g.mu * (ctOther + Sg * g.cg); };
+            // The p/z balance has no rock or water term, so the pseudo-time and G use the gas compressibility cg:
+            // d p̄_p/dt = −q·μ_i/(G·μ·cg) exactly for the p/z tank, i.e. Δp_p/q = b_pss + t_ca/(G·cg_i). Sg only
+            // converts G to the pore volume (Vp = G·Bg_i/Sg) in 35.
+            muCtFn = function (P) { var g = props(P); return g.mu * g.cg; };
         }
         if (props) Zf = function (P) { return props(P).Z; };
         var muCtI = muCtFn(pi);
@@ -309,7 +310,7 @@
             var mFn = _ppTable(props, pTop);
             var gI = props(pi);
             if (mFn && isPos(gI.mu) && isPos(gI.Z)) { normI = gI.mu * gI.Z / (2 * pi); ppFn = function (P) { return normI * mFn(P); }; ppI = ppFn(pi); }
-            ctIused = ctOther + Sg * gI.cg;
+            ctIused = gI.cg;
         }
         var bdfFrom = isNum(opts.bdfFrom) ? Math.min(0.95, Math.max(0, opts.bdfFrom)) : 0.5;
         function fitG(tr) {
