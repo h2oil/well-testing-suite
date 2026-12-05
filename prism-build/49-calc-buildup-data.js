@@ -370,6 +370,30 @@
         return { unit: unit, unused: unused };
     }
     function headerPUnit(h) { return headerPUnitInfo(h).unit; }
+    // 5.0 (L2, audit dfit_buildup-16): a BARE header unit (psi / kPa / bar / MPa with no g / a marker) is still read as
+    // absolute here (the 4.6.2 build-up rule, unchanged), but Live Data and the unified import (WTS_import, rule U2) read a
+    // bare unit as gauge: headerPUnitBare(h) says so, so the page can show a warn-level note instead of a green tick.
+    function headerPUnitBare(h) {
+        var tk = String(h || '').toLowerCase().match(/[a-z]+|[0-9]+/g) || [];
+        for (var i = 0; i < tk.length; i++) {
+            var m = /^(psi|kpa|mpa|bar)([ga]?)$/.exec(tk[i]);
+            if (!m) continue;
+            if (m[2]) return false;
+            var nx = tk[i + 1];
+            return !(nx && (HDR_GW[nx] || HDR_AW[nx]) && !(tk[i + 2] && /^[0-9]/.test(tk[i + 2])));
+        }
+        return false;
+    }
+    var BARE_NOTE = 'The pressure header names a bare unit (no g or a): Build-up reads it as absolute, Live Data and the import tool read a bare unit as gauge. Check the basis and choose Pressure unit in the file if the values are gauge.';
+    // LAS 2.0 / 3.0 text (5.0, L2): converted to delimited text through the unified import (WTS_import, looked up at call
+    // time) so a LAS gauge file reads like a CSV with "MNEM (unit)" headers; any other text is returned unchanged.
+    function lasText(text) {
+        var I = G.WTS_import;
+        if (!/^\s*~V/i.test(text) || !I || I.NOT_BUILT || !I.las || typeof I.las.read !== 'function') return text;
+        var r = I.las.read(text);
+        if (!r || !r.ok) return text;
+        return I.las.toTable(r).map(function (row) { return row.join(','); }).join('\n');
+    }
     // Unit text of a historian tag (Live Data convention, 61-modbus-station UNITS.pressureG): psi, kPa, MPa, bar and
     // kg/cm2 without an "a" are gauge; psia, kPa(a), bara, MPa(a) are absolute. null = not a pressure unit / empty.
     function tagPUnit(u) {
@@ -461,7 +485,7 @@
 
     function sniff(text) {
         var P = D.DEFAULTS.parse;
-        var lines = _lines(String(text || ''), P.sniffBytes, 200);
+        var lines = _lines(lasText(String(text || '')), P.sniffBytes, 200);
         var out = { sep: ',', headers: [], sample: [], cols: { t: -1, p: -1, T: -1, q: -1 }, timeFormat: 'elapsed_h', pUnitGuess: null, hasRate: false,
                     headerRow: false, mergeDT: false, dayFirst: true, tempUnit: 'F' };
         if (!lines.length) return out;
@@ -639,7 +663,7 @@
     //       name, source} → Job<{record, rateTable}> (or a failure object from result()).
     function parseJob(text, opts) {
         opts = opts || {};
-        text = String(text == null ? '' : text);
+        text = lasText(String(text == null ? '' : text));
         var P = D.DEFAULTS.parse;
         var sn = sniff(text);
         var sep = opts.sep || sn.sep, merge = opts.sep ? (opts.sep === ' ' && sn.mergeDT) : sn.mergeDT;
@@ -2606,6 +2630,9 @@
     // ─────────────────────────────────────────────────────────────────────
     D.resolveZone = resolveZone;
     D.sniff = sniff;
+    D.headerPUnitBare = headerPUnitBare;
+    D.BARE_NOTE = BARE_NOTE;
+    D.lasText = lasText;
     D.headerPUnit = headerPUnit;
     D.headerPUnitInfo = headerPUnitInfo;
     D.tagPUnit = tagPUnit;
