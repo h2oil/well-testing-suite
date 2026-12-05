@@ -5,6 +5,20 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.3 (draft)
+
+- **5.3/L1 — Hydraulics** (branch `v53/L1`, docs/V5X-PLAN.md §5.3.6, lane record in §5.3.15): new data module `49-calc-hydraulics.js`
+  (`WTS_hydraulics`: rheology from rotational-viscometer dial readings — Newtonian, Bingham plastic, two-region power law, Herschel-Bulkley with
+  RSS per model; exact laminar flow in pipe and narrow-slot annulus, the Well Kill Newtonian pipe friction copied bit for bit, the Newtonian annulus
+  rule, a smooth-wall generalised-Reynolds turbulent fit for the rheology models (0.640× the Newtonian annulus rule at the dynamic-kill conditions,
+  stated); circulation pump pressure / BHP / ECD / EMW incl. back pressure / bottoms-up both ways; surge / swab with K_c 0.45 ASSUMED), the
+  "Circulation hydraulics" card on Bottoms Up (`49-calc-circ.js`, mounted by `v53-host-patch.js` B1 — not applied to the committed HTML), and the
+  "Fluid Rheology" card + project fluid list `wts_rheo_fluids` on Cement & Completion Fluids (`49-calc-fluids.js`). Every method provisional (D17);
+  fixture numbers reproduced (n_p 0.71947, ECD 10.3022, EMW at bottom 10.6869, surge EMW 10.3124, ratio 0.6402). Tests hydr-rheology / -flow / -surge /
+  -circ, fluids-rheo (34).
+
+---
+
 ## 2026-12-05 — v5.2 release: Test string and well integrity
 
 Integration of Wave 0 and the three 5.2 lanes (docs/V5X-PLAN.md §5.2; records §5.2.14) on 70725a1 (5.1 as merged), branch v52/int: v52/w0,
