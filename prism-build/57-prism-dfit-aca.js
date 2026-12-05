@@ -563,6 +563,10 @@
                 if (pos(DEnd)) trend.khmuD = KC.rad * VHi / (DEnd * xEnd);
                 [['trend', trend.khmuPi], ['trend-pfree', trend.khmuD]].forEach(function (r) {
                     if (!pos(r[1]) || !pos(muHi) || !pos(h)) return;
+                    // 5.0 (audit dfit_buildup-14): a derivative steeper than −1.1 at the end is not a reservoir regime one can bound k
+                    // from — asperity contact (the fracture unloading after closure) or storage steepens it, and the "reversed" k_lo put
+                    // 7.19 md on the contact demo whose true k is 0.00255 md. The reversed trend gives no bound (a warning says so).
+                    if (reversed) return;
                     var kk = r[1] * (reversed ? muLo : muHi) / (reversed ? hHi : loOf('h', h));     // conservative ends: the lowest h for k_hi
                     (reversed ? los : his).push({ edge: reversed ? 'lo' : 'hi', rule: r[0], value: rnd(ctx.tEnd != null ? ctx.tEnd : xEnd, 4), k: kk });
                 });
@@ -594,6 +598,8 @@
             his.forEach(function (b) { if (pos(b.k) && (kHi == null || b.k < kHi)) { kHi = b.k; bHi = b; } });
             los.forEach(function (b) { if (pos(b.k) && (kLo == null || b.k > kLo)) { kLo = b.k; bLo = b; } });
             var warnings = [];
+            if (reversed && (pos(trend.khmuPi) || pos(trend.khmuD)))
+                warnings.push(W('TREND_REVERSED', 'warn', 'The after-closure derivative steepens past −1.1 at the end (closure contact or storage can do this): the trend gives no k bound.', ['A1']));
             if (kLo != null && kHi != null && kLo > kHi) {
                 warnings.push(W('BOUNDS_CROSSED', 'warn', 'The lower and upper k bounds cross; the inputs (area, CL or the trend) are inconsistent.', ['A1']));
                 var tmp = kLo; kLo = kHi; kHi = tmp;
@@ -989,7 +995,9 @@
                     piLo: core.pi.lo, piHi: fin(core.pi.hi) ? core.pi.hi : core.pi.value, tEnd: tInj[tInj.length - 1], t0: core._t0 != null ? core._t0 : t0, mImpLin: imp.lin ? imp.lin.m : null,
                     phi: phi, mu: mu, ct: ct, h: h, V: V, ranges: opts.ranges || iop.ranges || null, classType: run.classification && run.classification.ok !== false ? run.classification.type : null, props: well.fluid === 'gas' ? function (pp) { var g = gasProps(pp, well); return g ? { mu: g.mu, ct: ct } : null; } : null });
                 if (b.ok && (b.kLo != null || b.kHi != null)) {
-                    bounds = { kLo: b.kLo != null ? b.kLo : 0, kHi: b.kHi != null ? b.kHi : (b.kLo || 0), binding: b.binding, direction: b.direction, dpCL: b.dpCL };
+                    // 5.0 (audit dfit_buildup-14): a one-sided bound stays one-sided — the missing edge is null ("k ≥ k_lo" / "k ≤ k_hi"),
+                    // never filled with the other edge (was "k between 7.19 and 7.19 md") and never a 0 lower edge.
+                    bounds = { kLo: b.kLo != null ? b.kLo : null, kHi: b.kHi != null ? b.kHi : null, binding: b.binding, direction: b.direction, dpCL: b.dpCL };
                     if (b.warnings) warnings = warnings.concat(b.warnings);
                 }
             }
@@ -1029,9 +1037,13 @@
                 if (gq && sgG && fin(TF)) { gradR = core.pi.value * 28.97 * sgG / (gq.z * 10.7316 * (TF + 459.67)) / 144; gradSrc = 'gas'; }
             }
             if (gradR == null) { gradR = 0.433; gradSrc = 'water (assumed)'; }
-            var dz = (gTvd != null && dTvd != null) ? dTvd - gTvd : 0;
+            // 5.0 (audit dfit_buildup-17): PRiSM_dfit_prepare already refers the pressures to the datum (GAUGE_TO_DATUM, DEPTH_FIX or a
+            // surface conversion), so p_i is at the datum: moving it again added 433 psi for a gauge at 9,000 ft and a datum at 10,000 ft.
+            var prepFl = run.prep && arrOk(run.prep.flags) ? run.prep.flags : [];
+            var atDatum = !!(run.prep && (run.prep.src === 'surface-converted' || prepFl.some(function (f) { return f && (f.code === 'GAUGE_TO_DATUM' || f.code === 'DEPTH_FIX'); })));
+            var dz = (!atDatum && gTvd != null && dTvd != null) ? dTvd - gTvd : 0;
             var piDatum = { value: core.pi.value + gradR * dz, lo: core.pi.lo + gradR * dz, hi: core.pi.hi + gradR * dz, gradient: gradR, gradientSource: gradSrc,
-                            gaugeTvd: gTvd, datumTvd: dTvd, note: _txt(dz === 0 ? 'Gauge at the datum: p_i at the datum equals p_i at the gauge.' : 'p_i moved ' + fmt(dz, 0) + ' ft to the datum at ' + fmt(gradR, 3) + ' psi/ft (' + gradSrc + ').') };
+                            gaugeTvd: gTvd, datumTvd: dTvd, note: _txt(atDatum ? 'The data were referred to the datum when prepared: p_i is already at the datum.' : dz === 0 ? 'Gauge at the datum: p_i at the datum equals p_i at the gauge.' : 'p_i moved ' + fmt(dz, 0) + ' ft to the datum at ' + fmt(gradR, 3) + ' psi/ft (' + gradSrc + ').') };
             // a re-pump after closure: the last cycle is analysed alone (§4.5), so the earlier cycles' leak-off is not superposed and
             // the after-closure decline still carries it; p_i is flagged low (the two-cycle demo read 5,556 against 4,500 psia)
             var cysA = arrOk(ev.cycles) ? ev.cycles : [];
@@ -2840,17 +2852,42 @@
         var better = !!(r1 && rh && fin(r1.preDecades) && fin(rh.preDecades) && r1.preDecades >= rh.preDecades + 0.3 &&
                         (!fin(rh.preDev) || (fin(r1.preDev) && r1.preDev <= rh.preDev)));
         var sens = dv !== null && dv > tol && better;
-        c.alpha = { rows: rows, tolerance: rnd(tol, 1), shift: dv !== null ? rnd(dv, 1) : null, differs: dv !== null && dv > tol, alpha1Straighter: better, sensitive: sens, gType: d0.gType || null };
+        // 5.0 (audit dfit_buildup-21): every α row is checked, not only α = 1 — with α = 0.75 data the right reading sat in the table
+        // (5,204 against the true 5,192 psia, 2.70 G-decades straight) and no warning was raised. The straightest row that differs by
+        // more than 2.5 τ and passes the same "better" rule is the suggested α.
+        var suggested = sens ? r1 : null;
+        rows.forEach(function (x) {
+            if (x.alpha === 0.5 || !x.ok || !rh || !fin(x.closure) || !(Math.abs(x.closure - v0) > tol)) return;
+            // the extra rows must also be straight over ≥ 1.5 G-decades themselves (α = 1 data, G_c 25: the α = 0.75 row covers 1.25 and
+            // reads 8,602 psia against the true 4,962 — not a reading to suggest)
+            var bt = fin(x.preDecades) && fin(rh.preDecades) && x.preDecades >= rh.preDecades + 0.3 && (!fin(rh.preDev) || (fin(x.preDev) && x.preDev <= rh.preDev)) &&
+                     (x.alpha === 1 || x.preDecades >= 1.5);
+            if (bt && (!suggested || x.preDecades > suggested.preDecades)) suggested = x;
+        });
+        if (suggested && !sens) sens = true;
+        // 5.0 (audit dfit_buildup-12): when the α = 1 reading finds no closure the check cannot run; with a pre-closure G-plot shorter than
+        // 1.2 G-decades on α = ½ the reading is not trustworthy either (α = 1 data, G_c 25: 6,433 → 8,682 psia against the true 4,962 psia was
+        // labelled high and calibrated). The label is capped at low there.
+        var SHORT_DEC = 1.2, unchecked = !r1 && !!rh && fin(rh.preDecades) && rh.preDecades < SHORT_DEC;
+        c.alpha = { rows: rows, tolerance: rnd(tol, 1), shift: dv !== null ? rnd(dv, 1) : null, differs: dv !== null && dv > tol, alpha1Straighter: better, sensitive: sens, gType: d0.gType || null,
+                    suggested: suggested ? suggested.alpha : null, unchecked: unchecked };
         if (Array.isArray(c.rules)) c.rules.push({ id: 'K11', fired: sens, value: dv !== null ? rnd(dv, 1) : null, threshold: rnd(tol, 1),
-            text: _txt(dv === null ? 'The α = 1 G-function gave no closure, so the α sensitivity could not be checked.'
+            text: _txt(dv === null ? 'The α = 1 G-function gave no closure, so the α sensitivity could not be checked' + (unchecked ? ' and the short pre-closure G-plot caps the label at low.' : '.')
                 : 'The closure on the α = 1 G-function differs by ' + fmt(dv, 0) + ' psi from the α = ½ reading (tolerance 2.5 τ = ' + fmt(tol, 0) + ' psi)' +
-                  (dv > tol ? (better ? ', and its pre-closure G-plot is the straighter one: α-sensitive.' : '; the α = ½ pre-closure G-plot is the straighter one, so the α = ½ reading stands.') : '.')) });
+                  (dv > tol ? (better ? ', and its pre-closure G-plot is the straighter one: α-sensitive.' : (suggested && suggested.alpha !== 1 ? '; the α = 1 reading is not the straighter one, but the α = ' + suggested.alpha + ' reading (' + fmt(suggested.closure, 0) + ' psia) is: α-sensitive, suggested α = ' + suggested.alpha + '.' : '; the α = ½ pre-closure G-plot is the straighter one, so the α = ½ reading stands.')) : (suggested && suggested.alpha !== 1 ? '; the α = ' + suggested.alpha + ' reading (' + fmt(suggested.closure, 0) + ' psia) is straighter and differs: α-sensitive.' : '.'))) });
         if (sens) {
+            var sA = suggested || r1, sTxt = sA.alpha === 1 ? '1' : sA.alpha === 0.75 ? '0.75' : String(sA.alpha);
             if (c.confidence === 'high' || c.confidence === 'medium') c.confidence = 'low';
             c.calibrated = false; c.hitRate = null;
-            c.label = c.confidence + ' (provisional — the closure depends on the G-function α: α = ½ ' + fmt(v0, 0) + ' psia, α = 1 ' + fmt(r1.closure, 0) + ' psia)';
+            c.label = c.confidence + ' (provisional — the closure depends on the G-function α: α = ½ ' + fmt(v0, 0) + ' psia, α = ' + sTxt + ' ' + fmt(sA.closure, 0) + ' psia)';
             P.W.push(W('ALPHA_SENSITIVE', 'warn', _txt('The closure depends on the G-function exponent α: ' + fmt(v0, 0) + ' psia with α = ½ (the automatic choice) and ' +
-                fmt(r1.closure, 0) + ' psia with α = 1. The label is capped at low and is not calibrated; see the α table on step ③.'), ['C1']));
+                fmt(sA.closure, 0) + ' psia with α = ' + sTxt + ', whose pre-closure G-plot is the straighter one (suggested α = ' + sTxt + '). The label is capped at low and is not calibrated; see the α table on step ③.'), ['C1']));
+        } else if (unchecked) {
+            if (c.confidence === 'high' || c.confidence === 'medium') c.confidence = 'low';
+            c.calibrated = false; c.hitRate = null;
+            c.label = c.confidence + ' (provisional — the α check could not run and the pre-closure G-plot covers only ' + fmt(rh.preDecades, 2) + ' G-decade)';
+            P.W.push(W('ALPHA_UNCHECKED', 'warn', _txt('The α = 1 G-function gave no closure and the α = ½ pre-closure G-plot is straight over only ' + fmt(rh.preDecades, 2) +
+                ' G-decade (under ' + SHORT_DEC + '): the closure may be an artefact of the α choice. The label is capped at low and is not calibrated.'), ['C1']));
         }
     }
     function _ctxOf(P) { var r = P.run; return { events: r.events, isip: r.isip, inputs: P.inputs, well: P.well, prep: r.prep, user: P.picks.closure, ramps: P.extra.ramps, lkFit: P.opts.lkFit || null }; }

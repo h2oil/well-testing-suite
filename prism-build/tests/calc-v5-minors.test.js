@@ -20,6 +20,28 @@ function dakZ(sg, pPsia, tF) {
   return 0.27 * Pr / (r * Tr);
 }
 
+// DFIT synthetic fall-off (independent of the app's generator): generalised Nolte g(δ, α) = 2·∫₀¹ √(1 + δ − u^{1/α}) du
+// (numeric), G = 4/π·(g − g0); before closure p = ISIP − m_G·G, after closure the radial impulse p = p_i + m/(t − t0).
+function gA(d, a) { const N = 4000; let s = 0; for (let i = 0; i < N; i++) { const u = (i + 0.5) / N; s += Math.sqrt(1 + d - Math.pow(u, 1 / a)); } return 2 * s / N; }
+function dfitDs(aT, Gc, mG) {
+  const qbpm = 5, tp = 10 / 60, V = qbpm * tp * 60, pi = 4500, khmu = 10, m = 1694.4 * V / khmu; mG = mG || 150;
+  const g0 = gA(0, aT), G1 = (d) => 4 / Math.PI * (gA(d, aT) - g0);
+  let lo = 0, hi = 1e4; for (let i = 0; i < 80; i++) { const md = (lo + hi) / 2; if (G1(md) < Gc) lo = md; else hi = md; }
+  const dtDc = lo, tc = tp * (1 + dtDc), t0 = tp / 2, pc = pi + m / (tc - t0), isip = pc + mG * Gc;
+  const tStart = 0.05, ts = tStart + tp, tEnd = 150, T = [], P = [], Q = [];
+  for (let t = 0; t < tStart; t += 1 / 360) { T.push(t); P.push(pi); Q.push(0); }
+  for (let t = tStart; t < ts; t += 1 / 3600) { const f = (t - tStart) / tp; T.push(t); P.push(f < 0.3 ? pi + (isip + 300 - pi) * f / 0.3 : isip + 300 - 50 * (f - 0.3)); Q.push(qbpm * 1440); }
+  let t = ts + 1 / 3600;
+  while (t < tEnd) { const d = (t - ts) / tp; T.push(t); P.push(d <= dtDc ? isip - mG * G1(d) : pi + m / (t - tStart - t0)); Q.push(0); t += Math.max(1 / 3600, (t - ts) * 0.01); }
+  return { ds: { t: T, p: P, q: Q, name: 'hand', source: 'synthetic', timeUnit: 'h', rateUnit: 'bbl/d', ratePhase: 'water', meta: {} }, pc };
+}
+function dfitRun(app, aT, Gc, extra) {
+  const w = app.win, h = dfitDs(aT, Gc);
+  const inputs = w.PRiSM_dfit_inputRanges.defaults(); inputs.datumTvd = 10000; inputs.options.alpha = 'auto';
+  if (extra) extra(inputs);
+  return { r: w.PRiSM_dfit_pipeline(app.toWin(h.ds), inputs, w.PRiSM_getWell(), null, { seed: 1 }), pc: h.pc };
+}
+
 module.exports = [
   {
     name: 'V5 M1 ESD Hi-Pilot: no gasModel key = the governing (shorter) fill time — real gas above ≈ 2,500 psia (4,500 / 5,000 psig: 4.745 s, not the ideal 8.405 s); ideal stays explicit',
@@ -66,6 +88,67 @@ module.exports = [
       assert.ok(/optimistic/.test(r.realGasNote || ''), 'note: ' + r.realGasNote);
       const h = L(app.toWin(Object.assign({}, b, { sectionFlowingPressure_psig: 9000 })));
       assert.strictEqual(h.realGasNote, null, 'at 9,000 psig ideal is the slower drawdown: no note');
+    },
+  },
+  {
+    name: 'V5 M3 DFIT contact demo: a one-sided k bound stays one-sided (k ≥ 0.0015 md, true 0.00255 md) — no "k between 7.19 and 7.19 md", no reversed-trend k_lo',
+    wp: WP,
+    run(app, assert) {
+      const U = app.win.PRiSM_dfit_ui; U.loadDemo('contact'); const run = (U.runFast('test').run) || U.runFast('test');
+      const b = run.aca.bounds, truth = app.win.PRiSM_dfit_synth.demoTruth('contact');
+      assert.ok(b, 'bounds present');
+      assert.strictEqual(b.kHi, null, 'no upper edge (one-sided), was filled with k_lo');
+      assert.ok(b.kLo > 0 && b.kLo <= truth.k, 'k_lo ' + b.kLo + ' ≤ true k ' + truth.k);
+      assert.ok(!b.binding.some((x) => /^trend/.test(x.rule)), 'the reversed trend gives no bound: ' + JSON.stringify(b.binding));
+      assert.ok((run.aca.warnings || []).some((x) => x.code === 'TREND_REVERSED'), 'TREND_REVERSED warning');
+      const html = app.win.PRiSM_dfit_ui.railRows ? app.win.PRiSM_dfit_ui.railRows().map((r) => r.join(': ')).join(' | ') : '';
+      assert.ok(/k ≥ /.test(html) && !/between/.test(html), 'rail: ' + html);
+    },
+  },
+  {
+    name: 'V5 M4 DFIT reference demo rail: point k with its bounds ("k 0.00303 md [0.00143 – 0.0334]") as step ④ shows it',
+    wp: WP,
+    run(app, assert) {
+      const U = app.win.PRiSM_dfit_ui; U.loadDemo('reference'); U.runFast('test');
+      const row = U.railRows().filter((r) => r[0] === 'k')[0];
+      assert.ok(row, 'k row'); assert.ok(/^0\.00303 md \[0\.00143 – 0\.0334\]$/.test(row[1]), 'rail k: ' + row[1]);
+    },
+  },
+  {
+    name: 'V5 M5 DFIT p_i at the datum: a gauge at 9,000 ft with a 10,000 ft datum is not shifted twice (pi.datum = p_i, was +433 psi)',
+    wp: WP,
+    run(app, assert) {
+      const a = dfitRun(app, 0.5, 5, (i) => { i.gauge.bhTvd = 9000; }).r.aca, b = dfitRun(app, 0.5, 5).r.aca;
+      // prepare moved the record by 0.052·8.43·1000 = 438.4 psi; p_i is already at the datum
+      assert.near(a.pi.value - b.pi.value, 0.052 * 8.43 * 1000, 0.5, 'prepare referred the gauge to the datum');
+      assert.near(a.pi.datum.value, a.pi.value, 1e-9, 'no second shift');
+      assert.ok(/already at the datum/.test(a.pi.datum.note), a.pi.datum.note);
+    },
+  },
+  {
+    name: 'V5 M6 DFIT α guard: α = 1 data with G_c 25 and no α = 1 closure — the 8,682 psia reading (true 4,962) is capped at low, not "high, calibrated 97 %"',
+    wp: WP,
+    run(app, assert) {
+      const { r, pc } = dfitRun(app, 1, 25), c = r.consensus;
+      assert.ok(Math.abs(c.value - pc) > 1000, 'the reading is far from the truth ' + pc.toFixed(1) + ': ' + c.value);
+      assert.strictEqual(c.confidence, 'low'); assert.strictEqual(c.calibrated, false); assert.strictEqual(c.hitRate, null);
+      assert.strictEqual(c.alpha.unchecked, true);
+      assert.ok((r.warnings || []).some((x) => x.code === 'ALPHA_UNCHECKED'), 'ALPHA_UNCHECKED warning');
+      // the α = ½ truth case keeps its calibrated label (identity of the right answers)
+      const ok = dfitRun(app, 0.5, 5).r.consensus;
+      assert.strictEqual(ok.confidence, 'high'); assert.strictEqual(ok.calibrated, true);
+    },
+  },
+  {
+    name: 'V5 M7 DFIT α rows: α = 0.75 data — the straighter α = 0.75 row (≈ 5,204 psia, true 5,192) raises ALPHA_SENSITIVE with suggested α = 0.75',
+    wp: WP,
+    run(app, assert) {
+      const { r, pc } = dfitRun(app, 0.75, 20), c = r.consensus;
+      assert.strictEqual(c.alpha.sensitive, true); assert.strictEqual(c.alpha.suggested, 0.75);
+      const row = c.alpha.rows.filter((x) => x.alpha === 0.75)[0];
+      assert.near(row.closure, pc, 25, 'the α = 0.75 reading is right');
+      const w = (r.warnings || []).filter((x) => x.code === 'ALPHA_SENSITIVE')[0];
+      assert.ok(w && /suggested α = 0\.75/.test(w.text), w && w.text);
     },
   },
 ];
