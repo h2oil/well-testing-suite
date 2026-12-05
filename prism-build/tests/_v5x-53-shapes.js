@@ -7,7 +7,7 @@
 // lbf/100 ft² (tau), lbf·s^n/100 ft² (K), ft/min (trip speed). Dial factor 1.0678 (recalled; 5.11 dyn/cm² would give 1.0672).
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'v5x-53-1',
+  VERSION: 'v5x-53-2',                                                         // Wave 0 corrections W0-C1 … W0-C3 (plan §5.3.15)
   READINGS: { r600: 56, r300: 34, r200: 26, r100: 17, r6: 4, r3: 3 },          // rotational-viscometer dial readings
   FIT: {                                                                        // HYD-FIT-1 (R-DIAL)
     dialFactor: 1.0678,
@@ -42,7 +42,7 @@ module.exports = Object.freeze({
     ratio: 0.6402, ratioTol: 1e-4
   },
   ECD1: { tvd_ft: 10000, back_psi: 0, fwd_ppg: 10.3022, rev_ppg: 10.2986, pump_psi: 312.4,   // 10+157.17/520; 10+155.25/520; 155.25+157.17
-          back200: { back_psi: 200, fwd_ecd_ppg: 10.3022, emwBottom_ppg: 10.6868, pump_psi: 512.4 } },   // + 200/520
+          back200: { back_psi: 200, fwd_ecd_ppg: 10.3022, emwBottom_ppg: 10.6869, pump_psi: 512.4 } },   // (200 + 5200 + 157.168)/520 = 10.68686 (W0-C2; was 10.6868 = rounded ECD + 200/520)
   BU1: { string_bblft: 0.008696, string_bbl: 86.96, ann_bblft: 0.026363, ann_bbl: 263.63, rate_bpm: 2, fwd_min: 131.8, rev_min: 43.5 },
   SURGE1: { vp_ftmin: 90, end: 'closed', kc: 0.45, back_psi: 0, vae: 1.35209, tw: 13.5306, dp: 162.47, surgeEmw: 10.3124, swabEmw: 9.6876,
             vMaxSwab_pore9_8: 36.54, hb_dp: 135.14, hb_surgeEmw: 10.2599 },
@@ -66,9 +66,16 @@ module.exports = Object.freeze({
         WT1: { w: { openhole: 0.2, tubing: 0.5, annulus: 0.3 }, mean: { openhole: 41000, tubing: 18500, annulus: 27300 }, weighted: 25640,
                badWeightsSum: 0.9, badResult: null },
         NODAL: { oilWell: null, gasWell: null, note: 'measured at build on clones of FIX.oilWell / FIX.gasWell; regression pin only' } },
-  STORAGE: { wcdKey: 'wts_wellperf_model.wcd', wcdIdsPrefix: 'wpw_', wcdStep: 5,
+  STORAGE: { wcdKey: 'wts_wellperf_model.wcd', wcdIdsPrefix: 'wpv_wcd_', wcdStep: 5,   // W0-C1: the page hands only wpv_* ids to ext change()/input()
+             wcdCardNoPersist: true,                                                // W0-C1: the inputs card carries data-no-persist (the 5.0 wpv_int_card rule)
              rheoFluids: 'wts_rheo_fluids', rheoFluidsScope: 'JOB_KEYS (project-wide)',
              wellkillIds: ['wk_rheo', 'wk_rh_fluid', 'wk_dk_on'],
              complfluidsIds: ['cmf_rh_on'], bottomsupIds: ['circ_on'], bottomsupRoot: 'circ_root', bannedPrefix: 'ci_' },
+  EXIT_FLOOR: { // W0-C3 (W53-C1 failed): at 0 psig with the choke and flowline removed WTS_wp_system.solve finds no stable root on either fixture
+    ladder_psig: [0, 5, 10, 15, 25, 50, 75, 100, 150, 200, 300, 500],
+    rule: 'exit pressure = the first ladder value whose solve AND the next value\'s solve both have a stable operating point; > 0 flagged WCD_EXIT_FLOOR; none → the path does not flow (reason listed); R-EXIT may only raise it',
+    code: 'WCD_EXIT_FLOOR', maxSolves: 12,
+    measured: { note: 'information, measured at Wave 0 on c77ca82 with R-W1 only (choke out, flowline [], node bottom), not a pin; ladder entries: rate, U = only statically unstable roots, D = outflow discontinuity (no operating point)',
+      oilWell: { ladder: ['U', 'D', 1816, 1814], floor_psig: 10, q: 1816 }, gasWell: { ladder: ['U', 'U', 'U', 'U', 'D', 'D', 15078, 15076], floor_psig: 75, q: 15078 } } },
   LABEL: 'provisional — not verified against a published example'
 });
