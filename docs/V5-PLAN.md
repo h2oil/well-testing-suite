@@ -774,7 +774,10 @@ wellperf-10, crosscut-48-01) are re-check items of their owning lanes only.
   RESOLUTION reuses `PRiSM_gaugeSamplingLimit`). Registration exactly as REGISTRATION of the fixture (Tools `design` group Plan, `matbal`
   group Analysis, Tab-2 panel `prism_mb` order 60, report sections `design` order 80 / `matbal` order 82; state `PRiSM_state.design` /
   `.matbal` written only by "Keep for the report"). Method entries queued for the register (`prism.design.*`, `prism.matbal.*`; none
-  verified). Tests `prism-design.test.js` PD1–PD10 and `prism-matbal.test.js` MB1–MB10 (20; the plan's ≈ 30 was an estimate) — every one
+  verified, every `isDefault:false`). 5.5 hand-off ids (R55-C4): result container `#prism_dz_res`, footer row `#prism_dz_foot` (buttons
+  `#prism_dz_keep`, `#prism_dz_clear`; a "Cost this programme" button goes there); root `#prism_dz_root`. Stehfest weights (N = 12) are
+  computed in 52 when `PRiSM_STEHFEST_W` is not on window (no eval); Bessel functions come from `PRiSM_autoInterp.kernels.bessel`.
+  A table led by the initial row (t = 0, p = p_i) keeps every aquifer We aligned to its row (We = 0 there). Tests `prism-design.test.js` PD1–PD10 and `prism-matbal.test.js` MB1–MB10 (20; the plan's ≈ 30 was an estimate) — every one
   fails on `v5/w0`.
 - **Designer method (ASSUMED thresholds, `PRiSM_design.ASSUMED`).** Forward runs through `PRiSM_physicalModel` (isolated, physical) with
   the schedule as the rate history; each period's Δp from its start and its derivative on the superposition time, plateau
@@ -798,11 +801,13 @@ wellperf-10, crosscut-48-01) are re-check items of their owning lanes only.
   model, so they cannot be called on a pasted table; the F / Et formulas are written once in 52 and MB8 pins the identity with
   `WTS_wp_forecast.tank(FIX.oilWell).at()` below the bubble point (same F and Et to 1e-10, N recovered). (4) Bg is rb/Mscf (the 16-pvt unit).
   (5) The Tab-2 panel shows in decline mode or once a result is kept (the Tools entry is always there), so the transient Diagnose tab does
-  not grow a card for every user. (6) Stretch E7 ("Is this build-up long enough?") not built (5.0.x).
+  not grow a card for every user. (6) Stretch E7 ("Is this build-up long enough?") not built (5.0.x). (7) The new gauge fields are in the
+  register's add form, not yet as columns of its table; the SLOW_MODEL notice shows with the result, not before the run.
 - **Gates.** smoke 351/351 after a Round-8 rebuild (PRiSM_MODELS 46; PRiSM_design / PRiSM_matbal no longer stubs); `node --check` of the
-  extracted main script ok; `--sources` and `--html`: prism-design 10/10, prism-matbal 10/10, v5-shapes 5/5, v5-names 1/1,
+  extracted main script ok; each of these passes with `--sources` and again with `--html` on the Round-8 rebuild: prism-design 10/10, prism-matbal 10/10, v5-shapes 5/5, v5-names 1/1,
   wp14-fieldtools 11/11, dfit-designer 6/6, dfit-hooks 14/14, dfit-review 13/13, dfit-ui 20/20, wp13-workflow 16/16, wp15-gas 9/9,
-  wp15-workspace 7/7, wp16-prism-review 9/9, prism-skincheck 16/16, prism-closedcircle 6/6, prism-confidence47 5/5, prism-ranking47 7/7.
+  wp15-workspace 7/7, wp16-prism-review 9/9, prism-skincheck 16/16, prism-closedcircle 6/6, prism-confidence47 5/5, prism-ranking47 7/7,
+  accept-runner 5/5.
   Generated files (HTML, combined-round8.js) were restored before committing.
 
 ### 10.9 Integration and release record
