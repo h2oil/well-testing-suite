@@ -55,7 +55,7 @@
     function _lsGet(k) { var ls = _ls(); try { return ls ? ls.getItem(k) : null; } catch (e) { return null; } }
     function _lsSet(k, v) {
         if (typeof G.WTS_lsSet === 'function') { try { return G.WTS_lsSet(k, v) !== false; } catch (e) { return false; } }
-        var ls = _ls(); try { if (!ls) return false; ls.setItem(k, v); return true; } catch (e) { return false; }
+        var ls = _ls(); try { if (!ls) return false; ls.setItem(k, v); return true; } catch (e) { return false; }   /* ls-raw: no host (smoke stub) */
     }
 
     // ── SHA-256 (FIPS 180-4), pure JS over UTF-8 text or bytes ─────────────────────────────────────────────────────────────────────────

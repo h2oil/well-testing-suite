@@ -1198,6 +1198,30 @@ docx 3, audit 6, `v5-*` 48, platform-multiwell 12, acct-cloud 27, `testlog-*` 29
 `buildup-*` 195, `welldyn-*` 178, `wellperf-*` 345 (two shards) green; welldyn-validate --gate ok. `int-v5` IV1 red until lane 5.1/L1 merges
 (by design). Server tests not run (no server change).
 
+
+##### Integration and release record (2026-12-05, branch `v51/int` from `43a11ca`)
+
+- Merges (--no-ff): `v51/w0` → `v51/L1` → `v51/L2`. Conflicts only in PROJECT-NOTES.md and these records (union). Every lane source file
+  equals its lane copy (per-file diff against `v51/w0`; generated files rebuilt, not merged). Host patches `--apply` in the X-D8 order:
+  help / wts / v5-report / v5-shell / v5-calc already present, then v51-xlsx X1–X6, v51-tpl T1–T13; a second run reports "already" for all.
+- Owner decisions OD51-1 … OD51-8 at their defaults; OD51-6 (manual check of three workbooks in two spreadsheet programs, font-less
+  styles.xml included) stays with the owner.
+- Deviations / fixes at integration:
+  - I1 (seam bug, new test `int-v51` I51-1 … I51-4): a fresh workbook verified as "changed" — `shown` lacked the Summary-sheet fields and the
+    page `data` that `fromReportModel` reads; `49-calc-runsnap.js` `_shown` adds `head.date / units / template / notes` and `data`, `modelOf`
+    restores them. F8 and the CANON cases unchanged (`shown` is not in the run hash).
+  - I2 `tests/_harness.js` `unpatchedHtml(names, mode)`: the 5.0 baseline of XC9 / XP3 / RT1 / RT8 is the built host with the named v51
+    patches reversed (the default app is patched since this integration).
+  - I3 verify VF4: on lane L1's writer the Number cell holds the shown-precision value (116189), so the edit callback leaves it; the JSON edit
+    is still caught by `hashes.shown` alone.
+  - I4 autoreport AR8: flushes the host saveBlobWithDialog one-shot 1 s revoke timer before counting pending timers.
+  - I5 acct-lswrite-scan LS1: the `_lsSet` raw fallbacks of 49-calc-reptpl / 49-calc-runsnap are marked `ls-raw:` (1 each in MARKED).
+  - I6 help (§5.1-9, OD51-2): the text went into start (task `workbook` + two Reports lines), not the overview file — start's Reports section is
+    the export section. Measured +891 B raw / +317 B gzip; start cap 22.2 → 23.1 kB, SUM_CAP 392.5 → 393.2 kB, GZIP_CAP unchanged; task limit
+    10–17 → 10–18. No new shot; help / historian / releasenotes shots re-taken (images 8,166,972 B). Restamped: historian, prism, wellperf,
+    welldyn, buildup (diffs read; no visible text change needed).
+- Gates: see PROJECT-NOTES 5.1.
+
 ---
 
 ### 5.2 — Test string and well integrity — implementation plan (revised after review)

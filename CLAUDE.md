@@ -263,6 +263,36 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
   v5-calc-host-patch.js         ← host patch C1–C5 (L8): heater gas + liquid J-T target, Separator Handling downstream check, retention display,
                                   AGA-3 Re_D / Cd / viscosity warnings, site atmosphere on AGA-3 / Dual Choke / Choke Flow / Turbine
                                   (the five host patches are applied in the order help → wts → v5-report → v5-shell → v5-calc; all applied at 5.0)
+  5.1 files (docs/V5X-PLAN.md §5.1; fixture tests/_v5x-51-shapes.js VERSION v5x-51-3 + frozen tests/_zip65-v50.js, hash-pinned in v5-shapes V5S6 / V5S7):
+  40-calc-zip.js                ← WTS_zip (L1): the one stored-ZIP writer (65's crc32 / zip moved byte for byte; dos / unix profiles) + reader
+                                  (central directory, CRC check, deflate-raw through DecompressionStream else DEFLATE_UNAVAILABLE; ≥ 4 GiB →
+                                  ZIP_TOO_LARGE); 65 delegates with identical bytes, 49-calc-docx prefers it; 68's account zip NOT merged (OD51-5)
+  49-calc-xlsx.js               ← WTS_xlsx (L1): our .xlsx writer (frozen part list / order, F5 styles, scatter chart parts whose series point at
+                                  sheet cells, PNG pictures for other canvases, SVG diagrams left out with a Summary row), fromReportModel (page /
+                                  job / PRiSM models), grid / GRID[1] (Verify), read (VIA_LIBRARY fallback), exportPage / exportJob, Run snapshot
+                                  sheet (json i/n chunks ≤ 32,000 chars), PRISM_AXES, LIMITS, SERIES_EXCLUDE (^bu_ch_), decimate; byte-stable for
+                                  a fixed `now`; also writes the 5.0 result-table .xlsx (OD51-1; V5-D6 superseded) and the historian opt-in path
+  49-calc-reptpl.js             ← WTS_reportTpl (L2): report templates v2 (blocks per page, scope page + page default for the PDF / PNG / .docx
+                                  page exports, layout, chart mode), device library ≤ 30 (wtspref, not in project files), built-in `wellintegrity`
+                                  "Well Integrity Check" pushed into RT_BUILTIN (5.2 adds its integrity section, XR-1); picker / editor rows
+  49-calc-runsnap.js            ← WTS_runSnap (L2): pure-JS SHA-256 (= WTS_report.sha256), build / check / keep / list / clear; hashes of canon
+                                  inputs / outputs / methods / run + `shown` (exact embedded JSON; carries the Summary fields and page `data` so
+                                  Verify rebuilds the grid — 5.1 integration fix), fingerprint = WTS_report.fingerprintSync().hex16; store area
+                                  `run` (20 per well / 400 kB), project module `runs` (last 5 per well ≤ 150 kB, null when empty); verifyWorkbook /
+                                  verify JSON in the Check-report dialog (edit detection, never a signature); auto-report on `wts:job-done`
+                                  (wtspref_autoreport, off per route, "keep" → rp-skip "Report ready" banner, download web only; no timers)
+  v51-xlsx-host-patch.js        ← host patch X1–X6 (L1): Workbook button after JSON, WTS_reportModel {page, job, stored, save}, exportPageXLSX,
+                                  WTS_resNumUnit, canvas.__wtsSeries stash beside the a11y summary (drawLineChart), collectPageReport(root,
+                                  {series:true}), _resNumUnit(v, dc), OD51-1 redirect of __v5ExportXLSX (library fallback when WTS_xlsx is absent)
+  v51-tpl-host-patch.js         ← host patch T1–T13 (L2): WTS_rtBuiltin, RT_TYPES.runsnap (before the 5.0 types, outside __V5_RT), pageDefault in
+                                  _rtLoad / _rtSave, blocks + Run snapshot section in both renderers, page defaults for page exports, picker /
+                                  editor rows, Check report for .xlsx / JSON, the JSON snapshot option
+                                  (host patch order: help → wts → v5-report → v5-shell → v5-calc → v51-xlsx / v51-tpl (either order); all applied
+                                  at 5.1; tests that compare with the 5.0 host build it with harness unpatchedHtml(names, mode))
+                                  Emitters of `wts:job-done` (C51-6): wellperf `_drive(job, onDone, label, boxId, kind)` (studies `study`, screening
+                                  `screen`, all wells `wells`, envelope bean `null` = none), buildup `analyse` (refs id / inputHash), DFIT (route prism,
+                                  kind dfit), welldyn `wdRun` at the run end; never on cancel / failure. 36 adds PRiSM_reportModel() + Tab-7 workbook;
+                                  47 adds the native historian writer opt-in (o.writer:'native' / wtspref_hist_xlsx_native, ≤ 2,000,000 cells)
   rebuild-check.js              ← fails when the committed HTML is not the build of the current sources (CI)
 manifest.webmanifest, icons/, sw.js ← installable web app (L8; web only — sync-from-main strips the manifest link; sw.js never caches api/…)
   50-a11y.js                    ← keyboard/ARIA/contrast layer + decimal-comma option (Round-6, v3.0)
@@ -926,6 +956,17 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   -06 / -07, crosscut-48-08, welltest-48-09 not built; the full phone pass and ux-layout-check --ios not run. Well Dynamics welldyn48-01
   open: a water-killed oil well opened with back-flow on still stops (DP_LIMIT ≈ 149 s; start warning and failure attribution only).
   22-units exact constants (units-48-08) deferred. help-shots --check needs ≈ 6.5 GB (harness apps retain ≈ 35 MB each): CI heap 8192.
+- **5.1** (PROJECT-NOTES 5.1, docs/V5X-PLAN.md §5.1-12): no engineering method added (D17 n/a); chart parts carry no number caches (a
+  spreadsheet program recalculates them on open); native charts only for `drawLineChart` canvases and the PRiSM registry plots (Well Performance /
+  Well Dynamics views, the Build-up review charts `^bu_ch_`, 3D and DFIT extension plots are PNG pictures; SVG diagrams are not in workbooks, a
+  Summary row says "see the PDF"); Verify of a re-saved (deflated) workbook needs DecompressionStream or the spreadsheet library (online on the
+  web); a consistent edit of a cell, the snapshot JSON and every hash is not detected (edit detection, not a signature); 68's account-export zip
+  is not on WTS_zip (published ACCT hash, OD51-5); the historian native writer is opt-in (OD51-8); hashes of the as-shown routes (welldyn,
+  wellperf, buildup, prism) depend on the unit system (only re-collected pages are unit-independent); WTS_methods.list() ignores `usedBy`, so a
+  snapshot filters the full register itself; no well-delete event (run/* is cleared on project new / open without runs, not on a well removal);
+  the Well Performance snapshot takes ≈ 48–62 ms (the page is collected twice; budget 50 ms); the owner's manual check of three workbooks in two
+  spreadsheet programs (OD51-6, include the font-less styles.xml) is pending; the historian tick and the PRiSM Tab-7 workbook are not in their
+  guides (text cap; the start Reports section and the workbook task cover them); help-shots --check needs 8192 MB (6144 runs out, also on 5.0).
 - **DFIT (v3.4, 3.4a; WP8 calibration 4.6.1)** (docs/DFIT-PLAN.md §8.4, §8.7, Appendix D): `PRiSM_dfit_cal` is the WP8 table
   (900 synthetic cases, out of fold, "cal" low thresholds tightened to wLow 1 τ / R_vis 0.6): closure labels single high (97.0 %,
   Wilson lo 91.6 %) and single medium (87.6 %, lo 81.2 %) are calibrated and show their hit rate; low cells are measured only
@@ -1017,7 +1058,7 @@ node prism-build/gui-sweep.js --mobile                       # click sweep at 39
 
 ---
 
-## Cumulative stats (as of 2026-12-05, v5.0)
+## Cumulative stats (as of 2026-12-05, v5.1)
 
 ```
 PRiSM source files:           01-21 + 33-37, 39, 51-59 (Round-8; 56-59 = DFIT) + tooling
@@ -1047,7 +1088,13 @@ Simulator perf gate:          wts-sim-perf.js (vs frozen v3.3.1: default ≈ 1.0
 Generated HTML:               ~202400 lines (13.96 MB, LF) at 5.0; www bundle ~13.6 MB (+ www/help 8.2 MB images and the guide)
 ```
 
-Latest release: v5.0 (Well test job, end to end, both platforms; one web-only installable-app item and one accounts item inside ACCT
+Latest release: v5.1 (Reporting workbook and run snapshots, both platforms; one web-only item (download the auto-report at once); no
+accounts item, no server change, no DB migration; App Store 5.1), dated 2026-12-05, merging Wave 0 and two lanes of docs/V5X-PLAN.md §5.1
+(PROJECT-NOTES 5.1, record §5.1-12): L1 workbook writer (WTS_zip, WTS_xlsx with native chart parts, Workbook button on every page, PRiSM
+Tab-7 workbook via PRiSM_reportModel, the 5.0 result-table .xlsx on WTS_xlsx per OD51-1, historian native writer opt-in), L2 report templates
+v2 + Well Integrity Check built-in, run snapshots (SHA-256 of canonical inputs / outputs / methods) verified by Check report for .xlsx /
+JSON, auto-report on wts:job-done (off by default, keep + banner); plus the int-v51 seam fix (fresh workbooks verify as unchanged); on top of
+v5.0 (Well test job, end to end, both platforms; one web-only installable-app item and one accounts item inside ACCT
 markers; no server code change, no DB migration; App Store 5.0), dated 2026-12-05, merging Wave 0 and eight lanes of docs/V5-PLAN.md
 (PROJECT-NOTES 5.0, plan §10): L1 Test Data Sheet (`testlog`, WTS_testlog), L2 rate uncertainty + unified import (WTS_uncert, WTS_import,
 Live Data units / alarms CSV / historian items), L3 PRiSM test programme designer + material balance, L4 decline type curves + gas

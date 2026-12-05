@@ -5,22 +5,52 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 5.1 (draft)
+## 2026-12-05 — v5.1 release: Reporting workbook and run snapshots
 
-- 5.1/L1 workbook writer (branch v51/L1; docs/V5X-PLAN.md §5.1-12 record): `WTS_zip` (40-calc-zip.js, the stored-ZIP writer / reader moved out
-  of 65, which delegates with identical bytes; .docx prefers it), `WTS_xlsx` (49-calc-xlsx.js: .xlsx workbooks with native scatter charts whose
-  series point at sheet cells, PNG pictures for other canvases, reader + `GRID[1]`, byte-stable for a fixed time), the v51-xlsx host patch
-  (Workbook button, `WTS_reportModel`, `canvas.__wtsSeries`, OD51-1 result-table redirect), `PRiSM_reportModel` + Tab-7 workbook (36),
-  historian native writer opt-in (47). Tests zip-shared / xlsx-writer / xlsx-charts / xlsx-page / historian-xlsx (39), report-v5 RV10 retargeted,
-  docx DX3 adjusted.
-- Lane 5.1/L2 (branch v51/L2; docs/V5X-PLAN.md §5.1-4, record §5.1-12 "Lane 5.1/L2"): report templates v2 (`49-calc-reptpl.js`, WTS_reportTpl: blocks
-  per page, page scope + page default for the PDF / PNG / .docx page exports, layout / chart options, device library ≤ 30, built-in "Well Integrity
-  Check" `wellintegrity` pushed into RT_BUILTIN), run snapshots (`49-calc-runsnap.js`, WTS_runSnap: pure-JS SHA-256 of the canonical inputs /
-  outputs / methods / run (F8 reproduced), fingerprint = the 5.0 footer fingerprint, device store area `run` with caps, project module `runs`,
-  journal line per export), Verify of .xlsx / JSON exports in the 5.0 Check-report dialog, and auto-report on `wts:job-done` (emitted by wellperf
-  `_drive` with a 5th `kind` argument, Build-up with refs, DFIT and Well Dynamics; off by default, "keep" → inline banner; no timers). Host edits
-  only through `v51-tpl-host-patch.js` T1–T13 (not applied in the lane). Tests reptpl (13), runsnap (12), verify (10, on a C51-2 double while
-  WTS_xlsx is a stub), autoreport (8). RT_TYPES.runsnap sits before the 5.0 types (R0-C10 fallback) so report-v5 RV2 holds after integration.
+Integration of Wave 0 and the two 5.1 lanes (docs/V5X-PLAN.md §5.1; records §5.1-12) on 43a11ca (5.0 as merged), branch v51/int: v51/w0
+first, then v51/L1 (workbook writer) and v51/L2 (templates, run snapshots, verify, auto-report) with --no-ff. Conflicts only in PROJECT-NOTES
+and the plan records (union); the lanes' file sets were disjoint, and every lane source file equals its lane copy (checked against v51/w0 per
+file). Host patches applied in the X-D8 order (help, wts and the three 5.0 patches already present; v51-xlsx X1–X6, then v51-tpl T1–T13; both
+idempotent, re-run = "already"). Rounds 8, 9 and 10 rebuilt (LF), www synced. Owner decisions OD51-1 … OD51-8 at their defaults (OD51-1 yes:
+the 5.0 result-table .xlsx is written by WTS_xlsx; OD51-6, the manual workbook check in two spreadsheet programs, is the owner's and pending).
+
+- Lane 5.1/L1: `WTS_zip` (40-calc-zip.js, the stored-ZIP writer / reader moved out of 65, which delegates with identical bytes; .docx prefers
+  it), `WTS_xlsx` (49-calc-xlsx.js: .xlsx workbooks with native scatter charts whose series point at sheet cells, PNG pictures for other
+  canvases, reader + `GRID[1]`, byte-stable for a fixed time), the v51-xlsx host patch (Workbook button, `WTS_reportModel`,
+  `canvas.__wtsSeries`, OD51-1 result-table redirect), `PRiSM_reportModel` + Tab-7 workbook (36), historian native writer opt-in (47). Tests
+  zip-shared / xlsx-writer / xlsx-charts / xlsx-page / historian-xlsx (39), report-v5 RV10 retargeted, docx DX3 adjusted.
+- Lane 5.1/L2: report templates v2 (`49-calc-reptpl.js`, WTS_reportTpl: blocks per page, page scope + page default for the PDF / PNG / .docx
+  page exports, layout / chart options, device library ≤ 30, built-in "Well Integrity Check" `wellintegrity` pushed into RT_BUILTIN), run
+  snapshots (`49-calc-runsnap.js`, WTS_runSnap: pure-JS SHA-256 of the canonical inputs / outputs / methods / run (F8 reproduced), fingerprint =
+  the 5.0 footer fingerprint, device store area `run` with caps, project module `runs`, journal line per export), Verify of .xlsx / JSON
+  exports in the 5.0 Check-report dialog, and auto-report on `wts:job-done` (emitted by wellperf `_drive` with a 5th `kind` argument, Build-up
+  with refs, DFIT and Well Dynamics; off by default, "keep" → inline banner; no timers). Host edits only through `v51-tpl-host-patch.js`
+  T1–T13. Tests reptpl (13), runsnap (12), verify (10), autoreport (8). RT_TYPES.runsnap sits before the 5.0 types (R0-C10 fallback).
+
+Integration fixes:
+- Seam bug found by the new `int-v51` (4 tests, real Workbook export → real verify): every fresh workbook read back as "changed since
+  export" — the snapshot's `shown` model lacked the Summary rows (Date, Unit system, Template, Notes) and the page's number / unit data
+  (`model.data`), so Verify's regenerated grid differed from the file. `49-calc-runsnap.js` `_shown` now carries them in `head` / `data` and
+  `modelOf` restores them; oilgas, wellperf in Metric with 1,5, the Quick Report template path and the picker's .xlsx row now verify
+  "unchanged", and one edited Results number names exactly that cell. The F8 hashes are unchanged (`shown` is outside the run hash).
+- Tests on the patched host: the built HTML carries the v51 patches, so 5.0-identity tests that loaded "the default app" as the unpatched
+  host compared the patched host with itself; `tests/_harness.js` `unpatchedHtml(names, mode)` builds the 5.0 baseline by reversing the named
+  patches' steps (xlsx-charts XC9, xlsx-page XP3, reptpl RT1 / RT8). verify VF4: lane 5.1/L1's writer stores the number at its shown
+  precision, so the "invisible" edit no longer edits the cell (cells and JSON still agree; caught by hashes.shown). autoreport AR8: download
+  mode saves through the host's saveBlobWithDialog, whose fallback revokes the URL with a one-shot 1 s timer; the test flushes it (no timer API
+  in 49-calc-runsnap / 49-calc-reptpl, source check kept).
+- acct-lswrite-scan LS1: the raw localStorage fallbacks of 49-calc-reptpl / 49-calc-runsnap (only when WTS_lsSet is absent, the smoke stub)
+  are marked `ls-raw:` and counted (1 each).
+
+Help (OD51-2 default: raise by the measured need, no shots): one "How do I…" task (Export a workbook and check it later; tasks 17 → 18, limit
+10–18) and two lines in Getting started → Reports (the Workbook button, PRiSM Tab 7, Quick Report templates, template blocks / page default /
+device / build when a run finishes) — in start rather than the overview file (start's Reports section is the export section). Measured
++891 B raw / +317 B gzip: start cap 22.2 → 23.1 kB (23,090), SUM_CAP 392.5 → 393.2 kB (393,190), GZIP_CAP unchanged (136,407 of 136,500).
+Guides restamped after reading the diffs (no text change; the new rows are an rp-skip tick and emitters): historian, prism, wellperf,
+welldyn, buildup. Shots re-taken: help/view, historian/view, historian/export (the new tick row), releasenotes/view (d + p): images
+8,166,972 of 8,270,000 B. help-shots --check needs 8192 MB (6144 runs out on 5.0 too).
+
+GATES_PLACEHOLDER
 
 ---
 
