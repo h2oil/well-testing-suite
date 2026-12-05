@@ -151,4 +151,44 @@ module.exports = [
       assert.ok(w && /suggested α = 0\.75/.test(w.text), w && w.text);
     },
   },
+  {
+    name: 'V5 M8 Choke Performance: local atmospheric pressure (metering-r06) — 12.2 psia site at 100 psig gives the 14.696 result at 2.496 psi lower gauge pressures (was +2.2 % high); blank field follows the site setting',
+    wp: WP,
+    run(app, assert) {
+      const C = app.win.WTS_chokeperf_compute;
+      const IN = { fluid: 'gas', s64: 24, p1: 100, p2: 20, t: 120, sg: 0.7, cd: 0.85, k: 1.3, z: 0.98 };
+      const a = C(app.toWin(Object.assign({ patm: 12.2 }, IN)));
+      const b = C(app.toWin(Object.assign({}, IN, { p1: 100 - 2.496, p2: 20 - 2.496 })));     // the same absolute pressures on the 14.696 rule
+      assert.ok(a.ok && b.ok, (a.errors || []).concat(b.errors || []).join(' | '));
+      assert.near(a.q, b.q, 1e-9 * b.q, 'same absolute pressures, same rate');
+      const old = C(app.toWin(IN));
+      assert.ok(old.q / a.q - 1 > 0.015, 'the 14.696 rule reads ' + (100 * (old.q / a.q - 1)).toFixed(2) + ' % high at a 12.2 psia site');
+      assert.near(C(app.toWin(Object.assign({ patm: null }, IN))).q, old.q, 0, 'absent / blank = 14.696 (identity)');
+      assert.strictEqual(C(app.toWin(Object.assign({ patm: 30 }, IN))).ok, false, 'out of range refused');
+      // Page: the blank field follows the site setting.
+      app.hook.nav('chokeperf'); app.flush(5);
+      const s0 = app.win.calcChokePerf();
+      app.win.WTS_baseConditions.patm.set(12.2); app.flush(5);
+      const s1 = app.win.calcChokePerf();
+      assert.near(s1.patm, 12.2, 1e-12, 'blank field → site setting'); assert.near(s0.patm, 14.696, 1e-12, 'no setting → 14.696');
+      app.win.WTS_baseConditions.patm.set(null);
+    },
+  },
+  {
+    name: 'V5 M9 Orifice Plate Selection: atmospheric field blank by default = the site setting, else 14.696 (units-48-07 one rule); 3 decimals in kPa(a)',
+    wp: WP,
+    run(app, assert) {
+      app.hook.nav('orifice'); app.flush(5);
+      assert.strictEqual(String(app.el('op_patm').value), '', 'blank by default');
+      const r0 = app.win.calcOrificeSelect();
+      assert.near(r0.Patm, 14.696, 1e-12, 'no setting: 14.696 as before');
+      app.win.WTS_baseConditions.patm.set(13.1); app.flush(5);
+      assert.near(app.win.calcOrificeSelect().Patm, 13.1, 1e-12, 'site setting adopted');
+      app.el('op_patm').value = '12.5';
+      assert.near(app.win.calcOrificeSelect().Patm, 12.5, 1e-12, 'a typed value wins');
+      app.win.WTS_baseConditions.patm.set(null);
+      const e = app.el('op_patm'), cat = (e.dataset && e.dataset.wtsUnitCat) || (e.getAttribute && e.getAttribute('data-wts-unit-cat'));
+      assert.strictEqual(cat, 'pressureBase', 'tagged pressureBase (3 decimals in kPa(a))');
+    },
+  },
 ];
