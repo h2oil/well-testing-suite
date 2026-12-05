@@ -1,0 +1,174 @@
+// Release 5.0 lane L8 — job workbench (docs/V5-PLAN.md §3.8 / §4.8; fixture tests/_v5-l8-shapes.js, cases L8-PAL-1, L8-PAL-KEYS, L8-STALE):
+// v5-shell-host-patch.js applied in memory (loadApp({hostPatches:['v5-shell']})). Every test fails on v5/w0 (the patch was empty).
+'use strict';
+
+const FIX = require('./_v5-l8-shapes');
+const WP = 'V5L8S';
+const OPTS = { hostPatches: ['v5-shell'] };
+const caseOf = (id) => FIX.CASES.find((c) => c.id === id);
+
+function kd(app, target, init) {
+  const ev = new app.win.KeyboardEvent('keydown', Object.assign({ bubbles: true, cancelable: true }, init));
+  (target || app.win.document).dispatchEvent(ev);
+  return ev;
+}
+
+module.exports = [
+  {
+    name: 'SH1 palette (L8-PAL-1): "deliverab" lists Gas Deliverability (a hub member) first and Enter navigates; combobox ARIA (role, aria-controls, aria-activedescendant)',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const c = caseOf('L8-PAL-1'), S = app.win.WTS_shell;
+      assert.strictEqual(S.search(c.input.query)[0].route, c.expected.first, 'first hit');
+      S.openPalette(c.input.query);
+      const inp = app.el('wtsPalIn'), ul = app.el('wtsPalList');
+      assert.strictEqual(inp.getAttribute('role'), 'combobox');
+      assert.strictEqual(inp.getAttribute('aria-controls'), 'wtsPalList');
+      assert.strictEqual(inp.getAttribute('aria-expanded'), 'true');
+      assert.strictEqual(ul.getAttribute('role'), 'listbox');
+      assert.strictEqual(inp.getAttribute('aria-activedescendant'), 'wtsPalOpt0');
+      assert.strictEqual(app.el('wtsPalOpt0').getAttribute('role'), 'option');
+      kd(app, inp, { key: 'Enter' }); app.flush(5);
+      assert.strictEqual(app.hook.page(), 'gasdeliv', 'navigated');
+      assert.strictEqual(app.el('wtsPal').hidden, true, 'closed after running');
+    },
+  },
+  {
+    name: 'SH2 keys (L8-PAL-KEYS): Ctrl+K opens and closes, Esc closes; Ctrl+Z inside PRiSM still undoes with the palette closed and open; Ctrl+S / Ctrl+Z are never taken',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const w = app.win;
+      app.hook.nav('prism'); app.flush(10);
+      const k = kd(app, null, { key: 'k', ctrlKey: true });
+      assert.ok(k.defaultPrevented, 'Ctrl+K handled'); assert.strictEqual(app.el('wtsPal').hidden, false, 'open');
+      kd(app, null, { key: 'Escape' }); assert.strictEqual(app.el('wtsPal').hidden, true, 'Esc closes');
+      const undoOnce = (open) => {
+        const s = w.PRiSM_state;
+        w.PRiSM_recordSnapshot && (s.model = 'homogeneous', s.params = app.toWin({ Cd: 100, S: 0 }), w.PRiSM_recordSnapshot('a'));
+        s.params = app.toWin({ Cd: 100, S: 3 }); w.PRiSM_recordSnapshot('b');
+        if (open) w.WTS_shell.openPalette();
+        const ev = kd(app, app.win.document.body, { key: 'z', ctrlKey: true });
+        return { ev, S: s.params.S };
+      };
+      let r = undoOnce(false);
+      assert.strictEqual(r.S, 0, 'undo with the palette closed'); assert.ok(r.ev.defaultPrevented, 'PRiSM took it');
+      r = undoOnce(true);
+      assert.strictEqual(r.S, 0, 'undo with the palette open (event on the page, not the palette input)');
+      w.WTS_shell.closePalette();
+      const sEv = kd(app, null, { key: 's', ctrlKey: true });
+      assert.strictEqual(app.el('wtsPal').hidden, true, 'Ctrl+S does not open the palette');
+    },
+  },
+  {
+    name: 'SH3 palette actions and wells: the ACTIONS of the fixture are indexed; "settings" opens the Settings view; an empty query lists recent pages then actions',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const S = app.win.WTS_shell;
+      assert.deepStrictEqual(Array.from(S.ACTIONS), ['save', 'open', 'quickReport', 'switchWell', 'units', 'decimalComma', 'analyse', 'settings', 'help'], 'fixture ACTIONS (analyse = PRiSM)');
+      app.hook.nav('aga3'); app.flush(3); app.hook.nav('home'); app.flush(3);
+      const empty = S.search('');
+      assert.strictEqual(empty[0].route, 'aga3', 'recent page first');
+      const hit = S.search('settings').find((x) => x.kind === 'action');
+      assert.ok(hit, 'settings action'); hit.run();
+      assert.ok(app.el('wtsSet'), 'Settings opened');
+    },
+  },
+  {
+    name: 'SH4 Settings: units / decimal comma / site atmospheric pressure act through the shared APIs; each control says "this device" or "this project" (KEY_CLASS); Esc closes',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const w = app.win, S = w.WTS_shell;
+      S.openSettings();
+      const txt = app.el('wtsSet').textContent;
+      assert.ok(/this device/.test(txt) && /this project/.test(txt), 'classes shown');
+      Object.keys(FIX.KEY_CLASS).filter((k) => !/cloud|analytics|wells_meta|report_templates|base_auto/.test(k)).forEach((k) => {
+        const want = /^job/.test(FIX.KEY_CLASS[k]) ? 'job' : FIX.KEY_CLASS[k].split(' ')[0];
+        assert.strictEqual(S.KEY_CLASS[k], want, k);
+      });
+      app.change('wtsSetUnits', 'metric');
+      assert.strictEqual(w.WTS_units.getSystem(), 'metric', 'units switched');
+      app.el('wtsSetDc').checked = true; app.change('wtsSetDc');
+      assert.strictEqual(!!w.WTS_a11y.decimalComma(), true, 'decimal comma on');
+      app.el('wtsSetPatm').value = '12.2'; app.click('wtsSetPatmOk');
+      assert.strictEqual(w.WTS_baseConditions.patm.get(), 12.2, 'site atmosphere set (job key)');
+      assert.ok(/12\.2 psia/.test(app.el('wtsSetMsg').textContent));
+      app.el('wtsSetPatm').value = ''; app.click('wtsSetPatmOk');
+      assert.strictEqual(w.WTS_baseConditions.patm.get(), null, 'cleared');
+      kd(app, null, { key: 'Escape' });
+      assert.ok(!app.el('wtsSet'), 'Esc closes');
+      w.WTS_units.setSystem('imperial'); w.WTS_a11y.decimalComma(false);
+    },
+  },
+  {
+    name: 'SH5 stale chips (L8-STALE): a C1 well change marks PRiSM stale (event-driven, no input changed) and a new fit clears it; a site-atmosphere change marks a metering page that has a result',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const w = app.win, S = w.WTS_shell, c = caseOf('L8-STALE');
+      app.hook.nav('prism'); app.flush(10); app.seedSample(); app.flush(5);
+      const fit = app.toWin({ source: 'regression', kind: 'pressure', converged: true, r2: 0.99, ci95: {}, modelKey: 'homogeneous', params: { Cd: 100, S: 0 }, phys: { k: 10, kh: 350, S: 0, C: 0.01 } });
+      w.PRiSM_setLastFit(fit);
+      assert.notStrictEqual(S.status('prism').state, 'stale', 'not stale after the fit');
+      app.hook.nav('home'); app.flush(3);
+      w.PRiSM_setWell(app.toWin({ q: 900 }), app.toWin({ source: 'user' }));
+      const st = S.status('prism');
+      assert.strictEqual(st.state, c.expected.state, 'stale after PRiSM_setWell q');
+      assert.strictEqual(st.next.route, 'prism');
+      assert.strictEqual(w.PRiSM_pvt.q, 900, 'only the user change itself (no input written by the shell)');
+      app.hook.nav('prism'); app.flush(3);
+      assert.ok(app.el('pgStaleChip') && /Inputs changed: Well & Test inputs/.test(app.el('pgStaleChip').textContent), 'chip on the page');
+      w.PRiSM_setLastFit(fit);
+      assert.notStrictEqual(S.status('prism').state, 'stale', 'a new fit clears it');
+      app.hook.nav('aga3'); app.flush(5); w.calcAGA3(); w.WTS_snapshotNow();
+      app.hook.nav('home'); app.flush(5);
+      assert.ok(S.status('aga3').at, 'AGA-3 has a result snapshot');
+      w.WTS_baseConditions.patm.set(12.5); app.flush(2);
+      assert.strictEqual(S.status('aga3').state, 'stale', 'marked by the site atmosphere');
+      w.WTS_baseConditions.patm.set(null);
+    },
+  },
+  {
+    name: 'SH6 job dashboard (DASH_FIELDS) on the home page: well, phases (from WTS_testlog.periods when present), page chips with status, report line; a chip navigates',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const w = app.win;
+      app.hook.nav('aga3'); app.flush(5); w.calcAGA3(); w.WTS_snapshotNow();
+      app.hook.nav('home'); app.flush(5);
+      const d = app.el('wtsJobDash');
+      assert.ok(d, 'dashboard mounted');
+      const m = w.WTS_shell.dashModel();
+      ['well', 'phases', 'pages', 'report'].forEach((k) => assert.ok(k in m, k));
+      assert.ok(Array.isArray(m.phases));
+      const t0 = Date.now(); w.WTS_shell.renderDash(app.el('pgBody')); const ms = Date.now() - t0;
+      assert.ok(ms <= 100, 'dashboard render ' + ms + ' ms (budget 100)');
+      const chip = d.querySelector ? app.el('wtsJobDash').querySelector('[data-v5nav]') : null;
+      assert.ok(m.pages.some((p) => p.route === 'aga3' && p.status.state === 'result'), 'AGA-3 chip with its result');
+      assert.ok(chip, 'a page chip'); chip.click(); app.flush(5); assert.strictEqual(app.hook.page(), m.pages[0].route, 'the chip navigates');
+    },
+  },
+  {
+    name: 'SH7 phone header Tools panel (crosscut-48-06): aria-controls names the three rows; Escape closes it and returns focus to the button',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const b = app.el('pgMoreBtn');
+      assert.strictEqual(b.getAttribute('aria-controls'), 'wts_project_toolbar_host wts_unit_toggle_host exportBtns');
+      app.click('pgMoreBtn');
+      assert.strictEqual(b.getAttribute('aria-expanded'), 'true');
+      kd(app, null, { key: 'Escape' });
+      assert.strictEqual(b.getAttribute('aria-expanded'), 'false', 'Escape closes');
+    },
+  },
+  {
+    name: 'SH8 budgets and no timers: palette open ≤ 50 ms, search ≤ 10 ms per keystroke (median of 20); the module starts no timer',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const S = app.win.WTS_shell;
+      let t0 = Date.now(); S.openPalette(); const open = Date.now() - t0; S.closePalette();
+      const ts = [];
+      ['g', 'ga', 'gas', 'gas ', 'gas d', 'gas de', 'gas del', 'choke', 'sep', 'flare', 'prism', 'well', 'safety', 'h2s', 'units', 'help', 'x', 'xy', 'xyz', 'oil'].forEach((q) => { t0 = Date.now(); S.search(q); ts.push(Date.now() - t0); });
+      ts.sort((a, b) => a - b);
+      assert.ok(open <= 50, 'open ' + open + ' ms'); assert.ok(ts[10] <= 10, 'search median ' + ts[10] + ' ms');
+      const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'v5-shell-host-patch.js'), 'utf8');
+      assert.ok(!/setInterval|setTimeout\(/.test(src.split('SHELL_BLOCK = String.raw`')[1].split('`;')[0]), 'no timers in the workbench block');
+    },
+  },
+];

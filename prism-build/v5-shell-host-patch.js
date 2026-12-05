@@ -57,7 +57,8 @@ const WTS_shell = (function () {
     }
     function markStale(routes, why) {
         const now = Date.now();
-        routes.forEach(r => { if (snapOf(r) || (window.WTS_calcRegistry || {})[r]) stale[r] = { at: now, why: why }; });
+        const hasFit = r => r === 'prism' && typeof window.PRiSM_getLastFit === 'function' && !!window.PRiSM_getLastFit();
+        routes.forEach(r => { if (snapOf(r) || hasFit(r) || ((window.WTS_calcRegistry || {})[r] && (window.WTS_state || {})[r])) stale[r] = { at: now, why: why }; });
         chip();
     }
     function chip() {
@@ -349,7 +350,11 @@ const WTS_shell = (function () {
             if (p === 'home') renderDash($('pgBody'));
             chip();
         });
-        document.addEventListener('prism:well-changed', () => markStale(['prism'], 'Well & Test inputs'));
+        // PRiSM events are dispatched on window (PRiSM_emit)
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('prism:well-changed', () => markStale(['prism'], 'Well & Test inputs'));
+            window.addEventListener('prism:fit-updated', () => { delete stale.prism; chip(); });
+        }
         document.addEventListener('wts:wellperf-model-changed', () => markStale(['welldyn'], 'the Well Performance model'));
         document.addEventListener('wts:base-conditions-changed', () => markStale(Object.keys(_reportSnaps || {}).filter(r => r !== page), 'standard conditions'));
         document.addEventListener('wts:site-patm-changed', () => markStale(['aga3', 'choke', 'chokeflow', 'chokeperf', 'turbmeter', 'orifice'].filter(r => r !== page), 'site atmospheric pressure'));
