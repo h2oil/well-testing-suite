@@ -9,7 +9,9 @@
 //                                unchanged; new opts: logKeys, gtol)
 //   PRiSM_bootstrap            — residual bootstrap CIs + P10/P50/P90
 //   PRiSM_superposition        — convolve a rate history over a unit-rate model
-//   PRiSM_sandface_convolution — multi-rate Agarwal equivalent time + Δp
+//   PRiSM_sandface_convolution — multi-rate superposition (equivalent time): Agarwal equivalent time + Δp
+//                                (5.0 C22: the old wording "sandface convolution" named a measured sandface-rate method it is not;
+//                                the function name is kept for the API)
 //   PRiSM_agarwalTime          — Agarwal equivalent time for one flow period
 //   PRiSM_fitPhysical          — field-unit pressure fit (k, C, S, pi, shape)
 //                                → LastFit-shaped object (contract C4), not stored
@@ -2499,6 +2501,11 @@ function _pickNumeric(o) {
     G.PRiSM_sandface_convolution  = PRiSM_sandface_convolution;
     G.PRiSM_agarwalTime           = PRiSM_agarwalTime;
     G.PRiSM_fitPhysical           = PRiSM_fitPhysical;
+    // 5.0 (L6): the same fit in the compute worker when one is available (PRiSM_runAsync kind 'lm'; same result object)
+    G.PRiSM_fitPhysicalAsync      = function (modelKey, adata, well, opts) {
+        if (typeof G.PRiSM_runAsync === 'function' && !G.PRiSM_runAsync.NOT_BUILT) return G.PRiSM_runAsync({ kind: 'lm', input: { modelKey: modelKey, adata: adata, well: well, opts: opts || {} } });
+        try { return Promise.resolve(PRiSM_fitPhysical(modelKey, adata, well, opts)); } catch (e) { return Promise.reject(e); }
+    };
     G.PRiSM_fitRate               = PRiSM_fitRate;
     G.PRiSM_runRegression         = PRiSM_runRegression;
     G.PRiSM_invertMatrix          = PRiSM_invertMatrix;
@@ -2577,7 +2584,7 @@ function _pickNumeric(o) {
         var te = PRiSM_agarwalTime([0.24, 100], [{ t: 0, q: 850 }, { t: 100, q: 0 }]);
         return { ok: Math.abs(te[0] - 0.239425) < 1e-4 && Math.abs(te[1] - 50) < 1e-9, te: te };
     });
-    check('sandface convolution from samples', function () {
+    check('multi-rate superposition (equivalent time) from samples', function () {
         var c = PRiSM_sandface_convolution({ t: [1, 5, 10, 10.5, 12, 20], p: [9, 7, 6, 8, 8.5, 9], q: [1, 1, 1, 0, 0, 0] });
         return { ok: c.tShut === 10 && isFinite(c.teq[5]) && !isFinite(c.teq[1]) && Math.abs(c.tp - 10) < 1e-12 };
     });

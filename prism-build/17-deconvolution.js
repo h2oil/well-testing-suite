@@ -2108,6 +2108,11 @@
     // EXPORTS + PANEL REGISTRATION (C7)
     // ═══════════════════════════════════════════════════════════════
     G.PRiSM_deconvolve                  = PRiSM_deconvolve;
+    // 5.0 (L6): the same deconvolution in the compute worker when one is available (PRiSM_runAsync kind 'deconv')
+    G.PRiSM_deconvolveAsync             = function (t, p, q, opts) {
+        if (typeof G.PRiSM_runAsync === 'function' && !G.PRiSM_runAsync.NOT_BUILT) return G.PRiSM_runAsync({ kind: 'deconv', input: { t: t, p: p, q: q, opts: opts || {} } });
+        try { return Promise.resolve(PRiSM_deconvolve(t, p, q, opts)); } catch (e) { return Promise.reject(e); }
+    };
     G.PRiSM_deconvolve_lcurve           = PRiSM_deconvolve_lcurve;
     G.PRiSM_convolve_rate_response      = PRiSM_convolve_rate_response;
     G.PRiSM_invert_to_unit_rate         = PRiSM_invert_to_unit_rate;

@@ -81,6 +81,13 @@
     // Client & Well Info fields a NEW well does not inherit.
     var CI_OWN = { well: 1, notes: 1 };
     var ID_RE = /^w[0-9]{1,6}$/;
+    // 5.0 (lane L6, docs/V5-PLAN.md §3.6 / §4.6): parked wells can live in WTS_store ('well/<id>', IndexedDB with a synchronous
+    // mirror) once WTS_store.migrate() has set the device marker wts_store_m1. Reads take localStorage first, then the mirror
+    // (an interrupted migration is safe); writes go to the store only in store mode (marker + IndexedDB + mirror loaded), else to
+    // localStorage as before. While the marker is set but the mirror is not loaded, a switch / copy / delete is refused (a miss
+    // is never "an empty well"). Without IndexedDB (memory engine, the default test harness) nothing changes.
+    var STORE_MARKER = 'wts_store_m1';
+    var STORE_AREAS = ['well', 'prism', 'snap', 'testlog'];
     var NAME_MAX = 60;
 
     function _esc(s) {
@@ -183,9 +190,40 @@
         for (var i = 2; i < 1000; i++) { var c = (base.substring(0, NAME_MAX - 6) + ' (' + i + ')'); if (!taken[c.toLowerCase()]) return c; }
         return base;
     }
-    function _blob(id) {
+    function _S() { var s = G.WTS_store; return (s && !s.NOT_BUILT && typeof s.getSync === 'function' && typeof s.ready === 'function') ? s : null; }
+    function _marker() { var ls = _ls(); try { return !!(ls && ls.getItem(STORE_MARKER)); } catch (e) { return false; } }
+    function _storeMode() { var S = _S(); return !!(S && _marker() && S.ready() && S.engine() === 'idb'); }
+    function _storeBusy() { var S = _S(); return _marker() && !(S && S.ready() && S.engine() === 'idb'); }
+    function _busyMsg() { return 'Device storage is still loading the parked wells — try again in a moment. Nothing was changed.'; }
+    // The raw JSON text of a parked well: localStorage first, then the store mirror.
+    function _blobRaw(id) {
+        var ls = _ls(), raw = null;
+        try { raw = ls ? ls.getItem(BLOB_PREFIX + id) : null; } catch (e) { raw = null; }
+        if (raw != null) return raw;
+        var S = _S(), v = S ? S.getSync('well/' + id) : undefined;
+        return typeof v === 'string' ? v : null;
+    }
+    // Park a well's raw blob. plain = no snapshot eviction (mid-switch / load path).
+    function _writeBlob(id, raw, plain) {
         var ls = _ls();
-        var b = ls ? _parse(ls.getItem(BLOB_PREFIX + id)) : null;
+        if (_storeMode()) {
+            var S = _S();
+            try { if (ls && ls.getItem(BLOB_PREFIX + id) != null) _del(ls, BLOB_PREFIX + id); } catch (e) {}   // a stale copy would win the read
+            S.put('well/' + id, raw).then(function (r) {
+                if (r && r.ok) return;
+                if (plain) _rawSet(_ls(), BLOB_PREFIX + id, raw); else _set(BLOB_PREFIX + id, raw);   // never lose it: back to localStorage
+            });
+            return true;
+        }
+        return plain ? _rawSet(ls, BLOB_PREFIX + id, raw) : _set(BLOB_PREFIX + id, raw);
+    }
+    function _delBlob(id) {
+        var ls = _ls(), S = _S();
+        if (S) { try { S.remove('well/' + id); } catch (e) {} }
+        return ls ? _del(ls, BLOB_PREFIX + id) : true;
+    }
+    function _blob(id) {
+        var b = _parse(_blobRaw(id));
         if (!b || typeof b !== 'object') return null;
         if (!b.keys || typeof b.keys !== 'object') b.keys = {};
         if (!b.modules || typeof b.modules !== 'object') b.modules = {};
@@ -418,7 +456,7 @@
         var cur = _capture();
         var w = _find(reg, reg.active);
         if (w) w.modified = cur.savedAt;
-        if (!_set(BLOB_PREFIX + reg.active, JSON.stringify(cur))) return null;
+        if (!_writeBlob(reg.active, JSON.stringify(cur), false)) return null;
         return cur;
     }
 
@@ -476,7 +514,8 @@
         id = String(id);
         if (!_find(reg, id)) return { ok: false, error: 'no such well' };
         if (id === reg.active) return { ok: true, unchanged: true };
-        var targetRaw = ls.getItem(BLOB_PREFIX + id);
+        if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
+        var targetRaw = _blobRaw(id);
         var target = _parse(targetRaw) || {};
         if (!target.keys || typeof target.keys !== 'object') target.keys = {};
         if (!target.modules || typeof target.modules !== 'object') target.modules = {};
@@ -484,16 +523,16 @@
         var cur = _park(reg);
         if (!cur) return { ok: false, error: 'quota', message: _quotaMsg() };
         _cancelAutosave();
-        _del(ls, BLOB_PREFIX + id);
+        _delBlob(id);
         _clearActive(ls);
         _resetMemory();
         var failed = _writeKeys(ls, target.keys);
         if (failed.length) {
             // Roll back: the target stays parked, the previous well comes back.
             _clearActive(ls);
-            if (targetRaw != null) _rawSet(ls, BLOB_PREFIX + id, targetRaw);
+            if (targetRaw != null) _writeBlob(id, targetRaw, true);
             _writeKeys(ls, cur.keys);
-            _del(ls, BLOB_PREFIX + from);
+            _delBlob(from);
             _resetMemory();
             _applyModules(cur.modules);
             _after('well-switch', from);
@@ -511,6 +550,7 @@
         if (!_I()) return { ok: false, error: 'unavailable' };
         opts = opts || {};
         var reg = _readReg(), ls = _ls();
+        if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
         var nm = _uniqueName(reg, name || ((opts.duplicate ? _find(reg, reg.active).name + ' copy' : 'Well ' + (reg.wells.length + 1))));
         var cur = _park(reg);
         if (!cur) return { ok: false, error: 'quota', message: _quotaMsg() };
@@ -563,7 +603,7 @@
             var b = _blob(id);
             if (b) {
                 var bci = _ciOf(b.keys.h2oil_client_info);
-                if (!bci.well || bci.well === old) { bci.well = nm; b.keys.h2oil_client_info = JSON.stringify(bci); _set(BLOB_PREFIX + id, JSON.stringify(b)); }
+                if (!bci.well || bci.well === old) { bci.well = nm; b.keys.h2oil_client_info = JSON.stringify(bci); _writeBlob(id, JSON.stringify(b), false); }
             }
         }
         _writeReg(reg);
@@ -577,6 +617,7 @@
         id = String(id || reg.active);
         if (!_find(reg, id)) return { ok: false, error: 'no such well' };
         if (reg.wells.length < 2) return { ok: false, error: 'last well', message: 'A project always has at least one well. Use File → New to clear it.' };
+        if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
         if (id === reg.active) {
             var idx = 0;
             for (var i = 0; i < reg.wells.length; i++) if (reg.wells[i].id === id) idx = i;
@@ -585,7 +626,9 @@
             if (!sw.ok) return sw;
             reg = _readReg();
         }
-        _del(_ls(), BLOB_PREFIX + id);
+        _delBlob(id);
+        var S0 = _S();
+        if (S0) { try { S0.remove('prism/' + id); S0.remove('testlog/' + id); } catch (e) {} }
         try {   // 5.0: its metadata goes with it (an id can be reused by the next create)
             var mAll = _parse(_ls().getItem(META_KEY));
             if (mAll && typeof mAll === 'object' && _own(mAll, id)) {
@@ -611,6 +654,7 @@
         route = String(route || (G.WTS_pageAutosave && G.WTS_pageAutosave.page ? G.WTS_pageAutosave.page() : '') || '');
         if (!route || NO_COPY[route]) return { ok: false, error: 'no inputs on this page' };
         if (!_find(reg, fromId) || fromId === reg.active) return { ok: false, error: 'choose another well' };
+        if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
         var b = _blob(fromId);
         if (!b) return { ok: false, error: 'that well has no saved inputs' };
         _cancelAutosave();
@@ -642,8 +686,11 @@
     // Project-file module `wells`
     // ───────────────────────────────────────────────────────────────
     var _loadWarnings = [];
+    // Open / New: the previous project's wells, and its per-well store data, go (5.0: well/, prism/, snap/, testlog/ too).
     function _removeWellsKeys(ls) {
         _keys(ls).forEach(function (k) { if (k === REG_KEY || k.indexOf(BLOB_PREFIX) === 0) _del(ls, k); });
+        var S = _S();
+        if (S && typeof S.clear === 'function') { try { S.clear(STORE_AREAS); } catch (e) {} }
     }
     function _registerModule() {
         if (!G.WTS_project || typeof G.WTS_project.registerModule !== 'function') return;
@@ -651,6 +698,9 @@
             read: function () {
                 var ls = _ls();
                 if (!ls || ls.getItem(REG_KEY) == null) return null;       // single well: nothing extra
+                // parked wells in IndexedDB but the mirror not loaded: refuse rather than save a project without them
+                // (_buildPayload checks first and throws STORE_LOADING; this is the second guard)
+                if (_storeBusy()) throw new Error('STORE_LOADING');
                 var reg = _readReg();
                 if (reg.virtual) return null;
                 return { v: 1, active: reg.active, wells: reg.wells.map(function (w) {
@@ -680,7 +730,7 @@
                     if (w.id !== act) {
                         var d = (w.data && typeof w.data === 'object') ? w.data : { v: 1, keys: {}, modules: {} };
                         // Plain write: a quota eviction here would mix report snapshots of two sessions.
-                        if (!_rawSet(ls, BLOB_PREFIX + w.id, JSON.stringify(d))) { _loadWarnings.push(w.name); return; }
+                        if (!_writeBlob(w.id, JSON.stringify(d), true)) { _loadWarnings.push(w.name); return; }
                     }
                     keepWells.push({ id: w.id, name: w.name, created: w.created, modified: w.modified });
                 });
@@ -1051,6 +1101,7 @@
         list: list, active: active, switchTo: switchTo, create: create, rename: rename, remove: remove,
         copyPage: copyPage, results: results, table: table, renderPage: renderPage, renderSwitcher: renderSwitcher, meta: meta,
         captureWell: captureWell,
+        storeBusy: _storeBusy,
         loadWarnings: function () { return _loadWarnings.slice(); },
         _isWellKey: _isWellKey
     };
@@ -1068,6 +1119,50 @@
         if (document.readyState === 'loading' && document.addEventListener) document.addEventListener('DOMContentLoaded', mount);
         else (G.setTimeout || setTimeout)(mount, 0);
     })();
+
+    // ── 5.0 (L6): WTS_store start-up and the report-snapshot copy ──
+    // WTS_store is a Round-9 file (it loads after this one), so init() + migrate() start from the one-shot DOMContentLoaded
+    // mount (no timer of our own). snap/<route> is a COPY of the active well's wts_report_snapshots (the host keeps reading
+    // localStorage): written per route on each host write of the cache (an evicted route stays in the store), rebuilt on a
+    // project / well change. Only in store mode.
+    var _storeStartP = null;
+    function storeStart() {
+        if (_storeStartP) return _storeStartP;
+        var S = _S();
+        if (!S || typeof S.init !== 'function') return null;
+        _storeStartP = S.init().then(function (r) {
+            if (!r || r.engine !== 'idb' || typeof S.migrate !== 'function') return { init: r, migration: null };
+            return S.migrate().then(function (m) {
+                if (m && m.errors && m.errors.length) _warn('[WTS_wells] store migration incomplete (kept in localStorage):', m.errors);
+                _emit('wts:store-ready', { engine: r.engine, migration: m });
+                return { init: r, migration: m };
+            });
+        }).then(null, function (e) { _warn('[WTS_wells] store start failed', e); return null; });
+        return _storeStartP;
+    }
+    function _snapId(route) { return String(route).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 64); }
+    function _syncSnaps(full) {
+        if (!_storeMode()) return;
+        var S = _S(), ls = _ls(), snaps = null;
+        try { snaps = _parse(ls && ls.getItem('wts_report_snapshots')); } catch (e) { snaps = null; }
+        if (full) { try { S.clear(['snap']); } catch (e) {} }
+        if (!snaps || typeof snaps !== 'object' || Array.isArray(snaps)) return;
+        Object.keys(snaps).forEach(function (route) {
+            var id = _snapId(route), cur = S.getSync('snap/' + id), s = snaps[route];
+            if (!id || !s) return;
+            if (!full && cur && typeof cur === 'object' && cur.at === s.at) return;
+            S.put('snap/' + id, s);
+        });
+    }
+    if (_hasDoc && document.addEventListener) {
+        try {
+            document.addEventListener('DOMContentLoaded', function () { storeStart(); });
+            if (document.readyState !== 'loading') { var P0 = G.Promise; if (P0) P0.resolve().then(storeStart); }
+            document.addEventListener('wts:ls-write', function (e) { var d = e && e.detail; if (d && d.key === 'wts_report_snapshots' && !d.removed) _syncSnaps(false); });
+            ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { _syncSnaps(true); }); });
+        } catch (e) {}
+    }
+    G.WTS_wells.storeStart = storeStart;
 
     // === SELF-TEST ===
     (function () {
