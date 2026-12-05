@@ -2748,8 +2748,13 @@ Deviations from the plan text (shipped code / honest closest):
   geometry. `pipe` / `annulus` default roughness 0.0018 in when none is given (Newtonian only; the rheology models ignore it).
 - Restore-before-mount: W53-C6 holds (B1 mounts before the generic restore), so the fallback is only used on a second mount (values carried from the
   old card, canonical) or a mount with no card on the page (the `wts_page_bottomsup` record read before tagging) — HC5.
-- `hydr.newtonian.pipe` / `.annulus` are registered `provisional` with `isDefault: true` (the default fluid of the card; no verified alternative
-  exists); `hydr.ecd` / `hydr.bottomsUp` are `assumption` rows. The pipe result keeps `verified: null` (the shipped method).
+- Every `hydr.*` method row is registered `provisional` with `isDefault: false` (D17; the 5.2 precedent), including the Newtonian pipe / annulus
+  rows although Newtonian is the card's default fluid (no verified alternative exists); `hydr.ecd` / `hydr.bottomsUp` are `assumption` rows
+  (`isDefault: true`, definitions). HR6 asserts no provisional default. The Newtonian pipe result keeps `verified: null` (the shipped method).
+- The circulate `profile` is the annulus (formation-facing) side in both directions — reverse: ρ + (Δp_string + annulus friction below z)/(0.052·TVD(z));
+  both end at the bottom ECD (HC1). The chart is labelled "Annulus ECD (without back pressure)".
+- Shear stress and K are shown through the `shearStress` / `consistency` categories of 22-units; the dial-unit YP is ×1.0678 first, then
+  `shearStress` (12 → 6.135 Pa, FR4).
 
 Tests (34, each fails on `v53/w0` — checked by putting the four owned files back to the base and running the five files: 34 / 34 red):
 hydr-rheology 6 (HR1–HR6), hydr-flow 10 (HF1–HF10), hydr-surge 5 (HS1–HS5), hydr-circ 8 (HC1–HC8), fluids-rheo 5 (FR1–FR5).
@@ -2771,11 +2776,16 @@ Gates (this branch; one process at a time, 4096 MB, help 6144 MB):
 - `gui-sweep.js --route bottomsup,complfluids --workers 1` desktop and `--mobile` with B1 applied to the working copy (restored afterwards with
   `git checkout`): 0 errors, 0 warnings, 1 cosmetic finding (complfluids Metric dual-unit cement / brine text, pre-existing). With the cards closed the
   sweep reaches only their headers, so a Chromium script opened both cards at 1280 × 800 and 390 × 844: no page / console error, no horizontal page
-  scroll at 390 px, mount 4 ms, open + first calculation 16–20 ms (budget 100 ms), rheology fit 3 ms.
+  scroll at 390 px, mount 4 ms, open + first calculation 16–20 ms (budget 100 ms, Chromium; not asserted in the vm), rheology fit 3 ms.
 - Budgets (container Node): HB laminar pipe / annulus ≈ 0.24 ms (≤ 1), turbulent ≤ 2 ms (HF10), circulate with 20 HB sections ≤ 40 ms (HC1), surge
   table 12 speeds + 2 limits ≤ 60 ms (HS2).
 
-For the integrator: apply `v53-host-patch.js --apply`; help text for the two cards (bottomsup, complfluids guides; the `cmf_rh_*` / `circ_*` ids);
+Checked against the post-integration tree (B1 applied to the working copy, then `git checkout`): hydr-circ, fluids-rheo, hydr-rheology green with
+`--html` and `--sources` (HC3 builds its "without the card" baseline with the harness `unpatchedHtml(['v53'])`). **v53-patch V53P3 goes red once
+B1 is on disk** ("planned line applied once in memory": it adds the planned line to `buildFromSources().html`, which then already carries it) — the
+lead's file, not edited here; suggested fix: start from `H.unpatchedHtml(['v53'])` instead of `buildFromSources().html`.
+
+For the integrator: apply `v53-host-patch.js --apply`; fix V53P3 as above; help text for the two cards (bottomsup, complfluids guides; the `cmf_rh_*` / `circ_*` ids);
 the shared-engine line in CLAUDE.md (`WTS_hydraulics`, the accepted Newtonian copy) and the R-TURB discontinuity in the known limitations.
 
 
