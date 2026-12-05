@@ -48,7 +48,7 @@
     var SPELL = {};
     function add(list, fam, f, o, abs) { list.forEach(function (s) { (SPELL[norm(s)] = SPELL[norm(s)] || []).push({ family: fam, factor: f, offset: o || 0, abs: abs === undefined ? null : abs }); }); }
     function norm(u) {
-        return String(u == null ? '' : u).toLowerCase().replace(/²/g, '2').replace(/³/g, '3').replace(/°/g, 'deg').replace(/\s+/g, '')
+        return String(u == null ? '' : u).toLowerCase().replace(/10³/g, '10^3').replace(/10⁶/g, '10^6').replace(/²/g, '2').replace(/³/g, '3').replace(/°/g, 'deg').replace(/\s+/g, '')
             .replace(/\((g|gauge|gage)\)$/, 'g').replace(/\((a|abs|absolute)\)$/, 'a').replace(/(gauge|gage)$/, 'g').replace(/(abs|absolute)$/, 'a');
     }
     add(['psi', 'psig', 'psi(g)', 'lbf/in2', 'lb/in2', 'lbf/in2g'], 'pressure', 1, 0, false);
@@ -199,7 +199,9 @@
 
     // ── header "Name (unit)" / "Name [unit]" ─────────────────────────
     function headerUnit(h) {
-        var s = String(h == null ? '' : h).trim(), m = /^(.*?)[\s_]*[\(\[]\s*([^\)\]]*?)\s*[\)\]]\s*$/.exec(s);
+        var s = String(h == null ? '' : h).trim(), mb = /^(.*?)[\s_]*\[\s*(.+?)\s*\]\s*$/.exec(s);
+        if (mb && mb[2] && unit(mb[2])) return { name: mb[1].trim(), unit: mb[2] };     // "WHP [kPa(g)]"
+        var m = /^(.*?)[\s_]*[\(\[]\s*([^\)\]]*?)\s*[\)\]]\s*$/.exec(s);
         if (m && m[2] && unit(m[2])) return { name: m[1].trim(), unit: m[2] };
         // nested "(bar(g))" / "(kPa(a))"
         var m2 = /^(.*?)[\s_]*\(\s*(.+\([ag]\))\s*\)\s*$/i.exec(s);

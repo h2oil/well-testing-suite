@@ -2086,7 +2086,7 @@ function exportRows(o) {
             var c = dispSeries({ tag: name, unit: E.byName[name].unit, v: r.v, min: r.min, max: r.max }, tmap, 'app');
             if (!c.converted) return r;
             var out = {}; Object.keys(r).forEach(function (k) { out[k] = r[k]; });
-            out.v = c.v; if (r.min) out.min = c.min; if (r.max) out.max = c.max; out.unit = c.unit;
+            out.v = c.v; if (r.min) out.min = c.min; if (r.max) out.max = c.max; out.unit = c.unit; out.converted = true;
             if (r.roll) out.roll = r.roll.map(function (x) { var y = {}; Object.keys(x).forEach(function (k) { y[k] = x[k]; });
                 var cc = dispSeries({ tag: name, unit: E.byName[name].unit, v: [x.avg, x.min, x.max] }, tmap, 'app'); y.avg = cc.v[0]; y.min = cc.v[1]; y.max = cc.v[2]; return y; });
             return out;
@@ -2119,7 +2119,7 @@ function exportRows(o) {
                 return X;
             }
             // Wide: one row per distinct time, one column per tag (value only; bad → empty).
-            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = per[n].unit || E.byName[n].unit; return u ? n + ' [' + explicitUnit(u) + ']' : n; }));
+            X.head = ['time_utc', 'epoch_ms'].concat(tags.map(function (n) { var u = per[n].unit || E.byName[n].unit; return u ? n + ' [' + (per[n].converted ? u : explicitUnit(u)) + ']' : n; }));
             var cols = tags.map(function (name) {
                 var s = per[name], mp = {};
                 if (agg === 'raw') { s.roll.forEach(function (r) { if (r.q !== 2) mp[r.t] = r.avg; }); }
