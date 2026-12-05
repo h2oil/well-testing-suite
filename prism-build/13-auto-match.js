@@ -1750,11 +1750,14 @@ function PRiSM_rankCandidates(rows, aicOf, ctx) {
         if (r.evidence && r.evidence.seen === false) issues.push('extra behaviour not seen: ' + r.evidence.reason);
         r.undeterminedShape = issues;
     });
-    if (parentIdx >= 0 && _parentOk(rows[parentIdx])) {
-        var parent = rows[parentIdx], firstC = -1;
+    // 5.0 (L6, audit prism-14): the structural / evidence collapse also applies when the homogeneous parent did not converge
+    // (before, an unconverged parent skipped every collapse and a fault at its bound was adopted at 2× k); the comparison of
+    // fits (_comparable) and the BIC tie still need a converged parent.
+    if (parentIdx >= 0) {
+        var parent = rows[parentIdx], firstC = -1, pOk = _parentOk(parent);
         for (var q = 0; q < parentIdx; q++) {
             var rq = rows[q];
-            if (rq.undeterminedShape && rq.undeterminedShape.length && _comparable(rq, parent)) {
+            if (rq.undeterminedShape && rq.undeterminedShape.length && (pOk ? _comparable(rq, parent) : true)) {
                 rq.collapsedTo = 'homogeneous';
                 rq.possible = (_nestFamily(rq.modelKey || rq.model) === 'boundary');
                 rq.collapseNote = PRiSM_modelPlainName(rq.modelKey || rq.model) + ' not adopted: ' + rq.undeterminedShape.join('; ') +
@@ -1782,7 +1785,7 @@ function PRiSM_rankCandidates(rows, aicOf, ctx) {
         // BIC tie → the simpler model: a nested model that leads the parent by less than its
         // extra-parameter BIC penalty (≥ 2 BIC units) does not lead.
         var lead = rows[0];
-        if (parentIdx > 0 && _nestFamily(lead.modelKey || lead.model) && lead.converged !== false) {
+        if (pOk && parentIdx > 0 && _nestFamily(lead.modelKey || lead.model) && lead.converged !== false) {
             var nPts = (lead.nPoints && _num(lead.nPoints.dp) ? lead.nPoints.dp + (lead.nPoints.deriv || 0) : null);
             var kLead = Array.isArray(lead.fitKeys) ? lead.fitKeys.length - (Array.isArray(lead.frozen) ? lead.frozen.length : 0) : null;
             var kPar = Array.isArray(parent.fitKeys) ? parent.fitKeys.length - (Array.isArray(parent.frozen) ? parent.frozen.length : 0) : null;
@@ -1959,6 +1962,56 @@ function _prepare(opts) {
     return ctx;
 }
 
+// Data-derived starts of the homogeneous model (field units; 70.6 = 141.2 / 2: IARF Bourdet derivative = 70.6 q B μ / (k h)).
+function _homStarts(ctx, fit) {
+    var ad = ctx.adata || {}, w = ctx.well || {};
+    var T = _toArr(ad.t), DP = _toArr(ad.dp), D = _toArr(ad.deriv), X = (_toArr(ad.x) && ad.x.length === (T && T.length)) ? _toArr(ad.x) : T;
+    if (!T || !DP || !D || T.length < 10) return [];
+    var q = Math.abs(+w.q), B = +w.B, mu = +w.mu, h = +w.h, ct = +w.ct, phi = +w.phi, rw = +w.rw;
+    if (!_pos(q) || !_pos(B) || !_pos(mu) || !_pos(h)) return [];
+    var n = T.length, late = [], early = [];
+    for (var i = Math.floor(0.8 * n); i < n; i++) if (_pos(D[i])) late.push(D[i]);
+    for (var j = 0; j < n && early.length < 5; j++) if (_pos(DP[j]) && _pos(T[j])) early.push(q * B * T[j] / (24 * DP[j]));
+    if (!late.length) return [];
+    var dMin = Math.min.apply(null, late), kL = 70.6 * q * B * mu / (h * dMin);
+    var C = early.length ? _median(early) : null;
+    function sOf(k) {
+        if (!_pos(ct) || !_pos(phi) || !_pos(rw) || !_pos(X[n - 1]) || !_pos(DP[n - 1])) return null;
+        var tD = 0.0002637 * k * X[n - 1] / (phi * mu * ct * rw * rw);
+        return 0.5 * (DP[n - 1] * k * h / (70.6 * q * B * mu) - Math.log(tD) - 0.80907);
+    }
+    var out = [];
+    [1, 0.5, 2].forEach(function (f) {
+        var k = kL * f, st = { k: k };
+        if (_pos(C)) st.C = C;
+        var S0 = sOf(k);
+        if (_num(S0)) st.S = S0;
+        out.push(st);
+    });
+    var ph = fit && fit.phys;
+    if (ph && _pos(ph.k)) { var wst = { k: ph.k }; if (_num(ph.S)) wst.S = ph.S; if (_pos(ph.C)) wst.C = ph.C; out.push(wst); }
+    return out;
+}
+function _homMultiStart(ctx, first, frz) {
+    var starts = _homStarts(ctx, first);
+    if (!starts.length) return null;
+    var best = first, opts = ctx.opts;
+    function better(a, b) {
+        if (!!a.converged !== !!b.converged) return !!a.converged;
+        var aa = _num(a.aic) ? a.aic : (_num(a.AIC) ? a.AIC : Infinity), bb = _num(b.aic) ? b.aic : (_num(b.AIC) ? b.AIC : Infinity);
+        return aa < bb;
+    }
+    starts.forEach(function (st) {
+        try {
+            var f2 = G.PRiSM_fitPhysical('homogeneous', ctx.adata, ctx.well,
+                { maxIter: 2 * (opts.maxIter || 40), objective: opts.objective || 'dp+deriv', window: opts.window, freeze: frz,
+                  floatPi: ctx.floatPi, race: opts.race !== false, start: st, timeBudgetMs: opts.timeBudgetMs });
+            if (f2 && f2.ok !== false && better(f2, best)) { f2.multiStart = true; best = f2; }
+        } catch (e) { /* keep the best so far */ }
+    });
+    return best;
+}
+
 function _fitPressureCandidate(ctx, key) {
     var opts = ctx.opts;
     var fOpts = { maxIter: opts.maxIter || 40, objective: opts.objective || 'dp+deriv', window: opts.window,
@@ -1986,6 +2039,11 @@ function _fitPressureCandidate(ctx, key) {
               // clock) — absent keys = the 4.8 behaviour
               timeBudgetMs: opts.timeBudgetMs });
         if (!fit || fit.ok === false) throw new Error((fit && (fit.reason || fit.error)) || 'fit failed');
+        // 5.0 (L6, audit prism-14): the homogeneous parent is the reference of every nested model's collapse — when it does not
+        // converge from the default start (storage-dominated build-ups), restart it from data-derived values (k from the
+        // lowest late derivative, C from the early unit slope, S from the last point, ×0.5 / ×2 on k, and the unconverged
+        // result itself) and keep the best: converged first, then the lowest AIC. A converged first fit is kept as it is.
+        if (key === 'homogeneous' && !fit.converged) fit = _homMultiStart(ctx, fit, frz) || fit;
         var row = _normaliseEngineRow(key, fit);
         if (!_num(row.aic)) throw new Error('fit returned no AIC');
         return row;
