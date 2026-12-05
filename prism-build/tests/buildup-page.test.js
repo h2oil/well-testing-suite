@@ -603,7 +603,7 @@ module.exports = [
       app.input('bu_so_role', 'Reservoir engineer');
       app.click('bu_so_sign');
       assert.match(txt(app.el('bu_so_status')), /Tick the statement/, 'statement required');
-      app.check('bu_so_ok', true);
+      app.check('bu_so_ok', true); app.check('bu_so_ack', true);   // 5.0 (dfit_buildup-22): the demo's skin alert is confirmed
       const R = app.win.WTS_buildup.review;
       const cs = R.canSign(P(app).state().review);
       if (!cs.ok) {   // real review: decide the open findings first
@@ -1204,7 +1204,7 @@ module.exports = [
       const before = app.storage.getItem('wts_buildup_audit');
       const orig = W.WTS_lsSet;
       W.WTS_lsSet = function (k, v) { if (k === 'wts_buildup_audit') return false; return orig(k, v); };
-      app.input('bu_so_name', 'Reviewer A'); app.check('bu_so_ok', true);
+      app.input('bu_so_name', 'Reviewer A'); app.check('bu_so_ok', true); app.check('bu_so_ack', true);   // 5.0 (dfit_buildup-22): the demo's skin alert is confirmed
       app.click('bu_so_sign');
       assert.match(txt(app.el('bu_so_status')), /audit trail could not be saved .* nothing was changed/, txt(app.el('bu_so_status')));
       assert.strictEqual(P(app).state().signoff, null, 'no sign-off applied');
@@ -1236,7 +1236,7 @@ module.exports = [
       assert.strictEqual(app.storage.getItem('wts_buildup_audit'), before, 'the audit is unchanged');
       // storage back: the sign-off goes through with its entry
       W.WTS_lsSet = orig;
-      app.check('bu_so_ok', true);
+      app.check('bu_so_ok', true); app.check('bu_so_ack', true);   // 5.0 (dfit_buildup-22): the demo's skin alert is confirmed
       app.click('bu_so_sign');
       assert.strictEqual(P(app).status(), 'SIGNED', txt(app.el('bu_so_status')));
       assert.ok(auditKinds(app).indexOf('signoff') !== -1, 'signoff entry written');
@@ -1260,7 +1260,7 @@ module.exports = [
       const R = app.win.WTS_buildup.review, sign = () => {
         const st = P(app).state(), cs = R.canSign(st.review);
         if (!cs.ok) cs.open.forEach((fid) => { const f = st.review.findings.find((x) => x.id === fid); f.decision = { d: 'note', note: 'Reviewed in the test', who: 'Reviewer A', at: new Date().toISOString() }; });
-        app.input('bu_so_name', 'Reviewer A'); app.check('bu_so_ok', true); app.click('bu_so_sign');
+        app.input('bu_so_name', 'Reviewer A'); app.check('bu_so_ok', true); app.check('bu_so_ack', true); app.click('bu_so_sign');   // 5.0 (dfit_buildup-22): bu_so_ack — the demo's skin alert is confirmed
       };
       sign();
       assert.match(txt(app.el('bu_so_status')), /does not verify at entry #\d+ .*press Analyse/, txt(app.el('bu_so_status')));

@@ -1,0 +1,23 @@
+{
+  "name": "Well Testing Suite",
+  "short_name": "Well Testing",
+  "description": "Well test engineering calculators, pressure-transient analysis and test reporting.",
+  "id": "./well-testing-app.html",
+  "start_url": "./well-testing-app.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "lang": "en",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./well-testing-app.html", "accept": { "application/x-h2oil-project": [".h2oilproj"] } },
+    { "action": "./well-testing-app.html", "accept": { "application/x-well-dynamics-run": [".wdrun"] } }
+  ]
+}

@@ -71,7 +71,7 @@
         var sgOk = need(_fin(sgc) && sgc >= 2 && sgc <= 4, 'sgc', 'Cement specific gravity must be between 2 and 4.');
         need(_fin(sack) && sack > 0 && sack <= 200, 'sack', 'Sack weight must be above 0 and no more than 200 lb.');
         var rhoMax = sgOk ? sgc * WATER_PPG : 30;
-        need(_fin(rho) && rho > WATER_PPG + 0.5 && rho < rhoMax - 0.5, 'rho', 'Slurry density must lie between water (8.83 ppg) and the dry cement density minus 0.5 ppg.');
+        need(_fin(rho) && rho > WATER_PPG + 0.5 && rho < rhoMax - 0.5, 'rho', 'Slurry density must be above 8.83 ppg (water + 0.5 ppg) and below the dry cement density minus 0.5 ppg.');
         if (errors.length) return { ok: false, errors: errors, bad: bad };
 
         var vc = 1 / (sgc * WATER_PPG);                 // gal/lb absolute volume
@@ -212,7 +212,7 @@
         od: function () { return 'Casing OD must be above 0 and no more than ' + _u(30, 'lengthSmall', 0, 'in') + '.'; },
         dh: function () { return 'Hole diameter must be larger than the casing OD and no more than ' + _u(48, 'lengthSmall', 0, 'in') + '.'; },
         shoe: function () { return 'Casing shoe depth must be above 0 and no more than ' + _u(40000, 'length', 0, 'ft') + '.'; },
-        rho: function () { return 'Slurry density must lie between water (' + _den(8.83) + ') and the dry cement density minus ' + _den(0.5) + '.'; },
+        rho: function () { return 'Slurry density must be above ' + _den(8.83) + ' (water + ' + _den(0.5) + ') and below the dry cement density minus ' + _den(0.5) + '.'; },
         sack: function () { return 'Sack weight must be above 0 and no more than ' + _u(200, 'mass', 0, 'lb') + '.'; },
         ra: function () { return 'Brine A density must be between ' + _den(6) + ' and ' + _den(25) + '.'; },
         rb: function () { return 'Brine B density must be between ' + _den(6) + ' and ' + _den(25) + '.'; },
@@ -313,13 +313,15 @@
     }
     G.calcComplFluids = function () { return _canon(_calcImpl); };
 
+    function _brineOpt(b) { return b.name + ' (max ' + _u(b.ppg, 'densityLiquid', 1, 'ppg', 3) + ')'; }
     function render(body) {
         if (!body) return;
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = TITLE;
         if (s) s.textContent = SUB;
         var bl = _brines();
-        var opts = bl.map(function (b, k) { return { v: String(k), t: b.name + ' (max ' + b.ppg.toFixed(1) + ' ppg)' }; });
+        // 5.0 (audit safety-complfluids-metric-ppg): the maximum density in the display system (was ppg in Metric too)
+        var opts = bl.map(function (b, k) { return { v: String(k), t: _brineOpt(b) }; });
         opts.push({ v: '-1', t: 'Other brine' });
         function idx(re, def) { for (var k = 0; k < bl.length; k++) if (re.test(bl[k].name)) return String(k); return def; }
         var btn = '<div class="btn-row"><button class="btn btn-primary" onclick="calcComplFluids()">Calculate</button></div>';
@@ -379,6 +381,11 @@
 
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:unit-system-changed', function () {
+            // 5.0: the brine list labels follow the unit system (option values are indices, so the choice is kept)
+            ['cmf_a', 'cmf_b'].forEach(function (sid) {
+                var sel = _byId(sid), bl = sel && sel.options ? _brines() : null;
+                if (bl) for (var o = 0; o < sel.options.length && o < bl.length; o++) if (sel.options[o].value === String(o)) sel.options[o].textContent = _brineOpt(bl[o]);
+            });
             var ids = ['cmf_cres', 'cmf_bres'];
             for (var n = 0; n < ids.length; n++) {
                 var r = _byId(ids[n]);

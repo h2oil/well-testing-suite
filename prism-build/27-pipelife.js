@@ -487,6 +487,12 @@
         if (out.thick_wall) {
             warnings.push('Wall ' + _u(measured, 'lengthSmall', 3, 'in') + ' is at least D/6 of the ' + _u(odTW, 'lengthSmall', 3, 'in') + ' OD: B31.3 Eq. 3a is outside its range (§304.1.2(b)); the MAWP is screening only (special design: Lamé).');
         }
+        // 5.0 (B2, Pipe Service Life derating note): the MAWP uses the ambient allowable stress min(UTS/3, 2·Sy/3); there is no
+        // temperature derating, so above 400 °F (where the B31.3 allowable stresses of carbon steels start to fall) it reads high.
+        if (design_T > 400) {
+            warnings.push('Design temperature ' + _u(design_T, 'temperature', 0, '°F') + ': the MAWP uses the ambient allowable stress (no temperature derating) — above '
+                + _u(400, 'temperature', 0, '°F') + ' check the allowable stress at temperature.');
+        }
         // Sanity warnings.
         if (failWT >= measured) {
             warnings.push('Failure wall thickness >= measured WT — segment is already at/below failure.');
@@ -540,6 +546,19 @@
         }
         if (W_sand > 100) {
             warnings.push('Sand poundage > ' + _u(100, 'sandLoading', 0, 'lb/MMscf') + ' — verify desander efficiency.');
+        }
+        // 5.0 (audit safety-improve-pipelife-velocity-check): an advisory velocity screen that works with no sand — the API RP 14E
+        // erosional velocity V_e = C/√ρ_m (C = 100, continuous service, ft/s with ρ_m in lb/ft³; the same screening as the flowline
+        // page). A 321 ft/s clean-gas flare segment was rated "OK". Advisory only: it never sets ok_to_operate (no erosion life
+        // rests on it) — the status column shows "HIGH VELOCITY" and a warning says why.
+        var rhoM = _num(input.rho_m_lbft3, 0);
+        out.erosional_velocity_fps = (rhoM > 0) ? 100 / Math.sqrt(rhoM) : null;
+        out.erosional_ratio = (out.erosional_velocity_fps > 0 && v_fps > 0) ? v_fps / out.erosional_velocity_fps : null;
+        out.velocity_advisory = out.erosional_ratio != null && out.erosional_ratio > 1;
+        out.velocity_advisory_verified = false;   // D17: a screening rule, not a verified method
+        if (out.velocity_advisory) {
+            warnings.push('Mixture velocity ' + _u(v_fps, 'velocity', 0, 'ft/s') + ' is ' + Math.round(100 * out.erosional_ratio) + ' % of the API RP 14E erosional velocity ('
+                + _u(out.erosional_velocity_fps, 'velocity', 0, 'ft/s') + ', C = 100) — advisory screen (provisional — not verified against a published example): noise, vibration and erosion-corrosion even without sand; consider a larger line.');
         }
 
         return out;
@@ -1149,6 +1168,7 @@
             set(p + 'ttf', _formatDays(r.time_to_failure_at_current_days), _lifeColor(r.time_to_failure_at_current_days));
             var st = !r.ok_to_operate ? ['INSPECT NOW', 'var(--red, #f85149)']
                    : r.remaining_service_life_days < 90 ? ['MITIGATE', 'var(--yellow, #d29922)']
+                   : r.velocity_advisory ? ['HIGH VELOCITY', 'var(--yellow, #d29922)']
                    : ['OK', 'var(--green, #3fb950)'];
             set(p + 'stat', st[0], st[1]);
             if (r.warnings && r.warnings.length) {

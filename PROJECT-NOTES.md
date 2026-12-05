@@ -103,6 +103,24 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   block, iOS override path). Report bodies byte-identical without new data (RS1 / RS2 pins kept with the patch). Edit detection only — never a
   signature or a regulatory record.
 
+- **L8 — job workbench, installable web app, close-out (branch `v5/L8`, plan §4.8 / §10.8).** Safety and wrong-number items first:
+  ESD Hi-Pilot engine without a `gasModel` key takes the governing (shorter) fill time — real gas above ≈ 2,500 psia (4,500 / 5,000 psig:
+  4.745 s instead of the ideal 8.405 s), explicit `'ideal'` keeps the old answer; the Lo-Pilot keeps its pinned ideal default and reports
+  `realGasTimeToTrip_s` / `realGasNote` when real gas drains more slowly. DFIT (57 / 59): one-sided k bounds stay one-sided and the reversed-trend
+  k_lo is dropped (contact demo: k ≥ 0.0015 md, true 0.00255; was "between 7.19 and 7.19"), the rail shows the point k with its bounds, p_i is not
+  moved to the datum twice (+433 psi), the α guard caps a short pre-closure G-plot with no α = 1 closure at low (8,682 psia against a true 4,962 was
+  "high, calibrated 97 %") and every α row is checked with a suggested α (α = 0.75 data). The leak check on leak-free demos (dfit_buildup-13) is
+  investigated, not fixed (a radial / linear form-window bias, recorded). Choke Performance and Orifice Plate Selection take the site atmospheric
+  pressure; Pipe Service Life has an API RP 14E velocity advisory and a derating note; separator engine L/D advisory; Liquid Line RO label;
+  Completion Fluids metric labels; Build-up absolute results as psia / kPa(a), a notice for limited settings, a confirmed skin alert needs an
+  acknowledgement before sign-off; PRiSM rail straight-line warnings / held labels / composite k inner and outer / no defaulted p_i on build-ups.
+  Host patches (applied by the integrator): `v5-calc-host-patch.js` C1–C5 (heater mixture J-T target as a provisional row, no J-T rows without gas,
+  SG / near-critical notes; Separator Handling downstream-pressure check and retention rounding; AGA-3 true Re_D, Cd-clamp and viscosity warnings;
+  host pages adopt the site atmosphere) and `v5-shell-host-patch.js` S1–S5 (manifest link, palette Ctrl/Cmd+K, Settings, job dashboard, stale chips,
+  phone Tools Escape / aria-controls, file launch, backup nudge, B9 15 °C offer). Installable: `manifest.webmanifest`, `icons/` (3 PNG), `_headers`
+  manifest type, `sync-from-main.js` strips MANIFEST and WEB blocks, `sw.js` never caches api/…, redirects or JSON. Accounts sign-up profile
+  collapsed (ACCT). wiki/ retired, ROADMAP pipe-life text updated. Tests: calc-v5-minors (23), shell-v5 (9), install-v5 (5).
+
 ---
 
 ## 2026-12-04 — v4.8.1 release: Review fixes

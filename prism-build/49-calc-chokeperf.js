@@ -273,11 +273,15 @@
         var pws = _opt(i.pws), qm = _opt(i.qm), nBp = _fin(_opt(i.n)) ? Number(i.n) : 1;
         var errors = [], keys = [], bad = [];
         function err(k, m) { errors.push(m); keys.push(k); if (bad.indexOf(k) === -1) bad.push(k); }
+        // 5.0 (audit metering-r06): local atmospheric pressure (psia, 4–16) for gauge → absolute; blank / absent = 14.696 (the old rule).
+        // The base pressure of the standard volume (basis.Pb_psia) is a separate setting and is not changed by it.
+        var patmIn = _opt(i.patm), pA = PATM;
+        if (_fin(patmIn)) { if (patmIn >= 4 && patmIn <= 16) pA = Number(patmIn); else err('patm', 'Local atmospheric pressure must be between 4 and 16 psia (or leave it blank for 14.696).'); }
 
         if (!(_fin(s64) && s64 >= 2 && s64 <= 192)) err('size', 'Bean size must be between 2/64" and 192/64" (0.031" to 3").');
         if (!(_fin(p1) && p1 > 0 && p1 <= 20000)) err('p1', 'Upstream (wellhead) pressure must be above 0 and no more than 20,000 psig.');
         if (fluid === 'gas') {
-            if (!(_fin(p2) && p2 > -PATM)) err('p2', 'Downstream pressure is required for gas and must be above full vacuum (−14.696 psig).');
+            if (!(_fin(p2) && p2 > -pA)) err('p2', 'Downstream pressure is required for gas and must be above full vacuum (−' + _fmt(pA, 3) + ' psig).');
             else if (_fin(p1) && !(p2 < p1)) err('p2', 'Downstream pressure must be below the upstream pressure.');
             if (!(_fin(tF) && tF >= -40 && tF <= 400)) err('t', 'Upstream temperature must be between −40 and 400 °F.');
             if (!(_fin(sg) && sg >= 0.55 && sg <= 3)) err('sg', 'Gas gravity must be between 0.55 and 3.0 (air = 1).');
@@ -287,7 +291,7 @@
             if (_fin(zIn) && !(zIn >= 0.2 && zIn <= 2)) err('z', 'Z must be between 0.2 and 2.0 (or leave blank to calculate it).');
             if (_fin(nBp) && !(nBp >= 0.5 && nBp <= 1)) err('n', 'Back-pressure exponent n must be between 0.5 and 1.0.');
         } else {
-            if (_fin(p2) && !(p2 > -PATM && p2 < p1)) err('p2', 'Downstream pressure must be above full vacuum and below the upstream pressure (or leave it blank).');
+            if (_fin(p2) && !(p2 > -pA && p2 < p1)) err('p2', 'Downstream pressure must be above full vacuum and below the upstream pressure (or leave it blank).');
             if (!(_fin(glr) && glr >= 10 && glr <= 100000)) err('glr', 'Gas–liquid ratio must be between 10 and 100,000 scf/STB.');
             if (!(wc >= 0 && wc < 100)) err('wc', 'Water cut must be at least 0 and below 100 %.');
         }
@@ -298,12 +302,12 @@
 
         var nb = _nextBeans(s64);
         var out = { ok: true, fluid: fluid, s64: s64, sizeIn: s64 / 64, areaIn2: Math.PI / 4 * Math.pow(s64 / 64, 2), p1: p1, p2: _fin(p2) ? p2 : null,
-            pws: _fin(pws) ? pws : null, qm: _fin(qm) ? qm : null, warnings: [], beanUp: [], chartBeans: [] };
+            pws: _fin(pws) ? pws : null, qm: _fin(qm) ? qm : null, patm: pA, warnings: [], beanUp: [], chartBeans: [] };
         out.chartBeans = (nb.below != null ? [nb.below] : []).concat([s64], nb.up.slice(0, 3));
 
         if (fluid === 'gas') {
             var basis = _basis();
-            var TR = tF + RANKINE, p1a = p1 + PATM, p2a = p2 + PATM;
+            var TR = tF + RANKINE, p1a = p1 + pA, p2a = p2 + pA;
             // k and Z: entered, or from the Gas PVT engine (Sutton + Kay + Wichert–Aziz, DAK Z; ideal-gas Cp°/Cv°).
             var pvt = null, L = G.PRiSM_pvt_correlations;
             var needPvt = !_fin(kIn) || !_fin(zIn);
@@ -327,12 +331,12 @@
             Object.assign(out, {
                 k: k, kSrc: _fin(kIn) ? 'input' : 'gaspvt', z: z1, zSrc: _fin(zIn) ? 'input' : 'gaspvt',
                 rc: rc, ratio: ratio, critical: ratio <= rc, q: q, qCrit: qCrit, f: f, q0: _fin(qm) ? qm : q,
-                p2CritMax: rc * p1a - PATM, KG: gasConst(basis.Tb_R, basis.Pb_psia), basis: basis, tF: tF, sg: sg, cd: cd, n: nBp
+                p2CritMax: rc * p1a - pA, KG: gasConst(basis.Tb_R, basis.Pb_psia), basis: basis, tF: tF, sg: sg, cd: cd, n: nBp
             });
             if (_fin(qm) && (f < 0.7 || f > 1.3)) out.warnings.push('Measured rate is ' + _fmt(100 * (f - 1), 0) + ' % off the bean equation: check the bean size, Cd, erosion of the bean, or liquid loading.');
             // Bean-up: wellhead back-pressure curve through the current point.
             if (_fin(pws)) {
-                var pwsa = pws + PATM, q0 = out.q0;
+                var pwsa = pws + pA, q0 = out.q0;
                 var Cw = q0 / Math.pow(pwsa * pwsa - p1a * p1a, nBp);
                 out.Cw = Cw;
                 var qw = function (pa) { return pa >= pwsa ? 0 : Cw * Math.pow(pwsa * pwsa - pa * pa, nBp); };
@@ -341,7 +345,7 @@
                     var lo = p2a, hi = pwsa;
                     for (var it = 0; it < 100; it++) { var m = (lo + hi) / 2; if (qc(s, m, f) > qw(m)) hi = m; else lo = m; }
                     var pwh = (lo + hi) / 2, qn = qw(pwh);
-                    out.beanUp.push({ s64: s, q: qn, pwh: pwh - PATM, dqPct: 100 * (qn / q0 - 1), critical: p2a / pwh <= rc });
+                    out.beanUp.push({ s64: s, q: qn, pwh: pwh - pA, dqPct: 100 * (qn / q0 - 1), critical: p2a / pwh <= rc });
                 });
             } else {
                 nb.up.forEach(function (s) {
@@ -349,7 +353,7 @@
                     out.beanUp.push({ s64: s, q: qn, pwh: null, dqPct: 100 * (qn / out.q0 - 1), critical: ratio <= rc });
                 });
             }
-            out.qcAt = function (s, pwhG) { return qc(s, pwhG + PATM, f); };
+            out.qcAt = function (s, pwhG) { return qc(s, pwhG + pA, f); };
             out.pMin = p2;
         } else {
             var rates = {}, table = [];
@@ -361,13 +365,13 @@
             var qSel = rates[corrKey], fl = _fin(qm) ? qm / qSel : 1;
             var qMin = Math.min.apply(null, CORR_KEYS.map(function (k2) { return rates[k2]; }));
             var qMax = Math.max.apply(null, CORR_KEYS.map(function (k2) { return rates[k2]; }));
-            var ratioL = _fin(p2) ? (p2 + PATM) / (p1 + PATM) : null;
+            var ratioL = _fin(p2) ? (p2 + pA) / (p1 + pA) : null;
             var Kof = function (s) { return fl * Math.pow(s, CORR[corrKey].b) / (CORR[corrKey].a * Math.pow(glr, CORR[corrKey].c)); };
             Object.assign(out, {
                 corr: corrKey, corrName: CORR[corrKey].name, glr: glr, wc: wc, table: table, rates: rates,
                 q: qSel, qOil: qSel * (1 - wc / 100), f: fl, q0: _fin(qm) ? qm : qSel, spreadPct: 100 * (qMax / qMin - 1),
                 rc: GILBERT_CRIT, ratio: ratioL, critical: ratioL == null ? null : ratioL <= GILBERT_CRIT,
-                p2CritMax: GILBERT_CRIT * (p1 + PATM) - PATM
+                p2CritMax: GILBERT_CRIT * (p1 + pA) - pA
             });
             if (_fin(qm) && (fl < 0.7 || fl > 1.3)) out.warnings.push('Measured rate is ' + _fmt(100 * (fl - 1), 0) + ' % off ' + CORR[corrKey].name + ': the correlation constants are field fits — tuning is applied to the bean-up.');
             if (_fin(pws)) {
@@ -377,7 +381,7 @@
                     //   pwh = q0·pws / (K(S)·(pws − p1) + q0)
                     var K = Kof(s), pwhN = q0l * pws / (K * (pws - p1) + q0l), qn = K * pwhN;
                     out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: pwhN, dqPct: 100 * (qn / q0l - 1),
-                        critical: _fin(p2) ? (p2 + PATM) / (pwhN + PATM) <= GILBERT_CRIT : null });
+                        critical: _fin(p2) ? (p2 + pA) / (pwhN + pA) <= GILBERT_CRIT : null });
                 });
                 out.qwAt = function (pwhG) { return pwhG >= pws ? 0 : q0l * (pws - pwhG) / (pws - p1); };
             } else {
@@ -408,12 +412,12 @@
     var TITLE = 'Choke Performance & Critical Flow';
     var SUB = 'Critical pressure ratio, gas and multiphase flow through a bean (Gilbert, Ros, Baxendell, Achong), rate vs WHP for several beans and bean-up planning';
     var UNITS = {
-        ck_p1: 'pressureG', ck_p2: 'pressureG', ck_t: 'temperature', ck_sg: 'sg',
+        ck_p1: 'pressureG', ck_p2: 'pressureG', ck_patm: 'pressureBase', ck_t: 'temperature', ck_sg: 'sg',
         ck_co2: 'percent', ck_h2s: 'percent', ck_n2: 'percent',
         ck_glr: 'gor', ck_wc: 'percent', ck_pws: 'pressureG', ck_qmg: 'gasRateSmall', ck_qml: 'liquidRate'
     };
     var IDS = { size: 'ck_size', p1: 'ck_p1', p2: 'ck_p2', t: 'ck_t', sg: 'ck_sg', cd: 'ck_cd', co2: 'ck_co2', h2s: 'ck_h2s', n2: 'ck_n2',
-        k: 'ck_k', z: 'ck_z', n: 'ck_n', glr: 'ck_glr', wc: 'ck_wc', pws: 'ck_pws', qm: 'ck_qmg', qmL: 'ck_qml' };
+        k: 'ck_k', z: 'ck_z', n: 'ck_n', patm: 'ck_patm', glr: 'ck_glr', wc: 'ck_wc', pws: 'ck_pws', qm: 'ck_qmg', qmL: 'ck_qml' };
     var GAS_ONLY = ['ck_t', 'ck_sg', 'ck_cd', 'ck_co2', 'ck_h2s', 'ck_n2', 'ck_k', 'ck_z', 'ck_n', 'ck_qmg'];
     var LIQ_ONLY = ['ck_glr', 'ck_wc', 'ck_corr', 'ck_qml'];
     // Validation messages in the display system (limits are imperial).
@@ -542,7 +546,7 @@
             var w = [];
             for (var k = 0; k <= N; k++) {
                 var pw = p0 + (r.pws - p0) * k / N;
-                w.push({ x: _dv(pw, 'pressureG'), y: _dv(r.fluid === 'gas' ? r.qwAt(pw + PATM) : r.qwAt(pw), qCat) });
+                w.push({ x: _dv(pw, 'pressureG'), y: _dv(r.fluid === 'gas' ? r.qwAt(pw + (r.patm > 0 ? r.patm : PATM)) : r.qwAt(pw), qCat) });
             }
             ds.push({ label: 'Wellhead performance', color: '#e6edf3', data: w, points: false, width: 1.5, dash: [6, 4] });
         }
@@ -554,6 +558,13 @@
         } catch (e) { /* chart is cosmetic */ }
     }
 
+    // 5.0 (metering-r06, units-48-07): the page's atmospheric field; blank = the site setting (WTS_baseConditions.patm), else 14.696
+    function _patmIn() {
+        var v = _num('ck_patm');
+        if (_fin(v)) return v;
+        var B = G.WTS_baseConditions, r = (B && B.patm && typeof B.patm.resolve === 'function') ? B.patm.resolve(PATM) : null;
+        return r && _fin(r.psia) ? r.psia : PATM;
+    }
     function _readInputs() {
         var fluid = _str('ck_fluid') === 'liquid' ? 'liquid' : 'gas';
         var size = _num('ck_size'), unit = _str('ck_sunit');
@@ -562,7 +573,8 @@
             p1: _num('ck_p1'), p2: _num('ck_p2'), t: _num('ck_t'), sg: _num('ck_sg'), cd: _num('ck_cd'),
             co2: _num('ck_co2'), h2s: _num('ck_h2s'), n2: _num('ck_n2'), k: _num('ck_k'), z: _num('ck_z'), n: _num('ck_n'),
             glr: _num('ck_glr'), wc: _num('ck_wc'), corr: _str('ck_corr'), pws: _num('ck_pws'),
-            qm: fluid === 'gas' ? _num('ck_qmg') : _num('ck_qml')
+            qm: fluid === 'gas' ? _num('ck_qmg') : _num('ck_qml'),
+            patm: _patmIn()
         };
     }
 
@@ -629,6 +641,7 @@
             _fg('ck_p1', 'Upstream pressure, WHP (psig)', '1500') +
             _fg('ck_p2', 'Downstream pressure (psig)', '400', '', 'Gas: required. Multiphase: optional, for the critical-flow check.') +
             _fg('ck_cd', 'Discharge coefficient Cd', '0.85', ' min="0.5" max="1.2"', 'Typical 0.82–0.86 for positive beans.') +
+            _fg('ck_patm', 'Local atmospheric pressure (psia)', '', ' min="4" max="16" step="0.001" placeholder="blank = site setting or 14.696"', 'Gauge → absolute. Blank = the site setting, else the standard atmosphere.') +
             _sel('ck_corr', 'Bean correlation (for bean-up)', CORR_KEYS.map(function (k) { return [k, CORR[k].name, k === 'gilbert']; })) +
             '</div></div>' +
             '<div class="card"><div class="card-title">Fluid</div><div class="fg">' +
@@ -682,6 +695,11 @@
     // Unit flip: recalculate a page that has already shown results.
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:unit-system-changed', function () {
+            var r = _byId('ck_res');
+            if (r && r.getAttribute && r.getAttribute('data-done') === '1') G.calcChokePerf();
+        });
+        // 5.0: a change of the site atmospheric pressure re-runs a shown page (its blank field follows the setting)
+        document.addEventListener('wts:site-patm-changed', function () {
             var r = _byId('ck_res');
             if (r && r.getAttribute && r.getAttribute('data-done') === '1') G.calcChokePerf();
         });

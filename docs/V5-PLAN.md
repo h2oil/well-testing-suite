@@ -1161,6 +1161,57 @@ ten RS1 pages give the same fingerprint in Imperial, Metric, 1,5 and Metric + 1,
 (chokecnv) is taken as shown with its context; the final-template job fingerprint is invariant over the four contexts, also with the active page
 captured in Metric.
 
+#### 10.8 L8 record (branch `v5/L8` from `v5/w0`, 2026-12-05)
+
+Owner decisions at their §6 defaults. Safety / wrong-number items first; everything new and numerical is provisional (D17) and no default method
+changed. **Deviations and decisions:**
+- *ESD (B2, safety-esd-ideal-default-nonconservative-hp).* Hi-Pilot: no `gasModel` key = `'governing'` = the shorter of the ideal and real-gas
+  fill times (identical to the old answer wherever ideal was the shorter one, e.g. every pinned low-pressure case; 4,500 / 5,000 psig → 4.745 s
+  against 8.405 s; 9,000 / 10,000 → 3.54 s against 16.81 s — the audit's own numbers). Lo-Pilot: a real-gas default broke five pinned tests
+  (v3.0–4.8 hand formulas, `warnings.length === 0`), so the ideal default stays and `realGasTimeToTrip_s` / `realGasPressureDrop_psi` /
+  `realGasNote` say when real gas drains more slowly (662 psig: 1.12 s against 0.78 s). The page passes `'real'` as before.
+- *DFIT (B4).* -14: bounds keep null for a missing edge (the frozen shape allows null), the reversed-trend bound is dropped with `TREND_REVERSED`;
+  -12: `alpha.unchecked` caps at low when the α = 1 row gives no closure and the α = ½ pre-closure span is < 1.2 G-decades; -21: extra α rows
+  must be straight over ≥ 1.5 decades to be suggested; -17: `atDatum` from the prepare flags; -8: rail point k + bounds. `dfit-validate.js --quick`
+  unchanged (12 / 12, replay / spread / multi-start ok; the small-count target note is pre-existing). Full benchmark without `--write`
+  (900 cases, 2 workers): single high 97.0 % of 101 (unchanged), single medium 88.8 % of 143 (v5/w0: 88.2 % of 144 — one wrong medium moved to
+  low), single low 26.6 % of 244, range unchanged (medium 92.3 % of 26, low 73.8 % of 84): the new caps only tighten. The cross-check compares a
+  one-sided DFIT k one-sided (`k.oneSided`); `PRiSM_dfit_kConstraint` gives no point k from one bound. **Not fixed: -13** (leak verdict on the
+  conventional-radial / tight-linear demos: q_k 1.83 / 0.25 bbl/d over a floor of 0.28 / 0.0092 with no leak — a form / window bias of the leak
+  regression, not the floor rule; the verdict ignores q_k,max; needs its own investigation, 5.0.x). Not done: -23 (Build-up Trend DFIT row), -20
+  (restore rounding, host autosave).
+- *Build-up -22:* a confirmed skin alert is not a review finding (`RULE_ORDER` V1–V27 is pinned), so the page requires a new acknowledgement box
+  (`bu_so_ack`); `tests/buildup-page.test.js` ticks it in its four sign-offs (adapted, not loosened). -18: absolute values carry `pressureA`.
+- *Host patches.* `v5-calc-host-patch.js` C1–C5; `v5-shell-host-patch.js` S1–S3, S5 (anchors: `<head>`, the phone-table CSS comment, the Quick
+  Report host div, the blob-saver comment, `window.calcHeater`, Separator Handling / Rating lines, the AGA-3 RG loop, `// ── Pipe Sizing ──`;
+  disjoint from L7, help and wts; v5-patches green in sources mode). Heater mixture target 21.0 °C against the gas-only 32.4 °C (audit case, hand
+  energy balance in M14), provisional row, the verdict stays gas-only. MCF "level" → "volume" (metering-r07) dropped: `calc-g1` pins the old
+  wording — integrator's call. Turbine keeps its 14.7 default (pinned results). C5 remembers the site values it adopted during the visit, so a
+  change made while away is followed on the next visit; after a reload a field still holding an older site value counts as typed (no new key).
+- *Workbench.* Palette / Settings / dashboard / stale chips / B9 offer / backup nudge as specified; PRiSM events are on `window`; stale clears on a
+  newer snapshot or a new fit. Measured (vm harness): palette open 7.3 ms, search median 0.09 ms (max 0.26 ms over 20 queries), dashboard
+  render 0.3 ms (budgets 50 / 10 / 100 ms; SH6 / SH8 assert the budgets). Settings "delete all data" (two-step) was not built (New project covers
+  clearing; recorded). The cloud switch writes through `WTS_lsSet` / `WTS_lsRemove` (acct-lswrite-scan pins the host's raw writes).
+  `wtspref_analytics_consent` never appears literally in the host (CB7 greps it): the key comes from `WTS_consent.key` inside a `WEB` block that
+  `sync-from-main.js` strips; the cloud row is in ACCT blocks.
+- *Installable.* sw: `api/…` bypass keeps the `why: 'not-app-asset'` string (pinned by sw-offline) with `api: true`; redirected / JSON (not
+  manifest+json) responses are never cached; `WTS_SW_STATUS` message. `_headers` serves the manifest as `application/manifest+json`. The live
+  bundle takes manifest and icons through publish-site (no server change).
+- **Not done (recorded):** C41 real-gas k on Dual Choke (any new input changes the pinned `choke` report snapshot; k = 1.28 is unchanged and
+  stated), metering-i01 / -i02 / -i03 / -i04, units-48-04, metering-r08, process-48-03 / -06 / -07 / -I1 / -I3, welltest-48-09, units-48-06,
+  crosscut-48-08 (chart ticks), health-16 (dead helpers in files of other lanes), Pipe Service Life red defaults and Liquid Line unused inputs (help
+  shots), ESD presets review, accounts-8 … -11 (server / file 69 / help — outside L8's files), phone pass with `gui-sweep --mobile` over every route.
+  README still names `wiki/` (lead's file). Pipe Service Life's default layout now also shows HIGH VELOCITY on Separator → Flare Tip (321 ft/s)
+  and advisories on two more segments (the new screen working on the existing defaults). `v5-patches.test.js` in `--html` mode fails once the
+  patches are applied to the HTML (the anchors are consumed) — an integrator item for that Wave-0 test. No `ux-layout-check --ios` run (WebKit).
+- **Gates.** smoke 351 / 351 on a temp build of rounds 5 / 8 / 9 / 10 + both patches; `node --check` of the extract; `ux-layout-check.js --web`
+  136 checks ok (Well Test & Flowlines unchanged here — `testlog` is L1); `publish-site.js --check` ok; `wts-calc-golden.js --check` unchanged;
+  acct-ios, analytics-consent, sw-offline, sidebar-nav, report-snapshots, calc-g1…g5 green with the patches applied; the lane's three test files
+  fail on `v5/w0` (23 + 9 + 5 of 37). GUI sweep (`--quick`, 2 workers) on _header, home, heater, sephand, aga3, chokeperf, orifice, pipelife,
+  liquidline, complfluids, buildup: 0 findings (200 clicks); `--mobile` on _header, home, buildup: 0 findings. **Help (integrator, Wave 3):**
+  `help-content.test.js` flags reviewedSrc restamps for orifice, chokeperf, prism and buildup, `#op_patm` now `pressureBase` in the orifice guide,
+  `#ck_patm` (chokeperf) and `#bu_so_ack` (buildup) to add to `inputs[]` or `notDocumented` — no byte growth needed beyond those entries.
+
 ### 10.9 Integration and release record
 *(empty)*
 

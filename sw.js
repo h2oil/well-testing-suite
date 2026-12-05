@@ -31,7 +31,11 @@
  *
  * NEVER CACHED: non-GET requests, other origins (analytics …), URLs outside
  * the scope, Range requests, responses that are not 200 OK or are marked
- * Cache-Control no-store / private, and the worker script itself. User data
+ * Cache-Control no-store / private, and the worker script itself. 5.0: also
+ * never the account API (api/…, the sign-in provider callback included —
+ * the API shares the site's origin), redirected responses (303 …) and JSON
+ * answers, whatever their URL. "WTS_SW_STATUS" answers {shell, version} so
+ * the Settings view can say "offline ready". User data
  * (inputs, projects, results) lives in localStorage and never goes over HTTP.
  *
  * HOSTING: serve sw.js from the same folder as the app page, over HTTPS,
@@ -85,6 +89,8 @@ function route(req) {
     if (url.pathname.indexOf(scope.pathname) !== 0) return { kind: 'bypass', why: 'out-of-scope' };
     var rel = url.pathname.slice(scope.pathname.length);
     if (rel === 'sw.js') return { kind: 'bypass', why: 'worker' };
+    // 5.0: the account API and its provider callback are same-origin on the live site — never cached, never served from a cache
+    if (rel === 'api' || rel.indexOf('api/') === 0) return { kind: 'bypass', why: 'not-app-asset', api: true };
     // Help centre: screenshots and the printable guide are static (cache first by full href, ?v= kept).
     if (rel.indexOf(HELP_DIR) === 0) return HELP_RE.test(rel) ? { kind: 'static', key: url.href.split('#')[0], help: true } : { kind: 'bypass', why: 'not-app-asset' };
     if (SHELL_PAGES.indexOf(rel) !== -1 || SHELL_ALIASES.indexOf(rel) !== -1) return { kind: 'shell', key: bare };   // ?v= cache-busters dropped
@@ -93,10 +99,13 @@ function route(req) {
     return { kind: 'bypass', why: 'not-app-asset' };
 }
 
-function cacheable(resp, kind) {
+function cacheable(resp, kind, help) {
     if (!resp || resp.status !== 200 || !(resp.type === 'basic' || resp.type === 'cors' || resp.type === 'default' || resp.type === undefined)) return false;
+    if (resp.redirected) return false;                                         // 5.0: a redirect (303 …) is never stored under the asked URL
     var cc = (resp.headers && resp.headers.get && resp.headers.get('cache-control')) || '';
     if (/no-store|private/i.test(cc)) return false;
+    var ctj = (resp.headers && resp.headers.get && resp.headers.get('content-type')) || '';
+    if (/json/i.test(ctj) && !/manifest\+json/i.test(ctj) && !help) return false;   // 5.0: JSON answers (API) are never cached; the web manifest and help/ JSON are
     if (kind === 'shell') {
         var ct = (resp.headers && resp.headers.get && resp.headers.get('content-type')) || '';
         if (ct && !/text\/html/i.test(ct)) return false;
@@ -166,7 +175,7 @@ function handleCacheFirst(req, r, cacheName) {
         return cache.match(r.key).then(function (hit) {
             if (hit) return hit;
             return fetchFresh(r.kind === 'lib' ? r.key : req, r.kind).then(function (resp) {
-                if (cacheable(resp, r.kind)) return cache.put(r.key, resp.clone()).then(function () { return resp; });
+                if (cacheable(resp, r.kind, !!r.help)) return cache.put(r.key, resp.clone()).then(function () { return resp; });
                 return resp;
             });
         });
@@ -222,6 +231,12 @@ function onMessage(event) {
                 return Promise.all(gone.map(function (q) { return c.delete(q); })).then(function () { return gone.length; });
             });
         });
+    }
+    // 5.0: {type:'WTS_SW_STATUS', url} → posts {type:'WTS_SW_STATUS', shell: <the page is in the shell cache>, version} back
+    if (d.type === 'WTS_SW_STATUS') {
+        var src = event.source, ru = typeof d.url === 'string' ? route({ method: 'GET', url: d.url, mode: 'navigate' }) : null;
+        return caches.open(SHELL_CACHE).then(function (c) { return ru && ru.kind === 'shell' ? c.match(ru.key) : null; })
+            .then(function (hit) { try { if (src && src.postMessage) src.postMessage({ type: 'WTS_SW_STATUS', shell: !!hit, version: VERSION }); } catch (e) {} return !!hit; });
     }
     if (d.type === 'WTS_CACHE_SHELL' && typeof d.url === 'string') {
         var r = route({ method: 'GET', url: d.url, mode: 'navigate' });

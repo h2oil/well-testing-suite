@@ -244,7 +244,7 @@
     // ═════════════════════════════════════════════════════════════════
     var TITLE = 'Orifice Plate Selection';
     var SUB = 'Pick the orifice bore that keeps the differential inside the transmitter range at a target gas rate (inverse AGA-3)';
-    var UNITS = { op_q: 'gasRateSmall', op_D: 'lengthSmall', op_P: 'pressureG', op_T: 'temperature', op_urv: 'pressureSmall60', op_Tb: 'temperature', op_Pb: 'pressureBase', op_patm: 'pressureA' };
+    var UNITS = { op_q: 'gasRateSmall', op_D: 'lengthSmall', op_P: 'pressureG', op_T: 'temperature', op_urv: 'pressureSmall60', op_Tb: 'temperature', op_Pb: 'pressureBase', op_patm: 'pressureBase' };   // 5.0 (units-48-07): 3 decimals in kPa(a)
 
     function _field(id, label, value, extra) {
         return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' +
@@ -259,7 +259,8 @@
         h += '<div class="card"><div class="card-title">Operating Conditions</div><div class="fg">';
         h += _field('op_P', 'Static (line) pressure (psig)', 500);
         h += _field('op_T', 'Flowing temperature (°F)', 80);
-        h += _field('op_patm', 'Local atmospheric pressure (psia)', 14.696);
+        // 5.0 (units-48-07, metering-i05): blank = the site setting (WTS_baseConditions.patm), else 14.696 — the one rule of every page
+        h += _field('op_patm', 'Local atmospheric pressure (psia)', '', ' min="4" max="16" placeholder="blank = site setting or 14.696"');
         h += '</div></div>';
         h += '<div class="card"><div class="card-title">Gas Composition</div><div class="fg">';
         h += _field('op_SG', 'Gas specific gravity (air = 1)', 0.65, ' min="0.5" max="1.8"');
@@ -310,8 +311,14 @@
             sgBasis: (_byId('op_sgb') && _byId('op_sgb').value === 'ideal') ? 'ideal' : 'real',
             co2: _num('op_CO2'), n2: _num('op_N2'), h2s: _num('op_H2S'),
             urv: _num('op_urv'), lo: _num('op_lo'), hi: _num('op_hi'), des: _num('op_des'),
-            TbF: _num('op_Tb'), Pb: _num('op_Pb'), Patm: _num('op_patm')
+            TbF: _num('op_Tb'), Pb: _num('op_Pb'), Patm: _patmIn()
         };
+    }
+    function _patmIn() {
+        var v = _num('op_patm');
+        if (isFinite(v)) return v;
+        var B = G.WTS_baseConditions, r = (B && B.patm && typeof B.patm.resolve === 'function') ? B.patm.resolve(14.696) : null;
+        return r && isFinite(r.psia) ? r.psia : 14.696;
     }
 
     function _row(l, v) { return '<div class="rrow"><span class="rl">' + l + '</span><span class="rv">' + v + '</span></div>'; }

@@ -520,7 +520,7 @@
         +   'text-anchor="middle" font-family="monospace">VENT</text>'
         // labels
         + '<text x="200" y="180" fill="#8b949e" font-size="9">P₁ at sep</text>'
-        + '<text x="425" y="180" fill="#8b949e" font-size="9">P₂ ≈ 0.5·P₁</text>'
+        + '<text x="425" y="180" fill="#8b949e" font-size="9">P₂ ≤ 0.55·P₁ (choked)</text>'
         + '</svg>';
 
     function renderLiquidLine(body) {

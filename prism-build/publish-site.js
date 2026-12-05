@@ -192,6 +192,9 @@ function headersFile(o) {
     lines.push('  Reporting-Endpoints: csp="/api/v1/csp-report"');
   }
   NO_CACHE_PATHS.forEach((p) => { lines.push(p); lines.push('  Cache-Control: no-cache'); });
+  // 5.0 (installable web app): the web manifest is served with its own type (some hosts default .webmanifest to octet-stream)
+  lines.push('/manifest.webmanifest');
+  lines.push('  Content-Type: application/manifest+json');
   lines.push('/api/*');
   lines.push('  Cache-Control: no-store');
   return lines.join('\n') + '\n';
