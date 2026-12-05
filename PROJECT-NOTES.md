@@ -5,6 +5,21 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.0 (draft)
+
+- **L4 — RTA completion + PRiSM large records** (branch v5/L4; plan §4.4, record §10.4). `35-rta-tc.js` (`PRiSM_rtaTC`): Fetkovich,
+  Blasingame, Agarwal-Gardner and NPI stems from the closed-circle Laplace kernel of 53 (constant-pressure q̄D = 1/(s²p̄wD) for Fetkovich,
+  constant-rate on material-balance time for the others; exact pseudo-steady pwD past tDA 0.25; Stehfest N 16), Arps depletion stems, an
+  overlay match (automatic over reD / b, golden refinement, drag on the Tab-2 panel) → k, S, re, N or G, dynamic drainage area, a report block,
+  production-data QC; every stem / match provisional (D17), Arps stays the default decline. Round trips on independent closed-circle data:
+  constant rate k ±0.2 %, S ±0.02, N ±0.1 %; Fetkovich on constant pwf N −2…−3 %, k +3…5 % (its (ln reD − ½) convention). `52-prism-gas.js`
+  `PRiSM_gas_pseudoTime` (material-balance pseudo-time at the p/z average pressure, iterated G; tank G within 0.01 %); 35 gas FMB / AG now
+  computed (provisional) instead of "not available yet". `34-semilog-skin.js`: O(n) Bourdet (bit-identical), IARF search on ≤ 2,000
+  log-thinned points above 2,000 rows (≤ 2,000 unchanged), lazy unit-slope scan — 20k-row commit 6,951 → 157 ms and semilog 2,815 → 30 ms
+  in Chromium (k 52.80536 → 52.80575); prism-17 (`crossCheck.pass` null when nothing compared, invalid inputs named) and `res.indicative`.
+  Tests prism-rtatc (8), prism-gaspt (4), prism-34perf (5), prism-refs (7; independent generator for prism-20 / prism-11; finding F1: the
+  app's pd′ with Stehfest N 12 is 5–7e-4 off at the storage hump / closed-circle transition; dfit_buildup-7 exact at engine level).
+
 ## 2026-12-04 — v4.8.1 release: Review fixes
 
 Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,
