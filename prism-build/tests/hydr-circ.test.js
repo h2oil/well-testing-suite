@@ -6,7 +6,7 @@
 //       84 gpm; the fracture verdict reads the EMW incl. back pressure; the profile ends at the ECD; split sections and a survey by hand;
 //       an uncovered hole is refused.
 //   HC2 card mount: one #circ_root after the legacy grid (also after a second render and a second mount), the legacy controls untouched;
-//       closed and .rp-skip by default; built (not a stub); no ci_ control; ≤ 100 ms first render (vm; the plan's budget is Chromium).
+//       closed and .rp-skip by default; built (not a stub); no ci_ control (the ≤ 100 ms first-render budget is Chromium: measured in the record).
 //   HC3 calcBottomsUp text unchanged with and without the card (2,400 BPD / 58 bbl → 34.8 minutes, 0:34:48) and the Bottoms Up report model
 //       identical with the card closed; once opened the card's results enter the report.
 //   HC4 the opened card on the fixture geometry with a saved power-law fluid: ECD 10.3022, pump 312.4 psi, EMW incl. 200 psi back pressure
@@ -69,6 +69,10 @@ module.exports = [
       near(assert, f.bottomsUp.string_bbl, B.string_bbl, 'string volume'); near(assert, f.bottomsUp.annulus_bbl, B.ann_bbl, 'annulus volume');
       near(assert, f.bottomsUp.fwd_min, B.fwd_min, 'bottoms-up forward'); near(assert, f.bottomsUp.rev_min, B.rev_min, 'bottoms-up reverse');
       near(assert, f.profile[f.profile.length - 1].ecd, f.ecd_ppg, 'profile ends at the bottom ECD', 1e-9);
+      near(assert, r.profile[r.profile.length - 1].ecd, r.ecd_ppg, 'reverse profile ends at the bottom ECD', 1e-9);
+      const p5 = r.profile.find((x) => x.md === 5000);   // reverse, annulus side at 5,000 ft: ρ + (Δp string + annulus friction below)/(0.052·TVD)
+      near(assert, p5.ecd, 10 + (r.dpString + r.dpAnnulus / 2) / (0.052 * 5000), 'reverse profile is the annulus (formation) side', 1e-9);
+      assert.ok(p5.ecd > r.ecd_ppg, 'in reverse the shallow annulus sees a higher ECD than the bottom');
       assert.strictEqual(f.verified, false); assert.strictEqual(f.label, F.LABEL);
       // split sections (same diameters) = one section; a survey changes only the TVD
       const sp = c({ string: [{ md0: 0, md1: 4000, d_in: 2.992, od_in: 3.5 }, { md0: 4000, md1: 10000, d_in: 2.992, od_in: 3.5 }], hole: [{ md0: 0, md1: 6000, d_in: 6.276 }, { md0: 6000, md1: 10000, d_in: 6.276 }] });
@@ -106,7 +110,6 @@ module.exports = [
       assert.ok(!ids.some((id) => /^ci_/.test(id)), 'no ci_ id'); assert.ok(ids.filter((id) => /^circ_/.test(id)).length >= 30, 'circ_ controls');
       assert.ok(ids.every((id) => !id || /^(bu|circ)_/.test(id)), 'only bu_ / circ_ ids on the page: ' + ids.filter((id) => !/^(bu|circ)_/.test(id)));
       assert.ok(Date.now() - t0 < 5000, 'render');
-      const r0 = Date.now(); W.WTS_circUi.mount(body); assert.ok(Date.now() - r0 <= 100, 'mount ≤ 100 ms in the vm (' + (Date.now() - r0) + ' ms)');
       assert.strictEqual(app.el('bu_q').value, '5000', 'legacy default untouched');
     },
   },
@@ -114,8 +117,10 @@ module.exports = [
     name: 'HC3 calcBottomsUp text (34.8 minutes, 0:34:48) and the report model are unchanged with the card closed; the opened card enters the report',
     wp: WP, opts: false,
     run(app, assert, ctx) {
+      // baseline = the page WITHOUT B1 even when the HTML on disk already carries it (after integration): harness unpatchedHtml
+      const plain = ctx.harness.unpatchedHtml(['v53']);
       const run = (patches, after) => {
-        const a = ctx.loadApp(patches ? { hostPatches: patches } : {});
+        const a = ctx.loadApp(patches ? { html: plain, hostPatches: patches } : { html: plain });
         try {
           open(a); a.el('bu_q').value = '2400'; a.el('bu_vol').value = '58'; a.win.calcBottomsUp(); a.flush(20);
           const out = { txt: String(a.el('bu_res').textContent).replace(/\s+/g, ' '), model: model(a), card: !!a.el('circ_root') };

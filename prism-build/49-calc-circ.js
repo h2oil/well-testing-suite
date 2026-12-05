@@ -237,9 +237,9 @@
         var U = G.WTS_units, met = _metric();
         var cx = function (v, cat) { return met && U && U.convertCategory ? U.convertCategory(v, cat, 'imperial', 'metric') : v; };
         var data = r.profile.map(function (p) { return { x: cx(p.md, 'length'), y: cx(p.ecd, 'densityLiquid') }; });
-        var ds = [{ label: 'ECD', color: '#f0883e', data: data }];
+        var ds = [{ label: 'Annulus ECD (without back pressure)', color: '#f0883e', data: data }];
         if (r.frac_ppg) ds.push({ label: 'Fracture EMW', color: '#f85149', dash: [6, 4], data: [{ x: data[0].x, y: cx(r.frac_ppg, 'densityLiquid') }, { x: data[data.length - 1].x, y: cx(r.frac_ppg, 'densityLiquid') }] });
-        try { draw(cv, ds, { xLabel: 'MD (' + (met ? 'm' : 'ft') + ')', yLabel: 'ECD (' + (met ? 'kg/L' : 'ppg') + ')', yDec: 3, xDec: 0 }); } catch (e) {}
+        try { draw(cv, ds, { xLabel: 'MD (' + (met ? 'm' : 'ft') + ')', yLabel: 'Annulus ECD (' + (met ? 'kg/L' : 'ppg') + ')', yDec: 3, xDec: 0 }); } catch (e) {}
     }
     function _calcCirc() {
         var res = _byId('circ_res'); if (!res) return null;

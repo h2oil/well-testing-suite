@@ -28,7 +28,8 @@
 //          Stated discontinuity: in a turbulent annulus a rheology model does NOT tend to the Newtonian result (HYD-TURB-2, 0.640×).
 //   R-ECD  forward BHP = p_back + 0.052ρTVD + Δp_annulus; reverse BHP = p_back + 0.052ρTVD + Δp_string; ECD = (BHP − p_back)/(0.052TVD);
 //          EMW at bottom incl. back pressure = BHP/(0.052TVD) (used for every fracture verdict); pump = Δp_string + Δp_annulus +
-//          Δp_surface + Δp_tools + p_back. MD → TVD linear (the Well Kill rule) or through a survey [{md, tvd}].
+//          Δp_surface + Δp_tools + p_back. MD → TVD linear (the Well Kill rule) or through a survey [{md, tvd}]. The ECD profile is the
+//          annulus side (formation-facing) in both directions.
 //   R-SURGE v_ae = (v_p/60)·(d1²/(d2² − d1²) + K_c) closed end, (v_p/60)·((d1² − di²)/(d2² − d1²) + K_c) open end (inner flow ignored,
 //          ASSUMED); K_c 0.45 (ASSUMED, Burkhardt 1961); surge EMW = ρ + (Δp + p_back)/(0.052TVD), swab EMW = ρ − Δp/(0.052TVD);
 //          maximum trip speeds by bisection.
@@ -381,13 +382,18 @@
         var bhp = back + hyd + (mode === 'forward' ? dpA : dpS);
         var ecd = (bhp - back) / (0.052 * tvd), emw = bhp / (0.052 * tvd);
         var pump = dpS + dpA + surf + tools + back;
-        // ECD profile along the return path (annulus forward, string reverse)
-        var ret = sections.filter(function (x) { return x.kind === (mode === 'forward' ? 'annulus' : 'string'); });
-        var zs = {}; ret.forEach(function (x) { zs[x.md0] = 1; zs[x.md1] = 1; });
+        // ECD profile on the ANNULUS side (the formation-facing pressure, without back pressure): forward = the annulus friction above z
+        // (flow up); reverse = Δp_string + the annulus friction below z (flow down the annulus, up the string). Both end at the bottom ECD.
+        var ann = sections.filter(function (x) { return x.kind === 'annulus'; });
+        var zs = {}; ann.forEach(function (x) { zs[x.md0] = 1; zs[x.md1] = 1; });
         for (var k = 1; k <= 20; k++) zs[md * k / 20] = 1;
         var profile = Object.keys(zs).map(Number).filter(function (z) { return z > 0 && z <= md + 1e-9; }).sort(function (a, b) { return a - b; }).map(function (z) {
             var fr = 0;
-            ret.forEach(function (x) { var a = x.md0, b = Math.min(x.md1, z); if (b > a) fr += x.grad * (b - a); });
+            ann.forEach(function (x) {
+                var a = mode === 'forward' ? x.md0 : Math.max(x.md0, z), b = mode === 'forward' ? Math.min(x.md1, z) : x.md1;
+                if (b > a) fr += x.grad * (b - a);
+            });
+            if (mode === 'reverse') fr += dpS;
             var tz = tvdAt(z);
             return { md: z, tvd: tz, ecd: tz > 0 ? (0.052 * rho * tz + fr) / (0.052 * tz) : null };
         }).filter(function (p) { return p.ecd != null && isFinite(p.ecd); });
@@ -479,10 +485,10 @@
     // ── D17 method table + the 5.0 methods register ─────────────────────────────────────────────────────────────────
     var METHODS = [
         { key: 'hydr.newtonian.pipe', title: 'Newtonian pipe friction (Fanning, Colebrook turbulent) — the Well Kill bullhead method', status: 'provisional',
-          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986 (§4.6); Colebrook, 1939', test: 'hydr-flow.test.js HYD-NEWT-ID', isDefault: true,
-          note: 'the shipped Well Kill friction copied bit for bit (identity test); the default fluid model of the circulation card' },
+          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986 (§4.6); Colebrook, 1939', test: 'hydr-flow.test.js HYD-NEWT-ID', isDefault: false,
+          note: 'the shipped Well Kill friction copied bit for bit (identity test); provisional like every 5.3 method, so never registered as a default (D17)' },
         { key: 'hydr.newtonian.annulus', title: 'Newtonian annulus friction (757 / 21.1, Colebrook on 0.816·(d2 − d1))', status: 'provisional',
-          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986', test: 'hydr-flow.test.js HYD-NA-1', isDefault: true },
+          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986', test: 'hydr-flow.test.js HYD-NA-1', isDefault: false },
         { key: 'hydr.fit.bingham', title: 'Bingham plastic PV / YP from dial readings (1.0678 lbf/100 ft² per dial unit)', status: 'provisional',
           source: 'Bingham, Fluidity and Plasticity, 1922; API RP 13D, Rheology and Hydraulics of Oil-well Drilling Fluids, 2010', test: 'hydr-rheology.test.js HYD-FIT-1', isDefault: false },
         { key: 'hydr.fit.powerLaw', title: 'Power law, two-region fit (pipe θ600 / θ300, annulus θ100 / θ3)', status: 'provisional',

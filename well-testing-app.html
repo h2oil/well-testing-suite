@@ -152271,9 +152271,9 @@ pipesz: {
         var U = G.WTS_units, met = _metric();
         var cx = function (v, cat) { return met && U && U.convertCategory ? U.convertCategory(v, cat, 'imperial', 'metric') : v; };
         var data = r.profile.map(function (p) { return { x: cx(p.md, 'length'), y: cx(p.ecd, 'densityLiquid') }; });
-        var ds = [{ label: 'ECD', color: '#f0883e', data: data }];
+        var ds = [{ label: 'Annulus ECD (without back pressure)', color: '#f0883e', data: data }];
         if (r.frac_ppg) ds.push({ label: 'Fracture EMW', color: '#f85149', dash: [6, 4], data: [{ x: data[0].x, y: cx(r.frac_ppg, 'densityLiquid') }, { x: data[data.length - 1].x, y: cx(r.frac_ppg, 'densityLiquid') }] });
-        try { draw(cv, ds, { xLabel: 'MD (' + (met ? 'm' : 'ft') + ')', yLabel: 'ECD (' + (met ? 'kg/L' : 'ppg') + ')', yDec: 3, xDec: 0 }); } catch (e) {}
+        try { draw(cv, ds, { xLabel: 'MD (' + (met ? 'm' : 'ft') + ')', yLabel: 'Annulus ECD (' + (met ? 'kg/L' : 'ppg') + ')', yDec: 3, xDec: 0 }); } catch (e) {}
     }
     function _calcCirc() {
         var res = _byId('circ_res'); if (!res) return null;
@@ -158915,18 +158915,16 @@ pipesz: {
         _rhMsg(_ok((same ? 'Updated' : 'Saved') + ' "' + _esc(name) + '" (' + RH_MNAME[model] + ').'));
         return { ok: true, id: e.id };
     }
-    function _rhShear(v) {   // a physical shear stress (lbf/100 ft²)
-        return _metric() ? _fmt(v * 0.47880259, 3) + ' Pa' : _fmt(v, 3) + ' lbf/100 ft²';
+    function _rhShear(v) { return _u(v, 'shearStress', 3, 'lbf/100 ft²', 3); }   // a physical shear stress (22-units shearStress)
+    function _rhYp(v) {      // a dial-unit yield point: ×1.0678 into lbf/100 ft², then shearStress (0.51126 Pa per dial unit), never the plain factor on the dial value
+        return _metric() ? _rhShear(v * 1.0678) : _fmt(v, 2) + ' lbf/100 ft² (dial)';
     }
-    function _rhYp(v) {      // a dial-unit yield point: 0.51126 Pa per dial unit in Metric (R-DIAL), never the plain shear-stress factor
-        return _metric() ? _fmt(v * 1.0678 * 0.47880259, 3) + ' Pa' : _fmt(v, 2) + ' lbf/100 ft² (dial)';
-    }
-    function _rhK(v) { return _metric() ? _fmt(v * 0.47880259, 4) + ' Pa·sⁿ' : _fmt(v, 4) + ' lbf·sⁿ/100 ft²'; }
+    function _rhK(v) { return _u(v, 'consistency', 4, 'lbf·sⁿ/100 ft²', 4); }
     function _rhChart(fit) {
         var cv = _byId('cmf_rh_chart');
         var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
         if (!cv || !draw || !cv.getContext) return;
-        var f = _metric() ? 0.47880259 : 1, K0 = 0.0020885, gs = [];
+        var U = G.WTS_units, f = (_metric() && U && U.convertCategory) ? U.convertCategory(1, 'shearStress', 'imperial', 'metric') : 1, K0 = 0.0020885, gs = [];
         for (var k = 0; k <= 40; k++) gs.push(1022 * k / 40);
         var curve = function (fn) { return gs.map(function (g) { return { x: g, y: fn(g) * f }; }); };
         var ds = [{ label: 'Dial readings', color: '#e6edf3', points: true, width: 0, data: RH_R.filter(function (r) { return fit.readings[r[0]] != null; }).map(function (r) { return { x: 1.7033 * r[1], y: 1.0678 * fit.readings[r[0]] * f }; }) },
@@ -158948,7 +158946,8 @@ pipesz: {
         var v = fit.warnings.map(function (w) { return _warn(_esc(w.msg)); }).join('');
         var rss = [['newtonian', 'Newtonian'], ['bingham', 'Bingham plastic'], ['powerLaw', 'Power law (pipe constants)'], ['hb', 'Herschel-Bulkley']].map(function (m) {
             var x = fit.rss[m[0]];
-            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * 0.47880259 * 0.47880259, 3) + ' Pa²' : _fmt(x, 3) + ' (lbf/100 ft²)²')];
+            var cf = _metric() && G.WTS_units && G.WTS_units.convertCategory ? G.WTS_units.convertCategory(1, 'shearStress', 'imperial', 'metric') : 1;
+            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * cf * cf, 3) + ' Pa²' : _fmt(x, 3) + ' (lbf/100 ft²)²')];
         });
         res.innerHTML = v +
             '<div class="rbox"><div class="rbox-title">Rheology Fit</div>' +
@@ -160765,7 +160764,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //          Stated discontinuity: in a turbulent annulus a rheology model does NOT tend to the Newtonian result (HYD-TURB-2, 0.640×).
 //   R-ECD  forward BHP = p_back + 0.052ρTVD + Δp_annulus; reverse BHP = p_back + 0.052ρTVD + Δp_string; ECD = (BHP − p_back)/(0.052TVD);
 //          EMW at bottom incl. back pressure = BHP/(0.052TVD) (used for every fracture verdict); pump = Δp_string + Δp_annulus +
-//          Δp_surface + Δp_tools + p_back. MD → TVD linear (the Well Kill rule) or through a survey [{md, tvd}].
+//          Δp_surface + Δp_tools + p_back. MD → TVD linear (the Well Kill rule) or through a survey [{md, tvd}]. The ECD profile is the
+//          annulus side (formation-facing) in both directions.
 //   R-SURGE v_ae = (v_p/60)·(d1²/(d2² − d1²) + K_c) closed end, (v_p/60)·((d1² − di²)/(d2² − d1²) + K_c) open end (inner flow ignored,
 //          ASSUMED); K_c 0.45 (ASSUMED, Burkhardt 1961); surge EMW = ρ + (Δp + p_back)/(0.052TVD), swab EMW = ρ − Δp/(0.052TVD);
 //          maximum trip speeds by bisection.
@@ -161118,13 +161118,18 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var bhp = back + hyd + (mode === 'forward' ? dpA : dpS);
         var ecd = (bhp - back) / (0.052 * tvd), emw = bhp / (0.052 * tvd);
         var pump = dpS + dpA + surf + tools + back;
-        // ECD profile along the return path (annulus forward, string reverse)
-        var ret = sections.filter(function (x) { return x.kind === (mode === 'forward' ? 'annulus' : 'string'); });
-        var zs = {}; ret.forEach(function (x) { zs[x.md0] = 1; zs[x.md1] = 1; });
+        // ECD profile on the ANNULUS side (the formation-facing pressure, without back pressure): forward = the annulus friction above z
+        // (flow up); reverse = Δp_string + the annulus friction below z (flow down the annulus, up the string). Both end at the bottom ECD.
+        var ann = sections.filter(function (x) { return x.kind === 'annulus'; });
+        var zs = {}; ann.forEach(function (x) { zs[x.md0] = 1; zs[x.md1] = 1; });
         for (var k = 1; k <= 20; k++) zs[md * k / 20] = 1;
         var profile = Object.keys(zs).map(Number).filter(function (z) { return z > 0 && z <= md + 1e-9; }).sort(function (a, b) { return a - b; }).map(function (z) {
             var fr = 0;
-            ret.forEach(function (x) { var a = x.md0, b = Math.min(x.md1, z); if (b > a) fr += x.grad * (b - a); });
+            ann.forEach(function (x) {
+                var a = mode === 'forward' ? x.md0 : Math.max(x.md0, z), b = mode === 'forward' ? Math.min(x.md1, z) : x.md1;
+                if (b > a) fr += x.grad * (b - a);
+            });
+            if (mode === 'reverse') fr += dpS;
             var tz = tvdAt(z);
             return { md: z, tvd: tz, ecd: tz > 0 ? (0.052 * rho * tz + fr) / (0.052 * tz) : null };
         }).filter(function (p) { return p.ecd != null && isFinite(p.ecd); });
@@ -161216,10 +161221,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // ── D17 method table + the 5.0 methods register ─────────────────────────────────────────────────────────────────
     var METHODS = [
         { key: 'hydr.newtonian.pipe', title: 'Newtonian pipe friction (Fanning, Colebrook turbulent) — the Well Kill bullhead method', status: 'provisional',
-          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986 (§4.6); Colebrook, 1939', test: 'hydr-flow.test.js HYD-NEWT-ID', isDefault: true,
-          note: 'the shipped Well Kill friction copied bit for bit (identity test); the default fluid model of the circulation card' },
+          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986 (§4.6); Colebrook, 1939', test: 'hydr-flow.test.js HYD-NEWT-ID', isDefault: false,
+          note: 'the shipped Well Kill friction copied bit for bit (identity test); provisional like every 5.3 method, so never registered as a default (D17)' },
         { key: 'hydr.newtonian.annulus', title: 'Newtonian annulus friction (757 / 21.1, Colebrook on 0.816·(d2 − d1))', status: 'provisional',
-          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986', test: 'hydr-flow.test.js HYD-NA-1', isDefault: true },
+          source: 'Bourgoyne, Millheim, Chenevert & Young, Applied Drilling Engineering, 1986', test: 'hydr-flow.test.js HYD-NA-1', isDefault: false },
         { key: 'hydr.fit.bingham', title: 'Bingham plastic PV / YP from dial readings (1.0678 lbf/100 ft² per dial unit)', status: 'provisional',
           source: 'Bingham, Fluidity and Plasticity, 1922; API RP 13D, Rheology and Hydraulics of Oil-well Drilling Fluids, 2010', test: 'hydr-rheology.test.js HYD-FIT-1', isDefault: false },
         { key: 'hydr.fit.powerLaw', title: 'Power law, two-region fit (pipe θ600 / θ300, annulus θ100 / θ3)', status: 'provisional',

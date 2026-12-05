@@ -141,7 +141,8 @@ module.exports = [
         assert.ok(!/https?:|www\./i.test(e.source) && /\d{4}|definition|arithmetic/.test(e.source), e.key + ' source cites author / year: ' + e.source);
         assert.ok(e.test && fs.existsSync(path.join(__dirname, String(e.test).split(' ')[0])), e.key + ' names an existing test file: ' + e.test);
       });
-      assert.ok(!rows.some((e) => e.isDefault && e.status === 'verified'), 'no verified claim');
+      assert.ok(!rows.some((e) => e.status === 'verified'), 'no verified claim');
+      assert.ok(!rows.some((e) => e.status === 'provisional' && e.isDefault), 'D17: no provisional hydr.* row is a default: ' + rows.filter((e) => e.status === 'provisional' && e.isDefault).map((e) => e.key));
       assert.strictEqual(M.badge('hydr.turbulent').label, F.LABEL, 'badge text = the D17 label');
       assert.deepStrictEqual(JSON.parse(JSON.stringify(M.warnings())), [], 'no register warning (no duplicate key)');
       assert.strictEqual(H.METHODS.length, keys.length, 'WTS_hydraulics.METHODS mirrors the rows');

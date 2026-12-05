@@ -437,18 +437,16 @@
         _rhMsg(_ok((same ? 'Updated' : 'Saved') + ' "' + _esc(name) + '" (' + RH_MNAME[model] + ').'));
         return { ok: true, id: e.id };
     }
-    function _rhShear(v) {   // a physical shear stress (lbf/100 ft²)
-        return _metric() ? _fmt(v * 0.47880259, 3) + ' Pa' : _fmt(v, 3) + ' lbf/100 ft²';
+    function _rhShear(v) { return _u(v, 'shearStress', 3, 'lbf/100 ft²', 3); }   // a physical shear stress (22-units shearStress)
+    function _rhYp(v) {      // a dial-unit yield point: ×1.0678 into lbf/100 ft², then shearStress (0.51126 Pa per dial unit), never the plain factor on the dial value
+        return _metric() ? _rhShear(v * 1.0678) : _fmt(v, 2) + ' lbf/100 ft² (dial)';
     }
-    function _rhYp(v) {      // a dial-unit yield point: 0.51126 Pa per dial unit in Metric (R-DIAL), never the plain shear-stress factor
-        return _metric() ? _fmt(v * 1.0678 * 0.47880259, 3) + ' Pa' : _fmt(v, 2) + ' lbf/100 ft² (dial)';
-    }
-    function _rhK(v) { return _metric() ? _fmt(v * 0.47880259, 4) + ' Pa·sⁿ' : _fmt(v, 4) + ' lbf·sⁿ/100 ft²'; }
+    function _rhK(v) { return _u(v, 'consistency', 4, 'lbf·sⁿ/100 ft²', 4); }
     function _rhChart(fit) {
         var cv = _byId('cmf_rh_chart');
         var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
         if (!cv || !draw || !cv.getContext) return;
-        var f = _metric() ? 0.47880259 : 1, K0 = 0.0020885, gs = [];
+        var U = G.WTS_units, f = (_metric() && U && U.convertCategory) ? U.convertCategory(1, 'shearStress', 'imperial', 'metric') : 1, K0 = 0.0020885, gs = [];
         for (var k = 0; k <= 40; k++) gs.push(1022 * k / 40);
         var curve = function (fn) { return gs.map(function (g) { return { x: g, y: fn(g) * f }; }); };
         var ds = [{ label: 'Dial readings', color: '#e6edf3', points: true, width: 0, data: RH_R.filter(function (r) { return fit.readings[r[0]] != null; }).map(function (r) { return { x: 1.7033 * r[1], y: 1.0678 * fit.readings[r[0]] * f }; }) },
@@ -470,7 +468,8 @@
         var v = fit.warnings.map(function (w) { return _warn(_esc(w.msg)); }).join('');
         var rss = [['newtonian', 'Newtonian'], ['bingham', 'Bingham plastic'], ['powerLaw', 'Power law (pipe constants)'], ['hb', 'Herschel-Bulkley']].map(function (m) {
             var x = fit.rss[m[0]];
-            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * 0.47880259 * 0.47880259, 3) + ' Pa²' : _fmt(x, 3) + ' (lbf/100 ft²)²')];
+            var cf = _metric() && G.WTS_units && G.WTS_units.convertCategory ? G.WTS_units.convertCategory(1, 'shearStress', 'imperial', 'metric') : 1;
+            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * cf * cf, 3) + ' Pa²' : _fmt(x, 3) + ' (lbf/100 ft²)²')];
         });
         res.innerHTML = v +
             '<div class="rbox"><div class="rbox-title">Rheology Fit</div>' +
