@@ -1791,11 +1791,21 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
 
     // Bourdet derivative d(y)/d(ln x) with smoothing window L (natural-log
     // units); one-sided differences at the ends so the last point is usable.
+    // 5.0 (L4, plan §4.4): when every ln x is finite and non-decreasing (the usual case) the two neighbours
+    // are found with two forward pointers — O(n) — instead of the backward / forward scans, which cost
+    // O(n·k) with k points inside ±L (≈ 10 s at 20k rows). The neighbour test is the same expression
+    // (lx[i] − lx[j] > 0 && ≥ L) on the same doubles, monotone in i and j, so the neighbours and
+    // therefore every derivative value are bit-identical (precedent: the 02 / 33 derivative, dfit-hooks H1).
+    // Any other input (NaN, unsorted superposition time) keeps the original scans.
     function bourdet(x, y, L) {
         var n = x.length, d = new Array(n), i;
         L = isNum(L) && L > 0 ? L : 0;
-        var lx = new Array(n);
-        for (i = 0; i < n; i++) lx[i] = x[i] > 0 ? Math.log(x[i]) : NaN;
+        var lx = new Array(n), mono = true;
+        for (i = 0; i < n; i++) {
+            lx[i] = x[i] > 0 ? Math.log(x[i]) : NaN;
+            if (!isNum(lx[i]) || (i > 0 && lx[i] < lx[i - 1])) mono = false;
+        }
+        if (mono) return _bourdetMono(lx, y, L, d);
         for (i = 0; i < n; i++) {
             d[i] = NaN;
             if (!isNum(lx[i]) || !isNum(y[i])) continue;
@@ -1803,6 +1813,28 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
             var i1 = i - 1, i2 = i + 1;
             while (i1 >= 0 && !(isNum(lx[i1]) && lx[i] - lx[i1] > 0 && lx[i] - lx[i1] >= L)) i1--;
             while (i2 < n && !(isNum(lx[i2]) && lx[i2] - lx[i] > 0 && lx[i2] - lx[i] >= L)) i2++;
+            var hasL = i1 >= 0 && isNum(y[i1]), hasR = i2 < n && isNum(y[i2]);
+            if (hasL && hasR) {
+                var dl1 = lx[i] - lx[i1], dl2 = lx[i2] - lx[i], dlT = dl1 + dl2;
+                d[i] = (y[i] - y[i1]) / dl1 * (dl2 / dlT) + (y[i2] - y[i]) / dl2 * (dl1 / dlT);
+            } else if (hasL) {
+                d[i] = (y[i] - y[i1]) / (lx[i] - lx[i1]);
+            } else if (hasR) {
+                d[i] = (y[i2] - y[i]) / (lx[i2] - lx[i]);
+            }
+        }
+        return d;
+    }
+    function _bourdetMono(lx, y, L, d) {
+        var n = lx.length, i, a = -1, b = 1;
+        // a = the largest j < i with lx[i] − lx[j] > 0 && ≥ L (−1 if none); b = the smallest j > i with the same test.
+        for (i = 0; i < n; i++) {
+            while (a + 1 < i && lx[i] - lx[a + 1] > 0 && lx[i] - lx[a + 1] >= L) a++;
+            if (b < i + 1) b = i + 1;
+            while (b < n && !(lx[b] - lx[i] > 0 && lx[b] - lx[i] >= L)) b++;
+            d[i] = NaN;
+            if (!isNum(y[i])) continue;
+            var i1 = a, i2 = b;
             var hasL = i1 >= 0 && isNum(y[i1]), hasR = i2 < n && isNum(y[i2]);
             if (hasL && hasR) {
                 var dl1 = lx[i] - lx[i1], dl2 = lx[i2] - lx[i], dlT = dl1 + dl2;
@@ -1840,6 +1872,56 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         }
         return out;
     }
+
+    // 5.0 (L4): the same local slope at one point only (identical arithmetic to localLogSlope for that i),
+    // for the unit-slope scan, which stops after the first few points: O(k) per point instead of O(n·k).
+    function _logArrays(x, v) {
+        var lx = new Array(x.length), lv = new Array(x.length);
+        for (var i = 0; i < x.length; i++) { lx[i] = x[i] > 0 ? Math.log(x[i]) : NaN; lv[i] = v[i] > 0 ? Math.log(v[i]) : NaN; }
+        return { lx: lx, lv: lv };
+    }
+    function _localLogSlopeAt(la, i, hw) {
+        var lx = la.lx, lv = la.lv, n = lx.length, j;
+        if (!isNum(lx[i]) || !isNum(lv[i])) return NaN;
+        var xs = [], ys = [];
+        for (j = i; j >= 0 && (!isNum(lx[j]) || lx[i] - lx[j] <= hw); j--) {
+            if (isNum(lx[j]) && isNum(lv[j])) { xs.push(lx[j]); ys.push(lv[j]); }
+        }
+        for (j = i + 1; j < n && (!isNum(lx[j]) || lx[j] - lx[i] <= hw); j++) {
+            if (isNum(lx[j]) && isNum(lv[j])) { xs.push(lx[j]); ys.push(lv[j]); }
+        }
+        if (xs.length < 3) return NaN;
+        var f = linfit(xs, ys);
+        return f.ok ? f.b : NaN;
+    }
+    // 5.0 (L4, plan §4.4 — the 4.6.2 open item): records above N_THIN points are searched for the IARF window
+    // on at most N_THIN log-thinned points (one per equal ln x bin, the sample nearest the bin centre; the first
+    // and last points always kept). Records of N_THIN points or fewer are never thinned (unchanged bit for bit).
+    // Returns the kept indices (increasing) or null. Needs x > 0 and non-decreasing; else null (no thinning).
+    var N_THIN = 2000;
+    function _logThinIdx(x, nMax) {
+        var n = x.length;
+        nMax = nMax || N_THIN;
+        if (n <= nMax) return null;
+        var lx = new Array(n), i;
+        for (i = 0; i < n; i++) {
+            if (!(x[i] > 0) || !isFinite(x[i]) || (i > 0 && x[i] < x[i - 1])) return null;
+            lx[i] = Math.log(x[i]);
+        }
+        var a = lx[0], b = lx[n - 1];
+        if (!(b > a)) return null;
+        var nb = nMax - 2, w = (b - a) / nb, idx = [0], best = -1, bestD = Infinity, curBin = -1;
+        for (i = 1; i < n - 1; i++) {
+            var bin = Math.min(nb - 1, Math.floor((lx[i] - a) / w));
+            if (bin !== curBin) { if (best > 0) idx.push(best); curBin = bin; best = -1; bestD = Infinity; }
+            var dd = Math.abs(lx[i] - (a + (bin + 0.5) * w));
+            if (dd < bestD) { bestD = dd; best = i; }
+        }
+        if (best > 0) idx.push(best);
+        idx.push(n - 1);
+        return idx;
+    }
+    function _pick(arr, idx) { var o = new Array(idx.length); for (var i = 0; i < idx.length; i++) o[i] = arr[idx[i]]; return o; }
 
     function dsHash(ds) {
         if (!ds || !ds.t || !ds.p) return '';
@@ -2490,19 +2572,25 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
             }
         }
         if (i0 < 0) {
-            var fw = findIARFWindow(xw, deriv, opts.windowOpts);
+            // Large records (5.0, L4): the search runs on ≤ N_THIN log-thinned points and its window is mapped back to
+            // the full arrays (the line is fitted on every point inside it). thin = null keeps the original path.
+            var thin = _logThinIdx(xw), xwS = thin ? _pick(xw, thin) : xw, derivS = thin ? _pick(deriv, thin) : deriv;
+            if (thin) res.windowSearch = { thinned: true, n: t.length, searched: thin.length };
+            var fw = findIARFWindow(xwS, derivS, opts.windowOpts);
             // Noisy data (4.7, audit prism-09): the ±10 % band and the 0.1 slope tolerance are met only by short stretches, so
             // the window shrinks to under a cycle at the earliest times although the plateau runs for several cycles. When the
             // derivative scatter is above 2 %, the search is repeated on a smoother derivative (L ≥ 0.5) with tolerances
             // scaled to that scatter; the longer window is used when it is at least a quarter cycle longer and its plateau
             // agrees with the first one within the noise. Clean data never take this path (no change to their window).
             if (!opts.windowOpts && (!fw.found || fw.cycles < 1.5)) {
-                var nz1 = _derivNoise(xw, deriv);
+                var nz1 = _derivNoise(xwS, derivS);
                 if (isNum(nz1) && nz1 > 0.02) {
-                    var L2 = Math.max(L, 0.5), d2 = bourdet(xw, y, L2), nz2 = _derivNoise(xw, d2);
+                    var L2 = Math.max(L, 0.5), d2 = bourdet(xw, y, L2);
+                    if (thin) d2 = _pick(d2, thin);
+                    var nz2 = _derivNoise(xwS, d2);
                     var nzU = isNum(nz2) ? nz2 : nz1;
-                    var fw2 = findIARFWindow(xw, d2, { bandTol: Math.min(0.25, Math.max(0.10, 2.5 * nzU)), slopeTol: Math.min(0.3, Math.max(0.1, 4 * nzU)), minCycles: 1.0 });
-                    var pl1 = fw.found ? median(deriv.slice(fw.i0, fw.i1 + 1)) : NaN, pl2 = fw2.found ? median(d2.slice(fw2.i0, fw2.i1 + 1)) : NaN;
+                    var fw2 = findIARFWindow(xwS, d2, { bandTol: Math.min(0.25, Math.max(0.10, 2.5 * nzU)), slopeTol: Math.min(0.3, Math.max(0.1, 4 * nzU)), minCycles: 1.0 });
+                    var pl1 = fw.found ? median(derivS.slice(fw.i0, fw.i1 + 1)) : NaN, pl2 = fw2.found ? median(d2.slice(fw2.i0, fw2.i1 + 1)) : NaN;
                     var agree = !fw.found || (isNum(pl1) && isNum(pl2) && Math.abs(pl2 / pl1 - 1) <= Math.max(0.05, 2.5 * nzU));
                     if (fw2.found && fw2.cycles >= (fw.found ? fw.cycles : 0) + 0.25 && agree) {
                         res.windowNoise = { scatter: nzU, L: L2, firstCycles: fw.found ? fw.cycles : 0 };
@@ -2512,7 +2600,7 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
                     }
                 }
             }
-            if (fw.found) { i0 = fw.i0; i1 = fw.i1; winFound = true; }
+            if (fw.found) { i0 = thin ? thin[fw.i0] : fw.i0; i1 = thin ? thin[fw.i1] : fw.i1; winFound = true; }
             else {
                 var tEnd = t[t.length - 1];
                 i1 = t.length - 1; i0 = i1;
@@ -2549,6 +2637,10 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         }
         if (!pos(h)) missing.push('h');
         var k = (isNum(kh) && pos(h)) ? kh / h : NaN;
+        // 5.0 (L4, prism-17): a value that is entered but not positive is named (it is not just "missing").
+        var badVals = [];
+        [['h', h], ['B', B], ['mu', mu]].forEach(function (kv) { if (isNum(kv[1]) && !(kv[1] > 0)) badVals.push(kv[0] + ' = ' + kv[1]); });
+        if (badVals.length) res.warnings.push('Invalid input ' + badVals.join(', ') + ' (must be > 0): k and S are not computed. Correct it in Well & Test.');
         // Porosity is a fraction: φ ≥ 1 is invalid (the core resolver lists it as missing too), so
         // skin is not computed from it (4.7, audit prism-04).
         var phiOk = pos(phi) && phi < 1;
@@ -2596,8 +2688,12 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
             }
             if (isNum(kh) && isNum(khLL)) cross.khDiffPct = Math.abs(kh - khLL) / khLL * 100;
             if (isNum(S) && isNum(cross.S_ll)) cross.dS = Math.abs(S - cross.S_ll);
-            cross.pass = (isNum(cross.khDiffPct) ? cross.khDiffPct <= 5 : true) && (isNum(cross.dS) ? cross.dS <= 0.3 : true) &&
-                (isNum(cross.khDiffPct) || isNum(cross.dS));
+            // 5.0 (L4, audit prism-17): nothing compared (k or S not computable, e.g. μ missing) → pass = null and no
+            // "disagree" warning; before, pass was false and the warning read "kh —, ΔS —".
+            cross.compared = isNum(cross.khDiffPct) || isNum(cross.dS);
+            cross.pass = cross.compared
+                ? ((isNum(cross.khDiffPct) ? cross.khDiffPct <= 5 : true) && (isNum(cross.dS) ? cross.dS <= 0.3 : true))
+                : null;
             if (cross.pass === false) {
                 res.warnings.push('Straight-line and derivative-plateau results disagree (kh ' +
                     (isNum(cross.khDiffPct) ? cross.khDiffPct.toFixed(1) + ' %' : '—') + ', ΔS ' +
@@ -2607,10 +2703,12 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
 
         // ── Unit slope (wellbore storage) ────────────────────────
         var us = { found: false };
-        var lsl = localLogSlope(t, y, 0.2);
+        // per-point local slope, evaluated only where the scan looks (same values as localLogSlope(t, y, 0.2))
+        var lsa = _logArrays(t, y);
         var run = [];
         for (var u = 0; u < t.length; u++) {
-            if (isNum(lsl[u]) && Math.abs(lsl[u] - 1) <= 0.1) run.push(u);
+            var lslU = _localLogSlopeAt(lsa, u, 0.2);
+            if (isNum(lslU) && Math.abs(lslU - 1) <= 0.1) run.push(u);
             else if (run.length) break;
             else if (u >= 2) break;         // storage must be at the start of the period
         }
@@ -2712,6 +2810,10 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         res.C = us.found ? us.C : NaN; res.CD = us.found && isNum(us.CD) ? us.CD : NaN;
         res.unitSlope = us; res.tIARF = tIARF;
         res.crossCheck = cross;
+        // 5.0 (L4, prism-15 / prism-17 plumbing): one flag consumers (rail, report) can show next to k / S / FE without
+        // parsing the warning text — true when the window is the last-cycle fallback, the plateau check failed, or the
+        // window starts before the end of storage.
+        res.indicative = !winFound || cross.pass === false || (isNum(tIARF) && t[i0] < 0.5 * tIARF);
         res.pRef = pRef; res.yRef = firstNum(adata.pRef); res.pRefSource = src || null; res.pbar = pbar; res.pwf = pwf;
         if (pseudo) {
             res.dm1hr = Y1; res.dmStar = (qn === 0) ? a : NaN;
@@ -2964,9 +3066,9 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         html += '</table></div>';
         var c = r.crossCheck || {};
         if (isNum(c.dpPrime_r)) {
-            var okCls = c.pass ? 'prism-sl-ok' : 'prism-sl-bad';
+            var okCls = c.pass ? 'prism-sl-ok' : (c.pass === null ? '' : 'prism-sl-bad');
             html += '<div id="prism_sl_cross" style="margin-top:6px">' +
-                '<span class="prism-sl-badge ' + okCls + '">' + (c.pass ? '✓' : '✗') + ' Derivative-plateau check</span>' +
+                '<span class="prism-sl-badge ' + okCls + '">' + (c.pass ? '✓' : (c.pass === null ? '—' : '✗')) + ' Derivative-plateau check' + (c.pass === null ? ' (not compared: k / S not computed)' : '') + '</span>' +
                 '<span class="prism-sl-badge">plateau Δp′ ' + _fmt(c.dpPrime_r, 4) + ' psi</span>' +
                 '<span class="prism-sl-badge">k ' + _fmt(c.k_ll, 4) + ' md (' + (isNum(c.khDiffPct) ? c.khDiffPct.toFixed(1) + ' %' : '—') + ')</span>' +
                 '<span class="prism-sl-badge">S ' + _fmt(c.S_ll, 3) + ' (ΔS ' + (isNum(c.dS) ? c.dS.toFixed(2) : '—') + ')</span></div>';
@@ -3305,6 +3407,8 @@ try { if (G.PRiSM_state || _storage()) G.PRiSM_restoreState(); } catch (e) { /* 
         bourdet: bourdet,
         localLogSlope: localLogSlope,
         findIARFWindow: findIARFWindow,
+        logThinIdx: _logThinIdx,          // 5.0 (L4): large-record window search
+        N_THIN: N_THIN,
         supX: supX,
         linfit: linfit,
         postDrawHook: _postDraw,
@@ -4696,7 +4800,7 @@ function PRiSM_rtaData(ds, well, opts) {
         mFn = _mpFunction(w, pMax);
         if (mFn) {
             pseudo = true;
-            warnings.push('Gas: pseudo-pressure Δm(p) is used; material-balance pseudo-time is not applied yet (tc uses real time), so boundary-dominated results are approximate.');
+            warnings.push('Gas: pseudo-pressure Δm(p) is used; the RTA plots keep real time (tc = Gp/q); the flowing material balance and the dimensionless plot use material-balance pseudo-time at the p/z average pressure (provisional — not verified against a published example).');
         } else {
             warnings.push('Gas: m(p) is unavailable (needs gas gravity and temperature) — plain Δp in psi is used.');
         }
@@ -4718,7 +4822,7 @@ function PRiSM_rtaData(ds, well, opts) {
         if (!(dp > 0)) { nNeg++; continue; }
         var tc = NpAll[k2] / qa[k2];
         if (!(tc > 0)) continue;
-        pts.push({ t: r.t, tc: tc, q: qa[k2], p: r.p, dp: dp, Np: NpAll[k2], i: r.i });
+        pts.push({ t: r.t, tc: tc, q: qa[k2], p: r.p, dp: dp, Np: NpAll[k2], i: r.i, k: k2 });
     }
     if (nShut) warnings.push(nShut + ' point(s) with no flow were skipped (they still count in the cumulative).');
     if (nNeg) warnings.push(nNeg + ' point(s) with Δp ≤ 0 were skipped — check pi and the test type.');
@@ -4749,7 +4853,24 @@ function PRiSM_rtaData(ds, well, opts) {
     var units = _rateUnits(w.fluid);
     var missing = ['B', 'mu', 'ct', 'h', 'phi', 'rw'].filter(function (k3) { return !_pos(+w[k3]); });
     var qs = pts.map(function (o) { return o.q; }), dps = pts.map(function (o) { return o.dp; });
+    // 5.0 (L4): gas material-balance pseudo-time (52 PRiSM_gas_pseudoTime, provisional) — additive fields only
+    // (tca, dpn, gasPT); tc and every existing series stay real-time as before.
+    var gasPT = null, tcaArr = null, dpnArr = null;
+    if (pseudo && typeof G.PRiSM_gas_pseudoTime === 'function') {
+        try {
+            var gds = { t: rowsQ.map(function (r) { return r.t * 24; }), q: qa, p: rowsQ.map(function (r) { return r.p; }) };
+            var gr = G.PRiSM_gas_pseudoTime(gds, { pi: pi, T_F: w.T_F, T_res: w.T_res, T_R: w.T_R, sg: w.sg, SG_g: w.SG_g, ct: w.ct, Sg: w.Sg },
+                { bdfFrom: _num(opts.bdfFrom) ? opts.bdfFrom : undefined });
+            if (gr && gr.ok && _pos(gr.ppNorm_i)) {
+                gasPT = { ok: true, G_mscf: gr.G_mscf, iterations: gr.iterations, converged: gr.converged, ct_i: gr.ct_i, mu_i: gr.mu_i, Z_i: gr.Z_i,
+                          Bg_i: gr.Bg_i, Sg: gr.Sg, ppNorm_i: gr.ppNorm_i, verified: false, label: gr.label, method: gr.method, warnings: gr.warnings };
+                tcaArr = pts.map(function (o) { return gr.tca_h[o.k] / 24; });
+                dpnArr = pts.map(function (o) { return o.dp * gr.ppNorm_i; });
+            } else gasPT = { ok: false, reason: (gr && gr.reason) || 'pseudo-time not available', verified: false };
+        } catch (eG) { gasPT = { ok: false, reason: String(eG && eG.message || eG), verified: false }; }
+    }
     return {
+        tca: tcaArr, dpn: dpnArr, gasPT: gasPT,
         ok: true, n: n, fluid: w.fluid, pseudo: pseudo, injection: inj,
         pi: pi, piSource: piSource, L: L, well: w, missing: missing, units: units,
         dpUnit: pseudo ? 'psi²/cp' : 'psi',
@@ -4780,7 +4901,7 @@ function _selectByRange(v, lo, hi) {
 function PRiSM_rtaFMB(rta, opts) {
     opts = opts || {};
     if (!rta || !rta.ok) return { ok: false, reason: (rta && rta.reason) || 'No rate-transient data.' };
-    if (rta.pseudo) return { ok: false, reason: 'Gas flowing material balance needs material-balance pseudo-time, which is not available yet — oil and water only.' };
+    if (rta.pseudo) return _gasFMB(rta, opts);
     var w = rta.well, ct = _pos(opts.ct) ? +opts.ct : (_pos(+w.ct) ? +w.ct : null);
     if (!ct) return { ok: false, reason: 'Total compressibility ct is missing — set it in Well & Test on the Data step.' };
     var n = rta.n, x = [], y = [], warnings = [];
@@ -4837,6 +4958,69 @@ function PRiSM_rtaFMB(rta, opts) {
             out.k = out.kh / h;
         }
     } else { if (!_pos(mu)) out.missing.push('mu'); if (!_pos(rw)) out.missing.push('rw'); }
+    if (out.missing.length) warnings.push('Missing well inputs (' + out.missing.join(', ') + ') — area and permeability cannot be computed.');
+    if (!_num(opts.S)) warnings.push('kh assumes zero skin (enter S to refine).');
+    return out;
+}
+
+// 5.0 (L4): gas flowing material balance on material-balance pseudo-time (52 PRiSM_gas_pseudoTime) and normalised
+// pseudo-pressure Δp_p = (μZ/2p)_i·Δm(p): q/Δp_p vs q·t_ca/(ct_i·Δp_p) → x-intercept G (Mscf); Vp = G·Bg_i/Sg,
+// A = 5.615·Vp/(h·φ), kh = 141.2·Bg_i·μ_i/b_pss·[ln(re/rwa) − ¾]. Provisional (D17): verified:false and the label.
+var RTA_PROVISIONAL = 'provisional — not verified against a published example';
+function _gasFMB(rta, opts) {
+    var gp = rta.gasPT;
+    if (!gp || !gp.ok || !_isArr(rta.tca) || !_isArr(rta.dpn)) {
+        return { ok: false, gas: true, verified: false, reason: 'Gas flowing material balance needs material-balance pseudo-time (gas gravity, temperature and pi): ' + ((gp && gp.reason) || 'not available') + '.' };
+    }
+    var n = rta.n, x = [], y = [], warnings = [RTA_PROVISIONAL + ' (gas material-balance pseudo-time and flowing material balance).'];
+    (gp.warnings || []).forEach(function (wv) { warnings.push(wv); });
+    var ct = _pos(opts.ct) ? +opts.ct : gp.ct_i;
+    if (!_pos(ct)) return { ok: false, gas: true, verified: false, reason: 'Total compressibility at pi is not defined.' };
+    var rnpn = [];
+    for (var i = 0; i < n; i++) { x.push(rta.q[i] * rta.tca[i] / (ct * rta.dpn[i])); y.push(rta.q[i] / rta.dpn[i]); rnpn.push(rta.dpn[i] / rta.q[i]); }
+    var sel = null, method;
+    if (_num(opts.tcMin) || _num(opts.tcMax)) {
+        sel = _selectByRange(rta.tca, _num(opts.tcMin) ? opts.tcMin : 0, _num(opts.tcMax) ? opts.tcMax : Infinity);
+        method = 'manual t_ca window';
+    } else {
+        var lnT = rta.tca.map(Math.log), d = _logDeriv(lnT, rnpn, rta.L), sl = _llSlope(lnT, d, 0.2);
+        var blocks = _blocks(sl.map(function (s) { return s >= 0.85; }));
+        var minLen = Math.max(5, Math.ceil(0.08 * n));
+        for (var b = blocks.length - 1; b >= 0; b--) {
+            if (blocks[b][1] - blocks[b][0] + 1 >= minLen) {
+                var end = (blocks[b][1] >= n - 4) ? n - 1 : blocks[b][1];
+                sel = []; for (var k = blocks[b][0]; k <= end; k++) sel.push(k);
+                method = 'auto: unit-slope derivative on t_ca (boundary-dominated flow)';
+                break;
+            }
+        }
+        if (!sel) {
+            sel = []; for (var k2 = Math.floor(0.7 * n); k2 < n; k2++) sel.push(k2);
+            method = 'auto: last 30 % of points';
+            warnings.push('Boundary-dominated flow is not clearly identified — the last 30 % of points were used.');
+        }
+    }
+    if (sel.length < 3) return { ok: false, gas: true, verified: false, x: x, y: y, reason: 'Fewer than 3 points in the material-balance window.' };
+    var reg = _linreg(sel.map(function (k3) { return x[k3]; }), sel.map(function (k3) { return y[k3]; }));
+    if (!reg || !(reg.slope < 0) || !(reg.intercept > 0)) {
+        return { ok: false, gas: true, verified: false, idx: sel, method: method, x: x, y: y, reason: 'No boundary-dominated decline on the selected points (q/Δp_p must fall as q·t_ca/(ct·Δp_p) grows).' };
+    }
+    var Gm = -reg.intercept / reg.slope, bpss = 1 / reg.intercept;
+    var S = _num(opts.S) ? +opts.S : 0, w = rta.well, h = +w.h, phi = +w.phi, rw = +w.rw;
+    var Bg = gp.Bg_i, mu = gp.mu_i, Sg = _pos(gp.Sg) ? gp.Sg : 1;
+    var out = {
+        ok: true, gas: true, verified: false, label: RTA_PROVISIONAL, n: sel.length, idx: sel, method: method, slope: reg.slope, intercept: reg.intercept, r2: reg.r2,
+        x: x, y: y, X: Gm, G_mscf: Gm, G_mmscf: Gm / 1000, N: null, Sw: 1 - Sg, S: S, ct: ct, b_pss: bpss, Bg_i: Bg, mu_i: mu,
+        Vp_rb: null, A_ft2: null, A_acres: null, re_ft: null, kh: null, k: null, warnings: warnings, missing: [], iterG_mscf: gp.G_mscf
+    };
+    if (_pos(Bg)) out.Vp_rb = Gm * Bg / Sg;
+    if (out.Vp_rb && _pos(h) && _pos(phi)) {
+        out.A_ft2 = 5.615 * out.Vp_rb / (h * phi); out.A_acres = out.A_ft2 / 43560; out.re_ft = Math.sqrt(out.A_ft2 / Math.PI);
+    } else { if (!_pos(h)) out.missing.push('h'); if (!_pos(phi)) out.missing.push('phi'); }
+    if (out.re_ft && _pos(mu) && _pos(rw) && _pos(Bg)) {
+        var lnTerm = Math.log(out.re_ft / (rw * Math.exp(-S))) - 0.75;
+        if (lnTerm > 0) { out.kh = 141.2 * Bg * mu / bpss * lnTerm; out.k = _pos(h) ? out.kh / h : null; }
+    } else if (!_pos(rw)) out.missing.push('rw');
     if (out.missing.length) warnings.push('Missing well inputs (' + out.missing.join(', ') + ') — area and permeability cannot be computed.');
     if (!_num(opts.S)) warnings.push('kh assumes zero skin (enter S to refine).');
     return out;
@@ -4922,11 +5106,11 @@ function PRiSM_rtaAG(rta, opts) {
     var kh = _pos(opts.kh) ? +opts.kh : (fmb && fmb.ok ? fmb.kh : null);
     var k = _pos(opts.k) ? +opts.k : (fmb && fmb.ok ? fmb.k : null);
     var A = _pos(opts.A_ft2) ? +opts.A_ft2 : (fmb && fmb.ok ? fmb.A_ft2 : null);
+    if (rta.pseudo) return _gasAG(rta, fmb, kh, k, A);
     var w = rta.well, B = +w.B, mu = +w.mu, phi = +w.phi, ct = +w.ct;
     if (!_pos(kh) || !_pos(k) || !_pos(A) || !_pos(B) || !_pos(mu) || !_pos(phi) || !_pos(ct)) {
         return { ok: false, reason: 'The dimensionless plot needs k·h and the drainage area — available once the flowing material balance finds a boundary-dominated trend (and B, μ, φ, ct are set).' };
     }
-    if (rta.pseudo) return { ok: false, reason: 'Gas dimensionless rate needs pseudo-time — not available yet.' };
     var cq = 141.2 * B * mu / kh, ctA = 0.0002637 * k * 24 / (phi * mu * ct * A);
     var bD = (fmb && fmb.ok && _pos(fmb.b_pss)) ? kh * fmb.b_pss / (141.2 * B * mu) : null;
     return {
@@ -4935,6 +5119,29 @@ function PRiSM_rtaAG(rta, opts) {
         qD: rta.qdp.map(function (v) { return cq * v; }),
         qDi: rta.qdpi.map(function (v) { return cq * v; }),
         qDid: rta.qdpid.map(function (v) { return cq * v; })
+    };
+}
+
+// 5.0 (L4): gas Agarwal–Gardner plot on material-balance pseudo-time and normalised pseudo-pressure (provisional).
+function _gasAG(rta, fmb, kh, k, A) {
+    var gp = rta.gasPT, w = rta.well, phi = +w.phi;
+    if (!gp || !gp.ok || !_isArr(rta.tca)) return { ok: false, verified: false, reason: 'Gas dimensionless rate needs material-balance pseudo-time (gas gravity, temperature and pi).' };
+    var Bg = gp.Bg_i, mu = gp.mu_i, ct = gp.ct_i;
+    if (!_pos(kh) || !_pos(k) || !_pos(A) || !_pos(Bg) || !_pos(mu) || !_pos(phi) || !_pos(ct)) {
+        return { ok: false, verified: false, reason: 'The dimensionless plot needs k·h and the drainage area — available once the gas flowing material balance finds a boundary-dominated trend (and h, φ, rw are set).' };
+    }
+    var cq = 141.2 * Bg * mu / kh, ctA = 0.0002637 * k * 24 / (phi * mu * ct * A), n = rta.n;
+    var qn = [], qi = [], qid = [], I = 0;
+    for (var j = 0; j < n; j++) {
+        var v = rta.q[j] / rta.dpn[j];
+        if (j === 0) I = v * rta.tca[0]; else I += 0.5 * (v + qn[j - 1]) * (rta.tca[j] - rta.tca[j - 1]);
+        qn.push(v); qi.push(I / rta.tca[j]); qid.push(I / rta.tca[j] - v);
+    }
+    var bD = (fmb && fmb.ok && _pos(fmb.b_pss)) ? kh * fmb.b_pss / (141.2 * Bg * mu) : null;
+    return {
+        ok: true, gas: true, verified: false, label: RTA_PROVISIONAL, kh: kh, k: k, A_ft2: A, bD: bD,
+        tDA: rta.tca.map(function (t) { return ctA * t; }),
+        qD: qn.map(function (v) { return cq * v; }), qDi: qi.map(function (v) { return cq * v; }), qDid: qid.map(function (v) { return cq * v; })
     };
 }
 
@@ -5383,7 +5590,7 @@ function _drawRtaPlot(canvas, key, rta, extra, opts) {
             { x: rta.tc, y: rta.rnpd, color: T.green, label: 'RNP′ (derivative)' },
             { x: rta.tc, y: rta.rnpid, color: T.purple, type: 'hollow', label: 'RNPi′ (integral-derivative)' }
         ];
-        if (fmb.ok && _pos(fmb.ct) && _pos(fmb.X)) {
+        if (fmb.ok && !fmb.gas && _pos(fmb.ct) && _pos(fmb.X)) {
             var gx = [], gy = [];
             for (i = 0; i <= 60; i++) { var tcv = rta.tc[0] * Math.pow(rta.tc[rta.n - 1] / rta.tc[0], i / 60); gx.push(tcv); gy.push(fmb.b_pss + tcv / (fmb.ct * fmb.X)); }
             spec.series.push({ x: gx, y: gy, color: T.blue, type: 'line', dash: [6, 4], width: 1.5, label: 'Boundary-dominated line (FMB)', range: false });
@@ -5396,7 +5603,7 @@ function _drawRtaPlot(canvas, key, rta, extra, opts) {
             { x: rta.tc, y: rta.qdpi, color: T.blue, label: '(q/Δp)i integral' },
             { x: rta.tc, y: rta.qdpid, color: T.green, type: 'hollow', label: '(q/Δp)id integral-derivative' }
         ];
-        if (fmb.ok && _pos(fmb.ct) && _pos(fmb.X)) {
+        if (fmb.ok && !fmb.gas && _pos(fmb.ct) && _pos(fmb.X)) {
             var bx = [], by = [], byi = [], cX = fmb.ct * fmb.X;
             for (i = 0; i <= 60; i++) {
                 var tv = rta.tc[0] * Math.pow(rta.tc[rta.n - 1] / rta.tc[0], i / 60);
@@ -5408,7 +5615,7 @@ function _drawRtaPlot(canvas, key, rta, extra, opts) {
     } else if (key === 'ag') {
         var ag = PRiSM_rtaAG(rta, { fmb: fmb });
         if (!ag.ok) { spec.message = ag.reason; return _drawChart(canvas, spec, opts); }
-        spec.xKind = 'log'; spec.yKind = 'log'; spec.xLabel = 'tDA (dimensionless area time)'; spec.yLabel = 'qD';
+        spec.xKind = 'log'; spec.yKind = 'log'; spec.xLabel = ag.gas ? 'tDA on material-balance pseudo-time (provisional)' : 'tDA (dimensionless area time)'; spec.yLabel = 'qD';
         spec.series = [
             { x: ag.tDA, y: ag.qD, color: T.accent, label: 'qD' },
             { x: ag.tDA, y: ag.qDi, color: T.blue, label: 'qDi integral' },
@@ -5422,18 +5629,19 @@ function _drawRtaPlot(canvas, key, rta, extra, opts) {
         spec.notes = ['k·h ' + _fmt(ag.kh, 3) + ' md·ft · A ' + _fmt(ag.A_ft2 / 43560, 3) + ' acres (from FMB)'];
     } else if (key === 'fmb') {
         if (!fmb.ok && !_isArr(fmb.x)) { spec.message = fmb.reason; return _drawChart(canvas, spec, opts); }
-        var xAll = fmb.x || [], idx = fmb.idx || [];
+        var xAll = fmb.x || [], idx = fmb.idx || [], yAll = (fmb.gas && _isArr(fmb.y)) ? fmb.y : rta.qdp;
         spec.xKind = 'lin'; spec.yKind = 'lin'; spec.xZero = true; spec.yZero = true;
-        spec.xLabel = 'Np/(ct·Δp), ' + rta.units.vol;
-        spec.yLabel = 'q/Δp, ' + rta.units.rate + '/psi';
+        spec.xLabel = fmb.gas ? 'q·t_ca/(ct_i·Δp_p), Mscf (pseudo-time, provisional)' : 'Np/(ct·Δp), ' + rta.units.vol;
+        spec.yLabel = fmb.gas ? 'q/Δp_p, Mscf/d/psi (normalised pseudo-pressure)' : 'q/Δp, ' + rta.units.rate + '/psi';
         spec.series = [
-            { x: xAll, y: rta.qdp, color: T.text3, r: 2.2, label: 'All points' },
-            { x: pick(xAll, idx), y: pick(rta.qdp, idx), color: T.accent, r: 3.2, label: 'Boundary-dominated' }
+            { x: xAll, y: yAll, color: T.text3, r: 2.2, label: 'All points' },
+            { x: pick(xAll, idx), y: pick(yAll, idx), color: T.accent, r: 3.2, label: 'Boundary-dominated' }
         ];
         if (fmb.ok) {
             spec.series.push({ x: [0, fmb.X], y: [fmb.intercept, 0], color: T.blue, type: 'line', dash: [6, 4], width: 1.5, label: 'Fit', range: false });
             spec.extraX = [fmb.X]; spec.extraY = [fmb.intercept];
-            spec.notes = ['N ≈ ' + _fmt(fmb.N, 4) + ' ' + rta.units.vol + (fmb.k ? ' · k ≈ ' + _fmt(fmb.k, 3) + ' md' : '')];
+            spec.notes = [fmb.gas ? ('G ≈ ' + _fmt(fmb.G_mmscf, 4) + ' MMscf' + (fmb.k ? ' · k ≈ ' + _fmt(fmb.k, 3) + ' md' : '') + ' — ' + RTA_PROVISIONAL)
+                                  : ('N ≈ ' + _fmt(fmb.N, 4) + ' ' + rta.units.vol + (fmb.k ? ' · k ≈ ' + _fmt(fmb.k, 3) + ' md' : ''))];
         } else {
             spec.notes = [fmb.reason];
         }
@@ -5783,11 +5991,11 @@ function _fmbCardHTML(fmb, o, rta) {
     if (!fmb.ok) return h + _notes([fmb.reason]) + '</div>';
     var u = rta.units;
     h += '<div class="prism-kv-grid">' +
-        _kv('Oil in place N', _fmt(fmb.N, 5), _esc(u.vol), true) +
+        (fmb.gas ? _kv('Gas in place G', _fmt(fmb.G_mmscf, 5), 'MMscf', true) : _kv('Oil in place N', _fmt(fmb.N, 5), _esc(u.vol), true)) +
         _kv('Pore volume', _fmt(fmb.Vp_rb, 5), 'RB') +
         _kv('Drainage area', _fmt(fmb.A_acres, 4), 'acres · re ' + _fmt(fmb.re_ft, 4) + ' ft') +
         _kv('k·h', _fmt(fmb.kh, 4), 'md·ft · k ' + _fmt(fmb.k, 4) + ' md') +
-        _kv('b_pss', _fmt(fmb.b_pss, 4), 'psi/(' + _esc(u.rate) + ')') +
+        _kv('b_pss', _fmt(fmb.b_pss, 4), 'psi/(' + _esc(u.rate) + ')' + (fmb.gas ? ' (normalised pseudo-pressure)' : '')) +
         _kv('Points used', String(fmb.n), 'R² ' + _fmt(fmb.r2, 4)) +
         '</div><div class="prism-muted">' + _esc(fmb.method) + '</div>' + _notes(fmb.warnings);
     return h + '</div>';
@@ -5936,6 +6144,8 @@ G.PRiSM_declineResultsHTML = PRiSM_declineResultsHTML;
 G.PRiSM_renderDeclineResultsPanel = PRiSM_renderDeclineResultsPanel;
 G.PRiSM_rtaData = PRiSM_rtaData;
 G.PRiSM_rtaFMB = PRiSM_rtaFMB;
+G.PRiSM_rtaDrawChart = _drawChart;      // 5.0 (L4): the same chart for the type-curve panel of 35-rta-tc.js
+G.PRiSM_rtaWhen = _whenRta;             // 5.0 (L4): the RTA panel's visibility rule, shared with the type-curve panel
 G.PRiSM_rtaLinearFlow = PRiSM_rtaLinearFlow;
 G.PRiSM_rtaAG = PRiSM_rtaAG;
 G.PRiSM_rtaSummary = PRiSM_rtaSummary;
@@ -6011,22 +6221,733 @@ if (typeof G.addEventListener === 'function' && !G.__prismWp12Listeners) {
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 35-rta-tc ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/35-rta-tc.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.4, fixture _v5-l4-shapes.js). Lane L4 replaces this file.
-// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
-// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// =============================================================================
+// PRiSM — 35-rta-tc.js  (Round 8, release 5.0 lane L4 — docs/V5-PLAN.md §3.4, §4.4; fixture tests/_v5-l4-shapes.js)
+// Decline type curves (stems), overlay match and production-data QC for rate-transient analysis
+// =============================================================================
+//
+// PUBLIC API (window.*)
+//   PRiSM_rtaTC.stems(family, opts) → STEM[]           pure; cached by (family, reD, b, n, tDd list)
+//   PRiSM_rtaTC.match(rtaData?, opts) → MATCH          auto (or manual: opts.logTM / logRM) overlay match; stores st.rtaMatch
+//   PRiSM_rtaTC.results(rtaData, spec) → MATCH         parameters for one match point (used while dragging)
+//   PRiSM_rtaTC.data(rtaData, family) → {x, y, …}      the data series each family is matched on
+//   PRiSM_rtaTC.qc(ds?) → {ok, findings:[{code, rows, text}]}   production-data QC
+//   PRiSM_rtaTC.FAMILIES, .LABEL, .CONVENTION, .renderPanel(host)
+//   Tab-2 panel "Decline type-curve match (provisional)" (C7) and a report block (PRiSM_reportSectionsExtra).
+//
+// FAMILIES AND THE ONE DIMENSIONLESS CONVENTION PER PLOT (named on the plot)
+//   reD = re / rwa (rwa = rw·e^−S); radial stems from the closed-circle Laplace kernel p̄wD(s) of 53
+//   (PRiSM_autoInterp.kernels.closedCircleLap, constant rate, van Everdingen & Hurst 1949), inverted by Stehfest N = 16.
+//   fetkovich       constant pwf: q̄D = 1/(s²·p̄wD); tDd = tD / [½(reD² − 1)(ln reD − ½)], qDd = qD·(ln reD − ½);
+//                   x = real time; transient stems end at tDd = 1, depletion stems = Arps in dimensionless form
+//                   qDd = (1 + b·tDd)^(−1/b) (b = 0: e^−tDd) — Fetkovich (1980).
+//   blasingame      constant-rate kernel on material-balance time: qDd = (ln reD − ½)/pwD, same tDd; rate integral
+//                   qDdi = (1/tDd)∫qDd, integral-derivative qDdid = qDdi − qDd; x = tc = Np/q — Palacio & Blasingame (1993).
+//                   The Arps stems (with their integrals) are drawn for reference; the harmonic one is the
+//                   boundary-dominated stem in material-balance time.
+//   agarwalGardner  qD = 1/pwD, tDA = tD/(π·reD²) (A = π·re²); qDi, qDid as above; x = tc — Agarwal et al. (1999).
+//   npi             normalised pressure integral: pDd = pwD/(ln reD − ½) = 1/qDd(blasingame), pDdi = (1/tDd)∫pDd
+//                   (∫pwD from p̄wD/s, exact), pDdid = pDd − pDdi; data RNPi vs tc — Blasingame, McCray & Johnston (1991).
+//                   For npi the STEM fields qDd / qDdi / qDdid hold pDd / pDdi / pDdid (stem.quantity = 'pressure').
+//
+// MATCH → PARAMETERS (oil; gas uses B = Bg_i, μ = μ_i, ct = Sg·cg_i, normalised pseudo-pressure and material-balance
+// pseudo-time from 52; TM = tDd/t (t in days), RM = qDd/(q/Δp) (npi: pDd/(Δp/q)))
+//   fetkovich / blasingame:  kh = 141.2·B·μ·(ln reD − ½)/RM,  Vp/B = 1/(ct·TM·RM) STB,  N = (1 − Sw)·Vp/B
+//   npi:                     kh = 141.2·B·μ·(ln reD − ½)·RM,  Vp/B = RM/(ct·TM)
+//   agarwalGardner:          kh = 141.2·B·μ/RM,  A = 0.0063288·k/(φ·μ·ct·TM),  Vp/B = A·h·φ/(5.615·B)
+//   A = 5.615·Vp/(h·φ), re = √(A/π), rwa = re/reD, S = ln(rw/rwa); gas: G = 1/(cg_i·TM·RM) (= Sg·Vp/Bg_i).
+//   Dynamic drainage area (derived): A_inv(t) = π·min(r_inv, re)², r_inv = √(k·t_h/(948·φ·μ·ct)).
+//
+// D17: no published worked example of these stems, matches or gas forms is pinned in the repo — every stem and match is
+// verified:false and carries LABEL; Arps stays the default decline (35 PRiSM_fitDecline / the decline workflow).
+// Units: field (psia, STB/d | Mscf/d, md, ft, cp, 1/psi); time in days inside this file (35 convention).
+// No timers, no polling, no function wrapping; every cross-module call is resolved at call time.
+// =============================================================================
+
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_rtaTC' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L4)'], warnings: [] }; }
-    if (G.PRiSM_rtaTC && !G.PRiSM_rtaTC.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true };
-    ns.stems = function () { return NB('stems'); };
-    ns.match = function () { return NB('match'); };
-    ns.qc = function () { return NB('qc'); };
+
+    var LABEL = 'provisional — not verified against a published example';
+    var FAMILIES = ['fetkovich', 'blasingame', 'agarwalGardner', 'npi'];
+    var CONVENTION = {
+        fetkovich: 'Fetkovich: tDd = tD/[½(reD²−1)(ln reD−½)], qDd = qD·(ln reD−½), constant pwf, real time; reD = re/rwa',
+        blasingame: 'Blasingame: tDd = tD/[½(reD²−1)(ln reD−½)], qDd = (ln reD−½)/pwD, material-balance time tc = Np/q; reD = re/rwa',
+        agarwalGardner: 'Agarwal-Gardner: tDA = tD/(π·reD²), qD = 1/pwD, material-balance time tc = Np/q; reD = re/rwa',
+        npi: 'NPI: tDd as Blasingame, pDd = pwD/(ln reD−½), pDdi = (1/tDd)∫pDd, data RNPi vs tc; reD = re/rwa'
+    };
+    var FAMILY_TITLE = { fetkovich: 'Fetkovich', blasingame: 'Blasingame', agarwalGardner: 'Agarwal-Gardner', npi: 'NPI (normalised pressure integral)' };
+    var DEF_REDS = [4, 10, 20, 50, 100, 200, 500, 1000, 10000];
+    var DEF_BS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+    var T_JOIN = 0.3;        // Fetkovich composite: transient stem below tDd 0.3 (where the published stems merge), Arps stem scaled to join above
+    var Q_FLOOR = 1e-3;      // stem values below this are not scored (far exponential tail)
+    var T_TRANS_END = 1;     // transient Fetkovich stems end at tDd 1 (Stehfest N 16 error ≤ 1e-4 there; plan §10.4)
+
+    function isNum(v) { return typeof v === 'number' && isFinite(v); }
+    function pos(v) { return isNum(v) && v > 0; }
+    function isArr(a) { return !!a && typeof a !== 'string' && typeof a.length === 'number'; }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function fmt(v, sig) {
+        if (!isNum(v)) return '—';
+        var NF = G.WTS_numFormat, s;
+        if (Math.abs(v) >= 1e6 || (Math.abs(v) < 1e-3 && v !== 0)) s = v.toExponential(Math.max(0, (sig || 4) - 1));
+        else s = String(+v.toPrecision(sig || 4));
+        try { if (NF && NF.decimalComma && NF.decimalComma()) s = s.replace('.', ','); } catch (e) { /* default point */ }
+        return s;
+    }
+    function st() { if (!G.PRiSM_state || typeof G.PRiSM_state !== 'object') G.PRiSM_state = {}; return G.PRiSM_state; }
+    function NB(code, msg) { return { ok: false, code: code, errors: [msg], warnings: [], reason: msg, verified: false, label: LABEL }; }
+
+    // ── Stehfest N = 16 (weights computed once) ────────────────────────────
+    var STEH_N = 16, STEH_W = (function () {
+        function f(n) { var r = 1; for (var i = 2; i <= n; i++) r *= i; return r; }
+        var N = STEH_N, H = N / 2, V = [];
+        for (var i = 1; i <= N; i++) {
+            var s = 0;
+            for (var k = Math.floor((i + 1) / 2); k <= Math.min(i, H); k++) s += Math.pow(k, H) * f(2 * k) / (f(H - k) * f(k) * f(k - 1) * f(i - k) * f(2 * k - i));
+            V.push(((H + i) % 2 ? -1 : 1) * s);
+        }
+        return V;
+    })();
+    function inv(Fhat, t) {
+        var a = Math.LN2 / t, acc = 0;
+        for (var i = 1; i <= STEH_N; i++) acc += STEH_W[i - 1] * Fhat(i * a);
+        return acc * a;
+    }
+    function kernel() {
+        var AI = G.PRiSM_autoInterp;
+        return (AI && AI.kernels && typeof AI.kernels.closedCircleLap === 'function') ? AI.kernels.closedCircleLap : null;
+    }
+
+    // ── grids and dimensionless helpers ────────────────────────────────────
+    function logspace(a, b, n) { var o = new Array(n); for (var i = 0; i < n; i++) o[i] = Math.pow(10, a + (b - a) * (n > 1 ? i / (n - 1) : 0)); return o; }
+    function lnTerm(reD) { return Math.log(reD) - 0.5; }
+    function tScaleDd(reD) { return 0.5 * (reD * reD - 1) * lnTerm(reD); }        // tD = tDd · tScaleDd
+    function arpsQ(b, t) { return b === 0 ? Math.exp(-t) : Math.pow(1 + b * t, -1 / b); }
+    function arpsQi(b, t) {
+        if (!(t > 0)) return 1;
+        if (b === 0) return -Math.expm1(-t) / t;
+        if (b === 1) return Math.log1p(t) / t;
+        return (Math.pow(1 + b * t, 1 - 1 / b) - 1) / ((b - 1) * t);
+    }
+    function toF64(a) { var o = new Float64Array(a.length); for (var i = 0; i < a.length; i++) o[i] = a[i]; return o; }
+
+    // integral (1/x)∫₀^x y over a log grid: first panel y(x0)·x0 (35 convention), trapezoid after; firstPL: the first
+    // panel assumes y ∝ x^m below x0 with m from the first two points (−0.9 … 3), i.e. ∫₀^x0 y = y0·x0/(m + 1) (data series)
+    function runIntegral(x, y, firstPL) {
+        var n = x.length, out = new Array(n), I = y[0] * x[0];
+        if (firstPL && n > 1 && x[1] > x[0] && y[0] > 0 && y[1] > 0) {
+            var m = Math.log(y[1] / y[0]) / Math.log(x[1] / x[0]);
+            if (isNum(m)) I = y[0] * x[0] / (Math.min(3, Math.max(-0.9, m)) + 1);
+        }
+        out[0] = I / x[0];
+        for (var i = 1; i < n; i++) { I += 0.5 * (y[i] + y[i - 1]) * (x[i] - x[i - 1]); out[i] = I / x[i]; }
+        return out;
+    }
+
+    // ── stems ──────────────────────────────────────────────────────────────
+    var _cache = new Map(), CACHE_MAX = 200;
+    function cacheGet(k) { return _cache.get(k); }
+    function cachePut(k, v) { if (_cache.size >= CACHE_MAX) _cache.clear(); _cache.set(k, v); return v; }
+
+    function arpsStem(family, b, tDd) {
+        var q = tDd.map(function (t) { return arpsQ(b, t); });
+        var withI = family === 'blasingame';
+        var qi = withI ? tDd.map(function (t) { return arpsQi(b, t); }) : null;
+        var qid = withI ? qi.map(function (v, i) { return v - q[i]; }) : null;
+        return { family: family, kind: 'depletion', reD: null, b: b, tDd: toF64(tDd), qDd: toF64(q), qDdi: qi ? toF64(qi) : null, qDdid: qid ? toF64(qid) : null,
+                 quantity: 'rate', convention: CONVENTION[family] + ' — depletion stem: Arps (1945) in dimensionless form', verified: false, label: LABEL };
+    }
+    // Exact pseudo-steady pwD of the closed circle (van Everdingen & Hurst 1949), used beyond tDA = 0.25 where it equals the
+    // Laplace inversion to ≤ 1e-4 (measured, plan §10.4) and Stehfest is not needed:
+    //   pwD = 2(tD + ¼)/(reD² − 1) − [3reD⁴ − 4reD⁴·ln reD − 2reD² − 1] / [4(reD² − 1)²]
+    function pwdPss(tD, reD) {
+        var r2 = reD * reD, r4 = r2 * r2;
+        return 2 * (tD + 0.25) / (r2 - 1) - (3 * r4 - 4 * r4 * Math.log(reD) - 2 * r2 - 1) / (4 * (r2 - 1) * (r2 - 1));
+    }
+    function radialStem(family, reD, tDdOut, lap) {
+        var L = lnTerm(reD), scale = tScaleDd(reD), tPss = 0.25 * Math.PI * reD * reD;
+        var P = function (s) { return lap(s, reD); };
+        var pwd = function (tD) { return tD >= tPss ? pwdPss(tD, reD) : inv(P, tD); };
+        if (family === 'fetkovich') {
+            var q = tDdOut.map(function (t) { return L * inv(function (s) { return 1 / (s * s * P(s)); }, t * scale); });
+            return { family: family, kind: 'transient', reD: reD, b: null, tDd: toF64(tDdOut), qDd: toF64(q), qDdi: null, qDdid: null, quantity: 'rate',
+                     convention: CONVENTION.fetkovich, verified: false, label: LABEL };
+        }
+        if (family === 'npi') {
+            var pd = [], pdi = [];
+            tDdOut.forEach(function (t) {
+                var tD = t * scale;
+                pd.push(pwd(tD) / L);
+                pdi.push(inv(function (s) { return P(s) / s; }, tD) / (L * tD));
+            });
+            return { family: family, kind: 'transient', reD: reD, b: null, tDd: toF64(tDdOut), qDd: toF64(pd), qDdi: toF64(pdi),
+                     qDdid: toF64(pd.map(function (v, i) { return v - pdi[i]; })), quantity: 'pressure', convention: CONVENTION.npi, verified: false, label: LABEL };
+        }
+        // blasingame / agarwalGardner: 1/pwD on a fine internal grid (rate integral by quadrature), then sampled
+        var ag = family === 'agarwalGardner';
+        var xScale = ag ? Math.PI * reD * reD : scale;        // tD = x · xScale
+        var yFac = ag ? 1 : L;
+        var lo = Math.log10(tDdOut[0]) - 3, hi = Math.log10(tDdOut[tDdOut.length - 1]);
+        var nF = Math.max(60, Math.ceil((hi - lo) * 40)), xf = logspace(lo, hi, nF);
+        var yf = xf.map(function (x) { return yFac / pwd(x * xScale); });
+        var yi = runIntegral(xf, yf);
+        var out = { q: [], qi: [] };
+        tDdOut.forEach(function (x) {
+            var lx = Math.log10(x), j = Math.min(nF - 2, Math.max(0, Math.floor((lx - lo) / (hi - lo) * (nF - 1))));
+            var x0 = Math.log10(xf[j]), x1 = Math.log10(xf[j + 1]), f = (lx - x0) / (x1 - x0);
+            out.q.push(yFac / pwd(x * xScale));
+            out.qi.push(yi[j] + f * (yi[j + 1] - yi[j]));
+        });
+        return { family: family, kind: 'transient', reD: reD, b: null, tDd: toF64(tDdOut), qDd: toF64(out.q), qDdi: toF64(out.qi),
+                 qDdid: toF64(out.qi.map(function (v, i) { return v - out.q[i]; })), quantity: 'rate', convention: CONVENTION[family], verified: false, label: LABEL };
+    }
+
+    /**
+     * stems(family, opts) → STEM[] (frozen fields of tests/_v5-l4-shapes.js STEM_FIELDS).
+     * opts: {reD: number | number[], b: number | number[], tDd: number | number[] (evaluation points), n (points per stem, 60),
+     *        tMin, tMax (log range of the radial stems), radial: false, depletion: false}
+     * Given only b (no reD) → depletion stems only; only reD → radial stems only; neither → the family's default set.
+     */
+    function stems(family, opts) {
+        opts = opts || {};
+        if (FAMILIES.indexOf(family) === -1) return [];
+        var reDs = opts.reD === undefined ? null : [].concat(opts.reD).filter(function (v) { return isNum(+v) && +v > 1; }).map(Number);
+        var bs = opts.b === undefined ? null : [].concat(opts.b).filter(function (v) { return isNum(+v) && +v >= 0 && +v <= 1; }).map(Number);
+        var hasDep = family === 'fetkovich' || family === 'blasingame';
+        if (!reDs && !bs) { reDs = opts.radial === false ? [] : DEF_REDS.slice(); bs = (hasDep && opts.depletion !== false) ? DEF_BS.slice() : []; }
+        if (!reDs) reDs = [];
+        if (!bs || !hasDep) bs = hasDep ? (bs || []) : [];
+        var n = pos(opts.n) ? Math.min(400, Math.floor(opts.n)) : 60;
+        var given = opts.tDd !== undefined ? [].concat(opts.tDd).map(Number).filter(function (v) { return v > 0; }) : null;
+        var out = [], lap = null;
+        bs.forEach(function (b) {
+            var tg = given || logspace(family === 'fetkovich' ? -3 : -4, 2, n);
+            var key = family + '|b' + b + '|' + (given ? given.join(',') : n);
+            out.push(cacheGet(key) || cachePut(key, arpsStem(family, b, tg)));
+        });
+        if (reDs.length) {
+            lap = kernel();
+            if (!lap) return out.concat([{ family: family, kind: 'transient', ok: false, code: 'MISSING_ENGINE', reason: 'Laplace kernel (53 PRiSM_autoInterp) not loaded', verified: false, label: LABEL }]);
+        }
+        reDs.forEach(function (reD) {
+            var tg;
+            if (given) tg = given;
+            else if (family === 'fetkovich') tg = logspace(-5, Math.log10(T_TRANS_END), n);
+            else if (family === 'agarwalGardner') tg = logspace(-5, 6, Math.round(n * 11 / 6));
+            else tg = logspace(-4, 7, Math.round(n * 11 / 5));
+            var key = family + '|r' + reD + '|' + (given ? given.join(',') : n);
+            out.push(cacheGet(key) || cachePut(key, radialStem(family, reD, tg, lap)));
+        });
+        return out;
+    }
+
+    // ── log-log interpolation on a stem ────────────────────────────────────
+    function interpLL(xs, ys, x) {
+        var n = xs.length;
+        if (!(x >= xs[0]) || !(x <= xs[n - 1])) return NaN;
+        var lo = 0, hi = n - 1;
+        while (hi - lo > 1) { var m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+        var y0 = ys[lo], y1 = ys[hi];
+        if (!(y0 > 0) || !(y1 > 0)) return NaN;
+        if (hi === lo) return y0;
+        var f = (Math.log(x) - Math.log(xs[lo])) / (Math.log(xs[hi]) - Math.log(xs[lo]));
+        return Math.exp(Math.log(y0) + f * (Math.log(y1) - Math.log(y0)));
+    }
+    // A match candidate: one function tDd → stem value, with the stems used (for drawing).
+    function candidates(family, opts) {
+        opts = opts || {};
+        return candidatesFor(family, opts, opts.reD !== undefined ? opts.reD : DEF_REDS, opts.b !== undefined ? opts.b : DEF_BS);
+    }
+    function candidatesFor(family, opts, reDs, bs) {
+        var useI = family === 'npi' || ((family === 'blasingame' || family === 'agarwalGardner') && opts.on === 'integral');
+        var list = [];
+        if (family === 'fetkovich') {
+            var tr = stems('fetkovich', { reD: reDs });
+            var dp = stems('fetkovich', { b: bs });
+            tr.forEach(function (rs) {
+                if (rs.ok === false) return;
+                var vJ = interpLL(rs.tDd, rs.qDd, T_JOIN);
+                dp.forEach(function (ds) {
+                    var aJ = arpsQ(ds.b, T_JOIN), sc = vJ / aJ;
+                    list.push({ reD: rs.reD, b: ds.b, stems: [rs, ds], f: function (t) {
+                        if (t <= T_JOIN) return interpLL(rs.tDd, rs.qDd, t);
+                        return t <= 100 ? sc * arpsQ(ds.b, t) : NaN;
+                    } });
+                });
+            });
+        } else {
+            stems(family, { reD: reDs }).forEach(function (rs) {
+                if (rs.ok === false) return;
+                var ys = useI ? rs.qDdi : rs.qDd;
+                list.push({ reD: rs.reD, b: null, stems: [rs], f: function (t) { return interpLL(rs.tDd, ys, t); } });
+            });
+        }
+        return list;
+    }
+
+    // ── data per family ────────────────────────────────────────────────────
+    function rtaNow(rta) {
+        if (rta && typeof rta === 'object' && rta.ok !== undefined && (rta.tc || rta.reason)) return rta;
+        if (typeof G.PRiSM_rtaData !== 'function') return { ok: false, reason: 'RTA layer (35) not loaded' };
+        try { return G.PRiSM_rtaData(G.PRiSM_dataset || null, null, {}); } catch (e) { return { ok: false, reason: String(e && e.message || e) }; }
+    }
+    function data(rta, family, opts) {
+        opts = opts || {};
+        rta = rtaNow(rta);
+        if (!rta || !rta.ok) return { ok: false, reason: (rta && rta.reason) || 'No rate-transient data.' };
+        var gas = !!(rta.pseudo && rta.gasPT && rta.gasPT.ok && isArr(rta.tca) && isArr(rta.dpn));
+        if (rta.pseudo && !gas) return { ok: false, reason: 'Gas type-curve matching needs material-balance pseudo-time (gas gravity, temperature and pi): ' + ((rta.gasPT && rta.gasPT.reason) || 'not available') + '.' };
+        var n = rta.n, t = gas ? rta.tca.slice() : rta.tc.slice(), y, yi, yid, warnings = [];
+        var q = rta.q, dp = gas ? rta.dpn : rta.dp;
+        var qdp = [], rnp = [];
+        for (var i = 0; i < n; i++) { qdp.push(q[i] / dp[i]); rnp.push(dp[i] / q[i]); }
+        if (family === 'fetkovich') {
+            t = rta.tDays.slice();
+            var order = t.map(function (_, k) { return k; }).sort(function (a, b) { return t[a] - t[b]; });
+            t = order.map(function (k) { return rta.tDays[k]; }); qdp = order.map(function (k) { return qdp[k]; });
+            if (isNum(rta.cvDp) && isNum(rta.cvQ) && rta.cvDp > 0.25) warnings.push('Fetkovich stems assume a constant flowing pressure; Δp varies (CV ' + fmt(100 * rta.cvDp, 3) + ' %) — prefer the Blasingame or Agarwal-Gardner family (material-balance time).');
+            if (gas) warnings.push('Gas on Fetkovich stems: real time with normalised pseudo-pressure (no pseudo-time on this family).');
+            return { ok: true, family: family, gas: gas, x: t, y: qdp, yi: null, yid: null, xLabel: 'Time (days)', yLabel: gas ? 'q/Δp_p' : 'q/Δp', warnings: warnings, rta: rta };
+        }
+        if (family === 'npi') {
+            var ri = runIntegral(t, rnp, true);
+            return { ok: true, family: family, gas: gas, x: t, y: ri, yi: ri, yid: ri.map(function (v, k) { return rnp[k] - v; }), yRaw: rnp,
+                     xLabel: gas ? 'Material-balance pseudo-time t_ca (days)' : 'Material-balance time tc = Np/q (days)', yLabel: gas ? 'RNPi on Δp_p' : 'RNPi = (1/tc)∫Δp/q', warnings: warnings, rta: rta };
+        }
+        yi = runIntegral(t, qdp, true);
+        yid = yi.map(function (v, k) { return v - qdp[k]; });
+        y = opts.on === 'integral' ? yi : qdp;
+        return { ok: true, family: family, gas: gas, x: t, y: y, yq: qdp, yi: yi, yid: yid,
+                 xLabel: gas ? 'Material-balance pseudo-time t_ca (days)' : 'Material-balance time tc = Np/q (days)',
+                 yLabel: (opts.on === 'integral' ? 'integral ' : '') + (gas ? '(q/Δp_p)' : '(q/Δp)'), warnings: warnings, rta: rta };
+    }
+
+    // ── fit of one candidate: 1-D search on logTM, closed-form logRM ───────
+    function fitCandidate(cand, lx, ly, range) {
+        var nPts = lx.length;
+        function score(lTM) {
+            var TM = Math.pow(10, lTM), d = [], used = 0, floor = 0;
+            for (var i = 0; i < nPts; i++) {
+                var v = cand.f(Math.pow(10, lx[i]) * TM);
+                // points where the stem has fallen below 1e-3 (the far exponential tail of a Fetkovich stem) are left out without
+                // a penalty: on a log scale they would dominate the misfit although the published charts end there
+                if (v > 0 && v < Q_FLOOR) { floor++; continue; }
+                if (v > 0) { d.push(Math.log10(v) - ly[i]); used++; }
+            }
+            var nEff = nPts - floor;
+            if (used < Math.max(3, Math.ceil(0.6 * nPts))) return { s: Infinity, used: used };
+            var m = 0; d.forEach(function (v) { m += v; }); m /= d.length;
+            var ss = 0; d.forEach(function (v) { ss += (v - m) * (v - m); });
+            return { s: Math.sqrt(ss / d.length) + 0.5 * (nEff - used) / nEff, rms: Math.sqrt(ss / d.length), lRM: m, used: used };
+        }
+        var best = null, lo = range[0], hi = range[1], N = 90;
+        for (var k = 0; k <= N; k++) { var l = lo + (hi - lo) * k / N, r = score(l); if (r.s < Infinity && (!best || r.s < best.s)) { best = r; best.lTM = l; } }
+        if (!best) return null;
+        var a = best.lTM - (hi - lo) / N, b = best.lTM + (hi - lo) / N, g = 0.6180339887;
+        for (var it = 0; it < 40; it++) {
+            var c = b - g * (b - a), dd = a + g * (b - a), sc = score(c), sd = score(dd);
+            if (sc.s < sd.s) b = dd; else a = c;
+        }
+        var fin = score(0.5 * (a + b));
+        if (fin.s <= best.s) { best = fin; best.lTM = 0.5 * (a + b); }
+        return best;
+    }
+
+    // ── parameters from a match point ──────────────────────────────────────
+    function wellFor(rta, opts) {
+        var w = (rta && rta.well) || {}, gp = rta && rta.gasPT;
+        var gas = !!(rta && rta.pseudo && gp && gp.ok);
+        var Sg = gas ? (pos(gp.Sg) ? gp.Sg : 1) : null;
+        var Sw = isNum(opts && opts.Sw) ? Math.min(Math.max(+opts.Sw, 0), 0.99) : (gas ? 1 - Sg : 0);
+        return {
+            gas: gas, B: gas ? gp.Bg_i : +w.B, mu: gas ? gp.mu_i : +w.mu, ct: gas ? Sg * gp.ct_i : (pos(opts && opts.ct) ? +opts.ct : +w.ct), cg: gas ? gp.ct_i : null,
+            h: +w.h, phi: +w.phi, rw: +w.rw, Sw: Sw, Sg: Sg
+        };
+    }
+    function results(rta, spec, opts) {
+        opts = opts || {};
+        rta = rtaNow(rta);
+        var family = spec.family, reD = spec.reD, b = isNum(spec.b) ? spec.b : null;
+        var lTM = +spec.logTM, lRM = +spec.logRM, TM = Math.pow(10, lTM), RM = Math.pow(10, lRM);
+        var W = wellFor(rta, opts), warnings = [], missing = [];
+        ['B', 'mu', 'ct', 'h', 'phi', 'rw'].forEach(function (k) { if (!pos(W[k])) missing.push(k); });
+        var out = { ok: false, family: family, reD: reD, b: family === 'fetkovich' ? b : null, match: { logTM: lTM, logRM: lRM },
+                    k_md: null, kh: null, S: null, re_ft: null, A_acres: null, N_mstb: null, G_mmscf: null, rwa_ft: null,
+                    gas: W.gas, verified: false, label: LABEL, convention: CONVENTION[family], warnings: warnings, missing: missing };
+        if (!pos(reD) || !isNum(lTM) || !isNum(lRM)) { out.reason = 'No match point.'; return out; }
+        if (missing.length) { out.reason = 'Missing well inputs (' + missing.join(', ') + ') — parameters cannot be computed.'; warnings.push(out.reason); return out; }
+        var L = lnTerm(reD), kh, VpStb, A;
+        if (family === 'agarwalGardner') {
+            kh = 141.2 * W.B * W.mu / RM;
+            A = 0.0063288 * (kh / W.h) / (W.phi * W.mu * W.ct * TM);
+            VpStb = A * W.h * W.phi / (5.615 * W.B);
+        } else {
+            kh = family === 'npi' ? 141.2 * W.B * W.mu * L * RM : 141.2 * W.B * W.mu * L / RM;
+            VpStb = family === 'npi' ? RM / (W.ct * TM) : 1 / (W.ct * TM * RM);
+            A = 5.615 * VpStb * W.B / (W.h * W.phi);
+        }
+        var re = Math.sqrt(A / Math.PI), rwa = re / reD;
+        out.kh = kh; out.k_md = kh / W.h; out.re_ft = re; out.A_ft2 = A; out.A_acres = A / 43560; out.rwa_ft = rwa;
+        out.S = Math.log(W.rw / rwa);
+        out.Vp_rb = VpStb * W.B;
+        if (W.gas) { out.G_mscf = VpStb * W.Sg; out.G_mmscf = out.G_mscf / 1000; }
+        else { out.N_stb = VpStb * (1 - W.Sw); out.N_mstb = out.N_stb / 1000; }
+        out.Sw = W.Sw;
+        if (!(out.S > -8 && out.S < 50)) warnings.push('Skin ' + fmt(out.S, 3) + ' from the stem reD is outside −8 … 50: the stem or the time match is probably wrong.');
+        // dynamic drainage area (derived): radius of investigation capped at re
+        var x = rta && rta.ok ? (family === 'fetkovich' ? rta.tDays : (W.gas && isArr(rta.tca) ? rta.tca : rta.tc)) : null;
+        if (x) {
+            var dda = [];
+            for (var i = 0; i < x.length; i++) {
+                var ri = Math.sqrt(out.k_md * x[i] * 24 / (948 * W.phi * W.mu * W.ct));
+                dda.push(Math.PI * Math.pow(Math.min(ri, re), 2) / 43560);
+            }
+            out.dda_acres = dda;
+            out.ddaFinal_acres = dda.length ? dda[dda.length - 1] : null;
+            out.bdfReached = dda.length ? dda[dda.length - 1] >= out.A_acres * (1 - 1e-12) : false;
+        }
+        out.ok = true;
+        return out;
+    }
+
+    // ── match ──────────────────────────────────────────────────────────────
+    function match(rtaIn, opts) {
+        opts = opts || {};
+        var family = FAMILIES.indexOf(opts.family) >= 0 ? opts.family : 'blasingame';
+        var rta = rtaNow(rtaIn);
+        var d = data(rta, family, opts);
+        if (!d.ok) return NB('NO_DATA', d.reason);
+        if (!kernel()) return NB('MISSING_ENGINE', 'Laplace kernel (53 PRiSM_autoInterp) not loaded.');
+        var lx = [], ly = [];
+        for (var i = 0; i < d.x.length; i++) if (d.x[i] > 0 && d.y[i] > 0 && isNum(d.x[i]) && isNum(d.y[i])) { lx.push(Math.log10(d.x[i])); ly.push(Math.log10(d.y[i])); }
+        if (lx.length < 5) return NB('FEW_POINTS', 'Fewer than 5 points with positive time and rate — type-curve matching needs more data.');
+        var best = null, cand = null;
+        if (isNum(opts.logTM) && isNum(opts.logRM) && pos(opts.reD)) {
+            best = { lTM: +opts.logTM, lRM: +opts.logRM, rms: null, manual: true };
+            cand = { reD: +opts.reD, b: isNum(opts.b) ? +opts.b : (family === 'fetkovich' ? 0 : null) };
+        } else {
+            var lxMin = Math.min.apply(null, lx), lxMax = Math.max.apply(null, lx);
+            var tTop = family === 'fetkovich' ? 2 : (family === 'agarwalGardner' ? 6 : 7);   // log10 of the stems' last time
+            var range = [-6 - lxMin, tTop - lxMax];   // the data stay within the stems' time span
+            if (!(range[1] > range[0])) range = [range[1] - 1, range[0] + 1];
+            candidates(family, opts).forEach(function (c) {
+                var r = fitCandidate(c, lx, ly, range);
+                if (r && (!best || r.s < best.s)) { best = r; cand = c; }
+            });
+            if (!best) return NB('NO_MATCH', 'No stem overlaps the data — check the rate and pressure data.');
+            // Continuous refinement (golden section) of log10 reD between the neighbouring drawn stems (bounded to 2 … 1e5),
+            // then of b for Fetkovich; stems for the refined values are computed on demand (cached).
+            if (opts.refine !== false && opts.reD === undefined) {
+                var grid = DEF_REDS, ix = grid.indexOf(cand.reD);
+                var loR = Math.log10(ix > 0 ? grid[ix - 1] : 2), hiR = Math.log10(ix >= 0 && ix < grid.length - 1 ? grid[ix + 1] : 1e5);
+                var evalR = function (lr) {
+                    var cs = candidatesFor(family, opts, [Math.pow(10, lr)], [isNum(cand.b) ? cand.b : 0]);
+                    var r = cs.length ? fitCandidate(cs[0], lx, ly, range) : null;
+                    return r ? { r: r, c: cs[0] } : null;
+                };
+                var gs = function (lo0, hi0, fn) {
+                    var a = lo0, b2 = hi0, g = 0.6180339887, top = null;
+                    for (var it = 0; it < 18; it++) {
+                        var x1 = b2 - g * (b2 - a), x2 = a + g * (b2 - a), f1 = fn(x1), f2 = fn(x2);
+                        var s1 = f1 ? f1.r.s : Infinity, s2 = f2 ? f2.r.s : Infinity;
+                        if (f1 && (!top || s1 < top.r.s)) top = f1;
+                        if (f2 && (!top || s2 < top.r.s)) top = f2;
+                        if (s1 < s2) b2 = x2; else a = x1;
+                    }
+                    return top;
+                };
+                var tR = gs(loR, hiR, evalR);
+                if (tR && tR.r.s < best.s) { best = tR.r; cand = tR.c; }
+                if (family === 'fetkovich') {
+                    var reD0 = cand.reD;
+                    var tB = gs(0, 1, function (bb) { var cs = candidatesFor(family, opts, [reD0], [bb]); var r = cs.length ? fitCandidate(cs[0], lx, ly, range) : null; return r ? { r: r, c: cs[0] } : null; });
+                    if (tB && tB.r.s < best.s) { best = tB.r; cand = tB.c; }
+                }
+            }
+        }
+        var res = results(rta, { family: family, reD: cand.reD, b: cand.b, logTM: best.lTM, logRM: best.lRM }, opts);
+        res.rms_log10 = isNum(best.rms) ? best.rms : null;
+        res.nPoints = lx.length;
+        res.manual = !!best.manual;
+        res.on = family === 'fetkovich' ? 'q' : (family === 'npi' ? 'rnpi' : (opts.on === 'integral' ? 'integral' : 'q'));
+        (d.warnings || []).forEach(function (w) { res.warnings.push(w); });
+        if (!res.manual && isNum(best.rms) && best.rms > 0.08) res.warnings.push('Match RMS ' + fmt(best.rms, 2) + ' log cycles: the data do not follow one stem closely.');
+        if (!res.manual && isNum(cand.reD) && (cand.reD <= 2.0001 || cand.reD >= 0.9999e5 || cand.reD < DEF_REDS[0] || cand.reD > DEF_REDS[DEF_REDS.length - 1]))
+            res.warnings.push('The matched stem (reD ' + fmt(cand.reD, 3) + ') is outside the drawn set ' + DEF_REDS[0] + ' … ' + DEF_REDS[DEF_REDS.length - 1] + ' (refined beyond the drawn stems)' + ((cand.reD <= 2.0001 || cand.reD >= 0.9999e5) ? ' and at the search bound: the data do not fix reD, so k and S are weakly defined (N / G stays usable).' : '.'));
+        res.datasetHash = (typeof G.PRiSM_datasetHash === 'function') ? (function () { try { return G.PRiSM_datasetHash(); } catch (e) { return null; } })() : null;
+        res.timestamp = Date.now();
+        if (opts.store !== false) {
+            var keep = {};
+            Object.keys(res).forEach(function (k) { if (k !== 'dda_acres') keep[k] = res[k]; });
+            st().rtaMatch = keep;
+            if (typeof G.PRiSM_saveState === 'function') { try { G.PRiSM_saveState(); } catch (e) { /* storage optional */ } }
+        }
+        return res;
+    }
+
+    // ── production-data QC ─────────────────────────────────────────────────
+    function qc(dsIn, opts) {
+        opts = opts || {};
+        var ds = dsIn || G.PRiSM_dataset || null;
+        var findings = [];
+        if (!ds || !isArr(ds.t) || !ds.t.length) return { ok: false, reason: 'No dataset loaded.', findings: findings };
+        if (!isArr(ds.q)) return { ok: false, reason: 'Production-data QC needs the rate column.', findings: findings };
+        var n = ds.t.length, rows = [];
+        for (var i = 0; i < n; i++) rows.push({ i: i, t: +ds.t[i], q: +ds.q[i], p: isArr(ds.p) ? +ds.p[i] : NaN });
+        rows = rows.filter(function (r) { return isNum(r.t); }).sort(function (a, b) { return a.t - b.t || a.i - b.i; });
+        function add(code, rs, text) { findings.push({ code: code, rows: rs.slice(0, 50), count: rs.length, text: text }); }
+        var neg = rows.filter(function (r) { return isNum(r.q) && r.q < 0; }).map(function (r) { return r.i; });
+        var bad = rows.filter(function (r) { return !isNum(r.q); }).map(function (r) { return r.i; });
+        if (neg.length && neg.length < rows.length) add('RATE_NEGATIVE', neg, neg.length + ' row(s) with a negative rate in production data (allocation or sign error?).');
+        if (bad.length) add('RATE_MISSING', bad, bad.length + ' row(s) without a numeric rate.');
+        var noP = rows.filter(function (r) { return isNum(r.q) && r.q > 0 && !isNum(r.p); }).map(function (r) { return r.i; });
+        if (isArr(ds.p) && noP.length) add('PRESSURE_MISSING', noP, noP.length + ' producing row(s) without a flowing pressure: they count in the cumulative only.');
+        // rate vs pressure consistency: on a producing well a higher rate needs a lower pwf (and the reverse)
+        var pr = rows.filter(function (r) { return isNum(r.q) && r.q > 0 && isNum(r.p); });
+        var inc = [], steps = 0;
+        if (pr.length >= 3) {
+            var qs = pr.map(function (r) { return r.q; }).sort(function (a, b) { return a - b; });
+            var ps = pr.map(function (r) { return r.p; }).sort(function (a, b) { return a - b; });
+            var qTol = 0.05 * qs[Math.floor(qs.length / 2)], pTol = Math.max(1, 0.002 * ps[Math.floor(ps.length / 2)]);
+            for (var k = 1; k < pr.length; k++) {
+                var dq = pr[k].q - pr[k - 1].q, dpw = pr[k].p - pr[k - 1].p;
+                if (Math.abs(dq) <= qTol || Math.abs(dpw) <= pTol) continue;
+                steps++;
+                if ((dq > 0 && dpw > 0) || (dq < 0 && dpw < 0)) inc.push(pr[k].i);
+            }
+        }
+        if (inc.length && inc.length >= Math.max(2, 0.2 * steps)) add('RATE_PRESSURE_INCONSISTENT', inc, inc.length + ' of ' + steps + ' rate changes move in the same direction as the flowing pressure (a producing well should draw down when the rate rises): check the rate allocation, the gauge depth or a changing completion.');
+        // allocation sanity: long runs of an identical rate (allocated / monthly-constant volumes)
+        var runs = [], cur = [];
+        rows.forEach(function (r, ix) {
+            if (ix > 0 && isNum(r.q) && r.q > 0 && r.q === rows[ix - 1].q) { if (!cur.length) cur.push(rows[ix - 1].i); cur.push(r.i); }
+            else { if (cur.length >= 5) runs.push(cur); cur = []; }
+        });
+        if (cur.length >= 5) runs.push(cur);
+        var inRuns = runs.reduce(function (a, r) { return a + r.length; }, 0);
+        // one constant-rate run is a constant-rate test; three or more plateaus covering ≥ 30 % of the rows look like allocation
+        if (runs.length >= 3 && inRuns >= 0.3 * rows.length) add('RATE_ALLOCATED', [].concat.apply([], runs), inRuns + ' of ' + rows.length + ' rows sit in ' + runs.length + ' runs of an identical rate (≥ 5 rows each): the rates look allocated rather than measured — normalised rates will show steps.');
+        // time gaps
+        if (rows.length >= 4) {
+            var dts = [];
+            for (var g = 1; g < rows.length; g++) dts.push(rows[g].t - rows[g - 1].t);
+            // a gap = an interval more than 10 × the median of its neighbours (±3 intervals), so log-spaced sampling is not a gap
+            var gaps = [];
+            for (var g2 = 0; g2 < dts.length; g2++) {
+                var nb = [];
+                for (var j2 = Math.max(0, g2 - 3); j2 <= Math.min(dts.length - 1, g2 + 3); j2++) if (j2 !== g2) nb.push(dts[j2]);
+                nb.sort(function (a, b) { return a - b; });
+                var med = nb.length ? nb[Math.floor(nb.length / 2)] : 0;
+                if (med > 0 && dts[g2] > 10 * med) gaps.push(rows[g2 + 1].i);
+            }
+            if (gaps.length) add('TIME_GAP', gaps, gaps.length + ' gap(s) longer than 10 × the neighbouring sampling intervals: shut-ins or missing records change the material-balance time.');
+        }
+        var pi = isNum(opts.pi) ? opts.pi : null;
+        if (pi === null && typeof G.PRiSM_getWell === 'function') { try { var w = G.PRiSM_getWell(); if (w && pos(w.pi)) pi = w.pi; } catch (e) { /* none */ } }
+        if (pi !== null) {
+            var above = pr.filter(function (r) { return r.p >= pi; }).map(function (r) { return r.i; });
+            if (above.length) add('PWF_ABOVE_PI', above, above.length + ' producing row(s) with pwf ≥ pi: Δp ≤ 0 there (check pi or the gauge).');
+        }
+        return { ok: true, n: rows.length, findings: findings, verified: false };
+    }
+
+    // ── UI: Tab-2 panel with drag (C5 style) ───────────────────────────────
+    var _panel = { host: null, family: 'blasingame', spec: null, drag: null, rendering: false };
+    function stemSeries(family, spec, T) {
+        var out = [];
+        if (family === 'fetkovich') {
+            stems('fetkovich').forEach(function (s) {
+                if (s.ok === false) return;
+                var hit = spec && ((s.kind === 'transient' && s.reD === spec.reD) || (s.kind === 'depletion' && s.b === spec.b));
+                out.push({ x: Array.prototype.slice.call(s.tDd), y: Array.prototype.slice.call(s.qDd), type: 'line', color: hit ? T.blue : T.text3, width: hit ? 2 : 1, label: hit ? (s.kind === 'transient' ? 'reD ' + s.reD : 'b ' + s.b) : undefined });
+            });
+        } else {
+            stems(family, { reD: DEF_REDS }).forEach(function (s) {
+                if (s.ok === false) return;
+                var hit = spec && s.reD === spec.reD;
+                var y = family === 'npi' ? s.qDdi : s.qDdi;
+                out.push({ x: Array.prototype.slice.call(s.tDd), y: Array.prototype.slice.call(y), type: 'line', color: hit ? T.blue : T.text3, width: hit ? 2 : 1, label: hit ? 'reD ' + s.reD + ' (integral)' : undefined });
+                if (hit) out.push({ x: Array.prototype.slice.call(s.tDd), y: Array.prototype.slice.call(s.qDd), type: 'line', color: T.cyan || T.blue, width: 1.5, dash: [5, 3], label: family === 'npi' ? 'pDd' : 'qDd' });
+            });
+        }
+        return out;
+    }
+    function theme() {
+        var T = { bg: '#0d1117', panel: '#161b22', text: '#c9d1d9', text2: '#8b949e', text3: '#6e7681', accent: '#f0883e', blue: '#58a6ff', green: '#3fb950', cyan: '#39c5cf', purple: '#bc8cff' };
+        return T;
+    }
+    function draw(canvas) {
+        var P = _panel, draw35 = G.PRiSM_rtaDrawChart;
+        if (!canvas || typeof draw35 !== 'function') return null;
+        var T = theme(), fam = P.family, rta = rtaNow(null), d = data(rta, fam, {});
+        var spec = { title: FAMILY_TITLE[fam] + ' type curves — ' + LABEL, shortTitle: FAMILY_TITLE[fam] + ' (provisional)', plotKey: 'rtaTC', xKind: 'log', yKind: 'log',
+                     xLabel: fam === 'agarwalGardner' ? 'tDA' : 'tDd', yLabel: fam === 'npi' ? 'pDd, pDdi' : (fam === 'agarwalGardner' ? 'qD, qDi' : 'qDd, qDdi') };
+        if (!d.ok) { spec.message = d.reason; return draw35(canvas, spec, {}); }
+        spec.series = stemSeries(fam, P.spec, T);
+        if (P.spec) {
+            var TM = Math.pow(10, P.spec.logTM), RM = Math.pow(10, P.spec.logRM);
+            var xs = d.x.map(function (v) { return v * TM; });
+            spec.series.push({ x: xs, y: d.y.map(function (v) { return v * RM; }), color: T.accent, r: 2.6, label: 'data (' + (fam === 'fetkovich' ? 'q/Δp' : fam === 'npi' ? 'RNPi' : 'integral q/Δp') + ')', range: false });
+            if (fam !== 'fetkovich' && d.yq) spec.series.push({ x: xs, y: d.yq.map(function (v) { return v * RM; }), color: T.green, type: 'hollow', r: 2.2, label: 'q/Δp', range: false });
+        }
+        spec.notes = [CONVENTION[fam]];
+        return draw35(canvas, spec, {});
+    }
+    function resultsHTML(r) {
+        if (!r) return '<div class="prism-muted">Press "Match" to fit the stems (or drag the data on the plot).</div>';
+        if (!r.ok) return '<div class="prism-note">⚠ ' + esc(r.reason || 'No result.') + '</div>';
+        var kv = function (l, v, u) { return '<div class="prism-kv"><span>' + esc(l) + '</span><b>' + esc(v) + '</b> <span class="prism-muted">' + esc(u || '') + '</span></div>'; };
+        var h = '<div class="prism-kv-grid" id="prism_rtatc_res">' +
+            kv('Stem', 'reD ' + fmt(r.reD, 4) + (r.family === 'fetkovich' ? ' · b ' + fmt(r.b, 2) : ''), FAMILY_TITLE[r.family]) +
+            kv('Permeability k', fmt(r.k_md, 4), 'md (k·h ' + fmt(r.kh, 4) + ' md·ft)') +
+            kv('Skin S', fmt(r.S, 3), 'from reD (rwa ' + fmt(r.rwa_ft, 3) + ' ft)') +
+            kv('Drainage radius re', fmt(r.re_ft, 4), 'ft · area ' + fmt(r.A_acres, 4) + ' acres') +
+            (r.gas ? kv('Gas in place G', fmt(r.G_mmscf, 4), 'MMscf') : kv('Oil in place N', fmt(r.N_mstb, 4), 'Mstb')) +
+            kv('Dynamic drainage area (end)', fmt(r.ddaFinal_acres, 4), 'acres' + (r.bdfReached ? ' (boundary reached)' : ' (still growing)')) +
+            kv('Match', 'log TM ' + fmt(r.match.logTM, 4) + ' · log RM ' + fmt(r.match.logRM, 4), isNum(r.rms_log10) ? 'RMS ' + fmt(r.rms_log10, 2) + ' log' : (r.manual ? 'manual (dragged)' : '')) +
+            '</div><div class="prism-note">⚠ ' + esc(LABEL) + '. Arps stays the default decline.</div>';
+        (r.warnings || []).forEach(function (w) { h += '<div class="prism-note">⚠ ' + esc(w) + '</div>'; });
+        return h;
+    }
+    function qcHTML() {
+        var q = qc(null);
+        if (!q.ok) return '';
+        if (!q.findings.length) return '<div class="prism-muted" id="prism_rtatc_qc">✓ Production-data QC: no finding.</div>';
+        return '<div id="prism_rtatc_qc">' + q.findings.map(function (f) { return '<div class="prism-note">⚠ ' + esc(f.text) + '</div>'; }).join('') + '</div>';
+    }
+    function renderPanel(hostEl) {
+        var host = hostEl && hostEl.nodeType ? hostEl : (typeof document !== 'undefined' && document.getElementById ? document.getElementById(hostEl) : null);
+        if (!host) return null;
+        var P = _panel; P.host = host;
+        if (P.rendering) return null;
+        P.rendering = true;
+        try {
+            var saved = st().rtaMatch;
+            var hash = null; try { hash = typeof G.PRiSM_datasetHash === 'function' ? G.PRiSM_datasetHash() : null; } catch (e) { hash = null; }
+            if (saved && saved.family && (!saved.datasetHash || saved.datasetHash === hash)) { P.family = saved.family; P.spec = { family: saved.family, reD: saved.reD, b: saved.b, logTM: saved.match && saved.match.logTM, logRM: saved.match && saved.match.logRM }; }
+            else P.spec = null;            // no valid saved match (new project, other dataset or well): never carry a match point over
+            var r = P.spec ? results(null, P.spec, {}) : null;
+            if (r) { r.rms_log10 = saved && saved.rms_log10; r.manual = saved && saved.manual; if (saved && saved.warnings) r.warnings = saved.warnings; }
+            host.innerHTML = '<div class="prism-rtatc" id="prism_rtatc_root">' +
+                '<div class="prism-row"><label class="prism-field">Type-curve family<select id="prism_rtatc_family">' +
+                FAMILIES.map(function (f) { return '<option value="' + f + '"' + (f === P.family ? ' selected' : '') + '>' + esc(FAMILY_TITLE[f]) + '</option>'; }).join('') +
+                '</select></label><button type="button" class="prism-btn prism-btn--primary btn btn-primary" id="prism_rtatc_match">Match</button></div>' +
+                '<div class="chart-wrap"><canvas id="prism_rtatc_canvas" style="width:100%;height:340px;display:block;touch-action:none"></canvas></div>' +
+                '<div id="prism_rtatc_out">' + resultsHTML(r) + '</div>' + qcHTML() +
+                '<div class="prism-muted"><b>Notes</b> Drag the data on the plot to move the match point; the stem is the one picked by Match (or the last one). ' +
+                esc(CONVENTION[P.family]) + '. Methods: Fetkovich (1980), Palacio & Blasingame (1993), Agarwal et al. (1999), Blasingame, McCray & Johnston (1991); ' +
+                'gas uses material-balance pseudo-time. ' + esc(LABEL) + '.</div></div>';
+            var cv = host.querySelector ? host.querySelector('#prism_rtatc_canvas') : null;
+            draw(cv);
+            var sel = host.querySelector ? host.querySelector('#prism_rtatc_family') : null;
+            if (sel) sel.onchange = function () { P.family = sel.value; P.spec = null; st().rtaMatch = null; P.rendering = false; renderPanel(host); };
+            var btn = host.querySelector ? host.querySelector('#prism_rtatc_match') : null;
+            if (btn) btn.onclick = function () {
+                var m = match(null, { family: P.family });
+                if (m.ok) P.spec = { family: m.family, reD: m.reD, b: m.b, logTM: m.match.logTM, logRM: m.match.logRM };
+                var out = host.querySelector('#prism_rtatc_out');
+                if (out) out.innerHTML = resultsHTML(m);
+                draw(cv);
+            };
+            if (cv) attachDrag(cv, host);
+            return r;
+        } finally { P.rendering = false; }
+    }
+    function attachDrag(cv, host) {
+        var P = _panel;
+        function px(ev) {
+            var rc = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { left: 0, top: 0 };
+            return { x: (ev.clientX || 0) - (rc.left || 0), y: (ev.clientY || 0) - (rc.top || 0) };
+        }
+        cv.onpointerdown = function (ev) {
+            if (!P.spec || !cv._prismAxes) return;
+            var p = px(ev); P.drag = { x: p.x, y: p.y, lTM: P.spec.logTM, lRM: P.spec.logRM };
+            try { if (cv.setPointerCapture && ev.pointerId !== undefined) cv.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+        };
+        cv.onpointermove = function (ev) { if (P.drag) dragTo(cv, host, px(ev)); };
+        cv.onpointerup = cv.onpointercancel = function () {
+            if (!P.drag) return;
+            P.drag = null;
+            var r = results(null, P.spec, {});
+            r.manual = true;
+            var keep = {}; Object.keys(r).forEach(function (k) { if (k !== 'dda_acres') keep[k] = r[k]; });
+            try { keep.datasetHash = typeof G.PRiSM_datasetHash === 'function' ? G.PRiSM_datasetHash() : null; } catch (e) { keep.datasetHash = null; }
+            st().rtaMatch = keep;
+            if (typeof G.PRiSM_saveState === 'function') { try { G.PRiSM_saveState(); } catch (e) { /* optional */ } }
+        };
+    }
+    // One drag step: shift the match point by the pointer move in decades (data move with the pointer), recompute, redraw.
+    function dragTo(cv, host, p) {
+        var P = _panel, ax = cv._prismAxes;
+        if (!P.drag || !ax || typeof ax.fromX !== 'function') return null;
+        var dx = Math.log10(ax.fromX(p.x)) - Math.log10(ax.fromX(P.drag.x));
+        var dy = Math.log10(ax.fromY(p.y)) - Math.log10(ax.fromY(P.drag.y));
+        if (!isNum(dx) || !isNum(dy)) return null;
+        P.spec.logTM = P.drag.lTM + dx; P.spec.logRM = P.drag.lRM + dy;
+        var r = results(null, P.spec, {});
+        r.manual = true;
+        var out = host.querySelector ? host.querySelector('#prism_rtatc_out') : null;
+        if (out) out.innerHTML = resultsHTML(r);
+        draw(cv);
+        return r;
+    }
+
+    // ── registration: Tab-2 panel, report block, methods register ──────────
+    (function registerPanel() {
+        var spec = { id: 'rtaTC', title: 'Decline type-curve match (provisional)', order: 62,
+                     when: function () { return typeof G.PRiSM_rtaWhen === 'function' ? !!G.PRiSM_rtaWhen() : false; },
+                     render: function (el) { renderPanel(el); } };
+        try { if (typeof G.PRiSM_registerTabPanel === 'function') { G.PRiSM_registerTabPanel(2, spec); return; } } catch (e) { /* raw registry */ }
+        G.PRiSM_tabPanels = G.PRiSM_tabPanels || {};
+        var list = G.PRiSM_tabPanels[2] = G.PRiSM_tabPanels[2] || [];
+        for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === spec.id) { list[i] = spec; return; }
+        list.push(spec);
+    })();
+    (function registerReport() {
+        var reg = G.PRiSM_reportSectionsExtra = Array.isArray(G.PRiSM_reportSectionsExtra) ? G.PRiSM_reportSectionsExtra : [];
+        var entry = {
+            id: 'rtaMatch', title: 'Decline type-curve match (provisional)', order: 64,
+            when: function () {
+                var m = st().rtaMatch, h = null;
+                try { h = typeof G.PRiSM_datasetHash === 'function' ? G.PRiSM_datasetHash() : null; } catch (e) { h = null; }
+                return !!(m && m.ok && (!m.datasetHash || m.datasetHash === h));
+            },
+            blocks: function () {
+                var m = st().rtaMatch;
+                var pairs = [['Family', FAMILY_TITLE[m.family] || m.family], ['Stem', 'reD ' + fmt(m.reD, 4) + (m.family === 'fetkovich' ? ', b ' + fmt(m.b, 2) : '')],
+                    ['Permeability k', fmt(m.k_md, 4) + ' md'], ['k·h', fmt(m.kh, 4) + ' md·ft'], ['Skin S', fmt(m.S, 3)], ['Drainage radius re', fmt(m.re_ft, 4) + ' ft'],
+                    ['Drainage area', fmt(m.A_acres, 4) + ' acres'], [m.gas ? 'Gas in place G' : 'Oil in place N', m.gas ? fmt(m.G_mmscf, 4) + ' MMscf' : fmt(m.N_mstb, 4) + ' Mstb'],
+                    ['Match point', 'log TM ' + fmt(m.match && m.match.logTM, 4) + ', log RM ' + fmt(m.match && m.match.logRM, 4) + (m.manual ? ' (dragged)' : '')]];
+                var b = [{ kind: 'kv', pairs: pairs }, { kind: 'verdict', level: 'warn', text: 'Type-curve results are ' + LABEL + '; Arps stays the default decline.' }];
+                if (m.warnings && m.warnings.length) b.push({ kind: 'notes', items: m.warnings.slice(0, 6) });
+                b.push({ kind: 'notes', items: [CONVENTION[m.family] || ''] });
+                return b;
+            }
+        };
+        for (var i = 0; i < reg.length; i++) if (reg[i] && reg[i].id === entry.id) { reg[i] = entry; return; }
+        reg.push(entry);
+    })();
+    (function registerMethods() {
+        G.WTS_methods = G.WTS_methods || { queue: [] };
+        var add = G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); };
+        [['prism.rta.fetkovich', 'Fetkovich decline type curves (constant-pressure radial stems + Arps depletion stems)', 'Fetkovich, M.J. (1980) Decline curve analysis using type curves'],
+         ['prism.rta.blasingame', 'Blasingame type curves on material-balance time (rate, integral, integral-derivative)', 'Palacio, J.C. & Blasingame, T.A. (1993) Decline-curve analysis using type curves — analysis of gas well production data'],
+         ['prism.rta.agarwalgardner', 'Agarwal-Gardner rate-time type curves', 'Agarwal, R.G., Gardner, D.C., Kleinsteiber, S.W. & Fussell, D.D. (1999) Analyzing well production data using combined-type-curve and decline-curve analysis concepts'],
+         ['prism.rta.npi', 'Normalised pressure integral type curves', 'Blasingame, T.A., McCray, T.L. & Johnston, J.L. (1991) Decline curve analysis for variable pressure drop / variable flowrate systems'],
+         ['prism.rta.gaspseudotime', 'Gas material-balance pseudo-time at the p/z average pressure (RTA)', 'Agarwal (1979); Fraim, M.L. & Wattenbarger, R.A. (1987) Gas reservoir decline-curve analysis using type curves with real gas pseudopressure and normalized time'],
+         ['prism.rta.gasfmb', 'Gas flowing material balance on normalised pseudo-pressure', 'Mattar, L. & Anderson, D. (2005) Dynamic material balance (oil or gas-in-place without shut-ins)']
+        ].forEach(function (r) {
+            try { add({ key: r[0], module: 'prism', title: r[1], status: 'provisional', kind: 'method', source: r[2], test: 'prism-rtatc.test.js', usedBy: ['prism'], isDefault: false }); } catch (e) { /* register optional */ }
+        });
+    })();
+
+    var ns = { NOT_BUILT: false, stems: stems, match: match, results: results, data: data, qc: qc, renderPanel: renderPanel,
+               FAMILIES: FAMILIES.slice(), LABEL: LABEL, CONVENTION: CONVENTION, DEF_REDS: DEF_REDS.slice(), DEF_BS: DEF_BS.slice(),
+               T_TRANS_END: T_TRANS_END, T_JOIN: T_JOIN, defaultDecline: 'arps',
+               _inv: inv, _interpLL: interpLL, _dragTo: function (cv, host, p) { return dragTo(cv, host, p); }, _panel: _panel, _clearCache: function () { _cache.clear(); } };
     G.PRiSM_rtaTC = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('PRiSM_rtaTC') === -1) G.__V5_STUBS.push('PRiSM_rtaTC');
+    if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('PRiSM_rtaTC'); if (ix >= 0) G.__V5_STUBS.splice(ix, 1); }
 })();
 
 // ─── END 35-rta-tc ─────────────────────────────────────────────
@@ -7328,8 +8249,13 @@ function reportResults() {
 // ───────────────────────────────────────────────────────────────────
 // SECTION 7 — CSV
 // ───────────────────────────────────────────────────────────────────
-var CSV_PRESSURE = ['t_hr', 'p_psia', 'q', 'dp_psi', 'dp_deriv_psi', 'model_dp_psi', 'model_dp_deriv_psi', 'residual_psi'];
+// 5.0 (audit prism-10): the rate column names its unit (q_stb_d | q_mscf_d by the fluid) and the first column is the analysis time Δt
+// (elapsed time of the analysed period: Δt since the shut-in for a build-up) as dt_hr; the test time of the same sample is the last column
+// t_hr (column positions 1–8 unchanged, so scripts reading by position keep working).
+var CSV_PRESSURE = ['dt_hr', 'p_psia', 'q', 'dp_psi', 'dp_deriv_psi', 'model_dp_psi', 'model_dp_deriv_psi', 'residual_psi', 't_hr'];
 var CSV_RATE = ['t_day', 'q', 'model_q', 'residual_q'];
+function _csvRateUnit(c) { var f = (c && c.well && c.well.fluid) || ((G.PRiSM_pvt && G.PRiSM_pvt.fluidType) || 'oil'); return /gas/i.test(String(f)) ? 'mscf_d' : 'stb_d'; }
+function _csvHeader(base, c) { var u = _csvRateUnit(c); return base.map(function (h) { return /^(model_|residual_)?q$/.test(h) ? h + '_' + u : h; }); }
 function _csvNum(v) { return _isNum(v) ? String(+v.toPrecision(10)) : ''; }
 
 function buildReportCSV() {
@@ -7338,7 +8264,7 @@ function buildReportCSV() {
     var rows = [], header, kind;
     var mk = c.modelKey || 'data';
     if (c.kind === 'rate') {
-        kind = 'rate'; header = CSV_RATE.slice();
+        kind = 'rate'; header = _csvHeader(CSV_RATE, c);
         var td = [], qd = [];
         for (var i = 0; i < ds.t.length; i++) {
             if (!_isNum(ds.t[i]) || !(ds.t[i] > 0) || !ds.q || !_isNum(ds.q[i])) continue;
@@ -7350,7 +8276,7 @@ function buildReportCSV() {
             rows.push([td[j], qd[j], m, _isNum(m) ? qd[j] - m : NaN]);
         }
     } else {
-        kind = 'pressure'; header = CSV_PRESSURE.slice();
+        kind = 'pressure'; header = _csvHeader(CSV_PRESSURE, c);
         var a = c.adata;
         if (!a) throw new Error('No pressure data to export.');
         var q = _qAt(ds, a);
@@ -7365,7 +8291,8 @@ function buildReportCSV() {
             var dp = a.dp[k] + shift;
             var md = model && model.dp ? model.dp[k] : NaN;
             var mdd = model && model.deriv ? model.deriv[k] : NaN;
-            rows.push([a.t[k], a.p[k], q[k], dp, a.deriv ? a.deriv[k] : NaN, md, mdd, _isNum(md) ? dp - md : NaN]);
+            rows.push([a.t[k], a.p[k], q[k], dp, a.deriv ? a.deriv[k] : NaN, md, mdd, _isNum(md) ? dp - md : NaN,
+                (a.tAbs && _isNum(a.tAbs[k])) ? a.tAbs[k] : NaN]);
         }
     }
     var lines = [header.join(',')];
@@ -8188,6 +9115,23 @@ function hostExportReport(title, html, subtitle) {
     }
     return { method: 'none', html: doc };
 }
+// 5.0 Reports 2.0 (docs/V5-PLAN.md §3.7 R-FP): the PRiSM report's fingerprint — SHA-256 over the canonical report content (field units:
+// header, inputs, result rows with their numbers, straight-line block, warnings, extra sections), through the host WTS_report (read at call
+// time; absent → no line). Edit detection only ("Check report"), never a signature; a 'report' journal entry records it.
+function _fingerprintModel(m, title) {
+    return { format: 'prism', title: String(title || ''), header: m.header, model: m.model ? m.model.key : null, inputs: m.inputs, results: m.results,
+        semilog: m.semilog, warnings: m.warnings, extra: m.extra, stale: !!m.stale };
+}
+function _fingerprintHTML(m, title) {
+    var R = G.WTS_report;
+    if (!R || typeof R.fingerprintSync !== 'function') return '';
+    try {
+        var fp = R.fingerprintSync(_fingerprintModel(m, title));
+        try { if (G.WTS_audit && !G.WTS_audit.NOT_BUILT) G.WTS_audit.append({ kind: 'report', route: 'prism', text: 'PRiSM report exported, fingerprint ' + fp.hex16 }); } catch (eJ) {}
+        return '<div class="rp-note" id="wts-report-fp" data-fp="' + _esc(fp.hex16) + '">Fingerprint ' + _esc(fp.hex16) + (fp.algo === 'hash16' ? ' (hash16)' : '') +
+            ' · PRiSM report. "Check report" compares it with the report the app gives now (edit detection; not a signature).</div>';
+    } catch (e) { return ''; }
+}
 function exportReportPDF(opts) {
     opts = opts || {};
     var m = reportData();
@@ -8195,6 +9139,7 @@ function exportReportPDF(opts) {
     var title = 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '');
     var sub = [m.header.well, m.header.testLabel, m.header.periodLabel].filter(Boolean).join(' · ');
     try { if (typeof G.gtag === 'function') G.gtag('event', 'prism_report_pdf', { event_category: 'PRiSM', model: m.model ? m.model.key : 'none' }); } catch (e) {}
+    html += _fingerprintHTML(m, title);
     return hostExportReport(title, html, sub);
 }
 
@@ -8210,6 +9155,7 @@ G.PRiSM_reportResults = reportResults;
 G.PRiSM_reportKeyLine = reportKeyLine;
 G.PRiSM_reportReady = reportReady;
 G.PRiSM_exportReport = exportReportPDF;
+G.PRiSM_reportFingerprintModel = function (opts) { var m = reportData(); return _fingerprintModel(m, 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '')); };   // 5.0 R-FP
 G.PRiSM_hostExportReport = hostExportReport;
 G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet: _bourdet, normFit: _normFit };
 
@@ -9130,8 +10076,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 DR: pickNum(sl, ['DR']) != null ? pickNum(sl, ['DR']) : pickNum(sk, ['DR']),
                 J: pickNum(sl, ['J', 'PI']) != null ? pickNum(sl, ['J', 'PI']) : pickNum(sk, ['J']),
                 pStar: pickNum(sl, ['pStar', 'pstar', 'p_star', 'pStarPsia']),
-                win: (sl.window && isNum(sl.window.t0) && isNum(sl.window.t1)) ? { t0: sl.window.t0, t1: sl.window.t1, cycles: isNum(sl.window.cycles) ? sl.window.cycles : null } : null
+                win: (sl.window && isNum(sl.window.t0) && isNum(sl.window.t1)) ? { t0: sl.window.t0, t1: sl.window.t1, cycles: isNum(sl.window.cycles) ? sl.window.cycles : null } : null,
+                // 5.0 (audit prism-15): the straight-line warnings reach the rail; with any of them the line is "indicative" and the
+                // derived FE / Δp_skin / J are not shown there (a meaningless k / S stays labelled, never silent)
+                warnings: isArr(sl.warnings) ? toArr(sl.warnings).map(function (w) { return String(w && w.text ? w.text : w); }).filter(function (w) { return w; }) : []
             };
+            info.semilog.indicative = info.semilog.warnings.some(function (w) { return /indicative|disagree|storage|decreases|not a fraction|fewer than|biased/i.test(w); });
             if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
         // Only a real fit gets a headline: st.interp can hold a 'manual' reading of the
@@ -9140,10 +10090,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
         // ── Warnings ──
         var W = info.warnings;
-        if (hasData && well.defaulted && well.defaulted.length) {
+        // 5.0 (audit prism-19): a build-up / fall-off measured from its own shut-in reference (pwf0 or the t ≤ 0 row) does not need p_i
+        // (p* is computed), so a defaulted p_i is not reported there
+        var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
+        var shutRef = (info.testType === 'buildup' || info.testType === 'falloff') && prs0 && prs0 !== 'pi' && prs0 !== 'first-sample' && prs0 !== 'extrapolated';
+        var defl = (well.defaulted || []).filter(function (k) { return !(shutRef && k === 'pi'); });
+        if (hasData && defl.length) {
             W.push({
                 id: 'defaulted', level: 'warn', action: 'accept',
-                text: 'Defaulted inputs: ' + well.defaulted.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + '.'
+                text: 'Defaulted inputs: ' + defl.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + '.'
             });
         }
         if (hasData && well.missing && well.missing.length) {
@@ -9171,6 +10126,18 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             });
         }
         if (ad && !ad.ok && hasData) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
+        if (info.semilog && info.semilog.warnings.length) {
+            info.semilog.warnings.slice(0, 3).forEach(function (m, i) {
+                if (W.some(function (x) { return x.text === m; })) return;
+                W.push({ id: 'semilog' + i, level: 'warn', text: 'Straight line: ' + m });
+            });
+        }
+        // line k against the model k: more than 10 % apart is worth a look (one of them is not reading radial flow)
+        if (info.semilog && info.fit && isNum(info.semilog.k) && isNum(info.fit.phys && info.fit.phys.k) && info.fit.phys.k > 0 &&
+            Math.abs(info.semilog.k / info.fit.phys.k - 1) > 0.10 && !(info.fit.modelKey === 'radialComposite')) {
+            W.push({ id: 'slvsmodel', level: 'warn', text: 'Straight-line k ' + fmt(info.semilog.k) + ' md and model k ' + fmt(info.fit.phys.k) + ' md differ by ' +
+                fmtFixed(100 * Math.abs(info.semilog.k / info.fit.phys.k - 1), 0) + ' %: check the radial-flow window and the model.' });
+        }
 
         // ── Sheet summary: "kh · S · model · ⚠n" ──
         var kh = info.fit && isNum(info.fit.phys.kh) ? info.fit.phys.kh : (info.semilog ? info.semilog.kh : null);
@@ -9256,19 +10223,29 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             var ND = '<span class="prism-rail-nd">not determined by the data</span>';
             var HELD = '<span class="prism-rail-nd">held fixed — not determined by the data</span>';
             var held = f.held || [];
-            if (isNum(p.k)) rows.push(kvRow('k', fmt(p.k) + ' md', und.indexOf('k') >= 0 ? ND : (isNum(kHalf) ? '±' + fmt(100 * kHalf / p.k, 2) + '%' : '')));
+            // 5.0 (audit prism-18): a radial composite's k is the inner-zone k; the outer (reservoir) k = k/M is shown beside it
+            var rcM = (f.modelKey === 'radialComposite' && f.params && isNum(f.params.M) && f.params.M > 0) ? f.params.M : null;
+            if (isNum(p.k)) rows.push(kvRow(rcM ? 'k inner' : 'k', fmt(p.k) + ' md', und.indexOf('k') >= 0 ? ND : (isNum(kHalf) ? '±' + fmt(100 * kHalf / p.k, 2) + '%' : '')));
+            if (isNum(p.k) && rcM) rows.push(kvRow('k outer', fmt(p.k / rcM) + ' md', 'k/M, M = ' + fmt(rcM)));
             if (isNum(p.kh)) rows.push(kvRow('kh', fmt(p.kh) + ' md·ft'));
             if (isNum(p.S)) rows.push(kvRow('Skin S', fmtSigned(p.S, 2) + (und.indexOf('S') >= 0 ? '' : (isNum(sHalf) ? ' ± ' + fmtFixed(sHalf, 2) : '')), und.indexOf('S') >= 0 ? ND : ''));
             if (isNum(p.C)) rows.push(kvRow('C', fmt(p.C) + ' bbl/psi', (isNum(p.Cd) ? 'C_D ' + fmt(p.Cd) : '') + (held.indexOf('C') >= 0 ? ' · ' + HELD : und.indexOf('C') >= 0 ? ' · ' + ND : (isNum(cHalf) ? ' ±' + fmt(100 * cHalf / p.C, 2) + '%' : ''))));
             else if (isNum(p.Cd)) rows.push(kvRow('C_D', fmt(p.Cd)));
+            // 5.0 (audit prism-16): a held parameter by its model label and unit; a distance already listed in ft is not repeated
+            var spec = (G.PRiSM_MODELS && f.modelKey && G.PRiSM_MODELS[f.modelKey] && isArr(G.PRiSM_MODELS[f.modelKey].paramSpec)) ? G.PRiSM_MODELS[f.modelKey].paramSpec : [];
+            var specOf = function (k) { for (var q = 0; q < spec.length; q++) if (spec[q] && spec[q].key === k) return spec[q]; return null; };
+            var inFt = (p.distances_ft && typeof p.distances_ft === 'object') ? p.distances_ft : {};
             held.filter(function (k) { return k !== 'C'; }).forEach(function (k) {
-                if (isNum(p[k])) rows.push(kvRow(esc(k), fmt(p[k]), HELD));
+                if (!isNum(p[k])) return;
+                if (Object.prototype.hasOwnProperty.call(inFt, k) && isNum(inFt[k])) return;
+                var sp = specOf(k), u = sp && sp.unit && sp.unit !== '-' ? ' ' + sp.unit : '';
+                rows.push(kvRow(esc(sp && sp.label ? sp.label : k), fmt(p[k]) + esc(u), HELD));
             });
             if (isNum(p.xf) && held.indexOf('xf') < 0) rows.push(kvRow('x_f', fmt(p.xf) + ' ft'));
             if (isNum(p.Lh)) rows.push(kvRow('L_h', fmt(p.Lh) + ' ft'));
             if (p.distances_ft && typeof p.distances_ft === 'object') {
                 Object.keys(p.distances_ft).forEach(function (dk) {
-                    if (isNum(p.distances_ft[dk])) rows.push(kvRow(esc(dk), fmt(p.distances_ft[dk]) + ' ft'));
+                    if (isNum(p.distances_ft[dk])) { var dsp = specOf(dk); rows.push(kvRow(esc(dsp && dsp.label ? dsp.label : dk), fmt(p.distances_ft[dk]) + ' ft')); }
                 });
             }
             if (isNum(p.rinv)) rows.push(kvRow('r_inv', fmt(p.rinv) + ' ft'));
@@ -9296,13 +10273,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (isNum(sl.k)) srows.push(kvRow('k', fmt(sl.k) + ' md'));
             else if (isNum(sl.kh)) srows.push(kvRow('kh', fmt(sl.kh) + ' md·ft'));
             if (isNum(sl.S)) srows.push(kvRow('Skin S', fmtSigned(sl.S, 2)));
-            if (isNum(sl.dpS)) srows.push(kvRow('Δp_skin', fmt(sl.dpS) + ' psi'));
-            if (isNum(sl.FE)) srows.push(kvRow('FE', fmtFixed(sl.FE, 2), isNum(sl.DR) ? 'DR ' + fmtFixed(sl.DR, 2) : ''));
-            else if (isNum(sl.DR)) srows.push(kvRow('DR', fmtFixed(sl.DR, 2)));
-            if (isNum(sl.J)) srows.push(kvRow('J', fmt(sl.J) + (info.fluid === 'gas' ? ' Mscf/d/psi' : ' STB/d/psi')));
+            if (!sl.indicative) {
+                if (isNum(sl.dpS)) srows.push(kvRow('Δp_skin', fmt(sl.dpS) + ' psi'));
+                if (isNum(sl.FE)) srows.push(kvRow('FE', fmtFixed(sl.FE, 2), isNum(sl.DR) ? 'DR ' + fmtFixed(sl.DR, 2) : ''));
+                else if (isNum(sl.DR)) srows.push(kvRow('DR', fmtFixed(sl.DR, 2)));
+                if (isNum(sl.J)) srows.push(kvRow('J', fmt(sl.J) + (info.fluid === 'gas' ? ' Mscf/d/psi' : ' STB/d/psi')));
+            } else srows.push(kvRow('Note', 'indicative — see the checks; Δp_skin, FE and J are not shown'));
             if (isNum(sl.pStar)) srows.push(kvRow('p*', fmt(sl.pStar, 5) + ' psia'));
             h.push('<div class="prism-rail-sec" id="prism_rail_semilog"><div class="prism-rail-h"><span>Straight line' +
-                (sl.method ? ' · ' + esc(String(sl.method).toUpperCase()) : '') + '</span>' + sourceChip('semilog') + '</div>' +
+                (sl.method ? ' · ' + esc(String(sl.method).toUpperCase()) : '') + (sl.indicative ? ' · indicative' : '') + '</span>' + sourceChip('semilog') + '</div>' +
                 '<div class="prism-rail-kv">' + srows.join('') + '</div></div>');
         }
 
@@ -11064,6 +12043,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   PRiSM_setPrimaryGauge(id) / PRiSM_primaryGauge()
 //   PRiSM_gaugeResolutionCheck(opts?)        → check result (see below)
 //   PRiSM_gaugeSamplingLimit(m, dtSample, resolution) → Δt (h)
+//   PRiSM_gaugeAdvice(opts)                  → {ok, advice:[{gauge, code, ok, text}], warnings} (5.0 L3: range, temperature
+//                                              rating, memory / battery vs the schedule, resolution — for the test designer)
 //   PRiSM_addEvent(evt) / PRiSM_listEvents() / PRiSM_removeEvent(id)
 //   PRiSM_clearEvents() / PRiSM_setEventClock(time)
 //   PRiSM_eventsToRateSchedule(events?)      → {ok, rows:[{t,q}], warnings}
@@ -11235,6 +12216,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         setNum('resolution', 0, 'Resolution (psi)', true);
         setNum('accuracy', 0, 'Accuracy (psi)', false);
         setNum('depth', 0, 'Depth (ft)', false);
+        // 5.0 (L3, test designer gauge advice): optional fields, kept absent when not given (a 4.8 record is unchanged)
+        setNum('tempRating', 0, 'Temperature rating (°F)', true);
+        setNum('memory', 0, 'Memory (readings)', true);
+        setNum('battery', 0, 'Battery life (h)', true);
+        setNum('sample', 0, 'Sample interval (s)', true);
         if (Object.prototype.hasOwnProperty.call(g, 'calDate')) {
             var cd = str(g.calDate, 10);
             if (cd === '') out.calDate = null;
@@ -11427,6 +12413,46 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             // Conservative choice (open decision): calibration older than 12 months is flagged.
             out.checks.push({ key: 'calibration', ok: age <= 365 && age >= 0, text: 'Calibrated ' + g.calDate + ' (' + Math.round(age) + ' days before the test)' });
         }
+        return out;
+    }
+
+    // ── Gauge advice for a planned schedule (5.0 L3, PRiSM_design) ──────────
+    // opts {gaugeIds?:[id] (default: every registered gauge), gauges?:[record] (used instead of the register), duration_h (whole
+    // schedule), pmax_psia (highest expected pressure, e.g. p_i), T_F (reservoir temperature), m_psi_cycle (expected semilog slope),
+    // tEnd_h (duration of the analysed period)}. Each check needs its gauge field; a check without its field is not listed and the
+    // missing fields are named in one warning. RESOLUTION reuses samplingLimit: successive readings Δs apart still change by one
+    // resolution step until Δt = m·Δs/(ln10·r); the check passes when that time is not before tEnd_h.
+    function gaugeAdvice(opts) {
+        opts = opts || {};
+        var list = isArr(opts.gauges) ? Array.prototype.slice.call(opts.gauges).map(function (g) { var r = normGauge(g || {}, null).gauge; if (g && g.id != null) r.id = String(g.id); return r; }) : clone(ft().gauges) || [];
+        if (isArr(opts.gaugeIds)) {
+            var ids = Array.prototype.slice.call(opts.gaugeIds).map(String);
+            list = list.filter(function (g) { return ids.indexOf(String(g.id)) !== -1; });
+        }
+        var out = { ok: true, advice: [], warnings: [] };
+        if (!list.length) { out.warnings.push({ code: 'NO_GAUGES', msg: 'No gauge in the register: add the gauges for this job to get range, temperature, memory, battery and resolution advice.' }); return out; }
+        var dur = num(opts.duration_h), pmax = num(opts.pmax_psia), T = num(opts.T_F), m = num(opts.m_psi_cycle), tEnd = num(opts.tEnd_h);
+        var missing = [];
+        list.forEach(function (g) {
+            var name = g.serial || g.id || 'gauge';
+            function add(code, ok, text) { out.advice.push({ gauge: g.id != null ? String(g.id) : name, code: code, ok: !!ok, text: 'Gauge ' + name + ': ' + text }); }
+            if (isPos(g.range) && isPos(pmax)) add('RANGE', pmax <= g.range, 'highest expected pressure ' + fmt(pmax, 5) + ' psia is ' + fmt(100 * pmax / g.range, 3) + ' % of the ' + fmt(g.range, 5) + ' psi range');
+            else if (!isPos(g.range)) missing.push(name + ' range');
+            if (isPos(g.tempRating) && isNum(T)) add('TEMP', T <= g.tempRating, 'reservoir temperature ' + fmt(T, 4) + ' °F vs a rating of ' + fmt(g.tempRating, 4) + ' °F');
+            else if (!isPos(g.tempRating)) missing.push(name + ' temperature rating');
+            if (isPos(g.memory) && isPos(g.sample) && isPos(dur)) {
+                var need = dur * 3600 / g.sample;
+                add('MEMORY', need <= g.memory, fmt(need, 4) + ' readings at ' + fmt(g.sample, 4) + ' s over ' + fmt(dur, 4) + ' h vs a memory of ' + fmt(g.memory, 4));
+            } else if (!isPos(g.memory) || !isPos(g.sample)) missing.push(name + ' memory / sample interval');
+            if (isPos(g.battery) && isPos(dur)) add('BATTERY', dur <= g.battery, 'schedule ' + fmt(dur, 4) + ' h vs a battery life of ' + fmt(g.battery, 4) + ' h');
+            else if (!isPos(g.battery)) missing.push(name + ' battery life');
+            if (isPos(g.resolution) && isPos(g.sample) && isPos(m) && isPos(tEnd)) {
+                var tl = samplingLimit(m, g.sample / 3600, g.resolution);
+                add('RESOLUTION', tl >= tEnd, 'readings ' + fmt(g.sample, 4) + ' s apart change by one ' + fmt(g.resolution, 3) + ' psi step until Δt ≈ ' + fmt(tl, 4) +
+                    ' h (m = ' + fmt(m, 4) + ' psi/cycle) vs a ' + fmt(tEnd, 4) + ' h period');
+            } else if (!isPos(g.resolution)) missing.push(name + ' resolution');
+        });
+        if (missing.length) out.warnings.push({ code: 'GAUGE_FIELDS', msg: 'Not checked (enter in the gauge register): ' + missing.join(', ') + '.' });
         return out;
     }
 
@@ -11959,6 +12985,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
              field('prism_ft_g_acc', 'Accuracy (psi)', '') +
              field('prism_ft_g_cal', 'Calibration date (YYYY-MM-DD)', '', 'text') +
              field('prism_ft_g_depth', 'Depth (ft MD)', '') +
+             field('prism_ft_g_temp', 'Temperature rating (°F)', '') +
+             field('prism_ft_g_mem', 'Memory (readings)', '') +
+             field('prism_ft_g_bat', 'Battery life (h)', '') +
+             field('prism_ft_g_smp', 'Sample interval (s)', '') +
              '</div><div class="prism-ft-row"><button type="button" class="prism-ft-btn prism-ft-btn--primary" id="prism_ft_g_add">Add gauge</button>' +
              '<span id="prism_ft_g_msg" class="prism-ft-hint"></span></div>';
         var chk = gaugeResolutionCheck();
@@ -11975,11 +13005,16 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             var pr = t.getAttribute('data-ft-primary');
             if (pr) { setPrimaryGauge(pr); return; }
             if (t.id === 'prism_ft_g_add') {
-                var r = setGauge({
+                var gin = {
                     serial: val('prism_ft_g_serial'), type: val('prism_ft_g_type') || 'quartz',
                     range: val('prism_ft_g_range'), resolution: val('prism_ft_g_res'), accuracy: val('prism_ft_g_acc'),
                     calDate: val('prism_ft_g_cal'), depth: val('prism_ft_g_depth')
+                };
+                // 5.0 optional fields: passed only when typed, so a gauge added without them has the 4.8 record shape
+                [['tempRating', 'prism_ft_g_temp'], ['memory', 'prism_ft_g_mem'], ['battery', 'prism_ft_g_bat'], ['sample', 'prism_ft_g_smp']].forEach(function (x) {
+                    var v = val(x[1]); if (v !== '' && v != null) gin[x[0]] = v;
                 });
+                var r = setGauge(gin);
                 if (!r.ok) { var m = $('prism_ft_g_msg'); if (m) m.textContent = r.errors.join(' '); }
             }
         });
@@ -12219,6 +13254,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     G.PRiSM_primaryGauge = primaryGauge;
     G.PRiSM_gaugeResolutionCheck = gaugeResolutionCheck;
     G.PRiSM_gaugeSamplingLimit = samplingLimit;
+    G.PRiSM_gaugeAdvice = gaugeAdvice;
     G.PRiSM_addEvent = addEvent;
     G.PRiSM_listEvents = listEvents;
     G.PRiSM_removeEvent = removeEvent;
@@ -12243,20 +13279,837 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 39-prism-design ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/39-prism-design.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.3, fixture _v5-l3-shapes.js). Lane L3 replaces this file.
-// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
-// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// =============================================================================
+// PRiSM — 39-prism-design.js  (Round 8, release 5.0 lane L3; docs/V5-PLAN.md §3.3, §4.3; fixture tests/_v5-l3-shapes.js)
+// -----------------------------------------------------------------------------
+// Test programme designer: flow / shut-in durations from objectives.
+//
+//   PRiSM_design.plan(spec)      → PLAN (synchronous; the frozen PLAN_FIELDS shape)
+//   PRiSM_design.planJob(spec)   → {step() → {done, progress, label}, result() → PLAN, cancel()} for PRiSM_autoInterp.drive
+//   PRiSM_design.run(spec, opts) → Promise<PLAN> through PRiSM_autoInterp.drive (one sweep sample per slice)
+//   PRiSM_design.rinv(i) / tRinv(i) / dpResolve(i) / flaring(i) / shortcuts(i)   pure helpers (the fixture cases)
+//   PRiSM_renderDesignTool(host)  Tools drawer entry "Test programme" (PRiSM_toolCatalogueExtra id 'design', modes '*')
+//
+// METHOD
+//   Forward runs only: the chosen shipped PRiSM_MODELS entry through PRiSM_physicalModel (C3, isolated, physical mode) with the
+//   schedule as the rate history (superposition). Each model keeps its own D17 status. The response of a period is Δp from the
+//   start of that period (sign-aware) and its derivative against the superposition time function of the schedule up to that
+//   period, so the radial-flow plateau is 70.6·|Δq|·B·μ/(k·h) in every period (PRiSM_convert.plateau).
+//   Objectives (the last period of the schedule; earlier periods report which objectives they meet):
+//     wbsEnd     storage no longer distorts the derivative: the run with C stays within WBS_TOL of a run with C → C·1e-4
+//     radial     the derivative stays within RADIAL_TOL of the radial plateau for RADIAL_CYCLES log cycles (t = end of that window)
+//     rinv       r_inv = √(k·t / (948·φ·μ·ct)) reaches target_ft (the existing 34 / PRiSM_convert form; an estimate, not a hard limit)
+//     dpResolve  the late-time semilog Δp rate (m/ln10)·dX/dΔt stays ≥ RES_FACTOR × (resolution / RES_WINDOW_H + drift / 24):
+//                t = the time up to which it holds; met = the period ends before that time
+//     boundary   the derivative departs from the plateau by more than BOUNDARY_TOL after radial flow (a model with a boundary,
+//                or a sealing fault at target_ft through the shipped linearBoundary model)
+//   Sweep: h, φ, ct, μ each uniform within ±pct (seeded PRiSM_rng; n ≤ 64); P10 / P50 / P90 = linear-interpolated percentiles of
+//   the objective times (a time not reached within HORIZON_FACTOR × the period counts as not reached).
+//   Flaring: plain volumes per flowing period and one WTS_flareghg_compute call per period (identity).
+//   Gauge advice: PRiSM_gaugeAdvice (39-prism-fieldtools: range, temperature rating, memory, battery, resolution).
+//   Shortcut formulas (start of the semilog line) are off by default and verified:false.
+//   Every threshold in ASSUMED is an engineering choice (recorded in docs/V5-PLAN.md §10.3).
+//
+// D17 — nothing here is verified against a published example: every objective carries verified:false; the r_inv and semilog
+// arithmetic is pinned by hand values (L3-RINV-1/2, L3-DPRES-1).
+// CONVENTIONS — single outer IIFE, window.PRiSM_* names, field units (psia, h, STB/d | Mscf/d, md, ft, cp, 1/psi), no timers
+// (the only timer user is PRiSM_autoInterp.drive), no polling, no function wrapping; cross-file calls resolved at call time.
+// =============================================================================
+
 (function () {
     'use strict';
+
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_design' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L3)'], warnings: [] }; }
-    if (G.PRiSM_design && !G.PRiSM_design.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true };
-    ns.plan = function () { return NB('plan'); };
-    G.PRiSM_design = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('PRiSM_design') === -1) G.__V5_STUBS.push('PRiSM_design');
+    var D = G.document || null;
+    var LN10 = Math.log(10);
+    var PROV = 'provisional — not verified against a published example';
+    var LABEL_RINV = 'r_inv is an estimate, not a hard limit';
+    var ASSUMED = {
+        WBS_TOL: 0.10, RADIAL_TOL: 0.10, RADIAL_CYCLES: 0.5, BOUNDARY_TOL: 0.10,
+        RES_FACTOR: 10, RES_WINDOW_H: 1, HORIZON_FACTOR: 10, T_MIN_H: 1e-4, PTS_PER_CYCLE: 20,
+        NO_STORAGE_FACTOR: 1e-4, N_MAX: 64
+    };
+    var KINDS = ['wbsEnd', 'radial', 'rinv', 'dpResolve', 'boundary'];
+    var METHOD = {
+        wbsEnd: 'derivative within ' + (100 * ASSUMED.WBS_TOL) + ' % of the no-storage run (forward model)',
+        radial: 'derivative within ' + (100 * ASSUMED.RADIAL_TOL) + ' % of 70.6·|Δq|·B·μ/(k·h) for ' + ASSUMED.RADIAL_CYCLES + ' log cycle (forward model)',
+        rinv: 'r_inv = √(k·t/(948·φ·μ·ct)) (existing PRiSM form)',
+        dpResolve: 'semilog Δp rate ≥ ' + ASSUMED.RES_FACTOR + ' × (resolution per ' + ASSUMED.RES_WINDOW_H + ' h + drift)',
+        boundary: 'derivative departs > ' + (100 * ASSUMED.BOUNDARY_TOL) + ' % from the radial plateau (forward model)'
+    };
+    var SLOW_MODELS = /^(horizontal|ml|multiLat|linearCompMultiLat|inclined)/;
+    // Flare page defaults (43-calc-flareghg.js page inputs fe_*), used only when neither the spec nor the Flare page autosave
+    // holds a composition (warning FLARE_COMP_DEFAULT).
+    var FLARE_KEYS = ['c1', 'c2', 'c3', 'ic4', 'nc4', 'ic5', 'nc5', 'c6', 'c7', 'co2', 'n2', 'h2s'];
+    var FLARE_PAGE_DEFAULT = { c1: 85, c2: 6, c3: 3, ic4: 0.6, nc4: 0.8, ic5: 0.3, nc5: 0.3, c6: 0.2, c7: 0.2, co2: 2, n2: 1.5, h2s: 0.1 };
+
+    // ─── helpers ────────────────────────────────────────────────────────────
+    function isNum(v) { return typeof v === 'number' && isFinite(v); }
+    function isPos(v) { return isNum(v) && v > 0; }
+    function isArr(a) { return !!a && typeof a !== 'string' && typeof a.length === 'number'; }
+    function toArr(a) { return isArr(a) ? Array.prototype.slice.call(a) : []; }
+    function num(v) {
+        if (v === null || v === undefined || v === '') return null;
+        if (typeof v === 'number') return isFinite(v) ? v : null;
+        var x = (typeof G.WTS_parseNumber === 'function') ? G.WTS_parseNumber(String(v)) : parseFloat(String(v));
+        return isNum(x) ? x : null;
+    }
+    function clone(v) { if (v == null) return v; try { return JSON.parse(JSON.stringify(v)); } catch (e) { return null; } }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function fmt(v, sig) {
+        if (!isNum(v)) return '—';
+        if (typeof G.WTS_numFormat === 'function') { try { return G.WTS_numFormat(Number(v.toPrecision(sig || 4))); } catch (e) { /* fall back */ } }
+        return String(Number(v.toPrecision(sig || 4)));
+    }
+    function w(code, msg) { return { code: code, msg: msg }; }
+    function C(name, fb) {
+        var K = G.PRiSM_convert && G.PRiSM_convert.CONST;
+        return (K && isPos(K[name])) ? K[name] : fb;
+    }
+    function st() { if (!G.PRiSM_state || typeof G.PRiSM_state !== 'object') G.PRiSM_state = {}; return G.PRiSM_state; }
+    function $(id) { try { return D && D.getElementById ? D.getElementById(id) : null; } catch (e) { return null; } }
+
+    // percentile, linear interpolation between order statistics (type 7); +Infinity = not reached
+    function percentile(sorted, q) {
+        var n = sorted.length;
+        if (!n) return null;
+        var h = (n - 1) * q, lo = Math.floor(h), hi = Math.ceil(h);
+        var a = sorted[lo], b = sorted[hi];
+        if (!isNum(a) || !isNum(b)) return null;
+        return a + (h - lo) * (b - a);
+    }
+    function mulberry32(seed) {   // the 05 PRiSM_rng stream (used only when PRiSM_rng is absent)
+        var a = seed >>> 0;
+        return function () {
+            a = (a + 0x6D2B79F5) >>> 0;
+            var t = a;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+    function rngFor(seed) {
+        var s = isNum(seed) ? seed : 1;
+        if (typeof G.PRiSM_rng === 'function') { try { var r = G.PRiSM_rng(s); if (typeof r === 'function') return r; } catch (e) { /* fall back */ } }
+        return mulberry32(s);
+    }
+
+    // ─── pure helpers (fixture cases) ───────────────────────────────────────
+    // r_inv = √(k·t/(948·φ·μ·ct)) — the form of 34-semilog-skin and PRiSM_convert.rinv
+    function rinv(i) {
+        i = i || {};
+        if (!isPos(i.k) || !isPos(i.t_h) || !isPos(i.phi) || !isPos(i.mu) || !isPos(i.ct)) return { ok: false, errors: ['k, t_h, phi, mu and ct must be > 0'], warnings: [], rinv_ft: null };
+        var r = (G.PRiSM_convert && typeof G.PRiSM_convert.rinv === 'function') ? G.PRiSM_convert.rinv({ k: i.k, t: i.t_h, phi: i.phi, mu: i.mu, ct: i.ct })
+            : Math.sqrt(i.k * i.t_h / (948 * i.phi * i.mu * i.ct));
+        return { ok: true, errors: [], warnings: [], rinv_ft: r, label: LABEL_RINV, verified: false };
+    }
+    // time for r_inv to reach target_ft: t = 948·φ·μ·ct·r² / k
+    function tRinv(i) {
+        i = i || {};
+        if (!isPos(i.k) || !isPos(i.target_ft) || !isPos(i.phi) || !isPos(i.mu) || !isPos(i.ct)) return { ok: false, errors: ['k, target_ft, phi, mu and ct must be > 0'], warnings: [], t_h: null };
+        return { ok: true, errors: [], warnings: [], t_h: C('rinv', 948) * i.phi * i.mu * i.ct * i.target_ft * i.target_ft / i.k, label: LABEL_RINV, verified: false };
+    }
+    function _threshold(res, drift) {
+        return ASSUMED.RES_FACTOR * (res / ASSUMED.RES_WINDOW_H + (isPos(drift) ? drift / 24 : 0));
+    }
+    // late-time semilog Δp rate vs the gauge resolution (drawdown form): m = 162.6·q·B·μ/(k·h), dp/dt = m/(ln 10·t)
+    function dpResolve(i) {
+        i = i || {};
+        var bad = ['q', 'B', 'mu', 'k', 'h', 't_h', 'resolution_psi'].filter(function (k) { return !isPos(i[k]); });
+        if (bad.length) return { ok: false, errors: [bad.join(', ') + ' must be > 0'], warnings: [] };
+        var m = (G.PRiSM_convert && typeof G.PRiSM_convert.semilogSlope === 'function') ? G.PRiSM_convert.semilogSlope({ q: i.q, B: i.B, mu: i.mu, k: i.k, h: i.h })
+            : 162.6 * i.q * i.B * i.mu / (i.k * i.h);
+        var rate = m / (LN10 * i.t_h), thr = _threshold(i.resolution_psi, i.drift_psi_per_day);
+        return { ok: true, errors: [], warnings: [], m_psi_cycle: m, dpdt_psi_h: rate, threshold_psi_h: thr, resolvable: rate >= thr,
+                 tLimit_h: m / (LN10 * thr), method: METHOD.dpResolve, verified: false };
+    }
+    function _flareComposition(spec) {
+        var y = spec && spec.y;
+        if (y && typeof y === 'object') return { y: y, source: 'spec' };
+        try {
+            var raw = G.localStorage && G.localStorage.getItem('wts_page_flareghg');
+            var saved = raw ? JSON.parse(raw) : null;
+            if (saved && typeof saved === 'object') {
+                var o = {}, any = false;
+                FLARE_KEYS.forEach(function (k) { var v = num(saved['fe_' + k]); if (v != null) { o[k] = v; any = true; } });
+                if (any) return { y: o, source: 'flare page' };
+            }
+        } catch (e) { /* storage optional */ }
+        return { y: clone(FLARE_PAGE_DEFAULT), source: 'default' };
+    }
+    // flared volumes of one flowing period + the WTS_flareghg_compute result (identity: the engine called with the same input)
+    function flaring(i) {
+        i = i || {};
+        var warnings = [];
+        var gas = isNum(i.gas_mscfd) && i.gas_mscfd > 0 ? i.gas_mscfd : 0, oil = isNum(i.oil_stbd) && i.oil_stbd > 0 ? i.oil_stbd : 0;
+        if (!isPos(i.dur_h)) return { ok: false, errors: ['dur_h must be > 0'], warnings: [], gas_mscf: null, oil_stb: null, co2e_t: null };
+        var out = { ok: true, errors: [], warnings: warnings, gas_mscf: gas * i.dur_h / 24, oil_stb: oil * i.dur_h / 24, co2e_t: null, input: null, engine: null };
+        var burn = !!i.burnOil && oil > 0;
+        if (gas <= 0 && !burn) return out;
+        if (typeof G.WTS_flareghg_compute !== 'function') { warnings.push(w('MISSING_ENGINE', 'WTS_flareghg_compute is not available: no CO2e.')); return out; }
+        var comp = _flareComposition(i);
+        if (comp.source === 'default') warnings.push(w('FLARE_COMP_DEFAULT', 'No gas composition: the Flare page defaults are used for CO2e.'));
+        var inp = { qg: gas / 1000, hrs: i.dur_h, ce: isNum(i.ce) ? i.ce : 98, ox1: !!i.ox1, gwp: i.gwp || 'ar5', tb: isNum(i.tb) ? i.tb : 60,
+                    pbase: isNum(i.pbase) ? i.pbase : 14.696, y: comp.y, c7n: isNum(i.c7n) ? i.c7n : 7,
+                    qo: burn ? oil : 0, api: isNum(i.api) ? i.api : 40, wc: isNum(i.wc) ? i.wc : 85 };
+        var r = null;
+        try { r = G.WTS_flareghg_compute(inp); } catch (e) { r = null; }
+        out.input = inp;
+        if (r && r.ok) { out.co2e_t = r.co2e_t; out.engine = { co2e_t: r.co2e_t, co2_t: r.co2_t, ch4_t: r.ch4_t, E_MMBtu: r.E_MMBtu }; }
+        else warnings.push(w('FLARE_ENGINE', 'CO2e not computed: ' + ((r && r.errors && r.errors[0]) || 'the flare engine refused the input') + '.'));
+        return out;
+    }
+    // shortcut formulas for the start of the semilog straight line (recalled textbook forms; off by default)
+    function shortcuts(i) {
+        i = i || {};
+        if (!isPos(i.C) || !isPos(i.mu) || !isPos(i.k) || !isPos(i.h) || !isNum(i.S)) return [];
+        var kh = i.k * i.h;
+        return [
+            { name: 'semilog start, drawdown: (200000 + 12000·S)·C·μ/(k·h)', value: (200000 + 12000 * i.S) * i.C * i.mu / kh, unit: 'h', verified: false, label: PROV,
+              source: 'Chen & Brigham (1978), start of the semilog straight line (recalled)' },
+            { name: 'semilog start, build-up: 170000·e^(0.14·S)·C·μ/(k·h)', value: 170000 * Math.exp(0.14 * i.S) * i.C * i.mu / kh, unit: 'h', verified: false, label: PROV,
+              source: 'Earlougher (1977), Advances in Well Test Analysis, start of the semilog straight line (recalled)' }
+        ];
+    }
+
+    // ─── spec normalisation ─────────────────────────────────────────────────
+    function _registryKeys(entry) {
+        var keys = [], seen = {};
+        (entry.paramSpec || []).forEach(function (s) { if (s && s.key && !seen[s.key]) { seen[s.key] = 1; keys.push(s.key); } });
+        Object.keys(entry.defaults || {}).forEach(function (k) { if (!seen[k]) { seen[k] = 1; keys.push(k); } });
+        return keys;
+    }
+    function _distanceKeys(entry) {
+        var out = [];
+        (entry.paramSpec || []).forEach(function (s) { if (s && s.key && (s.unit === 'r_w' || s.unit === 'rw' || s.unit === 'L_ref' || /^(dF|dF1|dF2|dEnd|dN|dS|dE|dW|reD)$/.test(s.key))) out.push(s.key); });
+        return out;
+    }
+    function normalise(spec) {
+        spec = spec || {};
+        var errors = [], warnings = [];
+        var reg = G.PRiSM_MODELS || {};
+        var model = (typeof spec.model === 'string' && spec.model) ? spec.model : 'homogeneous';
+        var entry = reg[model];
+        if (!entry || typeof entry.pd !== 'function') errors.push('Unknown model "' + model + '".');
+        else if (entry.kind === 'rate' || entry.timeInput === 'days') errors.push('Model "' + model + '" is a rate (decline) model: the designer runs pressure models only.');
+        if (typeof G.PRiSM_physicalModel !== 'function') errors.push('PRiSM_physicalModel is not available.');
+        var wl = spec.well;
+        if (!wl && typeof G.PRiSM_getWell === 'function') { try { wl = G.PRiSM_getWell(); } catch (e) { wl = null; } }
+        wl = wl || {};
+        var well = { fluid: wl.fluid === 'gas' ? 'gas' : 'oil', q: num(wl.q), B: num(wl.B), mu: num(wl.mu), ct: num(wl.ct), h: num(wl.h), phi: num(wl.phi),
+                     rw: num(wl.rw), T_F: num(wl.T_F), pi: num(wl.pi) != null ? num(wl.pi) : num(wl.piStored) };
+        ['B', 'mu', 'ct', 'h', 'phi', 'rw'].forEach(function (k) { if (!isPos(well[k])) errors.push('Well input ' + k + ' must be > 0.'); });
+        if (isNum(well.phi) && well.phi >= 1) errors.push('Well input phi must be below 1.');
+        if (well.fluid === 'gas') warnings.push(w('GAS_LIQUID_EQUIVALENT', 'Gas well: the forward runs use the liquid-equivalent Δp with B = Bg (no pseudo-pressure); times are indicative.'));
+        var pr = spec.params || {};
+        var params = {};
+        Object.keys(pr).forEach(function (k) { if (k !== 'distances_ft') params[k] = pr[k]; });
+        if (!isPos(num(params.k))) errors.push('Permeability k (md) must be > 0.');
+        else params.k = num(params.k);
+        params.S = isNum(num(params.S)) ? num(params.S) : 0;
+        var hasCd = false, refLength = 'rw', distKeys = [];
+        if (entry) {
+            var rk = _registryKeys(entry);
+            hasCd = rk.indexOf('Cd') >= 0;
+            refLength = (entry.refLength === 'xf' || entry.refLength === 'Lh') ? entry.refLength : 'rw';
+            distKeys = _distanceKeys(entry);
+            if (hasCd) {
+                if (isPos(num(params.C))) params.C = num(params.C);
+                else if (!errors.length) {
+                    var Cd0 = isPos((entry.defaults || {}).Cd) ? entry.defaults.Cd : 100, L0 = well.rw;
+                    params.C = Cd0 * well.phi * well.ct * well.h * L0 * L0 / C('Cd', 0.8936);
+                    warnings.push(w('DEFAULT_C', 'No wellbore storage C given: C = ' + fmt(params.C, 3) + ' bbl/psi from the model default C_D.'));
+                }
+            }
+            if (refLength !== 'rw') {
+                var L = num(params[refLength]);
+                if (!isPos(L)) { params[refLength] = refLength === 'xf' ? 100 : 1000; warnings.push(w('DEFAULT_' + refLength.toUpperCase(), refLength + ' not given: ' + params[refLength] + ' ft is used.')); }
+                else params[refLength] = L;
+            }
+            var dft = pr.distances_ft || {};
+            Object.keys(dft).forEach(function (k) {
+                var v = num(dft[k]);
+                if (distKeys.indexOf(k) >= 0 && isPos(v)) params[k] = v / (refLength === 'rw' ? well.rw : params[refLength]);
+            });
+            if (SLOW_MODELS.test(model)) warnings.push(w('SLOW_MODEL', 'This model family is slow to evaluate (tens of ms per run): keep the sweep small or run it as a Job.'));
+        }
+        // schedule
+        var sch = toArr(spec.schedule).map(function (p) {
+            p = p || {};
+            var kind = p.kind === 'shutin' ? 'shutin' : 'flow';
+            var q = kind === 'flow' ? (isPos(num(p.q)) ? num(p.q) : well.q) : 0;
+            return { kind: kind, dur_h: num(p.dur_h), q: q };
+        });
+        if (!sch.length) errors.push('The schedule needs at least one period.');
+        sch.forEach(function (p, i) {
+            if (!isPos(p.dur_h)) errors.push('Period ' + (i + 1) + ': duration must be > 0 h.');
+            if (p.kind === 'flow' && !isPos(p.q)) errors.push('Period ' + (i + 1) + ': a flow period needs a rate q > 0.');
+        });
+        if (sch.length && sch[0].kind === 'shutin') errors.push('The first period must be a flow period.');
+        var t = 0;
+        sch.forEach(function (p) { p.t0 = t; t += isPos(p.dur_h) ? p.dur_h : 0; });
+        // objectives
+        var objs = toArr(spec.objectives).map(function (o) {
+            o = o || {};
+            return { kind: o.kind, target_ft: num(o.target_ft), resolution_psi: num(o.resolution_psi), drift_psi_per_day: num(o.drift_psi_per_day) };
+        }).filter(function (o) {
+            if (KINDS.indexOf(o.kind) === -1) { warnings.push(w('BAD_OBJECTIVE', 'Unknown objective "' + o.kind + '" ignored.')); return false; }
+            return true;
+        });
+        objs.forEach(function (o) {
+            if (o.kind === 'rinv' && !isPos(o.target_ft)) errors.push('Objective r_inv needs target_ft > 0.');
+            if (o.kind === 'dpResolve' && !isPos(o.resolution_psi)) {
+                var pg = typeof G.PRiSM_primaryGauge === 'function' ? G.PRiSM_primaryGauge() : null;
+                if (pg && isPos(pg.resolution)) { o.resolution_psi = pg.resolution; o.fromGauge = pg.serial || pg.id; }
+                else errors.push('Objective Δp resolution needs resolution_psi > 0 (or a primary gauge with a resolution).');
+            }
+        });
+        var sw = spec.sweep || null, sweep = null;
+        if (sw) {
+            var n = Math.round(num(sw.n) || 0);
+            if (n > ASSUMED.N_MAX) { warnings.push(w('SWEEP_CAP', 'Sweep size capped at ' + ASSUMED.N_MAX + '.')); n = ASSUMED.N_MAX; }
+            sweep = { h_pct: Math.abs(num(sw.h_pct) || 0), phi_pct: Math.abs(num(sw.phi_pct) || 0), ct_pct: Math.abs(num(sw.ct_pct) || 0),
+                      mu_pct: Math.abs(num(sw.mu_pct) || 0), n: Math.max(0, n), seed: isNum(num(sw.seed)) ? num(sw.seed) : 1 };
+            ['h_pct', 'phi_pct', 'ct_pct', 'mu_pct'].forEach(function (k) { if (sweep[k] >= 100) errors.push('Sweep ' + k + ' must be below 100 %.'); });
+        }
+        return { errors: errors, warnings: warnings, model: model, entry: entry, hasCd: hasCd, refLength: refLength, distKeys: distKeys,
+                 well: well, params: params, schedule: sch, objectives: objs, sweep: sweep, shortcuts: spec.shortcuts === true,
+                 gauges: spec.gauges, flare: spec.flare || {} };
+    }
+
+    // ─── forward runs ───────────────────────────────────────────────────────
+    function _grid(horizon) {
+        var out = [], t0 = Math.min(ASSUMED.T_MIN_H, horizon / 1e4), n = Math.ceil(Math.log10(horizon / t0) * ASSUMED.PTS_PER_CYCLE);
+        for (var j = 0; j <= n; j++) out.push(Math.min(horizon, t0 * Math.pow(10, j / ASSUMED.PTS_PER_CYCLE)));
+        return out;
+    }
+    function _wellObj(base, f) {
+        f = f || {};
+        return { complete: true, fluid: base.fluid, q: base.q, B: base.B, mu: base.mu * (f.mu || 1), ct: base.ct * (f.ct || 1), h: base.h * (f.h || 1),
+                 phi: base.phi * (f.phi || 1), rw: base.rw, missing: [], defaulted: [] };
+    }
+    // steps of the schedule up to period n (absolute times), the period's Δq and the response sign
+    function _steps(sch, n) {
+        var steps = [];
+        for (var i = 0; i <= n; i++) steps.push({ t: sch[i].t0, q: sch[i].q });
+        var dq = sch[n].q - (n ? sch[n - 1].q : 0);
+        return { steps: steps, dq: dq, t0: sch[n].t0 };
+    }
+    // Δp (sign-aware, from the start of period n) and its derivative on the superposition time of the steps
+    function _response(ns, key, phys, well, n, dt) {
+        var s = _steps(ns.schedule, n);
+        if (s.dq === 0) return { ok: false, reason: 'no rate change at the start of period ' + (n + 1) };
+        var qmax = 0;
+        s.steps.forEach(function (x) { qmax = Math.max(qmax, Math.abs(x.q)); });
+        var adata = { ok: true, rateHistory: s.steps, qFlow: qmax, qRef: qmax, sign: s.dq > 0 ? -1 : 1, tStart: s.t0, testType: s.dq > 0 ? 'drawdown' : 'buildup',
+                      dRef: 'start', timeFnSpec: { kind: 'dt' }, dp: [0], t: [], pRef: 0, pRefPressure: 0, pseudo: false, dpUnit: 'psi', mpSpec: null };
+        var pm = null;
+        try { pm = G.PRiSM_physicalModel(key, well, adata, { isolated: true, mode: 'physical' }); } catch (e) { pm = null; }
+        if (!pm || pm.ok === false || typeof pm.dp !== 'function') return { ok: false, reason: (pm && pm.reason) || 'the model could not be set up' };
+        var dp;
+        try { dp = pm.dp(dt, phys); } catch (e) { dp = null; }
+        if (!dp || dp.length !== dt.length) return { ok: false, reason: 'the model evaluation failed' };
+        for (var j = 0; j < dp.length; j++) if (!isNum(dp[j])) return { ok: false, reason: 'the model returned a non-finite value' };
+        var X = dt.map(function (d) {
+            var x = 0;
+            for (var i = 0; i < s.steps.length; i++) {
+                var dqi = s.steps[i].q - (i ? s.steps[i - 1].q : 0);
+                if (dqi !== 0) x += (dqi / s.dq) * Math.log(s.t0 + d - s.steps[i].t);
+            }
+            return x;
+        });
+        var dXdt = dt.map(function (d) {
+            var x = 0;
+            for (var i = 0; i < s.steps.length; i++) {
+                var dqi = s.steps[i].q - (i ? s.steps[i - 1].q : 0);
+                if (dqi !== 0) x += (dqi / s.dq) / (s.t0 + d - s.steps[i].t);
+            }
+            return x;
+        });
+        var der = [], m = dt.length;
+        for (var k = 0; k < m; k++) {
+            var a = Math.max(0, k - 1), c = Math.min(m - 1, k + 1);
+            der.push((dp[c] - dp[a]) / (X[c] - X[a]));
+        }
+        var plateau = (G.PRiSM_convert && typeof G.PRiSM_convert.plateau === 'function')
+            ? G.PRiSM_convert.plateau({ q: Math.abs(s.dq), B: well.B, mu: well.mu, k: phys.k, h: well.h })
+            : C('plateau', 70.6) * Math.abs(s.dq) * well.B * well.mu / (phys.k * well.h);
+        return { ok: true, dt: dt, dp: dp, der: der, dXdt: dXdt, plateau: plateau, dq: s.dq, steps: s.steps, t0: s.t0 };
+    }
+    function _lerpT(dt, k, ra, rb, target) {   // log-linear crossing between dt[k-1] (value ra) and dt[k] (value rb)
+        if (k <= 0 || !isNum(ra) || !isNum(rb) || ra === rb) return dt[Math.max(0, k)];
+        var f = (target - ra) / (rb - ra);
+        f = Math.max(0, Math.min(1, f));
+        return Math.exp(Math.log(dt[k - 1]) + f * (Math.log(dt[k]) - Math.log(dt[k - 1])));
+    }
+    function _radial(r) {
+        var dev = r.der.map(function (d) { return Math.abs(d / r.plateau - 1); });
+        var wN = Math.round(ASSUMED.RADIAL_CYCLES * ASSUMED.PTS_PER_CYCLE), n = dev.length;
+        for (var j = 0; j + wN < n; j++) {
+            var okAll = true;
+            for (var k = j; k <= j + wN; k++) if (!(dev[k] <= ASSUMED.RADIAL_TOL)) { okAll = false; break; }
+            if (okAll) {
+                var tStart = _lerpT(r.dt, j, dev[j - 1], dev[j], ASSUMED.RADIAL_TOL);
+                return { t_h: Math.min(r.dt[n - 1], tStart * Math.pow(10, ASSUMED.RADIAL_CYCLES)), j: j, jEnd: j + wN, dev: dev };
+            }
+        }
+        return { t_h: Infinity, j: -1, jEnd: -1, dev: dev };
+    }
+    function _wbsEnd(r, rN) {
+        if (!rN) return { t_h: r.dt[0] };
+        var n = r.der.length, last = -1, rat = [];
+        for (var k = 0; k < n; k++) {
+            var v = Math.abs(r.der[k] / rN.der[k] - 1);
+            rat.push(v);
+            if (!(v <= ASSUMED.WBS_TOL)) last = k;
+        }
+        if (last === -1) return { t_h: r.dt[0] };
+        if (last === n - 1) return { t_h: Infinity };
+        return { t_h: _lerpT(r.dt, last + 1, rat[last], rat[last + 1], ASSUMED.WBS_TOL) };
+    }
+    function _boundary(r, rad) {
+        if (rad.j < 0) return { t_h: Infinity };
+        for (var k = rad.jEnd + 1; k < rad.dev.length; k++) {
+            if (rad.dev[k] > ASSUMED.BOUNDARY_TOL) return { t_h: _lerpT(r.dt, k, rad.dev[k - 1], rad.dev[k], ASSUMED.BOUNDARY_TOL) };
+        }
+        return { t_h: Infinity };
+    }
+    function _dpLimit(r, well, k, o) {
+        var m = ((G.PRiSM_convert && typeof G.PRiSM_convert.semilogSlope === 'function') ? G.PRiSM_convert.semilogSlope({ q: Math.abs(r.dq), B: well.B, mu: well.mu, k: k, h: well.h })
+            : 162.6 * Math.abs(r.dq) * well.B * well.mu / (k * well.h));
+        var thr = _threshold(o.resolution_psi, o.drift_psi_per_day);
+        var rate = function (d) {
+            var x = 0;
+            for (var i = 0; i < r.steps.length; i++) {
+                var dqi = r.steps[i].q - (i ? r.steps[i - 1].q : 0);
+                if (dqi !== 0) x += (dqi / r.dq) / (r.t0 + d - r.steps[i].t);
+            }
+            return (m / LN10) * x;
+        };
+        var dt = r.dt, n = dt.length;
+        if (!(rate(dt[0]) >= thr)) return { t_h: 0, m: m, thr: thr };
+        for (var j = 1; j < n; j++) {
+            if (!(rate(dt[j]) >= thr)) {   // bisection in ln t between dt[j-1] and dt[j]
+                var lo = Math.log(dt[j - 1]), hi = Math.log(dt[j]);
+                for (var it = 0; it < 60; it++) { var mid = 0.5 * (lo + hi); if (rate(Math.exp(mid)) >= thr) lo = mid; else hi = mid; }
+                return { t_h: Math.exp(lo), m: m, thr: thr };
+            }
+        }
+        return { t_h: Infinity, m: m, thr: thr };
+    }
+    // the objective times of period n for one parameter set (factors f on h, φ, ct, μ); horizon in h from the start of the period
+    function _evalPeriod(ns, n, f, horizon, wantKinds) {
+        var well = _wellObj(ns.well, f), phys = clone(ns.params), out = {}, errs = [];
+        var dt = _grid(horizon);
+        var need = function (k) { return wantKinds.indexOf(k) >= 0; };
+        var r = null, rad = null;
+        if (need('radial') || need('wbsEnd') || need('boundary') || need('dpResolve')) {
+            r = _response(ns, ns.model, phys, well, n, dt);
+            if (!r.ok) { errs.push(r.reason); r = null; }
+        }
+        if (r) rad = _radial(r);
+        ns.objectives.forEach(function (o, oi) {
+            var t = Infinity, extra = {};
+            if (o.kind === 'rinv') {
+                var tr = tRinv({ k: phys.k, target_ft: o.target_ft, phi: well.phi, mu: well.mu, ct: well.ct });
+                t = tr.ok ? tr.t_h : Infinity;
+            } else if (!r) {
+                t = Infinity;
+            } else if (o.kind === 'radial') {
+                t = rad.t_h;
+            } else if (o.kind === 'wbsEnd') {
+                if (!ns.hasCd) t = dt[0];
+                else {
+                    var physN = clone(phys); physN.C = Math.max(1e-7, phys.C * ASSUMED.NO_STORAGE_FACTOR);
+                    var rN = _response(ns, ns.model, physN, well, n, dt);
+                    t = rN.ok ? _wbsEnd(r, rN).t_h : Infinity;
+                }
+            } else if (o.kind === 'boundary') {
+                if (ns.distKeys.length || !isPos(o.target_ft)) t = _boundary(r, rad).t_h;
+                else if (ns.refLength === 'rw' && ns.model !== 'linearBoundary') {
+                    var physB = { k: phys.k, S: phys.S, C: phys.C, dF: o.target_ft / ns.well.rw, BC: 'noflow' };
+                    var rB = _response(ns, 'linearBoundary', physB, well, n, dt);
+                    t = rB.ok ? _boundary(rB, _radial(rB)).t_h : Infinity;
+                    extra.via = 'linearBoundary';
+                } else t = _boundary(r, rad).t_h;
+            } else if (o.kind === 'dpResolve') {
+                var dl = _dpLimit(r, well, phys.k, o);
+                t = dl.t_h; extra.m = dl.m; extra.thr = dl.thr;
+            }
+            out[oi] = { t: t, extra: extra };
+        });
+        return { times: out, errors: errs, response: r };
+    }
+
+    // ─── the Job ────────────────────────────────────────────────────────────
+    function planJob(spec) {
+        var ns = normalise(spec), cancelled = false;
+        var plan = { ok: false, errors: ns.errors.slice(), warnings: ns.warnings.slice(), periods: [], objectives: [], flaring: null, gaugeAdvice: [], shortcuts: [],
+                     label: LABEL_RINV, provisional: PROV, verified: false, model: ns.model, samples: 0, assumed: clone(ASSUMED) };
+        var stage = ns.errors.length ? 'done' : 'base', idx = 0, nS = ns.sweep ? ns.sweep.n : 0, last = ns.schedule.length - 1;
+        var rng = ns.sweep ? rngFor(ns.sweep.seed) : null, sampleTimes = [];
+        var kinds = ns.objectives.map(function (o) { return o.kind; });
+        var lastDur = last >= 0 ? ns.schedule[last].dur_h : 0, baseLast = null;
+        function stepBase() {
+            // every period over its own duration (objectivesMet), then the last period over the horizon
+            ns.schedule.forEach(function (p, i) {
+                var rinvEnd = rinv({ k: ns.params.k, t_h: p.dur_h, phi: ns.well.phi, mu: ns.well.mu, ct: ns.well.ct });
+                var rinvObj = ns.objectives.filter(function (o) { return o.kind === 'rinv'; })[0];
+                var tr = rinvObj ? tRinv({ k: ns.params.k, target_ft: rinvObj.target_ft, phi: ns.well.phi, mu: ns.well.mu, ct: ns.well.ct }) : null;
+                var met = [];
+                var ev = i === last ? null : _evalPeriod(ns, i, null, p.dur_h, kinds);
+                if (ev) {
+                    ns.objectives.forEach(function (o, oi) {
+                        var t = ev.times[oi].t;
+                        var ok = o.kind === 'dpResolve' ? (isNum(t) && p.dur_h <= t) : (isNum(t) && t <= p.dur_h * (1 + 1e-12));
+                        if (ok && met.indexOf(o.kind) === -1) met.push(o.kind);
+                    });
+                }
+                plan.periods.push({ kind: p.kind, dur_h: p.dur_h, q: p.q, objectivesMet: met, t_rinv_h: tr && tr.ok ? tr.t_h : null,
+                                    rinv_ft: rinvEnd.ok ? rinvEnd.rinv_ft : null });
+            });
+            baseLast = _evalPeriod(ns, last, null, lastDur * ASSUMED.HORIZON_FACTOR, kinds);
+            baseLast.errors.forEach(function (e) { plan.warnings.push(w('MODEL', 'Last period: ' + e + '.')); });
+            var pl = plan.periods[last];
+            ns.objectives.forEach(function (o, oi) {
+                var t = baseLast.times[oi].t;
+                var ok = o.kind === 'dpResolve' ? (isNum(t) && lastDur <= t) : (isNum(t) && t <= lastDur * (1 + 1e-12));
+                if (ok && pl.objectivesMet.indexOf(o.kind) === -1) pl.objectivesMet.push(o.kind);
+            });
+        }
+        function stepSample() {
+            var f = {
+                h: 1 + ns.sweep.h_pct / 100 * (2 * rng() - 1), phi: 1 + ns.sweep.phi_pct / 100 * (2 * rng() - 1),
+                ct: 1 + ns.sweep.ct_pct / 100 * (2 * rng() - 1), mu: 1 + ns.sweep.mu_pct / 100 * (2 * rng() - 1)
+            };
+            var ev = _evalPeriod(ns, last, f, lastDur * ASSUMED.HORIZON_FACTOR, kinds);
+            sampleTimes.push(ns.objectives.map(function (o, oi) { return ev.times[oi].t; }));
+        }
+        function finish() {
+            plan.samples = sampleTimes.length;
+            ns.objectives.forEach(function (o, oi) {
+                var b = baseLast.times[oi], tb = b.t;
+                var arr = sampleTimes.length ? sampleTimes.map(function (s) { return s[oi]; }) : [tb];
+                var notReached = arr.filter(function (v) { return !isNum(v); }).length;
+                arr = arr.map(function (v) { return isNum(v) ? v : Infinity; }).sort(function (a, c) { return a - c; });
+                var met = o.kind === 'dpResolve' ? (isNum(tb) && lastDur <= tb) : (isNum(tb) && tb <= lastDur * (1 + 1e-12));
+                var e = { kind: o.kind, t_h: isNum(tb) ? tb : null, met: !!met, P10_h: percentile(arr, 0.10), P50_h: percentile(arr, 0.50), P90_h: percentile(arr, 0.90),
+                          method: METHOD[o.kind] + (b.extra.via ? ' — sealing fault at ' + fmt(o.target_ft, 4) + ' ft (linearBoundary)' : ''), verified: false,
+                          notReached: arr.length ? notReached / arr.length : 0 };
+                if (o.kind === 'rinv' || o.kind === 'boundary') e.target_ft = o.target_ft;
+                if (o.kind === 'dpResolve') { e.resolution_psi = o.resolution_psi; e.drift_psi_per_day = o.drift_psi_per_day; e.m_psi_cycle = b.extra.m || null; e.threshold_psi_h = b.extra.thr || null; if (o.fromGauge) e.gauge = o.fromGauge; }
+                if (o.kind === 'rinv') e.label = LABEL_RINV;
+                if (!isNum(tb)) plan.warnings.push(w('NOT_REACHED', 'Objective ' + o.kind + ' is not reached within ' + fmt(lastDur * ASSUMED.HORIZON_FACTOR, 3) + ' h of the last period.'));
+                plan.objectives.push(e);
+            });
+            // flaring per flowing period (plain volumes + one flare-engine call per period)
+            var flows = ns.schedule.filter(function (p) { return p.kind === 'flow'; });
+            if (flows.length) {
+                var fl = { gas_mscf: 0, oil_stb: 0, co2e_t: 0, perPeriod: [] }, anyCo2 = false, gor = num(ns.flare.gor_scf_stb);
+                if (ns.well.fluid === 'oil' && !isPos(gor)) plan.warnings.push(w('NO_GOR', 'Oil well without a GOR (flare.gor_scf_stb): no flared gas is counted.'));
+                flows.forEach(function (p) {
+                    var gas = ns.well.fluid === 'gas' ? p.q : (isPos(gor) ? p.q * gor / 1000 : 0), oil = ns.well.fluid === 'gas' ? 0 : p.q;
+                    var r = flaring({ gas_mscfd: gas, oil_stbd: oil, dur_h: p.dur_h, burnOil: !!ns.flare.burnOil, y: ns.flare.y, ce: ns.flare.ce, gwp: ns.flare.gwp, api: ns.flare.api });
+                    fl.gas_mscf += r.gas_mscf || 0; fl.oil_stb += r.oil_stb || 0;
+                    if (isNum(r.co2e_t)) { fl.co2e_t += r.co2e_t; anyCo2 = true; }
+                    fl.perPeriod.push({ dur_h: p.dur_h, gas_mscf: r.gas_mscf, oil_stb: r.oil_stb, co2e_t: r.co2e_t });
+                    r.warnings.forEach(function (x) { if (!plan.warnings.some(function (y) { return y.code === x.code; })) plan.warnings.push(x); });
+                });
+                if (!anyCo2) fl.co2e_t = null;
+                plan.flaring = fl;
+            }
+            // gauge advice (39-prism-fieldtools)
+            if (typeof G.PRiSM_gaugeAdvice === 'function') {
+                var ids = isArr(ns.gauges) ? toArr(ns.gauges).map(String) : null;
+                var dpo = plan.objectives.filter(function (o) { return o.kind === 'dpResolve'; })[0];
+                var m = dpo && dpo.m_psi_cycle ? dpo.m_psi_cycle : (G.PRiSM_convert && isPos(ns.params.k) ? G.PRiSM_convert.semilogSlope({ q: Math.abs(ns.schedule[last].q - (last ? ns.schedule[last - 1].q : 0)), B: ns.well.B, mu: ns.well.mu, k: ns.params.k, h: ns.well.h }) : null);
+                var total = 0; ns.schedule.forEach(function (p) { total += p.dur_h; });
+                var ga = null;
+                try { ga = G.PRiSM_gaugeAdvice({ gaugeIds: ids, duration_h: total, pmax_psia: ns.well.pi, T_F: ns.well.T_F, m_psi_cycle: m, tEnd_h: lastDur }); } catch (e) { ga = null; }
+                if (ga && ga.ok) {
+                    plan.gaugeAdvice = ga.advice;
+                    (ga.warnings || []).forEach(function (x) { plan.warnings.push(x); });
+                }
+            }
+            if (ns.shortcuts) {
+                plan.shortcuts = ns.hasCd ? shortcuts({ C: ns.params.C, mu: ns.well.mu, k: ns.params.k, h: ns.well.h, S: ns.params.S }) : [];
+            }
+            plan.ok = true;
+            stage = 'done';
+        }
+        return {
+            step: function () {
+                if (cancelled) return { done: true, progress: 1, label: 'cancelled' };
+                if (stage === 'base') {
+                    stepBase();
+                    stage = nS > 0 ? 'sweep' : 'finish';
+                    return { done: false, progress: 1 / (nS + 2), label: 'base case' };
+                }
+                if (stage === 'sweep') {
+                    stepSample(); idx++;
+                    if (idx >= nS) stage = 'finish';
+                    return { done: false, progress: (idx + 1) / (nS + 2), label: 'sample ' + idx + ' of ' + nS };
+                }
+                if (stage === 'finish') finish();
+                return { done: true, progress: 1, label: 'done' };
+            },
+            result: function () { return plan; },
+            cancel: function () { cancelled = true; }
+        };
+    }
+    function plan(spec) {
+        var job = planJob(spec), s, guard = 0;
+        do { s = job.step(); guard++; } while (!s.done && guard < 1000);
+        return job.result();
+    }
+    function run(spec, opts) {
+        var job = planJob(spec);
+        if (G.PRiSM_autoInterp && typeof G.PRiSM_autoInterp.drive === 'function') return G.PRiSM_autoInterp.drive(job, opts || {});
+        return Promise.resolve(plan(spec));
+    }
+
+    // ─── state, report block ────────────────────────────────────────────────
+    function keep(spec, pl) {
+        st().design = { v: 1, spec: clone(spec), plan: clone(pl), at: (function () { try { return Date.now(); } catch (e) { return 0; } })() };
+        if (typeof G.PRiSM_saveState === 'function') { try { G.PRiSM_saveState(); } catch (e) { /* storage optional */ } }
+        return st().design;
+    }
+    var OBJ_TITLE = { wbsEnd: 'End of storage', radial: 'Radial flow', rinv: 'r_inv to target', dpResolve: 'Late-time Δp resolvable until', boundary: 'Boundary seen' };
+    function reportBlocks() {
+        var d = st().design, p = d && d.plan;
+        if (!p || !p.ok) return [];
+        var spec = d.spec || {};
+        var blocks = [{ kind: 'kv', pairs: [['Model', String(p.model || spec.model || 'homogeneous')], ['Sweep samples', String(p.samples || 0)],
+                                             ['Status', PROV]] }];
+        blocks.push({ kind: 'table', title: 'Schedule', head: ['#', 'Period', 'Duration (h)', 'Rate', 'Objectives met', 'r_inv at end (ft)'],
+            rows: (p.periods || []).map(function (q, i) { return [i + 1, q.kind === 'flow' ? 'Flow' : 'Shut-in', fmt(q.dur_h, 4), q.kind === 'flow' ? fmt(q.q, 4) : '0',
+                                                                   (q.objectivesMet || []).join(', ') || '—', fmt(q.rinv_ft, 4)]; }) });
+        if ((p.objectives || []).length) {
+            blocks.push({ kind: 'table', title: 'Objectives (last period)', head: ['Objective', 'Base (h)', 'P10 (h)', 'P50 (h)', 'P90 (h)', 'Met'],
+                rows: p.objectives.map(function (o) { return [OBJ_TITLE[o.kind] || o.kind, fmt(o.t_h, 4), fmt(o.P10_h, 4), fmt(o.P50_h, 4), fmt(o.P90_h, 4), o.met ? 'yes' : 'no']; }) });
+        }
+        if (p.flaring) blocks.push({ kind: 'kv', pairs: [['Flared gas (Mscf)', fmt(p.flaring.gas_mscf, 5)], ['Oil produced (STB)', fmt(p.flaring.oil_stb, 5)],
+                                                         ['CO2e (t)', fmt(p.flaring.co2e_t, 4)]] });
+        (p.gaugeAdvice || []).forEach(function (g) { blocks.push({ kind: 'verdict', level: g.ok ? 'ok' : 'warn', text: g.text }); });
+        blocks.push({ kind: 'notes', items: [LABEL_RINV + '.', 'Objective thresholds are engineering choices; each model keeps its own status; times are ' + PROV + '.'] });
+        return blocks;
+    }
+
+    // ─── UI (Tools drawer) ──────────────────────────────────────────────────
+    var CSS = '.prism-dz{font-size:13px}.prism-dz .prism-dz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px;margin:6px 0}' +
+        '.prism-dz label{display:flex;flex-direction:column;gap:2px;font-size:12px}.prism-dz input,.prism-dz select{font:inherit;padding:3px 5px}' +
+        '.prism-dz table{border-collapse:collapse;width:100%;margin:6px 0}.prism-dz th,.prism-dz td{border:1px solid var(--border,#ccc);padding:2px 5px;text-align:left}' +
+        '.prism-dz td.num{text-align:right}.prism-dz-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}' +
+        '.prism-dz-msg{padding:4px 6px;margin:4px 0;border-radius:4px}.prism-dz-msg--ok{background:rgba(0,160,80,.10)}.prism-dz-msg--warn{background:rgba(220,150,0,.14)}' +
+        '.prism-dz-msg--bad{background:rgba(210,40,40,.12)}.prism-dz-hint{color:var(--muted,#777);font-size:12px}';
+    function ensureStyle() {
+        if (!D || !D.createElement || $('prism-dz-style')) return;
+        try { var s = D.createElement('style'); s.id = 'prism-dz-style'; s.textContent = CSS; (D.head || D.body || D.documentElement).appendChild(s); } catch (e) { /* ignore */ }
+    }
+    function _defaultSpec() {
+        var wl = {};
+        if (typeof G.PRiSM_getWell === 'function') { try { wl = G.PRiSM_getWell() || {}; } catch (e) { wl = {}; } }
+        var q = isPos(wl.q) ? wl.q : 1000;
+        return { model: 'homogeneous', params: { k: 10, S: 0, C: 0.01 }, schedule: [{ kind: 'flow', dur_h: 24, q: q }, { kind: 'shutin', dur_h: 48 }],
+                 objectives: [{ kind: 'wbsEnd' }, { kind: 'radial' }, { kind: 'rinv', target_ft: 500 }], sweep: { h_pct: 20, phi_pct: 20, ct_pct: 20, mu_pct: 20, n: 16, seed: 7 },
+                 shortcuts: false, flare: {} };
+    }
+    function _modelOptions(sel) {
+        var reg = G.PRiSM_MODELS || {};
+        return Object.keys(reg).filter(function (k) { var e = reg[k]; return e && typeof e.pd === 'function' && e.kind !== 'rate' && e.timeInput !== 'days' && k !== 'userDefined'; })
+            .map(function (k) { return '<option value="' + esc(k) + '"' + (k === sel ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
+    }
+    function _q(root, sel) { try { return root.querySelector(sel); } catch (e) { return null; } }
+    function _val(root, key) { var e = _q(root, '[data-dz="' + key + '"]'); return e ? e.value : ''; }
+    function _chk(root, key) { var e = _q(root, '[data-dz="' + key + '"]'); return !!(e && e.checked); }
+    function _schedHTML(sch) {
+        var h = '<table><thead><tr><th>#</th><th>Period</th><th>Duration (h)</th><th>Rate (STB/d or Mscf/d)</th><th></th></tr></thead><tbody>';
+        sch.forEach(function (p, i) {
+            h += '<tr data-dz-row="' + i + '"><td>' + (i + 1) + '</td><td><select data-dz-k="' + i + '"><option value="flow"' + (p.kind !== 'shutin' ? ' selected' : '') + '>Flow</option>' +
+                 '<option value="shutin"' + (p.kind === 'shutin' ? ' selected' : '') + '>Shut-in</option></select></td>' +
+                 '<td><input type="number" step="any" data-dz-d="' + i + '" value="' + esc(p.dur_h == null ? '' : p.dur_h) + '" aria-label="Duration of period ' + (i + 1) + '"></td>' +
+                 '<td><input type="number" step="any" data-dz-q="' + i + '" value="' + esc(p.kind === 'shutin' ? '' : (p.q == null ? '' : p.q)) + '" aria-label="Rate of period ' + (i + 1) + '"></td>' +
+                 '<td><button type="button" class="prism-ft-btn" data-dz-rm="' + i + '" aria-label="Remove period ' + (i + 1) + '">×</button></td></tr>';
+        });
+        return h + '</tbody></table>';
+    }
+    function _readSpec(root, base) {
+        var spec = clone(base) || _defaultSpec();
+        spec.model = _val(root, 'model') || 'homogeneous';
+        spec.params = { k: num(_val(root, 'k')), S: num(_val(root, 'S')), C: num(_val(root, 'C')) };
+        var xf = num(_val(root, 'xf')); if (isPos(xf)) { spec.params.xf = xf; spec.params.Lh = xf; }
+        var rows = [];
+        var n = (spec.schedule || []).length;
+        for (var i = 0; i < n; i++) {
+            var k = _q(root, '[data-dz-k="' + i + '"]'), d = _q(root, '[data-dz-d="' + i + '"]'), q = _q(root, '[data-dz-q="' + i + '"]');
+            if (!k) continue;
+            rows.push({ kind: k.value === 'shutin' ? 'shutin' : 'flow', dur_h: num(d && d.value), q: num(q && q.value) });
+        }
+        spec.schedule = rows;
+        var objs = [];
+        if (_chk(root, 'o_wbsEnd')) objs.push({ kind: 'wbsEnd' });
+        if (_chk(root, 'o_radial')) objs.push({ kind: 'radial' });
+        if (_chk(root, 'o_rinv')) objs.push({ kind: 'rinv', target_ft: num(_val(root, 'o_rinv_ft')) });
+        if (_chk(root, 'o_dpResolve')) objs.push({ kind: 'dpResolve', resolution_psi: num(_val(root, 'o_res')), drift_psi_per_day: num(_val(root, 'o_drift')) });
+        if (_chk(root, 'o_boundary')) objs.push({ kind: 'boundary', target_ft: num(_val(root, 'o_bnd_ft')) });
+        spec.objectives = objs;
+        spec.sweep = { h_pct: num(_val(root, 'sw_h')) || 0, phi_pct: num(_val(root, 'sw_phi')) || 0, ct_pct: num(_val(root, 'sw_ct')) || 0, mu_pct: num(_val(root, 'sw_mu')) || 0,
+                       n: num(_val(root, 'sw_n')) || 0, seed: num(_val(root, 'sw_seed')) || 1 };
+        spec.shortcuts = _chk(root, 'shortcuts');
+        spec.flare = { gor_scf_stb: num(_val(root, 'gor')), burnOil: _chk(root, 'burn') };
+        return spec;
+    }
+    function _resultHTML(p) {
+        if (!p) return '<div class="prism-dz-hint">Run the plan to see the objective times, P10 / P50 / P90, the flared volume and the gauge check.</div>';
+        var h = '';
+        if (!p.ok) return '<div class="prism-dz-msg prism-dz-msg--bad">✗ ' + esc((p.errors || []).join(' ')) + '</div>';
+        if (p.objectives.length) {
+            h += '<table><thead><tr><th>Objective</th><th>Base (h)</th><th>P10 (h)</th><th>P50 (h)</th><th>P90 (h)</th><th>Met in the last period</th></tr></thead><tbody>';
+            p.objectives.forEach(function (o) {
+                h += '<tr><td>' + esc(OBJ_TITLE[o.kind] || o.kind) + '</td><td class="num">' + fmt(o.t_h, 4) + '</td><td class="num">' + fmt(o.P10_h, 4) + '</td><td class="num">' +
+                     fmt(o.P50_h, 4) + '</td><td class="num">' + fmt(o.P90_h, 4) + '</td><td>' + (o.met ? '✓ yes' : '✗ no') + '</td></tr>';
+            });
+            h += '</tbody></table>';
+        }
+        h += '<table><thead><tr><th>#</th><th>Period</th><th>Duration (h)</th><th>Objectives met</th><th>r_inv at end (ft)</th></tr></thead><tbody>';
+        p.periods.forEach(function (q, i) {
+            h += '<tr><td>' + (i + 1) + '</td><td>' + (q.kind === 'flow' ? 'Flow' : 'Shut-in') + '</td><td class="num">' + fmt(q.dur_h, 4) + '</td><td>' + esc(q.objectivesMet.join(', ') || '—') +
+                 '</td><td class="num">' + fmt(q.rinv_ft, 4) + '</td></tr>';
+        });
+        h += '</tbody></table>';
+        if (p.flaring) h += '<div class="prism-dz-msg prism-dz-msg--ok">Flared gas ' + fmt(p.flaring.gas_mscf, 5) + ' Mscf · oil produced ' + fmt(p.flaring.oil_stb, 5) + ' STB · CO2e ' +
+                             fmt(p.flaring.co2e_t, 4) + ' t (Flare & GHG engine)</div>';
+        p.gaugeAdvice.forEach(function (g) { h += '<div class="prism-dz-msg prism-dz-msg--' + (g.ok ? 'ok' : 'warn') + '">' + (g.ok ? '✓ ' : '⚠ ') + esc(g.text) + '</div>'; });
+        p.shortcuts.forEach(function (s) { h += '<div class="prism-dz-msg prism-dz-msg--warn">⚠ ' + esc(s.name) + ' = ' + fmt(s.value, 4) + ' h — ' + esc(s.label) + '</div>'; });
+        p.warnings.forEach(function (x) { h += '<div class="prism-dz-msg prism-dz-msg--warn">⚠ ' + esc(x.msg) + '</div>'; });
+        h += '<div class="prism-dz-hint">' + esc(LABEL_RINV) + '. Times are ' + esc(PROV) + '; each model keeps its own status. ' + p.samples + ' sweep samples.</div>';
+        return h;
+    }
+    var _mounts = 0;
+    function renderDesignTool(host) {
+        if (!host) return;
+        ensureStyle();
+        var d = st().design;
+        var spec = (d && d.spec) ? clone(d.spec) : _defaultSpec();
+        var lastPlan = d && d.plan ? d.plan : null;
+        var mount = ++_mounts, running = null;
+        function paint() {
+            var o = {}; (spec.objectives || []).forEach(function (x) { o[x.kind] = x; });
+            var p = spec.params || {}, sw = spec.sweep || {}, fl = spec.flare || {};
+            var f = function (key, label, value) { return '<label>' + esc(label) + '<input type="number" step="any" data-dz="' + key + '" value="' + esc(value == null ? '' : value) + '"></label>'; };
+            var c = function (key, label, on) { return '<label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" data-dz="' + key + '"' + (on ? ' checked' : '') + '>' + esc(label) + '</label>'; };
+            var h = '<div class="prism-dz" id="prism_dz_root" data-dz-mount="' + mount + '">' +
+                '<div class="prism-dz-hint">Forward runs of a shipped model over your schedule. Well inputs (B, μ, ct, h, φ, rw) come from Tab 1 and are never changed here.</div>' +
+                '<div class="prism-dz-grid"><label>Model<select data-dz="model">' + _modelOptions(spec.model || 'homogeneous') + '</select></label>' +
+                f('k', 'k (md)', p.k) + f('S', 'Skin S', p.S) + f('C', 'Storage C (bbl/psi)', p.C) + f('xf', 'x_f or L_h (ft, frac / horizontal)', p.xf) + '</div>' +
+                '<div><b>Schedule</b></div>' + _schedHTML(spec.schedule || []) +
+                '<div class="prism-dz-row"><button type="button" class="prism-ft-btn" data-dz-act="addflow">+ Flow</button><button type="button" class="prism-ft-btn" data-dz-act="addshut">+ Shut-in</button></div>' +
+                '<div><b>Objectives (last period)</b></div><div class="prism-dz-grid">' +
+                c('o_wbsEnd', 'End of storage', !!o.wbsEnd) + c('o_radial', 'Radial flow', !!o.radial) + c('o_rinv', 'r_inv to a distance', !!o.rinv) +
+                f('o_rinv_ft', 'r_inv target (ft)', o.rinv ? o.rinv.target_ft : 500) + c('o_boundary', 'Boundary seen', !!o.boundary) +
+                f('o_bnd_ft', 'Boundary distance (ft)', o.boundary ? o.boundary.target_ft : '') + c('o_dpResolve', 'Late-time Δp resolvable', !!o.dpResolve) +
+                f('o_res', 'Gauge resolution (psi)', o.dpResolve ? o.dpResolve.resolution_psi : 0.01) + f('o_drift', 'Gauge drift (psi/day)', o.dpResolve ? o.dpResolve.drift_psi_per_day : '') + '</div>' +
+                '<div><b>Uncertainty sweep</b> (uniform ± %, seeded)</div><div class="prism-dz-grid">' +
+                f('sw_h', 'h ± %', sw.h_pct) + f('sw_phi', 'φ ± %', sw.phi_pct) + f('sw_ct', 'ct ± %', sw.ct_pct) + f('sw_mu', 'μ ± %', sw.mu_pct) +
+                f('sw_n', 'Samples (≤ 64)', sw.n) + f('sw_seed', 'Seed', sw.seed) + '</div>' +
+                '<div class="prism-dz-grid">' + f('gor', 'GOR for flaring (scf/STB)', fl.gor_scf_stb) + c('burn', 'Oil to the burner', !!fl.burnOil) +
+                c('shortcuts', 'Show shortcut formulas (provisional)', !!spec.shortcuts) + '</div>' +
+                '<div class="prism-dz-row"><button type="button" class="prism-ft-btn prism-ft-btn--primary" id="prism_dz_run" data-dz-act="run">Run plan</button>' +
+                '<button type="button" class="prism-ft-btn" id="prism_dz_cancel" data-dz-act="cancel" disabled>Cancel</button><span class="prism-dz-hint" data-dz="status"></span></div>' +
+                '<div id="prism_dz_res">' + _resultHTML(lastPlan) + '</div>' +
+                '<div class="prism-dz-row" id="prism_dz_foot"><button type="button" class="prism-ft-btn" id="prism_dz_keep" data-dz-act="keep"' + (lastPlan && lastPlan.ok ? '' : ' disabled') + '>Keep for the report</button>' +
+                '<button type="button" class="prism-ft-btn" id="prism_dz_clear" data-dz-act="clear">Clear</button></div></div>';
+            host.innerHTML = h;
+        }
+        paint();
+        var root = _q(host, '[data-dz-mount="' + mount + '"]') || $('prism_dz_root');
+        if (!root || typeof root.addEventListener !== 'function') return;
+        function status(t) { var e = _q(root, '[data-dz="status"]'); if (e) e.textContent = t; }
+        function repaint() { paint(); root = _q(host, '[data-dz-mount="' + mount + '"]') || root; wire(); }
+        function wire() {
+            root.addEventListener('click', function (ev) {
+                var t = ev && ev.target;
+                if (!t || !t.getAttribute) return;
+                var rm = t.getAttribute('data-dz-rm');
+                var act = t.getAttribute('data-dz-act');
+                if (rm != null) { spec = _readSpec(root, spec); spec.schedule.splice(+rm, 1); repaint(); return; }
+                if (act === 'addflow' || act === 'addshut') {
+                    spec = _readSpec(root, spec);
+                    var q0 = (spec.schedule.filter(function (x) { return x.kind === 'flow'; })[0] || {}).q;
+                    spec.schedule.push(act === 'addflow' ? { kind: 'flow', dur_h: 24, q: q0 || 1000 } : { kind: 'shutin', dur_h: 48 });
+                    repaint(); return;
+                }
+                if (act === 'run') {
+                    if (running) return;
+                    spec = _readSpec(root, spec);
+                    var job = planJob(spec), cancelled = false;
+                    var cb = _q(root, '[data-dz-act="cancel"]'), rb = _q(root, '[data-dz-act="run"]');
+                    if (cb) cb.disabled = false; if (rb) rb.disabled = true;
+                    running = { cancel: function () { cancelled = true; } };
+                    var done = function (pl) {
+                        running = null; lastPlan = pl;
+                        var res = _q(root, '#prism_dz_res'); if (res) res.innerHTML = _resultHTML(pl);
+                        var kb = _q(root, '[data-dz-act="keep"]'); if (kb) kb.disabled = !(pl && pl.ok);
+                        if (cb) cb.disabled = true; if (rb) rb.disabled = false;
+                        status(pl && pl.ok ? 'Done.' : 'Not run.');
+                    };
+                    var fail = function (e) {
+                        running = null;
+                        if (cb) cb.disabled = true; if (rb) rb.disabled = false;
+                        status(e && e.code === 'CANCELLED' ? 'Cancelled.' : 'Failed: ' + String((e && e.message) || e));
+                    };
+                    var opts = { shouldCancel: function () { return cancelled || !root.isConnected && root.isConnected !== undefined; },
+                                 onProgress: function (p, l) { status('Running… ' + Math.round(100 * p) + ' % (' + l + ')'); } };
+                    if (G.PRiSM_autoInterp && typeof G.PRiSM_autoInterp.drive === 'function') G.PRiSM_autoInterp.drive(job, opts).then(done, fail);
+                    else { var s; do { s = job.step(); } while (!s.done); done(job.result()); }
+                    return;
+                }
+                if (act === 'cancel') { if (running) running.cancel(); return; }
+                if (act === 'keep') { if (lastPlan && lastPlan.ok) { keep(spec, lastPlan); status('Kept for the report.'); } return; }
+                if (act === 'clear') {
+                    if (st().design) { delete st().design; if (typeof G.PRiSM_saveState === 'function') { try { G.PRiSM_saveState(); } catch (e) { /* ignore */ } } }
+                    spec = _defaultSpec(); lastPlan = null; repaint();
+                }
+            });
+        }
+        wire();
+    }
+
+    // ─── registration ───────────────────────────────────────────────────────
+    var NS = G.PRiSM_design = {
+        plan: plan, planJob: planJob, run: run, keep: keep, normalise: normalise,
+        rinv: rinv, tRinv: tRinv, dpResolve: dpResolve, flaring: flaring, shortcuts: shortcuts, percentile: percentile,
+        reportBlocks: reportBlocks, ASSUMED: ASSUMED, KINDS: KINDS, PROVISIONAL: PROV, LABEL: LABEL_RINV, VERSION: '5.0-L3'
+    };
+    G.PRiSM_renderDesignTool = renderDesignTool;
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('PRiSM_design'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    (function register() {
+        var cat = G.PRiSM_toolCatalogueExtra = Array.isArray(G.PRiSM_toolCatalogueExtra) ? G.PRiSM_toolCatalogueExtra : [];
+        if (!cat.some(function (t) { return t && t.id === 'design'; })) {
+            cat.push({ id: 'design', fn: 'PRiSM_renderDesignTool', group: 'Plan', title: 'Test programme', sub: 'Durations from objectives', modes: '*' });
+        }
+        var rs = G.PRiSM_reportSectionsExtra = Array.isArray(G.PRiSM_reportSectionsExtra) ? G.PRiSM_reportSectionsExtra : [];
+        if (!rs.some(function (e) { return e && e.id === 'design'; })) {
+            rs.push({ id: 'design', title: 'Test programme', order: 80,
+                      when: function () { var d = st().design; return !!(d && d.plan && d.plan.ok); }, blocks: function () { return reportBlocks(); } });
+        }
+        G.WTS_methods = G.WTS_methods || { queue: [] };
+        var reg = function (e) { (typeof G.WTS_methods.register === 'function' ? G.WTS_methods.register : function (x) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(x); })(e); };
+        [
+            { key: 'prism.design.forward', title: 'Test design forward runs of a shipped model', status: 'provisional', kind: 'method',
+              source: 'the shipped PRiSM models (each keeps its own status)', test: 'prism-design.test.js PD3' },
+            { key: 'prism.design.rinv', title: 'Radius of investigation (948 form)', status: 'provisional', kind: 'method',
+              source: 'the existing PRiSM r_inv form (34-semilog-skin)', test: 'prism-design.test.js PD1' },
+            { key: 'prism.design.objectives', title: 'Objective thresholds (10 % bands, 0.5 cycle, 10 × resolution)', status: 'assumption', kind: 'assumption',
+              source: 'engineering choice', test: 'prism-design.test.js PD3' },
+            { key: 'prism.design.sweep', title: 'Uniform ± % sweep of h, phi, ct, mu', status: 'assumption', kind: 'assumption', source: 'engineering choice', test: 'prism-design.test.js PD4' },
+            { key: 'prism.design.shortcuts', title: 'Start of the semilog line shortcuts', status: 'provisional', kind: 'method',
+              source: 'Chen & Brigham (1978); Earlougher (1977) Advances in Well Test Analysis (recalled)', test: null }
+        ].forEach(function (e) { e.module = 'prism'; e.usedBy = ['prism']; e.isDefault = false; e.from = 'register'; reg(e); });
+    })();
+    void NS;
 })();
 
 // ─── END 39-prism-design ─────────────────────────────────────────────
@@ -13340,6 +15193,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //
 // PUBLIC API (window.*)
 //   PRiSM_gasPseudoTime(dt[], p[], {p0, T_F, SG_g, ct, pNorm, Sg}) → {ok, ta[], info}
+//   PRiSM_gas_pseudoTime(ds, well, opts) → {ok, ta_h, tca_h, pAvg_psia, iterations, converged, G_mscf}
+//       (5.0, L4: material-balance pseudo-time for RTA at the p/z average pressure; provisional, D17)
 //   PRiSM_gasSkinSummary({S, m | (kh, q, T_R), pbar, pwf, table, rw, CD})
 //   PRiSM_gasBasis()                    → gas m(p) basis for the panel / report
 //   PRiSM_skinVsRate(opts?)             → {ok, rows[], fit{S, D, r2}}; st.rateSkin
@@ -13491,6 +15346,200 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             ok: true, ta: ta,
             info: { pNorm: pNorm, p0: p0, Sg: Sg, ctRef: ctRef, ctOther: ctOther, muRef: ref.mu, cgRef: ref.cg,
                     ratioMin: rMin, ratioMax: rMax, warning: warn }
+        };
+    }
+
+    // =========================================================================
+    // SECTION 2b — MATERIAL-BALANCE PSEUDO-TIME FOR RTA (5.0, lane L4, plan §3.4 / §4.4)
+    // =========================================================================
+    // PRiSM_gas_pseudoTime(ds, well, opts) → {ok, ta_h, tca_h, pAvg_psia, iterations, converged, G_mscf, ...}
+    //   For production data (t hours, pwf psia, q Mscf/d). The average reservoir pressure p̄(t) follows the p/z
+    //   material balance p̄/Z(p̄) = (pi/Zi)·(1 − Gp/G); the pseudo-time is evaluated at p̄ (not at pwf):
+    //     t_a(t)   = ∫₀^t (μ ct)_i / (μ ct)(p̄(τ)) dτ
+    //     t_ca(t)  = (1/q(t)) ∫₀^t q(τ)·(μ ct)_i / (μ ct)(p̄(τ)) dτ        (material-balance pseudo-time)
+    //   G comes from the boundary-dominated line of the normalised pseudo-pressure
+    //     Δp_p/q = b_pss + t_ca/(G·ct_i),  p_p = (μZ/2p)_i·m(p)  (psi),
+    //   fitted on the later points (opts.bdfFrom, default the last half by t_ca); p̄, t_a and G are iterated until G
+    //   changes by less than opts.tol (1e-4 relative) or opts.maxIter (50) is reached (then converged:false and a
+    //   warning). The compressibility is the gas term cg(p) (the p/z balance has no rock / water term), on the same
+    //   PVT basis as PRiSM_gasPseudoTime (16-pvt DAK Z, Lee-Gonzalez-Eakin μg, Sutton pseudo-criticals); Sg only turns
+    //   G into a pore volume. opts.muCt (a function of p) replaces μ·cg (tests: constant μ·ct gives
+    //   t_a = t exactly). opts.G (Mscf) fixes G (no iteration).
+    //   Methods after Agarwal (1979), Fraim & Wattenbarger (1987), Palacio & Blasingame (1993): no published worked
+    //   example is pinned in the repo, so the result is verified:false and carries the provisional label (D17).
+    var PROVISIONAL = 'provisional — not verified against a published example';
+    function _gasTankBasis(well) {
+        well = well || {};
+        var T_F = isNum(well.T_F) ? well.T_F : (isNum(well.T_res) ? well.T_res : (isNum(well.T_R) ? well.T_R - 459.67 : null));
+        var sg = isPos(well.sg) ? well.sg : (isPos(well.SG_g) ? well.SG_g : null);
+        var props = gasPropsFn(T_F, sg);
+        return { T_F: T_F, sg: sg, props: props };
+    }
+    function _ppTable(props, pTop) {
+        // m(p) = 2∫ p/(μZ) dp by the trapezoid rule on 400 steps from 0 (integrand → 0 at p → 0)
+        var N = 400, P = [0], M = [0], prev = 0;
+        for (var i = 1; i <= N; i++) {
+            var p = pTop * i / N, g = props(p), f = 2 * p / (g.mu * g.Z);
+            if (!isNum(f)) return null;
+            M.push(M[i - 1] + 0.5 * (prev + f) * (pTop / N)); P.push(p); prev = f;
+        }
+        return function (x) {
+            if (!(x > 0)) return 0;
+            if (x >= pTop) return M[N] + (M[N] - M[N - 1]) / (P[N] - P[N - 1]) * (x - pTop);
+            var j = Math.floor(x / pTop * N), a = P[j], b = P[j + 1];
+            return M[j] + (M[j + 1] - M[j]) * (x - a) / (b - a);
+        };
+    }
+    function gasPseudoTimeRTA(ds, well, opts) {
+        opts = opts || {};
+        if (ds === undefined || ds === null) ds = G.PRiSM_dataset || null;
+        var warnings = [];
+        if (!ds || !isArr(ds.t) || !isArr(ds.q) || ds.t.length < 2) return { ok: false, reason: 'Pseudo-time needs time and rate.', warnings: warnings };
+        well = well || getWell() || {};
+        var pi = isPos(opts.pi) ? opts.pi : (isPos(well.pi) ? well.pi : (isPos(well.p_res) ? well.p_res : null));
+        if (!pi) return { ok: false, reason: 'Pseudo-time needs the initial pressure pi.', warnings: warnings };
+        var hasP = isArr(ds.p);
+        var rows = [];
+        for (var i = 0; i < ds.t.length; i++) {
+            var t = +ds.t[i], q = +ds.q[i], p = hasP ? +ds.p[i] : NaN;
+            if (!isNum(t) || !isNum(q) || t < 0) continue;
+            rows.push({ t: t, q: Math.max(0, q), p: p, i: i });
+        }
+        rows.sort(function (a, b) { return a.t - b.t || a.i - b.i; });
+        if (rows.length < 2) return { ok: false, reason: 'Pseudo-time needs at least 2 rows with time and rate.', warnings: warnings };
+        var n = rows.length;
+        // cumulative Gp (Mscf), t in days inside
+        var tD = new Array(n), Gp = new Array(n);
+        for (var k = 0; k < n; k++) tD[k] = rows[k].t / 24;
+        Gp[0] = rows[0].q * tD[0];
+        for (k = 1; k < n; k++) Gp[k] = Gp[k - 1] + 0.5 * (rows[k].q + rows[k - 1].q) * (tD[k] - tD[k - 1]);
+
+        var muCtFn = typeof opts.muCt === 'function' ? opts.muCt : null, props = null, basis = null, Sg = 1, Zf = null;
+        if (!muCtFn || !isPos(opts.G)) {
+            basis = _gasTankBasis(well);
+            props = basis.props;
+        }
+        Sg = gasSaturation(opts.Sg !== undefined ? { Sg: opts.Sg } : well);
+        if (!muCtFn) {
+            if (!props) return { ok: false, reason: 'Pseudo-time needs the gas temperature and gravity (Well & Test) and the 16-pvt correlations.', warnings: warnings };
+            // The p/z balance has no rock or water term, so the pseudo-time and G use the gas compressibility cg:
+            // d p̄_p/dt = −q·μ_i/(G·μ·cg) exactly for the p/z tank, i.e. Δp_p/q = b_pss + t_ca/(G·cg_i). Sg only
+            // converts G to the pore volume (Vp = G·Bg_i/Sg) in 35.
+            muCtFn = function (P) { var g = props(P); return g.mu * g.cg; };
+        }
+        if (props) Zf = function (P) { return props(P).Z; };
+        var muCtI = muCtFn(pi);
+        if (!isPos(muCtI)) return { ok: false, reason: 'μ·ct is not defined at pi.', warnings: warnings };
+
+        // p̄ from p/z for a given G (bisection on [1, pi]); constant μ·ct or no Z → p̄ is not needed (w = 1 is exact only then)
+        var ZI = Zf ? Zf(pi) : 1;
+        // Speed: p/Z and μ·cg tabulated once on 2,000 steps over [1, pi] (p/Z inverted by binary search + linear
+        // interpolation; ≤ 1e-6 relative on the tank fixtures); a non-monotone p/Z falls back to bisection on Z(p).
+        var TBN = 2000, tbP = null, tbPZ = null, tbMC = null;
+        if (Zf) {
+            tbP = new Array(TBN + 1); tbPZ = new Array(TBN + 1); tbMC = new Array(TBN + 1);
+            for (var tb = 0; tb <= TBN; tb++) {
+                var pp0 = 1 + (pi - 1) * tb / TBN; tbP[tb] = pp0; tbPZ[tb] = pp0 / Zf(pp0); tbMC[tb] = muCtFn(pp0);
+                if (!isNum(tbPZ[tb]) || (tb > 0 && !(tbPZ[tb] > tbPZ[tb - 1]))) { tbP = null; break; }
+            }
+        }
+        function muCtAt(P) {
+            if (!tbP || !(P >= 1) || !(P <= pi)) return muCtFn(P);
+            var f = (P - 1) / (pi - 1) * TBN, j = Math.min(TBN - 1, Math.floor(f));
+            return tbMC[j] + (tbMC[j + 1] - tbMC[j]) * (f - j);
+        }
+        function pAvgFor(gp, Gm) {
+            if (!Zf || !isPos(Gm)) return pi;
+            var target = (pi / ZI) * (1 - gp / Gm);
+            if (!(target > 0)) return NaN;
+            if (tbP) {
+                if (target <= tbPZ[0]) return tbP[0] * target / tbPZ[0];
+                var a0 = 0, b0 = TBN;
+                while (b0 - a0 > 1) { var m0 = (a0 + b0) >> 1; if (tbPZ[m0] <= target) a0 = m0; else b0 = m0; }
+                return tbP[a0] + (tbP[b0] - tbP[a0]) * (target - tbPZ[a0]) / (tbPZ[b0] - tbPZ[a0]);
+            }
+            var lo = 1, hi = pi;
+            for (var it = 0; it < 80; it++) {
+                var mid = 0.5 * (lo + hi);
+                if (mid / Zf(mid) > target) hi = mid; else lo = mid;
+                if (hi - lo < 1e-9 * pi) break;
+            }
+            return 0.5 * (lo + hi);
+        }
+        function times(Gm) {
+            var ta = new Array(n), tca = new Array(n), pAvg = new Array(n), accT = 0, accQ = 0, wPrev = 1, tPrev = 0, qPrev = rows[0].q, bad = false;
+            for (var j = 0; j < n; j++) {
+                var pb = pAvgFor(Gp[j], Gm);
+                var mc = isNum(pb) ? muCtAt(pb) : NaN;
+                var w = isPos(mc) ? muCtI / mc : NaN;
+                if (!isNum(w)) { bad = true; w = wPrev; }
+                accT += 0.5 * (wPrev + w) * (tD[j] - tPrev);
+                accQ += 0.5 * (qPrev * wPrev + rows[j].q * w) * (tD[j] - tPrev);
+                ta[j] = accT; tca[j] = rows[j].q > 0 ? accQ / rows[j].q : NaN; pAvg[j] = pb;
+                wPrev = w; tPrev = tD[j]; qPrev = rows[j].q;
+            }
+            return { ta: ta, tca: tca, pAvg: pAvg, bad: bad };
+        }
+        // pseudo-pressure line for G (needs pwf and the PVT basis)
+        var ppFn = null, ppI = null, normI = null, ctIused = null;
+        if (props && hasP) {
+            var pTop = Math.max(pi, 1) * 1.05;
+            var mFn = _ppTable(props, pTop);
+            var gI = props(pi);
+            if (mFn && isPos(gI.mu) && isPos(gI.Z)) { normI = gI.mu * gI.Z / (2 * pi); ppFn = function (P) { return normI * mFn(P); }; ppI = ppFn(pi); }
+            ctIused = gI.cg;
+        }
+        var bdfFrom = isNum(opts.bdfFrom) ? Math.min(0.95, Math.max(0, opts.bdfFrom)) : 0.5;
+        function fitG(tr) {
+            var xs = [], ys = [];
+            for (var j = 0; j < n; j++) {
+                var r = rows[j];
+                if (!(r.q > 0) || !isNum(r.p) || !isNum(tr.tca[j])) continue;
+                var dpp = ppI - ppFn(r.p);
+                if (!(dpp > 0)) continue;
+                xs.push(tr.tca[j]); ys.push(dpp / r.q);
+            }
+            if (xs.length < 3) return null;
+            var order = xs.map(function (_, ii) { return ii; }).sort(function (a, b) { return xs[a] - xs[b]; });
+            var sel = order.slice(Math.floor(bdfFrom * order.length));
+            if (sel.length < 3) sel = order.slice(-3);
+            var sx = 0, sy = 0, m = sel.length;
+            sel.forEach(function (ii) { sx += xs[ii]; sy += ys[ii]; });
+            var mx = sx / m, my = sy / m, sxx = 0, sxy = 0;
+            sel.forEach(function (ii) { sxx += (xs[ii] - mx) * (xs[ii] - mx); sxy += (xs[ii] - mx) * (ys[ii] - my); });
+            if (!(sxx > 0)) return null;
+            var slope = sxy / sxx;
+            return { slope: slope, bpss: my - slope * mx, n: m };
+        }
+        var Gm = isPos(opts.G) ? opts.G : null, iter = 0, converged = !!Gm || !Zf, tr = times(Gm), line = null;
+        var maxIter = isPos(opts.maxIter) ? Math.floor(opts.maxIter) : 50, tol = isPos(opts.tol) ? opts.tol : 1e-4;
+        if (!isPos(opts.G) && ppFn && isPos(ctIused) && Zf) {
+            converged = false;
+            for (iter = 1; iter <= maxIter; iter++) {
+                line = fitG(tr);
+                if (!line || !(line.slope > 0)) { warnings.push('No boundary-dominated trend in the normalised pseudo-pressure (Δp_p/q must grow with t_ca): G and p̄ are not estimated, t_a uses μ·ct at pi.'); Gm = null; tr = times(null); break; }
+                var Gn = 1 / (line.slope * ctIused);
+                if (Gp[n - 1] >= Gn) Gn = 1.0001 * Gp[n - 1];
+                var done = isPos(Gm) && Math.abs(Gn - Gm) <= tol * Gn;
+                Gm = Gn; tr = times(Gm);
+                if (done) { converged = true; break; }
+            }
+            if (iter > maxIter) iter = maxIter;
+            if (!converged && isPos(Gm)) warnings.push('The average-pressure iteration did not converge in ' + maxIter + ' iterations (noisy data?): the last G was used.');
+        } else if (!isPos(opts.G) && !muCtFn && !ppFn) {
+            warnings.push('No flowing pressure: G cannot be estimated, t_a uses μ·ct at pi.');
+        }
+        if (tr.bad) warnings.push('μ·ct undefined at some average pressures: the previous value was carried.');
+        var ta_h = tr.ta.map(function (v) { return v * 24; }), tca_h = tr.tca.map(function (v) { return v * 24; });
+        return {
+            ok: true, n: n, idx: rows.map(function (r) { return r.i; }), t_h: rows.map(function (r) { return r.t; }),
+            ta_h: ta_h, tca_h: tca_h, pAvg_psia: tr.pAvg, Gp_mscf: Gp,
+            G_mscf: isPos(Gm) ? Gm : null, iterations: iter, converged: converged,
+            bpss: line ? line.bpss : null, ct_i: ctIused, muCt_i: muCtI, ppNorm_i: normI, pi: pi,
+            mu_i: props ? props(pi).mu : null, Z_i: props ? props(pi).Z : null,
+            Bg_i: (props && isNum(basis && basis.T_F)) ? 5.035 * props(pi).Z * (basis.T_F + 459.67) / pi : null, Sg: Sg,
+            ppOf: ppFn, verified: false, label: PROVISIONAL, warnings: warnings,
+            method: 'p/z material balance, pseudo-time at p̄ (Agarwal 1979; Fraim & Wattenbarger 1987; Palacio & Blasingame 1993)'
         };
     }
 
@@ -14185,6 +16234,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     // SECTION 8 — EXPORTS
     // =========================================================================
     G.PRiSM_gasPseudoTime = gasPseudoTime;
+    G.PRiSM_gas_pseudoTime = gasPseudoTimeRTA;           // 5.0 (L4): material-balance pseudo-time for RTA
     G.PRiSM_gasSkinSummary = gasSkinSummary;
     G.PRiSM_gasBasis = gasBasis;
     G.PRiSM_setGasOption = setGasOption;
@@ -14205,22 +16255,659 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 52-prism-matbal ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/52-prism-matbal.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.3, fixture _v5-l3-shapes.js). Lane L3 replaces this file.
-// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
-// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// =============================================================================
+// PRiSM — 52-prism-matbal.js  (Round 8, release 5.0 lane L3; docs/V5-PLAN.md §3.3, §4.3; fixture tests/_v5-l3-shapes.js)
+// -----------------------------------------------------------------------------
+// Material balance: an in-place volume check from a pressure / cumulative table.
+//
+//   PRiSM_matbal.oil(input)      → {ok, errors, warnings, rows:[{p_psia, F_mstb, Eo, Eg, Efw, Et, We_mstb?}], fit, fitFree, campbell,
+//                                    driveIndices, aquifers?, verified:false, label}
+//   PRiSM_matbal.gas(input)      → {ok, …, rows:[{p_psia, Gp_mmscf, z, poz, Bg?, F_mstb?, Eg?}], fit:{form:'p_over_z', G_bscf, intercept,
+//                                    slope, r2, n}, cole?, aquifers?, verified:false, label}
+//   PRiSM_matbal.aquifer(input)  → {ok, model, rows:[{t_days, p_psia, We_mstb}], alternatives:[{model, We_mstb[]}], verified:false, label}
+//   PRiSM_matbal.parse(text)     → {ok, rows, columns, errors}  (pasted table with a header row)
+//   PRiSM_renderMatbalTool(host) Tools drawer entry "Material balance" + the Tab-2 panel prism_mb (same renderer, scoped per mount)
+//
+// UNITS (field): p psia; Np, Wp, Winj in MSTB; Gp, Ginj in MMscf; Bo, Bw in rb/STB; Bg in rb/Mscf (the 16-pvt Bg unit,
+//   5.035·z·T/p); Rs scf/STB; cw, cf 1/psi; F, We and the in-place N in Mrb / MSTB (N reported in MMSTB), G in Bscf; t in days.
+//   Rows may carry an optional t_days (needed only by the aquifer models; a 5.0 additive field — fixture MB_FIELDS has no time column).
+//
+// METHOD — Havlena & Odeh (1963) straight-line forms:
+//   F  = Np·Bo + (Gp·1000 − Np·Rs)·Bg/1000 + (Wp − Winj)·Bw − Ginj·Bg       (undersaturated rows without Gp: Rs = Rsi, F = Np·Bo + …)
+//   Eo = (Bo − Boi) + (Rsi − Rs)·Bg/1000;  Eg = Boi·(Bg/Bgi − 1);  Efw = (1 + m)·Boi·(cw·Swi + cf)/(1 − Swi)·(pi − p);  Et = Eo + m·Eg + Efw
+//   fit F_vs_Et_origin: N = Σ F·Et / Σ Et² (least squares through the origin); a free-intercept line is reported beside it;
+//   with an aquifer F_over_Et_vs_We_over_Et: F/Et = N + s·We/Et (s = the aquifer strength scale; 1 for a fully specified aquifer).
+//   Gas p/z: p/z·(1 − ce·(pi − p)) = (pi/zi)·(1 − Gp/G) (the overpressured correction ce = (cw·Swi + cf)/(1 − Swi) only as an option;
+//   recalled form), G = −intercept / slope; Cole diagnostic F/Eg vs Gp with F = Gp·Bg + Wp·Bw, Eg = Bg − Bgi.
+//   Campbell diagnostic F/Et vs F. Drive indices at the last row from the fitted N: depletion N·Eo/F, gas cap N·m·Eg/F,
+//   compaction / water expansion N·Efw/F, water s·We/F.
+//   Aquifers (recalled forms, provisional): Fetkovich (1971) pseudo-steady state; van Everdingen & Hurst (1949) radial
+//   superposition We = U·Σ Δp_j·W_D(t_D − t_Dj) with W_D from the Laplace solution by Stehfest inversion (infinite or bounded);
+//   Carter & Tracy (1960) with the constant-rate infinite-aquifer p_D. The models are not unique: every model the inputs allow is
+//   run and shown side by side.
+//   The forward tank of Well Performance (WTS_wp_forecast.tank, 49-calc-wp-cases.js) uses the same F / Et terms on its own PVT;
+//   prism-matbal.test.js pins the identity (same F and Et, N recovered) rather than calling its closures on a pasted table.
+//   PVT: rows may omit Bo / Rs / Bg / z when input.pvt = {api, sgg, T_F, pb?} is given: Standing Rs / Bo, undersaturated Bo, DAK z
+//   with Sutton pseudo-criticals and Bg from 16-pvt (PRiSM_pvt_correlations; provenance 'correlation').
+//
+// D17 — every result carries verified:false and the provisional label (O11: the course-notes N is not reproduced: cw / cf / Swi and
+// the regression form are not sourced; L3-MB-F / L3-MB-EFW pin the arithmetic only). N and G are not reserves.
+// CONVENTIONS — single outer IIFE, window.PRiSM_* names, no timers, no polling, no function wrapping; rendering writes no storage.
+// =============================================================================
+
 (function () {
     'use strict';
+
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_matbal' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L3)'], warnings: [] }; }
-    if (G.PRiSM_matbal && !G.PRiSM_matbal.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true };
-    ns.oil = function () { return NB('oil'); };
-    ns.gas = function () { return NB('gas'); };
-    ns.aquifer = function () { return NB('aquifer'); };
-    G.PRiSM_matbal = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('PRiSM_matbal') === -1) G.__V5_STUBS.push('PRiSM_matbal');
+    var D = G.document || null;
+    var PROV = 'provisional — not verified against a published example';
+    var LABEL = 'Material balance (' + PROV + '): an in-place check, not booked reserves.';
+    var CAMPBELL_FLAT = 0.05;      // ASSUMED: |relative change of F/Et over the F range| below 5 % reads as flat
+    var BG_RB_PER_MSCF = 'rb/Mscf';
+    var DAY_TD = 0.0002637 * 24;   // t_D per (k·t_day/(φ·μ·ct·r²)); the PRiSM 0.0002637 constant per hour × 24
+    var U_CONST = 2 * Math.PI / 5.614583;   // 1.1191 rb/(ft³) — U = 1.119·φ·ct·h·ro²·f
+
+    function isNum(v) { return typeof v === 'number' && isFinite(v); }
+    function isPos(v) { return isNum(v) && v > 0; }
+    function isArr(a) { return !!a && typeof a !== 'string' && typeof a.length === 'number'; }
+    function toArr(a) { return isArr(a) ? Array.prototype.slice.call(a) : []; }
+    function num(v) {
+        if (v === null || v === undefined || v === '') return null;
+        if (typeof v === 'number') return isFinite(v) ? v : null;
+        var x = (typeof G.WTS_parseNumber === 'function') ? G.WTS_parseNumber(String(v)) : parseFloat(String(v));
+        return isNum(x) ? x : null;
+    }
+    function clone(v) { if (v == null) return v; try { return JSON.parse(JSON.stringify(v)); } catch (e) { return null; } }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function fmt(v, sig) {
+        if (!isNum(v)) return '—';
+        var x = Number(v.toPrecision(sig || 4));
+        if (typeof G.WTS_numFormat === 'function') { try { return G.WTS_numFormat(x); } catch (e) { /* fall back */ } }
+        return String(x);
+    }
+    function w(code, msg) { return { code: code, msg: msg }; }
+    function st() { if (!G.PRiSM_state || typeof G.PRiSM_state !== 'object') G.PRiSM_state = {}; return G.PRiSM_state; }
+    function base(extra) {
+        var o = { ok: false, errors: [], warnings: [], verified: false, label: LABEL, provisional: PROV };
+        for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) o[k] = extra[k];
+        return o;
+    }
+    // Stehfest N = 12 (the app's weights when they are on window, else the same weights computed here, as 53 does — no eval)
+    var _SW = null;
+    function _stehW() {
+        if (_SW) return _SW;
+        var t = G.PRiSM_STEHFEST_W;
+        if (t && t[12] && t[12].length === 12) { _SW = Array.prototype.slice.call(t[12]); return _SW; }
+        var N = 12, N2 = 6, fact = [1];
+        for (var i = 1; i <= 2 * N; i++) fact[i] = fact[i - 1] * i;
+        var W = new Array(N);
+        for (var n = 1; n <= N; n++) {
+            var sum = 0;
+            for (var k = Math.floor((n + 1) / 2); k <= Math.min(n, N2); k++) {
+                sum += Math.pow(k, N2) * fact[2 * k] / (fact[N2 - k] * fact[k] * fact[k - 1] * fact[n - k] * fact[2 * k - n]);
+            }
+            W[n - 1] = (((n + N2) % 2 === 0) ? 1 : -1) * sum;
+        }
+        _SW = W;
+        return W;
+    }
+    function _stehfest(fn, t) {
+        var W = _stehW(), a = Math.LN2 / t, acc = 0;
+        for (var i = 1; i <= 12; i++) acc += W[i - 1] * fn(i * a);
+        return a * acc;
+    }
+    function _bessel() {
+        var AI = G.PRiSM_autoInterp;
+        var b = AI && AI.kernels && AI.kernels.bessel;
+        return (b && typeof b.K0e === 'function' && typeof b.I1e === 'function') ? b : null;
+    }
+
+    // ── least squares ───────────────────────────────────────────────────────
+    function lsq(x, y) {
+        var n = x.length, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, i;
+        if (n < 2) return null;
+        for (i = 0; i < n; i++) { sx += x[i]; sy += y[i]; sxx += x[i] * x[i]; sxy += x[i] * y[i]; syy += y[i] * y[i]; }
+        var den = n * sxx - sx * sx;
+        if (!(Math.abs(den) > 0)) return null;
+        var slope = (n * sxy - sx * sy) / den, icpt = (sy - slope * sx) / n;
+        var ym = sy / n, ssT = 0, ssR = 0;
+        for (i = 0; i < n; i++) { ssT += (y[i] - ym) * (y[i] - ym); var e = y[i] - (icpt + slope * x[i]); ssR += e * e; }
+        return { slope: slope, intercept: icpt, r2: ssT > 0 ? 1 - ssR / ssT : 1, n: n };
+    }
+    function lsqOrigin(x, y) {
+        var n = x.length, sxx = 0, sxy = 0, sy = 0, i;
+        if (n < 1) return null;
+        for (i = 0; i < n; i++) { sxx += x[i] * x[i]; sxy += x[i] * y[i]; sy += y[i]; }
+        if (!(sxx > 0)) return null;
+        var slope = sxy / sxx, ym = sy / n, ssT = 0, ssR = 0;
+        for (i = 0; i < n; i++) { ssT += (y[i] - ym) * (y[i] - ym); var e = y[i] - slope * x[i]; ssR += e * e; }
+        // centred R² (conservative for a line through the origin); 1 for a single point
+        return { slope: slope, intercept: 0, r2: n > 1 && ssT > 0 ? 1 - ssR / ssT : 1, n: n };
+    }
+
+    // ── PVT fill from 16-pvt (rows missing Bo / Rs / Bg / z) ────────────────
+    function pvtFill(rows, pvt, fluid, warnings) {
+        var L = G.PRiSM_pvt_correlations;
+        if (!pvt || !L) return;
+        var api = num(pvt.api), sgg = num(pvt.sgg), T = num(pvt.T_F), pb = num(pvt.pb);
+        if (!isNum(T) || !isPos(sgg)) { warnings.push(w('PVT_INPUT', 'PVT fill needs the gas gravity and the temperature.')); return; }
+        var Tpc = L.Tpc_sutton(sgg), Ppc = L.Ppc_sutton(sgg), used = false;
+        var zAt = function (p) { return L.Z_dranchukAbouKassem((T + 459.67) / Tpc, p / Ppc); };
+        rows.forEach(function (r) {
+            var p = r.p_psia;
+            if (!isPos(p)) return;
+            if (!isPos(r.z) && fluid === 'gas') { r.z = zAt(p); used = true; }
+            if (!isPos(r.Bg)) { var z = isPos(r.z) ? r.z : zAt(p); r.Bg = L.Bg(p, T, z); used = true; }
+            if (fluid === 'oil' && isPos(api)) {
+                var pEff = isPos(pb) ? Math.min(p, pb) : p;
+                if (!isNum(r.Rs)) { r.Rs = L.Rs_standing(api, sgg, pEff, T); used = true; }
+                if (!isPos(r.Bo)) {
+                    var Rsb = L.Rs_standing(api, sgg, pEff, T), Bob = L.Bo_standing(api, sgg, Rsb, T);
+                    r.Bo = (isPos(pb) && p > pb) ? L.Bo_undersaturated(Bob, api, sgg, Rsb, p, T, pb) : Bob; used = true;
+                }
+            }
+        });
+        if (used) warnings.push(w('PVT_CORRELATION', 'Some PVT values come from the PRiSM correlations (Standing Rs / Bo, DAK z, Bg) — provenance: correlation.'));
+    }
+
+    function normRows(list) {
+        return toArr(list).map(function (r) {
+            r = r || {};
+            var o = {};
+            ['p_psia', 'Np_mstb', 'Gp_mmscf', 'Wp_mstb', 'Winj_mstb', 'Ginj_mmscf', 'Bo', 'Rs', 'Bg', 'Bw', 'z', 't_days'].forEach(function (k) { o[k] = num(r[k]); });
+            return o;
+        });
+    }
+
+    // ── aquifer influence functions ─────────────────────────────────────────
+    // W_D(t_D): radial aquifer, constant terminal pressure (van Everdingen & Hurst 1949), Laplace domain, inverted by Stehfest.
+    //   infinite: W̄_D = K1(√s) / (s^{3/2}·K0(√s)); bounded (reD): W̄_D = [I1(b)K1(a) − K1(b)I1(a)] / (s^{3/2}[I0(a)K1(b) + K0(a)I1(b)]),
+    //   a = √s, b = a·reD, written with the scaled functions so nothing overflows.
+    function WDlap(s, reD, B) {
+        var a = Math.sqrt(s);
+        var s32 = s * a;
+        if (!isPos(reD) || a * (reD - 1) > 40) return B.K1e(a) / (s32 * B.K0e(a));
+        var b = a * reD, e2 = Math.exp(2 * (a - b));
+        var numr = B.I1e(b) * B.K1e(a) - B.K1e(b) * B.I1e(a) * e2;
+        var den = s32 * (B.I0e(a) * B.K1e(b) * e2 + B.K0e(a) * B.I1e(b));
+        return numr / den;
+    }
+    // p_D(t_D) for a constant rate at the inner boundary of an infinite radial aquifer (Carter & Tracy 1960 use it): p̄_D = K0(√s)/(s^{3/2}K1(√s));
+    // p_D′ = L⁻¹[s·p̄_D] (p_D(0) = 0).
+    function PDlap(s, B) { var a = Math.sqrt(s); return B.K0e(a) / (s * a * B.K1e(a)); }
+    function PDdlap(s, B) { var a = Math.sqrt(s); return B.K0e(a) / (a * B.K1e(a)); }
+    function kernels() {
+        var B = _bessel();
+        if (!B) return null;
+        var inv = function (fn, t) { if (!(t > 0)) return 0; try { return _stehfest(fn, t); } catch (e) { return NaN; } };
+        return {
+            WD: function (tD, reD) { return inv(function (s) { return WDlap(s, reD, B); }, tD); },
+            PD: function (tD) { return inv(function (s) { return PDlap(s, B); }, tD); },
+            PDd: function (tD) { return inv(function (s) { return PDdlap(s, B); }, tD); }
+        };
+    }
+
+    function aqParams(a) {
+        a = a || {};
+        var o = {};
+        ['k_md', 'phi', 'mu_cp', 'ct', 'h_ft', 'ro_ft', 're_ft', 'theta_deg', 'Wei_mrb', 'J'].forEach(function (k) { o[k] = num(a[k]); });
+        o.f = isPos(o.theta_deg) ? Math.min(360, o.theta_deg) / 360 : 1;
+        o.model = a.model;
+        return o;
+    }
+    function _radialReady(a) { return isPos(a.k_md) && isPos(a.phi) && isPos(a.mu_cp) && isPos(a.ct) && isPos(a.h_ft) && isPos(a.ro_ft); }
+    function _fetkReady(a) { return (isPos(a.Wei_mrb) && isPos(a.J)) || (_radialReady(a) && isPos(a.re_ft) && a.re_ft > a.ro_ft); }
+
+    // van Everdingen & Hurst superposition; We in Mrb
+    function weVEH(rows, pi, a, K) {
+        var U = U_CONST * a.phi * a.ct * a.h_ft * a.ro_ft * a.ro_ft * a.f;     // rb/psi
+        var tdc = DAY_TD * a.k_md / (a.phi * a.mu_cp * a.ct * a.ro_ft * a.ro_ft);
+        var reD = isPos(a.re_ft) ? a.re_ft / a.ro_ft : null;
+        var t = [0].concat(rows.map(function (r) { return r.t_days; })), p = [pi].concat(rows.map(function (r) { return r.p_psia; }));
+        var dp = [];
+        for (var j = 0; j < t.length - 1; j++) dp.push(j === 0 ? (p[0] - p[1]) / 2 : (p[j - 1] - p[j + 1]) / 2);
+        var out = [];
+        for (var n = 1; n < t.length; n++) {
+            var we = 0;
+            for (var k = 0; k < n; k++) we += dp[k] * K.WD(tdc * (t[n] - t[k]), reD);
+            out.push(U * we / 1000);
+        }
+        return { We: out, U_rb_psi: U, tdPerDay: tdc, reD: reD };
+    }
+    // Carter & Tracy; We in Mrb
+    function weCT(rows, pi, a, K) {
+        var U = U_CONST * a.phi * a.ct * a.h_ft * a.ro_ft * a.ro_ft * a.f;
+        var tdc = DAY_TD * a.k_md / (a.phi * a.mu_cp * a.ct * a.ro_ft * a.ro_ft);
+        var out = [], We = 0, tDp = 0;
+        rows.forEach(function (r) {
+            var tD = tdc * r.t_days, dpn = pi - r.p_psia;
+            var PD = K.PD(tD), PDd = K.PDd(tD);
+            We = We + (tD - tDp) * (U * dpn - We * PDd) / (PD - tDp * PDd);
+            tDp = tD;
+            out.push(We / 1000);
+        });
+        return { We: out, U_rb_psi: U, tdPerDay: tdc };
+    }
+    // Fetkovich pseudo-steady state; We in Mrb
+    function weFetk(rows, pi, a) {
+        var Wei = isPos(a.Wei_mrb) ? a.Wei_mrb * 1000 : null, J = a.J;
+        if (!isPos(Wei)) {
+            var Wi = Math.PI * (a.re_ft * a.re_ft - a.ro_ft * a.ro_ft) * a.h_ft * a.phi * a.f / 5.614583;   // rb
+            Wei = a.ct * Wi * pi;
+        }
+        if (!isPos(J)) J = 0.00708 * a.k_md * a.h_ft * a.f / (a.mu_cp * (Math.log(a.re_ft / a.ro_ft) - 0.75));
+        var out = [], We = 0, pa = pi, pPrev = pi, tPrev = 0;
+        rows.forEach(function (r) {
+            var pr = (pPrev + r.p_psia) / 2, dt = r.t_days - tPrev;
+            var dW = (Wei / pi) * (pa - pr) * (1 - Math.exp(-J * pi * dt / Wei));
+            We += dW; pa = pi * (1 - We / Wei); pPrev = r.p_psia; tPrev = r.t_days;
+            out.push(We / 1000);
+        });
+        return { We: out, Wei_rb: Wei, J: J };
+    }
+    var AQ_MODELS = ['fetkovich', 'veh', 'carterTracy'];
+    function aquifer(input) {
+        input = input || {};
+        var out = base({ model: null, rows: [], alternatives: [] });
+        var pi = num(input.pi_psia), rows = normRows(input.rows).filter(function (r) { return isPos(r.p_psia); });
+        var a = aqParams(input.aquifer || input);
+        var model = a.model || 'veh';
+        if (AQ_MODELS.indexOf(model) === -1) { out.errors.push('Unknown aquifer model "' + model + '" (fetkovich, veh, carterTracy).'); return out; }
+        if (!isPos(pi)) out.errors.push('The initial pressure pi (psia) is needed.');
+        if (!rows.length) out.errors.push('No rows with a pressure.');
+        if (rows.some(function (r) { return !isNum(r.t_days) || r.t_days < 0; })) { out.errors.push('The aquifer models need the time t_days on every row.'); out.code = 'NO_TIME'; }
+        for (var i = 1; i < rows.length; i++) if (isNum(rows[i].t_days) && isNum(rows[i - 1].t_days) && rows[i].t_days <= rows[i - 1].t_days) { out.errors.push('t_days must increase row by row.'); break; }
+        if (out.errors.length) return out;
+        var lead0 = rows[0].t_days === 0;   // an initial row (t = 0) is pi itself: We = 0 there; results stay aligned to the input rows
+        if (lead0) rows = rows.slice(1);
+        if (!rows.length) { out.errors.push('Enter at least one row after t = 0.'); return out; }
+        var K = kernels();
+        var runs = {};
+        function runOne(m) {
+            if (m === 'fetkovich') return _fetkReady(a) ? weFetk(rows, pi, a) : null;
+            if (!_radialReady(a)) return null;
+            if (!K) return { error: 'MISSING_ENGINE' };
+            return m === 'veh' ? weVEH(rows, pi, a, K) : weCT(rows, pi, a, K);
+        }
+        AQ_MODELS.forEach(function (m) { runs[m] = runOne(m); });
+        var main = runs[model];
+        if (!main) { out.errors.push('The ' + model + ' aquifer needs ' + (model === 'fetkovich' ? 'Wei_mrb and J, or the radial geometry with re_ft' : 'k_md, phi, mu_cp, ct, h_ft and ro_ft') + '.'); return out; }
+        if (main.error) { out.errors.push('The Stehfest / Bessel kernels are not available.'); out.code = 'MISSING_ENGINE'; return out; }
+        out.ok = true;
+        out.model = model;
+        var al = function (We) { return lead0 ? [0].concat(We) : We; };
+        var allRows = lead0 ? [{ t_days: 0, p_psia: pi }].concat(rows) : rows;
+        out.rows = allRows.map(function (r, k) { return { t_days: r.t_days, p_psia: r.p_psia, We_mstb: al(main.We)[k] }; });
+        out.params = { U_rb_psi: main.U_rb_psi || null, tdPerDay: main.tdPerDay || null, Wei_rb: main.Wei_rb || null, J: main.J || null, reD: main.reD || null, f: a.f };
+        AQ_MODELS.forEach(function (m) {
+            if (m === model || !runs[m] || runs[m].error) return;
+            out.alternatives.push({ model: m, We_mstb: al(runs[m].We) });
+        });
+        out.warnings.push(w('NON_UNIQUE', 'Aquifer models are not unique: several models (and parameter sets) can match the same history; compare the alternatives.'));
+        return out;
+    }
+
+    // ── oil ─────────────────────────────────────────────────────────────────
+    function oil(input) {
+        input = input || {};
+        var out = base({ fluid: 'oil', rows: [], fit: null, fitFree: null, campbell: null, driveIndices: null, aquifers: null });
+        var pi = num(input.pi_psia), Boi = num(input.Boi), Rsi = num(input.Rsi), Bgi = num(input.Bgi);
+        var cw = num(input.cw) || 0, cf = num(input.cf) || 0, Swi = num(input.Swi) || 0, m = num(input.m) || 0;
+        var rows = normRows(input.rows);
+        pvtFill(rows, input.pvt, 'oil', out.warnings);
+        if (!isPos(pi)) out.errors.push('The initial pressure pi (psia) is needed.');
+        if (!isPos(Boi)) out.errors.push('Boi (rb/STB) is needed.');
+        if (Swi < 0 || Swi >= 1) out.errors.push('Swi must be in [0, 1).');
+        if (cw < 0 || cf < 0) out.errors.push('cw and cf must be ≥ 0.');
+        if (m < 0) out.errors.push('The gas-cap ratio m must be ≥ 0.');
+        if (m > 0 && !isPos(Bgi)) out.errors.push('A gas cap (m > 0) needs Bgi (rb/Mscf).');
+        if (!rows.length) out.errors.push('Enter at least one row.');
+        rows.forEach(function (r, i) {
+            var lab = 'Row ' + (i + 1) + ': ';
+            if (!isPos(r.p_psia)) out.errors.push(lab + 'pressure must be > 0.');
+            else if (isPos(pi) && r.p_psia > pi) out.errors.push(lab + 'pressure above pi.');
+            if (!isNum(r.Np_mstb) || r.Np_mstb < 0) out.errors.push(lab + 'Np (MSTB) must be ≥ 0.');
+            if (!isPos(r.Bo)) out.errors.push(lab + 'Bo (rb/STB) is needed.');
+            var sat = isNum(r.Rs) && isNum(Rsi) && r.Rs < Rsi - 1e-9;
+            if ((sat || m > 0 || isNum(r.Gp_mmscf)) && !isPos(r.Bg)) out.errors.push(lab + 'Bg (rb/Mscf) is needed (free gas, gas cap or Gp).');
+            if (sat && !isNum(r.Gp_mmscf)) out.errors.push(lab + 'below the bubble point (Rs < Rsi) the cumulative gas Gp is needed.');
+            if (isNum(r.Rs) && !isNum(Rsi)) out.errors.push(lab + 'Rs given without Rsi.');
+            if (isNum(r.Gp_mmscf) && !isNum(r.Rs) && !isNum(Rsi)) out.errors.push(lab + 'Gp given without Rs or Rsi (the solution gas cannot be taken out).');
+        });
+        if (out.errors.length) return out;
+        var lump = (cw * Swi + cf) / (1 - Swi);
+        var R = rows.map(function (r) {
+            var Rs = isNum(r.Rs) ? r.Rs : Rsi, Bw = isPos(r.Bw) ? r.Bw : 1, Bg = isPos(r.Bg) ? r.Bg : 0;
+            var Wp = r.Wp_mstb || 0, Winj = r.Winj_mstb || 0, Ginj = r.Ginj_mmscf || 0;
+            var F = r.Np_mstb * r.Bo + (Wp - Winj) * Bw;
+            if (isNum(r.Gp_mmscf)) F += (r.Gp_mmscf * 1000 - r.Np_mstb * (isNum(Rs) ? Rs : 0)) * Bg / 1000;
+            F -= Ginj * Bg;
+            var Eo = (r.Bo - Boi) + (isNum(Rsi) && isNum(Rs) ? (Rsi - Rs) * Bg / 1000 : 0);
+            var Eg = m > 0 ? Boi * (Bg / Bgi - 1) : 0;
+            var Efw = (1 + m) * Boi * lump * (pi - r.p_psia);
+            return { p_psia: r.p_psia, t_days: r.t_days, F_mstb: F, Eo: Eo, Eg: Eg, Efw: Efw, Et: Eo + m * Eg + Efw, Np_mstb: r.Np_mstb, Wp_mstb: Wp, Bw: Bw };
+        });
+        out.rows = R;
+        var use = R.filter(function (r) { return r.Et > 0 && isNum(r.F_mstb); });
+        if (!use.length) { out.errors.push('No row with Et > 0 (pressure equal to pi everywhere?).'); return out; }
+        var aq = null;
+        if (input.aquifer) {
+            aq = aquifer({ pi_psia: pi, rows: rows, aquifer: input.aquifer });
+            if (!aq.ok) { out.errors = out.errors.concat(aq.errors); if (aq.code) out.code = aq.code; return out; }
+        }
+        if (!aq) {
+            var f0 = lsqOrigin(use.map(function (r) { return r.Et; }), use.map(function (r) { return r.F_mstb; }));
+            out.fit = { form: 'F_vs_Et_origin', N_mmstb: f0.slope / 1000, intercept: 0, r2: f0.r2, n: f0.n };
+            var ff = lsq(use.map(function (r) { return r.Et; }), use.map(function (r) { return r.F_mstb; }));
+            if (ff) out.fitFree = { form: 'F_vs_Et_free', N_mmstb: ff.slope / 1000, intercept: ff.intercept, r2: ff.r2, n: ff.n };
+        } else {
+            var rowsAq = R.map(function (r, i) { r.We_mstb = aq.rows[i] ? aq.rows[i].We_mstb : null; return r; });
+            var fitAq = function (We) {
+                var xs = [], ys = [];
+                R.forEach(function (r, i) { if (r.Et > 0 && isNum(We[i])) { xs.push(We[i] / r.Et); ys.push(r.F_mstb / r.Et); } });
+                var L = lsq(xs, ys);
+                return L ? { form: 'F_over_Et_vs_We_over_Et', N_mmstb: L.intercept / 1000, intercept: L.intercept, slope: L.slope, r2: L.r2, n: L.n } : null;
+            };
+            out.fit = fitAq(rowsAq.map(function (r) { return r.We_mstb; }));
+            if (!out.fit) { out.errors.push('The aquifer fit needs at least two rows with Et > 0.'); return out; }
+            out.aquifers = [{ model: aq.model, N_mmstb: out.fit.N_mmstb, slope: out.fit.slope, r2: out.fit.r2, chosen: true }];
+            aq.alternatives.forEach(function (alt) { var f = fitAq(alt.We_mstb); if (f) out.aquifers.push({ model: alt.model, N_mmstb: f.N_mmstb, slope: f.slope, r2: f.r2, chosen: false }); });
+            out.aquifer = { model: aq.model, params: aq.params };
+            aq.warnings.forEach(function (x) { out.warnings.push(x); });
+        }
+        var N = out.fit.N_mmstb * 1000;
+        // Campbell diagnostic F/Et vs F
+        if (use.length >= 2) {
+            var cx = use.map(function (r) { return r.F_mstb; }), cy = use.map(function (r) { return r.F_mstb / r.Et; });
+            var cl = lsq(cx, cy);
+            if (cl) {
+                var ym = cy.reduce(function (s, v) { return s + v; }, 0) / cy.length, span = Math.max.apply(null, cx) - Math.min.apply(null, cx);
+                var rel = ym !== 0 ? cl.slope * span / ym : 0;
+                out.campbell = { points: cx.map(function (x, i) { return [x, cy[i]]; }), relChange: rel,
+                                 trend: Math.abs(rel) < CAMPBELL_FLAT ? 'flat' : (rel > 0 ? 'rising' : 'falling'),
+                                 text: Math.abs(rel) < CAMPBELL_FLAT ? 'F/Et is flat against F: consistent with a volumetric tank.'
+                                     : (rel > 0 ? 'F/Et rises with F: energy beyond Et (an aquifer, or a gas cap larger than m).' : 'F/Et falls with F: m or the rock compressibility may be overstated.') };
+            }
+        }
+        var last = R[R.length - 1];
+        if (last.F_mstb > 0) {
+            var s = out.fit.slope || 0, We = isNum(last.We_mstb) ? last.We_mstb : 0;
+            var di = { depletion: N * last.Eo / last.F_mstb, gasCap: N * m * last.Eg / last.F_mstb, compaction: N * last.Efw / last.F_mstb, water: s * We / last.F_mstb };
+            di.sum = di.depletion + di.gasCap + di.compaction + di.water;
+            out.driveIndices = di;
+        }
+        out.lumped_per_psi = lump;
+        out.ok = true;
+        return out;
+    }
+
+    // ── gas ─────────────────────────────────────────────────────────────────
+    function gas(input) {
+        input = input || {};
+        var out = base({ fluid: 'gas', rows: [], fit: null, cole: null, aquifers: null });
+        var pi = num(input.pi_psia), zi = num(input.zi), T = num(input.T_F);
+        var over = !!input.overpressured, cw = num(input.cw) || 0, cf = num(input.cf) || 0, Swi = num(input.Swi) || 0;
+        var rows = normRows(input.rows);
+        if (input.pvt) pvtFill(rows, input.pvt, 'gas', out.warnings);
+        if (!isPos(pi)) out.errors.push('The initial pressure pi (psia) is needed.');
+        if (Swi < 0 || Swi >= 1) out.errors.push('Swi must be in [0, 1).');
+        if (!rows.length) out.errors.push('Enter at least one row.');
+        if (!isPos(zi)) {
+            var r0 = rows.filter(function (r) { return r.Gp_mmscf === 0 && isPos(r.z); })[0];
+            if (r0) zi = r0.z;
+            else if (input.pvt && G.PRiSM_pvt_correlations && isPos(num(input.pvt.sgg)) && isNum(num(input.pvt.T_F))) {
+                var L = G.PRiSM_pvt_correlations, sgg = num(input.pvt.sgg);
+                zi = L.Z_dranchukAbouKassem((num(input.pvt.T_F) + 459.67) / L.Tpc_sutton(sgg), pi / L.Ppc_sutton(sgg));
+            }
+        }
+        rows.forEach(function (r, i) {
+            var lab = 'Row ' + (i + 1) + ': ';
+            if (!isPos(r.p_psia)) out.errors.push(lab + 'pressure must be > 0.');
+            else if (isPos(pi) && r.p_psia > pi * (1 + 1e-12)) out.errors.push(lab + 'pressure above pi.');
+            if (!isNum(r.Gp_mmscf) || r.Gp_mmscf < 0) out.errors.push(lab + 'Gp (MMscf) must be ≥ 0.');
+            if (!isPos(r.z)) out.errors.push(lab + 'z is needed (or the PVT inputs).');
+        });
+        if (out.errors.length) return out;
+        var ce = over ? (cw * Swi + cf) / (1 - Swi) : 0;
+        var R = rows.map(function (r) {
+            var poz = r.p_psia / r.z;
+            var y = poz * (1 - ce * (pi - r.p_psia));
+            return { p_psia: r.p_psia, t_days: r.t_days, Gp_mmscf: r.Gp_mmscf, z: r.z, poz: poz, y: y, Bg: r.Bg, Wp_mstb: r.Wp_mstb || 0, Bw: isPos(r.Bw) ? r.Bw : 1 };
+        });
+        var pts = R.map(function (r) { return [r.Gp_mmscf, r.y]; });
+        var addedInitial = false;
+        if (isPos(zi) && !R.some(function (r) { return r.Gp_mmscf === 0; })) { pts.unshift([0, pi / zi]); addedInitial = true; }
+        out.rows = R;
+        if (pts.length < 2) { out.errors.push('The p/z line needs at least two points (add the initial point or z_i).'); return out; }
+        var L2 = lsq(pts.map(function (p) { return p[0]; }), pts.map(function (p) { return p[1]; }));
+        if (!L2 || !(L2.slope < 0)) { out.errors.push('p/z does not fall with Gp: no volumetric G.'); return out; }
+        out.fit = { form: 'p_over_z', G_bscf: -L2.intercept / L2.slope / 1000, intercept: L2.intercept, slope: L2.slope, r2: L2.r2, n: L2.n,
+                    overpressured: over, ce_per_psi: over ? ce : null, initialPointAdded: addedInitial };
+        if (isPos(zi)) out.fit.pi_over_zi = pi / zi;
+        if (over) out.warnings.push(w('OVERPRESSURED', 'Overpressured correction p/z·(1 − ce·Δp) (recalled form) with ce = ' + fmt(ce, 4) + ' 1/psi.'));
+        // Cole diagnostic F/Eg vs Gp (needs Bg on the rows; computed from z when T is given)
+        var Bgi = num(input.Bgi);
+        if (isNum(T)) R.forEach(function (r) { if (!isPos(r.Bg)) r.Bg = 5.035 * r.z * (T + 459.67) / r.p_psia; });
+        if (!isPos(Bgi) && isNum(T) && isPos(zi)) Bgi = 5.035 * zi * (T + 459.67) / pi;
+        if (isPos(Bgi) && R.every(function (r) { return isPos(r.Bg); })) {
+            R.forEach(function (r) { r.F_mstb = (r.Gp_mmscf * 1000 * r.Bg / 1000) + r.Wp_mstb * r.Bw; r.Eg = r.Bg - Bgi; });
+            var cp = R.filter(function (r) { return r.Eg > 0 && r.Gp_mmscf > 0; }).map(function (r) { return [r.Gp_mmscf, r.F_mstb / r.Eg]; });
+            if (cp.length >= 2) {
+                var cl = lsq(cp.map(function (p) { return p[0]; }), cp.map(function (p) { return p[1]; }));
+                var ym = cp.reduce(function (s, p) { return s + p[1]; }, 0) / cp.length, span = cp[cp.length - 1][0] - cp[0][0];
+                var rel = cl && ym !== 0 ? cl.slope * span / ym : 0;
+                out.cole = { points: cp, relChange: rel, trend: Math.abs(rel) < CAMPBELL_FLAT ? 'flat' : (rel > 0 ? 'rising' : 'falling'),
+                             text: Math.abs(rel) < CAMPBELL_FLAT ? 'F/Eg is flat against Gp: consistent with a volumetric gas tank.'
+                                 : (rel > 0 ? 'F/Eg rises with Gp: water influx (or a weak aquifer) likely.' : 'F/Eg falls with Gp: overpressure / compaction likely.') };
+            }
+            if (input.aquifer) {
+                var aq = aquifer({ pi_psia: pi, rows: rows, aquifer: input.aquifer });
+                if (!aq.ok) { out.errors = out.errors.concat(aq.errors); if (aq.code) out.code = aq.code; return out; }
+                var fitAq = function (We) {
+                    var xs = [], ys = [];
+                    R.forEach(function (r, i) { if (r.Eg > 0 && isNum(We[i])) { xs.push(We[i] / r.Eg); ys.push(r.F_mstb / r.Eg); } });
+                    var L = lsq(xs, ys);
+                    return L ? { G_bscf: L.intercept / 1000, slope: L.slope, r2: L.r2 } : null;   // F/Eg: Mrb / (rb/Mscf) = MMscf → G (Bscf) = intercept / 1000
+                };
+                var f0 = fitAq(aq.rows.map(function (r) { return r.We_mstb; }));
+                out.aquifers = [];
+                if (f0) out.aquifers.push({ model: aq.model, G_bscf: f0.G_bscf, slope: f0.slope, r2: f0.r2, chosen: true });
+                aq.alternatives.forEach(function (alt) { var f = fitAq(alt.We_mstb); if (f) out.aquifers.push({ model: alt.model, G_bscf: f.G_bscf, slope: f.slope, r2: f.r2, chosen: false }); });
+                aq.warnings.forEach(function (x) { out.warnings.push(x); });
+            }
+        } else if (input.aquifer) out.warnings.push(w('NO_BG', 'The gas aquifer fit needs Bg on the rows (or T_F with z).'));
+        out.ok = true;
+        return out;
+    }
+
+    // ── pasted table ────────────────────────────────────────────────────────
+    var ALIASES = { p: 'p_psia', p_psia: 'p_psia', pressure: 'p_psia', np: 'Np_mstb', np_mstb: 'Np_mstb', gp: 'Gp_mmscf', gp_mmscf: 'Gp_mmscf',
+                    wp: 'Wp_mstb', wp_mstb: 'Wp_mstb', winj: 'Winj_mstb', winj_mstb: 'Winj_mstb', ginj: 'Ginj_mmscf', ginj_mmscf: 'Ginj_mmscf',
+                    bo: 'Bo', rs: 'Rs', bg: 'Bg', bw: 'Bw', z: 'z', t: 't_days', t_days: 't_days', days: 't_days' };
+    function parse(text) {
+        var lines = String(text == null ? '' : text).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l && l.charAt(0) !== '#'; });
+        if (lines.length < 2) return { ok: false, rows: [], columns: [], errors: ['Paste a header row and at least one data row.'] };
+        var split = function (l) { return /\t/.test(l) ? l.split('\t') : (/;/.test(l) ? l.split(';') : (/,/.test(l) && !/\s/.test(l.replace(/,\s*/g, ',')) ? l.split(',') : l.split(/[\s,]+/))); };
+        var head = split(lines[0]).map(function (h) { return ALIASES[String(h).trim().toLowerCase().replace(/[\s()]/g, '')] || null; });
+        var errors = [];
+        if (head.indexOf('p_psia') === -1) errors.push('The header needs a pressure column (p).');
+        var rows = lines.slice(1).map(function (l) {
+            var c = split(l), o = {};
+            head.forEach(function (k, i) { if (k) o[k] = num(c[i]); });
+            return o;
+        });
+        return { ok: !errors.length, rows: rows, columns: head.filter(Boolean), errors: errors };
+    }
+
+    // ── report block ────────────────────────────────────────────────────────
+    function reportBlocks() {
+        var mb = st().matbal, r = mb && mb.result;
+        if (!r || !r.ok) return [];
+        var bl = [];
+        if (r.fluid === 'gas') {
+            bl.push({ kind: 'kv', pairs: [['Form', 'p/z vs Gp' + (r.fit.overpressured ? ' (overpressured correction)' : '')], ['G (Bscf)', fmt(r.fit.G_bscf, 5)],
+                                          ['Intercept p/z (psia)', fmt(r.fit.intercept, 6)], ['R²', fmt(r.fit.r2, 4)], ['Points', String(r.fit.n)], ['Status', PROV]] });
+            if (r.cole) bl.push({ kind: 'verdict', level: r.cole.trend === 'flat' ? 'ok' : 'warn', text: 'Cole diagnostic: ' + r.cole.text });
+        } else {
+            bl.push({ kind: 'kv', pairs: [['Form', r.fit.form === 'F_vs_Et_origin' ? 'F vs Et through the origin' : 'F/Et vs We/Et'], ['N (MMSTB)', fmt(r.fit.N_mmstb, 5)],
+                                          ['R²', fmt(r.fit.r2, 4)], ['Points', String(r.fit.n)], ['Status', PROV]] });
+            if (r.campbell) bl.push({ kind: 'verdict', level: r.campbell.trend === 'flat' ? 'ok' : 'warn', text: 'Campbell diagnostic: ' + r.campbell.text });
+            if (r.driveIndices) bl.push({ kind: 'kv', pairs: [['Depletion drive', fmt(r.driveIndices.depletion, 3)], ['Gas-cap drive', fmt(r.driveIndices.gasCap, 3)],
+                                                             ['Compaction / water expansion', fmt(r.driveIndices.compaction, 3)], ['Water drive', fmt(r.driveIndices.water, 3)]] });
+        }
+        if (r.aquifers && r.aquifers.length) {
+            bl.push({ kind: 'table', title: 'Aquifer alternatives (non-unique)', head: ['Model', r.fluid === 'gas' ? 'G (Bscf)' : 'N (MMSTB)', 'Strength scale', 'R²'],
+                      rows: r.aquifers.map(function (a) { return [AQ_TITLE[a.model] + (a.chosen ? ' (chosen)' : ''), fmt(r.fluid === 'gas' ? a.G_bscf : a.N_mmstb, 5), fmt(a.slope, 4), fmt(a.r2, 4)]; }) });
+        }
+        bl.push({ kind: 'notes', items: [LABEL] });
+        return bl;
+    }
+    var AQ_TITLE = { fetkovich: 'Fetkovich (pseudo-steady state)', veh: 'van Everdingen-Hurst', carterTracy: 'Carter-Tracy' };
+
+    // ── UI (Tools drawer + Tab-2 panel; scoped per mount) ───────────────────
+    var CSS = '.prism-mb{font-size:13px}.prism-mb .prism-mb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px 10px;margin:6px 0}' +
+        '.prism-mb label{display:flex;flex-direction:column;gap:2px;font-size:12px}.prism-mb input,.prism-mb select,.prism-mb textarea{font:inherit;padding:3px 5px}' +
+        '.prism-mb textarea{width:100%;min-height:110px;font-family:monospace}.prism-mb table{border-collapse:collapse;width:100%;margin:6px 0}' +
+        '.prism-mb th,.prism-mb td{border:1px solid var(--border,#ccc);padding:2px 5px;text-align:right}.prism-mb th{text-align:left}' +
+        '.prism-mb-msg{padding:4px 6px;margin:4px 0;border-radius:4px}.prism-mb-msg--ok{background:rgba(0,160,80,.10)}.prism-mb-msg--warn{background:rgba(220,150,0,.14)}' +
+        '.prism-mb-msg--bad{background:rgba(210,40,40,.12)}.prism-mb-hint{color:var(--muted,#777);font-size:12px}.prism-mb-row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}';
+    function ensureStyle() {
+        if (!D || !D.createElement) return;
+        try { if (D.getElementById('prism-mb-style')) return; var s = D.createElement('style'); s.id = 'prism-mb-style'; s.textContent = CSS; (D.head || D.body || D.documentElement).appendChild(s); } catch (e) { /* ignore */ }
+    }
+    var SAMPLE_OIL = 'p\tNp\tWp\tBo\n3685\t0\t0\t1.3102\n3188\t2575.33\t8\t1.317';
+    var SAMPLE_GAS = 'p\tGp\tz\n3000\t0\t0.85\n2250\t2500\t0.85\n1500\t5000\t0.85';
+    function _defaultInput() { return { fluid: 'oil', pi_psia: 3685, Boi: 1.3102, Rsi: '', Bgi: '', cw: 3e-6, cf: 5e-6, Swi: 0.2, m: 0, zi: '', T_F: '', overpressured: false,
+                                        aqModel: '', table: SAMPLE_OIL, aquifer: {} }; }
+    function _resultHTML(r) {
+        if (!r) return '<div class="prism-mb-hint">Paste the table and press Run. Units: p psia, Np / Wp MSTB, Gp MMscf, Bo / Bw rb/STB, Bg rb/Mscf, Rs scf/STB, t days.</div>';
+        if (!r.ok) return '<div class="prism-mb-msg prism-mb-msg--bad">✗ ' + esc(r.errors.join(' ')) + '</div>';
+        var h = '';
+        if (r.fluid === 'gas') {
+            h += '<div class="prism-mb-msg prism-mb-msg--ok">G = ' + fmt(r.fit.G_bscf, 5) + ' Bscf from the p/z line (intercept ' + fmt(r.fit.intercept, 6) + ' psia, R² ' + fmt(r.fit.r2, 4) + ', ' + r.fit.n + ' points)</div>';
+            h += '<table><thead><tr><th>p (psia)</th><th>Gp (MMscf)</th><th>z</th><th>p/z (psia)</th></tr></thead><tbody>' +
+                 r.rows.map(function (x) { return '<tr><td>' + fmt(x.p_psia, 6) + '</td><td>' + fmt(x.Gp_mmscf, 6) + '</td><td>' + fmt(x.z, 4) + '</td><td>' + fmt(x.poz, 6) + '</td></tr>'; }).join('') + '</tbody></table>';
+            if (r.cole) h += '<div class="prism-mb-msg prism-mb-msg--' + (r.cole.trend === 'flat' ? 'ok' : 'warn') + '">' + (r.cole.trend === 'flat' ? '✓ ' : '⚠ ') + 'Cole: ' + esc(r.cole.text) + '</div>';
+        } else {
+            h += '<div class="prism-mb-msg prism-mb-msg--ok">N = ' + fmt(r.fit.N_mmstb, 5) + ' MMSTB (' + (r.fit.form === 'F_vs_Et_origin' ? 'F vs Et through the origin' : 'F/Et vs We/Et') +
+                 ', R² ' + fmt(r.fit.r2, 4) + ', ' + r.fit.n + ' points)' + (r.fitFree ? ' · free-intercept line N = ' + fmt(r.fitFree.N_mmstb, 5) + ' MMSTB' : '') + '</div>';
+            h += '<table><thead><tr><th>p (psia)</th><th>F (Mrb)</th><th>Eo</th><th>Eg</th><th>Efw</th><th>Et</th>' + (r.aquifers ? '<th>We (Mrb)</th>' : '') + '</tr></thead><tbody>' +
+                 r.rows.map(function (x) { return '<tr><td>' + fmt(x.p_psia, 6) + '</td><td>' + fmt(x.F_mstb, 6) + '</td><td>' + fmt(x.Eo, 4) + '</td><td>' + fmt(x.Eg, 4) + '</td><td>' +
+                                                  fmt(x.Efw, 4) + '</td><td>' + fmt(x.Et, 4) + '</td>' + (r.aquifers ? '<td>' + fmt(x.We_mstb, 5) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>';
+            if (r.campbell) h += '<div class="prism-mb-msg prism-mb-msg--' + (r.campbell.trend === 'flat' ? 'ok' : 'warn') + '">' + (r.campbell.trend === 'flat' ? '✓ ' : '⚠ ') + 'Campbell: ' + esc(r.campbell.text) + '</div>';
+            if (r.driveIndices) h += '<div class="prism-mb-hint">Drive indices at the last row: depletion ' + fmt(r.driveIndices.depletion, 3) + ', gas cap ' + fmt(r.driveIndices.gasCap, 3) +
+                                     ', compaction / water expansion ' + fmt(r.driveIndices.compaction, 3) + ', water ' + fmt(r.driveIndices.water, 3) + ' (sum ' + fmt(r.driveIndices.sum, 4) + ').</div>';
+        }
+        if (r.aquifers && r.aquifers.length) {
+            h += '<table><thead><tr><th>Aquifer model</th><th>' + (r.fluid === 'gas' ? 'G (Bscf)' : 'N (MMSTB)') + '</th><th>Strength scale</th><th>R²</th></tr></thead><tbody>' +
+                 r.aquifers.map(function (a) { return '<tr><td style="text-align:left">' + esc(AQ_TITLE[a.model]) + (a.chosen ? ' (chosen)' : '') + '</td><td>' + fmt(r.fluid === 'gas' ? a.G_bscf : a.N_mmstb, 5) +
+                                                      '</td><td>' + fmt(a.slope, 4) + '</td><td>' + fmt(a.r2, 4) + '</td></tr>'; }).join('') + '</tbody></table>';
+        }
+        r.warnings.forEach(function (x) { h += '<div class="prism-mb-msg prism-mb-msg--warn">⚠ ' + esc(x.msg) + '</div>'; });
+        h += '<div class="prism-mb-hint">' + esc(LABEL) + '</div>';
+        return h;
+    }
+    function _q(root, sel) { try { return root.querySelector(sel); } catch (e) { return null; } }
+    function _val(root, k) { var e = _q(root, '[data-mb="' + k + '"]'); return e ? e.value : ''; }
+    function _readInput(root, prev) {
+        var o = clone(prev) || _defaultInput();
+        ['pi_psia', 'Boi', 'Rsi', 'Bgi', 'cw', 'cf', 'Swi', 'm', 'zi', 'T_F'].forEach(function (k) { o[k] = _val(root, k); });
+        o.fluid = _val(root, 'fluid') === 'gas' ? 'gas' : 'oil';
+        var ov = _q(root, '[data-mb="overpressured"]'); o.overpressured = !!(ov && ov.checked);
+        o.table = _val(root, 'table');
+        o.aqModel = _val(root, 'aqModel');
+        o.aquifer = {};
+        ['k_md', 'phi', 'mu_cp', 'ct', 'h_ft', 'ro_ft', 're_ft', 'theta_deg', 'Wei_mrb', 'J'].forEach(function (k) { o.aquifer[k] = _val(root, 'aq_' + k); });
+        return o;
+    }
+    function runInput(o) {
+        var pr = parse(o.table);
+        if (!pr.ok) return base({ errors: pr.errors, fluid: o.fluid });
+        var aq = o.aqModel ? Object.assign({ model: o.aqModel }, o.aquifer) : null;
+        if (o.fluid === 'gas') return gas({ pi_psia: num(o.pi_psia), zi: num(o.zi), T_F: num(o.T_F), Bgi: num(o.Bgi), overpressured: !!o.overpressured, cw: num(o.cw), cf: num(o.cf), Swi: num(o.Swi), rows: pr.rows, aquifer: aq });
+        return oil({ pi_psia: num(o.pi_psia), Boi: num(o.Boi), Rsi: num(o.Rsi), Bgi: num(o.Bgi), cw: num(o.cw), cf: num(o.cf), Swi: num(o.Swi), m: num(o.m), rows: pr.rows, aquifer: aq });
+    }
+    var _mounts = 0;
+    function renderMatbalTool(host) {
+        if (!host) return;
+        ensureStyle();
+        var saved = st().matbal;
+        var inp = saved && saved.input ? clone(saved.input) : _defaultInput();
+        var res = saved && saved.result ? saved.result : null;
+        var mount = ++_mounts;
+        var f = function (k, label, v) { return '<label>' + esc(label) + '<input type="text" inputmode="decimal" data-mb="' + k + '" value="' + esc(v == null ? '' : v) + '"></label>'; };
+        function paint() {
+            var a = inp.aquifer || {};
+            host.innerHTML = '<div class="prism-mb" data-mb-mount="' + mount + '">' +
+                '<div class="prism-mb-grid"><label>Fluid<select data-mb="fluid"><option value="oil"' + (inp.fluid !== 'gas' ? ' selected' : '') + '>Oil (Havlena-Odeh)</option>' +
+                '<option value="gas"' + (inp.fluid === 'gas' ? ' selected' : '') + '>Gas (p/z)</option></select></label>' +
+                f('pi_psia', 'p_i (psia)', inp.pi_psia) + f('Boi', 'B_oi (rb/STB)', inp.Boi) + f('Rsi', 'R_si (scf/STB)', inp.Rsi) + f('Bgi', 'B_gi (rb/Mscf)', inp.Bgi) +
+                f('m', 'Gas cap m', inp.m) + f('cw', 'c_w (1/psi)', inp.cw) + f('cf', 'c_f (1/psi)', inp.cf) + f('Swi', 'S_wi', inp.Swi) + f('zi', 'z_i (gas)', inp.zi) + f('T_F', 'T (°F, gas)', inp.T_F) +
+                '<label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" data-mb="overpressured"' + (inp.overpressured ? ' checked' : '') + '>Overpressured correction (gas)</label></div>' +
+                '<label>Table (header row: p, Np, Gp, Wp, Winj, Bo, Rs, Bg, Bw, z, t)<textarea data-mb="table" spellcheck="false">' + esc(inp.table) + '</textarea></label>' +
+                '<div class="prism-mb-grid"><label>Aquifer<select data-mb="aqModel"><option value="">None (volumetric)</option>' +
+                ['fetkovich', 'veh', 'carterTracy'].map(function (m) { return '<option value="' + m + '"' + (inp.aqModel === m ? ' selected' : '') + '>' + esc(AQ_TITLE[m]) + '</option>'; }).join('') + '</select></label>' +
+                f('aq_k_md', 'Aquifer k (md)', a.k_md) + f('aq_phi', 'Aquifer φ', a.phi) + f('aq_mu_cp', 'Water μ (cp)', a.mu_cp) + f('aq_ct', 'Aquifer ct (1/psi)', a.ct) +
+                f('aq_h_ft', 'Aquifer h (ft)', a.h_ft) + f('aq_ro_ft', 'Reservoir radius r_o (ft)', a.ro_ft) + f('aq_re_ft', 'Aquifer radius r_e (ft)', a.re_ft) +
+                f('aq_theta_deg', 'Encroachment angle (°)', a.theta_deg) + f('aq_Wei_mrb', 'Fetkovich W_ei (Mrb)', a.Wei_mrb) + f('aq_J', 'Fetkovich J (rb/d/psi)', a.J) + '</div>' +
+                '<div class="prism-mb-row"><button type="button" class="prism-ft-btn prism-ft-btn--primary" data-mb-act="run">Run</button>' +
+                '<button type="button" class="prism-ft-btn" data-mb-act="sample">Example table</button>' +
+                '<button type="button" class="prism-ft-btn" data-mb-act="keep"' + (res && res.ok ? '' : ' disabled') + '>Keep for the report</button></div>' +
+                '<div data-mb="res">' + _resultHTML(res) + '</div></div>';
+        }
+        paint();
+        var root = _q(host, '[data-mb-mount="' + mount + '"]');
+        if (!root || typeof root.addEventListener !== 'function') return;
+        root.addEventListener('click', function (ev) {
+            var t = ev && ev.target, act = t && t.getAttribute ? t.getAttribute('data-mb-act') : null;
+            if (!act) return;
+            inp = _readInput(root, inp);
+            if (act === 'sample') { inp.table = inp.fluid === 'gas' ? SAMPLE_GAS : SAMPLE_OIL; if (inp.fluid === 'gas') { inp.pi_psia = 3000; inp.zi = 0.85; } paint(); root = _q(host, '[data-mb-mount="' + mount + '"]') || root; return; }
+            if (act === 'run') {
+                res = runInput(inp);
+                var box = _q(root, '[data-mb="res"]'); if (box) box.innerHTML = _resultHTML(res);
+                var kb = _q(root, '[data-mb-act="keep"]'); if (kb) kb.disabled = !(res && res.ok);
+                return;
+            }
+            if (act === 'keep' && res && res.ok) {
+                st().matbal = { v: 1, input: clone(inp), result: clone(res) };
+                if (typeof G.PRiSM_saveState === 'function') { try { G.PRiSM_saveState(); } catch (e) { /* storage optional */ } }
+            }
+        });
+    }
+
+    // ── registration ────────────────────────────────────────────────────────
+    G.PRiSM_matbal = { oil: oil, gas: gas, aquifer: aquifer, parse: parse, lsq: lsq, lsqOrigin: lsqOrigin, kernels: kernels, run: runInput,
+                       reportBlocks: reportBlocks, AQ_MODELS: AQ_MODELS, PROVISIONAL: PROV, LABEL: LABEL, BG_UNIT: BG_RB_PER_MSCF, VERSION: '5.0-L3' };
+    G.PRiSM_renderMatbalTool = renderMatbalTool;
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('PRiSM_matbal'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    (function register() {
+        var cat = G.PRiSM_toolCatalogueExtra = Array.isArray(G.PRiSM_toolCatalogueExtra) ? G.PRiSM_toolCatalogueExtra : [];
+        if (!cat.some(function (t) { return t && t.id === 'matbal'; })) {
+            cat.push({ id: 'matbal', fn: 'PRiSM_renderMatbalTool', group: 'Analysis', title: 'Material balance', sub: 'In-place volume check', modes: '*' });
+        }
+        var spec = { id: 'prism_mb', title: 'Material balance', order: 60, when: function () { return !!(G.PRiSM && G.PRiSM.mode === 'decline') || !!(st().matbal); },
+                     render: function (el) { renderMatbalTool(el); } };
+        if (typeof G.PRiSM_registerTabPanel === 'function') { try { G.PRiSM_registerTabPanel(2, spec); } catch (e) { /* ignore */ } }
+        else { G.PRiSM_tabPanels = G.PRiSM_tabPanels || {}; (G.PRiSM_tabPanels[2] = G.PRiSM_tabPanels[2] || []).push(spec); }
+        var rs = G.PRiSM_reportSectionsExtra = Array.isArray(G.PRiSM_reportSectionsExtra) ? G.PRiSM_reportSectionsExtra : [];
+        if (!rs.some(function (e) { return e && e.id === 'matbal'; })) {
+            rs.push({ id: 'matbal', title: 'Material balance', order: 82, when: function () { var m = st().matbal; return !!(m && m.result && m.result.ok); },
+                      blocks: function () { return reportBlocks(); } });
+        }
+        G.WTS_methods = G.WTS_methods || { queue: [] };
+        var reg = function (e) { (typeof G.WTS_methods.register === 'function' ? G.WTS_methods.register : function (x) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(x); })(e); };
+        [
+            { key: 'prism.matbal.oil', title: 'Oil material balance, F vs Et (Havlena-Odeh)', source: 'Havlena & Odeh (1963), The Material Balance as an Equation of a Straight Line', test: 'prism-matbal.test.js MB1' },
+            { key: 'prism.matbal.gaspz', title: 'Gas p/z straight line', source: 'volumetric gas material balance (synthetic self-consistency only)', test: 'prism-matbal.test.js MB3' },
+            { key: 'prism.matbal.overpressured', title: 'Overpressured p/z correction', source: 'Ramagost & Farshad (1981) form (recalled)', test: 'prism-matbal.test.js MB4' },
+            { key: 'prism.matbal.gascap', title: 'Gas-cap term m·Eg', source: 'Havlena & Odeh (1963)', test: 'prism-matbal.test.js MB2' },
+            { key: 'prism.matbal.aquifer.fetkovich', title: 'Fetkovich pseudo-steady-state aquifer', source: 'Fetkovich (1971), A Simplified Approach to Water Influx Calculations (recalled)', test: 'prism-matbal.test.js MB6' },
+            { key: 'prism.matbal.aquifer.veh', title: 'van Everdingen-Hurst radial aquifer', source: 'van Everdingen & Hurst (1949), The Application of the Laplace Transformation to Flow Problems in Reservoirs (recalled)', test: 'prism-matbal.test.js MB5' },
+            { key: 'prism.matbal.aquifer.cartertracy', title: 'Carter-Tracy aquifer', source: 'Carter & Tracy (1960), An Improved Method for Calculating Water Influx (recalled)', test: 'prism-matbal.test.js MB6' },
+            { key: 'prism.matbal.diagnostics', title: 'Campbell / Cole diagnostics (5 % flat band)', source: 'Campbell plot; Cole plot (flat-band threshold an engineering choice)', test: 'prism-matbal.test.js MB2', kind: 'assumption', status: 'assumption' }
+        ].forEach(function (e) { e.module = 'prism'; e.status = e.status || 'provisional'; e.kind = e.kind || 'method'; e.usedBy = ['prism']; e.isDefault = false; e.from = 'register'; reg(e); });
+    })();
 })();
 
 // ─── END 52-prism-matbal ─────────────────────────────────────────────
@@ -17788,8 +20475,19 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             60:  row(0.813, -1.898, 0.1023, 1.3654, 1.6490, 3.0e-4, 7.509),
             45:  row(0.860, -1.788, 0.2398, 1.1915, 1.6392, 4.6e-5, 8.791)
         }),
-        range: Object.freeze({ hDMax: 10, rDMin: 0.01 })
+        range: Object.freeze({ hDMax: 10, rDMin: 0.01 }),
+        // 5.0 verification sprint (docs/V5-PLAN.md §4.5, BENCH_STATUS): the 0° row's a_theta 0.250 and a1 −2.091 match an open
+        // reproduction; that is corroboration by a copy, not the paper, so nothing is flipped and the split stays hidden (verified:false)
+        partial: Object.freeze({ phase: 0, a_theta: 0.250, a1: -2.091, state: 'corroborated by a reproduction — the paper not read' })
     });
+    // methods register entry (5.0 §3.5; queue pattern, drained when the register is read)
+    (function () {
+        G.WTS_methods = G.WTS_methods || { queue: [] };
+        (G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); })({ key: 'prism.skin.karakastariq', module: 'prism',
+            title: 'Perforation skin (Karakas & Tariq coefficient table) — hidden until verified', status: KT.verified ? 'verified' : 'provisional', kind: 'method',
+            source: 'Karakas & Tariq (1991), Semianalytical productivity models for perforated completions — table not yet checked against the paper', test: KT.verified ? 'prism-skincheck.test.js SK1' : null,
+            usedBy: ['prism', 'buildup', 'wellperf'], isDefault: false, note: 'the 0° row (a 0.250, a1 −2.091) is corroborated by a reproduction only' });
+    })();
 
     // The Karakas–Tariq arithmetic, independent of the verification flag.
     // Internal (exposed as _ktCompute for the table-consistency test only);
@@ -24062,6 +26760,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 if (pos(DEnd)) trend.khmuD = KC.rad * VHi / (DEnd * xEnd);
                 [['trend', trend.khmuPi], ['trend-pfree', trend.khmuD]].forEach(function (r) {
                     if (!pos(r[1]) || !pos(muHi) || !pos(h)) return;
+                    // 5.0 (audit dfit_buildup-14): a derivative steeper than −1.1 at the end is not a reservoir regime one can bound k
+                    // from — asperity contact (the fracture unloading after closure) or storage steepens it, and the "reversed" k_lo put
+                    // 7.19 md on the contact demo whose true k is 0.00255 md. The reversed trend gives no bound (a warning says so).
+                    if (reversed) return;
                     var kk = r[1] * (reversed ? muLo : muHi) / (reversed ? hHi : loOf('h', h));     // conservative ends: the lowest h for k_hi
                     (reversed ? los : his).push({ edge: reversed ? 'lo' : 'hi', rule: r[0], value: rnd(ctx.tEnd != null ? ctx.tEnd : xEnd, 4), k: kk });
                 });
@@ -24093,6 +26795,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             his.forEach(function (b) { if (pos(b.k) && (kHi == null || b.k < kHi)) { kHi = b.k; bHi = b; } });
             los.forEach(function (b) { if (pos(b.k) && (kLo == null || b.k > kLo)) { kLo = b.k; bLo = b; } });
             var warnings = [];
+            if (reversed && (pos(trend.khmuPi) || pos(trend.khmuD)))
+                warnings.push(W('TREND_REVERSED', 'warn', 'The after-closure derivative steepens past −1.1 at the end (closure contact or storage can do this): the trend gives no k bound.', ['A1']));
             if (kLo != null && kHi != null && kLo > kHi) {
                 warnings.push(W('BOUNDS_CROSSED', 'warn', 'The lower and upper k bounds cross; the inputs (area, CL or the trend) are inconsistent.', ['A1']));
                 var tmp = kLo; kLo = kHi; kHi = tmp;
@@ -24488,7 +27192,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                     piLo: core.pi.lo, piHi: fin(core.pi.hi) ? core.pi.hi : core.pi.value, tEnd: tInj[tInj.length - 1], t0: core._t0 != null ? core._t0 : t0, mImpLin: imp.lin ? imp.lin.m : null,
                     phi: phi, mu: mu, ct: ct, h: h, V: V, ranges: opts.ranges || iop.ranges || null, classType: run.classification && run.classification.ok !== false ? run.classification.type : null, props: well.fluid === 'gas' ? function (pp) { var g = gasProps(pp, well); return g ? { mu: g.mu, ct: ct } : null; } : null });
                 if (b.ok && (b.kLo != null || b.kHi != null)) {
-                    bounds = { kLo: b.kLo != null ? b.kLo : 0, kHi: b.kHi != null ? b.kHi : (b.kLo || 0), binding: b.binding, direction: b.direction, dpCL: b.dpCL };
+                    // 5.0 (audit dfit_buildup-14): a one-sided bound stays one-sided — the missing edge is null ("k ≥ k_lo" / "k ≤ k_hi"),
+                    // never filled with the other edge (was "k between 7.19 and 7.19 md") and never a 0 lower edge.
+                    bounds = { kLo: b.kLo != null ? b.kLo : null, kHi: b.kHi != null ? b.kHi : null, binding: b.binding, direction: b.direction, dpCL: b.dpCL };
                     if (b.warnings) warnings = warnings.concat(b.warnings);
                 }
             }
@@ -24528,9 +27234,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 if (gq && sgG && fin(TF)) { gradR = core.pi.value * 28.97 * sgG / (gq.z * 10.7316 * (TF + 459.67)) / 144; gradSrc = 'gas'; }
             }
             if (gradR == null) { gradR = 0.433; gradSrc = 'water (assumed)'; }
-            var dz = (gTvd != null && dTvd != null) ? dTvd - gTvd : 0;
+            // 5.0 (audit dfit_buildup-17): PRiSM_dfit_prepare already refers the pressures to the datum (GAUGE_TO_DATUM, DEPTH_FIX or a
+            // surface conversion), so p_i is at the datum: moving it again added 433 psi for a gauge at 9,000 ft and a datum at 10,000 ft.
+            var prepFl = run.prep && arrOk(run.prep.flags) ? run.prep.flags : [];
+            var atDatum = !!(run.prep && (run.prep.src === 'surface-converted' || prepFl.some(function (f) { return f && (f.code === 'GAUGE_TO_DATUM' || f.code === 'DEPTH_FIX'); })));
+            var dz = (!atDatum && gTvd != null && dTvd != null) ? dTvd - gTvd : 0;
             var piDatum = { value: core.pi.value + gradR * dz, lo: core.pi.lo + gradR * dz, hi: core.pi.hi + gradR * dz, gradient: gradR, gradientSource: gradSrc,
-                            gaugeTvd: gTvd, datumTvd: dTvd, note: _txt(dz === 0 ? 'Gauge at the datum: p_i at the datum equals p_i at the gauge.' : 'p_i moved ' + fmt(dz, 0) + ' ft to the datum at ' + fmt(gradR, 3) + ' psi/ft (' + gradSrc + ').') };
+                            gaugeTvd: gTvd, datumTvd: dTvd, note: _txt(atDatum ? 'The data were referred to the datum when prepared: p_i is already at the datum.' : dz === 0 ? 'Gauge at the datum: p_i at the datum equals p_i at the gauge.' : 'p_i moved ' + fmt(dz, 0) + ' ft to the datum at ' + fmt(gradR, 3) + ' psi/ft (' + gradSrc + ').') };
             // a re-pump after closure: the last cycle is analysed alone (§4.5), so the earlier cycles' leak-off is not superposed and
             // the after-closure decline still carries it; p_i is flagged low (the two-cycle demo read 5,556 against 4,500 psia)
             var cysA = arrOk(ev.cycles) ? ev.cycles : [];
@@ -26131,7 +28841,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (!best) { out.reason = 'No interpreted build-up (with its own k) for this well.'; return out; }
             var dp = dfit.pi || {}, piV = fin(dp.value) ? dp.value : null;
             var dK = pos(dfit.k) ? dfit.k : null, dLo = pos(dfit.kLo) ? dfit.kLo : null, dHi = pos(dfit.kHi) ? dfit.kHi : null;
-            if (piV == null && dK == null && !(dLo && dHi)) { out.reason = 'The DFIT result has no p_i or k.'; return out; }
+            if (piV == null && dK == null && !dLo && !dHi) { out.reason = 'The DFIT result has no p_i or k.'; return out; }
             out.available = true;
             // 4.8.1 (audit dfit_buildup-11): a stored WTS_buildup.run analysis keeps the depth at analysis.depth (no input key); input.depth is the legacy test shape
             var f = best.result.final, depth = bu.depth && typeof bu.depth === 'object' ? bu.depth : bu.input && bu.input.depth ? bu.input.depth : null;
@@ -26166,6 +28876,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             } else if (dK) {
                 K.compared = true; K.ratio = dK / bk; K.consistent = K.ratio >= 1 / kf && K.ratio <= kf;
                 K.text = 'Build-up k ' + fmtSig(bk, 3) + ' md vs DFIT k ' + fmtSig(dK, 3) + ' md: ratio ' + fmtSig(K.ratio, 2) + ' — ' + (K.consistent ? 'consistent' : 'differ') + ' (tolerance: a factor ' + fmt(kf, 0) + ').';
+            } else if (dLo || dHi) {
+                // 5.0 (audit dfit_buildup-14 / -23): a one-sided DFIT bound is compared one-sided (it was filled into a closed "range")
+                K.compared = true; K.oneSided = dLo ? 'lo' : 'hi';
+                K.consistent = dLo ? bk >= dLo / kf : bk <= dHi * kf;
+                K.text = 'Build-up k ' + fmtSig(bk, 3) + ' md vs DFIT k ' + (dLo ? '≥ ' + fmtSig(dLo, 3) : '≤ ' + fmtSig(dHi, 3)) + ' md (one-sided bound) — ' +
+                    (K.consistent ? 'consistent' : 'differ') + ' (tolerance: the bound widened ×' + fmt(kf, 0) + ').';
             } else K.text = 'k not compared: the DFIT has no k.';
             // kh/μ when the DFIT after-closure radial analysis gives it (kh/μ needs neither h nor μ of the DFIT): build-up kh / μ of its well
             var bmu = bu.well && pos(+bu.well.mu) ? +bu.well.mu : null, bkh = pos(f.kh) ? f.kh : (bk && bu.well && pos(+bu.well.h) ? bk * +bu.well.h : null);
@@ -26339,17 +29055,42 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var better = !!(r1 && rh && fin(r1.preDecades) && fin(rh.preDecades) && r1.preDecades >= rh.preDecades + 0.3 &&
                         (!fin(rh.preDev) || (fin(r1.preDev) && r1.preDev <= rh.preDev)));
         var sens = dv !== null && dv > tol && better;
-        c.alpha = { rows: rows, tolerance: rnd(tol, 1), shift: dv !== null ? rnd(dv, 1) : null, differs: dv !== null && dv > tol, alpha1Straighter: better, sensitive: sens, gType: d0.gType || null };
+        // 5.0 (audit dfit_buildup-21): every α row is checked, not only α = 1 — with α = 0.75 data the right reading sat in the table
+        // (5,204 against the true 5,192 psia, 2.70 G-decades straight) and no warning was raised. The straightest row that differs by
+        // more than 2.5 τ and passes the same "better" rule is the suggested α.
+        var suggested = sens ? r1 : null;
+        rows.forEach(function (x) {
+            if (x.alpha === 0.5 || !x.ok || !rh || !fin(x.closure) || !(Math.abs(x.closure - v0) > tol)) return;
+            // the extra rows must also be straight over ≥ 1.5 G-decades themselves (α = 1 data, G_c 25: the α = 0.75 row covers 1.25 and
+            // reads 8,602 psia against the true 4,962 — not a reading to suggest)
+            var bt = fin(x.preDecades) && fin(rh.preDecades) && x.preDecades >= rh.preDecades + 0.3 && (!fin(rh.preDev) || (fin(x.preDev) && x.preDev <= rh.preDev)) &&
+                     (x.alpha === 1 || x.preDecades >= 1.5);
+            if (bt && (!suggested || x.preDecades > suggested.preDecades)) suggested = x;
+        });
+        if (suggested && !sens) sens = true;
+        // 5.0 (audit dfit_buildup-12): when the α = 1 reading finds no closure the check cannot run; with a pre-closure G-plot shorter than
+        // 1.2 G-decades on α = ½ the reading is not trustworthy either (α = 1 data, G_c 25: 6,433 → 8,682 psia against the true 4,962 psia was
+        // labelled high and calibrated). The label is capped at low there.
+        var SHORT_DEC = 1.2, unchecked = !r1 && !!rh && fin(rh.preDecades) && rh.preDecades < SHORT_DEC;
+        c.alpha = { rows: rows, tolerance: rnd(tol, 1), shift: dv !== null ? rnd(dv, 1) : null, differs: dv !== null && dv > tol, alpha1Straighter: better, sensitive: sens, gType: d0.gType || null,
+                    suggested: suggested ? suggested.alpha : null, unchecked: unchecked };
         if (Array.isArray(c.rules)) c.rules.push({ id: 'K11', fired: sens, value: dv !== null ? rnd(dv, 1) : null, threshold: rnd(tol, 1),
-            text: _txt(dv === null ? 'The α = 1 G-function gave no closure, so the α sensitivity could not be checked.'
+            text: _txt(dv === null ? 'The α = 1 G-function gave no closure, so the α sensitivity could not be checked' + (unchecked ? ' and the short pre-closure G-plot caps the label at low.' : '.')
                 : 'The closure on the α = 1 G-function differs by ' + fmt(dv, 0) + ' psi from the α = ½ reading (tolerance 2.5 τ = ' + fmt(tol, 0) + ' psi)' +
-                  (dv > tol ? (better ? ', and its pre-closure G-plot is the straighter one: α-sensitive.' : '; the α = ½ pre-closure G-plot is the straighter one, so the α = ½ reading stands.') : '.')) });
+                  (dv > tol ? (better ? ', and its pre-closure G-plot is the straighter one: α-sensitive.' : (suggested && suggested.alpha !== 1 ? '; the α = 1 reading is not the straighter one, but the α = ' + suggested.alpha + ' reading (' + fmt(suggested.closure, 0) + ' psia) is: α-sensitive, suggested α = ' + suggested.alpha + '.' : '; the α = ½ pre-closure G-plot is the straighter one, so the α = ½ reading stands.')) : (suggested && suggested.alpha !== 1 ? '; the α = ' + suggested.alpha + ' reading (' + fmt(suggested.closure, 0) + ' psia) is straighter and differs: α-sensitive.' : '.'))) });
         if (sens) {
+            var sA = suggested || r1, sTxt = sA.alpha === 1 ? '1' : sA.alpha === 0.75 ? '0.75' : String(sA.alpha);
             if (c.confidence === 'high' || c.confidence === 'medium') c.confidence = 'low';
             c.calibrated = false; c.hitRate = null;
-            c.label = c.confidence + ' (provisional — the closure depends on the G-function α: α = ½ ' + fmt(v0, 0) + ' psia, α = 1 ' + fmt(r1.closure, 0) + ' psia)';
+            c.label = c.confidence + ' (provisional — the closure depends on the G-function α: α = ½ ' + fmt(v0, 0) + ' psia, α = ' + sTxt + ' ' + fmt(sA.closure, 0) + ' psia)';
             P.W.push(W('ALPHA_SENSITIVE', 'warn', _txt('The closure depends on the G-function exponent α: ' + fmt(v0, 0) + ' psia with α = ½ (the automatic choice) and ' +
-                fmt(r1.closure, 0) + ' psia with α = 1. The label is capped at low and is not calibrated; see the α table on step ③.'), ['C1']));
+                fmt(sA.closure, 0) + ' psia with α = ' + sTxt + ', whose pre-closure G-plot is the straighter one (suggested α = ' + sTxt + '). The label is capped at low and is not calibrated; see the α table on step ③.'), ['C1']));
+        } else if (unchecked) {
+            if (c.confidence === 'high' || c.confidence === 'medium') c.confidence = 'low';
+            c.calibrated = false; c.hitRate = null;
+            c.label = c.confidence + ' (provisional — the α check could not run and the pre-closure G-plot covers only ' + fmt(rh.preDecades, 2) + ' G-decade)';
+            P.W.push(W('ALPHA_UNCHECKED', 'warn', _txt('The α = 1 G-function gave no closure and the α = ½ pre-closure G-plot is straight over only ' + fmt(rh.preDecades, 2) +
+                ' G-decade (under ' + SHORT_DEC + '): the closure may be an artefact of the α choice. The label is capped at low and is not calibrated.'), ['C1']));
         }
     }
     function _ctxOf(P) { var r = P.run; return { events: r.events, isip: r.isip, inputs: P.inputs, well: P.well, prep: r.prep, user: P.picks.closure, ramps: P.extra.ramps, lkFit: P.opts.lkFit || null }; }
@@ -31383,6 +34124,14 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return _rbox('Cross-check with Build-up Surveillance (provisional, tolerances assumed)', [_rrow('Build-up', (t.id || '—') + (t.date ? ' · ' + t.date : '')), _rrow('p_i / p*', r.p ? r.p.text : '—'), _rrow('k', r.k ? r.k.text : '—')],
             r.notes.map(function (n) { return _note(n); }).join(''));
     }
+    // 5.0 (audit dfit_buildup-14 / -8): k bounds as text — a closed range, or one-sided ("≥ k_lo" / "≤ k_hi"), never "between x and x"
+    function _kBoundsTxt(lo, hi, form) {
+        var L = _isNum(lo) && lo > 0, H = _isNum(hi) && hi > 0;
+        if (L && H) return form === 'verdict' ? 'between ' + _sig(lo, 3) + ' and ' + _sig(hi, 3) + ' md' : _sig(lo, 3) + ' – ' + _sig(hi, 3);
+        if (L) return form === 'verdict' ? 'at least ' + _sig(lo, 3) + ' md (no upper bound)' : '≥ ' + _sig(lo, 3);
+        if (H) return form === 'verdict' ? 'at most ' + _sig(hi, 3) + ' md (no lower bound)' : '≤ ' + _sig(hi, 3);
+        return null;
+    }
     function _acaHTML() {
         var run = _run(), A = run && run.aca;
         var html = '<div class="card"><div class="card-title">After-closure options</div><div class="fg">' + _select('options.aca.origin', 'Time origin') + _select('options.aca.tideRemove', 'Tide removal') + '</div>' +
@@ -31391,13 +34140,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var b = A.brackets || {}, br = function (x) { return x ? _f(x[0], 0) + ' – ' + _f(x[1], 0) : '—'; };
         html += _rbox('After-closure summary', [_rrow('Regime', A.regimeSummary), _rrow('p_i (psia)', _f(A.pi && A.pi.value, 0) + ' (' + _lab(A.pi && A.pi.label, _kCal('pi')) + ')'),
                     _rrow('kh/μ (md·ft/cp)', A.kh ? _sig(A.kh.khmu, 3) : '—'), _rrow('k (md)', A.kh ? _sig(A.kh.k, 3) : (A.nolte && A.nolte.lin ? _sig(A.nolte.lin.k, 3) + ' (F_L line)' : '—')),
-                    _rrow('k bounds (md)', A.bounds ? _sig(A.bounds.kLo, 3) + ' – ' + _sig(A.bounds.kHi, 3) : '—')]);
+                    _rrow('k bounds (md)', (A.bounds && _kBoundsTxt(A.bounds.kLo, A.bounds.kHi)) || '—')]);
         html += _xcheckHTML();
         html += _table(['Bracket', 'Lower (psia)', 'Upper (psia)'], [['Cartesian', br(b.cart).split(' – ')[0], (br(b.cart).split(' – ')[1] || '—')], ['Impulse', br(b.imp).split(' – ')[0], (br(b.imp).split(' – ')[1] || '—')],
                     ['Derivative', br(b.deriv).split(' – ')[0], (br(b.deriv).split(' – ')[1] || '—')], ['Combined', br(b.combined).split(' – ')[0], (br(b.combined).split(' – ')[1] || '—')]], 'prism_dfit_brackets_tbl');
         if (A.pi && A.pi.label === 'high') html += _verdict(_kCal('pi') ? 'ok' : 'warn', 'p_i ' + _f(A.pi.value, 0) + ' psia, bracket ' + _f(A.pi.lo, 0) + '–' + _f(A.pi.hi, 0) + ' psia (' + _labLong('high', _kCal('pi')) + ').');
         else if (A.pi) html += _verdict('warn', 'p_i ' + _f(A.pi.value, 0) + ' psia, bracket ' + _f(A.pi.lo, 0) + '–' + _f(A.pi.hi, 0) + ' psia (' + _labLong(A.pi.label || 'low', _kCal('pi')) + ').');
-        if (!A.kh && A.bounds) html += _verdict('warn', 'Radial flow not reached: k between ' + _sig(A.bounds.kLo, 3) + ' and ' + _sig(A.bounds.kHi, 3) + ' md.');
+        if (!A.kh && A.bounds && _kBoundsTxt(A.bounds.kLo, A.bounds.kHi)) html += _verdict('warn', 'Radial flow not reached: k ' + _kBoundsTxt(A.bounds.kLo, A.bounds.kHi, 'verdict') + '.');
         (A.warnings || []).slice(0, 4).forEach(function (w) { if (w && w.text) html += _verdict(w.level === 'bad' ? 'bad' : 'warn', w.text); });
         var L = run.leak;
         if (L && L.ok !== false) html += _rbox('Leak check', [_rrow('Verdict', L.verdict), _rrow('Leak rate (bbl/d)', _sig(L.qk, 3)), _rrow('Tolerance (bbl/d)', _sig(L.qkMax, 3))]);
@@ -31800,7 +34549,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         rows.push(['Γ / CL', (_isNum(s.Gamma) ? _f(s.Gamma, 2) + ' psi/√min' : '—') + ' / ' + (_isNum(s.CL) ? _sig(s.CL, 3) + ' ft/√min (conditional)' : '—')]);
         rows.push([s.model === 'radial' ? 'R' : 'xf', _isNum(s.xf) ? _f(s.xf, 1) + ' ft (' + (s.model || '—') + ')' : (_isNum(s.R) ? _f(s.R, 1) + ' ft (radial)' : '—')]);
         rows.push(['p_i', s.pi && _isNum(s.pi.value) ? _f(s.pi.value, 0) + ' psia [' + _f(s.pi.lo, 0) + '–' + _f(s.pi.hi, 0) + '] (' + _lab(s.pi.label, _kCal('pi')) + ')' : '—']);
-        rows.push(['k', _isNum(s.khmu) ? 'kh/μ ' + _sig(s.khmu, 3) + ' md·ft/cp' : (_isNum(s.kLo) && _isNum(s.kHi) ? '[' + _sig(s.kLo, 3) + ', ' + _sig(s.kHi, 3) + '] md' : (_isNum(s.k) ? _sig(s.k, 3) + ' md' : '—'))]);
+        // 5.0 (audit dfit_buildup-8): the point k (as step ④ shows it) with the bounds beside it, one-sided when only one edge exists
+        var kbT = _kBoundsTxt(s.kLo, s.kHi);
+        rows.push(['k', _isNum(s.khmu) ? 'kh/μ ' + _sig(s.khmu, 3) + ' md·ft/cp' : (_isNum(s.k) && s.k > 0 ? _sig(s.k, 3) + ' md' + (kbT ? ' [' + kbT + ']' : '') : (kbT ? 'k ' + kbT + ' md' : '—'))]);
         rows.push(['Triage / grade', (s.triage || '—') + ' / ' + _gradeTxt(s.grade)]);
         if (!(_clCal(c.mode, c.label) && _kCal('isip') && _kCal('pi') && _kCal('grade'))) rows.push(['Labels', _clCal(c.mode, c.label) ? 'closure label calibrated; ISIP, p_i and grade ' + PROV : PROV]);
         var fr = run && run.frac && run.frac.chosen;

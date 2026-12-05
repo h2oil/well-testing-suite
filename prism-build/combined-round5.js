@@ -72,7 +72,14 @@
 //   4.8: gasModel 'real' (the page): V_inv(P) = V_std·(P_abs/Z)/P_std with Z
 //   from the shared DAK engine (WTS_gaspvt_z) at the section T and gas SG;
 //   the Hi-Pilot / RV suggestions are inverted on P/Z. The ideal fill time
-//   (shorter, the conservative bound) is reported alongside.
+//   is reported alongside. It is NOT always the conservative bound: below
+//   ≈ 2,000 psia Z < 1 makes the real-gas fill longer than the ideal one,
+//   above ≈ 2,500 psia Z > 1 makes it SHORTER (1.8–4.7× at 4,500–9,000 psig).
+//   5.0 (audit safety-esd-ideal-default-nonconservative-hp): no gasModel key =
+//   'governing' — both are evaluated and the SHORTER fill time (the
+//   conservative one) is used, so API callers that omit the key no longer
+//   get a non-conservative ideal-gas time at high pressure. 'ideal' and
+//   'real' are explicit choices (the page passes 'real').
 //
 //   Time to fill from HiPilot setting up to RD setting at backflow Q:
 //      t_fill = [V_inv(RD) − V_inv(HP)] / (Q · 1e6 / 86400)        [s]
@@ -311,12 +318,19 @@
         // inventory as P/Z with Z from the shared DAK engine (WTS_gaspvt_z, Sutton pseudo-criticals) at
         // the section temperature: V_inv(P) = V_std·(P_abs/Z)/P_std. Absent or 'ideal' = Z = 1 (as before).
         // Z < 1 puts more gas between the Hi-Pilot and the RV, so the real-gas fill time is longer than the
-        // ideal one; the ideal time is reported alongside (the conservative bound).
-        var zm = _zModel(inputs.gasModel, SG, T_use);
+        // ideal one at low pressure but SHORTER above ≈ 2,500 psia (Z > 1); the ideal time is reported
+        // alongside. 5.0: no gasModel key = 'governing' — the shorter (conservative) of the two.
+        var gmIn = inputs.gasModel, governing = (gmIn !== 'real' && gmIn !== 'ideal');
+        var zm = _zModel(governing ? 'real' : gmIn, SG, T_use);
+        var tFillIdeal = (V_std * (RD - HP) / P_STD) / (Q_MMscf * 1e6 / 86400);
+        var tFillReal = (zm.model === 'real') ? (V_std * (zm.m(RD + P_ATM) - zm.m(HP + P_ATM)) / P_STD) / (Q_MMscf * 1e6 / 86400) : null;
+        if (governing) {
+            if (zm.model === 'real' && !(tFillReal < tFillIdeal)) zm = _zModel('ideal', SG, T_use);
+            else if (zm.model !== 'real') zm.note = null;          // engine missing: ideal, as before (no note without a request)
+        }
         if (zm.note) result.notes.push(zm.note);
         var inv_HP = V_std * zm.m(HP + P_ATM) / P_STD;
         var inv_RD = V_std * zm.m(RD + P_ATM) / P_STD;
-        var tFillIdeal = (V_std * (RD - HP) / P_STD) / (Q_MMscf * 1e6 / 86400);
 
         // Backflow in scf/s (1 MMSCFD = 1e6 scf / 86400 s).
         var qScfS = Q_MMscf * 1e6 / 86400;
@@ -341,11 +355,17 @@
         result.marginSeconds                = margin;
         result.basis                        = bc;
         result.gasModel                     = zm.model;
+        result.gasModelBasis                = governing ? 'governing' : zm.model;   // 5.0: how the model was chosen
+        result.timeToReachRV_real_s         = tFillReal;
         result.zAtHiPilot                   = zm.z(HP + P_ATM);
         result.zAtRD                        = zm.z(RD + P_ATM);
         result.timeToReachRV_ideal_s        = tFillIdeal;
+        if (governing && zm.model === 'real') {
+            result.notes.push('Real-gas Z governs: above ≈ 2,500 psia Z > 1 makes the fill (' + tFill.toFixed(2)
+                + ' s) shorter than the ideal-gas time (' + tFillIdeal.toFixed(2) + ' s), so the shorter real-gas time is used.');
+        }
         if (zm.model === 'real' && pass && !(tFillIdeal > tResp)) {
-            result.notes.push('⚠ The pass rests on real-gas Z: with ideal gas (Z = 1, conservative) the RV is reached in '
+            result.notes.push('⚠ The pass rests on real-gas Z: with ideal gas (Z = 1) the RV is reached in '
                 + tFillIdeal.toFixed(2) + ' s, within the ' + tResp.toFixed(1) + ' s ESD response. Keep a margin or lower the Hi-Pilot.');
         }
 
@@ -947,8 +967,14 @@
 //   shared DAK engine (WTS_gaspvt_z) at the section T and gas SG:
 //     M(p) = (p + 14.7)/Z − 14.7/Z_atm,  dM/dt = the ideal dP/dt above,
 //     t_trip = (M(P_flow) − M(PSL))/(dM/dt),  P_after = M⁻¹(M(P_flow) − dM).
-//   With Z < 1 the pressure falls more slowly, so the ideal model (still
-//   the engine default without the key, reported alongside) trips early.
+//   With Z < 1 the pressure falls more slowly, so the ideal model (reported
+//   alongside) trips early, which is optimistic.
+//   5.0 (audit safety-esd-ideal-default-nonconservative-hp): without the key
+//   the engine still answers ideal gas (pinned by the v3.0–4.8 tests), but it
+//   now evaluates real gas too and, when the real-gas drawdown is SLOWER (the
+//   ideal answer optimistic — Z < 1, below ≈ 2,500 psia), says so in a
+//   note (realGasNote) with the real-gas trip time (realGasTimeToTrip_s). Above
+//   ≈ 2,500 psia the ideal answer is the slower (conservative) one.
 //
 //   APPROXIMATIONS:
 //     • Ideal gas (no Z) unless gasModel 'real': the leak's moles are a fixed standard volume.
@@ -1146,8 +1172,16 @@
         // inventory as P/Z (Z from the shared DAK engine WTS_gaspvt_z at the section temperature and
         // inputs.gasSG). The leak removes P/Z at the constant rate above, so with Z < 1 the pressure falls
         // more slowly than the ideal-gas line (by ≈ Z·(1 − (P/Z)·dZ/dP) near P_flow): the ideal model trips
-        // early, which is optimistic. Absent or 'ideal' = Z = 1 (as before).
-        var zm = _zModel(inputs.gasModel, inputs.gasSG, T_F);
+        // early, which is optimistic. Absent or 'ideal' = Z = 1 (as before); 5.0: absent also checks real gas (below).
+        var gmIn = inputs.gasModel, unset = (gmIn !== 'real' && gmIn !== 'ideal');
+        var zm = _zModel(gmIn, inputs.gasSG, T_F);
+        var zr = unset ? _zModel('real', inputs.gasSG, T_F) : null, realCheck = null;
+        if (zr && zr.model === 'real') {
+            var dLin0 = rate_psi_s * tresp, Mp0 = zr.M(Pflow);
+            var dReal0 = (Pflow > 0 && dLin0 > Mp0) ? Pflow : Pflow - zr.Minv(Mp0 - dLin0);
+            var dIdeal0 = (Pflow > 0 && dLin0 > Pflow) ? Pflow : dLin0;
+            realCheck = { pressureDrop_psi: dReal0, slower: dReal0 < dIdeal0 - 1e-9, zr: zr, rate: rate_psi_s };
+        }
         var M = zm.M, Minv = zm.Minv, MPflow = M(Pflow);
         // 4.6.2: a leak to atmosphere cannot take the section below 0 psig. When
         // the linear drawdown would pass it within the window, the section is
@@ -1229,6 +1263,13 @@
                 ' s, within the required ' + _fmt(tresp, 1) + ' s, and sits ' + _u(Pflow - psl, 'pressure', 1, 'psi') + ' below the flowing pressure.';
         }
 
+        var tTripReal = realCheck ? (realCheck.rate > 0 ? Math.max(realCheck.zr.M(Pflow) - realCheck.zr.M(Math.max(psl, 0)), 0) / realCheck.rate : Infinity) : null;
+        var realGasNote = null;   // a separate field (the warnings list of the ideal answer is pinned by the 4.6.2 tests)
+        if (realCheck && realCheck.slower) {
+            realGasNote = ('⚠ Ideal gas (Z = 1) is optimistic here: with real-gas Z the section falls more slowly ('
+                + _u(realCheck.pressureDrop_psi, 'pressure', 1, 'psi') + ' in ' + _fmt(tresp, 1) + ' s) and the PSL trips after '
+                + (isFinite(tTripReal) ? _fmt(tTripReal, 2) + ' s' : 'never') + '. Use the real-gas model (gasModel \'real\', as the page does).');
+        }
         var result = {
             gasReleasedDuringResponse_scf: gasReleased_scf,
             pressureDrop_psi: dP_psi,
@@ -1248,6 +1289,10 @@
             timeToAtmosphere_s: tAtm_s,
             linearValid: linearValid,
             gasModel: zm.model,
+            gasModelBasis: unset ? 'unset' : zm.model,
+            realGasPressureDrop_psi: realCheck ? realCheck.pressureDrop_psi : null,
+            realGasTimeToTrip_s: tTripReal,
+            realGasNote: realGasNote,
             zAtFlowing: zm.z(Pflow),
             timeToTrip_ideal_s: tTripIdeal,
             warnings: warnings,
@@ -1838,6 +1883,10 @@
     //   Returns T_hyd in °F (the first temperature at which hydrate
     //   forms at this pressure with no inhibitor in the water phase).
     //
+    // 5.0 (safety-improve-hydrate-pressure-range): the gas-gravity fit states no pressure range; the page warns above this node pressure.
+    // ASSUMED screening limit (the gas-gravity chart is read to a few thousand psia); WTS_hydrate_temp itself is unchanged (Chemical
+    // Injection's kernel too) — the note is a page / register sidecar only.
+    var HYD_P_RANGE_PSIA = 4000;
     // Correlation: Towler & Mokhatab (2005) — see body.
     function WTS_hydrate_temp(P_psia, gasSG) {
         var P = (typeof P_psia === 'number' && isFinite(P_psia)) ? P_psia : 0;
@@ -2129,7 +2178,12 @@
         var safety = (typeof inp.safetyMargin_F === 'number' && isFinite(inp.safetyMargin_F) && inp.safetyMargin_F >= 0)
             ? inp.safetyMargin_F : 5; // °F safety margin
 
-        var warnings = [];
+        var warnings = [], errors = [];
+        // 5.0 (safety-hydrate-negative-inputs-silent): negative rates and sub-atmospheric node pressures are refused with a message
+        // (the numbers below still run with the old clamps so the page keeps its layout; the errors say what was refused)
+        if (typeof inp.waterRate_bpd === 'number' && inp.waterRate_bpd < 0) errors.push('The free-water rate cannot be negative: it is taken as 0 until corrected.');
+        if (typeof inp.gasFlowRate_MMscfd === 'number' && inp.gasFlowRate_MMscfd < 0) errors.push('The gas rate cannot be negative: it is taken as 0 until corrected.');
+        if (qw < 0) qw = 0; if (qg < 0) qg = 0;
         if (gasSG < 0.55 || gasSG > 1.0) {
             warnings.push('Gas gravity ' + _fmt(gasSG, 3) + ' is outside 0.55–1.0, the range of the gas-gravity hydrate correlation: '
                 + 'the hydrate temperature is taken at the nearest limit.');
@@ -2146,6 +2200,7 @@
                 : (typeof n.T_upstream_F === 'number' ? n.T_upstream_F : 60);
 
             var P_dn_psia = Math.max(P_dn_psig + 14.696, 14.696);
+            if (P_dn_psig < 0 || (typeof n.P_upstream_psig === 'number' && n.P_upstream_psig < 0)) errors.push((n.label || ('Node ' + (i + 1))) + ': a pressure below 0 psig (a vacuum) is outside this screening — enter a gauge pressure of 0 or more.');
             var T_target = (typeof n.T_target_F === 'number' && isFinite(n.T_target_F))
                 ? n.T_target_F
                 : T_dn;
@@ -2168,6 +2223,9 @@
                 : WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
                     { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
             var nw = inj.warnings.slice();
+            // 5.0 (safety-improve-hydrate-pressure-range, O12): the gas-gravity fit states no pressure range — above the screening limit say so
+            if (P_dn_psia > HYD_P_RANGE_PSIA) nw.push('⚠ The node pressure ' + _uPa(P_dn_psia) + ' is above ' + _uPa(HYD_P_RANGE_PSIA) + ', beyond the screening range assumed for the gas-gravity hydrate correlation (provisional — not verified against a published example): use a lab or composition-based hydrate temperature.');
+            if (inj.noWater) nw.push('No free water entered and no water condenses at this node: enter the free-water rate (or the gas rate, so condensed water is counted) to get an inhibitor rate.');
             if (T_hyd < 32) {
                 nw.push('Hydrate temperature ' + _uT(T_hyd, 1) + ' is below ' + _uT(32, 0)
                     + ': the gas-gravity correlation is extrapolated into the ice region (screening only).');
@@ -2176,6 +2234,8 @@
             var msg;
             if (risk === 'green' && depressionRequired <= 0.001) {
                 msg = 'NO INHIBITOR REQUIRED';
+            } else if (inj.noWater) {
+                msg = 'NO WATER ENTERED: enter the free-water or gas rate to size the inhibitor';
             } else if (risk === 'red') {
                 msg = 'MORE INHIBITOR HAS TO BE ADDED TO PREVENT HYDRATE FORMATION';
             } else if (inj.noRate) {
@@ -2208,6 +2268,7 @@
                 water_cond_lb_hr:       inj.water_cond_lb_hr || 0,
                 lean_pct:               inj.lean_pct != null ? inj.lean_pct : 100,
                 no_rate:                !!inj.noRate,
+                no_water:               !!inj.noWater,
                 warnings:               nw,
                 message:                msg
             });
@@ -2232,7 +2293,8 @@
             engine:                   engine ? 'cheminj' : (legacy ? 'legacy' : 'v462'),
             basis:                    engine ? { sgw: basis.sgw, cond: basis.cond, leanPct: _leanOf(_key(inhibKey), basis),
                                         glyLossPct: basis.glyLossPct, pIn_psia: basis.pIn_psia, tIn_F: basis.tIn_F } : null,
-            warnings:                 warnings
+            warnings:                 warnings,
+            errors:                   errors
         };
     }
     // One node on the shared engine, mapped to the WTS_hydrate_injection_rate fields (lb/h, cc/min of
@@ -2261,7 +2323,7 @@
             wt_pct_needed: dT > 0 ? r.W : 0, wt_pct_ham: dT > 0 ? r.W_ham : 0, wt_pct_nb: dT > 0 ? r.W_nb : null, method_used: dT > 0 ? r.methodUsed : null,
             inhibitor_lb_hr: aq, vapour_lb_hr: inh.vap / 24, total_lb_hr: pure, solution_lb_hr: inh.solution_lb_d / 24,
             inhibitor_cc_min: pure > 0 ? inh.mL_min * aq / pure : 0, allowance_factor: aq > 0 ? pure / aq : 1, total_cc_min: inh.mL_min,
-            marginal: !!r.marginal, overMax: !!r.overMax, noRate: !!r.noRate,
+            marginal: !!r.marginal, overMax: !!r.overMax, noRate: !!r.noRate, noWater: r.reason === 'no_water' && dT > 0,   // 5.0 (safety-hydrate-nowater-contradiction)
             water_free_lb_hr: r.water.free / 24, water_cond_lb_hr: r.water.cond / 24, lean_pct: lean, warnings: w
         };
     }
@@ -2565,6 +2627,13 @@
         var injBox    = _byId('hy_thydInj_' + idx);
         var statusBox = _byId('hy_status_'  + idx);
         if (injBox)    injBox.textContent = _uT(T_hyd_inj, 1);
+        var ndRes = _lastRes && _lastRes.nodes ? _lastRes.nodes[idx] : null;
+        if (statusBox && ndRes && ndRes.no_water && depressed_risk !== 'green') {   // 5.0: no water entered — not "more inhibitor"
+            statusBox.style.background = _riskBg('yellow');
+            statusBox.style.color      = _riskColor('yellow');
+            statusBox.textContent = 'NO WATER ENTERED — enter the free-water or gas rate';
+            return 'nowater';
+        }
         if (statusBox) {
             statusBox.style.background = _riskBg(depressed_risk);
             statusBox.style.color      = _riskColor(depressed_risk);
@@ -2668,12 +2737,13 @@
         // Paint the summary card.
         var sumEl = _byId('wts_hydrate_summary');
         if (sumEl) {
-            var totalCcMin = 0;
+            var totalCcMin = 0, maxRec = 0, maxLbl = '';
             var rows = '';
             for (var k = 0; k < results.nodes.length; k++) {
                 var rn2 = results.nodes[k];
                 var local = _readNum('wts_hydrate_inj_' + k, 0);
                 totalCcMin += local;
+                if (!rn2.no_rate && rn2.injection_rate_cc_min > maxRec) { maxRec = rn2.injection_rate_cc_min; maxLbl = rn2.label; }
                 rows += ''
                     + '<tr>'
                     +   '<td style="font-weight:600">' + rn2.label + '</td>'
@@ -2708,7 +2778,10 @@
                 + '<div style="margin-top:10px;padding:8px;border-radius:6px;background:rgba(56,139,253,0.08);font-size:12px">'
                 +   '<b>Total currently set:</b> ' + _fmt(totalCcMin, 1) + ' cc/min '
                 +   '(' + INHIB[inhibKey].label + ', ' + lossTxt + ')'
+                // 5.0 (safety-improve-hydrate-single-point-summary): the largest single recommendation next to the sum
+                +   (maxRec > 0 ? '<br><b>Largest single recommendation:</b> ' + _fmt(maxRec, 1) + ' cc/min at ' + _esc(maxLbl) + ' (one upstream injection point at this rate generally protects the system downstream)' : '')
                 + '</div>'
+                + ((results.errors && results.errors.length) ? '<div style="margin-top:6px;font-size:12px;color:var(--red)">' + results.errors.map(function (e) { return '<div>✗ ' + _esc(e) + '</div>'; }).join('') + '</div>' : '')
                 + (allWarn.length ? '<div style="margin-top:6px;font-size:11px;color:var(--yellow)">' + _warnHTML(allWarn) + '</div>' : '')
                 + '<div style="margin-top:6px;font-size:11px;opacity:0.75">'
                 +   'Recommended rates target a ' + mTxt + ' safety margin below the hydrate locus at the colder of T_op and the target. '
@@ -2733,6 +2806,25 @@
     G.WTS_hydrate_compute           = WTS_hydrate_compute;
     G.WTS_hydrate_wt_from_rate      = WTS_hydrate_wt_from_rate;
     G.renderHydrateManagement       = renderHydrateManagement;
+    // 5.0 (docs/V5-PLAN.md §4.5, O12): methods register entries (queue pattern, drained when the register is read). The hydrate methods
+    // stay provisional until a worked example's outputs are pinned; they name both files — these kernels and the Chemical Injection
+    // engine (49-calc-cheminj.js, register only) that the page's design rate uses since 4.8.
+    (function () {
+        G.WTS_methods = G.WTS_methods || { queue: [] };
+        var reg = G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); };
+        reg({ key: 'hydrate.temp.towlermokhatab', module: 'hydrate', title: 'Hydrate temperature: Towler & Mokhatab gas-gravity fit', status: 'provisional', kind: 'method',
+            source: 'Towler & Mokhatab (2005), quick hydrate-temperature prediction fitted to the Katz gas-gravity chart', test: null, usedBy: ['hydrate', 'cheminj', 'wellperf'], isDefault: true,
+            note: '25-hydrate.js WTS_hydrate_temp: SG clamped to 0.55–1.0 silently; the fit states no pressure range — the Hydrate page warns above ' + HYD_P_RANGE_PSIA + ' psia (ASSUMED screening limit); sweet gas only' });
+        reg({ key: 'hydrate.inhib.hammerschmidt', module: 'hydrate', title: 'Inhibitor depression: Hammerschmidt', status: 'provisional', kind: 'method',
+            source: 'Hammerschmidt (1934) depression formula with per-inhibitor constants', test: null, usedBy: ['hydrate', 'cheminj'], isDefault: true,
+            note: 'kernels 25-hydrate.js (WTS_hammerschmidt_depression / _invert); design rule 49-calc-cheminj.js WTS_cheminj.requiredWt(key, dT, auto|ham|nb) — page methods default | v462 | legacy' });
+        reg({ key: 'hydrate.inhib.nielsenbucklin', module: 'hydrate', title: 'Inhibitor depression: Nielsen-Bucklin (MeOH / MEG, the larger of the two rules)', status: 'provisional', kind: 'method',
+            source: 'Nielsen & Bucklin (1983) logarithmic depression for methanol and glycols', test: null, usedBy: ['hydrate', 'cheminj'], isDefault: true,
+            note: 'engine 49-calc-cheminj.js (WTS_cheminj.nodeDose / nodeWater / requiredWt / depression; unowned in 5.0, register only); the Hydrate page reads it through 25-hydrate.js' });
+        reg({ key: 'hydrate.meoh.loss', module: 'hydrate', title: 'Methanol vapour-phase loss from the gas rate (K-value express)', status: 'provisional', kind: 'method',
+            source: 'gas-processing K-value express for methanol loss (no worked example pinned)', test: null, usedBy: ['hydrate', 'cheminj'], isDefault: true,
+            note: '49-calc-cheminj.js WTS_cheminj.methanolLoss / waterContent, used by 25-hydrate.js at each node' });
+    })();
     // Host page-restore hook (PAGE_HOOKS.hydrate.after, canonical context): one
     // recompute from the restored inputs after a reload / project open (4.6.2).
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
@@ -3282,7 +3374,7 @@
         +   'text-anchor="middle" font-family="monospace">VENT</text>'
         // labels
         + '<text x="200" y="180" fill="#8b949e" font-size="9">P₁ at sep</text>'
-        + '<text x="425" y="180" fill="#8b949e" font-size="9">P₂ ≈ 0.5·P₁</text>'
+        + '<text x="425" y="180" fill="#8b949e" font-size="9">P₂ ≤ 0.55·P₁ (choked)</text>'
         + '</svg>';
 
     function renderLiquidLine(body) {
@@ -4068,6 +4160,12 @@
         if (out.thick_wall) {
             warnings.push('Wall ' + _u(measured, 'lengthSmall', 3, 'in') + ' is at least D/6 of the ' + _u(odTW, 'lengthSmall', 3, 'in') + ' OD: B31.3 Eq. 3a is outside its range (§304.1.2(b)); the MAWP is screening only (special design: Lamé).');
         }
+        // 5.0 (B2, Pipe Service Life derating note): the MAWP uses the ambient allowable stress min(UTS/3, 2·Sy/3); there is no
+        // temperature derating, so above 400 °F (where the B31.3 allowable stresses of carbon steels start to fall) it reads high.
+        if (design_T > 400) {
+            warnings.push('Design temperature ' + _u(design_T, 'temperature', 0, '°F') + ': the MAWP uses the ambient allowable stress (no temperature derating) — above '
+                + _u(400, 'temperature', 0, '°F') + ' check the allowable stress at temperature.');
+        }
         // Sanity warnings.
         if (failWT >= measured) {
             warnings.push('Failure wall thickness >= measured WT — segment is already at/below failure.');
@@ -4121,6 +4219,19 @@
         }
         if (W_sand > 100) {
             warnings.push('Sand poundage > ' + _u(100, 'sandLoading', 0, 'lb/MMscf') + ' — verify desander efficiency.');
+        }
+        // 5.0 (audit safety-improve-pipelife-velocity-check): an advisory velocity screen that works with no sand — the API RP 14E
+        // erosional velocity V_e = C/√ρ_m (C = 100, continuous service, ft/s with ρ_m in lb/ft³; the same screening as the flowline
+        // page). A 321 ft/s clean-gas flare segment was rated "OK". Advisory only: it never sets ok_to_operate (no erosion life
+        // rests on it) — the status column shows "HIGH VELOCITY" and a warning says why.
+        var rhoM = _num(input.rho_m_lbft3, 0);
+        out.erosional_velocity_fps = (rhoM > 0) ? 100 / Math.sqrt(rhoM) : null;
+        out.erosional_ratio = (out.erosional_velocity_fps > 0 && v_fps > 0) ? v_fps / out.erosional_velocity_fps : null;
+        out.velocity_advisory = out.erosional_ratio != null && out.erosional_ratio > 1;
+        out.velocity_advisory_verified = false;   // D17: a screening rule, not a verified method
+        if (out.velocity_advisory) {
+            warnings.push('Mixture velocity ' + _u(v_fps, 'velocity', 0, 'ft/s') + ' is ' + Math.round(100 * out.erosional_ratio) + ' % of the API RP 14E erosional velocity ('
+                + _u(out.erosional_velocity_fps, 'velocity', 0, 'ft/s') + ', C = 100) — advisory screen (provisional — not verified against a published example): noise, vibration and erosion-corrosion even without sand; consider a larger line.');
         }
 
         return out;
@@ -4730,6 +4841,7 @@
             set(p + 'ttf', _formatDays(r.time_to_failure_at_current_days), _lifeColor(r.time_to_failure_at_current_days));
             var st = !r.ok_to_operate ? ['INSPECT NOW', 'var(--red, #f85149)']
                    : r.remaining_service_life_days < 90 ? ['MITIGATE', 'var(--yellow, #d29922)']
+                   : r.velocity_advisory ? ['HIGH VELOCITY', 'var(--yellow, #d29922)']
                    : ['OK', 'var(--green, #3fb950)'];
             set(p + 'stat', st[0], st[1]);
             if (r.warnings && r.warnings.length) {

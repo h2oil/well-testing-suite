@@ -8545,6 +8545,8 @@ function _toArr(a) {
 // Bourdet derivative d(y)/d(ln x) with log-window L (natural-log units).
 // The SAME operator is applied to data and model inside the objective so the
 // derivative comparison is free of smoothing bias.
+// 5.0 (L6, C11): O(n) when every ln x is finite and non-decreasing — the two window edges then only move forward and stop
+// exactly where the old outward walk stopped (same doubles, same formula); any other x (x ≤ 0, NaN, unsorted) runs the old loop.
 function _bourdet(x, y, L) {
     L = (L != null && isFinite(L)) ? Math.max(0, L) : 0.15;
     var n = x.length;
@@ -8553,6 +8555,26 @@ function _bourdet(x, y, L) {
     if (n < 3) return d;
     var lx = new Array(n);
     for (var j = 0; j < n; j++) lx[j] = (x[j] > 0) ? Math.log(x[j]) : NaN;
+    var mono = true;
+    for (var c = 0; c < n; c++) { if (!isFinite(lx[c]) || (c > 0 && !(lx[c] >= lx[c - 1]))) { mono = false; break; } }
+    if (mono) {
+        var m = -1, r = 1;   // m: largest index ≤ i-1 with lx[i] - lx[m] >= L (-1 = none); r: smallest ≥ i+1 with lx[r] - lx[i] >= L, capped at n-1
+        for (var q = 1; q < n - 1; q++) {
+            if (!isFinite(y[q])) continue;
+            var a1 = q - 1, a2 = q + 1;
+            if (L > 0) {
+                while (m + 1 <= q - 1 && lx[q] - lx[m + 1] >= L) m++;
+                a1 = m > 0 ? m : 0;
+                if (r < q + 1) r = q + 1;
+                while (r < n - 1 && lx[r] - lx[q] < L) r++;
+                a2 = r;
+            }
+            var e1 = lx[q] - lx[a1], e2 = lx[a2] - lx[q], eT = lx[a2] - lx[a1];
+            if (!(e1 > 0) || !(e2 > 0) || !(eT > 0)) continue;
+            d[q] = (y[q] - y[a1]) / e1 * (e2 / eT) + (y[a2] - y[q]) / e2 * (e1 / eT);
+        }
+        return d;
+    }
     for (var i = 1; i < n - 1; i++) {
         if (!isFinite(lx[i]) || !isFinite(y[i])) continue;
         var i1 = i - 1, i2 = i + 1;
@@ -10146,11 +10168,14 @@ function PRiSM_rankCandidates(rows, aicOf, ctx) {
         if (r.evidence && r.evidence.seen === false) issues.push('extra behaviour not seen: ' + r.evidence.reason);
         r.undeterminedShape = issues;
     });
-    if (parentIdx >= 0 && _parentOk(rows[parentIdx])) {
-        var parent = rows[parentIdx], firstC = -1;
+    // 5.0 (L6, audit prism-14): the structural / evidence collapse also applies when the homogeneous parent did not converge
+    // (before, an unconverged parent skipped every collapse and a fault at its bound was adopted at 2× k); the comparison of
+    // fits (_comparable) and the BIC tie still need a converged parent.
+    if (parentIdx >= 0) {
+        var parent = rows[parentIdx], firstC = -1, pOk = _parentOk(parent);
         for (var q = 0; q < parentIdx; q++) {
             var rq = rows[q];
-            if (rq.undeterminedShape && rq.undeterminedShape.length && _comparable(rq, parent)) {
+            if (rq.undeterminedShape && rq.undeterminedShape.length && (pOk ? _comparable(rq, parent) : true)) {
                 rq.collapsedTo = 'homogeneous';
                 rq.possible = (_nestFamily(rq.modelKey || rq.model) === 'boundary');
                 rq.collapseNote = PRiSM_modelPlainName(rq.modelKey || rq.model) + ' not adopted: ' + rq.undeterminedShape.join('; ') +
@@ -10178,7 +10203,7 @@ function PRiSM_rankCandidates(rows, aicOf, ctx) {
         // BIC tie → the simpler model: a nested model that leads the parent by less than its
         // extra-parameter BIC penalty (≥ 2 BIC units) does not lead.
         var lead = rows[0];
-        if (parentIdx > 0 && _nestFamily(lead.modelKey || lead.model) && lead.converged !== false) {
+        if (pOk && parentIdx > 0 && _nestFamily(lead.modelKey || lead.model) && lead.converged !== false) {
             var nPts = (lead.nPoints && _num(lead.nPoints.dp) ? lead.nPoints.dp + (lead.nPoints.deriv || 0) : null);
             var kLead = Array.isArray(lead.fitKeys) ? lead.fitKeys.length - (Array.isArray(lead.frozen) ? lead.frozen.length : 0) : null;
             var kPar = Array.isArray(parent.fitKeys) ? parent.fitKeys.length - (Array.isArray(parent.frozen) ? parent.frozen.length : 0) : null;
@@ -10355,6 +10380,56 @@ function _prepare(opts) {
     return ctx;
 }
 
+// Data-derived starts of the homogeneous model (field units; 70.6 = 141.2 / 2: IARF Bourdet derivative = 70.6 q B μ / (k h)).
+function _homStarts(ctx, fit) {
+    var ad = ctx.adata || {}, w = ctx.well || {};
+    var T = _toArr(ad.t), DP = _toArr(ad.dp), D = _toArr(ad.deriv), X = (_toArr(ad.x) && ad.x.length === (T && T.length)) ? _toArr(ad.x) : T;
+    if (!T || !DP || !D || T.length < 10) return [];
+    var q = Math.abs(+w.q), B = +w.B, mu = +w.mu, h = +w.h, ct = +w.ct, phi = +w.phi, rw = +w.rw;
+    if (!_pos(q) || !_pos(B) || !_pos(mu) || !_pos(h)) return [];
+    var n = T.length, late = [], early = [];
+    for (var i = Math.floor(0.8 * n); i < n; i++) if (_pos(D[i])) late.push(D[i]);
+    for (var j = 0; j < n && early.length < 5; j++) if (_pos(DP[j]) && _pos(T[j])) early.push(q * B * T[j] / (24 * DP[j]));
+    if (!late.length) return [];
+    var dMin = Math.min.apply(null, late), kL = 70.6 * q * B * mu / (h * dMin);
+    var C = early.length ? _median(early) : null;
+    function sOf(k) {
+        if (!_pos(ct) || !_pos(phi) || !_pos(rw) || !_pos(X[n - 1]) || !_pos(DP[n - 1])) return null;
+        var tD = 0.0002637 * k * X[n - 1] / (phi * mu * ct * rw * rw);
+        return 0.5 * (DP[n - 1] * k * h / (70.6 * q * B * mu) - Math.log(tD) - 0.80907);
+    }
+    var out = [];
+    [1, 0.5, 2].forEach(function (f) {
+        var k = kL * f, st = { k: k };
+        if (_pos(C)) st.C = C;
+        var S0 = sOf(k);
+        if (_num(S0)) st.S = S0;
+        out.push(st);
+    });
+    var ph = fit && fit.phys;
+    if (ph && _pos(ph.k)) { var wst = { k: ph.k }; if (_num(ph.S)) wst.S = ph.S; if (_pos(ph.C)) wst.C = ph.C; out.push(wst); }
+    return out;
+}
+function _homMultiStart(ctx, first, frz) {
+    var starts = _homStarts(ctx, first);
+    if (!starts.length) return null;
+    var best = first, opts = ctx.opts;
+    function better(a, b) {
+        if (!!a.converged !== !!b.converged) return !!a.converged;
+        var aa = _num(a.aic) ? a.aic : (_num(a.AIC) ? a.AIC : Infinity), bb = _num(b.aic) ? b.aic : (_num(b.AIC) ? b.AIC : Infinity);
+        return aa < bb;
+    }
+    starts.forEach(function (st) {
+        try {
+            var f2 = G.PRiSM_fitPhysical('homogeneous', ctx.adata, ctx.well,
+                { maxIter: 2 * (opts.maxIter || 40), objective: opts.objective || 'dp+deriv', window: opts.window, freeze: frz,
+                  floatPi: ctx.floatPi, race: opts.race !== false, start: st, timeBudgetMs: opts.timeBudgetMs });
+            if (f2 && f2.ok !== false && better(f2, best)) { f2.multiStart = true; best = f2; }
+        } catch (e) { /* keep the best so far */ }
+    });
+    return best;
+}
+
 function _fitPressureCandidate(ctx, key) {
     var opts = ctx.opts;
     var fOpts = { maxIter: opts.maxIter || 40, objective: opts.objective || 'dp+deriv', window: opts.window,
@@ -10377,8 +10452,16 @@ function _fitPressureCandidate(ctx, key) {
         }
         var fit = G.PRiSM_fitPhysical(key, ctx.adata, ctx.well,
             { maxIter: fOpts.maxIter, objective: fOpts.objective, window: opts.window, freeze: frz,
-              floatPi: ctx.floatPi, race: true, start: warm || undefined });
+              floatPi: ctx.floatPi, race: opts.race !== false, start: warm || undefined,
+              // 5.0 (L6, fixture rule A6): a caller may replace the race's wall-clock budget (opts.race:false = no 4 s
+              // clock) — absent keys = the 4.8 behaviour
+              timeBudgetMs: opts.timeBudgetMs });
         if (!fit || fit.ok === false) throw new Error((fit && (fit.reason || fit.error)) || 'fit failed');
+        // 5.0 (L6, audit prism-14): the homogeneous parent is the reference of every nested model's collapse — when it does not
+        // converge from the default start (storage-dominated build-ups), restart it from data-derived values (k from the
+        // lowest late derivative, C from the early unit slope, S from the last point, ×0.5 / ×2 on k, and the unconverged
+        // result itself) and keep the best: converged first, then the lowest AIC. A converged first fit is kept as it is.
+        if (key === 'homogeneous' && !fit.converged) fit = _homMultiStart(ctx, fit, frz) || fit;
         var row = _normaliseEngineRow(key, fit);
         if (!_num(row.aic)) throw new Error('fit returned no AIC');
         return row;
@@ -10430,6 +10513,20 @@ function _finish(ctx, pRows, rRows) {
     if (ranked.length && !ranked[0].converged) {
         result.warnings.push('The top-ranked model did not converge — treat it as a starting point and refine it in regression.');
     }
+    // 5.0 (L6): a race run inside the compute worker (49-calc-worker.js) leaves the main-thread side effects to
+    // PRiSM_autoMatchSettle, which the worker job calls on the main thread with the returned result (same code).
+    if (!opts.__inWorker) PRiSM_autoMatchSettle(result, opts);
+    return result;
+}
+
+// The main-thread side effects of a finished race: PRiSM_state.autoMatch, the 'prism:automatch-updated' event, the
+// analytics event and opts.apply (the first converged row, or row 0 with opts.applyUnconverged).
+function PRiSM_autoMatchSettle(result, opts) {
+    opts = opts || {};
+    if (!result || typeof result !== 'object') return result;
+    var ranked = Array.isArray(result.ranked) ? result.ranked : [];
+    var firstConv = null;
+    for (var i = 0; i < ranked.length; i++) if (ranked[i] && ranked[i].converged) { firstConv = ranked[i]; break; }
     try {
         if (G.PRiSM_state && typeof G.PRiSM_state === 'object') G.PRiSM_state.autoMatch = result;
     } catch (e) { /* silent */ }
@@ -10816,6 +10913,13 @@ function _openCandidateChooser(host, prevResult) {
 G.PRiSM_classifyRegimes      = PRiSM_classifyRegimes;
 G.PRiSM_autoMatch            = PRiSM_autoMatch;
 G.PRiSM_autoMatchSync        = PRiSM_autoMatchSync;
+G.PRiSM_autoMatchSettle      = PRiSM_autoMatchSettle;
+G.PRiSM_autoMatchBourdet     = _bourdet;   // 5.0 (L6): the operator of the race, for the C11 identity test
+// 5.0 (L6): the race in the compute worker when one is available (same result object; PRiSM_runAsync kind 'automatch')
+G.PRiSM_autoMatchAsync       = function (opts) {
+    if (typeof G.PRiSM_runAsync === 'function' && !G.PRiSM_runAsync.NOT_BUILT) return G.PRiSM_runAsync({ kind: 'automatch', input: opts || {} });
+    return PRiSM_autoMatch(opts);
+};
 G.PRiSM_applyAutoMatchRow    = PRiSM_applyAutoMatchRow;
 G.PRiSM_suggestInitialParams = PRiSM_suggestInitialParams;
 G.PRiSM_renderAutoMatchPanel = PRiSM_renderAutoMatchPanel;
