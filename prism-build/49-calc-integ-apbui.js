@@ -167,6 +167,19 @@
         if (a.verdict === 'warn') t += ' Check the warnings.';
         return t;
     }
+    // the engine texts are in field units; the ones with numbers are written again in the page units
+    function _warnText(nm, w) {
+        var v = w.v || {}, P = function (x, cat) { return _fmt(_dv(x, cat), 1) + ' ' + _lab(cat, cat === 'pressureG' ? 'psig' : 'psi'); };
+        var D = function (x) { return _fmt(_dv(x, 'length'), 0) + ' ' + _lab('length', 'ft'); }, T = function (x) { return _fmt(_dv(x, 'temperature'), 1) + ' ' + _lab('temperature', '°F'); };
+        switch (w.code) {
+            case 'NEAR_LIMIT': if (_fin(v.p) && _fin(v.lim)) return 'Annulus ' + nm + ': the highest pressure ' + P(v.p, 'pressureG') + ' is within 10 % of the allowable ' + P(v.lim, 'pressure') + '.'; break;
+            case 'VOLUME_TO_SHOE': if (_fin(v.md)) return 'Annulus ' + nm + ': the volume is taken to ' + D(v.md) + ' MD (the shallower shoe); the top of cement is not modelled — enter the volume if known.'; break;
+            case 'NO_PACKER': if (_fin(v.md)) return 'Annulus A: no packer depth (integrity packer or the gas-lift packer) — the annulus is taken to the tubing bottom ' + D(v.md) + ' MD.'; break;
+            case 'T0_DEFAULT': if (_fin(v.T)) return 'Annulus ' + nm + ': no initial temperature (enter it, or the geotherm / annulus temperatures) — ' + T(v.T) + ' is assumed.'; break;
+            case 'PROPS_EXTRAPOLATED': if (_fin(v.T) && _fin(v.p)) return 'Annulus ' + nm + ': the water properties were extrapolated outside T ≤ ' + T(v.T) + ' / p ≤ ' + _fmt(_dv(v.p, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia') + ' (correlation range, owner to confirm).'; break;
+        }
+        return w.msg;
+    }
     function _resHtml(r) {
         var NS = G.WTS_wp_integrity || {}, prov = (NS.apb && NS.apb.PROVISIONAL) || 'provisional — not verified against a published example', scr = (NS.apb && NS.apb.LABEL) || 'screening — not a design certification';
         var h = '<div class="rbox"><div class="rbox-title">Annulus pressure build-up</div>';
@@ -179,7 +192,7 @@
                     h += '<table class="dtable"><thead><tr><th>#</th><th>Step</th><th>ΔT (' + _esc(_lab('tempDelta', '°F')) + ')</th><th>T (' + _esc(_lab('temperature', '°F')) + ')</th><th>p (' + _esc(_lab('pressureG', 'psig')) + ')</th><th>Bleed (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Top-up (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Note</th></tr></thead><tbody>' +
                         a.steps.map(function (s, i) {
                             return '<tr><td class="num">' + (i + 1) + '</td><td>' + _esc(s.kind) + '</td><td class="num">' + _esc(_fmt(_dv(s.dT, 'tempDelta'), 1)) + '</td><td class="num">' + _esc(_fmt(_dv(s.T_F, 'temperature'), 1)) + '</td><td class="num">' + _esc(_fmt(_dv(s.p_psig, 'pressureG'), 1)) + '</td><td class="num">' + (s.bleed_bbl ? _esc(_fmt(_dv(s.bleed_bbl, 'volume'), 3)) : '') + '</td><td class="num">' + (s.topUp_bbl ? _esc(_fmt(_dv(s.topUp_bbl, 'volume'), 3)) : '') + '</td><td>' +
-                                (s.vacuum ? 'vacuum — floored at 0 psig (assumption)' : '') + '</td></tr>';
+                                (s.vacuum ? 'vacuum — floored at 0 ' + _esc(_lab('pressureG', 'psig')) + ' (assumption)' : '') + '</td></tr>';
                         }).join('') + '</tbody></table>';
                 }
                 var L = a.limit;
@@ -189,7 +202,7 @@
                         '<div class="rrow"><span class="rl">Allowable (governing)</span><span class="rv">' + (L.allowable == null ? '—' : _esc(_fmt(_dv(L.allowable, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.allowableBasis || '') + ')') + '</span></div>';
                 }
                 if (a.verdict) { var v = VERD[a.verdict] || VERD.warn; h += '<div class="wp-v ' + v[1] + '" style="color:' + v[2] + '">' + v[0] + ' ' + _esc(_verdictText(a)) + '</div>'; }
-                (a.warnings || []).forEach(function (w) { if (w.code !== 'COLLAPSE_RATING_NEEDED') h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
+                (a.warnings || []).forEach(function (w) { if (w.code !== 'COLLAPSE_RATING_NEEDED') h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(_warnText(a.name, w)) + '</div>'; });
             });
             (r.errors || []).forEach(function (e) { h += '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc(e) + '</div>'; });
         }
@@ -265,8 +278,9 @@
         return true;
     }
     function notes() {
-        return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water and brine α and c from the B_w correlation (T ≤ 260 °F, p ≤ 5,000 psia; salinity does not change them here), base oil and custom fluids from the entered values;',
-            'ballooning by the thin-wall convention (Lamé optional); a liquid-full annulus that cools below 0 psig is floored at 0 psig and the void is the top-up volume (assumption);',
+        var pg = _lab('pressureG', 'psig'), rng = 'T ≤ ' + _fmt(_dv(260, 'temperature'), 0) + ' ' + _lab('temperature', '°F') + ', p ≤ ' + _fmt(_dv(5000, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia');
+        return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water and brine α and c from the B_w correlation (' + rng + '; salinity does not change them here), base oil and custom fluids from the entered values;',
+            'ballooning by the thin-wall convention (Lamé optional); a liquid-full annulus that cools below 0 ' + pg + ' is floored at 0 ' + pg + ' and the void is the top-up volume (assumption);',
             'the annuli are uncoupled, the temperatures are steady (no transient heat-up), the cement and formation are rigid.',
             'Checked against the annulus limit (MAASP) of Well Performance ① and the outer-string burst / inner-string collapse ratings; no collapse rating = "collapse rating needed", never a pass.'];
     }

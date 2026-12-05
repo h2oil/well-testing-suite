@@ -63,7 +63,7 @@
     function _fin(x) { return typeof x === 'number' && isFinite(x); }
     function _num(v) { if (v === null || v === undefined || v === '') return null; var x = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return _fin(x) ? x : null; }
     function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
-    function _w(code, msg) { return { code: code, msg: String(msg).slice(0, 299) }; }
+    function _w(code, msg, v) { var o = { code: code, msg: String(msg).slice(0, 299) }; if (v) o.v = v; return o; }   // v: the numbers of the text (field units) for a display in the page units
     function _fn(o, k) { var f = o ? o[k] : null; return (typeof f === 'function' && !f.NOT_BUILT) ? f : null; }
     function _per(v, name) { if (_isObj(v)) return _num(v[name]); return _num(v); }   // a number or {A:…, B:…}
     function _r(x, d) { var k = Math.pow(10, d); return Math.round(x * k) / k; }
@@ -125,12 +125,12 @@
             outer = S.filter(function (s) { return s.kind !== 'tubing'; });
             var pk = _packerMd(M);
             if (pk) bot = pk.md;
-            else { bot = tub.reduce(function (m, s) { return Math.max(m, s.botMd); }, 0); warnings.push(_w('NO_PACKER', 'Annulus A: no packer depth (integrity packer or the gas-lift packer) — the annulus is taken to the tubing bottom ' + Math.round(bot) + ' ft MD.')); }
+            else { bot = tub.reduce(function (m, s) { return Math.max(m, s.botMd); }, 0); warnings.push(_w('NO_PACKER', 'Annulus A: no packer depth (integrity packer or the gas-lift packer) — the annulus is taken to the tubing bottom ' + Math.round(bot) + ' ft MD.', { md: bot })); }
         } else {
             if (surfCas.length < k + 1) return { ok: false, code: 'NO_STRINGS', errors: ['annulus ' + name + ' needs ' + (k + 1) + ' casing strings that reach the surface'], warnings: [] };
             inner = [surfCas[k - 1]]; outer = [surfCas[k]];
             bot = Math.min(surfCas[k - 1].botMd, surfCas[k].botMd);
-            warnings.push(_w('VOLUME_TO_SHOE', 'Annulus ' + name + ': the volume is taken to ' + Math.round(bot) + ' ft MD (the shallower shoe); the top of cement is not modelled — enter the volume if known.'));
+            warnings.push(_w('VOLUME_TO_SHOE', 'Annulus ' + name + ': the volume is taken to ' + Math.round(bot) + ' ft MD (the shallower shoe); the top of cement is not modelled — enter the volume if known.', { md: bot }));
         }
         // depth segments between every string boundary
         var cuts = [0, bot];
@@ -255,7 +255,7 @@
         if (!_fin(T0)) { var gm = _geoMean(M, ctx.tvdAt, out.botMd); if (_fin(gm)) { T0 = gm; T0src = 'geotherm'; } }
         var gasV = _num(spec.gasV_bbl) > 0 ? _num(spec.gasV_bbl) : 0;
         if (gasV >= V) { errors.push('annulus ' + name + ': the gas cap is not smaller than the annulus volume'); return out; }
-        if (!_fin(T0)) { T0 = 100; T0src = 'default'; if (!constant || gasV > 0) warnings.push(_w('T0_DEFAULT', 'Annulus ' + name + ': no initial temperature (enter it, or the geotherm / annulus temperatures) — 100 °F is assumed for the ' + (gasV > 0 ? 'gas cap' : 'water properties') + '.')); }
+        if (!_fin(T0)) { T0 = 100; T0src = 'default'; if (!constant || gasV > 0) warnings.push(_w('T0_DEFAULT', 'Annulus ' + name + ': no initial temperature (enter it, or the geotherm / annulus temperatures) — 100 °F is assumed for the ' + (gasV > 0 ? 'gas cap' : 'water properties') + '.', { T: 100 })); }
         var patm = _num(ctx.opts.patm_psia) > 0 ? _num(ctx.opts.patm_psia) : PATM;
         var pMean = function (p) { return Math.max(1, p + patm + 0.5 * Gann * tvdBot); };
         var extr = false;
@@ -313,7 +313,7 @@
         });
         if (!steps.length) warnings.push(_w('NO_CHAIN', 'Annulus ' + name + ': no chain step — add a heating step.'));
         if (st.idealSeen && gasV > 0 && !gopt.ideal) warnings.push(_w('Z_IDEAL', 'Annulus ' + name + ': the gas z-factor could not be evaluated — ideal gas (z = 1) is used.'));
-        if (extr) { out.props.extrapolated = true; warnings.push(_w('PROPS_EXTRAPOLATED', 'Annulus ' + name + ': the water properties were extrapolated outside T ≤ ' + RANGE.T_F + ' °F / p ≤ ' + RANGE.p_psia + ' psia (correlation range, owner to confirm).')); }
+        if (extr) { out.props.extrapolated = true; warnings.push(_w('PROPS_EXTRAPOLATED', 'Annulus ' + name + ': the water properties were extrapolated outside T ≤ ' + RANGE.T_F + ' °F / p ≤ ' + RANGE.p_psia + ' psia (correlation range, owner to confirm).', { T: RANGE.T_F, p: RANGE.p_psia })); }
         var pmax = p0; out.steps.forEach(function (s) { if (_fin(s.p_psig) && s.p_psig > pmax) pmax = s.p_psig; });
         out.pMax_psig = pmax;
         // limits and verdict
@@ -327,7 +327,7 @@
         else out.verdict = 'ok';
         if (L.allowable != null) L.margin_psi = L.allowable - pmax;
         if (!out.open && L.allowable != null && pmax <= L.allowable && pmax > LIMITS.nearFrac * L.allowable)
-            warnings.push(_w('NEAR_LIMIT', 'Annulus ' + name + ': the highest pressure ' + _r(pmax, 1) + ' psig is within 10 % of the allowable ' + _r(L.allowable, 1) + ' psig.'));
+            warnings.push(_w('NEAR_LIMIT', 'Annulus ' + name + ': the highest pressure ' + _r(pmax, 1) + ' psig is within 10 % of the allowable ' + _r(L.allowable, 1) + ' psig.', { p: pmax, lim: L.allowable }));
         if (!out.open && L.collapseInner == null) warnings.push(_w('COLLAPSE_RATING_NEEDED', 'Annulus ' + name + ': the inner string has no collapse rating — collapse rating needed (enter it on ① Well & pipe).'));
         if (!out.open && L.maasp == null) warnings.push(_w('NO_MAASP', 'Annulus ' + name + ': no annulus pressure limit (MAASP) entered on Well Performance ① — checked against the ratings only.'));
         return out;
