@@ -307,6 +307,23 @@ checks.push(['5.0 stubs answer NOT_BUILT and are listed in __V5_STUBS', (() => {
   if (stubs.length) console.warn('[warn] 5.0 Wave-0 stubs still in the build (release gate needs none): ' + stubs.join(', '));
   return !bad.length && nb.code === 'NOT_BUILT';
 })()]);
+// 5.1 Wave 0 (docs/V5X-PLAN.md §5.1-5): the four 5.1 namespaces exist — built, or a Wave-0 stub whose functions answer NOT_BUILT (a Promise of it
+// for the asynchronous ones) and whose name is in window.__V5_STUBS (the 5.0 check above warns while any stub is left). One check per namespace.
+const V51_NS = {
+  WTS_zip: { fns: ['crc32', 'utf8', 'write', 'read'], async: ['read'] },
+  WTS_xlsx: { fns: ['build', 'fromReportModel', 'grid', 'read', 'exportPage', 'exportJob'], async: ['read'] },
+  WTS_reportTpl: { fns: ['sanitizeExtra', 'sanitizePageDefault', 'applyBlocks', 'pageTemplate'], async: [] },
+  WTS_runSnap: { fns: ['sha256', 'build', 'check', 'keep', 'list', 'clear', 'verifyWorkbook', 'verifyJson'], async: ['keep', 'verifyWorkbook'] }
+};
+Object.keys(V51_NS).forEach((n) => checks.push(['5.1 ' + n + ' present (built, or a Wave-0 stub answering NOT_BUILT and listed in __V5_STUBS)', (() => {
+  try {
+    const N = V51_NS[n], v = win[n], stubs = Array.isArray(win.__V5_STUBS) ? win.__V5_STUBS : [];
+    if (!v || !N.fns.every((f) => typeof v[f] === 'function')) { console.error('5.1 namespace missing or incomplete: ' + n); return false; }
+    if (!v.NOT_BUILT) return stubs.indexOf(n) === -1;
+    if (stubs.indexOf(n) === -1) return false;
+    return N.fns.every((f) => { if (N.async.indexOf(f) !== -1) { const p = v[f](); return !!p && typeof p.then === 'function'; } const r = v[f](); return !!r && r.ok === false && r.code === 'NOT_BUILT'; });
+  } catch (e) { return false; }
+})()]));
 checks.push(['WTS_calcRegistry.testlog in "Well Test & Flowlines"', !!(win.WTS_calcRegistry && win.WTS_calcRegistry.testlog &&
   win.WTS_calcRegistry.testlog.group === 'Well Test & Flowlines' && typeof win.WTS_calcRegistry.testlog.render === 'function')]);
 checks.push(['WTS_baseConditions.patm (no key → page default) + WTS_units.unitTable + WTS_wells.meta', (() => {

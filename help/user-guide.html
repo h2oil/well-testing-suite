@@ -8,7 +8,7 @@
 <style>body{font:13px/1.5 sans-serif;max-width:860px;margin:auto;padding:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px}.help-book h2{border-bottom:2px solid #f0883e}.bk-ch,.bk-card,.bk-ws{break-before:page}.bk-n,.bk-k{color:#bc4c00;font-weight:700}.help-book figure img{width:60%;height:auto;border:.5px solid #999}.help-book figcaption,.help-book .help-note{color:#666;font-size:12px}.help-book .help-shot-missing{border:1px dashed #999;padding:8px}.help-book .help-enlarge{display:none}.help-book .help-co{display:inline-block;width:16px;border-radius:50%;background:#f0b429;font:700 10px/16px sans-serif;text-align:center}.help-v-ok{color:#1a7f37}.help-v-warn{color:#9a6700}.help-v-bad{color:#cf222e}.bk-x,.bk-toc a{color:inherit;text-decoration:none}.bk-toc ol{list-style:none}.bk-line{border-bottom:1px solid #999;height:24px}@page{size:A4;margin:14mm}@media print{body{padding:0}.help-book figure,.help-book tr{break-inside:avoid}.help-book h3,.help-book h4{break-after:avoid}}</style>
 </head>
 <body class="help-book">
-<section class="bk-front"><h1>Well Testing Suite — User Guide</h1><p>Version 5.0 · 2026-12-05</p>
+<section class="bk-front"><h1>Well Testing Suite — User Guide</h1><p>Version 5.1 · 2026-12-05</p>
 <p>welltest.h2oil.co.uk</p>
 <nav class="bk-toc"><h2>Contents</h2>
 <ol>
@@ -71,7 +71,7 @@
 <ul><li><b>Std</b> sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.</li><li><b>1,5</b> turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5.</li><li>PRiSM works in oilfield units only, and says so at the top of the page in Metric mode.</li></ul>
 </section>
 <section class="help-sec" id="help-start-reports"><h3>Reports</h3>
-<ul><li><b>Export buttons</b> on each calculator page: <b>Copy results</b> (text; tables tab-separated), <b>PDF</b>, <b>PNG</b> (charts), <b>CSV</b> and <b>JSON</b> of the inputs and results.</li><li>The PDF opens a print-ready page; use your browser’s print to save it as a PDF file.</li><li><b>Quick Report</b>: one PDF of every page you have calculated. Its ▾ picks a template: All captured pages, Daily well-test report, Final well-test report, or your own (New template).</li><li>The client logo is used only when it is ticked in Client &amp; Well Info (see <a class="bk-x" href="#help-clientinfo-top">Chapter 2.3</a>).</li></ul>
+<ul><li><b>Export buttons</b> on each calculator page: <b>Copy results</b> (text; tables tab-separated), <b>PDF</b>, <b>PNG</b> (charts), <b>CSV</b> and <b>JSON</b> of the inputs and results.</li><li>The PDF opens a print-ready page; use your browser’s print to save it as a PDF file.</li><li><b>Quick Report</b>: one PDF of every page you have calculated. Its ▾ picks a template: All captured pages, Daily well-test report, Final well-test report, or your own (New template).</li><li><b>Workbook</b>: an .xlsx workbook of the page, with a sheet per table and per chart (a native chart on its data) and a Run snapshot sheet holding hashes of the inputs, outputs and methods. PRiSM Tab 7 and the Quick Report ▾ templates export one too.</li><li>A template can keep chosen blocks of a page, be the default for that page’s exports, be kept on this device, or build the report when a run finishes.</li><li>The client logo is used only when it is ticked in Client &amp; Well Info (see <a class="bk-x" href="#help-clientinfo-top">Chapter 2.3</a>).</li></ul>
 </section>
 <section class="help-sec" id="help-start-jobs"><h3>Jobs that use several pages</h3>
 <p>How do I… (see <a class="bk-x" href="#bk-ch-1">Chapter 1</a>) lists common jobs step by step, with what to carry from one page to the next.</p>
@@ -102,6 +102,10 @@
 <section class="help-sec" id="help-task-daily"><h4>Prepare the daily report</h4>
 <p>One PDF for the day.</p>
 <ol><li>Well Comparison (see <a class="bk-x" href="#help-wells-top">Chapter 2.4</a>): Make sure the right well is active.</li><li>Client &amp; Well Info (see <a class="bk-x" href="#help-clientinfo-top">Chapter 2.3</a>): Check the header details and select Save Information.</li><li>Calculate the day’s pages: each calculation is captured for the report. <span class="help-note">Carry: snapshots</span></li><li>Quick Report ▾ → Daily well-test report.</li></ol>
+</section>
+<section class="help-sec" id="help-task-workbook"><h4>Export a workbook and check it later</h4>
+<p>An editable .xlsx with the numbers, charts and a run snapshot.</p>
+<ol><li>Calculate the page, select Workbook in the export bar (phone: ⋯ Tools); for the job, Quick Report ▾, pick a template, select .xlsx workbook. <span class="help-note">Carry: run snapshot</span></li><li>Later, Quick Report ▾ → Check report… on the file: values unchanged since export, or the first changed cells. It detects edits; it is not a signature.</li></ol>
 </section>
 <section class="help-sec" id="help-task-hydrate"><h4>Check hydrate risk at the choke</h4>
 <p>Find the cold point and protect it.</p>
@@ -200,7 +204,7 @@
 <ul><li>You are new to a page, or a verdict is not clear.</li><li>A job needs several modules in order.</li></ul>
 </section>
 <section class="help-sec" id="help-help-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Help &amp; Guide</b> in <b>Overview</b>. On other pages, the ? next to the page title opens that page’s guide.<figure class="help-fig" data-help-shot="help/view"><picture><source media="(max-width: 600px)" srcset="img/help/view-p.webp?v=439676d4" width="780" height="1688"><img class="help-img" src="img/help/view-d.webp?v=61229de9" width="1280" height="800" alt="Help page with the search box, the contents list and the landing view"></picture><figcaption>Help as it opens</figcaption></figure>
+<ol class="help-steps"><li>Select <b>Help &amp; Guide</b> in <b>Overview</b>. On other pages, the ? next to the page title opens that page’s guide.<figure class="help-fig" data-help-shot="help/view"><picture><source media="(max-width: 600px)" srcset="img/help/view-p.webp?v=60f4ca75" width="780" height="1688"><img class="help-img" src="img/help/view-d.webp?v=bef5e931" width="1280" height="800" alt="Help page with the search box, the contents list and the landing view"></picture><figcaption>Help as it opens</figcaption></figure>
 </li><li>Type in the search box <span class="help-co" aria-label="call-out 1">1</span>: a module, a label, a standard or an oilfield term. Select a result to open it at that section.</li><li>Or pick a module in <b>Contents</b> <span class="help-co" aria-label="call-out 2">2</span>, or a job under <b>How do I…</b>.</li><li>Select <b>Getting started</b> <span class="help-co" aria-label="call-out 3">3</span> for a tour of the app.</li><li>In a guide, Open this page → goes to the module. Back returns to the page you came from.</li><li>To print, pick a scope in the Print menu; Images off prints text only.</li></ol>
 </section>
 <section class="help-sec" id="help-help-results"><h4>Results and verdicts</h4>
@@ -315,7 +319,7 @@
 <ul><li>After an update.</li><li>To check when a calculation changed.</li></ul>
 </section>
 <section class="help-sec" id="help-releasenotes-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select What’s new under the version label in the sidebar.<figure class="help-fig" data-help-shot="releasenotes/view"><picture><source media="(max-width: 600px)" srcset="img/releasenotes/view-p.webp?v=1b358374" width="780" height="1688"><img class="help-img" src="img/releasenotes/view-d.webp?v=9f0edc1b" width="1280" height="800" alt="Release Notes with the category filters"></picture><figcaption>Release Notes</figcaption></figure>
+<ol class="help-steps"><li>Select What’s new under the version label in the sidebar.<figure class="help-fig" data-help-shot="releasenotes/view"><picture><source media="(max-width: 600px)" srcset="img/releasenotes/view-p.webp?v=c587fd7b" width="780" height="1688"><img class="help-img" src="img/releasenotes/view-d.webp?v=a20ad9dd" width="1280" height="800" alt="Release Notes with the category filters"></picture><figcaption>Release Notes</figcaption></figure>
 </li><li>Select a category <span class="help-co" aria-label="call-out 1">1</span> to show only those changes; <b>All</b> shows every change.</li><li>Read the newest release, marked <b>Latest</b>.</li></ol>
 </section>
 <section class="help-sec" id="help-releasenotes-results"><h4>Results and verdicts</h4>
@@ -1109,7 +1113,7 @@
 </li><li>Spurt is not separable: η is an upper bound.</li></ol>
 </section>
 </section>
-<p class="help-rev">Reviewed for v4.8</p>
+<p class="help-rev">Reviewed for v5.1</p>
 </article>
 <article class="help-guide" data-help-route="oilgas"><h3 class="help-h" id="help-oilgas-top" tabindex="-1"><span class="bk-n">5.2</span> Oil &amp; Gas Rate</h3>
 <p class="help-purpose">Corrected oil rate from two meter readings, orifice gas rate, GOR (see <a class="bk-x" href="#help-glossary-gor">Appendix B</a>) and CGR.</p>
@@ -1362,7 +1366,7 @@
 <p><b>Compare the lift rates</b>: natural flow, optimum gas lift at the <span class="help-co" aria-label="call-out 4">4</span> injection pressure (else the <b>Screening injection pressure</b>, blank = 1000 psig (6895 kPa(g))) and ESP, with the <b>Pump potential at pwf</b>. Rod pump, PCP, jet pump and plunger lift are screened only (no rate model).</p>
 </section>
 </section>
-<p class="help-rev">Reviewed for v4.8.1</p>
+<p class="help-rev">Reviewed for v5.1</p>
 </article>
 <article class="help-guide" data-help-route="oilipr"><h3 class="help-h" id="help-oilipr-top" tabindex="-1"><span class="bk-n">5.5</span> Oil Well IPR</h3>
 <p class="help-purpose">Inflow performance of an oil well from test points: PI, Vogel or composite, or Fetkovich, with a future IPR.</p>
@@ -1557,7 +1561,7 @@
 <p>Every run is recorded. <b>CSV of the run…</b>: columns, window, field or Metric units. <b>Save replay file (.wdrun)</b> reopens the run with its events; <b>Save case with this well</b> keeps the scenario in the well model and the project file.</p>
 </section>
 </section>
-<p class="help-rev">Reviewed for v4.8.1</p>
+<p class="help-rev">Reviewed for v5.1</p>
 </article>
 <article class="help-guide" data-help-route="buildup"><h3 class="help-h" id="help-buildup-top" tabindex="-1"><span class="bk-n">5.9</span> Build-up Surveillance</h3>
 <p class="help-purpose">Finds the shut-ins in permanent-gauge data, interprets each build-up and trends skin (see <a class="bk-x" href="#help-glossary-skin">Appendix B</a>), k, p* (see <a class="bk-x" href="#help-glossary-pstar">Appendix B</a>) and PI.</p>
@@ -1600,7 +1604,7 @@
 <section class="help-sec" id="help-buildup-related"><h4>Related modules</h4>
 <p class="help-rel">PRiSM — Well Test Analysis (see <a class="bk-x" href="#help-prism-top">Chapter 5.1</a>) · Historian (see <a class="bk-x" href="#help-historian-top">Chapter 6.3</a>) · Oil Well IPR (see <a class="bk-x" href="#help-oilipr-top">Chapter 5.5</a>)</p>
 </section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rev">Reviewed for v5.1</p>
 </article>
 </section>
 <section class="bk-ch" id="bk-ch-6"><h2>6 Live Data</h2>
@@ -1734,8 +1738,8 @@
 <ul><li>Review a test, tag by tag, over hours or days.</li><li>Export data for a report or PRiSM.</li><li>Back up before clearing a device or changing the engine.</li></ul>
 </section>
 <section class="help-sec" id="help-historian-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Historian</b> in <b>Live Data</b>.<figure class="help-fig" data-help-shot="historian/view"><picture><source media="(max-width: 600px)" srcset="img/historian/view-p.webp?v=1b6b5b94" width="780" height="1688"><img class="help-img" src="img/historian/view-d.webp?v=d37714cc" width="1280" height="800" alt="Historian status, demo buttons, trend"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>No data yet? Select <b>Start demo data</b> <span class="help-co" aria-label="call-out 1">1</span> or <b>Add 24 h of demo history</b>. <b>Refresh</b> reloads the status.</li><li>Set up live tags on the Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>) page (<b>Modbus configuration →</b>), or tick <b>Log form data</b>.</li><li>Under <b>Trend</b>, pick the range <span class="help-co" aria-label="call-out 2">2</span> and tags. <b>Custom</b> needs From, To, <b>Apply range</b>.</li><li><b>Live</b> follows the newest sample. Drag to pan, wheel or pinch to zoom; <b>Reset zoom</b>.</li><li>Set <b>Values</b> and <b>Layout</b>; <b>Export PNG</b>.</li><li>In the <b>Data table</b>, page with <b>‹ Prev</b> / <b>Next ›</b>, sort by the <b>Time</b> heading, or <b>Copy (tab-separated)</b>.</li><li>Under <b>Export and restore</b>, choose format, range, tags and values, then <b>Export</b> <span class="help-co" aria-label="call-out 3">3</span>.<figure class="help-fig" data-help-shot="historian/export"><picture><img class="help-img" src="img/historian/export-d.webp?v=b86996b1" width="982" height="331" alt="Export and restore card"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Export and restore</figcaption></figure>
+<ol class="help-steps"><li>Select <b>Historian</b> in <b>Live Data</b>.<figure class="help-fig" data-help-shot="historian/view"><picture><source media="(max-width: 600px)" srcset="img/historian/view-p.webp?v=c4ca7b95" width="780" height="1688"><img class="help-img" src="img/historian/view-d.webp?v=7793c784" width="1280" height="800" alt="Historian status, demo buttons, trend"></picture><figcaption>The page as it opens</figcaption></figure>
+</li><li>No data yet? Select <b>Start demo data</b> <span class="help-co" aria-label="call-out 1">1</span> or <b>Add 24 h of demo history</b>. <b>Refresh</b> reloads the status.</li><li>Set up live tags on the Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>) page (<b>Modbus configuration →</b>), or tick <b>Log form data</b>.</li><li>Under <b>Trend</b>, pick the range <span class="help-co" aria-label="call-out 2">2</span> and tags. <b>Custom</b> needs From, To, <b>Apply range</b>.</li><li><b>Live</b> follows the newest sample. Drag to pan, wheel or pinch to zoom; <b>Reset zoom</b>.</li><li>Set <b>Values</b> and <b>Layout</b>; <b>Export PNG</b>.</li><li>In the <b>Data table</b>, page with <b>‹ Prev</b> / <b>Next ›</b>, sort by the <b>Time</b> heading, or <b>Copy (tab-separated)</b>.</li><li>Under <b>Export and restore</b>, choose format, range, tags and values, then <b>Export</b> <span class="help-co" aria-label="call-out 3">3</span>.<figure class="help-fig" data-help-shot="historian/export"><picture><img class="help-img" src="img/historian/export-d.webp?v=5ad49f30" width="982" height="375" alt="Export and restore card"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Export and restore</figcaption></figure>
 </li><li>To restore, choose the file and <b>Restore mode</b>, then <b>Restore</b>.</li><li>Under <b>Storage and retention</b>, set the limits and select <b>Apply retention</b>. A new <b>Storage engine</b> applies only after <b>Switch engine (moves the data)</b>.</li><li>Select <b>Request persistent storage</b>, or a browser may clear the data when low on space.</li></ol>
 </section>
 <section class="help-sec" id="help-historian-inputs"><h4>Inputs</h4>
@@ -1763,7 +1767,7 @@
 <section class="help-sec" id="help-historian-related"><h4>Related modules</h4>
 <p class="help-rel">Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>) · Mini WellOS (see <a class="bk-x" href="#help-wellos-top">Chapter 6.1</a>) · PRiSM — Well Test Analysis (see <a class="bk-x" href="#help-prism-top">Chapter 5.1</a>)</p>
 </section>
-<p class="help-rev">Reviewed for v4.8.1</p>
+<p class="help-rev">Reviewed for v5.1</p>
 </article>
 </section>
 <section class="bk-ch" id="bk-ch-7"><h2>7 Test System Safety</h2>

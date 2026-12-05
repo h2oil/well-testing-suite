@@ -1673,6 +1673,19 @@
     // Units 1-2 discard the result on Cancel, navigation, a well switch or a newer run, as before; from unit 2 on the
     // result is applied and saved, so later units stop only for a well switch or a newer state (the render is then moot).
     var COMPLETE_LABELS = ['Reviewing the analysis', 'Saving', 'Rendering the report', 'Publishing'];
+    // 5.1 (C51-6, docs/V5X-PLAN.md §5.1-4): 'wts:job-done' {route:'buildup', kind:'analyse', refs:[{id, inputHash}]} — the refs link the run
+    // snapshot to the existing per-test records (PRiSM_autoInterp result id / inputHash), so no parallel record is made
+    function _jobDone(analysis, wellId) {
+        try {
+            if (!analysis || analysis.ok === false || typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+            var refs = (analysis.tests || []).filter(function (t) { return t && (t.inputHash || (t.result && t.result.inputHash)); }).map(function (t) {
+                return { id: String((t.result && t.result.id) || t.id || ''), inputHash: String(t.inputHash || t.result.inputHash) };
+            });
+            var d = { route: 'buildup', kind: 'analyse', ok: true, label: 'Build-up analysis', wellId: wellId || null, at: new Date().toISOString() };
+            if (refs.length) d.refs = refs;
+            document.dispatchEvent(new CustomEvent('wts:job-done', { detail: d }));
+        } catch (e) { /* a listener never breaks the analysis */ }
+    }
     function _completeAsync(analysis, input, ph, diff, reason, run, cancel) {
         var R = _R(), wellId = run.wellId, k = 0, stopped = false, st0 = null, rv = null, idx = null;
         var units = [
@@ -1730,6 +1743,7 @@
         }).then(function () {
             if (_run === run) _run = null;
             _buttons();
+            _jobDone(analysis, wellId);   // 5.1 (C51-6): once, after the last unit (never on cancel: a cancelled drive rejects)
             return analysis;
         }, function (e) {
             if (k >= 2) {             // applied and saved: a later stop only skips the render

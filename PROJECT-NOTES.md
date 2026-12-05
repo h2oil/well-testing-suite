@@ -5,6 +5,97 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-05 — v5.1 release: Reporting workbook and run snapshots
+
+Integration of Wave 0 and the two 5.1 lanes (docs/V5X-PLAN.md §5.1; records §5.1-12) on 43a11ca (5.0 as merged), branch v51/int: v51/w0
+first, then v51/L1 (workbook writer) and v51/L2 (templates, run snapshots, verify, auto-report) with --no-ff. Conflicts only in PROJECT-NOTES
+and the plan records (union); the lanes' file sets were disjoint, and every lane source file equals its lane copy (checked against v51/w0 per
+file). Host patches applied in the X-D8 order (help, wts and the three 5.0 patches already present; v51-xlsx X1–X6, then v51-tpl T1–T13; both
+idempotent, re-run = "already"). Rounds 8, 9 and 10 rebuilt (LF), www synced. Owner decisions OD51-1 … OD51-8 at their defaults (OD51-1 yes:
+the 5.0 result-table .xlsx is written by WTS_xlsx; OD51-6, the manual workbook check in two spreadsheet programs, is the owner's and pending).
+
+- Lane 5.1/L1: `WTS_zip` (40-calc-zip.js, the stored-ZIP writer / reader moved out of 65, which delegates with identical bytes; .docx prefers
+  it), `WTS_xlsx` (49-calc-xlsx.js: .xlsx workbooks with native scatter charts whose series point at sheet cells, PNG pictures for other
+  canvases, reader + `GRID[1]`, byte-stable for a fixed time), the v51-xlsx host patch (Workbook button, `WTS_reportModel`,
+  `canvas.__wtsSeries`, OD51-1 result-table redirect), `PRiSM_reportModel` + Tab-7 workbook (36), historian native writer opt-in (47). Tests
+  zip-shared / xlsx-writer / xlsx-charts / xlsx-page / historian-xlsx (39), report-v5 RV10 retargeted, docx DX3 adjusted.
+- Lane 5.1/L2: report templates v2 (`49-calc-reptpl.js`, WTS_reportTpl: blocks per page, page scope + page default for the PDF / PNG / .docx
+  page exports, layout / chart options, device library ≤ 30, built-in "Well Integrity Check" `wellintegrity` pushed into RT_BUILTIN), run
+  snapshots (`49-calc-runsnap.js`, WTS_runSnap: pure-JS SHA-256 of the canonical inputs / outputs / methods / run (F8 reproduced), fingerprint =
+  the 5.0 footer fingerprint, device store area `run` with caps, project module `runs`, journal line per export), Verify of .xlsx / JSON
+  exports in the 5.0 Check-report dialog, and auto-report on `wts:job-done` (emitted by wellperf `_drive` with a 5th `kind` argument, Build-up
+  with refs, DFIT and Well Dynamics; off by default, "keep" → inline banner; no timers). Host edits only through `v51-tpl-host-patch.js`
+  T1–T13. Tests reptpl (13), runsnap (12), verify (10), autoreport (8). RT_TYPES.runsnap sits before the 5.0 types (R0-C10 fallback).
+
+Integration fixes:
+- Seam bug found by the new `int-v51` (4 tests, real Workbook export → real verify): every fresh workbook read back as "changed since
+  export" — the snapshot's `shown` model lacked the Summary rows (Date, Unit system, Template, Notes) and the page's number / unit data
+  (`model.data`), so Verify's regenerated grid differed from the file. `49-calc-runsnap.js` `_shown` now carries them in `head` / `data` and
+  `modelOf` restores them; oilgas, wellperf in Metric with 1,5, the Quick Report template path and the picker's .xlsx row now verify
+  "unchanged", and one edited Results number names exactly that cell. The F8 hashes are unchanged (`shown` is outside the run hash).
+- Second seam bug (int-v51 I51-5): on PRiSM (DFIT mode-extension plots) the PNG data URLs entered both `canon.outputs` and `shown`, so the
+  hashes depended on the renderer and the embedded JSON carried every picture; `_canonParts` / `_shown` now leave picture data URLs out (a
+  picture sheet is written without them, so Verify's grid is unchanged). I51-5 … I51-7 also verify the PRiSM Tab-7 workbook, the auto-report
+  download (plain and with a template of chart mode image + blocks) and a page default template with blocks: all "unchanged".
+- Tests on the patched host: the built HTML carries the v51 patches, so 5.0-identity tests that loaded "the default app" as the unpatched
+  host compared the patched host with itself; `tests/_harness.js` `unpatchedHtml(names, mode)` builds the 5.0 baseline by reversing the named
+  patches' steps (xlsx-charts XC9, xlsx-page XP3, reptpl RT1 / RT8). verify VF4: lane 5.1/L1's writer stores the number at its shown
+  precision, so the "invisible" edit no longer edits the cell (cells and JSON still agree; caught by hashes.shown). autoreport AR8: download
+  mode saves through the host's saveBlobWithDialog, whose fallback revokes the URL with a one-shot 1 s timer; the test flushes it (no timer API
+  in 49-calc-runsnap / 49-calc-reptpl, source check kept).
+- acct-lswrite-scan LS1: the raw localStorage fallbacks of 49-calc-reptpl / 49-calc-runsnap (only when WTS_lsSet is absent, the smoke stub)
+  are marked `ls-raw:` and counted (1 each).
+
+Review fixes (second 5.1 review; new tests int-v51r R51-1 … R51-9; runsnap RS4 updated):
+- Verify now fails closed. The grid Verify rebuilds from (grid v / charts / blocks) and the export's decimal mark are copied into
+  `shown.head.grid` / `shown.head.dc`, so `hashes.shown` covers them; Verify, `modelOf` and the JSON diff read the hashed copy. An unknown
+  layout, a grid with no compared sheet, a missing grid engine, no `head.grid`, or a top-level `grid` / `decimalComma` that disagrees with
+  the hashed copy all read "changed". The run hash, the canon hashes and the F8 values are unchanged (`shown` is outside the run hash; the
+  F8 notHashed list still holds for the top-level fields).
+- Job workbooks no longer re-apply template blocks (the job model already applied each section's blocks): a v2 template with an
+  `allPages` block list kept the client / pages sections in the PDF but dropped them from the workbook.
+- A job page section is read in the number format it was captured in (`s.ctx`, null = point): a page captured with the point and exported
+  with 1,5 had its grouped numbers 1000× too small (and Verify agreed).
+- Snapshot JSON chunks (sheet and `jsonChunks`) never end between surrogate halves; `cellText` cleans again after the 32,767 cut. Fresh
+  exports with emoji in notes read "unchanged".
+- Values shown in exponent form keep the General format (1.000e-6 no longer shows as 0.000).
+- PRiSM `reportModel()` no longer carries a 'Report date' row (the date is `model.date`), so two builds of one analysis give equal outputs /
+  run hashes; the history plot carries Rate / Model rate (own column pairs).
+- Run snapshots record the release version (`WTS_appVersion`), not the truncated label text.
+- Host `_thText`: a `name<br>unit` header is collected as `name (unit)` (Well Performance fluid table, Test Log rates) in every export.
+- Gates after the review fixes (re-run on the final tree incl. the job-only block skip, built HTML, LF; rebuild-check ok): smoke 355/355; accept-test --html --integration --workers 1 (6144 MB)
+  2,943 tests in 283 files, 2,934 pass, the 9 help-shots tests aborted on heap (pass alone at 8192 MB, 9/9); welldyn-validate ok (D17 PASS,
+  24/24, 1 skipped); wellperf-validate D17 PASS, 62/62, budgets ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.94 / 2.90);
+  wts-sim-perf ok on the second run (the first read median 1.067 > 1.05 with a parallel agent running; then minima 1.033, pooled 1.043); help-shots /
+  build-user-guide / publish-site --check ok; build-live --out / --check ok (306 files). No server/ or 66–69 change.
+- Help: the workbook task says "select" and names ⋯ Tools on a phone (start 23,099 of 23,100 B; sum 393,199 of 393,200 B; caps unchanged);
+  the prism guide restamped (36-report source changed, no text change).
+
+Help (OD51-2 default: raise by the measured need, no shots): one "How do I…" task (Export a workbook and check it later; tasks 17 → 18, limit
+10–18) and two lines in Getting started → Reports (the Workbook button, PRiSM Tab 7, Quick Report templates, template blocks / page default /
+device / build when a run finishes) — in start rather than the overview file (start's Reports section is the export section). Measured
++891 B raw / +317 B gzip: start cap 22.2 → 23.1 kB (23,090), SUM_CAP 392.5 → 393.2 kB (393,190), GZIP_CAP unchanged (136,407 of 136,500).
+Guides restamped after reading the diffs (no text change; the new rows are an rp-skip tick and emitters): historian, prism, wellperf,
+welldyn, buildup. Shots re-taken: help/view, historian/view, historian/export (the new tick row), releasenotes/view (d + p): images
+8,166,972 of 8,270,000 B. help-shots --check needs 8192 MB (6144 runs out on 5.0 too).
+
+Gates (built HTML, LF): node --check ok; smoke 355/355 (__V5_STUBS empty); rebuild-check ok; accept-test --html --integration --workers 1
+on the final head (8192 MB): 2,934 unique tests by --list in 282 files, 1,665 s, 2,933 pass; the one failure is help-shots HS "--check passes":
+its in-test spawn of a second help-shots --check (another 8 GB heap while the parent holds ≈ 6.5 GB) was killed by the container's memory
+limit (kernel OOM, exit null) — the file passes alone (9/9, 83 s) and `help-shots --check` passes on its own; not a 5.1 change (the same
+spawn exists at 5.0). An earlier run (6144 MB) found the platform-reports / acct-lswrite-scan items fixed above. welldyn-validate D17 PASS, G1–G7 within tolerance (largest rate gap gasLift 0.39 %),
+24/24 checks (1 skipped); wellperf-validate D17 PASS, 62/62 checks, every E budget ok (6 rows "ms over cap", not a failure); dfit-validate
+--quick ok; wts-calc-golden --check --time both goldens strict, ratios 3.00 / 2.86 (≤ 4 / 6); wts-sim-perf ok (minima 1.034, pooled 1.044 ≤
+1.05; both 1.508, ck2 1.007, cushion 1.089, line 0.964, surge 1.013); wts3d-test 147/149 (the two CRLF checks on LF); help-shots --check ok
+(8192 MB; 227 files, 8,166,972 B); build-user-guide --check ok; publish-site --check ok (238 files); ux-layout-check --web ok (136 checks);
+perf-budget ok (html 14,170 kB, startup ratio 8.41 ≤ 12.68); build-live --out / --check ok (306 files); acct-hash value unchanged
+(sha384-bje9GPPG…); no server/ or 66–69 change, so server tests not run; no DB migration. GUI sweep: --quick on aga3, testlog, prism, wellperf, welldyn, historian,
+home, buildup and _header (44 views, 558 clicks, 42 downloads, 513 s) 0 errors / warnings / cosmetic, 6 info (PRiSM tab 1 / Tools time
+budget, three DFIT and one Quick Report menu real-click fallbacks); the full mode on aga3 + oilgas with the Metric, decimal-comma and phone
+passes and --mobile on oilgas: 0 findings.
+
+---
+
 ## 2026-12-05 — v5.0 release: Well test job, end to end
 
 Integration of Wave 0 and the eight 5.0 lanes (docs/V5-PLAN.md; record §10.9) on 7e658e3 (4.8.1 live + the plans), branch v5/int: v5/w0

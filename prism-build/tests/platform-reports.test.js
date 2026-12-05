@@ -40,11 +40,11 @@ const setClient = (app, o) => app.storage.setItem('h2oil_client_info', JSON.stri
 
 module.exports = [
   {
-    name: 'default Quick Report = "All captured pages", unchanged; the three built-ins are listed',
+    name: 'default Quick Report = "All captured pages", unchanged; the built-ins are listed (5.1: four)',
     wp: WP,
     run(app, assert) {
       const T = app.win.WTS_reportTemplates;
-      assert.deepStrictEqual(Array.from(T.list()).map((t) => t.id), ['all', 'daily', 'final']);
+      assert.deepStrictEqual(Array.from(T.list()).map((t) => t.id), ['all', 'daily', 'final', 'wellintegrity']);   // 5.1: the Well Integrity Check built-in (51-D3)
       assert.strictEqual(T.getDefault(), 'all');
       capture(app, 'flareghg', () => app.input('fe_qg', '7.5'));
       capture(app, 'gasdeliv', () => app.click('gd_go'));
@@ -176,7 +176,7 @@ module.exports = [
       ] }));
       const T = app.win.WTS_reportTemplates;
       const list = Array.from(T.list());
-      assert.deepStrictEqual(list.map((x) => x.id), ['all', 'daily', 'final', 'uevil', 'u2'], 'built-in ids cannot be overridden');
+      assert.deepStrictEqual(list.map((x) => x.id), ['all', 'daily', 'final', 'wellintegrity', 'uevil', 'u2'], 'built-in ids cannot be overridden');
       assert.strictEqual(T.get('daily').name, 'Daily well-test report');
       assert.strictEqual(T.get('uevil').sections.length, 2, 'unknown section type dropped');
       assert.strictEqual(T.get('u2').sections.length, 0, 'invalid page keys dropped');

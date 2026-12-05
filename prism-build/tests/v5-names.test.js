@@ -33,6 +33,13 @@ const FILES = [
   'prism-build/tests/testlog-handoff.test.js', 'prism-build/tests/testlog-page.test.js', 'prism-build/tests/testlog-report.test.js', 'prism-build/tests/uncert-engine.test.js',
   'prism-build/tests/uncert-page.test.js', 'prism-build/tests/welldyn-v5.test.js', 'prism-build/tests/wellperf-v5.test.js', 'prism-build/tests/wp-integrity.test.js',
   'prism-build/tests/int-v5.test.js',
+  // release 5.1 (docs/V5X-PLAN.md §2.2; Wave 0 lists every new 5.1 file, the lanes' tests are skipped until they exist)
+  'prism-build/tests/_v5x-51-shapes.js', 'prism-build/tests/_zip65-v50.js', 'prism-build/40-calc-zip.js', 'prism-build/49-calc-xlsx.js',
+  'prism-build/49-calc-reptpl.js', 'prism-build/49-calc-runsnap.js', 'prism-build/v51-xlsx-host-patch.js', 'prism-build/v51-tpl-host-patch.js',
+  'prism-build/tests/zip-shared.test.js', 'prism-build/tests/xlsx-writer.test.js', 'prism-build/tests/xlsx-charts.test.js', 'prism-build/tests/xlsx-page.test.js',
+  'prism-build/tests/historian-xlsx.test.js', 'prism-build/tests/reptpl.test.js', 'prism-build/tests/runsnap.test.js', 'prism-build/tests/verify.test.js',
+  'prism-build/tests/autoreport.test.js',
+  'prism-build/tests/int-v51.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).

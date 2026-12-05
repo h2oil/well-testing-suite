@@ -1896,6 +1896,7 @@ function _tabHTML(m) {
     var btns = '<div class="prism-rpt-actions">' +
         '<button type="button" class="btn btn-primary" id="prism_report_pdf">Export PDF</button>' +
         '<button type="button" class="btn btn-secondary" id="prism_report_csv">Export CSV</button>' +
+        '<button type="button" class="btn btn-secondary" id="prism_report_xlsx" title="Inputs, results and the plots as native charts">.xlsx workbook</button>' +
         (typeof G.PRiSM_exportReportPDF === 'function' ? '<button type="button" class="btn btn-secondary" id="prism_report_pdf_hires">PDF with all plots</button>' : '') +
         (typeof G.PRiSM_exportXMLDownload === 'function' ? '<button type="button" class="btn btn-secondary" id="prism_report_xml">Export XML</button>' : '') +
         '</div><div id="prism_report_msg" style="margin-top:6px;font-size:12px;color:var(--text2);min-height:16px;"></div>';
@@ -2013,6 +2014,12 @@ function _wireTab(host, m) {
     on('prism_report_csv', function () {
         try { var r = exportCSV(); _msg(host, '<span style="color:var(--green);">CSV ready: ' + _esc(r.filename) + ' (' + r.rows.length + ' rows).</span>'); }
         catch (e) { _msg(host, '<span style="color:var(--red);">CSV export failed: ' + _esc(e.message) + '</span>'); }
+    });
+    on('prism_report_xlsx', function () {
+        exportWorkbook().then(function (r) {
+            _msg(host, r && r.ok ? '<span style="color:var(--green);">Workbook ready: ' + _esc(r.filename) + ' (' + r.sheets.length + ' sheets).</span>'
+                : '<span style="color:var(--red);">Workbook export failed: ' + _esc((r && r.errors && r.errors[0]) || 'unknown error') + '</span>');
+        }, function (e) { _msg(host, '<span style="color:var(--red);">Workbook export failed: ' + _esc(e && e.message) + '</span>'); });
     });
     on('prism_report_pdf_hires', function () {
         try { G.PRiSM_exportReportPDF(); } catch (e) { _msg(host, '<span style="color:var(--red);">Export failed: ' + _esc(e.message) + '</span>'); }
@@ -2185,6 +2192,143 @@ function exportReportPDF(opts) {
     return hostExportReport(title, html, sub);
 }
 
+// 5.1 (docs/V5X-PLAN.md 51-D7, §5.1-2): the PRiSM report as a report model for .xlsx workbooks, run snapshots and the auto-report —
+// PRiSM is in the host _REPORT_SKIP, so collectPageReport never holds it. The same content as the PDF (reportData + the active
+// PRiSM_modeExt header / blocks), as sections of kv / table / note items, plus the report plots: built-in plots carry their series (from
+// _plotPayload, so the straight line and the model overlay are the ones drawn), mode-extension plots a PNG picture. Field units; text only.
+function _rmKV(pairs, kind) {
+    return pairs.filter(function (p) { return p && p[1] != null && p[1] !== ''; }).map(function (p) { return { type: 'kv', label: String(p[0]), value: String(p[1]), kind: kind || 'result' }; });
+}
+function _rmText(c) {   // a cell of the HTML tables (_comparisonTable / _pinsTable) as plain text
+    return String(c == null ? '' : c).replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}
+function _rmCum(t, q) {   // cumulative by the trapezoid rule (rate × days) for the rate-vs-cumulative plot
+    var out = [], c = 0;
+    for (var i = 0; i < t.length; i++) { if (i > 0 && _isNum(t[i]) && _isNum(t[i - 1]) && _isNum(q[i]) && _isNum(q[i - 1])) c += 0.5 * (q[i] + q[i - 1]) * (t[i] - t[i - 1]); out.push(c); }
+    return out;
+}
+function _rmPairs(xs, ys) {
+    var out = [], n = Math.min(xs ? xs.length : 0, ys ? ys.length : 0);
+    for (var i = 0; i < n; i++) out.push(_isNum(+xs[i]) && _isNum(+ys[i]) ? { x: +xs[i], y: +ys[i] } : null);
+    return out;
+}
+function _rmSeries(key, payload, u) {
+    var d = payload.data || {}, o = payload.opts || {}, ov = d.overlay || null, out = [];
+    var add = function (label, xs, ys, color, dash) { var data = _rmPairs(xs, ys); if (data.some(function (p) { return !!p; })) out.push({ label: label, color: color, dash: dash ? [6, 4] : null, data: data }); };
+    var xl = o.xLabel || '', yl = o.yLabel || '';
+    if (key === 'bourdet') {
+        add('Δp', d.t, d.dp, '#58a6ff'); add('Derivative', d.t, d.deriv, '#f0883e');
+        if (ov) { add('Model Δp', ov.t, ov.dp, '#3fb950', true); add('Model derivative', ov.t, ov.deriv, '#d2a8ff', true); }
+        xl = xl || 'Δt (hr)'; yl = yl || 'Δp, Δp′ (psi)';
+    } else if (key === 'mdh' || key === 'horner' || key === 'superposition') {
+        var hx = function (t) { return (key === 'horner' && _isNum(d.tp)) ? Array.prototype.map.call(t || [], function (dt) { return dt > 0 ? (d.tp + dt) / dt : NaN; }) : t; };
+        var xs = key === 'superposition' && d.x ? d.x : hx(d.t);
+        add('Pressure', xs, d.p, '#58a6ff');
+        if (ov && ov.p) add('Model pressure', key === 'superposition' && d.x && ov.t === d.t ? d.x : hx(ov.t), ov.p, '#3fb950', true);
+        xl = xl || (key === 'horner' && _isNum(d.tp) ? 'Horner time (tp + Δt)/Δt' : key === 'superposition' ? 'Superposition time' : 'Δt (hr)'); yl = yl || 'p (psia)';
+    } else if (d.q && !d.p || /^rate|^loss|^typeCurve/.test(key)) {
+        var xr = key === 'rateCum' ? _rmCum(d.t || [], d.q || []) : d.t;
+        add('Rate', xr, d.q, '#58a6ff');
+        if (ov && ov.q) add('Model rate', key === 'rateCum' ? _rmCum(ov.t || [], ov.q) : ov.t, ov.q, '#3fb950', true);
+        xl = xl || (key === 'rateCum' ? 'Cumulative production' : 'Time (days)'); yl = yl || ('q (' + ((u && u.q) || 'rate') + ')');
+    } else {
+        add('Pressure', d.t, d.p, '#58a6ff');
+        if (ov && ov.p) add('Model pressure', ov.t, ov.p, '#3fb950', true);
+        // 5.1 review: the history plot carries its rate too (own column pair; the axis title names both quantities)
+        var hasQ = Array.isArray(d.q) || (d.q && typeof d.q.length === 'number');
+        if (hasQ) { add('Rate', d.t, d.q, '#f0883e'); if (ov && ov.q) add('Model rate', ov.t, ov.q, '#d2a8ff', true); }
+        xl = xl || 't (hr)'; yl = yl || (hasQ && out.some(function (x) { return x.label === 'Rate'; }) ? 'p (psia), q (' + ((u && u.q) || 'rate') + ')' : 'p (psia)');
+    }
+    return { series: out, xLabel: xl, yLabel: yl };
+}
+function reportModel(opts) {
+    opts = opts || {};
+    var m = reportData(), ext = _modeExt(), hx = ext ? _extHeader(ext, m) : null, hd = m.header, u = m.units, secs = [];
+    var title = hx ? hx.title : 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '');
+    secs.push({ title: hx ? hx.title : 'Well test', items: _rmKV([['Client', hd.client], ['Well', hd.well], ['Field', hd.field], ['Test type', hd.testLabel],
+        ['Analysed period', hd.periodLabel], ['Data points', hd.nPoints ? String(hd.nPoints) : ''], ['Model', m.model ? m.model.label : '']]) });   // 5.1 review: no 'Report date' row (time stays outside the run hashes; the date is model.date)
+    if (hx && (hx.keyRows.length || hx.keyLine)) secs.push({ title: 'Key results (field units)', items: _rmKV(hx.keyRows).concat(hx.keyLine ? [{ type: 'note', text: hx.keyLine, kind: 'result' }] : []) });
+    var legacy = !(ext && ext.reportLegacySections === false);
+    if (!m.hasData) secs.push({ title: 'No data', items: [{ type: 'note', sem: 'amber', text: '⚠ Load pressure or rate data in PRiSM before issuing a report.', kind: 'result' }] });
+    else {
+        if (legacy) {
+            if (m.stale) secs.push({ title: 'Check', items: [{ type: 'note', sem: 'amber', text: '⚠ The fit was made on different data or a different model. Re-run the fit before relying on these numbers.', kind: 'result' }] });
+            if (m.results.length) secs.push({ title: 'Key results (field units)', items: [{ type: 'table', kind: 'result', head: ['Quantity', 'Value ± 95 % CI', 'Unit', 'Source'],
+                rows: m.results.map(function (r) { var v = _valueStr(r); return [{ t: r.label }, { t: v.full }, { t: r.unit || '–' }, { t: _sourceLabel(r.source) + (r.note ? ' (' + r.note + ')' : '') }]; }) }] });
+            if (m.stats || m.tc) secs.push({ title: 'Fit quality', items: _rmKV(_statsPairs(m)) });
+            if (m.interp && (m.interp.narrative || m.interp.actions.length)) {
+                secs.push({ title: 'Interpretation', items: (m.interp.narrative ? [{ type: 'note', title: 'Interpretation', text: m.interp.narrative, kind: 'result' }] : [])
+                    .concat(m.interp.actions.map(function (a) { return { type: 'note', text: a, kind: 'result' }; }))
+                    .concat(m.interp.cautions.map(function (c) { return { type: 'note', sem: 'amber', text: '⚠ ' + c, kind: 'result' }; })) });
+            }
+            if (m.warnings.length) secs.push({ title: 'Warnings', items: m.warnings.map(function (x) { return { type: 'note', sem: 'amber', text: '⚠ ' + x, kind: 'result' }; }) });
+            if (m.comparison.length) { var ct = _comparisonTable(m, ' (reported)'); secs.push({ title: 'Model comparison', items: [{ type: 'table', kind: 'result', head: ct.head, rows: ct.rows.map(function (r) { return r.map(function (c) { return { t: _rmText(c) }; }); }) }] }); }
+            if (m.pins.length) { var pt = _pinsTable(m); secs.push({ title: 'Pinned results', items: [{ type: 'table', kind: 'result', head: pt.head, rows: pt.rows.map(function (r) { return r.map(function (c) { return { t: _rmText(c) }; }); }) }] }); }
+            if (m.params.length) secs.push({ title: 'Model parameters (dimensionless)', items: [{ type: 'table', kind: 'result', head: ['Parameter', 'Value ± 95 % CI', 'Unit', 'Held fixed'],
+                rows: m.params.map(function (p) { var sv = typeof p.value === 'number' ? _fmt(p.value, 4) : p.value, pm = typeof p.value === 'number' ? _fmtPM(p.value, sv, p.lo, p.hi) : '';
+                    return [{ t: p.label }, { t: sv + (pm ? ' ± ' + pm : '') }, { t: p.unit || '–' }, { t: p.frozen ? 'yes' : '' }]; }) }] });
+            if (m.inputs.length) secs.push({ title: 'Inputs and where they came from', items: [{ type: 'table', kind: 'input', head: ['Input', 'Value', 'Unit', 'Source'],
+                rows: m.inputs.map(function (r) { return [{ t: r.label }, { t: typeof r.value === 'number' ? _fmt(r.value, 4) : (r.value || '—') }, { t: r.unit || '–' },
+                    { t: r.missing ? 'missing' : r.isDefault ? 'default — not confirmed' : _provLabel(r.provenance) }]; }) }] });
+        }
+        (m.extra || []).forEach(function (x) {
+            var items = _rmKV(x.kv);
+            if (x.table && x.table.rows.length) items.push({ type: 'table', kind: 'result', head: x.table.head, rows: x.table.rows.map(function (r) { return r.map(function (c) { return { t: c }; }); }) });
+            x.notes.forEach(function (n) { items.push({ type: 'note', text: n, kind: 'result' }); });
+            (x.blocks || []).forEach(function (b) {
+                if (b.kind === 'kv') items = items.concat(_rmKV(b.pairs));
+                else if (b.kind === 'table') items.push({ type: 'table', kind: 'result', head: b.head, rows: b.rows.map(function (r) { return r.map(function (c) { return { t: c }; }); }) });
+                else if (b.kind === 'verdict') items.push({ type: 'note', verdict: true, sem: b.level === 'ok' ? 'green' : b.level === 'bad' ? 'red' : 'amber', text: VERDICT_MARK[b.level] + b.text, kind: 'result' });
+                else if (b.kind === 'notes') b.items.forEach(function (n) { items.push({ type: 'note', text: n, kind: 'result' }); });
+            });
+            if (items.length) secs.push({ title: x.title, items: items });
+        });
+        if (m.notes) secs.push({ title: 'Analyst comments', items: [{ type: 'note', title: 'Notes', text: m.notes, kind: 'result' }] });
+    }
+    var plots = [];
+    if (m.hasData && opts.plots !== false) {
+        _plotSpecs(m.ctx).filter(function (sp) { return !!(G.PRiSM_PLOT_REGISTRY && G.PRiSM_PLOT_REGISTRY[sp.key]); }).forEach(function (sp) {
+            var reg = G.PRiSM_PLOT_REGISTRY[sp.key] || {};
+            if (sp.ext) { var url = _blockPlotURL(sp.key); plots.push({ key: sp.key, title: sp.title, ext: true, src: url || null, w: 900, h: 480 }); return; }
+            var payload = null;
+            try { payload = _plotPayload(m.ctx, sp); } catch (e) { payload = null; }
+            if (!payload) return;
+            var sr = _rmSeries(sp.key, payload, u);
+            if (sr.series.length) plots.push({ key: sp.key, kind: reg.kind || '', title: sp.title, xLabel: sr.xLabel, yLabel: sr.yLabel, series: sr.series });
+        });
+    }
+    var dc = false;
+    try { dc = _f47dc(); } catch (e) { dc = false; }
+    return { format: 'prism', v: 1, kind: 'prism', route: 'prism', mode: _modeKey(), title: title,
+        subtitle: [hd.well, hd.testLabel, hd.periodLabel].filter(Boolean).join(' · '), date: m.generatedAt,
+        client: _rmKV([['Client', hd.client], ['Well', hd.well], ['Field', hd.field], ['Operator', hd.operator], ['Reference', hd.ref], ['Engineer', hd.engineer]]).map(function (x) { return { label: x.label, value: x.value }; }),
+        ctx: { units: 'imperial', decimalComma: dc, fieldUnitsOnly: true }, empty: !m.hasData, sections: secs, plots: plots };
+}
+// Tab-7 ".xlsx workbook": the report model above through WTS_xlsx (read at call time), saved through the host save (WTS_reportModel.save) or a
+// plain download.
+function exportWorkbook(opts) {
+    opts = opts || {};
+    var X = G.WTS_xlsx;
+    if (!X || X.NOT_BUILT || typeof X.exportPage !== 'function') return Promise.resolve({ ok: false, code: 'MISSING_ENGINE', errors: ['the workbook writer is not available'] });
+    var model = reportModel();
+    if (model.empty) return Promise.resolve({ ok: false, code: 'EMPTY', errors: ['load data in PRiSM first'] });
+    return X.exportPage({ model: model, route: 'prism', now: opts.now }).then(function (r) {
+        if (!r || !r.ok) return r;
+        r.filename = 'PRiSM_' + _slug(model.title || 'report') + '_' + _today() + '.xlsx';
+        var RM = G.WTS_reportModel;
+        if (opts.save === false) return r;
+        if (RM && typeof RM.save === 'function') return Promise.resolve(RM.save(r)).then(function () { return r; });
+        if (_hasDoc && G.Blob && G.URL && typeof G.URL.createObjectURL === 'function') {
+            var a = document.createElement('a');
+            a.href = G.URL.createObjectURL(new G.Blob([r.bytes], { type: X.MIME }));
+            a.download = r.filename; a.style.display = 'none';
+            (document.body || document.documentElement).appendChild(a); a.click();
+            try { a.parentNode.removeChild(a); } catch (e) {}
+        }
+        return r;
+    });
+}
+
 // ───────────────────────────────────────────────────────────────────
 // SECTION 12 — PUBLISH
 // ───────────────────────────────────────────────────────────────────
@@ -2194,6 +2338,8 @@ G.PRiSM_buildReportCSV = buildReportCSV;
 G.PRiSM_exportCSV = exportCSV;
 G.PRiSM_reportData = reportData;
 G.PRiSM_reportResults = reportResults;
+G.PRiSM_reportModel = reportModel;           // 5.1 (docs/V5X-PLAN.md §5.1-2): workbooks / run snapshots / auto-report
+G.PRiSM_exportWorkbook = exportWorkbook;
 G.PRiSM_reportKeyLine = reportKeyLine;
 G.PRiSM_reportReady = reportReady;
 G.PRiSM_exportReport = exportReportPDF;
