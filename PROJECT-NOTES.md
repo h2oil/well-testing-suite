@@ -42,6 +42,14 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   (the OPFS-pool isReady race; not reproducible in the vm harness). Tests: uncert-engine 9, uncert-page 4, import-engine 9, import-adapters 3,
   livedata-v5 7 (all fail on v5/w0); livedata-f48 LE5 updated for the appended unit column.
 
+- **L1 Test Data Sheet** (`testlog`, branch v5/L1; docs/V5-PLAN.md §4.1, record §10.1): `WTS_testlog` engine (49-calc-testlog-engine.js) and
+  the page (49-calc-testlog.js) — readings grid (type, paste, import, fill from the historian on a button press), net oil by the Oil & Gas /
+  Proving chain, orifice gas by `WTS_aga3_compute` (exact identities with both pages), periods with R-CUM / R-STAB / R-MEAN, GOR / WGR / CGR,
+  clean-up advisory on the user's criteria, data checks (CHOKE_RATE through Choke Performance, provisional), sand erosion through the
+  Erosional Velocity engine, period ±U95 through `WTS_uncert.budget` when L2 is built, report model (readings / periods / samples / quality),
+  hand-offs to PRiSM events + rate history, Gas Deliverability points and Well Performance tests; rows per well in `wts_testlog_rows`
+  (≤ 400 kB). Tests testlog-engine / -page / -handoff / -report (29). U95 and Import tested against fake engines (L2 builds the real ones).
+
 ---
 
 ## 2026-12-04 — v4.8.1 release: Review fixes
