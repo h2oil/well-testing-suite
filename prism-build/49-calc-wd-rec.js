@@ -41,15 +41,16 @@
     var STATE_ORDER = ['stable', 'startup', 'unloading', 'marginal', 'loading', 'heading', 'dying', 'dead', 'shutin', 'gl_unloading',
         'gl_lifting', 'gl_multipoint', 'esp_off', 'esp_ramp', 'esp_running', 'esp_pumpoff', 'esp_gaslock', 'esp_tripped'];
     // key: [label, field unit, units-layer category | null, decimals]
+    // 5.0 (welldyn48-06): BHP, reservoir and pump-intake pressures carry pressureA (CSV / chart labels kPa(a) in Metric), as the engine CHANNELS
     var META = {
-        t: ['Time', 's', null, 0], thp: ['THP', 'psig', 'pressureG', 1], tht: ['THT', '°F', 'temperature', 1], pwf: ['BHP', 'psia', 'pressure', 1],
-        pr: ['Reservoir pressure', 'psia', 'pressure', 1], pcs: ['Casing pressure', 'psig', 'pressureG', 1], qo: ['Oil / condensate rate', 'STB/d', 'liquidRate', 1],
+        t: ['Time', 's', null, 0], thp: ['THP', 'psig', 'pressureG', 1], tht: ['THT', '°F', 'temperature', 1], pwf: ['BHP', 'psia', 'pressureA', 1],
+        pr: ['Reservoir pressure', 'psia', 'pressureA', 1], pcs: ['Casing pressure', 'psig', 'pressureG', 1], qo: ['Oil / condensate rate', 'STB/d', 'liquidRate', 1],
         qw: ['Water rate', 'STB/d', 'liquidRate', 1], qL: ['Liquid rate', 'STB/d', 'liquidRate', 1], qg: ['Gas rate (total)', 'Mscf/d', 'gasRateSmall', 1],
         qo_res: ['Oil rate at the sandface', 'STB/d', 'liquidRate', 1], qw_res: ['Water rate at the sandface', 'STB/d', 'liquidRate', 1],
         qg_res: ['Gas rate at the sandface', 'Mscf/d', 'gasRateSmall', 1], gor: ['GOR (total)', 'scf/STB', 'gor', 0], wc: ['Water cut', 'fraction', null, 4],
         bean: ['Bean', '/64 in', null, 1], open: ['Open', '0/1', null, 0], state: ['Well state (index)', '-', null, 0], lratio: ['Rate / critical rate', '-', null, 3],
         qc: ['Critical rate', 'MMscf/d', 'gasRate', 3], liq: ['Liquid in the tubing and liner', 'bbl', 'volume', 2], gascap: ['Gas-liquid interface (MD)', 'ft', 'length', 0],
-        qinj: ['Lift-gas rate', 'Mscf/d', 'gasRateSmall', 1], opValve: ['Operating valve', 'n', null, 0], pint: ['Pump intake pressure', 'psia', 'pressure', 1],
+        qinj: ['Lift-gas rate', 'Mscf/d', 'gasRateSmall', 1], opValve: ['Operating valve', 'n', null, 0], pint: ['Pump intake pressure', 'psia', 'pressureA', 1],
         freq: ['Frequency', 'Hz', null, 2], load: ['Motor load', 'fraction', null, 3], foam: ['Foamer at the bottom', 'ppm', null, 0], dt: ['Time step', 's', null, 3],
         massErr: ['Mass balance error (cumulative)', 'relative', null, 8], qgForm: ['Formation gas rate', 'Mscf/d', 'gasRateSmall', 1], gorForm: ['GOR (formation)', 'scf/STB', 'gor', 0],
         qvent: ['Vented gas rate', 'Mscf/d', 'gasRateSmall', 1], liftgas: ['Lift gas in the tubing', 'Mscf', null, 3], qcVert: ['Critical rate (vertical)', 'MMscf/d', 'gasRate', 3],

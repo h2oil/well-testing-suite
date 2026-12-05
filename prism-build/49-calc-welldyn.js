@@ -1225,7 +1225,7 @@
     }
     // pseudo-steady Darcy J = k·h / (141.2·B·μ·(ln(re/rw) − 0.75 + S)) of the entered transient inputs vs the IPR slope at p̄r (oil wells)
     function _khVsIpr(s) {
-        var sim = s || ST.sim, set = ST.run ? (ST.run.settings || {}) : _settings(), r = set.reservoir || {};
+        var sim = s || ST.sim, r = (sim && sim.opts && sim.opts.reservoir) || {};   // the create options: canonical field units
         if (!sim || !sim.res || r.mode !== 'transient' || _isGas(sim.M || ST.M)) return null;
         var k = +r.k, h = +r.h, B = +r.B, mu = +r.mu, rw = +r.rw, re = +r.re, S = _fin(+r.S) ? +r.S : 0, Jipr = sim.res.Jr;
         if (!(k > 0 && h > 0 && B > 0 && mu > 0 && rw > 0 && re > rw && _fin(Jipr) && Jipr > 0)) return null;
