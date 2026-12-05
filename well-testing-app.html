@@ -980,6 +980,7 @@
               <button class="btn-export" onclick="exportPagePNG()" title="Export charts as PNG">&#128247; PNG</button>
               <button class="btn-export" onclick="exportPageCSV()" title="Export inputs and results as CSV">&#128196; CSV</button>
               <button class="btn-export" onclick="exportPageJSON()" title="Export inputs and results as JSON">{ } JSON</button>
+              <!-- v51-xlsx-host-patch:X1 --><button class="btn-export" onclick="exportPageXLSX()" title="Export inputs, results and charts as an .xlsx workbook">&#128202; Workbook</button>
             </div>
           </div>
         </div>
@@ -2465,6 +2466,8 @@ function drawLineChart(canvas, datasets, opts={}) {
             });
         }
     });
+    try { canvas.__wtsSeries = { v: 1, w: canvas.width, h: canvas.height, datasets: datasets.map(ds => ({ label: ds.label, color: ds.color, dash: ds.dash, data: ds.data })),
+        xLabel: opts.xLabel, yLabel: opts.yLabel, xLog: false, yLog: false }; } catch(e) {}   /* v51-xlsx-host-patch:X3 */ // 5.1 C51-3: native workbook charts
     __chartSummary(canvas, datasets, opts);
 
     // Legend
@@ -3038,6 +3041,7 @@ function _svgItem(svg) {
 function collectPageReport(root, opts) {
     root = root || $('pgBody');
     const withCharts = !(opts && opts.charts === false);
+    const withSeries = !!(opts && opts.series);   /* v51-xlsx-host-patch:X4 */ // 5.1 C51-3
     const withUnits = !!(opts && opts.units);   // 4.7 units-11: CSV / JSON only (stored report snapshots unchanged)
     const ci = getClientInfo();
     const model = {
@@ -3101,7 +3105,7 @@ function collectPageReport(root, opts) {
             if(l && v && v !== '—') sec(el).items.push({ type:'kv', label:l, value:v, sem:_semColor(vEl), kind:'result' });
         } else if(el.matches('canvas')) {
             if(!withCharts) return;
-            const c = _chartItem(el); if(c) sec(el).items.push(c);
+            const c = _chartItem(el); if(c) { if(withSeries) __v51Series(el, c); sec(el).items.push(c); }
         } else if(el.matches('div, p')) {
             // Verdict banners and titled rationale/notes boxes → callouts.
             if(el.matches('.card, .rbox, .fg, .val-error') ||
@@ -3363,7 +3367,7 @@ function exportReport(title, contentHTML, subtitle) {
 window.exportPagePDF = function() {
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return; }
-    const model = collectPageReport(body);
+    const model = __v51PageTpl(collectPageReport(body));   /* v51-tpl-host-patch:T9 */ // 5.1: the page's default template (blocks)
     exportReport(model.title, __v5WrapPage(renderReportBodyHTML(model), model), model.subtitle);   /* v5-report-host-patch:R5-page */
 };
 
@@ -3379,7 +3383,7 @@ function _loadImg(src) {
 window.exportPagePNG = async function() {
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return; }
-    const model = collectPageReport(body);
+    const model = __v51PageTpl(collectPageReport(body));
     const ci = getClientInfo();
     const W = 1200, M = 40, IW = W - M*2;
     const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
@@ -3750,6 +3754,7 @@ const RT_TYPES = {
     pages: 'Calculator page(s)',
     allPages: 'All other captured pages',
     prism: 'PRiSM well test analysis',
+    runsnap: 'Run snapshot',   /* v51-tpl-host-patch:T2 */ // 5.1 (placed before the 5.0 types: R0-C10 fallback, so RT_TYPES keeps the 5.0 types last)
     // 5.0 Reports 2.0 /* v5-report-host-patch:R1 */
     readings: 'Test data sheet (readings)', periods: 'Flow periods and stabilised rates', uncert: 'Rate uncertainty',
     objectives: 'Objectives and results', samples: 'Samples', quality: 'Data quality', signoff: 'Prepared / checked / approved', prismExtra: 'PRiSM additions'
@@ -3786,6 +3791,40 @@ const RT_BUILTIN = [
         { type:'pages', heading:'Safety checks', pages:['esdhi', 'esdlo', 'hydrate', 'liquidline', 'pipelife', 'h2sroe', 'cheminj'] }
       ] }
 ];
+window.WTS_rtBuiltin = RT_BUILTIN;   /* v51-tpl-host-patch:T1 */ // 5.1: 49-calc-reptpl.js pushes its built-ins (wellintegrity) here, idempotently
+// 5.1 lane L2 delegates (docs/V5X-PLAN.md C51-4 / C51-5): every helper works unchanged without 49-calc-reptpl.js / 49-calc-runsnap.js (a v1
+// template, no page default, no snapshot section: the 5.0 bytes)
+function __v51T() { const T = window.WTS_reportTpl; return (T && !T.NOT_BUILT && T.VERSION) ? T : null; }
+function __v51R() { const R = window.WTS_runSnap; return (R && !R.NOT_BUILT && R.VERSION) ? R : null; }
+function __v51Blk(list, blk) { const T = __v51T(); return (blk && T) ? T.applyBlocks(list, blk) : list; }
+function __v51Snap(s, blk) { if(!blk || !s || !__v51T()) return s; return Object.assign({}, s, { inputs: __v51Blk(s.inputs, blk), results: __v51Blk(s.results, blk) }); }
+function __v51RunSnapSecs(tpl) { const R = __v51R(); try { return (R && typeof R.section === 'function') ? (R.section(tpl) || []) : []; } catch(e) { return []; } }
+function __v51PageTpl(model) { const T = __v51T(); if(!T || !model) return model; let pt = null; try { pt = T.pageTemplate(page); } catch(e) { pt = null; } return (pt && pt.blocks) ? T.applyToModel(model, pt.blocks) : model; }
+function __v51SecX(s, o, t) { const T = __v51T(); if(T) T.sanitizeSection(s, o, t); }
+function __v51TplX(src, out) { const T = __v51T(); return T ? T.sanitizeExtra(src, out) : out; }
+function __v51PickHTML(cur) { const T = __v51T(); return T ? T.pickerHTML(cur) : ''; }
+function __v51AutoHTML(cur) { const T = __v51T(); return T ? T.autoHTML(cur) : ''; }
+function __v51EdHead(d) { const T = __v51T(); return T ? T.editorHeadHTML(d) : ''; }
+function __v51EdBlk(s, i) { const T = __v51T(); return T ? T.blockChooserHTML(s, i) : ''; }
+function __v51Json(d) { const R = __v51R(); try { return R ? R.withJson(d, page) : d; } catch(e) { return d; } }
+async function __v51Verify(buf) {   // Check report: an .xlsx workbook or a JSON export with a run snapshot (null → the 5.0 path)
+    const R = __v51R();
+    if(!R) return null;
+    const zip = buf[0] === 0x50 && buf[1] === 0x4b;
+    if(zip) {
+        const head = new TextDecoder().decode(buf.subarray(0, Math.min(buf.length, 2000000)));
+        if(head.indexOf('xl/workbook.xml') === -1) return null;
+        const v = await R.verifyWorkbook(buf);
+        return { ok: v.state === 'unchanged', state: v.state, msg: v.text, verify: v };
+    }
+    let i = 0; while(i < buf.length && (buf[i] === 0x20 || buf[i] === 0x0a || buf[i] === 0x0d || buf[i] === 0x09 || buf[i] === 0xef || buf[i] === 0xbb || buf[i] === 0xbf)) i++;
+    if(buf[i] !== 0x7b) return null;
+    let obj = null;
+    try { obj = JSON.parse(new TextDecoder().decode(buf.subarray(i))); } catch(e) { return null; }
+    if(!obj || (obj.format !== 'wts-run-snapshot' && !obj.runSnapshot)) return null;
+    const v = R.verifyJson(obj);
+    return { ok: v.state === 'unchanged', state: v.state, msg: v.text, verify: v };
+}
 const _rtStr = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n) : '';
 function _rtSanitize(t) {
     if(!t || typeof t !== 'object') return null;
@@ -3802,9 +3841,10 @@ function _rtSanitize(t) {
         }
         if(s.type === 'notes') o.text = typeof s.text === 'string' ? s.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').slice(0, 4000) : '';
         if(s.detail === 'results' && (s.type === 'pages' || s.type === 'allPages')) o.detail = 'results';
+        __v51SecX(s, o, t);   /* v51-tpl-host-patch:T3 */ // 5.1 v2: blocks on pages / allPages (v:2 only)
         return o;
     }).filter(Boolean);
-    return { id, name, title: _rtStr(t.title, 120) || name, sections };
+    return __v51TplX(t, { id, name, title: _rtStr(t.title, 120) || name, sections });   // 5.1 v2 template fields (none for a v1 template)
 }
 function _rtLoad() {
     let o = null;
@@ -3812,13 +3852,22 @@ function _rtLoad() {
     if(!o || typeof o !== 'object') o = {};
     const templates = (Array.isArray(o.templates) ? o.templates : []).map(_rtSanitize).filter(Boolean).slice(0, 30);
     const ids = RT_BUILTIN.map(t => t.id).concat(templates.map(t => t.id));
-    return { v: 1, defaultId: (typeof o.defaultId === 'string' && ids.indexOf(o.defaultId) !== -1) ? o.defaultId : 'all', templates };
+    const __T = __v51T(), __lib = __T ? __T.library.templates(ids).map(x => x.id) : [];   /* v51-tpl-host-patch:T4 */ // 5.1: a device-library template can be a default
+    const __st = { v: 1, defaultId: (typeof o.defaultId === 'string' && (ids.indexOf(o.defaultId) !== -1 || __lib.indexOf(o.defaultId) !== -1)) ? o.defaultId : 'all', templates };
+    { const pd = __T ? __T.sanitizePageDefault(o.pageDefault, ids.concat(__lib)) : null; if(pd) __st.pageDefault = pd; }
+    return __st;
 }
 function _rtSave(st) {
-    return __lsSet(RT_KEY, JSON.stringify({ v: 1, defaultId: st.defaultId, templates: st.templates.map(_rtSanitize).filter(Boolean) }));
+    const __o = { v: 1, defaultId: st.defaultId, templates: st.templates.map(_rtSanitize).filter(Boolean) };
+    { const T = __v51T(); const ids = RT_BUILTIN.map(x => x.id).concat(__o.templates.map(x => x.id)); const pd = (T && st.pageDefault) ? T.sanitizePageDefault(st.pageDefault, ids.concat(T.library.templates(ids).map(x => x.id))) : null; if(pd) __o.pageDefault = pd; }   /* v51-tpl-host-patch:T5 */ // only when non-empty: 5.0 bytes otherwise
+    return __lsSet(RT_KEY, JSON.stringify(__o));
 }
 const _rtClone = o => JSON.parse(JSON.stringify(o));
-function _rtAll() { return RT_BUILTIN.map(_rtClone).concat(_rtLoad().templates); }
+function _rtAll() {   /* v51-tpl-host-patch:T6 */ // 5.1: + the device library templates that are not in the project (none → the 5.0 list)
+    const __p = _rtLoad().templates, T = __v51T();
+    const lib = T ? T.library.templates(__p.map(t => t.id)).map(t => { const c = _rtSanitize(t); if(c) c.lib = true; return c; }).filter(Boolean) : [];
+    return RT_BUILTIN.map(_rtClone).concat(__p, lib);
+}
 function _rtGet(id) { return _rtAll().filter(t => t.id === id)[0] || null; }
 
 // Page title for a route: captured snapshot, sidebar label, registry title, key.
@@ -3952,6 +4001,7 @@ function _rtBuild(tpl) {
         else if(s.type === 'events') r.rows = _rtEvents();
         else if(s.type === 'rates') r.rows = _rtRates();
         else if(s.type === 'sim') r.kv = _rtSimKV();
+        else if(s.type === 'runsnap') r.v5 = __v51RunSnapSecs(tpl);   /* v51-tpl-host-patch:T7 */
         else if(__V5_RT[s.type]) r.v5 = __v5Sections(s);   /* v5-report-host-patch:R3 */
         else if(s.type === 'client') { const ci = getClientInfo(); r.kv = reportClientFields(ci).map(f => ({ type:'kv', label:f.label, value:f.value, kind:'input' })); r.notes = (ci.notes || '').trim(); }
         return r;
@@ -3975,8 +4025,9 @@ function _rtBuild(tpl) {
         }
         return '—';
     };
+    let __v51Cur = null;   // 5.1: blocks of the section being rendered
     const snapHTML = (k, detail) => {
-        const s = _reportSnaps[k];
+        const s = __v51Snap(_reportSnaps[k], __v51Cur);
         let h = __v5CtxNote(s);   /* v5-report-host-patch:R3-ctx */
         if(detail !== 'results') s.inputs.forEach(sec => { h += '<section class="rp-sec rp-in"><h2>' + _rEsc(sec.title) + '</h2>' + _itemHTML(sec.items) + '</section>'; });
         s.results.forEach(sec => { h += '<section class="rp-sec rp-out"><h2>' + _rEsc(sec.title) + '</h2>' + _itemHTML(sec.items) + '</section>'; });
@@ -3988,6 +4039,7 @@ function _rtBuild(tpl) {
     const part = (label, first) => { const n = (first && num === 0) ? '00' : pad2(++num); h += '<div class="rp-part' + (first ? '' : ' rp-module') + '"><span>' + n + '</span>' + _rEsc(label) + '</div>'; };
     plan.forEach((r, idx) => {
         const s = r.s, head = s.heading;
+        __v51Cur = s.blocks || null;
         if(s.type === 'summary') {
             const rows = pages.map((k, i) => [pad2(i + 1), _reportSnaps[k].title, keyResult(_reportSnaps[k]), when(_reportSnaps[k].at)]);
             if(wantPrism && P.html) rows.push([pad2(pages.length + 1), 'PRiSM Well Test Analysis', P.key, '—']);
@@ -4126,11 +4178,12 @@ function _rtListHTML() {
             (c[1] ? ' <span class="muted">(' + _rEsc(c[1]) + ')</span>' : '') + '</li>';
     }).join('') + '</ol>';
     h += __v5ViewedNote();   /* v5-report-host-patch:R6 */
+    h += __v51AutoHTML(cur);
     h += '<label style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" data-rt="default"' + (cur.id === st.defaultId ? ' checked' : '') + '> Use this template for the Quick Report button</label>';
     h += '<div class="wts-rt-msg" role="status">' + _rEsc(_rtUI.msg) + '</div>';
     h += '<div class="wts-rt-btns"><button class="btn btn-primary" data-rt="generate">Generate report</button>' +
         '<button class="btn btn-secondary" data-rt="edit">' + (cur.builtin ? 'Duplicate &amp; edit' : 'Edit') + '</button>' +
-        '<button class="btn btn-secondary" data-rt="new">New template</button>' +
+        '<button class="btn btn-secondary" data-rt="new">New template</button>' + __v51PickHTML(cur) +   /* v51-tpl-host-patch:T10 */
         '<button class="btn btn-secondary" data-rt="v5docx">.docx</button><button class="btn btn-secondary" data-rt="v5xlsx">.xlsx tables</button>' +   /* v5-report-host-patch:R6 */
         '<button class="btn btn-secondary" data-rt="v5doc">Document…</button><button class="btn btn-secondary" data-rt="v5sign">Sign-off…</button>' +
         '<button class="btn btn-secondary" data-rt="v5check">Check report…</button><button class="btn btn-secondary" data-rt="v5journal">Journal</button>' +
@@ -4143,12 +4196,13 @@ function _rtEditHTML() {
     let h = '<h3 id="wts_rt_h">Edit template</h3>';
     h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>Template name<input type="text" data-rt-f="name" maxlength="80" value="' + _rEsc(d.name) + '"></label>' +
         '<label>Report title (cover)<input type="text" data-rt-f="title" maxlength="120" value="' + _rEsc(d.title) + '"></label></div>';
+    h += __v51EdHead(d);   /* v51-tpl-host-patch:T11 */
     h += '<table class="wts-rt-ed" aria-label="Sections"><tbody>' + d.sections.map((s, i) =>
         '<tr><td style="width:24px">' + (i + 1) + '</td><td><div class="t">' + _rEsc(RT_TYPES[s.type]) +
         (s.type === 'pages' ? ': ' + _rEsc(s.pages.map(_rtPageTitle).join(', ')) : '') + '</div>' +
         '<input type="text" data-rt-h="' + i + '" maxlength="120" placeholder="Heading (optional)" value="' + _rEsc(s.heading || '') + '" aria-label="Heading of section ' + (i + 1) + '">' +
         (s.type === 'notes' ? '<textarea data-rt-x="' + i + '" rows="3" maxlength="4000" aria-label="Text of section ' + (i + 1) + '">' + _rEsc(s.text || '') + '</textarea>' : '') +
-        ((s.type === 'pages' || s.type === 'allPages') ? '<label class="t" style="display:flex;gap:5px;align-items:center"><input type="checkbox" data-rt-d="' + i + '"' + (s.detail === 'results' ? ' checked' : '') + '> Results only (leave out the inputs)</label>' : '') +
+        ((s.type === 'pages' || s.type === 'allPages') ? '<label class="t" style="display:flex;gap:5px;align-items:center"><input type="checkbox" data-rt-d="' + i + '"' + (s.detail === 'results' ? ' checked' : '') + '> Results only (leave out the inputs)</label>' : '') + __v51EdBlk(s, i) +
         '</td><td style="width:96px;white-space:nowrap"><button class="btn btn-secondary" data-rt="up" data-i="' + i + '" aria-label="Move section ' + (i + 1) + ' up">&#8593;</button> ' +
         '<button class="btn btn-secondary" data-rt="down" data-i="' + i + '" aria-label="Move section ' + (i + 1) + ' down">&#8595;</button> ' +
         '<button class="btn btn-secondary" data-rt="rm" data-i="' + i + '" aria-label="Remove section ' + (i + 1) + '">&#215;</button></td></tr>').join('') + '</tbody></table>';
@@ -4173,6 +4227,7 @@ function _rtReadDraft() {
     box.querySelectorAll('[data-rt-f]').forEach(e => { const f = e.getAttribute('data-rt-f'); if(f === 'name' || f === 'title') d[f] = e.value; });
     box.querySelectorAll('[data-rt-h]').forEach(e => { const s = d.sections[+e.getAttribute('data-rt-h')]; if(s) s.heading = e.value; });
     box.querySelectorAll('[data-rt-x]').forEach(e => { const s = d.sections[+e.getAttribute('data-rt-x')]; if(s) s.text = e.value; });
+    { const T = __v51T(); if(T) T.readEditor(box, d); }
     box.querySelectorAll('[data-rt-d]').forEach(e => { const s = d.sections[+e.getAttribute('data-rt-d')]; if(s) { if(e.checked) s.detail = 'results'; else delete s.detail; } });
 }
 function _rtClick(ev) {
@@ -4197,6 +4252,7 @@ function _rtClick(ev) {
         _rtSave(st); _rtPaint(); return;
     }
     if(act === 'close' || act === 'cancel') { if(act === 'cancel') { _rtUI.mode = 'list'; _rtUI.draft = null; _rtPaint(); } else _rtClose(); return; }
+    if(/^v51/.test(act)) { const T = __v51T(); const msg = T ? T.act(act, pick(), b) : ''; if(msg === null) { _rtClose(); return; } _rtUI.msg = msg || ''; _rtPaint(); return; }
     if(/^v5/.test(act)) { __v5RtAction(act, pick()); return; }   /* v5-report-host-patch:R6-act */
     if(act === 'generate') { const id = pick(); _rtClose(); window.WTS_exportJobReport({ template: id }); return; }
     if(act === 'edit' || act === 'new') {
@@ -4602,8 +4658,9 @@ function __v5JobModelIn(opts, canonical) {
         if(m && m.results.length) over[page] = { title: m.title, subtitle: m.subtitle, inputs: m.inputs, results: m.results, at: _reportSnaps[page].at };
     }
     const snapOf = k => over[k] || _reportSnaps[k];
+    let __v51JCur = null;   // 5.1: blocks of the section being built
     const snapSecs = (k, detail, part) => {
-        const s = snapOf(k), ctx = __v5CtxOf(s);
+        const s = __v51Snap(snapOf(k), __v51JCur), ctx = __v5CtxOf(s);
         const tag = __v5CtxCanon(ctx) ? null : ctx;
         const add = (list, kind) => list.forEach(sec => out.push({ type: 'page', page: k, part, title: sec.title, items: sec.items, kind, ctx: tag }));
         if(detail !== 'results') add(s.inputs, 'input');
@@ -4612,6 +4669,7 @@ function __v5JobModelIn(opts, canonical) {
     let any = false;
     tpl.sections.forEach(s => {
         const head = s.heading;
+        __v51JCur = s.blocks || null;
         if(s.type === 'summary') {
             const rows = pages.map((k, i) => __v5Cells([String(i + 1).padStart(2, '0'), snapOf(k).title, __v5KeyResult(snapOf(k)), String(snapOf(k).at || '').slice(0, 16)]));
             if(wantPrism && P.html) rows.push(__v5Cells([String(pages.length + 1).padStart(2, '0'), 'PRiSM Well Test Analysis', P.key, '—']));
@@ -4639,6 +4697,8 @@ function __v5JobModelIn(opts, canonical) {
                 out.push({ type: 'prism', part: head || 'PRiSM Well Test Analysis', title: 'PRiSM well test analysis', items });
                 __V5_RT.prismExtra().forEach(sec => out.push({ type: 'prismExtra', part: head || 'PRiSM Well Test Analysis', title: sec.title, items: sec.items }));
             }
+        } else if(s.type === 'runsnap') {   /* v51-tpl-host-patch:T8 */
+            __v51RunSnapSecs(tpl).forEach(sec => out.push({ type: 'runsnap', part: head || RT_TYPES.runsnap, title: sec.title, items: sec.items }));
         } else if(__V5_RT[s.type]) {
             const list = __v5Sections(s) || [];
             if(list.length) { any = true; list.forEach(sec => out.push({ type: s.type, part: head || RT_TYPES[s.type], title: sec.title, items: sec.items })); }
@@ -4702,7 +4762,7 @@ function __v5ExportJob(r, opts) {
 function __v5Stamp(t) { return (String(t || 'report').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'report') + '_' + new Date().toISOString().slice(0, 10); }
 function __v5DocxModel(scope) {
     if(scope && scope.template) { const m = __v5JobModel({ template: scope.template, canonical: true }); return m.empty ? null : m; }
-    const m = __v5PageModel();
+    const m = __v51PageTpl(__v5PageModel());
     return (m && (m.inputs.length || m.results.length)) ? m : null;
 }
 async function __v5ExportDocx(scope) {
@@ -4730,6 +4790,7 @@ function __v5Tables(m) {   // result tables of a model → [{name, aoa}]
 function __v5ExportXLSX(scope) {
     const m = __v5DocxModel(scope);
     if(!m) { alert('Nothing to export yet.'); return Promise.resolve(false); }
+    if(__v5Built(window.WTS_xlsx)) return __v51ResultTablesXLSX(m, scope);   /* v51-xlsx-host-patch:X6 */
     if(typeof window.PRiSM_loadXLSX !== 'function') { alert('The spreadsheet library is not available.'); return Promise.resolve(false); }
     const fp = __v5FpSync(scope && scope.template ? m : (__v5CanonicalModel() || m));
     return window.PRiSM_loadXLSX().then(XL => {
@@ -4788,6 +4849,7 @@ async function __v5ReadZipText(bytes, want) {   // stored or deflated entry of a
 async function __v5CheckFile(file) {
     const buf = new Uint8Array(await file.arrayBuffer());
     let text = '';
+    { const v51 = await __v51Verify(buf); if(v51) return v51; }   /* v51-tpl-host-patch:T12 */
     if(buf[0] === 0x50 && buf[1] === 0x4b) text = (await __v5ReadZipText(buf, /^word\/footer\d*\.xml$/)) || '';
     else text = new TextDecoder().decode(buf.subarray(0, 4000000));
     const m = /Fingerprint:?\s*([0-9a-f]{16})/i.exec(text);
@@ -4834,9 +4896,9 @@ function __v5DlgHTML() {
             '<div class="wts-rt-btns"><button class="btn btn-primary" data-v5r="sign">Sign ' + (__v5UI.tpl ? 'template “' + _rEsc((_rtGet(__v5UI.tpl) || {}).name || '') + '”' : 'this page') + '</button></div>' +
             '<ul class="wts-rt-sec">' + ['prepared', 'checked', 'approved'].map(r => '<li>' + r + ': ' + (S[r] ? _rEsc(S[r].initials + ' · ' + String(S[r].at).slice(0, 16).replace('T', ' ') + ' UTC · ' + S[r].fingerprint) : '<span class="muted">—</span>') + '</li>').join('') + '</ul>';
     } else if(t === 'check') {
-        h += '<div class="muted" style="margin-top:8px">Paste the fingerprint from the footer of an exported PDF / .docx, or open a .docx. The app recomputes its reports and says whether one of them is unchanged since export. Edit detection only: it does not read edits made inside a PDF and it is not a signature.</div>' +
+        h += '<div class="muted" style="margin-top:8px">Paste the fingerprint from the footer of an exported PDF / .docx, or open a .docx. The app recomputes its reports and says whether one of them is unchanged since export. Edit detection only: it does not read edits made inside a PDF and it is not a signature. An .xlsx workbook or a JSON export with a run snapshot is compared value by value; a cell and its snapshot edited alike, with every hash recomputed, is not detected.</div>' +
             '<div style="display:flex;gap:8px;margin-top:8px"><input type="text" data-v5f="fp" maxlength="80" placeholder="Fingerprint (16 characters)" aria-label="Fingerprint"><button class="btn btn-primary" data-v5r="check">Check</button></div>' +
-            '<label style="display:block;margin-top:6px">…or open a file<input type="file" accept=".docx,.html,.htm,.txt,.pdf" data-v5f="checkfile"></label>';
+            '<label style="display:block;margin-top:6px">…or open a file<input type="file" accept=".docx,.xlsx,.json,.html,.htm,.txt,.pdf" data-v5f="checkfile"></label>';
     } else {
         h += '<div style="margin-top:8px">' + (A ? A.viewHTML() : '<span class="muted">The journal is not loaded.</span>') + '</div>';
     }
@@ -4935,13 +4997,13 @@ function __v5ResClean(v) {
 // crosscut-01: a de-DE browser's "2.400" was read as 2.4), and text whose remainder starts with a range or
 // relation ("3 – 5 minutes", "3 of 5", "2 / 3", "± 0.5") stays text (crosscut-04: Number 3, Unit "– 5 minutes").
 const _RES_REL = /^(?:[–—\-\/±<>≤≥~×x](?![a-zA-Z])|\.\.|to\b|of\b|or\b|and\b|vs\.?\b|per\s+\d)/i;
-function _resNumUnit(v) {
+function _resNumUnit(v, dc) {   /* v51-xlsx-host-patch:X5 */
     v = __v5ResClean(v); if(v === null) return null;   /* v5-report-host-patch:R7-num */
     const m = /^([-+\u2212]?(?:\d[\d,.]*\d|\d|[.,]\d+)(?:[eE][-+]?\d+)?)(?:$|\s+(.+)$|\s*([%°].*)$)/.exec(String(v == null ? '' : v).trim());
     if(!m) return null;
     const u = (m[2] || m[3] || '').trim();
     if(u && _RES_REL.test(u)) return null;
-    const n = __parseNum(m[1]);
+    const n = __parseNum(m[1], dc);
     return isFinite(n) ? { n, u } : null;
 }
 function _resultsData(model, pageKey) {
@@ -5001,6 +5063,65 @@ window.WTS_pageResults = function(root) {
     return _resultsData(collectPageReport(root || $('pgBody'), { charts:false, units:true }), page);
 };
 window.WTS_resultsToCSV = _resultsCSV;
+/* v51-xlsx-host-patch:X2 */ // 5.1 (docs/V5X-PLAN.md §5.1-4, C51-2 / C51-3): report models for workbooks, the Workbook export, chart series, the result-table .xlsx (OD51-1)
+window.WTS_resNumUnit = _resNumUnit;
+const __V51_XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+window.WTS_reportModel = {
+    page(opts) {   // the active page as exported: collectPageReport (charts, units, series) + its _resultsData; route prism → PRiSM_reportModel (it is in _REPORT_SKIP)
+        opts = opts || {};
+        if(page === 'prism') return typeof window.PRiSM_reportModel === 'function' ? window.PRiSM_reportModel(opts) : null;
+        const body = $('pgBody');
+        if(!body) return null;
+        const m = collectPageReport(body, { charts: opts.charts !== false, units: opts.units !== false, series: opts.series !== false });
+        try { m.ctx = __v5Ctx(); } catch(e) {}
+        m.route = page; m.data = _resultsData(m, page);
+        return m;
+    },
+    job(opts) { return (window.WTS_report && typeof window.WTS_report.jobModel === 'function') ? window.WTS_report.jobModel(opts || {}) : null; },
+    stored(route) {   // a captured page off screen: the in-memory snapshot cache, else the device store mirror
+        try { if(_reportSnaps[route]) return _reportSnaps[route]; } catch(e) {}
+        try { const S = window.WTS_store; if(S && !S.NOT_BUILT && typeof S.getSync === 'function') { const v = S.getSync('snap/' + route); if(v) return v; } } catch(e) {}
+        return null;
+    },
+    save(r) { return saveBlobWithDialog(new Blob([r.bytes], { type: __V51_XLSX_MIME }), r.filename || 'workbook.xlsx', [{ description: 'Workbook', accept: { [__V51_XLSX_MIME]: ['.xlsx'] } }]); }
+};
+window.exportPageXLSX = async function() {
+    const body = $('pgBody');
+    if(!body) { alert('No page content to export'); return false; }
+    const X = window.WTS_xlsx;
+    if(!X || X.NOT_BUILT || typeof X.exportPage !== 'function') { alert('The workbook writer is not available.'); return false; }
+    const m = window.WTS_reportModel.page({ charts: true, units: true, series: true });
+    if(!m || (!(m.inputs && m.inputs.length) && !(m.results && m.results.length) && !(m.sections && m.sections.length))) { alert('Nothing to export on this page yet.'); return false; }
+    const r = await X.exportPage({ model: m, route: page });
+    if(!r || !r.ok) { alert('The workbook could not be written: ' + ((r && r.errors && r.errors[0]) || 'unknown error')); return false; }
+    r.filename = _resultsFile(m, 'xlsx');
+    await window.WTS_reportModel.save(r);
+    return r;
+};
+// C51-3: a chart item gets the drawLineChart series only while the canvas still has the size it was drawn at and its id is not excluded
+// (R0-C11); the points are copied, decimated (stride max(1, ceil((n-1)/4999)), last point kept) and non-finite points become null.
+function __v51Series(cv, it) {
+    try {
+        const S = cv && cv.__wtsSeries, X = window.WTS_xlsx;
+        if(!S || S.v !== 1 || S.w !== cv.width || S.h !== cv.height || !Array.isArray(S.datasets)) return;
+        if(X && typeof X.seriesExcluded === 'function' ? X.seriesExcluded(cv.id) : /^bu_ch_/i.test(cv.id || '')) return;
+        const dec = (X && typeof X.decimate === 'function') ? X.decimate : (a => a);
+        it.series = { xLabel: String(S.xLabel || ''), yLabel: String(S.yLabel || ''), xLog: !!S.xLog, yLog: !!S.yLog,
+            datasets: S.datasets.filter(d => d && Array.isArray(d.data)).map(d => ({ label: String(d.label || ''), color: d.color || null, dash: !!(d.dash && d.dash.length),
+                data: dec(d.data).map(q => (q && isFinite(q.x) && isFinite(q.y)) ? { x: +q.x, y: +q.y } : null) })) };
+    } catch(e) { /* a series is a nicety: the item stays a picture */ }
+}
+// OD51-1 (51-D1): the 5.0 result-table .xlsx through WTS_xlsx (same sheets: the tables of __v5Tables, then Info with the fingerprint).
+function __v51ResultTablesXLSX(m, scope) {
+    const X = window.WTS_xlsx, fp = __v5FpSync(scope && scope.template ? m : (__v5CanonicalModel() || m)), at = new Date().toISOString();
+    const sheets = __v5Tables(m).slice(0, 40).map(t => ({ name: t.name, rows: t.aoa.map((r, i) => i === 0 ? r.map(v => ({ v, s: 'header' })) : r), freeze: { rows: 1 }, print: { landscape: 'auto', titleRows: 1 } }));
+    sheets.push({ name: 'Info', rows: [['Report', m.title], ['Fingerprint', fp.hex16], ['Algorithm', fp.algo], ['Exported (UTC)', at]] });
+    const r = X.build({ title: m.title, sheets, props: { title: m.title } }, { now: at });
+    if(!r || !r.ok) { alert('The workbook could not be written: ' + ((r && r.errors && r.errors[0]) || 'unknown error')); return Promise.resolve(false); }
+    __v5Journal('report', scope && scope.template ? null : page, '.xlsx exported, fingerprint ' + fp.hex16);
+    return saveBlobWithDialog(new Blob([r.bytes], { type: __V51_XLSX_MIME }), __v5Stamp(m.title) + '.xlsx', [{ description: 'Spreadsheet', accept: { [__V51_XLSX_MIME]: ['.xlsx'] } }])
+        .then(() => ({ ok: true, fingerprint: fp.hex16, sheets: r.sheets.slice(), writer: 'WTS_xlsx', bytes: r.bytes }));
+}
 window.exportPageCSV = async function() {
     const body = $('pgBody');
     if(!body) { alert('No page content to export'); return false; }
@@ -5014,7 +5135,7 @@ window.exportPageJSON = async function() {
     if(!body) { alert('No page content to export'); return false; }
     const model = collectPageReport(body, { charts:false, units:true });
     if(!model.inputs.length && !model.results.length) { alert('Nothing to export on this page yet.'); return false; }
-    const blob = new Blob([JSON.stringify(_resultsData(model, page), null, 2)], { type:'application/json' });
+    const blob = new Blob([JSON.stringify(__v51Json(_resultsData(model, page)), null, 2)], { type:'application/json' });   /* v51-tpl-host-patch:T13 */ // + runSnapshot only with wtspref_report_runsnap_json
     return saveBlobWithDialog(blob, _resultsFile(model, 'json'), [{ description:'JSON file', accept:{ 'application/json':['.json'] } }]);
 };
 // ── Copy results (header button on every calculator page) ──
