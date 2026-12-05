@@ -54,14 +54,14 @@ the testlog guide is new). 30 stale shot files re-taken (17 shots, desktop / pho
 help-shots --check now needs ≈ 6.5 GB (the harness keeps ≈ 35 MB per loaded app, as at 4.8.1 ≈ 34 MB): web-ci runs it and the accept shards
 with an 8192 MB heap.
 
-Gates (built HTML): node --check ok; smoke 351/351 (__V5_STUBS empty); accept-test --html --integration --workers 1 2,835 / 2,835 (unique by --list, 271 files, 1,489 s, 8192 MB heap);
+Gates (built HTML): node --check ok; smoke 351/351 (__V5_STUBS empty); accept-test --html --integration --workers 1 2,835 / 2,835 (unique by --list, 271 files, 1,570 s on the final head, 8192 MB heap); perf-budget --worker: real blob Worker, lm / automatch / deconv identical, start 44 ms desktop / 52 ms CPU ×4;
 wellperf-validate D17 PASS, 62/62 checks, every budget ok; welldyn-validate D17 PASS, G1–G7 (largest rate gap gasLift 0.39 %), 24/24 checks
 (X11 skipped as before); dfit-validate --quick ok; wts-calc-golden --check --time both goldens strict, 2.92 / 2.84 (≤ 4 / 6);
 wts-sim-perf ok (median of minima 1.029, pooled 1.044 ≤ 1.05; both 1.517, ck2 1.010, cushion 1.095, line 0.963); wts3d-test 147/149 (the two
 LF checks); perf-budget ok (startup ratio 9.87 ≤ 10.03; html 13,973 kB, gzip 3,958 kB); help-shots / build-user-guide / publish-site --check
 ok; ux-layout-check --web 136 checks ok; server 286/286; build-live --out + --check ok (306 files). GUI sweep: quick desktop on the 17 named
 routes 0 errors / 0 warnings; full (Metric + decimal comma passes) 1 warning (the ESD Hi-Pilot NaN, fixed) and 1 cosmetic (PRiSM imperial
-units in Metric — field units by design); --mobile on testlog 0 findings.
+units in Metric — field units by design); --mobile on testlog 0 findings; quick _header, _sidebar, esdhi (palette, Settings, Quick Report menus with all patches applied) 0 findings.
 
 Lane records (folded from the 5.0 drafts):
 
