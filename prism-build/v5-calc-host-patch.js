@@ -105,6 +105,33 @@ const EDITS = [
     { find: '<div class="rrow"><span class="rl">Pipe Reynolds No.</span><span class="rv">${fmt(Re_D,0)}</span></div>',
       replace: '<div class="rrow"><span class="rl">Pipe Reynolds No.</span><span class="rv">${r.ReD_raw<4000?fmt(r.ReD_raw,0)+\' (below 4,000: Cd at 4,000)\':fmt(Re_D,0)}</span></div>' },
   ] },
+  // ── C5 site atmospheric pressure (metering-i05 page adoption; units-48-07): the host pages' local-atmosphere fields follow the job
+  //    setting WTS_baseConditions.patm while they hold their page default (or the previous setting); a typed value still wins; with no
+  //    setting nothing changes. The page then re-runs. Turbine keeps its 14.7 default (its pinned results), recorded in the plan.
+  { id: 'C5', marker: '/* v5-calc-host-patch:C5 */', steps: [
+    { find: '// ── Pipe Sizing ──',
+      replace: L(
+        '/* v5-calc-host-patch:C5 */',
+        "const __V5_PATM = { aga3: ['a_Patm', 14.696, 'calcAGA3'], choke: ['c_patm', 14.696, 'calcChoke'], chokeflow: ['cf_patm', 14.696, 'calcChokeGas'], turbmeter: ['tm_patm', 14.7, 'calcTurbMeter'] };",
+        'let __v5PatmLast = null;',
+        'function __v5PatmAdopt(route, prevSite) {',
+        '    const m = __V5_PATM[route], B = window.WTS_baseConditions; if (!m || !B || !B.patm || typeof B.patm.get !== \'function\') return false;',
+        '    const el = $(m[0]); if (!el) return false;',
+        '    const U = window.WTS_units, site = B.patm.get();',
+        '    const cur = (U && U.runCanonical) ? U.runCanonical(() => parseFloat(el.value)) : parseFloat(el.value);',
+        '    const near = (a, b) => isFinite(a) && isFinite(b) && Math.abs(a - b) < 5e-4;',
+        '    const isDef = !isFinite(cur) || near(cur, m[1]) || (prevSite != null && near(cur, prevSite));',
+        '    const want = site == null ? m[1] : site;',
+        '    if (!isDef || near(cur, want)) return false;',
+        '    if (!(U && U.applyCanonical && U.applyCanonical(el, want) != null)) el.value = String(want);',
+        '    const f = window[m[2]]; if (typeof f === \'function\') { try { f(); } catch (e) {} }',
+        '    return true;',
+        '}',
+        "document.addEventListener('h2oil:pagechange', e => { try { __v5PatmLast = window.WTS_baseConditions.patm.get(); } catch (x) {} __v5PatmAdopt(e && e.detail && e.detail.page); });",
+        "document.addEventListener('wts:site-patm-changed', e => { const prev = __v5PatmLast; __v5PatmLast = e && e.detail ? e.detail.psia : null; __v5PatmAdopt(page, prev); });",
+        'window.WTS_v5PatmAdopt = __v5PatmAdopt;',
+        '// ── Pipe Sizing ──') },
+  ] },
 ];
 
 const count = (s, sub) => { let n = 0, i = 0; while ((i = s.indexOf(sub, i)) !== -1) { n++; i += sub.length; } return n; };

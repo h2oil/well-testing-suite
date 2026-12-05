@@ -411,4 +411,23 @@ module.exports = [
       } finally { t.dispose(); }
     },
   },
+  {
+    name: 'V5 M23 host pages follow the site atmospheric pressure (host patch C5): AGA-3 at its 14.696 default adopts 12.2 psia and re-runs (Pf1 = Ps + 12.2), a typed 13.0 is kept, clearing the setting restores the default; Metric shows kPa(a)',
+    wp: WP, opts: { hostPatches: ['v5-calc'] },
+    run(app, assert) {
+      const w = app.win, B = w.WTS_baseConditions.patm;
+      app.hook.nav('aga3'); app.flush(5); w.calcAGA3();
+      B.set(12.2); app.flush(2);
+      assert.strictEqual(String(app.el('a_Patm').value), '12.2', 'field adopted the site value');
+      const r = w.WTS_aga3_compute(app.toWin({ D: 4.026, d: 2, hw: 50, Ps: 500, TfF: 60, SG: 0.65, Patm: parseFloat(app.el('a_Patm').value) }));
+      assert.near(r.Pf1, 512.2, 1e-9, 'Pf1 = Ps + site atmosphere');
+      app.el('a_Patm').value = '13.0'; B.set(12.5); app.flush(2);
+      assert.strictEqual(String(app.el('a_Patm').value), '13.0', 'a typed value wins');
+      app.el('a_Patm').value = '12.5'; B.set(null); app.flush(2);
+      assert.strictEqual(String(app.el('a_Patm').value), '14.696', 'cleared → the page default');
+      B.set(12.2); app.hook.nav('home'); app.flush(2); w.WTS_units.setSystem('metric'); app.hook.nav('aga3'); app.flush(5);
+      assert.near(parseFloat(app.el('a_Patm').value), 12.2 * 6.89476, 0.06, 'Metric kPa(a): ' + app.el('a_Patm').value);
+      w.WTS_units.setSystem('imperial'); B.set(null);
+    },
+  },
 ];
