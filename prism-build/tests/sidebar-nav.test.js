@@ -48,6 +48,8 @@ module.exports = [
       assert.deepStrictEqual(Array.from(grp(app, 'Live Data').querySelectorAll('.nav-btn[data-p]')).map((b) => b.getAttribute('data-p')), ['wellos', 'modbus', 'historian']);
       assert.strictEqual(rows(grp(app, 'Production & Reservoir'))[0].getAttribute('data-p'), 'prism', 'PRiSM heads its group');
       assert.strictEqual(rows(grp(app, 'Well Test & Flowlines'))[0].getAttribute('data-p'), 'wts', 'the simulator heads its group');
+      // 5.0 (docs/V5-PLAN.md §6 O5, fixture L8-NAV): Test Data Sheet right after the simulator, 7 of 8 rows
+      assert.deepStrictEqual(rows(grp(app, 'Well Test & Flowlines')).map((b) => b.getAttribute('data-p')), ['wts', 'testlog', 'bottomsup', 'casing', 'flowline', 'lineheat', 'pipesz'], 'Well Test & Flowlines: 7 rows');
       assert.ok(!app.find('#sidebar .nav-group .nav-btn[data-p="releasenotes"]'), 'Release Notes not listed in a group');
       // plug-ins land in their place inside the group (host order), not at its end
       const mc = Array.from(grp(app, 'Metering & Chokes').querySelectorAll('.nav-btn')).map((b) => b.getAttribute('data-p') || 'hub:' + b.getAttribute('data-hub'));

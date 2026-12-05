@@ -635,8 +635,8 @@ and Quick Report capture; no host edits are needed. Test it with
   Windows working copy uses CRLF and the inject scripts detect which one is in use. On Linux/macOS,
   write LF. Do not run `sed -i` on the HTML; edit it with an editor or a small Node script.
 - `.gitattributes` keeps `*.sh` files LF on every platform (the bridge installer must run in bash).
-- `ios-app/www/index.html` is generated: the `ios-sync.yml` workflow regenerates it on pushes to
-  `master` / `dev`, and Xcode Cloud regenerates it again before each archive.
+- `ios-app/www/index.html` is generated: the `ios-sync.yml` workflow regenerates it on `master` after the
+  web checks (`web-ci.yml`) passed, and Xcode Cloud regenerates it again before each archive.
 
 ---
 

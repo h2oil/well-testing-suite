@@ -1,17 +1,17 @@
 {
-  "date": "2026-11-07",
+  "date": "2026-12-05",
   "bytes": {
-    "html": 9956802,
-    "www": 9976136,
-    "mainScript": 9886735,
-    "htmlGzip": 2782820
+    "html": 13569056,
+    "www": 13233130,
+    "mainScript": 13485866,
+    "htmlGzip": 3835439
   },
-  "compileMs": 123.2,
-  "startupMs": 93.9,
-  "startupMinMs": 83.4,
+  "compileMs": 160.5,
+  "startupMs": 110.5,
+  "startupMinMs": 94.1,
   "firstIdleMs": 0,
-  "calibMs": 12.27,
-  "startupRatio": 6.8,
+  "calibMs": 12.66,
+  "startupRatio": 7.43,
   "runs": 7,
   "loadErrors": 0
 }

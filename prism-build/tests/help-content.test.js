@@ -100,6 +100,10 @@ const CAPS = {
 // Tasks 10–16 → 10–17.
 const SUM_CAP = 392.5 * KB, GZIP_CAP = 136.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
+// 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
+// funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
+const GUIDE_PENDING = ['testlog'];
+const guidePending = (app, r) => GUIDE_PENDING.includes(r);
 const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'];
 // §4.1: manual examples only for the simulator, PRiSM fits, Live Data and Overview (buildup and cheminj have pure engines)
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
@@ -698,9 +702,9 @@ const TESTS = [
       });
       Object.keys(GROUP_LABEL).forEach((k) => {
         if (!present.has(k)) return;
-        Object.keys(groupOf).filter((r) => groupOf[r] === GROUP_LABEL[k] && !NOT_ROUTES.includes(r)).forEach((r) => { if (!C.guides[r]) issues.push(GROUP_LABEL[k] + ': no guide for ' + r); });
+        Object.keys(groupOf).filter((r) => groupOf[r] === GROUP_LABEL[k] && !NOT_ROUTES.includes(r) && !guidePending(app, r)).forEach((r) => { if (!C.guides[r]) issues.push(GROUP_LABEL[k] + ': no guide for ' + r); });
       });
-      if (CONTENT_FILES.every((f) => fs.existsSync(path.join(BUILD, f)))) ctx.routes.forEach((r) => { if (!C.guides[r]) issues.push('no guide for live route ' + r); });
+      if (CONTENT_FILES.every((f) => fs.existsSync(path.join(BUILD, f)))) ctx.routes.forEach((r) => { if (!C.guides[r] && !guidePending(app, r)) issues.push('no guide for live route ' + r); });
       Object.keys(C.guides).forEach((r) => {
         if (!ctx.routes.has(r)) return;
         const g = Object.assign({}, C.guides[r]);

@@ -1559,7 +1559,10 @@ G.PRiSM_openExternalBuildup = function PRiSM_openExternalBuildup(o) {
 // gasOpts / rateSkin / deliverability: gas & deliverability (52-prism-gas.js).
 var STATE_FIELDS = ['model', 'params', 'paramFreeze', 'phys', 'tcMatch', 'activePlot', 'activePeriod',
                     'bourdetL', 'timeFn', 'lastFit', 'semilog', 'analysisKeyResults', 'fieldTools',
-                    'fits', 'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability', 'dfit'];
+                    'fits', 'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability', 'dfit',
+                    // 5.0 Wave 0 (docs/V5-PLAN.md §3.3 / §3.4): test design (39-prism-design), material balance (52-prism-matbal),
+                    // decline type-curve match (35-rta-tc) — absent until their lanes write them (a missing field restores as before)
+                    'design', 'matbal', 'rtaMatch'];
 
 G.PRiSM_saveState = function PRiSM_saveState() {
     var st = G.PRiSM_state;
@@ -1615,7 +1618,8 @@ G.PRiSM_restoreState = function PRiSM_restoreState(obj) {
     if (Array.isArray(snap.fits)) st.fits = snap.fits;
     // Workspace-mode state (DFIT: tests, inputs, picks and summaries; plain object).
     if (snap.dfit && typeof snap.dfit === 'object' && !Array.isArray(snap.dfit)) st.dfit = snap.dfit;
-    ['fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability'].forEach(function (k) {
+    ['fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability',
+     'design', 'matbal', 'rtaMatch'].forEach(function (k) {   // 5.0 Wave 0: plain objects of L3 / L4 (absent = as before)
         if (snap[k] && typeof snap[k] === 'object' && !Array.isArray(snap[k])) st[k] = snap[k];
     });
     // Legacy field stays neutral: fits never live in st.match.
@@ -6005,6 +6009,30 @@ if (typeof G.addEventListener === 'function' && !G.__prismWp12Listeners) {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 35-rta-tc ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/35-rta-tc.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.4, fixture _v5-l4-shapes.js). Lane L4 replaces this file.
+// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_rtaTC' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L4)'], warnings: [] }; }
+    if (G.PRiSM_rtaTC && !G.PRiSM_rtaTC.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.stems = function () { return NB('stems'); };
+    ns.match = function () { return NB('match'); };
+    ns.qc = function () { return NB('qc'); };
+    G.PRiSM_rtaTC = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('PRiSM_rtaTC') === -1) G.__V5_STUBS.push('PRiSM_rtaTC');
+})();
+
+// ─── END 35-rta-tc ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 36-report ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -7087,6 +7115,7 @@ function _blocksHTML(blocks, pdf, sid) {
 // window.PRiSM_reportSections = [fn(model) → null | {id, title, order,
 // kv:[[label, text]], table:{head:[], rows:[[text]]}, notes:[text]}].
 // Every string is plain text (escaped here).
+if (!Array.isArray(G.PRiSM_reportSectionsExtra)) G.PRiSM_reportSectionsExtra = [];   // 5.0 Wave 0 hook (array, merged never replaced)
 function _extraSections(model) {
     var reg = Array.isArray(G.PRiSM_reportSections) ? G.PRiSM_reportSections : [];
     var out = [];
@@ -7110,6 +7139,17 @@ function _extraSections(model) {
             notes: Array.isArray(s.notes) ? s.notes.map(String) : [],
             blocks: _normBlocks(s.blocks)
         });
+    });
+    // 5.0 Wave 0 (docs/V5-PLAN.md §3.7): window.PRiSM_reportSectionsExtra = [{id, title, order, when() → boolean, blocks() → the
+    // block list of _normBlocks}] — L3 (design, matbal) / L4 (rtaMatch) register here and never edit this file. Empty = no change.
+    var ext5 = Array.isArray(G.PRiSM_reportSectionsExtra) ? G.PRiSM_reportSectionsExtra : [];
+    ext5.forEach(function (e) {
+        if (!e || typeof e !== 'object' || !e.title || typeof e.blocks !== 'function') return;
+        try {
+            if (typeof e.when === 'function' && !e.when(model)) return;
+            out.push({ id: String(e.id || ''), title: String(e.title), order: _isNum(e.order) ? e.order : 100, kv: [], table: null, notes: [],
+                       blocks: _normBlocks(e.blocks(model)) });
+        } catch (eX) { _warn('[report] PRiSM_reportSectionsExtra ' + String(e.id) + ' failed', eX); }
     });
     out.sort(function (a, b) { return a.order - b.order; });
     return out;
@@ -12201,6 +12241,28 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 39-prism-design ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/39-prism-design.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.3, fixture _v5-l3-shapes.js). Lane L3 replaces this file.
+// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_design' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L3)'], warnings: [] }; }
+    if (G.PRiSM_design && !G.PRiSM_design.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.plan = function () { return NB('plan'); };
+    G.PRiSM_design = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('PRiSM_design') === -1) G.__V5_STUBS.push('PRiSM_design');
+})();
+
+// ─── END 39-prism-design ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 51-prism-workspace ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // =============================================================================
@@ -14138,6 +14200,30 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 })();
 
 // ─── END 52-prism-gas ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 52-prism-matbal ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/52-prism-matbal.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.3, fixture _v5-l3-shapes.js). Lane L3 replaces this file.
+// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_matbal' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L3)'], warnings: [] }; }
+    if (G.PRiSM_matbal && !G.PRiSM_matbal.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.oil = function () { return NB('oil'); };
+    ns.gas = function () { return NB('gas'); };
+    ns.aquifer = function () { return NB('aquifer'); };
+    G.PRiSM_matbal = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('PRiSM_matbal') === -1) G.__V5_STUBS.push('PRiSM_matbal');
+})();
+
+// ─── END 52-prism-matbal ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════

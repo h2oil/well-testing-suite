@@ -1536,7 +1536,10 @@ G.PRiSM_openExternalBuildup = function PRiSM_openExternalBuildup(o) {
 // gasOpts / rateSkin / deliverability: gas & deliverability (52-prism-gas.js).
 var STATE_FIELDS = ['model', 'params', 'paramFreeze', 'phys', 'tcMatch', 'activePlot', 'activePeriod',
                     'bourdetL', 'timeFn', 'lastFit', 'semilog', 'analysisKeyResults', 'fieldTools',
-                    'fits', 'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability', 'dfit'];
+                    'fits', 'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability', 'dfit',
+                    // 5.0 Wave 0 (docs/V5-PLAN.md §3.3 / §3.4): test design (39-prism-design), material balance (52-prism-matbal),
+                    // decline type-curve match (35-rta-tc) — absent until their lanes write them (a missing field restores as before)
+                    'design', 'matbal', 'rtaMatch'];
 
 G.PRiSM_saveState = function PRiSM_saveState() {
     var st = G.PRiSM_state;
@@ -1592,7 +1595,8 @@ G.PRiSM_restoreState = function PRiSM_restoreState(obj) {
     if (Array.isArray(snap.fits)) st.fits = snap.fits;
     // Workspace-mode state (DFIT: tests, inputs, picks and summaries; plain object).
     if (snap.dfit && typeof snap.dfit === 'object' && !Array.isArray(snap.dfit)) st.dfit = snap.dfit;
-    ['fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability'].forEach(function (k) {
+    ['fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability',
+     'design', 'matbal', 'rtaMatch'].forEach(function (k) {   // 5.0 Wave 0: plain objects of L3 / L4 (absent = as before)
         if (snap[k] && typeof snap[k] === 'object' && !Array.isArray(snap[k])) st[k] = snap[k];
     });
     // Legacy field stays neutral: fits never live in st.match.

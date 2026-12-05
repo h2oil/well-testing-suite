@@ -293,7 +293,9 @@
                       // they are never dropped by the EXTRA_MAX_CHARS limit.
                       'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability',
                       // workspace-mode state (DFIT tests, inputs, picks, summaries)
-                      'dfit'];
+                      'dfit',
+                      // 5.0 Wave 0: test design (L3), material balance (L3), decline type-curve match (L4)
+                      'design', 'matbal', 'rtaMatch'];
     var PRISM_SKIP = { presets: 1, match: 1, modelCurve: 1, modelCurveData: 1, autoMatchStatus: 1,
                        project: 1, activeModel: 1, autoMatchTopN: 1, pvt: 1, crop: 1 };
     var EXTRA_MAX_CHARS = 200000;

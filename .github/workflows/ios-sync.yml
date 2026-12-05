@@ -5,16 +5,12 @@ name: Sync iOS www from main HTML
 # needing Node installed or any manual sync step.
 
 on:
-  push:
-    branches:
-      - main
-      - master
-      - dev
-    paths:
-      - 'well-testing-app.html'
-      - 'ios-app/ios-additions/**'
-      - 'ios-app/scripts/sync-from-main.js'
-      - 'help/**'                    # Help screenshots / user guide → ios-app/www/help (sync step 8)
+  # 5.0 Wave 0 (audit health-10 / health-14): only after "Web app checks" passed on master (the old trigger listed a
+  # branch 'dev' that does not exist — the branch is 'Dev' — and synced before any check ran).
+  workflow_run:
+    workflows: ['Web app checks']
+    types: [completed]
+    branches: [master]
   workflow_dispatch:  # manual trigger
 
 permissions:
@@ -22,6 +18,7 @@ permissions:
 
 jobs:
   sync:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -29,12 +26,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          ref: master
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Run sync-from-main
         working-directory: ios-app

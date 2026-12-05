@@ -1078,6 +1078,7 @@ function _blocksHTML(blocks, pdf, sid) {
 // window.PRiSM_reportSections = [fn(model) → null | {id, title, order,
 // kv:[[label, text]], table:{head:[], rows:[[text]]}, notes:[text]}].
 // Every string is plain text (escaped here).
+if (!Array.isArray(G.PRiSM_reportSectionsExtra)) G.PRiSM_reportSectionsExtra = [];   // 5.0 Wave 0 hook (array, merged never replaced)
 function _extraSections(model) {
     var reg = Array.isArray(G.PRiSM_reportSections) ? G.PRiSM_reportSections : [];
     var out = [];
@@ -1101,6 +1102,17 @@ function _extraSections(model) {
             notes: Array.isArray(s.notes) ? s.notes.map(String) : [],
             blocks: _normBlocks(s.blocks)
         });
+    });
+    // 5.0 Wave 0 (docs/V5-PLAN.md §3.7): window.PRiSM_reportSectionsExtra = [{id, title, order, when() → boolean, blocks() → the
+    // block list of _normBlocks}] — L3 (design, matbal) / L4 (rtaMatch) register here and never edit this file. Empty = no change.
+    var ext5 = Array.isArray(G.PRiSM_reportSectionsExtra) ? G.PRiSM_reportSectionsExtra : [];
+    ext5.forEach(function (e) {
+        if (!e || typeof e !== 'object' || !e.title || typeof e.blocks !== 'function') return;
+        try {
+            if (typeof e.when === 'function' && !e.when(model)) return;
+            out.push({ id: String(e.id || ''), title: String(e.title), order: _isNum(e.order) ? e.order : 100, kv: [], table: null, notes: [],
+                       blocks: _normBlocks(e.blocks(model)) });
+        } catch (eX) { _warn('[report] PRiSM_reportSectionsExtra ' + String(e.id) + ' failed', eX); }
     });
     out.sort(function (a, b) { return a.order - b.order; });
     return out;
