@@ -1737,6 +1737,8 @@
         bourdet: bourdet,
         localLogSlope: localLogSlope,
         findIARFWindow: findIARFWindow,
+        logThinIdx: _logThinIdx,          // 5.0 (L4): large-record window search
+        N_THIN: N_THIN,
         supX: supX,
         linfit: linfit,
         postDrawHook: _postDraw,
