@@ -31,6 +31,7 @@ function mount(app) {
   body.innerHTML = app.win.WTS_integrity_ext.tsf.tabHtml(4);
   return app.win.WTS_integrity_ext.tsf;
 }
+const nost = (h) => String(h).replace(/ style="[^"]*"/g, '');   // 5.2 integration: verdict colours are inline styles, serialised differently by the DOM
 const rec = (app) => J(app.win.WTS_wp_model.read().integrity);
 const text = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
@@ -53,7 +54,7 @@ module.exports = [
       const e = app.el('ig_tsf_s1_thp_psig'); assert.ok(e, 'step row input'); e.value = '5000'; assert.strictEqual(X.change(e), true);
       const out = X.render(null), html = out.html, t = text(html);
       F.RBOX_TITLES.slice(4, 8).forEach((title) => assert.ok(html.indexOf('<div class="rbox-title">' + title + '</div>') >= 0, 'rbox ' + title));
-      assert.strictEqual(app.el('ig_tsf_res').innerHTML, html, 'rendered into #ig_tsf_res');
+      assert.strictEqual(nost(app.el('ig_tsf_res').innerHTML), nost(html), 'rendered into #ig_tsf_res');
       assert.ok(t.indexOf('provisional — not verified against a published example') >= 0 && t.indexOf('screening — not a design certification') >= 0, 'labels');
       const r = W.WTS_wp_integrity.stringForces(W.WTS_wp_model.read(), rec(app).steps);
       const s1 = r.steps[1];
@@ -200,7 +201,7 @@ module.exports = [
       body.innerHTML = X.tabHtml(4) + '<div id="ig_res"><div id="ig_res_tsf"></div></div>';
       const M = W.WTS_wp_model.read(), m2 = J(M); m2.integrity.steps[1].thp_psig = 5000;
       const out = X.render({ model: m2, box: (n) => app.el('ig_res_' + n) });
-      assert.strictEqual(app.el('ig_res_tsf').innerHTML, out.html, 'host box filled');
+      assert.strictEqual(nost(app.el('ig_res_tsf').innerHTML), nost(out.html), 'host box filled');
       assert.strictEqual(app.el('ig_tsf_res').innerHTML, '', 'fallback box empty');
       assert.ok(text(out.html).indexOf(W.WTS_numFormat.format(-88.9232, 0, 2)) >= 0, 'ctx.model used (the +5,000 psi step: −88.92 in)');
       X.render(null);

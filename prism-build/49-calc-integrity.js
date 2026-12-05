@@ -47,7 +47,10 @@
         var IV = G.WTS_wp_integrity, cap = (IV && IV.CAP_BYTES > 0) ? IV.CAP_BYTES : 24576, bytes = JSON.stringify(R).length;
         if (IV && typeof IV.validateRec === 'function') { try { var vr = IV.validateRec(R); if (vr && vr.ok === false && vr.code !== 'NOT_BUILT') bytes = Math.max(bytes, cap + 1); else if (vr && vr.bytes > 0) bytes = vr.bytes; } catch (e) { /* the size rule below still applies */ } }
         if (bytes > cap) return { ok: false, code: 'INTEGRITY_TOO_BIG', errors: ['integrity: ' + Math.round(bytes / 1024) + ' kB is above the 24 kB limit — nothing was written'], warnings: [], keys: keys, bytes: bytes };
-        var r = Mm.write({ integrity: R });
+        // (5.2 integration) the page treats a write through this writer as its own (no extension reset, no repaint of panes ① / ②)
+        var PG = G.WTS_integrity_page, r;
+        PG.busy = (PG.busy || 0) + 1;
+        try { r = Mm.write({ integrity: R }); } finally { PG.busy -= 1; }
         if (r && r.ok && typeof document !== 'undefined' && document && typeof document.dispatchEvent === 'function') {
             var ev = null, detail = { keys: keys.slice() };
             try {
@@ -304,13 +307,22 @@
         (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; }).slice(0, 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(w.msg) + '</div>'; });
         return h + '</div>';
     }
+    // Notes: the base text, then each extension's notes() lines packed whole into further Notes boxes of ≤ 590 characters (the report keeps a
+    // titled note only up to 600). An extension that renders its own Notes box in its result slot sets ownNotes:true and is not repeated here.
+    // (5.2 integration: one box cut at 590 dropped the test-string and APB lines mid-sentence.)
     function _notes() {
         var extra = [];
-        _ext('notes').forEach(function (n) { if (Array.isArray(n)) n.forEach(function (t) { if (t) extra.push(String(t)); }); });
+        _exts().forEach(function (e) {
+            if (e.x.ownNotes || typeof e.x.notes !== 'function') return;
+            var n = null; try { n = e.x.notes(); } catch (err) { if (typeof console !== 'undefined') console.warn('[integrity] extension ' + e.name + '.notes: ' + (err && err.message)); }
+            if (Array.isArray(n)) n.forEach(function (t) { if (t) extra.push(String(t).slice(0, 580)); });
+        });
         var t = SCREEN + '. Methods ' + PROVISIONAL + ': Barlow burst (87.5 % wall, assumed), collapse only as entered (never derived), von Mises with Lamé stresses at the inner wall, ' +
             'as-landed pressure-area axial loads, dogleg bending 218.166·OD·DLS, design factors 1.10 / 1.00 / 1.30 / 1.25 assumed. Axial > 0 = tension; ΔP = p_i − p_o.';
-        if (extra.length) t = (t + ' ' + extra.join(' ')).slice(0, 590);
-        return '<div class="ig-notes"><b>Notes</b> ' + _esc(t) + '</div>';
+        var boxes = [t], cur = '';
+        extra.forEach(function (x) { if (cur && (cur + ' ' + x).length > 580) { boxes.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; });
+        if (cur) boxes.push(cur);
+        return boxes.map(function (b) { return '<div class="ig-notes"><b>Notes</b> ' + _esc(b) + '</div>'; }).join('');
     }
     function _drawTri(T, P) {
         var cv = _byId('ig_tri_cv'); if (!cv || !T || !T.ok || typeof cv.getContext !== 'function') return;
@@ -382,9 +394,10 @@
                 T = P && P.rating && P.rating.ok ? NS.triaxial(P.rating, pts, L.df) : null;
             }
             ST.T = T;
+            // the extension slots follow their tab (an ext's optional tab: 4 | 5, else name order) so the result boxes keep the frozen order (5.2 integration)
             var C50 = null; if (typeof NS.compute === 'function') { try { C50 = NS.compute(M); } catch (e) { C50 = null; } }
             html = _ratingsBox(L) + _casesBox(L, 'casing') + _casesBox(L, 'tubing') + _triBox(L, T, P || { idx: 0, kind: '', od_in: '' }) +
-                _exts().map(function (e) { return '<div id="ig_res_' + _esc(e.name) + '"></div>'; }).join('') + _summaryBox(L, C50 && C50.ok ? C50 : null);
+                _exts().map(function (e, i) { return { e: e, k: (typeof e.x.tab === 'number' ? e.x.tab : 99) * 1000 + i }; }).sort(function (p, q) { return p.k - q.k; }).map(function (p) { return '<div id="ig_res_' + _esc(p.e.name) + '"></div>'; }).join('') + _summaryBox(L, C50 && C50.ok ? C50 : null);
         }
         if (res) {
             res.innerHTML = html + _notes();
@@ -392,6 +405,17 @@
             var p3 = _byId('ig_pn_3'); if (p3 && L.ok && !_byId('ig_plotStr_keep')) { /* the plot selector follows the strings */ var cur = _scalar('ig_plotStr'); p3.innerHTML = _pane3(L); var e = _byId('ig_plotStr'); if (e && cur) e.value = cur; }
             var ctx = { model: M, loads: L, triaxial: T, state: state, box: function (name) { return _byId('ig_res_' + name); }, units: { dv: _dv, lab: _lab, fmt: _fmt } };
             _ext('render', ctx);
+            // ⑥ Summary lists every verdict: the worst annulus of the APB extension joins the summary box (5.2 integration)
+            var wst = state.apb && state.apb.worst;
+            if (L.ok && wst && wst.name && typeof document !== 'undefined' && document.createElement) {
+                var sb = null; (res.querySelectorAll ? Array.prototype.slice.call(res.querySelectorAll('.rbox')) : []).forEach(function (b) { var t = b.querySelector && b.querySelector('.rbox-title'); if (t && t.textContent === RB.summary) sb = b; });
+                if (sb) {
+                    var row = document.createElement('div');
+                    row.innerHTML = _rrow('Annulus pressure build-up (worst annulus)', _esc('Annulus ' + wst.name + ': ') + (_fin(wst.pMax_psig) ? _u(wst.pMax_psig, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) : '—') +
+                        (_fin(wst.allowable) ? ' vs ' + _u(wst.allowable, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + ' allowed' : '') + ' ' + (wst.verdict === 'warn' ? '⚠' : (VERD[wst.verdict] || '')));
+                    if (row.firstChild) sb.appendChild(row.firstChild);
+                }
+            }
         }
         G.WTS_state.integrity = state;
         return state;
@@ -532,7 +556,7 @@
         }).join('') + '</div>';
         var ext = function (n) { var h = _ext('tabHtml', n).filter(function (x) { return typeof x === 'string' && x; }).join(''); return h || '<div class="info-bar">Not available in this build.</div>'; };
         body.innerHTML = '<div id="ig_root"><style>#ig_root .wp-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}#ig_root .wp-tabs button{padding:4px 10px;border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:4px;cursor:pointer}' +
-            '#ig_root .wp-tabs button[aria-selected=true]{background:var(--accent);color:#fff}#ig_root .ig-notes{margin-top:8px;font-size:12px}#ig_root canvas{max-width:100%}#ig_root .ig-tw{overflow-x:auto;max-width:100%}#ig_root .dtable td,#ig_root .dtable th{white-space:nowrap}</style>' +
+            '#ig_root .wp-tabs button[aria-selected=true]{background:var(--accent);color:#fff}#ig_root .ig-notes{margin-top:8px;font-size:12px}#ig_root canvas{max-width:100%}#ig_root .ig-tw,#ig_root .wp-tw{overflow-x:auto;max-width:100%}#ig_root .wp-v{font-size:12.5px;line-height:1.45;padding:4px 0}#ig_root .dtable td,#ig_root .dtable th{white-space:nowrap}</style>' +
             '<div class="info-bar" style="margin-bottom:8px">Screening checks on the well of Well Performance — ' + _esc(SCREEN) + '; ' + _esc(PROVISIONAL) + '.</div>' + tabs +
             '<div id="ig_pn_1" role="tabpanel" aria-labelledby="ig_tab_1" data-no-persist></div>' +
             '<div id="ig_pn_2" role="tabpanel" aria-labelledby="ig_tab_2" data-no-persist hidden></div>' +
@@ -551,7 +575,7 @@
     function _onPage() { return !!_byId('ig_root'); }
     if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
         document.addEventListener('wts:unit-system-changed', function () { if (_onPage()) { _paint(); G.calcIntegrity(); } });
-        document.addEventListener('wts:wellperf-model-changed', function () { if (!_onPage()) return; if (!ST.selfWrite) { _ext('reset'); _paint(); } G.calcIntegrity(); });
+        document.addEventListener('wts:wellperf-model-changed', function () { if (!_onPage()) return; if (!ST.selfWrite && !(G.WTS_integrity_page && G.WTS_integrity_page.busy > 0)) { _ext('reset'); _paint(); } G.calcIntegrity(); });
     }
     G.calcIntegrity = calcIntegrity;
     G.WTS_integrity_page.csv = csv;

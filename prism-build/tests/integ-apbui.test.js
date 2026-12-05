@@ -9,7 +9,7 @@
 //       are kept; the chain Add / Remove / kind change; ≤ 20 steps.
 //   AU4 verdict lines: no inner collapse rating → ⚠ "collapse rating needed" (never ✓); a rigid annulus → ✗; initial pressure / temperature scalars.
 //   AU5 Metric and decimal comma: labels (kPa, m³, °C, 1/°C) and an edit in Metric stores the canonical field value (m³ → bbl, °C ΔT → °F ΔT).
-//   AU6 csv(), notes(), worst(), reset(); no pending timer after the edits.
+//   AU6 csv(), notes(), worst(), reset() (drops the cache, never writes — 5.2 integration); no pending timer after the edits.
 'use strict';
 
 const F = require('./_v5x-52-shapes.js');
@@ -201,9 +201,12 @@ module.exports = [
       const n = X.notes().join(' ');
       ['B_w correlation', 'floored at 0 psig', 'assumption', 'uncoupled', 'steady', 'collapse rating needed'].forEach((s) => assert.ok(n.indexOf(s) !== -1, 'notes: ' + s));
       const w = X.worst(); assert.strictEqual(w.name, 'A'); assert.strictEqual(w.verdict, 'ok'); near(assert, w.pMax_psig, 5993.63, 0.01, 'worst');
+      const before = J(W.WTS_wp_model.read().integrity.apb);
       X.reset();
+      // 5.2 integration: reset() is the page's "another writer changed the model" hook (project open, well switch) — it drops the cached run and
+      // never writes, so the stored rows of a just-opened project survive
       const I = W.WTS_wp_model.read().integrity;
-      assert.deepStrictEqual(J(I.apb), { annuli: [], chain: [] }, 'reset clears the APB rows'); assert.ok(Array.isArray(I.annuli) && I.annuli.length === 1, '5.0 annuli kept');
+      assert.deepStrictEqual(J(I.apb), before, 'reset keeps the stored APB rows'); assert.ok(Array.isArray(I.annuli) && I.annuli.length === 1, '5.0 annuli kept');
       app.flush(6000);
       assert.strictEqual(app.pendingTimers(), 0, 'no pending timer');
     },

@@ -190,11 +190,11 @@
                 h += '<div class="rrow"><span class="rl">Annulus ' + _esc(a.name) + ' volume</span><span class="rv">' + _esc(_fmt(_dv(a.V_bbl, 'volume'), 2)) + ' ' + _esc(_lab('volume', 'bbl')) + ' (' + (a.Vsource === 'user' ? 'entered' : 'from the strings') + ')</span></div>';
                 if (a.props) h += '<div class="rrow"><span class="rl">α / c / c_ann</span><span class="rv">' + _esc(_sci(_dv(a.props.alpha, 'alpha'))) + ' ' + _esc(_lab('alpha')) + ' · ' + _esc(_sci(_dv(a.props.c, 'compressibility'))) + ' · ' + _esc(_sci(_dv(a.c_ann, 'compressibility'))) + ' ' + _esc(_lab('compressibility', '1/psi')) + ' (' + (a.props.source === 'user' ? 'entered' : 'B_w correlation') + ', ballooning ' + _esc(a.ballooning) + ')</span></div>';
                 if ((a.steps || []).length) {
-                    h += '<table class="dtable"><thead><tr><th>#</th><th>Step</th><th>ΔT (' + _esc(_lab('tempDelta', '°F')) + ')</th><th>T (' + _esc(_lab('temperature', '°F')) + ')</th><th>p (' + _esc(_lab('pressureG', 'psig')) + ')</th><th>Bleed (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Top-up (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Note</th></tr></thead><tbody>' +
+                    h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>#</th><th>Step</th><th>ΔT (' + _esc(_lab('tempDelta', '°F')) + ')</th><th>T (' + _esc(_lab('temperature', '°F')) + ')</th><th>p (' + _esc(_lab('pressureG', 'psig')) + ')</th><th>Bleed (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Top-up (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Note</th></tr></thead><tbody>' +
                         a.steps.map(function (s, i) {
                             return '<tr><td class="num">' + (i + 1) + '</td><td>' + _esc(s.kind) + '</td><td class="num">' + _esc(_fmt(_dv(s.dT, 'tempDelta'), 1)) + '</td><td class="num">' + _esc(_fmt(_dv(s.T_F, 'temperature'), 1)) + '</td><td class="num">' + _esc(_fmt(_dv(s.p_psig, 'pressureG'), 1)) + '</td><td class="num">' + (s.bleed_bbl ? _esc(_fmt(_dv(s.bleed_bbl, 'volume'), 3)) : '') + '</td><td class="num">' + (s.topUp_bbl ? _esc(_fmt(_dv(s.topUp_bbl, 'volume'), 3)) : '') + '</td><td>' +
                                 (s.vacuum ? 'vacuum — floored at 0 ' + _esc(_lab('pressureG', 'psig')) + ' (assumption)' : '') + '</td></tr>';
-                        }).join('') + '</tbody></table>';
+                        }).join('') + '</tbody></table></div>';
                 }
                 var L = a.limit;
                 if (L) {
@@ -207,13 +207,28 @@
             });
             (r.errors || []).forEach(function (e) { h += '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc(e) + '</div>'; });
         }
-        h += '<div><b>Notes</b> ' + _esc(notes().join(' ')) + '</div>';
+        // the report keeps a titled note only up to 600 characters: pack the lines whole into boxes of ≤ 580 (5.2 integration)
+        var nb = [], nc = ''; notes().forEach(function (x) { if (nc && (nc + ' ' + x).length > 580) { nb.push(nc); nc = x; } else nc = nc ? nc + ' ' + x : x; }); if (nc) nb.push(nc);
+        nb.forEach(function (x) { h += '<div><b>Notes</b> ' + _esc(x) + '</div>'; });
         h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(prov) + ' — ' + _esc(scr) + '.</div></div>';
         return h;
     }
 
     // ── extension hooks ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    function render(ctx) { void ctx; _render(false); }
+    // render(ctx): on the page the results go into the host slot ctx.box('apb') (= #ig_apb_res moved into #ig_res, so they stay visible on every
+    // tab and reach the report and the "Well Integrity Check" template) and the worst annulus is handed to WTS_state.integrity.apb.worst
+    // (5.2 integration: the box sat in the hidden tab-⑤ pane and the worst value was never published); without a host the tab keeps its own box
+    function render(ctx) {
+        var hb = null;
+        try { hb = ctx && typeof ctx.box === 'function' ? ctx.box('apb') : null; } catch (e) { hb = null; }
+        if (hb) {
+            var old = _byId('ig_apb_res');
+            if (old && !(hb.contains && hb.contains(old)) && old.parentNode) old.parentNode.removeChild(old);
+            if (!_byId('ig_apb_res')) hb.innerHTML = '<div id="ig_apb_res"></div>';
+        }
+        _render(false);
+        if (ctx && ctx.state && typeof ctx.state === 'object') { try { ctx.state.apb = ctx.state.apb || {}; ctx.state.apb.worst = worst(); } catch (e) { /* the page publishes null */ } }
+    }
     // force: rebuild the card even when a control inside it has the focus (structural edits: include, step kind, add / remove)
     function _render(force) {
         var card = _byId('ig_apb_card'); if (!card) return;
@@ -296,10 +311,12 @@
         r.annuli.forEach(function (a) { var l = a.limit || {}; L.push([a.name, l.maasp, l.burstOuter, l.collapseInner, l.allowable, a.pMax_psig, a.verdict].map(function (x) { return x == null ? '' : x; }).join(',')); });
         return L;
     }
-    function reset() { last = null; _write({ annuli: [], chain: [] }); _render(true); }
+    // reset(): the page calls it when ANOTHER writer changed the well model (well switch, project open, a Well Performance edit): drop the
+    // cached run and repaint from the stored rows — never write (5.2 integration: clearing the rows here wiped a just-opened project's APB data)
+    function reset() { last = null; _render(true); }
     function worst() { var r = last || run(); return r ? r.worst || null : null; }
 
-    X.apb = { tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
+    X.apb = { tab: 5, ownNotes: true, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(STUB); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 // === SELF-TEST ===

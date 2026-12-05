@@ -43,8 +43,10 @@ module.exports = [
       assert.strictEqual(app.hook.page(), 'integrity');
       assert.deepStrictEqual(app.findAll('#hubTabs [role="tab"]').map((t) => t.getAttribute('data-hub-go')), ['casing', 'integrity'], 'hub tab strip');
       assert.deepStrictEqual(app.findAll('#ig_tabs [role="tab"]').map((t) => t.id), ['ig_tab_1', 'ig_tab_2', 'ig_tab_3', 'ig_tab_4', 'ig_tab_5', 'ig_tab_6']);
-      assert.deepStrictEqual(titles(app), L1_TITLES, 'lane-L1 result boxes in order');
+      // 5.2 integration: the extension boxes (④ / ⑤) sit in #ig_res too — the L1 boxes keep their order and every title is a frozen one, in the frozen order
+      assert.deepStrictEqual(titles(app).filter((t) => L1_TITLES.indexOf(t) !== -1), L1_TITLES, 'lane-L1 result boxes in order');
       titles(app).forEach((t) => assert.ok(F.RBOX_TITLES.indexOf(t) !== -1, 'frozen title ' + t));
+      const ord = titles(app).map((t) => F.RBOX_TITLES.indexOf(t)); assert.deepStrictEqual(ord, ord.slice().sort((a, b) => a - b), 'frozen order');
       assert.ok(app.el('ig_res_tsf') && app.el('ig_res_apb'), 'extension result slots ④ / ⑤ in #ig_res');
       assert.ok(app.el('ig_tri_cv') && app.el('ig_tri_cv').closest('.chart-wrap'), 'limit plot canvas in a .chart-wrap');
       assert.ok(/Notes/.test(app.find('#ig_res .ig-notes').textContent) && /screening — not a design certification/.test(app.find('#ig_res .ig-notes').textContent), 'Notes with the screening label');
@@ -58,7 +60,8 @@ module.exports = [
         L1_TITLES.forEach((t) => assert.ok(m.results.some((s) => s.title === t), 'report has ' + t + ' with tab ' + n));
       });
       // tables scroll inside their box (phone width: no page-wide horizontal scroll)
-      app.findAll('#ig_res table.dtable').forEach((t) => assert.ok(t.parentElement.classList.contains('ig-tw'), 'table wrapped'));
+      app.findAll('#ig_res table.dtable').forEach((t) => assert.ok(t.parentElement.classList.contains('ig-tw') || t.parentElement.classList.contains('wp-tw'), 'table wrapped'));
+      assert.ok(/#ig_root \.ig-tw,#ig_root \.wp-tw\{overflow-x:auto/.test(app.find('#ig_root style').textContent), 'the extensions\' .wp-tw wrappers scroll on this page too');
       // the Quick Report snapshot of the page ≤ 60 kB
       W.WTS_snapshotNow();
       const snaps = JSON.parse(app.storage.getItem('wts_report_snapshots') || '{}');
@@ -70,7 +73,7 @@ module.exports = [
       const bl = T.blocksFor(tpl && tpl.template ? tpl.template : tpl, 'integrity');
       assert.ok(bl && bl.include, 'block list for the integrity route');
       const m = W.collectPageReport(app.el('pgBody'), { charts: false }), kept = T.applyBlocks(m.results, bl).map((s) => s.title);
-      assert.deepStrictEqual(J(kept), L1_TITLES, 'template keeps the L1 result boxes');
+      assert.deepStrictEqual(J(kept), J(titles(app)), 'template keeps exactly the page result boxes');
     },
   },
   {
@@ -119,7 +122,8 @@ module.exports = [
       assert.ok(app.el('zz1_tab'), 'extension tab html mounted');
       assert.ok(calls.indexOf('zz0') < calls.indexOf('zz1:true:true') && calls.indexOf('zz0') !== -1, 'name order: ' + calls.join(','));
       assert.ok(titles(app).indexOf('Packer forces') !== -1, 'an extension rbox lands in #ig_res');
-      assert.ok(/zz1 note\./.test(app.find('#ig_res .ig-notes').textContent), 'extension notes');
+      assert.ok(app.findAll('#ig_res .ig-notes').some((e) => /zz1 note\./.test(e.textContent)), 'extension notes');
+      app.findAll('#ig_res .ig-notes').forEach((e) => assert.ok(e.textContent.length <= 600, 'each Notes box ≤ 600 characters (report rule)'));
       assert.ok(/zz1,csv/.test(W.WTS_integrity_page.csv()), 'extension CSV lines');
       delete W.WTS_integrity_ext.zz0; delete W.WTS_integrity_ext.zz1;
       app.flush(6000);

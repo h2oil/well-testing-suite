@@ -160657,11 +160657,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 h += '<div class="rrow"><span class="rl">Annulus ' + _esc(a.name) + ' volume</span><span class="rv">' + _esc(_fmt(_dv(a.V_bbl, 'volume'), 2)) + ' ' + _esc(_lab('volume', 'bbl')) + ' (' + (a.Vsource === 'user' ? 'entered' : 'from the strings') + ')</span></div>';
                 if (a.props) h += '<div class="rrow"><span class="rl">α / c / c_ann</span><span class="rv">' + _esc(_sci(_dv(a.props.alpha, 'alpha'))) + ' ' + _esc(_lab('alpha')) + ' · ' + _esc(_sci(_dv(a.props.c, 'compressibility'))) + ' · ' + _esc(_sci(_dv(a.c_ann, 'compressibility'))) + ' ' + _esc(_lab('compressibility', '1/psi')) + ' (' + (a.props.source === 'user' ? 'entered' : 'B_w correlation') + ', ballooning ' + _esc(a.ballooning) + ')</span></div>';
                 if ((a.steps || []).length) {
-                    h += '<table class="dtable"><thead><tr><th>#</th><th>Step</th><th>ΔT (' + _esc(_lab('tempDelta', '°F')) + ')</th><th>T (' + _esc(_lab('temperature', '°F')) + ')</th><th>p (' + _esc(_lab('pressureG', 'psig')) + ')</th><th>Bleed (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Top-up (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Note</th></tr></thead><tbody>' +
+                    h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>#</th><th>Step</th><th>ΔT (' + _esc(_lab('tempDelta', '°F')) + ')</th><th>T (' + _esc(_lab('temperature', '°F')) + ')</th><th>p (' + _esc(_lab('pressureG', 'psig')) + ')</th><th>Bleed (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Top-up (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Note</th></tr></thead><tbody>' +
                         a.steps.map(function (s, i) {
                             return '<tr><td class="num">' + (i + 1) + '</td><td>' + _esc(s.kind) + '</td><td class="num">' + _esc(_fmt(_dv(s.dT, 'tempDelta'), 1)) + '</td><td class="num">' + _esc(_fmt(_dv(s.T_F, 'temperature'), 1)) + '</td><td class="num">' + _esc(_fmt(_dv(s.p_psig, 'pressureG'), 1)) + '</td><td class="num">' + (s.bleed_bbl ? _esc(_fmt(_dv(s.bleed_bbl, 'volume'), 3)) : '') + '</td><td class="num">' + (s.topUp_bbl ? _esc(_fmt(_dv(s.topUp_bbl, 'volume'), 3)) : '') + '</td><td>' +
                                 (s.vacuum ? 'vacuum — floored at 0 ' + _esc(_lab('pressureG', 'psig')) + ' (assumption)' : '') + '</td></tr>';
-                        }).join('') + '</tbody></table>';
+                        }).join('') + '</tbody></table></div>';
                 }
                 var L = a.limit;
                 if (L) {
@@ -160674,13 +160674,28 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             });
             (r.errors || []).forEach(function (e) { h += '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc(e) + '</div>'; });
         }
-        h += '<div><b>Notes</b> ' + _esc(notes().join(' ')) + '</div>';
+        // the report keeps a titled note only up to 600 characters: pack the lines whole into boxes of ≤ 580 (5.2 integration)
+        var nb = [], nc = ''; notes().forEach(function (x) { if (nc && (nc + ' ' + x).length > 580) { nb.push(nc); nc = x; } else nc = nc ? nc + ' ' + x : x; }); if (nc) nb.push(nc);
+        nb.forEach(function (x) { h += '<div><b>Notes</b> ' + _esc(x) + '</div>'; });
         h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(prov) + ' — ' + _esc(scr) + '.</div></div>';
         return h;
     }
 
     // ── extension hooks ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    function render(ctx) { void ctx; _render(false); }
+    // render(ctx): on the page the results go into the host slot ctx.box('apb') (= #ig_apb_res moved into #ig_res, so they stay visible on every
+    // tab and reach the report and the "Well Integrity Check" template) and the worst annulus is handed to WTS_state.integrity.apb.worst
+    // (5.2 integration: the box sat in the hidden tab-⑤ pane and the worst value was never published); without a host the tab keeps its own box
+    function render(ctx) {
+        var hb = null;
+        try { hb = ctx && typeof ctx.box === 'function' ? ctx.box('apb') : null; } catch (e) { hb = null; }
+        if (hb) {
+            var old = _byId('ig_apb_res');
+            if (old && !(hb.contains && hb.contains(old)) && old.parentNode) old.parentNode.removeChild(old);
+            if (!_byId('ig_apb_res')) hb.innerHTML = '<div id="ig_apb_res"></div>';
+        }
+        _render(false);
+        if (ctx && ctx.state && typeof ctx.state === 'object') { try { ctx.state.apb = ctx.state.apb || {}; ctx.state.apb.worst = worst(); } catch (e) { /* the page publishes null */ } }
+    }
     // force: rebuild the card even when a control inside it has the focus (structural edits: include, step kind, add / remove)
     function _render(force) {
         var card = _byId('ig_apb_card'); if (!card) return;
@@ -160763,10 +160778,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         r.annuli.forEach(function (a) { var l = a.limit || {}; L.push([a.name, l.maasp, l.burstOuter, l.collapseInner, l.allowable, a.pMax_psig, a.verdict].map(function (x) { return x == null ? '' : x; }).join(',')); });
         return L;
     }
-    function reset() { last = null; _write({ annuli: [], chain: [] }); _render(true); }
+    // reset(): the page calls it when ANOTHER writer changed the well model (well switch, project open, a Well Performance edit): drop the
+    // cached run and repaint from the stored rows — never write (5.2 integration: clearing the rows here wiped a just-opened project's APB data)
+    function reset() { last = null; _render(true); }
     function worst() { var r = last || run(); return r ? r.worst || null : null; }
 
-    X.apb = { tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
+    X.apb = { tab: 5, ownNotes: true, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(STUB); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 
@@ -160929,27 +160946,29 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return { sf: sf, at: at };
     }
     function _df(M) { var d = _rec(M).df; return d && _fin(d.triaxial) && d.triaxial > 0 ? d.triaxial : 1.25; }
-    function _v(cls, sym, text) { return '<div class="wp-v ' + cls + '">' + sym + ' ' + _esc(String(text).slice(0, 290)) + '</div>'; }
+    // verdict lines carry the colour of their symbol inline (the page's verdict rule; .wp-v colours are scoped to Well Performance) — 5.2 integration
+    var VCOL = { ok: 'var(--green)', warn: 'var(--yellow)', fail: 'var(--red)' };
+    function _v(cls, sym, text) { return '<div class="wp-v ' + cls + '"' + (VCOL[cls] ? ' style="color:' + VCOL[cls] + '"' : '') + '>' + sym + ' ' + _esc(String(text).slice(0, 290)) + '</div>'; }
     function resHtml(M) {
         var C = _compute(M), r = C.sf, at = C.at, h = '', inL = _lab('lengthSmall', 'in'), fL = _lab('force', 'lbf'), pL = _lab('pressure', 'psi'), dfT = _df(M);
         if (!r) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="rrow"><span class="rl">Status</span><span class="rv">add the operating steps (a set step and at least one more)</span></div></div>';
         else if (!r.ok) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div>' + _v('fail', '✗', (r.errors || []).join(' ') || r.code) + '</div>';
         else {
-            h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><table class="dtable"><thead><tr><th>Step</th><th>ΔT̄ (' + _esc(_lab('tempDiff', '°F')) + ')</th><th>Piston</th><th>Ballooning</th><th>Buckling</th><th>Temperature</th><th>Packer force</th><th>Seal movement (' + _esc(inL) + ')</th><th>Free movement (' + _esc(inL) + ')</th></tr></thead><tbody>' +
+            h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>ΔT̄ (' + _esc(_lab('tempDiff', '°F')) + ')</th><th>Piston</th><th>Ballooning</th><th>Buckling</th><th>Temperature</th><th>Packer force</th><th>Seal movement (' + _esc(inL) + ')</th><th>Free movement (' + _esc(inL) + ')</th></tr></thead><tbody>' +
                 r.steps.map(function (s) {
                     return '<tr><td>' + _esc(s.id) + '</td><td class="num">' + _fv(s.dTbar, 'tempDiff', 1) + '</td><td class="num">' + _fv(s.dL.piston, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.balloon, 'lengthSmall', 2) +
                         '</td><td class="num">' + _fv(s.dL.buckle, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.temp, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.hooke, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.total, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dLfree, 'lengthSmall', 2) + '</td></tr>';
-                }).join('') + '</tbody></table>' +
+                }).join('') + '</tbody></table></div>' +
                 '<div class="rrow"><span class="rl">Sign rule</span><span class="rv">movement &gt; 0 = elongation (the seals move down); &lt; 0 = shortening (up)</span></div></div>';
             var bad = [];
-            h += '<div class="rbox"><div class="rbox-title">Packer forces</div><table class="dtable"><thead><tr><th>Step</th><th>Packer</th><th>Packer force (' + _esc(fL) + ')</th><th>Fictitious force (' + _esc(fL) + ')</th><th>Buckling</th><th>Neutral point (' + _esc(_lab('length', 'ft')) + ')</th><th>Bottom VME (' + _esc(pL) + ')</th><th>Bottom SF</th><th>Top VME (' + _esc(pL) + ')</th><th>Top SF</th><th>Packer-to-casing (' + _esc(fL) + ')</th></tr></thead><tbody>' +
+            h += '<div class="rbox"><div class="rbox-title">Packer forces</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>Packer</th><th>Packer force (' + _esc(fL) + ')</th><th>Fictitious force (' + _esc(fL) + ')</th><th>Buckling</th><th>Neutral point (' + _esc(_lab('length', 'ft')) + ')</th><th>Bottom VME (' + _esc(pL) + ')</th><th>Bottom SF</th><th>Top VME (' + _esc(pL) + ')</th><th>Top SF</th><th>Packer-to-casing (' + _esc(fL) + ')</th></tr></thead><tbody>' +
                 r.steps.map(function (s) {
                     var sfB = s.bottom.sf, sfT = s.top.sf;
                     if ((_fin(sfB) && sfB < dfT) || (_fin(sfT) && sfT < dfT)) bad.push(s.id);
                     return '<tr><td>' + _esc(s.id) + '</td><td>' + _esc(s.mode) + '</td><td class="num">' + _fv(s.Fpk, 'force', 0) + '</td><td class="num">' + _fv(s.Ff, 'force', 0) + '</td><td>' + _esc(s.buckling.state) +
                         '</td><td class="num">' + (s.nFt > 0 ? _fv(s.nFt, 'length', 0) : '—') + '</td><td class="num">' + _fv(s.bottom.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfB) ? (sfB > 99 ? '&gt; 99' : _fmt(sfB, 2)) : '—') +
                         '</td><td class="num">' + _fv(s.top.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfT) ? (sfT > 99 ? '&gt; 99' : _fmt(sfT, 2)) : '—') + '</td><td class="num">' + (s.packerToCasing === null ? '—' : _fv(s.packerToCasing, 'force', 0)) + '</td></tr>';
-                }).join('') + '</tbody></table>' +
+                }).join('') + '</tbody></table></div>' +
                 (bad.length ? _v('fail', '✗', 'Triaxial SF below the design factor ' + _fmt(dfT, 2) + ' in step ' + bad.join(', ') + ' (tubing yield / von Mises).') :
                     (r.steps.some(function (s) { return _fin(s.bottom.sf); }) ? _v('ok', '✓', 'Tubing triaxial SF at or above the design factor ' + _fmt(dfT, 2) + ' in every step (top and above the packer).') : _v('warn', '⚠', 'Tubing grade / yield needed on tab ① for the safety factors.'))) +
                 (r.steps.some(function (s) { return s.buckling.state === 'helical'; }) ? _v('warn', '⚠', 'Helical buckling above the packer in step ' + r.steps.filter(function (s) { return s.buckling.state === 'helical'; }).map(function (s) { return s.id; }).join(', ') + ' (bending stress included in the bottom VME).') : '') +
@@ -160969,8 +160988,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         else {
             var tL = _lab('temperature', '°F');
             h += '<div class="rrow"><span class="rl">Step</span><span class="rv">' + _esc(at.step) + ' (' + _esc(at.tempSource) + ' tubing profile)</span></div>' +
-                '<table class="dtable"><thead><tr><th>Annulus</th><th>From (' + _esc(_lab('length', 'ft')) + ')</th><th>To (' + _esc(_lab('length', 'ft')) + ')</th><th>Mean (' + _esc(tL) + ')</th><th>At the top (' + _esc(tL) + ')</th><th>At the bottom (' + _esc(tL) + ')</th></tr></thead><tbody>' +
-                at.annuli.map(function (a) { return '<tr><td>' + _esc(a.name) + '</td><td class="num">' + _fv(a.topMd, 'length', 0) + '</td><td class="num">' + _fv(a.botMd, 'length', 0) + '</td><td class="num">' + _fv(a.tMean, 'temperature', 1) + '</td><td class="num">' + _fv(a.tAt(a.topMd), 'temperature', 1) + '</td><td class="num">' + _fv(a.tAt(a.botMd), 'temperature', 1) + '</td></tr>'; }).join('') + '</tbody></table>' +
+                '<div class="wp-tw"><table class="dtable"><thead><tr><th>Annulus</th><th>From (' + _esc(_lab('length', 'ft')) + ')</th><th>To (' + _esc(_lab('length', 'ft')) + ')</th><th>Mean (' + _esc(tL) + ')</th><th>At the top (' + _esc(tL) + ')</th><th>At the bottom (' + _esc(tL) + ')</th></tr></thead><tbody>' +
+                at.annuli.map(function (a) { return '<tr><td>' + _esc(a.name) + '</td><td class="num">' + _fv(a.topMd, 'length', 0) + '</td><td class="num">' + _fv(a.botMd, 'length', 0) + '</td><td class="num">' + _fv(a.tMean, 'temperature', 1) + '</td><td class="num">' + _fv(a.tAt(a.topMd), 'temperature', 1) + '</td><td class="num">' + _fv(a.tAt(a.botMd), 'temperature', 1) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
                 '<div class="rrow"><span class="rl">U (tubing outside radius, wellbore) at ' + _fv(at.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + '</span><span class="rv">' + _fv(at.Uto, 'heatTransferCoef', 3) + ' ' + _esc(_lab('heatTransferCoef', 'Btu/hr·ft²·°F')) + '</span></div>' +
                 '<div class="rrow"><span class="rl">Heat loss at that depth</span><span class="rv">' + (_metric() ? _fmt(at.q * W_PER_M, 2) + ' W/m' : _fmt(at.q, 2) + ' Btu/hr·ft') + '</span></div>' +
                 '<div class="rrow"><span class="rl">Completion sections for Well Performance</span><span class="rv">' + at.layers.length + ' (U ' + at.layers.map(function (l) { return _fv(l[2], 'heatTransferCoef', 3); }).join(' / ') + ')</span></div>';
@@ -161072,7 +161091,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function notes() {
         return ['Test string: ' + PROVISIONAL + ' (Lubinski, Althouse & Logan 1962; Hammerlindl 1977 / 1980) — ' + LABEL + '.',
-            'Every step is relative to the set step; buckling shortening from zero compressive force at every inclination (conservative); seal margin 2 ft assumed.',
+            'Every step is relative to the set step; buckling shortening from zero compressive force at every inclination (conservative); seal margin ' + _fmt(_dv(2, 'length'), _metric() ? 2 : 0) + ' ' + _lab('length', 'ft') + ' assumed.',
             'Annulus temperatures: concentric resistances (Willhite 1967, Hasan & Kabir f(t_D)), annulus by conduction only and the mean of its walls (assumptions).'];
     }
     function csv() {
@@ -161090,7 +161109,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function reset() { state.annStep = null; state.msg = null; state.last = null; }
 
-    X.tsf = { tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, resHtml: function (M) { return resHtml(M || _model()); } };
+    X.tsf = { tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, resHtml: function (M) { return resHtml(M || _model()); } };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_integrity_ext.tsf'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 
@@ -161149,7 +161168,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var IV = G.WTS_wp_integrity, cap = (IV && IV.CAP_BYTES > 0) ? IV.CAP_BYTES : 24576, bytes = JSON.stringify(R).length;
         if (IV && typeof IV.validateRec === 'function') { try { var vr = IV.validateRec(R); if (vr && vr.ok === false && vr.code !== 'NOT_BUILT') bytes = Math.max(bytes, cap + 1); else if (vr && vr.bytes > 0) bytes = vr.bytes; } catch (e) { /* the size rule below still applies */ } }
         if (bytes > cap) return { ok: false, code: 'INTEGRITY_TOO_BIG', errors: ['integrity: ' + Math.round(bytes / 1024) + ' kB is above the 24 kB limit — nothing was written'], warnings: [], keys: keys, bytes: bytes };
-        var r = Mm.write({ integrity: R });
+        // (5.2 integration) the page treats a write through this writer as its own (no extension reset, no repaint of panes ① / ②)
+        var PG = G.WTS_integrity_page, r;
+        PG.busy = (PG.busy || 0) + 1;
+        try { r = Mm.write({ integrity: R }); } finally { PG.busy -= 1; }
         if (r && r.ok && typeof document !== 'undefined' && document && typeof document.dispatchEvent === 'function') {
             var ev = null, detail = { keys: keys.slice() };
             try {
@@ -161406,13 +161428,22 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; }).slice(0, 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(w.msg) + '</div>'; });
         return h + '</div>';
     }
+    // Notes: the base text, then each extension's notes() lines packed whole into further Notes boxes of ≤ 590 characters (the report keeps a
+    // titled note only up to 600). An extension that renders its own Notes box in its result slot sets ownNotes:true and is not repeated here.
+    // (5.2 integration: one box cut at 590 dropped the test-string and APB lines mid-sentence.)
     function _notes() {
         var extra = [];
-        _ext('notes').forEach(function (n) { if (Array.isArray(n)) n.forEach(function (t) { if (t) extra.push(String(t)); }); });
+        _exts().forEach(function (e) {
+            if (e.x.ownNotes || typeof e.x.notes !== 'function') return;
+            var n = null; try { n = e.x.notes(); } catch (err) { if (typeof console !== 'undefined') console.warn('[integrity] extension ' + e.name + '.notes: ' + (err && err.message)); }
+            if (Array.isArray(n)) n.forEach(function (t) { if (t) extra.push(String(t).slice(0, 580)); });
+        });
         var t = SCREEN + '. Methods ' + PROVISIONAL + ': Barlow burst (87.5 % wall, assumed), collapse only as entered (never derived), von Mises with Lamé stresses at the inner wall, ' +
             'as-landed pressure-area axial loads, dogleg bending 218.166·OD·DLS, design factors 1.10 / 1.00 / 1.30 / 1.25 assumed. Axial > 0 = tension; ΔP = p_i − p_o.';
-        if (extra.length) t = (t + ' ' + extra.join(' ')).slice(0, 590);
-        return '<div class="ig-notes"><b>Notes</b> ' + _esc(t) + '</div>';
+        var boxes = [t], cur = '';
+        extra.forEach(function (x) { if (cur && (cur + ' ' + x).length > 580) { boxes.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; });
+        if (cur) boxes.push(cur);
+        return boxes.map(function (b) { return '<div class="ig-notes"><b>Notes</b> ' + _esc(b) + '</div>'; }).join('');
     }
     function _drawTri(T, P) {
         var cv = _byId('ig_tri_cv'); if (!cv || !T || !T.ok || typeof cv.getContext !== 'function') return;
@@ -161484,9 +161515,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 T = P && P.rating && P.rating.ok ? NS.triaxial(P.rating, pts, L.df) : null;
             }
             ST.T = T;
+            // the extension slots follow their tab (an ext's optional tab: 4 | 5, else name order) so the result boxes keep the frozen order (5.2 integration)
             var C50 = null; if (typeof NS.compute === 'function') { try { C50 = NS.compute(M); } catch (e) { C50 = null; } }
             html = _ratingsBox(L) + _casesBox(L, 'casing') + _casesBox(L, 'tubing') + _triBox(L, T, P || { idx: 0, kind: '', od_in: '' }) +
-                _exts().map(function (e) { return '<div id="ig_res_' + _esc(e.name) + '"></div>'; }).join('') + _summaryBox(L, C50 && C50.ok ? C50 : null);
+                _exts().map(function (e, i) { return { e: e, k: (typeof e.x.tab === 'number' ? e.x.tab : 99) * 1000 + i }; }).sort(function (p, q) { return p.k - q.k; }).map(function (p) { return '<div id="ig_res_' + _esc(p.e.name) + '"></div>'; }).join('') + _summaryBox(L, C50 && C50.ok ? C50 : null);
         }
         if (res) {
             res.innerHTML = html + _notes();
@@ -161494,6 +161526,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var p3 = _byId('ig_pn_3'); if (p3 && L.ok && !_byId('ig_plotStr_keep')) { /* the plot selector follows the strings */ var cur = _scalar('ig_plotStr'); p3.innerHTML = _pane3(L); var e = _byId('ig_plotStr'); if (e && cur) e.value = cur; }
             var ctx = { model: M, loads: L, triaxial: T, state: state, box: function (name) { return _byId('ig_res_' + name); }, units: { dv: _dv, lab: _lab, fmt: _fmt } };
             _ext('render', ctx);
+            // ⑥ Summary lists every verdict: the worst annulus of the APB extension joins the summary box (5.2 integration)
+            var wst = state.apb && state.apb.worst;
+            if (L.ok && wst && wst.name && typeof document !== 'undefined' && document.createElement) {
+                var sb = null; (res.querySelectorAll ? Array.prototype.slice.call(res.querySelectorAll('.rbox')) : []).forEach(function (b) { var t = b.querySelector && b.querySelector('.rbox-title'); if (t && t.textContent === RB.summary) sb = b; });
+                if (sb) {
+                    var row = document.createElement('div');
+                    row.innerHTML = _rrow('Annulus pressure build-up (worst annulus)', _esc('Annulus ' + wst.name + ': ') + (_fin(wst.pMax_psig) ? _u(wst.pMax_psig, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) : '—') +
+                        (_fin(wst.allowable) ? ' vs ' + _u(wst.allowable, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + ' allowed' : '') + ' ' + (wst.verdict === 'warn' ? '⚠' : (VERD[wst.verdict] || '')));
+                    if (row.firstChild) sb.appendChild(row.firstChild);
+                }
+            }
         }
         G.WTS_state.integrity = state;
         return state;
@@ -161634,7 +161677,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }).join('') + '</div>';
         var ext = function (n) { var h = _ext('tabHtml', n).filter(function (x) { return typeof x === 'string' && x; }).join(''); return h || '<div class="info-bar">Not available in this build.</div>'; };
         body.innerHTML = '<div id="ig_root"><style>#ig_root .wp-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}#ig_root .wp-tabs button{padding:4px 10px;border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:4px;cursor:pointer}' +
-            '#ig_root .wp-tabs button[aria-selected=true]{background:var(--accent);color:#fff}#ig_root .ig-notes{margin-top:8px;font-size:12px}#ig_root canvas{max-width:100%}#ig_root .ig-tw{overflow-x:auto;max-width:100%}#ig_root .dtable td,#ig_root .dtable th{white-space:nowrap}</style>' +
+            '#ig_root .wp-tabs button[aria-selected=true]{background:var(--accent);color:#fff}#ig_root .ig-notes{margin-top:8px;font-size:12px}#ig_root canvas{max-width:100%}#ig_root .ig-tw,#ig_root .wp-tw{overflow-x:auto;max-width:100%}#ig_root .wp-v{font-size:12.5px;line-height:1.45;padding:4px 0}#ig_root .dtable td,#ig_root .dtable th{white-space:nowrap}</style>' +
             '<div class="info-bar" style="margin-bottom:8px">Screening checks on the well of Well Performance — ' + _esc(SCREEN) + '; ' + _esc(PROVISIONAL) + '.</div>' + tabs +
             '<div id="ig_pn_1" role="tabpanel" aria-labelledby="ig_tab_1" data-no-persist></div>' +
             '<div id="ig_pn_2" role="tabpanel" aria-labelledby="ig_tab_2" data-no-persist hidden></div>' +
@@ -161653,7 +161696,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _onPage() { return !!_byId('ig_root'); }
     if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
         document.addEventListener('wts:unit-system-changed', function () { if (_onPage()) { _paint(); G.calcIntegrity(); } });
-        document.addEventListener('wts:wellperf-model-changed', function () { if (!_onPage()) return; if (!ST.selfWrite) { _ext('reset'); _paint(); } G.calcIntegrity(); });
+        document.addEventListener('wts:wellperf-model-changed', function () { if (!_onPage()) return; if (!ST.selfWrite && !(G.WTS_integrity_page && G.WTS_integrity_page.busy > 0)) { _ext('reset'); _paint(); } G.calcIntegrity(); });
     }
     G.calcIntegrity = calcIntegrity;
     G.WTS_integrity_page.csv = csv;

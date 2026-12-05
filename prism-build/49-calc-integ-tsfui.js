@@ -151,27 +151,29 @@
         return { sf: sf, at: at };
     }
     function _df(M) { var d = _rec(M).df; return d && _fin(d.triaxial) && d.triaxial > 0 ? d.triaxial : 1.25; }
-    function _v(cls, sym, text) { return '<div class="wp-v ' + cls + '">' + sym + ' ' + _esc(String(text).slice(0, 290)) + '</div>'; }
+    // verdict lines carry the colour of their symbol inline (the page's verdict rule; .wp-v colours are scoped to Well Performance) — 5.2 integration
+    var VCOL = { ok: 'var(--green)', warn: 'var(--yellow)', fail: 'var(--red)' };
+    function _v(cls, sym, text) { return '<div class="wp-v ' + cls + '"' + (VCOL[cls] ? ' style="color:' + VCOL[cls] + '"' : '') + '>' + sym + ' ' + _esc(String(text).slice(0, 290)) + '</div>'; }
     function resHtml(M) {
         var C = _compute(M), r = C.sf, at = C.at, h = '', inL = _lab('lengthSmall', 'in'), fL = _lab('force', 'lbf'), pL = _lab('pressure', 'psi'), dfT = _df(M);
         if (!r) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="rrow"><span class="rl">Status</span><span class="rv">add the operating steps (a set step and at least one more)</span></div></div>';
         else if (!r.ok) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div>' + _v('fail', '✗', (r.errors || []).join(' ') || r.code) + '</div>';
         else {
-            h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><table class="dtable"><thead><tr><th>Step</th><th>ΔT̄ (' + _esc(_lab('tempDiff', '°F')) + ')</th><th>Piston</th><th>Ballooning</th><th>Buckling</th><th>Temperature</th><th>Packer force</th><th>Seal movement (' + _esc(inL) + ')</th><th>Free movement (' + _esc(inL) + ')</th></tr></thead><tbody>' +
+            h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>ΔT̄ (' + _esc(_lab('tempDiff', '°F')) + ')</th><th>Piston</th><th>Ballooning</th><th>Buckling</th><th>Temperature</th><th>Packer force</th><th>Seal movement (' + _esc(inL) + ')</th><th>Free movement (' + _esc(inL) + ')</th></tr></thead><tbody>' +
                 r.steps.map(function (s) {
                     return '<tr><td>' + _esc(s.id) + '</td><td class="num">' + _fv(s.dTbar, 'tempDiff', 1) + '</td><td class="num">' + _fv(s.dL.piston, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.balloon, 'lengthSmall', 2) +
                         '</td><td class="num">' + _fv(s.dL.buckle, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.temp, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.hooke, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.total, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dLfree, 'lengthSmall', 2) + '</td></tr>';
-                }).join('') + '</tbody></table>' +
+                }).join('') + '</tbody></table></div>' +
                 '<div class="rrow"><span class="rl">Sign rule</span><span class="rv">movement &gt; 0 = elongation (the seals move down); &lt; 0 = shortening (up)</span></div></div>';
             var bad = [];
-            h += '<div class="rbox"><div class="rbox-title">Packer forces</div><table class="dtable"><thead><tr><th>Step</th><th>Packer</th><th>Packer force (' + _esc(fL) + ')</th><th>Fictitious force (' + _esc(fL) + ')</th><th>Buckling</th><th>Neutral point (' + _esc(_lab('length', 'ft')) + ')</th><th>Bottom VME (' + _esc(pL) + ')</th><th>Bottom SF</th><th>Top VME (' + _esc(pL) + ')</th><th>Top SF</th><th>Packer-to-casing (' + _esc(fL) + ')</th></tr></thead><tbody>' +
+            h += '<div class="rbox"><div class="rbox-title">Packer forces</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>Packer</th><th>Packer force (' + _esc(fL) + ')</th><th>Fictitious force (' + _esc(fL) + ')</th><th>Buckling</th><th>Neutral point (' + _esc(_lab('length', 'ft')) + ')</th><th>Bottom VME (' + _esc(pL) + ')</th><th>Bottom SF</th><th>Top VME (' + _esc(pL) + ')</th><th>Top SF</th><th>Packer-to-casing (' + _esc(fL) + ')</th></tr></thead><tbody>' +
                 r.steps.map(function (s) {
                     var sfB = s.bottom.sf, sfT = s.top.sf;
                     if ((_fin(sfB) && sfB < dfT) || (_fin(sfT) && sfT < dfT)) bad.push(s.id);
                     return '<tr><td>' + _esc(s.id) + '</td><td>' + _esc(s.mode) + '</td><td class="num">' + _fv(s.Fpk, 'force', 0) + '</td><td class="num">' + _fv(s.Ff, 'force', 0) + '</td><td>' + _esc(s.buckling.state) +
                         '</td><td class="num">' + (s.nFt > 0 ? _fv(s.nFt, 'length', 0) : '—') + '</td><td class="num">' + _fv(s.bottom.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfB) ? (sfB > 99 ? '&gt; 99' : _fmt(sfB, 2)) : '—') +
                         '</td><td class="num">' + _fv(s.top.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfT) ? (sfT > 99 ? '&gt; 99' : _fmt(sfT, 2)) : '—') + '</td><td class="num">' + (s.packerToCasing === null ? '—' : _fv(s.packerToCasing, 'force', 0)) + '</td></tr>';
-                }).join('') + '</tbody></table>' +
+                }).join('') + '</tbody></table></div>' +
                 (bad.length ? _v('fail', '✗', 'Triaxial SF below the design factor ' + _fmt(dfT, 2) + ' in step ' + bad.join(', ') + ' (tubing yield / von Mises).') :
                     (r.steps.some(function (s) { return _fin(s.bottom.sf); }) ? _v('ok', '✓', 'Tubing triaxial SF at or above the design factor ' + _fmt(dfT, 2) + ' in every step (top and above the packer).') : _v('warn', '⚠', 'Tubing grade / yield needed on tab ① for the safety factors.'))) +
                 (r.steps.some(function (s) { return s.buckling.state === 'helical'; }) ? _v('warn', '⚠', 'Helical buckling above the packer in step ' + r.steps.filter(function (s) { return s.buckling.state === 'helical'; }).map(function (s) { return s.id; }).join(', ') + ' (bending stress included in the bottom VME).') : '') +
@@ -191,8 +193,8 @@
         else {
             var tL = _lab('temperature', '°F');
             h += '<div class="rrow"><span class="rl">Step</span><span class="rv">' + _esc(at.step) + ' (' + _esc(at.tempSource) + ' tubing profile)</span></div>' +
-                '<table class="dtable"><thead><tr><th>Annulus</th><th>From (' + _esc(_lab('length', 'ft')) + ')</th><th>To (' + _esc(_lab('length', 'ft')) + ')</th><th>Mean (' + _esc(tL) + ')</th><th>At the top (' + _esc(tL) + ')</th><th>At the bottom (' + _esc(tL) + ')</th></tr></thead><tbody>' +
-                at.annuli.map(function (a) { return '<tr><td>' + _esc(a.name) + '</td><td class="num">' + _fv(a.topMd, 'length', 0) + '</td><td class="num">' + _fv(a.botMd, 'length', 0) + '</td><td class="num">' + _fv(a.tMean, 'temperature', 1) + '</td><td class="num">' + _fv(a.tAt(a.topMd), 'temperature', 1) + '</td><td class="num">' + _fv(a.tAt(a.botMd), 'temperature', 1) + '</td></tr>'; }).join('') + '</tbody></table>' +
+                '<div class="wp-tw"><table class="dtable"><thead><tr><th>Annulus</th><th>From (' + _esc(_lab('length', 'ft')) + ')</th><th>To (' + _esc(_lab('length', 'ft')) + ')</th><th>Mean (' + _esc(tL) + ')</th><th>At the top (' + _esc(tL) + ')</th><th>At the bottom (' + _esc(tL) + ')</th></tr></thead><tbody>' +
+                at.annuli.map(function (a) { return '<tr><td>' + _esc(a.name) + '</td><td class="num">' + _fv(a.topMd, 'length', 0) + '</td><td class="num">' + _fv(a.botMd, 'length', 0) + '</td><td class="num">' + _fv(a.tMean, 'temperature', 1) + '</td><td class="num">' + _fv(a.tAt(a.topMd), 'temperature', 1) + '</td><td class="num">' + _fv(a.tAt(a.botMd), 'temperature', 1) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
                 '<div class="rrow"><span class="rl">U (tubing outside radius, wellbore) at ' + _fv(at.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + '</span><span class="rv">' + _fv(at.Uto, 'heatTransferCoef', 3) + ' ' + _esc(_lab('heatTransferCoef', 'Btu/hr·ft²·°F')) + '</span></div>' +
                 '<div class="rrow"><span class="rl">Heat loss at that depth</span><span class="rv">' + (_metric() ? _fmt(at.q * W_PER_M, 2) + ' W/m' : _fmt(at.q, 2) + ' Btu/hr·ft') + '</span></div>' +
                 '<div class="rrow"><span class="rl">Completion sections for Well Performance</span><span class="rv">' + at.layers.length + ' (U ' + at.layers.map(function (l) { return _fv(l[2], 'heatTransferCoef', 3); }).join(' / ') + ')</span></div>';
@@ -294,7 +296,7 @@
     }
     function notes() {
         return ['Test string: ' + PROVISIONAL + ' (Lubinski, Althouse & Logan 1962; Hammerlindl 1977 / 1980) — ' + LABEL + '.',
-            'Every step is relative to the set step; buckling shortening from zero compressive force at every inclination (conservative); seal margin 2 ft assumed.',
+            'Every step is relative to the set step; buckling shortening from zero compressive force at every inclination (conservative); seal margin ' + _fmt(_dv(2, 'length'), _metric() ? 2 : 0) + ' ' + _lab('length', 'ft') + ' assumed.',
             'Annulus temperatures: concentric resistances (Willhite 1967, Hasan & Kabir f(t_D)), annulus by conduction only and the mean of its walls (assumptions).'];
     }
     function csv() {
@@ -312,6 +314,6 @@
     }
     function reset() { state.annStep = null; state.msg = null; state.last = null; }
 
-    X.tsf = { tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, resHtml: function (M) { return resHtml(M || _model()); } };
+    X.tsf = { tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, resHtml: function (M) { return resHtml(M || _model()); } };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_integrity_ext.tsf'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
