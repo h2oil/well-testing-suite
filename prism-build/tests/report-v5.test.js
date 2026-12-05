@@ -278,6 +278,11 @@ module.exports = [
       assert.strictEqual((doc.match(/<w:tbl>/g) || []).length, tablesInModel, 'one w:tbl per model table (+ kv blocks + client)');
       assert.ok(doc.includes('1,117.2') && doc.includes('Flow periods and stabilised rates'), 'period table in the .docx');
       assert.ok(ft.includes('Fingerprint ' + fp.hex16), 'footer fingerprint = the job fingerprint');
+      // run-snapshot fields (WELL-DESIGN-PLAN §4 hook) ride along outside the fingerprint
+      const rf = W.WTS_report.runFields(jm);
+      assert.ok(rf && /^v?\d+\.\d/.test(rf.app.ver) && rf.unitSystem === 'imperial' && rf.decimalComma === false && Array.isArray(rf.methods) && rf.fingerprint === fp.hex16, 'run fields ' + JSON.stringify(rf).slice(0, 160));
+      const jm2 = JSON.parse(JSON.stringify(jm)); jm2.run.at = 'later'; jm2.run.app.ver = '9.9';
+      assert.strictEqual(W.WTS_report.fingerprintSync(app.toWin(jm2)).hex16, fp.hex16, 'run fields are outside the fingerprint');
       // the fingerprint ignores the sign-off section and the capture times
       W.WTS_audit.append(app.toWin({ kind: 'signoff', sign: { role: 'checked', initials: 'CK', fingerprint: fp.hex16 } }));
       assert.strictEqual(W.WTS_report.fingerprintSync(W.WTS_report.jobModel({ template: 'final', canonical: true })).hex16, fp.hex16, 'sign-off does not change the job fingerprint');

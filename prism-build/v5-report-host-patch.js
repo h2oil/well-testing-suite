@@ -383,9 +383,28 @@ function __v5JobModel(opts) {
     const empty = !(pages.length || (wantPrism && P.html) || any);
     return { format: 'wts-report-model', v: 1, kind: 'job', template: { id: tpl.id, name: tpl.name }, title: tpl.title || 'Well Test Job Report',
              subtitle: (ci.well ? ci.well + ' · ' : '') + (tpl.id === 'all' ? '' : tpl.name), client: reportClientFields(ci).map(f => ({ label: f.label, value: f.value })),
-             date: _reportDate(), ctx: __v5Ctx(), empty, sections: empty ? [] : out };
+             date: _reportDate(), ctx: __v5Ctx(), empty, sections: empty ? [] : out, run: __v5Run({ sections: out }, 'template:' + tpl.id) };
 }
-function __v5PageModel() { const m = __v5Collect(); if(m) m.ctx = __v5Ctx(); return m; }
+function __v5PageModel() { const m = __v5Collect(); if(m) { m.ctx = __v5Ctx(); m.run = __v5Run(m, page); } return m; }
+// Run-snapshot fields (docs/WELL-DESIGN-PLAN.md §4 hook for 5.1 R3): app version, time, context, scope, the method register entries of the
+// scope (5.0 L5 WTS_methods, read at call time) and the ⚠ / ✗ lines. Outside the fingerprint (it covers the report content only); 5.1 adds the
+// writers and the hashes. fingerprint() is added by runFields(model) on request.
+function __v5Run(m, scope) {
+    const warnings = [];
+    const scan = secs => (secs || []).forEach(sec => (sec.items || []).forEach(it => { if(it && it.type === 'note' && /^(⚠|✗|✘)/.test(String(it.title || it.text || ''))) warnings.push(String((it.title ? it.title + ' ' : '') + (it.text || '')).slice(0, 300)); }));
+    if(m) { scan(m.results); scan(m.sections); }
+    let methods = [];
+    try {
+        const MR = __v5Built(window.WTS_methods);
+        const L = MR && typeof MR.list === 'function' ? MR.list({ usedBy: scope }) : null;
+        methods = (Array.isArray(L) ? L : (L && Array.isArray(L.list) ? L.list : [])).slice(0, 200).map(e => ({ key: String(e.key || ''), status: String(e.status || (e.verified ? 'verified' : 'provisional')), label: String(e.label || '') }));
+    } catch(e) { methods = []; }
+    let ver = '';
+    try { ver = String((RELEASE_NOTES[0] || {}).ver || ''); } catch(e) { ver = ''; }
+    const c = __v5Ctx();
+    return { app: { ver }, at: new Date().toISOString(), scope: String(scope || ''), unitSystem: c.units, decimalComma: c.decimalComma, methods, warnings: warnings.slice(0, 100) };
+}
+function __v5RunFields(m) { if(!m) return null; const r = m.run || __v5Run(m, m.template ? m.template.id : page); return Object.assign({}, r, { fingerprint: __v5FpSync(m).hex16 }); }
 // ── export wrapping: document header, contents, fingerprint footer (all report paths incl. the iOS override) ──
 function __v5FpHTML(fp, scope) {
     if(!fp) return '';
@@ -620,7 +639,7 @@ window.WTS_report = {
     VERSION: '1.0.0', SECTION_TYPES: Object.keys(__V5_RT), DOC_KEY: __V5_DOC_KEY, JOB_KEY: __V5_JOB_KEY,
     context: __v5Ctx, canon: __v5Canon, sha256: __v5Sha256,
     fingerprint: m => __v5Fp(m || __v5CanonicalModel()), fingerprintSync: m => __v5FpSync(m || __v5CanonicalModel()),
-    canonicalModel: __v5CanonicalModel, pageModel: __v5PageModel, jobModel: __v5JobModel, sections: __v5Sections,
+    canonicalModel: __v5CanonicalModel, pageModel: __v5PageModel, jobModel: __v5JobModel, sections: __v5Sections, runFields: __v5RunFields,
     doc: __v5Doc, job: __v5Job, docHeaderHTML: __v5DocHeaderHTML, sign: __v5Sign, check: __v5Check, checkFile: __v5CheckFile, readZipText: __v5ReadZipText,
     exportDocx: __v5ExportDocx, exportXLSX: __v5ExportXLSX, tables: __v5Tables, viewedNotCaptured: __v5ViewedMissing, openDialog: __v5DlgOpen, closeDialog: __v5DlgClose
 };
