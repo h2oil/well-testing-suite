@@ -127,6 +127,8 @@ function _toArr(a) {
 // Bourdet derivative d(y)/d(ln x) with log-window L (natural-log units).
 // The SAME operator is applied to data and model inside the objective so the
 // derivative comparison is free of smoothing bias.
+// 5.0 (L6, C11): O(n) when every ln x is finite and non-decreasing — the two window edges then only move forward and stop
+// exactly where the old outward walk stopped (same doubles, same formula); any other x (x ≤ 0, NaN, unsorted) runs the old loop.
 function _bourdet(x, y, L) {
     L = (L != null && isFinite(L)) ? Math.max(0, L) : 0.15;
     var n = x.length;
@@ -135,6 +137,26 @@ function _bourdet(x, y, L) {
     if (n < 3) return d;
     var lx = new Array(n);
     for (var j = 0; j < n; j++) lx[j] = (x[j] > 0) ? Math.log(x[j]) : NaN;
+    var mono = true;
+    for (var c = 0; c < n; c++) { if (!isFinite(lx[c]) || (c > 0 && !(lx[c] >= lx[c - 1]))) { mono = false; break; } }
+    if (mono) {
+        var m = -1, r = 1;   // m: largest index ≤ i-1 with lx[i] - lx[m] >= L (-1 = none); r: smallest ≥ i+1 with lx[r] - lx[i] >= L, capped at n-1
+        for (var q = 1; q < n - 1; q++) {
+            if (!isFinite(y[q])) continue;
+            var a1 = q - 1, a2 = q + 1;
+            if (L > 0) {
+                while (m + 1 <= q - 1 && lx[q] - lx[m + 1] >= L) m++;
+                a1 = m > 0 ? m : 0;
+                if (r < q + 1) r = q + 1;
+                while (r < n - 1 && lx[r] - lx[q] < L) r++;
+                a2 = r;
+            }
+            var e1 = lx[q] - lx[a1], e2 = lx[a2] - lx[q], eT = lx[a2] - lx[a1];
+            if (!(e1 > 0) || !(e2 > 0) || !(eT > 0)) continue;
+            d[q] = (y[q] - y[a1]) / e1 * (e2 / eT) + (y[a2] - y[q]) / e2 * (e1 / eT);
+        }
+        return d;
+    }
     for (var i = 1; i < n - 1; i++) {
         if (!isFinite(lx[i]) || !isFinite(y[i])) continue;
         var i1 = i - 1, i2 = i + 1;
@@ -1959,7 +1981,10 @@ function _fitPressureCandidate(ctx, key) {
         }
         var fit = G.PRiSM_fitPhysical(key, ctx.adata, ctx.well,
             { maxIter: fOpts.maxIter, objective: fOpts.objective, window: opts.window, freeze: frz,
-              floatPi: ctx.floatPi, race: true, start: warm || undefined });
+              floatPi: ctx.floatPi, race: opts.race !== false, start: warm || undefined,
+              // 5.0 (L6, fixture rule A6): a caller may replace the race's wall-clock budget (opts.race:false = no 4 s
+              // clock) — absent keys = the 4.8 behaviour
+              timeBudgetMs: opts.timeBudgetMs });
         if (!fit || fit.ok === false) throw new Error((fit && (fit.reason || fit.error)) || 'fit failed');
         var row = _normaliseEngineRow(key, fit);
         if (!_num(row.aic)) throw new Error('fit returned no AIC');
@@ -2012,6 +2037,20 @@ function _finish(ctx, pRows, rRows) {
     if (ranked.length && !ranked[0].converged) {
         result.warnings.push('The top-ranked model did not converge — treat it as a starting point and refine it in regression.');
     }
+    // 5.0 (L6): a race run inside the compute worker (49-calc-worker.js) leaves the main-thread side effects to
+    // PRiSM_autoMatchSettle, which the worker job calls on the main thread with the returned result (same code).
+    if (!opts.__inWorker) PRiSM_autoMatchSettle(result, opts);
+    return result;
+}
+
+// The main-thread side effects of a finished race: PRiSM_state.autoMatch, the 'prism:automatch-updated' event, the
+// analytics event and opts.apply (the first converged row, or row 0 with opts.applyUnconverged).
+function PRiSM_autoMatchSettle(result, opts) {
+    opts = opts || {};
+    if (!result || typeof result !== 'object') return result;
+    var ranked = Array.isArray(result.ranked) ? result.ranked : [];
+    var firstConv = null;
+    for (var i = 0; i < ranked.length; i++) if (ranked[i] && ranked[i].converged) { firstConv = ranked[i]; break; }
     try {
         if (G.PRiSM_state && typeof G.PRiSM_state === 'object') G.PRiSM_state.autoMatch = result;
     } catch (e) { /* silent */ }
@@ -2398,6 +2437,13 @@ function _openCandidateChooser(host, prevResult) {
 G.PRiSM_classifyRegimes      = PRiSM_classifyRegimes;
 G.PRiSM_autoMatch            = PRiSM_autoMatch;
 G.PRiSM_autoMatchSync        = PRiSM_autoMatchSync;
+G.PRiSM_autoMatchSettle      = PRiSM_autoMatchSettle;
+G.PRiSM_autoMatchBourdet     = _bourdet;   // 5.0 (L6): the operator of the race, for the C11 identity test
+// 5.0 (L6): the race in the compute worker when one is available (same result object; PRiSM_runAsync kind 'automatch')
+G.PRiSM_autoMatchAsync       = function (opts) {
+    if (typeof G.PRiSM_runAsync === 'function' && !G.PRiSM_runAsync.NOT_BUILT) return G.PRiSM_runAsync({ kind: 'automatch', input: opts || {} });
+    return PRiSM_autoMatch(opts);
+};
 G.PRiSM_applyAutoMatchRow    = PRiSM_applyAutoMatchRow;
 G.PRiSM_suggestInitialParams = PRiSM_suggestInitialParams;
 G.PRiSM_renderAutoMatchPanel = PRiSM_renderAutoMatchPanel;
