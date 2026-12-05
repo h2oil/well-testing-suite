@@ -43,6 +43,7 @@
 //   reducedYield(sigmaA, Yp)   → psi (Holmquist-Nadai, information)
 //   vme(sigmaA, pi, po, od, id)→ {sr, st, sa, vme}
 //   sithp(M, opts)             → {ok, psig, source: 'user' | 'testlog:<id>' | 'shutIn' | 'prColumn', …}
+//   (points per case: the surface / string ends, every survey station, the packer, the TOC and every 500 ft TVD, ≤ 200)
 //   loads(M, opts)             → {ok, cases:[{id, string, pts, governing (smallest SF / DF of every check), byKind {burst, collapse, axial, tri}}], strings:[…], df, sithp, sithpSource, packer, axial:[…], warnings, verified:false, label}
 //   triaxial(pipe, pts, df)    → {ok, envelope:{x, yBurst, yColl}, points, box, ellipse:{info:true, x, ypa}, verified:false}
 //   pipeFor(M, i)              → the pipe spec of string i (geometry + rating row + nominal weight)
@@ -130,7 +131,7 @@
     }
     function _fluids(M) {
         var f = _isObj(_I(M).fluids) ? _I(M).fluids : {}, out = {};
-        Object.keys(FLUIDS_DEF).forEach(function (k) { if (k === 'backup') { out.backup = f.backup === 'pore' ? 'pore' : 'fluid'; return; } var v = _num(f[k]); out[k] = v >= 0 && v < 30 ? v : FLUIDS_DEF[k]; });
+        Object.keys(FLUIDS_DEF).forEach(function (k) { if (k === 'backup') { out.backup = f.backup === 'pore' ? 'pore' : 'fluid'; return; } var v = _num(f[k]); out[k] = v != null && v >= 0 && v < 30 ? v : FLUIDS_DEF[k]; });
         return out;
     }
     function _strings(M) { return (M && M.well && Array.isArray(M.well.strings) ? M.well.strings : []).filter(_isObj); }
@@ -192,7 +193,7 @@
         var datum = _num(opts.prDatumTvd), dSrc = 'opts';
         if (!_fin(datum)) { var W = _build(M); datum = W && W.ok && W.nodes ? W.nodes.midPerfTvd : null; dSrc = 'midPerf'; }
         if (!_fin(datum)) return _fail('NEEDS_WELL', 'SITHP: the mid-perforation depth is needed for the p̄r column');
-        var g = _num(opts.fluidGrad); if (!(g >= 0)) g = _fluids(M).gas_psift;
+        var g = _num(opts.fluidGrad); if (!(g != null && g >= 0)) g = _fluids(M).gas_psift;
         var p = pr - PATM - g * datum;
         if (p < 0) { warnings.push(_w('SITHP_NEGATIVE', 'p̄r cannot hold the column to surface: SITHP taken as 0 psig.')); p = 0; }
         return _res({ ok: true, psig: p, source: 'prColumn', datumTvd: datum, datumSource: dSrc, grad: g, errors: [], warnings: warnings });
@@ -206,10 +207,11 @@
     }
     function _points(W, a, b, extra) {
         var mds = [a, b];
+        (W.stations || []).forEach(function (st) { if (st && _fin(st.md) && st.md > a && st.md < b) mds.push(st.md); });   // survey stations: where the dogleg changes
         (extra || []).forEach(function (x) { if (_fin(x) && x >= a - 1e-6 && x <= b + 1e-6) mds.push(x); });
         var ta = W.tvdAt(a), tb = W.tvdAt(b), k0 = Math.ceil(ta / STEP_TVD), k1 = Math.floor(tb / STEP_TVD);
         var regular = [];
-        for (var k = k0; k <= k1; k++) { var t = k * STEP_TVD, m = (typeof W.mdAt === 'function') ? W.mdAt(t) : t; if (_fin(m) && m > a && m < b) regular.push(m); }
+        for (var k = k0; k <= k1; k++) { var t = k * STEP_TVD, m = (typeof W.mdAt === 'function') ? W.mdAt(t) : t; if (_fin(m)) m = Math.round(m * 1e4) / 1e4; if (_fin(m) && m > a && m < b) regular.push(m); }
         var special = mds.length;
         if (special + regular.length > MAX_PTS) { var keep = MAX_PTS - special, step = regular.length / keep, thin = []; for (var j = 0; j < keep; j++) thin.push(regular[Math.floor(j * step)]); regular = thin; }
         var all = mds.concat(regular).sort(function (x, y) { return x - y; }), out = [];
