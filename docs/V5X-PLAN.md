@@ -2033,7 +2033,8 @@ Review fixes (5.2 review, new test `integ-review52` IR1–IR5; integ-tsfui TUI4 
 - **R-3** a live unit switch rebuilds the tab-④ pane from `tabHtml(4)` (headers, rate units, k labels).
 - **R-4** the SITHP Test Data Sheet choice is stored in the well model (`integrity.loads.sithpFrom`, 'testlog:<id>', cleaned in `_clean52`); a lost
   period stays listed "not found" and the summary warns SITHP_PERIOD_MISSING. Found on the way: the page read the shut-ins with
-  `WTS_testlog.compute()` (no rows → "rows must be an array"), so no period was ever offered; it now computes the stored rows.
+  `WTS_testlog.compute()` (no rows → "rows must be an array"), so with the shipped engine no period was offered; it now computes the stored
+  rows (IR4 uses a stubbed WTS_testlog_store with the same load() shape as the page's store).
 - **R-5 … R-12** display: the Well Performance integrity row built at display time in the display units / number format; Test Data Sheet rates with
   their units (converted); movement headers with the length unit and "Packer-force stretch"; Notes design factors as edited; Inputs-used rows in the
   Integrity summary (load cases, design factors, packer, fluids, steps, APB annuli) so the report has the inputs whatever tab is open (no new

@@ -42,8 +42,8 @@ migration, no accounts item.
   (images 8,173,876 of 8,270,000 B).
 - Review fixes (plan §5.2.14 "Review fixes" R-1 … R-14; new test integ-review52 IR1–IR5): tapered tubing loaded as one connected chain (3-1/2" × 2-7/8"
   top force 69,156.6 lbf, was 40,708.3; = the test-string set step); buckling onset on the full buoyed weight (geom.wb; 60° and horizontal wells);
-  tab ④ rebuilt on a live unit switch; the SITHP Test Data Sheet choice stored in `integrity.loads.sithpFrom` (and the shut-in list read the stored
-  rows — it was always empty); Well Performance integrity row, Test Data Sheet rates, movement headers, Notes design factors, Inputs-used rows in the
+  tab ④ rebuilt on a live unit switch; the SITHP Test Data Sheet choice stored in `integrity.loads.sithpFrom` (the shut-in list called WTS_testlog.compute()
+  without rows, which answers an error, so with the shipped engine it offered no period; it now computes the stored rows); Well Performance integrity row, Test Data Sheet rates, movement headers, Notes design factors, Inputs-used rows in the
   Integrity summary, triaxial plot ticks / DPR, ratings units / OD format; "Steps from the Test Data Sheet" texts → tab ② (+12 B help, 398,920 of the
   cap); casing shots re-taken for the hub (images 8,180,962 B). Gates after the fixes (built HTML, LF): smoke 357/357; rebuild-check ok;
   accept-test --html --integration --workers 1 (8192 MB): 3,020 tests, 3,011 pass — the 9 failures are help-shots.test.js killed by the container

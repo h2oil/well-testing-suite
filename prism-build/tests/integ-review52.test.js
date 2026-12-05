@@ -84,6 +84,7 @@ module.exports = [
       near(assert, b.incDeg, 60, 1e-6, 'packer inclination');
       near(assert, b.Fsin, 2 * Math.sqrt(E * Ig * r.geom.wb * Math.sin(Math.PI / 3) / r.geom.rc), 1e-6, 'F_sin (hand, w_b)');
       near(assert, b.Fhel, b.Fsin * Math.SQRT2, 1e-6, 'F_hel = √2·F_sin');
+      near(assert, b.Fsin, 13204.5, 1, 'review hand value 13,204.5 lbf at 60°');
       // horizontal: build 3°/100 ft to 90° at 5,000 ft, packer at 8,000 ft MD (90°)
       M = dev([[0, 0, 0], [2000, 0, 0], [5000, 90, 0], [8300, 90, 0]], 8000);
       r = I.stringForces(M, [J(STEPS[0]), { id: 'test', kind: 'test', thp_psig: 500, csg_psig: 0, source: 'user' }]);
@@ -93,7 +94,9 @@ module.exports = [
       near(assert, r.geom.wb, wb, 1e-3, 'w_b from the gradients of the interval above');
       assert.ok(h.Fsin > 1000, 'F_sin > 0 at 90°: ' + h.Fsin);
       near(assert, h.Fsin, 2 * Math.sqrt(E * Ig * r.geom.wb / r.geom.rc), 1e-6, 'F_sin at 90° (hand)');
-      assert.strictEqual(h.state, !(h.F > 0) ? 'none' : (h.F > h.Fhel ? 'helical' : (h.F > h.Fsin ? 'sinusoidal' : 'none')), 'state follows F vs the onset loads');
+      near(assert, h.Fsin, 14189, 2, 'review hand value ≈ 14,189 lbf at 90°');
+      assert.ok(h.F > 0 && h.F < h.Fsin, 'compressive but below the onset: ' + h.F);
+      assert.strictEqual(h.state, 'none', 'no buckling at 500 psi in the horizontal well (was "helical" from a zero onset)');
       // a vertical packer keeps F_sin = 0 (sinθ = 0) and the vertical w_b = w (cos 0 = 1)
       r = I.stringForces(seed(app), J(STEPS));
       near(assert, r.geom.wb, r.geom.w, 1e-12, 'vertical: w_b = w');
