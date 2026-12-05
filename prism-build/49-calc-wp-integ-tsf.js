@@ -645,7 +645,8 @@
         source: 'Dawson & Paslay, Drill pipe buckling in inclined holes, 1984', test: REF + ' T52-BUCKLE-CRIT', usedBy: ['integrity'], isDefault: false });
     reg({ key: 'integrity.buckle.hel', module: 'integrity', title: 'Helical buckling onset (√2 × sinusoidal; the factor depends on the author)', status: 'provisional', kind: 'method',
         source: 'Chen, Lin & Cheatham, Tubing and casing buckling in horizontal wells, 1990', test: REF + ' T52-BUCKLE-CRIT', usedBy: ['integrity'], isDefault: false });
-    reg({ key: 'integrity.annT.network', module: 'integrity', title: 'Annulus temperatures from concentric radial resistances (conduction only)', status: 'provisional', kind: 'method',
+    reg({ key: 'integrity.annt.network',   // the plan's integrity.annT.network; the register keys are lower case (49-calc-methods _key)
+         module: 'integrity', title: 'Annulus temperatures from concentric radial resistances (conduction only)', status: 'provisional', kind: 'method',
         source: 'Willhite, Over-all heat transfer coefficients in steam and hot water injection wells, 1967; Hasan & Kabir, Aspects of wellbore heat transfer during two-phase flow, 1994 (f(t_D))',
         test: 'integ-annt.test.js A52-NET', usedBy: ['integrity'], isDefault: false, note: 'annulus by conduction only and the annulus temperature = mean of its walls are ASSUMPTIONS' });
 })();

@@ -161,6 +161,9 @@ module.exports = [
       const m2 = J(M); m2.well.heat = Object.assign({}, m2.well.heat, { Ubasis: 'ti' });
       const c = I.annulusTemps(m2, { id: 's', kind: 'shutin' });
       assert.strictEqual(c.Ubasis, 'ti'); near(assert, c.layers[0][2], a.layers[0][2] * 3.5 / 2.992, 1e-5, 'U on the inside-radius basis (U_ti = U_to·r_to/r_ti)');
+      const MR = app.win.WTS_methods, e = MR.list().find((x) => x.key === 'integrity.annt.network');
+      assert.ok(e && e.status === 'provisional' && e.isDefault === false, 'integrity.annT.network registered provisional (register keys are lower case)');
+      assert.ok(!MR.warnings().some((w) => /integrity\.(tsf|buckle|annt)/.test(w)), 'no register warning for the lane keys');
       [null, {}, { well: {} }, { well: { strings: [] } }].forEach((mm) => {
         let r; try { r = I.annulusTemps(mm, null); } catch (e) { r = { threw: e.message }; }
         assert.ok(r && r.ok === false && !r.threw, 'error object for ' + JSON.stringify(mm));
