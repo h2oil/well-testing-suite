@@ -38,6 +38,8 @@
 //                order of docs/V5-PLAN.md §5.3 whatever order is given: 'help' (help-host-patch.js), 'wts' (wts-host-patch.js),
 //                'v5-report', 'v5-shell', 'v5-calc' (prism-build/<name>-host-patch.js). A patch whose anchor is missing throws;
 //                one already applied is a no-op. app.hostPatches lists what was applied.
+//                5.1 Wave 0 (docs/V5X-PLAN.md X-D8): 'v51-xlsx', 'v51-tpl' follow 'v5-calc' (the fixed order puts v51-xlsx first;
+//                tests/v5-patches.test.js V5P4 also applies the pair in the other order through applyHostPatches(html, names, order)).
 //   idb          (5.0 Wave 0) 'fake' — an in-memory IndexedDB (tests/_idb-mock.js) on the global BEFORE the app loads (app.idb =
 //                the mock; pass a mock object instead of 'fake' to share it across a reload); 'none' (default) — no IndexedDB.
 //   worker       (5.0 Wave 0) 'shim' — no Worker global, and window.__V5_WORKER = 'shim': PRiSM_runAsync (L6) then runs each job
@@ -207,7 +209,7 @@ function buildFromSources(opts) {
 }
 
 // 5.0 Wave 0: host patch scripts in the fixed order of docs/V5-PLAN.md §5.3 (help → wts → v5-report → v5-shell → v5-calc).
-const HOST_PATCH_ORDER = ['help', 'wts', 'v5-report', 'v5-shell', 'v5-calc'];
+const HOST_PATCH_ORDER = ['help', 'wts', 'v5-report', 'v5-shell', 'v5-calc', 'v51-xlsx', 'v51-tpl'];   // 5.1 Wave 0: the v51 pair after the 5.0 three
 const HOST_PATCH_BAD = /^(anchor|missing|ambiguous|bad-range|no-region)$/;
 function applyHostPatch(name, html) {
   if (HOST_PATCH_ORDER.indexOf(name) === -1) throw new Error('[harness] unknown host patch ' + name + ' (known: ' + HOST_PATCH_ORDER.join(', ') + ')');
