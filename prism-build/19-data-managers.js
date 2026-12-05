@@ -2380,6 +2380,8 @@ function _dsOnCommit(e) {
     if (_dsRestoring) return;
     if (_dsPhase === 'wait') { if (src !== 'restored' && src !== 'sample') _dsPending = ds; return; }
     if (src === 'restored') return;
+    // the demo seeded on an empty PRiSM while the card is up must not replace what the card is about
+    if (src === 'sample' && _dsBanner) return;
     _dsBanner = null;
     _dsSave(ds);
 }
