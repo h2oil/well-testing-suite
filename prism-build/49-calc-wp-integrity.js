@@ -183,17 +183,24 @@
     function _model() { var M = G.WTS_wp_model; try { return M && typeof M.read === 'function' ? M.read() : null; } catch (e) { return null; } }
     function _rec() { var M = _model(); return M && _isObj(M.integrity) ? M.integrity : { v: 1, annuli: [], scp: [] }; }
     var FIELDS = [
-        ['G_ann_psi_ft', 'Annulus fluid gradient', null, 'psi/ft'], ['G_back_psi_ft', 'Back-up gradient (outside)', null, 'psi/ft'],
+        ['G_ann_psi_ft', 'Annulus fluid gradient', 'grad', 'psi/ft'], ['G_back_psi_ft', 'Back-up gradient (outside)', 'grad', 'psi/ft'],
         ['bottom_tvd_ft', 'Annulus bottom TVD', 'length', 'ft'], ['outer_burst_psi', 'Outer string burst (blank = Barlow)', 'pressure', 'psi'],
         ['outer_key', 'Outer string (catalogue key)', null, ''], ['outer_grade', 'Outer string grade', null, ''],
         ['inner_collapse_psi', 'Inner string collapse (entered)', 'pressure', 'psi'], ['shoe_tvd_ft', 'Shoe TVD', 'length', 'ft'],
-        ['FG_psi_ft', 'Fracture gradient at the shoe', null, 'psi/ft'], ['wellhead_psi', 'Wellhead / annulus rating', 'pressure', 'psi'],
+        ['FG_psi_ft', 'Fracture gradient at the shoe', 'grad', 'psi/ft'], ['wellhead_psi', 'Wellhead / annulus rating', 'pressure', 'psi'],
         ['DF_burst', 'Design factor burst', null, ''], ['DF_collapse', 'Design factor collapse', null, '']];
     var TEXTF = { outer_key: 1, outer_grade: 1 };
+    // the SCP log text in the display units (pressure gauge), one reading per line: "time_h pressure [bleed]"
+    function _scpText(U, scp) { return (scp || []).map(function (r) { return [r.t_h, _fin(r.p_psig) ? Math.round(_dv(U, r.p_psig, 'pressureG') * 1000) / 1000 : ''].concat(r.event === 'bleed' ? ['bleed'] : []).join(' '); }).join('\n'); }
     // a pressure in the display units with the page's number format (groups / decimal comma)
+    function _pfG(U, v) { var d = _dv(U, v, 'pressureG'); return (U && typeof U.fmt === 'function') ? U.fmt(d, 1) : String(Math.round(d * 10) / 10); }
     function _pf(U, v) { var d = _dv(U, v, 'pressure'); return (U && typeof U.fmt === 'function') ? U.fmt(d, 1) : String(Math.round(d * 10) / 10); }
-    function _dv(U, v, cat) { return U && cat && typeof U.dv === 'function' && _fin(v) ? U.dv(v, cat) : v; }
-    function _lab(U, cat, u) { return U && cat && typeof U.lab === 'function' ? U.lab(cat, u) : u; }
+    // 'grad' = a pressure gradient: 22-units has no category, so the card converts it here (1 psi/ft = 6.894757 kPa / 0.3048 m = 22.62059 kPa/m)
+    var GRAD_K = 6.894757293168361 / 0.3048;
+    function _isMetric(U) { return !!(U && typeof U.metric === 'function' && U.metric()); }
+    function _dv(U, v, cat) { if (cat === 'grad') return (_fin(v) && _isMetric(U)) ? v * GRAD_K : v; return U && cat && typeof U.dv === 'function' && _fin(v) ? U.dv(v, cat) : v; }
+    function _fromD(U, v, cat) { if (cat === 'grad') return _isMetric(U) ? v / GRAD_K : v; return (U && typeof U.fromDisp === 'function') ? U.fromDisp(v, cat) : v; }
+    function _lab(U, cat, u) { if (cat === 'grad') return _isMetric(U) ? 'kPa/m' : u; return U && cat && typeof U.lab === 'function' ? U.lab(cat, u) : u; }
     function _annSpec(a) {   // the stored row → the compute spec (outer key / grade → rating)
         var s = Object.assign({}, a);
         if (!_num(a.outer_burst_psi) && (a.outer_key || a.outer_grade)) { s.outer = { key: a.outer_key || null, grade: a.outer_grade || null }; delete s.outer_burst_psi; }
@@ -213,7 +220,7 @@
         return '<div class="card" id="wpv_int_card" data-no-persist><div class="card-title">Annulus pressure limits (screening)</div>' +
             '<div class="wp-tw"><table class="dtable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
             '<div class="fg"><div class="fg-item"><label for="wpv_int_fgsrc">Fracture gradient source</label><select id="wpv_int_fgsrc"><option value="entered"' + (R.fgSource !== 'dfit' ? ' selected' : '') + '>Entered</option><option value="dfit"' + (R.fgSource === 'dfit' ? ' selected' : '') + '>DFIT closure gradient (provisional)</option></select></div>' +
-            '<div class="fg-item"><label for="wpv_int_scp">Sustained casing pressure log (t h, p psig, bleed)</label><textarea id="wpv_int_scp" rows="3" placeholder="0 850&#10;0.5 120 bleed&#10;24 610">' + _esc((R.scp || []).map(function (r) { return [r.t_h, r.p_psig].concat(r.event === 'bleed' ? ['bleed'] : []).join(' '); }).join('\n')) + '</textarea></div></div>' +
+            '<div class="fg-item"><label for="wpv_int_scp">Sustained casing pressure log (time h, pressure ' + _esc(_lab(U, 'pressureG', 'psig')) + ', bleed)</label><textarea id="wpv_int_scp" rows="3" placeholder="0 850&#10;0.5 120 bleed&#10;24 610">' + _esc(_scpText(U, R.scp)) + '</textarea></div></div>' +
             '<div id="wpv_int_res">' + resHtmlInner() + '</div></div>';
     }
     function resHtmlInner() {
@@ -227,14 +234,14 @@
                 a.limits.map(function (l) { var g = l.kind === a.governing; return '<tr' + (g ? ' style="font-weight:700"' : '') + '><td>' + _esc(l.kind) + (g ? ' (governing)' : '') + '</td><td class="num">' + _esc(_pf(U, l.psi)) + '</td><td>' + _esc(l.basis) + '</td></tr>'; }).join('') + '</tbody></table>';
             if (a.governing) h += '<div class="rrow"><span class="rl">MAASP annulus ' + _esc(a.name) + '</span><span class="rv">' + _esc(_pf(U, a.maasp_psi)) + ' ' + _esc(_lab(U, 'pressure', 'psi')) + ' (' + _esc(a.governing) + ')</span></div>';
         });
-        (C.warnings || []).forEach(function (w) { h += '<div class="wp-v warn">⚠ ' + _esc(w.msg) + '</div>'; });
+        (C.warnings || []).forEach(function (w) { h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
         (C.errors || []).forEach(function (e) { h += '<div class="wp-v info">ℹ ' + _esc(e) + '</div>'; });
         if (S && S.ok) {
-            h += '<table class="dtable"><thead><tr><th>Build-up after bleed at (h)</th><th>Rate (psi/h)</th><th>p at 24 h (psig)</th><th>Recovered</th></tr></thead><tbody>' +
-                S.buildUp.map(function (b) { return '<tr><td class="num">' + b.from_h + '</td><td class="num">' + (b.rate_psi_h == null ? '—' : b.rate_psi_h) + '</td><td class="num">' + (b.p24_psig == null ? '—' : b.p24_psig) + '</td><td class="num">' + (b.recovered_frac == null ? '—' : Math.round(b.recovered_frac * 100) + ' %') + '</td></tr>'; }).join('') + '</tbody></table>';
-            S.warnings.forEach(function (w) { h += '<div class="wp-v warn">⚠ ' + _esc(w.msg) + '</div>'; });
+            h += '<table class="dtable"><thead><tr><th>Build-up after bleed at (h)</th><th>Rate (' + _esc(_lab(U, 'pressure', 'psi')) + '/h)</th><th>p at 24 h (' + _esc(_lab(U, 'pressureG', 'psig')) + ')</th><th>Recovered</th></tr></thead><tbody>' +
+                S.buildUp.map(function (b) { return '<tr><td class="num">' + b.from_h + '</td><td class="num">' + (b.rate_psi_h == null ? '—' : _esc(_pf(U, b.rate_psi_h))) + '</td><td class="num">' + (b.p24_psig == null ? '—' : _esc(_pfG(U, b.p24_psig))) + '</td><td class="num">' + (b.recovered_frac == null ? '—' : Math.round(b.recovered_frac * 100) + ' %') + '</td></tr>'; }).join('') + '</tbody></table>';
+            S.warnings.forEach(function (w) { h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
         }
-        h += '<div class="wp-v warn">⚠ ' + _esc(PROVISIONAL) + ': ratings by Barlow or as entered (the API TR 5C3 tables are not read), design factors assumed — ' + _esc(LABEL) + '.</div></div>';
+        h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(PROVISIONAL) + ': ratings by Barlow or as entered (the API TR 5C3 tables are not read), design factors assumed — ' + _esc(LABEL) + '.</div></div>';
         return h;
     }
     // one edited control → one field of the stored record (the other fields keep their stored canonical values: a unit switch or a well
@@ -244,7 +251,7 @@
         if (!Array.isArray(R.annuli)) R.annuli = [];
         if (el.id === 'wpv_int_fgsrc') { R.fgSource = el.value === 'dfit' ? 'dfit' : 'entered'; return R; }
         if (el.id === 'wpv_int_scp') {
-            R.scp = String(el.value || '').split(/\r?\n/).map(function (l) { var p = l.trim().split(/[\s;\t]+/); return p.length >= 2 ? { t_h: _num(p[0]), p_psig: _num(p[1]), event: /^bleed$/i.test(p[2] || '') ? 'bleed' : 'reading' } : null; })
+            R.scp = String(el.value || '').split(/\r?\n/).map(function (l) { var p = l.trim().split(/[\s;\t]+/), pv = p.length >= 2 ? _num(p[1]) : null; return p.length >= 2 ? { t_h: _num(p[0]), p_psig: pv == null ? null : _fromD(U, pv, 'pressureG'), event: /^bleed$/i.test(p[2] || '') ? 'bleed' : 'reading' } : null; })
                 .filter(function (r) { return r && r.t_h != null && r.p_psig != null; });
             return R;
         }
@@ -254,7 +261,7 @@
         var a = R.annuli[idx], raw = String(el.value == null ? '' : el.value).trim();
         a.name = nm;
         if (TEXTF[k]) a[k] = raw ? raw.slice(0, 40) : null;
-        else { var v = raw === '' ? null : parseFloat(raw.replace(',', '.')); if (_fin(v) && f[2] && U && typeof U.fromDisp === 'function') v = U.fromDisp(v, f[2]); a[k] = _fin(v) ? v : null; }
+        else { var v = raw === '' ? null : parseFloat(raw.replace(',', '.')); if (_fin(v) && f[2]) v = _fromD(U, v, f[2]); a[k] = _fin(v) ? v : null; }
         return R;
     }
     function change(el) {
@@ -262,7 +269,7 @@
         var Mm = G.WTS_wp_model; if (!Mm || typeof Mm.write !== 'function') return true;
         var R = _patch(el); if (!R) return true;
         var r = Mm.write({ integrity: R });
-        var box = _byId('wpv_int_res'); if (box) box.innerHTML = (r && !r.ok ? '<div class="wp-v fail">✗ ' + _esc((r.errors || []).join(' ') || r.code) + '</div>' : '') + resHtmlInner();
+        var box = _byId('wpv_int_res'); if (box) box.innerHTML = (r && !r.ok ? '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc((r.errors || []).join(' ') || r.code) + '</div>' : '') + resHtmlInner();
         return true;
     }
     // the inputs are refilled from the stored record in the display units on every page render (a unit switch, a well switch, a project
@@ -278,7 +285,7 @@
             });
         });
         var fs = _byId('wpv_int_fgsrc'); if (fs && fs !== ae) fs.value = R.fgSource === 'dfit' ? 'dfit' : 'entered';
-        var ta = _byId('wpv_int_scp'); if (ta && ta !== ae) ta.value = (R.scp || []).map(function (r) { return [r.t_h, r.p_psig].concat(r.event === 'bleed' ? ['bleed'] : []).join(' '); }).join('\n');
+        var ta = _byId('wpv_int_scp'); if (ta && ta !== ae) ta.value = _scpText(U, R.scp);
         var box = _byId('wpv_int_res'); if (box) box.innerHTML = resHtmlInner();
     }
     function csv() {

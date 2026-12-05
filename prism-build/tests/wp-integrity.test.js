@@ -197,6 +197,11 @@ module.exports = [
       assert.strictEqual(a.shoe_tvd_ft, 5000, 'shoe TVD unchanged (was re-read as 5,000 m)');
       assert.ok(Math.abs(a.wellhead_psi - 34473.8 / 6.89476) < 0.01, 'the edited field from kPa');
       assert.ok(Math.abs(W.WTS_wp_integrity.compute(Mm.read()).annuli[0].maasp_psi - 1410) < 1e-6, 'MAASP unchanged');
+      // the SCP log and the gradients read the display units: 5,860.5 kPa(g) = 850 psig; 10.587 kPa/m = 0.468 psi/ft
+      const ta = app.el('wpv_int_scp'); ta.value = '0 5860.546\n0.5 689.476 bleed'; app.fire(ta, 'change'); app.flush(10);
+      const sc = Mm.read().integrity.scp;
+      assert.ok(Math.abs(sc[0].p_psig - 850) < 0.01 && Math.abs(sc[1].p_psig - 100) < 0.01 && sc[1].event === 'bleed', 'SCP from kPa(g): ' + JSON.stringify(sc));
+      assert.ok(Math.abs(parseFloat(app.el('wpv_int_A_G_ann_psi_ft').value) - 0.468 * 6.894757293168361 / 0.3048) < 1e-3, 'gradient shown in kPa/m');
       W.WTS_units.setSystem('imperial'); app.flush(80);
       // the record changes underneath (another well / a project): the card refills from it; an edit keeps the new record's fields
       Mm.write({ integrity: { v: 1, annuli: [{ name: 'A', G_ann_psi_ft: 0.5, shoe_tvd_ft: 8000, FG_psi_ft: 0.8 }] } }); app.flush(80);
