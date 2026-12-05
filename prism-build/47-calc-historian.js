@@ -1473,8 +1473,12 @@ function modbusTagMap() {
 // ── display in app units and lane keys (4.8, audit livedata-10 / -16) ──
 // The category of a historian tag: its linked Modbus variable, a Mini WellOS form tag (named after the variable),
 // else the one category its unit names (WTS_modbus.displayValue decides; m3/d alone stays as recorded).
+var DIFF_TAGS = { 'FORM.CHOKE_DP': 1 };
 function tagDispInfo(name, map) {
     var M = G.WTS_modbus, x = map && map[name], V = M && M.VAR_BY_KEY ? (M.VAR_BY_KEY[x && x.linkedVar] || M.VAR_BY_KEY[name]) : null;
+    // 5.0 (L2, audit livedata-22): the form's choke ΔP is a DIFFERENTIAL (recorded in bare psi, which Live Data reads as gauge) —
+    // shown in the difference category (psi / kPa), never psig / kPa(g)
+    if (!V && DIFF_TAGS[name]) return { cat: 'pressureD', gasBase: '' };
     return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
 }
 function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }
