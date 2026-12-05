@@ -9112,7 +9112,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.8.1', reviewedSrc: 'a7e64f6f', units: 'field',
+route: 'historian', reviewed: 'v5.1', reviewedSrc: '469911bf', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -9880,7 +9880,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.8', reviewedSrc: '82dc5803', units: 'field',
+  route: 'prism', reviewed: 'v5.1', reviewedSrc: '633ddae2', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -10018,7 +10018,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.8.1', reviewedSrc: '5f259700', units: 'dual',
+  route: 'wellperf', reviewed: 'v5.1', reviewedSrc: '246f4795', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -10120,7 +10120,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.8.1', reviewedSrc: 'c1804332', units: 'dual',
+  route: 'welldyn', reviewed: 'v5.1', reviewedSrc: '2d5456c0', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -10276,7 +10276,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: '5f56ce4b', units: 'dual',
+  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '513bbb5b', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -10972,6 +10972,8 @@ L(['**Std** sets the base (standard) conditions for gas volumes. “calc default
 L(['**Export buttons** on each calculator page: **Copy results** (text; tables tab-separated), **PDF**, **PNG** (charts), **CSV** and **JSON** of the inputs and results.',
 'The PDF opens a print-ready page; use your browser’s print to save it as a PDF file.',
 '**Quick Report**: one PDF of every page you have calculated. Its ▾ picks a template: All captured pages, Daily well-test report, Final well-test report, or your own (New template).',
+'**Workbook**: an .xlsx workbook of the page, with a sheet per table and per chart (a native chart on its data) and a Run snapshot sheet holding hashes of the inputs, outputs and methods. PRiSM Tab 7 and the Quick Report ▾ templates export one too.',
+'A template can keep chosen blocks of a page, be the default for that page’s exports, be kept on this device, or build the report when a run finishes.',
 'The client logo is used only when it is ticked in [[clientinfo]].'])] },
 { id: 'jobs', title: 'Jobs that use several pages', body: [
 '[[tasks|How do I…]] lists common jobs step by step, with what to carry from one page to the next.',
@@ -11022,6 +11024,9 @@ S('wells', 'Make sure the right well is active.'),
 S('clientinfo', 'Check the header details and select Save Information.'),
 S('', 'Calculate the day’s pages: each calculation is captured for the report.', 'snapshots'),
 S('', 'Quick Report ▾ → Daily well-test report.')] },
+{ id: 'workbook', title: 'Export a workbook and check it later', purpose: 'An editable .xlsx with the numbers, charts and a run snapshot.', steps: [
+S('', 'Calculate the page, then select Workbook in the export bar; for the whole job, Quick Report ▾, pick a template and tick .xlsx workbook.', 'run snapshot'),
+S('', 'Later, Quick Report ▾ → Check report… on the file: values unchanged since export, or the first changed cells. It detects edits; it is not a signature.')] },
 { id: 'hydrate', title: 'Check hydrate risk at the choke', purpose: 'Find the cold point and protect it.', steps: [
 S('wts', 'Choke outlet pressure and temperature (or [[choke]]).', 'choke outlet P and T'),
 S('hydrate', 'Hydrate margin per segment and inhibitor rate.', 'hydrate margin'),

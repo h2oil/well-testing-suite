@@ -59,6 +59,8 @@ L(['**Std** sets the base (standard) conditions for gas volumes. “calc default
 L(['**Export buttons** on each calculator page: **Copy results** (text; tables tab-separated), **PDF**, **PNG** (charts), **CSV** and **JSON** of the inputs and results.',
 'The PDF opens a print-ready page; use your browser’s print to save it as a PDF file.',
 '**Quick Report**: one PDF of every page you have calculated. Its ▾ picks a template: All captured pages, Daily well-test report, Final well-test report, or your own (New template).',
+'**Workbook**: an .xlsx workbook of the page, with a sheet per table and per chart (a native chart on its data) and a Run snapshot sheet holding hashes of the inputs, outputs and methods. PRiSM Tab 7 and the Quick Report ▾ templates export one too.',
+'A template can keep chosen blocks of a page, be the default for that page’s exports, be kept on this device, or build the report when a run finishes.',
 'The client logo is used only when it is ticked in [[clientinfo]].'])] },
 { id: 'jobs', title: 'Jobs that use several pages', body: [
 '[[tasks|How do I…]] lists common jobs step by step, with what to carry from one page to the next.',
@@ -109,6 +111,9 @@ S('wells', 'Make sure the right well is active.'),
 S('clientinfo', 'Check the header details and select Save Information.'),
 S('', 'Calculate the day’s pages: each calculation is captured for the report.', 'snapshots'),
 S('', 'Quick Report ▾ → Daily well-test report.')] },
+{ id: 'workbook', title: 'Export a workbook and check it later', purpose: 'An editable .xlsx with the numbers, charts and a run snapshot.', steps: [
+S('', 'Calculate the page, then select Workbook in the export bar; for the whole job, Quick Report ▾, pick a template and tick .xlsx workbook.', 'run snapshot'),
+S('', 'Later, Quick Report ▾ → Check report… on the file: values unchanged since export, or the first changed cells. It detects edits; it is not a signature.')] },
 { id: 'hydrate', title: 'Check hydrate risk at the choke', purpose: 'Find the cold point and protect it.', steps: [
 S('wts', 'Choke outlet pressure and temperature (or [[choke]]).', 'choke outlet P and T'),
 S('hydrate', 'Hydrate margin per segment and inhibitor rate.', 'hydrate margin'),

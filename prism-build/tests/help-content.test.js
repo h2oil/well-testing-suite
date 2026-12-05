@@ -29,7 +29,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 22.2, '48-calc-help-overview.js': 10,
+  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 23.1, '48-calc-help-overview.js': 10,
   '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 37.26, '48-calc-help-production.js': 69.1, '48-calc-help-livedata.js': 16.03,
   '48-calc-help-safety.js': 35.21, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 11.98, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.75,
@@ -107,7 +107,11 @@ const CAPS = {
 // 5.0 review: the module header / contract lines of 49-calc-help.js and 49-calc-help-print.js are restored (+251 / +216 B), paid for
 // by unused headroom moved from start (0.25), safety (0.19) and utilities (0.03) to 49-calc-help (+0.25) and print (+0.22); sums
 // unchanged. The other removed inline comments stay out (owner sign-off on that reading of O1 pending, PROJECT-NOTES 5.0).
-const SUM_CAP = 392.5 * KB, GZIP_CAP = 136.5 * KB;
+// Release 5.1 (integrator, 2026-12-05; docs/V5X-PLAN.md §5.1-9, owner decision OD51-2 default — raise by the measured need, no shots):
+// the workbook task (tasks 17 → 18, limit 10–18) and two Reports lines in start (+891 B raw / +317 B gzip measured). start 22.2 → 23.1 kB
+// (measured 23,090); SUM_CAP 392.5 → 393.2 kB (measured 393,191; 200 B of the 891 were free); GZIP_CAP unchanged (measured 136,412 of
+// 136,500). Images unchanged (8.27 MB).
+const SUM_CAP = 393.2 * KB, GZIP_CAP = 136.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -573,7 +577,7 @@ function otherIssues(C, ctx) {
     if (size(t) > 1024) out.push(w + ': over 1 kB');
     (t.steps || []).forEach((s, j) => { if (s.route && !ctx.routes.has(s.route)) out.push(w + '.steps[' + j + ']: route ' + s.route + ' is not live'); });
   });
-  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 17)) out.push('tasks: 10–17 "How do I…" tasks expected');
+  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 18)) out.push('tasks: 10–18 "How do I…" tasks expected');
   const CK = new Set((C.COURSES || [['sim'], ['wellperf']]).map((c) => c[0]));
   (C.course || []).forEach((x, i) => {
     if (size(x) > 4096) out.push('course[' + i + ']: over 4 kB');
@@ -725,7 +729,7 @@ const TESTS = [
     },
   },
   {
-    name: 'HELP content: help files within their byte caps (§3.6); sum ≤ 392.5 kB raw and ≤ 136.5 kB gzip',
+    name: 'HELP content: help files within their byte caps (§3.6); sum ≤ 393.2 kB raw and ≤ 136.5 kB gzip',
     wp: WP,
     opts: false,
     run(app, assert) {
