@@ -4348,8 +4348,13 @@ function installerFromConfig(cfg, os, o) {
 }
 
 // ─── ZIP (stored) ────────────────────────────────────────────────────────────
+// 5.1 (docs/V5X-PLAN.md 51-D2): the writer and CRC-32 live in 40-calc-zip.js (WTS_zip); these two names are thin delegates with the same
+// bytes (tests/_zip65-v50.js is the frozen 5.0 copy, zip-shared pins them). The local bodies stay as the fallback when WTS_zip is absent.
+function _sharedZip() { var Z = G.WTS_zip; return (Z && !Z.NOT_BUILT && typeof Z.write === 'function') ? Z : null; }
 var CRC = null;
 function crc32(bytes) {
+    var Z = _sharedZip();
+    if (Z) return Z.crc32(bytes);
     if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC[n] = c >>> 0; } }
     var x = 0xFFFFFFFF;
     for (var i = 0; i < bytes.length; i++) x = CRC[(x ^ bytes[i]) & 0xFF] ^ (x >>> 8);
@@ -4357,6 +4362,8 @@ function crc32(bytes) {
 }
 // entries: [{name, data: string | byte array, mode: 0o755 | 0o644}] → Uint8Array
 function zip(entries, date) {
+    var Z = _sharedZip();
+    if (Z) return Z.write(entries, { date: date || new Date(), unix: true });
     var d = date || new Date(), yr = Math.max(1980, d.getFullYear());
     var dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
     var dosDate = ((yr - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();

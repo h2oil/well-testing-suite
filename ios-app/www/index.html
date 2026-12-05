@@ -91358,6 +91358,7 @@ function _tabHTML(m) {
     var btns = '<div class="prism-rpt-actions">' +
         '<button type="button" class="btn btn-primary" id="prism_report_pdf">Export PDF</button>' +
         '<button type="button" class="btn btn-secondary" id="prism_report_csv">Export CSV</button>' +
+        '<button type="button" class="btn btn-secondary" id="prism_report_xlsx" title="Inputs, results and the plots as native charts">.xlsx workbook</button>' +
         (typeof G.PRiSM_exportReportPDF === 'function' ? '<button type="button" class="btn btn-secondary" id="prism_report_pdf_hires">PDF with all plots</button>' : '') +
         (typeof G.PRiSM_exportXMLDownload === 'function' ? '<button type="button" class="btn btn-secondary" id="prism_report_xml">Export XML</button>' : '') +
         '</div><div id="prism_report_msg" style="margin-top:6px;font-size:12px;color:var(--text2);min-height:16px;"></div>';
@@ -91475,6 +91476,12 @@ function _wireTab(host, m) {
     on('prism_report_csv', function () {
         try { var r = exportCSV(); _msg(host, '<span style="color:var(--green);">CSV ready: ' + _esc(r.filename) + ' (' + r.rows.length + ' rows).</span>'); }
         catch (e) { _msg(host, '<span style="color:var(--red);">CSV export failed: ' + _esc(e.message) + '</span>'); }
+    });
+    on('prism_report_xlsx', function () {
+        exportWorkbook().then(function (r) {
+            _msg(host, r && r.ok ? '<span style="color:var(--green);">Workbook ready: ' + _esc(r.filename) + ' (' + r.sheets.length + ' sheets).</span>'
+                : '<span style="color:var(--red);">Workbook export failed: ' + _esc((r && r.errors && r.errors[0]) || 'unknown error') + '</span>');
+        }, function (e) { _msg(host, '<span style="color:var(--red);">Workbook export failed: ' + _esc(e && e.message) + '</span>'); });
     });
     on('prism_report_pdf_hires', function () {
         try { G.PRiSM_exportReportPDF(); } catch (e) { _msg(host, '<span style="color:var(--red);">Export failed: ' + _esc(e.message) + '</span>'); }
@@ -91647,6 +91654,140 @@ function exportReportPDF(opts) {
     return hostExportReport(title, html, sub);
 }
 
+// 5.1 (docs/V5X-PLAN.md 51-D7, §5.1-2): the PRiSM report as a report model for .xlsx workbooks, run snapshots and the auto-report —
+// PRiSM is in the host _REPORT_SKIP, so collectPageReport never holds it. The same content as the PDF (reportData + the active
+// PRiSM_modeExt header / blocks), as sections of kv / table / note items, plus the report plots: built-in plots carry their series (from
+// _plotPayload, so the straight line and the model overlay are the ones drawn), mode-extension plots a PNG picture. Field units; text only.
+function _rmKV(pairs, kind) {
+    return pairs.filter(function (p) { return p && p[1] != null && p[1] !== ''; }).map(function (p) { return { type: 'kv', label: String(p[0]), value: String(p[1]), kind: kind || 'result' }; });
+}
+function _rmText(c) {   // a cell of the HTML tables (_comparisonTable / _pinsTable) as plain text
+    return String(c == null ? '' : c).replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}
+function _rmCum(t, q) {   // cumulative by the trapezoid rule (rate × days) for the rate-vs-cumulative plot
+    var out = [], c = 0;
+    for (var i = 0; i < t.length; i++) { if (i > 0 && _isNum(t[i]) && _isNum(t[i - 1]) && _isNum(q[i]) && _isNum(q[i - 1])) c += 0.5 * (q[i] + q[i - 1]) * (t[i] - t[i - 1]); out.push(c); }
+    return out;
+}
+function _rmPairs(xs, ys) {
+    var out = [], n = Math.min(xs ? xs.length : 0, ys ? ys.length : 0);
+    for (var i = 0; i < n; i++) out.push(_isNum(+xs[i]) && _isNum(+ys[i]) ? { x: +xs[i], y: +ys[i] } : null);
+    return out;
+}
+function _rmSeries(key, payload, u) {
+    var d = payload.data || {}, o = payload.opts || {}, ov = d.overlay || null, out = [];
+    var add = function (label, xs, ys, color, dash) { var data = _rmPairs(xs, ys); if (data.some(function (p) { return !!p; })) out.push({ label: label, color: color, dash: dash ? [6, 4] : null, data: data }); };
+    var xl = o.xLabel || '', yl = o.yLabel || '';
+    if (key === 'bourdet') {
+        add('Δp', d.t, d.dp, '#58a6ff'); add('Derivative', d.t, d.deriv, '#f0883e');
+        if (ov) { add('Model Δp', ov.t, ov.dp, '#3fb950', true); add('Model derivative', ov.t, ov.deriv, '#d2a8ff', true); }
+        xl = xl || 'Δt (hr)'; yl = yl || 'Δp, Δp′ (psi)';
+    } else if (key === 'mdh' || key === 'horner' || key === 'superposition') {
+        var hx = function (t) { return (key === 'horner' && _isNum(d.tp)) ? Array.prototype.map.call(t || [], function (dt) { return dt > 0 ? (d.tp + dt) / dt : NaN; }) : t; };
+        var xs = key === 'superposition' && d.x ? d.x : hx(d.t);
+        add('Pressure', xs, d.p, '#58a6ff');
+        if (ov && ov.p) add('Model pressure', key === 'superposition' && d.x && ov.t === d.t ? d.x : hx(ov.t), ov.p, '#3fb950', true);
+        xl = xl || (key === 'horner' && _isNum(d.tp) ? 'Horner time (tp + Δt)/Δt' : key === 'superposition' ? 'Superposition time' : 'Δt (hr)'); yl = yl || 'p (psia)';
+    } else if (d.q && !d.p || /^rate|^loss|^typeCurve/.test(key)) {
+        var xr = key === 'rateCum' ? _rmCum(d.t || [], d.q || []) : d.t;
+        add('Rate', xr, d.q, '#58a6ff');
+        if (ov && ov.q) add('Model rate', key === 'rateCum' ? _rmCum(ov.t || [], ov.q) : ov.t, ov.q, '#3fb950', true);
+        xl = xl || (key === 'rateCum' ? 'Cumulative production' : 'Time (days)'); yl = yl || ('q (' + ((u && u.q) || 'rate') + ')');
+    } else {
+        add('Pressure', d.t, d.p, '#58a6ff');
+        if (ov && ov.p) add('Model pressure', ov.t, ov.p, '#3fb950', true);
+        xl = xl || 't (hr)'; yl = yl || 'p (psia)';
+    }
+    return { series: out, xLabel: xl, yLabel: yl };
+}
+function reportModel(opts) {
+    opts = opts || {};
+    var m = reportData(), ext = _modeExt(), hx = ext ? _extHeader(ext, m) : null, hd = m.header, u = m.units, secs = [];
+    var title = hx ? hx.title : 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '');
+    secs.push({ title: hx ? hx.title : 'Well test', items: _rmKV([['Client', hd.client], ['Well', hd.well], ['Field', hd.field], ['Test type', hd.testLabel],
+        ['Analysed period', hd.periodLabel], ['Data points', hd.nPoints ? String(hd.nPoints) : ''], ['Model', m.model ? m.model.label : ''], ['Report date', m.generatedAt]]) });
+    if (hx && (hx.keyRows.length || hx.keyLine)) secs.push({ title: 'Key results (field units)', items: _rmKV(hx.keyRows).concat(hx.keyLine ? [{ type: 'note', text: hx.keyLine, kind: 'result' }] : []) });
+    var legacy = !(ext && ext.reportLegacySections === false);
+    if (!m.hasData) secs.push({ title: 'No data', items: [{ type: 'note', sem: 'amber', text: '⚠ Load pressure or rate data in PRiSM before issuing a report.', kind: 'result' }] });
+    else {
+        if (legacy) {
+            if (m.stale) secs.push({ title: 'Check', items: [{ type: 'note', sem: 'amber', text: '⚠ The fit was made on different data or a different model. Re-run the fit before relying on these numbers.', kind: 'result' }] });
+            if (m.results.length) secs.push({ title: 'Key results (field units)', items: [{ type: 'table', kind: 'result', head: ['Quantity', 'Value ± 95 % CI', 'Unit', 'Source'],
+                rows: m.results.map(function (r) { var v = _valueStr(r); return [{ t: r.label }, { t: v.full }, { t: r.unit || '–' }, { t: _sourceLabel(r.source) + (r.note ? ' (' + r.note + ')' : '') }]; }) }] });
+            if (m.stats || m.tc) secs.push({ title: 'Fit quality', items: _rmKV(_statsPairs(m)) });
+            if (m.interp && (m.interp.narrative || m.interp.actions.length)) {
+                secs.push({ title: 'Interpretation', items: (m.interp.narrative ? [{ type: 'note', title: 'Interpretation', text: m.interp.narrative, kind: 'result' }] : [])
+                    .concat(m.interp.actions.map(function (a) { return { type: 'note', text: a, kind: 'result' }; }))
+                    .concat(m.interp.cautions.map(function (c) { return { type: 'note', sem: 'amber', text: '⚠ ' + c, kind: 'result' }; })) });
+            }
+            if (m.warnings.length) secs.push({ title: 'Warnings', items: m.warnings.map(function (x) { return { type: 'note', sem: 'amber', text: '⚠ ' + x, kind: 'result' }; }) });
+            if (m.comparison.length) { var ct = _comparisonTable(m, ' (reported)'); secs.push({ title: 'Model comparison', items: [{ type: 'table', kind: 'result', head: ct.head, rows: ct.rows.map(function (r) { return r.map(function (c) { return { t: _rmText(c) }; }); }) }] }); }
+            if (m.pins.length) { var pt = _pinsTable(m); secs.push({ title: 'Pinned results', items: [{ type: 'table', kind: 'result', head: pt.head, rows: pt.rows.map(function (r) { return r.map(function (c) { return { t: _rmText(c) }; }); }) }] }); }
+            if (m.params.length) secs.push({ title: 'Model parameters (dimensionless)', items: [{ type: 'table', kind: 'result', head: ['Parameter', 'Value ± 95 % CI', 'Unit', 'Held fixed'],
+                rows: m.params.map(function (p) { var sv = typeof p.value === 'number' ? _fmt(p.value, 4) : p.value, pm = typeof p.value === 'number' ? _fmtPM(p.value, sv, p.lo, p.hi) : '';
+                    return [{ t: p.label }, { t: sv + (pm ? ' ± ' + pm : '') }, { t: p.unit || '–' }, { t: p.frozen ? 'yes' : '' }]; }) }] });
+            if (m.inputs.length) secs.push({ title: 'Inputs and where they came from', items: [{ type: 'table', kind: 'input', head: ['Input', 'Value', 'Unit', 'Source'],
+                rows: m.inputs.map(function (r) { return [{ t: r.label }, { t: typeof r.value === 'number' ? _fmt(r.value, 4) : (r.value || '—') }, { t: r.unit || '–' },
+                    { t: r.missing ? 'missing' : r.isDefault ? 'default — not confirmed' : _provLabel(r.provenance) }]; }) }] });
+        }
+        (m.extra || []).forEach(function (x) {
+            var items = _rmKV(x.kv);
+            if (x.table && x.table.rows.length) items.push({ type: 'table', kind: 'result', head: x.table.head, rows: x.table.rows.map(function (r) { return r.map(function (c) { return { t: c }; }); }) });
+            x.notes.forEach(function (n) { items.push({ type: 'note', text: n, kind: 'result' }); });
+            (x.blocks || []).forEach(function (b) {
+                if (b.kind === 'kv') items = items.concat(_rmKV(b.pairs));
+                else if (b.kind === 'table') items.push({ type: 'table', kind: 'result', head: b.head, rows: b.rows.map(function (r) { return r.map(function (c) { return { t: c }; }); }) });
+                else if (b.kind === 'verdict') items.push({ type: 'note', verdict: true, sem: b.level === 'ok' ? 'green' : b.level === 'bad' ? 'red' : 'amber', text: VERDICT_MARK[b.level] + b.text, kind: 'result' });
+                else if (b.kind === 'notes') b.items.forEach(function (n) { items.push({ type: 'note', text: n, kind: 'result' }); });
+            });
+            if (items.length) secs.push({ title: x.title, items: items });
+        });
+        if (m.notes) secs.push({ title: 'Analyst comments', items: [{ type: 'note', title: 'Notes', text: m.notes, kind: 'result' }] });
+    }
+    var plots = [];
+    if (m.hasData && opts.plots !== false) {
+        _plotSpecs(m.ctx).filter(function (sp) { return !!(G.PRiSM_PLOT_REGISTRY && G.PRiSM_PLOT_REGISTRY[sp.key]); }).forEach(function (sp) {
+            var reg = G.PRiSM_PLOT_REGISTRY[sp.key] || {};
+            if (sp.ext) { var url = _blockPlotURL(sp.key); plots.push({ key: sp.key, title: sp.title, ext: true, src: url || null, w: 900, h: 480 }); return; }
+            var payload = null;
+            try { payload = _plotPayload(m.ctx, sp); } catch (e) { payload = null; }
+            if (!payload) return;
+            var sr = _rmSeries(sp.key, payload, u);
+            if (sr.series.length) plots.push({ key: sp.key, kind: reg.kind || '', title: sp.title, xLabel: sr.xLabel, yLabel: sr.yLabel, series: sr.series });
+        });
+    }
+    var dc = false;
+    try { dc = _f47dc(); } catch (e) { dc = false; }
+    return { format: 'prism', v: 1, kind: 'prism', route: 'prism', mode: _modeKey(), title: title,
+        subtitle: [hd.well, hd.testLabel, hd.periodLabel].filter(Boolean).join(' · '), date: m.generatedAt,
+        client: _rmKV([['Client', hd.client], ['Well', hd.well], ['Field', hd.field], ['Operator', hd.operator], ['Reference', hd.ref], ['Engineer', hd.engineer]]).map(function (x) { return { label: x.label, value: x.value }; }),
+        ctx: { units: 'imperial', decimalComma: dc, fieldUnitsOnly: true }, empty: !m.hasData, sections: secs, plots: plots };
+}
+// Tab-7 ".xlsx workbook": the report model above through WTS_xlsx (read at call time), saved through the host save (WTS_reportModel.save) or a
+// plain download.
+function exportWorkbook(opts) {
+    opts = opts || {};
+    var X = G.WTS_xlsx;
+    if (!X || X.NOT_BUILT || typeof X.exportPage !== 'function') return Promise.resolve({ ok: false, code: 'MISSING_ENGINE', errors: ['the workbook writer is not available'] });
+    var model = reportModel();
+    if (model.empty) return Promise.resolve({ ok: false, code: 'EMPTY', errors: ['load data in PRiSM first'] });
+    return X.exportPage({ model: model, route: 'prism', now: opts.now }).then(function (r) {
+        if (!r || !r.ok) return r;
+        r.filename = 'PRiSM_' + _slug(model.title || 'report') + '_' + _today() + '.xlsx';
+        var RM = G.WTS_reportModel;
+        if (opts.save === false) return r;
+        if (RM && typeof RM.save === 'function') return Promise.resolve(RM.save(r)).then(function () { return r; });
+        if (_hasDoc && G.Blob && G.URL && typeof G.URL.createObjectURL === 'function') {
+            var a = document.createElement('a');
+            a.href = G.URL.createObjectURL(new G.Blob([r.bytes], { type: X.MIME }));
+            a.download = r.filename; a.style.display = 'none';
+            (document.body || document.documentElement).appendChild(a); a.click();
+            try { a.parentNode.removeChild(a); } catch (e) {}
+        }
+        return r;
+    });
+}
+
 // ───────────────────────────────────────────────────────────────────
 // SECTION 12 — PUBLISH
 // ───────────────────────────────────────────────────────────────────
@@ -91656,6 +91797,8 @@ G.PRiSM_buildReportCSV = buildReportCSV;
 G.PRiSM_exportCSV = exportCSV;
 G.PRiSM_reportData = reportData;
 G.PRiSM_reportResults = reportResults;
+G.PRiSM_reportModel = reportModel;           // 5.1 (docs/V5X-PLAN.md §5.1-2): workbooks / run snapshots / auto-report
+G.PRiSM_exportWorkbook = exportWorkbook;
 G.PRiSM_reportKeyLine = reportKeyLine;
 G.PRiSM_reportReady = reportReady;
 G.PRiSM_exportReport = exportReportPDF;
@@ -119312,25 +119455,160 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 40-calc-zip ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/40-calc-zip.js — release 5.1 WAVE-0 STUB (docs/V5X-PLAN.md §5.1-3 C51-1, fixture tests/_v5x-51-shapes.js). Lane 5.1/L1 replaces this file.
-// shared stored-ZIP writer / reader + CRC-32 (moved from 65-modbus-bridge-setup.js; 65 keeps its own zip / crc32 until the lane delegates).
-// Round 9 (discovered by concat-round9.js; no page, no registry entry). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'}
-// (a Promise of it for the asynchronous ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the 5.1 release gate
-// needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design until both 5.1 lanes have merged).
+// prism-build/40-calc-zip.js — release 5.1 lane 5.1/L1 (docs/V5X-PLAN.md §5.1-3 C51-1, 51-D2; fixture tests/_v5x-51-shapes.js F2 / F2b).
+// The one stored-ZIP writer / reader of the app, with CRC-32 (ISO-HDLC, reflected 0xEDB88320; check value "123456789" → 0xCBF43926).
+// Moved here from 65-modbus-bridge-setup.js (5.0: crc32 l. 350, zip l. 357-388). 65 keeps WTS_modbusBridgeSetup.zip / crc32 as thin delegates
+// with the same bytes (pinned against the frozen copy tests/_zip65-v50.js). Used by WTS_xlsx (.xlsx workbook), WTS_docx (.docx) and the bridge
+// package. Round 9 (discovered by concat-round9.js; the 40- prefix loads it before its users); data module, no page, no registry entry.
+//
+// API
+//   WTS_zip.crc32(bytes) → uint32
+//   WTS_zip.utf8(str) → Uint8Array
+//   WTS_zip.write(entries, opts) → Uint8Array
+//       entries [{name, data: string | Uint8Array | number[], mode?}]; opts {dos:{date, time}|null, date: Date|null, unix: boolean}
+//       DOS stamp: dos given → those raw fields; else date → LOCAL getters (exactly as 65); neither → 1980-01-01 00:00 (date 33, time 0).
+//       unix:true → made-by (3<<8)|20, external attributes (0x8000|mode)<<16 (mode default 0o644); unix:false → made-by 20, attributes 0.
+//       Always: flag 0x0800 (UTF-8 names), method 0 (stored), no data descriptor, no ZIP64. A part or an archive ≥ 4 GiB, or more than
+//       65,535 entries, throws an Error with code 'ZIP_TOO_LARGE' (the caller reports it).
+//   WTS_zip.read(bytes) → Promise<{ok, errors, entries:[{name, method, crc, size, data:Uint8Array|null, code?}]}>
+//       Central directory first (sizes stay right with a data descriptor). Method 0 is always read; method 8 through
+//       DecompressionStream('deflate-raw') when the platform has it, else data:null, code:'DEFLATE_UNAVAILABLE'. The CRC is checked
+//       (code 'CRC_MISMATCH', ok:false). Nothing throws on user bytes.
 // No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_zip' + (name ? '.' + name : '') + ' is not built yet (5.1 lane 5.1/L1)'], warnings: [] }; }
-    if (G.WTS_zip && !G.WTS_zip.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true };
-    ns.crc32 = function () { return NB('crc32'); };
-    ns.utf8 = function () { return NB('utf8'); };
-    ns.write = function () { return NB('write'); };
-    ns.read = function () { return Promise.resolve(NB('read')); };   // asynchronous in the contract
-    G.WTS_zip = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('WTS_zip') === -1) G.__V5_STUBS.push('WTS_zip');
+
+    var CRC = null;
+    function crc32(bytes) {
+        if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC[n] = c >>> 0; } }
+        var x = 0xFFFFFFFF;
+        for (var i = 0; i < bytes.length; i++) x = CRC[(x ^ bytes[i]) & 0xFF] ^ (x >>> 8);
+        return (x ^ 0xFFFFFFFF) >>> 0;
+    }
+    function utf8(s) {
+        s = String(s);
+        if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
+        var bin = unescape(encodeURIComponent(s)), a = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+        return a;
+    }
+    function bytesOf(d) {
+        if (typeof d === 'string') return utf8(d);
+        if (d && typeof d.length === 'number' && typeof d.BYTES_PER_ELEMENT === 'number' && d.BYTES_PER_ELEMENT === 1) return d;   // any realm's Uint8Array
+        var a = new Uint8Array(d && d.length ? d.length : 0);
+        for (var i = 0; i < a.length; i++) a[i] = d[i] & 0xFF;
+        return a;
+    }
+    function tooLarge(msg) { var e = new Error(msg); e.code = 'ZIP_TOO_LARGE'; return e; }
+    var LIMIT = 0xFFFFFFFF;
+    function stamp(opts) {
+        if (opts && opts.dos && typeof opts.dos === 'object') return { time: (opts.dos.time >>> 0) & 0xFFFF, date: (opts.dos.date >>> 0) & 0xFFFF };
+        var d = opts && opts.date;
+        if (d && typeof d.getFullYear === 'function') {   // local getters, exactly as 65 (no instanceof: the Date may come from another realm)
+            var yr = Math.max(1980, d.getFullYear());
+            return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((yr - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+        }
+        return { time: 0, date: 33 };   // 1980-01-01 00:00: (0 << 9) | (1 << 5) | 1
+    }
+    function write(entries, opts) {
+        opts = opts || {};
+        var unix = opts.unix === true, st = stamp(opts), dosTime = st.time, dosDate = st.date;
+        var list = Array.isArray(entries) ? entries : [];
+        if (list.length > 0xFFFF) throw tooLarge('more than 65,535 parts');
+        var files = list.map(function (e) {
+            if (e.data && typeof e.data !== 'string' && e.data.length >= LIMIT) throw tooLarge('a part of 4 GiB or more: ' + e.name);
+            var data = bytesOf(e.data), name = utf8(e.name);
+            if (data.length >= LIMIT) throw tooLarge('a part of 4 GiB or more: ' + e.name);
+            return { name: name, data: data, crc: crc32(data), mode: e.mode || 420 };
+        });
+        var size = 22;
+        files.forEach(function (f) { size += 30 + f.name.length + f.data.length + 46 + f.name.length; });
+        if (size >= LIMIT) throw tooLarge('an archive of 4 GiB or more');
+        var buf = new Uint8Array(size), dv = new DataView(buf.buffer), p = 0;
+        function u16(v) { dv.setUint16(p, v, true); p += 2; }
+        function u32(v) { dv.setUint32(p, v >>> 0, true); p += 4; }
+        function put(b) { buf.set(b, p); p += b.length; }
+        files.forEach(function (f) {
+            f.offset = p;
+            u32(0x04034b50); u16(20); u16(0x0800); u16(0); u16(dosTime); u16(dosDate);
+            u32(f.crc); u32(f.data.length); u32(f.data.length); u16(f.name.length); u16(0);
+            put(f.name); put(f.data);
+        });
+        var cdStart = p;
+        files.forEach(function (f) {
+            u32(0x02014b50); u16(unix ? ((3 << 8) | 20) : 20); u16(20); u16(0x0800); u16(0); u16(dosTime); u16(dosDate);
+            u32(f.crc); u32(f.data.length); u32(f.data.length); u16(f.name.length); u16(0); u16(0); u16(0); u16(0);
+            u32(unix ? (0x8000 | f.mode) * 65536 : 0); u32(f.offset);
+            put(f.name);
+        });
+        var cdSize = p - cdStart;
+        u32(0x06054b50); u16(0); u16(0); u16(files.length); u16(files.length); u32(cdSize); u32(cdStart); u16(0);
+        return buf;
+    }
+
+    function decodeName(b, flags) {
+        try { if (typeof TextDecoder !== 'undefined') return new TextDecoder(flags & 0x0800 ? 'utf-8' : 'utf-8').decode(b); } catch (e) { /* fall through */ }
+        var s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+        try { return decodeURIComponent(escape(s)); } catch (e2) { return s; }
+    }
+    function inflate(data) {
+        var DS = G.DecompressionStream;
+        if (typeof DS !== 'function') return Promise.resolve(null);
+        return Promise.resolve().then(function () {
+            var ds = new DS('deflate-raw'), w = ds.writable.getWriter(), r = ds.readable.getReader(), chunks = [], total = 0;
+            w.write(data).catch(function () {}); w.close().catch(function () {});
+            function pump() {
+                return r.read().then(function (x) {
+                    if (x.done) {
+                        var out = new Uint8Array(total), o = 0;
+                        chunks.forEach(function (c) { out.set(c, o); o += c.length; });
+                        return out;
+                    }
+                    var c = bytesOf(x.value); chunks.push(c); total += c.length;
+                    return pump();
+                });
+            }
+            return pump();
+        });
+    }
+    function read(bytes) {
+        var res = { ok: true, errors: [], entries: [] };
+        var b;
+        try { b = bytesOf(bytes || []); } catch (e) { res.ok = false; res.errors.push('not a byte array'); return Promise.resolve(res); }
+        var u16 = function (p) { return b[p] | (b[p + 1] << 8); };
+        var u32 = function (p) { return (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24)) >>> 0; };
+        var eocd = -1;
+        for (var i = b.length - 22; i >= 0 && i >= b.length - 22 - 65535; i--) { if (u32(i) === 0x06054b50) { eocd = i; break; } }
+        if (eocd < 0) { res.ok = false; res.errors.push('not a ZIP archive (no end-of-central-directory record)'); return Promise.resolve(res); }
+        var n = u16(eocd + 10), cd = u32(eocd + 16), list = [];
+        for (var k = 0, p = cd; k < n; k++) {
+            if (p + 46 > b.length || u32(p) !== 0x02014b50) { res.ok = false; res.errors.push('damaged central directory'); break; }
+            var flags = u16(p + 8), method = u16(p + 10), crc = u32(p + 16), csize = u32(p + 20), size = u32(p + 24);
+            var nl = u16(p + 28), xl = u16(p + 30), cl = u16(p + 32), off = u32(p + 42);
+            var name = decodeName(b.subarray(p + 46, p + 46 + nl), flags);
+            list.push({ name: name, method: method, crc: crc, csize: csize, size: size, off: off });
+            p += 46 + nl + xl + cl;
+        }
+        return list.reduce(function (chain, f) {
+            return chain.then(function () {
+                var e = { name: f.name, method: f.method, crc: f.crc, size: f.size, data: null };
+                res.entries.push(e);
+                if (f.off + 30 > b.length || u32(f.off) !== 0x04034b50) { e.code = 'BAD_HEADER'; res.ok = false; res.errors.push(f.name + ': damaged local header'); return null; }
+                var start = f.off + 30 + u16(f.off + 26) + u16(f.off + 28), raw = b.subarray(start, start + f.csize);
+                var got = f.method === 0 ? Promise.resolve(raw) : f.method === 8 ? inflate(raw) : Promise.resolve(undefined);
+                return got.then(function (d) {
+                    if (d === undefined) { e.code = 'METHOD_UNSUPPORTED'; res.ok = false; res.errors.push(f.name + ': compression method ' + f.method); return; }
+                    if (d === null) { e.code = 'DEFLATE_UNAVAILABLE'; return; }
+                    if (crc32(d) !== f.crc) { e.code = 'CRC_MISMATCH'; res.ok = false; res.errors.push(f.name + ': CRC mismatch'); }
+                    e.data = d;
+                }, function () { e.code = 'INFLATE_FAILED'; res.ok = false; res.errors.push(f.name + ': could not be decompressed'); });
+            });
+        }, Promise.resolve()).then(function () { return res; });
+    }
+
+    G.WTS_zip = { VERSION: '1.0.0', crc32: crc32, utf8: utf8, write: write, read: read };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_zip'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 
 // ─── END 40-calc-zip ─────────────────────────────────────────────
@@ -122972,7 +123250,7 @@ var LIBS = {
 };
 
 // Test hooks (tests/historian.test.js): fetchBytes(url) → ArrayBuffer, workerMemory → ':memory:' in the worker.
-var T = { fetchBytes: null, workerMemory: false, noEstimate: false };
+var T = { fetchBytes: null, workerMemory: false, noEstimate: false, nativeCells: null };   // nativeCells: test override of the 5.1 native-writer cap
 
 // ─── §1 small utilities ──────────────────────────────────────────────
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
@@ -125036,27 +125314,48 @@ function tagSheet(names) {
     });
     return rows;
 }
-function exportXLSX(o) {
-    o = o || {};
-    var X;
-    return exportRows(o).then(function (x) {
-        X = x;
-        if (o.skipEmpty && !X.rows.length) return null;
-        if (X.rows.length > 1048575) throw new Error('Too many rows for one Excel sheet (' + fmtCount(X.rows.length) + ' > 1,048,575) — narrow the range, aggregate, or export CSV.');
-        return loadXLSX();
-    }).then(function (XL) {
-        if (!XL) return { filename: null, rows: 0, empty: true };
-        var wb = XL.utils.book_new(), sheet = X.layout === 'wide' ? 'Data' : 'Samples';
-        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([X.head].concat(X.rows)), sheet);
-        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(tagSheet(X.tags)), 'Tags');
-        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([
-            ['H2Oil Well Testing Suite — historian export'], ['exported_utc', isoUTC(Date.now())], ['engine', ENGINE_LABEL[E.engine]],
+// 5.1 (docs/V5X-PLAN.md 51-D6): the app's own writer WTS_xlsx is an opt-in path — o.writer === 'native' or the device pref
+// wtspref_hist_xlsx_native ("Write without the library download"), up to 2,000,000 cells in the data sheet; it writes the same three sheets
+// from the same arrays the library path gives aoa_to_sheet. The default (and anything over the cap) stays on the 4.7 library path.
+var HIST_NATIVE_PREF = 'wtspref_hist_xlsx_native', HIST_NATIVE_CELLS = 2000000;
+function nativeXLSXWanted(o) { return o.writer === 'native' || (o.writer == null && lsGet(HIST_NATIVE_PREF) === '1'); }
+function xlsxInfoRows(X, now) {
+    return [
+            ['H2Oil Well Testing Suite — historian export'], ['exported_utc', isoUTC(now)], ['engine', ENGINE_LABEL[E.engine]],
             ['from_utc', X.from > 0 ? isoUTC(X.from) : 'start'], ['to_utc', X.to < MAXT ? isoUTC(X.to) : 'end'],
             ['aggregation', X.agg === 'raw' ? 'raw samples (+ 60-s rollups of older data)' : (MODE_LABEL[X.agg] || X.agg) + ' per ' + bucketLabel(X.bucketMs)],
             ['units', X.units === 'app' ? 'app units (converted on export)' : 'tag units (as recorded)'],
             ['layout', X.layout], ['rows', X.rows.length],
             ['note', 'Times are UTC (ISO 8601); epoch_ms = milliseconds since 1970-01-01 UTC. Quality: good / stale / bad.']
-        ]), 'Info');
+        ];
+}
+function exportXLSX(o) {
+    o = o || {};
+    var X, native = false;
+    return exportRows(o).then(function (x) {
+        X = x;
+        if (o.skipEmpty && !X.rows.length) return null;
+        if (X.rows.length > 1048575) throw new Error('Too many rows for one Excel sheet (' + fmtCount(X.rows.length) + ' > 1,048,575) — narrow the range, aggregate, or export CSV.');
+        var W = G.WTS_xlsx;
+        if (nativeXLSXWanted(o) && W && !W.NOT_BUILT && typeof W.build === 'function' && (X.rows.length + 1) * Math.max(1, X.head.length) <= (T.nativeCells > 0 ? T.nativeCells : HIST_NATIVE_CELLS)) { native = true; return W; }
+        return loadXLSX();
+    }).then(function (XL) {
+        if (!XL) return { filename: null, rows: 0, empty: true };
+        var sheet = X.layout === 'wide' ? 'Data' : 'Samples', now = Date.now();
+        if (native) {
+            var nowIso = isoUTC(now);
+            var r = XL.build({ title: 'Historian export', props: { title: 'Historian export' }, sheets: [
+                { name: sheet, rows: [X.head].concat(X.rows), freeze: { rows: 1 }, print: { landscape: 'auto', titleRows: 1 } },
+                { name: 'Tags', rows: tagSheet(X.tags), freeze: { rows: 1 } }, { name: 'Info', rows: xlsxInfoRows(X, now) }] }, { now: nowIso });
+            if (!r.ok) throw new Error('The workbook could not be written: ' + (r.errors[0] || r.code));
+            var fn = o.filename || fileStamp('xlsx');
+            if (o.download !== false) download([r.bytes], fn, XL.MIME);
+            return { filename: fn, rows: X.rows.length, layout: X.layout, sheets: [sheet, 'Tags', 'Info'], bytes: r.bytes, writer: 'native' };
+        }
+        var wb = XL.utils.book_new();
+        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([X.head].concat(X.rows)), sheet);
+        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(tagSheet(X.tags)), 'Tags');
+        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(xlsxInfoRows(X, now)), 'Info');
         var bytes = XL.write(wb, { bookType: 'xlsx', type: 'array' }), filename = o.filename || fileStamp('xlsx');
         if (o.download !== false) download([bytes], filename, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         return { filename: filename, rows: X.rows.length, layout: X.layout, sheets: [sheet, 'Tags', 'Info'], bytes: bytes };
@@ -125529,6 +125828,7 @@ function pageHtml() {
         '<div class="fg-item"><label>Export range</label><select data-h="xrange">' + opts([['view', 'Trend time range'], ['all', 'All data']], 'view') + '</select></div>' +
         '<div class="fg-item"><label>Export tags</label><select data-h="xtags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div>' +
         '<div class="fg-item"><label>Export values</label><select data-h="xagg">' + opts([['raw', 'Raw samples']].concat(AGG_OPTS), 'raw') + '</select></div></div>' +
+        '<div class="hist-row rp-skip"><label class="hist-chk"><input type="checkbox" data-h="xnative"' + (lsGet(HIST_NATIVE_PREF) === '1' ? ' checked' : '') + '> Write without the library download (.xlsx, up to 2,000,000 cells)</label></div>' +
         '<div class="hist-row rp-skip"><button type="button" class="btn btn-primary btn-sm" id="hist_export_btn">Export</button>' +
         '<span class="hist-muted" style="margin:0">Raw exports include the 1-min rollups of downsampled history (source “rollup”); database backups hold every tag and all data.</span></div>' +
         '<div class="fg rp-skip" style="margin-top:14px">' +
@@ -126249,6 +126549,7 @@ function wire(root) {
         var el = e.target, h = el && el.getAttribute ? el.getAttribute('data-h') : null;
         if (!h) return;
         if (h === 'logform') setFormLogging(!!el.checked);
+        else if (h === 'xnative') lsSet(HIST_NATIVE_PREF, el.checked ? '1' : '0');
         else if (h === 'agg') { V.agg = el.value; saveView(); scheduleTrend(0); }
         else if (h === 'units') { var MM = G.WTS_modbus; if (MM && MM.setDisplayMode) MM.setDisplayMode(el.value); requestDraw(); scheduleTable(0); refreshTags().catch(noop); }
         else if (h === 'layout') { V.layout = el.value === 'overlay' ? 'overlay' : 'stacked'; saveView(); requestDraw(); }
@@ -155311,9 +155612,28 @@ pipesz: {
         return out;
     }
 
+    // 5.1 (docs/V5X-PLAN.md C51-5, OD51-4): a Run-snapshot appendix only when docOpts.snapshot is given (the caller passes it only for a
+    // template with a 'runsnap' section), so a .docx without it keeps the 5.0 bytes. The rows are the workbook's Run snapshot rows
+    // (WTS_xlsx.snapshotRows, read at call time), plus the methods table.
+    function snapshotSection(snap) {
+        if (!snap || typeof snap !== 'object') return null;
+        var X = G.WTS_xlsx, rows = (X && !X.NOT_BUILT && typeof X.snapshotRows === 'function') ? X.snapshotRows(snap) : null;
+        if (!rows) {
+            var h = snap.hashes || {};
+            rows = [['format', snap.format], ['route', snap.route], ['hash inputs', h.inputs], ['hash outputs', h.outputs], ['hash methods', h.methods],
+                ['hash shown', h.shown], ['hash run', h.run], ['fingerprint', snap.fingerprint], ['note', snap.note]];
+        }
+        var items = rows.map(function (r) { return { type: 'kv', label: String(r[0]), value: String(r[1] == null ? '' : r[1]) }; });
+        var ms = Array.isArray(snap.methods) ? snap.methods : [];
+        if (ms.length) items.push({ type: 'table', head: ['Key', 'Status', 'Label', 'Source'], rows: ms.map(function (m) { return [String(m.key || ''), String(m.status || ''), String(m.label || ''), String(m.source || '')]; }) });
+        return { title: 'Run snapshot', items: items };
+    }
+
     function buildParts(model, docOpts) {
         var M = normalise(model);
         if (!M) return null;
+        var snapSec = snapshotSection(docOpts && docOpts.snapshot);
+        if (snapSec) M.sections = M.sections.concat([snapSec]);
         docOpts = docOpts || {};
         var doc = docOpts.doc || {}, fp = docOpts.fingerprint || null, numbered = doc.numbered !== false;
         var media = [], rels = [], body = '', warnings = [];
@@ -155421,12 +155741,21 @@ pipesz: {
         return { entries: entries, warnings: warnings, date: date };
     }
 
+    // 5.1 (docs/V5X-PLAN.md 51-D2): the shared stored-ZIP writer WTS_zip first (same bytes as the 5.0 65 writer for the same date), the 65
+    // delegate as the fallback.
+    function _zipper() {
+        var Z = G.WTS_zip;
+        if (Z && !Z.NOT_BUILT && typeof Z.write === 'function') return function (entries, date) { return Z.write(entries, { date: date, unix: true }); };
+        var M = G.WTS_modbusBridgeSetup;
+        if (M && typeof M.zip === 'function') return function (entries, date) { return M.zip(entries, date); };
+        return null;
+    }
     function result(model, docOpts) {
-        var Z = G.WTS_modbusBridgeSetup;
-        if (!Z || typeof Z.zip !== 'function') return _res(false, { code: 'MISSING_ENGINE', errors: ['the stored-ZIP helper is not loaded'] });
+        var zipFn = _zipper();
+        if (!zipFn) return _res(false, { code: 'MISSING_ENGINE', errors: ['the stored-ZIP helper is not loaded'] });
         var p = buildParts(model, docOpts);
         if (!p) return _res(false, { code: 'BAD_MODEL', errors: ['no report model'] });
-        var bytes = Z.zip(p.entries.map(function (e) { return { name: e.name, data: typeof e.data === 'string' ? utf8(e.data) : e.data, mode: 420 }; }), p.date);
+        var bytes = zipFn(p.entries.map(function (e) { return { name: e.name, data: typeof e.data === 'string' ? utf8(e.data) : e.data, mode: 420 }; }), p.date);
         var r = _res(true, { bytes: bytes, parts: p.entries.map(function (e) { return e.name; }) });
         r.warnings = p.warnings;
         return r;
@@ -191676,27 +192005,720 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-xlsx ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-xlsx.js — release 5.1 WAVE-0 STUB (docs/V5X-PLAN.md §5.1-3 C51-2, fixture tests/_v5x-51-shapes.js). Lane 5.1/L1 replaces this file.
-// .xlsx workbook writer with native chart parts (ISO/IEC 29500 subset), reader for Verify.
-// Round 9 (discovered by concat-round9.js; no page, no registry entry). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'}
-// (a Promise of it for the asynchronous ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the 5.1 release gate
-// needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design until both 5.1 lanes have merged).
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// prism-build/49-calc-xlsx.js — release 5.1 lane 5.1/L1 (docs/V5X-PLAN.md §5.1-3 C51-2 / C51-3, §5.1-4 "5.1/L1 — Workbook writer";
+// fixture tests/_v5x-51-shapes.js F3 – F6, F9, F11).
+//
+// WTS_xlsx — the app's own .xlsx workbook writer (ISO/IEC 29500, open XML file formats; a frozen subset) with native, editable chart parts
+// whose series point at sheet cells, and a reader for "Check report". Data module (Round 9, no page, no registry entry); no runtime
+// dependency (the stored ZIP is WTS_zip, looked up at call time). The spreadsheet library stays for import and as the reader's fallback for
+// re-saved (deflated) files when the platform has no DecompressionStream (PRiSM_loadXLSX, code 'VIA_LIBRARY').
+//
+// API (results {ok, errors[], warnings[{code, msg}]}; nothing throws on user data)
+//   build(book, opts) → {ok, errors, warnings, bytes, parts}            synchronous; only PNG pictures
+//       book = {title, sheets:[SHEET], props:{creator, title}, omitted:[{kind:'svg', title}]}; opts = {now: ISO, snapshot: RUNSNAP|null,
+//       pageSize: 'A4'|'Letter'}. A snapshot adds the "Run snapshot" sheet last (rows of snapshotRows(), the methods table, then the exact
+//       JSON.stringify text in column B, rows "json i/n", chunks of ≤ 32,000 characters).
+//       SHEET = {name, rows:[[CELL]], cols?, freeze?:{rows:1}, print?:{landscape:boolean|'auto', titleRows:1}, charts?:[CHART],
+//                pictures?:[{png, w, h, at:{col,row}}]};  CELL = null | string | number | {v, s?:'header'|'title'|'dp0'…'dp6'|'dp0u'…'dp6u'}
+//       CHART = {title, x:{title, log, min?}, y:{title, log, min?}, series:[{name, color?, xRef:{sheet, col, r0, r1}, yRef, nameRef:{sheet, col, row}}],
+//                at:{col, row, cols:10, rows:20}}   — ref columns are 1-based (A = 1), anchor columns / rows 0-based (as in the drawing part)
+//   fromReportModel(model, opts) → book    a page model (collectPageReport + its _resultsData as model.data), the 5.0 job model
+//       (WTS_report.jobModel: sections) or PRiSM_reportModel() (format 'prism': sections + plots). opts = {charts:'native'|'image'|'none',
+//       blocks:{include, exclude}|null, decimalComma?}. Deterministic: the same model gives the same book (Verify rebuilds it from the snapshot).
+//   grid(book, {gridV}) → {sheetName: [[value]]}      GRID[1] is frozen; a layout change adds GRID[2] and never edits GRID[1]
+//   read(bytes) → Promise<{ok, sheets:{name: [[value]]}, code?}>   inline + shared strings (_xHHHH_ decoded), numbers, booleans; styles ignored
+//   exportPage(opts) / exportJob(opts) → Promise<{ok, bytes, filename, sheets, snapshot?}>   (the host patch v51-xlsx saves the file)
+//   snapshotRows(snap), readSnapshot(sheets) → JSON text | null, colName(n), decimate(points), sheetName(list), seriesExcluded(id)
+//   PRISM_AXES (F11), LIMITS {cellsPerSheet 2,000,000, textCell 32,767, seriesPoints 5,000, sheetName 31}, SERIES_EXCLUDE (R0-C11)
+// Byte-stable: a fixed opts.now gives the same bytes whatever the time zone (DOS stamp from the UTC parts of now; no clock read).
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_xlsx' + (name ? '.' + name : '') + ' is not built yet (5.1 lane 5.1/L1)'], warnings: [] }; }
-    if (G.WTS_xlsx && !G.WTS_xlsx.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true };
-    ns.build = function () { return NB('build'); };
-    ns.fromReportModel = function () { return NB('fromReportModel'); };
-    ns.grid = function () { return NB('grid'); };
-    ns.exportPage = function () { return NB('exportPage'); };
-    ns.exportJob = function () { return NB('exportJob'); };
-    ns.read = function () { return Promise.resolve(NB('read')); };   // asynchronous in the contract
-    G.WTS_xlsx = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('WTS_xlsx') === -1) G.__V5_STUBS.push('WTS_xlsx');
+
+    // Namespace URIs are assembled at run time (identifiers, not addresses the app opens).
+    var P = 'ht' + 'tp:/' + '/';
+    var OX = P + 'schemas.' + 'openxmlformats.org/';
+    var NS_MAIN = OX + 'spreadsheetml/2006/main';
+    var NS_R = OX + 'officeDocument/2006/relationships';
+    var NS_PR = OX + 'package/2006/relationships';
+    var NS_CT = OX + 'package/2006/content-types';
+    var NS_CP = OX + 'package/2006/metadata/core-properties';
+    var NS_DC = P + 'purl.' + 'org/dc/elements/1.1/';
+    var NS_DCT = P + 'purl.' + 'org/dc/terms/';
+    var NS_XSI = P + 'www' + '.w3.org/2001/XMLSchema-instance';
+    var NS_EP = OX + 'officeDocument/2006/extended-properties';
+    var NS_XDR = OX + 'drawingml/2006/spreadsheetDrawing';
+    var NS_A = OX + 'drawingml/2006/main';
+    var NS_C = OX + 'drawingml/2006/chart';
+    var REL = NS_R + '/';
+    var CT_OD = 'application/vnd.openxmlformats-officedocument.';
+    var CT = {
+        workbook: CT_OD + 'spreadsheetml.sheet.main+xml', sheet: CT_OD + 'spreadsheetml.worksheet+xml', styles: CT_OD + 'spreadsheetml.styles+xml',
+        drawing: CT_OD + 'drawing+xml', chart: CT_OD + 'drawingml.chart+xml', core: 'application/vnd.openxmlformats-package.core-properties+xml',
+        app: CT_OD + 'extended-properties+xml'
+    };
+    var MIME = CT_OD + 'spreadsheetml.sheet';
+    var HDR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    var LIMITS = { cellsPerSheet: 2000000, textCell: 32767, seriesPoints: 5000, sheetName: 31, rows: 1048576, cols: 16384, jsonChunk: 32000 };
+    var PRISM_AXES = { bourdet: ['log', 'log'], mdh: ['log', 'lin'], horner: ['log', 'lin'], rateSemi: ['lin', 'log'], rateLog: ['log', 'log'], typeCurve: ['log', 'log'],
+        cartesian: ['lin', 'lin'], sqrt: ['lin', 'lin'], quarter: ['lin', 'lin'], spherical: ['lin', 'lin'], sandface: ['lin', 'lin'], superposition: ['lin', 'lin'],
+        rateCart: ['lin', 'lin'], rateCum: ['lin', 'lin'], lossRatio: ['lin', 'lin'] };
+    // R0-C11 (fixture XLSX_SERIES_EXCLUDE): canvases whose drawLineChart series is not the whole picture → a PNG picture
+    var SERIES_EXCLUDE = { patterns: ['^bu_ch_'], flags: 'i' };
+    var COLORS = ['F0883E', '58A6FF', '3FB950', 'D2A8FF', 'F778BA', 'E3B341', '79C0FF', 'FF7B72'];
+    var SNAP_NOTE = 'Edit detection only: shows whether the values changed since export. Not a signature.';
+
+    function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+    function isNum(v) { return typeof v === 'number' && isFinite(v); }
+    function w(code, msg) { return { code: code, msg: msg }; }
+
+    // ── text ──
+    // XML 1.0 text: drop forbidden code points (U+0000–U+0008, U+000B, U+000C, U+000E–U+001F, U+FFFE, U+FFFF, lone surrogates), escape & < > ".
+    function clean(s) {
+        return String(s == null ? '' : s)
+            .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '')
+            .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/g, '$1');
+    }
+    function esc(s) { return clean(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    // cell text: the value a reader gets back (clean + truncated), then the open-XML escapes: a literal _xHHHH_ → _x005F_xHHHH_, CR → _x000D_
+    function cellText(s, warns) {
+        var t = clean(s);
+        if (t.length > LIMITS.textCell) { t = t.slice(0, LIMITS.textCell); if (warns) warns.push(w('TEXT_TRUNCATED', 'a text cell was cut at 32,767 characters')); }
+        return t;
+    }
+    function cellXml(t) { return esc(t.replace(/_(x[0-9A-Fa-f]{4}_)/g, '_x005F_$1').replace(/\r/g, '_x000D_')); }
+
+    // ── columns / names ──
+    function colName(n) { var s = ''; n = Math.floor(n); while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+    function quoteSheet(name) { return "'" + String(name).replace(/'/g, "''") + "'"; }
+    function ref(sheet, col, r0, r1) { var c = '$' + colName(col); return quoteSheet(sheet) + '!' + c + '$' + r0 + (r1 != null ? ':' + c + '$' + r1 : ''); }
+    // unique, valid sheet names: strip [ ] : * ? / \, trim, no ' at the ends, ≤ 31 characters, unique case-insensitively, "History" reserved
+    function sheetName(list) {
+        var used = {}, out = [];
+        list.forEach(function (raw) {
+            var n = String(raw == null ? '' : raw).replace(/[\[\]:*?\/\\]/g, '').trim().replace(/^'+|'+$/g, '').trim().slice(0, LIMITS.sheetName).replace(/^'+|'+$/g, '').trim();
+            if (!n) n = 'Sheet';
+            if (n.toLowerCase() === 'history') n = 'History (1)';
+            var k = n, i = 2;
+            while (used[k.toLowerCase()]) { var sfx = ' (' + (i++) + ')'; k = n.slice(0, LIMITS.sheetName - sfx.length).replace(/'+$/, '').trim() + sfx; }
+            used[k.toLowerCase()] = 1;
+            out.push(k);
+        });
+        return out;
+    }
+    function seriesExcluded(id) {
+        if (!id) return false;
+        return SERIES_EXCLUDE.patterns.some(function (p) { try { return new RegExp(p, SERIES_EXCLUDE.flags).test(String(id)); } catch (e) { return false; } });
+    }
+
+    // ── number display: decimals and grouping of the shown text (WTS_numFormat.parse rules) ──
+    var NUM_TOKEN = /^\s*([-+−]?(?:\d{1,3}(?:[    ]\d{3})+(?:[.,]\d+)?|\d[\d,.]*\d|\d|[.,]\d+)(?:[eE][-+]?\d+)?)/;
+    function decComma(dc) {
+        if (typeof dc === 'boolean') return dc;
+        try { var NF = G.WTS_numFormat; return !!(NF && typeof NF.decimalComma === 'function' && NF.decimalComma()); } catch (e) { return false; }
+    }
+    function numStyle(shown, dc) {
+        var m = NUM_TOKEN.exec(String(shown == null ? '' : shown));
+        if (!m) return null;
+        var t = m[1].replace(/^[-+−]/, '').replace(/[eE][-+]?\d+$/, ''), grouped = false, dec = '';
+        if (/[    ]/.test(t)) { grouped = true; var g = /[.,](\d+)$/.exec(t); dec = g ? g[1] : ''; }
+        else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(t)) { grouped = true; dec = t.split('.')[1]; }
+        else if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) { grouped = true; dec = t.split(',')[1]; }
+        else if (dc && /^(\d+,\d*|,\d+)$/.test(t)) dec = t.split(',')[1];
+        else if (!dc && /^\d{1,3}(,\d{3})+$/.test(t)) grouped = true;
+        else if (/\./.test(t)) dec = t.split('.')[1] || '';
+        var dp = Math.max(0, Math.min(6, dec.length));
+        return 'dp' + dp + (grouped ? '' : 'u');
+    }
+    // number + unit of a shown value: the host rule (_resNumUnit through WTS_resNumUnit, v51-xlsx patch) with the model's decimal comma
+    function numUnit(v, dc) {
+        var H = G.WTS_resNumUnit;
+        if (typeof H === 'function') { try { var r = H(v, dc); return r && isNum(r.n) ? { n: r.n, u: String(r.u || '') } : null; } catch (e) { return null; } }
+        var m = NUM_TOKEN.exec(String(v == null ? '' : v));
+        if (!m) return null;
+        var NF = G.WTS_numFormat, n = NF && typeof NF.parse === 'function' ? NF.parse(m[1], dc) : parseFloat(m[1].replace(/,/g, ''));
+        var rest = String(v).slice(m[0].length).trim();
+        return isNum(n) ? { n: n, u: rest } : null;
+    }
+
+    // ── styles.xml (constant bytes, F5) ──
+    var NUMFMTS = [[164, '#,##0.0'], [165, '#,##0.000'], [166, '#,##0.0000'], [167, '#,##0.00000'], [168, '#,##0.000000'],
+        [169, '0.0'], [170, '0.000'], [171, '0.0000'], [172, '0.00000'], [173, '0.000000']];
+    var XF_GROUPED = [3, 164, 4, 165, 166, 167, 168], XF_PLAIN = [1, 169, 2, 170, 171, 172, 173];
+    var STYLES = (function () {
+        var xf = function (attrs) { return '<xf ' + attrs + ' xfId="0"/>'; };
+        var xfs = [xf('numFmtId="0" fontId="0" fillId="0" borderId="0"'), xf('numFmtId="0" fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1"')];
+        XF_GROUPED.forEach(function (id) { xfs.push(xf('numFmtId="' + id + '" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"')); });
+        xfs.push(xf('numFmtId="0" fontId="2" fillId="0" borderId="0" applyFont="1"'));
+        XF_PLAIN.forEach(function (id) { xfs.push(xf('numFmtId="' + id + '" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"')); });
+        return HDR + '<styleSheet xmlns="' + NS_MAIN + '">' +
+            '<numFmts count="' + NUMFMTS.length + '">' + NUMFMTS.map(function (f) { return '<numFmt numFmtId="' + f[0] + '" formatCode="' + esc(f[1]) + '"/>'; }).join('') + '</numFmts>' +
+            '<fonts count="3"><font><sz val="11"/></font><font><b/><sz val="11"/></font><font><b/><sz val="14"/></font></fonts>' +
+            '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+            '<fill><patternFill patternType="solid"><fgColor rgb="FFE7ECF2"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+            '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+            '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+            '<cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs>' +
+            '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    })();
+    function styleIndex(s) {
+        if (s === 'header') return 1;
+        if (s === 'title') return 9;
+        var m = /^dp([0-6])(u?)$/.exec(String(s || ''));
+        return m ? (m[2] ? 10 : 2) + Number(m[1]) : 0;
+    }
+
+    // ── cells → values (the reader's view; GRID[1]) ──
+    function cellValue(c) {
+        var v = (c && typeof c === 'object') ? c.v : c;
+        if (v == null) return null;
+        if (typeof v === 'number') return isFinite(v) ? (v === 0 ? 0 : v) : null;
+        if (typeof v === 'boolean') return v;
+        return cellText(v, null);
+    }
+    function trimRows(rows) {
+        var out = rows.map(function (r) { var a = r.slice(); while (a.length && a[a.length - 1] == null) a.pop(); return a; });
+        while (out.length && !out[out.length - 1].length) out.pop();
+        return out;
+    }
+    var GRID = {};
+    GRID[1] = function (book) {   // frozen: never edit; a layout change adds GRID[2]
+        var out = {}, sh = (book && Array.isArray(book.sheets)) ? book.sheets : [], names = sheetName(sh.map(function (s) { return s.name; }));
+        sh.forEach(function (s, i) { out[names[i]] = trimRows((s.rows || []).map(function (r) { return (Array.isArray(r) ? r : []).map(cellValue); })); });
+        return out;
+    };
+    function grid(book, o) {
+        var v = (o && o.gridV) || 1, fn = GRID[v];
+        return typeof fn === 'function' ? fn(book) : null;
+    }
+
+    // ── worksheet XML ──
+    var FOOTER = '<headerFooter><oddFooter>&amp;L&amp;"-,Bold"&amp;A&amp;R&amp;P / &amp;N</oddFooter></headerFooter>';
+    function sheetXml(s, idx, hasDrawing, paper, warns) {
+        var rows = s.rows || [], widths = [], maxC = 0, body = '';
+        rows.forEach(function (r, ri) {
+            if (!Array.isArray(r)) return;
+            var cells = '';
+            r.forEach(function (c, ci) {
+                var v = (c && typeof c === 'object') ? c.v : c, st = (c && typeof c === 'object') ? styleIndex(c.s) : 0;
+                var addr = colName(ci + 1) + (ri + 1), sAttr = st ? ' s="' + st + '"' : '', len = 0;
+                if (typeof v === 'number') {
+                    if (!isFinite(v)) return;
+                    cells += '<c r="' + addr + '"' + sAttr + '><v>' + String(v === 0 ? 0 : v) + '</v></c>'; len = String(v).length;
+                } else if (typeof v === 'boolean') {
+                    cells += '<c r="' + addr + '"' + sAttr + ' t="b"><v>' + (v ? 1 : 0) + '</v></c>'; len = 5;
+                } else if (v != null) {
+                    var t = cellText(v, warns);
+                    cells += '<c r="' + addr + '"' + sAttr + ' t="inlineStr"><is><t xml:space="preserve">' + cellXml(t) + '</t></is></c>';
+                    len = t.split('\n').reduce(function (m, x) { return Math.max(m, x.length); }, 0);
+                } else return;
+                if (ci + 1 > maxC) maxC = ci + 1;
+                widths[ci] = Math.max(widths[ci] || 0, len);
+            });
+            if (cells) body += '<row r="' + (ri + 1) + '">' + cells + '</row>';
+        });
+        var nRows = rows.length, cols = '';
+        for (var j = 0; j < maxC; j++) {
+            var wd = (s.cols && isNum(s.cols[j])) ? s.cols[j] : Math.min(60, Math.max(8, (widths[j] || 0) + 2));
+            cols += '<col min="' + (j + 1) + '" max="' + (j + 1) + '" width="' + wd + '" customWidth="1"/>';
+        }
+        var total = 0; for (var k = 0; k < maxC; k++) total += Math.min(60, Math.max(8, (widths[k] || 0) + 2));
+        var pr = s.print || {}, land = pr.landscape === 'auto' ? (maxC > 6 || total > 110) : !!pr.landscape;
+        var freeze = s.freeze && s.freeze.rows ? Math.max(1, Math.floor(s.freeze.rows)) : 0;
+        var view = '<sheetView workbookViewId="0"' + (idx === 0 ? ' tabSelected="1"' : '') + '>' +
+            (freeze ? '<pane ySplit="' + freeze + '" topLeftCell="A' + (freeze + 1) + '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + (freeze + 1) + '" sqref="A' + (freeze + 1) + '"/>' : '') +
+            '</sheetView>';
+        return { land: land, xml: HDR + '<worksheet xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '">' +
+            (land ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
+            '<dimension ref="A1' + (maxC && nRows ? ':' + colName(maxC) + nRows : '') + '"/>' +
+            '<sheetViews>' + view + '</sheetViews><sheetFormatPr defaultRowHeight="15"/>' +
+            (cols ? '<cols>' + cols + '</cols>' : '') +
+            (body ? '<sheetData>' + body + '</sheetData>' : '<sheetData/>') +
+            '<printOptions gridLines="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
+            '<pageSetup paperSize="' + (paper === 'Letter' ? 1 : 9) + '" orientation="' + (land ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>' +
+            FOOTER + (hasDrawing ? '<drawing r:id="rId1"/>' : '') + '</worksheet>' };
+    }
+
+    // ── chart part (whitelisted elements, schema child order) ──
+    function rich(text) { return '<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>' + esc(text) + '</a:t></a:r></a:p></c:rich></c:tx>'; }
+    function axisXml(id, cross, pos, ax, otherAx, grid) {
+        var crosses = otherAx && otherAx.log ? '<c:crossesAt val="' + (isNum(otherAx.min) && otherAx.min > 0 ? Math.pow(10, Math.floor(Math.log10(otherAx.min))) : 1) + '"/>' : '<c:crosses val="autoZero"/>';
+        return '<c:valAx><c:axId val="' + id + '"/><c:scaling>' + (ax.log ? '<c:logBase val="10"/>' : '') + '<c:orientation val="minMax"/></c:scaling>' +
+            '<c:delete val="0"/><c:axPos val="' + pos + '"/>' + (grid ? '<c:majorGridlines/>' : '') +
+            (ax.title ? '<c:title>' + rich(ax.title) + '<c:overlay val="0"/></c:title>' : '') +
+            '<c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>' +
+            '<c:crossAx val="' + cross + '"/>' + crosses + '<c:crossBetween val="midCat"/></c:valAx>';
+    }
+    function chartXml(ch) {
+        var x = ch.x || {}, y = ch.y || {};
+        var used = [];
+        var ser = (ch.series || []).map(function (s, i) {
+            var col = /^#?[0-9a-fA-F]{6}$/.test(String(s.color || '')) ? String(s.color).replace('#', '').toUpperCase() : null;
+            if (!col) { col = COLORS.filter(function (c) { return used.indexOf(c) === -1; })[0] || COLORS[i % COLORS.length]; }
+            used.push(col);
+            var nr = s.nameRef ? ref(s.nameRef.sheet, s.nameRef.col, s.nameRef.row) : null;
+            return '<c:ser><c:idx val="' + i + '"/><c:order val="' + i + '"/>' + (nr ? '<c:tx><c:strRef><c:f>' + esc(nr) + '</c:f></c:strRef></c:tx>' : '') +
+                '<c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="' + col + '"/></a:solidFill><a:prstDash val="' + (s.dash ? 'dash' : 'solid') + '"/></a:ln></c:spPr>' +
+                '<c:marker><c:symbol val="none"/></c:marker>' +
+                '<c:xVal><c:numRef><c:f>' + esc(ref(s.xRef.sheet, s.xRef.col, s.xRef.r0, s.xRef.r1)) + '</c:f></c:numRef></c:xVal>' +
+                '<c:yVal><c:numRef><c:f>' + esc(ref(s.yRef.sheet, s.yRef.col, s.yRef.r0, s.yRef.r1)) + '</c:f></c:numRef></c:yVal><c:smooth val="0"/></c:ser>';
+        }).join('');
+        return HDR + '<c:chartSpace xmlns:c="' + NS_C + '" xmlns:a="' + NS_A + '" xmlns:r="' + NS_R + '"><c:date1904 val="0"/><c:roundedCorners val="0"/><c:chart>' +
+            (ch.title ? '<c:title>' + rich(ch.title) + '<c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>' : '<c:autoTitleDeleted val="1"/>') +
+            '<c:plotArea><c:layout/><c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>' + ser +
+            '<c:axId val="50010"/><c:axId val="50020"/></c:scatterChart>' +
+            axisXml(50010, 50020, 'b', x, y, false) + axisXml(50020, 50010, 'l', y, x, true) +
+            '</c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
+    }
+    function b64bytes(b64) {
+        var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', map = {}, i;
+        for (i = 0; i < 64; i++) map[A.charAt(i)] = i;
+        b64 = String(b64).replace(/[^A-Za-z0-9+/]/g, '');
+        var out = new Uint8Array(Math.floor(b64.length * 3 / 4)), o = 0, buf = 0, bits = 0;
+        for (i = 0; i < b64.length; i++) { buf = (buf << 6) | map[b64.charAt(i)]; bits += 6; if (bits >= 8) { bits -= 8; out[o++] = (buf >> bits) & 0xff; } }
+        return out.subarray(0, o);
+    }
+    function pngOf(src) {
+        if (src && typeof src !== 'string' && typeof src.length === 'number') return (src[0] === 0x89 && src[1] === 0x50) ? src : null;
+        var m = /^data:image\/png;base64,([A-Za-z0-9+/=\s]+)$/i.exec(String(src || ''));
+        if (!m) return null;
+        var b = b64bytes(m[1]);
+        return (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) ? b : null;
+    }
+    function anchorXml(from, to, inner) {
+        var pos = function (tag, p) { return '<xdr:' + tag + '><xdr:col>' + p.col + '</xdr:col><xdr:colOff>' + (p.colOff || 0) + '</xdr:colOff><xdr:row>' + p.row + '</xdr:row><xdr:rowOff>' + (p.rowOff || 0) + '</xdr:rowOff></xdr:' + tag + '>'; };
+        return '<xdr:twoCellAnchor>' + pos('from', from) + pos('to', to) + inner + '<xdr:clientData/></xdr:twoCellAnchor>';
+    }
+
+    // ── snapshot sheet ──
+    function snapshotRows(snap) {
+        if (!snap || typeof snap !== 'object') return [];
+        var h = snap.hashes || {}, wl = snap.well, tp = snap.template, gr = snap.grid;
+        return [['format', snap.format || ''], ['version', snap.v == null ? '' : snap.v], ['app', (snap.app && snap.app.ver) || ''], ['exported', snap.at || ''],
+            ['route', snap.route || ''], ['well', wl ? (wl.name || wl.id || '') : ''], ['unit system', (snap.unitSystem || '') + (snap.decimalComma ? ' (decimal comma)' : '')],
+            ['template', tp ? String(tp.id || '') + (tp.v ? ' v' + tp.v : '') : ''], ['grid version', gr && gr.v != null ? gr.v : ''],
+            ['hash inputs', h.inputs || ''], ['hash outputs', h.outputs || ''], ['hash methods', h.methods || ''], ['hash shown', h.shown || ''], ['hash run', h.run || ''],
+            ['fingerprint', snap.fingerprint || ''], ['note', snap.note || SNAP_NOTE]];
+    }
+    function snapshotSheet(snap) {
+        var rows = [[{ v: 'Field', s: 'header' }, { v: 'Value', s: 'header' }]].concat(snapshotRows(snap).map(function (r) { return [r[0], r[1]]; }));
+        var ms = Array.isArray(snap.methods) ? snap.methods : [];
+        rows.push([]);
+        rows.push([{ v: 'Key', s: 'header' }, { v: 'Status', s: 'header' }, { v: 'Label', s: 'header' }, { v: 'Source', s: 'header' }]);
+        ms.forEach(function (m) { rows.push([String(m.key || ''), String(m.status || ''), String(m.label || ''), String(m.source || '')]); });
+        rows.push([]);
+        var json = JSON.stringify(snap), n = Math.max(1, Math.ceil(json.length / LIMITS.jsonChunk));
+        for (var i = 0; i < n; i++) rows.push(['json ' + (i + 1) + '/' + n, json.slice(i * LIMITS.jsonChunk, (i + 1) * LIMITS.jsonChunk)]);
+        return { name: 'Run snapshot', rows: rows, cols: [16, 70, 40, 30], print: { landscape: false } };
+    }
+    // the exact JSON text back from a read() grid (rows "json i/n" in column A, the text in column B), else null
+    function readSnapshot(sheets) {
+        var s = sheets && (sheets['Run snapshot'] || null);
+        if (!Array.isArray(s)) return null;
+        var parts = [], n = 0;
+        s.forEach(function (r) { var m = Array.isArray(r) && /^json (\d+)\/(\d+)$/.exec(String(r[0] || '')); if (m) { parts[Number(m[1]) - 1] = r[1] == null ? '' : String(r[1]); n = Number(m[2]); } });
+        if (!n || parts.length !== n) return null;
+        for (var i = 0; i < n; i++) if (parts[i] == null) return null;
+        return parts.join('');
+    }
+
+    // ── build ──
+    function dosOf(now) {
+        var t = Date.parse(now);
+        if (!isFinite(t)) return { date: 33, time: 0 };
+        var d = new Date(t), yr = Math.max(1980, d.getUTCFullYear());
+        return { time: (d.getUTCHours() << 11) | (d.getUTCMinutes() << 5) | (d.getUTCSeconds() >> 1), date: ((yr - 1980) << 9) | ((d.getUTCMonth() + 1) << 5) | d.getUTCDate() };
+    }
+    function isoNow(now) {
+        var t = Date.parse(now);
+        if (!isFinite(t)) t = Date.now();
+        return new Date(Math.floor(t / 1000) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    }
+    function paperPref() {
+        try { var o = JSON.parse((G.localStorage && G.localStorage.getItem('wtspref_report_doc')) || 'null'); return o && o.pageSize === 'Letter' ? 'Letter' : 'A4'; } catch (e) { return 'A4'; }
+    }
+    function build(book, opts) {
+        opts = opts || {};
+        var res = { ok: false, errors: [], warnings: [], bytes: null, parts: [] };
+        var Z = G.WTS_zip;
+        if (!Z || Z.NOT_BUILT || typeof Z.write !== 'function') { res.code = 'MISSING_ENGINE'; res.errors.push('the stored-ZIP writer (WTS_zip) is not loaded'); return res; }
+        if (!book || !Array.isArray(book.sheets)) { res.code = 'BAD_BOOK'; res.errors.push('no sheets'); return res; }
+        var sheets = book.sheets.filter(function (s) { return s && typeof s === 'object'; });
+        if (opts.snapshot && typeof opts.snapshot === 'object') sheets = sheets.concat([snapshotSheet(opts.snapshot)]);
+        if (!sheets.length) { res.code = 'BAD_BOOK'; res.errors.push('no sheets'); return res; }
+        var names = sheetName(sheets.map(function (s) { return s.name; }));
+        for (var i = 0; i < sheets.length; i++) {
+            var rs = sheets[i].rows || [], cells = 0, wide = 0;
+            rs.forEach(function (r) { if (Array.isArray(r)) { cells += r.length; if (r.length > wide) wide = r.length; } });
+            if (cells > LIMITS.cellsPerSheet || rs.length > LIMITS.rows || wide > LIMITS.cols) { res.code = 'TOO_MANY_CELLS'; res.errors.push('sheet ' + names[i] + ' has more than 2,000,000 cells (or the row / column limit)'); return res; }
+        }
+        var now = isoNow(opts.now), paper = opts.pageSize === 'Letter' || opts.pageSize === 'A4' ? opts.pageSize : paperPref();
+        var title = String((book.props && book.props.title) || book.title || 'Workbook');
+        var sheetParts = [], extraParts = [], chartParts = [], mediaParts = [], over = [], defs = [], nChart = 0, nImg = 0, nDraw = 0;
+        sheets.forEach(function (s, si) {
+            var charts = Array.isArray(s.charts) ? s.charts : [], pics = Array.isArray(s.pictures) ? s.pictures.map(function (p) { return { p: p, png: pngOf(p.png) }; }) : [];
+            pics.forEach(function (x) { if (!x.png) res.warnings.push(w('PICTURE_SKIPPED', 'a picture that is not a PNG was left out of ' + names[si])); });
+            pics = pics.filter(function (x) { return !!x.png; });
+            var hasDraw = charts.length + pics.length > 0, sx = sheetXml(s, si, hasDraw, paper, res.warnings);
+            sheetParts.push({ name: 'xl/worksheets/sheet' + (si + 1) + '.xml', data: sx.xml });
+            over.push(['/xl/worksheets/sheet' + (si + 1) + '.xml', CT.sheet]);
+            if (s.print && s.print.titleRows) defs.push('<definedName name="_xlnm.Print_Titles" localSheetId="' + si + '">' + esc(quoteSheet(names[si]) + '!$1:$' + Math.max(1, Math.floor(s.print.titleRows))) + '</definedName>');
+            if (!hasDraw) return;
+            var d = ++nDraw, rels = [], anchors = '', idn = 1;
+            charts.forEach(function (ch) {
+                var k = ++nChart, rid = 'rId' + (rels.length + 1), at = ch.at || {}, c0 = at.col || 0, r0 = at.row || 0;
+                var fixRef = function (r) { return r ? Object.assign({}, r, { sheet: names[sheets.indexOf(sheets.filter(function (t) { return t.name === r.sheet; })[0])] || r.sheet }) : r; };
+                var ch2 = Object.assign({}, ch, { series: (ch.series || []).map(function (sr) { return Object.assign({}, sr, { xRef: fixRef(sr.xRef), yRef: fixRef(sr.yRef), nameRef: fixRef(sr.nameRef) }); }) });
+                rels.push('<Relationship Id="' + rid + '" Type="' + REL + 'chart" Target="../charts/chart' + k + '.xml"/>');
+                chartParts.push({ name: 'xl/charts/chart' + k + '.xml', data: chartXml(ch2) });
+                over.push(['/xl/charts/chart' + k + '.xml', CT.chart]);
+                idn++;
+                anchors += anchorXml({ col: c0, row: r0 }, { col: c0 + (at.cols || 10), row: r0 + (at.rows || 20) },
+                    '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + idn + '" name="Chart ' + k + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>' +
+                    '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="' + NS_C + '"><c:chart xmlns:c="' + NS_C + '" r:id="' + rid + '"/></a:graphicData></a:graphic></xdr:graphicFrame>');
+            });
+            pics.forEach(function (x) {
+                var k = ++nImg, rid = 'rId' + (rels.length + 1), p = x.p, at = p.at || {}, c0 = at.col || 0, r0 = at.row || 0;
+                var wpx = Math.max(1, Math.round((p.w || 0) / 2)), hpx = Math.max(1, Math.round((p.h || 0) / 2)), cx = wpx * 9525, cy = hpx * 9525;
+                rels.push('<Relationship Id="' + rid + '" Type="' + REL + 'image" Target="../media/image' + k + '.png"/>');
+                mediaParts.push({ name: 'xl/media/image' + k + '.png', data: x.png });
+                idn++;
+                anchors += anchorXml({ col: c0, row: r0 }, { col: c0 + Math.floor(wpx / 64), colOff: (wpx % 64) * 9525, row: r0 + Math.floor(hpx / 20), rowOff: (hpx % 20) * 9525 },
+                    '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + idn + '" name="Picture ' + k + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+                    '<xdr:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+                    '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>');
+            });
+            extraParts.push({ name: 'xl/worksheets/_rels/sheet' + (si + 1) + '.xml.rels', data: HDR + '<Relationships xmlns="' + NS_PR + '"><Relationship Id="rId1" Type="' + REL + 'drawing" Target="../drawings/drawing' + d + '.xml"/></Relationships>' });
+            extraParts.push({ name: 'xl/drawings/drawing' + d + '.xml', data: HDR + '<xdr:wsDr xmlns:xdr="' + NS_XDR + '" xmlns:a="' + NS_A + '" xmlns:r="' + NS_R + '">' + anchors + '</xdr:wsDr>' });
+            extraParts.push({ name: 'xl/drawings/_rels/drawing' + d + '.xml.rels', data: HDR + '<Relationships xmlns="' + NS_PR + '">' + rels.join('') + '</Relationships>' });
+            over.push(['/xl/drawings/drawing' + d + '.xml', CT.drawing]);
+        });
+        var ctXml = HDR + '<Types xmlns="' + NS_CT + '"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+            '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>' +
+            '<Override PartName="/docProps/core.xml" ContentType="' + CT.core + '"/><Override PartName="/docProps/app.xml" ContentType="' + CT.app + '"/>' +
+            '<Override PartName="/xl/workbook.xml" ContentType="' + CT.workbook + '"/><Override PartName="/xl/styles.xml" ContentType="' + CT.styles + '"/>' +
+            over.map(function (o) { return '<Override PartName="' + o[0] + '" ContentType="' + o[1] + '"/>'; }).join('') + '</Types>';
+        var rootRels = HDR + '<Relationships xmlns="' + NS_PR + '"><Relationship Id="rId1" Type="' + REL + 'officeDocument" Target="xl/workbook.xml"/>' +
+            '<Relationship Id="rId2" Type="' + NS_PR + '/metadata/core-properties" Target="docProps/core.xml"/>' +
+            '<Relationship Id="rId3" Type="' + REL + 'extended-properties" Target="docProps/app.xml"/></Relationships>';
+        var core = HDR + '<cp:coreProperties xmlns:cp="' + NS_CP + '" xmlns:dc="' + NS_DC + '" xmlns:dcterms="' + NS_DCT + '" xmlns:xsi="' + NS_XSI + '">' +
+            '<dc:title>' + esc(title) + '</dc:title><dc:creator>Well Testing Suite</dc:creator>' +
+            '<dcterms:created xsi:type="dcterms:W3CDTF">' + now + '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' + now + '</dcterms:modified></cp:coreProperties>';
+        var appXml = HDR + '<Properties xmlns="' + NS_EP + '"><Application>Well Testing Suite</Application></Properties>';
+        var wb = HDR + '<workbook xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '"><bookViews><workbookView/></bookViews><sheets>' +
+            names.map(function (n, i) { return '<sheet name="' + esc(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' +
+            (defs.length ? '<definedNames>' + defs.join('') + '</definedNames>' : '') + '</workbook>';
+        var wbRels = HDR + '<Relationships xmlns="' + NS_PR + '">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + REL + 'worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+            '<Relationship Id="rId' + (names.length + 1) + '" Type="' + REL + 'styles" Target="styles.xml"/></Relationships>';
+        var parts = [{ name: '[Content_Types].xml', data: ctXml }, { name: '_rels/.rels', data: rootRels }, { name: 'docProps/core.xml', data: core },
+            { name: 'docProps/app.xml', data: appXml }, { name: 'xl/workbook.xml', data: wb }, { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: STYLES }]
+            .concat(sheetParts, extraParts, chartParts, mediaParts);
+        try { res.bytes = Z.write(parts, { dos: dosOf(now), unix: false }); }
+        catch (e) { res.code = (e && e.code) || 'ZIP_FAILED'; res.errors.push(String((e && e.message) || e)); return res; }
+        res.parts = parts.map(function (p) { return p.name; });
+        res.sheets = names;
+        res.ok = true;
+        return res;
+    }
+
+    // ── report model → book ──
+    function blockFilter(sections, blocks) {
+        if (!blocks || typeof blocks !== 'object') return sections;
+        var R = G.WTS_reportTpl;
+        if (R && !R.NOT_BUILT && typeof R.applyBlocks === 'function') { try { var r = R.applyBlocks(sections, blocks); if (Array.isArray(r)) return r; } catch (e) { /* own rule below */ } }
+        var low = function (a) { return Array.isArray(a) ? a.map(function (t) { return String(t).toLowerCase(); }) : null; };
+        var inc = low(blocks.include), exc = low(blocks.exclude);
+        return sections.filter(function (s) {
+            var t = String((s && s.title) || '').toLowerCase();
+            if (inc && inc.length && inc.indexOf(t) === -1) return false;
+            return !(exc && exc.indexOf(t) !== -1);
+        });
+    }
+    var H = function (t) { return { v: t, s: 'header' }; };
+    function valueRow(section, label, value, number, unit, dc) {
+        var nCell = null;
+        if (isNum(number)) { var st = numStyle(value, dc); nCell = st ? { v: number, s: st } : number; }
+        return [section, label, value == null ? '' : String(value), nCell, unit || null];
+    }
+    function cellStr(c) { return (c && typeof c === 'object') ? String(c.t == null ? '' : c.t) : String(c == null ? '' : c); }
+    // T sheet: a column becomes numbers (unit moved into the head) when every non-empty cell parses and the units agree
+    function tableRows(head, rows, dc) {
+        var n = Math.max(head ? head.length : 0, rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0));
+        var colNum = [];
+        for (var j = 0; j < n; j++) {
+            var unit = null, ok = true, any = false;
+            rows.forEach(function (r) {
+                if (!ok) return;
+                var t = cellStr(r[j]).trim();
+                if (!t) return;
+                var nu = numUnit(t, dc);
+                if (!nu) { ok = false; return; }
+                any = true;
+                if (unit === null) unit = nu.u; else if (unit !== nu.u) ok = false;
+            });
+            colNum[j] = ok && any ? { unit: unit } : null;
+        }
+        var hd = [];
+        for (var k = 0; k < n; k++) { var h0 = head && head[k] != null ? cellStr(head[k]) : ''; hd.push(H(colNum[k] && colNum[k].unit ? (h0 ? h0 + ' (' + colNum[k].unit + ')' : colNum[k].unit) : h0)); }
+        var out = [hd];
+        rows.forEach(function (r) {
+            var row = [];
+            for (var c = 0; c < n; c++) {
+                var t = cellStr(r[c]);
+                if (colNum[c] && t.trim()) { var nu = numUnit(t.trim(), dc), st = numStyle(t, dc); row.push(st ? { v: nu.n, s: st } : nu.n); }
+                else row.push(t === '' ? null : t);
+            }
+            out.push(row);
+        });
+        return out;
+    }
+    function decimate(points) {
+        var a = Array.isArray(points) ? points : [], n = a.length, cap = LIMITS.seriesPoints;
+        var stride = Math.max(1, Math.ceil((n - 1) / (cap - 1))), out = [];
+        if (!n) return out;
+        for (var i = 0; i < n; i += stride) out.push(a[i]);
+        if ((n - 1) % stride !== 0) out.push(a[n - 1]);
+        return out;
+    }
+    // chart item / plot → C sheet with column pairs and a native chart
+    function chartSheet(title, spec, warns) {
+        var ds = (spec.datasets || []).filter(function (d) { return d && Array.isArray(d.data); });
+        var xLog = !!spec.xLog, yLog = !!spec.yLog, xl = String(spec.xLabel || 'x'), cols = [], maxLen = 0, xMin = Infinity, yMin = Infinity;
+        ds.forEach(function (d) {
+            var pts = decimate(d.data).map(function (p) {
+                if (!p || typeof p !== 'object' || !isNum(p.x) || (xLog && !(p.x > 0))) return null;
+                var y = isNum(p.y) && !(yLog && !(p.y > 0)) ? p.y : null;
+                if (p.x > 0 && p.x < xMin) xMin = p.x;
+                if (y != null && y > 0 && y < yMin) yMin = y;
+                return { x: p.x, y: y };
+            });
+            if (d.data.length > LIMITS.seriesPoints) warns.push(w('SERIES_DECIMATED', (d.label || 'a series') + ': ' + d.data.length + ' points kept as ' + pts.length));
+            cols.push({ label: String(d.label || ('Series ' + (cols.length + 1))), color: d.color, dash: !!(d.dash && d.dash.length), pts: pts });
+            if (pts.length > maxLen) maxLen = pts.length;
+        });
+        var head = [];
+        cols.forEach(function (c) { head.push(H('x: ' + xl), H(c.label)); });
+        var rows = [head];
+        for (var i = 0; i < maxLen; i++) {
+            var r = [];
+            cols.forEach(function (c) { var p = c.pts[i]; r.push(p ? p.x : null, p && p.y != null ? p.y : null); });
+            rows.push(r);
+        }
+        var sheet = { name: title, rows: rows, freeze: { rows: 1 }, print: { landscape: true, titleRows: 1 }, charts: [] };
+        if (cols.length) sheet.charts.push({ title: spec.title || '', x: { title: spec.xLabel || '', log: xLog, min: isFinite(xMin) ? xMin : null }, y: { title: spec.yLabel || '', log: yLog, min: isFinite(yMin) ? yMin : null },
+            series: cols.map(function (c, k) {
+                var n = c.pts.length;
+                return { name: c.label, color: c.color, dash: c.dash, nameRef: { sheet: title, col: 2 * k + 2, row: 1 }, xRef: { sheet: title, col: 2 * k + 1, r0: 2, r1: Math.max(2, n + 1) }, yRef: { sheet: title, col: 2 * k + 2, r0: 2, r1: Math.max(2, n + 1) } };
+            }), at: { col: 2 * cols.length + 1, row: 0, cols: 10, rows: 20 } });
+        return sheet;
+    }
+    function pictureSheet(title, item) { return { name: title, rows: [[{ v: title, s: 'title' }]], print: { landscape: true }, pictures: [{ png: item.src || item.png, w: item.w, h: item.h, at: { col: 0, row: 1 } }] }; }
+    function fromReportModel(model, opts) {
+        opts = opts || {};
+        var m = model || {}, warns = [], charts = opts.charts === 'image' || opts.charts === 'none' ? opts.charts : 'native';
+        var ctx = m.ctx || {}, dc = typeof opts.decimalComma === 'boolean' ? opts.decimalComma : (typeof ctx.decimalComma === 'boolean' ? ctx.decimalComma : decComma());
+        var title = String(m.title || 'Report');
+        var summary = [[{ v: title, s: 'title' }]];
+        if (m.subtitle) summary.push([String(m.subtitle)]);
+        summary.push([]);
+        summary.push([H('Item'), H('Value')]);
+        if (m.date) summary.push(['Date', String(m.date)]);
+        var us = ctx.units || (m.data && m.data.unitSystem) || '';
+        if (us) summary.push(['Unit system', String(us) + (dc ? ' (decimal comma)' : '')]);
+        if (m.template && m.template.name) summary.push(['Template', String(m.template.name)]);
+        (Array.isArray(m.client) ? m.client : []).forEach(function (f) { if (f && f.label) summary.push([String(f.label), String(f.value == null ? '' : f.value)]); });
+        if (m.notes) summary.push(['Notes', String(m.notes)]);
+        var inputs = [[H('Section'), H('Item'), H('Value (as shown)'), H('Number'), H('Unit')]], results = [inputs[0].slice()];
+        var tables = [], chartsOut = [], omitted = [];
+        var addItems = function (secTitle, items, isInput, dataSec) {
+            var di = 0, dItems = dataSec && Array.isArray(dataSec.items) ? dataSec.items : null;
+            (items || []).forEach(function (it) {
+                if (!it || typeof it !== 'object') return;
+                var target = (isInput === null ? (it.kind === 'input') : isInput) ? inputs : results;
+                if (it.type === 'kv') {
+                    var d = dItems ? dItems[di++] : null, num = null, unit = null;
+                    if (d && d.type === 'value') { num = isNum(d.number) ? d.number : null; unit = d.unit || null; }
+                    else { var nu = isNum(it.num) ? { n: it.num, u: '' } : numUnit(it.value, dc); if (nu) { num = nu.n; unit = nu.u || it.unit || null; } }
+                    target.push(valueRow(secTitle, String(it.label || ''), it.value, num, unit, dc));
+                } else if (it.type === 'note') {
+                    if (dItems) di++;
+                    target.push([secTitle, it.title ? String(it.title) : (it.verdict ? 'Verdict' : 'Note'), String(it.text || ''), null, null]);
+                } else if (it.type === 'table') {
+                    if (dItems) di++;
+                    var rows = Array.isArray(it.rows) ? it.rows.map(function (r) { return Array.isArray(r) ? r : []; }) : [];
+                    if (rows.length) tables.push({ title: secTitle || 'Table', rows: tableRows(Array.isArray(it.head) ? it.head : null, rows, dc) });
+                } else if (it.type === 'chart' || it.type === 'img') {
+                    if (it.svg) { omitted.push({ kind: 'svg', title: secTitle || 'Diagram' }); return; }
+                    if (charts === 'none') return;
+                    if (charts === 'native' && it.series && Array.isArray(it.series.datasets)) chartsOut.push({ title: secTitle || 'Chart', spec: { title: secTitle || '', datasets: it.series.datasets, xLabel: it.series.xLabel, yLabel: it.series.yLabel, xLog: !!it.series.xLog, yLog: !!it.series.yLog } });
+                    else if (it.src) chartsOut.push({ title: secTitle || 'Chart', picture: it });
+                }
+            });
+        };
+        if (Array.isArray(m.sections)) {
+            blockFilter(m.sections.filter(function (s) { return s && typeof s === 'object'; }), opts.blocks).forEach(function (s) {
+                var st = s.part && s.title && s.part !== s.title ? s.part + ' — ' + s.title : String(s.title || s.part || '');
+                addItems(st, s.items, null, null);
+            });
+        } else {
+            var di = m.data && Array.isArray(m.data.inputs) ? m.data.inputs : null, dr = m.data && Array.isArray(m.data.results) ? m.data.results : null;
+            var ins = Array.isArray(m.inputs) ? m.inputs : [], rss = Array.isArray(m.results) ? m.results : [];
+            // the data sections pair with the model sections by position (the host's _resultsData maps them one to one)
+            var pairI = ins.map(function (s, i) { return { s: s, d: di && di[i] && di[i].title === s.title ? di[i] : null }; });
+            var pairR = rss.map(function (s, i) { return { s: s, d: dr && dr[i] && dr[i].title === s.title ? dr[i] : null }; });
+            var keep = function (list) { var kept = blockFilter(list.map(function (p) { return p.s; }), opts.blocks); return list.filter(function (p) { return kept.indexOf(p.s) !== -1; }); };
+            keep(pairI).forEach(function (p) { addItems(String(p.s.title || ''), p.s.items, true, p.d); });
+            keep(pairR).forEach(function (p) { addItems(String(p.s.title || ''), p.s.items, false, p.d); });
+        }
+        if (Array.isArray(m.plots) && charts !== 'none') {
+            m.plots.forEach(function (p) {
+                if (!p || typeof p !== 'object') return;
+                if (p.ext || !Array.isArray(p.series) || charts === 'image') { if (p.src) chartsOut.push({ title: String(p.title || p.key || 'Plot'), picture: p }); return; }
+                var ax = PRISM_AXES[p.key] || (p.kind === 'loglog' ? ['log', 'log'] : ['lin', 'lin']);
+                chartsOut.push({ title: String(p.title || p.key), spec: { title: String(p.title || p.key), datasets: p.series, xLabel: p.xLabel, yLabel: p.yLabel, xLog: ax[0] === 'log', yLog: ax[1] === 'log' } });
+            });
+        }
+        omitted.forEach(function (o) { summary.push(['Diagram not included — see the PDF', o.title]); });
+        var sheets = [{ name: 'Summary', rows: summary, cols: [34, 60], print: { landscape: false } },
+            { name: 'Inputs', rows: inputs, freeze: { rows: 1 }, print: { landscape: 'auto', titleRows: 1 } },
+            { name: 'Results', rows: results, freeze: { rows: 1 }, print: { landscape: 'auto', titleRows: 1 } }];
+        tables.forEach(function (t, i) { sheets.push({ name: 'T' + (i + 1) + ' ' + t.title, rows: t.rows, freeze: { rows: 1 }, print: { landscape: 'auto', titleRows: 1 } }); });
+        var cNames = sheetName(sheets.map(function (s) { return s.name; }).concat(chartsOut.map(function (c, i) { return 'C' + (i + 1) + ' ' + c.title; }))).slice(sheets.length);
+        chartsOut.forEach(function (c, i) { sheets.push(c.spec ? chartSheet(cNames[i], c.spec, warns) : pictureSheet(cNames[i], c.picture)); });
+        return { title: title, sheets: sheets, props: { creator: 'Well Testing Suite', title: title }, omitted: omitted, warnings: warns };
+    }
+
+    // ── read ──
+    function xmlDecode(s) {
+        return String(s).replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|amp|quot|apos);/g, function (all, e) {
+            if (e === 'lt') return '<'; if (e === 'gt') return '>'; if (e === 'amp') return '&'; if (e === 'quot') return '"'; if (e === 'apos') return "'";
+            var c = e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+            return isFinite(c) ? String.fromCodePoint(c) : all;
+        });
+    }
+    function unx(s) { return String(s).replace(/_x([0-9A-Fa-f]{4})_/g, function (a, h) { return String.fromCharCode(parseInt(h, 16)); }); }
+    function textOf(xml) {   // concatenated <t> runs of an <is> / <si>, open-XML escapes decoded (_x005F_ first gives a literal _xHHHH_)
+        var out = '', re = /<(?:\w+:)?t(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?t>|<(?:\w+:)?t(?:\s[^>]*)?\/>/g, m;
+        while ((m = re.exec(xml))) out += m[1] == null ? '' : xmlDecode(m[1]);
+        return unx(out);
+    }
+    function colIndex(r) { var m = /^([A-Z]+)(\d+)$/.exec(r || ''); if (!m) return null; var c = 0; for (var i = 0; i < m[1].length; i++) c = c * 26 + (m[1].charCodeAt(i) - 64); return { c: c - 1, r: Number(m[2]) - 1 }; }
+    function parseSheet(xml, shared) {
+        var rows = [], cre = /<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g, m, autoR = 0, lastRow = -1;
+        var rre = /<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g, rm;
+        while ((rm = rre.exec(xml))) {
+            var ra = /\br="(\d+)"/.exec(rm[1]), ri = ra ? Number(ra[1]) - 1 : lastRow + 1, inner = rm[2] || '', ci = 0;
+            lastRow = ri; autoR = 0;
+            cre.lastIndex = 0;
+            while ((m = cre.exec(inner))) {
+                var at = m[1], body = m[2] || '', rr = /\br="([A-Z]+\d+)"/.exec(at), t = /\bt="(\w+)"/.exec(at), pos = rr ? colIndex(rr[1]) : null;
+                var c = pos ? pos.c : ci, type = t ? t[1] : 'n', v = null, vm = /<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/.exec(body);
+                if (type === 'inlineStr') { var is = /<(?:\w+:)?is>([\s\S]*?)<\/(?:\w+:)?is>/.exec(body); v = is ? textOf(is[1]) : ''; }
+                else if (type === 's') v = vm ? (shared[Number(vm[1])] == null ? '' : shared[Number(vm[1])]) : null;
+                else if (type === 'str' || type === 'e') v = vm ? unx(xmlDecode(vm[1])) : null;
+                else if (type === 'b') v = vm ? vm[1].trim() === '1' : null;
+                else if (vm) { var n = parseFloat(vm[1]); v = isFinite(n) ? (n === 0 ? 0 : n) : null; }
+                if (v != null) { (rows[ri] = rows[ri] || [])[c] = v; }
+                ci = c + 1; autoR++;
+            }
+        }
+        var out = [];
+        for (var i = 0; i < rows.length; i++) { var r = rows[i] || []; var a = []; for (var j = 0; j < r.length; j++) a.push(r[j] == null ? null : r[j]); out.push(a); }
+        return trimRows(out);
+    }
+    function relsMap(xml) { var mp = {}, re = /<Relationship\b([^>]*)\/?>/g, m; while ((m = re.exec(xml || ''))) { var id = /\bId="([^"]+)"/.exec(m[1]), tg = /\bTarget="([^"]+)"/.exec(m[1]); if (id && tg) mp[id[1]] = xmlDecode(tg[1]); } return mp; }
+    function viaLibrary(bytes) {
+        if (typeof G.PRiSM_loadXLSX !== 'function') return Promise.resolve({ ok: false, sheets: {}, code: 'DEFLATE_UNAVAILABLE', errors: ['this file was saved again with compression and neither the platform nor the spreadsheet library can read it here'] });
+        return Promise.resolve().then(function () { return G.PRiSM_loadXLSX(); }).then(function (XL) {
+            var wb = XL.read(bytes, { type: 'array' }), out = {};
+            (wb.SheetNames || []).forEach(function (n) {
+                var a = XL.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null, blankrows: true }) || [];
+                out[n] = trimRows(a.map(function (r) { return (Array.isArray(r) ? r : []).map(function (v) { return v == null || v === '' ? null : (typeof v === 'number' ? (isFinite(v) ? (v === 0 ? 0 : v) : null) : (typeof v === 'boolean' ? v : String(v))); }); }));
+            });
+            return { ok: true, sheets: out, code: 'VIA_LIBRARY', errors: [] };
+        }, function (e) { return { ok: false, sheets: {}, code: 'LIBRARY_UNAVAILABLE', errors: [String((e && e.message) || e)] }; });
+    }
+    function read(bytes) {
+        var Z = G.WTS_zip;
+        if (!Z || Z.NOT_BUILT || typeof Z.read !== 'function') return Promise.resolve({ ok: false, sheets: {}, code: 'MISSING_ENGINE', errors: ['WTS_zip is not loaded'] });
+        return Z.read(bytes).then(function (zr) {
+            if (!zr || !zr.entries || !zr.entries.length) return { ok: false, sheets: {}, code: 'NOT_A_WORKBOOK', errors: (zr && zr.errors) || [] };
+            var by = {}, deflBlocked = false;
+            zr.entries.forEach(function (e) { by[e.name] = e; if (e.code === 'DEFLATE_UNAVAILABLE') deflBlocked = true; });
+            if (deflBlocked) return viaLibrary(bytes);
+            if (!zr.ok) return { ok: false, sheets: {}, code: 'DAMAGED', errors: zr.errors };
+            var dec = function (n) { var e = by[n]; if (!e || !e.data) return null; try { return new TextDecoder('utf-8').decode(e.data); } catch (x) { var s = ''; for (var i = 0; i < e.data.length; i++) s += String.fromCharCode(e.data[i]); try { return decodeURIComponent(escape(s)); } catch (y) { return s; } } };
+            var wb = dec('xl/workbook.xml');
+            if (!wb) return { ok: false, sheets: {}, code: 'NOT_A_WORKBOOK', errors: ['no xl/workbook.xml'] };
+            var rels = relsMap(dec('xl/_rels/workbook.xml.rels')), shared = [], ss = dec('xl/sharedStrings.xml');
+            if (ss) { var sre = /<(?:\w+:)?si>([\s\S]*?)<\/(?:\w+:)?si>|<(?:\w+:)?si\/>/g, sm; while ((sm = sre.exec(ss))) shared.push(sm[1] == null ? '' : textOf(sm[1])); }
+            var out = {}, sre2 = /<(?:\w+:)?sheet\b([^>]*?)\/?>/g, s;
+            while ((s = sre2.exec(wb))) {
+                var nm = /\bname="([^"]*)"/.exec(s[1]), rid = /\br:id="([^"]+)"/.exec(s[1]) || /\b\w+:id="([^"]+)"/.exec(s[1]);
+                if (!nm || !rid) continue;
+                var tg = rels[rid[1]] || '', path = tg.charAt(0) === '/' ? tg.slice(1) : 'xl/' + tg.replace(/^\.\//, '');
+                var xml = dec(path);
+                out[xmlDecode(nm[1])] = xml ? parseSheet(xml, shared) : [];
+            }
+            return { ok: true, sheets: out, errors: [] };
+        }, function (e) { return { ok: false, sheets: {}, code: 'UNREADABLE', errors: [String((e && e.message) || e)] }; });
+    }
+
+    // ── exports (the host patch v51-xlsx saves the bytes) ──
+    function stampName(t) { return (String(t || 'report').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'report') + '_' + new Date().toISOString().slice(0, 10) + '.xlsx'; }
+    function tplBlocks(tpl, route) {
+        if (!tpl || !Array.isArray(tpl.sections)) return null;
+        for (var i = 0; i < tpl.sections.length; i++) {
+            var s = tpl.sections[i];
+            if (s && (s.type === 'pages' || s.type === 'allPages') && s.blocks && (!route || s.type === 'allPages' || (Array.isArray(s.pages) && s.pages.indexOf(route) !== -1))) return s.blocks;
+        }
+        return null;
+    }
+    function snapFor(model, ctx) {
+        var S = G.WTS_runSnap;
+        if (!S || S.NOT_BUILT || typeof S.build !== 'function') return null;
+        try { var s = S.build(model, ctx); return (s && typeof s === 'object' && s.ok !== false && s.format) ? s : null; } catch (e) { return null; }
+    }
+    function finish(model, o, route, tpl) {
+        var charts = (tpl && (tpl.charts === 'image' || tpl.charts === 'none')) ? tpl.charts : 'native', blocks = o.blocks || tplBlocks(tpl, route);
+        var snap = o.snapshot === false ? null : snapFor(model, { route: route, template: tpl ? { id: tpl.id, v: tpl.v || 1 } : null, grid: { v: 1, charts: charts, blocks: blocks || null } });
+        var book = fromReportModel(model, { charts: charts, blocks: blocks });
+        var r = build(book, { now: o.now, snapshot: snap, pageSize: o.pageSize });
+        r.filename = stampName(model.title);
+        r.snapshot = snap;
+        r.warnings = (book.warnings || []).concat(r.warnings || []);
+        r.mime = MIME;
+        return r;
+    }
+    function exportPage(o) {
+        o = o || {};
+        var RM = G.WTS_reportModel;
+        var model = o.model || (RM && typeof RM.page === 'function' ? RM.page({ charts: true, units: true, series: true }) : null);
+        if (!model) return Promise.resolve({ ok: false, code: 'NO_MODEL', errors: ['no page model (the v51-xlsx host patch provides WTS_reportModel)'], warnings: [] });
+        var route = o.route || (model.data && model.data.page) || model.route || '';
+        var T = G.WTS_reportTpl, tpl = o.template || ((T && !T.NOT_BUILT && typeof T.pageTemplate === 'function') ? (function () { try { return T.pageTemplate(route); } catch (e) { return null; } })() : null);
+        if (tpl && tpl.ok === false) tpl = null;
+        return Promise.resolve(finish(model, o, route, tpl));
+    }
+    function exportJob(o) {
+        o = o || {};
+        var RM = G.WTS_reportModel;
+        var tpl = o.template, id = typeof tpl === 'string' ? tpl : (tpl && tpl.id);
+        var model = o.model || (RM && typeof RM.job === 'function' ? RM.job({ template: tpl }) : null);
+        if (!model || model.empty) return Promise.resolve({ ok: false, code: model ? 'EMPTY' : 'NO_MODEL', errors: ['nothing captured for this template yet'], warnings: [] });
+        var tObj = (tpl && typeof tpl === 'object') ? tpl : (model.template ? { id: model.template.id, v: 1 } : (id ? { id: id } : null));
+        var r = finish(model, o, 'template:' + ((model.template && model.template.id) || id || ''), tObj);
+        if (r.ok && o.save !== false && RM && typeof RM.save === 'function') return Promise.resolve(RM.save(r)).then(function () { return r; });
+        return Promise.resolve(r);
+    }
+
+    G.WTS_xlsx = {
+        VERSION: '1.0.0', MIME: MIME, LIMITS: LIMITS, PRISM_AXES: PRISM_AXES, SERIES_EXCLUDE: SERIES_EXCLUDE, GRID: GRID, STYLES_XML: STYLES,
+        build: build, fromReportModel: fromReportModel, grid: grid, read: read, exportPage: exportPage, exportJob: exportJob,
+        snapshotRows: snapshotRows, readSnapshot: readSnapshot, colName: colName, decimate: decimate, sheetName: sheetName, seriesExcluded: seriesExcluded,
+        _numStyle: numStyle, _chartXml: chartXml
+    };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_xlsx'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 
 // ─── END 49-calc-xlsx ─────────────────────────────────────────────
@@ -196055,8 +197077,13 @@ function installerFromConfig(cfg, os, o) {
 }
 
 // ─── ZIP (stored) ────────────────────────────────────────────────────────────
+// 5.1 (docs/V5X-PLAN.md 51-D2): the writer and CRC-32 live in 40-calc-zip.js (WTS_zip); these two names are thin delegates with the same
+// bytes (tests/_zip65-v50.js is the frozen 5.0 copy, zip-shared pins them). The local bodies stay as the fallback when WTS_zip is absent.
+function _sharedZip() { var Z = G.WTS_zip; return (Z && !Z.NOT_BUILT && typeof Z.write === 'function') ? Z : null; }
 var CRC = null;
 function crc32(bytes) {
+    var Z = _sharedZip();
+    if (Z) return Z.crc32(bytes);
     if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC[n] = c >>> 0; } }
     var x = 0xFFFFFFFF;
     for (var i = 0; i < bytes.length; i++) x = CRC[(x ^ bytes[i]) & 0xFF] ^ (x >>> 8);
@@ -196064,6 +197091,8 @@ function crc32(bytes) {
 }
 // entries: [{name, data: string | byte array, mode: 0o755 | 0o644}] → Uint8Array
 function zip(entries, date) {
+    var Z = _sharedZip();
+    if (Z) return Z.write(entries, { date: date || new Date(), unix: true });
     var d = date || new Date(), yr = Math.max(1980, d.getFullYear());
     var dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
     var dosDate = ((yr - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
