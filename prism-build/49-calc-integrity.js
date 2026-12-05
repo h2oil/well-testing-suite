@@ -1,8 +1,19 @@
-// prism-build/49-calc-integrity.js — release 5.2 WAVE-0 STUB of the Well Integrity page (docs/V5X-PLAN.md §5.2.5; route integrity, ids ig_*;
-// fixture tests/_v5x-52-shapes.js ROUTE / STORAGE). Lane 5.2/L1 replaces the page part of this file. The registry entry is final (key, title,
-// navTitle, sub, group, icon); the page says it is not built yet. It is a hidden member of the host hub __NAV_HUBS.tubulars "Casing & Integrity"
-// (members casing, integrity; the hub row takes the casing slot, so Well Test & Flowlines keeps 7 visible rows).
-// FINAL at Wave 0 (5.2/L1 keeps it unchanged; fixture STORAGE.write, record §5.2.14 W0-C4): window.WTS_integrity_page.read() / .write(patch) —
+// =============================================================================
+// WTS — 49-calc-integrity.js  (Round 9; plug-in page, route `integrity`, ids ig_*)
+// -----------------------------------------------------------------------------
+// Release 5.2 "Test string and well integrity", lane 5.2/L1 (docs/V5X-PLAN.md §5.2.5, §5.2.8; fixture tests/_v5x-52-shapes.js ROUTE / STORAGE /
+// RBOX_TITLES). The Well Integrity page: a hidden member of the host hub __NAV_HUBS.tubulars "Casing & Integrity" (members casing, integrity; the
+// hub row takes the casing slot, so Well Test & Flowlines keeps 7 visible rows). It reads the one well model (wts_wellperf_model through
+// WTS_wp_model.read(): survey, strings, perforations, p̄r) and its additive 5.2 integrity sub-keys; it adds no strings table of its own.
+// Tabs ① Well & pipe · ② Load cases · ③ Limit plot · ④ Test string (WTS_integrity_ext.tsf, lane 5.2/L2) · ⑤ Annulus pressure
+// (WTS_integrity_ext.apb, lane 5.2/L3) · ⑥ Summary. The tabs switch INPUT panes only: every result box sits in #ig_res below them, always shown,
+// so the report, the Quick Report snapshot and the "Well Integrity Check" template (block list = the frozen .rbox-titles) see all of them.
+// Model-backed controls sit in data-no-persist panes (their one store is the well model, written through WTS_integrity_page.write); page
+// scalars (ig_plotStr) autosave to wts_page_integrity. window.calcIntegrity() publishes WTS_state.integrity {ok, verdict, governing:[…],
+// apb:{worst}, ts}; it recalculates on wts:unit-system-changed and wts:wellperf-model-changed (event driven, no timer).
+// Extensions: WTS_integrity_ext[name] = {tabHtml(n), render(ctx), act(a, btn), change(el), notes(), csv(), reset()} called in name order at call
+// time; ctx = {model, loads, triaxial, state, box(name) → #ig_res_<name>, units}; their errors are logged and never break the page.
+// FINAL at Wave 0 (kept byte-unchanged by 5.2/L1; fixture STORAGE.write, record §5.2.14 W0-C4): window.WTS_integrity_page.read() / .write(patch) —
 // the ONE writer of the 5.2 sub-keys of wts_wellperf_model.integrity: read the stored integrity record, replace only the named 5.2 sub-keys,
 // keep every other key (the 5.0 annuli / scp / fgSource and v52), refuse with INTEGRITY_TOO_BIG (nothing written, no event) when the merged record
 // is above the 24 kB cap, else WTS_wp_model.write({integrity}) (which fires wts:wellperf-model-changed), then dispatch document
@@ -53,22 +64,498 @@
     G.WTS_integrity_page.SUB_KEYS = SUB_KEYS.slice();
     G.WTS_integrity_ext = G.WTS_integrity_ext || {};   // merge, never replace (the extension files load first)
 
-    // ── STUB: the page (lane 5.2/L1 replaces from here) ──────────────────────────────────────────────────────────────────────────────
+    // ── the Well Integrity page (lane 5.2/L1; docs/V5X-PLAN.md §5.2.5) ───────────────────────────────────────────────────────────────
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     if (G.WTS_calcRegistry.integrity && !G.WTS_calcRegistry.integrity.NOT_BUILT) return;
+    var PROVISIONAL = 'provisional — not verified against a published example';
+    var SCREEN = 'screening — not a design certification';
+    var TABS = [[1, '① Well & pipe'], [2, '② Load cases'], [3, '③ Limit plot'], [4, '④ Test string'], [5, '⑤ Annulus pressure'], [6, '⑥ Summary']];
+    var RB = { ratings: 'Pipe ratings', casing: 'Load cases — casing', tubing: 'Load cases — tubing', tri: 'Triaxial check', summary: 'Integrity summary' };
+    var CASE_IDS = ['tleak', 'test', 'gts', 'inj', 'shut', 'evac', 'tubEvac'];
+    var CASE_LAB = { tleak: 'Tubing leak', test: 'Annulus pressure test', gts: 'Gas to surface', inj: 'Injection', shut: 'Shut-in on oil', evac: 'Full evacuation', tubEvac: 'Tubing evacuated' };
+    var KIND_LAB = { burst: 'burst', collapse: 'collapse', axial: 'axial', tri: 'triaxial (von Mises)' };
+    var VERD = { ok: '✓', fail: '✗', needsRating: '⚠' };
+    var GRADE_LIST = ['H40', 'J55', 'K55', 'N80', 'L80', 'C90', 'T95', 'C110', 'P110', 'Q125'];
+    var ST = { tab: 1, L: null, T: null, M: null, selfWrite: false, msg: '' };
+
+    // V52-D10: the k / U / gradient categories, add-if-absent exactly as 49-calc-wellperf.js _cats() registers them (either file may run first)
+    (function _cats() {
+        var U = G.WTS_units, C = U && U.CATEGORIES;
+        if (!C) return;
+        function add(k, iu, il, f, mu, ml) { if (!C[k]) C[k] = { imperial: { unit: iu, label: il, factor: f, offset: 0 }, metric: { unit: mu, label: ml, factor: 1, offset: 0 } }; }
+        add('pressureGradient', 'psi/ft', 'psi/ft', 6.894757 / 0.3048, 'kPa/m', 'kPa/m');
+        add('heatTransferCoef', 'Btu/hr/ft2/F', 'Btu/hr·ft²·°F', 5.678263, 'W/m2/K', 'W/m²·K');
+        add('thermalConductivity', 'Btu/hr/ft/F', 'Btu/hr·ft·°F', 1.730735, 'W/m/K', 'W/m·K');
+        add('tempDiff', 'dF', '°F', 5 / 9, 'dC', '°C');
+    })();
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _byId(id) { return (typeof document !== 'undefined' && document && document.getElementById) ? document.getElementById(id) : null; }
+    function _U() { return G.WTS_units; }
+    function _metric() { var U = _U(); return !!(U && typeof U.getSystem === 'function' && U.getSystem() === 'metric'); }
+    function _hasCat(c) { var U = _U(); return !!(U && U.CATEGORIES && U.CATEGORIES[c]); }
+    function _dv(v, c) { var U = _U(); return (_fin(v) && c && _metric() && _hasCat(c) && U.convertCategory) ? U.convertCategory(v, c, 'imperial', 'metric') : v; }
+    function _lab(c, imp) { var U = _U(); return (c && _metric() && _hasCat(c)) ? U.CATEGORIES[c].metric.label : imp; }
+    function _fmt(v, d) {
+        if (v == null || !_fin(v)) return '—';
+        var s = typeof G.WTS_fmtNum === 'function' ? G.WTS_fmtNum(v, 0, d == null ? 2 : d) : Number(v).toFixed(d == null ? 2 : d);
+        return s === '-0' ? '0' : s;
+    }
+    function _u(v, c, d) { return _fmt(_dv(v, c), d); }   // a value in the display units with the app number format
+    function _parse(s) {
+        if (s == null) return null; s = String(s).trim(); if (s === '') return null;
+        var x = typeof G.WTS_parseNumber === 'function' ? G.WTS_parseNumber(s) : parseFloat(s.replace(',', '.'));
+        return _fin(x) ? x : null;
+    }
+    function _model() { var Mm = G.WTS_wp_model; try { return Mm && typeof Mm.read === 'function' ? Mm.read() : null; } catch (e) { return null; } }
+    function _I(M) { return M && M.integrity && typeof M.integrity === 'object' ? M.integrity : {}; }
+    function _NS() { return G.WTS_wp_integrity || {}; }
+    function _exts() { var X = G.WTS_integrity_ext; if (!X || typeof X !== 'object') return []; return Object.keys(X).sort().map(function (k) { return { name: k, x: X[k] }; }).filter(function (e) { return e.x && typeof e.x === 'object'; }); }
+    function _ext(fn) {
+        var args = Array.prototype.slice.call(arguments, 1), out = [];
+        _exts().forEach(function (e) { if (typeof e.x[fn] !== 'function') return; try { out.push(e.x[fn].apply(e.x, args)); } catch (err) { if (typeof console !== 'undefined') console.warn('[integrity] extension ' + e.name + '.' + fn + ': ' + (err && err.message)); out.push(null); } });
+        return out;
+    }
+
+    // ── inputs (model-backed controls live in data-no-persist panes: the well model is their only store) ───────────────────────────
+    function _num(id, label, val, cat, imp, extra) {
+        return '<div class="fg-item"><label for="' + id + '">' + _esc(label) + (imp ? ' (' + _esc(imp) + ')' : '') + '</label><input type="number" step="any" inputmode="decimal" id="' + id + '" value="' + (_fin(val) ? val : '') + '"' + (cat ? ' data-ig-cat="' + cat + '"' : '') + (extra || '') + '></div>';
+    }
+    function _sel(id, label, opts, cur) {
+        return '<div class="fg-item"><label for="' + id + '">' + _esc(label) + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + _esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + _esc(o[1]) + '</option>'; }).join('') + '</select></div>';
+    }
+    function _ratingRow(I, i) { return (Array.isArray(I.ratings) ? I.ratings : []).filter(function (r) { return r && +r.str === i; })[0] || null; }
+    function _pane1(M) {
+        var I = _I(M), S = M && M.well && Array.isArray(M.well.strings) ? M.well.strings : [], fl = I.fluids || {}, pk = I.packer || {}, NS = _NS();
+        var F = NS.FLUIDS_52 || {};
+        var h = '<div class="card"><div class="card-title">Strings from the well model</div>';
+        if (!S.length) h += '<div class="info-bar" id="ig_empty">The well model has no strings yet. Describe the survey, tubing and casing on Well Performance ③, or use the Casing &amp; Tubing selection below.</div>';
+        else {
+            h += '<div class="wp-tw" style="overflow-x:auto"><table class="dtable"><thead><tr><th>#</th><th>String</th><th>OD × ID (in)</th><th>MD (' + _esc(_lab('length', 'ft')) + ')</th><th>Grade</th>' +
+                '<th>Burst (' + _esc(_lab('pressure', 'psi')) + ', blank = Barlow)</th><th>Collapse (' + _esc(_lab('pressure', 'psi')) + ', entered)</th><th>Tension (' + _esc(_lab('force', 'lbf')) + ', blank = body yield)</th></tr></thead><tbody>';
+            S.forEach(function (s, i) {
+                var r = _ratingRow(I, i) || {}, g = r.grade || '';
+                h += '<tr><td>' + (i + 1) + '</td><td>' + _esc(s.kind || '') + '</td><td>' + _esc(s.od) + ' × ' + _esc(s.id) + '</td><td>' + _u(s.topMd, 'length', 0) + ' – ' + _u(s.botMd, 'length', 0) + '</td>' +
+                    '<td><select id="ig_r_' + i + '_grade" aria-label="String ' + (i + 1) + ' grade"><option value="">—</option>' + GRADE_LIST.map(function (k) { return '<option value="' + k + '"' + (k === g ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_burst" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ' burst rating" value="' + (r.source && r.source !== 'barlow' && _fin(r.burst_psi) ? r.burst_psi : '') + '"></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_coll" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ' collapse rating" value="' + (_fin(r.collapse_psi) ? r.collapse_psi : '') + '"></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_ten" data-ig-cat="force" aria-label="String ' + (i + 1) + ' tension rating" value="' + (_fin(r.tension_lbf) ? r.tension_lbf : '') + '"></td></tr>';
+            });
+            h += '</tbody></table></div>';
+        }
+        h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn btn-secondary" data-act="casingsel">Use the Casing &amp; Tubing selection</button>' +
+             '<button type="button" class="btn btn-secondary" data-act="gowp">Edit strings on Well Performance ③</button></div></div>';
+        h += '<div class="card"><div class="card-title">Packer</div><div class="fg">' +
+             _num('ig_pk_md', 'Packer depth MD, blank = the gas-lift packer or the tubing shoe', pk.md, 'length', 'ft') +
+             _num('ig_pk_bore', 'Seal bore', _fin(pk.bore_in) ? pk.bore_in : null, 'lengthSmall', 'in') +
+             _sel('ig_pk_type', 'Packer type', [['free', 'Free (seals free to move)'], ['anchored', 'Anchored'], ['landed', 'Landed (locator, free upward)']], pk.type || 'free') +
+             _num('ig_pk_so', 'Slack-off (landed packer only)', _fin(pk.slackoff_lbf) ? pk.slackoff_lbf : null, 'force', 'lbf') +
+             _num('ig_pk_margin', 'Seal margin', _fin(pk.margin_ft) ? pk.margin_ft : null, 'length', 'ft') + '</div></div>';
+        h += '<div class="card"><div class="card-title">Fluids</div><div class="fg">' +
+             _num('ig_fl_pk', 'Packer fluid density', _fin(fl.packer_ppg) ? fl.packer_ppg : F.packer_ppg, 'densityLiquid', 'ppg') +
+             _num('ig_fl_mud', 'Mud behind the casing at landing', _fin(fl.mudBehind_ppg) ? fl.mudBehind_ppg : F.mudBehind_ppg, 'densityLiquid', 'ppg') +
+             _sel('ig_fl_backup', 'Burst back-up', [['fluid', 'Fluid gradient'], ['pore', 'Pore pressure (p̄r over the perforation depth)']], fl.backup || 'fluid') +
+             _num('ig_fl_bk', 'Back-up gradient', _fin(fl.backup_psift) ? fl.backup_psift : F.backup_psift, 'pressureGradient', 'psi/ft') +
+             _num('ig_fl_gas', 'Gas gradient', _fin(fl.gas_psift) ? fl.gas_psift : F.gas_psift, 'pressureGradient', 'psi/ft') +
+             _num('ig_fl_oil', 'Oil gradient', _fin(fl.oil_psift) ? fl.oil_psift : F.oil_psift, 'pressureGradient', 'psi/ft') + '</div>' +
+             '<button type="button" class="btn btn-secondary" data-act="blend">Use the brine-blend density</button></div>';
+        return h;
+    }
+    function _pane2(M) {
+        var I = _I(M), L = I.loads || {}, df = Object.assign({}, _NS().DF_52 || {}, I.df || {}), use = Array.isArray(L.use) ? L.use : CASE_IDS;
+        var h = '<div class="card"><div class="card-title">Load cases</div><div class="fg">' +
+            CASE_IDS.map(function (k) { return '<div class="fg-item"><label for="ig_use_' + k + '">' + _esc(CASE_LAB[k]) + '</label><input type="checkbox" id="ig_use_' + k + '"' + (use.indexOf(k) !== -1 ? ' checked' : '') + '></div>'; }).join('') + '</div><div class="fg">' +
+            _num('ig_ld_ptest', 'Annulus test pressure', L.pTest_psig, 'pressureG', 'psig') +
+            _num('ig_ld_pinj', 'Injection pressure at surface', L.pInj_psig, 'pressureG', 'psig') +
+            _num('ig_ld_sithp', 'SITHP override, blank = shut-in solve or p̄r column', L.sithp_psig, 'pressureG', 'psig') +
+            _num('ig_ld_evac', 'Evacuation level (MD), blank = full', L.evacTo_ft, 'length', 'ft') +
+            _num('ig_ld_toc', 'Top of cement (MD), a check point', L.tocMd, 'length', 'ft') + '</div>' +
+            '<div class="fg">' + _sel('ig_ld_sisrc', 'SITHP from a Test Data Sheet shut-in period', [['', 'No (override / solve / p̄r column)']].concat(_tlShutins().map(function (p) { return ['testlog:' + p.id, 'Shut-in ' + p.id + ': ' + _u(p.whp, 'pressureG', 0) + ' ' + _lab('pressureG', 'psig')]; })), _scalar('ig_ld_sisrc') || '') +
+            '</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-secondary" data-act="steps">Steps from the Test Data Sheet</button></div></div>';
+        h += '<div class="card"><div class="card-title">Design factors (assumed, editable)</div><div class="fg">' +
+            _num('ig_df_burst', 'Burst', df.burst, null, '') + _num('ig_df_collapse', 'Collapse', df.collapse, null, '') +
+            _num('ig_df_tension', 'Tension (body yield)', df.tension, null, '') + _num('ig_df_triaxial', 'Triaxial (von Mises)', df.triaxial, null, '') + '</div></div>';
+        return h;
+    }
+    function _schematic(M, L) {
+        var WB = G.WTS_wp_well, V = G.WTS_wp_view;
+        if (!M || !L || !L.ok || !WB || typeof WB.build !== 'function' || typeof WB.schematic !== 'function' || !V || typeof V.schematic !== 'function') return '';
+        try {
+            var W = WB.build(M.well, { res: M.res }); if (!W || !W.ok) return '';
+            var S = WB.schematic(W, null); if (!S || S.ok === false) return '';
+            var marks = [], at = {};
+            if (L.packer && _fin(L.packer.md)) marks.push({ md: L.packer.md, kind: 'packer', label: 'packer' });
+            L.cases.forEach(function (c) { var g = c.governing; if (!g) return; var k = Math.round(g.md); (at[k] = at[k] || []).push(CASE_LAB[c.id] + ' ' + KIND_LAB[g.kind].split(' ')[0] + (g.sf == null ? ' (rating needed)' : ' SF ' + _fmt(g.sf, 2))); });
+            Object.keys(at).forEach(function (k) { marks.push({ md: +k, kind: 'tick', label: at[k].join('; ').slice(0, 80) }); });
+            var out = V.schematic(S, { prop: 'none', width: 420, height: 520, marks: marks, deviation: true, fmt: { md: function (v) { return _u(v, 'length', 0) + ' ' + _lab('length', 'ft'); } } });
+            return out && out.svg ? '<div class="rp-skip" id="ig_sch" style="max-width:440px">' + out.svg + '<div class="info-bar">Governing depth of each load case marked on the strings of the well model.</div></div>' : '';
+        } catch (e) { return ''; }
+    }
+    function _pane3(L) {
+        var opts = (L && L.strings ? L.strings : []).map(function (s) { return [String(s.idx), 'String ' + (s.idx + 1) + ' — ' + s.kind + ' ' + s.od_in + '"']; });
+        if (!opts.length) opts = [['', '—']];
+        return '<div class="card"><div class="card-title">Limit plot</div><div class="fg">' + _sel('ig_plotStr', 'String on the plot', opts, _scalar('ig_plotStr') || (L && L.production != null ? String(L.production) : opts[0][0])) + '</div>' +
+            '<div class="info-bar">Axial force on x, p_i − p_o on y: the von Mises envelope at the triaxial design factor, the uniaxial rating box (the collapse side only with a rating) and every load-case point. The reduced-yield curve is information only.</div>' + _schematic(ST.M, L) + '</div>';
+    }
+    function _pane6() {
+        return '<div class="card"><div class="card-title">Summary and export</div><div class="info-bar">The Integrity summary below lists every limit and names the governing one. The report template "Well Integrity Check" collects this page with the annulus limits and the sign-off.</div>' +
+            '<button type="button" class="btn btn-secondary" data-act="csv">Download CSV (every point)</button></div>';
+    }
+    function _scalar(id) { var e = _byId(id); return e ? e.value : null; }
+    function _tlShutins() {
+        var TL = G.WTS_testlog, out = [];
+        if (!TL || typeof TL.periods !== 'function' || typeof TL.compute !== 'function') return out;
+        try {
+            var per = TL.periods() || [], R = null;
+            per.forEach(function (p) {
+                if (!p || p.kind !== 'shutin' || !Array.isArray(p.rows) || !p.rows.length) return;
+                if (!R) { var c = TL.compute(); R = c && c.rows ? c.rows : []; }
+                var row = R[p.rows[p.rows.length - 1]];
+                if (row && _fin(row.whp_psig)) out.push({ id: p.id, whp: row.whp_psig });
+            });
+        } catch (e) { /* no Test Data Sheet */ }
+        return out;
+    }
+
+    // ── results ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _rrow(l, v) { return '<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv">' + v + '</span></div>'; }
+    function _src(s) { return { barlow: 'Barlow 87.5 % wall', user: 'entered', table: 'table', bodyYield: 'body yield' }[s] || '—'; }
+    function _ratingsBox(L) {
+        var h = '<div class="rbox"><div class="rbox-title">' + RB.ratings + '</div>';
+        h += '<div class="ig-tw"><table class="dtable"><thead><tr><th>String</th><th>Grade / Yp (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Burst (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Collapse (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Tension (' + _esc(_lab('force', 'lbf')) + ')</th><th>Weight (lb/ft)</th></tr></thead><tbody>';
+        L.strings.forEach(function (s) {
+            h += '<tr><td>' + (s.idx + 1) + ' ' + _esc(s.kind) + ' ' + _esc(s.od_in) + '"' + (s.role === 'production' ? ' (production)' : '') + '</td><td>' + _esc(s.grade || '—') + ' / ' + _u(s.Yp_psi, 'pressure', 0) + '</td>' +
+                '<td>' + _u(s.burst_psi, 'pressure', 0) + ' (' + _src(s.burstSource) + ')</td>' +
+                '<td>' + (s.collapse_psi > 0 ? _u(s.collapse_psi, 'pressure', 0) + ' (' + _src(s.collapseSource) + ')' : '⚠ collapse rating needed') + '</td>' +
+                '<td>' + _u(s.tension_lbf, 'force', 0) + ' (' + _src(s.tensionSource) + ')</td><td>' + _fmt(s.lbft, 2) + (s.weightSource === 'area' ? ' (plain-end steel)' : '') + '</td></tr>';
+        });
+        h += '</tbody></table></div>';
+        L.strings.forEach(function (s) {
+            h += _rrow('String ' + (s.idx + 1) + ' axial at the top (as landed)', _u(s.Ftop_lbf, 'force', 0) + ' ' + _esc(_lab('force', 'lbf')) + ' · σ_a ' + _u(s.sigmaAtop_psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) +
+                (s.sfAxialTop != null ? ' · SF ' + _fmt(s.sfAxialTop, 2) : '') + ' · effective (buoyancy ' + _fmt(s.BF, 4) + ', information) ' + _u(s.FeffTop_lbf, 'force', 0));
+        });
+        h += _rrow('Packer', L.packer.md != null ? _u(L.packer.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD (' + _esc({ integrity: 'entered', 'lift.gl.packerMd': 'gas-lift packer of the well model', tubingShoe: 'tubing shoe' }[L.packer.source] || '') + ')' : '—');
+        h += _rrow('SITHP (gas to surface)', L.sithp != null ? _u(L.sithp, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) + ' — source ' + _esc(_siSrc(L.sithpSource)) : '—');
+        if (L.sithpShut != null) h += _rrow('SITHP (shut-in on oil)', _u(L.sithpShut, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) + ' — source ' + _esc(_siSrc(L.sithpShutSource)));
+        if (L.strings.some(function (s) { return !(s.collapse_psi > 0); })) h += '<div>⚠ collapse rating needed: no collapse rating is derived — enter one per string (the collapse standard is not in the app).</div>';
+        h += '</div>';
+        return h;
+    }
+    function _siSrc(s) { if (!s) return '—'; if (/^testlog:/.test(s)) return 'Test Data Sheet ' + s.slice(8); return { user: 'entered override', shutIn: 'shut-in solve of the well model', prColumn: 'p̄r minus a fluid column' }[s] || s; }
+    function _keyPts(c) {   // the surface, the packer / shoe ends and the governing point — the full list is in the CSV
+        var P = c.pts, out = [P[0]], g = c.governing;
+        if (g) { var gp = P.filter(function (p) { return p.md === g.md; })[0]; if (gp && out.indexOf(gp) === -1) out.push(gp); }
+        if (out.indexOf(P[P.length - 1]) === -1) out.push(P[P.length - 1]);
+        return out.sort(function (a, b) { return a.md - b.md; });
+    }
+    function _sfTxt(p) {
+        return ['burst', 'collapse', 'axial', 'tri'].filter(function (k) { return k in p.sf; }).map(function (k) { var v = p.sf[k]; return KIND_LAB[k].split(' ')[0] + ' ' + (v == null ? 'n/a' : _fmt(v, 2)); }).join(' · ');
+    }
+    function _casesBox(L, kind) {
+        var C = L.cases.filter(function (c) { return kind === 'tubing' ? /^tubing/.test(c.string) : !/^tubing/.test(c.string); });
+        var h = '<div class="rbox"><div class="rbox-title">' + (kind === 'tubing' ? RB.tubing : RB.casing) + '</div>';
+        if (!C.length) return h + '<div>ℹ No ' + kind + ' load case (see the warnings in the summary).</div></div>';
+        var pu = _esc(_lab('pressureG', 'psig')), du = _esc(_lab('pressure', 'psi'));
+        h += '<div class="ig-tw"><table class="dtable"><thead><tr><th>Case</th><th>MD (' + _esc(_lab('length', 'ft')) + ')</th><th>p_i (' + pu + ')</th><th>p_o (' + pu + ')</th><th>ΔP (' + du + ')</th><th>Axial (' + _esc(_lab('force', 'lbf')) + ')</th><th>VME (' + du + ')</th><th>Safety factors</th><th></th></tr></thead><tbody>';
+        C.forEach(function (c) {
+            _keyPts(c).forEach(function (p, j) {
+                h += '<tr><td>' + (j === 0 ? _esc(CASE_LAB[c.id] + (c.string === 'casingBelowPacker' ? ' (below the packer)' : '')) : '') + '</td><td>' + _u(p.md, 'length', 0) + '</td><td>' + _u(p.pi, 'pressureG', 0) + '</td><td>' + _u(p.po, 'pressureG', 0) + '</td><td>' + _u(p.dp, 'pressure', 0) +
+                    '</td><td>' + _u(p.Fa, 'force', 0) + '</td><td>' + _u(p.vme, 'pressure', 0) + '</td><td>' + _sfTxt(p) + '</td><td>' + (VERD[p.verdict] || '') + '</td></tr>';
+            });
+        });
+        h += '</tbody></table></div>';
+        C.forEach(function (c) {
+            var g = c.governing;
+            h += _rrow(CASE_LAB[c.id] + (c.string === 'casingBelowPacker' ? ' (below the packer)' : '') + ' — governing', g ? (VERD[c.verdict] || '') + ' ' + KIND_LAB[g.kind] + ' at ' + _u(g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD, SF ' + (g.sf == null ? 'n/a (rating needed)' : _fmt(g.sf, 3) + ' vs DF ' + _fmt(g.df, 2)) : '—');
+        });
+        return h + '</div>';
+    }
+    function _triBox(L, T, P) {
+        var h = '<div class="rbox"><div class="rbox-title">' + RB.tri + '</div>';
+        if (!T || !T.ok) return h + '<div>ℹ ' + _esc(T && T.errors ? T.errors[0] : 'No string to plot.') + '</div></div>';
+        var worst = null; T.points.forEach(function (p) { if (!worst || p.ratio > worst.ratio) worst = p; });
+        h += '<div class="chart-wrap"><canvas id="ig_tri_cv" width="640" height="360" role="img" aria-label="Triaxial limit plot of string ' + (P.idx + 1) + '"></canvas></div>';
+        h += _rrow('String on the plot', (P.idx + 1) + ' ' + _esc(P.kind) + ' ' + _esc(P.od_in) + '" — von Mises limit ' + _u(T.limit_psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + ' (Yp / DF ' + _fmt(T.df.triaxial, 2) + ')');
+        if (worst) h += _rrow('Highest utilisation σ_vme / limit', _fmt(worst.ratio, 3) + ' at ' + _u(worst.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
+        h += '<div>' + (worst && worst.ratio > 1 ? '✗ a load-case point lies outside the von Mises envelope' : '✓ every load-case point lies inside the von Mises envelope') + '</div>';
+        if (!(T.box.collapse < 0)) h += '<div>⚠ collapse rating needed: the collapse side of the rating box is not drawn.</div>';
+        return h + '</div>';
+    }
+    function _needText(L) {   // what an open check is missing (a grade, a burst or a collapse rating), named per string
+        var by = {}; (L.needs || []).forEach(function (n) { (by[n.what] = by[n.what] || []).push(n.str + 1); });
+        return ['grade', 'burst rating', 'collapse rating'].filter(function (w) { return by[w]; }).map(function (w) { return w + ' needed (string ' + by[w].sort(function (a, b) { return a - b; }).join(', ') + ')'; }).join('; ');
+    }
+    function _summaryBox(L, C50) {
+        var h = '<div class="rbox"><div class="rbox-title">' + RB.summary + '</div>', gov = [];
+        L.cases.forEach(function (c) { if (c.governing) gov.push({ c: c, g: c.governing }); });
+        gov.sort(function (a, b) { var ra = a.g.ratio == null ? -1 : a.g.ratio, rb = b.g.ratio == null ? -1 : b.g.ratio; return ra - rb; });
+        h += '<div class="ig-tw"><table class="dtable"><thead><tr><th>Check</th><th>Governing</th><th>SF</th><th>DF</th><th>Verdict</th></tr></thead><tbody>';
+        gov.forEach(function (x) {
+            h += '<tr><td>' + _esc(CASE_LAB[x.c.id] + ' — ' + (x.c.string === 'casingBelowPacker' ? 'casing below the packer' : x.c.string.replace(/:(\d+)/, function (m, i) { return ' string ' + (+i + 1); }))) + '</td><td>' + KIND_LAB[x.g.kind] + ' at ' + _u(x.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + '</td><td>' + (x.g.sf == null ? 'n/a' : _fmt(x.g.sf, 3)) + '</td><td>' + _fmt(x.g.df, 2) + '</td><td>' + (VERD[x.c.verdict] || '') + '</td></tr>';
+        });
+        (C50 && C50.annuli || []).forEach(function (a) {
+            (a.limits || []).forEach(function (l) { h += '<tr><td>' + _esc('Annulus ' + a.name + ' limit — ' + l.kind) + '</td><td>at surface</td><td>' + _u(l.psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + '</td><td></td><td>' + (l.kind === a.governing ? 'governing (MAASP)' : '') + '</td></tr>'; });
+        });
+        h += '</tbody></table></div>';
+        var first = gov[0];
+        if (first) h += _rrow('Governing check', _esc(CASE_LAB[first.c.id]) + ', ' + KIND_LAB[first.g.kind] + ' at ' + _u(first.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.g.sf == null ? ' — ' + (first.g.kind === 'collapse' ? 'collapse rating' : first.g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed' : ', SF ' + _fmt(first.g.sf, 3)));
+        h += '<div>' + (L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ ' + _esc(_needText(L) || 'a rating is needed') + ' — those checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
+        (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; }).slice(0, 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(w.msg) + '</div>'; });
+        return h + '</div>';
+    }
+    function _notes() {
+        var extra = [];
+        _ext('notes').forEach(function (n) { if (Array.isArray(n)) n.forEach(function (t) { if (t) extra.push(String(t)); }); });
+        var t = SCREEN + '. Methods ' + PROVISIONAL + ': Barlow burst (87.5 % wall, assumed), collapse only as entered (never derived), von Mises with Lamé stresses at the inner wall, ' +
+            'as-landed pressure-area axial loads, dogleg bending 218.166·OD·DLS, design factors 1.10 / 1.00 / 1.30 / 1.25 assumed. Axial > 0 = tension; ΔP = p_i − p_o.';
+        if (extra.length) t = (t + ' ' + extra.join(' ')).slice(0, 590);
+        return '<div class="ig-notes"><b>Notes</b> ' + _esc(t) + '</div>';
+    }
+    function _drawTri(T, P) {
+        var cv = _byId('ig_tri_cv'); if (!cv || !T || !T.ok || typeof cv.getContext !== 'function') return;
+        var ctx = null; try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; }
+        if (!ctx) return;
+        var Wd = cv.width || 640, Ht = cv.height || 360, m = { l: 64, r: 12, t: 12, b: 36 };
+        var fx = function (v) { return _dv(v, 'force'); }, fy = function (v) { return _dv(v, 'pressure'); };
+        var xs = T.envelope.x.map(fx), yv = [];
+        T.envelope.yBurst.concat(T.envelope.yColl).forEach(function (y) { if (_fin(y)) yv.push(fy(y)); });
+        T.points.forEach(function (p) { xs.push(fx(p.x)); yv.push(fy(p.y)); });
+        var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, yv), y1 = Math.max.apply(null, yv);
+        if (!(x1 > x0)) x1 = x0 + 1; if (!(y1 > y0)) y1 = y0 + 1;
+        var px = function (x) { return m.l + (x - x0) / (x1 - x0) * (Wd - m.l - m.r); }, py = function (y) { return Ht - m.b - (y - y0) / (y1 - y0) * (Ht - m.t - m.b); };
+        var css = function (n, d) { try { var v = G.getComputedStyle ? G.getComputedStyle(document.documentElement).getPropertyValue(n) : ''; return (v && String(v).trim()) || d; } catch (e) { return d; } };
+        ctx.clearRect(0, 0, Wd, Ht);
+        ctx.strokeStyle = css('--border', '#888'); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px(x0), py(0)); ctx.lineTo(px(x1), py(0)); ctx.moveTo(px(0), py(y0)); ctx.lineTo(px(0), py(y1)); ctx.stroke();
+        function line(X, Y, color, dash) {
+            ctx.strokeStyle = color; ctx.setLineDash && ctx.setLineDash(dash || []); ctx.beginPath(); var on = false;
+            for (var i = 0; i < X.length; i++) { if (!_fin(Y[i])) { on = false; continue; } var a = px(fx(X[i])), b = py(fy(Y[i])); if (on) ctx.lineTo(a, b); else { ctx.moveTo(a, b); on = true; } }
+            ctx.stroke(); ctx.setLineDash && ctx.setLineDash([]);
+        }
+        line(T.envelope.x, T.envelope.yBurst, css('--accent', '#2a7de1'));
+        line(T.envelope.x, T.envelope.yColl, css('--accent', '#2a7de1'));
+        if (T.ellipse && T.ellipse.collapse) line(T.ellipse.x, T.ellipse.collapse, css('--text-dim', '#999'), [4, 4]);
+        var B = T.box, xa = -B.tension, xb = B.tension;
+        ctx.strokeStyle = css('--yellow', '#c90'); ctx.beginPath();
+        if (_fin(B.burst)) { ctx.moveTo(px(fx(xa)), py(fy(B.burst))); ctx.lineTo(px(fx(xb)), py(fy(B.burst))); }
+        if (_fin(B.collapse)) { ctx.moveTo(px(fx(xa)), py(fy(B.collapse))); ctx.lineTo(px(fx(xb)), py(fy(B.collapse))); }
+        ctx.moveTo(px(fx(xa)), py(y0)); ctx.lineTo(px(fx(xa)), py(y1)); ctx.moveTo(px(fx(xb)), py(y0)); ctx.lineTo(px(fx(xb)), py(y1)); ctx.stroke();
+        T.points.forEach(function (p) { ctx.fillStyle = p.ratio > 1 ? css('--red', '#d33') : css('--green', '#2a2'); ctx.beginPath(); ctx.arc(px(fx(p.x)), py(fy(p.y)), 3, 0, 2 * Math.PI); ctx.fill(); });
+        ctx.fillStyle = css('--text', '#333'); ctx.font = '11px sans-serif';
+        ctx.fillText('Axial force + p_o·A_s (' + _lab('force', 'lbf') + ')', m.l, Ht - 8);
+        ctx.fillText('p_i − p_o (' + _lab('pressure', 'psi') + ')', 4, m.t + 10);
+        try { cv.setAttribute('aria-label', 'Triaxial limit plot of string ' + (P.idx + 1) + ': ' + T.points.length + ' load-case points, the highest utilisation ' + _fmt(Math.max.apply(null, T.points.map(function (p) { return p.ratio; }).concat([0])), 3)); } catch (e) { /* aria only */ }
+    }
+
+    // ── calc ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _opts() {
+        var o = {}, s = _scalar('ig_ld_sisrc');
+        if (s && /^testlog:/.test(s)) { var id = s.slice(8), p = _tlShutins().filter(function (x) { return String(x.id) === id; })[0]; if (p) o.testlog = { id: id, psig: p.whp }; }
+        return o;
+    }
+    function calcIntegrity() {
+        G.WTS_state = G.WTS_state || {};
+        var NS = _NS(), M = _model(), res = _byId('ig_res');
+        ST.M = M;
+        if (typeof NS.loads !== 'function' || NS.loads.NOT_BUILT) { G.WTS_state.integrity = { ok: false, code: 'MISSING_ENGINE', governing: [], apb: { worst: null }, ts: null }; return; }
+        var L = M ? NS.loads(M, _opts()) : { ok: false, code: 'NO_MODEL', errors: ['no well model'], cases: [], warnings: [] };
+        ST.L = L;
+        var state = { ok: !!L.ok, verdict: L.ok ? L.verdict : null, code: L.ok ? undefined : L.code, governing: [], apb: { worst: null }, ts: Date.now(), verified: false, label: PROVISIONAL,
+                      needText: L.ok && L.verdict === 'needsRating' ? _needText(L) : null };
+        if (L.ok) {
+            L.cases.forEach(function (c) {
+                var g = c.governing; if (!g) return;
+                state.governing.push({ case: c.id, string: c.string, md: g.md, kind: g.kind, sf: g.sf, df: g.df, verdict: c.verdict,
+                    text: CASE_LAB[c.id] + ', ' + KIND_LAB[g.kind] + ' at ' + Math.round(g.md) + ' ft MD' + (g.sf == null ? ' (' + (g.kind === 'collapse' ? 'collapse rating' : g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed)' : ', SF ' + (Math.round(g.sf * 1000) / 1000)) });
+            });
+            state.governing.sort(function (a, b) { var ra = a.sf == null ? -1 : a.sf / a.df, rb = b.sf == null ? -1 : b.sf / b.df; return ra - rb; });
+        }
+        var html = '', P = null, T = null;
+        if (!L.ok) {
+            html = '<div class="rbox"><div class="rbox-title">' + RB.summary + '</div><div>ℹ ' + _esc((L.errors && L.errors[0]) || 'No load case.') + ' Describe the well on Well Performance ③ (survey, tubing, casing, perforations) — this page reads that well model.</div></div>';
+        } else {
+            var sel = _scalar('ig_plotStr'), idx = sel !== null && sel !== '' && L.strings.some(function (s) { return String(s.idx) === sel; }) ? +sel : (L.production != null ? L.production : (L.strings[0] ? L.strings[0].idx : null));
+            if (idx != null && typeof NS.pipeFor === 'function') {
+                P = NS.pipeFor(M, idx);
+                var pts = []; L.cases.forEach(function (c) { if (c.strIdx === idx) c.pts.forEach(function (p) { pts.push(p); }); });
+                T = P && P.rating && P.rating.ok ? NS.triaxial(P.rating, pts, L.df) : null;
+            }
+            ST.T = T;
+            var C50 = null; if (typeof NS.compute === 'function') { try { C50 = NS.compute(M); } catch (e) { C50 = null; } }
+            html = _ratingsBox(L) + _casesBox(L, 'casing') + _casesBox(L, 'tubing') + _triBox(L, T, P || { idx: 0, kind: '', od_in: '' }) +
+                _exts().map(function (e) { return '<div id="ig_res_' + _esc(e.name) + '"></div>'; }).join('') + _summaryBox(L, C50 && C50.ok ? C50 : null);
+        }
+        if (res) {
+            res.innerHTML = html + _notes();
+            if (L.ok) _drawTri(T, P);
+            var p3 = _byId('ig_pn_3'); if (p3 && L.ok && !_byId('ig_plotStr_keep')) { /* the plot selector follows the strings */ var cur = _scalar('ig_plotStr'); p3.innerHTML = _pane3(L); var e = _byId('ig_plotStr'); if (e && cur) e.value = cur; }
+            var ctx = { model: M, loads: L, triaxial: T, state: state, box: function (name) { return _byId('ig_res_' + name); }, units: { dv: _dv, lab: _lab, fmt: _fmt } };
+            _ext('render', ctx);
+        }
+        G.WTS_state.integrity = state;
+        return state;
+    }
+
+    // ── events ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _canon(el) { var U = _U(); return (U && typeof U.runCanonical === 'function') ? U.runCanonical(function () { return el.value; }) : el.value; }
+    function _vOf(el) { return _parse(_canon(el)); }
+    function _write(patch) {
+        ST.selfWrite = true;
+        var r; try { r = G.WTS_integrity_page.write(patch); } finally { ST.selfWrite = false; }
+        if (r && !r.ok) ST.msg = '✗ ' + ((r.errors && r.errors[0]) || r.code);
+        return r;
+    }
+    function _cur(key, def) { var I = read() || {}; var v = I[key]; return v == null ? def : JSON.parse(JSON.stringify(v)); }
+    var FIELD = {   // control id → [sub-key, field]
+        ig_pk_md: ['packer', 'md'], ig_pk_bore: ['packer', 'bore_in'], ig_pk_so: ['packer', 'slackoff_lbf'], ig_pk_margin: ['packer', 'margin_ft'], ig_pk_type: ['packer', 'type', 'text'],
+        ig_fl_pk: ['fluids', 'packer_ppg'], ig_fl_mud: ['fluids', 'mudBehind_ppg'], ig_fl_bk: ['fluids', 'backup_psift'], ig_fl_gas: ['fluids', 'gas_psift'], ig_fl_oil: ['fluids', 'oil_psift'], ig_fl_backup: ['fluids', 'backup', 'text'],
+        ig_ld_ptest: ['loads', 'pTest_psig'], ig_ld_pinj: ['loads', 'pInj_psig'], ig_ld_sithp: ['loads', 'sithp_psig'], ig_ld_evac: ['loads', 'evacTo_ft'], ig_ld_toc: ['loads', 'tocMd'],
+        ig_df_burst: ['df', 'burst'], ig_df_collapse: ['df', 'collapse'], ig_df_tension: ['df', 'tension'], ig_df_triaxial: ['df', 'triaxial']
+    };
+    function _onChange(e) {
+        var el = e && e.target; if (!el || !el.id) return;
+        if (_ext('change', el).some(Boolean)) return;
+        var id = el.id, f = FIELD[id], m;
+        if (f) {
+            var o = _cur(f[0], {}); if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+            if (f[2] === 'text') o[f[1]] = el.value; else { var v = _vOf(el); if (v == null) delete o[f[1]]; else o[f[1]] = v; }
+            if (f[0] === 'df' && o[f[1]] != null && !(o[f[1]] > 0)) delete o[f[1]];
+            var p = {}; p[f[0]] = o; _write(p);
+        } else if ((m = /^ig_use_(\w+)$/.exec(id))) {
+            var L = _cur('loads', {}); var use = CASE_IDS.filter(function (k) { var c = _byId('ig_use_' + k); return c ? !!c.checked : true; });
+            L.use = use; _write({ loads: L });
+        } else if ((m = /^ig_r_(\d+)_(grade|burst|coll|ten)$/.exec(id))) {
+            var i = +m[1], R = _cur('ratings', []); if (!Array.isArray(R)) R = [];
+            var row = R.filter(function (r) { return r && +r.str === i; })[0]; if (!row) { row = { str: i }; R.push(row); }
+            if (m[2] === 'grade') { row.grade = el.value || null; var GR = _NS().GRADES || {}; row.Yp_psi = el.value && GR[el.value] ? GR[el.value] : null; }
+            else { var x = _vOf(el), k = { burst: 'burst_psi', coll: 'collapse_psi', ten: 'tension_lbf' }[m[2]]; row[k] = x != null && x > 0 ? x : null; }
+            row.source = (row.burst_psi > 0 || row.collapse_psi > 0 || row.tension_lbf > 0) ? 'user' : 'barlow';   // 'user' = a value typed here (RATING_SOURCE); Barlow fills an empty burst
+            R.sort(function (a, b) { return a.str - b.str; });
+            _write({ ratings: R });
+        } else if (id !== 'ig_plotStr' && id !== 'ig_ld_sisrc') return;
+        else { window_calc(); return; }
+        // a successful write recalculates through wts:wellperf-model-changed; a refused one shows its message here
+        var mg = _byId('ig_msg'); if (mg) mg.textContent = ST.msg || '';
+        if (ST.msg) { window_calc(); ST.msg = ''; }
+    }
+    function window_calc() { if (typeof G.calcIntegrity === 'function') G.calcIntegrity(); }
+    function _download(text, name) {
+        try { var blob = new Blob([text], { type: 'text/csv' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); if (URL.revokeObjectURL) URL.revokeObjectURL(a.href); return true; } catch (e) { return false; }
+    }
+    function csv() {
+        var L = ST.L; if (!L || !L.ok) return '';
+        var lines = ['Well Integrity load cases (' + PROVISIONAL + '; ' + SCREEN + ')', 'Case,String,MD ft,TVD ft,p_i psig,p_o psig,dP psi,Axial lbf,sigma_a psi,sigma_b psi,VME psi,SF burst,SF collapse,SF axial,SF triaxial,Verdict'];
+        var n = function (v, d) { return _fin(v) ? String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)) : ''; };
+        L.cases.forEach(function (c) { c.pts.forEach(function (p) { lines.push([c.id, c.string, n(p.md, 1), n(p.tvd, 1), n(p.pi, 2), n(p.po, 2), n(p.dp, 2), n(p.Fa, 1), n(p.sa, 2), n(p.sb, 2), n(p.vme, 2), n(p.sf.burst, 4), n(p.sf.collapse, 4), n(p.sf.axial, 4), n(p.sf.tri, 4), p.verdict].join(',')); }); });
+        _ext('csv').forEach(function (x) { if (Array.isArray(x) && x.length) { lines.push(''); x.forEach(function (l) { lines.push(String(l)); }); } });
+        return lines.join('\n');
+    }
+    function _act(a, btn) {
+        if (_ext('act', a, btn).some(Boolean)) return;
+        if (a === 'gowp') { if (typeof G.WTS_nav === 'function') G.WTS_nav('wellperf'); return; }
+        if (a === 'csv') { _download(csv(), 'well_integrity.csv'); return; }
+        if (a === 'blend') {
+            var b = G.WTS_state && G.WTS_state.complfluids && G.WTS_state.complfluids.blendPpg;
+            if (_fin(b) && b > 0) { var fl = _cur('fluids', {}); fl.packer_ppg = b; _write({ fluids: fl }); ST.msg = 'ℹ Packer fluid set to the brine blend ' + _fmt(b, 2) + ' ppg.'; }
+            else ST.msg = 'ℹ No brine blend yet: compute one on the Completion Fluids page first.';
+            _paint(); window_calc(); return;
+        }
+        if (a === 'casingsel') { ST.msg = _casingSel(); _paint(); window_calc(); return; }
+        if (a === 'steps') {
+            var NS = _NS(), TL = G.WTS_testlog, ids = [];
+            if (TL && typeof TL.periods === 'function') { try { ids = (TL.periods() || []).map(function (p) { return p.id; }); } catch (e) { ids = []; } }
+            var r = NS.steps && typeof NS.steps.fromTestlog === 'function' ? NS.steps.fromTestlog(ids, {}) : { ok: false, code: 'MISSING_ENGINE' };
+            if (r && r.ok && Array.isArray(r.steps)) { var w = _write({ steps: r.steps }); ST.msg = w && w.ok ? 'ℹ ' + r.steps.length + ' steps copied from the Test Data Sheet (tab ④).' : ST.msg; }
+            else ST.msg = 'ℹ ' + (r && r.code === 'NOT_BUILT' ? 'The test-string steps are not available in this build.' : (r && r.errors && r.errors[0]) || 'No Test Data Sheet periods to copy.');
+            _paint(); window_calc(); return;
+        }
+    }
+    // "Use the Casing & Tubing selection": the casing page stores option indices (wts_page_casing f.ct_cas / ct_tub, W0-C8) → WTS_tubulars keys;
+    // the well model's first tubing and production casing take that size (depths kept); with no strings the page lengths make two strings
+    function _casingSel() {
+        var T = G.WTS_tubulars, Mm = G.WTS_wp_model; if (!T || !Mm) return 'ℹ The tubular catalogue is not loaded.';
+        var pc = null; try { pc = JSON.parse((G.localStorage && G.localStorage.getItem('wts_page_casing')) || 'null'); } catch (e) { pc = null; }
+        var f = pc && pc.f ? pc.f : null;
+        if (!f) { try { f = JSON.parse((G.localStorage && G.localStorage.getItem('wts_casing')) || 'null'); } catch (e) { f = null; } }
+        if (!f || f.ct_cas == null) return 'ℹ Open Casing & Tubing and choose the sizes first.';
+        var ck = T.find(T.hostCasingKeys[+f.ct_cas]), tk = T.find(T.hostTubingKeys[+f.ct_tub]);
+        if (!ck) return 'ℹ The casing selection is not in the catalogue.';
+        var M = _model() || {}, S = (M.well && Array.isArray(M.well.strings) ? M.well.strings : []).map(function (s) { return JSON.parse(JSON.stringify(s)); });
+        var put = function (s, e) { s.tubKey = e.key; s.od = e.od; s.id = e.id; s.wall = e.wall; };
+        if (!S.length) {
+            var cl = _parse(f.ct_cl), tl = _parse(f.ct_tl);
+            if (!(cl > 0)) return 'ℹ Enter the casing length on Casing & Tubing first.';
+            var c = { kind: 'casing', topMd: 0, botMd: cl, rough: 0.0006 }; put(c, ck); S.push(c);
+            if (tk && tl > 0) { var t = { kind: 'tubing', topMd: 0, botMd: tl, rough: 0.0006 }; put(t, tk); S.unshift(t); }
+        } else {
+            var ti = -1, ci = -1;
+            S.forEach(function (s, i) { if (s.kind === 'tubing' && ti < 0) ti = i; });
+            S.forEach(function (s, i) { if (s.kind !== 'tubing' && (ci < 0 || +s.id < +S[ci].id)) ci = i; });
+            if (ci >= 0) put(S[ci], ck);
+            if (ti >= 0 && tk) put(S[ti], tk);
+        }
+        ST.selfWrite = true;
+        var r; try { r = Mm.write({ strings: S }); } finally { ST.selfWrite = false; }
+        return r && r.ok ? 'ℹ Strings set from Casing & Tubing: ' + ck.key + (tk ? ', ' + tk.key : '') + ' (check them on Well Performance ③).' : '✗ ' + ((r && r.errors && r.errors[0]) || 'not written');
+    }
+    function _onClick(e) {
+        var t = e && e.target; if (!t || typeof t.closest !== 'function') return;
+        var tb = t.closest('[data-igtab]'); if (tb) { _setTab(+tb.getAttribute('data-igtab')); return; }
+        var b = t.closest('[data-act]'); if (b) _act(b.getAttribute('data-act'), b);
+    }
+    function _setTab(n) {
+        ST.tab = n;
+        TABS.forEach(function (t) {
+            var b = _byId('ig_tab_' + t[0]), p = _byId('ig_pn_' + t[0]), on = t[0] === n;
+            if (b) { b.setAttribute('aria-selected', on ? 'true' : 'false'); b.setAttribute('tabindex', on ? '0' : '-1'); if (b.classList) b.classList.toggle('on', on); }
+            if (p) { if (on) p.removeAttribute('hidden'); else p.setAttribute('hidden', ''); if (p.style) p.style.display = on ? '' : 'none'; }
+        });
+    }
+    function _tag(root) {
+        var U = _U(); if (!U || typeof U.tagInput !== 'function' || !root || !root.querySelectorAll) return;
+        Array.prototype.forEach.call(root.querySelectorAll('[data-ig-cat]'), function (el) { U.tagInput(el.id, el.getAttribute('data-ig-cat')); });
+    }
+    function _paint() {   // the model-backed panes from the stored well model (after a well / unit switch, a project open, an action)
+        var M = _model(), keep = { ig_plotStr: _scalar('ig_plotStr'), ig_ld_sisrc: _scalar('ig_ld_sisrc') };
+        var p1 = _byId('ig_pn_1'), p2 = _byId('ig_pn_2'), msg = _byId('ig_msg');
+        if (p1) { p1.innerHTML = _pane1(M); _tag(p1); }
+        if (p2) { p2.innerHTML = _pane2(M); _tag(p2); var s = _byId('ig_ld_sisrc'); if (s && keep.ig_ld_sisrc != null) s.value = keep.ig_ld_sisrc; }
+        if (msg) msg.textContent = ST.msg || '';
+    }
     function render(body) {
         if (!body) return;
-        body.innerHTML = '<div id="ig_root"><div class="card"><div class="card-title">Well Integrity</div>' +
-            '<div class="info-bar">This page is being built for release 5.2: pipe ratings and load cases, test-string movement and packer forces, ' +
-            'annulus temperatures and annulus pressure build-up, checked against the annulus pressure limits.</div>' +
-            '<div><b>Notes</b> Screening — not a design certification. The casing and tubing sizes stay on the Casing &amp; Tubing tab of this group.</div>' +
-            '</div></div>';
-        if (typeof G.calcIntegrity === 'function') G.calcIntegrity();
+        var M = _model();
+        ST.msg = '';
+        var tabs = '<div class="wp-tabs" id="ig_tabs" role="tablist" aria-label="Well Integrity">' + TABS.map(function (t) {
+            return '<button type="button" role="tab" id="ig_tab_' + t[0] + '" data-igtab="' + t[0] + '" aria-controls="ig_pn_' + t[0] + '" aria-selected="' + (t[0] === ST.tab) + '" tabindex="' + (t[0] === ST.tab ? 0 : -1) + '">' + _esc(t[1]) + '</button>';
+        }).join('') + '</div>';
+        var ext = function (n) { var h = _ext('tabHtml', n).filter(function (x) { return typeof x === 'string' && x; }).join(''); return h || '<div class="info-bar">Not available in this build.</div>'; };
+        body.innerHTML = '<div id="ig_root"><style>#ig_root .wp-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}#ig_root .wp-tabs button{padding:4px 10px;border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:4px;cursor:pointer}' +
+            '#ig_root .wp-tabs button[aria-selected=true]{background:var(--accent);color:#fff}#ig_root .ig-notes{margin-top:8px;font-size:12px}#ig_root canvas{max-width:100%}#ig_root .ig-tw{overflow-x:auto;max-width:100%}#ig_root .dtable td,#ig_root .dtable th{white-space:nowrap}</style>' +
+            '<div class="info-bar" style="margin-bottom:8px">Screening checks on the well of Well Performance — ' + _esc(SCREEN) + '; ' + _esc(PROVISIONAL) + '.</div>' + tabs +
+            '<div id="ig_pn_1" role="tabpanel" aria-labelledby="ig_tab_1" data-no-persist></div>' +
+            '<div id="ig_pn_2" role="tabpanel" aria-labelledby="ig_tab_2" data-no-persist hidden></div>' +
+            '<div id="ig_pn_3" role="tabpanel" aria-labelledby="ig_tab_3" hidden>' + _pane3(null) + '</div>' +
+            '<div id="ig_pn_4" role="tabpanel" aria-labelledby="ig_tab_4" hidden>' + ext(4) + '</div>' +
+            '<div id="ig_pn_5" role="tabpanel" aria-labelledby="ig_tab_5" hidden>' + ext(5) + '</div>' +
+            '<div id="ig_pn_6" role="tabpanel" aria-labelledby="ig_tab_6" hidden>' + _pane6() + '</div>' +
+            '<div id="ig_msg" class="rp-skip" role="status" aria-live="polite"></div>' +
+            '<div id="ig_res"></div></div>';
+        _paint();
+        _setTab(ST.tab);
+        var root = _byId('ig_root');
+        if (root && typeof root.addEventListener === 'function') { root.addEventListener('change', _onChange); root.addEventListener('click', _onClick); }
+        G.calcIntegrity();
     }
-    G.calcIntegrity = G.calcIntegrity || function () {
-        G.WTS_state = G.WTS_state || {};
-        G.WTS_state.integrity = { ok: false, code: 'NOT_BUILT', governing: [], apb: { worst: null }, ts: null };
-    };
+    function _onPage() { return !!_byId('ig_root'); }
+    if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+        document.addEventListener('wts:unit-system-changed', function () { if (_onPage()) { _paint(); G.calcIntegrity(); } });
+        document.addEventListener('wts:wellperf-model-changed', function () { if (!_onPage()) return; if (!ST.selfWrite) { _ext('reset'); _paint(); } G.calcIntegrity(); });
+    }
+    G.calcIntegrity = calcIntegrity;
+    G.WTS_integrity_page.csv = csv;
+    G.WTS_integrity_page.ui = function () { return { dv: _dv, lab: _lab, fmt: _fmt, esc: _esc, parse: _parse, write: _write, tab: function () { return ST.tab; }, setTab: _setTab, metric: _metric }; };
     G.WTS_calcRegistry.integrity = {
         key: 'integrity',
         title: 'Well Integrity',
@@ -76,9 +563,7 @@
         sub: 'Casing and tubing load cases, test-string forces and annulus pressure build-up (screening)',
         group: 'Well Test & Flowlines',
         icon: '&#9636;',
-        NOT_BUILT: true,
         render: render
     };
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('integrity page') === -1) G.__V5_STUBS.push('integrity page');
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('integrity page'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();

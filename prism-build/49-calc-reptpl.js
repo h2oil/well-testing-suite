@@ -9,7 +9,7 @@
 //   {orientation 'auto'|'portrait'|'landscape', repeatHeader:true}; charts 'native'|'image'|'none' (workbook only); section type 'runsnap'.
 // Storage: wts_report_templates gains an additive pageDefault {route: id} (written only when non-empty, so a store without page defaults
 // saves the same bytes as 5.0); the device library wtspref_report_tpl_lib keeps ≤ 30 templates, not in project files.
-// Built-in 'wellintegrity' ("Well Integrity Check", F7) is pushed into the host RT_BUILTIN (window.WTS_rtBuiltin, exposed by the patch)
+// Built-in 'wellintegrity' ("Well Integrity Check", F7 + the 5.2 'Well integrity' section after "Annulus pressure limits", XR-1) is pushed into the host RT_BUILTIN (window.WTS_rtBuiltin, exposed by the patch)
 // idempotently by id, so every RT_BUILTIN check (defaultId, _jobReportParts, the picker) treats it as built-in.
 //
 //   WTS_reportTpl.sanitizeExtra(src, out)        → out with the v2 template fields (nothing added for a v1 template)
@@ -35,6 +35,9 @@
             { type: 'client' },
             { type: 'pages', heading: 'Casing and tubing', pages: ['casing'] },
             { type: 'pages', heading: 'Annulus pressure limits', pages: ['wellperf'], blocks: { include: ['Annulus pressure limits (screening)', 'Annulus limits at surface — screening — not a design certification'] } },
+            // 5.2/L1 (XR-1, fixture _v5x-52-shapes.js TEMPLATE): the Well Integrity page, its ten frozen result-box titles
+            { type: 'pages', heading: 'Well integrity', pages: ['integrity'], blocks: { include: ['Pipe ratings', 'Load cases — casing', 'Load cases — tubing', 'Triaxial check',
+                'Test-string movement', 'Packer forces', 'Space-out', 'Annulus temperatures', 'Annulus pressure build-up', 'Integrity summary'] } },
             { type: 'pages', heading: 'Pipe service life', pages: ['pipelife'] },
             { type: 'pages', heading: 'Liquid line / relief', pages: ['liquidline'] },
             { type: 'pages', heading: 'ESD pilots', pages: ['esdhi', 'esdlo'] },
