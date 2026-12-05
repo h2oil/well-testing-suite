@@ -1,4 +1,6 @@
 // 49-calc-help-print.js — printable User Guide (HELP-GUIDE-PLAN §5): renderBook, Print menu, iOS reader. Cap 15 kB.
+// Loads before 49-calc-help.js, merges into WTS_help; no timers. Links print "see Chapter N.M": no engine prints
+// target-counter() pages. Adds M.files {file:{w,h,h8}} (read by the page) to the 48 manifest's rows.
 (function(){
 'use strict';
 var G=(typeof window!=='undefined')?window:globalThis,H=G.WTS_help=G.WTS_help||{};

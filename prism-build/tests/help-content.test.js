@@ -29,9 +29,9 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.45, '49-calc-help-print.js': 14.7, '48-calc-help-start.js': 22.45, '48-calc-help-overview.js': 10,
+  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 22.2, '48-calc-help-overview.js': 10,
   '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 37.26, '48-calc-help-production.js': 69.1, '48-calc-help-livedata.js': 16.03,
-  '48-calc-help-safety.js': 35.4, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 11.98, '48-calc-help-utilities.js': 19.99,
+  '48-calc-help-safety.js': 35.21, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 11.98, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.75,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
@@ -104,6 +104,9 @@ const CAPS = {
 // overview verdict) are paid for by removing the comment lines of the help files (line 1 kept; 3.8 kB raw / 1.8 kB gzip). 2.2 kB of
 // unused headroom moved from 49-calc-help (1.07), print (0.98) and production (0.15) to welltest (+1.88), metering (+0.30) and overview
 // (+0.02); SUM_CAP / GZIP_CAP unchanged. Measured: see PROJECT-NOTES 5.0.
+// 5.0 review: the module header / contract lines of 49-calc-help.js and 49-calc-help-print.js are restored (+251 / +216 B), paid for
+// by unused headroom moved from start (0.25), safety (0.19) and utilities (0.03) to 49-calc-help (+0.25) and print (+0.22); sums
+// unchanged. The other removed inline comments stay out (owner sign-off on that reading of O1 pending, PROJECT-NOTES 5.0).
 const SUM_CAP = 392.5 * KB, GZIP_CAP = 136.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,

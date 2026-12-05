@@ -115,7 +115,7 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v5.0', reviewedSrc: '50077f0f', units: 'dual',
+  route: 'testlog', reviewed: 'v5.0', reviewedSrc: '1e1796b7', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',

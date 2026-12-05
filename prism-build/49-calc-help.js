@@ -1,4 +1,6 @@
 // 49-calc-help.js — Help & User Guide page (route help), WTS_help API, search and the guide renderer for screen and print
+// (docs/HELP-GUIDE-PLAN.md §2, WP-H). Content: 48-calc-help-<group>.js factories in WTS_helpContent.factories, run once by
+// load() (shapes: tests/_help-model.js). Images: WTS_helpManifest.files. Hooks H.printMenu(slot), H.onShow(view). No timers.
 (function () {
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;

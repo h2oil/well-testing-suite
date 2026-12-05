@@ -203,7 +203,7 @@ related: ['proving', 'mcfshr'],
 shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
 Sr('Selected meter box', ['#tm_res .rbox .rrow:nth-child(5)~3'], { target: '#tm_res .rbox', setup: W('tm_res').concat({ scroll: '#tm_res' }) })]
 }),
-proving: Gd('proving', 'ac323bf6', {
+proving: Gd('proving', '44dec83e', {
 notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, { pattern: '^pv_u_', why: 'Rate Uncertainty inputs' }, B('pv_calc', 6)],
 purpose: 'Meter factor from prover runs, repeatability, CTL and CPL, and the net standard volume ticket.',
 what: ['Average data method, MPMS 4.8 repeatability, the ticket, and the [[oilgas]] chain factor by factor.'],

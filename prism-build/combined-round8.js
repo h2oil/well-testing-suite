@@ -13469,9 +13469,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var kh = i.k * i.h;
         return [
             { name: 'semilog start, drawdown: (200000 + 12000·S)·C·μ/(k·h)', value: (200000 + 12000 * i.S) * i.C * i.mu / kh, unit: 'h', verified: false, label: PROV,
-              source: 'Chen & Brigham (1978), start of the semilog straight line (recalled)' },
+              source: 'Earlougher (1977), Advances in Well Test Analysis (after Ramey 1970), t_D > (60 + 3.5 s)·C_D (recalled)' },
             { name: 'semilog start, build-up: 170000·e^(0.14·S)·C·μ/(k·h)', value: 170000 * Math.exp(0.14 * i.S) * i.C * i.mu / kh, unit: 'h', verified: false, label: PROV,
-              source: 'Earlougher (1977), Advances in Well Test Analysis, start of the semilog straight line (recalled)' }
+              source: 'Chen & Brigham (1978), pressure build-up with storage and skin, Δt_D > 50·C_D·e^(0.14 s) (recalled)' }
         ];
     }
 
@@ -14107,7 +14107,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
               source: 'engineering choice', test: 'prism-design.test.js PD3' },
             { key: 'prism.design.sweep', title: 'Uniform ± % sweep of h, phi, ct, mu', status: 'assumption', kind: 'assumption', source: 'engineering choice', test: 'prism-design.test.js PD4' },
             { key: 'prism.design.shortcuts', title: 'Start of the semilog line shortcuts', status: 'provisional', kind: 'method',
-              source: 'Chen & Brigham (1978); Earlougher (1977) Advances in Well Test Analysis (recalled)', test: null }
+              source: 'drawdown: Earlougher (1977) Advances in Well Test Analysis, after Ramey (1970); build-up: Chen & Brigham (1978) (recalled)', test: null }
         ].forEach(function (e) { e.module = 'prism'; e.usedBy = ['prism']; e.isDefault = false; e.from = 'register'; reg(e); });
     })();
     void NS;
@@ -27270,6 +27270,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     // Leak plot (§6.4): linear y = −2·t′^1.5·dp/dt′ = A + B·t′ − 2d·t′^1.5, q_k = (B/A)·V/2 (bbl/h); radial y = −t′²·dp/dt′ =
     // A + B·t′ − d·t′², q_k = (B/A)·V. Huber IRLS with the drift d held by a Gaussian prior N(0, s_d²) (a pseudo-observation),
     // block-bootstrap interval, detection floor at 2σ of B, leak-corrected p_i.
+    var LEAK_PROV = 'provisional — not verified against a published example';
     G.PRiSM_dfit_leakPlot = function (aca, ctx) {
         try {
             ctx = ctx || {};
@@ -28520,8 +28521,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 var tbBr = { kind: 'table', head: ['Bracket', 'Low (psia)', 'High (psia)'], ev: false, rows: [] };
                 [['Cartesian', aca.brackets.cart], ['Impulse', aca.brackets.imp], ['Derivative', aca.brackets.deriv], ['Combined', aca.brackets.combined]].forEach(function (b) { if (b[1]) tbBr.rows.push([b[0], rnd(b[1][0], 1), rnd(b[1][1], 1)]); });
                 s4.blocks.push(tbBr);
-                if (run.leak && run.leak.ok) s4.blocks.push({ kind: 'verdict', level: run.leak.verdict === 'leak' ? 'bad' : run.leak.verdict === 'leak-or-drift' ? 'warn' : 'ok',
-                    text: _txt((run.leak.verdict === 'leak' ? '✗ Leak ' : run.leak.verdict === 'leak-or-drift' ? '⚠ Leak or drift (not separable): ' : '✓ No leak above the floor: ') + 'q_k ' + fmtSig(run.leak.qk, 2) + ' bbl/d against q_k,max ' + fmtSig(run.leak.qkMax, 2) + ' bbl/d (Θ ' + fmt(run.leak.theta, 1) + ').') });
+                // 5.0 review (audit dfit_buildup-13, open): the fixed-form leak fit reads the linear → radial passage of a finite fracture as a
+                // leak (the leak-free demos give q_k far above q_k,max), so a 'leak' verdict is shown as a provisional possible leak, never ✗
+                if (run.leak && run.leak.ok) s4.blocks.push({ kind: 'verdict', level: run.leak.verdict === 'leak' || run.leak.verdict === 'leak-or-drift' ? 'warn' : 'ok',
+                    text: _txt((run.leak.verdict === 'leak' ? '⚠ Possible leak (' + LEAK_PROV + '; a fracture passing from linear to radial flow can read as a leak): ' : run.leak.verdict === 'leak-or-drift' ? '⚠ Leak or drift (not separable): ' : '✓ No leak above the floor: ') + 'q_k ' + fmtSig(run.leak.qk, 2) + ' bbl/d against q_k,max ' + fmtSig(run.leak.qkMax, 2) + ' bbl/d (Θ ' + fmt(run.leak.theta, 1) + ').') });
                 s4.blocks.push({ kind: 'notes', text: 'Δp_CL = ½·(ISIP + σ_c) − p_r is used for every CL ↔ k conversion (fracture outputs, after-closure bounds and the leak-off model). ' + (aca.pi.reasons || []).join(' ') });
                 s4.blocks.push({ kind: 'plot', key: 'dfitAcaLogLog', title: 'After-closure log-log' }, { kind: 'plot', key: 'dfitPiTraj', title: 'p_i trajectory' });
             }
@@ -34150,7 +34153,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!A.kh && A.bounds && _kBoundsTxt(A.bounds.kLo, A.bounds.kHi)) html += _verdict('warn', 'Radial flow not reached: k ' + _kBoundsTxt(A.bounds.kLo, A.bounds.kHi, 'verdict') + '.');
         (A.warnings || []).slice(0, 4).forEach(function (w) { if (w && w.text) html += _verdict(w.level === 'bad' ? 'bad' : 'warn', w.text); });
         var L = run.leak;
-        if (L && L.ok !== false) html += _rbox('Leak check', [_rrow('Verdict', L.verdict), _rrow('Leak rate (bbl/d)', _sig(L.qk, 3)), _rrow('Tolerance (bbl/d)', _sig(L.qkMax, 3))]);
+        if (L && L.ok !== false) html += _rbox('Leak check', [_rrow('Verdict', L.verdict === 'leak' ? 'possible leak (provisional — not verified against a published example)' : L.verdict), _rrow('Leak rate (bbl/d)', _sig(L.qk, 3)), _rrow('Tolerance (bbl/d)', _sig(L.qkMax, 3))]);
         html += _chart('dfitAcaLogLog', 240) + _chart('dfitFlowDim', 180) + _chart('dfitFL', 220) + _chart('dfitImpLin', 200) + _chart('dfitPiTraj', 200);
         html += _matchHTML(run);
         var c = _closureOf(run);
