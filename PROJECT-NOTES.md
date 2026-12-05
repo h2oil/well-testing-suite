@@ -16,6 +16,14 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   "Fluid Rheology" card + project fluid list `wts_rheo_fluids` on Cement & Completion Fluids (`49-calc-fluids.js`). Every method provisional (D17);
   fixture numbers reproduced (n_p 0.71947, ECD 10.3022, EMW at bottom 10.6869, surge EMW 10.3124, ratio 0.6402). Tests hydr-rheology / -flow / -surge /
   -circ, fluids-rheo (34).
+- **5.3/L2 Blowout & kill** (branch `v53/L2`, docs/V5X-PLAN.md §5.3.7, record §5.3.15 "Lane 5.3/L2"): `49-calc-wp-wcd.js` (WTS_wp_wcd: worst-case
+  discharge on clones of the well model — choke and flowline out, exit floor ladder W0-C3, open-hole pseudo-string, sonic exit, seeded Monte Carlo
+  P90 / P50 / P10, weighted rate, sandface AOF bound), `49-calc-wp-wcdui.js` (Well Performance step ⑤ inputs card `wpv_wcd_*` with data-no-persist,
+  result rbox in #wp_res only after a run), `48-calc-wk-dynamic.js` (WTS_wk_dynamic: kill-fluid-only steady kill R-DK1…R-DK3, pump curve, fracture
+  checks, grid, fromWcd), `48-calc-wellkill.js` (wk_rheo non-Newtonian bullhead friction through WTS_hydraulics, Dynamic kill card, both .rp-skip
+  until used; WTS_wellkill_compute identical to the frozen 5.2 copy without them), `49-calc-wp-model.js` (`wcd` appended to TABLE_KEYS after
+  integrity). Every method provisional. Tests wk-dynamic 8, wcd-engine 8, wcd-page 5, wk-v53 4 (fail on v53/w0, pass here); WTS_hydraulics
+  is the Wave-0 stub on the lane branch, so the L2 tests load the contract double tests/_v53-hyd-double.js until 5.3/L1 merges.
 
 ---
 

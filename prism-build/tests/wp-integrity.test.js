@@ -123,7 +123,8 @@ module.exports = [
     run(app, assert) {
       const W = app.win, Mm = W.WTS_wp_model;
       const TK = Mm.TABLE_KEYS, i = TK.indexOf('integrity');
-      assert.ok(i === TK.indexOf('dyn') + 1 && i === TK.length - 1, 'appended after dyn: ' + TK.join(','));
+      // appended after dyn; only the keys of later releases follow it, in order (XR-7: 5.3 'wcd', then 5.4 'plan')
+      assert.ok(i === TK.indexOf('dyn') + 1 && TK.slice(i + 1).every((k, j) => k === ['wcd', 'plan'][j]), 'appended after dyn: ' + TK.join(','));
       // L5-A52-ID: a 4.8.1 record (no integrity) validates and reads the same as without the amendment
       const rec = { v: 1, survey: [[0, 0], [8000, 8000]], strings: [{ kind: 'tubing', id: 2.441, od: 2.875, topMd: 0, botMd: 7900 }], flowline: [], tests: [] };
       const v = Mm.validate(rec);
