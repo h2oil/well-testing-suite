@@ -2,7 +2,7 @@
 // fixture tests/_v5x-52-shapes.js ROUTE / STORAGE). Lane 5.2/L1 replaces the page part of this file. The registry entry is final (key, title,
 // navTitle, sub, group, icon); the page says it is not built yet. It is a hidden member of the host hub __NAV_HUBS.tubulars "Casing & Integrity"
 // (members casing, integrity; the hub row takes the casing slot, so Well Test & Flowlines keeps 7 visible rows).
-// FINAL at Wave 0 (5.2/L1 keeps it unchanged; fixture STORAGE.write, record §5.2.14 W0-5): window.WTS_integrity_page.read() / .write(patch) —
+// FINAL at Wave 0 (5.2/L1 keeps it unchanged; fixture STORAGE.write, record §5.2.14 W0-C4): window.WTS_integrity_page.read() / .write(patch) —
 // the ONE writer of the 5.2 sub-keys of wts_wellperf_model.integrity: read the stored integrity record, replace only the named 5.2 sub-keys,
 // keep every other key (the 5.0 annuli / scp / fgSource and v52), WTS_wp_model.write({integrity}) (which fires wts:wellperf-model-changed), then
 // dispatch document 'wts:integrity-changed' {keys}. Lanes 5.2/L2 and 5.2/L3 call it at call time; the 5.0 Well Performance card keeps its own
