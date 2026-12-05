@@ -3,7 +3,7 @@
 // use tol 0. Thresholds marked "target" are set from the lane's own measurement and recorded in docs/V5-PLAN.md §10 before they are frozen.
 'use strict';
 
-const VERSION = 'v5-l7-2';   // v5-l7-2 (Wave 0, plan §10.0): R-FP made canonical by re-collection (the display model differs by unit system), snapshot context
+const VERSION = 'v5-l7-3';   // v5-l7-3 (Wave 0, plan §10.0): R-FP made canonical by re-collection (the display model differs by unit system), verified; snapshot context
 
 // New report section types (host RT_TYPES / RT_BUILTIN through prism-build/v5-report-host-patch.js; each renders into the
 // existing report model of collectPageReport: sections [{title, items:[{type:'kv'|'note'|'table'|'img', …, kind}]}]).
@@ -25,9 +25,12 @@ const JOURNAL_FIELDS = { seq: 'integer', at: 'ISO time', kind: "'save'|'open'|'r
 // 7e658e3: the AGA-3 page at its defaults gives a 4,469-character model in Imperial and 4,751 in Metric (labels "(in)" vs "(mm)", values
 // "4.026" vs "102.3"), and a different one with the decimal comma; WTS_units.runCanonical alone does not change result text. Therefore
 // R-FP = SHA-256 (crypto.subtle) over canon(model_c), where model_c is the active page's report model COLLECTED IN THE CANONICAL DISPLAY
-// CONTEXT: WTS_report.canonicalModel(route) sets the unit system to Imperial and the number format to point-decimal without persisting
-// either (no storage write, no input value change — the 4.6.2 exact restore keeps canonical values), re-runs the page's calc, collects,
-// then restores the user's context and re-runs again. A Quick Report section taken from a stored snapshot carries the snapshot's context
+// CONTEXT: WTS_report.canonicalModel(route) switches to Imperial (WTS_units.setSystem) and point-decimal (WTS_a11y.decimalComma(false)),
+// re-runs the page's calc, collects, then restores the user's system and decimal mark and re-runs again. Both switches write their device
+// preference (there is no non-persisting switch in 22-units / 50-a11y), which ends where it started; inputs keep their canonical values (4.6.2
+// exact restore). Verified at Wave 0 on AGA-3 at its defaults (date field excluded): the Imperial model after a Metric round trip, after a
+// 1,5 round trip, and collected canonically from a Metric session are all identical to the Imperial session's model; the Metric model is
+// restored identically. A Quick Report section taken from a stored snapshot carries the snapshot's context
 // {units, decimalComma} (crosscut-48-03): a snapshot in another context is re-captured canonically when its page is the active page, else
 // it is marked "captured in Metric / with 1,5" and fingerprinted with that context tag included (so L7-FP-UNITS / -COMMA are asserted on the
 // active page's export). Shown as 16 hex characters in the footer; "Check report" says "unchanged since export" or "changed since export" —

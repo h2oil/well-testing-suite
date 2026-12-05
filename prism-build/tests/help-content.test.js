@@ -100,10 +100,10 @@ const CAPS = {
 // Tasks 10–16 → 10–17.
 const SUM_CAP = 392.5 * KB, GZIP_CAP = 136.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
-// 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): a route whose registry entry is still a Wave-0 stub (NOT_BUILT) may go without a guide
-// until its lane lands; the guide is written at the integration (§7 step 2, funded by trimming) — the release gate needs this list empty.
+// 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
+// funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
 const GUIDE_PENDING = ['testlog'];
-const guidePending = (app, r) => GUIDE_PENDING.includes(r) && !!(app.win.WTS_calcRegistry && app.win.WTS_calcRegistry[r] && app.win.WTS_calcRegistry[r].NOT_BUILT);
+const guidePending = (app, r) => GUIDE_PENDING.includes(r);
 const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'];
 // §4.1: manual examples only for the simulator, PRiSM fits, Live Data and Overview (buildup and cheminj have pure engines)
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);

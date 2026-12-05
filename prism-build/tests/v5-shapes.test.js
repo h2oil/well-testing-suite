@@ -18,12 +18,12 @@ const DIR = __dirname;
 // SHA-256 of the fixture text with CRLF → LF (Wave 0, 2026-12-05; plan §10.0 lists the corrections behind each VERSION).
 const PINS = {
   '_v5-l1-shapes.js': { version: 'v5-l1-2', sha256: 'ee2cec4d522379bfcd281df4d2e499ed490ea22e7d04ea90e5496dae5aed8b25' },
-  '_v5-l2-shapes.js': { version: 'v5-l2-2', sha256: 'e2a3ebf3a411414cfae54b5d53cd216dcdea229ef5dc0737a09c451ee7a95d3a' },
+  '_v5-l2-shapes.js': { version: 'v5-l2-3', sha256: 'ee46f11444100c4e98d2e9c81947fb10c0d31d7a8960873c505f9d728a0d9c22' },
   '_v5-l3-shapes.js': { version: 'v5-l3-1', sha256: 'a4de294bb542d855539b2781b053d76ff16e507c881d9ecc921428debc92c8e4' },
   '_v5-l4-shapes.js': { version: 'v5-l4-2', sha256: '74c7abeddf8babb7134d9f43b0667435109a9ef92a6c954d6b73acd2b5d26933' },
   '_v5-l5-shapes.js': { version: 'v5-l5-2', sha256: '902f768aab974d6d50326d8154c03c0feff8edee4919ece488b85341d7ec8f20' },
   '_v5-l6-shapes.js': { version: 'v5-l6-2', sha256: '81a89c06fbf2b2c476169a3528a83ceb0d4d1707c902e5179e8138686d3e53bb' },
-  '_v5-l7-shapes.js': { version: 'v5-l7-2', sha256: '819b3b6d2db422573f5d7bcdcb89cfeedba04147ec454186a8c54bc3185fd857' },
+  '_v5-l7-shapes.js': { version: 'v5-l7-3', sha256: '440402e606da5d95d6ac71c373dce7f6baa79ed795bcc5c7a46d8e760c0a8018' },
   '_v5-l8-shapes.js': { version: 'v5-l8-2', sha256: 'acec021dadad7c4b6f94c8c526a9c85fe2197a4c1aa53b6958f089133ad09d1a' },
 };
 // The namespaces each lane delivers (stubbed at Wave 0 by the lead; the lane replaces the file).

@@ -21,7 +21,8 @@ const FILES = [
   'prism-build/49-calc-docx.js', 'prism-build/49-calc-audit.js', 'prism-build/35-rta-tc.js', 'prism-build/39-prism-design.js',
   'prism-build/52-prism-matbal.js', 'prism-build/v5-report-host-patch.js', 'prism-build/v5-shell-host-patch.js', 'prism-build/v5-calc-host-patch.js',
   'prism-build/tests/v5-shapes.test.js', 'prism-build/tests/v5-names.test.js', 'prism-build/tests/v5-patches.test.js',
-  'prism-build/tests/v5-w0-units.test.js', 'prism-build/tests/report-snapshots.test.js', 'manifest.webmanifest',
+  'prism-build/tests/v5-w0-units.test.js', 'prism-build/tests/report-snapshots.test.js', 'prism-build/rebuild-check.js', 'manifest.webmanifest',
+  // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {
