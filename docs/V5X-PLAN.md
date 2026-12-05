@@ -2705,6 +2705,79 @@ Gates at Wave 0:
 - Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `help-shots --check`,
   `gui-sweep`, `ux-layout-check`, `wts3d-test`, server tests (no server change).
 
+##### 5.3/L1 — Hydraulics (lane, 2026-12-05, branch `v53/L1` from `v53/w0`)
+
+Built as planned (§5.3.6, K3a / K3b / K3c); owner decisions O53-1 … O53-8 at their defaults; fixture `v5x-53-3` untouched.
+- **`49-calc-hydraulics.js`** (`WTS_hydraulics` 1.0.0, data module, replaces the Wave-0 stub and leaves `__V5_STUBS`): `fitReadings`, `rheo`,
+  `pipe`, `annulus`, `circulate`, `surgeSwab` with the §5.3.5 shapes; R-DIAL, R-VEL, R-LAM (closed forms + Simpson-128 / bisection), R-NEWT (the
+  Newtonian pipe is the wellkill `_pipe` / `_fanning` copy, bit for bit — HYD-NEWT-ID), R-TURB, R-ECD, R-SURGE. `METHODS` (10 rows) also queued in
+  the 5.0 register (keys lower-cased there: `hydr.fit.powerlaw`, `hydr.bottomsup`, `hydr.surgeswab`); every row provisional or an assumption,
+  author + year only for the "(title to confirm)" works (O53-4). Test hook `_lam(geom, γN, τy, K, n, {simpson})`.
+- **`49-calc-circ.js`** (`WTS_circUi` 1.0.0 `mount` / `calc` / `surge` / `take` / `useVolume`, `window.calcCirc`, `window.calcCircSurge`): the
+  "Circulation hydraulics" card, tabs ① Circulate / ② Trip, three string rows + three hole / casing rows (bottom MD each; `WTS_tubulars`
+  selects), fluid Newtonian μ (default) / inline PV-YP (Bingham) / a saved fluid, MD → TVD linear or "Survey of the Well Performance well model",
+  "Take the strings and survey from the Well Performance well model", "Use the string volume above" (`applyCanonical` on `bu_vol`, then
+  `calcBottomsUp`), ECD profile chart, `WTS_state.hydraulics.{circulate, surge}`. Closed + `.rp-skip` until `circ_on`; ids `circ_*` only.
+- **`v53-host-patch.js`** `EDITS` = B1 (one step, `find` = `ANCHOR_B1`, appended marker + the planned mount line). Not applied to the committed
+  HTML (integrator); the page tests apply it in memory (`hostPatches:['v53']`).
+- **`49-calc-fluids.js`**: "Fluid Rheology" card after the brine card (ids `cmf_rh_*`, closed + `.rp-skip` until `cmf_rh_on`), fit rows, RSS table
+  with the best fit (information only), rheogram, the project list `wts_rheo_fluids` (Save as fluid / Load readings / Delete, ≤ 8, name ≤ 24,
+  escaped with a new local `_esc`, written with the `_lsSet` pattern of `49-calc-reptpl.js`), `window.calcRheology`, `WTS_complfluidsRheo`,
+  `WTS_state.hydraulics.fit`. The page's change listener sends `cmf_rh_*` to the card only, so a rheology edit never re-runs the cement / brine
+  calculation (FR3). Cement / brine engines, result boxes and `WTS_state.complfluids` deep-equal the frozen copy.
+
+Numbers (engine vs fixture, all within half a unit of the printed precision): HYD-FIT-1 PV 22, YP 12, τy 12.8136, n_p **0.719474**, K_p 0.408748,
+n_a 0.494936, K_a 1.428091, HB 2.1356 / 0.754449 / 0.309224; LAM-1 τw 21.87745 → 243.73 psi (Re_g 1,249.5); LAM-2 13.93526 → 155.250 psi; LAM-3
+15.14267 → 168.70 psi (Re_g 1,805.3); LAM-5 13.08895 → 157.168 psi, slot Bingham 19.45473 → 233.61, slot HB 10.84429 → 130.21; NA-1 NRe 1,207.76,
+0.00360970 psi/ft; NEWT-ID 84 gpm NRe 4,837.62 / f 0.0096020 / 182.76 psi (bit for bit with `WTS_wellkill_compute`, also at 31.5 gpm and on the
+casing below the packer); TURB-2 R-NEWT 0.0520000, R-TURB 0.0332925 (Re_g 122,777), ratio **0.64024**; ECD forward **10.302246**, reverse 10.298558,
+pump 312.418 psi; back pressure 200 → ECD 10.302246, EMW at bottom **10.686861** (W0-C2 10.6869), pump 512.418; bottoms-up 86.964 / 263.631 bbl,
+131.82 / 43.48 min; SURGE-1 v_ae 1.352090, τw 13.53058, Δp 162.471 psi, surge 10.312444 / swab 9.687556, v_max swab 36.5421 ft/min; HB Δp 135.140,
+surge EMW 10.259884.
+
+Deviations from the plan text (shipped code / honest closest):
+- n′ (R-TURB) is the ±1 % central difference taken on τw through the inverse map γN(τw) (two Simpson integrals, no re-solve) instead of on γN with
+  two more solves: the same derivative to O(δ²), and it keeps the HB laminar call at ≈ 0.24 ms (the γN form took ≈ 1.8 ms against the 1 ms budget).
+  A power law (τy = 0) takes n′ = n exactly.
+- The laminar end of the R-TURB blend is the friction factor of the exact laminar τw (pipe and annulus), not 16/Re_g / 24/Re_g; they agree within
+  1e-4 and the exact one keeps the laminar fixtures and a continuous blend (HF8).
+- Simpson bisection stops at |Δτw| < 1e-9·τw (plan), the closed-form Buckingham-Reiner bisection at 1e-12·τw (both ≤ 60 halvings).
+- `surgeSwab` takes an optional additive `sections:[{d2_in, d1_in, di_in?, L_ft}]` (Δp summed, each with its own v_ae; `vae` reported for the bottom
+  section) so the card can use its multi-section geometry; without it the frozen single-section form is unchanged (HS5 pins one section = single form).
+- `circulate` accepts a hole section deeper than the string (only the part above the string bottom is annulus); the trip tab reuses the circulate
+  geometry. `pipe` / `annulus` default roughness 0.0018 in when none is given (Newtonian only; the rheology models ignore it).
+- Restore-before-mount: W53-C6 holds (B1 mounts before the generic restore), so the fallback is only used on a second mount (values carried from the
+  old card, canonical) or a mount with no card on the page (the `wts_page_bottomsup` record read before tagging) — HC5.
+- `hydr.newtonian.pipe` / `.annulus` are registered `provisional` with `isDefault: true` (the default fluid of the card; no verified alternative
+  exists); `hydr.ecd` / `hydr.bottomsUp` are `assumption` rows. The pipe result keeps `verified: null` (the shipped method).
+
+Tests (34, each fails on `v53/w0` — checked by putting the four owned files back to the base and running the five files: 34 / 34 red):
+hydr-rheology 6 (HR1–HR6), hydr-flow 10 (HF1–HF10), hydr-surge 5 (HS1–HS5), hydr-circ 8 (HC1–HC8), fluids-rheo 5 (FR1–FR5).
+
+Gates (this branch; one process at a time, 4096 MB, help 6144 MB):
+- Round 9 rebuilt (LF), www synced; `node --check` of the extracted main script ok; smoke **360 / 360**; `rebuild-check.js` ok.
+- `--html`: the five lane files 34 / 34; v53-patch 3 / 3 (B1 is the planned edit), v53-names 1 / 1, v53-scope 3 / 3, methods-register 6 / 6,
+  d17-sprint 4 / 4, v5-shapes 9 / 9, v5-names 1 / 1, v5-patches 5 / 5, calc-wellkill 8, calc-review-pvt-wellkill 4, calc-g1 … g5 22 / 25 / 24 / 17 / 19,
+  calc-disp-scale 9, calc-v31-sweep 6, cheminj-page 9, units-f47 12, units-sweep 8, report-snapshots 2, review-units-reports 5, sidebar-nav 9,
+  calc-registry 6, v3-ux 16, help-page 11, help-guide-sync 6, help-course 6 — all green.
+- Expected reds (not this lane's files): **v53-shapes X53-4** "stubs queue no methods" — the assertion runs while the L2 page part is still a
+  stub and now sees the `hydr.*` rows this lane must register; it clears when 5.3/L2 merges (5 / 6 otherwise green). **int-v5 IV1** (stubs
+  `WTS_wk_dynamic`, `WTS_wp_wcd`, `WTS_wellperf_ext.wcd` left: L2). **help-content** 7 / 8: the `complfluids` guide is stale (reviewedSrc
+  `9d1cd367` → page source now `0499b60e`) and the `cmf_rh_*` controls are undocumented — the integrator documents them (or lists them in
+  `notDocumented`) and re-stamps; once B1 is applied the `bottomsup` guide goes stale the same way (`circ_*`).
+- `help-shots.js --check` run alone (owner memory decision, split form): 227 / 227 files, 8,180,962 B; 2 problems — `complfluids/view` d and p are
+  stale on the structural fingerprint (the closed card header); the integrator re-takes them with `--changed` or accepts them (O53-1 / §5.3.11; the
+  plan expected only `view-p`). `bottomsup` view shots will be stale the same way once B1 is applied.
+- `gui-sweep.js --route bottomsup,complfluids --workers 1` desktop and `--mobile` with B1 applied to the working copy (restored afterwards with
+  `git checkout`): 0 errors, 0 warnings, 1 cosmetic finding (complfluids Metric dual-unit cement / brine text, pre-existing). With the cards closed the
+  sweep reaches only their headers, so a Chromium script opened both cards at 1280 × 800 and 390 × 844: no page / console error, no horizontal page
+  scroll at 390 px, mount 4 ms, open + first calculation 16–20 ms (budget 100 ms), rheology fit 3 ms.
+- Budgets (container Node): HB laminar pipe / annulus ≈ 0.24 ms (≤ 1), turbulent ≤ 2 ms (HF10), circulate with 20 HB sections ≤ 40 ms (HC1), surge
+  table 12 speeds + 2 limits ≤ 60 ms (HS2).
+
+For the integrator: apply `v53-host-patch.js --apply`; help text for the two cards (bottomsup, complfluids guides; the `cmf_rh_*` / `circ_*` ids);
+the shared-engine line in CLAUDE.md (`WTS_hydraulics`, the accepted Newtonian copy) and the R-TURB discontinuity in the known limitations.
+
 
 ---
 
