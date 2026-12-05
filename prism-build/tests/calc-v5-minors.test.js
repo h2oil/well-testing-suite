@@ -104,6 +104,13 @@ module.exports = [
       assert.ok((run.aca.warnings || []).some((x) => x.code === 'TREND_REVERSED'), 'TREND_REVERSED warning');
       const html = app.win.PRiSM_dfit_ui.railRows ? app.win.PRiSM_dfit_ui.railRows().map((r) => r.join(': ')).join(' | ') : '';
       assert.ok(/k ≥ /.test(html) && !/between/.test(html), 'rail: ' + html);
+      // the DFIT ↔ build-up cross-check compares the one-sided bound one-sided (dfit_buildup-14 / -23)
+      const bu = app.toWin({ tests: [{ id: 'B1', status: 'interpreted', result: { final: { k: 0.003, pStar: 4500 }, chosen: { key: 'homogeneous' } } }], well: { h: 40, mu: 0.5 } });
+      const xc = app.win.PRiSM_dfit_buildupCheck(app.toWin({ pi: { value: null }, k: null, kLo: b.kLo, kHi: null }), bu);
+      assert.ok(xc.k && xc.k.compared && xc.k.oneSided === 'lo', JSON.stringify(xc.k || xc.reason));
+      assert.strictEqual(xc.k.consistent, true, 'build-up k 0.003 ≥ k_lo / 10');
+      assert.ok(/k ≥ .* \(one-sided bound\)/.test(xc.k.text), xc.k.text);
+      assert.strictEqual(app.win.PRiSM_dfit_buildupCheck(app.toWin({ pi: { value: null }, kLo: 1, kHi: null }), bu).k.consistent, false, 'k 0.003 below 1/10 differs');
     },
   },
   {
@@ -425,6 +432,12 @@ module.exports = [
       assert.strictEqual(String(app.el('a_Patm').value), '13.0', 'a typed value wins');
       app.el('a_Patm').value = '12.5'; B.set(null); app.flush(2);
       assert.strictEqual(String(app.el('a_Patm').value), '14.696', 'cleared → the page default');
+      // off-page change: adopt 12.2 on the page, leave, change the setting, come back → the field follows (it held an adopted value)
+      B.set(12.2); app.flush(2); assert.strictEqual(String(app.el('a_Patm').value), '12.2');
+      app.hook.nav('home'); app.flush(3); B.set(13.1); app.flush(2); app.hook.nav('aga3'); app.flush(5);
+      assert.strictEqual(String(app.el('a_Patm').value), '13.1', 'follows a change made while away');
+      app.hook.nav('home'); app.flush(3); B.set(null); app.flush(2); app.hook.nav('aga3'); app.flush(5);
+      assert.strictEqual(String(app.el('a_Patm').value), '14.696', 'cleared while away → default');
       B.set(12.2); app.hook.nav('home'); app.flush(2); w.WTS_units.setSystem('metric'); app.hook.nav('aga3'); app.flush(5);
       assert.near(parseFloat(app.el('a_Patm').value), 12.2 * 6.89476, 0.06, 'Metric kPa(a): ' + app.el('a_Patm').value);
       w.WTS_units.setSystem('imperial'); B.set(null);

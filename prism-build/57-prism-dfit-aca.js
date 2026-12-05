@@ -2644,7 +2644,7 @@
             if (!best) { out.reason = 'No interpreted build-up (with its own k) for this well.'; return out; }
             var dp = dfit.pi || {}, piV = fin(dp.value) ? dp.value : null;
             var dK = pos(dfit.k) ? dfit.k : null, dLo = pos(dfit.kLo) ? dfit.kLo : null, dHi = pos(dfit.kHi) ? dfit.kHi : null;
-            if (piV == null && dK == null && !(dLo && dHi)) { out.reason = 'The DFIT result has no p_i or k.'; return out; }
+            if (piV == null && dK == null && !dLo && !dHi) { out.reason = 'The DFIT result has no p_i or k.'; return out; }
             out.available = true;
             // 4.8.1 (audit dfit_buildup-11): a stored WTS_buildup.run analysis keeps the depth at analysis.depth (no input key); input.depth is the legacy test shape
             var f = best.result.final, depth = bu.depth && typeof bu.depth === 'object' ? bu.depth : bu.input && bu.input.depth ? bu.input.depth : null;
@@ -2679,6 +2679,12 @@
             } else if (dK) {
                 K.compared = true; K.ratio = dK / bk; K.consistent = K.ratio >= 1 / kf && K.ratio <= kf;
                 K.text = 'Build-up k ' + fmtSig(bk, 3) + ' md vs DFIT k ' + fmtSig(dK, 3) + ' md: ratio ' + fmtSig(K.ratio, 2) + ' — ' + (K.consistent ? 'consistent' : 'differ') + ' (tolerance: a factor ' + fmt(kf, 0) + ').';
+            } else if (dLo || dHi) {
+                // 5.0 (audit dfit_buildup-14 / -23): a one-sided DFIT bound is compared one-sided (it was filled into a closed "range")
+                K.compared = true; K.oneSided = dLo ? 'lo' : 'hi';
+                K.consistent = dLo ? bk >= dLo / kf : bk <= dHi * kf;
+                K.text = 'Build-up k ' + fmtSig(bk, 3) + ' md vs DFIT k ' + (dLo ? '≥ ' + fmtSig(dLo, 3) : '≤ ' + fmtSig(dHi, 3)) + ' md (one-sided bound) — ' +
+                    (K.consistent ? 'consistent' : 'differ') + ' (tolerance: the bound widened ×' + fmt(kf, 0) + ').';
             } else K.text = 'k not compared: the DFIT has no k.';
             // kh/μ when the DFIT after-closure radial analysis gives it (kh/μ needs neither h nor μ of the DFIT): build-up kh / μ of its well
             var bmu = bu.well && pos(+bu.well.mu) ? +bu.well.mu : null, bkh = pos(f.kh) ? f.kh : (bk && bu.well && pos(+bu.well.h) ? bk * +bu.well.h : null);

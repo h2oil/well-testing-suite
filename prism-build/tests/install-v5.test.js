@@ -108,6 +108,8 @@ module.exports = [
       assert.strictEqual(S.cacheable({ status: 200, type: 'basic', headers: hdrs({ 'content-type': 'application/json; charset=utf-8' }) }, 'static'), false, 'JSON');
       assert.strictEqual(S.cacheable({ status: 200, type: 'basic', headers: hdrs({ 'content-type': 'application/manifest+json' }) }, 'static'), true, 'manifest JSON type');
       assert.strictEqual(S.cacheable({ status: 303, type: 'basic', headers: hdrs({}) }, 'static'), false, '303');
+      assert.strictEqual(r(B + 'help/img/manifest.json').help, true, 'help JSON is a help asset');
+      assert.strictEqual(S.cacheable({ status: 200, type: 'basic', headers: hdrs({ 'content-type': 'application/json' }) }, 'static', true), true, 'help/ JSON stays cacheable (offline Help)');
       assert.ok(/WTS_SW_STATUS/.test(fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8')), 'status message');
     },
   },

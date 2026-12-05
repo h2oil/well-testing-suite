@@ -99,13 +99,13 @@ function route(req) {
     return { kind: 'bypass', why: 'not-app-asset' };
 }
 
-function cacheable(resp, kind) {
+function cacheable(resp, kind, help) {
     if (!resp || resp.status !== 200 || !(resp.type === 'basic' || resp.type === 'cors' || resp.type === 'default' || resp.type === undefined)) return false;
     if (resp.redirected) return false;                                         // 5.0: a redirect (303 …) is never stored under the asked URL
     var cc = (resp.headers && resp.headers.get && resp.headers.get('cache-control')) || '';
     if (/no-store|private/i.test(cc)) return false;
     var ctj = (resp.headers && resp.headers.get && resp.headers.get('content-type')) || '';
-    if (/json/i.test(ctj) && !/manifest\+json/i.test(ctj)) return false;       // 5.0: JSON answers (API) are never cached; the web manifest is
+    if (/json/i.test(ctj) && !/manifest\+json/i.test(ctj) && !help) return false;   // 5.0: JSON answers (API) are never cached; the web manifest and help/ JSON are
     if (kind === 'shell') {
         var ct = (resp.headers && resp.headers.get && resp.headers.get('content-type')) || '';
         if (ct && !/text\/html/i.test(ct)) return false;
@@ -175,7 +175,7 @@ function handleCacheFirst(req, r, cacheName) {
         return cache.match(r.key).then(function (hit) {
             if (hit) return hit;
             return fetchFresh(r.kind === 'lib' ? r.key : req, r.kind).then(function (resp) {
-                if (cacheable(resp, r.kind)) return cache.put(r.key, resp.clone()).then(function () { return resp; });
+                if (cacheable(resp, r.kind, !!r.help)) return cache.put(r.key, resp.clone()).then(function () { return resp; });
                 return resp;
             });
         });
