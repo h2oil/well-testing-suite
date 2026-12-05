@@ -1076,6 +1076,18 @@ Deviations from the plan text (shipped code wins):
 - **Well delete.** No well-delete event exists (Wave-0 note): run/<id>.* is cleared for ids that left `detail.list`; a missing list clears nothing.
 - **Unit independence (Wave-0 note).** RS3 uses `oilgas` and `h2sroe` (registry page with ⚠ notes at its defaults), canonically re-collected
   routes; the four auto-report routes are hashed as shown.
+- **Job snapshots: methods.** A job model's `methods` are the register entries of every page it reports (the union of its sections' routes,
+  PRiSM sections → `prism`); the plan's `list({usedBy: route})` would give none for route `job` (RS5 on the real register: `hydrate`).
+- **Opening a project without `runs`.** 29 calls a module's `write` only when the file has the module, so `run/*` is also cleared on
+  `wts:project-loaded` unless `runs` was loaded or kept (H3), and never for a well switch (`source:'well'`); otherwise a device's snapshots of
+  well `w1` would travel into another project's file (RS7).
+- **Verify number format.** JSON values are read with `WTS_numFormat.parse(text, snap.decimalComma)` (the export's format, not the current
+  setting); `fromReportModel` gets `{unitSystem, decimalComma}` of the snapshot (a seam for lane 5.1/L1's grid builder).
+- **Templates.** A device-library template can be the Quick Report default (`_rtLoad` accepts library ids, T4). The Check-report note says
+  what is not detected (cell and snapshot edited alike with every hash recomputed, T12). The block chooser shows an exclude list as the
+  include set it gives. `format:'pdf'` in "Download at once" mode exports the page PDF instead of the workbook.
+- **Page footer fingerprint.** With a page default template the PDF / .docx body shows only the chosen blocks, while the 5.0 footer
+  fingerprint still covers the whole canonical page (Check report recomputes the whole page). Not changed in 5.1 (5.0 behaviour).
 
 Measured (vm harness): SHA-256 ≈ 42 MB/s (1 MB in 24 ms; target ≥ 20 MB/s in Chromium); snapshot of `oilgas` 7–16 ms, of the Well Performance
 oil example 48–62 ms (target 50 ms: two page collections, the shown model and the canonical one — over the target in two of three runs);
@@ -1087,9 +1099,10 @@ merged): the grid builders / reader themselves, the deflated re-save (VF6) and t
 on the double); the auto-report workbook download returns false without the writer. `int-v5` IV1 stays red until L1 replaces its stubs.
 
 Tests: reptpl 13, runsnap 12, verify 10, autoreport 8 (43; every test fails on `v51/w0`). Gates run: node --check, smoke 355 / 355, the four
-files `--sources` and `--html`; with the patch applied to the built HTML: report-snapshots, report-v5, docx, audit, store-project,
-store-migrate, platform-multiwell, acct-cloud, testlog-report, sidebar-nav, v5-patches green; wellperf-studies / -wells / -page / -cases,
-welldyn-page / -int / -rec, buildup-page / -integration, dfit-ui / -integration green; welldyn-validate --gate ok. No server change.
+files `--sources` and `--html`; with the patch applied to the built HTML (`--html --integration --workers 1`): `store-*` 17, `report-*` 20,
+docx 3, audit 6, `v5-*` 48, platform-multiwell 12, acct-cloud 27, `testlog-*` 29, sidebar-nav 9 green; on the built HTML: `dfit-*` 263,
+`buildup-*` 195, `welldyn-*` 178, `wellperf-*` 345 (two shards) green; welldyn-validate --gate ok. `int-v5` IV1 red until lane 5.1/L1 merges
+(by design). Server tests not run (no server change).
 
 ---
 
