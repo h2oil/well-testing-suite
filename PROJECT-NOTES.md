@@ -12,7 +12,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   load, tubing VME / SF) with the seal-travel envelope over all steps (space-out), annulus temperatures on the concentric completion
   (`annulusTemps`, conduction-only annuli, U per section, explicit "Use these U values on Well Performance"), steps from the Test Data Sheet, and tab ④
   of the Well Integrity page (`WTS_integrity_ext.tsf`). Every method provisional (D17); fixture T52-* / A52-NET reproduced; tests integ-tsf / integ-annt /
-  integ-tsfui (20). Records: docs/V5X-PLAN.md §5.2.14 "Lane 5.2/L2".
+  integ-tsfui (21). Records: docs/V5X-PLAN.md §5.2.14 "Lane 5.2/L2".
 
 ---
 
