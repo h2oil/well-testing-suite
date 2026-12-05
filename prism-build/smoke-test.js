@@ -80,7 +80,19 @@ ctx.window.document = ctx.document;
 ctx.window.navigator = ctx.navigator;
 ctx.window.localStorage = ctx.localStorage;
 
-const src = fs.readFileSync(path.join(__dirname, '.tmp', 'wts-main.js'), 'utf8');
+// 5.0 Wave 0 (health-15): extract the main script from the built HTML here (a fresh checkout has no .tmp extract and a
+// stale one hid rebuilds); the extract is still written to .tmp/wts-main.js for `node --check`. `--main <file>` loads a given file.
+function extractMain() {
+  const mi = process.argv.indexOf('--main');
+  if (mi !== -1 && process.argv[mi + 1]) return fs.readFileSync(process.argv[mi + 1], 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'well-testing-app.html'), 'utf8');
+  const m = html.match(/<script>\s*\/\* ═+\s*WELL TESTING SUITE([\s\S]+?)<\/script>/);
+  if (!m) { console.error('[FAIL] main script not found in well-testing-app.html'); process.exit(1); }
+  const out = '/* ═══ WELL TESTING SUITE' + m[1];
+  try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); fs.writeFileSync(path.join(__dirname, '.tmp', 'wts-main.js'), out, 'utf8'); } catch (e) {}
+  return out;
+}
+const src = extractMain();
 try {
   vm.runInContext(src, ctx, { filename: 'wts-main.js' });
   console.log('[ok] main script loaded without throwing');
