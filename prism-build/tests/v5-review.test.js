@@ -60,7 +60,10 @@ module.exports = [
         const page = W.WTS_aga3_compute(app.toWin(Object.assign({}, inp, { hw: W.WTS_units.convertCategory(100, 'pressureSmall60', 'metric', 'imperial') })));
         const sheet = W.WTS_aga3_compute(app.toWin(inp));
         assert.ok(sheet && sheet.ok !== false, 'AGA-3 ok');
-        assert.strictEqual(JSON.stringify(sheet.Qv_mscfd !== undefined ? sheet.Qv_mscfd : sheet.q), JSON.stringify(page.Qv_mscfd !== undefined ? page.Qv_mscfd : page.q), 'same rate as the AGA-3 page given the same 100 mbar');
+        assert.ok(sheet.ok && Number.isFinite(sheet.Qmscfd) && sheet.Qmscfd > 0, 'AGA-3 rate (Qmscfd) is a finite number: ' + sheet.Qmscfd);
+        assert.strictEqual(sheet.Qmscfd, page.Qmscfd, 'same rate as the AGA-3 page given the same 100 mbar');
+        const old = W.WTS_aga3_compute(app.toWin(Object.assign({}, inp, { hw: W.WTS_units.convertCategory(100, 'pressureSmall', 'metric', 'imperial') })));
+        assert.ok(old.Qmscfd < sheet.Qmscfd, 'the 39.2 °F basis read low: ' + old.Qmscfd + ' < ' + sheet.Qmscfd);
       } finally { W.WTS_units.setSystem('imperial'); }
     },
   },

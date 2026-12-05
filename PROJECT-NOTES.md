@@ -105,7 +105,9 @@ against the re-recorded baseline (ratio 9.82 ≤ 12.68). GUI sweep, whole app (6
 passes, --workers 2): desktop 0 errors, 3 warnings, 9 cosmetic, 9 info; --mobile 0 errors, 3 warnings, 9 cosmetic, 19 info. Warnings: "no
 visible effect" of PRiSM Clear events and Mini WellOS Clear on an empty list and of Help home on the Help home view (nothing to do);
 the simulator 2D "More" menu partly off-screen at 390 px (Round 7, not a 5.0 file); the offline check "page.reload net::ERR_FAILED" — a
-sweep artefact: a direct Playwright probe of the same build (worker active and controlling, shell cached) reloads offline and boots. Cosmetic:
+sweep artefact: the sweep's static server answers every file with Cache-Control: no-store, which sw.js by design never caches, so
+  the shell is not stored; a Playwright probe of the same build served without that header (worker active and controlling, shell cached)
+  reloads offline and boots, also after only 2.5 s and with the sweep's route interception. Cosmetic:
 imperial companions / field units in Metric (complfluids, flare, flowline, h2sroe, historian, prism, proving, wellkill, wts), as at 4.8. No
 4.8 whole-app report was kept, so the comparison is by kind: no error, no NaN finding; every warning is benign or pre-5.0.
 
