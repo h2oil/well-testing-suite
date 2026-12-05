@@ -208,17 +208,17 @@
         if (!body) return;
         var h = '<div id="tl_root">';
         h += '<div class="card"><div class="card-title">① Set-up</div><div class="fg">' +
-            _sel('tl_oilmode', 'Oil reading', [['meter', 'Meter readings (cumulative, bbl)'], ['rate', 'Rate (STB/d)']], 'meter') +
+            _sel('tl_oilmode', 'Oil reading', [['meter', 'Meter readings (cumulative, ' + _ulab('volumeReading', 'bbl') + ')'], ['rate', 'Rate (' + _ulab('liquidRate', 'STB/d') + ')']], 'meter') +
             _fg('tl_mf', 'Meter factor', 1, ' min="0.5" max="1.5"') + _fg('tl_shrink', 'Shrinkage factor', 1) + _fg('tl_api', 'Oil gravity (observed, °API)', '') +
             _fg('tl_thyd', 'Hydrometer temperature (°F)', 60) + _fg('tl_tline', 'Oil line / meter temperature (°F)', 60) +
             '<div class="fg-item"><label for="tl_gross"><input type="checkbox" id="tl_gross"> Oil meter reads gross liquid (two-phase separator: BS&amp;W gives the water)</label></div>' +
-            _sel('tl_gasmode', 'Gas reading', [['orifice', 'Orifice (hw, static, T)'], ['rate', 'Rate (Mscf/d)']], 'orifice') +
+            _sel('tl_gasmode', 'Gas reading', [['orifice', 'Orifice (hw, static, T)'], ['rate', 'Rate (' + _ulab('gasRateSmall', 'Mscf/d') + ')']], 'orifice') +
             _fg('tl_D', 'Meter run ID (in)', 4.026) + _fg('tl_d', 'Orifice bore (in)', 2) + _fg('tl_sg', 'Gas gravity (air = 1, real)', 0.65) +
             _fg('tl_co2', 'CO2 (mol %)', 0) + _fg('tl_h2s', 'H2S (mol %)', 0) + _fg('tl_n2', 'N2 (mol %)', 0) +
             _fg('tl_patm', 'Local atmospheric pressure (psia; blank = site setting, else 14.696)', '') + _fg('tl_mu', 'Gas viscosity (cP; blank = 0.012)', '') + _fg('tl_k', 'Isentropic exponent k (blank = 1.3)', '') +
             _sel('tl_pc', 'Pseudo-criticals', [['standing', 'Standing (AGA-3 page default)'], ['sutton', 'Sutton']], 'standing') +
             _fg('tl_sand_id', 'Flowline ID for the sand erosion check (in; blank = no check)', '') +
-            _sel('tl_watmode', 'Water reading', [['bsw', 'From the BS&W of a liquid meter'], ['meter', 'Water meter readings (bbl)'], ['rate', 'Water rate (bbl/d)']], 'bsw') +
+            _sel('tl_watmode', 'Water reading', [['bsw', 'From the BS&W of a liquid meter'], ['meter', 'Water meter readings (' + _ulab('volumeReading', 'bbl') + ')'], ['rate', 'Water rate (' + _ulab('liquidRate', 'bbl/d') + ')']], 'bsw') +
             '</div></div>';
         h += '<div class="card"><div class="card-title">Tolerances and clean-up criteria (your criteria — not a standard)</div><div class="fg">' +
             _fg('tl_win', 'Stability window (rated rows)', 3, ' min="2"') + _fg('tl_tol', 'Stability tolerance (± %)', 5) + _fg('tl_gap', 'Largest time gap (h)', 2) +

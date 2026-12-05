@@ -314,6 +314,7 @@ module.exports = [
       // higher count fails: route it through the units layer or add it here with a reason.
       const ALLOW = {
     "chokeflow": { c: {"MSCFD":1}, why: "formula caption Q(MSCFD) = … (field-unit correlation)" },
+    "testlog": { c: {"lb":2,"bbl":2}, why: "sand concentration lb/1000 bbl: no metric category (5.0 Test Data Sheet)" },
     "turbmeter": { c: {"psig":1,"psi":3,"psia":5}, why: "API MPMS 5.3 basis note (field-unit formula)" },
     "proving": { c: {"°F":7,"psi":3}, why: "imperial companions of metric values (dual)" },
     "sepqc": { c: {"STB":1,"bbl":1}, why: "GOR-per-STB definition note" },
@@ -322,7 +323,7 @@ module.exports = [
     "flowline": { c: {"psig":1,"STB":1}, why: "PSV set point companion and FVF (rb/STB) companion" },
     "lineheat": { c: {"°F":1,"psi":1}, why: "the \"7 °F per 100 psi\" rule name" },
     "pipesz": { c: {"lb":1,"ft³":1}, why: "API RP 14E formula note (ρ in lb/ft³)" },
-    "prism": { c: {"psia":9,"STB":11,"Mscf":5,"ft":4,"psi":15,"psig":1,"bbl":4,"MMscf":1,"scf":1,"°F":1,"SCF":2}, why: "PRiSM is field-unit only (#prism_units_note) and its import unit selects" },
+    "prism": { c: {"psia":9,"STB":11,"Mscf":5,"ft":4,"psi":15,"psig":1,"bbl":4,"MMscf":1,"scf":1,"°F":2,"SCF":2}, why: "PRiSM is field-unit only (#prism_units_note) and its import unit selects; 5.0: the material-balance PVT temperature" },
     "oilgas": { c: {"STB":1,"Mscf":1,"psia":1,"inH2O":2,"psi":1}, why: "Send-to-PRiSM rate fields (PRiSM field units) and the AGA inH2O basis note" },
     "solgor": { c: {"psig":2,"psia":1,"°F":1}, why: "correlation note (Ps psia, Ts °F, 100 psig separator)" },
     "wellperf": { c: {"psi":2,"STB":15,"ft²":1,"psig":1,"psia":3,"Mscf":11,"ft":1}, why: "lift-curve / PVT table export in field units by design, Fetkovich / LIT coefficients in field units, earth diffusivity (no category), survey pressure basis select" },

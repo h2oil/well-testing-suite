@@ -5609,14 +5609,8 @@ const WTS_shell = (function () {
         return true;
     }
     let swShell = null;
-    function offlineText() {
-        const O = window.WTS_offline;
-        if (!O || typeof O.state !== 'function') return 'Not available here (the app files are on this device).';
-        const s = O.state().status;
-        if (swShell === true) return 'Offline ready: the app page is stored on this device.';
-        if (/^off:/.test(s)) return 'Offline copy off (' + s.slice(4) + ').';
-        return s === 'registered' ? 'Service worker registered; the app page is being stored.' : 'Offline copy: ' + s + '.';
-    }
+    let offlineText = () => 'Not available here (the app files are on this device).';
+// (web only — stripped from the iOS bundle)
     function swStatus() {
         try {
             const sw = navigator.serviceWorker, c = sw && sw.controller;
@@ -126784,7 +126778,6 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
 // ─── BEGIN 48-calc-help-metering ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help content: Metering & Chokes. Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
-// (x: exact, the line is only the mark, a table cell), call-out 'sel~n'.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -126851,7 +126844,7 @@ steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the
 'Select **Select Plate**. The page updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
 { t: 'Plan plate changes with the **Plate-Change Points** table ③.', shot: 'tbl' }],
 inputs: ['Target gas rate~op_q~q~5000~At the base conditions.', 'Meter run internal diameter~op_D~L~4.026',
-'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Local atmospheric pressure~op_patm~A~14.696', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
+'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Local atmospheric pressure~op_patm~b', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
 'CO2~op_CO2~~0.5 %', 'N2~op_N2~~1.0 %~Not in the Z correction.', 'H2S~op_H2S~~0 %', 'Transmitter range, 0 to~op_urv~d~200~DP cell upper range value.',
 'Low limit~op_lo~~20 %', 'High limit~op_hi~~80 %', 'Design differential~op_des~~50 %~Where the target rate should sit.',
 'Base temperature~op_Tb~t~60~Follows the header Std setting.', 'Base pressure, absolute~op_Pb~b~14.696'],
@@ -126928,7 +126921,7 @@ related: ['chokeperf'],
 shots: [Sv('Choke Size Conversions page', ['#cc_64~1', '#pgBody .dtable~2'])]
 }),
 chokeperf: Gd('chokeperf', '84c233e6', {
-notDocumented: [{ id: 'ck_calc', why: 'Calculate button: optional, the page updates on every change (step 6)' }],
+notDocumented: [{ id: 'ck_calc', why: 'Calculate button: optional, the page updates on every change (step 6)' }, { id: 'ck_patm', why: 'site atmosphere, blank = 14.696' }],
 purpose: 'Critical-flow check, gas and multiphase rate through a [[glossary#bean|bean]], and a bean-up plan.',
 what: ['Gas: nozzle equation, k and Z from [[gaspvt]]. Oil wells: four correlations. The [[glossary#sithp|SITHP]] gives the next beans.'],
 when: ['Planning the next bean change.', 'Checking the bean flows critical.'],
@@ -126990,7 +126983,7 @@ shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
 Sr('Selected meter box', ['#tm_res .rbox .rrow:nth-child(5)~3'], { target: '#tm_res .rbox', setup: W('tm_res').concat({ scroll: '#tm_res' }) })]
 }),
 proving: Gd('proving', '555e665b', {
-notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, B('pv_calc', 6)],
+notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, { pattern: '^pv_u_', why: 'Rate Uncertainty inputs' }, B('pv_calc', 6)],
 purpose: 'Meter factor from prover runs, repeatability, CTL and CPL, and the net standard volume ticket.',
 what: ['Average data method, MPMS 4.8 repeatability, the ticket, and the [[oilgas]] chain factor by factor.'],
 when: ['Proving the oil meter.', 'Checking a ticket.'],
@@ -127006,7 +126999,7 @@ outputs: ['Meter Proving~Meter factor, repeatability.', 'Net Standard Volume~IV 
 verdicts: ['✓~is within the~Repeatability inside the MPMS 4.8 limit.', '✗~exceeds the~Do more runs or find the cause.', '✓~Meter factor changed~Within the change limit.',
 '⚠~Meter factor changed~Beyond the limit: check the meter.', '✓~rounded to the API MPMS 12.2~Rounded per MPMS 12.2.', '⚠~rounding is off~Unrounded values.',
 '✓~Same chain and factors~The Oil & Gas Rate chain.', '✗~At least three prover runs~Too few runs.', '✗~No meter factor~Prove the meter or type a factor.',
-'⚠~is outside the~Density does not fit the group.'],
+'⚠~is outside the~Density does not fit the group.', '⚠~Screening estimate~±U95 is provisional.'],
 verdictCases: [{ pv_iv2: '49.99', pv_prev: '1.003', pv_round: false }, { pv_iv3: '', pv_iv4: '', pv_iv5: '', pv_amf: '' }, { pv_prev: '1.01' }, { pv_grp: 'gasoline' }],
 example: { title: 'The default five runs', setup: ['Crude, {{50|volume}} prover, runs near {{78|temperature}}.'],
 result: ['MF 1.0012; repeatability 0.0400 % ✓.', 'NSV {{6188.04|volume|2}}; audit rate {{97.72|liquidRate|2}}.'],
@@ -127018,7 +127011,7 @@ shots: [Sv('Meter Proving page', ['#pv_grp~1', '#pv_api~2']),
 Sr('Net Standard Volume ticket', ['#pv_res .rbox:nth-child(3) > div:last-child~3'], { target: '#pv_res .rbox:nth-child(3)' })]
 }),
 sepqc: Gd('sepqc', 'cb6bb644', {
-notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, B('sq_calc', 6)],
+notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, { pattern: '^sq_(u|mp|sqw|b[pt][ml]$)', why: 'Rate Uncertainty and Meter Reconciliation inputs' }, B('sq_calc', 6)],
 purpose: 'Corrects the gas rate and [[glossary#gor|GOR]] for the laboratory and checks the sample bottles (API RP 44).',
 what: ['Laboratory gravity and Z, shrinkage, GOR on both bases, then each bottle and the duplicates.'],
 when: ['Before samples go to the laboratory.', 'Laboratory gravity differs from the meter.'],
@@ -127037,7 +127030,7 @@ verdicts: ['✓~Recombine the separator gas~The GOR for the laboratory.', '✓~o
 '⚠~not at separator temperature~Indicative only.', '✗~below separator pressure~Gas lost from the sample.',
 '✗~above separator pressure~Free gas or no equilibrium.', '⚠~no laboratory saturation~Not measured yet.', '⚠~only checked for oil~Not checked.',
 '✗~differ by~Resample.', '⚠~Fewer than two~No duplicate pair.', '⚠~change the gas rate by~Report the corrected GOR.',
-'✗~check(s) failed~Resample or reject those bottles.', '⚠~No check failed~Review the warnings.'],
+'✗~check(s) failed~Resample or reject those bottles.', '⚠~No check failed~Review the warnings.', '⚠~Screening estimate~±U95 is provisional.', '✓~standard conditions agree~Same base.'],
 verdictCases: [{ sq_sgf: '0.75' }, { sq_bpo1: '400', sq_bto1: '120' }, { sq_bps2: '520', sq_bps3: '470', sq_bsg3: '0.80', sq_bpo2: '560' }, { sq_bps1: '', sq_bsg4: '', sq_bps2: '400' }, { sq_bps1: '600' }],
 example: { title: DEF, setup: ['{{500|pressureG}}, {{5000|gasRateSmall}}, {{2000|liquidRate}}, meter gravity 0.70.'],
 result: ['Gas rate −3.09 % to {{4845.6|gasRateSmall|1}}; S 0.9350.', 'Recombine at {{2422.8|gor|1}} of separator liquid.'],
@@ -127059,7 +127052,6 @@ Sr('Recombination GOR box', ['#sq_res .rbox:nth-child(3) .rrow:nth-child(2)~2'],
 // ─── BEGIN 48-calc-help-overview ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // prism-build/48-calc-help-overview.js — Help content: Overview (docs/HELP-GUIDE-PLAN.md §4.2, WP-C1).
-// Data only. The factory runs on the first Help open (WTS_help.load()).
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -127361,10 +127353,8 @@ function view(alt, co) { return { id: 'view', view: 'both', alt: alt, caption: '
 function res(target, alt, caption, co, setup) { var o = { id: 'res', view: 'desktop', target: target, alt: alt, caption: caption }; if (co) o.callouts = co; if (setup) o.setup = setup; return o; }
 function crop(id, target, alt, caption, co) { return { id: id, view: 'desktop', target: target, alt: alt, caption: caption, callouts: co }; }
 function open(t) { return { t: 'Select **' + t + '** in **Production & Reservoir**.', shot: 'view' }; }
-// hub members (plan §2.1): one note per guide
 function hub(t) { return { t: 'Open the **Well Performance** hub in **Production & Reservoir**, then the **' + t + '** tab.', shot: 'view' }; }
 
-// DFIT shot recipes
 function df(id, t, c, n, more) {
   return { id: id, view: 'desktop', target: t, alt: c, caption: c,
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
@@ -127500,10 +127490,8 @@ var solgor = {
   crop('calc', '#pgBody .cols-2 > div > .card:first-child', 'Inputs and Calculate', 'Inputs', [sel(1, '#sg_p'), sel(2, '#pgBody .btn-primary')]), res('#sg_res .rbox', 'Solution GOR Results: Rs by both correlations', 'Default inputs', null, [{ click: '#pgBody .btn-primary' }, { waitFor: '#sg_res .rbox' }])]
 };
 
-// Well Performance (plan §14)
 function W(l, id, d, t) { return inp(l, 'wp_' + id, d, t); }
 function ws(id, t, alt, ex, more) { return { id: id, view: 'desktop', target: t, alt: alt, caption: alt, setup: [{ click: '#wp_steps [data-ex=' + ex + ']' }].concat(more || []) }; }
-// B shots: a step, an optional Job (wpJob: click, then wait for `done`), the target scrolled to the top under the hidden step bar
 function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   var j = { done: done }; if (click) j.click = click;
   var o = ws(id, t, alt, ex, [{ click: '#wp_steps [data-step="' + n + '"]' }].concat(pre || [], [{ action: 'wpJob', args: j }, { scroll: sc || t }]));
@@ -127796,7 +127784,7 @@ var buildup = {
   { pattern: '^bu_(a_(paste|gunit|dayfirst|wcond|cd|co|cg|cw|ch)|pd_.*|hist_(date|cumo|cumg))$', why: 'allocation options' },
   { pattern: '^bu_(re|rs|api|mo|bw|muw|alloc_acc|drift|well_prism)$|^bu_cmp_', why: 'Drainage radius (row above); optional data' },
   { pattern: '^bu_(adv|rep_detail|t_(enabled|base|basevar|confirm|price))$|^bu_[dis]_|^bu_sr_', why: 'Settings: calibrated defaults' },
-  { pattern: '^bu_(cancel|test_sel|val_run)$|^bu_qa_|^bu_dlg_(x|model|time|cancel|ok)$|^bu_so_(role|ok|unsign)$|^bu_ai_(deid|free|dl)$', why: 'result tools, rest of the dialog' }],
+  { pattern: '^bu_(cancel|test_sel|val_run)$|^bu_qa_|^bu_dlg_(x|model|time|cancel|ok)$|^bu_so_(role|ok|unsign|ack)$|^bu_ai_(deid|free|dl)$', why: 'result tools, rest of the dialog' }],
   outputs: [o('Summary', 'Latest and baseline skin, change, k, labels, onset.'), o('Build-up tests', 'Per test: IARF grade, k, S, S_err, C, model.'),
   o('Trend and alerts', 'Skin, k, p* and PI against time.'), o('Automated rule-based review', 'Findings and an evidence check.')],
   verdicts: [vd('✓', 'samples from', 'Gauge data read.'), vd('✓', 'days of allocation', 'Allocation read.'), vd('⚠', 'lines skipped', 'Check those lines.'),
@@ -127831,7 +127819,6 @@ return { guides: { prism: prism, oilgas: oilgas, solgor: solgor, wellperf: wellp
 // ─── BEGIN 48-calc-help-safety ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // prism-build/48-calc-help-safety.js — Help content: Test System Safety (docs/HELP-GUIDE-PLAN.md §4, WP-C6).
-// Data only; the factory runs on the first Help open. Rows: input 'label~id~cat~def~text' (id after the guide's px), output 'label~text', verdict 'mark~match~text'.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -128405,7 +128392,6 @@ shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res
 // ─── BEGIN 48-calc-help-start ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // prism-build/48-calc-help-start.js — Help content: Getting started, "How do I…" tasks, glossary, FAQ and the keyboard
-// appendix (docs/HELP-GUIDE-PLAN.md §4.7, §4.8, WP-C1). Data only (no WTS_calcRegistry page); the factory runs on the first Help open.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -128629,7 +128615,6 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'chem', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig'], build: function () {
 var FU = ' in **Fluids & Utilities**.', AT = 'Absolute temperature, not °F.', EL = ['gensz', 'cablesz', 'vdrop', 'elec'];
-// L: inputs as 'id=label|text;…'
 function I(l, id, t) { var o = { label: l }; if (id) o.id = id; if (t) o.text = t; return o; }
 function O(l, t) { return { label: l, text: t }; }
 function V(m, k, t) { return { mark: m, match: k, text: t }; }
@@ -128823,15 +128808,12 @@ shots: S('Analog Signal', ['#as_type', '#as_lo']) })
 // ─── BEGIN 48-calc-help-welltest ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // prism-build/48-calc-help-welltest.js — Help content: Well Test & Flowlines (docs/HELP-GUIDE-PLAN.md §4, WP-C3).
-// Data only (no WTS_calcRegistry page). The factory runs on the first Help open (WTS_help.load()); nothing runs at load.
-// Routes: wts (the simulator reference, in parts), bottomsup, casing, flowline, lineheat, pipesz.
-// The wts parts describe the simulator of release 4.1.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['wts', 'bottomsup', 'casing', 'flowline', 'lineheat', 'pipesz'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['wts', 'testlog', 'bottomsup', 'casing', 'flowline', 'lineheat', 'pipesz'], build: function () {
 var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
@@ -128939,6 +128921,34 @@ wts: {
       what: ['2D: a schematic with live values and a Levels & Pressures strip; select a tank valve to work it.',
         '3D: camera views, Colour overlays (Phase, Pressure, Temperature, Erosion), labels; needs WebGL 2, else 2D with **Retry** and **Use 2D**.'] },
   ],
+},
+
+testlog: {
+  route: 'testlog', reviewed: 'v5.0', reviewedSrc: '00000000', units: 'dual',
+  keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability'],
+  notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }],
+  purpose: 'Test readings turned into net rates, GOR and cumulatives per flow period, with stability and data checks.',
+  what: ['One row per reading. A period gives its net rates, GOR and volumes; checks flag gaps, frozen gauges and gauge disagreement.'],
+  when: ['During the test: is the period stable?', 'After it: periods for the report, [[prism]] and [[gasdeliv]].'],
+  steps: [
+    { t: 'Select **Test Data Sheet** in **Well Test & Flowlines**.' },
+    { t: 'Fill **Set-up** ①: oil and gas reading, meter factor, shrinkage.' },
+    { t: 'Type or paste a row per reading in **Readings** ②; mark the events.' },
+    { t: 'Read the periods and checks; use **Hand-offs** ⑥.' },
+  ],
+  inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, BS&W, sand.' },
+    { label: 'Tolerances', text: 'Your stability and clean-up criteria, not a standard.' }],
+  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).' }],
+  verdicts: [{ mark: '✓', match: 'No data-check', text: 'No gap, frozen gauge or gauge disagreement found.' }],
+  example: { title: 'One hour on the oil meter',
+    setup: ['50 bbl, meter factor 1, 35 °API at 60 °F, BS&W 2 %, shrinkage 0.95.'],
+    result: ['**1,117.2 STB/d** net oil.'],
+    check: { kind: 'compute', fn: 'WTS_testlog.compute', tol: 1e-6, input: [{ t: 0, bsw_pct: 2, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 } }],
+      expect: { 'rows.0.oil_stbd': 1117.2 } } },
+  tips: ['Log the separator conditions on the sample row: the report lists them.'],
+  pitfalls: ['Stable means within your tolerance: advice, not a criterion.'],
+  noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
+  related: ['oilgas', 'aga3', 'prism'],
 },
 
 bottomsup: {
@@ -158238,8 +158248,6 @@ pipesz: {
 // ─── BEGIN 49-calc-help-print ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // 49-calc-help-print.js — printable User Guide (HELP-GUIDE-PLAN §5): renderBook, Print menu, iOS reader. Cap 15 kB.
-// Loads before 49-calc-help.js, merges into WTS_help; no timers. Links print "see Chapter N.M": no engine prints
-// target-counter() pages. Adds M.files {file:{w,h,h8}} (read by the page) to the 48 manifest's rows.
 (function(){
 'use strict';
 var G=(typeof window!=='undefined')?window:globalThis,H=G.WTS_help=G.WTS_help||{};
@@ -158266,7 +158274,6 @@ function files(){
 }
 if(G.WTS_helpManifest&&!G.WTS_helpManifest.files)G.WTS_helpManifest.files=files();
 function withFiles(F,fn){var M=G.WTS_helpManifest;G.WTS_helpManifest={files:F};try{return fn();}finally{G.WTS_helpManifest=M;}}
-// chapters (start, groups, simulator, scenarios), numbers N.M, link targets
 function plan(){
   var c=C(),P={ch:[],x:{},num:{}},n=0;
   var ch=(kind,t,e)=>{var o=Object.assign({kind:kind,t:t,n:++n,id:'bk-ch-'+n,sec:[]},e);P.ch.push(o);P.x[kind]=[CH+o.n,o.id];return o;};
@@ -158284,7 +158291,6 @@ function plan(){
   P.x.glossary=[AP+'B','bk-app-b'];P.x.faq=[AP+'D','bk-app-d'];
   return P;
 }
-// [[links]] → "label (see Chapter N.M)"; route#sec → its anchor if in the book
 var BTN=/<button type="button" class="help-a" data-help-go="([^"]*)"(?: data-help-sec="([^"]*)")?(?: aria-current="true")?>([\s\S]*?)<\/button>/g;
 var links=(h,P,bk)=>h.replace(BTN,(m,r,s,l)=>{
   var t=P.x[r==='course'&&s?EK(s):KIND[r]||nr(r)];
@@ -158303,7 +158309,6 @@ function chapter(o,x){
   else b=c.scenarios.length?list('scenarios',x):note('Field scenarios are');
   return chap(o.id,o.n+' '+o.t,b);
 }
-// exercises (worksheets), then all answers, then all trainer notes (§5.2)
 var TN=[['Duration','duration'],['Fault to inject','fault'],['A good response','good'],['Common mistakes','mistakes',1],['Debrief questions','debrief',1]];
 function course(o,k){
   var x=EX(k),ul=l=>'<ul><li>'+l.map(s=>md(s,o)).join('</li><li>')+'</li></ul>',z=(t,f)=>'<h3>'+t+'</h3>'+x.map((e,i)=>'<h4>'+(i+1)+' '+md(e.title,o)+'</h4>'+f(e,e.trainer||{})).join('\n');
@@ -158327,7 +158332,6 @@ function front(P){
     P.ch.map(c=>a(c.id,c.n+' '+c.t)+(c.sec.length?'<ol>'+c.sec.map(s=>a(s[0],s[1])+'</li>').join('')+'</ol>':'')+'</li>\n').join('')+
     P.app.map(x=>a('bk-app-'+x[0].toLowerCase(),AP+x[0]+' '+x[1])+'</li>\n').join('')+'</ol></nav></section>\n';
 }
-// quick card: purpose, steps, inputs, verdicts; at most cardShot
 function card(r,o){
   var c=C(),g=c.guides[r],cs=g&&g.cardShot;
   if(!g)return '';
@@ -158346,7 +158350,6 @@ function body(s,P,o){
   return s==='all'?front(P)+P.ch.map(x=>chapter(x,o)).join('')+appx(P,o):m?(m[1]==='card'?card:worksheet)(m[2],o):
     C().guides[r]?H.renderGuide(r,o):g?chapter(g,o):'';
 }
-// scope all|group|route|card:<r>|worksheet:<id>; opts {standalone,imgBase,dataUris,images,units,files}
 function renderBook(scope,opts){
   opts=opts||{};
   H.load();
@@ -158378,7 +158381,6 @@ function send(t,h,sub){
   var f=G.PRiSM_hostExportReport||G.__reportOverride;
   return typeof f==='function'?f(t,h,sub):null;
 }
-// → Promise {title, html, images, missing}; an unreadable file leaves the map (other view, else caption)
 function print(scope,op){
   var F=files(),d={},miss=[],R=rel(),t=title(scope),o={files:F,dataUris:d,images:!op||op.images!==false,imgBase:IMG};
   var next=()=>{
@@ -158393,7 +158395,6 @@ function print(scope,op){
     return{title:t,html:h,images:Object.keys(d).length,missing:miss};
   });
 }
-// iOS: bundled guide in a same-origin reader (img/ resolves offline)
 function openReader(){
   var root=byId('help_root'),d=byId('help_rd'),x;
   if(!root)return null;
@@ -158424,8 +158425,6 @@ function run(scope){
 }
 var RCSS='.help-rd[open]{display:flex;flex-direction:column;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg0);color:var(--text)}'+
   '.help-rd-bar{display:flex;gap:10px;align-items:center;padding:6px 10px}.help-rd-bar span{flex:1}#help_rd_x{min-width:44px;min-height:44px}#help_rd_f{flex:1;border:0;background:#fff}';
-// iOS safe-area padding for the reader lives in ios-app/ios-additions/ios-styles.css (section 8), never in the web code.
-// Print ▾ as a native select (resets after each choice)
 H.printMenu=slot=>{
   if(!slot)return;
   slot.innerHTML=' · <select id="help_pm" aria-label="Print" data-no-persist></select> <label><input type="checkbox" id="help_pm_noimg" data-no-persist> Images off</label>'+
@@ -158443,8 +158442,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ─── BEGIN 49-calc-help ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // 49-calc-help.js — Help & User Guide page (route help), WTS_help API, search and the guide renderer for screen and print
-// (docs/HELP-GUIDE-PLAN.md §2, WP-H). Content: 48-calc-help-<group>.js factories in WTS_helpContent.factories, run once by
-// load() (shapes: tests/_help-model.js). Images: WTS_helpManifest.files. Hooks H.printMenu(slot), H.onShow(view). No timers.
 (function () {
   'use strict';
   var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -158488,7 +158485,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     return null;
   }
 
-  // — Content loading
   function load(force) {
     if (C._loaded && !force) return C;
     if (force) {
@@ -158560,7 +158556,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     return out;
   }
 
-  // — Markup subset → HTML (content is escaped first; §2.8)
   function sysNow() { var U = G.WTS_units; return U && U.getSystem ? U.getSystem() : 'imperial'; }
   function dec(s) { var A = G.WTS_a11y; return (A && A.decimalComma && A.decimalComma()) ? String(s).replace(/\./g, ',') : String(s); }
   function numTxt(v, dp, metric) {
@@ -158612,7 +158607,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     list = arr(list);
     return list.length ? '<ul' + (cls ? ' class="' + cls + '"' : '') + '>' + list.map(x => li(md(x, o))).join('') + '</ul>' : '';
   }
-  // Equipment tags (V-101 in, PSHH-201) do not break at the hyphen in narrow table cells; text segments only, never inside a tag.
   function nw(h) { return String(h).split(/(<[^>]*>)/).map(x => x.charAt(0) === '<' ? x : x.replace(/\b([A-Z]{1,5}-\d{2,4}[A-Z]?(?: (?:in|out))?)/g, '<span class="help-nw">$1</span>')).join(''); }
   function table(head, rows, o) {
     return '<div class="help-tbl"><table><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') +
@@ -158640,7 +158634,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }).join('');
   }
 
-  // — Screenshots
   function manifest() { var M = G.WTS_helpManifest; return (M && M.files) || {}; }
   function shotHTML(folder, s, o) {
     var M = manifest(), fd = folder + '/' + s.id + '-d.webp', fp = folder + '/' + s.id + '-p.webp';
@@ -158656,10 +158649,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
       '" loading="lazy" decoding="async"></picture>' +
       (!p && arr(s.callouts).length ? '<span class="help-enlarge">Select to enlarge</span>' : '') + '<figcaption>' + cap + '</figcaption></figure>';
   }
-  // The figure keeps its own <figcaption>, so the box shows only the alt text.
   function missingBox(alt) { return '<div class="help-shot-missing" role="img" aria-label="' + alt + '"><b>Screenshot:</b> <span>' + alt + '</span></div>'; }
 
-  // — Guide renderer (D4)
   function vmark(m) { return '<span class="help-v help-v-' + (VCLS[m] || 'ok') + '">' + esc(m) + '</span>'; }
   function guideBody(r, g, o, hl, idp) {
     var h = '', used = {}, folder = r, shots = arr(g.shots);
@@ -158681,7 +158672,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         return x + '</li>';
       }).join('') + '</ol>';
-      // other shots once, at the guide level
       arr(g.parts).forEach(p => arr(p && p.steps).forEach(z => { if (z && z.shot) used[z.shot] = 1; }));
       if (!g._part) b += shots.filter(z => !used[z.id] && !z.hidden).map(z => shotHTML(folder, z, o)).join('');
       h += sec('steps', 2, b);
@@ -158729,7 +158719,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     return h + '</article>';
   }
 
-  // — Search (§2.4)
   var SYN = [['burner', 'flare'], ['bean', 'choke'], ['gauge tank', 'tank'], ['cushion', 'clean-up', 'cleanup', 'unload'],
     ['sithp', 'shut-in pressure'], ['bs&w', 'water cut'], ['psv', 'relief', 'safety valve'], ['gor', 'gas-oil ratio', 'gas oil ratio'],
     ['aof', 'absolute open flow'], ['ipr', 'inflow performance'], ['dp', 'differential'], ['h2s', 'sour'], ['mmscfd', 'gas rate'],
@@ -158737,7 +158726,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
   var PRESS = ['production pressure', 'fwhp', 'fthp', 'flowing pressure', 'tubing pressure', 'line pressure', 'export pressure', 'back pressure'];
   var _index = null;
   function low(s) { return String(s == null ? '' : s).toLowerCase(); }
-  // Only paired **bold** and `code` markup is stripped, so p* keeps its asterisk.
   function plain(s) {
     return String(s == null ? '' : s).replace(/\{\{([^|}]+)\|[^}]*\}\}/g, '$1').replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1').replace(/\[\[([^\]]+)\]\]/g, '$1')
       .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
@@ -158831,7 +158819,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         secName: s ? (SECTIONS.filter(x => x[0] === s)[0] || [0, ''])[1] : '', snippet: snippet(f.t, tm.concat(words)), score: h.sc };
     });
   }
-  // Marks found on the raw text, pieces escaped one by one (no mark inside an entity).
   function snippet(t, tm) {
     var l = low(t), at = -1, mk = [], out = '', pos = 0;
     tm.forEach(x => { var i = l.indexOf(x); if (i !== -1 && (at === -1 || i < at)) at = i; });
@@ -158846,7 +158833,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     return (a > 0 ? '…' : '') + out + esc(s.slice(pos)) + (a + 120 < t.length ? '…' : '');
   }
 
-  // — Page
   var _cur = 'clientinfo', _pending = null, _from = null, _view = null, _opener = null, _sel = -1, _results = [];
   var CSS = '<style>.help{--hb:1px solid var(--border)}' +
     '.help-bar{position:sticky;top:0;z-index:5;background:var(--bg0);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:6px 0 10px}' +
@@ -158925,7 +158911,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
   function det(sum, body) { return body ? '<details class="help-det"><summary>' + sum + '</summary>' + body + '</details>' : ''; }
   function sub(t, list, o) { return arr(list).length ? '<h4>' + t + '</h4>' + ul(list, o) : ''; }
   function pb(t, v, o) { return v ? '<p><b>' + t + ':</b> ' + md(v, o) + '</p>' : ''; }
-  // o.worksheet: no answers or trainer notes (print).
   function exerciseHTML(x, i, o) {
     var tn = x.trainer || {};
     return secHTML('help-course-' + esc(x.id), (i + 1) + ' ' + md(x.title, o), pb('Goal', x.goal, o) + sub('Set-up', x.setup, o) +
@@ -159082,7 +159067,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     });
     var lb = byId('help_lb');
     if (lb) lb.addEventListener('close', () => { if (_opener && _opener.focus) _opener.focus(); _opener = null; });
-    // A failed screenshot becomes a caption box (§3.2).
     root.addEventListener('error', e => {
       var img = e.target;
       if (!img || !img.classList || !img.classList.contains('help-img')) return;
@@ -159164,7 +159148,6 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
   var d0 = _doc();
   if (d0 && typeof d0.addEventListener === 'function') {
     d0.addEventListener('h2oil:pagechange', e => { syncHeader((e && e.detail && e.detail.page) || _cur); });
-    // Tokens follow the unit system and the decimal comma: re-render the open view (no focus move)
     var rerender = () => { if (_cur === 'help' && byId('help_root') && byId('help_main')) { _index = null; show(_view, true); } };
     d0.addEventListener('wts:unit-system-changed', rerender);
     d0.addEventListener('click', e => { var t = e.target; if (t && t.closest && t.closest('#wts_dec_comma')) rerender(); });
@@ -163334,17 +163317,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!body) return;
         var h = '<div id="tl_root">';
         h += '<div class="card"><div class="card-title">① Set-up</div><div class="fg">' +
-            _sel('tl_oilmode', 'Oil reading', [['meter', 'Meter readings (cumulative, bbl)'], ['rate', 'Rate (STB/d)']], 'meter') +
+            _sel('tl_oilmode', 'Oil reading', [['meter', 'Meter readings (cumulative, ' + _ulab('volumeReading', 'bbl') + ')'], ['rate', 'Rate (' + _ulab('liquidRate', 'STB/d') + ')']], 'meter') +
             _fg('tl_mf', 'Meter factor', 1, ' min="0.5" max="1.5"') + _fg('tl_shrink', 'Shrinkage factor', 1) + _fg('tl_api', 'Oil gravity (observed, °API)', '') +
             _fg('tl_thyd', 'Hydrometer temperature (°F)', 60) + _fg('tl_tline', 'Oil line / meter temperature (°F)', 60) +
             '<div class="fg-item"><label for="tl_gross"><input type="checkbox" id="tl_gross"> Oil meter reads gross liquid (two-phase separator: BS&amp;W gives the water)</label></div>' +
-            _sel('tl_gasmode', 'Gas reading', [['orifice', 'Orifice (hw, static, T)'], ['rate', 'Rate (Mscf/d)']], 'orifice') +
+            _sel('tl_gasmode', 'Gas reading', [['orifice', 'Orifice (hw, static, T)'], ['rate', 'Rate (' + _ulab('gasRateSmall', 'Mscf/d') + ')']], 'orifice') +
             _fg('tl_D', 'Meter run ID (in)', 4.026) + _fg('tl_d', 'Orifice bore (in)', 2) + _fg('tl_sg', 'Gas gravity (air = 1, real)', 0.65) +
             _fg('tl_co2', 'CO2 (mol %)', 0) + _fg('tl_h2s', 'H2S (mol %)', 0) + _fg('tl_n2', 'N2 (mol %)', 0) +
             _fg('tl_patm', 'Local atmospheric pressure (psia; blank = site setting, else 14.696)', '') + _fg('tl_mu', 'Gas viscosity (cP; blank = 0.012)', '') + _fg('tl_k', 'Isentropic exponent k (blank = 1.3)', '') +
             _sel('tl_pc', 'Pseudo-criticals', [['standing', 'Standing (AGA-3 page default)'], ['sutton', 'Sutton']], 'standing') +
             _fg('tl_sand_id', 'Flowline ID for the sand erosion check (in; blank = no check)', '') +
-            _sel('tl_watmode', 'Water reading', [['bsw', 'From the BS&W of a liquid meter'], ['meter', 'Water meter readings (bbl)'], ['rate', 'Water rate (bbl/d)']], 'bsw') +
+            _sel('tl_watmode', 'Water reading', [['bsw', 'From the BS&W of a liquid meter'], ['meter', 'Water meter readings (' + _ulab('volumeReading', 'bbl') + ')'], ['rate', 'Water rate (' + _ulab('liquidRate', 'bbl/d') + ')']], 'bsw') +
             '</div></div>';
         h += '<div class="card"><div class="card-title">Tolerances and clean-up criteria (your criteria — not a standard)</div><div class="fg">' +
             _fg('tl_win', 'Stability window (rated rows)', 3, ' min="2"') + _fg('tl_tol', 'Stability tolerance (± %)', 5) + _fg('tl_gap', 'Largest time gap (h)', 2) +

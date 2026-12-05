@@ -282,14 +282,17 @@ const WTS_shell = (function () {
         return true;
     }
     let swShell = null;
-    function offlineText() {
+    let offlineText = () => 'Not available here (the app files are on this device).';
+// ── WEB:START — offline copy status (web only; the iOS app has no service worker) ──
+    offlineText = function () {
         const O = window.WTS_offline;
         if (!O || typeof O.state !== 'function') return 'Not available here (the app files are on this device).';
         const s = O.state().status;
         if (swShell === true) return 'Offline ready: the app page is stored on this device.';
         if (/^off:/.test(s)) return 'Offline copy off (' + s.slice(4) + ').';
         return s === 'registered' ? 'Service worker registered; the app page is being stored.' : 'Offline copy: ' + s + '.';
-    }
+    };
+// ── WEB:END ──
     function swStatus() {
         try {
             const sw = navigator.serviceWorker, c = sw && sw.controller;
