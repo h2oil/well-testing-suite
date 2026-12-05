@@ -38,6 +38,7 @@ module.exports = [
       assert.strictEqual(typeof I.annulusTemps.network, 'function', 'annulusTemps.network');
       const n = I.annulusTemps.network({ Tf: i.Tf, Tei: i.Tei, layers: LAYERS(i), earth: { fTD, ke: i.ke } });
       assert.ok(n.ok, JSON.stringify(n.errors)); assert.strictEqual(n.verified, false);
+      assert.deepStrictEqual(J([n.errors, n.warnings, n.label]), [[], [], 'provisional — not verified against a published example'], 'common result shape');
       assert.strictEqual(n.R.length, 5);
       n.R.forEach((x, j) => near(assert, x, e.R[j], t.R, 'R' + j));
       near(assert, n.Rtot, e.Rtot, t.Rtot, 'ΣR'); near(assert, n.q, e.q_Btu_hr_ft, t.q_Btu_hr_ft, 'q′');

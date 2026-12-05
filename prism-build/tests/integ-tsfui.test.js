@@ -9,7 +9,8 @@
 //   TUI3 Metric: inputs shown in kPa(g) / °C / kPa/m / W/m·K, edits stored canonical (psig, °F, psi/ft, Btu/hr·ft·°F); U in W/m²·K
 //        (heatTransferCoef, never heatTransfer); a unit switch re-fills the inputs from the stored record
 //   TUI4 "Use these U values on Well Performance" writes geo.layers of the well model on click only (other geo keys kept; the single U
-//        unchanged); "Steps from the Test Data Sheet" appends steps with source testlog:<id> (re-import replaces them)
+//        unchanged); a step copied from the Test Data Sheet (source testlog:<id>) keeps its rates and becomes the user's once edited
+//   TUI6 the page host contract: render(ctx) reads ctx.model and fills ctx.box('tsf') (#ig_res_tsf inside #ig_res), the fallback box stays empty
 //   TUI5 notes / csv / reset / act / change contracts; no pending timer
 'use strict';
 
@@ -45,7 +46,8 @@ module.exports = [
       const h4 = X.tabHtml(4);
       ['ig_tsf_res', 'ig_tsf_steps', 'ig_tsf_k_steel', 'ig_tsf_k_ann_A', 'ig_tsf_k_cem', 'ig_tsf_conv', 'ig_tsf_annstep'].forEach((id) => assert.ok(h4.indexOf('id="' + id + '"') >= 0, id));
       assert.ok(/data-no-persist/.test(h4), 'model-backed cards are not autosaved as page scalars');
-      ['tsf-add', 'tsf-defaults', 'tsf-testlog', 'tsf-layers'].forEach((a) => assert.ok(h4.indexOf('data-act="' + a + '"') >= 0, a));
+      ['tsf-add', 'tsf-defaults', 'tsf-layers'].forEach((a) => assert.ok(h4.indexOf('data-act="' + a + '"') >= 0, a));
+      assert.ok(h4.indexOf('data-act="tsf-testlog"') < 0, 'Steps from the Test Data Sheet is the page\'s button (tab ①, data-act steps), not a second one here');
       assert.strictEqual(X.act('tsf-defaults', null), true);
       // fixture steps on the default set + test pair: make the test step the T52 step 1 (+5,000 psi)
       const e = app.el('ig_tsf_s1_thp_psig'); assert.ok(e, 'step row input'); e.value = '5000'; assert.strictEqual(X.change(e), true);
@@ -122,8 +124,15 @@ module.exports = [
       near(assert, rec(app).steps[1].tht_F, 122, 1e-6, '50 °C stored as 122 °F');
       k.value = '45'; X.change(k);
       near(assert, rec(app).annT.k_steel, 45 / 1.730735, 1e-9, 'k stored in Btu/hr·ft·°F');
+      // the rate in the units of its basis (oil well → liquidRate: m³/d); stored canonical bbl/d
+      const k1 = app.el('ig_tsf_s1_kind'); k1.value = 'flow'; X.change(k1);
+      app.el('pgBody').innerHTML = X.tabHtml(4);
+      assert.strictEqual(app.el('ig_tsf_s1_q_u').textContent || app.el('ig_tsf_s1_q_u').innerHTML, 'm³/d', 'rate unit m³/d');
+      const q1 = app.el('ig_tsf_s1_q'); q1.value = '159'; X.change(q1);
+      near(assert, rec(app).steps[1].q, 159 / 0.158987, 1e-6, '159 m³/d stored as bbl/d');
       const t = text(X.render(null).html);
-      assert.ok(t.indexOf('W/m²·K') >= 0, 'U in W/m²·K'); assert.ok(t.indexOf('Btu/hr/°F') < 0 && t.indexOf('Btu/hr·°F') < 0, 'never the conductance unit of heatTransfer');
+      assert.ok(t.indexOf('W/m²·K') >= 0, 'U in W/m²·K');
+      assert.ok(/Heat loss at that depth [-0-9.,]+ W\/m/.test(t), 'heat loss in W/m'); assert.ok(t.indexOf('Btu/hr/°F') < 0 && t.indexOf('Btu/hr·°F') < 0, 'never the conductance unit of heatTransfer');
       assert.ok(t.indexOf('mm') >= 0 && t.indexOf(' N') >= 0, 'movement in mm, forces in N');
       // a unit switch re-fills the inputs from the stored record
       U.setSystem('imperial'); X.render(null);
@@ -132,7 +141,7 @@ module.exports = [
     },
   },
   {
-    name: 'TUI4 layers to Well Performance only on click; steps from the Test Data Sheet (append, re-import replaces)',
+    name: 'TUI4 layers to Well Performance only on click; a copied Test Data Sheet step becomes the user\'s when edited',
     wp: WP,
     run(app, assert) {
       const W = app.win, X = mount(app), Mm = W.WTS_wp_model;
@@ -150,22 +159,16 @@ module.exports = [
       assert.ok(Array.isArray(M.well.heat.layers) && M.well.heat.layers.length === 1, 'Well Performance reads the layer');
       assert.strictEqual(M.well.heat.U_to, 2, 'the single U is unchanged');
       assert.ok(text(app.el('ig_tsf_res').innerHTML).indexOf('heat-transfer layer') >= 0, 'confirmation shown');
-      // Test Data Sheet
-      const rows = [{ t: 0, whp_psig: 900, csg_psig: 40, wht_F: 110, period: 'F1', oil_stbd: 800 }, { t: 1, whp_psig: 950, csg_psig: 42, wht_F: 112, period: 'F1', oil_stbd: 820 },
-        { t: 2, whp_psig: 1400, csg_psig: 40, wht_F: 95, period: 'S1' }, { t: 3, whp_psig: 1600, csg_psig: 41, wht_F: 90, period: 'S1' }];
-      W.WTS_testlog_store = { load: () => ({ rows: rows, setup: { periodKinds: { S1: 'shutin' } } }) };
-      assert.strictEqual(X.act('tsf-testlog', null), true);
-      let S = rec(app).steps;
-      assert.deepStrictEqual(S.map((s) => s.source), ['user', 'user', 'testlog:F1', 'testlog:S1']);
-      assert.strictEqual(S[3].thp_psig, 1600);
-      rows[3].whp_psig = 1700;
-      X.act('tsf-testlog', null);
-      S = rec(app).steps;
-      assert.strictEqual(S.length, 4, 're-import replaces the testlog steps'); assert.strictEqual(S[3].thp_psig, 1700);
-      // an edit makes a copied step the user's
+      // a step copied from the Test Data Sheet (the page's button writes them through the same writer) becomes the user's once edited
+      const f = W.WTS_wp_integrity.steps.fromTestlog(null, { rows: [{ t: 0, whp_psig: 900, csg_psig: 40, wht_F: 110, period: 'F1', oil: { rate_stbd: 800 } }, { t: 1, whp_psig: 950, csg_psig: 42, wht_F: 112, period: 'F1', oil: { rate_stbd: 820 } }], setup: {} });
+      assert.ok(f.ok && f.steps[0].source === 'testlog:F1');
+      assert.ok(W.WTS_integrity_page.write({ steps: rec(app).steps.concat(f.steps) }).ok);
       app.el('pgBody').innerHTML = X.tabHtml(4);
-      const e2 = app.el('ig_tsf_s3_csg_psig'); assert.ok(e2, 'row 4 input'); e2.value = '100'; X.change(e2);
-      assert.strictEqual(rec(app).steps[3].source, 'user');
+      assert.ok(text(X.tabHtml(4)).indexOf('testlog:F1') >= 0, 'source shown');
+      const q = app.el('ig_tsf_s2_q'); assert.strictEqual(q.value, 'oil 820', 'copied rates shown as text');
+      const e2 = app.el('ig_tsf_s2_csg_psig'); assert.ok(e2, 'row 3 input'); e2.value = '100'; X.change(e2);
+      assert.strictEqual(rec(app).steps[2].source, 'user');
+      assert.deepStrictEqual(rec(app).steps[2].q, J(f.steps[0].q), 'the copied rates stay when another field is edited');
     },
   },
   {
@@ -185,6 +188,23 @@ module.exports = [
       assert.strictEqual(app.el('ig_tsf_res').innerHTML !== undefined, true);
       app.flush(6000);
       assert.strictEqual(app.pendingTimers(), 0, 'no pending timer');
+    },
+  },
+  {
+    name: 'TUI6 page host contract: render(ctx) reads ctx.model, fills ctx.box(\'tsf\') and leaves the fallback box empty',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, X = mount(app);
+      X.act('tsf-defaults', null);
+      const body = app.el('pgBody');
+      body.innerHTML = X.tabHtml(4) + '<div id="ig_res"><div id="ig_res_tsf"></div></div>';
+      const M = W.WTS_wp_model.read(), m2 = J(M); m2.integrity.steps[1].thp_psig = 5000;
+      const out = X.render({ model: m2, box: (n) => app.el('ig_res_' + n) });
+      assert.strictEqual(app.el('ig_res_tsf').innerHTML, out.html, 'host box filled');
+      assert.strictEqual(app.el('ig_tsf_res').innerHTML, '', 'fallback box empty');
+      assert.ok(text(out.html).indexOf(W.WTS_numFormat.format(-88.9232, 0, 2)) >= 0, 'ctx.model used (the +5,000 psi step: −88.92 in)');
+      X.render(null);
+      assert.ok(app.el('ig_res_tsf').innerHTML.length > 0 && app.el('ig_tsf_res').innerHTML === '', 'render(null) after an action finds the host box too');
     },
   },
 ];

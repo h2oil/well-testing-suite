@@ -45,7 +45,7 @@
 //   [{md, p psia}], else WTS_state.wellperf.traverse when a solve exists) anchored at its THP — none → NO_TRAVERSE and the fluid
 //   column gradient. Temperatures: set / test / shutin / custom → the static geotherm (custom with tht_F: linear from tht_F to the
 //   geotherm at the packer); flow → WTS_wp_well.relax at q (a number on the fluid's rate basis or {qo, qw, qg_Mscfd}), else a linear
-//   THT → geotherm profile (NO_FLOW_TEMP); inject / stim → WTS_wellbore.flowingTemp direction 'inject' from tInj_F with
+//   THT → geotherm profile (NO_FLOW_TEMP; heat mode 'enthalpy' → ENTHALPY_AS_RELAX: the relaxation profile per step rate); inject / stim → WTS_wellbore.flowingTemp direction 'inject' from tInj_F with
 //   w = q (bbl/d of the injected liquid) × 350.17 lbm/bbl × SG (packer fluid ppg / 8.33) / 24, c_p 1.0 Btu/lbm·°F (ASSUMED, water).
 //   opts (engine-level overrides, not stored): {dTbar: {<stepId>: °F}} a uniform ΔT for a step, {E, nu, beta}, {traverse},
 //   {packer: {...}} over integrity.packer, {weight_lbft} for every tubing section.
@@ -348,6 +348,8 @@
         if (!stat) { warnings.push(_w('NO_GEOTHERM', 'No geotherm in the well model: temperatures are taken as unchanged between steps.')); return { at: function () { return 0; }, src: 'none' }; }
         var kind = st.kind, tht = _num(st.tht_F);
         if (kind === 'flow') {
+            var hm = M.well && M.well.heat && M.well.heat.mode;
+            if (hm === 'enthalpy' && !cache.enthWarned) { cache.enthWarned = true; warnings.push(_w('ENTHALPY_AS_RELAX', 'The well model uses the enthalpy-balance temperature; the test string uses the relaxation profile at each step rate (no traverse at that rate).')); }
             var q = st.q, qOk = (q && typeof q === 'object') ? ((+q.qo > 0) || (+q.qw > 0) || (+q.qg_Mscfd > 0)) : _num(q) > 0;
             if (qOk && G.WTS_wp_well && typeof G.WTS_wp_well.relax === 'function' && G.WTS_wp_fluid && typeof G.WTS_wp_fluid.build === 'function' && M.fluid) {
                 try {
@@ -388,7 +390,10 @@
         var piF;
         if (_fin(tg)) piF = function (md) { return thp + tg * tvd(md); };
         else if (st.kind === 'flow') {
-            if (trav) piF = function (md) { return thp + trav.at(md); };
+            if (trav) {
+                piF = function (md) { return thp + trav.at(md); };
+                if (trav.src === 'wellperf') warnings.push(_w('TRAVERSE_SHAPE', 'Step ' + st.id + ': the pressure profile takes the shape of the solved Well Performance traverse (at its own operating rate), anchored at the step THP.'));
+            }
             else { var g = _isGas(M) ? fl.gas : fl.oil; warnings.push(_w('NO_TRAVERSE', 'Step ' + st.id + ': no traverse (solve the well on Well Performance) — a ' + g + ' psi/ft column is used.')); piF = function (md) { return thp + g * tvd(md); }; }
         } else if (st.kind === 'shutin') { var g2 = _isGas(M) ? fl.gas : fl.oil; piF = function (md) { return thp + g2 * tvd(md); }; }
         else piF = function (md) { return thp + fl.packer * tvd(md); };
@@ -498,7 +503,7 @@
         var Uto = rto > 0 && Rw > 0 ? 1 / (2 * Math.PI * (rto / 12) * Rw) : null;
         var ann = {};
         Ls.forEach(function (l, j) { if (l.kind === 'annulus') ann[l.name] = 0.5 * (T[j] + T[j + 1]); });
-        return { ok: true, R: R, names: names, Rtot: Rt, Rwell: Rw, q: q, T: T, Uto: Uto, ann: ann, warnings: [], verified: false, label: PROVISIONAL };
+        return { ok: true, R: R, names: names, Rtot: Rt, Rwell: Rw, q: q, T: T, Uto: Uto, ann: ann, errors: [], warnings: [], verified: false, label: PROVISIONAL };
     }
     function _radial(str, md, k, dwb_in) {   // concentric build at md, inside → out
         var tubs = str.tub.filter(function (s) { return s.topMd <= md + 1e-6 && s.botMd >= md - 1e-6; });
@@ -598,7 +603,7 @@
     function fromTestlog(periodIds, opts) {
         opts = opts || {};
         var T = G.WTS_testlog;
-        if (!T || typeof T.periods !== 'function' || typeof T.compute !== 'function') return { ok: false, code: 'MISSING_ENGINE', steps: [], errors: ['The Test Data Sheet engine is not loaded.'], warnings: [] };
+        if (!T || typeof T.periods !== 'function' || typeof T.compute !== 'function') return { ok: false, code: 'MISSING_ENGINE', steps: [], errors: ['The Test Data Sheet engine is not loaded.'], warnings: [], verified: false, label: PROVISIONAL };
         try {
             var rows = Array.isArray(opts.rows) ? opts.rows : (typeof T.rows === 'function' ? T.rows() : []);
             var setup = _isObj(opts.setup) ? opts.setup : (typeof T.setup === 'function' ? T.setup() : null);
@@ -618,8 +623,8 @@
                     q: q, source: 'testlog:' + String(p.id) });
             });
             if (want) want.forEach(function (id) { if (!P.some(function (p) { return String(p.id) === id; })) warnings.push(_w('NO_PERIOD', 'No period ' + id + ' on the Test Data Sheet.')); });
-            return { ok: out.length > 0, steps: out, warnings: warnings, errors: out.length ? [] : ['No period to copy from the Test Data Sheet.'] };
-        } catch (e) { return { ok: false, code: 'ENGINE_ERROR', steps: [], errors: ['fromTestlog: ' + (e && e.message)], warnings: [] }; }
+            return { ok: out.length > 0, steps: out, warnings: warnings, errors: out.length ? [] : ['No period to copy from the Test Data Sheet.'], verified: false, label: PROVISIONAL };
+        } catch (e) { return { ok: false, code: 'ENGINE_ERROR', steps: [], errors: ['fromTestlog: ' + (e && e.message)], warnings: [], verified: false, label: PROVISIONAL }; }
     }
 
     var NS = G.WTS_wp_integrity = G.WTS_wp_integrity || {};   // merge, never replace; never NOT_BUILT on the namespace

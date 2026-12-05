@@ -292,8 +292,15 @@ module.exports = [
       // a solve on Well Performance is used when it exists (WTS_state.wellperf.traverse)
       W.WTS_state = W.WTS_state || {}; W.WTS_state.wellperf = { ok: true, traverse: tr };
       const rw = I.stringForces(M, [STEPS[0], { id: 'f', kind: 'flow', thp_psig: 300, csg_psig: 0, q: 1000 }], {});
-      assert.strictEqual(rw.traverseSource, 'wellperf'); near(assert, stepOf(rw, 'f').pk.pi, stepOf(rt, 'f').pk.pi, 1e-9, 'same as the opts traverse');
+      assert.strictEqual(rw.traverseSource, 'wellperf'); assert.ok(rw.warnings.some((w) => w.code === 'TRAVERSE_SHAPE'), 'TRAVERSE_SHAPE names the solve\'s own rate');
+      assert.ok(!rt.warnings.some((w) => w.code === 'TRAVERSE_SHAPE'), 'no note for a traverse passed in opts');
+      near(assert, stepOf(rw, 'f').pk.pi, stepOf(rt, 'f').pk.pi, 1e-9, 'same as the opts traverse');
       delete W.WTS_state.wellperf;
+      // heat mode enthalpy → the relaxation profile per step rate, with a warning
+      const me = J(M); me.well.heat.mode = 'enthalpy';
+      const re = I.stringForces(me, [STEPS[0], { id: 'f', kind: 'flow', thp_psig: 300, csg_psig: 0, q: 1000 }], {});
+      assert.ok(re.warnings.some((w) => w.code === 'ENTHALPY_AS_RELAX') && stepOf(re, 'f').tempSource === 'relax', 'ENTHALPY_AS_RELAX');
+      near(assert, stepOf(re, 'f').dTbar, f.dTbar, 1e-9, 'same relaxation profile');
       // shut-in: the reservoir fluid column (oil) under the SITHP; explicit gradients win
       const rs = I.stringForces(M, [STEPS[0], { id: 's', kind: 'shutin', thp_psig: 1500, csg_psig: 0 }, { id: 'g', kind: 'shutin', thp_psig: 1500, csg_psig: 0, tubGrad: 0.1, annGrad: 0.465 }], {});
       near(assert, stepOf(rs, 's').pk.pi, 1500 + 0.35 * 10000, 1e-6, 'shut-in oil column'); near(assert, stepOf(rs, 'g').pk.pi, 1500 + 1000, 1e-6, 'explicit tubGrad');
@@ -321,14 +328,16 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const W = app.win, I = W.WTS_wp_integrity, M = seed(app);
-      const rows = [{ t: 0, whp_psig: 900, csg_psig: 40, wht_F: 110, period: 'F1', oil_stbd: 800 }, { t: 1, whp_psig: 950, csg_psig: 42, wht_F: 112, period: 'F1', oil_stbd: 820 },
+      const rows = [{ t: 0, whp_psig: 900, csg_psig: 40, wht_F: 110, period: 'F1', oil: { rate_stbd: 800 } }, { t: 1, whp_psig: 950, csg_psig: 42, wht_F: 112, period: 'F1', oil: { rate_stbd: 820 } },
         { t: 2, whp_psig: 1400, csg_psig: 40, wht_F: 95, period: 'S1' }, { t: 3, whp_psig: 1600, csg_psig: 41, wht_F: 90, period: 'S1' }];
       const setup = { periodKinds: { S1: 'shutin' } };
       const f = I.steps.fromTestlog(null, { rows, setup });
       assert.ok(f.ok, JSON.stringify(f.errors));
       assert.strictEqual(f.steps.length, 2);
       assert.deepStrictEqual(J(f.steps.map((s) => [s.kind, s.thp_psig, s.csg_psig, s.tht_F, s.source])), [['flow', 950, 42, 112, 'testlog:F1'], ['shutin', 1600, 41, 90, 'testlog:S1']], 'last row of each period');
+      assert.deepStrictEqual(J(f.steps[0].q), { qo: 820, qw: 0, qg_Mscfd: 0 }, 'the period\'s mean rates (the opening row is not in the mean)');
       assert.strictEqual(f.steps[1].q, null, 'no rate on a shut-in');
+      assert.strictEqual(f.verified, false); assert.strictEqual(f.label, 'provisional — not verified against a published example');
       const f2 = I.steps.fromTestlog(['S1', 'NOPE'], { rows, setup });
       assert.strictEqual(f2.steps.length, 1); assert.ok(f2.warnings.some((w) => w.code === 'NO_PERIOD'));
       const g = I.stringForces(M, [STEPS[0]].concat(f.steps), {});
