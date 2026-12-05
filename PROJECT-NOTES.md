@@ -5,6 +5,115 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-04 — v4.8.1 release: Review fixes
+
+Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,
+merged --no-ff in that order. Release notes v4.8.1 dated 2026-12-04 (both platforms, 12 items, no accounts items; the 4.8 entry below it
+carries 2026-12-05); App Store 4.8.1 (both MARKETING_VERSION lines, both VERSION_BASE copies, #appVersionLabel fallback). No server change
+and no DB migration. The audit report has no host patch scripts and no help section for 4.8.1: nothing to apply; caps not raised.
+Integration: conflicts only in PROJECT-NOTES; with the injected round blocks stripped the host region of well-testing-app.html equals the
+metering lane's (the only lane that edited host code) before the release edits; every file each lane changed equals the result apart from
+the regenerated files and these notes; no frozen tests/_* fixture changed. The livedata lane was merged at faab217 without lane gate
+results (its report ended while its regression runs were still going); its four tests and the neighbouring units / livedata / wellperf
+files were run here (all pass). Its source edits (47, 49-calc-wellperf, 61, 62) left the modbus / historian / wellperf guides with a stale
+reviewedSrc and the new hidden #wpls_sys control undocumented: the three guides were read against the diff (no text change needed),
+restamped (reviewed v4.8.1) and `^wpls_sys$` added to the wellperf notDocumented pattern; the livedata help file then sat 1 B over its
+16.03 kB cap, paid for by dropping two commas (16,029 B). Rounds 4, 9 and 10 rebuilt (8 regenerated identically), LF, sync; release-notes
+shots re-taken (images 8,166,670 of 8,270,000 B); help text 392,226 raw / 136,443 gzip (caps 392.5 / 136.5 kB, not raised).
+Fix found by the gates: wellperf-cases WCA1 failed once in the full run (18 !== 19): Well Performance case ids (49-calc-wp-cases `_id`)
+were time-in-ms + a random number below 1,296, so cases made in the same millisecond could share an id and remove() dropped both; a
+per-session sequence number is now part of the id (same stored pattern). New test int-f481 IF1 (400 cases in a loop: 341 distinct ids on
+the base, 400 after).
+Gates on the built HTML: node --check ok; smoke 347/347; accept-test --html --integration --workers 1 in 4 shards on the final build
+2581 / 2581 (633 + 730 + 625 + 593; 2581 unique by --list, 233 files); a first full run before the two fixes above read 2578 / 2580 (the
+livedata help file 1 B over its cap, the wp-cases id collision); wts-calc-golden --check --time ok (both goldens strictly equal; 2.856 / 2.851 against 4 / 6);
+dfit-validate --quick 12/12, replay / spread / multiStart ok; wellperf-validate ok (D17 PASS, 62/62, 4 relative "ms over cap" rows);
+welldyn-validate ok (D17 PASS, 24/24 checks with 1 skipped, G5 gasLift 0.39 of tolerance, recorder 58.6 MB / 24 h "ok, over budget" as
+before); wts-sim-perf fails its pooled median as at 4.8 (1.064 and, alone on an idle machine, minima 1.041 / pooled 1.062 against 1.05;
+both 1.52–1.53, ck2 1.01, cushion 1.09, line 0.97, surge 1.01; Round 7 / engine 31 unchanged by 4.8.1 — the known marginal gate, statistic
+still an open decision, simulator-improve-perf-gate); wts3d-test 147/149 (the two CRLF checks on LF); help-shots / build-user-guide /
+publish-site --check ok; ux-layout-check --web 135 ok; build-live --out / --check ok (302 files). GUI sweep (full mode, so with the Metric,
+decimal-comma and phone passes; routes choke, chokeflow, dispersion, welldyn, modbus, historian, wellperf, seprate; 188 clicks, 352 fills,
+125 selects): 0 errors, 0 warnings, 0 cosmetic (6 info: Modbus hidden-element click fallbacks); --quick --mobile on chokeflow: 0 findings.
+Not run: server tests (no server/ or 66–69 change).
+Integration review fixes (7 findings on 93fb1cc, all fixed): (1) Dual Choke multiphase: P2 is now solved from the law that gives the rate
+— bisection so both chokes pass the same Gilbert rate, each at its own upstream pressure (psig; ratios absolute); above 0.588 a sub-critical
+extension Gilbert × √((1 − r²)/(1 − 0.588²)) (the old balance shape, continuous at 0.588, 0 at r = 1), provisional — not verified against a
+published example (D17). The sub-critical balance P2 made the rate rise with P3 while choke 2 was critical (24/64 + 28/64: 1,318.6 → 1,454.9
+BPD over P3 0 → 500 psig) and jump −21 % / +26 % where the controlling choke changed (re-measured on 93fb1cc: 28.2/64 1,675.3 BPD at P3 0
+against 1,331.1 at 100; 28.0 → 28.4/64 at P3 100 1,325.5 → 1,675.3); now 1,518.1 BPD at 28/64 and 1,527.5 at 28.2/64 for P3 0–500 psig,
+falling beyond, 1,518.1 → 1,536.6 over s2 28.0 → 28.4, and continuous where choke 1 turns critical (s2 ≈ 31.9). The 24/32 example keeps 1,675.3 BPD with P2 870.9 psig (= 1,500·(24/32)^1.89, both chokes
+critical; was 734.6). Gilbert has no Cd, so the Cd inputs act on gas only. D17 tension (recorded): whenever choke 1 is not critical the
+headline rate rests on the provisional extension (through P2, or directly when neither choke is critical, where 4.8.1 showed the
+equivalent bean); it is labelled on the rate row, the info bar, the CSV basis and the PDF, and the equivalent-bean row stays as the
+indicative one. Tests: calc-f481-metering r01 tests and a new review test (P3 0 = 100 psig, no rise over 0–800 psig, ≤ 3 % over s2 28.0 →
+28.4, all three fail on 93fb1cc), calc-g1 and calc-f462 dual-choke expectations re-derived with an independent hand bisection. (2) Choke
+Flow Rates gas: the code comment and the release note now say the coefficient table differs from the nozzle equation by about −23 % (2/64)
+to +19 % (128/64) at the defaults, reading high above ≈ 20/64 (it was "3–21 % high"); a ⚠ when the ratio is outside 0.9–1.1 on critical
+flow at ≤ 40/64; ratios pinned at 2/64 (0.773), 16/64 (0.989), 128/64 (1.186). (3) Choke Flow Downstream Pressure: the page checks P2 >
+−(local atmosphere) itself and words the limit in display units (12 psia: "−12 psig"; Metric "−101.3 kPa(g)"); −13 psig at 12 psia is
+refused (it is −1 psia), −11 computes. (4) Well Performance unit-converted lists are written with the fewest significant digits (6–12)
+within 1e-9 of the exact value, so a round trip after a reload or a switch on another page returns the typed text (2700 psia, 800
+scf/STB); LF3 extended. (5) Dispersion "not assessed" line: the floor is formatted with the page unit helper (2.2 mph / 1 m/s); SF2
+extended. (6) This entry: a header copy spliced into the sentence by a "$`" replacement removed. (7) wp-cases `_id`: fixed-width
+(3-character) sequence; new IF2 (clock held at one millisecond, 1,000 distinct ids). Guides choke / dispersion / wellperf read against the
+diff (no text change) and restamped; release-notes shots re-taken (images 8,167,024 B); help text unchanged (the choke guide still says "Gilbert on the controlling critical bean" / "assumes critical flow": the metering help file has 2 B of headroom). Converted Well Performance lists may now show up to ≈ 10 significant digits. Round 9 rebuilt, LF, sync.
+Gates after the fixes (built HTML): node --check ok; smoke 347/347; accept-test --html --integration --workers 1 in 4 shards 2584 / 2584
+(611 + 633 + 609 + 731; 2584 unique by --list); wts-calc-golden --check --time ok (2.998 / 2.769 against 4 / 6); dfit-validate --quick
+12/12, replay / spread / multiStart ok; wellperf-validate D17 PASS, 62/62, 3 relative "ms over cap" rows; welldyn-validate D17 PASS, 24/24
+(1 skipped), G1–G7 within tolerance, budgets "ok, over budget" as before; wts-sim-perf pooled median 1.055 against 1.05 (minima 1.032;
+both 1.527, ck2 1.015, cushion 1.095, line 0.967, surge 1.022) — the known marginal gate, engine 31 unchanged; help-shots /
+build-user-guide / publish-site --check ok; build-live --out / --check ok (302 files).
+
+
+- **Lane metering (branch f481/metering; audit48 metering-r01, health-11, metering-r02).** Dual Choke multiphase: the Gilbert rate
+  comes from the controlling critical choke at its own upstream pressure (choke 1 at P1, choke 2 at P2); the equivalent-bean rate at P1
+  is an "indicative" row, and the only rate when neither choke is critical (24/64 + 32/64, 1,500 → 100 psig, GOR 800, WC 10 %: 1,675.3
+  BPD, was 1,471.2). Dual Choke gas: Z from WTS_gaspvt_z (Sutton + DAK) with its range warnings (Tpr 1.05–3.0, Ppr ≤ 15, Sutton gravity)
+  instead of Papay clamped to 0.3–1.2 (10,000 psig: Z 1.4392 against 1.2000, rate 21,893.5 MSCF/D; default 4,146.7 → 4,155.3 MSCF/D,
+  P2 1,400.7 → 1,400.8 psig; Z upstream of each choke shown). Choke Flow Rates gas: WTS_chokeperf_compute (Cd, DAK Z, Gas PVT k,
+  critical / sub-critical from the new Downstream Pressure, page atmosphere via a gauge shift of (Patm − 14.696)); new inputs cf_p2
+  (100 psig), cf_cd (0.85), cf_patm (14.696 psia), tagged in the render after loadInputs; the coefficient table is a "legacy" cross-check
+  box (coefficient, table rate, table / nozzle ratio) with ⚠ above 40/64 and on sub-critical flow (default 32/64, 3,000 → 100 psig, 120 °F,
+  SG 0.7: 16,044.5 MSCF/D, table 16,864.8 = 1.051). Tests: calc-f481-metering (7, all fail on f1b386d); calc-g1 dual-choke reference now
+  DAK (was the page's Papay), multiphase and chokeflow expectations moved to the new basis (table identity kept on the "Table Rate" row);
+  calc-f462 / calc-f48 default strings. Help: choke / chokeflow guides restamped, example numbers updated, three shots retaken (images
+  8,171,708 B, text inside the caps by trimming the metering file: 27,608 / 27,610 B). Not changed (recorded): Dual Choke k stays 1.28;
+  P2 stayed the sub-critical balance even when a choke was critical (changed at the integration review, below); the calcWTS / simulator Papay `zFactor` copies stay as pinned by their goldens (a DAK change there needs new goldens);
+  WTS_chokeperf_compute itself still has no atmosphere input (metering-r06 is a separate finding). Behaviour notes: Dual Choke gas now
+  refuses a gravity outside the Gas PVT range 0.55–3.0 ("Gas Z factor: …"), and Choke Flow gas refuses what WTS_chokeperf_compute refuses
+  (SG 0.55–3, −40–400 °F, Cd 0.5–1.2, P2 below P1); a stored Choke Flow project gets P2 = 100 psig, so a WHP below ≈ 190 psig now reads
+  sub-critical with a warning where the table assumed critical flow. New result rows carry one value each (CSV Number / Unit columns).
+  Help headroom after this lane: metering file 2 B, sum ≈ 300 B raw / ≈ 75 B gzip — a later metering-help change needs a trim.
+- Lane safety (branch f481/safety; audit welltest-48-06, welldyn48-02, dfit_buildup-11; test tests/safety-f481.test.js SF1–SF4, each fails on
+  f1b386d). Dispersion (49-calc-dispersion): a 10 m or release-height wind below 2 m/s is "calm" (⚠ line), the 1 m/s floor has its own ⚠, and
+  the effective height H(x) is capped at an ASSUMED mixing height of 1,000 m (3,281 ft; provisional — not verified against a published example;
+  no lid reflection or penetration). When calm or capped, a gas below its TWA reads "⚠ … below the TWA: not assessed (…)" instead of the green ✓;
+  ✗ / ⚠ exceedances are unchanged; new compute keys calm / windFloored / heightCapped / zi_m / hEffUncapped_* / verdict / assessed. Page default
+  (20 mph, class D, 200 MMBtu/hr) and every case at ≥ 2 m/s below the cap are bit-identical to 4.8 (A/B against f1b386d: 2,499 of 3,900 grid cases
+  not calm and not capped, all identical in table / curve / peak / exceedances) (the audit case 2 mph: rise 1,017 m, h_eff
+  capped 1,000 m, verdict not assessed; 3 mph: calm, h_eff 767.8 m, not assessed). Deviation recorded: the default verdict of a calm or capped
+  case changes by design. Well Dynamics (49-calc-welldyn): a run stopped by a failed step / engine error shows "✗ The run stopped at h:mm:ss: …"
+  and "✗ Well state at the end: Stopped (step failed | engine error) (last computed: …)" in Checks and the run summary (report model too); the
+  recorder endState is unchanged (a replay or saved case of a failed run still reads its recorded end state: not changed); the test
+  forces the failure (the audit's ESP start-up case is checked only while it still fails, welldyn48-01 is another lane's). DFIT ↔ Build-up cross-check
+  (57-prism-dfit-aca): the depth is read from analysis.depth (input.depth kept for the legacy shape), so a real WTS_buildup.run analysis is now
+  compared (reference case: p* 4,002.01 + 0.35 × 100 = 4,037.01 psia at 10,000 ft). Help: dispersion / welldyn reviewedSrc restamped after review,
+  two verdict hints reworded within the per-file caps (caps not raised); help/user-guide.html regenerated.
+- Lane livedata (f481/livedata; re-audit findings livedata-19, livedata-18, wellperf-10, crosscut-48-01; tests/livedata-f481.test.js LF1–LF4,
+  each fails on f1b386d): (1) the 1,5 option re-renders the Modbus page and the live monitor now carries over (62 render holds the shared
+  station under a second owner and re-attaches; 61 `syncStation` compares configs without the station's derived `_addr` / `_count` / `_cat`
+  fields, so a render with an unchanged config no longer rebuilds a running station); (2) the historian time-weighted mean carries each
+  rolled-up minute's own min / max / n into `twaBuckets` (optional 9th argument; absent = 4.8 output) — 20-s 900 psig spikes in 100 psig
+  history now show max 900 (was 366.67) and n 360 per hour, mean unchanged 104.444; (3) Well Performance list boxes (gas-lift rates,
+  sensitivity values 1 / 2, forecast p̄r / GOR steps, matrix values 1–4) are rewritten in the new units on a unit switch and the sensitivity
+  variable options relabelled; the system the lists were written in is autosaved (`wpls_sys`), so a switch on another page, a reload or a
+  project from the other system converts on the next restore; a record without it is kept as typed (4.8 behaviour); same-system unit events
+  (gas basis, 1,5) convert nothing (the old rate-list code converted again there); `_qlistUnits` removed; (4) 22-units listens for
+  `wts:project-new` and re-syncs the metric gas basis factor and select (1,000 Sm³/d after New = 35.3147 MSCFD, was 35.3827). The header Std
+  select after New (units-48-01 / crosscut-48-02) is the lead's Wave 0 item and is not changed here. Not done: lists do not follow a change of
+  the Sm³ basis (scf ↔ 15 °C, ≈ 0.19 %) — only the system is recorded.
+
 ## 2026-12-05 — v4.8 release: Engineering depth and polish
 
 Integration of six lanes (safety, metering, sim, livedata, wddfit, polish) on a7de5ba (4.7; f47/int had no later commits), branch f48/int,

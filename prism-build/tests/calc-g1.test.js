@@ -14,7 +14,11 @@
 //     Gravity basis (AGA-3 Part 3): the entered SG is the real gravity Gr unless 'ideal';
 //     M = 28.9625·Gi with Gi = Gr·Zb/0.99959 (Zb_air = 0.99959 at 60 °F / 14.73 psia).
 //   • Dual choke gas: SI nozzle equation ṁ = C·A·√(2ρ1p1·k/(k−1)·(r^(2/k) − r^((k+1)/k)))
-//     on both chokes (k = 1.28, Papay Z), P2 by bisection so q1 = q2.
+//     on both chokes (k = 1.28), P2 by bisection so q1 = q2. Z (4.8.1, audit health-11): Dranchuk–Abou-Kassem
+//     (bisection, dakZ below) on Sutton pseudo-criticals — the page now uses the shared Gas PVT engine; up to 4.8 this
+//     reference pinned the page's Papay fit clamped to 0.3–1.2 (the calcWTS / simulator Papay copies are unchanged).
+//   • Dual choke multiphase (4.8.1, audit metering-r01 + integration review): P2 so both chokes pass the same Gilbert
+//     rate, each at its own upstream pressure; the equivalent-bean rate at P1 is an indicative row.
 //   • Gilbert (1954) q = P·S^1.89/(435·GLR^0.546) (GLR Mscf/bbl, P psig);
 //     Ros (1960) q = P·S²/(17.4·GLR^0.5) (GLR scf/bbl).
 //   • Fixed-choke coefficient method Q = C·Pabs/√(SG·Tabs).
@@ -57,6 +61,16 @@ function set(app, vals) {
     if (!e) throw new Error('no input #' + k);
     if (String(e.tagName).toUpperCase() === 'SELECT') app.select(k, String(vals[k])); else app.input(k, String(vals[k]));
   }
+}
+// Hand reference (4.8.1 review): two Gilbert (1954) chokes in series, P2 by bisection so both pass the same rate, each at its own
+// upstream pressure (psig; ratios absolute); above 0.588 the rate × √((1 − r²)/(1 − 0.588²)) (the page's provisional extension).
+function gilbertPair(P1, P3, s1, s2, glr, pa = 14.696) {
+  const rc = 0.588, K = 435 * Math.pow(glr / 1000, 0.546);
+  const q = (pu, pd, S) => { const r = pd / pu; const f = r <= rc ? 1 : r >= 1 ? 0 : Math.sqrt((1 - r * r) / (1 - rc * rc)); return (pu - pa) * Math.pow(S, 1.89) / K * f; };
+  const P1a = P1 + pa, P3a = P3 + pa; let lo = P3a, hi = P1a;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (q(P1a, m, s1) > q(m, P3a, s2)) lo = m; else hi = m; }
+  const P2a = (lo + hi) / 2;
+  return { P2: P2a - pa, Q: q(P1a, P2a, s1), r1: P2a / P1a, r2: P3a / P2a };
 }
 function setMetric(app, on) {
   const U = app.win.WTS_units;
@@ -120,14 +134,15 @@ function pvtZ(SG, pPsia, TF, co2, h2s, n2) {
   const Tpc = Tm - eps, Ppc = Pm * Tpc / (Tm + B * (1 - B) * eps);
   return dakZ((TF + 459.67) / Tpc, pPsia / Ppc);
 }
-function papay(p, SG, TR) {
-  const Ppc = 756.8 - 131 * SG - 3.6 * SG * SG, Tpc = 169.2 + 349.5 * SG - 74 * SG * SG, pr = p / Ppc, tr = TR / Tpc;
-  return Math.max(0.3, Math.min(1.2, 1 - 3.52 * pr / 10 ** (0.9813 * tr) + 0.274 * pr * pr / 10 ** (0.8157 * tr)));
+// 4.8.1 (health-11): DAK on Sutton pseudo-criticals (was the page's Papay fit clamped to 0.3–1.2)
+function zSuttonDak(p, SG, TR) {
+  const Ppc = 756.8 - 131 * SG - 3.6 * SG * SG, Tpc = 169.2 + 349.5 * SG - 74 * SG * SG;
+  return dakZ(TR / Tpc, p / Ppc);
 }
 function nozzleMscfd(CA, pu, pd, SG, TR, k) {
   const rc = (2 / (k + 1)) ** (k / (k - 1)), r = Math.max(pd / pu, rc);
   const p = pu * 6894.757, A = CA * 6.4516e-4, M = 0.0289625 * SG, R = 8.314462, T = TR * 5 / 9;
-  const rho = p * M / (papay(pu, SG, TR) * R * T);
+  const rho = p * M / (zSuttonDak(pu, SG, TR) * R * T);
   const mdot = A * Math.sqrt(2 * rho * p * (k / (k - 1)) * (r ** (2 / k) - r ** ((k + 1) / k)));
   const rhosc = 14.696 * 6894.757 * M / (R * 519.67 * 5 / 9);
   return mdot / rhosc / 0.0283168466 * 86400 / 1000;
@@ -314,7 +329,7 @@ module.exports = [
       app.hook.nav('choke');
       set(app, { c_P1: 1500, c_P3: 500, c_ft: 'gas', c_T: 150, c_s1: 32, c_cd1: 0.85, c_s2: 24, c_cd2: 0.85, c_SG: 0.65, c_API: 35, c_GOR: 800, c_WC: 10 });
       app.win.calcChoke();
-      const ref = dualGasRef(1500, 500, 32, 24, 0.85, 0.85, 0.65, 150);   // P2 ≈ 1400.7 psig, Q ≈ 4146 MSCF/D
+      const ref = dualGasRef(1500, 500, 32, 24, 0.85, 0.85, 0.65, 150);   // P2 ≈ 1400.8 psig, Q ≈ 4154 MSCF/D (DAK; Papay 4,146.7)
       const P2 = rv(app, 'c_res', 'Intermediate Pressure');
       assert.near(P2, ref.P2, 0.5, 'P2 psig (old swapped weights gave 854.8)');
       assert.rel(rv(app, 'c_res', 'Gas Rate'), ref.Q, 2e-3, 'gas rate MSCF/D (old 5,592.7)');
@@ -332,19 +347,25 @@ module.exports = [
     },
   },
   {
-    name: 'G1 choke: multiphase Gilbert uses GLR = GOR·(1−WC) through the geometric equivalent bean; GOR 0 rejected',
+    name: 'G1 choke: multiphase Gilbert uses GLR = GOR·(1−WC) through the controlling critical choke (4.8.1); equivalent bean indicative; GOR 0 rejected',
     wp: WP,
     run(app, assert) {
       app.hook.nav('choke');
       set(app, { c_P1: 1500, c_P3: 500, c_ft: 'multi', c_T: 150, c_s1: 32, c_cd1: 0.85, c_s2: 24, c_cd2: 0.85, c_SG: 0.65, c_GOR: 800, c_WC: 10 });
       app.win.calcChoke();
       const S = 64 * Math.pow(1 / (1 / Math.pow(32 / 64, 4) + 1 / Math.pow(24 / 64, 4)), 0.25);   // 22.406
-      const ql = 1500 * Math.pow(S, 1.89) / (435 * Math.pow(0.72, 0.546));                     // 1471.2
-      assert.rel(rv(app, 'c_res', 'Liquid Rate'), ql, 1e-3, 'Gilbert liquid rate');
-      assert.rel(rv(app, 'c_res', 'Oil Rate'), ql * 0.9, 1e-3, 'oil = liquid·(1−WC)');
-      // subcritical quadratic balance in absolute pressure: P2² = (CA1²P1² + CA2²P3²)/(CA1²+CA2²)
-      const w1 = Math.pow(32, 4), w2 = Math.pow(24, 4), P1a = 1514.696, P3a = 514.696;
-      assert.near(rv(app, 'c_res', 'Intermediate Pressure'), Math.sqrt((w1 * P1a * P1a + w2 * P3a * P3a) / (w1 + w2)) - 14.696, 0.1);
+      const ql = 1500 * Math.pow(S, 1.89) / (435 * Math.pow(0.72, 0.546));                     // 1471.2 (equivalent bean)
+      // 4.8.1 review: P2 so that both chokes pass the same Gilbert rate (hand pair: P2 1,356.6 psig, r2 0.375 → choke 2 critical;
+      // the old sub-critical balance gave P2a 1,344.1 psia and a rate that rose with P3)
+      const h = gilbertPair(1500, 500, 32, 24, 720), P2a = h.P2 + 14.696;
+      assert.ok(h.r2 <= 0.588 && h.r1 > 0.588, 'hand: only choke 2 critical');
+      assert.near(rv(app, 'c_res', 'Intermediate Pressure'), P2a - 14.696, 0.1);
+      // choke 2 controls (critical) → Gilbert through 24/64 at P2 = 1,515.2 BPD (4.8: the equivalent bean, 1,471.2)
+      const q2 = (P2a - 14.696) * Math.pow(24, 1.89) / (435 * Math.pow(0.72, 0.546));
+      assert.rel(q2, h.Q, 1e-6, 'hand: both chokes pass the same rate');
+      assert.rel(rv(app, 'c_res', 'Liquid Rate'), q2, 1e-3, 'Gilbert liquid rate, controlling choke 2 at P2');
+      assert.rel(rv(app, 'c_res', 'Oil Rate'), q2 * 0.9, 1e-3, 'oil = liquid·(1−WC)');
+      assert.rel(rv(app, 'c_res', 'Equivalent-Bean Liquid Rate'), ql, 1e-3, 'equivalent bean, indicative');
       set(app, { c_GOR: 0 });
       app.win.calcChoke();
       assert.includes(errText(app, 'c_res'), 'GOR must be greater than zero');
@@ -388,13 +409,13 @@ module.exports = [
   },
   // ── Choke flow rates ───────────────────────────────────────────────────
   {
-    name: 'G1 chokeflow: coefficient method 32/64 3000 psig 120°F SG 0.7 = 16,865 MSCF/D; Gilbert 3,521 / Ros 3,948 BPD; range checks',
+    name: 'G1 chokeflow: coefficient method (legacy cross-check since 4.8.1) 32/64 3000 psig 120°F SG 0.7 = 16,865 MSCF/D; Gilbert 3,521 / Ros 3,948 BPD; range checks',
     wp: WP,
     run(app, assert) {
       app.hook.nav('chokeflow');
       set(app, { cf_cs: 32, cf_whp: 3000, cf_wht: 120, cf_sg: 0.7 });
       app.win.calcChokeGas();
-      assert.rel(rv(app, 'cf_gres', 'Gas Rate'), 112.72 * 3014.7 / Math.sqrt(0.7 * 580), 1e-4);
+      assert.rel(rv(app, 'cf_gres', 'Table Rate'), 112.72 * 3014.7 / Math.sqrt(0.7 * 580), 1e-4);   // the nozzle rate: calc-f481-metering
       set(app, { cf_cs: 34 });                       // linear between 32 (112.72) and 36 (144.18)
       app.win.calcChokeGas();
       assert.near(rv(app, 'cf_gres', 'Choke Coefficient'), 128.45, 1e-3);
@@ -422,11 +443,12 @@ module.exports = [
       app.hook.nav('chokeflow');
       set(app, { cf_cs: 32, cf_whp: 3000 * 6.89476, cf_wht: (120 - 32) * 5 / 9, cf_sg: 0.7 });
       app.win.calcChokeGas();
-      // v3.0: results in metric too — 16,865 MSCF/D × 28.3168 = 477,560 m³/d; 477.56 10³ m³/d
+      // v3.0: results in metric too — 16,865 MSCF/D × 28.3168 = 477,560 m³/d (4.8.1: the legacy table row; the nozzle-equation
+      // rate in m³/d is checked in calc-f481-metering)
       const q = 112.72 * 3014.7 / Math.sqrt(0.7 * 580);
-      assert.rel(rv(app, 'cf_gres', 'Gas Rate'), q * 28.3168, 1e-4, 'm³/d');
+      assert.rel(rv(app, 'cf_gres', 'Table Rate'), q * 28.3168, 1e-4, 'm³/d');
       assert.includes(rvText(app, 'cf_gres', 'Gas Rate'), 'm³/d');
-      assert.rel(rv(app, 'cf_gres', 'Gas Rate', 1), q / 1000 * 28.3168, 1e-3, '10³ m³/d');
+      assert.rel(rv(app, 'cf_gres', 'Gas Rate', 1), rv(app, 'cf_gres', 'Gas Rate') / 1000, 1e-3, '10³ m³/d');
       set(app, { cf_op: 1500 * 6.89476, cf_ocs: 32, cf_gor: 500 * 0.178107607 });
       app.win.calcChokeOil();
       assert.rel(rv(app, 'cf_ores', 'Gilbert'), 1500 * Math.pow(32, 1.89) / (435 * Math.pow(0.5, 0.546)) * 0.158987, 1e-3, 'Gilbert m³/d');
@@ -671,7 +693,7 @@ module.exports = [
       set(app, { cf_cs: 20, cf_whp: 3000, cf_wht: 120, cf_sg: 0.7 });
       app.win.calcChokeGas();
       assert.near(rv(app, 'cf_gres', 'Choke Coefficient'), c20, 6e-4, 'C(20/64)');
-      assert.rel(rv(app, 'cf_gres', 'Gas Rate'), c20 * 3014.7 / Math.sqrt(0.7 * 580), 1e-4, 'rate at 20/64 (was 43.64-based, 3.1 % higher)');
+      assert.rel(rv(app, 'cf_gres', 'Table Rate'), c20 * 3014.7 / Math.sqrt(0.7 * 580), 1e-4, 'table rate at 20/64 (was 43.64-based, 3.1 % higher)');
       set(app, { cf_cs: 7 }); app.win.calcChokeGas();
       assert.near(rv(app, 'cf_gres', 'Choke Coefficient'), c7, 6e-4, 'C(7/64)');
       // interpolation between 6 and 7/64 uses the corrected value: 6.5/64 → (3.69 + 4.923)/2

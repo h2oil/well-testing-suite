@@ -57,7 +57,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'ea29571a', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -83,7 +83,7 @@ V('✓', 'Simulator demo loaded', 'The demo replaced the configuration.')],
 example: { title: 'The simulator demo', setup: ['Select **Load simulator demo**.'],
 result: ['1 device, 37 tags, 34 of 34 app variables linked.', 'The bottom-hole gauge tag is in barg; Mini WellOS shows about {{5400|pressureG}} in field units.'],
 check: { kind: 'manual', reason: LIVE } },
-tips: ['The **Built-in Modbus simulator (virtual slave)** card: its live values, and a register map to copy.'],
+tips: ['The **Built-in Modbus simulator (virtual slave)** card: its live values and a register map to copy.'],
 pitfalls: ['A switched-off device or one without tags is not polled.'],
 refs: [{ std: 'Modbus Application Protocol Specification V1.1b3', note: 'tables, function codes, exceptions' }],
 related: ['wellos', 'historian'],
@@ -141,12 +141,12 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.8', reviewedSrc: '270a591b', units: 'field',
+route: 'historian', reviewed: 'v4.8.1', reviewedSrc: '5d37cfb6', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
 purpose: 'Records, trends, tabulates and exports tag data from Modbus, Mini WellOS and the Well Test form, on this device.',
-what: ['It records the [[modbus]] tags, the [[wellos]] form values, and the Well Test form while **Log form data** is ticked. Times are UTC, shown in local time.'],
+what: ['It records the [[modbus]] tags, the [[wellos]] form values and the Well Test form while **Log form data** is ticked. Times are UTC, shown in local time.'],
 when: ['Review a test, tag by tag, over hours or days.', 'Export data for a report or PRiSM.', 'Back up before clearing a device or changing the engine.'],
 steps: [
 { t: 'Select **Historian** in **Live Data**.', shot: 'view' },

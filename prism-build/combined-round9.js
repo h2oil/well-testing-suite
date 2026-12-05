@@ -4982,15 +4982,26 @@ function aggArrays(t, v, q, b) { var a = new Agg(b); for (var i = 0; i < t.lengt
 // twaBuckets(t, v, q, dt, b, from, to, holdMs) — time-weighted mean per bucket (4.8). Rows ascending in t; dt[i] > 0
 // marks a rolled-up minute (its mean held for dt[i]); a sample is held until the next row or holdMs, never past to + 1.
 // b ≤ 0 → one bucket starting at from. → [{t, n, avg, min, max, last, lt, q, nall, w (ms held), wv (Σ value × ms)}]
-function twaBuckets(t, v, q, dt, b, from, to, holdMs) {
+// env (4.8.1, livedata-18; optional): {mn, mx, n} arrays parallel to t — a rolled-up minute's own min / max / sample count, so the
+// envelope and n of a bucket keep the raw peaks (the mean, w and wv are unchanged); a null entry (a raw sample) = the value, n 1.
+// A rolled-up minute split at bucket edges puts its envelope in every bucket it touches and counts its n once (the first).
+function twaBuckets(t, v, q, dt, b, from, to, holdMs, env) {
     var map = {}, keys = [], end1 = to + 1, hold = holdMs > 0 ? holdMs : TWA_HOLD_MS;
     function key(x) { return b > 0 ? x - (((x % b) + b) % b) : from; }
     function bk(k) { var m = map[k]; if (!m) { m = map[k] = { k: k, nall: 0, g: null, s: null }; keys.push(k); } return m; }
-    function acc(m, good, val, w, ts) {
+    var eMn = env && env.mn, eMx = env && env.mx, eN = env && env.n;
+    function acc(m, good, val, w, ts, i, first) {
         var c = good ? (m.g || (m.g = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity })) : (m.s || (m.s = { w: 0, wv: 0, n: 0, min: Infinity, max: -Infinity, last: null, lt: -Infinity }));
-        c.w += w; c.wv += w * val; c.n++;
-        if (val < c.min) c.min = val;
-        if (val > c.max) c.max = val;
+        c.w += w; c.wv += w * val;
+        var lo = val, hi = val, cnt = 1;
+        if (env) {
+            if (eMn && eMn[i] != null && isFinite(eMn[i])) lo = eMn[i];
+            if (eMx && eMx[i] != null && isFinite(eMx[i])) hi = eMx[i];
+            if (eN && eN[i] > 0) cnt = first ? eN[i] : 0;
+        }
+        c.n += cnt;
+        if (lo < c.min) c.min = lo;
+        if (hi > c.max) c.max = hi;
         if (ts >= c.lt) { c.lt = ts; c.last = val; }
     }
     for (var i = 0; i < t.length; i++) {
@@ -5001,10 +5012,11 @@ function twaBuckets(t, v, q, dt, b, from, to, holdMs) {
         var e = ti + (dt && dt[i] > 0 ? dt[i] : hold);
         if (i + 1 < t.length && t[i + 1] < e) e = t[i + 1];
         if (e > end1) e = end1;
-        var a = ti < from ? from : ti;
+        var a = ti < from ? from : ti, first = true;
         while (a < e) {                                   // split the held segment at bucket edges
             var k = key(a), kEnd = b > 0 ? k + b : end1, seg = (kEnd < e ? kEnd : e) - a;
-            acc(bk(k), qi === 0, x, seg, ti);
+            acc(bk(k), qi === 0, x, seg, ti, i, first);
+            first = false;
             a += seg;
         }
     }
@@ -6469,15 +6481,17 @@ function twaRows(id, from, to, holdMs) {
     var hold = holdMs > 0 ? holdMs : TWA_HOLD_MS, lo = Math.max(0, from - Math.max(hold, ROLLUP_MS));
     return Promise.all([rawWithRollups(id, from, to, true), from > 0 ? E.store.getSamples(id, Math.max(0, from - hold), from - 1, 1, true) : null,
         from > 0 ? E.store.getRollups(id, lo, from - 1) : []]).then(function (r) {
-        var X = { t: [], v: [], q: [], dt: [] }, raw = r[0], pre = r[1], pr = r[2] || [];
+        // env (4.8.1, livedata-18): a rolled-up minute's own min / max / n travel with it (null for a raw sample)
+        var X = { t: [], v: [], q: [], dt: [], env: { mn: [], mx: [], n: [] } }, raw = r[0], pre = r[1], pr = r[2] || [];
         var carry = [];
-        if (pre && pre.t && pre.t.length) carry.push({ t: pre.t[0], v: pre.v[0], q: pre.q[0], dt: 0 });
-        if (pr.length) { var x = pr[pr.length - 1]; carry.push({ t: x.t, v: x.avg, q: x.q, dt: x.dt || ROLLUP_MS }); }
-        carry.sort(function (a, c) { return a.t - c.t; }).forEach(function (c) { X.t.push(c.t); X.v.push(c.v); X.q.push(c.q); X.dt.push(c.dt); });
+        if (pre && pre.t && pre.t.length) carry.push({ t: pre.t[0], v: pre.v[0], q: pre.q[0], dt: 0, mn: null, mx: null, n: null });
+        if (pr.length) { var x = pr[pr.length - 1]; carry.push({ t: x.t, v: x.avg, q: x.q, dt: x.dt || ROLLUP_MS, mn: x.min, mx: x.max, n: x.n }); }
+        function put(t, v, q, dt, mn, mx, n) { X.t.push(t); X.v.push(v); X.q.push(q); X.dt.push(dt); X.env.mn.push(mn); X.env.mx.push(mx); X.env.n.push(n); }
+        carry.sort(function (a, c) { return a.t - c.t; }).forEach(function (c) { put(c.t, c.v, c.q, c.dt, c.mn, c.mx, c.n); });
         var i = 0, j = 0, rl = raw.roll;
         while (i < raw.t.length || j < rl.length) {
-            if (j >= rl.length || (i < raw.t.length && raw.t[i] <= rl[j].t)) { X.t.push(raw.t[i]); X.v.push(raw.v[i]); X.q.push(raw.q[i]); X.dt.push(0); i++; }
-            else { var y = rl[j++]; X.t.push(y.t); X.v.push(y.avg); X.q.push(y.q); X.dt.push(y.dt || ROLLUP_MS); }
+            if (j >= rl.length || (i < raw.t.length && raw.t[i] <= rl[j].t)) { put(raw.t[i], raw.v[i], raw.q[i], 0, null, null, null); i++; }
+            else { var y = rl[j++]; put(y.t, y.avg, y.q, y.dt || ROLLUP_MS, y.min, y.max, y.n); }
         }
         return X;
     });
@@ -6493,7 +6507,7 @@ function integrate(o) {
         var out = { tag: tag, unit: m ? m.unit : null, from: from, to: to, holdMs: hold, area: 0, heldMs: 0, perDay: 0, perHour: 0, mean: null, q: 2 };
         if (!m || to < from) { out.missing = !m; return out; }
         return twaRows(m.id, from, to, hold).then(function (X) {
-            var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold)[0];
+            var p = twaBuckets(X.t, X.v, X.q, X.dt, 0, from, to, hold, X.env)[0];
             if (p && p.w > 0) { out.area = p.wv; out.heldMs = p.w; out.perDay = p.wv / DAY; out.perHour = p.wv / 3600000; out.mean = p.avg; out.q = p.q; }
             return out;
         });
@@ -6527,7 +6541,7 @@ function seriesFor(tag, from, to, agg, o) {
     }
     var b = o.bucketMs;
     if (agg === 'twa') return twaRows(id, from, to, o.holdMs).then(function (X) {
-        var parts = twaBuckets(X.t, X.v, X.q, X.dt, b, from, to, o.holdMs);
+        var parts = twaBuckets(X.t, X.v, X.q, X.dt, b, from, to, o.holdMs, X.env);
         base.bucketMs = b; base.holdMs = o.holdMs > 0 ? o.holdMs : TWA_HOLD_MS;
         base.t = parts.map(function (p) { return p.t; });
         base.v = parts.map(function (p) { return p.avg; });
@@ -8235,7 +8249,7 @@ shots: [S('view', 'Flare Emissions page', 0, ['#fe_qg@1', '#fe_ce@2']),
 S('res', 'Emissions box', '#fe_res .rbox:nth-child(2)')]
 }),
 
-dispersion: Q('dispersion', '60076f3d', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
+dispersion: Q('dispersion', '52742aaf', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
 notDocumented: [N('^ds_(l|h2s|heat|frad|ta|calc|hs|useh2s)')],
 purpose: 'Ground-level SO2 and H2S downwind of a flare or vent against IDLH, STEL and TWA.',
 what: ['Gaussian plume with plume rise. Screening only.'],
@@ -8250,7 +8264,7 @@ inputs: L(['Source|ds_src|Flare', 'SO2 release rate|ds_so2|{{400|massRate}}|0 fo
 outputs: O(['Plume Rise & Effective Height|The plume spreads from **Effective height after final rise**.',
 'Ground-Level Maximum & Exceedance Distances|Peak ppm, where it occurs, and the band where each limit is exceeded.',
 'Concentration vs Distance|ppm by distance: read a fence line.']),
-verdicts: V(['⚠|Screening only|Always shown; design needs a site study.', '✓|stays below|No exposure zone.',
+verdicts: V(['⚠|Screening only|Always shown; design needs a site study.', '✓|stays below|No zone; not in calm air.',
 '⚠|exceeds the|Control access and monitor in the band.', '✗|exceeds IDLH|Keep people out; cut the release.',
 '⚠|normally|A needs wind below {{6.7|windSpeed|1}}; B, E, F below {{11|windSpeed|0}}.', '⚠|outside|Peak beyond the curves: rough only.']),
 verdictCases: [{ set: { ds_cls: 'E', ds_heat: '5000' } }, { set: { ds_src: 'vent', ds_so2: '0', ds_h2s: '100', ds_hs: '0', ds_u10: '5', ds_cls: 'F' } }],
@@ -8372,7 +8386,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8', reviewedSrc: 'ea29571a', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -8398,7 +8412,7 @@ V('✓', 'Simulator demo loaded', 'The demo replaced the configuration.')],
 example: { title: 'The simulator demo', setup: ['Select **Load simulator demo**.'],
 result: ['1 device, 37 tags, 34 of 34 app variables linked.', 'The bottom-hole gauge tag is in barg; Mini WellOS shows about {{5400|pressureG}} in field units.'],
 check: { kind: 'manual', reason: LIVE } },
-tips: ['The **Built-in Modbus simulator (virtual slave)** card: its live values, and a register map to copy.'],
+tips: ['The **Built-in Modbus simulator (virtual slave)** card: its live values and a register map to copy.'],
 pitfalls: ['A switched-off device or one without tags is not polled.'],
 refs: [{ std: 'Modbus Application Protocol Specification V1.1b3', note: 'tables, function codes, exceptions' }],
 related: ['wellos', 'historian'],
@@ -8456,12 +8470,12 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v4.8', reviewedSrc: '270a591b', units: 'field',
+route: 'historian', reviewed: 'v4.8.1', reviewedSrc: '5d37cfb6', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
 purpose: 'Records, trends, tabulates and exports tag data from Modbus, Mini WellOS and the Well Test form, on this device.',
-what: ['It records the [[modbus]] tags, the [[wellos]] form values, and the Well Test form while **Log form data** is ticked. Times are UTC, shown in local time.'],
+what: ['It records the [[modbus]] tags, the [[wellos]] form values and the Well Test form while **Log form data** is ticked. Times are UTC, shown in local time.'],
 when: ['Review a test, tag by tag, over hours or days.', 'Export data for a report or PRiSM.', 'Back up before clearing a device or changing the engine.'],
 steps: [
 { t: 'Select **Historian** in **Live Data**.', shot: 'view' },
@@ -8544,9 +8558,9 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 8dc6f41e",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 34d254e5",
     "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 55fd0f17",
-    "choke": "res-d 982 302 1b45c125,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
+    "choke": "res-d 982 302 0a1f7fd2,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
     "chokecnv": "view-d 1280 800 0b0620fe,view-p 780 1688 4e972781",
-    "chokeflow": "view-d 1280 800 d9334cc6,view-p 780 1688 d59f6589",
+    "chokeflow": "view-d 1280 800 f422a451,view-p 780 1688 21d7edc6",
     "chokeperf": "res-d 491 110 9b8a6c21,view-d 1280 800 55c56744,view-p 780 1688 c1e5d3b7",
     "clientinfo": "view-d 1280 800 9e695396,view-p 780 1688 7e604baa",
     "complfluids": "res-d 449 203 71aef0b7,view-d 1280 800 dd954a63,view-p 780 1688 5ff3f51f",
@@ -8585,7 +8599,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 bbb6c233,view-p 780 1688 c055570d",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 129309a9,view-p 780 1688 a37dd720",
+    "releasenotes": "view-d 1280 800 c8b6562f,view-p 780 1688 887d6f6e",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -8608,7 +8622,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8173514;   // total size of the image files (the offline download label)
+  M.bytes = 8167024;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -8731,9 +8745,9 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', '389fc99e', {
+choke: Gd('choke', 'f3de6132', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
-what: ['Gas: the API 14B equation on both beans. Multiphase: Gilbert through the equivalent bean.'],
+what: ['Gas: API 14B on both beans, DAK Z. Multiphase: Gilbert on the controlling critical bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],
 steps: [H('Dual Choke'), 'Enter the **Upstream Pressure** ① and **Downstream Pressure** ②.', 'Choose the **Fluid Type**.',
 'Enter each choke size in 64ths and its Cd.', 'For multiphase, also enter the oil gravity, [[glossary#gor|GOR]] and **Water Cut**.',
@@ -8744,30 +8758,30 @@ inputs: ['Upstream Pressure~c_P1~p~1500', 'Downstream Pressure~c_P3~p~500', 'Loc
 outputs: ['Intermediate Pressure (P2)~Between the chokes.',
 'Flow Estimate~Gas rate, or Gilbert rates.'],
 example: { title: DEF + ' (gas)', setup: ['{{1500|pressureG}} to {{500|pressureG}}, 32/64 then 24/64.'],
-result: ['P2 {{1400.7|pressureG|1}}; the 24/64 choke takes 90 % and flows critical.', 'Equivalent bean 22.4/64; {{4146.7|gasRateSmall|1}}.'],
-check: { kind: 'page', calc: 'calcChoke', set: {}, expectText: ['Intermediate Pressure (P2)1,400.7 psig', 'Equivalent Choke Size22.4/64', 'Gas Rate4,146.7 MSCF/D'] } },
+result: ['P2 {{1400.8|pressureG|1}}; the 24/64 choke takes 90 % and flows critical.', 'Equivalent bean 22.4/64; {{4155.3|gasRateSmall|1}}.'],
+check: { kind: 'page', calc: 'calcChoke', set: {}, expectText: ['Intermediate Pressure (P2)1,400.8 psig', 'Equivalent Choke Size22.4/64', 'Gas Rate4,155.3 MSCF/D'] } },
 pitfalls: ['Pressures are gauge. The multiphase rate assumes critical flow.'],
 refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', note: 'bean correlation' }],
 related: ['chokeperf', 'chokeflow', 'chokecnv'],
 shots: [Sv('Dual Choke page, default inputs', ['#c_P1~1', '#c_P3~2']),
 Sr('Choke Results and Flow Estimate', ['#c_res .rbox:nth-child(1) .rrow:nth-child(2)~3'], { target: '#c_res > .cols-2', setup: W('c_res') })]
 }),
-chokeflow: Gd('chokeflow', 'a47f381f', {
-purpose: 'Quick gas rate through a fixed choke, and oil rate by the Gilbert and Ros equations.',
-what: ['Gas: coefficient × [[glossary#fwhp|WHP]] ÷ √(gravity × temperature), absolute; dry gas, critical flow.'],
-when: ['A first rate estimate.', 'Cross-checking a meter.'],
-steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, **Wellhead Pressure**, **Wellhead Temp** and **Gas Gravity**.',
-'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.',
-'Look up a size in the **Choke Coefficient Reference** table.'],
-inputs: ['Choke Size~cf_cs~n~32~Gas, 2 to 128.', 'Wellhead Pressure~cf_whp~p~3000', 'Wellhead Temp~cf_wht~t~120', 'Gas Gravity~cf_sg~s~0.7',
+chokeflow: Gd('chokeflow', '23ae0dfc', {
+purpose: 'Gas rate through a fixed choke; oil rate by Gilbert and Ros.',
+what: ['Gas: the [[chokeperf]] nozzle equation; the coefficient table is a legacy check.'],
+when: ['A first estimate.', 'Cross-checking a meter.'],
+steps: [H('Choke Flow Rates'), 'For gas, enter the **Choke Size** ①, pressures, temperature, gravity and Cd.',
+'Select **Calculate Gas Rate** ②.', 'For oil, enter the **Upstream Pressure**, [[glossary#bean|bean]] and [[glossary#gor|GOR]], then select **Calculate Oil Rate**.'],
+inputs: ['Choke Size~cf_cs~n~32~Gas, 2 to 128.', 'Wellhead Pressure~cf_whp~p~3000', 'Downstream Pressure~cf_p2~p~100', 'Wellhead Temp~cf_wht~t~120', 'Gas Gravity~cf_sg~s~0.7',
+'Choke Cd~cf_cd~x~0.85', 'Local Atmospheric Pressure~cf_patm~A~14.696',
 'Upstream Pressure~cf_op~p~1500', 'Choke Size~cf_ocs~n~32~Oil.', 'GOR~cf_gor~g~500~Used as the gas–liquid ratio.'],
-outputs: ['Gas Rate Result~Coefficient and gas rate.', 'Oil Rate Results~Gilbert and Ros rates.'],
-example: { title: 'Gas, 32/64', setup: ['{{3000|pressureG}}, {{120|temperature}}, gravity 0.7.'], result: ['Coefficient 112.72; {{16864.8|gasRateSmall|1}}.'],
-check: { kind: 'page', calc: 'calcChokeGas', set: {}, expectText: ['Choke Coefficient112.72', 'Gas Rate16,864.8 MSCF/D'] } },
-pitfalls: ['The oil rates are gross liquid, for critical flow only.'],
+outputs: ['Gas Rate Result~Rate, regime, Z, k; table check.', 'Oil Rate Results~Gilbert and Ros rates.'],
+example: { title: 'Gas, 32/64', setup: ['{{3000|pressureG}} to {{100|pressureG}}, {{120|temperature}}, gravity 0.7.'], result: ['{{16044.5|gasRateSmall|1}}; table +5.1 %.'],
+check: { kind: 'page', calc: 'calcChokeGas', set: {}, expectText: ['Gas Rate16,044.5 MSCF/D'] } },
+pitfalls: ['Oil rates are gross liquid, critical flow only.'],
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean correlations' }],
 related: ['chokeperf', 'choke'],
-shots: [Sv('Choke Flow Rates page', ['#cf_cs~1', '#pgBody button[onclick^="calcChokeGas"]~2'])]
+shots: [Sh('view', 'both', 'Choke Flow Rates page', '', ['#cf_cs~1', '#pgBody button[onclick^="calcChokeGas"]~2'], { setup: [{ scroll: '#cf_cs' }] })]
 }),
 chokecnv: Gd('chokecnv', '5fd92255', {
 units: 'none',
@@ -9367,7 +9381,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.7', reviewedSrc: 'e13454f4', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.8.1', reviewedSrc: '345d1bcf', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -9391,7 +9405,7 @@ var wellperf = {
   W('Surface choke in line', 'choke', 'On'), W('Choke bean', 'bean', '32'), W('Wellhead pressure (fixed)', 'thp', null, 'No choke in line.'),
   W('Separator pressure', 'psep', '{{100|pressureG}}'), W('Target rate', 'tq', null, 'For Solve the design.'), W('Well', 'corr_well', 'Default for the fluid', 'Vertical lift correlation.'),
   inp('Wellhead rating', 'wpt_rate_wh', null, 'Checks the shut-in pressure.')],
-  notDocumented: [{ pattern: '^wpl_|^wp_(sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc|cgr|wgr|tres|respb|ip_[A-Za-z]+|rvmode|pdew|emul\\w*)$|^wp_corr_(?!well$|line$)[a-z]+$|^wplt|^wp_gld_', why: 'details, export' },
+  notDocumented: [{ pattern: '^wpls_sys$|^wpl_|^wp_(sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc|cgr|wgr|tres|respb|ip_[A-Za-z]+|rvmode|pdew|emul\\w*)$|^wp_corr_(?!well$|line$)[a-z]+$|^wplt|^wp_gld_', why: 'details, export' },
   { pattern: '^wp_pastet_|^wpv_|^wpe_|^wpt_(rate_tht|beans)$|^wp_(go_welldyn(_k)?|path|datum|datumOff|perfTop|perfBot|surfT|thtMeas|heat|Ubasis|tprod|ke|alpha|dwb|lift|tamb|ckcorr|tkind|corr_line|mult_hl|mult_f|eroC|stepFt|refine|m_solve|notes|cksub|ckcd|ckrf|(gl|esp)_[a-z]+)$', why: 'defaults, options, studies' }],
   outputs: [o('KPI strip', 'Rate, BHP, THP, THT, drawdown, GOR, WC, loading, erosion and hydrate margins.'), o('Well', 'Section and plan view coloured by a property; hover for MD, TVD, p, T; click to edit.'),
   o('System — inflow and outflow', 'Curves, operating point, q_s, drag handles.'), o('Pressure-loss breakdown', 'Adds up to p̄r minus the separator pressure.'),
@@ -9469,7 +9483,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.8', reviewedSrc: '183e851e', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.8.1', reviewedSrc: '5f9d1868', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -9498,7 +9512,7 @@ var welldyn = {
   vd('✓', 'None active so far', 'Only verified methods so far.'), vd('⚠', 'provisional — not verified', 'Listed methods are provisional.'),
   vd('✓', 'Distance from the nodal operating point', 'Within 2 % rate, 1 % BHP.'), vd('⚠', 'Distance from the nodal operating point', 'Outside 2 % / 1 %, or the run changed the well.'),
   vd('✓', 'Mass balance error', 'Round-off.'), vd('⚠', 'Mass balance error', 'Report it.'), vd('✓', 'Well state at the end', 'Stable, lifting or running.'), vd('⚠', 'Well state at the end', 'Marginal, loading, heading, dying.'),
-  vd('✗', 'Well state at the end', 'Dead or tripped.'), vd('⚠', 'The well model changed', 'Rebuild.'), vd('⚠', 'The scenario settings changed', 'Reset to apply.')],
+  vd('✗', 'Well state at the end', 'Dead, tripped or stopped.'), vd('⚠', 'The well model changed', 'Rebuild.'), vd('⚠', 'The scenario settings changed', 'Reset to apply.')],
   example: { title: 'The Oil example of Well Performance', setup: ['Load **Oil** in Well Performance (bean 32, p̄r {{3000|pressure}}), open Well Dynamics, **▶ Play** to 2 h.'],
   result: ['Start-up for about 0.2 h, then Stable at {{916|liquidRate}}, BHP {{2542|pressure}}; the nodal point is {{914|liquidRate}} at {{2543|pressure}}: ✓ distance 0.2 % / 0.04 %.'],
   check: { kind: 'compute', fn: 'WTS_wd_engine.create', input: { fluid: { type: 'oil', api: 35, sgg: 0.65, gor: 500, wc: 0.3, sgw: 1.07, psep_psig: 100, tsep_F: 80 },
@@ -36193,6 +36207,15 @@ pipesz: {
 //   6. Effective height H(x) = flare tip / vent height + Δh(x). The flame
 //      length that SCREEN3 adds is not included (conservative).
 //   7. ppm = mg/m³ × 24.45 / MW (25 °C, 1 atm, the NIOSH / ACGIH basis).
+//   8. Calm wind and mixing lid (4.8.1, audit welltest-48-06; provisional — not
+//      verified against a published example): a 10 m wind or a wind at the
+//      release height below 2 m/s is "calm" (the plume model and the 1/u rise
+//      do not hold); the effective height H(x) is capped at an ASSUMED mixing
+//      height of 1,000 m (no lid reflection, no penetration model). When the
+//      wind is calm (which includes the 1 m/s floor) or the height is capped,
+//      a gas that stays below its limits is "not assessed" instead of ✓; the
+//      ✗ / ⚠ exceedance verdicts are unchanged. Below the cap and at 2 m/s or
+//      more every number is the 4.8 one.
 //
 // EXPOSURE LIMITS (defaults, editable; ppm)
 //   H2S : IDLH 100 (NIOSH); STEL 10 = NIOSH REL ceiling (10 min);
@@ -36233,6 +36256,8 @@ pipesz: {
     var X_MIN = 10, X_MAX = 10000;                    // m, curve range
     var DEF_LIMITS = { h2sIdlh: 100, h2sStel: 10, h2sTwa: 1, so2Idlh: 100, so2Stel: 5, so2Twa: 2 };
     var TABLE_FT = [100, 250, 500, 1000, 2000, 3000, 5000, 10000, 20000, 32800];
+    // 4.8.1 (audit welltest-48-06): calm-wind threshold and the ASSUMED mixing height (provisional, D17)
+    var CALM_MS = 2, ZI_M = 1000;
 
     function sigma(cls, x) {
         var sy, sz, r = 1 / Math.sqrt(1 + 0.0001 * x);
@@ -36306,7 +36331,10 @@ pipesz: {
 
         var hsM = hs * FT, u10M = u10 * MPH, TaK = (ta - 32) / 1.8 + 273.15;
         var hRef = Math.max(hsM, 10);
-        var u = Math.max(1, u10M * Math.pow(hRef / 10, P_EXP[cls]));
+        var uRel = u10M * Math.pow(hRef / 10, P_EXP[cls]);   // wind at the release height before the 1 m/s floor
+        var u = Math.max(1, uRel);
+        var floored = uRel < 1, calm = u10M < CALM_MS || uRel < CALM_MS;
+        var capH = Math.max(hsM, ZI_M);                       // the effective height never exceeds the assumed mixing height
         // Plume rise
         var QH_W = 0, F = 0, dhF = 0, xf = 0, stableUsed = false;
         if (src === 'flare') {
@@ -36323,8 +36351,9 @@ pipesz: {
         function rise(x) { return F > 0 ? Math.min(dhF, 1.6 * Math.pow(F, 1 / 3) * Math.pow(x, 2 / 3) / u) : 0; }
         var qs = { so2: so2 * LBHR_GS, h2s: h2s * LBHR_GS };   // g/s
         // unit-release ground-level concentration, (g/m³) per (g/s)
+        function hAt(x) { return Math.min(hsM + rise(x), capH); }
         function chi1(x) {
-            var sg = sigma(cls, x), H = hsM + rise(x);
+            var sg = sigma(cls, x), H = hAt(x);
             return Math.exp(-H * H / (2 * sg.sz * sg.sz)) / (Math.PI * u * sg.sy * sg.sz);
         }
         function ppm(gas, x) { return qs[gas] * chi1(x) * 1000 * VM25 / MW[gas]; }
@@ -36378,19 +36407,30 @@ pipesz: {
         };
         var table = TABLE_FT.map(function (xft) {
             var x = xft * FT, sg = sigma(cls, x), dh = rise(x);
-            return { x_ft: xft, x_m: x, sy_m: sg.sy, sz_m: sg.sz, rise_m: dh, H_m: hsM + dh, so2: ppm('so2', x), h2s: ppm('h2s', x) };
+            return { x_ft: xft, x_m: x, sy_m: sg.sy, sz_m: sg.sz, rise_m: dh, H_m: hAt(x), so2: ppm('so2', x), h2s: ppm('h2s', x) };
         });
         var warn = [];
         var u10ms = u10M;
         if (cls === 'A' && u10ms > 3) warn.push('Class A is normally limited to 10 m winds below about 3 m/s (6.7 mph).');
         if (cls === 'B' && u10ms > 5) warn.push('Class B is normally limited to 10 m winds below about 5 m/s (11 mph).');
         if ((cls === 'E' || cls === 'F') && u10ms > 5) warn.push('Stable classes E and F normally occur only with 10 m winds below about 5 m/s (11 mph) at night.');
+        var capped = hsM + dhF > capH;
+        var verdict = {};
+        ['so2', 'h2s'].forEach(function (gas) {
+            var E = ex[gas];
+            verdict[gas] = E.idlh.none ? 'none' : E.idlh.reached ? 'idlh' : E.stel.reached ? 'stel' : E.twa.reached ? 'twa' : (calm || capped) ? 'notAssessed' : 'ok';
+        });
         return {
             ok: true, src: src, cls: cls, limits: lim,
             q_gs: qs, u_ms: u, u_mph: u / MPH, p: P_EXP[cls], ta_K: TaK,
             qh_W: QH_W, qh_MMBtuhr: QH_W / MMBTUHR_W, F: F,
             rise_m: dhF, rise_ft: dhF / FT, xf_m: xf, xf_ft: xf / FT, stableRise: stableUsed,
-            hs_m: hsM, hEff_m: hsM + dhF, hEff_ft: (hsM + dhF) / FT,
+            hs_m: hsM, hEff_m: Math.min(hsM + dhF, capH), hEff_ft: Math.min(hsM + dhF, capH) / FT,
+            // 4.8.1 (audit welltest-48-06; provisional): calm wind, 1 m/s floor, assumed mixing-height cap, per-gas verdict
+            u10_ms: u10M, uRel_ms: uRel, calm: calm, windFloored: floored, calmLimit_ms: CALM_MS,
+            zi_m: ZI_M, zi_ft: ZI_M / FT, ziAssumed: true, heightCapped: capped, hEffUncapped_m: hsM + dhF, hEffUncapped_ft: (hsM + dhF) / FT,
+            assessed: !(calm || capped), verdict: verdict,
+            provisional: 'provisional — not verified against a published example',
             peak: pk, exceed: ex, table: table, curve: curve, warnings: warn,
             chi: function (gas, xm) { return ppm(gas, xm); }
         };
@@ -36447,6 +36487,21 @@ pipesz: {
         return (e.fromEdge ? 'from the source' : 'from ' + ftx(e.from_ft)) + ' to ' + (e.toEdge ? 'beyond ' : '') + ftx(e.to_ft);
     }
 
+    // 4.8.1 (audit welltest-48-06): calm-wind / floor / mixing-height texts (each under 300 characters for the report capture)
+    function _why(r) {
+        var a = [];
+        if (r.calm) a.push(r.windFloored ? 'calm wind, floored at ' + _u(1 / MPH, 'windSpeed', 1, 'mph', 0) : 'calm wind');
+        if (r.heightCapped) a.push('plume height capped at the assumed mixing height');
+        return a.join('; ');
+    }
+    function _calmWarn(r) {
+        var h = '';
+        if (r.calm) h += _warn('Calm wind: 10 m wind ' + _u(r.u10_ms / MPH, 'windSpeed', 1, 'mph', 2) + ', at release height ' + _u(r.uRel_ms / MPH, 'windSpeed', 1, 'mph', 2) +
+            ', below about ' + _u(r.calmLimit_ms / MPH, 'windSpeed', 1, 'mph', 0) + '. The Gaussian plume and the Briggs rise do not hold in calm air (the rise grows as 1/u, the wind meanders).');
+        if (r.windFloored) h += _warn('The wind at release height is below the model floor and is taken as ' + _u(1 / MPH, 'windSpeed', 1, 'mph', 0) + '.');
+        if (r.heightCapped) h += _warn('Effective height capped at an ASSUMED mixing height of ' + _u(r.zi_ft, 'length', 0, 'ft', 0) + ' (provisional — not verified against a published example). No lid reflection or plume penetration is modelled.');
+        return h;
+    }
     function _paint(r) {
         var res = _byId('ds_res');
         if (!res) return;
@@ -36473,8 +36528,9 @@ pipesz: {
                 _row('Buoyancy flux F', _fmt(r.F, 2) + ' m⁴/s³') +
                 _row('Final plume rise', _u(r.rise_ft, 'length', 0, 'ft', 1) + (r.stableRise ? ' (stable formula)' : '')) +
                 _row('Distance to final rise', _u(r.xf_ft, 'length', 0, 'ft', 0)) : _row('Plume rise', 'none (cold vent, no buoyancy)')) +
-            _row('Effective height after final rise', _u(r.hEff_ft, 'length', 0, 'ft', 1)) +
-            r.warnings.map(_warn).join('') + '</div>';
+            _row('Effective height after final rise', _u(r.hEff_ft, 'length', 0, 'ft', 1) + (r.heightCapped ? ' (capped at the assumed mixing height)' : '')) +
+            (r.heightCapped ? _row('Effective height without the cap', _u(r.hEffUncapped_ft, 'length', 0, 'ft', 1)) : '') +
+            r.warnings.map(_warn).join('') + _calmWarn(r) + '</div>';
 
         // Exceedance
         var L = r.limits, rows = [], v = '';
@@ -36487,6 +36543,7 @@ pipesz: {
             if (E.idlh.reached) v += _bad(nm + ' exceeds IDLH ' + _exText(E.idlh) + ' downwind.');
             else if (E.stel.reached) v += _warn(nm + ' exceeds the STEL ' + _exText(E.stel) + ' downwind; IDLH not reached.');
             else if (E.twa.reached) v += _warn(nm + ' exceeds the TWA ' + _exText(E.twa) + ' downwind.');
+            else if (r.verdict && r.verdict[gas] === 'notAssessed') v += _warn(nm + ' below the TWA: not assessed (' + _why(r) + '); the plume model cannot show a safe ground-level concentration here.');
             else v += _ok(nm + ' stays below the TWA at ground level at every distance.');
         });
         h += '<div class="rbox"><div class="rbox-title">Ground-Level Maximum &amp; Exceedance Distances</div>' +
@@ -48444,9 +48501,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (miss) { var m = rm === 'transient' ? _resComplete(_settings().reservoir) : []; miss.textContent = m.length ? 'Needed for the transient reservoir: ' + m.join(', ') + '.' : ''; }
         _renderEvents();
     }
+    // 4.8.1 (audit welldyn48-02): a run stopped by a failed step (or an engine error) says so in the Checks and the run summary;
+    // the recorder's endState (cases, replay files) is unchanged — only the display reads ST.fail
+    function _stoppedLabel() { return ST.fail ? (ST.fail.code === 'ENGINE_ERROR' ? 'Stopped (engine error)' : 'Stopped (step failed)') : null; }
+    function _failLine(F) {
+        return '✗ The run stopped at ' + _hms(F.t) + ': ' + (F.code === 'ENGINE_ERROR' ? 'the engine stopped with an error' : 'the time step failed' + (F.cause ? ' (' + (CAUSE_TXT[F.cause] || F.cause) + ')' : '')) +
+            '; the results end there.';
+    }
     function _verdicts(sum) {
         var out = [], s = _vsim();
         if (ST.err) out.push({ st: 'fail', t: '✗ ' + ST.err.msg });
+        if (ST.fail) out.push({ st: 'fail', t: _failLine(ST.fail) });
         var gt = sum && sum.gate;
         if (gt && gt.nodal && _fin(gt.nodal.dq) && _fin(gt.nodal.dp)) {
             // the distance of the last 10-min means from the nodal operating point (review fix: not the drift between windows)
@@ -48457,7 +48522,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (gt && _fin(gt.dq) && _fin(gt.dp))
             out.push({ st: 'info', t: (gt.steady ? 'Settled' : 'Still changing') + ' — drift over the last 10 min: rate ' + _fmt(Math.abs(gt.dq) * 100, 2) + ' %, BHP ' + _u(Math.abs(gt.dp), 'pressure', 2, 'psi') });
         if (sum && _fin(sum.massErr)) out.push({ st: Math.abs(sum.massErr) < 1e-6 ? 'ok' : 'warn', t: (Math.abs(sum.massErr) < 1e-6 ? '✓ ' : '⚠ ') + 'Mass balance error ' + sum.massErr.toExponential(1) + ' (cumulative, relative)' });
-        if (sum && sum.endState) { var si = _stateInfo(sum.endState); out.push({ st: si.st === 'fail' ? 'fail' : si.st === 'warn' ? 'warn' : 'ok', t: (si.st === 'fail' ? '✗ ' : si.st === 'warn' ? '⚠ ' : '✓ ') + 'Well state at the end: ' + si.label }); }
+        if (ST.fail && sum) out.push({ st: 'fail', t: '✗ Well state at the end: ' + _stoppedLabel() + (sum.endState ? ' (last computed: ' + _stateInfo(sum.endState).label + ')' : '') });
+        else if (sum && sum.endState) { var si = _stateInfo(sum.endState); out.push({ st: si.st === 'fail' ? 'fail' : si.st === 'warn' ? 'warn' : 'ok', t: (si.st === 'fail' ? '✗ ' : si.st === 'warn' ? '⚠ ' : '✓ ') + 'Well state at the end: ' + si.label }); }
         if (s && s.mock) out.push({ st: 'warn', t: '⚠ Stand-in engine: not a simulation' });
         return out;
     }
@@ -48482,7 +48548,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (sum) {
             var gas = _isGas(M);
             rr('Duration', _hmin(sum.duration_s));
-            rr('State at the end', sum.endState ? _stateInfo(sum.endState).label : '—');
+            rr('State at the end', ST.fail ? _stoppedLabel() + ' at ' + _hms(ST.fail.t) + (sum.endState ? ' (last computed: ' + _stateInfo(sum.endState).label + ')' : '') : sum.endState ? _stateInfo(sum.endState).label : '—');
             if (gas) rr('Gas rate at the end', _u(sum.qg, 'gasRateSmall', 0, 'Mscf/d') + (_fin(sum.qgForm) && Math.abs(sum.qgForm - sum.qg) > 0.5 ? ' (formation ' + _u(sum.qgForm, 'gasRateSmall', 0, 'Mscf/d') + ')' : ''));
             else rr('Oil / water at the end', _u(sum.qo, 'liquidRate', 0, 'STB/d') + ' / ' + _u(sum.qw, 'liquidRate', 0, 'STB/d'));
             rr('THP / BHP at the end', _u(sum.thp_psig, 'pressureG', 0, 'psig') + ' / ' + _u(sum.pwf, 'pressureA', 0, 'psia'));
@@ -49110,12 +49176,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _parseList(sraw) { return _listTokens(sraw).map(function (t) { return _listNum(t); }).filter(_fin); }
     function _fmtListNum(v) { var t = String(+(+v).toPrecision(6)); return _decComma() ? t.replace('.', ',') : t; }
-    // on a unit-system change the rate list box is rewritten in the new display units (it is not a tagged input)
-    function _qlistUnits() {
-        var e = _byId('wp_gl_qlist'), U = _U(); if (!e || !U || !U.convertCategory || !_hasCat('gasRateSmall')) return;
-        var vals = _parseList(e.value); if (!vals.length) return;
-        var to = _metric() ? 'metric' : 'imperial', from = to === 'metric' ? 'imperial' : 'metric';
-        e.value = vals.map(function (v) { return _fmtListNum(U.convertCategory(v, 'gasRateSmall', from, to)); }).join(' ');
+    // 4.8.1 review: a unit-converted list value is written with the fewest significant digits (6 to 12) that stay within 1e-9 of
+    // the exact value, so a round trip (also after a reload or a switch made on another page, where the in-memory memo is gone)
+    // gives back the typed value (2700 psia → kPa(a) → 2700, not 2700.01; 800 scf/STB → Sm³/Sm³ → 800, not 799.999998)
+    function _fmtListConv(v) {
+        v = +v; var r = +v.toPrecision(12);
+        for (var p = 6; p < 12; p++) { var q = +v.toPrecision(p); if (Math.abs(q - v) <= 1e-9 * Math.abs(v)) { r = q; break; } }
+        var t = String(r); return _decComma() ? t.replace('.', ',') : t;
     }
     // 4.7: the decimal-comma option changed (same unit system): the list text was written with the other decimal mark —
     // read it with the previous setting and write it with the new one (no unit conversion)
@@ -49124,6 +49191,40 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var vals = _listTokens(e.value, !dcNow).map(function (t) { return _listNum(t, !dcNow); }).filter(_fin); if (!vals.length) return;
         e.value = vals.map(_fmtListNum).join(' ');
     }
+    // 4.8.1 (wellperf-10): every typed list box is in display units — on a unit-system change all of them are rewritten in the new
+    // units (the rate list as before, the sensitivity / matrix values by their variable, the forecast p̄r / GOR steps). The system
+    // the lists were written in travels with the page (#wpls_sys, autosaved), so a switch made on another page, a reload or a
+    // project written in the other system converts them on the next restore; a record without it keeps the text as it is (as before).
+    // Non-number tokens (tubing sizes by name), water cut, bean and skin lists stay as typed.
+    function _listBoxes() {
+        var SC = SENS_CAT || {}, sv = function (id) { var e = _byId(id); return e ? SC[e.value] : null; };
+        var L = [['wp_gl_qlist', 'gasRateSmall'], ['wpv_svals', sv('wpv_svar')], ['wpv_svals2', sv('wpv_svar2')], ['wpv_fc_steps', 'pressure'], ['wpv_fc_gor', 'gor']];
+        for (var i = 1; i <= 4; i++) L.push(['wpv_mxv' + i, sv('wpv_mx' + i)]);
+        return L.filter(function (x) { return x[1] && _hasCat(x[1]); });
+    }
+    function _listSys() { return _metric() ? 'metric' : 'imperial'; }
+    function _listConvert(from, to) {
+        var U = _U(), n = 0; if (!U || !U.convertCategory || from === to) return 0;
+        _listBoxes().forEach(function (b) {
+            var e = _byId(b[0]); if (!e) return;
+            // a list switched back unedited gets its typed text again (the converted text is the rounded value)
+            var mm = e._wpListMemo; e._wpListMemo = null;
+            if (mm && mm.to === from && mm.from === to && mm.cat === b[1] && mm.shown === e.value) { e.value = mm.text; n++; return; }
+            var toks = _listTokens(e.value), any = false; if (!toks.length) return;
+            var out = toks.map(function (t) { var x = _listNum(t); if (!_fin(x)) return t; var y = U.convertCategory(x, b[1], from, to); if (!_fin(y)) return t; any = true; return _fmtListConv(y); });
+            if (any) { var was = e.value; e.value = out.join(' '); e._wpListMemo = { from: from, to: to, cat: b[1], text: was, shown: e.value }; n++; }
+        });
+        return n;
+    }
+    // → true when lists were converted (the caller saves the page)
+    function _listSysSync() {
+        var mk = _byId('wpls_sys'); if (!mk) return false;
+        var cur = _listSys(), was = mk.value, n = 0;
+        if ((was === 'imperial' || was === 'metric') && was !== cur) n = _listConvert(was, cur);
+        mk.value = cur;
+        return n > 0;
+    }
+    function _listSave() { var AS = G.WTS_pageAutosave; try { if (AS && typeof AS.page === 'function' && AS.page() === 'wellperf' && typeof AS.flush === 'function') AS.flush(); } catch (e) {} }
     function _stringsHint() { return _metric() ? 'OD / ID in mm; roughness defaults to new steel (0.015 mm).' : 'OD / ID in inches; roughness defaults to new steel (0.0006 in).'; }
     function _relabelUntagged() {
         var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
@@ -49133,6 +49234,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         q('wpv_fc_steps', 'p̄r per step (' + _lab('pressureA', 'psia') + ')');
         q('wpv_fc_gor', 'GOR per step (optional) (' + _lab('gor', 'scf/STB') + ')');
         var h = _byId('wp_strings_hint'); if (h) h.textContent = _stringsHint();
+        // 4.8.1 (wellperf-10): the sensitivity variable lists name the display unit (no change event: the values are not re-suggested)
+        ['wpv_svar', 'wpv_svar2'].forEach(function (id) {
+            var sl = _byId(id); if (!sl || !sl.querySelectorAll) return;
+            Array.prototype.forEach.call(sl.querySelectorAll('option'), function (o) { var k = o.getAttribute('value'); if (k) { var t = _sensVarLabel(k); if (o.textContent !== t) o.textContent = t; } });
+        });
     }
     function _setCtrl(id, v, canonical) {
         var e = _byId(id); if (!e) return false;
@@ -52973,6 +53079,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             (G.WTS_wp_wellsUi ? G.WTS_wp_wellsUi.html() : '') +                       // B (WP28): all wells — map of operating points
             '<div class="wp-notes" id="wp_notesbox" style="margin:var(--wp-gap) 0"></div>' +
             '</div>' +
+            '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wpls_sys" tabindex="-1" autocomplete="off" aria-hidden="true"></div>' +
             '<details class="wp-drawer rp-skip" id="wp_drawer"><summary>Full results <span class="wp-hint" id="wp_drawer_sum" style="margin:0 0 0 6px"></span></summary><div class="wp-drawer-b" id="wp_drawer_b"></div></details>';
     }
 
@@ -52980,6 +53087,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         body.innerHTML = CSS + '<div id="wp_root">' + _stepsHtml() + _resHtml() + _sectionsHtml() + '</div>';
         // checkbox defaults (the model defaults; restore applies the saved values)
         _tag(UNITS);
+        var lsys = _byId('wpls_sys'); if (lsys) lsys.value = _listSys();     // the restore puts back the system of saved lists (4.8.1)
         ST.M = _read();
         _renderAllTables();
         _syncUi();
@@ -53096,7 +53204,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         badge: 'Production',
         bc: 'dc-b-green',
         desc: 'Nodal analysis of a well: inflow, vertical lift with deviation, choke and flowline to the separator; operating point and stability, choke sizing, shut-in pressure and liquid loading.',
-        hooks: { silent: true, after: function () { _syncUi(); _renderAllTables(); _sensFit(); G.calcWellPerf(); } },
+        hooks: { silent: true, after: function () { var cv = _listSysSync(); _syncUi(); _renderAllTables(); _sensFit(); if (cv) _listSave(); G.calcWellPerf(); } },
         render: function (body) { return G.renderWellPerf(body); }
     };
 
@@ -53127,7 +53235,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (!_byId('wp_root')) return;
             var d = ev && ev.detail;
             if (d && d.numberFormat) _qlistReformat(_decComma());   // 4.7: a format change, not a unit flip
-            else _qlistUnits();
+            else if (_listSysSync()) _listSave();                    // 4.8.1: every list, from the system it was written in (a same-system event converts nothing)
             _relabelUntagged();
             _renderAllTables();
             G.calcWellPerf();
@@ -53555,7 +53663,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
     // ── cases ────────────────────────────────────────────────────────────────
     function _cleanName(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); }
-    function _id() { return 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+    // 4.8.1 (integration): a per-session sequence number keeps ids unique when several cases are made in the same millisecond (the
+    // random part alone collided about once in seven 20-case runs; a duplicate id made remove() drop two cases)
+    var _seq = 0;
+    function _id() { _seq = (_seq + 1) % 46656; return 'c' + Date.now().toString(36) + ('00' + _seq.toString(36)).slice(-3) + Math.floor(Math.random() * 1296).toString(36); }
     function _scalarsOk(o) {
         var W = G.WTS_wp_model, S = (W && W.SCALARS) || {}, P = (W && W.IP_PREFIX) || 'wp_ip_', out = {};
         Object.keys(o || {}).forEach(function (id) {

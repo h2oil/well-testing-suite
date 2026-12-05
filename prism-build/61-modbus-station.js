@@ -1264,9 +1264,12 @@ function rebuildStation() {
 }
 // syncStation(): rebuild a running station whose config no longer matches storage
 // (project opened, storage restored) — called by the pages when they render.
+// 4.8.1 (livedata-19): the running station's tags carry derived fields (_addr, _count, _cat); they are left out of the
+// comparison, so a page render with an unchanged config keeps the running station (it was rebuilt on every render)
+function _cfgSig(c) { return JSON.stringify(c, function (k, v) { return k.charAt(0) === '_' ? undefined : v; }); }
 function syncStation() {
     if (!_station) return false;
-    if (JSON.stringify(_station.config()) === JSON.stringify(getConfig())) return false;
+    if (_cfgSig(_station.config()) === _cfgSig(getConfig())) return false;
     rebuildStation();
     return true;
 }

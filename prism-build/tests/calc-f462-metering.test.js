@@ -22,6 +22,16 @@ function num(s) { const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/); 
 function rv(app, resId, label) { return num(row(app, resId, label).v); }
 function txt(app, id) { const e = app.el(id); return e ? String(e.textContent).replace(/\s+/g, ' ') : ''; }
 function errText(app, resId) { return app.findAll('#' + resId + ' .val-error').map((e) => e.textContent).join(' | '); }
+// Hand reference (4.8.1 review): two Gilbert (1954) chokes in series, P2 by bisection so both pass the same rate, each at its own
+// upstream pressure (psig; ratios absolute); above 0.588 the rate × √((1 − r²)/(1 − 0.588²)) (the page's provisional extension).
+function gilbertPair(P1, P3, s1, s2, glr, pa = 14.696) {
+  const rc = 0.588, K = 435 * Math.pow(glr / 1000, 0.546);
+  const q = (pu, pd, S) => { const r = pd / pu; const f = r <= rc ? 1 : r >= 1 ? 0 : Math.sqrt((1 - r * r) / (1 - rc * rc)); return (pu - pa) * Math.pow(S, 1.89) / K * f; };
+  const P1a = P1 + pa, P3a = P3 + pa; let lo = P3a, hi = P1a;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (q(P1a, m, s1) > q(m, P3a, s2)) lo = m; else hi = m; }
+  const P2a = (lo + hi) / 2;
+  return { P2: P2a - pa, Q: q(P1a, P2a, s1), r1: P2a / P1a, r2: P3a / P2a };
+}
 function set(app, vals) {
   for (const k of Object.keys(vals)) {
     const e = app.el(k);
@@ -284,36 +294,39 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.hook.nav('choke');
-      // equal 24/64 chokes, Cd 0.85: P2a² = (P1a² + P3a²)/2. P1 1500, P3 652.4 psig → r2 = P3a/P2a = 0.570
+      // equal 24/64 chokes: P2 so that both pass the same Gilbert rate (4.8.1 review; was the balance P2a² = (P1a² + P3a²)/2, r2 0.570).
+      // P1 1500, P3 652.4 psig → P2 1,164.3 psig, r2 = P3a/P2a = 0.566
       set(app, { c_ft: 'multi', c_P1: 1500, c_P3: 652.4, c_s1: 24, c_s2: 24, c_cd1: 0.85, c_cd2: 0.85, c_GOR: 800, c_WC: 10 });
       app.win.calcChoke();
-      const P1a = 1514.696, P3a = 667.096, P2a = Math.sqrt((P1a * P1a + P3a * P3a) / 2), r2 = P3a / P2a;
-      assert.near(r2, 0.570, 0.0005, 'hand ratio');
+      const P1a = 1514.696, h1 = gilbertPair(1500, 652.4, 24, 24, 720), P2a = h1.P2 + 14.696, r2 = h1.r2;
+      assert.near(r2, 0.566, 0.0005, 'hand ratio');
       assert.near(rv(app, 'c_res', 'Intermediate Pressure'), P2a - 14.696, 0.06);
-      assert.includes(row(app, 'c_res', 'Choke 2 Critical?').v, 'YES', '0.570 ≤ 0.588 (was No against 0.546)');
+      assert.includes(row(app, 'c_res', 'Choke 2 Critical?').v, 'YES', '0.566 ≤ 0.588 (was No against 0.546)');
       assert.includes(row(app, 'c_res', 'Choke 1 Critical?').v, 'No');
       assert.includes(row(app, 'c_res', 'Controlling Choke').v, 'Choke 2 (24/64") — critical');
       assert.includes(txt(app, 'c_res'), 'critical ratio 0.588');
-      // both sub-critical: P3 900 psig → r2 = 914.696/√((1514.696² + 914.696²)/2) = 0.735
+      // both sub-critical: P3 900 psig → r1 0.826, r2 0.731 (hand pair)
       set(app, { c_P3: 900 });
       app.win.calcChoke();
       assert.includes(row(app, 'c_res', 'Controlling Choke').v, 'sub-critical');
       assert.includes(txt(app, 'c_res'), 'Neither choke is critical');
-      // both critical: 17/64 then 24/64 to 0 psig. c = (17/24)⁴ = 0.2517, P2a = √((c·1514.696² + 14.696²)/(1 + c)) = 678.1 psia,
-      // r1 = 0.448 and r2 = 0.0217 — choke 1 is critical, so it fixes the rate and controls (the lower-ratio rule said choke 2)
+      // both critical: 17/64 then 24/64 to 0 psig. Hand pair: P2a = 796.4 psia (P2g = 1,500·(17/24)^1.89),
+      // r1 = 0.526 and r2 = 0.0185 — choke 1 is critical, so it fixes the rate and controls (the lower-ratio rule said choke 2)
       set(app, { c_P3: 0, c_s1: 17, c_s2: 24 });
       app.win.calcChoke();
-      const c = Math.pow(17 / 24, 4), P2b = Math.sqrt((c * P1a * P1a + 14.696 * 14.696) / (1 + c));
+      const P2b = gilbertPair(1500, 0, 17, 24, 720).P2 + 14.696;
+      assert.near(P2b - 14.696, 1500 * Math.pow(17 / 24, 1.89), 0.01, 'both critical: closed form');
       assert.near(rv(app, 'c_res', 'Intermediate Pressure'), P2b - 14.696, 0.06);
       assert.ok(P2b / P1a < 0.588 && 14.696 / P2b < P2b / P1a, 'both critical, r2 < r1');
       assert.includes(row(app, 'c_res', 'Choke 1 Critical?').v, 'YES');
       assert.includes(row(app, 'c_res', 'Choke 2 Critical?').v, 'YES');
       assert.includes(row(app, 'c_res', 'Controlling Choke').v, 'Choke 1 (17/64") — critical');
-      // gas defaults unchanged (help example): P2 1,400.7 psig, 4,146.7 MSCF/D; choke 2 controls, critical
+      // gas defaults (help example): P2 1,400.8 psig, 4,155.3 MSCF/D since 4.8.1 (DAK Z, audit health-11; Papay gave 1,400.7 /
+      // 4,146.7 — the hand reference is in calc-f481-metering); choke 2 controls, critical
       set(app, { c_ft: 'gas', c_P3: 500, c_s1: 32, c_s2: 24 });
       app.win.calcChoke();
-      assert.includes(txt(app, 'c_res'), 'Intermediate Pressure (P2)1,400.7 psig');
-      assert.includes(txt(app, 'c_res'), 'Gas Rate4,146.7 MSCF/D');
+      assert.includes(txt(app, 'c_res'), 'Intermediate Pressure (P2)1,400.8 psig');
+      assert.includes(txt(app, 'c_res'), 'Gas Rate4,155.3 MSCF/D');
       assert.includes(row(app, 'c_res', 'Controlling Choke').v, 'Choke 2 (24/64") — critical');
       clean(assert, app, 'choke');
     },

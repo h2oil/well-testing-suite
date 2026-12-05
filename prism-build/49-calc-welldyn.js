@@ -1151,9 +1151,17 @@
         if (miss) { var m = rm === 'transient' ? _resComplete(_settings().reservoir) : []; miss.textContent = m.length ? 'Needed for the transient reservoir: ' + m.join(', ') + '.' : ''; }
         _renderEvents();
     }
+    // 4.8.1 (audit welldyn48-02): a run stopped by a failed step (or an engine error) says so in the Checks and the run summary;
+    // the recorder's endState (cases, replay files) is unchanged — only the display reads ST.fail
+    function _stoppedLabel() { return ST.fail ? (ST.fail.code === 'ENGINE_ERROR' ? 'Stopped (engine error)' : 'Stopped (step failed)') : null; }
+    function _failLine(F) {
+        return '✗ The run stopped at ' + _hms(F.t) + ': ' + (F.code === 'ENGINE_ERROR' ? 'the engine stopped with an error' : 'the time step failed' + (F.cause ? ' (' + (CAUSE_TXT[F.cause] || F.cause) + ')' : '')) +
+            '; the results end there.';
+    }
     function _verdicts(sum) {
         var out = [], s = _vsim();
         if (ST.err) out.push({ st: 'fail', t: '✗ ' + ST.err.msg });
+        if (ST.fail) out.push({ st: 'fail', t: _failLine(ST.fail) });
         var gt = sum && sum.gate;
         if (gt && gt.nodal && _fin(gt.nodal.dq) && _fin(gt.nodal.dp)) {
             // the distance of the last 10-min means from the nodal operating point (review fix: not the drift between windows)
@@ -1164,7 +1172,8 @@
         if (gt && _fin(gt.dq) && _fin(gt.dp))
             out.push({ st: 'info', t: (gt.steady ? 'Settled' : 'Still changing') + ' — drift over the last 10 min: rate ' + _fmt(Math.abs(gt.dq) * 100, 2) + ' %, BHP ' + _u(Math.abs(gt.dp), 'pressure', 2, 'psi') });
         if (sum && _fin(sum.massErr)) out.push({ st: Math.abs(sum.massErr) < 1e-6 ? 'ok' : 'warn', t: (Math.abs(sum.massErr) < 1e-6 ? '✓ ' : '⚠ ') + 'Mass balance error ' + sum.massErr.toExponential(1) + ' (cumulative, relative)' });
-        if (sum && sum.endState) { var si = _stateInfo(sum.endState); out.push({ st: si.st === 'fail' ? 'fail' : si.st === 'warn' ? 'warn' : 'ok', t: (si.st === 'fail' ? '✗ ' : si.st === 'warn' ? '⚠ ' : '✓ ') + 'Well state at the end: ' + si.label }); }
+        if (ST.fail && sum) out.push({ st: 'fail', t: '✗ Well state at the end: ' + _stoppedLabel() + (sum.endState ? ' (last computed: ' + _stateInfo(sum.endState).label + ')' : '') });
+        else if (sum && sum.endState) { var si = _stateInfo(sum.endState); out.push({ st: si.st === 'fail' ? 'fail' : si.st === 'warn' ? 'warn' : 'ok', t: (si.st === 'fail' ? '✗ ' : si.st === 'warn' ? '⚠ ' : '✓ ') + 'Well state at the end: ' + si.label }); }
         if (s && s.mock) out.push({ st: 'warn', t: '⚠ Stand-in engine: not a simulation' });
         return out;
     }
@@ -1189,7 +1198,7 @@
         if (sum) {
             var gas = _isGas(M);
             rr('Duration', _hmin(sum.duration_s));
-            rr('State at the end', sum.endState ? _stateInfo(sum.endState).label : '—');
+            rr('State at the end', ST.fail ? _stoppedLabel() + ' at ' + _hms(ST.fail.t) + (sum.endState ? ' (last computed: ' + _stateInfo(sum.endState).label + ')' : '') : sum.endState ? _stateInfo(sum.endState).label : '—');
             if (gas) rr('Gas rate at the end', _u(sum.qg, 'gasRateSmall', 0, 'Mscf/d') + (_fin(sum.qgForm) && Math.abs(sum.qgForm - sum.qg) > 0.5 ? ' (formation ' + _u(sum.qgForm, 'gasRateSmall', 0, 'Mscf/d') + ')' : ''));
             else rr('Oil / water at the end', _u(sum.qo, 'liquidRate', 0, 'STB/d') + ' / ' + _u(sum.qw, 'liquidRate', 0, 'STB/d'));
             rr('THP / BHP at the end', _u(sum.thp_psig, 'pressureG', 0, 'psig') + ' / ' + _u(sum.pwf, 'pressureA', 0, 'psia'));
