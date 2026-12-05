@@ -44,6 +44,12 @@
 //                the mock; pass a mock object instead of 'fake' to share it across a reload); 'none' (default) — no IndexedDB.
 //   worker       (5.0 Wave 0) 'shim' — no Worker global, and window.__V5_WORKER = 'shim': PRiSM_runAsync (L6) then runs each job
 //                synchronously in the same vm context (rule A2 / the async-identity tests); default: no Worker, flag unset.
+//   blob         (5.1 Wave 0) 'binary' — Blob / File keep their parts' exact bytes (arrayBuffer(), size, slice by byte, stream() over
+//                Node's Blob) and app.downloads[i].bytes holds them; default: the text Blob below (parts decoded as UTF-8, no stream()),
+//                unchanged for every existing test. A stored ZIP (.xlsx / .docx) survives a Blob round trip only with 'binary'.
+//   streams      (5.1 Wave 0) 'node' — also put Node's DecompressionStream, CompressionStream, Response and ReadableStream on the window
+//                (implies blob:'binary'); default: none of them (the re-saved-workbook path without DecompressionStream). Force one
+//                absent again with globals, e.g. {DecompressionStream: undefined}.
 //   seed         false (default) — when true, clear the sample-suppress flag
 //                and seed the default sample right after load.
 //
@@ -448,6 +454,30 @@ class HBlob {
   slice(a, b, type) { return new HBlob([this._text.slice(a, b)], { type: type || this.type }); }
   stream() { throw new Error('[harness] Blob.stream not supported'); }
 }
+// 5.1 Wave 0: a byte-exact Blob for binary exports (opts.blob 'binary' / opts.streams 'node'); _text stays the UTF-8 reading of the bytes.
+function partBytes(p) {
+  if (p == null) return Buffer.alloc(0);
+  if (typeof p === 'string') return Buffer.from(p, 'utf8');
+  if (p && Buffer.isBuffer(p._bytes)) return p._bytes;
+  if (p instanceof HBlob || (p && typeof p._text === 'string')) return Buffer.from(p._text, 'utf8');
+  if (p instanceof ArrayBuffer || (p && p.constructor && p.constructor.name === 'ArrayBuffer')) return Buffer.from(new Uint8Array(p));
+  if (ArrayBuffer.isView(p) || (p && p.buffer && typeof p.byteLength === 'number')) return Buffer.from(new Uint8Array(p.buffer, p.byteOffset || 0, p.byteLength));
+  return Buffer.from(String(p), 'utf8');
+}
+class BBlob extends HBlob {
+  constructor(parts, opts) {
+    super([], opts);
+    this._bytes = Buffer.concat((parts || []).map(partBytes));
+    this._text = this._bytes.toString('utf8');
+    this.size = this._bytes.length;
+  }
+  arrayBuffer() { const b = this._bytes; return Promise.resolve(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }
+  slice(a, b, type) { return new BBlob([this._bytes.subarray(a == null ? 0 : a, b == null ? this._bytes.length : b)], { type: type || this.type }); }
+  stream() { return new (require('buffer').Blob)([this._bytes]).stream(); }
+}
+class BFile extends BBlob {
+  constructor(parts, name, opts) { super(parts, opts); this.name = String(name); this.lastModified = (opts && opts.lastModified) || 0; }
+}
 class HFile extends HBlob {
   constructor(parts, name, opts) { super(parts, opts); this.name = String(name); this.lastModified = (opts && opts.lastModified) || 0; }
 }
@@ -499,12 +529,13 @@ function loadApp(opts) {
     const k = d.slice(0, i).trim(); if (k.startsWith('--')) rootVars[k] = d.slice(i + 1).trim();
   });
 
+  const binaryBlob = opts.blob === 'binary' || opts.streams === 'node';   // 5.1 Wave 0
   const env = {
     win: null,
     layout, viewport: app.viewport,
     recordCanvas: opts.recordCanvas !== false,
     canvasLogLimit: opts.canvasLogLimit || 200000,
-    Blob: HBlob,
+    Blob: binaryBlob ? BBlob : HBlob,
     compileHandler: (code) => app._compile(code, true),
     reportError: (e, where) => app._reportError(e, where),
     onDownload: (rec) => {
@@ -514,7 +545,9 @@ function loadApp(opts) {
         const m = /^data:([^,]*?)(;base64)?,(.*)$/s.exec(rec.href);
         if (m) content = m[2] ? Buffer.from(m[3], 'base64').toString('utf8') : decodeURIComponent(m[3]);
       }
-      app.downloads.push({ filename: rec.filename, href: rec.href, content, type: b ? b.type : null });
+      const dl = { filename: rec.filename, href: rec.href, content, type: b ? b.type : null };
+      if (b && Buffer.isBuffer(b._bytes)) dl.bytes = new Uint8Array(b._bytes);   // 5.1 Wave 0: blob 'binary'
+      app.downloads.push(dl);
     },
   };
   const dom = D.createDOM(env);
@@ -591,7 +624,7 @@ function loadApp(opts) {
     HTMLImageElement: dom.Element, HTMLDivElement: dom.Element, HTMLFormElement: dom.Element,
     HTMLTableElement: dom.Element, Text: dom.Text, Comment: dom.Comment, DocumentFragment: dom.DocumentFragment,
     Document: dom.Document,
-    Blob: HBlob, File: HFile,
+    Blob: binaryBlob ? BBlob : HBlob, File: binaryBlob ? BFile : HFile,
     URL: Object.assign(function HURL(u, b) { return new URL(u, b); }, {
       createObjectURL: (b) => { const u = 'blob:http://localhost:8080/harness-' + (++blobSeq); blobUrls.set(u, b); return u; },
       revokeObjectURL: () => {},
@@ -686,6 +719,9 @@ function loadApp(opts) {
     idbMock = (opts.idb === 'fake') ? require('./_idb-mock').createIndexedDB() : opts.idb;
     sandbox.indexedDB = idbMock.indexedDB; sandbox.IDBKeyRange = idbMock.IDBKeyRange;
     app.idb = idbMock;
+  }
+  if (opts.streams === 'node') {   // 5.1 Wave 0: Node's stream classes (re-saved / deflated workbook paths)
+    ['DecompressionStream', 'CompressionStream', 'Response', 'ReadableStream'].forEach((k) => { if (typeof globalThis[k] === 'function') sandbox[k] = globalThis[k]; });
   }
   if (opts.worker === 'shim') { sandbox.__V5_WORKER = 'shim'; sandbox.Worker = undefined; }
   // opts.globals: extra realm globals (e.g. a real-time clock for perf-budget.js marks).
