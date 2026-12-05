@@ -55,6 +55,7 @@
         body.innerHTML = '<div id="ig_root"><div class="card"><div class="card-title">Well Integrity</div>' +
             '<div class="info-bar">This page is being built for release 5.2: pipe ratings and load cases, test-string movement and packer forces, ' +
             'annulus temperatures and annulus pressure build-up, checked against the annulus pressure limits.</div>' +
+            '<div><b>Notes</b> Screening — not a design certification. The casing and tubing sizes stay on the Casing &amp; Tubing tab of this group.</div>' +
             '</div></div>';
         if (typeof G.calcIntegrity === 'function') G.calcIntegrity();
     }
