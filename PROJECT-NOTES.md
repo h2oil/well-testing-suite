@@ -5,6 +5,27 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.0 (draft)
+
+- **L5 methods, verification, integrity** (branch v5/L5; docs/V5-PLAN.md §4.5, record §10.5): `WTS_methods` (49-calc-methods.js) — the
+  methods register: queue drained at read time, R-M3 (verified needs a test) / R-M4 (first wins, DUP), collected tables R-M1 (the Well
+  Performance D17 table now lives in 49-calc-wp-vlp.js `WTS_wp_vlp.METHOD_TABLE` and the Well Dynamics one in 49-calc-wd-engine.js
+  `WTS_wd_engine.METHOD_TABLE`; wellperf-validate / welldyn-validate evaluate the same literal between START / END markers, so `VAL.BENCH` /
+  `METHOD_TABLE` are unchanged for their tests), `PRiSM_pvt_corrInfo`, `PRiSM_dfit_cal`, a central table for files with no 5.0 owner; badge(),
+  render() (filters, where used, pinned by). Register entries in 25-hydrate (both hydrate files named, SG clamp, ASSUMED 4,000 psia range),
+  54 (Karakas-Tariq, `KT.partial` 0° row) and the integrity module. `WTS_wp_integrity` (49-calc-wp-integrity.js): screening annulus limits
+  (outer burst / inner collapse / shoe / wellhead, every limit with its basis, governing = MAASP; L5-BURST-1 5,024.3 → 5,020 psi, L5-MAASP-1
+  shoe 1,410 governs), SCP bleed-down / build-up log, `validateRec`, card on Well Performance step ① (`_ext('stepHtml', 1)`); amendment A52-1
+  (`integrity` appended to TABLE_KEYS after `dyn`, 24 kB cap, INTEGRITY_TOO_BIG). Verification sprint: no row flipped (no book in the repo;
+  d17-sprint pins the 4.8.1 verified sets). §11.2: wellperf-11/-17 (invalid strings / flowline rows kept in an additive `invalid` list,
+  marked under the table, ROW_INVALID refusal), -13, -12, -01/-02/-14, -07, -08, -16, -04, -18 (note only), units-48-06; welldyn48-03 … -15
+  (-11 axis title only, -13 start check only; -01 not fixed — the kill-column drain still stops the run, now said at the start and in the
+  failure note; back-flow off runs); Hydrate no-water / negative / pressure-range / single-point items. Tests methods-register, d17-sprint,
+  wp-integrity, wellperf-v5, welldyn-v5, hydrate-v5 (33); welldyn-page PG11 asserts the corrected lift-preset refusal; welldyn-view mock
+  channel cat pressureA. Integrator: re-review / restamp the prism, wellperf, welldyn and hydrate guides (reviewedSrc).
+
+---
+
 ## 2026-12-04 — v4.8.1 release: Review fixes
 
 Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,

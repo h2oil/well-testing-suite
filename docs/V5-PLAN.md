@@ -765,6 +765,61 @@ wellperf-10, crosscut-48-01) are re-check items of their owning lanes only.
 ### 10.1–10.8 Lane records (L1 … L8)
 *(empty)*
 
+**10.5 L5 — 2026-12-05, branch `v5/L5` from `v5/w0` (04b3946).** Owner decisions at their §6 defaults (O2 no books, O3 no default change, O4
+one label + `kind`, O12 hydrate provisional).
+
+- *Register.* `WTS_methods` keeps the Wave-0 queue object; `register()` only queues, `list()` drains and collects. Keys are qualified and lower
+  case (`wellperf.<kind>.<key>`, `welldyn.<key>`, `pvt.corr.<key>`, `dfit.cal.<mode>.<label>`) because turner / coleman and several BENCH keys
+  repeat. Status mapping: Well Performance pinned / verified → verified (each pinned row now names its test), pinned without a test (the user
+  emulsion table) → assumption, pending → provisional, format (lift / PVT table exports) → assumption; Well Dynamics true / 'identity' /
+  'as …' → verified with the test that pins the identity (the underlying correlation keeps its own row), false → provisional; DFIT cal cells
+  met → verified (calibration on the own benchmark, the label the DFIT page shows calibrated), else provisional. `isDefault` is derived
+  (defaultCorr per fluid, DEFAULTS.system.corr.line / res.model, minimum curvature; Well Dynamics = not `never`). R-M1 "tables exported by the
+  engines": the Well Performance BENCH moved into 49-calc-wp-vlp.js and the §4.14 table into 49-calc-wd-engine.js (deviation from "wd-* B6
+  only": §3.5 needs the export there); both validate scripts evaluate the literal between `D17 METHOD TABLE START / END` in a vm, so tests that
+  `require` them need no app. Shipped register: 0 warnings; the 5.4 append rule is checked (an appended pinned row reads like minCurvature).
+  The Help-page / dashboard links to `WTS_methods.render` are integrator / L8 lines (not in L5 files).
+- *Sprint.* No flip: none of the BENCH_STATUS rows has a published worked example in the repo, and recalled or excerpted numbers are not
+  pinned. d17-sprint pins the 4.8.1 verified sets (Well Performance 11 rows, Well Dynamics 8) so a later flip must come with its test; the
+  Karakas-Tariq 0° row is recorded as `KT.partial` (a 0.250, a1 −2.091, corroboration only); the ASME B16.5 class behind the CK-102 1,440 psig
+  assumption was not checked (standard not in the repo; Round-7 file, not edited) — it stays an ASSUMPTION.
+- *Integrity.* L5-BURST-1: 0.875·2·80,000·0.480 / 13.375 = 5,024.30 psi (5,020 to 10 psi) = engine; L5-MAASP-1: shoe (0.75 − 0.468)·5,000 =
+  1,410, burst 5,020 / 1.1 = 4,563.64, wellhead 5,000 → shoe governs, MAASP 1,410 = engine. Burst at depth only with a back-up gradient and
+  annulus bottom TVD (else at the surface, warned NO_BACKUP); collapse from entered ratings only (G_in default 0 = evacuated); shoe FG entered or
+  the DFIT closure gradient (`WTS_state.dfit.closureGrad`, a lower bound, provisional); design factors 1.1 / 1.0 ASSUMED. Deviation: the rating
+  fields are returned by `WTS_wp_integrity.rating(spec)` (and `barlow`), not added to `WTS_tubulars` — wellperf-identity FI6 compares the whole
+  tubulars namespace with the frozen v4.2 copy, so an entry field or a new member fails it; 40-calc-tubulars.js is unchanged. Gradients stay
+  psi/ft in Metric (no gradient category in 22-units). Operating envelope plot: not done (the card lists every limit and the SCP table).
+- *A52-1.* `integrity` appended after `dyn`; `validate()` hands it to `validateRec` when built (else a plain clone), drops it over 24 kB with
+  INTEGRITY_TOO_BIG; a record without it reads byte-identically (WI5); unknown sub-keys (v52) pass through a project round trip.
+- *Well Performance (§11.2).* wellperf-11/-17: invalid strings / flowline rows go to an additive record key `invalid` ([{table, at, why, row}],
+  absent on a valid record), `M.meta.invalid` after read, ROW_INVALID in WTS_wp_check and a solve refusal (`_ctx`), marked rows and ⚠ lines
+  under the table (also the write's ROWS_DROPPED / survey warnings); -13 unedited cells keep their canonical value (data-v0 / d0 / c0); -12
+  rating write per field, 6 significant figures, captions relabelled; -01/-02/-14 PR_RANGE (0 < p̄r ≤ 30,000 psia) in check and the inflow,
+  TRES_RANGE 32–500 °F (ASSUMED bounds), generic CANNOT_LIFT reason; -07 VOGEL_FE passed through; -08 gas no-test info verdict; -16
+  injectivity 3 significant figures; -04 CSV 10 significant figures + units on the breakdown / system-curve headers, PVT CSV kPa(a); -18 a
+  Metric note only (the lift-curve format stays field units; no export unit selector); wellperf-10 re-checked (4.8.1 fix, tests pass);
+  units-48-06 wpl_bobF caption.
+- *Well Dynamics (§11.2).* welldyn48-01 **not fixed**: the water-killed oil start with back-flow stops (DP_LIMIT at 149 s on oilVert; with a
+  relaxed pressure limit or a lagged back-flow it fails on NEWTON at ≈ 40 s — the drained tubing top falls towards a vacuum the engine cannot
+  carry); the page now warns at such a start and the failure note names the heavy column instead of the preceding event; back-flow off runs
+  (the killed-well start case lives in welldyn-v5 WV1 — `_welldyn-shapes.js` is frozen, so it is not added to G1–G7). -02 re-checked (4.8.1).
+  -03 lift presets refused through `_evCheck` (welldyn-page PG11 now asserts the refusal instead of the old scheduling — the audited
+  behaviour); -04 bean select sync; -05 load clears the note; -06 pwf / pr / pint pressureA in CHANNELS and the recorder META (welldyn-view
+  mock updated), event refusal in display units, lift gas in the tubing stays Mscf (no Mscf gas-volume category); -07 k·h vs IPR J ⚠ (> 10 %;
+  hand J 1.537 vs 2 on the oil example → −23 %) and "k implied (IPR-sized)"; -08 rate drift floor 1 unit, THP drift shown; -09 / -10 preset
+  notes; -11 axis title by units only (no second y axis in the shared chart); -12 40 px / 20 px / 24 px phone targets; -13 start check only
+  (no reopen preset while -01 stands); -14 IARF window (derivative ±10 %, ≥ 5 log-spaced points), k / S / p* provisional (p* only without a
+  prior history); -15 "end of run". Run buttons through `PRiSM_runAsync`: not done — L6's adapter shapes are not on this branch (integration).
+- *Hydrate.* no-water status and message (`no_water`), negative water / gas rates and sub-0 psig nodes in `errors` (✗ lines; the numbers keep
+  the old clamps), the pressure-range note above 4,000 psia (ASSUMED screening limit; `WTS_hydrate_temp` unchanged — Chemical Injection's
+  kernel), the largest single recommendation next to the sum. report-snapshots unchanged.
+- *Gates.* smoke 351/351 (rounds 5, 8, 9 rebuilt locally, not committed; stubs left: the other lanes'); `node --check` of the extract ok;
+  wellperf-validate --gate --check --time: D17 PASS, 62/62, every E budget ok; welldyn-validate --gate --check --time: D17 PASS, G1–G7 PASS,
+  24/24 (1 skipped), timing rows ok; every wellperf-* / welldyn-* file, report-snapshots, safety-f48 / -f462, prism-skincheck, v5-shapes /
+  -names, wellperf-names / -identity (FI1–FI9) pass; the six new files fail on `v5/w0` (33 / 33) and pass here. help-content fails only on
+  reviewedSrc of the prism, wellperf, welldyn and hydrate guides (integrator restamp after reading the diff).
+
 ### 10.9 Integration and release record
 *(empty)*
 
