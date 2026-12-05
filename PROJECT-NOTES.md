@@ -63,10 +63,10 @@ Review fixes (second 5.1 review; new tests int-v51r R51-1 … R51-9; runsnap RS4
   run hashes; the history plot carries Rate / Model rate (own column pairs).
 - Run snapshots record the release version (`WTS_appVersion`), not the truncated label text.
 - Host `_thText`: a `name<br>unit` header is collected as `name (unit)` (Well Performance fluid table, Test Log rates) in every export.
-- Gates after the review fixes (head of this commit, built HTML, LF): smoke 355/355; accept-test --html --integration --workers 1 (6144 MB)
+- Gates after the review fixes (re-run on the final tree incl. the job-only block skip, built HTML, LF; rebuild-check ok): smoke 355/355; accept-test --html --integration --workers 1 (6144 MB)
   2,943 tests in 283 files, 2,934 pass, the 9 help-shots tests aborted on heap (pass alone at 8192 MB, 9/9); welldyn-validate ok (D17 PASS,
-  24/24, 1 skipped); wellperf-validate D17 PASS, 62/62, budgets ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.90 / 2.79);
-  wts-sim-perf ok on the second run (the first read pooled 1.074 > 1.05 with a parallel agent running; minima 1.033); help-shots /
+  24/24, 1 skipped); wellperf-validate D17 PASS, 62/62, budgets ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.94 / 2.90);
+  wts-sim-perf ok on the second run (the first read median 1.067 > 1.05 with a parallel agent running; then minima 1.033, pooled 1.043); help-shots /
   build-user-guide / publish-site --check ok; build-live --out / --check ok (306 files). No server/ or 66–69 change.
 - Help: the workbook task says "select" and names ⋯ Tools on a phone (start 23,099 of 23,100 B; sum 393,199 of 393,200 B; caps unchanged);
   the prism guide restamped (36-report source changed, no text change).
