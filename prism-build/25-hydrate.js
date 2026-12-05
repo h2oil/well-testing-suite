@@ -425,7 +425,12 @@
         var safety = (typeof inp.safetyMargin_F === 'number' && isFinite(inp.safetyMargin_F) && inp.safetyMargin_F >= 0)
             ? inp.safetyMargin_F : 5; // °F safety margin
 
-        var warnings = [];
+        var warnings = [], errors = [];
+        // 5.0 (safety-hydrate-negative-inputs-silent): negative rates and sub-atmospheric node pressures are refused with a message
+        // (the numbers below still run with the old clamps so the page keeps its layout; the errors say what was refused)
+        if (typeof inp.waterRate_bpd === 'number' && inp.waterRate_bpd < 0) errors.push('The free-water rate cannot be negative: it is taken as 0 until corrected.');
+        if (typeof inp.gasFlowRate_MMscfd === 'number' && inp.gasFlowRate_MMscfd < 0) errors.push('The gas rate cannot be negative: it is taken as 0 until corrected.');
+        if (qw < 0) qw = 0; if (qg < 0) qg = 0;
         if (gasSG < 0.55 || gasSG > 1.0) {
             warnings.push('Gas gravity ' + _fmt(gasSG, 3) + ' is outside 0.55–1.0, the range of the gas-gravity hydrate correlation: '
                 + 'the hydrate temperature is taken at the nearest limit.');
@@ -442,6 +447,7 @@
                 : (typeof n.T_upstream_F === 'number' ? n.T_upstream_F : 60);
 
             var P_dn_psia = Math.max(P_dn_psig + 14.696, 14.696);
+            if (P_dn_psig < 0 || (typeof n.P_upstream_psig === 'number' && n.P_upstream_psig < 0)) errors.push((n.label || ('Node ' + (i + 1))) + ': a pressure below 0 psig (a vacuum) is outside this screening — enter a gauge pressure of 0 or more.');
             var T_target = (typeof n.T_target_F === 'number' && isFinite(n.T_target_F))
                 ? n.T_target_F
                 : T_dn;
@@ -464,6 +470,9 @@
                 : WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
                     { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
             var nw = inj.warnings.slice();
+            // 5.0 (safety-improve-hydrate-pressure-range, O12): the gas-gravity fit states no pressure range — above the screening limit say so
+            if (P_dn_psia > HYD_P_RANGE_PSIA) nw.push('⚠ The node pressure ' + _uPa(P_dn_psia) + ' is above ' + _uPa(HYD_P_RANGE_PSIA) + ', beyond the screening range assumed for the gas-gravity hydrate correlation (provisional — not verified against a published example): use a lab or composition-based hydrate temperature.');
+            if (inj.noWater) nw.push('No free water entered and no water condenses at this node: enter the free-water rate (or the gas rate, so condensed water is counted) to get an inhibitor rate.');
             if (T_hyd < 32) {
                 nw.push('Hydrate temperature ' + _uT(T_hyd, 1) + ' is below ' + _uT(32, 0)
                     + ': the gas-gravity correlation is extrapolated into the ice region (screening only).');
@@ -472,6 +481,8 @@
             var msg;
             if (risk === 'green' && depressionRequired <= 0.001) {
                 msg = 'NO INHIBITOR REQUIRED';
+            } else if (inj.noWater) {
+                msg = 'NO WATER ENTERED: enter the free-water or gas rate to size the inhibitor';
             } else if (risk === 'red') {
                 msg = 'MORE INHIBITOR HAS TO BE ADDED TO PREVENT HYDRATE FORMATION';
             } else if (inj.noRate) {
@@ -504,6 +515,7 @@
                 water_cond_lb_hr:       inj.water_cond_lb_hr || 0,
                 lean_pct:               inj.lean_pct != null ? inj.lean_pct : 100,
                 no_rate:                !!inj.noRate,
+                no_water:               !!inj.noWater,
                 warnings:               nw,
                 message:                msg
             });
@@ -528,7 +540,8 @@
             engine:                   engine ? 'cheminj' : (legacy ? 'legacy' : 'v462'),
             basis:                    engine ? { sgw: basis.sgw, cond: basis.cond, leanPct: _leanOf(_key(inhibKey), basis),
                                         glyLossPct: basis.glyLossPct, pIn_psia: basis.pIn_psia, tIn_F: basis.tIn_F } : null,
-            warnings:                 warnings
+            warnings:                 warnings,
+            errors:                   errors
         };
     }
     // One node on the shared engine, mapped to the WTS_hydrate_injection_rate fields (lb/h, cc/min of
@@ -557,7 +570,7 @@
             wt_pct_needed: dT > 0 ? r.W : 0, wt_pct_ham: dT > 0 ? r.W_ham : 0, wt_pct_nb: dT > 0 ? r.W_nb : null, method_used: dT > 0 ? r.methodUsed : null,
             inhibitor_lb_hr: aq, vapour_lb_hr: inh.vap / 24, total_lb_hr: pure, solution_lb_hr: inh.solution_lb_d / 24,
             inhibitor_cc_min: pure > 0 ? inh.mL_min * aq / pure : 0, allowance_factor: aq > 0 ? pure / aq : 1, total_cc_min: inh.mL_min,
-            marginal: !!r.marginal, overMax: !!r.overMax, noRate: !!r.noRate,
+            marginal: !!r.marginal, overMax: !!r.overMax, noRate: !!r.noRate, noWater: r.reason === 'no_water' && dT > 0,   // 5.0 (safety-hydrate-nowater-contradiction)
             water_free_lb_hr: r.water.free / 24, water_cond_lb_hr: r.water.cond / 24, lean_pct: lean, warnings: w
         };
     }
@@ -861,6 +874,13 @@
         var injBox    = _byId('hy_thydInj_' + idx);
         var statusBox = _byId('hy_status_'  + idx);
         if (injBox)    injBox.textContent = _uT(T_hyd_inj, 1);
+        var ndRes = _lastRes && _lastRes.nodes ? _lastRes.nodes[idx] : null;
+        if (statusBox && ndRes && ndRes.no_water && depressed_risk !== 'green') {   // 5.0: no water entered — not "more inhibitor"
+            statusBox.style.background = _riskBg('yellow');
+            statusBox.style.color      = _riskColor('yellow');
+            statusBox.textContent = 'NO WATER ENTERED — enter the free-water or gas rate';
+            return 'nowater';
+        }
         if (statusBox) {
             statusBox.style.background = _riskBg(depressed_risk);
             statusBox.style.color      = _riskColor(depressed_risk);
@@ -964,12 +984,13 @@
         // Paint the summary card.
         var sumEl = _byId('wts_hydrate_summary');
         if (sumEl) {
-            var totalCcMin = 0;
+            var totalCcMin = 0, maxRec = 0, maxLbl = '';
             var rows = '';
             for (var k = 0; k < results.nodes.length; k++) {
                 var rn2 = results.nodes[k];
                 var local = _readNum('wts_hydrate_inj_' + k, 0);
                 totalCcMin += local;
+                if (!rn2.no_rate && rn2.injection_rate_cc_min > maxRec) { maxRec = rn2.injection_rate_cc_min; maxLbl = rn2.label; }
                 rows += ''
                     + '<tr>'
                     +   '<td style="font-weight:600">' + rn2.label + '</td>'
@@ -1004,7 +1025,10 @@
                 + '<div style="margin-top:10px;padding:8px;border-radius:6px;background:rgba(56,139,253,0.08);font-size:12px">'
                 +   '<b>Total currently set:</b> ' + _fmt(totalCcMin, 1) + ' cc/min '
                 +   '(' + INHIB[inhibKey].label + ', ' + lossTxt + ')'
+                // 5.0 (safety-improve-hydrate-single-point-summary): the largest single recommendation next to the sum
+                +   (maxRec > 0 ? '<br><b>Largest single recommendation:</b> ' + _fmt(maxRec, 1) + ' cc/min at ' + _esc(maxLbl) + ' (one upstream injection point at this rate generally protects the system downstream)' : '')
                 + '</div>'
+                + ((results.errors && results.errors.length) ? '<div style="margin-top:6px;font-size:12px;color:var(--red)">' + results.errors.map(function (e) { return '<div>✗ ' + _esc(e) + '</div>'; }).join('') + '</div>' : '')
                 + (allWarn.length ? '<div style="margin-top:6px;font-size:11px;color:var(--yellow)">' + _warnHTML(allWarn) + '</div>' : '')
                 + '<div style="margin-top:6px;font-size:11px;opacity:0.75">'
                 +   'Recommended rates target a ' + mTxt + ' safety margin below the hydrate locus at the colder of T_op and the target. '
