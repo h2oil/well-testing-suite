@@ -5,6 +5,15 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.2 (draft)
+
+- Lane 5.2/L3 (annulus pressure build-up, docs/V5X-PLAN.md §5.2.8, record §5.2.14 "Lane 5.2/L3"): `WTS_wp_integrity.apb` (49-calc-wp-integ-apb.js)
+  — annulus volumes from the strings, thin-wall / Lamé ballooning, water / brine α and c from the B_w correlation (PROPS_EXTRAPOLATED outside 260 °F /
+  5,000 psia), gas cap, heat / step / bleed / top-up chain with the 0 psig vacuum floor (assumption), limits from the 5.0 MAASP and the burst / collapse
+  ratings; tab ⑤ extension `WTS_integrity_ext.apb` (49-calc-integ-apbui.js). Tests integ-apb (10), integ-apbui (6). All provisional (D17).
+
+---
+
 ## 2026-12-05 — v5.1 release: Reporting workbook and run snapshots
 
 Integration of Wave 0 and the two 5.1 lanes (docs/V5X-PLAN.md §5.1; records §5.1-12) on 43a11ca (5.0 as merged), branch v51/int: v51/w0

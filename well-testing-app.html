@@ -160465,24 +160465,305 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-integ-apbui ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-integ-apbui.js — release 5.2 WAVE-0 STUB (docs/V5X-PLAN.md §5.2.4 WTS_integrity_ext, §5.2.5 tab ⑤, lane 5.2/L3).
-// Lane 5.2/L3 replaces this file: tab ⑤ "Annulus pressure" of the Well Integrity page as the page extension WTS_integrity_ext.apb.
+// =============================================================================
+// WTS — 49-calc-integ-apbui.js  (Round 9; release 5.2 lane 5.2/L3 — tab ⑤ "Annulus pressure" of the Well Integrity page)
 // helper module: does not add a page to window.WTS_calcRegistry (Round 9). It sorts BEFORE the page file 49-calc-integrity.js, so
-// WTS_integrity_ext is merge-created here (the page never replaces it). The stub says the tab is not built yet; 'WTS_integrity_ext.apb' is in
-// window.__V5_STUBS. No timers, polling or function wrapping.
+// WTS_integrity_ext is merge-created here (the page never replaces it).
+// -----------------------------------------------------------------------------
+// The page extension WTS_integrity_ext.apb (docs/V5X-PLAN.md §5.2.4 / §5.2.5): {tabHtml(n), render(ctx), act(a, btn), change(el), notes(),
+// csv(), reset()} plus worst() / last() for the page summary. Self-sufficient: it needs no context from the page host (ctx may be undefined),
+// reads the well model through WTS_wp_model.read() and writes ONLY through WTS_integrity_page.write({apb}) (the one 5.2 sub-key writer).
+//   • card "Annulus pressure — set-up" (page scalars, autosaved to wts_page_integrity): ig_apb_p0 (initial annulus pressure, pressureG),
+//     ig_apb_t0 (initial mean annulus temperature, temperature; blank = the 'set' step of the annulus temperatures, else the geotherm),
+//     ig_apb_gasz (gas cap z: real | ideal), ig_apb_gassg (gas cap gravity; blank = the well's gas gravity).
+//   • card "Annuli and steps" (data-no-persist: model-backed, refilled from the stored record on every render): per annulus A / B / C
+//     include, volume (blank = from the strings), fluid, α, c, gas cap volume, ballooning, open; the chain (heat ΔT, operating step, bleed to,
+//     top up to), ≤ 20 rows, Add / Remove.
+//   • results #ig_apb_res: rbox "Annulus pressure build-up" — per annulus the chain table, the limits (MAASP from the 5.0 card, outer burst,
+//     inner collapse, allowable, margin) and one ✓ / ⚠ / ✗ verdict line; the provisional label and "screening — not a design certification".
+// Units: pressures pressure / pressureG, temperatures temperature / tempDelta, volumes volume, c compressibility; α (1/°F ↔ 1/°C) converted
+// here (no 22-units category). No timers, polling or function wrapping.
+// =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
+    var STUB = 'WTS_integrity_ext.apb';
     var X = G.WTS_integrity_ext = G.WTS_integrity_ext || {};   // merge, never replace
-    if (X.apb && !X.apb.NOT_BUILT) return;
-    X.apb = {
-        NOT_BUILT: true,
-        tabHtml: function (n) { return n === 5 ? '<div class="card"><div class="card-title">Annulus pressure</div><div class="info-bar">Annulus pressure build-up (heating, ballooning, gas cap, bleed / top-up) is being built for release 5.2.</div></div>' : null; },
-        render: function () {}, act: function () { return false; }, change: function () { return false; },
-        notes: function () { return []; }, csv: function () { return []; }, reset: function () {}
-    };
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('WTS_integrity_ext.apb') === -1) G.__V5_STUBS.push('WTS_integrity_ext.apb');
+    var NAMES = ['A', 'B', 'C'];
+    var FLUIDS = [['water', 'Water (B_w correlation)'], ['brine', 'Brine (B_w correlation)'], ['oil', 'Base oil (enter α, c)'], ['custom', 'Custom (enter α, c)']];
+    var BAL = [['thin', 'Thin wall (default)'], ['lame', 'Lamé thick wall (provisional)'], ['off', 'Off (rigid)']];
+    var KINDS = [['heat', 'Heat / cool ΔT'], ['step', 'Operating step'], ['bleed', 'Bleed to'], ['topup', 'Top up to']];
+    var MAXCH = 20;
+    var last = null;
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+    function _clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _byId(id) { return (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null; }
+    function _U() { return G.WTS_units || null; }
+    function _metric() { var U = _U(); try { return !!U && (typeof U.getSystem === 'function' ? U.getSystem() : U.system) === 'metric'; } catch (e) { return false; } }
+    // canonical (field) ↔ display for a category; 'alpha' = 1/°F ↔ 1/°C (×1.8)
+    function _dv(v, cat) {
+        if (!_fin(v)) return v;
+        if (!_metric()) return v;
+        if (cat === 'alpha') return v * 1.8;
+        var U = _U(); return U && typeof U.convertCategory === 'function' ? U.convertCategory(v, cat, 'imperial', 'metric') : v;
+    }
+    function _fromD(v, cat) {
+        if (!_fin(v) || !_metric()) return v;
+        if (cat === 'alpha') return v / 1.8;
+        var U = _U(); return U && typeof U.convertCategory === 'function' ? U.convertCategory(v, cat, 'metric', 'imperial') : v;
+    }
+    function _lab(cat, imp) {
+        if (cat === 'alpha') return _metric() ? '1/°C' : '1/°F';
+        var U = _U(); if (!U || typeof U.label !== 'function') return imp;
+        var l = U.label(cat); return l || imp;
+    }
+    function _parse(s) {
+        var t = String(s == null ? '' : s).trim(); if (!t) return null;
+        var NF = G.WTS_numFormat, v = (NF && typeof NF.parse === 'function') ? NF.parse(t) : parseFloat(t.replace(',', '.'));
+        return _fin(v) ? v : null;
+    }
+    function _fmt(v, dp) {
+        if (!_fin(v)) return '—';
+        var NF = G.WTS_numFormat;
+        if (NF && typeof NF.format === 'function') { try { return NF.format(v, 0, dp); } catch (e) { /* plain */ } }
+        return String(Math.round(v * Math.pow(10, dp)) / Math.pow(10, dp));
+    }
+    function _sci(v) { if (!_fin(v)) return '—'; var s = v.toExponential(4); var NF = G.WTS_numFormat; return (NF && typeof NF.decimalComma === 'function' && NF.decimalComma()) ? s.replace('.', ',') : s; }
+    function _inVal(v, cat) { if (!_fin(v)) return ''; var d = _dv(v, cat); return Math.abs(d) > 0 && Math.abs(d) < 1e-3 ? _sci(d) : _fmt(Math.round(d * 1e6) / 1e6, 6).replace(/[   ]/g, ''); }
+
+    function _model() { var M = G.WTS_wp_model; try { return M && typeof M.read === 'function' ? M.read() : null; } catch (e) { return null; } }
+    function _apbRec() { var M = _model(), I = M && _isObj(M.integrity) ? M.integrity : {}; return _isObj(I.apb) ? _clone(I.apb) : { annuli: [], chain: [] }; }
+    function _write(apbRec) {
+        var P = G.WTS_integrity_page;
+        if (!P || typeof P.write !== 'function') return { ok: false, code: 'MISSING_ENGINE', errors: ['the integrity writer is not loaded'] };
+        return P.write({ apb: apbRec });
+    }
+
+    // ── markup ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _sel(id, opts, v, aria) { return '<select id="' + id + '" aria-label="' + _esc(aria) + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + _esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+    function _annRow(R, nm) { return (R.annuli || []).filter(function (a) { return _isObj(a) && a.name === nm; })[0] || null; }
+    function _annTable(R, M) {
+        var NS = G.WTS_wp_integrity || {}, geoF = NS.apb && NS.apb.geometry;
+        var rows = [
+            ['on', 'Include', null], ['V', 'Volume — blank = from the strings', 'volume'], ['fl', 'Fluid', null], ['al', 'Thermal expansion α', 'alpha'],
+            ['c', 'Compressibility c', 'compressibility'], ['gas', 'Gas cap volume', 'volume'], ['bal', 'Ballooning', null], ['open', 'Open to the surface', null]];
+        var head = '<tr><th>Annulus</th>' + NAMES.map(function (nm) { return '<th>' + nm + '</th>'; }).join('') + '</tr>';
+        var body = rows.map(function (f) {
+            var lab = _esc(f[1]) + (f[2] ? ' <span class="wp-u">(' + _esc(_lab(f[2], f[2] === 'volume' ? 'bbl' : '1/psi')) + ')</span>' : '');
+            return '<tr><td>' + lab + '</td>' + NAMES.map(function (nm, i) {
+                var a = _annRow(R, nm) || {}, on = !!_annRow(R, nm) || (i === 0 && !(R.annuli || []).length), id = 'ig_apb_' + f[0] + '_' + nm, aria = 'Annulus ' + nm + ' ' + f[1];
+                if (f[0] === 'on') return '<td><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
+                if (f[0] === 'open') return '<td><input type="checkbox" id="' + id + '"' + (a.open ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
+                if (f[0] === 'fl') return '<td>' + _sel(id, FLUIDS, a.fluid || 'water', aria) + '</td>';
+                if (f[0] === 'bal') return '<td>' + _sel(id, BAL, a.ballooning || 'thin', aria) + '</td>';
+                var key = { V: 'V_bbl', al: 'alpha', c: 'c', gas: 'gasV_bbl' }[f[0]], ph = '';
+                if (f[0] === 'V' && typeof geoF === 'function' && M) { var g = geoF(M, nm, {}); if (g && g.ok) ph = _fmt(_dv(g.V_bbl, 'volume'), 1); }
+                return '<td><input type="text" inputmode="decimal" id="' + id + '" value="' + _esc(_inVal(a[key], f[2])) + '"' + (ph ? ' placeholder="' + _esc(ph) + '"' : '') + ' aria-label="' + _esc(aria) + '"></td>';
+            }).join('') + '</tr>';
+        }).join('');
+        return '<div class="wp-tw"><table class="dtable" id="ig_apb_ann"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+    }
+    function _chainTable(R, M) {
+        var steps = (M && _isObj(M.integrity) && Array.isArray(M.integrity.steps) ? M.integrity.steps : []).filter(_isObj);
+        var ch = Array.isArray(R.chain) ? R.chain : [];
+        var rows = ch.map(function (c, i) {
+            var k = c.kind, v = '';
+            if (k === 'step') {
+                v = '<select id="ig_apb_sv_' + i + '" aria-label="Chain step ' + (i + 1) + ' operating step"><option value="">—</option>' + steps.map(function (s) { return '<option value="' + _esc(s.id) + '"' + (String(s.id) === String(c.stepId) ? ' selected' : '') + '>' + _esc(String(s.id) + ' (' + s.kind + ')') + '</option>'; }).join('') + '</select>';
+            } else {
+                var cat = k === 'heat' ? 'tempDelta' : 'pressureG', val = k === 'heat' ? c.dT : c.to_psig;
+                v = '<input type="text" inputmode="decimal" id="ig_apb_v_' + i + '" value="' + _esc(_inVal(typeof val === 'number' ? val : null, cat)) + '" aria-label="Chain step ' + (i + 1) + ' value"> <span class="wp-u">' + _esc(_lab(cat, k === 'heat' ? '°F' : 'psig')) + '</span>';
+            }
+            return '<tr><td class="num">' + (i + 1) + '</td><td>' + _sel('ig_apb_k_' + i, KINDS, k, 'Chain step ' + (i + 1) + ' kind') + '</td><td>' + v + '</td>' +
+                '<td><button type="button" class="btn btn-sm" data-act="apb-del" data-i="' + i + '" aria-label="Remove chain step ' + (i + 1) + '">&#10005;</button></td></tr>';
+        }).join('');
+        return '<div class="wp-tw"><table class="dtable" id="ig_apb_chain"><thead><tr><th>#</th><th>Step</th><th>Value</th><th></th></tr></thead><tbody>' +
+            (rows || '<tr><td colspan="4">No step yet — add a heating step.</td></tr>') + '</tbody></table></div>' +
+            '<div class="btn-row"><button type="button" class="btn btn-sm" data-act="apb-add"' + (ch.length >= MAXCH ? ' disabled' : '') + '>+ Add step</button></div>';
+    }
+    function tabHtml(n) {
+        if (n !== 5) return null;
+        var M = _model(), R = _apbRec();
+        return '<div class="card" id="ig_apb_setup"><div class="card-title">Annulus pressure — set-up</div><div class="fg">' +
+            '<div class="fg-item"><label for="ig_apb_p0">Initial annulus pressure (psig)</label><input type="text" inputmode="decimal" id="ig_apb_p0" value="0" data-wts-unit-cat="pressureG"></div>' +
+            '<div class="fg-item"><label for="ig_apb_t0">Initial mean annulus temperature (°F) — blank = from the steps / geotherm</label><input type="text" inputmode="decimal" id="ig_apb_t0" value="" data-wts-unit-cat="temperature"></div>' +
+            '<div class="fg-item"><label for="ig_apb_gasz">Gas cap z-factor</label><select id="ig_apb_gasz"><option value="real" selected>Real gas (gas PVT engine)</option><option value="ideal">Ideal gas (z = 1)</option></select></div>' +
+            '<div class="fg-item"><label for="ig_apb_gassg">Gas cap gravity — blank = the well gas</label><input type="text" inputmode="decimal" id="ig_apb_gassg" value=""></div>' +
+            '</div></div>' +
+            '<div class="card" id="ig_apb_card" data-no-persist><div class="card-title">Annuli and steps</div>' + _annTable(R, M) + _chainTable(R, M) + '</div>' +
+            '<div id="ig_apb_res">' + _resHtml(null) + '</div>';
+    }
+
+    // ── reading the scalars (canonical through the units layer) and the run ─────────────────────────────────────────────────────────
+    function _scalar(id, cat) {
+        var e = _byId(id); if (!e) return null;
+        var U = _U();
+        if (cat && U && typeof U.runCanonical === 'function' && e.dataset && e.dataset.wtsUnitCat) { var v = null; try { v = U.runCanonical(function () { return _parse(e.value); }); } catch (x) { v = null; } return v; }
+        var d = _parse(e.value); return cat ? _fromD(d, cat) : d;
+    }
+    function _opts() {
+        var o = {};
+        var p0 = _scalar('ig_apb_p0', 'pressureG'), t0 = _scalar('ig_apb_t0', 'temperature'), sg = _scalar('ig_apb_gassg', null), z = _byId('ig_apb_gasz');
+        if (_fin(p0)) o.p0_psig = p0;
+        if (_fin(t0)) o.T0_F = t0;
+        o.gas = { z: z && z.value === 'ideal' ? 'ideal' : 'real' };
+        if (_fin(sg) && sg > 0) o.gas.sg = sg;
+        return o;
+    }
+    function run() {
+        var NS = G.WTS_wp_integrity, f = NS && typeof NS.apb === 'function' && !NS.apb.NOT_BUILT ? NS.apb : null;
+        if (!f) { last = null; return null; }
+        var M = _model();
+        if (!M) { last = null; return null; }
+        var R = _isObj(M.integrity) && _isObj(M.integrity.apb) ? M.integrity.apb : null;
+        try { last = f(M, R && Array.isArray(R.chain) ? R.chain : [], _opts()); } catch (e) { last = { ok: false, errors: [String(e && e.message || e)], warnings: [], annuli: [] }; }
+        return last;
+    }
+
+    // ── results ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    var VERD = { ok: ['✓', 'pass', 'var(--green)'], warn: ['⚠', 'warn', 'var(--yellow)'], needsRating: ['⚠', 'warn', 'var(--yellow)'], fail: ['✗', 'fail', 'var(--red)'] };
+    function _verdictText(a) {
+        var L = a.limit || {};
+        if (a.open) return 'Annulus ' + a.name + ' is open to the surface: no pressure build-up.';
+        if (a.verdict === 'fail') return 'Annulus ' + a.name + ': the build-up ' + _fmt(_dv(a.pMax_psig, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig') + ' is above the allowable ' + _fmt(_dv(L.allowable, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + ' (' + (L.allowableBasis || '') + ').';
+        if (a.verdict === 'needsRating') return L.allowable == null ? 'Annulus ' + a.name + ': no limit to check against — enter the ratings or the annulus limits.' : 'Annulus ' + a.name + ': within the limits entered, but collapse rating needed for the inner string.';
+        var t = 'Annulus ' + a.name + ': the build-up ' + _fmt(_dv(a.pMax_psig, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig') + ' is within the allowable ' + _fmt(_dv(L.allowable, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + ', margin ' + _fmt(_dv(L.margin_psi, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + '.';
+        if (a.verdict === 'warn') t += ' Check the warnings.';
+        return t;
+    }
+    // the engine texts are in field units; the ones with numbers are written again in the page units
+    function _warnText(nm, w) {
+        var v = w.v || {}, P = function (x, cat) { return _fmt(_dv(x, cat), 1) + ' ' + _lab(cat, cat === 'pressureG' ? 'psig' : 'psi'); };
+        var D = function (x) { return _fmt(_dv(x, 'length'), 0) + ' ' + _lab('length', 'ft'); }, T = function (x) { return _fmt(_dv(x, 'temperature'), 1) + ' ' + _lab('temperature', '°F'); };
+        switch (w.code) {
+            case 'NEAR_LIMIT': if (_fin(v.p) && _fin(v.lim)) return 'Annulus ' + nm + ': the highest pressure ' + P(v.p, 'pressureG') + ' is within 10 % of the allowable ' + P(v.lim, 'pressure') + '.'; break;
+            case 'VOLUME_TO_SHOE': if (_fin(v.md)) return 'Annulus ' + nm + ': the volume is taken to ' + D(v.md) + ' MD (the shallower shoe); the top of cement is not modelled — enter the volume if known.'; break;
+            case 'NO_PACKER': if (_fin(v.md)) return 'Annulus A: no packer depth (integrity packer or the gas-lift packer) — the annulus is taken to the tubing bottom ' + D(v.md) + ' MD.'; break;
+            case 'T0_DEFAULT': if (_fin(v.T)) return 'Annulus ' + nm + ': no initial temperature (enter it, or the geotherm / annulus temperatures) — ' + T(v.T) + ' is assumed.'; break;
+            case 'PROPS_EXTRAPOLATED': if (_fin(v.T) && _fin(v.p)) return 'Annulus ' + nm + ': the water properties were extrapolated outside T ≤ ' + T(v.T) + ' / p ≤ ' + _fmt(_dv(v.p, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia') + ' (correlation range, owner to confirm).'; break;
+        }
+        return w.msg;
+    }
+    function _resHtml(r) {
+        var NS = G.WTS_wp_integrity || {}, prov = (NS.apb && NS.apb.PROVISIONAL) || 'provisional — not verified against a published example', scr = (NS.apb && NS.apb.LABEL) || 'screening — not a design certification';
+        var h = '<div class="rbox"><div class="rbox-title">Annulus pressure build-up</div>';
+        if (!r) h += '<div class="rrow"><span class="rl">Status</span><span class="rv">add the annuli and a heating step</span></div>';
+        else {
+            (r.annuli || []).forEach(function (a) {
+                h += '<div class="rrow"><span class="rl">Annulus ' + _esc(a.name) + ' volume</span><span class="rv">' + _esc(_fmt(_dv(a.V_bbl, 'volume'), 2)) + ' ' + _esc(_lab('volume', 'bbl')) + ' (' + (a.Vsource === 'user' ? 'entered' : 'from the strings') + ')</span></div>';
+                if (a.props) h += '<div class="rrow"><span class="rl">α / c / c_ann</span><span class="rv">' + _esc(_sci(_dv(a.props.alpha, 'alpha'))) + ' ' + _esc(_lab('alpha')) + ' · ' + _esc(_sci(_dv(a.props.c, 'compressibility'))) + ' · ' + _esc(_sci(_dv(a.c_ann, 'compressibility'))) + ' ' + _esc(_lab('compressibility', '1/psi')) + ' (' + (a.props.source === 'user' ? 'entered' : 'B_w correlation') + ', ballooning ' + _esc(a.ballooning) + ')</span></div>';
+                if ((a.steps || []).length) {
+                    h += '<table class="dtable"><thead><tr><th>#</th><th>Step</th><th>ΔT (' + _esc(_lab('tempDelta', '°F')) + ')</th><th>T (' + _esc(_lab('temperature', '°F')) + ')</th><th>p (' + _esc(_lab('pressureG', 'psig')) + ')</th><th>Bleed (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Top-up (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Note</th></tr></thead><tbody>' +
+                        a.steps.map(function (s, i) {
+                            return '<tr><td class="num">' + (i + 1) + '</td><td>' + _esc(s.kind) + '</td><td class="num">' + _esc(_fmt(_dv(s.dT, 'tempDelta'), 1)) + '</td><td class="num">' + _esc(_fmt(_dv(s.T_F, 'temperature'), 1)) + '</td><td class="num">' + _esc(_fmt(_dv(s.p_psig, 'pressureG'), 1)) + '</td><td class="num">' + (s.bleed_bbl ? _esc(_fmt(_dv(s.bleed_bbl, 'volume'), 3)) : '') + '</td><td class="num">' + (s.topUp_bbl ? _esc(_fmt(_dv(s.topUp_bbl, 'volume'), 3)) : '') + '</td><td>' +
+                                (s.vacuum ? 'vacuum — floored at 0 ' + _esc(_lab('pressureG', 'psig')) + ' (assumption)' : '') + '</td></tr>';
+                        }).join('') + '</tbody></table>';
+                }
+                var L = a.limit;
+                if (L) {
+                    h += '<div class="rrow"><span class="rl">MAASP (Well Performance ①)</span><span class="rv">' + (L.maasp == null ? 'not entered' : _esc(_fmt(_dv(L.maasp, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.governing || '') + ')') + '</span></div>' +
+                        '<div class="rrow"><span class="rl">Outer string burst / inner string collapse</span><span class="rv">' + (L.burstOuter == null ? '—' : _esc(_fmt(_dv(L.burstOuter, 'pressure'), 0))) + ' / ' + (L.collapseInner == null ? 'collapse rating needed' : _esc(_fmt(_dv(L.collapseInner, 'pressure'), 0))) + ' ' + _esc(_lab('pressure', 'psi')) + '</span></div>' +
+                        '<div class="rrow"><span class="rl">Allowable (governing)</span><span class="rv">' + (L.allowable == null ? '—' : _esc(_fmt(_dv(L.allowable, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.allowableBasis || '') + ')') + '</span></div>';
+                }
+                if (a.verdict) { var v = VERD[a.verdict] || VERD.warn; h += '<div class="wp-v ' + v[1] + '" style="color:' + v[2] + '">' + v[0] + ' ' + _esc(_verdictText(a)) + '</div>'; }
+                (a.warnings || []).forEach(function (w) { if (w.code !== 'COLLAPSE_RATING_NEEDED') h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(_warnText(a.name, w)) + '</div>'; });
+            });
+            (r.errors || []).forEach(function (e) { h += '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc(e) + '</div>'; });
+        }
+        h += '<div><b>Notes</b> ' + _esc(notes().join(' ')) + '</div>';
+        h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(prov) + ' — ' + _esc(scr) + '.</div></div>';
+        return h;
+    }
+
+    // ── extension hooks ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function render(ctx) {
+        void ctx;
+        var card = _byId('ig_apb_card'); if (!card) return;
+        var U = _U();
+        if (U && typeof U.tagInput === 'function') { U.tagInput('ig_apb_p0', 'pressureG'); U.tagInput('ig_apb_t0', 'temperature'); }
+        var M = _model(), R = _apbRec(), ae = (typeof document !== 'undefined') ? document.activeElement : null;
+        if (!(ae && ae.id && ae.id.indexOf('ig_apb_') === 0 && card.contains && card.contains(ae))) card.innerHTML = '<div class="card-title">Annuli and steps</div>' + _annTable(R, M) + _chainTable(R, M);
+        var box = _byId('ig_apb_res'); if (box) box.innerHTML = _resHtml(run());
+    }
+    function _rebuild() {
+        // the stored rows from the controls (the one row edited is read; the others keep their stored canonical values)
+        return _apbRec();
+    }
+    function _applyEdit(R, el) {
+        var id = el.id, m;
+        if (!Array.isArray(R.annuli)) R.annuli = [];
+        if (!Array.isArray(R.chain)) R.chain = [];
+        if ((m = /^ig_apb_(on|V|fl|al|c|gas|bal|open)_([ABC])$/.exec(id))) {
+            var f = m[1], nm = m[2], a = _annRow(R, nm);
+            if (f === 'on') {
+                if (el.checked && !a) { R.annuli.push({ name: nm, V_bbl: null, fluid: 'water', alpha: null, c: null, gasV_bbl: 0, ballooning: 'thin', open: false }); }
+                else if (!el.checked && a) R.annuli = R.annuli.filter(function (x) { return x.name !== nm; });
+                R.annuli.sort(function (x, y) { return NAMES.indexOf(x.name) - NAMES.indexOf(y.name); });
+                return R;
+            }
+            if (!a) { a = { name: nm, V_bbl: null, fluid: 'water', alpha: null, c: null, gasV_bbl: 0, ballooning: 'thin', open: false }; R.annuli.push(a); R.annuli.sort(function (x, y) { return NAMES.indexOf(x.name) - NAMES.indexOf(y.name); }); }
+            if (f === 'open') a.open = !!el.checked;
+            else if (f === 'fl') a.fluid = FLUIDS.some(function (x) { return x[0] === el.value; }) ? el.value : 'water';
+            else if (f === 'bal') a.ballooning = BAL.some(function (x) { return x[0] === el.value; }) ? el.value : 'thin';
+            else {
+                var cat = { V: 'volume', al: 'alpha', c: 'compressibility', gas: 'volume' }[f], key = { V: 'V_bbl', al: 'alpha', c: 'c', gas: 'gasV_bbl' }[f];
+                var v = _parse(el.value); v = _fin(v) ? _fromD(v, cat) : null;
+                a[key] = (_fin(v) && v >= 0) ? v : (f === 'gas' ? 0 : null);
+            }
+            return R;
+        }
+        if ((m = /^ig_apb_(k|v|sv)_(\d+)$/.exec(id))) {
+            var i = +m[2], c = R.chain[i]; if (!c) return null;
+            if (m[1] === 'k') { var k = KINDS.some(function (x) { return x[0] === el.value; }) ? el.value : 'heat'; R.chain[i] = { kind: k, dT: null, to_psig: k === 'bleed' || k === 'topup' ? 0 : null, stepId: null }; }
+            else if (m[1] === 'sv') c.stepId = el.value ? String(el.value).slice(0, 40) : null;
+            else { var pv = _parse(el.value); if (c.kind === 'heat') c.dT = _fin(pv) ? _fromD(pv, 'tempDelta') : null; else c.to_psig = _fin(pv) ? _fromD(pv, 'pressureG') : null; }
+            return R;
+        }
+        return null;
+    }
+    function change(el) {
+        if (!el || !el.id || el.id.indexOf('ig_apb_') !== 0) return false;
+        if (/^ig_apb_(p0|t0|gasz|gassg)$/.test(el.id)) { var box = _byId('ig_apb_res'); if (box) box.innerHTML = _resHtml(run()); return true; }
+        var R = _applyEdit(_rebuild(), el);
+        if (!R) return true;
+        var w = _write(R);
+        var structural = /^ig_apb_(on_|k_)/.test(el.id);
+        if (structural) render();
+        else { var b = _byId('ig_apb_res'); if (b) b.innerHTML = (w && w.ok === false ? '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc((w.errors || []).join(' ') || w.code) + '</div>' : '') + _resHtml(run()); }
+        return true;
+    }
+    function act(a, btn) {
+        if (a !== 'apb-add' && a !== 'apb-del') return false;
+        var R = _apbRec(); if (!Array.isArray(R.chain)) R.chain = []; if (!Array.isArray(R.annuli)) R.annuli = [];
+        if (!R.annuli.length) R.annuli = [{ name: 'A', V_bbl: null, fluid: 'water', alpha: null, c: null, gasV_bbl: 0, ballooning: 'thin', open: false }];
+        if (a === 'apb-add') { if (R.chain.length >= MAXCH) return true; R.chain.push({ kind: 'heat', dT: null, to_psig: null, stepId: null }); }
+        else { var i = btn && btn.getAttribute ? parseInt(btn.getAttribute('data-i'), 10) : NaN; if (!(i >= 0 && i < R.chain.length)) return true; R.chain.splice(i, 1); }
+        _write(R); render();
+        return true;
+    }
+    function notes() {
+        var pg = _lab('pressureG', 'psig'), rng = 'T ≤ ' + _fmt(_dv(260, 'temperature'), 0) + ' ' + _lab('temperature', '°F') + ', p ≤ ' + _fmt(_dv(5000, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia');
+        return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water and brine α and c from the B_w correlation (' + rng + '; salinity does not change them here), base oil and custom fluids from the entered values;',
+            'ballooning by the thin-wall convention (Lamé optional); a liquid-full annulus that cools below 0 ' + pg + ' is floored at 0 ' + pg + ' and the void is the top-up volume (assumption);',
+            'the annuli are uncoupled, the temperatures are steady (no transient heat-up), the cement and formation are rigid.',
+            'Checked against the annulus limit (MAASP) of Well Performance ① and the outer-string burst / inner-string collapse ratings; no collapse rating = "collapse rating needed", never a pass.'];
+    }
+    function csv() {
+        var r = last || run(); if (!r || !(r.annuli || []).length) return [];
+        var L = ['Annulus pressure build-up (field units; ' + ((G.WTS_wp_integrity && G.WTS_wp_integrity.apb && G.WTS_wp_integrity.apb.PROVISIONAL) || 'provisional') + ')', 'Annulus,Step,Kind,dT (F),T (F),p (psig),Bleed (bbl),Top-up (bbl),Vacuum'];
+        r.annuli.forEach(function (a) { (a.steps || []).forEach(function (s, i) { L.push([a.name, i + 1, s.kind, s.dT, s.T_F, s.p_psig, s.bleed_bbl, s.topUp_bbl, s.vacuum ? 'yes' : ''].join(',')); }); });
+        L.push('Annulus,MAASP (psi),Outer burst (psi),Inner collapse (psi),Allowable (psi),Max p (psig),Verdict');
+        r.annuli.forEach(function (a) { var l = a.limit || {}; L.push([a.name, l.maasp, l.burstOuter, l.collapseInner, l.allowable, a.pMax_psig, a.verdict].map(function (x) { return x == null ? '' : x; }).join(',')); });
+        return L;
+    }
+    function reset() { last = null; _write({ annuli: [], chain: [] }); render(); }
+    function worst() { var r = last || run(); return r ? r.worst || null : null; }
+
+    X.apb = { tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(STUB); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 
 // ─── END 49-calc-integ-apbui ─────────────────────────────────────────────
@@ -182126,23 +182407,494 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-wp-integ-apb ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-wp-integ-apb.js — release 5.2 WAVE-0 STUB (docs/V5X-PLAN.md §5.2.4, §5.2.8 lane 5.2/L3; fixture tests/_v5x-52-shapes.js).
-// Lane 5.2/L3 replaces this file: annulus pressure build-up (apb) with ballooning, gas cap, bleed / top-up chain, checked against the 5.0 MAASP.
+// =============================================================================
+// WTS — 49-calc-wp-integ-apb.js  (Round 9; release 5.2 lane 5.2/L3 — annulus pressure build-up, item I3 of docs/V5X-PLAN.md §5.2)
 // helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js).
-// LOAD ORDER: sorts BEFORE the 5.0 49-calc-wp-integrity.js — merges into G.WTS_wp_integrity and never sets NOT_BUILT on the namespace.
-// Until the lane lands apb() answers {ok:false, code:'NOT_BUILT'} and carries fn.NOT_BUILT = true; 'WTS_wp_integrity:apb' is listed in
-// window.__V5_STUBS. No timers, polling or function wrapping; nothing runs at load except the namespace merge.
+// -----------------------------------------------------------------------------
+// LOAD ORDER (§5.2.3 "File numbering"): this file sorts BEFORE the 5.0 49-calc-wp-integrity.js, so it MERGES into G.WTS_wp_integrity and
+// never sets NOT_BUILT on the namespace. Everything it reads from other files (the 5.0 compute() / rating() / barlow(), the 5.2/L1 ratings(),
+// the 5.2/L2 annulusTemps(), WTS_wellbore.rhoAt, WTS_tubulars, WTS_wp_well.build, WTS_gaspvt_z, WTS_wp_model.read) is looked up at CALL
+// time; a missing or NOT_BUILT function is treated as absent (the engine falls back or says MISSING_ENGINE).
+//
+// SCREENING ONLY — "screening — not a design certification"; every method here is provisional (D17: verified:false, "provisional — not
+// verified against a published example"); no published worked example of trapped-annulus pressure is in the repo (O52-5).
+//
+// MODEL (field units: psig, psia named, °F, bbl, 1/psi, 1/°F; frozen fixture tests/_v5x-52-shapes.js P52-*):
+//   liquid-full annulus of reference volume V (bbl, from the strings or entered), linear increments (Halal & Mitchell 1994; Oudeman &
+//   Bacarreza 1995):  dV_liquid / V = α dT − c_f dp,  dV_annulus / V = c_ann dp   →   dp = α dT / (c_f + c_ann)
+//   props 'constant' (α, c entered): the exact linear form, one increment per chain step (P52-RIGID 8,000 psi, P52-BALLOON 5,993.63 psi).
+//   props 'correlation' (water / brine without entered α, c): α = ∂B_w/∂T / B_w and c = −∂B_w/∂p / B_w by central differences (±1 °F /
+//   ±1 psi) of the shipped B_w correlation through WTS_wellbore.rhoAt (ρ = ρ_sc / B_w, so B_w ratios = inverse ρ ratios; P52-WPROPS), at the
+//   annulus mean pressure (surface psig + atmosphere + ½·G_ann·TVD_bottom) and mean temperature; a pressure-stepped march in sub-steps of
+//   ≤ 2 °F and ≤ 100 psi with the properties at the sub-step midpoint. Outside T ≤ 260 °F / p ≤ 5,000 psia (edges inclusive; owner to
+//   confirm, O52-6) the result carries PROPS_EXTRAPOLATED. Salinity does not change α / c in this correlation (brine = water here).
+//   Base oil / custom fluids need entered α and c (NEEDS_PROPS otherwise — no defaults are invented).
+//   compliance c_ann (V52-D7, the WTS_wellbore.csys convention ψ·D/(E·t), ψ = 1): 'thin' (default)
+//     c_ann = [D_ci³/t_c + D_to³/t_t] / (E·(D_ci² − D_to²))       (outer wall swells under the inner pressure, inner wall shrinks)
+//   'lame' (provisional option): Lamé plane-stress radial displacements of both walls (ν 0.30, no axial stress):
+//     u_outer(a) = p·a/E·[(a² + b²)/(b² − a²) + ν]   (outer string, bore a, OD b);   u_inner(b) = −p·b/E·[(b² + a²)/(b² − a²) − ν]
+//     c_ann = 2·(a_o·u_o + b_i·|u_i|) / (p·(a_o² − b_i²))  → the thin form as the walls get thin;   'off': c_ann = 0 (rigid).
+//   Tapered strings: c_ann volume-weighted over the depth segments (the csys convention).
+//   chain (V52 §5.2.4 apb.chain, applied to every annulus in order): 'heat' dT (°F); 'step' stepId → the mean temperature of that operating step
+//     from WTS_wp_integrity.annulusTemps (5.2/L2) over the annulus depth range; 'bleed' to_psig (volume bled = V·∫(c_f + c_ann) dp);
+//     'topup' to_psig (fills a vacuum void first, then pumps to to_psig).
+//   vacuum floor (ASSUMPTION, register integrity.apb.vacuum): a liquid-full annulus that cools below 0 psig is floored at 0 psig; the void
+//     V·(c_f + c_ann)·(0 − p_unfloored) is the top-up volume (P52-CHAIN); the void is carried: a later heating fills it before the pressure rises.
+//   gas cap (gasV_bbl > 0): volume balance V_ann(p) = V_l(p, T) + V_g(p, T), V_g = n·z·T_R / p (z from WTS_gaspvt_z; z = 1 with
+//     Z_IDEAL when it is not available or opts.gas.z = 'ideal'), solved by bisection (P52-GASCAP 33.003 / 32.911 psia).
+//   open annulus (open:true): connected to the surface, no build-up.
+//   limits: MAASP = the 5.0 WTS_wp_integrity.compute() result of the annulus with the same name (reused, never recomputed); the outer
+//     string burst and the inner string collapse ratings from 5.2/L1 ratings() when built, else the stored integrity.ratings rows through the
+//     5.0 rating() / barlow(); allowable = min(MAASP, burst / DF_burst, collapse / DF_collapse) over the values that exist.
+//   verdict: 'fail' (the highest chain pressure is above the allowable), 'needsRating' (no inner collapse rating, or no limit at all — never
+//     ok), 'warn' (no 5.0 MAASP for this annulus, or extrapolated / defaulted properties), else 'ok'; within 10 % of the allowable the annulus
+//     carries NEAR_LIMIT (⚠ on the page) — the frozen fixture P52-MAASP-CHECK pins 5,993.63 against 6,528 (91.8 %) as 'ok' (record §5.2.14 L3).
+// Not modelled: the annuli are uncoupled (the pressure of one annulus does not load the walls of its neighbour), steady temperatures only
+// (no transient heat-up), no cement / formation compliance, no fluid leak-off at an open shoe, no thermal expansion of the steel.
+//
+// PUBLIC (merged into window.WTS_wp_integrity): apb(model, chain, opts) → {ok, errors[], warnings[], annuli:[{name, V_bbl, c_ann, props,
+//   steps:[{kind, dT, T_F, p_psig, dp, bleed_bbl, topUp_bbl, vacuum, void_bbl, unfloored_psig}], limit:{maasp, governing, burstOuter,
+//   collapseInner, allowable, margin_psi}, verdict}], worst, verified:false, label}; helpers on the function: apb.props(p_psia, T_F, fluid),
+//   apb.compliance(outer, inner, mode), apb.geometry(model, name, opts), apb.RANGE, apb.LIMITS.
+// No timers, polling or function wrapping; pure (no DOM / storage).
+// =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var NAME = 'WTS_wp_integrity:apb';
+    var PROVISIONAL = 'provisional — not verified against a published example';
+    var LABEL = 'screening — not a design certification';
+    var E_STEEL = 30e6, NU = 0.30, PATM = 14.696, RANK = 459.67, BBL_PER_IN2_FT = 1 / 1029.4;   // (in² · ft) → bbl: 1/1029.4 (WTS_tubulars K)
+    var RANGE = Object.freeze({ T_F: 260, p_psia: 5000 });        // B_w correlation range used for the warning (owner to confirm, O52-6)
+    var LIMITS = Object.freeze({ annuli: 3, chain: 20, dTsub: 2, dpSub: 100, nearFrac: 0.9 });
+    var NAMES = ['A', 'B', 'C'];
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _num(v) { if (v === null || v === undefined || v === '') return null; var x = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return _fin(x) ? x : null; }
+    function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+    function _w(code, msg, v) { var o = { code: code, msg: String(msg).slice(0, 299) }; if (v) o.v = v; return o; }   // v: the numbers of the text (field units) for a display in the page units
+    function _fn(o, k) { var f = o ? o[k] : null; return (typeof f === 'function' && !f.NOT_BUILT) ? f : null; }
+    function _per(v, name) { if (_isObj(v)) return _num(v[name]); return _num(v); }   // a number or {A:…, B:…}
+    function _r(x, d) { var k = Math.pow(10, d); return Math.round(x * k) / k; }
+
+    // ── water / brine properties from the shipped B_w correlation (WTS_wellbore.rhoAt) ──────────────────────────────────────────────
+    function props(p_psia, T_F, fluid) {
+        var WB = G.WTS_wellbore, rho = WB && typeof WB.rhoAt === 'function' ? WB.rhoAt : null;
+        var p = _num(p_psia), T = _num(T_F);
+        if (!rho) return { ok: false, code: 'MISSING_ENGINE', errors: ['WTS_wellbore.rhoAt is not loaded'], warnings: [] };
+        if (!(_fin(p) && p > 0 && _fin(T))) return { ok: false, code: 'BAD_INPUT', errors: ['props need p > 0 psia and T °F'], warnings: [] };
+        var fl = { kind: 'water', rhoPpg: (fluid && _num(fluid.rhoPpg)) || 8.33 };
+        var r0 = rho(p, T, fl), rTp = rho(p, T + 1, fl), rTm = rho(p, T - 1, fl), rPp = rho(p + 1, T, fl), rPm = rho(Math.max(1e-6, p - 1), T, fl);
+        if (![r0, rTp, rTm, rPp, rPm].every(function (x) { return _fin(x) && x > 0; })) return { ok: false, code: 'PROPS_FAILED', errors: ['the water density could not be evaluated'], warnings: [] };
+        // B_w ∝ 1/ρ: α = (B(T+1) − B(T−1)) / 2 / B = (r0/rTp − r0/rTm)/2 ; c = −(B(p+1) − B(p−1)) / 2 / B = −(r0/rPp − r0/rPm)/2
+        var alpha = (r0 / rTp - r0 / rTm) / 2, c = -(r0 / rPp - r0 / rPm) / 2;
+        var ext = T > RANGE.T_F || p > RANGE.p_psia;
+        var warnings = ext ? [_w('PROPS_EXTRAPOLATED', 'Water properties at ' + _r(p, 1) + ' psia / ' + _r(T, 1) + ' °F are outside the correlation range used here (T ≤ ' + RANGE.T_F + ' °F, p ≤ ' + RANGE.p_psia + ' psia; owner to confirm) — extrapolated.')] : [];
+        return { ok: true, alpha: alpha, c: c, source: 'correlation', extrapolated: ext, warnings: warnings, verified: false };
+    }
+
+    // ── compliance of one annulus section: outer string {id, wall}, inner string {od, wall} ──────────────────────────────────────────
+    function compliance(outer, inner, mode) {
+        mode = mode === 'lame' || mode === 'off' ? mode : 'thin';
+        if (mode === 'off') return 0;
+        var Dci = _num(outer && outer.id), tc = _num(outer && outer.wall), Dto = _num(inner && inner.od), tt = _num(inner && inner.wall);
+        if (!(Dci > 0 && tc > 0 && Dto > 0 && tt > 0 && Dci > Dto)) return null;
+        var A = Dci * Dci - Dto * Dto;
+        if (mode === 'thin') return (Dci * Dci * Dci / tc + Dto * Dto * Dto / tt) / (E_STEEL * A);
+        var a = Dci / 2, b = a + tc, ai = Dto / 2 - tt, bi = Dto / 2;   // outer string bore a, OD b; inner string bore ai, OD bi
+        if (!(ai > 0)) return null;
+        var uo = a / E_STEEL * ((a * a + b * b) / (b * b - a * a) + NU);          // per psi of annulus pressure (outward)
+        var ui = bi / E_STEEL * ((bi * bi + ai * ai) / (bi * bi - ai * ai) - NU); // per psi (inward)
+        return 2 * (a * uo + bi * ui) / (a * a - bi * bi);
+    }
+
+    // ── geometry of annulus A / B / C from the well model strings ───────────────────────────────────────────────────────────────────
+    function _strings(M) {
+        var S = M && M.well && Array.isArray(M.well.strings) ? M.well.strings : [];
+        return S.map(function (s, i) { return { i: i, kind: s.kind, id: _num(s.id), od: _num(s.od), wall: _num(s.wall), topMd: _num(s.topMd) || 0, botMd: _num(s.botMd) }; })
+            .filter(function (s) { return s.id > 0 && s.od > s.id && _fin(s.botMd) && s.botMd > s.topMd; })
+            .map(function (s) { if (!(s.wall > 0)) s.wall = (s.od - s.id) / 2; return s; });
+    }
+    function _packerMd(M) {
+        var I = M && _isObj(M.integrity) ? M.integrity : {}, pk = _isObj(I.packer) ? _num(I.packer.md) : null;
+        if (pk > 0) return { md: pk, source: 'integrity' };
+        var gl = M && M.lift && M.lift.gl ? _num(M.lift.gl.packerMd) : null;
+        return gl > 0 ? { md: gl, source: 'lift' } : null;
+    }
+    function geometry(M, name, o) {
+        o = o || {};
+        var S = _strings(M), warnings = [];
+        var tub = S.filter(function (s) { return s.kind === 'tubing'; }).sort(function (x, y) { return x.topMd - y.topMd; });
+        var surfCas = S.filter(function (s) { return s.kind !== 'tubing' && s.topMd <= 1; }).sort(function (x, y) { return x.id - y.id; });
+        var k = NAMES.indexOf(name), inner = [], outer = [], bot = null;
+        if (k < 0) return { ok: false, code: 'BAD_ANNULUS', errors: ['annulus ' + name + ': only A, B and C'], warnings: [] };
+        if (k === 0) {
+            if (!tub.length) return { ok: false, code: 'NO_STRINGS', errors: ['annulus A needs a tubing string in the well model'], warnings: [] };
+            inner = tub;
+            outer = S.filter(function (s) { return s.kind !== 'tubing'; });
+            var pk = _packerMd(M);
+            if (pk) bot = pk.md;
+            else { bot = tub.reduce(function (m, s) { return Math.max(m, s.botMd); }, 0); warnings.push(_w('NO_PACKER', 'Annulus A: no packer depth (integrity packer or the gas-lift packer) — the annulus is taken to the tubing bottom ' + Math.round(bot) + ' ft MD.', { md: bot })); }
+        } else {
+            if (surfCas.length < k + 1) return { ok: false, code: 'NO_STRINGS', errors: ['annulus ' + name + ' needs ' + (k + 1) + ' casing strings that reach the surface'], warnings: [] };
+            inner = [surfCas[k - 1]]; outer = [surfCas[k]];
+            bot = Math.min(surfCas[k - 1].botMd, surfCas[k].botMd);
+            warnings.push(_w('VOLUME_TO_SHOE', 'Annulus ' + name + ': the volume is taken to ' + Math.round(bot) + ' ft MD (the shallower shoe); the top of cement is not modelled — enter the volume if known.', { md: bot }));
+        }
+        // depth segments between every string boundary
+        var cuts = [0, bot];
+        inner.concat(outer).forEach(function (s) { [s.topMd, s.botMd].forEach(function (d) { if (d > 0 && d < bot) cuts.push(d); }); });
+        cuts = cuts.sort(function (x, y) { return x - y; }).filter(function (d, i, a) { return i === 0 || d - a[i - 1] > 1e-6; });
+        var segs = [], V = 0, VC = 0, okC = true, mode = o.ballooning;
+        for (var j = 0; j + 1 < cuts.length; j++) {
+            var m = (cuts[j] + cuts[j + 1]) / 2, len = cuts[j + 1] - cuts[j];
+            var si = inner.filter(function (s) { return s.topMd <= m && s.botMd >= m; }).sort(function (x, y) { return y.od - x.od; })[0];
+            var cand = outer.filter(function (s) { return s.topMd <= m && s.botMd >= m && (!si || s.id > si.od); }).sort(function (x, y) { return x.id - y.id; });
+            var so = cand[0];
+            if (!si || !so) { warnings.push(_w('GEOMETRY_GAP', 'Annulus ' + name + ': no ' + (!si ? 'inner' : 'outer') + ' string between ' + Math.round(cuts[j]) + ' and ' + Math.round(cuts[j + 1]) + ' ft MD — that interval is left out of the volume.')); continue; }
+            var cap = (so.id * so.id - si.od * si.od) * BBL_PER_IN2_FT, v = cap * len;
+            var c = compliance(so, si, mode);
+            if (c == null) okC = false; else VC += v * c;
+            V += v;
+            segs.push({ topMd: cuts[j], botMd: cuts[j + 1], outerStr: so.i, innerStr: si.i, outerId: so.id, innerOd: si.od, cap_bbl_ft: cap, V_bbl: v, c_ann: c });
+        }
+        if (!segs.length) return { ok: false, code: 'NO_STRINGS', errors: ['annulus ' + name + ': no inner / outer string pair found'], warnings: warnings };
+        var top = segs[0];
+        return { ok: true, name: name, topMd: 0, botMd: bot, V_bbl: V, c_ann: okC && V > 0 ? VC / V : null, segments: segs, warnings: warnings,
+                 outerStr: top.outerStr, innerStr: top.innerStr };
+    }
+
+    // ── ratings of a string (5.2/L1 ratings() when built, else the stored rows through the 5.0 rating()) ────────────────────────────
+    function _ratingOf(M, strIdx) {
+        var NS = G.WTS_wp_integrity || {}, s = M && M.well && Array.isArray(M.well.strings) ? M.well.strings[strIdx] : null;
+        if (!s) return null;
+        var I = M && _isObj(M.integrity) ? M.integrity : {};
+        var row = (Array.isArray(I.ratings) ? I.ratings : []).filter(function (r) { return _isObj(r) && r.str === strIdx; })[0] || {};
+        var od = _num(s.od), id = _num(s.id), wall = _num(s.wall) || (od - id) / 2;
+        var grade = typeof row.grade === 'string' ? row.grade.toUpperCase() : null, GR = NS.GRADES || {};
+        var Yp = _num(row.Yp_psi) || (grade && GR[grade]) || null;
+        var Lr = _fn(NS, 'ratings');
+        if (Lr) {
+            try {
+                var r = Lr({ od_in: od, id_in: id, wall_in: wall, Yp_psi: Yp, burst_psi: _num(row.burst_psi), collapse_psi: _num(row.collapse_psi), tension_lbf: _num(row.tension_lbf) }, {});
+                if (r && r.ok !== false && (_fin(r.burst_psi) || r.collapse_psi === null || _fin(r.collapse_psi))) return { burst_psi: _fin(r.burst_psi) ? r.burst_psi : null, collapse_psi: _fin(r.collapse_psi) ? r.collapse_psi : null, from: 'ratings' };
+            } catch (e) { /* fall back to the 5.0 rating */ }
+        }
+        var R50 = _fn(NS, 'rating');
+        if (R50) {
+            var q = R50({ od_in: od, wall_in: wall, Yp_psi: Yp, grade: grade, burst_psi: _num(row.burst_psi), collapse_psi: _num(row.collapse_psi) });
+            return { burst_psi: _fin(q.burst_psi) ? q.burst_psi : null, collapse_psi: _fin(q.collapse_psi) ? q.collapse_psi : null, from: 'rating' };
+        }
+        var bt = _num(row.burst_psi);
+        if (!(bt > 0) && Yp > 0 && od > 0 && wall > 0) bt = 0.875 * 2 * Yp * wall / od;
+        return { burst_psi: bt > 0 ? bt : null, collapse_psi: _num(row.collapse_psi) > 0 ? _num(row.collapse_psi) : null, from: 'local' };
+    }
+
+    // ── temperatures for 'step' chain items (5.2/L2 annulusTemps at call time) ───────────────────────────────────────────────────────
+    function _meanOver(fn, top, bot) {
+        if (typeof fn !== 'function' || !(bot > top)) return null;
+        var n = 50, s = 0;
+        for (var i = 0; i <= n; i++) { var md = top + (bot - top) * i / n, t = fn(md); if (!_fin(t)) return null; s += (i === 0 || i === n ? 0.5 : 1) * t; }
+        return s / n;
+    }
+    function _annTemp(M, step, name, top, bot, opts) {
+        var AT = _fn(G.WTS_wp_integrity || {}, 'annulusTemps');
+        if (!AT) return { ok: false, code: 'MISSING_ENGINE' };
+        var r; try { r = AT(M, step, opts && opts.annT ? opts.annT : {}); } catch (e) { r = null; }
+        if (!r || r.ok === false || !Array.isArray(r.annuli)) return { ok: false, code: 'NO_ANNULUS_TEMPS', msg: r && r.errors ? r.errors.join(' ') : '' };
+        var a = r.annuli.filter(function (x) { return x && x.name === name; })[0];
+        if (!a) return { ok: false, code: 'NO_ANNULUS_TEMPS' };
+        var t = _meanOver(a.tAt, top, bot);
+        if (!_fin(t)) t = _num(a.tMean);
+        return _fin(t) ? { ok: true, T_F: t } : { ok: false, code: 'NO_ANNULUS_TEMPS' };
+    }
+    // static geotherm mean over [0, bot] MD (M.well.geo + M.res.T_F at the mid-perforations) — the initial temperature when nothing better
+    function _geoMean(M, tvdAt, bot) {
+        var geo = M && M.well && M.well.geo ? M.well.geo : null, surf = geo ? _num(geo.surfT_F) : null, resT = M && M.res ? _num(M.res.T_F) : null;
+        var pts = (geo && Array.isArray(geo.points) ? geo.points : []).map(function (p) { return [_num(p && p[0]), _num(p && p[1])]; }).filter(function (p) { return _fin(p[0]) && _fin(p[1]); }).sort(function (a, b) { return a[0] - b[0]; });
+        if (_fin(surf) && !(pts.length && pts[0][0] === 0)) pts.unshift([0, surf]);
+        var mid = M && M.well ? (_num(M.well.midPerfMd) || ((_num(M.well.perfTopMd) + _num(M.well.perfBotMd)) / 2)) : null;
+        if (pts.length === 1 && _fin(resT) && _fin(mid) && mid > 0) pts.push([tvdAt(mid), resT]);
+        if (pts.length < 2) return null;
+        var f = function (tvd) { var k = 1; while (k < pts.length - 1 && tvd > pts[k][0]) k++; var a = pts[k - 1], b = pts[k]; return b[0] > a[0] ? a[1] + (b[1] - a[1]) * (tvd - a[0]) / (b[0] - a[0]) : a[1]; };
+        return _meanOver(function (md) { return f(tvdAt(md)); }, 0, bot);
+    }
+
+    // ── one annulus through the chain ───────────────────────────────────────────────────────────────────────────────────────────────
+    function _gasZ(sg, p_psia, T_F, gopt) {
+        if (gopt.ideal) return { z: 1, ideal: true };
+        var f = G.WTS_gaspvt_z;
+        if (typeof f !== 'function') return { z: 1, ideal: true };
+        try { var r = f({ sg: sg, p: p_psia, t: T_F, n2: gopt.n2 || 0, co2: gopt.co2 || 0, h2s: gopt.h2s || 0 }); if (r && r.ok && _fin(r.z) && r.z > 0) return { z: r.z, ideal: false }; } catch (e) { /* ideal below */ }
+        return { z: 1, ideal: true };
+    }
+    function _bisect(f, lo, hi) {
+        var flo = f(lo), fhi = f(hi), k = 0;
+        while (flo * fhi > 0 && k < 60) { hi *= 2; fhi = f(hi); k++; }
+        if (flo * fhi > 0) return null;
+        for (var i = 0; i < 200 && (hi - lo) > 1e-10 * Math.max(1, hi); i++) { var m = (lo + hi) / 2, fm = f(m); if (fm * flo > 0) { lo = m; flo = fm; } else hi = m; }
+        return (lo + hi) / 2;
+    }
+
+    function _runAnnulus(M, spec, chain, ctx) {
+        var name = spec.name, warnings = [], errors = [];
+        var I = M && _isObj(M.integrity) ? M.integrity : {};
+        var mode = spec.ballooning === 'lame' || spec.ballooning === 'off' ? spec.ballooning : 'thin';
+        var geo = geometry(M, name, { ballooning: mode });
+        (geo.warnings || []).forEach(function (w) { warnings.push(w); });
+        var V = _num(spec.V_bbl) > 0 ? _num(spec.V_bbl) : (geo.ok ? geo.V_bbl : null), Vsrc = _num(spec.V_bbl) > 0 ? 'user' : 'strings';
+        if (Vsrc === 'user') warnings = warnings.filter(function (w) { return w.code !== 'VOLUME_TO_SHOE'; });
+        var out = { name: name, open: !!spec.open, V_bbl: V, Vsource: Vsrc, Vstrings_bbl: geo.ok ? geo.V_bbl : null, topMd: 0, botMd: geo.ok ? geo.botMd : null,
+                    ballooning: mode, c_ann: null, props: null, gas: null, steps: [], pMax_psig: null, limit: null, verdict: null, warnings: warnings, errors: errors };
+        if (!(V > 0)) { errors.push('annulus ' + name + ': no volume (' + (geo.errors || []).join(' ') + ' — enter the annulus volume)'); return out; }
+        var cAnn = mode === 'off' ? 0 : (geo.ok ? geo.c_ann : null);
+        if (cAnn == null) { cAnn = 0; warnings.push(_w('NO_COMPLIANCE', 'Annulus ' + name + ': the string walls are not known, so ballooning is left out (rigid annulus, conservative).')); }
+        out.c_ann = cAnn;
+        // fluid properties
+        var fluid = ['water', 'brine', 'oil', 'custom'].indexOf(spec.fluid) !== -1 ? spec.fluid : 'water';
+        var aU = _num(spec.alpha), cU = _num(spec.c), constant = aU > 0 && cU != null && cU >= 0;
+        if (!constant && (fluid === 'oil' || fluid === 'custom')) { errors.push('annulus ' + name + ': a ' + (fluid === 'oil' ? 'base oil' : 'custom fluid') + ' needs the thermal expansion α (1/°F) and the compressibility c (1/psi) — NEEDS_PROPS'); out.code = 'NEEDS_PROPS'; return out; }
+        // initial state
+        var p0 = _per(ctx.opts.p0_psig, name); if (!_fin(p0)) p0 = 0;
+        var Gann = _annGrad(I, name);
+        var tvdBot = out.botMd != null ? ctx.tvdAt(out.botMd) : 0;
+        var T0 = _per(ctx.opts.T0_F, name), T0src = 'opts';
+        if (!_fin(T0)) { var setStep = (Array.isArray(I.steps) ? I.steps : []).filter(function (s) { return _isObj(s) && s.kind === 'set'; })[0];
+            var tr = _annTemp(M, setStep || { id: 'set', kind: 'set' }, name, 0, out.botMd, ctx.opts); if (tr.ok) { T0 = tr.T_F; T0src = 'annulusTemps'; } }
+        if (!_fin(T0)) { var gm = _geoMean(M, ctx.tvdAt, out.botMd); if (_fin(gm)) { T0 = gm; T0src = 'geotherm'; } }
+        var gasV = _num(spec.gasV_bbl) > 0 ? _num(spec.gasV_bbl) : 0;
+        if (gasV >= V) { errors.push('annulus ' + name + ': the gas cap is not smaller than the annulus volume'); return out; }
+        if (!_fin(T0)) { T0 = 100; T0src = 'default'; if (!constant || gasV > 0) warnings.push(_w('T0_DEFAULT', 'Annulus ' + name + ': no initial temperature (enter it, or the geotherm / annulus temperatures) — 100 °F is assumed for the ' + (gasV > 0 ? 'gas cap' : 'water properties') + '.', { T: 100 })); }
+        var patm = _num(ctx.opts.patm_psia) > 0 ? _num(ctx.opts.patm_psia) : PATM;
+        var pMean = function (p) { return Math.max(1, p + patm + 0.5 * Gann * tvdBot); };
+        var extr = false;
+        var pr = function (p, T) {
+            if (constant) return { alpha: aU, c: cU };
+            var q = props(pMean(p), T, { rhoPpg: Gann / 0.052 });
+            if (!q.ok) return null;
+            if (q.extrapolated) extr = true;
+            return q;
+        };
+        var first = pr(Math.max(p0, 0), T0);
+        if (!first) { errors.push('annulus ' + name + ': the water properties could not be evaluated (WTS_wellbore not loaded) — enter α and c'); out.code = 'MISSING_ENGINE'; return out; }
+        out.props = { alpha: first.alpha, c: first.c, source: constant ? 'user' : 'correlation', fluid: fluid, extrapolated: false, at: { p_psia: _r(pMean(Math.max(p0, 0)), 2), T_F: _r(T0, 2) } };
+        out.T0_F = T0; out.T0source = T0src; out.p0_psig = p0;
+        // gas cap state
+        var gopt = _isObj(ctx.opts.gas) ? ctx.opts.gas : {}, sg = _num(gopt.sg) > 0 ? _num(gopt.sg) : (M && M.fluid && _num(M.fluid.sgg) > 0 ? _num(M.fluid.sgg) : 0.65);
+        gopt = { ideal: gopt.z === 'ideal', n2: _num(gopt.n2), co2: _num(gopt.co2), h2s: _num(gopt.h2s) };
+        var st = { q: p0, p: p0, T: T0, Va: V, Vl: V - gasV, idealSeen: false };
+        if (gasV > 0) {
+            var z0 = _gasZ(sg, p0 + patm, T0, gopt); if (z0.ideal) st.idealSeen = true;
+            st.n = (p0 + patm) * gasV / (z0.z * (T0 + RANK));
+            out.gas = { V0_bbl: gasV, sg: sg, ideal: !!gopt.ideal };
+        }
+        if (out.open) {
+            warnings.push(_w('OPEN_ANNULUS', 'Annulus ' + name + ' is open to the surface: no pressure build-up.'));
+        }
+        var steps = (Array.isArray(chain) ? chain : []).filter(_isObj).slice(0, LIMITS.chain);
+        steps.forEach(function (ch, idx) {
+            var kind = ['heat', 'bleed', 'topup', 'step'].indexOf(ch.kind) !== -1 ? ch.kind : null;
+            var rec = { kind: kind || String(ch.kind), dT: 0, T_F: null, p_psig: null, dp: 0, bleed_bbl: 0, topUp_bbl: 0, vacuum: false, void_bbl: 0, unfloored_psig: null };
+            var pStart = gasV > 0 ? st.p : Math.max(st.q, 0);
+            if (!kind) { warnings.push(_w('BAD_STEP', 'Annulus ' + name + ', chain item ' + (idx + 1) + ': unknown kind — skipped.')); }
+            var dT = 0;
+            if (kind === 'heat') {
+                dT = _isObj(ch.dT) ? _num(ch.dT[name]) : _num(ch.dT);
+                if (!_fin(dT)) { warnings.push(_w('NO_DT', 'Annulus ' + name + ', chain item ' + (idx + 1) + ': enter the temperature change (°F).')); dT = 0; }
+            } else if (kind === 'step') {
+                var stp = (Array.isArray(I.steps) ? I.steps : []).filter(function (s) { return _isObj(s) && s.id != null && String(s.id) === String(ch.stepId); })[0];
+                if (!stp) { warnings.push(_w('NO_STEP', 'Annulus ' + name + ', chain item ' + (idx + 1) + ': operating step "' + String(ch.stepId).slice(0, 20) + '" not found — skipped.')); }
+                else {
+                    var ta = _annTemp(M, stp, name, 0, out.botMd, ctx.opts);
+                    if (ta.ok) dT = ta.T_F - st.T;
+                    else if (ta.code === 'MISSING_ENGINE') { warnings.push(_w('MISSING_ENGINE', 'Annulus ' + name + ', chain item ' + (idx + 1) + ': the annulus temperatures (test-string tab) are not available — enter a temperature change instead.')); rec.code = 'MISSING_ENGINE'; }
+                    else warnings.push(_w('NO_ANNULUS_TEMPS', 'Annulus ' + name + ', chain item ' + (idx + 1) + ': no annulus temperature for that step — skipped.'));
+                }
+            }
+            if (out.open) {
+                st.T += dT; rec.dT = dT; rec.T_F = st.T; rec.p_psig = p0; rec.dp = 0; out.steps.push(rec); return;
+            }
+            if (gasV > 0) _gasStep(st, kind, dT, ch, rec, pr, cAnn, sg, gopt, patm, constant, warnings, name);
+            else _liqStep(st, kind, dT, ch, rec, pr, cAnn, V, constant, warnings, name);
+            rec.dT = dT; rec.T_F = st.T;
+            rec.dp = rec.p_psig - pStart;
+            out.steps.push(rec);
+        });
+        if (!steps.length) warnings.push(_w('NO_CHAIN', 'Annulus ' + name + ': no chain step — add a heating step.'));
+        if (st.idealSeen && gasV > 0 && !gopt.ideal) warnings.push(_w('Z_IDEAL', 'Annulus ' + name + ': the gas z-factor could not be evaluated — ideal gas (z = 1) is used.'));
+        if (extr) { out.props.extrapolated = true; warnings.push(_w('PROPS_EXTRAPOLATED', 'Annulus ' + name + ': the water properties were extrapolated outside T ≤ ' + RANGE.T_F + ' °F / p ≤ ' + RANGE.p_psia + ' psia (correlation range, owner to confirm).', { T: RANGE.T_F, p: RANGE.p_psia })); }
+        var pmax = p0; out.steps.forEach(function (s) { if (_fin(s.p_psig) && s.p_psig > pmax) pmax = s.p_psig; });
+        out.pMax_psig = pmax;
+        // limits and verdict
+        out.limit = _limits(M, name, geo, ctx);
+        var L = out.limit;
+        if (out.open) out.verdict = 'ok';
+        else if (L.allowable == null) out.verdict = 'needsRating';
+        else if (pmax > L.allowable + 1e-9) out.verdict = 'fail';
+        else if (L.collapseInner == null) out.verdict = 'needsRating';
+        else if (L.maasp == null || extr || (T0src === 'default' && (!constant || gasV > 0))) out.verdict = 'warn';
+        else out.verdict = 'ok';
+        if (L.allowable != null) L.margin_psi = L.allowable - pmax;
+        if (!out.open && L.allowable != null && pmax <= L.allowable && pmax > LIMITS.nearFrac * L.allowable)
+            warnings.push(_w('NEAR_LIMIT', 'Annulus ' + name + ': the highest pressure ' + _r(pmax, 1) + ' psig is within 10 % of the allowable ' + _r(L.allowable, 1) + ' psig.', { p: pmax, lim: L.allowable }));
+        if (!out.open && L.collapseInner == null) warnings.push(_w('COLLAPSE_RATING_NEEDED', 'Annulus ' + name + ': the inner string has no collapse rating — collapse rating needed (enter it on ① Well & pipe).'));
+        if (!out.open && L.maasp == null) warnings.push(_w('NO_MAASP', 'Annulus ' + name + ': no annulus pressure limit (MAASP) entered on Well Performance ① — checked against the ratings only.'));
+        return out;
+    }
+    function _annGrad(I, name) {
+        var a = (Array.isArray(I.annuli) ? I.annuli : []).filter(function (x) { return _isObj(x) && x.name === name; })[0];
+        if (a && _num(a.G_ann_psi_ft) > 0) return _num(a.G_ann_psi_ft);
+        if (a && _num(a.ann_ppg) > 0) return _num(a.ann_ppg) * 0.052;
+        var f = _isObj(I.fluids) ? I.fluids : {};
+        var ppg = name === 'A' ? _num(f.packer_ppg) : _num(f.mudBehind_ppg);
+        return ppg > 0 ? ppg * 0.052 : 0.465;
+    }
+    function _limits(M, name, geo, ctx) {
+        var NS = G.WTS_wp_integrity || {}, I = M && _isObj(M.integrity) ? M.integrity : {};
+        var L = { maasp: null, governing: null, burstOuter: null, collapseInner: null, allowable: null, margin_psi: null, df: null, basis: [] };
+        var C = ctx.compute;
+        if (C && Array.isArray(C.annuli)) { var a = C.annuli.filter(function (x) { return x.name === name; })[0]; if (a && _fin(a.maasp_psi)) { L.maasp = a.maasp_psi; L.governing = a.governing; } }
+        var df = _isObj(I.df) ? I.df : {}, DFD = NS.DF_DEFAULT || { burst: 1.1, collapse: 1.0 };
+        var dfb = _num(df.burst) > 0 ? _num(df.burst) : DFD.burst, dfc = _num(df.collapse) > 0 ? _num(df.collapse) : DFD.collapse;
+        L.df = { burst: dfb, collapse: dfc };
+        if (geo && geo.ok) {
+            var ro = _ratingOf(M, geo.outerStr), ri = _ratingOf(M, geo.innerStr);
+            if (ro && ro.burst_psi > 0) L.burstOuter = ro.burst_psi;
+            if (ri && ri.collapse_psi > 0) L.collapseInner = ri.collapse_psi;
+        }
+        var cands = [];
+        if (L.maasp != null) cands.push({ v: L.maasp, b: 'MAASP (' + (L.governing || '') + ')' });
+        if (L.burstOuter != null) cands.push({ v: L.burstOuter / dfb, b: 'outer burst / DF' });
+        if (L.collapseInner != null) cands.push({ v: L.collapseInner / dfc, b: 'inner collapse / DF' });
+        cands.forEach(function (c) { if (L.allowable == null || c.v < L.allowable) { L.allowable = c.v; L.allowableBasis = c.b; } });
+        return L;
+    }
+    // liquid-full annulus: the state is the equivalent pressure q (q < 0 = a vacuum void V·c_tot·(−q) at 0 psig)
+    function _liqStep(st, kind, dT, ch, rec, pr, cAnn, V, constant, warnings, name) {
+        var ct = function (p, T) { var q = pr(Math.max(p, 0), T); return q ? q.c + cAnn : null; };
+        if (kind === 'heat' || kind === 'step') {
+            if (constant) { var q0 = pr(0, st.T); st.q += q0.alpha * dT / (q0.c + cAnn); st.T += dT; }
+            else {
+                var rem = dT, guard = 0;
+                while (Math.abs(rem) > 1e-12 && guard++ < 100000) {
+                    var h = (rem > 0 ? 1 : -1) * Math.min(LIMITS.dTsub, Math.abs(rem));
+                    var a0 = pr(Math.max(st.q, 0), st.T), d0 = a0.alpha * h / (a0.c + cAnn);
+                    if (Math.abs(d0) > LIMITS.dpSub) { h = h * LIMITS.dpSub / Math.abs(d0); d0 = a0.alpha * h / (a0.c + cAnn); }
+                    var am = pr(Math.max(st.q + d0 / 2, 0), st.T + h / 2);
+                    st.q += am.alpha * h / (am.c + cAnn); st.T += h; rem -= h;
+                }
+            }
+        } else if (kind === 'bleed') {
+            var to = _num(ch.to_psig); if (!_fin(to) || to < 0) to = 0;
+            if (st.q > to) { rec.bleed_bbl = V * _intC(ct, to, st.q, st.T, constant); st.q = to; }
+            else warnings.push(_w('BLEED_NOT_NEEDED', 'Annulus ' + name + ': the pressure is not above the bleed target — nothing bled.'));
+        } else if (kind === 'topup') {
+            var tu = _num(ch.to_psig); if (!_fin(tu) || tu < 0) tu = 0;
+            var vol = 0;
+            if (st.q < 0) { vol += V * ct(0, st.T) * (-st.q); st.q = 0; }
+            if (st.q < tu) { vol += V * _intC(ct, st.q, tu, st.T, constant); st.q = tu; }
+            else if (vol === 0) warnings.push(_w('TOPUP_NOT_NEEDED', 'Annulus ' + name + ': the pressure is not below the top-up target and there is no void — nothing pumped.'));
+            rec.topUp_bbl = vol;
+        }
+        rec.unfloored_psig = st.q;
+        if (st.q < 0) { rec.vacuum = true; rec.p_psig = 0; rec.void_bbl = V * ct(0, st.T) * (-st.q); if (kind !== 'topup') rec.topUp_bbl = rec.void_bbl; }
+        else rec.p_psig = st.q;
+    }
+    function _intC(ct, a, b, T, constant) {   // ∫_a^b c_tot dp (midpoint, ≤ 100 psi sub-steps)
+        if (constant) return ct(a, T) * (b - a);
+        var n = Math.max(1, Math.ceil(Math.abs(b - a) / LIMITS.dpSub)), h = (b - a) / n, s = 0;
+        for (var i = 0; i < n; i++) s += ct(a + (i + 0.5) * h, T) * h;
+        return s;
+    }
+    // annulus with a gas cap: state {p psig, T, Va, Vl, n (gas p·V/(z·T_R))}
+    function _gasStep(st, kind, dT, ch, rec, pr, cAnn, sg, gopt, patm, constant, warnings, name) {
+        var self = function (pp, T) { var z = _gasZ(sg, pp + patm, T, gopt); if (z.ideal) st.idealSeen = true; return z.z; };
+        var solve = function (T1, dTs) {   // new pressure after a temperature change dTs at fixed contents
+            var a = constant ? pr(0, st.T) : pr(Math.max(st.p, 0), st.T + dTs / 2);
+            var Va0 = st.Va, Vl0 = st.Vl, p0 = st.p, al = a.alpha, cf = a.c, n = st.n;
+            var f = function (pa) { var pg = pa - patm, d = pg - p0; return Va0 * (1 + cAnn * d) - Vl0 * (1 + al * dTs - cf * d) - n * self(pg, T1) * (T1 + RANK) / pa; };
+            var pa = _bisect(f, 1e-3, Math.max(2 * (p0 + patm), 10));
+            if (pa == null) return false;
+            var d = pa - patm - p0;
+            st.Va = Va0 * (1 + cAnn * d); st.Vl = Vl0 * (1 + al * dTs - cf * d); st.p = pa - patm; st.T = T1;
+            return true;
+        };
+        if (kind === 'heat' || kind === 'step') {
+            if (constant || dT === 0) { if (dT !== 0 && !solve(st.T + dT, dT)) warnings.push(_w('NO_CONVERGE', 'Annulus ' + name + ': the gas-cap balance did not converge.')); }
+            else {
+                var rem = dT;
+                while (Math.abs(rem) > 1e-12) { var h = (rem > 0 ? 1 : -1) * Math.min(LIMITS.dTsub, Math.abs(rem)); if (!solve(st.T + h, h)) { warnings.push(_w('NO_CONVERGE', 'Annulus ' + name + ': the gas-cap balance did not converge.')); break; } rem -= h; }
+            }
+        } else if (kind === 'bleed') {
+            var to = _num(ch.to_psig); if (!_fin(to)) to = 0;
+            if (st.p > to) {
+                var a = pr(Math.max(st.p, 0), st.T), d = to - st.p;
+                var Va1 = st.Va * (1 + cAnn * d), Vl1 = st.Vl * (1 - a.c * d), Vg1 = Va1 - Vl1;
+                var z1 = self(to, st.T);
+                var nNew = (to + patm) * Vg1 / (z1 * (st.T + RANK));
+                rec.bleed_bbl = Math.max(0, (st.n - nNew) * z1 * (st.T + RANK) / (to + patm));   // gas removed, measured at the annulus conditions after the bleed
+                rec.bleedPhase = 'gas';
+                st.n = nNew; st.Va = Va1; st.Vl = Vl1; st.p = to;
+            } else warnings.push(_w('BLEED_NOT_NEEDED', 'Annulus ' + name + ': the pressure is not above the bleed target — nothing bled.'));
+        } else if (kind === 'topup') {
+            var tu = _num(ch.to_psig); if (!_fin(tu)) tu = 0;
+            if (st.p < tu) {
+                var b = pr(Math.max(st.p, 0), st.T), dd = tu - st.p;
+                var VaT = st.Va * (1 + cAnn * dd), VlC = st.Vl * (1 - b.c * dd), VgT = st.n * self(tu, st.T) * (st.T + RANK) / (tu + patm);
+                var add = VaT - VgT - VlC;
+                rec.topUp_bbl = Math.max(0, add); st.Vl = VlC + Math.max(0, add); st.Va = VaT; st.p = tu;
+            } else warnings.push(_w('TOPUP_NOT_NEEDED', 'Annulus ' + name + ': the pressure is not below the top-up target — nothing pumped.'));
+        }
+        rec.p_psig = st.p; rec.unfloored_psig = st.p; rec.p_psia = st.p + patm; rec.gas_bbl = st.Va - st.Vl;
+        if (st.p < 0) rec.vacuum = true;   // sub-atmospheric gas: no floor (the gas expands)
+    }
+
+    // ── the API ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function apb(model, chain, opts) {
+        opts = _isObj(opts) ? opts : {};
+        var errors = [], warnings = [];
+        var M = model;
+        if (!_isObj(M)) { var Mm = G.WTS_wp_model; try { M = Mm && typeof Mm.read === 'function' ? Mm.read() : null; } catch (e) { M = null; } }
+        if (!_isObj(M)) return { ok: false, code: 'NO_MODEL', errors: ['no well model'], warnings: [], annuli: [], verified: false, label: PROVISIONAL, screening: LABEL };
+        var I = _isObj(M.integrity) ? M.integrity : {}, A = _isObj(I.apb) ? I.apb : {};
+        var specs = Array.isArray(opts.annuli) ? opts.annuli : (Array.isArray(A.annuli) && A.annuli.length ? A.annuli : [{ name: 'A' }]);
+        specs = specs.filter(_isObj).slice(0, LIMITS.annuli).map(function (s, i) { var o = Object.assign({}, s); o.name = NAMES.indexOf(s.name) !== -1 ? s.name : NAMES[i]; return o; });
+        if (chain == null) chain = Array.isArray(A.chain) ? A.chain : [];
+        if (!Array.isArray(chain)) chain = [];
+        if (chain.length > LIMITS.chain) warnings.push(_w('CHAIN_CAPPED', 'Only the first ' + LIMITS.chain + ' chain steps are used.'));
+        // depth → TVD from the shipped well builder (vertical when it is not available)
+        var tvdAt = function (md) { return md; };
+        var WW = G.WTS_wp_well;
+        if (WW && typeof WW.build === 'function' && M.well) { try { var Wb = WW.build(M.well, { res: M.res }); if (Wb && Wb.ok && typeof Wb.tvdAt === 'function') tvdAt = Wb.tvdAt; } catch (e) { /* vertical */ } }
+        var NS = G.WTS_wp_integrity || {}, Cf = _fn(NS, 'compute'), C = null;
+        if (Cf) { try { C = Cf(M, {}); } catch (e) { C = null; } }
+        var ctx = { opts: opts, tvdAt: tvdAt, compute: C };
+        var annuli = specs.map(function (s) { var r = _runAnnulus(M, s, chain, ctx); errors = errors.concat(r.errors); delete r.errors; return r; });
+        var order = { fail: 4, needsRating: 3, warn: 2, ok: 1 }, worst = null;
+        annuli.forEach(function (a) { if (a.verdict && (!worst || order[a.verdict] > order[worst.verdict] || (order[a.verdict] === order[worst.verdict] && a.pMax_psig > worst.pMax_psig))) worst = { name: a.name, verdict: a.verdict, pMax_psig: a.pMax_psig, allowable: a.limit ? a.limit.allowable : null }; });
+        return { ok: annuli.some(function (a) { return !!a.verdict; }), errors: errors, warnings: warnings, annuli: annuli, worst: worst,
+                 verified: false, label: PROVISIONAL, screening: LABEL };
+    }
+    apb.props = props; apb.compliance = compliance; apb.geometry = geometry; apb.RANGE = RANGE; apb.LIMITS = LIMITS;
+    apb.PROVISIONAL = PROVISIONAL; apb.LABEL = LABEL;
+
     var NS = G.WTS_wp_integrity = G.WTS_wp_integrity || {};   // merge, never replace; never NOT_BUILT on the namespace
-    if (typeof NS.apb === 'function' && !NS.apb.NOT_BUILT) return;
-    var f = function () { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wp_integrity.apb is not built yet (5.2 lane 5.2/L3)'], warnings: [], verified: false }; };
-    f.NOT_BUILT = true;
-    NS.apb = f;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+    NS.apb = apb;
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+
+    // methods register entries (queue pattern; all provisional or an assumption — D17)
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    var reg = G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); };
+    reg({ key: 'integrity.apb', module: 'integrity', title: 'Trapped-annulus pressure build-up from α, c and wall compliance; bleed / top-up chain', status: 'provisional', kind: 'method',
+        source: 'Halal & Mitchell, Casing design for trapped annular pressure buildup, 1994; Oudeman & Bacarreza, Field trial results of annular pressure behavior in a high-pressure / high-temperature well, 1995 — no published worked example checked (O52-5)',
+        test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-RIGID / P52-BALLOON / P52-CHAIN reproduce our own arithmetic only; annuli uncoupled; screening — not a design certification' });
+    reg({ key: 'integrity.apb.vacuum', module: 'integrity', title: 'Cool-down of a liquid-full annulus floored at 0 psig; void volume = top-up', status: 'assumption', kind: 'assumption',
+        source: 'engineering choice', test: null, usedBy: ['integrity'], isDefault: true, note: 'integ-apb.test.js P52-CHAIN' });
+    reg({ key: 'integrity.apb.water', module: 'integrity', title: 'Water / brine α and c from the B_w correlation (T ≤ 260 °F, p ≤ 5,000 psia)', status: 'provisional', kind: 'method',
+        source: 'the B_w correlation already in 16-pvt / 48-calc-wellbore, by central differences; validity range owner to confirm (O52-6); salinity does not change α / c here',
+        test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-WPROPS / P52-EXTRAP' });
+    reg({ key: 'integrity.apb.gascap', module: 'integrity', title: 'Annulus gas cap: real-gas volume balance (z from the gas PVT engine)', status: 'provisional', kind: 'method',
+        source: 'arithmetic on the shipped z-factor (WTS_gaspvt_z; z = 1 when it is not available)', test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-GASCAP' });
 })();
 
 // ─── END 49-calc-wp-integ-apb ─────────────────────────────────────────────
