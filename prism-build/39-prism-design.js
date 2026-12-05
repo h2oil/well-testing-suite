@@ -826,7 +826,7 @@
             { key: 'prism.design.sweep', title: 'Uniform ± % sweep of h, phi, ct, mu', status: 'assumption', kind: 'assumption', source: 'engineering choice', test: 'prism-design.test.js PD4' },
             { key: 'prism.design.shortcuts', title: 'Start of the semilog line shortcuts', status: 'provisional', kind: 'method',
               source: 'Chen & Brigham (1978); Earlougher (1977) Advances in Well Test Analysis (recalled)', test: null }
-        ].forEach(function (e) { e.module = 'prism'; e.usedBy = ['prism']; e.isDefault = e.key !== 'prism.design.shortcuts'; e.from = 'register'; reg(e); });
+        ].forEach(function (e) { e.module = 'prism'; e.usedBy = ['prism']; e.isDefault = false; e.from = 'register'; reg(e); });
     })();
     void NS;
 })();

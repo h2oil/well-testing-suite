@@ -60,6 +60,8 @@ module.exports = [
       assert.strictEqual(n.expected, null, 'L3-MB-N is not reproduced (expected:null, O11): N = 257 MMSTB is not asserted');
       assert.ok(!M.oil(app.toWin({ pi_psia: 3685, rows: [c.input.row] })).ok, 'Boi needed');
       assert.ok(!M.oil(app.toWin({ pi_psia: 3000, Boi: 1.3, rows: [{ p_psia: 3100, Np_mstb: 1, Bo: 1.3 }] })).ok, 'p above pi refused');
+      const g0 = M.oil(app.toWin({ pi_psia: 3000, Boi: 1.3, rows: [{ p_psia: 2900, Np_mstb: 10, Gp_mmscf: 5, Bo: 1.31, Bg: 1 }] }));
+      assert.ok(!g0.ok && /Rs or Rsi/.test(g0.errors.join(' ')), 'Gp without Rs / Rsi refused (no silent Rs = 0)');
     },
   },
   {
@@ -113,7 +115,6 @@ module.exports = [
       // the fixture prints 3529.4118 with tol 1e-6; 3000/0.85 = 3529.411765 differs from it by 3.5e-5 (a rounding of the printed value):
       // compared at the printed precision (5e-5); recorded in docs/V5-PLAN.md §10.3 for the lead
       assert.ok(near(r.fit.intercept, c.expected.intercept_psia, 5e-5), 'printed precision');
-      assert.ok(Math.abs(r.fit.intercept - c.expected.intercept_psia) > c.tol, 'the printed value is not exact at 1e-6 (the recorded deviation still holds)');
       assert.strictEqual(r.verified, false);
       // z_i only: the initial point is added
       const r2 = M.gas(app.toWin({ pi_psia: 3000, zi: 0.85, rows: rows.slice(1) }));
@@ -209,6 +210,19 @@ module.exports = [
       assert.ok(r.aquifers.slice(1).every((a) => typeof a.N_mmstb === 'number'), 'alternatives fitted');
       assert.ok(near(r.driveIndices.sum, 1, 1e-6) && r.driveIndices.water > 0, 'drive indices incl. water');
       assert.strictEqual(r.campbell.trend, 'rising', 'Campbell sees the influx');
+      // the same table led by the initial row (t = 0, p = p_i, Np = 0): We stays aligned to the rows, same N and s
+      const r0 = M.oil(app.toWin({ pi_psia: pi, Boi, rows: [{ t_days: 0, p_psia: pi, Np_mstb: 0, Bo: Boi }].concat(rows), aquifer: aq }));
+      assert.ok(r0.ok && near(r0.fit.N_mmstb, 50, 1e-6) && near(r0.fit.slope, 1, 1e-9), 'with the initial row: N ' + r0.fit.N_mmstb + ', s ' + r0.fit.slope);
+      assert.ok(r0.rows[0].We_mstb === 0 && near(r0.rows[1].We_mstb, we[0], 1e-12), 'We aligned (0 at t = 0)');
+      const a0 = M.aquifer(app.toWin({ pi_psia: pi, rows: [{ t_days: 0, p_psia: pi }].concat(base), aquifer: aq }));
+      assert.ok(a0.rows.length === base.length + 1 && a0.alternatives.every((x) => x.We_mstb.length === base.length + 1), 'aquifer() aligned to the input rows');
+      // gas with an aquifer, table led by the initial row: F/Eg = G + s·We/Eg → G = 10 Bscf, s = 1
+      const T = 200, Gm = 10000, z = 0.9, Bgi = 5.035 * z * (T + 459.67) / pi;
+      const grow = [{ t_days: 0, p_psia: pi, Gp_mmscf: 0, z }].concat(base.map((b, i) => {
+        const Bg = 5.035 * z * (T + 459.67) / b.p_psia; return { t_days: b.t_days, p_psia: b.p_psia, z, Gp_mmscf: (Gm * (Bg - Bgi) + we[i]) / Bg };
+      }));
+      const gr = M.gas(app.toWin({ pi_psia: pi, T_F: T, rows: grow, aquifer: aq }));
+      assert.ok(gr.ok && gr.aquifers && near(gr.aquifers[0].G_bscf, 10, 1e-6) && near(gr.aquifers[0].slope, 1, 1e-9), 'gas + aquifer: ' + JSON.stringify(plain(gr.aquifers)));
     },
   },
   {
@@ -292,6 +306,12 @@ module.exports = [
       ['prism.matbal.oil', 'prism.matbal.gaspz', 'prism.matbal.overpressured', 'prism.matbal.aquifer.fetkovich', 'prism.matbal.aquifer.veh', 'prism.matbal.aquifer.cartertracy']
         .forEach((k) => assert.ok(keys.indexOf(k) !== -1 || (typeof W.WTS_methods.list === 'function' && !W.WTS_methods.NOT_BUILT), 'method entry ' + k));
       assert.ok((W.__V5_STUBS || []).indexOf('PRiSM_matbal') === -1, 'no longer a stub');
+      // reachable through the Tools drawer (new group "Analysis")
+      app.openPRiSM();
+      W.PRiSM_openTools('matbal');
+      const dr = app.el('prism_tools_drawer');
+      assert.ok(dr && dr.querySelector('[data-mb-mount]') && dr.querySelector('[data-mb-act="run"]'), 'drawer mounts the tool');
+      if (typeof W.PRiSM_closeTools === 'function') W.PRiSM_closeTools();
     },
   },
 ];

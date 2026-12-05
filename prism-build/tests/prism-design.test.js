@@ -296,9 +296,14 @@ module.exports = [
       const s = (m.extra || []).filter((x) => x.id === 'design')[0];
       assert.ok(s && s.title === 'Test programme' && s.blocks.some((b) => b.kind === 'table' && /Objectives/.test(b.title)), 'report section');
       assert.ok(s.blocks.some((b) => b.kind === 'notes' && /estimate, not a hard limit/.test(b.items.join(' '))), 'label in the report');
-      // a removed host (drawer closed) cancels a running plan at the next slice
       app.click('prism_dz_clear');
       assert.ok(!W.PRiSM_state.design, 'Clear removes the kept plan');
+      // reachable through the Tools drawer (new group "Plan")
+      host.parentNode.removeChild(host);
+      W.PRiSM_openTools('design');
+      const dr = app.el('prism_tools_drawer');
+      assert.ok(dr && dr.querySelector('#prism_dz_root') && dr.querySelector('#prism_dz_run'), 'drawer mounts the tool');
+      if (typeof W.PRiSM_closeTools === 'function') W.PRiSM_closeTools();
     },
   },
   {

@@ -75,10 +75,29 @@
         for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) o[k] = extra[k];
         return o;
     }
-    // foundation primitives: window first, then the host scope (the 08 pattern)
-    function _foundation(name) {
-        if (typeof G[name] === 'function') return G[name];
-        try { var f = eval(name); return typeof f === 'function' ? f : null; } catch (e) { return null; }   // eslint-disable-line no-eval
+    // Stehfest N = 12 (the app's weights when they are on window, else the same weights computed here, as 53 does — no eval)
+    var _SW = null;
+    function _stehW() {
+        if (_SW) return _SW;
+        var t = G.PRiSM_STEHFEST_W;
+        if (t && t[12] && t[12].length === 12) { _SW = Array.prototype.slice.call(t[12]); return _SW; }
+        var N = 12, N2 = 6, fact = [1];
+        for (var i = 1; i <= 2 * N; i++) fact[i] = fact[i - 1] * i;
+        var W = new Array(N);
+        for (var n = 1; n <= N; n++) {
+            var sum = 0;
+            for (var k = Math.floor((n + 1) / 2); k <= Math.min(n, N2); k++) {
+                sum += Math.pow(k, N2) * fact[2 * k] / (fact[N2 - k] * fact[k] * fact[k - 1] * fact[n - k] * fact[2 * k - n]);
+            }
+            W[n - 1] = (((n + N2) % 2 === 0) ? 1 : -1) * sum;
+        }
+        _SW = W;
+        return W;
+    }
+    function _stehfest(fn, t) {
+        var W = _stehW(), a = Math.LN2 / t, acc = 0;
+        for (var i = 1; i <= 12; i++) acc += W[i - 1] * fn(i * a);
+        return a * acc;
     }
     function _bessel() {
         var AI = G.PRiSM_autoInterp;
@@ -161,9 +180,9 @@
     function PDlap(s, B) { var a = Math.sqrt(s); return B.K0e(a) / (s * a * B.K1e(a)); }
     function PDdlap(s, B) { var a = Math.sqrt(s); return B.K0e(a) / (a * B.K1e(a)); }
     function kernels() {
-        var steh = _foundation('PRiSM_stehfest'), B = _bessel();
-        if (!steh || !B) return null;
-        var inv = function (fn, t) { if (!(t > 0)) return 0; try { return steh(fn, t, 12); } catch (e) { return NaN; } };
+        var B = _bessel();
+        if (!B) return null;
+        var inv = function (fn, t) { if (!(t > 0)) return 0; try { return _stehfest(fn, t); } catch (e) { return NaN; } };
         return {
             WD: function (tD, reD) { return inv(function (s) { return WDlap(s, reD, B); }, tD); },
             PD: function (tD) { return inv(function (s) { return PDlap(s, B); }, tD); },
@@ -242,7 +261,9 @@
         if (rows.some(function (r) { return !isNum(r.t_days) || r.t_days < 0; })) { out.errors.push('The aquifer models need the time t_days on every row.'); out.code = 'NO_TIME'; }
         for (var i = 1; i < rows.length; i++) if (isNum(rows[i].t_days) && isNum(rows[i - 1].t_days) && rows[i].t_days <= rows[i - 1].t_days) { out.errors.push('t_days must increase row by row.'); break; }
         if (out.errors.length) return out;
-        rows = rows.filter(function (r, k) { return !(k === 0 && r.t_days === 0); });   // the initial row (t = 0) is pi itself
+        var lead0 = rows[0].t_days === 0;   // an initial row (t = 0) is pi itself: We = 0 there; results stay aligned to the input rows
+        if (lead0) rows = rows.slice(1);
+        if (!rows.length) { out.errors.push('Enter at least one row after t = 0.'); return out; }
         var K = kernels();
         var runs = {};
         function runOne(m) {
@@ -257,11 +278,13 @@
         if (main.error) { out.errors.push('The Stehfest / Bessel kernels are not available.'); out.code = 'MISSING_ENGINE'; return out; }
         out.ok = true;
         out.model = model;
-        out.rows = rows.map(function (r, k) { return { t_days: r.t_days, p_psia: r.p_psia, We_mstb: main.We[k] }; });
+        var al = function (We) { return lead0 ? [0].concat(We) : We; };
+        var allRows = lead0 ? [{ t_days: 0, p_psia: pi }].concat(rows) : rows;
+        out.rows = allRows.map(function (r, k) { return { t_days: r.t_days, p_psia: r.p_psia, We_mstb: al(main.We)[k] }; });
         out.params = { U_rb_psi: main.U_rb_psi || null, tdPerDay: main.tdPerDay || null, Wei_rb: main.Wei_rb || null, J: main.J || null, reD: main.reD || null, f: a.f };
         AQ_MODELS.forEach(function (m) {
             if (m === model || !runs[m] || runs[m].error) return;
-            out.alternatives.push({ model: m, We_mstb: runs[m].We });
+            out.alternatives.push({ model: m, We_mstb: al(runs[m].We) });
         });
         out.warnings.push(w('NON_UNIQUE', 'Aquifer models are not unique: several models (and parameter sets) can match the same history; compare the alternatives.'));
         return out;
@@ -292,6 +315,7 @@
             if ((sat || m > 0 || isNum(r.Gp_mmscf)) && !isPos(r.Bg)) out.errors.push(lab + 'Bg (rb/Mscf) is needed (free gas, gas cap or Gp).');
             if (sat && !isNum(r.Gp_mmscf)) out.errors.push(lab + 'below the bubble point (Rs < Rsi) the cumulative gas Gp is needed.');
             if (isNum(r.Rs) && !isNum(Rsi)) out.errors.push(lab + 'Rs given without Rsi.');
+            if (isNum(r.Gp_mmscf) && !isNum(r.Rs) && !isNum(Rsi)) out.errors.push(lab + 'Gp given without Rs or Rsi (the solution gas cannot be taken out).');
         });
         if (out.errors.length) return out;
         var lump = (cw * Swi + cf) / (1 - Swi);
@@ -625,7 +649,7 @@
             { key: 'prism.matbal.aquifer.veh', title: 'van Everdingen-Hurst radial aquifer', source: 'van Everdingen & Hurst (1949), The Application of the Laplace Transformation to Flow Problems in Reservoirs (recalled)', test: 'prism-matbal.test.js MB5' },
             { key: 'prism.matbal.aquifer.cartertracy', title: 'Carter-Tracy aquifer', source: 'Carter & Tracy (1960), An Improved Method for Calculating Water Influx (recalled)', test: 'prism-matbal.test.js MB6' },
             { key: 'prism.matbal.diagnostics', title: 'Campbell / Cole diagnostics (5 % flat band)', source: 'Campbell plot; Cole plot (flat-band threshold an engineering choice)', test: 'prism-matbal.test.js MB2', kind: 'assumption', status: 'assumption' }
-        ].forEach(function (e) { e.module = 'prism'; e.status = e.status || 'provisional'; e.kind = e.kind || 'method'; e.usedBy = ['prism']; e.isDefault = e.key !== 'prism.matbal.overpressured'; e.from = 'register'; reg(e); });
+        ].forEach(function (e) { e.module = 'prism'; e.status = e.status || 'provisional'; e.kind = e.kind || 'method'; e.usedBy = ['prism']; e.isDefault = false; e.from = 'register'; reg(e); });
     })();
 })();
 
