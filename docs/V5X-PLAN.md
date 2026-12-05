@@ -1783,7 +1783,7 @@ Delivered (files owned by the lane only; no shared file edited except the rebuil
 - `prism-build/49-calc-integ-tsfui.js` (replaces the stub; removes `'WTS_integrity_ext.tsf'`): tab ④ as `WTS_integrity_ext.tsf` = {tabHtml(4), render(ctx),
   act, change, notes, csv, reset} (+ `resHtml(M)`), the four frozen result boxes "Test-string movement", "Packer forces", "Space-out", "Annulus
   temperatures", the unit-category add-if-absent block (identical to wellperf `_cats()`).
-- Tests (20, every one red on `v52/w0` and green here, `--sources` and `--html`): `integ-tsf` TSF1–TSF10, `integ-annt` ANT1–ANT5, `integ-tsfui` TUI1–TUI5.
+- Tests (21, every one red on `v52/w0` and green here, `--sources` and `--html`): `integ-tsf` TSF1–TSF10, `integ-annt` ANT1–ANT5, `integ-tsfui` TUI1–TUI6.
 
 Numbers against the fixture (each through the shipped well model `FIXTURE_RECORD` + `FIXTURE_SCALARS` → `WTS_wp_model.read()`, with the fixture's own
 tolerances): T52-AREAS (A_o 9.62113, A_i 7.03093, A_p 12.56637, A_s 2.59019, I 3.43234, r_c 1.388, w 0.67847 — the 9.3 lb/ft nominal weight is found in
@@ -1814,9 +1814,11 @@ Decisions where the plan leaves the method open (all provisional / recorded here
   `annT.stepId` (the step shown on tab ④) is added to the `annT` object. Default gradients: annulus = the packer fluid; tubing = the packer fluid for set /
   test / inject / stim / custom, the reservoir fluid column (gas_psift for a gas or condensate well, else oil_psift) for shut-in; a flow step takes the shape
   p(md) − p(0) of a traverse (`opts.traverse`, else `WTS_state.wellperf.traverse` when the well is solved) anchored at the step's THP, none → `NO_TRAVERSE`
-  and the fluid column. The engine never runs a solve (budget).
+  and the fluid column; a traverse taken from the solved Well Performance result (its own operating rate) adds the info warning `TRAVERSE_SHAPE`.
+  The engine never runs a solve (budget).
 - **Temperatures**: set / test / shut-in / custom = the static geotherm (custom with THT: linear THT → geotherm at the packer); flow = `WTS_wp_well.relax`
-  at q (fallback linear or static, `NO_FLOW_TEMP`); inject / stim = `WTS_wellbore.flowingTemp` direction 'inject' from tInj_F with w = q × 350.17 × SG
+  at q (fallback linear or static, `NO_FLOW_TEMP`). **Partly V52-D5**: a model in heat mode `enthalpy` also gets the relaxation profile per step
+  (`enthalpy()` needs a traverse at the step's rate, which the engine does not solve) with the warning `ENTHALPY_AS_RELAX`; inject / stim = `WTS_wellbore.flowingTemp` direction 'inject' from tInj_F with w = q × 350.17 × SG
   (packer fluid) / 24 and c_p 1.0 (water, ASSUMED). ΔT̄ is the length-weighted mean of T_step − T_set (100 ft grid + string / survey breaks).
 - **Annulus temperatures**: the plan's test "as the annulus R → 0 the network U tends to the relax U" is read as (a) with a k_ann that makes the network
   wellbore resistance 1/(2π r_to U) of `relax` (its own r_to and U), the network heat loss per ft equals relax's w·c_p·(T_f − T_ei)/A to 1e-9, and (b)
@@ -1825,18 +1827,25 @@ Decisions where the plan leaves the method open (all provisional / recorded here
   casing covers the depth (fluid-filled, k_ann.B / .C); cement from the outermost string to the hole (d_wb = `heat.dwb_in`, else the largest OD). The
   layers table = one row per completion section (an interval's midpoint decides its section), U on the model's `Ubasis` (U_ti = U_to·r_to/r_ti), k_e
   from `heat.ke`, at most 20 rows; written to `geo.layers` (other `geo` keys kept, the single U unchanged) only by the button.
-- **UI contract assumed** (L1's host was not built when this lane finished): `render(ctx)` uses `ctx.M` (else `WTS_wp_model.read()`) and `ctx.resEl` (else
-  `#ig_tsf_res`, which is inside tabHtml(4)) and returns `{html}`; actions are `data-act` values `tsf-add`, `tsf-del` (+ `data-tsf-i`), `tsf-defaults`,
-  `tsf-testlog`, `tsf-layers`; `change(el)` takes every `ig_tsf_*` control and returns false for others; the input cards carry `data-no-persist` (model-backed,
-  refilled in display units on every render, like the 5.0 Well Performance card). For the report snapshot the integrator / L1 keeps tab ④'s `#ig_tsf_res`
-  inside `#ig_res` (or calls `resHtml(M)` there). The "Steps from the Test Data Sheet" button sits on tab ④ (§5.2.8 put its wiring on the page): the page
-  should not add a second one.
+- **UI contract** (read on the 5.2/L1 WIP page, `49-calc-integrity.js`: tabs switch input panes, results in `#ig_res`, ctx = {model, loads, triaxial,
+  state, box(name), units}, `data-act` dispatched to every extension first): `render(ctx)` takes `ctx.model` (else `WTS_wp_model.read()`) and fills
+  `ctx.box('tsf')` (`#ig_res_tsf`, so the four result boxes reach the report); without a host box it fills `#ig_tsf_res`, the fallback container of
+  tabHtml(4), which stays empty otherwise; it returns `{html}`. Actions `tsf-add`, `tsf-del` (+ `data-tsf-i`), `tsf-defaults`, `tsf-layers`; `act` returns
+  false for every other action and `change(el)` for every control outside `ig_tsf_*`. The input cards carry `data-no-persist` (the host autosave skips them,
+  `__isPersistableCtrl`); they are refilled from the stored record in display units on every render. "Steps from the Test Data Sheet" is the page's
+  button (`data-act="steps"`, tab ①, §5.2.8); tab ④ has none. Note for 5.2/L1: that action writes `r.steps` alone, so the set step is replaced; the
+  engine then adds a balanced default set step (0 psig both sides, the static geotherm) — keeping the user's set step would match the tab ④ table better.
+  The rate column is shown in the units of its basis (`liquidRate` m³/d for liquid wells and injection, `gasRateSmall` Sm³/d for gas wells) and stored
+  canonical; the heat loss per length is converted by hand (1 Btu/hr·ft = 0.961519 W/m, no 22-units category). `.wp-v` / `.wp-tw` / `.btn-sm` are the
+  Well Performance / host classes; the integrator checks their styling on this page in the GUI sweep.
 
 Gates run by the lane: `node --check` of the extracted main script; smoke 357 / 357; `rebuild-check.js` ok (Round 9 rebuilt, LF, www synced);
 `accept-test --sources` and `--html`: `integ-tsf` 10 / 10, `integ-annt` 5 / 5, `integ-tsfui` 5 / 5, `v5x-52-shapes` 6 / 6, `v5-shapes` 8 / 8, `v5-names` 1 / 1,
-`methods-register` 6 / 6, `wp-integrity` 7 / 7, `calc-registry` 6 / 6; `int-v5` 4 / 5 (IV1 red by design: the L1 / L3 stubs `WTS_integrity_ext.apb`, `integrity page`,
+`methods-register` 6 / 6, `wp-integrity` 7 / 7, `calc-registry` 6 / 6, `units-f47` 12 / 12, `units-sweep` 8 / 8, `fmt-f47` 8 / 8, `a11y` 11 / 11, `v3-ux` 16 / 16 (these
+scan the routed page, which is still L1's; run again at integration); `int-v5` 4 / 5 (IV1 red by design: the L1 / L3 stubs `WTS_integrity_ext.apb`, `integrity page`,
 `WTS_wp_integrity:apb`, `WTS_wp_integrity:loads` remain; the two L2 names are gone). Budget: string forces ≈ 0.7 ms per step with the relaxation
-profile (budget 15 ms). Not run (integrator gates): the full `--integration` run, `wellperf-validate`, help, `gui-sweep`.
+profile (budget 15 ms). Not run (integrator gates): the full `--integration` run, `wellperf-validate`, help, `gui-sweep`. The committed generated files (`well-testing-app.html`,
+`combined-round9.js`, `ios-app/www/index.html`) will conflict with L1 / L3: the integrator regenerates them; the plan records and PROJECT-NOTES merge by union.
 
 
 ---
