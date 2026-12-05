@@ -1539,7 +1539,9 @@
                       // they are never dropped by the EXTRA_MAX_CHARS limit.
                       'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability',
                       // workspace-mode state (DFIT tests, inputs, picks, summaries)
-                      'dfit'];
+                      'dfit',
+                      // 5.0 Wave 0: test design (L3), material balance (L3), decline type-curve match (L4)
+                      'design', 'matbal', 'rtaMatch'];
     var PRISM_SKIP = { presets: 1, match: 1, modelCurve: 1, modelCurveData: 1, autoMatchStatus: 1,
                        project: 1, activeModel: 1, autoMatchTopN: 1, pvt: 1, crop: 1 };
     var EXTRA_MAX_CHARS = 200000;
@@ -2890,6 +2892,7 @@
 //     list() → [{id, name, active, created, modified}]     active() → id
 //     switchTo(id) · create(name?, {duplicate}) · rename(id, name) · remove(id)
 //     copyPage(fromId, route?)   copy one page's inputs into the active well
+//     meta(id?, patch?)  per-well metadata in the job key 'wts_wells_meta' (5.0; tz for imports)
 //     results(id?) → {gasdeliv, oilipr, rates, flareghg, h2sroe, wellkill, fit, buildup}
 //     table() → {rows:[{key,label,unit}], wells:[…], cells:[[text]]}
 //     renderPage(body)  (route 'wells')   renderSwitcher(host)
@@ -2913,7 +2916,11 @@
     var BLOB_PREFIX = 'wts_well_';
     var RESULTS_KEY = 'wts_mw_results';
     // Job-level settings shared by every well of the project.
-    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1 };
+    // 5.0 Wave 0: the metric Sm³ basis (crosscut-48-04), the site atmospheric pressure (metering-i05) and the per-well metadata
+    // table are job-wide like the Std base conditions (a parked well's old copy of the basis is ignored on switch: the job value stays).
+    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1 };
+    var META_KEY = 'wts_wells_meta';
+    var META_MAX = 2048;   // JSON bytes per well
     // Project-file modules that hold a well's in-memory state (registry order
     // is kept by applyPayload: inputs → dataset → analysis).
     var WELL_MODULES = ['wts', 'esdhi', 'esdlo', 'hydrate', 'liquidline', 'pipelife', 'clientinfo',
@@ -3283,6 +3290,33 @@
     }
     function active() { return _readReg().active; }
 
+    // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 3): per-well metadata, additive. meta(id?) → a copy of the well's object ({} when none);
+    // meta(id, patch) merges plain JSON values (null removes a field) into the job-wide key 'wts_wells_meta' = {<id>: {…}} and returns
+    // {ok, meta}. Known field: tz = the site time zone '+hh:mm' / '-hh:mm' (L2 import). Nothing is written for a read or an unknown id.
+    function meta(id, patch) {
+        var reg = _readReg();
+        id = String(id || reg.active);
+        if (!_find(reg, id)) return patch === undefined ? {} : { ok: false, error: 'no such well' };
+        var ls = _ls();
+        var all = ls ? _parse(ls.getItem(META_KEY)) : null;
+        if (!all || typeof all !== 'object' || Array.isArray(all)) all = {};
+        var cur = (all[id] && typeof all[id] === 'object' && !Array.isArray(all[id])) ? all[id] : {};
+        if (patch === undefined) return JSON.parse(JSON.stringify(cur));
+        if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return { ok: false, error: 'patch must be an object' };
+        var next = JSON.parse(JSON.stringify(cur));
+        for (var k in patch) {
+            if (!_own(patch, k) || !/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(k)) continue;
+            var v = patch[k];
+            if (v === null) { delete next[k]; continue; }
+            if (k === 'tz' && !(typeof v === 'string' && /^[+-](0\d|1[0-4]):[0-5]\d$/.test(v))) return { ok: false, error: 'tz must be +hh:mm' };
+            try { next[k] = JSON.parse(JSON.stringify(v)); } catch (e) { return { ok: false, error: 'not JSON' }; }
+        }
+        if (JSON.stringify(next).length > META_MAX) return { ok: false, error: 'meta too big' };
+        if (Object.keys(next).length) all[id] = next; else delete all[id];
+        var ok = Object.keys(all).length ? _set(META_KEY, JSON.stringify(all)) : (ls ? _del(ls, META_KEY) : true);
+        return { ok: ok !== false, meta: JSON.parse(JSON.stringify(next)) };
+    }
+
     function switchTo(id) {
         if (!_I()) return { ok: false, error: 'unavailable' };
         var reg = _readReg(), ls = _ls();
@@ -3399,6 +3433,13 @@
             reg = _readReg();
         }
         _del(_ls(), BLOB_PREFIX + id);
+        try {   // 5.0: its metadata goes with it (an id can be reused by the next create)
+            var mAll = _parse(_ls().getItem(META_KEY));
+            if (mAll && typeof mAll === 'object' && _own(mAll, id)) {
+                delete mAll[id];
+                if (Object.keys(mAll).length) _set(META_KEY, JSON.stringify(mAll)); else _del(_ls(), META_KEY);
+            }
+        } catch (e) {}
         reg.wells = reg.wells.filter(function (w) { return w.id !== id; });
         _writeReg(reg);
         _emit('wts:well-changed', { id: reg.active, list: list() });
@@ -3855,7 +3896,7 @@
 
     G.WTS_wells = {
         list: list, active: active, switchTo: switchTo, create: create, rename: rename, remove: remove,
-        copyPage: copyPage, results: results, table: table, renderPage: renderPage, renderSwitcher: renderSwitcher,
+        copyPage: copyPage, results: results, table: table, renderPage: renderPage, renderSwitcher: renderSwitcher, meta: meta,
         captureWell: captureWell,
         loadWarnings: function () { return _loadWarnings.slice(); },
         _isWellKey: _isWellKey

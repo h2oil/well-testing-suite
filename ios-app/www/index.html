@@ -1643,7 +1643,7 @@ const __NAV_GROUP_ALIAS = {
 const __NAV_ORDER = [
     'home', 'help', /* help-host-patch:H1 */ 'clientinfo', 'wells', 'privacy',
     'aga3', 'orifice', 'choke', 'chokeflow', 'chokecnv', 'chokeperf', 'mcfshr', 'turbmeter', 'proving', 'sepqc',
-    'wts', 'bottomsup', 'casing', 'flowline', 'lineheat', 'pipesz',
+    'wts', 'testlog', 'bottomsup', 'casing', 'flowline', 'lineheat', 'pipesz',   /* 5.0: Test Data Sheet after the simulator */
     'prism', 'oilgas', 'solgor', 'wellperf', 'oilipr', 'gasdeliv', 'gaslift', 'welldyn', 'buildup',
     'wellos', 'modbus', 'historian',
     'esdhi', 'esdlo', 'hydrate', 'cheminj', 'liquidline', 'pipelife', 'h2sroe', 'wellkill', 'complfluids',
@@ -11622,6 +11622,9 @@ window.calcVDrop=function(){
 // category in RN_CATS order when rendered. All text is inserted as HTML,
 // so write &amp; for a literal ampersand. Scope: engineering, usability and
 // platform changes only; aim for 3-10 items per release.
+// 5.0 placeholder (docs/V5-PLAN.md §3.9 item 7, §8): NOT shown and NOT in RELEASE_NOTES until the version bump of Wave 3 (RELEASE_NOTES[0]
+// drives the version label, the App Store version, the user-guide date and the release-notes shots). The integrator moves it to the top:
+//   { ver:'v5.0', date:'', title:'Well test job, end to end', note:'', items:[] }
 const RELEASE_NOTES = [
     { ver:'v4.8.1', date:'2026-12-04', title:'Review fixes',
       note:'Choke rates, Dispersion in calm wind, Well Dynamics failed runs, DFIT cross-check and Live Data, Well Performance and units fixes.',
@@ -53938,7 +53941,9 @@ _registerPanel(6, {
     // (only when a result is already on screen).
     var BASE_RECALC = {
         aga3: ['calcAGA3', 'a_res'], oilgas: ['calcOilGas', 'og_res'], gascalc: ['calcGasVel', 'gv_res'],
-        choke: ['calcChoke', 'c_res']
+        choke: ['calcChoke', 'c_res'],
+        // 5.0 Wave 0 (units-48-02): the 4.8 _baseCond callers on Separator Rating / Handling and the Indirect Heater
+        seprate: ['calcSepRate', 'sr_res'], sephand: ['calcSepHandling', 'sh_res'], heater: ['calcHeater', 'ih_res']
     };
     function _readMarks() {
         try { var m = JSON.parse(_lsGet(BASE_MARK_KEY) || '{}'); return (m && typeof m === 'object') ? m : {}; }
@@ -54022,6 +54027,12 @@ _registerPanel(6, {
                 if (_baseLast !== null && cur !== _baseLast) _fireBase(_baseLast); else _refreshBaseSelect();
                 _baseLast = cur;
             });
+            // 5.0 Wave 0 (units-48-01 / crosscut-48-02): a toolbar New clears the key — the select and the pages follow at once
+            document.addEventListener('wts:project-new', function () {
+                var cur = _baseKey();
+                if (_baseLast !== null && cur !== _baseLast) _fireBase(_baseLast); else _refreshBaseSelect();
+                _baseLast = cur;
+            });
             // A key-level apply (WTS_project.applyChanges, docs/ACCOUNTS-PLAN.md H4) that changed the basis does the same.
             document.addEventListener('wts:project-changed', function (e) {
                 var keys = (e && e.detail && Array.isArray(e.detail.keys)) ? e.detail.keys : [];
@@ -54052,7 +54063,8 @@ _registerPanel(6, {
     // A category added by another module can join with  cat.gasStd = ±1.
     // ───────────────────────────────────────────────────────────────
     var GAS_BASIS_KEY = 'wts_metric_gas_basis';
-    var GAS_STD = { gasVolume: 1, gasRate: 1, gasRateSmall: 1, gasVolumeStd: 1, gor: 1, cgr: -1, sandLoading: -1, heatingValue: -1 };
+    var GAS_STD = { gasVolume: 1, gasRate: 1, gasRateSmall: 1, gasVolumeStd: 1, gor: 1, cgr: -1, sandLoading: -1, heatingValue: -1,
+        gasPI: 1 };   // 5.0 Wave 0 (units-48-03): Build-up gas PI, Sm³/d/kPa (category added by 49-calc-buildup.js)
     var GAS_BASIS_15C = { Tb_F: 59, Pb_psia: ATM_PSIA };
     var _gasK = 1;
     function _gasSign(cat) {
@@ -54186,7 +54198,68 @@ _registerPanel(6, {
     }
     _applyGasFactors();
 
+    // ───────────────────────────────────────────────────────────────
+    // 5.0 Wave 0 (metering-i05, units-48-07): ONE site (local) atmospheric
+    // pressure, job-wide (key 'wts_site_patm', psia, 4–16; a JOB key of
+    // 29-multiwell; travels in project files). No key = no setting: every
+    // page keeps its own legacy default (AGA-3 / Choke / Choke Flow 14.696,
+    // Turbine 14.7, Orifice blank = 14.696) — existing results unchanged.
+    //   patm.get() → psia | null      patm.set(psia | null) → {ok}
+    //   patm.resolve(defPsia) → {psia, fromSetting}
+    // Pages adopt it as their default (a typed page value still wins) in
+    // the 5.0 lanes; set() fires 'wts:site-patm-changed' {psia}.
+    // ───────────────────────────────────────────────────────────────
+    var PATM_KEY = 'wts_site_patm', PATM_MIN = 4, PATM_MAX = 16;
+    function patmGet() {
+        var raw = _lsGet(PATM_KEY);
+        if (raw == null || raw === '') return null;
+        var v = Number(raw);
+        return (isFinite(v) && v >= PATM_MIN && v <= PATM_MAX) ? v : null;
+    }
+    function patmSet(v) {
+        if (v === null || v === undefined || v === '') { _lsSet(PATM_KEY, null); }
+        else {
+            var n = Number(v);
+            if (!(isFinite(n) && n >= PATM_MIN && n <= PATM_MAX)) return { ok: false, error: 'local atmospheric pressure must be ' + PATM_MIN + '–' + PATM_MAX + ' psia' };
+            _lsSet(PATM_KEY, String(n));
+        }
+        try {
+            if (_hasDoc && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:site-patm-changed', { detail: { psia: patmGet() } }));
+        } catch (e) {}
+        return { ok: true, psia: patmGet() };
+    }
+    function patmResolve(defPsia) {
+        var v = patmGet();
+        return v === null ? { psia: defPsia, fromSetting: false } : { psia: v, fromSetting: true };
+    }
+
+    // unitTable() → [{spelling, cat, system, factor, offset, abs}] for every category unit / label (spellings lower-cased,
+    // whitespace removed; first category wins on a clash, so 'psi' maps to 'pressure' = gauge / difference — the 4.6.2 / Live Data
+    // rule that a bare 'psi' is gauge). factor / offset = that side of CATEGORIES (internal = (value − offset)·factor, the same
+    // internal value for both sides), so a value converts with convertCategory / these numbers and never with a second table.
+    // abs: true for pressureA, false for pressure / pressureG, null otherwise.
+    function unitTable() {
+        var out = [], seen = {};
+        var order = ['pressure', 'pressureG', 'pressureA'];
+        var keys = order.filter(function (k) { return CATEGORIES[k]; }).concat(Object.keys(CATEGORIES).filter(function (k) { return order.indexOf(k) === -1; }));
+        keys.forEach(function (cat) {
+            var c = CATEGORIES[cat];
+            if (!c || !c.imperial || !c.metric) return;
+            var abs = cat === 'pressureA' ? true : (cat === 'pressure' || cat === 'pressureG') ? false : null;
+            [['imperial', c.imperial], ['metric', c.metric]].forEach(function (pr) {
+                [pr[1].unit, pr[1].label].forEach(function (sp) {
+                    var k = String(sp == null ? '' : sp).toLowerCase().replace(/\s+/g, '');
+                    if (!k || seen[k]) return;
+                    seen[k] = 1;
+                    out.push({ spelling: k, cat: cat, system: pr[0], factor: Number(pr[1].factor), offset: Number(pr[1].offset) || 0, abs: abs });
+                });
+            });
+        });
+        return out;
+    }
+
     var WTS_baseConditions = {
+        patm: { get: patmGet, set: patmSet, resolve: patmResolve, STORAGE_KEY: PATM_KEY, MIN: PATM_MIN, MAX: PATM_MAX },
         get: baseGet,
         set: baseSet,
         resolve: baseResolve,
@@ -54281,6 +54354,8 @@ _registerPanel(6, {
         CATEGORIES: CATEGORIES,
         MANIFEST: MANIFEST,
         baseConditions: WTS_baseConditions,
+        // 5.0 Wave 0 (units-48-11): the ONE spelling table other modules read (import, Live Data) instead of their own.
+        unitTable: unitTable,
 
         // Test-friendly internals (not in the public contract but
         // useful for the self-test below).
@@ -60635,7 +60710,9 @@ _registerPanel(6, {
                       // they are never dropped by the EXTRA_MAX_CHARS limit.
                       'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability',
                       // workspace-mode state (DFIT tests, inputs, picks, summaries)
-                      'dfit'];
+                      'dfit',
+                      // 5.0 Wave 0: test design (L3), material balance (L3), decline type-curve match (L4)
+                      'design', 'matbal', 'rtaMatch'];
     var PRISM_SKIP = { presets: 1, match: 1, modelCurve: 1, modelCurveData: 1, autoMatchStatus: 1,
                        project: 1, activeModel: 1, autoMatchTopN: 1, pvt: 1, crop: 1 };
     var EXTRA_MAX_CHARS = 200000;
@@ -61986,6 +62063,7 @@ _registerPanel(6, {
 //     list() → [{id, name, active, created, modified}]     active() → id
 //     switchTo(id) · create(name?, {duplicate}) · rename(id, name) · remove(id)
 //     copyPage(fromId, route?)   copy one page's inputs into the active well
+//     meta(id?, patch?)  per-well metadata in the job key 'wts_wells_meta' (5.0; tz for imports)
 //     results(id?) → {gasdeliv, oilipr, rates, flareghg, h2sroe, wellkill, fit, buildup}
 //     table() → {rows:[{key,label,unit}], wells:[…], cells:[[text]]}
 //     renderPage(body)  (route 'wells')   renderSwitcher(host)
@@ -62009,7 +62087,11 @@ _registerPanel(6, {
     var BLOB_PREFIX = 'wts_well_';
     var RESULTS_KEY = 'wts_mw_results';
     // Job-level settings shared by every well of the project.
-    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1 };
+    // 5.0 Wave 0: the metric Sm³ basis (crosscut-48-04), the site atmospheric pressure (metering-i05) and the per-well metadata
+    // table are job-wide like the Std base conditions (a parked well's old copy of the basis is ignored on switch: the job value stays).
+    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1 };
+    var META_KEY = 'wts_wells_meta';
+    var META_MAX = 2048;   // JSON bytes per well
     // Project-file modules that hold a well's in-memory state (registry order
     // is kept by applyPayload: inputs → dataset → analysis).
     var WELL_MODULES = ['wts', 'esdhi', 'esdlo', 'hydrate', 'liquidline', 'pipelife', 'clientinfo',
@@ -62379,6 +62461,33 @@ _registerPanel(6, {
     }
     function active() { return _readReg().active; }
 
+    // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 3): per-well metadata, additive. meta(id?) → a copy of the well's object ({} when none);
+    // meta(id, patch) merges plain JSON values (null removes a field) into the job-wide key 'wts_wells_meta' = {<id>: {…}} and returns
+    // {ok, meta}. Known field: tz = the site time zone '+hh:mm' / '-hh:mm' (L2 import). Nothing is written for a read or an unknown id.
+    function meta(id, patch) {
+        var reg = _readReg();
+        id = String(id || reg.active);
+        if (!_find(reg, id)) return patch === undefined ? {} : { ok: false, error: 'no such well' };
+        var ls = _ls();
+        var all = ls ? _parse(ls.getItem(META_KEY)) : null;
+        if (!all || typeof all !== 'object' || Array.isArray(all)) all = {};
+        var cur = (all[id] && typeof all[id] === 'object' && !Array.isArray(all[id])) ? all[id] : {};
+        if (patch === undefined) return JSON.parse(JSON.stringify(cur));
+        if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return { ok: false, error: 'patch must be an object' };
+        var next = JSON.parse(JSON.stringify(cur));
+        for (var k in patch) {
+            if (!_own(patch, k) || !/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(k)) continue;
+            var v = patch[k];
+            if (v === null) { delete next[k]; continue; }
+            if (k === 'tz' && !(typeof v === 'string' && /^[+-](0\d|1[0-4]):[0-5]\d$/.test(v))) return { ok: false, error: 'tz must be +hh:mm' };
+            try { next[k] = JSON.parse(JSON.stringify(v)); } catch (e) { return { ok: false, error: 'not JSON' }; }
+        }
+        if (JSON.stringify(next).length > META_MAX) return { ok: false, error: 'meta too big' };
+        if (Object.keys(next).length) all[id] = next; else delete all[id];
+        var ok = Object.keys(all).length ? _set(META_KEY, JSON.stringify(all)) : (ls ? _del(ls, META_KEY) : true);
+        return { ok: ok !== false, meta: JSON.parse(JSON.stringify(next)) };
+    }
+
     function switchTo(id) {
         if (!_I()) return { ok: false, error: 'unavailable' };
         var reg = _readReg(), ls = _ls();
@@ -62495,6 +62604,13 @@ _registerPanel(6, {
             reg = _readReg();
         }
         _del(_ls(), BLOB_PREFIX + id);
+        try {   // 5.0: its metadata goes with it (an id can be reused by the next create)
+            var mAll = _parse(_ls().getItem(META_KEY));
+            if (mAll && typeof mAll === 'object' && _own(mAll, id)) {
+                delete mAll[id];
+                if (Object.keys(mAll).length) _set(META_KEY, JSON.stringify(mAll)); else _del(_ls(), META_KEY);
+            }
+        } catch (e) {}
         reg.wells = reg.wells.filter(function (w) { return w.id !== id; });
         _writeReg(reg);
         _emit('wts:well-changed', { id: reg.active, list: list() });
@@ -62951,7 +63067,7 @@ _registerPanel(6, {
 
     G.WTS_wells = {
         list: list, active: active, switchTo: switchTo, create: create, rename: rename, remove: remove,
-        copyPage: copyPage, results: results, table: table, renderPage: renderPage, renderSwitcher: renderSwitcher,
+        copyPage: copyPage, results: results, table: table, renderPage: renderPage, renderSwitcher: renderSwitcher, meta: meta,
         captureWell: captureWell,
         loadWarnings: function () { return _loadWarnings.slice(); },
         _isWellKey: _isWellKey
@@ -82238,7 +82354,10 @@ G.PRiSM_openExternalBuildup = function PRiSM_openExternalBuildup(o) {
 // gasOpts / rateSkin / deliverability: gas & deliverability (52-prism-gas.js).
 var STATE_FIELDS = ['model', 'params', 'paramFreeze', 'phys', 'tcMatch', 'activePlot', 'activePeriod',
                     'bourdetL', 'timeFn', 'lastFit', 'semilog', 'analysisKeyResults', 'fieldTools',
-                    'fits', 'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability', 'dfit'];
+                    'fits', 'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability', 'dfit',
+                    // 5.0 Wave 0 (docs/V5-PLAN.md §3.3 / §3.4): test design (39-prism-design), material balance (52-prism-matbal),
+                    // decline type-curve match (35-rta-tc) — absent until their lanes write them (a missing field restores as before)
+                    'design', 'matbal', 'rtaMatch'];
 
 G.PRiSM_saveState = function PRiSM_saveState() {
     var st = G.PRiSM_state;
@@ -82294,7 +82413,8 @@ G.PRiSM_restoreState = function PRiSM_restoreState(obj) {
     if (Array.isArray(snap.fits)) st.fits = snap.fits;
     // Workspace-mode state (DFIT: tests, inputs, picks and summaries; plain object).
     if (snap.dfit && typeof snap.dfit === 'object' && !Array.isArray(snap.dfit)) st.dfit = snap.dfit;
-    ['fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability'].forEach(function (k) {
+    ['fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability',
+     'design', 'matbal', 'rtaMatch'].forEach(function (k) {   // 5.0 Wave 0: plain objects of L3 / L4 (absent = as before)
         if (snap[k] && typeof snap[k] === 'object' && !Array.isArray(snap[k])) st[k] = snap[k];
     });
     // Legacy field stays neutral: fits never live in st.match.
@@ -86684,6 +86804,30 @@ if (typeof G.addEventListener === 'function' && !G.__prismWp12Listeners) {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 35-rta-tc ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/35-rta-tc.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.4, fixture _v5-l4-shapes.js). Lane L4 replaces this file.
+// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_rtaTC' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L4)'], warnings: [] }; }
+    if (G.PRiSM_rtaTC && !G.PRiSM_rtaTC.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.stems = function () { return NB('stems'); };
+    ns.match = function () { return NB('match'); };
+    ns.qc = function () { return NB('qc'); };
+    G.PRiSM_rtaTC = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('PRiSM_rtaTC') === -1) G.__V5_STUBS.push('PRiSM_rtaTC');
+})();
+
+// ─── END 35-rta-tc ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 36-report ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -87766,6 +87910,7 @@ function _blocksHTML(blocks, pdf, sid) {
 // window.PRiSM_reportSections = [fn(model) → null | {id, title, order,
 // kv:[[label, text]], table:{head:[], rows:[[text]]}, notes:[text]}].
 // Every string is plain text (escaped here).
+if (!Array.isArray(G.PRiSM_reportSectionsExtra)) G.PRiSM_reportSectionsExtra = [];   // 5.0 Wave 0 hook (array, merged never replaced)
 function _extraSections(model) {
     var reg = Array.isArray(G.PRiSM_reportSections) ? G.PRiSM_reportSections : [];
     var out = [];
@@ -87789,6 +87934,17 @@ function _extraSections(model) {
             notes: Array.isArray(s.notes) ? s.notes.map(String) : [],
             blocks: _normBlocks(s.blocks)
         });
+    });
+    // 5.0 Wave 0 (docs/V5-PLAN.md §3.7): window.PRiSM_reportSectionsExtra = [{id, title, order, when() → boolean, blocks() → the
+    // block list of _normBlocks}] — L3 (design, matbal) / L4 (rtaMatch) register here and never edit this file. Empty = no change.
+    var ext5 = Array.isArray(G.PRiSM_reportSectionsExtra) ? G.PRiSM_reportSectionsExtra : [];
+    ext5.forEach(function (e) {
+        if (!e || typeof e !== 'object' || !e.title || typeof e.blocks !== 'function') return;
+        try {
+            if (typeof e.when === 'function' && !e.when(model)) return;
+            out.push({ id: String(e.id || ''), title: String(e.title), order: _isNum(e.order) ? e.order : 100, kv: [], table: null, notes: [],
+                       blocks: _normBlocks(e.blocks(model)) });
+        } catch (eX) { _warn('[report] PRiSM_reportSectionsExtra ' + String(e.id) + ' failed', eX); }
     });
     out.sort(function (a, b) { return a.order - b.order; });
     return out;
@@ -92880,6 +93036,28 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 39-prism-design ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/39-prism-design.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.3, fixture _v5-l3-shapes.js). Lane L3 replaces this file.
+// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_design' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L3)'], warnings: [] }; }
+    if (G.PRiSM_design && !G.PRiSM_design.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.plan = function () { return NB('plan'); };
+    G.PRiSM_design = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('PRiSM_design') === -1) G.__V5_STUBS.push('PRiSM_design');
+})();
+
+// ─── END 39-prism-design ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 51-prism-workspace ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // =============================================================================
@@ -94817,6 +94995,30 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 })();
 
 // ─── END 52-prism-gas ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 52-prism-matbal ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/52-prism-matbal.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.3, fixture _v5-l3-shapes.js). Lane L3 replaces this file.
+// Round 8 (concat-round8.js FILES, Wave 0). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_matbal' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L3)'], warnings: [] }; }
+    if (G.PRiSM_matbal && !G.PRiSM_matbal.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.oil = function () { return NB('oil'); };
+    ns.gas = function () { return NB('gas'); };
+    ns.aquifer = function () { return NB('aquifer'); };
+    G.PRiSM_matbal = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('PRiSM_matbal') === -1) G.__V5_STUBS.push('PRiSM_matbal');
+})();
+
+// ─── END 52-prism-matbal ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -113016,6 +113218,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   the host render() / sidebar / dashboard pick the entries up (no route-table edit).
 //   • 40-calc-chemlib
 //   • 40-calc-separator
+//   • 40-calc-store
 //   • 40-calc-tubulars
 //   • 41-calc-gasdeliv
 //   • 42-calc-oilipr
@@ -113039,6 +113242,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 48-calc-help-wpcourse
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
+//   • 49-calc-audit
 //   • 49-calc-buildup-data
 //   • 49-calc-buildup-plot
 //   • 49-calc-buildup-review
@@ -113055,15 +113259,21 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-dfit-synth
 //   • 49-calc-dfit-triage
 //   • 49-calc-dispersion
+//   • 49-calc-docx
 //   • 49-calc-flowline
 //   • 49-calc-fluids
 //   • 49-calc-gaslift
 //   • 49-calc-help-print
 //   • 49-calc-help
+//   • 49-calc-import
 //   • 49-calc-lineheat
+//   • 49-calc-methods
 //   • 49-calc-proving
 //   • 49-calc-scale
 //   • 49-calc-sepqc
+//   • 49-calc-testlog-engine
+//   • 49-calc-testlog
+//   • 49-calc-uncert
 //   • 49-calc-wd-engine
 //   • 49-calc-wd-lift
 //   • 49-calc-wd-rec
@@ -113071,6 +113281,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-wd-view
 //   • 49-calc-welldyn
 //   • 49-calc-wellperf
+//   • 49-calc-worker
 //   • 49-calc-wp-batch
 //   • 49-calc-wp-cases
 //   • 49-calc-wp-envelope
@@ -113081,6 +113292,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-wp-gldesign
 //   • 49-calc-wp-glui
 //   • 49-calc-wp-inj
+//   • 49-calc-wp-integrity
 //   • 49-calc-wp-ipr
 //   • 49-calc-wp-lift
 //   • 49-calc-wp-match
@@ -114072,6 +114284,36 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 })();
 
 // ─── END 40-calc-separator ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 40-calc-store ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/40-calc-store.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.6, fixture _v5-l6-shapes.js). Lane L6 replaces this file.
+// Round 9 (discovered by concat-round9.js). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_store' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L6)'], warnings: [] }; }
+    function NBP(name) { return (typeof Promise === 'function') ? Promise.resolve(NB(name)) : NB(name); }
+    if (G.WTS_store && !G.WTS_store.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.getSync = function () { return undefined; };   // contract: value | undefined (mirror only) — nothing is mirrored yet
+    ns.init = function () { return NBP('init'); };
+    ns.get = function () { return NBP('get'); };
+    ns.put = function () { return NBP('put'); };
+    ns.list = function () { return NBP('list'); };
+    ns.remove = function () { return NBP('remove'); };
+    ns.usage = function () { return NBP('usage'); };
+    ns.migrate = function () { return NBP('migrate'); };
+    G.WTS_store = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_store') === -1) G.__V5_STUBS.push('WTS_store');
+})();
+
+// ─── END 40-calc-store ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -126667,6 +126909,31 @@ pipesz: {
 })();
 
 // ─── END 48-calc-wellkill ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-audit ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-audit.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.7, fixture _v5-l7-shapes.js). Lane L7 replaces this file.
+// Round 9 (discovered by concat-round9.js). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_audit' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L7)'], warnings: [] }; }
+    if (G.WTS_audit && !G.WTS_audit.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.append = function () { return NB('append'); };
+    ns.list = function () { return NB('list'); };
+    ns.verify = function () { return NB('verify'); };
+    ns.chainHash = function () { return NB('chainHash'); };
+    G.WTS_audit = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_audit') === -1) G.__V5_STUBS.push('WTS_audit');
+})();
+
+// ─── END 49-calc-audit ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -149766,6 +150033,28 @@ pipesz: {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-docx ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-docx.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.7, fixture _v5-l7-shapes.js). Lane L7 replaces this file.
+// Round 9 (discovered by concat-round9.js). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_docx' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L7)'], warnings: [] }; }
+    if (G.WTS_docx && !G.WTS_docx.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.build = function () { return NB('build'); };
+    G.WTS_docx = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_docx') === -1) G.__V5_STUBS.push('WTS_docx');
+})();
+
+// ─── END 49-calc-docx ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-flowline ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -153562,6 +153851,32 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-import ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-import.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.2, fixture _v5-l2-shapes.js). Lane L2 replaces this file.
+// Round 9 (discovered by concat-round9.js). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_import' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L2)'], warnings: [] }; }
+    if (G.WTS_import && !G.WTS_import.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.map = function () { return NB('map'); };
+    ns.detect = function () { return NB('detect'); };
+    ns.datum = function () { return NB('datum'); };
+    ns.gaugeDiff = function () { return NB('gaugeDiff'); };
+    ns.las = { read: function () { return NB('las.read'); }, write: function () { return NB('las.write'); } };
+    G.WTS_import = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_import') === -1) G.__V5_STUBS.push('WTS_import');
+})();
+
+// ─── END 49-calc-import ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-lineheat ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -154127,6 +154442,35 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-lineheat ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-methods ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-methods.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.5, fixture _v5-l5-shapes.js). Lane L5 replaces this file.
+// Round 9. The QUEUE PATTERN is live already, so any module may register method entries before the collector exists:
+//   var G = typeof window !== 'undefined' ? window : globalThis;
+//   G.WTS_methods = G.WTS_methods || { queue: [] };
+//   (G.WTS_methods.register || function (e) { G.WTS_methods.queue.push(e); })(entry);
+// The stub keeps the queue (no register(), so entries are never dropped) and answers list / badge / render with NOT_BUILT; the name
+// is listed in window.__V5_STUBS until L5 lands. No timers, polling or function wrapping.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_methods.' + name + ' is not built yet (5.0 lane L5)'], warnings: [] }; }
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    var M = G.WTS_methods;
+    if (typeof M.list === 'function' && !M.NOT_BUILT) return;   // the lane's build is already loaded
+    if (!Array.isArray(M.queue)) M.queue = [];
+    M.NOT_BUILT = true;
+    M.list = function () { return NB('list'); };
+    M.badge = function () { return NB('badge'); };
+    M.render = function () { return NB('render'); };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_methods') === -1) G.__V5_STUBS.push('WTS_methods');
+})();
+
+// ─── END 49-calc-methods ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -155711,6 +156055,96 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-sepqc ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-testlog-engine ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-testlog-engine.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.1, fixture _v5-l1-shapes.js). Lane L1 replaces this file.
+// Round 9 (discovered by concat-round9.js). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_testlog' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L1)'], warnings: [] }; }
+    if (G.WTS_testlog && !G.WTS_testlog.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.compute = function () { return NB('compute'); };
+    ns.periods = function () { return NB('periods'); };
+    ns.validate = function () { return NB('validate'); };
+    ns.cleanup = function () { return NB('cleanup'); };
+    ns.reportModel = function () { return NB('reportModel'); };
+    ns.toPrism = function () { return NB('toPrism'); };
+    ns.toGasdeliv = function () { return NB('toGasdeliv'); };
+    ns.toWpTests = function () { return NB('toWpTests'); };
+    G.WTS_testlog = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_testlog') === -1) G.__V5_STUBS.push('WTS_testlog');
+})();
+
+// ─── END 49-calc-testlog-engine ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-testlog ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-testlog.js — release 5.0 WAVE-0 STUB of the Test Data Sheet page (docs/V5-PLAN.md §3.1, §4.1; route testlog,
+// ids tl_*; fixture _v5-l1-shapes.js ROUTE). Lane L1 replaces this file. The registry entry is final (key, title, group, icon); the page
+// says it is not built yet. Group 'Well Test & Flowlines' (7 of 8 rows with this row), placed after 'wts' by the host __NAV_ORDER.
+// No timers, polling or function wrapping.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    G.WTS_calcRegistry = G.WTS_calcRegistry || {};
+    if (G.WTS_calcRegistry.testlog && !G.WTS_calcRegistry.testlog.NOT_BUILT) return;
+    function render(body) {
+        if (!body) return;
+        body.innerHTML = '<div id="tl_root"><div class="card"><div class="card-title">Test Data Sheet</div>' +
+            '<div class="info-bar">This page is being built for release 5.0: hourly readings, flow periods, stabilised rates and data checks.</div>' +
+            '</div></div>';
+        if (typeof G.calcTestLog === 'function') G.calcTestLog();
+    }
+    G.calcTestLog = G.calcTestLog || function () { G.WTS_state = G.WTS_state || {}; G.WTS_state.testlog = { ok: false, code: 'NOT_BUILT', periods: [], findings: [], ts: null }; };
+    G.WTS_calcRegistry.testlog = {
+        key: 'testlog',
+        title: 'Test Data Sheet',
+        sub: 'Hourly readings, flow periods, stabilised rates and data checks',
+        group: 'Well Test & Flowlines',
+        icon: '&#9783;',
+        NOT_BUILT: true,
+        render: render
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('testlog page') === -1) G.__V5_STUBS.push('testlog page');
+})();
+
+// ─── END 49-calc-testlog ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-uncert ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-uncert.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.2, fixture _v5-l2-shapes.js). Lane L2 replaces this file.
+// Round 9 (discovered by concat-round9.js). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_uncert' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L2)'], warnings: [] }; }
+    if (G.WTS_uncert && !G.WTS_uncert.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.combine = function () { return NB('combine'); };
+    ns.budget = function () { return NB('budget'); };
+    ns.perturb = function () { return NB('perturb'); };
+    ns.reconcile = function () { return NB('reconcile'); };
+    G.WTS_uncert = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_uncert') === -1) G.__V5_STUBS.push('WTS_uncert');
+})();
+
+// ─── END 49-calc-uncert ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -166268,6 +166702,29 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-worker ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-worker.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.6, fixture _v5-l6-shapes.js). Lane L6 replaces this file.
+// Round 9 (discovered by concat-round9.js). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['PRiSM_runAsync' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L6)'], warnings: [] }; }
+    if (typeof G.PRiSM_runAsync !== 'function') {
+        var f = function () { return (typeof Promise === 'function') ? Promise.resolve(NB('')) : NB(''); };
+        f.NOT_BUILT = true;
+        G.PRiSM_runAsync = f;
+        G.__V5_STUBS = G.__V5_STUBS || [];
+        if (G.__V5_STUBS.indexOf('PRiSM_runAsync') === -1) G.__V5_STUBS.push('PRiSM_runAsync');
+    }
+})();
+
+// ─── END 49-calc-worker ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-wp-batch ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // =============================================================================
@@ -171002,6 +171459,30 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-wp-inj ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-integrity ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-integrity.js — release 5.0 WAVE-0 STUB (docs/V5-PLAN.md §3.5, fixture _v5-l5-shapes.js). Lane L5 replaces this file.
+// Round 9 (discovered by concat-round9.js). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'} (a Promise of it for the asynchronous
+// ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the release gate needs the list empty).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wp_integrity' + (name ? '.' + name : '') + ' is not built yet (5.0 lane L5)'], warnings: [] }; }
+    if (G.WTS_wp_integrity && !G.WTS_wp_integrity.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true };
+    ns.compute = function () { return NB('compute'); };
+    ns.sustained = function () { return NB('sustained'); };
+    ns.validateRec = function () { return NB('validateRec'); };
+    G.WTS_wp_integrity = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf('WTS_wp_integrity') === -1) G.__V5_STUBS.push('WTS_wp_integrity');
+})();
+
+// ─── END 49-calc-wp-integrity ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════

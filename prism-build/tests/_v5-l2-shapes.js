@@ -5,7 +5,7 @@
 // use tol 0. Thresholds marked "target" are set from the lane's own measurement and recorded in docs/V5-PLAN.md §10 before they are frozen.
 'use strict';
 
-const VERSION = 'v5-l2-1';
+const VERSION = 'v5-l2-2';   // v5-l2-2 (Wave 0, plan §10.0): perturbation guards, one unit table, gauge rule, gas base, atmospheric pressure, export → import identity
 
 // WTS_uncert.budget(spec) / WTS_uncert.combine(rows) result (the uncertainty contract consumed by L1, L7).
 const BUDGET_FIELDS = {
@@ -17,6 +17,12 @@ const BUDGET_FIELDS = {
 };
 // WTS_uncert.perturb(fn, x0, u_pct, opts) — numerical sensitivity S_i = (∂f/f)/(∂x_i/x_i) by central differences, h = 1e-4 relative
 // (opts.h); fn is any pure compute returning a number; never edits inputs.
+// Perturbation rules (frozen, plan §11.3 / audit metering-r03):
+//   P1 a central difference that crosses an engine clamp is not a sensitivity: WTS_aga3_compute floors Re_D at 4,000 and clamps Cd; when
+//      either side of the step hits a floor / clamp (Re_D ≤ 4,000 or Cd at its bound), the row carries S = null and warning PERTURB_CLAMP.
+//   P2 Orifice Plate Selection probes Z once and reuses it as an override for every bore: a P or T perturbation must re-probe Z (no Z override
+//      in the perturbed call), else S(P) / S(T) miss the Z term.
+//   P3 the engines' one-entry base cache (_agaBaseCache) recomputes on SG / base perturbations — correct, only slower; budgets ≤ 50 ms per budget.
 // WTS_uncert.reconcile({mpfm, sep}) — per phase normalised error En = (x_m − x_s) / √(U_m² + U_s²), U absolute (k = 2).
 
 const ROWS_LIQ = [ // Table 1-6 (propylene, 4 in, β 0.5, 800 psia, 60 °F, 50 inH2O); S as the table's own formulas with β⁴ = 0.0625
@@ -51,8 +57,16 @@ const IMPORT_RESULT_FIELDS = {
   t_ms: 'Float64Array|number[] — UTC epoch ms per row', rows: 'array of {key: canonical field-unit value}', tz: "IANA-free fixed offset text '+04:00' (per-well site zone)",
   template: 'the template actually used (after detection)'
 };
-const TEMPLATE_FIELDS = { id: "'u…' user template id", name: 'text', dayFirst: 'boolean|null (null = detect)', decimalComma: 'boolean|null', tz: "'+hh:mm' | null (null = the well site zone, else UTC with TZ_DEFAULT)",
+const TEMPLATE_FIELDS = { id: "'u…' user template id", name: 'text', dayFirst: 'boolean|null (null = detect)', decimalComma: 'boolean|null', tz: "'+hh:mm' | null (null = the well site zone WTS_wells.meta(id).tz (Wave 0), else UTC with TZ_DEFAULT)",
+  gasBasis: "'scf' | '15C' | null — what an Sm³ in the file means (null = the job setting wts_metric_gas_basis, Wave 0 job key)",
   columns: "[{match: header text or /regex/ source, key, unit}]", skipRows: 'integer', sheet: 'name|null' };
+// Unit rules (frozen, Wave 0): U1 one table — units are read through WTS_units.unitTable() / convertCategory (22-units, Wave 0), never a
+// private table (61-modbus-station keeps its own until L2 moves it). U2 the gauge rule: a bare 'psi' / 'kPa' / 'bar' / 'MPa' is GAUGE (the
+// 4.6.2 build-up and Live Data rule); 'psia', 'kPa(a)', 'bara' absolute; 'psig', 'barg', 'kPa(g)' gauge. Gauge → absolute adds the site
+// atmospheric pressure WTS_baseConditions.patm.resolve(14.696).psia. U3 gas base: an Sm³ with gasBasis 'scf' is 35.31466672 scf (pure
+// volume, 1 m³ = 35.31466672 ft³); with '15C' it is 35.31466672 × WTS_units.gasBasis.k() scf at the Std base. U4 app-units export →
+// import identity: a CSV the app wrote (Number / Unit columns, either unit system, either decimal mark) re-imports to the canonical values
+// within 1e-9 relative (exact factors; audit livedata-25 measured 3.3 ppm drift with the 6-digit display factors).
 const IMPORT_CASES = [
   { id: 'L2-IMP-1', what: 'day-first date, bar gauge, m³/d, site zone +04:00',
     input: { table: [['Date', 'Time', 'WHP (bar)', 'Oil (m3/d)'], ['03/04/2026', '06:00', '10', '100']], template: { dayFirst: true, tz: '+04:00' } },
@@ -65,6 +79,11 @@ const IMPORT_CASES = [
     expected: { warningCodes: ['DATE_AMBIGUOUS'] }, tol: 0 },
   { id: 'L2-LAS-1', what: 'LAS 2.0 write → read round trip of a small 3-curve table (own sample, not a third-party file)', input: 'curves TIME.H / PRES.PSIA / TEMP.DEGF, 4 rows', expected: null,
     note: 'round trip equality to 6 significant digits; ~VERSION 2.0, WRAP NO; null value -999.25' },
+  { id: 'L2-IMP-GAUGE', what: 'bare psi is gauge; to absolute with the site atmospheric pressure', input: { table: [['p (psi)'], ['500']], target: 'p_psia', patm_psia: 13.9 },
+    expected: { p_psia: 513.9 }, tol: 1e-9, note: 'rule U2; no site setting → + 14.696' },
+  { id: 'L2-IMP-SM3', what: 'gas rate in Sm³/d with the scf basis', input: { table: [['Gas (Sm3/d)'], ['28316.846592']], template: { gasBasis: 'scf' } },
+    expected: { gas_mscfd: 1000 }, tol: 1e-9, note: 'rule U3: 28,316.846592 m³ = 1,000,000 ft³' },
+  { id: 'L2-IMP-RT', what: 'app-units export → import identity (rule U4)', input: 'testlog / historian CSV in Metric with the decimal comma', expected: null, note: 'relative 1e-9 on every canonical value' },
   { id: 'L2-ID-PRISM', what: 'existing PRiSM column mappings unchanged (identity on the current sample files)', input: 'tests/_accept-fixtures sample files', expected: null, note: 'identity vs the 4.8 parser output' },
 ];
 
