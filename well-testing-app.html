@@ -5685,9 +5685,8 @@ window.calcChoke = function(){
     const ctlTxt='Choke '+ctl+' ('+fmt(ctlS,0)+'/64") — '+(ctlCrit?'critical':'sub-critical');
     if(ft!=='gas'){
         // 4.8.1 (audit metering-r01): Gilbert holds for critical flow through ONE bean at its own upstream pressure, so the
-        // rate comes from the controlling critical choke — choke 1 at P1, or choke 2 at P2 (psig). The equivalent bean at P1
-        // (the rate up to 4.8) read 12 % low at 24/64 + 32/64, 1,500 → 100 psig: it is kept as an indicative row. With neither
-        // choke critical Gilbert is outside its basis and only the indicative equivalent-bean rate is shown.
+        // rate comes from the controlling choke — choke 1 at P1, or choke 2 at P2 (psig) — of the pair solved above. The equivalent
+        // bean at P1 (the rate up to 4.8) read 12 % low at 24/64 + 32/64, 1,500 → 100 psig: it is kept as an indicative row.
         // 4.8.1 review: the rate of the solved pair (both chokes pass it). Only a critical choke 1 fixes it without the provisional
         // extension; otherwise P2 (and so the rate) rests on it (qBasis 'sub'). 'eq' (equivalent bean as the rate) is no longer produced.
         { const pu=ctl===2?P2:P1, ru=ctl===2?r2:r1, f=ru<=crit?1:(ru>=1?0:Math.sqrt(1-ru*ru)/Math.sqrt(1-crit*crit));
@@ -121914,7 +121913,7 @@ shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
 Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
 Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
 }),
-choke: Gd('choke', '3e217687', {
+choke: Gd('choke', 'f3de6132', {
 purpose: 'Two chokes in series: intermediate pressure, drop on each, critical checks, equivalent [[glossary#bean|bean]] and rate.',
 what: ['Gas: API 14B on both beans, DAK Z. Multiphase: Gilbert on the controlling critical bean.'],
 when: ['A fixed and an adjustable choke in series.', 'Which choke takes the drop.'],

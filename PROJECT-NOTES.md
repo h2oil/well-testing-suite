@@ -39,9 +39,10 @@ Not run: server tests (no server/ or 66–69 change).
 Integration review fixes (7 findings on 93fb1cc, all fixed): (1) Dual Choke multiphase: P2 is now solved from the law that gives the rate
 — bisection so both chokes pass the same Gilbert rate, each at its own upstream pressure (psig; ratios absolute); above 0.588 a sub-critical
 extension Gilbert × √((1 − r²)/(1 − 0.588²)) (the old balance shape, continuous at 0.588, 0 at r = 1), provisional — not verified against a
-published example (D17). The sub-critical balance P2 made the rate rise with P3 while choke 2 was critical (24/64 + 28.2/64: 1,318.6 →
-1,454.9 BPD over P3 0 → 500 psig) and jump −21 % / +26 % where the controlling choke changed; now 1,527.5 BPD at P3 0–500 psig, falling
-beyond, 1,518.1 → 1,536.6 over s2 28.0 → 28.4. The 24/32 example keeps 1,675.3 BPD with P2 870.9 psig (= 1,500·(24/32)^1.89, both chokes
+published example (D17). The sub-critical balance P2 made the rate rise with P3 while choke 2 was critical (24/64 + 28/64: 1,318.6 → 1,454.9
+BPD over P3 0 → 500 psig) and jump −21 % / +26 % where the controlling choke changed (re-measured on 93fb1cc: 28.2/64 1,675.3 BPD at P3 0
+against 1,331.1 at 100; 28.0 → 28.4/64 at P3 100 1,325.5 → 1,675.3); now 1,518.1 BPD at 28/64 and 1,527.5 at 28.2/64 for P3 0–500 psig,
+falling beyond, 1,518.1 → 1,536.6 over s2 28.0 → 28.4, and continuous where choke 1 turns critical (s2 ≈ 31.9). The 24/32 example keeps 1,675.3 BPD with P2 870.9 psig (= 1,500·(24/32)^1.89, both chokes
 critical; was 734.6). Gilbert has no Cd, so the Cd inputs act on gas only. D17 tension (recorded): whenever choke 1 is not critical the
 headline rate rests on the provisional extension (through P2, or directly when neither choke is critical, where 4.8.1 showed the
 equivalent bean); it is labelled on the rate row, the info bar, the CSV basis and the PDF, and the equivalent-bean row stays as the
@@ -56,7 +57,7 @@ within 1e-9 of the exact value, so a round trip after a reload or a switch on an
 scf/STB); LF3 extended. (5) Dispersion "not assessed" line: the floor is formatted with the page unit helper (2.2 mph / 1 m/s); SF2
 extended. (6) This entry: a header copy spliced into the sentence by a "$`" replacement removed. (7) wp-cases `_id`: fixed-width
 (3-character) sequence; new IF2 (clock held at one millisecond, 1,000 distinct ids). Guides choke / dispersion / wellperf read against the
-diff (no text change) and restamped; release-notes shots re-taken (images 8,167,024 B); help text unchanged. Round 9 rebuilt, LF, sync.
+diff (no text change) and restamped; release-notes shots re-taken (images 8,167,024 B); help text unchanged (the choke guide still says "Gilbert on the controlling critical bean" / "assumes critical flow": the metering help file has 2 B of headroom). Converted Well Performance lists may now show up to ≈ 10 significant digits. Round 9 rebuilt, LF, sync.
 Gates after the fixes (built HTML): node --check ok; smoke 347/347; accept-test --html --integration --workers 1 in 4 shards 2584 / 2584
 (611 + 633 + 609 + 731; 2584 unique by --list); wts-calc-golden --check --time ok (2.998 / 2.769 against 4 / 6); dfit-validate --quick
 12/12, replay / spread / multiStart ok; wellperf-validate D17 PASS, 62/62, 3 relative "ms over cap" rows; welldyn-validate D17 PASS, 24/24

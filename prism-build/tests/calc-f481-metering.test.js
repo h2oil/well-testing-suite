@@ -1,6 +1,7 @@
 // Release 4.8.1 "Review fixes", lane metering (audit of 4.8, f1b386d):
-//   metering-r01  Dual Choke multiphase: the Gilbert rate comes from the controlling CRITICAL choke at its own upstream
-//                 pressure (choke 1 at P1, choke 2 at P2); the equivalent-bean rate at P1 stays only as an indicative row.
+//   metering-r01  Dual Choke multiphase: the Gilbert rate comes from the controlling choke at its own upstream pressure
+//                 (choke 1 at P1, choke 2 at P2); since the integration review P2 is solved so both chokes pass the same
+//                 Gilbert rate (provisional sub-critical extension above 0.588); the equivalent-bean rate is an indicative row.
 //   health-11     Dual Choke gas: Z from the shared Gas PVT engine (WTS_gaspvt_z, Sutton + DAK) with its range warnings,
 //                 not the Papay fit clamped to 0.3–1.2 (+7.4 % at 10,000 psig, −3.0 % at 5,000 psig).
 //   metering-r02  Choke Flow Rates gas: the shared nozzle engine (WTS_chokeperf_compute: downstream pressure, Cd, Z, k,
@@ -162,15 +163,17 @@ module.exports = [
       assert.ok(a.L.r2 <= 0.588 && b.L.r2 <= 0.588 && a.L.ctl === 2 && b.L.ctl === 2, 'choke 2 critical and controlling at both');
       assert.rel(a.q, b.q, 1e-6, 'choke 2 critical: the rate does not depend on P3 (' + a.q + ' / ' + b.q + ')');
       assert.rel(b.q, h.Q, 1e-4, 'hand pair 1,527.5 BPD');
-      // 93fb1cc: 1,318.6 → 1,454.9 BPD as P3 rose 0 → 500 psig
+      // 93fb1cc: 1,318.6 → 1,454.9 BPD as P3 rose 0 → 500 psig at 28/64 (the same balance law at 28.2/64)
       let prev = Infinity;
       for (let P3 = 0; P3 <= 800; P3 += 50) { const x = q(P3, 28.2).q; assert.ok(x <= prev + 1e-6, 'P3 ' + P3 + ': ' + x + ' not above ' + prev); prev = x; }
       // 93fb1cc: 1,325.5 BPD at 28.0/64 and 1,675.3 at 28.4/64 (+26 %)
       const lo = q(100, 28.0).q, hi = q(100, 28.4).q;
       assert.ok(Math.abs(hi / lo - 1) < 0.03, 's2 28.0 → 28.4: ' + lo + ' → ' + hi);
       // the switch of the controlling choke is continuous: rate just either side of the bean where choke 1 becomes critical
-      const s1c = q(100, 31.6).q, s2c = q(100, 31.8).q;
-      assert.ok(Math.abs(s2c / s1c - 1) < 0.02, 'around the switch: ' + s1c + ' → ' + s2c);
+      // (choke 1 turns critical at s2 ≈ 31.9: 31.8 → choke 2 controls, 32.0 → choke 1)
+      const s1c = q(100, 31.8), s2c = q(100, 32.0);
+      assert.ok(s1c.L.ctl === 2 && s2c.L.ctl === 1, 'the controlling choke changes between 31.8 and 32.0');
+      assert.ok(Math.abs(s2c.q / s1c.q - 1) < 0.01, 'around the switch: ' + s1c.q + ' → ' + s2c.q);
       clean(assert, app, 'review pair');
     },
   },

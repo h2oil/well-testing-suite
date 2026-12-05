@@ -17,8 +17,8 @@
 //     on both chokes (k = 1.28), P2 by bisection so q1 = q2. Z (4.8.1, audit health-11): Dranchuk–Abou-Kassem
 //     (bisection, dakZ below) on Sutton pseudo-criticals — the page now uses the shared Gas PVT engine; up to 4.8 this
 //     reference pinned the page's Papay fit clamped to 0.3–1.2 (the calcWTS / simulator Papay copies are unchanged).
-//   • Dual choke multiphase (4.8.1, audit metering-r01): Gilbert through the controlling critical choke at its own
-//     upstream pressure; the equivalent-bean rate at P1 is an indicative row.
+//   • Dual choke multiphase (4.8.1, audit metering-r01 + integration review): P2 so both chokes pass the same Gilbert
+//     rate, each at its own upstream pressure; the equivalent-bean rate at P1 is an indicative row.
 //   • Gilbert (1954) q = P·S^1.89/(435·GLR^0.546) (GLR Mscf/bbl, P psig);
 //     Ros (1960) q = P·S²/(17.4·GLR^0.5) (GLR scf/bbl).
 //   • Fixed-choke coefficient method Q = C·Pabs/√(SG·Tabs).

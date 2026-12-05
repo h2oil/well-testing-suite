@@ -976,8 +976,8 @@ Generated HTML:               ~192.9k lines (13.2 MB, LF); www bundle ~13.5 MB (
 
 Latest release: v4.8.1 (Review fixes, both platforms; no accounts items, no server change, no DB migration; release title "Review fixes";
 App Store 4.8.1), dated 2026-12-04 (the 4.8 entry below carries 2026-12-05), merging three lanes of the 4.8 re-audit (PROJECT-NOTES 4.8.1;
-tests calc-f481-metering, safety-f481, livedata-f481): metering (Dual Choke multiphase Gilbert rate from the controlling critical choke
-at its own upstream pressure, equivalent bean indicative; Dual Choke gas Z on `WTS_gaspvt_z` with its range warnings; Choke Flow Rates gas on
+tests calc-f481-metering, safety-f481, livedata-f481): metering (Dual Choke multiphase Gilbert rate from the controlling choke
+at its own upstream pressure with P2 solved so both chokes pass it (provisional sub-critical extension), equivalent bean indicative; Dual Choke gas Z on `WTS_gaspvt_z` with its range warnings; Choke Flow Rates gas on
 `WTS_chokeperf_compute` with new inputs cf_p2 / cf_cd / cf_patm, the coefficient table a legacy cross-check), safety (Dispersion calm wind
 < 2 m/s and an ASSUMED 1,000 m mixing-height cap downgrade a below-TWA ✓ to "not assessed"; Well Dynamics failed-run ✗ lines in Checks /
 run summary / report; DFIT ↔ Build-up cross-check reads `analysis.depth`) and livedata (Modbus monitor survives the 1,5 re-render, historian
