@@ -47,7 +47,7 @@ the testlog guide is new). 30 stale shot files re-taken (17 shots, desktop / pho
 help-shots --check now needs ≈ 6.5 GB (the harness keeps ≈ 35 MB per loaded app, as at 4.8.1 ≈ 34 MB): web-ci runs it and the accept shards
 with an 8192 MB heap.
 
-Gates (built HTML): node --check ok; smoke 351/351 (__V5_STUBS empty); accept-test --html --integration --workers 1 ACCEPT_RESULT;
+Gates (built HTML): node --check ok; smoke 351/351 (__V5_STUBS empty); accept-test --html --integration --workers 1 2,835 / 2,835 (unique by --list, 271 files, 1,489 s, 8192 MB heap);
 wellperf-validate D17 PASS, 62/62 checks, every budget ok; welldyn-validate D17 PASS, G1–G7 (largest rate gap gasLift 0.39 %), 24/24 checks
 (X11 skipped as before); dfit-validate --quick ok; wts-calc-golden --check --time both goldens strict, 2.92 / 2.84 (≤ 4 / 6);
 wts-sim-perf ok (median of minima 1.029, pooled 1.044 ≤ 1.05; both 1.517, ck2 1.010, cushion 1.095, line 0.963); wts3d-test 147/149 (the two
