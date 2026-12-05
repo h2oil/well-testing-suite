@@ -5,6 +5,23 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.0 (draft)
+
+- **L6 platform core** (branch v5/L6; docs/V5-PLAN.md §4.6, record §10.6): `WTS_store` (40-calc-store.js; IndexedDB 'wts_store' → memory,
+  synchronous mirror, serialised writes, one quota notice) holds parked wells (`well/<id>`, read localStorage-first then mirror; switch / copy /
+  delete refused and Save throws STORE_LOADING while the mirror loads), the committed PRiSM dataset with its meta per well (`prism/<id>`, restored
+  after a reload, Tab-1 card "Previous dataset not restored" — prism-08, dfit_buildup-15) and copies of the report snapshots / Test Data Sheet rows
+  (`snap/`, `testlog/`; the active well's keys stay in localStorage, the host reads them). Migration copy → re-read → compare → remove, marker
+  `wts_store_m1` (device key) last, single flight, resumes after an interruption, keep flag `wtspref_store_keep_ls`; memory engine never migrates.
+  `WTS_project.payload()`; cloud snapshot waits for the store, wipe clears it, vhash unchanged. `PRiSM_runAsync` (49-calc-worker.js): kinds lm /
+  automatch / deconv in a Worker built from the page's own PRiSM blocks (W0-S1 (a)) + file 33, bit-identical (worker emulation tests), shim /
+  sliced fallback, wdRun / study adapters on the main thread; `PRiSM_fitPhysicalAsync`, `PRiSM_autoMatchAsync`, `PRiSM_deconvolveAsync`,
+  `PRiSM_autoMatchSettle`; race options `race` / `timeBudgetMs` pass through (A6). 13: O(n) Bourdet (C11, bit-identical), prism-14 homogeneous
+  multi-start + collapse with an unconverged parent. 05: C22 wording only. Tests store-engine, store-migrate, store-project, async-identity,
+  automatch-l6 (31).
+
+---
+
 ## 2026-12-04 — v4.8.1 release: Review fixes
 
 Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,

@@ -173,7 +173,7 @@
         return _srcCache;
     }
     function _workerAvailable() {
-        if (G.__V5_WORKER === 'shim' || G.__V5_WORKER === 'off') return false;
+        if (G.__V5_WORKER === 'shim' || G.__V5_WORKER === 'off' || _workerBroken) return false;
         try { return typeof G.Worker === 'function' && typeof G.Blob === 'function' && !!(G.URL && G.URL.createObjectURL); } catch (e) { return false; }
     }
 
@@ -263,7 +263,8 @@
     }
 
     // ── worker jobs ──────────────────────────────────────────────────────────────────────────────────────────────────────
-    function _viaWorker(kind, input, onProgress, signal, reg) {
+    var _workerBroken = false;   // a worker that failed to start (CSP, a refused blob URL): the session uses A2 from then on
+    function _viaWorker(kind, input, onProgress, signal, reg, fallback) {
         var src = _cachedSource();
         if (!src) return null;
         var P = _P(), w, url;
@@ -271,7 +272,7 @@
             url = G.URL.createObjectURL(new G.Blob([src], { type: 'text/javascript' }));
             w = new G.Worker(url);
         } catch (e) { _stats.fallbacks++; return null; }
-        var id = ++_seq, t0 = Date.now(), settled = false;
+        var id = ++_seq, t0 = Date.now(), settled = false, ready = false;
         return new P(function (resolve, reject) {
             function end() { settled = true; try { w.terminate(); } catch (e) { /* gone */ } try { G.URL.revokeObjectURL(url); } catch (e) { /* none */ } }
             reg.abort = function () { if (settled) return; end(); reject(_err('ABORTED', 'job aborted')); };
@@ -279,12 +280,17 @@
             w.onerror = function (ev) {
                 if (settled) return;
                 end();
+                if (!ready && typeof fallback === 'function') {   // never started: run the same job on the main thread (A2)
+                    _workerBroken = true; _stats.fallbacks++;
+                    try { fallback().then(resolve, reject); } catch (e) { reject(e); }
+                    return;
+                }
                 reject(_err('WORKER', 'compute worker error: ' + ((ev && ev.message) || 'unknown')));
             };
             w.onmessage = function (ev) {
                 var m = ev.data || {};
                 if (settled) return;
-                if (m.ready) { _stats.lastStartMs = Date.now() - t0; return; }
+                if (m.ready) { ready = true; _stats.lastStartMs = Date.now() - t0; return; }
                 if (m.id !== id) return;
                 if (m.progress) {
                     if (_aborted(signal)) { reg.abort(); return; }
@@ -329,29 +335,32 @@
                 return P.resolve(r0);
             } catch (e) { clear(); return P.reject(e); }
         }
+        // A2: sliced on the main thread
+        function sliced() {
+            _stats.sliced++;
+            if (kind === 'automatch' && typeof G.PRiSM_autoMatch === 'function') {
+                var cancelled = { aborted: false };
+                var sig2 = { get aborted() { return cancelled.aborted || _aborted(signal); } };
+                reg.abort = function () { cancelled.aborted = true; };
+                return _raceSliced(input, onProgress, sig2);
+            }
+            var mj;
+            try { mj = _mainJob(kind, input, onProgress); } catch (e) { return P.reject(e); }
+            var stop = { v: false };
+            reg.abort = function () { stop.v = true; };
+            return _drive(mj, {
+                shouldCancel: function () { return stop.v || _aborted(signal); },
+                onProgress: onProgress ? function (p, label) { onProgress({ done: p, total: 1, label: label }); } : null
+            }).then(null, function (e) {
+                if (e && e.code === 'CANCELLED') e = _err('ABORTED', 'job aborted');
+                throw e;
+            });
+        }
         if (WORKER_KINDS[kind] && _workerAvailable()) {
-            var wp = _viaWorker(kind, input, onProgress, signal, reg);
+            var wp = _viaWorker(kind, input, onProgress, signal, reg, sliced);
             if (wp) return wp.then(clear, clearErr);
         }
-        // A2: sliced on the main thread
-        _stats.sliced++;
-        if (kind === 'automatch' && typeof G.PRiSM_autoMatch === 'function') {
-            var cancelled = { aborted: false };
-            var sig2 = { get aborted() { return cancelled.aborted || _aborted(signal); } };
-            reg.abort = function () { cancelled.aborted = true; };
-            return _raceSliced(input, onProgress, sig2).then(clear, clearErr);
-        }
-        var mj;
-        try { mj = _mainJob(kind, input, onProgress); } catch (e) { clear(); return P.reject(e); }
-        var stop = { v: false };
-        reg.abort = function () { stop.v = true; };
-        return _drive(mj, {
-            shouldCancel: function () { return stop.v || _aborted(signal); },
-            onProgress: onProgress ? function (p, label) { onProgress({ done: p, total: 1, label: label }); } : null
-        }).then(clear, function (e) {
-            if (e && e.code === 'CANCELLED') e = _err('ABORTED', 'job aborted');
-            return clearErr(e);
-        });
+        return sliced().then(clear, clearErr);
     }
     runAsync.workerSource = workerSource;
     // useScriptText(text): build the worker source from this text instead of the page's <script> (tests; a host that keeps the

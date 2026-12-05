@@ -56,13 +56,14 @@
         return out;
     }
     function _lsGet(k) { var ls = _ls(); try { return ls ? ls.getItem(k) : null; } catch (e) { return null; } }
+    // localStorage writes only through the host helpers (H1: they notify 'wts:ls-write'); without the host (the smoke stub)
+    // nothing is removed and no marker is written, so the migration simply does not complete there.
     function _lsRemove(k) {
-        try { if (typeof G.WTS_lsRemove === 'function') return G.WTS_lsRemove(k) !== false; } catch (e) { /* fall back */ }
-        var ls = _ls(); try { if (ls) ls.removeItem(k); return true; } catch (e) { return false; }   /* ls-raw: fallback (no host) */
+        try { if (typeof G.WTS_lsRemove === 'function') return G.WTS_lsRemove(k) !== false; } catch (e) { /* none */ }
+        return false;
     }
     function _lsSetRaw(k, v) {
-        try { if (typeof G.WTS_lsSet === 'function') { G.WTS_lsSet(k, v, { raw: true }); return true; } } catch (e) { return false; }
-        var ls = _ls(); try { if (ls) { ls.setItem(k, v); return true; } } catch (e) { /* quota */ }   /* ls-raw: fallback (no host) */
+        try { if (typeof G.WTS_lsSet === 'function') { G.WTS_lsSet(k, v, { raw: true }); return true; } } catch (e) { /* quota */ }
         return false;
     }
     function _nowISO() { return new Date().toISOString(); }
@@ -125,8 +126,23 @@
     }
     function _idbAll() {
         return _tx('readonly', function (os, set) {
-            var r = os.getAll();
-            r.onsuccess = function () { set(r.result || []); };
+            if (typeof os.getAll === 'function') {
+                var r = os.getAll();
+                r.onsuccess = function () { set(r.result || []); };
+                return;
+            }
+            var out = [];
+            if (typeof os.openCursor === 'function') {   // engines without getAll
+                var c = os.openCursor();
+                c.onsuccess = function () { var cur = c.result; if (cur) { out.push(cur.value); cur['continue'](); } else set(out); };
+                return;
+            }
+            var kr = os.getAllKeys();                      // minimal engines: keys, then one get each
+            kr.onsuccess = function () {
+                var keys = kr.result || [], left = keys.length;
+                if (!left) { set(out); return; }
+                keys.forEach(function (k) { var g = os.get(k); g.onsuccess = function () { if (g.result) out.push(g.result); if (--left === 0) set(out); }; });
+            };
         });
     }
     function _idbGet(k) {
@@ -155,7 +171,7 @@
             if (!_idbAvail()) return null;
             return _open().then(function (db) {
                 _db = db;
-                return _idbAll().then(function (rows) {
+                return _idbAll().then(null, function (e) { _db = null; throw e; }).then(function (rows) {
                     for (var i = 0; i < rows.length; i++) {
                         var r = rows[i];
                         if (!r || !_validKey(r.k) || _mirror[r.k]) continue;   // a put made before init finished wins
@@ -164,7 +180,7 @@
                     }
                     return 'idb';
                 });
-            }, function (e) {
+            }).then(null, function (e) {   // a failed open OR a failed first read: memory only (never a half-loaded mirror)
                 try { if (typeof console !== 'undefined' && console.warn) console.warn('[WTS_store] IndexedDB unavailable — memory only', e); } catch (x) { /* none */ }
                 _db = null;
                 return null;

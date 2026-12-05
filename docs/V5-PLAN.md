@@ -763,7 +763,72 @@ from B2 (done in 4.8). Ids fixed in 4.8.1 (welltest-48-06, metering-r01 / -r02, 
 wellperf-10, crosscut-48-01) are re-check items of their owning lanes only.
 
 ### 10.1–10.8 Lane records (L1 … L8)
-*(empty)*
+
+**10.6 L6 — platform core (2026-12-05, branch `v5/L6` from `v5/w0` 04b3946).** Owner decisions at their §6 defaults; fixture `_v5-l6-shapes.js`
+v5-l6-2 unchanged (no contract change).
+
+*Store (V5-D8).* `40-calc-store.js` = the fixture's `STORE_API` + additive `ready()`, `engine()`, `clear(areas)`, `isMigrated()`. IndexedDB `wts_store` /
+`kv` → memory; values are detached copies; `getSync` returns the shared mirror value (read-only by convention, measured ≪ 0.1 ms on a 20k-row
+value); all IndexedDB writes are serialised (an Open does remove-then-put on one key); a remove / clear before the mirror loaded is not brought
+back by the load. Areas are not whitelisted (5.1 `run`, R0-C9: accepted, counted in `usage().byArea`, never in `payload()`). Quota / IndexedDB
+failure → `{ok:false, code:'QUOTA'|'IDB'}`, one visible notice, the mirror keeps the value for the session; 29-multiwell then writes the parked
+well back to localStorage, so nothing is lost. Migration: copy → re-read from IndexedDB (not the mirror) → string compare → remove; a source that
+changed during the copy is kept; marker `wts_store_m1` written last and only when nothing failed (an interrupted migration resumes at the next
+start); single flight; keep flag `wtspref_store_keep_ls` = '1' keeps the localStorage copies (one release, risk row). The memory engine never
+migrates. Measured: 5.4 MB of parked wells migrate in ≈ 0.3 s on the IndexedDB fake (budget 2 s).
+
+*Deviations from §4.6 / the AREAS table (recorded, closest honest form).* (1) `snap/<route>` and `testlog/<wellId>` are **copies**: the host reads
+`wts_report_snapshots` from localStorage synchronously at load and on every project event, and the Test Data Sheet (L1) reads `wts_testlog_rows`;
+L6 owns no host patch, so removing them would lose data (the active well's keys stay where pages read them). `snap/<route>` is refreshed per route
+on each host write of the cache (an evicted route stays in the store — the fallback 5.1 reads through `WTS_store.getSync('snap/'+route)`) and
+rebuilt on project / well changes. L1 should write `testlog/<wellId>` through `WTS_store.put` once both lanes are merged. (2) A parked well's PRiSM
+dataset stays inside its `well/<id>` blob (one atomic blob per switch); `prism/<wellId>` holds the ACTIVE well's last committed base dataset (the
+prism-08 fix). Space is freed because the parked wells (with their snapshots and datasets) leave localStorage. (3) The L6-ST-PRISM case is tested
+with 2,000 rows: committing 20k rows takes ≈ 126 s in the vm harness (file 34's O(n²) semilog, L4's item); the store path itself is size-independent
+(SE6 round-trips a 20k-row value).
+
+*Persistence fixes.* prism-08 / dfit_buildup-15: 19 stores every non-derived commit (crop / tide / deconvolution / filter / period excluded, the
+start-up promotion of the paste text excluded) with its meta; at start-up a record whose hash differs from what PRiSM shows is committed again
+(source `restored`) and the crop re-applied, unless the user committed new data first; with a durable store the device hint `wtspref_prism_ds_hint`
+lets a record that cannot be read back show the Tab-1 card "Previous dataset not restored". Mini WellOS "Send to PRiSM" commits through
+`PRiSM_commitDataset`, so it is covered (§11.3 L4 row). Project: `WTS_project.payload()` (sync wrapper of `_buildPayload`), which throws
+`STORE_LOADING` while parked wells sit in IndexedDB and the mirror is not loaded (never a project without them; `info()` tolerates it); switch /
+copy / delete / create are refused meanwhile. `wts_store_m1` is a preference key in 29 and a device key in 67. New / Open clear `well/`, `prism/`,
+`snap/`, `testlog/`; the sign-out / public-expiry wipe clears those and `run/` and removes the marker (the next start re-runs the empty migration).
+The store and the hint write localStorage only through the host helpers `WTS_lsSet` / `WTS_lsRemove` (no raw fallback, so the H1/H2 scan table
+of `acct-lswrite-scan` is unchanged; without the host nothing is removed and no marker is written). A first read of the database that fails
+(an engine without `getAll` falls back to a cursor, then to keys + get) leaves the store on the memory engine, never half-loaded. Cloud: the snapshot waits for the store; the vhash is unchanged by the migration
+(SP5). L6-ST-RT: the payload is deep-equal before / after the migration (both sides booted alike) and after Save → Open on a fresh device, apart
+from the time stamps the vhash view also drops and the `OPEN_WRITES` keys; the Well Dynamics event schedule survives byte-equal.
+
+*Async (V5-D9, W0-S1 option (a)).* `PRiSM_runAsync`: lm / automatch / deconv in a Worker whose source is the Phase 1+2, Phase 3+4, Round-2 and
+Round-3 blocks cut from the page's own main script + file 33 (C1–C3; without it the worker resolved the well differently) + the one job runner
+`_runSync` used by both sides; `PRiSM_dataset`, `PRiSM_pvt`, `PRiSM_state` (minus `autoMatch`) and `PRiSM` travel with the job; the markers are
+assembled at run time so the worker file never "finds" itself. `lm` means `PRiSM_fitPhysical` by model key (a function cannot be cloned). The race's
+main-thread side effects moved to `PRiSM_autoMatchSettle` (13), called by the worker job on the main thread. `wdRun` slices ONE engine with
+`run(remaining, {maxSteps})` on the main thread (bit-identical to `run(seconds)`, the instance returned non-enumerably so refuse / snapshot /
+Continue act on it); `study` drives any `{step, result, cancel}` Job (W53-C8: yes). Fallback A2: the race through `PRiSM_autoMatch` (yields between
+candidates), lm / deconv as one slice; harness shim synchronous. Clock fields excluded from identity: `elapsedMs`, `elapsed`, `wallMs`, `timestamp`.
+13 passes `race` / `timeBudgetMs` through (absent = 4.8). Identity measured on the worker source in a fresh vm context with only worker globals
+(`tests/_worker-emu.js`), installed as the app's Worker: lm (homogeneous + seeded bootstrap, horizontal), automatch, deconvolution bit-identical;
+worker start 22–26 ms in that context (budget 1.5 s); G1–G7 through the adapter identical to the direct engine (result, 600 s time-means,
+snapshot); the 4.8 failure path (oil example, bean 1/64: STEP_FAIL at ≈ 0:21:43, same cause, snapshot, refuse + continue) identical.
+`perf-budget.js --worker` repeats the identity in real Chromium (desktop and 390 px with CPU ×4) — numbers below.
+
+*13 (C11, prism-14).* `_bourdet` is O(n) when every ln x is finite and non-decreasing (else the 4.8 loop), bit-identical (AM1; ≥ 5× at 50k points).
+prism-14 reproduced on `v5/w0` with an independent synthetic (WTS_buildup.synth.pwd; k 1 md, S 5, C_D 4,137, storage over the whole test): clean S 5
+→ linearBoundary k 2.00 md, S 9.98 adopted; clean S 0 → unconverged radial composite k 0.906 md. Fix: a homogeneous fit that does not converge
+restarts from data-derived values (k from the lowest late derivative ×1 / ×0.5 / ×2, C from the early unit slope, S from the last point, the
+unconverged result) with twice the iterations and keeps the best (converged first, then AIC); the structural / evidence collapse also applies with
+an unconverged parent (the fit comparison and the BIC tie still need a converged one). Now: clean S 5 → homogeneous k 0.982 / S 4.83; clean S 0 →
+0.992 / −0.05; ±0.005 psi S 5 seeds 1 / 2 → 0.892 / 1.009; S 0 → 0.996. prism-ranking47 / -confidence47, wp2 / wp3 / wp13, prism-closedcircle
+unchanged. The audit's own pwA.js cases were not available; the measured cases above stand in for them.
+
+*C22.* The visible label is in 04 / 11 (not L6 files) and already reads "Material-balance time"; 05's description and self-test wording now say
+"multi-rate superposition (equivalent time)"; the public name `PRiSM_sandface_convolution` is kept. The measured sandface-rate channel itself is not
+in 5.0.
+
+*Gates.* See the lane report (smoke, `node --check`, per-file accept, full `--html --integration`, perf budget, `--worker`, server tests).
 
 ### 10.9 Integration and release record
 *(empty)*

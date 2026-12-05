@@ -2320,8 +2320,11 @@ function _dsHash(ds) {
     return ('00000000' + h.toString(16)).slice(-8) + ':' + ds.t.length;
 }
 function _dsHintGet() { try { var o = JSON.parse(G.localStorage.getItem(DS_HINT_KEY) || 'null'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; } }
-function _dsHintSet(o) {
-    try { if (Object.keys(o).length) G.localStorage.setItem(DS_HINT_KEY, JSON.stringify(o)); else G.localStorage.removeItem(DS_HINT_KEY); } catch (e) { /* blocked */ }   /* ls-raw: wtspref_ device preference */
+function _dsHintSet(o) {   // through the host helpers only (a device preference; without the host no hint is kept)
+    try {
+        if (Object.keys(o).length) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(DS_HINT_KEY, JSON.stringify(o)); }
+        else if (typeof G.WTS_lsRemove === 'function') G.WTS_lsRemove(DS_HINT_KEY);
+    } catch (e) { /* blocked */ }
 }
 function _dsSave(ds, wid) {
     var S = _dsStore();

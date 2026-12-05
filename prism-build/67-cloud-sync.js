@@ -1354,7 +1354,7 @@
     S.applying = true;
     try { var p = P(); if (p && typeof p['new'] === 'function') p['new'](); } catch (e) { /* host */ }
     lsKeys().forEach(function (k) {
-      if (k === 'wtsacct_hint') { lsRemove(k); return; }
+      if (k === 'wtsacct_hint' || k === 'wts_store_m1') { lsRemove(k); return; }   // 5.0: the store is wiped too (wipeStores), so its marker goes
       if (!/^(wts_|h2oil_)/.test(k)) return;
       if (DEVICE_PREF_RE.test(k)) return;
       if (o.reason === 'signout' && o.keepLocked && LIBRARY_RE.test(k)) return;   // a trusted device keeps its own library
