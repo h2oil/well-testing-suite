@@ -46,6 +46,15 @@ const FILES = [
   'prism-build/tests/integ-ratings.test.js', 'prism-build/tests/integ-loads.test.js', 'prism-build/tests/integ-triaxial.test.js', 'prism-build/tests/integ-page.test.js',
   'prism-build/tests/integ-identity.test.js', 'prism-build/tests/integ-tsf.test.js', 'prism-build/tests/integ-annt.test.js', 'prism-build/tests/integ-tsfui.test.js',
   'prism-build/tests/integ-apb.test.js', 'prism-build/tests/integ-apbui.test.js',
+  // release 5.3 (docs/V5X-PLAN.md §2.2; Wave 0 lists every new 5.3 file, the lanes' files are skipped until they exist; v53-names.test.js adds the
+  // instrument-maker list and the edited 5.3 files)
+  'prism-build/tests/_v5x-53-shapes.js', 'prism-build/49-calc-hydraulics.js', 'prism-build/49-calc-circ.js', 'prism-build/v53-host-patch.js',
+  'prism-build/48-calc-wk-dynamic.js', 'prism-build/49-calc-wp-wcd.js', 'prism-build/49-calc-wp-wcdui.js',
+  'prism-build/tests/_v53-frozen/48-calc-wellkill.js', 'prism-build/tests/_v53-frozen/49-calc-fluids.js',
+  'prism-build/tests/v53-shapes.test.js', 'prism-build/tests/v53-patch.test.js', 'prism-build/tests/v53-names.test.js', 'prism-build/tests/v53-scope.test.js',
+  'prism-build/tests/hydr-rheology.test.js', 'prism-build/tests/hydr-flow.test.js', 'prism-build/tests/hydr-circ.test.js', 'prism-build/tests/hydr-surge.test.js',
+  'prism-build/tests/fluids-rheo.test.js', 'prism-build/tests/wcd-engine.test.js', 'prism-build/tests/wcd-page.test.js', 'prism-build/tests/wk-dynamic.test.js',
+  'prism-build/tests/wk-v53.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).

@@ -405,6 +405,22 @@
         sandLoading: {
             imperial: { unit: 'lb/MMscf',  label: 'lb/MMscf',   factor: 0.45359237 / 0.028316846592, offset: 0 },
             metric:   { unit: 'kg/1e6Sm3', label: 'kg/10⁶ Sm³', factor: 1,                            offset: 0 }
+        },
+        // 5.3 Wave 0 (docs/V5X-PLAN.md §5.3.4 / §5.3.5): drilling-fluid rheology and trip speed (appended; unitTable() is first-wins, so no
+        // existing spelling changes category). Shear stress (yield point τy, wall stress τw) in lbf/100 ft² ↔ Pa, consistency index K in
+        // lbf·sⁿ/100 ft² ↔ Pa·sⁿ: 1 lbf/100 ft² = 4.4482216152605 N / 9.290304 m² = 0.47880259 Pa (exact definitions). Dial readings and a YP
+        // in dial units are NOT this category (R-DIAL: the page shows YP as 1.0678 × 0.4788026 Pa per dial unit). Trip speed ft/min ↔ m/min.
+        shearStress: {
+            imperial: { unit: 'lbf/100ft2', label: 'lbf/100 ft²', factor: 4.4482216152605 / 9.290304, offset: 0 },
+            metric:   { unit: 'Pa',         label: 'Pa',          factor: 1,                          offset: 0 }
+        },
+        consistency: {
+            imperial: { unit: 'lbf.s^n/100ft2', label: 'lbf·sⁿ/100 ft²', factor: 4.4482216152605 / 9.290304, offset: 0 },
+            metric:   { unit: 'Pa.s^n',         label: 'Pa·sⁿ',          factor: 1,                          offset: 0 }
+        },
+        tripSpeed: {
+            imperial: { unit: 'ft/min', label: 'ft/min', factor: 0.3048, offset: 0 },
+            metric:   { unit: 'm/min',  label: 'm/min',  factor: 1,      offset: 0 }
         }
     };
 

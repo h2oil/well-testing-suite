@@ -356,6 +356,21 @@ checks.push(['5.2 WTS_integrity_ext tsf / apb + WTS_integrity_page.write + WTS_c
       typeof E.render === 'function' && (stubs.indexOf('integrity page') !== -1) === !!E.NOT_BUILT;
   } catch (e) { return false; }
 })()]);
+// 5.3 Wave 0 (docs/V5X-PLAN.md §5.3.9 item 2, §5.3.10): WTS_hydraulics, WTS_wk_dynamic, WTS_wp_wcd — built, or a Wave-0 stub whose functions answer
+// NOT_BUILT and whose name is in __V5_STUBS (the 5.0 check above warns while any stub is left). One check per namespace (smoke 357 → 360).
+const V53_NS = {
+  WTS_hydraulics: ['fitReadings', 'rheo', 'pipe', 'annulus', 'circulate', 'surgeSwab'],
+  WTS_wk_dynamic: ['compute', 'fromWcd'],
+  WTS_wp_wcd: ['model', 'base', 'job', 'sample', 'pct']
+};
+Object.keys(V53_NS).forEach((n) => checks.push(['5.3 ' + n + ' present (built, or a Wave-0 stub answering NOT_BUILT and listed in __V5_STUBS)', (() => {
+  try {
+    const v = win[n], stubs = Array.isArray(win.__V5_STUBS) ? win.__V5_STUBS : [];
+    if (!v || !V53_NS[n].every((f) => typeof v[f] === 'function')) { console.error('5.3 namespace missing or incomplete: ' + n); return false; }
+    if (!v.NOT_BUILT) return stubs.indexOf(n) === -1;
+    return stubs.indexOf(n) !== -1 && V53_NS[n].every((f) => { const r = v[f](); return !!r && r.ok === false && r.code === 'NOT_BUILT'; });
+  } catch (e) { return false; }
+})()]));
 checks.push(['WTS_calcRegistry.testlog in "Well Test & Flowlines"', !!(win.WTS_calcRegistry && win.WTS_calcRegistry.testlog &&
   win.WTS_calcRegistry.testlog.group === 'Well Test & Flowlines' && typeof win.WTS_calcRegistry.testlog.render === 'function')]);
 checks.push(['WTS_baseConditions.patm (no key → page default) + WTS_units.unitTable + WTS_wells.meta', (() => {

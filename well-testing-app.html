@@ -54027,6 +54027,22 @@ _registerPanel(6, {
         sandLoading: {
             imperial: { unit: 'lb/MMscf',  label: 'lb/MMscf',   factor: 0.45359237 / 0.028316846592, offset: 0 },
             metric:   { unit: 'kg/1e6Sm3', label: 'kg/10⁶ Sm³', factor: 1,                            offset: 0 }
+        },
+        // 5.3 Wave 0 (docs/V5X-PLAN.md §5.3.4 / §5.3.5): drilling-fluid rheology and trip speed (appended; unitTable() is first-wins, so no
+        // existing spelling changes category). Shear stress (yield point τy, wall stress τw) in lbf/100 ft² ↔ Pa, consistency index K in
+        // lbf·sⁿ/100 ft² ↔ Pa·sⁿ: 1 lbf/100 ft² = 4.4482216152605 N / 9.290304 m² = 0.47880259 Pa (exact definitions). Dial readings and a YP
+        // in dial units are NOT this category (R-DIAL: the page shows YP as 1.0678 × 0.4788026 Pa per dial unit). Trip speed ft/min ↔ m/min.
+        shearStress: {
+            imperial: { unit: 'lbf/100ft2', label: 'lbf/100 ft²', factor: 4.4482216152605 / 9.290304, offset: 0 },
+            metric:   { unit: 'Pa',         label: 'Pa',          factor: 1,                          offset: 0 }
+        },
+        consistency: {
+            imperial: { unit: 'lbf.s^n/100ft2', label: 'lbf·sⁿ/100 ft²', factor: 4.4482216152605 / 9.290304, offset: 0 },
+            metric:   { unit: 'Pa.s^n',         label: 'Pa·sⁿ',          factor: 1,                          offset: 0 }
+        },
+        tripSpeed: {
+            imperial: { unit: 'ft/min', label: 'ft/min', factor: 0.3048, offset: 0 },
+            metric:   { unit: 'm/min',  label: 'm/min',  factor: 1,      offset: 0 }
         }
     };
 
@@ -63996,7 +64012,7 @@ _registerPanel(6, {
     // Job-level settings shared by every well of the project.
     // 5.0 Wave 0: the metric Sm³ basis (crosscut-48-04), the site atmospheric pressure (metering-i05) and the per-well metadata
     // table are job-wide like the Std base conditions (a parked well's old copy of the basis is ignored on switch: the job value stays).
-    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1, wts_audit_journal: 1 };   // 5.0: the project journal is job-wide (R55-C1)
+    var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1, wts_audit_journal: 1, wts_rheo_fluids: 1 };   // 5.0: the project journal is job-wide (R55-C1); 5.3: the drilling-fluid list of Cement & Completion Fluids is project-wide (XR-4)
     var META_KEY = 'wts_wells_meta';
     var META_MAX = 2048;   // JSON bytes per well
     // Project-file modules that hold a well's in-memory state (registry order
@@ -118181,6 +118197,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 48-calc-help-wpcourse
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
+//   • 48-calc-wk-dynamic
 //   • 49-calc-audit
 //   • 49-calc-buildup-data
 //   • 49-calc-buildup-plot
@@ -118193,6 +118210,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-cheminj-info
 //   • 49-calc-cheminj
 //   • 49-calc-chokeperf
+//   • 49-calc-circ
 //   • 49-calc-dfit-cal
 //   • 49-calc-dfit-info
 //   • 49-calc-dfit-synth
@@ -118204,6 +118222,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-gaslift
 //   • 49-calc-help-print
 //   • 49-calc-help
+//   • 49-calc-hydraulics
 //   • 49-calc-import
 //   • 49-calc-integ-apbui
 //   • 49-calc-integ-tsfui
@@ -118251,6 +118270,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-wp-tables
 //   • 49-calc-wp-view
 //   • 49-calc-wp-vlp
+//   • 49-calc-wp-wcd
+//   • 49-calc-wp-wcdui
 //   • 49-calc-wp-well
 //   • 49-calc-wp-wells
 //   • 49-calc-xlsx
@@ -132532,6 +132553,33 @@ pipesz: {
 })();
 
 // ─── END 48-calc-wellkill ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-wk-dynamic ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/48-calc-wk-dynamic.js — release 5.3 WAVE-0 STUB (docs/V5X-PLAN.md §5.3.5 WTS_wk_dynamic, §5.3.7 lane 5.3/L2; fixture tests/_v5x-53-shapes.js).
+// Lane 5.3/L2 replaces this file: the steady dynamic kill (kill-fluid-only criterion R-DK1, pump pressure and pump curve R-DK2, gauge
+// pressures and the hand-off from the worst-case discharge R-DK3) on WTS_hydraulics.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9; the card lives on the Well Kill & Bullhead page).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_wk_dynamic' is listed in window.__V5_STUBS. The stub queues
+// nothing in the methods register. No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wk_dynamic';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wk_dynamic.' + fn + ' is not built yet (5.3 lane 5.3/L2)'], warnings: [], verified: false }; }
+    if (G.WTS_wk_dynamic && !G.WTS_wk_dynamic.NOT_BUILT) return;   // the lane's build is already loaded
+    G.WTS_wk_dynamic = {
+        NOT_BUILT: true,
+        compute: function () { return NB('compute'); },
+        fromWcd: function () { return NB('fromWcd'); }
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 48-calc-wk-dynamic ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -151982,6 +152030,31 @@ pipesz: {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-circ ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-circ.js — release 5.3 WAVE-0 STUB (docs/V5X-PLAN.md §5.3.6 lane 5.3/L1; fixture tests/_v5x-53-shapes.js).
+// Lane 5.3/L1 replaces this file: the "Circulation hydraulics" card (ids circ_*, root #circ_root) mounted on the host Bottoms Up page by
+// WTS_circUi.mount(body) from the one-line host patch v53-host-patch.js B1, and window.calcCirc().
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9; the host route keeps renderBottomsUp).
+// Until the lane lands mount() touches nothing and answers {ok:false, code:'NOT_BUILT'}; 'WTS_circUi' is listed in window.__V5_STUBS. The stub
+// defines no window.calc* function. No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_circUi';
+    if (G.WTS_circUi && !G.WTS_circUi.NOT_BUILT) return;   // the lane's build is already loaded
+    G.WTS_circUi = {
+        NOT_BUILT: true,
+        mount: function () { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_circUi.mount is not built yet (5.3 lane 5.3/L1)'], warnings: [] }; }
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-circ ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-dfit-cal ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // =============================================================================
@@ -159961,6 +160034,37 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-help ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-hydraulics ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-hydraulics.js — release 5.3 WAVE-0 STUB (docs/V5X-PLAN.md §5.3.5 WTS_hydraulics, §5.3.6 lane 5.3/L1; fixture tests/_v5x-53-shapes.js).
+// Lane 5.3/L1 replaces this file: drilling-fluid rheology from rotational-viscometer dial readings, pipe / annulus pressure loss, circulation
+// (pump pressure, BHP, ECD, bottoms-up both ways) and surge / swab.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; a data module with no page).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_hydraulics' is listed in window.__V5_STUBS (the smoke
+// test warns; the 5.3 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). The stub queues
+// nothing in the methods register. No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_hydraulics';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_hydraulics.' + fn + ' is not built yet (5.3 lane 5.3/L1)'], warnings: [], verified: false }; }
+    if (G.WTS_hydraulics && !G.WTS_hydraulics.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub', METHODS: [] };
+    ns.fitReadings = function () { return NB('fitReadings'); };
+    ns.rheo = function () { return NB('rheo'); };
+    ns.pipe = function () { return NB('pipe'); };
+    ns.annulus = function () { return NB('annulus'); };
+    ns.circulate = function () { return NB('circulate'); };
+    ns.surgeSwab = function () { return NB('surgeSwab'); };
+    G.WTS_hydraulics = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-hydraulics ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -195296,6 +195400,69 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-wp-vlp ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-wcd ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-wcd.js — release 5.3 WAVE-0 STUB (docs/V5X-PLAN.md §5.3.5 WTS_wp_wcd, §5.3.7 lane 5.3/L2; fixture tests/_v5x-53-shapes.js).
+// Lane 5.3/L2 replaces this file: the worst-case discharge engine (model transform R-W1…W6 on a clone of the well model, sonic exit R-EXIT,
+// Monte Carlo R-MC on PRiSM_rng, percentiles R-PCT, weighted rate R-WT) driving WTS_wp_system.solve.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9; the page part is 49-calc-wp-wcdui.js on Well Performance).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} (job() too: it returns no Job) and 'WTS_wp_wcd' is listed in
+// window.__V5_STUBS. No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wp_wcd';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wp_wcd.' + fn + ' is not built yet (5.3 lane 5.3/L2)'], warnings: [], verified: false }; }
+    if (G.WTS_wp_wcd && !G.WTS_wp_wcd.NOT_BUILT) return;   // the lane's build is already loaded
+    G.WTS_wp_wcd = {
+        NOT_BUILT: true,
+        model: function () { return NB('model'); },
+        base: function () { return NB('base'); },
+        job: function () { return NB('job'); },
+        sample: function () { return NB('sample'); },
+        pct: function () { return NB('pct'); }
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-wp-wcd ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-wcdui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-wcdui.js — release 5.3 WAVE-0 STUB (docs/V5X-PLAN.md §5.3.5 WTS_wellperf_ext.wcd, §5.3.7 lane 5.3/L2).
+// Lane 5.3/L2 replaces this file: the worst-case discharge part of the Well Performance page (inputs on step ⑤ System, result box in the
+// report block once a run exists; controls prefixed wpv_wcd_ — see the fixture STORAGE and the §5.3.15 Wave-0 record).
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9; merges into WTS_wellperf_ext, never replaces it).
+// The stub is INERT so the Well Performance page, its report and its identity tests are unchanged: stepHtml / resHtml / studies return null,
+// notes / csv return [], act / change return false; 'WTS_wellperf_ext.wcd' is listed in window.__V5_STUBS. No timers, polling or function wrapping.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wellperf_ext.wcd';
+    var X = G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};   // merge, never replace
+    if (X.wcd && !X.wcd.NOT_BUILT) return;
+    X.wcd = {
+        NOT_BUILT: true,
+        stepHtml: function () { return null; },
+        resHtml: function () { return null; },
+        act: function () { return false; },
+        change: function () { return false; },
+        studies: function () { return null; },
+        csv: function () { return []; },
+        notes: function () { return []; },
+        reset: function () {}
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-wp-wcdui ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
