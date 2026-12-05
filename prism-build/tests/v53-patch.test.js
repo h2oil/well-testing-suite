@@ -83,7 +83,7 @@ module.exports = [
     opts: false,
     run(app, assert, ctx) {
       const H = ctx.harness, A = mod('v53').ANCHOR_B1;
-      const plain = H.buildFromSources({ silent: true }).html;
+      const plain = H.unpatchedHtml(['v53']);   // 5.3 integration: B1 is applied on disk, so the baseline reverses it
       const planned = plain.replace(A, () => A + ' ' + B1_MARK + ' ' + B1_LINE);
       assert.ok(planned !== plain && planned.split(B1_MARK).length === 2, 'planned line applied once in memory');
       const run = (html) => {

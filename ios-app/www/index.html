@@ -10784,7 +10784,7 @@ function renderBottomsUp(body){
       <div><div class="card"><div class="card-title">Notes</div>
         <div class="info-bar">Bottoms up time is the time required to circulate fluid from the bottom of the well to the surface. It is critical for well testing operations to determine when representative samples arrive at surface.</div>
       </div></div></div>`;
-    loadInputs('bottomsup',['bu_q','bu_vol']);
+    loadInputs('bottomsup',['bu_q','bu_vol']); /* v53-host-patch:B1 */ if (window.WTS_circUi && window.WTS_circUi.mount) window.WTS_circUi.mount(body);
 }
 window.calcBottomsUp=function(){
     const Q=parseFloat($('bu_q').value),vol=parseFloat($('bu_vol').value);
