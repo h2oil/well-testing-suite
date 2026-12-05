@@ -336,6 +336,7 @@ module.exports = [
     "cheminj": { c: {"°F":4,"psi":6,"MMscf":12,"lb":8}, why: "dose unit choices (per MMscf, per lb H2S) and the \"7 °F per 100 psi\" rule name" },
     "h2sroe": { c: {"scf":7,"ft":4,"lb":8,"psia":4,"°F":4}, why: "imperial companions of metric results and the regulatory basis (14.65 psia and 60 °F)" },
     "wellkill": { c: {"lb":162,"ft":162}, why: "tubular designations (OD — lb/ft)" },
+    "bottomsup": { c: {"lb":411,"ft":411}, why: "tubular designations (OD — lb/ft) in the 5.3 Circulation hydraulics string / casing selects" },
     "complfluids": { c: {"ft³":1}, why: "slurry yield companion (ft³/sack)" },
     "sephand": { c: {"ft/s":3}, why: "known leftover: the mesh-pad prose note under the K table (0.27 / 0.45 ft/s, GPSA ranges)" },
     "flare": { c: {"MMSCFD":1,"BTU":1,"SCF":1}, why: "flare inputs are native field units with SI companions" },

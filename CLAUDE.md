@@ -262,7 +262,7 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   view (incl. the Methods register row), job dashboard, stale chips, file launch, backup nudge (WEB / ACCT blocks)
   v5-calc-host-patch.js         ← host patch C1–C5 (L8): heater gas + liquid J-T target, Separator Handling downstream check, retention display,
                                   AGA-3 Re_D / Cd / viscosity warnings, site atmosphere on AGA-3 / Dual Choke / Choke Flow / Turbine
-                                  (the five host patches are applied in the order help → wts → v5-report → v5-shell → v5-calc; all applied at 5.0)
+                                  (the host patches are applied in the order help → wts → v5-report → v5-shell → v5-calc → v51-xlsx / v51-tpl → v53; all applied at 5.3)
   5.1 files (docs/V5X-PLAN.md §5.1; fixture tests/_v5x-51-shapes.js VERSION v5x-51-3 + frozen tests/_zip65-v50.js, hash-pinned in v5-shapes V5S6 / V5S7):
   40-calc-zip.js                ← WTS_zip (L1): the one stored-ZIP writer (65's crc32 / zip moved byte for byte; dos / unix profiles) + reader
                                   (central directory, CRC check, deflate-raw through DecompressionStream else DEFLATE_UNAVAILABLE; ≥ 4 GiB →
@@ -318,6 +318,29 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   through WTS_integrity_page.write; ig_apb_p0 / t0 / gasz / gassg are page scalars)
                                   5.2 tests: integ-ratings / -loads / -triaxial / -page / -identity, integ-tsf / -annt / -tsfui, integ-apb / -apbui,
                                   v5x-52-shapes, int-v52 (the lane seams)
+  5.3 files (docs/V5X-PLAN.md §5.3; fixture tests/_v5x-53-shapes.js VERSION v5x-53-3, hash-pinned in v53-shapes X53-1 and v5-shapes V5S9;
+                                  frozen tests/_v53-frozen/48-calc-wellkill.js + 49-calc-fluids.js (the 5.2 copies, never edit):
+  49-calc-hydraulics.js         ← WTS_hydraulics (L1, data module): fitReadings (rotational-viscometer dial readings θ600 … θ3 → Newtonian, Bingham,
+                                  two-region power law, Herschel-Bulkley, RSS each), rheo, pipe / annulus (exact laminar, R-NEWT = a bit-identical copy
+                                  of the wellkill _pipe / _fanning — the accepted duplicate, HYD-NEWT-ID; smooth-wall turbulent fit for the rheology
+                                  models), circulate (pump pressure, BHP, ECD, EMW with back pressure, bottoms-up both ways), surgeSwab (K_c 0.45 ASSUMED);
+                                  METHODS 10 rows, all provisional / assumption
+  49-calc-circ.js               ← WTS_circUi (L1): the "Circulation hydraulics" card on the HOST bottomsup page, mounted by v53-host-patch.js B1
+                                  (tabs ① Circulate / ② Trip (surge / swab); ids circ_* — never ci_, Client & Well Info's prefix; closed, .rp-skip until
+                                  circ_on; Take the strings from the Well Performance model; Use the string volume → bu_vol via applyCanonical)
+  49-calc-fluids.js (5.3 edit)  ← Fluid Rheology card (cmf_rh_*, closed / .rp-skip) + the project fluid list wts_rheo_fluids (≤ 8; JOB_KEYS in 29-multiwell)
+  48-calc-wk-dynamic.js         ← WTS_wk_dynamic (L2): compute (R-DK1…R-DK3: static kill density, q_min of a lighter fluid, BHP / pump pressure / HHP,
+                                  pump curve, perforation and shoe fracture checks, density × rate grid), fromWcd; card "Dynamic Kill" on wellkill (wk_dk_*,
+                                  .rp-skip until wk_dk_on), WTS_state.wkdyn; wellkill wk_rheo / wk_rh_fluid (missing key = newtonian = the 5.2 code path)
+  49-calc-wp-wcd.js             ← WTS_wp_wcd (L2): worst-case discharge per path (tubing / annulus / open hole) on clones of the well model (choke and
+                                  flowline out, EXIT_FLOOR ladder 0 … 500 psig — the first value whose neighbour also solves stably, WCD_EXIT_FLOOR;
+                                  samples climb ≤ 3 rungs, WCD_FLOOR_UP), sonic exit (R-EXIT), seeded Monte Carlo (PRiSM_rng, common random numbers),
+                                  the 35 _pct copy (WCD-PCT), weighted rate, AOF bound; record key `wcd` after `integrity` in TABLE_KEYS (49-calc-wp-model)
+  49-calc-wp-wcdui.js           ← WTS_wellperf_ext.wcd (L2): inputs card on step ⑤ (wpv_wcd_*, .rp-skip, data-no-persist — W0-C1), result rbox in
+                                  #wp_res only after a run (Job via ui().drive, not PRiSM_runAsync — 'study' jobs abort each other), studies / csv / notes
+  v53-host-patch.js             ← host patch B1 (applied last, after the v51 pair; anchor loadInputs('bottomsup',…) in renderBottomsUp)
+                                  5.3 tests: hydr-rheology / -flow / -surge / -circ, fluids-rheo, wk-dynamic, wk-v53, wcd-engine, wcd-page, v53-shapes,
+                                  v53-patch, v53-names, v53-scope (tests/_v53-hyd-double.js = the L2 contract double, used only while WTS_hydraulics is a stub)
   rebuild-check.js              ← fails when the committed HTML is not the build of the current sources (CI)
 manifest.webmanifest, icons/, sw.js ← installable web app (L8; web only — sync-from-main strips the manifest link; sw.js never caches api/…)
   50-a11y.js                    ← keyboard/ARIA/contrast layer + decimal-comma option (Round-6, v3.0)
@@ -1285,7 +1308,7 @@ pressure / relief band, drive gas, calibration, tank; Hydrate-page rp-skip banne
 Report final + daily entries; 3.2b — H2S scavenger card, downhole capillary, LDHI screening, second expansion, batch — still
 to do), dated 2026-10-31, on top of v3.1.1 (iOS build warnings) and v3.1 (module-by-module review with the automated GUI sweep; metric-mode fixes; simulator rig-up + pressure-driven LCV-201 transfer, ~40 % faster sim; PRiSM undersaturated PVT, crop persistence, ω ≥ 0.95 ranking rule; Modbus BAD-quality + connect timeout; proprietary LICENSE; bridge exe signing in the release workflow), integrated 2026-10-01, on top of v3.0.2 (bridge 1.2.1 allows any device by default — re-installs replace an older installer's device list — one-click Windows installer; first published bridge release tag: `modbus-bridge-v1.2.2`) on top of v3.0.1 (bridge installers + setup guide, well-menu fix) and v3.0 (Mini WellOS + Modbus, multi-well projects, PRiSM workspace + gas, gas lift, standards review of metering/erosion/ESD/simulator safety, a11y/perf, UX), integrated 2026-09-30. App Store version = the in-app version: ci_post_clone.sh stamps MARKETING_VERSION from `RELEASE_NOTES[0].ver` (the same value as the label under the logo; currently **5.2**; build number = CI_BUILD_NUMBER). Keep the committed MARKETING_VERSION and the script's fallback `VERSION_BASE` equal to it (`tests/ios-native.test.js`). Once a version is released on the App Store, the next upload needs a newer release-notes entry — Apple rejects a version that is not higher (ITMS-90062).
 
-**Shared engines (reuse, never duplicate):** (5.2) `WTS_wp_integrity.ratings / sithp / bendingStress / loads / triaxial / stringForces / annulusTemps / steps.fromTestlog / apb` (merged into the 5.0 namespace), `WTS_integrity_page.read / write` (the one integrity sub-key writer); (5.1) `WTS_zip` (the one stored-ZIP writer / reader; 65 and .docx use it), `WTS_xlsx` (the one
+**Shared engines (reuse, never duplicate):** (5.3) `WTS_hydraulics` (fitReadings / rheo / pipe / annulus / circulate / surgeSwab; its Newtonian pipe is the one accepted copy of the wellkill `_pipe` / `_fanning`, pinned bit-identical by HYD-NEWT-ID so wellkill runs without it), `WTS_wk_dynamic`, `WTS_wp_wcd`, the project fluid list `wts_rheo_fluids`; (5.2) `WTS_wp_integrity.ratings / sithp / bendingStress / loads / triaxial / stringForces / annulusTemps / steps.fromTestlog / apb` (merged into the 5.0 namespace), `WTS_integrity_page.read / write` (the one integrity sub-key writer); (5.1) `WTS_zip` (the one stored-ZIP writer / reader; 65 and .docx use it), `WTS_xlsx` (the one
 `.xlsx` writer, incl. the 5.0 result-table export — V5-D6 superseded by OD51-1; the spreadsheet library stays for import, the historian default
 and Verify's re-saved-file fallback), `WTS_reportTpl`, `WTS_runSnap` (its sha256 = WTS_report.sha256; one SHA-256), `PRiSM_reportModel` (36); (5.0) `WTS_testlog`, `WTS_uncert`, `WTS_import` (the one exact-factor unit table), `WTS_store`, `PRiSM_runAsync`, `WTS_methods`, `WTS_audit`, `WTS_docx`, `WTS_wp_integrity`, `PRiSM_rtaTC`, `PRiSM_design`, `PRiSM_matbal`; `PRiSM_dfit_pipeline` (57; the only place that knows the DFIT stage order, with a
 Job twin), `WTS_wellbore` (48-calc-wellbore: survey, strings, column, `convert`, `csys`, `stepRate`, `ramp`, `hammerQuick`),

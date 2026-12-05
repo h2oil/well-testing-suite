@@ -148,7 +148,7 @@
                 _fg('circ_rho', 'Fluid density (ppg)', '10', ' min="0"') +
                 '<div class="fg-item" id="circ_mu_box"><label for="circ_mu">Viscosity (cp)</label><input type="number" id="circ_mu" value="1.5" step="any" min="0"></div>' +
                 '<div class="fg-item" id="circ_pv_box" style="display:none"><label for="circ_pv">Plastic viscosity PV (cp)</label><input type="number" id="circ_pv" value="22" step="any" min="0"></div>' +
-                '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp">Yield point YP (dial units, lbf/100 ft²)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
+                '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp">Yield point YP (dial units)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
               '</div></div>' +
               '<div id="circ_t1">' +
                 '<div class="fg">' +
