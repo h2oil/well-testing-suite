@@ -6,7 +6,7 @@
 //   RT2  v2 round trip: v / scope / route / layout / charts / blocks kept; unknown fields and bad values dropped
 //   RT3  blocks include / exclude: applyBlocks unit cases; the job report (HTML) and the job model keep only the chosen blocks of a page
 //   RT4  page template: the page's default template filters the page PDF (popup path) and the .docx page export
-//   RT5  wellintegrity: in RT_BUILTIN, fixture order F7, name / title / builtin; the wellperf include list = the 5.0 card titles (LABEL at run time)
+//   RT5  wellintegrity: in RT_BUILTIN, fixture order F7 + the 5.2 integrity section (XR-1), name / title / builtin; the wellperf include list = the 5.0 card titles (LABEL at run time)
 //   RT6  all / daily / final and the ten page models keep their 5.0 pins with the patch (report-snapshots RS1 / RS2)
 //   RT7  pageDefault travels in the project payload and survives _rtSave (a later template save)
 //   RT8  no pageDefault → the same stored bytes as 5.0 after setDefault / save / remove; a stale pageDefault id is dropped on load
@@ -142,7 +142,11 @@ module.exports = [
     run(app, assert) {
       const W = app.win, I = F.INTEGRITY;
       const t = J(W.WTS_reportTemplates.get('wellintegrity'));
-      assert.deepStrictEqual(t, { id: I.id, name: I.name, title: I.title, builtin: true, sections: J(I.sections) }, 'F7 template');
+      // 5.2/L1 (XR-1, fixture _v5x-52-shapes.js TEMPLATE / W0-C5): F7 + the 'Well integrity' section right after "Annulus pressure limits"
+      const T52 = require('./_v5x-52-shapes.js').TEMPLATE, sec = J(I.sections), at = sec.findIndex((s) => s.heading === T52.insertAfterHeading);
+      assert.ok(at >= 0, '5.1 anchor section');
+      sec.splice(at + 1, 0, J(T52.section));
+      assert.deepStrictEqual(t, { id: I.id, name: I.name, title: I.title, builtin: true, sections: sec }, 'F7 template + the 5.2 integrity section');
       assert.strictEqual(W.WTS_rtBuiltin.filter((x) => x.id === 'wellintegrity').length, 1, 'once in RT_BUILTIN');
       W.WTS_reportTpl.ensureBuiltins(); W.WTS_reportTpl.ensureBuiltins();
       assert.strictEqual(W.WTS_rtBuiltin.filter((x) => x.id === 'wellintegrity').length, 1, 'idempotent');
@@ -151,7 +155,7 @@ module.exports = [
       const LAB = W.WTS_wp_integrity && W.WTS_wp_integrity.LABEL;
       assert.ok(typeof LAB === 'string' && LAB.length, 'WTS_wp_integrity.LABEL at run time');
       assert.strictEqual(t.sections[2].blocks.include[1], 'Annulus limits at surface — ' + LAB, 'result box title = the 5.0 card label');
-      assert.ok(t.sections.map((s) => s.type).join(',') === 'client,pages,pages,pages,pages,pages,signoff,runsnap', 'section types in order');
+      assert.ok(t.sections.map((s) => s.type).join(',') === T52.sectionTypes, 'section types in order (5.2: one more pages section)');
     },
   },
   {

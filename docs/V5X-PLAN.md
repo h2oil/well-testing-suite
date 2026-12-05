@@ -237,7 +237,7 @@ and an assembler note at the head of each affected section repeats the rule.
 | XR-6 | Percentiles | 5.3 ships first and copies 35's `_pct` into `49-calc-wp-wcd.js` (source-text test WCD-PCT). 5.5 exposes 05's `_percentile` once as `PRiSM_percentile`. Both are type 7 on finite arrays; 5.3.x may switch wp-wcd to `PRiSM_percentile` only if WCD-PCT stays green. No other copy is allowed. |
 | XR-7 | Well-model keys | `TABLE_KEYS` grows by append only: 5.0 `integrity` (A52-1) → 5.3 `wcd` → 5.4 `plan`. A record without any of them validates and reads byte-identically (each release's identity test). |
 | XR-8 | Amendment A52-1 to 5.0 | 5.0 L5 also owns `49-calc-wp-model.js` for the `integrity` key (`TABLE_KEYS`, `validate()` delegate to `WTS_wp_integrity.validateRec`, 24 kB cap, round-trip test). Needed by 5.0 §3.5 itself; 5.2 asserts it at Wave 0 and blocks if missing (O52-9). |
-| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-2`, `_v5x-53-shapes.js` `v5x-53-1` (draft '5.3-w0'), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
+| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-4` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C8 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-1` (draft '5.3-w0'), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
 | XR-11 | Audit kinds used by 5.4 | 5.4 adds no audit kind (and does not edit `49-calc-audit.js`): plan adopt / undo append kind `well` (added by 5.5) with the text "survey replaced by plan <hash8>" / "survey restored <hash8>" to the job journal. |
 | XR-10 | 5.2 nav tables | The 5.2 integrator adds `__NAV_HUBS.tubulars` and `'integrity'` in `__NAV_ORDER` as a data edit of the host, the same class as `RELEASE_NOTES`. If the owner holds V5-D10 strictly, the same two lines go into a 3-line idempotent `v52-nav-host-patch.js` applied after the v51 pair (XO-1). |
 
@@ -1323,7 +1323,7 @@ In 5.2, `v5x-52-shapes.test.js` asserts `WTS_wp_model.TABLE_KEYS.indexOf('integr
 
 None of them may change a 5.2 fixture value (new fixtures `_v5x-53-shapes.js` …).
 
-#### 5.2.4 Frozen contracts (`prism-build/tests/_v5x-52-shapes.js`, VERSION `v5x-52-2`)
+#### 5.2.4 Frozen contracts (`prism-build/tests/_v5x-52-shapes.js`, VERSION `v5x-52-4` since the Wave 0; the corrections W0-C1 … C8 of §5.2.14 win over the text below)
 
 **Common rules:**
 - Units inside the engines: psi / psig named, °F, ft, in, lbf, bbl, 1/psi, 1/°F, Btu/hr·ft·°F, Btu/hr·ft²·°F.
@@ -1672,6 +1672,387 @@ No images. Per-file caps: `48-calc-help-welltest.js` +8.9 kB (cap 35.38 → ≈ 
 | O52-8 | "Use these U values on Well Performance" (writes the heat-layer table) | explicit button; never automatic |
 | O52-9 | Approve amendment A52-1 (5.0 L5 also owns `49-calc-wp-model.js` for the `integrity` key) | yes; required for 5.0's own §3.5 |
 
+#### 5.2.14 Records
+
+##### Wave 0 (lead, 2026-12-05, branch `v52/w0` from `70725a1` = 5.1 as merged)
+
+Owner decisions: O52-1 … O52-9 are taken at their defaults (§5.2.13); XO-1 default (host data edit, no `v52-nav-host-patch.js`). **O52-9 / A52-1 holds
+on the shipped tree** (no 5.0 fix needed): `'integrity'` is the last of `WTS_wp_model.TABLE_KEYS` (after `dyn`), `validate()` hands it to
+`WTS_wp_integrity.validateRec` (24 kB cap, `INTEGRITY_TOO_BIG`) and `read()` copies it to `M.integrity`; 5.0 `wp-integrity` WI5 covers the round
+trip. `v5x-52-shapes` X52-2 asserts it again with the full 5.2 record (write → read → project payload → open → read), with the 5.0 step-① card save
+(it clones the whole stored record, so every 5.2 sub-key and `v52` stay) and with the new sub-key writer.
+
+Delivered:
+- **Stubs** (5.0 / 5.1 pattern, adapted to a shared namespace). `49-calc-wp-integ-loads.js` (`ratings`, `sithp`, `bendingStress`, `loads`, `triaxial`),
+  `49-calc-wp-integ-tsf.js` (`stringForces`, `annulusTemps`, `steps.fromTestlog`) and `49-calc-wp-integ-apb.js` (`apb`) MERGE into
+  `G.WTS_wp_integrity`; each function answers `{ok:false, code:'NOT_BUILT'}` and carries `fn.NOT_BUILT = true`, and the names
+  `'WTS_wp_integrity:loads'` / `':tsf'` / `':apb'` are in `window.__V5_STUBS`. The namespace object never carries `NOT_BUILT` (W52-C2 below).
+  `49-calc-integ-tsfui.js` / `49-calc-integ-apbui.js` merge-create `WTS_integrity_ext` and register `tsf` / `apb` stubs (tab ④ / ⑤ notice;
+  `'WTS_integrity_ext.tsf'` / `'.apb'` listed). `49-calc-integrity.js` registers the final registry entry (`integrity`, "Well Integrity", navTitle
+  "Integrity", group Well Test & Flowlines, icon `&#9636;`, `NOT_BUILT:true`, listed as `'integrity page'`), a not-built page with a Notes box
+  (v3-ux requires one on every plug-in page) and `calcIntegrity()` publishing `WTS_state.integrity {ok:false, code:'NOT_BUILT', governing:[], apb:{worst:null}, ts:null}`.
+  It also carries the **final** sub-key writer `WTS_integrity_page.read() / write(patch)` (W0-C4, W0-C8: refuses above 24 kB), which 5.2/L1 keeps unchanged.
+- **Host** (XR-10 / XO-1, a data edit of the host, plus the markup the two table lines need): `__NAV_HUBS.tubulars = {title:'Casing & Integrity',
+  members:['casing','integrity']}`, `'integrity'` after `'casing'` in `__NAV_ORDER`, and — not in XR-10's two lines but required because the casing
+  button is static markup (the `chokes` precedent) — a static `.nav-hub` button `data-hub="tubulars"` (icon `&#9674;`, label "Casing & Integrity")
+  before the casing button, which becomes `.nav-hub-member`. The plug-in button for `integrity` gets `.nav-hub-member` from `__hubOf`. Well Test &
+  Flowlines shows 7 rows: wts, testlog, bottomsup, hub:tubulars, flowline, lineheat, pipesz; `#hubTabs` lists casing, integrity. The casing page itself
+  is not edited (calc-g2 25 / 25, review-units-reports, report-snapshots, int-v51r unchanged and green).
+- **Tests**: `tests/v5x-52-shapes.test.js` X52-1 … X52-6 (pin; A52-1 + storage / events; fixture well through the shipped reader; shipped shapes; stubs /
+  route / hub tabs; every CASES value re-computed by hand arithmetic, independent of any engine, incl. the `_BwLocal` water properties read from the
+  48-calc-wellbore source); `v5-shapes` V5S8 (the shared pin); `v5-names` FILES (every 5.2 file of §2.2); `sidebar-nav` (HUBS `tubulars`, visible rows
+  with `hub:tubulars`, the member order, the hub label); `help-content` `GUIDE_PENDING = ['integrity']` (W0-8). Smoke: two stub-aware 5.2 checks
+  (355 → 357). Round 9 rebuilt, www synced.
+- **Harness hooks**: none needed. Probed: a lane test seeds `wts_wellperf_model` (FIXTURE_RECORD) and `wts_page_wellperf` (`{f: FIXTURE_SCALARS}`)
+  through `app.storage` after load and `WTS_wp_model.read()` returns FIXTURE_MODEL (X52-3); events are observed with `app.document.addEventListener`.
+- `tests/int-v5.test.js` IV1 ("no Wave-0 stub left") is **red on the Wave-0 branch by design** (six names); it goes green when the three lanes have
+  replaced their stubs and is part of the 5.2 release gate.
+
+Fixture `_v5x-52-shapes.js`: **`v5x-52-2` → `v5x-52-4`** (`v5x-52-3` was an intermediate Wave-0 pin, never branched from), SHA-256 (LF)
+`2e757342cf5ed254cb0d9ab3eb5941f0b122856d3baf4a90e7462626b172a54f` (was
+`69aae4f775f82672ce0e8244cd8aff35a6c01eb2b62154476b5ec775752767d6`), pinned in `v5x-52-shapes.test.js` X52-1 and `v5-shapes.test.js` V5S8. Every
+numeric value of CASES was recomputed (108 hand checks in a scratch script, then X52-6 in the repo): **all hold**; the water α / c (2.7782e-4 / 3.1950e-6
+at 5,000 psia / 150 °F) are central differences of the shipped `_BwLocal` (16-pvt `Bw_meehan` has the same coefficients).
+
+Corrections (each proven on the shipped tree):
+
+| # | Fixture key | Was | Now | Why |
+|---|---|---|---|---|
+| W0-C1 | `FIXTURE_MODEL` (+ new `FIXTURE_RECORD`, `FIXTURE_SCALARS`, `PATM`) | survey rows `{md, inc, azi}`, `well.perfs: [{topMd, botMd}]`, `res.pr: 5000` "psig", integrity without `v` | survey `[[0,0,0],[10300,0,0]]`, `well.perfTopMd 10100 / perfBotMd 10200`, `res.pr 5014.696` (psia = 5,000 psig with PATM 14.696), `integrity.v: 1`; the stored record + page scalars that `read()` turns into it | `validate()` keeps only array rows (`[[md, inc, azi]]` or `[[md, tvd]]`): the object rows were all dropped (`ROWS_DROPPED`). Perforations, p̄r and the heat settings are page scalars (`wp_perfTop`, `wp_perfBot`, `wp_pr`, `wp_heat`, `wp_Uto`, `wp_tprod`, `wp_ke`, `wp_alpha`, `wp_Ubasis`, `wp_dwb`), not record keys. `wp_pr` is tagged `pressureA` and `49-calc-wp-system.js` subtracts `PATM = 14.696`. The 5.0 `validateRec` sets `v: 1` |
+| W0-C2 | `M52-MAASP-A` | `expected {burstSurface 6,581.82, burstPacker 6,759.82, collapsePacker 6,528.0, …}` | `computeSpec` (the shipped input names) and `expected {limits:{burst 6,581.82, collapse 6,528.0, wellhead 10,000}, governing 'collapse', maasp 6,528.0}` | The shipped 5.0 `compute()` (which 5.2 reuses, never recomputes) returns one limit per kind and clamps the hydrostatic term: `burst/DF − max(0, (G_ann − G_back)·TVD)`; (0.4472 − 0.465)·10,000 = −178 → 0, so there is no 6,759.82 limit. MAASP and the governing kind are unchanged |
+| W0-C3 | `API` | `validateRec` owned by 5.2/L1 in `49-calc-wp-integ-loads.js`; `GRADES` in the same file (§5.2.3, §5.2.8) | `validateRec` and `GRADES` are 5.0 names; 5.2/L1 extends `validateRec` **inside `49-calc-wp-integrity.js`** for the 5.2 sub-keys; `steps.fromTestlog` (5.2/L2) and `WTS_integrity_page.read / write` added | Round 9 loads `49-calc-wp-integ-*.js` before the 5.0 file, which assigns `NS.validateRec`, `NS.GRADES` (frozen, the same values) last: a definition in the loads file would be overwritten. The 5.2 cleaner must leave `v52` and unknown keys unchanged (5.0 WI5 writes `v52: {loads:[1,2,3]}` and `v52: 1`) |
+| W0-C4 | `STORAGE.write`, `STORAGE.subKeys`, `EVENTS`, `RATING_SOURCE` (new) | "writing through `WTS_wp_model.write({integrity})` fires `wts:integrity-changed`" | one writer `WTS_integrity_page.write(patch)` (read → replace only the named 5.2 sub-keys, `null` removes one → `v52: 1` → write → dispatch); the event follows `wts:wellperf-model-changed`; 5.0 `rating()` source `'table'` (an entered value) maps to 5.2 `'user'` | `write()` replaces the whole `integrity` key and fires only `wts:wellperf-model-changed`; no 5.2 lane owns `49-calc-wp-model.js`, so three lanes plus the 5.0 card would clobber each other without one read-merge-write writer. 5.0 `rating()` calls an entered value `'table'`, while 5.2 reserves `'table'` for a standard table (O52-2) |
+| W0-C5 | `TEMPLATE`, `RBOX_TITLES` (new) | XR-1 in prose only | the `wellintegrity` built-in gains `{type:'pages', heading:'Well integrity', pages:['integrity'], blocks:{include: RBOX_TITLES}}` right after the section headed "Annulus pressure limits"; section types `client,pages×6,signoff,runsnap` | `reptpl.test.js` RT5 deep-compares the built-in with the frozen 5.1 F7; 5.2/L1 updates RT5 to F7 + this section (reptpl.test.js is a test, the 5.1 fixture stays frozen) |
+| W0-C6 | `SOURCES` (new) | §5.2.2 / W52-C6 assumed `PERIOD.rows` are rows | `PERIOD.rows` are **indices** into `WTS_testlog.compute(rows, setup).rows`; `shutIn(M)` returns `sithp` (psig); `WTS_tubulars` has no rating fields | Run in the harness (X52-4) |
+| W0-C7 | `ROUTE.hubButton` (new) | — | label "Casing & Integrity", icon `&#9674;` (the casing row's), member labels | The hub button is static host markup (W0 host item above) |
+| W0-C8 | `STORAGE.write`, `SOURCES.casingPage`, `L52-SHUT` | writer without a size rule; casing page "`{f: {ct_cas, ct_tub, …}}`" unprobed; `L52-SHUT input {pr: 5000}` | the writer refuses above the 24 kB cap (`INTEGRITY_TOO_BIG`, nothing written, no event); `wts_page_casing = {v:1, t, f:{ct_cas, ct_tub, ct_cl, ct_tl} (strings; ct_cas / ct_tub = option indices)}` + the flat legacy copy `wts_casing`; `L52-SHUT input {pr_psig: 5000, prDatumTvd: 10000}`, expected adds `sithpAtMidPerfDatum: 1447.5` | Over the cap `WTS_wp_model.write` answers `ok:true` with `INTEGRITY_TOO_BIG` and drops the whole key — the 5.0 annuli and SCP log with it (5.0 WI5) — so the writer must refuse first (X52-2). The casing page was opened in the harness: index 5 = `casing-5-18` = the 6th option (X52-4). `M.res.pr` is psia (W0-C1); the hand numbers put p̄r at the packer (10,000 ft TVD) while the well builder's reference is the mid-perforation (10,150 ft, X52-3): `sithp(M, opts)` takes the column from `opts.prDatumTvd` when given, else from `W.nodes.midPerfTvd` |
+
+Re-checks W52-C2 … C7 and the other assumed shapes on the 5.1 tree:
+
+| Re-check | Result | Consequence for the lanes |
+|---|---|---|
+| A52-1 (W52-C1) | **Pass** (above) | none — no 5.0 fix |
+| W52-C2 | **Pass, with a condition.** The 5.0 file merges (`NS = existing && !existing.NOT_BUILT ? existing : {}`), loads after every `49-calc-wp-integ-*.js` (order read from the `// ─── BEGIN …` markers of the rebuilt `combined-round9.js`: integ-apbui, integ-tsfui, integrity, …, wp-integ-apb, wp-integ-loads, wp-integ-tsf, wp-integrity) and removes only the exact name `'WTS_wp_integrity'` from `__V5_STUBS`. `WTS_wp_model.validate` also skips `validateRec` when the namespace is `NOT_BUILT` | **Never set `NOT_BUILT` on `WTS_wp_integrity`** (stubs flag functions); the 5.0 file needs no edit for the merge. W0-C3 for `validateRec` / `GRADES` |
+| W52-C4 | **Fails.** `WTS_tubulars` rows (`40-calc-tubulars.js`) carry no `grade / Yp_psi / burst_psi / collapse_psi / source`; the 5.0 ratings live in `WTS_wp_integrity.rating({key, grade})` (wellperf-identity FI6 pins the catalogue). `rating()` of `casing-7-26` L80 = Barlow 7,240, collapse null | 5.2/L1 takes catalogue ratings from `rating()` (Barlow) and never from `WTS_tubulars`; collapse stays user-entered (V52-D8, O52-2) |
+| W52-C5 | **Pass.** Module `49-calc-reptpl.js` (`WTS_reportTpl.BUILTINS`, pushed into `RT_BUILTIN` by `ensureBuiltins`); block rule: `blocksFor(tpl, route)` takes the first section with `blocks` whose `pages` contain the route; `applyBlocks` keeps the input / result sections whose title equals an `include` entry (normalised), minus `exclude` | W0-C5. With `include` = the ten rbox titles only, the input cards of the integrity page are not in that template (the plan's choice; the page report itself is unaffected) |
+| W52-C6 | **Pass, with a different shape** (W0-C6). Fields `whp_psig`, `wht_F`, `csg_psig` (and `t` in h) on the computed rows; a shut-in period has `kind 'shutin'` | `steps.fromTestlog` reads `compute(...).rows[P.rows[last]]` (or the stored rows when called without rows) |
+| W52-C7 | **Pass.** `49-calc-wellperf.js` `_cats()` registers `pressureGradient`, `heatTransferCoef` (×5.678263), `thermalConductivity` (×1.730735), `tempDiff` add-if-absent in `WTS_units.CATEGORIES` | `49-calc-integrity.js` repeats the same block (V52-D10) |
+| V52-D2 | **Pass** (probed, W0-C8). `wts_page_casing` holds the option indices; `WTS_tubulars.hostCasingKeys` / `hostTubingKeys` map them | — |
+| V52-D5 | **Pass.** `WTS_wp_well.relax` returns `U_to, U_in, Ubasis, r_to, r_ti, rwb, rwbSource, ke, alpha, t_hr, tProd_d`; `NS.enthalpy`, `NS.heatFlow`, `NS.schematic` exported | — |
+| V52-D6 | **Pass.** `_BwLocal` / `_Bw` (16-pvt `Bw_meehan` first) and `WTS_wellbore.rhoAt(p, T, fluid)` exported; `_BwLocal` itself is not exported, so the lane differentiates `rhoAt` (or `Bw_meehan`) | — |
+| V52-D12 | **Pass, field named** (W0-C6): `WTS_wp_system.shutIn(M).sithp` psig; on the fixture well (oil defaults) 3,989.3 psig (gas-filled worst case) | source tag `'shutIn'` reads `.sithp` |
+| §5.2.2 complfluids | **Pass.** `WTS_state.complfluids.blendPpg` (null until the page has computed a blend) | — |
+
+Other differences between the plan and the shipped tree:
+- **W0-8 Help (no cap change at Wave 0).** Measured: help files 393,197 B raw of the 393.2 kB `SUM_CAP` (3 B left) and 136,413 B gzip of 136.5 kB (87 B
+  left); `48-calc-help-welltest.js` 37,232 B of its **37.26 kB** cap (the plan's "35.38 kB" is stale: 5.0 moved headroom to welltest), `48-calc-help-start.js`
+  23,097 of 23.1 kB. A stub guide does not fit, so `integrity` waits in `GUIDE_PENDING` (the 5.0 precedent) and is **not** in the welltest factory `routes`
+  (the routes-equal-guides check). Under O52-1 (default: raise by the measured need, estimate ≈ 9.35 kB raw / ≈ 3.47 kB gzip) the integrator writes the
+  guide, measures it and raises `SUM_CAP` / `GZIP_CAP` and the welltest / start per-file caps by exactly that amount; `GUIDE_PENDING` is empty again at the
+  5.2 gate.
+- **Hub grep on the 5.1 tree** (§5.2.9 item 4): `tests/calc-g2.test.js` (nav('casing'), 4 places) and `tests/review-units-reports.test.js` (l. 108) — green
+  unchanged; `tests/int-v51r.test.js` l. 110 (`show(app, 'casing', …)`, new since 5.1) — green unchanged; `tests/units-f47.test.js` (exemption list) —
+  unchanged; `48-calc-help-welltest.js` routes (`integrity` added by the integrator with the guide) and **the casing guide's step "Select **Casing &
+  Tubing** in **Well Test & Flowlines**"** (l. 181), which after the hub reads through "Casing & Integrity" — the integrator rewrites it with the guide
+  (help cap); `48-calc-help-safety.js` `related: ['casing']` (still a live route). No `help-shots.js`, `gui-sweep.js` or `ux-layout-check.js` reference.
+  Also green with the hub and the new page: sidebar-nav 9, a11y 11, help-page 11, help-content 8, v3-ux 16, calc-registry 6, units-f47 12, units-sweep 8,
+  fmt-f47 8, reptpl 13, report-snapshots 2, platform-reports 6, wp-integrity 7, buildup-review 19, dfit-ui 20, shell-v5 9 (the palette lists the hub
+  members), wellperf-page 14, wellperf-course 5, welldyn-page 24, cheminj-page 9, buildup-page 32; `build-user-guide.js --check` ok.
+- **`tests/int-v51.test.js` I51-1** asserted the whole `__V5_STUBS` list empty, a second release-wide gate. It is scoped to the four 5.1 names (the
+  release-wide gate stays int-v5 IV1), so 5.1's own integration test stays green while 5.2 stubs exist: 7 / 7.
+- **Load order (§5.2.3 "File numbering")** confirmed, and it also covers the UI files: `49-calc-integ-*ui.js` load before the page `49-calc-integrity.js`,
+  so `WTS_integrity_ext` is merge-created by whichever loads first.
+
+Gates at Wave 0:
+- `node --check` of the extracted main script; smoke 357 / 357; `rebuild-check.js` ok.
+- `accept-test --sources`: `v5x-52-shapes` 6 / 6 (also `--html`), `v5-shapes` 8 / 8, `v5-names` 1 / 1, `sidebar-nav` 9 / 9, `help-content` 8 / 8
+  (6144 MB), `int-v51` 7 / 7 and the regressions listed above. `int-v5` 4 / 5 (IV1 red by design).
+- Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `help-shots --check`,
+  `gui-sweep`, `ux-layout-check`, `wts3d-test`, server tests (no server change).
+- The hash pins of the frozen fixtures (V5S1 5.0, V5S6 5.1) are unchanged; no frozen fixture or engine was edited.
+
+##### 5.2/L1 — Ratings, load cases, page shell (lane, 2026-12-05, branch `v52/L1` from `v52/w0`)
+
+Owner decisions at their defaults (O52-2 collapse entered only, O52-3 design factors 1.10 / 1.00 / 1.30 / 1.25 assumed and editable, O52-7 bending on).
+Files: new engine `49-calc-wp-integ-loads.js` (replaces the Wave-0 stub: `ratings`, `sithp`, `bendingStress`, `loads`, `triaxial`, plus `reducedYield`,
+`vme`, `pipeFor`, `LOAD_CASES`, `DF_52`, `FLUIDS_52`); the page part of `49-calc-integrity.js` (the Wave-0 writer block kept byte-identical, checked
+against `v52/w0`); edits to `49-calc-wp-integrity.js` (5.0) and `49-calc-reptpl.js` (5.1); tests `integ-ratings` (6), `integ-loads` (5), `integ-triaxial` (3),
+`integ-page` (4), `integ-identity` (3) and `reptpl` RT5 updated (W0-C5). Round 9 rebuilt, www synced.
+
+Numbers against the fixture (engine value = fixture within its tolerance AND an independent hand line in the test): Barlow 7,240.000 / 10,160.000 psi;
+A_s 7.549109 in², body yield 603,928.71 lbf; D/t 19.33702, `lameYield_psi` 7,846.387 (engine field, absent from the page, the CSV and the report model);
+L52-TLEAK ΔP 4,000 / 3,822, SF 1.81; L52-TEST 3,000 / 2,822, SF 2.41333; L52-GTS 4,000 / 528, SF 2.54; L52-INJ tubing ΔP 5,000, SF 2.032, casing below
+the packer 4,822 / 4,816.66, burst SF 1.50145 at 10,000 ft; L52-SHUT 1,500 → 5,000 (ΔP 1,500 / 528), SITHP 1,447.5 with the mid-perforation datum;
+L52-EVAC 4,820.4 psi at the shoe, SF 1.03726 with the entered 5,000 (null / needsRating without a rating); L52-AXIAL top 231,410.28 lbf, σ_a 30,653.99,
+SF 2.60977, at the packer −28,589.72 lbf (σ_a −3,787.17), BF 0.86260, effective 231,003.05 lbf; L52-VME-TOP σ_θ 36,783.10, VME 38,090.20, SF 2.10028;
+L52-VME-PACKER σ_θ 30,496.25, VME 36,849.87 = VME(862.83, 3,822, 0); R52-ELLIPSE 60,139.88; T52-BEND 4,581.49 psi (k 218.1662); M52-MAASP-A through the
+5.0 `compute(model)` fed by the 5.2 ratings: burst 6,581.82, collapse 6,528.0 (governing), wellhead 10,000. A deviated case (kick-off 2,000 ft, 3°/100 ft
+to 30° at 3,000 ft) checks the weight term on TVD and σ_b only in the build against hand minimum-curvature arithmetic.
+
+Deviations and decisions (the shipped tree wins; each is in the code header and a test):
+- **Governing check of L52-INJ below the packer.** The fixture's "governs at 10,000 ft, SF 1.50145" is the **burst** check. Over every check the
+  von Mises point at the shoe is a hair worse (Yp/VME 1.70575 / DF 1.25 = ratio 1.36460 against 1.50145 / 1.10 = 1.36495), so each case returns
+  `governing` (smallest SF / DF of all checks — here triaxial at 10,300 ft) and `byKind {burst, collapse, axial, tri}`; the test pins the fixture
+  value on `byKind.burst` and the triaxial value by hand.
+- **Nominal weight** (L52-AXIAL needs 26 lb/ft; the fixture strings carry `tubKey: null`): the rating row's optional `lbft`, else the catalogue row
+  of `tubKey`, else the `WTS_tubulars` row with the same OD and ID (casing-7-26 → 26, tubing-3.5-9.3 → 9.3), else plain-end steel 490/144·A_s with
+  `WEIGHT_FROM_AREA`. `lbft` is an additive optional field of a `ratings` row.
+- **SITHP per case** (V52-D12 order user → Test Data Sheet → `shutIn(M)` → p̄r column): tubing leak / gas to surface use the gas column (0.10 psi/ft) or
+  the shut-in solve's gas-filled `sithp`; the shut-in-on-oil case uses the oil gradient for the p̄r column and, from the solve, `actualFluid` (a
+  gas-filled SITHP under an oil column would exceed p̄r at depth). `opts.solve:false` skips the solve (the L52-SHUT test); `opts.prDatumTvd` moves the
+  datum (W0-C8); `opts.testlog {id, psig}` = source `testlog:<id>` (page select `ig_ld_sisrc`, data-no-persist).
+- **Strings loaded**: the production casing (innermost casing / liner covering the packer) and every tubing section; outer casings are rated, not loaded
+  (`OUTER_STRINGS_RATINGS_ONLY`). Injection inside = the packer-fluid gradient (as the fixture). Points also at every survey station (dogleg changes).
+- **Load verdicts** use raw SF ratios against the design factors; a point with a load and no rating is `needsRating`, never ok.
+- **5.0 file** (`49-calc-wp-integrity.js`): `compute(model)` and the step-① card take the I1 ratings only when `integrity.ratings` exists (annulus j:
+  inner / outer = the strings starting at the surface ordered by ID; an entered annulus value wins); `validateRec` cleans the 5.2 sub-keys in place
+  (numbers coerced, bad enums dropped, wrong shapes removed with `INTEGRITY_52_SHAPE`; `v52`, unknown keys and the steps / apb / annT shapes of L2 / L3
+  kept; the size rule counts the larger of the incoming and cleaned record); the card gains an `.rp-skip` box with "Open Casing & Integrity"
+  (through the wellperf `data-act` route, `act('gointegrity')`) and, once the page has run, one verdict row from `WTS_state.integrity`; the
+  `integrity.df` register entry is edited there (title 1.10 / 1.00 / 1.30 / 1.25) instead of a second registration (R-M4 first wins).
+- **Units**: ppg inputs use `densityLiquid` (the plan's `density` is lb/ft³ in 22-units). The k / U inputs belong to the annulus temperatures (L2, tab
+  ④); L1 registers `pressureGradient` / `heatTransferCoef` / `thermalConductivity` / `tempDiff` add-if-absent with lines identical to wellperf `_cats()`
+  (tested) and never uses `heatTransfer`.
+- **Page**: the tabs switch input panes only; every result box sits in `#ig_res`, always shown, because `collectPageReport` drops hidden elements (a
+  tabbed result would leave the report and the template). Model-backed controls are in `data-no-persist` panes and written through
+  `WTS_integrity_page.write`; `ig_plotStr` autosaves. Extension contract as built: `ctx = {model, loads, triaxial, state, box(name) → #ig_res_<name>,
+  units}`; an extension may fill `ctx.state.apb.worst` before `WTS_state.integrity` is published; "Steps from the Test Data Sheet" calls
+  `WTS_wp_integrity.steps.fromTestlog(periodIds, {})` and writes `steps` when it answers `{ok, steps:[…]}` (L2).
+- **Extension contract as built (for L2 / L3)**: `WTS_integrity_ext[name]` in name order; `tabHtml(n)` fills pane ④ / ⑤ at render; `render(ctx)` after
+  every calc with `ctx = {model, loads, triaxial, state, box(name) → #ig_res_<name> (the extension's slot in #ig_res, before the summary), units {dv,
+  lab, fmt}}`; `act(a, btn)` / `change(el)` first refusal on every click with `data-act` / every change in `#ig_root` (return true to consume);
+  `notes()` lines join the page Notes (cut at 590 characters); `csv()` lines follow the load-case CSV after a blank line; `reset()` is called when
+  the well model changes from another writer (well switch, project open, Well Performance edit), before the panes are repainted. Panes ④ / ⑤ are NOT
+  `data-no-persist`: an extension marks its own model-backed controls. `WTS_integrity_page.ui()` gives `{dv, lab, fmt, esc, parse, write, tab,
+  setTab, metric}`.
+- **Other stored fields**: `loads.tocMd` (a check point; not in the frozen storage sketch) and `ratings[].lbft` are additive optional fields; an
+  out-of-range stored fluid input falls back to its default with `FLUID_DEFAULTED`.
+- **Open checks name what is missing**: `loads().needs` (grade / burst rating / collapse rating per string) feeds the summary line, the governing
+  row, `WTS_state.integrity.needText` and the Well Performance card row ("⚠ grade needed (string 1, 2); collapse rating needed (string 1, 2)" on a
+  well that has strings but no 5.2 sub-keys yet), never "collapse" alone when the grade is the gap.
+- **Schematic**: pane ③ shows `WTS_wp_view.schematic(WTS_wp_well.schematic(W, null), {marks})` with the packer and a tick at each case's governing
+  depth, in an `.rp-skip` box (not in the report or the snapshot).
+- **Known behaviour kept**: with a SITHP override the shut-in-on-oil case stacks the oil column on it (7,500 psi at the packer on the fixture against
+  p̄r 5,000 — the override is taken as measured); the tubing's landing fluid for its as-landed axial load is the packer fluid.
+- **Methods register**: seven `integrity.*` entries (rating.barlow, rating.lame, collapse, vme, ellipse, loads, bending), all provisional / assumption,
+  `test: null` (the checking test is named in the note; R-M3 keeps `test` for verified rows).
+
+Gates (container, one node process at a time, ≤ 4096 MB): smoke 357 / 357; `node --check` of the extracted main script; `rebuild-check` ok;
+`accept-test --sources` and `--html` per file: integ-ratings 6 / 6, integ-loads 5 / 5, integ-triaxial 3 / 3, integ-page 4 / 4, integ-identity 3 / 3,
+reptpl 13 / 13, v5x-52-shapes 6 / 6, wp-integrity 7 / 7; `--sources`: methods-register 6, calc-registry 6, v3-ux 16, sidebar-nav 9, v5-names 1,
+report-snapshots 2, platform-reports 6, int-v51 7, int-v51r 9, shell-v5 9, units-sweep 8, units-f47 12, fmt-f47 8, a11y 11, calc-g2 25,
+wellperf-identity 10, wellperf-page 14, review-units-reports 5; int-v5 4 / 5 (IV1 lists only the L2 / L3 stubs now — red until those lanes land);
+`wellperf-validate --html --gate --check` 62 / 62. The five new files and RT5 fail on `v52/w0` (checked in a scratch base worktree). Budgets
+(container Node, best of 10): loads 3 strings × 7 cases ≈ 1.0 ms (20), triaxial envelope ≈ 0.1 ms (5); page render in the harness ≈ 46 ms (the
+Chromium 150 ms budget is for the integrator's sweep); the fixture's integrity record 651 B (24 kB); Quick Report snapshot of the page ≈ 16.5 kB (60).
+`gui-sweep --route integrity --quick` and `--route integrity --mobile` (phone, Metric, decimal comma): 0 findings each (the sweep runs on an empty
+model). A Chromium check of the built page with the fixture well seeded: first render (WTS_nav('integrity')) 51 ms at 1280 px and 44 ms at 390 px
+(budget 150), no page error, no horizontal page scroll at 390 px (scrollWidth = clientWidth), no result box wider than itself.
+Not run here (integrator): the full `accept-test --html --integration`, `gui-sweep --route casing`, help (no help text in this lane).
+
+##### Lane 5.2/L2 — String forces + annulus temperatures (2026-12-05, branch `v52/L2` from `v52/w0`)
+
+Delivered (files owned by the lane only; no shared file edited except the rebuilt Round 9 bundle, the built HTML and www, which the integrator regenerates):
+- `prism-build/49-calc-wp-integ-tsf.js` (replaces the Wave-0 stub; merges into `G.WTS_wp_integrity`, never `NOT_BUILT` on the namespace; removes
+  `'WTS_wp_integrity:tsf'` from `__V5_STUBS`): `stringForces(M, steps, opts)` with the pure `stringForces.kernel(spec)` and `stringForces.buckleOnset`,
+  `annulusTemps(M, step, opts)` with the pure one-depth `annulusTemps.network(spec)`, `steps.fromTestlog(periodIds, opts)` (+ `steps.KINDS`, `steps.MAX` 20),
+  `TSF_CONST`. Methods queued: `integrity.tsf.lubinski`, `.tsf.hammerlindl` (provisional), `.tsf.seal` (assumption), `integrity.buckle.sin`, `.buckle.hel`
+  (provisional) and `integrity.annt.network` (provisional; the register lower-cases keys, so the plan's `integrity.annT.network` is listed as
+  `integrity.annt.network`). No register warning.
+- `prism-build/49-calc-integ-tsfui.js` (replaces the stub; removes `'WTS_integrity_ext.tsf'`): tab ④ as `WTS_integrity_ext.tsf` = {tabHtml(4), render(ctx),
+  act, change, notes, csv, reset} (+ `resHtml(M)`), the four frozen result boxes "Test-string movement", "Packer forces", "Space-out", "Annulus
+  temperatures", the unit-category add-if-absent block (identical to wellperf `_cats()`).
+- Tests (21, every one red on `v52/w0` and green here, `--sources` and `--html`): `integ-tsf` TSF1–TSF10, `integ-annt` ANT1–ANT5, `integ-tsfui` TUI1–TUI6.
+
+Numbers against the fixture (each through the shipped well model `FIXTURE_RECORD` + `FIXTURE_SCALARS` → `WTS_wp_model.read()`, with the fixture's own
+tolerances): T52-AREAS (A_o 9.62113, A_i 7.03093, A_p 12.56637, A_s 2.59019, I 3.43234, r_c 1.388, w 0.67847 — the 9.3 lb/ft nominal weight is found in
+`WTS_tubulars` by OD / ID because the fixture strings have `tubKey: null`); T52-STEP1 ΔL1 −42.7415, ΔL3 −32.5733, ΔL4 −24.84, F_f 62,831.85, n 7,717.32 ft,
+ΔL2 −13.6083, free −113.7632, F1 / F3 / F4 27,677.18 / 21,092.80 / 16,085.10, anchored F_pk 64,855.08 with ΔL2 0; T52-STEP1-BOTTOM F_b −39,260.52 /
+25,594.56, σ_a 9,881.33, σ_θ 27,672.44, VME 32,177.51, SF 2.48621, packer-to-casing 156,700.23; T52-HEAT-FREE +49.68; T52-HEAT-LANDED F_pk −30,142.20,
+ΔL2 −3.1318, n 3,702.22 ft, F4 −32,170.20; T52-SPACEOUT free 113.7632 + 49.68 → 15.6203 ft (governing step1 / heat+60), landed + 20,000 lbf 81.4986 in up,
+0 down → 8.7916 ft, heating F_pk −47,934.31, slack-off Hooke −30.8857 / buckling −1.3788, `SLACKOFF_NEEDS_LOCATOR` on free and anchored; T52-BUCKLE-CRIT
+10,033.26 / 14,189.17; A52-NET t_D 229.603, f(t_D) 3.13264, R [0.00096, 0.25817, 0.00067, 0.06180, 0.35613], ΣR 0.67773, q′ 73.776, T [250, 249.929, 230.882,
+230.833, 226.274, 200], T_A 240.406, U_to 3.3935 (19.269 W/m²·K) — also through `annulusTemps` on the fixture well (radii from the strings, k_e / α / t /
+d_wb from `M.well.heat`). Independent hand checks in the tests: a 2-7/8" × 3-1/2" combination string (cross-over piston, ballooning per section,
+bottom-section buckling, pressure-area top force), a 40° deviated well (TVD hydrostatics and weight, MD lengths), two-casing U per section.
+
+Decisions where the plan leaves the method open (all provisional / recorded here):
+- **Buckling in inclined holes**: ΔL2 uses Lubinski's helical strain r_c²F/(4EI) from zero compressive force at every inclination (exact per grid interval
+  for a linearly falling force; one vertical section = −r_c²F²/(8EIw) with the neutral-point correction); the axial weight per inch is
+  (w_air·ΔTVD + Δp_i·A_i − Δp_o·A_o)/ΔMD. The state none / sinusoidal / helical is reported against F_sin / F_hel at the packer inclination; no shortening
+  is withheld below the onset load (conservative for the seal travel).
+- **Combination strings** (Hammerlindl 1977): a piston force at every cross-over ΔF = Δp_o(A_o,below − A_o,above) − Δp_i(A_i,below − A_i,above) stretching
+  the string above it (the seal bore is "below" at the packer); ballooning ∫(Δp_i A_i − Δp_o A_o)/A_s per section; the effective force is continuous across
+  cross-overs. Two identical rows = one string within 1e-9.
+- **Landed packer**: free upward, anchored downward; slack-off S sets F_pk,set = −S and every step is relative to that state (fixture rule).
+- **Stresses**: the buckling bending stress D·r_c·F/(4I) on both sides of σ_a (larger VME); top VME from the pressure-area top force with Lamé at the THP /
+  casing pressure; SF = Yp / max(VME, 1 psi) (an unloaded set state shows "> 99"); Yp from `integrity.ratings` of the tubing string (Yp_psi or the grade),
+  none → `NO_RATING`, sf null.
+- **Step inputs** (stored shape unchanged; L1's `validateRec` passes `steps` / `annT` through): `q` is a number on the fluid's rate basis or an object
+  `{qo, qw, qg_Mscfd}` (the Test Data Sheet import); a uniform ΔT̄ override exists only as the engine option `opts.dTbar {stepId: °F}` (not stored).
+  `annT.stepId` (the step shown on tab ④) is added to the `annT` object. Default gradients: annulus = the packer fluid; tubing = the packer fluid for set /
+  test / inject / stim / custom, the reservoir fluid column (gas_psift for a gas or condensate well, else oil_psift) for shut-in; a flow step takes the shape
+  p(md) − p(0) of a traverse (`opts.traverse`, else `WTS_state.wellperf.traverse` when the well is solved) anchored at the step's THP, none → `NO_TRAVERSE`
+  and the fluid column; a traverse taken from the solved Well Performance result (its own operating rate) adds the info warning `TRAVERSE_SHAPE`.
+  The engine never runs a solve (budget).
+- **Temperatures**: set / test / shut-in / custom = the static geotherm (custom with THT: linear THT → geotherm at the packer); flow = `WTS_wp_well.relax`
+  at q (fallback linear or static, `NO_FLOW_TEMP`). **Partly V52-D5**: a model in heat mode `enthalpy` also gets the relaxation profile per step
+  (`enthalpy()` needs a traverse at the step's rate, which the engine does not solve) with the warning `ENTHALPY_AS_RELAX`; inject / stim = `WTS_wellbore.flowingTemp` direction 'inject' from tInj_F with w = q × 350.17 × SG
+  (packer fluid) / 24 and c_p 1.0 (water, ASSUMED). ΔT̄ is the length-weighted mean of T_step − T_set (100 ft grid + string / survey breaks).
+- **Annulus temperatures**: the plan's test "as the annulus R → 0 the network U tends to the relax U" is read as (a) with a k_ann that makes the network
+  wellbore resistance 1/(2π r_to U) of `relax` (its own r_to and U), the network heat loss per ft equals relax's w·c_p·(T_f − T_ei)/A to 1e-9, and (b)
+  k_ann → ∞ gives U = 1/(2π r_to (R_tubing + R_casing + R_cement)) (ANT3). The relax r_to is the length-weighted OD of the flow path, slightly above the
+  tubing OD on the fixture well (the casing below the tubing), so the two U values are not identical by construction. Annuli B / C appear where a further
+  casing covers the depth (fluid-filled, k_ann.B / .C); cement from the outermost string to the hole (d_wb = `heat.dwb_in`, else the largest OD). The
+  layers table = one row per completion section (an interval's midpoint decides its section), U on the model's `Ubasis` (U_ti = U_to·r_to/r_ti), k_e
+  from `heat.ke`, at most 20 rows; written to `geo.layers` (other `geo` keys kept, the single U unchanged) only by the button.
+- **UI contract** (read on the 5.2/L1 WIP page, `49-calc-integrity.js`: tabs switch input panes, results in `#ig_res`, ctx = {model, loads, triaxial,
+  state, box(name), units}, `data-act` dispatched to every extension first): `render(ctx)` takes `ctx.model` (else `WTS_wp_model.read()`) and fills
+  `ctx.box('tsf')` (`#ig_res_tsf`, so the four result boxes reach the report); without a host box it fills `#ig_tsf_res`, the fallback container of
+  tabHtml(4), which stays empty otherwise; it returns `{html}`. Actions `tsf-add`, `tsf-del` (+ `data-tsf-i`), `tsf-defaults`, `tsf-layers`; `act` returns
+  false for every other action and `change(el)` for every control outside `ig_tsf_*`. The input cards carry `data-no-persist` (the host autosave skips them,
+  `__isPersistableCtrl`); they are refilled from the stored record in display units on every render. "Steps from the Test Data Sheet" is the page's
+  button (`data-act="steps"`, tab ①, §5.2.8); tab ④ has none. Note for 5.2/L1: that action writes `r.steps` alone, so the set step is replaced; the
+  engine then adds a balanced default set step (0 psig both sides, the static geotherm) — keeping the user's set step would match the tab ④ table better.
+  The rate column is shown in the units of its basis (`liquidRate` m³/d for liquid wells and injection, `gasRateSmall` Sm³/d for gas wells) and stored
+  canonical; the heat loss per length is converted by hand (1 Btu/hr·ft = 0.961519 W/m, no 22-units category). `.wp-v` / `.wp-tw` / `.btn-sm` are the
+  Well Performance / host classes; the integrator checks their styling on this page in the GUI sweep.
+
+Gates run by the lane: `node --check` of the extracted main script; smoke 357 / 357; `rebuild-check.js` ok (Round 9 rebuilt, LF, www synced);
+`accept-test --sources` and `--html`: `integ-tsf` 10 / 10, `integ-annt` 5 / 5, `integ-tsfui` 5 / 5, `v5x-52-shapes` 6 / 6, `v5-shapes` 8 / 8, `v5-names` 1 / 1,
+`methods-register` 6 / 6, `wp-integrity` 7 / 7, `calc-registry` 6 / 6, `units-f47` 12 / 12, `units-sweep` 8 / 8, `fmt-f47` 8 / 8, `a11y` 11 / 11, `v3-ux` 16 / 16 (these
+scan the routed page, which is still L1's; run again at integration); `int-v5` 4 / 5 (IV1 red by design: the L1 / L3 stubs `WTS_integrity_ext.apb`, `integrity page`,
+`WTS_wp_integrity:apb`, `WTS_wp_integrity:loads` remain; the two L2 names are gone). Budget: string forces ≈ 0.7 ms per step with the relaxation
+profile (budget 15 ms). Not run (integrator gates): the full `--integration` run, `wellperf-validate`, help, `gui-sweep`. The committed generated files (`well-testing-app.html`,
+`combined-round9.js`, `ios-app/www/index.html`) will conflict with L1 / L3: the integrator regenerates them; the plan records and PROJECT-NOTES merge by union.
+
+##### Lane 5.2/L3 — Annulus pressure build-up (2026-12-05, branch `v52/L3` from `v52/w0`)
+
+Owner decisions at their defaults (O52-5 no worked example → every row provisional; O52-6 B_w range 260 °F / 5,000 psia with `PROPS_EXTRAPOLATED`,
+constant mode as the option). Files: `49-calc-wp-integ-apb.js` (engine, replaces the stub), `49-calc-integ-apbui.js` (tab ⑤, replaces the stub),
+tests `integ-apb` (AP1–AP10) and `integ-apbui` (AU1–AU6, AU3b). No other source file edited; Round 9 rebuilt, www synced.
+
+Built: `WTS_wp_integrity.apb(model, chain, opts)` merged into the 5.0 namespace (helpers on the function: `apb.props`, `apb.compliance`,
+`apb.geometry`, `RANGE`, `LIMITS`); annulus A / B / C volumes from the strings (tapered strings by depth segment, A to the packer — integrity packer,
+else `lift.gl.packerMd`, else the tubing bottom with `NO_PACKER`; B / C between surface casings to the shallower shoe, `VOLUME_TO_SHOE`), a user
+volume overrides; thin-wall compliance (the csys convention, volume-weighted), Lamé (plane stress, ν 0.30) and off; water / brine α and c by central
+differences of `WTS_wellbore.rhoAt` (B_w ∝ 1/ρ) at the annulus mean pressure, pressure-stepped midpoint march (≤ 2 °F, ≤ 100 psi); entered α / c =
+the exact linear form; base oil / custom without α / c → `NEEDS_PROPS` (no invented defaults); chain heat / step / bleed / top-up with the state
+carried (a vacuum void is filled by the next heating before the pressure rises); the 0 psig floor (assumption); gas cap by bisection (real gas via
+`WTS_gaspvt_z`, `opts.gas.z:'ideal'`, z = 1 + `Z_IDEAL` when unavailable; a sealed gas cap may go sub-atmospheric, no floor); open annulus; limits = the
+5.0 `compute()` MAASP of the same annulus (reused — a spy test proves it), the outer burst and inner collapse from 5.2/L1 `ratings()` when built,
+else the stored `integrity.ratings` rows through the 5.0 `rating()`; allowable = min(MAASP, burst / DF_b, collapse / DF_c); four register entries
+(`integrity.apb`, `.apb.water`, `.apb.gascap` provisional, `.apb.vacuum` assumption). Tab ⑤ extension `WTS_integrity_ext.apb` (+ `worst()`, `last()`
+for the page summary): set-up scalars `ig_apb_p0` / `ig_apb_t0` / `ig_apb_gasz` / `ig_apb_gassg` (page values, autosaved), the model-backed annuli /
+chain card (`data-no-persist`, written only through `WTS_integrity_page.write({apb})`), rbox "Annulus pressure build-up" with ✓ / ⚠ / ✗ lines,
+Metric / decimal-comma conversions (α 1/°F ↔ 1/°C here), CSV, Notes.
+
+Numbers against the fixture (all inside its tolerances): P52-RIGID 8,000.000; P52-BALLOON c_ann 1.04609422e-6, 5,993.631; P52-CHAIN 5,993.631 →
+1,000 (bleed 4.165781 bbl) → 0 (unfloored −4,993.631, vacuum, top-up 4.165781); P52-GASCAP 33.00295 ideal / 32.91128 with c_f + ballooning (real gas
+32.8918, equal to an independent bisection on `WTS_gaspvt_z`); P52-WPROPS α 2.77825e-4, c 3.19502e-6, no warning; P52-EXTRAP warned at 5,001 psia and
+261 °F; P52-MAASP-CHECK rigid fail, ballooned ok, margin 534.37. Hand checks: A volume 263.631 bbl; B volume and compliance; tapered compliance;
+Lamé hand value and its thin-wall limit; correlation march 60 °F from 120 °F = 4,264.89 psi against a converged 4,265.01 (RK2 0.05 °F reference within
+0.5 psi). Budget: 3 annuli × 20 steps on the correlation ≈ 9 ms (≤ 20 ms).
+
+Deviations from the plan text:
+- **Verdict near the limit (L3-1).** §5.2.8 says `warn` above 90 % of the limit, but the frozen fixture P52-MAASP-CHECK pins 5,993.63 against 6,528
+  (91.8 %) as `ok`. The fixture wins: the verdict stays `ok` and the closeness is a `NEAR_LIMIT` warning (⚠ line). `warn` is used when the 5.0 MAASP
+  of the annulus is not entered (ratings only), when the properties were extrapolated, or when a defaulted initial temperature matters.
+- **Chain shared by the annuli (L3-2).** The frozen storage has one `apb.chain` and no per-annulus field, so every chain item applies to every annulus
+  (a bleed bleeds each to `to_psig`); the engine also takes `dT` as `{A, B, C}`. No field was added to the stored rows.
+- **Initial state (L3-3).** The stored schema has no initial pressure / temperature; they are page scalars (`ig_apb_p0`, `ig_apb_t0`) passed as
+  `opts.p0_psig` / `opts.T0_F`; without T0 the engine takes the 5.2/L2 `annulusTemps` of the `set` step, else the static geotherm mean over the annulus,
+  else 100 °F with `T0_DEFAULT` (only when it matters: correlation props or a gas cap). The gas-cap atmosphere is `opts.patm_psia` (default 14.696;
+  P52-GASCAP uses 14.7).
+- **Linear increments on a fixed reference volume (L3-4).** The fixture's chain (bleed and void = V·(c_f + c_ann)·Δp with V = 200) is the incremental
+  linear model on the reference volume; a gas cap is solved on the current volumes (P52-GASCAP); a sealed gas cap is not floored.
+- **5.2/L1 and 5.2/L2 are stubs on this branch.** `ratings()` / `annulusTemps()` are looked up at call time (a `NOT_BUILT` stub = absent); a `step`
+  item says `MISSING_ENGINE` until 5.2/L2 lands (tested with a fake of the §5.2.4 shape); the integrator's cross-lane test should run AP7 / AP9
+  again with the real L1 / L2.
+- Not modelled (Notes): annuli uncoupled, steady temperatures, rigid cement / formation, no leak-off at an open shoe, no steel thermal expansion;
+  salinity does not change α / c in the B_w correlation.
+- **MAASP input mapping (L3-5).** The engine computes the 5.0 limits exactly as the Well Performance ① card does (its `_annSpec`: a catalogue
+  `outer_key` / `outer_grade` becomes the outer string, the record's `fgSource: 'dfit'` the shoe gradient source, rows without `G_ann_psi_ft`
+  skipped), then `compute(null, {annuli})`; calling `compute(M)` on the raw rows would drop a catalogue-key burst limit (non-conservative).
+- **Low-pressure water compressibility (L3-6, for the owner with O52-6).** The B_w correlation gives c = 9.0e-7 1/psi at 500 psia / 150 °F
+  (7.0e-7 at 100, 1.16e-6 at 1,000, 1.79e-6 at 2,250, 3.20e-6 at 5,000 psia) — about a third of the usual ≈ 3e-6 at shallow annulus pressures,
+  so the correlation build-up per °F is higher there than with typical constant values (conservative for the pressure, but a reason to confirm the
+  correlation's validity before relying on it; constant mode is the alternative).
+
+Cross-lane notes for the integrator: the extension is self-contained — `tabHtml(5)` builds the set-up card with the default p0 / T0 text, so the
+page host must mount it once per page render and let the host autosave restore `ig_apb_*` (re-calling `tabHtml` later resets the two scalars
+to their defaults until the restore); `X.apb.worst()` is the value for `WTS_state.integrity.apb.worst`; `ratings()` is called with
+`{od_in, id_in, wall_in, Yp_psi, burst_psi, collapse_psi, tension_lbf}` from the stored row; `annulusTemps(M, step)` is called with the stored
+`set` step or a synthetic `{id:'set', kind:'set'}` for the initial temperature, and the annulus mean is taken from its `tAt(md)` over the annulus
+depth range (`tMean` as the fallback).
+
+Tests: 17 (plan "≈ 25"), by plan item — P52-RIGID / BALLOON AP2; P52-CHAIN AP3; chain order AP4; P52-GASCAP + real gas AP5; P52-WPROPS /
+EXTRAP, constant vs correlation, brine, NEEDS_PROPS, PROPS_PARTIAL AP6; P52-MAASP-CHECK, 5.0 limits reused (spy) and the card mapping,
+needsRating, NEAR_LIMIT, L1 ratings AP7; volumes / compliance / Lamé AP8; step items, open annulus, bad input AP9; budget AP10; contract and
+register AP1; UI AU1–AU6 + AU3b (each test holds several plan checks).
+
+Gates: `integ-apb` 10 / 10 and `integ-apbui` 7 / 7 (`--sources` and `--html`; all red on the base sources); smoke 357 / 357; `node --check` ok;
+`rebuild-check` ok; `v5x-52-shapes` 6 / 6, `v5-shapes` 8 / 8, `methods-register` 6 / 6, `v5-names` 1 / 1, `wp-integrity` 7 / 7, `fmt-f47` 8 / 8,
+`units-f47` 12 / 12, `units-sweep` 8 / 8, `a11y` 11 / 11, `v3-ux` 16 / 16, `calc-registry` 6 / 6, `int-v51` 7 / 7; `perf-budget` ok (+71,372 B html
+and www vs `v52/w0`, within +10 %); `int-v5` IV1 still red by design (now lists only the L1 / L2 names).
+
+
+
+##### Integration and release record (2026-12-05, branch `v52/int` from `70725a1`)
+
+Merged with --no-ff in the plan order: `v52/w0`, `v52/L1`, `v52/L2`, `v52/L3`. Conflicts only in PROJECT-NOTES.md and these records (union);
+the lanes' source file sets were disjoint and every lane source / test file equals its lane copy (checked per file against `v52/w0`), every
+added line of each lane's plan record and notes is in the result. No host patch script in 5.2 (X-D8); the seven existing patches re-applied with
+`--apply` are no-ops ("already"). Round 9 rebuilt (LF), www synced. Owner decisions O52-1 … O52-9 and XO-1 at their defaults.
+
+Seams found by `int-v52` (new, 5 tests) on the fixture well with steps and an APB chain — each lane had tested against stubs:
+- **I-1** the APB result box sat in the hidden tab-⑤ input pane: not in `#ig_res`, not in the report or the Well Integrity Check template, and
+  `WTS_state.integrity.apb.worst` stayed null. `WTS_integrity_ext.apb.render(ctx)` now moves `#ig_apb_res` into `ctx.box('apb')` and sets
+  `ctx.state.apb.worst`; the Integrity summary lists the worst annulus.
+- **I-2** an extension's write through `WTS_integrity_page.write` looked like "another writer" to the page, which then ran every `reset()`;
+  L3's `reset()` wrote empty APB rows, so the first edit on tab ⑤ wiped the chain (and a project open would have wiped the opened rows). The writer
+  marks its own writes (`WTS_integrity_page.busy`), the page skips reset / repaint for them, and `apb.reset()` drops its cache only (AU6 updated).
+- **I-3** one Notes box cut at 590 characters dropped the test-string and APB lines mid-sentence, and the APB box's own Notes (≈ 700) exceeded the
+  report's 600-character note limit. Notes are packed whole into boxes of ≤ 580; an extension with `ownNotes:true` (apb) is not repeated.
+- **I-4** the extension slots followed name order (apb before tsf), breaking the frozen box order; slots now follow `ext.tab` (tsf 4, apb 5).
+- **I-5** the extension tables were not scroll-wrapped / `.wp-tw` was scoped to `#wp_root`: tables wrapped, `#ig_root .wp-tw` / `.wp-v` styles added;
+  tsf verdict lines carry their colour (v3-ux); the tsf note "seal margin 2 ft" is converted in Metric (units-f47 UA10).
+- **I-6** "Steps from the Test Data Sheet" replaced the user's set step: the copied periods now replace the other steps and the set step is kept.
+- **I-7** a tab-⑤ set-up scalar (ig_apb_p0 / t0 / gasz / gassg) refreshed only the APB box, so the summary row and `apb.worst` went stale (also after
+  the autosave restore); on the page it now recalculates through `calcIntegrity()` (int-v52 I52-2).
+Lane tests adjusted to the integrated page: integ-page IP1 / IP2 (all ten boxes in frozen order, Notes per box), integ-tsfui TUI1 / TUI6 (inline
+colour styles), integ-apbui AU6 (reset semantics).
+
+Review fixes (5.2 review, new test `integ-review52` IR1–IR5; integ-tsfui TUI4 adjusted to the rate unit):
+- **R-1** tapered tubing: the load cases hung each section from its own bottom. `loads()` now gives each tubing section the connected sections
+  below it (`P.below`, top of the next within 1 ft): F(z) = own weight + the weight below + the cross-over terms p·ΔA_o − p·ΔA_i at the landing
+  gradient − p·A_s of the deepest section — the set-step arithmetic of tsf `trueTop`. 3-1/2" 9.3 over 2-7/8" 6.5, L80, packer 10,000 ft:
+  69,156.6 lbf at the surface (was 40,708.3), equal to `stringForces` set-step top.Fa; a single section is unchanged (IL2). FeffTop sums the chain.
+- **R-2** buckling onset: F_sin = 2√(E·I·w_b·sinθ / r_c) now takes the full buoyed weight w_b (iv.w / cosθ; at θ > 89.4° from the fluid gradients
+  of the nearest interval above), not its axial component; `geom.wb` added, iv.w stays in the ΔL2 integral; vertical wells unchanged.
+- **R-3** a live unit switch rebuilds the tab-④ pane from `tabHtml(4)` (headers, rate units, k labels).
+- **R-4** the SITHP Test Data Sheet choice is stored in the well model (`integrity.loads.sithpFrom`, 'testlog:<id>', cleaned in `_clean52`); a lost
+  period stays listed "not found" and the summary warns SITHP_PERIOD_MISSING. Found on the way: the page read the shut-ins with
+  `WTS_testlog.compute()` (no rows → "rows must be an array"), so with the shipped engine no period was offered; it now computes the stored
+  rows (IR4 uses a stubbed WTS_testlog_store with the same load() shape as the page's store).
+- **R-5 … R-12** display: the Well Performance integrity row built at display time in the display units / number format; Test Data Sheet rates with
+  their units (converted); movement headers with the length unit and "Packer-force stretch"; Notes design factors as edited; Inputs-used rows in the
+  Integrity summary (load cases, design factors, packer, fluids, steps, APB annuli) so the report has the inputs whatever tab is open (no new
+  result box: the frozen RBOX_TITLES stay); triaxial plot tick labels, backing store = CSS width × devicePixelRatio, font kept at its CSS size;
+  ratings box force unit and OD / ID in the number format; the "Steps from the Test Data Sheet" texts point to tab ② (tsf empty state, welltest guide,
+  start task; +12 B help text, 398,920 of the 398.92 kB cap); the integrity reviewedSrc restamped.
+- **R-13** casing shots re-taken for the hub (view d + p): images 8,180,962 of 8,270,000 B. **R-14** the Notes box limit is 580 in the records.
+
+
+Help (O52-1 default, measured need, no new shots): the `integrity` guide (welltest routes, GUIDE_PENDING empty), the casing step through the hub,
+two tasks (integ, apb; the task limit 10–18 → 10–20) and four glossary terms (ballooning, fictitious force, slack-off, seal travel). Measured +4,475 B
+welltest (cap 37.26 → 41.74 kB), +1,236 B start (23.1 → 24.34 kB), SUM_CAP 393.2 → 398.92 kB (398,908), GZIP_CAP 136.5 → 138.45 kB (138,361) —
+below the plan estimate. Shots re-taken because the pages changed (home phone view: the hub; release notes d + p): images 8,173,876 of 8,270,000 B.
+
+Release: RELEASE_NOTES v5.2 (2026-12-05, "Test string and well integrity", both platforms, 8 items), #appVersionLabel fallback, MARKETING_VERSION
+(both lines) and VERSION_BASE (both ci_post_clone.sh copies) 5.2. Gates on the built HTML: see PROJECT-NOTES 5.2 (accept-test 3,015 unique / 295
+files, 3,006 pass at 6144 MB, help-shots.test.js 8 / 9 alone at 8192 MB (NOT green: the known in-test spawn OOM, as at 5.1), help-shots --check ok; validators, goldens, layout,
+publish, perf-budget, sweeps ok; wts-sim-perf NOT green: 1.055 / 1.057 / 1.066 against 1.05, the unchanged 5.1 tree 1.069 at the same time — machine noise). No new DB migration; build-live ok.
 
 ---
 

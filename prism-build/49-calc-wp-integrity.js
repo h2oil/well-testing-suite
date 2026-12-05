@@ -108,6 +108,34 @@
         if (gov && gov.psi < 0) warnings.push(_w('MAASP_NEGATIVE', 'Annulus ' + name + ': the governing limit is negative — the annulus fluid alone exceeds it.'));
         return { name: name, G_ann_psi_ft: G_ann, limits: limits, governing: gov ? gov.kind : null, maasp_psi: gov ? gov.psi : null, errors: errs };
     }
+    // 5.2/L1 (V52-D3): the I1 rating of the bounding strings is taken ONLY when the 5.2 'ratings' sub-key is present; an entered annulus value
+    // (outer burst, outer catalogue key / grade, inner collapse) always wins. Annulus A = production casing outside / tubing inside, B = the next
+    // casing outside / production casing inside … (strings at the surface ordered by ID). Without integrity.ratings the specs pass unchanged.
+    function _annStrings(model) {
+        var S = model && model.well && Array.isArray(model.well.strings) ? model.well.strings : [], idx = [];
+        S.forEach(function (s, i) { if (_isObj(s) && _num(s.id) > 0 && (_num(s.topMd) || 0) <= 1e-6) idx.push(i); });
+        idx.sort(function (a, b) { return S[a].id - S[b].id; });
+        return idx;
+    }
+    function fromRatings(model, specs) {
+        var I = model && _isObj(model.integrity) ? model.integrity : null;
+        if (!I || !Array.isArray(I.ratings) || !I.ratings.length || typeof NS.pipeFor !== 'function') return specs;
+        var order = _annStrings(model);
+        return specs.map(function (a, j) {
+            var inner = order[j], outer = order[j + 1], s = Object.assign({}, a);
+            if (outer != null && _num(a.outer_burst_psi) == null && !a.outer_key && !a.outer_grade && !_isObj(a.outer)) {
+                var Po = NS.pipeFor(model, outer), row = Po && Po.ratingRow;
+                if (row && Po.rating && Po.rating.ok && Po.rating.burst_psi > 0) {
+                    s.outer = Po.rating.burstSource === 'barlow' ? { od_in: Po.od_in, wall_in: Po.wall_in, Yp_psi: Po.rating.Yp_psi } : { burst_psi: Po.rating.burst_psi, od_in: Po.od_in, wall_in: Po.wall_in };
+                }
+            }
+            if (inner != null && _num(a.inner_collapse_psi) == null && !_isObj(a.inner)) {
+                var Pi = NS.pipeFor(model, inner);
+                if (Pi && Pi.ratingRow && Pi.rating && Pi.rating.collapse_psi > 0) s.inner_collapse_psi = Pi.rating.collapse_psi;
+            }
+            return s;
+        });
+    }
     function compute(model, opts) {
         opts = opts || {};
         var warnings = [], errors = [], src;
@@ -115,6 +143,7 @@
         else if (opts.G_ann_psi_ft != null || opts.ann_ppg != null) src = [opts];
         else { var I = model && _isObj(model.integrity) ? model.integrity : null; src = I && Array.isArray(I.annuli) ? I.annuli : []; }
         src = src.filter(_isObj).slice(0, 3);
+        if (!Array.isArray(opts.annuli) && opts.G_ann_psi_ft == null && opts.ann_ppg == null) src = fromRatings(model, src);
         if (!src.length) return { ok: false, errors: ['no annulus entered'], warnings: [], annuli: [], verified: false, provisional: PROVISIONAL, label: LABEL };
         var annuli = src.map(function (a, i) { var r = _annulus(a, i, warnings); errors = errors.concat(r.errors); delete r.errors; return r; });
         return { ok: annuli.some(function (a) { return a.governing; }), errors: errors, warnings: warnings, annuli: annuli, verified: false, provisional: PROVISIONAL, label: LABEL };
@@ -147,6 +176,36 @@
     }
 
     // A52-1 delegate: a plain JSON object ≤ 24 kB; known numbers cleaned, unknown sub-keys pass through unchanged
+    // 5.2/L1 (W0-C3): the 5.2 sub-keys are cleaned in place, never normalised or filled: a numeric field is coerced (a number string → number,
+    // anything else → null), an enum outside its values is dropped, a wrong shape (an object where an array belongs, or the reverse) is removed
+    // with INTEGRITY_52_SHAPE; v52, unknown keys and the shapes of the other lanes' sub-keys (steps / apb / annT) pass unchanged.
+    var NUM52 = { df: ['burst', 'collapse', 'tension', 'triaxial'], fluids: ['packer_ppg', 'mudBehind_ppg', 'backup_psift', 'gas_psift', 'oil_psift'],
+                  packer: ['md', 'bore_in', 'slackoff_lbf', 'margin_ft'], loads: ['pTest_psig', 'pInj_psig', 'sithp_psig', 'evacTo_ft', 'tocMd'] };
+    var ENUM52 = { fluids: { backup: ['pore', 'fluid'] }, packer: { type: ['free', 'anchored', 'landed'] } };
+    var RATING_NUM = ['str', 'Yp_psi', 'burst_psi', 'collapse_psi', 'tension_lbf', 'lbft'], RATING_SRC = ['barlow', 'user', 'table'];
+    function _clean52(o, warnings) {
+        var bad = [];
+        Object.keys(NUM52).forEach(function (k) {
+            if (!(k in o)) return;
+            if (!_isObj(o[k])) { delete o[k]; bad.push(k); return; }
+            NUM52[k].forEach(function (f) { if (f in o[k] && o[k][f] !== null && typeof o[k][f] !== 'number') o[k][f] = _num(o[k][f]); else if (f in o[k] && typeof o[k][f] === 'number' && !_fin(o[k][f])) o[k][f] = null; });
+            var en = ENUM52[k]; if (en) Object.keys(en).forEach(function (f) { if (f in o[k] && en[f].indexOf(o[k][f]) === -1) delete o[k][f]; });
+        });
+        if ('loads' in o && _isObj(o.loads) && 'use' in o.loads && !Array.isArray(o.loads.use)) delete o.loads.use;
+        // the SITHP source choice of the Well Integrity page ('testlog:<period id>'; 5.2 review fix): a string of that form, else dropped
+        if ('loads' in o && _isObj(o.loads) && 'sithpFrom' in o.loads) { var sf = o.loads.sithpFrom; if (typeof sf === 'string' && /^testlog:./.test(sf)) o.loads.sithpFrom = sf.slice(0, 48); else delete o.loads.sithpFrom; }
+        if ('ratings' in o) {
+            if (!Array.isArray(o.ratings)) { delete o.ratings; bad.push('ratings'); }
+            else o.ratings = o.ratings.filter(_isObj).slice(0, 20).map(function (r) {
+                RATING_NUM.forEach(function (f) { if (f in r && r[f] !== null && typeof r[f] !== 'number') r[f] = _num(r[f]); else if (f in r && typeof r[f] === 'number' && !_fin(r[f])) r[f] = null; });
+                if ('source' in r && RATING_SRC.indexOf(r.source) === -1) delete r.source;
+                if (r.grade != null) r.grade = String(r.grade).replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+                return r;
+            });
+        }
+        ['steps', 'apb', 'annT'].forEach(function (k) { if (k in o && o[k] !== null && (k === 'steps' ? !Array.isArray(o[k]) : !_isObj(o[k]))) { delete o[k]; bad.push(k); } });
+        if (bad.length) warnings.push(_w('INTEGRITY_52_SHAPE', 'integrity: ' + bad.join(', ') + ' had the wrong shape and was not kept'));
+    }
     var ANN_NUM = ['G_ann_psi_ft', 'ann_ppg', 'G_back_psi_ft', 'G_in_psi_ft', 'bottom_tvd_ft', 'shoe_tvd_ft', 'FG_psi_ft', 'DF_burst', 'DF_collapse', 'wellhead_psi', 'outer_burst_psi', 'inner_collapse_psi'];
     function validateRec(rec) {
         if (!_isObj(rec)) return { ok: false, rec: null, warnings: [_w('INTEGRITY_BAD', 'the integrity record is not an object')] };
@@ -154,7 +213,8 @@
         if (o.v == null) o.v = 1;
         if (Array.isArray(o.annuli)) o.annuli = o.annuli.filter(_isObj).slice(0, 3).map(function (a) { ANN_NUM.forEach(function (k) { if (k in a) a[k] = _num(a[k]); }); if (a.name != null) a.name = String(a.name).replace(/[\u0000-\u001f<>]/g, '').slice(0, 12); return a; });
         if (Array.isArray(o.scp)) o.scp = o.scp.filter(_isObj).slice(0, 500).map(function (r) { ['t_h', 'p_psig', 'vol_bbl'].forEach(function (k) { if (k in r) r[k] = _num(r[k]); }); if (r.event != null) r.event = r.event === 'bleed' ? 'bleed' : 'reading'; return r; });
-        var bytes = JSON.stringify(o).length;
+        _clean52(o, warnings);
+        var bytes = Math.max(JSON.stringify(o).length, JSON.stringify(rec).length);
         if (bytes > CAP_BYTES) return { ok: false, rec: null, bytes: bytes, warnings: [_w('INTEGRITY_TOO_BIG', 'integrity: ' + Math.round(bytes / 1024) + ' kB is above the 24 kB limit — not kept')] };
         return { ok: true, rec: o, bytes: bytes, warnings: warnings };
     }
@@ -173,8 +233,8 @@
     reg({ key: 'integrity.maasp', module: 'wellperf', title: 'Annulus pressure limits (screening MAASP): shoe, burst, collapse, wellhead', status: 'provisional', kind: 'method',
         source: 'limit at surface = min(rating / DF − hydrostatic difference, (FG − G_ann)·TVD_shoe, wellhead rating) — screening arithmetic, no published worked example', test: null, usedBy: ['wellperf'], isDefault: false,
         note: 'design factors burst 1.1 / collapse 1.0 ASSUMED and editable; screening — not a design certification' });
-    reg({ key: 'integrity.df', module: 'wellperf', title: 'Integrity design factors burst 1.1 / collapse 1.0', status: 'assumption', kind: 'assumption',
-        source: 'engineering choice (editable)', test: null, usedBy: ['wellperf'], isDefault: true });
+    reg({ key: 'integrity.df', module: 'wellperf', title: 'Integrity design factors burst 1.10 / collapse 1.00 (MAASP card); tension 1.30 on body yield / triaxial 1.25 (Well Integrity load cases)', status: 'assumption', kind: 'assumption',
+        source: 'engineering choice (editable; O52-3)', test: null, usedBy: ['wellperf', 'integrity'], isDefault: true });
 
     // ── the Well Performance card (step ①) ──────────────────────────────────────────────────────────────────────────────────────
     function _ui() { var P = G.WTS_wellperf_page; return P && P.ui ? (typeof P.ui === 'function' ? P.ui() : null) : null; }
@@ -221,11 +281,34 @@
             '<div class="wp-tw"><table class="dtable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
             '<div class="fg"><div class="fg-item"><label for="wpv_int_fgsrc">Fracture gradient source</label><select id="wpv_int_fgsrc"><option value="entered"' + (R.fgSource !== 'dfit' ? ' selected' : '') + '>Entered</option><option value="dfit"' + (R.fgSource === 'dfit' ? ' selected' : '') + '>DFIT closure gradient (provisional)</option></select></div>' +
             '<div class="fg-item"><label for="wpv_int_scp">Sustained casing pressure log (time h, pressure ' + _esc(_lab(U, 'pressureG', 'psig')) + ', bleed)</label><textarea id="wpv_int_scp" rows="3" placeholder="0 850&#10;0.5 120 bleed&#10;24 610">' + _esc(_scpText(U, R.scp)) + '</textarea></div></div>' +
-            '<div id="wpv_int_res">' + resHtmlInner() + '</div></div>';
+            '<div id="wpv_int_res">' + resHtmlInner() + '</div><div class="rp-skip" id="wpv_int_link">' + _linkHtml() + '</div></div>';
+    }
+    // 5.2/L1 (V52-D11): one link to the Well Integrity page and, once that page has computed, one verdict row read from WTS_state.integrity
+    // (no recompute). Both sit in an .rp-skip box, so the Well Performance report and its snapshot are unchanged.
+    var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', none: 'no load case' };
+    // the governing row in the display units and the app number format, built here from the raw fields (5.2 review fix); g.text is the fallback
+    var GOV_CASE = { tleak: 'Tubing leak', test: 'Annulus pressure test', gts: 'Gas to surface', inj: 'Injection', shut: 'Shut-in on oil', evac: 'Full evacuation', tubEvac: 'Tubing evacuated' };
+    var GOV_KIND = { burst: 'burst', collapse: 'collapse', axial: 'axial', tri: 'triaxial (von Mises)' };
+    function _govText(g) {
+        var U = _ui();
+        if (!g || !GOV_CASE[g.case] || !GOV_KIND[g.kind] || !_fin(g.md)) return g && g.text ? String(g.text) : '';
+        var f = function (v, d) { return (U && typeof U.fmt === 'function') ? U.fmt(v, d) : String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)); };
+        return GOV_CASE[g.case] + ', ' + GOV_KIND[g.kind] + ' at ' + f(_dv(U, g.md, 'length'), 0) + ' ' + _lab(U, 'length', 'ft') + ' MD' +
+            (g.sf == null || !_fin(g.sf) ? ' (' + (g.kind === 'collapse' ? 'collapse rating' : g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed)' : ', SF ' + f(g.sf, 3));
+    }
+    function _linkHtml() {
+        var S = G.WTS_state && G.WTS_state.integrity, row = '';
+        if (S && S.ts && S.verdict) {
+            var g = (S.governing || [])[0];
+            row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(S.verdict === 'needsRating' && S.needText ? '⚠ ' + S.needText : (VERD_TXT[S.verdict] || S.verdict)) +
+                (g ? ' — ' + _esc(_govText(g)) : '') + '</span></div>';
+        }
+        return row + '<button type="button" class="btn btn-sm" data-act="gointegrity" id="wpv_int_go">Open Casing &amp; Integrity</button>';
     }
     function resHtmlInner() {
         var U = _ui(), R = _rec();
         var anns = (R.annuli || []).map(function (a) { var s = _annSpec(a); if (R.fgSource === 'dfit') s.FG_source = 'dfit'; return s; });
+        if (Array.isArray(R.ratings) && R.ratings.length) anns = fromRatings(_model(), anns);   // 5.2: the I1 ratings, only when that sub-key exists
         var C = compute(null, { annuli: anns.filter(function (a) { return a.G_ann_psi_ft != null; }) }), S = (R.scp && R.scp.length) ? sustained(R.scp) : null;
         var h = '<div class="rbox"><div class="rbox-title">Annulus limits at surface — ' + _esc(LABEL) + '</div>';
         if (!C.ok && !(C.annuli || []).length) h += '<div class="rrow"><span class="rl">Status</span><span class="rv">enter an annulus fluid gradient and at least one limit</span></div>';
@@ -287,6 +370,7 @@
         var fs = _byId('wpv_int_fgsrc'); if (fs && fs !== ae) fs.value = R.fgSource === 'dfit' ? 'dfit' : 'entered';
         var ta = _byId('wpv_int_scp'); if (ta && ta !== ae) ta.value = _scpText(U, R.scp);
         var box = _byId('wpv_int_res'); if (box) box.innerHTML = resHtmlInner();
+        var lk = _byId('wpv_int_link'); if (lk) lk.innerHTML = _linkHtml();
     }
     function csv() {
         var C = compute(_model()); if (!C.annuli || !C.annuli.length) return null;
@@ -295,7 +379,9 @@
         return L.join('\n');   // one block (the page puts a blank line before each returned item)
     }
     G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};
-    G.WTS_wellperf_ext.integrity = { stepHtml: stepHtml, change: change, render: render, csv: csv };
+    // 5.2/L1: the link button goes through the page's data-act route (WTS_wellperf_ext[*].act)
+    function act(a) { if (a !== 'gointegrity') return false; if (typeof G.WTS_nav === 'function') G.WTS_nav('integrity'); return true; }
+    G.WTS_wellperf_ext.integrity = { stepHtml: stepHtml, change: change, render: render, csv: csv, act: act };
 })();
 // === SELF-TEST ===
 (function () {

@@ -13,7 +13,7 @@
     "bottomsup": "view-d 1280 800 d1ee07ae,view-p 780 1688 30ce8e82",
     "buildup": "res-d 982 345 be8b6dfd,view-d 1280 800 7c7c4433,view-p 780 1688 782c0c33,well-d 491 635 29e23bee",
     "cablesz": "view-d 1280 800 baad4860,view-p 780 1688 88772be8",
-    "casing": "view-d 1280 800 4f783b8e,view-p 780 1688 8dc6f41e",
+    "casing": "view-d 1280 800 c1155fd4,view-p 780 1688 3c72a40a",
     "chem": "view-d 1280 800 55f18589,view-p 780 1688 34d254e5",
     "cheminj": "res-d 982 635 27e9ce0a,view-d 1280 800 5c0e89e0,view-p 780 1688 55fd0f17",
     "choke": "res-d 982 302 0a1f7fd2,view-d 1280 800 50f5f779,view-p 780 1688 b9728e64",
@@ -41,7 +41,7 @@
     "heater": "view-d 1280 800 42b3abc2,view-p 780 1688 312d542a",
     "help": "view-d 1280 800 bef5e931,view-p 780 1688 60f4ca75",
     "historian": "export-d 982 375 5ad49f30,view-d 1280 800 7793c784,view-p 780 1688 c4ca7b95",
-    "home": "view-d 1280 800 edec9e6f,view-p 780 1688 8880c564",
+    "home": "view-d 1280 800 edec9e6f,view-p 780 1688 10642f08",
     "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 bc80c9bc,view-p 780 1688 7d5fe367",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
     "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 a6457a7e,view-p 780 1688 5ab76d07",
@@ -57,7 +57,7 @@
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 a20ad9dd,view-p 780 1688 c587fd7b",
+    "releasenotes": "view-d 1280 800 078a08e0,view-p 780 1688 804a5753",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -80,7 +80,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8166972;   // total size of the image files (the offline download label)
+  M.bytes = 8180962;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

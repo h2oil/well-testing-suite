@@ -5,6 +5,69 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-05 — v5.2 release: Test string and well integrity
+
+Integration of Wave 0 and the three 5.2 lanes (docs/V5X-PLAN.md §5.2; records §5.2.14) on 70725a1 (5.1 as merged), branch v52/int: v52/w0,
+then v52/L1, v52/L2, v52/L3 with --no-ff. Conflicts only in PROJECT-NOTES and the plan records (union); every lane source / test file equals its
+lane copy. No host patch script in 5.2 (the casing row became the `tubulars` hub "Casing & Integrity" by a host data edit, XO-1); the seven
+existing patches re-applied as no-ops. Round 9 rebuilt (LF), www synced. Owner decisions O52-1 … O52-9 at their defaults. No server change, no DB
+migration, no accounts item.
+
+- Wave 0: fixture `_v5x-52-shapes.js` v5x-52-4 (corrections W0-C1 … C8), stubs, the hub, the one sub-key writer `WTS_integrity_page.write`.
+- **5.2/L1 — ratings, load cases, Well Integrity page** (branch `v52/L1`, docs/V5X-PLAN.md §5.2.14 lane record): `49-calc-wp-integ-loads.js` (Barlow /
+  entered ratings, SITHP source order, the seven load cases with pressure-area axial loads, Lamé + von Mises at the inner wall with dogleg bending
+  218.166·OD·DLS, the triaxial envelope; all provisional, collapse only as entered → "collapse rating needed"), the `integrity` page (tabs ①–⑥, every
+  result box in `#ig_res`, extension host for ④ / ⑤), 5.0 `WTS_wp_integrity` reads the 5.2 ratings only when present + `validateRec` for the 5.2
+  sub-keys + card link / verdict row, the `wellintegrity` template's integrity section; tests integ-ratings / -loads / -triaxial / -page / -identity.
+
+- Lane 5.2/L2 (branch v52/L2): test-string movement and packer forces between the operating steps of a test (`WTS_wp_integrity.stringForces`:
+  piston, ballooning, helical buckling, temperature; free / anchored / landed packers, slack-off with a locator, combination strings, packer-to-casing
+  load, tubing VME / SF) with the seal-travel envelope over all steps (space-out), annulus temperatures on the concentric completion
+  (`annulusTemps`, conduction-only annuli, U per section, explicit "Use these U values on Well Performance"), steps from the Test Data Sheet, and tab ④
+  of the Well Integrity page (`WTS_integrity_ext.tsf`). Every method provisional (D17); fixture T52-* / A52-NET reproduced; tests integ-tsf / integ-annt /
+  integ-tsfui (21). Records: docs/V5X-PLAN.md §5.2.14 "Lane 5.2/L2".
+
+- Lane 5.2/L3 (annulus pressure build-up, docs/V5X-PLAN.md §5.2.8, record §5.2.14 "Lane 5.2/L3"): `WTS_wp_integrity.apb` (49-calc-wp-integ-apb.js)
+  — annulus volumes from the strings, thin-wall / Lamé ballooning, water / brine α and c from the B_w correlation (PROPS_EXTRAPOLATED outside 260 °F /
+  5,000 psia), gas cap, heat / step / bleed / top-up chain with the 0 psig vacuum floor (assumption), limits from the 5.0 MAASP and the burst / collapse
+  ratings; tab ⑤ extension `WTS_integrity_ext.apb` (49-calc-integ-apbui.js). Tests integ-apb (10), integ-apbui (7). All provisional (D17).
+- Integration (seams found by the new int-v52, 5 tests; plan record I-1 … I-6): the APB result box moved from the hidden tab-⑤ pane into
+  `#ig_res` (report, template, `WTS_state.integrity.apb.worst`, summary row); an extension's own write no longer triggers the extensions'
+  `reset()` (L3's reset wiped the stored APB rows; reset now only drops the cache); Notes packed whole into ≤ 580-character boxes (the report's
+  600 limit); result slots follow the tab (frozen box order); `.wp-tw` / `.wp-v` styled on the page, tsf verdict colours, metric seal margin;
+  "Steps from the Test Data Sheet" keeps the user's set step; a tab-⑤ set-up scalar (initial pressure / temperature, gas cap) recalculates the
+  page so the summary row and `WTS_state.integrity.apb.worst` follow it (also after the autosave restore).
+- Help (O52-1, measured need): integrity guide, casing step through the hub, two tasks (limit 10–20), four glossary terms; welltest 37.26 → 41.74 kB,
+  start 23.1 → 24.34 kB, SUM_CAP 393.2 → 398.92 kB (398,908), GZIP_CAP 136.5 → 138.45 kB (138,361). Shots re-taken: home phone, release notes d + p
+  (images 8,173,876 of 8,270,000 B).
+- Review fixes (plan §5.2.14 "Review fixes" R-1 … R-14; new test integ-review52 IR1–IR5): tapered tubing loaded as one connected chain (3-1/2" × 2-7/8"
+  top force 69,156.6 lbf, was 40,708.3; = the test-string set step); buckling onset on the full buoyed weight (geom.wb; 60° and horizontal wells);
+  tab ④ rebuilt on a live unit switch; the SITHP Test Data Sheet choice stored in `integrity.loads.sithpFrom` (the shut-in list called WTS_testlog.compute()
+  without rows, which answers an error, so with the shipped engine it offered no period; it now computes the stored rows); Well Performance integrity row, Test Data Sheet rates, movement headers, Notes design factors, Inputs-used rows in the
+  Integrity summary, triaxial plot ticks / DPR, ratings units / OD format; "Steps from the Test Data Sheet" texts → tab ② (+12 B help, 398,920 of the
+  cap); casing shots re-taken for the hub (images 8,180,962 B). Gates after the fixes (built HTML, LF): smoke 357/357; rebuild-check ok;
+  accept-test --html --integration --workers 1 (8192 MB): 3,020 tests, 3,011 pass — the 9 failures are help-shots.test.js killed by the container
+  memory limit (the whole file alone at 8192 MB was killed twice this time — NOT green; its 8 tests without the in-test spawn pass by --grep, and
+  the spawned check passes on its own: help-shots --check ok, 227 files, 8,180,962 B); build-user-guide --check ok; perf-budget ok (html 14,462 kB,
+  ratio 7.68); Chromium on the built HTML at 1280 px / DPR 1 and 390 px / DPR 3: the triaxial canvas keeps its size over repeated recalcs and a unit
+  switch (898×505 / 882×495 backing for 294×165 CSS px), ticks legible, tab ④ header psig → kPa(g) live, the report holds the plot and the Inputs rows,
+  no page error, no horizontal scroll;
+  wellperf-validate ok; welldyn-validate ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.92 / 2.88); wts-sim-perf passed
+  (both 1.522, ck2 1.020, cushion 1.088, line 0.964, surge 1.011); publish-site --check ok (238 files); build-live + --check ok (306 files).
+- Gates (built HTML, LF): node --check ok; smoke 357/357; rebuild-check ok; accept-test --html --integration --workers 1 (6144 MB): 3,015 unique tests
+  by --list in 295 files, 1,445 s, 3,006 pass — the 9 failures are help-shots.test.js out of heap; alone at 8192 MB 8/9 pass and the one failure is its
+  in-test spawn of a second help-shots --check killed by the container memory limit (as at 5.1); `help-shots --check` on its own: ok (227 files,
+  8,173,876 B). wellperf-validate D17 PASS, 62/62, budgets ok; welldyn-validate D17 PASS, G1–G7 within tolerance, 24/24 (1 skipped); dfit-validate --quick
+  ok; wts-calc-golden --check --time both goldens strict (ratios 3.02 / 2.87); wts-sim-perf pooled median 1.055 / 1.057 against 1.05 on two runs with a
+  parallel agent loaded (load ≈ 1.2) and 1.066 at load 0.8 — NOT green; no simulator file changed since 5.1 and the 5.1 tree (ca3d2f0) reads 1.069
+  on the same machine at the same time, so the miss is the machine, not 5.2 (5.1 recorded 1.044); wts3d-test 147/149 (the two CRLF checks on LF); build-user-guide
+  --check ok; publish-site --check ok; ux-layout-check --web ok (137 checks); perf-budget ok (html 14,451 kB, startup ratio 8.44); gui-sweep --quick
+  integrity, casing, wellperf, welldyn, testlog, home: 0 findings; full sweep integrity, casing incl. Metric / decimal comma / phone: 0 findings;
+  Chromium on the fixture well with steps and an APB chain at 1280 / 390 px, Imperial / Metric / decimal comma: ten result boxes, no page error, no
+  NaN, no horizontal scroll; server build-live + --check ok (306 files); no server test run (no server / 66–69 change).
+
+---
+
 ## 2026-12-05 — v5.1 release: Reporting workbook and run snapshots
 
 Integration of Wave 0 and the two 5.1 lanes (docs/V5X-PLAN.md §5.1; records §5.1-12) on 43a11ca (5.0 as merged), branch v51/int: v51/w0

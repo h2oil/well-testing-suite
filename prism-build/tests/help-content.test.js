@@ -29,8 +29,8 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 23.1, '48-calc-help-overview.js': 10,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 37.26, '48-calc-help-production.js': 69.1, '48-calc-help-livedata.js': 16.03,
+  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 24.34, '48-calc-help-overview.js': 10,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 41.74, '48-calc-help-production.js': 69.1, '48-calc-help-livedata.js': 16.03,
   '48-calc-help-safety.js': 35.21, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 11.98, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.75,
 };
@@ -111,11 +111,17 @@ const CAPS = {
 // the workbook task (tasks 17 → 18, limit 10–18) and two Reports lines in start (+891 B raw / +317 B gzip measured). start 22.2 → 23.1 kB
 // (measured 23,090); SUM_CAP 392.5 → 393.2 kB (measured 393,191; 200 B of the 891 were free); GZIP_CAP unchanged (measured 136,412 of
 // 136,500). Images unchanged (8.27 MB).
-const SUM_CAP = 393.2 * KB, GZIP_CAP = 136.5 * KB;
+// Release 5.2 (integrator, 2026-12-05; docs/V5X-PLAN.md §5.2.11, owner decision O52-1 default — raise by the measured need, no shots):
+// the integrity guide + the casing step through the hub (welltest +4,475 B: 37,232 → 41,707; cap 37.26 → 41.74 kB), two tasks (18 → 20, limit
+// 10–20) and four glossary terms (start +1,236 B: 23,097 → 24,333; cap 23.1 → 24.34 kB); SUM_CAP 393.2 → 398.92 kB (measured 398,908),
+// GZIP_CAP 136.5 → 138.45 kB (measured 138,361). Below the plan estimate (+9.35 / +3.47 kB). Images unchanged (8.27 MB).
+const SUM_CAP = 398.92 * KB, GZIP_CAP = 138.45 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
-const GUIDE_PENDING = [];   // 5.0: the testlog guide shipped
+// 5.2 Wave 0 (docs/V5X-PLAN.md §5.2.9 item 6, §5.2.14 W0-8): the integrity route ships its guide at the 5.2 integration (owner decision O52-1:
+// caps raised by the measured need then); a stub guide does not fit the caps at Wave 0, so the route waits here. Empty again at the 5.2 gate.
+const GUIDE_PENDING = [];   // 5.2: the integrity guide shipped   // 5.0: the testlog guide shipped
 const guidePending = (app, r) => GUIDE_PENDING.includes(r);
 const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'];
 // §4.1: manual examples only for the simulator, PRiSM fits, Live Data and Overview (buildup and cheminj have pure engines)
@@ -577,7 +583,7 @@ function otherIssues(C, ctx) {
     if (size(t) > 1024) out.push(w + ': over 1 kB');
     (t.steps || []).forEach((s, j) => { if (s.route && !ctx.routes.has(s.route)) out.push(w + '.steps[' + j + ']: route ' + s.route + ' is not live'); });
   });
-  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 18)) out.push('tasks: 10–18 "How do I…" tasks expected');
+  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 20)) out.push('tasks: 10–20 "How do I…" tasks expected');
   const CK = new Set((C.COURSES || [['sim'], ['wellperf']]).map((c) => c[0]));
   (C.course || []).forEach((x, i) => {
     if (size(x) > 4096) out.push('course[' + i + ']: over 4 kB');
