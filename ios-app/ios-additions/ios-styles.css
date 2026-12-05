@@ -317,3 +317,20 @@
         }
         html.ios-app .acct-ov input, html.ios-app .acct-ov button { font-size: 16px; min-height: 44px; }
         /* end of section 11 */
+
+        /* 12. 5.0 workbench overlays (v5-shell-host-patch: command palette #wtsPal, Settings #wtsSet, both .v5-ov) and the
+              backup nudge (.v5-nudge). Same pattern as section 6: the overlay is the scroll container, each side keeps its web
+              padding or the inset plus a small gap, block layout so the bottom padding stays scrollable; 44 pt targets. */
+        html.ios-app .v5-ov {
+            display: block;
+            padding: max(10vh, calc(8px + env(safe-area-inset-top))) max(16px, calc(8px + env(safe-area-inset-right)))
+                     max(16px, calc(12px + env(safe-area-inset-bottom))) max(16px, calc(8px + env(safe-area-inset-left)));
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+        html.ios-app .v5-pal, html.ios-app .v5-set { margin: 0 auto; }
+        html.ios-app .v5-pal-opt, html.ios-app .v5-set-row button, html.ios-app .v5-set-row select, html.ios-app .v5-set-row input { min-height: 44px; font-size: 16px; }
+        html.ios-app #wtsPalIn { font-size: 16px; }
+        html.ios-app .v5-nudge { bottom: max(16px, calc(8px + env(safe-area-inset-bottom))); }
+        /* end of section 12 */
