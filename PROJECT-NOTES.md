@@ -5,8 +5,15 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 5.2 (draft)
+## 2026-12-05 — v5.2 release: Test string and well integrity
 
+Integration of Wave 0 and the three 5.2 lanes (docs/V5X-PLAN.md §5.2; records §5.2.14) on 70725a1 (5.1 as merged), branch v52/int: v52/w0,
+then v52/L1, v52/L2, v52/L3 with --no-ff. Conflicts only in PROJECT-NOTES and the plan records (union); every lane source / test file equals its
+lane copy. No host patch script in 5.2 (the casing row became the `tubulars` hub "Casing & Integrity" by a host data edit, XO-1); the seven
+existing patches re-applied as no-ops. Round 9 rebuilt (LF), www synced. Owner decisions O52-1 … O52-9 at their defaults. No server change, no DB
+migration, no accounts item.
+
+- Wave 0: fixture `_v5x-52-shapes.js` v5x-52-4 (corrections W0-C1 … C8), stubs, the hub, the one sub-key writer `WTS_integrity_page.write`.
 - **5.2/L1 — ratings, load cases, Well Integrity page** (branch `v52/L1`, docs/V5X-PLAN.md §5.2.14 lane record): `49-calc-wp-integ-loads.js` (Barlow /
   entered ratings, SITHP source order, the seven load cases with pressure-area axial loads, Lamé + von Mises at the inner wall with dogleg bending
   218.166·OD·DLS, the triaxial envelope; all provisional, collapse only as entered → "collapse rating needed"), the `integrity` page (tabs ①–⑥, every
@@ -24,6 +31,24 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   — annulus volumes from the strings, thin-wall / Lamé ballooning, water / brine α and c from the B_w correlation (PROPS_EXTRAPOLATED outside 260 °F /
   5,000 psia), gas cap, heat / step / bleed / top-up chain with the 0 psig vacuum floor (assumption), limits from the 5.0 MAASP and the burst / collapse
   ratings; tab ⑤ extension `WTS_integrity_ext.apb` (49-calc-integ-apbui.js). Tests integ-apb (10), integ-apbui (7). All provisional (D17).
+- Integration (seams found by the new int-v52, 5 tests; plan record I-1 … I-6): the APB result box moved from the hidden tab-⑤ pane into
+  `#ig_res` (report, template, `WTS_state.integrity.apb.worst`, summary row); an extension's own write no longer triggers the extensions'
+  `reset()` (L3's reset wiped the stored APB rows; reset now only drops the cache); Notes packed whole into ≤ 590-character boxes (the report's
+  600 limit); result slots follow the tab (frozen box order); `.wp-tw` / `.wp-v` styled on the page, tsf verdict colours, metric seal margin;
+  "Steps from the Test Data Sheet" keeps the user's set step.
+- Help (O52-1, measured need): integrity guide, casing step through the hub, two tasks (limit 10–20), four glossary terms; welltest 37.26 → 41.74 kB,
+  start 23.1 → 24.34 kB, SUM_CAP 393.2 → 398.92 kB (398,908), GZIP_CAP 136.5 → 138.45 kB (138,361). Shots re-taken: home phone, release notes d + p
+  (images 8,173,876 of 8,270,000 B).
+- Gates (built HTML, LF): node --check ok; smoke 357/357; rebuild-check ok; accept-test --html --integration --workers 1 (6144 MB): 3,015 unique tests
+  by --list in 295 files, 1,445 s, 3,006 pass — the 9 failures are help-shots.test.js out of heap; alone at 8192 MB 8/9 pass and the one failure is its
+  in-test spawn of a second help-shots --check killed by the container memory limit (as at 5.1); `help-shots --check` on its own: ok (227 files,
+  8,173,876 B). wellperf-validate D17 PASS, 62/62, budgets ok; welldyn-validate D17 PASS, G1–G7 within tolerance, 24/24 (1 skipped); dfit-validate --quick
+  ok; wts-calc-golden --check --time both goldens strict (ratios 3.02 / 2.87); wts-sim-perf pooled median 1.055 / 1.057 against 1.05 on two runs with a
+  parallel agent loaded (load ≈ 1.2) — no simulator file changed since 5.1 (5.1: 1.044); wts3d-test 147/149 (the two CRLF checks on LF); build-user-guide
+  --check ok; publish-site --check ok; ux-layout-check --web ok (137 checks); perf-budget ok (html 14,451 kB, startup ratio 8.44); gui-sweep --quick
+  integrity, casing, wellperf, welldyn, testlog, home: 0 findings; full sweep integrity, casing incl. Metric / decimal comma / phone: 0 findings;
+  Chromium on the fixture well with steps and an APB chain at 1280 / 390 px, Imperial / Metric / decimal comma: ten result boxes, no page error, no
+  NaN, no horizontal scroll; server build-live + --check ok (306 files); no server test run (no server / 66–69 change).
 
 ---
 

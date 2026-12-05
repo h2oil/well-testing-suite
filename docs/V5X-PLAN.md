@@ -2026,6 +2026,11 @@ two tasks (integ, apb; the task limit 10–18 → 10–20) and four glossary ter
 welltest (cap 37.26 → 41.74 kB), +1,236 B start (23.1 → 24.34 kB), SUM_CAP 393.2 → 398.92 kB (398,908), GZIP_CAP 136.5 → 138.45 kB (138,361) —
 below the plan estimate. Shots re-taken because the pages changed (home phone view: the hub; release notes d + p): images 8,173,876 of 8,270,000 B.
 
+Release: RELEASE_NOTES v5.2 (2026-12-05, "Test string and well integrity", both platforms, 8 items), #appVersionLabel fallback, MARKETING_VERSION
+(both lines) and VERSION_BASE (both ci_post_clone.sh copies) 5.2. Gates on the built HTML: see PROJECT-NOTES 5.2 (accept-test 3,015 unique / 295
+files, 3,006 pass at 6144 MB, help-shots 8 / 9 alone at 8192 MB with the known in-test spawn OOM, help-shots --check ok; validators, goldens, layout,
+publish, perf-budget, sweeps ok; wts-sim-perf pooled 1.055 / 1.057 on a loaded machine with no simulator change). No new DB migration; build-live ok.
+
 ---
 
 ### 5.3 — Blowout, kill and test-string hydraulics
