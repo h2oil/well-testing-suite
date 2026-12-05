@@ -1818,6 +1818,22 @@ Deviations and decisions (the shipped tree wins; each is in the code header and 
   `WTS_integrity_page.write`; `ig_plotStr` autosaves. Extension contract as built: `ctx = {model, loads, triaxial, state, box(name) → #ig_res_<name>,
   units}`; an extension may fill `ctx.state.apb.worst` before `WTS_state.integrity` is published; "Steps from the Test Data Sheet" calls
   `WTS_wp_integrity.steps.fromTestlog(periodIds, {})` and writes `steps` when it answers `{ok, steps:[…]}` (L2).
+- **Extension contract as built (for L2 / L3)**: `WTS_integrity_ext[name]` in name order; `tabHtml(n)` fills pane ④ / ⑤ at render; `render(ctx)` after
+  every calc with `ctx = {model, loads, triaxial, state, box(name) → #ig_res_<name> (the extension's slot in #ig_res, before the summary), units {dv,
+  lab, fmt}}`; `act(a, btn)` / `change(el)` first refusal on every click with `data-act` / every change in `#ig_root` (return true to consume);
+  `notes()` lines join the page Notes (cut at 590 characters); `csv()` lines follow the load-case CSV after a blank line; `reset()` is called when
+  the well model changes from another writer (well switch, project open, Well Performance edit), before the panes are repainted. Panes ④ / ⑤ are NOT
+  `data-no-persist`: an extension marks its own model-backed controls. `WTS_integrity_page.ui()` gives `{dv, lab, fmt, esc, parse, write, tab,
+  setTab, metric}`.
+- **Other stored fields**: `loads.tocMd` (a check point; not in the frozen storage sketch) and `ratings[].lbft` are additive optional fields; an
+  out-of-range stored fluid input falls back to its default with `FLUID_DEFAULTED`.
+- **Open checks name what is missing**: `loads().needs` (grade / burst rating / collapse rating per string) feeds the summary line, the governing
+  row, `WTS_state.integrity.needText` and the Well Performance card row ("⚠ grade needed (string 1, 2); collapse rating needed (string 1, 2)" on a
+  well that has strings but no 5.2 sub-keys yet), never "collapse" alone when the grade is the gap.
+- **Schematic**: pane ③ shows `WTS_wp_view.schematic(WTS_wp_well.schematic(W, null), {marks})` with the packer and a tick at each case's governing
+  depth, in an `.rp-skip` box (not in the report or the snapshot).
+- **Known behaviour kept**: with a SITHP override the shut-in-on-oil case stacks the oil column on it (7,500 psi at the packer on the fixture against
+  p̄r 5,000 — the override is taken as measured); the tubing's landing fluid for its as-landed axial load is the packer fluid.
 - **Methods register**: seven `integrity.*` entries (rating.barlow, rating.lame, collapse, vme, ellipse, loads, bending), all provisional / assumption,
   `test: null` (the checking test is named in the note; R-M3 keeps `test` for verified rows).
 
@@ -1829,8 +1845,10 @@ wellperf-identity 10, wellperf-page 14, review-units-reports 5; int-v5 4 / 5 (IV
 `wellperf-validate --html --gate --check` 62 / 62. The five new files and RT5 fail on `v52/w0` (checked in a scratch base worktree). Budgets
 (container Node, best of 10): loads 3 strings × 7 cases ≈ 1.0 ms (20), triaxial envelope ≈ 0.1 ms (5); page render in the harness ≈ 46 ms (the
 Chromium 150 ms budget is for the integrator's sweep); the fixture's integrity record 651 B (24 kB); Quick Report snapshot of the page ≈ 16.5 kB (60).
-Not run here (integrator): the full `accept-test --html --integration`, `gui-sweep --route integrity,casing` (desktop / `--mobile`; the harness does
-not lay out, so the 390 px check is the sweep — result tables sit in `overflow-x:auto` wrappers), help (no help text in this lane).
+`gui-sweep --route integrity --quick` and `--route integrity --mobile` (phone, Metric, decimal comma): 0 findings each (the sweep runs on an empty
+model). A Chromium check of the built page with the fixture well seeded: first render (WTS_nav('integrity')) 51 ms at 1280 px and 44 ms at 390 px
+(budget 150), no page error, no horizontal page scroll at 390 px (scrollWidth = clientWidth), no result box wider than itself.
+Not run here (integrator): the full `accept-test --html --integration`, `gui-sweep --route casing`, help (no help text in this lane).
 
 
 ---
