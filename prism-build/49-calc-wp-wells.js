@@ -246,7 +246,7 @@
             render();
             var P = G.WTS_wellperf_page; if (P && typeof P.publishWells === 'function') P.publishWells();
         };
-        if (u.drive) u.drive(job, done, 'All wells', 'wp_wellsjob');
+        if (u.drive) u.drive(job, done, 'All wells', 'wp_wellsjob', 'wells');
         else { var s, n = 0; do { s = job.step(); n++; } while (!s.done && n < 100000); done(job.result()); }
     }
     function act(a, btn) {

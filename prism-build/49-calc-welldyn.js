@@ -320,6 +320,14 @@
             // the Quick Report snapshot of the current state and the run summary (the host's own debounce waits for a click)
             if (_byId('wd_root') && typeof G.WTS_snapshotNow === 'function') { try { G.WTS_snapshotNow(); } catch (e) { /* ignore */ } }
         }
+        if (why === 'end') _jobDone();   // 5.1 (C51-6): the run reached its end (a failed step stops through _onFail, never here)
+    }
+    function _jobDone() {
+        try {
+            if (typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+            var W = G.WTS_wells, wid = null; try { wid = W && typeof W.active === 'function' ? (W.active() || null) : null; } catch (e) { wid = null; }
+            document.dispatchEvent(new CustomEvent('wts:job-done', { detail: { route: 'welldyn', kind: 'wdRun', ok: true, label: 'Well Dynamics run', wellId: wid, at: new Date().toISOString() } }));
+        } catch (e) { /* a listener never breaks the run */ }
     }
     function _frame(ts) {
         ST.raf = 0;

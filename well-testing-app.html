@@ -114929,6 +114929,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         _batch('begin');
         var ended = false;
         var finish = function () { if (!ended) { ended = true; _batch('end'); } if (_job && _job.token === tok) _job = null; var el = _byId('prism_dfit_progress'); if (el) el.style.display = 'none'; };
+        var _jobDone = function () {
+            try {
+                if (typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+                var W = G.WTS_wells, wid = null; try { wid = W && typeof W.active === 'function' ? (W.active() || null) : null; } catch (e) { wid = null; }
+                document.dispatchEvent(new CustomEvent('wts:job-done', { detail: { route: 'prism', kind: 'dfit', ok: true, label: 'DFIT analysis', wellId: wid, at: new Date().toISOString() } }));
+            } catch (e) { /* a listener never breaks the analysis */ }
+        };
         var done = function (run) {
             if (!run || run.ok === false) {
                 finish();
@@ -114938,6 +114945,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             try { _apply(run, { fast: false, what: 'all', source: 'auto' }); } catch (e) { finish(); throw e; }
             finish();
             _nAnalyse++;
+            _jobDone();   // 5.1 (C51-6): route 'prism', kind 'dfit' — only here (never on cancel, failure or a missing engine)
             _setStatus('✓ Analysis ' + _nAnalyse + ' complete' + (run && run.counts && _isNum(run.counts.evals) ? ' (' + _f(run.counts.evals, 0) + ' evaluations)' : '') + '.', 'ok');
             return run;
         };
@@ -146274,6 +146282,19 @@ pipesz: {
     // Units 1-2 discard the result on Cancel, navigation, a well switch or a newer run, as before; from unit 2 on the
     // result is applied and saved, so later units stop only for a well switch or a newer state (the render is then moot).
     var COMPLETE_LABELS = ['Reviewing the analysis', 'Saving', 'Rendering the report', 'Publishing'];
+    // 5.1 (C51-6, docs/V5X-PLAN.md §5.1-4): 'wts:job-done' {route:'buildup', kind:'analyse', refs:[{id, inputHash}]} — the refs link the run
+    // snapshot to the existing per-test records (PRiSM_autoInterp result id / inputHash), so no parallel record is made
+    function _jobDone(analysis, wellId) {
+        try {
+            if (!analysis || analysis.ok === false || typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+            var refs = (analysis.tests || []).filter(function (t) { return t && (t.inputHash || (t.result && t.result.inputHash)); }).map(function (t) {
+                return { id: String((t.result && t.result.id) || t.id || ''), inputHash: String(t.inputHash || t.result.inputHash) };
+            });
+            var d = { route: 'buildup', kind: 'analyse', ok: true, label: 'Build-up analysis', wellId: wellId || null, at: new Date().toISOString() };
+            if (refs.length) d.refs = refs;
+            document.dispatchEvent(new CustomEvent('wts:job-done', { detail: d }));
+        } catch (e) { /* a listener never breaks the analysis */ }
+    }
     function _completeAsync(analysis, input, ph, diff, reason, run, cancel) {
         var R = _R(), wellId = run.wellId, k = 0, stopped = false, st0 = null, rv = null, idx = null;
         var units = [
@@ -146331,6 +146352,7 @@ pipesz: {
         }).then(function () {
             if (_run === run) _run = null;
             _buttons();
+            _jobDone(analysis, wellId);   // 5.1 (C51-6): once, after the last unit (never on cancel: a cancelled drive rejects)
             return analysis;
         }, function (e) {
             if (k >= 2) {             // applied and saved: a later stop only skips the render
@@ -161785,25 +161807,310 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-reptpl ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-reptpl.js — release 5.1 WAVE-0 STUB (docs/V5X-PLAN.md §5.1-3 C51-4, fixture tests/_v5x-51-shapes.js). Lane 5.1/L2 replaces this file.
-// report templates v2 (blocks, page scope, page defaults, device library) and the built-in wellintegrity; the stub pushes nothing into RT_BUILTIN.
-// Round 9 (discovered by concat-round9.js; no page, no registry entry). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'}
-// (a Promise of it for the asynchronous ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the 5.1 release gate
-// needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design until both 5.1 lanes have merged).
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// prism-build/49-calc-reptpl.js — WTS_reportTpl: report templates v2 (release 5.1, lane 5.1/L2; docs/V5X-PLAN.md §5.1-3 C51-4, §5.1-4; frozen
+// fixture tests/_v5x-51-shapes.js INTEGRITY). Round 9 data module (no page, no registry entry). The host templates stay the one template store
+// ("Report templates (P4)": RT_TYPES / RT_BUILTIN / wts_report_templates / WTS_reportTemplates); the host patch v51-tpl-host-patch.js delegates
+// to this file at call time and works unchanged without it.
+//
+// A v1 template (no `v`) behaves exactly as today. v2 adds, all optional:
+//   v:2; scope 'job' | 'page' (+ route /^[a-z][a-z0-9_]{1,31}$/ for page scope); blocks {include:[title], exclude:[title]} on pages / allPages
+//   sections (≤ 40 titles of ≤ 120 characters, matched case-insensitively and exactly against the page model's section titles); layout
+//   {orientation 'auto'|'portrait'|'landscape', repeatHeader:true}; charts 'native'|'image'|'none' (workbook only); section type 'runsnap'.
+// Storage: wts_report_templates gains an additive pageDefault {route: id} (written only when non-empty, so a store without page defaults
+// saves the same bytes as 5.0); the device library wtspref_report_tpl_lib keeps ≤ 30 templates, not in project files.
+// Built-in 'wellintegrity' ("Well Integrity Check", F7) is pushed into the host RT_BUILTIN (window.WTS_rtBuiltin, exposed by the patch)
+// idempotently by id, so every RT_BUILTIN check (defaultId, _jobReportParts, the picker) treats it as built-in.
+//
+//   WTS_reportTpl.sanitizeExtra(src, out)        → out with the v2 template fields (nothing added for a v1 template)
+//   WTS_reportTpl.sanitizeSection(src, out, tpl) → out with blocks (v2 only)
+//   WTS_reportTpl.sanitizePageDefault(obj, ids)  → {route: id} | null
+//   WTS_reportTpl.applyBlocks(sections, blocks)  → the sections kept (a new array)
+//   WTS_reportTpl.pageTemplate(route)            → {id, template, blocks, layout, charts} | null (the route's page default)
+//   additive: BUILTINS, ensureBuiltins(), applyToModel(model, blocks), blocksFor(tpl, route), resolve(id), library {list, keep, remove,
+//   templates}, pageDefaults(), setPageDefault(route, id), pickerHTML(cur), editorHTML(d, i, titles), readEditor(box, d), act(act, id, el),
+//   capturedTitles(route)
+// No timers, polling or function wrapping; nothing throws on user data.
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_reportTpl' + (name ? '.' + name : '') + ' is not built yet (5.1 lane 5.1/L2)'], warnings: [] }; }
-    if (G.WTS_reportTpl && !G.WTS_reportTpl.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true };
-    ns.sanitizeExtra = function () { return NB('sanitizeExtra'); };
-    ns.sanitizePageDefault = function () { return NB('sanitizePageDefault'); };
-    ns.applyBlocks = function () { return NB('applyBlocks'); };
-    ns.pageTemplate = function () { return NB('pageTemplate'); };
-    G.WTS_reportTpl = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('WTS_reportTpl') === -1) G.__V5_STUBS.push('WTS_reportTpl');
+    if (G.WTS_reportTpl && !G.WTS_reportTpl.NOT_BUILT && G.WTS_reportTpl.VERSION) return;
+
+    var VERSION = '1.0.0';
+    var RT_KEY = 'wts_report_templates', LIB_KEY = 'wtspref_report_tpl_lib';
+    var ROUTE_RE = /^[a-z][a-z0-9_]{1,31}$/, ID_RE = /^[a-z0-9_-]{1,41}$/i;
+    var MAX_LIB = 30, MAX_TITLES = 40, MAX_TITLE = 120;
+    var BUILTINS = [
+        { id: 'wellintegrity', name: 'Well Integrity Check', title: 'Well Integrity Check', builtin: true, sections: [
+            { type: 'client' },
+            { type: 'pages', heading: 'Casing and tubing', pages: ['casing'] },
+            { type: 'pages', heading: 'Annulus pressure limits', pages: ['wellperf'], blocks: { include: ['Annulus pressure limits (screening)', 'Annulus limits at surface — screening — not a design certification'] } },
+            { type: 'pages', heading: 'Pipe service life', pages: ['pipelife'] },
+            { type: 'pages', heading: 'Liquid line / relief', pages: ['liquidline'] },
+            { type: 'pages', heading: 'ESD pilots', pages: ['esdhi', 'esdlo'] },
+            { type: 'signoff' },
+            { type: 'runsnap' }
+        ] }
+    ];
+
+    function _own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+    function _obj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+    function _str(v, n) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n) : ''; }
+    function _esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function _clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+    function _ls() { try { return (typeof G.localStorage !== 'undefined' && G.localStorage) ? G.localStorage : null; } catch (e) { return null; } }
+    function _lsGet(k) { var ls = _ls(); try { return ls ? ls.getItem(k) : null; } catch (e) { return null; } }
+    function _lsSet(k, v) {
+        if (typeof G.WTS_lsSet === 'function') { try { return G.WTS_lsSet(k, v) !== false; } catch (e) { return false; } }
+        var ls = _ls(); try { if (!ls) return false; ls.setItem(k, v); return true; } catch (e) { return false; }
+    }
+    function _json(k) { try { var o = JSON.parse(_lsGet(k) || 'null'); return o; } catch (e) { return null; } }
+
+    function ensureBuiltins() {
+        var B = G.WTS_rtBuiltin;
+        if (!Array.isArray(B)) return false;
+        BUILTINS.forEach(function (t) { if (!B.some(function (x) { return x && x.id === t.id; })) B.push(_clone(t)); });
+        return true;
+    }
+
+    // ── sanitisers ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _titles(a) {
+        var out = [], seen = {};
+        (Array.isArray(a) ? a : []).forEach(function (t) { var s = _str(t, MAX_TITLE); if (s && !seen[s.toLowerCase()] && out.length < MAX_TITLES) { seen[s.toLowerCase()] = 1; out.push(s); } });
+        return out;
+    }
+    function sanitizeBlocks(b) {
+        if (!_obj(b)) return null;
+        var inc = _titles(b.include), exc = _titles(b.exclude);
+        if (!inc.length && !exc.length) return null;
+        var o = {};
+        if (inc.length) o.include = inc;
+        if (exc.length) o.exclude = exc;
+        return o;
+    }
+    // template-level v2 fields; a v1 template (no v:2) gets nothing, so its sanitised bytes are those of 5.0
+    function sanitizeExtra(src, out) {
+        if (!_obj(out)) return out;
+        if (!_obj(src) || src.v !== 2) return out;
+        out.v = 2;
+        if (src.scope === 'page' && ROUTE_RE.test(String(src.route || ''))) { out.scope = 'page'; out.route = String(src.route); }
+        if (_obj(src.layout)) {
+            var or = ['auto', 'portrait', 'landscape'].indexOf(src.layout.orientation) !== -1 ? src.layout.orientation : 'auto';
+            out.layout = { orientation: or, repeatHeader: true };
+        }
+        if (['native', 'image', 'none'].indexOf(src.charts) !== -1) out.charts = src.charts;
+        return out;
+    }
+    function sanitizeSection(src, out, tpl) {
+        if (!_obj(out) || !_obj(src) || !_obj(tpl) || tpl.v !== 2) return out;
+        if (out.type !== 'pages' && out.type !== 'allPages') return out;
+        var b = sanitizeBlocks(src.blocks);
+        if (b) out.blocks = b;
+        return out;
+    }
+    function sanitizePageDefault(obj, ids) {
+        if (!_obj(obj)) return null;
+        var ok = Array.isArray(ids) ? ids : null, out = {}, n = 0;
+        Object.keys(obj).forEach(function (r) {
+            var id = obj[r];
+            if (n >= 60 || !ROUTE_RE.test(r) || typeof id !== 'string' || !ID_RE.test(id)) return;
+            if (ok && ok.indexOf(id) === -1) return;
+            out[r] = id; n++;
+        });
+        return n ? out : null;
+    }
+
+    // ── blocks ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _norm(t) { return String(t == null ? '' : t).trim().toLowerCase(); }
+    function applyBlocks(sections, blocks) {
+        var list = Array.isArray(sections) ? sections : [];
+        var b = sanitizeBlocks(blocks);
+        if (!b) return list.slice();
+        var inc = (b.include || []).map(_norm), exc = (b.exclude || []).map(_norm);
+        return list.filter(function (s) {
+            var t = _norm(s && s.title);
+            if (inc.length && inc.indexOf(t) === -1) return false;
+            return exc.indexOf(t) === -1;
+        });
+    }
+    // a report model with only the chosen blocks (page model: inputs / results; job model: sections; PRiSM models are left as they are)
+    function applyToModel(model, blocks) {
+        if (!_obj(model) || !sanitizeBlocks(blocks) || model.format === 'prism') return model;
+        var m = {};
+        Object.keys(model).forEach(function (k) { m[k] = model[k]; });
+        if (Array.isArray(model.sections)) m.sections = applyBlocks(model.sections, blocks);
+        else { m.inputs = applyBlocks(model.inputs, blocks); m.results = applyBlocks(model.results, blocks); }
+        return m;
+    }
+    function blocksFor(tpl, route) {
+        if (!_obj(tpl) || !Array.isArray(tpl.sections)) return null;
+        for (var i = 0; i < tpl.sections.length; i++) {
+            var s = tpl.sections[i];
+            if (!s || !s.blocks) continue;
+            if ((s.type === 'pages' && Array.isArray(s.pages) && s.pages.indexOf(route) !== -1) || s.type === 'allPages') return sanitizeBlocks(s.blocks);
+        }
+        return null;
+    }
+
+    // ── store reads (the host owns the writes) ──────────────────────────────────────────────────────────────────────────────────────────
+    function _host() { var T = G.WTS_reportTemplates; return T && typeof T.get === 'function' ? T : null; }
+    function library() {
+        var o = _json(LIB_KEY), list = Array.isArray(o) ? o : (_obj(o) && Array.isArray(o.templates) ? o.templates : []);
+        return list.filter(function (t) { return _obj(t) && /^u[a-z0-9_-]{1,40}$/.test(String(t.id || '')) && Array.isArray(t.sections); }).slice(0, MAX_LIB);
+    }
+    function _libWrite(list) { return _lsSet(LIB_KEY, JSON.stringify({ v: 1, templates: list.slice(0, MAX_LIB) })); }
+    function libKeep(tpl) {
+        if (!_obj(tpl) || !/^u[a-z0-9_-]{1,40}$/.test(String(tpl.id || '')) || !Array.isArray(tpl.sections)) return { ok: false, code: 'BAD_TEMPLATE', errors: ['only your own templates can be kept on this device'] };
+        var L = library(), k = -1;
+        L.forEach(function (t, i) { if (t.id === tpl.id) k = i; });
+        var c = _clone(tpl); delete c.builtin; delete c.lib;
+        if (k === -1) { if (L.length >= MAX_LIB) return { ok: false, code: 'FULL', errors: ['Up to 30 templates can be kept on this device — remove one first.'] }; L.push(c); }
+        else L[k] = c;
+        return _libWrite(L) ? { ok: true, id: c.id, n: L.length } : { ok: false, code: 'STORAGE', errors: ['device storage is full'] };
+    }
+    function libRemove(id) { var L = library(), n = L.length; L = L.filter(function (t) { return t.id !== id; }); return L.length < n ? _libWrite(L) : false; }
+    // templates of the library that are not in the project store (the host lists them after the project's own)
+    function libTemplates(projectIds) {
+        var ids = Array.isArray(projectIds) ? projectIds : [];
+        return library().filter(function (t) { return ids.indexOf(t.id) === -1; }).map(function (t) { var c = _clone(t); c.lib = true; return c; });
+    }
+    function pageDefaults() {
+        var o = _json(RT_KEY), pd = _obj(o) ? o.pageDefault : null;
+        if (!_obj(pd)) return null;
+        var T = _host(), ids = T && typeof T.list === 'function' ? T.list().map(function (t) { return t.id; }) : null;
+        return sanitizePageDefault(pd, ids);
+    }
+    function resolve(id) {
+        if (_obj(id)) return id;
+        if (typeof id !== 'string' || !id) return null;
+        var T = _host(), t = T ? T.get(id) : null;
+        if (t) return t;
+        var hit = library().filter(function (x) { return x.id === id; })[0];
+        return hit ? _clone(hit) : null;
+    }
+    function pageTemplate(route) {
+        if (!ROUTE_RE.test(String(route || ''))) return null;
+        var pd = pageDefaults(), id = pd && pd[route];
+        if (!id) return null;
+        var t = resolve(id);
+        if (!t) return null;
+        var b = blocksFor(t, route);
+        return { id: t.id, template: t, blocks: b, layout: t.layout || null, charts: t.charts || 'native' };
+    }
+    function setPageDefault(route, id) {
+        var T = _host();
+        if (!T || !ROUTE_RE.test(String(route || ''))) return false;
+        var o = _json(RT_KEY); if (!_obj(o)) o = { v: 1, defaultId: 'all', templates: [] };
+        var pd = _obj(o.pageDefault) ? o.pageDefault : {};
+        if (id) { if (!T.get(id)) return false; pd[route] = id; } else delete pd[route];
+        // written through the host save (WTS_reportTemplates.setDefault keeps defaultId; the patched _rtSave writes pageDefault)
+        o.pageDefault = pd;
+        if (!Object.keys(pd).length) delete o.pageDefault;
+        return _lsSet(RT_KEY, JSON.stringify(o));
+    }
+    // captured section titles of a page (the block chooser): the Quick Report snapshot of the route
+    function capturedTitles(route) {
+        var s = null, RM = G.WTS_reportModel;
+        try { s = RM && !RM.NOT_BUILT && typeof RM.stored === 'function' ? RM.stored(route) : null; } catch (e) { s = null; }
+        if (!_obj(s)) { try { var all = _json('wts_report_snapshots'); s = _obj(all) ? all[route] : null; } catch (e) { s = null; } }
+        if (!_obj(s)) return [];
+        var out = [];
+        [].concat(Array.isArray(s.inputs) ? s.inputs : [], Array.isArray(s.results) ? s.results : []).forEach(function (sec) { var t = _str(sec && sec.title, MAX_TITLE); if (t && out.indexOf(t) === -1) out.push(t); });
+        return out.slice(0, 80);
+    }
+
+    // ── picker / editor fragments (host patch v51-tpl; every string escaped) ────────────────────────────────────────────────────────────
+    function _auto() { var R = G.WTS_runSnap; return R && !R.NOT_BUILT && R.autoreport ? R.autoreport : null; }
+    var AUTO_ROUTES = [['welldyn', 'Well Dynamics run'], ['wellperf', 'Well Performance studies / screening / all wells'], ['prism', 'DFIT analysis'], ['buildup', 'Build-up analysis']];
+    function pickerHTML(cur) {
+        var h = '<button class="btn btn-secondary" data-rt="v51xlsx">.xlsx workbook</button>';
+        if (cur && !cur.builtin && /^u/.test(String(cur.id || ''))) h += '<button class="btn btn-secondary" data-rt="v51keep">' + (cur.lib ? 'Kept on this device' : 'Keep on this device') + '</button>';
+        if (cur && cur.scope === 'page' && cur.route) h += '<button class="btn btn-secondary" data-rt="v51pagedef">Use for this page\'s exports</button>';
+        return h;
+    }
+    function autoHTML(cur) {
+        var A = _auto();
+        if (!A) return '';
+        var p = A.pref();
+        return '<details class="wts-rt-auto" style="margin-top:8px"><summary>Build the report when the run finishes</summary><div class="muted">The report and its run snapshot are kept on this device and a "Report ready" banner offers the downloads. Off by default.</div>' +
+            AUTO_ROUTES.map(function (r) { return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rt="v51auto" data-route="' + r[0] + '"' + (p.on[r[0]] ? ' checked' : '') + '> ' + _esc(r[1]) + '</label>'; }).join('') +
+            '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rt="v51autodl"' + (p.mode === 'download' ? ' checked' : '') + '> Download at once (web only)</label>' +
+            '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rt="v51autotpl"' + (cur && p.template === cur.id ? ' checked' : '') + '> Use “' + _esc(cur ? cur.name : '') + '” for these reports</label></details>';
+    }
+    // the v2 editor rows: template scope / orientation / chart mode and, per pages section, the block chooser
+    function editorHeadHTML(d) {
+        var sc = d.scope === 'page' ? 'page' : 'job', or = (d.layout && d.layout.orientation) || 'auto', ch = d.charts || 'native';
+        var opt = function (v, cur, l) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + _esc(l) + '</option>'; };
+        return '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">' +
+            '<label>Scope<select data-rt-v2="scope">' + opt('job', sc, 'Whole job') + opt('page', sc, 'One page') + '</select></label>' +
+            '<label>Orientation<select data-rt-v2="orientation">' + opt('auto', or, 'Automatic') + opt('portrait', or, 'Portrait') + opt('landscape', or, 'Landscape') + '</select></label>' +
+            '<label>Charts in workbooks<select data-rt-v2="charts">' + opt('native', ch, 'Editable charts') + opt('image', ch, 'Pictures') + opt('none', ch, 'None') + '</select></label></div>' +
+            '<div class="muted">A template with blocks, a page scope or these options is saved in the version 2 format; an older app version reads it without them.</div>';
+    }
+    function blockChooserHTML(s, i) {
+        if (!s || s.type !== 'pages' || !Array.isArray(s.pages) || s.pages.length !== 1) return '';
+        var cap = capturedTitles(s.pages[0]), titles = cap.slice(), inc = (s.blocks && s.blocks.include) || [], exc = ((s.blocks && s.blocks.exclude) || []).map(_norm);
+        (inc || []).forEach(function (t) { if (titles.indexOf(t) === -1) titles.push(t); });
+        if (!titles.length) return '<div class="t">Blocks: run the page once to choose its blocks.</div>';
+        var all = !inc.length;
+        return '<div class="t">Blocks of this page (all ticked = the whole page)</div>' + titles.map(function (t) {
+            var on = (all || inc.map(_norm).indexOf(_norm(t)) !== -1) && exc.indexOf(_norm(t)) === -1;   // the chooser shows the include set an exclude list gives
+            return '<label class="t" style="display:flex;gap:5px;align-items:center"><input type="checkbox" data-rt-b="' + i + '"' + (cap.indexOf(t) !== -1 ? ' data-cap="1"' : '') + ' value="' + _esc(t) + '"' + (on ? ' checked' : '') + '> ' + _esc(t) + '</label>';
+        }).join('');
+    }
+    // read the v2 editor fields back into the draft
+    function readEditor(box, d) {
+        if (!box || !d || typeof box.querySelectorAll !== 'function') return d;
+        var v2 = false;
+        box.querySelectorAll('[data-rt-v2]').forEach(function (e) {
+            var f = e.getAttribute('data-rt-v2');
+            if (f === 'scope') { if (e.value === 'page') { var pg = (d.sections || []).filter(function (s) { return s.type === 'pages' && s.pages && s.pages.length; })[0]; if (pg) { d.scope = 'page'; d.route = pg.pages[0]; v2 = true; } } else { delete d.scope; delete d.route; } }
+            if (f === 'orientation') { if (e.value !== 'auto') { d.layout = { orientation: e.value, repeatHeader: true }; v2 = true; } else delete d.layout; }
+            if (f === 'charts') { if (e.value !== 'native') { d.charts = e.value; v2 = true; } else delete d.charts; }
+        });
+        var by = {};
+        box.querySelectorAll('[data-rt-b]').forEach(function (e) {
+            var i = +e.getAttribute('data-rt-b'), o = (by[i] = by[i] || { all: [], on: [], extra: false });
+            o.all.push(e.value); if (e.checked) o.on.push(e.value); if (e.getAttribute('data-cap') !== '1') o.extra = true;
+        });
+        Object.keys(by).forEach(function (i) {
+            var s = d.sections[+i]; if (!s) return;
+            // every captured block ticked (and no block that is only named by the template) = the whole page
+            if (by[i].on.length === by[i].all.length && !by[i].extra) delete s.blocks;
+            else { s.blocks = { include: by[i].on.slice(0, MAX_TITLES) }; v2 = true; }
+        });
+        if ((d.sections || []).some(function (s) { return s && s.blocks; })) v2 = true;
+        if (v2) d.v = 2; else delete d.v;
+        return d;
+    }
+    // picker actions → message text (or '' when nothing to say)
+    function act(a, id, el) {
+        var t = resolve(id), A = _auto();
+        if (a === 'v51xlsx') {
+            var X = G.WTS_xlsx;
+            if (!X || X.NOT_BUILT || typeof X.exportJob !== 'function') return 'The workbook writer is not available in this build.';
+            try { X.exportJob({ template: t || id }); } catch (e) { return 'The workbook could not be written.'; }
+            return null;   // the picker closes
+        }
+        if (a === 'v51keep') { if (!t) return ''; var r = libKeep(t); return r.ok ? '“' + t.name + '” is kept on this device as well.' : (r.errors && r.errors[0]) || 'Not kept.'; }
+        if (a === 'v51pagedef') { if (!t || !t.route) return ''; return setPageDefault(t.route, t.id) ? '“' + t.name + '” is now the default for the PDF / PNG / .docx / workbook exports of that page.' : 'Could not save.'; }
+        if (!A) return '';
+        var p = A.pref();
+        if (a === 'v51auto' && el) { var r2 = el.getAttribute('data-route'), on = {}; Object.keys(p.on).forEach(function (k) { on[k] = p.on[k]; }); if (el.checked) on[r2] = true; else delete on[r2]; A.setPref({ on: on }); return el.checked ? 'The report is built when that run finishes.' : 'Automatic report off for that run.'; }
+        if (a === 'v51autodl' && el) { A.setPref({ mode: el.checked ? 'download' : 'keep' }); return el.checked ? 'The workbook downloads at once when the run finishes (web).' : 'The report is kept; the banner offers the downloads.'; }
+        if (a === 'v51autotpl' && el) { A.setPref({ template: el.checked && t ? t.id : null }); return ''; }
+        return '';
+    }
+
+    G.WTS_reportTpl = {
+        VERSION: VERSION, BUILTINS: BUILTINS, LIB_KEY: LIB_KEY,
+        sanitizeExtra: sanitizeExtra, sanitizeSection: sanitizeSection, sanitizeBlocks: sanitizeBlocks, sanitizePageDefault: sanitizePageDefault,
+        applyBlocks: applyBlocks, applyToModel: applyToModel, blocksFor: blocksFor, pageTemplate: pageTemplate, pageDefaults: pageDefaults, setPageDefault: setPageDefault,
+        resolve: resolve, ensureBuiltins: ensureBuiltins, capturedTitles: capturedTitles,
+        library: { list: library, keep: libKeep, remove: libRemove, templates: libTemplates },
+        pickerHTML: pickerHTML, autoHTML: autoHTML, editorHeadHTML: editorHeadHTML, blockChooserHTML: blockChooserHTML, readEditor: readEditor, act: act
+    };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_reportTpl'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    ensureBuiltins();
 })();
 
 // ─── END 49-calc-reptpl ─────────────────────────────────────────────
@@ -161812,29 +162119,846 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-runsnap ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-runsnap.js — release 5.1 WAVE-0 STUB (docs/V5X-PLAN.md §5.1-3 C51-5 / C51-6, fixture tests/_v5x-51-shapes.js). Lane 5.1/L2 replaces this file.
-// run snapshot (hashes, store, project module runs), Verify of workbooks / JSON, wts:job-done auto-report listener; the stub registers no module and no listener.
-// Round 9 (discovered by concat-round9.js; no page, no registry entry). Until the lane lands, every function returns {ok:false, code:'NOT_BUILT'}
-// (a Promise of it for the asynchronous ones) and the namespace name is listed in window.__V5_STUBS (the smoke test warns; the 5.1 release gate
-// needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design until both 5.1 lanes have merged).
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// prism-build/49-calc-runsnap.js — WTS_runSnap: run snapshots, "Verify a report" and the auto-report listener (release 5.1, lane 5.1/L2;
+// docs/V5X-PLAN.md §5.1-3 C51-5 / C51-6, §5.1-4; frozen fixture tests/_v5x-51-shapes.js v5x-51-3). Round 9 data module (no page, no registry entry).
+//
+// A RUN SNAPSHOT is a record of one exported report: the canonical inputs / outputs of the 5.0 report model (rule R-FP, WTS_report.canon), the
+// model as exported ("shown"), the method-register entries used by the route (WTS_methods, with their provisional labels), the warnings and
+// SHA-256 hashes. It is EDIT DETECTION only ("shows whether the values changed since export") — never a signature, never tamper-proof.
+//
+//   WTS_runSnap.sha256(str | bytes)       → hex (pure JS, FIPS 180-4; equals crypto.subtle and WTS_report.sha256 — tested)
+//   WTS_runSnap.build(model, ctx)         → RUNSNAP (synchronous). ctx {route, title?, canonModel?, template?:{id,v}, grid?, refs?, at?, well?}
+//   WTS_runSnap.check(snap)               → {ok, bad:[field]}  (recomputes every hash from the snapshot's own content)
+//   WTS_runSnap.keep(snap)                → Promise<{ok, key, warnings}>  WTS_store area 'run' (≤ 20 / well, ≤ 400 kB / well, ≤ 60 kB each)
+//   WTS_runSnap.list(wellId?)             → [{key, route, at, run, bytes, well}] (newest first; synchronous, from the store mirror)
+//   WTS_runSnap.clear({wellId?})          → Promise<{ok, removed}>
+//   WTS_runSnap.verifyWorkbook(bytes)     → Promise<VERIFY>   (reads through WTS_xlsx — lane 5.1/L1 — looked up at call time)
+//   WTS_runSnap.verifyJson(obj)           → VERIFY            (a snapshot, or a results JSON export that carries `runSnapshot`)
+//   additive: fromPage(opts), fromJob(template), section(tpl) (the PDF / job "Run snapshot" section), sheetRows(snap) (the workbook
+//   "Run snapshot" sheet rows for WTS_xlsx), jsonChunks(snap), journal(snap, format), verifyText(v), autoreport {pref, setPref, handle, last}
+//   VERIFY = {ok, state:'unchanged'|'changed'|'no-snapshot'|'unreadable', changes:[{sheet, cell, was, now}] (≤ 20), hashMismatch:[field], code?, text}
+//
+// Hashes (C51-5), canon(x) = PRiSM_autoInterp.canon(x, 'inputs') (53, the one canonicaliser):
+//   inputs = sha256(canon(canon.inputs)), outputs = sha256(canon(canon.outputs)), methods = sha256(canon(methods sorted by key)),
+//   shown = sha256(JSON.stringify(shown)) over the exact embedded text, run = sha256(canon({hashes:{inputs, methods, outputs}, route,
+//   warnings: code || text, refs? (only when non-empty)})), fingerprint = sha256(WTS_report.canon(model)).slice(0, 16) (= the 5.0 footer
+//   fingerprint, WTS_report.fingerprintSync(model).hex16, where crypto.subtle exists). app / at / well / unitSystem / decimalComma / template /
+//   grid / note are not hashed.
+// Model kinds (5.1 record): page model → canon.inputs = {sections: R-FP inputs}, canon.outputs = {sections: R-FP results}; job model (5.0
+//   WTS_report.jobModel) → inputs = {sections:[client]}, outputs = {sections: R-FP sections}; PRiSM model (format 'prism') → inputs = data.inputs
+//   (or null), outputs = the rest of the data. shown = {inputs, outputs, head:{kind, title, subtitle, client}} (head is additive, for Verify).
+//
+// Storage: keys run/<wellId>.<yyyymmddThhmmssZ>.<route>[.<n>] and run/index.<wellId>; project module 'runs' = the last 5 per well, ≤ 150 kB in
+// total (null when none, so a project without snapshots is byte-equal to 5.0); run/* cleared on 'wts:project-new', on runs.write(null) and for a
+// well that left the 'wts:well-changed' list. Auto-report: one listener on 'wts:job-done' (C51-6), pref wtspref_autoreport (off by default).
+// No timers, polling or function wrapping. Nothing throws on user data.
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    function NB(name) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_runSnap' + (name ? '.' + name : '') + ' is not built yet (5.1 lane 5.1/L2)'], warnings: [] }; }
-    if (G.WTS_runSnap && !G.WTS_runSnap.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true };
-    ns.sha256 = function () { return NB('sha256'); };
-    ns.build = function () { return NB('build'); };
-    ns.check = function () { return NB('check'); };
-    ns.list = function () { return NB('list'); };
-    ns.clear = function () { return NB('clear'); };
-    ns.verifyJson = function () { return NB('verifyJson'); };
-    ns.keep = function () { return Promise.resolve(NB('keep')); };   // asynchronous in the contract
-    ns.verifyWorkbook = function () { return Promise.resolve(NB('verifyWorkbook')); };   // asynchronous in the contract
+    if (G.WTS_runSnap && !G.WTS_runSnap.NOT_BUILT && G.WTS_runSnap.VERSION) return;   // already loaded (idempotent)
+
+    var VERSION = '1.0.0';
+    var NOTE = 'Edit detection only: shows whether the values changed since export. Not a signature.';
+    var PREF_AUTO = 'wtspref_autoreport', PREF_JSON = 'wtspref_report_runsnap_json';
+    var CAP = { perWell: 20, perWellBytes: 400000, eachBytes: 60000, projPerWell: 5, projBytes: 150000, jsonChunk: 32000, changes: 20 };
+    var ROOTS = { welldyn: 'wd_root', wellperf: 'wp_root', buildup: 'bu_root', prism: 'prism_tabs' };
+    var ROUTE_RE = /^[a-z][a-z0-9_]{1,31}$/;
+
+    function _own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+    function _obj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+    function _str(v, n) { return (typeof v === 'string' ? v : (v == null ? '' : String(v))).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n || 300); }
+    function _esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function _clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+    function _P() { return G.Promise || (typeof Promise === 'function' ? Promise : null); }
+    function _resolved(v) { var P = _P(); return P ? P.resolve(v) : v; }
+    function _built(ns) { return ns && !ns.NOT_BUILT ? ns : null; }
+    function _ls() { try { return (typeof G.localStorage !== 'undefined' && G.localStorage) ? G.localStorage : null; } catch (e) { return null; } }
+    function _lsGet(k) { var ls = _ls(); try { return ls ? ls.getItem(k) : null; } catch (e) { return null; } }
+    function _lsSet(k, v) {
+        if (typeof G.WTS_lsSet === 'function') { try { return G.WTS_lsSet(k, v) !== false; } catch (e) { return false; } }
+        var ls = _ls(); try { if (!ls) return false; ls.setItem(k, v); return true; } catch (e) { return false; }
+    }
+
+    // ── SHA-256 (FIPS 180-4), pure JS over UTF-8 text or bytes ─────────────────────────────────────────────────────────────────────────
+    var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+        0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+        0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+        0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    function _utf8(s) {
+        s = String(s == null ? '' : s);
+        if (typeof TextEncoder === 'function') return new TextEncoder().encode(s);
+        var out = [], i, c, c2;
+        for (i = 0; i < s.length; i++) {
+            c = s.charCodeAt(i);
+            if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && (c2 = s.charCodeAt(i + 1)) >= 0xdc00 && c2 <= 0xdfff) { c = 0x10000 + ((c - 0xd800) << 10) + (c2 - 0xdc00); i++; }
+            else if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd;
+            if (c < 0x80) out.push(c);
+            else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+            else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+            else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+        }
+        return new Uint8Array(out);
+    }
+    function _bytes(x) {
+        if (x == null) return new Uint8Array(0);
+        if (typeof x === 'string') return _utf8(x);
+        if (Object.prototype.toString.call(x) === '[object Uint8Array]') return x;
+        if (typeof ArrayBuffer !== 'undefined' && (x instanceof ArrayBuffer || Object.prototype.toString.call(x) === '[object ArrayBuffer]')) return new Uint8Array(x);
+        if (x && x.buffer && typeof x.byteLength === 'number') return new Uint8Array(x.buffer, x.byteOffset || 0, x.byteLength);
+        if (Array.isArray(x)) return new Uint8Array(x);
+        return _utf8(String(x));
+    }
+    function sha256(input) {
+        var b = _bytes(input), n = b.length;
+        var h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a, h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+        var w = new Int32Array(64), tail = new Uint8Array(128);
+        var full = n - (n % 64), o, i, a, bb, c, d, e, f, g, h, t1, t2, x, y;
+        // the message is processed in place; only the padded tail is copied
+        var tl = n - full, tn = (tl + 9 <= 64) ? 64 : 128;
+        for (i = 0; i < tl; i++) tail[i] = b[full + i];
+        tail[tl] = 0x80;
+        var bitsHi = Math.floor(n / 0x20000000), bitsLo = (n * 8) >>> 0;
+        tail[tn - 8] = (bitsHi >>> 24) & 255; tail[tn - 7] = (bitsHi >>> 16) & 255; tail[tn - 6] = (bitsHi >>> 8) & 255; tail[tn - 5] = bitsHi & 255;
+        tail[tn - 4] = (bitsLo >>> 24) & 255; tail[tn - 3] = (bitsLo >>> 16) & 255; tail[tn - 2] = (bitsLo >>> 8) & 255; tail[tn - 1] = bitsLo & 255;
+        function block(m, p) {
+            for (i = 0; i < 16; i++) w[i] = (m[p + 4 * i] << 24) | (m[p + 4 * i + 1] << 16) | (m[p + 4 * i + 2] << 8) | m[p + 4 * i + 3];
+            for (i = 16; i < 64; i++) {
+                x = w[i - 15]; y = w[i - 2];
+                w[i] = (w[i - 16] + (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) + w[i - 7] +
+                    (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10))) | 0;
+            }
+            a = h0; bb = h1; c = h2; d = h3; e = h4; f = h5; g = h6; h = h7;
+            for (i = 0; i < 64; i++) {
+                t1 = (h + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+                t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
+                h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+            }
+            h0 = (h0 + a) | 0; h1 = (h1 + bb) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+        }
+        for (o = 0; o < full; o += 64) block(b, o);
+        for (o = 0; o < tn; o += 64) block(tail, o);
+        var hs = [h0, h1, h2, h3, h4, h5, h6, h7], out = '';
+        for (i = 0; i < 8; i++) out += ('0000000' + (hs[i] >>> 0).toString(16)).slice(-8);
+        return out;
+    }
+
+    // ── canonical serialisation: the one canonicaliser of 53, read at call time ──────────────────────────────────────────────────────────
+    function _sortedJSON(v) {
+        if (Array.isArray(v)) return '[' + v.map(_sortedJSON).join(',') + ']';
+        if (v !== null && typeof v === 'object') return '{' + Object.keys(v).filter(function (k) { return v[k] !== undefined && typeof v[k] !== 'function'; }).sort()
+            .map(function (k) { return JSON.stringify(k) + ':' + _sortedJSON(v[k]); }).join(',') + '}';
+        if (typeof v === 'number' && !isFinite(v)) return 'null';
+        return JSON.stringify(v === undefined ? null : v);
+    }
+    function canon(x) {
+        var A = G.PRiSM_autoInterp;
+        if (A && typeof A.canon === 'function') { try { return A.canon(x, 'inputs'); } catch (e) { /* fall through */ } }
+        return _sortedJSON(x);   // smoke stub only (no 53): not the shipped digest
+    }
+    function _rfpCanon(model) {
+        var R = G.WTS_report;
+        if (R && typeof R.canon === 'function') { try { return String(R.canon(model)); } catch (e) { /* fall through */ } }
+        return canon(model);
+    }
+
+    // ── model helpers ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _kind(m) {
+        if (!_obj(m)) return 'page';
+        if (m.format === 'prism') return 'prism';
+        if (Array.isArray(m.sections)) return 'job';
+        return 'page';
+    }
+    // R-FP canonical sections of a model → {inputs, outputs} (the wrapper {sections:[…]} of F8)
+    function _canonParts(model) {
+        var s = _rfpCanon(model), p = null, k = _kind(model);
+        try { p = JSON.parse(s); } catch (e) { p = null; }
+        if (!_obj(p)) return { inputs: { sections: [] }, outputs: { sections: [] }, rfp: s, parsed: null };
+        if (k === 'prism') {
+            var d = _obj(p.data) ? _clone(p.data) : {}, inp = _own(d, 'inputs') ? d.inputs : null;
+            delete d.inputs;
+            return { inputs: inp, outputs: d, rfp: s, parsed: p };
+        }
+        if (k === 'job') return { inputs: { sections: [{ title: 'Client & well information', items: Array.isArray(p.client) ? p.client : [] }] }, outputs: { sections: Array.isArray(p.sections) ? p.sections : [] }, rfp: s, parsed: p };
+        return { inputs: { sections: Array.isArray(p.inputs) ? p.inputs : [] }, outputs: { sections: Array.isArray(p.results) ? p.results : [] }, rfp: s, parsed: p };
+    }
+    // an item as exported: no picture bytes (PNG / data URLs), everything else as shown (chart series kept)
+    function _shownItems(items) {
+        return (Array.isArray(items) ? items : []).filter(function (it) { return it && typeof it === 'object'; }).map(function (it) {
+            if (it.type !== 'chart' && it.type !== 'img') return it;
+            var o = {}; Object.keys(it).forEach(function (k) { if (k !== 'src' && k !== 'dataUrl' && k !== 'png' && k !== 'image') o[k] = it[k]; });
+            return o;
+        });
+    }
+    function _shownSecs(list) {
+        return (Array.isArray(list) ? list : []).filter(_obj).map(function (s) {
+            var o = {}; Object.keys(s).forEach(function (k) { o[k] = k === 'items' ? _shownItems(s.items) : s[k]; });
+            return o;
+        });
+    }
+    function _shown(model) {
+        var k = _kind(model);
+        var head = { kind: k, title: _str(model && model.title, 200), subtitle: _str(model && model.subtitle, 300),
+            client: Array.isArray(model && model.client) ? model.client.map(function (f) { return { label: String(f && f.label || ''), value: String(f && f.value == null ? '' : f.value) }; }) : [] };
+        if (k === 'prism') {
+            var d = _clone(model) || {}, inp = _own(d, 'inputs') ? d.inputs : null;
+            delete d.inputs;
+            return { inputs: inp, outputs: d, head: head };
+        }
+        if (k === 'job') return { inputs: head.client, outputs: _shownSecs(model.sections), head: head };
+        return { inputs: _shownSecs(model && model.inputs), outputs: _shownSecs(model && model.results), head: head };
+    }
+    // the model a snapshot was exported from, rebuilt from shown (Verify regenerates the workbook grid from it)
+    function modelOf(snap) {
+        var sh = snap && snap.shown, h = (sh && sh.head) || {};
+        if (!sh) return null;
+        if (h.kind === 'prism') { var m = _clone(sh.outputs) || {}; if (sh.inputs != null) m.inputs = _clone(sh.inputs); m.format = 'prism'; return m; }
+        if (h.kind === 'job') return { format: 'wts-report-model', v: 1, kind: 'job', title: h.title, subtitle: h.subtitle, client: _clone(sh.inputs) || [], sections: _clone(sh.outputs) || [] };
+        return { title: h.title, subtitle: h.subtitle, client: _clone(h.client) || [], inputs: _clone(sh.inputs) || [], results: _clone(sh.outputs) || [] };
+    }
+    function _methods(route, routes) {
+        var M = _built(G.WTS_methods), out = [], want = Array.isArray(routes) && routes.length ? routes : [route];
+        if (!M || typeof M.list !== 'function') return out;
+        var L = null;
+        try { L = M.list(); } catch (e) { L = null; }
+        L = Array.isArray(L) ? L : (L && Array.isArray(L.list) ? L.list : []);
+        // R0-C5: list() ignores usedBy, so the register is filtered here
+        var seen = {};
+        L.forEach(function (e) {
+            if (!e || !Array.isArray(e.usedBy) || seen[e.key] || !want.some(function (r) { return e.usedBy.indexOf(r) !== -1; })) return;
+            seen[e.key] = 1;
+            var b = null; try { b = typeof M.badge === 'function' ? M.badge(e.key) : null; } catch (x) { b = null; }
+            out.push({ key: String(e.key || ''), status: String(e.status || ''), label: String((b && b.label) || e.label || ''), source: String(e.source || '') });
+        });
+        out.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
+        return out;
+    }
+    // warnings from the canonical capture: ⚠ / ✗ notes (sem amber / red) and WTS_state[route].warnings {code, msg}
+    function _warnings(parsed, route) {
+        var out = [], seen = {};
+        function add(code, text) { var t = _str(text, 300), key = (code || '') + '|' + t; if (!t && !code) return; if (seen[key]) return; seen[key] = 1; out.push({ code: code || null, text: t }); }
+        function scan(v) {
+            if (Array.isArray(v)) { v.forEach(scan); return; }
+            if (!_obj(v)) return;
+            if (v.type === 'note' && (v.sem === 'amber' || v.sem === 'red')) add(null, (v.title ? v.title + ' ' : '') + (v.text || ''));
+            Object.keys(v).forEach(function (k) { if (v[k] && typeof v[k] === 'object') scan(v[k]); });
+        }
+        if (parsed) scan(parsed);
+        try {
+            var S = G.WTS_state && G.WTS_state[route], W = S && Array.isArray(S.warnings) ? S.warnings : [];
+            W.forEach(function (w) { if (_obj(w)) add(w.code ? _str(w.code, 60) : null, w.msg || w.text || ''); else if (typeof w === 'string') add(null, w); });
+        } catch (e) { /* ignore */ }
+        return out.slice(0, 200);
+    }
+    function _well() {
+        var W = G.WTS_wells;
+        try {
+            if (W && typeof W.active === 'function') {
+                var id = W.active(), L = typeof W.list === 'function' ? W.list() : [], hit = (L || []).filter(function (w) { return w && w.id === id; })[0];
+                if (id) return { id: String(id), name: _str(hit && hit.name, 80) };
+            }
+        } catch (e) { /* ignore */ }
+        return null;
+    }
+    function _ctx() {
+        var R = G.WTS_report;
+        try { if (R && typeof R.context === 'function') { var c = R.context(); return { units: c.units === 'metric' ? 'metric' : 'imperial', decimalComma: !!c.decimalComma }; } } catch (e) { /* ignore */ }
+        var U = G.WTS_units, A = G.WTS_a11y;
+        return { units: (U && typeof U.getSystem === 'function' && U.getSystem() === 'metric') ? 'metric' : 'imperial', decimalComma: !!(A && typeof A.decimalComma === 'function' && A.decimalComma()) };
+    }
+    function _appVer(model) {
+        if (model && model.run && model.run.app && model.run.app.ver) return String(model.run.app.ver);
+        try { var RN = G.RELEASE_NOTES; if (Array.isArray(RN) && RN[0] && RN[0].ver) return String(RN[0].ver); } catch (e) { /* ignore */ }
+        try { var t = (typeof document !== 'undefined') && document.getElementById && document.getElementById('appVersionLabel'); if (t && t.textContent) return _str(t.textContent.replace(/^v/i, ''), 20); } catch (e) { /* ignore */ }
+        return '';
+    }
+
+    function _runHash(h, route, warnings, refs) {
+        var o = { hashes: { inputs: h.inputs, methods: h.methods, outputs: h.outputs }, route: route, warnings: (warnings || []).map(function (w) { return (w && w.code) || (w && w.text) || ''; }) };
+        if (Array.isArray(refs) && refs.length) o.refs = refs;
+        return sha256(canon(o));
+    }
+    function _refs(list) {
+        return (Array.isArray(list) ? list : []).filter(_obj).map(function (r) { return { id: String(r.id == null ? '' : r.id).slice(0, 80), inputHash: String(r.inputHash == null ? '' : r.inputHash).slice(0, 80) }; })
+            .filter(function (r) { return r.id || r.inputHash; }).slice(0, 200);
+    }
+
+    // build(model, ctx) → RUNSNAP (synchronous)
+    function build(model, ctx) {
+        ctx = ctx || {};
+        if (!_obj(model)) return { ok: false, code: 'NO_MODEL', errors: ['no report model'], warnings: [] };
+        var route = ROUTE_RE.test(String(ctx.route || '')) ? String(ctx.route) : (model.template ? 'job' : 'page');
+        var cm = _obj(ctx.canonModel) ? ctx.canonModel : model;
+        var cp = _canonParts(cm), c = _ctx();
+        // a job model: the methods of every page it reports (the union of its sections' routes; PRiSM sections → 'prism')
+        var routes = null;
+        if (_kind(model) === 'job') {
+            routes = [];
+            (model.sections || []).forEach(function (sx) { var r = sx && (sx.page || (/^prism/.test(String(sx.type || '')) ? 'prism' : '')); if (r && routes.indexOf(r) === -1) routes.push(r); });
+        }
+        var methods = _methods(route, routes), warnings = _warnings(cp.parsed, route), refs = _refs(ctx.refs);
+        var shown = _shown(model), shownText = JSON.stringify(shown);
+        var hashes = { algo: 'sha256', inputs: sha256(canon(cp.inputs)), outputs: sha256(canon(cp.outputs)), methods: sha256(canon(methods)), shown: sha256(shownText), run: '' };
+        hashes.run = _runHash(hashes, route, warnings, refs);
+        var g = _obj(ctx.grid) ? ctx.grid : {};
+        var blk = _obj(g.blocks) ? { include: Array.isArray(g.blocks.include) ? g.blocks.include.slice(0, 40) : [], exclude: Array.isArray(g.blocks.exclude) ? g.blocks.exclude.slice(0, 40) : [] } : null;
+        var snap = {
+            format: 'wts-run-snapshot', v: 1, app: { ver: _appVer(model) }, at: typeof ctx.at === 'string' ? ctx.at : new Date().toISOString(), route: route,
+            title: _str(ctx.title || model.title, 200), well: _obj(ctx.well) ? { id: _str(ctx.well.id, 64), name: _str(ctx.well.name, 80) } : _well(),
+            unitSystem: c.units, decimalComma: c.decimalComma,
+            template: _obj(ctx.template) && ctx.template.id ? { id: _str(ctx.template.id, 60), v: ctx.template.v === 2 ? 2 : 1 } : null,
+            grid: { v: (typeof g.v === 'number' && g.v >= 1) ? Math.floor(g.v) : 1, charts: g.charts === 'image' || g.charts === 'none' ? g.charts : 'native', blocks: blk },
+            canon: { inputs: cp.inputs, outputs: cp.outputs }, shown: shown, methods: methods, warnings: warnings
+        };
+        if (refs.length) snap.refs = refs;
+        snap.hashes = hashes;
+        snap.fingerprint = sha256(cp.rfp).slice(0, 16);
+        snap.note = NOTE;
+        return snap;
+    }
+
+    // check(snap) → {ok, bad} — every hash recomputed from the snapshot's own content
+    function check(snap) {
+        var bad = [];
+        if (!_obj(snap) || snap.format !== 'wts-run-snapshot' || !_obj(snap.hashes) || !_obj(snap.canon)) return { ok: false, bad: ['format'] };
+        var h = snap.hashes, route = String(snap.route || '');
+        var mine = { inputs: sha256(canon(snap.canon.inputs)), outputs: sha256(canon(snap.canon.outputs)),
+            methods: sha256(canon(Array.isArray(snap.methods) ? snap.methods.slice().sort(function (a, b) { return String(a && a.key) < String(b && b.key) ? -1 : String(a && a.key) > String(b && b.key) ? 1 : 0; }) : [])),
+            shown: sha256(JSON.stringify(snap.shown === undefined ? null : snap.shown)) };
+        ['inputs', 'outputs', 'methods', 'shown'].forEach(function (k) { if (h[k] !== mine[k]) bad.push(k); });
+        mine.run = _runHash(mine, route, snap.warnings, snap.refs);
+        if (h.run !== mine.run) bad.push('run');
+        return { ok: bad.length === 0, bad: bad };
+    }
+
+    // ── store (WTS_store area 'run') ────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _store() { var S = _built(G.WTS_store); return S && typeof S.put === 'function' ? S : null; }
+    function _wid(snap) { var id = snap && snap.well && snap.well.id; return /^[A-Za-z0-9_-]{1,40}$/.test(String(id || '')) ? String(id) : 'none'; }
+    function _stamp(iso) { var d = new Date(iso); if (!isFinite(d.getTime())) d = new Date(); return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'); }
+    function _bytesOf(v) { try { return _utf8(JSON.stringify(v)).length; } catch (e) { return 0; } }
+    function _index(wid) { var S = _store(), v = S && typeof S.getSync === 'function' ? S.getSync('run/index.' + wid) : null; return Array.isArray(v) ? v.slice() : (v && Array.isArray(v.items) ? v.items.slice() : []); }
+    function _wellIds() {
+        var ids = ['none'];
+        try { var L = G.WTS_wells && typeof G.WTS_wells.list === 'function' ? G.WTS_wells.list() : []; (L || []).forEach(function (w) { if (w && w.id && ids.indexOf(String(w.id)) === -1) ids.push(String(w.id)); }); } catch (e) { /* ignore */ }
+        Object.keys(_knownWells).forEach(function (k) { if (ids.indexOf(k) === -1) ids.push(k); });
+        return ids;
+    }
+    var _knownWells = {};
+    // the stored copy: ≤ 60 kB; a larger one keeps canon + hashes and drops shown (with a warning)
+    function _storedCopy(snap) {
+        var c = _clone(snap), w = [], b = _bytesOf(c);
+        if (b > CAP.eachBytes) { delete c.shown; c.shownDropped = true; w.push({ code: 'SHOWN_DROPPED', msg: 'The stored copy keeps the hashes and the canonical values; the shown values (' + b + ' bytes) stay in the exported file only.' }); b = _bytesOf(c); }
+        // still over the cap (the canonical values alone are larger): keep the hashes, methods and warnings only
+        if (b > CAP.eachBytes) { delete c.canon; c.canonDropped = true; w.push({ code: 'CANON_DROPPED', msg: 'The stored copy keeps the hashes only; the values stay in the exported file.' }); b = _bytesOf(c); }
+        return { copy: c, bytes: b, warnings: w };
+    }
+    function keep(snap) {
+        var S = _store();
+        if (!S) return _resolved({ ok: false, code: 'NO_STORE', errors: ['device storage is not available'], warnings: [] });
+        if (!_obj(snap) || snap.format !== 'wts-run-snapshot') return _resolved({ ok: false, code: 'BAD_SNAPSHOT', errors: ['not a run snapshot'], warnings: [] });
+        var wid = _wid(snap), idx = _index(wid), base = 'run/' + wid + '.' + _stamp(snap.at) + '.' + (ROUTE_RE.test(snap.route) ? snap.route : 'page'), key = base, n = 2;
+        var taken = {}; idx.forEach(function (e) { if (e && e.key) taken[e.key] = 1; });
+        while (taken[key]) key = base + '.' + (n++);
+        var sc = _storedCopy(snap);
+        _knownWells[wid] = 1;
+        idx.push({ key: key, route: snap.route, at: snap.at, run: snap.hashes && snap.hashes.run, bytes: sc.bytes });
+        // caps: ≤ 20 per well, ≤ 400 kB per well, oldest first
+        var drop = [];
+        var tot = function () { return idx.reduce(function (s, e) { return s + (e.bytes || 0); }, 0); };
+        while (idx.length > CAP.perWell || (idx.length > 1 && tot() > CAP.perWellBytes)) drop.push(idx.shift());
+        var P = _P();
+        var ops = [S.put(key, sc.copy)];
+        drop.forEach(function (e) { if (e.key !== key && typeof S.remove === 'function') ops.push(S.remove(e.key)); });
+        ops.push(S.put('run/index.' + wid, idx));
+        return P.all(ops).then(function (rs) {
+            var ok = rs.every(function (r) { return !r || r.ok !== false; });
+            return { ok: ok, key: key, dropped: drop.map(function (e) { return e.key; }), warnings: sc.warnings, errors: ok ? [] : ['device storage refused the snapshot'] };
+        }, function () { return { ok: false, key: key, errors: ['device storage refused the snapshot'], warnings: sc.warnings }; });
+    }
+    function list(wellId) {
+        var ids = wellId ? [String(wellId)] : _wellIds(), out = [];
+        ids.forEach(function (w) { _index(w).forEach(function (e) { if (e && e.key) out.push({ key: e.key, route: e.route, at: e.at, run: e.run, bytes: e.bytes || 0, well: w }); }); });
+        out.sort(function (a, b) { return String(b.at) < String(a.at) ? -1 : String(b.at) > String(a.at) ? 1 : (b.key < a.key ? -1 : 1); });
+        return out;
+    }
+    function get(key) { var S = _store(), v = S && typeof S.getSync === 'function' ? S.getSync(String(key || '')) : null; return v ? _clone(v) : null; }
+    function clear(o) {
+        var S = _store();
+        if (!S) return _resolved({ ok: false, code: 'NO_STORE', removed: 0, errors: ['device storage is not available'], warnings: [] });
+        o = o || {};
+        if (!o.wellId) {
+            _knownWells = {};
+            if (typeof S.clear === 'function') return S.clear(['run']).then(function (r) { return { ok: !r || r.ok !== false, removed: (r && r.removed) || 0, errors: [], warnings: [] }; });
+        }
+        var ids = o.wellId ? [String(o.wellId)] : _wellIds(), keys = [];
+        ids.forEach(function (w) { _index(w).forEach(function (e) { if (e && e.key) keys.push(e.key); }); keys.push('run/index.' + w); delete _knownWells[w]; });
+        return _P().all(keys.map(function (k) { return typeof S.remove === 'function' ? S.remove(k) : null; })).then(function () { return { ok: true, removed: keys.length, errors: [], warnings: [] }; });
+    }
+
+    // ── project module 'runs': the last 5 per well, ≤ 150 kB in total; null when there are none ──
+    function _projRead() {
+        var byWell = {}, all = [];
+        _wellIds().forEach(function (w) {
+            var idx = _index(w).slice(-CAP.projPerWell);
+            idx.forEach(function (e) { var v = get(e.key); if (v) all.push({ w: w, at: String(e.at || ''), v: v, bytes: _bytesOf(v) }); });
+        });
+        if (!all.length) return null;
+        all.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });   // newest first
+        var total = 0;
+        all.forEach(function (x) { if (total + x.bytes > CAP.projBytes) return; total += x.bytes; (byWell[x.w] = byWell[x.w] || []).push(x.v); });
+        Object.keys(byWell).forEach(function (w) { byWell[w].sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }); });
+        return Object.keys(byWell).length ? { v: 1, wells: byWell } : null;
+    }
+    function _projWrite(v) {
+        var S = _store();
+        if (!S) return null;
+        var cleared = clear({});
+        if (v == null || !_obj(v) || !_obj(v.wells)) return cleared;
+        return cleared.then(function () {
+            var ops = [];
+            Object.keys(v.wells).slice(0, 200).forEach(function (w) {
+                if (!/^[A-Za-z0-9_-]{1,40}$/.test(w)) return;
+                var arr = Array.isArray(v.wells[w]) ? v.wells[w].filter(function (s) { return _obj(s) && s.format === 'wts-run-snapshot'; }).slice(-CAP.perWell) : [];
+                var idx = [];
+                arr.forEach(function (s) {
+                    var key = 'run/' + w + '.' + _stamp(s.at) + '.' + (ROUTE_RE.test(String(s.route)) ? s.route : 'page'), base = key, n = 2;
+                    while (idx.some(function (e) { return e.key === key; })) key = base + '.' + (n++);
+                    var sc = _storedCopy(s);
+                    idx.push({ key: key, route: s.route, at: s.at, run: s.hashes && s.hashes.run, bytes: sc.bytes });
+                    ops.push(S.put(key, sc.copy));
+                });
+                if (idx.length) { _knownWells[w] = 1; ops.push(S.put('run/index.' + w, idx)); }
+            });
+            return _P().all(ops);
+        });
+    }
+
+    // ── fragments for the exports ───────────────────────────────────────────────────────────────────────────────────────────────────────
+    function jsonChunks(snap) {
+        var t = JSON.stringify(snap), out = [];
+        for (var i = 0; i < t.length; i += CAP.jsonChunk) out.push(t.slice(i, i + CAP.jsonChunk));
+        return out.length ? out : [''];
+    }
+    // rows of the workbook "Run snapshot" sheet (lane 5.1/L1 writes them; the order is the plan's): key / value rows, the methods table,
+    // then the exact JSON text in column B, rows "json i/n" (≤ 32,000 characters each)
+    function sheetRows(snap) {
+        var h = (snap && snap.hashes) || {}, rows = [];
+        var kv = [['format', snap.format], ['version', snap.v], ['app', snap.app && snap.app.ver], ['exported', snap.at], ['route', snap.route],
+            ['well', snap.well ? (snap.well.name || snap.well.id) : ''], ['unit system', snap.unitSystem + (snap.decimalComma ? ', decimal comma' : '')],
+            ['template', snap.template ? snap.template.id + ' (v' + snap.template.v + ')' : ''], ['grid version', snap.grid && snap.grid.v],
+            ['hash inputs', h.inputs], ['hash outputs', h.outputs], ['hash methods', h.methods], ['hash shown', h.shown], ['hash run', h.run],
+            ['fingerprint', snap.fingerprint], ['note', snap.note]];
+        kv.forEach(function (r) { rows.push([r[0], r[1] == null ? '' : r[1]]); });
+        rows.push([]);
+        rows.push(['Key', 'Status', 'Label', 'Source']);
+        (snap.methods || []).forEach(function (m) { rows.push([m.key, m.status, m.label, m.source]); });
+        rows.push([]);
+        var ch = jsonChunks(snap);
+        ch.forEach(function (c, i) { rows.push(['json ' + (i + 1) + '/' + ch.length, c]); });
+        return rows;
+    }
+    function journal(snap, format) {
+        try {
+            var A = _built(G.WTS_audit);
+            if (!A || !snap || !snap.hashes) return null;
+            return A.append({ kind: 'report', route: snap.route && snap.route !== 'job' ? snap.route : null, text: String(format || 'report') + ' exported, run ' + String(snap.hashes.run).slice(0, 8) });
+        } catch (e) { return null; }
+    }
+
+    // ── builders on the shipped 5.0 report model ────────────────────────────────────────────────────────────────────────────────────────
+    function _page() { var R = G.WTS_report; return R && typeof R.pageModel === 'function' ? R : null; }
+    // fromPage({route, series}) — the active page: shown = the page model (L1's WTS_reportModel.page with series when present), canon =
+    // the 5.0 canonical re-collection (Imperial, point decimal) of the same page
+    function fromPage(o) {
+        o = o || {};
+        var R = _page(), route = String(o.route || ''), shown = null, cm = null;
+        var RM = _built(G.WTS_reportModel);
+        if (route === 'prism') { shown = _prismModel(); cm = shown; }
+        else {
+            try { shown = RM && typeof RM.page === 'function' ? RM.page({ route: route, charts: true, units: true, series: true }) : null; } catch (e) { shown = null; }
+            if (!_obj(shown) || shown.ok === false) shown = R ? R.pageModel() : null;
+            try { cm = R && typeof R.canonicalModel === 'function' ? R.canonicalModel() : null; } catch (e) { cm = null; }
+        }
+        if (!_obj(shown)) return { ok: false, code: 'NO_MODEL', errors: ['nothing to report on this page'], warnings: [] };
+        if (o.blocks && G.WTS_reportTpl && typeof G.WTS_reportTpl.applyToModel === 'function') { shown = G.WTS_reportTpl.applyToModel(shown, o.blocks); if (cm) cm = G.WTS_reportTpl.applyToModel(cm, o.blocks); }
+        return build(shown, { route: route || 'page', canonModel: cm || shown, refs: o.refs, template: o.template, grid: o.grid, at: o.at });
+    }
+    function fromJob(tpl, o) {
+        o = o || {};
+        var R = G.WTS_report;
+        if (!R || typeof R.jobModel !== 'function') return { ok: false, code: 'MISSING_ENGINE', errors: ['the job report model is not loaded'], warnings: [] };
+        var shown = R.jobModel({ template: tpl }), cm = R.jobModel({ template: tpl, canonical: true });
+        if (!shown || shown.empty) return { ok: false, code: 'EMPTY', errors: ['nothing captured for this template'], warnings: [] };
+        var t = _obj(tpl) ? tpl : null;
+        return build(shown, { route: 'job', title: shown.title, canonModel: cm, template: { id: (t ? t.id : tpl) || (shown.template && shown.template.id), v: t && t.v === 2 ? 2 : 1 }, at: o.at });
+    }
+    // the PDF / job "Run snapshot" section of a template: the snapshot of the template's other sections (no recursion), without the time,
+    // so the section (and the 5.0 job fingerprint that covers it) is deterministic
+    var _inSection = false;
+    function section(tpl) {
+        if (_inSection || !_obj(tpl) || !Array.isArray(tpl.sections)) return [];
+        _inSection = true;
+        try {
+            var rest = _clone(tpl);
+            rest.sections = rest.sections.filter(function (s) { return s && s.type !== 'runsnap' && s.type !== 'signoff'; });
+            if (!rest.sections.length) return [];
+            var R = G.WTS_report;
+            if (!R || typeof R.jobModel !== 'function') return [];
+            var cm = R.jobModel({ template: rest, canonical: true });
+            if (!cm || cm.empty) return [];
+            var s = build(cm, { route: 'job', canonModel: cm, template: { id: tpl.id, v: tpl.v === 2 ? 2 : 1 }, at: '' });
+            if (!s || s.ok === false) return [];
+            var h = s.hashes;
+            var items = [
+                { type: 'kv', label: 'Template', value: String(tpl.name || tpl.id || ''), kind: 'result' },
+                { type: 'kv', label: 'Hash inputs', value: h.inputs, kind: 'result' }, { type: 'kv', label: 'Hash outputs', value: h.outputs, kind: 'result' },
+                { type: 'kv', label: 'Hash methods', value: h.methods, kind: 'result' }, { type: 'kv', label: 'Hash run', value: h.run, kind: 'result' },
+                { type: 'kv', label: 'Fingerprint (the report without this section)', value: s.fingerprint, kind: 'result' }
+            ];
+            var out = [{ title: 'Run snapshot', items: items }];
+            if (s.methods.length) out.push({ title: 'Methods used', items: [{ type: 'table', head: ['Key', 'Status', 'Label', 'Source'], rows: s.methods.map(function (m) { return [{ t: m.key }, { t: m.status }, { t: m.label }, { t: m.source }]; }) }] });
+            if (s.warnings.length) out.push({ title: 'Warnings', items: s.warnings.slice(0, 40).map(function (w) { return { type: 'note', sem: 'amber', title: '⚠', text: (w.code ? w.code + ': ' : '') + w.text }; }) });
+            out[out.length - 1].items.push({ type: 'note', text: NOTE });
+            return out;
+        } catch (e) { return []; } finally { _inSection = false; }
+    }
+
+    // ── Verify ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _V(state, o) {
+        var r = { ok: state !== 'unreadable', state: state, changes: [], hashMismatch: [] };
+        if (o) Object.keys(o).forEach(function (k) { r[k] = o[k]; });
+        r.text = verifyText(r);
+        return r;
+    }
+    function verifyText(v) {
+        if (!v) return '';
+        if (v.state === 'unreadable') return v.code === 'MISSING_ENGINE' ? 'This build cannot read workbooks yet.' : 'The file could not be read. Open the original export, or try again online.';
+        if (v.state === 'no-snapshot') return 'No run snapshot in this file: it was not exported with a snapshot, or the snapshot was removed.';
+        if (v.state === 'unchanged') return 'Values unchanged since export (run ' + String(v.run || '').slice(0, 8) + '). Edit detection only — not a signature.';
+        var parts = [];
+        if (v.hashMismatch && v.hashMismatch.length) parts.push('the snapshot does not match its hashes (' + v.hashMismatch.join(', ') + ')');
+        if (v.changes && v.changes.length) parts.push(v.changes.slice(0, 5).map(function (c) { return c.sheet + (c.cell ? '!' + c.cell : '') + ' was ' + c.was + ', now ' + c.now; }).join('; ') + (v.changes.length > 5 ? ' …' : ''));
+        return 'Changed since export: ' + (parts.join('; ') || 'the values differ') + '. Edit detection only — not a signature.';
+    }
+    function _col(n) { var s = ''; n = n + 1; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+    function _cellEq(a, b) {
+        var ea = (a == null || a === ''), eb = (b == null || b === '');
+        if (ea || eb) return ea && eb;
+        if (typeof a === 'number' && typeof b === 'number') { if (a === b) return true; var d = Math.abs(a - b), m = Math.max(Math.abs(a), Math.abs(b)); return d <= 1e-12 * m; }
+        if (typeof a === 'number' || typeof b === 'number') {
+            var na = typeof a === 'number' ? a : Number(String(a).trim()), nb = typeof b === 'number' ? b : Number(String(b).trim());
+            if (String(typeof a === 'number' ? b : a).trim() !== '' && isFinite(na) && isFinite(nb)) return _cellEq(na, nb);
+            return false;
+        }
+        if (typeof a === 'boolean' || typeof b === 'boolean') return String(a) === String(b);
+        return String(a).trim() === String(b).trim();
+    }
+    function _show(v) { return v == null || v === '' ? '(empty)' : String(v).slice(0, 60); }
+    var GRID_SHEET_RE = /^(Summary|Inputs|Results|T\d+\b.*|C\d+\b.*)$/;
+    function _compareGrids(want, got) {
+        var out = [];
+        Object.keys(want || {}).forEach(function (sh) {
+            if (!GRID_SHEET_RE.test(sh)) return;
+            var a = want[sh] || [], b = (got && got[sh]);
+            if (!b) { out.push({ sheet: sh, cell: '', was: 'sheet', now: '(missing)' }); return; }
+            var nr = Math.max(a.length, b.length);
+            for (var r = 0; r < nr; r++) {
+                var ra = a[r] || [], rb = b[r] || [], nc = Math.max(ra.length, rb.length);
+                for (var c = 0; c < nc; c++) if (!_cellEq(ra[c], rb[c])) out.push({ sheet: sh, cell: _col(c) + (r + 1), was: _show(ra[c]), now: _show(rb[c]) });
+            }
+        });
+        return out;
+    }
+    function _findSheet(sheets, name) {
+        if (!_obj(sheets)) return null;
+        var k = Object.keys(sheets).filter(function (x) { return x.toLowerCase() === name.toLowerCase(); })[0];
+        return k ? sheets[k] : null;
+    }
+    function _jsonFromRows(rows) {
+        var parts = [];
+        (rows || []).forEach(function (r) {
+            var m = r && /^json (\d+)\/(\d+)$/.exec(String(r[0] == null ? '' : r[0]).trim());
+            if (m) parts.push({ i: +m[1], n: +m[2], t: r[1] == null ? '' : String(r[1]) });
+        });
+        if (!parts.length) return null;
+        parts.sort(function (a, b) { return a.i - b.i; });
+        var n = parts[0].n;
+        if (parts.length !== n || parts.some(function (p, i) { return p.i !== i + 1 || p.n !== n; })) return { broken: true, text: parts.map(function (p) { return p.t; }).join('') };
+        return { broken: false, text: parts.map(function (p) { return p.t; }).join('') };
+    }
+    function verifyWorkbook(bytes) {
+        var X = _built(G.WTS_xlsx);
+        if (!X || typeof X.read !== 'function') return _resolved(_V('unreadable', { code: 'MISSING_ENGINE' }));
+        var P = _P();
+        return P.resolve().then(function () { return X.read(_bytes(bytes)); }).then(function (rd) {
+            if (!rd || rd.ok === false || !_obj(rd.sheets)) return _V('unreadable', { code: (rd && rd.code) || 'UNREADABLE', via: rd && rd.code });
+            var rows = _findSheet(rd.sheets, 'Run snapshot'), js = rows ? _jsonFromRows(rows) : null;
+            if (!rows || !js) return _V('no-snapshot', { via: rd.code || null });
+            var snap = null;
+            try { snap = JSON.parse(js.text); } catch (e) { snap = null; }
+            if (!_obj(snap) || js.broken) return _V('changed', { hashMismatch: ['json'], via: rd.code || null });
+            var ck = check(snap), changes = [];
+            if (typeof X.grid === 'function' && typeof X.fromReportModel === 'function') {
+                try {
+                    var g = snap.grid || {}, m = modelOf(snap);
+                    var book = X.fromReportModel(m, { charts: g.charts, blocks: g.blocks, now: snap.at, route: snap.route, unitSystem: snap.unitSystem, decimalComma: !!snap.decimalComma });
+                    var want = X.grid(book, { gridV: g.v || 1 });
+                    changes = _compareGrids(want && want.sheets ? want.sheets : want, rd.sheets);
+                } catch (e) { changes = [{ sheet: '', cell: '', was: 'grid', now: 'could not be regenerated' }]; }
+            }
+            var out = { hashMismatch: ck.bad, changes: changes.slice(0, CAP.changes), nChanges: changes.length, run: snap.hashes && snap.hashes.run, via: rd.code || null, snapshot: snap };
+            return _V(ck.ok && !changes.length ? 'unchanged' : 'changed', out);
+        }, function () { return _V('unreadable', { code: 'UNREADABLE' }); });
+    }
+    // JSON: a snapshot, or a results export (format 'h2oil-wts-results') carrying runSnapshot — its values are compared with snapshot.shown
+    // the leading number of a shown value, read by the app's own parser (WTS_numFormat.parse: group marks / decimal comma as shown)
+    // read in the number format of the export (snapshot.decimalComma), not the current setting: 1,5 on → "1.234,5"; off → "1,234.5"
+    function _numOf(v, dc) {
+        var m = /^\s*([-+\u2212]?(?:\d[\d,.\u00a0\u202f' ]*\d|\d|[.,]\d+)(?:[eE][-+]?\d+)?)/.exec(String(v == null ? '' : v));
+        if (!m) return null;
+        var N = G.WTS_numFormat, raw = m[1].trim();
+        // the app's own parser with the export's mode (4.7 rules: with 1,5 a point is still a decimal mark; groups are spaces)
+        try { if (N && typeof N.parse === 'function') { var x = N.parse(raw, !!dc); if (typeof x === 'number' && isFinite(x)) return x; } } catch (e) { /* fall through */ }
+        var t = raw.replace(/\u2212/, '-').replace(/[\u00a0\u202f\u2009' ]/g, '');
+        t = dc ? t.replace(',', '.') : t.replace(/,/g, '');
+        var y = Number(t);
+        return isFinite(y) ? y : null;
+    }
+    function _jsonDiff(obj, snap) {
+        var sh = snap.shown || {}, out = [], dc = !!snap.decimalComma;
+        function cmp(part, mine, theirs) {
+            var a = Array.isArray(mine) ? mine : [], b = Array.isArray(theirs) ? theirs : [];
+            var n = Math.max(a.length, b.length);
+            for (var i = 0; i < n; i++) {
+                var sa = a[i] || { items: [] }, sb = b[i] || { items: [] }, title = String(sa.title || sb.title || '');
+                if (a[i] && !b[i]) { out.push({ sheet: part, cell: title, was: 'section', now: '(missing)' }); continue; }
+                if (!a[i] && b[i]) { out.push({ sheet: part, cell: title, was: '(none)', now: 'section' }); continue; }
+                if (String(sa.title || '') !== String(sb.title || '')) out.push({ sheet: part, cell: 'section ' + (i + 1), was: _show(sa.title), now: _show(sb.title) });
+                var ia = (sa.items || []), ib = (sb.items || []), m = Math.max(ia.length, ib.length);
+                for (var j = 0; j < m; j++) {
+                    var x = ia[j], y = ib[j];
+                    if (!x || !y) { out.push({ sheet: part, cell: title + ' / item ' + (j + 1), was: x ? 'item' : '(none)', now: y ? 'item' : '(missing)' }); continue; }
+                    if (x.type === 'kv') {
+                        var lab = title + ' / ' + (x.label || '');
+                        if (String(x.label || '') !== String(y.label || '')) out.push({ sheet: part, cell: lab, was: _show(x.label), now: _show(y.label) });
+                        if (String(x.value == null ? '' : x.value) !== String(y.value == null ? '' : y.value)) out.push({ sheet: part, cell: lab, was: _show(x.value), now: _show(y.value) });
+                        else if (y.number != null) { var nv = _numOf(x.value, dc); if (nv != null && !_cellEq(nv, Number(y.number))) out.push({ sheet: part, cell: lab + ' (number)', was: _show(nv), now: _show(y.number) }); }
+                    } else if (x.type === 'table') {
+                        var ra = x.rows || [], rb = y.rows || [];
+                        for (var r = 0; r < Math.max(ra.length, rb.length); r++) {
+                            var p = ra[r] || [], q = rb[r] || [];
+                            for (var c = 0; c < Math.max(p.length, q.length); c++) {
+                                var pv = p[c] && typeof p[c] === 'object' ? p[c].t : p[c], qv = q[c] && typeof q[c] === 'object' ? q[c].t : q[c];
+                                if (!_cellEq(pv == null ? '' : String(pv), qv == null ? '' : String(qv))) out.push({ sheet: part, cell: title + ' / ' + _col(c) + (r + 1), was: _show(pv), now: _show(qv) });
+                            }
+                        }
+                    } else if (x.type === 'note') {
+                        if (String(x.text || '') !== String(y.text || '')) out.push({ sheet: part, cell: title + ' / note', was: _show(x.text), now: _show(y.text) });
+                    }
+                }
+            }
+        }
+        // a results export: items {type:'value'|'table'|'note'|'verdict'} → compare as kv / table / note
+        function norm(list) {
+            return (Array.isArray(list) ? list : []).map(function (s) {
+                return { title: s && s.title, items: (s && Array.isArray(s.items) ? s.items : []).map(function (it) {
+                    if (!it) return it;
+                    if (it.type === 'value') return { type: 'kv', label: it.label, value: it.value, number: it.number };
+                    if (it.type === 'table') return { type: 'table', rows: it.rows };
+                    return { type: 'note', text: it.text };
+                }) };
+            });
+        }
+        function normShown(list) {
+            return (Array.isArray(list) ? list : []).map(function (s) {
+                return { title: s && s.title, items: (s && Array.isArray(s.items) ? s.items : []).filter(function (it) { return it && (it.type === 'kv' || it.type === 'table' || it.type === 'note'); }) };
+            });
+        }
+        cmp('Inputs', normShown(sh.inputs), norm(obj.inputs));
+        cmp('Results', normShown(sh.outputs), norm(obj.results));
+        return out;
+    }
+    function verifyJson(obj) {
+        if (typeof obj === 'string') { try { obj = JSON.parse(obj); } catch (e) { return _V('unreadable', { code: 'BAD_JSON' }); } }
+        if (!_obj(obj)) return _V('unreadable', { code: 'BAD_JSON' });
+        var snap = obj.format === 'wts-run-snapshot' ? obj : (_obj(obj.runSnapshot) ? obj.runSnapshot : null);
+        if (!snap) return _V('no-snapshot');
+        var ck = check(snap), changes = (snap === obj) ? [] : _jsonDiff(obj, snap);
+        return _V(ck.ok && !changes.length ? 'unchanged' : 'changed', { hashMismatch: ck.bad, changes: changes.slice(0, CAP.changes), nChanges: changes.length, run: snap.hashes && snap.hashes.run });
+    }
+    // the results JSON export with the device option wtspref_report_runsnap_json: adds runSnapshot (host patch v51-tpl)
+    function jsonPref() { return _lsGet(PREF_JSON) === '1' || _lsGet(PREF_JSON) === 'true'; }
+    function withJson(data, route) {
+        if (!jsonPref() || !_obj(data)) return data;
+        var s = fromPage({ route: route });
+        if (!s || s.ok === false) return data;
+        journal(s, 'JSON');
+        var o = {}; Object.keys(data).forEach(function (k) { o[k] = data[k]; });
+        o.runSnapshot = s;
+        return o;
+    }
+
+    // ── auto-report on wts:job-done (C51-6) ──────────────────────────────────────────────────────────────────────────────────────────────
+    function pref() {
+        var o = null;
+        try { o = JSON.parse(_lsGet(PREF_AUTO) || 'null'); } catch (e) { o = null; }
+        if (!_obj(o)) o = {};
+        var on = {};
+        if (_obj(o.on)) ['welldyn', 'wellperf', 'buildup', 'prism'].forEach(function (k) { if (o.on[k] === true) on[k] = true; });
+        var kinds = { wellperf: ['study', 'screen', 'wells'] };
+        if (_obj(o.kinds) && Array.isArray(o.kinds.wellperf)) kinds.wellperf = o.kinds.wellperf.filter(function (k) { return ['job', 'study', 'screen', 'wells'].indexOf(k) !== -1; });
+        return { v: 1, on: on, kinds: kinds, mode: o.mode === 'download' ? 'download' : 'keep', format: o.format === 'pdf' ? 'pdf' : 'xlsx', template: typeof o.template === 'string' && /^[a-z0-9_-]{1,41}$/i.test(o.template) ? o.template : null };
+    }
+    function setPref(p) {
+        var cur = pref(), n = _obj(p) ? p : {};
+        var o = { v: 1, on: _obj(n.on) ? n.on : cur.on, kinds: _obj(n.kinds) ? n.kinds : cur.kinds, mode: n.mode || cur.mode, format: n.format || cur.format, template: _own(n, 'template') ? n.template : cur.template };
+        _lsSet(PREF_AUTO, JSON.stringify(o));
+        return pref();
+    }
+    function _ios() { try { return !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('ios-app')); } catch (e) { return false; } }
+    function _byId(id) { try { return (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null; } catch (e) { return null; } }
+    function _prismModel() {
+        if (typeof G.PRiSM_reportModel === 'function') { try { var m = G.PRiSM_reportModel(); if (_obj(m)) { if (!m.format) m.format = 'prism'; return m; } } catch (e) { /* fall through */ } }
+        // lane 5.1/L1 owns PRiSM_reportModel; until it lands: the 36 report data + results + the active mode-extension (DFIT) report blocks
+        var d = null, r = null, ext = [];
+        try { d = typeof G.PRiSM_reportData === 'function' ? G.PRiSM_reportData() : null; } catch (e) { d = null; }
+        try { r = typeof G.PRiSM_reportResults === 'function' ? G.PRiSM_reportResults() : null; } catch (e) { r = null; }
+        try { ext = G.WTS_report && typeof G.WTS_report.sections === 'function' ? (G.WTS_report.sections({ type: 'prismExtra' }) || []) : []; } catch (e) { ext = []; }
+        var st = G.PRiSM_state, dfit = null;
+        try { dfit = st && st._dfitRun && st._dfitRun.report ? _clone(st._dfitRun.report) : null; } catch (e) { dfit = null; }   // the DFIT report model of the last run (57)
+        if (!d && !r && !ext.length && !dfit) return null;
+        var m = { format: 'prism', title: 'PRiSM Well Test Analysis', data: _clone(d), results: _clone(r), extra: _clone(ext) };
+        if (dfit) m.dfit = dfit;
+        return m;
+    }
+    function _storedModel(route) {
+        var RM = _built(G.WTS_reportModel), s = null;
+        try { s = RM && typeof RM.stored === 'function' ? RM.stored(route) : null; } catch (e) { s = null; }
+        if (!_obj(s)) { var S = _built(G.WTS_store); try { s = S && typeof S.getSync === 'function' ? S.getSync('snap/' + route) : null; } catch (e) { s = null; } }
+        if (!_obj(s)) { try { var all = JSON.parse(_lsGet('wts_report_snapshots') || '{}'); s = all && all[route]; } catch (e) { s = null; } }
+        if (!_obj(s) || !Array.isArray(s.results)) return null;
+        return { title: s.title, subtitle: s.subtitle, client: [], inputs: _clone(s.inputs) || [], results: _clone(s.results) || [], ctx: s.ctx };
+    }
+    var _last = null;
+    function _banner(root) {
+        if (!root || typeof document === 'undefined') return null;
+        var old = _byId('wts_autorep'); if (old && old.parentNode) old.parentNode.removeChild(old);   // a new event replaces the banner
+        var d = document.createElement('div');
+        d.id = 'wts_autorep'; d.className = 'rp-skip'; d.setAttribute('data-rp-nosnap', ''); d.setAttribute('role', 'status');
+        d.style.cssText = 'margin:0 0 10px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg2);display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+        d.innerHTML = '<span>&#10003; Report ready' + (_last && _last.label ? ' — ' + _esc(_last.label) : '') + '</span>' +
+            '<button type="button" class="btn btn-secondary" data-ar="xlsx">Download workbook</button>' +
+            (_last && _last.route !== 'prism' ? '<button type="button" class="btn btn-secondary" data-ar="pdf">Download PDF</button>' : '') +
+            '<button type="button" class="btn btn-secondary" data-ar="dismiss">Dismiss</button>';
+        d.addEventListener('click', function (ev) {
+            var b = ev.target && ev.target.closest ? ev.target.closest('[data-ar]') : null;
+            if (!b) return;
+            var a = b.getAttribute('data-ar');
+            if (a === 'dismiss') { if (d.parentNode) d.parentNode.removeChild(d); return; }
+            if (a === 'pdf') { if (typeof G.exportPagePDF === 'function') G.exportPagePDF(); return; }
+            if (a === 'xlsx') download();
+        });
+        if (root.firstChild) root.insertBefore(d, root.firstChild); else root.appendChild(d);
+        return d;
+    }
+    // the workbook of the last auto-report (WTS_xlsx, lane 5.1/L1); false when the writer is not available
+    function download() {
+        var X = _built(G.WTS_xlsx), L = _last;
+        if (!L || !X || typeof X.build !== 'function' || typeof X.fromReportModel !== 'function') return _resolved(false);
+        var r = null;
+        try { r = X.build(X.fromReportModel(L.model, { charts: 'native' }), { now: L.snap.at, snapshot: L.snap }); } catch (e) { r = null; }
+        if (!r || r.ok === false || !r.bytes) return _resolved(false);
+        journal(L.snap, '.xlsx');
+        var name = (String(L.model.title || L.route).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'report') + '_' + String(L.snap.at).slice(0, 10) + '.xlsx';
+        var mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        try {
+            var blob = new G.Blob([r.bytes], { type: mime });
+            if (typeof saveBlobWithDialog === 'function') return _resolved(saveBlobWithDialog(blob, name, [{ description: 'Spreadsheet', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }]));
+        } catch (e) { /* the banner stays */ }
+        return _resolved(false);
+    }
+    function handle(detail) {
+        var d = _obj(detail) ? detail : {};
+        var route = String(d.route || ''), kind = d.kind == null ? 'job' : String(d.kind);
+        var p = pref();
+        if (!p.on[route]) return null;
+        if (route === 'wellperf' && p.kinds.wellperf.indexOf(kind) === -1) return null;
+        var rootId = ROOTS[route], root = rootId ? _byId(rootId) : null, model = null, cm = null;
+        if (route === 'prism') { model = _prismModel(); cm = model; }
+        else if (root) {
+            if (typeof G.WTS_snapshotNow === 'function') { try { G.WTS_snapshotNow(); } catch (e) { /* ignore */ } }
+            var RM = _built(G.WTS_reportModel), R = G.WTS_report;
+            try { model = RM && typeof RM.page === 'function' ? RM.page({ route: route, charts: true, units: true, series: true }) : null; } catch (e) { model = null; }
+            if (!_obj(model) || model.ok === false) { try { model = R && typeof R.pageModel === 'function' ? R.pageModel() : null; } catch (e) { model = null; } }
+            try { cm = R && typeof R.canonicalModel === 'function' ? R.canonicalModel() : null; } catch (e) { cm = null; }
+        } else model = _storedModel(route);
+        if (!_obj(model)) return null;
+        var T = G.WTS_reportTpl, tplObj = null;
+        if (p.template && T && typeof T.resolve === 'function') tplObj = T.resolve(p.template);
+        var blocks = tplObj && T && typeof T.blocksFor === 'function' ? T.blocksFor(tplObj, route) : null;
+        if (blocks && typeof T.applyToModel === 'function') { model = T.applyToModel(model, blocks); if (cm) cm = T.applyToModel(cm, blocks); }
+        var snap = build(model, { route: route, canonModel: cm || model, refs: d.refs, template: tplObj ? { id: tplObj.id, v: tplObj.v } : null, grid: { v: 1, charts: (tplObj && tplObj.charts) || 'native', blocks: blocks } });
+        if (!snap || snap.ok === false) return null;
+        _last = { route: route, kind: kind, label: _str(d.label, 80), model: model, snap: snap, at: snap.at };
+        var kp = keep(snap);
+        var shownOn = (route === 'prism') ? _byId('prism_tabs') : root;
+        if (shownOn) _banner(route === 'prism' ? (shownOn.parentNode || shownOn) : shownOn);
+        if (p.mode === 'download' && !_ios()) {
+            if (p.format === 'pdf' && route !== 'prism' && root && typeof G.exportPagePDF === 'function') { try { G.exportPagePDF(); } catch (e) { /* the banner stays */ } }
+            else download();
+        }
+        return { snap: snap, kept: kp };
+    }
+    function _onJobDone(ev) { try { handle(ev && ev.detail); } catch (e) { /* never breaks the emitter */ } }
+
+    // ── wiring (idempotent): project module, clearing listeners, the job-done listener ─────────────────────────────────────────────────
+    function _wire() {
+        if (G.__wtsRunSnapWired) return;
+        G.__wtsRunSnapWired = true;
+        try { if (G.WTS_project && typeof G.WTS_project.registerModule === 'function') G.WTS_project.registerModule('runs', { read: _projRead, write: _projWrite }); } catch (e) { /* ignore */ }
+        if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+        document.addEventListener('wts:project-new', function () { clear({}); });
+        // a project opened without a runs module must not inherit this device's snapshots (well ids repeat across projects); a well switch
+        // (source 'well') and a kept module (H3) leave them
+        document.addEventListener('wts:project-loaded', function (ev) {
+            var d = (ev && ev.detail) || {};
+            if (d.source === 'well') return;
+            if (Array.isArray(d.loaded) && d.loaded.indexOf('runs') !== -1) return;
+            if (Array.isArray(d.keep) && d.keep.indexOf('runs') !== -1) return;
+            clear({});
+        });
+        document.addEventListener('wts:well-changed', function (ev) {
+            var L = ev && ev.detail && ev.detail.list;
+            if (!Array.isArray(L)) return;                       // a missing list never reads as "every well gone"
+            var live = L.map(function (w) { return String(w && w.id != null ? w.id : w); });
+            Object.keys(_knownWells).concat(_wellIds()).forEach(function (w) {
+                if (w === 'none' || live.indexOf(w) !== -1) return;
+                if (_index(w).length) clear({ wellId: w });
+            });
+        });
+        document.addEventListener('wts:job-done', _onJobDone);
+    }
+    // seed the known wells from the store mirror (index keys) when it is already loaded
+    function _seed() {
+        var S = _store();
+        if (!S || typeof S.list !== 'function') return;
+        try { S.list('run/index.').then(function (L) { (L || []).forEach(function (e) { var m = /^run\/index\.(.+)$/.exec(e && e.key || ''); if (m) _knownWells[m[1]] = 1; }); }, function () {}); } catch (e) { /* ignore */ }
+    }
+
+    var ns = {
+        VERSION: VERSION, NOTE: NOTE, CAP: CAP, PREF_AUTO: PREF_AUTO, PREF_JSON: PREF_JSON,
+        sha256: sha256, canon: canon, build: build, check: check, keep: keep, list: list, get: get, clear: clear,
+        verifyWorkbook: verifyWorkbook, verifyJson: verifyJson, verifyText: verifyText,
+        fromPage: fromPage, fromJob: fromJob, section: section, sheetRows: sheetRows, jsonChunks: jsonChunks, journal: journal, modelOf: modelOf,
+        withJson: withJson, jsonPref: jsonPref,
+        project: { read: _projRead, write: _projWrite },
+        autoreport: { pref: pref, setPref: setPref, handle: handle, download: download, last: function () { return _last; } }
+    };
     G.WTS_runSnap = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf('WTS_runSnap') === -1) G.__V5_STUBS.push('WTS_runSnap');
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_runSnap'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    _wire();
+    _seed();
 })();
 
 // ─── END 49-calc-runsnap ─────────────────────────────────────────────
@@ -169802,6 +170926,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             // the Quick Report snapshot of the current state and the run summary (the host's own debounce waits for a click)
             if (_byId('wd_root') && typeof G.WTS_snapshotNow === 'function') { try { G.WTS_snapshotNow(); } catch (e) { /* ignore */ } }
         }
+        if (why === 'end') _jobDone();   // 5.1 (C51-6): the run reached its end (a failed step stops through _onFail, never here)
+    }
+    function _jobDone() {
+        try {
+            if (typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+            var W = G.WTS_wells, wid = null; try { wid = W && typeof W.active === 'function' ? (W.active() || null) : null; } catch (e) { wid = null; }
+            document.dispatchEvent(new CustomEvent('wts:job-done', { detail: { route: 'welldyn', kind: 'wdRun', ok: true, label: 'Well Dynamics run', wellId: wid, at: new Date().toISOString() } }));
+        } catch (e) { /* a listener never breaks the run */ }
     }
     function _frame(ts) {
         ST.raf = 0;
@@ -174088,13 +175220,21 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     // ── jobs (design, bean schedule, sensitivity, comparison) ────────────────
-    function _drive(job, onDone, label, boxId) {
+    // 5.1 (C51-6): 'wts:job-done' once per completed job — never on cancel or failure; kind undefined → 'job', null → no event
+    function _jobDone(kind, label) {
+        try {
+            if (typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+            var W = G.WTS_wells, wid = null; try { wid = W && typeof W.active === 'function' ? (W.active() || null) : null; } catch (e) { wid = null; }
+            document.dispatchEvent(new CustomEvent('wts:job-done', { detail: { route: 'wellperf', kind: kind, ok: true, label: String(label || ''), wellId: wid, at: new Date().toISOString() } }));
+        } catch (e) { /* a listener never breaks the job */ }
+    }
+    function _drive(job, onDone, label, boxId, kind) {
         var box = _byId(boxId || 'wp_jobbox');
         if (!job || typeof job.step !== 'function') { if (box) box.innerHTML = _vHtml({ st: 'warn', t: '⚠ ' + ((job && (job.errors || [])[0]) || (label + ' is not available yet.')) }); return; }
         var cancelled = false; ST.job = { cancel: function () { cancelled = true; } };
         var show = function (p, l) { if (box) box.innerHTML = '<div class="wp-v info">' + _esc(label + ' — ' + (l || 'running')) + ' <button type="button" class="btn btn-secondary" data-act="cancel" style="padding:3px 9px;margin-left:8px">Cancel</button></div><div class="wp-prog"><i style="width:' + Math.round(100 * (p || 0)) + '%"></i></div>'; };
         show(0);
-        var fin = function (res, err) { ST.job = null; if (box) box.innerHTML = err ? _vHtml({ st: err.code === 'CANCELLED' ? 'info' : 'fail', t: (err.code === 'CANCELLED' ? 'ℹ ' + label + ' cancelled.' : '✗ ' + label + ' failed: ' + (err.message || err.code || err)) }) : ''; if (!err) onDone(res); };
+        var fin = function (res, err) { ST.job = null; if (box) box.innerHTML = err ? _vHtml({ st: err.code === 'CANCELLED' ? 'info' : 'fail', t: (err.code === 'CANCELLED' ? 'ℹ ' + label + ' cancelled.' : '✗ ' + label + ' failed: ' + (err.message || err.code || err)) }) : ''; if (!err) { onDone(res); if (!cancelled && kind !== null && res && res.ok !== false) _jobDone(kind === undefined ? 'job' : kind, label); } };
         var AI = G.PRiSM_autoInterp;
         if (AI && typeof AI.drive === 'function') {
             AI.drive(job, { shouldCancel: function () { return cancelled; }, onProgress: show }).then(function (r) { fin(r); }, function (e) { fin(null, e || { code: 'FAILED' }); });
@@ -175437,7 +176577,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     goStep: function (n) { _goStep(n, true); }, solveNow: _solveNow, mkey: _mkey,
                     solveLive: function () { if (!ST.slow && _liveMs() <= LIVE_MS) { _solveLive(); return true; } return false; } };
             };
-            var w = { u: _u, dv: _dv, lab: _lab, fmt: _fmt, esc: _esc, vHtml: _vHtml, drive: function (job, onDone, label, boxId) { _drive(job, onDone, label, boxId); },
+            var w = { u: _u, dv: _dv, lab: _lab, fmt: _fmt, esc: _esc, vHtml: _vHtml, drive: function (job, onDone, label, boxId, kind) { _drive(job, onDone, label, boxId, kind); },
               liveScalars: function () { return _byId('wp_root') ? _liveScalars() : null; }, reduced: _reduced, phone: _phone };
             Object.keys(w).forEach(function (k) { f[k] = w[k]; });
             return f;
@@ -185490,7 +186630,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     // ── the page hooks ───────────────────────────────────────────────────────
-    function _run(p, job, label, done) { p.drive(p.jobOf(job), done, label, 'wpb_msg'); }
+    function _run(p, job, label, done) { p.drive(p.jobOf(job), done, label, 'wpb_msg', 'study'); }
     function act(a, btn) {
         if (String(a).indexOf('b27') !== 0) return false;
         var p = P(); if (!p) return true;
@@ -185503,7 +186643,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         if (a === 'b27envbean') {
             var q = +btn.getAttribute('data-q'); if (!_fin(q)) return true;
-            p.drive(p.jobOf(p.call('WTS_wp_system.designFor', M, { bean: q })), function (r) { S.envBean = { q: q, ok: !!(r && r.ok), bean: r && r.bean, errors: r && r.errors }; var a2 = WE().at(S.env, q); _envRead(p, a2, true); }, 'Bean for ' + p.fmt(p.dv(q, _rc(p)[0]), 0) + ' ' + p.lab(_rc(p)[0], _rc(p)[1]), 'wpb_msg');
+            p.drive(p.jobOf(p.call('WTS_wp_system.designFor', M, { bean: q })), function (r) { S.envBean = { q: q, ok: !!(r && r.ok), bean: r && r.bean, errors: r && r.errors }; var a2 = WE().at(S.env, q); _envRead(p, a2, true); }, 'Bean for ' + p.fmt(p.dv(q, _rc(p)[0]), 0) + ' ' + p.lab(_rc(p)[0], _rc(p)[1]), 'wpb_msg', null);
             return true;
         }
         if (a === 'b27fc') {
@@ -185541,7 +186681,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         if (a === 'b27scr') {
             var o = { R: p.ST.R && p.ST.R.ok ? p.ST.R : null, pwfMin: _canonVal('wpv_sc_pwf'), pinj: _canonVal('wpv_sc_pinj') };
-            p.drive(p.jobOf(G.WTS_wp_screen.job(M, o)), function (r) { S.scr = r; S.scrKey = _key(p); _renderScreen(p); p.renderStudies(); p.renderSchematic(); }, 'Lift screening', 'wpb_scmsg');
+            p.drive(p.jobOf(G.WTS_wp_screen.job(M, o)), function (r) { S.scr = r; S.scrKey = _key(p); _renderScreen(p); p.renderStudies(); p.renderSchematic(); }, 'Lift screening', 'wpb_scmsg', 'screen');
             return true;
         }
         return true;
@@ -192105,7 +193245,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             render();
             var P = G.WTS_wellperf_page; if (P && typeof P.publishWells === 'function') P.publishWells();
         };
-        if (u.drive) u.drive(job, done, 'All wells', 'wp_wellsjob');
+        if (u.drive) u.drive(job, done, 'All wells', 'wp_wellsjob', 'wells');
         else { var s, n = 0; do { s = job.step(); n++; } while (!s.done && n < 100000); done(job.result()); }
     }
     function act(a, btn) {

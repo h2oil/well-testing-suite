@@ -692,7 +692,7 @@
     }
 
     // ── the page hooks ───────────────────────────────────────────────────────
-    function _run(p, job, label, done) { p.drive(p.jobOf(job), done, label, 'wpb_msg'); }
+    function _run(p, job, label, done) { p.drive(p.jobOf(job), done, label, 'wpb_msg', 'study'); }
     function act(a, btn) {
         if (String(a).indexOf('b27') !== 0) return false;
         var p = P(); if (!p) return true;
@@ -705,7 +705,7 @@
         }
         if (a === 'b27envbean') {
             var q = +btn.getAttribute('data-q'); if (!_fin(q)) return true;
-            p.drive(p.jobOf(p.call('WTS_wp_system.designFor', M, { bean: q })), function (r) { S.envBean = { q: q, ok: !!(r && r.ok), bean: r && r.bean, errors: r && r.errors }; var a2 = WE().at(S.env, q); _envRead(p, a2, true); }, 'Bean for ' + p.fmt(p.dv(q, _rc(p)[0]), 0) + ' ' + p.lab(_rc(p)[0], _rc(p)[1]), 'wpb_msg');
+            p.drive(p.jobOf(p.call('WTS_wp_system.designFor', M, { bean: q })), function (r) { S.envBean = { q: q, ok: !!(r && r.ok), bean: r && r.bean, errors: r && r.errors }; var a2 = WE().at(S.env, q); _envRead(p, a2, true); }, 'Bean for ' + p.fmt(p.dv(q, _rc(p)[0]), 0) + ' ' + p.lab(_rc(p)[0], _rc(p)[1]), 'wpb_msg', null);
             return true;
         }
         if (a === 'b27fc') {
@@ -743,7 +743,7 @@
         }
         if (a === 'b27scr') {
             var o = { R: p.ST.R && p.ST.R.ok ? p.ST.R : null, pwfMin: _canonVal('wpv_sc_pwf'), pinj: _canonVal('wpv_sc_pinj') };
-            p.drive(p.jobOf(G.WTS_wp_screen.job(M, o)), function (r) { S.scr = r; S.scrKey = _key(p); _renderScreen(p); p.renderStudies(); p.renderSchematic(); }, 'Lift screening', 'wpb_scmsg');
+            p.drive(p.jobOf(G.WTS_wp_screen.job(M, o)), function (r) { S.scr = r; S.scrKey = _key(p); _renderScreen(p); p.renderStudies(); p.renderSchematic(); }, 'Lift screening', 'wpb_scmsg', 'screen');
             return true;
         }
         return true;

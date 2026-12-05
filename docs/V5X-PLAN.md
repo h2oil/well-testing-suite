@@ -1121,6 +1121,83 @@ the lead / integrator:
   historian/view and historian/export stale (the export card gained the tick row). They need `help-shots --changed` in the Linux container
   (image cap headroom to check) at integration.
 
+##### Lane 5.1/L2 (2026-12-05, branch `v51/L2` from `v51/w0`)
+
+Owner decisions at their defaults (OD51-3 auto-report off per route, "keep", download opt-in web only, wellperf kinds study / screen / wells;
+OD51-4 snapshot section in .docx / PDF templates, JSON by the device option; OD51-7 20 per well / 400 kB device, last 5 per well ≤ 150 kB project).
+
+Delivered (files of the lane table only):
+- `49-calc-reptpl.js` (WTS_reportTpl 1.0.0): `sanitizeExtra`, `sanitizeSection`, `sanitizeBlocks`, `sanitizePageDefault`, `applyBlocks`,
+  `applyToModel`, `blocksFor`, `pageTemplate`, `pageDefaults`, `setPageDefault`, `resolve`, `library {list, keep, remove, templates}`,
+  `BUILTINS` (`wellintegrity`, F7) pushed into `WTS_rtBuiltin` at load (idempotent), picker / editor fragments (`.xlsx workbook`, "Keep on this
+  device", "Use for this page's exports", "Build the report when the run finishes" with the four routes, "Download at once (web only)", the
+  template for these reports; scope / orientation / chart mode and the per-page block chooser of the editor).
+- `49-calc-runsnap.js` (WTS_runSnap 1.0.0): C51-5 `sha256`, `build`, `check`, `keep`, `list`, `clear`, `verifyWorkbook`, `verifyJson`; additive
+  `canon`, `get`, `fromPage`, `fromJob`, `section` (the template "Run snapshot" section), `sheetRows` / `jsonChunks` (the workbook sheet rows for
+  lane 5.1/L1), `journal`, `modelOf`, `withJson`, `verifyText`, `project {read, write}`, `autoreport {pref, setPref, handle, download, last}`.
+  Project module `runs` registered at load; clearing on `wts:project-new`, `runs.write(null)` and for wells that left the `wts:well-changed` list.
+- `v51-tpl-host-patch.js` T1–T13: T1 `window.WTS_rtBuiltin = RT_BUILTIN` + the delegating helpers; T2 `RT_TYPES.runsnap`; T3 `_rtSanitize`
+  (section blocks, v2 fields); T4 / T5 `_rtLoad` / `_rtSave` pageDefault (sanitised against the existing ids, written only when non-empty);
+  T6 `_rtAll` + library; T7 `_rtBuild` blocks + runsnap; T8 `__v5JobModelIn` blocks + runsnap (both renderers agree); T9 page PDF / PNG / .docx
+  page model apply the page default; T10 picker rows and actions; T11 editor; T12 Check-report `.xlsx` / JSON branch + accept list; T13 JSON
+  export `runSnapshot` with `wtspref_report_runsnap_json`. Anchors occur once in the 5.0 host and are disjoint from v51-xlsx (empty at the
+  time of the lane, V5P4). Idempotent; not applied in the lane (integrator `--apply`).
+- Emitters (C51-6): `49-calc-wellperf.js` `_drive(job, onDone, label, boxId, kind)` + `_jobDone` after `onDone` when `!cancelled && res &&
+  res.ok !== false` (async and the synchronous fallback), the `w.drive` wrapper passes `kind`; `49-calc-wp-studies.js` `_run` → `'study'`,
+  envelope bean → `null`, screening → `'screen'`; `49-calc-wp-wells.js` → `'wells'`; `49-calc-buildup.js` `.then` of the completion drive →
+  `'analyse'` with `refs [{id, inputHash}]` of the analysed tests; `59-prism-dfit-ui.js` `done` after `_nAnalyse++` → `route:'prism', kind:'dfit'`;
+  `49-calc-welldyn.js` `_pause('end')` → `'wdRun'` (`_onFail` pauses with `'error'`, never emits).
+- Rounds 8 and 9 rebuilt (LF), www synced; the host patch is not in the committed HTML.
+
+Deviations from the plan text (shipped code wins):
+- **`RT_TYPES.runsnap` position.** Placed after `prism:` (before the 5.0 block), the R0-C10 fallback, not after `prismExtra`: report-v5 RV2
+  asserts that the last eight keys are the 5.0 types and would fail after `--apply`. `runsnap` is NOT added to `__V5_RT`, so
+  `WTS_report.SECTION_TYPES` is unchanged; `_rtBuild` and `__v5JobModelIn` render it in their own branch.
+- **Run snapshot section in PDF / job model.** Built from the canonical job model of the same template without its `runsnap` (and `signoff`)
+  sections, so there is no recursion; it shows the hashes, the fingerprint of the report without the section, methods, warnings and the note,
+  but not the export time or the unit system, so the 5.0 job fingerprint that covers the section stays deterministic (RT12).
+- **Model kinds** (C51-5 defines only the page split): page → `canon.inputs = {sections: R-FP inputs}`, `canon.outputs = {sections: R-FP results}`
+  (the F8 wrapper); job → inputs `{sections:[{title:'Client & well information', items: client}]}`, outputs `{sections: R-FP sections}`; PRiSM
+  (`format:'prism'`) → inputs = `data.inputs` or null, outputs = the rest. `shown` carries an additive `head {kind, title, subtitle, client}` so
+  Verify can rebuild the exported model; picture bytes (`src` / data URLs) are left out of `shown`, chart series kept.
+- **Stored copy over 60 kB.** When the canonical values alone exceed 60 kB after `shown` is dropped, `canon` is dropped too (warning
+  `CANON_DROPPED`, hashes kept). The plan named only the `shown` step.
+- **Methods (R0-C5).** `WTS_methods.list()` filtered by `e.usedBy` in the lane, as the Wave-0 fallback says; label from `badge(key).label`.
+- **Off-page model.** `WTS_reportModel.stored(route)` (lane 5.1/L1) when present, else `WTS_store.getSync('snap/<route>')`, else the
+  localStorage copy (AR7 runs the store path after `migrate()`).
+- **PRiSM model.** `PRiSM_reportModel()` (lane 5.1/L1) when present; until then a fallback `{format:'prism', data: PRiSM_reportData(),
+  results: PRiSM_reportResults(), extra: prismExtra sections, dfit: PRiSM_state._dfitRun.report}` (the DFIT report model of the last run).
+- **Well delete.** No well-delete event exists (Wave-0 note): run/<id>.* is cleared for ids that left `detail.list`; a missing list clears nothing.
+- **Unit independence (Wave-0 note).** RS3 uses `oilgas` and `h2sroe` (registry page with ⚠ notes at its defaults), canonically re-collected
+  routes; the four auto-report routes are hashed as shown.
+- **Job snapshots: methods.** A job model's `methods` are the register entries of every page it reports (the union of its sections' routes,
+  PRiSM sections → `prism`); the plan's `list({usedBy: route})` would give none for route `job` (RS5 on the real register: `hydrate`).
+- **Opening a project without `runs`.** 29 calls a module's `write` only when the file has the module, so `run/*` is also cleared on
+  `wts:project-loaded` unless `runs` was loaded or kept (H3), and never for a well switch (`source:'well'`); otherwise a device's snapshots of
+  well `w1` would travel into another project's file (RS7).
+- **Verify number format.** JSON values are read with `WTS_numFormat.parse(text, snap.decimalComma)` (the export's format, not the current
+  setting); `fromReportModel` gets `{unitSystem, decimalComma}` of the snapshot (a seam for lane 5.1/L1's grid builder).
+- **Templates.** A device-library template can be the Quick Report default (`_rtLoad` accepts library ids, T4). The Check-report note says
+  what is not detected (cell and snapshot edited alike with every hash recomputed, T12). The block chooser shows an exclude list as the
+  include set it gives. `format:'pdf'` in "Download at once" mode exports the page PDF instead of the workbook.
+- **Page footer fingerprint.** With a page default template the PDF / .docx body shows only the chosen blocks, while the 5.0 footer
+  fingerprint still covers the whole canonical page (Check report recomputes the whole page). Not changed in 5.1 (5.0 behaviour).
+
+Measured (vm harness): SHA-256 ≈ 42 MB/s (1 MB in 24 ms; target ≥ 20 MB/s in Chromium); snapshot of `oilgas` 7–16 ms, of the Well Performance
+oil example 48–62 ms (target 50 ms: two page collections, the shown model and the canonical one — over the target in two of three runs);
+auto-report `handle` on wellperf 65–76 ms (target 400 ms at a Well Dynamics run end). Verify of 1 MB not measured on a real reader (WTS_xlsx is a
+stub in this lane).
+
+Not proven in the lane (need lane 5.1/L1's WTS_xlsx; the tests use a C51-2-shaped double while it is a stub and run on the real engine once
+merged): the grid builders / reader themselves, the deflated re-save (VF6) and the `_x000D_` decoding (VF7 checks only the CR / LF comparison
+on the double); the auto-report workbook download returns false without the writer. `int-v5` IV1 stays red until L1 replaces its stubs.
+
+Tests: reptpl 13, runsnap 12, verify 10, autoreport 8 (43; every test fails on `v51/w0`). Gates run: node --check, smoke 355 / 355, the four
+files `--sources` and `--html`; with the patch applied to the built HTML (`--html --integration --workers 1`): `store-*` 17, `report-*` 20,
+docx 3, audit 6, `v5-*` 48, platform-multiwell 12, acct-cloud 27, `testlog-*` 29, sidebar-nav 9 green; on the built HTML: `dfit-*` 263,
+`buildup-*` 195, `welldyn-*` 178, `wellperf-*` 345 (two shards) green; welldyn-validate --gate ok. `int-v5` IV1 red until lane 5.1/L1 merges
+(by design). Server tests not run (no server change).
+
 ---
 
 ### 5.2 — Test string and well integrity — implementation plan (revised after review)

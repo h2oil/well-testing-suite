@@ -13,6 +13,14 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   (Workbook button, `WTS_reportModel`, `canvas.__wtsSeries`, OD51-1 result-table redirect), `PRiSM_reportModel` + Tab-7 workbook (36),
   historian native writer opt-in (47). Tests zip-shared / xlsx-writer / xlsx-charts / xlsx-page / historian-xlsx (39), report-v5 RV10 retargeted,
   docx DX3 adjusted.
+- Lane 5.1/L2 (branch v51/L2; docs/V5X-PLAN.md §5.1-4, record §5.1-12 "Lane 5.1/L2"): report templates v2 (`49-calc-reptpl.js`, WTS_reportTpl: blocks
+  per page, page scope + page default for the PDF / PNG / .docx page exports, layout / chart options, device library ≤ 30, built-in "Well Integrity
+  Check" `wellintegrity` pushed into RT_BUILTIN), run snapshots (`49-calc-runsnap.js`, WTS_runSnap: pure-JS SHA-256 of the canonical inputs /
+  outputs / methods / run (F8 reproduced), fingerprint = the 5.0 footer fingerprint, device store area `run` with caps, project module `runs`,
+  journal line per export), Verify of .xlsx / JSON exports in the 5.0 Check-report dialog, and auto-report on `wts:job-done` (emitted by wellperf
+  `_drive` with a 5th `kind` argument, Build-up with refs, DFIT and Well Dynamics; off by default, "keep" → inline banner; no timers). Host edits
+  only through `v51-tpl-host-patch.js` T1–T13 (not applied in the lane). Tests reptpl (13), runsnap (12), verify (10, on a C51-2 double while
+  WTS_xlsx is a stub), autoreport (8). RT_TYPES.runsnap sits before the 5.0 types (R0-C10 fallback) so report-v5 RV2 holds after integration.
 
 ---
 
