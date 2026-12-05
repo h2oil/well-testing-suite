@@ -741,7 +741,13 @@ itself; `prism-build/rebuild-check.js` (in-memory rebuild of every round vs the 
 (bytes) runs in web-ci; `perf-baseline.json` re-recorded on this tree (html 13,569,056 B, www 13,233,130, main 13,485,866, gzip 3,835,439,
 startup ratio 7.43); one run per SHA; `ios-sync.yml` runs after "Web app checks" succeeded on master (no 'dev' trigger, Node 22); CLAUDE.md /
 README anchors. **Deferred:** wts3d in CI (needs an LF-aware CRLF check in a Round-7 tool) and server tests on `server/` changes (needs a
-database cluster in CI) — integrator. `tests/_accept-timings.json`: see the full-run line below.
+database cluster in CI) — integrator. `tests/_accept-timings.json` regenerated from the full run (238 files).
+
+**Gates on `v5/w0`.** `node --check` of the extract; smoke 351 / 351 (the `[warn]` line lists the 13 Wave-0 stubs); `rebuild-check.js` ok;
+`wts-calc-golden.js --check` unchanged (v3.3.1 and 4.6.2 goldens); `publish-site.js --check`, `help-shots.js --check`, `build-user-guide.js --check`
+ok; `accept-test --html --integration --workers 1`: 2,601 tests in 238 files (2,565 + 17 Wave-0 + 19 found by the 4.8.1 files), 2 failures fixed
+and re-run (the stub page lacked a Notes box; the iOS-sync check expected the old path trigger) — 2,601 / 2,601. New Wave-0 tests:
+`v5-shapes` (5), `v5-names` (1), `v5-patches` (3), `v5-w0-units` (6), `report-snapshots` (2).
 
 **§11.3 contract re-checks (lead).** Settings-key classes, the AGA-3 names, the 4.8 flow keys, the async budgets and the fingerprint rule are
 settled in the fixtures above. B9 bar / barg / MPa presets stay an integrator item (≈ 41 hand-written factors to route through `_uFmt` first).
