@@ -312,7 +312,7 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   pipe … ⑥ Summary switch input panes only, every result box in #ig_res), WTS_integrity_page.read / write(patch)
                                   (the ONE 5.2 sub-key writer: read-merge-write, refuses above 24 kB, marks its own writes with .busy, fires
                                   wts:integrity-changed {keys}), WTS_integrity_ext host (tabHtml / render(ctx) with ctx.box(name) slots ordered by
-                                  ext.tab / act / change / notes (packed into ≤ 590-char Notes boxes unless ext.ownNotes) / csv / reset = another
+                                  ext.tab / act / change / notes (packed into ≤ 580-char Notes boxes unless ext.ownNotes) / csv / reset = another
                                   writer changed the model, never a write), WTS_state.integrity {ok, verdict, governing, apb.worst, ts}
   49-calc-integ-tsfui.js, 49-calc-integ-apbui.js ← tabs ④ / ⑤ (WTS_integrity_ext.tsf / .apb; model-backed cards data-no-persist, writes only
                                   through WTS_integrity_page.write; ig_apb_p0 / t0 / gasz / gassg are page scalars)

@@ -139,7 +139,7 @@
                 '<th>Burst (' + _esc(_lab('pressure', 'psi')) + ', blank = Barlow)</th><th>Collapse (' + _esc(_lab('pressure', 'psi')) + ', entered)</th><th>Tension (' + _esc(_lab('force', 'lbf')) + ', blank = body yield)</th></tr></thead><tbody>';
             S.forEach(function (s, i) {
                 var r = _ratingRow(I, i) || {}, g = r.grade || '';
-                h += '<tr><td>' + (i + 1) + '</td><td>' + _esc(s.kind || '') + '</td><td>' + _esc(s.od) + ' × ' + _esc(s.id) + '</td><td>' + _u(s.topMd, 'length', 0) + ' – ' + _u(s.botMd, 'length', 0) + '</td>' +
+                h += '<tr><td>' + (i + 1) + '</td><td>' + _esc(s.kind || '') + '</td><td>' + _fmt(+s.od, 3) + ' × ' + _fmt(+s.id, 3) + '</td><td>' + _u(s.topMd, 'length', 0) + ' – ' + _u(s.botMd, 'length', 0) + '</td>' +
                     '<td><select id="ig_r_' + i + '_grade" aria-label="String ' + (i + 1) + ' grade"><option value="">—</option>' + GRADE_LIST.map(function (k) { return '<option value="' + k + '"' + (k === g ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></td>' +
                     '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_burst" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ' burst rating" value="' + (r.source && r.source !== 'barlow' && _fin(r.burst_psi) ? r.burst_psi : '') + '"></td>' +
                     '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_coll" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ' collapse rating" value="' + (_fin(r.collapse_psi) ? r.collapse_psi : '') + '"></td>' +
@@ -174,7 +174,7 @@
             _num('ig_ld_sithp', 'SITHP override, blank = shut-in solve or p̄r column', L.sithp_psig, 'pressureG', 'psig') +
             _num('ig_ld_evac', 'Evacuation level (MD), blank = full', L.evacTo_ft, 'length', 'ft') +
             _num('ig_ld_toc', 'Top of cement (MD), a check point', L.tocMd, 'length', 'ft') + '</div>' +
-            '<div class="fg">' + _sel('ig_ld_sisrc', 'SITHP from a Test Data Sheet shut-in period', [['', 'No (override / solve / p̄r column)']].concat(_tlShutins().map(function (p) { return ['testlog:' + p.id, 'Shut-in ' + p.id + ': ' + _u(p.whp, 'pressureG', 0) + ' ' + _lab('pressureG', 'psig')]; })), _scalar('ig_ld_sisrc') || '') +
+            '<div class="fg">' + _sel('ig_ld_sisrc', 'SITHP from a Test Data Sheet shut-in period', _sisrcOpts(L.sithpFrom), L.sithpFrom || '') +
             '</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-secondary" data-act="steps">Steps from the Test Data Sheet</button></div></div>';
         h += '<div class="card"><div class="card-title">Design factors (assumed, editable)</div><div class="fg">' +
             _num('ig_df_burst', 'Burst', df.burst, null, '') + _num('ig_df_collapse', 'Collapse', df.collapse, null, '') +
@@ -196,7 +196,7 @@
         } catch (e) { return ''; }
     }
     function _pane3(L) {
-        var opts = (L && L.strings ? L.strings : []).map(function (s) { return [String(s.idx), 'String ' + (s.idx + 1) + ' — ' + s.kind + ' ' + s.od_in + '"']; });
+        var opts = (L && L.strings ? L.strings : []).map(function (s) { return [String(s.idx), 'String ' + (s.idx + 1) + ' — ' + s.kind + ' ' + _fmt(+s.od_in, 3) + '"']; });
         if (!opts.length) opts = [['', '—']];
         return '<div class="card"><div class="card-title">Limit plot</div><div class="fg">' + _sel('ig_plotStr', 'String on the plot', opts, _scalar('ig_plotStr') || (L && L.production != null ? String(L.production) : opts[0][0])) + '</div>' +
             '<div class="info-bar">Axial force on x, p_i − p_o on y: the von Mises envelope at the triaxial design factor, the uniaxial rating box (the collapse side only with a rating) and every load-case point. The reduced-yield curve is information only.</div>' + _schematic(ST.M, L) + '</div>';
@@ -206,6 +206,12 @@
             '<button type="button" class="btn btn-secondary" data-act="csv">Download CSV (every point)</button></div>';
     }
     function _scalar(id) { var e = _byId(id); return e ? e.value : null; }
+    // the SITHP source choice is stored in the well model (integrity.loads.sithpFrom, 5.2 review fix); a stored period that is gone stays listed
+    function _sisrcOpts(cur) {
+        var o = [['', 'No (override / solve / p̄r column)']].concat(_tlShutins().map(function (p) { return ['testlog:' + p.id, 'Shut-in ' + p.id + ': ' + _u(p.whp, 'pressureG', 0) + ' ' + _lab('pressureG', 'psig')]; }));
+        if (cur && !o.some(function (x) { return x[0] === cur; })) o.push([cur, 'Shut-in ' + String(cur).slice(8) + ' (not found on the Test Data Sheet)']);
+        return o;
+    }
     function _tlShutins() {
         var TL = G.WTS_testlog, out = [];
         if (!TL || typeof TL.periods !== 'function' || typeof TL.compute !== 'function') return out;
@@ -213,7 +219,8 @@
             var per = TL.periods() || [], R = null;
             per.forEach(function (p) {
                 if (!p || p.kind !== 'shutin' || !Array.isArray(p.rows) || !p.rows.length) return;
-                if (!R) { var c = TL.compute(); R = c && c.rows ? c.rows : []; }
+                // the stored rows (compute() without rows answers "rows must be an array"; 5.2 review fix)
+                if (!R) { var c = TL.compute(typeof TL.rows === 'function' ? TL.rows() : [], typeof TL.setup === 'function' ? TL.setup() : {}); R = c && c.rows ? c.rows : []; }
                 var row = R[p.rows[p.rows.length - 1]];
                 if (row && _fin(row.whp_psig)) out.push({ id: p.id, whp: row.whp_psig });
             });
@@ -228,7 +235,7 @@
         var h = '<div class="rbox"><div class="rbox-title">' + RB.ratings + '</div>';
         h += '<div class="ig-tw"><table class="dtable"><thead><tr><th>String</th><th>Grade / Yp (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Burst (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Collapse (' + _esc(_lab('pressure', 'psi')) + ')</th><th>Tension (' + _esc(_lab('force', 'lbf')) + ')</th><th>Weight (lb/ft)</th></tr></thead><tbody>';
         L.strings.forEach(function (s) {
-            h += '<tr><td>' + (s.idx + 1) + ' ' + _esc(s.kind) + ' ' + _esc(s.od_in) + '"' + (s.role === 'production' ? ' (production)' : '') + '</td><td>' + _esc(s.grade || '—') + ' / ' + _u(s.Yp_psi, 'pressure', 0) + '</td>' +
+            h += '<tr><td>' + (s.idx + 1) + ' ' + _esc(s.kind) + ' ' + _fmt(+s.od_in, 3) + '"' + (s.role === 'production' ? ' (production)' : '') + '</td><td>' + _esc(s.grade || '—') + ' / ' + _u(s.Yp_psi, 'pressure', 0) + '</td>' +
                 '<td>' + _u(s.burst_psi, 'pressure', 0) + ' (' + _src(s.burstSource) + ')</td>' +
                 '<td>' + (s.collapse_psi > 0 ? _u(s.collapse_psi, 'pressure', 0) + ' (' + _src(s.collapseSource) + ')' : '⚠ collapse rating needed') + '</td>' +
                 '<td>' + _u(s.tension_lbf, 'force', 0) + ' (' + _src(s.tensionSource) + ')</td><td>' + _fmt(s.lbft, 2) + (s.weightSource === 'area' ? ' (plain-end steel)' : '') + '</td></tr>';
@@ -236,7 +243,7 @@
         h += '</tbody></table></div>';
         L.strings.forEach(function (s) {
             h += _rrow('String ' + (s.idx + 1) + ' axial at the top (as landed)', _u(s.Ftop_lbf, 'force', 0) + ' ' + _esc(_lab('force', 'lbf')) + ' · σ_a ' + _u(s.sigmaAtop_psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) +
-                (s.sfAxialTop != null ? ' · SF ' + _fmt(s.sfAxialTop, 2) : '') + ' · effective (buoyancy ' + _fmt(s.BF, 4) + ', information) ' + _u(s.FeffTop_lbf, 'force', 0));
+                (s.sfAxialTop != null ? ' · SF ' + _fmt(s.sfAxialTop, 2) : '') + ' · effective (buoyancy ' + _fmt(s.BF, 4) + ', information) ' + _u(s.FeffTop_lbf, 'force', 0) + ' ' + _esc(_lab('force', 'lbf')));
         });
         h += _rrow('Packer', L.packer.md != null ? _u(L.packer.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD (' + _esc({ integrity: 'entered', 'lift.gl.packerMd': 'gas-lift packer of the well model', tubingShoe: 'tubing shoe' }[L.packer.source] || '') + ')' : '—');
         h += _rrow('SITHP (gas to surface)', L.sithp != null ? _u(L.sithp, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) + ' — source ' + _esc(_siSrc(L.sithpSource)) : '—');
@@ -279,7 +286,7 @@
         if (!T || !T.ok) return h + '<div>ℹ ' + _esc(T && T.errors ? T.errors[0] : 'No string to plot.') + '</div></div>';
         var worst = null; T.points.forEach(function (p) { if (!worst || p.ratio > worst.ratio) worst = p; });
         h += '<div class="chart-wrap"><canvas id="ig_tri_cv" width="640" height="360" role="img" aria-label="Triaxial limit plot of string ' + (P.idx + 1) + '"></canvas></div>';
-        h += _rrow('String on the plot', (P.idx + 1) + ' ' + _esc(P.kind) + ' ' + _esc(P.od_in) + '" — von Mises limit ' + _u(T.limit_psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + ' (Yp / DF ' + _fmt(T.df.triaxial, 2) + ')');
+        h += _rrow('String on the plot', (P.idx + 1) + ' ' + _esc(P.kind) + ' ' + _fmt(+P.od_in, 3) + '" — von Mises limit ' + _u(T.limit_psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + ' (Yp / DF ' + _fmt(T.df.triaxial, 2) + ')');
         if (worst) h += _rrow('Highest utilisation σ_vme / limit', _fmt(worst.ratio, 3) + ' at ' + _u(worst.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
         h += '<div>' + (worst && worst.ratio > 1 ? '✗ a load-case point lies outside the von Mises envelope' : '✓ every load-case point lies inside the von Mises envelope') + '</div>';
         if (!(T.box.collapse < 0)) h += '<div>⚠ collapse rating needed: the collapse side of the rating box is not drawn.</div>';
@@ -305,11 +312,40 @@
         if (first) h += _rrow('Governing check', _esc(CASE_LAB[first.c.id]) + ', ' + KIND_LAB[first.g.kind] + ' at ' + _u(first.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.g.sf == null ? ' — ' + (first.g.kind === 'collapse' ? 'collapse rating' : first.g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed' : ', SF ' + _fmt(first.g.sf, 3)));
         h += '<div>' + (L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ ' + _esc(_needText(L) || 'a rating is needed') + ' — those checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
         (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; }).slice(0, 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(w.msg) + '</div>'; });
-        return h + '</div>';
+        return h + _inputsUsed(L) + '</div>';
     }
-    // Notes: the base text, then each extension's notes() lines packed whole into further Notes boxes of ≤ 590 characters (the report keeps a
+    // the inputs behind the results, whatever tab is open (the report walker skips hidden input panes; 5.2 review fix)
+    function _inputsUsed(L) {
+        var I = _I(ST.M), Ld = I.loads || {}, pk = I.packer || {}, fl = L.fluids || {}, D = L.df || {}, h = '';
+        var pu = ' ' + _esc(_lab('pressureG', 'psig')), g = function (v) { return _u(v, 'pressureGradient', 3) + ' ' + _esc(_lab('pressureGradient', 'psi/ft')); };
+        var ld = [];
+        ld.push('test ' + (_fin(Ld.pTest_psig) ? _u(Ld.pTest_psig, 'pressureG', 0) + pu : '—'));
+        ld.push('injection ' + (_fin(Ld.pInj_psig) ? _u(Ld.pInj_psig, 'pressureG', 0) + pu : '—'));
+        ld.push('SITHP ' + (L.sithp != null ? _u(L.sithp, 'pressureG', 0) + pu + ' (' + _esc(_siSrc(L.sithpSource)) + ')' : '—'));
+        if (_fin(Ld.evacTo_ft)) ld.push('evacuation to ' + _u(Ld.evacTo_ft, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
+        if (_fin(Ld.tocMd)) ld.push('top of cement ' + _u(Ld.tocMd, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
+        var use = Array.isArray(Ld.use) ? Ld.use : CASE_IDS;
+        h += _rrow('Inputs — load cases', ld.join(' · ') + '; cases ' + _esc(CASE_IDS.filter(function (k) { return use.indexOf(k) !== -1; }).map(function (k) { return CASE_LAB[k]; }).join(', ') || 'none'));
+        h += _rrow('Inputs — design factors', ['burst', 'collapse', 'tension', 'triaxial'].map(function (k) { return k + ' ' + _fmt(D[k], 2); }).join(' / '));
+        h += _rrow('Inputs — packer', (L.packer && L.packer.md != null ? _u(L.packer.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' : '—') + ', ' + _esc(pk.type || 'free') +
+            (_fin(pk.bore_in) ? ', seal bore ' + _u(pk.bore_in, 'lengthSmall', 3) + ' ' + _esc(_lab('lengthSmall', 'in')) : '') + (_fin(pk.slackoff_lbf) && pk.slackoff_lbf > 0 ? ', slack-off ' + _u(pk.slackoff_lbf, 'force', 0) + ' ' + _esc(_lab('force', 'lbf')) : ''));
+        h += _rrow('Inputs — fluids', 'packer fluid ' + _u(fl.packer_ppg, 'densityLiquid', 2) + ' ' + _esc(_lab('densityLiquid', 'ppg')) + ', mud ' + _u(fl.mudBehind_ppg, 'densityLiquid', 2) + ' ' + _esc(_lab('densityLiquid', 'ppg')) +
+            ', back-up ' + (fl.backup === 'pore' ? 'pore pressure' : g(L.gBack)) + ', gas ' + g(fl.gas_psift) + ', oil ' + g(fl.oil_psift));
+        var S = Array.isArray(I.steps) ? I.steps : [];
+        if (S.length) h += _rrow('Inputs — test-string steps', S.slice(0, 8).map(function (st) { return _esc(String(st && st.id != null ? st.id : '').slice(0, 24)) + ' (' + _esc(st && st.kind || '') + ', THP ' + _u(st && st.thp_psig, 'pressureG', 0) + ', casing ' + _u(st && st.csg_psig, 'pressureG', 0) + pu + ')'; }).join('; ') + (S.length > 8 ? '; +' + (S.length - 8) + ' more' : ''));
+        var A = I.apb && Array.isArray(I.apb.annuli) ? I.apb.annuli : [], C = I.apb && Array.isArray(I.apb.chain) ? I.apb.chain : [];
+        if (A.length) h += _rrow('Inputs — annulus pressure', 'annuli ' + _esc(A.map(function (a) { return a && a.name; }).filter(Boolean).join(', ')) + '; ' + C.length + ' step(s)');
+        return h;
+    }
+    // Notes: the base text, then each extension's notes() lines packed whole into further Notes boxes of ≤ 580 characters (the report keeps a
     // titled note only up to 600). An extension that renders its own Notes box in its result slot sets ownNotes:true and is not repeated here.
     // (5.2 integration: one box cut at 590 dropped the test-string and APB lines mid-sentence.)
+    // the design factors in use (the edited ones where different from the assumed defaults; 5.2 review fix)
+    function _dfNote() {
+        var D0 = _NS().DF_52 || { burst: 1.10, collapse: 1.00, tension: 1.30, triaxial: 1.25 }, D = Object.assign({}, D0, (ST.L && ST.L.df) || {}), K = ['burst', 'collapse', 'tension', 'triaxial'];
+        var same = K.every(function (k) { return D[k] === D0[k]; });
+        return 'design factors ' + K.map(function (k) { return k + ' ' + _fmt(D[k], 2); }).join(' / ') + (same ? ' (assumed)' : ' (assumed defaults ' + K.map(function (k) { return _fmt(D0[k], 2); }).join(' / ') + '; edited where different)');
+    }
     function _notes() {
         var extra = [];
         _exts().forEach(function (e) {
@@ -318,7 +354,7 @@
             if (Array.isArray(n)) n.forEach(function (t) { if (t) extra.push(String(t).slice(0, 580)); });
         });
         var t = SCREEN + '. Methods ' + PROVISIONAL + ': Barlow burst (87.5 % wall, assumed), collapse only as entered (never derived), von Mises with Lamé stresses at the inner wall, ' +
-            'as-landed pressure-area axial loads, dogleg bending 218.166·OD·DLS, design factors 1.10 / 1.00 / 1.30 / 1.25 assumed. Axial > 0 = tension; ΔP = p_i − p_o.';
+            'as-landed pressure-area axial loads, dogleg bending 218.166·OD·DLS, ' + _dfNote() + '. Axial > 0 = tension; ΔP = p_i − p_o.';
         var boxes = [t], cur = '';
         extra.forEach(function (x) { if (cur && (cur + ' ' + x).length > 580) { boxes.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; });
         if (cur) boxes.push(cur);
@@ -328,7 +364,13 @@
         var cv = _byId('ig_tri_cv'); if (!cv || !T || !T.ok || typeof cv.getContext !== 'function') return;
         var ctx = null; try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; }
         if (!ctx) return;
-        var Wd = cv.width || 640, Ht = cv.height || 360, m = { l: 64, r: 12, t: 12, b: 36 };
+        // the backing store follows the drawn CSS width × devicePixelRatio, so the text stays at its CSS size on a phone and sharp on a
+        // high-density screen; ticks on both axes in the display units and the app number format (5.2 review fix)
+        var cssW = (cv.clientWidth > 0 ? cv.clientWidth : 0) || 640, dpr = (_fin(G.devicePixelRatio) && G.devicePixelRatio > 0) ? Math.min(G.devicePixelRatio, 3) : 1;
+        var Wd = cssW, Ht = Math.round(cssW * 0.5625);
+        if (cv.width !== Math.round(Wd * dpr) || cv.height !== Math.round(Ht * dpr)) { cv.width = Math.round(Wd * dpr); cv.height = Math.round(Ht * dpr); }
+        if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var narrow = Wd < 420, fpx = narrow ? 10 : 11, m = { l: narrow ? 50 : 64, r: 12, t: 16, b: narrow ? 34 : 38 };
         var fx = function (v) { return _dv(v, 'force'); }, fy = function (v) { return _dv(v, 'pressure'); };
         var xs = T.envelope.x.map(fx), yv = [];
         T.envelope.yBurst.concat(T.envelope.yColl).forEach(function (y) { if (_fin(y)) yv.push(fy(y)); });
@@ -354,16 +396,29 @@
         if (_fin(B.collapse)) { ctx.moveTo(px(fx(xa)), py(fy(B.collapse))); ctx.lineTo(px(fx(xb)), py(fy(B.collapse))); }
         ctx.moveTo(px(fx(xa)), py(y0)); ctx.lineTo(px(fx(xa)), py(y1)); ctx.moveTo(px(fx(xb)), py(y0)); ctx.lineTo(px(fx(xb)), py(y1)); ctx.stroke();
         T.points.forEach(function (p) { ctx.fillStyle = p.ratio > 1 ? css('--red', '#d33') : css('--green', '#2a2'); ctx.beginPath(); ctx.arc(px(fx(p.x)), py(fy(p.y)), 3, 0, 2 * Math.PI); ctx.fill(); });
-        ctx.fillStyle = css('--text', '#333'); ctx.font = '11px sans-serif';
-        ctx.fillText('Axial force + p_o·A_s (' + _lab('force', 'lbf') + ')', m.l, Ht - 8);
-        ctx.fillText('p_i − p_o (' + _lab('pressure', 'psi') + ')', 4, m.t + 10);
+        ctx.fillStyle = css('--text', '#333'); ctx.font = fpx + 'px sans-serif';
+        var ticks = function (a, b, n) {   // "nice" 1 / 2 / 5 steps
+            var raw = (b - a) / n, p10 = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), r = raw / p10, st = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * p10, out = [];
+            for (var v = Math.ceil(a / st) * st; v <= b + st * 1e-9; v += st) out.push(Math.abs(v) < st * 1e-9 ? 0 : v);
+            return { v: out, dp: Math.max(0, -Math.floor(Math.log(st) / Math.LN10 + 1e-9)) };
+        };
+        var tx = ticks(x0, x1, narrow ? 3 : 5), ty = ticks(y0, y1, narrow ? 4 : 5), tc = css('--text-dim', '#777');
+        ctx.strokeStyle = tc; ctx.fillStyle = tc;
+        if (ctx.textAlign !== undefined) ctx.textAlign = 'center';
+        tx.v.forEach(function (v) { var X = px(v); ctx.beginPath(); ctx.moveTo(X, Ht - m.b); ctx.lineTo(X, Ht - m.b + 4); ctx.stroke(); ctx.fillText(_fmt(v, tx.dp), X, Ht - m.b + 4 + fpx); });
+        if (ctx.textAlign !== undefined) ctx.textAlign = 'right';
+        ty.v.forEach(function (v) { var Y = py(v); ctx.beginPath(); ctx.moveTo(m.l - 4, Y); ctx.lineTo(m.l, Y); ctx.stroke(); ctx.fillText(_fmt(v, ty.dp), m.l - 6, Y + fpx / 3); });
+        if (ctx.textAlign !== undefined) ctx.textAlign = 'left';
+        ctx.fillStyle = css('--text', '#333');
+        ctx.fillText('Axial force + p_o·A_s (' + _lab('force', 'lbf') + ')', m.l, Ht - 4);
+        ctx.fillText('p_i − p_o (' + _lab('pressure', 'psi') + ')', 4, m.t - 4);
         try { cv.setAttribute('aria-label', 'Triaxial limit plot of string ' + (P.idx + 1) + ': ' + T.points.length + ' load-case points, the highest utilisation ' + _fmt(Math.max.apply(null, T.points.map(function (p) { return p.ratio; }).concat([0])), 3)); } catch (e) { /* aria only */ }
     }
 
     // ── calc ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    function _opts() {
-        var o = {}, s = _scalar('ig_ld_sisrc');
-        if (s && /^testlog:/.test(s)) { var id = s.slice(8), p = _tlShutins().filter(function (x) { return String(x.id) === id; })[0]; if (p) o.testlog = { id: id, psig: p.whp }; }
+    function _opts(M) {
+        var o = {}, L = _I(M).loads || {}, s = typeof L.sithpFrom === 'string' ? L.sithpFrom : null;
+        if (s && /^testlog:/.test(s)) { var id = s.slice(8), p = _tlShutins().filter(function (x) { return String(x.id) === id; })[0]; if (p) o.testlog = { id: id, psig: p.whp }; else o.missing = id; }
         return o;
     }
     function calcIntegrity() {
@@ -371,7 +426,8 @@
         var NS = _NS(), M = _model(), res = _byId('ig_res');
         ST.M = M;
         if (typeof NS.loads !== 'function' || NS.loads.NOT_BUILT) { G.WTS_state.integrity = { ok: false, code: 'MISSING_ENGINE', governing: [], apb: { worst: null }, ts: null }; return; }
-        var L = M ? NS.loads(M, _opts()) : { ok: false, code: 'NO_MODEL', errors: ['no well model'], cases: [], warnings: [] };
+        var O = _opts(M), L = M ? NS.loads(M, O) : { ok: false, code: 'NO_MODEL', errors: ['no well model'], cases: [], warnings: [] };
+        if (O.missing != null && L.ok && Array.isArray(L.warnings)) L.warnings.unshift({ code: 'SITHP_PERIOD_MISSING', msg: '⚠ Test Data Sheet period ' + String(O.missing).slice(0, 40) + ' not found — SITHP from ' + _siSrc(L.sithpSource) + '.' });
         ST.L = L;
         var state = { ok: !!L.ok, verdict: L.ok ? L.verdict : null, code: L.ok ? undefined : L.code, governing: [], apb: { worst: null }, ts: Date.now(), verified: false, label: PROVISIONAL,
                       needText: L.ok && L.verdict === 'needsRating' ? _needText(L) : null };
@@ -434,7 +490,7 @@
     var FIELD = {   // control id → [sub-key, field]
         ig_pk_md: ['packer', 'md'], ig_pk_bore: ['packer', 'bore_in'], ig_pk_so: ['packer', 'slackoff_lbf'], ig_pk_margin: ['packer', 'margin_ft'], ig_pk_type: ['packer', 'type', 'text'],
         ig_fl_pk: ['fluids', 'packer_ppg'], ig_fl_mud: ['fluids', 'mudBehind_ppg'], ig_fl_bk: ['fluids', 'backup_psift'], ig_fl_gas: ['fluids', 'gas_psift'], ig_fl_oil: ['fluids', 'oil_psift'], ig_fl_backup: ['fluids', 'backup', 'text'],
-        ig_ld_ptest: ['loads', 'pTest_psig'], ig_ld_pinj: ['loads', 'pInj_psig'], ig_ld_sithp: ['loads', 'sithp_psig'], ig_ld_evac: ['loads', 'evacTo_ft'], ig_ld_toc: ['loads', 'tocMd'],
+        ig_ld_sisrc: ['loads', 'sithpFrom', 'text'], ig_ld_ptest: ['loads', 'pTest_psig'], ig_ld_pinj: ['loads', 'pInj_psig'], ig_ld_sithp: ['loads', 'sithp_psig'], ig_ld_evac: ['loads', 'evacTo_ft'], ig_ld_toc: ['loads', 'tocMd'],
         ig_df_burst: ['df', 'burst'], ig_df_collapse: ['df', 'collapse'], ig_df_tension: ['df', 'tension'], ig_df_triaxial: ['df', 'triaxial']
     };
     function _onChange(e) {
@@ -443,7 +499,7 @@
         var id = el.id, f = FIELD[id], m;
         if (f) {
             var o = _cur(f[0], {}); if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
-            if (f[2] === 'text') o[f[1]] = el.value; else { var v = _vOf(el); if (v == null) delete o[f[1]]; else o[f[1]] = v; }
+            if (f[2] === 'text') { if (el.value === '') delete o[f[1]]; else o[f[1]] = el.value; } else { var v = _vOf(el); if (v == null) delete o[f[1]]; else o[f[1]] = v; }
             if (f[0] === 'df' && o[f[1]] != null && !(o[f[1]] > 0)) delete o[f[1]];
             var p = {}; p[f[0]] = o; _write(p);
         } else if ((m = /^ig_use_(\w+)$/.exec(id))) {
@@ -543,10 +599,10 @@
         Array.prototype.forEach.call(root.querySelectorAll('[data-ig-cat]'), function (el) { U.tagInput(el.id, el.getAttribute('data-ig-cat')); });
     }
     function _paint() {   // the model-backed panes from the stored well model (after a well / unit switch, a project open, an action)
-        var M = _model(), keep = { ig_plotStr: _scalar('ig_plotStr'), ig_ld_sisrc: _scalar('ig_ld_sisrc') };
+        var M = _model();
         var p1 = _byId('ig_pn_1'), p2 = _byId('ig_pn_2'), msg = _byId('ig_msg');
         if (p1) { p1.innerHTML = _pane1(M); _tag(p1); }
-        if (p2) { p2.innerHTML = _pane2(M); _tag(p2); var s = _byId('ig_ld_sisrc'); if (s && keep.ig_ld_sisrc != null) s.value = keep.ig_ld_sisrc; }
+        if (p2) { p2.innerHTML = _pane2(M); _tag(p2); }
         if (msg) msg.textContent = ST.msg || '';
     }
     function render(body) {
@@ -576,7 +632,14 @@
     }
     function _onPage() { return !!_byId('ig_root'); }
     if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
-        document.addEventListener('wts:unit-system-changed', function () { if (_onPage()) { _paint(); G.calcIntegrity(); } });
+        // a live unit switch: panes ① / ② and the extension pane ④ (its headers, unit spans and labels are built by tabHtml) are rebuilt in
+        // the new units (5.2 review fix; ⑤ rebuilds itself on render)
+        document.addEventListener('wts:unit-system-changed', function () {
+            if (!_onPage()) return;
+            _paint();
+            var p4 = _byId('ig_pn_4'); if (p4) { var h4 = _ext('tabHtml', 4).filter(function (x) { return typeof x === 'string' && x; }).join(''); if (h4) p4.innerHTML = h4; }
+            G.calcIntegrity();
+        });
         document.addEventListener('wts:wellperf-model-changed', function () { if (!_onPage()) return; if (!ST.selfWrite && !(G.WTS_integrity_page && G.WTS_integrity_page.busy > 0)) { _ext('reset'); _paint(); } G.calcIntegrity(); });
     }
     G.calcIntegrity = calcIntegrity;

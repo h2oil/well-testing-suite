@@ -96,7 +96,9 @@
     }
     function _qText(q) {
         if (_fin(q)) return String(q);
-        if (q && typeof q === 'object') return [_fin(q.qo) && q.qo ? 'oil ' + _fmt(q.qo, 1) : null, _fin(q.qw) && q.qw ? 'water ' + _fmt(q.qw, 1) : null, _fin(q.qg_Mscfd) && q.qg_Mscfd ? 'gas ' + _fmt(q.qg_Mscfd, 1) + ' Mscf/d' : null].filter(Boolean).join(', ') || '';
+        // the Test Data Sheet rates in the display units, each with its unit (5.2 review fix)
+        if (q && typeof q === 'object') return [_fin(q.qo) && q.qo ? 'oil ' + _fv(q.qo, 'liquidRate', 1) + ' ' + _lab('liquidRate', 'BPD') : null, _fin(q.qw) && q.qw ? 'water ' + _fv(q.qw, 'liquidRate', 1) + ' ' + _lab('liquidRate', 'BPD') : null,
+            _fin(q.qg_Mscfd) && q.qg_Mscfd ? 'gas ' + _fv(q.qg_Mscfd, 'gasRateSmall', 1) + ' ' + _lab('gasRateSmall', 'Mscf/d') : null].filter(Boolean).join(', ') || '';
         return '';
     }
     function _isGas(M) { var t = M && M.fluid && (M.fluid.type || M.fluid.fluidType); return typeof t === 'string' && /gas|cond/i.test(t); }
@@ -104,7 +106,7 @@
     function _qLab(M, s) { var c = _qCat(M, s); return _lab(c, c === 'liquidRate' ? 'BPD' : 'MSCFD'); }
     function _stepRows(M) {
         var S = _steps(M);
-        if (!S.length) return '<tr><td colspan="' + (COLS.length + 2) + '">No steps yet: <b>Default steps</b> adds a set and a pressure-test step; <b>Steps from the Test Data Sheet</b> (tab ①) copies each period\'s last reading.</td></tr>';
+        if (!S.length) return '<tr><td colspan="' + (COLS.length + 2) + '">No steps yet: <b>Default steps</b> adds a set and a pressure-test step; <b>Steps from the Test Data Sheet</b> (tab ② Load cases) copies each period\'s last reading.</td></tr>';
         return S.map(function (s, i) {
             var cells = COLS.map(function (c) {
                 var id = 'ig_tsf_s' + i + '_' + c[0], aria = ' aria-label="' + _esc('Step ' + (i + 1) + ' ' + c[1]) + '" data-tsf-i="' + i + '" data-tsf-f="' + c[0] + '"';
@@ -159,7 +161,7 @@
         if (!r) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="rrow"><span class="rl">Status</span><span class="rv">add the operating steps (a set step and at least one more)</span></div></div>';
         else if (!r.ok) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div>' + _v('fail', '✗', (r.errors || []).join(' ') || r.code) + '</div>';
         else {
-            h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>ΔT̄ (' + _esc(_lab('tempDiff', '°F')) + ')</th><th>Piston</th><th>Ballooning</th><th>Buckling</th><th>Temperature</th><th>Packer force</th><th>Seal movement (' + _esc(inL) + ')</th><th>Free movement (' + _esc(inL) + ')</th></tr></thead><tbody>' +
+            h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>ΔT̄ (' + _esc(_lab('tempDiff', '°F')) + ')</th><th>Piston (' + _esc(inL) + ')</th><th>Ballooning (' + _esc(inL) + ')</th><th>Buckling (' + _esc(inL) + ')</th><th>Temperature (' + _esc(inL) + ')</th><th>Packer-force stretch (' + _esc(inL) + ')</th><th>Seal movement (' + _esc(inL) + ')</th><th>Free movement (' + _esc(inL) + ')</th></tr></thead><tbody>' +
                 r.steps.map(function (s) {
                     return '<tr><td>' + _esc(s.id) + '</td><td class="num">' + _fv(s.dTbar, 'tempDiff', 1) + '</td><td class="num">' + _fv(s.dL.piston, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.balloon, 'lengthSmall', 2) +
                         '</td><td class="num">' + _fv(s.dL.buckle, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.temp, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.hooke, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dL.total, 'lengthSmall', 2) + '</td><td class="num">' + _fv(s.dLfree, 'lengthSmall', 2) + '</td></tr>';

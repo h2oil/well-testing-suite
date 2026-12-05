@@ -203,7 +203,7 @@ casing: {
 },
 
 integrity: {
-  route: 'integrity', reviewed: 'v5.2', reviewedSrc: '03456d10', units: 'dual',
+  route: 'integrity', reviewed: 'v5.2', reviewedSrc: '1fa74268', units: 'dual',
   keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP'],
   notDocumented: [{ pattern: '^ig_', why: 'model-backed inputs on tabs ① to ⑤, labelled on the page and in the Notes' }],
   purpose: 'Screening checks of the casing and the test string for the well of [[wellperf]]: load cases, packer forces and annulus pressure.',
@@ -214,7 +214,7 @@ integrity: {
     { t: 'Select **Casing & Integrity** in **Well Test & Flowlines**, then the **Integrity** tab.' },
     { t: 'On **① Well & pipe** give each string a grade or ratings, the packer and the fluids.' },
     { t: '**② Load cases**: tick the cases, the test and injection pressures and the design factors.' },
-    { t: '**④ Test string**: add the steps (a set step first), or **Steps from the Test Data Sheet**.' },
+    { t: '**④ Test string**: add the steps (a set step first) or **Steps from the Test Data Sheet** (②).' },
     { t: '**⑤ Annulus pressure**: tick the annuli and add heating, bleed or top-up steps.' },
     { t: 'Read the boxes and the **Integrity summary**; **③ Limit plot** shows the triaxial envelope.' },
   ],

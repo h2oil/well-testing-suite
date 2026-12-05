@@ -159,7 +159,17 @@
                 var wv = (s.wAir * 12 * dtvd + (pi[k + 1] - pi[k]) * s.Ai - (po[k + 1] - po[k]) * s.Ao) / dmd;
                 ivs.push({ len: dmd, w: wv, rc: rcOf(k), I: s.I });
             }
-            return { pi: pi, po: po, ivs: ivs, piPk: pi[nG], poPk: po[nG], Ff: Ap * (pi[nG] - po[nG]) };
+            // the onset needs the full buoyed weight per inch along the pipe, w_b = w_air + ρ_i·A_i − ρ_o·A_o (ρ per TVD inch), not its axial
+            // component iv.w = w_b·cosθ (5.2 review fix): iv.w / cosθ at the packer; in a (near-)horizontal bottom interval the fluid gradients come
+            // from the nearest interval above with a TVD drop (none: the air weight)
+            var wb = 0, b0 = grid[nG - 1], sb0 = S[b0.sec], c0 = (b0.tvd1 - b0.tvd0) * 12 / ((b0.md1 - b0.md0) * 12 || 1);
+            if (ivs.length && c0 > 0.01) wb = ivs[0].w / c0;
+            else {
+                var gi = 0, go = 0;
+                for (var kk = nG - 1; kk >= 0; kk--) { var qq = grid[kk], dt = qq.tvd1 - qq.tvd0; if (dt * 12 > 0.01 * (qq.md1 - qq.md0) * 12 && dt > 0) { gi = (pi[kk + 1] - pi[kk]) / (dt * 12); go = (po[kk + 1] - po[kk]) / (dt * 12); break; } }
+                wb = sb0.wAir + gi * sb0.Ai - go * sb0.Ao;
+            }
+            return { pi: pi, po: po, ivs: ivs, wb: wb, piPk: pi[nG], poPk: po[nG], Ff: Ap * (pi[nG] - po[nG]) };
         }
         var D = steps.map(derive), s0 = D[0];
         var FpkSet = type === 'landed' ? -so : 0;
@@ -227,7 +237,7 @@
             var dLfree = si === 0 ? 0 : Ssum + (bkFree.dL - Bset);
             // buckling state against the onset loads at the packer inclination
             var Feff = d.Ff - Fpk, iv0 = d.ivs[0] || { w: 0, rc: 0, I: 1 };
-            var ons = onset({ E: E, I: iv0.I, w: iv0.w, rc: iv0.rc, incDeg: _num(pk.incDeg) || 0 });
+            var ons = onset({ E: E, I: iv0.I, w: d.wb, rc: iv0.rc, incDeg: _num(pk.incDeg) || 0 });
             var state = !(Feff > 0) ? 'none' : (Feff > ons.Fhel ? 'helical' : (Feff > ons.Fsin ? 'sinusoidal' : 'none'));
             // stresses
             var Fb = -d.piPk * (Ap - bot.Ai) + d.poPk * (Ap - bot.Ao) + Fpk, sa = Fb / bot.As;
@@ -255,7 +265,7 @@
         var travel = up.v + dn.v;
         var w0 = s0.ivs.length ? s0.ivs[0].w : null;
         return { ok: true, packer: { type: type, slackoff_lbf: so, FpkSet: FpkSet, bore_in: _num(pk.bore_in), Ap: Ap, Acas_in2: Acas > 0 ? Acas : null, margin_ft: margin },
-            geom: { Ao: bot.Ao, Ai: bot.Ai, Ap: Ap, As: bot.As, I: bot.I, rc: rcOf(nG - 1), w: w0, L_in: L, C_in_per_lb: C,
+            geom: { Ao: bot.Ao, Ai: bot.Ai, Ap: Ap, As: bot.As, I: bot.I, rc: rcOf(nG - 1), w: w0, wb: s0.wb, L_in: L, C_in_per_lb: C,
                     sections: S.map(function (s) { return { od: s.od, id: s.id, As: s.As, I: s.I, wAir_lbft: s.wAir * 12, Yp: s.Yp }; }) },
             steps: out, seal: { upMax_in: up.v, downMax_in: dn.v, travel_in: travel, need_ft: travel / 12 + margin, margin_ft: margin, governingSteps: [up.id, dn.id] },
             warnings: warnings, errors: [], verified: false, label: PROVISIONAL, note: LABEL };

@@ -166,7 +166,7 @@ module.exports = [
       assert.ok(W.WTS_integrity_page.write({ steps: rec(app).steps.concat(f.steps) }).ok);
       app.el('pgBody').innerHTML = X.tabHtml(4);
       assert.ok(text(X.tabHtml(4)).indexOf('testlog:F1') >= 0, 'source shown');
-      const q = app.el('ig_tsf_s2_q'); assert.strictEqual(q.value, 'oil 820', 'copied rates shown as text');
+      const q = app.el('ig_tsf_s2_q'); assert.strictEqual(q.value, 'oil 820 BPD', 'copied rates shown as text with their unit');
       const e2 = app.el('ig_tsf_s2_csg_psig'); assert.ok(e2, 'row 3 input'); e2.value = '100'; X.change(e2);
       assert.strictEqual(rec(app).steps[2].source, 'user');
       assert.deepStrictEqual(rec(app).steps[2].q, J(f.steps[0].q), 'the copied rates stay when another field is edited');

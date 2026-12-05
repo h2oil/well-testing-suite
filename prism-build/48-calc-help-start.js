@@ -163,7 +163,7 @@ S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings
 S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },
 { id: 'apb', title: 'Space out the seals and check annulus pressure', purpose: 'Tubing movement and trapped-annulus pressure over the test steps.', steps: [
 S('testlog', 'Log the periods of the test.', 'periods'),
-S('integrity', 'Steps from the Test Data Sheet on ④: seal length; heating steps on ⑤: annulus pressure against MAASP.')] }];
+S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },

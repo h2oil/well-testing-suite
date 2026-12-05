@@ -33,7 +33,7 @@ migration, no accounts item.
   ratings; tab ⑤ extension `WTS_integrity_ext.apb` (49-calc-integ-apbui.js). Tests integ-apb (10), integ-apbui (7). All provisional (D17).
 - Integration (seams found by the new int-v52, 5 tests; plan record I-1 … I-6): the APB result box moved from the hidden tab-⑤ pane into
   `#ig_res` (report, template, `WTS_state.integrity.apb.worst`, summary row); an extension's own write no longer triggers the extensions'
-  `reset()` (L3's reset wiped the stored APB rows; reset now only drops the cache); Notes packed whole into ≤ 590-character boxes (the report's
+  `reset()` (L3's reset wiped the stored APB rows; reset now only drops the cache); Notes packed whole into ≤ 580-character boxes (the report's
   600 limit); result slots follow the tab (frozen box order); `.wp-tw` / `.wp-v` styled on the page, tsf verdict colours, metric seal margin;
   "Steps from the Test Data Sheet" keeps the user's set step; a tab-⑤ set-up scalar (initial pressure / temperature, gas cap) recalculates the
   page so the summary row and `WTS_state.integrity.apb.worst` follow it (also after the autosave restore).

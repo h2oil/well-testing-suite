@@ -219,10 +219,19 @@
         all.forEach(function (m) { if (!out.length || m - out[out.length - 1] > 0.01) out.push(m); });
         return out;
     }
-    // the as-landed true axial force of a string at md (V52-D13)
+    // the as-landed true axial force of a string at md (V52-D13). A tapered (combination) tubing string carries P.below = the connected
+    // sections under P (top down): their air weight, the pressure-area terms at each cross-over (p·ΔA_o − p·ΔA_i, both sides at the landing
+    // gradient) and the open end of the deepest section — the arithmetic of the test-string trueTop at the set step (5.2 review fix)
     function _axialAt(P, W, gLand, md) {
-        var tvdB = W.tvdAt(P.botMd), pB = gLand * tvdB;
-        return P.lbft * (tvdB - W.tvdAt(md)) - pB * P.rating.As_in2;
+        var tvdB = W.tvdAt(P.botMd), B = P.below;
+        if (!B || !B.length) return P.lbft * (tvdB - W.tvdAt(md)) - gLand * tvdB * P.rating.As_in2;
+        var F = P.lbft * (tvdB - W.tvdAt(md)), prev = P;
+        B.forEach(function (Q) {
+            var px = gLand * W.tvdAt(prev.botMd), dAo = Math.PI / 4 * (Q.od_in * Q.od_in - prev.od_in * prev.od_in), dAi = Math.PI / 4 * (Q.id_in * Q.id_in - prev.id_in * prev.id_in);
+            F += px * dAo - px * dAi + Q.lbft * (W.tvdAt(Q.botMd) - W.tvdAt(Q.topMd));
+            prev = Q;
+        });
+        return F - gLand * W.tvdAt(prev.botMd) * prev.rating.As_in2;
     }
     function _evalPoint(P, W, df, md, pi, po, gLand, opts) {
         var R = P.rating, tvd = W.tvdAt(md), dp = pi - po;
@@ -302,6 +311,12 @@
         var prod = pk > 0 ? _covering(pipes, pk, ['casing', 'liner']) : null;
         if (!prod) { var cs = pipes.filter(function (P) { return P.kind !== 'tubing'; }); cs.sort(function (x, y) { return x.id_in - y.id_in; }); prod = cs[0] || null; }
         var tub = tubs.length ? tubs.slice().sort(function (x, y) { return x.topMd - y.topMd; }) : [];
+        // a tapered tubing string: each section hangs the connected sections below it (top of the next within 1 ft of the bottom of the last)
+        tub.forEach(function (P, k) {
+            var below = [], prev = P;
+            for (var j = k + 1; j < tub.length; j++) { if (Math.abs(tub[j].topMd - prev.botMd) > 1) break; below.push(tub[j]); prev = tub[j]; }
+            if (below.length) P.below = below;
+        });
         var tubBot = tub.length ? Math.max.apply(null, tub.map(function (P) { return P.botMd; })) : null;
         var tubEnd = pk > 0 && tubBot ? Math.min(pk, tubBot) : tubBot;
         var extraFor = function (P) { return [P.topMd, P.botMd, pk, toc]; };
@@ -344,7 +359,7 @@
                      grade: P.rating.grade, Yp_psi: P.rating.Yp_psi, burst_psi: P.rating.burst_psi, burstSource: P.rating.burstSource, collapse_psi: P.rating.collapse_psi,
                      collapseSource: P.rating.collapseSource, tension_lbf: P.rating.tension_lbf, tensionSource: P.rating.tensionSource, As_in2: P.rating.As_in2,
                      Ftop_lbf: Ft, Fbot_lbf: Fb, sigmaAtop_psi: Ft / P.rating.As_in2, sfAxialTop: P.rating.tension_lbf > 0 && Ft > 0 ? P.rating.tension_lbf / Ft : null,
-                     BF: BF, FeffTop_lbf: P.lbft * (W.tvdAt(P.botMd) - W.tvdAt(P.topMd)) * BF, role: P === prod ? 'production' : (P.kind === 'tubing' ? 'tubing' : 'outer') };
+                     BF: BF, FeffTop_lbf: [P].concat(P.below || []).reduce(function (a, Q) { return a + Q.lbft * (W.tvdAt(Q.botMd) - W.tvdAt(Q.topMd)); }, 0) * BF, role: P === prod ? 'production' : (P.kind === 'tubing' ? 'tubing' : 'outer') };
         });
         if (pipes.some(function (P) { return P.kind !== 'tubing' && P !== prod; })) warnings.push(_w('OUTER_STRINGS_RATINGS_ONLY', 'Outer casing strings are rated, not loaded: the load cases run on the tubing and the production casing.'));
         var verdict = cases.some(function (c) { return c.verdict === 'fail'; }) ? 'fail' : (cases.some(function (c) { return c.verdict === 'needsRating'; }) ? 'needsRating' : (cases.length ? 'ok' : 'none'));

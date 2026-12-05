@@ -192,6 +192,8 @@
             var en = ENUM52[k]; if (en) Object.keys(en).forEach(function (f) { if (f in o[k] && en[f].indexOf(o[k][f]) === -1) delete o[k][f]; });
         });
         if ('loads' in o && _isObj(o.loads) && 'use' in o.loads && !Array.isArray(o.loads.use)) delete o.loads.use;
+        // the SITHP source choice of the Well Integrity page ('testlog:<period id>'; 5.2 review fix): a string of that form, else dropped
+        if ('loads' in o && _isObj(o.loads) && 'sithpFrom' in o.loads) { var sf = o.loads.sithpFrom; if (typeof sf === 'string' && /^testlog:./.test(sf)) o.loads.sithpFrom = sf.slice(0, 48); else delete o.loads.sithpFrom; }
         if ('ratings' in o) {
             if (!Array.isArray(o.ratings)) { delete o.ratings; bad.push('ratings'); }
             else o.ratings = o.ratings.filter(_isObj).slice(0, 20).map(function (r) {
@@ -284,12 +286,22 @@
     // 5.2/L1 (V52-D11): one link to the Well Integrity page and, once that page has computed, one verdict row read from WTS_state.integrity
     // (no recompute). Both sit in an .rp-skip box, so the Well Performance report and its snapshot are unchanged.
     var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', none: 'no load case' };
+    // the governing row in the display units and the app number format, built here from the raw fields (5.2 review fix); g.text is the fallback
+    var GOV_CASE = { tleak: 'Tubing leak', test: 'Annulus pressure test', gts: 'Gas to surface', inj: 'Injection', shut: 'Shut-in on oil', evac: 'Full evacuation', tubEvac: 'Tubing evacuated' };
+    var GOV_KIND = { burst: 'burst', collapse: 'collapse', axial: 'axial', tri: 'triaxial (von Mises)' };
+    function _govText(g) {
+        var U = _ui();
+        if (!g || !GOV_CASE[g.case] || !GOV_KIND[g.kind] || !_fin(g.md)) return g && g.text ? String(g.text) : '';
+        var f = function (v, d) { return (U && typeof U.fmt === 'function') ? U.fmt(v, d) : String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)); };
+        return GOV_CASE[g.case] + ', ' + GOV_KIND[g.kind] + ' at ' + f(_dv(U, g.md, 'length'), 0) + ' ' + _lab(U, 'length', 'ft') + ' MD' +
+            (g.sf == null || !_fin(g.sf) ? ' (' + (g.kind === 'collapse' ? 'collapse rating' : g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed)' : ', SF ' + f(g.sf, 3));
+    }
     function _linkHtml() {
         var S = G.WTS_state && G.WTS_state.integrity, row = '';
         if (S && S.ts && S.verdict) {
             var g = (S.governing || [])[0];
             row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(S.verdict === 'needsRating' && S.needText ? '⚠ ' + S.needText : (VERD_TXT[S.verdict] || S.verdict)) +
-                (g && g.text ? ' — ' + _esc(g.text) : '') + '</span></div>';
+                (g ? ' — ' + _esc(_govText(g)) : '') + '</span></div>';
         }
         return row + '<button type="button" class="btn btn-sm" data-act="gointegrity" id="wpv_int_go">Open Casing &amp; Integrity</button>';
     }
