@@ -5,6 +5,20 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.0 (draft)
+
+- **L7 Reports 2.0** (branch v5/L7, plan §4.7 / §10.7): `WTS_audit` project journal (`wts_audit_journal`, Build-up chain recipe, ≤ 500 entries /
+  200 kB with folding, kinds save / open / report / signoff / import / note, unknown kinds refused), `WTS_docx` (stored OOXML package from the
+  report model, numbered headings, contents field, footer fingerprint, fixed date = fixed bytes), host patch `v5-report-host-patch.js` R1–R9
+  (eight new section types; final + six, daily + periods; job-level report model `WTS_report.jobModel`; R-FP fingerprint (SHA-256 of the canonical
+  re-collection, synchronous SHA-256 for the PDF paths, hash16 fallback labelled); Check report (paste / .docx); document settings
+  `wtspref_report_doc` / `wts_report_job`; sign-off (initials + role); snapshot ctx for Metric / 1,5 captures; capture on leave; CSV Number / Unit
+  rule; quoted host CSV; page size; .docx / .xlsx exports; run-snapshot fields), 36 (PRiSM CSV dt_hr / q unit / t_hr, PDF fingerprint), 30 (sign-off
+  block, iOS override path). Report bodies byte-identical without new data (RS1 / RS2 pins kept with the patch). Edit detection only — never a
+  signature or a regulatory record.
+
+---
+
 ## 2026-12-04 — v4.8.1 release: Review fixes
 
 Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,
