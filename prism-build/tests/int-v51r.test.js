@@ -200,9 +200,9 @@ module.exports = [
     },
   },
   {
-    name: 'R51-7 PRiSM history plot: Rate series in the model and a Rate column on its workbook C sheet',
+    name: 'R51-7 PRiSM history plot: Rate series in the model and a Rate column on its workbook C sheet; a PRiSM block list still applies',
     wp: WP, opts: OPTS,
-    run(app, assert) {
+    async run(app, assert) {
       const W = app.win, X = W.WTS_xlsx;
       app.openPRiSM(); app.flush(100);
       W.PRiSM_loadDemoData(); app.flush(200);
@@ -214,6 +214,13 @@ module.exports = [
       const book = J(X.fromReportModel(m, app.toWin({ charts: 'native' })));
       const c = book.sheets.find((s) => /^C\d+ /.test(s.name) && s.rows[0].some((h) => h && h.v === 'Pressure') && s.rows[0].some((h) => h && h.v === 'Rate'));
       assert.ok(c, 'a C sheet with Pressure and Rate columns: ' + book.sheets.map((s) => s.name).join(' | '));
+      // a PRiSM page export (kind 'prism', which also has sections) still applies an explicit block list, and verifies
+      const fit = J(m.sections).find((x) => x.title === 'Fit quality') || J(m.sections)[1];
+      const r = await X.exportPage(app.toWin({ model: m, route: 'prism', blocks: { include: [], exclude: [String(fit.title).toLowerCase()] } }));
+      assert.ok(r && r.ok, 'PRiSM export');
+      const rd = await X.read(r.bytes);
+      assert.ok(sections(rd).indexOf(fit.title) === -1, 'excluded section dropped: ' + fit.title);
+      assert.strictEqual(J(await W.WTS_runSnap.verifyWorkbook(r.bytes)).state, 'unchanged');
     },
   },
   {

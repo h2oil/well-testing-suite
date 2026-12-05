@@ -692,7 +692,7 @@
     }
     function finish(model, o, route, tpl) {
         // 5.1 review: a job model has already applied each template section's blocks (host __v51JCur): only page exports filter here
-        var isJob = !!model && (model.kind === 'job' || Array.isArray(model.sections));
+        var isJob = !!model && model.kind === 'job';   // not PRiSM (kind 'prism' also has sections): its page template blocks still apply
         var charts = (tpl && (tpl.charts === 'image' || tpl.charts === 'none')) ? tpl.charts : 'native', blocks = o.blocks || (isJob ? null : tplBlocks(tpl, route));
         var snap = o.snapshot === false ? null : snapFor(model, { route: route, template: tpl ? { id: tpl.id, v: tpl.v || 1 } : null, grid: { v: 1, charts: charts, blocks: blocks || null } });
         var book = fromReportModel(model, { charts: charts, blocks: blocks });

@@ -44157,7 +44157,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //   grid / note are not hashed.
 // Model kinds (5.1 record): page model → canon.inputs = {sections: R-FP inputs}, canon.outputs = {sections: R-FP results}; job model (5.0
 //   WTS_report.jobModel) → inputs = {sections:[client]}, outputs = {sections: R-FP sections}; PRiSM model (format 'prism') → inputs = data.inputs
-//   (or null), outputs = the rest of the data. shown = {inputs, outputs, head:{kind, title, subtitle, client, date?, units?, template?, notes?}, data?} (head / data are additive, for
+//   (or null), outputs = the rest of the data. shown = {inputs, outputs, head:{kind, title, subtitle, client, date?, units?, template?, notes?, grid, dc}, data?} (head / data are additive, for
 //   Verify: the Summary rows and the page's Number / Unit data; 5.1 integration); picture bytes are never in shown.
 //
 // Storage: keys run/<wellId>.<yyyymmddThhmmssZ>.<route>[.<n>] and run/index.<wellId>; project module 'runs' = the last 5 per well, ≤ 150 kB in
@@ -76070,7 +76070,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function finish(model, o, route, tpl) {
         // 5.1 review: a job model has already applied each template section's blocks (host __v51JCur): only page exports filter here
-        var isJob = !!model && (model.kind === 'job' || Array.isArray(model.sections));
+        var isJob = !!model && model.kind === 'job';   // not PRiSM (kind 'prism' also has sections): its page template blocks still apply
         var charts = (tpl && (tpl.charts === 'image' || tpl.charts === 'none')) ? tpl.charts : 'native', blocks = o.blocks || (isJob ? null : tplBlocks(tpl, route));
         var snap = o.snapshot === false ? null : snapFor(model, { route: route, template: tpl ? { id: tpl.id, v: tpl.v || 1 } : null, grid: { v: 1, charts: charts, blocks: blocks || null } });
         var book = fromReportModel(model, { charts: charts, blocks: blocks });

@@ -25,7 +25,7 @@
 //   grid / note are not hashed.
 // Model kinds (5.1 record): page model → canon.inputs = {sections: R-FP inputs}, canon.outputs = {sections: R-FP results}; job model (5.0
 //   WTS_report.jobModel) → inputs = {sections:[client]}, outputs = {sections: R-FP sections}; PRiSM model (format 'prism') → inputs = data.inputs
-//   (or null), outputs = the rest of the data. shown = {inputs, outputs, head:{kind, title, subtitle, client, date?, units?, template?, notes?}, data?} (head / data are additive, for
+//   (or null), outputs = the rest of the data. shown = {inputs, outputs, head:{kind, title, subtitle, client, date?, units?, template?, notes?, grid, dc}, data?} (head / data are additive, for
 //   Verify: the Summary rows and the page's Number / Unit data; 5.1 integration); picture bytes are never in shown.
 //
 // Storage: keys run/<wellId>.<yyyymmddThhmmssZ>.<route>[.<n>] and run/index.<wellId>; project module 'runs' = the last 5 per well, ≤ 150 kB in

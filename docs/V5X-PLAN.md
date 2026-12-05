@@ -1226,6 +1226,13 @@ docx 3, audit 6, `v5-*` 48, platform-multiwell 12, acct-cloud 27, `testlog-*` 29
     welldyn, buildup (diffs read; no visible text change needed).
 - Gates: see PROJECT-NOTES 5.1.
 
+##### Integration review round 2 (2026-12-05, branch `v51/int`)
+
+Eleven review findings fixed (PROJECT-NOTES 5.1 "Review fixes"; tests int-v51r R51-1 … R51-9): Verify fails closed with the grid record and decimal
+mark hashed in `shown.head` (top-level `grid` / `decimalComma` stay unhashed as F8 lists them; run / canon hashes unchanged), job workbooks no longer
+re-apply template blocks, per-section number format in job workbooks, surrogate-safe snapshot chunks and cell cuts, exponent values in General
+format, no Report date row in `PRiSM_reportModel`, history Rate series, release version in run snapshots, `name<br>unit` headers, help wording.
+
 ---
 
 ### 5.2 — Test string and well integrity — implementation plan (revised after review)
