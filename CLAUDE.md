@@ -294,7 +294,7 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   (wall-clock budgets); --set all --workers 4 --write calibrates (out of fold, tightening-only threshold
                                   search on recorded label evidence, 3.4a-rule labels via --base-rule) and writes 49-calc-dfit-cal.js (WP8)
   smoke-test.js                 ← vm-sandboxed namespace + contract + no-perpetual-timer checks (347/347; 5 accounts checks of plan §12.3)
-  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2581 unique tests by --list; 4.8.1: calc-f481-metering, safety-f481, livedata-f481, int-f481; 4.8: safety-f48, calc-f48-metering,
+  accept-test.js                ← numeric acceptance runner over tests/*.test.js (2584 unique tests by --list; 4.8.1: calc-f481-metering, safety-f481, livedata-f481, int-f481; 4.8: safety-f48, calc-f48-metering,
                                   wts-f48, livedata-f48, welldyn-f48, dfit-buildup48, wts3d-dispose48, phone-polish48, a11y-focus48; 4.7: fmt-f47, units-f47 (incl. the UA10 metric sweep gate), prism-confidence47 / prism-ranking47 / dfit-alpha47, livedata-f47; accept-runner = the runner's own --workers / --shard checks (4.7); 4.6.2 review fixes: units-sweep, calc-f462-metering, import-units, safety-f462, wts-steady-laws, welldyn-safety; welldyn-* = v4.6 / v4.6.1 Well Dynamics; wellperf-* = v4.3 / v4.4 / v4.5 Well Performance; calc-g1…g5 = host-calculator audit,
                                   calc-new1…4 = v1.7 calculators, calc-registry = plug-in contract, cheminj-* = v3.2
                                   Chemical Injection foundation / engine / page, buildup-* = v3.3 Build-up Surveillance
@@ -430,7 +430,7 @@ via numbered "rounds":
    one baseline "Google" remain in www/index.html (plan §9; acct-ios tests).
 
 6. **Verify**: `node --check prism-build/.tmp/wts-main.js`, `node prism-build/smoke-test.js`
-   (347/347 must pass), `node prism-build/accept-test.js --html --integration` (2581/2581; count with --list — `--file` matches by substring, so
+   (347/347 must pass), `node prism-build/accept-test.js --html --integration` (2584/2584; count with --list — `--file` matches by substring, so
    a per-file run must pass the full name, e.g. `--file wellperf-sens.test.js`) and
    `node prism-build/wts3d-test.js` (149 checks; on a Linux LF checkout the two CRLF checks fail; check 14 timing passes since v3.1);
    `--integration` needs `NODE_OPTIONS=--max-old-space-size=6144` (the default heap runs out in the help tests);
@@ -844,8 +844,10 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   Surveillance; polish — the Mini WellOS SQLite OPFS-pool `isReady` race (4.7) is not addressed, lazy loading was measured and skipped (7 % / 15 %
   under 4× CPU, high risk), the combined-*.js bundles stay tracked, ios-webkit-check not run (no WebKit); help — images 8,173,514 B, text 392,186 /
   136,444 B of the caps; wts and wellos reviewedSrc were restamped mechanically at integration (two lanes each).
-- **4.8.1 review fixes** (PROJECT-NOTES 4.8.1): Dual Choke k stays 1.28 and P2 stays the sub-critical balance even with a critical
-  choke (a Gilbert-consistent P2 would read ≈ 871 against 735 psig on the 24/32 case); the calcWTS / simulator Papay zFactor copies are unchanged
+- **4.8.1 review fixes** (PROJECT-NOTES 4.8.1): Dual Choke k stays 1.28; the multiphase P2 is solved so both chokes pass the same Gilbert
+  rate (each at its own upstream pressure, no Cd — the Cd inputs act on gas only) and above the 0.588 ratio a sub-critical extension
+  Gilbert × √((1 − r²)/(1 − 0.588²)) is used — provisional, not verified against a published example, and the headline rate rests on it
+  whenever choke 1 is not critical (labelled; a D17 tension recorded in PROJECT-NOTES 4.8.1); the calcWTS / simulator Papay zFactor copies are unchanged
   (goldens); WTS_chokeperf_compute has no atmosphere input of its own (metering-r06; the page shifts both gauge pressures); a stored Choke Flow
   project gets P2 = 100 psig (WHP below ≈ 190 psig now reads sub-critical); Dispersion CALM_MS 2 m/s and the mixing height 1,000 m are ASSUMED
   (provisional, no lid reflection); a replay or saved case of a failed Well Dynamics run still shows its recorded end state; Well Performance lists do
@@ -881,7 +883,7 @@ node prism-build/smoke-test.js
 # Expect: "[ok] all 347 smoke-test checks passed"
 # PRiSM_MODELS total: 46 entries
 node prism-build/accept-test.js --html --integration
-# Expect: "[ok] all 2581 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
+# Expect: "[ok] all 2584 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB)
 ```
 
 If a check fails, the test prints which one. Common failures and fixes:
@@ -953,10 +955,10 @@ Click-on-plot line tools:     24
 Decline curve types with EUR: 4 (Arps, Duong, SEPD, Fetkovich) + P10/P50/P90
 PVT correlations:             17 PRiSM PVT (Standing, DAK, Lee-Gonzalez, Beggs-Robinson, etc.); PRiSM_pvt_correlations 38 keys (18 A2 additions, provisional)
 Smoke-test checks:            347/347 pass
-Acceptance tests:             2581/2581 pass (unique, --list), 233 files (accept-test.js --html --integration --workers 1 --shard i/4 at 4.8.1, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
+Acceptance tests:             2584/2584 pass (unique, --list), 233 files (accept-test.js --html --integration --workers 1 --shard i/4 at 4.8.1, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
 Server tests:                 286/286 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
-                              Well performance course of 3 exercises (4.4), 227 screenshots (8,166,670 of the 8.27 MB cap at 4.8.1, 8,173,514 at 4.8 — the 4.8 phone shots with the compact header freed ≈ 72 kB; at 4.7 the release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
+                              Well performance course of 3 exercises (4.4), 227 screenshots (8,167,024 of the 8.27 MB cap at 4.8.1, 8,173,514 at 4.8 — the 4.8 phone shots with the compact header freed ≈ 72 kB; at 4.7 the release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
                               needs an owner cap decision); help text 392.5 kB raw / 136.5 kB gzip caps (392,186 / 136,444 bytes used at 4.8, 392,284 / 136,475 at 4.7; 4.6 = the
                               Q21 line and Well Dynamics merged); wellperf guide complete for B (6 B card shots, wpJob action in help-shots.js), welldyn
                               guide (3 shots, welldynRun action), 17 "How do I…" tasks (wdload, wdgl in 4.6)

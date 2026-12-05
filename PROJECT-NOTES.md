@@ -36,6 +36,33 @@ publish-site --check ok; ux-layout-check --web 135 ok; build-live --out / --chec
 decimal-comma and phone passes; routes choke, chokeflow, dispersion, welldyn, modbus, historian, wellperf, seprate; 188 clicks, 352 fills,
 125 selects): 0 errors, 0 warnings, 0 cosmetic (6 info: Modbus hidden-element click fallbacks); --quick --mobile on chokeflow: 0 findings.
 Not run: server tests (no server/ or 66–69 change).
+Integration review fixes (7 findings on 93fb1cc, all fixed): (1) Dual Choke multiphase: P2 is now solved from the law that gives the rate
+— bisection so both chokes pass the same Gilbert rate, each at its own upstream pressure (psig; ratios absolute); above 0.588 a sub-critical
+extension Gilbert × √((1 − r²)/(1 − 0.588²)) (the old balance shape, continuous at 0.588, 0 at r = 1), provisional — not verified against a
+published example (D17). The sub-critical balance P2 made the rate rise with P3 while choke 2 was critical (24/64 + 28.2/64: 1,318.6 →
+1,454.9 BPD over P3 0 → 500 psig) and jump −21 % / +26 % where the controlling choke changed; now 1,527.5 BPD at P3 0–500 psig, falling
+beyond, 1,518.1 → 1,536.6 over s2 28.0 → 28.4. The 24/32 example keeps 1,675.3 BPD with P2 870.9 psig (= 1,500·(24/32)^1.89, both chokes
+critical; was 734.6). Gilbert has no Cd, so the Cd inputs act on gas only. D17 tension (recorded): whenever choke 1 is not critical the
+headline rate rests on the provisional extension (through P2, or directly when neither choke is critical, where 4.8.1 showed the
+equivalent bean); it is labelled on the rate row, the info bar, the CSV basis and the PDF, and the equivalent-bean row stays as the
+indicative one. Tests: calc-f481-metering r01 tests and a new review test (P3 0 = 100 psig, no rise over 0–800 psig, ≤ 3 % over s2 28.0 →
+28.4, all three fail on 93fb1cc), calc-g1 and calc-f462 dual-choke expectations re-derived with an independent hand bisection. (2) Choke
+Flow Rates gas: the code comment and the release note now say the coefficient table differs from the nozzle equation by about −23 % (2/64)
+to +19 % (128/64) at the defaults, reading high above ≈ 20/64 (it was "3–21 % high"); a ⚠ when the ratio is outside 0.9–1.1 on critical
+flow at ≤ 40/64; ratios pinned at 2/64 (0.773), 16/64 (0.989), 128/64 (1.186). (3) Choke Flow Downstream Pressure: the page checks P2 >
+−(local atmosphere) itself and words the limit in display units (12 psia: "−12 psig"; Metric "−101.3 kPa(g)"); −13 psig at 12 psia is
+refused (it is −1 psia), −11 computes. (4) Well Performance unit-converted lists are written with the fewest significant digits (6–12)
+within 1e-9 of the exact value, so a round trip after a reload or a switch on another page returns the typed text (2700 psia, 800
+scf/STB); LF3 extended. (5) Dispersion "not assessed" line: the floor is formatted with the page unit helper (2.2 mph / 1 m/s); SF2
+extended. (6) This entry: a header copy spliced into the sentence by a "$`" replacement removed. (7) wp-cases `_id`: fixed-width
+(3-character) sequence; new IF2 (clock held at one millisecond, 1,000 distinct ids). Guides choke / dispersion / wellperf read against the
+diff (no text change) and restamped; release-notes shots re-taken (images 8,167,024 B); help text unchanged. Round 9 rebuilt, LF, sync.
+Gates after the fixes (built HTML): node --check ok; smoke 347/347; accept-test --html --integration --workers 1 in 4 shards 2584 / 2584
+(611 + 633 + 609 + 731; 2584 unique by --list); wts-calc-golden --check --time ok (2.998 / 2.769 against 4 / 6); dfit-validate --quick
+12/12, replay / spread / multiStart ok; wellperf-validate D17 PASS, 62/62, 3 relative "ms over cap" rows; welldyn-validate D17 PASS, 24/24
+(1 skipped), G1–G7 within tolerance, budgets "ok, over budget" as before; wts-sim-perf pooled median 1.055 against 1.05 (minima 1.032;
+both 1.527, ck2 1.015, cushion 1.095, line 0.967, surge 1.022) — the known marginal gate, engine 31 unchanged; help-shots /
+build-user-guide / publish-site --check ok; build-live --out / --check ok (302 files).
 
 
 - **Lane metering (branch f481/metering; audit48 metering-r01, health-11, metering-r02).** Dual Choke multiphase: the Gilbert rate
@@ -51,8 +78,7 @@ Not run: server tests (no server/ or 66–69 change).
   DAK (was the page's Papay), multiphase and chokeflow expectations moved to the new basis (table identity kept on the "Table Rate" row);
   calc-f462 / calc-f48 default strings. Help: choke / chokeflow guides restamped, example numbers updated, three shots retaken (images
   8,171,708 B, text inside the caps by trimming the metering file: 27,608 / 27,610 B). Not changed (recorded): Dual Choke k stays 1.28;
-  P2 stays the sub-critical balance even when a choke is critical (a Gilbert-consistent P2 would differ, e.g. 871 against 735 psig on the
-  24/32 case); the calcWTS / simulator Papay `zFactor` copies stay as pinned by their goldens (a DAK change there needs new goldens);
+  P2 stayed the sub-critical balance even when a choke was critical (changed at the integration review, below); the calcWTS / simulator Papay `zFactor` copies stay as pinned by their goldens (a DAK change there needs new goldens);
   WTS_chokeperf_compute itself still has no atmosphere input (metering-r06 is a separate finding). Behaviour notes: Dual Choke gas now
   refuses a gravity outside the Gas PVT range 0.55–3.0 ("Gas Z factor: …"), and Choke Flow gas refuses what WTS_chokeperf_compute refuses
   (SG 0.55–3, −40–400 °F, Cd 0.5–1.2, P2 below P1); a stored Choke Flow project gets P2 = 100 psig, so a WHP below ≈ 190 psig now reads
