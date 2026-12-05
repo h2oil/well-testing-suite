@@ -318,6 +318,23 @@ const WTS_shell = (function () {
         $('wtsNudgeLater').addEventListener('click', done);
         return true;
     }
+    // ── B9: on a switch to Metric with standard conditions at "calculator default", offer 15 °C / 101.325 kPa (once per visit; the
+    //    choice is the existing job key wts_base_conditions through WTS_baseConditions.set — nothing changes without a click) ──
+    let b9Offered = false;
+    function offerMetricBase() {
+        const B = window.WTS_baseConditions, U = window.WTS_units;
+        if (b9Offered || !B || typeof B.set !== 'function' || (typeof B.isSet === 'function' && B.isSet()) || !U || !U.getSystem || U.getSystem() !== 'metric') return false;
+        b9Offered = true;
+        if ($('wtsB9')) return false;
+        const bar = document.createElement('div'); bar.id = 'wtsB9'; bar.className = 'v5-nudge'; bar.setAttribute('role', 'status');
+        bar.innerHTML = '<span>Metric: refer standard volumes to 15 °C / 101.325 kPa for this project? (Now each calculator uses its own default.)</span>' +
+            '<button type="button" class="btn btn-primary" id="wtsB9Yes">Use 15 °C / 101.325 kPa</button><button type="button" class="btn btn-secondary" id="wtsB9No">Keep</button>';
+        document.body.appendChild(bar);
+        const close = () => { if (bar.parentNode) bar.parentNode.removeChild(bar); };
+        $('wtsB9Yes').addEventListener('click', () => { try { B.set('15C_101.325'); } catch (e) {} close(); });
+        $('wtsB9No').addEventListener('click', close);
+        return true;
+    }
     // ── wiring ──
     function phoneHeaderEscape() {
         const b = $('pgMoreBtn'), h = b && b.parentNode;
@@ -365,6 +382,7 @@ const WTS_shell = (function () {
         });
         document.addEventListener('wts:projectfile', () => { savedThisVisit = true; try { __lsSetRaw(NUDGE_KEY, new Date().toISOString()); } catch (e) {} });
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nudge(); });
+        document.addEventListener('wts:unit-system-changed', () => offerMetricBase());
         if (typeof window.addEventListener === 'function') window.addEventListener('beforeinstallprompt', e => { try { e.preventDefault(); } catch (x) {} installEvt = e; });
         try {
             const sw = navigator.serviceWorker;
@@ -380,7 +398,7 @@ const WTS_shell = (function () {
         } catch (e) {}
     }
     return { init, status, markStale, stale: () => JSON.parse(JSON.stringify(stale)), dashModel, renderDash, search, buildIndex, openPalette, closePalette, runSel,
-        openSettings, closeSettings, launchFile, nudge, KEY_CLASS, ACTIONS: ACTIONS.map(a => a.id), chip };
+        openSettings, closeSettings, launchFile, nudge, offerMetricBase, KEY_CLASS, ACTIONS: ACTIONS.map(a => a.id), chip };
 })();
 window.WTS_shell = WTS_shell;
 WTS_shell.init();

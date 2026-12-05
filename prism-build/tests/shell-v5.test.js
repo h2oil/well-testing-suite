@@ -171,4 +171,21 @@ module.exports = [
       assert.ok(!/setInterval|setTimeout\(/.test(src.split('SHELL_BLOCK = String.raw`')[1].split('`;')[0]), 'no timers in the workbench block');
     },
   },
+  {
+    name: 'SH9 B9: switching to Metric with "calculator default" standard conditions offers 15 °C / 101.325 kPa once per visit; nothing changes until "Use" is clicked; an explicit basis is never offered over',
+    wp: WP, opts: OPTS,
+    run(app, assert) {
+      const w = app.win, B = w.WTS_baseConditions;
+      assert.strictEqual(B.isSet(), false, 'calculator default');
+      w.WTS_units.setSystem('metric'); app.flush(2);
+      assert.ok(app.el('wtsB9'), 'offered');
+      assert.strictEqual(B.isSet(), false, 'not changed by the offer');
+      app.click('wtsB9Yes');
+      assert.strictEqual(B.isSet(), true, 'set on the click');
+      assert.strictEqual(app.storage.getItem('wts_base_conditions'), '15C_101.325', 'the job key holds 15 °C / 101.325 kPa');
+      w.WTS_units.setSystem('imperial'); w.WTS_units.setSystem('metric'); app.flush(2);
+      assert.ok(!app.el('wtsB9'), 'once per visit');
+      w.WTS_units.setSystem('imperial');
+    },
+  },
 ];
