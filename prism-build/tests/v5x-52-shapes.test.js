@@ -23,7 +23,7 @@ const crypto = require('crypto');
 const WP = 'V52W0';
 const DIR = __dirname;
 const FILE = '_v5x-52-shapes.js';
-const PIN = { version: 'v5x-52-3', sha256: '2e51f10fec987ebf16861e333c392d05d55ec3e57d77436c1a1385c7943211df' };
+const PIN = { version: 'v5x-52-4', sha256: '2e757342cf5ed254cb0d9ab3eb5941f0b122856d3baf4a90e7462626b172a54f' };
 const F = require(path.join(DIR, FILE));
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 const J = (o) => JSON.parse(JSON.stringify(o));
@@ -40,7 +40,7 @@ const fnAt = (ns, dotted) => dotted.split('.').reduce((o, k) => (o == null ? o :
 
 module.exports = [
   {
-    name: 'X52-1 the 5.2 fixture is pinned (SHA-256 + VERSION v5x-52-3) and is plain data with unique case ids',
+    name: 'X52-1 the 5.2 fixture is pinned (SHA-256 + VERSION v5x-52-4) and is plain data with unique case ids',
     wp: WP,
     opts: false,
     run(app, assert) {
@@ -100,6 +100,12 @@ module.exports = [
       const n = ev.length;
       assert.strictEqual(P.write({ v52: 2 }).code, 'NO_KEYS');
       assert.strictEqual(ev.length, n, 'no event without a write');
+      // W0-C8: above the 24 kB cap the writer refuses — the stored record (5.0 annuli included) stays, no event
+      const before = JSON.stringify(Mm.read().integrity);
+      const big = P.write({ steps: [{ id: 's1', kind: 'custom', note: 'x'.repeat(25000) }] });
+      assert.strictEqual(big.ok, false); assert.strictEqual(big.code, 'INTEGRITY_TOO_BIG');
+      assert.strictEqual(JSON.stringify(Mm.read().integrity), before, 'nothing written');
+      assert.strictEqual(ev.length, n, 'no event on a refusal');
     },
   },
   {
@@ -158,6 +164,14 @@ module.exports = [
       const row = W.WTS_tubulars.find(F.PIPES.cas7_26_L80.key);
       ['burst_psi', 'collapse_psi', 'Yp_psi', 'grade'].forEach((k) => assert.ok(!(k in row), 'WTS_tubulars has no ' + k));
       assert.ok(Array.isArray(W.WTS_tubulars.hostCasingKeys) && Array.isArray(W.WTS_tubulars.hostTubingKeys), 'host casing-page key maps');
+      // W0-C8 SOURCES.casingPage: the casing page stores the option INDEX; index → hostCasingKeys
+      app.hook.nav('casing'); app.change('ct_cas', '5'); app.flush(2000);
+      const pc = JSON.parse(app.storage.getItem('wts_page_casing'));
+      assert.strictEqual(pc.f.ct_cas, '5', 'wts_page_casing f.ct_cas = the option index (string)');
+      ['ct_tub', 'ct_cl', 'ct_tl'].forEach((k) => assert.ok(k in pc.f, 'wts_page_casing f.' + k));
+      const opt = app.el('ct_cas').options[5], ck = W.WTS_tubulars.find(W.WTS_tubulars.hostCasingKeys[5]);
+      assert.ok(ck && opt.textContent.indexOf(String(ck.id)) !== -1 && opt.textContent.indexOf(String(ck.wt)) !== -1, 'index 5 → ' + W.WTS_tubulars.hostCasingKeys[5] + ' = "' + opt.textContent + '"');
+      app.hook.nav('wellperf'); app.flush(50);
       // V52-D12: shutIn(M) on the fixture well — field sithp (psig)
       app.storage.setItem('wts_wellperf_model', JSON.stringify(F.FIXTURE_RECORD));
       app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: F.FIXTURE_SCALARS }));
@@ -250,7 +264,10 @@ module.exports = [
       const inj = caseOf('L52-INJ').expected, cb = (z) => 9472 + gpk * (z - 10000) - gbk * z;
       near(assert, cb(10000), inj.casBelowDp[0], 0.01, 'L52-INJ 10,000'); near(assert, cb(10300), inj.casBelowDp[1], 0.01, 'L52-INJ shoe');
       near(assert, 7240 / 4822, inj.casBelowSf, 0.01, 'L52-INJ sf'); near(assert, 10160 / 5000, inj.tubSf, 0.01, 'L52-INJ tubing');
-      near(assert, 5000 - 0.35 * 10000, caseOf('L52-SHUT').expected.pi[0], 0.01, 'L52-SHUT SITHP');
+      const sh = caseOf('L52-SHUT');
+      near(assert, sh.input.pr_psig - 0.35 * sh.input.prDatumTvd, sh.expected.pi[0], 0.01, 'L52-SHUT SITHP (datum at the packer)');
+      near(assert, (F.FIXTURE_MODEL.res.pr - F.PATM) - 0.35 * 10150, sh.expected.sithpAtMidPerfDatum, 0.01, 'L52-SHUT SITHP (mid-perforation datum)');
+      near(assert, F.FIXTURE_MODEL.res.pr - F.PATM, sh.input.pr_psig, 1e-9, 'p̄r psig = res.pr − PATM');
       ck('L52-EVAC', 'pc', gm * 10300); ck('L52-EVAC', 'sf', 5000 / (gm * 10300));
       const Ftop = 26 * 10300 - gm * 10300 * As, Fpk = 26 * 300 - gm * 10300 * As;
       ck('L52-AXIAL', 'Ftop_lbf', Ftop); ck('L52-AXIAL', 'sigmaAtop_psi', Ftop / As); ck('L52-AXIAL', 'sfAxial', As * Y / Ftop);

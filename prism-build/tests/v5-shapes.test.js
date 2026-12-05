@@ -58,9 +58,9 @@ const NAMESPACES51 = {
   WTS_reportTpl: { lane: '5.1/L2', file: '49-calc-reptpl.js', fns: ['sanitizeExtra', 'sanitizePageDefault', 'applyBlocks', 'pageTemplate'], async: [] },
   WTS_runSnap: { lane: '5.1/L2', file: '49-calc-runsnap.js', fns: ['sha256', 'build', 'check', 'keep', 'list', 'clear', 'verifyWorkbook', 'verifyJson'], async: ['keep', 'verifyWorkbook'] },
 };
-// 5.2 Wave 0 (2026-12-05; docs/V5X-PLAN.md §5.2.14 lists the corrections behind v5x-52-3).
+// 5.2 Wave 0 (2026-12-05; docs/V5X-PLAN.md §5.2.14 lists the corrections behind v5x-52-4).
 const PINS52 = {
-  '_v5x-52-shapes.js': { version: 'v5x-52-3', sha256: '2e51f10fec987ebf16861e333c392d05d55ec3e57d77436c1a1385c7943211df' },
+  '_v5x-52-shapes.js': { version: 'v5x-52-4', sha256: '2e757342cf5ed254cb0d9ab3eb5941f0b122856d3baf4a90e7462626b172a54f' },
 };
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 

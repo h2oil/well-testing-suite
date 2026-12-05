@@ -14,10 +14,10 @@
 // hand numbers keep 5,000 psig = 5,014.696 psia with the wp-system PATM 14.696) + FIXTURE_RECORD / FIXTURE_SCALARS that WTS_wp_model.read()
 // turns into it; W0-C2 M52-MAASP-A = the shipped 5.0 compute() (one burst limit, the hydrostatic term clamped at 0); W0-C3 GRADES / validateRec
 // are 5.0 names (5.2/L1 extends validateRec in the 5.0 file); W0-C4 STORAGE.write (one sub-key writer, the event dispatcher) and
-// RATING_SOURCE; W0-C5 TEMPLATE (the 5.1 wellintegrity built-in gains the integrity section, XR-1) and RBOX_TITLES; W0-C6 SOURCES (shutIn
+// RATING_SOURCE; W0-C8 (v5x-52-4) the writer refuses above the 24 kB cap, SOURCES.casingPage as stored, L52-SHUT names p̄r in psig and its datum; W0-C5 TEMPLATE (the 5.1 wellintegrity built-in gains the integrity section, XR-1) and RBOX_TITLES; W0-C6 SOURCES (shutIn
 // result field, the testlog PERIOD rows, WTS_tubulars without rating fields); W0-C7 ROUTE hub label / icon. Every number re-computed: unchanged.
 'use strict';
-const VERSION = 'v5x-52-3';
+const VERSION = 'v5x-52-4';
 const PIPES = {
   cas7_26_L80: { key: 'casing-7-26', od_in: 7, id_in: 6.276, wall_in: 0.362, Yp_psi: 80000 },
   tub35_93_L80: { key: 'tubing-3.5-9.3', od_in: 3.5, id_in: 2.992, wall_in: 0.254, Yp_psi: 80000 }
@@ -63,8 +63,9 @@ const CASES = [
   { id: 'L52-GTS', string: 'tubing', expected: { pi: [4000, 5000], po: [0, 4472], dp: [4000, 528], sf: 2.54 }, tol: 0.01, note: '10,160/4,000' },
   { id: 'L52-INJ', string: 'tubing+casingBelowPacker', expected: { tubDp: 5000, tubSf: 2.032, casBelowDp: [4822, 4816.66], casBelowGovMd: 10000, casBelowSf: 1.50145 }, tol: 0.01,
     note: 'below the packer 10,000–10,300 ft: p_i 9,472 + 0.4472·(z − 10,000), p_o 0.465·z → 4,822 / 4,816.66; 7,240/4,822' },
-  { id: 'L52-SHUT', string: 'tubing', input: { fluidGrad: 0.35, sithp_psig: null, pr: 5000 }, expected: { pi: [1500, 5000], dp: [1500, 528], sithpSource: 'prColumn' }, tol: 0.01,
-    note: 'SITHP = 5,000 − 0.35·10,000 (override cleared, no solve → pr-column source)' },
+  { id: 'L52-SHUT', string: 'tubing', input: { fluidGrad: 0.35, sithp_psig: null, pr_psig: 5000, prDatumTvd: 10000 },
+    expected: { pi: [1500, 5000], dp: [1500, 528], sithpSource: 'prColumn', sithpAtMidPerfDatum: 1447.5 }, tol: 0.01,
+    note: 'SITHP = 5,000 − 0.35·10,000 (override cleared, no solve → pr-column source). W0-C8: pr_psig = M.res.pr − PATM (5,014.696 psia on FIXTURE_MODEL); the column runs from the p̄r datum TVD to the surface. The hand numbers take the datum at the packer (opts.prDatumTvd 10,000); without opts.prDatumTvd the datum is the mid-perforation TVD of the well builder (W.nodes.midPerfTvd = 10,150 on the fixture well) → 5,000 − 0.35·10,150 = 1,447.5' },
   { id: 'L52-EVAC', string: 'casing', input: { collapse_psi_user: 5000 }, expected: { pc: 4820.4, govMd: 10300, sf: 1.03726 }, tol: 1e-4,
     note: 'full evacuation; load 0.468·10,300 at the shoe; 5,000 is a USER example input, not a catalogue value' },
   { id: 'L52-AXIAL', string: 'casing', expected: { Ftop_lbf: 231410.28, sigmaAtop_psi: 30653.99, sfAxial: 2.60977, Fpk_lbf: -28589.72, sigmaApk_psi: -3787.17,
@@ -140,7 +141,7 @@ const SOURCES = {
   shutIn: "WTS_wp_system.shutIn(M) → {ok, sithp (psig, the gas-filled worst case), gasFilled, actualFluid, partLiquid[], …}; source tag 'shutIn'",
   testlog: "WTS_testlog.periods(rows?, opts) → [{id, kind ('flow' | 'shutin' | 'cleanup' …), t0, t1, rows: INDICES into WTS_testlog.compute(rows, setup).rows (stored rows when called without rows), rates, …}]; a step takes the period's last computed row R[P.rows[P.rows.length − 1]] fields whp_psig, csg_psig, wht_F (t in h); source tag 'testlog:<id>'",
   tubulars: 'WTS_tubulars rows carry no rating fields (wellperf-identity FI6 pins the catalogue); ratings come from the 5.0 WTS_wp_integrity.rating({key, grade}) → {Yp_psi, burst_psi (Barlow), collapse_psi null, source}',
-  casingPage: "wts_page_casing {f: {ct_cas, ct_tub, …}} — option index i → WTS_tubulars.hostCasingKeys[i] / hostTubingKeys[i]",
+  casingPage: "W0-C8 (probed on the shipped page): wts_page_casing = {v:1, t, f:{ct_cas:'<option index>', ct_tub:'<option index>', ct_cl:'<casing length ft>', ct_tl:'<tubing length ft>'}, tabs:[]} (strings; the legacy flat copy wts_casing holds the same four); index i → WTS_tubulars.hostCasingKeys[i] / hostTubingKeys[i] (index 5 = casing-5-18 = the 6th option)",
   blend: 'WTS_state.complfluids.blendPpg (null until the Completion Fluids page has computed a blend)'
 };
 module.exports = { VERSION, PATM, PIPES, FIXTURE_MODEL, FIXTURE_RECORD, FIXTURE_SCALARS, CASES, RBOX_TITLES, TEMPLATE, RATING_SOURCE, SOURCES,
@@ -156,7 +157,7 @@ module.exports = { VERSION, PATM, PIPES, FIXTURE_MODEL, FIXTURE_RECORD, FIXTURE_
     'WTS_integrity_ext[name] = {tabHtml(n), render(ctx), act(a, btn), change(el), notes(), csv(), reset()}': 'page extension hooks'
   },
   STORAGE: { page: 'wts_page_integrity (ig_* scalars)', model: "wts_wellperf_model.integrity (5.0 key, in TABLE_KEYS per A52-1) + additive sub-keys v52, df, ratings, fluids, packer, loads, steps, apb, annT; ≤ 24 kB",
-    write: "W0-C4: WTS_wp_model.write replaces the whole integrity key, so the ONE 5.2 writer is WTS_integrity_page.write(patch) (49-calc-integrity.js, final at Wave 0): read M.integrity, replace only the named sub-keys of SUB_KEYS (null / undefined removes one), keep every other key (5.0 annuli / scp / fgSource), set v52: 1, write, then dispatch the event; the 5.0 Well Performance card clones the whole stored record, so it keeps the 5.2 sub-keys",
+    write: "W0-C4: WTS_wp_model.write replaces the whole integrity key, so the ONE 5.2 writer is WTS_integrity_page.write(patch) (49-calc-integrity.js, final at Wave 0): read M.integrity, replace only the named sub-keys of SUB_KEYS (null / undefined removes one), keep every other key (5.0 annuli / scp / fgSource), set v52: 1; above the 24 kB cap (WTS_wp_integrity.CAP_BYTES, the JSON length) refuse with INTEGRITY_TOO_BIG — nothing written, no event (W0-C8: WTS_wp_model.write would answer ok and drop the whole key, 5.0 annuli and SCP log included); else write, then dispatch the event; the 5.0 Well Performance card clones the whole stored record, so it keeps the 5.2 sub-keys",
     subKeys: ['df', 'ratings', 'fluids', 'packer', 'loads', 'steps', 'apb', 'annT'] },
   UNITS: { k: 'thermalConductivity', U: 'heatTransferCoef', gradient: 'pressureGradient', never: 'heatTransfer' },
   EVENTS: { changed: "document 'wts:integrity-changed' {keys} — dispatched by WTS_integrity_page.write after a successful write (W0-C4); WTS_wp_model.write fires wts:wellperf-model-changed {keys:['integrity']} before it" },

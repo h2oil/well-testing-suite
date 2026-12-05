@@ -4,8 +4,9 @@
 // (members casing, integrity; the hub row takes the casing slot, so Well Test & Flowlines keeps 7 visible rows).
 // FINAL at Wave 0 (5.2/L1 keeps it unchanged; fixture STORAGE.write, record §5.2.14 W0-C4): window.WTS_integrity_page.read() / .write(patch) —
 // the ONE writer of the 5.2 sub-keys of wts_wellperf_model.integrity: read the stored integrity record, replace only the named 5.2 sub-keys,
-// keep every other key (the 5.0 annuli / scp / fgSource and v52), WTS_wp_model.write({integrity}) (which fires wts:wellperf-model-changed), then
-// dispatch document 'wts:integrity-changed' {keys}. Lanes 5.2/L2 and 5.2/L3 call it at call time; the 5.0 Well Performance card keeps its own
+// keep every other key (the 5.0 annuli / scp / fgSource and v52), refuse with INTEGRITY_TOO_BIG (nothing written, no event) when the merged record
+// is above the 24 kB cap, else WTS_wp_model.write({integrity}) (which fires wts:wellperf-model-changed), then dispatch document
+// 'wts:integrity-changed' {keys}. Lanes 5.2/L2 and 5.2/L3 call it at call time; the 5.0 Well Performance card keeps its own
 // read-clone-write of the whole record, which preserves the 5.2 sub-keys.
 // window.WTS_integrity_ext is merge-created (the two extension files sort before this one). No timers, polling or function wrapping.
 (function () {
@@ -30,6 +31,11 @@
         var R = read() || { v: 1 };
         keys.forEach(function (k) { if (patch[k] === undefined || patch[k] === null) delete R[k]; else R[k] = _clone(patch[k]); });
         R.v52 = 1;
+        // over the 24 kB cap WTS_wp_model.write would answer ok and DROP the whole integrity key (5.0 annuli and SCP log included):
+        // refuse here instead — nothing is written and no event fires
+        var IV = G.WTS_wp_integrity, cap = (IV && IV.CAP_BYTES > 0) ? IV.CAP_BYTES : 24576, bytes = JSON.stringify(R).length;
+        if (IV && typeof IV.validateRec === 'function') { try { var vr = IV.validateRec(R); if (vr && vr.ok === false && vr.code !== 'NOT_BUILT') bytes = Math.max(bytes, cap + 1); else if (vr && vr.bytes > 0) bytes = vr.bytes; } catch (e) { /* the size rule below still applies */ } }
+        if (bytes > cap) return { ok: false, code: 'INTEGRITY_TOO_BIG', errors: ['integrity: ' + Math.round(bytes / 1024) + ' kB is above the 24 kB limit — nothing was written'], warnings: [], keys: keys, bytes: bytes };
         var r = Mm.write({ integrity: R });
         if (r && r.ok && typeof document !== 'undefined' && document && typeof document.dispatchEvent === 'function') {
             var ev = null, detail = { keys: keys.slice() };
