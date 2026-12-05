@@ -800,7 +800,20 @@ per-well totals not done (would change the device-pref shape; owner / O9 territo
 with the recorded one in a tooltip; livedata-22: `psid` / `pressureD` category, the form choke ΔP shown as a difference (its recorded unit
 stays `psi`, so history is not split). (7) Uncertainty cards render beside the results (`#pv_unc`, `#sq_unc`) so `calc-proving` /
 `calc-sepqc` pass unedited. (8) Help: the wellos, historian and proving guides' `reviewedSrc` no longer match their page sources
-(help-content fails until the integrator re-reviews / restamps; no help text was edited by the lane).
+(help-content fails until the integrator re-reviews / restamps; no help text was edited by the lane). Full `help-content` list (50 items):
+stale `reviewedSrc` for wellos, historian, proving, sepqc, prism (07 LAS path) and buildup (buildup-data); 7 new Meter Proving controls
+(`pv_u_iv`, `pv_u_mf`, `pv_u_tl`, `pv_u_api`, `pv_u_bsw`, `pv_u_shr`, `pv_u_pl`) and 24 Sep QC controls (`sq_ugas`, `sq_uoil`, `sq_mpo`, `sq_mpw`,
+`sq_mpg`, `sq_mpu`, `sq_sqw`, `sq_uw`, `sq_mpprev`, `sq_mpdays`, `sq_btm`, `sq_bpm`, `sq_btl`, `sq_bpl`, `sq_ua_cd`, `sq_ua_y`, `sq_ua_d`, `sq_ua_dd`,
+`sq_ua_dp`, `sq_ua_p`, `sq_ua_t`, `sq_ua_g`, `sq_ua_z`, buttons `sq_uaga`, `sq_upv`) need `inputs[]` or `notDocumented` entries, and one ⚠ verdict
+per page ("Screening estimate — input …") needs a `verdicts[]` entry — a help-byte cost for §7 (a `notDocumented` list alone ≈ 350 B raw).
+`help-shots.js --check`: `proving/view` and `sepqc/view` stale (structural fingerprint) — re-take at integration (image headroom 102,976 B).
+(9) The unified import is **partly** adopted: the three importers keep their own CSV parsers and unit tables for their current files
+(identity); only LAS files (PRiSM, Build-up) and the decimal comma of ';' restores (historian) go through WTS_import, and the column mapper
+and templates have no UI in L2's files (L1's Test Data Sheet "Import…" is the first caller). (10) "Log form data": with the simulator started
+later and no form calculation, the summary resumes on the next Historian page refresh, form calculation or toggle (re-armed from
+`refreshAll`), not on the simulator start itself. `WTS_historian.demo.start()` called with the page not mounted stops within a second.
+(11) Not done: dfit_buildup-16 "accept kg/cm2" in Build-up headers (`49-calc-buildup-data.js` header reader unchanged for identity),
+B7 "metric labels when empty" (not identified on the current pages), per-well totals (5).
 
 **§11.3 re-checks.** livedata-18 (time-weighted envelope on rollups) and livedata-19 (1,5 toggle keeps the monitor) — fixed in 4.8.1,
 `livedata-f481` passes on this branch. metering-r03: the budget guards the clamp (P1); the AGA-3 page warnings are L8's host patch.
