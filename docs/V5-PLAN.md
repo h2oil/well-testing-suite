@@ -843,6 +843,16 @@ acct-lswrite-scan 2, platform-multiwell 12, prism-ranking47 7, prism-confidence4
 raw fallbacks removed; acct-migrate: an engine without `getAll` and the marker after a public-expiry wipe; wts-equipment: a stale local HTML)
 and re-run; `perf-budget.js` ok (startup ratio 7.51 ≤ 10.03, bundles within +10 %); `node server/test/run.js` 286 / 286 (port 54006).
 
+*Base check and open items (2026-12-05, re-verification).* The five new test files run against `v5/w0` (detached worktree, `--sources --integration`):
+store-engine 6 / 6, store-migrate 6 / 6, store-project 5 / 5, async-identity 9 / 9 and automatch-l6 AM1–AM3 fail on the base; AM4 / AM5 (±0.005 psi
+noise, S 5 / S 0 → homogeneous) already pass on the base and stay as regression guards for the multi-start (prism-14's failing cases are the clean
+ones). Re-run on the head after rebuilding the touched rounds: `node --check` ok, smoke 351 / 351, the five files plus acct-cloud / platform-multiwell
+pass with `--html`. Open (not L6 files): the page's Analyse refine fits pass `REFINE_BUDGET_MS` 15000 (file 37) and the race may get `timeBudgetMs`;
+`PRiSM_runAsync` carries the caller's options unchanged (A6), so the identity tests pin race:false / no budget, and a budgeted Analyse stays
+machine-speed dependent in the worker exactly as on the main thread (the harness / page difference of §11.2 is not removed by L6; owner of 37 to
+decide whether to drop the wall-clock cap in favour of an iteration cap). Partly met: the 50 ms slice budget at CPU ×4 (55–58 ms job start, measured
+on the demo build-up, not the horizontal fixture); the A2 fallback runs lm / deconvolution as one slice; 31 new tests against ≈ 35 planned.
+
 ### 10.9 Integration and release record
 *(empty)*
 
