@@ -268,7 +268,7 @@ const WTS_shell = (function () {
         const cs = $('wtsSetConsent'); if (cs) cs.addEventListener('click', () => { closeSettings(); try { window.WTS_consent.open(); } catch (e) {} });
 // ── WEB:END ──
 // ── ACCT:START — Settings: the cloud switch writes the same device key as ?cloud=0 / ?cloud=1 ──
-        const cl = $('wtsSetCloud'); if (cl) cl.addEventListener('change', e => { try { if (e.target.checked) localStorage.removeItem('wtspref_cloud_off'); else localStorage.setItem('wtspref_cloud_off', '1'); } catch (x) {} msg('Cloud accounts ' + (e.target.checked ? 'on' : 'off') + ' on this device from the next load.'); });   /* ls-raw: device pref, the ?cloud= switch */
+        const cl = $('wtsSetCloud'); if (cl) cl.addEventListener('change', e => { try { if (e.target.checked) window.WTS_lsRemove('wtspref_cloud_off'); else window.WTS_lsSet('wtspref_cloud_off', '1', { raw: true }); } catch (x) {} msg('Cloud accounts ' + (e.target.checked ? 'on' : 'off') + ' on this device from the next load.'); });
 // ── ACCT:END ──
         try { $('wtsSetUnits').focus(); } catch (e) {}
         return ov;

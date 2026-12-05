@@ -555,9 +555,10 @@
         out.erosional_velocity_fps = (rhoM > 0) ? 100 / Math.sqrt(rhoM) : null;
         out.erosional_ratio = (out.erosional_velocity_fps > 0 && v_fps > 0) ? v_fps / out.erosional_velocity_fps : null;
         out.velocity_advisory = out.erosional_ratio != null && out.erosional_ratio > 1;
+        out.velocity_advisory_verified = false;   // D17: a screening rule, not a verified method
         if (out.velocity_advisory) {
             warnings.push('Mixture velocity ' + _u(v_fps, 'velocity', 0, 'ft/s') + ' is ' + Math.round(100 * out.erosional_ratio) + ' % of the API RP 14E erosional velocity ('
-                + _u(out.erosional_velocity_fps, 'velocity', 0, 'ft/s') + ', C = 100) — advisory screen: noise, vibration and erosion-corrosion even without sand; consider a larger line.');
+                + _u(out.erosional_velocity_fps, 'velocity', 0, 'ft/s') + ', C = 100) — advisory screen (provisional — not verified against a published example): noise, vibration and erosion-corrosion even without sand; consider a larger line.');
         }
 
         return out;

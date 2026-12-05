@@ -94,6 +94,11 @@ module.exports = [
       assert.ok(/12\.2 psia/.test(app.el('wtsSetMsg').textContent));
       app.el('wtsSetPatm').value = ''; app.click('wtsSetPatmOk');
       assert.strictEqual(w.WTS_baseConditions.patm.get(), null, 'cleared');
+      // the cloud switch (web, ACCT block) writes the same device key as ?cloud=0 / ?cloud=1
+      const cl = app.el('wtsSetCloud');
+      assert.ok(cl, 'cloud row (web build)');
+      cl.checked = false; app.change('wtsSetCloud'); assert.strictEqual(app.storage.getItem('wtspref_cloud_off'), '1', 'off = wtspref_cloud_off');
+      cl.checked = true; app.change('wtsSetCloud'); assert.strictEqual(app.storage.getItem('wtspref_cloud_off'), null, 'on = key removed');
       kd(app, null, { key: 'Escape' });
       assert.ok(!app.el('wtsSet'), 'Esc closes');
       w.WTS_units.setSystem('imperial'); w.WTS_a11y.decimalComma(false);

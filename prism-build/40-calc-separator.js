@@ -146,7 +146,7 @@
         // vertical 2–4 (a rule of thumb for an economical vessel, not a capacity limit): an advisory warning outside them.
         var LD = (L * 12) / ID, ldR = orient === 'H' ? [3, 5] : [2, 4];
         if (LD < ldR[0] || LD > ldR[1]) w.push('Slenderness L/D ' + LD.toFixed(1) + ' is outside the usual ' + ldR[0] + '–' + ldR[1] + ' for a '
-            + (orient === 'H' ? 'horizontal' : 'vertical') + ' separator (advisory — check the vessel dimensions).');
+            + (orient === 'H' ? 'horizontal' : 'vertical') + ' separator (advisory, provisional — not verified against a published example; check the vessel dimensions).');
         var mu = _fin(_n(i.mu_cp, NaN)) ? Number(i.mu_cp) : _mu(sg, T, Z, P);
         var sv = settlingVelocity(rhoL, rhoG, dpUm, mu), st;
         if (orient === 'H') {
