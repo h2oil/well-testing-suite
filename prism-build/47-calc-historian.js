@@ -102,7 +102,7 @@ var LIBS = {
 };
 
 // Test hooks (tests/historian.test.js): fetchBytes(url) → ArrayBuffer, workerMemory → ':memory:' in the worker.
-var T = { fetchBytes: null, workerMemory: false, noEstimate: false };
+var T = { fetchBytes: null, workerMemory: false, noEstimate: false, nativeCells: null };   // nativeCells: test override of the 5.1 native-writer cap
 
 // ─── §1 small utilities ──────────────────────────────────────────────
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
@@ -2166,27 +2166,48 @@ function tagSheet(names) {
     });
     return rows;
 }
-function exportXLSX(o) {
-    o = o || {};
-    var X;
-    return exportRows(o).then(function (x) {
-        X = x;
-        if (o.skipEmpty && !X.rows.length) return null;
-        if (X.rows.length > 1048575) throw new Error('Too many rows for one Excel sheet (' + fmtCount(X.rows.length) + ' > 1,048,575) — narrow the range, aggregate, or export CSV.');
-        return loadXLSX();
-    }).then(function (XL) {
-        if (!XL) return { filename: null, rows: 0, empty: true };
-        var wb = XL.utils.book_new(), sheet = X.layout === 'wide' ? 'Data' : 'Samples';
-        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([X.head].concat(X.rows)), sheet);
-        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(tagSheet(X.tags)), 'Tags');
-        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([
-            ['H2Oil Well Testing Suite — historian export'], ['exported_utc', isoUTC(Date.now())], ['engine', ENGINE_LABEL[E.engine]],
+// 5.1 (docs/V5X-PLAN.md 51-D6): the app's own writer WTS_xlsx is an opt-in path — o.writer === 'native' or the device pref
+// wtspref_hist_xlsx_native ("Write without the library download"), up to 2,000,000 cells in the data sheet; it writes the same three sheets
+// from the same arrays the library path gives aoa_to_sheet. The default (and anything over the cap) stays on the 4.7 library path.
+var HIST_NATIVE_PREF = 'wtspref_hist_xlsx_native', HIST_NATIVE_CELLS = 2000000;
+function nativeXLSXWanted(o) { return o.writer === 'native' || (o.writer == null && lsGet(HIST_NATIVE_PREF) === '1'); }
+function xlsxInfoRows(X, now) {
+    return [
+            ['H2Oil Well Testing Suite — historian export'], ['exported_utc', isoUTC(now)], ['engine', ENGINE_LABEL[E.engine]],
             ['from_utc', X.from > 0 ? isoUTC(X.from) : 'start'], ['to_utc', X.to < MAXT ? isoUTC(X.to) : 'end'],
             ['aggregation', X.agg === 'raw' ? 'raw samples (+ 60-s rollups of older data)' : (MODE_LABEL[X.agg] || X.agg) + ' per ' + bucketLabel(X.bucketMs)],
             ['units', X.units === 'app' ? 'app units (converted on export)' : 'tag units (as recorded)'],
             ['layout', X.layout], ['rows', X.rows.length],
             ['note', 'Times are UTC (ISO 8601); epoch_ms = milliseconds since 1970-01-01 UTC. Quality: good / stale / bad.']
-        ]), 'Info');
+        ];
+}
+function exportXLSX(o) {
+    o = o || {};
+    var X, native = false;
+    return exportRows(o).then(function (x) {
+        X = x;
+        if (o.skipEmpty && !X.rows.length) return null;
+        if (X.rows.length > 1048575) throw new Error('Too many rows for one Excel sheet (' + fmtCount(X.rows.length) + ' > 1,048,575) — narrow the range, aggregate, or export CSV.');
+        var W = G.WTS_xlsx;
+        if (nativeXLSXWanted(o) && W && !W.NOT_BUILT && typeof W.build === 'function' && (X.rows.length + 1) * Math.max(1, X.head.length) <= (T.nativeCells > 0 ? T.nativeCells : HIST_NATIVE_CELLS)) { native = true; return W; }
+        return loadXLSX();
+    }).then(function (XL) {
+        if (!XL) return { filename: null, rows: 0, empty: true };
+        var sheet = X.layout === 'wide' ? 'Data' : 'Samples', now = Date.now();
+        if (native) {
+            var nowIso = isoUTC(now);
+            var r = XL.build({ title: 'Historian export', props: { title: 'Historian export' }, sheets: [
+                { name: sheet, rows: [X.head].concat(X.rows), freeze: { rows: 1 }, print: { landscape: 'auto', titleRows: 1 } },
+                { name: 'Tags', rows: tagSheet(X.tags), freeze: { rows: 1 } }, { name: 'Info', rows: xlsxInfoRows(X, now) }] }, { now: nowIso });
+            if (!r.ok) throw new Error('The workbook could not be written: ' + (r.errors[0] || r.code));
+            var fn = o.filename || fileStamp('xlsx');
+            if (o.download !== false) download([r.bytes], fn, XL.MIME);
+            return { filename: fn, rows: X.rows.length, layout: X.layout, sheets: [sheet, 'Tags', 'Info'], bytes: r.bytes, writer: 'native' };
+        }
+        var wb = XL.utils.book_new();
+        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([X.head].concat(X.rows)), sheet);
+        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(tagSheet(X.tags)), 'Tags');
+        XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(xlsxInfoRows(X, now)), 'Info');
         var bytes = XL.write(wb, { bookType: 'xlsx', type: 'array' }), filename = o.filename || fileStamp('xlsx');
         if (o.download !== false) download([bytes], filename, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         return { filename: filename, rows: X.rows.length, layout: X.layout, sheets: [sheet, 'Tags', 'Info'], bytes: bytes };
@@ -2659,6 +2680,7 @@ function pageHtml() {
         '<div class="fg-item"><label>Export range</label><select data-h="xrange">' + opts([['view', 'Trend time range'], ['all', 'All data']], 'view') + '</select></div>' +
         '<div class="fg-item"><label>Export tags</label><select data-h="xtags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div>' +
         '<div class="fg-item"><label>Export values</label><select data-h="xagg">' + opts([['raw', 'Raw samples']].concat(AGG_OPTS), 'raw') + '</select></div></div>' +
+        '<div class="hist-row rp-skip"><label class="hist-chk"><input type="checkbox" data-h="xnative"' + (lsGet(HIST_NATIVE_PREF) === '1' ? ' checked' : '') + '> Write without the library download (.xlsx, up to 2,000,000 cells)</label></div>' +
         '<div class="hist-row rp-skip"><button type="button" class="btn btn-primary btn-sm" id="hist_export_btn">Export</button>' +
         '<span class="hist-muted" style="margin:0">Raw exports include the 1-min rollups of downsampled history (source “rollup”); database backups hold every tag and all data.</span></div>' +
         '<div class="fg rp-skip" style="margin-top:14px">' +
@@ -3379,6 +3401,7 @@ function wire(root) {
         var el = e.target, h = el && el.getAttribute ? el.getAttribute('data-h') : null;
         if (!h) return;
         if (h === 'logform') setFormLogging(!!el.checked);
+        else if (h === 'xnative') lsSet(HIST_NATIVE_PREF, el.checked ? '1' : '0');
         else if (h === 'agg') { V.agg = el.value; saveView(); scheduleTrend(0); }
         else if (h === 'units') { var MM = G.WTS_modbus; if (MM && MM.setDisplayMode) MM.setDisplayMode(el.value); requestDraw(); scheduleTable(0); refreshTags().catch(noop); }
         else if (h === 'layout') { V.layout = el.value === 'overlay' ? 'overlay' : 'stacked'; saveView(); requestDraw(); }

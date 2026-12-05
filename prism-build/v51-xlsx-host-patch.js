@@ -16,7 +16,105 @@ const fs = require('fs');
 const path = require('path');
 const DEFAULT_HTML = path.join(__dirname, '..', 'well-testing-app.html');
 
-const EDITS = [];
+const M = (id) => '/* v51-xlsx-host-patch:' + id + ' */';
+const EDITS = [
+  // X1 — the Workbook button after the JSON button of the export bar
+  { id: 'X1', marker: '<!-- v51-xlsx-host-patch:X1 -->', steps: [{
+    find: '<button class="btn-export" onclick="exportPageJSON()" title="Export inputs and results as JSON">{ } JSON</button>',
+    replace: '<button class="btn-export" onclick="exportPageJSON()" title="Export inputs and results as JSON">{ } JSON</button>\n' +
+      '              <!-- v51-xlsx-host-patch:X1 --><button class="btn-export" onclick="exportPageXLSX()" title="Export inputs, results and charts as an .xlsx workbook">&#128202; Workbook</button>',
+  }] },
+  // X2 — WTS_resNumUnit, WTS_reportModel {page, job, stored, save}, window.exportPageXLSX, the series copy of a chart item and the OD51-1
+  //      result-table writer (function declarations: hoisted in the host scope, used by X4 / X6)
+  { id: 'X2', marker: M('X2'), steps: [{
+    find: 'window.WTS_resultsToCSV = _resultsCSV;\n',
+    replace: 'window.WTS_resultsToCSV = _resultsCSV;\n' +
+      M('X2') + ' // 5.1 (docs/V5X-PLAN.md §5.1-4, C51-2 / C51-3): report models for workbooks, the Workbook export, chart series, the result-table .xlsx (OD51-1)\n' +
+      'window.WTS_resNumUnit = _resNumUnit;\n' +
+      'const __V51_XLSX_MIME = \'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\';\n' +
+      'window.WTS_reportModel = {\n' +
+      '    page(opts) {   // the active page as exported: collectPageReport (charts, units, series) + its _resultsData; route prism → PRiSM_reportModel (it is in _REPORT_SKIP)\n' +
+      '        opts = opts || {};\n' +
+      '        if(page === \'prism\') return typeof window.PRiSM_reportModel === \'function\' ? window.PRiSM_reportModel(opts) : null;\n' +
+      '        const body = $(\'pgBody\');\n' +
+      '        if(!body) return null;\n' +
+      '        const m = collectPageReport(body, { charts: opts.charts !== false, units: opts.units !== false, series: opts.series !== false });\n' +
+      '        try { m.ctx = __v5Ctx(); } catch(e) {}\n' +
+      '        m.route = page; m.data = _resultsData(m, page);\n' +
+      '        return m;\n' +
+      '    },\n' +
+      '    job(opts) { return (window.WTS_report && typeof window.WTS_report.jobModel === \'function\') ? window.WTS_report.jobModel(opts || {}) : null; },\n' +
+      '    stored(route) {   // a captured page off screen: the in-memory snapshot cache, else the device store mirror\n' +
+      '        try { if(_reportSnaps[route]) return _reportSnaps[route]; } catch(e) {}\n' +
+      '        try { const S = window.WTS_store; if(S && !S.NOT_BUILT && typeof S.getSync === \'function\') { const v = S.getSync(\'snap/\' + route); if(v) return v; } } catch(e) {}\n' +
+      '        return null;\n' +
+      '    },\n' +
+      '    save(r) { return saveBlobWithDialog(new Blob([r.bytes], { type: __V51_XLSX_MIME }), r.filename || \'workbook.xlsx\', [{ description: \'Workbook\', accept: { [__V51_XLSX_MIME]: [\'.xlsx\'] } }]); }\n' +
+      '};\n' +
+      'window.exportPageXLSX = async function() {\n' +
+      '    const body = $(\'pgBody\');\n' +
+      '    if(!body) { alert(\'No page content to export\'); return false; }\n' +
+      '    const X = window.WTS_xlsx;\n' +
+      '    if(!X || X.NOT_BUILT || typeof X.exportPage !== \'function\') { alert(\'The workbook writer is not available.\'); return false; }\n' +
+      '    const m = window.WTS_reportModel.page({ charts: true, units: true, series: true });\n' +
+      '    if(!m || (!(m.inputs && m.inputs.length) && !(m.results && m.results.length) && !(m.sections && m.sections.length))) { alert(\'Nothing to export on this page yet.\'); return false; }\n' +
+      '    const r = await X.exportPage({ model: m, route: page });\n' +
+      '    if(!r || !r.ok) { alert(\'The workbook could not be written: \' + ((r && r.errors && r.errors[0]) || \'unknown error\')); return false; }\n' +
+      '    r.filename = _resultsFile(m, \'xlsx\');\n' +
+      '    await window.WTS_reportModel.save(r);\n' +
+      '    return r;\n' +
+      '};\n' +
+      '// C51-3: a chart item gets the drawLineChart series only while the canvas still has the size it was drawn at and its id is not excluded\n' +
+      '// (R0-C11); the points are copied, decimated (stride max(1, ceil((n-1)/4999)), last point kept) and non-finite points become null.\n' +
+      'function __v51Series(cv, it) {\n' +
+      '    try {\n' +
+      '        const S = cv && cv.__wtsSeries, X = window.WTS_xlsx;\n' +
+      '        if(!S || S.v !== 1 || S.w !== cv.width || S.h !== cv.height || !Array.isArray(S.datasets)) return;\n' +
+      '        if(X && typeof X.seriesExcluded === \'function\' ? X.seriesExcluded(cv.id) : /^bu_ch_/i.test(cv.id || \'\')) return;\n' +
+      '        const dec = (X && typeof X.decimate === \'function\') ? X.decimate : (a => a);\n' +
+      '        it.series = { xLabel: String(S.xLabel || \'\'), yLabel: String(S.yLabel || \'\'), xLog: !!S.xLog, yLog: !!S.yLog,\n' +
+      '            datasets: S.datasets.filter(d => d && Array.isArray(d.data)).map(d => ({ label: String(d.label || \'\'), color: d.color || null, dash: !!(d.dash && d.dash.length),\n' +
+      '                data: dec(d.data).map(q => (q && isFinite(q.x) && isFinite(q.y)) ? { x: +q.x, y: +q.y } : null) })) };\n' +
+      '    } catch(e) { /* a series is a nicety: the item stays a picture */ }\n' +
+      '}\n' +
+      '// OD51-1 (51-D1): the 5.0 result-table .xlsx through WTS_xlsx (same sheets: the tables of __v5Tables, then Info with the fingerprint).\n' +
+      'function __v51ResultTablesXLSX(m, scope) {\n' +
+      '    const X = window.WTS_xlsx, fp = __v5FpSync(scope && scope.template ? m : (__v5CanonicalModel() || m)), at = new Date().toISOString();\n' +
+      '    const sheets = __v5Tables(m).slice(0, 40).map(t => ({ name: t.name, rows: t.aoa.map((r, i) => i === 0 ? r.map(v => ({ v, s: \'header\' })) : r), freeze: { rows: 1 }, print: { landscape: \'auto\', titleRows: 1 } }));\n' +
+      '    sheets.push({ name: \'Info\', rows: [[\'Report\', m.title], [\'Fingerprint\', fp.hex16], [\'Algorithm\', fp.algo], [\'Exported (UTC)\', at]] });\n' +
+      '    const r = X.build({ title: m.title, sheets, props: { title: m.title } }, { now: at });\n' +
+      '    if(!r || !r.ok) { alert(\'The workbook could not be written: \' + ((r && r.errors && r.errors[0]) || \'unknown error\')); return Promise.resolve(false); }\n' +
+      '    __v5Journal(\'report\', scope && scope.template ? null : page, \'.xlsx exported, fingerprint \' + fp.hex16);\n' +
+      '    return saveBlobWithDialog(new Blob([r.bytes], { type: __V51_XLSX_MIME }), __v5Stamp(m.title) + \'.xlsx\', [{ description: \'Spreadsheet\', accept: { [__V51_XLSX_MIME]: [\'.xlsx\'] } }])\n' +
+      '        .then(() => ({ ok: true, fingerprint: fp.hex16, sheets: r.sheets.slice(), writer: \'WTS_xlsx\', bytes: r.bytes }));\n' +
+      '}\n',
+  }] },
+  // X3 — drawLineChart stashes its series beside the a11y summary (a JS property, never an attribute)
+  { id: 'X3', marker: M('X3'), steps: [{
+    find: '    __chartSummary(canvas, datasets, opts);\n',
+    replace: '    try { canvas.__wtsSeries = { v: 1, w: canvas.width, h: canvas.height, datasets: datasets.map(ds => ({ label: ds.label, color: ds.color, dash: ds.dash, data: ds.data })),\n' +
+      '        xLabel: opts.xLabel, yLabel: opts.yLabel, xLog: false, yLog: false }; } catch(e) {}   ' + M('X3') + ' // 5.1 C51-3: native workbook charts\n' +
+      '    __chartSummary(canvas, datasets, opts);\n',
+  }] },
+  // X4 — collectPageReport(root, {series:true}) copies the series into chart items (without the option the model is byte-identical)
+  { id: 'X4', marker: M('X4'), steps: [
+    { find: '    const withUnits = !!(opts && opts.units);',
+      replace: '    const withSeries = !!(opts && opts.series);   ' + M('X4') + ' // 5.1 C51-3\n    const withUnits = !!(opts && opts.units);' },
+    { find: '            const c = _chartItem(el); if(c) sec(el).items.push(c);',
+      replace: '            const c = _chartItem(el); if(c) { if(withSeries) __v51Series(el, c); sec(el).items.push(c); }' },
+  ] },
+  // X5 — _resNumUnit(v, dc): an explicit decimal-comma flag (workbooks parse with the model\'s flag); undefined = the current setting (unchanged)
+  { id: 'X5', marker: M('X5'), steps: [
+    { find: 'function _resNumUnit(v) {', replace: 'function _resNumUnit(v, dc) {   ' + M('X5') },
+    { find: '    const n = __parseNum(m[1]);', replace: '    const n = __parseNum(m[1], dc);' },
+  ] },
+  // X6 — OD51-1: the 5.0 result-table .xlsx comes from WTS_xlsx when it is built (else the 5.0 library path, unchanged)
+  { id: 'X6', marker: M('X6'), steps: [{
+    find: "    if(typeof window.PRiSM_loadXLSX !== 'function') { alert('The spreadsheet library is not available.'); return Promise.resolve(false); }",
+    replace: '    if(__v5Built(window.WTS_xlsx)) return __v51ResultTablesXLSX(m, scope);   ' + M('X6') + '\n' +
+      "    if(typeof window.PRiSM_loadXLSX !== 'function') { alert('The spreadsheet library is not available.'); return Promise.resolve(false); }",
+  }] },
+];
 
 const count = (s, sub) => { let n = 0, i = 0; while ((i = s.indexOf(sub, i)) !== -1) { n++; i += sub.length; } return n; };
 function patchReport(html) {

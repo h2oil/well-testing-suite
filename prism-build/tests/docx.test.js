@@ -133,13 +133,14 @@ module.exports = [
     name: 'DX3 the stored-ZIP helper is looked up at call time: missing → MISSING_ENGINE, no throw',
     wp: WP,
     run(app, assert) {
-      const W = app.win, keep = W.WTS_modbusBridgeSetup;
+      // 5.1 (docs/V5X-PLAN.md 51-D2): the writer looks up WTS_zip first and the 65 delegate second, so "missing" means both are absent.
+      const W = app.win, keep = W.WTS_modbusBridgeSetup, keepZ = W.WTS_zip;
       try {
-        W.WTS_modbusBridgeSetup = undefined;
+        W.WTS_modbusBridgeSetup = undefined; W.WTS_zip = undefined;
         const r = W.WTS_docx.build(app.toWin(jobModel()), app.toWin({}));
         assert.ok(r && r.ok === false && r.code === 'MISSING_ENGINE', JSON.stringify(r && r.code));
         assert.strictEqual(W.WTS_docx.build(null, null).code, 'MISSING_ENGINE');
-      } finally { W.WTS_modbusBridgeSetup = keep; }
+      } finally { W.WTS_modbusBridgeSetup = keep; W.WTS_zip = keepZ; }
       assert.strictEqual(W.WTS_docx.build(null, null).code, 'BAD_MODEL');
     },
   },

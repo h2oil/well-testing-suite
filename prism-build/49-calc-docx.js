@@ -115,9 +115,28 @@
         return out;
     }
 
+    // 5.1 (docs/V5X-PLAN.md C51-5, OD51-4): a Run-snapshot appendix only when docOpts.snapshot is given (the caller passes it only for a
+    // template with a 'runsnap' section), so a .docx without it keeps the 5.0 bytes. The rows are the workbook's Run snapshot rows
+    // (WTS_xlsx.snapshotRows, read at call time), plus the methods table.
+    function snapshotSection(snap) {
+        if (!snap || typeof snap !== 'object') return null;
+        var X = G.WTS_xlsx, rows = (X && !X.NOT_BUILT && typeof X.snapshotRows === 'function') ? X.snapshotRows(snap) : null;
+        if (!rows) {
+            var h = snap.hashes || {};
+            rows = [['format', snap.format], ['route', snap.route], ['hash inputs', h.inputs], ['hash outputs', h.outputs], ['hash methods', h.methods],
+                ['hash shown', h.shown], ['hash run', h.run], ['fingerprint', snap.fingerprint], ['note', snap.note]];
+        }
+        var items = rows.map(function (r) { return { type: 'kv', label: String(r[0]), value: String(r[1] == null ? '' : r[1]) }; });
+        var ms = Array.isArray(snap.methods) ? snap.methods : [];
+        if (ms.length) items.push({ type: 'table', head: ['Key', 'Status', 'Label', 'Source'], rows: ms.map(function (m) { return [String(m.key || ''), String(m.status || ''), String(m.label || ''), String(m.source || '')]; }) });
+        return { title: 'Run snapshot', items: items };
+    }
+
     function buildParts(model, docOpts) {
         var M = normalise(model);
         if (!M) return null;
+        var snapSec = snapshotSection(docOpts && docOpts.snapshot);
+        if (snapSec) M.sections = M.sections.concat([snapSec]);
         docOpts = docOpts || {};
         var doc = docOpts.doc || {}, fp = docOpts.fingerprint || null, numbered = doc.numbered !== false;
         var media = [], rels = [], body = '', warnings = [];
@@ -225,12 +244,21 @@
         return { entries: entries, warnings: warnings, date: date };
     }
 
+    // 5.1 (docs/V5X-PLAN.md 51-D2): the shared stored-ZIP writer WTS_zip first (same bytes as the 5.0 65 writer for the same date), the 65
+    // delegate as the fallback.
+    function _zipper() {
+        var Z = G.WTS_zip;
+        if (Z && !Z.NOT_BUILT && typeof Z.write === 'function') return function (entries, date) { return Z.write(entries, { date: date, unix: true }); };
+        var M = G.WTS_modbusBridgeSetup;
+        if (M && typeof M.zip === 'function') return function (entries, date) { return M.zip(entries, date); };
+        return null;
+    }
     function result(model, docOpts) {
-        var Z = G.WTS_modbusBridgeSetup;
-        if (!Z || typeof Z.zip !== 'function') return _res(false, { code: 'MISSING_ENGINE', errors: ['the stored-ZIP helper is not loaded'] });
+        var zipFn = _zipper();
+        if (!zipFn) return _res(false, { code: 'MISSING_ENGINE', errors: ['the stored-ZIP helper is not loaded'] });
         var p = buildParts(model, docOpts);
         if (!p) return _res(false, { code: 'BAD_MODEL', errors: ['no report model'] });
-        var bytes = Z.zip(p.entries.map(function (e) { return { name: e.name, data: typeof e.data === 'string' ? utf8(e.data) : e.data, mode: 420 }; }), p.date);
+        var bytes = zipFn(p.entries.map(function (e) { return { name: e.name, data: typeof e.data === 'string' ? utf8(e.data) : e.data, mode: 420 }; }), p.date);
         var r = _res(true, { bytes: bytes, parts: p.entries.map(function (e) { return e.name; }) });
         r.warnings = p.warnings;
         return r;

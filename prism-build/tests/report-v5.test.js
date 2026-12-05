@@ -17,7 +17,8 @@
 //   RV8  one PDF path: page and job PDFs (popup and the iOS __reportOverride path) carry the fingerprint and, with document settings, the
 //        header; page size Letter; a 'report' journal entry
 //   RV9  Check report (paste / .docx) says unchanged / changed since export; sign-off records the fingerprint and fills the signoff section
-//   RV10 L7-XLSX: result tables through PRiSM_loadXLSX (stub library), one writer; budgets measured (final model, .docx, fingerprint)
+//   RV10 L7-XLSX, retargeted in 5.1 under OD51-1 (fixture _v5x-51-shapes.js SUPERSEDES['L7-XLSX']): the result tables come from WTS_xlsx (the
+//        spreadsheet library is not called) with the same sheets and cells; budgets measured (final model, .docx, fingerprint)
 'use strict';
 
 const crypto = require('crypto');
@@ -365,19 +366,23 @@ module.exports = [
     },
   },
   {
-    name: 'RV10 L7-XLSX through PRiSM_loadXLSX (one writer); budgets: final model, .docx, fingerprint',
-    wp: WP, opts: OPTS,
+    name: 'RV10 L7-XLSX (superseded under OD51-1): result tables from WTS_xlsx, the library not called; budgets: final model, .docx, fingerprint',
+    wp: WP, opts: { hostPatches: ['v5-report', 'v51-xlsx'], blob: 'binary' },
     async run(app, assert) {
       const W = app.win;
+      const S51 = require('./_v5x-51-shapes.js');
+      assert.ok(S51.SUPERSEDES && /WTS_xlsx/.test(S51.SUPERSEDES['L7-XLSX']), 'the 5.1 fixture supersedes L7-XLSX (OD51-1)');
       installMocks(W, app);
-      let calls = 0, books = [];
-      W.PRiSM_loadXLSX = () => { calls++; return W.Promise.resolve({ utils: { book_new: () => ({ SheetNames: [], Sheets: {} }), aoa_to_sheet: (a) => ({ aoa: a }),
-        book_append_sheet: (wb, sh, n) => { wb.SheetNames.push(n); wb.Sheets[n] = sh; books.push(wb); } }, write: () => new W.Uint8Array([80, 75, 3, 4]) }); };
+      let calls = 0;
+      W.PRiSM_loadXLSX = () => { calls++; return W.Promise.reject(new W.Error('the library must not be used')); };
       const r = await W.WTS_report.exportXLSX(app.toWin({ template: 'final' }));
-      assert.strictEqual(calls, 1, 'one lazy library call');
-      assert.ok(r && r.ok && r.sheets.indexOf('Info') !== -1 && r.sheets.some((n) => /Flow periods/.test(n)), 'sheets ' + (r && r.sheets.join(',')));
-      const wb = books[books.length - 1], per = wb.Sheets[wb.SheetNames.find((n) => /Flow periods/.test(n))];
-      assert.deepStrictEqual(JSON.parse(JSON.stringify(per.aoa[2].slice(0, 5))), ['F1', 'flow', '6', '18', '1,117.2'], 'period row');
+      assert.strictEqual(calls, 0, 'the spreadsheet library is not called');
+      assert.ok(r && r.ok && r.writer === 'WTS_xlsx' && r.sheets.indexOf('Info') !== -1 && r.sheets.some((n) => /Flow periods/.test(n)), 'sheets ' + (r && r.sheets && r.sheets.join(',')));
+      const rd = await W.WTS_xlsx.read(r.bytes);
+      const per = rd.sheets[r.sheets.find((n) => /Flow periods/.test(n))];
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(per[2].slice(0, 5))), ['F1', 'flow', '6', '18', '1,117.2'], 'period row');
+      assert.ok(rd.sheets.Info.some((row) => row[0] === 'Fingerprint' && /^[0-9a-f]{16}$/.test(row[1])), 'Info sheet with the fingerprint');
+      assert.ok(W.WTS_audit.list().some((e) => /^\.xlsx exported, fingerprint [0-9a-f]{16}$/.test(e.text)), 'journal line kept');
       // budgets (vm harness; the plan's are for Chromium)
       const t0 = Date.now(); const jm = W.WTS_report.jobModel({ template: 'final', canonical: true }); const tModel = Date.now() - t0;
       const t1 = Date.now(); W.WTS_docx.build(jm, app.toWin({ date: '2026-12-05T00:00:00Z' })); const tDocx = Date.now() - t1;
