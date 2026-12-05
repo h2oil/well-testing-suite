@@ -577,9 +577,12 @@
         var layers = [], cur = null;
         prof.forEach(function (n, j) {
             if (j === prof.length - 1) return;
-            var key = n.radial.key;
-            var nxt = prof[j + 1];
-            var Un = basis === 'ti' ? n.Uto * n.radial.r_to_in / (str.tub[0].id / 2) : n.Uto;
+            var nxt = prof[j + 1], rb = _radial(str, 0.5 * (n.md + nxt.md), k, dwb);   // the section of this interval (its midpoint)
+            if (!rb) return;
+            var nm = network({ Tf: 1, Tei: 0, layers: rb.layers, earth: { fTD: fTD, ke: ke }, r_to_in: rb.r_to_in });
+            if (!nm.ok) return;
+            var key = rb.key;
+            var Un = basis === 'ti' ? nm.Uto * rb.r_to_in / (rb.layers[0].ri_in) : nm.Uto;
             if (cur && cur.key === key) cur.bot = nxt.md;
             else { cur = { key: key, top: n.md, bot: nxt.md, U: Un }; layers.push(cur); }
         });
