@@ -692,8 +692,12 @@
         try { d = typeof G.PRiSM_reportData === 'function' ? G.PRiSM_reportData() : null; } catch (e) { d = null; }
         try { r = typeof G.PRiSM_reportResults === 'function' ? G.PRiSM_reportResults() : null; } catch (e) { r = null; }
         try { ext = G.WTS_report && typeof G.WTS_report.sections === 'function' ? (G.WTS_report.sections({ type: 'prismExtra' }) || []) : []; } catch (e) { ext = []; }
-        if (!d && !r && !ext.length) return null;
-        return { format: 'prism', title: 'PRiSM Well Test Analysis', data: _clone(d), results: _clone(r), extra: _clone(ext) };
+        var st = G.PRiSM_state, dfit = null;
+        try { dfit = st && st._dfitRun && st._dfitRun.report ? _clone(st._dfitRun.report) : null; } catch (e) { dfit = null; }   // the DFIT report model of the last run (57)
+        if (!d && !r && !ext.length && !dfit) return null;
+        var m = { format: 'prism', title: 'PRiSM Well Test Analysis', data: _clone(d), results: _clone(r), extra: _clone(ext) };
+        if (dfit) m.dfit = dfit;
+        return m;
     }
     function _storedModel(route) {
         var RM = _built(G.WTS_reportModel), s = null;
