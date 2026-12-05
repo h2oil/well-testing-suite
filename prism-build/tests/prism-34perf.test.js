@@ -128,6 +128,31 @@ module.exports = [
     }
   },
   {
+    name: 'P6 (4.6.2 open item, build-ups) 20,000-row build-ups after 48 h of flow — single rate (Horner) and two rates (superposition): the time function is monotone, the window search is thinned, k within 0.1 % and S within 0.01 of the truth (25 md, 4), semilog ≤ 13 s here',
+    wp: 'V5-L4',
+    timeoutMs: 300000,
+    run(app, assert, ctx) {
+      const c = { k: 25, h: 50, phi: 0.15, mu: 0.8, B: 1.2, ct: 1.5e-5, rw: 0.3, S: 4, pi: 5000 };
+      const tDf = (t) => 0.0002637 * c.k * t / (c.phi * c.mu * c.ct * c.rw * c.rw), A = 141.2 * c.mu * c.B / (c.k * c.h);
+      const pdl = (t) => (t <= 0 ? 0 : 0.5 * R.E1(1 / (4 * tDf(t))) + c.S);
+      [false, true].forEach((multi) => {
+        const a = multi ? ctx.loadApp() : app, w = a.win;
+        const steps = multi ? [{ t: 0, q: 400 }, { t: 24, q: 800 }, { t: 48, q: 0 }] : [{ t: 0, q: 600 }, { t: 48, q: 0 }];
+        const P = (t) => { let d = 0; for (let i = 0; i < steps.length; i++) { const dq = steps[i].q - (i ? steps[i - 1].q : 0); if (t > steps[i].t) d += dq * A * pdl(t - steps[i].t); } return c.pi - d; };
+        const t = [], p = [], q = [];
+        for (let i = 1; i <= 48; i++) { t.push(i); p.push(P(i)); q.push(multi ? (i <= 24 ? 400 : 800) : 600); }
+        for (let i = 1; i <= 20000; i++) { const tt = 48 + i * 0.001; t.push(tt); p.push(P(tt)); q.push(0); }
+        w.PRiSM_commitDataset(a.toWin({ t, p, q }), a.toWin({ source: 'paste' }));
+        w.PRiSM_setWell(a.toWin({ fluidType: 'oil', q: multi ? 800 : 600, Bo: c.B, mu_o: c.mu, ct: c.ct, h: c.h, phi: c.phi, rw: c.rw, testType: 'auto', tp: 48 }), a.toWin({ source: 'user' }));
+        const t0 = Date.now(), s = w.PRiSM_semilogAnalysis(), ms = Date.now() - t0;
+        assert.equal(s.method, multi ? 'superposition' : 'horner');
+        assert.ok(s.windowSearch && s.windowSearch.thinned && s.windowSearch.searched <= 2000, (multi ? 'superposition' : 'Horner') + ' thinned');
+        assert.rel(s.k, 25, 1e-3, 'k'); assert.near(s.S, 4, 0.01, 'S');
+        assert.ok(ms < 13000, 'semilog ' + ms + ' ms');
+      });
+    }
+  },
+  {
     name: 'P4 (prism-17) μ missing → nothing compared: crossCheck.pass null, no "disagree (kh —, ΔS —)" warning, slope / p1hr kept; h = −35 is named as an invalid input; a computable case still compares (pass true / false)',
     wp: 'V5-L4',
     run(app, assert, ctx) {

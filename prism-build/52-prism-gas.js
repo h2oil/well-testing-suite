@@ -277,10 +277,31 @@
 
         // p̄ from p/z for a given G (bisection on [1, pi]); constant μ·ct or no Z → p̄ is not needed (w = 1 is exact only then)
         var ZI = Zf ? Zf(pi) : 1;
+        // Speed: p/Z and μ·cg tabulated once on 2,000 steps over [1, pi] (p/Z inverted by binary search + linear
+        // interpolation; ≤ 1e-6 relative on the tank fixtures); a non-monotone p/Z falls back to bisection on Z(p).
+        var TBN = 2000, tbP = null, tbPZ = null, tbMC = null;
+        if (Zf) {
+            tbP = new Array(TBN + 1); tbPZ = new Array(TBN + 1); tbMC = new Array(TBN + 1);
+            for (var tb = 0; tb <= TBN; tb++) {
+                var pp0 = 1 + (pi - 1) * tb / TBN; tbP[tb] = pp0; tbPZ[tb] = pp0 / Zf(pp0); tbMC[tb] = muCtFn(pp0);
+                if (!isNum(tbPZ[tb]) || (tb > 0 && !(tbPZ[tb] > tbPZ[tb - 1]))) { tbP = null; break; }
+            }
+        }
+        function muCtAt(P) {
+            if (!tbP || !(P >= 1) || !(P <= pi)) return muCtFn(P);
+            var f = (P - 1) / (pi - 1) * TBN, j = Math.min(TBN - 1, Math.floor(f));
+            return tbMC[j] + (tbMC[j + 1] - tbMC[j]) * (f - j);
+        }
         function pAvgFor(gp, Gm) {
             if (!Zf || !isPos(Gm)) return pi;
             var target = (pi / ZI) * (1 - gp / Gm);
             if (!(target > 0)) return NaN;
+            if (tbP) {
+                if (target <= tbPZ[0]) return tbP[0] * target / tbPZ[0];
+                var a0 = 0, b0 = TBN;
+                while (b0 - a0 > 1) { var m0 = (a0 + b0) >> 1; if (tbPZ[m0] <= target) a0 = m0; else b0 = m0; }
+                return tbP[a0] + (tbP[b0] - tbP[a0]) * (target - tbPZ[a0]) / (tbPZ[b0] - tbPZ[a0]);
+            }
             var lo = 1, hi = pi;
             for (var it = 0; it < 80; it++) {
                 var mid = 0.5 * (lo + hi);
@@ -293,7 +314,7 @@
             var ta = new Array(n), tca = new Array(n), pAvg = new Array(n), accT = 0, accQ = 0, wPrev = 1, tPrev = 0, qPrev = rows[0].q, bad = false;
             for (var j = 0; j < n; j++) {
                 var pb = pAvgFor(Gp[j], Gm);
-                var mc = isNum(pb) ? muCtFn(pb) : NaN;
+                var mc = isNum(pb) ? muCtAt(pb) : NaN;
                 var w = isPos(mc) ? muCtI / mc : NaN;
                 if (!isNum(w)) { bad = true; w = wPrev; }
                 accT += 0.5 * (wPrev + w) * (tD[j] - tPrev);

@@ -603,7 +603,7 @@
             var saved = st().rtaMatch;
             var hash = null; try { hash = typeof G.PRiSM_datasetHash === 'function' ? G.PRiSM_datasetHash() : null; } catch (e) { hash = null; }
             if (saved && saved.family && (!saved.datasetHash || saved.datasetHash === hash)) { P.family = saved.family; P.spec = { family: saved.family, reD: saved.reD, b: saved.b, logTM: saved.match && saved.match.logTM, logRM: saved.match && saved.match.logRM }; }
-            else if (saved && saved.datasetHash && saved.datasetHash !== hash) P.spec = null;
+            else P.spec = null;            // no valid saved match (new project, other dataset or well): never carry a match point over
             var r = P.spec ? results(null, P.spec, {}) : null;
             if (r) { r.rms_log10 = saved && saved.rms_log10; r.manual = saved && saved.manual; if (saved && saved.warnings) r.warnings = saved.warnings; }
             host.innerHTML = '<div class="prism-rtatc" id="prism_rtatc_root">' +
