@@ -37,7 +37,7 @@
 'use strict';
 
 const ORIFICE = {
-  route: 'orifice', reviewed: 'v3.3.2', reviewedSrc: 'd973e070', units: 'dual',
+  route: 'orifice', reviewed: 'v3.3.2', reviewedSrc: '95fc1fbe', units: 'dual',
   keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change'],
   notDocumented: [{ id: 'op_calc', why: 'the Select Plate button (step 5)' }],
   purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
@@ -57,7 +57,7 @@ const ORIFICE = {
     { label: 'Meter run internal diameter', id: 'op_D', cat: 'lengthSmall', def: '{{4.026|lengthSmall}}', text: 'Measured tube bore; at least {{2|lengthSmall}}.' },
     { label: 'Static (line) pressure', id: 'op_P', cat: 'pressureG', def: '{{500|pressureG}}', text: 'At the upstream tap.' },
     { label: 'Flowing temperature', id: 'op_T', cat: 'temperature', def: '{{80|temperature}}' },
-    { label: 'Local atmospheric pressure', id: 'op_patm', cat: 'pressureA', def: '{{14.696|pressureA}}', text: 'Site atmosphere for gauge to absolute.' },
+    { label: 'Local atmospheric pressure', id: 'op_patm', cat: 'pressureBase', text: 'Blank: the site setting, else {{14.696|pressureBase}}.' },
     { label: 'Gas specific gravity', id: 'op_SG', def: '0.65', text: 'Air = 1; 0.5 to 1.8.' },
     { label: 'Gas gravity basis', id: 'op_sgb', def: 'Real', text: 'Ideal only for a gravity from the molecular weight.' },
     { label: 'CO2', id: 'op_CO2', def: '0.5 %' },

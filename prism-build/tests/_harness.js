@@ -34,6 +34,14 @@
 //   prompt       value returned by window.prompt (default null)
 //   globals      extra properties merged into the app's global object before load
 //                (perf-budget.js passes a real-time mark function).
+//   hostPatches  (5.0 Wave 0) names of host patch scripts applied IN MEMORY to the HTML before load, always in the fixed
+//                order of docs/V5-PLAN.md §5.3 whatever order is given: 'help' (help-host-patch.js), 'wts' (wts-host-patch.js),
+//                'v5-report', 'v5-shell', 'v5-calc' (prism-build/<name>-host-patch.js). A patch whose anchor is missing throws;
+//                one already applied is a no-op. app.hostPatches lists what was applied.
+//   idb          (5.0 Wave 0) 'fake' — an in-memory IndexedDB (tests/_idb-mock.js) on the global BEFORE the app loads (app.idb =
+//                the mock; pass a mock object instead of 'fake' to share it across a reload); 'none' (default) — no IndexedDB.
+//   worker       (5.0 Wave 0) 'shim' — no Worker global, and window.__V5_WORKER = 'shim': PRiSM_runAsync (L6) then runs each job
+//                synchronously in the same vm context (rule A2 / the async-identity tests); default: no Worker, flag unset.
 //   seed         false (default) — when true, clear the sample-suppress flag
 //                and seed the default sample right after load.
 //
@@ -196,6 +204,28 @@ function buildFromSources(opts) {
   const result = { html, mode: 'sources', fallbacks, skipped, warnings };
   if (cacheable) _buildCache = result;
   return result;
+}
+
+// 5.0 Wave 0: host patch scripts in the fixed order of docs/V5-PLAN.md §5.3 (help → wts → v5-report → v5-shell → v5-calc).
+const HOST_PATCH_ORDER = ['help', 'wts', 'v5-report', 'v5-shell', 'v5-calc'];
+const HOST_PATCH_BAD = /^(anchor|missing|ambiguous|bad-range|no-region)$/;
+function applyHostPatch(name, html) {
+  if (HOST_PATCH_ORDER.indexOf(name) === -1) throw new Error('[harness] unknown host patch ' + name + ' (known: ' + HOST_PATCH_ORDER.join(', ') + ')');
+  const mod = require(path.join(BUILD_DIR, name + '-host-patch.js'));
+  const r = typeof mod.patchReport === 'function' ? mod.patchReport(html) : mod.patch(html);
+  const out = (r && typeof r === 'object') ? r.out : r;
+  const bad = (r && Array.isArray(r.report)) ? r.report.filter((x) => HOST_PATCH_BAD.test(String(x.status))) : [];
+  if (bad.length) throw new Error('[harness] host patch ' + name + ': ' + bad.map((x) => x.id + ' ' + x.status + (x.detail ? ' ' + x.detail : '')).join('; '));
+  if (typeof out !== 'string') throw new Error('[harness] host patch ' + name + ' returned no HTML');
+  return out;
+}
+function applyHostPatches(html, names, order) {
+  const want = new Set(names);
+  const seq = (order || HOST_PATCH_ORDER).filter((n) => want.has(n));
+  names.forEach((n) => { if (HOST_PATCH_ORDER.indexOf(n) === -1) throw new Error('[harness] unknown host patch ' + n); });
+  const applied = [];
+  for (const n of seq) { html = applyHostPatch(n, html); applied.push(n); }
+  return { html, applied };
 }
 
 function extractMain(html) {
@@ -434,6 +464,11 @@ function loadApp(opts) {
   // even under accept-test --html (tests that pin/remove files would otherwise be vacuous).
   else if (opts.fromSources || opts.sourceOverrides) { build = buildFromSources({ silent: opts.silentBuild, overrides: opts.sourceOverrides }); html = build.html; }
   else { html = fs.readFileSync(HTML_PATH, 'utf8'); build = { mode: 'html', fallbacks: [], skipped: [], warnings: [] }; }
+  const appliedPatches = [];
+  if (Array.isArray(opts.hostPatches) && opts.hostPatches.length) {
+    const r = applyHostPatches(html, opts.hostPatches);
+    html = r.html; r.applied.forEach((x) => appliedPatches.push(x));
+  }
   const main = withHook(extractMain(html));
   let script;
   try { script = compiled(main); }
@@ -446,6 +481,7 @@ function loadApp(opts) {
   // 2. App object + realm
   const app = {
     build, html, mainScript: main,
+    hostPatches: appliedPatches, idb: null,   // 5.0 Wave 0 hooks
     logs: [], errors: [], downloads: [], dialogs: [], opened: [], clipboard: null,
     viewport: Object.assign({ width: 1280, height: 800 }, opts.viewport || {}),
   };
@@ -642,6 +678,14 @@ function loadApp(opts) {
     Buffer: undefined,
   };
   Object.assign(sandbox, timers.api);
+  // 5.0 Wave 0 hooks: IndexedDB fake and the worker shim flag (before the app script runs).
+  let idbMock = null;
+  if (opts.idb === 'fake' || (opts.idb && typeof opts.idb === 'object' && opts.idb.indexedDB)) {
+    idbMock = (opts.idb === 'fake') ? require('./_idb-mock').createIndexedDB() : opts.idb;
+    sandbox.indexedDB = idbMock.indexedDB; sandbox.IDBKeyRange = idbMock.IDBKeyRange;
+    app.idb = idbMock;
+  }
+  if (opts.worker === 'shim') { sandbox.__V5_WORKER = 'shim'; sandbox.Worker = undefined; }
   // opts.globals: extra realm globals (e.g. a real-time clock for perf-budget.js marks).
   if (opts.globals) Object.assign(sandbox, opts.globals);
   sandbox.gtag = function () { sandbox.dataLayer.push(Array.from(arguments)); };
@@ -815,7 +859,7 @@ function loadApp(opts) {
     },
     toWin: (v) => vm.runInContext('(function (s) { return JSON.parse(s); })', ctx)(JSON.stringify(v)),
     evalInApp: (code) => vm.runInContext(String(code), ctx),
-    reload: (extra) => loadApp(Object.assign({}, opts, { storage, html: opts.html }, extra || {})),
+    reload: (extra) => loadApp(Object.assign({}, opts, { storage, html: opts.html }, idbMock ? { idb: idbMock } : {}, extra || {})),   // the IndexedDB fake is shared too
   });
 
   if (opts.seed) app.seedSample();
@@ -823,7 +867,7 @@ function loadApp(opts) {
 }
 
 module.exports = {
-  loadApp, createStorage, buildFromSources, extractMain, fileAtLine, gitShowHead,
+  loadApp, createStorage, buildFromSources, extractMain, fileAtLine, gitShowHead, applyHostPatch, applyHostPatches, HOST_PATCH_ORDER,
   REPO, BUILD_DIR, HTML_PATH, PIPELINE,
   _resetBuildCache: () => { _buildCache = null; },
 };

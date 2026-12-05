@@ -41,15 +41,16 @@
     var STATE_ORDER = ['stable', 'startup', 'unloading', 'marginal', 'loading', 'heading', 'dying', 'dead', 'shutin', 'gl_unloading',
         'gl_lifting', 'gl_multipoint', 'esp_off', 'esp_ramp', 'esp_running', 'esp_pumpoff', 'esp_gaslock', 'esp_tripped'];
     // key: [label, field unit, units-layer category | null, decimals]
+    // 5.0 (welldyn48-06): BHP, reservoir and pump-intake pressures carry pressureA (CSV / chart labels kPa(a) in Metric), as the engine CHANNELS
     var META = {
-        t: ['Time', 's', null, 0], thp: ['THP', 'psig', 'pressureG', 1], tht: ['THT', '°F', 'temperature', 1], pwf: ['BHP', 'psia', 'pressure', 1],
-        pr: ['Reservoir pressure', 'psia', 'pressure', 1], pcs: ['Casing pressure', 'psig', 'pressureG', 1], qo: ['Oil / condensate rate', 'STB/d', 'liquidRate', 1],
+        t: ['Time', 's', null, 0], thp: ['THP', 'psig', 'pressureG', 1], tht: ['THT', '°F', 'temperature', 1], pwf: ['BHP', 'psia', 'pressureA', 1],
+        pr: ['Reservoir pressure', 'psia', 'pressureA', 1], pcs: ['Casing pressure', 'psig', 'pressureG', 1], qo: ['Oil / condensate rate', 'STB/d', 'liquidRate', 1],
         qw: ['Water rate', 'STB/d', 'liquidRate', 1], qL: ['Liquid rate', 'STB/d', 'liquidRate', 1], qg: ['Gas rate (total)', 'Mscf/d', 'gasRateSmall', 1],
         qo_res: ['Oil rate at the sandface', 'STB/d', 'liquidRate', 1], qw_res: ['Water rate at the sandface', 'STB/d', 'liquidRate', 1],
         qg_res: ['Gas rate at the sandface', 'Mscf/d', 'gasRateSmall', 1], gor: ['GOR (total)', 'scf/STB', 'gor', 0], wc: ['Water cut', 'fraction', null, 4],
         bean: ['Bean', '/64 in', null, 1], open: ['Open', '0/1', null, 0], state: ['Well state (index)', '-', null, 0], lratio: ['Rate / critical rate', '-', null, 3],
         qc: ['Critical rate', 'MMscf/d', 'gasRate', 3], liq: ['Liquid in the tubing and liner', 'bbl', 'volume', 2], gascap: ['Gas-liquid interface (MD)', 'ft', 'length', 0],
-        qinj: ['Lift-gas rate', 'Mscf/d', 'gasRateSmall', 1], opValve: ['Operating valve', 'n', null, 0], pint: ['Pump intake pressure', 'psia', 'pressure', 1],
+        qinj: ['Lift-gas rate', 'Mscf/d', 'gasRateSmall', 1], opValve: ['Operating valve', 'n', null, 0], pint: ['Pump intake pressure', 'psia', 'pressureA', 1],
         freq: ['Frequency', 'Hz', null, 2], load: ['Motor load', 'fraction', null, 3], foam: ['Foamer at the bottom', 'ppm', null, 0], dt: ['Time step', 's', null, 3],
         massErr: ['Mass balance error (cumulative)', 'relative', null, 8], qgForm: ['Formation gas rate', 'Mscf/d', 'gasRateSmall', 1], gorForm: ['GOR (formation)', 'scf/STB', 'gor', 0],
         qvent: ['Vented gas rate', 'Mscf/d', 'gasRateSmall', 1], liftgas: ['Lift gas in the tubing', 'Mscf', null, 3], qcVert: ['Critical rate (vertical)', 'MMscf/d', 'gasRate', 3],
@@ -481,6 +482,42 @@
         return out;
     }
 
+    // 5.0 (welldyn48-14): the IARF window of the final build-up — the Bourdet derivative dp/dln Δt on log-spaced points (≤ 200), the longest
+    // run of ≥ 5 points within ±10 % of its median (the later one on a tie), its semilog line p = a + m·ln Δt (Δt in h); oil wells: k = 70.6·q·B·μ
+    // / (h·m), S from p(1 h) (Horner / MDH, ln form), p* by Horner when the run had no prior history (tp = time flowed in the run). Provisional
+    // (D17); the transient reservoir takes its size from the IPR, so k is "IPR-sized" when the entered k·h disagrees with the IPR.
+    function _iarf(T, pw, k0, n, sim, gas, q) {
+        var tS = T[k0], pts = [], lastL = -Infinity;
+        for (var i = k0 + 1; i < n; i++) { var dt = T[i] - tS; if (!(dt > 30) || !_fin(pw[i])) continue; var L = Math.log(dt / 3600); if (L - lastL >= 0.02 || i === n - 1) { pts.push([L, pw[i]]); lastL = L; } }
+        if (pts.length > 200) { var st = pts.length / 200, tp = []; for (var j = 0; j < 200; j++) tp.push(pts[Math.floor(j * st)]); tp.push(pts[pts.length - 1]); pts = tp; }
+        if (pts.length < 7) return null;
+        var d = [];
+        for (var k = 1; k < pts.length - 1; k++) { var dl = pts[k + 1][0] - pts[k - 1][0]; d.push(dl > 0 ? (pts[k + 1][1] - pts[k - 1][1]) / dl : NaN); }
+        var best = null;
+        for (var a = 0; a < d.length; a++) {
+            if (!(d[a] > 0)) continue;
+            for (var b = a + 4; b < d.length; b++) {
+                var w = d.slice(a, b + 1).filter(_fin).sort(function (x, y) { return x - y; }); if (w.length < b - a + 1) break;
+                var med = w[Math.floor(w.length / 2)];
+                if (!(med > 0) || w[0] < 0.9 * med || w[w.length - 1] > 1.1 * med) break;
+                if (!best || (b - a) >= (best.b - best.a)) best = { a: a, b: b, m: med };
+            }
+        }
+        if (!best) return null;
+        var i0 = best.a + 1, i1 = best.b + 1, m = best.m, sa = 0;
+        for (var c = i0; c <= i1; c++) sa += pts[c][1] - m * pts[c][0];
+        var aLine = sa / (i1 - i0 + 1), out = { from_s: 3600 * Math.exp(pts[i0][0]), to_s: 3600 * Math.exp(pts[i1][0]), m: m, n: i1 - i0 + 1, k: null, S: null, pstar: null, provisional: true };
+        try {
+            var R = sim && sim.opts && sim.opts.reservoir, pwfS = pw[k0];
+            if (!gas && R && R.mode === 'transient' && R.h > 0 && R.mu > 0 && R.B > 0 && _fin(q) && q > 0) {
+                out.k = 70.6 * q * R.B * R.mu / (R.h * m);
+                if (R.phi > 0 && R.ct > 0 && R.rw > 0 && _fin(pwfS)) out.S = 1.151 * ((aLine - pwfS) / (2.302585 * m) - Math.log(out.k / (R.phi * R.mu * R.ct * R.rw * R.rw)) / Math.LN10 + 3.23);
+            }
+            var pk = R && R.prior && R.prior.kind, tp_h = (tS - T[0]) / 3600;
+            if (pk === 'none' && tp_h > 0) { var ss = 0; for (var e = i0; e <= i1; e++) { var dth = Math.exp(pts[e][0]); ss += pts[e][1] + m * Math.log((tp_h + dth) / dth); } out.pstar = ss / (i1 - i0 + 1); }
+        } catch (err) { /* the window alone */ }
+        return out;
+    }
     // ── run summary (§3.8) ────────────────────────────────────────────────────
     function summarize(rec, sim) {
         var T = rec.times(), n = T.length, so = _stateOrder();
@@ -512,7 +549,7 @@
                     var R = sim && sim.opts && sim.opts.reservoir, q = k0 > 0 ? s(gas ? 'qg' : 'qL')[k0 - 1] : NaN;
                     if (R && R.mode === 'transient' && _fin(R.h) && R.h > 0 && _fin(R.mu) && _fin(R.B) && _fin(q) && m > 0 && !gas) k_est = 70.6 * q * R.B * R.mu / (R.h * m);
                 } catch (e) { k_est = null; }
-                buildup = { pws_end: pw[i2], dpdlnDt: m, k_est: k_est };
+                buildup = { pws_end: pw[i2], dpdlnDt: m, k_est: k_est, iarf: _iarf(T, pw, k0, n, sim, gas, k0 > 0 ? s(gas ? 'qg' : 'qL')[k0 - 1] : NaN) };
             }
         }
         var gate = null;

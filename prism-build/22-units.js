@@ -2089,7 +2089,9 @@
     // (only when a result is already on screen).
     var BASE_RECALC = {
         aga3: ['calcAGA3', 'a_res'], oilgas: ['calcOilGas', 'og_res'], gascalc: ['calcGasVel', 'gv_res'],
-        choke: ['calcChoke', 'c_res']
+        choke: ['calcChoke', 'c_res'],
+        // 5.0 Wave 0 (units-48-02): the 4.8 _baseCond callers on Separator Rating / Handling and the Indirect Heater
+        seprate: ['calcSepRate', 'sr_res'], sephand: ['calcSepHandling', 'sh_res'], heater: ['calcHeater', 'ih_res']
     };
     function _readMarks() {
         try { var m = JSON.parse(_lsGet(BASE_MARK_KEY) || '{}'); return (m && typeof m === 'object') ? m : {}; }
@@ -2173,6 +2175,12 @@
                 if (_baseLast !== null && cur !== _baseLast) _fireBase(_baseLast); else _refreshBaseSelect();
                 _baseLast = cur;
             });
+            // 5.0 Wave 0 (units-48-01 / crosscut-48-02): a toolbar New clears the key — the select and the pages follow at once
+            document.addEventListener('wts:project-new', function () {
+                var cur = _baseKey();
+                if (_baseLast !== null && cur !== _baseLast) _fireBase(_baseLast); else _refreshBaseSelect();
+                _baseLast = cur;
+            });
             // A key-level apply (WTS_project.applyChanges, docs/ACCOUNTS-PLAN.md H4) that changed the basis does the same.
             document.addEventListener('wts:project-changed', function (e) {
                 var keys = (e && e.detail && Array.isArray(e.detail.keys)) ? e.detail.keys : [];
@@ -2203,7 +2211,8 @@
     // A category added by another module can join with  cat.gasStd = ±1.
     // ───────────────────────────────────────────────────────────────
     var GAS_BASIS_KEY = 'wts_metric_gas_basis';
-    var GAS_STD = { gasVolume: 1, gasRate: 1, gasRateSmall: 1, gasVolumeStd: 1, gor: 1, cgr: -1, sandLoading: -1, heatingValue: -1 };
+    var GAS_STD = { gasVolume: 1, gasRate: 1, gasRateSmall: 1, gasVolumeStd: 1, gor: 1, cgr: -1, sandLoading: -1, heatingValue: -1,
+        gasPI: 1 };   // 5.0 Wave 0 (units-48-03): Build-up gas PI, Sm³/d/kPa (category added by 49-calc-buildup.js)
     var GAS_BASIS_15C = { Tb_F: 59, Pb_psia: ATM_PSIA };
     var _gasK = 1;
     function _gasSign(cat) {
@@ -2337,7 +2346,68 @@
     }
     _applyGasFactors();
 
+    // ───────────────────────────────────────────────────────────────
+    // 5.0 Wave 0 (metering-i05, units-48-07): ONE site (local) atmospheric
+    // pressure, job-wide (key 'wts_site_patm', psia, 4–16; a JOB key of
+    // 29-multiwell; travels in project files). No key = no setting: every
+    // page keeps its own legacy default (AGA-3 / Choke / Choke Flow 14.696,
+    // Turbine 14.7, Orifice blank = 14.696) — existing results unchanged.
+    //   patm.get() → psia | null      patm.set(psia | null) → {ok}
+    //   patm.resolve(defPsia) → {psia, fromSetting}
+    // Pages adopt it as their default (a typed page value still wins) in
+    // the 5.0 lanes; set() fires 'wts:site-patm-changed' {psia}.
+    // ───────────────────────────────────────────────────────────────
+    var PATM_KEY = 'wts_site_patm', PATM_MIN = 4, PATM_MAX = 16;
+    function patmGet() {
+        var raw = _lsGet(PATM_KEY);
+        if (raw == null || raw === '') return null;
+        var v = Number(raw);
+        return (isFinite(v) && v >= PATM_MIN && v <= PATM_MAX) ? v : null;
+    }
+    function patmSet(v) {
+        if (v === null || v === undefined || v === '') { _lsSet(PATM_KEY, null); }
+        else {
+            var n = Number(v);
+            if (!(isFinite(n) && n >= PATM_MIN && n <= PATM_MAX)) return { ok: false, error: 'local atmospheric pressure must be ' + PATM_MIN + '–' + PATM_MAX + ' psia' };
+            _lsSet(PATM_KEY, String(n));
+        }
+        try {
+            if (_hasDoc && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:site-patm-changed', { detail: { psia: patmGet() } }));
+        } catch (e) {}
+        return { ok: true, psia: patmGet() };
+    }
+    function patmResolve(defPsia) {
+        var v = patmGet();
+        return v === null ? { psia: defPsia, fromSetting: false } : { psia: v, fromSetting: true };
+    }
+
+    // unitTable() → [{spelling, cat, system, factor, offset, abs}] for every category unit / label (spellings lower-cased,
+    // whitespace removed; first category wins on a clash, so 'psi' maps to 'pressure' = gauge / difference — the 4.6.2 / Live Data
+    // rule that a bare 'psi' is gauge). factor / offset = that side of CATEGORIES (internal = (value − offset)·factor, the same
+    // internal value for both sides), so a value converts with convertCategory / these numbers and never with a second table.
+    // abs: true for pressureA, false for pressure / pressureG, null otherwise.
+    function unitTable() {
+        var out = [], seen = {};
+        var order = ['pressure', 'pressureG', 'pressureA'];
+        var keys = order.filter(function (k) { return CATEGORIES[k]; }).concat(Object.keys(CATEGORIES).filter(function (k) { return order.indexOf(k) === -1; }));
+        keys.forEach(function (cat) {
+            var c = CATEGORIES[cat];
+            if (!c || !c.imperial || !c.metric) return;
+            var abs = cat === 'pressureA' ? true : (cat === 'pressure' || cat === 'pressureG') ? false : null;
+            [['imperial', c.imperial], ['metric', c.metric]].forEach(function (pr) {
+                [pr[1].unit, pr[1].label].forEach(function (sp) {
+                    var k = String(sp == null ? '' : sp).toLowerCase().replace(/\s+/g, '');
+                    if (!k || seen[k]) return;
+                    seen[k] = 1;
+                    out.push({ spelling: k, cat: cat, system: pr[0], factor: Number(pr[1].factor), offset: Number(pr[1].offset) || 0, abs: abs });
+                });
+            });
+        });
+        return out;
+    }
+
     var WTS_baseConditions = {
+        patm: { get: patmGet, set: patmSet, resolve: patmResolve, STORAGE_KEY: PATM_KEY, MIN: PATM_MIN, MAX: PATM_MAX },
         get: baseGet,
         set: baseSet,
         resolve: baseResolve,
@@ -2432,6 +2502,8 @@
         CATEGORIES: CATEGORIES,
         MANIFEST: MANIFEST,
         baseConditions: WTS_baseConditions,
+        // 5.0 Wave 0 (units-48-11): the ONE spelling table other modules read (import, Live Data) instead of their own.
+        unitTable: unitTable,
 
         // Test-friendly internals (not in the public contract but
         // useful for the self-test below).

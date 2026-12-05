@@ -24,6 +24,7 @@
 // PUBLIC API
 //   window.WTS_project = {
 //       save(filename?)         → Promise<{ blob, filename, payload }>
+//       payload(meta?)          → the file object, synchronously (5.0; throws code STORE_LOADING while parked wells load)
 //       saveDownload(filename?) → download (or iOS share-sheet) the file
 //       saveAs()                → real "Save As" dialog where the File
 //                                 System Access API exists (remembers the
@@ -150,7 +151,8 @@
     var PREF_KEYS = {
         'wts_unit_system': 1,            // 22-units.js STORAGE_KEY
         'wts_prism_sample_suppress': 1,  // PRiSM "don't re-seed sample data"
-        'wts_prism_migrated': 1          // one-shot DCA/PTA → PRiSM migration flag
+        'wts_prism_migrated': 1,         // one-shot DCA/PTA → PRiSM migration flag
+        'wts_store_m1': 1                // 5.0 (L6): WTS_store migration marker — a device fact, never in a project file
     };
     // wts_ui_*: navigation preferences (favourites, recently used, collapsed sidebar groups).
     // wts_acct_* / wts_sync_*: web account and cloud-sync device state (docs/ACCOUNTS-PLAN.md H6).
@@ -293,7 +295,9 @@
                       // they are never dropped by the EXTRA_MAX_CHARS limit.
                       'fitWorkspace', 'branches', 'gasOpts', 'rateSkin', 'deliverability',
                       // workspace-mode state (DFIT tests, inputs, picks, summaries)
-                      'dfit'];
+                      'dfit',
+                      // 5.0 Wave 0: test design (L3), material balance (L3), decline type-curve match (L4)
+                      'design', 'matbal', 'rtaMatch'];
     var PRISM_SKIP = { presets: 1, match: 1, modelCurve: 1, modelCurveData: 1, autoMatchStatus: 1,
                        project: 1, activeModel: 1, autoMatchTopN: 1, pvt: 1, crop: 1 };
     var EXTRA_MAX_CHARS = 200000;
@@ -770,6 +774,13 @@
     // Build the file payload by polling every registered module
     // ───────────────────────────────────────────────────────────────
     function _buildPayload(meta) {
+        // 5.0 (L6): parked wells in IndexedDB whose mirror is not loaded yet (the first moments after start-up) — refuse
+        // instead of writing a project without them (a module read that throws would silently drop the module).
+        if (G.WTS_wells && typeof G.WTS_wells.storeBusy === 'function' && G.WTS_wells.storeBusy()) {
+            var busy = new Error('STORE_LOADING: device storage is still loading the parked wells — try again in a moment');
+            busy.code = 'STORE_LOADING';
+            throw busy;
+        }
         var modules = {};
         for (var k in MODULES) {
             if (!Object.prototype.hasOwnProperty.call(MODULES, k)) continue;
@@ -1293,7 +1304,8 @@
             if (st != null) modulesWithState.push(k);
             else modulesEmpty.push(k);
         }
-        var payload = _buildPayload();
+        var payload;
+        try { payload = _buildPayload(); } catch (e) { payload = { savedAt: null, modules: {} }; }   // 5.0: STORE_LOADING
         var size = 0;
         try { size = JSON.stringify(payload).length; } catch (e) {}
         return {
@@ -1556,6 +1568,9 @@
         listModules:      listModules,
         // Synchronous payload builder — primarily for QA / unit tests
         _buildPayload:    _buildPayload,
+        // 5.0 (L6, docs/V5-PLAN.md §3.6): the public synchronous payload (the object a project file holds); parked wells come
+        // from the WTS_store mirror when they live there. Throws {code:'STORE_LOADING'} while that mirror is still loading.
+        payload:          function (meta) { return _buildPayload(meta); },
         // Shared with 29-multiwell.js (well switching reuses the module
         // registry: a well is a project without the job-level parts).
         _internals: {

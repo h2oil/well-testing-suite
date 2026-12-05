@@ -1,0 +1,773 @@
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 data module — Test Data Sheet engine (WTS_testlog), release 5.0 lane L1
+// (docs/V5-PLAN.md §3.1, §4.1; frozen contract prism-build/tests/_v5-l1-shapes.js v5-l1-2).
+//
+// PURPOSE
+//   The well-test readings table → per-row net rates, flow periods with stabilised rates,
+//   cumulatives, a stability verdict, a clean-up advisory, data checks, a report model and
+//   the hand-offs to PRiSM, Gas Deliverability and Well Performance. Pure: no DOM, no storage,
+//   no timers. Field units inside (psig at the surface where named *_psig, °F, STB/d, Mscf/d,
+//   bbl, h). The page (49-calc-testlog.js) stores the rows and sets WTS_testlog_store.
+//
+// RATES PER ROW (no new method — V5-D2)
+//   oil  'meter' → R-NET, the Oil & Gas Rate page chain, factor by factor and in the page's own
+//                  multiplication order: API at the hydrometer temperature → API @ 60 °F (Table 5A
+//                  iteration) and the line CTL (Table 6A) from the Meter Proving kernels
+//                  (WTS_proving_api60 / WTS_proving_ctl — the same closed form as the host page);
+//                  rate = MF·SF·(m1 − m0)·(1 − BS&W/100)·CTL·1440/interval_min.
+//                  A missing m0 is the previous row's m1 (a cumulative meter), a missing interval
+//                  the time since that row.
+//        'rate'  → as typed (stock-tank rate).  'tank' → refused (W0-C1: no strapping engine).
+//   gas  'orifice' → WTS_aga3_compute through AGA3_MAP (sgBasis real, flange taps, base from the
+//                  Std-conditions setting else 60 °F / 14.73 psia — the Oil & Gas page's basis;
+//                  Patm = set-up value else the site setting wts_site_patm else 14.696).
+//        'rate'  → as typed.
+//   water 'meter' / 'rate' as oil without corrections; no water reading and an oil meter with a
+//                  BS&W reading → water = (m1 − m0)·MF·BS&W/100·1440/interval (source 'bsw').
+//   sand  sand_lbd, else sand_pptb × (oil + water)/1000; with a flowline ID in the set-up, the Erosional Velocity
+//                  page engine (WTS_pipeErosion_compute, DNV bend default) gives velocity / erosion per row (row.erosion).
+//
+// FROZEN RULES (fixture): R-CUM, R-STAB, R-MEAN, R-NET, R-SIM (never an instantaneous simulator
+//   meter: only typed / imported readings).
+//
+// PERIODS (lane rule, plan §10.1): explicit opts.periods [{id, kind, t0, t1}] (row t in [t0, t1]),
+//   else a row whose `period` id changes, or an event row (open / choke → flow, close → shut-in)
+//   opens a new period; ids P1, P2 … when none is typed; setup.periodKinds {id: kind} marks
+//   'cleanup' (or overrides). The opening row adds no volume and is never in the mean.
+//
+// CHECKS: TIME_GAP, FROZEN, DUAL_GAUGE (whp_psig vs the optional second WHP gauge whp2_psig),
+//   CLOCK, MASS (oil meter on a two-phase separator's liquid outlet, setup.oil.gross: water from its
+//   BS&W vs a water meter), CHOKE_RATE (Choke Performance engine, provisional), RANGE.
+//
+// PUBLIC API (window.WTS_testlog)
+//   compute(rows, setup) → {ok, errors, warnings, rows:[row + {oil_stbd, gas_mscfd, water_bwpd, …}]}
+//   periods(rows?, opts) → PERIOD[]          validate(rows?, tol) → FINDING[]
+//   cleanup(rows?, criteria) → {ok, advisory, items[], label}
+//   reportModel(opts) → {ok, head, units, rows, sections[]}
+//   toPrism(periodIds, opts) → {ok, events[]}      sendToPrism(periodIds, opts) (writes PRiSM events)
+//   toGasdeliv(periodIds, opts) / toWpTests(periodIds, opts) → {ok, rows[]} in the target's input shape
+//   setup(), rows(), defaults: TOL / CRITERIA, LABEL_CRITERIA
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+
+    var VERSION = '5.0.0';
+    var LABEL_CRITERIA = 'your criteria — not a standard';
+    var LABEL_PROV = 'provisional — not verified against a published example';
+    var TOL = { window_rows: 3, tol_pct: 5, gapMax_h: 2, frozenN: 4, dual_psi: 5, clock_min: 10, mass_pct: 5 };
+    // CHOKE_RATE band: the Choke Performance page's own "measured rate is … off the bean equation" band (f < 0.7 or f > 1.3).
+    var CHOKE_BAND = 0.30;
+    var CHOKE_CD = 0.85;              // the Choke Performance page default Cd (gas branch)
+    var GILBERT_CRIT = 0.588;         // critical-flow ratio of the bean correlations (absolute pressures)
+    var AGA3_MAP = { D_in: 'D', d_in: 'd', hw_inH2O: 'hw', ps_psig: 'Ps', tf_F: 'TfF', sg: 'SG', sgBasis: 'sgBasis', co2_pct: 'co2', h2s_pct: 'h2s', n2_pct: 'n2',
+        tap: 'tap', TbF: 'TbF', Pb_psia: 'Pb', patm_psia: 'Patm', mu_cp: 'mu', k: 'k', pc: 'pc', z: 'Z' };
+    var EVENT_TYPES = ['open', 'close', 'choke', 'rate', 'sampling', 'gauge-in', 'gauge-out', 'note'];
+    var FROZEN_CH = [['whp_psig', 'WHP'], ['csg_psig', 'casing pressure'], ['sep_psig', 'separator pressure'], ['dsc_psig', 'downstream-of-choke pressure'],
+        ['wht_F', 'WHT'], ['sep_F', 'separator temperature']];
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _n(x) { if (x === null || x === undefined || x === '') return null; var v = Number(x); return isFinite(v) ? v : null; }
+    function _o(x) { return (x && typeof x === 'object' && !Array.isArray(x)) ? x : {}; }
+    function _pick() { for (var i = 0; i < arguments.length; i++) { var v = _n(arguments[i]); if (v !== null) return v; } return null; }
+    function _str(x, max) { return x == null ? '' : String(x).slice(0, max || 300); }
+    function _clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+    function _f(v, d) { return _fin(v) ? Number(v).toFixed(d) : '—'; }
+
+    // ── methods register (V5-D5 queue pattern; works before or after 49-calc-methods.js) ──
+    (function () {
+        G.WTS_methods = G.WTS_methods || { queue: [] };
+        var reg = function (e) { (G.WTS_methods.register || function (x) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(x); })(e); };
+        reg({ key: 'testlog.stability', module: 'testlog', title: 'Test Data Sheet stability rule R-STAB (last n rows within ±tol % of their mean)', status: 'assumption', kind: 'assumption',
+            source: null, test: 'testlog-engine.test.js', usedBy: ['testlog'], isDefault: true });
+        reg({ key: 'testlog.cleanup', module: 'testlog', title: 'Test Data Sheet clean-up advisory on user criteria', status: 'assumption', kind: 'assumption',
+            source: null, test: 'testlog-engine.test.js', usedBy: ['testlog'], isDefault: true });
+        reg({ key: 'testlog.chokeRate', module: 'testlog', title: 'Test Data Sheet rate-vs-bean check (CHOKE_RATE) through the Choke Performance engine', status: 'provisional', kind: 'method',
+            source: 'Gilbert (1954), "Flowing and Gas-Lift Well Performance" — as the Choke Performance page; isentropic nozzle for gas', test: 'testlog-engine.test.js',
+            usedBy: ['testlog'], isDefault: false });
+    })();
+
+    // ── time from the clock text ──────────────────────────────────────
+    function _clockMs(s) {
+        if (s == null || s === '') return null;
+        var t = String(s).trim();
+        var m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(t);
+        if (m) return { tod: true, ms: ((+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0))) * 1000 };
+        var d = Date.parse(t);
+        return isFinite(d) ? { tod: false, ms: d } : null;
+    }
+    // t (h) for rows that have only a clock. Two clock kinds: a full date-time ('abs', parsed as wall text) and a time of day ('tod').
+    // A time of day after a dated clock takes that row's local date (rolling over midnight); time-of-day rows before any dated clock count
+    // days from the first one. Each kind has its own reference (a row with both t and a clock of that kind), so the two are never mixed.
+    function _midnight(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+    function _fillTimes(rows) {
+        var ref = { abs: null, tod: null }, prevTod = null, dayAdd = 0, lastAbs = null, ms = [], kind = [];
+        for (var i = 0; i < rows.length; i++) {
+            var c = _clockMs(rows[i].clock), m = null, k = null;
+            if (c && !c.tod) { m = c.ms; k = 'abs'; lastAbs = m; prevTod = null; }
+            else if (c && c.tod) {
+                if (lastAbs !== null) {   // anchored on the date of the last dated clock
+                    m = _midnight(lastAbs) + c.ms;
+                    if (m < lastAbs - 6 * 3600000) m += 86400000;
+                    lastAbs = m; k = 'abs';
+                } else {
+                    if (prevTod !== null && c.ms + dayAdd < prevTod - 6 * 3600000) dayAdd += 86400000;
+                    prevTod = c.ms + dayAdd; m = prevTod; k = 'tod';
+                }
+            }
+            ms.push(m); kind.push(k);
+            if (k && ref[k] === null && _fin(rows[i].t)) ref[k] = { ms: m, t: rows[i].t };
+        }
+        ['abs', 'tod'].forEach(function (k) { if (ref[k] === null) for (var j = 0; j < rows.length; j++) if (kind[j] === k) { ref[k] = { ms: ms[j], t: (k === 'tod' && ref.abs) ? null : 0 }; break; } });
+        for (var q = 0; q < rows.length; q++) {
+            var rf = kind[q] ? ref[kind[q]] : null;
+            if (!_fin(rows[q].t) && ms[q] !== null && rf && rf.t !== null) rows[q].t = rf.t + (ms[q] - rf.ms) / 3600000;
+            rows[q]._clockMs = ms[q]; rows[q]._clockKind = kind[q];
+        }
+    }
+
+    // ── normalise one row (copies; never mutates the caller's object) ──
+    function _norm(r, i) {
+        r = _o(r);
+        var o = {
+            i: i, t: _n(r.t), clock: r.clock == null ? null : _str(r.clock, 40), period: (r.period == null || r.period === '') ? null : _str(r.period, 24),
+            kind: r.kind === 'event' ? 'event' : 'reading', event: null,
+            choke_64: _n(r.choke_64), ck_leg: (r.ck_leg === 'adj' || r.ck_leg === 'fixed') ? r.ck_leg : null,
+            whp_psig: _n(r.whp_psig), whp2_psig: _n(r.whp2_psig), wht_F: _n(r.wht_F), csg_psig: _n(r.csg_psig), dsc_psig: _n(r.dsc_psig), dsc_F: _n(r.dsc_F),
+            sep_psig: _n(r.sep_psig), sep_F: _n(r.sep_F),
+            oil: null, gas: null, water: null,
+            bsw_pct: _n(r.bsw_pct), sand_pptb: _n(r.sand_pptb), sand_lbd: _n(r.sand_lbd), h2s_ppm: _n(r.h2s_ppm), co2_pct: _n(r.co2_pct), cl_ppm: _n(r.cl_ppm),
+            gauge: r.gauge && typeof r.gauge === 'object' ? { whp: r.gauge.whp == null ? null : _str(r.gauge.whp, 40), csg: r.gauge.csg == null ? null : _str(r.gauge.csg, 40), bh: r.gauge.bh == null ? null : _str(r.gauge.bh, 40) } : null,
+            sample: null, remark: _str(r.remark, 300)
+        };
+        if (r.event && typeof r.event === 'object' && EVENT_TYPES.indexOf(r.event.type) !== -1) { o.event = { type: r.event.type, text: _str(r.event.text, 200) }; o.kind = 'event'; }
+        else if (typeof r.event === 'string' && EVENT_TYPES.indexOf(r.event) !== -1) { o.event = { type: r.event, text: '' }; o.kind = 'event'; }
+        if (r.sample && typeof r.sample === 'object' && r.sample.id != null && r.sample.id !== '') {
+            o.sample = { id: _str(r.sample.id, 40), kind: (r.sample.kind === 'gas' || r.sample.kind === 'water') ? r.sample.kind : 'oil' };
+        }
+        var oi = _o(r.oil), ga = _o(r.gas), wa = _o(r.water);
+        if (r.oil) o.oil = { mode: oi.mode == null ? null : String(oi.mode), m0_bbl: _n(oi.m0_bbl), m1_bbl: _n(oi.m1_bbl), interval_min: _n(oi.interval_min), rate_stbd: _n(oi.rate_stbd),
+            mf: _n(oi.mf), api_obs: _n(oi.api_obs), t_hyd_F: _n(oi.t_hyd_F), t_line_F: _n(oi.t_line_F), shrink: _n(oi.shrink) };
+        if (r.gas) {
+            o.gas = { mode: ga.mode == null ? null : String(ga.mode), rate_mscfd: _n(ga.rate_mscfd) };
+            Object.keys(AGA3_MAP).forEach(function (k) { if (k === 'sgBasis' || k === 'tap' || k === 'pc') { if (ga[k] != null) o.gas[k] = String(ga[k]); } else if (ga[k] != null) o.gas[k] = _n(ga[k]); });
+        }
+        if (r.water) o.water = { mode: wa.mode == null ? null : String(wa.mode), m0_bbl: _n(wa.m0_bbl), m1_bbl: _n(wa.m1_bbl), interval_min: _n(wa.interval_min), rate_bwpd: _n(wa.rate_bwpd) };
+        return o;
+    }
+
+    function _baseTbPb(gs) {
+        var B = G.WTS_baseConditions, b = null;
+        if (B && typeof B.resolve === 'function') { try { b = B.resolve(60, 14.73); } catch (e) { b = null; } }
+        if (!b) b = { Tb_R: Number((60 + 459.67).toFixed(6)), Pb_psia: 14.73 };
+        return { TbF: _pick(gs.TbF, b.Tb_R - 459.67), Pb: _pick(gs.Pb_psia, b.Pb_psia) };
+    }
+    function _patm(setup) {
+        var v = _n(setup.patm_psia);
+        if (v !== null) return v;
+        var B = G.WTS_baseConditions;
+        if (B && B.patm && typeof B.patm.resolve === 'function') { try { return B.patm.resolve(14.696).psia; } catch (e) { /* default below */ } }
+        return 14.696;
+    }
+    // The AGA-3 engine input for one orifice row: set-up values, then the row's own values (finite / valid only).
+    function aga3Input(rowGas, setup) {
+        setup = _o(setup);
+        var gs = _o(setup.gas), rg = _o(rowGas), inp = { sgBasis: 'real', tap: 'flange', co2: 0, h2s: 0, n2: 0 };
+        var bp = _baseTbPb(gs);
+        inp.TbF = bp.TbF; inp.Pb = bp.Pb;
+        var pa = _patm(setup);
+        inp.Patm = pa;
+        Object.keys(AGA3_MAP).forEach(function (k) {
+            if (k === 'patm_psia' || k === 'TbF' || k === 'Pb_psia') return;
+            var dst = AGA3_MAP[k];
+            [gs, rg].forEach(function (src) {
+                var v = src[k];
+                if (v === undefined || v === null || v === '') return;
+                if (k === 'sgBasis') { if (v === 'real' || v === 'ideal') inp[dst] = v; return; }
+                if (k === 'tap') { if (v === 'flange' || v === 'pipe') inp[dst] = v; return; }
+                if (k === 'pc') { if (v === 'standing' || v === 'sutton') inp[dst] = v; return; }
+                var x = Number(v);
+                if (!isFinite(x)) return;
+                if ((k === 'mu_cp' || k === 'z') && !(x > 0)) return;
+                if (k === 'k' && !(x > 1)) return;
+                inp[dst] = x;
+            });
+        });
+        return inp;
+    }
+
+    function _crude(setup) { var g = _o(setup.oil).group; return (typeof g === 'string' && g) ? g : 'crude'; }
+    // R-NET for one meter difference; same factors and multiplication order as the host calcOilGas.
+    function netOil(p) {
+        var api60f = G.WTS_proving_api60, ctlf = G.WTS_proving_ctl;
+        if (typeof api60f !== 'function' || typeof ctlf !== 'function') return { ok: false, code: 'MISSING_ENGINE', errors: ['Meter Proving kernels are not loaded'] };
+        var VCF = 1, api60 = null;
+        if (_fin(p.api_obs) && p.api_obs > 0) { api60 = api60f(p.api_obs, p.t_hyd_F, p.group || 'crude').api60; VCF = ctlf(api60, p.t_line_F, p.group || 'crude'); }
+        var Z7 = 1440 / p.interval_min, netBSW = 1 - p.bsw_pct / 100, meterDiff = p.m1 - p.m0;
+        var corrVol = p.mf * p.shrink * meterDiff * netBSW * VCF;
+        return { ok: true, oil_stbd: corrVol * Z7, vcf: VCF, api60: api60, gross_bpd: meterDiff * p.mf * Z7 };
+    }
+
+    // ── compute ───────────────────────────────────────────────────────
+    function compute(rows, setup) {
+        setup = _o(setup);
+        var errors = [], warnings = [];
+        function warn(code, msg, row) { warnings.push({ code: code, msg: msg, row: row == null ? null : row }); }
+        if (!Array.isArray(rows)) return { ok: false, errors: ['rows must be an array'], warnings: [], rows: [] };
+        var so = _o(setup.oil), sg = _o(setup.gas), sw = _o(setup.water);
+        if (so.mode === 'tank') errors.push('Oil tank mode is not available: no tank strapping / dip engine to read levels (use meter or rate).');
+        var out = rows.map(_norm);
+        _fillTimes(out);
+        var lastOil = null, lastWat = null, agaMemo = {};
+        var nAga = 0;
+        for (var i = 0; i < out.length; i++) {
+            var r = out[i];
+            if (!_fin(r.t)) warn('NO_TIME', 'Row ' + (i + 1) + ': no time (t or clock) — left out of periods.', i);
+            var oil = r.oil, mode = oil && oil.mode ? oil.mode : (so.mode || null);
+            r.oil_stbd = null; r.gas_mscfd = null; r.water_bwpd = null; r.liq_gross_bpd = null; r.src = { oil: null, gas: null, water: null };
+            if (oil) {
+                if (!mode) mode = _fin(oil.m1_bbl) ? 'meter' : (_fin(oil.rate_stbd) ? 'rate' : null);
+                if (mode === 'tank') { warn('TANK_REFUSED', 'Row ' + (i + 1) + ': oil tank mode is not available (no tank strapping engine) — enter a meter reading or a rate.', i); }
+                else if (mode === 'meter' && _fin(oil.m1_bbl)) {
+                    var m0 = oil.m0_bbl, iv = oil.interval_min;
+                    if (!_fin(m0) && lastOil) { m0 = lastOil.m1; if (!_fin(iv) && _fin(r.t) && _fin(lastOil.t)) iv = (r.t - lastOil.t) * 60; }
+                    if (_fin(m0) && _fin(iv) && iv > 0) {
+                        if (oil.m1_bbl < m0) warn('METER_BACK', 'Row ' + (i + 1) + ': oil meter reading is below the previous reading.', i);
+                        else {
+                            var nin = { m0: m0, m1: oil.m1_bbl, interval_min: iv, mf: _pick(oil.mf, so.mf, 1), shrink: _pick(oil.shrink, so.shrink, 1),
+                                api_obs: _pick(oil.api_obs, so.api_obs), t_hyd_F: _pick(oil.t_hyd_F, so.t_hyd_F, 60), t_line_F: _pick(oil.t_line_F, so.t_line_F, 60),
+                                bsw_pct: _pick(r.bsw_pct, 0), group: _crude(setup) };
+                            var no = netOil(nin);
+                            if (no.ok) { r.oil_stbd = no.oil_stbd; r.liq_gross_bpd = no.gross_bpd; r.vcf = no.vcf; r.src.oil = 'meter'; r._iv = iv; r._m0 = m0; r.net_in = nin; }
+                            else errors.push(no.errors[0]);
+                        }
+                    }
+                    lastOil = { m1: oil.m1_bbl, t: r.t };
+                } else if (mode === 'rate' && _fin(oil.rate_stbd)) { r.oil_stbd = oil.rate_stbd; r.src.oil = 'rate'; }
+            }
+            var gas = r.gas, gm = gas && gas.mode ? gas.mode : (sg.mode || null);
+            if (gas) {
+                if (!gm) gm = _fin(gas.hw_inH2O) ? 'orifice' : (_fin(gas.rate_mscfd) ? 'rate' : null);
+                if (gm === 'orifice' && _fin(gas.hw_inH2O)) {
+                    var ai = aga3Input(gas, setup);
+                    if (typeof G.WTS_aga3_compute !== 'function') errors.push('AGA-3 engine is not loaded');
+                    else {
+                        var key = JSON.stringify(ai), g = agaMemo[key];
+                        if (!g) { g = G.WTS_aga3_compute(ai); agaMemo[key] = g; nAga++; }
+                        if (g.ok) { r.gas_mscfd = g.Qmscfd; r.src.gas = 'orifice'; r.aga3_in = ai; r.aga3 = { Cd: g.Cd, Z: g.Z, Fn: g.Fn, FcFsl: g.FcFsl, Re_D: g.Re_D, warnings: (g.warnings || []).slice() }; }
+                        else warn('AGA3', 'Row ' + (i + 1) + ': ' + (g.errors || ['AGA-3 input error']).join('; '), i);
+                    }
+                } else if (gm === 'rate' && _fin(gas.rate_mscfd)) { r.gas_mscfd = gas.rate_mscfd; r.src.gas = 'rate'; }
+            }
+            var wat = r.water, wm = wat && wat.mode ? wat.mode : (sw.mode || null);
+            if (wat) {
+                if (!wm) wm = _fin(wat.m1_bbl) ? 'meter' : (_fin(wat.rate_bwpd) ? 'rate' : null);
+                if (wm === 'meter' && _fin(wat.m1_bbl)) {
+                    var w0 = wat.m0_bbl, wiv = wat.interval_min;
+                    if (!_fin(w0) && lastWat) { w0 = lastWat.m1; if (!_fin(wiv) && _fin(r.t) && _fin(lastWat.t)) wiv = (r.t - lastWat.t) * 60; }
+                    if (_fin(w0) && _fin(wiv) && wiv > 0) {
+                        if (wat.m1_bbl < w0) warn('METER_BACK', 'Row ' + (i + 1) + ': water meter reading is below the previous reading.', i);
+                        else { r.water_bwpd = (wat.m1_bbl - w0) * (1440 / wiv); r.src.water = 'meter'; }
+                    }
+                    lastWat = { m1: wat.m1_bbl, t: r.t };
+                } else if (wm === 'rate' && _fin(wat.rate_bwpd)) { r.water_bwpd = wat.rate_bwpd; r.src.water = 'rate'; }
+            }
+            if (r.water_bwpd === null && r.src.oil === 'meter' && _fin(r.bsw_pct)) {
+                r.water_bwpd = r.liq_gross_bpd * r.bsw_pct / 100; r.src.water = 'bsw';
+            } else if (r.src.water !== null && r.src.oil === 'meter' && _fin(r.bsw_pct)) {
+                r.water_bsw_bwpd = r.liq_gross_bpd * r.bsw_pct / 100;     // for the MASS check
+            }
+            var liq = (_fin(r.oil_stbd) ? r.oil_stbd : 0) + (_fin(r.water_bwpd) ? r.water_bwpd : 0);
+            r.sand_lbd_c = _fin(r.sand_lbd) ? r.sand_lbd : (_fin(r.sand_pptb) && (_fin(r.oil_stbd) || _fin(r.water_bwpd)) ? r.sand_pptb * liq / 1000 : null);
+            r.erosion = sandCheck(r, setup);
+            r.gor_scf_stb = (_fin(r.gas_mscfd) && _fin(r.oil_stbd) && r.oil_stbd > 0) ? r.gas_mscfd * 1000 / r.oil_stbd : null;
+            r.wgr_bbl_mmscf = (_fin(r.water_bwpd) && _fin(r.gas_mscfd) && r.gas_mscfd > 0) ? r.water_bwpd / (r.gas_mscfd / 1000) : null;
+            r.cgr_bbl_mmscf = (_fin(r.oil_stbd) && _fin(r.gas_mscfd) && r.gas_mscfd > 0) ? r.oil_stbd / (r.gas_mscfd / 1000) : null;
+            r.rated = _fin(r.oil_stbd) || _fin(r.gas_mscfd) || _fin(r.water_bwpd);
+            r._c = true;
+        }
+        return { ok: errors.length === 0, errors: errors, warnings: warnings, rows: out, aga3Calls: nAga };
+    }
+
+    // Sand: the Erosional Velocity page engine (WTS_pipeErosion_compute: API RP 14E velocity + the DNV bend erosion of WTS_sandErosion_compute,
+    // the page default) at the row's flowline conditions — only when the set-up names the flowline ID (setup.sand.id_in). Pressure / temperature
+    // downstream of the choke, else the separator; the sand rate as lb/MMscf of the row's gas (the page's input). No new method (V5-D2).
+    function sandCheck(r, setup) {
+        var sd = _o(setup.sand), f = G.WTS_pipeErosion_compute;
+        var id = _n(sd.id_in);
+        if (!(id > 0) || typeof f !== 'function' || !(r.sand_lbd_c > 0)) return null;
+        var ql = (_fin(r.oil_stbd) ? r.oil_stbd : 0) + (_fin(r.water_bwpd) ? r.water_bwpd : 0), qg = _fin(r.gas_mscfd) ? r.gas_mscfd / 1000 : 0;
+        var p = _pick(r.dsc_psig, r.sep_psig), t = _pick(r.dsc_F, r.sep_F, r.wht_F);
+        if (!(ql > 0) || !(qg > 0) || p === null || t === null) return null;
+        var inp = { svc: sd.svc === 'int' ? 'int' : 'cont', sol: 'sand', p: p, t: t, ql: ql, glr: qg * 1e6 / ql, sl: _pick(sd.sl, 0.85),
+            sg: _pick(r.gas && r.gas.sg, _o(setup.gas).sg, 0.65), z: _pick(sd.z, 0.9), id: id, sand: r.sand_lbd_c / qg, dp: _pick(sd.dp_um, 250), rd: _pick(sd.rd, 1.5) };
+        var e = f(inp);
+        if (!e || !e.ok) return { ok: false, input: inp, errors: (e && e.errors) || [] };
+        return { ok: true, input: inp, Vm: e.Vm, Ve: e.Ve, ratio: e.ratio, E_mpy: e.E, E_mm_y: e.Emm, velOk: e.velOk, sandOk: e.sandOk };
+    }
+
+    // ── store (the page sets WTS_testlog_store = {load() → {rows, setup}}) ──
+    function _stored() {
+        var S = G.WTS_testlog_store;
+        if (S && typeof S.load === 'function') { try { var v = S.load(); if (v && Array.isArray(v.rows)) return { rows: v.rows, setup: _o(v.setup) }; } catch (e) { /* empty below */ } }
+        return { rows: [], setup: {} };
+    }
+    function _computed(rows, setup) {
+        var st = null;
+        if (!Array.isArray(rows)) { st = _stored(); rows = st.rows; if (!setup) setup = st.setup; }
+        if (!setup) setup = _stored().setup;
+        var allC = rows.length > 0 && rows.every(function (r) { return r && r._c; });
+        return { rows: allC ? rows : compute(rows, setup).rows, setup: _o(setup) };
+    }
+    function _tol(t, setup) {
+        var o = {}, s = _o(_o(setup).tol);
+        t = _o(t);
+        Object.keys(TOL).forEach(function (k) { var v = _pick(t[k], s[k], TOL[k]); o[k] = v; });
+        if (_n(t.tol_psi) !== null && _n(t.dual_psi) === null) o.dual_psi = _n(t.tol_psi);
+        o.window_rows = Math.max(2, Math.round(o.window_rows)); o.frozenN = Math.max(3, Math.round(o.frozenN));
+        return o;
+    }
+
+    // ── periods ───────────────────────────────────────────────────────
+    function _segment(rows, opts, setup) {
+        var segs = [], kinds = _o(_o(setup).periodKinds), okinds = _o(opts.kinds);
+        if (Array.isArray(opts.periods) && opts.periods.length) {
+            opts.periods.forEach(function (p) {
+                var t0 = _n(p.t0), t1 = _n(p.t1), idx = [];
+                rows.forEach(function (r, i) { if (_fin(r.t) && t0 !== null && t1 !== null && r.t >= t0 - 1e-9 && r.t <= t1 + 1e-9) idx.push(i); });
+                segs.push({ id: _str(p.id, 24) || ('P' + (segs.length + 1)), kind: (p.kind === 'cleanup' || p.kind === 'shutin') ? p.kind : 'flow', rows: idx, t0: t0, t1: t1 });
+            });
+            return segs;
+        }
+        var cur = null, auto = 0, used = {};
+        rows.forEach(function (r, i) {
+            if (!_fin(r.t)) return;
+            var ev = r.event && (r.event.type === 'open' || r.event.type === 'close' || r.event.type === 'choke') ? r.event.type : null;
+            var start = !cur || (r.period && r.period !== cur.id) || (ev && !(cur.rows.length === 0));
+            if (start) {
+                var id = r.period;
+                if (!id) { do { auto++; id = 'P' + auto; } while (used[id]); }
+                var k = ev === 'close' ? 'shutin' : 'flow';
+                cur = { id: id, kind: k, rows: [], ev: ev };
+                if (used[id]) { cur.id = id + '-' + (segs.length + 1); }
+                used[cur.id] = 1;
+                segs.push(cur);
+            }
+            cur.rows.push(i);
+        });
+        segs.forEach(function (s) {
+            var k = okinds[s.id] || kinds[s.id];
+            if (k === 'cleanup' || k === 'flow' || k === 'shutin') s.kind = k;
+            else if (!s.ev && s.kind === 'flow') {
+                // no opening event: a period with no flowing rate at all is a shut-in
+                var anyQ = s.rows.some(function (i) { var r = rows[i]; return (r.oil_stbd > 0) || (r.gas_mscfd > 0) || (r.water_bwpd > 0); });
+                if (!anyQ && s.rows.some(function (i) { return rows[i].rated; })) s.kind = 'shutin';
+            }
+            s.t0 = rows[s.rows[0]].t; s.t1 = rows[s.rows[s.rows.length - 1]].t;
+        });
+        return segs;
+    }
+
+    var CH = [['oil', 'oil_stbd'], ['gas', 'gas_mscfd'], ['water', 'water_bwpd']];
+    // R-STAB / R-MEAN on one list of rates (the period-opening row already removed).
+    function stability(rates, window_rows, tol_pct) {
+        var v = rates.filter(_fin), n = Math.max(2, Math.round(window_rows || TOL.window_rows));
+        if (!v.length) return { stable: null, worst_pct: null, mean: null, n: 0 };
+        if (v.length < n) { var ma = v.reduce(function (s, x) { return s + x; }, 0) / v.length; return { stable: null, worst_pct: null, mean: ma, n: v.length }; }
+        var w = v.slice(v.length - n), mean = w.reduce(function (s, x) { return s + x; }, 0) / n, worst = 0;
+        w.forEach(function (x) { var d = mean !== 0 ? Math.abs(x - mean) / Math.abs(mean) * 100 : (x === 0 ? 0 : Infinity); if (d > worst) worst = d; });
+        return { stable: worst <= tol_pct + 1e-12, worst_pct: worst, mean: mean, n: n };
+    }
+
+    // ±U95 of a period (plan §4.2: "Period u95 for L1 through WTS_uncert.budget"): the budget of the last rated row of the R-MEAN window, per
+    // metered phase — orifice gas: basis 'orifice-gas' on that row's AGA-3 input; oil meter: basis 'liquid-meter' on its R-NET inputs; GOR:
+    // basis 'gor' on the two phase results (RSS, L2-GOR-1). Typed rates carry no budget. Input uncertainties: setup.u_pct.{gas, oil} (the
+    // user's judgement), else the budget engine's own defaults. null while WTS_uncert is the Wave-0 stub or not loaded, or setup.u95 === false.
+    var U95_MEMO = { fn: null, n: 0, m: {} };   // budgets memoised by spec (a keystroke re-runs periods(); unchanged windows cost nothing)
+    // R-NET inputs → the liquid-meter budget's audit-trail shape (WTS_proving_compute audit field names; integration fix 5.0)
+    function _lmIn(n) {
+        return { audit: { m0: n.m0, m1: n.m1, interval: n.interval_min, mf: n.mf, shr: n.shrink, apiObs: n.api_obs, tHyd: n.t_hyd_F, tLine: n.t_line_F,
+            bsw: n.bsw_pct, group: n.group } };
+    }
+    function _u95(R, s, tol, setup) {
+        var U = G.WTS_uncert;
+        if (setup.u95 === false || !U || U.NOT_BUILT || typeof U.budget !== 'function') return null;
+        var body = s.rows.slice(1).filter(function (i) { return R[i].rated; });
+        var win = body.length >= tol.window_rows ? body.slice(body.length - tol.window_rows) : body;
+        if (!win.length) return null;
+        var up = _o(setup.u_pct), bases = [], out = { oil_pct: null, gas_pct: null, gor_pct: null, basis: '', verified: false /* O10 default: a screening estimate */, label: null, row: win[win.length - 1] };
+        function bud(spec) {
+            var key = JSON.stringify(spec);
+            if (U95_MEMO.fn !== U.budget || U95_MEMO.n > 500) { U95_MEMO = { fn: U.budget, n: 0, m: {} }; }
+            if (Object.prototype.hasOwnProperty.call(U95_MEMO.m, key)) return U95_MEMO.m[key];
+            var b = null;
+            try { b = U.budget(spec); b = (b && b.ok && _fin(b.U95_pct)) ? { U95_pct: b.U95_pct, label: b.label || null } : null; } catch (e) { b = null; }
+            U95_MEMO.m[key] = b; U95_MEMO.n++;
+            return b;
+        }
+        var last = R[win[win.length - 1]];
+        if (last.aga3_in) { var bg = bud({ basis: 'orifice-gas', inputs: _clone(last.aga3_in), u_pct: up.gas ? _clone(up.gas) : undefined }); if (bg) { out.gas_pct = bg.U95_pct; bases.push('gas: orifice-gas'); out.label = bg.label; } }
+        if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _lmIn(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; bases.push('oil: liquid-meter'); out.label = out.label || bo.label; } }
+        if (out.gas_pct !== null && out.oil_pct !== null) { var bq = bud({ basis: 'gor', inputs: { gas_pct: out.gas_pct, oil_pct: out.oil_pct } }); if (bq) { out.gor_pct = bq.U95_pct; bases.push('GOR: gor (RSS)'); } }
+        out.basis = bases.join('; ');
+        return (out.gas_pct === null && out.oil_pct === null) ? null : out;
+    }
+
+    function periods(rows, opts) {
+        opts = _o(opts);
+        var c = _computed(rows, opts.setup), R = c.rows, setup = c.setup, tol = _tol(opts, setup);
+        var segs = _segment(R, opts, setup), out = [];
+        segs.forEach(function (s) {
+            var body = s.rows.slice(1), rates = {}, cum = {}, stab = { window_rows: tol.window_rows, tol_pct: tol.tol_pct, worst_pct: null, channel: null };
+            var stable = null, anyCh = false, allStable = true, anyNull = false;
+            CH.forEach(function (ch) {
+                var list = body.map(function (i) { return R[i][ch[1]]; });
+                var present = list.some(_fin);
+                var st = stability(list, tol.window_rows, tol.tol_pct);
+                rates[ch[1]] = present ? st.mean : null;
+                if (present && s.kind !== 'shutin') {
+                    anyCh = true;
+                    if (st.stable === null) anyNull = true; else if (!st.stable) allStable = false;
+                    if (st.worst_pct !== null && (stab.worst_pct === null || st.worst_pct > stab.worst_pct)) { stab.worst_pct = st.worst_pct; stab.channel = ch[0]; }
+                }
+                var sum = 0, any = false;
+                for (var k = 1; k < s.rows.length; k++) {
+                    var a = R[s.rows[k - 1]], b = R[s.rows[k]];
+                    if (_fin(b[ch[1]])) { sum += b[ch[1]] * (b.t - a.t) / 24; any = true; }
+                }
+                cum[ch[0]] = any ? sum : (present ? 0 : null);
+            });
+            if (anyCh) stable = anyNull ? null : allStable;
+            var q = rates;
+            var smp = null;
+            for (var j = s.rows.length - 1; j >= 0; j--) {
+                var r = R[s.rows[j]];
+                if ((r.event && r.event.type === 'sampling') || r.sample) {
+                    var sp = r.sep_psig, sT = r.sep_F;
+                    for (var b2 = j; b2 >= 0 && (sp === null || sT === null); b2--) { var rb = R[s.rows[b2]]; if (sp === null && rb.sep_psig !== null) sp = rb.sep_psig; if (sT === null && rb.sep_F !== null) sT = rb.sep_F; }
+                    smp = { sep_psig: sp, sep_F: sT, gor_scf_stb: _fin(r.gor_scf_stb) ? r.gor_scf_stb : ((q.oil_stbd > 0 && _fin(q.gas_mscfd)) ? q.gas_mscfd * 1000 / q.oil_stbd : null),
+                        stable: stable, id: r.sample ? r.sample.id : null, kind: r.sample ? r.sample.kind : null, t: r.t, row: s.rows[j] };
+                    break;
+                }
+            }
+            out.push({
+                id: s.id, kind: s.kind, t0: s.t0, t1: s.t1, rows: s.rows.slice(),
+                rates: { oil_stbd: q.oil_stbd, gas_mscfd: q.gas_mscfd, water_bwpd: q.water_bwpd },
+                gor_scf_stb: (q.oil_stbd > 0 && _fin(q.gas_mscfd)) ? q.gas_mscfd * 1000 / q.oil_stbd : null,
+                wgr_bbl_mmscf: (q.gas_mscfd > 0 && _fin(q.water_bwpd)) ? q.water_bwpd / (q.gas_mscfd / 1000) : null,
+                cgr_bbl_mmscf: (q.gas_mscfd > 0 && _fin(q.oil_stbd)) ? q.oil_stbd / (q.gas_mscfd / 1000) : null,
+                cum: { oil_stb: cum.oil, gas_mscf: cum.gas, water_bbl: cum.water },
+                stable: stable, stability: stab, u95: s.kind === 'shutin' ? null : _u95(R, s, tol, setup), sepAtSample: smp
+            });
+        });
+        return out;
+    }
+
+    // ── validate ──────────────────────────────────────────────────────
+    function validate(rows, tolIn) {
+        var c = _computed(rows, null), R = c.rows, setup = c.setup, tol = _tol(tolIn, setup), out = [];
+        function add(code, sev, idx, text, extra) {
+            var f = { code: code, severity: sev, rows: idx, text: _str(text, 200), provisional: code === 'CHOKE_RATE' };
+            if (extra) Object.keys(extra).forEach(function (k) { f[k] = extra[k]; });
+            out.push(f);
+        }
+        var pa = _patm(setup);
+        // TIME_GAP / time order
+        var back = [];
+        for (var i = 1; i < R.length; i++) {
+            if (!_fin(R[i].t) || !_fin(R[i - 1].t)) continue;
+            var dt = R[i].t - R[i - 1].t;
+            if (dt <= 0) back.push(i);
+            else if (dt > tol.gapMax_h + 1e-12) add('TIME_GAP', 'warn', [i], 'Gap of ' + _f(dt, 2) + ' h before row ' + (i + 1) + ' (more than ' + _f(tol.gapMax_h, 2) + ' h).');
+        }
+        if (back.length) add('RANGE', 'warn', back, 'Time does not increase at row' + (back.length > 1 ? 's ' : ' ') + back.map(function (x) { return x + 1; }).join(', ') + '.', { field: 't' });
+        // FROZEN
+        FROZEN_CH.forEach(function (ch) {
+            var run = [];
+            function flush() { if (run.length >= tol.frozenN) add('FROZEN', 'warn', run.slice(), ch[1] + ' reads the same value on ' + run.length + ' rows in a row (rows ' + (run[0] + 1) + '–' + (run[run.length - 1] + 1) + '): check the gauge.', { field: ch[0] }); }
+            for (var j = 0; j < R.length; j++) {
+                var v = R[j][ch[0]];
+                if (!_fin(v)) { flush(); run = []; continue; }
+                if (run.length && R[run[run.length - 1]][ch[0]] === v) run.push(j); else { flush(); run = [j]; }
+            }
+            flush();
+        });
+        // DUAL_GAUGE
+        var dual = [];
+        R.forEach(function (r, j) { if (_fin(r.whp_psig) && _fin(r.whp2_psig) && Math.abs(r.whp_psig - r.whp2_psig) > tol.dual_psi + 1e-12) dual.push(j); });
+        if (dual.length) add('DUAL_GAUGE', 'warn', dual, 'The two WHP gauges differ by more than ' + _f(tol.dual_psi, 1) + ' psi on ' + dual.length + ' row' + (dual.length > 1 ? 's' : '') + '.');
+        // CLOCK
+        var refs = {}, drift = [];
+        R.forEach(function (r, j) {
+            if (!_fin(r.t) || r._clockMs == null || r.clock == null || r.clock === '' || !r._clockKind) return;
+            var ref = refs[r._clockKind];
+            if (!ref) { refs[r._clockKind] = { ms: r._clockMs, t: r.t }; return; }
+            var dm = Math.abs((r._clockMs - ref.ms) / 60000 - (r.t - ref.t) * 60);
+            if (dm > tol.clock_min + 1e-9) drift.push(j);
+        });
+        if (drift.length) add('CLOCK', 'warn', drift, 'Clock time and elapsed time disagree by more than ' + _f(tol.clock_min, 0) + ' min on ' + drift.length + ' row' + (drift.length > 1 ? 's' : '') + '.');
+        // MASS (two-phase separator: the oil meter reads gross liquid; water from its BS&W vs a water meter)
+        if (_o(setup.oil).gross) {
+            var mass = [];
+            R.forEach(function (r, j) {
+                if (_fin(r.water_bsw_bwpd) && _fin(r.water_bwpd) && (r.src.water === 'meter' || r.src.water === 'rate')) {
+                    var den = Math.max(r.water_bwpd, r.water_bsw_bwpd, 1e-9);
+                    if (Math.abs(r.water_bwpd - r.water_bsw_bwpd) / den * 100 > tol.mass_pct + 1e-9) mass.push(j);
+                }
+            });
+            if (mass.length) add('MASS', 'warn', mass, 'Water from the liquid meter BS&W and the water meter differ by more than ' + _f(tol.mass_pct, 0) + ' % on ' + mass.length + ' row' + (mass.length > 1 ? 's' : '') + '.');
+        }
+        // CHOKE_RATE (provisional)
+        var ck = chokeCheck(R, setup, pa);
+        if (ck.flagged.length) add('CHOKE_RATE', 'info', ck.flagged.map(function (d) { return d.row; }),
+            'Measured rate differs from the Choke Performance bean equation by more than ' + _f(CHOKE_BAND * 100, 0) + ' % on ' + ck.flagged.length + ' row' + (ck.flagged.length > 1 ? 's' : '') + ' (' + LABEL_PROV + ').',
+            { detail: ck.flagged, checked: ck.checked });
+        // RANGE
+        var rng = {};
+        function rr(field, j) { (rng[field] = rng[field] || []).push(j); }
+        R.forEach(function (r, j) {
+            if (_fin(r.bsw_pct) && (r.bsw_pct < 0 || r.bsw_pct > 100)) rr('bsw_pct', j);
+            if (_fin(r.choke_64) && (r.choke_64 < 0 || r.choke_64 > 192)) rr('choke_64', j);
+            ['whp_psig', 'whp2_psig', 'csg_psig', 'dsc_psig', 'sep_psig'].forEach(function (k) { if (_fin(r[k]) && (r[k] < -pa || r[k] > 30000)) rr(k, j); });
+            ['wht_F', 'dsc_F', 'sep_F'].forEach(function (k) { if (_fin(r[k]) && (r[k] < -60 || r[k] > 500)) rr(k, j); });
+            ['oil_stbd', 'gas_mscfd', 'water_bwpd'].forEach(function (k) { if (_fin(r[k]) && r[k] < 0) rr(k, j); });
+            if (r.oil && _fin(r.oil.m1_bbl) && _fin(r._m0) && r.oil.m1_bbl < r._m0) rr('oil.m1_bbl', j);
+        });
+        Object.keys(rng).forEach(function (k) { add('RANGE', 'warn', rng[k], 'Value of ' + k + ' out of range on row' + (rng[k].length > 1 ? 's ' : ' ') + rng[k].map(function (x) { return x + 1; }).join(', ') + '.', { field: k }); });
+        return out;
+    }
+
+    // CHOKE_RATE: each row with a bean, a WHP and rates against WTS_chokeperf_compute at its default correlation (Gilbert for liquids;
+    // isentropic nozzle, Cd 0.85 for gas). Rows outside the engine's validity are skipped, never flagged.
+    function chokeCheck(R, setup, pa) {
+        var f = G.WTS_chokeperf_compute, out = { checked: 0, flagged: [], rows: [] };
+        if (typeof f !== 'function') return out;
+        var gsg = _pick(_o(setup.gas).sg);
+        // the sheet's atmosphere for gauge → absolute, as the pre-screen above (5.0 review: metering-r06 on the sheet); the engine takes 4–16 psia
+        var paIn = (_fin(pa) && pa >= 4 && pa <= 16) ? pa : undefined;
+        R.forEach(function (r, j) {
+            if (!(r.kind === 'reading' || r.event) || !_fin(r.choke_64) || !_fin(r.whp_psig) || r.choke_64 < 2) return;
+            var liq = (_fin(r.oil_stbd) ? r.oil_stbd : 0) + (_fin(r.water_bwpd) ? r.water_bwpd : 0);
+            var gas = _fin(r.gas_mscfd) ? r.gas_mscfd : 0;
+            var res = null, meas = null;
+            if (liq > 0) {
+                var glr = gas * 1000 / liq;
+                if (!(glr >= 10 && glr <= 100000)) return;
+                if (_fin(r.dsc_psig) && (r.dsc_psig + pa) / (r.whp_psig + pa) > GILBERT_CRIT) return;   // sub-critical: outside the correlation
+                var wc = _fin(r.water_bwpd) && liq > 0 ? 100 * r.water_bwpd / liq : 0;
+                res = f({ fluid: 'liquid', s64: r.choke_64, p1: r.whp_psig, p2: _fin(r.dsc_psig) ? r.dsc_psig : null, glr: glr, wc: wc, patm: paIn });
+                meas = liq;
+            } else if (gas > 0) {
+                var sgv = _pick(r.gas && r.gas.sg, gsg);
+                if (!_fin(r.dsc_psig) || !_fin(r.wht_F) || !_fin(sgv)) return;
+                res = f({ fluid: 'gas', s64: r.choke_64, p1: r.whp_psig, p2: r.dsc_psig, t: r.wht_F, sg: sgv, cd: CHOKE_CD,
+                    co2: _pick(r.gas && r.gas.co2_pct, _o(setup.gas).co2_pct, 0), h2s: _pick(r.gas && r.gas.h2s_pct, _o(setup.gas).h2s_pct, 0), n2: _pick(r.gas && r.gas.n2_pct, _o(setup.gas).n2_pct, 0), patm: paIn });
+                meas = gas;
+            } else return;
+            if (!res || !res.ok || !(res.q > 0)) return;
+            out.checked++;
+            var d = { row: j, fluid: res.fluid, q_meas: meas, q_choke: res.q, ratio: meas / res.q };
+            out.rows.push(d);
+            if (Math.abs(d.ratio - 1) > CHOKE_BAND + 1e-12) out.flagged.push(d);
+        });
+        return out;
+    }
+
+    // ── clean-up advisory ─────────────────────────────────────────────
+    function cleanup(rows, criteria) {
+        var c = _computed(rows, null), R = c.rows, cr = _o(criteria || _o(c.setup).criteria);
+        var n = Math.max(1, Math.round(_pick(cr.rows, 3)));
+        var reading = R.filter(function (r) { return _fin(r.t); });
+        var last = reading.slice(Math.max(0, reading.length - n));
+        var items = [];
+        function lastVals(f) { return last.map(f).filter(_fin); }
+        function item(key, label, value, limit, pass) { items.push({ key: key, label: label, value: value, limit: limit, pass: pass }); }
+        if (_n(cr.bsw_pct_max) !== null) {
+            var b = lastVals(function (r) { return r.bsw_pct; });
+            item('bsw', 'BS&W on the last ' + n + ' rows', b.length ? Math.max.apply(null, b) : null, cr.bsw_pct_max, b.length < n ? null : b.every(function (x) { return x <= cr.bsw_pct_max; }));
+        }
+        if (_n(cr.sand_pptb_max) !== null) {
+            var s = lastVals(function (r) {
+                if (_fin(r.sand_pptb)) return r.sand_pptb;
+                var liq = (_fin(r.oil_stbd) ? r.oil_stbd : 0) + (_fin(r.water_bwpd) ? r.water_bwpd : 0);
+                return (_fin(r.sand_lbd) && liq > 0) ? r.sand_lbd / liq * 1000 : null;
+            });
+            item('sand', 'Sand on the last ' + n + ' rows (lb/1000 bbl)', s.length ? Math.max.apply(null, s) : null, cr.sand_pptb_max, s.length < n ? null : s.every(function (x) { return x <= cr.sand_pptb_max; }));
+        }
+        if (cr.cl_ppm_trend === 'falling' || cr.cl_ppm_trend === 'flat') {
+            var cl = lastVals(function (r) { return r.cl_ppm; }), pass = null;
+            if (cl.length >= Math.max(2, n)) {
+                if (cr.cl_ppm_trend === 'falling') { pass = cl[cl.length - 1] < cl[0]; for (var k = 1; k < cl.length; k++) if (cl[k] > cl[k - 1]) pass = false; }
+                else { var mx = Math.max.apply(null, cl), mn = Math.min.apply(null, cl), mc = cl.reduce(function (a, x) { return a + x; }, 0) / cl.length; pass = mc > 0 ? (mx - mn) / mc * 100 <= 5 : mx === mn; }
+            }
+            item('cl', 'Chlorides ' + cr.cl_ppm_trend + ' on the last ' + n + ' rows', cl.length ? cl[cl.length - 1] : null, cr.cl_ppm_trend, pass);
+        }
+        if (_n(cr.loadRecovered_pct_min) !== null && _n(cr.load_bbl) !== null && cr.load_bbl > 0) {
+            var wcum = 0, any = false;
+            for (var i = 1; i < reading.length; i++) if (_fin(reading[i].water_bwpd) && _fin(reading[i - 1].t)) { wcum += reading[i].water_bwpd * (reading[i].t - reading[i - 1].t) / 24; any = true; }
+            var pct = any ? 100 * wcum / cr.load_bbl : null;
+            item('load', 'Load fluid recovered (water, % of ' + _f(cr.load_bbl, 0) + ' bbl)', pct, cr.loadRecovered_pct_min, pct === null ? null : pct >= cr.loadRecovered_pct_min);
+        }
+        if (_n(cr.whp_trend_tol_pct) !== null) {
+            var w = lastVals(function (r) { return r.whp_psig; });
+            var st = stability(w, n, cr.whp_trend_tol_pct);
+            item('whp', 'WHP within ±' + _f(cr.whp_trend_tol_pct, 1) + ' % on the last ' + n + ' rows', st.worst_pct, cr.whp_trend_tol_pct, n < 2 ? null : st.stable);
+        }
+        var advisory = null;
+        if (items.length && reading.length) advisory = items.every(function (x) { return x.pass === true; }) ? 'complete' : 'not yet';
+        return { ok: true, advisory: advisory, items: items, rows: n, label: LABEL_CRITERIA };
+    }
+
+    // ── report model ──────────────────────────────────────────────────
+    var READ_COLS = [
+        ['t', 't', 'h', 2], ['clock', 'Clock', '', null], ['period', 'Period', '', null], ['event', 'Event', '', null], ['choke_64', 'Choke', '1/64 in', 0],
+        ['whp_psig', 'WHP', 'psig', 0], ['wht_F', 'WHT', '°F', 0], ['csg_psig', 'Casing', 'psig', 0], ['sep_psig', 'Sep P', 'psig', 0], ['sep_F', 'Sep T', '°F', 0],
+        ['oil_stbd', 'Oil', 'STB/d', 1], ['gas_mscfd', 'Gas', 'Mscf/d', 1], ['water_bwpd', 'Water', 'bbl/d', 1], ['gor_scf_stb', 'GOR', 'scf/STB', 0], ['bsw_pct', 'BS&W', '%', 1],
+        ['sand_pptb', 'Sand', 'lb/1000 bbl', 1], ['h2s_ppm', 'H2S', 'ppm', 0], ['co2_pct', 'CO2', '%', 2], ['cl_ppm', 'Cl', 'mg/l', 0], ['remark', 'Remark', '', null]
+    ];
+    function _cell(r, c) {
+        if (c[0] === 'event') return r.event ? r.event.type + (r.sample ? ' ' + r.sample.id : '') : (r.sample ? 'sample ' + r.sample.id : '');
+        var v = r[c[0]];
+        if (c[3] === null) return v == null ? '' : String(v);
+        return _fin(v) ? v : null;
+    }
+    function reportModel(opts) {
+        opts = _o(opts);
+        var c = _computed(opts.rows, opts.setup), R = c.rows;
+        var P = periods(R, { setup: c.setup, periods: opts.periods });
+        var F = validate(R, opts.tol);
+        var pid = {};
+        P.forEach(function (p) { p.rows.forEach(function (i) { pid[i] = p.id; }); });
+        var pick = [];
+        if (opts.every === 'period-ends') P.forEach(function (p) { pick.push(p.rows[p.rows.length - 1]); });
+        else { var n = Math.max(1, Math.round(_pick(opts.every, 1))); R.forEach(function (r, i) { if (i % n === 0 || i === R.length - 1) pick.push(i); }); }
+        var head = READ_COLS.map(function (x) { return x[1]; }), units = READ_COLS.map(function (x) { return x[2]; });
+        var rows = pick.map(function (i) { var r = R[i]; return READ_COLS.map(function (col) { return col[0] === 'period' ? (r.period || pid[i] || '') : _cell(r, col); }); });
+        var txt = function (v, d) { return _fin(v) ? Number(v).toFixed(d) : '—'; };
+        var u = function (p, k) { return p.u95 && _fin(p.u95[k]) ? '±' + txt(p.u95[k], 2) : '—'; };
+        var perTable = { type: 'table', kind: 'periods', head: ['Period', 'Kind', 'Start (h)', 'End (h)', 'Oil (STB/d)', 'Gas (Mscf/d)', 'Water (bbl/d)', 'GOR (scf/STB)', 'Cum oil (STB)', 'Cum gas (Mscf)', 'Stable', '±U95 oil (%)', '±U95 gas (%)'],
+            rows: P.map(function (p) { return [p.id, p.kind, txt(p.t0, 2), txt(p.t1, 2), txt(p.rates.oil_stbd, 1), txt(p.rates.gas_mscfd, 1), txt(p.rates.water_bwpd, 1), txt(p.gor_scf_stb, 0),
+                txt(p.cum.oil_stb, 1), txt(p.cum.gas_mscf, 1), p.stable === null ? '—' : (p.stable ? 'yes' : 'no'), u(p, 'oil_pct'), u(p, 'gas_pct')]; }) };
+        var samples = [];
+        R.forEach(function (r, i) {
+            if (!r.sample) return;
+            var p = P.filter(function (x) { return x.rows.indexOf(i) !== -1; })[0];
+            samples.push([r.sample.id, r.sample.kind, txt(r.t, 2), p ? p.id : '', txt(_pick(r.sep_psig, p && p.sepAtSample && p.sepAtSample.sep_psig), 0), txt(_pick(r.sep_F, p && p.sepAtSample && p.sepAtSample.sep_F), 0),
+                txt(_pick(r.gor_scf_stb, p && p.gor_scf_stb), 0), p && p.stable !== null ? (p.stable ? 'yes' : 'no') : '—']);
+        });
+        var quality = F.map(function (f) { return [f.code, f.severity, f.rows.map(function (x) { return x + 1; }).join(', '), f.text]; });
+        var sections = [
+            { type: 'readings', title: 'Test data sheet (readings)', items: [{ type: 'table', kind: 'readings', head: head.map(function (h, k) { return units[k] ? h + ' (' + units[k] + ')' : h; }),
+                rows: rows.map(function (rw) { return rw.map(function (v, k) { return (typeof v === 'number') ? Number(v).toFixed(READ_COLS[k][3]) : (v == null ? '—' : v); }); }) }] },
+            { type: 'periods', title: 'Flow periods and stabilised rates', items: [perTable, { type: 'note', kind: 'criteria', text: 'Stable: the last ' + _tol(opts.tol, c.setup).window_rows + ' rated rows within ±' + _tol(opts.tol, c.setup).tol_pct + ' % of their mean — ' + LABEL_CRITERIA + '.' +
+                (P.some(function (p) { return p.u95; }) ? ' U95: screening estimate — input uncertainties are your judgement (provisional).' : '') }] },
+            { type: 'samples', title: 'Samples', items: samples.length ? [{ type: 'table', kind: 'samples', head: ['Bottle', 'Kind', 't (h)', 'Period', 'Sep P (psig)', 'Sep T (°F)', 'GOR (scf/STB)', 'Period stable'], rows: samples }]
+                : [{ type: 'note', kind: 'samples', text: 'No sampling rows.' }] },
+            { type: 'quality', title: 'Data quality', items: quality.length ? [{ type: 'table', kind: 'findings', head: ['Check', 'Severity', 'Rows', 'Finding'], rows: quality }]
+                : [{ type: 'note', kind: 'findings', text: 'No data-check findings.' }] }
+        ];
+        return { ok: true, head: head, units: units, rows: rows, periods: P, findings: F, sections: sections };
+    }
+
+    // ── hand-offs ─────────────────────────────────────────────────────
+    function _selected(periodIds, opts) {
+        var P = periods(opts.rows, { setup: opts.setup, periods: opts.periods });
+        if (!Array.isArray(periodIds) || !periodIds.length) return { all: P, sel: P };
+        return { all: P, sel: P.filter(function (p) { return periodIds.indexOf(p.id) !== -1; }) };
+    }
+    function _fluid(P, opts) {
+        if (opts.fluid === 'gas' || opts.fluid === 'oil') return opts.fluid;
+        var pv = G.PRiSM_pvt && G.PRiSM_pvt.fluidType;
+        if (pv === 'gas' || pv === 'oil') return pv;
+        var o = 0, g = 0;
+        P.forEach(function (p) { if (p.rates.oil_stbd > 0) o++; if (p.rates.gas_mscfd > 0) g++; });
+        return (o === 0 && g > 0) ? 'gas' : 'oil';
+    }
+    function toPrism(periodIds, opts) {
+        opts = _o(opts);
+        var s = _selected(periodIds, opts), fl = _fluid(s.all, opts), c = _computed(opts.rows, opts.setup), R = c.rows, ev = [], warnings = [];
+        var prevFlow = false;
+        s.sel.forEach(function (p) {
+            var last = R[p.rows[p.rows.length - 1]] || {};
+            if (p.kind === 'shutin') { ev.push({ id: 'tl_' + p.id + '_close', type: 'close', t: p.t0, q: 0, choke: null, label: 'Test Data Sheet ' + p.id, note: 'shut-in', source: 'testlog' }); prevFlow = false; }
+            else {
+                var q = fl === 'gas' ? p.rates.gas_mscfd : p.rates.oil_stbd;
+                if (!_fin(q)) warnings.push('Period ' + p.id + ' has no ' + fl + ' rate: sent without a rate.');
+                ev.push({ id: 'tl_' + p.id + '_open', type: prevFlow ? 'choke' : 'open', t: p.t0, q: _fin(q) ? q : null, choke: _fin(last.choke_64) ? last.choke_64 : null,
+                    label: 'Test Data Sheet ' + p.id, note: p.kind + (p.stable === true ? ', stable' : (p.stable === false ? ', not stable' : '')), source: 'testlog' });
+                prevFlow = true;
+            }
+            p.rows.forEach(function (i) {
+                var r = R[i];
+                if (r.sample || (r.event && r.event.type === 'sampling')) ev.push({ id: 'tl_' + p.id + '_s' + i, type: 'sampling', t: r.t, q: null, choke: null, label: r.sample ? r.sample.id : 'sample', note: r.sample ? r.sample.kind : '', source: 'testlog' });
+            });
+        });
+        return { ok: ev.length > 0, events: ev, fluid: fl, warnings: warnings, errors: ev.length ? [] : ['No periods to send.'] };
+    }
+    function sendToPrism(periodIds, opts) {
+        opts = _o(opts);
+        var r = toPrism(periodIds, opts);
+        if (!r.ok) return r;
+        if (typeof G.PRiSM_addEvent !== 'function') return { ok: false, code: 'MISSING_ENGINE', errors: ['PRiSM is not loaded'], warnings: [] };
+        var added = 0;
+        r.events.forEach(function (e) { if (G.PRiSM_addEvent(e)) added++; });
+        var seed = null;
+        if (opts.seed !== false && typeof G.PRiSM_seedPeriodsFromEvents === 'function') seed = G.PRiSM_seedPeriodsFromEvents();
+        return { ok: true, added: added, events: r.events, fluid: r.fluid, seed: seed, warnings: r.warnings.concat(seed && seed.warnings ? seed.warnings : []), errors: [] };
+    }
+    function _meanOf(R, idx, f) { var v = idx.map(function (i) { return R[i][f]; }).filter(_fin); return v.length ? v.reduce(function (a, x) { return a + x; }, 0) / v.length : null; }
+    // the rows R-MEAN uses (last window rated rows, the opening row excluded)
+    function _meanRows(R, p, w) {
+        var body = p.rows.slice(1).filter(function (i) { return R[i].rated; });
+        return body.length >= w ? body.slice(body.length - w) : body;
+    }
+    function toGasdeliv(periodIds, opts) {
+        opts = _o(opts);
+        var c = _computed(opts.rows, opts.setup), R = c.rows, pa = _patm(c.setup), tol = _tol(opts.tol, c.setup);
+        var s = _selected(periodIds, Object.assign({}, opts, { rows: R, setup: c.setup })), out = [], warnings = [];
+        s.sel.forEach(function (p) {
+            if (p.kind === 'shutin' || !(p.rates.gas_mscfd > 0)) return;
+            var idx = _meanRows(R, p, tol.window_rows), whp = _meanOf(R, idx, 'whp_psig');
+            if (!_fin(whp)) { warnings.push('Period ' + p.id + ': no WHP — not copied.'); return; }
+            var k = s.all.indexOf(p), pws = null;
+            for (var j = k - 1; j >= 0; j--) if (s.all[j].kind === 'shutin') { var sr = s.all[j].rows, lw = null; for (var m = sr.length - 1; m >= 0 && lw === null; m--) if (_fin(R[sr[m]].whp_psig)) lw = R[sr[m]].whp_psig; if (lw !== null) pws = lw + pa; break; }
+            out.push({ kind: p.stable === true ? 'stab' : 'trans', q: p.rates.gas_mscfd, pwf: whp + pa, pws: pws, row: out.length + 1, basis: 'wellhead', period: p.id });
+        });
+        if (out.length) warnings.push('Pressures are wellhead pressures + ' + _f(pa, 3) + ' psia (no bottom-hole gauge readings on the sheet): enter sandface values for a sandface deliverability.');
+        return { ok: out.length > 0, rows: out, points: out, basis: 'wellhead', patm_psia: pa, warnings: warnings, errors: out.length ? [] : ['No flowing gas period with a WHP.'] };
+    }
+    function toWpTests(periodIds, opts) {
+        opts = _o(opts);
+        var c = _computed(opts.rows, opts.setup), R = c.rows, tol = _tol(opts.tol, c.setup);
+        var s = _selected(periodIds, Object.assign({}, opts, { rows: R, setup: c.setup })), out = [];
+        s.sel.forEach(function (p) {
+            if (p.kind === 'shutin' || out.length >= 50) return;
+            var idx = _meanRows(R, p, tol.window_rows), last = R[p.rows[p.rows.length - 1]] || {};
+            var id = String(p.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || ('T' + (out.length + 1));
+            var dt = last.clock ? String(last.clock).slice(0, 24) : '';
+            out.push({ id: id, date: dt, use: true, note: ('Test Data Sheet period ' + p.id + (p.stable === true ? ' (stable)' : (p.stable === false ? ' (not stable)' : ''))).slice(0, 200),
+                q_o: _fin(p.rates.oil_stbd) ? p.rates.oil_stbd : null, q_w: _fin(p.rates.water_bwpd) ? p.rates.water_bwpd : null, q_g: _fin(p.rates.gas_mscfd) ? p.rates.gas_mscfd : null,
+                thp_psig: _meanOf(R, idx, 'whp_psig'), tht_F: _meanOf(R, idx, 'wht_F'), bean64: _fin(last.choke_64) ? last.choke_64 : null,
+                gaugeMd: null, gauge_psia: null, chp_psig: _meanOf(R, idx, 'csg_psig'), qinj_Mscfd: null });
+        });
+        return { ok: out.length > 0, rows: out, warnings: [], errors: out.length ? [] : ['No flowing period to copy.'] };
+    }
+
+    G.WTS_testlog = {
+        VERSION: VERSION, TOL: TOL, LABEL_CRITERIA: LABEL_CRITERIA, LABEL_PROV: LABEL_PROV, AGA3_MAP: AGA3_MAP, CHOKE_BAND: CHOKE_BAND,
+        compute: compute, periods: periods, validate: validate, cleanup: cleanup, reportModel: reportModel,
+        toPrism: toPrism, sendToPrism: sendToPrism, toGasdeliv: toGasdeliv, toWpTests: toWpTests,
+        stability: stability, aga3Input: aga3Input, netOil: netOil, sandCheck: sandCheck, chokeCheck: function (rows, setup) { var c = _computed(rows, setup); return chokeCheck(c.rows, c.setup, _patm(c.setup)); },
+        rows: function () { return _clone(_stored().rows); }, setup: function () { return _clone(_stored().setup); }
+    };
+    if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('WTS_testlog'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
+})();
+// === SELF-TEST ===
+(function () {
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var T = G.WTS_testlog; if (!T || typeof T.compute !== 'function') return;
+    // L1-NET-1: 50 bbl × MF 1 × CTL 1 × (1 − 0.02) × 0.95 × 24 = 1,117.2 STB/d
+    var r = T.compute([{ t: 1, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 }, bsw_pct: 2 }], {});
+    var ok = r.ok && Math.abs(r.rows[0].oil_stbd - 1117.2) < 1e-9;
+    if (!ok && typeof console !== 'undefined') console.error('[testlog self-test] L1-NET-1 failed', JSON.stringify(r).slice(0, 300));
+})();

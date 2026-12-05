@@ -6,6 +6,10 @@
 //   node prism-build/perf-budget.js --record     measure and (re)write the baseline
 //   node prism-build/perf-budget.js --browser    also measure a real Chromium load (Playwright,
 //                                                optional; report only — never part of the budget)
+//   node prism-build/perf-budget.js --worker     5.0 (L6): the PRiSM_runAsync compute worker in real Chromium (Playwright,
+//                                                optional; skipped without it): lm / automatch / deconv worker = main thread
+//                                                (clock fields aside; exit 1 when not identical), worker start, longest main-thread
+//                                                task during the worker race; desktop 1280 px and phone proxy 390 px with CPU ×4
 //   options: --runs N (default 7)  --json (machine-readable result)
 //
 // What is measured (all in Node, headless harness — no browser needed):
@@ -145,7 +149,7 @@ function main() {
       ', ' + m.runs + ' runs); first idle flush ' + m.firstIdleMs + ' ms; calibration ' + m.calibMs + ' ms → ratio ' + m.startupRatio);
   }
   if (flag('--profile')) profile();
-  if (flag('--browser')) return browser().then(() => finish(m));
+  if (flag('--browser') || flag('--worker')) return (flag('--browser') ? browser() : Promise.resolve()).then(() => (flag('--worker') ? worker() : null)).then(() => finish(m));
   finish(m);
 }
 
@@ -210,6 +214,75 @@ async function browser() {
   console.log('[perf] chromium (median of ' + N + '): DOMContentLoaded ' + med('dcl') + ' ms; ParseHTML ' + med('parseHTML') +
     ' ms; script compile ' + med('compile') + ' ms; EvaluateScript ' + med('evaluate') + ' ms; layout ' + med('layout') +
     ' ms; first PRiSM open ' + med('prismNav') + ' ms');
+}
+
+// 5.0 (L6, docs/V5-PLAN.md §4.6 perf budget / W0-S1): the compute worker in a real engine. Served over http from the repo (a blob
+// worker on a file:// page is refused by some engines). Report only, except a non-identical worker result (exit 1).
+async function worker() {
+  let pw = null;
+  try { pw = require('playwright'); } catch (e) {
+    try { pw = require(path.join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright')); } catch (e2) { pw = null; }
+  }
+  if (!pw) { console.log('[perf] --worker: playwright not installed — skipped'); return; }
+  if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync('/opt/pw-browsers')) process.env.PLAYWRIGHT_BROWSERS_PATH = '/opt/pw-browsers';
+  let b;
+  try { b = await pw.chromium.launch(); } catch (e) { console.log('[perf] --worker: chromium not available — skipped (' + e.message.split('\n')[0] + ')'); return; }
+  const http = require('http');
+  const srv = http.createServer((req, res) => {
+    const f = path.join(REPO, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''));
+    if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.statusCode = 404; res.end(); return; }
+    res.setHeader('Content-Type', /\.html$/.test(f) ? 'text/html; charset=utf-8' : 'application/octet-stream');
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const url = 'http://127.0.0.1:' + srv.address().port + '/' + path.relative(REPO, harness.HTML_PATH);
+  let bad = 0;
+  for (const prof of [{ name: 'desktop', vw: 1280, cpu: 1 }, { name: 'phone proxy (390 px, CPU ×4)', vw: 390, cpu: 4 }]) {
+    const ctx = await b.newContext({ viewport: { width: prof.vw, height: 800 } });
+    const page = await ctx.newPage();
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (rt) => rt.abort());
+    if (prof.cpu > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: prof.cpu }); }
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+      const VOL = { elapsedMs: 1, elapsed: 1, wallMs: 1, timestamp: 1 };
+      const canon = (v) => JSON.stringify(v, (k, x) => (VOL[k] ? undefined : (typeof x === 'number' && !isFinite(x)) ? 'num:' + x : x));
+      const R = window.PRiSM_runAsync;
+      if (typeof window.PRiSM_loadDemoData === 'function') window.PRiSM_loadDemoData();
+      else if (typeof window.PRiSM_seedDefaultSample === 'function') window.PRiSM_seedDefaultSample('prism_data_paste', { force: true });
+      const ds = window.PRiSM_dataset, ad = window.PRiSM_getAnalysisData(ds), well = window.PRiSM_getWell(ds);
+      const out = { mode: R.mode(), cases: [] };
+      let longest = 0;
+      const po = new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (e.duration > longest) longest = e.duration; }));
+      try { po.observe({ type: 'longtask', buffered: false }); } catch (e) { /* no long-task API */ }
+      async function one(name, sync, job) {
+        const t0 = performance.now(); const a = sync(); const syncMs = performance.now() - t0;
+        await new Promise((res) => setTimeout(res, 100));   // the sync call's own long-task entry arrives after it; drop it
+        longest = 0;
+        const t1 = performance.now(); const w = await R(job); const asyncMs = performance.now() - t1;
+        await new Promise((res) => setTimeout(res, 50));
+        out.cases.push({ name, same: canon(a) === canon(w), syncMs: Math.round(syncMs), asyncMs: Math.round(asyncMs), longestTaskMs: Math.round(longest) });
+      }
+      const n = ds.t.length, q = Array.from(ds.t, (x, i) => (i < n / 2 ? 1000 : 500));
+      await one('lm homogeneous', () => window.PRiSM_fitPhysical('homogeneous', ad, well, { maxIter: 25 }), { kind: 'lm', input: { modelKey: 'homogeneous', adata: ad, well, opts: { maxIter: 25 } } });
+      await one('automatch', () => window.PRiSM_autoMatchSync({ race: false, maxIter: 15 }), { kind: 'automatch', input: { race: false, maxIter: 15 } });
+      await one('deconv', () => window.PRiSM_deconvolve(Array.from(ds.t), Array.from(ds.p), q, { maxIter: 30 }), { kind: 'deconv', input: { t: Array.from(ds.t), p: Array.from(ds.p), q, opts: { maxIter: 30 } } });
+      try { po.disconnect(); } catch (e) { /* none */ }
+      out.stats = R.stats(); out.running = R.running();
+      return out;
+    });
+    console.log('[perf] worker, ' + prof.name + ': mode ' + r.mode + ', worker start ' + r.stats.lastStartMs + ' ms, jobs left ' + r.running.length);
+    r.cases.forEach((c) => {
+      if (!c.same) bad++;
+      console.log('[perf]   ' + c.name + ': ' + (c.same ? 'identical' : 'NOT IDENTICAL') + '; main thread ' + c.syncMs + ' ms blocking; worker ' +
+        c.asyncMs + ' ms, longest main-thread task meanwhile ' + c.longestTaskMs + ' ms');
+    });
+    if (r.mode !== 'worker') { console.log('[perf]   (not in worker mode — the sliced fallback ran)'); }
+    await ctx.close();
+  }
+  await b.close();
+  srv.close();
+  if (bad) { console.error('[FAIL] the compute worker answered differently from the main thread in ' + bad + ' case(s)'); process.exit(1); }
 }
 
 main();

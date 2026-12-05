@@ -45,7 +45,7 @@
   var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_base_auto: 1 };
   var DERIVED_KEYS = { wts_report_snapshots: 1, wts_mw_results: 1 };
   var LIBRARY_RE = /^wts_prism_(user_curves|presets|mapping_)/;
-  var DEVICE_PREF_RE = /^(wts_unit_system|wts_prism_sample_suppress|wts_prism_migrated)$|^wts_ui_/;
+  var DEVICE_PREF_RE = /^(wts_unit_system|wts_prism_sample_suppress|wts_prism_migrated|wts_store_m1)$|^wts_ui_/;   // 5.0: the WTS_store marker is a device fact
   var JOB_PART = 'job';                            // well/job/<module>: project-level bulk modules (gauges, build-up)
 
   // ── helpers ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -473,7 +473,19 @@
       });
   }
   // snapshot(opts) → Promise<{core, vhash, parts, …}> of the live working set (§6.1)
+  // 5.0 (L6): parked wells may live in WTS_store; a snapshot waits until its mirror is loaded (the payload then reads it, so the
+  // vhash is the same for the same content), never sends a project without them.
+  function storeWait() {
+    var W = G.WTS_wells;
+    if (!W || typeof W.storeBusy !== 'function' || !W.storeBusy() || typeof W.storeStart !== 'function') return null;
+    return Promise.resolve(W.storeStart());
+  }
   function snapshot(opts) {
+    var w = storeWait();
+    if (w) return w.then(function () { return snapshotNow(opts); });
+    return snapshotNow(opts);
+  }
+  function snapshotNow(opts) {
     opts = opts || {};
     S.snapshotting = true;
     var pl;
@@ -1342,7 +1354,7 @@
     S.applying = true;
     try { var p = P(); if (p && typeof p['new'] === 'function') p['new'](); } catch (e) { /* host */ }
     lsKeys().forEach(function (k) {
-      if (k === 'wtsacct_hint') { lsRemove(k); return; }
+      if (k === 'wtsacct_hint' || k === 'wts_store_m1') { lsRemove(k); return; }   // 5.0: the store is wiped too (wipeStores), so its marker goes
       if (!/^(wts_|h2oil_)/.test(k)) return;
       if (DEVICE_PREF_RE.test(k)) return;
       if (o.reason === 'signout' && o.keepLocked && LIBRARY_RE.test(k)) return;   // a trusted device keeps its own library
@@ -1358,7 +1370,10 @@
   function wipeStores(o) {
     var hist = o.historian && G.WTS_historian && typeof G.WTS_historian.purge === 'function' ? Promise.resolve().then(function () { return G.WTS_historian.purge({ all: true }); }).then(null, function () { return null; }) : Promise.resolve();
     var trustedRemove = o.reason === 'signout' && o.keepLocked;
-    return Promise.all([kvGet('lockedOutbox'), kvGet('device'), trustedRemove ? kvGet('preAccount') : null, trustedRemove ? kvGet('stash') : null]).then(function (r) {
+    // 5.0 (L6): the per-well data in WTS_store (parked wells, PRiSM datasets, snapshot copies, test rows) goes with the working set
+    var st = G.WTS_store && !G.WTS_store.NOT_BUILT && typeof G.WTS_store.clear === 'function'
+      ? Promise.resolve().then(function () { return G.WTS_store.clear(['well', 'prism', 'snap', 'testlog', 'run']); }).then(null, function () { return null; }) : Promise.resolve();
+    return st.then(function () { return Promise.all([kvGet('lockedOutbox'), kvGet('device'), trustedRemove ? kvGet('preAccount') : null, trustedRemove ? kvGet('stash') : null]); }).then(function (r) {
       var locked = r[0], dev = r[1];
       return kvClear().then(function () {
         var keep = [];

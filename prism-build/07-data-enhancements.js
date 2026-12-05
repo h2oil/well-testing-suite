@@ -288,6 +288,8 @@
 
         // Strip BOM + normalise line endings.
         if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+        // 5.0 (L2): a LAS 2.0 / 3.0 file reads through the unified import (WTS_import) as "MNEM (unit)" columns.
+        text = PRiSM_lasToText(text);
         var rawLines = text.split(/\r\n|\r|\n/);
 
         // Filter comments + empty lines.
@@ -348,6 +350,16 @@
 
         var built = _rowsFromCells(parsed, dataStart, bestSep.name !== 'comma');
         return { rows: built.rows, headers: headers, sep: bestSep.name, dateCols: built.dateCols, errors: built.errors };
+    }
+
+    // LAS text → comma-separated text with "MNEM (unit)" headers, through WTS_import (looked up at call time, so the load
+    // order does not matter); any other text, or a LAS file the reader refuses, is returned unchanged.
+    function PRiSM_lasToText(text) {
+        var I = W.WTS_import;
+        if (typeof text !== 'string' || !/^\s*~V/i.test(text) || !I || I.NOT_BUILT || !I.las || typeof I.las.read !== 'function') return text;
+        var r = I.las.read(text);
+        if (!r || !r.ok) return text;
+        return I.las.toTable(r).map(function (row) { return row.join(','); }).join('\n');
     }
 
     // Split a single line respecting double-quoted fields. The separator may
@@ -1086,7 +1098,7 @@
             + '        used as soon as it is read — check the mapping and units below.'
             + '      </div>'
             + '      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">'
-            + '        <input type="file" id="prism_data_file" accept=".csv,.tsv,.txt,.dat,.asc,.xls,.xlsx" style="font-size:12px; color:var(--text2); max-width:100%;">'
+            + '        <input type="file" id="prism_data_file" accept=".csv,.tsv,.txt,.dat,.asc,.las,.xls,.xlsx" style="font-size:12px; color:var(--text2); max-width:100%;">'
             + '        <span id="prism_data_filename" style="font-size:12px; color:var(--text3); overflow-wrap:anywhere;"></span>'
             + '      </div>'
             + '      <textarea id="prism_data_paste" class="data-textarea" aria-label="Pasted data" style="min-height:160px; font-family:monospace; font-size:12px; width:100%;" placeholder="time,pressure,rate&#10;0.01,3861.4,850&#10;0.02,3705.0,850"></textarea>'
@@ -2036,6 +2048,7 @@
     W.PRiSM_renderDataTabEnhanced = PRiSM_renderDataTabEnhanced;
     W.PRiSM_datasetFromText       = PRiSM_datasetFromText;
     W.PRiSM_parseTextEnhanced     = PRiSM_parseTextEnhanced;
+    W.PRiSM_lasToText             = PRiSM_lasToText;
     W.PRiSM_autoMapColumns        = PRiSM_autoMapColumns;
     W.PRiSM_inferColumnUnits      = PRiSM_inferColumnUnits;
     W.PRiSM_convertTime           = PRiSM_convertTime;

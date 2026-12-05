@@ -1,5 +1,4 @@
 // Help content: Metering & Chokes. Rows: input 'label~id~cat~default~text', verdict 'mark~match~text[~x]'
-// (x: exact, the line is only the mark, a table cell), call-out 'sel~n'.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -31,7 +30,7 @@ var DEF = 'The default inputs', RES = 'Results for the default inputs';
 var BTN = '#pgBody .btn-primary', CALC = { click: BTN };
 function W(r) { return [CALC, { waitFor: '#' + r + ' .rbox' }]; }
 return { guides: {
-aga3: Gd('aga3', 'b0d81e6a', {
+aga3: Gd('aga3', '9d833a59', {
 notDocumented: [B('a_ps_go', 6)],
 purpose: 'Gas rate through an orifice meter from the differential, static pressure and temperature (AGA Report No. 3).',
 what: ['Cd, Y1 and Z, then the rate at your base conditions. To choose a plate, use [[orifice]].'],
@@ -56,7 +55,7 @@ related: ['orifice', 'gaspvt', 'sepqc'],
 shots: [Sv('AGA-3 page, default inputs', ['#a_pD~1', '#a_dP~2']),
 Sr('Flow Results and Intermediate Values', ['#a_res .rbox:nth-child(1)~3'], { target: '#a_res > .cols-2', setup: W('a_res') })]
 }),
-orifice: Gd('orifice', 'd973e070', {
+orifice: Gd('orifice', '95fc1fbe', {
 notDocumented: [B('op_calc', 5)],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
 what: ['Inverse [[aga3]]: the exact bore for the design differential, then the nearest 0.125" plate inside the limits.'],
@@ -66,7 +65,7 @@ steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the
 'Select **Select Plate**. The page updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
 { t: 'Plan plate changes with the **Plate-Change Points** table ③.', shot: 'tbl' }],
 inputs: ['Target gas rate~op_q~q~5000~At the base conditions.', 'Meter run internal diameter~op_D~L~4.026',
-'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Local atmospheric pressure~op_patm~A~14.696', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
+'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Local atmospheric pressure~op_patm~b~~Blank: site setting.', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
 'CO2~op_CO2~~0.5 %', 'N2~op_N2~~1.0 %~Not in the Z correction.', 'H2S~op_H2S~~0 %', 'Transmitter range, 0 to~op_urv~d~200~DP cell upper range value.',
 'Low limit~op_lo~~20 %', 'High limit~op_hi~~80 %', 'Design differential~op_des~~50 %~Where the target rate should sit.',
 'Base temperature~op_Tb~t~60~Follows the header Std setting.', 'Base pressure, absolute~op_Pb~b~14.696'],
@@ -142,8 +141,8 @@ noRefs: 'A unit conversion.',
 related: ['chokeperf'],
 shots: [Sv('Choke Size Conversions page', ['#cc_64~1', '#pgBody .dtable~2'])]
 }),
-chokeperf: Gd('chokeperf', '84c233e6', {
-notDocumented: [{ id: 'ck_calc', why: 'Calculate button: optional, the page updates on every change (step 6)' }],
+chokeperf: Gd('chokeperf', '017c8b74', {
+notDocumented: [{ id: 'ck_calc', why: 'Calculate button: optional, the page updates on every change (step 6)' }, { id: 'ck_patm', why: 'site atmosphere, blank = 14.696' }],
 purpose: 'Critical-flow check, gas and multiphase rate through a [[glossary#bean|bean]], and a bean-up plan.',
 what: ['Gas: nozzle equation, k and Z from [[gaspvt]]. Oil wells: four correlations. The [[glossary#sithp|SITHP]] gives the next beans.'],
 when: ['Planning the next bean change.', 'Checking the bean flows critical.'],
@@ -204,8 +203,8 @@ related: ['proving', 'mcfshr'],
 shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
 Sr('Selected meter box', ['#tm_res .rbox .rrow:nth-child(5)~3'], { target: '#tm_res .rbox', setup: W('tm_res').concat({ scroll: '#tm_res' }) })]
 }),
-proving: Gd('proving', '555e665b', {
-notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, B('pv_calc', 6)],
+proving: Gd('proving', '44dec83e', {
+notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, { pattern: '^pv_u_', why: 'Rate Uncertainty inputs' }, B('pv_calc', 6)],
 purpose: 'Meter factor from prover runs, repeatability, CTL and CPL, and the net standard volume ticket.',
 what: ['Average data method, MPMS 4.8 repeatability, the ticket, and the [[oilgas]] chain factor by factor.'],
 when: ['Proving the oil meter.', 'Checking a ticket.'],
@@ -221,7 +220,7 @@ outputs: ['Meter Proving~Meter factor, repeatability.', 'Net Standard Volume~IV 
 verdicts: ['✓~is within the~Repeatability inside the MPMS 4.8 limit.', '✗~exceeds the~Do more runs or find the cause.', '✓~Meter factor changed~Within the change limit.',
 '⚠~Meter factor changed~Beyond the limit: check the meter.', '✓~rounded to the API MPMS 12.2~Rounded per MPMS 12.2.', '⚠~rounding is off~Unrounded values.',
 '✓~Same chain and factors~The Oil & Gas Rate chain.', '✗~At least three prover runs~Too few runs.', '✗~No meter factor~Prove the meter or type a factor.',
-'⚠~is outside the~Density does not fit the group.'],
+'⚠~is outside the~Density does not fit the group.', '⚠~Screening estimate~±U95 is provisional.'],
 verdictCases: [{ pv_iv2: '49.99', pv_prev: '1.003', pv_round: false }, { pv_iv3: '', pv_iv4: '', pv_iv5: '', pv_amf: '' }, { pv_prev: '1.01' }, { pv_grp: 'gasoline' }],
 example: { title: 'The default five runs', setup: ['Crude, {{50|volume}} prover, runs near {{78|temperature}}.'],
 result: ['MF 1.0012; repeatability 0.0400 % ✓.', 'NSV {{6188.04|volume|2}}; audit rate {{97.72|liquidRate|2}}.'],
@@ -232,8 +231,8 @@ related: ['oilgas', 'mcfshr'],
 shots: [Sv('Meter Proving page', ['#pv_grp~1', '#pv_api~2']),
 Sr('Net Standard Volume ticket', ['#pv_res .rbox:nth-child(3) > div:last-child~3'], { target: '#pv_res .rbox:nth-child(3)' })]
 }),
-sepqc: Gd('sepqc', 'cb6bb644', {
-notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, B('sq_calc', 6)],
+sepqc: Gd('sepqc', 'f7d21e49', {
+notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, { pattern: '^sq_(u|mp|sqw|b[pt][ml]$)', why: 'Rate Uncertainty and Meter Reconciliation inputs' }, B('sq_calc', 6)],
 purpose: 'Corrects the gas rate and [[glossary#gor|GOR]] for the laboratory and checks the sample bottles (API RP 44).',
 what: ['Laboratory gravity and Z, shrinkage, GOR on both bases, then each bottle and the duplicates.'],
 when: ['Before samples go to the laboratory.', 'Laboratory gravity differs from the meter.'],
@@ -252,7 +251,7 @@ verdicts: ['✓~Recombine the separator gas~The GOR for the laboratory.', '✓~o
 '⚠~not at separator temperature~Indicative only.', '✗~below separator pressure~Gas lost from the sample.',
 '✗~above separator pressure~Free gas or no equilibrium.', '⚠~no laboratory saturation~Not measured yet.', '⚠~only checked for oil~Not checked.',
 '✗~differ by~Resample.', '⚠~Fewer than two~No duplicate pair.', '⚠~change the gas rate by~Report the corrected GOR.',
-'✗~check(s) failed~Resample or reject those bottles.', '⚠~No check failed~Review the warnings.'],
+'✗~check(s) failed~Resample or reject those bottles.', '⚠~No check failed~Review the warnings.', '⚠~Screening estimate~±U95 is provisional.', '✓~standard conditions agree~Same base.'],
 verdictCases: [{ sq_sgf: '0.75' }, { sq_bpo1: '400', sq_bto1: '120' }, { sq_bps2: '520', sq_bps3: '470', sq_bsg3: '0.80', sq_bpo2: '560' }, { sq_bps1: '', sq_bsg4: '', sq_bps2: '400' }, { sq_bps1: '600' }],
 example: { title: DEF, setup: ['{{500|pressureG}}, {{5000|gasRateSmall}}, {{2000|liquidRate}}, meter gravity 0.70.'],
 result: ['Gas rate −3.09 % to {{4845.6|gasRateSmall|1}}; S 0.9350.', 'Recombine at {{2422.8|gor|1}} of separator liquid.'],

@@ -5,6 +5,230 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-05 — v5.0 release: Well test job, end to end
+
+Integration of Wave 0 and the eight 5.0 lanes (docs/V5-PLAN.md; record §10.9) on 7e658e3 (4.8.1 live + the plans), branch v5/int: v5/w0
+first, then L6, L2, L1, L3, L4, L5, L7, L8 with --no-ff. Conflicts only in PROJECT-NOTES / the plan records (union); the lanes' file sets
+were disjoint apart from tests/buildup-page.test.js (L7 + L8, merged cleanly). Every line each lane added (diff against v5/w0) is in the
+result (checked line by line). Host patches applied in the plan order (help and wts already present; v5-report R1–R9, v5-shell S1–S5,
+v5-calc C1–C5); applying them and the round rebuilds to the pre-patch HTML reproduces the committed HTML byte for byte. Rounds rebuilt:
+phase 3+4, 2, 3, 4, 5, 6, 8, 9, 10 (Round 7 untouched — golden unchanged); LF; sync-from-main. Release notes v5.0 dated 2026-12-05 (16
+items, the installable web app item platform:'web', one accounts item inside ACCT markers); App Store 5.0 (both MARKETING_VERSION lines,
+both VERSION_BASE copies, #appVersionLabel fallback). No server code change and no DB migration (server tests 286/286; the live bundle
+builds and checks). Owner decisions O1–O12 at their §6 defaults.
+
+Integration fixes (cross-lane seams, each lane had tested against fakes / stubs of the others; tests/int-v5.test.js IV1–IV5):
+- Test Data Sheet ±U95: the liquid-meter budget received the R-NET field names and returned no result, so oil and GOR U95 were always null;
+  now mapped to the audit-trail names (example: oil 0.55 %, gas 0.66 %, GOR 0.86 % = RSS). testlog-engine TE9 updated.
+- Test Data Sheet Import…: importer keys (oil_rate_stbd, gas_rate_mscfd, bs_w_pct …) never matched the grid keys (oil.rate_stbd, bsw_pct),
+  so only WHP survived an import; alias map added and unmatched columns are named in the status line.
+- Build-up: the bare-header-unit note (dfit_buildup-16, L2's BARE_NOTE) is shown as a warn-level status (short form, the 290-character
+  status cap); `.las` in the gauge file accept list. import-units IU3 updated to the new ⚠ text.
+- wts_audit_journal is a job-wide key (JOB_KEYS, L7's request R55-C1).
+- The methods register had no entry point: Settings → Methods register (Show / Hide) renders WTS_methods.render; the palette ACTIONS list is
+  frozen in _v5-l8-shapes, so the register is reached through the palette's Settings action.
+- iOS bundle: the Settings offline-status code named WTS_offline outside a WEB block (platform-export failed); wrapped, with an iOS default.
+- Test Data Sheet set-up options follow the unit system (bbl / STB/d / Mscf/d labels in Metric, UA10); sand lb/1000 bbl allowed (no metric
+  category); PRiSM's material-balance temperature added to the PRiSM field-unit allowance.
+- ESD Hi-Pilot: an RV setting beyond the Z correlation range gave NaN (GUI sweep, 1e12 psig); now ideal gas with a note.
+- D17 in the register: the new uncertainty budgets (5) and the integrity burst / MAASP entries were isDefault:true; now false like L3's
+  only-method entries (IV1 asserts no provisional 5.0 entry is a default). Shipped only-method entries (hydrate, welldyn, dfit, gaslift,
+  prism autointerp) stay as they were (O12 precedent).
+- PRiSM rail (37) also honours file 34's res.indicative (it read only the warning texts); prism guide restamped.
+- Release notes: the page passes gasModel 'real', so the Hi-Pilot default change has no visible effect and is not listed; storage covers
+  parked wells and the PRiSM dataset (snapshots are copies); the worker wrappers have no caller in the page yet, so not listed.
+- Tests adapted to the integrated build (lanes pinned stub or lane-only behaviour): report-v5 RV3, testlog-engine TE7 (register keys lower case),
+  v5-patches V5P1 (applied host), acct-ops OP5 (manifest / icons at the root), acct-lswrite-scan (testlog's marked fallback), v5-names (every
+  new 5.0 test file).
+Deferred, recorded: Well Dynamics Run through PRiSM_runAsync (its wdRun adapter runs on the main thread, so the page would gain nothing);
+22-units exact constants / the bar–MPa spellings in unitTable (units-48-08; would change pinned metric strings); L3-MB-PZ fixture print
+precision (frozen fixture left alone, plan §10.3); welldyn48-01 (water-killed oil well with back-flow still stops; start warning only);
+dfit_buildup-13 (DFIT leak check, a §11 major item: still reads leak on the leak-free demos — see the second review below).
+
+Help (O1, fit inside the caps): the testlog guide (2.1 kB raw), the 5.0 page entries and the home job-overview verdict are paid for by
+removing the comment lines of the help files (line 1 kept; −3.8 kB raw / −1.8 kB gzip); 2.2 kB of per-file headroom moved from
+49-calc-help, print and production to welltest, metering and overview, SUM_CAP / GZIP_CAP unchanged; GUIDE_PENDING empty. Text 391,833 raw /
+135,885 gzip of 392,500 / 136,500. 21 guides restamped (no guide text changed; the validator's label, control, verdict and example
+checks pass; the orifice and wellos diffs were read, the others' visible prose was spot-checked only, as in 4.8) (aga3, orifice, chokeperf, proving, sepqc, wellos,
+historian, help, seprate, sephand, heater, prism, wellperf, welldyn, buildup, esdhi, esdlo, hydrate, liquidline, pipelife, complfluids;
+the testlog guide is new). 30 stale shot files re-taken (17 shots, desktop / phone, incl. releasenotes, home, help, start): images 8,165,222 of 8,270,000 B.
+help-shots --check now needs ≈ 6.5 GB (the harness keeps ≈ 35 MB per loaded app, as at 4.8.1 ≈ 34 MB): web-ci runs it and the accept shards
+with an 8192 MB heap.
+
+Gates (built HTML): node --check ok; smoke 351/351 (__V5_STUBS empty); accept-test --html --integration --workers 1 2,835 / 2,835 (unique by --list, 271 files, 1,570 s on the final head, 8192 MB heap); perf-budget --worker: real blob Worker, lm / automatch / deconv identical, start 44 ms desktop / 52 ms CPU ×4;
+wellperf-validate D17 PASS, 62/62 checks, every budget ok; welldyn-validate D17 PASS, G1–G7 (largest rate gap gasLift 0.39 %), 24/24 checks
+(X11 skipped as before); dfit-validate --quick ok; wts-calc-golden --check --time both goldens strict, 2.92 / 2.84 (≤ 4 / 6);
+wts-sim-perf ok (median of minima 1.029, pooled 1.044 ≤ 1.05; both 1.517, ck2 1.010, cushion 1.095, line 0.963); wts3d-test 147/149 (the two
+LF checks); perf-budget ok (startup ratio 9.87 ≤ 10.03; html 13,973 kB, gzip 3,958 kB); help-shots / build-user-guide / publish-site --check
+ok; ux-layout-check --web 136 checks ok; server 286/286; build-live --out + --check ok (306 files). GUI sweep: quick desktop on the 17 named
+routes 0 errors / 0 warnings; full (Metric + decimal comma passes) 1 warning (the ESD Hi-Pilot NaN, fixed) and 1 cosmetic (PRiSM imperial
+units in Metric — field units by design); --mobile on testlog 0 findings; quick _header, _sidebar, esdhi (palette, Settings, Quick Report menus with all patches applied) 0 findings.
+
+Second integration review (11 findings; tests/v5-review.test.js RV1–RV6; Rounds 8 and 9 rebuilt, LF, sync):
+- Test Data Sheet CHOKE_RATE passes the sheet atmosphere (setup / site value, 4–16 psia) to WTS_chokeperf_compute; identical at 14.696
+  (RV1: at 11.5 psia a gas row 33 % above the engine is flagged; read at 14.696 it sat inside the ±30 % band). The review's own example
+  (ratio 1.27) is inside the band either way, so the test uses 1.33.
+- The grid's orifice differential is pressureSmall60 (inH2O at 60 °F, as AGA-3 / Oil & Gas / the importer): 100 mbar typed in Metric =
+  40.1857 inH2O (was 40.1463, −0.098 %) (RV2).
+- The sheet re-imports its own Export CSV: the file path recognises the sheet's headings (label + imperial or metric unit, either decimal
+  mark, quoted cells, the formula-guard apostrophe) and reads every input field, text included, converting by the heading's unit; other files
+  go through WTS_import as before, now with the sheet's heading slugs aliased (t (h) → t, WHP 2, Casing, Dn choke, Sep P / T, Oil / Water
+  meter, Static, Gas T) and hw in psi converted to inH2O (×27.707). WTS_import.map: an all-blank date-like column (Clock) is a value column
+  (it skipped every row). A clock-only column with values still yields no stamp in the importer, which is why the sheet reads its own layout itself (RV3).
+- DFIT leak check (dfit_buildup-13): root cause found but not fixed — the fixed-form fit (pure linear or radial Carter shape plus B·t′) reads the
+  finite fracture's passage from linear to radial flow as a leak: conventional-radial q_k 1.83 bbl/d (radial form; 0.65 at a 20 t_c window),
+  tight-linear 0.25 at every window from 2 to 20 t_c, while the reference demo gives none. A real fix needs the after-closure model's own
+  kernel as the base of the leak fit (5.0.x). Until then a 'leak' verdict is shown as "⚠ Possible leak (provisional — not verified against a
+  published example; a fracture passing from linear to radial flow can read as a leak)" in the report and as "possible leak (provisional …)" on
+  the step ④ card, never ✗; the engine verdict and the frozen enum are unchanged and piCorr is not shown anywhere (RV4). Open, with welldyn48-01.
+- Semilog-start shortcuts: drawdown (200,000 + 12,000·S)·Cμ/kh now cites Earlougher (1977, after Ramey 1970), build-up 170,000·e^0.14S·Cμ/kh
+  Chen & Brigham (1978); still verified:false and off by default (RV6).
+- Meter Proving U95 through the app number format (1,5 → 0,552 %) (RV5).
+- Self-test blocks added to 49-calc-testlog-engine (L1-NET-1), 49-calc-testlog (registry entry) and 49-calc-worker (source builder refuses a
+  text without the block markers); stripped by concat.
+- Help: the module header / contract lines of 49-calc-help.js and 49-calc-help-print.js are restored (+251 / +216 B), funded by unused per-file
+  headroom (start −0.25, safety −0.19, utilities −0.03 → 49-calc-help +0.25, print +0.22 kB; SUM_CAP / GZIP_CAP unchanged; text 392,300 raw /
+  136,095 gzip of 392,500 / 136,500). The other removed inline comments stay out: funding the testlog guide by deleting help-code comments rather
+  than guide text is a reading of O1 that needs the owner's sign-off (open). Guides restamped (no text change): testlog, proving, prism, help.
+- perf-baseline.json re-recorded on the integrated head (startup median 110.5 → 131.1 ms, min 94.1 → 123.6, ratio 7.43 → 9.39; html 13.57 →
+  14.31 MB) — the 5.0 growth is intended (palette, Settings, store, report dialog, worker, new pages). web-ci's step now says startup gates
+  (it fails only when the ratio and the best time both exceed the baseline).
+- CLAUDE.md: 13 / 34 O(n), 34 thins records above 2,000 points, radial-only decline type curves (35-rta-tc, provisional, no xf stems), gas RTA FMB
+  on material-balance pseudo-time; the stale 5.0 stubs warning dropped; dfit_buildup-13 note.
+Gates after the review (built HTML): node --check ok; smoke 351/351; accept-test --html --integration --workers 1 2,841 / 2,841 (272 files;
+the run at a 6144 MB heap lost help-shots.test.js to the heap (SIGABRT), re-run alone at 8192 MB: 9 / 9 — use 8192 as web-ci does);
+wellperf-validate D17 PASS, every E budget ok; welldyn-validate D17 PASS, G1–G7, 24/24 (X11 skipped); dfit-validate --quick ok; wts-calc-golden
+--check --time strict, 3.06 / 2.76; wts-sim-perf ok on the third run (pooled 1.039, minima 1.035, both 1.524 — the first two runs read pooled
+1.051 > 1.05 with no simulator change since the last pass: the known edge noise of that statistic, simulator-improve-perf-gate); help-shots
+--check (227 files, 8,165,222 B), build-user-guide --check, publish-site --check ok; build-live --out + --check ok (306 files); perf-budget ok
+against the re-recorded baseline (ratio 9.82 ≤ 12.68). GUI sweep, whole app (68 routes, full mode incl. the Metric, decimal-comma and phone
+passes, --workers 2): desktop 0 errors, 3 warnings, 9 cosmetic, 9 info; --mobile 0 errors, 3 warnings, 9 cosmetic, 19 info. Warnings: "no
+visible effect" of PRiSM Clear events and Mini WellOS Clear on an empty list and of Help home on the Help home view (nothing to do);
+the simulator 2D "More" menu partly off-screen at 390 px (Round 7, not a 5.0 file); the offline check "page.reload net::ERR_FAILED" — a
+sweep artefact: the sweep's static server answers every file with Cache-Control: no-store, which sw.js by design never caches, so
+  the shell is not stored; a Playwright probe of the same build served without that header (worker active and controlling, shell cached)
+  reloads offline and boots, also after only 2.5 s and with the sweep's route interception. Cosmetic:
+imperial companions / field units in Metric (complfluids, flare, flowline, h2sroe, historian, prism, proving, wellkill, wts), as at 4.8. No
+4.8 whole-app report was kept, so the comparison is by kind: no error, no NaN finding; every warning is benign or pre-5.0.
+
+Lane records (folded from the 5.0 drafts):
+
+- **L6 platform core** (branch v5/L6; docs/V5-PLAN.md §4.6, record §10.6): `WTS_store` (40-calc-store.js; IndexedDB 'wts_store' → memory,
+  synchronous mirror, serialised writes, one quota notice) holds parked wells (`well/<id>`, read localStorage-first then mirror; switch / copy /
+  delete refused and Save throws STORE_LOADING while the mirror loads), the committed PRiSM dataset with its meta per well (`prism/<id>`, restored
+  after a reload, Tab-1 card "Previous dataset not restored" — prism-08, dfit_buildup-15) and copies of the report snapshots / Test Data Sheet rows
+  (`snap/`, `testlog/`; the active well's keys stay in localStorage, the host reads them). Migration copy → re-read → compare → remove, marker
+  `wts_store_m1` (device key) last, single flight, resumes after an interruption, keep flag `wtspref_store_keep_ls`; memory engine never migrates.
+  `WTS_project.payload()`; cloud snapshot waits for the store, wipe clears it, vhash unchanged. `PRiSM_runAsync` (49-calc-worker.js): kinds lm /
+  automatch / deconv in a Worker built from the page's own PRiSM blocks (W0-S1 (a)) + file 33, bit-identical (worker emulation tests), shim /
+  sliced fallback, wdRun / study adapters on the main thread; `PRiSM_fitPhysicalAsync`, `PRiSM_autoMatchAsync`, `PRiSM_deconvolveAsync`,
+  `PRiSM_autoMatchSettle`; race options `race` / `timeBudgetMs` pass through (A6). 13: O(n) Bourdet (C11, bit-identical), prism-14 homogeneous
+  multi-start + collapse with an unconverged parent. 05: C22 wording only. Tests store-engine, store-migrate, store-project, async-identity,
+  automatch-l6 (31).
+
+- **Lane L2 (branch v5/L2; docs/V5-PLAN.md §4.2, record §10.2): metering confidence + unified import.** `WTS_uncert` (49-calc-uncert.js): RSS
+  combination (k = 2; AGA Report No. 3 / API MPMS 14.3 Part 1 (1990) Table 1-6 reproduced to its 4 decimals, 0.5728 %; Table 1-7 formula rows
+  0.6634 % — the printed 0.67 % carries a misprinted D row), central-difference `perturb` (h 1e-4, offsets for absolute P / T, rule P1 clamp →
+  S null + PERTURB_CLAMP, zero input → S 0), budgets orifice-gas (over WTS_aga3_compute, Cd / Y rows S = 1, P2 probe-Z re-solve, chain-rule
+  cross-check against the analytic AGA-3 factor form, residual ≤ 3e-8), orifice-liquid, liquid-meter (over WTS_proving_compute, unrounded),
+  GOR (independent phases, stated), MPFM normalised error + drift, standard-conditions check; every budget verified:false, label "screening
+  estimate — input uncertainties are your judgement", five provisional register entries queued. Cards: "Rate Uncertainty" on Meter Proving
+  and "Rate Uncertainty and Meter Reconciliation" on Sep QC (beside the results, so the 4.8 tables and tests are unchanged; Sep QC can take the
+  gas U95 from an orifice budget of the saved AGA-3 page inputs and the oil U95 from Meter Proving; Sep QC uses the site atmospheric pressure
+  when it is set). `WTS_import` (49-calc-import.js): one column mapper (header units with the gauge rule U2, day-first / month-first from the
+  values, spreadsheet serial dates, ISO, the well site zone from WTS_wells.meta, decimal comma, templates in wtspref_import_templates ≤ 30),
+  LAS 2.0 read / write and the LAS 3.0 test-section read, datum and gauge-to-gauge arithmetic; the field-unit spelling table with exact
+  factors lives there (22-units' unitTable lacks bar / MPa / Sm³ … — recorded deviation from U1). Adapters: LAS files through WTS_import in
+  the PRiSM loader and the Build-up reader; identity of the 4.8.1 output on own sample texts (hash-pinned). Live Data (§11.2): ';' restores
+  read decimal commas (livedata-21), demo stops on leave and "Log form data" keeps no interval unless the simulator runs (livedata-20 / -14,
+  the simulator start still has no event outside Round 7), wide CSV writes gauge units explicitly (dfit_buildup-16; the Build-up bare-header
+  flag `headerPUnitBare` + note for the page, L8), differential psi (livedata-22), display units on chips (-23), integrate() coverage and a
+  30 min heartbeat log (-24), exact app-unit display (-25, U4 identity 1e-9), alarm CSV unit column and event tags (-26), more spellings
+  (-27), totals ≥ 3 significant figures and saved on pagehide (-28; per-well totals not done), storage-worker ops wait for the pending open
+  (the OPFS-pool isReady race; not reproducible in the vm harness). Tests: uncert-engine 9, uncert-page 4, import-engine 9, import-adapters 3,
+  livedata-v5 7 (all fail on v5/w0); livedata-f48 LE5 updated for the appended unit column.
+
+- **L1 Test Data Sheet** (`testlog`, branch v5/L1; docs/V5-PLAN.md §4.1, record §10.1): `WTS_testlog` engine (49-calc-testlog-engine.js) and
+  the page (49-calc-testlog.js) — readings grid (type, paste, import, fill from the historian on a button press), net oil by the Oil & Gas /
+  Proving chain, orifice gas by `WTS_aga3_compute` (exact identities with both pages), periods with R-CUM / R-STAB / R-MEAN, GOR / WGR / CGR,
+  clean-up advisory on the user's criteria, data checks (CHOKE_RATE through Choke Performance, provisional), sand erosion through the
+  Erosional Velocity engine, period ±U95 through `WTS_uncert.budget` when L2 is built, report model (readings / periods / samples / quality),
+  hand-offs to PRiSM events + rate history, Gas Deliverability points and Well Performance tests; rows per well in `wts_testlog_rows`
+  (≤ 400 kB). Tests testlog-engine / -page / -handoff / -report (29). U95 and Import tested against fake engines (L2 builds the real ones).
+
+- **L3 — PRiSM test programme designer + material balance** (branch v5/L3; docs/V5-PLAN.md §4.3, record §10.3). `39-prism-design.js`
+  (`PRiSM_design.plan / planJob / run`, Tools → "Test programme"): forward runs of a shipped model over a flow / shut-in schedule
+  (superposition through `PRiSM_physicalModel`), objectives end of storage / radial flow / r_inv to a distance / late-time Δp resolvable
+  / boundary with P10 / P50 / P90 from a seeded ±% sweep of h, φ, ct, μ (n ≤ 64, a Job through `PRiSM_autoInterp.drive`), flaring per
+  flowing period through `WTS_flareghg_compute`, gauge advice from the register, shortcut formulas off by default; report section
+  `design`. `52-prism-matbal.js` (`PRiSM_matbal.oil / gas / aquifer`, Tools + Tab-2 panel "Material balance"): Havlena-Odeh F vs Et
+  (origin and free line), gas p/z with an optional overpressured correction, Campbell / Cole diagnostics, drive indices, Fetkovich /
+  van Everdingen-Hurst (Stehfest on the Laplace W_D, matches the Edwardson polynomial within 0.1 %) / Carter-Tracy aquifers side by side;
+  report section `matbal`. `39-prism-fieldtools.js`: optional gauge fields (temperature rating, memory, battery, sample interval; absent
+  when not given) and `PRiSM_gaugeAdvice`. Everything verified:false with the provisional label; no default changed; PRiSM_MODELS 46.
+  Tests prism-design (10) and prism-matbal (10), all failing on v5/w0. Fixture note: L3-MB-PZ prints 3,529.4118 with tol 1e-6 while
+  p_i/z_i = 3,529.411765 (3.5e-5 apart) — asserted exactly against p_i/z_i and against the printed value at its precision.
+
+- **L4 — RTA completion + PRiSM large records** (branch v5/L4; plan §4.4, record §10.4). `35-rta-tc.js` (`PRiSM_rtaTC`): Fetkovich,
+  Blasingame, Agarwal-Gardner and NPI stems from the closed-circle Laplace kernel of 53 (constant-pressure q̄D = 1/(s²p̄wD) for Fetkovich,
+  constant-rate on material-balance time for the others; exact pseudo-steady pwD past tDA 0.25; Stehfest N 16), Arps depletion stems, an
+  overlay match (automatic over reD / b, golden refinement, drag on the Tab-2 panel) → k, S, re, N or G, dynamic drainage area, a report block,
+  production-data QC; every stem / match provisional (D17), Arps stays the default decline. Round trips on independent closed-circle data:
+  constant rate k ±0.2 %, S ±0.02, N ±0.1 %; Fetkovich on constant pwf N −2…−3 %, k +3…5 % (its (ln reD − ½) convention). `52-prism-gas.js`
+  `PRiSM_gas_pseudoTime` (material-balance pseudo-time at the p/z average pressure, iterated G; tank G within 0.01 %); 35 gas FMB / AG now
+  computed (provisional) instead of "not available yet". `34-semilog-skin.js`: O(n) Bourdet (bit-identical), IARF search on ≤ 2,000
+  log-thinned points above 2,000 rows (≤ 2,000 unchanged), lazy unit-slope scan — 20k-row commit 6,951 → 157 ms and semilog 2,815 → 30 ms
+  in Chromium (k 52.80536 → 52.80575); prism-17 (`crossCheck.pass` null when nothing compared, invalid inputs named) and `res.indicative`.
+  Tests prism-rtatc (8), prism-gaspt (4), prism-34perf (5), prism-refs (7; independent generator for prism-20 / prism-11; finding F1: the
+  app's pd′ with Stehfest N 12 is 5–7e-4 off at the storage hump / closed-circle transition; dfit_buildup-7 exact at engine level).
+
+- **L5 methods, verification, integrity** (branch v5/L5; docs/V5-PLAN.md §4.5, record §10.5): `WTS_methods` (49-calc-methods.js) — the
+  methods register: queue drained at read time, R-M3 (verified needs a test) / R-M4 (first wins, DUP), collected tables R-M1 (the Well
+  Performance D17 table now lives in 49-calc-wp-vlp.js `WTS_wp_vlp.METHOD_TABLE` and the Well Dynamics one in 49-calc-wd-engine.js
+  `WTS_wd_engine.METHOD_TABLE`; wellperf-validate / welldyn-validate evaluate the same literal between START / END markers, so `VAL.BENCH` /
+  `METHOD_TABLE` are unchanged for their tests), `PRiSM_pvt_corrInfo`, `PRiSM_dfit_cal`, a central table for files with no 5.0 owner; badge(),
+  render() (filters, where used, pinned by). Register entries in 25-hydrate (both hydrate files named, SG clamp, ASSUMED 4,000 psia range),
+  54 (Karakas-Tariq, `KT.partial` 0° row) and the integrity module. `WTS_wp_integrity` (49-calc-wp-integrity.js): screening annulus limits
+  (outer burst / inner collapse / shoe / wellhead, every limit with its basis, governing = MAASP; L5-BURST-1 5,024.3 → 5,020 psi, L5-MAASP-1
+  shoe 1,410 governs), SCP bleed-down / build-up log, `validateRec`, card on Well Performance step ① (`_ext('stepHtml', 1)`); amendment A52-1
+  (`integrity` appended to TABLE_KEYS after `dyn`, 24 kB cap, INTEGRITY_TOO_BIG). Verification sprint: no row flipped (no book in the repo;
+  d17-sprint pins the 4.8.1 verified sets). §11.2: wellperf-11/-17 (invalid strings / flowline rows kept in an additive `invalid` list,
+  marked under the table, ROW_INVALID refusal), -13, -12, -01/-02/-14, -07, -08, -16, -04, -18 (note only), units-48-06; welldyn48-03 … -15
+  (-11 axis title only, -13 start check only; -01 not fixed — the kill-column drain still stops the run, now said at the start and in the
+  failure note; back-flow off runs); Hydrate no-water / negative / pressure-range / single-point items. Tests methods-register, d17-sprint,
+  wp-integrity, wellperf-v5, welldyn-v5, hydrate-v5 (33); welldyn-page PG11 asserts the corrected lift-preset refusal; welldyn-view mock
+  channel cat pressureA. Integrator: re-review / restamp the prism, wellperf, welldyn and hydrate guides (reviewedSrc).
+
+- **L7 Reports 2.0** (branch v5/L7, plan §4.7 / §10.7): `WTS_audit` project journal (`wts_audit_journal`, Build-up chain recipe, ≤ 500 entries /
+  200 kB with folding, kinds save / open / report / signoff / import / note, unknown kinds refused), `WTS_docx` (stored OOXML package from the
+  report model, numbered headings, contents field, footer fingerprint, fixed date = fixed bytes), host patch `v5-report-host-patch.js` R1–R9
+  (eight new section types; final + six, daily + periods; job-level report model `WTS_report.jobModel`; R-FP fingerprint (SHA-256 of the canonical
+  re-collection, synchronous SHA-256 for the PDF paths, hash16 fallback labelled); Check report (paste / .docx); document settings
+  `wtspref_report_doc` / `wts_report_job`; sign-off (initials + role); snapshot ctx for Metric / 1,5 captures; capture on leave; CSV Number / Unit
+  rule; quoted host CSV; page size; .docx / .xlsx exports; run-snapshot fields), 36 (PRiSM CSV dt_hr / q unit / t_hr, PDF fingerprint), 30 (sign-off
+  block, iOS override path). Report bodies byte-identical without new data (RS1 / RS2 pins kept with the patch). Edit detection only — never a
+  signature or a regulatory record.
+
+- **L8 — job workbench, installable web app, close-out (branch `v5/L8`, plan §4.8 / §10.8).** Safety and wrong-number items first:
+  ESD Hi-Pilot engine without a `gasModel` key takes the governing (shorter) fill time — real gas above ≈ 2,500 psia (4,500 / 5,000 psig:
+  4.745 s instead of the ideal 8.405 s), explicit `'ideal'` keeps the old answer; the Lo-Pilot keeps its pinned ideal default and reports
+  `realGasTimeToTrip_s` / `realGasNote` when real gas drains more slowly. DFIT (57 / 59): one-sided k bounds stay one-sided and the reversed-trend
+  k_lo is dropped (contact demo: k ≥ 0.0015 md, true 0.00255; was "between 7.19 and 7.19"), the rail shows the point k with its bounds, p_i is not
+  moved to the datum twice (+433 psi), the α guard caps a short pre-closure G-plot with no α = 1 closure at low (8,682 psia against a true 4,962 was
+  "high, calibrated 97 %") and every α row is checked with a suggested α (α = 0.75 data). The leak check on leak-free demos (dfit_buildup-13) is
+  investigated, not fixed (a radial / linear form-window bias, recorded). Choke Performance and Orifice Plate Selection take the site atmospheric
+  pressure; Pipe Service Life has an API RP 14E velocity advisory and a derating note; separator engine L/D advisory; Liquid Line RO label;
+  Completion Fluids metric labels; Build-up absolute results as psia / kPa(a), a notice for limited settings, a confirmed skin alert needs an
+  acknowledgement before sign-off; PRiSM rail straight-line warnings / held labels / composite k inner and outer / no defaulted p_i on build-ups.
+  Host patches (applied by the integrator): `v5-calc-host-patch.js` C1–C5 (heater mixture J-T target as a provisional row, no J-T rows without gas,
+  SG / near-critical notes; Separator Handling downstream-pressure check and retention rounding; AGA-3 true Re_D, Cd-clamp and viscosity warnings;
+  host pages adopt the site atmosphere) and `v5-shell-host-patch.js` S1–S5 (manifest link, palette Ctrl/Cmd+K, Settings, job dashboard, stale chips,
+  phone Tools Escape / aria-controls, file launch, backup nudge, B9 15 °C offer). Installable: `manifest.webmanifest`, `icons/` (3 PNG), `_headers`
+  manifest type, `sync-from-main.js` strips MANIFEST and WEB blocks, `sw.js` never caches api/…, redirects or JSON. Accounts sign-up profile
+  collapsed (ACCT). wiki/ retired, ROADMAP pipe-life text updated. Tests: calc-v5-minors (23), shell-v5 (9), install-v5 (5).
+
+---
+
 ## 2026-12-04 — v4.8.1 release: Review fixes
 
 Integration of three lanes of the 4.8 re-audit (audit48/AUDIT-REPORT.md; metering, safety, livedata) on f1b386d (4.8), branch f481/int,

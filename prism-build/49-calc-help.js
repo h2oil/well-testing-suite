@@ -44,7 +44,6 @@
     return null;
   }
 
-  // — Content loading
   function load(force) {
     if (C._loaded && !force) return C;
     if (force) {
@@ -116,7 +115,6 @@
     return out;
   }
 
-  // — Markup subset → HTML (content is escaped first; §2.8)
   function sysNow() { var U = G.WTS_units; return U && U.getSystem ? U.getSystem() : 'imperial'; }
   function dec(s) { var A = G.WTS_a11y; return (A && A.decimalComma && A.decimalComma()) ? String(s).replace(/\./g, ',') : String(s); }
   function numTxt(v, dp, metric) {
@@ -168,7 +166,6 @@
     list = arr(list);
     return list.length ? '<ul' + (cls ? ' class="' + cls + '"' : '') + '>' + list.map(x => li(md(x, o))).join('') + '</ul>' : '';
   }
-  // Equipment tags (V-101 in, PSHH-201) do not break at the hyphen in narrow table cells; text segments only, never inside a tag.
   function nw(h) { return String(h).split(/(<[^>]*>)/).map(x => x.charAt(0) === '<' ? x : x.replace(/\b([A-Z]{1,5}-\d{2,4}[A-Z]?(?: (?:in|out))?)/g, '<span class="help-nw">$1</span>')).join(''); }
   function table(head, rows, o) {
     return '<div class="help-tbl"><table><thead><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') +
@@ -196,7 +193,6 @@
     }).join('');
   }
 
-  // — Screenshots
   function manifest() { var M = G.WTS_helpManifest; return (M && M.files) || {}; }
   function shotHTML(folder, s, o) {
     var M = manifest(), fd = folder + '/' + s.id + '-d.webp', fp = folder + '/' + s.id + '-p.webp';
@@ -212,10 +208,8 @@
       '" loading="lazy" decoding="async"></picture>' +
       (!p && arr(s.callouts).length ? '<span class="help-enlarge">Select to enlarge</span>' : '') + '<figcaption>' + cap + '</figcaption></figure>';
   }
-  // The figure keeps its own <figcaption>, so the box shows only the alt text.
   function missingBox(alt) { return '<div class="help-shot-missing" role="img" aria-label="' + alt + '"><b>Screenshot:</b> <span>' + alt + '</span></div>'; }
 
-  // — Guide renderer (D4)
   function vmark(m) { return '<span class="help-v help-v-' + (VCLS[m] || 'ok') + '">' + esc(m) + '</span>'; }
   function guideBody(r, g, o, hl, idp) {
     var h = '', used = {}, folder = r, shots = arr(g.shots);
@@ -237,7 +231,6 @@
         }
         return x + '</li>';
       }).join('') + '</ol>';
-      // other shots once, at the guide level
       arr(g.parts).forEach(p => arr(p && p.steps).forEach(z => { if (z && z.shot) used[z.shot] = 1; }));
       if (!g._part) b += shots.filter(z => !used[z.id] && !z.hidden).map(z => shotHTML(folder, z, o)).join('');
       h += sec('steps', 2, b);
@@ -285,7 +278,6 @@
     return h + '</article>';
   }
 
-  // — Search (§2.4)
   var SYN = [['burner', 'flare'], ['bean', 'choke'], ['gauge tank', 'tank'], ['cushion', 'clean-up', 'cleanup', 'unload'],
     ['sithp', 'shut-in pressure'], ['bs&w', 'water cut'], ['psv', 'relief', 'safety valve'], ['gor', 'gas-oil ratio', 'gas oil ratio'],
     ['aof', 'absolute open flow'], ['ipr', 'inflow performance'], ['dp', 'differential'], ['h2s', 'sour'], ['mmscfd', 'gas rate'],
@@ -293,7 +285,6 @@
   var PRESS = ['production pressure', 'fwhp', 'fthp', 'flowing pressure', 'tubing pressure', 'line pressure', 'export pressure', 'back pressure'];
   var _index = null;
   function low(s) { return String(s == null ? '' : s).toLowerCase(); }
-  // Only paired **bold** and `code` markup is stripped, so p* keeps its asterisk.
   function plain(s) {
     return String(s == null ? '' : s).replace(/\{\{([^|}]+)\|[^}]*\}\}/g, '$1').replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1').replace(/\[\[([^\]]+)\]\]/g, '$1')
       .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
@@ -387,7 +378,6 @@
         secName: s ? (SECTIONS.filter(x => x[0] === s)[0] || [0, ''])[1] : '', snippet: snippet(f.t, tm.concat(words)), score: h.sc };
     });
   }
-  // Marks found on the raw text, pieces escaped one by one (no mark inside an entity).
   function snippet(t, tm) {
     var l = low(t), at = -1, mk = [], out = '', pos = 0;
     tm.forEach(x => { var i = l.indexOf(x); if (i !== -1 && (at === -1 || i < at)) at = i; });
@@ -402,7 +392,6 @@
     return (a > 0 ? '…' : '') + out + esc(s.slice(pos)) + (a + 120 < t.length ? '…' : '');
   }
 
-  // — Page
   var _cur = 'clientinfo', _pending = null, _from = null, _view = null, _opener = null, _sel = -1, _results = [];
   var CSS = '<style>.help{--hb:1px solid var(--border)}' +
     '.help-bar{position:sticky;top:0;z-index:5;background:var(--bg0);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:6px 0 10px}' +
@@ -481,7 +470,6 @@
   function det(sum, body) { return body ? '<details class="help-det"><summary>' + sum + '</summary>' + body + '</details>' : ''; }
   function sub(t, list, o) { return arr(list).length ? '<h4>' + t + '</h4>' + ul(list, o) : ''; }
   function pb(t, v, o) { return v ? '<p><b>' + t + ':</b> ' + md(v, o) + '</p>' : ''; }
-  // o.worksheet: no answers or trainer notes (print).
   function exerciseHTML(x, i, o) {
     var tn = x.trainer || {};
     return secHTML('help-course-' + esc(x.id), (i + 1) + ' ' + md(x.title, o), pb('Goal', x.goal, o) + sub('Set-up', x.setup, o) +
@@ -638,7 +626,6 @@
     });
     var lb = byId('help_lb');
     if (lb) lb.addEventListener('close', () => { if (_opener && _opener.focus) _opener.focus(); _opener = null; });
-    // A failed screenshot becomes a caption box (§3.2).
     root.addEventListener('error', e => {
       var img = e.target;
       if (!img || !img.classList || !img.classList.contains('help-img')) return;
@@ -720,7 +707,6 @@
   var d0 = _doc();
   if (d0 && typeof d0.addEventListener === 'function') {
     d0.addEventListener('h2oil:pagechange', e => { syncHeader((e && e.detail && e.detail.page) || _cur); });
-    // Tokens follow the unit system and the decimal comma: re-render the open view (no focus move)
     var rerender = () => { if (_cur === 'help' && byId('help_root') && byId('help_main')) { _index = null; show(_view, true); } };
     d0.addEventListener('wts:unit-system-changed', rerender);
     d0.addEventListener('click', e => { var t = e.target; if (t && t.closest && t.closest('#wts_dec_comma')) rerender(); });

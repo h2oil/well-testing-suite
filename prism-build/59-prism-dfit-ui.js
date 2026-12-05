@@ -2638,6 +2638,14 @@
         return _rbox('Cross-check with Build-up Surveillance (provisional, tolerances assumed)', [_rrow('Build-up', (t.id || '—') + (t.date ? ' · ' + t.date : '')), _rrow('p_i / p*', r.p ? r.p.text : '—'), _rrow('k', r.k ? r.k.text : '—')],
             r.notes.map(function (n) { return _note(n); }).join(''));
     }
+    // 5.0 (audit dfit_buildup-14 / -8): k bounds as text — a closed range, or one-sided ("≥ k_lo" / "≤ k_hi"), never "between x and x"
+    function _kBoundsTxt(lo, hi, form) {
+        var L = _isNum(lo) && lo > 0, H = _isNum(hi) && hi > 0;
+        if (L && H) return form === 'verdict' ? 'between ' + _sig(lo, 3) + ' and ' + _sig(hi, 3) + ' md' : _sig(lo, 3) + ' – ' + _sig(hi, 3);
+        if (L) return form === 'verdict' ? 'at least ' + _sig(lo, 3) + ' md (no upper bound)' : '≥ ' + _sig(lo, 3);
+        if (H) return form === 'verdict' ? 'at most ' + _sig(hi, 3) + ' md (no lower bound)' : '≤ ' + _sig(hi, 3);
+        return null;
+    }
     function _acaHTML() {
         var run = _run(), A = run && run.aca;
         var html = '<div class="card"><div class="card-title">After-closure options</div><div class="fg">' + _select('options.aca.origin', 'Time origin') + _select('options.aca.tideRemove', 'Tide removal') + '</div>' +
@@ -2646,16 +2654,16 @@
         var b = A.brackets || {}, br = function (x) { return x ? _f(x[0], 0) + ' – ' + _f(x[1], 0) : '—'; };
         html += _rbox('After-closure summary', [_rrow('Regime', A.regimeSummary), _rrow('p_i (psia)', _f(A.pi && A.pi.value, 0) + ' (' + _lab(A.pi && A.pi.label, _kCal('pi')) + ')'),
                     _rrow('kh/μ (md·ft/cp)', A.kh ? _sig(A.kh.khmu, 3) : '—'), _rrow('k (md)', A.kh ? _sig(A.kh.k, 3) : (A.nolte && A.nolte.lin ? _sig(A.nolte.lin.k, 3) + ' (F_L line)' : '—')),
-                    _rrow('k bounds (md)', A.bounds ? _sig(A.bounds.kLo, 3) + ' – ' + _sig(A.bounds.kHi, 3) : '—')]);
+                    _rrow('k bounds (md)', (A.bounds && _kBoundsTxt(A.bounds.kLo, A.bounds.kHi)) || '—')]);
         html += _xcheckHTML();
         html += _table(['Bracket', 'Lower (psia)', 'Upper (psia)'], [['Cartesian', br(b.cart).split(' – ')[0], (br(b.cart).split(' – ')[1] || '—')], ['Impulse', br(b.imp).split(' – ')[0], (br(b.imp).split(' – ')[1] || '—')],
                     ['Derivative', br(b.deriv).split(' – ')[0], (br(b.deriv).split(' – ')[1] || '—')], ['Combined', br(b.combined).split(' – ')[0], (br(b.combined).split(' – ')[1] || '—')]], 'prism_dfit_brackets_tbl');
         if (A.pi && A.pi.label === 'high') html += _verdict(_kCal('pi') ? 'ok' : 'warn', 'p_i ' + _f(A.pi.value, 0) + ' psia, bracket ' + _f(A.pi.lo, 0) + '–' + _f(A.pi.hi, 0) + ' psia (' + _labLong('high', _kCal('pi')) + ').');
         else if (A.pi) html += _verdict('warn', 'p_i ' + _f(A.pi.value, 0) + ' psia, bracket ' + _f(A.pi.lo, 0) + '–' + _f(A.pi.hi, 0) + ' psia (' + _labLong(A.pi.label || 'low', _kCal('pi')) + ').');
-        if (!A.kh && A.bounds) html += _verdict('warn', 'Radial flow not reached: k between ' + _sig(A.bounds.kLo, 3) + ' and ' + _sig(A.bounds.kHi, 3) + ' md.');
+        if (!A.kh && A.bounds && _kBoundsTxt(A.bounds.kLo, A.bounds.kHi)) html += _verdict('warn', 'Radial flow not reached: k ' + _kBoundsTxt(A.bounds.kLo, A.bounds.kHi, 'verdict') + '.');
         (A.warnings || []).slice(0, 4).forEach(function (w) { if (w && w.text) html += _verdict(w.level === 'bad' ? 'bad' : 'warn', w.text); });
         var L = run.leak;
-        if (L && L.ok !== false) html += _rbox('Leak check', [_rrow('Verdict', L.verdict), _rrow('Leak rate (bbl/d)', _sig(L.qk, 3)), _rrow('Tolerance (bbl/d)', _sig(L.qkMax, 3))]);
+        if (L && L.ok !== false) html += _rbox('Leak check', [_rrow('Verdict', L.verdict === 'leak' ? 'possible leak (provisional — not verified against a published example)' : L.verdict), _rrow('Leak rate (bbl/d)', _sig(L.qk, 3)), _rrow('Tolerance (bbl/d)', _sig(L.qkMax, 3))]);
         html += _chart('dfitAcaLogLog', 240) + _chart('dfitFlowDim', 180) + _chart('dfitFL', 220) + _chart('dfitImpLin', 200) + _chart('dfitPiTraj', 200);
         html += _matchHTML(run);
         var c = _closureOf(run);
@@ -3055,7 +3063,9 @@
         rows.push(['Γ / CL', (_isNum(s.Gamma) ? _f(s.Gamma, 2) + ' psi/√min' : '—') + ' / ' + (_isNum(s.CL) ? _sig(s.CL, 3) + ' ft/√min (conditional)' : '—')]);
         rows.push([s.model === 'radial' ? 'R' : 'xf', _isNum(s.xf) ? _f(s.xf, 1) + ' ft (' + (s.model || '—') + ')' : (_isNum(s.R) ? _f(s.R, 1) + ' ft (radial)' : '—')]);
         rows.push(['p_i', s.pi && _isNum(s.pi.value) ? _f(s.pi.value, 0) + ' psia [' + _f(s.pi.lo, 0) + '–' + _f(s.pi.hi, 0) + '] (' + _lab(s.pi.label, _kCal('pi')) + ')' : '—']);
-        rows.push(['k', _isNum(s.khmu) ? 'kh/μ ' + _sig(s.khmu, 3) + ' md·ft/cp' : (_isNum(s.kLo) && _isNum(s.kHi) ? '[' + _sig(s.kLo, 3) + ', ' + _sig(s.kHi, 3) + '] md' : (_isNum(s.k) ? _sig(s.k, 3) + ' md' : '—'))]);
+        // 5.0 (audit dfit_buildup-8): the point k (as step ④ shows it) with the bounds beside it, one-sided when only one edge exists
+        var kbT = _kBoundsTxt(s.kLo, s.kHi);
+        rows.push(['k', _isNum(s.khmu) ? 'kh/μ ' + _sig(s.khmu, 3) + ' md·ft/cp' : (_isNum(s.k) && s.k > 0 ? _sig(s.k, 3) + ' md' + (kbT ? ' [' + kbT + ']' : '') : (kbT ? 'k ' + kbT + ' md' : '—'))]);
         rows.push(['Triage / grade', (s.triage || '—') + ' / ' + _gradeTxt(s.grade)]);
         if (!(_clCal(c.mode, c.label) && _kCal('isip') && _kCal('pi') && _kCal('grade'))) rows.push(['Labels', _clCal(c.mode, c.label) ? 'closure label calibrated; ISIP, p_i and grade ' + PROV : PROV]);
         var fr = run && run.frac && run.frac.chosen;

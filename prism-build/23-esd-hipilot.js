@@ -59,7 +59,14 @@
 //   4.8: gasModel 'real' (the page): V_inv(P) = V_std·(P_abs/Z)/P_std with Z
 //   from the shared DAK engine (WTS_gaspvt_z) at the section T and gas SG;
 //   the Hi-Pilot / RV suggestions are inverted on P/Z. The ideal fill time
-//   (shorter, the conservative bound) is reported alongside.
+//   is reported alongside. It is NOT always the conservative bound: below
+//   ≈ 2,000 psia Z < 1 makes the real-gas fill longer than the ideal one,
+//   above ≈ 2,500 psia Z > 1 makes it SHORTER (1.8–4.7× at 4,500–9,000 psig).
+//   5.0 (audit safety-esd-ideal-default-nonconservative-hp): no gasModel key =
+//   'governing' — both are evaluated and the SHORTER fill time (the
+//   conservative one) is used, so API callers that omit the key no longer
+//   get a non-conservative ideal-gas time at high pressure. 'ideal' and
+//   'real' are explicit choices (the page passes 'real').
 //
 //   Time to fill from HiPilot setting up to RD setting at backflow Q:
 //      t_fill = [V_inv(RD) − V_inv(HP)] / (Q · 1e6 / 86400)        [s]
@@ -298,12 +305,22 @@
         // inventory as P/Z with Z from the shared DAK engine (WTS_gaspvt_z, Sutton pseudo-criticals) at
         // the section temperature: V_inv(P) = V_std·(P_abs/Z)/P_std. Absent or 'ideal' = Z = 1 (as before).
         // Z < 1 puts more gas between the Hi-Pilot and the RV, so the real-gas fill time is longer than the
-        // ideal one; the ideal time is reported alongside (the conservative bound).
-        var zm = _zModel(inputs.gasModel, SG, T_use);
+        // ideal one at low pressure but SHORTER above ≈ 2,500 psia (Z > 1); the ideal time is reported
+        // alongside. 5.0: no gasModel key = 'governing' — the shorter (conservative) of the two.
+        var gmIn = inputs.gasModel, governing = (gmIn !== 'real' && gmIn !== 'ideal');
+        var zm = _zModel(governing ? 'real' : gmIn, SG, T_use);
+        var tFillIdeal = (V_std * (RD - HP) / P_STD) / (Q_MMscf * 1e6 / 86400);
+        var tFillReal = (zm.model === 'real') ? (V_std * (zm.m(RD + P_ATM) - zm.m(HP + P_ATM)) / P_STD) / (Q_MMscf * 1e6 / 86400) : null;
+        if (zm.model === 'real' && !isFinite(tFillReal)) {   // 5.0 integration (GUI sweep): Z outside the DAK range → ideal gas, said so
+            zm = _zModel('ideal', SG, T_use);
+            zm.note = 'Real-gas Z could not be evaluated at these pressures (outside the correlation range): the ideal-gas inventory is used.';
+        } else if (governing) {
+            if (zm.model === 'real' && !(tFillReal < tFillIdeal)) zm = _zModel('ideal', SG, T_use);
+            else if (zm.model !== 'real') zm.note = null;          // engine missing: ideal, as before (no note without a request)
+        }
         if (zm.note) result.notes.push(zm.note);
         var inv_HP = V_std * zm.m(HP + P_ATM) / P_STD;
         var inv_RD = V_std * zm.m(RD + P_ATM) / P_STD;
-        var tFillIdeal = (V_std * (RD - HP) / P_STD) / (Q_MMscf * 1e6 / 86400);
 
         // Backflow in scf/s (1 MMSCFD = 1e6 scf / 86400 s).
         var qScfS = Q_MMscf * 1e6 / 86400;
@@ -328,11 +345,17 @@
         result.marginSeconds                = margin;
         result.basis                        = bc;
         result.gasModel                     = zm.model;
+        result.gasModelBasis                = governing ? 'governing' : zm.model;   // 5.0: how the model was chosen
+        result.timeToReachRV_real_s         = tFillReal;
         result.zAtHiPilot                   = zm.z(HP + P_ATM);
         result.zAtRD                        = zm.z(RD + P_ATM);
         result.timeToReachRV_ideal_s        = tFillIdeal;
+        if (governing && zm.model === 'real') {
+            result.notes.push('Real-gas Z governs: above ≈ 2,500 psia Z > 1 makes the fill (' + tFill.toFixed(2)
+                + ' s) shorter than the ideal-gas time (' + tFillIdeal.toFixed(2) + ' s), so the shorter real-gas time is used.');
+        }
         if (zm.model === 'real' && pass && !(tFillIdeal > tResp)) {
-            result.notes.push('⚠ The pass rests on real-gas Z: with ideal gas (Z = 1, conservative) the RV is reached in '
+            result.notes.push('⚠ The pass rests on real-gas Z: with ideal gas (Z = 1) the RV is reached in '
                 + tFillIdeal.toFixed(2) + ' s, within the ' + tResp.toFixed(1) + ' s ESD response. Keep a margin or lower the Hi-Pilot.');
         }
 

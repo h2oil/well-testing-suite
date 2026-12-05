@@ -80,7 +80,19 @@ ctx.window.document = ctx.document;
 ctx.window.navigator = ctx.navigator;
 ctx.window.localStorage = ctx.localStorage;
 
-const src = fs.readFileSync(path.join(__dirname, '.tmp', 'wts-main.js'), 'utf8');
+// 5.0 Wave 0 (health-15): extract the main script from the built HTML here (a fresh checkout has no .tmp extract and a
+// stale one hid rebuilds); the extract is still written to .tmp/wts-main.js for `node --check`. `--main <file>` loads a given file.
+function extractMain() {
+  const mi = process.argv.indexOf('--main');
+  if (mi !== -1 && process.argv[mi + 1]) return fs.readFileSync(process.argv[mi + 1], 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'well-testing-app.html'), 'utf8');
+  const m = html.match(/<script>\s*\/\* ═+\s*WELL TESTING SUITE([\s\S]+?)<\/script>/);
+  if (!m) { console.error('[FAIL] main script not found in well-testing-app.html'); process.exit(1); }
+  const out = '/* ═══ WELL TESTING SUITE' + m[1];
+  try { fs.mkdirSync(path.join(__dirname, '.tmp'), { recursive: true }); fs.writeFileSync(path.join(__dirname, '.tmp', 'wts-main.js'), out, 'utf8'); } catch (e) {}
+  return out;
+}
+const src = extractMain();
 try {
   vm.runInContext(src, ctx, { filename: 'wts-main.js' });
   console.log('[ok] main script loaded without throwing');
@@ -269,6 +281,39 @@ checks.push(['window.WTS_gaspvt_z / _enthalpy / _isenthalpic (+ stats)',
 checks.push(['WTS_gaspvt_isenthalpic γ 0.65 110 °F 3014.7 → 1014.7 psia ≈ 41.42 °F', (() => {
   try { const r = win.WTS_gaspvt_isenthalpic({ sg: 0.65, p1: 3014.7, t1: 110, p2: 1014.7 }); return r.ok === true && Math.abs(r.t2 - 41.42) < 0.3; }
   catch (e) { return false; }
+})()]);
+// 5.0 Wave 0 (docs/V5-PLAN.md §3.9 items 2–3): every new 5.0 namespace exists — built, or a stub whose functions return
+// {ok:false, code:'NOT_BUILT'} and whose name is in window.__V5_STUBS (a warning here; the release gate needs the list empty).
+const V5_NS = {
+  WTS_testlog: ['compute', 'periods', 'validate', 'cleanup', 'reportModel', 'toPrism', 'toGasdeliv', 'toWpTests'],
+  WTS_uncert: ['combine', 'budget', 'perturb', 'reconcile'], WTS_import: ['map', 'detect', 'datum', 'gaugeDiff'],
+  WTS_methods: ['list', 'badge', 'render'], WTS_wp_integrity: ['compute', 'sustained', 'validateRec'],
+  WTS_store: ['init', 'get', 'put', 'list', 'remove', 'usage', 'getSync', 'migrate'], WTS_docx: ['build'],
+  WTS_audit: ['append', 'list', 'verify', 'chainHash'], PRiSM_rtaTC: ['stems', 'match', 'qc'], PRiSM_design: ['plan'],
+  PRiSM_matbal: ['oil', 'gas', 'aquifer']
+};
+checks.push(['5.0 namespaces present (built or Wave-0 stub) + PRiSM_runAsync + PRiSM_reportSectionsExtra', (() => {
+  const bad = Object.keys(V5_NS).filter((n) => !win[n] || !V5_NS[n].every((f) => typeof win[n][f] === 'function'));
+  if (typeof win.PRiSM_runAsync !== 'function') bad.push('PRiSM_runAsync');
+  if (!Array.isArray(win.PRiSM_reportSectionsExtra)) bad.push('PRiSM_reportSectionsExtra');
+  if (!(win.WTS_methods && Array.isArray(win.WTS_methods.queue || []))) bad.push('WTS_methods.queue');
+  if (bad.length) console.error('5.0 namespaces missing:', bad.join(', '));
+  return !bad.length;
+})()]);
+checks.push(['5.0 stubs answer NOT_BUILT and are listed in __V5_STUBS', (() => {
+  const stubs = Array.isArray(win.__V5_STUBS) ? win.__V5_STUBS : [];
+  const bad = Object.keys(V5_NS).filter((n) => win[n] && win[n].NOT_BUILT && stubs.indexOf(n) === -1);
+  const nb = win.WTS_testlog && win.WTS_testlog.NOT_BUILT ? win.WTS_testlog.compute() : { code: 'NOT_BUILT' };
+  if (stubs.length) console.warn('[warn] 5.0 Wave-0 stubs still in the build (release gate needs none): ' + stubs.join(', '));
+  return !bad.length && nb.code === 'NOT_BUILT';
+})()]);
+checks.push(['WTS_calcRegistry.testlog in "Well Test & Flowlines"', !!(win.WTS_calcRegistry && win.WTS_calcRegistry.testlog &&
+  win.WTS_calcRegistry.testlog.group === 'Well Test & Flowlines' && typeof win.WTS_calcRegistry.testlog.render === 'function')]);
+checks.push(['WTS_baseConditions.patm (no key → page default) + WTS_units.unitTable + WTS_wells.meta', (() => {
+  try {
+    const B = win.WTS_baseConditions, r = B && B.patm && B.patm.resolve(14.7);
+    return !!r && r.psia === 14.7 && r.fromSetting === false && typeof win.WTS_units.unitTable === 'function' && typeof win.WTS_wells.meta === 'function';
+  } catch (e) { return false; }
 })()]);
 // v3.2 Chemical Injection engine (49-calc-cheminj.js): window.WTS_cheminj namespace + WTS_cheminj_compute
 checks.push(['window.WTS_cheminj engines + WTS_cheminj_compute (function)',

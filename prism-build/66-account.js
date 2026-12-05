@@ -394,6 +394,7 @@
       // the optional profile (sign-up step, provider consent step, Account page): two columns, one at phone width
       '.acct-pf-set{border:1px solid var(--border,#444);border-radius:8px;padding:6px 12px 12px;margin:12px 0}.acct-pf-set legend{font-size:13px;font-weight:600;padding:0 4px;color:var(--text,#eee)}',
       '.acct-pf-set .acct-note{margin:2px 0 4px}',
+      '.acct-pf-det{margin:10px 0}.acct-pf-det>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text,#eee);min-height:32px;display:flex;align-items:center;gap:6px}.acct-pf-det[open]>summary{margin-bottom:0}',
       '.acct-pf{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.acct-pf .acct-pf-fullName{grid-column:1 / -1}',
       '.acct-pf label{display:block;margin:10px 0 4px;font-size:13px;color:var(--text2,#ccc)}.acct-opt{color:var(--text3,#999);font-weight:400;font-size:12px}',
       '.acct-pf input,.acct-pf select{width:100%;box-sizing:border-box;font-size:16px;min-height:40px;padding:8px 10px;border-radius:6px;border:1px solid var(--border,#555);background:var(--bg,#111);color:var(--text,#eee)}',
@@ -784,8 +785,11 @@
     setTitle('Create your account');
     b.innerHTML =
       '<p>You are creating a new account for <b>' + esc(dlg.email) + '</b>. Already have an account with another address? Cancel and sign in with it.</p>' +
+      // 5.0 (B8, audit accounts-6): the optional profile is collapsed by default (open when it already holds a value), so the
+      // consent box and Create stay on the first screen at 1280×800
+      '<details class="acct-pf-det" id="acct_su_det"' + (_pfHasValue(dlg.profile) ? ' open' : '') + '><summary>About you <span class="acct-opt">(optional — add it now or later on the Account page)</span></summary>' +
       '<fieldset class="acct-pf-set"><legend>About you <span class="acct-opt">(optional)</span></legend><p class="acct-note" id="acct_pf_note">' + esc(PROFILE_NOTE) + '</p>' +
-      profileFormHtml('acct_su', dlg.profile, { countryHint: data.countryHint }) + '</fieldset>' +
+      profileFormHtml('acct_su', dlg.profile, { countryHint: data.countryHint }) + '</fieldset></details>' +
       '<label class="acct-tick"><input type="checkbox" id="acct_consent_ok"><span>I am 18 or over. I accept the <a href="terms.html" target="_blank" rel="noopener" id="acct_terms_link">Terms of Use</a> (version ' + esc(dlg.consent.terms) + ') and have read the <a href="privacy.html" target="_blank" rel="noopener" id="acct_privacy_link">Privacy notice</a> (version ' + esc(dlg.consent.privacy) + ').</span></label>' +
       '<p class="acct-note">Your account and projects are stored encrypted in the United States (larger project files in the EU). You can export everything or delete your account at any time.</p>' +
       '<div class="acct-btns"><button type="button" class="btn btn-primary" id="acct_create">Create account</button>' +
@@ -919,6 +923,7 @@
       return np;
     }, handleError);
   }
+  function _pfHasValue(p) { if (!p || typeof p !== 'object') return false; for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k) && p[k] != null && String(p[k]).trim() !== '') return true; return false; }
   var PROFILE_NOTE = 'All optional. It helps us support you and understand who uses the app; you can change or clear it on the Account page at any time.';
 
   // openSignIn(opts) → Promise<state|null>: resolves with the state once signed in, null when the dialog is closed.

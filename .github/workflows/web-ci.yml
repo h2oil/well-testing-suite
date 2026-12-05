@@ -1,7 +1,8 @@
 name: Web app checks
 
-# Gate for the web app (audit health-02): syntax of the built main script, the smoke test, the Help and publish
-# checks, the iOS www sync, the host calcWTS golden and the acceptance tests on the built HTML in 4 shards.
+# Gate for the web app (audit health-02 / health-10): rebuild-and-diff of the built HTML against its sources, syntax of the
+# built main script, the smoke test, the Help and publish checks, the iOS www sync, the host calcWTS golden, the bundle-size
+# budget and the acceptance tests on the built HTML in 4 shards. ios-sync.yml runs only after this workflow passed on master.
 # Read-only: no secrets, no deploy, nothing is committed or pushed.
 
 on:
@@ -14,9 +15,11 @@ on:
 permissions:
   contents: read
 
+# One run per commit (health-10: the same SHA ran three times — push to Dev, push to master, the pull request): a later run of the
+# same SHA cancels the earlier one; master runs are never cancelled by a different commit.
 concurrency:
-  group: web-ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  group: web-ci-${{ github.sha }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -31,24 +34,21 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Syntax check of the extracted main script
-        run: |
-          mkdir -p prism-build/.tmp
-          node -e "
-          const fs = require('fs');
-          const html = fs.readFileSync('well-testing-app.html', 'utf8');
-          const m = html.match(/<script>\s*\/\* ═+\s*WELL TESTING SUITE([\s\S]+?)<\/script>/);
-          if (!m) { console.error('main script not found'); process.exit(1); }
-          fs.writeFileSync('prism-build/.tmp/wts-main.js', '/* ═══ WELL TESTING SUITE' + m[1], 'utf8');
-          "
-          node --check prism-build/.tmp/wts-main.js
+      - name: The built HTML is the build of its sources (rebuild and diff)
+        run: node --max-old-space-size=4096 prism-build/rebuild-check.js
 
-      - name: Smoke test
+      - name: Smoke test (extracts the main script itself into prism-build/.tmp)
         run: node --max-old-space-size=4096 prism-build/smoke-test.js
+
+      - name: Syntax check of the extracted main script
+        run: node --check prism-build/.tmp/wts-main.js
+
+      - name: Bundle-size and startup budget (perf-baseline.json; startup fails only when both the ratio and the best time exceed the baseline)
+        run: node --max-old-space-size=4096 prism-build/perf-budget.js --runs 3
 
       - name: Help screenshots and manifest (no browser)
         # --check needs a 6144 MB heap (it runs out at 4096)
-        run: node --max-old-space-size=6144 prism-build/help-shots.js --check
+        run: node --max-old-space-size=8192 prism-build/help-shots.js --check   # 5.0: ≈ 6.5 GB measured (harness apps retain ≈ 35 MB each)
 
       - name: User guide is up to date
         run: node prism-build/build-user-guide.js --check
@@ -86,5 +86,5 @@ jobs:
           node-version: '22'
       - name: accept-test --html --integration (one file per worker process)
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=8192   # 5.0: help-shots.test.js spawns help-shots --check (≈ 6.5 GB)
         run: node prism-build/accept-test.js --html --integration --shard ${{ matrix.shard }}/4 --workers 1

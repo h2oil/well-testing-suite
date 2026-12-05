@@ -61,7 +61,15 @@
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
-    var P_ATM = 14.696, RANKINE = 459.67;
+    var RANKINE = 459.67;
+    // site atmospheric pressure (5.0 Wave 0 setting) or an explicit input; null = none (legacy constants)
+    function _patmOf(i) {
+        var v = i && i.patm !== undefined && i.patm !== null && i.patm !== '' ? Number(i.patm) : NaN;
+        if (_fin(v) && v >= 4 && v <= 16) return v;
+        var B = G.WTS_baseConditions;
+        try { if (B && B.patm && typeof B.patm.get === 'function') { var g = B.patm.get(); if (_fin(g)) return g; } } catch (e) {}
+        return null;
+    }
     var NB = 6;                           // bottle rows in the sample table
 
     // ── Helpers ──────────────────────────────────────────────────────
@@ -89,16 +97,17 @@
     // ── Pure compute ─────────────────────────────────────────────────
 
     // Standing (1947) separator oil: Rs, Bo and shrinkage at separator p (psig), T (°F).
-    function standing(psepPsig, tF, api, sg) {
+    function standing(psepPsig, tF, api, sg, patm) {
         var go = 141.5 / (api + 131.5);
-        var Rs = sg * Math.pow(((psepPsig + 14.7) / 18.2 + 1.4) * Math.pow(10, 0.0125 * api - 0.00091 * tF), 1.2048);
+        var Rs = sg * Math.pow(((psepPsig + (_fin(patm) ? patm : 14.7)) / 18.2 + 1.4) * Math.pow(10, 0.0125 * api - 0.00091 * tF), 1.2048);
         var F = Rs * Math.sqrt(sg / go) + 1.25 * tF;
         var Bo = 0.9759 + 0.00012 * Math.pow(Math.max(F, 0), 1.2);
         return { Rs: Rs, F: F, Bo: Bo, S: 1 / Bo, go: go };
     }
 
     // Z at separator conditions: 46-calc-gaspvt (Sutton + DAK) or host AGA-3 (Standing + DAK).
-    function zAt(sg, pPsia, tF, co2, h2s, n2) {
+    function zAt(sg, pPsia, tF, co2, h2s, n2, patm) {
+        var P_ATM = _fin(patm) ? patm : 14.696;
         if (typeof G.WTS_gaspvt_compute === 'function') {
             var r = G.WTS_gaspvt_compute({ sg: sg, p: pPsia, t: tF, co2: co2, h2s: h2s, n2: n2 });
             if (r && r.ok) return { z: r.z, src: 'Sutton + DAK (Gas PVT)' };
@@ -107,7 +116,7 @@
         if (typeof G.WTS_aga3_compute === 'function') {
             // Only Z is used; the orifice geometry is a placeholder the Z does not depend on.
             // sgBasis 'ideal': the gravity here is the same M/M_air gravity Gas PVT takes.
-            var a = G.WTS_aga3_compute({ D: 4, d: 2, hw: 50, Ps: pPsia - P_ATM, TfF: tF, SG: sg, sgBasis: 'ideal', co2: co2, h2s: h2s, n2: n2 });
+            var a = G.WTS_aga3_compute({ D: 4, d: 2, hw: 50, Ps: pPsia - P_ATM, TfF: tF, SG: sg, sgBasis: 'ideal', co2: co2, h2s: h2s, n2: n2, Patm: P_ATM });
             if (a && a.ok) return { z: a.Z, src: 'Standing + DAK (AGA-3)' };
         }
         return { z: NaN, err: 'No Z-factor engine is loaded; type the Z-factors.' };
@@ -163,16 +172,19 @@
         if (!(_fin(sgL) && sgL >= 0.55 && sgL <= 2)) err('sgLab', 'Laboratory gas gravity must be between 0.55 and 2.0 (or blank with gas bottle gravities entered).');
         if (errors.length) return { ok: false, errors: errors, bad: bad, keys: keys };
 
+        // 5.0 (L2, metering-i05): the site atmospheric pressure (WTS_baseConditions.patm, job key wts_site_patm) when it is set, or
+        // i.patm; no setting = the 4.8 constants (14.696 psia here, 14.7 in the Standing correlation) — results unchanged
+        var PA = _patmOf(i), siteP = PA !== null, P_ATM = siteP ? PA : 14.696;
         var psepA = psep + P_ATM, tsepR = tsep + RANKINE;
 
         // Z-factors at the meter (separator) conditions.
         var zFsrc = 'input', zLsrc = 'input';
-        if (!_fin(zF)) { var a = zAt(sgF, psepA, tsep, 0, 0, 0); zF = a.z; zFsrc = a.src; if (!_fin(zF)) { err('zField', 'Field Z could not be computed: ' + (a.err || '') + ' Type the Z-factor.'); } }
-        if (!_fin(zL)) { var b2 = zAt(sgL, psepA, tsep, co2, h2s, n2); zL = b2.z; zLsrc = b2.src; if (!_fin(zL)) { err('zLab', 'Laboratory Z could not be computed: ' + (b2.err || '') + ' Type the Z-factor.'); } }
+        if (!_fin(zF)) { var a = zAt(sgF, psepA, tsep, 0, 0, 0, P_ATM); zF = a.z; zFsrc = a.src; if (!_fin(zF)) { err('zField', 'Field Z could not be computed: ' + (a.err || '') + ' Type the Z-factor.'); } }
+        if (!_fin(zL)) { var b2 = zAt(sgL, psepA, tsep, co2, h2s, n2, P_ATM); zL = b2.z; zLsrc = b2.src; if (!_fin(zL)) { err('zLab', 'Laboratory Z could not be computed: ' + (b2.err || '') + ' Type the Z-factor.'); } }
         if (errors.length) return { ok: false, errors: errors, bad: bad, keys: keys };
 
         // Shrinkage.
-        var st = standing(psep, tsep, api, sgL);
+        var st = standing(psep, tsep, api, sgL, siteP ? P_ATM : undefined);
         var S = shrM === 'user' ? shrU : st.S, Bsep = 1 / S;
 
         // Gas-rate correction (AGA-3: q ∝ Fgr·Fpv; Fgr = 1/√G, Fpv = 1/√Z).
@@ -248,7 +260,7 @@
         var fails = checks.filter(function (c) { return c.level === 'bad'; }).length;
         var warns = checks.filter(function (c) { return c.level === 'warn'; }).length;
         return {
-            ok: true, meter: meter, psep: psep, psepA: psepA, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
+            ok: true, meter: meter, psep: psep, psepA: psepA, patm: P_ATM, patmFromSite: siteP, tsep: tsep, api: api, sgField: sgF, sgLab: sgL, sgLabSrc: sgLabSrc,
             co2: co2, h2s: h2s, n2: n2, zField: zF, zLab: zL, zFieldSrc: zFsrc, zLabSrc: zLsrc,
             fpvField: fpvF, fpvLab: fpvL, fgrRatio: fgrRatio, fpvRatio: fpvRatio, corr: corr, gasCorrPct: gasCorrPct,
             qGas: qg, qGasCorr: qgc, qOil: qo, oilBasis: basis, qOilSep: qoSep, qOilST: qoST,
@@ -269,7 +281,8 @@
         sq_psep: 'pressureG', sq_tsep: 'temperature', sq_api: 'api', sq_sgf: 'sg', sq_sgl: 'sg',
         sq_co2: 'percent', sq_h2s: 'percent', sq_n2: 'percent',
         sq_qg: 'gasRateSmall', sq_qo: 'liquidRate',
-        sq_tolo: 'percent', sq_tols: 'percent', sq_told: 'percent'
+        sq_tolo: 'percent', sq_tols: 'percent', sq_told: 'percent',
+        sq_mpo: 'liquidRate', sq_mpw: 'liquidRate', sq_sqw: 'liquidRate', sq_mpg: 'gasRateSmall', sq_btm: 'temperature', sq_btl: 'temperature', sq_bpm: 'pressureBase', sq_bpl: 'pressureBase'
     };
     for (var bi = 1; bi <= NB; bi++) { UNITS['sq_bpo' + bi] = 'pressureG'; UNITS['sq_bto' + bi] = 'temperature'; UNITS['sq_bps' + bi] = 'pressureG'; UNITS['sq_bsg' + bi] = 'sg'; }
     var IDS = {
@@ -413,7 +426,7 @@
                 var ids = m ? ['sq_bpo' + m[1], 'sq_bto' + m[1], 'sq_bps' + m[1], 'sq_bsg' + m[1]] : [IDS[k]];
                 ids.forEach(function (id) { var el = _byId(id); if (el && el.classList && (!m || String(el.value).trim() !== '')) el.classList.add('input-err'); });
             }
-            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); }
+            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('sq_unc'); if (unc0) unc0.innerHTML = '';
             return r;
         }
         G.WTS_state.sepqc = {
@@ -423,9 +436,129 @@
             fails: r.fails, warns: r.warns, ts: Date.now()
         };
         if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
+        // 5.0 (L2): the rate-uncertainty box sits beside the results (#sq_unc), so the result tables above are unchanged
+        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r);
         return r;
     }
     G.calcSepQC = function () { return _canon(_calcImpl); };
+
+    // ── 5.0 (L2, docs/V5-PLAN.md §4.2): rate uncertainty, GOR ±U95, multiphase meter reconciliation, standard conditions, drift ──
+    // Screening estimates (WTS_uncert, looked up at call time; provisional, display only — no result above depends on them).
+    var _agaBudget = null;      // last orifice budget from the saved AGA-3 page inputs (button "From the AGA-3 page")
+    var AGA_IDS = { D: 'a_pD', d: 'a_oD', hw: 'a_dP', Ps: 'a_Ps', TfF: 'a_Tf', SG: 'a_SG', sgBasis: 'a_sgb', co2: 'a_CO2', h2s: 'a_H2S', n2: 'a_N2', Z: 'a_Z',
+        TbF: 'a_Tb', Pb: 'a_Pb', tap: 'a_tap', Patm: 'a_Patm', mu: 'a_mu', k: 'a_k', pc: 'a_pc' };
+    var AGA_U = { Cd: 'sq_ua_cd', Y: 'sq_ua_y', d: 'sq_ua_d', D: 'sq_ua_dd', dP: 'sq_ua_dp', P: 'sq_ua_p', T: 'sq_ua_t', G: 'sq_ua_g', Z: 'sq_ua_z' };
+    function _uncCardHtml() {
+        var D = (G.WTS_uncert && G.WTS_uncert.DEFAULT_U && G.WTS_uncert.DEFAULT_U.gas) || { Cd: 0.44, Y: 0.03, d: 0.05, D: 0.25, dP: 0.5, P: 0.5, T: 0.25, G: 0.6, Z: 0.1 };
+        var h = '<div class="card"><div class="card-title">Rate Uncertainty and Meter Reconciliation</div><div class="fg">' +
+            _fg('sq_ugas', 'Gas rate uncertainty U95 (%)', '0.66') +
+            _fg('sq_uoil', 'Oil rate uncertainty U95 (%)', '1.0') +
+            _fg('sq_mpo', 'Multiphase meter oil rate (BPD, optional)', '', ' placeholder="blank = skip"') +
+            _fg('sq_mpw', 'Multiphase meter water rate (BPD, optional)', '', ' placeholder="blank = skip"') +
+            _fg('sq_mpg', 'Multiphase meter gas rate (MSCFD, optional)', '', ' placeholder="blank = skip"') +
+            _fg('sq_mpu', 'Multiphase meter uncertainty U95 (%)', '5') +
+            _fg('sq_sqw', 'Separator water rate (BPD, optional)', '', ' placeholder="blank = skip"') +
+            _fg('sq_uw', 'Separator water rate uncertainty U95 (%)', '2') +
+            _fg('sq_mpprev', 'Oil bias at the previous verification (%, optional)', '', ' placeholder="blank = skip"') +
+            _fg('sq_mpdays', 'Days since that verification', '', ' placeholder="blank = skip"') +
+            _fg('sq_btm', 'Meter base temperature (°F)', '60') +
+            _fg('sq_bpm', 'Meter base pressure (psia)', '14.696') +
+            _fg('sq_btl', 'Laboratory (PVT report) standard temperature (°F)', '60') +
+            _fg('sq_bpl', 'Laboratory standard pressure (psia)', '14.696') +
+            '</div><div class="card-title" style="margin-top:8px">Orifice gas budget inputs (U95 %, your judgement)</div><div class="fg">' +
+            _fg('sq_ua_cd', 'Cd', String(D.Cd)) + _fg('sq_ua_y', 'Y (expansion factor)', String(D.Y)) + _fg('sq_ua_d', 'd (bore)', String(D.d)) +
+            _fg('sq_ua_dd', 'D (pipe ID)', String(D.D)) + _fg('sq_ua_dp', 'ΔP (differential)', String(D.dP)) + _fg('sq_ua_p', 'P (static, absolute)', String(D.P)) +
+            _fg('sq_ua_t', 'T (flowing, absolute)', String(D.T)) + _fg('sq_ua_g', 'G (gas gravity)', String(D.G)) + _fg('sq_ua_z', 'Z (flowing)', String(D.Z)) +
+            '</div><div class="btn-row"><button class="btn btn-secondary" id="sq_uaga" type="button">Gas from the AGA-3 page</button>' +
+            '<button class="btn btn-secondary" id="sq_upv" type="button">Oil from Meter Proving</button></div>' +
+            '<div class="info-bar" id="sq_umsg" style="margin-top:8px">Screening estimate: the input uncertainties are your judgement. The orifice budget perturbs the AGA-3 calculation of the saved AGA-3 page inputs.</div></div>';
+        return h;
+    }
+    function _uncInputs() {
+        return { ugas: _num('sq_ugas'), uoil: _num('sq_uoil'), mpo: _num('sq_mpo'), mpw: _num('sq_mpw'), mpg: _num('sq_mpg'), mpu: _num('sq_mpu'),
+            sqw: _num('sq_sqw'), uw: _num('sq_uw'), prev: _num('sq_mpprev'), days: _num('sq_mpdays'),
+            btm: _num('sq_btm'), bpm: _num('sq_bpm'), btl: _num('sq_btl'), bpl: _num('sq_bpl') };
+    }
+    function _uncHtml(r) {
+        var U = G.WTS_uncert;
+        if (!U || U.NOT_BUILT || typeof U.budget !== 'function') return '';
+        var x = _uncInputs(), st = { label: U.LABEL, verified: false };
+        var gor = U.budget({ basis: 'gor', inputs: { gas_pct: x.ugas, oil_pct: x.uoil } });
+        st.gor = gor;
+        var Q = function (v) { return _u(v, 'gasRateSmall', 1, 'MSCFD', 1); }, L = function (v) { return _u(v, 'liquidRate', 1, 'BPD', 2); };
+        var pm = function (v, pct, f) { return _fin(v) && _fin(pct) ? f(v) + ' ± ' + f(Math.abs(v) * pct / 100) + ' (' + _fmt(pct, 2) + ' %)' : '—'; };
+        var h = '<div class="rbox"><div class="rbox-title">Rate Uncertainty (screening estimate)</div>';
+        if (!gor.ok) h += _bad(_esc(gor.errors[0] || 'Uncertainty inputs are not valid.'));
+        else {
+            var gorV = r.gorSTCorr;
+            h += _row('Gas rate (laboratory-corrected)', pm(r.qGasCorr, x.ugas, Q)) +
+                _row('Oil rate (' + (r.oilBasis === 'st' ? 'stock tank' : 'separator') + ')', pm(r.oilBasis === 'st' ? r.qOilST : r.qOilSep, x.uoil, L)) +
+                _row('Stock-tank GOR (laboratory-corrected)', pm(gorV, gor.U95_pct, function (v) { return _u(v, 'gor', 0, 'scf/bbl', 1); })) +
+                U.tableHtml(gor);
+            if (_agaBudget && _agaBudget.ok) {
+                st.gas = _agaBudget;
+                h += _row('Orifice gas budget (AGA-3 page inputs)', _fmt(_agaBudget.U95_pct, 3) + ' % at ' + Q(_agaBudget.Qmscfd)) + U.tableHtml(_agaBudget) +
+                    (_agaBudget.warnings || []).filter(function (w) { return w.code === 'PERTURB_CLAMP'; }).slice(0, 1).map(function (w) { return _warn(_esc(w.msg)); }).join('');
+            }
+            h += _warn('Screening estimate — input uncertainties are your judgement; gas and oil combined as independent (shared separator P / T not modelled); provisional — not verified against a published example.');
+        }
+        // multiphase meter vs separator
+        var mp = {}, sp = {};
+        if (_fin(x.mpo)) { mp.oil_stbd = x.mpo; sp.oil_stbd = r.oilBasis === 'st' ? r.qOilST : r.qOilSep; }
+        if (_fin(x.mpg)) { mp.gas_mscfd = x.mpg; sp.gas_mscfd = r.qGasCorr; }
+        if (_fin(x.mpw) && _fin(x.sqw)) { mp.water_bwpd = x.mpw; sp.water_bwpd = x.sqw; }
+        if (Object.keys(mp).length) {
+            mp.U95_pct = x.mpu; sp.u = { oil: x.uoil, gas: x.ugas, water: x.uw };
+            var rc = U.reconcile({ mpfm: mp, sep: sp, previous: _fin(x.prev) && _fin(x.days) ? { phase: 'oil', bias_pct: x.prev, days: x.days } : null });
+            st.reconcile = rc;
+            h += '<div class="rbox-title" style="margin-top:8px">Multiphase Meter vs Separator</div>';
+            if (!rc.ok) h += _bad(_esc(rc.errors[0]));
+            else {
+                h += _tbl(['Phase', 'Multiphase meter', 'Separator', 'Bias (%)', 'En', 'Verdict'], rc.phases.map(function (p) {
+                    var f = p.phase === 'gas' ? Q : L;
+                    return [p.phase, f(p.mpfm), f(p.sep), _fin(p.bias_pct) ? _fmt(p.bias_pct, 2) : '—', _fmt(p.En, 3), p.verdict];
+                }));
+                rc.phases.forEach(function (p) { h += (p.verdict === 'consistent' ? _ok : _warn)(p.phase.charAt(0).toUpperCase() + p.phase.slice(1) + ': |En| = ' + _fmt(Math.abs(p.En), 2) + (p.verdict === 'consistent' ? ' ≤ 1, consistent within the stated uncertainties.' : ' > 1, the meters disagree beyond their stated uncertainties.')); });
+                if (rc.drift) h += _row('Oil bias drift since the previous verification', _fmt(rc.drift.per_day_pct, 3) + ' %/day (' + _fmt(rc.drift.from_pct, 2) + ' → ' + _fmt(rc.drift.to_pct, 2) + ' % in ' + _fmt(rc.drift.days, 0) + ' days)');
+            }
+        }
+        // standard conditions: meter base vs PVT report
+        var bc = U.baseCheck({ meter: { TbF: x.btm, Pb: x.bpm }, lab: { TbF: x.btl, Pb: x.bpl } });
+        st.base = bc;
+        if (bc.ok) h += _row('Meter → laboratory standard volume factor', _fmt(bc.factor, 5) + ' (' + (bc.pct >= 0 ? '+' : '') + _fmt(bc.pct, 3) + ' %)') +
+            (bc.level === 'ok' ? _ok('Meter and laboratory standard conditions agree within 0.1 %.') : _warn('Meter and laboratory standard conditions differ by ' + _fmt(Math.abs(bc.pct), 2) + ' %: refer the gas volumes to one base before recombination.'));
+        h += '</div>';
+        G.WTS_state.uncert = G.WTS_state.uncert || {};
+        G.WTS_state.uncert.sepqc = st;
+        return h;
+    }
+    // "Gas from the AGA-3 page": orifice budget of the saved AGA-3 page inputs (canonical imperial in the autosave record)
+    G.sepqcGasFromAga3 = function () {
+        var U = G.WTS_uncert, msg = _byId('sq_umsg'), src = null;
+        try { var rec = G.localStorage ? JSON.parse(G.localStorage.getItem('wts_page_aga3') || 'null') : null; if (rec && rec.f) src = rec.f; } catch (e) { src = null; }
+        if (!U || U.NOT_BUILT || typeof U.budget !== 'function') { if (msg) msg.textContent = 'The uncertainty engine is not loaded.'; return false; }
+        if (!src) { if (msg) msg.textContent = 'No saved AGA-3 inputs found: open the AGA-3 Orifice Gas page and calculate first.'; return false; }
+        var inp = {};
+        Object.keys(AGA_IDS).forEach(function (k) { var v = src[AGA_IDS[k]]; if (v !== undefined && v !== null && String(v).trim() !== '') inp[k] = /^(sgBasis|tap|pc)$/.test(k) ? String(v) : Number(v); });
+        var u = {};
+        _canon(function () { Object.keys(AGA_U).forEach(function (k) { var v = _num(AGA_U[k]); if (_fin(v)) u[k] = v; }); });
+        var b = U.budget({ basis: 'orifice-gas', inputs: inp, u_pct: u });
+        _agaBudget = b;
+        if (!b.ok) { if (msg) msg.textContent = 'The AGA-3 budget failed: ' + (b.errors[0] || 'check the AGA-3 page inputs') + '.'; return false; }
+        var el = _byId('sq_ugas'); if (el) el.value = String(Math.round(b.U95_pct * 1000) / 1000);
+        if (msg) msg.textContent = 'Gas U95 ' + _fmt(b.U95_pct, 3) + ' % from the orifice budget of the saved AGA-3 inputs (' + _fmt(b.Qmscfd, 1) + ' MSCFD).';
+        G.calcSepQC();
+        return true;
+    };
+    // "Oil from Meter Proving": the liquid-meter budget of the Meter Proving page (WTS_state.uncert.proving, when calculated)
+    G.sepqcOilFromProving = function () {
+        var s = G.WTS_state && G.WTS_state.uncert && G.WTS_state.uncert.proving, msg = _byId('sq_umsg');
+        if (!s || !s.ok) { if (msg) msg.textContent = 'No Meter Proving budget yet: open Meter Proving & NSV and calculate first.'; return false; }
+        var el = _byId('sq_uoil'); if (el) el.value = String(Math.round(s.U95_pct * 1000) / 1000);
+        if (msg) msg.textContent = 'Oil U95 ' + _fmt(s.U95_pct, 3) + ' % from the Meter Proving liquid-meter budget.';
+        G.calcSepQC();
+        return true;
+    };
 
     function _pageHtml() {
         var h = '<div id="sq_root"><div class="cols-2"><div style="min-width:0">';
@@ -482,7 +615,8 @@
             '<div class="info-bar" style="margin-top:12px">A row is used when it has an opening pressure, a saturation pressure or a gas gravity. ' +
             'Oil bottles: opening and saturation pressures at separator temperature. Gas bottles: opening pressure at the stated temperature.</div>' +
             '<div class="btn-row"><button class="btn btn-primary" id="sq_calc" onclick="calcSepQC()">Calculate</button></div></div>';
-        h += '</div><div style="min-width:0"><div id="sq_res"></div></div></div></div>';
+        h += _uncCardHtml();
+        h += '</div><div style="min-width:0"><div id="sq_res"></div><div id="sq_unc"></div></div></div></div>';
         return h;
     }
 
@@ -497,6 +631,10 @@
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
                 if (e && e.target && /^sq_/.test(e.target.id || '')) G.calcSepQC();
+            });
+            root.addEventListener('click', function (e) {
+                var id = e && e.target && e.target.id;
+                if (id === 'sq_uaga') G.sepqcGasFromAga3(); else if (id === 'sq_upv') G.sepqcOilFromProving();
             });
         }
         G.calcSepQC();

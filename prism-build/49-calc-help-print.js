@@ -27,7 +27,6 @@ function files(){
 }
 if(G.WTS_helpManifest&&!G.WTS_helpManifest.files)G.WTS_helpManifest.files=files();
 function withFiles(F,fn){var M=G.WTS_helpManifest;G.WTS_helpManifest={files:F};try{return fn();}finally{G.WTS_helpManifest=M;}}
-// chapters (start, groups, simulator, scenarios), numbers N.M, link targets
 function plan(){
   var c=C(),P={ch:[],x:{},num:{}},n=0;
   var ch=(kind,t,e)=>{var o=Object.assign({kind:kind,t:t,n:++n,id:'bk-ch-'+n,sec:[]},e);P.ch.push(o);P.x[kind]=[CH+o.n,o.id];return o;};
@@ -45,7 +44,6 @@ function plan(){
   P.x.glossary=[AP+'B','bk-app-b'];P.x.faq=[AP+'D','bk-app-d'];
   return P;
 }
-// [[links]] → "label (see Chapter N.M)"; route#sec → its anchor if in the book
 var BTN=/<button type="button" class="help-a" data-help-go="([^"]*)"(?: data-help-sec="([^"]*)")?(?: aria-current="true")?>([\s\S]*?)<\/button>/g;
 var links=(h,P,bk)=>h.replace(BTN,(m,r,s,l)=>{
   var t=P.x[r==='course'&&s?EK(s):KIND[r]||nr(r)];
@@ -64,7 +62,6 @@ function chapter(o,x){
   else b=c.scenarios.length?list('scenarios',x):note('Field scenarios are');
   return chap(o.id,o.n+' '+o.t,b);
 }
-// exercises (worksheets), then all answers, then all trainer notes (§5.2)
 var TN=[['Duration','duration'],['Fault to inject','fault'],['A good response','good'],['Common mistakes','mistakes',1],['Debrief questions','debrief',1]];
 function course(o,k){
   var x=EX(k),ul=l=>'<ul><li>'+l.map(s=>md(s,o)).join('</li><li>')+'</li></ul>',z=(t,f)=>'<h3>'+t+'</h3>'+x.map((e,i)=>'<h4>'+(i+1)+' '+md(e.title,o)+'</h4>'+f(e,e.trainer||{})).join('\n');
@@ -88,7 +85,6 @@ function front(P){
     P.ch.map(c=>a(c.id,c.n+' '+c.t)+(c.sec.length?'<ol>'+c.sec.map(s=>a(s[0],s[1])+'</li>').join('')+'</ol>':'')+'</li>\n').join('')+
     P.app.map(x=>a('bk-app-'+x[0].toLowerCase(),AP+x[0]+' '+x[1])+'</li>\n').join('')+'</ol></nav></section>\n';
 }
-// quick card: purpose, steps, inputs, verdicts; at most cardShot
 function card(r,o){
   var c=C(),g=c.guides[r],cs=g&&g.cardShot;
   if(!g)return '';
@@ -107,7 +103,6 @@ function body(s,P,o){
   return s==='all'?front(P)+P.ch.map(x=>chapter(x,o)).join('')+appx(P,o):m?(m[1]==='card'?card:worksheet)(m[2],o):
     C().guides[r]?H.renderGuide(r,o):g?chapter(g,o):'';
 }
-// scope all|group|route|card:<r>|worksheet:<id>; opts {standalone,imgBase,dataUris,images,units,files}
 function renderBook(scope,opts){
   opts=opts||{};
   H.load();
@@ -139,7 +134,6 @@ function send(t,h,sub){
   var f=G.PRiSM_hostExportReport||G.__reportOverride;
   return typeof f==='function'?f(t,h,sub):null;
 }
-// → Promise {title, html, images, missing}; an unreadable file leaves the map (other view, else caption)
 function print(scope,op){
   var F=files(),d={},miss=[],R=rel(),t=title(scope),o={files:F,dataUris:d,images:!op||op.images!==false,imgBase:IMG};
   var next=()=>{
@@ -154,7 +148,6 @@ function print(scope,op){
     return{title:t,html:h,images:Object.keys(d).length,missing:miss};
   });
 }
-// iOS: bundled guide in a same-origin reader (img/ resolves offline)
 function openReader(){
   var root=byId('help_root'),d=byId('help_rd'),x;
   if(!root)return null;
@@ -185,8 +178,6 @@ function run(scope){
 }
 var RCSS='.help-rd[open]{display:flex;flex-direction:column;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg0);color:var(--text)}'+
   '.help-rd-bar{display:flex;gap:10px;align-items:center;padding:6px 10px}.help-rd-bar span{flex:1}#help_rd_x{min-width:44px;min-height:44px}#help_rd_f{flex:1;border:0;background:#fff}';
-// iOS safe-area padding for the reader lives in ios-app/ios-additions/ios-styles.css (section 8), never in the web code.
-// Print ▾ as a native select (resets after each choice)
 H.printMenu=slot=>{
   if(!slot)return;
   slot.innerHTML=' · <select id="help_pm" aria-label="Print" data-no-persist></select> <label><input type="checkbox" id="help_pm_noimg" data-no-persist> Images off</label>'+

@@ -1,5 +1,4 @@
 // prism-build/48-calc-help-safety.js — Help content: Test System Safety (docs/HELP-GUIDE-PLAN.md §4, WP-C6).
-// Data only; the factory runs on the first Help open. Rows: input 'label~id~cat~def~text' (id after the guide's px), output 'label~text', verdict 'mark~match~text'.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -29,7 +28,7 @@ function CL(b, w) { return [{ click: b }, { waitFor: w }]; }
 function T(q) { return { target: q, setup: [{ scroll: q }] }; }
 function PG(st, x) { return Object.assign({ kind: 'page', tol: 0.002, expectState: st }, x); }
 return { guides: {
-esdhi: Gd('esdhi', '02934464', 'wts_esdhi_', {
+esdhi: Gd('esdhi', 'ee6b33cd', 'wts_esdhi_', {
 keywords: ['PSH', 'backflow'],
 notDocumented: ['calc~' + ST + '5', 'reset~step 6'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before backflow lifts the relief device of a trapped section.',
@@ -54,7 +53,7 @@ related: ['esdlo', 'prv', 'liquidline'],
 shots: [Sh('view', 'both', 'ESD Hi-Pilot inputs', '', ['#wts_esdhi_loc~1']),
 Sh('res', 'desktop', 'Computed Results table', RES, [], { target: '#wts_esdhi_results .dtable:nth-child(3)', setup: CL('#wts_esdhi_calc', '#wts_esdhi_results .dtable') })]
 }),
-esdlo: Gd('esdlo', 'c76ff530', 'wts_esdlo_', {
+esdlo: Gd('esdlo', '31926d69', 'wts_esdlo_', {
 keywords: ['PSL', 'leak'],
 notDocumented: ['calc_btn~' + ST + '5', 'reset_btn~step 6'],
 purpose: 'Checks that the lo-pilot (PSL) set point trips the ESD on a target leak in time, without false trips.',
@@ -80,7 +79,7 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', 'b56b0db9', '', {
+hydrate: Gd('hydrate', 'b3b803a0', '', {
 keywords: ['methanol', 'glycol'],
 notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_[023]$~as segment 2'],
 purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
@@ -151,7 +150,7 @@ refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, 
 related: ['hydrate', 'h2sroe', 'chem'],
 shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
 }),
-liquidline: Gd('liquidline', '5211d774', 'wts_ll_', {
+liquidline: Gd('liquidline', 'f26b1325', 'wts_ll_', {
 keywords: ['blowby', 'LCV'],
 notDocumented: ['calc_btn~' + ST + '4', 'gor~read-only, gas rate ÷ oil rate'],
 purpose: 'Gas blowby through a failed-open separator dump valve: is a restrictive orifice needed, and does it protect the tank?',
@@ -173,7 +172,7 @@ refs: [{ std: 'API 520 Part I', note: 'critical gas flow' }],
 related: ['sep', 'tank', 'esdhi'],
 shots: [Sh('view', 'both', 'Liquid Line / RO inputs', '', ['#wts_ll_sep_p~1']), Sh('res', 'desktop', 'Results', RES, ['#wts_ll_results table~2'], T('#wts_ll_results table'))]
 }),
-pipelife: Gd('pipelife', 'e6ab65b4', 'wts_pl_', {
+pipelife: Gd('pipelife', '85072b44', 'wts_pl_', {
 keywords: ['erosion', 'sand'],
 notDocumented: ['import~step 2', '^wts_pl_seg\\d_~segment table cells: the Pipe Segments row'],
 purpose: 'Sand-erosion rate and remaining service life of each pipe segment from the wellhead to the flare.',
@@ -254,7 +253,7 @@ refs: [{ std: 'API RP 59', note: 'well control' }, { std: 'API RP 13J', note: 'b
 related: ['complfluids', 'casing'],
 shots: [Sh('view', 'both', 'Well Kill input cards', '', ['#wk_pres~1']), Sh('res', 'desktop', 'Kill Fluid box', RES, [], { target: '#wk_res .rbox' })]
 }),
-complfluids: Gd('complfluids', '6eb6d8c3', 'cmf_', {
+complfluids: Gd('complfluids', '9d1cd367', 'cmf_', {
 keywords: ['cement', 'slurry'],
 notDocumented: ['calc~step 3', 'bcalc~step 5'],
 purpose: 'Neat cement slurry water, yield, sacks and volumes, and the density of a blend of two clear brines.',

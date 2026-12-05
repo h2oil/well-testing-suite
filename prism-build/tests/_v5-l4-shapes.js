@@ -3,7 +3,7 @@
 // use tol 0. Thresholds marked "target" are set from the lane's own measurement and recorded in docs/V5-PLAN.md §10 before they are frozen.
 'use strict';
 
-const VERSION = 'v5-l4-1';
+const VERSION = 'v5-l4-2';   // v5-l4-2 (Wave 0, plan §10.0): independent-reference case (prism-20 / prism-17), r_wa for negative skin
 
 // PRiSM_rtaTC (35-rta-tc.js): decline type-curve stems and matching.
 const STEM_FIELDS = {
@@ -21,6 +21,8 @@ const CASES = [
     note: 'self-consistency only (no published example found): late-time departure from exp(−tDd) below a target (proposed 2 % for tDd ≥ 0.3; target, set from the lane measurement)' },
   { id: 'L4-TA-CONST', what: 'material-balance pseudo-time equals real time when μ·ct is constant', input: { t_d: [1, 2, 5], q: [1, 1, 1], muCt: 'constant' }, expected: { ta_d: [1, 2, 5] }, tol: 1e-9, note: 'hand' },
   { id: 'L4-ARPS-DEFAULT', what: 'Arps stays the default decline; every new stem / match / gas form is provisional', input: null, expected: { defaultDecline: 'arps' }, tol: 0 },
+  { id: 'L4-REF', what: 'independent reference tests (prism-refs): pd / pd′ of shipped models against a separate generator at 0.05 % relative (prism-20); 34 straight-line warnings reach the result and `cross.pass` is null / ok:false when not computed (prism-17)', input: 'homogeneous, closedCircle, linearBoundary at S = −3, 0, +5', expected: null,
+    note: 'the generator uses the effective wellbore radius r_wa = r_w·e^(−S) for negative skin (a Laplace kernel with S < 0 added to the line source is unstable — plan §11.3 L4); tolerance 5e-4 relative' },
   { id: 'L4-34-ID', what: 'O(n) Bourdet derivative and bounded IARF search in 34 give identical results on the existing fixtures', input: 'prism-* fixtures + a 20k-row record', expected: null,
     note: 'bit-identical derivative on every existing test record (precedent dfit-hooks H1); IARF window identical on records ≤ N_thin points; above that the search runs on ≤ N_thin log-thinned points (proposed 2,000; target) and the 20k-row load drops from ≈ 10 s (proposed ≤ 1 s, Chromium; target)' },
 ];

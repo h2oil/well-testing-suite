@@ -123,7 +123,7 @@
         bu_t_abs: 'Absolute skin alert (skin units)', bu_t_price: 'Value per unit volume, blank = not shown (per bbl)',
         bu_pd_start: 'Production day starts at (hour)', bu_g_tzoff: 'Gauge fixed offset from UTC (h)', bu_pd_tzoff: 'Production-day fixed offset from UTC (h)'
     };
-    var DISPLAY_ONLY = { bu_test_sel: 1, bu_rep_detail: 1, bu_qa_q: 1, bu_ai_deid: 1, bu_ai_free: 1, bu_so_name: 1, bu_so_role: 1, bu_so_ok: 1, bu_eng: 1 };
+    var DISPLAY_ONLY = { bu_test_sel: 1, bu_rep_detail: 1, bu_qa_q: 1, bu_ai_deid: 1, bu_ai_free: 1, bu_so_name: 1, bu_so_role: 1, bu_so_ok: 1, bu_so_ack: 1, bu_eng: 1 };
     // WellInput / gas keys reported in well.defaulted when the field still holds its default and was never edited
     // (only for the fields that apply to the well type).
     var DEFAULTED_KEYS = { h: 'bu_h', phi: 'bu_phi', mu: 'bu_mu', B: 'bu_B', ct: 'bu_ct', rw: 'bu_rw', sg: 'bu_sg', T_F: 'bu_tres', Bw: 'bu_bw', muw: 'bu_muw' };
@@ -429,7 +429,7 @@
             '<div class="card" id="bu_card_data"><div class="card-title">Data sources</div><div class="fg">' +
             _ftxt('bu_eng', 'Engineer', nd + ' maxlength="80" autocomplete="off"') +
             _fsel('bu_src', 'Gauge data source', [['file', 'File (CSV or text)'], ['paste', 'Paste'], ['historian', 'Historian tag'], ['prism', 'Current PRiSM dataset'], ['demo', 'Demo data']], 'file') +
-            '<div class="fg-item">' + _lab('bu_g_file', 'Gauge file (.csv, .txt, .xlsx)') + '<input type="file" id="bu_g_file" accept=".csv,.txt,.tsv,.dat,.xlsx,text/csv,text/plain"></div>' +
+            '<div class="fg-item">' + _lab('bu_g_file', 'Gauge file (.csv, .txt, .xlsx)') + '<input type="file" id="bu_g_file" accept=".csv,.txt,.tsv,.dat,.xlsx,.las,text/csv,text/plain"></div>' +
             '<div class="fg-item">' + _lab('bu_g_paste', 'Paste gauge data') + '<textarea id="bu_g_paste" rows="4"' + np + nd + ' spellcheck="false" placeholder="time, pressure"></textarea></div>' +
             _fsel('bu_h_tag', 'Historian tag', [['', '—']], '', np) +
             _ftxt('bu_h_from', 'Historian data from (gauge time zone)', '', 'datetime-local') +
@@ -516,6 +516,7 @@
             '<div class="bu-sub">Sign-off</div><div class="fg">' +
             _ftxt('bu_so_name', 'Signed by', nd + ' maxlength="80" autocomplete="off"') + _ftxt('bu_so_role', 'Role', nd + ' maxlength="80" autocomplete="off"') +
             '<div class="fg-item bu-chk" data-no-persist><label for="bu_so_ok"><input type="checkbox" id="bu_so_ok"> I have reviewed the analysis and the findings</label></div>' +
+            '<div class="fg-item bu-chk" data-no-persist><label for="bu_so_ack"><input type="checkbox" id="bu_so_ack"> I have reviewed the confirmed skin alert(s) (needed when an alert is confirmed)</label></div>' +
             '</div><div class="bu-btns">' + _btn('bu_so_sign', 'Sign off', 'btn-primary', ' disabled') + _btn('bu_so_unsign', 'Withdraw sign-off', 'btn-secondary', ' disabled') + '</div>' +
             '<div id="bu_so_status" class="bu-status" role="status"></div>' +
             '<div class="bu-sub">Export and checks</div><div class="fg">' +
@@ -654,7 +655,9 @@
             if (raw === null || isNaN(raw)) return { v: kind === 'setopt' ? null : d[0], err: null };
             var c = Math.min(d[3], Math.max(d[2], raw));
             if (INT_IDS[id]) c = Math.round(c);
-            return { v: c, err: null };
+            // 5.0 (audit dfit_buildup-6): a setting outside its range is still limited (the run goes on), but it is no longer silent —
+            // the caller lists it with its limits in the active unit system
+            return { v: c, err: null, clamped: c !== raw && !(INT_IDS[id] && Math.round(raw) === c) ? { raw: raw, lo: d[2], hi: d[3], cat: d[1] } : null };
         }
         if (!_isActive(id, fl)) return { v: (kind === 'opt' || d[0] === '') ? null : d[0], err: null, inactive: true };
         if (raw === null) return kind === 'opt' ? { v: null, err: null } : { v: null, err: 'blank' };
@@ -749,10 +752,11 @@
     // {input, bad:[ids], errors:[text]} — AnalysisInput (§3.7) from the controls
     function _gatherImpl() {
         _ensure();
-        var fl = _val('bu_fluid') || 'oil', bad = [], errors = [], v = {};
+        var fl = _val('bu_fluid') || 'oil', bad = [], errors = [], v = {}, notices = [];
         Object.keys(NUM).forEach(function (id) {
             var r = _readNum(id, fl);
             v[id] = r.v;
+            if (r.clamped) notices.push(_labelText(id) + ' ' + fmt(r.clamped.raw, r.clamped.cat, 3) + ' is outside ' + _fmtNoUnit(r.clamped.lo, r.clamped.cat, 3) + '–' + fmt(r.clamped.hi, r.clamped.cat, 3) + ': ' + fmt(r.v, r.clamped.cat, 3) + ' is used');
             if (r.err) { bad.push(id); errors.push(r.err === 'blank' ? 'Enter a value for ' + _labelText(id) + '.' : _labelText(id) + ' is outside its range.'); }
         });
         if (_fin(v.bu_re) && _fin(v.bu_rw) && v.bu_re < 10 * v.bu_rw && bad.indexOf('bu_re') === -1) { bad.push('bu_re'); errors.push('The drainage radius must be at least 10 times the wellbore radius.'); }
@@ -815,7 +819,7 @@
             settings: settings, overrides: (_st.overrides || []).slice(), workovers: _workovers(),
             meta: { wellName: _wellName(), engineer: String(_val('bu_eng')).slice(0, 80), appVersion: _appVer() }
         };
-        return { input: input, bad: bad, errors: errors };
+        return { input: input, bad: bad, errors: errors, notices: notices };
     }
     function gather() { return _canonRun(_gatherImpl); }
     // Canonical copies of the allocation and rate-table rows: only the fields that change numbers, never any key an
@@ -1419,7 +1423,7 @@
             }
             if (rg && _fin(rg.lo) && _fin(rg.hi)) bars.push({ x: s.tDays, lo: _cv(rg.lo + shift, 'pressure'), hi: _cv(rg.hi + shift, 'pressure') });
         });
-        B.plot.trend(cv, { datasets: ds, bars: bars, barsLabel: 'p* range (estimated history)', barsColor: '#79c0ff', xLabel: 'Days since the first test', yLabel: 'Pressure (' + _ul('pressure') + ')' });   // tick decimals follow the p* scatter
+        B.plot.trend(cv, { datasets: ds, bars: bars, barsLabel: 'p* range (estimated history)', barsColor: '#79c0ff', xLabel: 'Days since the first test', yLabel: 'Pressure (' + _ul('pressureA') + ')' });   // tick decimals follow the p* scatter
     }
     function _jChart(cv, a) {
         var pc = a.trend && a.trend.piCheck, rows = pc && Array.isArray(pc.rows) ? pc.rows : [], pts = [];
@@ -1436,7 +1440,7 @@
         rows.forEach(function (r) { var x = byId[r.id]; if (!_fin(x)) return; if (_fin(r.pwfSand_lo)) lo.push({ x: x, y: _cv(r.pwfSand_lo, 'pressure') }); if (_fin(r.pwfSand_hi)) hi.push({ x: x, y: _cv(r.pwfSand_hi, 'pressure') }); });
         var th = (a.well && _fin(a.well.Pb)) ? [{ label: 'Bubble point', y: _cv(a.well.Pb, 'pressure'), color: '#ff7b72' }] : [];
         B.plot.trend(cv, { datasets: [{ label: 'Sandface pressure at closing, low', color: '#58a6ff', data: lo, points: true }, { label: 'Sandface pressure at closing, high', color: '#d2a8ff', data: hi, points: true, dash: [4, 3] }],
-            thresholds: th, xLabel: 'Days since the first test', yLabel: 'Pressure (' + _ul('pressure') + ')' });
+            thresholds: th, xLabel: 'Days since the first test', yLabel: 'Pressure (' + _ul('pressureA') + ')' });
     }
     function _ovChart(cv, a) {
         var used = {}, list = [];
@@ -1470,7 +1474,7 @@
         (a.tests || []).forEach(function (t) { if (t && _fin(t.tc_ms) && _fin(t.pwf0)) ev.push({ x: (t.tc_ms - t0) / 86400000, y: _cv(t.pwf0, 'pressure') }); });
         B.plot.trend(cv, { datasets: [{ label: 'Gauge pressure', color: '#58a6ff', data: pr, points: false, width: 1 },
             { label: 'Allocated rate (scaled, maximum ' + _nf(_cv(qmax, unit), 0) + ' ' + _ul(unit) + ')', color: '#3fb950', data: rq, points: false, width: 1.5 },
-            { label: 'Closings', color: '#f0883e', data: ev, points: true, width: 0.01 }], xLabel: 'Days since the first test', yLabel: 'Pressure (' + _ul('pressure') + ')' });
+            { label: 'Closings', color: '#f0883e', data: ev, points: true, width: 0.01 }], xLabel: 'Days since the first test', yLabel: 'Pressure (' + _ul('pressureA') + ')' });
     }
     function _blockChart(cv, b) {
         var ds = (b && b.series || []).map(function (s, i) {
@@ -1586,6 +1590,7 @@
         if (!R) { _status('bu_val', 'bad', 'The analysis engine is not loaded in this version, so the build-ups cannot be interpreted.'); return G.Promise.resolve(null); }
         var g0 = gather();
         if (g0.bad.length) { _showErr(g0); return G.Promise.resolve(null); }
+        if (g0.notices && g0.notices.length) _status('bu_val', 'warn', 'Settings limited to their range: ' + g0.notices.join('; ') + '.');
         if (!g0.input.record && !g0.input.stored) {
             _status('bu_val', 'bad', (_st.analysis && (_st.missingTests || _st.partial)) ? 'The stored build-ups of this analysis are not on this device: re-import the gauge data (or open the project file that holds it), then press Analyse.'
                 : 'Load gauge data first: a file, pasted data, a historian tag, the PRiSM dataset or the demo.');
@@ -1830,10 +1835,13 @@
     // header names no unit (read as psia) or names a different unit from the one chosen.
     var PU_LABEL = { psia: 'psia', psig: 'psig', kPa: 'kPa (absolute)', kPag: 'kPa (gauge)', bar: 'bar (absolute)', barg: 'bar (gauge)', MPa: 'MPa (absolute)', MPag: 'MPa (gauge)', kgcm2g: 'kg/cm2 (gauge)' };
     // unused (4.6.2 review): a bare unit with the word gauge elsewhere in the header ("Gauge 1", "Gauge pressure (kPa)")
-    function _gaugePUnit(sel, guess, unused) {
+    // bare (5.0, audit dfit_buildup-16; D.headerPUnitBare): the header names psi / kPa / bar / MPa with no g / a marker — still read as
+    // absolute (4.6.2 rule), but warn-level (a short form of D.BARE_NOTE), because Live Data and the import tool read a bare unit as gauge
+    function _gaugePUnit(sel, guess, unused, bare) {
         var lab = function (u) { return PU_LABEL[u] || u; };
         if (!sel || sel === 'auto') {
             if (guess && unused) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from the column header, which also has the word gauge away from the unit: if the values are gauge, choose Pressure unit in the file and load again.' };
+            if (guess && bare) return { unit: guess, level: 'warn', note: 'Pressure read as ' + lab(guess) + ' from a bare header unit (no g / a; Live Data reads it as gauge): if gauge, choose Pressure unit in the file.' };
             if (guess) return { unit: guess, level: 'ok', note: 'Pressure read as ' + lab(guess) + ' (from the column header)' + (guess === 'psia' ? '.' : ', converted to psia.') };
             return { unit: 'psia', level: 'warn', note: 'No unit in the pressure header: read as psia; if not, choose Pressure unit in the file and load again.' };
         }
@@ -1882,7 +1890,7 @@
         var hdrCol = (sn && cols && cols.p >= 0 && sn.headers && sn.headers[cols.p] != null) ? sn.headers[cols.p] : null;
         var hdrInfo = hdrCol != null && typeof D.headerPUnitInfo === 'function' ? D.headerPUnitInfo(hdrCol) : null;
         var hdrUnit = hdrInfo ? hdrInfo.unit : (hdrCol != null && typeof D.headerPUnit === 'function') ? D.headerPUnit(hdrCol) : (sn && sn.pUnitGuess);
-        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused));
+        var pu = _gaugePUnit(_val('bu_g_punit') || 'auto', hdrUnit, !!(hdrInfo && hdrInfo.unused), !!(hdrCol != null && typeof D.headerPUnitBare === 'function' && D.headerPUnitBare(hdrCol)));
         opts.pUnit = pu.unit;
         _mem.recordText = text;
         _status('bu_g_status', '', 'Reading the gauge data… 0 %');
@@ -2255,6 +2263,12 @@
         if (_isStale) { _status('bu_so_status', 'bad', 'The inputs changed since the last analysis: press Analyse before signing off.'); return; }
         var cs = typeof R.canSign === 'function' ? R.canSign(_st.review) : { ok: true, open: [] };
         if (!cs || !cs.ok) { _status('bu_so_status', 'bad', 'Decide the open findings first (critical and major findings need a decision, a rejection needs a note): ' + ((cs && cs.open) || []).join(', ') + '.'); return; }
+        // 5.0 (audit dfit_buildup-22): a confirmed skin alert needs an explicit acknowledgement before sign-off (it is not a review finding,
+        // so canSign does not see it)
+        var alS = (a.trend && a.trend.alerts) || {}, conf = [];
+        if (alS.delta && alS.delta.status === 'confirmed') conf.push('delta' + (alS.delta.confirmedAt ? ' at ' + alS.delta.confirmedAt : ''));
+        if (alS.absolute && alS.absolute.status === 'confirmed') conf.push('absolute' + (alS.absolute.confirmedAt ? ' at ' + alS.absolute.confirmedAt : ''));
+        if (conf.length && !_checked('bu_so_ack')) { _status('bu_so_status', 'bad', 'Skin alert confirmed (' + conf.join(', ') + '): tick "I have reviewed the confirmed skin alert(s)" before sign-off.'); return; }
         // A chain that does not verify (S10 ⚠) blocks a sign-off until the analysis has been re-run after the damaged entry.
         var ast = _auditStatus();
         if (ast && ast.state === 'broken' && !(_fin(ast.lastRunSeq) && _fin(ast.brokenAt) && ast.lastRunSeq > ast.brokenAt)) {
@@ -2276,6 +2290,7 @@
         _st.signoff = so;
         _st.lastStatus = 'SIGNED';
         var ok = _byId('bu_so_ok'); if (ok) ok.checked = false;
+        var ack = _byId('bu_so_ack'); if (ack) ack.checked = false;
         _status('bu_so_status', 'ok', 'Signed off by ' + form.name + (form.role ? ' (' + form.role + ')' : '') + ' · hash ' + String(so.hash || '').slice(0, 16) + '.');
         _afterChange({});
     }

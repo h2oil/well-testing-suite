@@ -1,5 +1,4 @@
 // prism-build/48-calc-help-start.js — Help content: Getting started, "How do I…" tasks, glossary, FAQ and the keyboard
-// appendix (docs/HELP-GUIDE-PLAN.md §4.7, §4.8, WP-C1). Data only (no WTS_calcRegistry page); the factory runs on the first Help open.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;

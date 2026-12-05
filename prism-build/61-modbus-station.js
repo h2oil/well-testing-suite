@@ -54,6 +54,7 @@ function lsWrite(key, txt) { var s = ls(); if (s) (typeof WTS_lsSet === 'functio
 // the 15 °C / 101.325 kPa vs 60 °F / 14.696 psia difference, ≈ 0.19 %, is then not applied).
 // 'atm' is the standard atmosphere as an ABSOLUTE pressure (1 atm = 101.325 kPa(a) = 0 psig).
 var KPA_PSI = 6.894757293168, ATM_PSI = 101.325 / KPA_PSI, FT3 = 0.028316846592, BBL = 0.158987294928, MMCF_M3 = 1e6 * FT3;
+var NORMAL_M3 = 1;   // the base ratio of a normal m³ is applied at conversion (gasBaseFactor('0C_101.325'), app base read then)
 var UNITS = {
     pressureG: { canon: 'psig', defs: [
         [['psig', 'psi', 'lbf/in2', 'lb/in2', 'psi(g)'], 1, 0],
@@ -67,6 +68,7 @@ var UNITS = {
         [['mbar', 'mbarg', 'mbar(g)'], 0.1 / KPA_PSI, 0],
         [['mbara', 'mbar(a)'], 0.1 / KPA_PSI, -ATM_PSI],
         [['atm', 'atm(a)', 'atma'], ATM_PSI, -ATM_PSI],
+        [['mmhg', 'torr', 'mmhg(a)'], 0.133322387415 / KPA_PSI, -ATM_PSI],
         [['kg/cm2', 'kgf/cm2', 'kg/cm²', 'kgf/cm²', 'kg/cm2g', 'kgf/cm2g', 'kg/cm2(g)', 'kgf/cm2(g)'], 98.0665 / KPA_PSI, 0],
         [['kg/cm2a', 'kgf/cm2a', 'kg/cm2(a)', 'kgf/cm2(a)', 'ata'], 98.0665 / KPA_PSI, -ATM_PSI]] },
     temperature: { canon: '°F', defs: [
@@ -85,9 +87,12 @@ var UNITS = {
         [['e6m3/d', '10⁶ m³/d', '10^6 m3/d', 'e6sm3/d', '10⁶ sm³/d', '10^6 sm3/d', 'mmscmd', 'mmscm/d', 'mmsm3/d'], 1e6 / MMCF_M3, 0],
         [['m3/d', 'sm3/d', 'm³/d', 'sm³/d'], 1 / MMCF_M3, 0],
         [['m3/h', 'sm3/h', 'm³/h', 'sm³/h'], 24 / MMCF_M3, 0],
+        // 5.0 (livedata-27): normal m³ (0 °C / 101.325 kPa) — referred to the app scf base like a tag gas base '0C_101.325'
+        [['nm3/d', 'nm³/d'], NORMAL_M3 / MMCF_M3, 0],
+        [['nm3/h', 'nm³/h'], 24 * NORMAL_M3 / MMCF_M3, 0],
         [['m3/min', 'sm3/min', 'm³/min', 'sm³/min'], 1440 / MMCF_M3, 0]] },
     liquidRate: { canon: 'bbl/d', defs: [
-        [['bpd', 'bbl/d', 'stb/d', 'stbd', 'bopd', 'bwpd', 'blpd'], 1, 0],
+        [['bpd', 'bbl/d', 'stb/d', 'stbd', 'bopd', 'bwpd', 'blpd', 'stb/day', 'bbl/day', 'b/d', 'bfpd'], 1, 0],
         [['m3/d', 'm³/d', 'sm3/d'], 1 / BBL, 0],
         [['m3/h', 'm³/h'], 24 / BBL, 0],
         [['m3/min', 'm³/min'], 1440 / BBL, 0],
@@ -110,16 +115,37 @@ var UNITS = {
         [['m3', 'm³', 'sm3'], 1 / BBL, 0],
         [['l', 'litre', 'liter'], 1 / (1000 * BBL), 0],
         [['gal', 'usgal'], 1 / 42, 0]] },
+    // 5.0 (L2, audit livedata-22): a DIFFERENTIAL pressure (choke ΔP, orifice dP) — never relabelled as a gauge pressure
+    pressureD: { canon: 'psid', defs: [
+        [['psid', 'psi(d)', 'psi d', 'lbf/in2d'], 1, 0],
+        [['kpad', 'kpa(d)', 'kpa d'], 1 / KPA_PSI, 0],
+        [['bard', 'bar(d)', 'bar d'], 100 / KPA_PSI, 0],
+        [['mbard', 'mbar(d)', 'mbar d'], 0.1 / KPA_PSI, 0],
+        [['mpad', 'mpa(d)', 'mpa d'], 1000 / KPA_PSI, 0],
+        [['inh2o', 'in h2o', 'inwc', 'in wc', 'in. h2o', '"h2o'], 1 / 27.707, 0]] },
+    // 5.0 (L2, audit livedata-27): mass rates (no app conversion beyond lb/h ↔ kg/h)
+    massRate: { canon: 'lb/hr', defs: [
+        [['lb/hr', 'lb/h', 'lbm/h', 'lbm/hr'], 1, 0],
+        [['kg/h', 'kg/hr'], 1 / 0.45359237, 0],
+        [['t/d', 'tonne/d', 'te/d', 't/day'], 1000 / 0.45359237 / 24, 0]] },
     percent: { canon: '%', defs: [[['%', 'pct', 'percent'], 1, 0], [['fraction', 'frac', '0-1'], 100, 0]] },
     choke: { canon: '1/64 in', defs: [[['1/64 in', '1/64in', '/64', '64ths', '64th'], 1, 0], [['in', 'inch'], 64, 0], [['mm'], 64 / 25.4, 0]] },
     bool: { canon: '', defs: [[[''], 1, 0]] }
 };
-function normUnit(u) { return String(u == null ? '' : u).trim().toLowerCase().replace(/\s+/g, ' '); }
-function unitDef(unit, cat) {
+function normUnit(u) {
+    var s = String(u == null ? '' : u).trim().toLowerCase().replace(/\s+/g, ' ');
+    // 5.0 (livedata-27): "kPa g", "bar a", "kPa (g)", "psi g" → the fused spelling; never touches "1/64 in" or "in h2o"
+    return s.replace(/^(psi|kpa|mpa|bar|mbar|kg\/cm2|kgf\/cm2) ?\(?(g|a|d)\)?$/, function (m0, b, k) { return b + '(' + k + ')'; });
+}
+// 5.0 (livedata-22): when the category is given explicitly as a differential, the bare pressure spellings (psi, kPa, bar …)
+// are differences too; unitCategories() never offers pressureD for them (a bare psi stays gauge, rule U2).
+var D_BARE = { psi: 1, kpa: 1, bar: 1, mbar: 1, mpa: 1 };
+function unitDef(unit, cat, strict) {
     var C = UNITS[cat]; if (!C) return null;
     var u = normUnit(unit);
     if (u === '' || u === normUnit(C.canon)) return [null, 1, 0];
     for (var i = 0; i < C.defs.length; i++) if (C.defs[i][0].indexOf(u) >= 0) return C.defs[i];
+    if (cat === 'pressureD' && !strict && D_BARE[u]) return unitDef(u + '(d)', cat, true);
     return null;
 }
 // toCanonical(value, unit, cat) → value in the app field unit, or NaN when the unit does not fit the category.
@@ -130,6 +156,7 @@ function toCanonical(v, unit, cat, gasBase) {
     var d = unitDef(unit, cat);
     if (!d) return NaN;
     var x = v * d[1] + d[2];
+    if (isGasCat(cat) && /^nm/.test(normUnit(unit))) x *= gasBaseFactor('0C_101.325');
     return gasBase && isGasCat(cat) ? x * gasBaseFactor(gasBase) : x;
 }
 function fromCanonical(v, unit, cat, gasBase) {
@@ -138,6 +165,7 @@ function fromCanonical(v, unit, cat, gasBase) {
     var d = unitDef(unit, cat);
     if (!d) return NaN;
     if (gasBase && isGasCat(cat)) v = v / gasBaseFactor(gasBase);
+    if (isGasCat(cat) && /^nm/.test(normUnit(unit))) v = v / gasBaseFactor('0C_101.325');
     return (v - d[2]) / d[1];
 }
 function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, cat); }
@@ -146,7 +174,7 @@ function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, 
 function unitCategories(unit) {
     var u = normUnit(unit), out = [];
     if (!u) return out;
-    Object.keys(UNITS).forEach(function (k) { if (k !== 'bool' && unitDef(unit, k)) out.push(k); });
+    Object.keys(UNITS).forEach(function (k) { if (k !== 'bool' && unitDef(unit, k, true)) out.push(k); });
     return out;
 }
 // ─── gas base (standard conditions) of a gas-volume tag (4.8) ───────────────
@@ -179,7 +207,11 @@ function isGasCat(cat) { return cat === 'gasRate' || cat === 'gasVolume'; }
 // exactly one category; otherwise (m3/d is gas or liquid) the value stays as recorded. Alarm limits, deadbands and
 // stored data stay in tag units. Device preference wtspref_live_units ('tag' | 'app'; never in project files).
 var DISP_KEY = 'wtspref_live_units';
-var DISP_CAT = { pressureG: 'pressureG', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume' };
+var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate' };
+// 5.0 (L2, audit livedata-25): the EXACT imperial → internal factors of the display categories (NIST SP 811 definitions). The app's
+// WTS_units keeps 6-digit factors (units-48-08 deferred); displayValue scales its result by exact / 6-digit, so an export in app
+// units and a re-import (WTS_import, exact) are an identity; once 22-units carries the exact factors the ratio is 1.
+var EXACT_IMP = { pressureG: KPA_PSI, pressure: KPA_PSI, gasRate: MMCF_M3 * 1e-3 * 1e3, liquidRate: BBL, gasVolume: MMCF_M3 * 1e-3 * 1e3, volume: BBL, massRate: 0.45359237 };
 function displayMode() { var s = ls(), v = null; try { v = s ? s.getItem(DISP_KEY) : null; } catch (e) { v = null; } return v === 'app' ? 'app' : 'tag'; }
 function setDisplayMode(m) {
     m = m === 'app' ? 'app' : 'tag';
@@ -203,7 +235,12 @@ function displayValue(v, unit, o) {
     if (U && typeof U.format === 'function' && typeof U.getSystem === 'function' && U.CATEGORIES && U.CATEGORIES[uc]) {
         var sys = U.getSystem() === 'metric' ? 'metric' : 'imperial', lab = U.CATEGORIES[uc][sys].label;
         var x = null;
-        if (c != null) { try { x = +U.format(c, uc).value; } catch (e) { x = NaN; } if (!isNum(x)) return keep; }
+        if (c != null) {
+            try { x = +U.format(c, uc).value; } catch (e) { x = NaN; }
+            if (!isNum(x)) return keep;
+            var imp = U.CATEGORIES[uc].imperial;
+            if (sys === 'metric' && EXACT_IMP[uc] && imp && !(+imp.offset) && +imp.factor > 0) x = x * (EXACT_IMP[uc] / +imp.factor);
+        }
         return { v: x, u: lab, cat: cat, converted: true };
     }
     return { v: c, u: UNITS[cat].canon, cat: cat, converted: true };
@@ -667,7 +704,12 @@ var LEVEL_RANK = { INFO: 0, HI: 1, LO: 1, BAD: 1, FLAT: 1, WARN: 1, HIHI: 2, LOL
 function createAlarmManager(o) {
     o = o || {};
     var A = makeEmitterLocal(), map = {}, events = [], maxEvents = o.maxEvents || 500;
-    function log(t, msg, kind, id) { events.push({ t: t, msg: msg, kind: kind || 'evt', id: id || null }); if (events.length > maxEvents) events.splice(0, events.length - maxEvents); A.emit('event', events[events.length - 1]); }
+    function log(t, msg, kind, id) {
+        var a = id ? map[id] : null;   // 5.0 (livedata-26): the event keeps the tag, device, level and unit of its alarm
+        events.push({ t: t, msg: msg, kind: kind || 'evt', id: id || null, tag: a ? a.tag : '', device: a ? a.device : '', level: a ? a.level : '', unit: a ? (a.unit || '') : '' });
+        if (events.length > maxEvents) events.splice(0, events.length - maxEvents);
+        A.emit('event', events[events.length - 1]);
+    }
     // update(id, level|null, {t, tag, device, value, limit, msg})
     A.update = function (id, level, info) {
         info = info || {};
@@ -676,7 +718,7 @@ function createAlarmManager(o) {
             if (!a || !a.active || LEVEL_RANK[level] > LEVEL_RANK[a.level]) {
                 var re = !!(a && a.active);
                 map[id] = a = { id: id, tag: info.tag || '', device: info.device || '', level: level, sev: LEVEL_SEV[level] || 'warn',
-                    state: 'UNACK', active: true, tOn: re ? a.tOn : t, tOff: null, value: info.value, limit: info.limit, msg: info.msg || '' };
+                    state: 'UNACK', active: true, tOn: re ? a.tOn : t, tOff: null, value: info.value, limit: info.limit, msg: info.msg || '', unit: info.unit || '' };
                 log(t, (info.tag || id) + ' ' + level + (info.msg ? ' — ' + info.msg : ''), a.sev, id);
                 A.emit('change', a);
             } else {
@@ -692,8 +734,9 @@ function createAlarmManager(o) {
     };
     A.ack = function (id, t) {
         var a = map[id]; if (!a) return false;
-        if (a.state === 'RTN') delete map[id]; else if (a.state === 'UNACK') a.state = 'ACK'; else return false;
-        log(t || now(), 'Acknowledged ' + (a.tag || id) + ' ' + a.level, 'ack', id);
+        if (a.state !== 'RTN' && a.state !== 'UNACK') return false;
+        log(t || now(), 'Acknowledged ' + (a.tag || id) + ' ' + a.level, 'ack', id);   // 5.0 (livedata-26): logged before an RTN alarm is removed
+        if (a.state === 'RTN') delete map[id]; else a.state = 'ACK';
         A.emit('change', a);
         return true;
     };
@@ -706,11 +749,12 @@ function createAlarmManager(o) {
     // maxEvents only; the log lives as long as the station / page that owns it). Times in UTC (ISO 8601).
     A.toCsv = function () {
         function iso(t) { return isNum(t) ? new Date(t).toISOString() : ''; }
-        var L = [['section', 'time_utc', 'tag', 'device', 'level', 'severity', 'state', 'active', 'value', 'limit', 'cleared_utc', 'message'].join(',')];
+        // 5.0 (L2, audit livedata-26): a unit column (last, so the 4.8 columns keep their places) and the tag / device / level on event rows
+        var L = [['section', 'time_utc', 'tag', 'device', 'level', 'severity', 'state', 'active', 'value', 'limit', 'cleared_utc', 'message', 'unit'].join(',')];
         A.list().forEach(function (a) {
-            L.push(['alarm', iso(a.tOn), a.tag, a.device, a.level, a.sev, a.state, a.active ? 1 : 0, isNum(a.value) ? a.value : '', isNum(a.limit) ? a.limit : '', iso(a.tOff), a.msg].map(csvCell).join(','));
+            L.push(['alarm', iso(a.tOn), a.tag, a.device, a.level, a.sev, a.state, a.active ? 1 : 0, isNum(a.value) ? a.value : '', isNum(a.limit) ? a.limit : '', iso(a.tOff), a.msg, a.unit || ''].map(csvCell).join(','));
         });
-        events.forEach(function (e) { L.push(['event', iso(e.t), '', '', '', e.kind, '', '', '', '', '', e.msg].map(csvCell).join(',')); });
+        events.forEach(function (e) { L.push(['event', iso(e.t), e.tag || '', e.device || '', e.level || '', e.kind, '', '', '', '', '', e.msg, e.unit || ''].map(csvCell).join(',')); });
         return L.join('\r\n') + '\r\n';
     };
     A.counts = function () { var c = { unack: 0, active: 0, total: 0 }; Object.keys(map).forEach(function (k) { c.total++; if (map[k].active) c.active++; if (map[k].state !== 'ACK') c.unack++; }); return c; };
@@ -755,7 +799,7 @@ function makeHistory(o) {
 // over the interval (step-hold, as the historian's time-weighted mean): MMSCFD × d = MMscf, bbl/d × d = bbl.
 // An interval longer than the hold limit (the device's stale limit; form data 60 s of simulated time), or one that
 // starts / ends with a bad or stale reading, is NOT integrated: it is counted as a gap (gaps, gapMs).
-var TOT_KEY = 'wtspref_live_totals', TOT_SAVE_MS = 10000, DAY_MS = 86400000;
+var TOT_KEY = 'wtspref_live_totals', TOT_SAVE_MS = 10000, DAY_MS = 86400000, HEARTBEAT_MS = 1800000;
 var TOT_CAT = { gasRate: 'gasVolume', liquidRate: 'liquidVolume' };
 var _tot = null, _totSaved = 0;
 function totLoad() {
@@ -793,6 +837,12 @@ function totAdd(key, name, cat, t, v, holdMs) {
     if (t >= (x.lastT == null ? -Infinity : x.lastT)) { x.lastT = t; x.lastV = isNum(v) ? Math.max(0, v) : null; }
     totSave(false);
     return x;
+}
+// 5.0 (L2, audit livedata-28): the totals are also written when the page is hidden or left (a reload lost up to 10 s)
+function totFlush() { if (_tot) { try { totSave(true); } catch (e) {} } }
+if (typeof G.addEventListener === 'function') { try { G.addEventListener('pagehide', totFlush); } catch (e) {} }
+if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+    try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') totFlush(); }); } catch (e) {}
 }
 var totals = {
     // list() → [{key, name, cat (gasRate | liquidRate), vol (MMscf | bbl), unit, volCat, since, gaps, gapMs}]
@@ -945,7 +995,7 @@ function createStation(cfgIn, env) {
         if (lvl !== r.level) {
             r.level = lvl;
             var lim = lvl ? tg.alarm[lvl.toLowerCase()] : null;
-            alarms.update(tg.id, lvl, { t: t, tag: tg.name, device: (devs[tg.device] || {}).dev ? devs[tg.device].dev.name : '', value: r.value, limit: lim,
+            alarms.update(tg.id, lvl, { t: t, tag: tg.name, device: (devs[tg.device] || {}).dev ? devs[tg.device].dev.name : '', value: r.value, limit: lim, unit: tg.unit || '',
                 msg: lvl ? (fmtNum(r.value) + ' ' + (tg.unit || '') + (lvl === 'HI' || lvl === 'HIHI' ? ' ≥ ' : ' ≤ ') + fmtNum(lim)) : '' });
         }
         hist[tg.id].push(t, r.value);
@@ -968,7 +1018,7 @@ function createStation(cfgIn, env) {
         var on = t - F.t0 >= tg.flatS * 1000;
         if (on !== F.on) {
             F.on = on;
-            alarms.update(tg.id + ':flat', on ? 'FLAT' : null, { t: t, tag: tg.name, device: devs[tg.device] ? devs[tg.device].dev.name : '', value: eng, limit: null,
+            alarms.update(tg.id + ':flat', on ? 'FLAT' : null, { t: t, tag: tg.name, device: devs[tg.device] ? devs[tg.device].dev.name : '', value: eng, limit: null, unit: tg.unit || '',
                 msg: on ? 'flat-line: within ' + fmtNum(tg.flatBand) + ' ' + (tg.unit || '') + ' for ' + Math.round((t - F.t0) / 1000) + ' s (window ' + tg.flatS + ' s)' : '' });
         }
     }
@@ -1015,9 +1065,11 @@ function createStation(cfgIn, env) {
             if (tg.log === false) return;
             var r = vals[tg.id]; if (!r || r.q === 'init') return;
             var v = r.q === 'bad' ? null : (isNum(r.value) ? r.value : null), L = lastLog[tg.id];
+            // 5.0 (L2, audit livedata-24): a heartbeat — an unchanged reading is still logged every HEARTBEAT_MS (30 min, inside the
+            // historian's 1 h time-weighted hold), so a steady rate logged by exception is not cut off by the hold
             if (L && L.q === r.q) {
                 if (tg.logMinMs > 0 && t - L.t < tg.logMinMs) return;
-                if (tg.logDeadband > 0 && v != null && L.v != null && Math.abs(v - L.v) < tg.logDeadband) return;
+                if (t - L.t < HEARTBEAT_MS && tg.logDeadband > 0 && v != null && L.v != null && Math.abs(v - L.v) < tg.logDeadband) return;
             }
             lastLog[tg.id] = { t: t, v: v, q: r.q };
             batch.push({ tag: tg.name, device: D.dev.name, t: t, v: v, q: r.q, raw: r.q === 'bad' ? null : (isNum(r.raw) ? r.raw : null), unit: tg.unit || '' });

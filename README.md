@@ -564,7 +564,7 @@ docs/ROADMAP.md           Roadmap and open engineering decisions
 docs/*-PLAN.md            Module plans (Chemical Injection, Build-up Surveillance, DFIT, Well Performance, Well Dynamics, accounts)
 server/                   Accounts API for the web version (never published as static content or copied to the iOS app)
 help/                     Help screenshots and the generated user guide
-wiki/                     Older per-module user notes (written before v1.3; partly out of date)
+manifest.webmanifest, icons/, sw.js   Installable web app: manifest, icons and the offline service worker (web only)
 CLAUDE.md                 Architecture, conventions, build pipeline and shared contracts
 PROJECT-NOTES.md          Running change log
 ```
@@ -635,8 +635,8 @@ and Quick Report capture; no host edits are needed. Test it with
   Windows working copy uses CRLF and the inject scripts detect which one is in use. On Linux/macOS,
   write LF. Do not run `sed -i` on the HTML; edit it with an editor or a small Node script.
 - `.gitattributes` keeps `*.sh` files LF on every platform (the bridge installer must run in bash).
-- `ios-app/www/index.html` is generated: the `ios-sync.yml` workflow regenerates it on pushes to
-  `master` / `dev`, and Xcode Cloud regenerates it again before each archive.
+- `ios-app/www/index.html` is generated: the `ios-sync.yml` workflow regenerates it on `master` after the
+  web checks (`web-ci.yml`) passed, and Xcode Cloud regenerates it again before each archive.
 
 ---
 

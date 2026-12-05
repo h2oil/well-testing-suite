@@ -17,16 +17,14 @@ function view(alt, co) { return { id: 'view', view: 'both', alt: alt, caption: '
 function res(target, alt, caption, co, setup) { var o = { id: 'res', view: 'desktop', target: target, alt: alt, caption: caption }; if (co) o.callouts = co; if (setup) o.setup = setup; return o; }
 function crop(id, target, alt, caption, co) { return { id: id, view: 'desktop', target: target, alt: alt, caption: caption, callouts: co }; }
 function open(t) { return { t: 'Select **' + t + '** in **Production & Reservoir**.', shot: 'view' }; }
-// hub members (plan §2.1): one note per guide
 function hub(t) { return { t: 'Open the **Well Performance** hub in **Production & Reservoir**, then the **' + t + '** tab.', shot: 'view' }; }
 
-// DFIT shot recipes
 function df(id, t, c, n, more) {
   return { id: id, view: 'desktop', target: t, alt: c, caption: c,
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v4.8', reviewedSrc: 'fb463d16', units: 'field',
+  route: 'prism', reviewed: 'v4.8', reviewedSrc: '82dc5803', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -156,17 +154,15 @@ var solgor = {
   crop('calc', '#pgBody .cols-2 > div > .card:first-child', 'Inputs and Calculate', 'Inputs', [sel(1, '#sg_p'), sel(2, '#pgBody .btn-primary')]), res('#sg_res .rbox', 'Solution GOR Results: Rs by both correlations', 'Default inputs', null, [{ click: '#pgBody .btn-primary' }, { waitFor: '#sg_res .rbox' }])]
 };
 
-// Well Performance (plan §14)
 function W(l, id, d, t) { return inp(l, 'wp_' + id, d, t); }
 function ws(id, t, alt, ex, more) { return { id: id, view: 'desktop', target: t, alt: alt, caption: alt, setup: [{ click: '#wp_steps [data-ex=' + ex + ']' }].concat(more || []) }; }
-// B shots: a step, an optional Job (wpJob: click, then wait for `done`), the target scrolled to the top under the hidden step bar
 function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   var j = { done: done }; if (click) j.click = click;
   var o = ws(id, t, alt, ex, [{ click: '#wp_steps [data-step="' + n + '"]' }].concat(pre || [], [{ action: 'wpJob', args: j }, { scroll: sc || t }]));
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v4.8.1', reviewedSrc: '345d1bcf', units: 'dual',
+  route: 'wellperf', reviewed: 'v4.8.1', reviewedSrc: '5f259700', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -268,7 +264,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v4.8.1', reviewedSrc: '5f9d1868', units: 'dual',
+  route: 'welldyn', reviewed: 'v4.8.1', reviewedSrc: 'c1804332', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -424,7 +420,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: V, reviewedSrc: 'ad204db7', units: 'dual',
+  route: 'buildup', reviewed: V, reviewedSrc: '5f56ce4b', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -452,7 +448,7 @@ var buildup = {
   { pattern: '^bu_(a_(paste|gunit|dayfirst|wcond|cd|co|cg|cw|ch)|pd_.*|hist_(date|cumo|cumg))$', why: 'allocation options' },
   { pattern: '^bu_(re|rs|api|mo|bw|muw|alloc_acc|drift|well_prism)$|^bu_cmp_', why: 'Drainage radius (row above); optional data' },
   { pattern: '^bu_(adv|rep_detail|t_(enabled|base|basevar|confirm|price))$|^bu_[dis]_|^bu_sr_', why: 'Settings: calibrated defaults' },
-  { pattern: '^bu_(cancel|test_sel|val_run)$|^bu_qa_|^bu_dlg_(x|model|time|cancel|ok)$|^bu_so_(role|ok|unsign)$|^bu_ai_(deid|free|dl)$', why: 'result tools, rest of the dialog' }],
+  { pattern: '^bu_(cancel|test_sel|val_run)$|^bu_qa_|^bu_dlg_(x|model|time|cancel|ok)$|^bu_so_(role|ok|unsign|ack)$|^bu_ai_(deid|free|dl)$', why: 'result tools, rest of the dialog' }],
   outputs: [o('Summary', 'Latest and baseline skin, change, k, labels, onset.'), o('Build-up tests', 'Per test: IARF grade, k, S, S_err, C, model.'),
   o('Trend and alerts', 'Skin, k, p* and PI against time.'), o('Automated rule-based review', 'Findings and an evidence check.')],
   verdicts: [vd('✓', 'samples from', 'Gauge data read.'), vd('✓', 'days of allocation', 'Allocation read.'), vd('⚠', 'lines skipped', 'Check those lines.'),

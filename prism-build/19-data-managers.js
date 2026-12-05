@@ -2269,6 +2269,170 @@ _registerPanel(1, {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// SECTION 8b — COMMITTED-DATASET PERSISTENCE (5.0, lane L6; audit prism-08, dfit_buildup-15)
+// ═══════════════════════════════════════════════════════════════════════
+// Before 5.0 only the Data-tab text survived a reload, so a dataset committed from a file, a gauge / analysis set, Mini WellOS
+// or another page came back as the demo data (or as stale text) and lost its meta (demo id, tpMin, hfWindows, psigConverted…).
+// Now the last committed base dataset of the ACTIVE well is kept in WTS_store under 'prism/<wellId>' as
+// {v:1, hash, n, name, source, savedAt, ds} (ds = the plain dataset incl. meta, the project file's own form).
+//   • stored on every 'prism:dataset-loaded' except derived views (crop / tide / deconvolution / filter / period — the crop is
+//     re-applied by PRiSM_restorePersistedCrop, the limitation of derived datasets is unchanged) and the start-up promotion of
+//     the Data-tab text ('restored');
+//   • after a project Open / well switch ('wts:project-loaded') the record follows the loaded dataset; File → New removes it;
+//   • at start-up, once WTS_store is ready, a record whose hash differs from what PRiSM shows (nothing, the demo or the
+//     promoted text) is committed again (source 'restored') and the crop window re-applied — unless the user committed new
+//     data in the meantime (that one is stored instead);
+//   • only with a durable store (IndexedDB): the device hint 'wtspref_prism_ds_hint' (not a project key) remembers what was
+//     stored, so a record that cannot be read back (storage cleared, IndexedDB unavailable, a failed write) shows the Tab-1
+//     card "Previous dataset not restored" instead of silently showing other data.
+// No timers: everything runs from events and the store's init promise.
+var DS_DERIVED = { crop: 1, tide: 1, 'tide-correction': 1, 'tide-reset': 1, deconvolution: 1, 'deconvolution-restore': 1, filter: 1, period: 1 };
+var DS_HINT_KEY = 'wtspref_prism_ds_hint';
+var _dsPhase = 'wait';        // 'wait' until the start-up check ran, then 'done'
+var _dsPending = null;        // a user commit made before the store was ready
+var _dsRestoring = false;
+var _dsBanner = null;         // {name, n, reason} when the previous dataset could not be restored
+function _dsEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function _dsStore() { var S = G.WTS_store; return (S && !S.NOT_BUILT && typeof S.put === 'function' && typeof S.getSync === 'function') ? S : null; }
+function _dsDurable() { var S = _dsStore(); return !!(S && typeof S.engine === 'function' && S.engine() === 'idb'); }
+function _dsWell() {
+    try { if (G.WTS_wells && typeof G.WTS_wells.active === 'function') { var a = G.WTS_wells.active(); if (a) return String(a).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 64); } } catch (e) { /* none */ }
+    return 'w1';
+}
+function _dsPlain(ds) {
+    var out = null;
+    try { out = JSON.parse(JSON.stringify(ds, function (k, v) { return (v && typeof v === 'object' && typeof v.length === 'number' && !Array.isArray(v) && ArrayBuffer.isView && ArrayBuffer.isView(v)) ? Array.prototype.slice.call(v) : v; })); }
+    catch (e) { out = null; }
+    return out;
+}
+// FNV-1a over the samples (t, p, q) and the meta text: equal data → equal hash.
+function _dsHash(ds) {
+    if (!ds || !ds.t) return null;
+    var h = 0x811c9dc5;
+    function mix(str) { for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul ? Math.imul(h, 16777619) >>> 0 : (h * 16777619) >>> 0; } }
+    ['t', 'p', 'q'].forEach(function (k) {
+        var a = ds[k];
+        if (!a || typeof a.length !== 'number') { mix(k + ':null;'); return; }
+        mix(k + ':' + a.length + ';');
+        for (var i = 0; i < a.length; i++) mix(String(a[i]) + ',');
+    });
+    try { mix(JSON.stringify(ds.meta == null ? null : ds.meta)); } catch (e) { /* none */ }
+    return ('00000000' + h.toString(16)).slice(-8) + ':' + ds.t.length;
+}
+function _dsHintGet() { try { var o = JSON.parse(G.localStorage.getItem(DS_HINT_KEY) || 'null'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; } }
+function _dsHintSet(o) {   // through the host helpers only (a device preference; without the host no hint is kept)
+    try {
+        if (Object.keys(o).length) { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(DS_HINT_KEY, JSON.stringify(o)); }
+        else if (typeof G.WTS_lsRemove === 'function') G.WTS_lsRemove(DS_HINT_KEY);
+    } catch (e) { /* blocked */ }
+}
+function _dsSave(ds, wid) {
+    var S = _dsStore();
+    if (!S || !ds || !ds.t || !ds.t.length) return null;
+    wid = wid || _dsWell();
+    var plain = _dsPlain(ds);
+    if (!plain) return null;
+    var rec = { v: 1, hash: _dsHash(ds), n: ds.t.length, name: String(ds.name || ''), source: String(ds.source || ''), savedAt: new Date().toISOString(), ds: plain };
+    var durable = _dsDurable();
+    var p = S.put('prism/' + wid, rec);
+    if (durable) { var hint = _dsHintGet(); hint[wid] = { hash: rec.hash, n: rec.n, name: rec.name.slice(0, 120) }; _dsHintSet(hint); }
+    return p;
+}
+function _dsForget(wid) {
+    var S = _dsStore();
+    wid = wid || _dsWell();
+    if (S) { try { S.remove('prism/' + wid); } catch (e) { /* none */ } }
+    var hint = _dsHintGet();
+    if (hint[wid]) { delete hint[wid]; _dsHintSet(hint); }
+}
+function _dsRepaint() {
+    try { if (typeof G.PRiSM_mountTabPanels === 'function' && typeof document !== 'undefined' && document.getElementById('prism_tab_1_panels')) G.PRiSM_mountTabPanels(1); } catch (e) { /* none */ }
+}
+// The start-up check (runs once, when WTS_store is ready).
+function _dsStartup() {
+    if (_dsPhase !== 'wait') return;
+    _dsPhase = 'done';
+    var S = _dsStore();
+    if (!S) return;
+    var wid = _dsWell();
+    if (_dsPending) { var pend = _dsPending; _dsPending = null; _dsSave(pend, wid); return; }
+    var rec = S.getSync('prism/' + wid), hint = _dsHintGet()[wid] || null;
+    var cur = G.PRiSM_dataset, curHash = (cur && cur.t && cur.t.length) ? _dsHash(cur) : null;
+    if (rec && rec.ds && rec.ds.t && rec.ds.t.length) {
+        if (rec.hash === curHash) return;
+        if (typeof G.PRiSM_commitDataset !== 'function') return;
+        _dsRestoring = true;
+        try {
+            G.PRiSM_commitDataset(JSON.parse(JSON.stringify(rec.ds)), { source: 'restored' });
+            if (typeof G.PRiSM_restorePersistedCrop === 'function') { try { G.PRiSM_restorePersistedCrop(); } catch (e) { /* optional */ } }
+        } catch (e) {
+            _dsBanner = { name: rec.name, n: rec.n, reason: 'it could not be loaded again' };
+        }
+        _dsRestoring = false;
+        _dsRepaint();
+        return;
+    }
+    if (hint && hint.hash && hint.hash !== curHash) {
+        _dsBanner = { name: hint.name || '', n: hint.n || 0, reason: _dsDurable() ? 'it is no longer in the device storage' : 'the device storage is not available in this session' };
+        _dsRepaint();
+    }
+}
+function _dsOnCommit(e) {
+    var d = (e && e.detail) || {}, src = String(d.source || ''), ds = d.dataset || G.PRiSM_dataset;
+    if (DS_DERIVED[src] || !ds) return;
+    if (_dsRestoring) return;
+    if (_dsPhase === 'wait') { if (src !== 'restored' && src !== 'sample') _dsPending = ds; return; }
+    if (src === 'restored') return;
+    // the demo seeded on an empty PRiSM while the card is up must not replace what the card is about
+    if (src === 'sample' && _dsBanner) return;
+    _dsBanner = null;
+    _dsSave(ds);
+}
+function _dsOnProject(e) {
+    if (_dsPhase !== 'done') return;
+    var ds = G.PRiSM_dataset;
+    _dsBanner = null;
+    if (ds && ds.t && ds.t.length) _dsSave(ds); else _dsForget();
+}
+if (_hasWin && typeof G.addEventListener === 'function') {
+    try { G.addEventListener('prism:dataset-loaded', _dsOnCommit); } catch (e) { /* none */ }
+}
+if (_hasDoc && typeof document.addEventListener === 'function') {
+    try {
+        document.addEventListener('wts:project-loaded', _dsOnProject);
+        document.addEventListener('wts:project-new', function () { if (_dsPhase === 'done') { _dsBanner = null; _dsForget(); } });
+        // WTS_store is Round 9 (it loads after this file): start from the one-shot DOMContentLoaded (29-multiwell starts the
+        // store at the same moment; init() is idempotent).
+        var _dsKick = function () {
+            var S = _dsStore();
+            if (!S || typeof S.init !== 'function') { _dsPhase = 'done'; return; }
+            S.init().then(function () { _dsStartup(); }, function () { _dsPhase = 'done'; });
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _dsKick);
+        else if (typeof Promise === 'function') Promise.resolve().then(_dsKick);
+    } catch (e) { /* none */ }
+}
+_registerPanel(1, {
+    id: 'prism_ds_notrestored',
+    title: 'Previous dataset not restored',
+    order: 1,
+    when: function () { return !!_dsBanner; },
+    render: function (hostEl) {
+        var b = _dsBanner || {};
+        hostEl.innerHTML = '<div class="prism-ds-notrestored" role="status">⚠ The dataset of the last session' +
+            (b.name ? ' (“' + _dsEsc(b.name) + '”' + (b.n ? ', ' + (+b.n) + ' rows' : '') + ')' : '') +
+            ' was not restored: ' + _dsEsc(b.reason || 'unknown reason') + '. The data shown now is not that dataset — load the file again or open the project file.</div>';
+    }
+});
+G.PRiSM_datasetStore = {
+    hash: _dsHash,
+    record: function (wid) { var S = _dsStore(); return S ? (S.getSync('prism/' + (wid || _dsWell())) || null) : null; },
+    banner: function () { return _dsBanner ? JSON.parse(JSON.stringify(_dsBanner)) : null; },
+    phase: function () { return _dsPhase; }
+};
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // SECTION 9 — SELF-TEST
 // ═══════════════════════════════════════════════════════════════════════
 // Conventions:

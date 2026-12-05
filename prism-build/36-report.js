@@ -1078,6 +1078,7 @@ function _blocksHTML(blocks, pdf, sid) {
 // window.PRiSM_reportSections = [fn(model) → null | {id, title, order,
 // kv:[[label, text]], table:{head:[], rows:[[text]]}, notes:[text]}].
 // Every string is plain text (escaped here).
+if (!Array.isArray(G.PRiSM_reportSectionsExtra)) G.PRiSM_reportSectionsExtra = [];   // 5.0 Wave 0 hook (array, merged never replaced)
 function _extraSections(model) {
     var reg = Array.isArray(G.PRiSM_reportSections) ? G.PRiSM_reportSections : [];
     var out = [];
@@ -1101,6 +1102,17 @@ function _extraSections(model) {
             notes: Array.isArray(s.notes) ? s.notes.map(String) : [],
             blocks: _normBlocks(s.blocks)
         });
+    });
+    // 5.0 Wave 0 (docs/V5-PLAN.md §3.7): window.PRiSM_reportSectionsExtra = [{id, title, order, when() → boolean, blocks() → the
+    // block list of _normBlocks}] — L3 (design, matbal) / L4 (rtaMatch) register here and never edit this file. Empty = no change.
+    var ext5 = Array.isArray(G.PRiSM_reportSectionsExtra) ? G.PRiSM_reportSectionsExtra : [];
+    ext5.forEach(function (e) {
+        if (!e || typeof e !== 'object' || !e.title || typeof e.blocks !== 'function') return;
+        try {
+            if (typeof e.when === 'function' && !e.when(model)) return;
+            out.push({ id: String(e.id || ''), title: String(e.title), order: _isNum(e.order) ? e.order : 100, kv: [], table: null, notes: [],
+                       blocks: _normBlocks(e.blocks(model)) });
+        } catch (eX) { _warn('[report] PRiSM_reportSectionsExtra ' + String(e.id) + ' failed', eX); }
     });
     out.sort(function (a, b) { return a.order - b.order; });
     return out;
@@ -1279,8 +1291,13 @@ function reportResults() {
 // ───────────────────────────────────────────────────────────────────
 // SECTION 7 — CSV
 // ───────────────────────────────────────────────────────────────────
-var CSV_PRESSURE = ['t_hr', 'p_psia', 'q', 'dp_psi', 'dp_deriv_psi', 'model_dp_psi', 'model_dp_deriv_psi', 'residual_psi'];
+// 5.0 (audit prism-10): the rate column names its unit (q_stb_d | q_mscf_d by the fluid) and the first column is the analysis time Δt
+// (elapsed time of the analysed period: Δt since the shut-in for a build-up) as dt_hr; the test time of the same sample is the last column
+// t_hr (column positions 1–8 unchanged, so scripts reading by position keep working).
+var CSV_PRESSURE = ['dt_hr', 'p_psia', 'q', 'dp_psi', 'dp_deriv_psi', 'model_dp_psi', 'model_dp_deriv_psi', 'residual_psi', 't_hr'];
 var CSV_RATE = ['t_day', 'q', 'model_q', 'residual_q'];
+function _csvRateUnit(c) { var f = (c && c.well && c.well.fluid) || ((G.PRiSM_pvt && G.PRiSM_pvt.fluidType) || 'oil'); return /gas/i.test(String(f)) ? 'mscf_d' : 'stb_d'; }
+function _csvHeader(base, c) { var u = _csvRateUnit(c); return base.map(function (h) { return /^(model_|residual_)?q$/.test(h) ? h + '_' + u : h; }); }
 function _csvNum(v) { return _isNum(v) ? String(+v.toPrecision(10)) : ''; }
 
 function buildReportCSV() {
@@ -1289,7 +1306,7 @@ function buildReportCSV() {
     var rows = [], header, kind;
     var mk = c.modelKey || 'data';
     if (c.kind === 'rate') {
-        kind = 'rate'; header = CSV_RATE.slice();
+        kind = 'rate'; header = _csvHeader(CSV_RATE, c);
         var td = [], qd = [];
         for (var i = 0; i < ds.t.length; i++) {
             if (!_isNum(ds.t[i]) || !(ds.t[i] > 0) || !ds.q || !_isNum(ds.q[i])) continue;
@@ -1301,7 +1318,7 @@ function buildReportCSV() {
             rows.push([td[j], qd[j], m, _isNum(m) ? qd[j] - m : NaN]);
         }
     } else {
-        kind = 'pressure'; header = CSV_PRESSURE.slice();
+        kind = 'pressure'; header = _csvHeader(CSV_PRESSURE, c);
         var a = c.adata;
         if (!a) throw new Error('No pressure data to export.');
         var q = _qAt(ds, a);
@@ -1316,7 +1333,8 @@ function buildReportCSV() {
             var dp = a.dp[k] + shift;
             var md = model && model.dp ? model.dp[k] : NaN;
             var mdd = model && model.deriv ? model.deriv[k] : NaN;
-            rows.push([a.t[k], a.p[k], q[k], dp, a.deriv ? a.deriv[k] : NaN, md, mdd, _isNum(md) ? dp - md : NaN]);
+            rows.push([a.t[k], a.p[k], q[k], dp, a.deriv ? a.deriv[k] : NaN, md, mdd, _isNum(md) ? dp - md : NaN,
+                (a.tAbs && _isNum(a.tAbs[k])) ? a.tAbs[k] : NaN]);
         }
     }
     var lines = [header.join(',')];
@@ -2139,6 +2157,23 @@ function hostExportReport(title, html, subtitle) {
     }
     return { method: 'none', html: doc };
 }
+// 5.0 Reports 2.0 (docs/V5-PLAN.md §3.7 R-FP): the PRiSM report's fingerprint — SHA-256 over the canonical report content (field units:
+// header, inputs, result rows with their numbers, straight-line block, warnings, extra sections), through the host WTS_report (read at call
+// time; absent → no line). Edit detection only ("Check report"), never a signature; a 'report' journal entry records it.
+function _fingerprintModel(m, title) {
+    return { format: 'prism', title: String(title || ''), header: m.header, model: m.model ? m.model.key : null, inputs: m.inputs, results: m.results,
+        semilog: m.semilog, warnings: m.warnings, extra: m.extra, stale: !!m.stale };
+}
+function _fingerprintHTML(m, title) {
+    var R = G.WTS_report;
+    if (!R || typeof R.fingerprintSync !== 'function') return '';
+    try {
+        var fp = R.fingerprintSync(_fingerprintModel(m, title));
+        try { if (G.WTS_audit && !G.WTS_audit.NOT_BUILT) G.WTS_audit.append({ kind: 'report', route: 'prism', text: 'PRiSM report exported, fingerprint ' + fp.hex16 }); } catch (eJ) {}
+        return '<div class="rp-note" id="wts-report-fp" data-fp="' + _esc(fp.hex16) + '">Fingerprint ' + _esc(fp.hex16) + (fp.algo === 'hash16' ? ' (hash16)' : '') +
+            ' · PRiSM report. "Check report" compares it with the report the app gives now (edit detection; not a signature).</div>';
+    } catch (e) { return ''; }
+}
 function exportReportPDF(opts) {
     opts = opts || {};
     var m = reportData();
@@ -2146,6 +2181,7 @@ function exportReportPDF(opts) {
     var title = 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '');
     var sub = [m.header.well, m.header.testLabel, m.header.periodLabel].filter(Boolean).join(' · ');
     try { if (typeof G.gtag === 'function') G.gtag('event', 'prism_report_pdf', { event_category: 'PRiSM', model: m.model ? m.model.key : 'none' }); } catch (e) {}
+    html += _fingerprintHTML(m, title);
     return hostExportReport(title, html, sub);
 }
 
@@ -2161,6 +2197,7 @@ G.PRiSM_reportResults = reportResults;
 G.PRiSM_reportKeyLine = reportKeyLine;
 G.PRiSM_reportReady = reportReady;
 G.PRiSM_exportReport = exportReportPDF;
+G.PRiSM_reportFingerprintModel = function (opts) { var m = reportData(); return _fingerprintModel(m, 'Well Test Analysis' + (m.model ? ' — ' + m.model.label : '')); };   // 5.0 R-FP
 G.PRiSM_hostExportReport = hostExportReport;
 G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet: _bourdet, normFit: _normFit };
 
@@ -2196,7 +2233,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         G.PRiSM_pvt = { fluidType: 'oil', q: 10, p_res: 1000, provenance: { p_res: 'user' }, h: 10, phi: 0.2, rw: 0.3, Bo: 1, mu_o: 1, ct: 1e-5 };
         G.PRiSM_state = { model: 'lin', params: {}, lastFit: { modelKey: 'lin', params: {}, scales: { A: 10, B: 1 }, pRef: 1000, r2: 1 } };
         var csv = buildReportCSV();
-        ok('CSV header', csv.text.split('\n')[0] === CSV_PRESSURE.join(','));
+        ok('CSV header', csv.text.split('\n')[0] === _csvHeader(CSV_PRESSURE, { well: { fluid: 'oil' } }).join(','));
         ok('CSV model_dp at t=4 is 40', Math.abs(csv.rows[3][5] - 40) < 1e-9 && Math.abs(csv.rows[3][7]) < 1e-9);
         var html = buildReportHTML({ plots: false });
         ok('report HTML has key results', html.indexOf('Key results') >= 0 && html.indexOf('rp-sec') >= 0);

@@ -80,6 +80,7 @@ function unitLabel(V) {
 }
 function dpFor(x) { var a = Math.abs(x); return a >= 1000 ? 0 : a >= 100 ? 1 : a >= 10 ? 1 : 2; }
 function _f47dc() { var NF = (typeof window !== 'undefined' ? window : globalThis).WTS_numFormat; try { return !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { return false; } }   // 4.7: decimal-comma option on → no thousands separator, decimal comma
+function totDp(v) { var a = Math.abs(v); return !isNum(v) || a >= 100 ? 1 : a >= 1 ? 2 : a === 0 ? 3 : Math.min(8, Math.max(3, 2 - Math.floor(Math.log10(a)))); }
 function fmtNumber(x, dp) { if (!isNum(x)) return '—'; var s = x.toFixed(dp == null ? dpFor(x) : dp); if (_f47dc()) return s.replace('.', ','); return Math.abs(x) >= 10000 ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : s; }
 function disp(v, V) {
     if (!V) return { v: isNum(v) ? fmtNumber(v) : '—', u: '' };
@@ -351,7 +352,8 @@ function createController(root) {
         var el = q('#wos_tot'); if (!el) return;
         var list = totalsNow(), rows = list.map(function (r) {
             var x = r.total, d = x ? M.displayValue(x.vol, x.unit, { cat: x.volCat, mode: 'app' }) : null;
-            var v = d ? fmtNumber(d.v, Math.abs(d.v) >= 100 ? 1 : Math.abs(d.v) >= 1 ? 2 : 3) + ' ' + d.u : '—';
+            // 5.0 (L2, audit livedata-28): at least 3 significant figures (0.076 MMSCF read in 1,000 scf steps)
+            var v = d ? fmtNumber(d.v, totDp(d.v)) + ' ' + d.u : '—';
             // form data runs on a simulated clock: its span, not a wall-clock time
             var since = x ? (u.source === 'form' ? 'simulated ' + durTxt((x.lastT || x.since) - x.since) : 'since ' + hms(x.since)) : '';
             var note = x ? since + (x.gaps ? ' · ' + x.gaps + ' gap(s), ' + Math.round(x.gapMs / 1000) + ' s not counted' : '') : '';

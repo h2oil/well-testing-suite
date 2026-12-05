@@ -1,5 +1,4 @@
 // prism-build/48-calc-help-overview.js — Help content: Overview (docs/HELP-GUIDE-PLAN.md §4.2, WP-C1).
-// Data only. The factory runs on the first Help open (WTS_help.load()).
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
@@ -20,12 +19,13 @@ steps: [{ t: 'Select **Dashboard** in **Overview**.', shot: 'view' },
 { t: 'Select a tile ③ to open its module. The pages you open are listed under Recently used.' }],
 inputs: [{ label: 'Search calculators', text: 'Words in a tile title, description or group.' }],
 outputs: [{ label: 'Favourites', text: 'Your pinned tiles.' }, { label: 'Recently used', text: 'The last pages you opened.' }],
+verdicts: [{ mark: '✓', match: '✓', text: 'Job overview: page calculated, inputs unchanged.' }],
 tips: ['Search for a standard, for example "API 521", to find every page that uses it.', 'The ⚠ on the ESD Hi-Pilot tile is its icon, not a warning.'],
 pitfalls: ['Favourites and Recently used belong to this device. They are not in project files.'],
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: v('Dashboard with the search box, the favourites hint and the first tiles', 'The Dashboard as it opens',
 [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: R, reviewedSrc: '7962c13f', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: R, reviewedSrc: '2fa2c9ab', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 2)' }, { id: 'help_back', why: 'Back (step 5)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 6)' }],
 purpose: 'A guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',

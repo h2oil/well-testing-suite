@@ -905,8 +905,13 @@
                 DR: pickNum(sl, ['DR']) != null ? pickNum(sl, ['DR']) : pickNum(sk, ['DR']),
                 J: pickNum(sl, ['J', 'PI']) != null ? pickNum(sl, ['J', 'PI']) : pickNum(sk, ['J']),
                 pStar: pickNum(sl, ['pStar', 'pstar', 'p_star', 'pStarPsia']),
-                win: (sl.window && isNum(sl.window.t0) && isNum(sl.window.t1)) ? { t0: sl.window.t0, t1: sl.window.t1, cycles: isNum(sl.window.cycles) ? sl.window.cycles : null } : null
+                win: (sl.window && isNum(sl.window.t0) && isNum(sl.window.t1)) ? { t0: sl.window.t0, t1: sl.window.t1, cycles: isNum(sl.window.cycles) ? sl.window.cycles : null } : null,
+                // 5.0 (audit prism-15): the straight-line warnings reach the rail; with any of them the line is "indicative" and the
+                // derived FE / Δp_skin / J are not shown there (a meaningless k / S stays labelled, never silent)
+                warnings: isArr(sl.warnings) ? toArr(sl.warnings).map(function (w) { return String(w && w.text ? w.text : w); }).filter(function (w) { return w; }) : []
             };
+            info.semilog.indicative = sl.indicative === true || info.semilog.warnings.some(function (w) {   // 5.0 integration: file 34's res.indicative too
+                 return /indicative|disagree|storage|decreases|not a fraction|fewer than|biased/i.test(w); });
             if (info.semilog.k == null && info.semilog.kh == null && info.semilog.S == null) info.semilog = null;
         }
         // Only a real fit gets a headline: st.interp can hold a 'manual' reading of the
@@ -915,10 +920,15 @@
 
         // ── Warnings ──
         var W = info.warnings;
-        if (hasData && well.defaulted && well.defaulted.length) {
+        // 5.0 (audit prism-19): a build-up / fall-off measured from its own shut-in reference (pwf0 or the t ≤ 0 row) does not need p_i
+        // (p* is computed), so a defaulted p_i is not reported there
+        var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
+        var shutRef = (info.testType === 'buildup' || info.testType === 'falloff') && prs0 && prs0 !== 'pi' && prs0 !== 'first-sample' && prs0 !== 'extrapolated';
+        var defl = (well.defaulted || []).filter(function (k) { return !(shutRef && k === 'pi'); });
+        if (hasData && defl.length) {
             W.push({
                 id: 'defaulted', level: 'warn', action: 'accept',
-                text: 'Defaulted inputs: ' + well.defaulted.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + '.'
+                text: 'Defaulted inputs: ' + defl.map(function (k) { return WELL_LABEL[k] || k; }).join(', ') + '.'
             });
         }
         if (hasData && well.missing && well.missing.length) {
@@ -946,6 +956,18 @@
             });
         }
         if (ad && !ad.ok && hasData) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
+        if (info.semilog && info.semilog.warnings.length) {
+            info.semilog.warnings.slice(0, 3).forEach(function (m, i) {
+                if (W.some(function (x) { return x.text === m; })) return;
+                W.push({ id: 'semilog' + i, level: 'warn', text: 'Straight line: ' + m });
+            });
+        }
+        // line k against the model k: more than 10 % apart is worth a look (one of them is not reading radial flow)
+        if (info.semilog && info.fit && isNum(info.semilog.k) && isNum(info.fit.phys && info.fit.phys.k) && info.fit.phys.k > 0 &&
+            Math.abs(info.semilog.k / info.fit.phys.k - 1) > 0.10 && !(info.fit.modelKey === 'radialComposite')) {
+            W.push({ id: 'slvsmodel', level: 'warn', text: 'Straight-line k ' + fmt(info.semilog.k) + ' md and model k ' + fmt(info.fit.phys.k) + ' md differ by ' +
+                fmtFixed(100 * Math.abs(info.semilog.k / info.fit.phys.k - 1), 0) + ' %: check the radial-flow window and the model.' });
+        }
 
         // ── Sheet summary: "kh · S · model · ⚠n" ──
         var kh = info.fit && isNum(info.fit.phys.kh) ? info.fit.phys.kh : (info.semilog ? info.semilog.kh : null);
@@ -1031,19 +1053,29 @@
             var ND = '<span class="prism-rail-nd">not determined by the data</span>';
             var HELD = '<span class="prism-rail-nd">held fixed — not determined by the data</span>';
             var held = f.held || [];
-            if (isNum(p.k)) rows.push(kvRow('k', fmt(p.k) + ' md', und.indexOf('k') >= 0 ? ND : (isNum(kHalf) ? '±' + fmt(100 * kHalf / p.k, 2) + '%' : '')));
+            // 5.0 (audit prism-18): a radial composite's k is the inner-zone k; the outer (reservoir) k = k/M is shown beside it
+            var rcM = (f.modelKey === 'radialComposite' && f.params && isNum(f.params.M) && f.params.M > 0) ? f.params.M : null;
+            if (isNum(p.k)) rows.push(kvRow(rcM ? 'k inner' : 'k', fmt(p.k) + ' md', und.indexOf('k') >= 0 ? ND : (isNum(kHalf) ? '±' + fmt(100 * kHalf / p.k, 2) + '%' : '')));
+            if (isNum(p.k) && rcM) rows.push(kvRow('k outer', fmt(p.k / rcM) + ' md', 'k/M, M = ' + fmt(rcM)));
             if (isNum(p.kh)) rows.push(kvRow('kh', fmt(p.kh) + ' md·ft'));
             if (isNum(p.S)) rows.push(kvRow('Skin S', fmtSigned(p.S, 2) + (und.indexOf('S') >= 0 ? '' : (isNum(sHalf) ? ' ± ' + fmtFixed(sHalf, 2) : '')), und.indexOf('S') >= 0 ? ND : ''));
             if (isNum(p.C)) rows.push(kvRow('C', fmt(p.C) + ' bbl/psi', (isNum(p.Cd) ? 'C_D ' + fmt(p.Cd) : '') + (held.indexOf('C') >= 0 ? ' · ' + HELD : und.indexOf('C') >= 0 ? ' · ' + ND : (isNum(cHalf) ? ' ±' + fmt(100 * cHalf / p.C, 2) + '%' : ''))));
             else if (isNum(p.Cd)) rows.push(kvRow('C_D', fmt(p.Cd)));
+            // 5.0 (audit prism-16): a held parameter by its model label and unit; a distance already listed in ft is not repeated
+            var spec = (G.PRiSM_MODELS && f.modelKey && G.PRiSM_MODELS[f.modelKey] && isArr(G.PRiSM_MODELS[f.modelKey].paramSpec)) ? G.PRiSM_MODELS[f.modelKey].paramSpec : [];
+            var specOf = function (k) { for (var q = 0; q < spec.length; q++) if (spec[q] && spec[q].key === k) return spec[q]; return null; };
+            var inFt = (p.distances_ft && typeof p.distances_ft === 'object') ? p.distances_ft : {};
             held.filter(function (k) { return k !== 'C'; }).forEach(function (k) {
-                if (isNum(p[k])) rows.push(kvRow(esc(k), fmt(p[k]), HELD));
+                if (!isNum(p[k])) return;
+                if (Object.prototype.hasOwnProperty.call(inFt, k) && isNum(inFt[k])) return;
+                var sp = specOf(k), u = sp && sp.unit && sp.unit !== '-' ? ' ' + sp.unit : '';
+                rows.push(kvRow(esc(sp && sp.label ? sp.label : k), fmt(p[k]) + esc(u), HELD));
             });
             if (isNum(p.xf) && held.indexOf('xf') < 0) rows.push(kvRow('x_f', fmt(p.xf) + ' ft'));
             if (isNum(p.Lh)) rows.push(kvRow('L_h', fmt(p.Lh) + ' ft'));
             if (p.distances_ft && typeof p.distances_ft === 'object') {
                 Object.keys(p.distances_ft).forEach(function (dk) {
-                    if (isNum(p.distances_ft[dk])) rows.push(kvRow(esc(dk), fmt(p.distances_ft[dk]) + ' ft'));
+                    if (isNum(p.distances_ft[dk])) { var dsp = specOf(dk); rows.push(kvRow(esc(dsp && dsp.label ? dsp.label : dk), fmt(p.distances_ft[dk]) + ' ft')); }
                 });
             }
             if (isNum(p.rinv)) rows.push(kvRow('r_inv', fmt(p.rinv) + ' ft'));
@@ -1071,13 +1103,15 @@
             if (isNum(sl.k)) srows.push(kvRow('k', fmt(sl.k) + ' md'));
             else if (isNum(sl.kh)) srows.push(kvRow('kh', fmt(sl.kh) + ' md·ft'));
             if (isNum(sl.S)) srows.push(kvRow('Skin S', fmtSigned(sl.S, 2)));
-            if (isNum(sl.dpS)) srows.push(kvRow('Δp_skin', fmt(sl.dpS) + ' psi'));
-            if (isNum(sl.FE)) srows.push(kvRow('FE', fmtFixed(sl.FE, 2), isNum(sl.DR) ? 'DR ' + fmtFixed(sl.DR, 2) : ''));
-            else if (isNum(sl.DR)) srows.push(kvRow('DR', fmtFixed(sl.DR, 2)));
-            if (isNum(sl.J)) srows.push(kvRow('J', fmt(sl.J) + (info.fluid === 'gas' ? ' Mscf/d/psi' : ' STB/d/psi')));
+            if (!sl.indicative) {
+                if (isNum(sl.dpS)) srows.push(kvRow('Δp_skin', fmt(sl.dpS) + ' psi'));
+                if (isNum(sl.FE)) srows.push(kvRow('FE', fmtFixed(sl.FE, 2), isNum(sl.DR) ? 'DR ' + fmtFixed(sl.DR, 2) : ''));
+                else if (isNum(sl.DR)) srows.push(kvRow('DR', fmtFixed(sl.DR, 2)));
+                if (isNum(sl.J)) srows.push(kvRow('J', fmt(sl.J) + (info.fluid === 'gas' ? ' Mscf/d/psi' : ' STB/d/psi')));
+            } else srows.push(kvRow('Note', 'indicative — see the checks; Δp_skin, FE and J are not shown'));
             if (isNum(sl.pStar)) srows.push(kvRow('p*', fmt(sl.pStar, 5) + ' psia'));
             h.push('<div class="prism-rail-sec" id="prism_rail_semilog"><div class="prism-rail-h"><span>Straight line' +
-                (sl.method ? ' · ' + esc(String(sl.method).toUpperCase()) : '') + '</span>' + sourceChip('semilog') + '</div>' +
+                (sl.method ? ' · ' + esc(String(sl.method).toUpperCase()) : '') + (sl.indicative ? ' · indicative' : '') + '</span>' + sourceChip('semilog') + '</div>' +
                 '<div class="prism-rail-kv">' + srows.join('') + '</div></div>');
         }
 

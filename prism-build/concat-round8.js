@@ -20,11 +20,14 @@ const FILES = [
   '33-pta-core.js',
   '34-semilog-skin.js',
   '35-rta-dca.js',
+  '35-rta-tc.js',                // 5.0 L4: decline type-curve stems + match (docs/V5-PLAN.md §3.4; Wave-0 stub)
   '36-report.js',
   '37-prism-workflow.js',
   '39-prism-fieldtools.js',
+  '39-prism-design.js',          // 5.0 L3: test programme designer (§3.3; Wave-0 stub)
   '51-prism-workspace.js',
   '52-prism-gas.js',
+  '52-prism-matbal.js',          // 5.0 L3: material balance (§3.3; Wave-0 stub)
   '53-prism-autointerp.js',      // Build-up Surveillance (v3.3): automatic interpretation engine
   '54-prism-skin.js',            // Build-up Surveillance (v3.3): skin maths + Skin-check card
   '55-prism-autointerp-cal.js',  // Build-up Surveillance (v3.3): GENERATED calibration table

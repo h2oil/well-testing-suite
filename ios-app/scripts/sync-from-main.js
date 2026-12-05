@@ -56,6 +56,27 @@ if (html.length !== swBefore) {
     console.log(`[sync] Stripped the web service-worker block (${swBefore - html.length} chars)`);
 }
 
+// ── 0b2. Strip the installable-web-app link (5.0, web only): <!-- MANIFEST:START --> … <!-- MANIFEST:END --> in <head>.
+// The iOS app is installed from the App Store; a web manifest link there would offer nothing and point at a file
+// that is not in the bundle. Any rel="manifest" link that survives fails the sync.
+const mfBefore = html.length;
+html = html.replace(/<!--\s*MANIFEST:START[\s\S]*?MANIFEST:END\s*-->/g, '<!-- web app manifest: web only — stripped from the iOS bundle -->');
+if (html.length !== mfBefore) {
+    console.log(`[sync] Stripped the web app manifest link (${mfBefore - html.length} chars)`);
+}
+if (/<link[^>]+rel=["']?manifest/i.test(html)) {
+    console.error('[sync] FAIL: a web app manifest link survived the strip (keep it between MANIFEST:START / MANIFEST:END)');
+    process.exit(1);
+}
+
+// ── 0b3. Strip web-only JS blocks of the 5.0 workbench (// ── WEB:START … // ── WEB:END ──): the analytics-consent row of
+// the Settings view and its key class (the iOS app has no analytics).
+const webBefore = html.length;
+html = html.replace(/\/\/ ── WEB:START[\s\S]*?\/\/ ── WEB:END ──/g, '// (web only — stripped from the iOS bundle)');
+if (html.length !== webBefore) {
+    console.log(`[sync] Stripped web-only workbench blocks (${webBefore - html.length} chars)`);
+}
+
 // ── 0c / 0d. Strip the web-only accounts and cloud-sync code (docs/ACCOUNTS-PLAN.md §9, layer 1). The account
 // client files (prism-build/66-68) and the host hooks sit between ACCT markers; the iOS app is free, local and has no
 // accounts. 0c = the JS form, 0d = the HTML form. The sync FAILS (no www/index.html is written) when the START / END

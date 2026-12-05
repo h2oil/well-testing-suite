@@ -103,7 +103,7 @@ function rec(series) {        // a minimal recorder in the §3.4 shape (times / 
     times: () => t,
     series: (k) => (series[k] ? Float64Array.from(series[k]) : new Float64Array(t.length).fill(NaN)),
     channels: () => [{ key: 'thp', label: 'THP', unit: 'psig', cat: 'pressureG', dp: 0 }, { key: 'qg', label: 'q gas', unit: 'Mscf/d', cat: 'gasRateSmall', dp: 0 },
-      { key: 'pwf', label: 'BHP', unit: 'psia', cat: 'pressure', dp: 0 }, { key: 'state', label: 'state', unit: '–', cat: null, dp: 0 }],
+      { key: 'pwf', label: 'BHP', unit: 'psia', cat: 'pressureA', dp: 0 }, { key: 'state', label: 'state', unit: '–', cat: null, dp: 0 }],
   };
 }
 

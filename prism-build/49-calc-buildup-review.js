@@ -917,7 +917,7 @@
             var pe = 'events[' + j + ']';
             d1[e.id + '_time'] = FX('timeText', { ms: pe + '.tc_ms', zone: 'zones.gauge' });
             d1[e.id + '_dtEnd_h'] = P(pe + '.dtEnd_h', 'h');
-            d1[e.id + '_pwf0'] = P(pe + '.pwf0', 'p', 'pressure');
+            d1[e.id + '_pwf0'] = P(pe + '.pwf0', 'p', 'pressureA');
         });
         add('D1', 'D', null, 'Detection summary and missed list', d1);
 
@@ -941,7 +941,7 @@
         add('I1', 'I', null, 'Interpretation settings', { Lcyc: P('settings.interp.Lcyc', 'ratio'), bandPct: FX('pct100', { x: 'settings.interp.band' }, 'pct'), slope: P('settings.interp.slope', 'ratio'), minCycles: P('settings.interp.minCycles', 'cyc') });
         add('M1', 'M', null, 'Model settings', { rivals: P('settings.interp.rivals'), cheld: P('settings.interp.cheld'), kHeld: P('settings.interp.kHeld'), tide: P('settings.interp.tide') });
         add('U2', 'U', null, 'Well inputs', { h: P('well.h', 'n', 'length'), phi: P('well.phi', 'ratio'), mu: P('well.mu', 'ratio', 'viscosity'), B: P('well.B', 'ratio'),
-            ct: P('well.ct', 'D', 'compressibility'), rw: P('well.rw', 'ratio', 'length'), re_ft: P('well.re_ft', 'n', 'length'), Pb: P('well.Pb', 'p', 'pressure'),
+            ct: P('well.ct', 'D', 'compressibility'), rw: P('well.rw', 'ratio', 'length'), re_ft: P('well.re_ft', 'n', 'length'), Pb: P('well.Pb', 'p', 'pressureA'),
             defaulted: FX('join', { x: 'well.defaulted' }), defaultedPhys: FX('joinDefaulted', { x: 'well.defaulted' }), fluid: P('well.fluid'), allocAccPct: P('well.allocAccPct', 'pct') });
         add('W4', 'W', null, 'Expected IARF reach (summary)', { nShort: FL('reachShort', { an: '$analysis' }, 'n', null, 'tests'), n: FL('reachTests', { an: '$analysis' }, 'n', null, 'tests'),
             fairShutMedian: FL('fairShutMedian', { an: '$analysis' }, 'h', null, 'tests'), goodShutMedian: FL('goodShutMedian', { an: '$analysis' }, 'h', null, 'tests') });
@@ -957,7 +957,7 @@
             if (pe) {
                 add(id + '·D1', 'D', id, 'Rise', { rise_psi: P(pe + '.rise_psi', 'p', 'pressure'), Ts_psi: P(pe + '.Ts_psi', 'p', 'pressure') });
                 add(id + '·D2', 'D', id, 'Closing time', { tc: FX('timeText', { ms: pe + '.tc_ms', zone: 'zones.gauge' }), dtc_s: P(pe + '.dtc_s', 'n') });
-                add(id + '·D3', 'D', id, 'Flowing pressure at closing', { pwf0: P(pe + '.pwf0', 'p', 'pressure'), pwf0SE: P(pe + '.pwf0SE', 'p', 'pressure') });
+                add(id + '·D3', 'D', id, 'Flowing pressure at closing', { pwf0: P(pe + '.pwf0', 'p', 'pressureA'), pwf0SE: P(pe + '.pwf0SE', 'p', 'pressure') });
                 add(id + '·D4', 'D', id, 'Gap at closing', { status: P(pe + '.status') });
                 add(id + '·D6', 'D', id, 'Allocation confirmation', { confirm: P(pe + '.alloc.confirm'), ratio: P(pe + '.alloc.ratio', 'ratio'), fhat: P(pe + '.fhat', 'ratio') });
             }
@@ -976,7 +976,7 @@
                 sensitive: P(r + '.history.sensitive'), dDerivPct: P(r + '.history.dDerivPct', 'pct') });
             // A2 exists for every test (id, date, status and reason are test-level); the result values join it when there is a result
             var a2 = { test: P(pt + '.id'), date: P(pt + '.date'), status: P(pt + '.status'), statusReason: P(pt + '.statusReason'), Dq: P(s + '.Dq', 'q', qc),
-                pExtDatum: P(pt + '.pExtDatum', 'p', 'pressure'), pwf0Datum: P(pt + '.pwf0Datum', 'p', 'pressure') };
+                pExtDatum: P(pt + '.pExtDatum', 'p', 'pressureA'), pwf0Datum: P(pt + '.pwf0Datum', 'p', 'pressureA') };
             if (!res) { add(id + '·A2', 'A', id, 'Final values', a2); return; }
             add(id + '·W1', 'W', id, 'Unit slope', { unitSlope: P(r + '.storage.unitSlope') });
             add(id + '·W2', 'W', id, 'Storage', { C_us: P(r + '.storage.C_us', 'C', 'wbStorage') });
@@ -1002,8 +1002,8 @@
             add(id + '·Q5', 'Q', id, 'Drift index', { rDrift: P(r + '.quality.rDrift', 'idx') });
             add(id + '·Q6', 'Q', id, 'Tide index', { rTide: P(r + '.quality.rTide', 'idx'), tideRemoved: P(r + '.quality.tideRemoved'), tideFit: P(r + '.quality.tideFit') });
             if (res.line) {
-                add(id + '·L1', 'L', id, 'Semilog line', { k: P(r + '.line.k', 'k', 'permeability'), S: P(r + '.line.S', 'S'), pStar: P(r + '.line.pStar', 'p', 'pressure'), kh: P(r + '.line.kh', 'kh', 'permThickness'),
-                    method: P(r + '.line.method'), pStarLo: P(r + '.line.pStarRange.lo', 'p', 'pressure'), pStarHi: P(r + '.line.pStarRange.hi', 'p', 'pressure') });
+                add(id + '·L1', 'L', id, 'Semilog line', { k: P(r + '.line.k', 'k', 'permeability'), S: P(r + '.line.S', 'S'), pStar: P(r + '.line.pStar', 'p', 'pressureA'), kh: P(r + '.line.kh', 'kh', 'permThickness'),
+                    method: P(r + '.line.method'), pStarLo: P(r + '.line.pStarRange.lo', 'p', 'pressureA'), pStarHi: P(r + '.line.pStarRange.hi', 'p', 'pressureA') });
                 add(id + '·L2', 'L', id, 'Line window', { dt0_h: P(r + '.line.dt0_h', 'h'), dt1_h: P(r + '.line.dt1_h', 'h'), n: P(r + '.line.n', 'n'), r2: P(r + '.line.r2', 'ratio') });
                 add(id + '·L3', 'L', id, 'Line vs derivative plateau', { khDiffPct: P(r + '.line.plateauCheck.khDiffPct', 'pct'), dS: P(r + '.line.plateauCheck.dS', 'S'), pass: P(r + '.line.plateauCheck.pass') });
             }
@@ -1031,8 +1031,8 @@
             add(id + '·A1', 'A', id, 'Line vs match', { agree: P(r + '.agreement.agree'), mode: P(r + '.agreement.mode'), dkPct: P(r + '.agreement.dkPct', 'pct'), dS: P(r + '.agreement.dS', 'S'),
                 biasKPct: P(r + '.agreement.biasKPct', 'pct'), biasDS: P(r + '.agreement.biasDS', 'S') });
             a2.k = P(r + '.final.k', 'k', 'permeability'); a2.kh = P(r + '.final.kh', 'kh', 'permThickness'); a2.S = P(r + '.final.S', 'S'); a2.C = P(r + '.final.C', 'C', 'wbStorage');
-            a2.source = P(r + '.final.source'); a2.pStar = P(r + '.final.pStar', 'p', 'pressure'); a2.pExt = P(r + '.final.pExt', 'p', 'pressure');
-            a2.piModel = P(r + '.final.piModel', 'p', 'pressure'); a2.pStarLo = P(r + '.final.pStarRange.lo', 'p', 'pressure'); a2.pStarHi = P(r + '.final.pStarRange.hi', 'p', 'pressure');
+            a2.source = P(r + '.final.source'); a2.pStar = P(r + '.final.pStar', 'p', 'pressureA'); a2.pExt = P(r + '.final.pExt', 'p', 'pressureA');
+            a2.piModel = P(r + '.final.piModel', 'p', 'pressureA'); a2.pStarLo = P(r + '.final.pStarRange.lo', 'p', 'pressureA'); a2.pStarHi = P(r + '.final.pStarRange.hi', 'p', 'pressureA');
             if (physOk) {
                 // stored engine values, recomputed by check() from the full-precision stored inputs (the engine's Δt_end and
                 // Δt_e,end are result.evidence.dtEnd_h / dteEnd_h when present)
@@ -1146,12 +1146,12 @@
             t11[row.id + '_dS'] = P(pr + '.dS', 'S'); t11[row.id + '_fitted'] = P(pr + '.fittedDS', 'S'); t11[row.id + '_ref'] = P(pr + '.refId'); t11[row.id + '_agrees'] = P(pr + '.agrees');
         });
         add('T11', 'T', null, 'Model-free skin change', t11);
-        var t12 = { spearman: P('trend.bubble.spearman', 'ratio'), pb: P('well.Pb', 'p', 'pressure'), n: FL('bubbleN', { an: '$analysis' }, 'n', null, 'trend.bubble'),
+        var t12 = { spearman: P('trend.bubble.spearman', 'ratio'), pb: P('well.Pb', 'p', 'pressureA'), n: FL('bubbleN', { an: '$analysis' }, 'n', null, 'trend.bubble'),
             nBelow: FL('bubbleBelow', { an: '$analysis' }, 'n', null, 'trend.bubble'), minMargin: FX('minMargin', { rows: 'trend.bubble.rows' }, 'p', 'pressure') };
         _arr(tr.bubble && tr.bubble.rows).forEach(function (row, j) {
             if (!row || !row.id) return;
             var pr = 'trend.bubble.rows[' + j + ']';
-            t12[row.id + '_lo'] = P(pr + '.pwfSand_lo', 'p', 'pressure'); t12[row.id + '_hi'] = P(pr + '.pwfSand_hi', 'p', 'pressure');
+            t12[row.id + '_lo'] = P(pr + '.pwfSand_lo', 'p', 'pressureA'); t12[row.id + '_hi'] = P(pr + '.pwfSand_hi', 'p', 'pressureA');
             t12[row.id + '_margin'] = P(pr + '.margin', 'p', 'pressure'); t12[row.id + '_level'] = P(pr + '.level');
         });
         add('T12', 'T', null, 'Bubble point', t12);
@@ -2470,7 +2470,7 @@
         c.tests.forEach(function (t) { testOf[t.eventId] = t; });
         var rqc = _rateCat(an.rates && an.rates.unit);
         var head = [{ text: 'Event', cat: null }, { text: 'Test', cat: null }, { text: 'Time', cat: null }, { text: 'Kind', cat: null }, { text: 'Status', cat: null },
-                    { text: 'Δt end (h)', cat: null }, { text: 'Δq', cat: rqc }, { text: 'Rate source', cat: null }, { text: 'pwf0', cat: 'pressure' }, { text: 'Allocation check', cat: null },
+                    { text: 'Δt end (h)', cat: null }, { text: 'Δq', cat: rqc }, { text: 'Rate source', cat: null }, { text: 'pwf0', cat: 'pressureA' }, { text: 'Allocation check', cat: null },
                     { text: 'Note', cat: null }];
         var shown = events.slice(-MAX_ROWS), rows = [], ev = ['D1'];
         if (events.length > MAX_ROWS) rows.push([c.V('D1', 'nOlderEvents'), 'older events not shown'].concat(_blank(head.length - 2)));
@@ -2629,7 +2629,7 @@
         }
         b.push(_chart('bu_ch_skin', skin));
         b.push(_chart('bu_ch_k', [_series('k', 'permeability', xs, series.map(function (s) { return s.k; }))]));
-        b.push(_chart('bu_ch_pi', [_series('Extrapolated pressure', 'pressure', xs, series.map(function (s) { return s.pExt; }))]));
+        b.push(_chart('bu_ch_pi', [_series('Extrapolated pressure', 'pressureA', xs, series.map(function (s) { return s.pExt; }))]));
         var J = _jSeries(c);
         if (J) b.push(_chart('bu_ch_j', J));
         if (c.fluid === 'oil' && tr.bubble && _arr(tr.bubble.rows).length) {
@@ -2638,7 +2638,7 @@
             var noDz = !(tr.bubble && tr.bubble.depthCorrected === true);
             var ser = noDz ? [_series('Gauge pwf (no depth correction)', 'pressure', bx, br.map(function (r) { return r.pwfSand_lo; }))]
                            : [_series('Sandface pwf low', 'pressure', bx, br.map(function (r) { return r.pwfSand_lo; })), _series('Sandface pwf high', 'pressure', bx, br.map(function (r) { return r.pwfSand_hi; }))];
-            if (_isNum(an.well && an.well.Pb)) { var bxs = bx.filter(_isNum); if (bxs.length) ser.push(_series('Bubble point', 'pressure', [MATH.min.apply(null, bxs), MATH.max.apply(null, bxs)], [an.well.Pb, an.well.Pb])); }
+            if (_isNum(an.well && an.well.Pb)) { var bxs = bx.filter(_isNum); if (bxs.length) ser.push(_series('Bubble point', 'pressureA', [MATH.min.apply(null, bxs), MATH.max.apply(null, bxs)], [an.well.Pb, an.well.Pb])); }
             b.push(_chart('bu_ch_pwf', ser));
         }
         var ov = used.slice(-12).map(function (t) {
@@ -2970,7 +2970,7 @@
     // ─────────────────────────────────────────────────────────────────────
     // 13. AI export (§7.5): de-identified text, no URL, no network; free text and dates only on opt-in
     // ─────────────────────────────────────────────────────────────────────
-    var IMP_UNIT = { pressure: 'psi', permeability: 'md', permThickness: 'md·ft', length: 'ft', liquidRate: 'STB/d', gasRateSmall: 'Mscf/d', volume: 'STB', wbStorage: 'bbl/psi',
+    var IMP_UNIT = { pressure: 'psi', pressureA: 'psia', permeability: 'md', permThickness: 'md·ft', length: 'ft', liquidRate: 'STB/d', gasRateSmall: 'Mscf/d', volume: 'STB', wbStorage: 'bbl/psi',
                      productivityIndex: 'STB/d/psi', gasPI: 'Mscf/d/psi', pressurePerDay: 'psi/d', viscosity: 'cp', compressibility: '1/psi' };
     function _impFmt(v, cat, dp) { return _fixed(v, dp) + (cat && IMP_UNIT[cat] ? ' ' + IMP_UNIT[cat] : ''); }
     var MONTHS_RE = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';

@@ -119,7 +119,8 @@ module.exports = [
       assert.near(a.rec.p[0], 34473.79 * KPA, 1e-6, 'p[0] in psia');
       assert.near(a.rec.p[0], 5000.0, 0.01, 'hand: 34,473.79 × 0.1450377 = 5,000.0 psia');
       assert.strictEqual(a.rec.pUnitIn, 'kPa');
-      assert.match(a.status, /^✓ Pressure read as kPa \(absolute\) \(from the column header\), converted to psia\. Loaded 300 samples/);
+      // 5.0 (dfit_buildup-16): a bare header unit is still read as absolute, now with a warn-level note (Live Data reads it as gauge)
+      assert.match(a.status, /^⚠ Pressure read as kPa \(absolute\) from a bare header unit \(no g \/ a; Live Data reads it as gauge\): if gauge, choose Pressure unit in the file\. Loaded 300 samples/);
 
       const b2 = ctx.loadApp({});
       try {

@@ -1,0 +1,76 @@
+// Release 5.0 — report-model snapshot pins (docs/V5-PLAN.md §3.9 item 5, fixture L7-SNAP-ID; lead, Wave 0).
+//
+// L7 (Reports 2.0) starts from a pinned model: every page model below (collectPageReport at the page defaults, virtual clock of the
+// harness) and the Quick Report bodies of the built-in templates all / daily / final are pinned by SHA-256 (first 16 hex). A lane that
+// changes one of them on purpose updates the pin in the same commit and records why in plan §10 (L7-SNAP-ID: pages WITHOUT the new
+// sections must not change). Set REPORT_SNAP_PRINT=1 to print the current hashes.
+//
+//   RS1  ten representative page models (host Calculate pages, live plug-ins, a safety page, a hub member, a process page).
+//   RS2  the Quick Report bodies of the three built-in templates after those pages were captured.
+'use strict';
+
+const crypto = require('crypto');
+
+const WP = 'V5W0';
+// route → the calc to run once after the page is shown (host Calculate-button pages); null = the page computes on render.
+const PAGES = {
+  aga3: 'calcAGA3', oilgas: 'calcOilGas', choke: 'calcChoke', gascalc: 'calcGasVel', seprate: 'calcSepRate',
+  flareghg: null, esdhi: '#wts_esdhi_calc', hydrate: null, gasdeliv: null, oilipr: null,   // '#id' = press that button
+};
+// Pinned 2026-12-05 on v5/w0 (= 4.8.1 7e658e3 + Wave 0, no report change); --sources and --html give the same values.
+const PINS = {
+  aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '8309da969ae3ec16', gascalc: '529a4f9bcdfa1f95', seprate: 'db8019da3f6b76f8',
+  flareghg: 'f7e293c89837d229', esdhi: 'd3d19683793a3f9c', hydrate: 'a9e62d82f169a805', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
+  'tpl:all': 'c0b61e8c5a2a26a8', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': 'df5ea701cde52e7e',
+};
+const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+
+function capture(app) {
+  const W = app.win, out = {};
+  Object.keys(PAGES).forEach((r) => {
+    app.hook.nav(r); app.flush(200);
+    if (PAGES[r] && PAGES[r][0] === '#') { app.click(PAGES[r].slice(1)); app.flush(50); }
+    else if (PAGES[r] && typeof W[PAGES[r]] === 'function') { W[PAGES[r]](); app.flush(50); }
+    const m = W.collectPageReport(app.el('pgBody'), { charts: false });
+    out[r] = h16(JSON.stringify({ title: m.title, subtitle: m.subtitle, inputs: m.inputs, results: m.results, notes: m.notes }));
+    out['n:' + r] = m.results.length;
+    if (typeof W.WTS_snapshotNow === 'function') W.WTS_snapshotNow();
+  });
+  app.hook.nav('home'); app.flush(50);
+  ['all', 'daily', 'final'].forEach((t) => {
+    const p = W.WTS_reportParts.job({ template: t });
+    out['tpl:' + t] = p ? h16(String(p.title) + '\n' + String(p.subtitle) + '\n' + String(p.html)) : 'empty';
+  });
+  return out;
+}
+
+let _cache = null;
+function hashes(app) { if (!_cache) _cache = capture(app); return _cache; }
+
+module.exports = [
+  {
+    name: 'RS1 report-model pins: ten page models at their defaults (L7 starts from these; a change needs a pin update + plan §10 record)',
+    wp: WP,
+    run(app, assert) {
+      _cache = null;
+      const got = hashes(app);
+      if (process.env.REPORT_SNAP_PRINT) console.log(JSON.stringify(got, null, 1));
+      Object.keys(PAGES).forEach((r) => {
+        assert.ok(got[r] && got['n:' + r] > 0, r + ' model has results (' + got['n:' + r] + ' result blocks)');
+        assert.strictEqual(got[r], PINS[r], r + ' page report model changed (pin ' + PINS[r] + ', now ' + got[r] + ')');
+      });
+    },
+  },
+  {
+    name: 'RS2 Quick Report pins: the bodies of the built-in templates all / daily / final after the ten pages were captured',
+    wp: WP,
+    run(app, assert) {
+      _cache = null;
+      const got = hashes(app);
+      ['tpl:all', 'tpl:daily', 'tpl:final'].forEach((k) => {
+        assert.ok(got[k] !== 'empty', k + ' has content');
+        assert.strictEqual(got[k], PINS[k], k + ' Quick Report body changed (pin ' + PINS[k] + ', now ' + got[k] + ')');
+      });
+    },
+  },
+];
