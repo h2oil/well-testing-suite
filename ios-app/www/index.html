@@ -25802,6 +25802,7 @@ function _pickNumeric(o) {
     // Seeded generator shared with other layers (the bootstrap's mulberry32);
     // a null / undefined seed means seed 1 — never Math.random.
     G.PRiSM_rng = function (seed) { return _makeRng(seed == null ? 1 : seed); };
+    G.PRiSM_percentile = function (sorted, q) { return _percentile(sorted, q); };   // 5.5 (L1): the shared type-7 percentile (the bootstrap's own)
     G.PRiSM_superposition         = PRiSM_superposition;
     G.PRiSM_sandface_convolution  = PRiSM_sandface_convolution;
     G.PRiSM_agarwalTime           = PRiSM_agarwalTime;
@@ -96859,7 +96860,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 '<button type="button" class="prism-ft-btn" id="prism_dz_cancel" data-dz-act="cancel" disabled>Cancel</button><span class="prism-dz-hint" data-dz="status"></span></div>' +
                 '<div id="prism_dz_res">' + _resultHTML(lastPlan) + '</div>' +
                 '<div class="prism-dz-row" id="prism_dz_foot"><button type="button" class="prism-ft-btn" id="prism_dz_keep" data-dz-act="keep"' + (lastPlan && lastPlan.ok ? '' : ' disabled') + '>Keep for the report</button>' +
-                '<button type="button" class="prism-ft-btn" id="prism_dz_clear" data-dz-act="clear">Clear</button></div></div>';
+                '<button type="button" class="prism-ft-btn" id="prism_dz_clear" data-dz-act="clear">Clear</button>' +
+                // 5.5 (L1): hand the plan to the time & cost card (Test Data Sheet step ⑦) — WTS_testcostUi.fromPlan at call time
+                '<button type="button" class="prism-ft-btn" id="prism_dz_cost" data-dz-act="cost"' + (lastPlan && lastPlan.ok ? '' : ' disabled') + '>Cost this programme</button></div></div>';
             host.innerHTML = h;
         }
         paint();
@@ -96891,6 +96894,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                         running = null; lastPlan = pl;
                         var res = _q(root, '#prism_dz_res'); if (res) res.innerHTML = _resultHTML(pl);
                         var kb = _q(root, '[data-dz-act="keep"]'); if (kb) kb.disabled = !(pl && pl.ok);
+                        var kc = _q(root, '[data-dz-act="cost"]'); if (kc) kc.disabled = !(pl && pl.ok);
                         if (cb) cb.disabled = true; if (rb) rb.disabled = false;
                         status(pl && pl.ok ? 'Done.' : 'Not run.');
                     };
@@ -96907,6 +96911,14 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 }
                 if (act === 'cancel') { if (running) running.cancel(); return; }
                 if (act === 'keep') { if (lastPlan && lastPlan.ok) { keep(spec, lastPlan); status('Kept for the report.'); } return; }
+                if (act === 'cost') {
+                    var U = G.WTS_testcostUi;
+                    if (!(lastPlan && lastPlan.ok)) return;
+                    if (!U || U.NOT_BUILT || typeof U.fromPlan !== 'function') { status('The time & cost card is not loaded.'); return; }
+                    var cr = U.fromPlan(lastPlan);
+                    if (cr && !cr.ok) status(String(cr.msg || 'Not costed.'));
+                    return;
+                }
                 if (act === 'clear') {
                     if (st().design) { delete st().design; if (typeof G.PRiSM_saveState === 'function') { try { G.PRiSM_saveState(); } catch (e) { /* ignore */ } } }
                     spec = _defaultSpec(); lastPlan = null; repaint();
@@ -96933,6 +96945,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!rs.some(function (e) { return e && e.id === 'design'; })) {
             rs.push({ id: 'design', title: 'Test programme', order: 80,
                       when: function () { var d = st().design; return !!(d && d.plan && d.plan.ok); }, blocks: function () { return reportBlocks(); } });
+        }
+        // 5.5 (L1): the cost of the programme (the stored wts_testcost estimate) as its own report block, after the plan
+        if (!rs.some(function (e) { return e && e.id === 'testcost'; })) {
+            rs.push({ id: 'testcost', title: 'Test programme cost', order: 81,
+                      when: function () { var U = G.WTS_testcostUi; return !!(U && !U.NOT_BUILT && typeof U.hasEstimate === 'function' && U.hasEstimate()); },
+                      blocks: function () { var U = G.WTS_testcostUi; return (U && typeof U.reportBlocks === 'function') ? U.reportBlocks() : []; } });
         }
         G.WTS_methods = G.WTS_methods || { queue: [] };
         var reg = function (e) { (typeof G.WTS_methods.register === 'function' ? G.WTS_methods.register : function (x) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(x); })(e); };
@@ -167489,26 +167507,468 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-testcost-ui ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-testcost-ui.js — release 5.5 WAVE-0 STUB (docs/V5X-PLAN.md §5.5-6 lane 5.5/L1 (card); fixture tests/_v5x-55-shapes.js).
-// Lane 5.5/L1 replaces this file: the "Programme & cost" card (ids tc_*, root #tc_root, data-no-persist) mounted as step ⑦ of the
-// Test Data Sheet (testlog) and from the PRiSM test design tool ("Cost this programme").
-// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; no sidebar row, no route).
-// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_testcostUi' is listed in window.__V5_STUBS (the smoke test
-// warns; the 5.5 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). mount() touches nothing and
-// fromPlan() writes nothing; the stub defines no window.calc* function.
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// =============================================================================
+// WTS — 49-calc-testcost-ui.js  (Round 9; helper module: no page in window.WTS_calcRegistry, no sidebar row, no route)
+// -----------------------------------------------------------------------------
+// Release 5.5, lane 5.5/L1 — the "⑦ Programme & cost" card (docs/V5X-PLAN.md §5.5-0 55-D1 / D3, §5.5-6 5.5/L1; fixture tests/_v5x-55-shapes.js).
+//
+//   WTS_testcostUi = { VERSION, mount(el, {host:'testlog'|'design'}), fromPlan(plan, {nav}) , read(), state(), reportBlocks(), hasEstimate(),
+//                      estimateNow() }
+// Mounted as step ⑦ of the Test Data Sheet through G.WTS_testlog_ext (pushed here at load; 49-calc-testlog.js runs the mount loop after ⑥),
+// and reached from PRiSM → Tools → Test programme ("Cost this programme" → fromPlan(PLAN) → the testlog page; R55-C3 passed, so the
+// design-tool host is only a fallback mount).
+// Storage: ONE well-scoped key wts_testcost = {v:1, concepts:[PROG] (1–4), active, ruleSet: RULESET | null, recorded:[{at, name, P50, P90, hash16}] (≤ 20)},
+// written through WTS_lsSet only after a user action (an edit, Estimate, From …, Record), ≤ 60 kB (a larger value is refused with a message);
+// device pref wtspref_testcost_rules = user rule sets (≤ 10, ≤ 20 kB). Nothing is written by a mount, so a project without cost stays byte-equal
+// (TC-ID-1). The root #tc_root carries data-no-persist (the host autosave skips it); while closed (no key) the card is .rp-skip / data-rp-nosnap,
+// so the testlog report is unchanged.
+// Money is untagged (the currency is a free label ≤ 8 characters, '' shows "cost", no conversion — OD55-9); durations are hours (units `time`).
+// No money ships: every rate is 0 until the user enters it (OD55-2). Every result says "estimate from your rates and durations — not a quotation".
+// Events: document 'wts:testcost-changed' {wellId, concept, P50} after an estimate; WTS_state.testcost = {ok, P50, P90, ml, eac, ts}; the card
+// re-estimates on 'wts:testlog-changed' only when the actuals of its programme change (no timer, no polling).
+// =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var NAME = 'WTS_testcostUi';
-    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_testcostUi.' + fn + ' is not built yet (5.5 lane 5.5/L1)'], warnings: [], verified: false }; }
-    if (G.WTS_testcostUi && !G.WTS_testcostUi.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub' };
-    ns.mount = function () { return NB('mount'); };
-    ns.fromPlan = function () { return NB('fromPlan'); };
-    G.WTS_testcostUi = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+    var VERSION = '1.0.0', KEY = 'wts_testcost', RKEY = 'wtspref_testcost_rules', MAXB = 60 * 1024, MAXRB = 20 * 1024;
+    var LABEL = 'estimate from your rates and durations — not a quotation';
+    var NOTES = 'Estimate from your rates and durations — not a quotation. Steps are sequential (overlapping operations are not modelled). ' +
+        'Durations are triangular (your low / most likely / high) and independent unless "fully correlated" is chosen — the fully correlated run bounds the spread when delays share a cause. ' +
+        'From the test design, the P10 / P90 objective times are used as the triangle ends (narrower than the plan\'s own spread) and the last-period ratios are reused for earlier periods; a period without an objective takes 0.9 / 1.3 × its duration. ' +
+        'Time and cost percentiles are taken separately (the P90-cost sample is not the P90-time sample). Example durations are an example — replace them with your own. All methods are assumptions (no published worked example).';
+    var KINDS = ['rigup', 'cleanup', 'flow', 'shutin', 'sampling', 'rigdown', 'standby', 'other'];
+    var KL = { rigup: 'Rig-up', cleanup: 'Clean-up', flow: 'Flow', shutin: 'Shut-in', sampling: 'Sampling', rigdown: 'Rig-down', standby: 'Standby', other: 'Other' };
+    var RK = ['equipment', 'crew', 'service', 'other'];
+    var PENDING = '';   // a message for the next mount (the design-tool hand-off lands on the testlog page)
+    var CUR = null;   // the mounted card {el, host, S, open, est, cmp, actSig, msg} — reset on every mount and on a well / project change
+
+    function _doc() { return (typeof document !== 'undefined') ? document : null; }
+    function $(id) { var d = _doc(); return d ? d.getElementById(id) : null; }
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _s(v, n) { v = v == null ? '' : String(v); return n && v.length > n ? v.slice(0, n) : v; }
+    function _clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function _E() { var T = G.WTS_testcost; return (T && !T.NOT_BUILT && typeof T.estimate === 'function') ? T : null; }
+    function _dc() { var N = G.WTS_numFormat; try { return !!(N && typeof N.decimalComma === 'function' && N.decimalComma()); } catch (e) { return false; } }
+    function _parse(t) {
+        var s = String(t == null ? '' : t).trim(); if (s === '') return null;
+        var N = G.WTS_numFormat, v = (N && typeof N.parse === 'function') ? N.parse(s) : parseFloat(s.replace(',', '.'));
+        return _fin(v) ? v : NaN;
+    }
+    function _in(v) { if (!_fin(v)) return ''; var s = String(Math.round(v * 1e6) / 1e6); return _dc() ? s.replace('.', ',') : s; }
+    function _fmt(v, dp) {
+        if (!_fin(v)) return '—';
+        var N = G.WTS_numFormat;
+        if (N && typeof N.format === 'function') { try { return N.format(v, dp, dp); } catch (e) { /* fall back */ } }
+        var s = v.toFixed(dp); return _dc() ? s.replace('.', ',') : s;
+    }
+    function _hl() { var U = G.WTS_units; try { if (U && typeof U.label === 'function') { var l = U.label('time'); if (l) return l; } } catch (e) { /* ignore */ } return 'h'; }
+    function _cur(c) { return (c && c.currency) ? c.currency : 'cost'; }
+    function _wellId() { var W = G.WTS_wells; try { return (W && typeof W.active === 'function') ? W.active() : null; } catch (e) { return null; } }
+    function _ls() { try { return G.localStorage || null; } catch (e) { return null; } }
+
+    // ── storage ──────────────────────────────────────────────────────────
+    function read() {
+        var L = _ls(); if (!L) return null;
+        var raw = null; try { raw = L.getItem(KEY); } catch (e) { return null; }
+        if (!raw) return null;
+        var o = null; try { o = JSON.parse(raw); } catch (e) { return null; }
+        if (!o || o.v !== 1 || !Array.isArray(o.concepts) || !o.concepts.length) return null;
+        o.concepts = o.concepts.slice(0, 4).map(_normProg);
+        o.active = (_fin(o.active) && o.active >= 0 && o.active < o.concepts.length) ? Math.floor(o.active) : 0;
+        o.recorded = Array.isArray(o.recorded) ? o.recorded.slice(-20) : [];
+        o.ruleSet = (o.ruleSet && typeof o.ruleSet === 'object' && o.ruleSet.kinds) ? o.ruleSet : null;
+        return o;
+    }
+    function _write(S) {
+        var txt = JSON.stringify(S);
+        if (txt.length > MAXB) return { ok: false, msg: 'Not saved: the programme is larger than 60 kB (' + Math.round(txt.length / 1024) + ' kB). Remove steps, resources or concepts.' };
+        var ok = false;
+        try { ok = typeof G.WTS_lsSet === 'function' ? G.WTS_lsSet(KEY, txt) !== false : (_ls() ? (_ls().setItem(KEY, txt), true) : false); } catch (e) { ok = false; }   /* ls-raw: fallback */
+        return ok ? { ok: true } : { ok: false, msg: 'Not saved: device storage refused the programme.' };
+    }
+    function _userRules() {
+        var L = _ls(), a = [];
+        try { a = JSON.parse((L && L.getItem(RKEY)) || '[]'); } catch (e) { a = []; }
+        return Array.isArray(a) ? a.filter(function (r) { return r && r.id && r.kinds; }).slice(0, 10) : [];
+    }
+    function _allRules() { var T = _E(); return (T ? T.rules() : []).concat(_userRules()); }
+    function _activeRules(S) { return (S && S.ruleSet) || (_E() ? _E().rules('example-1') : null); }
+    function _newProg(i) { return { v: 1, name: 'Concept ' + (i + 1), currency: '', steps: [], resources: [], sim: { n: 4000, seed: 1, corr: 'independent' } }; }
+    function _normProg(p) {
+        p = (p && typeof p === 'object') ? p : _newProg(0);
+        return { v: 1, name: _s(p.name, 40), currency: _s(p.currency, 8), steps: Array.isArray(p.steps) ? p.steps.slice(0, 40) : [],
+                 resources: Array.isArray(p.resources) ? p.resources.slice(0, 30) : [],
+                 sim: { n: (p.sim && _fin(p.sim.n)) ? p.sim.n : 4000, seed: (p.sim && _fin(p.sim.seed)) ? p.sim.seed : 1, corr: (p.sim && p.sim.corr === 'full') ? 'full' : 'independent' } };
+    }
+    function _blank() { return { v: 1, concepts: [_newProg(0)], active: 0, ruleSet: null, recorded: [] }; }
+    function _nextId(list, p) { var n = 1, ids = {}; list.forEach(function (x) { ids[x.id] = 1; }); while (ids[p + n]) n++; return p + n; }
+
+    // ── actuals (testlog host only; W0-C1 periods from the page state) ───
+    function _periods() { var s = G.WTS_state && G.WTS_state.testlog; return (s && Array.isArray(s.periods)) ? s.periods : []; }
+    function _actFor(prog) {
+        if (!CUR || CUR.host !== 'testlog') return null;
+        var linked = prog.steps.some(function (s) { return s && (s.periodId || _fin(s.actual_h)); });
+        if (!linked) return null;
+        var P = _periods().map(function (p) { return { id: p.id, kind: p.kind, t0: p.t0, t1: p.t1 }; });
+        return _E().actualsFrom(P, prog);
+    }
+
+    // ── estimate ─────────────────────────────────────────────────────────
+    function _run() {
+        var T = _E(); if (!T || !CUR) return null;
+        var S = CUR.S, prog = S.concepts[S.active], act = _actFor(prog);
+        CUR.actSig = JSON.stringify(act);
+        CUR.est = T.estimate(prog, act ? { actuals: act } : {});
+        CUR.cmp = S.concepts.length > 1 ? T.compare(S.concepts) : null;
+        var e = CUR.est;
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.testcost = e.ok ? { ok: true, P50: e.p ? e.p.P50.cost : null, P90: e.p ? e.p.P90.cost : null, ml: e.ml.cost, eac: e.eac, ts: Date.now() } : { ok: false, ts: Date.now() };
+        try {
+            var d = _doc();
+            if (d && typeof G.CustomEvent === 'function') d.dispatchEvent(new G.CustomEvent('wts:testcost-changed', { detail: { wellId: _wellId(), concept: S.active, P50: G.WTS_state.testcost.P50 == null ? null : G.WTS_state.testcost.P50 } }));
+        } catch (x) { /* ignore */ }
+        return e;
+    }
+    function estimateNow() { if (!CUR) return null; var e = _run(); _paintRes(); return e; }
+
+    // ── markup ───────────────────────────────────────────────────────────
+    function _opt(v, label, cur) { return '<option value="' + _esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + _esc(label) + '</option>'; }
+    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(k) + '"></td>'; }
+    function _stepsHtml(p) {
+        var per = CUR.host === 'testlog' ? _periods() : [], hl = _esc(_hl());
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps"><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
+            (CUR.host === 'testlog' ? '<th>Test period</th><th>Actual (' + hl + ')</th>' : '') + '<th>Per hour</th><th>Fixed</th><th></th></tr></thead><tbody>';
+        p.steps.forEach(function (s, j) {
+            var d = s.dur || {};
+            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="kind">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
+                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="step"></td>' +
+                _cell('lo', j, d.lo, 4.5, 'tc-s') + _cell('ml', j, d.ml, 4.5, 'tc-s') + _cell('hi', j, d.hi, 4.5, 'tc-s') +
+                '<td><span class="tc-chip">' + _esc(s.src === 'plan' ? 'plan' : (s.src === 'rule' ? 'rule' : 'user')) + '</span></td>';
+            if (CUR.host === 'testlog') {
+                var ids = per.map(function (x) { return String(x.id); }); if (s.periodId && ids.indexOf(String(s.periodId)) === -1) ids.push(String(s.periodId));
+                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="test period">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
+                    _cell('actual_h', j, s.actual_h, 4.5, 'tc-s');
+            }
+            h += _cell('perHour', j, s.perHour || 0, 5, 'tc-s') + _cell('fixed', j, s.fixed || 0, 6, 'tc-s') +
+                '<td><button type="button" class="btn btn-secondary" data-tc-act="delstep" data-tc-i="' + j + '" aria-label="Delete step ' + (j + 1) + '">×</button></td></tr>';
+        });
+        if (!p.steps.length) h += '<tr><td colspan="12">No steps yet: press "From the test design" or "From the rule set", or add a step.</td></tr>';
+        return h + '</tbody></table></div>';
+    }
+    function _resHtml(p) {
+        var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
+        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + k + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab"><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
+        p.resources.forEach(function (r, i) {
+            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="resource"></td>' +
+                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="resource kind">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
+                _cell('rate_day', i, r.rate_day || 0, 6, 'tc-r') + '<td>' + sel(i, 'from', r.from) + '</td><td>' + sel(i, 'to', r.to) + '</td>' +
+                _cell('mob', i, r.mob || 0, 6, 'tc-r') + _cell('demob', i, r.demob || 0, 6, 'tc-r') +
+                '<td><button type="button" class="btn btn-secondary" data-tc-act="delres" data-tc-i="' + i + '" aria-label="Delete resource ' + (i + 1) + '">×</button></td></tr>';
+        });
+        if (!p.resources.length) h += '<tr><td colspan="8">No resources: add the equipment, crew and services with your day rates.</td></tr>';
+        return h + '</tbody></table></div>';
+    }
+    function _html() {
+        var open = CUR.open, h;
+        if (!open) {
+            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>' +
+                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL) + '.</div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tc_open" data-tc-act="open">Open the programme</button></div></div>';
+        }
+        var S = CUR.S, p = S.concepts[S.active], rs = _allRules(), act = _activeRules(S);
+        h = '<div class="card" id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>';
+        h += '<div class="btn-row rp-skip" data-rp-nosnap id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
+            return '<button type="button" class="btn ' + (i === S.active ? 'btn-primary' : 'btn-secondary') + '" data-tc-act="concept" data-tc-i="' + i + '" aria-pressed="' + (i === S.active) + '">' + _esc(c.name || ('Concept ' + (i + 1))) + '</button>';
+        }).join('') + (S.concepts.length < 4 ? '<button type="button" class="btn btn-secondary" id="tc_addc" data-tc-act="addc">+ Concept</button><button type="button" class="btn btn-secondary" id="tc_copyc" data-tc-act="copyc">Copy concept</button>' : '') +
+            (S.concepts.length > 1 ? '<button type="button" class="btn btn-secondary" id="tc_delc" data-tc-act="delc">Delete concept</button>' : '') + '</div>';
+        h += '<div class="fg"><div class="fg-item"><label for="tc_cname">Concept name</label><input type="text" id="tc_cname" class="tc-in" data-k="name" maxlength="40" value="' + _esc(p.name) + '"></div>' +
+            '<div class="fg-item"><label for="tc_cur">Currency label (≤ 8 characters; no conversion)</label><input type="text" id="tc_cur" class="tc-in" data-k="currency" maxlength="8" value="' + _esc(p.currency) + '"></div>' +
+            '<div class="fg-item"><label for="tc_n">Samples (100 – 20,000)</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
+            '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
+            '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
+            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
+        h += '<div class="btn-row rp-skip" data-rp-nosnap style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tc_fromplan" data-tc-act="fromplan">From the test design</button>' +
+            '<button type="button" class="btn btn-secondary" id="tc_fromrules" data-tc-act="fromrules">From the rule set</button><button type="button" class="btn btn-secondary" id="tc_saverules" data-tc-act="saverules">Save durations as my rule set</button>' +
+            '<button type="button" class="btn btn-secondary" id="tc_addstep" data-tc-act="addstep">+ Step</button><button type="button" class="btn btn-secondary" id="tc_addres" data-tc-act="addres">+ Resource</button>' +
+            '<button type="button" class="btn btn-primary" id="tc_est" data-tc-act="est">Estimate</button><button type="button" class="btn btn-secondary" id="tc_rec" data-tc-act="rec">Record estimate</button></div>';
+        h += '<div id="tc_msg" class="info-bar rp-skip" data-rp-nosnap style="margin-top:6px;' + (CUR.msg ? '' : 'display:none') + '">' + _esc(CUR.msg || '') + '</div>';
+        h += '<div><b>Steps</b></div>' + _stepsHtml(p) + '<div><b>Resources</b> (rate per day in ' + _esc(_cur(p)) + ')</div>' + _resHtml(p);
+        h += '<div id="tc_res"></div></div>';
+        return h;
+    }
+    function _resBody() {
+        var e = CUR.est, S = CUR.S, p = S.concepts[S.active], cur = _esc(_cur(p)), hl = _esc(_hl());
+        if (!e) return '<div class="info-bar">Press Estimate for the most-likely, mean and P10 / P50 / P90 time and cost.</div>';
+        if (!e.ok) return '<div class="rbox"><div class="rbox-title">Programme estimate</div>' + e.errors.map(function (x) { return '<div class="val-error">✗ ' + _esc(x.msg) + '</div>'; }).join('') + '</div>';
+        var P = e.p, h = '<div class="rbox"><div class="rbox-title">Programme estimate — ' + _esc(p.name || 'Concept') + '</div>';
+        var row = function (l, t, c) { return '<div class="rrow"><span class="rl">' + l + '</span><span class="rv">' + _fmt(t, 1) + ' ' + hl + ' · ' + _fmt(c, 0) + ' ' + cur + '</span></div>'; };
+        h += row('Most likely', e.ml.time_h, e.ml.cost) + row('Mean', e.mean.time_h, e.mean.cost);
+        if (P) { h += row('P10 (low)', P.P10.time_h, P.P10.cost) + row('P50', P.P50.time_h, P.P50.cost) + row('P90 (high)', P.P90.time_h, P.P90.cost); }
+        if (e.sd) h += '<div class="rrow"><span class="rl">σ</span><span class="rv">' + _fmt(e.sd.time_h, 1) + ' ' + hl + ' · ' + _fmt(e.sd.cost, 0) + ' ' + cur + '</span></div>';
+        h += '<div class="rrow"><span class="rl">One-off costs (mobilisation · demobilisation · fixed)</span><span class="rv">' + _fmt(e.fixed.mob, 0) + ' · ' + _fmt(e.fixed.demob, 0) + ' · ' + _fmt(e.fixed.steps, 0) + ' ' + cur + '</span></div>';
+        h += '<div class="rrow"><span class="rl">Samples · seed · durations</span><span class="rv">' + e.n + ' · ' + e.seed + ' · ' + (e.corr === 'full' ? 'fully correlated' : 'independent') + '</span></div>';
+        e.warnings.forEach(function (w) { h += '<div style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
+        h += '<div style="color:var(--yellow)">⚠ ' + _esc(LABEL.charAt(0).toUpperCase() + LABEL.slice(1)) + '.</div></div>';
+        if (e.toDate) {
+            h += '<div class="rbox"><div class="rbox-title">Cost to date and estimate at completion</div>' +
+                '<div class="rrow"><span class="rl">As of (test clock)</span><span class="rv">' + _fmt(e.toDate.asOf_h, 2) + ' ' + hl + '</span></div>' +
+                '<div class="rrow"><span class="rl">Elapsed in the programme</span><span class="rv">' + _fmt(e.toDate.elapsed_h, 1) + ' ' + hl + '</span></div>' +
+                '<div class="rrow"><span class="rl">Cost to date</span><span class="rv">' + _fmt(e.toDate.cost, 0) + ' ' + cur + '</span></div>' +
+                '<div class="rrow"><span class="rl">At completion: most likely · mean</span><span class="rv">' + _fmt(e.eac.ml, 0) + ' · ' + _fmt(e.eac.mean, 0) + ' ' + cur + '</span></div>' +
+                (e.eac.P50 != null ? '<div class="rrow"><span class="rl">At completion: P10 · P50 · P90</span><span class="rv">' + _fmt(e.eac.P10, 0) + ' · ' + _fmt(e.eac.P50, 0) + ' · ' + _fmt(e.eac.P90, 0) + ' ' + cur + '</span></div>' : '') +
+                '</div>';
+        }
+        h += '<div class="rbox"><div class="rbox-title">Cost by step (most likely and mean)</div><div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_bystep"><thead><tr><th>Step</th><th>Most likely (' + hl + ')</th><th>Rate per hour</th><th>Most likely (' + cur + ')</th><th>Mean (' + cur + ')</th><th>Share of the mean</th></tr></thead><tbody>' +
+            e.byStep.map(function (b) { return '<tr><td>' + _esc(b.label) + '</td><td>' + _fmt(b.dur_ml, 1) + '</td><td>' + _fmt(b.rate_h, 2) + '</td><td>' + _fmt(b.cost_ml, 0) + '</td><td>' + _fmt(b.cost_mean, 0) + '</td><td>' + _fmt(100 * b.share_mean, 1) + ' %</td></tr>'; }).join('') +
+            '</tbody></table></div>';
+        if (e.byResource.length) {
+            h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_byres"><thead><tr><th>Resource</th><th>Days (most likely)</th><th>Day-rate cost (' + cur + ')</th><th>Mobilisation + demobilisation (' + cur + ')</th></tr></thead><tbody>' +
+                e.byResource.map(function (b) { return '<tr><td>' + _esc(b.name) + '</td><td>' + _fmt(b.days_ml, 2) + '</td><td>' + _fmt(b.cost_ml, 0) + '</td><td>' + _fmt(b.mob + b.demob, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        }
+        h += '<div class="chart-wrap" style="height:220px"><canvas id="tc_chart" aria-label="Cumulative cost against time at the most-likely durations"></canvas></div></div>';
+        var C = CUR.cmp;
+        if (C && C.ok) {
+            h += '<div class="rbox"><div class="rbox-title">Concepts compared (paired samples, seed ' + C.seed + ', ' + C.n + ' samples)</div><div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_cmp"><thead><tr><th>Rank</th><th>Concept</th><th>Most likely</th><th>Mean</th><th>P10</th><th>P50</th><th>P90</th><th>ΔP50 vs ' + _esc(C.rows[0].name) + '</th><th>P50 time (' + hl + ')</th></tr></thead><tbody>' +
+                C.rows.map(function (r) { return '<tr><td>' + r.rank + '</td><td>' + _esc(r.name) + '</td><td>' + _fmt(r.ml, 0) + '</td><td>' + _fmt(r.mean, 0) + '</td><td>' + _fmt(r.P10, 0) + '</td><td>' + _fmt(r.P50, 0) + '</td><td>' + _fmt(r.P90, 0) + '</td><td>' + _fmt(r.dP50, 0) + '</td><td>' + _fmt(r.time_P50, 1) + '</td></tr>'; }).join('') +
+                '</tbody></table></div>';
+            if (C.pCheaper) {
+                h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_pcheap"><thead><tr><th>Row cheaper than column in</th>' + C.rows.map(function (r) { return '<th>' + _esc(r.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+                    C.rows.map(function (r, i) { return '<tr><td>' + _esc(r.name) + '</td>' + C.rows.map(function (x, j) { var v = C.pCheaper[j][i]; return '<td>' + (v == null ? '—' : _fmt(100 * v, 1) + ' %') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+            }
+            C.warnings.forEach(function (w) { h += '<div style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
+            h += '</div>';
+        }
+        h += '<div class="info-bar" style="margin-top:8px"><b>Notes</b> ' + _esc(NOTES) + '</div>';
+        return h;
+    }
+    function _chart() {
+        var cv = $('tc_chart'), e = CUR && CUR.est;
+        if (!cv || !e || !e.ok || typeof drawLineChart !== 'function') return;   // eslint-disable-line no-undef
+        var p = CUR.S.concepts[CUR.S.active], V = p.steps, t = 0, c = 0, pts = [{ x: 0, y: 0 }];
+        var firstOf = {}; p.resources.forEach(function (r) { firstOf[r.from] = (firstOf[r.from] || 0) + (r.mob || 0); });
+        e.byStep.forEach(function (b, j) {
+            c += (firstOf[V[j].id] || 0) + ((V[j].fixed) || 0); pts.push({ x: t, y: c });
+            t += b.dur_ml; c += b.rate_h * b.dur_ml; pts.push({ x: t, y: c });
+        });
+        c += e.fixed.demob; pts.push({ x: t, y: c });
+        try { drawLineChart(cv, [{ label: 'Cumulative cost, most-likely durations', color: '#58a6ff', data: pts, points: false, width: 2 }], { xLabel: 'Time (' + _hl() + ')', yLabel: 'Cost (' + _cur(p) + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0 }); }   // eslint-disable-line no-undef
+        catch (x) { /* the chart is cosmetic */ }
+    }
+    function _paintRes() { var r = $('tc_res'); if (r) { r.innerHTML = _resBody(); _chart(); } }
+    function _paint() {
+        if (!CUR || !CUR.el) return;
+        CUR.el.innerHTML = _html();
+        _paintRes();
+    }
+    function _msg(t) { if (!CUR) return; CUR.msg = t || ''; var m = $('tc_msg'); if (m) { m.textContent = CUR.msg; m.style.display = CUR.msg ? '' : 'none'; } }
+    function _save() { var w = _write(CUR.S); if (!w.ok) _msg(w.msg); return w.ok; }
+
+    // ── editing ──────────────────────────────────────────────────────────
+    function _fixRanges(p) {
+        var ids = p.steps.map(function (s) { return s.id; });
+        p.resources.forEach(function (r) {
+            if (!ids.length) { r.from = r.to = ''; return; }
+            if (ids.indexOf(r.from) === -1) r.from = ids[0];
+            if (ids.indexOf(r.to) === -1) r.to = ids[ids.length - 1];
+            if (ids.indexOf(r.from) > ids.indexOf(r.to)) r.to = r.from;
+        });
+    }
+    function _ruleResources(p, rs) {
+        if (p.resources.length || !rs || !Array.isArray(rs.resources) || !p.steps.length) return;
+        rs.resources.slice(0, 30).forEach(function (x, i) { p.resources.push({ id: 'r' + (i + 1), name: _s(x.name, 60), kind: RK.indexOf(x.kind) !== -1 ? x.kind : 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 }); });
+    }
+    function _onChange(ev) {
+        var t = ev && ev.target; if (!t || !CUR || !CUR.open || !t.getAttribute) return;
+        var S = CUR.S, p = S.concepts[S.active], k = t.getAttribute('data-k'), sj = t.getAttribute('data-tc-s'), ri = t.getAttribute('data-tc-r');
+        var num = function () { return _parse(t.value); };
+        if (sj != null) {
+            var s = p.steps[+sj]; if (!s) return;
+            if (k === 'kind') s.kind = KINDS.indexOf(t.value) !== -1 ? t.value : 'other';
+            else if (k === 'label') s.label = _s(t.value, 60);
+            else if (k === 'lo' || k === 'ml' || k === 'hi') { s.dur = s.dur || {}; var v = num(); s.dur[k] = v === null ? null : v; s.src = 'user'; }
+            else if (k === 'periodId') s.periodId = t.value || null;
+            else if (k === 'actual_h') { var a = num(); s.actual_h = a === null ? null : a; }
+            else if (k === 'perHour' || k === 'fixed') { var c = num(); s[k] = c === null ? 0 : c; }
+            else return;
+        } else if (ri != null) {
+            var r = p.resources[+ri]; if (!r) return;
+            if (k === 'name') r.name = _s(t.value, 60);
+            else if (k === 'kind') r.kind = RK.indexOf(t.value) !== -1 ? t.value : 'other';
+            else if (k === 'from' || k === 'to') r[k] = t.value;
+            else if (k === 'rate_day' || k === 'mob' || k === 'demob') { var m = num(); r[k] = m === null ? 0 : m; }
+            else return;
+        } else if (k === 'name') { p.name = _s(t.value, 40); }
+        else if (k === 'currency') { p.currency = _s(t.value, 8); }
+        else if (k === 'n' || k === 'seed') { var q = num(); if (_fin(q)) p.sim[k] = Math.floor(q); }
+        else if (k === 'corr') { p.sim.corr = t.value === 'full' ? 'full' : 'independent'; }
+        else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
+        else return;
+        _save();
+        if (k === 'name' || k === 'kind' || k === 'label') { _paint(); }   // tabs and the from / to lists show names
+    }
+    function _onClick(ev) {
+        var t = ev && ev.target; if (!t || !t.getAttribute || !CUR) return;
+        var b = (typeof t.closest === 'function') ? t.closest('[data-tc-act]') : t; if (!b || !b.getAttribute) return;
+        var act = b.getAttribute('data-tc-act'); if (!act) return;
+        var T = _E();
+        if (act === 'open') { CUR.open = true; CUR.S = read() || _blank(); _paint(); return; }
+        var S = CUR.S, p = S && S.concepts[S.active], i = +b.getAttribute('data-tc-i');
+        if (!S) return;
+        if (act === 'concept') { if (S.concepts[i]) { S.active = i; CUR.est = null; CUR.cmp = null; _save(); _paint(); } return; }
+        if (act === 'addc' || act === 'copyc') {
+            if (S.concepts.length >= 4) return _msg('At most 4 concepts.');
+            var n = act === 'copyc' ? _clone(p) : _newProg(S.concepts.length);
+            if (act === 'copyc') n.name = _s((p.name || 'Concept') + ' (copy)', 40);
+            S.concepts.push(n); S.active = S.concepts.length - 1; CUR.est = null; CUR.cmp = null; _save(); _paint(); return;
+        }
+        if (act === 'delc') {
+            if (S.concepts.length < 2) return;
+            if (typeof G.confirm === 'function' && !G.confirm('Delete concept "' + (p.name || '') + '"?')) return;
+            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); CUR.est = null; CUR.cmp = null; _save(); _paint(); return;
+        }
+        if (act === 'addstep') {
+            if (p.steps.length >= 40) return _msg('At most 40 steps.');
+            p.steps.push({ id: _nextId(p.steps, 's'), kind: 'other', label: 'Step ' + (p.steps.length + 1), dur: { lo: 0, ml: 0, hi: 0 }, src: 'user', periodId: null, actual_h: null, perHour: 0, fixed: 0 });
+            _fixRanges(p); _save(); _paint(); return;
+        }
+        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _save(); _paint(); return; }
+        if (act === 'addres') {
+            if (!p.steps.length) return _msg('Add steps first: a resource runs from one step to another.');
+            if (p.resources.length >= 30) return _msg('At most 30 resources.');
+            p.resources.push({ id: _nextId(p.resources, 'r'), name: 'Resource ' + (p.resources.length + 1), kind: 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 });
+            _save(); _paint(); return;
+        }
+        if (act === 'delres') { p.resources.splice(i, 1); _save(); _paint(); return; }
+        if (act === 'fromplan') {
+            var st = G.PRiSM_state, pl = st && st.design && st.design.plan;
+            if (!pl) return _msg('No kept test design: in PRiSM → Tools → Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
+            var r1 = _applyPlan(pl); if (!r1.ok) return _msg(r1.msg || 'Not applied.');
+            _paint(); return;
+        }
+        if (act === 'fromrules') {
+            var rs = _activeRules(S); if (!rs || !T) return;
+            var keep = p.steps.filter(function (s) { return s.kind === 'flow' || s.kind === 'shutin' || s.src === 'user' && ['rigup', 'cleanup', 'sampling', 'rigdown'].indexOf(s.kind) === -1; });
+            var mk = function (k) { var d = rs.kinds && rs.kinds[k]; return d ? { kind: k, label: KL[k], dur: { lo: d.lo, ml: d.ml, hi: d.hi }, src: 'rule', periodId: null, actual_h: null, perHour: 0, fixed: 0 } : null; };
+            var list = [mk('rigup'), mk('cleanup')].concat(keep).concat([mk('sampling'), mk('rigdown')]).filter(Boolean).slice(0, 40);
+            var old = p.steps; p.steps = [];
+            list.forEach(function (s) { var o = old.indexOf(s) !== -1 ? s : null; s.id = o ? o.id : null; p.steps.push(s); });
+            p.steps.forEach(function (s) { if (!s.id) s.id = _nextId(p.steps.filter(function (x) { return x.id; }), 's'); });
+            _ruleResources(p, rs); _fixRanges(p); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); return;
+        }
+        if (act === 'saverules') {
+            var mine = _userRules(); if (mine.length >= 10) return _msg('At most 10 rule sets of your own.');
+            var kinds = {}; ['rigup', 'cleanup', 'sampling', 'rigdown', 'standby'].forEach(function (k) { var s = p.steps.filter(function (x) { return x.kind === k && x.dur && _fin(x.dur.lo) && _fin(x.dur.ml) && _fin(x.dur.hi); })[0]; if (s) kinds[k] = { lo: s.dur.lo, ml: s.dur.ml, hi: s.dur.hi }; });
+            if (!Object.keys(kinds).length) return _msg('No rig-up, clean-up, sampling, rig-down or standby step to save.');
+            var nr = { id: 'user-' + (Date.now() % 1e9), name: _s('My rule set ' + (mine.length + 1), 40), label: 'your own durations', kinds: kinds, spreadNoObjective: { lo: 0.9, hi: 1.3 },
+                       resources: p.resources.map(function (r) { return { name: r.name, kind: r.kind }; }).slice(0, 30) };
+            var txt = JSON.stringify(mine.concat([nr]));
+            if (txt.length > MAXRB) return _msg('Not saved: your rule sets would exceed 20 kB.');
+            try { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(RKEY, txt); } catch (x) { /* ignore */ }
+            S.ruleSet = nr; _save(); _paint(); _msg('Saved as "' + nr.name + '" on this device.'); return;
+        }
+        if (act === 'est') { _save(); _run(); _paintRes(); return; }
+        if (act === 'rec') { _record(); return; }
+    }
+    function _hash16(o) {
+        var R = G.WTS_runSnap, A = G.PRiSM_autoInterp;
+        try { var txt = (A && typeof A.canon === 'function') ? JSON.stringify(A.canon(o, 'inputs')) : JSON.stringify(o); if (R && typeof R.sha256 === 'function') return String(R.sha256(txt)).slice(0, 16); } catch (e) { /* ignore */ }
+        return '';
+    }
+    function _record() {
+        var S = CUR.S, p = S.concepts[S.active];
+        var e = CUR.est && CUR.est.ok ? CUR.est : _run();
+        if (!e || !e.ok || !e.p) { _paintRes(); return _msg('Nothing to record: the estimate has errors or no percentiles.'); }
+        var rec = { at: new Date().toISOString(), name: _s(p.name || 'Concept', 40), P50: e.p.P50.cost, P90: e.p.P90.cost, hash16: _hash16(p) };
+        S.recorded = (S.recorded || []).concat([rec]).slice(-20);
+        if (!_save()) return;
+        var A = G.WTS_audit, r = null, txt = ('Estimate recorded: ' + rec.name + ' P50 ' + _fmt(rec.P50, 0) + ' / P90 ' + _fmt(rec.P90, 0) + ' ' + _cur(p) + ' (' + LABEL + ')').slice(0, 200);
+        try { if (A && typeof A.append === 'function') r = A.append({ kind: 'estimate', route: CUR.host === 'design' ? 'prism' : 'testlog', text: txt }, { journal: 'project' }); } catch (x) { r = null; }
+        _paintRes();
+        _msg(r && r.ok ? 'Estimate recorded in the card and in the project journal (entry ' + r.entry.seq + ').' : 'Estimate recorded in the card only (the project journal of this build does not take estimates).');
+        return r;
+    }
+    function _applyPlan(plan) {
+        var T = _E(); if (!T) return { ok: false, msg: 'The time & cost engine is not loaded.' };
+        var live = !!(CUR && CUR.S && CUR.el && $('tc_root'));
+        var S = (live && CUR.S) || read() || _blank(), p = S.concepts[S.active];
+        var r = T.fromPlan(plan, _activeRules(S));
+        if (!r.ok) return { ok: false, code: r.code, msg: r.errors.map(function (x) { return x.msg; }).join('; ') };
+        if (p.steps.some(function (s) { return s && s.src === 'user'; }) && typeof G.confirm === 'function' && !G.confirm('Replace the steps of "' + (p.name || 'this concept') + '" with the steps of the test design?')) return { ok: false, code: 'CANCELLED', msg: 'Not applied.' };
+        p.steps = r.steps; _ruleResources(p, _activeRules(S)); _fixRanges(p);
+        var w = _write(S); if (!w.ok) return { ok: false, code: 'STORAGE', msg: w.msg };
+        var m = 'Steps from the test design: ' + r.steps.length + ' steps.' + (r.warnings.length ? ' ⚠ ' + r.warnings.map(function (x) { return x.msg; }).join('; ') : '');
+        if (live) { CUR.S = S; CUR.open = true; CUR.est = null; CUR.cmp = null; CUR.msg = m; } else PENDING = m;
+        return { ok: true, steps: r.steps.length, warnings: r.warnings };
+    }
+    // the PRiSM test design hand-off ("Cost this programme"): steps into the active concept, then the Test Data Sheet step ⑦
+    function fromPlan(plan, o) {
+        o = o || {};
+        var r = _applyPlan(plan);
+        if (r.ok && o.nav !== false && typeof G.WTS_nav === 'function') { try { G.WTS_nav('testlog'); } catch (x) { /* ignore */ } }
+        else if (r.ok && CUR && $('tc_root')) _paint();
+        return r;
+    }
+
+    // ── mount ────────────────────────────────────────────────────────────
+    function mount(el, o) {
+        if (!el) return { ok: false, code: 'NO_HOST' };
+        o = o || {};
+        var S = read();
+        CUR = { el: el, host: o.host === 'design' ? 'design' : 'testlog', S: S, open: !!S, est: null, cmp: null, actSig: null, msg: PENDING };
+        PENDING = '';
+        el.innerHTML = _html();
+        if (typeof el.addEventListener === 'function' && !el.__tcWired) {
+            el.__tcWired = true;
+            el.addEventListener('change', function (ev) { _onChange(ev); });
+            el.addEventListener('click', function (ev) { _onClick(ev); });
+        }
+        if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
+        _paintRes();
+        return { ok: true, open: CUR.open };
+    }
+
+    // ── report (PRiSM report section 'testcost' via 39) and the testlog status pass-through ──
+    function _storedEstimate() {
+        var S = read(), T = _E(); if (!S || !T) return null;
+        var p = S.concepts[S.active]; if (!p.steps.length) return null;
+        var e = T.estimate(p); return e.ok ? { e: e, p: p } : null;
+    }
+    function hasEstimate() { return !!_storedEstimate(); }
+    function reportBlocks() {
+        var x = _storedEstimate(); if (!x) return [];
+        var e = x.e, cur = _cur(x.p), f = function (v, d) { return _fin(v) ? v.toFixed(d) : '—'; };
+        var b = [{ kind: 'kv', pairs: [['Concept', x.p.name || 'Concept'], ['Most likely', f(e.ml.time_h, 1) + ' h · ' + f(e.ml.cost, 0) + ' ' + cur], ['Mean', f(e.mean.time_h, 1) + ' h · ' + f(e.mean.cost, 0) + ' ' + cur]]
+            .concat(e.p ? [['P10 / P50 / P90 cost', f(e.p.P10.cost, 0) + ' / ' + f(e.p.P50.cost, 0) + ' / ' + f(e.p.P90.cost, 0) + ' ' + cur], ['P10 / P50 / P90 time', f(e.p.P10.time_h, 1) + ' / ' + f(e.p.P50.time_h, 1) + ' / ' + f(e.p.P90.time_h, 1) + ' h']] : []) }];
+        b.push({ kind: 'table', title: 'Cost by step', head: ['Step', 'Most likely (h)', 'Most likely (' + cur + ')', 'Mean (' + cur + ')'], rows: e.byStep.map(function (s) { return [s.label, f(s.dur_ml, 1), f(s.cost_ml, 0), f(s.cost_mean, 0)]; }) });
+        b.push({ kind: 'verdict', level: 'warn', text: LABEL.charAt(0).toUpperCase() + LABEL.slice(1) + '.' });
+        b.push({ kind: 'notes', items: [NOTES] });
+        return b;
+    }
+    function _status() {
+        var S = read(); if (!S) return null;
+        var t = G.WTS_state && G.WTS_state.testcost;
+        return (t && t.ok && _fin(t.P50)) ? { text: 'cost P50 ' + _fmt(t.P50, 0) + ' ' + _cur(S.concepts[S.active]) } : null;
+    }
+
+    G.WTS_testlog_ext = Array.isArray(G.WTS_testlog_ext) ? G.WTS_testlog_ext : [];
+    if (!G.WTS_testlog_ext.some(function (x) { return x && x.id === 'testcost'; })) {
+        G.WTS_testlog_ext.push({ id: 'testcost', order: 10, render: function (el) { return mount(el, { host: 'testlog' }); }, status: _status });
+    }
+    var d0 = _doc();
+    if (d0 && typeof d0.addEventListener === 'function') {
+        d0.addEventListener('wts:testlog-changed', function () {
+            if (!CUR || !CUR.open || CUR.host !== 'testlog' || !CUR.est || !$('tc_root') || !_E()) return;
+            var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));
+            if (sig !== CUR.actSig) { _run(); _paintRes(); }
+        });
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (ty) { d0.addEventListener(ty, function () { CUR = null; if (G.WTS_state) G.WTS_state.testcost = null; }); });
+    }
+
+    G.WTS_testcostUi = { VERSION: VERSION, KEY: KEY, RULES_KEY: RKEY, mount: mount, fromPlan: fromPlan, read: read, estimateNow: estimateNow,
+                         reportBlocks: reportBlocks, hasEstimate: hasEstimate, state: function () { return CUR; } };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_testcostUi'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 
 // ─── END 49-calc-testcost-ui ─────────────────────────────────────────────
@@ -167517,32 +167977,428 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-testcost ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// prism-build/49-calc-testcost.js — release 5.5 WAVE-0 STUB (docs/V5X-PLAN.md §5.5-3 C55-1 WTS_testcost, §5.5-6 lane 5.5/L1; fixture tests/_v5x-55-shapes.js).
-// Lane 5.5/L1 replaces this file: the pure time & cost engine (R-TC-COST / TRI / DRAW / PCT / PAIR / PLAN / ACT), the
-// testcost.* methods-register entries and the thin API wrapper window.WTS_testcost_compute(input).
-// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; no sidebar row, no route).
-// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_testcost' is listed in window.__V5_STUBS (the smoke test
-// warns; the 5.5 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). The stub queues nothing in the methods register and
-// defines no window.WTS_testcost_compute.
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// =============================================================================
+// WTS — 49-calc-testcost.js  (Round 9; data module: no page in window.WTS_calcRegistry, no sidebar row, no route)
+// -----------------------------------------------------------------------------
+// Release 5.5, lane 5.5/L1 — TEST PROGRAMME TIME & COST engine (docs/V5X-PLAN.md §5.5-3 C55-1, §5.5-4, §5.5-5; frozen fixture
+// tests/_v5x-55-shapes.js VERSION v5x-55-2; the Wave-0 corrections of §5.5-12 win over the plan text — W0-C1 = the actuals rule below).
+//
+// Pure: no DOM, no storage, no timers, no polling, no function wrapping. Hours and the user's own money unit inside (the currency is a label).
+//
+//   WTS_testcost = { VERSION, LABEL, METHODS, KINDS,
+//     estimate(prog, opts?) → EST        opts {keepSamples, asOf_h, actuals: ACT, allowSmallN (tests only)}
+//     compare(progs[], opts?) → CMP      ≤ 4 programmes, paired on progs[0].sim (seed, n, corr) and the shared M (max step count)
+//     fromPlan(plan, ruleSet?) → {ok, errors, warnings, steps[], governing[]}     (PRiSM_design.plan() PLAN → steps, R-TC-PLAN)
+//     actualsFrom(periods, prog, asOf_h?) → ACT                                  (WTS_testlog.periods() list → step states, W0-C1)
+//     rules(id?) → RULESET | [RULESET]   built-in 'example-1' (durations and resource names only — no money, OD55-2)
+//     tri(lo, ml, hi, u), triCdf(lo, ml, hi, x), pct(sortedAsc, p) (= window.PRiSM_percentile at call time; null when absent) }
+//   window.WTS_testcost_compute(input) = estimate(input.prog, {keepSamples, asOf_h} of input.opts) — the thin wrapper for the calculation API.
+//
+// FROZEN RULES (each pinned by a fixture case; tests/testcost-engine.test.js, tests/testcost-plan.test.js)
+//   R-TC-COST  c_j = Σ_{r active on j} rate_day_r / 24 + perHour_j (a resource is active on every step from `from` to `to` inclusive);
+//              F = Σ_r (mob_r + demob_r) + Σ_j fixed_j; C = F + Σ_j c_j · d_j; T = Σ_j d_j. Steps are sequential (no overlap modelled).
+//   R-TC-TRI   triangle inverse CDF Q(u) = lo + √(u(hi−lo)(ml−lo)) for u < (ml−lo)/(hi−lo), else hi − √((1−u)(hi−lo)(hi−ml)); lo = hi → lo.
+//   R-TC-DRAW  rng = PRiSM_rng(seed); per sample M draws u_0 … u_{M−1} in index order, step j uses u_j (M = the step count, or the largest
+//              step count inside compare); draws are taken also for degenerate and done steps; corr 'full' = one u per sample for every step.
+//              No PRiSM_rng / PRiSM_percentile → warning NO_RNG, p / sd / eac percentiles null, ml and mean still exact.
+//   R-TC-PCT   type-7 sample quantile through PRiSM_percentile (05-regression _percentile); time and cost percentiles taken independently.
+//   R-TC-PAIR  compare runs every concept on progs[0].sim and the shared M; unequal step counts (or kinds) → warning STEPS_DIFFER.
+//   R-TC-PLAN  one step per PLAN period (ml = dur_h); governing objective = the period's met objective with the largest P50_h; lo = dur·P10/P50,
+//              hi = dur·P90/P50 (last-period ratios reused for every period); no objective → 0.9 / 1.3 × dur (spreadNoObjective);
+//              rig-up / clean-up before, sampling / rig-down after, from the rule set; PLAN.ok false or no period → NO_PLAN.
+//   R-TC-ACT   (W0-C1) period i is done when the next period of the list has started by asOf_h (d = t0_next − t0_i); the not-done period with
+//              t0 ≤ asOf_h is open (e = asOf_h − t0) and samples Q(F(e) + u(1 − F(e))) (e ≥ hi → d = e, warning OVERRUN); t0 > asOf_h → future;
+//              t1 is never an end; asOf_h defaults to the last reading's time; a typed actual_h wins. Cost to date = Σ mob of resources whose
+//              first step has started + Σ fixed of started steps + Σ_done c·d + c_open·e (demob only at the end); eac = the full cost with the
+//              actuals applied (ml / mean analytic, P10 / P50 / P90 sampled).
+//   σ (sd)     the exact value: Σ c_j² var_j for independent durations; for corr 'full' the comonotonic sum's variance by a 4,096-point midpoint
+//              quadrature over u (sampling would miss the analytic pins; recorded in §5.5-12). Null when NO_RNG, as the frozen rule says.
+//
+// Validation (nothing throws on user data): errors / warnings are {code, msg}; codes BAD_DUR, BAD_RATE, BAD_RANGE, TOO_MANY, N_SMALL, NO_PLAN,
+// NO_RNG, OVERRUN, STEPS_DIFFER, PLAN_NO_P50 (frozen) and the additive NO_STEPS (no step / no concept) and BAD_ID (a step / resource id that is
+// not /^s\d{1,3}$/ / /^r\d{1,3}$/ or is used twice).
+// Every method is an assumption or a definition (D17: no published worked example; nothing here is a default anywhere else).
+// =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var NAME = 'WTS_testcost';
-    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_testcost.' + fn + ' is not built yet (5.5 lane 5.5/L1)'], warnings: [], verified: false }; }
-    if (G.WTS_testcost && !G.WTS_testcost.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub', METHODS: [] };
-    ns.estimate = function () { return NB('estimate'); };
-    ns.compare = function () { return NB('compare'); };
-    ns.fromPlan = function () { return NB('fromPlan'); };
-    ns.actualsFrom = function () { return NB('actualsFrom'); };
-    ns.rules = function () { return NB('rules'); };
-    ns.tri = function () { return NB('tri'); };
-    ns.triCdf = function () { return NB('triCdf'); };
-    ns.pct = function () { return NB('pct'); };
-    G.WTS_testcost = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+    var VERSION = '1.0.0';
+    var LABEL = 'estimate from your rates and durations — not a quotation';
+    var KINDS = ['rigup', 'cleanup', 'flow', 'shutin', 'sampling', 'rigdown', 'standby', 'other'];
+    var RKINDS = ['equipment', 'crew', 'service', 'other'];
+    var LIM = { steps: 40, resources: 30, concepts: 4, nMin: 100, nMax: 20000, nDef: 4000, durMax: 2000 };
+    var METHOD_KEYS = ['testcost.costModel', 'testcost.triangular', 'testcost.independence'];
+    var RULES = [{
+        id: 'example-1', name: 'Example rule set (durations only)', label: 'example — replace with your own',
+        kinds: { rigup: { lo: 10, ml: 12, hi: 18 }, cleanup: { lo: 6, ml: 8, hi: 14 }, sampling: { lo: 2, ml: 3, hi: 5 },
+                 rigdown: { lo: 8, ml: 10, hi: 14 }, standby: { lo: 0, ml: 4, hi: 12 } },
+        spreadNoObjective: { lo: 0.9, hi: 1.3 },
+        resources: [{ name: 'well-test package', kind: 'equipment' }, { name: 'crew', kind: 'crew' },
+                    { name: 'downhole gauge service', kind: 'service' }, { name: 'sampling service', kind: 'service' }]
+    }];
+    var KIND_LABEL = { rigup: 'Rig-up', cleanup: 'Clean-up', flow: 'Flow', shutin: 'Shut-in', sampling: 'Sampling', rigdown: 'Rig-down', standby: 'Standby', other: 'Other' };
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _s(v, n) { v = v == null ? '' : String(v); return n && v.length > n ? v.slice(0, n) : v; }
+    function _clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function _msg(code, msg) { return { code: code, msg: msg }; }
+    function _fail(errors, warnings) { return { ok: false, code: errors[0] ? errors[0].code : 'ERROR', errors: errors, warnings: warnings || [], v: 1, label: LABEL }; }
+
+    // ── R-TC-TRI ─────────────────────────────────────────────────────────
+    function tri(lo, ml, hi, u) {
+        if (!(hi > lo)) return lo;
+        var fc = (ml - lo) / (hi - lo);
+        return u < fc ? lo + Math.sqrt(u * (hi - lo) * (ml - lo)) : hi - Math.sqrt((1 - u) * (hi - lo) * (hi - ml));
+    }
+    function triCdf(lo, ml, hi, x) {
+        if (!(hi > lo)) return x < lo ? 0 : 1;
+        if (x <= lo) return 0;
+        if (x >= hi) return 1;
+        return x <= ml ? (x - lo) * (x - lo) / ((hi - lo) * (ml - lo)) : 1 - (hi - x) * (hi - x) / ((hi - lo) * (hi - ml));
+    }
+    function triMean(d) { return (d.lo + d.ml + d.hi) / 3; }
+    function triVar(d) { return (d.lo * d.lo + d.ml * d.ml + d.hi * d.hi - d.lo * d.ml - d.lo * d.hi - d.ml * d.hi) / 18; }
+    // E[d | d ≥ e] of the triangle (the open step's analytic mean); e ≤ lo → the mean, e ≥ hi → e
+    function triMeanAbove(d, e) {
+        var lo = d.lo, ml = d.ml, hi = d.hi;
+        if (!(e > lo)) return triMean(d);
+        if (e >= hi) return e;
+        var S = hi - lo, I = 0;
+        if (e < ml) I += 2 / (S * (ml - lo)) * ((ml * ml * ml - e * e * e) / 3 - lo * (ml * ml - e * e) / 2);
+        var a = Math.max(e, ml);
+        if (hi > ml) I += 2 / (S * (hi - ml)) * (hi * (hi * hi - a * a) / 2 - (hi * hi * hi - a * a * a) / 3);
+        return I / (1 - triCdf(lo, ml, hi, e));
+    }
+    function pct(sorted, p) { return typeof G.PRiSM_percentile === 'function' ? G.PRiSM_percentile(sorted, p) : null; }
+    function _rngOk() { return typeof G.PRiSM_rng === 'function' && typeof G.PRiSM_percentile === 'function'; }
+
+    // ── validation and the rates of R-TC-COST ────────────────────────────
+    function _check(prog, opts) {
+        var E = [], W = [];
+        opts = opts || {};
+        if (!prog || typeof prog !== 'object') return { errors: [_msg('NO_STEPS', 'no programme')], warnings: W };
+        var steps = Array.isArray(prog.steps) ? prog.steps : [], res = Array.isArray(prog.resources) ? prog.resources : [];
+        if (!steps.length) E.push(_msg('NO_STEPS', 'the programme has no step'));
+        if (steps.length > LIM.steps) E.push(_msg('TOO_MANY', 'at most ' + LIM.steps + ' steps'));
+        if (res.length > LIM.resources) E.push(_msg('TOO_MANY', 'at most ' + LIM.resources + ' resources'));
+        if (E.length) return { errors: E, warnings: W };
+        var idx = {}, S = [], R = [];
+        steps.forEach(function (s, j) {
+            s = s || {};
+            var id = _s(s.id), lab = _s(s.label, 60) || (KIND_LABEL[s.kind] || 'Step') + ' ' + (j + 1);
+            if (!/^s\d{1,3}$/.test(id) || idx[id] !== undefined) E.push(_msg('BAD_ID', 'step ' + (j + 1) + ': id "' + _s(id, 12) + '" is not s1 … s999 or is used twice'));
+            else idx[id] = j;
+            var d = s.dur || {}, lo = d.lo, ml = d.ml, hi = d.hi;
+            if (!_fin(lo) || !_fin(ml) || !_fin(hi) || lo < 0 || lo > ml || ml > hi || hi > LIM.durMax)
+                E.push(_msg('BAD_DUR', lab + ': durations need 0 ≤ low ≤ most likely ≤ high ≤ ' + LIM.durMax + ' h'));
+            var ph = s.perHour == null ? 0 : s.perHour, fx = s.fixed == null ? 0 : s.fixed;
+            if (!_fin(ph) || ph < 0 || !_fin(fx) || fx < 0) E.push(_msg('BAD_RATE', lab + ': cost per hour and fixed cost must be zero or more'));
+            var act = s.actual_h == null ? null : s.actual_h;
+            if (act !== null && (!_fin(act) || act < 0 || act > LIM.durMax)) E.push(_msg('BAD_DUR', lab + ': the actual duration must be 0 … ' + LIM.durMax + ' h'));
+            S.push({ id: id, kind: KINDS.indexOf(s.kind) !== -1 ? s.kind : 'other', label: lab, dur: { lo: lo, ml: ml, hi: hi }, src: s.src || 'user',
+                     periodId: s.periodId == null ? null : _s(s.periodId, 12), actual_h: act, perHour: ph, fixed: fx });
+        });
+        var rid = {};
+        res.forEach(function (r, i) {
+            r = r || {};
+            var id = _s(r.id), nm = _s(r.name, 60) || 'resource ' + (i + 1);
+            if (!/^r\d{1,3}$/.test(id) || rid[id]) E.push(_msg('BAD_ID', 'resource ' + (i + 1) + ': id "' + _s(id, 12) + '" is not r1 … r999 or is used twice'));
+            rid[id] = 1;
+            var rd = r.rate_day == null ? 0 : r.rate_day, mob = r.mob == null ? 0 : r.mob, dm = r.demob == null ? 0 : r.demob;
+            if (!_fin(rd) || rd < 0 || !_fin(mob) || mob < 0 || !_fin(dm) || dm < 0) E.push(_msg('BAD_RATE', nm + ': day rate, mobilisation and demobilisation must be zero or more'));
+            var f = idx[_s(r.from)], t = idx[_s(r.to)];
+            if (f === undefined || t === undefined || f > t) E.push(_msg('BAD_RANGE', nm + ': "from" / "to" must name steps of the programme, "from" not after "to"'));
+            R.push({ id: id, name: nm, kind: RKINDS.indexOf(r.kind) !== -1 ? r.kind : 'other', rate_day: rd, from: _s(r.from), to: _s(r.to), f: f, t: t, mob: mob, demob: dm });
+        });
+        if (E.length) return { errors: E, warnings: W };
+        var c = S.map(function (s) { return s.perHour; }), Fm = 0, Fd = 0, Fs = 0;
+        R.forEach(function (r) { for (var j = r.f; j <= r.t; j++) c[j] += r.rate_day / 24; Fm += r.mob; Fd += r.demob; });
+        S.forEach(function (s) { Fs += s.fixed; });
+        // simulation settings
+        var sim = (prog.sim && typeof prog.sim === 'object') ? prog.sim : {};
+        var n = _fin(sim.n) ? Math.floor(sim.n) : LIM.nDef;
+        if (n < LIM.nMin) {
+            if (opts.allowSmallN && n >= 1) { /* tests only */ }
+            else { W.push(_msg('N_SMALL', 'samples raised from ' + n + ' to ' + LIM.nMin)); n = LIM.nMin; }
+        }
+        if (n > LIM.nMax) { W.push(_msg('TOO_MANY', 'samples cut from ' + n + ' to ' + LIM.nMax)); n = LIM.nMax; }
+        var seed = _fin(sim.seed) ? Math.floor(sim.seed) : 1;
+        return { errors: E, warnings: W, steps: S, resources: R, c: c, F: Fm + Fd + Fs, Fmob: Fm, Fdemob: Fd, Fsteps: Fs, idx: idx,
+                 sim: { n: n, seed: seed, corr: sim.corr === 'full' ? 'full' : 'independent' }, name: _s(prog.name, 40), currency: _s(prog.currency, 8) };
+    }
+
+    // ── actuals (W0-C1) ──────────────────────────────────────────────────
+    function actualsFrom(periods, prog, asOf_h) {
+        var P = Array.isArray(periods) ? periods.filter(function (p) { return p && _fin(p.t0); }) : [];
+        var asOf = _fin(asOf_h) ? asOf_h : null;
+        if (asOf === null) P.forEach(function (p) { var t = _fin(p.t1) ? p.t1 : p.t0; if (asOf === null || t > asOf) asOf = t; });
+        var byId = {};
+        P.forEach(function (p, i) {
+            var nx = P[i + 1];
+            byId[String(p.id)] = (asOf !== null && nx && nx.t0 <= asOf) ? { state: 'done', actual_h: nx.t0 - p.t0 }
+                : (asOf !== null && p.t0 <= asOf ? { state: 'open', elapsed_h: asOf - p.t0 } : { state: 'future' });
+        });
+        var out = { steps: {}, asOf_h: asOf };
+        ((prog && Array.isArray(prog.steps)) ? prog.steps : []).forEach(function (s) {
+            if (!s || !s.id) return;
+            if (_fin(s.actual_h)) out.steps[s.id] = { state: 'done', actual_h: s.actual_h };
+            else if (s.periodId != null && byId[String(s.periodId)]) out.steps[s.id] = _clone(byId[String(s.periodId)]);
+            else out.steps[s.id] = { state: 'future' };
+        });
+        return out;
+    }
+    function _actFor(V, opts) {
+        var A = opts && opts.actuals && typeof opts.actuals === 'object' && opts.actuals.steps ? opts.actuals : null;
+        var typed = V.steps.some(function (s) { return _fin(s.actual_h); });
+        if (!A && !typed) return null;
+        var st = {}, any = false;
+        V.steps.forEach(function (s) {
+            var a = A && A.steps[s.id];
+            if (_fin(s.actual_h)) a = { state: 'done', actual_h: s.actual_h };
+            if (a && a.state === 'done' && _fin(a.actual_h)) { st[s.id] = { state: 'done', actual_h: a.actual_h }; any = true; }
+            else if (a && a.state === 'open' && _fin(a.elapsed_h)) { st[s.id] = { state: 'open', elapsed_h: Math.max(0, a.elapsed_h) }; any = true; }
+            else st[s.id] = { state: 'future' };
+        });
+        if (!any) return null;
+        var asOf = A && _fin(A.asOf_h) ? A.asOf_h : (opts && _fin(opts.asOf_h) ? opts.asOf_h : null);
+        return { steps: st, asOf_h: asOf };
+    }
+
+    // ── sampling (R-TC-DRAW / R-TC-PAIR / R-TC-ACT) ──────────────────────
+    function _simulate(V, sim, M, act) {
+        var n = sim.n, m = V.steps.length, rng = G.PRiSM_rng(sim.seed), full = sim.corr === 'full';
+        var T = new Float64Array(n), C = new Float64Array(n), TA = act ? new Float64Array(n) : null, CA = act ? new Float64Array(n) : null;
+        var u = new Float64Array(M), lo = [], ml = [], hi = [], c = V.c, ast = [], Fe = [];
+        V.steps.forEach(function (s, j) {
+            lo[j] = s.dur.lo; ml[j] = s.dur.ml; hi[j] = s.dur.hi;
+            var a = act ? act.steps[s.id] : null;
+            ast[j] = a || { state: 'future' };
+            Fe[j] = a && a.state === 'open' ? triCdf(lo[j], ml[j], hi[j], a.elapsed_h) : 0;
+        });
+        for (var i = 0; i < n; i++) {
+            if (full) { var v = rng(); for (var k = 0; k < M; k++) u[k] = v; }
+            else for (var k2 = 0; k2 < M; k2++) u[k2] = rng();
+            var t = 0, cc = V.F, ta = 0, ca = V.F;
+            for (var j = 0; j < m; j++) {
+                var d = tri(lo[j], ml[j], hi[j], u[j]);
+                t += d; cc += c[j] * d;
+                if (act) {
+                    var a2 = ast[j], da;
+                    if (a2.state === 'done') da = a2.actual_h;
+                    else if (a2.state === 'open') da = a2.elapsed_h >= hi[j] ? a2.elapsed_h : tri(lo[j], ml[j], hi[j], Fe[j] + u[j] * (1 - Fe[j]));
+                    else da = d;
+                    ta += da; ca += c[j] * da;
+                }
+            }
+            T[i] = t; C[i] = cc;
+            if (act) { TA[i] = ta; CA[i] = ca; }
+        }
+        return { T: T, C: C, TA: TA, CA: CA };
+    }
+    function _p3(arr) {
+        var s = Float64Array.from(arr).sort();
+        return { P10: pct(s, 0.1), P50: pct(s, 0.5), P90: pct(s, 0.9) };
+    }
+    function _sd(V, corr) {
+        if (corr !== 'full') {
+            var vt = 0, vc = 0;
+            V.steps.forEach(function (s, j) { var v = triVar(s.dur); vt += v; vc += V.c[j] * V.c[j] * v; });
+            return { time_h: Math.sqrt(vt), cost: Math.sqrt(vc) };
+        }
+        // comonotonic sum: Var = ∫0..1 (X(u) − E X)² du, 4,096-point midpoint rule
+        var N = 4096, mt = 0, mc = 0, st = 0, sc = 0, xt = [], xc = [];
+        for (var i = 0; i < N; i++) {
+            var u = (i + 0.5) / N, t = 0, c = 0;
+            for (var j = 0; j < V.steps.length; j++) { var d = tri(V.steps[j].dur.lo, V.steps[j].dur.ml, V.steps[j].dur.hi, u); t += d; c += V.c[j] * d; }
+            xt.push(t); xc.push(c); mt += t; mc += c;
+        }
+        mt /= N; mc /= N;
+        for (var k = 0; k < N; k++) { st += (xt[k] - mt) * (xt[k] - mt); sc += (xc[k] - mc) * (xc[k] - mc); }
+        return { time_h: Math.sqrt(st / N), cost: Math.sqrt(sc / N) };
+    }
+    function _mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
+
+    function _core(V, opts, M) {
+        opts = opts || {};
+        var W = V.warnings.slice(), rngOk = _rngOk();
+        if (!rngOk) W.push(_msg('NO_RNG', 'the seeded generator or the shared percentile is not loaded: P10 / P50 / P90 and σ are not available'));
+        var act = _actFor(V, opts);
+        var mlT = 0, mlC = V.F, mnT = 0, mnC = V.F;
+        var byStep = V.steps.map(function (s, j) {
+            var mean = triMean(s.dur);
+            mlT += s.dur.ml; mlC += V.c[j] * s.dur.ml; mnT += mean; mnC += V.c[j] * mean;
+            return { id: s.id, label: s.label, kind: s.kind, dur_ml: s.dur.ml, rate_h: V.c[j], cost_ml: s.fixed + V.c[j] * s.dur.ml, cost_mean: s.fixed + V.c[j] * mean, share_mean: 0 };
+        });
+        byStep.forEach(function (b) { b.share_mean = mnC > 0 ? b.cost_mean / mnC : 0; });
+        var byResource = V.resources.map(function (r) {
+            var h = 0; for (var j = r.f; j <= r.t; j++) h += V.steps[j].dur.ml;
+            return { id: r.id, name: r.name, days_ml: h / 24, cost_ml: r.rate_day * h / 24, mob: r.mob, demob: r.demob };
+        });
+        var out = { ok: true, errors: [], warnings: W, v: 1, name: V.name, currency: V.currency, n: V.sim.n, seed: V.sim.seed, corr: V.sim.corr,
+            ml: { time_h: mlT, cost: mlC }, mean: { time_h: mnT, cost: mnC }, sd: null, p: null,
+            byStep: byStep, byResource: byResource, fixed: { mob: V.Fmob, demob: V.Fdemob, steps: V.Fsteps }, toDate: null, eac: null,
+            methods: METHOD_KEYS.slice(), label: LABEL };
+        // actuals: cost to date and the analytic eac
+        if (act) {
+            var started = V.steps.map(function (s) { var a = act.steps[s.id]; return a.state === 'done' || a.state === 'open'; });
+            var td = 0, el = 0, eml = V.F, emn = V.F, etml = 0, etmn = 0;
+            V.resources.forEach(function (r) { if (started[r.f]) td += r.mob; });
+            V.steps.forEach(function (s, j) {
+                var a = act.steps[s.id], c = V.c[j], dml, dmn;
+                if (started[j]) td += s.fixed;
+                if (a.state === 'done') { td += c * a.actual_h; el += a.actual_h; dml = dmn = a.actual_h; }
+                else if (a.state === 'open') {
+                    td += c * a.elapsed_h; el += a.elapsed_h;
+                    if (a.elapsed_h >= s.dur.hi) { W.push(_msg('OVERRUN', s.label + ': ' + a.elapsed_h + ' h elapsed, beyond the high duration ' + s.dur.hi + ' h')); dml = dmn = a.elapsed_h; }
+                    else { dml = Math.max(s.dur.ml, a.elapsed_h); dmn = triMeanAbove(s.dur, a.elapsed_h); }
+                } else { dml = s.dur.ml; dmn = triMean(s.dur); }
+                eml += c * dml; emn += c * dmn; etml += dml; etmn += dmn;
+            });
+            out.toDate = { asOf_h: act.asOf_h, elapsed_h: el, cost: td };
+            out.eac = { ml: eml, mean: emn, P10: null, P50: null, P90: null, time_h: { ml: etml, mean: etmn, P10: null, P50: null, P90: null } };
+        }
+        if (rngOk) {
+            var S = _simulate(V, V.sim, M, act);
+            var pt = _p3(S.T), pc = _p3(S.C);
+            out.p = { P10: { time_h: pt.P10, cost: pc.P10 }, P50: { time_h: pt.P50, cost: pc.P50 }, P90: { time_h: pt.P90, cost: pc.P90 } };
+            out.sd = _sd(V, V.sim.corr);
+            if (act) {
+                var ac = _p3(S.CA), at = _p3(S.TA);
+                out.eac.P10 = ac.P10; out.eac.P50 = ac.P50; out.eac.P90 = ac.P90;
+                out.eac.time_h.P10 = at.P10; out.eac.time_h.P50 = at.P50; out.eac.time_h.P90 = at.P90;
+            }
+            out._C = S.C; out._T = S.T;
+            if (opts.keepSamples) out.samples = { time_h: S.T, cost: S.C };
+        }
+        return out;
+    }
+    function _strip(o) { delete o._C; delete o._T; return o; }
+
+    function estimate(prog, opts) {
+        var V = _check(prog, opts);
+        if (V.errors.length) return _fail(V.errors, V.warnings);
+        return _strip(_core(V, opts, V.steps.length));
+    }
+
+    function compare(progs, opts) {
+        opts = opts || {};
+        if (!Array.isArray(progs) || !progs.length) return _fail([_msg('NO_STEPS', 'no concept to compare')]);
+        if (progs.length > LIM.concepts) return _fail([_msg('TOO_MANY', 'at most ' + LIM.concepts + ' concepts')]);
+        var sim0 = (progs[0] && progs[0].sim) || {}, Vs = [], E = [];
+        progs.forEach(function (p, i) {
+            var q = p && typeof p === 'object' ? Object.assign({}, p, { sim: sim0 }) : p;
+            var V = _check(q, opts);
+            V.errors.forEach(function (e) { E.push(_msg(e.code, 'concept ' + (i + 1) + ': ' + e.msg)); });
+            Vs.push(V);
+        });
+        if (E.length) return _fail(E);
+        var M = Vs.reduce(function (a, V) { return Math.max(a, V.steps.length); }, 0), W = Vs[0].warnings.slice();
+        var sig = function (V) { return V.steps.map(function (s) { return s.kind; }).join(','); };
+        if (Vs.some(function (V) { return sig(V) !== sig(Vs[0]); }))
+            W.push(_msg('STEPS_DIFFER', 'the concepts have different steps: step j of one concept is paired with step j of the other, whatever their kinds'));
+        var ests = Vs.map(function (V) { return _core(V, {}, M); });
+        if (ests[0].warnings.some(function (w) { return w.code === 'NO_RNG'; })) W.push(ests[0].warnings.filter(function (w) { return w.code === 'NO_RNG'; })[0]);
+        var rows = ests.map(function (e, i) {
+            return { name: Vs[i].name || 'Concept ' + (i + 1), ml: e.ml.cost, mean: e.mean.cost, P10: e.p ? e.p.P10.cost : null, P50: e.p ? e.p.P50.cost : null,
+                     P90: e.p ? e.p.P90.cost : null, time_P50: e.p ? e.p.P50.time_h : null, rank: 0, dP50: null };
+        });
+        var key = function (r) { return r.P50 != null ? r.P50 : r.mean; };
+        rows.map(function (r, i) { return i; }).sort(function (a, b) { return key(rows[a]) - key(rows[b]) || a - b; }).forEach(function (i, k) { rows[i].rank = k + 1; });
+        rows.forEach(function (r) { r.dP50 = (r.P50 != null && rows[0].P50 != null) ? r.P50 - rows[0].P50 : null; });
+        var n = Vs[0].sim.n, pc = null;
+        if (ests[0]._C) {
+            pc = ests.map(function (ei, i) {
+                return ests.map(function (ej, j) {
+                    if (i === j) return null;
+                    var k = 0; for (var s = 0; s < n; s++) if (ej._C[s] < ei._C[s]) k++;
+                    return k / n;
+                });
+            });
+        }
+        return { ok: true, errors: [], warnings: W, rows: rows, pCheaper: pc, n: n, seed: Vs[0].sim.seed, corr: Vs[0].sim.corr, M: M, label: LABEL };
+    }
+
+    // ── R-TC-PLAN ────────────────────────────────────────────────────────
+    function rules(id) {
+        if (id == null) return _clone(RULES);
+        var r = RULES.filter(function (x) { return x.id === id; })[0];
+        return r ? _clone(r) : null;
+    }
+    function _ruleDur(rs, kind) {
+        var d = rs && rs.kinds && rs.kinds[kind];
+        return d && _fin(d.lo) && _fin(d.ml) && _fin(d.hi) && d.lo >= 0 && d.lo <= d.ml && d.ml <= d.hi && d.hi <= LIM.durMax ? { lo: d.lo, ml: d.ml, hi: d.hi } : null;
+    }
+    function fromPlan(plan, ruleSet) {
+        var E = [], W = [];
+        var rs = (ruleSet && typeof ruleSet === 'object' && ruleSet.kinds) ? ruleSet : rules('example-1');
+        if (!plan || plan.ok === false || !Array.isArray(plan.periods) || !plan.periods.length) return { ok: false, code: 'NO_PLAN', errors: [_msg('NO_PLAN', 'no test design plan: run the plan in PRiSM → Tools → Test programme first')], warnings: W, steps: [], governing: [] };
+        var obj = {}, warned = {};
+        (Array.isArray(plan.objectives) ? plan.objectives : []).forEach(function (o) {
+            if (!o || o.met !== true) return;
+            if (!_fin(o.P50_h) || o.P50_h <= 0) { if (!warned[o.kind]) { warned[o.kind] = 1; W.push(_msg('PLAN_NO_P50', 'objective ' + _s(o.kind, 20) + ' has no P50 time; skipped')); } return; }
+            obj[o.kind] = o;
+        });
+        var sp = rs.spreadNoObjective && _fin(rs.spreadNoObjective.lo) && _fin(rs.spreadNoObjective.hi) ? rs.spreadNoObjective : { lo: 0.9, hi: 1.3 };
+        var steps = [], governing = [], nFlow = 0, nShut = 0;
+        var add = function (kind, dur, src, label) { steps.push({ id: 's' + (steps.length + 1), kind: kind, label: label, dur: dur, src: src, periodId: null, actual_h: null, perHour: 0, fixed: 0 }); };
+        ['rigup', 'cleanup'].forEach(function (k) { var d = _ruleDur(rs, k); if (d) add(k, d, 'rule', KIND_LABEL[k]); });
+        var nPer = 0;
+        plan.periods.forEach(function (p, i) {
+            if (!p || !_fin(p.dur_h) || p.dur_h <= 0) { W.push(_msg('PLAN_NO_P50', 'plan period ' + (i + 1) + ' has no duration; skipped')); return; }
+            var kind = p.kind === 'shutin' ? 'shutin' : 'flow', dur = Math.min(p.dur_h, LIM.durMax), g = null;
+            (Array.isArray(p.objectivesMet) ? p.objectivesMet : []).forEach(function (k) { var o = obj[k]; if (o && (!g || o.P50_h > g.P50_h)) g = o; });
+            var lo, hi;
+            if (g) {
+                lo = _fin(g.P10_h) ? dur * g.P10_h / g.P50_h : dur * sp.lo;
+                hi = _fin(g.P90_h) ? dur * g.P90_h / g.P50_h : dur * sp.hi;
+            } else { lo = sp.lo * dur; hi = sp.hi * dur; }
+            lo = Math.max(0, Math.min(lo, dur)); hi = Math.min(LIM.durMax, Math.max(hi, dur));
+            governing.push(g ? g.kind : null);
+            nPer++;
+            add(kind, { lo: lo, ml: dur, hi: hi }, 'plan', kind === 'flow' ? 'Flow ' + (++nFlow) : 'Shut-in ' + (++nShut));
+        });
+        if (!nPer) return { ok: false, code: 'NO_PLAN', errors: [_msg('NO_PLAN', 'the plan has no period with a duration')], warnings: W, steps: [], governing: [] };
+        ['sampling', 'rigdown'].forEach(function (k) { var d = _ruleDur(rs, k); if (d) add(k, d, 'rule', KIND_LABEL[k]); });
+        if (steps.length > LIM.steps) E.push(_msg('TOO_MANY', 'at most ' + LIM.steps + ' steps'));
+        if (E.length) return { ok: false, code: E[0].code, errors: E, warnings: W, steps: [], governing: [] };
+        return { ok: true, errors: [], warnings: W, steps: steps, governing: governing };
+    }
+
+    // ── methods register (5.0 queue pattern; D17: definitions / assumptions only) ──
+    var METHODS = [
+        { key: 'testcost.costModel', title: 'Programme cost = day rates × durations + one-off costs; steps sequential, no overlap', status: 'assumption', kind: 'assumption',
+          source: 'arithmetic (a definition)', test: 'testcost-engine.test.js TCE2' },
+        { key: 'testcost.triangular', title: 'Triangular step durations (your low / most likely / high — a judgement)', status: 'assumption', kind: 'assumption',
+          source: 'definition of the triangular distribution', test: 'testcost-engine.test.js TCE1' },
+        { key: 'testcost.independence', title: 'Step durations independent (or fully correlated on request, the upper bound of the spread)', status: 'assumption', kind: 'assumption',
+          source: 'engineering choice (correlation is not modelled)', test: 'testcost-engine.test.js TCE4' },
+        { key: 'testcost.planSpread', title: 'Plan hand-off: objective P10 / P90 times as the triangle ends, last-period ratios reused, 0.9 / 1.3 without an objective',
+          status: 'assumption', kind: 'assumption', source: 'engineering choice', test: 'testcost-plan.test.js TCP1' },
+        { key: 'testcost.percentile', title: 'Type-7 sample quantile (definition; the shared PRiSM_percentile)', status: 'assumption', kind: 'method',
+          source: 'Hyndman & Fan, "Sample quantiles in statistical packages" (1996)', test: 'testcost-engine.test.js TCE6' },
+        { key: 'testcost.rules.example-1', title: 'Example step durations — example, replace with your own', status: 'assumption', kind: 'assumption',
+          source: 'none (illustrative)', test: 'testcost-plan.test.js TCP1' }
+    ];
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    METHODS.forEach(function (m) {
+        var e = _clone(m); e.module = 'testcost'; e.usedBy = ['testlog', 'prism']; e.isDefault = false; e.from = 'register';
+        (typeof G.WTS_methods.register === 'function' ? G.WTS_methods.register : function (x) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(x); })(e);
+    });
+
+    G.WTS_testcost = {
+        VERSION: VERSION, LABEL: LABEL, KINDS: KINDS.slice(), RKINDS: RKINDS.slice(), LIMITS: _clone(LIM), KIND_LABEL: _clone(KIND_LABEL),
+        METHODS: METHODS.map(function (m) { return m.key; }),
+        estimate: estimate, compare: compare, fromPlan: fromPlan, actualsFrom: actualsFrom, rules: rules,
+        tri: tri, triCdf: triCdf, triMeanAbove: function (lo, ml, hi, e) { return triMeanAbove({ lo: lo, ml: ml, hi: hi }, e); }, pct: pct
+    };
+    G.WTS_testcost_compute = function (input) {
+        input = (input && typeof input === 'object') ? input : {};
+        var o = (input.opts && typeof input.opts === 'object') ? input.opts : {}, opts = {};
+        if (o.keepSamples === true) opts.keepSamples = true;
+        if (_fin(o.asOf_h)) opts.asOf_h = o.asOf_h;
+        return estimate(input.prog, opts);   // allowSmallN and actuals are not accepted from files (C55-4)
+    };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_testcost'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 
 // ─── END 49-calc-testcost ─────────────────────────────────────────────
@@ -168587,6 +169443,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             root.addEventListener('paste', _onPaste);
         }
         G.calcTestLog();
+        _mountExt(root);
+    }
+    // 5.5 (L1): step ⑦ and later steps from G.WTS_testlog_ext = [{id, order, render(el), status?()}] — each gets its own
+    // <div data-tl-ext="<id>"> after ⑥ inside #tl_root (ascending order); a throwing extension is logged and the rest still mount.
+    G.WTS_testlog_ext = Array.isArray(G.WTS_testlog_ext) ? G.WTS_testlog_ext : [];
+    function _mountExt(root) {
+        var d = _doc(); if (!root || !d || typeof d.createElement !== 'function') return;
+        G.WTS_testlog_ext.filter(function (x) { return x && typeof x.render === 'function'; }).slice().sort(function (a, b) { return (+a.order || 0) - (+b.order || 0); }).forEach(function (x) {
+            var el = d.createElement('div'); el.setAttribute('data-tl-ext', String(x.id || '')); root.appendChild(el);
+            try { x.render(el); } catch (e) { if (typeof console !== 'undefined') console.error('[testlog] extension ' + String(x.id) + ' failed', e); }
+        });
     }
 
     function _onCell(ev) {
@@ -169004,16 +169871,22 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         icon: '&#9783;',
         desc: 'Log the test readings; periods, net rates, GOR, cumulatives, stability and data checks',
         status: function () {
-            var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? ST.rows : _rowsLoad();
-            if (!rows.length) return { state: 'empty', at: null, text: 'No readings yet', next: null };
-            if (!s || !Array.isArray(s.periods)) return { state: 'inputs', at: null, text: rows.length + ' readings', next: null };
-            var at = s.ts ? new Date(s.ts).toISOString() : null, warn = (s.findings || []).some(function (f) { return f.severity === 'warn'; });
-            var txt = (s.periods.length + ' period' + (s.periods.length === 1 ? '' : 's') + ', ' + rows.length + ' readings' + (warn ? ', data checks to review' : '')).slice(0, 80);
-            return { state: warn ? 'warn' : 'result', at: at, text: txt, next: s.periods.length ? { route: 'prism', label: 'Send the periods to PRiSM' } : null };
+            var r = _status0();
+            // 5.5 (L1): an extension may add a short text (the cost card: its P50 once estimated); nothing changes without one
+            G.WTS_testlog_ext.forEach(function (x) { if (!x || typeof x.status !== 'function') return; try { var t = x.status(); if (t && t.text) r.text = (r.text + ' · ' + String(t.text)).slice(0, 80); } catch (e) { /* ignore */ } });
+            return r;
         },
         hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); G.calcTestLog(); _renderGrid(); } } },
         render: render
     };
+    function _status0() {
+        var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? ST.rows : _rowsLoad();
+        if (!rows.length) return { state: 'empty', at: null, text: 'No readings yet', next: null };
+        if (!s || !Array.isArray(s.periods)) return { state: 'inputs', at: null, text: rows.length + ' readings', next: null };
+        var at = s.ts ? new Date(s.ts).toISOString() : null, warn = (s.findings || []).some(function (f) { return f.severity === 'warn'; });
+        var txt = (s.periods.length + ' period' + (s.periods.length === 1 ? '' : 's') + ', ' + rows.length + ' readings' + (warn ? ', data checks to review' : '')).slice(0, 80);
+        return { state: warn ? 'warn' : 'result', at: at, text: txt, next: s.periods.length ? { route: 'prism', label: 'Send the periods to PRiSM' } : null };
+    }
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { G.calcTestLog(); _renderGrid(); } });
         document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) _renderGrid(); });

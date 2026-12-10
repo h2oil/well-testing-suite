@@ -1,21 +1,463 @@
-// prism-build/49-calc-testcost-ui.js — release 5.5 WAVE-0 STUB (docs/V5X-PLAN.md §5.5-6 lane 5.5/L1 (card); fixture tests/_v5x-55-shapes.js).
-// Lane 5.5/L1 replaces this file: the "Programme & cost" card (ids tc_*, root #tc_root, data-no-persist) mounted as step ⑦ of the
-// Test Data Sheet (testlog) and from the PRiSM test design tool ("Cost this programme").
-// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; no sidebar row, no route).
-// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_testcostUi' is listed in window.__V5_STUBS (the smoke test
-// warns; the 5.5 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). mount() touches nothing and
-// fromPlan() writes nothing; the stub defines no window.calc* function.
-// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+// =============================================================================
+// WTS — 49-calc-testcost-ui.js  (Round 9; helper module: no page in window.WTS_calcRegistry, no sidebar row, no route)
+// -----------------------------------------------------------------------------
+// Release 5.5, lane 5.5/L1 — the "⑦ Programme & cost" card (docs/V5X-PLAN.md §5.5-0 55-D1 / D3, §5.5-6 5.5/L1; fixture tests/_v5x-55-shapes.js).
+//
+//   WTS_testcostUi = { VERSION, mount(el, {host:'testlog'|'design'}), fromPlan(plan, {nav}) , read(), state(), reportBlocks(), hasEstimate(),
+//                      estimateNow() }
+// Mounted as step ⑦ of the Test Data Sheet through G.WTS_testlog_ext (pushed here at load; 49-calc-testlog.js runs the mount loop after ⑥),
+// and reached from PRiSM → Tools → Test programme ("Cost this programme" → fromPlan(PLAN) → the testlog page; R55-C3 passed, so the
+// design-tool host is only a fallback mount).
+// Storage: ONE well-scoped key wts_testcost = {v:1, concepts:[PROG] (1–4), active, ruleSet: RULESET | null, recorded:[{at, name, P50, P90, hash16}] (≤ 20)},
+// written through WTS_lsSet only after a user action (an edit, Estimate, From …, Record), ≤ 60 kB (a larger value is refused with a message);
+// device pref wtspref_testcost_rules = user rule sets (≤ 10, ≤ 20 kB). Nothing is written by a mount, so a project without cost stays byte-equal
+// (TC-ID-1). The root #tc_root carries data-no-persist (the host autosave skips it); while closed (no key) the card is .rp-skip / data-rp-nosnap,
+// so the testlog report is unchanged.
+// Money is untagged (the currency is a free label ≤ 8 characters, '' shows "cost", no conversion — OD55-9); durations are hours (units `time`).
+// No money ships: every rate is 0 until the user enters it (OD55-2). Every result says "estimate from your rates and durations — not a quotation".
+// Events: document 'wts:testcost-changed' {wellId, concept, P50} after an estimate; WTS_state.testcost = {ok, P50, P90, ml, eac, ts}; the card
+// re-estimates on 'wts:testlog-changed' only when the actuals of its programme change (no timer, no polling).
+// =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var NAME = 'WTS_testcostUi';
-    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_testcostUi.' + fn + ' is not built yet (5.5 lane 5.5/L1)'], warnings: [], verified: false }; }
-    if (G.WTS_testcostUi && !G.WTS_testcostUi.NOT_BUILT) return;   // the lane's build is already loaded
-    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub' };
-    ns.mount = function () { return NB('mount'); };
-    ns.fromPlan = function () { return NB('fromPlan'); };
-    G.WTS_testcostUi = ns;
-    G.__V5_STUBS = G.__V5_STUBS || [];
-    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+    var VERSION = '1.0.0', KEY = 'wts_testcost', RKEY = 'wtspref_testcost_rules', MAXB = 60 * 1024, MAXRB = 20 * 1024;
+    var LABEL = 'estimate from your rates and durations — not a quotation';
+    var NOTES = 'Estimate from your rates and durations — not a quotation. Steps are sequential (overlapping operations are not modelled). ' +
+        'Durations are triangular (your low / most likely / high) and independent unless "fully correlated" is chosen — the fully correlated run bounds the spread when delays share a cause. ' +
+        'From the test design, the P10 / P90 objective times are used as the triangle ends (narrower than the plan\'s own spread) and the last-period ratios are reused for earlier periods; a period without an objective takes 0.9 / 1.3 × its duration. ' +
+        'Time and cost percentiles are taken separately (the P90-cost sample is not the P90-time sample). Example durations are an example — replace them with your own. All methods are assumptions (no published worked example).';
+    var KINDS = ['rigup', 'cleanup', 'flow', 'shutin', 'sampling', 'rigdown', 'standby', 'other'];
+    var KL = { rigup: 'Rig-up', cleanup: 'Clean-up', flow: 'Flow', shutin: 'Shut-in', sampling: 'Sampling', rigdown: 'Rig-down', standby: 'Standby', other: 'Other' };
+    var RK = ['equipment', 'crew', 'service', 'other'];
+    var PENDING = '';   // a message for the next mount (the design-tool hand-off lands on the testlog page)
+    var CUR = null;   // the mounted card {el, host, S, open, est, cmp, actSig, msg} — reset on every mount and on a well / project change
+
+    function _doc() { return (typeof document !== 'undefined') ? document : null; }
+    function $(id) { var d = _doc(); return d ? d.getElementById(id) : null; }
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _s(v, n) { v = v == null ? '' : String(v); return n && v.length > n ? v.slice(0, n) : v; }
+    function _clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function _E() { var T = G.WTS_testcost; return (T && !T.NOT_BUILT && typeof T.estimate === 'function') ? T : null; }
+    function _dc() { var N = G.WTS_numFormat; try { return !!(N && typeof N.decimalComma === 'function' && N.decimalComma()); } catch (e) { return false; } }
+    function _parse(t) {
+        var s = String(t == null ? '' : t).trim(); if (s === '') return null;
+        var N = G.WTS_numFormat, v = (N && typeof N.parse === 'function') ? N.parse(s) : parseFloat(s.replace(',', '.'));
+        return _fin(v) ? v : NaN;
+    }
+    function _in(v) { if (!_fin(v)) return ''; var s = String(Math.round(v * 1e6) / 1e6); return _dc() ? s.replace('.', ',') : s; }
+    function _fmt(v, dp) {
+        if (!_fin(v)) return '—';
+        var N = G.WTS_numFormat;
+        if (N && typeof N.format === 'function') { try { return N.format(v, dp, dp); } catch (e) { /* fall back */ } }
+        var s = v.toFixed(dp); return _dc() ? s.replace('.', ',') : s;
+    }
+    function _hl() { var U = G.WTS_units; try { if (U && typeof U.label === 'function') { var l = U.label('time'); if (l) return l; } } catch (e) { /* ignore */ } return 'h'; }
+    function _cur(c) { return (c && c.currency) ? c.currency : 'cost'; }
+    function _wellId() { var W = G.WTS_wells; try { return (W && typeof W.active === 'function') ? W.active() : null; } catch (e) { return null; } }
+    function _ls() { try { return G.localStorage || null; } catch (e) { return null; } }
+
+    // ── storage ──────────────────────────────────────────────────────────
+    function read() {
+        var L = _ls(); if (!L) return null;
+        var raw = null; try { raw = L.getItem(KEY); } catch (e) { return null; }
+        if (!raw) return null;
+        var o = null; try { o = JSON.parse(raw); } catch (e) { return null; }
+        if (!o || o.v !== 1 || !Array.isArray(o.concepts) || !o.concepts.length) return null;
+        o.concepts = o.concepts.slice(0, 4).map(_normProg);
+        o.active = (_fin(o.active) && o.active >= 0 && o.active < o.concepts.length) ? Math.floor(o.active) : 0;
+        o.recorded = Array.isArray(o.recorded) ? o.recorded.slice(-20) : [];
+        o.ruleSet = (o.ruleSet && typeof o.ruleSet === 'object' && o.ruleSet.kinds) ? o.ruleSet : null;
+        return o;
+    }
+    function _write(S) {
+        var txt = JSON.stringify(S);
+        if (txt.length > MAXB) return { ok: false, msg: 'Not saved: the programme is larger than 60 kB (' + Math.round(txt.length / 1024) + ' kB). Remove steps, resources or concepts.' };
+        var ok = false;
+        try { ok = typeof G.WTS_lsSet === 'function' ? G.WTS_lsSet(KEY, txt) !== false : (_ls() ? (_ls().setItem(KEY, txt), true) : false); } catch (e) { ok = false; }   /* ls-raw: fallback */
+        return ok ? { ok: true } : { ok: false, msg: 'Not saved: device storage refused the programme.' };
+    }
+    function _userRules() {
+        var L = _ls(), a = [];
+        try { a = JSON.parse((L && L.getItem(RKEY)) || '[]'); } catch (e) { a = []; }
+        return Array.isArray(a) ? a.filter(function (r) { return r && r.id && r.kinds; }).slice(0, 10) : [];
+    }
+    function _allRules() { var T = _E(); return (T ? T.rules() : []).concat(_userRules()); }
+    function _activeRules(S) { return (S && S.ruleSet) || (_E() ? _E().rules('example-1') : null); }
+    function _newProg(i) { return { v: 1, name: 'Concept ' + (i + 1), currency: '', steps: [], resources: [], sim: { n: 4000, seed: 1, corr: 'independent' } }; }
+    function _normProg(p) {
+        p = (p && typeof p === 'object') ? p : _newProg(0);
+        return { v: 1, name: _s(p.name, 40), currency: _s(p.currency, 8), steps: Array.isArray(p.steps) ? p.steps.slice(0, 40) : [],
+                 resources: Array.isArray(p.resources) ? p.resources.slice(0, 30) : [],
+                 sim: { n: (p.sim && _fin(p.sim.n)) ? p.sim.n : 4000, seed: (p.sim && _fin(p.sim.seed)) ? p.sim.seed : 1, corr: (p.sim && p.sim.corr === 'full') ? 'full' : 'independent' } };
+    }
+    function _blank() { return { v: 1, concepts: [_newProg(0)], active: 0, ruleSet: null, recorded: [] }; }
+    function _nextId(list, p) { var n = 1, ids = {}; list.forEach(function (x) { ids[x.id] = 1; }); while (ids[p + n]) n++; return p + n; }
+
+    // ── actuals (testlog host only; W0-C1 periods from the page state) ───
+    function _periods() { var s = G.WTS_state && G.WTS_state.testlog; return (s && Array.isArray(s.periods)) ? s.periods : []; }
+    function _actFor(prog) {
+        if (!CUR || CUR.host !== 'testlog') return null;
+        var linked = prog.steps.some(function (s) { return s && (s.periodId || _fin(s.actual_h)); });
+        if (!linked) return null;
+        var P = _periods().map(function (p) { return { id: p.id, kind: p.kind, t0: p.t0, t1: p.t1 }; });
+        return _E().actualsFrom(P, prog);
+    }
+
+    // ── estimate ─────────────────────────────────────────────────────────
+    function _run() {
+        var T = _E(); if (!T || !CUR) return null;
+        var S = CUR.S, prog = S.concepts[S.active], act = _actFor(prog);
+        CUR.actSig = JSON.stringify(act);
+        CUR.est = T.estimate(prog, act ? { actuals: act } : {});
+        CUR.cmp = S.concepts.length > 1 ? T.compare(S.concepts) : null;
+        var e = CUR.est;
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.testcost = e.ok ? { ok: true, P50: e.p ? e.p.P50.cost : null, P90: e.p ? e.p.P90.cost : null, ml: e.ml.cost, eac: e.eac, ts: Date.now() } : { ok: false, ts: Date.now() };
+        try {
+            var d = _doc();
+            if (d && typeof G.CustomEvent === 'function') d.dispatchEvent(new G.CustomEvent('wts:testcost-changed', { detail: { wellId: _wellId(), concept: S.active, P50: G.WTS_state.testcost.P50 == null ? null : G.WTS_state.testcost.P50 } }));
+        } catch (x) { /* ignore */ }
+        return e;
+    }
+    function estimateNow() { if (!CUR) return null; var e = _run(); _paintRes(); return e; }
+
+    // ── markup ───────────────────────────────────────────────────────────
+    function _opt(v, label, cur) { return '<option value="' + _esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + _esc(label) + '</option>'; }
+    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(k) + '"></td>'; }
+    function _stepsHtml(p) {
+        var per = CUR.host === 'testlog' ? _periods() : [], hl = _esc(_hl());
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps"><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
+            (CUR.host === 'testlog' ? '<th>Test period</th><th>Actual (' + hl + ')</th>' : '') + '<th>Per hour</th><th>Fixed</th><th></th></tr></thead><tbody>';
+        p.steps.forEach(function (s, j) {
+            var d = s.dur || {};
+            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="kind">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
+                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="step"></td>' +
+                _cell('lo', j, d.lo, 4.5, 'tc-s') + _cell('ml', j, d.ml, 4.5, 'tc-s') + _cell('hi', j, d.hi, 4.5, 'tc-s') +
+                '<td><span class="tc-chip">' + _esc(s.src === 'plan' ? 'plan' : (s.src === 'rule' ? 'rule' : 'user')) + '</span></td>';
+            if (CUR.host === 'testlog') {
+                var ids = per.map(function (x) { return String(x.id); }); if (s.periodId && ids.indexOf(String(s.periodId)) === -1) ids.push(String(s.periodId));
+                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="test period">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
+                    _cell('actual_h', j, s.actual_h, 4.5, 'tc-s');
+            }
+            h += _cell('perHour', j, s.perHour || 0, 5, 'tc-s') + _cell('fixed', j, s.fixed || 0, 6, 'tc-s') +
+                '<td><button type="button" class="btn btn-secondary" data-tc-act="delstep" data-tc-i="' + j + '" aria-label="Delete step ' + (j + 1) + '">×</button></td></tr>';
+        });
+        if (!p.steps.length) h += '<tr><td colspan="12">No steps yet: press "From the test design" or "From the rule set", or add a step.</td></tr>';
+        return h + '</tbody></table></div>';
+    }
+    function _resHtml(p) {
+        var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
+        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + k + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab"><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
+        p.resources.forEach(function (r, i) {
+            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="resource"></td>' +
+                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="resource kind">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
+                _cell('rate_day', i, r.rate_day || 0, 6, 'tc-r') + '<td>' + sel(i, 'from', r.from) + '</td><td>' + sel(i, 'to', r.to) + '</td>' +
+                _cell('mob', i, r.mob || 0, 6, 'tc-r') + _cell('demob', i, r.demob || 0, 6, 'tc-r') +
+                '<td><button type="button" class="btn btn-secondary" data-tc-act="delres" data-tc-i="' + i + '" aria-label="Delete resource ' + (i + 1) + '">×</button></td></tr>';
+        });
+        if (!p.resources.length) h += '<tr><td colspan="8">No resources: add the equipment, crew and services with your day rates.</td></tr>';
+        return h + '</tbody></table></div>';
+    }
+    function _html() {
+        var open = CUR.open, h;
+        if (!open) {
+            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>' +
+                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL) + '.</div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tc_open" data-tc-act="open">Open the programme</button></div></div>';
+        }
+        var S = CUR.S, p = S.concepts[S.active], rs = _allRules(), act = _activeRules(S);
+        h = '<div class="card" id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>';
+        h += '<div class="btn-row rp-skip" data-rp-nosnap id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
+            return '<button type="button" class="btn ' + (i === S.active ? 'btn-primary' : 'btn-secondary') + '" data-tc-act="concept" data-tc-i="' + i + '" aria-pressed="' + (i === S.active) + '">' + _esc(c.name || ('Concept ' + (i + 1))) + '</button>';
+        }).join('') + (S.concepts.length < 4 ? '<button type="button" class="btn btn-secondary" id="tc_addc" data-tc-act="addc">+ Concept</button><button type="button" class="btn btn-secondary" id="tc_copyc" data-tc-act="copyc">Copy concept</button>' : '') +
+            (S.concepts.length > 1 ? '<button type="button" class="btn btn-secondary" id="tc_delc" data-tc-act="delc">Delete concept</button>' : '') + '</div>';
+        h += '<div class="fg"><div class="fg-item"><label for="tc_cname">Concept name</label><input type="text" id="tc_cname" class="tc-in" data-k="name" maxlength="40" value="' + _esc(p.name) + '"></div>' +
+            '<div class="fg-item"><label for="tc_cur">Currency label (≤ 8 characters; no conversion)</label><input type="text" id="tc_cur" class="tc-in" data-k="currency" maxlength="8" value="' + _esc(p.currency) + '"></div>' +
+            '<div class="fg-item"><label for="tc_n">Samples (100 – 20,000)</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
+            '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
+            '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
+            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
+        h += '<div class="btn-row rp-skip" data-rp-nosnap style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tc_fromplan" data-tc-act="fromplan">From the test design</button>' +
+            '<button type="button" class="btn btn-secondary" id="tc_fromrules" data-tc-act="fromrules">From the rule set</button><button type="button" class="btn btn-secondary" id="tc_saverules" data-tc-act="saverules">Save durations as my rule set</button>' +
+            '<button type="button" class="btn btn-secondary" id="tc_addstep" data-tc-act="addstep">+ Step</button><button type="button" class="btn btn-secondary" id="tc_addres" data-tc-act="addres">+ Resource</button>' +
+            '<button type="button" class="btn btn-primary" id="tc_est" data-tc-act="est">Estimate</button><button type="button" class="btn btn-secondary" id="tc_rec" data-tc-act="rec">Record estimate</button></div>';
+        h += '<div id="tc_msg" class="info-bar rp-skip" data-rp-nosnap style="margin-top:6px;' + (CUR.msg ? '' : 'display:none') + '">' + _esc(CUR.msg || '') + '</div>';
+        h += '<div><b>Steps</b></div>' + _stepsHtml(p) + '<div><b>Resources</b> (rate per day in ' + _esc(_cur(p)) + ')</div>' + _resHtml(p);
+        h += '<div id="tc_res"></div></div>';
+        return h;
+    }
+    function _resBody() {
+        var e = CUR.est, S = CUR.S, p = S.concepts[S.active], cur = _esc(_cur(p)), hl = _esc(_hl());
+        if (!e) return '<div class="info-bar">Press Estimate for the most-likely, mean and P10 / P50 / P90 time and cost.</div>';
+        if (!e.ok) return '<div class="rbox"><div class="rbox-title">Programme estimate</div>' + e.errors.map(function (x) { return '<div class="val-error">✗ ' + _esc(x.msg) + '</div>'; }).join('') + '</div>';
+        var P = e.p, h = '<div class="rbox"><div class="rbox-title">Programme estimate — ' + _esc(p.name || 'Concept') + '</div>';
+        var row = function (l, t, c) { return '<div class="rrow"><span class="rl">' + l + '</span><span class="rv">' + _fmt(t, 1) + ' ' + hl + ' · ' + _fmt(c, 0) + ' ' + cur + '</span></div>'; };
+        h += row('Most likely', e.ml.time_h, e.ml.cost) + row('Mean', e.mean.time_h, e.mean.cost);
+        if (P) { h += row('P10 (low)', P.P10.time_h, P.P10.cost) + row('P50', P.P50.time_h, P.P50.cost) + row('P90 (high)', P.P90.time_h, P.P90.cost); }
+        if (e.sd) h += '<div class="rrow"><span class="rl">σ</span><span class="rv">' + _fmt(e.sd.time_h, 1) + ' ' + hl + ' · ' + _fmt(e.sd.cost, 0) + ' ' + cur + '</span></div>';
+        h += '<div class="rrow"><span class="rl">One-off costs (mobilisation · demobilisation · fixed)</span><span class="rv">' + _fmt(e.fixed.mob, 0) + ' · ' + _fmt(e.fixed.demob, 0) + ' · ' + _fmt(e.fixed.steps, 0) + ' ' + cur + '</span></div>';
+        h += '<div class="rrow"><span class="rl">Samples · seed · durations</span><span class="rv">' + e.n + ' · ' + e.seed + ' · ' + (e.corr === 'full' ? 'fully correlated' : 'independent') + '</span></div>';
+        e.warnings.forEach(function (w) { h += '<div style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
+        h += '<div style="color:var(--yellow)">⚠ ' + _esc(LABEL.charAt(0).toUpperCase() + LABEL.slice(1)) + '.</div></div>';
+        if (e.toDate) {
+            h += '<div class="rbox"><div class="rbox-title">Cost to date and estimate at completion</div>' +
+                '<div class="rrow"><span class="rl">As of (test clock)</span><span class="rv">' + _fmt(e.toDate.asOf_h, 2) + ' ' + hl + '</span></div>' +
+                '<div class="rrow"><span class="rl">Elapsed in the programme</span><span class="rv">' + _fmt(e.toDate.elapsed_h, 1) + ' ' + hl + '</span></div>' +
+                '<div class="rrow"><span class="rl">Cost to date</span><span class="rv">' + _fmt(e.toDate.cost, 0) + ' ' + cur + '</span></div>' +
+                '<div class="rrow"><span class="rl">At completion: most likely · mean</span><span class="rv">' + _fmt(e.eac.ml, 0) + ' · ' + _fmt(e.eac.mean, 0) + ' ' + cur + '</span></div>' +
+                (e.eac.P50 != null ? '<div class="rrow"><span class="rl">At completion: P10 · P50 · P90</span><span class="rv">' + _fmt(e.eac.P10, 0) + ' · ' + _fmt(e.eac.P50, 0) + ' · ' + _fmt(e.eac.P90, 0) + ' ' + cur + '</span></div>' : '') +
+                '</div>';
+        }
+        h += '<div class="rbox"><div class="rbox-title">Cost by step (most likely and mean)</div><div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_bystep"><thead><tr><th>Step</th><th>Most likely (' + hl + ')</th><th>Rate per hour</th><th>Most likely (' + cur + ')</th><th>Mean (' + cur + ')</th><th>Share of the mean</th></tr></thead><tbody>' +
+            e.byStep.map(function (b) { return '<tr><td>' + _esc(b.label) + '</td><td>' + _fmt(b.dur_ml, 1) + '</td><td>' + _fmt(b.rate_h, 2) + '</td><td>' + _fmt(b.cost_ml, 0) + '</td><td>' + _fmt(b.cost_mean, 0) + '</td><td>' + _fmt(100 * b.share_mean, 1) + ' %</td></tr>'; }).join('') +
+            '</tbody></table></div>';
+        if (e.byResource.length) {
+            h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_byres"><thead><tr><th>Resource</th><th>Days (most likely)</th><th>Day-rate cost (' + cur + ')</th><th>Mobilisation + demobilisation (' + cur + ')</th></tr></thead><tbody>' +
+                e.byResource.map(function (b) { return '<tr><td>' + _esc(b.name) + '</td><td>' + _fmt(b.days_ml, 2) + '</td><td>' + _fmt(b.cost_ml, 0) + '</td><td>' + _fmt(b.mob + b.demob, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        }
+        h += '<div class="chart-wrap" style="height:220px"><canvas id="tc_chart" aria-label="Cumulative cost against time at the most-likely durations"></canvas></div></div>';
+        var C = CUR.cmp;
+        if (C && C.ok) {
+            h += '<div class="rbox"><div class="rbox-title">Concepts compared (paired samples, seed ' + C.seed + ', ' + C.n + ' samples)</div><div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_cmp"><thead><tr><th>Rank</th><th>Concept</th><th>Most likely</th><th>Mean</th><th>P10</th><th>P50</th><th>P90</th><th>ΔP50 vs ' + _esc(C.rows[0].name) + '</th><th>P50 time (' + hl + ')</th></tr></thead><tbody>' +
+                C.rows.map(function (r) { return '<tr><td>' + r.rank + '</td><td>' + _esc(r.name) + '</td><td>' + _fmt(r.ml, 0) + '</td><td>' + _fmt(r.mean, 0) + '</td><td>' + _fmt(r.P10, 0) + '</td><td>' + _fmt(r.P50, 0) + '</td><td>' + _fmt(r.P90, 0) + '</td><td>' + _fmt(r.dP50, 0) + '</td><td>' + _fmt(r.time_P50, 1) + '</td></tr>'; }).join('') +
+                '</tbody></table></div>';
+            if (C.pCheaper) {
+                h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_pcheap"><thead><tr><th>Row cheaper than column in</th>' + C.rows.map(function (r) { return '<th>' + _esc(r.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+                    C.rows.map(function (r, i) { return '<tr><td>' + _esc(r.name) + '</td>' + C.rows.map(function (x, j) { var v = C.pCheaper[j][i]; return '<td>' + (v == null ? '—' : _fmt(100 * v, 1) + ' %') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+            }
+            C.warnings.forEach(function (w) { h += '<div style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
+            h += '</div>';
+        }
+        h += '<div class="info-bar" style="margin-top:8px"><b>Notes</b> ' + _esc(NOTES) + '</div>';
+        return h;
+    }
+    function _chart() {
+        var cv = $('tc_chart'), e = CUR && CUR.est;
+        if (!cv || !e || !e.ok || typeof drawLineChart !== 'function') return;   // eslint-disable-line no-undef
+        var p = CUR.S.concepts[CUR.S.active], V = p.steps, t = 0, c = 0, pts = [{ x: 0, y: 0 }];
+        var firstOf = {}; p.resources.forEach(function (r) { firstOf[r.from] = (firstOf[r.from] || 0) + (r.mob || 0); });
+        e.byStep.forEach(function (b, j) {
+            c += (firstOf[V[j].id] || 0) + ((V[j].fixed) || 0); pts.push({ x: t, y: c });
+            t += b.dur_ml; c += b.rate_h * b.dur_ml; pts.push({ x: t, y: c });
+        });
+        c += e.fixed.demob; pts.push({ x: t, y: c });
+        try { drawLineChart(cv, [{ label: 'Cumulative cost, most-likely durations', color: '#58a6ff', data: pts, points: false, width: 2 }], { xLabel: 'Time (' + _hl() + ')', yLabel: 'Cost (' + _cur(p) + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0 }); }   // eslint-disable-line no-undef
+        catch (x) { /* the chart is cosmetic */ }
+    }
+    function _paintRes() { var r = $('tc_res'); if (r) { r.innerHTML = _resBody(); _chart(); } }
+    function _paint() {
+        if (!CUR || !CUR.el) return;
+        CUR.el.innerHTML = _html();
+        _paintRes();
+    }
+    function _msg(t) { if (!CUR) return; CUR.msg = t || ''; var m = $('tc_msg'); if (m) { m.textContent = CUR.msg; m.style.display = CUR.msg ? '' : 'none'; } }
+    function _save() { var w = _write(CUR.S); if (!w.ok) _msg(w.msg); return w.ok; }
+
+    // ── editing ──────────────────────────────────────────────────────────
+    function _fixRanges(p) {
+        var ids = p.steps.map(function (s) { return s.id; });
+        p.resources.forEach(function (r) {
+            if (!ids.length) { r.from = r.to = ''; return; }
+            if (ids.indexOf(r.from) === -1) r.from = ids[0];
+            if (ids.indexOf(r.to) === -1) r.to = ids[ids.length - 1];
+            if (ids.indexOf(r.from) > ids.indexOf(r.to)) r.to = r.from;
+        });
+    }
+    function _ruleResources(p, rs) {
+        if (p.resources.length || !rs || !Array.isArray(rs.resources) || !p.steps.length) return;
+        rs.resources.slice(0, 30).forEach(function (x, i) { p.resources.push({ id: 'r' + (i + 1), name: _s(x.name, 60), kind: RK.indexOf(x.kind) !== -1 ? x.kind : 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 }); });
+    }
+    function _onChange(ev) {
+        var t = ev && ev.target; if (!t || !CUR || !CUR.open || !t.getAttribute) return;
+        var S = CUR.S, p = S.concepts[S.active], k = t.getAttribute('data-k'), sj = t.getAttribute('data-tc-s'), ri = t.getAttribute('data-tc-r');
+        var num = function () { return _parse(t.value); };
+        if (sj != null) {
+            var s = p.steps[+sj]; if (!s) return;
+            if (k === 'kind') s.kind = KINDS.indexOf(t.value) !== -1 ? t.value : 'other';
+            else if (k === 'label') s.label = _s(t.value, 60);
+            else if (k === 'lo' || k === 'ml' || k === 'hi') { s.dur = s.dur || {}; var v = num(); s.dur[k] = v === null ? null : v; s.src = 'user'; }
+            else if (k === 'periodId') s.periodId = t.value || null;
+            else if (k === 'actual_h') { var a = num(); s.actual_h = a === null ? null : a; }
+            else if (k === 'perHour' || k === 'fixed') { var c = num(); s[k] = c === null ? 0 : c; }
+            else return;
+        } else if (ri != null) {
+            var r = p.resources[+ri]; if (!r) return;
+            if (k === 'name') r.name = _s(t.value, 60);
+            else if (k === 'kind') r.kind = RK.indexOf(t.value) !== -1 ? t.value : 'other';
+            else if (k === 'from' || k === 'to') r[k] = t.value;
+            else if (k === 'rate_day' || k === 'mob' || k === 'demob') { var m = num(); r[k] = m === null ? 0 : m; }
+            else return;
+        } else if (k === 'name') { p.name = _s(t.value, 40); }
+        else if (k === 'currency') { p.currency = _s(t.value, 8); }
+        else if (k === 'n' || k === 'seed') { var q = num(); if (_fin(q)) p.sim[k] = Math.floor(q); }
+        else if (k === 'corr') { p.sim.corr = t.value === 'full' ? 'full' : 'independent'; }
+        else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
+        else return;
+        _save();
+        if (k === 'name' || k === 'kind' || k === 'label') { _paint(); }   // tabs and the from / to lists show names
+    }
+    function _onClick(ev) {
+        var t = ev && ev.target; if (!t || !t.getAttribute || !CUR) return;
+        var b = (typeof t.closest === 'function') ? t.closest('[data-tc-act]') : t; if (!b || !b.getAttribute) return;
+        var act = b.getAttribute('data-tc-act'); if (!act) return;
+        var T = _E();
+        if (act === 'open') { CUR.open = true; CUR.S = read() || _blank(); _paint(); return; }
+        var S = CUR.S, p = S && S.concepts[S.active], i = +b.getAttribute('data-tc-i');
+        if (!S) return;
+        if (act === 'concept') { if (S.concepts[i]) { S.active = i; CUR.est = null; CUR.cmp = null; _save(); _paint(); } return; }
+        if (act === 'addc' || act === 'copyc') {
+            if (S.concepts.length >= 4) return _msg('At most 4 concepts.');
+            var n = act === 'copyc' ? _clone(p) : _newProg(S.concepts.length);
+            if (act === 'copyc') n.name = _s((p.name || 'Concept') + ' (copy)', 40);
+            S.concepts.push(n); S.active = S.concepts.length - 1; CUR.est = null; CUR.cmp = null; _save(); _paint(); return;
+        }
+        if (act === 'delc') {
+            if (S.concepts.length < 2) return;
+            if (typeof G.confirm === 'function' && !G.confirm('Delete concept "' + (p.name || '') + '"?')) return;
+            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); CUR.est = null; CUR.cmp = null; _save(); _paint(); return;
+        }
+        if (act === 'addstep') {
+            if (p.steps.length >= 40) return _msg('At most 40 steps.');
+            p.steps.push({ id: _nextId(p.steps, 's'), kind: 'other', label: 'Step ' + (p.steps.length + 1), dur: { lo: 0, ml: 0, hi: 0 }, src: 'user', periodId: null, actual_h: null, perHour: 0, fixed: 0 });
+            _fixRanges(p); _save(); _paint(); return;
+        }
+        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _save(); _paint(); return; }
+        if (act === 'addres') {
+            if (!p.steps.length) return _msg('Add steps first: a resource runs from one step to another.');
+            if (p.resources.length >= 30) return _msg('At most 30 resources.');
+            p.resources.push({ id: _nextId(p.resources, 'r'), name: 'Resource ' + (p.resources.length + 1), kind: 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 });
+            _save(); _paint(); return;
+        }
+        if (act === 'delres') { p.resources.splice(i, 1); _save(); _paint(); return; }
+        if (act === 'fromplan') {
+            var st = G.PRiSM_state, pl = st && st.design && st.design.plan;
+            if (!pl) return _msg('No kept test design: in PRiSM → Tools → Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
+            var r1 = _applyPlan(pl); if (!r1.ok) return _msg(r1.msg || 'Not applied.');
+            _paint(); return;
+        }
+        if (act === 'fromrules') {
+            var rs = _activeRules(S); if (!rs || !T) return;
+            var keep = p.steps.filter(function (s) { return s.kind === 'flow' || s.kind === 'shutin' || s.src === 'user' && ['rigup', 'cleanup', 'sampling', 'rigdown'].indexOf(s.kind) === -1; });
+            var mk = function (k) { var d = rs.kinds && rs.kinds[k]; return d ? { kind: k, label: KL[k], dur: { lo: d.lo, ml: d.ml, hi: d.hi }, src: 'rule', periodId: null, actual_h: null, perHour: 0, fixed: 0 } : null; };
+            var list = [mk('rigup'), mk('cleanup')].concat(keep).concat([mk('sampling'), mk('rigdown')]).filter(Boolean).slice(0, 40);
+            var old = p.steps; p.steps = [];
+            list.forEach(function (s) { var o = old.indexOf(s) !== -1 ? s : null; s.id = o ? o.id : null; p.steps.push(s); });
+            p.steps.forEach(function (s) { if (!s.id) s.id = _nextId(p.steps.filter(function (x) { return x.id; }), 's'); });
+            _ruleResources(p, rs); _fixRanges(p); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); return;
+        }
+        if (act === 'saverules') {
+            var mine = _userRules(); if (mine.length >= 10) return _msg('At most 10 rule sets of your own.');
+            var kinds = {}; ['rigup', 'cleanup', 'sampling', 'rigdown', 'standby'].forEach(function (k) { var s = p.steps.filter(function (x) { return x.kind === k && x.dur && _fin(x.dur.lo) && _fin(x.dur.ml) && _fin(x.dur.hi); })[0]; if (s) kinds[k] = { lo: s.dur.lo, ml: s.dur.ml, hi: s.dur.hi }; });
+            if (!Object.keys(kinds).length) return _msg('No rig-up, clean-up, sampling, rig-down or standby step to save.');
+            var nr = { id: 'user-' + (Date.now() % 1e9), name: _s('My rule set ' + (mine.length + 1), 40), label: 'your own durations', kinds: kinds, spreadNoObjective: { lo: 0.9, hi: 1.3 },
+                       resources: p.resources.map(function (r) { return { name: r.name, kind: r.kind }; }).slice(0, 30) };
+            var txt = JSON.stringify(mine.concat([nr]));
+            if (txt.length > MAXRB) return _msg('Not saved: your rule sets would exceed 20 kB.');
+            try { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(RKEY, txt); } catch (x) { /* ignore */ }
+            S.ruleSet = nr; _save(); _paint(); _msg('Saved as "' + nr.name + '" on this device.'); return;
+        }
+        if (act === 'est') { _save(); _run(); _paintRes(); return; }
+        if (act === 'rec') { _record(); return; }
+    }
+    function _hash16(o) {
+        var R = G.WTS_runSnap, A = G.PRiSM_autoInterp;
+        try { var txt = (A && typeof A.canon === 'function') ? JSON.stringify(A.canon(o, 'inputs')) : JSON.stringify(o); if (R && typeof R.sha256 === 'function') return String(R.sha256(txt)).slice(0, 16); } catch (e) { /* ignore */ }
+        return '';
+    }
+    function _record() {
+        var S = CUR.S, p = S.concepts[S.active];
+        var e = CUR.est && CUR.est.ok ? CUR.est : _run();
+        if (!e || !e.ok || !e.p) { _paintRes(); return _msg('Nothing to record: the estimate has errors or no percentiles.'); }
+        var rec = { at: new Date().toISOString(), name: _s(p.name || 'Concept', 40), P50: e.p.P50.cost, P90: e.p.P90.cost, hash16: _hash16(p) };
+        S.recorded = (S.recorded || []).concat([rec]).slice(-20);
+        if (!_save()) return;
+        var A = G.WTS_audit, r = null, txt = ('Estimate recorded: ' + rec.name + ' P50 ' + _fmt(rec.P50, 0) + ' / P90 ' + _fmt(rec.P90, 0) + ' ' + _cur(p) + ' (' + LABEL + ')').slice(0, 200);
+        try { if (A && typeof A.append === 'function') r = A.append({ kind: 'estimate', route: CUR.host === 'design' ? 'prism' : 'testlog', text: txt }, { journal: 'project' }); } catch (x) { r = null; }
+        _paintRes();
+        _msg(r && r.ok ? 'Estimate recorded in the card and in the project journal (entry ' + r.entry.seq + ').' : 'Estimate recorded in the card only (the project journal of this build does not take estimates).');
+        return r;
+    }
+    function _applyPlan(plan) {
+        var T = _E(); if (!T) return { ok: false, msg: 'The time & cost engine is not loaded.' };
+        var live = !!(CUR && CUR.S && CUR.el && $('tc_root'));
+        var S = (live && CUR.S) || read() || _blank(), p = S.concepts[S.active];
+        var r = T.fromPlan(plan, _activeRules(S));
+        if (!r.ok) return { ok: false, code: r.code, msg: r.errors.map(function (x) { return x.msg; }).join('; ') };
+        if (p.steps.some(function (s) { return s && s.src === 'user'; }) && typeof G.confirm === 'function' && !G.confirm('Replace the steps of "' + (p.name || 'this concept') + '" with the steps of the test design?')) return { ok: false, code: 'CANCELLED', msg: 'Not applied.' };
+        p.steps = r.steps; _ruleResources(p, _activeRules(S)); _fixRanges(p);
+        var w = _write(S); if (!w.ok) return { ok: false, code: 'STORAGE', msg: w.msg };
+        var m = 'Steps from the test design: ' + r.steps.length + ' steps.' + (r.warnings.length ? ' ⚠ ' + r.warnings.map(function (x) { return x.msg; }).join('; ') : '');
+        if (live) { CUR.S = S; CUR.open = true; CUR.est = null; CUR.cmp = null; CUR.msg = m; } else PENDING = m;
+        return { ok: true, steps: r.steps.length, warnings: r.warnings };
+    }
+    // the PRiSM test design hand-off ("Cost this programme"): steps into the active concept, then the Test Data Sheet step ⑦
+    function fromPlan(plan, o) {
+        o = o || {};
+        var r = _applyPlan(plan);
+        if (r.ok && o.nav !== false && typeof G.WTS_nav === 'function') { try { G.WTS_nav('testlog'); } catch (x) { /* ignore */ } }
+        else if (r.ok && CUR && $('tc_root')) _paint();
+        return r;
+    }
+
+    // ── mount ────────────────────────────────────────────────────────────
+    function mount(el, o) {
+        if (!el) return { ok: false, code: 'NO_HOST' };
+        o = o || {};
+        var S = read();
+        CUR = { el: el, host: o.host === 'design' ? 'design' : 'testlog', S: S, open: !!S, est: null, cmp: null, actSig: null, msg: PENDING };
+        PENDING = '';
+        el.innerHTML = _html();
+        if (typeof el.addEventListener === 'function' && !el.__tcWired) {
+            el.__tcWired = true;
+            el.addEventListener('change', function (ev) { _onChange(ev); });
+            el.addEventListener('click', function (ev) { _onClick(ev); });
+        }
+        if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
+        _paintRes();
+        return { ok: true, open: CUR.open };
+    }
+
+    // ── report (PRiSM report section 'testcost' via 39) and the testlog status pass-through ──
+    function _storedEstimate() {
+        var S = read(), T = _E(); if (!S || !T) return null;
+        var p = S.concepts[S.active]; if (!p.steps.length) return null;
+        var e = T.estimate(p); return e.ok ? { e: e, p: p } : null;
+    }
+    function hasEstimate() { return !!_storedEstimate(); }
+    function reportBlocks() {
+        var x = _storedEstimate(); if (!x) return [];
+        var e = x.e, cur = _cur(x.p), f = function (v, d) { return _fin(v) ? v.toFixed(d) : '—'; };
+        var b = [{ kind: 'kv', pairs: [['Concept', x.p.name || 'Concept'], ['Most likely', f(e.ml.time_h, 1) + ' h · ' + f(e.ml.cost, 0) + ' ' + cur], ['Mean', f(e.mean.time_h, 1) + ' h · ' + f(e.mean.cost, 0) + ' ' + cur]]
+            .concat(e.p ? [['P10 / P50 / P90 cost', f(e.p.P10.cost, 0) + ' / ' + f(e.p.P50.cost, 0) + ' / ' + f(e.p.P90.cost, 0) + ' ' + cur], ['P10 / P50 / P90 time', f(e.p.P10.time_h, 1) + ' / ' + f(e.p.P50.time_h, 1) + ' / ' + f(e.p.P90.time_h, 1) + ' h']] : []) }];
+        b.push({ kind: 'table', title: 'Cost by step', head: ['Step', 'Most likely (h)', 'Most likely (' + cur + ')', 'Mean (' + cur + ')'], rows: e.byStep.map(function (s) { return [s.label, f(s.dur_ml, 1), f(s.cost_ml, 0), f(s.cost_mean, 0)]; }) });
+        b.push({ kind: 'verdict', level: 'warn', text: LABEL.charAt(0).toUpperCase() + LABEL.slice(1) + '.' });
+        b.push({ kind: 'notes', items: [NOTES] });
+        return b;
+    }
+    function _status() {
+        var S = read(); if (!S) return null;
+        var t = G.WTS_state && G.WTS_state.testcost;
+        return (t && t.ok && _fin(t.P50)) ? { text: 'cost P50 ' + _fmt(t.P50, 0) + ' ' + _cur(S.concepts[S.active]) } : null;
+    }
+
+    G.WTS_testlog_ext = Array.isArray(G.WTS_testlog_ext) ? G.WTS_testlog_ext : [];
+    if (!G.WTS_testlog_ext.some(function (x) { return x && x.id === 'testcost'; })) {
+        G.WTS_testlog_ext.push({ id: 'testcost', order: 10, render: function (el) { return mount(el, { host: 'testlog' }); }, status: _status });
+    }
+    var d0 = _doc();
+    if (d0 && typeof d0.addEventListener === 'function') {
+        d0.addEventListener('wts:testlog-changed', function () {
+            if (!CUR || !CUR.open || CUR.host !== 'testlog' || !CUR.est || !$('tc_root') || !_E()) return;
+            var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));
+            if (sig !== CUR.actSig) { _run(); _paintRes(); }
+        });
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (ty) { d0.addEventListener(ty, function () { CUR = null; if (G.WTS_state) G.WTS_state.testcost = null; }); });
+    }
+
+    G.WTS_testcostUi = { VERSION: VERSION, KEY: KEY, RULES_KEY: RKEY, mount: mount, fromPlan: fromPlan, read: read, estimateNow: estimateNow,
+                         reportBlocks: reportBlocks, hasEstimate: hasEstimate, state: function () { return CUR; } };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_testcostUi'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
