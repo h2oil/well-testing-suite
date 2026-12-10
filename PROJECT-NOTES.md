@@ -50,6 +50,10 @@ PASS, 24/24 (1 skipped), timing ok; dfit-validate --quick ok; wts-calc-golden --
 pooled median (1.064 / 1.051 against 1.05; minima 1.031 / 1.033) — the unchanged 5.2 tree read 1.058 at the same time, no simulator file
 changed (machine noise, as at 5.2); wts3d-test 147/149 (the two CRLF checks); ux-layout-check --web ok (137); help-shots --check,
 build-user-guide --check, publish-site --check ok; server tests not run (no server / 66-69 change); build-live --out / --check ok.
+Re-checked on the final tree (after the record edits): rebuild-check ok, smoke 360/360, node --check ok, the 20 5.3 / seam files
+(hydr-*, fluids-rheo, wk-dynamic, wcd-*, wk-v53, v53-*, v5-names / -shapes / -patches, int-v5, wp-integrity, methods-register, help-content)
+all pass on the built HTML, 3,093 unique tests by --list, help-shots --check ok (227 files, 8,208,656 B), build-user-guide / publish-site --check
+ok, www in sync, build-live --check ok (306 files); no new DB migration (last 070).
 
 ---
 
