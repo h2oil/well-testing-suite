@@ -13,10 +13,15 @@
 // Privacy (owner decision O7): sign-off initials (≤ 8 characters) + role + time only; no names are asked for or stored by this module.
 //
 // API (all synchronous; results {ok, errors[], warnings[]}; nothing throws on user data):
-//   WTS_audit.KINDS                    'save' | 'open' | 'report' | 'signoff' | 'import' | 'note' (5.0; unknown kinds are refused —
-//                                      5.5 adds kinds and an opts.journal option, V5X-PLAN C55-3 / R55-C5)
-//   WTS_audit.append(entry)            {ok, entry} | {ok:false, code:'UNKNOWN_KIND'|'BAD_SIGNOFF'|'STORAGE', errors}
-//   WTS_audit.list()                   entries (copies, oldest first; folded ones are in summary())
+//   WTS_audit.KINDS                    'save' | 'open' | 'report' | 'signoff' | 'import' | 'note' (5.0) + 'well' | 'batch' | 'estimate'
+//                                      (5.5 lane L2, docs/V5X-PLAN.md C55-3: well-registry actions, Batch runs, recorded cost estimates);
+//                                      any other kind is refused
+//   WTS_audit.append(entry, opts?)     {ok, entry, journal} | {ok:false, code:'UNKNOWN_KIND'|'BAD_SIGNOFF'|'BAD_JOURNAL'|'STORAGE', errors}
+//                                      opts.journal 'job' (default) | 'project' (5.5): both name the ONE job-level journal
+//                                      'wts_audit_journal' (W0-C3 / R55-C1: the key is in 29-multiwell JOB_KEYS, so it is never parked
+//                                      with a well; no second key is created); any other value → BAD_JOURNAL, nothing stored
+//   WTS_audit.list(opts?)              entries (copies, oldest first; folded ones are in summary()); opts.kind (a kind or a list of kinds)
+//                                      filters, opts.journal as in append ([] for an unknown journal)
 //   WTS_audit.summary()                fold summary or null
 //   WTS_audit.verify()                 {ok, brokenAt (seq of the first entry that does not verify) | null, n, folded, chainHash}
 //   WTS_audit.chainHash()              hash of the last entry (or of the fold summary, or GENESIS)
@@ -31,7 +36,8 @@
     var KEY = 'wts_audit_journal';
     var GENESIS = '0000000000000000';
     var MAX_N = 500, MAX_BYTES = 200 * 1024, KEEP_MIN = 20;
-    var KINDS = ['save', 'open', 'report', 'signoff', 'import', 'note'];
+    var KINDS = ['save', 'open', 'report', 'signoff', 'import', 'note', 'well', 'batch', 'estimate'];   // 5.5 L2 appends the last three
+    var JOURNALS = { job: KEY, project: KEY };   // 5.5 W0-C3: one job-level journal for both names
     var ROLES = ['prepared', 'checked', 'approved'];
 
     function _own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
@@ -99,8 +105,14 @@
     function _route(r) { r = (r == null) ? null : String(r); return (r && /^[a-z][a-z0-9_]{0,31}$/.test(r)) ? r : null; }
     function _iso(v) { var s = _str(v, 40); return /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(s) ? s : new Date().toISOString(); }
 
-    function append(entry) {
+    // 5.5: opts.journal → the key ('job' default, 'project'); null for any other value
+    function _journalKey(opts) {
+        var j = (opts && typeof opts === 'object' && opts.journal != null) ? opts.journal : 'job';
+        return (typeof j === 'string' && _own(JOURNALS, j)) ? JOURNALS[j] : null;
+    }
+    function append(entry, opts) {
         entry = (entry && typeof entry === 'object') ? entry : {};
+        if (!_journalKey(opts)) return _res(false, { code: 'BAD_JOURNAL', errors: ["unknown journal (use 'job' or 'project')"] });
         var kind = String(entry.kind || '');
         if (KINDS.indexOf(kind) === -1) return _res(false, { code: 'UNKNOWN_KIND', errors: ['unknown journal kind: ' + _str(kind, 20)] });
         var sign = null;
@@ -130,7 +142,7 @@
         while (_bytes(txt) > MAX_BYTES && a.entries.length > KEEP_MIN) { _fold(a, Math.max(KEEP_MIN, Math.floor(a.entries.length * 0.75))); txt = JSON.stringify(a); }
         if (!_write(KEY, txt)) return _res(false, { code: 'STORAGE', errors: ['device storage is full: the journal entry was not stored'] });
         try { if (typeof document !== 'undefined' && document.dispatchEvent && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:audit-appended', { detail: { seq: e.seq, kind: kind } })); } catch (x) { /* ignore */ }
-        var r = _res(true, { entry: JSON.parse(JSON.stringify(e)) }); r.warnings = warnings;
+        var r = _res(true, { entry: JSON.parse(JSON.stringify(e)), journal: (opts && opts.journal === 'project') ? 'project' : 'job' }); r.warnings = warnings;
         return r;
     }
     function _verifyLog(a) {
@@ -156,7 +168,13 @@
         if (a.entries.length) return a.entries[a.entries.length - 1].hash || GENESIS;
         return (a.summary && a.summary.chainHash) || GENESIS;
     }
-    function list() { return JSON.parse(JSON.stringify(_load().log.entries)); }
+    function list(opts) {
+        if (!_journalKey(opts)) return [];
+        var L = JSON.parse(JSON.stringify(_load().log.entries)), k = (opts && typeof opts === 'object') ? opts.kind : null;
+        if (k == null) return L;
+        var want = Array.isArray(k) ? k.map(String) : [String(k)];
+        return L.filter(function (e) { return e && want.indexOf(e.kind) !== -1; });
+    }
     function summary() { var s = _load().log.summary; return s ? JSON.parse(JSON.stringify(s)) : null; }
     function signoffs() {
         var out = {};
@@ -185,7 +203,7 @@
     }
 
     G.WTS_audit = {
-        VERSION: '1.0.0', KEY: KEY, GENESIS: GENESIS, KINDS: KINDS.slice(), ROLES: ROLES.slice(), LIMITS: { entries: MAX_N, bytes: MAX_BYTES },
+        VERSION: '1.1.0', KEY: KEY, JOURNALS: { job: KEY, project: KEY }, GENESIS: GENESIS, KINDS: KINDS.slice(), ROLES: ROLES.slice(), LIMITS: { entries: MAX_N, bytes: MAX_BYTES },
         append: append, list: list, summary: summary, verify: verify, chainHash: chainHash, signoffs: signoffs, viewHTML: viewHTML, entryHash: entryHash
     };
     if (Array.isArray(G.__V5_STUBS)) { var i = G.__V5_STUBS.indexOf('WTS_audit'); if (i !== -1) G.__V5_STUBS.splice(i, 1); }
