@@ -2,9 +2,13 @@
 // Plain data only. Written at the 5.5 Wave 0, then frozen: a change goes through the lead (record + hash bump in v5-shapes.test.js).
 // Field units inside. Every engineering value is our own arithmetic on the plan's rules (verified:false unless the plan says otherwise);
 // expected:null = needs a document the repo does not have. Never edit an earlier _v5x-*-shapes.js file; add a new one.
+// v5x-55-1 → v5x-55-2 (5.5 Wave 0, 2026-12-10; docs/V5X-PLAN.md §5.5-12 W0-C1 … W0-C4, each proven on the shipped 5.3 tree 42d1cb5): TC_ACT gains the
+// period shape the shipped WTS_testlog.periods() gives and the done / open rule on it (W0-C1); HIER_STORE (W0-C2: parent and tree live in wts_wells,
+// never in WTS_wells.meta); AUDIT_1.journalKey (W0-C3: R55-C1 resolved, one job-level journal); EXPLAIN_1.listeners (W0-C4: R55-C11 needs the PRiSM
+// events too). Every number of v5x-55-1 was recomputed independently (v55-shapes X55-2) and holds; none changed.
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'v5x-55-1',
+  VERSION: 'v5x-55-2',
   // FIX-TC-A: example rule-set durations + fixture-only rates (no money ships in the app, OD55-2)
   FIX_TC_A: {
     steps: [
@@ -51,7 +55,17 @@ module.exports = Object.freeze({
                  C_MC: { time_h: { P10: 90.1341, P50: 98.5395, P90: 107.9520 }, cost: { P10: 163613.19, P50: 174921.75, P90: 188014.45 }, meanCost: 175442.76 },
                  A_unchanged: 'TC_MC_A', pCheaper: [[null, 1], [0, null]], rankFirst: 'C' },
   // Actuals: s1 typed 14 h; C1 cleanup 0-9, F1 flow 9-33 closed; B1 shut-in open from 33; asOf_h 45; mob only once from-step started
-  TC_ACT: { elapsed_h: 12, toDate: 107200, eacML: 179187.5, eacMean: 185426.11 },
+  TC_ACT: { elapsed_h: 12, toDate: 107200, eacML: 179187.5, eacMean: 185426.11,
+            // W0-C1: the shipped WTS_testlog.periods(rows, opts) (= WTS_state.testlog.periods on the page) segments hourly readings into periods whose
+            // t1 is the time of the period's LAST READING (never null, also for the last period), so "t1 set and t1 ≤ asOf_h" cannot mark a period
+            // done or open. Rule R-TC-ACT (W0): period i is done when a later period j = i+1 exists with t0_j ≤ asOf_h, and d = t0_j − t0_i; the
+            // period with t0 ≤ asOf_h that is not done is open, e = asOf_h − t0; t0 > asOf_h → future; t1 is never used as an end. asOf_h defaults to
+            // the last reading's t. A typed actual_h still wins. Readings 0…45 h hourly, open at 9, close at 33, rows 0-8 tagged period C1 (cleanup):
+            asOf_h: 45, s1Typed_h: 14, links: { s2: 'C1', s3: 'F1', s4: 'B1' },
+            periods: [{ id: 'C1', kind: 'cleanup', t0: 0, t1: 8 }, { id: 'F1', kind: 'flow', t0: 9, t1: 32 }, { id: 'B1', kind: 'shutin', t0: 33, t1: 45 }],
+            periodsExplicit: [{ id: 'C1', kind: 'cleanup', t0: 0, t1: 9 }, { id: 'F1', kind: 'flow', t0: 9, t1: 33 }, { id: 'B1', kind: 'shutin', t0: 33, t1: null }],
+            states: { s1: { state: 'done', actual_h: 14 }, s2: { state: 'done', actual_h: 9 }, s3: { state: 'done', actual_h: 24 }, s4: { state: 'open', elapsed_h: 12 },
+                      s5: { state: 'future' }, s6: { state: 'future' } } },   // both period lists give these states
   TC_ACT_MOB: { r4mob: 2000, toDate: 107200, eacML: 181187.5 },   // r4 (s5) not started -> its mob not in cost to date
   TC_PLAN_1: { governing: ['radial', 'rinv'], s3: { lo: 18, ml: 24, hi: 36 }, s4: { lo: 28.8, ml: 36, hi: 54 },
                noObjective10h: { lo: 9, ml: 10, hi: 13 }, sameKindPeriod2_12h: { lo: 9, ml: 12, hi: 18 } },
@@ -70,11 +84,22 @@ module.exports = Object.freeze({
   HIER_1: { tree: { fields: [{ id: 'f1', name: 'Alpha', pads: [{ id: 'p1', name: 'Pad 1', wells: ['w1', 'w2'] }], wells: [] }], pads: [], unassigned: ['w3'], empty: false },
             siblings_w1: ['w2'], removeNode_p1: { moved: 2, parentAfter: 'f1' }, nextPadAfterRemove: 'p2', treeNextP: 3,
             h6OldBuildAfterSwitch: { wellsKept: 3, treeKept: false } },
+  // W0-C2 (R55-C2 failed on the 5.3 tree): WTS_wells.meta(id, patch) writes the job key wts_wells_meta, and _readReg / _writeReg / module wells
+  // read / write rebuild each entry as {id, name, created, modified} (a switch drops parent and tree). So `parent` and `tree` are kept by those
+  // four functions themselves (lane 5.5/L2) and are never written through meta(); H1 / H6 as frozen (an older build drops them on its next write).
+  HIER_STORE: { parent: 'wts_wells.wells[i].parent', tree: 'wts_wells.tree', meta: 'not used for the hierarchy (wts_wells_meta is the 5.0 tz table)',
+                keptBy: ['_readReg', '_writeReg', 'module wells read', 'module wells write'] },
   // Audit
   AUDIT_1: { events: ['create w2', 'rename w2', 'addNode f1', 'move w2'], kinds: ['well', 'well', 'well', 'well'], seq: [1, 2, 3, 4],
              entry4Names: "field 'Alpha' (f1)",
+             journalKey: 'wts_audit_journal',   // W0-C3 (R55-C1): the 5.0 key is in 29-multiwell JOB_KEYS (job-level), so opts.journal 'job' and 'project'
+                                                // both write it — one journal; 'wts_audit_project' would be a well key on the 5.3 tree and is never created
              tamper: { edit: 3, brokenAt: 3 }, fold: { appended: 520, kept: 500, foldSummaries: 1, lastFoldedSeq: 20 }, switchEntries: 0 },
   // Explain
   EXPLAIN_1: { unitsHas: false, unitsHasWithSnapshot: false,
+               // W0-C4 (R55-C11): syncHeader at the H3 point sees results computed on render / restore; later results arrive with document
+               // 'wts:autosaved' (host Calculate buttons, edits, the Build-up result flush) except a PRiSM Analyse, which autosaves nothing and
+               // fires 'prism:fit-updated' on window (DFIT: 'prism:dfit-updated'). These three listeners are the only ones 49-calc-explain.js adds.
+               listeners: [['document', 'wts:autosaved'], ['window', 'prism:fit-updated'], ['window', 'prism:dfit-updated']],
                buildupWithheldText: 'This answer failed its evidence check; the numbers are withheld.' }
 });
