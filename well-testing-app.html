@@ -168129,6 +168129,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));
             if (sig !== CUR.actSig) { _run(); _paintRes(); }
         });
+        // the number format (1,5) and the unit system re-paint the open card (values are stored canonical; nothing is written)
+        ['wts:number-format-changed', 'wts:unit-system-changed'].forEach(function (ty) { d0.addEventListener(ty, function () { if (CUR && CUR.el && $('tc_root')) _paint(); }); });
         ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (ty) { d0.addEventListener(ty, function () { CUR = null; if (G.WTS_state) G.WTS_state.testcost = null; }); });
     }
 
