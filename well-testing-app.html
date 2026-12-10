@@ -64242,6 +64242,8 @@ _registerPanel(6, {
             if (!follow(ci) || ci.field === newField) return false;
             ci.field = newField;
             if (!_set('h2oil_client_info', JSON.stringify(ci))) return false;
+            var sci = G.WTS_state && G.WTS_state.clientInfo;   // an older file's in-memory copy (the Quick Report prefers its fieldName)
+            if (sci && typeof sci === 'object' && typeof sci.fieldName === 'string') sci.fieldName = newField;
             var pg = G.WTS_pageAutosave && G.WTS_pageAutosave.page ? G.WTS_pageAutosave.page() : null;
             if (pg === 'clientinfo' && _I()) _I().rerender();
             return true;
@@ -65012,9 +65014,9 @@ _registerPanel(6, {
     }
     function _wellsBody() {
         var t = table();
-        var h = '<section class="rp-sec rp-out"><h2>Key results per well</h2><div class="rp-tblwrap"><table class="rp-tbl"><thead>' +
-            (t.groups ? '<tr><th>Field / pad</th>' + t.groups.map(function (g) { return '<th>' + _esc(g) + '</th>'; }).join('') + '</tr>' : '') + '<tr><th>Result</th>' +
-            t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' (active)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+        var h = '<section class="rp-sec rp-out"><h2>Key results per well</h2><div class="rp-tblwrap"><table class="rp-tbl"><thead><tr><th>Result</th>' +
+            t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' (active)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+            (t.groups ? '<tr><td class="b">Field / pad</td>' + t.groups.map(function (g) { return '<td>' + _esc(g) + '</td>'; }).join('') + '</tr>' : '');
         t.rows.forEach(function (r, i) {
             h += '<tr><td class="b">' + _esc(r.label) + '</td>' + t.cells[i].map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
         });
@@ -65173,9 +65175,10 @@ _registerPanel(6, {
         var t = table();
         var h = '<div id="mw_root" data-no-persist="1">';
         h += '<div class="card"><div class="card-title">Key results per well</div>' +
-             '<div style="overflow-x:auto"><table class="dtable" id="mw_table"><thead>' +
-             (t.groups ? '<tr data-row="group"><th>Field / pad</th>' + t.groups.map(function (g) { return '<th>' + _esc(g) + '</th>'; }).join('') + '</tr>' : '') + '<tr><th>Result</th>' +
-             t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' ✓' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+             '<div style="overflow-x:auto"><table class="dtable" id="mw_table"><thead><tr><th>Result</th>' +
+             t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' ✓' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+             // 5.5: the first body row (the report walker keeps body rows; the column heads stay the well names)
+             (t.groups ? '<tr data-row="group"><td>Field / pad</td>' + t.groups.map(function (g) { return '<td>' + _esc(g) + '</td>'; }).join('') + '</tr>' : '');
         t.rows.forEach(function (r, i) {
             h += '<tr data-row="' + r.key + '"><td>' + _esc(r.label) + '</td>' + t.cells[i].map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
         });

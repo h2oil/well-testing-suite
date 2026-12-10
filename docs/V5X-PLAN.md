@@ -4496,7 +4496,9 @@ Built (C55-2, C55-3 as corrected by W0-C2 / W0-C3):
   only when the parent resolves (H3); `table()` gains `groups` (labels per well) only when a node exists; `wts:well-changed` detail gains `action`.
 - UI: switcher `<optgroup>`s ("Alpha", "Alpha · Pad 1", field-less "Pad 2", then "Other wells"; empty groups left out; flat without nodes); the
   "Fields and pads" card on `wells` before the Notes card, `rp-skip` (a management card: the page report of a flat project stays equal to 5.3, WC1);
-  the grouping reaches reports through the "Field / pad" header row of the Key results table and of the comparison snapshot. The card's pad-field
+  the grouping reaches reports through a "Field / pad" row — the first **body** row of the Key results table and of the comparison snapshot (the
+  host report walker takes the last `<thead>` row as the column heads and keeps body rows, so the well names stay the heads; WT9 checks the page
+  report model). The card's pad-field
   select has no id (`data-mw-pad-field`), so the help page-control check stays green until the integrator documents the card (OD55-1).
 - Audit: kinds appended (`KINDS` = the six 5.0 kinds, then `well`, `batch`, `estimate`), `append(entry, opts)` with `opts.journal` 'job' (default) /
   'project' → the one key (`JOURNALS`), any other value `BAD_JOURNAL` (nothing stored), `list({kind, journal})`, `VERSION` 1.1.0; no second key and no
@@ -4509,7 +4511,7 @@ Decisions where the plan left room (tested):
   shown as unassigned"), after the 5.3 "storage full — not loaded" warning so that console text stays true (WT2).
 - H7: a new well inherits the active well's pad only (an active well placed directly in a field → the new well is unassigned); a duplicate keeps the
   source's pad or field (WT4).
-- H8: applied on `move` only; a move to unassigned or to a field-less pad leaves `ci.field` alone; `renameNode` does not touch `ci.field`; the parked
+- H8: applied on `move` only (the active well's `WTS_state.clientInfo.fieldName`, set only by an older file's in-memory copy, follows too); a move to unassigned or to a field-less pad leaves `ci.field` alone; `renameNode` does not touch `ci.field`; the parked
   well's copy is read and written through `_blob` / `_writeBlob` (store-aware) and a parked move is refused while the store is loading (WT5).
 - `siblings`: the pad's other wells; for a well placed directly in a field, every other well of that field (direct or on its pads); else [].
 - `groupByClientField`: unassigned wells only (placed wells stay), an existing field of the same name (ignoring case) is reused, idempotent; journal
@@ -4536,6 +4538,10 @@ Deviations / findings (for the integrator and the owner):
 - `wts:well-changed` now also fires for `move` / `tree` / `copy` (frozen C55-2). Listeners that treat it as "the well changed" react as they do to a
   rename today: Well Dynamics discards a held run (49-calc-welldyn `gone`), Build-up Surveillance cancels a running analysis and resets its page memory
   (49-calc-buildup), the Test Data Sheet drops its cached rows; they can ignore `detail.action` 'move' / 'tree' in a later release (owners of those files).
+- Each tree action on the card calls `renderPage`, which re-renders every `WTS_wellsPageExt` card: 5.5/L3's Batch card should keep its loaded file /
+  results outside its container (or accept a re-render) — for L3 and the integrator.
+- Well ids are still reused after a delete (`_newId` = max + 1, 5.3 rule), so "(w3)" in the journal can name two wells over time; the entries carry
+  the names, and node ids never repeat (H5).
 - Budgets: tree operations (vm harness, 11–12 wells) median addNode 1.03 ms / move 1.11 ms / tree() 0.05 ms / siblings 0.03 ms (WT10 asserts the
   median of the four ≤ 5 ms); a well switch, interleaved A/B against the frozen 5.3 module (6 wells, 40 switches each): median 22.76 ms (5.5, flat) /
   23.00 ms (5.3) / 23.34 ms (5.5, grouped) — ratios 0.989 / 1.015, inside ± 5 %.
@@ -4543,7 +4549,8 @@ Deviations / findings (for the integrator and the owner):
 Gates (one process at a time, 4096 MB; help-content 6144 MB), `--html` after the rebuild: wells-tree 10 / 10, wells-audit 7 / 7, wells-compat 4 / 4,
 audit (incl. wells-audit) 13 / 13, platform-multiwell 12, platform-export 6, acct-cloud 27, store-project 5, v55-shapes 9, v5-shapes 10, v5-names 1,
 v55-patch 3, sidebar-nav 9, calc-registry 6, acct-host 31, acct-fuzz 1, buildup-page 32, buildup-store 13, report-v5 13, runsnap 12, verify 10,
-testlog-page 11, v5-w0-units 6, v53-scope 3, wcd-page 5, wellperf-review 24, autoreport 8, int-v51 7, help-content 8, help-page 11 — all green;
+testlog-page 11, v5-w0-units 6, v53-scope 3, wcd-page 5, wellperf-review 24, autoreport 8, int-v51 7, help-content 8, help-page 11,
+acct-lswrite-scan 2, calc-g5 19, fmt-f47 8, modbus-wellos 10, store-migrate 6, units-f47 12, units-sweep 8, v3-ux 16, v53-names 1, v53-shapes 6 — all green;
 int-v5 4 / 5 (IV1 red by design until all three lanes merge). Every new test fails on the `v55/w0` sources (21 / 21 run with the base 29 and audit).
 Not run: the full `--integration` suite, help-shots (the `wells` shots may be stale once the card shows — integrator), gui-sweep.
 

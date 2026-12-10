@@ -262,7 +262,12 @@ module.exports = [
       assert.deepStrictEqual(plain(W.tree().fields[0].pads[0].wells), ['w1']);
       const hdr = app.el('mw_table').querySelector('[data-row="group"]');
       assert.ok(hdr, 'header row when a tree exists');
-      assert.deepStrictEqual(Array.from(hdr.querySelectorAll('th')).map((th) => th.textContent), ['Field / pad', 'Alpha · Alpha', '—', '—']);
+      assert.deepStrictEqual(plain(Array.from(hdr.querySelectorAll('td')).map((td) => td.textContent)), ['Field / pad', 'Alpha · Alpha', '—', '—']);
+      // the page report (PDF / PNG / Quick Report / workbook model) keeps the well names as column heads and carries the group row
+      const m = app.win.collectPageReport(app.el('pgBody'), { charts: false });
+      const txt = JSON.stringify(m);
+      ['A-1', 'B-2', 'C-3', 'Field / pad', 'Alpha · Alpha'].forEach((x) => assert.ok(txt.indexOf(x) !== -1, 'report model has ' + x));
+      assert.ok(/"head":\["Result","A-1[^"]*","B-2","C-3/.test(txt), 'column heads are the well names');
       assert.deepStrictEqual(plain(W.table().groups), ['Alpha · Alpha', '—', '—']);
       const snap = app.win.WTS_snapshot.build('wells');
       assert.ok(snap.html.indexOf('Field / pad') !== -1, 'the snapshot table carries the row');
