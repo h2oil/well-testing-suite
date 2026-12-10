@@ -2885,7 +2885,7 @@ Owner decisions O53-1 … O53-8 at their defaults; the release title follows the
   O53-1 "no screenshots":** help-shots --check flags the structural fingerprint, so the view shots of bottomsup, complfluids, wellkill, help and the
   release notes (d + p) were re-taken; images 8,180,962 → 8,208,656 of 8,270,000 B (cap unchanged).
 - **Gates**: smoke 360/360 (`__V5_STUBS` empty); accept-test 3,093 unique / 309 files, all pass after I-1 … I-3 except `help-shots.test.js`, run
-  split per the owner's memory decision (its 9 tests by name at 6144 MB pass; help-shots --check alone at 8192 MB ok — the full in-test spawn is
+  split per the owner's memory decision (8 of its 9 tests by name at 6144 MB pass; help-shots.js --check alone at 8192 MB ok in place of the ninth, the in-test spawn — the full in-test spawn is
   killed by the container memory cgroup, ≈ 7 GB); wellperf-validate D17 PASS 62/62; welldyn-validate D17 PASS 24/24; dfit-validate --quick ok;
   wts-calc-golden ok; wts-sim-perf pooled median 1.064 / 1.051 (minima 1.031 / 1.033) vs the unchanged 5.2 tree 1.058 in the same minutes — noise,
   no simulator file changed; wts3d 147/149; ux-layout-check --web ok (137); publish-site / build-user-guide --check ok; gui-sweep on wellkill,

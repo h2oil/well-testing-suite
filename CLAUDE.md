@@ -1070,10 +1070,10 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
 
 ```bash
 node prism-build/smoke-test.js
-# Expect: "[ok] all 355 smoke-test checks passed"
+# Expect: "[ok] all 360 smoke-test checks passed"
 # PRiSM_MODELS total: 46 entries
 node prism-build/accept-test.js --html --integration
-# Expect: "[ok] all 2934 acceptance tests passed" (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB, help-shots 8192 MB since 5.0)
+# Expect: "[ok] all 3093 acceptance tests passed" (help-shots.test.js split, see the stats) (run per file with --file <full name>.test.js on a small heap; help-* need 6144 MB, help-shots 8192 MB since 5.0)
 ```
 
 If a check fails, the test prints which one. Common failures and fixes:
@@ -1145,7 +1145,7 @@ Click-on-plot line tools:     24
 Decline curve types with EUR: 4 (Arps, Duong, SEPD, Fetkovich) + P10/P50/P90
 PVT correlations:             17 PRiSM PVT (Standing, DAK, Lee-Gonzalez, Beggs-Robinson, etc.); PRiSM_pvt_correlations 38 keys (18 A2 additions, provisional)
 Smoke-test checks:            360/360 pass (__V5_STUBS empty at 5.3; 357 at 5.2, 355 at 5.1, 351 at 5.0)
-Acceptance tests:             3093 unique (--list), 309 files at 5.3 (four shards, --workers 1, 6144 MB; help-shots.test.js run split: its 9 tests by name + help-shots --check alone at 8192 MB); 3020 unique, 296 files at 5.2 after the review fixes (3,011 pass in one run of ≈ 24 min, --workers 1, 8192 MB; 3015 / 295 at the integration; the 9 help-shots tests need 8192 MB alone); 2943 unique, 283 files at 5.1 after the review fixes (2,934 pass in one run of ≈ 24 min with --workers 1 at 6144 MB; help-shots runs out of heap there and passes alone at 8192 MB, 9/9; 2841 / 272 at 5.0; 2584 / 233 files at 4.8.1: accept-test.js --html --integration --workers 1 --shard i/4 at 4.8.1, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
+Acceptance tests:             3093 unique (--list), 309 files at 5.3 (four shards, --workers 1, 6144 MB; help-shots.test.js run split: 8 of its 9 tests by name + help-shots.js --check alone at 8192 MB in place of the in-test --check spawn); 3020 unique, 296 files at 5.2 after the review fixes (3,011 pass in one run of ≈ 24 min, --workers 1, 8192 MB; 3015 / 295 at the integration; the 9 help-shots tests need 8192 MB alone); 2943 unique, 283 files at 5.1 after the review fixes (2,934 pass in one run of ≈ 24 min with --workers 1 at 6144 MB; help-shots runs out of heap there and passes alone at 8192 MB, 9/9; 2841 / 272 at 5.0; 2584 / 233 files at 4.8.1: accept-test.js --html --integration --workers 1 --shard i/4 at 4.8.1, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
 Server tests:                 286/286 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
                               Well performance course of 3 exercises (4.4), 227 screenshots (8,167,024 of the 8.27 MB cap at 4.8.1, 8,173,514 at 4.8 — the 4.8 phone shots with the compact header freed ≈ 72 kB; at 4.7 the release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot

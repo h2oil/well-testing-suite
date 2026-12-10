@@ -44,8 +44,8 @@ welltest 42.24, production 69.47, safety 35.97 kB; SUM 401.53 kB raw (401,527) /
 --check flags the structural fingerprint (bottomsup, complfluids, wellkill, help, release notes; d + p): images 8,180,962 → 8,208,656 of 8,270,000 B.
 Gates (built HTML): node --check, smoke 360/360 (__V5_STUBS empty), rebuild-check ok; accept-test --html --integration --workers 1 in four
 shards at 6144 MB: 3,093 unique tests, 309 files — all pass after the integration fixes except help-shots.test.js, whose in-test spawn is
-killed by the container memory limit (as at 5.1 / 5.2); per the owner decision it ran split: its 9 tests by name at 6144 MB (all pass) and
-help-shots --check alone at 8192 MB (ok). wellperf-validate D17 PASS, 62/62, E ok (3 rows "ms over cap", no --strict); welldyn-validate D17
+killed by the container memory limit (as at 5.1 / 5.2); per the owner decision it ran split: 8 of its 9 tests by name at 6144 MB (all pass) and
+help-shots.js --check alone at 8192 MB (ok) in place of the ninth (the in-test --check spawn). wellperf-validate D17 PASS, 62/62, E ok (3 rows "ms over cap", no --strict); welldyn-validate D17
 PASS, 24/24 (1 skipped), timing ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.995 / 2.770); wts-sim-perf NOT green on the
 pooled median (1.064 / 1.051 against 1.05; minima 1.031 / 1.033) — the unchanged 5.2 tree read 1.058 at the same time, no simulator file
 changed (machine noise, as at 5.2); wts3d-test 147/149 (the two CRLF checks); ux-layout-check --web ok (137); help-shots --check,
