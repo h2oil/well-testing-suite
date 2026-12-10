@@ -11,6 +11,10 @@
 //        journal 'project'; the recorded list keeps ≤ 20
 //   TCU8 TC-ID-1: nothing is written until a save; the testlog page report and status() equal the Wave-0 build (card stub) with the card closed
 //   TCU9 stored text is escaped; a refused write shows "Not saved"; registry status() pass-through after an estimate; render budget
+//   TCU10 an edit drops the shown estimate (box, WTS_state, status) until Estimate; Record always records the estimate of the stored programme;
+//         "From the test design" asks before replacing plan steps with typed money / links
+//   TCU11 a well rename / switch without a page re-render: the card on screen re-reads storage and keeps working; the Quick Report page snapshot
+//         after Estimate carries the estimate
 'use strict';
 
 const path = require('path');
@@ -298,6 +302,55 @@ module.exports = [
       assert.ok(/Not saved/.test(app.el('tc_msg').textContent), 'refusal message');
       console.log('      [budget] testlog render with the open card and an estimate: ' + ms + ' ms');
       assert.ok(ms < 2000, 'render bound (' + ms + ' ms)');
+    },
+  },
+  {
+    name: 'TCU10 an edit drops the shown estimate until Estimate; Record records the stored programme\'s estimate; confirm before replacing typed money',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      putStore(app, [progA()]);
+      openTestlog(app);
+      assert.ok(W.WTS_state.testcost && /Programme estimate/.test(app.el('tc_res').textContent), 'estimate shown on mount');
+      app.input(app.find('#tc_rtab input[data-tc-r="0"][data-k="rate_day"]'), '20000'); app.flush(10);
+      assert.strictEqual(W.WTS_state.testcost, null, 'WTS_state cleared');
+      assert.ok(!/Programme estimate/.test(app.el('tc_res').textContent) && /Press Estimate/.test(app.el('tc_res').textContent), 'old numbers gone');
+      assert.ok(!/cost P50/.test(W.WTS_calcRegistry.testlog.status().text), 'no stale status text');
+      app.click('tc_rec'); app.flush(10);
+      const S = store(app), want = W.WTS_testcost.estimate(app.toWin(S.concepts[0]));
+      near(assert, S.recorded[0].P50, want.p.P50.cost, 'recorded P50 = the stored programme', 1e-9);
+      near(assert, want.ml.cost, F.TC_ML_A.cost + 2000 * 93 / 24, 'ml with the new rate (+2,000/day × 93 h)', 1e-6);
+      // plan steps with a typed fixed cost count as the user's: replacing them asks first
+      W.PRiSM_state = W.PRiSM_state || {};
+      W.PRiSM_state.design = app.toWin({ v: 1, plan: { ok: true, periods: [{ kind: 'flow', dur_h: 24, objectivesMet: [] }], objectives: [] } });
+      let asked = 0; W.confirm = () => { asked++; return false; };
+      app.click('tc_fromplan'); app.flush(10);
+      assert.strictEqual(asked, 1, 'asked (s3 has a fixed cost, s5 too)');
+      assert.strictEqual(store(app).concepts[0].steps.length, 6, 'cancel keeps the steps');
+    },
+  },
+  {
+    name: 'TCU11 well rename / switch without a re-render: the card re-reads storage; the page snapshot after Estimate carries the estimate',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      putStore(app, [progA()]);
+      openTestlog(app);
+      const w1 = W.WTS_wells.active();
+      W.WTS_wells.rename(w1, 'Renamed well'); app.flush(20);
+      assert.ok(app.el('tc_root') && !app.el('tc_root').classList.contains('rp-skip'), 'card still open after a rename');
+      app.click('tc_addstep'); app.flush(10);
+      assert.strictEqual(store(app).concepts[0].steps.length, 7, 'clicks still handled after a rename');
+      const c = W.WTS_wells.create('Second well'), w2 = (c && (c.id || (c.well && c.well.id)));
+      W.WTS_wells.switchTo(w2); app.flush(20);
+      assert.ok(app.el('tc_root') && app.el('tc_root').classList.contains('rp-skip'), 'the card shows the second well (closed)');
+      W.WTS_wells.switchTo(w1); app.flush(20);
+      W.__WTS_TEST__.nav('testlog'); app.flush(50);
+      app.input('tc_cname', 'Snap'); app.flush(1500);
+      app.click('tc_est'); app.flush(2500);
+      const snaps = JSON.parse(W.localStorage.getItem('wts_report_snapshots') || '{}');
+      const t = JSON.stringify(snaps.testlog || snaps);
+      assert.ok(/Programme estimate — Snap/.test(t), 'the Quick Report snapshot has the estimate made by the click');
     },
   },
 ];

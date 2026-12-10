@@ -4495,7 +4495,10 @@ Built as planned (§5.5-6 5.5/L1, C55-1 with W0-C1); OD55-1 … OD55-10 at their
   set select, From the test design (the kept PRiSM plan), From the rule set, Save durations as my rule set (`wtspref_testcost_rules`, ≤ 10 / 20 kB),
   Estimate, Record estimate; results `#tc_res` (estimate box, cost to date / EAC box, by step, by resource, S-curve canvas, comparison + "row cheaper
   than column" matrix, Notes). Text inputs parsed with `WTS_numFormat.parse` (decimal comma). Re-paints on `wts:number-format-changed` /
-  `wts:unit-system-changed`; re-estimates on `wts:testlog-changed` only when its actuals change; resets on well / project change.
+  `wts:unit-system-changed`; re-estimates on `wts:testlog-changed` only when its actuals change; on a well / project change the card on screen
+  re-reads storage at once (also a rename or switch without a page re-render). Every change of the programme drops the shown estimate (result box,
+  `WTS_state.testcost`, the status text) until Estimate; Record always estimates the programme it records. The action rows are `.rp-skip` but not
+  `data-rp-nosnap`, so the Quick Report page snapshot taken after Estimate carries the estimate; the closed card keeps both.
 - **`49-calc-testlog.js`**: `G.WTS_testlog_ext` (array, kept if set) and `_mountExt(root)` after `calcTestLog()` at the end of `render` (own
   `<div data-tl-ext="<id>">` after ⑥ inside `#tl_root`, ascending `order`, a throwing extension logged); `status()` = the 5.0 status plus
   ` · <ext text>` (≤ 80) when an extension returns one — the card returns "cost P50 …" only once it has a stored programme and an estimate.
@@ -4530,14 +4533,16 @@ Deviations from the plan text (shipped code / honest closest):
   set" (no separate editor).
 - Record estimate: `WTS_audit.append({kind:'estimate', route, text}, {journal:'project'})`; the 5.0 journal answers UNKNOWN_KIND until 5.5/L2 merges,
   so the card says "recorded in the card only" (TCU7 tests both answers); `hash16` = `WTS_runSnap.sha256(canon(prog, 'inputs'))` first 16 hex.
+- "From the test design" asks before replacing steps that are the user's: `src:'user'`, or any step with a period link, a typed actual, a cost per
+  hour or a fixed cost (the plan said "user steps"; typed money on plan / rule steps counts too).
 
-Tests (34; each fails on `v55/w0` — checked by putting the five owned sources back to the base and running the three files: 34 / 34 red):
-`testcost-engine` TCE1–TCE16, `testcost-plan` TCP1–TCP9, `testcost-ui` TCU1–TCU9 (TCU8 compares the testlog report model and `status()` with a
+Tests (36; each fails on `v55/w0` — checked by putting the five owned sources back to the base and running the three files: 34 / 34 red, and
+TCU10 / TCU11 red on the stub and on this lane's first card build): `testcost-engine` TCE1–TCE16, `testcost-plan` TCP1–TCP9, `testcost-ui` TCU1–TCU11 (TCU8 compares the testlog report model and `status()` with a
 build that carries the Wave-0 stub of the card, `a110fd3`).
 
 Gates (this branch; one process at a time, 4096 MB, help 6144 MB):
 - Rounds phase 3+4, 8 and 9 rebuilt (LF), www synced; `node --check` of the extracted main script ok; smoke **363 / 363**; `rebuild-check.js` ok.
-- `--html --integration`: the three lane files 34 / 34; testlog-engine 10, testlog-handoff 5, testlog-page 11, testlog-report 3, prism-design 10;
+- `--html --integration` (and `--sources` for the lane files, testlog-page, prism-design): the three lane files 36 / 36; testlog-engine 10, testlog-handoff 5, testlog-page 11, testlog-report 3, prism-design 10;
   phase 3+4 / bootstrap users wp2-regression 20, async-identity 9, prism-refs 7, dfit-hooks 14, wp3-interpretation 15, wp12-rta-dca 20, wp9-report
   18, wcd-engine 8; v55-shapes 9 (X55-8 on the built branch for the two L1 namespaces), v55-patch 3, v5-shapes 10, v5-names 1, v5-patches 6,
   methods-register 6, calc-registry 6, audit 6, store-project 5, platform-multiwell 12, sidebar-nav 9, int-v51 7, int-v52 5, v53-shapes 6 — all green.

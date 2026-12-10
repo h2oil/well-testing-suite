@@ -49642,7 +49642,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         }
         var S = CUR.S, p = S.concepts[S.active], rs = _allRules(), act = _activeRules(S);
         h = '<div class="card" id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>';
-        h += '<div class="btn-row rp-skip" data-rp-nosnap id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
+        h += '<div class="btn-row rp-skip" id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
             return '<button type="button" class="btn ' + (i === S.active ? 'btn-primary' : 'btn-secondary') + '" data-tc-act="concept" data-tc-i="' + i + '" aria-pressed="' + (i === S.active) + '">' + _esc(c.name || ('Concept ' + (i + 1))) + '</button>';
         }).join('') + (S.concepts.length < 4 ? '<button type="button" class="btn btn-secondary" id="tc_addc" data-tc-act="addc">+ Concept</button><button type="button" class="btn btn-secondary" id="tc_copyc" data-tc-act="copyc">Copy concept</button>' : '') +
             (S.concepts.length > 1 ? '<button type="button" class="btn btn-secondary" id="tc_delc" data-tc-act="delc">Delete concept</button>' : '') + '</div>';
@@ -49652,7 +49652,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
             '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
             '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
-        h += '<div class="btn-row rp-skip" data-rp-nosnap style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tc_fromplan" data-tc-act="fromplan">From the test design</button>' +
+        h += '<div class="btn-row rp-skip" style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tc_fromplan" data-tc-act="fromplan">From the test design</button>' +
             '<button type="button" class="btn btn-secondary" id="tc_fromrules" data-tc-act="fromrules">From the rule set</button><button type="button" class="btn btn-secondary" id="tc_saverules" data-tc-act="saverules">Save durations as my rule set</button>' +
             '<button type="button" class="btn btn-secondary" id="tc_addstep" data-tc-act="addstep">+ Step</button><button type="button" class="btn btn-secondary" id="tc_addres" data-tc-act="addres">+ Resource</button>' +
             '<button type="button" class="btn btn-primary" id="tc_est" data-tc-act="est">Estimate</button><button type="button" class="btn btn-secondary" id="tc_rec" data-tc-act="rec">Record estimate</button></div>';
@@ -49727,6 +49727,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _msg(t) { if (!CUR) return; CUR.msg = t || ''; var m = $('tc_msg'); if (m) { m.textContent = CUR.msg; m.style.display = CUR.msg ? '' : 'none'; } }
     function _save() { var w = _write(CUR.S); if (!w.ok) _msg(w.msg); return w.ok; }
+    // every change of the programme drops the shown estimate (never new inputs beside old numbers): Estimate computes it again
+    function _stale() { if (!CUR) return; CUR.est = null; CUR.cmp = null; if (G.WTS_state) G.WTS_state.testcost = null; }
 
     // ── editing ──────────────────────────────────────────────────────────
     function _fixRanges(p) {
@@ -49768,8 +49770,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         else if (k === 'corr') { p.sim.corr = t.value === 'full' ? 'full' : 'independent'; }
         else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
         else return;
-        _save();
-        if (k === 'name' || k === 'kind' || k === 'label') { _paint(); }   // tabs and the from / to lists show names
+        _save(); _stale();
+        if (k === 'name' || k === 'kind' || k === 'label') _paint();   // tabs and the from / to lists show names
+        else _paintRes();
     }
     function _onClick(ev) {
         var t = ev && ev.target; if (!t || !t.getAttribute || !CUR) return;
@@ -49779,31 +49782,31 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (act === 'open') { CUR.open = true; CUR.S = read() || _blank(); _paint(); return; }
         var S = CUR.S, p = S && S.concepts[S.active], i = +b.getAttribute('data-tc-i');
         if (!S) return;
-        if (act === 'concept') { if (S.concepts[i]) { S.active = i; CUR.est = null; CUR.cmp = null; _save(); _paint(); } return; }
+        if (act === 'concept') { if (S.concepts[i]) { S.active = i; _stale(); _save(); _paint(); } return; }
         if (act === 'addc' || act === 'copyc') {
             if (S.concepts.length >= 4) return _msg('At most 4 concepts.');
             var n = act === 'copyc' ? _clone(p) : _newProg(S.concepts.length);
             if (act === 'copyc') n.name = _s((p.name || 'Concept') + ' (copy)', 40);
-            S.concepts.push(n); S.active = S.concepts.length - 1; CUR.est = null; CUR.cmp = null; _save(); _paint(); return;
+            S.concepts.push(n); S.active = S.concepts.length - 1; _stale(); _save(); _paint(); return;
         }
         if (act === 'delc') {
             if (S.concepts.length < 2) return;
             if (typeof G.confirm === 'function' && !G.confirm('Delete concept "' + (p.name || '') + '"?')) return;
-            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); CUR.est = null; CUR.cmp = null; _save(); _paint(); return;
+            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); _stale(); _save(); _paint(); return;
         }
         if (act === 'addstep') {
             if (p.steps.length >= 40) return _msg('At most 40 steps.');
             p.steps.push({ id: _nextId(p.steps, 's'), kind: 'other', label: 'Step ' + (p.steps.length + 1), dur: { lo: 0, ml: 0, hi: 0 }, src: 'user', periodId: null, actual_h: null, perHour: 0, fixed: 0 });
-            _fixRanges(p); _save(); _paint(); return;
+            _fixRanges(p); _stale(); _save(); _paint(); return;
         }
-        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _save(); _paint(); return; }
+        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _stale(); _save(); _paint(); return; }
         if (act === 'addres') {
             if (!p.steps.length) return _msg('Add steps first: a resource runs from one step to another.');
             if (p.resources.length >= 30) return _msg('At most 30 resources.');
             p.resources.push({ id: _nextId(p.resources, 'r'), name: 'Resource ' + (p.resources.length + 1), kind: 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 });
-            _save(); _paint(); return;
+            _stale(); _save(); _paint(); return;
         }
-        if (act === 'delres') { p.resources.splice(i, 1); _save(); _paint(); return; }
+        if (act === 'delres') { p.resources.splice(i, 1); _stale(); _save(); _paint(); return; }
         if (act === 'fromplan') {
             var st = G.PRiSM_state, pl = st && st.design && st.design.plan;
             if (!pl) return _msg('No kept test design: in PRiSM → Tools → Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
@@ -49818,7 +49821,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var old = p.steps; p.steps = [];
             list.forEach(function (s) { var o = old.indexOf(s) !== -1 ? s : null; s.id = o ? o.id : null; p.steps.push(s); });
             p.steps.forEach(function (s) { if (!s.id) s.id = _nextId(p.steps.filter(function (x) { return x.id; }), 's'); });
-            _ruleResources(p, rs); _fixRanges(p); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); return;
+            _ruleResources(p, rs); _fixRanges(p); _stale(); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); return;
         }
         if (act === 'saverules') {
             var mine = _userRules(); if (mine.length >= 10) return _msg('At most 10 rule sets of your own.');
@@ -49841,7 +49844,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _record() {
         var S = CUR.S, p = S.concepts[S.active];
-        var e = CUR.est && CUR.est.ok ? CUR.est : _run();
+        var e = _run();   // always the estimate of the programme being recorded
         if (!e || !e.ok || !e.p) { _paintRes(); return _msg('Nothing to record: the estimate has errors or no percentiles.'); }
         var rec = { at: new Date().toISOString(), name: _s(p.name || 'Concept', 40), P50: e.p.P50.cost, P90: e.p.P90.cost, hash16: _hash16(p) };
         S.recorded = (S.recorded || []).concat([rec]).slice(-20);
@@ -49858,10 +49861,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var S = (live && CUR.S) || read() || _blank(), p = S.concepts[S.active];
         var r = T.fromPlan(plan, _activeRules(S));
         if (!r.ok) return { ok: false, code: r.code, msg: r.errors.map(function (x) { return x.msg; }).join('; ') };
-        if (p.steps.some(function (s) { return s && s.src === 'user'; }) && typeof G.confirm === 'function' && !G.confirm('Replace the steps of "' + (p.name || 'this concept') + '" with the steps of the test design?')) return { ok: false, code: 'CANCELLED', msg: 'Not applied.' };
+        var touched = p.steps.some(function (s) { return s && (s.src === 'user' || s.periodId || _fin(s.actual_h) || s.perHour > 0 || s.fixed > 0); });
+        if (touched && typeof G.confirm === 'function' && !G.confirm('Replace the steps of "' + (p.name || 'this concept') + '" with the steps of the test design?')) return { ok: false, code: 'CANCELLED', msg: 'Not applied.' };
         p.steps = r.steps; _ruleResources(p, _activeRules(S)); _fixRanges(p);
         var w = _write(S); if (!w.ok) return { ok: false, code: 'STORAGE', msg: w.msg };
         var m = 'Steps from the test design: ' + r.steps.length + ' steps.' + (r.warnings.length ? ' ⚠ ' + r.warnings.map(function (x) { return x.msg; }).join('; ') : '');
+        if (G.WTS_state) G.WTS_state.testcost = null;
         if (live) { CUR.S = S; CUR.open = true; CUR.est = null; CUR.cmp = null; CUR.msg = m; } else PENDING = m;
         return { ok: true, steps: r.steps.length, warnings: r.warnings };
     }
@@ -49928,7 +49933,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         });
         // the number format (1,5) and the unit system re-paint the open card (values are stored canonical; nothing is written)
         ['wts:number-format-changed', 'wts:unit-system-changed'].forEach(function (ty) { d0.addEventListener(ty, function () { if (CUR && CUR.el && $('tc_root')) _paint(); }); });
-        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (ty) { d0.addEventListener(ty, function () { CUR = null; if (G.WTS_state) G.WTS_state.testcost = null; }); });
+        // another well or project: the card on screen re-reads storage at once (a re-render of the page mounts it again anyway)
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (ty) {
+            d0.addEventListener(ty, function () {
+                if (G.WTS_state) G.WTS_state.testcost = null;
+                var c = CUR; CUR = null;
+                if (c && c.el && $('tc_root') && c.el.contains && c.el.contains($('tc_root'))) mount(c.el, { host: c.host });
+            });
+        });
     }
 
     G.WTS_testcostUi = { VERSION: VERSION, KEY: KEY, RULES_KEY: RKEY, mount: mount, fromPlan: fromPlan, read: read, estimateNow: estimateNow,

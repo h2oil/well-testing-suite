@@ -11,7 +11,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   `PRiSM_rng` and the new shared `PRiSM_percentile` alias in 05, paired concept comparison, plan hand-off, actuals per W0-C1, cost to date / EAC),
   the "⑦ Programme & cost" card on the Test Data Sheet (49-calc-testcost-ui.js through the new `WTS_testlog_ext` mount) and "Cost this programme"
   in PRiSM → Tools → Test programme (+ report section `testcost`); fixture cost 175,587.5 and every §5.5-5 pin reproduced; all methods assumptions
-  (D17); no money ships (OD55-2). Record: docs/V5X-PLAN.md §5.5-12 "5.5/L1". Tests testcost-engine / -plan / -ui (34).
+  (D17); no money ships (OD55-2). Record: docs/V5X-PLAN.md §5.5-12 "5.5/L1". Tests testcost-engine / -plan / -ui (36).
 
 
 ## 2026-12-10 — v5.3 review fixes (integrator, branch v53/int)
