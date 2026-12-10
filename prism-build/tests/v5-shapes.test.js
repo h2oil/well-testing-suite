@@ -74,7 +74,7 @@ const PINS53 = {
 };
 // 5.5 Wave 0 (2026-12-10; docs/V5X-PLAN.md §5.5-12 lists the corrections behind v5x-55-2; the frozen copy is the 5.3 tag 42d1cb5).
 const PINS55 = {
-  '_v5x-55-shapes.js': { version: 'v5x-55-2', sha256: 'ffc619722d4db2a5fe40ad277e08aaa441f959056965f260e8f87b03525c4232' },
+  '_v5x-55-shapes.js': { version: 'v5x-55-2', sha256: '09430dd97b68db1b55af5f29e8a2adb787cb322bb9da39b9475a85169ec359f4' },
   '_v55-frozen/29-multiwell-v53.js': { version: null, sha256: '81784dfff094427acd8f880a3b73d4e17af5ab7815f18247d20d2b773699d496' },
 };
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

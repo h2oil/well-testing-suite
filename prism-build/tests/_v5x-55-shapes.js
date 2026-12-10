@@ -4,7 +4,7 @@
 // expected:null = needs a document the repo does not have. Never edit an earlier _v5x-*-shapes.js file; add a new one.
 // v5x-55-1 → v5x-55-2 (5.5 Wave 0, 2026-12-10; docs/V5X-PLAN.md §5.5-12 W0-C1 … W0-C4, each proven on the shipped 5.3 tree 42d1cb5): TC_ACT gains the
 // period shape the shipped WTS_testlog.periods() gives and the done / open rule on it (W0-C1); HIER_STORE (W0-C2: parent and tree live in wts_wells,
-// never in WTS_wells.meta); AUDIT_1.journalKey (W0-C3: R55-C1 resolved, one job-level journal); EXPLAIN_1.listeners (W0-C4: R55-C11 needs the PRiSM
+// never in WTS_wells.meta); AUDIT_1.journalKey (W0-C3: R55-C1 resolved, one job-level journal); EXPLAIN_1.listeners (W0-C4: R55-C11 needs the job and PRiSM
 // events too). Every number of v5x-55-1 was recomputed independently (v55-shapes X55-2) and holds; none changed.
 'use strict';
 module.exports = Object.freeze({
@@ -97,9 +97,11 @@ module.exports = Object.freeze({
              tamper: { edit: 3, brokenAt: 3 }, fold: { appended: 520, kept: 500, foldSummaries: 1, lastFoldedSeq: 20 }, switchEntries: 0 },
   // Explain
   EXPLAIN_1: { unitsHas: false, unitsHasWithSnapshot: false,
-               // W0-C4 (R55-C11): syncHeader at the H3 point sees results computed on render / restore; later results arrive with document
-               // 'wts:autosaved' (host Calculate buttons, edits, the Build-up result flush) except a PRiSM Analyse, which autosaves nothing and
-               // fires 'prism:fit-updated' on window (DFIT: 'prism:dfit-updated'). These three listeners are the only ones 49-calc-explain.js adds.
-               listeners: [['document', 'wts:autosaved'], ['window', 'prism:fit-updated'], ['window', 'prism:dfit-updated']],
+               // W0-C4 (R55-C11): syncHeader at the H3 point sees results computed on render / restore. Later results arrive with document
+               // 'wts:autosaved' (host Calculate buttons and edits, the Build-up result flush — measured), document 'wts:job-done' (5.1 C51-6: Well
+               // Performance jobs, Well Dynamics runs, DFIT analyse, Build-up analyse), window 'prism:fit-updated' (a PRiSM Analyse autosaves nothing;
+               // measured: the fit event only, on window) and window 'prism:dfit-updated' (DFIT picks / overrides). 49-calc-explain.js adds these four
+               // listeners, each calling syncHeader(current page), and no other.
+               listeners: [['document', 'wts:autosaved'], ['document', 'wts:job-done'], ['window', 'prism:fit-updated'], ['window', 'prism:dfit-updated']],
                buildupWithheldText: 'This answer failed its evidence check; the numbers are withheld.' }
 });

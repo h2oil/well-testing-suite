@@ -4382,7 +4382,7 @@ re-check table). Owner decision on memory (2026-12-10, as in 5.3): `help-shots.t
 full run is killed by the container memory limit; the 5.5 gates record which form ran.
 
 Delivered (§5.5-6 lead row, §5.5-9):
-- **Fixture** `_v5x-55-shapes.js` **`v5x-55-1` → `v5x-55-2`**, SHA-256 (LF) `ffc619722d4db2a5fe40ad277e08aaa441f959056965f260e8f87b03525c4232`, pinned in
+- **Fixture** `_v5x-55-shapes.js` **`v5x-55-1` → `v5x-55-2`**, SHA-256 (LF) `09430dd97b68db1b55af5f29e8a2adb787cb322bb9da39b9475a85169ec359f4`, pinned in
   `v55-shapes.test.js` X55-1 and `v5-shapes.test.js` V5S10. Every time & cost number of `v5x-55-1` was recomputed twice — by an independent scratch
   script (118 checks) and inside the repo by X55-2 (the frozen rules written out once, mulberry32 + type-7 percentiles, no engine) — and **all hold**,
   including `TC_MC_B.meanCost` 186,218.32 (not printed in §5.5-5) and the pairing counts (B cheaper in 3,107 of 4,000; C in 4,000 of 4,000); the draft
@@ -4417,7 +4417,8 @@ Delivered (§5.5-6 lead row, §5.5-9):
   last" (the 5.3 V5P4 precedent). New `v55-patch.test.js` V55P1–P3 (order and reverse order of the 5.x patches, idempotence, anchors once and owned by
   help H3 only; API, dry run, harness order; `PLANNED` in memory: idempotent, byte-exact reversal, every earlier patch a no-op reporting `already`, and
   with the stub the button exists, stays hidden on seven routes and the report models are unchanged), `v5-patches` V5P6 (the 5.x patches in reverse after
-  the fixed five = the fixed order), `v55-shapes.test.js` X55-1–X55-8, `v5-shapes` V5S10, `v5-names` lists every new 5.5 file (lane files skipped until
+  the fixed five = the fixed order), `v55-shapes.test.js` X55-1–X55-9 (X55-7 asserts only its own probe extensions — one pushed at load by a probe Round-9 file — and keeps the
+  byte-equal comparison with the frozen 5.3 page only while 29 has no L2 tree API, so the lanes' cards do not break it), `v5-shapes` V5S10, `v5-names` lists every new 5.5 file (lane files skipped until
   they exist).
 - Rounds 6 and 9 rebuilt (LF checkout: no CRLF step), www synced, `rebuild-check.js` ok.
 
@@ -4428,7 +4429,7 @@ Corrections (each proven on the shipped tree; the fixture keys carry the same te
 | W0-C1 | R-TC-ACT; `TC_ACT.periods / periodsExplicit / states / asOf_h / links` (new keys, same numbers) | "a step linked to a closed testlog period (`t1` set and `t1 ≤ asOf_h`) is done with `d = t1 − t0`; the period open at `asOf_h` gives `e`" | period i is **done** when the next period (i+1, list order) has started by `asOf_h` (`t0_next ≤ asOf_h`), with `d = t0_next − t0_i`; the not-done period with `t0 ≤ asOf_h` is **open** (`e = asOf_h − t0`); `t0 > asOf_h` → future; `t1` is never used as an end; `asOf_h` defaults to the last reading's `t`; a typed `actual_h` still wins | the shipped `WTS_testlog.periods(rows, opts)` (also `WTS_state.testlog.periods` on the page) gives `t1` = the time of the period's **last reading**, never null, also for the last period: the fixture readings (hourly 0–45 h, open at 9, close at 33) segment into C1 0–8, F1 9–32, B1 33–45 (X55-4). The drafted rule would give 8 h and 23 h for C1 / F1 and close the running shut-in (`done:12`). The new rule gives the frozen states (C1 9 h, F1 24 h, B1 open 12 h) from both the shipped list and an explicit `opts.periods` list (`t1: null` stays null), so every TC_ACT number stands. Also: `periods` needs the rows (`periods(rows, {setup})`), not `periods()`; the card reads `WTS_state.testlog.periods` on the testlog page (set by `calcTestLog`, cleared on a well change) — the design-tool mount has no actuals (U3 is a testlog story) |
 | W0-C2 | C55-2 "a well's place is the additive `parent` field, written through the 5.0 Wave-0 `WTS_wells.meta(id, patch)`"; new `HIER_STORE` | `parent` via `meta()` | `parent` on the `wts_wells` entry and `tree` in `wts_wells`, kept by `_readReg`, `_writeReg` and module `wells` `read` / `write` themselves (5.5/L2); `meta()` is not used for the hierarchy | **R55-C2 fails**: `meta()` writes the separate job key `wts_wells_meta` = `{<id>: {…}}` (the 5.0 `tz` table) and accepts any field name, so a `parent` written there never reaches `wts_wells`; and `_readReg` / `_writeReg` / module read / write rebuild each entry as `{id, name, created, modified}`, so a switch drops `parent` and `tree` (X55-5 on the frozen module = the H6 behaviour the fixture already states). C55-2's `tz? (5.0)` on the entry is likewise not where 5.0 keeps it (it is in `wts_wells_meta`) |
 | W0-C3 | C55-3 journal option; R55-C1; new `AUDIT_1.journalKey` | open: either the 5.0 key or a new `wts_audit_project` | **one journal**: `opts.journal` `'job'` and `'project'` both write `wts_audit_journal`; `wts_audit_project` is never created; the audit view needs no second tab | **R55-C1 false**: `wts_audit_journal` is already in 29-multiwell `JOB_KEYS` (5.0 put it there for this check), so `_isWellKey` is false; `wts_audit_project` would be a well key on the 5.3 tree (X55-5). L2 still adds the `opts.journal` option (accepted, validated, both values → the one key) so callers written to the plan work |
-| W0-C4 | C55-5 "Visibility timing" (R55-C11 fallback "exactly one `document` listener on `wts:autosaved`"); new `EXPLAIN_1.listeners` | one listener | three: `document` `wts:autosaved`, `window` `prism:fit-updated`, `window` `prism:dfit-updated`, each calling `syncHeader(current page)`; no other listener | **R55-C11**: `render()` runs `__restorePageState()` (synchronous, fires input + change) before the H3 line, so pages that calculate on render / restore have their results at H3 (wellkill, testlog, flareghg, wellperf measured); pages that calculate on a button (aga3, choke, sep) have none, and their results come with a click, which schedules the page autosave → `wts:autosaved` 300 ms later (measured). A Build-up analyse also ends in `wts:autosaved` (its result flushes the page record). A **PRiSM Analyse fires no `wts:autosaved`** (PRiSM keeps its own state) — only the C7 events, which `PRiSM_emit` dispatches on `window` — so with one listener the main provider's button would stay hidden after Analyse |
+| W0-C4 | C55-5 "Visibility timing" (R55-C11 fallback "exactly one `document` listener on `wts:autosaved`"); new `EXPLAIN_1.listeners` | one listener | four: `document` `wts:autosaved`, `document` `wts:job-done`, `window` `prism:fit-updated`, `window` `prism:dfit-updated`, each calling `syncHeader(current page)`; no other listener (X55-9) | **R55-C11**: `render()` runs `__restorePageState()` (synchronous, fires input + change) before the H3 line, so pages that calculate on render / restore have their results at H3 (wellkill, testlog, flareghg, wellperf measured); pages that calculate on a button (aga3, choke, sep) have none, and their results come with a click, which schedules the page autosave → `wts:autosaved` 300 ms later (measured). A Build-up analyse also ends in `wts:autosaved` (its result flushes the page record) and then `wts:job-done` (measured). A **PRiSM Analyse fires no `wts:autosaved`**: listening on both `document` and `window`, the only event measured after Analyse is `window` `prism:fit-updated` (33-pta-core `_dispatch` → `G.dispatchEvent`; ≈ 1 s wall in the harness; X55-9 runs it). Results of Well Performance jobs, Well Dynamics runs and a DFIT analyse end with the 5.1 C51-6 `document` `wts:job-done` (emitters in the four sources, X55-9; run live by `autoreport.test.js`); DFIT picks / overrides fire `window` `prism:dfit-updated` (59 `_emit` → `G.dispatchEvent`; not observed live at Wave 0, source only). With one listener the main providers' button would stay hidden after Analyse / a job |
 
 Re-checks R55-C1 … C12 on the 5.3 tree:
 
@@ -4444,7 +4445,7 @@ Re-checks R55-C1 … C12 on the 5.3 tree:
 | R55-C8 | **No registration API**: the palette `ACTIONS` is a closed `const` list in `v5-shell-host-patch.js` (frozen in `_v5-l8-shapes.js`); `WTS_shell` exposes `ACTIONS` ids only | no palette action in 5.5 |
 | R55-C9 | The three anchors occur once in the fully patched host, but they are **not** "touched by no earlier patch": all three are text that `help-host-patch.js` H3 itself writes; no later patch (wts, v5-report, v5-shell, v5-calc, v51-xlsx, v51-tpl, v53) has them in its find / replace text (V55P1). Consequence: with v55 applied, help H3 can be reversed only after v55 (`unpatchedHtml(['help', 'v55'])` works, `unpatchedHtml(['help'])` alone does not; no test reverses help today). The H3 sync line sits in `render()` (not `nav()`), after `__restorePageState()` and before the `h2oil:pagechange` event | anchors frozen in `v55-host-patch.js`; V55P1 / V55P3 |
 | R55-C10 | **Pass.** `collectPageReport(root, opts)` has `opts.charts === false` (skips canvas / SVG capture) | the generic provider may use the report walk with `{charts:false}` |
-| R55-C11 | See W0-C4 | three listeners |
+| R55-C11 | See W0-C4 | four listeners |
 | R55-C12 | **Pass.** No `PRiSM_percentile` / `PRiSM_pct7` anywhere; 05's `_percentile(sorted, q)` is type 7 (l. 883; `_makeRng` l. 894, `G.PRiSM_rng` l. 2499 — the plan's l. 881 / 892 / 2497 moved by two lines) | 5.5/L1 adds `G.PRiSM_percentile` next to `G.PRiSM_rng` |
 
 Other observations for the lanes (no contract change):
@@ -4460,18 +4461,20 @@ Help budget (§5.5-8, measured on the 5.3 tip; no cap changed at Wave 0):
 - Text: 401,527 B raw of the 401.53 kB `SUM_CAP` (**3 B left**), 139,391 B gzip of 139.4 kB (9 B left). Per file: welltest 42,237 / 42,240 (3 left),
   overview 9,997 / 10,000 (3), start 25,184 / 25,190 (6). So under OD55-1 the integrator raises `SUM_CAP` / `GZIP_CAP` and the three per-file caps by
   exactly the measured need of the written text (plan +2.3 kB raw / +1.1 kB gzip).
-- Per-guide serialised caps (6 kB each): `testlog` 2,062 B, `wells` 1,390 B — both have room for the §5.5-8 additions (≈ 1.16 / 0.68 kB raw).
+- Per-guide serialised caps (6 kB each): `testlog` 2,062 B, `wells` 1,390 B (`JSON.stringify` of `WTS_help.load().guides[route]`, the cap test's
+  measure) — both have room for the §5.5-8 additions (≈ 1.16 / 0.68 kB raw).
 - Images: 8,208,714 B in 227 shots of the 8.27 MB cap; 5.5 takes no shot. Shots that may go stale: the `wells` page shots once the Fields and pads
   / Batch cards exist, and any header shot once `#pgExplainBtn` can show (hidden when there is nothing to explain).
 
 Gates at Wave 0:
 - `node --check` of the extracted main script; smoke **363 / 363** (the 5.0 stub warning lists the five 5.5 stubs); `rebuild-check.js` ok.
-- `accept-test --sources` (one process at a time, 4096 MB; help-content 6144 MB): v55-shapes 8 / 8, v55-patch 3 / 3, v5-shapes 10 / 10, v5-names 1 / 1,
+- `accept-test --sources` (one process at a time, 4096 MB; help-content 6144 MB): v55-shapes 9 / 9, v55-patch 3 / 3, v5-shapes 10 / 10, v5-names 1 / 1,
   v5-patches 6 / 6, v53-patch 3 / 3; regressions platform-multiwell 12, v53-scope 3, store-project 5, calc-registry 6, audit 6, sidebar-nav 9, int-v51 7,
   int-v51r 9, int-v52 5, v53-shapes 6, v53-names 1, platform-export 6, acct-cloud 27, testlog-page 11, prism-design 10, methods-register 6,
   help-content 8 — all green; v55-shapes, v55-patch and v5-shapes also green with `--html`. `int-v5` 4 / 5: IV1 ("no Wave-0 stub left") is **red by
   design** until all three 5.5 lanes merge (release gate).
-- Hash pins: V5S1 (5.0), V5S6 (5.1), V5S8 (5.2), V5S9 (5.3) unchanged; V5S10 (5.5) new; every other frozen fixture untouched.
+- Hash pins: V5S1 (5.0), V5S6 (5.1), V5S8 (5.2), V5S9 (5.3) unchanged; V5S10 (5.5) new; every other frozen fixture untouched (`git diff --name-only
+  42d1cb5` lists no file under `tests/_wp-v42/`, `tests/_wts-*`, `tests/_v5-l*`, `tests/_v5x-5[1-4]*`, `tests/_v53-frozen/` or the other frozen fixtures).
 - Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `dfit-validate --quick`,
   `help-shots --check`, `gui-sweep`, `ux-layout-check`, `wts3d-test`, `wts-calc-golden`, server tests (no server change).
 

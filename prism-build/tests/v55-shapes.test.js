@@ -14,10 +14,15 @@
 //         well kept, tree gone); W0-C3: wts_audit_journal is job-level and wts_audit_project would be a well key; the 5.0 journal folds 520 → 500
 //         + one summary ending at seq 20 and verifies, and an edited entry 3 reads brokenAt 3 (AUDIT_1).
 //   X55-6 R55-C4: PRiSM_design.plan() gives the PLAN shape R-TC-PLAN reads; the design tool has #prism_dz_res and the footer row #prism_dz_foot.
-//   X55-7 the Wave-0 hook WTS_wellsPageExt: with no extension the wells page is byte-equal to the frozen 5.3 module's page; extensions render in
-//         ascending order, once each, in their own container at the end of #mw_root, and a failing one does not stop the page.
+//   X55-7 the Wave-0 hook WTS_wellsPageExt: with the list emptied the page has no extension container, and — while 29-multiwell has no 5.5/L2 tree
+//         API yet — it is byte-equal to the frozen 5.3 module's page; extensions (one pushed at load by a probe Round-9 file, three pushed before the
+//         render) render in ascending order, once each, in their own container at the end of #mw_root, and a failing one does not stop the page.
+//         Only the probe ids are asserted, so the lanes' own cards (Batch run) do not break it.
 //   X55-8 the five Wave-0 stubs: present, NOT_BUILT, listed in __V5_STUBS, no window.WTS_testcost_compute / calc*, nothing pushed into
 //         WTS_wellsPageExt, WTS_explain.register only queues.
+//   X55-9 W0-C4 (R55-C11): a PRiSM Analyse fires window 'prism:fit-updated' and no 'wts:autosaved'; a host button click autosaves (document
+//         'wts:autosaved'); the 5.1 'wts:job-done' emitters (wellperf, welldyn, DFIT, Build-up; autoreport.test.js runs them) and the window
+//         dispatch of the PRiSM / DFIT events are in the sources — the four EXPLAIN_1.listeners.
 'use strict';
 
 const fs = require('fs');
@@ -28,7 +33,7 @@ const { execFileSync } = require('child_process');
 const WP = 'V55W0';
 const DIR = __dirname;
 const FILE = '_v5x-55-shapes.js';
-const PIN = { version: 'v5x-55-2', sha256: 'ffc619722d4db2a5fe40ad277e08aaa441f959056965f260e8f87b03525c4232' };
+const PIN = { version: 'v5x-55-2', sha256: '09430dd97b68db1b55af5f29e8a2adb787cb322bb9da39b9475a85169ec359f4' };
 const FROZEN = { '_v55-frozen/29-multiwell-v53.js': '81784dfff094427acd8f880a3b73d4e17af5ab7815f18247d20d2b773699d496' };
 const F = require(path.join(DIR, FILE));
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
@@ -268,7 +273,7 @@ module.exports = [
     },
   },
   {
-    name: 'X55-7 WTS_wellsPageExt: none → the wells page equals the frozen 5.3 page; extensions render in order, once, after the built-in cards; a failing one is caught',
+    name: 'X55-7 WTS_wellsPageExt: an emptied list adds no container (and, before L2, the page = the frozen 5.3 page); probe extensions render in order, once, after the built-in cards; a failing one is caught',
     wp: WP,
     opts: false,
     run(app, assert, ctx) {
@@ -279,21 +284,28 @@ module.exports = [
           if (pre) pre(a.win);
           a.hook.nav('home'); a.flush(10); a.hook.nav('wells'); a.flush(100);
           const b = a.el('pgBody'), m = a.win.collectPageReport(b, { charts: false });
-          return { html: b.innerHTML, model: JSON.stringify({ t: m.title, i: m.inputs, r: m.results, n: m.notes }), a };
+          return { html: b.innerHTML, model: JSON.stringify({ t: m.title, i: m.inputs, r: m.results, n: m.notes }), tree: typeof a.win.WTS_wells.tree === 'function' };
         } finally { if (a.dispose) a.dispose(); }
       };
-      const cur = page({ fromSources: true }), old = page({ sourceOverrides: { '29-multiwell.js': frozen29() } });
-      assert.strictEqual(cur.html, old.html, 'no extension: the page HTML is byte-equal to 5.3');
-      assert.strictEqual(cur.model, old.model, 'and its report model');
-      const hits = [];
-      const ext = page({ fromSources: true }, (W) => {
+      const empty = (W) => { if (Array.isArray(W.WTS_wellsPageExt)) W.WTS_wellsPageExt.length = 0; };
+      const cur = page({ fromSources: true }, empty);
+      assert.ok(cur.html.indexOf('data-mw-ext=') === -1, 'an empty list adds no extension container');
+      if (!cur.tree) {   // Wave-0 state: 29 has only the hook; 5.5/L2's Fields and pads card changes the page after that
+        const old = page({ sourceOverrides: { '29-multiwell.js': frozen29() } });
+        assert.strictEqual(cur.html, old.html, 'no extension: the page HTML is byte-equal to 5.3');
+        assert.strictEqual(cur.model, old.model, 'and its report model');
+      }
+      const hits = [], PROBE = ['a', 'x', 'b', 'zz'];
+      const zz = "(function(){var G=window;G.WTS_wellsPageExt=G.WTS_wellsPageExt||[];G.WTS_wellsPageExt.push({id:'zz',order:30,render:function(el){(G.__x55hits=G.__x55hits||[]).push('zz');el.textContent='Z';}});})();";
+      const ext = page({ sourceOverrides: { '49-calc-zzprobe55.js': zz } }, (W) => {
         W.WTS_wellsPageExt.push({ id: 'b', order: 20, render(el) { hits.push('b'); el.innerHTML = '<div class="card"><div class="card-title">B</div></div>'; } });
         W.WTS_wellsPageExt.push({ id: 'x', order: 15, render() { hits.push('x'); throw new Error('probe'); } });
         W.WTS_wellsPageExt.push({ id: 'a', order: 10, render(el) { hits.push('a'); el.textContent = 'A'; } });
+        W.__x55hits = hits;
       });
-      assert.deepStrictEqual(hits, ['a', 'x', 'b'], 'ascending order, once each, a throwing one does not stop the rest');
-      const ids = []; const re = /data-mw-ext="([^"]*)"/g; let mm; while ((mm = re.exec(ext.html))) ids.push(mm[1]);
-      assert.deepStrictEqual(ids, ['a', 'x', 'b'], 'one container per extension, in order');
+      assert.deepStrictEqual(hits.filter((h) => PROBE.indexOf(h) !== -1), PROBE, 'ascending order, once each (incl. the one pushed at load), a throwing one does not stop the rest');
+      const ids = []; const re = /data-mw-ext="([^"]*)"/g; let mm; while ((mm = re.exec(ext.html))) if (PROBE.indexOf(mm[1]) !== -1) ids.push(mm[1]);
+      assert.deepStrictEqual(ids, PROBE, 'one container per extension, in order');
       assert.ok(ext.html.indexOf('data-mw-ext="a"') > ext.html.lastIndexOf('<b>Notes</b>'), 'after the built-in cards');
     },
   },
@@ -320,6 +332,33 @@ module.exports = [
       }
       assert.ok(!['calcTestCost', 'calcTestcost', 'calcCalcApi', 'calcExplain', 'calcBatch'].some((k) => typeof W[k] === 'function'), 'no window.calc* from the stubs');
       assert.ok(stubs === 0 || !W.WTS_calcRegistry.testcost, 'no registry page for 5.5 (no new route)');
+    },
+  },
+  {
+    name: 'X55-9 W0-C4: PRiSM Analyse → window prism:fit-updated only (no wts:autosaved); a host button click → wts:autosaved; job-done / window emitters in the sources',
+    wp: WP,
+    async run(app, assert) {
+      const W = app.win, D = app.document, log = [];
+      ['wts:autosaved', 'wts:job-done', 'prism:fit-updated', 'prism:dfit-updated'].forEach((t) => {
+        D.addEventListener(t, () => log.push('document:' + t)); W.addEventListener(t, () => log.push('window:' + t));
+      });
+      app.seedSample(); W.WTS_nav('prism'); for (let i = 0; i < 4; i++) await app.flushAsync(250);
+      log.length = 0;
+      app.click('prism_analyse_btn');
+      for (let n = 0; n < 200 && !(W.PRiSM_getLastFit && W.PRiSM_getLastFit()); n++) await app.flushAsync(250);
+      for (let i = 0; i < 4; i++) await app.flushAsync(250);
+      assert.ok(W.PRiSM_getLastFit && W.PRiSM_getLastFit(), 'Analyse produced a fit');
+      assert.ok(log.indexOf('window:prism:fit-updated') !== -1, 'prism:fit-updated on window: ' + JSON.stringify(log));
+      assert.ok(log.indexOf('document:prism:fit-updated') === -1 && log.indexOf('document:wts:autosaved') === -1, 'neither on document nor an autosave: ' + JSON.stringify(log));
+      W.WTS_nav('aga3'); app.flush(100); log.length = 0;
+      const btn = Array.from(app.el('pgBody').querySelectorAll('button')).filter((b) => !b.closest('[data-rp-nosnap]'))[0];
+      assert.ok(btn, 'a page button'); app.click(btn); app.flush(1000);
+      assert.ok(log.indexOf('document:wts:autosaved') !== -1, 'a button click autosaves: ' + JSON.stringify(log));
+      const rd = (f) => fs.readFileSync(path.join(DIR, '..', f), 'utf8');
+      ['49-calc-wellperf.js', '49-calc-welldyn.js', '59-prism-dfit-ui.js', '49-calc-buildup.js'].forEach((f) => assert.ok(/document\.dispatchEvent\(new CustomEvent\('wts:job-done'/.test(rd(f)), f + ' emits wts:job-done on document'));
+      assert.ok(/_dispatch\('prism:fit-updated'/.test(rd('33-pta-core.js')) && /G\.dispatchEvent\(new CE\(name/.test(rd('33-pta-core.js')), 'the fit event goes to window (33 _dispatch)');
+      assert.ok(/_emit\('prism:dfit-updated'/.test(rd('59-prism-dfit-ui.js')) && /typeof G\.dispatchEvent !== 'function'/.test(rd('59-prism-dfit-ui.js')), 'the DFIT event goes to window (59 _emit)');
+      assert.deepStrictEqual(F.EXPLAIN_1.listeners.map((x) => x.join(':')).sort(), ['document:wts:autosaved', 'document:wts:job-done', 'window:prism:dfit-updated', 'window:prism:fit-updated'], 'the frozen listener list');
     },
   },
 ];
