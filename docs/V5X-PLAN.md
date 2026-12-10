@@ -2916,13 +2916,23 @@ Owner decisions O53-1 … O53-8 at their defaults; the release title follows the
   fluids-rheo FR6.
 - **R5-6** `49-calc-wp-wcdui.js`: open-hole roughness default in the display unit (1.524 mm), no empty "()" after Skin S, the open-hole inputs on
   their own full-width row (phone). wcd-page WCP3.
-- **R5-7** bridge `BRIDGE_VERSION` 1.2.2 → **1.2.3** (no code change: 1.2.2 builds from `fe73272` refuse https://welltest.h2oil.co.uk, the only
+- **R5-7** bridge `BRIDGE_VERSION` 1.2.2 → **1.2.3** (no code change: 1.2.2 builds from `fe73272` refuse the hosted app origin (welltest.h2oil.co.uk); the only
   release tag on the remote is `modbus-bridge-v1.2.0`, so installers from releases/latest refuse the hosted page). Round 10 rebuilt (pack
   regenerated); Check bridge: a refusal of a built-in origin says the bridge is older and must be updated (modbus-bridge-install 4b). The tag
   `modbus-bridge-v1.2.3` is **not pushed** — owner action (release workflow). Until then: add the origin to bridge-config.json or re-run the
   installer with --origin / -Origin.
 - Help: reviewedSrc restamped (wellkill, casing `83712897`; complfluids `00a0555f`; text unchanged, re-read against the pages); modbus view /
   sum / devs shots re-taken (structural fingerprint: the bundled bridge version), images 8,208,656 → 8,208,714 B (cap unchanged).
+- Limitation (R5-1): the cut below TVD_inj is by TVD, so a tail inside a horizontal section drops the friction beyond it (conservative). Release
+  notes: the 5.3 entry is unchanged (the fixes refine 5.3 items before release; a release-notes edit would also re-take the release-notes shots).
+- **Gates** (built HTML, LF): smoke 360/360; rebuild-check ok; perf-budget ok; accept-test --html --integration --workers 1 at 8192 MB: 3,097 unique
+  (+4: WKD8, WKV5, HC9, FR6), all pass except help-shots.test.js (its worker SIGKILLed by the container memory limit, as at the integration — its
+  8 other tests pass by name at 6144 MB and help-shots.js --check alone at 8192 MB is ok) and V5N1 (an address followed by a comma in this record;
+  reworded, passes); wellperf-validate D17 PASS 62/62; welldyn-validate D17 PASS 24/24 (1 skipped); dfit-validate --quick exit 0; wts-calc-golden
+  --check --time ok; wts-sim-perf medianRatio 1.064 / 1.065 > 1.05 (no simulator file changed since the integration tip, which measured 1.064 vs
+  the 5.2 tree 1.058: machine noise); help-shots / build-user-guide / publish-site --check ok; build-live --out / --check ok (306 files). A Chromium
+  pass on the built page (wellkill Metric list / rewrite / ⚠ / rows, complfluids Number|Unit, bottomsup report + snapshot on tab ②, wellperf ⑤ at
+  390 px Metric: Path label on one line, no horizontal scroll) found no page error.
 
 ---
 
