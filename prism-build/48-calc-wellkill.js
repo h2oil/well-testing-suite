@@ -876,8 +876,8 @@
         h += _warn('Dynamic kill: ' + DK_LABEL + '.') +
             _note('Kill-fluid-only steady criterion (after Blount &amp; Soeiinah 1981): the blowout path full of kill fluid flowing up at the rate; the well is dead when ' +
                 'the exit pressure + hydrostatic + friction reaches the reservoir pressure. Reservoir fluid still in the path is not modelled (the commingled check is not in this release), ' +
-                'so the rate needed while gas is in the path is higher. Pressures are gauge; surface kill-fluid density; friction on MD, gravity on TVD; pump pressure = BHP − hydrostatic of the ' +
-                'injection path + its friction; HHP = p·q / 1714. Engineering screening only.') + '</div>';
+                'so the rate needed while gas is in the path is higher. Pressures are gauge; surface kill-fluid density; friction on MD, gravity on TVD; pump pressure = BHP − kill-fluid hydrostatic to the path bottom + friction of the injection path − path friction below its end (a balance at the injection depth); ' +
+                'HHP = p·q / 1714. Engineering screening only.') + '</div>';
         res.innerHTML = h;
         res.setAttribute('data-done', '1');
         _drawMargin(r);

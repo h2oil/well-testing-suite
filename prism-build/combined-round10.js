@@ -4452,7 +4452,7 @@ function failHints(u, kind) {
         // a current bridge accepts its built-in origins, so a refusal of one of them means an older bridge (e.g. a 1.2.2 install and the hosted app)
         if (o && o !== 'null' && bridgeAcceptsOrigin(o)) {
             var Pk = pack();
-            h.push('A current bridge' + (Pk && Pk.version ? ' (v' + Pk.version + ')' : '') + ' accepts this origin by default, so this bridge is an older version: update it — run ' + EXE_FILE + ' again on Windows, or the one-line installer on macOS / Linux (step 1 above) — and restart it. Until then:');
+            h.push('A current bridge' + (Pk && Pk.version ? ' (v' + Pk.version + ')' : '') + ' accepts this origin by default, so this bridge is an older version: update it with this app\'s own copy — "Generate installer for my devices" or "Download bridge package (.zip)" above, which embed v' + (Pk && Pk.version ? Pk.version : '?') + ' — run it and restart the bridge (a published installer older than that still refuses this page). Or, without updating:');
         }
         h.push(originHint()); return h;
     }

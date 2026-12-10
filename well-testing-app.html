@@ -128748,7 +128748,7 @@ refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposu
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
 }),
-wellkill: Gd('wellkill', '02d62a33', 'wk_', {
+wellkill: Gd('wellkill', '83712897', 'wk_', {
 keywords: ['bullhead', 'brine'],
 notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up', '^wk_(dk_\\w+|rh_fluid)$~Dynamic Kill card (the steps); the project fluid'],
 purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
@@ -129717,7 +129717,7 @@ bottomsup: {
 },
 
 casing: {
-  route: 'casing', reviewed: V, reviewedSrc: '02d62a33', units: 'dual',
+  route: 'casing', reviewed: V, reviewedSrc: '83712897', units: 'dual',
   keywords: ['annulus', 'capacity', 'drift', 'tubular'],
   purpose: 'Capacity and volume of casing, tubing and the annulus, from the shared tubular table.',
   what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],
@@ -132688,8 +132688,8 @@ pipesz: {
         h += _warn('Dynamic kill: ' + DK_LABEL + '.') +
             _note('Kill-fluid-only steady criterion (after Blount &amp; Soeiinah 1981): the blowout path full of kill fluid flowing up at the rate; the well is dead when ' +
                 'the exit pressure + hydrostatic + friction reaches the reservoir pressure. Reservoir fluid still in the path is not modelled (the commingled check is not in this release), ' +
-                'so the rate needed while gas is in the path is higher. Pressures are gauge; surface kill-fluid density; friction on MD, gravity on TVD; pump pressure = BHP − hydrostatic of the ' +
-                'injection path + its friction; HHP = p·q / 1714. Engineering screening only.') + '</div>';
+                'so the rate needed while gas is in the path is higher. Pressures are gauge; surface kill-fluid density; friction on MD, gravity on TVD; pump pressure = BHP − kill-fluid hydrostatic to the path bottom + friction of the injection path − path friction below its end (a balance at the injection depth); ' +
+                'HHP = p·q / 1714. Engineering screening only.') + '</div>';
         res.innerHTML = h;
         res.setAttribute('data-done', '1');
         _drawMargin(r);
@@ -132889,7 +132889,9 @@ pipesz: {
 //       at |Δq| < 1e-6 gpm — inside the plan's 0.01 gpm).
 //       Δp_path = one conduit (manual entry: friction on MD, gravity on TVD), or the sum over path.segments (WTS_wp_well.segmentsFor
 //       rows pulled from the worst-case discharge or the stored well model).
-// R-DK2 pump pressure through an injection path: p_pump = BHP(q) − 0.052·ρ_k·TVD_inj + Δp_inj(q); HHP = p_pump·q / 1714.
+// R-DK2 pump pressure through an injection path, a balance at the injection depth (5.3 review): p_pump = BHP(q) − 0.052·ρ_k·TVD + Δp_inj(q)
+//       − Δp_path(q, below TVD_inj) (= BHP − 0.052·ρ_k·TVD_inj + Δp_inj when the injection point is at the path bottom); HHP = p_pump·q / 1714.
+//       The cut below TVD_inj is by TVD (a tail inside a horizontal section drops the friction beyond it: conservative).
 //       pump curve = points (q gpm, p_max psi), linear between them, "no data" outside; the largest rate the pump delivers solves
 //       p_pump(q) = p_max(q) (bisection). Fracture: BHP ≤ 0.052·fg·TVD at the perforations; at the shoe
 //       p_shoe = BHP − 0.052·ρ_k·(TVD − TVD_shoe) − Δp_path(below the shoe) ≤ 0.052·sfg·TVD_shoe.
@@ -204471,7 +204473,7 @@ function failHints(u, kind) {
         // a current bridge accepts its built-in origins, so a refusal of one of them means an older bridge (e.g. a 1.2.2 install and the hosted app)
         if (o && o !== 'null' && bridgeAcceptsOrigin(o)) {
             var Pk = pack();
-            h.push('A current bridge' + (Pk && Pk.version ? ' (v' + Pk.version + ')' : '') + ' accepts this origin by default, so this bridge is an older version: update it — run ' + EXE_FILE + ' again on Windows, or the one-line installer on macOS / Linux (step 1 above) — and restart it. Until then:');
+            h.push('A current bridge' + (Pk && Pk.version ? ' (v' + Pk.version + ')' : '') + ' accepts this origin by default, so this bridge is an older version: update it with this app\'s own copy — "Generate installer for my devices" or "Download bridge package (.zip)" above, which embed v' + (Pk && Pk.version ? Pk.version : '?') + ' — run it and restart the bridge (a published installer older than that still refuses this page). Or, without updating:');
         }
         h.push(originHint()); return h;
     }

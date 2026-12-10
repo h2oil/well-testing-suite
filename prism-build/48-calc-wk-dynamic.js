@@ -13,7 +13,9 @@
 //       at |Δq| < 1e-6 gpm — inside the plan's 0.01 gpm).
 //       Δp_path = one conduit (manual entry: friction on MD, gravity on TVD), or the sum over path.segments (WTS_wp_well.segmentsFor
 //       rows pulled from the worst-case discharge or the stored well model).
-// R-DK2 pump pressure through an injection path: p_pump = BHP(q) − 0.052·ρ_k·TVD_inj + Δp_inj(q); HHP = p_pump·q / 1714.
+// R-DK2 pump pressure through an injection path, a balance at the injection depth (5.3 review): p_pump = BHP(q) − 0.052·ρ_k·TVD + Δp_inj(q)
+//       − Δp_path(q, below TVD_inj) (= BHP − 0.052·ρ_k·TVD_inj + Δp_inj when the injection point is at the path bottom); HHP = p_pump·q / 1714.
+//       The cut below TVD_inj is by TVD (a tail inside a horizontal section drops the friction beyond it: conservative).
 //       pump curve = points (q gpm, p_max psi), linear between them, "no data" outside; the largest rate the pump delivers solves
 //       p_pump(q) = p_max(q) (bisection). Fracture: BHP ≤ 0.052·fg·TVD at the perforations; at the shoe
 //       p_shoe = BHP − 0.052·ρ_k·(TVD − TVD_shoe) − Δp_path(below the shoe) ≤ 0.052·sfg·TVD_shoe.

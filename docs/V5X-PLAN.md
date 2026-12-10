@@ -2921,7 +2921,7 @@ Owner decisions O53-1 … O53-8 at their defaults; the release title follows the
   regenerated); Check bridge: a refusal of a built-in origin says the bridge is older and must be updated (modbus-bridge-install 4b). The tag
   `modbus-bridge-v1.2.3` is **not pushed** — owner action (release workflow). Until then: add the origin to bridge-config.json or re-run the
   installer with --origin / -Origin.
-- Help: reviewedSrc restamped (wellkill, casing `02d62a33`; complfluids `00a0555f`; text unchanged, re-read against the pages); modbus view /
+- Help: reviewedSrc restamped (wellkill, casing `83712897`; complfluids `00a0555f`; text unchanged, re-read against the pages); modbus view /
   sum / devs shots re-taken (structural fingerprint: the bundled bridge version), images 8,208,656 → 8,208,714 B (cap unchanged).
 
 ---
