@@ -6,12 +6,15 @@
 //   WC2 a 4.7 file (no wells module) and a 5.0 multi-well file (no tree, no parent) open flat, byte-equal to the 5.3 code opening them
 //   WC3 H6: a 5.5 registry with a tree, read and then switched by the frozen 5.3 code, keeps every well and its data and loses only
 //       tree / parent; a 5.5 project file opened by the 5.3 code opens flat with every well; the 5.5 code reads the result flat again
+//   WC4 cloud history: a flat multi-well project has the same cloud vhash under the 5.5 code as under the 5.3 code (same content);
+//       recorded limitation: the 5.0 cloud split drops tree / parent, so a grouped project has that same vhash and its cloud version opens flat
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const F = require(path.join(__dirname, '_v5x-55-shapes.js'));
 const WP = '55-H';
+const T = require('./_acct-app');
 const frozen29 = () => fs.readFileSync(path.join(__dirname, '_v55-frozen', '29-multiwell-v53.js'), 'utf8');
 
 function mk(ctx, old, extra) {
@@ -142,6 +145,51 @@ module.exports = [
         a.win.WTS_project.loadFromObject(JSON.parse(JSON.stringify(payload))); a.flush(80);
         assert.deepStrictEqual(JSON.parse(JSON.stringify(W.tree())).fields, [{ id: 'f1', name: 'Alpha', pads: [{ id: 'p1', name: 'Pad 1', wells: ['w1', 'w2'] }], wells: [] }], 'the 5.5 file keeps its grouping in 5.5');
       } finally { a.dispose && a.dispose(); }
+    },
+  },
+  {
+    name: 'WC4 cloud vhash: a flat 3-well project gives the same vhash under the 5.5 and the 5.3 code; the cloud split carries no grouping (recorded limitation)',
+    wp: WP,
+    opts: false,
+    timeoutMs: 60000,
+    async run(app, assert, ctx) {
+      const seed = {
+        wts_wells: JSON.stringify({ v: 1, active: 'w1', wells: [{ id: 'w1', name: 'Example-1', created: '2026-11-01T00:00:00.000Z', modified: null },
+          { id: 'w2', name: 'Example-2', created: '2026-11-02T00:00:00.000Z', modified: null }, { id: 'w3', name: 'Example-3', created: '2026-11-03T00:00:00.000Z', modified: null }] }),
+        wts_well_w2: JSON.stringify({ v: 1, savedAt: '2026-11-02T00:00:00.000Z', keys: { wts_page_choke: JSON.stringify({ v: 1, t: 5, f: { bean: '32' } }) }, modules: {} }),
+        wts_well_w3: JSON.stringify({ v: 1, savedAt: '2026-11-03T00:00:00.000Z', keys: {}, modules: {} }),
+        wts_page_hydrate: JSON.stringify({ v: 1, t: 7, f: { hy_T: '40' } }),
+      };
+      const vh = async (old, mutate) => {
+        const storage = T.createStorage({});
+        Object.keys(seed).forEach((k) => storage.setItem(k, seed[k]));
+        const lo = ctx.loadApp;
+        const c2 = Object.assign({}, ctx, { loadApp: (o) => lo(Object.assign({}, o, { silentBuild: true }, old ? { sourceOverrides: { '29-multiwell.js': frozen29() } } : { fromSources: true })) });
+        const t = T.boot(c2, { storage });
+        try {
+          if (old) assert.strictEqual(typeof t.w.WTS_wells.tree, 'undefined', '5.3 reference'); else assert.strictEqual(typeof t.w.WTS_wells.tree, 'function');
+          if (mutate) mutate(t.w);
+          const snap = await t.sync().snapshot();
+          return mutate ? snap : snap.vhash;
+        } finally { t.a.dispose(); }
+      };
+      const vNew = await vh(false), vOld = await vh(true);
+      assert.ok(typeof vNew === 'string' && vNew.length >= 16, 'a vhash');
+      assert.strictEqual(vNew, vOld, 'same content → same vhash under 5.5 and 5.3');
+      // Recorded limitation (V5X-PLAN §5.5-12, lane L2): the 5.0 cloud split (67-cloud-sync, an accounts file outside this lane) keeps
+      // {id, name, created} per well and rebuilds the wells module without tree / parent, so a cloud version carries no grouping and
+      // opens flat (like H6). The local registry and the project file keep it (WA4, WC3). Fix later in an accounts release.
+      let grouped = null;
+      const snap = await vh(false, (W) => {
+        W.WTS_wells.addNode('field', 'Alpha'); W.WTS_wells.move('w2', 'f1');
+        const pl = W.WTS_project._buildPayload();
+        grouped = { empty: W.WTS_wells.tree().empty, fileTree: !!(pl.modules.wells && pl.modules.wells.tree), fileParent: pl.modules.wells.wells[1].parent };
+      });
+      assert.deepStrictEqual(grouped, { empty: false, fileTree: true, fileParent: 'f1' }, 'the project file carries the grouping');
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(snap.core.wells)).map((w) => Object.keys(w).join(',')), ['id,name,created', 'id,name,created', 'id,name,created'], 'every well kept, as id / name / created');
+      const all = snap.coreText + (snap.parts || []).map((p) => p.text).join('');
+      assert.ok(all.indexOf('"nodes"') === -1 && all.indexOf('"parent"') === -1, 'known limitation: no tree / parent in the cloud version');
+      assert.ok(all.indexOf("field 'Alpha' (f1)") !== -1, 'the journal entries do travel (a wts_* key)');
     },
   },
 ];

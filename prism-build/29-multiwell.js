@@ -1182,7 +1182,7 @@
         else if (!nodes.length && reg.wells.length > 1) h += '<div class="mw-tree-node">' + list(t.unassigned) + '</div>';
         h += '</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center">' +
              '<button type="button" class="btn btn-secondary" data-mw-tree="addf">Add field</button>' +
-             '<label style="font-size:12px">Pad in <select id="mw_pad_field" aria-label="Field of the new pad"><option value="">(no field)</option>' +
+             '<label style="font-size:12px">Pad in <select data-mw-pad-field="1" aria-label="Field of the new pad"><option value="">(no field)</option>' +
              t.fields.map(function (f) { return '<option value="' + _esc(f.id) + '">' + _esc(f.name) + '</option>'; }).join('') + '</select></label>' +
              '<button type="button" class="btn btn-secondary" data-mw-tree="addp">Add pad</button>' +
              '<button type="button" class="btn btn-secondary" data-mw-tree="group">Group by Client &amp; Well Info field</button></div>' +
@@ -1202,7 +1202,7 @@
         var reg = _readReg(), nd = id ? _node(reg, id) : null;
         if (act === 'addf') { nm = _ask('Name of the new field:', ''); if (nm == null) return; r = addNode('field', nm); _treeDone(body, r, r.ok ? 'Field added.' : null); }
         else if (act === 'addp') {
-            var fs = _hasDoc ? document.getElementById('mw_pad_field') : null;
+            var card = _hasDoc ? document.getElementById('mw_tree_card') : null, fs = card ? card.querySelector('[data-mw-pad-field]') : null;   // no id: the help page-control check (integrator documents the card)
             nm = _ask('Name of the new pad:', ''); if (nm == null) return;
             r = addNode('pad', nm, fs && fs.value ? fs.value : null); _treeDone(body, r, r.ok ? 'Pad added.' : null);
         } else if (act === 'ren' && nd) { nm = _ask('Rename ' + nd.kind + ':', nd.name); if (nm == null) return; r = renameNode(id, nm); _treeDone(body, r, 'Renamed.'); }
@@ -1465,8 +1465,10 @@
             if (e && e.detail && e.detail.page === 'clientinfo') {
                 var reg = _readReg(), w = _find(reg, reg.active), ciw = _cleanName(_ciActive().well);
                 if (!reg.virtual && w && ciw && /^Well \d+$/.test(w.name) && ciw !== w.name) {
+                    var was = w.name;
                     w.name = _uniqueName(reg, ciw, w.id);
-                    _writeReg(reg);
+                    // 5.5: journalled like a rename (no event, as in 5.3)
+                    if (_writeReg(reg)) _journal("Well '" + _an(was) + "' (" + w.id + ") renamed to '" + _an(w.name) + "' from Client & Well Info");
                 }
                 _paintSwitcher();
             }

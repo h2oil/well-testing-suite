@@ -5,6 +5,18 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.5 (draft)
+
+- **5.5/L2 — Hierarchy + per-event audit** (branch `v55/L2`, docs/V5X-PLAN.md §5.5-6, lane record in §5.5-12): `29-multiwell.js` keeps a
+  field / pad tree in the one well registry (`wts_wells.tree` {next, nodes} and `parent` on each well entry, written only once a field or pad
+  exists, so flat projects stay byte-equal to 5.3 — H1, against the frozen 5.3 copy), node API `tree / addNode / renameNode / removeNode / move /
+  siblings / groupByClientField`, monotonic node ids (H5), Client & Well Info field sync on a move (H8), header switcher `<optgroup>`s, a "Fields
+  and pads" card (rp-skip) and a Field / pad header row in the comparison table / snapshot; `wts:well-changed` carries `action`. `49-calc-audit.js`
+  gains kinds `well` / `batch` / `estimate`, `opts.journal` ('job' | 'project', both the one job-level `wts_audit_journal`, W0-C3) and
+  `list({kind})`; every data-changing well action is one journal entry naming node kind, name and id (switches are not journalled). Tests
+  wells-tree (10), wells-audit (7), wells-compat (4); audit AJ3 now accepts the three new kinds. Recorded limitation: the 5.0 cloud split
+  (67-cloud-sync, accounts) keeps id / name / created per well, so a cloud version carries no grouping and opens flat.
+
 ## 2026-12-10 — v5.3 review fixes (integrator, branch v53/int)
 
 Seven review findings fixed (docs/V5X-PLAN.md §5.3.15 "Review fixes" R5-1 … R5-7): dynamic kill pump pressure as a balance at the injection depth

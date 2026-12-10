@@ -10,6 +10,7 @@
 //   WA5 every data-changing well action is one entry naming the node kind and name with its id: duplicate, delete, node add / rename /
 //       remove, move to a pad, copy inputs, group by Client & Well Info field; 60-character names keep the ids within 200 characters
 //   WA6 a 5.0 journal (kinds refused) never fails a well action; a refused registry write appends nothing
+//   WA7 the automatic name ("Well N" takes the Client & Well Info name on its autosave) is journalled like a rename
 'use strict';
 
 const path = require('path');
@@ -184,6 +185,26 @@ module.exports = [
       app.win.WTS_lsSet = (k, v, o) => (k === 'wts_wells' ? false : realSet(k, v, o));
       try { assert.strictEqual(W.addNode('field', 'Gamma').error, 'quota'); } finally { app.win.WTS_lsSet = realSet; }
       assert.strictEqual(A.list().length, n, 'no entry for a refused write');
+    },
+  },
+  {
+    name: 'WA7 the automatic "Well N" → Client & Well Info name is journalled like a rename (and only when it happens)',
+    wp: WP,
+    run(app, assert) {
+      home(app);
+      const W = app.win.WTS_wells, A = app.win.WTS_audit, ls = app.storage;
+      W.create(); app.flush(50);
+      const id = W.active();
+      assert.ok(/^Well \d+$/.test(W.list().find((w) => w.id === id).name), 'default name');
+      const n = A.list().length;
+      const ci = JSON.parse(ls.getItem('h2oil_client_info') || '{}'); ci.well = 'Delta-4'; ls.setItem('h2oil_client_info', JSON.stringify(ci));
+      app.win.document.dispatchEvent(new app.win.CustomEvent('wts:autosaved', { detail: { page: 'clientinfo' } }));
+      assert.strictEqual(W.list().find((w) => w.id === id).name, 'Delta-4');
+      const L = A.list();
+      assert.strictEqual(L.length, n + 1);
+      assert.strictEqual(L[L.length - 1].text, "Well 'Well 2' (" + id + ") renamed to 'Delta-4' from Client & Well Info");
+      app.win.document.dispatchEvent(new app.win.CustomEvent('wts:autosaved', { detail: { page: 'clientinfo' } }));
+      assert.strictEqual(A.list().length, n + 1, 'no entry when nothing changes');
     },
   },
 ];

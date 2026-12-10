@@ -254,7 +254,7 @@ module.exports = [
       const btn = (act) => card().querySelector('[data-mw-tree="' + act + '"]');
       btn('addf').click(); app.flush(20);
       assert.deepStrictEqual(plain(W.tree().fields.map((f) => f.name)), ['Alpha']);
-      app.el('mw_pad_field').value = 'f1';
+      card().querySelector('[data-mw-pad-field]').value = 'f1';
       btn('addp').click(); app.flush(20);
       assert.deepStrictEqual(plain(W.tree().fields[0].pads), [{ id: 'p1', name: 'Alpha', wells: [] }]);
       const s1 = card().querySelector('[data-mw-move="w1"]');

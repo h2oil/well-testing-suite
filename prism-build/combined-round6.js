@@ -2866,7 +2866,9 @@
 //   Every page keeps reading and writing exactly the keys it uses today —
 //   those keys always belong to the ACTIVE well. The other wells are parked:
 //
-//     localStorage 'wts_wells'        { v:1, active:'w2', wells:[{id,name,created,modified}] }
+//     localStorage 'wts_wells'        { v:1, active:'w2', wells:[{id,name,created,modified,parent?}], tree? }
+//         (5.5 L2, docs/V5X-PLAN.md C55-2 / W0-C2: `parent` = a field / pad node id and `tree` = {next:{f,p}, nodes:[{id, kind,
+//         name, parent}]} are written only once a field or pad exists — a flat project's registry stays byte-equal to 5.3 (H1))
 //     localStorage 'wts_well_<id>'    one JSON blob per INACTIVE well:
 //         { v:1, savedAt, keys:{ <well-scoped key>: <raw string> },
 //           modules:{ wts, esdhi, esdlo, hydrate, liquidline, pipelife,
@@ -2905,7 +2907,11 @@
 //     list() → [{id, name, active, created, modified}]     active() → id
 //     switchTo(id) · create(name?, {duplicate}) · rename(id, name) · remove(id)
 //     copyPage(fromId, route?)   copy one page's inputs into the active well
-//     meta(id?, patch?)  per-well metadata in the job key 'wts_wells_meta' (5.0; tz for imports)
+//     meta(id?, patch?)  per-well metadata in the job key 'wts_wells_meta' (5.0; tz for imports; not used for the hierarchy)
+//     5.5 (lane L2, C55-2): tree() · addNode(kind, name, parentId?) · renameNode(id, name) · removeNode(id) · move(wellId, nodeId|null)
+//       · siblings(wellId) · groupByClientField(); list() rows gain parent / pad / field when set; 'wts:well-changed' detail gains
+//       action 'create'|'duplicate'|'rename'|'remove'|'switch'|'move'|'tree'|'copy'. Every data-changing action appends a 'well'
+//       entry to the job journal (WTS_audit, read at call time; a switch is not journalled, OD55-4).
 //     results(id?) → {gasdeliv, oilipr, rates, flareghg, h2sroe, wellkill, fit, buildup}
 //     table() → {rows:[{key,label,unit}], wells:[…], cells:[[text]]}
 //     renderPage(body)  (route 'wells')   renderSwitcher(host)
@@ -2953,6 +2959,10 @@
     var STORE_MARKER = 'wts_store_m1';
     var STORE_AREAS = ['well', 'prism', 'snap', 'testlog'];
     var NAME_MAX = 60;
+    // 5.5 (lane L2): field / pad nodes. Ids are the kind letter + a monotonic counter (H5: never reused).
+    var NODE_RE = /^[fp][0-9]{1,4}$/;
+    var NODE_MAX = { field: 50, pad: 200 };
+    var KIND_OF = { f: 'field', p: 'pad' };
 
     function _esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -3027,18 +3037,257 @@
         o.wells.forEach(function (w) {
             if (!w || typeof w !== 'object' || !ID_RE.test(String(w.id)) || seen[w.id]) return;
             seen[w.id] = 1;
-            wells.push({ id: String(w.id), name: _cleanName(w.name) || String(w.id),
+            var e = { id: String(w.id), name: _cleanName(w.name) || String(w.id),
                          created: typeof w.created === 'string' ? w.created : null,
-                         modified: typeof w.modified === 'string' ? w.modified : null });
+                         modified: typeof w.modified === 'string' ? w.modified : null };
+            if (typeof w.parent === 'string' && NODE_RE.test(w.parent)) e.parent = w.parent;   // 5.5 H2 (kept even when dangling: H3)
+            wells.push(e);
         });
         if (!wells.length) return _virtualReg();
         var active = seen[o.active] ? String(o.active) : wells[0].id;
-        return { v: 1, active: active, wells: wells };
+        var reg = { v: 1, active: active, wells: wells };
+        var t = _cleanTree(o.tree);
+        if (t) reg.tree = t;
+        return reg;
+    }
+    // One registry entry / registry as stored: the 5.3 fields, then `parent` and `tree` only when set (H1 / H2).
+    function _regEntry(w) {
+        var e = { id: w.id, name: w.name, created: w.created, modified: w.modified };
+        if (typeof w.parent === 'string' && NODE_RE.test(w.parent)) e.parent = w.parent;
+        return e;
     }
     function _writeReg(reg) {
-        return _set(REG_KEY, JSON.stringify({ v: 1, active: reg.active, wells: reg.wells.map(function (w) {
-            return { id: w.id, name: w.name, created: w.created, modified: w.modified };
-        }) }));
+        var o = { v: 1, active: reg.active, wells: reg.wells.map(_regEntry) };
+        if (reg.tree) o.tree = _cleanTree(reg.tree);
+        return _set(REG_KEY, JSON.stringify(o));
+    }
+
+    // ───────────────────────────────────────────────────────────────
+    // 5.5 (lane L2): field / pad hierarchy (docs/V5X-PLAN.md C55-2, H1–H8)
+    // ───────────────────────────────────────────────────────────────
+    function _int(v) { return (typeof v === 'number' && isFinite(v) && v >= 1 && Math.floor(v) === v) ? v : 0; }
+    // A stored / loaded tree → {next:{f, p}, nodes} with valid ids, kinds, names (≤ 60), pad parents that name a kept field, the
+    // 50 / 200 caps and `next` repaired to at least max existing number + 1 (H5); null when there is no tree object.
+    function _cleanTree(t) {
+        if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
+        var src = Array.isArray(t.nodes) ? t.nodes : [], seen = {}, n = { field: 0, pad: 0 }, nodes = [], maxN = { f: 0, p: 0 };
+        src.forEach(function (x) {
+            if (!x || typeof x !== 'object' || !NODE_RE.test(String(x.id)) || seen[x.id]) return;
+            var id = String(x.id), kind = KIND_OF[id.charAt(0)];
+            if (x.kind != null && x.kind !== kind) return;
+            if (n[kind] >= NODE_MAX[kind]) return;
+            seen[id] = kind; n[kind]++;
+            maxN[id.charAt(0)] = Math.max(maxN[id.charAt(0)], +id.slice(1));
+            nodes.push({ id: id, kind: kind, name: _cleanName(x.name) || id, parent: (kind === 'pad' && typeof x.parent === 'string') ? x.parent : null });
+        });
+        nodes.forEach(function (x) { if (x.parent && seen[x.parent] !== 'field') x.parent = null; });
+        var nx = (t.next && typeof t.next === 'object') ? t.next : {};
+        return { next: { f: Math.max(_int(nx.f), maxN.f + 1, 1), p: Math.max(_int(nx.p), maxN.p + 1, 1) }, nodes: nodes };
+    }
+    function _node(reg, id) {
+        var t = reg.tree;
+        if (!t || id == null) return null;
+        for (var i = 0; i < t.nodes.length; i++) if (t.nodes[i].id === id) return t.nodes[i];
+        return null;
+    }
+    function _hasNodes(reg) { return !!(reg.tree && reg.tree.nodes.length); }
+    // A well's place: {pad, field} nodes (null when unassigned or when its parent names no node, H3).
+    function _place(reg, w) {
+        var nd = w && w.parent ? _node(reg, w.parent) : null, pad = null, field = null;
+        if (nd && nd.kind === 'pad') { pad = nd; field = nd.parent ? _node(reg, nd.parent) : null; }
+        else if (nd) field = nd;
+        return { pad: pad, field: field };
+    }
+    // A parent that names no node is dropped at the next user change of the hierarchy (H3: nothing is rewritten before that).
+    function _prune(reg) { reg.wells.forEach(function (w) { if (w.parent && !_node(reg, w.parent)) delete w.parent; }); }
+    // Group label of a well ("Alpha · Pad 1", "Alpha", "Pad 2"), '' when unassigned.
+    function _groupLabel(reg, w) {
+        var p = _place(reg, w);
+        if (p.pad) return (p.field ? p.field.name + ' · ' : '') + p.pad.name;
+        return p.field ? p.field.name : '';
+    }
+    function tree() {
+        var reg = _readReg(), out = { fields: [], pads: [], unassigned: [], empty: !_hasNodes(reg) }, byId = {};
+        (reg.tree ? reg.tree.nodes : []).forEach(function (x) {
+            if (x.kind === 'field') { byId[x.id] = { id: x.id, name: x.name, pads: [], wells: [] }; out.fields.push(byId[x.id]); }
+        });
+        (reg.tree ? reg.tree.nodes : []).forEach(function (x) {
+            if (x.kind !== 'pad') return;
+            byId[x.id] = { id: x.id, name: x.name, wells: [] };
+            if (x.parent && byId[x.parent]) byId[x.parent].pads.push(byId[x.id]); else out.pads.push(byId[x.id]);
+        });
+        reg.wells.forEach(function (w) {
+            var g = (w.parent && _node(reg, w.parent)) ? byId[w.parent] : null;
+            if (g) g.wells.push(w.id); else out.unassigned.push(w.id);
+        });
+        return out;
+    }
+    // Text of a node for journal entries (C55-3: kind + name + id; names shortened so the entry keeps its ids within 200 characters).
+    function _an(s) { s = String(s == null ? '' : s); return s.length > 40 ? s.slice(0, 39) + '…' : s; }
+    function _nodeText(reg, nd) {
+        if (!nd) return 'no field or pad (unassigned)';
+        var t = nd.kind + " '" + _an(nd.name) + "' (" + nd.id + ')';
+        if (nd.kind === 'pad' && nd.parent) { var f = _node(reg, nd.parent); if (f) t += " in field '" + _an(f.name) + "' (" + f.id + ')'; }
+        return t;
+    }
+    function _wellText(w) { return "Well '" + _an(w.name) + "' (" + w.id + ')'; }
+    // Per-event audit (C55-3): kind 'well' into the job journal; never fails the action (a 5.0 build refuses the kind: ignored).
+    function _journal(text) {
+        try {
+            var A = G.WTS_audit;
+            if (A && !A.NOT_BUILT && typeof A.append === 'function') return A.append({ kind: 'well', route: 'wells', text: text }, { journal: 'project' });
+        } catch (e) { _warn('[WTS_wells] journal entry not written', e); }
+        return null;
+    }
+    function _treeMsg() { return 'Device storage is full, so the well list could not be saved. Nothing was changed.'; }
+    // Client & Well Info "Field / Block" follows a move (H8, the rename() rule): set only when it is empty or still shows the
+    // previous field's name. Active well: h2oil_client_info; parked well: its blob's copy.
+    function _syncCiField(reg, w, prevField, newField) {
+        if (!newField) return false;
+        var follow = function (ci) { var f = typeof ci.field === 'string' ? ci.field : ''; return !f || (prevField != null && f === prevField); };
+        if (w.id === reg.active) {
+            try { if (G.WTS_pageAutosave && G.WTS_pageAutosave.flush) G.WTS_pageAutosave.flush(); } catch (e) {}
+            var ci = _ciActive();
+            if (!follow(ci) || ci.field === newField) return false;
+            ci.field = newField;
+            if (!_set('h2oil_client_info', JSON.stringify(ci))) return false;
+            var pg = G.WTS_pageAutosave && G.WTS_pageAutosave.page ? G.WTS_pageAutosave.page() : null;
+            if (pg === 'clientinfo' && _I()) _I().rerender();
+            return true;
+        }
+        var b = _blob(w.id);
+        if (!b) return false;
+        var bci = _ciOf(b.keys.h2oil_client_info);
+        if (!follow(bci) || bci.field === newField) return false;
+        bci.field = newField;
+        b.keys.h2oil_client_info = JSON.stringify(bci);
+        return _writeBlob(w.id, JSON.stringify(b), false);
+    }
+    function _treeChanged(reg, action) { _emit('wts:well-changed', { id: reg.active, list: list(), action: action }); }
+    function addNode(kind, name, parentId) {
+        var reg = _readReg();
+        if (kind !== 'field' && kind !== 'pad') return { ok: false, error: 'kind' };
+        var nm = _cleanName(name);
+        if (!nm) return { ok: false, error: 'name' };
+        var par = null;
+        if (parentId != null && parentId !== '') {
+            var pn = _node(reg, String(parentId));
+            if (kind !== 'pad' || !pn || pn.kind !== 'field') return { ok: false, error: 'parent' };
+            par = pn.id;
+        }
+        if (!reg.tree) reg.tree = { next: { f: 1, p: 1 }, nodes: [] };
+        reg.tree = _cleanTree(reg.tree);
+        if (reg.tree.nodes.filter(function (x) { return x.kind === kind; }).length >= NODE_MAX[kind]) return { ok: false, error: 'too many' };
+        var L = kind.charAt(0), id = L + reg.tree.next[L];
+        if (!NODE_RE.test(id)) return { ok: false, error: 'too many' };
+        reg.tree.next[L] += 1;
+        reg.tree.nodes.push({ id: id, kind: kind, name: nm, parent: par });
+        delete reg.virtual;
+        _prune(reg);
+        if (!_writeReg(reg)) return { ok: false, error: 'quota', message: _treeMsg() };
+        var nd = _node(reg, id);
+        _journal(kind.charAt(0).toUpperCase() + kind.slice(1) + ' added: ' + _nodeText(reg, nd));
+        _treeChanged(reg, 'tree');
+        return { ok: true, id: id };
+    }
+    function renameNode(id, name) {
+        var reg = _readReg(), nd = _node(reg, String(id));
+        if (!nd) return { ok: false, error: 'no such node' };
+        var nm = _cleanName(name);
+        if (!nm) return { ok: false, error: 'name' };
+        if (nm === nd.name) return { ok: true, id: nd.id, unchanged: true };
+        var old = nd.name;
+        nd.name = nm;
+        _prune(reg);
+        if (!_writeReg(reg)) return { ok: false, error: 'quota', message: _treeMsg() };
+        _journal(nd.kind.charAt(0).toUpperCase() + nd.kind.slice(1) + " '" + _an(old) + "' (" + nd.id + ") renamed to '" + _an(nm) + "'");
+        _treeChanged(reg, 'tree');
+        return { ok: true, id: nd.id };
+    }
+    // H4: a pad's wells go to its field (or become unassigned); a field's pads become field-less and its direct wells unassigned.
+    function removeNode(id) {
+        var reg = _readReg(), nd = _node(reg, String(id)), moved = 0;
+        if (!nd) return { ok: false, error: 'no such node' };
+        var txt = _nodeText(reg, nd);
+        reg.wells.forEach(function (w) {
+            if (w.parent !== nd.id) return;
+            if (nd.kind === 'pad' && nd.parent) w.parent = nd.parent; else delete w.parent;
+            moved++;
+        });
+        if (nd.kind === 'field') reg.tree.nodes.forEach(function (x) { if (x.parent === nd.id) x.parent = null; });
+        reg.tree.nodes = reg.tree.nodes.filter(function (x) { return x.id !== nd.id; });
+        _prune(reg);
+        if (!_writeReg(reg)) return { ok: false, error: 'quota', message: _treeMsg() };
+        _journal(nd.kind.charAt(0).toUpperCase() + nd.kind.slice(1) + ' removed: ' + txt + '; ' + moved + ' well' + (moved === 1 ? '' : 's') + ' moved up');
+        _treeChanged(reg, 'tree');
+        return { ok: true, id: nd.id, moved: moved };
+    }
+    function move(wellId, nodeId) {
+        var reg = _readReg(), w = _find(reg, String(wellId));
+        if (!w) return { ok: false, error: 'no such well' };
+        var nd = null;
+        if (nodeId != null && nodeId !== '') { nd = _node(reg, String(nodeId)); if (!nd) return { ok: false, error: 'no such node' }; }
+        var prev = _place(reg, w), cur = w.parent && _node(reg, w.parent) ? w.parent : null;
+        if ((nd ? nd.id : null) === cur) return { ok: true, id: w.id, unchanged: true };
+        if (_storeBusy() && w.id !== reg.active) return { ok: false, error: 'busy', message: _busyMsg() };
+        if (nd) w.parent = nd.id; else delete w.parent;
+        w.modified = _nowISO();
+        delete reg.virtual;
+        _prune(reg);
+        if (!_writeReg(reg)) return { ok: false, error: 'quota', message: _treeMsg() };
+        var now = _place(reg, w);
+        _syncCiField(reg, w, prev.field ? prev.field.name : null, now.field ? now.field.name : null);
+        _journal(_wellText(w) + ' moved to ' + _nodeText(reg, nd));
+        _treeChanged(reg, 'move');
+        return { ok: true, id: w.id, parent: nd ? nd.id : null };
+    }
+    // Well ids on the same pad; for a well placed directly in a field, the other wells of that field (on its pads too); else [].
+    function siblings(wellId) {
+        var reg = _readReg(), w = _find(reg, String(wellId));
+        if (!w) return [];
+        var p = _place(reg, w);
+        if (p.pad) return reg.wells.filter(function (x) { return x.id !== w.id && x.parent === p.pad.id; }).map(function (x) { return x.id; });
+        if (p.field) return reg.wells.filter(function (x) { if (x.id === w.id) return false; var q = _place(reg, x); return q.field && q.field.id === p.field.id; }).map(function (x) { return x.id; });
+        return [];
+    }
+    // One field node per distinct non-empty Client & Well Info "Field / Block" (an existing field of the same name, ignoring case, is
+    // reused); the unassigned wells with that text move into it. Wells already in a field or on a pad stay where they are.
+    function groupByClientField() {
+        var reg = _readReg();
+        if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
+        try { if (G.WTS_pageAutosave && G.WTS_pageAutosave.flush) G.WTS_pageAutosave.flush(); } catch (e) {}
+        var want = [];
+        reg.wells.forEach(function (w) {
+            if (w.parent && _node(reg, w.parent)) return;
+            var ci = w.id === reg.active ? _ciActive() : _ciOf((_blob(w.id) || { keys: {} }).keys.h2oil_client_info);
+            var f = _cleanName(ci.field);
+            if (f) want.push({ w: w, f: f });
+        });
+        if (!want.length) return { ok: true, created: [], moved: 0 };
+        if (!reg.tree) reg.tree = { next: { f: 1, p: 1 }, nodes: [] };
+        reg.tree = _cleanTree(reg.tree);
+        var created = [], byName = {};
+        reg.tree.nodes.forEach(function (x) { if (x.kind === 'field' && !byName[x.name.toLowerCase()]) byName[x.name.toLowerCase()] = x; });
+        for (var i = 0; i < want.length; i++) {
+            var key = want[i].f.toLowerCase(), nd = byName[key];
+            if (!nd) {
+                if (reg.tree.nodes.filter(function (x) { return x.kind === 'field'; }).length >= NODE_MAX.field) return { ok: false, error: 'too many' };
+                nd = { id: 'f' + reg.tree.next.f, kind: 'field', name: want[i].f, parent: null };
+                reg.tree.next.f += 1;
+                reg.tree.nodes.push(nd);
+                byName[key] = nd;
+                created.push(nd.id);
+            }
+            want[i].w.parent = nd.id;
+        }
+        delete reg.virtual;
+        _prune(reg);
+        if (!_writeReg(reg)) return { ok: false, error: 'quota', message: _treeMsg() };
+        created.forEach(function (id) { _journal('Field added: ' + _nodeText(reg, _node(reg, id)) + ' (from Client & Well Info)'); });
+        _journal('Grouped by Client & Well Info field: ' + want.length + ' well' + (want.length === 1 ? '' : 's') + ' moved, ' +
+                 created.length + ' new field' + (created.length === 1 ? '' : 's'));
+        _treeChanged(reg, 'tree');
+        return { ok: true, created: created, moved: want.length };
     }
     function _find(reg, id) { for (var i = 0; i < reg.wells.length; i++) if (reg.wells[i].id === id) return reg.wells[i]; return null; }
     function _newId(reg) {
@@ -3235,7 +3484,10 @@
             return wells.map(function (w) { var v = row.get(w.r); return row.text ? row.text(v, w.r) : _uv(v == null ? null : v, row.cat, row.dp, row.imp); });
         });
         var srcRow = wells.map(function (w) { return (w.r.rates && w.r.rates.source) || '—'; });
-        return { rows: ROWS.map(function (r) { return { key: r.key, label: r.label, src: r.src }; }), wells: wells, cells: cells, rateSource: srcRow };
+        var out = { rows: ROWS.map(function (r) { return { key: r.key, label: r.label, src: r.src }; }), wells: wells, cells: cells, rateSource: srcRow };
+        // 5.5: field / pad of each well (a header row on the page and the snapshot), only when a field or pad exists
+        if (_hasNodes(reg)) out.groups = reg.wells.map(function (w) { return _groupLabel(reg, w) || '—'; });
+        return out;
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -3305,9 +3557,10 @@
         _lastCache = null;
         try { I.prismSync(source); } catch (e) {}
         I.emit('wts:project-loaded', { loaded: WELL_MODULES.slice(), skipped: [], source: 'well', well: id });
-        _emit('wts:well-changed', { id: id, list: list() });
+        _emit('wts:well-changed', { id: id, list: list(), action: AFTER_ACTION[source] || 'switch' });
         I.rerender();
     }
+    var AFTER_ACTION = { 'well-switch': 'switch', 'well-new': 'create', 'well-duplicate': 'duplicate' };   // 5.5: detail.action
     function _cancelAutosave() {
         try { if (G.WTS_pageAutosave && G.WTS_pageAutosave.cancel) G.WTS_pageAutosave.cancel(); } catch (e) {}
     }
@@ -3340,7 +3593,10 @@
     function list() {
         var reg = _readReg();
         return reg.wells.map(function (w) {
-            return { id: w.id, name: w.name, active: w.id === reg.active, created: w.created, modified: w.modified };
+            var r = { id: w.id, name: w.name, active: w.id === reg.active, created: w.created, modified: w.modified };
+            var p = _place(reg, w);   // 5.5: only when set (a dangling parent reads as unassigned, H3)
+            if (p.pad || p.field) { r.parent = w.parent; if (p.pad) r.pad = p.pad.name; if (p.field) r.field = p.field.name; }
+            return r;
         });
     }
     function active() { return _readReg().active; }
@@ -3416,6 +3672,9 @@
         var reg = _readReg(), ls = _ls();
         if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
         var nm = _uniqueName(reg, name || ((opts.duplicate ? _find(reg, reg.active).name + ' copy' : 'Well ' + (reg.wells.length + 1))));
+        // 5.5 H7: a duplicate keeps the source's place; a new well goes to the active well's pad (only when that is a pad)
+        var src = _find(reg, reg.active), srcPlace = _place(reg, src);
+        var par = opts.duplicate ? (srcPlace.pad || srcPlace.field ? src.parent : null) : (srcPlace.pad ? srcPlace.pad.id : null);
         var cur = _park(reg);
         if (!cur) return { ok: false, error: 'quota', message: _quotaMsg() };
         var id = _newId(reg), now = _nowISO();
@@ -3434,11 +3693,15 @@
             keep.well = nm;
             _rawSet(ls, 'h2oil_client_info', JSON.stringify(keep));
         }
-        reg.wells.push({ id: id, name: nm, created: now, modified: now });
+        var nw = { id: id, name: nm, created: now, modified: now };
+        if (par) nw.parent = par;
+        reg.wells.push(nw);
         reg.active = id;
         delete reg.virtual;
-        if (!_writeReg(reg)) _warn('[WTS_wells] could not write the well list');
+        var wrote = _writeReg(reg);
+        if (!wrote) _warn('[WTS_wells] could not write the well list');
         _after(opts.duplicate ? 'well-duplicate' : 'well-new', id);
+        if (wrote) _journal(_wellText(nw) + (opts.duplicate ? ' duplicated from ' + _wellText(src) : ' created') + (par ? ' on ' + _nodeText(reg, _node(reg, par)) : ''));
         return { ok: true, id: id, name: nm };
     }
 
@@ -3470,8 +3733,9 @@
                 if (!bci.well || bci.well === old) { bci.well = nm; b.keys.h2oil_client_info = JSON.stringify(bci); _writeBlob(id, JSON.stringify(b), false); }
             }
         }
-        _writeReg(reg);
-        _emit('wts:well-changed', { id: reg.active, list: list() });
+        var wrote = _writeReg(reg);
+        _emit('wts:well-changed', { id: reg.active, list: list(), action: 'rename' });
+        if (wrote && nm !== old) _journal("Well '" + _an(old) + "' (" + id + ") renamed to '" + _an(nm) + "'");
         return { ok: true, id: id, name: nm };
     }
 
@@ -3481,6 +3745,7 @@
         id = String(id || reg.active);
         if (!_find(reg, id)) return { ok: false, error: 'no such well' };
         if (reg.wells.length < 2) return { ok: false, error: 'last well', message: 'A project always has at least one well. Use File → New to clear it.' };
+        var gone = _find(reg, id), goneText = _wellText(gone), gonePlace = gone.parent && _node(reg, gone.parent) ? _nodeText(reg, _node(reg, gone.parent)) : '';
         if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
         if (id === reg.active) {
             var idx = 0;
@@ -3501,8 +3766,9 @@
             }
         } catch (e) {}
         reg.wells = reg.wells.filter(function (w) { return w.id !== id; });
-        _writeReg(reg);
-        _emit('wts:well-changed', { id: reg.active, list: list() });
+        var wrote = _writeReg(reg);
+        _emit('wts:well-changed', { id: reg.active, list: list(), action: 'remove' });
+        if (wrote) _journal(goneText + ' deleted' + (gonePlace ? ' (was on ' + gonePlace + ')' : ''));
         if (G.WTS_pageAutosave && G.WTS_pageAutosave.page && G.WTS_pageAutosave.page() === 'wells') _I().rerender();
         return { ok: true, id: id, active: reg.active };
     }
@@ -3542,7 +3808,12 @@
                 if (_set(key, b.keys[key])) copied.push(key);
             }
         }
-        if (copied.length) _I().rerender();
+        if (copied.length) {
+            var fw = _find(reg, fromId), tw = _find(reg, reg.active);
+            _journal("Inputs of page '" + _an(route) + "' copied from " + _wellText(fw) + ' into ' + _wellText(tw));
+            _emit('wts:well-changed', { id: reg.active, list: list(), action: 'copy' });
+            _I().rerender();
+        }
         return { ok: copied.length > 0, copied: copied, error: copied.length ? null : 'that well has no inputs for this page' };
     }
 
@@ -3567,10 +3838,14 @@
                 if (_storeBusy()) throw new Error('STORE_LOADING');
                 var reg = _readReg();
                 if (reg.virtual) return null;
-                return { v: 1, active: reg.active, wells: reg.wells.map(function (w) {
-                    return { id: w.id, name: w.name, created: w.created, modified: w.modified,
+                var out = { v: 1, active: reg.active, wells: reg.wells.map(function (w) {
+                    var e = { id: w.id, name: w.name, created: w.created, modified: w.modified,
                              data: w.id === reg.active ? null : _blob(w.id) };
+                    if (w.parent) e.parent = w.parent;   // 5.5 H2: only when set
+                    return e;
                 }) };
+                if (reg.tree) out.tree = _cleanTree(reg.tree);
+                return out;
             },
             write: function (state) {
                 var ls = _ls();
@@ -3583,9 +3858,11 @@
                 state.wells.forEach(function (w) {
                     if (!w || !ID_RE.test(String(w.id)) || seen[w.id]) return;
                     seen[w.id] = 1;
-                    wells.push({ id: String(w.id), name: _cleanName(w.name) || String(w.id),
+                    var e = { id: String(w.id), name: _cleanName(w.name) || String(w.id),
                                  created: typeof w.created === 'string' ? w.created : null,
-                                 modified: typeof w.modified === 'string' ? w.modified : null, data: w.data });
+                                 modified: typeof w.modified === 'string' ? w.modified : null, data: w.data };
+                    if (typeof w.parent === 'string' && NODE_RE.test(w.parent)) e.parent = w.parent;   // 5.5 H2
+                    wells.push(e);
                 });
                 if (!wells.length) return;
                 var act = seen[state.active] ? String(state.active) : wells[0].id;
@@ -3596,10 +3873,16 @@
                         // Plain write: a quota eviction here would mix report snapshots of two sessions.
                         if (!_writeBlob(w.id, JSON.stringify(d), true)) { _loadWarnings.push(w.name); return; }
                     }
-                    keepWells.push({ id: w.id, name: w.name, created: w.created, modified: w.modified });
+                    keepWells.push(_regEntry(w));
                 });
                 if (_loadWarnings.length) _warn('[WTS_wells] storage full — not loaded: ' + _loadWarnings.join(', '));
-                _writeReg({ active: act, wells: keepWells });
+                var newReg = { active: act, wells: keepWells }, t = _cleanTree(state.tree);
+                if (t) newReg.tree = t;
+                // 5.5 H3: a parent that names no node reads as unassigned and is reported; it is kept until the next user change
+                keepWells.forEach(function (w) {
+                    if (w.parent && !_node(newReg, w.parent)) _loadWarnings.push(w.name + ': field / pad ' + w.parent + ' not found — shown as unassigned');
+                });
+                _writeReg(newReg);
             }
         });
     }
@@ -3638,7 +3921,8 @@
     }
     function _wellsBody() {
         var t = table();
-        var h = '<section class="rp-sec rp-out"><h2>Key results per well</h2><div class="rp-tblwrap"><table class="rp-tbl"><thead><tr><th>Result</th>' +
+        var h = '<section class="rp-sec rp-out"><h2>Key results per well</h2><div class="rp-tblwrap"><table class="rp-tbl"><thead>' +
+            (t.groups ? '<tr><th>Field / pad</th>' + t.groups.map(function (g) { return '<th>' + _esc(g) + '</th>'; }).join('') + '</tr>' : '') + '<tr><th>Result</th>' +
             t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' (active)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
         t.rows.forEach(function (r, i) {
             h += '<tr><td class="b">' + _esc(r.label) + '</td>' + t.cells[i].map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
@@ -3716,6 +4000,80 @@
     // ───────────────────────────────────────────────────────────────
     // Comparison page (route 'wells')
     // ───────────────────────────────────────────────────────────────
+    // 5.5 (lane L2): the "Fields and pads" card. rp-skip: it is a management card, so the page report / Quick Report of a flat project
+    // stay as in 5.3; the grouping reaches reports through the Field / pad header row of the Key results table.
+    function _treeCardHtml() {
+        var reg = _readReg(), t = tree(), nodes = reg.tree ? reg.tree.nodes : [];
+        var opts = function (sel) {
+            var o = '<option value=""' + (sel ? '' : ' selected') + '>Unassigned</option>';
+            t.fields.forEach(function (f) {
+                o += '<option value="' + _esc(f.id) + '"' + (sel === f.id ? ' selected' : '') + '>' + _esc(f.name) + '</option>';
+                f.pads.forEach(function (p) { o += '<option value="' + _esc(p.id) + '"' + (sel === p.id ? ' selected' : '') + '>' + _esc(f.name + ' · ' + p.name) + '</option>'; });
+            });
+            t.pads.forEach(function (p) { o += '<option value="' + _esc(p.id) + '"' + (sel === p.id ? ' selected' : '') + '>' + _esc(p.name) + '</option>'; });
+            return o;
+        };
+        var wellRow = function (id) {
+            var w = _find(reg, id);
+            if (!w) return '';
+            var at = (w.parent && _node(reg, w.parent)) ? w.parent : '';
+            return '<li><span>' + _esc(w.name) + (id === reg.active ? ' ✓' : '') + '</span> <label class="muted" style="font-size:12px">move to ' +
+                '<select data-mw-move="' + _esc(id) + '" aria-label="Move ' + _esc(w.name) + ' to">' + opts(at) + '</select></label></li>';
+        };
+        var nodeBtns = function (id) {
+            return ' <button type="button" class="btn btn-secondary btn-sm" data-mw-tree="ren" data-node="' + _esc(id) + '">Rename</button>' +
+                   ' <button type="button" class="btn btn-secondary btn-sm" data-mw-tree="del" data-node="' + _esc(id) + '">Remove</button>';
+        };
+        var list = function (ids) { return ids.length ? '<ul class="mw-tree-wells">' + ids.map(wellRow).join('') + '</ul>' : ''; };
+        var h = '<div class="card rp-skip" id="mw_tree_card"><div class="card-title">Fields and pads</div>';
+        if (!nodes.length) h += '<div class="muted" style="font-size:12px">No fields or pads yet: every well is in one flat list. Add a field, or group the wells by the field typed in Client &amp; Well Info.</div>';
+        h += '<div id="mw_tree">';
+        t.fields.forEach(function (f) {
+            h += '<div class="mw-tree-node" data-node-id="' + _esc(f.id) + '"><b>Field ' + _esc(f.name) + '</b> <span class="muted">(' + _esc(f.id) + ')</span>' + nodeBtns(f.id) + list(f.wells);
+            f.pads.forEach(function (p) {
+                h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '" style="margin-left:18px"><b>Pad ' + _esc(p.name) + '</b> <span class="muted">(' + _esc(p.id) + ')</span>' + nodeBtns(p.id) + list(p.wells) + '</div>';
+            });
+            h += '</div>';
+        });
+        t.pads.forEach(function (p) {
+            h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '"><b>Pad ' + _esc(p.name) + '</b> <span class="muted">(' + _esc(p.id) + ', no field)</span>' + nodeBtns(p.id) + list(p.wells) + '</div>';
+        });
+        if (nodes.length && t.unassigned.length) h += '<div class="mw-tree-node"><b>Other wells</b>' + list(t.unassigned) + '</div>';
+        else if (!nodes.length && reg.wells.length > 1) h += '<div class="mw-tree-node">' + list(t.unassigned) + '</div>';
+        h += '</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center">' +
+             '<button type="button" class="btn btn-secondary" data-mw-tree="addf">Add field</button>' +
+             '<label style="font-size:12px">Pad in <select data-mw-pad-field="1" aria-label="Field of the new pad"><option value="">(no field)</option>' +
+             t.fields.map(function (f) { return '<option value="' + _esc(f.id) + '">' + _esc(f.name) + '</option>'; }).join('') + '</select></label>' +
+             '<button type="button" class="btn btn-secondary" data-mw-tree="addp">Add pad</button>' +
+             '<button type="button" class="btn btn-secondary" data-mw-tree="group">Group by Client &amp; Well Info field</button></div>' +
+             '<div id="mw_tree_msg" role="status" style="min-height:16px;margin-top:6px;font-size:12px;color:var(--text2)"></div>' +
+             '<div style="font-size:12px;margin-top:6px"><b>Notes</b> Fields and pads group wells for the well switcher and the comparison table; ' +
+             'every change is a journal entry. Removing a pad moves its wells to its field; removing a field leaves its wells unassigned. ' +
+             'Older versions open these projects with every well and its data but drop the grouping once they change or switch wells.</div></div>';
+        return h;
+    }
+    function _treeDone(body, r, okText) {
+        if (r && r.ok && !r.unchanged) renderPage(body);
+        var m = _hasDoc ? document.getElementById('mw_tree_msg') : null;
+        if (m) m.textContent = r && r.ok ? (okText || '') : (r ? (r.message || ({ name: 'Enter a name.', parent: 'Choose a field.', 'too many': 'Too many fields or pads (50 fields, 200 pads).' }[r.error] || r.error)) : '');
+    }
+    function _onTree(body, b) {
+        var act = b.getAttribute('data-mw-tree'), id = b.getAttribute('data-node'), r = null, nm;
+        var reg = _readReg(), nd = id ? _node(reg, id) : null;
+        if (act === 'addf') { nm = _ask('Name of the new field:', ''); if (nm == null) return; r = addNode('field', nm); _treeDone(body, r, r.ok ? 'Field added.' : null); }
+        else if (act === 'addp') {
+            var card = _hasDoc ? document.getElementById('mw_tree_card') : null, fs = card ? card.querySelector('[data-mw-pad-field]') : null;   // no id: the help page-control check (integrator documents the card)
+            nm = _ask('Name of the new pad:', ''); if (nm == null) return;
+            r = addNode('pad', nm, fs && fs.value ? fs.value : null); _treeDone(body, r, r.ok ? 'Pad added.' : null);
+        } else if (act === 'ren' && nd) { nm = _ask('Rename ' + nd.kind + ':', nd.name); if (nm == null) return; r = renameNode(id, nm); _treeDone(body, r, 'Renamed.'); }
+        else if (act === 'del' && nd) {
+            if (typeof G.confirm === 'function' && !G.confirm('Remove ' + nd.kind + ' "' + nd.name + '"? Its wells are kept (moved up a level).')) return;
+            r = removeNode(id); _treeDone(body, r, r.ok ? 'Removed; ' + r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' moved up.' : null);
+        } else if (act === 'group') {
+            r = groupByClientField();
+            _treeDone(body, r.ok && !r.moved ? { ok: true, unchanged: true } : r, r.ok ? (r.moved ? r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' grouped into ' + r.created.length + ' new field' + (r.created.length === 1 ? '' : 's') + '.' : 'No unassigned well has a field in Client & Well Info.') : null);
+        }
+    }
     function renderPage(body) {
         if (!body) return;
         var byId = function (id) { return _hasDoc ? document.getElementById(id) : null; };
@@ -3724,7 +4082,8 @@
         var t = table();
         var h = '<div id="mw_root" data-no-persist="1">';
         h += '<div class="card"><div class="card-title">Key results per well</div>' +
-             '<div style="overflow-x:auto"><table class="dtable" id="mw_table"><thead><tr><th>Result</th>' +
+             '<div style="overflow-x:auto"><table class="dtable" id="mw_table"><thead>' +
+             (t.groups ? '<tr data-row="group"><th>Field / pad</th>' + t.groups.map(function (g) { return '<th>' + _esc(g) + '</th>'; }).join('') + '</tr>' : '') + '<tr><th>Result</th>' +
              t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' ✓' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
         t.rows.forEach(function (r, i) {
             h += '<tr data-row="' + r.key + '"><td>' + _esc(r.label) + '</td>' + t.cells[i].map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
@@ -3738,6 +4097,7 @@
              '<button type="button" class="btn btn-secondary" data-mw-act="new">New well</button>' +
              '<button type="button" class="btn btn-primary" data-mw-act="snap">Share snapshot</button></div>' +
              '<div id="mw_msg" role="status" style="min-height:16px;margin-top:6px;font-size:12px;color:var(--text2)"></div></div>';
+        h += _treeCardHtml();
         h += '<div class="card"><div><b>Notes</b> ✓ marks the active well. Values are each well\'s last saved calculation — ' +
              'open a well and its calculator page to refresh them. The active well\'s values update as you calculate. ' +
              'k and skin come from the PRiSM last fit; rates from Oil &amp; Gas Rate, else Separator QC, else AGA-3. ' +
@@ -3754,6 +4114,13 @@
             if (open) { var r = switchTo(open); if (!r.ok && msg) msg.textContent = r.message || r.error; }
             else if (act === 'new') _uiNew();
             else if (act === 'snap') share('wells').then(function (r) { var m = byId('mw_msg'); if (m) m.textContent = r.ok ? 'Snapshot saved: ' + r.filename : 'Snapshot failed.'; });
+            else if (b.hasAttribute('data-mw-tree')) _onTree(body, b);
+        });
+        root.addEventListener('change', function (e) {   // 5.5: move selects of the Fields and pads card
+            var sl = e.target;
+            if (!sl || !sl.getAttribute || !sl.getAttribute('data-mw-move')) return;
+            var r = move(sl.getAttribute('data-mw-move'), sl.value || null);
+            _treeDone(body, r, r.ok ? 'Moved.' : null);
         });
         // 5.5 Wave 0: extension cards (G.WTS_wellsPageExt), each in its own container after the built-in cards, in ascending `order`.
         (Array.isArray(G.WTS_wellsPageExt) ? G.WTS_wellsPageExt.slice() : []).filter(function (x) { return x && typeof x.render === 'function'; })
@@ -3795,10 +4162,22 @@
             return '<option value="' + _esc(w.id) + '"' + (w.id === sel ? ' selected' : '') + '>' + _esc(w.name) + '</option>';
         }).join('');
     }
+    // 5.5: one <optgroup> per field / pad ("Alpha", "Alpha · Pad 1", "Pad 2"), then "Other wells" — only when a field or pad exists.
+    function _groupedOptHtml(reg) {
+        if (!_hasNodes(reg)) return _optHtml(reg.wells, reg.active);
+        var t = tree(), h = '', grp = function (label, ids) {
+            var ws = ids.map(function (id) { return _find(reg, id); }).filter(Boolean);
+            if (ws.length) h += '<optgroup label="' + _esc(label) + '">' + _optHtml(ws, reg.active) + '</optgroup>';
+        };
+        t.fields.forEach(function (f) { grp(f.name, f.wells); f.pads.forEach(function (p) { grp(f.name + ' · ' + p.name, p.wells); }); });
+        t.pads.forEach(function (p) { grp(p.name, p.wells); });
+        grp('Other wells', t.unassigned);
+        return h;
+    }
     function _paintSwitcher() {
         if (!_host || !_hasDoc) return;
         var reg = _readReg(), sel = _host.querySelector('#wts_well_select'), cp = _host.querySelector('#wts_well_copy_from');
-        if (sel) { sel.innerHTML = _optHtml(reg.wells, reg.active); sel.value = reg.active; }
+        if (sel) { sel.innerHTML = _groupedOptHtml(reg); sel.value = reg.active; }
         if (cp) {
             var others = reg.wells.filter(function (w) { return w.id !== reg.active; });
             cp.innerHTML = others.length ? _optHtml(others, null) : '<option value="">(no other well)</option>';
@@ -3946,8 +4325,10 @@
             if (e && e.detail && e.detail.page === 'clientinfo') {
                 var reg = _readReg(), w = _find(reg, reg.active), ciw = _cleanName(_ciActive().well);
                 if (!reg.virtual && w && ciw && /^Well \d+$/.test(w.name) && ciw !== w.name) {
+                    var was = w.name;
                     w.name = _uniqueName(reg, ciw, w.id);
-                    _writeReg(reg);
+                    // 5.5: journalled like a rename (no event, as in 5.3)
+                    if (_writeReg(reg)) _journal("Well '" + _an(was) + "' (" + w.id + ") renamed to '" + _an(w.name) + "' from Client & Well Info");
                 }
                 _paintSwitcher();
             }
@@ -3968,6 +4349,8 @@
     G.WTS_wells = {
         list: list, active: active, switchTo: switchTo, create: create, rename: rename, remove: remove,
         copyPage: copyPage, results: results, table: table, renderPage: renderPage, renderSwitcher: renderSwitcher, meta: meta,
+        tree: tree, addNode: addNode, renameNode: renameNode, removeNode: removeNode, move: move, siblings: siblings,
+        groupByClientField: groupByClientField,
         captureWell: captureWell,
         storeBusy: _storeBusy,
         loadWarnings: function () { return _loadWarnings.slice(); },
