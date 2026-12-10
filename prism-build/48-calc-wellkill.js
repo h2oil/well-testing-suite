@@ -761,7 +761,7 @@
         lab('wk_dk_curve', _curveLabel()); lab('wk_dk_gppg', _gppgLabel()); lab('wk_dk_ggpm', _ggpmLabel());
     }
     function _curveLabel() { return 'Pump curve: rate and maximum pressure per line (' + (_metric() ? 'L/min, kPa' : 'gpm, psi') + ')'; }
-    function _gppgLabel() { return 'Sensitivity densities, up to 10 (' + (_metric() ? 'kg/m³' : 'ppg') + ')'; }
+    function _gppgLabel() { return 'Sensitivity densities, up to 10 (' + (_metric() ? 'kg/L' : 'ppg') + ')'; }   // = the densityLiquid conversion of _lst (5.3 review)
     function _ggpmLabel() { return 'Sensitivity rates, up to 12 (' + (_metric() ? 'L/min' : 'gpm') + ')'; }
     function _lst(id) {
         var s = _str(id).replace(/;/g, ' ').trim(), cat = LIST_CATS[id][0], sys = _sysNow();
@@ -830,6 +830,8 @@
     function _paintDyn(r, x) {
         var res = _byId('wk_dkres'); if (!res) return;
         var P = function (v) { return _u(v, 'pressure', 0, 'psi'); }, Q = function (v) { return _u(v, 'liquidRateSmall', 1, 'gpm', 0); };
+        var D3 = function (v) { return _u(v, 'lengthSmall', 3, 'in', 1); };
+        var QV = function (kk) { return _metric() ? _fmt(kk.gpm * 0.003785411784, 3) + ' m³/min' : _fmt(kk.bpm, 2) + ' bbl/min'; };
         var h = '';
         if (x.rheoWarn) h += _warn(_esc(x.rheoWarn));
         if (!r || !r.ok) {
@@ -839,8 +841,8 @@
         var inp = x.input, k = r.minRate, m = r.atMin;
         var v = '';
         if (r.dead0) v += _ok('At ' + _ppgMet(inp.kill_ppg) + ' the static column alone holds the reservoir: no kill rate is needed.');
-        else if (k) v += _ok('Minimum kill rate ' + Q(k.gpm) + ' (' + _fmt(k.bpm, 2) + ' bbl/min) with ' + _ppgMet(inp.kill_ppg) + ' kill fluid.');
-        else v += _bad('No rate up to 20,000 gpm kills the well with this fluid.');
+        else if (k) v += _ok('Minimum kill rate ' + Q(k.gpm) + ' (' + QV(k) + ') with ' + _ppgMet(inp.kill_ppg) + ' kill fluid.');
+        else v += _bad('No rate up to ' + Q(20000) + ' kills the well with this fluid.');
         if (m && m.pumpOk === true) v += _ok('The pump delivers the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pMaxPump) + ' available.');
         else if (m && m.pumpOk === false) v += _bad('The pump cannot deliver the kill rate: ' + P(m.pPump) + ' needed' + (m.pMaxPump != null ? ', ' + P(m.pMaxPump) + ' available' : '') + '.');
         else if (m && m.pPump != null) v += _warn('No pump-curve data at the kill rate.');
@@ -848,17 +850,21 @@
         if (r.frac && r.frac.shoe) v += r.frac.shoe.ok ? _ok('Shoe pressure ' + P(r.frac.shoe.p) + ' below its fracture limit (' + P(r.frac.shoe.limit) + ').') : _bad('Shoe pressure ' + P(r.frac.shoe.p) + ' above its fracture limit (' + P(r.frac.shoe.limit) + ').');
         var ms = (m && m.pPump != null) ? _maasp() : null;
         h += '<div class="rbox"><div class="rbox-title">Dynamic Kill</div>' +
-            (DK.pulled ? _row('Blowout path', 'Well Performance ' + _esc(DK.pulled.label || DK.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)') : _row('Blowout path', inp.path.kind === 'annulus' ? 'annulus ' + _fixed(inp.path.d2_in, 3) + ' × ' + _fixed(inp.path.d1_in, 3) + ' in' : 'pipe ' + _fixed(inp.path.d_in, 3) + ' in')) +
+            (DK.pulled ? _row('Blowout path', 'Well Performance ' + _esc(DK.pulled.label || DK.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)') : _row('Blowout path', inp.path.kind === 'annulus' ? 'annulus ' + D3(inp.path.d2_in) + ' × ' + D3(inp.path.d1_in) : 'pipe ' + D3(inp.path.d_in))) +
             _row('Static kill density', _ppgTriple(r.staticKill.ppg)) +
-            _row('Static kill density rounded up', _metric() ? _den(r.staticKill.ppgUp) : _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
+            _row('Static kill density rounded up', _metric() ? _ppgMet(r.staticKill.ppgUp) : _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
             _row('Kill fluid hydrostatic', P(r.hyd_psi)) +
-            (k ? _row('Minimum kill rate', Q(k.gpm) + ' · ' + _fmt(k.bpm, 2) + ' bbl/min') + _row('Blowout path at the kill rate: regime / Reynolds number', String(k.regime || '—') + ' / ' + _fmt(k.nre, 0)) : '') +
+            (k ? _row('Minimum kill rate', Q(k.gpm) + ' · ' + QV(k)) + _row('Blowout path at the kill rate: regime / Reynolds number', String(k.regime || '—') + ' / ' + _fmt(k.nre, 0)) : '') +
             (m ? _row('BHP at the kill rate', P(m.bhp)) + (m.pPump != null ? _row('Pump pressure at the kill rate', P(m.pPump)) + _row('Hydraulic power', _u(m.hhp, 'power', 0, 'hp')) : '') +
                 (m.pMaxPump != null ? _row('Pump curve maximum at the kill rate', P(m.pMaxPump)) : '') : '') +
             (r.qMaxPump ? _row('Largest rate the pump delivers', Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + (r.qMaxPump.atEnd ? ' (end of the curve)' : '')) : '') +
             (ms ? ms.map(function (an) { return _row('Pump pressure against MAASP annulus ' + _esc(an.name), P(m.pPump) + ' vs ' + P(an.maasp_psi) + (m.pPump > an.maasp_psi ? ' — above' : ' — below')); }).join('') : '') +
             v;
-        (r.warnings || []).forEach(function (w) { if (w.code !== 'RTURB_NOTE') h += _warn(_esc(w.msg)); });
+        (r.warnings || []).forEach(function (w) {
+            if (w.code === 'RTURB_NOTE') return;
+            if (w.code === 'GRID_RANGE') { h += _warn('Sensitivity densities outside ' + _ppgMet(6) + ' … ' + _ppgMet(25) + ' and rates outside 0 … ' + Q(20000) + ' (or beyond the first 10 densities / 12 rates) are left out of the grid (' + w.n + ' entr' + (w.n === 1 ? 'y' : 'ies') + ').'); return; }
+            h += _warn(_esc(w.msg));
+        });
         if (r.grid && r.grid.length) {
             var rows = [];
             r.grid.forEach(function (g) { g.rows.forEach(function (row) { rows.push([_ppgMet(g.ppg), Q(row.gpm), P(row.bhp), P(row.margin), row.dead ? '✓' : '✗', row.pPump == null ? '—' : P(row.pPump), row.pumpOk == null ? 'no data' : (row.pumpOk ? '✓' : '✗'), row.fracOk == null ? '—' : (row.fracOk ? '✓' : '✗')]); }); });
@@ -880,8 +886,9 @@
         var cv = _byId('wk_dk_cv'); if (!cv || !cv.getContext || !r.grid || !r.grid.length) return;
         var ctx = cv.getContext('2d'); if (!ctx) return;
         var W = +cv.width || 560, H = +cv.height || 220, L = 48, Rm = 12, T = 12, B = 30;
+        var sys = _sysNow(), cq = function (v) { return _cv(v, 'liquidRateSmall', 'imperial', sys); }, cp = function (v) { return _cv(v, 'pressure', 'imperial', sys); };
         var xs = [], ys = [0];
-        r.grid.forEach(function (g) { g.rows.forEach(function (row) { if (_fin(row.margin)) { xs.push(row.gpm); ys.push(row.margin); } }); });
+        r.grid.forEach(function (g) { g.rows.forEach(function (row) { if (_fin(row.margin)) { xs.push(cq(row.gpm)); ys.push(cp(row.margin)); } }); });
         if (!xs.length) return;
         var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
         if (x1 <= x0) x1 = x0 + 1; if (y1 <= y0) y1 = y0 + 1;
@@ -894,10 +901,10 @@
         var cols = ['--accent', '--green', '--yellow', '--red', '--blue', '--purple'];
         r.grid.forEach(function (g, gi) {
             ctx.strokeStyle = col(cols[gi % cols.length], '#4a90e2'); ctx.lineWidth = 2; ctx.beginPath();
-            g.rows.forEach(function (row, k) { if (!_fin(row.margin)) return; if (k === 0) ctx.moveTo(X(row.gpm), Y(row.margin)); else ctx.lineTo(X(row.gpm), Y(row.margin)); });
+            g.rows.forEach(function (row, k) { if (!_fin(row.margin)) return; if (k === 0) ctx.moveTo(X(cq(row.gpm)), Y(cp(row.margin))); else ctx.lineTo(X(cq(row.gpm)), Y(cp(row.margin))); });
             ctx.stroke();
             ctx.fillStyle = ctx.strokeStyle; ctx.font = '11px sans-serif';
-            var last = g.rows[g.rows.length - 1]; if (last && _fin(last.margin)) ctx.fillText(_fixed(_metric() ? g.ppg * KGM3_PER_PPG : g.ppg, _metric() ? 0 : 1), Math.min(X(last.gpm) - 28, W - 40), Y(last.margin) - 4);
+            var last = g.rows[g.rows.length - 1]; if (last && _fin(last.margin)) ctx.fillText(_fixed(_metric() ? g.ppg * KGM3_PER_PPG : g.ppg, _metric() ? 0 : 1), Math.min(X(cq(last.gpm)) - 28, W - 40), Y(cp(last.margin)) - 4);
         });
         ctx.fillStyle = col('--text2', '#999'); ctx.font = '11px sans-serif';
         ctx.fillText('margin (' + (_metric() ? 'kPa' : 'psi') + ')', 2, 10);

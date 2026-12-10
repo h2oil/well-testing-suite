@@ -150,22 +150,26 @@
                 '<div class="fg-item" id="circ_pv_box" style="display:none"><label for="circ_pv">Plastic viscosity PV (cp)</label><input type="number" id="circ_pv" value="22" step="any" min="0"></div>' +
                 '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp">Yield point YP (dial units)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
               '</div></div>' +
+              // 5.3 review: the tabs switch only their own inputs; the shared geometry and both result boxes stay visible (reports / snapshots)
+              '<div id="circ_geom">' +
+                '<div class="fg">' +
+                  _sel('circ_tvdsrc', 'MD to TVD', [{ v: 'linear', t: 'Linear to the string bottom TVD' }, { v: 'model', t: 'Survey of the Well Performance well model' }], 'linear') +
+                  _fg('circ_tvd', 'String bottom TVD (ft)', '10000', ' min="0"') +
+                  _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"') +
+                '</div>' +
+                '<div style="overflow-x:auto;max-width:100%">' + s + h + '</div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-secondary" id="circ_take">Take the strings and survey from the Well Performance well model</button></div>' +
+                '<div id="circ_msg" class="rp-skip"></div>' +
+              '</div>' +
               '<div id="circ_t1">' +
                 '<div class="fg">' +
                   _sel('circ_mode', 'Direction', [{ v: 'forward', t: 'Forward (down the string, up the annulus)' }, { v: 'reverse', t: 'Reverse (down the annulus, up the string)' }], 'forward') +
                   _fg('circ_q', 'Circulation rate (gpm)', '84', ' min="0"') +
-                  _sel('circ_tvdsrc', 'MD to TVD', [{ v: 'linear', t: 'Linear to the string bottom TVD' }, { v: 'model', t: 'Survey of the Well Performance well model' }], 'linear') +
-                  _fg('circ_tvd', 'String bottom TVD (ft)', '10000', ' min="0"') +
                   _fg('circ_surf', 'Surface-line Δp (psi)', '0', ' min="0"') +
                   _fg('circ_tools', 'Tool Δp (psi)', '0', ' min="0"') +
-                  _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"') +
                   _fg('circ_frac', 'Fracture EMW at bottom, optional (ppg)', '', ' min="0"') +
                 '</div>' +
-                '<div style="overflow-x:auto;max-width:100%">' + s + h + '</div>' +
-                '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_calc">Calculate</button>' +
-                  '<button type="button" class="btn btn-secondary" id="circ_take">Take the strings and survey from the Well Performance well model</button></div>' +
-                '<div id="circ_msg" class="rp-skip"></div>' +
-                '<div id="circ_res" style="margin-top:12px"></div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_calc">Calculate</button></div>' +
               '</div>' +
               '<div id="circ_t2" style="display:none">' +
                 '<div class="fg">' +
@@ -175,8 +179,11 @@
                   _fg('circ_pore', 'Pore-pressure EMW, optional (ppg)', '', ' min="0"') +
                   _fg('circ_tfrac', 'Fracture EMW, optional (ppg)', '', ' min="0"') +
                 '</div>' +
-                '<div style="font-size:12px;color:var(--text2)">The string, hole, fluid, TVD and back pressure come from the Circulate tab.</div>' +
+                '<div style="font-size:12px;color:var(--text2)">The string, hole, fluid, TVD and back pressure are the inputs above.</div>' +
                 '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_scalc">Calculate</button></div>' +
+              '</div>' +
+              '<div id="circ_results">' +
+                '<div id="circ_res" style="margin-top:12px"></div>' +
                 '<div id="circ_sres" style="margin-top:12px"></div>' +
               '</div>' +
             '</div>';
@@ -270,6 +277,7 @@
         var mode = r.mode === 'forward' ? 'forward' : 'reverse';
         res.innerHTML = v +
             '<div class="rbox"><div class="rbox-title">Circulation, ' + mode + '</div>' +
+            _row('Circulation rate', _u(sp.q_gpm, 'liquidRateSmall', 1, 'gpm', 0)) +
             _row('Pump pressure', _p(r.pump_psi)) +
             _row('Bottom-hole pressure', _p(r.bhp_psi)) +
             _row('ECD at the string bottom (without back pressure)', _den(r.ecd_ppg)) +

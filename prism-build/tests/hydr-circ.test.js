@@ -18,6 +18,8 @@
 //   HC7 "Take the strings and survey from the Well Performance well model" on FIX.oilWell (tubing 2.441 / 2.875 in to 7,950 ft; no casing
 //       around the tubing → hole sections kept, with a ⚠; the kept hole row is used) and on a deviated model with casing (TVD from the survey).
 //   HC8 phone 390 px: section rows and tables scroll inside their own wrapper; the chart is at most 100 % wide.
+//   HC9 (5.3 review) the tabs switch only their own inputs: with ② Trip showing, the report has the circulation and surge / swab results,
+//       the shared geometry (string rows, TVD) and the circulation rate row; with ① showing, the surge / swab result stays in too.
 'use strict';
 
 const crypto = require('crypto');
@@ -257,7 +259,7 @@ module.exports = [
     wp: WP, opts: { hostPatches: ['v53'], viewport: { width: 390, height: 844 } },
     run(app, assert) {
       open(app); openCard(app);
-      const wrap = app.find('#circ_t1 > div[style*="overflow-x"]');
+      const wrap = app.find('#circ_geom > div[style*="overflow-x"]');
       assert.ok(wrap && /overflow-x:\s*auto/.test(wrap.getAttribute('style')) && /max-width:\s*100%/.test(wrap.getAttribute('style')), 'section rows scroll in their wrapper');
       const t = app.find('#circ_res table.dtable');
       assert.ok(t && /overflow-x:\s*auto/.test(t.parentNode.getAttribute('style')) && /max-width:\s*100%/.test(t.parentNode.getAttribute('style')), 'table wrapper');
@@ -265,6 +267,23 @@ module.exports = [
       app.click('circ_tab2'); app.flush(10);
       assert.ok(app.el('circ_t2').style.display !== 'none' && app.el('circ_sres').getAttribute('data-done') === '1', 'trip tab opens and calculates');
       assert.strictEqual(app.consoleErrors().length, 0, 'no console error: ' + app.consoleErrors().join(' | '));
+    },
+  },
+  {
+    name: 'HC9 report with ② Trip showing: circulation + surge / swab results, shared geometry and the rate row; with ① showing the surge result stays',
+    wp: WP, opts: P53,
+    run(app, assert) {
+      open(app); openCard(app); app.flush(10);
+      app.click('circ_tab2'); app.flush(10);
+      assert.ok(app.el('circ_t2').style.display !== 'none' && app.el('circ_t1').style.display === 'none', 'tab ② showing');
+      const t2 = JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }));
+      assert.ok(/Circulation, forward/.test(t2), 'circulation result in the report on tab ②');
+      assert.ok(/Surge \/ swab/i.test(t2), 'surge / swab result in the report');
+      assert.ok(/String bottom TVD/.test(t2) && /Bottom MD/.test(t2), 'shared geometry inputs in the report');
+      assert.ok(/Circulation rate/.test(t2), 'the circulation rate travels with its result');
+      app.click('circ_tab1'); app.flush(10);
+      const t1 = JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }));
+      assert.ok(/Circulation, forward/.test(t1) && /Surge \/ swab/i.test(t1), 'both results on tab ①');
     },
   },
 ];

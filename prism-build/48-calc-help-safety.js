@@ -219,7 +219,7 @@ refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposu
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
 }),
-wellkill: Gd('wellkill', '6778cc64', 'wk_', {
+wellkill: Gd('wellkill', '02d62a33', 'wk_', {
 keywords: ['bullhead', 'brine'],
 notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up', '^wk_(dk_\\w+|rh_fluid)$~Dynamic Kill card (the steps); the project fluid'],
 purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
@@ -254,7 +254,7 @@ refs: [{ std: 'API RP 59', note: 'well control' }, { std: 'API RP 13J', note: 'b
 related: ['complfluids', 'casing'],
 shots: [Sh('view', 'both', 'Well Kill input cards', '', ['#wk_pres~1']), Sh('res', 'desktop', 'Kill Fluid box', RES, [], { target: '#wk_res .rbox' })]
 }),
-complfluids: Gd('complfluids', '50a7a3fd', 'cmf_', {
+complfluids: Gd('complfluids', '00a0555f', 'cmf_', {
 keywords: ['cement', 'slurry'],
 notDocumented: ['calc~step 3', 'bcalc~step 5', '^cmf_rh_\\w+$~Fluid Rheology card (the step)'],
 purpose: 'Neat cement slurry water, yield, sacks and volumes, and the density of a blend of two clear brines.',

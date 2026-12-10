@@ -6,6 +6,7 @@
 //   WKD3 DK-3 pump pressure, HHP, pump curve at q_min and the largest pump rate; the curve reads "no data" outside its points
 //   WKD4 DK-4 sensitivity grid margins; the shoe check (hand arithmetic)
 //   WKD5 a vertical one-segment path equals the single conduit; a WTS_wp_well annulus segment (id + area) gives back d2 / d1
+//   WKD8 (5.3 review) the injection point above the path bottom (hand-off geometry): p_pump is a balance at TVD_inj
 //   WKD6 refusals: MISSING_ENGINE with the Wave-0 hydraulics stub, bad input, the label / verified:false, the methods register entry
 //
 // WTS_hydraulics: while 49-calc-hydraulics.js is the Wave-0 stub (lane 5.3/L1 builds it in parallel) the tests load the contract double
@@ -141,6 +142,24 @@ module.exports = [
       const e = D.compute(app.toWin(base({ path: { kind: 'annulus', rough_in: 0.0018, segments: [{ md0: 12000, md1: 0, tvd0: 10000, tvd1: 0, kind: 'annulus', d2_in: 6.276, d1_in: 3.5 }] } })));
       assert.ok(e.minRate.gpm < a.minRate.gpm, 'longer MD, same TVD → less rate needed');
       near(assert, e.hyd_psi, DK.DK2.hyd_psi, 'gravity on TVD', 1e-9);
+    },
+  },
+  {
+    name: 'WKD8 tail above the perforations: p_pump = BHP − 0.052·ρ·TVD + Δp_inj − Δp_path(below TVD_inj) = 3,616.1 psi at q_min 540.07 gpm (5.3 review, R-DK2)',
+    wp: WP,
+    opts: HD.opts(),
+    run(app, assert) {
+      const D = app.win.WTS_wk_dynamic;
+      const segs = [{ md0: 10000, md1: 9500, tvd0: 10000, tvd1: 9500, kind: 'pipe', d_in: 6.276 }, { md0: 9500, md1: 0, tvd0: 9500, tvd1: 0, kind: 'annulus', d2_in: 6.276, d1_in: 3.5 }];
+      const inj = { kind: 'pipe', d_in: 2.992, rough_in: 0.0018, md_ft: 9500, tvd_ft: 9500 };
+      const r = D.compute(app.toWin(base({ path: { kind: 'annulus', rough_in: 0.0018, segments: segs }, inj, grid: { ppg: [9.0], gpm: [540.0672703847958] } })));
+      assert.ok(r.ok, JSON.stringify(r.errors));
+      near(assert, r.minRate.gpm, 540.07, 'q_min');
+      near(assert, r.atMin.pPump, 3616.1, 'p_pump balanced at the tail');
+      // the old shorthand (BHP − 0.052·ρ·TVD_inj + Δp_inj) read 3,853.9 psi: the difference is the kill hydrostatic + friction of the 500 ft below the tail
+      const dpInj = r.atMin.pPump - (r.atMin.bhp - 0.052 * 9 * 10000);
+      assert.ok(dpInj > 3000 && r.atMin.pPump + 0.052 * 9 * 500 < 3853.9 && r.atMin.pPump + 0.052 * 9 * 500 > 3845, 'hydrostatic 234 psi + a few psi of casing friction below the tail');
+      near(assert, r.grid[0].rows[0].pPump, r.atMin.pPump, 'grid uses the same balance', 1e-6);
     },
   },
   {

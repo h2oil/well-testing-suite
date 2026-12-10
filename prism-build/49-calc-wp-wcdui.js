@@ -63,12 +63,13 @@
         var p = P(), R = _rec(), M = p && p.ST && p.ST.M ? p.ST.M : _model(), ap = _appl(M);
         var rows = PATHS.map(function (k) {
             var x = R.paths[k] || {};
-            var extra = k === 'openhole' ? '<div class="wpw-oh">' +
+            var extra = k === 'openhole' ? '<div class="wpw-oh" style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center">' +
                 '<label for="wpv_wcd_hole">Hole size (' + _esc(_lab(p, 'lengthSmall', 'in')) + ')</label><input id="wpv_wcd_hole" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.holeId_in, 'lengthSmall'))) + '">' +
                 '<label for="wpv_wcd_shoe">Shoe MD (' + _esc(_lab(p, 'length', 'ft')) + ')</label><input id="wpv_wcd_shoe" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.shoeMd, 'length'))) + '">' +
-                '<label for="wpv_wcd_ohr">Open-hole roughness (' + _esc(_lab(p, 'lengthSmall', 'in')) + ', blank = 0.06 in)</label><input id="wpv_wcd_ohr" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.rough_in, 'lengthSmall'))) + '"></div>' : '';
-            return '<tr><td><label for="wpv_wcd_on_' + k + '"><input type="checkbox" id="wpv_wcd_on_' + k + '"' + (x.on ? ' checked' : '') + '> ' + _esc(PATH_T[k]) + '</label>' + extra + '</td>' +
-                '<td><input id="wpv_wcd_w_' + k + '" type="number" step="any" min="0" max="1" inputmode="decimal" aria-label="' + _esc('Weight of the ' + k + ' path') + '" value="' + _esc(_show(x.w)) + '"></td></tr>';
+                '<label for="wpv_wcd_ohr">Open-hole roughness (' + _esc(_lab(p, 'lengthSmall', 'in')) + ', blank = ' + _esc(_show(_dv(p, 0.06, 'lengthSmall'))) + ' ' + _esc(_lab(p, 'lengthSmall', 'in')) + ')</label><input id="wpv_wcd_ohr" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.rough_in, 'lengthSmall'))) + '"></div>' : '';
+            return '<tr><td><label for="wpv_wcd_on_' + k + '"><input type="checkbox" id="wpv_wcd_on_' + k + '"' + (x.on ? ' checked' : '') + '> ' + _esc(PATH_T[k]) + '</label></td>' +
+                '<td><input id="wpv_wcd_w_' + k + '" type="number" step="any" min="0" max="1" inputmode="decimal" aria-label="' + _esc('Weight of the ' + k + ' path') + '" value="' + _esc(_show(x.w)) + '"></td></tr>' +
+                (extra ? '<tr><td colspan="2">' + extra + '</td></tr>' : '');
         }).join('');
         var urows = KEYS.map(function (k) {
             var u = _unc(R, k), why = ap[k], cat = KEY_CAT[k];
@@ -77,7 +78,8 @@
             var ins = FIELDS.map(function (f) {
                 return '<td><input id="wpv_wcd_' + f + '_' + k + '" type="number" step="any" inputmode="decimal" aria-label="' + _esc(KEY_T[k] + ' ' + f) + '" value="' + _esc(_show(_dv(p, u[f], cat[0]))) + '"' + (why ? ' disabled' : '') + '></td>';
             }).join('');
-            return '<tr><td>' + _esc(KEY_T[k]) + ' <span class="wp-u">(' + _esc(_lab(p, cat[0], cat[1])) + ')</span>' + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
+            var ul = _lab(p, cat[0], cat[1]);
+            return '<tr><td>' + _esc(KEY_T[k]) + (ul ? ' <span class="wp-u">(' + _esc(ul) + ')</span>' : '') + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
         }).join('');
         return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist><div class="card-title">Worst-case discharge — inputs</div>' +
             '<div class="wp-hint">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +

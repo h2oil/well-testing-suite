@@ -390,7 +390,7 @@ newer. The iOS app does not need it.
 Then add a device with transport "Modbus TCP via WebSocket bridge", the device IP, port and unit
 id, and bridge URL `ws://127.0.0.1:8502`.
 
-Security defaults (bridge v1.2.2):
+Security defaults (bridge v1.2.3):
 
 - **Listens on this PC only** (`127.0.0.1`). Other machines cannot use it unless you set `--listen`.
 - **Any device IP is allowed by default.** List `--allow <ip>:<port>` targets to restrict it.

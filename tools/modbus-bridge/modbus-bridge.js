@@ -55,7 +55,7 @@ const net = require('net');
 const crypto = require('crypto');
 const fs = require('fs');
 
-const BRIDGE_VERSION = '1.2.2';
+const BRIDGE_VERSION = '1.2.3';   // 1.2.3: https://welltest.h2oil.co.uk is a built-in page origin (1.2.2 releases refuse it)
 const BRIDGE_NAME = 'wts-modbus-bridge';
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';     // RFC 6455 §1.3
 const MAX_ADU = 260;

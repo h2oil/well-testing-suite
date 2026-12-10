@@ -146,8 +146,10 @@
         function isDead(b) { return b >= pres * (1 - DEAD_TOL); }
         function pPump(q, b) {
             if (!ipcs) return null;
+            // balance at the injection depth (R-DK2, 5.3 review): p_pump = BHP − 0.052·ρ·TVD + Δp_inj − Δp_path(below TVD_inj)
             var r = q > 0 ? _dpOf(H, ipcs, q, rho, rh) : { dp: 0 }; if (!r) return null;
-            return b - HYD * rho * injTvd + r.dp;
+            var rb = q > 0 ? _dpOf(H, pcs, q, rho, rh, injTvd) : { dp: 0 }; if (!rb) return null;
+            return b - HYD * rho * tvd + r.dp - rb.dp;
         }
         function pShoe(q, b) { if (!shoe) return null; var r = q > 0 ? _dpOf(H, pcs, q, rho, rh, sTvd) : { dp: 0 }; return r ? b - HYD * rho * (tvd - sTvd) - r.dp : null; }
         function fracAt(q, b) {
@@ -197,6 +199,8 @@
         var G1 = _isObj(i.grid) ? i.grid : {};
         var gp = (Array.isArray(G1.ppg) ? G1.ppg : []).map(_num).filter(function (x) { return x != null && x >= 6 && x <= 25; }).slice(0, 10);
         var gq = (Array.isArray(G1.gpm) ? G1.gpm : []).map(_num).filter(function (x) { return x != null && x > 0 && x <= QHI; }).slice(0, 12);
+        var gDrop = (Array.isArray(G1.ppg) ? G1.ppg.length : 0) + (Array.isArray(G1.gpm) ? G1.gpm.length : 0) - gp.length - gq.length;
+        if (gDrop > 0) { var gw = _w('GRID_RANGE', 'Sensitivity entries outside 6 … 25 ppg / 0 … 20,000 gpm (or beyond the first 10 densities / 12 rates) are left out of the grid (' + gDrop + ').'); gw.n = gDrop; warnings.push(gw); }
         gp.forEach(function (d) {
             var sub = compute1(d);
             out.grid.push({ ppg: d, rows: gq.map(sub) });
@@ -205,7 +209,8 @@
             var hyd1 = HYD * d * tvd;
             return function (q) {
                 var r = _dpOf(H, pcs, q, d, rh), b1 = r ? pexit + hyd1 + r.dp : NaN, ri = ipcs ? _dpOf(H, ipcs, q, d, rh) : null;
-                var pp1 = (ipcs && ri) ? b1 - HYD * d * injTvd + ri.dp : null, pm1 = pmax(q), fOk = fg != null ? b1 <= HYD * fg * fTvd + 1e-9 : null;
+                var rbl = (ipcs && ri) ? _dpOf(H, pcs, q, d, rh, injTvd) : null;
+                var pp1 = (ipcs && ri && rbl) ? b1 - HYD * d * tvd + ri.dp - rbl.dp : null, pm1 = pmax(q), fOk = fg != null ? b1 <= HYD * fg * fTvd + 1e-9 : null;
                 if (fOk !== false && shoe && r) { var rs = _dpOf(H, pcs, q, d, rh, sTvd); if (rs) fOk = (b1 - HYD * d * (tvd - sTvd) - rs.dp) <= HYD * sfg * sTvd + 1e-9 && fOk !== false; }
                 return { gpm: q, bhp: b1, margin: b1 - pres, dead: b1 >= pres * (1 - DEAD_TOL), pPump: pp1, pMaxPump: pm1,
                          pumpOk: (pp1 != null && pm1 != null) ? pp1 <= pm1 + 1e-9 : null, fracOk: fOk };

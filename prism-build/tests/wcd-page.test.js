@@ -89,7 +89,7 @@ module.exports = [
     },
   },
   {
-    name: 'WCP3 storage: change() writes M.wcd, nothing in wts_page_wellperf; the render re-fill from M.wcd wins after a revisit; Metric input → psia stored',
+    name: 'WCP3 storage: change() writes M.wcd, nothing in wts_page_wellperf; the render re-fill from M.wcd wins after a revisit; Metric input → psia stored; Metric labels / open-hole row (5.3 review)',
     wp: WP,
     run(app, assert) {
       open(app);
@@ -115,6 +115,11 @@ module.exports = [
       assert.ok(Math.abs(kpa - 2800 * 6.894757) < 0.5, 'shown in kPa: ' + kpa);
       chg(app, 'wpv_wcd_hi_pr', 3400 * 6.894757293168361);
       assert.ok(Math.abs(W.WTS_wp_model.read().wcd.unc[0].hi - 3400) < 0.01, 'stored psia ' + W.WTS_wp_model.read().wcd.unc[0].hi);
+      // 5.3 review: Metric labels — the roughness default in the display unit, no empty "()" after Skin; open-hole inputs on their own row
+      const ohr = app.find('label[for="wpv_wcd_ohr"]').textContent;
+      assert.ok(/\(mm, blank = 1\.524 mm\)/.test(ohr) && !/\bin\)/.test(ohr), 'roughness default in mm: ' + ohr);
+      assert.ok(!/\(\s*\)/.test(app.el('wpv_wcd_card').textContent), 'no empty unit brackets');
+      assert.strictEqual(app.el('wpv_wcd_hole').closest('td').getAttribute('colspan'), '2', 'open-hole inputs on their own full-width row');
       W.WTS_units.setSystem('imperial'); app.flush(30);
       // kmult / skin rows are off for the non-Darcy default IPR, with the VARS message
       open(app);

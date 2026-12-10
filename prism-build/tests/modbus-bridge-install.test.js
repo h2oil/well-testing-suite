@@ -750,6 +750,15 @@ module.exports = [
         ctl = openGuide(app, dev('ws://127.0.0.1:' + port));
         r = await check(ctl); t = text(app.el('mbc_guide_check'));
         assert.strictEqual(r.refused, 'origin'); assert.includes(t, 'saved copy (file://)'); assert.includes(t, '--origin null');
+        // 4b. (5.3 review) the hosted app against an older bridge that refuses it (1.2.2 releases): "update the bridge" comes first
+        Object.assign(L, { origin: 'https://welltest.h2oil.co.uk', protocol: 'https:', host: 'welltest.h2oil.co.uk', hostname: 'welltest.h2oil.co.uk' });
+        ctl = openGuide(app, dev('ws://127.0.0.1:' + port));
+        app.win.fetch = () => Promise.resolve({ status: 403, ok: false, json: () => Promise.resolve({ error: 'origin' }) });
+        r = await check(ctl); t = text(app.el('mbc_guide_check'));
+        assert.strictEqual(r.refused, 'origin');
+        assert.match(t, /A current bridge \(v1\.2\.3\) accepts this origin by default, so this bridge is an older version: update it/);
+        assert.includes(t, '--origin https://welltest.h2oil.co.uk');
+        assert.strictEqual(require(path.join(TOOLS, 'modbus-bridge.js')).healthRefusal({}, 'https://welltest.h2oil.co.uk', '127.0.0.1:1'), null, 'the current bridge accepts it');
         // 5. a reply the page may not read at all (e.g. an older bridge, a blocked preflight): no-cors probe
         Object.assign(L, { origin: 'http://localhost:8080', protocol: 'http:', host: 'localhost:8080', hostname: 'localhost' });
         ctl = openGuide(app, dev('ws://127.0.0.1:' + port));

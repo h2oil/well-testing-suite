@@ -10571,7 +10571,7 @@ refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposu
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
 }),
-wellkill: Gd('wellkill', '6778cc64', 'wk_', {
+wellkill: Gd('wellkill', '02d62a33', 'wk_', {
 keywords: ['bullhead', 'brine'],
 notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up', '^wk_(dk_\\w+|rh_fluid)$~Dynamic Kill card (the steps); the project fluid'],
 purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
@@ -10606,7 +10606,7 @@ refs: [{ std: 'API RP 59', note: 'well control' }, { std: 'API RP 13J', note: 'b
 related: ['complfluids', 'casing'],
 shots: [Sh('view', 'both', 'Well Kill input cards', '', ['#wk_pres~1']), Sh('res', 'desktop', 'Kill Fluid box', RES, [], { target: '#wk_res .rbox' })]
 }),
-complfluids: Gd('complfluids', '50a7a3fd', 'cmf_', {
+complfluids: Gd('complfluids', '00a0555f', 'cmf_', {
 keywords: ['cement', 'slurry'],
 notDocumented: ['calc~step 3', 'bcalc~step 5', '^cmf_rh_\\w+$~Fluid Rheology card (the step)'],
 purpose: 'Neat cement slurry water, yield, sacks and volumes, and the density of a blend of two clear brines.',
@@ -11540,7 +11540,7 @@ bottomsup: {
 },
 
 casing: {
-  route: 'casing', reviewed: V, reviewedSrc: '6778cc64', units: 'dual',
+  route: 'casing', reviewed: V, reviewedSrc: '02d62a33', units: 'dual',
   keywords: ['annulus', 'capacity', 'drift', 'tubular'],
   purpose: 'Capacity and volume of casing, tubing and the annulus, from the shared tubular table.',
   what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],
@@ -14396,7 +14396,7 @@ pipesz: {
         lab('wk_dk_curve', _curveLabel()); lab('wk_dk_gppg', _gppgLabel()); lab('wk_dk_ggpm', _ggpmLabel());
     }
     function _curveLabel() { return 'Pump curve: rate and maximum pressure per line (' + (_metric() ? 'L/min, kPa' : 'gpm, psi') + ')'; }
-    function _gppgLabel() { return 'Sensitivity densities, up to 10 (' + (_metric() ? 'kg/m³' : 'ppg') + ')'; }
+    function _gppgLabel() { return 'Sensitivity densities, up to 10 (' + (_metric() ? 'kg/L' : 'ppg') + ')'; }   // = the densityLiquid conversion of _lst (5.3 review)
     function _ggpmLabel() { return 'Sensitivity rates, up to 12 (' + (_metric() ? 'L/min' : 'gpm') + ')'; }
     function _lst(id) {
         var s = _str(id).replace(/;/g, ' ').trim(), cat = LIST_CATS[id][0], sys = _sysNow();
@@ -14465,6 +14465,8 @@ pipesz: {
     function _paintDyn(r, x) {
         var res = _byId('wk_dkres'); if (!res) return;
         var P = function (v) { return _u(v, 'pressure', 0, 'psi'); }, Q = function (v) { return _u(v, 'liquidRateSmall', 1, 'gpm', 0); };
+        var D3 = function (v) { return _u(v, 'lengthSmall', 3, 'in', 1); };
+        var QV = function (kk) { return _metric() ? _fmt(kk.gpm * 0.003785411784, 3) + ' m³/min' : _fmt(kk.bpm, 2) + ' bbl/min'; };
         var h = '';
         if (x.rheoWarn) h += _warn(_esc(x.rheoWarn));
         if (!r || !r.ok) {
@@ -14474,8 +14476,8 @@ pipesz: {
         var inp = x.input, k = r.minRate, m = r.atMin;
         var v = '';
         if (r.dead0) v += _ok('At ' + _ppgMet(inp.kill_ppg) + ' the static column alone holds the reservoir: no kill rate is needed.');
-        else if (k) v += _ok('Minimum kill rate ' + Q(k.gpm) + ' (' + _fmt(k.bpm, 2) + ' bbl/min) with ' + _ppgMet(inp.kill_ppg) + ' kill fluid.');
-        else v += _bad('No rate up to 20,000 gpm kills the well with this fluid.');
+        else if (k) v += _ok('Minimum kill rate ' + Q(k.gpm) + ' (' + QV(k) + ') with ' + _ppgMet(inp.kill_ppg) + ' kill fluid.');
+        else v += _bad('No rate up to ' + Q(20000) + ' kills the well with this fluid.');
         if (m && m.pumpOk === true) v += _ok('The pump delivers the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pMaxPump) + ' available.');
         else if (m && m.pumpOk === false) v += _bad('The pump cannot deliver the kill rate: ' + P(m.pPump) + ' needed' + (m.pMaxPump != null ? ', ' + P(m.pMaxPump) + ' available' : '') + '.');
         else if (m && m.pPump != null) v += _warn('No pump-curve data at the kill rate.');
@@ -14483,17 +14485,21 @@ pipesz: {
         if (r.frac && r.frac.shoe) v += r.frac.shoe.ok ? _ok('Shoe pressure ' + P(r.frac.shoe.p) + ' below its fracture limit (' + P(r.frac.shoe.limit) + ').') : _bad('Shoe pressure ' + P(r.frac.shoe.p) + ' above its fracture limit (' + P(r.frac.shoe.limit) + ').');
         var ms = (m && m.pPump != null) ? _maasp() : null;
         h += '<div class="rbox"><div class="rbox-title">Dynamic Kill</div>' +
-            (DK.pulled ? _row('Blowout path', 'Well Performance ' + _esc(DK.pulled.label || DK.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)') : _row('Blowout path', inp.path.kind === 'annulus' ? 'annulus ' + _fixed(inp.path.d2_in, 3) + ' × ' + _fixed(inp.path.d1_in, 3) + ' in' : 'pipe ' + _fixed(inp.path.d_in, 3) + ' in')) +
+            (DK.pulled ? _row('Blowout path', 'Well Performance ' + _esc(DK.pulled.label || DK.pulled.pathKey) + ' (' + inp.path.segments.length + ' segments)') : _row('Blowout path', inp.path.kind === 'annulus' ? 'annulus ' + D3(inp.path.d2_in) + ' × ' + D3(inp.path.d1_in) : 'pipe ' + D3(inp.path.d_in))) +
             _row('Static kill density', _ppgTriple(r.staticKill.ppg)) +
-            _row('Static kill density rounded up', _metric() ? _den(r.staticKill.ppgUp) : _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
+            _row('Static kill density rounded up', _metric() ? _ppgMet(r.staticKill.ppgUp) : _fixed(r.staticKill.ppgUp, 1) + ' ppg') +
             _row('Kill fluid hydrostatic', P(r.hyd_psi)) +
-            (k ? _row('Minimum kill rate', Q(k.gpm) + ' · ' + _fmt(k.bpm, 2) + ' bbl/min') + _row('Blowout path at the kill rate: regime / Reynolds number', String(k.regime || '—') + ' / ' + _fmt(k.nre, 0)) : '') +
+            (k ? _row('Minimum kill rate', Q(k.gpm) + ' · ' + QV(k)) + _row('Blowout path at the kill rate: regime / Reynolds number', String(k.regime || '—') + ' / ' + _fmt(k.nre, 0)) : '') +
             (m ? _row('BHP at the kill rate', P(m.bhp)) + (m.pPump != null ? _row('Pump pressure at the kill rate', P(m.pPump)) + _row('Hydraulic power', _u(m.hhp, 'power', 0, 'hp')) : '') +
                 (m.pMaxPump != null ? _row('Pump curve maximum at the kill rate', P(m.pMaxPump)) : '') : '') +
             (r.qMaxPump ? _row('Largest rate the pump delivers', Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + (r.qMaxPump.atEnd ? ' (end of the curve)' : '')) : '') +
             (ms ? ms.map(function (an) { return _row('Pump pressure against MAASP annulus ' + _esc(an.name), P(m.pPump) + ' vs ' + P(an.maasp_psi) + (m.pPump > an.maasp_psi ? ' — above' : ' — below')); }).join('') : '') +
             v;
-        (r.warnings || []).forEach(function (w) { if (w.code !== 'RTURB_NOTE') h += _warn(_esc(w.msg)); });
+        (r.warnings || []).forEach(function (w) {
+            if (w.code === 'RTURB_NOTE') return;
+            if (w.code === 'GRID_RANGE') { h += _warn('Sensitivity densities outside ' + _ppgMet(6) + ' … ' + _ppgMet(25) + ' and rates outside 0 … ' + Q(20000) + ' (or beyond the first 10 densities / 12 rates) are left out of the grid (' + w.n + ' entr' + (w.n === 1 ? 'y' : 'ies') + ').'); return; }
+            h += _warn(_esc(w.msg));
+        });
         if (r.grid && r.grid.length) {
             var rows = [];
             r.grid.forEach(function (g) { g.rows.forEach(function (row) { rows.push([_ppgMet(g.ppg), Q(row.gpm), P(row.bhp), P(row.margin), row.dead ? '✓' : '✗', row.pPump == null ? '—' : P(row.pPump), row.pumpOk == null ? 'no data' : (row.pumpOk ? '✓' : '✗'), row.fracOk == null ? '—' : (row.fracOk ? '✓' : '✗')]); }); });
@@ -14515,8 +14521,9 @@ pipesz: {
         var cv = _byId('wk_dk_cv'); if (!cv || !cv.getContext || !r.grid || !r.grid.length) return;
         var ctx = cv.getContext('2d'); if (!ctx) return;
         var W = +cv.width || 560, H = +cv.height || 220, L = 48, Rm = 12, T = 12, B = 30;
+        var sys = _sysNow(), cq = function (v) { return _cv(v, 'liquidRateSmall', 'imperial', sys); }, cp = function (v) { return _cv(v, 'pressure', 'imperial', sys); };
         var xs = [], ys = [0];
-        r.grid.forEach(function (g) { g.rows.forEach(function (row) { if (_fin(row.margin)) { xs.push(row.gpm); ys.push(row.margin); } }); });
+        r.grid.forEach(function (g) { g.rows.forEach(function (row) { if (_fin(row.margin)) { xs.push(cq(row.gpm)); ys.push(cp(row.margin)); } }); });
         if (!xs.length) return;
         var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
         if (x1 <= x0) x1 = x0 + 1; if (y1 <= y0) y1 = y0 + 1;
@@ -14529,10 +14536,10 @@ pipesz: {
         var cols = ['--accent', '--green', '--yellow', '--red', '--blue', '--purple'];
         r.grid.forEach(function (g, gi) {
             ctx.strokeStyle = col(cols[gi % cols.length], '#4a90e2'); ctx.lineWidth = 2; ctx.beginPath();
-            g.rows.forEach(function (row, k) { if (!_fin(row.margin)) return; if (k === 0) ctx.moveTo(X(row.gpm), Y(row.margin)); else ctx.lineTo(X(row.gpm), Y(row.margin)); });
+            g.rows.forEach(function (row, k) { if (!_fin(row.margin)) return; if (k === 0) ctx.moveTo(X(cq(row.gpm)), Y(cp(row.margin))); else ctx.lineTo(X(cq(row.gpm)), Y(cp(row.margin))); });
             ctx.stroke();
             ctx.fillStyle = ctx.strokeStyle; ctx.font = '11px sans-serif';
-            var last = g.rows[g.rows.length - 1]; if (last && _fin(last.margin)) ctx.fillText(_fixed(_metric() ? g.ppg * KGM3_PER_PPG : g.ppg, _metric() ? 0 : 1), Math.min(X(last.gpm) - 28, W - 40), Y(last.margin) - 4);
+            var last = g.rows[g.rows.length - 1]; if (last && _fin(last.margin)) ctx.fillText(_fixed(_metric() ? g.ppg * KGM3_PER_PPG : g.ppg, _metric() ? 0 : 1), Math.min(X(cq(last.gpm)) - 28, W - 40), Y(cp(last.margin)) - 4);
         });
         ctx.fillStyle = col('--text2', '#999'); ctx.font = '11px sans-serif';
         ctx.fillText('margin (' + (_metric() ? 'kPa' : 'psi') + ')', 2, 10);
@@ -14838,8 +14845,10 @@ pipesz: {
         function isDead(b) { return b >= pres * (1 - DEAD_TOL); }
         function pPump(q, b) {
             if (!ipcs) return null;
+            // balance at the injection depth (R-DK2, 5.3 review): p_pump = BHP − 0.052·ρ·TVD + Δp_inj − Δp_path(below TVD_inj)
             var r = q > 0 ? _dpOf(H, ipcs, q, rho, rh) : { dp: 0 }; if (!r) return null;
-            return b - HYD * rho * injTvd + r.dp;
+            var rb = q > 0 ? _dpOf(H, pcs, q, rho, rh, injTvd) : { dp: 0 }; if (!rb) return null;
+            return b - HYD * rho * tvd + r.dp - rb.dp;
         }
         function pShoe(q, b) { if (!shoe) return null; var r = q > 0 ? _dpOf(H, pcs, q, rho, rh, sTvd) : { dp: 0 }; return r ? b - HYD * rho * (tvd - sTvd) - r.dp : null; }
         function fracAt(q, b) {
@@ -14889,6 +14898,8 @@ pipesz: {
         var G1 = _isObj(i.grid) ? i.grid : {};
         var gp = (Array.isArray(G1.ppg) ? G1.ppg : []).map(_num).filter(function (x) { return x != null && x >= 6 && x <= 25; }).slice(0, 10);
         var gq = (Array.isArray(G1.gpm) ? G1.gpm : []).map(_num).filter(function (x) { return x != null && x > 0 && x <= QHI; }).slice(0, 12);
+        var gDrop = (Array.isArray(G1.ppg) ? G1.ppg.length : 0) + (Array.isArray(G1.gpm) ? G1.gpm.length : 0) - gp.length - gq.length;
+        if (gDrop > 0) { var gw = _w('GRID_RANGE', 'Sensitivity entries outside 6 … 25 ppg / 0 … 20,000 gpm (or beyond the first 10 densities / 12 rates) are left out of the grid (' + gDrop + ').'); gw.n = gDrop; warnings.push(gw); }
         gp.forEach(function (d) {
             var sub = compute1(d);
             out.grid.push({ ppg: d, rows: gq.map(sub) });
@@ -14897,7 +14908,8 @@ pipesz: {
             var hyd1 = HYD * d * tvd;
             return function (q) {
                 var r = _dpOf(H, pcs, q, d, rh), b1 = r ? pexit + hyd1 + r.dp : NaN, ri = ipcs ? _dpOf(H, ipcs, q, d, rh) : null;
-                var pp1 = (ipcs && ri) ? b1 - HYD * d * injTvd + ri.dp : null, pm1 = pmax(q), fOk = fg != null ? b1 <= HYD * fg * fTvd + 1e-9 : null;
+                var rbl = (ipcs && ri) ? _dpOf(H, pcs, q, d, rh, injTvd) : null;
+                var pp1 = (ipcs && ri && rbl) ? b1 - HYD * d * tvd + ri.dp - rbl.dp : null, pm1 = pmax(q), fOk = fg != null ? b1 <= HYD * fg * fTvd + 1e-9 : null;
                 if (fOk !== false && shoe && r) { var rs = _dpOf(H, pcs, q, d, rh, sTvd); if (rs) fOk = (b1 - HYD * d * (tvd - sTvd) - rs.dp) <= HYD * sfg * sTvd + 1e-9 && fOk !== false; }
                 return { gpm: q, bhp: b1, margin: b1 - pres, dead: b1 >= pres * (1 - DEAD_TOL), pPump: pp1, pMaxPump: pm1,
                          pumpOk: (pp1 != null && pm1 != null) ? pp1 <= pm1 + 1e-9 : null, fracOk: fOk };
@@ -34568,22 +34580,26 @@ pipesz: {
                 '<div class="fg-item" id="circ_pv_box" style="display:none"><label for="circ_pv">Plastic viscosity PV (cp)</label><input type="number" id="circ_pv" value="22" step="any" min="0"></div>' +
                 '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp">Yield point YP (dial units)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
               '</div></div>' +
+              // 5.3 review: the tabs switch only their own inputs; the shared geometry and both result boxes stay visible (reports / snapshots)
+              '<div id="circ_geom">' +
+                '<div class="fg">' +
+                  _sel('circ_tvdsrc', 'MD to TVD', [{ v: 'linear', t: 'Linear to the string bottom TVD' }, { v: 'model', t: 'Survey of the Well Performance well model' }], 'linear') +
+                  _fg('circ_tvd', 'String bottom TVD (ft)', '10000', ' min="0"') +
+                  _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"') +
+                '</div>' +
+                '<div style="overflow-x:auto;max-width:100%">' + s + h + '</div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-secondary" id="circ_take">Take the strings and survey from the Well Performance well model</button></div>' +
+                '<div id="circ_msg" class="rp-skip"></div>' +
+              '</div>' +
               '<div id="circ_t1">' +
                 '<div class="fg">' +
                   _sel('circ_mode', 'Direction', [{ v: 'forward', t: 'Forward (down the string, up the annulus)' }, { v: 'reverse', t: 'Reverse (down the annulus, up the string)' }], 'forward') +
                   _fg('circ_q', 'Circulation rate (gpm)', '84', ' min="0"') +
-                  _sel('circ_tvdsrc', 'MD to TVD', [{ v: 'linear', t: 'Linear to the string bottom TVD' }, { v: 'model', t: 'Survey of the Well Performance well model' }], 'linear') +
-                  _fg('circ_tvd', 'String bottom TVD (ft)', '10000', ' min="0"') +
                   _fg('circ_surf', 'Surface-line Δp (psi)', '0', ' min="0"') +
                   _fg('circ_tools', 'Tool Δp (psi)', '0', ' min="0"') +
-                  _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"') +
                   _fg('circ_frac', 'Fracture EMW at bottom, optional (ppg)', '', ' min="0"') +
                 '</div>' +
-                '<div style="overflow-x:auto;max-width:100%">' + s + h + '</div>' +
-                '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_calc">Calculate</button>' +
-                  '<button type="button" class="btn btn-secondary" id="circ_take">Take the strings and survey from the Well Performance well model</button></div>' +
-                '<div id="circ_msg" class="rp-skip"></div>' +
-                '<div id="circ_res" style="margin-top:12px"></div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_calc">Calculate</button></div>' +
               '</div>' +
               '<div id="circ_t2" style="display:none">' +
                 '<div class="fg">' +
@@ -34593,8 +34609,11 @@ pipesz: {
                   _fg('circ_pore', 'Pore-pressure EMW, optional (ppg)', '', ' min="0"') +
                   _fg('circ_tfrac', 'Fracture EMW, optional (ppg)', '', ' min="0"') +
                 '</div>' +
-                '<div style="font-size:12px;color:var(--text2)">The string, hole, fluid, TVD and back pressure come from the Circulate tab.</div>' +
+                '<div style="font-size:12px;color:var(--text2)">The string, hole, fluid, TVD and back pressure are the inputs above.</div>' +
                 '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_scalc">Calculate</button></div>' +
+              '</div>' +
+              '<div id="circ_results">' +
+                '<div id="circ_res" style="margin-top:12px"></div>' +
                 '<div id="circ_sres" style="margin-top:12px"></div>' +
               '</div>' +
             '</div>';
@@ -34688,6 +34707,7 @@ pipesz: {
         var mode = r.mode === 'forward' ? 'forward' : 'reverse';
         res.innerHTML = v +
             '<div class="rbox"><div class="rbox-title">Circulation, ' + mode + '</div>' +
+            _row('Circulation rate', _u(sp.q_gpm, 'liquidRateSmall', 1, 'gpm', 0)) +
             _row('Pump pressure', _p(r.pump_psi)) +
             _row('Bottom-hole pressure', _p(r.bhp_psi)) +
             _row('ECD at the string bottom (without back pressure)', _den(r.ecd_ppg)) +
@@ -41301,7 +41321,7 @@ pipesz: {
     }
     function _rhShear(v) { return _u(v, 'shearStress', 3, 'lbf/100 ft²', 3); }   // a physical shear stress (22-units shearStress)
     function _rhYp(v) {      // a dial-unit yield point: ×1.0678 into lbf/100 ft², then shearStress (0.51126 Pa per dial unit), never the plain factor on the dial value
-        return _metric() ? _rhShear(v * 1.0678) : _fmt(v, 2) + ' lbf/100 ft² (dial)';
+        return _metric() ? _rhShear(v * 1.0678) : _fmt(v, 2) + ' dial units';   // 5.3 review: a unit the CSV / workbook Number|Unit split keeps
     }
     function _rhK(v) { return _u(v, 'consistency', 4, 'lbf·sⁿ/100 ft²', 4); }
     function _rhChart(fit) {
@@ -41331,7 +41351,7 @@ pipesz: {
         var rss = [['newtonian', 'Newtonian'], ['bingham', 'Bingham plastic'], ['powerLaw', 'Power law (pipe constants)'], ['hb', 'Herschel-Bulkley']].map(function (m) {
             var x = fit.rss[m[0]];
             var cf = _metric() && G.WTS_units && G.WTS_units.convertCategory ? G.WTS_units.convertCategory(1, 'shearStress', 'imperial', 'metric') : 1;
-            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * cf * cf, 3) + ' Pa²' : _fmt(x, 3) + ' (lbf/100 ft²)²')];
+            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * cf * cf, 3) + ' Pa²' : _fmt(x, 3) + ' lbf²/10⁴ ft⁴')];
         });
         res.innerHTML = v +
             '<div class="rbox"><div class="rbox-title">Rheology Fit</div>' +
@@ -79522,12 +79542,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var p = P(), R = _rec(), M = p && p.ST && p.ST.M ? p.ST.M : _model(), ap = _appl(M);
         var rows = PATHS.map(function (k) {
             var x = R.paths[k] || {};
-            var extra = k === 'openhole' ? '<div class="wpw-oh">' +
+            var extra = k === 'openhole' ? '<div class="wpw-oh" style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center">' +
                 '<label for="wpv_wcd_hole">Hole size (' + _esc(_lab(p, 'lengthSmall', 'in')) + ')</label><input id="wpv_wcd_hole" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.holeId_in, 'lengthSmall'))) + '">' +
                 '<label for="wpv_wcd_shoe">Shoe MD (' + _esc(_lab(p, 'length', 'ft')) + ')</label><input id="wpv_wcd_shoe" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.shoeMd, 'length'))) + '">' +
-                '<label for="wpv_wcd_ohr">Open-hole roughness (' + _esc(_lab(p, 'lengthSmall', 'in')) + ', blank = 0.06 in)</label><input id="wpv_wcd_ohr" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.rough_in, 'lengthSmall'))) + '"></div>' : '';
-            return '<tr><td><label for="wpv_wcd_on_' + k + '"><input type="checkbox" id="wpv_wcd_on_' + k + '"' + (x.on ? ' checked' : '') + '> ' + _esc(PATH_T[k]) + '</label>' + extra + '</td>' +
-                '<td><input id="wpv_wcd_w_' + k + '" type="number" step="any" min="0" max="1" inputmode="decimal" aria-label="' + _esc('Weight of the ' + k + ' path') + '" value="' + _esc(_show(x.w)) + '"></td></tr>';
+                '<label for="wpv_wcd_ohr">Open-hole roughness (' + _esc(_lab(p, 'lengthSmall', 'in')) + ', blank = ' + _esc(_show(_dv(p, 0.06, 'lengthSmall'))) + ' ' + _esc(_lab(p, 'lengthSmall', 'in')) + ')</label><input id="wpv_wcd_ohr" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.rough_in, 'lengthSmall'))) + '"></div>' : '';
+            return '<tr><td><label for="wpv_wcd_on_' + k + '"><input type="checkbox" id="wpv_wcd_on_' + k + '"' + (x.on ? ' checked' : '') + '> ' + _esc(PATH_T[k]) + '</label></td>' +
+                '<td><input id="wpv_wcd_w_' + k + '" type="number" step="any" min="0" max="1" inputmode="decimal" aria-label="' + _esc('Weight of the ' + k + ' path') + '" value="' + _esc(_show(x.w)) + '"></td></tr>' +
+                (extra ? '<tr><td colspan="2">' + extra + '</td></tr>' : '');
         }).join('');
         var urows = KEYS.map(function (k) {
             var u = _unc(R, k), why = ap[k], cat = KEY_CAT[k];
@@ -79536,7 +79557,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var ins = FIELDS.map(function (f) {
                 return '<td><input id="wpv_wcd_' + f + '_' + k + '" type="number" step="any" inputmode="decimal" aria-label="' + _esc(KEY_T[k] + ' ' + f) + '" value="' + _esc(_show(_dv(p, u[f], cat[0]))) + '"' + (why ? ' disabled' : '') + '></td>';
             }).join('');
-            return '<tr><td>' + _esc(KEY_T[k]) + ' <span class="wp-u">(' + _esc(_lab(p, cat[0], cat[1])) + ')</span>' + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
+            var ul = _lab(p, cat[0], cat[1]);
+            return '<tr><td>' + _esc(KEY_T[k]) + (ul ? ' <span class="wp-u">(' + _esc(ul) + ')</span>' : '') + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
         }).join('');
         return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist><div class="card-title">Worst-case discharge — inputs</div>' +
             '<div class="wp-hint">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +

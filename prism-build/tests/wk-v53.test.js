@@ -7,6 +7,8 @@
 //   WKV3 report: the wellkill report model with the Dynamic kill card closed (and the rheology select at Newtonian) equals the frozen page's
 //   WKV4 the Dynamic kill card: opens on wk_dk_on (.rp-skip removed), DK-2 / DK-3 numbers on the page, grid + canvas, WTS_state.wkdyn;
 //        autosave / restore of wk_dk_*; Metric (same canonical answer); phone width 375 px; "take the Well Performance worst case"
+//   WKV5 (5.3 review) Metric: the density list is typed in its labelled unit (kg/L = densityLiquid) and read back as ppg; out-of-range
+//        entries give a ⚠ instead of a silent empty grid; result rows show mm, m³/min, kg/m³ (no in / bbl/min / gpm)
 'use strict';
 
 const fs = require('fs');
@@ -187,6 +189,35 @@ module.exports = [
       W.WTS_units.setSystem('imperial'); app.flush(30); openPage(app);
       set(app, 'wk_dk_on', false); app.flush(10);
       assert.ok(app.el('wk_dkcard').classList.contains('rp-skip') && app.el('wk_dkres').innerHTML === '', 'closed again: out of the report');
+    },
+  },
+  {
+    name: 'WKV5 Metric dynamic kill: densities typed in the labelled kg/L read as ppg; out-of-range entries warned; diameters / rates / rounded-up density in metric units',
+    wp: WP,
+    opts: HD.opts(),
+    run(app, assert) {
+      openPage(app);
+      const W = app.win, DK = F.DK;
+      set(app, 'wk_dk_on', true); app.flush(10);
+      set(app, 'wk_cas', 'casing-7-26'); set(app, 'wk_tub', 'tubing-3.5-9.3'); set(app, 'wk_mu', 1.5); set(app, 'wk_rough', 0.0018);
+      set(app, 'wk_dk_tvd', 10000); set(app, 'wk_dk_pres', DK.p_res_psig); set(app, 'wk_dk_ppg', 9); app.flush(10);
+      W.WTS_units.setSystem('metric'); app.flush(30); openPage(app); app.flush(30);
+      const lab = app.find('label[for="wk_dk_gppg"]').textContent;
+      assert.ok(/\(kg\/L\)$/.test(lab.trim()), 'label = the densityLiquid metric unit: ' + lab);
+      set(app, 'wk_dk_gppg', '1.0785 1.1384'); set(app, 'wk_dk_ggpm', '1200 2400'); app.flush(10); W.calcWellKill(); app.flush(10);
+      const g = W.WTS_state.wkdyn.input.grid.ppg;
+      assert.ok(g.length === 2 && Math.abs(g[0] - 9.0) < 0.001 && Math.abs(g[1] - 9.5) < 0.001, 'kg/L → ppg: ' + JSON.stringify(g));
+      assert.strictEqual(W.WTS_state.wkdyn.result.grid.length, 2, 'grid kept');
+      const txt = app.el('wk_dkres').textContent;
+      assert.ok(/Sensitivity: kill density × rate/.test(txt), 'grid shown');
+      assert.ok(/annulus [\d.,]+ mm × [\d.,]+ mm/.test(txt), 'diameters in mm');
+      assert.ok(/m³\/min/.test(txt) && !/bbl\/min|\bgpm\b|\d in\b/.test(txt), 'no imperial rate / length text in Metric');
+      assert.ok(/rounded up\s*[\d,.]+ kg\/m³ \(10\.00 ppg\)/.test(txt), 'rounded-up row in kg/m³ like the static row');
+      // kg/m³ typed (the old label) → out of range: a ⚠ explains the missing grid
+      set(app, 'wk_dk_gppg', '1080 1140'); app.flush(10); W.calcWellKill(); app.flush(10);
+      assert.strictEqual(W.WTS_state.wkdyn.result.grid.length, 0);
+      assert.ok(/left out of the grid \(2 entries\)/.test(app.el('wk_dkres').textContent), 'warned: ' + app.el('wk_dkres').textContent.slice(0, 400));
+      W.WTS_units.setSystem('imperial'); app.flush(30);
     },
   },
 ];

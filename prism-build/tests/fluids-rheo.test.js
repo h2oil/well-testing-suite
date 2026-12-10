@@ -10,6 +10,7 @@
 //   FR4 the complfluids report model is identical to the frozen copy's with the card closed; opened, the fit enters the report; Metric shows YP
 //       at 0.51126 Pa per dial unit (12 → 6.135 Pa, not the plain shear-stress 5.746) and K in Pa·sⁿ.
 //   FR5 autosave / restore: the open state and the readings come back on a revisit and the fit is recalculated.
+//   FR6 (5.3 review) Imperial value strings keep the CSV / workbook Number|Unit split: YP "12.00 dial units", RSS "… lbf²/10⁴ ft⁴".
 'use strict';
 
 const fs = require('fs');
@@ -172,6 +173,20 @@ module.exports = [
       assert.strictEqual(app.el('cmf_rh_r3').value, '2');
       near(assert, rvNum(app, 'Herschel-Bulkley n'), n, 'same fit after the revisit', 0);
       near(assert, n, 3.32 * Math.log10((56 - 0) / (34 - 0)), 'θ3 = 2 → θy = 0 → HB n = the power-law n (hand)', 5e-6);
+    },
+  },
+  {
+    name: 'FR6 Imperial YP and RSS cells split into Number | Unit without losing the unit (dial units; lbf²/10⁴ ft⁴)',
+    wp: WP,
+    run(app, assert) {
+      open(app); openCard(app);
+      const W = app.win, yp = rvText(app, 'Bingham yield point YP');
+      assert.ok(/^12(\.00)? dial units$/.test(yp), 'YP in dial units: ' + yp);
+      const sp = W.WTS_resNumUnit(yp);
+      assert.ok(sp && Math.abs(sp.n - 12) < 1e-9 && sp.u === 'dial units', 'YP split: ' + JSON.stringify(sp));
+      const cells = app.findAll('#cmf_rh_res table.dtable td').map((x) => String(x.textContent).trim()).filter((x) => /lbf/.test(x));
+      assert.ok(cells.length >= 3, 'RSS cells with a unit: ' + cells.join(' | '));
+      cells.forEach((c) => { const r = W.WTS_resNumUnit(c); assert.ok(r && typeof r.n === 'number' && r.u === 'lbf²/10⁴ ft⁴', c + ' → ' + JSON.stringify(r)); });
     },
   },
 ];

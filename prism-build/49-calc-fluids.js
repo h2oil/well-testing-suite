@@ -439,7 +439,7 @@
     }
     function _rhShear(v) { return _u(v, 'shearStress', 3, 'lbf/100 ft²', 3); }   // a physical shear stress (22-units shearStress)
     function _rhYp(v) {      // a dial-unit yield point: ×1.0678 into lbf/100 ft², then shearStress (0.51126 Pa per dial unit), never the plain factor on the dial value
-        return _metric() ? _rhShear(v * 1.0678) : _fmt(v, 2) + ' lbf/100 ft² (dial)';
+        return _metric() ? _rhShear(v * 1.0678) : _fmt(v, 2) + ' dial units';   // 5.3 review: a unit the CSV / workbook Number|Unit split keeps
     }
     function _rhK(v) { return _u(v, 'consistency', 4, 'lbf·sⁿ/100 ft²', 4); }
     function _rhChart(fit) {
@@ -469,7 +469,7 @@
         var rss = [['newtonian', 'Newtonian'], ['bingham', 'Bingham plastic'], ['powerLaw', 'Power law (pipe constants)'], ['hb', 'Herschel-Bulkley']].map(function (m) {
             var x = fit.rss[m[0]];
             var cf = _metric() && G.WTS_units && G.WTS_units.convertCategory ? G.WTS_units.convertCategory(1, 'shearStress', 'imperial', 'metric') : 1;
-            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * cf * cf, 3) + ' Pa²' : _fmt(x, 3) + ' (lbf/100 ft²)²')];
+            return [m[1] + (fit.best === m[0] ? ' (best fit)' : ''), x == null ? 'no fit' : (_metric() ? _fmt(x * cf * cf, 3) + ' Pa²' : _fmt(x, 3) + ' lbf²/10⁴ ft⁴')];
         });
         res.innerHTML = v +
             '<div class="rbox"><div class="rbox-title">Rheology Fit</div>' +

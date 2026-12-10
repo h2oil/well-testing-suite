@@ -86,7 +86,7 @@ Then press **Check bridge** on the app's Modbus Config page.
 The tag must match `BRIDGE_VERSION` in `modbus-bridge.js`:
 
 ```
-git tag modbus-bridge-v1.2.2 && git push origin modbus-bridge-v1.2.2
+git tag modbus-bridge-v1.2.3 && git push origin modbus-bridge-v1.2.3
 ```
 
 The workflow builds `WTS-Modbus-Bridge-Setup.exe` on `windows-latest` (Node 22,
