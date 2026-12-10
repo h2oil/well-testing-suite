@@ -5,6 +5,15 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-10 — v5.3 review fixes (integrator, branch v53/int)
+
+Seven review findings fixed (docs/V5X-PLAN.md §5.3.15 "Review fixes" R5-1 … R5-7): dynamic kill pump pressure as a balance at the injection depth
+(hand-off geometry 3,853.9 → 3,616.1 psi; manual card unchanged), Metric Dynamic Kill density list label kg/L + a ⚠ for dropped grid entries +
+metric result texts and chart, Circulation hydraulics results always visible (report with either tab), Fluid Rheology YP / RSS units that keep the
+Number | Unit split, WCD inputs card Metric labels and open-hole row, Modbus bridge 1.2.3 (accepts https://welltest.h2oil.co.uk by default; the
+release tag modbus-bridge-v1.2.3 waits for the owner) with an "update the bridge" hint in Check bridge. reviewedSrc restamped (wellkill, casing,
+complfluids); modbus shots re-taken.
+
 ## 2026-12-05 — v5.3 release: Blowout, kill and hydraulics
 
 Integration of Wave 0 and the two 5.3 lanes (docs/V5X-PLAN.md §5.3; records §5.3.15) on c77ca82 (5.2 as merged), branch v53/int: v53/w0, then

@@ -2209,7 +2209,8 @@ bbl. Display goes through `WTS_units` (`_u` / tagged inputs). Dial readings are 
   - For ρ_k < ρ_s the minimum rate q_min solves Δp_path(q) = p_res − p_exit − 0.052·ρ_k·TVD (bisection 1 … 20,000 gpm, ≤ 200 halvings, |Δq| < 0.01 gpm).
   - Δp_path is one conduit (manual entry), or the sum over `WTS_wp_well.segmentsFor` segments when the path was pulled from WCD / the well model (friction on MD, gravity on TVD).
 - **R-DK2** pump pressure through an injection path (the test string out of its bottom, or a separate line):
-  - p_pump = BHP(q) − 0.052·ρ_k·TVD_inj + Δp_inj(q); hydraulic power HHP = p_pump·q / 1714.
+  - p_pump = BHP(q) − 0.052·ρ_k·TVD + Δp_inj(q) − Δp_path(q, below TVD_inj) (a balance at the injection depth; corrected in the 5.3 review, §5.3.15
+    R5-1 — the draft's BHP − 0.052·ρ_k·TVD_inj + Δp_inj holds only when the injection point is at the path bottom); hydraulic power HHP = p_pump·q / 1714.
   - Pump curve = points (q gpm, p_max psi), linear between them; outside the points it reads "no data". The largest rate the pump delivers solves p_pump(q) = p_max(q) (bisection).
   - Fracture checks: BHP(q) ≤ 0.052·fg·TVD at the perforations; at the shoe, p_shoe = BHP − 0.052·ρ_k·(TVD − TVD_shoe) − Δp_path(below shoe) ≤ 0.052·sfg·TVD_shoe.
 - **R-DK3** pressures are gauge, as on the bullhead page (`wk_pres` is psi with hydrostatics only). The hand-off from WCD converts
@@ -2895,6 +2896,33 @@ Owner decisions O53-1 … O53-8 at their defaults; the release title follows the
   Take the strings / Use the string volume / Trip) — no page error, NaN or horizontal scroll. Server tests not run (no server / 66-69 change; ACCT
   blocks byte-identical); build-live --out / --check ok (306 files); no new DB migration.
 - Kept: `tests/_v53-hyd-double.js` (used only while WTS_hydraulics is a stub). The three merge commits carry no trailer lines.
+
+##### Review fixes (integrator, 2026-12-10, branch `v53/int`)
+
+- **R5-1** `48-calc-wk-dynamic.js` R-DK2: the pump pressure is a balance at the injection depth, p_pump = BHP − 0.052·ρ_k·TVD + Δp_inj −
+  Δp_path(below TVD_inj) (`_dpOf(…, injTvd)`), also in the grid. With TVD_inj = TVD it is the old value (DK-3 3,639.1 psi unchanged); on the
+  hand-off geometry (tail at 9,500 ft above a 10,000 ft path, 6.276 in casing bore below, 9.0 ppg, 1.5 cp) q_min 540.07 gpm → 3,616.1 psi (was
+  3,853.9, 6.6 % high). wk-dynamic WKD8.
+- **R5-2** `48-calc-wellkill.js`: the Metric "Sensitivity densities" label is kg/L (= the densityLiquid conversion of the list; it said kg/m³);
+  the engine reports dropped grid entries (`GRID_RANGE`, count in `n`) and the page shows them in display units, so a list typed in the wrong
+  unit no longer empties the grid silently. wk-v53 WKV5.
+- **R5-3** `48-calc-wellkill.js` Metric results: path diameters in mm, the bbl/min companion as m³/min, the 20,000 gpm cap through the rate
+  unit, "rounded up" in kg/m³ like the row above, the margin chart drawn in kPa / L/min. WKV5.
+- **R5-4** `49-calc-circ.js`: the shared geometry (MD → TVD, TVD, back pressure, string / hole rows, Take …) sits above the tabs, the tabs switch
+  only their own inputs, and `#circ_res` / `#circ_sres` sit in one results area after both panes (the 5.2 integrity rule), so the report /
+  snapshot carries both results with either tab showing; the circulation result box has a "Circulation rate" row. hydr-circ HC9 (HC8 selector
+  → `#circ_geom`).
+- **R5-5** `49-calc-fluids.js`: Imperial YP "12.00 dial units" and RSS "… lbf²/10⁴ ft⁴", so the CSV / workbook Number | Unit split keeps the unit.
+  fluids-rheo FR6.
+- **R5-6** `49-calc-wp-wcdui.js`: open-hole roughness default in the display unit (1.524 mm), no empty "()" after Skin S, the open-hole inputs on
+  their own full-width row (phone). wcd-page WCP3.
+- **R5-7** bridge `BRIDGE_VERSION` 1.2.2 → **1.2.3** (no code change: 1.2.2 builds from `fe73272` refuse https://welltest.h2oil.co.uk, the only
+  release tag on the remote is `modbus-bridge-v1.2.0`, so installers from releases/latest refuse the hosted page). Round 10 rebuilt (pack
+  regenerated); Check bridge: a refusal of a built-in origin says the bridge is older and must be updated (modbus-bridge-install 4b). The tag
+  `modbus-bridge-v1.2.3` is **not pushed** — owner action (release workflow). Until then: add the origin to bridge-config.json or re-run the
+  installer with --origin / -Origin.
+- Help: reviewedSrc restamped (wellkill, casing `02d62a33`; complfluids `00a0555f`; text unchanged, re-read against the pages); modbus view /
+  sum / devs shots re-taken (structural fingerprint: the bundled bridge version), images 8,208,656 → 8,208,714 B (cap unchanged).
 
 ---
 
