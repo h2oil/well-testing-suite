@@ -11,6 +11,8 @@
 //        _zip65-v50.js zip() gives the bytes of the shipped 65 WTS_modbusBridgeSetup.zip and the fixture digests (F2, F2b).
 //   V5S8 (5.2 Wave 0, docs/V5X-PLAN.md §5.2.9 / §5.2.14) the 5.2 fixture tests/_v5x-52-shapes.js is pinned (SHA-256 of the LF text + VERSION),
 //        the same pin as v5x-52-shapes.test.js X52-1 (each fixture pinned twice: its release test and this shared list).
+//   V5S9 (5.3 Wave 0, docs/V5X-PLAN.md §5.3.9 / §5.3.15) the 5.3 fixture tests/_v5x-53-shapes.js (VERSION v5x-53-3) and the two frozen copies
+//        tests/_v53-frozen/48-calc-wellkill.js / 49-calc-fluids.js are pinned (the same pins as v53-shapes.test.js X53-1).
 //   V5S4 the Wave-0 wiring: Round-8 FILES carry the three new names in place, STATE_FIELDS / PRISM_KEYS carry design / matbal /
 //        rtaMatch, PRiSM_reportSectionsExtra is an array whose entries reach the PRiSM report model, the testlog row sits after wts.
 'use strict';
@@ -61,6 +63,12 @@ const NAMESPACES51 = {
 // 5.2 Wave 0 (2026-12-05; docs/V5X-PLAN.md §5.2.14 lists the corrections behind v5x-52-4).
 const PINS52 = {
   '_v5x-52-shapes.js': { version: 'v5x-52-4', sha256: '2e757342cf5ed254cb0d9ab3eb5941f0b122856d3baf4a90e7462626b172a54f' },
+};
+// 5.3 Wave 0 (2026-12-05; docs/V5X-PLAN.md §5.3.15 lists the corrections behind v5x-53-3; the frozen copies are the 5.2 tip c77ca82).
+const PINS53 = {
+  '_v5x-53-shapes.js': { version: 'v5x-53-3', sha256: 'e31f7e9cfec1d2bfa1dd5187f0ff20ad5e0a2d276ee879aaa751a3e4e62053d4' },
+  '_v53-frozen/48-calc-wellkill.js': { version: null, sha256: 'c1a40bbcedfaec8fbdb67f923b55cbb2778e21c933bb61c579febf725ca1c1ad' },
+  '_v53-frozen/49-calc-fluids.js': { version: null, sha256: '9d1cd36763fd63c3564e26cb839d9bff90027e845a1e97f048f3ec19ae7e2b6f' },
 };
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 
@@ -248,6 +256,21 @@ module.exports = [
       const hasFn = (o) => typeof o === 'function' || (o && typeof o === 'object' && Object.keys(o).some((k) => hasFn(o[k])));
       assert.ok(!hasFn(F), 'plain data');
       assert.strictEqual(F.ROUTE.key, 'integrity');
+    },
+  },
+  {
+    name: 'V5S9 the 5.3 fixture and the frozen wellkill / fluids copies are pinned (SHA-256 + VERSION; bump only through the lead, V5X-PLAN §5.3.15); plain data',
+    wp: WP,
+    opts: false,
+    run(app, assert) {
+      Object.keys(PINS53).forEach((f) => {
+        assert.strictEqual(sha(f), PINS53[f].sha256, f + ' changed: a contract change needs a §5.3.15 record, a VERSION bump and a new pin');
+        if (PINS53[f].version) assert.strictEqual(require(path.join(DIR, f)).VERSION, PINS53[f].version, f + ' VERSION');
+      });
+      const F = require(path.join(DIR, '_v5x-53-shapes.js'));
+      const hasFn = (o) => typeof o === 'function' || (o && typeof o === 'object' && Object.keys(o).some((k) => hasFn(o[k])));
+      assert.ok(!hasFn(F), 'plain data');
+      assert.strictEqual(F.STORAGE.rheoFluids, 'wts_rheo_fluids');
     },
   },
 ];

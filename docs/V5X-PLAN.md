@@ -237,7 +237,7 @@ and an assembler note at the head of each affected section repeats the rule.
 | XR-6 | Percentiles | 5.3 ships first and copies 35's `_pct` into `49-calc-wp-wcd.js` (source-text test WCD-PCT). 5.5 exposes 05's `_percentile` once as `PRiSM_percentile`. Both are type 7 on finite arrays; 5.3.x may switch wp-wcd to `PRiSM_percentile` only if WCD-PCT stays green. No other copy is allowed. |
 | XR-7 | Well-model keys | `TABLE_KEYS` grows by append only: 5.0 `integrity` (A52-1) → 5.3 `wcd` → 5.4 `plan`. A record without any of them validates and reads byte-identically (each release's identity test). |
 | XR-8 | Amendment A52-1 to 5.0 | 5.0 L5 also owns `49-calc-wp-model.js` for the `integrity` key (`TABLE_KEYS`, `validate()` delegate to `WTS_wp_integrity.validateRec`, 24 kB cap, round-trip test). Needed by 5.0 §3.5 itself; 5.2 asserts it at Wave 0 and blocks if missing (O52-9). |
-| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-4` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C8 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-1` (draft '5.3-w0'), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
+| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-4` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C8 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-3` (drafted as `v5x-53-1`; `v5x-53-2` was an intermediate Wave-0 pin, never branched from; Wave-0 corrections W0-C1 … C4 in §5.3.15), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
 | XR-11 | Audit kinds used by 5.4 | 5.4 adds no audit kind (and does not edit `49-calc-audit.js`): plan adopt / undo append kind `well` (added by 5.5) with the text "survey replaced by plan <hash8>" / "survey restored <hash8>" to the job journal. |
 | XR-10 | 5.2 nav tables | The 5.2 integrator adds `__NAV_HUBS.tubulars` and `'integrity'` in `__NAV_ORDER` as a data edit of the host, the same class as `RELEASE_NOTES`. If the owner holds V5-D10 strictly, the same two lines go into a 3-line idempotent `v52-nav-host-patch.js` applied after the v51 pair (XO-1). |
 
@@ -2058,7 +2058,7 @@ publish, perf-budget, sweeps ok; wts-sim-perf NOT green: 1.055 / 1.057 / 1.066 a
 
 ### 5.3 — Blowout, kill and test-string hydraulics
 
-> **Assembler note (cross-release consistency, §3.0):** XR-3: no 5.2 file is edited. XR-4: the `JOB_KEYS` line in `29-multiwell.js` precedes the 5.5 edits of that file. XR-5: `v53-patch.test.js` applies the 5.0 scripts, then the v51 pair, then v53. XR-6: the `_pct` copy is the only percentile copy until 5.5. XR-7: `wcd` is appended to `TABLE_KEYS` after the 5.0 `integrity` key. XR-9: fixture VERSION `v5x-53-1`.
+> **Assembler note (cross-release consistency, §3.0):** XR-3: no 5.2 file is edited. XR-4: the `JOB_KEYS` line in `29-multiwell.js` precedes the 5.5 edits of that file. XR-5: `v53-patch.test.js` applies the 5.0 scripts, then the v51 pair, then v53. XR-6: the `_pct` copy is the only percentile copy until 5.5. XR-7: `wcd` is appended to `TABLE_KEYS` after the 5.0 `integrity` key. XR-9: fixture VERSION `v5x-53-3` (drafted `v5x-53-1`; §5.3.15).
 
 > Status: revised plan section, 2026-12-04 (critic round 1 applied). Builds on the tree **after 5.2** (order 5.1 → 5.2 → 5.3,
 > WELL-DESIGN-PLAN §5 item 5). The 5.0 contracts (V5-PLAN §3) are taken as given: the `WTS_methods` queue (§3.5), `PRiSM_runAsync`
@@ -2160,7 +2160,7 @@ branch from the 5.2 integration tip and the frozen copies are taken there (W53-C
 `49-calc-wp-model.js` again (adding its keys after `wcd`) and may call `WTS_hydraulics` / `WTS_wp_wcd`. 5.3 edits no 5.1 / 5.2 file except the
 four named above.
 
-#### 5.3.5 Frozen contracts (`_v5x-53-shapes.js`, hash-pinned by `v53-shapes.test.js`)
+#### 5.3.5 Frozen contracts (`_v5x-53-shapes.js`, hash-pinned by `v53-shapes.test.js`; VERSION `v5x-53-3` since the Wave 0 — the corrections W0-C1 … C4 of §5.3.15 win over the text below)
 
 **Units.** Engines use field units: ppg, psi (gauge unless named `_psia`), ft, in, gal/min (gpm), cp, lbf/100 ft², lbf·sⁿ/100 ft², ft/min,
 bbl. Display goes through `WTS_units` (`_u` / tagged inputs). Dial readings are dimensionless and untagged.
@@ -2209,7 +2209,8 @@ bbl. Display goes through `WTS_units` (`_u` / tagged inputs). Dial readings are 
   - For ρ_k < ρ_s the minimum rate q_min solves Δp_path(q) = p_res − p_exit − 0.052·ρ_k·TVD (bisection 1 … 20,000 gpm, ≤ 200 halvings, |Δq| < 0.01 gpm).
   - Δp_path is one conduit (manual entry), or the sum over `WTS_wp_well.segmentsFor` segments when the path was pulled from WCD / the well model (friction on MD, gravity on TVD).
 - **R-DK2** pump pressure through an injection path (the test string out of its bottom, or a separate line):
-  - p_pump = BHP(q) − 0.052·ρ_k·TVD_inj + Δp_inj(q); hydraulic power HHP = p_pump·q / 1714.
+  - p_pump = BHP(q) − 0.052·ρ_k·TVD + Δp_inj(q) − Δp_path(q, below TVD_inj) (a balance at the injection depth; corrected in the 5.3 review, §5.3.15
+    R5-1 — the draft's BHP − 0.052·ρ_k·TVD_inj + Δp_inj holds only when the injection point is at the path bottom); hydraulic power HHP = p_pump·q / 1714.
   - Pump curve = points (q gpm, p_max psi), linear between them; outside the points it reads "no data". The largest rate the pump delivers solves p_pump(q) = p_max(q) (bisection).
   - Fracture checks: BHP(q) ≤ 0.052·fg·TVD at the perforations; at the shoe, p_shoe = BHP − 0.052·ρ_k·(TVD − TVD_shoe) − Δp_path(below shoe) ≤ 0.052·sfg·TVD_shoe.
 - **R-DK3** pressures are gauge, as on the bullhead page (`wk_pres` is psi with hydrostatics only). The hand-off from WCD converts
@@ -2611,6 +2612,327 @@ from the guides' current sizes and the 5.0 testlog draft rate:
 - Tool-joint losses (enter them as tool Δp).
 - A WCD regulatory report format.
 
+#### 5.3.15 Records
+
+##### Wave 0 (lead, 2026-12-05, branch `v53/w0` from `c77ca82` = 5.2 as merged)
+
+Owner decisions: O53-1 … O53-8 are taken at their defaults (§5.3.13). O53-4: no reference document is in the repo, so no "(title to confirm)" citation
+was confirmed; those titles stay author + year in METHODS (the lanes write none from memory). Owner decision on memory (2026-12-05): `help-shots.test.js`
+may be run as split runs (its `--check` run alone) when the full run is killed by the container memory limit; the 5.3 gates record which form ran.
+
+Delivered (§5.3.9 items 1–6):
+- **Fixture** `_v5x-53-shapes.js` **`v5x-53-1` → `v5x-53-3`** (`v5x-53-2` was an intermediate Wave-0 pin, never branched from), SHA-256 (LF)
+  `e31f7e9cfec1d2bfa1dd5187f0ff20ad5e0a2d276ee879aaa751a3e4e62053d4` (was
+  `3afe269b2170d0cd4e7b179db8f48217c1efd7048f2a2442799d920a6a72cdda`), pinned in `v53-shapes.test.js` X53-1 and `v5-shapes.test.js` V5S9. Every
+  engineering value was recomputed by an independent scratch script (136 checks at half a unit of the printed precision) and again inside the repo by
+  X53-2 (no engine): **all hold except EMW at bottom incl. back pressure** (W0-C2). HYD-NEWT-ID is anchored on the shipped code: `WTS_wellkill_compute`
+  bullhead friction at 84 and 31.5 gpm equals the hand R-NEWT pipe bit for bit (X53-3); `PRiSM_rng(1)` = standard mulberry32 = `MC.u`.
+- **Frozen copies** (5.2 tip `c77ca82`, self-tests kept; never edit): `prism-build/tests/_v53-frozen/48-calc-wellkill.js` SHA-256
+  `c1a40bbcedfaec8fbdb67f923b55cbb2778e21c933bb61c579febf725ca1c1ad` and `prism-build/tests/_v53-frozen/49-calc-fluids.js`
+  `9d1cd36763fd63c3564e26cb839d9bff90027e845a1e97f048f3ec19ae7e2b6f` (both identical to the shipped files; pinned in X53-1 and V5S9).
+- **Stubs** (5.1 pattern, Round 9, helper-module header, nothing queued in the methods register): `49-calc-hydraulics.js` (`WTS_hydraulics`:
+  `fitReadings`, `rheo`, `pipe`, `annulus`, `circulate`, `surgeSwab`, `METHODS: []`), `49-calc-circ.js` (`WTS_circUi.mount`, touches nothing; no
+  `window.calc*`), `48-calc-wk-dynamic.js` (`WTS_wk_dynamic.compute / fromWcd`), `49-calc-wp-wcd.js` (`WTS_wp_wcd.model / base / job / sample / pct`),
+  `49-calc-wp-wcdui.js` (`WTS_wellperf_ext.wcd`, merged into the extension host, **inert**: `stepHtml` / `resHtml` / `studies` null, `csv` / `notes` [],
+  `act` / `change` false). Each answers `{ok:false, code:'NOT_BUILT'}` and its name is in `window.__V5_STUBS` (`WTS_hydraulics`, `WTS_circUi`,
+  `WTS_wk_dynamic`, `WTS_wp_wcd`, `WTS_wellperf_ext.wcd`). Smoke: three stub-aware 5.3 checks (**357 → 360**).
+- **`22-units.js`** (Round 4): `shearStress` lbf/100 ft² ↔ Pa, `consistency` lbf·sⁿ/100 ft² ↔ Pa·sⁿ (factor 4.4482216152605 / 9.290304 =
+  0.47880259, the exact definitions; the plan's ×0.4788026 to 8 digits), `tripSpeed` ft/min ↔ m/min (×0.3048), appended at the end of `CATEGORIES`;
+  `unitTable()` is first-wins, so no older spelling changes category (`psi`, `kpa` checked) and the new spellings (`pa`, `ft/min`, `m/min`, …) did
+  not exist before. The two other readers of `unitTable()` are unchanged: `WTS_import.unit()` maps a 22-units hit only for its pressure / temperature /
+  rate / length categories (`unit('Pa')`, `detect()` and `map()` on a table with Pa, ft/min, m/min and lbf/100ft2 headers give identical results with
+  `22-units.js` at `c77ca82`), and the Test Data Sheet historian fill converts only a spelling of the target category (a Pa tag stays as recorded,
+  as before). import-engine, import-units, v5-w0-units, units-f47, units-sweep green.
+- **`29-multiwell.js`** (Round 6): `JOB_KEYS.wts_rheo_fluids = 1` (XR-4). `v53-scope.test.js` VS1–VS3: a new well and a switch keep the list (the 5.2
+  file would park it with the first well — the check bites); the project file carries it once at `modules.storage.keys` and restores it; a pre-5.3
+  project opens into byte-identical storage against the 5.2 tip.
+- **Host patch** `v53-host-patch.js` skeleton (`EDITS` empty, `ANCHOR_B1` exported; the HTML is not patched at Wave 0) + `v53-patch.test.js` V53P1–P3:
+  v53 after the five fixed patches and the v51 pair in either order gives the same HTML and is idempotent; the B1 anchor
+  `loadInputs('bottomsup',['bu_q','bu_vol']);` occurs once in the fully patched host, inside `renderBottomsUp`, and overlaps no other patch's find /
+  replace text; the planned B1 line applied in memory with the stub leaves Bottoms Up unchanged (2,400 BPD / 58 bbl → "34.8 minutes", "0:34:48",
+  same report model). Harness: `'v53'` appended to `HOST_PATCH_ORDER` (after the v51 pair); `v5-patches` V5P4 now checks the v51 pair right after
+  `v5-calc` instead of the last two entries.
+- **Names**: `v53-names.test.js` (the wellperf-names lists read from that file + an instrument-maker list in character codes, word-bounded so the
+  friction-factor name stays legal; the 5.3 files incl. the edited ones and the frozen copies; the "rotational viscometer" wording); the new 5.3
+  files appended to `v5-names` FILES.
+- Rounds 4, 6 and 9 rebuilt, www synced, `rebuild-check.js` ok.
+
+Corrections (each proven on the shipped tree):
+
+| # | Fixture key / rule | Was | Now | Why |
+|---|---|---|---|---|
+| W0-C1 | `STORAGE.wcdIdsPrefix` (+ new `STORAGE.wcdCardNoPersist`); §5.3.5 Storage, §5.3.7 page part, W53-C10 | ids `wpw_*`; "a copy may also land in `wts_page_wellperf` …, but `M.wcd` wins on render" | ids **`wpv_wcd_*`**; the WCD inputs card carries **`data-no-persist`** (the 5.0 `wpv_int_card` rule) | `49-calc-wellperf.js` hands a control to the extensions' `change()` / `input()` only when its id starts with `wpv_` (root listeners), and 5.3 may not edit that file: a `wpw_` control never reaches `change()` (X53-6, probed). The generic restore runs **after** the render and silently puts an autosaved value back, so without `data-no-persist` the stale page value beats the `M.wcd` re-fill after a revisit or a well switch (X53-6); with it the control is not autosaved and the re-fill wins |
+| W0-C2 | `ECD1.back200.emwBottom_ppg` | 10.6868 | **10.6869** | (200 + 5,200 + 157.168) / 520 = 10.68686; 10.6868 was the rounded ECD 10.3022 + 200/520. The only value of the fixture off by more than half a unit of its printed precision |
+| W0-C3 | new `EXIT_FLOOR` (R-W1, R-EXIT; budgets §5.3.7) | "exit at 0 psig" with the sonic rule on top | the exit pressure is the first value of the ladder 0, 5, 10, 15, 25, 50, 75, 100, 150, 200, 300, 500 psig whose solve **and** the next value's both have a stable operating point; above 0 the path is flagged `WCD_EXIT_FLOOR`; none in the ladder → the path does not flow (reason listed); R-EXIT may only raise it; ≤ 12 extra solves per path in `base` only. Monte Carlo samples reuse the base exit pressure; a sample with no stable root there climbs the ladder from the next value up (≤ 3 values, `sampleMaxClimb`) and is counted in `floorUp` (`WCD_FLOOR_UP`); only a sample with no stable value within the climb counts as failed (rate 0) | **W53-C1 fails**: on clones of `FIX.oilWell` / `FIX.gasWell` with the choke out (`VARS.thp.apply(M, 0)`), `flowline = []` and node `bottom`, `WTS_wp_system.solve` answers "Only statically unstable intersections" at 0 psig, and between 0 and the floor the answers alternate between that and "The outflow curve jumps across the inflow curve" (oil: 0 U, 5 D, 10 → 1,816 STB/d; gas: 0–15 U, 25 / 50 D, 75 → 15,078 Mscf/d). At the floor the exit Mach (v_sg / c from `WTS_gaspvt_state`) is only 0.10 (oil) / 0.47 (gas) while the acceleration term is 0.64–0.70 of the top gradient: the marcher's own kinetic term, not the sonic rule, sets the floor. The rate moves by ≈ 0.1 % between the floor and the next rung, so the floor costs little. `WTS_wp_check` accepts the clones (one info item). The sample rule: 16 clones per well (`PRiSM_rng(7)`; p̄r ×0.9–1.1, GOR / CGR / WC ×0.8–1.2) held at the base floor — oil 2 of 16 lose their stable root (discontinuity) and both recover at the next value (15 psig, 2,033 / 1,837 STB/d); gas 0 of 16. Counting them as rate 0 would pull P90 / P50 / the mean down (non-conservative for a worst case). X53-5 asserts a floor ≤ 100 psig on both wells and the recovery within the climb (the measured values are information) |
+| W0-C4 | R-PCT prose (no fixture change) | "a non-finite neighbour returns the finite one" | the copy follows the shipped `_pct` text: a non-finite neighbour returns the **nearer neighbour by position** (`pos − lo < 0.5` → lower, else upper), which may be the non-finite one; n = 1 → the value; empty → NaN | read from `35-rta-dca.js` l.126–134 and run (X53-3: `[1, ∞]` at 0.9 → ∞). WCD-PCT compares with the extracted source text, so the lane copies it whole |
+
+Re-checks W53-C1 … C10 on the 5.2 tree:
+
+| Re-check | Result | Consequence for the lanes |
+|---|---|---|
+| W53-C1 | **Fails** (W0-C3) | R-W1 uses the exit floor ladder; `base` budget + ≤ 12 solves per path; job budget + ≤ 3 solves per sample that lost its root at the floor |
+| W53-C2 | **Pass.** `WTS_gaspvt_state(sg, p, tF, yco2, yh2s, yn2)` (mole fractions) returns `{p, t, z, rho, M, Tpc, Ppc, k, kReal, cp, cpReal, c, muJT}`; c = 1,344 ft/s at 500 psia / 120 °F, γ 0.65; null below Tpr 1 or without the PVT library | R-EXIT reads `.c`; the fixture fluids carry `yCO2` / `yH2S` / `yN2` |
+| W53-C3 | Measured. vm harness (mean of 5): FIX.oilWell 43 ms, FIX.gasWell 48 ms per solve. Chromium (built page, median of 7 after a warm-up): oil 27.5 ms stored model / 24.0 ms WCD clone at the floor; gas 33.9 / 29.1 ms | default n = 200 kept: 600 solves ≈ 15–20 s in Chromium (budget 40 s), one solve per slice |
+| W53-C4 | **No change.** 5.2 edited none of `48-calc-wellkill.js`, `49-calc-fluids.js`, `49-calc-wp-model.js`, `29-multiwell.js`, `40-calc-tubulars.js` (`git log 70725a1..c77ca82` empty for each) | frozen copies = the 5.2 tip = the 5.0 / 4.x text |
+| W53-C5 | **Route confirmed.** `TABLE_KEYS` ends `…, dyn, integrity`; a write with only `wcd` is refused ("nothing to write (table keys: …)") and `validate()` drops unknown keys, so `wcd` needs `TABLE_KEYS` + `_wcdClean` + the `read()` line exactly as 5.0 did for `integrity` (A52-1). The model key is a well key: it travels in project files and follows a well switch | 5.3/L2 as planned; WCD-ID-1 |
+| W53-C6 | **Pass.** With the planned B1 line and a probe card, `mount` runs inside `renderBottomsUp` and the generic restore runs after it: `circ_*` controls are autosaved to `wts_page_bottomsup` (`{f:{circ_q, bu_q, bu_vol, circ_on}}`) and restored on a revisit; a re-render keeps one `#circ_root` when `mount` replaces it in place | restore-before-mount does not occur with B1; keep the card's own restore only as a fallback. The card must **not** carry `data-no-persist` (the generic autosave is its store) |
+| W53-C7 | **Pass.** `collectPageReport` models of `wellkill`, `complfluids`, `bottomsup` and `wellperf` are identical with the five stubs and the new units / JOB key against the 5.2 tip (sources build with the stub files absent and 22 / 29 at `c77ca82`) | lanes keep the cards closed / `.rp-skip` and `resHtml` empty until a run |
+| W53-C8 | **Pass.** `PRiSM_runAsync` kind `'study'` takes any Job `{step() → {done, progress?}, result(), cancel?()}` on the main thread (the file names 5.3 there). Rule A3: a new job of a kind aborts the running one of the same kind | a WCD run and a Studies-tab job abort each other; the WCD part says so or uses `ui().drive` |
+| W53-C9 | **Pass.** `R.traverse.profile[]` rows carry `md, tvd, inc, p (psia), t, hl, pattern, vm, vsl, vsg, rhoS, gradEl, gradF, gradAcc, ero, tHyd, te`; the top row is `md 0` with p = THP + 14.696; `R.surface.thp_psig / tht` | R-EXIT reads the traverse row (`vSrc:'traverse'`); the computed fallback stays for safety |
+| W53-C10 | **Different** (W0-C1): the generic autosave stores `wpv_*` ext controls unless the card is `data-no-persist`, and its restore wins over the render | `data-no-persist` on the WCD inputs card |
+
+Help budget (§5.3.11, measured on the 5.2 tip; no cap changed at Wave 0):
+- Text: 398,920 B raw of the 398.92 kB `SUM_CAP` (**0 B left**), 138,367 B gzip of 138.45 kB (83 B left). Per file: welltest 41,712 / 41,740 (28 left),
+  safety 35,201 / 35,210 (9), production 68,997 / 69,100 (103), start 24,340 / 24,340 (0).
+- **Per-guide serialised caps** (not in the §5.3.11 table): `wellkill` 6,144 B of its 6 kB cap (**0 left**), `complfluids` 4,668 of 6 kB, `bottomsup`
+  1,737 of 6 kB, `wellperf` 23,991 of `GUIDE_CAP_KB.wellperf` 23.5 kB (73 left). Under O53-1 the integrator raises `SUM_CAP` / `GZIP_CAP`, the four
+  per-file caps **and** `GUIDE_CAP_KB.wellkill` / `.wellperf` by exactly the measured need of the written text.
+- **reviewedSrc**: the guides are stamped with their page source hash — `wellkill` `c1a40bbc` (= the frozen copy), `complfluids` `9d1cd367` (= the frozen
+  copy), `bottomsup` `5beb6488` (host `renderBottomsUp` + `calcBottomsUp`, so B1 changes it), `wellperf` `246f4795` (only `49-calc-wellperf.js`; the
+  WCD files register no `key:'wellperf'`). The lanes' edits make the first three stale: the integrator re-stamps them with the help text.
+- Images: 8,180,962 B of 8,270,000 (no new shot, O53-1). Shots that may show a closed 5.3 card: `bottomsup` / `wellkill` / `complfluids` `view-p`
+  (accepted stale by default) and `wellperf` `sys-d` (step ⑤ System, gains the closed WCD inputs card).
+
+Gates at Wave 0:
+- `node --check` of the extracted main script; smoke **360 / 360** (the 5.0 stub warning lists the five 5.3 stubs); `rebuild-check.js` ok.
+- `accept-test --sources` (one process at a time, 4096 MB; help-content 6144 MB): v53-shapes 6 / 6, v53-scope 3 / 3, v53-patch 3 / 3, v53-names 1 / 1,
+  v5-shapes 9 / 9, v5-names 1 / 1, v5-patches 5 / 5; regressions v5-w0-units 6, import-engine 9, import-units 6, units-f47 12, units-sweep 8,
+  calc-registry 6, calc-wellkill 8, calc-review-pvt-wellkill 4, calc-g2 25, calc-disp-scale 9, calc-v31-sweep 6, calc-v5-minors 23, cheminj-page 9,
+  review-units-reports 5, report-snapshots 2, wp-integrity 7, wellperf-identity 10, wellperf-page 14, wellperf-v5 7, wellperf-shapes 4, v3-ux 16,
+  store-project 5, store-migrate 6, audit 6, sidebar-nav 9, int-v51 7, int-v52 5, v5x-52-shapes 6, help-content 8 — all green; v53-shapes also
+  6 / 6 with `--html`. `int-v5` 4 / 5: IV1 ("no Wave-0 stub left") is
+  **red by design** until both 5.3 lanes merge (release gate).
+- Hash pins: V5S1 (5.0), V5S6 (5.1), V5S8 (5.2) unchanged; V5S9 (5.3) new; `_wellperf-shapes.js`, `tests/_wp-v42/` and every other frozen fixture untouched.
+- Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `help-shots --check`,
+  `gui-sweep`, `ux-layout-check`, `wts3d-test`, server tests (no server change).
+
+##### 5.3/L1 — Hydraulics (lane, 2026-12-05, branch `v53/L1` from `v53/w0`)
+
+Built as planned (§5.3.6, K3a / K3b / K3c); owner decisions O53-1 … O53-8 at their defaults; fixture `v5x-53-3` untouched.
+- **`49-calc-hydraulics.js`** (`WTS_hydraulics` 1.0.0, data module, replaces the Wave-0 stub and leaves `__V5_STUBS`): `fitReadings`, `rheo`,
+  `pipe`, `annulus`, `circulate`, `surgeSwab` with the §5.3.5 shapes; R-DIAL, R-VEL, R-LAM (closed forms + Simpson-128 / bisection), R-NEWT (the
+  Newtonian pipe is the wellkill `_pipe` / `_fanning` copy, bit for bit — HYD-NEWT-ID), R-TURB, R-ECD, R-SURGE. `METHODS` (10 rows) also queued in
+  the 5.0 register (keys lower-cased there: `hydr.fit.powerlaw`, `hydr.bottomsup`, `hydr.surgeswab`); every row provisional or an assumption,
+  author + year only for the "(title to confirm)" works (O53-4). Test hook `_lam(geom, γN, τy, K, n, {simpson})`.
+- **`49-calc-circ.js`** (`WTS_circUi` 1.0.0 `mount` / `calc` / `surge` / `take` / `useVolume`, `window.calcCirc`, `window.calcCircSurge`): the
+  "Circulation hydraulics" card, tabs ① Circulate / ② Trip, three string rows + three hole / casing rows (bottom MD each; `WTS_tubulars`
+  selects), fluid Newtonian μ (default) / inline PV-YP (Bingham) / a saved fluid, MD → TVD linear or "Survey of the Well Performance well model",
+  "Take the strings and survey from the Well Performance well model", "Use the string volume above" (`applyCanonical` on `bu_vol`, then
+  `calcBottomsUp`), ECD profile chart, `WTS_state.hydraulics.{circulate, surge}`. Closed + `.rp-skip` until `circ_on`; ids `circ_*` only.
+- **`v53-host-patch.js`** `EDITS` = B1 (one step, `find` = `ANCHOR_B1`, appended marker + the planned mount line). Not applied to the committed
+  HTML (integrator); the page tests apply it in memory (`hostPatches:['v53']`).
+- **`49-calc-fluids.js`**: "Fluid Rheology" card after the brine card (ids `cmf_rh_*`, closed + `.rp-skip` until `cmf_rh_on`), fit rows, RSS table
+  with the best fit (information only), rheogram, the project list `wts_rheo_fluids` (Save as fluid / Load readings / Delete, ≤ 8, name ≤ 24,
+  escaped with a new local `_esc`, written with the `_lsSet` pattern of `49-calc-reptpl.js`), `window.calcRheology`, `WTS_complfluidsRheo`,
+  `WTS_state.hydraulics.fit`. The page's change listener sends `cmf_rh_*` to the card only, so a rheology edit never re-runs the cement / brine
+  calculation (FR3). Cement / brine engines, result boxes and `WTS_state.complfluids` deep-equal the frozen copy.
+
+Numbers (engine vs fixture, all within half a unit of the printed precision): HYD-FIT-1 PV 22, YP 12, τy 12.8136, n_p **0.719474**, K_p 0.408748,
+n_a 0.494936, K_a 1.428091, HB 2.1356 / 0.754449 / 0.309224; LAM-1 τw 21.87745 → 243.73 psi (Re_g 1,249.5); LAM-2 13.93526 → 155.250 psi; LAM-3
+15.14267 → 168.70 psi (Re_g 1,805.3); LAM-5 13.08895 → 157.168 psi, slot Bingham 19.45473 → 233.61, slot HB 10.84429 → 130.21; NA-1 NRe 1,207.76,
+0.00360970 psi/ft; NEWT-ID 84 gpm NRe 4,837.62 / f 0.0096020 / 182.76 psi (bit for bit with `WTS_wellkill_compute`, also at 31.5 gpm and on the
+casing below the packer); TURB-2 R-NEWT 0.0520000, R-TURB 0.0332925 (Re_g 122,777), ratio **0.64024**; ECD forward **10.302246**, reverse 10.298558,
+pump 312.418 psi; back pressure 200 → ECD 10.302246, EMW at bottom **10.686861** (W0-C2 10.6869), pump 512.418; bottoms-up 86.964 / 263.631 bbl,
+131.82 / 43.48 min; SURGE-1 v_ae 1.352090, τw 13.53058, Δp 162.471 psi, surge 10.312444 / swab 9.687556, v_max swab 36.5421 ft/min; HB Δp 135.140,
+surge EMW 10.259884.
+
+Deviations from the plan text (shipped code / honest closest):
+- n′ (R-TURB) is the ±1 % central difference taken on τw through the inverse map γN(τw) (two Simpson integrals, no re-solve) instead of on γN with
+  two more solves: the same derivative to O(δ²), and it keeps the HB laminar call at ≈ 0.24 ms (the γN form took ≈ 1.8 ms against the 1 ms budget).
+  A power law (τy = 0) takes n′ = n exactly.
+- The laminar end of the R-TURB blend is the friction factor of the exact laminar τw (pipe and annulus), not 16/Re_g / 24/Re_g; they agree within
+  1e-4 and the exact one keeps the laminar fixtures and a continuous blend (HF8).
+- Simpson bisection stops at |Δτw| < 1e-9·τw (plan), the closed-form Buckingham-Reiner bisection at 1e-12·τw (both ≤ 60 halvings).
+- `surgeSwab` takes an optional additive `sections:[{d2_in, d1_in, di_in?, L_ft}]` (Δp summed, each with its own v_ae; `vae` reported for the bottom
+  section) so the card can use its multi-section geometry; without it the frozen single-section form is unchanged (HS5 pins one section = single form).
+- `circulate` accepts a hole section deeper than the string (only the part above the string bottom is annulus); the trip tab reuses the circulate
+  geometry. `pipe` / `annulus` default roughness 0.0018 in when none is given (Newtonian only; the rheology models ignore it).
+- Restore-before-mount: W53-C6 holds (B1 mounts before the generic restore), so the fallback is only used on a second mount (values carried from the
+  old card, canonical) or a mount with no card on the page (the `wts_page_bottomsup` record read before tagging) — HC5.
+- Every `hydr.*` method row is registered `provisional` with `isDefault: false` (D17; the 5.2 precedent), including the Newtonian pipe / annulus
+  rows although Newtonian is the card's default fluid (no verified alternative exists); `hydr.ecd` / `hydr.bottomsUp` are `assumption` rows
+  (`isDefault: true`, definitions). HR6 asserts no provisional default. The Newtonian pipe result keeps `verified: null` (the shipped method).
+- The circulate `profile` is the annulus (formation-facing) side in both directions — reverse: ρ + (Δp_string + annulus friction below z)/(0.052·TVD(z));
+  both end at the bottom ECD (HC1). The chart is labelled "Annulus ECD (without back pressure)".
+- Shear stress and K are shown through the `shearStress` / `consistency` categories of 22-units; the dial-unit YP is ×1.0678 first, then
+  `shearStress` (12 → 6.135 Pa, FR4).
+
+Tests (34, each fails on `v53/w0` — checked by putting the four owned files back to the base and running the five files: 34 / 34 red):
+hydr-rheology 6 (HR1–HR6), hydr-flow 10 (HF1–HF10), hydr-surge 5 (HS1–HS5), hydr-circ 8 (HC1–HC8), fluids-rheo 5 (FR1–FR5).
+
+Gates (this branch; one process at a time, 4096 MB, help 6144 MB):
+- Round 9 rebuilt (LF), www synced; `node --check` of the extracted main script ok; smoke **360 / 360**; `rebuild-check.js` ok.
+- `--html`: the five lane files 34 / 34; v53-patch 3 / 3 (B1 is the planned edit), v53-names 1 / 1, v53-scope 3 / 3, methods-register 6 / 6,
+  d17-sprint 4 / 4, v5-shapes 9 / 9, v5-names 1 / 1, v5-patches 5 / 5, calc-wellkill 8, calc-review-pvt-wellkill 4, calc-g1 … g5 22 / 25 / 24 / 17 / 19,
+  calc-disp-scale 9, calc-v31-sweep 6, cheminj-page 9, units-f47 12, units-sweep 8, report-snapshots 2, review-units-reports 5, sidebar-nav 9,
+  calc-registry 6, v3-ux 16, help-page 11, help-guide-sync 6, help-course 6 — all green.
+- Expected reds (not this lane's files): **v53-shapes X53-4** "stubs queue no methods" — the assertion runs while the L2 page part is still a
+  stub and now sees the `hydr.*` rows this lane must register; it clears when 5.3/L2 merges (5 / 6 otherwise green). **int-v5 IV1** (stubs
+  `WTS_wk_dynamic`, `WTS_wp_wcd`, `WTS_wellperf_ext.wcd` left: L2). **help-content** 7 / 8: the `complfluids` guide is stale (reviewedSrc
+  `9d1cd367` → page source now `0499b60e`) and the `cmf_rh_*` controls are undocumented — the integrator documents them (or lists them in
+  `notDocumented`) and re-stamps; once B1 is applied the `bottomsup` guide goes stale the same way (`circ_*`).
+- `help-shots.js --check` run alone (owner memory decision, split form): 227 / 227 files, 8,180,962 B; 2 problems — `complfluids/view` d and p are
+  stale on the structural fingerprint (the closed card header); the integrator re-takes them with `--changed` or accepts them (O53-1 / §5.3.11; the
+  plan expected only `view-p`). `bottomsup` view shots will be stale the same way once B1 is applied.
+- `gui-sweep.js --route bottomsup,complfluids --workers 1` desktop and `--mobile` with B1 applied to the working copy (restored afterwards with
+  `git checkout`): 0 errors, 0 warnings, 1 cosmetic finding (complfluids Metric dual-unit cement / brine text, pre-existing). With the cards closed the
+  sweep reaches only their headers, so a Chromium script opened both cards at 1280 × 800 and 390 × 844: no page / console error, no horizontal page
+  scroll at 390 px, mount 4 ms, open + first calculation 16–20 ms (budget 100 ms, Chromium; not asserted in the vm), rheology fit 3 ms.
+- Budgets (container Node): HB laminar pipe / annulus ≈ 0.24 ms (≤ 1), turbulent ≤ 2 ms (HF10), circulate with 20 HB sections ≤ 40 ms (HC1), surge
+  table 12 speeds + 2 limits ≤ 60 ms (HS2).
+
+Checked against the post-integration tree (B1 applied to the working copy, then `git checkout`): hydr-circ, fluids-rheo, hydr-rheology green with
+`--html` and `--sources` (HC3 builds its "without the card" baseline with the harness `unpatchedHtml(['v53'])`). **v53-patch V53P3 goes red once
+B1 is on disk** ("planned line applied once in memory": it adds the planned line to `buildFromSources().html`, which then already carries it) — the
+lead's file, not edited here; suggested fix: start from `H.unpatchedHtml(['v53'])` instead of `buildFromSources().html`.
+
+For the integrator: apply `v53-host-patch.js --apply`; fix V53P3 as above; help text for the two cards (bottomsup, complfluids guides; the `cmf_rh_*` / `circ_*` ids);
+the shared-engine line in CLAUDE.md (`WTS_hydraulics`, the accepted Newtonian copy) and the R-TURB discontinuity in the known limitations.
+
+
+##### Lane 5.3/L2 — Blowout & kill (2026-12-05, branch `v53/L2` from `v53/w0`)
+
+Delivered (K1, K2, K3d; every method provisional, D17 — no default changed):
+- `49-calc-wp-wcd.js` **WTS_wp_wcd** `model / base / job / sample / pct` + `weighted`, `spec`, `LADDER`, `METHODS`: R-W1…W6 on a deep clone (the stored
+  model is never written; a frozen `WTS_wp_model.read()` model is accepted), the W0-C3 exit floor ladder (first rung whose solve and the next one's are
+  stable; `WCD_EXIT_FLOOR`; ≤ 12 solves per path), R-EXIT (traverse top row `vm`, `vSrc 'traverse'`, else q_g·B_g/A_top `'computed'`; Mach > 1 on a gas
+  path → THP bisection ≤ 30 solves, |Δ| < 0.5 psi, `sonic`; oil: `WCD_SONIC_OIL` warning only), R-MC (common random numbers, fixed key order, `none`
+  draws nothing, Box-Muller two uniforms), the sample rule (base exit pressure, climb ≤ 3 rungs → `floorUp`, else failed = 0), R-PCT copied whole from
+  35 `_pct`, R-WT, the sandface AOF (`R.I.aof`, else `WTS_wp_ipr.curve`), 20-bin histogram, rows ≤ 1000. Four register entries (`wcd.paths`, `wcd.sonicexit`,
+  `wcd.mc`, `wcd.weighted`; author / source text only, no title from memory).
+- `49-calc-wp-wcdui.js` **WTS_wellperf_ext.wcd** (W0-C1): step ⑤ card `wpv_wcd_card` (`.rp-skip` + `data-no-persist`, built by hand), paths / weights /
+  open-hole size, shoe, roughness, six uncertain-input rows (kmult / skin / gor / cgr / wc rows disabled with the `WTS_wp_sens.vars` reason where they do
+  not apply), n, seed, options, Run (`data-act="wcdrun"`) through `WTS_wellperf_page.ui().drive` (box `wpv_wcd_job`, kind `'wcd'`); `change()` writes one
+  field of `M.wcd`; `render()` re-fills from `M.wcd`; `resHtml()` = `''` until a result exists; after a run the box `#wpv_wcd_wrap` is inserted in `#wp_res`
+  before `#wp_valid` (the element after the extension blocks) — run spec, per-path table, weighted rate, highest P10, AOF bound, histogram `wp_cv_wcd`,
+  label lines, stale chip `wpv_wcd_stale` on `wts:wellperf-model-changed`; `studies()` two rows, `csv()` one block, `notes()` one text; `reset()` clears
+  `WTS_state.wcd` (well switch / project open).
+- `48-calc-wk-dynamic.js` **WTS_wk_dynamic** `compute / fromWcd` (R-DK1…R-DK3), register entry `wk.dynamic.killfluidonly`.
+- `48-calc-wellkill.js`: (a) `wk_rheo` (`newtonian` | `fluid`) + `wk_rh_fluid` in Completion & Pumping — both `.fg-item.rp-skip` while Newtonian;
+  `WTS_wellkill_compute` takes an optional `rheo` spec: absent / `newtonian` = the old code (no call to WTS_hydraulics), else the friction rows from
+  `WTS_hydraulics.pipe` with `friction.rheo` (provisional); engine missing / bad fluid → Newtonian + `friction.rheoFallback`; a missing fluid id → ⚠ on
+  the page. (b) card `wk_dkcard` "Dynamic Kill" after the gradient card, `.rp-skip` and its body hidden until `wk_dk_on`; inputs `wk_dk_*`; buttons
+  "Take the Well Performance worst case" / "Use the manual conduit" / Calculate; results `#wk_dkres` (static kill density + rounded, minimum rate gpm and
+  bbl/min with regime / NRe, BHP / pump pressure / HHP, pump-curve verdict, largest pump rate, fracture at the perforations (`wk_fg`) and the shoe
+  (`wk_stvd`, `wk_sfg`), MAASP rows when the stored model has an integrity record with a MAASP, grid table + margin canvas `wk_dk_cv`, R-TURB note with a
+  rheology model); `WTS_state.wkdyn`.
+- `49-calc-wp-model.js`: `'wcd'` appended after `'integrity'`, `_wcdClean` (≤ 4 kB, ≤ 6 rows one per key, n 20–1000, seed |round|, unknown keys dropped,
+  `WCD_TOO_BIG`), `read()` line.
+
+Deviations from the plan text (the shipped code wins; each proven in a test):
+1. **Open-hole pseudo-string od = hole size + 0.01 in** (wall 0.005 in, ASSUMED), not od = hole size: `WTS_wp_well` drops a string with od ≤ id
+   (`STRING_DROPPED`). The od sets only the heat-transfer outside radius (WCD2 runs relax and enthalpy on it).
+2. **`wp-integrity.test.js` WI5 pinned `integrity` as the LAST table key** (`i === TK.length − 1`); the plan said the TABLE_KEYS tests check `indexOf`
+   only. WI5 now allows exactly the later keys in order (`wcd`, then `plan`) after `integrity` — the one edit outside the lane's files (a test, not a fixture).
+3. `WTS_wp_wcd.spec` (engine) takes n ≥ 1 for a direct call (tests run n = 8, MC-2 n = 5); the stored record keeps 20–1000.
+4. The run uses the page Job driver, not `PRiSM_runAsync('study')` (W53-C8: a WCD run and a Studies-tab job would abort each other).
+5. The WCD card converts its inputs itself (the 5.0 integrity-card pattern: display ↔ canonical through `ui().dv / fromDisp`) instead of `tagInput`
+   (the ext `change()` does not run in the canonical context). The wellkill pump curve and the two grid lists are typed in the display units; a hidden
+   `wk_dk_lsys` (autosaved with them, the wellperf `wpls_sys` rule) records the system they were written in and a list in the other system is rewritten
+   once (unit switch or restore), so typed text is never read in the wrong units (units-f47 UA10 sweep gate green).
+6. Every uncertain key that does not apply to the model (VARS types or inflow model: `gor` on a gas well, `cgr` / `wc` per fluid type, `kmult` / `skin`
+   on a non-Darcy IPR) is off and draws nothing (`WCD_VAR_UNSUPPORTED`), not only kmult / skin; a row with a bad distribution is off (`WCD_DIST_BAD`);
+   sampled values outside a VARS range are clamped (`WCD_CLAMPED`). The applicability probe calls the VARS setter once on a clone.
+7. `fromWcd` injection path: annulus blowout → down the tubing (its segments); tubing / open-hole blowout → `none` (a separate line, no pump pressure).
+   The speed of sound uses the separator gas gravity `fluid.sgg` (ASSUMED; not the well-stream gravity) and mole fractions = model mol % / 100.
+8. R-DK1 bisection stops at |Δq| < 1e-6 gpm (inside the plan's 0.01 gpm) so q_min reproduces 527.71 to half a unit of the fixture.
+9. `WTS_hydraulics` is the Wave-0 stub on this branch (5.3/L1 builds it in parallel): the engines treat the stub / a `NOT_BUILT` answer as
+   `MISSING_ENGINE`; the 5.3/L2 tests load the contract double `tests/_v53-hyd-double.js` (R-NEWT pipe / annulus exactly, laminar R-LAM for the others)
+   **only while** `49-calc-hydraulics.js` is the stub, and assert only frozen FLOW fields and R-NEWT fixture values, so they run unchanged on the real
+   engine after the merge (integrator: re-run wk-dynamic / wk-v53 after merging 5.3/L1; WK-RH-1 checks HYD-LAM-2 within 0.3 %).
+
+Numbers (fixture §5.3.8; tolerance half a unit of the printed precision): DK-1 10.0 / ppgUp 10.0 / dead0; DK-1b 10.15228 / 10.2 / dead0 at exactly ρ_s
+(1e-6 lighter → not dead, q_min < 5 gpm); DK-2 q_min 527.71 gpm, 12.564 bbl/min, V 7.9433, NRe 100,154, f 0.0053637, BHP = 5,200; DK-3 p_pump 3,639.1 psi,
+HHP 1,120, p_max 3,861.5, largest pump rate 539.71 gpm at 3,801.5; DK-4 all six margins; shoe hand check 3,120 psi (TVD 6,000 ft). MC-1 five draws,
+MC-2 P90 6,964.412 / P50 7,509.098 / P10 8,026.081 / mean 7,526.723 (stub solver), MC-3 x1 1.68617, WT-1 25,640 (0.9 → ✗), PCT = the 35 text (n = 1, ∞
+neighbour). Nodal (expected:null, regression pins in WCD6): FIX.oilWell tubing 1,816.06 STB/d at the 10 psig floor, FIX.gasWell tubing 15,077.6 Mscf/d at the
+75 psig floor (= the Wave-0 measurement), subsonic (Mach 0.11 / 0.47). Probe (information): oil with a 7" casing over the tubing — tubing 1,816 (10 psig),
+annulus 2,938 (0), open hole 6.125" from 7,700 ft 370 (0); gas — 15,078 (75), 17,672 (25), 17,839 (10); AOF 6,000 STB/d / 17,913 Mscf/d.
+Timing (vm harness, ≈ 40–50 ms per solve): base 3 paths oil 8 solves 0.4 s, gas 18 solves 0.9 s; job n = 20 × 3 paths 3.4 / 4.3 s. Dynamic kill
+compute with a 10 × 12 grid 1.5–3 ms single conduit, ≈ 20 ms with 40 segments (budgets 30 / 150 ms; with the double). Chromium WCD timing not measured.
+
+Tests (all fail on `v53/w0`, pass here; run per file, `--sources`, 4096 MB): wk-dynamic 8, wcd-engine 8, wcd-page 5, wk-v53 4 (25).
+Gates: smoke 360 / 360; `node --check` of the extracted script; `rebuild-check` ok (Round 9 rebuilt, www synced, HTML LF); `wellperf-validate.js --html
+--gate --check --time` D17 PASS, 62 / 62 cross-checks, budgets "E ok" (one row "ms over cap", the known relative-cap note); regressions green: v53-shapes 6,
+v53-names 1, wp-integrity 7, methods-register 6, v5-shapes 9, v5-names 1, v5x-52-shapes 6, wellperf-identity 10, wellperf-page 14, wellperf-shapes 4,
+wellperf-v5 7, report-snapshots 2, d17-sprint 4, calc-wellkill 8, calc-review-pvt-wellkill 4; `int-v5` IV1 red only for `WTS_circUi`, `WTS_hydraulics`
+(5.3/L1 stubs, by design until the merge). `gui-sweep.js --route wellkill,wellperf` desktop and `--mobile`: 0 errors / 0 warnings, one cosmetic
+finding that predates 5.3 (the ppg triple and the tubular labels on wellkill in Metric). Also green (one process each, 4096 MB): every other
+`wellperf-*` file, `welldyn-*` (9; f48 / safety have no unit tests in sources mode), `integ-*` (10), units-f47, units-sweep, fmt-f47, calc-v31-sweep, calc-v3-followups, calc-disp-scale,
+calc-registry, review-units-reports, v3-ux, sidebar-nav, a11y-focus48, phone-polish48, async-identity, autoreport, reptpl, xlsx-page / -writer,
+int-v51 / -v52 / -f481, platform-multiwell, v53-scope, testlog-handoff, cheminj-page, prism-matbal, safety-f481, livedata-f481.
+**Red for the integrator:** `help-content.test.js` (run alone, `--integration`, 6144 MB) "every shipped guide …": the wellkill guide's `reviewedSrc`
+`c1a40bbc` ≠ the page source now `6778cc64`, and the new wellkill controls (`wk_rheo`, `wk_rh_fluid`, `wk_dk_*`) are not in the guide's inputs /
+notDocumented — the help text and the restamp are the integrator's (§5.3.11, O53-1); the lane wrote no help. Not run: the full `accept-test --integration`.
+
+Review fixes on the lane (advisor pass, same day): a pulled kill path is cleared on every wellkill render (a revisit, well switch or project open
+never keeps another well's segments; WKV4); the WCD result is also marked stale when the page's model key (`ui().mkey`, the Studies rule) changes
+without a table write — a p̄r / GOR / WC / inflow edit (WCP2) — and "Take the Well Performance worst case" ignores a stale run (stored model, with a
+note); `wk.bullhead.rheology` is queued in the methods register (provisional, WK-RH-1; no register warning); the open card's labels end with the unit
+(metric relabel), the rounded static kill density follows Metric; `render(live)` of the WCD part returns at once on a drag solve.
+
+##### Integration and release record (2026-12-05, branch `v53/int` from `c77ca82`)
+
+Merged `v53/w0`, then `v53/L1`, then `v53/L2` (`--no-ff`; the plan's branch names `v53/lh-hyd` / `v53/lk-kill` were not used). Conflict only in
+PROJECT-NOTES (union, then folded into one 5.3 entry); every lane source / test file equals its lane copy (diff per lane against `v53/w0`).
+Round 9 rebuilt (Rounds 4 / 6 as built by the Wave 0, rebuild-check ok); host patches applied in the XR-5 order, only v53 B1 new; www synced; LF.
+Owner decisions O53-1 … O53-8 at their defaults; the release title follows the integration brief ("Blowout, kill and hydraulics"), not §5.3.10.
+- **I-1** `v53-patch` V53P3 builds its baseline with `H.unpatchedHtml(['v53'])` (B1 is on disk; the lane's suggested fix).
+- **I-2** `acct-lswrite-scan` LS1: the reviewed WTS_lsSet fallback of `49-calc-fluids.js` (wts_rheo_fluids, smoke stub only) added to MARKED (1).
+- **I-3** `units-f47` UA10: the circulation card on bottomsup carries the tubular designations (lb/ft ×411) in its string / casing selects —
+  allowed with that reason; the circ YP label "(dial units, lbf/100 ft²)" → "(dial units)" (no imperial gloss in Metric; the value is a dial reading).
+- **Help** (O53-1): text as in PROJECT-NOTES 5.3, measured +2,607 B raw / +1,032 B gzip (plan estimate 3.7 / 1.45 kB); per-file caps, SUM / GZIP and
+  two serialised guide caps (wellperf 23.9, wellkill 6.54 kB — not named in O53-1, owner sign-off asked); task limit 10–20 → 10–21. **Deviation from
+  O53-1 "no screenshots":** help-shots --check flags the structural fingerprint, so the view shots of bottomsup, complfluids, wellkill, help and the
+  release notes (d + p) were re-taken; images 8,180,962 → 8,208,656 of 8,270,000 B (cap unchanged).
+- **Gates**: smoke 360/360 (`__V5_STUBS` empty); accept-test 3,093 unique / 309 files, all pass after I-1 … I-3 except `help-shots.test.js`, run
+  split per the owner's memory decision (8 of its 9 tests by name at 6144 MB pass; help-shots.js --check alone at 8192 MB ok in place of the ninth, the in-test spawn — the full in-test spawn is
+  killed by the container memory cgroup, ≈ 7 GB); wellperf-validate D17 PASS 62/62; welldyn-validate D17 PASS 24/24; dfit-validate --quick ok;
+  wts-calc-golden ok; wts-sim-perf pooled median 1.064 / 1.051 (minima 1.031 / 1.033) vs the unchanged 5.2 tree 1.058 in the same minutes — noise,
+  no simulator file changed; wts3d 147/149; ux-layout-check --web ok (137); publish-site / build-user-guide --check ok; gui-sweep on wellkill,
+  complfluids, bottomsup, wellperf, integrity, home (desktop + phone layout + Metric + decimal comma) 0 errors, 0 warnings, 2 cosmetic (the existing
+  ppg / gal / ft³ companions on complfluids and wellkill), `--mobile` bottomsup 0 findings; a cross-card Chromium pass (Metric, decimal comma, 1280 and
+  390 px: save a fluid, WCD n 20 on the oil example → 1,816 STB/d weighted, wellkill rheology fluid + "Take the Well Performance worst case", bottomsup
+  Take the strings / Use the string volume / Trip) — no page error, NaN or horizontal scroll. Server tests not run (no server / 66-69 change; ACCT
+  blocks byte-identical); build-live --out / --check ok (306 files); no new DB migration.
+- Kept: `tests/_v53-hyd-double.js` (used only while WTS_hydraulics is a stub). The three merge commits carry no trailer lines.
+
+##### Review fixes (integrator, 2026-12-10, branch `v53/int`)
+
+- **R5-1** `48-calc-wk-dynamic.js` R-DK2: the pump pressure is a balance at the injection depth, p_pump = BHP − 0.052·ρ_k·TVD + Δp_inj −
+  Δp_path(below TVD_inj) (`_dpOf(…, injTvd)`), also in the grid. With TVD_inj = TVD it is the old value (DK-3 3,639.1 psi unchanged); on the
+  hand-off geometry (tail at 9,500 ft above a 10,000 ft path, 6.276 in casing bore below, 9.0 ppg, 1.5 cp) q_min 540.07 gpm → 3,616.1 psi (was
+  3,853.9, 6.6 % high). wk-dynamic WKD8.
+- **R5-2** `48-calc-wellkill.js`: the Metric "Sensitivity densities" label is kg/L (= the densityLiquid conversion of the list; it said kg/m³);
+  the engine reports dropped grid entries (`GRID_RANGE`, count in `n`) and the page shows them in display units, so a list typed in the wrong
+  unit no longer empties the grid silently. wk-v53 WKV5.
+- **R5-3** `48-calc-wellkill.js` Metric results: path diameters in mm, the bbl/min companion as m³/min, the 20,000 gpm cap through the rate
+  unit, "rounded up" in kg/m³ like the row above, the margin chart drawn in kPa / L/min. WKV5.
+- **R5-4** `49-calc-circ.js`: the shared geometry (MD → TVD, TVD, back pressure, string / hole rows, Take …) sits above the tabs, the tabs switch
+  only their own inputs, and `#circ_res` / `#circ_sres` sit in one results area after both panes (the 5.2 integrity rule), so the report /
+  snapshot carries both results with either tab showing; the circulation result box has a "Circulation rate" row. hydr-circ HC9 (HC8 selector
+  → `#circ_geom`).
+- **R5-5** `49-calc-fluids.js`: Imperial YP "12.00 dial units" and RSS "… lbf²/10⁴ ft⁴", so the CSV / workbook Number | Unit split keeps the unit.
+  fluids-rheo FR6.
+- **R5-6** `49-calc-wp-wcdui.js`: open-hole roughness default in the display unit (1.524 mm), no empty "()" after Skin S, the open-hole inputs on
+  their own full-width row (phone). wcd-page WCP3.
+- **R5-7** bridge `BRIDGE_VERSION` 1.2.2 → **1.2.3** (no code change: 1.2.2 builds from `fe73272` refuse the hosted app origin (welltest.h2oil.co.uk); the only
+  release tag on the remote is `modbus-bridge-v1.2.0`, so installers from releases/latest refuse the hosted page). Round 10 rebuilt (pack
+  regenerated); Check bridge: a refusal of a built-in origin says the bridge is older and must be updated (modbus-bridge-install 4b). The tag
+  `modbus-bridge-v1.2.3` is **not pushed** — owner action (release workflow). Until then: add the origin to bridge-config.json or re-run the
+  installer with --origin / -Origin.
+- Help: reviewedSrc restamped (wellkill, casing `83712897`; complfluids `00a0555f`; text unchanged, re-read against the pages); modbus view /
+  sum / devs shots re-taken (structural fingerprint: the bundled bridge version), images 8,208,656 → 8,208,714 B (cap unchanged).
+- Limitation (R5-1): the cut below TVD_inj is by TVD, so a tail inside a horizontal section drops the friction beyond it (conservative). Release
+  notes: the 5.3 entry is unchanged (the fixes refine 5.3 items before release; a release-notes edit would also re-take the release-notes shots).
+- **Gates** (built HTML, LF): smoke 360/360; rebuild-check ok; perf-budget ok; accept-test --html --integration --workers 1 at 8192 MB: 3,097 unique
+  (+4: WKD8, WKV5, HC9, FR6), all pass except help-shots.test.js (its worker SIGKILLed by the container memory limit, as at the integration — its
+  8 other tests pass by name at 6144 MB and help-shots.js --check alone at 8192 MB is ok) and V5N1 (an address followed by a comma in this record;
+  reworded, passes); wellperf-validate D17 PASS 62/62; welldyn-validate D17 PASS 24/24 (1 skipped); dfit-validate --quick exit 0; wts-calc-golden
+  --check --time ok; wts-sim-perf medianRatio 1.064 / 1.065 > 1.05 (no simulator file changed since the integration tip, which measured 1.064 vs
+  the 5.2 tree 1.058: machine noise); help-shots / build-user-guide / publish-site --check ok; build-live --out / --check ok (306 files). A Chromium
+  pass on the built page (wellkill Metric list / rewrite / ⚠ / rows, complfluids Number|Unit, bottomsup report + snapshot on tab ②, wellperf ⑤ at
+  390 px Metric: Path label on one line, no horizontal scroll) found no page error.
 
 ---
 

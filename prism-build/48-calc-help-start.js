@@ -163,7 +163,10 @@ S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings
 S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },
 { id: 'apb', title: 'Space out the seals and check annulus pressure', purpose: 'Tubing movement and trapped-annulus pressure over the test steps.', steps: [
 S('testlog', 'Log the periods of the test.', 'periods'),
-S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] }];
+S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] },
+{ id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
+S('wellperf', 'Run worst-case discharge in step ⑤.', 'rate per path'),
+S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },
@@ -198,7 +201,11 @@ intermittent: { term: 'intermittent production', def: 'Producing a weak well in 
 ballooning: { term: 'ballooning', def: 'Tubing shortens when its inside pressure rises more than the outside (and lengthens the other way).' },
 fictitious: { term: 'fictitious force', def: 'Packer bore area times the inside minus outside pressure at the packer; above zero it buckles the tubing.' },
 slackoff: { term: 'slack-off', def: 'Tubing weight set down on a landed packer.' },
-sealtravel: { term: 'seal travel', variants: ['space-out'], def: 'The seals\' up and down movement over all steps; with a margin, the seal length needed.' } };
+sealtravel: { term: 'seal travel', variants: ['space-out'], def: 'The seals\' up and down movement over all steps; with a margin, the seal length needed.' },
+ecd: { term: 'ECD', variants: ['equivalent circulating density'], def: 'Bottom-hole pressure while circulating, as a mud weight: static column plus annulus friction.' },
+yp: { term: 'yield point', variants: ['YP'], def: 'Bingham-plastic stress at zero shear rate, from the dial readings.' },
+wcd: { term: 'worst-case discharge', variants: ['WCD'], def: 'The rate an uncontrolled well makes through an open path.' },
+dynkill: { term: 'dynamic kill', def: 'Stopping an open flow by pumping: column weight plus friction.' } };
 
 var faq = [
 { id: 'pressure', q: 'Which pressure goes where in the Well Test Simulator?', a: [L([

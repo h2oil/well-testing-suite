@@ -143,7 +143,7 @@ testlog: {
 },
 
 bottomsup: {
-  route: 'bottomsup', reviewed: V, reviewedSrc: '5beb6488', units: 'dual',
+  route: 'bottomsup', reviewed: V, reviewedSrc: 'b65cf945', units: 'dual',
   keywords: ['lag time', 'returns', 'sample arrival'],
   purpose: 'Time for fluid at the bottom of the tubing to reach surface at a given rate.',
   what: ['Tubing volume ÷ rate: when a sample, a [[glossary#cushion|cushion]] tail or a pill reaches surface.'],
@@ -153,7 +153,10 @@ bottomsup: {
     { t: 'Enter the **Flow Rate** ①.' },
     { t: 'Enter the **Tubing Volume** ②, from [[casing]].' },
     { t: 'Select **Calculate** ③: minutes and HH:MM:SS.' },
+    { t: 'Open **Circulation hydraulics**. **① Circulate**: strings, hole, fluid, rate: pump pressure, BHP, [[glossary#ecd|ECD]], EMW at bottom with back pressure, bottoms-up forward and reverse.' },
+    { t: '**② Trip (surge / swab)**: surge and swab EMW, the fastest safe trip (clinging constant 0.45, assumed). Provisional.' },
   ],
+  notDocumented: [{ pattern: '^circ_\\w+$', why: 'Circulation hydraulics card (the steps)' }],
   inputs: [
     { label: 'Flow Rate', id: 'bu_q', def: '{{5000|liquidRate}}', text: 'Displacement rate; above zero.' },
     { label: 'Tubing Volume', id: 'bu_vol', def: '{{25|volume}}', text: 'Bottom to surface; above zero.' },
@@ -163,7 +166,7 @@ bottomsup: {
     setup: ['**Flow Rate** {{2400|liquidRate}}, **Tubing Volume** {{58|volume}}.'],
     result: ['**34.8 minutes** (0:34:48).'],
     check: { kind: 'page', calc: 'calcBottomsUp', set: { bu_q: '2400', bu_vol: '58' }, expectText: ['34.8 minutes', '0:34:48'] } },
-  tips: ['Add the surface line volume for arrival at the separator.'],
+  tips: ['Add the surface line volume for arrival at the separator.', 'The card takes the strings from [[wellperf]]; its string volume can fill **Tubing Volume**.'],
   pitfalls: ['A gassy stream arrives sooner: the time is a guide.'],
   noRefs: 'Volume ÷ rate; no standard applies.',
   related: ['casing', 'wts'],
@@ -172,7 +175,7 @@ bottomsup: {
 },
 
 casing: {
-  route: 'casing', reviewed: V, reviewedSrc: 'c1a40bbc', units: 'dual',
+  route: 'casing', reviewed: V, reviewedSrc: '83712897', units: 'dual',
   keywords: ['annulus', 'capacity', 'drift', 'tubular'],
   purpose: 'Capacity and volume of casing, tubing and the annulus, from the shared tubular table.',
   what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],

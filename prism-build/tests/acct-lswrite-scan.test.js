@@ -45,6 +45,7 @@ const MARKED = {
   '49-calc-testlog.js': 1,   // 5.0: the WTS_lsSet fallback when no host is loaded (smoke stub); reviewed at integration
   '49-calc-reptpl.js': 1,    // 5.1: the WTS_lsSet fallback when no host is loaded (smoke stub); reviewed at integration
   '49-calc-runsnap.js': 1,   // 5.1: the same fallback (wtspref_autoreport and the store mirror keys)
+  '49-calc-fluids.js': 1,    // 5.3: the WTS_lsSet fallback for wts_rheo_fluids when no host is loaded (smoke stub); reviewed at integration
 };
 const HOST_MARKED = 6;   // __lsSet, __lsSetRaw, __lsRemove, the two snapshot-eviction writes inside __lsSet, and the analytics
                          // consent choice (wtspref_analytics_consent, head GA block: runs before WTS_lsSet exists; a device pref)

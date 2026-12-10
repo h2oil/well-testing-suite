@@ -445,7 +445,15 @@ function originHint() {
 }
 function failHints(u, kind) {
     var h = [], o = originText();
-    if (kind === 'origin') { h.push('The bridge refused this page\'s origin (' + (o || 'unknown') + ').'); h.push(originHint()); return h; }
+    if (kind === 'origin') {
+        h.push('The bridge refused this page\'s origin (' + (o || 'unknown') + ').');
+        // a current bridge accepts its built-in origins, so a refusal of one of them means an older bridge (e.g. a 1.2.2 install and the hosted app)
+        if (o && o !== 'null' && bridgeAcceptsOrigin(o)) {
+            var Pk = pack();
+            h.push('A current bridge' + (Pk && Pk.version ? ' (v' + Pk.version + ')' : '') + ' accepts this origin by default, so this bridge is an older version: update it with this app\'s own copy — "Generate installer for my devices" or "Download bridge package (.zip)" above, which embed v' + (Pk && Pk.version ? Pk.version : '?') + ' — run it and restart the bridge (a published installer older than that still refuses this page). Or, without updating:');
+        }
+        h.push(originHint()); return h;
+    }
     if (kind === 'host') {
         h.push('The bridge answers under a host name (' + u.host + ') only for pages from an accepted web origin; this page (' + (o || 'unknown') + ') is not one, so the name is refused (protection against DNS rebinding).');
         h.push('Put the bridge PC\'s IP address in the device bridge URL (ws://<IP>:' + u.port + ')' + (o === 'null' ? ', or open the app from https://welltest.h2oil.co.uk or http://localhost.' : '.'));

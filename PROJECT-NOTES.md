@@ -5,6 +5,67 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-10 — v5.3 review fixes (integrator, branch v53/int)
+
+Seven review findings fixed (docs/V5X-PLAN.md §5.3.15 "Review fixes" R5-1 … R5-7): dynamic kill pump pressure as a balance at the injection depth
+(hand-off geometry 3,853.9 → 3,616.1 psi; manual card unchanged), Metric Dynamic Kill density list label kg/L + a ⚠ for dropped grid entries +
+metric result texts and chart, Circulation hydraulics results always visible (report with either tab), Fluid Rheology YP / RSS units that keep the
+Number | Unit split, WCD inputs card Metric labels and open-hole row, Modbus bridge 1.2.3 (accepts https://welltest.h2oil.co.uk by default; the
+release tag modbus-bridge-v1.2.3 waits for the owner) with an "update the bridge" hint in Check bridge. reviewedSrc restamped (wellkill, casing,
+complfluids); modbus shots re-taken.
+
+## 2026-12-05 — v5.3 release: Blowout, kill and hydraulics
+
+Integration of Wave 0 and the two 5.3 lanes (docs/V5X-PLAN.md §5.3; records §5.3.15) on c77ca82 (5.2 as merged), branch v53/int: v53/w0, then
+v53/L1, v53/L2 with --no-ff. Conflicts only in PROJECT-NOTES (union); every lane source / test file equals its lane copy. Round 9 rebuilt (Rounds 4
+and 6 as built by Wave 0; rebuild-check ok), the eight host patches applied in order (help → wts → v5-report → v5-shell → v5-calc → v51-xlsx →
+v51-tpl → v53; only v53 B1 new: the Circulation hydraulics card mounts on Bottoms Up), www synced, HTML LF (210,763 lines, 15.04 MB). Owner
+decisions O53-1 … O53-8 at their defaults. Both platforms; no web-only item, no accounts item, no server change, no DB migration (ACCT blocks
+unchanged); App Store 5.3.
+
+Lanes (folded from the drafts):
+- **5.3/L1 — Hydraulics** (branch `v53/L1`, docs/V5X-PLAN.md §5.3.6, lane record in §5.3.15): new data module `49-calc-hydraulics.js`
+  (`WTS_hydraulics`: rheology from rotational-viscometer dial readings — Newtonian, Bingham plastic, two-region power law, Herschel-Bulkley with
+  RSS per model; exact laminar flow in pipe and narrow-slot annulus, the Well Kill Newtonian pipe friction copied bit for bit, the Newtonian annulus
+  rule, a smooth-wall generalised-Reynolds turbulent fit for the rheology models (0.640× the Newtonian annulus rule at the dynamic-kill conditions,
+  stated); circulation pump pressure / BHP / ECD / EMW incl. back pressure / bottoms-up both ways; surge / swab with K_c 0.45 ASSUMED), the
+  "Circulation hydraulics" card on Bottoms Up (`49-calc-circ.js`, mounted by `v53-host-patch.js` B1, applied at integration), and the
+  "Fluid Rheology" card + project fluid list `wts_rheo_fluids` on Cement & Completion Fluids (`49-calc-fluids.js`). Every method provisional (D17);
+  fixture numbers reproduced (n_p 0.71947, ECD 10.3022, EMW at bottom 10.6869, surge EMW 10.3124, ratio 0.6402). Tests hydr-rheology / -flow / -surge /
+  -circ, fluids-rheo (34).
+- **5.3/L2 Blowout & kill** (branch `v53/L2`, docs/V5X-PLAN.md §5.3.7, record §5.3.15 "Lane 5.3/L2"): `49-calc-wp-wcd.js` (WTS_wp_wcd: worst-case
+  discharge on clones of the well model — choke and flowline out, exit floor ladder W0-C3, open-hole pseudo-string, sonic exit, seeded Monte Carlo
+  P90 / P50 / P10, weighted rate, sandface AOF bound), `49-calc-wp-wcdui.js` (Well Performance step ⑤ inputs card `wpv_wcd_*` with data-no-persist,
+  result rbox in #wp_res only after a run), `48-calc-wk-dynamic.js` (WTS_wk_dynamic: kill-fluid-only steady kill R-DK1…R-DK3, pump curve, fracture
+  checks, grid, fromWcd), `48-calc-wellkill.js` (wk_rheo non-Newtonian bullhead friction through WTS_hydraulics, Dynamic kill card, both .rp-skip
+  until used; WTS_wellkill_compute identical to the frozen 5.2 copy without them), `49-calc-wp-model.js` (`wcd` appended to TABLE_KEYS after
+  integrity). Every method provisional. Tests wk-dynamic 8, wcd-engine 8, wcd-page 5, wk-v53 4 (fail on v53/w0, pass here); WTS_hydraulics
+  is the Wave-0 stub on the lane branch, so the L2 tests load the contract double tests/_v53-hyd-double.js until 5.3/L1 merges.
+
+Integration fixes: V53P3 builds its baseline with `unpatchedHtml(['v53'])` (B1 is on disk); acct-lswrite-scan counts the reviewed WTS_lsSet
+fallback of 49-calc-fluids.js (1); UA10 (units-f47) allows the tubular designations (lb/ft ×411) of the circulation card's string / casing
+selects on bottomsup, and the circ YP label reads "(dial units)" (the imperial gloss is gone in Metric).
+Help (O53-1 default, measured need, no new shots): bottomsup circulation steps, wellkill dynamic kill + rheology select, complfluids rheology card,
+wellperf part "Open-flow rate" (worst-case discharge), task dkill (20 → 21) and glossary ECD / yield point / worst-case discharge / dynamic kill;
+reviewedSrc restamped for wellkill / casing (6778cc64), complfluids (50a7a3fd), bottomsup (b65cf945). Caps to the measured sizes: start 25.19,
+welltest 42.24, production 69.47, safety 35.97 kB; SUM 401.53 kB raw (401,527) / GZIP 139.4 kB (139,399); serialised guide caps wellperf
+23.5 → 23.9 kB (24,459 B) and wellkill 6 → 6.54 kB (6,693 B) — not named in O53-1, owner sign-off asked. Shots re-taken because help-shots
+--check flags the structural fingerprint (bottomsup, complfluids, wellkill, help, release notes; d + p): images 8,180,962 → 8,208,656 of 8,270,000 B.
+Gates (built HTML): node --check, smoke 360/360 (__V5_STUBS empty), rebuild-check ok; accept-test --html --integration --workers 1 in four
+shards at 6144 MB: 3,093 unique tests, 309 files — all pass after the integration fixes except help-shots.test.js, whose in-test spawn is
+killed by the container memory limit (as at 5.1 / 5.2); per the owner decision it ran split: 8 of its 9 tests by name at 6144 MB (all pass) and
+help-shots.js --check alone at 8192 MB (ok) in place of the ninth (the in-test --check spawn). wellperf-validate D17 PASS, 62/62, E ok (3 rows "ms over cap", no --strict); welldyn-validate D17
+PASS, 24/24 (1 skipped), timing ok; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.995 / 2.770); wts-sim-perf NOT green on the
+pooled median (1.064 / 1.051 against 1.05; minima 1.031 / 1.033) — the unchanged 5.2 tree read 1.058 at the same time, no simulator file
+changed (machine noise, as at 5.2); wts3d-test 147/149 (the two CRLF checks); ux-layout-check --web ok (137); help-shots --check,
+build-user-guide --check, publish-site --check ok; server tests not run (no server / 66-69 change); build-live --out / --check ok.
+Re-checked on the final tree (after the record edits): rebuild-check ok, smoke 360/360, node --check ok, the 20 5.3 / seam files
+(hydr-*, fluids-rheo, wk-dynamic, wcd-*, wk-v53, v53-*, v5-names / -shapes / -patches, int-v5, wp-integrity, methods-register, help-content)
+all pass on the built HTML, 3,093 unique tests by --list, help-shots --check ok (227 files, 8,208,656 B), build-user-guide / publish-site --check
+ok, www in sync, build-live --check ok (306 files); no new DB migration (last 070).
+
+---
+
 ## 2026-12-05 — v5.2 release: Test string and well integrity
 
 Integration of Wave 0 and the three 5.2 lanes (docs/V5X-PLAN.md §5.2; records §5.2.14) on 70725a1 (5.1 as merged), branch v52/int: v52/w0,

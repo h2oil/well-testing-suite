@@ -145,7 +145,7 @@ module.exports = [
       const html = path.join(BUILD, '..', 'well-testing-app.html'), before = fs.statSync(html).mtimeMs;
       V51.forEach((n) => { const log = console.log; console.log = () => {}; try { assert.strictEqual(mod(n).main([]), 0, n + ' dry run ok'); } finally { console.log = log; } });
       assert.strictEqual(fs.statSync(html).mtimeMs, before, 'the HTML was not written');
-      assert.strictEqual(H.HOST_PATCH_ORDER.slice(-2).join(','), 'v51-xlsx,v51-tpl', 'harness order: the v51 pair after v5-calc');
+      assert.strictEqual(H.HOST_PATCH_ORDER.slice(H.HOST_PATCH_ORDER.indexOf('v5-calc') + 1, H.HOST_PATCH_ORDER.indexOf('v5-calc') + 3).join(','), 'v51-xlsx,v51-tpl', 'harness order: the v51 pair right after v5-calc (5.3 appends v53 after them, v53-patch.test.js)');
       const a = ctx.loadApp({ hostPatches: ['v51-tpl', 'v5-calc', 'v51-xlsx'] });
       assert.strictEqual(a.hostPatches.join(','), 'v5-calc,v51-xlsx,v51-tpl', 'loadApp takes the v51 names in the fixed order');
       a.dispose && a.dispose();
