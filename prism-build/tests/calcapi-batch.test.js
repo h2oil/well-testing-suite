@@ -28,7 +28,9 @@ const CASES = [
 
 function openWells(app) { app.hook.nav('home'); app.flush(10); app.hook.nav('wells'); app.flush(100); }
 function model(app) { const m = app.win.collectPageReport(app.el('pgBody'), { charts: false }); return JSON.stringify({ t: m.title, i: m.inputs, r: m.results, n: m.notes }); }
-function snap(app) { const o = {}; for (let i = 0; i < app.storage.length; i++) { const k = app.storage.key(i); o[k] = app.storage.getItem(k); } return o; }
+// 5.5 integration: the run's one journal entry (kind 'batch', 5.5/L2 merged) is the only planned write, so the journal key is left out of the
+// 'stores nothing' snapshots and checked on its own (one batch entry per run).
+function snap(app) { const o = {}; for (let i = 0; i < app.storage.length; i++) { const k = app.storage.key(i); if (k !== 'wts_audit_journal') o[k] = app.storage.getItem(k); } return o; }
 async function runCard(app, text) {
   app.el('bt_text').value = text;
   app.click('bt_run');
@@ -102,7 +104,8 @@ module.exports = [
       const m1 = model(app);
       assert.notStrictEqual(m1, m0, 'results enter the wells report');
       assert.ok(/Batch run results/.test(m1) && /Expected values met \/ missed/.test(m1), 'summary rbox in the report');
-      assert.strictEqual(JSON.stringify(snap(app)), s0, 'a run stores nothing');
+      assert.strictEqual(JSON.stringify(snap(app)), s0, 'a run stores nothing but its journal entry');
+      if (W.WTS_audit && W.WTS_audit.KINDS && W.WTS_audit.KINDS.indexOf('batch') !== -1) assert.strictEqual(W.WTS_audit.list({ kind: 'batch' }).length, 1, 'one batch journal entry');
       app.flush(1000);   // the host's own report-snapshot debounce: the Wells Quick Report snapshot then carries the results (as any page's results)
       const s1 = snap(app), s0o = JSON.parse(s0), changed = Object.keys(Object.assign({}, s0o, s1)).filter((k) => s0o[k] !== s1[k]);
       assert.ok(changed.every((k) => k === 'wts_report_snapshots'), 'only the host report snapshot changes: ' + changed.join(', '));

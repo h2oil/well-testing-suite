@@ -124,7 +124,7 @@ const CAPS = {
 // Release 5.5 (integrator, 2026-12-10; docs/V5X-PLAN.md §5.5-8, owner decision OD55-1 default — raise by the measured need, no shots): the
 // testlog guide step ⑦ Programme & cost (welltest, measured 42,868), the wells guide fields and pads + Batch run (overview, measured 10,569)
 // and the Why? line + one FAQ entry (start, measured 25,432); per-file caps to the measured sizes; SUM_CAP 401.53 → 402.98 kB (measured
-// 402,978), GZIP_CAP 139.4 → 139.92 kB (measured 139,913). Below the plan estimate (+2.3 / +1.1 kB). Images unchanged (8.27 MB).
+// 402,978), GZIP_CAP 139.4 → 139.92 kB (measured 139,917 after the shot re-take). Below the plan estimate (+2.3 / +1.1 kB). Images cap unchanged (8.27 MB).
 const SUM_CAP = 402.98 * KB, GZIP_CAP = 139.92 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
