@@ -258,6 +258,9 @@ module.exports = [
       assert.ok(/2,938 m MD · 2,743 m TVD below RKB/.test(t), 'TD in m: ' + t.slice(0, 160));
       assert.ok(/3 °\/100 ft \(2\.95 °\/30 m\)/.test(t), 'DLS in °/30 m too: ' + t.slice(0, 260));
       assert.ok(/\(m\)/.test(app.el('wpv_pl_card').textContent), 'm labels on the card');
+      // 5.4 integration review: the open card is rebuilt on a unit switch — the editors' length captions follow (none left in ft)
+      const tl = app.find('label[for="wpv_pl_slotn"]');
+      assert.ok(tl && /\(m\)/.test(tl.textContent) && !/\(ft\)/.test(app.el('wpv_pl_edit').textContent), 'editor captions in m: ' + (tl && tl.textContent));
       chg(app, 'wpv_pl_t0_tvd_ft', 2800);
       assert.ok(Math.abs(M(app).plan.targets[0].tvd_ft - 2800 / 0.3048) < 1e-6, 'stored in ft: ' + M(app).plan.targets[0].tvd_ft);
       W.WTS_units.setSystem('imperial'); app.flush(60);
