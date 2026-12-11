@@ -47,7 +47,8 @@ refused (ITMS-90062, "Latest release" note in CLAUDE.md); the owner decides the 
   minima 1.071 (gate 1.05; both 1.57, ck2 1.01, cushion 1.10, line 0.97, surge 1.03) — the machine noise recorded at 5.2 / 5.3 / 5.5, no simulator
   file changed; wts3d-test 147/149 (LF); help-shots --check ok (227 shots); build-user-guide --check ok; publish-site --check ok (238 files);
   ux-layout-check --web ok (137 checks); rebuild-check ok; server tests not run (no server/ or 66–69 change); build-live + --check ok (306 files).
-- GUI sweep: SWEEP_PLACEHOLDER
+- GUI sweep: --quick on wellperf, prism, integrity, welldyn, home (2 workers): 0 errors / warnings / cosmetic, 5 info (PRiSM tab-1 / Tools time
+  budget, three DFIT real-click fallbacks); full wellperf with the phone, Metric and decimal-comma passes: 0 findings; --mobile wellperf: 0 findings.
 
 ---
 
