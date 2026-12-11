@@ -341,6 +341,37 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
   v53-host-patch.js             ← host patch B1 (applied last, after the v51 pair; anchor loadInputs('bottomsup',…) in renderBottomsUp)
                                   5.3 tests: hydr-rheology / -flow / -surge / -circ, fluids-rheo, wk-dynamic, wk-v53, wcd-engine, wcd-page, v53-shapes,
                                   v53-patch, v53-names, v53-scope (tests/_v53-hyd-double.js = the L2 contract double, used only while WTS_hydraulics is a stub)
+  5.5 files (docs/V5X-PLAN.md §5.5; fixture tests/_v5x-55-shapes.js VERSION v5x-55-2, hash-pinned in v55-shapes X55-1 and v5-shapes V5S10;
+                                  frozen tests/_v55-frozen/29-multiwell-v53.js (29 at the 5.3 tag, never edit); every method an assumption, D17):
+  49-calc-testcost.js           ← WTS_testcost (L1, data module, VERSION 1.0.0): estimate (triangular step durations, seeded P10 / P50 / P90 through
+                                  PRiSM_rng + PRiSM_percentile, exact σ, by step / resource, S-curve at ml), compare (≤ 4 concepts, paired max-M draws,
+                                  pCheaper matrix), fromPlan (PRiSM_design PLAN → steps), actualsFrom (W0-C1: a period is done once the next has started,
+                                  d = next.t0 − t0; the running one is open), rules('example-1') durations only — no money ships (OD55-2);
+                                  WTS_testcost_compute(input) = estimate(input.prog, opts) for the API; six testcost.* register rows (assumption)
+  49-calc-testcost-ui.js        ← WTS_testcostUi (L1): the "⑦ Programme & cost" card on testlog through G.WTS_testlog_ext (ids tc_*, #tc_root
+                                  data-no-persist; closed and .rp-skip until a wts_testcost key exists or Open); key wts_testcost (well-scoped JSON),
+                                  device rule set wtspref_testcost_rules; "Record estimate" → WTS_audit {kind:'estimate'}; 39-prism-design "Cost this
+                                  programme" (#prism_dz_cost) + report section testcost (order 81); 05-regression G.PRiSM_percentile (type 7 alias)
+  29-multiwell.js (5.5 edit)    ← L2: field / pad tree in wts_wells (tree {next, nodes}, parent on each entry — only once a node exists, so a flat
+                                  project is byte-equal to 5.3), tree / addNode / renameNode / removeNode / move / siblings / groupByClientField,
+                                  switcher <optgroup>s, "Fields and pads" card (rp-skip), Field / pad row; WTS_wellsPageExt (Wave 0) mounts page cards;
+                                  every data-changing well action = one WTS_audit {kind:'well'} entry (switches are not journalled, OD55-4)
+  49-calc-audit.js (5.5 edit)   ← KINDS + well / batch / estimate; append(entry, {journal:'job'|'project'}) — both the one job key wts_audit_journal
+                                  (W0-C3); list({kind}); VERSION 1.1.0
+  49-calc-api.js                ← WTS_calcApi (L3): the wts-cases v1 case file (docs/CASE-FORMAT.md; 8 frozen parse codes), allow-list ENGINES gradient /
+                                  wellkill / flareghg / h2sroe / testcost with hand-written schemas (no reflection), unit objects by category (gas-basis
+                                  categories imperial only, read at call time), runCase (A1–A7, inside runCanonical), job (PRiSM_autoInterp.drive shape),
+                                  results wts-results with SHA-256 hashes over numbers only at 6 significant figures, toCsv / toJson / toWorkbook, formatDoc
+  49-calc-batch-ui.js           ← WTS_batchUi (L3): "Batch run from a case file" card on wells (WTS_wellsPageExt order 20; ids bt_*, idle controls rp-skip),
+                                  one {kind:'batch'} journal entry per finished run, WTS_state.batch
+  49-calc-explain.js            ← WTS_explain (L3): register / has (X-HAS) / syncHeader / build / open / close / text; providers generic, prism (needs a
+                                  fit), buildup (through the review's own check), wellperf (the page's own check), welldyn, testlog; modal
+                                  #wts_explain_dlg (.rp-skip data-rp-nosnap); exactly four listeners (W0-C4); no network, no language model
+  v55-host-patch.js             ← host patch E1 (#pgExplainBtn "Why?" after #pgHelpBtn + one CSS line) and E2 (WTS_explain.syncHeader next to the help
+                                  H3 line); applied last (help → wts → v5-report → v5-shell → v5-calc → v51 pair → v53 → v55); help H3 can be reversed
+                                  only after v55
+                                  5.5 tests: testcost-engine / -plan / -ui, wells-tree / -audit / -compat, calcapi-engine / -batch, explain, v55-shapes,
+                                  v55-patch, int-v55 (the lane seams)
   rebuild-check.js              ← fails when the committed HTML is not the build of the current sources (CI)
 manifest.webmanifest, icons/, sw.js ← installable web app (L8; web only — sync-from-main strips the manifest link; sw.js never caches api/…)
   50-a11y.js                    ← keyboard/ARIA/contrast layer + decimal-comma option (Round-6, v3.0)

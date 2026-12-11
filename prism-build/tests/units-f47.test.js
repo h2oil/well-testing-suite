@@ -348,6 +348,7 @@ module.exports = [
     "chem": { c: {"BPD":1}, why: "formula caption (BPD × ppm)" },
     "units": { c: {"SCF":2,"MSCF":3,"MMSCF":3,"scf":1,"°F":1,"psia":1}, why: "Unit Conversions page (every unit by design)" },
     "analogsig": { c: {"BPD":1}, why: "example text (PSI, °C, BPD)" },
+    "wells": { c: {"psig":1,"ft":11,"lb":7,"psi":2,"bbl":2,"MMSCFD":4,"psia":1}, why: "5.5 Batch run Format view: the case-file field list names each field's imperial and metric unit ids by design (gas basis imperial only)" },
       };
       const RE = /(?:^|[^A-Za-z0-9_])(psig|psia|psi|°F|ft\/s|ft³|ft²|ft|bbls?|BPD|STB|MMSCFD|MSCFD|MMSCF|MMscf|Mscf|MSCF|scf|SCF|gpm|lbm|lb|inH2O|mph|in²|Btu|BTU)(?![A-Za-z0-9_])/g;
       const textOf = (root) => {

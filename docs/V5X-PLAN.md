@@ -3470,7 +3470,7 @@ Date, branch, decisions at their defaults, measured help bytes, budgets, deviati
 
 **Release summary**
 
-- **Release:** 5.5, both platforms (web and iOS). Nothing is web-only. There is no accounts change: ACCT blocks are untouched, and the cloud history carries the new keys because they are ordinary `wts_*` project keys.
+- **Release:** 5.5, both platforms (web and iOS). Nothing is web-only. There is no accounts change: ACCT blocks are untouched. *(Corrected at the integration, §5.5-12: after W0-C2 the grouping lives inside the `wells` module, and the 5.0 cloud split in 67-cloud-sync keeps only id / name / created per well, so a cloud version opens flat; project files keep the grouping. Recorded as a limitation and a web-only release-note item; the fix is a later accounts change.)*
 - **Theme:**
   - A costed test programme with P10 / P50 / P90 and a concept comparison, placed next to the test design and the test data sheet.
   - Field / pad / well grouping, with a journal entry for each well action.
