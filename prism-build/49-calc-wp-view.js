@@ -24,6 +24,11 @@
 //               readout:'x'|'y'|'near' (crosshair interpolation along x or along y; 'near' = the nearest point of a series with
 //               info:[string | [strings]] per point, WP12), empty:'message when there is nothing to draw',
 //               onHandle(key, value, phase 'move'|'end'), onLegend(hiddenMap), hidden:{seriesKey:true} (initial)}
+//               5.4 (additive; absent → the drawing and the handle values are unchanged):
+//               handle kind 'pointXY' — a 2-D handle at (h.x, h.value) dragged in x and y; onHandle(key, {x, y}, phase); min / max / step
+//               as {x, y} pairs; keyboard: the arrow keys move y, Shift + arrow keys move x (Up / Right = larger);
+//               spec.equalScale (linear axes): the x and y ranges are refitted about their centres to the laid-out plot size on every draw
+//               (also after a wheel zoom, a pan or under the handle-drag axis lock), so one unit of x spans the same pixels as one unit of y
 //       Interaction (installed once per canvas): crosshair readout; wheel and pinch zoom at the pointer; drag to pan; double
 //       click (or the 0 key) resets; legend items toggle their series; handles drag (pointer) or step with the keyboard
 //       ([ / ] pick a handle, arrow keys move it, Enter commits); +/- zoom and the arrow keys pan when no handle is picked.
@@ -47,6 +52,8 @@
 //         o.deviation (default true): kick-off point (first station ≥ 3°), every horizontal stretch (≥ 80°, ≥ 2 % of the MD) bracketed
 //                      with its MD length, and the maximum inclination in the caption corner
 //         returns also dev = {kopMd, kopTvd, incMax, incMaxMd, hz:[{md0, md1, tvd0, tvd1}]}
+//       5.4 (additive; absent or empty → the SVG is byte-identical): o.targets = [{n, e, tvd, r, label, hit}] (N / E from the slot, TVD, radius
+//         in ft) drawn as circles in the vertical section (on the closure azimuth) and in the plan view; the extents include them
 //       Side view (vertical section: TVD against horizontal departure, equal scale) with the strings drawn along the path, the
 //       flow path coloured by the chosen property (a heat map along the well), restrictions, perforations, mid-perf, gauges,
 //       wellhead and choke; plan view (north against east) and the colour bar on the right. Components carry data-comp
@@ -161,6 +168,12 @@
         return [lo, hi];
     }
 
+    // 5.4 spec.equalScale: both ranges about their centres, the larger units-per-pixel of the two on both axes
+    function _equal(xr, yr, P) {
+        var k = Math.max(Math.abs(xr[1] - xr[0]) / P.w, Math.abs(yr[1] - yr[0]) / P.h), cx = (xr[0] + xr[1]) / 2, cy = (yr[0] + yr[1]) / 2;
+        if (!(k > 0) || !_fin(k)) return { xr: xr, yr: yr };
+        return { xr: [cx - k * P.w / 2, cx + k * P.w / 2], yr: [cy - k * P.h / 2, cy + k * P.h / 2] };
+    }
     function chart(cv, spec) {
         if (!cv) return null;
         var st = cv._wp;
@@ -200,6 +213,7 @@
         var xr = st.view ? [st.view.x0, st.view.x1] : (lock ? lock.xr : _range(xa, _extent(sp, hidden, 'x'), 0.03));
         var yr = st.view ? [st.view.y0, st.view.y1] : (lock ? lock.yr : _range(ya, _extent(sp, hidden, 'y'), 0.06));
         var x2r = x2a ? (st.view && st.view.x20 != null ? [st.view.x20, st.view.x21] : (lock && lock.x2r ? lock.x2r : _range(x2a, _extent(sp, hidden, 'x2'), 0.05))) : null;
+        if (sp.equalScale && !xa.log && !ya.log) { var eq = _equal(xr, yr, P); xr = eq.xr; yr = eq.yr; }   // 5.4: 1 unit of x = 1 unit of y on screen
         st.lastR = { xr: xr, yr: yr, x2r: x2r };
         var L = function (v, log) { return log ? Math.log(v) / Math.LN10 : v; }, IL = function (v, log) { return log ? Math.pow(10, v) : v; };
         var toX = function (v) { return P.x + (L(v, xa.log) - L(xr[0], xa.log)) / (L(xr[1], xa.log) - L(xr[0], xa.log)) * P.w; };
@@ -442,7 +456,7 @@
         st.handleHits = [];
         (sp.handles || []).forEach(function (h, i) {
             var hx, hy, focus = st.focusHandle === i, active = st.drag && st.drag.handle === i, col = h.color || T.accent;
-            if (h.kind === 'point') { hx = toX(h.x); hy = toY(h.value); }
+            if (h.kind === 'point' || h.kind === 'pointXY') { hx = toX(h.x); hy = toY(h.value); }
             else if (h.kind === 'pointX') {
                 hx = _clamp(toX(h.value), P.x, P.x + P.w); hy = _fin(h.y) ? _clamp(toY(h.y), P.y, P.y + P.h) : P.y + P.h;
                 ctx.strokeStyle = col; ctx.globalAlpha = active || focus ? 0.8 : 0.45; ctx.lineWidth = 1.2; if (ctx.setLineDash) ctx.setLineDash([4, 4]);
@@ -484,7 +498,7 @@
             ctx.fillStyle = col; ctx.beginPath(); if (ctx.arc) ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = T.bg; ctx.lineWidth = 2; ctx.stroke();
             ctx.fillStyle = T.bg; ctx.beginPath(); if (ctx.arc) ctx.arc(hx, hy, 2.5, 0, Math.PI * 2); ctx.fill();
-            var txt = h.label + ' ' + (h.fmt ? h.fmt(h.value) : _fmtTick(h.value));
+            var txt = h.kind === 'pointXY' ? String(h.label || '') + (h.fmt ? ' ' + h.fmt({ x: h.x, y: h.value }) : '') : h.label + ' ' + (h.fmt ? h.fmt(h.value) : _fmtTick(h.value));
             ctx.font = font(10, '700'); ctx.textBaseline = 'middle';
             var tw = (ctx.measureText ? ctx.measureText(txt).width : txt.length * 6) + 10, tx, ty;
             if (h.kind === 'railY') { tx = hx - r - 4 - tw; ty = hy; }
@@ -614,8 +628,17 @@
         for (var i = hs.length - 1; i >= 0; i--) if (Math.hypot(p.x - hs[i].x, p.y - hs[i].y) <= hs[i].r) return hs[i].i;
         return -1;
     }
+    // 5.4 pointXY: {x, y}, each clamped to the plot, snapped to its step and limited to its min / max
+    function _xyLim(v, h, k) {
+        var g = function (o) { return (o && typeof o === 'object') ? o[k] : null; };
+        if (_fin(g(h.step)) && g(h.step) > 0) v = Math.round(v / g(h.step)) * g(h.step);
+        if (_fin(g(h.min))) v = Math.max(g(h.min), v);
+        if (_fin(g(h.max))) v = Math.min(g(h.max), v);
+        return v;
+    }
     function _handleValue(cv, h, p) {
         var A = cv._wpAxes, v;
+        if (h.kind === 'pointXY') return { x: _xyLim(A.fromX(_clamp(p.x, A.plot.x, A.plot.x + A.plot.w)), h, 'x'), y: _xyLim(A.fromY(_clamp(p.y, A.plot.y, A.plot.y + A.plot.h)), h, 'y') };
         if (h.kind === 'railX') { var f = _clamp((p.x - h._rx0) / Math.max(1, h._rx1 - h._rx0), 0, 1); v = h.min + f * (h.max - h.min); }
         else if (h.kind === 'pointX') v = A.fromX(_clamp(p.x, A.plot.x, A.plot.x + A.plot.w));
         else if (h.kind === 'lineX') v = A.fromX(_clamp(p.x, A.plot.x, A.plot.x + A.plot.w));
@@ -628,7 +651,7 @@
     function _emitHandle(cv, i, v, phase) {
         var sp = cv._wp.spec, h = sp.handles && sp.handles[i];
         if (!h) return;
-        h.value = v;
+        if (h.kind === 'pointXY') { h.x = v.x; h.value = v.y; } else h.value = v;
         if (typeof sp.onHandle === 'function') { try { sp.onHandle(h.key, v, phase); } catch (e) { if (typeof console !== 'undefined') console.error('[wp-view] handle', e); } }
         if (cv._wp.spec === sp) _draw(cv); else redraw(cv);
     }
@@ -688,7 +711,7 @@
             }
             if (st.drag && st.drag.handle != null) {
                 var h = st.spec.handles[st.drag.handle], v = _handleValue(cv, h, p);
-                if (v !== h.value) _emitHandle(cv, st.drag.handle, v, 'move');
+                if (h.kind === 'pointXY' ? (v.x !== h.x || v.y !== h.value) : v !== h.value) _emitHandle(cv, st.drag.handle, v, 'move');
                 return;
             }
             if (st.drag && st.drag.pan) { _pan(cv, p.x - st.drag.x, p.y - st.drag.y); st.drag.x = p.x; st.drag.y = p.y; return; }
@@ -701,7 +724,7 @@
             delete st.ptrs[e.pointerId];
             if (Object.keys(st.ptrs).length < 2) st.pinch = null;
             var d = st.drag; st.drag = null;
-            if (d && d.handle != null) { var h = st.spec.handles[d.handle]; _emitHandle(cv, d.handle, h.value, 'end'); return; }
+            if (d && d.handle != null) { var h = st.spec.handles[d.handle]; _emitHandle(cv, d.handle, h.kind === 'pointXY' ? { x: h.x, y: h.value } : h.value, 'end'); return; }
             _draw(cv);
         };
         cv.addEventListener('pointerup', end);
@@ -722,13 +745,21 @@
             var st = cv._wp; if (!st || !st.spec) return;
             var hs = st.spec.handles || [], k = e.key, A = cv._wpAxes, used = true;
             if ((k === ']' || k === '[') && hs.length) { st.focusHandle = (st.focusHandle + (k === ']' ? 1 : hs.length - 1) + (st.focusHandle < 0 && k === '[' ? 1 : 0)) % hs.length; _draw(cv); }
-            else if (st.focusHandle >= 0 && hs[st.focusHandle] && /^Arrow/.test(k)) {
+            else if (st.focusHandle >= 0 && hs[st.focusHandle] && hs[st.focusHandle].kind === 'pointXY' && /^Arrow/.test(k)) {
+                // 5.4 pointXY: the arrow keys move y (Up = a larger y, or down the screen on an inverted axis = larger too), Shift + arrows move x
+                var hq = hs[st.focusHandle], ax = e.shiftKey ? 'x' : 'y', sq = hq.step && _fin(hq.step[ax]) && hq.step[ax] > 0 ? hq.step[ax] : null;
+                if (sq == null) { var rr = ax === 'x' ? (A ? A.xr : [0, 100]) : (A ? A.yr : [0, 100]); sq = Math.abs(rr[1] - rr[0]) / 100; }
+                var dq = (k === 'ArrowUp' || k === 'ArrowRight') ? 1 : -1;
+                if (ax === 'y' && (k === 'ArrowUp' || k === 'ArrowDown') && st.spec.y && st.spec.y.invert) dq = -dq;
+                var nv = { x: hq.x, y: hq.value }; nv[ax] = _xyLim(nv[ax] + dq * sq, hq, ax);
+                _emitHandle(cv, st.focusHandle, nv, 'move');
+            } else if (st.focusHandle >= 0 && hs[st.focusHandle] && /^Arrow/.test(k)) {
                 var h = hs[st.focusHandle], stp = _fin(h.step) && h.step > 0 ? h.step : (h.max - h.min) / 100, dir = (k === 'ArrowUp' || k === 'ArrowRight') ? 1 : -1;
                 // a handle whose value is on an inverted y axis (depth down): ArrowDown moves it down the screen = a larger value (review fix v4.5)
                 if ((k === 'ArrowUp' || k === 'ArrowDown') && (h.kind === 'point' || h.kind === 'railY') && st.spec.y && st.spec.y.invert) dir = -dir;
                 if (e.shiftKey) stp *= 10;
                 var v = _clamp(h.value + dir * stp, h.min, h.max); _emitHandle(cv, st.focusHandle, v, 'move');
-            } else if (st.focusHandle >= 0 && hs[st.focusHandle] && k === 'Enter') { _emitHandle(cv, st.focusHandle, hs[st.focusHandle].value, 'end'); }
+            } else if (st.focusHandle >= 0 && hs[st.focusHandle] && k === 'Enter') { _emitHandle(cv, st.focusHandle, hs[st.focusHandle].kind === 'pointXY' ? { x: hs[st.focusHandle].x, y: hs[st.focusHandle].value } : hs[st.focusHandle].value, 'end'); }
             else if (k === 'Escape') { st.focusHandle = -1; _draw(cv); }
             else if (k === '+' || k === '=') { if (A) _zoom(cv, A.plot.x + A.plot.w / 2, A.plot.y + A.plot.h / 2, 1 / 1.25); }
             else if (k === '-' || k === '_') { if (A) _zoom(cv, A.plot.x + A.plot.w / 2, A.plot.y + A.plot.h / 2, 1.25); }
@@ -817,11 +848,15 @@
         var planW = narrow ? 0 : Math.round(W0 * 0.3), secW = W0 - planW - (narrow ? 0 : 12);
         var mL = 50, mR = 30, mT = 46, mB = 30;
         var tvdMax = traj.reduce(function (a, r) { return Math.max(a, r.tvd); }, 0) || 1;
+        var tgts = (o.targets || []).filter(function (t) { return t && _fin(t.n) && _fin(t.e) && _fin(t.tvd); });   // 5.4
+        if (tgts.length) tvdMax = Math.max(tvdMax, Math.max.apply(null, tgts.map(function (t) { return t.tvd + (_fin(t.r) ? t.r : 0); })));
         var deps = traj.map(function (r) { return _fin(r.dep) ? r.dep : 0; });
         // vertical section: departure signed along the closure azimuth (the departure of the last station), so an S-shaped well shows its drop
         var last = traj[traj.length - 1], cz = Math.atan2(_fin(last.e) ? last.e : 0, _fin(last.n) ? last.n : 0);
         var vs = traj.map(function (r, i) { return (_fin(r.n) && _fin(r.e)) ? r.n * Math.cos(cz) + r.e * Math.sin(cz) : deps[i]; });
         var vmin = Math.min(0, Math.min.apply(null, vs)), vmax = Math.max(0, Math.max.apply(null, vs));
+        var tvs = tgts.map(function (t) { return t.n * Math.cos(cz) + t.e * Math.sin(cz); });
+        if (tgts.length) { vmin = Math.min(vmin, Math.min.apply(null, tvs)); vmax = Math.max(vmax, Math.max.apply(null, tvs)); }
         var ah = H0 - mT - mB - pb, aw = secW - mL - mR;
         // equal scale; a minimum horizontal span keeps a vertical well in the middle of the panel
         // a wide well keeps 6 % of the width each side for the strings and perforations (WPI3)
@@ -1144,11 +1179,18 @@
         // hover marker (moved by the page)
         g.push('<g class="wp-hover" pointer-events="none" style="display:none;pointer-events:none"><circle r="7" fill="none" stroke="' + T.text + '" stroke-width="2"/><circle r="2.5" fill="' + T.text + '"/></g>');
 
+        // 5.4 targets in the vertical section (circles of their radius, at least 4 px)
+        tgts.forEach(function (t, k) {
+            var tx = X(tvs[k]), ty = Y(t.tvd), tr = Math.max(4, (_fin(t.r) ? t.r : 0) * sc), tc = t.hit === false ? T.red : T.green;
+            g.push('<g class="wp-target"><circle cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="' + tr.toFixed(1) + '" fill="' + tc + '" fill-opacity="0.18" stroke="' + tc + '" stroke-width="1.6"/>' +
+                '<text x="' + (tx + tr + 4).toFixed(1) + '" y="' + (ty + 4).toFixed(1) + '" fill="' + tc + '" font-size="10" font-weight="700">' + _esc(t.label || ('T' + (k + 1))) + '</text></g>');
+        });
         // plan view + colour bar
         if (planW > 0 || pb > 0) {
             var px0 = narrow ? mL : secW + 12, pw = narrow ? pb - 40 : planW - 16, ph = narrow ? pb - 40 : Math.min(pw, Math.round(H0 * 0.42)), py0 = narrow ? H0 - pb + 18 : mT;
             var ns = traj.map(function (r) { return _fin(r.n) ? r.n : 0; }), es = traj.map(function (r) { return _fin(r.e) ? r.e : 0; });
-            var span = Math.max(Math.max.apply(null, ns.map(Math.abs)), Math.max.apply(null, es.map(Math.abs)), tvdMax * 0.05, 1) * 1.15;
+            var tsp = tgts.length ? Math.max.apply(null, tgts.map(function (t) { return Math.max(Math.abs(t.n), Math.abs(t.e)) + (_fin(t.r) ? t.r : 0); })) : 0;   // 5.4
+            var span = Math.max(Math.max.apply(null, ns.map(Math.abs)), Math.max.apply(null, es.map(Math.abs)), tvdMax * 0.05, 1, tsp) * 1.15;
             var psx = function (e) { return px0 + pw / 2 + e / span * (pw / 2); }, psy = function (n) { return py0 + ph / 2 - n / span * (ph / 2); };
             g.push('<text x="' + px0 + '" y="' + (py0 - 10) + '" fill="' + T.text2 + '" font-size="10" font-weight="700">PLAN VIEW</text>');
             g.push('<rect x="' + px0 + '" y="' + py0 + '" width="' + pw + '" height="' + ph + '" rx="6" fill="' + T.panel + '" stroke="' + T.axis + '"/>');
@@ -1158,6 +1200,10 @@
             g.push('<path d="' + _poly(traj.map(function (r, i) { return [psx(es[i]), psy(ns[i])]; })) + '" fill="none" stroke="' + T.accent + '" stroke-width="2.5" stroke-linejoin="round"/>');
             g.push('<circle cx="' + psx(0).toFixed(1) + '" cy="' + psy(0).toFixed(1) + '" r="3.5" fill="' + T.text + '"/>');
             g.push('<circle cx="' + psx(es[es.length - 1]).toFixed(1) + '" cy="' + psy(ns[ns.length - 1]).toFixed(1) + '" r="4" fill="' + T.red + '"/>');
+            tgts.forEach(function (t, k) {   // 5.4 targets in the plan view
+                var tc = t.hit === false ? T.red : T.green, tr = Math.max(3, (_fin(t.r) ? t.r : 0) / span * (pw / 2));
+                g.push('<circle class="wp-target" cx="' + psx(t.e).toFixed(1) + '" cy="' + psy(t.n).toFixed(1) + '" r="' + tr.toFixed(1) + '" fill="' + tc + '" fill-opacity="0.18" stroke="' + tc + '" stroke-width="1.4"><title>' + _esc(t.label || ('T' + (k + 1))) + '</title></circle>');
+            });
             g.push('<text x="' + px0 + '" y="' + (py0 + ph + 14) + '" fill="' + T.text2 + '" font-size="9">' + _esc((o.labels && o.labels.closure) || '') + '</text>');
             // colour bar
             var cbY = py0 + ph + 34, cbH = Math.max(80, H0 - cbY - mB - 30);
