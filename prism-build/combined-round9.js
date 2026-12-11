@@ -8927,8 +8927,10 @@ outputs: O(['Plume Rise & Effective Height|The plume spreads from **Effective he
 'Concentration vs Distance|ppm by distance: read a fence line.']),
 verdicts: V(['⚠|Screening only|Always shown; design needs a site study.', '✓|stays below|No zone; not in calm air.',
 '⚠|exceeds the|Control access and monitor in the band.', '✗|exceeds IDLH|Keep people out; cut the release.',
-'⚠|normally|A needs wind below {{6.7|windSpeed|1}}; B, E, F below {{11|windSpeed|0}}.', '⚠|outside|Peak beyond the curves: rough only.']),
-verdictCases: [{ set: { ds_cls: 'E', ds_heat: '5000' } }, { set: { ds_src: 'vent', ds_so2: '0', ds_h2s: '100', ds_hs: '0', ds_u10: '5', ds_cls: 'F' } }],
+'⚠|normally|A needs wind below {{6.7|windSpeed|1}}; B, E, F below {{11|windSpeed|0}}.', '⚠|outside|Peak beyond the curves: rough only.',
+'⚠|Calm wind|Below about {{4.47|windSpeed|0}} the plume model does not hold (provisional limit).', '⚠|model floor|The release-height wind is taken as the floor.',
+'⚠|mixing height|Height capped at an assumed lid (provisional).', '⚠|not assessed|Below the TWA but calm or capped: not shown as safe.']),
+verdictCases: [{ set: { ds_cls: 'E', ds_heat: '5000' } }, { set: { ds_u10: '2' } }, { set: { ds_src: 'vent', ds_so2: '0', ds_h2s: '100', ds_hs: '0', ds_u10: '5', ds_cls: 'F' } }],
 example: { setup: ['H2S vent: SO2 0, H2S {{100|massRate}}, {{10|length}} high, {{5|windSpeed}}, D.'],
 result: ['Peak 74.6 ppm; STEL exceeded {{56|length}} to {{555|length}}.'],
 check: { kind: 'compute', fn: 'WTS_dispersion_compute', tol: 0.002, input: { src: 'vent', so2: 0, h2s: 100, hs: 10, u10: 5, cls: 'D', ta: 68 },
@@ -9002,9 +9004,9 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.8', reviewedSrc: '9696663f', units: 'dual', notDocumented: [],
-keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
+route: 'wellos', reviewed: 'v5.6.1', reviewedSrc: '9696663f', units: 'dual', notDocumented: [],
+keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line'],
+boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
 what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records every value.'],
 when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
@@ -9016,7 +9018,8 @@ steps: [
 'Switch the process view with **3D** or **2D** ③; without 3D the page shows 2D.',
 'Read the tiles and **Live variables**: each value shows its quality and source.',
 'Under **Trends**, tick up to six variables; pick the window, **5 min** to **12 h**.',
-'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history.',
+'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms CSV** saves the list and the events.',
+'Under **Cumulative volumes**, read the oil, gas and water totals; **Reset totals** sets them back to zero.',
 'Under **CSV logging**: **Start logging**, then **Download CSV** (rows kept across pages).',
 'Under **Send to PRiSM**, choose the **Pressure gauge** ([[glossary#fwhp|WHP]] by default) and select **Send trend window to PRiSM**.'],
 inputs: [
@@ -9027,7 +9030,8 @@ I('Pressure gauge', 'Wellhead pressure (WHP)', 'The pressure sent to PRiSM.')],
 outputs: [
 I('Tiles', 0, 'Wellhead, bottom-hole gauge and separator pressure, the three rates, [[glossary#gor|GOR]] (sep), water cut, flare gas rate; tank gas (FT-201), total GOR: form data only.'),
 I('Quality', 0, 'good = fresh; stale = no update for 3 poll intervals; bad = comms error, exception or unit mismatch; — = not linked.'),
-I('Alarms', 0, 'HI, HIHI, LO, LOLO from the tag limits, or simulator alarms; UNACKNOWLEDGED, acknowledged or normal.')],
+I('Alarms', 0, 'HI, HIHI, LO, LOLO from the tag limits, FLAT (a stuck value, see [[modbus#tags|Tags]]), or simulator alarms; UNACKNOWLEDGED, acknowledged or normal.'),
+I('Cumulative volumes', 0, 'The rates added up over time. Modbus data: from the tag linked to each rate, on every poll, also with this page closed. Form data: over simulated time. A stale or bad reading leaves a gap that is not counted. Kept on this device, not in project files.')],
 verdicts: [
 V('✓', 'points (', 'The trend window is a PRiSM dataset now; select **Open PRiSM**.'),
 V('✗', 'Need at least 3 samples', 'Wait, or pick a longer window.'),
@@ -9047,10 +9051,10 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
-notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
-keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
-boldExempt: ['Test read'],
+route: 'modbus', reviewed: 'v5.6.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
+notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Imperial or Metric); limits and stored data stay in tag units.',
+keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
+boldExempt: ['Test read', 'Live values', 'Reset totals'],
 purpose: 'Connects PLCs, RTUs and gauges over Modbus TCP or RTU, scales registers into tags and links them to app variables.',
 what: ['Add devices, then one tag per register. A linked tag feeds [[wellos]]; the [[historian]] records it. The page is read-only unless writes are enabled.'],
 when: ['Before a test: map the gauge or PLC registers.', 'Training with no hardware: load the simulator.', 'A value reads wrong: check table, address, type and word order.'],
@@ -9060,12 +9064,12 @@ steps: [
 'Otherwise select **+ Add device**, one row per device ([[modbus#devices|Devices]]).',
 'Select **+ Add tag** for each register and link it ([[modbus#tags|Tags]]).',
 { t: 'Select **Test** at the end of the device row ②; **Status** shows the result. **Test read** checks one tag.', shot: 'devs' },
-'Select **Start live monitor** to poll; **Pause polling** stops it for every page.',
+'Select **Start live monitor** to poll; **Pause polling** stops it for every page. While it runs, **Live values** switches tag units / app units and **Reset totals** zeroes the cumulative volumes.',
 { t: 'Read the **Configuration summary** ③: the issues are listed under it; a highlighted row has the reason as a tooltip.', shot: 'sum' },
 'Open [[wellos]] and set its data source to **Modbus data**.'],
 outputs: [
 I('Configuration summary', 0, 'Devices, tags, linked variables, addressing, writes, polling.'),
-I('Live value, Status', 0, 'Scaled value in the tag units, marked stale or bad; device idle, online or the last error.')],
+I('Live value, Status', 0, 'Scaled value in the tag units (or the app units), marked stale or bad; a rate tag adds its cumulative volume after Σ. Device idle, online or the last error.')],
 verdicts: [
 V('✓', 'Configuration is valid', 'Every device and tag passed the checks.'),
 V('⚠', 'configuration issue', 'Fix the highlighted rows.'),
@@ -9090,6 +9094,8 @@ I('Register addressing', '0-based', '1-based uses PLC numbers: 40001 is holding 
 I('Register table, Data type', 'Holding, FLOAT32', 'Coil, discrete input, input or holding register; 16, 32 or 64 bit.'),
 I('Scaling', 'None', 'Raw → Eng: a line through two points. Gain / offset: value × gain + offset.'),
 I('LOLO, LO, HI, HIHI', 0, 'Alarm limits for [[wellos]], with a deadband.'),
+I('Gas base', 'Not named', 'Standard conditions of a gas rate or volume tag; the value is then referred to the app Std base. Not named: the volume factor only.'),
+I('Flat-line (s) · band', '0', 'A FLAT alarm when the readings stay within the band for the whole window (a stuck sensor); 0 s = off. A bad or stale reading restarts the window.'),
 I('Link to app variable', '— not linked —', 'The app value the tag feeds; Log sends it to the [[historian]].')] },
 { id: 'writes', title: 'Writes', steps: [
 'Tick **Enable writes (FC05 / 06 / 15 / 16)** and confirm.',
@@ -9131,8 +9137,8 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v5.1', reviewedSrc: '469911bf', units: 'field',
-notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
+route: 'historian', reviewed: 'v5.6.1', reviewedSrc: '469911bf', units: 'field',
+notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Imperial or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
 purpose: 'Records, trends, tabulates and exports tag data from Modbus, Mini WellOS and the Well Test form, on this device.',
@@ -9152,7 +9158,8 @@ steps: [
 'Select **Request persistent storage**, or a browser may clear the data when low on space.'],
 inputs: [
 I('Values', 'Auto', 'Raw, or time-weighted or sample mean, min, max or last.'),
-I('Export format', 'CSV, one row per sample', 'Or a column per tag, .xlsx, or a .sqlite / .json backup.'),
+I('Values in', 'tag units (as recorded)', 'Or app units: converted for the trend, table and export; stored data does not change. Also the Modbus live column.'),
+I('Export format', 'CSV, one row per sample', 'Or a column per tag, .xlsx, or a .sqlite / .json backup. The .xlsx tick writes it without the library download, up to 2,000,000 cells.'),
 I('Restore mode', 'Merge into the current data', 'Replace deletes all current data first.'),
 I('Keep data for', '30 days', '0 = for ever.'),
 I('Downsample raw data older than', '7 days', 'Into 1-minute rollups.'),
@@ -9260,7 +9267,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 041e7566,view-p 780 1688 bcd6f2b4",
+    "releasenotes": "view-d 1280 800 e6484459,view-p 780 1688 4fefa2aa",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -9283,7 +9290,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8207146;   // total size of the image files (the offline download label)
+  M.bytes = 8197306;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -10173,7 +10180,8 @@ var welldyn = {
   vd('✓', 'None active so far', 'Only verified methods so far.'), vd('⚠', 'provisional — not verified', 'Listed methods are provisional.'),
   vd('✓', 'Distance from the nodal operating point', 'Within 2 % rate, 1 % BHP.'), vd('⚠', 'Distance from the nodal operating point', 'Outside 2 % / 1 %, or the run changed the well.'),
   vd('✓', 'Mass balance error', 'Round-off.'), vd('⚠', 'Mass balance error', 'Report it.'), vd('✓', 'Well state at the end', 'Stable, lifting or running.'), vd('⚠', 'Well state at the end', 'Marginal, loading, heading, dying.'),
-  vd('✗', 'Well state at the end', 'Dead, tripped or stopped.'), vd('⚠', 'The well model changed', 'Rebuild.'), vd('⚠', 'The scenario settings changed', 'Reset to apply.')],
+  vd('✗', 'Well state at the end', 'Dead, tripped or stopped.'), vd('✗', 'The run stopped at', 'A time step failed: the results end there. Drag back and **Continue from here** with another bean or setting.'),
+  vd('⚠', 'The entered k·h gives', 'The transient reservoir takes its size from the IPR.'), vd('⚠', 'The well model changed', 'Rebuild.'), vd('⚠', 'The scenario settings changed', 'Reset to apply.')],
   example: { title: 'The Oil example of Well Performance', setup: ['Load **Oil** in Well Performance (bean 32, p̄r {{3000|pressure}}), open Well Dynamics, **▶ Play** to 2 h.'],
   result: ['Start-up for about 0.2 h, then Stable at {{916|liquidRate}}, BHP {{2542|pressure}}; the nodal point is {{914|liquidRate}} at {{2543|pressure}}: ✓ distance 0.2 % / 0.04 %.'],
   check: { kind: 'compute', fn: 'WTS_wd_engine.create', input: { fluid: { type: 'oil', api: 35, sgg: 0.65, gor: 500, wc: 0.3, sgw: 1.07, psep_psig: 100, tsep_F: 80 },
@@ -10993,6 +11001,7 @@ L(['**Well menu** (⋯ next to the well name): New well…, Duplicate this well�
 { id: 'units', title: 'Units and base conditions', body: [
 'Every calculation runs in oilfield (imperial) units. **Metric** converts what you type and what you read; **Imperial** goes back. Labels change with the setting, so the guides quote labels without their unit.',
 L(['**Std** sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.',
+'In Metric mode a select next to it sets the Sm³ basis: “Sm³ = scf base” (1 Sm³ = 35.3147 scf at the Std base) or “Sm³ at 15 °C” (15 °C and 101.325 kPa, referred from the Std base). It is saved with the project.',
 '**1,5** turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5.',
 'PRiSM works in oilfield units only, and says so at the top of the page in Metric mode.'])] },
 { id: 'reports', title: 'Reports', body: [

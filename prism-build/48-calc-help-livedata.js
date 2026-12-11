@@ -12,9 +12,9 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.8', reviewedSrc: '9696663f', units: 'dual', notDocumented: [],
-keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
+route: 'wellos', reviewed: 'v5.6.1', reviewedSrc: '9696663f', units: 'dual', notDocumented: [],
+keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line'],
+boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
 what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records every value.'],
 when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
@@ -26,7 +26,8 @@ steps: [
 'Switch the process view with **3D** or **2D** ③; without 3D the page shows 2D.',
 'Read the tiles and **Live variables**: each value shows its quality and source.',
 'Under **Trends**, tick up to six variables; pick the window, **5 min** to **12 h**.',
-'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history.',
+'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms CSV** saves the list and the events.',
+'Under **Cumulative volumes**, read the oil, gas and water totals; **Reset totals** sets them back to zero.',
 'Under **CSV logging**: **Start logging**, then **Download CSV** (rows kept across pages).',
 'Under **Send to PRiSM**, choose the **Pressure gauge** ([[glossary#fwhp|WHP]] by default) and select **Send trend window to PRiSM**.'],
 inputs: [
@@ -37,7 +38,8 @@ I('Pressure gauge', 'Wellhead pressure (WHP)', 'The pressure sent to PRiSM.')],
 outputs: [
 I('Tiles', 0, 'Wellhead, bottom-hole gauge and separator pressure, the three rates, [[glossary#gor|GOR]] (sep), water cut, flare gas rate; tank gas (FT-201), total GOR: form data only.'),
 I('Quality', 0, 'good = fresh; stale = no update for 3 poll intervals; bad = comms error, exception or unit mismatch; — = not linked.'),
-I('Alarms', 0, 'HI, HIHI, LO, LOLO from the tag limits, or simulator alarms; UNACKNOWLEDGED, acknowledged or normal.')],
+I('Alarms', 0, 'HI, HIHI, LO, LOLO from the tag limits, FLAT (a stuck value, see [[modbus#tags|Tags]]), or simulator alarms; UNACKNOWLEDGED, acknowledged or normal.'),
+I('Cumulative volumes', 0, 'The rates added up over time. Modbus data: from the tag linked to each rate, on every poll, also with this page closed. Form data: over simulated time. A stale or bad reading leaves a gap that is not counted. Kept on this device, not in project files.')],
 verdicts: [
 V('✓', 'points (', 'The trend window is a PRiSM dataset now; select **Open PRiSM**.'),
 V('✗', 'Need at least 3 samples', 'Wait, or pick a longer window.'),
@@ -57,10 +59,10 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
-notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
-keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
-boldExempt: ['Test read'],
+route: 'modbus', reviewed: 'v5.6.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
+notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Imperial or Metric); limits and stored data stay in tag units.',
+keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
+boldExempt: ['Test read', 'Live values', 'Reset totals'],
 purpose: 'Connects PLCs, RTUs and gauges over Modbus TCP or RTU, scales registers into tags and links them to app variables.',
 what: ['Add devices, then one tag per register. A linked tag feeds [[wellos]]; the [[historian]] records it. The page is read-only unless writes are enabled.'],
 when: ['Before a test: map the gauge or PLC registers.', 'Training with no hardware: load the simulator.', 'A value reads wrong: check table, address, type and word order.'],
@@ -70,12 +72,12 @@ steps: [
 'Otherwise select **+ Add device**, one row per device ([[modbus#devices|Devices]]).',
 'Select **+ Add tag** for each register and link it ([[modbus#tags|Tags]]).',
 { t: 'Select **Test** at the end of the device row ②; **Status** shows the result. **Test read** checks one tag.', shot: 'devs' },
-'Select **Start live monitor** to poll; **Pause polling** stops it for every page.',
+'Select **Start live monitor** to poll; **Pause polling** stops it for every page. While it runs, **Live values** switches tag units / app units and **Reset totals** zeroes the cumulative volumes.',
 { t: 'Read the **Configuration summary** ③: the issues are listed under it; a highlighted row has the reason as a tooltip.', shot: 'sum' },
 'Open [[wellos]] and set its data source to **Modbus data**.'],
 outputs: [
 I('Configuration summary', 0, 'Devices, tags, linked variables, addressing, writes, polling.'),
-I('Live value, Status', 0, 'Scaled value in the tag units, marked stale or bad; device idle, online or the last error.')],
+I('Live value, Status', 0, 'Scaled value in the tag units (or the app units), marked stale or bad; a rate tag adds its cumulative volume after Σ. Device idle, online or the last error.')],
 verdicts: [
 V('✓', 'Configuration is valid', 'Every device and tag passed the checks.'),
 V('⚠', 'configuration issue', 'Fix the highlighted rows.'),
@@ -100,6 +102,8 @@ I('Register addressing', '0-based', '1-based uses PLC numbers: 40001 is holding 
 I('Register table, Data type', 'Holding, FLOAT32', 'Coil, discrete input, input or holding register; 16, 32 or 64 bit.'),
 I('Scaling', 'None', 'Raw → Eng: a line through two points. Gain / offset: value × gain + offset.'),
 I('LOLO, LO, HI, HIHI', 0, 'Alarm limits for [[wellos]], with a deadband.'),
+I('Gas base', 'Not named', 'Standard conditions of a gas rate or volume tag; the value is then referred to the app Std base. Not named: the volume factor only.'),
+I('Flat-line (s) · band', '0', 'A FLAT alarm when the readings stay within the band for the whole window (a stuck sensor); 0 s = off. A bad or stale reading restarts the window.'),
 I('Link to app variable', '— not linked —', 'The app value the tag feeds; Log sends it to the [[historian]].')] },
 { id: 'writes', title: 'Writes', steps: [
 'Tick **Enable writes (FC05 / 06 / 15 / 16)** and confirm.',
@@ -141,8 +145,8 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v5.1', reviewedSrc: '469911bf', units: 'field',
-notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
+route: 'historian', reviewed: 'v5.6.1', reviewedSrc: '469911bf', units: 'field',
+notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Imperial or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
 purpose: 'Records, trends, tabulates and exports tag data from Modbus, Mini WellOS and the Well Test form, on this device.',
@@ -162,7 +166,8 @@ steps: [
 'Select **Request persistent storage**, or a browser may clear the data when low on space.'],
 inputs: [
 I('Values', 'Auto', 'Raw, or time-weighted or sample mean, min, max or last.'),
-I('Export format', 'CSV, one row per sample', 'Or a column per tag, .xlsx, or a .sqlite / .json backup.'),
+I('Values in', 'tag units (as recorded)', 'Or app units: converted for the trend, table and export; stored data does not change. Also the Modbus live column.'),
+I('Export format', 'CSV, one row per sample', 'Or a column per tag, .xlsx, or a .sqlite / .json backup. The .xlsx tick writes it without the library download, up to 2,000,000 cells.'),
 I('Restore mode', 'Merge into the current data', 'Replace deletes all current data first.'),
 I('Keep data for', '30 days', '0 = for ever.'),
 I('Downsample raw data older than', '7 days', 'Into 1-minute rollups.'),

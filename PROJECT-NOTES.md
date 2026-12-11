@@ -5,6 +5,32 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-11 — v5.6.1 help update: Help guides extended
+
+Owner instruction: "continue as you deem fit - increase help guides where needed" (taken as the authority to raise the help caps by the measured
+need, recorded as "owner 2026-12-11: increase help guides where needed"). Branch h561/int on bf51818 (5.6 live). Four writer lanes (live-meter,
+welltest-prod, safety-proc, start-overview) reported "no gaps" and left no edits; the integrator checked the "not in the guides (text cap)" items
+of CLAUDE.md against the sources and wrote the missing text (every sentence read off the shipped code):
+- Live Data (48-calc-help-livedata.js): Mini WellOS — the Cumulative volumes card (Modbus: the linked rate tag on every poll, also with the page
+  closed; form data over simulated time; stale / bad intervals are gaps, not counted; device key, not in project files), Reset totals, Alarms
+  CSV, FLAT in the alarm list; Modbus — tag columns Gas base and Flat-line (s) · band, the live monitor's Live values (tag / app units) and Reset
+  totals, Σ cumulative volume in the live column, notice corrected (Metric mode now reaches the live column through Live values); Historian —
+  Values in (tag / app units for trend, table and export), the .xlsx no-library tick (≤ 2,000,000 cells), notice corrected.
+- Dispersion (48-calc-help-flare.js): ⚠ Calm wind (about 2 m/s, provisional), wind floor, assumed mixing-height cap (provisional) and the
+  "not assessed" line, with a calm-wind verdict case.
+- Well Dynamics (48-calc-help-production.js): ✗ "The run stopped at …" (failed step; Continue from here) and ⚠ the k·h against IPR line.
+- Getting started (48-calc-help-start.js): the metric Sm³ basis select next to Std ("Sm³ = scf base" / "Sm³ at 15 °C", saved with the project).
+Caps (tests/help-content.test.js, measured): livedata 16.03 → 17.61 kB (17,602 B), flare 11.98 → 12.32 (12,314), production 71.13 → 71.37
+(71,367), start 25.86 → 26.09 (26,082); SUM_CAP 405.06 → 407.44 kB (407,435), GZIP_CAP 140.73 → 141.66 kB (141,652); serialised guide cap
+historian 6 → 6.1 kB (6,238 B). Shots: only the two releasenotes shots re-taken (stale after the entry); images 8,197,306 B, cap 8.27 MB unchanged.
+Release: RELEASE_NOTES v5.6.1 "Help guides extended" (both platforms, no calculation change), #appVersionLabel fallback, both MARKETING_VERSION
+lines and both VERSION_BASE copies 5.6.1. Round 9 rebuilt, user guide rebuilt, www synced; HTML LF. Gates: smoke 367/367, rebuild-check ok,
+help-shots --check ok, build-user-guide --check ok, publish-site --check ok; help-content 8/8, help-course 6/6, help-guide-sync 6/6, help-page 11/11,
+ios-native 5/5, sidebar-nav 9/9, app-version 1/1, acct-ios 10/10, acct-host 34/34; help-shots.test.js split (8 tests by --grep + help-shots.js
+--check alone at 8192 MB). Full run: see below (pending at commit).
+
+---
+
 ## 2026-12-11 — v5.4 release: Well path planning view
 
 Integration of Wave 0 and the two 5.4 lanes (docs/V5X-PLAN.md section 5.4; records §15) on e079fc7 (5.5 as merged and live), branch v54/int:

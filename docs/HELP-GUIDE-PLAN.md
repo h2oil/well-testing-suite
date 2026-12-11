@@ -1332,3 +1332,10 @@ between files (§3.6), sum unchanged.
 - **Fingerprint limits.** The harness has no CSS layout, so `fpBox` only sees sizes from inline styles and the layout
   defaults; text, ids and class tree carry most of the signal, and the pixel-diff gate (R6) is the backstop.
 - **30/64 bean answer** checked: capacity 9.413 MMSCFD at the defaults, flow-limited (a `page` check now).
+
+## Appendix D. Help update 5.6.1 (2026-12-11)
+
+Owner: "increase help guides where needed". Added from the sources: Live Data (Mini WellOS cumulative volumes, Alarms CSV, FLAT; Modbus gas base,
+flat-line, Live values, Reset totals; Historian Values in and the native .xlsx tick; both units notices corrected), Dispersion calm-wind / floor /
+mixing-height / not-assessed verdicts, Well Dynamics run-stopped and k·h verdicts, the metric Sm³ basis select. Caps raised by the measured need
+(§3.6 numbers in tests/help-content.test.js: SUM 407.44 kB, gzip 141.66 kB, historian guide 6.1 kB); no new shots (releasenotes re-taken).
