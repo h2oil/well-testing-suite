@@ -1998,6 +1998,12 @@
         return '<label class="prism-dfit-check"><input type="checkbox" id="' + _esc(id) + '" data-dfit-path="' + _esc(path) + '"' + (on ? ' checked' : '') + '> ' + _esc(label) + '</label>';
     }
     function _fields(list) { return '<div class="fg">' + list.map(function (f) { return _numInput(f[0], f[1]); }).join('') + '</div>'; }
+    // 5.4: "From the well model" beside "Apply survey" — only when the well model offers its DFIT survey (WTS_wp_model.toDfitSurvey)
+    function _wmSurveyBtn() {
+        var Mm = G.WTS_wp_model; if (!Mm || typeof Mm.toDfitSurvey !== 'function') return '';
+        var dz = 'RKB'; try { var M = Mm.read(); dz = (M && M.well && M.well.datum) || 'RKB'; } catch (e) { /* default label */ }
+        return _btn('prism_dfit_survey_wm', 'From the well model (MD / TVD below ' + dz + ')', 'surveyFromModel');
+    }
     function _btn(id, label, act, cls) { return '<button type="button" class="btn ' + (cls || 'btn-secondary') + '" id="' + _esc(id) + '" data-dfit-act="' + _esc(act) + '">' + _esc(label) + '</button>'; }
     function _note(text) { return '<div class="prism-dfit-note">' + _esc(_txt(text)) + '</div>'; }
     function _warnLine(id, text) { return '<div class="prism-dfit-warn" id="' + _esc(id) + '"' + (text ? '' : ' style="display:none"') + '>' + _esc(text ? '⚠ ' + _txt(text) : '') + '</div>'; }
@@ -2103,6 +2109,19 @@
             if (!(i >= 0 && i < T.inputs.strings.length)) return;
             T.inputs.strings.splice(i, 1); logEntry(T, 'inputs.strings', i, null, 'String removed');
             _emit('prism:dfit-updated', { what: 'test', source: 'user' }); _refreshUI();
+        },
+        // 5.4 (docs/V5X-PLAN.md section 5.4 §2 item 8): the well model's survey as MD / TVD below its own depth datum (no datum conversion either
+        // way, like WTS_wp_model.fromDfit), ≤ 2,000 rows, written into the textarea as ungrouped point-decimal numbers, then the survey action
+        surveyFromModel: function () {
+            var Mm = G.WTS_wp_model, box = _byId('prism_dfit_survey');
+            if (!_need(Mm && typeof Mm.toDfitSurvey === 'function' && box, 'The well model is not available.')) return;
+            var r = Mm.toDfitSurvey();
+            if (!_need(r && r.ok && r.rows && r.rows.length, 'The well model has no survey (the well is vertical there): nothing to take.')) return;
+            var q = function (v) { return String(Math.round(v * 1000) / 1000); };
+            box.value = r.rows.map(function (x) { return q(x[0]) + ' ' + q(x[1]); }).join('\n');
+            ACTIONS.survey();
+            var dz = (r.datum && r.datum.datum) || 'RKB';
+            _setStatus('✓ Survey taken from the well model: ' + r.rows.length + ' stations, MD / TVD below ' + _txt(dz) + ' (the datum is not converted)' + (r.decimated ? '; ' + r.decimated + ' station(s) left out by the 2,000-row limit' : '') + '.', 'ok');
         },
         survey: function () {
             var T = test(), box = _byId('prism_dfit_survey'), txt = box ? String(box.value || '') : '';
@@ -2255,7 +2274,7 @@
                    (!_num(I.datumTvd) ? _verdict('warn', 'Enter the datum TVD: gradients and the bottomhole conversion are disabled without it.') : '') +
                    '<div class="fg"><div class="fg-item"><label for="prism_dfit_survey">Survey (MD TVD per line, ft)</label><textarea id="prism_dfit_survey" rows="3">' +
                    _esc((I.survey || []).map(function (r) { return r[0] + ' ' + r[1]; }).join('\n')) + '</textarea></div></div>' +
-                   '<div class="prism-dfit-bar">' + _btn('prism_dfit_survey_apply', 'Apply survey', 'survey') + '</div></div>';
+                   '<div class="prism-dfit-bar">' + _btn('prism_dfit_survey_apply', 'Apply survey', 'survey') + _wmSurveyBtn() + '</div></div>';
         html += '<div class="card"><div class="card-title">Flow path (strings, top → perforations)</div>' +
                 (strRows.length ? strHTML : _note('No strings: the conversion uses a constant gradient and no pipe friction.')) +
                 '<div class="prism-dfit-bar">' + _btn('prism_dfit_str_add', '+ String', 'strAdd') +

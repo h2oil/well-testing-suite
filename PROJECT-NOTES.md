@@ -14,6 +14,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   `wp_pl_*` scalars (M.planOpts only with a plan) and `toDfitSurvey()`; three D17 rows in the Well Performance method table (planGeometry pinned,
   posUncertainty / separationFactor pending); wellperf-validate X-PL1 (63 / 63); tests wp-plan-engine / -unc / -model / -integrity (32). A design with any ✗ check is ok:false and is not adopted; turns of 180° or
   more are designed in sub-arcs ≤ 90°.
+- 5.4/L2 (branch v54/L2): the "Well path plan" card on Well Performance step ③ (49-calc-wp-planui.js: templates, targets, legs, plan / vertical-section / DLS / ladder views with draggable targets, "Use the plan as the survey" with PLAN_SHORT, confirm, audit entry kind well and Undo, compare, offset scan, datum checks), the 3D view with a 2D fallback (49-calc-wp-plan3d.js), WTS_wp_view pointXY / equalScale / o.targets, the step ③ mount + targets hook + survey re-render in 49-calc-wellperf.js and the DFIT "From the well model" button (59); tests wp-view-xy, wp-plan-page / -3d / -feed / -identity on the lane double tests/_v54-plan-double.js until 5.4/L1 merges (record in docs/V5X-PLAN.md section 5.4 §15, L2-D1 … D10).
 
 ---
 
