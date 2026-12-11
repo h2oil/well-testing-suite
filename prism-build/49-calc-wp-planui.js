@@ -90,7 +90,7 @@
     }
 
     // ── the card ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    function _sigOf(M) { var pl = _plan(M); return pl ? 'p' + (pl.legs || []).length + '.' + (pl.targets || []).length + '.' + (pl.legs || []).map(function (l) { return l && l.type; }).join(',') + '.' + (pl.tie && pl.tie.fromSurveyMd != null ? 's' : 'o') : 'none'; }
+    function _sigOf(M) { var pl = _plan(M); return pl ? 'p' + (pl.legs || []).length + '.' + (pl.targets || []).length + '.' + (pl.legs || []).map(function (l) { return l && l.type; }).join(',') + '.' + (pl.tie && pl.tie.fromSurveyMd != null ? 's' : 'o') + (_datumState(M, pl).some(function (x) { return x.code === 'DATUM_CHANGED'; }) ? 'd' : '') + (S.scan ? 'k' : '') + (S.undo ? 'u' : '') + (_opts(M).unc ? 'q' : '') : 'none'; }
     function _cardHtml() {
         var p = P(), M = _M(), pl = _plan(M);
         if (!pl) {
