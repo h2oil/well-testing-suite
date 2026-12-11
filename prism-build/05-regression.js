@@ -2497,6 +2497,7 @@ function _pickNumeric(o) {
     // Seeded generator shared with other layers (the bootstrap's mulberry32);
     // a null / undefined seed means seed 1 — never Math.random.
     G.PRiSM_rng = function (seed) { return _makeRng(seed == null ? 1 : seed); };
+    G.PRiSM_percentile = function (sorted, q) { return _percentile(sorted, q); };   // 5.5 (L1): the shared type-7 percentile (the bootstrap's own)
     G.PRiSM_superposition         = PRiSM_superposition;
     G.PRiSM_sandface_convolution  = PRiSM_sandface_convolution;
     G.PRiSM_agarwalTime           = PRiSM_agarwalTime;

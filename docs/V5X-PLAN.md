@@ -4478,6 +4478,80 @@ Gates at Wave 0:
 - Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `dfit-validate --quick`,
   `help-shots --check`, `gui-sweep`, `ux-layout-check`, `wts3d-test`, `wts-calc-golden`, server tests (no server change).
 
+##### 5.5/L1 — Time & cost (lane, 2026-12-10, branch `v55/L1` from `v55/w0`)
+
+Built as planned (§5.5-6 5.5/L1, C55-1 with W0-C1); OD55-1 … OD55-10 at their defaults; fixture `v5x-55-2` untouched (V5S10 / X55-1 green).
+- **`05-regression.js`** (phase 3+4): one line, `G.PRiSM_percentile = function (sorted, q) { return _percentile(sorted, q); }` next to `G.PRiSM_rng`
+  (R55-C12: no other name existed). The LM bootstrap is unchanged: TCE6 runs `PRiSM_bootstrap` in this build and in a build with the 5.3 tag file
+  (`42d1cb5`) and compares the ci / percentiles as text (identical). The smoke check "`PRiSM_percentile` is a function" stays with the integrator.
+- **`49-calc-testcost.js`** (`WTS_testcost` 1.0.0, replaces the Wave-0 stub, leaves `__V5_STUBS`): `estimate`, `compare`, `fromPlan`, `actualsFrom`,
+  `rules`, `tri`, `triCdf`, `pct` plus the test helper `triMeanAbove`; `window.WTS_testcost_compute(input) = estimate(input.prog, {keepSamples, asOf_h})`
+  (C55-4: `allowSmallN` and `actuals` are not taken from files). Six register rows (`testcost.costModel`, `.triangular`, `.independence`,
+  `.planSpread`, `.percentile`, `.rules.example-1`), all `assumption`, `isDefault:false`, none verified (D17).
+- **`49-calc-testcost-ui.js`** (`WTS_testcostUi` 1.0.0 `mount / fromPlan / read / estimateNow / reportBlocks / hasEstimate / state`): the card "⑦
+  Programme & cost" (ids `tc_*`, root `#tc_root` `data-no-persist`), closed + `.rp-skip` / `data-rp-nosnap` until a `wts_testcost` key exists or the
+  user presses Open; concept tabs (≤ 4: add / copy / delete, name in the card), steps table (kind, label, lo / ml / hi with the units-layer `time`
+  label, source chip, test period select + typed actual on the testlog host, per hour, fixed), resources table, samples / seed / correlation, rule
+  set select, From the test design (the kept PRiSM plan), From the rule set, Save durations as my rule set (`wtspref_testcost_rules`, ≤ 10 / 20 kB),
+  Estimate, Record estimate; results `#tc_res` (estimate box, cost to date / EAC box, by step, by resource, S-curve canvas, comparison + "row cheaper
+  than column" matrix, Notes). Text inputs parsed with `WTS_numFormat.parse` (decimal comma). Re-paints on `wts:number-format-changed` /
+  `wts:unit-system-changed`; re-estimates on `wts:testlog-changed` only when its actuals change; on a well / project change the card on screen
+  re-reads storage at once (also a rename or switch without a page re-render). Every change of the programme drops the shown estimate (result box,
+  `WTS_state.testcost`, the status text) until Estimate; Record always estimates the programme it records. The action rows are `.rp-skip` but not
+  `data-rp-nosnap`, so the Quick Report page snapshot taken after Estimate carries the estimate; the closed card keeps both.
+- **`49-calc-testlog.js`**: `G.WTS_testlog_ext` (array, kept if set) and `_mountExt(root)` after `calcTestLog()` at the end of `render` (own
+  `<div data-tl-ext="<id>">` after ⑥ inside `#tl_root`, ascending `order`, a throwing extension logged); `status()` = the 5.0 status plus
+  ` · <ext text>` (≤ 80) when an extension returns one — the card returns "cost P50 …" only once it has a stored programme and an estimate.
+- **`39-prism-design.js`**: `#prism_dz_cost` "Cost this programme" in `#prism_dz_foot` (R55-C4), enabled with Keep after a run, calls
+  `WTS_testcostUi.fromPlan(lastPlan)` (confirm when the active concept has user steps; writes `wts_testcost`; `WTS_nav('testlog')`, the card opens with
+  a one-time message); `PRiSM_reportSectionsExtra` entry `{id:'testcost', title:'Test programme cost', order:81}` (when a stored programme estimates).
+
+Numbers (engine, n 4,000, seed 1, vs §5.5-5): TC-ML-A 93 h / **175,587.5**; TC-MEAN-A 102.2667 h / 187,892.78; σ 7.05707 h / 9,689.676; TC-TRI-1
+13.101021; TC-CORR-MC 84.3291 / 100.4743 / 122.3797 h, 163,991.35 / 185,509.64 / 214,681.84 (mean 187,575.11); TC-S1 111.3446 h / 200,884.58; TC-N5
+173,358.85 / 180,655.75 / 203,746.47 (times 91.3959 / 97.2735 / 113.5667); TC-MC-A 93.571 / 101.763 / 111.358 h, 176,043.17 / 187,252.09 / 200,456.60
+(mean 187,761.13); TC-MC-B 175,090.26 / 185,817.65 / 197,868.62; TC-CMP rank B 1, dP50 −1,434.44, pCheaper 0.77675 / 0.22325 (3,107 of 4,000);
+TC-CMP-UNEQ C 163,613.19 / 174,921.75 / 188,014.45, pCheaper 1 / 0, STEPS_DIFFER; TC-ACT states as frozen from both period lists, cost to date
+**107,200**, EAC 179,187.5 / 185,426.11; TC-ACT-MOB 107,200 / 181,187.5; TC-PLAN-1 steps = FIX-TC-A, governing radial / rinv, 9 / 10 / 13 and
+9 / 12 / 18 — every pin within the fixture tolerance (most to the last printed digit).
+
+Deviations from the plan text (shipped code / honest closest):
+- **σ** is the exact value, not a sample statistic: Σ c_j² var_j for independent durations (TC-SD-A 7.0571 h at 1e-3 is out of reach of a sample σ
+  at n 4,000, standard error ≈ 0.08 h); for `corr:'full'` the comonotonic variance by a 4,096-point midpoint quadrature over u (TCE3 checks it with an
+  independent Simpson). It is still null under NO_RNG, as the frozen rule says.
+- **EAC** `ml` uses the mode of the open step's truncated triangle, max(ml, e) (e ≥ hi → e), and `mean` the conditional mean E[d | d ≥ e] in closed
+  form (the fixture has e below lo, where both equal the plain values). `eac` also carries an additive `time_h {ml, mean, P10, P50, P90}`.
+- **Typed actuals without a period list**: a typed `actual_h` alone makes `toDate` / `eac` non-null (the step is done); an unlinked step with no
+  actual is `future` (its sampled duration), also when a later step has started.
+- Additive codes **NO_STEPS** (empty programme / no concept) and **BAD_ID** (step / resource id outside `^s\d{1,3}$` / `^r\d{1,3}$` or used twice);
+  errors and warnings are `{code, msg}` and a failed result carries `code` = the first error.
+- `compare` warns STEPS_DIFFER when the step counts **or the kind sequences** differ; without the generator it ranks by the mean, `pCheaper` null.
+- `fromPlan` clamps an inconsistent objective (P10 above P50) to lo ≤ ml ≤ hi, skips a period without a positive duration (PLAN_NO_P50 warning, NO_PLAN
+  when none is left), returns an additive `governing[]`, labels the steps Rig-up / Clean-up / Flow n / Shut-in n / Sampling / Rig-down, and adds the
+  rule set's resource names (rate 0, first to last step) only when the concept has no resources.
+- The S-curve is the cumulative cost at the **most-likely durations** (mobilisation at a resource's first step, fixed costs at the step start,
+  demobilisation at the end): a "cumulative P50" is not additive over steps. The rule-set editor is the steps table plus "Save durations as my rule
+  set" (no separate editor).
+- Record estimate: `WTS_audit.append({kind:'estimate', route, text}, {journal:'project'})`; the 5.0 journal answers UNKNOWN_KIND until 5.5/L2 merges,
+  so the card says "recorded in the card only" (TCU7 tests both answers); `hash16` = `WTS_runSnap.sha256(canon(prog, 'inputs'))` first 16 hex.
+- "From the test design" asks before replacing steps that are the user's: `src:'user'`, or any step with a period link, a typed actual, a cost per
+  hour or a fixed cost (the plan said "user steps"; typed money on plan / rule steps counts too).
+
+Tests (36; each fails on `v55/w0` — checked by putting the five owned sources back to the base and running the three files: 34 / 34 red, and
+TCU10 / TCU11 red on the stub and on this lane's first card build): `testcost-engine` TCE1–TCE16, `testcost-plan` TCP1–TCP9, `testcost-ui` TCU1–TCU11 (TCU8 compares the testlog report model and `status()` with a
+build that carries the Wave-0 stub of the card, `a110fd3`).
+
+Gates (this branch; one process at a time, 4096 MB, help 6144 MB):
+- Rounds phase 3+4, 8 and 9 rebuilt (LF), www synced; `node --check` of the extracted main script ok; smoke **363 / 363**; `rebuild-check.js` ok.
+- `--html --integration` (and `--sources` for the lane files, testlog-page, prism-design): the three lane files 36 / 36; testlog-engine 10, testlog-handoff 5, testlog-page 11, testlog-report 3, prism-design 10;
+  phase 3+4 / bootstrap users wp2-regression 20, async-identity 9, prism-refs 7, dfit-hooks 14, wp3-interpretation 15, wp12-rta-dca 20, wp9-report
+  18, wcd-engine 8; v55-shapes 9 (X55-8 on the built branch for the two L1 namespaces), v55-patch 3, v5-shapes 10, v5-names 1, v5-patches 6,
+  methods-register 6, calc-registry 6, audit 6, store-project 5, platform-multiwell 12, sidebar-nav 9, int-v51 7, int-v52 5, v53-shapes 6 — all green.
+- Expected red, left to the integrator: `int-v5` IV1 (stubs `WTS_calcApi`, `WTS_batchUi`, `WTS_explain` until L3 merges); `help-content` 7 / 8 —
+  the testlog guide's `reviewedSrc` is stale (49-calc-testlog.js changed, as the Wave-0 record foresaw) and the guide must list or `notDocumented`
+  the card's controls (first reported: `#tc_open`) — help files are the integrator's (OD55-1 text).
+- Budgets (vm harness): estimate n 4,000 × 40 steps 36 ms, compare of 4 concepts 112 ms, testlog render with the open card and an estimate 27 ms
+  (Chromium budgets 60 / 250 / 100 ms not measured in a browser here).
+
 ---
 
 ## 4. Owner decisions (defaults the lanes build with)
