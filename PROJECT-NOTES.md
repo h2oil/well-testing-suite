@@ -12,7 +12,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   MISSING_ENGINE until 5.5/L1), unit objects converted by category with gas-basis quantities imperial only, results `wts-results` with SHA-256 hashes at 6
   significant figures over numbers only; the "Batch run from a case file" card on Wells (49-calc-batch-ui.js, .json / .csv / .xlsx, journal kind `batch`
   once 5.5/L2 lands); "Explain this result" (49-calc-explain.js, header button "Why?" by v55-host-patch E1 / E2, four listeners, X-HAS / X-NUM, Build-up
-  findings through the review's own evidence check); iOS safe-area rule section 13. Tests calcapi-engine (11), calcapi-batch (5), explain (7). Open for
+  findings through the review's own evidence check); iOS safe-area rule section 13. Tests calcapi-engine (11), calcapi-batch (5), explain (8). Open for
   the integrator: the wells guide must document the six Batch-card controls (help-content), int-v5 IV1 waits for 5.5/L1.
 
 ---

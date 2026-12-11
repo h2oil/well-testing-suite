@@ -4483,7 +4483,7 @@ Gates at Wave 0:
 Delivered (§5.5-6 lane row): `49-calc-api.js` (`WTS_calcApi` 1.0.0, replaces the stub), `49-calc-batch-ui.js` (`WTS_batchUi`, pushes `{id:'batch',
 order:20}` into `WTS_wellsPageExt`), `49-calc-explain.js` (`WTS_explain` 1.0.0, keeps the stub's object and `queue`), `v55-host-patch.js` (`EDITS =
 PLANNED`, text unchanged), `docs/CASE-FORMAT.md`, `ios-styles.css` section 13 (`html.ios-app #wts_explain_dlg`), tests `calcapi-engine` CA1–CA11,
-`calcapi-batch` CB1–CB5, `explain` EX1–EX7 (23; every one fails on `v55/w0`, checked by running them with the Wave-0 stubs restored). Round 9
+`calcapi-batch` CB1–CB5, `explain` EX1–EX8 (24 against the plan's ≈ 30 — the same coverage, bundled; the 23 of the first run fail on `v55/w0`, checked by running them with the Wave-0 stubs restored, and EX8 needs the built `WTS_explain` too). Round 9
 rebuilt, www synced, `rebuild-check` ok. The host HTML is **not** patched with v55 on disk (as 5.3: the integrator runs `--apply`); the lane tests
 apply it in memory (`hostPatches: ['v55']`). No candidate engine added (§5.5-3: optional). No D17 row (§5.5-4: N/A).
 
@@ -4514,15 +4514,22 @@ Deviations from the plan text (the shipped code wins):
   provider filters the rows itself; method badges are capped at 12 (provisional / assumption first, "N more … in Settings → Methods register") and
   never count for X-HAS. The Notes box is a `caution` item. The Test Data Sheet provider also lists `WTS_state.testcost` warnings / label (5.5/L1).
   The dialog is appended to `document.body` (outside `#pgBody`), and `syncHeader` with a new page closes it. No palette action (R55-C8).
+- **A PRiSM result = a fit** (`PRiSM_getLastFit()`): `PRiSM_interpretCurrentFit()` also interprets hand-set parameters without a fit, so the
+  interpretation items (and the button) appear only once a fit exists (EX1 asserts hidden with no data and with the sample before Analyse);
+  `st.interp` is read, `PRiSM_interpretCurrentFit` (pure) only when none is stored. The DFIT label note shows without a fit.
+- **Well Performance** items are the page's own `WTS_wp_check` result (`WTS_wellperf_page.state().chk`, kept by the last solve) plus
+  `WTS_state.wellperf.flags` — not a re-run of the check on `WTS_wp_model.read()`, which lacks the page scalars (EX8).
 - **X-HAS on button-calculated pages**: AGA-3 shows numbers without a verdict, Notes or warning, so its button stays hidden after Calculate
   (method badges alone do not count); EX3 proves the `wts:autosaved` listener on Flare (hidden at the sync point and right after the click,
   shown after the autosave).
 
 Gates (one process at a time, 4096 MB; help 6144 MB): smoke **363 / 363**; `node --check` of the extracted main script ok; `rebuild-check` ok;
-`--html`: calcapi-engine 11 / 11, calcapi-batch 5 / 5, explain 7 / 7, v55-shapes 9 / 9 (X55-8 takes the built branch for the three L3 namespaces),
+`--html`: calcapi-engine 11 / 11, calcapi-batch 5 / 5, explain 8 / 8, v55-shapes 9 / 9 (X55-8 takes the built branch for the three L3 namespaces),
 v55-patch 3 / 3, v5-patches 6 / 6, v5-names 1 / 1, calc-wellkill 8 / 8, calc-new3 7 / 7 and calc-new4 7 / 7 (flare / H2S), calc-p7-base 14 / 14,
 platform-multiwell 12 / 12, int-v51 7 / 7, int-v52 5 / 5, calc-registry 6 / 6, methods-register 6 / 6, sidebar-nav 9 / 9, help-page 11 / 11,
-help-guide-sync 6 / 6. **Red, for the integrator:** `help-content` 7 / 8 — the wells guide (48-calc-help-overview.js, integrator-owned, OD55-1)
+help-guide-sync 6 / 6, acct-ios 10 / 10, cheminj-info 14 / 14, platform-reports 6 / 6, v3-ux 16 / 16, ios-native 5 / 5; `publish-site --check` ok.
+With v55 applied on disk temporarily (`--apply`, then `git checkout`): explain 8 / 8, v55-patch 3 / 3, help-page 11 / 11, help-content the same single
+failure as below (the header button is outside `#pgBody`, so it adds no help-control finding). **Red, for the integrator:** `help-content` 7 / 8 — the wells guide (48-calc-help-overview.js, integrator-owned, OD55-1)
 must document the Batch card controls `bt_file`, `bt_text`, `bt_validate`, `bt_run`, `bt_cancel`, `bt_example` (inputs[] or notDocumented);
 `int-v5` IV1 waits for 5.5/L1 (`__V5_STUBS` = WTS_testcost, WTS_testcostUi). Not run: help-shots (8192 MB, integrator), gui-sweep,
 ux-layout-check (no browser run in the lane).
