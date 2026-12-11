@@ -26,6 +26,19 @@ account block hash stays sha384-bje9GPPG… (unchanged from 5.3); no accounts co
 - Help (OD55-1, measured need, no new shots): testlog step ⑦ Programme & cost (welltest 42,868 B), wells fields and pads + Batch run (overview
   10,569 B), the Why? line and one FAQ (start 25,432 B); SUM_CAP 401.53 → 402.98 kB (402,978), GZIP_CAP 139.4 → 139.92 kB (139,917); releasenotes and
   wells view shots re-taken (fingerprint), images 8,211,530 B of 8.27 MB.
+- Review fixes (after the integration; tests EX2 Metric case, TCU12, I55-7, WT9 node heading, calcapi-batch key results): the Explain panel fills
+  Build-up findings through the page's own formatter WTS_buildup.page.fmt (converted value + unit label; Metric showed bare stored psia numbers);
+  the Programme & cost card repaints on a currency change (Resources heading), refuses a number the parser rejects (cell marked input-err, "… is
+  not a number in the current number format", nothing stored — it stored NaN → null / 0 before) and builds the Samples label with the app number
+  format (20000 with 1,5); the Batch table shows one "Key results (field units)" column per case ("name = value unit" from the new display-only
+  WTS_calcApi.ENGINES[e].outUnits; the Format view text is unchanged, so the UA10 allow-list is unchanged); the Fields and pads tree shows the bare
+  node name with a muted "field (id)" / "pad (id)" tag (no "Pad Pad A-12"); CLAUDE.md file-map lines updated to 5.5 (patch order → v55, smoke 364,
+  3200 unique tests). wells/view shot fingerprint re-checked (images byte-identical, fp unchanged). Gates on the fixed head: smoke 364/364; accept-test
+  --html --integration --workers 1 at 6144 MB: 3200 unique, 3190 passed in 27.1 min — UA10 (the first outUnits in the Format view; reverted there,
+  12/12 after) and help-shots.test.js run split (8/8 at 6144 MB + help-shots.js --check alone at 8192 MB ok); calcapi-*, int-v55, units-f47 re-run
+  green on the final build; wellperf-validate D17 PASS 62/62; welldyn-validate D17 PASS 24/24; dfit-validate --quick ok; wts-calc-golden --check
+  --time ok (3.00 / 2.86); wts-sim-perf pooled median 1.056 / 1.054 (gate 1.05, minima 1.03 / 1.04 — the machine noise recorded above, no
+  simulator file changed); help-shots / build-user-guide / publish-site --check ok; rebuild-check ok; build-live + --check ok (306 files).
 - Gates on the built HTML: node --check ok; smoke 364/364; accept-test --html --integration --workers 1 at 6144 MB: 3197 unique, 3186 passed in one run
   of 26.7 min, the 11 others fixed and re-run green (lswrite 1, UA10 1) or run split (help-shots.test.js 9: the in-test --check spawn ran out of heap,
   owner decision on memory: 8 tests by name at 6144 MB 8/8 + help-shots.js --check alone at 8192 MB ok); re-run on the final head (4091ff2): 3198 unique, 3189 passed in 26.2 min, the 9 help-shots tests run split again (8/8 + --check ok); wellperf-validate

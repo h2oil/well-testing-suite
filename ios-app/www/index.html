@@ -133525,7 +133525,7 @@ pipesz: {
                 z: num('dimensionless', null, true)
             },
             outputs: ['pSurf', 'pBot', 'avgGrad', 'liqGrad', 'gasGradBot'],
-            outUnits: ['psig', 'psig', 'psi/ft', 'psi/ft', 'psi/ft'],
+            outUnits: ['psig', 'psig', 'psi/ft', 'psi/ft', 'psi/ft'],   // field unit per output (Batch table key results; display only)
             example: { dir: 's2b', p: 1500, tvd: 10000, gasLen: 2000, mixLen: 1000, hl: 40, rho: 8.6, sg: 0.65, t: 150, z: 0.9 },
             pure: true
         },
@@ -133947,7 +133947,7 @@ pipesz: {
             if (!E) { out.push('No listed calculation "' + _str(k, 40) + '".'); return; }
             out.push(k + ' — ' + E.title + ' (' + E.module + (typeof G[E.fn] === 'function' ? '' : ', not loaded in this build') + ')');
             Object.keys(E.inputs).forEach(function (n) { out = out.concat(_fieldDoc(n, E.inputs[n], '  ')); });
-            out.push('  outputs for the table: ' + E.outputs.map(function (o, i) { var u = E.outUnits && E.outUnits[i]; return o + (u ? ' (' + u + ')' : ''); }).join(', '));
+            out.push('  outputs for the table: ' + E.outputs.join(', '));
             out.push('  example input: ' + JSON.stringify(E.example));
             out.push('');
         });
