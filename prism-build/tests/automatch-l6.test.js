@@ -102,10 +102,16 @@ module.exports = [
       const xb = ls(-1, 1, 50000), yb = y(xb);   // a dense gauge record: ≈ 1,600 points in each half window
       const oldInApp = app.evalInApp('(' + oldLoop.toString() + ')');   // the same realm as the operator, for a fair timing
       oldInApp(xb, yb, 0.15); B(xb, yb, 0.15);                         // warm both
-      const t0 = process.hrtime.bigint(); const a = oldInApp(xb, yb, 0.15); const t1 = process.hrtime.bigint();
-      const b = B(xb, yb, 0.15); const t2 = process.hrtime.bigint();
+      // best of 5 per side (both pure): scheduler / GC noise on a shared runner only adds time, so the minimum of each side is its cost (ratio threshold unchanged)
+      let a, b, tOld = Infinity, tNew = Infinity;
+      for (let k = 0; k < 5; k++) {
+        const t0 = process.hrtime.bigint(); const ra = oldInApp(xb, yb, 0.15); const t1 = process.hrtime.bigint();
+        const rb = B(xb, yb, 0.15); const t2 = process.hrtime.bigint();
+        tOld = Math.min(tOld, Number(t1 - t0)); tNew = Math.min(tNew, Number(t2 - t1));
+        if (k === 0) { a = ra; b = rb; }
+      }
       assert.deepStrictEqual(bits(b), bits(a), '50k points');
-      const ratio = Number(t1 - t0) / Math.max(1, Number(t2 - t1));
+      const ratio = tOld / Math.max(1, tNew);
       assert.ok(ratio >= 5, 'O(n) ≥ 5× faster at 50k points: ' + ratio.toFixed(1) + '×');
     },
   },

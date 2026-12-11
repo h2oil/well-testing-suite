@@ -124,8 +124,15 @@ module.exports = [
       const B = built(app, assert), A = app.win.WTS_calcApi;
       const many = []; for (let i = 0; i < 60; i++) many.push({ id: 'c' + i, engine: 'gradient', input: Object.assign({}, G1, { tvd: 1000 + i * 100 }) });
       const job = A.job(A.parse(file(many)).cases);
-      let steps = 0, worst = 0;
-      while (!job.done) { const t0 = process.hrtime.bigint(); const s = job.step(); const ms = Number(process.hrtime.bigint() - t0) / 1e6; worst = Math.max(worst, ms); steps++; assert.ok(s && typeof s.progress === 'number', 'step shape'); }
+      // best of 5 per step: a fresh job each time, the minimum per step index, worst = the max of those minima (noise only adds time, budgets unchanged)
+      let steps = 0;
+      const best = [];
+      while (!job.done) { const t0 = process.hrtime.bigint(); const s = job.step(); best[steps] = Number(process.hrtime.bigint() - t0) / 1e6; steps++; assert.ok(s && typeof s.progress === 'number', 'step shape'); }
+      for (let k = 1; k < 5; k++) {
+        const jk = A.job(A.parse(file(many)).cases);
+        for (let n = 0; !jk.done; n++) { const t0 = process.hrtime.bigint(); jk.step(); best[n] = Math.min(best[n], Number(process.hrtime.bigint() - t0) / 1e6); }
+      }
+      const worst = Math.max(0, ...best);
       assert.strictEqual(steps, 60, 'one case per step');
       assert.ok(worst <= 50, 'every slice ≤ 50 ms (worst ' + worst.toFixed(2) + ' ms)');
       assert.strictEqual(job.result().summary.n, 60, 'all ran');

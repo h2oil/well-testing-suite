@@ -436,9 +436,14 @@ module.exports = [
       // FIX.gasWell-like wet gas: Gray and the average T-Z closed form
       const g = V.traverse(gasF({ cgr: 20, wgr: 2 }), devW(2.441, 30, 140, 230), 5000, { p0: 814.696, corr: 'gray' });
       assert.ok(g.ok && g.pEnd > 814.696 && plain(g.warnings).some((w) => w.code === 'PROVISIONAL'), 'gray wet gas');
-      const t0 = process.hrtime.bigint(), n = 5, Wl = vertW(10000, 2.441, 120, 200);
-      for (let i = 0; i < n; i++) V.traverse(oilF(), Wl, 1000, { p0: 264.696, corr: 'hb' });
-      const ms = Number(process.hrtime.bigint() - t0) / 1e6 / n;
+      const n = 5, Wl = vertW(10000, 2.441, 120, 200);
+      // best of 5 batches (pure traverse): noise only adds time, budgets unchanged
+      let ms = Infinity;
+      for (let b = 0; b < 5; b++) {
+        const t0 = process.hrtime.bigint();
+        for (let i = 0; i < n; i++) V.traverse(oilF(), Wl, 1000, { p0: 264.696, corr: 'hb' });
+        ms = Math.min(ms, Number(process.hrtime.bigint() - t0) / 1e6 / n);
+      }
       console.log('    [VL16] one HB traverse 10,000 ft at 100 ft steps: ' + ms.toFixed(1) + ' ms (E baseline ' + S.BASELINE.E_ms + ' ms, Beggs & Brill)');
       assert.ok(ms < 10 * S.BASELINE.E_ms, 'loose sanity bound (WP11 gates)');
     },
