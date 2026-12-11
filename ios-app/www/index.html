@@ -360,6 +360,7 @@
             color: var(--text2); font: inherit; font-size: 15px; font-weight: 700; line-height: 1; cursor: pointer; padding: 0; }
         .pg-help:hover, .pg-help:focus-visible { color: var(--accent); border-color: var(--accent); }
         .pg-help[hidden] { display: none; }
+        .pg-help.pg-explain { width: auto; border-radius: 14px; padding: 0 8px; font-size: 12px; }   /* v55-host-patch:E1 */
         @media (pointer: coarse) { .pg-help { width: 40px; height: 40px; } }   /* help-host-patch:H7 */
         @media (min-width: 769px) {
             .sidebar-brand { padding: 12px 18px 10px; }
@@ -1002,7 +1003,7 @@
     <div class="main" role="main">
         <div id="wtsTermsNote" class="wts-terms-note" role="region" aria-label="Terms of Use" hidden><p>By continuing to use the Well Testing Suite you accept the <a href="https://welltest.h2oil.co.uk/terms.html" id="wtsTermsNoteLink" target="_blank" rel="noopener">Terms of Use</a>. Results are aids to engineering judgement: check them, and have a competent person approve any operational decision.</p><button type="button" id="wtsTermsNoteOk">OK</button></div>
         <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px">
-          <div class="pg-head"><!--help-host-patch:H3--><div><h2 id="pgTitle">Dashboard</h2><p id="pgSub">Select a module to get started</p></div><button type="button" id="pgHelpBtn" class="pg-help" aria-label="Help for this page" title="Help for this page (F1)" hidden>?</button></div>
+          <div class="pg-head"><!--help-host-patch:H3--><div><h2 id="pgTitle">Dashboard</h2><p id="pgSub">Select a module to get started</p></div><button type="button" id="pgHelpBtn" class="pg-help" aria-label="Help for this page" title="Help for this page (F1)" hidden>?</button><!--v55-host-patch:E1--><button type="button" id="pgExplainBtn" class="pg-help pg-explain" aria-label="Explain this result" title="Explain this result" hidden>Why?</button></div>
           <button type="button" id="pgMoreBtn" class="pg-more" aria-expanded="false" title="File, units and export tools" aria-label="Page tools: file, units and export">&#8943; Tools</button>
           <div class="page-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
             <!-- account control: web only -->
@@ -2333,6 +2334,7 @@ function render() {
     const eb = $('exportBtns');
     if(eb) eb.style.display = (page==='home'||page==='clientinfo'||page==='help'||page==='account'||page==='admin') ? 'none' : 'flex';   /* help-host-patch:H4 */ /* accounts: no page export on the account / admin pages (H10) */
     try { if(window.WTS_help && typeof window.WTS_help.syncHeader === 'function') window.WTS_help.syncHeader(page); } catch(e) {}   /* help-host-patch:H3 */
+    try { if (window.WTS_explain && typeof window.WTS_explain.syncHeader === 'function') window.WTS_explain.syncHeader(page); } catch (e) {}   /* v55-host-patch:E2 */
     // Notify analytics + any other listeners that the SPA has navigated.
     // Used by the GA4 tracker for virtual page_view + scroll-depth reset.
     try { document.dispatchEvent(new CustomEvent('h2oil:pagechange', { detail: { page } })); } catch(_){}
