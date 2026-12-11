@@ -12,7 +12,8 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   DLS / equipment / target checks, adopt rows (2,000-row cap), dogleg and bending (delegated to the 5.2 `bendingStress`), provisional position
   uncertainty and separation factor (off by default), offsets over the wells of the pad, a Job; the well model gains the `plan` key (after `wcd`),
   `wp_pl_*` scalars (M.planOpts only with a plan) and `toDfitSurvey()`; three D17 rows in the Well Performance method table (planGeometry pinned,
-  posUncertainty / separationFactor pending); wellperf-validate X-PL1 (63 / 63); tests wp-plan-engine / -unc / -model / -integrity (30).
+  posUncertainty / separationFactor pending); wellperf-validate X-PL1 (63 / 63); tests wp-plan-engine / -unc / -model / -integrity (32). A design with any ✗ check is ok:false and is not adopted; turns of 180° or
+  more are designed in sub-arcs ≤ 90°.
 
 ---
 
