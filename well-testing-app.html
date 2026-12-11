@@ -178644,7 +178644,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         wp_ip_L: 'length', wp_ip_boxA: 'length', wp_ip_boxB: 'length', wp_ip_xPos: 'length', wp_ip_zPos: 'length', wp_ip_yMid: 'length', wp_ip_yb: 'length',
         wp_ip_xf: 'length', wp_ip_ct: 'compressibility', wp_ip_II: 'productivityIndex', wp_ip_pfrac: 'pressureA',
         // B (WP25): the gas-lift unloading design (49-calc-wp-glui.js draws the controls; tagged here so the host restore converts them)
-        wp_gld_pko: 'pressureG', wp_gld_gs: 'pressureGradient', wp_gld_minsp: 'length', wp_gld_dpdrop: 'pressure', wp_gld_qL: 'liquidRate', wp_gld_dmax: 'length'
+        wp_gld_pko: 'pressureG', wp_gld_gs: 'pressureGradient', wp_gld_minsp: 'length', wp_gld_dpdrop: 'pressure', wp_gld_qL: 'liquidRate', wp_gld_dmax: 'length',
+        wp_pl_step: 'length', wp_pl_od: 'lengthSmall'   // 5.4: the well path plan scalars (49-calc-wp-planui.js draws them; tagged here so the host restore converts them)
     };
 
     // ── model scalars (defaults from WTS_wp_model.DEFAULTS; Appendix B) ───────
@@ -193034,11 +193035,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var chk = function (id, label, on) { return '<div class="fg-item wp-check"><label for="' + id + '"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '> ' + label + '</label></div>'; };
         var M0 = M.planOpts || {};
         var scal = '<div class="fg">' +
-            num('wp_pl_step', 'Station spacing of the adopted survey (' + L('length', 'ft') + ')', _dv(p, _num(M0.step), 'length')) +
+            num('wp_pl_step', 'Station spacing of the adopted survey (' + L('length', 'ft') + ')', _num(M0.step)) +   // canonical: tagged (page UNITS), shown in the display system by tagInput
             num('wp_pl_dlsMax', 'DLS limit (°/100 ft)', _num(M0.dlsMax)) +
             num('wp_pl_dlsEquip', 'DLS limit at equipment depths (°/100 ft, blank = off)', _num(M0.dlsEquip)) +
             num('wp_pl_vsAzi', 'Vertical-section azimuth (°, blank = last target)', _num(M0.vsAzi)) +
-            num('wp_pl_od', 'Pipe OD for the bending stress (' + L('lengthSmall', 'in') + ', blank = deepest tubing)', _dv(p, _num(M0.od), 'lengthSmall')) +
+            num('wp_pl_od', 'Pipe OD for the bending stress (' + L('lengthSmall', 'in') + ', blank = deepest tubing)', _num(M0.od)) +
             chk('wp_pl_unc', 'Position uncertainty (provisional, your coefficients)', M0.unc === true) +
             chk('wp_pl_allWells', 'Scan all wells, not only the pad', M0.allWells === true) +
             num('wp_pl_sfWarn', 'Separation-factor warning band', _num(M0.sfWarn)) + '</div>';
@@ -193083,7 +193084,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             '<div id="wpv_pl_3dhost" class="rp-skip"' + (S.tab === '3d' ? '' : ' style="display:none"') + '></div>' +
             '<div class="wp-legend-hint rp-skip">Drag a target on the plan view (north / east) or the vertical section (displacement / TVD; the target keeps its azimuth from the slot) and the plan re-designs; keyboard: [ ] pick a target, arrows move it in y, Shift + arrows in x.</div></div>';
     }
-    function stepHtml(n) { if (n !== 3 || !_E() || !_Mm()) return null; S.sig = _sigOf(_M()); return '<div id="wpv_pl_wrap">' + _cardHtml() + '</div>'; }
+    // a page render replaces the 3D host: stepHtml frees the old view first
+    function stepHtml(n) { if (n !== 3 || !_E() || !_Mm()) return null; _dispose3d(); S.sig = _sigOf(_M()); return '<div id="wpv_pl_wrap">' + _cardHtml() + '</div>'; }
     function _tagAll() {
         var U = G.WTS_units; if (!U || typeof U.tagInput !== 'function') return;
         if (_byId('wp_pl_step')) U.tagInput('wp_pl_step', 'length');
@@ -193092,16 +193094,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _remount() {
         var w = _byId('wpv_pl_wrap'); if (!w) return;
         _dispose3d();
-        var M = _M(), cur = {};
-        ['wp_pl_step', 'wp_pl_dlsMax', 'wp_pl_dlsEquip', 'wp_pl_vsAzi', 'wp_pl_od', 'wp_pl_sfWarn', 'wp_pl_unc', 'wp_pl_allWells'].forEach(function (id) { var e = _byId(id); if (e) cur[id] = e.type === 'checkbox' ? e.checked : e.value; });
+        var M = _M();
         S.sig = _sigOf(M);
-        w.innerHTML = _cardHtml();
-        Object.keys(cur).forEach(function (id) { var e = _byId(id); if (!e) return; if (e.type === 'checkbox') e.checked = !!cur[id]; else e.value = cur[id]; });   // the displayed scalars stay as typed
+        w.innerHTML = _cardHtml();             // the wp_pl_* values come from the live page scalars (M.planOpts, canonical)
         _tagAll();
     }
 
     // ── the result box ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     function _vline(p, st, t) { return p ? p.vHtml({ st: st, t: t }) : '<div class="wp-v ' + st + '">' + _esc(t) + '</div>'; }
+    var FAIL_CODES = { TARGET_MISSED: 1, TARGET_INSIDE_TURN: 1, NOT_IN_PLANE: 1, TIE_BELOW_SURVEY: 1, TVD_UNREACHED: 1 };   // §8: ✗; DLS_OVER / DLS_EQUIP ⚠
     var CHK_T = { DLS_OVER: 'DLS above the limit', DLS_EQUIP: 'DLS above the equipment limit', TARGET_MISSED: 'target missed', TARGET_INSIDE_TURN: 'target inside the turn', NOT_IN_PLANE: 'start not in the target\'s vertical plane', TVD_UNREACHED: 'TVD cannot be reached', TIE_BELOW_SURVEY: 'tie-in below the survey' };
     function _inner() {
         var p = P(), M = _M(), pl = _plan(M), D = S.D; if (!pl || !D) return '';
@@ -193121,7 +193122,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             tg.map(function (t) { var T = (pl.targets || []).filter(function (x) { return x.id === t.id; })[0] || {}; return '<tr><td>' + _esc(T.label || t.id) + '</td><td class="num">' + _f(p, _dv(p, t.hitMd, 'length'), 1) + '</td><td class="num">' + _f(p, _dv(p, t.miss_ft, 'length'), 2) + '</td><td>' + (t.inside ? '✓' : '✗') + '</td></tr>'; }).join('') + '</tbody></table></div>';
         _datumState(M, pl).forEach(function (x) { h += _vline(p, x.st, x.t); });
         (D.checks || []).forEach(function (c) {
-            var st = c.sev === 'fail' ? 'fail' : 'warn', mk = st === 'fail' ? '✗ ' : '⚠ ', t = mk + c.code + ': ' + (CHK_T[c.code] || '');
+            var st = (c.sev === 'fail' || FAIL_CODES[c.code]) ? 'fail' : 'warn', mk = st === 'fail' ? '✗ ' : '⚠ ', t = mk + c.code + ': ' + (CHK_T[c.code] || '');
             if (c.code === 'DLS_OVER' || c.code === 'DLS_EQUIP') t += ' — ' + _dlsTxt(p, c.value) + ' against ' + _f(p, c.limit, 2) + ' between ' + _len(p, c.md0) + ' and ' + _len(p, c.md1) + ' MD' + (c.label ? ' (' + c.label + ')' : '');
             else if (c.code === 'TARGET_INSIDE_TURN') t += _fin(c.value) ? ' — a build rate of at least ' + _f(p, c.value, 2) + ' °/100 ft is needed (or move the target or the kick-off)' : ' — move the target or the kick-off';
             else if (c.code === 'TARGET_MISSED') t += ' — ' + _len(p, c.value, 1) + ' from the target';
@@ -193206,6 +193207,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var hd = Math.abs(c) > 0.05 ? x / c : x; if (!(Math.hypot(T.n_ft, T.e_ft) > 1e-9)) az = vz;
             T.n_ft = hd * Math.cos(az); T.e_ft = hd * Math.sin(az); T.tvd_ft = y;
         }
+        var cv = _byId('wpv_pl_cv'), ptr = !!(cv && cv._wp && cv._wp.drag && cv._wp.drag.handle != null);
+        if (!ptr) phase = 'end';                // a keyboard step: written at once (a blur sends no 'end')
         S.draft = base; S.dragging = phase !== 'end';
         S.D = _design(M, base);
         if (phase === 'end') { S.draft = null; S.dragging = false; _write(base); return; }
@@ -193249,7 +193252,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var hasSv = ((M.well && M.well.survey) || []).length > 0;
         if ((hasSv || short) && typeof G.confirm === 'function' && !G.confirm((short ? short.replace('⚠ ', '') + ' ' : '') + (hasSv ? 'Replace the current survey (' + M.well.survey.length + ' stations) with the plan? Undo is available until you leave the well.' : 'Use the plan as the survey anyway?'))) { say('info', 'ℹ The survey was not changed.'); return; }
         var ad = E.adoptRows(D, { step: _opts(M).step });
-        if (!ad || !ad.ok) { say('fail', '✗ ' + ((ad && ad.errors || [])[0] || 'the plan rows could not be prepared')); return; }
+        if (Array.isArray(ad)) ad = { ok: true, rows: ad };
+        if (!ad || ad.ok === false || !Array.isArray(ad.rows) || !ad.rows.length) { say('fail', '✗ ' + ((ad && ad.errors || [])[0] || 'the plan rows could not be prepared')); return; }
         var prev = ((M.well && M.well.survey) || []).map(function (r) { return r.slice(); }), prevHash = _hash(prev);
         var v = typeof Mm.validate === 'function' ? Mm.validate({ survey: ad.rows }) : null, newSv = v && v.rec ? v.rec.survey : ad.rows, h16 = _hash(newSv);
         var np = _clone(pl); np.adopted = { at: new Date().toISOString(), hash16: h16, n: newSv.length, prevHash16: prevHash };
@@ -193307,7 +193311,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     // ── 3D (WTS_wp_plan3d, §3.4) ───────────────────────────────────────────────────────────────────────────────────────────────────────
-    function _dispose3d() { if (S.d3 && typeof S.d3.dispose === 'function') { try { S.d3.dispose(); } catch (e) { /* ignore */ } } S.d3 = null; }
+    function _dispose3d() { if (S.d3 && typeof S.d3.dispose === 'function') { try { S.d3.dispose(); } catch (e) { /* ignore */ } } S.d3 = null; S.d3Host = null; }
     function _show3d() {
         var host = _byId('wpv_pl_3dhost'), T3 = G.WTS_wp_plan3d, M = _M(), pl = _plan(M); if (!host || !T3 || !pl) return;
         _dispose3d();
@@ -193316,6 +193320,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var data = { ref: { plan: pts(_stations(S.D)), survey: pts(_surveyStations(M)) },
             offsets: ((S.scan && S.scan.off && S.scan.off.wells) || []).map(function (w) { var row = ((S.scan.sep && S.scan.sep.rows) || []).filter(function (x) { return x.id === w.id; })[0]; return { name: w.name || w.id, pts: (w.pts || []).map(function (q) { return { md: q.md, n: q.n, e: q.e, z: q.tvd - Zd }; }), sfMin: row ? row.sfMin : null }; }),
             targets: (pl.targets || []).map(function (t) { return { id: t.id, label: t.label || t.id, n: t.n_ft + sn, e: t.e_ft + se, z: t.tvd_ft - Zd, r: _num(t.r_ft) || 0 }; }), ellipses: [] };
+        S.d3Host = host;
         try { S.d3 = T3.mount(host, data, { lengthLabel: _lab(P(), 'length', 'ft'), toDisp: function (v) { return _dv(P(), v, 'length'); } }); } catch (e) { S.d3 = null; }
         if (S.d3 && S.d3.ok === false) S.d3 = null;
     }
@@ -193336,8 +193341,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (_byId('wpv_pl_wrap') && _sigOf(M) !== S.sig) _remount();
         else if (_byId('wpv_pl_card')) _fill(M);
         _mountRes();
-        if (S.tab === '3d' && S.d3 && !(_byId('wpv_pl_3dhost'))) _dispose3d();
-        else if (S.tab === '3d' && pl && !S.d3) _show3d();
+        if (S.d3 && S.d3Host !== _byId('wpv_pl_3dhost')) _dispose3d();            // the host was replaced (a page re-render)
+        if (S.tab === '3d' && pl && !S.d3 && _byId('wpv_pl_3dhost')) _show3d();
         _drawView();
     }
     // re-fill the model-backed editors from M.plan in the display units (a unit switch, an Undo), except the control being edited
@@ -193421,8 +193426,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function marks() {
         var M = _M(), pl = _plan(M), ch = _chip(M, pl), D = S.D; if (!pl || !D || !ch || !ch.on) return [];
         var out = [];
-        (D.legs || []).forEach(function (l) {
-            if (l.type !== 'curve') return;
+        (D.legs || []).forEach(function (l) {           // from the inclination trend of each leg (a hold keeps it)
+            if (!_fin(l.inc0) || !_fin(l.inc1)) return;
             if (l.inc1 > l.inc0 + 1e-6) out.push({ md: l.md1, kind: 'tick', label: 'EOB', color: '#f0883e' });
             else if (l.inc1 < l.inc0 - 1e-6) { out.push({ md: l.md0, kind: 'tick', label: 'SOD', color: '#f0883e' }); out.push({ md: l.md1, kind: 'tick', label: 'EOD', color: '#f0883e' }); }
         });
