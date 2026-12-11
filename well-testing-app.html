@@ -118708,6 +118708,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 49-calc-wp-lift
 //   • 49-calc-wp-match
 //   • 49-calc-wp-model
+//   • 49-calc-wp-plan
+//   • 49-calc-wp-plan3d
+//   • 49-calc-wp-planui
 //   • 49-calc-wp-pvtmatch
 //   • 49-calc-wp-sens
 //   • 49-calc-wp-studies
@@ -192696,6 +192699,101 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-wp-model ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-plan ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-plan.js — release 5.4 WAVE-0 STUB (docs/V5X-PLAN.md section 5.4 §3.2 WTS_wp_plan, §7 lane 5.4/L1; fixture tests/_v5x-54-shapes.js).
+// Lane 5.4/L1 replaces this file: the well path planner engine (design with rules T1 / V1, templates, solveTangent / solveTangent2,
+// toolfaceStep, uncertainty, separation, offsets, job, adoptRows, doglegAt / bendingAt, METHODS), every minimum-curvature step on
+// WTS_wellbore.surveyMC (48), bending delegated to WTS_wp_integrity.bendingStress (5.2, XR-2).
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9; the page part is 49-calc-wp-planui.js on Well Performance step ③).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} (job() too: it returns no Job), templates answer NOT_BUILT,
+// METHODS is empty, nothing is queued in the methods register and 'WTS_wp_plan' is listed in window.__V5_STUBS (the smoke test warns; the
+// release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wp_plan';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wp_plan.' + fn + ' is not built yet (5.4 lane 5.4/L1)'], warnings: [], verified: false }; }
+    if (G.WTS_wp_plan && !G.WTS_wp_plan.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub', METHODS: [] };
+    ['design', 'solveTangent', 'solveTangent2', 'toolfaceStep', 'uncertainty', 'separation', 'offsets', 'job', 'adoptRows', 'doglegAt', 'bendingAt'].forEach(function (fn) {
+        ns[fn] = function () { return NB(fn); };
+    });
+    ns.templates = { buildHold: function () { return NB('templates.buildHold'); }, sWell: function () { return NB('templates.sWell'); } };
+    G.WTS_wp_plan = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-wp-plan ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-plan3d ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-plan3d.js — release 5.4 WAVE-0 STUB (docs/V5X-PLAN.md section 5.4 §3.4 WTS_wp_plan3d, §7 lane 5.4/L2).
+// Lane 5.4/L2 replaces this file: the 3D well path view (mount(host, data, o) → {ok, mode:'webgl'|'fallback', dispose(), snapshot()}) on the
+// simulator loader WTS_3d.isSupported() / loadThree() (32-wts-3d.js, read only) with an orthographic 2D fallback; render on input only.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9).
+// Until the lane lands mount() answers {ok:false, code:'NOT_BUILT'} and touches nothing (no canvas, no loader call, no frame);
+// 'WTS_wp_plan3d' is listed in window.__V5_STUBS. No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wp_plan3d';
+    if (G.WTS_wp_plan3d && !G.WTS_wp_plan3d.NOT_BUILT) return;   // the lane's build is already loaded
+    G.WTS_wp_plan3d = {
+        NOT_BUILT: true,
+        VERSION: '0.0.0-stub',
+        mount: function () { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_wp_plan3d.mount is not built yet (5.4 lane 5.4/L2)'], warnings: [], verified: false }; }
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-wp-plan3d ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-planui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-wp-planui.js — release 5.4 WAVE-0 STUB (docs/V5X-PLAN.md section 5.4 §3.3 WTS_wellperf_ext.plan, §7 / §8 lane 5.4/L2).
+// Lane 5.4/L2 replaces this file: the "Well path plan" card on Well Performance step ③ (stepHtml(3), resHtml, render, act, change, input,
+// marks, csv, notes, reset, resize; control ids wpv_pl_* — the page hands only wpv_* controls to an extension's change() / input(), and wpl_*
+// is the lab-match prefix (§15 Wave-0 correction); model scalars wp_pl_*).
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9; merges into WTS_wellperf_ext, never replaces it).
+// The stub is INERT so the Well Performance page, its report, its autosave and its identity tests are unchanged: stepHtml / resHtml return
+// null (the page drops null), marks / csv / notes return [], act / change / input return false, render / reset / resize do nothing;
+// 'WTS_wellperf_ext.plan' is listed in window.__V5_STUBS. No timers, polling or function wrapping.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wellperf_ext.plan';
+    var X = G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};   // merge, never replace
+    if (X.plan && !X.plan.NOT_BUILT) return;
+    X.plan = {
+        NOT_BUILT: true,
+        stepHtml: function () { return null; },
+        resHtml: function () { return null; },
+        render: function () {},
+        act: function () { return false; },
+        change: function () { return false; },
+        input: function () { return false; },
+        marks: function () { return []; },
+        csv: function () { return []; },
+        notes: function () { return []; },
+        reset: function () {},
+        resize: function () {}
+    };
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-wp-planui ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
