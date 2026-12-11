@@ -2889,7 +2889,7 @@ Owner decisions O53-1 … O53-8 at their defaults; the release title follows the
   split per the owner's memory decision (8 of its 9 tests by name at 6144 MB pass; help-shots.js --check alone at 8192 MB ok in place of the ninth, the in-test spawn — the full in-test spawn is
   killed by the container memory cgroup, ≈ 7 GB); wellperf-validate D17 PASS 62/62; welldyn-validate D17 PASS 24/24; dfit-validate --quick ok;
   wts-calc-golden ok; wts-sim-perf pooled median 1.064 / 1.051 (minima 1.031 / 1.033) vs the unchanged 5.2 tree 1.058 in the same minutes — noise,
-  no simulator file changed; wts3d 147/149; ux-layout-check --web ok (137); publish-site / build-user-guide --check ok; gui-sweep on wellkill,
+  no simulator file changed; wts3d 147/149; ux-layout-check --web ok (137); perf-budget ok; frozen fixtures untouched; publish-site / build-user-guide --check ok; gui-sweep on wellkill,
   complfluids, bottomsup, wellperf, integrity, home (desktop + phone layout + Metric + decimal comma) 0 errors, 0 warnings, 2 cosmetic (the existing
   ppg / gal / ft³ companions on complfluids and wellkill), `--mobile` bottomsup 0 findings; a cross-card Chromium pass (Metric, decimal comma, 1280 and
   390 px: save a fluid, WCD n 20 on the oil example → 1,816 STB/d weighted, wellkill rheology fluid + "Take the Well Performance worst case", bottomsup
@@ -3708,6 +3708,9 @@ Seam findings (L2 ran only on its contract double, W0-C7) and fixes:
 | I-1 | L2-D2: L1's `offsets()` returns `{offsets:[…]}` with the exclusions inline (`excluded` code) and `separation(ref, offs, o)` needs the `reference(M)` track (`kind`, `rows` or `depth`, `slot`, `Zd`, `unc`) and `o.unc === true`; the card read `{wells, excluded}` and passed `{pts}` — the scan answered "the reference well has no path" | `_scan()` in 49-calc-wp-planui.js adapts to both shapes (L1 when `offsets` is an array, the double otherwise): `reference(M, {D})`, offsets split into tracks and exclusions, drawing points of each offset from `surveyMC` (or the slot line of a vertical well) in the reference datum, `NO_PATH` rows moved to the exclusion lines, the active well (SAME_WELL) not listed |
 | I-2 | PG5 compared the adopted TD with the fixture at ±0.001 ft; L1 rounds the adopted rows (TD 9,638.469 vs 9,638.470) | PG5 uses the round-trip tolerance (±0.01 ft) |
 | I-3 | PI3 expected `M.planOpts` on a no-plan model; L1 adds it only with a plan (integ-identity ID2) | PI3 asserts no key and reads the defaults through `WTS_wp_plan.planOptions(M)` |
+| I-5 | the card's editors were never run on the real model cleaner: a slot N alone was dropped (the model keeps a slot only with N and E), a curve switched to end angles vanished until both were typed, a cleared hold length dropped the leg | the card fills a missing slot N / E with 0, starts the other end angle at the leg's designed end (toolface: the designed length), and refuses an edit the cleaner would drop ("Not saved: leg N is incomplete …"); int-v54 I54-5 |
+| I-6 | the scan showed "centre-to-centre only" with no reason when uncertainty was on without coefficients | `S.scan.unc` follows the engine, UNC_INPUTS shown |
+| I-7 | browser pass on the built HTML (1280 / 390 px, Metric): the legs table was stacked on phones, its settings column one character wide | `data-no-stack` (it scrolls sideways); no page or console error |
 | I-4 | no seam test on the real engine | `int-v54.test.js` I54-1 … I54-4 (card → 5.2 loads σ_b 4,581.49 psi; scan SF 1.43 with UNC_FROM_REF and exclusions; a ✗ plan is not adopted; DATUM_MISMATCH / NO_DATUM) |
 
 Help (P-O1 default, raise by the measured need, no shots): part "Well path plan" in the wellperf guide and the task "Plan a deviated well"; raw
@@ -3720,9 +3723,9 @@ Release: RELEASE_NOTES v5.4 (2026-12-11), versions 5.4 (label fallback, both MAR
 ships after 5.5, so once 5.5 has been uploaded to the App Store a 5.4 upload is refused (ITMS-90062); the store number is the owner's call.
 
 Gates (built HTML, one heavy process at a time): smoke 367/367; accept-test --html --integration --workers 1 (6144 MB) 3274 unique, 3265 passed in
-32.3 min, help-shots.test.js run split (8/8 at 6144 MB + `--check` alone at 8192 MB ok); wellperf-validate D17 PASS 63/63 (X-PL1 6.55e-4 ft);
+32.3 min (before I-5 … I-7; the touched files re-run green after them, 3275 unique), help-shots.test.js run split (8/8 at 6144 MB + `--check` alone at 8192 MB ok); wellperf-validate D17 PASS 63/63 (X-PL1 6.55e-4 ft);
 welldyn-validate D17 PASS, G1–G7, 24/24; dfit-validate --quick ok, --perf ok except analyseFast 88.8 / 50 ms (recorded since 3.4a);
-wts-calc-golden ok (2.89 / 2.96); wts-sim-perf pooled median 1.058 (machine noise as at 5.2 / 5.3 / 5.5, no simulator file changed); wts3d 147/149
+wts-calc-golden ok (2.89 / 2.96); wts-sim-perf pooled median 1.058 / 1.061 on two runs (machine noise as at 5.2 / 5.3 / 5.5, no simulator file changed); wts3d 147/149
 (LF); help-shots / build-user-guide / publish-site --check ok; ux-layout-check --web ok (137); build-live + --check ok (306 files); no server change,
 no DB migration, account block hash unchanged. GUI sweep: see PROJECT-NOTES 5.4.
 

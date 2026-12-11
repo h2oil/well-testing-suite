@@ -30,7 +30,13 @@ refused (ITMS-90062, "Latest release" note in CLAUDE.md); the owner decides the 
   PI3 asserts no `planOpts` key on a no-plan model (L1: read() byte-identical, integ-identity ID2) and the defaults through
   `WTS_wp_plan.planOptions(M)`; new int-v54 (I54-1 card → engine → 5.2 loads σ_b 4,581.49 psi on the 7" casing in the build only; I54-2 scan on
   the real engine, SF 1.43 with UNC_FROM_REF, NO_SLOT / TVD_SURVEY listed, ladder and plan view; I54-3 a ✗ plan (PL-F5) is not adopted, no
-  journal entry; I54-4 DATUM_MISMATCH ✗ in the card, NO_DATUM in the scan); v5-names lists int-v54 and the L2 double.
+  journal entry; I54-4 DATUM_MISMATCH ✗ in the card, NO_DATUM in the scan; I54-5 the card's editors on the real model cleaner); v5-names lists
+  int-v54 and the L2 double. Found with I54-5 and a browser pass of the card on the real engine (1280 / 390 px, Metric; no page or console error):
+  the model keeps a slot only with N and E, so a slot north typed alone vanished — the card now fills the missing one with 0; a curve switched to
+  end angles was dropped until both were typed — the other angle now starts at the leg's designed end (toolface: the length from the design); an
+  edit that the model cleaner would drop (a hold with its length cleared) is not written and the card says "Not saved: leg N is incomplete …";
+  the scan shows L1's UNC_INPUTS warning (uncertainty on without coefficients) and its "centre-to-centre only" follows the engine; the legs table
+  is not stacked on phones (data-no-stack; it scrolls sideways). Release-note Reports item reduced to what the report / workbook / CSV carry.
 - Help (P-O1, measured need, no new shots): wellperf part "Well path plan" (production 71,126 B), task "Plan a deviated well" (start 25,854 B);
   SUM_CAP 402.98 → 405.06 kB (405,057), GZIP_CAP 139.92 → 140.73 kB (140,723 after the shot re-take); per-file caps to the measured sizes; two
   limits P-O1 does not name raised by the measured need under the same default, owner sign-off pending (as O53-1): the wellperf serialised guide cap
@@ -39,14 +45,16 @@ refused (ITMS-90062, "Latest release" note in CLAUDE.md); the owner decides the 
 - RELEASE_NOTES v5.4 (2026-12-11, "Well path planning view", 9 items), #appVersionLabel fallback, both MARKETING_VERSION lines and both
   ci_post_clone.sh VERSION_BASE = 5.4.
 - Gates on the built HTML: node --check ok; smoke 367/367; accept-test --html --integration --workers 1 at 6144 MB: 3274 unique, 3265 passed in one
-  run of 32.3 min — the 9 others are help-shots.test.js (worker out of heap, SIGABRT), run split per the owner decision on memory: 8 tests by name
+  run of 32.3 min (on 6eb5d58; the later card fixes re-ran wp-plan-* / wp-view-xy / int-v54 / wellperf-page / -identity / integ-page /
+  ios-native / v5-names / help-content green on the built HTML, 3275 unique with I54-5) — the 9 others are help-shots.test.js (worker out of heap, SIGABRT), run split per the owner decision on memory: 8 tests by name
   at 6144 MB 8/8 + help-shots.js --check alone at 8192 MB ok; wellperf-validate --html --gate --check --time D17 PASS, 63/63 (X-PL1 6.55e-4 ft),
   every E budget ok (ms-over-cap rows as before, relative caps); welldyn-validate --html --gate --check --time D17 PASS, G1–G7, 24/24 (1 skipped);
   dfit-validate --quick ok (replay / spread / multiStart; the quick-set target line as recorded since 3.4a); --perf every budget ok except
   analyseFast 88.8 ms / 50 (recorded since 3.4a); wts-calc-golden --check --time ok (2.89 / 2.96); wts-sim-perf pooled median 1.058, ratio of
-  minima 1.071 (gate 1.05; both 1.57, ck2 1.01, cushion 1.10, line 0.97, surge 1.03) — the machine noise recorded at 5.2 / 5.3 / 5.5, no simulator
+  minima 1.071 (idle re-run 1.061 / 1.054; gate 1.05; both 1.57, ck2 1.01, cushion 1.10, line 0.97, surge 1.03) — the machine noise recorded at 5.2 / 5.3 / 5.5, no simulator
   file changed; wts3d-test 147/149 (LF); help-shots --check ok (227 shots); build-user-guide --check ok; publish-site --check ok (238 files);
-  ux-layout-check --web ok (137 checks); rebuild-check ok; server tests not run (no server/ or 66–69 change); build-live + --check ok (306 files).
+  ux-layout-check --web ok (137 checks); perf-budget --runs 3 ok (bundles within +10 % of the 2026-12-05 baseline, startup
+  ratio 9.18 ≤ 12.68); frozen fixtures untouched (git diff e079fc7 on the frozen paths: none); rebuild-check ok; server tests not run (no server/ or 66–69 change); build-live + --check ok (306 files).
 - GUI sweep: --quick on wellperf, prism, integrity, welldyn, home (2 workers): 0 errors / warnings / cosmetic, 5 info (PRiSM tab-1 / Tools time
   budget, three DFIT real-click fallbacks); full wellperf with the phone, Metric and decimal-comma passes: 0 findings; --mobile wellperf: 0 findings.
 
