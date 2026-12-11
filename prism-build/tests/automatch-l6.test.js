@@ -111,8 +111,15 @@ module.exports = [
         if (k === 0) { a = ra; b = rb; }
       }
       assert.deepStrictEqual(bits(b), bits(a), '50k points');
+      // O(n) is checked by growth, which does not depend on the processor: 4× the points (same range, so 4× the points in each window)
+      // costs ≈ 4× for an O(n) operator and ≈ 12–16× for the 4.8 windowed loop (measured 4.0 / 12–13 in the container). The old fixed
+      // "≥ 5× faster at 50k" read 10× in the container but 4.2–4.6× on CI runners (a hardware ratio, not a complexity check).
+      const tm = (f, n) => { const xs = ls(-1, 1, n), ys = y(xs); f(xs, ys, 0.15); let m = Infinity; for (let k = 0; k < 5; k++) { const t0 = process.hrtime.bigint(); f(xs, ys, 0.15); m = Math.min(m, Number(process.hrtime.bigint() - t0)); } return m; };
+      const gNew = tm(B, 50000) / tm(B, 12500), gOld = tm(oldInApp, 50000) / tm(oldInApp, 12500);
+      assert.ok(gNew <= 6, 'O(n): 4× the points costs ' + gNew.toFixed(2) + '× (≤ 6×; the 4.8 loop ' + gOld.toFixed(2) + '×)');
+      assert.ok(gOld / gNew >= 2, 'the 4.8 loop grows faster: ' + gOld.toFixed(2) + '× vs ' + gNew.toFixed(2) + '×');
       const ratio = tOld / Math.max(1, tNew);
-      assert.ok(ratio >= 5, 'O(n) ≥ 5× faster at 50k points: ' + ratio.toFixed(1) + '×');
+      assert.ok(ratio >= 2, 'faster than the 4.8 loop at 50k points: ' + ratio.toFixed(1) + '× (≥ 2×)');
     },
   },
   {
