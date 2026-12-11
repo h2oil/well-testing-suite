@@ -3,8 +3,8 @@
 // v55-host-patch.js — release 5.5 host edits of lane 5.5/L3 (docs/V5X-PLAN.md 55-D10, §5.5-6 lane 5.5/L3): the page-header button
 // #pgExplainBtn ("Why?", aria-label "Explain this result") right after #pgHelpBtn plus its CSS (E1), and one line next to the help-host-patch
 // H3 call WTS_help.syncHeader(page) in render() that calls WTS_explain.syncHeader(page) (E2). Nothing else in the host changes.
-// WAVE-0 SKELETON: EDITS is empty (the lane sets EDITS from PLANNED, adjusting the text if it must; the anchors are frozen). PLANNED holds the
-// edits as the plan describes them so tests can apply them in memory (tests/v55-patch.test.js V55P3).
+// Lane 5.5/L3: EDITS = PLANNED (the text as planned at Wave 0; the anchors are frozen). The button stays hidden until WTS_explain.syncHeader
+// (49-calc-explain.js) finds something to explain on the page (rule X-HAS); F1 stays Help. tests/v55-patch.test.js V55P3 and explain.test.js.
 // Anchors (re-check R55-C9, recorded in the plan's 5.5 Wave-0 record): all three are text that help-host-patch.js H3 itself writes (the button
 // tag, the .pg-help[hidden] CSS line, the syncHeader line); each occurs once in the fully patched host and no later patch (wts, v5-report,
 // v5-shell, v5-calc, v51-xlsx, v51-tpl, v53) touches it. Consequence: once v55 is applied, help H3 can be reversed only after v55
@@ -38,7 +38,7 @@ const PLANNED = [
     { find: ANCHOR_E2, replace: ANCHOR_E2 + "    try { if (window.WTS_explain && typeof window.WTS_explain.syncHeader === 'function') window.WTS_explain.syncHeader(page); } catch (e) {}   " + MARK_E2 + '\n' },
   ] },
 ];
-const EDITS = [];
+const EDITS = PLANNED;
 
 const count = (s, sub) => { let n = 0, i = 0; while ((i = s.indexOf(sub, i)) !== -1) { n++; i += sub.length; } return n; };
 function patchReport(html, edits) {
