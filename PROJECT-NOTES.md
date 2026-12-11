@@ -55,6 +55,20 @@ refused (ITMS-90062, "Latest release" note in CLAUDE.md); the owner decides the 
   file changed; wts3d-test 147/149 (LF); help-shots --check ok (227 shots); build-user-guide --check ok; publish-site --check ok (238 files);
   ux-layout-check --web ok (137 checks); perf-budget --runs 3 ok (bundles within +10 % of the 2026-12-05 baseline, startup
   ratio 9.18 ≤ 12.68); frozen fixtures untouched (git diff e079fc7 on the frozen paths: none); rebuild-check ok; server tests not run (no server/ or 66–69 change); build-live + --check ok (306 files).
+- Integration review fixes (docs/V5X-PLAN.md section 5.4 §15 I-8 … I-16; new int-v54r R1–R8, PG9 tightened): `separation()` refines the closest
+  approach on the reference MD too (golden section, 0.01 ft, around every local ladder minimum, distance and SF; the refined point joins the ladder) —
+  an exact crossing between two 100 ft stations read 43.3 ft / SF 2.79 ✓, now < 0.1 ft / ✗; `offsets()` screens a well with no survey on its
+  designed plan (`source` survey / plan / vertical; a plan that does not design is PLAN_NOT_OK — a §3.2 deviation, recorded); the card refuses Scan
+  offset wells without this well's slot (NO_SLOT), datum elevation (NO_DATUM; MSL is Z_d 0), on DATUM_MISMATCH or DATUM_CHANGED; Keep targets in
+  place after a datum-type change keeps z = TVD − Z_d (asks for the new datum's elevation unless MSL, rewrites the slot elevation; nothing moved →
+  ⚠, warning kept; L2-D5 extended); a target behind the start says "a turn of N° would be needed" (check `kind:'turn'`, code unchanged); a unit
+  switch rebuilds the open card (captions in m); the plan CSV follows the unit system (DLS deg/100ft); a ✗ DATUM_MISMATCH stops "Use the plan as
+  the survey"; a blank datum offset no longer shows DATUM_CHANGED (blank = 0 as in the engine). No help or release-note text changed. Round 9
+  rebuilt, www synced, HTML LF (215,254 lines). Gates after the fixes: smoke 367/367; accept-test --html --integration --workers 1 (6144 MB) 3283
+  unique, 3274 passed in 33.7 min, the 9 others help-shots.test.js (heap abort as before) run split: 8/8 by name + help-shots --check alone (8192 MB)
+  ok; wellperf-validate D17 PASS 63/63 (X-PL1 6.55e-4 ft); welldyn-validate D17 PASS, G1–G7, 24/24; dfit-validate --quick ok; wts-calc-golden
+  --check --time ok (2.91 / 2.74); wts-sim-perf pooled median 1.084 / 1.070 (machine noise as before; no simulator file changed); help-shots /
+  build-user-guide / publish-site --check ok; perf-budget ok (ratio 9.01); build-live + --check ok (306 files); rebuild-check ok.
 - GUI sweep: --quick on wellperf, prism, integrity, welldyn, home (2 workers): 0 errors / warnings / cosmetic, 5 info (PRiSM tab-1 / Tools time
   budget, three DFIT real-click fallbacks); full wellperf with the phone, Metric and decimal-comma passes: 0 findings; --mobile wellperf: 0 findings.
 

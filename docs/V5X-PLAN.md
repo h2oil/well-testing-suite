@@ -3738,6 +3738,11 @@ wts-calc-golden ok (2.89 / 2.96); wts-sim-perf pooled median 1.058 / 1.061 on tw
 (LF); help-shots / build-user-guide / publish-site --check ok; ux-layout-check --web ok (137); build-live + --check ok (306 files); no server change,
 no DB migration, account block hash unchanged. GUI sweep: see PROJECT-NOTES 5.4.
 
+After the review fixes I-8 … I-16 (int-v54r R1–R8): smoke 367/367; accept-test --html --integration --workers 1 (6144 MB) 3283 unique, 3274 passed
+(33.7 min) + help-shots.test.js split 8/8 and --check ok; wellperf-validate D17 PASS 63/63; welldyn-validate D17 PASS, 24/24; dfit-validate --quick ok;
+wts-calc-golden ok (2.91 / 2.74); wts-sim-perf pooled median 1.084 / 1.070 (noise, no simulator change); help-shots / build-user-guide / publish-site
+--check ok; perf-budget ok; build-live + --check ok (306 files).
+
 ---
 
 ### 5.5: "Test programme time & cost, well hierarchy, calculation API, explain panel" (implementation plan)

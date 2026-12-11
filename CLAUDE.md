@@ -379,22 +379,25 @@ prism-build/                    ← PRiSM module source (numbered files + toolin
                                   TARGET_MISSED / TARGET_INSIDE_TURN / NOT_IN_PLANE / TIE_BELOW_SURVEY; any ✗ → ok:false → adoptRows refuses PLAN_NOT_OK),
                                   solveTangent / solveTangent2 / toolfaceStep, templates.buildHold / sWell, adoptRows (rounded 0.001 ft / 0.0001°, ≤ 2,000
                                   rows), doglegAt / bendingAt (delegates to the 5.2 WTS_wp_integrity.bendingStress — no copy of 218.166), uncertainty /
-                                  separation (provisional, off by default, no coefficient defaults; UNC_FROM_REF), reference(M) / offsets(o) (exclusions
-                                  INLINE as `excluded` codes) / job(o), datumCheck(M) (rule V1 against the live datum), planOptions(M); METHODS = the three
+                                  separation (provisional, off by default, no coefficient defaults; UNC_FROM_REF; closest approach refined on both MDs, review I-8),
+                                  reference(M) / offsets(o) (exclusions INLINE as `excluded` codes; `source` survey / plan / vertical — a planned
+                                  offset with no survey is screened on its plan, one that does not design is PLAN_NOT_OK, I-10) / job(o), datumCheck(M) (rule V1 against the live datum), planOptions(M); METHODS = the three
                                   D17 rows (planGeometry pinned, posUncertainty / separationFactor pending) appended to WTS_wp_vlp.METHOD_TABLE (W0-C1);
                                   one queue push wp.dlsLimits (assumption)
   49-calc-wp-planui.js          ← WTS_wellperf_ext.plan (L2): the "Well path plan" card on Well Performance step ③ (no plan: rp-skip summary + Build-hold /
                                   S-well buttons, no id'd control); scalars wp_pl_* (model path planOpts.*), editors / actions wpv_pl_* (never wpl_ =
                                   the lab-match card, W0-C2); views Plan / Vertical section / DLS / Ladder (WTS_wp_view pointXY + equalScale) + 3D;
                                   adopt / Undo (in memory) with WTS_audit kind well (W0-C3); compare, scan (adapter over L1's offsets / reference /
-                                  separation shapes, 5.4 integration), Keep targets in place, CSV, marks / targets for the schematic
+                                  separation shapes, 5.4 integration; refused without this well's slot / datum elevation, I-9), Keep targets in place (z kept on a
+                                  datum-type change, I-11), CSV (display units), marks / targets for the schematic
   49-calc-wp-plan3d.js          ← WTS_wp_plan3d (L2): mount(host, data, o) — 2D orthographic fallback at once, WebGL through WTS_3d.isSupported /
                                   loadThree (read only), one frame per input burst, dispose(), canvas.__h2oilSnapshot()
                                   5.4 edits: 48-calc-wellbore (additive WTS_wellbore.mc), 49-calc-wp-model ('plan' after 'wcd' in TABLE_KEYS, planClean,
                                   M.plan / M.planOpts only when present, toDfitSurvey()), 49-calc-wp-vlp (three METHOD_TABLE rows), 49-calc-wellperf (step ③
                                   stepHtml mount, _ext('targets'), 'survey' in the re-render rule, UNITS wp_pl_step / wp_pl_od), 49-calc-wp-view (pointXY,
                                   equalScale, o.targets), 59-prism-dfit-ui ("From the well model" button), wellperf-validate (X-PL1)
-                                  5.4 tests: wp-plan-shapes / -engine / -unc / -model / -integrity, wp-view-xy, wp-plan-page / -3d / -feed / -identity
+                                  5.4 tests: wp-plan-shapes / -engine / -unc / -model / -integrity, wp-view-xy, wp-plan-page / -3d / -feed / -identity, int-v54,
+                                  int-v54r (the integration review fixes I-8 … I-16)
                                   (tests/_v54-plan-double.js = L2's contract double, inert once the engine is built), int-v54 (the lane seams)
   rebuild-check.js              ← fails when the committed HTML is not the build of the current sources (CI)
 manifest.webmanifest, icons/, sw.js ← installable web app (L8; web only — sync-from-main strips the manifest link; sw.js never caches api/…)
@@ -472,7 +475,7 @@ manifest.webmanifest, icons/, sw.js ← installable web app (L8; web only — sy
                                   (wall-clock budgets); --set all --workers 4 --write calibrates (out of fold, tightening-only threshold
                                   search on recorded label evidence, 3.4a-rule labels via --base-rule) and writes 49-calc-dfit-cal.js (WP8)
   smoke-test.js                 ← vm-sandboxed namespace + contract + no-perpetual-timer checks (367/367 since 5.4 (three 5.4 checks); 364 at 5.5; 5 accounts checks of plan §12.3)
-  accept-test.js                ← numeric acceptance runner over tests/*.test.js (3275 unique tests by --list at 5.4; 5.4: wp-plan-*, wp-view-xy, int-v54; 3200 at 5.5 after the review fixes; 5.5: testcost-*, wells-tree / -audit / -compat, calcapi-*, explain, v55-shapes, v55-patch, int-v55; 5.3: hydr-*, fluids-rheo, wk-dynamic, wk-v53, wcd-engine, wcd-page, v53-*; 5.2: integ-* (integ-review52 = the review fixes), v5x-52-shapes, int-v52; 5.1: int-v51r (review fixes), zip-shared, xlsx-*, historian-xlsx, reptpl, runsnap, verify, autoreport, int-v51; 5.0: v5-* (v5-review = the second review fixes RV1–RV6), testlog-*, uncert-*, import-*,
+  accept-test.js                ← numeric acceptance runner over tests/*.test.js (3283 unique tests by --list at 5.4 after the review fixes; 5.4: wp-plan-*, wp-view-xy, int-v54, int-v54r; 3200 at 5.5 after the review fixes; 5.5: testcost-*, wells-tree / -audit / -compat, calcapi-*, explain, v55-shapes, v55-patch, int-v55; 5.3: hydr-*, fluids-rheo, wk-dynamic, wk-v53, wcd-engine, wcd-page, v53-*; 5.2: integ-* (integ-review52 = the review fixes), v5x-52-shapes, int-v52; 5.1: int-v51r (review fixes), zip-shared, xlsx-*, historian-xlsx, reptpl, runsnap, verify, autoreport, int-v51; 5.0: v5-* (v5-review = the second review fixes RV1–RV6), testlog-*, uncert-*, import-*,
                                   livedata-v5, prism-design / -matbal / -rtatc / -gaspt / -34perf / -refs, methods-register, d17-sprint, wp-integrity, wellperf-v5,
                                   welldyn-v5, hydrate-v5, store-*, async-identity, automatch-l6, audit, docx, report-v5, calc-v5-minors, shell-v5, install-v5, int-v5; 4.8.1: calc-f481-metering, safety-f481, livedata-f481, int-f481; 4.8: safety-f48, calc-f48-metering,
                                   wts-f48, livedata-f48, welldyn-f48, dfit-buildup48, wts3d-dispose48, phone-polish48, a11y-focus48; 4.7: fmt-f47, units-f47 (incl. the UA10 metric sweep gate), prism-confidence47 / prism-ranking47 / dfit-alpha47, livedata-f47; accept-runner = the runner's own --workers / --shard checks (4.7); 4.6.2 review fixes: units-sweep, calc-f462-metering, import-units, safety-f462, wts-steady-laws, welldyn-safety; welldyn-* = v4.6 / v4.6.1 Well Dynamics; wellperf-* = v4.3 / v4.4 / v4.5 Well Performance; calc-g1…g5 = host-calculator audit,
@@ -612,7 +615,7 @@ via numbered "rounds":
 6. **Verify**: `node prism-build/smoke-test.js` (since 5.0 Wave 0 it extracts the main script from the HTML itself and writes
    `prism-build/.tmp/wts-main.js`), then `node --check prism-build/.tmp/wts-main.js`; `node prism-build/rebuild-check.js` fails when the
    committed HTML is not the build of the sources (CI runs it first)
-   (367/367 must pass), `node prism-build/accept-test.js --html --integration` (3275 at 5.4; count with --list — `--file` matches by substring, so
+   (367/367 must pass), `node prism-build/accept-test.js --html --integration` (3283 at 5.4 after the review fixes; count with --list — `--file` matches by substring, so
    a per-file run must pass the full name, e.g. `--file wellperf-sens.test.js`) and
    `node prism-build/wts3d-test.js` (149 checks; on a Linux LF checkout the two CRLF checks fail; check 14 timing passes since v3.1);
    `--integration` needs `NODE_OPTIONS=--max-old-space-size=8192` since 5.0 (help-shots.test.js spawns help-shots --check, ≈ 6.5 GB; 6144 runs out);
@@ -1126,8 +1129,9 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   anti-collision approval; an offset without uncertainty inputs uses this well's coefficients (UNC_FROM_REF); no industry error models, CRS, travelling
   cylinder, torque & drag or plan alternatives (5.4.x on `cases`); one plan and one survey per well; Undo of "Use the plan as the survey" is in memory
   (lost on reload / well switch); the 3D view keeps its GL context after a plain route change until the next step / tab change or re-render (no host
-  leave hook, L2-D3); adopted rows are rounded (0.001 ft / 0.0001°, TD moves < 0.01 ft); a plan with any ✗ is never adopted; targets are not shifted
-  on a datum change unless "Keep targets in place"; separation of 20 wells × 150 stations ≈ 32 ms (≤ 50) in the harness, slower under load; the help
+  leave hook, L2-D3); adopted rows are rounded (0.001 ft / 0.0001°, TD moves < 0.01 ft); a plan with any ✗ (datum ✗ included) is never adopted; targets are not shifted
+  on a datum change unless "Keep targets in place" (a datum-type change asks for the new datum's elevation unless MSL); the offset scan needs this
+  well's slot and datum elevation; an offset with no survey is screened on its designed plan (a §3.2 deviation, I-10); separation of 20 wells × 150 stations ≈ 32 ms (≤ 50) in the harness, slower under load; the help
   guide cap and the task limit raised without a named owner decision (sign-off pending); the App Store number (5.4 after 5.5) is open.
 - **5.5** (PROJECT-NOTES 5.5, docs/V5X-PLAN.md §5.5-12): every time and cost method is an assumption (D17; triangular durations, independent or
   fully correlated, no money ships — every rate 0 until entered; "estimate from your rates and durations — not a quotation"); σ is exact (Σ c²·var, a
@@ -1219,7 +1223,7 @@ Click-on-plot line tools:     24
 Decline curve types with EUR: 4 (Arps, Duong, SEPD, Fetkovich) + P10/P50/P90
 PVT correlations:             17 PRiSM PVT (Standing, DAK, Lee-Gonzalez, Beggs-Robinson, etc.); PRiSM_pvt_correlations 38 keys (18 A2 additions, provisional)
 Smoke-test checks:            367/367 pass (__V5_STUBS empty at 5.4; 364 at 5.5; 360 at 5.3; 357 at 5.2, 355 at 5.1, 351 at 5.0)
-Acceptance tests:             3275 unique (--list), 332 files at 5.4 (3274 at the integration run: 3265 pass in one run of 32.3 min, --workers 1, 6144 MB; help-shots.test.js run split); 3200 unique, 321 files at 5.5 after the review fixes (3198 at the integration; one full run --workers 1, 6144 MB, ≈ 27 min; help-shots.test.js run split as at 5.3); 3097 unique, 309 files at 5.3 after the review fixes (3093 at the integration) (four shards, --workers 1, 6144 MB; help-shots.test.js run split: 8 of its 9 tests by name + help-shots.js --check alone at 8192 MB in place of the in-test --check spawn); 3020 unique, 296 files at 5.2 after the review fixes (3,011 pass in one run of ≈ 24 min, --workers 1, 8192 MB; 3015 / 295 at the integration; the 9 help-shots tests need 8192 MB alone); 2943 unique, 283 files at 5.1 after the review fixes (2,934 pass in one run of ≈ 24 min with --workers 1 at 6144 MB; help-shots runs out of heap there and passes alone at 8192 MB, 9/9; 2841 / 272 at 5.0; 2584 / 233 files at 4.8.1: accept-test.js --html --integration --workers 1 --shard i/4 at 4.8.1, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
+Acceptance tests:             3283 unique (--list), 333 files at 5.4 after the review fixes (3274 pass in one run of 33.7 min, help-shots split); 3275 / 332 before them (3274 at the integration run: 3265 pass in one run of 32.3 min, --workers 1, 6144 MB; help-shots.test.js run split); 3200 unique, 321 files at 5.5 after the review fixes (3198 at the integration; one full run --workers 1, 6144 MB, ≈ 27 min; help-shots.test.js run split as at 5.3); 3097 unique, 309 files at 5.3 after the review fixes (3093 at the integration) (four shards, --workers 1, 6144 MB; help-shots.test.js run split: 8 of its 9 tests by name + help-shots.js --check alone at 8192 MB in place of the in-test --check spawn); 3020 unique, 296 files at 5.2 after the review fixes (3,011 pass in one run of ≈ 24 min, --workers 1, 8192 MB; 3015 / 295 at the integration; the 9 help-shots tests need 8192 MB alone); 2943 unique, 283 files at 5.1 after the review fixes (2,934 pass in one run of ≈ 24 min with --workers 1 at 6144 MB; help-shots runs out of heap there and passes alone at 8192 MB, 9/9; 2841 / 272 at 5.0; 2584 / 233 files at 4.8.1: accept-test.js --html --integration --workers 1 --shard i/4 at 4.8.1, ≈ 22 min; acct-* = v4.0 / v4.2 accounts client; wellperf-* v4.3 / v4.4 / v4.5; welldyn-* v4.6 / v4.6.1)
 Server tests:                 286/286 (node server/test/run.js; throwaway database cluster)
 Help:                         a guide for every routed page (PRiSM incl. DFIT), 11 simulator course exercises, 5 field scenarios (FS-5 4.1),
                               Well performance course of 3 exercises (4.4), 227 screenshots (8,167,024 of the 8.27 MB cap at 4.8.1, 8,173,514 at 4.8 — the 4.8 phone shots with the compact header freed ≈ 72 kB; at 4.7 the release-notes note was shortened so the re-taken release-notes shots fit; the choke res shot is cropped to its two result boxes to fit — a new shot
