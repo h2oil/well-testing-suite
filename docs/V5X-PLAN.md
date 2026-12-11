@@ -3694,6 +3694,38 @@ Gates (one process at a time, 4096 MB; help-content 6144, help-shots --check 819
 - Not run (integrator / L1): the full `accept-test --html --integration`, `welldyn-validate` (no Well Dynamics file changed), `wts3d-test`
   (32 read only), gui-sweep / ux-layout-check.
 
+
+##### Integration (5.4, integrator, 2026-12-11, branch `v54/int` from `e079fc7`)
+
+Merges `v54/w0`, `v54/L1`, `v54/L2` (`--no-ff`, this order); conflicts only in PROJECT-NOTES and this record (union). Every lane source and test file
+equals its lane copy; the three Wave-0 stubs are replaced by the lane files. Round 8 (59) and Round 9 rebuilt, no host patch (X-D8: 5.4 adds none),
+www synced, `rebuild-check` ok. Owner decisions P-O1 … P-O10 at their defaults.
+
+Seam findings (L2 ran only on its contract double, W0-C7) and fixes:
+
+| # | Finding | Fix |
+|---|---|---|
+| I-1 | L2-D2: L1's `offsets()` returns `{offsets:[…]}` with the exclusions inline (`excluded` code) and `separation(ref, offs, o)` needs the `reference(M)` track (`kind`, `rows` or `depth`, `slot`, `Zd`, `unc`) and `o.unc === true`; the card read `{wells, excluded}` and passed `{pts}` — the scan answered "the reference well has no path" | `_scan()` in 49-calc-wp-planui.js adapts to both shapes (L1 when `offsets` is an array, the double otherwise): `reference(M, {D})`, offsets split into tracks and exclusions, drawing points of each offset from `surveyMC` (or the slot line of a vertical well) in the reference datum, `NO_PATH` rows moved to the exclusion lines, the active well (SAME_WELL) not listed |
+| I-2 | PG5 compared the adopted TD with the fixture at ±0.001 ft; L1 rounds the adopted rows (TD 9,638.469 vs 9,638.470) | PG5 uses the round-trip tolerance (±0.01 ft) |
+| I-3 | PI3 expected `M.planOpts` on a no-plan model; L1 adds it only with a plan (integ-identity ID2) | PI3 asserts no key and reads the defaults through `WTS_wp_plan.planOptions(M)` |
+| I-4 | no seam test on the real engine | `int-v54.test.js` I54-1 … I54-4 (card → 5.2 loads σ_b 4,581.49 psi; scan SF 1.43 with UNC_FROM_REF and exclusions; a ✗ plan is not adopted; DATUM_MISMATCH / NO_DATUM) |
+
+Help (P-O1 default, raise by the measured need, no shots): part "Well path plan" in the wellperf guide and the task "Plan a deviated well"; raw
++2,079 B (405,057), gzip +806 B (140,723 after the shot re-take); SUM_CAP 405.06 kB, GZIP_CAP 140.73 kB, production 71.13 kB, start 25.86 kB.
+Two limits that P-O1 does not name were raised by the measured need under the same default, **owner sign-off pending** (as O53-1): the wellperf
+serialised guide cap 23.9 → 25.5 kB (26,107 B) and the task limit 10–21 → 10–22. `^wpv?_pl_` in the wellperf `notDocumented` (W0-C2). prism and
+wellperf `reviewedSrc` restamped. releasenotes view shots re-taken (fingerprint; images 8,207,028 B).
+
+Release: RELEASE_NOTES v5.4 (2026-12-11), versions 5.4 (label fallback, both MARKETING_VERSION, both VERSION_BASE). **Open for the owner:** 5.4
+ships after 5.5, so once 5.5 has been uploaded to the App Store a 5.4 upload is refused (ITMS-90062); the store number is the owner's call.
+
+Gates (built HTML, one heavy process at a time): smoke 367/367; accept-test --html --integration --workers 1 (6144 MB) 3274 unique, 3265 passed in
+32.3 min, help-shots.test.js run split (8/8 at 6144 MB + `--check` alone at 8192 MB ok); wellperf-validate D17 PASS 63/63 (X-PL1 6.55e-4 ft);
+welldyn-validate D17 PASS, G1–G7, 24/24; dfit-validate --quick ok, --perf ok except analyseFast 88.8 / 50 ms (recorded since 3.4a);
+wts-calc-golden ok (2.89 / 2.96); wts-sim-perf pooled median 1.058 (machine noise as at 5.2 / 5.3 / 5.5, no simulator file changed); wts3d 147/149
+(LF); help-shots / build-user-guide / publish-site --check ok; ux-layout-check --web ok (137); build-live + --check ok (306 files); no server change,
+no DB migration, account block hash unchanged. GUI sweep: see PROJECT-NOTES 5.4.
+
 ---
 
 ### 5.5: "Test programme time & cost, well hierarchy, calculation API, explain panel" (implementation plan)

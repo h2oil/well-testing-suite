@@ -5,7 +5,15 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 5.4 (draft)
+## 2026-12-11 — v5.4 release: Well path planning view
+
+Integration of Wave 0 and the two 5.4 lanes (docs/V5X-PLAN.md section 5.4; records §15) on e079fc7 (5.5 as merged and live), branch v54/int:
+v54/w0, then v54/L1, v54/L2 with --no-ff. Conflicts only in PROJECT-NOTES and the plan (union); every lane source / test file equals its lane
+copy (checked file by file). Rounds 8 (59) and 9 rebuilt (the merged combined files were already the build), no host patch (5.4 adds none; the
+earlier patches stay applied, rebuild-check ok), www synced, HTML LF (215,149 lines, 15.41 MB; www 15.07 MB). Owner decisions P-O1 … P-O10 at
+their defaults. Both platforms; no web-only item, no accounts code (account block hash sha384-bje9GPPG… unchanged), no server change, no DB
+migration. 5.4 ships after 5.5 (owner order) with versions 5.4 as instructed — **App Store: once 5.5 has been uploaded, an upload of 5.4 is
+refused (ITMS-90062, "Latest release" note in CLAUDE.md); the owner decides the store number before the Xcode Cloud build.**
 
 - 5.4/L1 engine and model (branch v54/L1; docs/V5X-PLAN.md section 5.4 §15 lane record): `WTS_wp_plan` (49-calc-wp-plan.js) — targets, hold /
   curve / build-to-target / S-well legs on minimum curvature through the new additive `WTS_wellbore.mc` export, rule T1 tie-in at a survey station,
@@ -15,6 +23,31 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   posUncertainty / separationFactor pending); wellperf-validate X-PL1 (63 / 63); tests wp-plan-engine / -unc / -model / -integrity (32). A design with any ✗ check is ok:false and is not adopted; turns of 180° or
   more are designed in sub-arcs ≤ 90°.
 - 5.4/L2 (branch v54/L2): the "Well path plan" card on Well Performance step ③ (49-calc-wp-planui.js: templates, targets, legs, plan / vertical-section / DLS / ladder views with draggable targets, "Use the plan as the survey" with PLAN_SHORT, confirm, audit entry kind well and Undo, compare, offset scan, datum checks), the 3D view with a 2D fallback (49-calc-wp-plan3d.js), WTS_wp_view pointXY / equalScale / o.targets, the step ③ mount + targets hook + survey re-render in 49-calc-wellperf.js and the DFIT "From the well model" button (59); tests wp-view-xy, wp-plan-page / -3d / -feed / -identity on the lane double tests/_v54-plan-double.js until 5.4/L1 merges (record in docs/V5X-PLAN.md section 5.4 §15, L2-D1 … D10).
+- Integration fixes: the card's offset scan on the 5.4/L1 engine shapes (L2-D2 — L1's `offsets()` lists exclusions inline as `excluded`
+  codes and `separation()` takes the `reference(M)` track with `o.unc` true / false; `_scan()` adapts both, builds the drawing points of each
+  offset in the reference datum, moves NO_PATH rows to the exclusion lines and no longer lists the active well as "not scanned"); wp-plan-page
+  PG5 compares the adopted TD to the fixture with the round-trip tolerance (adopted rows are rounded to 0.001 ft, L1 record); wp-plan-identity
+  PI3 asserts no `planOpts` key on a no-plan model (L1: read() byte-identical, integ-identity ID2) and the defaults through
+  `WTS_wp_plan.planOptions(M)`; new int-v54 (I54-1 card → engine → 5.2 loads σ_b 4,581.49 psi on the 7" casing in the build only; I54-2 scan on
+  the real engine, SF 1.43 with UNC_FROM_REF, NO_SLOT / TVD_SURVEY listed, ladder and plan view; I54-3 a ✗ plan (PL-F5) is not adopted, no
+  journal entry; I54-4 DATUM_MISMATCH ✗ in the card, NO_DATUM in the scan); v5-names lists int-v54 and the L2 double.
+- Help (P-O1, measured need, no new shots): wellperf part "Well path plan" (production 71,126 B), task "Plan a deviated well" (start 25,854 B);
+  SUM_CAP 402.98 → 405.06 kB (405,057), GZIP_CAP 139.92 → 140.73 kB (140,723 after the shot re-take); per-file caps to the measured sizes; two
+  limits P-O1 does not name raised by the measured need under the same default, owner sign-off pending (as O53-1): the wellperf serialised guide cap
+  23.9 → 25.5 kB (26,107 B) and the task limit 10–21 → 10–22; wp_pl_* / wpv_pl_* listed in the wellperf notDocumented (the part describes the
+  card); prism and wellperf reviewedSrc restamped (reviewed v5.4); releasenotes view shots re-taken (fingerprint), images 8,207,028 B of 8.27 MB.
+- RELEASE_NOTES v5.4 (2026-12-11, "Well path planning view", 9 items), #appVersionLabel fallback, both MARKETING_VERSION lines and both
+  ci_post_clone.sh VERSION_BASE = 5.4.
+- Gates on the built HTML: node --check ok; smoke 367/367; accept-test --html --integration --workers 1 at 6144 MB: 3274 unique, 3265 passed in one
+  run of 32.3 min — the 9 others are help-shots.test.js (worker out of heap, SIGABRT), run split per the owner decision on memory: 8 tests by name
+  at 6144 MB 8/8 + help-shots.js --check alone at 8192 MB ok; wellperf-validate --html --gate --check --time D17 PASS, 63/63 (X-PL1 6.55e-4 ft),
+  every E budget ok (ms-over-cap rows as before, relative caps); welldyn-validate --html --gate --check --time D17 PASS, G1–G7, 24/24 (1 skipped);
+  dfit-validate --quick ok (replay / spread / multiStart; the quick-set target line as recorded since 3.4a); --perf every budget ok except
+  analyseFast 88.8 ms / 50 (recorded since 3.4a); wts-calc-golden --check --time ok (2.89 / 2.96); wts-sim-perf pooled median 1.058, ratio of
+  minima 1.071 (gate 1.05; both 1.57, ck2 1.01, cushion 1.10, line 0.97, surge 1.03) — the machine noise recorded at 5.2 / 5.3 / 5.5, no simulator
+  file changed; wts3d-test 147/149 (LF); help-shots --check ok (227 shots); build-user-guide --check ok; publish-site --check ok (238 files);
+  ux-layout-check --web ok (137 checks); rebuild-check ok; server tests not run (no server/ or 66–69 change); build-live + --check ok (306 files).
+- GUI sweep: SWEEP_PLACEHOLDER
 
 ---
 
