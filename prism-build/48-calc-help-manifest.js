@@ -39,14 +39,14 @@
     "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 54e25dbc",
     "h2sroe": "res-d 454 445 d21c980b,view-d 1280 800 3cb58b2e,view-p 780 1688 78d1b709",
     "heater": "view-d 1280 800 42b3abc2,view-p 780 1688 312d542a",
-    "help": "view-d 1280 800 95260b1c,view-p 780 1688 60f4ca75",
+    "help": "view-d 1280 800 8ad7222b,view-p 780 1688 60f4ca75",
     "historian": "export-d 982 375 5ad49f30,view-d 1280 800 7793c784,view-p 780 1688 c4ca7b95",
     "home": "view-d 1280 800 edec9e6f,view-p 780 1688 10642f08",
     "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 bc80c9bc,view-p 780 1688 7d5fe367",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
     "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 a6457a7e,view-p 780 1688 5ab76d07",
     "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 da371b4e",
-    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 f7d69f9e,view-d 1280 800 774574ce,view-p 780 1688 f1b69780",
+    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 f7d69f9e,view-d 1280 800 34d56039,view-p 780 1688 96ea5cb2",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 ef3b2bfc",
     "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 7e148a8c",
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6fc7dd8,view-p 780 1688 9b9521a4",
@@ -57,7 +57,7 @@
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 041e7566,view-p 780 1688 bcd6f2b4",
+    "releasenotes": "view-d 1280 800 3b3aa425,view-p 780 1688 bd541887",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -73,14 +73,14 @@
     "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 a5f6581a",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
     "wellkill": "res-d 611 315 54b5deda,view-d 1280 800 e1af7de5,view-p 780 1688 2d180f12",
-    "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 970086eb,view-p 780 1688 0b0050c8",
+    "wellos": "modbus-d 982 154 b2536079,spread-d 672 205 4d324d5f,view-d 1280 800 970086eb,view-p 780 1688 0b0050c8",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
     "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
     "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 21f16432"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
-  M.count = 227;
-  M.bytes = 8207146;   // total size of the image files (the offline download label)
+  M.count = 228;
+  M.bytes = 8219958;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

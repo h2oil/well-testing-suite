@@ -5,6 +5,70 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-11 — v5.6.1 help update: Help guides extended and a surge tank template
+
+Owner instruction: "continue as you deem fit - increase help guides where needed" (taken as the authority to raise the help caps by the measured
+need, recorded as "owner 2026-12-11: increase help guides where needed"). Branch h561/int on bf51818 (5.6 live). Four writer lanes (live-meter,
+welltest-prod, safety-proc, start-overview) reported "no gaps" and left no edits; the integrator checked the "not in the guides (text cap)" items
+of CLAUDE.md against the sources and wrote the missing text (every sentence read off the shipped code):
+- Live Data (48-calc-help-livedata.js): Mini WellOS — the Cumulative volumes card (Modbus: the linked rate tag on every poll, also with the page
+  closed; form data over simulated time; stale / bad intervals are gaps, not counted; device key, not in project files), Reset totals, Alarms
+  CSV, FLAT in the alarm list; Modbus — tag columns Gas base and Flat-line (s) · band, the live monitor's Live values (tag / app units) and Reset
+  totals, Σ cumulative volume in the live column, notice corrected (Metric mode now reaches the live column through Live values); Historian —
+  Values in (tag / app units for trend, table and export), the .xlsx no-library tick (≤ 2,000,000 cells), notice corrected.
+- Dispersion (48-calc-help-flare.js): ⚠ Calm wind (about 2 m/s, provisional), wind floor, assumed mixing-height cap (provisional) and the
+  "not assessed" line, with a calm-wind verdict case.
+- Well Dynamics (48-calc-help-production.js): ✗ "The run stopped at …" (failed step; Continue from here) and ⚠ the k·h against IPR line.
+- Getting started (48-calc-help-start.js): the metric Sm³ basis select next to Std ("Sm³ = scf base" / "Sm³ at 15 °C", saved with the project).
+Caps (tests/help-content.test.js, measured): livedata 16.03 → 17.61 kB (17,602 B), flare 11.98 → 12.32 (12,314), production 71.13 → 71.37
+(71,367), start 25.86 → 26.09 (26,082); SUM_CAP 405.06 → 407.44 kB (407,435), GZIP_CAP 140.73 → 141.66 kB (141,652); serialised guide cap
+historian 6 → 6.1 kB (6,238 B). Shots: only the two releasenotes shots re-taken (stale after the entry); images 8,197,306 B, cap 8.27 MB unchanged.
+Release: RELEASE_NOTES v5.6.1 "Help guides extended" (both platforms, no calculation change), #appVersionLabel fallback, both MARKETING_VERSION
+lines and both VERSION_BASE copies 5.6.1. Round 9 rebuilt, user guide rebuilt, www synced; HTML LF. Gates: smoke 367/367, rebuild-check ok,
+help-shots --check ok, build-user-guide --check ok, publish-site --check ok; help-content 8/8, help-course 6/6, help-guide-sync 6/6, help-page 11/11,
+ios-native 5/5, sidebar-nav 9/9, app-version 1/1, acct-ios 10/10, acct-host 34/34; help-shots.test.js split (8 tests by --grep + help-shots.js
+--check alone at 8192 MB). Full run (after the review fix below): accept-test.js --html --integration --workers 1 at 8192 MB, 333 files,
+3283 unique tests, 3274 pass in one run of 30.5 min (1,832 s); the 9 failures are help-shots.test.js, whose worker is killed (SIGKILL, out of
+memory) inside a full run as recorded since 5.0 — run split: its 8 other tests by --grep 8/8 and help-shots.js --check alone at 8192 MB ok.
+Review fix: the Well Dynamics ✗ "The run stopped at" fix now says what the page does (49-calc-welldyn.js _onFail / _cont / _failNote: Continue
+from here resumes before the preceding event without it; with no event, change the settings and Reset); caps by the measured need: production
+71.37 → 71.46 kB (71,454), SUM_CAP 407.44 → 407.53 kB (407,522), GZIP_CAP 141.66 → 141.69 kB (141,687).
+
+Surge tank template (merge of sgt/int 40381b9 into h561/int; owner request for a Mini WellOS / Modbus template "surge tank with gauge tank along
+with low gas skid", taken from an earlier field job's register map; no job or customer name in the repo): the Live Data template "Surge tank with
+gauge tank and low gas skid" — 61-modbus-surge.js (WTS_liveSpread: 13 points, Float32 CDAB holding registers 40001–40024 (1-based), surge tank
+level Int16 × 0.1 %, ESD valve on coil 00001; build / apply / one-step Undo, modes add with a tag name prefix / replace same names / replace all;
+per-well key wts_live_spread; poll-loop deriver: gauge tank A / B / total volumes (linear factor) and 5-min fill rates, skid gas rate through
+WTS_aga3_compute, trapezoid cumulative gas, ESD alarm, CALC_* historian samples; read-only demo device = simulator profile surgeGauge) and
+63-wellos-spread.js (Mini WellOS Spread view: mimic, KPIs, meter entry card with journal note, own trend list; 2D schematic back on Form data,
+unbind or device removal); edits to 60 / 61 / 62 / 63 / 47 (UNITS.level explicit only via tag qty 'level', absolute static pressure against the
+skid atmosphere, slow-poll cumulative hold); frozen 5.6 copies tests/_sgt-frozen/61-modbus-station-v56.js and 63-wellos-v56.js; tests
+livedata-sgt (19); smoke 367 → 369. Every method an assumption / screening estimate (CLAUDE.md Known limitations: HI / HIHI at 90 / 95 % of the
+height, linear factor, no plate thermal expansion, meter entries apply from now, the card Notes still say 30 s for the gap hold).
+Merge: 48-calc-help-livedata.js kept the h561 text; combined-round9 / 10, the HTML, www and the manifest module regenerated. Help (every sentence
+read off the merged code): Modbus part Templates (the 13 points named), Mini WellOS Spread view step / output / shot wellos/spread-d (7,834 B; help-shots action
+wellosSpread, the same bytes over two takes; help-shots.test.js named-action pin updated), task "Set up a surge tank, gauge tank and low gas
+skid"; modbus / wellos / historian re-reviewed and restamped (c0cb50b5 / 387b6f85 / 439f055c). Caps by the measured need (same owner authority):
+livedata 17.61 → 20.46 kB (20,454), start 26.09 → 26.53 (26,522; task limit 10–22 → 10–23), manifest module 8.75 → 8.77 (8,764); SUM_CAP 407.53
+→ 410.84 kB (410,840), GZIP_CAP 141.69 → 142.87 kB (142,870); images 8,219,958 B (spread-d + help / releasenotes re-taken), cap 8.27 MB unchanged.
+Release: v5.6.1 title "Help guides extended and a surge tank template", note line rewritten, a 'new' item for the template (both platforms).
+Gates: smoke 369/369, node --check ok, rebuild-check ok, help-shots --check ok (228 files), build-user-guide --check ok, publish-site --check ok
+(239 files); per file: help-content 8, help-course 6, help-guide-sync 6, help-page 11, historian 20, historian-xlsx 2, ios-native 5, live-v31 6,
+livedata-f47 7, -f48 7, -f481 4, -sgt 19, -v5 7, modbus-bridge-exe 14, -install 18, modbus-bridge 8, modbus-core 14, modbus-wellos 10, v5-names 1,
+v5-shapes 11, acct-ios 10 — all pass. Full run accept-test.js --html --integration --workers 1 at 8192 MB: 334 files, 3302 unique tests, 3293 pass
+in 29.7 min (1,784.6 s); the 9 failures are help-shots.test.js (worker SIGKILL, out of memory, as recorded since 5.0) — split: its 8 other tests
+by --grep 8/8 and help-shots.js --check alone ok.
+After the full run one sentence naming the 13 points was added to the Templates part (caps above re-measured with it); re-run on the final
+head: smoke 369, rebuild-check, help-shots / build-user-guide / publish-site --check ok, help-content 8, help-page 11, help-guide-sync 6,
+help-course 6, acct-ios 10, v5-names 1, v53-names 1, app-version 1, ios-native 5, livedata-sgt 19 (the full run was not repeated for it).
+Review fix (5.6.1): the Surge tank demo-device note on the Modbus page (#mbc_sgdemo) showed "—" while the live monitor ran and a snapshot
+from before the click after Trip / Reset; its values now sit in #mbc_sgdemo_v, which live() refreshes on every poll of the monitor (the
+Trip / Reset buttons are not re-rendered). New test livedata-sgt LS19 (fails on the old 62, passes now); livedata-sgt 20, 3303 unique tests.
+Gates on the fix: smoke 369, node --check, rebuild-check, help-shots / build-user-guide / publish-site --check ok; livedata-sgt 20,
+livedata-f47 7, -f48 7, -f481 4, -v5 7, modbus-core 14, modbus-wellos 10, modbus-bridge 8, historian 20, help-guide-sync 6 — all pass.
+
+---
+
 ## 2026-12-11 — v5.4 release: Well path planning view
 
 Integration of Wave 0 and the two 5.4 lanes (docs/V5X-PLAN.md section 5.4; records §15) on e079fc7 (5.5 as merged and live), branch v54/int:

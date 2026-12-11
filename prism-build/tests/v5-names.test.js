@@ -69,6 +69,8 @@ const FILES = [
   'prism-build/tests/wp-plan-page.test.js', 'prism-build/tests/wp-plan-3d.test.js', 'prism-build/tests/wp-plan-feed.test.js',
   'prism-build/tests/wp-plan-identity.test.js', 'prism-build/tests/_v54-plan-double.js', 'prism-build/tests/int-v54.test.js', 'prism-build/tests/int-v54r.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
+  // 5.6.1 Surge tank template (Live Data)
+  'prism-build/61-modbus-surge.js', 'prism-build/63-wellos-spread.js', 'prism-build/tests/livedata-sgt.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {

@@ -54,6 +54,7 @@ L(['**Well menu** (⋯ next to the well name): New well…, Duplicate this well�
 { id: 'units', title: 'Units and base conditions', body: [
 'Every calculation runs in oilfield (imperial) units. **Metric** converts what you type and what you read; **Imperial** goes back. Labels change with the setting, so the guides quote labels without their unit.',
 L(['**Std** sets the base (standard) conditions for gas volumes. “calc default” keeps each page’s own basis; the other choices are 60 °F at 14.696, 14.65 or 14.73 psia, and 15 °C or 0 °C at 101.325 kPa.',
+'In Metric mode a select next to it sets the Sm³ basis: “Sm³ = scf base” (1 Sm³ = 35.3147 scf at the Std base) or “Sm³ at 15 °C” (15 °C and 101.325 kPa, referred from the Std base). It is saved with the project.',
 '**1,5** turns on the decimal comma: results read 1234,5 (no thousands separator) and 12,5 typed is read as 12.5.',
 'PRiSM works in oilfield units only, and says so at the top of the page in Metric mode.'])] },
 { id: 'reports', title: 'Reports', body: [
@@ -138,6 +139,10 @@ S('modbus', 'Connect the device and set up the tags.', 'tags'),
 S('wellos', 'Watch the live values and alarms.'),
 S('historian', 'Keep the history and export it.', 'exported series'),
 S('prism', 'Load the series and interpret it.')] },
+{ id: 'surgetank', title: 'Set up a surge tank, gauge tank and low gas skid', purpose: 'Live gauge tank volumes and skid gas rate.', steps: [
+S('modbus', 'Templates… → Surge tank: connection (or the demo device), Add to configuration.', 'tags'),
+S('wellos', 'Modbus data, Spread: enter the orifice plate and gas SG, Save meter entry.', 'gas rate'),
+S('historian', 'The CALC_* values are recorded with the tags.', 'exported series')] },
 { id: 'gasprops', title: 'Gas properties for a calculation', purpose: 'Z and related properties at line conditions.', steps: [
 S('gaspvt', 'Z, k, viscosity and J-T coefficient at the line pressure and temperature.', 'Z, k, J-T coefficient'),
 S('', 'Enter them on the page that needs them.')] },

@@ -29,10 +29,10 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 25.86, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.13, '48-calc-help-livedata.js': 16.03,
-  '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 11.98, '48-calc-help-utilities.js': 19.96,
-  '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.75,
+  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 26.53, '48-calc-help-overview.js': 10.57,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 20.46,
+  '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
+  '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.77,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -130,7 +130,21 @@ const CAPS = {
 // 10–22, Wave-0 flag); per-file caps to the measured sizes; SUM_CAP 402.98 → 405.06 kB (measured 405,057), GZIP_CAP 139.92 → 140.73 kB
 // (measured 140,723 after the releasenotes shot re-take); serialised guide cap wellperf 23.9 → 25.5 kB (measured 26,107 B). The guide cap and the task limit are not named by
 // P-O1: raised by the measured need under the same default, owner sign-off pending (as O53-1). Images cap unchanged (8.27 MB).
-const SUM_CAP = 405.06 * KB, GZIP_CAP = 140.73 * KB;
+// 5.6.1 (owner 2026-12-11: "increase help guides where needed"; raise by the measured need): Live Data guides (Mini WellOS cumulative
+// volumes / Alarms CSV / FLAT, Modbus gas base / flat-line / Live values / Reset totals, Historian Values in / native .xlsx tick; livedata
+// 16.03 → 17.61 kB, measured 17,602), Dispersion calm-wind / floor / mixing-height / not-assessed verdicts (flare 11.98 → 12.32, measured
+// 12,314), Well Dynamics run-stopped and k·h verdicts (production 71.13 → 71.37, measured 71,367), the Sm³ basis line (start 25.86 → 26.09,
+// measured 26,082); SUM_CAP 405.06 → 407.44 kB (measured 407,435), GZIP_CAP 140.73 → 141.66 kB (measured 141,652); serialised guide cap
+// historian 6 → 6.1 kB (measured 6,238 B). Images: releasenotes shots re-taken only (8,197,306 B, cap unchanged).
+// 5.6.1 review fix: the Well Dynamics run-stopped verdict fix says what the page does (Continue from here resumes before the preceding
+// event without it; otherwise change the settings and Reset): production 71.37 → 71.46 kB (measured 71,454); SUM_CAP 407.44 → 407.53 kB
+// (measured 407,522), GZIP_CAP 141.66 → 141.69 kB (measured 141,687).
+// 5.6.1 integration with the Surge tank template (same owner authority, measured need): Modbus part Templates, the Mini WellOS
+// Spread view step / output / shot and the reviewedSrc restamps after a re-review (livedata 17.61 → 20.46 kB, measured 20,454), the task
+// "Set up a surge tank, gauge tank and low gas skid" (start 26.09 → 26.53, measured 26,522; task limit 10–22 → 10–23), one shot row
+// (manifest module 8.75 → 8.77, measured 8,764); SUM_CAP 407.53 → 410.84 kB (measured 410,840), GZIP_CAP 141.69 → 142.87 kB (measured
+// 142,870). Images: the wellos Spread shot (7,834 B) + help / releasenotes re-takes, 8,219,958 B — inside the 8.27 MB cap (unchanged).
+const SUM_CAP = 410.84 * KB, GZIP_CAP = 142.87 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -143,7 +157,8 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54 };   // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
+const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1 };   // 5.6.1: historian measured 6,238 B
+// 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js'] };
 const SEC_KEYS = ['top', 'what', 'when', 'steps', 'inputs', 'results', 'example', 'tips', 'refs', 'related'];
@@ -598,7 +613,7 @@ function otherIssues(C, ctx) {
     if (size(t) > 1024) out.push(w + ': over 1 kB');
     (t.steps || []).forEach((s, j) => { if (s.route && !ctx.routes.has(s.route)) out.push(w + '.steps[' + j + ']: route ' + s.route + ' is not live'); });
   });
-  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 22)) out.push('tasks: 10–22 "How do I…" tasks expected');
+  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 23)) out.push('tasks: 10–23 "How do I…" tasks expected');   // 5.6.1: the surge tank task (22 → 23, measured need)
   const CK = new Set((C.COURSES || [['sim'], ['wellperf']]).map((c) => c[0]));
   (C.course || []).forEach((x, i) => {
     if (size(x) > 4096) out.push('course[' + i + ']: over 4 kB');

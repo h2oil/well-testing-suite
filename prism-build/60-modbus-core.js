@@ -712,6 +712,9 @@ function createClient(transport, opts) {
 
 // ─── virtual slave (server) ──────────────────────────────────────────────────
 // createSlave({unit, sizes:{coil, discrete, holding, input}, onRequest(fn, addr, qty)})
+// (5.6.1, additive) readOnly: true → FC 05 / 06 / 15 / 16 answer exception 01 (illegal function);
+// serve: ['coil', 'holding', …] → reads of any other table answer exception 02 (illegal data address).
+// Without them the slave behaves exactly as before.
 function createSlave(o) {
     o = o || {};
     var sz = o.sizes || {};
@@ -721,14 +724,17 @@ function createSlave(o) {
         holding: new Uint16Array(+sz.holding || 2000), input: new Uint16Array(+sz.input || 2000),
         requests: 0, onRequest: o.onRequest || null, onWrite: o.onWrite || null
     };
+    var readOnly = o.readOnly === true, serve = Array.isArray(o.serve) ? o.serve : null;
     function exc(fn, code) { return new Uint8Array([fn | 0x80, code]); }
     S.handlePdu = function (pdu) {
         pdu = u8(pdu);
         var fn = pdu[0], addr, qty, i, mem;
         S.requests++;
         if (!(fn === 1 || fn === 2 || fn === 3 || fn === 4 || fn === 5 || fn === 6 || fn === 15 || fn === 16)) return exc(fn, 1);
+        if (readOnly && (fn === 5 || fn === 6 || fn === 15 || fn === 16)) return exc(fn, 1);
         if (pdu.length < 5) return exc(fn, 3);
         addr = (pdu[1] << 8) | pdu[2]; qty = (pdu[3] << 8) | pdu[4];
+        if (serve && fn <= 4 && serve.indexOf(fn === 1 ? 'coil' : fn === 2 ? 'discrete' : fn === 3 ? 'holding' : 'input') < 0) return exc(fn, 2);
         if (S.onRequest) { try { S.onRequest(fn, addr, qty); } catch (e) {} }
         if (fn === 1 || fn === 2) {
             if (qty < 1 || qty > LIMITS.readBits) return exc(fn, 3);

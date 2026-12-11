@@ -1466,7 +1466,8 @@ function modbusTagMap() {
             linkedVar: cleanStr(x.linkedVar, 40) };
     });
     // 4.8: the gas base of a gas tag (display in app units) from the Modbus configuration
-    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; }); } catch (e) {}
+    // 5.6.1: and the explicit quantity of an unlinked tag (qty 'level' — the Surge tank template's gauge tank levels)
+    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; if (t && t.qty && out[t.name]) out[t.name].qty = t.qty; }); } catch (e) {}
     return out;
 }
 
@@ -1479,6 +1480,7 @@ function tagDispInfo(name, map) {
     // 5.0 (L2, audit livedata-22): the form's choke ΔP is a DIFFERENTIAL (recorded in bare psi, which Live Data reads as gauge) —
     // shown in the difference category (psi / kPa), never psig / kPa(g)
     if (!V && DIFF_TAGS[name]) return { cat: 'pressureD', gasBase: '' };
+    if (!V && x && x.qty === 'level') return { cat: 'level', gasBase: '' };
     return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
 }
 function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }
@@ -1526,7 +1528,7 @@ function unitConv(from, to) {
     if (!from || !to || !M || !M.UNITS || typeof M.toCanonical !== 'function') return null;
     var res = null, bad = false;
     Object.keys(M.UNITS).forEach(function (cat) {
-        if (cat === 'bool' || bad) return;
+        if (cat === 'bool' || bad || (M.EXPLICIT_CAT && M.EXPLICIT_CAT[cat])) return;   // 5.6.1: never by an explicit-only category (level)
         var a0 = M.toCanonical(0, from, cat), a1 = M.toCanonical(1, from, cat), b0 = M.toCanonical(0, to, cat), b1 = M.toCanonical(1, to, cat);
         if (!isNum(a0) || !isNum(a1) || !isNum(b0) || !isNum(b1)) return;
         var fa = a1 - a0, fb = b1 - b0;
@@ -3467,7 +3469,8 @@ var API = {
     demo: { start: demoStart, stop: demoStop, history: demoHistory, running: function () { return DEMOLIVE.timer !== null; } },
     logForm: setFormLogging,
     util: { aggregate: aggArrays, twa: twaBuckets, laneKey: laneKey, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
-        rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg },
+        rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg,
+        dispSeries: dispSeries, unitConv: unitConv, modbusTagMap: modbusTagMap },
     LIBS: LIBS, SHA384: HIST_SHA384, ENGINES: ENGINES.slice(), ENGINE_LABEL: ENGINE_LABEL, ROLLUP_MS: ROLLUP_MS, TWA_HOLD_MS: TWA_HOLD_MS,
     _test: T,
     _internal: { E: E, V: V, workerSource: workerSource, HistSqlStore: HistSqlStore, histSqlJsAdapter: histSqlJsAdapter, histWasmAdapter: histWasmAdapter,
