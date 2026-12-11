@@ -31,7 +31,9 @@
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
 //   • 48-calc-wk-dynamic
+//   • 49-calc-api
 //   • 49-calc-audit
+//   • 49-calc-batch-ui
 //   • 49-calc-buildup-data
 //   • 49-calc-buildup-plot
 //   • 49-calc-buildup-review
@@ -50,6 +52,7 @@
 //   • 49-calc-dfit-triage
 //   • 49-calc-dispersion
 //   • 49-calc-docx
+//   • 49-calc-explain
 //   • 49-calc-flowline
 //   • 49-calc-fluids
 //   • 49-calc-gaslift
@@ -67,6 +70,8 @@
 //   • 49-calc-runsnap
 //   • 49-calc-scale
 //   • 49-calc-sepqc
+//   • 49-calc-testcost-ui
+//   • 49-calc-testcost
 //   • 49-calc-testlog-engine
 //   • 49-calc-testlog
 //   • 49-calc-uncert
@@ -14981,6 +14986,39 @@ pipesz: {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-api ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-api.js — release 5.5 WAVE-0 STUB (docs/V5X-PLAN.md §5.5-3 C55-4 WTS_calcApi, §5.5-6 lane 5.5/L3; fixture tests/_v5x-55-shapes.js).
+// Lane 5.5/L3 replaces this file: the calculation API — the allow-list ENGINES over existing pure WTS_*_compute engines, the
+// .json case-file parser (format 'wts-cases' v1), runCase / job, results .json / .csv / .xlsx workbook and formatDoc (docs/CASE-FORMAT.md).
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; no sidebar row, no route).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_calcApi' is listed in window.__V5_STUBS (the smoke test
+// warns; the 5.5 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). ENGINES is empty in the stub.
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_calcApi';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_calcApi.' + fn + ' is not built yet (5.5 lane 5.5/L3)'], warnings: [], verified: false }; }
+    if (G.WTS_calcApi && !G.WTS_calcApi.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub', FORMAT: 'wts-cases', RESULTS: 'wts-results', ENGINES: {} };
+    ns.list = function () { return NB('list'); };
+    ns.parse = function () { return NB('parse'); };
+    ns.runCase = function () { return NB('runCase'); };
+    ns.job = function () { return NB('job'); };
+    ns.toCsv = function () { return NB('toCsv'); };
+    ns.toJson = function () { return NB('toJson'); };
+    ns.toWorkbook = function () { return NB('toWorkbook'); };
+    ns.formatDoc = function () { return NB('formatDoc'); };
+    G.WTS_calcApi = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-api ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-audit ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // prism-build/49-calc-audit.js — release 5.0 lane L7 (Reports 2.0): the project journal WTS_audit (docs/V5-PLAN.md §3.7, §4.7;
@@ -15177,6 +15215,33 @@ pipesz: {
 })();
 
 // ─── END 49-calc-audit ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-batch-ui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-batch-ui.js — release 5.5 WAVE-0 STUB (docs/V5X-PLAN.md §5.5-6 lane 5.5/L3 (card); fixture tests/_v5x-55-shapes.js).
+// Lane 5.5/L3 replaces this file: the "Batch run from a case file" card on the wells page, added through
+// window.WTS_wellsPageExt (29-multiwell renderPage, 5.5 Wave 0).
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; no sidebar row, no route).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_batchUi' is listed in window.__V5_STUBS (the smoke test
+// warns; the 5.5 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). The stub pushes NOTHING into
+// window.WTS_wellsPageExt, so the wells page is unchanged.
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_batchUi';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_batchUi.' + fn + ' is not built yet (5.5 lane 5.5/L3)'], warnings: [], verified: false }; }
+    if (G.WTS_batchUi && !G.WTS_batchUi.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub' };
+    ns.render = function () { return NB('render'); };
+    G.WTS_batchUi = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-batch-ui ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -39162,6 +39227,39 @@ pipesz: {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-explain ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-explain.js — release 5.5 WAVE-0 STUB (docs/V5X-PLAN.md §5.5-3 C55-5 WTS_explain, §5.5-6 lane 5.5/L3; fixture tests/_v5x-55-shapes.js).
+// Lane 5.5/L3 replaces this file: the "Explain this result" panel (providers, X-HAS, X-NUM, the modal dialog #wts_explain_dlg)
+// and syncHeader(page) for the header button #pgExplainBtn added by v55-host-patch.js.
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; no sidebar row, no route).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_explain' is listed in window.__V5_STUBS (the smoke test
+// warns; the 5.5 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). The stub keeps the queue pattern of
+// WTS_methods: register(route, provider) only queues (ns.queue, kept for the lane's build); build / has / syncHeader / open answer NOT_BUILT
+// and touch nothing (no dialog, no button).
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_explain';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_explain.' + fn + ' is not built yet (5.5 lane 5.5/L3)'], warnings: [], verified: false }; }
+    if (G.WTS_explain && !G.WTS_explain.NOT_BUILT && typeof G.WTS_explain.build === 'function') return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub' };
+    ns.build = function () { return NB('build'); };
+    ns.has = function () { return NB('has'); };
+    ns.syncHeader = function () { return NB('syncHeader'); };
+    ns.open = function () { return NB('open'); };
+    ns.queue = (G.WTS_explain && Array.isArray(G.WTS_explain.queue)) ? G.WTS_explain.queue : [];
+    ns.register = function (route, provider) { ns.queue.push([route, provider]); return NB('register'); };
+    G.WTS_explain = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-explain ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-flowline ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -49367,6 +49465,68 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 })();
 
 // ─── END 49-calc-sepqc ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-testcost-ui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-testcost-ui.js — release 5.5 WAVE-0 STUB (docs/V5X-PLAN.md §5.5-6 lane 5.5/L1 (card); fixture tests/_v5x-55-shapes.js).
+// Lane 5.5/L1 replaces this file: the "Programme & cost" card (ids tc_*, root #tc_root, data-no-persist) mounted as step ⑦ of the
+// Test Data Sheet (testlog) and from the PRiSM test design tool ("Cost this programme").
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; no sidebar row, no route).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_testcostUi' is listed in window.__V5_STUBS (the smoke test
+// warns; the 5.5 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). mount() touches nothing and
+// fromPlan() writes nothing; the stub defines no window.calc* function.
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_testcostUi';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_testcostUi.' + fn + ' is not built yet (5.5 lane 5.5/L1)'], warnings: [], verified: false }; }
+    if (G.WTS_testcostUi && !G.WTS_testcostUi.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub' };
+    ns.mount = function () { return NB('mount'); };
+    ns.fromPlan = function () { return NB('fromPlan'); };
+    G.WTS_testcostUi = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-testcost-ui ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-testcost ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// prism-build/49-calc-testcost.js — release 5.5 WAVE-0 STUB (docs/V5X-PLAN.md §5.5-3 C55-1 WTS_testcost, §5.5-6 lane 5.5/L1; fixture tests/_v5x-55-shapes.js).
+// Lane 5.5/L1 replaces this file: the pure time & cost engine (R-TC-COST / TRI / DRAW / PCT / PAIR / PLAN / ACT), the
+// testcost.* methods-register entries and the thin API wrapper window.WTS_testcost_compute(input).
+// helper module: does not add a page to window.WTS_calcRegistry (Round 9, discovered by concat-round9.js; no sidebar row, no route).
+// Until the lane lands every function answers {ok:false, code:'NOT_BUILT'} and 'WTS_testcost' is listed in window.__V5_STUBS (the smoke test
+// warns; the 5.5 release gate needs the list empty — tests/int-v5.test.js IV1 is red on the Wave-0 branch by design). The stub queues nothing in the methods register and
+// defines no window.WTS_testcost_compute.
+// No timers, polling or function wrapping; nothing runs at load except the namespace assignment.
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_testcost';
+    function NB(fn) { return { ok: false, code: 'NOT_BUILT', errors: ['WTS_testcost.' + fn + ' is not built yet (5.5 lane 5.5/L1)'], warnings: [], verified: false }; }
+    if (G.WTS_testcost && !G.WTS_testcost.NOT_BUILT) return;   // the lane's build is already loaded
+    var ns = { NOT_BUILT: true, VERSION: '0.0.0-stub', METHODS: [] };
+    ns.estimate = function () { return NB('estimate'); };
+    ns.compare = function () { return NB('compare'); };
+    ns.fromPlan = function () { return NB('fromPlan'); };
+    ns.actualsFrom = function () { return NB('actualsFrom'); };
+    ns.rules = function () { return NB('rules'); };
+    ns.tri = function () { return NB('tri'); };
+    ns.triCdf = function () { return NB('triCdf'); };
+    ns.pct = function () { return NB('pct'); };
+    G.WTS_testcost = ns;
+    G.__V5_STUBS = G.__V5_STUBS || [];
+    if (G.__V5_STUBS.indexOf(NAME) === -1) G.__V5_STUBS.push(NAME);
+})();
+
+// ─── END 49-calc-testcost ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════

@@ -13,6 +13,9 @@
 //   V5P5 (5.1 Wave 0) harness hooks for the workbook lanes: loadApp({blob:'binary'}) keeps a Blob's exact bytes (a stored ZIP survives the round
 //        trip and app.downloads[i].bytes holds them); loadApp({streams:'node'}) adds DecompressionStream / Response and Blob.stream(), and
 //        globals can take one away again; the default app keeps the text Blob and has no DecompressionStream (unchanged).
+//   V5P6 (5.5 Wave 0, docs/V5X-PLAN.md X-D8 / XR-5) v55 after the whole fixed order: the 5.x patches (v51-xlsx, v51-tpl, v53, v55) applied in the
+//        reverse order after the five fixed ones give the same HTML as the fixed order, and a second pass changes nothing (v55-patch.test.js
+//        checks the anchors and the planned edits).
 'use strict';
 
 const fs = require('fs');
@@ -181,6 +184,19 @@ module.exports = [
       const n = ctx.loadApp({ streams: 'node', globals: { DecompressionStream: undefined } });
       assert.ok(typeof n.win.DecompressionStream === 'undefined' && typeof n.win.Response === 'function', 'globals take one stream away');
       n.dispose && n.dispose();
+    },
+  },
+  {
+    name: 'V5P6 the 5.x patches (v51 pair, v53, v55) in reverse after the five fixed ones give the fixed-order HTML; idempotent',
+    wp: WP,
+    opts: false,
+    run(app, assert, ctx) {
+      const H = ctx.harness, X = ['v51-xlsx', 'v51-tpl', 'v53', 'v55'], FX = ['help', 'wts'].concat(V5);
+      const base = H.applyHostPatches(H.buildFromSources({ silent: true }).html, FX).html;
+      const fwd = H.applyHostPatches(base, X, X).html, rev = H.applyHostPatches(base, X, X.slice().reverse()).html;
+      assert.ok(fwd === rev, 'reverse order of the 5.x patches = fixed order');
+      assert.ok(H.applyHostPatches(fwd, FX.concat(X)).html === fwd, 'a second pass changes nothing');
+      assert.strictEqual(H.HOST_PATCH_ORDER.slice(-4).join(','), X.join(','), 'harness order ends with the 5.x patches in shipping order');
     },
   },
 ];

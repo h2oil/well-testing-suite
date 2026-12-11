@@ -42,6 +42,8 @@
 //                tests/v5-patches.test.js V5P4 also applies the pair in the other order through applyHostPatches(html, names, order)).
 //                5.3 Wave 0 (docs/V5X-PLAN.md XR-5): 'v53' (v53-host-patch.js) follows the v51 pair; tests/v53-patch.test.js applies it after
 //                the v51 pair in either order.
+//                5.5 Wave 0 (docs/V5X-PLAN.md X-D8): 'v55' (v55-host-patch.js) follows v53; tests/v55-patch.test.js applies it last and checks the
+//                5.x patches in the reverse order against each other.
 //   idb          (5.0 Wave 0) 'fake' — an in-memory IndexedDB (tests/_idb-mock.js) on the global BEFORE the app loads (app.idb =
 //                the mock; pass a mock object instead of 'fake' to share it across a reload); 'none' (default) — no IndexedDB.
 //   worker       (5.0 Wave 0) 'shim' — no Worker global, and window.__V5_WORKER = 'shim': PRiSM_runAsync (L6) then runs each job
@@ -217,7 +219,7 @@ function buildFromSources(opts) {
 }
 
 // 5.0 Wave 0: host patch scripts in the fixed order of docs/V5-PLAN.md §5.3 (help → wts → v5-report → v5-shell → v5-calc).
-const HOST_PATCH_ORDER = ['help', 'wts', 'v5-report', 'v5-shell', 'v5-calc', 'v51-xlsx', 'v51-tpl', 'v53'];   // 5.1 Wave 0: the v51 pair after the 5.0 three; 5.3 Wave 0: v53 last (XR-5)
+const HOST_PATCH_ORDER = ['help', 'wts', 'v5-report', 'v5-shell', 'v5-calc', 'v51-xlsx', 'v51-tpl', 'v53', 'v55'];   // 5.1 Wave 0: the v51 pair after the 5.0 three; 5.3 Wave 0: v53 after them (XR-5); 5.5 Wave 0: v55 last (X-D8)
 const HOST_PATCH_BAD = /^(anchor|missing|ambiguous|bad-range|no-region)$/;
 function applyHostPatch(name, html) {
   if (HOST_PATCH_ORDER.indexOf(name) === -1) throw new Error('[harness] unknown host patch ' + name + ' (known: ' + HOST_PATCH_ORDER.join(', ') + ')');

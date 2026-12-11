@@ -50,6 +50,9 @@
 //     table() → {rows:[{key,label,unit}], wells:[…], cells:[[text]]}
 //     renderPage(body)  (route 'wells')   renderSwitcher(host)
 //   }
+//   window.WTS_wellsPageExt = [{id, order, render(el)}]  (5.5 Wave 0, docs/V5X-PLAN.md §5.5-6): cards other modules add to the
+//     'wells' page (5.5/L3 Batch run). renderPage gives each entry, in ascending order, its own <div data-mw-ext="id"> at the end of
+//     #mw_root and calls render(el) once; an empty list adds nothing (the page is then byte-equal to 5.3). Push, never replace.
 //   window.WTS_snapshot = { build(kind) → {filename, html} | null,
 //                           share(kind) → Promise, sanitize(html) }
 //     kind: 'page' (visible page report) | 'job' (Quick Report) | 'wells'
@@ -73,6 +76,7 @@
     // table are job-wide like the Std base conditions (a parked well's old copy of the basis is ignored on switch: the job value stays).
     var JOB_KEYS = { wts_report_templates: 1, wts_base_conditions: 1, wts_metric_gas_basis: 1, wts_site_patm: 1, wts_wells_meta: 1, wts_audit_journal: 1, wts_rheo_fluids: 1 };   // 5.0: the project journal is job-wide (R55-C1); 5.3: the drilling-fluid list of Cement & Completion Fluids is project-wide (XR-4)
     var META_KEY = 'wts_wells_meta';
+    G.WTS_wellsPageExt = Array.isArray(G.WTS_wellsPageExt) ? G.WTS_wellsPageExt : [];   // 5.5 Wave 0: wells-page extension cards (renderPage)
     var META_MAX = 2048;   // JSON bytes per well
     // Project-file modules that hold a well's in-memory state (registry order
     // is kept by applyPayload: inputs → dataset → analysis).
@@ -891,6 +895,10 @@
             else if (act === 'new') _uiNew();
             else if (act === 'snap') share('wells').then(function (r) { var m = byId('mw_msg'); if (m) m.textContent = r.ok ? 'Snapshot saved: ' + r.filename : 'Snapshot failed.'; });
         });
+        // 5.5 Wave 0: extension cards (G.WTS_wellsPageExt), each in its own container after the built-in cards, in ascending `order`.
+        (Array.isArray(G.WTS_wellsPageExt) ? G.WTS_wellsPageExt.slice() : []).filter(function (x) { return x && typeof x.render === 'function'; })
+            .sort(function (x, y) { return (+x.order || 0) - (+y.order || 0); })
+            .forEach(function (x) { var d = document.createElement('div'); d.setAttribute('data-mw-ext', String(x.id || '')); root.appendChild(d); try { x.render(d); } catch (e) { _warn('[WTS_wells] page extension failed: ' + (x.id || '?'), e); } });
     }
 
     // ───────────────────────────────────────────────────────────────

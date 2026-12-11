@@ -55,6 +55,13 @@ const FILES = [
   'prism-build/tests/hydr-rheology.test.js', 'prism-build/tests/hydr-flow.test.js', 'prism-build/tests/hydr-circ.test.js', 'prism-build/tests/hydr-surge.test.js',
   'prism-build/tests/fluids-rheo.test.js', 'prism-build/tests/wcd-engine.test.js', 'prism-build/tests/wcd-page.test.js', 'prism-build/tests/wk-dynamic.test.js',
   'prism-build/tests/wk-v53.test.js',
+  // release 5.5 (docs/V5X-PLAN.md §2.2; Wave 0 lists every new 5.5 file, the lanes' files are skipped until they exist)
+  'prism-build/tests/_v5x-55-shapes.js', 'prism-build/tests/_v55-frozen/29-multiwell-v53.js', 'prism-build/49-calc-testcost.js', 'prism-build/49-calc-testcost-ui.js',
+  'prism-build/49-calc-api.js', 'prism-build/49-calc-batch-ui.js', 'prism-build/49-calc-explain.js', 'prism-build/v55-host-patch.js', 'docs/CASE-FORMAT.md',
+  'prism-build/tests/v55-shapes.test.js', 'prism-build/tests/v55-patch.test.js',
+  'prism-build/tests/testcost-engine.test.js', 'prism-build/tests/testcost-plan.test.js', 'prism-build/tests/testcost-ui.test.js',
+  'prism-build/tests/wells-tree.test.js', 'prism-build/tests/wells-audit.test.js', 'prism-build/tests/wells-compat.test.js',
+  'prism-build/tests/calcapi-engine.test.js', 'prism-build/tests/calcapi-batch.test.js', 'prism-build/tests/explain.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).
