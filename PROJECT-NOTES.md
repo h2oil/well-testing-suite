@@ -5,7 +5,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 2026-12-11 — v5.6.1 help update: Help guides extended
+## 2026-12-11 — v5.6.1 help update: Help guides extended and a surge tank template
 
 Owner instruction: "continue as you deem fit - increase help guides where needed" (taken as the authority to raise the help caps by the measured
 need, recorded as "owner 2026-12-11: increase help guides where needed"). Branch h561/int on bf51818 (5.6 live). Four writer lanes (live-meter,
@@ -33,6 +33,31 @@ memory) inside a full run as recorded since 5.0 — run split: its 8 other tests
 Review fix: the Well Dynamics ✗ "The run stopped at" fix now says what the page does (49-calc-welldyn.js _onFail / _cont / _failNote: Continue
 from here resumes before the preceding event without it; with no event, change the settings and Reset); caps by the measured need: production
 71.37 → 71.46 kB (71,454), SUM_CAP 407.44 → 407.53 kB (407,522), GZIP_CAP 141.66 → 141.69 kB (141,687).
+
+Surge tank template (merge of sgt/int 40381b9 into h561/int; owner request for a Mini WellOS / Modbus template "surge tank with gauge tank along
+with low gas skid", taken from an earlier field job's register map; no job or customer name in the repo): the Live Data template "Surge tank with
+gauge tank and low gas skid" — 61-modbus-surge.js (WTS_liveSpread: 13 points, Float32 CDAB holding registers 40001–40024 (1-based), surge tank
+level Int16 × 0.1 %, ESD valve on coil 00001; build / apply / one-step Undo, modes add with a tag name prefix / replace same names / replace all;
+per-well key wts_live_spread; poll-loop deriver: gauge tank A / B / total volumes (linear factor) and 5-min fill rates, skid gas rate through
+WTS_aga3_compute, trapezoid cumulative gas, ESD alarm, CALC_* historian samples; read-only demo device = simulator profile surgeGauge) and
+63-wellos-spread.js (Mini WellOS Spread view: mimic, KPIs, meter entry card with journal note, own trend list; 2D schematic back on Form data,
+unbind or device removal); edits to 60 / 61 / 62 / 63 / 47 (UNITS.level explicit only via tag qty 'level', absolute static pressure against the
+skid atmosphere, slow-poll cumulative hold); frozen 5.6 copies tests/_sgt-frozen/61-modbus-station-v56.js and 63-wellos-v56.js; tests
+livedata-sgt (19); smoke 367 → 369. Every method an assumption / screening estimate (CLAUDE.md Known limitations: HI / HIHI at 90 / 95 % of the
+height, linear factor, no plate thermal expansion, meter entries apply from now, the card Notes still say 30 s for the gap hold).
+Merge: 48-calc-help-livedata.js kept the h561 text; combined-round9 / 10, the HTML, www and the manifest module regenerated. Help (every sentence
+read off the merged code): Modbus part Templates, Mini WellOS Spread view step / output / shot wellos/spread-d (7,834 B; help-shots action
+wellosSpread, the same bytes over two takes; help-shots.test.js named-action pin updated), task "Set up a surge tank, gauge tank and low gas
+skid"; modbus / wellos / historian re-reviewed and restamped (c0cb50b5 / 387b6f85 / 439f055c). Caps by the measured need (same owner authority):
+livedata 17.61 → 20.26 kB (20,251), start 26.09 → 26.53 (26,522; task limit 10–22 → 10–23), manifest module 8.75 → 8.77 (8,764); SUM_CAP 407.53
+→ 410.64 kB (410,637), GZIP_CAP 141.69 → 142.85 kB (142,842); images 8,219,958 B (spread-d + help / releasenotes re-taken), cap 8.27 MB unchanged.
+Release: v5.6.1 title "Help guides extended and a surge tank template", note line rewritten, a 'new' item for the template (both platforms).
+Gates: smoke 369/369, node --check ok, rebuild-check ok, help-shots --check ok (228 files), build-user-guide --check ok, publish-site --check ok
+(239 files); per file: help-content 8, help-course 6, help-guide-sync 6, help-page 11, historian 20, historian-xlsx 2, ios-native 5, live-v31 6,
+livedata-f47 7, -f48 7, -f481 4, -sgt 19, -v5 7, modbus-bridge-exe 14, -install 18, modbus-bridge 8, modbus-core 14, modbus-wellos 10, v5-names 1,
+v5-shapes 11, acct-ios 10 — all pass. Full run accept-test.js --html --integration --workers 1 at 8192 MB: 334 files, 3302 unique tests, 3293 pass
+in 29.7 min (1,784.6 s); the 9 failures are help-shots.test.js (worker SIGKILL, out of memory, as recorded since 5.0) — split: its 8 other tests
+by --grep 8/8 and help-shots.js --check alone ok.
 
 ---
 
