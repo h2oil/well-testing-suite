@@ -64,7 +64,7 @@ refused (ITMS-90062, "Latest release" note in CLAUDE.md); the owner decides the 
   ⚠, warning kept; L2-D5 extended); a target behind the start says "a turn of N° would be needed" (check `kind:'turn'`, code unchanged); a unit
   switch rebuilds the open card (captions in m); the plan CSV follows the unit system (DLS deg/100ft); a ✗ DATUM_MISMATCH stops "Use the plan as
   the survey"; a blank datum offset no longer shows DATUM_CHANGED (blank = 0 as in the engine). No help or release-note text changed. Round 9
-  rebuilt, www synced, HTML LF (215,254 lines). Gates after the fixes: smoke 367/367; accept-test --html --integration --workers 1 (6144 MB) 3283
+  rebuilt, www synced, HTML LF (215,253 lines). Gates after the fixes: smoke 367/367; accept-test --html --integration --workers 1 (6144 MB) 3283
   unique, 3274 passed in 33.7 min, the 9 others help-shots.test.js (heap abort as before) run split: 8/8 by name + help-shots --check alone (8192 MB)
   ok; wellperf-validate D17 PASS 63/63 (X-PL1 6.55e-4 ft); welldyn-validate D17 PASS, G1–G7, 24/24; dfit-validate --quick ok; wts-calc-golden
   --check --time ok (2.91 / 2.74); wts-sim-perf pooled median 1.084 / 1.070 (machine noise as before; no simulator file changed); help-shots /
