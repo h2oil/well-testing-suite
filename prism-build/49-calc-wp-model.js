@@ -16,7 +16,9 @@
 //                       dyn (v4.6, Well Dynamics: {v:1, cases ≤ 20, res, preset} ≤ 24 kB → M.dyn, present only when the record has dyn),
 //                       integrity (5.0 A52-1: annulus limits + SCP log, WTS_wp_integrity.validateRec, ≤ 24 kB → M.integrity, present only when the record has it),
 //                       wcd (5.3/L2, docs/V5X-PLAN.md §5.3.5: the worst-case discharge inputs {v:1, paths, unc ≤ 6, n, seed, keepRestrictions, zeroSkin}
-//                       ≤ 4 kB, cleaned by _wcdClean → M.wcd, present only when the record has it)};
+//                       ≤ 4 kB, cleaned by _wcdClean → M.wcd, present only when the record has it),
+//                       plan (5.4/L1, docs/V5X-PLAN.md section 5.4 §3.1: the well path plan {v:1, tie, legs ≤ 20, targets ≤ 10, datumAt, slot, unc,
+//                       adopted} ≤ 16 kB, cleaned by _planClean → M.plan, present only when the record has it (W0-C4))};
 //                       read() also copies the perforations to M.res.perf
 //
 // API (field units, §3.0; nothing throws for user data)
@@ -35,14 +37,17 @@
 //   decimate(survey, max?)       max-dogleg rule → {rows, removed}
 //   dfitTests()                  read-only list of the DFIT tests of this well: [{id, zone, survey:n, strings:n, datumTvd, datumMd}]
 //   fromDfit(test | id)          DFIT test inputs → {ok, patch:{survey, strings}, scalars:{wp_midPerf?}, warnings}
+//   toDfitSurvey(o?)             5.4/L1: the well's survey as DFIT rows [[md, tvd]] below the well's depth datum (read-only; no datum conversion,
+//                                like fromDfit) → {ok, rows, n, decimated, datum:{datum, datumOffset_ft}} (≤ 2,000 rows); vertical → NO_SURVEY
+//   planClean(plan)              5.4/L1: the cleaner of the plan key → {rec, warnings} (rec null when the plan is above 16 kB)
 // =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     var KEY = 'wts_wellperf_model', PAGE_KEY = 'wts_page_wellperf', VERSION = 1;
-    var CAP_BYTES = 256 * 1024, MAX_SURVEY = 2000, MAX_ROWS = 500, INTEGRITY_CAP = 24576, WCD_CAP = 4096;   // INTEGRITY_CAP: 5.0 A52-1; WCD_CAP: 5.3/L2
-    var TABLE_KEYS = ['survey', 'strings', 'restrictions', 'geo', 'flowline', 'rating', 'beans', 'tests', 'lab', 'pump', 'cases', 'corrSections', 'layers', 'glValves', 'dyn', 'integrity', 'wcd'];   // 5.0 A52-1: 'integrity' APPENDED; 5.3/L2: 'wcd' appended after it (never reorder: 5.4 'plan' follows); corrSections: v4.5 WP21; layers: B (WP24); glValves: B (WP25); dyn: Well Dynamics (v4.6)
+    var CAP_BYTES = 256 * 1024, MAX_SURVEY = 2000, MAX_ROWS = 500, INTEGRITY_CAP = 24576, WCD_CAP = 4096, PLAN_CAP = 16384;   // INTEGRITY_CAP: 5.0 A52-1; WCD_CAP: 5.3/L2; PLAN_CAP: 5.4/L1
+    var TABLE_KEYS = ['survey', 'strings', 'restrictions', 'geo', 'flowline', 'rating', 'beans', 'tests', 'lab', 'pump', 'cases', 'corrSections', 'layers', 'glValves', 'dyn', 'integrity', 'wcd', 'plan'];   // 5.0 A52-1: 'integrity' APPENDED; 5.3/L2: 'wcd' appended after it; 5.4/L1: 'plan' appended after 'wcd' (XR-7; never reorder); corrSections: v4.5 WP21; layers: B (WP24); glValves: B (WP25); dyn: Well Dynamics (v4.6)
     var SEC_BY = ['md', 'inc'], SEC_MAX = 12;
     var RESTR_KINDS = ['sssv', 'nipple', 'sleeve', 'xo', 'downholeChoke'];
     var STRING_KINDS = ['tubing', 'casing', 'liner'];
@@ -105,6 +110,11 @@
             cases: []
         };
     }
+    // 5.4/L1 (docs/V5X-PLAN.md section 5.4 §3.1): the well path planner options (scalars wp_pl_*; blank = the engine default). P-O3: DLS limit
+    // 10 °/100 ft (= WTS_wp_well HIGH_DLS), equipment limit off; uncertainty off (P-O2); SF warning band 1.5 (P-O8, an assumption).
+    // M.planOpts is present only when the record has a plan or a wp_pl_* scalar is stored (lane record: integ-identity ID2 pins the hash of the
+    // whole read() of a record without plan, so a model without the planner reads exactly as before); DEFAULTS.planOpts carries the defaults.
+    function _planOptsDefaults() { return { step: 100, dlsMax: 10, dlsEquip: null, vsAzi: null, unc: false, allWells: false, sfWarn: 1.5, od: null }; }
     // system.mode: 'rate' = the rate for the surface boundary (through the choke and flowline to the separator when
     // surface.choke.present, else at the fixed wellhead pressure system.thp_psig); 'pressure' = pwf / THP for the rate system.target.q;
     // 'max' = the maximum rate (lowest admissible THP, no choke); 'design' = the bean (target.kind 'bean') or the THP ('thp') that
@@ -169,7 +179,13 @@
         wp_corr_well: { path: 'system.corr.well', kind: 'str' }, wp_corr_line: { path: 'system.corr.line', kind: 'str' },
         wp_mult_hl: { path: 'system.mult.hl', kind: 'num' }, wp_mult_f: { path: 'system.mult.f', kind: 'num' },
         wp_eroC: { path: 'system.eroC', kind: 'num' }, wp_stepFt: { path: 'system.stepFt', kind: 'num' },
-        wp_refine: { path: 'system.refine', kind: 'bool' }
+        wp_refine: { path: 'system.refine', kind: 'bool' },
+        // 5.4/L1 (section 5.4 §3.1): the well path planner (station spacing ft, DLS limit and equipment DLS limit °/100 ft, vertical-section azimuth °,
+        // position uncertainty on, scan all wells, SF warning band, pipe OD in for the bending stress)
+        wp_pl_step: { path: 'planOpts.step', kind: 'num' }, wp_pl_dlsMax: { path: 'planOpts.dlsMax', kind: 'num' },
+        wp_pl_dlsEquip: { path: 'planOpts.dlsEquip', kind: 'num' }, wp_pl_vsAzi: { path: 'planOpts.vsAzi', kind: 'num' },
+        wp_pl_unc: { path: 'planOpts.unc', kind: 'bool' }, wp_pl_allWells: { path: 'planOpts.allWells', kind: 'bool' },
+        wp_pl_sfWarn: { path: 'planOpts.sfWarn', kind: 'num' }, wp_pl_od: { path: 'planOpts.od', kind: 'num' }
     };
     var IP_PREFIX = 'wp_ip_';
     // B (WP26): the ESP setting and equipment (M.lift.esp; the pump curve itself is the table key 'pump' → M.lift.esp.pump). Defaults live in
@@ -354,6 +370,13 @@
             if (JSON.stringify(wc).length <= WCD_CAP) out.wcd = wc;
             else warnings.push(_w('WCD_TOO_BIG', 'wcd: the worst-case discharge inputs are above the 4 kB limit — not kept'));
         }
+        // 5.4/L1 (section 5.4 §3.1, XR-7, W0-C4): the additive well path plan; kept only when present, so a record without plan validates and
+        // reads exactly as before; over 16 kB (JSON) it is dropped with PLAN_TOO_BIG
+        if (_isObj(r.plan)) {
+            var pc = planClean(r.plan);
+            if (pc.rec) out.plan = pc.rec;
+            pc.warnings.forEach(function (w) { warnings.push(w); });
+        }
         // per-section correlations (v4.5 WP21): [{by:'md'|'inc', from, to, corr}] — MD in ft, inclination in degrees from vertical; a key
         // string of WTS_flowline_corr (checked by the engines: an unknown key is skipped there, with a warning)
         out.corrSections = (Array.isArray(r.corrSections) ? r.corrSections : []).filter(_isObj).map(function (x) {
@@ -402,6 +425,89 @@
     }
     // the pump curve (B, WP26): {v, name, f0 Hz, rows:[[q bbl/d, head ft/stage, efficiency %, BHP hp/stage]], qMin, qMax (bbl/d at f0), od_in,
     // example} — numbers cleaned, ≤ 40 rows (WTS_wp_esp.normPump checks the curve itself)
+    // 5.4/L1 the well path plan (section 5.4 §3.1). Idempotent: a cleaned plan cleans to itself. Legs / targets that are not usable are
+    // dropped with ROWS_DROPPED (≤ 20 legs, ≤ 10 targets); rule V1 inside the record: a slot elevation ≠ 0 on an MSL datum → DATUM_MISMATCH
+    // (kept; the live datum of the page is checked by WTS_wp_plan.datumCheck, which sees the scalars).
+    var PLAN_DATUMS = ['RKB', 'GL', 'MSL'];
+    function _nn(v, lo) { var x = _num(v); return (_fin(x) && (lo == null || x >= lo)) ? x : null; }
+    function _azi(v) { var x = _num(v); return _fin(x) ? ((x % 360) + 360) % 360 : null; }
+    function _planLeg(x) {
+        if (!_isObj(x)) return null;
+        var t = x.type, o;
+        if (t === 'hold') {
+            var len = _nn(x.len, 0), toMd = _nn(x.toMd, 0), toTvd = _nn(x.toTvd, 0);
+            if (len != null && len > 0) return { type: 'hold', len: len };
+            if (toMd != null) return { type: 'hold', toMd: toMd };
+            if (toTvd != null) return { type: 'hold', toTvd: toTvd };
+            return null;
+        }
+        if (t === 'curve') {
+            var dls = _nn(x.dls, 0);
+            if (dls == null || dls <= 0 || dls > 100) return null;
+            var toInc = _nn(x.toInc, 0), toAzi = _azi(x.toAzi), tf = _num(x.tf), ln = _nn(x.len, 0);
+            if (toInc != null && toInc <= 180 && toAzi != null) return { type: 'curve', dls: dls, toInc: toInc, toAzi: toAzi };
+            if (_fin(tf) && ln != null && ln > 0) return { type: 'curve', dls: dls, tf: tf, len: ln };
+            return null;
+        }
+        if (t === 'toTarget' || t === 'sTarget') {
+            var tg = typeof x.target === 'string' ? x.target.trim().slice(0, 16) : '', d1 = _nn(x.dls, 0);
+            if (!tg || d1 == null || d1 <= 0 || d1 > 100) return null;
+            o = { type: t, target: tg, dls: d1 };
+            if (t === 'sTarget') {
+                var d2 = _nn(x.dropDls, 0), ie = x.incEnd == null || x.incEnd === '' ? 0 : _nn(x.incEnd, 0);
+                if (d2 == null || d2 <= 0 || d2 > 100 || ie == null || ie >= 90) return null;
+                o.dropDls = d2; o.incEnd = ie;
+            }
+            return o;
+        }
+        return null;
+    }
+    function planClean(p) {
+        var warnings = [];
+        if (!_isObj(p)) return { rec: null, warnings: warnings };
+        var o = { v: 1, tie: { md: 0, inc: 0, azi: 0 }, legs: [], targets: [], datumAt: null, slot: null, unc: null, adopted: null };
+        var tie = _isObj(p.tie) ? p.tie : {};
+        var fm = _nn(tie.fromSurveyMd, 0);
+        if (fm != null) o.tie = { fromSurveyMd: fm };
+        else {
+            var ti = _nn(tie.inc, 0);
+            o.tie = { md: _nn(tie.md, 0) || 0, inc: ti != null && ti <= 180 ? ti : 0, azi: _azi(tie.azi) || 0 };
+        }
+        var rawT = Array.isArray(p.targets) ? p.targets : [], seen = {};
+        rawT.forEach(function (x) {
+            if (!_isObj(x) || o.targets.length >= 10) return;
+            var id = typeof x.id === 'string' ? x.id.trim().slice(0, 16) : '';
+            var n = _num(x.n_ft), e = _num(x.e_ft), z = _num(x.tvd_ft), r = _nn(x.r_ft, 0);
+            if (!id || seen[id] || !_fin(n) || !_fin(e) || !_fin(z) || z < 0) return;
+            seen[id] = 1;
+            o.targets.push({ id: id, label: typeof x.label === 'string' ? x.label.slice(0, 40) : '', n_ft: n, e_ft: e, tvd_ft: z, r_ft: r == null ? 0 : r });
+        });
+        if (o.targets.length !== rawT.length) warnings.push(_w('ROWS_DROPPED', 'plan targets: ' + (rawT.length - o.targets.length) + ' target(s) dropped (id, N, E and TVD needed, ids unique, at most 10)'));
+        var rawL = Array.isArray(p.legs) ? p.legs : [];
+        rawL.forEach(function (x) { if (o.legs.length >= 20) return; var l = _planLeg(x); if (l) o.legs.push(l); });
+        if (o.legs.length !== rawL.length) warnings.push(_w('ROWS_DROPPED', 'plan legs: ' + (rawL.length - o.legs.length) + ' leg(s) dropped (not a usable hold / curve / toTarget / sTarget, at most 20)'));
+        if (_isObj(p.datumAt) && PLAN_DATUMS.indexOf(p.datumAt.datum) !== -1) o.datumAt = { datum: p.datumAt.datum, datumOffset_ft: _fin(_num(p.datumAt.datumOffset_ft)) ? _num(p.datumAt.datumOffset_ft) : 0 };
+        if (_isObj(p.slot)) {
+            var sn = _num(p.slot.n_ft), se = _num(p.slot.e_ft), sz = p.slot.datumElev_ft == null || p.slot.datumElev_ft === '' ? null : _num(p.slot.datumElev_ft);
+            if (_fin(sn) && _fin(se)) o.slot = { n_ft: sn, e_ft: se, datumElev_ft: _fin(sz) ? sz : null };
+            else warnings.push(_w('ROWS_DROPPED', 'plan slot: N and E are needed — not kept'));
+        }
+        if (_isObj(p.unc)) {
+            var u = {};
+            ['sigSurf_ft', 'misalign_deg', 'azi_deg', 'depthScale', 'k'].forEach(function (k) { u[k] = _nn(p.unc[k], 0); });
+            o.unc = u;
+        }
+        if (_isObj(p.adopted) && typeof p.adopted.hash16 === 'string' && /^[0-9a-f]{16}$/.test(p.adopted.hash16)) {
+            var at = p.adopted.at;
+            o.adopted = { at: (typeof at === 'string' ? at.slice(0, 40) : (_fin(_num(at)) ? _num(at) : null)), hash16: p.adopted.hash16, n: Math.max(0, Math.floor(_num(p.adopted.n) || 0)),
+                          prevHash16: typeof p.adopted.prevHash16 === 'string' && /^[0-9a-f]{16}$/.test(p.adopted.prevHash16) ? p.adopted.prevHash16 : null };
+        }
+        // rule V1 (section 5.4 §3.1) inside the record: an MSL datum has Z_d = 0, so a slot elevation ≠ 0 contradicts it
+        if (o.datumAt && o.datumAt.datum === 'MSL' && o.slot && _fin(o.slot.datumElev_ft) && o.slot.datumElev_ft !== 0)
+            warnings.push(_w('DATUM_MISMATCH', 'plan: the targets were entered below MSL but the slot gives a datum elevation of ' + o.slot.datumElev_ft + ' ft — an MSL datum has none'));
+        if (JSON.stringify(o).length > PLAN_CAP) { warnings.push(_w('PLAN_TOO_BIG', 'plan: the well path plan is above the 16 kB limit — not kept')); return { rec: null, warnings: warnings }; }
+        return { rec: o, warnings: warnings };
+    }
     function _pumpClean(p) {
         var o = { v: 1, name: String(p.name == null ? '' : p.name).replace(/[\u0000-\u001f<>]/g, '').slice(0, 48), f0: _num(p.f0), qMin: _num(p.qMin), qMax: _num(p.qMax), od_in: _num(p.od_in), example: p.example === true };
         o.rows = (Array.isArray(p.rows) ? p.rows : []).filter(Array.isArray).slice(0, 40).map(function (r) { return [_num(r[0]), _num(r[1]), _num(r[2]), _num(r[3])]; })
@@ -497,8 +603,10 @@
             if (rec.dyn) M.dyn = rec.dyn;                // Well Dynamics (v4.6): present only when the record has dyn
             if (rec.integrity) M.integrity = rec.integrity;   // 5.0 A52-1: present only when the record has integrity
             if (rec.wcd) M.wcd = rec.wcd;                // 5.3/L2: present only when the record has wcd
+            if (rec.plan) M.plan = rec.plan;             // 5.4/L1: present only when the record has plan (W0-C4)
         }
         var f = Object.assign({}, _pageScalars(o), _isObj(o.scalars) ? o.scalars : {});
+        if (M.plan || Object.keys(f).some(function (k) { return k.indexOf('wp_pl_') === 0; })) M.planOpts = _planOptsDefaults();   // 5.4/L1
         _applyScalars(M, f, notes);
         // B (WP24): the perforation interval travels with the inflow spec (horizontal lateral length, multilayer reference depth)
         M.res.perf = { topMd: M.well.perfTopMd, botMd: M.well.perfBotMd, midMd: M.well.midPerfMd };
@@ -572,12 +680,34 @@
         return { ok: true, id: t.id, patch: { survey: v.rec.survey, strings: v.rec.strings }, scalars: scalars, warnings: warnings, errors: [] };
     }
 
+    // ── 5.4/L1 the survey for the DFIT survey card (section 5.4 §2 item 8, §3.5): [[md, tvd]] below the well model's depth datum, ≤ 2,000 rows (the
+    // DFIT _clampInputs cap, so a normal survey is not decimated). The MDs are the survey's own; TVD from WTS_wellbore.surveyMC for [md, inc, azi]
+    // rows (a row list starting below 0 ft is tied in at the surface as the well engine does). No datum conversion (fromDfit converts none either).
+    var DFIT_CAP = 2000;
+    function toDfitSurvey(o) {
+        o = o || {};
+        var M = read(o), sv = M.well.survey || [], datum = { datum: M.well.datum, datumOffset_ft: M.well.datumOffset_ft };
+        if (!sv.length) return { ok: false, code: 'NO_SURVEY', errors: ['the well has no survey (vertical): there is nothing to send'], warnings: [], datum: datum };
+        var rows = [];
+        if (sv[0].length >= 3) {
+            var WB = G.WTS_wellbore;
+            if (!WB || typeof WB.surveyMC !== 'function') return { ok: false, code: 'MISSING_ENGINE', errors: ['the minimum-curvature engine is not loaded'], warnings: [], datum: datum };
+            var mc = WB.surveyMC(sv);
+            if (!mc.ok) return { ok: false, code: 'NO_SURVEY', errors: ['the survey has no usable row'], warnings: [], datum: datum };
+            var first = sv[0][0];
+            mc.stations.forEach(function (s) { if (s.md >= first - 1e-9) rows.push([s.md, Math.round(s.tvd * 1e4) / 1e4]); });
+        } else rows = sv.map(function (r) { return [r[0], r[1]]; });
+        var dec = decimate(rows, DFIT_CAP);
+        return { ok: true, rows: dec.rows, n: dec.rows.length, decimated: dec.removed, datum: datum, warnings: dec.removed ? [_w('SURVEY_DECIMATED', 'survey reduced to ' + DFIT_CAP + ' rows for DFIT')] : [], errors: [] };
+    }
+
     var W = G.WTS_wp_model = G.WTS_wp_model || {};
     W.VERSION = VERSION; W.KEY = KEY; W.PAGE_KEY = PAGE_KEY; W.CAP_BYTES = CAP_BYTES; W.MAX_SURVEY = MAX_SURVEY;
     W.TABLE_KEYS = TABLE_KEYS.slice(); W.SCALARS = SCALARS; W.IP_PREFIX = IP_PREFIX;
-    W.DEFAULTS = _freeze(_defaults());
+    W.DEFAULTS = _freeze(Object.assign(_defaults(), { planOpts: _planOptsDefaults() }));   // 5.4/L1: planOpts defaults (M.planOpts only with a plan)
     W.empty = empty; W.readRaw = readRaw; W.read = read; W.write = write; W.migrate = migrate; W.validate = validate;
     W.decimate = decimate; W.dfitTests = dfitTests; W.fromDfit = fromDfit;
+    W.toDfitSurvey = toDfitSurvey; W.planClean = planClean; W.PLAN_CAP = PLAN_CAP;   // 5.4/L1
 })();
 
 // === SELF-TEST ===

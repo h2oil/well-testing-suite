@@ -1742,6 +1742,9 @@
     W.rhoScPpg = rhoScPpg;
     W.rhoAt = function (pp, T, fluid) { return rhoAt(pp, T, fluid); };
     W.hinge = function (x, y, w, o) { try { return hinge(x, y, w, o); } catch (e) { return null; } };
+    // 5.4/L1 (docs/V5X-PLAN.md section 5.4 §2 item 2, §3.5): the four minimum-curvature helpers, exported additively (the same functions
+    // surveyMC uses, so the well path planner shares one geometry; surveyMC and the DFIT column stay bit-identical)
+    W.mc = { tan: _mcTan, dogleg: _mcDogleg, arc: _mcArc, angles: _mcAngles };
     W.version = '3.4a-1';
     })(Math, isFinite);
 })();
