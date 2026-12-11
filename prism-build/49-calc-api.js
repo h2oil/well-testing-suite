@@ -414,7 +414,7 @@
             J.done = i >= list.length;
             return { done: J.done, progress: J.progress, label: 'case ' + i + ' of ' + list.length + (c && c.id ? ' (' + _str(c.id, 40) + ')' : '') };
         };
-        J.result = function () { var r = results(done, { source: o.source, at: o.at, byId: byId }); r.cancelled = cancelled; r.planned = list.length; return r; };
+        J.result = function () { var r = results(done, { source: o.source, at: o.at, byId: byId }); if (cancelled) { r.cancelled = true; r.planned = list.length; } return r; };
         J.cancel = function () { cancelled = true; J.cancelled = true; };
         return J;
     }
