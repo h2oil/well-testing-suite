@@ -193280,7 +193280,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 var f = l2 > 0 ? Math.max(0, Math.min(1, (aq[0] * ab[0] + aq[1] * ab[1] + aq[2] * ab[2]) / l2)) : 0, dx = aq[0] - f * ab[0], dy = aq[1] - f * ab[1], dz = aq[2] - f * ab[2];
                 d = Math.min(d, Math.sqrt(dx * dx + dy * dy + dz * dz));
             }
-            if (d > best.max || best.atMd == null) { best.max = Math.max(best.max, d); if (d >= best.max) best.atMd = q.md; }
+            if (best.atMd == null || d > best.max) { best.max = d; best.atMd = q.md; }
             best.n++;
         });
         S.cmp = best;
