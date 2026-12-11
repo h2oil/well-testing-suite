@@ -9257,7 +9257,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 22f8ec14,view-p 780 1688 4bd56a27",
+    "releasenotes": "view-d 1280 800 de7f3d46,view-p 780 1688 62991b33",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -9275,12 +9275,12 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellkill": "res-d 611 315 54b5deda,view-d 1280 800 e1af7de5,view-p 780 1688 2d180f12",
     "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 970086eb,view-p 780 1688 0b0050c8",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
-    "wells": "view-d 1280 800 5e088aea,view-p 780 1688 95ff033d",
+    "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
     "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 21f16432"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8208714;   // total size of the image files (the offline download label)
+  M.bytes = 8211530;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -9648,7 +9648,8 @@ tips: ['A new project keeps the Report Prepared By fields.', 'Export Session and
 pitfalls: ['Clear All empties every field at once, with no question asked.', 'Use a small logo (under about 500 kB): device storage is limited.'],
 noRefs: 'No calculation.', related: ['wells', 'home'],
 shots: v('Client & Well Information page with the client and well cards', 'Client & Well Information', [{ sel: '#ci_client', n: 1 }]) },
-wells: { route: 'wells', reviewed: R, reviewedSrc: '4e460de4', units: N, keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot'],
+wells: { route: 'wells', reviewed: R, reviewedSrc: '4e460de4', units: N, keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
+notDocumented: [{ pattern: '^bt_', why: 'Batch run card: on-page labels and Format' }],
 purpose: 'Key results of every well in the project, side by side.',
 what: ['Each well keeps its own inputs and results. The header Well menu creates, switches, renames, copies and deletes wells.'],
 when: ['A project holds several wells, for example a campaign.', 'To share a read-only table of results.'],
@@ -9656,9 +9657,11 @@ steps: [{ t: 'Select **Well Comparison** in **Overview**, or Compare wells in th
 { t: 'Read **Key results per well** ①. ✓ marks the active well.' },
 { t: 'Open with a well name switches to that well.' },
 { t: 'Select **New well** to add one. The app asks for its name and opens it with empty inputs.' },
-{ t: 'Select **Share snapshot** to save the table as a read-only file.' }],
+{ t: 'Select **Share snapshot** to save the table as a read-only file.' },
+{ t: 'In **Fields and pads**, **Add field** / **Add pad** and move wells; the Well menu then lists them by field and pad. **Group by Client & Well Info field** builds fields from the typed names.' },
+{ t: 'In **Batch run from a case file**, open or paste a .json case file, **Validate**, then **Run**. Format lists the calculations, fields and units.' }],
 outputs: [{ label: 'Key results per well', text: 'Each well’s last saved results; — where a page was not run.' }, { label: 'Rate source', text: 'The page the rates came from.' }],
-tips: ['To refresh a well, open it and then its calculator page.'],
+tips: ['To refresh a well, open it and then its calculator page.', 'Batch run checks each case against the expected values in the file and changes no page.'],
 pitfalls: ['Delete this well cannot be undone unless you saved a project file.'],
 noRefs: 'No calculation.', related: ['clientinfo', 'home'],
 shots: v('Well Comparison table with one well', 'Well Comparison', [{ sel: '#mw_table', n: 1 }]) },
@@ -10957,7 +10960,8 @@ L(['**Sidebar**: nine groups. Select a group heading to open it; one group is op
 '**File** ③: New, Open…, Save and Save As… for project files ([[start#saving|Saving work]]).',
 '**Units** ④: Imperial or Metric, the decimal comma 1,5 and the Std base conditions ([[start#units|Units]]).',
 '**Quick Report** ⑤: one PDF of every page you have run ([[start#reports|Reports]]).',
-'**Export buttons**: Copy results, PDF, PNG, CSV and JSON for the page on screen.']),
+'**Export buttons**: Copy results, PDF, PNG, CSV and JSON for the page on screen.',
+'**Why?** next to ? lists the verdicts, notes, checks and provisional methods behind the result, each with its source.']),
 { shot: 'header' }] },
 { id: 'first', title: 'Your first calculation', shots: [
 { id: 'first', view: 'desktop', route: 'oilgas', target: '#og_res', alt: 'Combined Results box of Oil & Gas Rate with the example inputs', caption: 'Oil & Gas Rate: the results for the example inputs',
@@ -11151,6 +11155,7 @@ var faq = [
 { id: 'sand', q: 'Can the simulator train sand handling and a second surge tank?', a: [
 'Yes. Switch the optional DS-101 desander and T-202 second surge tank in, in the **Rig-up** card ([[wts]]), then follow [[course#ex9|exercise 9]], [[course#ex10|exercise 10]] and field scenario [[fs#FS-3|FS-3]].'] },
 { id: 'dfitlabel', q: 'Why is the DFIT closure a range, and some labels provisional?', a: ['Methods read different events and can disagree a lot; PRiSM then carries both ends. A closure label shows its synthetic hit rate where it met its target; the rest are provisional rules.'] },
+{ id: 'why', q: 'Where does Why? get its text?', a: ['From the app’s own rules and checks on the page, with no network.'] },
 { id: 'saved', q: 'Is my work saved?', a: ['Yes, on this device, as you type. To keep a copy or move it, save a project file ([[start#saving|Saving work]]).'] },
 { id: 'device', q: 'How do I move my work to another device?', a: ['File → Save on the first device, then File → Open… on the other one.'] },
 { id: 'metric', q: 'Why does a value change when I select Metric?', a: ['It is the same value converted. Calculations always run in oilfield units ([[start#units|Units]]).'] },
@@ -11485,9 +11490,9 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v5.0', reviewedSrc: '1e1796b7', units: 'dual',
-  keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability'],
-  notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }],
+  route: 'testlog', reviewed: 'v5.5', reviewedSrc: 'f483b34e', units: 'dual',
+  keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
+  notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
   what: ['One row per reading. A period gives its net rates, GOR and volumes; checks flag gaps, frozen gauges and gauge disagreement.'],
   when: ['During the test: is the period stable?', 'After it: periods for the report, [[prism]] and [[gasdeliv]].'],
@@ -11496,18 +11501,20 @@ testlog: {
     { t: 'Fill **Set-up** ①: oil and gas reading, meter factor, shrinkage.' },
     { t: 'Type or paste a row per reading in **Readings** ②; mark the events.' },
     { t: 'Read the periods and checks; use **Hand-offs** ⑥.' },
+    { t: 'Open **Programme & cost** ⑦: From the test design or From the rule set fills the steps. Enter low / most-likely / high hours, resources with day rates, then Estimate.' },
   ],
   inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, [[glossary#bsw|BS&W]], sand.' },
     { label: 'Tolerances', text: 'Your stability and clean-up criteria, not a standard.' }],
-  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).' }],
+  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).' },
+    { label: 'Programme & cost', text: 'Most-likely, mean and P10 / P50 / P90 time and cost, per step and resource; up to four concepts ranked by P50; cost to date from finished periods.' }],
   verdicts: [{ mark: '✓', match: 'No data-check', text: 'No gap, frozen gauge or gauge disagreement found.' }],
   example: { title: 'One hour on the oil meter',
     setup: ['{{50|volume}}, meter factor 1, 35 °API at {{60|temperature}}, BS&W 2 %, shrinkage 0.95.'],
     result: ['**1,117.2 STB/d** net oil.'],
     check: { kind: 'compute', fn: 'WTS_testlog.compute', tol: 1e-6, input: [{ t: 0, bsw_pct: 2, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 } }],
       expect: { 'rows.0.oil_stbd': 1117.2 } } },
-  tips: ['Log the separator conditions on the sample row: the report lists them.'],
-  pitfalls: ['Stable means within your tolerance: advice, not a criterion.'],
+  tips: ['Log the separator conditions on the sample row: the report lists them.', 'No rates ship: the estimate is from your rates and durations, not a quotation.'],
+  pitfalls: ['Stable means within your tolerance: advice, not a criterion.', 'Independent durations understate P90 when delays are linked: compare with Fully correlated.'],
   noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
   related: ['oilgas', 'aga3', 'prism'],
 },

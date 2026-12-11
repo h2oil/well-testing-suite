@@ -8,7 +8,7 @@
 <style>body{font:13px/1.5 sans-serif;max-width:860px;margin:auto;padding:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px}.help-book h2{border-bottom:2px solid #f0883e}.bk-ch,.bk-card,.bk-ws{break-before:page}.bk-n,.bk-k{color:#bc4c00;font-weight:700}.help-book figure img{width:60%;height:auto;border:.5px solid #999}.help-book figcaption,.help-book .help-note{color:#666;font-size:12px}.help-book .help-shot-missing{border:1px dashed #999;padding:8px}.help-book .help-enlarge{display:none}.help-book .help-co{display:inline-block;width:16px;border-radius:50%;background:#f0b429;font:700 10px/16px sans-serif;text-align:center}.help-v-ok{color:#1a7f37}.help-v-warn{color:#9a6700}.help-v-bad{color:#cf222e}.bk-x,.bk-toc a{color:inherit;text-decoration:none}.bk-toc ol{list-style:none}.bk-line{border-bottom:1px solid #999;height:24px}@page{size:A4;margin:14mm}@media print{body{padding:0}.help-book figure,.help-book tr{break-inside:avoid}.help-book h3,.help-book h4{break-after:avoid}}</style>
 </head>
 <body class="help-book">
-<section class="bk-front"><h1>Well Testing Suite — User Guide</h1><p>Version 5.3 · 2026-12-05</p>
+<section class="bk-front"><h1>Well Testing Suite — User Guide</h1><p>Version 5.5 · 2026-12-10</p>
 <p>welltest.h2oil.co.uk</p>
 <nav class="bk-toc"><h2>Contents</h2>
 <ol>
@@ -49,7 +49,7 @@
 </section>
 <section class="help-sec" id="help-start-screen"><h3>The screen</h3>
 <figure class="help-fig" data-help-shot="start/screen"><picture><img class="help-img" src="img/start/screen-d.webp?v=54de2251" width="1280" height="800" alt="The app with the sidebar on the left, the header tools at the top and the Dashboard"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>Sidebar, header tools and Dashboard</figcaption></figure>
-<ul><li><b>Sidebar</b>: nine groups. Select a group heading to open it; one group is open at a time. The search box <span class="help-co" aria-label="call-out 1">1</span> finds a page by name.</li><li><b>Hubs</b>: one sidebar row, such as Chokes or Separators, stands for several pages. Tabs above the page switch between them.</li><li><b>Dashboard</b>: search, favourites ★, recently used pages and a tile for every module (Dashboard (see <a class="bk-x" href="#help-home-top">Chapter 2.1</a>)).</li><li><b>Well</b> <span class="help-co" aria-label="call-out 2">2</span>: the active well and the Well menu ⋯ (Several wells (see <a class="bk-x" href="#help-start-wells">Chapter 1</a>)).</li><li><b>File</b> <span class="help-co" aria-label="call-out 3">3</span>: New, Open…, Save and Save As… for project files (Saving work (see <a class="bk-x" href="#help-start-saving">Chapter 1</a>)).</li><li><b>Units</b> <span class="help-co" aria-label="call-out 4">4</span>: Imperial or Metric, the decimal comma 1,5 and the Std base conditions (Units (see <a class="bk-x" href="#help-start-units">Chapter 1</a>)).</li><li><b>Quick Report</b> <span class="help-co" aria-label="call-out 5">5</span>: one PDF of every page you have run (Reports (see <a class="bk-x" href="#help-start-reports">Chapter 1</a>)).</li><li><b>Export buttons</b>: Copy results, PDF, PNG, CSV and JSON for the page on screen.</li></ul>
+<ul><li><b>Sidebar</b>: nine groups. Select a group heading to open it; one group is open at a time. The search box <span class="help-co" aria-label="call-out 1">1</span> finds a page by name.</li><li><b>Hubs</b>: one sidebar row, such as Chokes or Separators, stands for several pages. Tabs above the page switch between them.</li><li><b>Dashboard</b>: search, favourites ★, recently used pages and a tile for every module (Dashboard (see <a class="bk-x" href="#help-home-top">Chapter 2.1</a>)).</li><li><b>Well</b> <span class="help-co" aria-label="call-out 2">2</span>: the active well and the Well menu ⋯ (Several wells (see <a class="bk-x" href="#help-start-wells">Chapter 1</a>)).</li><li><b>File</b> <span class="help-co" aria-label="call-out 3">3</span>: New, Open…, Save and Save As… for project files (Saving work (see <a class="bk-x" href="#help-start-saving">Chapter 1</a>)).</li><li><b>Units</b> <span class="help-co" aria-label="call-out 4">4</span>: Imperial or Metric, the decimal comma 1,5 and the Std base conditions (Units (see <a class="bk-x" href="#help-start-units">Chapter 1</a>)).</li><li><b>Quick Report</b> <span class="help-co" aria-label="call-out 5">5</span>: one PDF of every page you have run (Reports (see <a class="bk-x" href="#help-start-reports">Chapter 1</a>)).</li><li><b>Export buttons</b>: Copy results, PDF, PNG, CSV and JSON for the page on screen.</li><li><b>Why?</b> next to ? lists the verdicts, notes, checks and provisional methods behind the result, each with its source.</li></ul>
 <figure class="help-fig" data-help-shot="start/header"><picture><img class="help-img" src="img/start/header-d.webp?v=3e069999" width="982" height="93" alt="Header tools: Well menu, File, Units, Std and Quick Report"></picture><figcaption>The header tools</figcaption></figure>
 </section>
 <section class="help-sec" id="help-start-first"><h3>Your first calculation</h3>
@@ -275,15 +275,15 @@
 <ul><li>A project holds several wells, for example a campaign.</li><li>To share a read-only table of results.</li></ul>
 </section>
 <section class="help-sec" id="help-wells-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Well Comparison</b> in <b>Overview</b>, or Compare wells in the Well menu.<figure class="help-fig" data-help-shot="wells/view"><picture><source media="(max-width: 600px)" srcset="img/wells/view-p.webp?v=95ff033d" width="780" height="1688"><img class="help-img" src="img/wells/view-d.webp?v=5e088aea" width="1280" height="800" alt="Well Comparison table with one well"></picture><figcaption>Well Comparison</figcaption></figure>
-</li><li>Read <b>Key results per well</b> <span class="help-co" aria-label="call-out 1">1</span>. ✓ marks the active well.</li><li>Open with a well name switches to that well.</li><li>Select <b>New well</b> to add one. The app asks for its name and opens it with empty inputs.</li><li>Select <b>Share snapshot</b> to save the table as a read-only file.</li></ol>
+<ol class="help-steps"><li>Select <b>Well Comparison</b> in <b>Overview</b>, or Compare wells in the Well menu.<figure class="help-fig" data-help-shot="wells/view"><picture><source media="(max-width: 600px)" srcset="img/wells/view-p.webp?v=5d84e81a" width="780" height="1688"><img class="help-img" src="img/wells/view-d.webp?v=b2327fbb" width="1280" height="800" alt="Well Comparison table with one well"></picture><figcaption>Well Comparison</figcaption></figure>
+</li><li>Read <b>Key results per well</b> <span class="help-co" aria-label="call-out 1">1</span>. ✓ marks the active well.</li><li>Open with a well name switches to that well.</li><li>Select <b>New well</b> to add one. The app asks for its name and opens it with empty inputs.</li><li>Select <b>Share snapshot</b> to save the table as a read-only file.</li><li>In <b>Fields and pads</b>, <b>Add field</b> / <b>Add pad</b> and move wells; the Well menu then lists them by field and pad. <b>Group by Client &amp; Well Info field</b> builds fields from the typed names.</li><li>In <b>Batch run from a case file</b>, open or paste a .json case file, <b>Validate</b>, then <b>Run</b>. Format lists the calculations, fields and units.</li></ol>
 </section>
 <section class="help-sec" id="help-wells-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Key results per well</td><td>Each well’s last saved results; — where a page was not run.</td></tr><tr><td>Rate source</td><td>The page the rates came from.</td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-wells-tips"><h4>Tips and pitfalls</h4>
 <p><b>Tips</b></p>
-<ul><li>To refresh a well, open it and then its calculator page.</li></ul>
+<ul><li>To refresh a well, open it and then its calculator page.</li><li>Batch run checks each case against the expected values in the file and changes no page.</li></ul>
 <p><b>Pitfalls</b></p>
 <ul><li>Delete this well cannot be undone unless you saved a project file.</li></ul>
 </section>
@@ -331,7 +331,7 @@
 <ul><li>After an update.</li><li>To check when a calculation changed.</li></ul>
 </section>
 <section class="help-sec" id="help-releasenotes-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select What’s new under the version label in the sidebar.<figure class="help-fig" data-help-shot="releasenotes/view"><picture><source media="(max-width: 600px)" srcset="img/releasenotes/view-p.webp?v=4bd56a27" width="780" height="1688"><img class="help-img" src="img/releasenotes/view-d.webp?v=22f8ec14" width="1280" height="800" alt="Release Notes with the category filters"></picture><figcaption>Release Notes</figcaption></figure>
+<ol class="help-steps"><li>Select What’s new under the version label in the sidebar.<figure class="help-fig" data-help-shot="releasenotes/view"><picture><source media="(max-width: 600px)" srcset="img/releasenotes/view-p.webp?v=62991b33" width="780" height="1688"><img class="help-img" src="img/releasenotes/view-d.webp?v=de7f3d46" width="1280" height="800" alt="Release Notes with the category filters"></picture><figcaption>Release Notes</figcaption></figure>
 </li><li>Select a category <span class="help-co" aria-label="call-out 1">1</span> to show only those changes; <b>All</b> shows every change.</li><li>Read the newest release, marked <b>Latest</b>.</li></ol>
 </section>
 <section class="help-sec" id="help-releasenotes-results"><h4>Results and verdicts</h4>
@@ -743,13 +743,13 @@
 <ul><li>During the test: is the period stable?</li><li>After it: periods for the report, PRiSM — Well Test Analysis (see <a class="bk-x" href="#help-prism-top">Chapter 5.1</a>) and Gas Deliverability &amp; AOF (see <a class="bk-x" href="#help-gasdeliv-top">Chapter 5.6</a>).</li></ul>
 </section>
 <section class="help-sec" id="help-testlog-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Test Data Sheet</b> in <b>Well Test &amp; Flowlines</b>.</li><li>Fill <b>Set-up</b> <span class="help-co" aria-label="call-out 1">1</span>: oil and gas reading, meter factor, shrinkage.</li><li>Type or paste a row per reading in <b>Readings</b> <span class="help-co" aria-label="call-out 2">2</span>; mark the events.</li><li>Read the periods and checks; use <b>Hand-offs</b> <span class="help-co" aria-label="call-out 6">6</span>.</li></ol>
+<ol class="help-steps"><li>Select <b>Test Data Sheet</b> in <b>Well Test &amp; Flowlines</b>.</li><li>Fill <b>Set-up</b> <span class="help-co" aria-label="call-out 1">1</span>: oil and gas reading, meter factor, shrinkage.</li><li>Type or paste a row per reading in <b>Readings</b> <span class="help-co" aria-label="call-out 2">2</span>; mark the events.</li><li>Read the periods and checks; use <b>Hand-offs</b> <span class="help-co" aria-label="call-out 6">6</span>.</li><li>Open <b>Programme &amp; cost</b> <span class="help-co" aria-label="call-out 7">7</span>: From the test design or From the rule set fills the steps. Enter low / most-likely / high hours, resources with day rates, then Estimate.</li></ol>
 </section>
 <section class="help-sec" id="help-testlog-inputs"><h4>Inputs</h4>
 <div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Readings</td><td></td><td>Time, choke, pressures, meter readings or rates, BS&amp;W (see <a class="bk-x" href="#help-glossary-bsw">Appendix B</a>), sand.</td></tr><tr><td>Tolerances</td><td></td><td>Your stability and clean-up criteria, not a standard.</td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-testlog-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Periods</td><td>Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).</td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Periods</td><td>Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).</td></tr><tr><td>Programme &amp; cost</td><td>Most-likely, mean and P10 / P50 / P90 time and cost, per step and resource; up to four concepts ranked by P50; cost to date from finished periods.</td></tr></tbody></table>
 </div><ul class="help-verdicts"><li><span class="help-v help-v-ok">✓</span> No gap, frozen gauge or gauge disagreement found.</li></ul>
 </section>
 <section class="help-sec" id="help-testlog-example"><h4>Worked example</h4>
@@ -761,9 +761,9 @@
 </section>
 <section class="help-sec" id="help-testlog-tips"><h4>Tips and pitfalls</h4>
 <p><b>Tips</b></p>
-<ul><li>Log the separator conditions on the sample row: the report lists them.</li></ul>
+<ul><li>Log the separator conditions on the sample row: the report lists them.</li><li>No rates ship: the estimate is from your rates and durations, not a quotation.</li></ul>
 <p><b>Pitfalls</b></p>
-<ul><li>Stable means within your tolerance: advice, not a criterion.</li></ul>
+<ul><li>Stable means within your tolerance: advice, not a criterion.</li><li>Independent durations understate P90 when delays are linked: compare with Fully correlated.</li></ul>
 </section>
 <section class="help-sec" id="help-testlog-refs"><h4>Standards and references</h4>
 <p>Rate chain of Oil &amp; Gas Rate (see <a class="bk-x" href="#help-oilgas-top">Chapter 5.2</a>); tolerances are yours.</p>
@@ -771,7 +771,7 @@
 <section class="help-sec" id="help-testlog-related"><h4>Related modules</h4>
 <p class="help-rel">Oil &amp; Gas Rate (see <a class="bk-x" href="#help-oilgas-top">Chapter 5.2</a>) · AGA-3 Gas Metering (see <a class="bk-x" href="#help-aga3-top">Chapter 3.1</a>) · PRiSM — Well Test Analysis (see <a class="bk-x" href="#help-prism-top">Chapter 5.1</a>)</p>
 </section>
-<p class="help-rev">Reviewed for v5.0</p>
+<p class="help-rev">Reviewed for v5.5</p>
 </article>
 <article class="help-guide" data-help-route="bottomsup"><h3 class="help-h" id="help-bottomsup-top" tabindex="-1"><span class="bk-n">4.2</span> Bottoms Up Time</h3>
 <p class="help-purpose">Time for fluid at the bottom of the tubing to reach surface at a given rate.</p>
@@ -3663,6 +3663,9 @@
 </section>
 <section class="help-sec" id="help-faq-dfitlabel"><h3>Why is the DFIT closure a range, and some labels provisional?</h3>
 <p>Methods read different events and can disagree a lot; PRiSM then carries both ends. A closure label shows its synthetic hit rate where it met its target; the rest are provisional rules.</p>
+</section>
+<section class="help-sec" id="help-faq-why"><h3>Where does Why? get its text?</h3>
+<p>From the app’s own rules and checks on the page, with no network.</p>
 </section>
 <section class="help-sec" id="help-faq-saved"><h3>Is my work saved?</h3>
 <p>Yes, on this device, as you type. To keep a copy or move it, save a project file (Saving work (see <a class="bk-x" href="#help-start-saving">Chapter 1</a>)).</p>
