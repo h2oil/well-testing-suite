@@ -207279,6 +207279,30 @@ function createDemoSlave(o) {
 }
 if (M.SIM_PROFILES) M.SIM_PROFILES[KIND] = function () { return createDemoSlave(); };
 
+// 5.6.3: a configuration made with the 5.6.2 plain template has STT / STD / ANNP unlinked (no app variable then). liveLinks(cfg)
+// → the unlinked tags that are those points — name = an optional template prefix + STT / STD / ANNP, a unit that converts to the
+// variable, the variable not linked by another tag — as [{id, name, link, label}]; linkLive() links them in the stored
+// configuration (one save, only on request; a configuration without such tags is never changed).
+var LIVE_LINKS = { STT: 'surge_t', STD: 'surge_dp', ANNP: 'ann_p' };
+function liveLinks(cfgIn) {
+    var c = cfgIn || M.getConfig(), used = {}, out = [];
+    (c.tags || []).forEach(function (t) { if (t.link) used[t.link] = 1; });
+    (c.tags || []).forEach(function (t) {
+        if (!t || t.link) return;
+        var m = /^([A-Z0-9_]{0,12}?)(STT|STD|ANNP)$/i.exec(String(t.name || '')), key = m ? LIVE_LINKS[m[2].toUpperCase()] : null, V = key ? M.VAR_BY_KEY[key] : null;
+        if (!V || used[key] || t.type === 'bool' || !M.unitFits(t.unit, V.cat) || !t.unit) return;
+        used[key] = 1; out.push({ id: t.id, name: t.name, link: key, label: V.label });
+    });
+    return out;
+}
+function linkLive() {
+    var c = M.getConfig(), l = liveLinks(c), by = {};
+    if (!l.length) return { ok: false, linked: [] };
+    l.forEach(function (x) { by[x.id] = x.link; });
+    c.tags.forEach(function (t) { if (by[t.id]) t.link = by[t.id]; });
+    M.saveConfig(c);
+    return { ok: true, linked: l };
+}
 G.WTS_liveSpread = {
     VERSION: '1.0.0', KEY: KEY, KIND: KIND, TEMPLATES: TEMPLATES, TEMPLATE_KEYS: ['surgeGauge', ST_KIND], ROLES: ROLE, CALC: CALC.map(function (c) { return { name: c[0], label: c[1], unit: c[2] }; }),
     GAP_MS: GAP_MS, holdMs: holdMs, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
@@ -207286,6 +207310,7 @@ G.WTS_liveSpread = {
     validateSkid: validateSkid, defaultSkid: defaultSkid, defaultGauge: defaultGauge, fillRate: fillRate, volume: volume,
     baseFor: baseFor, agaInput: agaInput, gasRate: gasRate, derive: derive, calcName: calcName, addrFor: addrFor, resolveTags: resolveTags, canon: canonOf,
     defaultTransport: defaultTransport, createDemoSlave: createDemoSlave,
+    liveLinks: liveLinks, linkLive: linkLive,
     demoSlave: function () { return M.virtualSlave ? M.virtualSlave(KIND) : null; },
     last: function () { return LAST ? Object.assign({}, LAST) : null; },
     // active() → the bound spread when its device exists in the stored Modbus config, else null
@@ -208693,15 +208718,15 @@ function css() {
         '.wosv-al{margin-left:auto;font-size:12px;font-weight:800;padding:1px 7px;border-radius:6px;background:#f85149;color:#fff}',
         '.wosv-al:empty{display:none}.wosv-tile.al-hi .wosv-al{background:#e3b341;color:#000}',
         '.wosv-td{font-size:12px;color:#8b949e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:15px}',
-        '.wosv-v{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px;min-width:0}',
-        '.wosv-num{font-family:"Courier New",ui-monospace,monospace;font-weight:700;font-size:clamp(30px,4.2vw,56px);line-height:1.05;color:#f0f6fc;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.wosv-v{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;margin:4px 0 2px;min-width:0}',
+        '.wosv-num{font-family:"Courier New",ui-monospace,monospace;font-weight:700;font-size:clamp(30px,3.6vw,52px);line-height:1.05;color:#f0f6fc;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-1px}',
         '.wosv-u{font-size:15px;color:#8b949e;white-space:nowrap}',
         '.wosv-sp{display:block;width:100%;height:44px}',
         '.wosv-ft{font-size:11px;color:#6e7681;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.wosv-empty{font-size:15px;color:#8b949e;padding:20px}',
         // phones: 2 columns in portrait, 3 in landscape; tablets 3–4 (auto-fill); desktop auto-fill
-        '@media (max-width:600px) and (orientation:portrait){.wosv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(24px,8.5vw,40px)}.wosv-tile{padding:8px 9px 6px}.wosv-tn{font-size:13px}.wosv-head{padding:8px 10px}.wosv-body{padding:10px 10px 16px}.wosv-title{font-size:15px}}',
-        '@media (max-height:500px) and (orientation:landscape){.wosv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(24px,5vw,40px)}.wosv-sp{height:32px}}',
+        '@media (max-width:600px) and (orientation:portrait){.wosv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(22px,7.2vw,34px)}.wosv-u{font-size:13px}.wosv-tile{padding:8px 9px 6px}.wosv-tn{font-size:13px}.wosv-head{padding:8px 10px}.wosv-body{padding:10px 10px 16px}.wosv-title{font-size:15px}}',
+        '@media (max-height:500px) and (orientation:landscape){.wosv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(22px,4.2vw,36px)}.wosv-sp{height:32px}.wosv-head{flex-wrap:nowrap;padding:6px 12px;gap:8px}.wosv-brand{display:none}.wosv-title{font-size:15px}.wosv-pill{font-size:12px;padding:3px 8px;white-space:nowrap}.wosv-body{padding:8px 12px 12px}}',
         '@media (min-width:601px) and (max-width:1100px){.wosv-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}',
         '@media (prefers-reduced-motion:reduce){.wosv-dot{box-shadow:none!important}}',
         'html.wosv-open,html.wosv-open body{overflow:hidden!important}'
@@ -208721,7 +208746,7 @@ function paused() { try { return !!M.getConfig().paused; } catch (e) { return fa
 function tagSig(cfg) { return (cfg.tags || []).map(function (t) { return t.id + '|' + t.name + '|' + t.unit + '|' + t.link + '|' + (t.desc || '') + '|' + (t.qty || '') + '|' + (t.gasBase || ''); }).join(','); }
 function hasLimits(t) { var a = t && t.alarm; return !!(a && (isNum(a.lolo) || isNum(a.lo) || isNum(a.hi) || isNum(a.hihi))); }
 function valText(t, r) {
-    if (!r || r.q === 'init' || r.value == null) return { v: '—', u: t.unit || '' };
+    if (!r || r.q === 'init' || r.q === 'bad' || r.unitErr || r.value == null) return { v: '—', u: t.unit || '' };   // never a bad value in big digits (as 63)
     var V = M.VAR_BY_KEY[t.link];
     if (t.type === 'bool' || (V && V.kind === 'bool')) return { v: r.value ? 'ON' : 'OFF', u: '' };
     var d = M.displayValue ? M.displayValue(r.value, t.unit || '', { cat: M.tagCat ? M.tagCat(t) : null, gasBase: t.gasBase }) : { v: r.value, u: t.unit || '' };
@@ -208751,6 +208776,7 @@ function build(S) {
     var el = st.el; if (!el) return;
     var cfg = config(S);
     st.sig = tagSig(cfg); st.tiles = {};
+    var d = doc(), hadFocus = !!(d && d.activeElement && el.contains(d.activeElement));
     var h = el.querySelector('.wosv-head'), g = el.querySelector('.wosv-grid');
     if (h) h.innerHTML = headHtml(S);
     if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(tileHtml).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
@@ -208759,6 +208785,8 @@ function build(S) {
         st.tiles[t.id] = { el: e, tag: t, dot: e.querySelector('.wosv-dot'), al: e.querySelector('.wosv-al'), num: e.querySelector('.wosv-num'),
             u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cv: e.querySelector('canvas'), cls: '' };
     });
+    // the header was rebuilt (pause, configuration change): keep the focus inside the dialog
+    if (hadFocus && d && (!d.activeElement || d.activeElement === d.body || !el.contains(d.activeElement))) { var x = el.querySelector('[data-wosv="close"]'); if (x && x.focus) { try { x.focus(); } catch (e2) {} } }
 }
 
 // ─── live update (from 63's poll / 1 s UI step) ─────────────────────────────
@@ -208865,7 +208893,8 @@ function open(ctx, opener) {
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
     el.setAttribute('tabindex', '-1');
     el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-grid"></div></div>';
-    el.addEventListener('keydown', onKey); el.addEventListener('click', onClick);
+    el.addEventListener('click', onClick);
+    d.addEventListener('keydown', onKey, true);          // on the document: Escape / Tab also after a rebuild dropped the focus
     d.body.appendChild(el);
     st.el = el; st.ctl = ctx || null; st.opener = opener || (d.activeElement && d.activeElement !== d.body ? d.activeElement : null); st.fs = false; st.lastT = 0;
     try { d.documentElement.classList.add('wosv-open'); } catch (e) {}
@@ -208881,7 +208910,8 @@ function close(noFocus) {
     if (!el) return false;
     exitFs();
     st.el = null; st.tiles = {}; st.sig = ''; st.fs = false;
-    el.removeEventListener('keydown', onKey); el.removeEventListener('click', onClick);
+    el.removeEventListener('click', onClick);
+    if (d) d.removeEventListener('keydown', onKey, true);
     if (el.parentNode) el.parentNode.removeChild(el);
     if (d) {
         d.removeEventListener('fullscreenchange', onFsChange); d.removeEventListener('webkitfullscreenchange', onFsChange);
@@ -209341,7 +209371,11 @@ function createController(root) {
         if (u.source === 'modbus' && !cfg.tags.some(function (t) { return !!t.link; })) {
             b.innerHTML = '<div class="wos-banner">No Modbus tags are linked to app variables yet. <button class="btn btn-primary wos-btn" data-act="demo">Use the Modbus simulator demo</button><button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Open Modbus config</button>' +
                 (G.WTS_liveSpread ? '<button class="btn btn-secondary wos-btn" data-act="tpl" title="Open the Modbus page Templates (Surge tank, or Surge tank with gauge tank and low gas skid)">Modbus templates…</button>' : '') + '</div>';
-        } else b.innerHTML = '';
+        } else {
+            // 5.6.3: tags of the 5.6.2 plain Surge tank template (STT / STD / ANNP) that can now be linked — offered, never silent
+            var LL = u.source === 'modbus' && G.WTS_liveSpread && typeof G.WTS_liveSpread.liveLinks === 'function' ? G.WTS_liveSpread.liveLinks(cfg) : [];
+            b.innerHTML = LL.length ? '<div class="wos-banner">' + esc(LL.map(function (x) { return x.name; }).join(', ')) + (LL.length > 1 ? ' are' : ' is') + ' not linked to an app variable yet, so ' + (LL.length > 1 ? 'they do' : 'it does') + ' not show here. <button class="btn btn-primary wos-btn" data-act="linklive">Link ' + (LL.length > 1 ? 'them' : 'it') + ' to Mini WellOS</button></div>' : '';
+        }
     }
     function renderComms() {
         var c = q('#wos_comms'); if (!c) return;
@@ -209726,6 +209760,7 @@ function createController(root) {
             case 'logcsv': if (!logger.rows.length) { logger.note = 'No rows logged yet — start logging first.'; renderLog(); break; }
                 if (M.download) { M.download('wellos-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', csvText(), 'text/csv'); logger.saved = logger.rows.length; } break;
             case 'prism': sendToPrism(); break;
+            case 'linklive': { var LS = G.WTS_liveSpread; if (LS && LS.linkLive) LS.linkLive(); renderBanner(); dirty = true; break; }
             case 'viewer': { var XV = viewerExt(); if (XV && u.source === 'modbus') XV.open(C, b); break; }
             default: { var Xa = SX(); if (Xa && /^sp-/.test(act)) { Xa.onAct(act, b, station); dirty = true; updateUi(true); drawTrends(); } }
         }

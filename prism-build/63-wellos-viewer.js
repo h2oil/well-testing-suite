@@ -58,15 +58,15 @@ function css() {
         '.wosv-al{margin-left:auto;font-size:12px;font-weight:800;padding:1px 7px;border-radius:6px;background:#f85149;color:#fff}',
         '.wosv-al:empty{display:none}.wosv-tile.al-hi .wosv-al{background:#e3b341;color:#000}',
         '.wosv-td{font-size:12px;color:#8b949e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:15px}',
-        '.wosv-v{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px;min-width:0}',
-        '.wosv-num{font-family:"Courier New",ui-monospace,monospace;font-weight:700;font-size:clamp(30px,4.2vw,56px);line-height:1.05;color:#f0f6fc;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.wosv-v{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;margin:4px 0 2px;min-width:0}',
+        '.wosv-num{font-family:"Courier New",ui-monospace,monospace;font-weight:700;font-size:clamp(30px,3.6vw,52px);line-height:1.05;color:#f0f6fc;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-1px}',
         '.wosv-u{font-size:15px;color:#8b949e;white-space:nowrap}',
         '.wosv-sp{display:block;width:100%;height:44px}',
         '.wosv-ft{font-size:11px;color:#6e7681;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.wosv-empty{font-size:15px;color:#8b949e;padding:20px}',
         // phones: 2 columns in portrait, 3 in landscape; tablets 3–4 (auto-fill); desktop auto-fill
-        '@media (max-width:600px) and (orientation:portrait){.wosv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(24px,8.5vw,40px)}.wosv-tile{padding:8px 9px 6px}.wosv-tn{font-size:13px}.wosv-head{padding:8px 10px}.wosv-body{padding:10px 10px 16px}.wosv-title{font-size:15px}}',
-        '@media (max-height:500px) and (orientation:landscape){.wosv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(24px,5vw,40px)}.wosv-sp{height:32px}}',
+        '@media (max-width:600px) and (orientation:portrait){.wosv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(22px,7.2vw,34px)}.wosv-u{font-size:13px}.wosv-tile{padding:8px 9px 6px}.wosv-tn{font-size:13px}.wosv-head{padding:8px 10px}.wosv-body{padding:10px 10px 16px}.wosv-title{font-size:15px}}',
+        '@media (max-height:500px) and (orientation:landscape){.wosv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(22px,4.2vw,36px)}.wosv-sp{height:32px}.wosv-head{flex-wrap:nowrap;padding:6px 12px;gap:8px}.wosv-brand{display:none}.wosv-title{font-size:15px}.wosv-pill{font-size:12px;padding:3px 8px;white-space:nowrap}.wosv-body{padding:8px 12px 12px}}',
         '@media (min-width:601px) and (max-width:1100px){.wosv-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}',
         '@media (prefers-reduced-motion:reduce){.wosv-dot{box-shadow:none!important}}',
         'html.wosv-open,html.wosv-open body{overflow:hidden!important}'
@@ -86,7 +86,7 @@ function paused() { try { return !!M.getConfig().paused; } catch (e) { return fa
 function tagSig(cfg) { return (cfg.tags || []).map(function (t) { return t.id + '|' + t.name + '|' + t.unit + '|' + t.link + '|' + (t.desc || '') + '|' + (t.qty || '') + '|' + (t.gasBase || ''); }).join(','); }
 function hasLimits(t) { var a = t && t.alarm; return !!(a && (isNum(a.lolo) || isNum(a.lo) || isNum(a.hi) || isNum(a.hihi))); }
 function valText(t, r) {
-    if (!r || r.q === 'init' || r.value == null) return { v: '—', u: t.unit || '' };
+    if (!r || r.q === 'init' || r.q === 'bad' || r.unitErr || r.value == null) return { v: '—', u: t.unit || '' };   // never a bad value in big digits (as 63)
     var V = M.VAR_BY_KEY[t.link];
     if (t.type === 'bool' || (V && V.kind === 'bool')) return { v: r.value ? 'ON' : 'OFF', u: '' };
     var d = M.displayValue ? M.displayValue(r.value, t.unit || '', { cat: M.tagCat ? M.tagCat(t) : null, gasBase: t.gasBase }) : { v: r.value, u: t.unit || '' };
@@ -116,6 +116,7 @@ function build(S) {
     var el = st.el; if (!el) return;
     var cfg = config(S);
     st.sig = tagSig(cfg); st.tiles = {};
+    var d = doc(), hadFocus = !!(d && d.activeElement && el.contains(d.activeElement));
     var h = el.querySelector('.wosv-head'), g = el.querySelector('.wosv-grid');
     if (h) h.innerHTML = headHtml(S);
     if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(tileHtml).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
@@ -124,6 +125,8 @@ function build(S) {
         st.tiles[t.id] = { el: e, tag: t, dot: e.querySelector('.wosv-dot'), al: e.querySelector('.wosv-al'), num: e.querySelector('.wosv-num'),
             u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cv: e.querySelector('canvas'), cls: '' };
     });
+    // the header was rebuilt (pause, configuration change): keep the focus inside the dialog
+    if (hadFocus && d && (!d.activeElement || d.activeElement === d.body || !el.contains(d.activeElement))) { var x = el.querySelector('[data-wosv="close"]'); if (x && x.focus) { try { x.focus(); } catch (e2) {} } }
 }
 
 // ─── live update (from 63's poll / 1 s UI step) ─────────────────────────────
@@ -230,7 +233,8 @@ function open(ctx, opener) {
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
     el.setAttribute('tabindex', '-1');
     el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-grid"></div></div>';
-    el.addEventListener('keydown', onKey); el.addEventListener('click', onClick);
+    el.addEventListener('click', onClick);
+    d.addEventListener('keydown', onKey, true);          // on the document: Escape / Tab also after a rebuild dropped the focus
     d.body.appendChild(el);
     st.el = el; st.ctl = ctx || null; st.opener = opener || (d.activeElement && d.activeElement !== d.body ? d.activeElement : null); st.fs = false; st.lastT = 0;
     try { d.documentElement.classList.add('wosv-open'); } catch (e) {}
@@ -246,7 +250,8 @@ function close(noFocus) {
     if (!el) return false;
     exitFs();
     st.el = null; st.tiles = {}; st.sig = ''; st.fs = false;
-    el.removeEventListener('keydown', onKey); el.removeEventListener('click', onClick);
+    el.removeEventListener('click', onClick);
+    if (d) d.removeEventListener('keydown', onKey, true);
     if (el.parentNode) el.parentNode.removeChild(el);
     if (d) {
         d.removeEventListener('fullscreenchange', onFsChange); d.removeEventListener('webkitfullscreenchange', onFsChange);

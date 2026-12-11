@@ -9,7 +9,8 @@
 //   WV3  the Viewer button: hidden in Form data and with no tag, shown in Modbus data with the template applied
 //   WV4  the Viewer: one tile per configured tag (STT / STD / ANNP included), rp-skip / data-rp-nosnap / dialog / aria-modal, values
 //        update on a poll (event-driven, no timer of its own), alarm colour from the tag limits, Pause / Resume
-//   WV5  close with ✕ and with Escape, closed when the page or the data source changes; no pending timer, no console error
+//   WV5  close with ✕ and with Escape (also with the focus outside), closed when the page or the data source changes; no timer left
+//   WV6  a 5.6.2 plain-template configuration (STT / STD / ANNP unlinked): the one-click link offer in Mini WellOS (never silent)
 'use strict';
 
 const WP = 'WOSV';
@@ -30,7 +31,7 @@ function setup(app) {
   M.transports.sim = (o) => orig(Object.assign({}, o, { slave: S }));
   M.saveConfig(b.config);
   const set = (name, v) => { const t = M.getConfig().tags.find((x) => x.name === name); S.setValue('holding', M.protocolAddress(t.address, 'holding', 1), 'float32', 'CDAB', v); };
-  return { b, S, set, restore: () => { M.transports.sim = orig; } };
+  return { b, S: S, set, restore: () => { M.transports.sim = orig; } };
 }
 async function openWellos(app, source) {
   app.storage.setItem('wts_wellos_ui', JSON.stringify({ source: source || 'modbus', view: '2d' }));
@@ -175,6 +176,13 @@ module.exports = [
       deq(assert, [num('ANNP'), num('STD')], ['250.0', '12.50'], 'updated on the poll');
       assert.ok(/al-hi\b/.test(tile('ANNP').className), 'HI alarm colour');
       assert.strictEqual(tile('ANNP').querySelector('.wosv-al').textContent, 'HI');
+      // a bad tag (exception reply) never shows its last value in big digits
+      const hp = S.S.handlePdu; S.S.handlePdu = (p) => new Uint8Array([p[0] | 0x80, 4]);
+      await pump(app, 3);
+      assert.ok(/q-bad/.test(tile('ANNP').className), 'bad quality: ' + tile('ANNP').className);
+      assert.strictEqual(num('ANNP'), '—', 'no stale digits on a bad tag');
+      S.S.handlePdu = hp; await pump(app, 3);
+      assert.strictEqual(num('ANNP'), '250.0', 'back to good');
       // app units
       M.setDisplayMode('app'); W.WTS_units.setSystem('metric'); await pump(app, 2);
       assert.strictEqual(tile('STT').querySelector('.wosv-u').textContent, '°C');
@@ -185,6 +193,9 @@ module.exports = [
       assert.match(ov.querySelector('[data-wosv="pause"]').textContent, /Resume/);
       await pump(app, 1);
       assert.ok(X().isOpen(), 'still open after the configuration save');
+      assert.ok(app.win.document.activeElement && app.el('wos_viewer').contains(app.win.document.activeElement), 'focus kept inside after the header rebuild');
+      await pump(app, 5);
+      assert.ok(/q-stale/.test(tile('WHP').className), 'stale while paused: ' + tile('WHP').className);
       app.click(app.el('wos_viewer').querySelector('[data-wosv="pause"]'));
       assert.strictEqual(M.getConfig().paused, false, 'resumed');
       X().close(); app.hook.nav('home'); app.flush(5000);
@@ -207,6 +218,11 @@ module.exports = [
       app.click(app.find('[data-act="viewer"]'));
       app.key(app.el('wos_viewer'), 'Escape');
       assert.ok(!app.el('wos_viewer'), 'closed with Escape');
+      // Escape also after a rebuild dropped the focus to the page (listener on the document while open)
+      app.click(app.find('[data-act="viewer"]'));
+      app.win.document.activeElement && app.win.document.activeElement.blur && app.win.document.activeElement.blur();
+      app.key('wos_root', 'Escape');
+      assert.ok(!app.el('wos_viewer'), 'closed with Escape from outside the dialog');
       app.click(app.find('[data-act="viewer"]'));
       c.setSource('form');
       assert.ok(!app.el('wos_viewer'), 'closed on Form data');
@@ -216,6 +232,31 @@ module.exports = [
       app.hook.nav('home'); app.flush(10);
       assert.ok(!app.el('wos_viewer'), 'closed when the page closes');
       app.flush(5000);
+      S.restore();
+      assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
+      assert.strictEqual(app.consoleErrors().length, 0, 'no console errors: ' + JSON.stringify(app.consoleErrors()).slice(0, 300));
+    },
+  },
+  {
+    name: 'WV6 a configuration of the 5.6.2 plain template (STT / STD / ANNP unlinked): Mini WellOS offers the links, one click links them',
+    wp: WP, timeoutMs: 60000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
+      const S = setup(app);
+      const c0 = M.getConfig(); c0.tags.forEach((t) => { if (/^(STT|STD|ANNP)$/.test(t.name)) t.link = ''; }); M.saveConfig(c0);
+      deq(assert, L.liveLinks().map((x) => [x.name, x.link]), [['STT', 'surge_t'], ['STD', 'surge_dp'], ['ANNP', 'ann_p']], 'candidates');
+      deq(assert, L.liveLinks(M.demoConfig()), [], 'none in the demo configuration');
+      const c1 = JSON.parse(JSON.stringify(c0)); c1.tags.find((t) => t.name === 'STD').unit = 'psia';
+      assert.ok(!L.liveLinks(c1).some((x) => x.name === 'STD'), 'a unit that does not convert is not offered');
+      await openWellos(app, 'modbus');
+      assert.match(app.el('wos_banner').textContent, /STT, STD, ANNP are not linked/);
+      assert.ok(!/Annulus pressure/.test(app.el('wos_kpis').textContent), 'no KPI before linking');
+      app.click(app.find('[data-act="linklive"]'));
+      await pump(app, 3);
+      deq(assert, M.getConfig().tags.map((t) => t.link), ['whp', 'wht', 'surge_p', 'surge_t', 'surge_dp', 'ann_p'], 'linked');
+      assert.strictEqual(app.el('wos_banner').textContent, '', 'offer gone');
+      assert.match(app.el('wos_kpis').textContent, /Annulus pressure150\.0 psig/);
+      app.hook.nav('home'); app.flush(5000);
       S.restore();
       assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
       assert.strictEqual(app.consoleErrors().length, 0, 'no console errors: ' + JSON.stringify(app.consoleErrors()).slice(0, 300));
