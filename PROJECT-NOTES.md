@@ -12,8 +12,8 @@ v54/w0, then v54/L1, v54/L2 with --no-ff. Conflicts only in PROJECT-NOTES and th
 copy (checked file by file). Rounds 8 (59) and 9 rebuilt (the merged combined files were already the build), no host patch (5.4 adds none; the
 earlier patches stay applied, rebuild-check ok), www synced, HTML LF (215,149 lines, 15.41 MB; www 15.07 MB). Owner decisions P-O1 … P-O10 at
 their defaults. Both platforms; no web-only item, no accounts code (account block hash sha384-bje9GPPG… unchanged), no server change, no DB
-migration. 5.4 ships after 5.5 (owner order) with versions 5.4 as instructed — **App Store: once 5.5 has been uploaded, an upload of 5.4 is
-refused (ITMS-90062, "Latest release" note in CLAUDE.md); the owner decides the store number before the Xcode Cloud build.**
+migration. 5.4 ships after 5.5 (owner order), so it ships as **version 5.6** (RELEASE_NOTES ver, #appVersionLabel fallback, both
+MARKETING_VERSION lines, both VERSION_BASE copies): a 5.4 upload after 5.5 would be refused (ITMS-90062). The plan and records keep the name 5.4.
 
 - 5.4/L1 engine and model (branch v54/L1; docs/V5X-PLAN.md section 5.4 §15 lane record): `WTS_wp_plan` (49-calc-wp-plan.js) — targets, hold /
   curve / build-to-target / S-well legs on minimum curvature through the new additive `WTS_wellbore.mc` export, rule T1 tie-in at a survey station,
