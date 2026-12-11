@@ -30,7 +30,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 26.09, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.37, '48-calc-help-livedata.js': 17.61,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 17.61,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.75,
 };
@@ -136,7 +136,10 @@ const CAPS = {
 // 12,314), Well Dynamics run-stopped and k·h verdicts (production 71.13 → 71.37, measured 71,367), the Sm³ basis line (start 25.86 → 26.09,
 // measured 26,082); SUM_CAP 405.06 → 407.44 kB (measured 407,435), GZIP_CAP 140.73 → 141.66 kB (measured 141,652); serialised guide cap
 // historian 6 → 6.1 kB (measured 6,238 B). Images: releasenotes shots re-taken only (8,197,306 B, cap unchanged).
-const SUM_CAP = 407.44 * KB, GZIP_CAP = 141.66 * KB;
+// 5.6.1 review fix: the Well Dynamics run-stopped verdict fix says what the page does (Continue from here resumes before the preceding
+// event without it; otherwise change the settings and Reset): production 71.37 → 71.46 kB (measured 71,454); SUM_CAP 407.44 → 407.53 kB
+// (measured 407,522), GZIP_CAP 141.66 → 141.69 kB (measured 141,687).
+const SUM_CAP = 407.53 * KB, GZIP_CAP = 141.69 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
