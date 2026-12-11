@@ -10,7 +10,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 Integration of Wave 0 and the three 5.5 lanes (docs/V5X-PLAN.md §5.5; records §5.5-12) on 42d1cb5 (5.3 as merged and live), branch v55/int:
 v55/w0, then v55/L1, v55/L2, v55/L3 with --no-ff. Conflicts only in PROJECT-NOTES and the plan (union); every lane source / test file equals its lane
 copy (checked file by file). Rounds 3+4 (05), 6 (29), 8 (39) and 9 rebuilt (the merged combined files were already the build), v55-host-patch
---apply (E1 Why? button + CSS, E2 syncHeader; applied after the eight earlier patches), www synced, HTML LF (213,448 lines, 14.91 MB). Owner decisions
+--apply (E1 Why? button + CSS, E2 syncHeader; applied after the eight earlier patches), www synced, HTML LF (213,448 lines, 15.25 MB). Owner decisions
 OD55-1 … OD55-10 at their defaults. Both platforms; one web-only release-note item (cloud versions open flat) kept OUTSIDE the ACCT markers so the
 account block hash stays sha384-bje9GPPG… (unchanged from 5.3); no accounts code, no server change, no DB migration.
 
@@ -34,13 +34,13 @@ account block hash stays sha384-bje9GPPG… (unchanged from 5.3); no accounts co
   machine noise as 5.2 / 5.3, no simulator file changed); wts3d-test 147/149 (LF); help-shots --check ok; build-user-guide --check ok; publish-site
   --check ok (238 files); ux-layout-check --web 137 checks ok; perf-budget ok; rebuild-check ok; server tests 286/286; build-live + --check ok (306 files).
 
-- 5.5/L1 time & cost (branch `v55/L1`): `WTS_testcost` engine (49-calc-testcost.js — triangular step durations, seeded P10 / P50 / P90 through
+- **5.5/L1 — Time & cost** (lane branch `v55/L1`, merged): `WTS_testcost` engine (49-calc-testcost.js — triangular step durations, seeded P10 / P50 / P90 through
   `PRiSM_rng` and the new shared `PRiSM_percentile` alias in 05, paired concept comparison, plan hand-off, actuals per W0-C1, cost to date / EAC),
   the "⑦ Programme & cost" card on the Test Data Sheet (49-calc-testcost-ui.js through the new `WTS_testlog_ext` mount) and "Cost this programme"
   in PRiSM → Tools → Test programme (+ report section `testcost`); fixture cost 175,587.5 and every §5.5-5 pin reproduced; all methods assumptions
   (D17); no money ships (OD55-2). Record: docs/V5X-PLAN.md §5.5-12 "5.5/L1". Tests testcost-engine / -plan / -ui (36).
 
-- **5.5/L2 — Hierarchy + per-event audit** (branch `v55/L2`, docs/V5X-PLAN.md §5.5-6, lane record in §5.5-12): `29-multiwell.js` keeps a
+- **5.5/L2 — Hierarchy + per-event audit** (lane branch `v55/L2`, merged; docs/V5X-PLAN.md §5.5-6, lane record in §5.5-12): `29-multiwell.js` keeps a
   field / pad tree in the one well registry (`wts_wells.tree` {next, nodes} and `parent` on each well entry, written only once a field or pad
   exists, so flat projects stay byte-equal to 5.3 — H1, against the frozen 5.3 copy), node API `tree / addNode / renameNode / removeNode / move /
   siblings / groupByClientField`, monotonic node ids (H5), Client & Well Info field sync on a move (H8), header switcher `<optgroup>`s, a "Fields
@@ -49,13 +49,13 @@ account block hash stays sha384-bje9GPPG… (unchanged from 5.3); no accounts co
   `list({kind})`; every data-changing well action is one journal entry naming node kind, name and id (switches are not journalled). Tests
   wells-tree (10), wells-audit (7), wells-compat (4); audit AJ3 now accepts the three new kinds. Recorded limitation: the 5.0 cloud split
   (67-cloud-sync, accounts) keeps id / name / created per well, so a cloud version carries no grouping and opens flat.
-- **5.5/L3 Calculation API + Explain** (branch v55/L3; docs/V5X-PLAN.md §5.5-6, record §5.5-12 "Lane 5.5/L3"): `WTS_calcApi` (49-calc-api.js) — the
-  documented `wts-cases` v1 case file (docs/CASE-FORMAT.md), an allow-list over gradient / wellkill / flareghg / h2sroe / testcost (testcost answers
-  MISSING_ENGINE until 5.5/L1), unit objects converted by category with gas-basis quantities imperial only, results `wts-results` with SHA-256 hashes at 6
-  significant figures over numbers only; the "Batch run from a case file" card on Wells (49-calc-batch-ui.js, .json / .csv / .xlsx, journal kind `batch`
-  once 5.5/L2 lands); "Explain this result" (49-calc-explain.js, header button "Why?" by v55-host-patch E1 / E2, four listeners, X-HAS / X-NUM, Build-up
-  findings through the review's own evidence check); iOS safe-area rule section 13. Tests calcapi-engine (11), calcapi-batch (5), explain (8). Open for
-  the integrator: the wells guide must document the six Batch-card controls (help-content), int-v5 IV1 waits for 5.5/L1.
+- **5.5/L3 — Calculation API + Explain** (lane branch `v55/L3`, merged; docs/V5X-PLAN.md §5.5-6, record §5.5-12 "Lane 5.5/L3"): `WTS_calcApi` (49-calc-api.js) — the
+  documented `wts-cases` v1 case file (docs/CASE-FORMAT.md), an allow-list over gradient / wellkill / flareghg / h2sroe / testcost (testcost runs through
+  WTS_testcost_compute since the merge), unit objects converted by category with gas-basis quantities imperial only, results `wts-results` with SHA-256 hashes at 6
+  significant figures over numbers only; the "Batch run from a case file" card on Wells (49-calc-batch-ui.js, .json / .csv / .xlsx, one journal entry of kind
+  `batch` per run); "Explain this result" (49-calc-explain.js, header button "Why?" by v55-host-patch E1 / E2, four listeners, X-HAS / X-NUM, Build-up
+  findings through the review's own evidence check); iOS safe-area rule section 13. Tests calcapi-engine (11), calcapi-batch (5), explain (8). The wells
+  guide documents the Batch card at the integration (help-content green); int-v5 IV1 green once all three lanes merged.
 
 ---
 
