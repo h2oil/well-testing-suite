@@ -7,8 +7,9 @@
 //   R3 a target behind the start: the check carries kind 'turn' and the card says "a turn of N° would be needed", not a length
 //   R4 Scan offset wells refuses a reference with no slot (NO_SLOT), with no datum elevation on RKB (NO_DATUM) and with DATUM_CHANGED: ✗ with
 //      the reason, no ladder tab; with the slot and elevation the scan runs
-//   R5 Keep targets in place after a datum-type change keeps z = TVD − Z_d: RKB (80 ft) → GL entered as 50 ft moves the target −30 ft and writes
-//      the slot elevation; with no answer the targets stay and the warning stays; RKB → MSL moves −80 ft and sets the elevation 0
+//   R5 Keep targets in place after a datum-type change keeps z = TVD − Z_d, both elevations asked for (the old one offered from the slot; MSL = 0):
+//      RKB 80 → GL 50 moves −30 and writes the slot elevation; no answer → nothing moved, warning kept; GL → MSL −50; RKB → MSL after the
+//      elevation was already set to 0 still asks for the old one (−80)
 //   R6 a blank datum offset: a template plan shows no DATUM_CHANGED but the ✓ line
 //   R7 an MSL well with a slot elevation (✗ DATUM_MISMATCH) is not adopted: survey unchanged, no journal entry
 //   R8 a unit switch with the card open rebuilds the captions (m, no ft lengths); the plan CSV follows the unit system (DLS stays °/100 ft)
@@ -109,7 +110,8 @@ module.exports = [
       open(app); exampleNoSurvey(app);
       const off = { v: 1, survey: [], strings: [], restrictions: [], geo: [], flowline: [], plan: { v: 1, tie: { md: 0, inc: 0, azi: 0 }, legs: [], targets: [], datumAt: { datum: 'RKB', datumOffset_ft: 0 }, slot: { n_ft: 1000, e_ft: 1000, datumElev_ft: 300 }, unc: null, adopted: null } };
       W.WTS_wellperf_ext.plan._test.wells(app.toWin([{ id: 'w1', name: 'This well', active: true, keys: {} },
-        { id: 'w2', name: 'Offset A', keys: { wts_wellperf_model: JSON.stringify(off), wts_page_wellperf: JSON.stringify({ f: { wp_midPerf: '5000' } }) } }]));
+        { id: 'w2', name: 'Offset A', keys: { wts_wellperf_model: JSON.stringify(off), wts_page_wellperf: JSON.stringify({ f: { wp_midPerf: '5000' } }) } },
+        { id: 'w3', name: 'Planned B', keys: { wts_wellperf_model: JSON.stringify(Object.assign({}, off, { plan: Object.assign({}, off.plan, { slot: { n_ft: 2000, e_ft: 0, datumElev_ft: 300 }, legs: [{ type: 'hold', toMd: 1500 }, { type: 'toTarget', target: 'T', dls: 3 }], targets: [{ id: 'T', n_ft: 1500, e_ft: 0, tvd_ft: 5000, r_ft: 0 }] }) })), wts_page_wellperf: JSON.stringify({ f: { wp_midPerf: '5000' } }) } }]));
       const S = () => W.WTS_wellperf_ext.plan._test.state();
       put(app, BH(null)); act(app, 'wpv_pl_scan');
       assert.ok(S().scan && !S().scan.ok && S().scan.code === 'NO_SLOT' && /NO_SLOT: enter this well's slot/.test(rbox(app)), 'NO_SLOT: ' + rbox(app).slice(rbox(app).indexOf('Offset wells'), rbox(app).indexOf('Offset wells') + 160));
@@ -123,37 +125,48 @@ module.exports = [
       const row = S().scan.sep.rows.find((x) => x.id === 'w2');
       assert.ok(row && row.ccMin_ft > 0 && row.ccMin_ft < 1414.3, 'a distance: ' + (row && row.ccMin_ft));
       assert.ok(app.find('[data-act="wpv_pl_tab"][data-tab3="ladder"]'), 'ladder tab');
+      assert.ok(/Planned B \(plan\)/.test(rbox(app)) && /screened on its designed plan/.test(rbox(app)), 'planned offset marked (plan)');
     },
   },
   {
-    name: 'R5 Keep targets in place after RKB → GL (50 ft entered) moves the target −30 ft and writes the elevation; no answer → nothing moved, warning kept; RKB → MSL −80 ft',
-    wp: WP, opts: { prompt: '50' },
+    name: 'R5 Keep targets in place across datum types keeps z = TVD − Z_d: RKB 80 → GL 50 moves −30; no answer → nothing moved, warning kept; GL → MSL −50; MSL with the elevation already set to 0 still asks for the old one (−80)',
+    wp: WP,
     run(app, assert) {
       const W = app.win; built(W, assert);
       open(app); exampleNoSurvey(app);
+      const asked = [];
+      let answers = {};
+      W.prompt = (m, d) => { asked.push([String(m), d]); const k = /of the old/.test(m) ? 'old' : 'new'; return k in answers ? answers[k] : null; };
       chg(app, 'wp_datum', 'RKB'); chg(app, 'wp_datumOff', 0);
       put(app, BH({ n_ft: 0, e_ft: 0, datumElev_ft: 80 }));
       chg(app, 'wp_datum', 'GL');
       assert.ok(/DATUM_CHANGED/.test(rbox(app)), 'DATUM_CHANGED shown');
-      act(app, 'wpv_pl_datum_keep');
+      answers = { old: '80', new: '50' }; act(app, 'wpv_pl_datum_keep');
       let pl = M(app).plan;
+      assert.ok(asked.length === 2 && /old RKB datum/.test(asked[0][0]) && asked[0][1] === '80' && /new GL datum/.test(asked[1][0]), 'both elevations asked, the old one offered from the slot: ' + JSON.stringify(asked));
       assert.ok(Math.abs(pl.targets[0].tvd_ft - 8970) < 1e-9, 'TVD 9,000 + (50 − 80): ' + pl.targets[0].tvd_ft);
       assert.strictEqual(pl.slot.datumElev_ft, 50, 'slot elevation of the new datum');
       assert.deepStrictEqual(J(pl.datumAt), { datum: 'GL', datumOffset_ft: 0 });
       assert.ok(!/DATUM_CHANGED/.test(rbox(app)) && /Targets moved by -?−?30/.test(app.el('wpv_pl_msg').textContent), 'cleared, message: ' + app.el('wpv_pl_msg').textContent);
       // no answer: nothing moves, the warning stays
-      W.prompt = () => null;
-      chg(app, 'wp_datum', 'RKB');
-      act(app, 'wpv_pl_datum_keep');
+      answers = {}; chg(app, 'wp_datum', 'RKB'); act(app, 'wpv_pl_datum_keep');
       pl = M(app).plan;
       assert.ok(Math.abs(pl.targets[0].tvd_ft - 8970) < 1e-9 && pl.datumAt.datum === 'GL' && pl.slot.datumElev_ft === 50, 'unchanged');
-      assert.ok(/DATUM_CHANGED/.test(rbox(app)) && /⚠ Enter the elevation of the new RKB datum/.test(app.el('wpv_pl_msg').textContent), 'warning kept: ' + app.el('wpv_pl_msg').textContent);
-      // GL (50) → MSL: z kept with Z_d 0, elevation 0
+      assert.ok(/DATUM_CHANGED/.test(rbox(app)) && /⚠ Enter the elevation of the old GL datum/.test(app.el('wpv_pl_msg').textContent), 'warning kept: ' + app.el('wpv_pl_msg').textContent);
+      // GL (50) → MSL: z kept with Z_d 0, elevation 0; the MSL ✗ points to Keep first
       chg(app, 'wp_datum', 'MSL');
-      act(app, 'wpv_pl_datum_keep');
+      assert.ok(/✗ DATUM_MISMATCH[^✓⚠✗]*Keep targets in place" first/.test(rbox(app)), 'MISMATCH points to Keep: ' + rbox(app).slice(0, 400));
+      answers = { old: '50' }; act(app, 'wpv_pl_datum_keep');
       pl = M(app).plan;
       assert.ok(Math.abs(pl.targets[0].tvd_ft - 8920) < 1e-9 && pl.slot.datumElev_ft === 0 && pl.datumAt.datum === 'MSL', 'MSL: ' + JSON.stringify(J(pl.slot)) + ' ' + pl.targets[0].tvd_ft);
       assert.ok(!/DATUM_/.test(rbox(app)), 'no datum line: ' + rbox(app).slice(0, 200));
+      // RKB 80 → MSL, the user first sets the elevation to 0 (as the ✗ line said before Keep): the old elevation is still asked for, not taken as 0
+      put(app, BH({ n_ft: 0, e_ft: 0, datumElev_ft: 80 }, { datum: 'RKB', datumOffset_ft: 0 }));
+      chg(app, 'wpv_pl_elev', 0);
+      asked.length = 0; answers = { old: '80' }; act(app, 'wpv_pl_datum_keep');
+      pl = M(app).plan;
+      assert.ok(asked.length === 1 && asked[0][1] === '0', 'old elevation asked (offered 0): ' + JSON.stringify(asked));
+      assert.ok(Math.abs(pl.targets[0].tvd_ft - 8920) < 1e-9 && pl.datumAt.datum === 'MSL', 'moved −80: ' + pl.targets[0].tvd_ft);
     },
   },
   {

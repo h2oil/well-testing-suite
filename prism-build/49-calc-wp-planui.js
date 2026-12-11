@@ -80,8 +80,9 @@
     }
     function _datumState(M, plan) {
         var d = _datum(M), at = plan && plan.datumAt, slot = plan && plan.slot, out = [];
-        if (d.datum === 'MSL' && slot && _fin(slot.datumElev_ft) && slot.datumElev_ft !== 0) out.push({ code: 'DATUM_MISMATCH', st: 'fail', t: '✗ DATUM_MISMATCH: the depth datum is mean sea level but the slot gives a datum elevation of ' + _len(P(), slot.datumElev_ft, 1) + ' — set the elevation to 0 or change the datum.' });
-        if (at && (at.datum !== d.datum || (_num(at.datumOffset_ft) || 0) !== (_num(d.datumOffset_ft) || 0))) out.push({ code: 'DATUM_CHANGED', st: 'warn', t: '⚠ DATUM_CHANGED: the targets were entered below ' + at.datum + (_fin(at.datumOffset_ft) ? ' (offset ' + _len(P(), at.datumOffset_ft, 1) + ')' : '') + '; the well now uses ' + d.datum + (_fin(d.datumOffset_ft) ? ' (offset ' + _len(P(), d.datumOffset_ft, 1) + ')' : '') + '. The targets are not moved until you choose "Keep targets in place".' });
+        var chg = at && (at.datum !== d.datum || (_num(at.datumOffset_ft) || 0) !== (_num(d.datumOffset_ft) || 0));
+        if (d.datum === 'MSL' && slot && _fin(slot.datumElev_ft) && slot.datumElev_ft !== 0) out.push({ code: 'DATUM_MISMATCH', st: 'fail', t: '✗ DATUM_MISMATCH: the depth datum is mean sea level but the slot gives a datum elevation of ' + _len(P(), slot.datumElev_ft, 1) + (chg ? ' — choose "Keep targets in place" first (it moves the targets and sets the elevation to 0), or change the datum back.' : ' — set the elevation to 0 or change the datum.') });
+        if (chg) out.push({ code: 'DATUM_CHANGED', st: 'warn', t: '⚠ DATUM_CHANGED: the targets were entered below ' + at.datum + (_fin(at.datumOffset_ft) ? ' (offset ' + _len(P(), at.datumOffset_ft, 1) + ')' : '') + '; the well now uses ' + d.datum + (_fin(d.datumOffset_ft) ? ' (offset ' + _len(P(), d.datumOffset_ft, 1) + ')' : '') + '. The targets are not moved until you choose "Keep targets in place".' });
         return out;
     }
     function _chip(M, plan) {
@@ -215,9 +216,11 @@
         if (rows.length) h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>Well</th><th>Closest centre-to-centre (' + _esc(_lab(p, 'length', 'ft')) + ')</th><th>At MD</th><th>Offset MD</th><th>SF min</th><th>Verdict</th></tr></thead><tbody>' +
             rows.map(function (x) {
                 var sf = _fin(x.sfMin) ? x.sfMin : null, v = sf == null ? 'centre-to-centre only' : (sf < 1 ? '✗ ellipses overlap' : (sf < r.sfWarn ? '⚠ below ' + _f(p, r.sfWarn, 2) : '✓'));
-                return '<tr><td>' + _esc(x.name || x.id) + (x.uncFrom === 'ref' ? ' *' : '') + '</td><td class="num">' + _f(p, _dv(p, x.ccMin_ft, 'length'), 1) + '</td><td class="num">' + _f(p, _dv(p, x.atMd, 'length'), 0) + '</td><td class="num">' + _f(p, _dv(p, x.offMd, 'length'), 0) + '</td><td class="num">' + (sf == null ? '—' : _f(p, sf, 2)) + '</td><td>' + _esc(v) + '</td></tr>';
+                var src = ((r.off && r.off.wells) || []).filter(function (w) { return w.id === x.id; })[0];
+                return '<tr><td>' + _esc(x.name || x.id) + (src && src.source === 'plan' ? ' (plan)' : '') + (x.uncFrom === 'ref' ? ' *' : '') + '</td><td class="num">' + _f(p, _dv(p, x.ccMin_ft, 'length'), 1) + '</td><td class="num">' + _f(p, _dv(p, x.atMd, 'length'), 0) + '</td><td class="num">' + _f(p, _dv(p, x.offMd, 'length'), 0) + '</td><td class="num">' + (sf == null ? '—' : _f(p, sf, 2)) + '</td><td>' + _esc(v) + '</td></tr>';
             }).join('') + '</tbody></table></div>';
         else h += _vline(p, 'info', 'ℹ No offset well with a slot and a survey (or a depth) was found.');
+        if (((r.off && r.off.wells) || []).some(function (w) { return w.source === 'plan'; })) h += _vline(p, 'info', 'ℹ (plan) the well has no survey: screened on its designed plan');
         if (rows.some(function (x) { return x.uncFrom === 'ref'; })) h += _vline(p, 'info', 'ℹ * offset uncertainty taken from this well\'s inputs (UNC_FROM_REF)');
         ((r.sep && r.sep.warnings) || []).forEach(function (w) { if (w && w.code === 'UNC_INPUTS') h += _vline(p, 'warn', '⚠ UNC_INPUTS: ' + w.msg); });
         (r.excluded || []).forEach(function (x) { h += _vline(p, 'info', 'ℹ ' + (x.name || x.id) + ' not scanned: ' + x.code); });
@@ -412,7 +415,7 @@
         if (!slot || !_fin(_num(slot.n_ft)) || !_fin(_num(slot.e_ft))) return { code: 'NO_SLOT', t: 'NO_SLOT: enter this well\'s slot (north / east) and its depth-datum elevation before scanning offset wells.' };
         if (d.datum !== 'MSL' && !_fin(_num(slot.datumElev_ft))) return { code: 'NO_DATUM', t: 'NO_DATUM: enter the elevation of the ' + d.datum + ' datum above MSL in the slot before scanning offset wells.' };
         var bad = _datumState(M, pl)[0];
-        if (bad) return { code: bad.code, t: bad.code + (bad.code === 'DATUM_CHANGED' ? ': the targets were entered below another datum — choose "Keep targets in place" (or set the datum back) before scanning.' : ': set the slot elevation to 0 or change the datum before scanning.') };
+        if (bad) return { code: bad.code, t: bad.code + (bad.code === 'DATUM_CHANGED' || _datumState(M, pl).length > 1 ? ': the targets were entered below another datum — choose "Keep targets in place" (or set the datum back) before scanning.' : ': set the slot elevation to 0 or change the datum before scanning.') };
         return null;
     }
     function _csvLines() {
@@ -570,15 +573,18 @@
         if (at.datum === d.datum) dd = (_num(d.datumOffset_ft) || 0) - (_num(at.datumOffset_ft) || 0);
         else {
             var slot = pl.slot;
-            if (!slot) { say('warn', '⚠ Enter the slot and the elevation of the ' + at.datum + ' datum above MSL first: the targets cannot be moved to ' + d.datum + ' without them.'); return; }
-            var zOld = at.datum === 'MSL' ? 0 : _num(slot.datumElev_ft);
-            if (!_fin(zOld)) { say('warn', '⚠ Enter the elevation of the ' + at.datum + ' datum above MSL in the slot first: the targets cannot be moved without it.'); return; }
-            var zNew = null;
-            if (d.datum === 'MSL') zNew = 0;
-            else if (typeof G.prompt === 'function') {
-                var ans = G.prompt('Elevation of the new ' + d.datum + ' datum above MSL in the slot (' + _lab(p, 'length', 'ft') + '). The targets keep their depth below MSL.', '');
-                var zv = _num(ans); if (_fin(zv)) zNew = _fromD(p, zv, 'length');
-            }
+            if (!slot) { say('warn', '⚠ Enter the slot first: the targets cannot be moved to ' + d.datum + ' without it.'); return; }
+            // both elevations are asked for (the old one offered from the slot, which the card may already have told the user to change), so
+            // a shift is never taken silently from a field edited meanwhile; MSL is 0 and not asked
+            var ul = _lab(p, 'length', 'ft'), ask = function (which, dn, def) {
+                if (dn === 'MSL') return 0;
+                if (typeof G.prompt !== 'function') return null;
+                var ans = G.prompt('Elevation of the ' + which + ' ' + dn + ' datum above MSL in the slot (' + ul + '). The targets keep their depth below MSL.', _fin(def) ? _show(_dv(p, def, 'length')) : '');
+                var zv = _num(ans); return _fin(zv) ? _fromD(p, zv, 'length') : null;
+            };
+            var zOld = ask('old', at.datum, _num(slot.datumElev_ft));
+            if (!_fin(zOld)) { say('warn', '⚠ Enter the elevation of the old ' + at.datum + ' datum first: the targets were not moved.'); return; }
+            var zNew = ask('new', d.datum, null);
             if (!_fin(zNew)) { say('warn', '⚠ Enter the elevation of the new ' + d.datum + ' datum first: the targets were not moved.'); return; }
             dd = zNew - zOld; newElev = zNew;
         }
