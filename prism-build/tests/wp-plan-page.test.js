@@ -19,6 +19,10 @@
 //   PG9 Metric and decimal comma: lengths in m, DLS also in °/30 m; numbers with a decimal comma; a Metric target edit is stored in ft
 //   PG10 report and autosave: collectPageReport carries the rbox and the wp_pl_* inputs; wts_page_wellperf keeps wp_pl_* and no wpv_pl_*;
 //        marks() EOB ticks and targets() reach the schematic after adopting
+//   PG11 a keyboard nudge of a target is written at once (a blur sends no 'end'), and the card stays live (a later scalar edit re-designs)
+//   PG12 3D after leaving the page and coming back: the old view is disposed (no stale handle), Show 3D mounts a new one into the new host
+//   PG13 Metric: wp_pl_step / wp_pl_od are tagged by the page (UNITS), so after a reload in Metric the canonical 100 ft step stays 100 ft (shown
+//        as 30.48 m) and a typed 15 m is stored as 49.21 ft
 'use strict';
 
 const path = require('path');
@@ -291,6 +295,59 @@ module.exports = [
       assert.deepStrictEqual(J(W.WTS_wellperf_ext.plan.marks().map((x) => [x.kind, x.label])), [['tick', 'EOB']], 'marks: EOB only (KOP from o.deviation): ' + JSON.stringify(W.WTS_wellperf_ext.plan.marks()));
       const csv = W.WTS_wellperf_ext.plan.csv();
       assert.ok(csv.length === 1 && /^Well path plan\nQuantity,Number,Unit\nPlan TD MD,9638\.4/.test(csv[0]), 'csv: ' + csv[0].slice(0, 80));
+    },
+  },
+  {
+    name: 'PG11 a keyboard nudge of a target is written at once and the card stays live (a later scalar edit re-designs)',
+    wp: WP, opts: OPTS(),
+    run(app, assert) {
+      open(app); put(app, PLAN_F1());
+      const cv = app.el('wpv_pl_cv'), n0 = M(app).plan.targets[0].n_ft;
+      app.key(cv, ']'); app.key(cv, 'ArrowUp'); app.flush(60);
+      const n1 = M(app).plan.targets[0].n_ft;
+      assert.ok(n1 > n0, 'written at once: ' + n0 + ' → ' + n1);
+      assert.strictEqual(app.win.WTS_wellperf_ext.plan._test.state().dragging, false, 'not left in a drag');
+      app.fire(cv, 'blur'); chg(app, 'wp_pl_dlsMax', 2.5);
+      assert.ok(/DLS_OVER/.test(rbox(app)), 'the card re-designs after the nudge: ' + rbox(app).slice(0, 200));
+    },
+  },
+  {
+    name: 'PG12 3D after leaving the page and coming back: the old view disposed, Show 3D mounts into the new host',
+    wp: WP, opts: OPTS(),
+    run(app, assert) {
+      open(app); put(app, PLAN_F1());
+      const S = app.win.WTS_wellperf_ext.plan._test.state();
+      act(app, 'wpv_pl_3d');
+      const d1 = S.d3, h1 = app.el('wpv_pl_3dhost');
+      assert.ok(d1 && h1.querySelector('canvas'), '3D shown');
+      let disposed = false; const dz = d1.dispose; d1.dispose = function () { disposed = true; return dz.apply(this, arguments); };
+      app.hook.nav('home'); app.flush(20); app.hook.nav('wellperf'); app.flush(80);
+      assert.ok(disposed, 'the old view was disposed by the page render');
+      assert.ok(S.d3 !== d1, 'no stale handle');
+      const h2 = app.el('wpv_pl_3dhost');
+      assert.ok(h2 && h2 !== h1, 'a new host');
+      if (!S.d3) act(app, 'wpv_pl_3d');
+      assert.ok(S.d3 && h2.querySelector('canvas'), 'Show 3D mounts into the new host');
+    },
+  },
+  {
+    name: 'PG13 Metric: wp_pl_step / wp_pl_od tagged by the page; after a reload in Metric 100 ft stays 100 ft (30.48 m shown); 15 m typed → 49.21 ft',
+    wp: WP, opts: OPTS(),
+    run(app, assert) {
+      open(app); put(app, PLAN_F1());
+      app.win.WTS_units.setSystem('metric'); app.flush(60);
+      if (typeof app.win.__flushPageState === 'function') app.win.__flushPageState(false);
+      app.hook.nav('home'); app.flush(3000);
+      const b = app.reload(); try {
+        b.hook.nav('home'); b.flush(10); b.hook.nav('wellperf'); b.flush(100);
+        assert.strictEqual(b.win.WTS_units.getSystem(), 'metric', 'Metric after the reload');
+        const e = b.el('wp_pl_step');
+        assert.ok(e && (e.getAttribute('data-wts-unit-cat') === 'length' || (e.dataset && e.dataset.wtsUnitCat === 'length')), 'tagged length');
+        assert.ok(Math.abs(parseFloat(String(e.value).replace(',', '.')) - 30.48) < 1e-6, 'shown 30.48 m: ' + e.value);
+        assert.ok(Math.abs(b.win.WTS_wellperf_page.ui().ST.M.planOpts.step - 100) < 1e-9, 'canonical 100 ft: ' + b.win.WTS_wellperf_page.ui().ST.M.planOpts.step);
+        e.value = '15'; b.fire(e, 'change'); b.flush(40);
+        assert.ok(Math.abs(b.win.WTS_wellperf_page.ui().ST.M.planOpts.step - 15 / 0.3048) < 1e-6, 'typed 15 m → ft: ' + b.win.WTS_wellperf_page.ui().ST.M.planOpts.step);
+      } finally { if (b.dispose) b.dispose(); }
     },
   },
 ];
