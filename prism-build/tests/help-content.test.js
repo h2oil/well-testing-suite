@@ -29,8 +29,8 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 25.44, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 69.47, '48-calc-help-livedata.js': 16.03,
+  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 25.86, '48-calc-help-overview.js': 10.57,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.13, '48-calc-help-livedata.js': 16.03,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 11.98, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.75,
 };
@@ -125,7 +125,12 @@ const CAPS = {
 // testlog guide step ⑦ Programme & cost (welltest, measured 42,868), the wells guide fields and pads + Batch run (overview, measured 10,569)
 // and the Why? line + one FAQ entry (start, measured 25,432); per-file caps to the measured sizes; SUM_CAP 401.53 → 402.98 kB (measured
 // 402,978), GZIP_CAP 139.4 → 139.92 kB (measured 139,917 after the shot re-take). Below the plan estimate (+2.3 / +1.1 kB). Images cap unchanged (8.27 MB).
-const SUM_CAP = 402.98 * KB, GZIP_CAP = 139.92 * KB;
+// 5.4 (owner decision P-O1, docs/V5X-PLAN.md section 5.4 §12, §15 integration record: raise by the measured need, no shots): the wellperf
+// part "Well path plan" (production, measured 71,126) and the task "Plan a deviated well" (start, measured 25,854; the task limit 10–21 →
+// 10–22, Wave-0 flag); per-file caps to the measured sizes; SUM_CAP 402.98 → 405.06 kB (measured 405,057), GZIP_CAP 139.92 → 140.73 kB
+// (measured 140,722); serialised guide cap wellperf 23.9 → 25.5 kB (measured 26,107 B). The guide cap and the task limit are not named by
+// P-O1: raised by the measured need under the same default, owner sign-off pending (as O53-1). Images cap unchanged (8.27 MB).
+const SUM_CAP = 405.06 * KB, GZIP_CAP = 140.73 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -138,7 +143,7 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 23.9, wellkill: 6.54 };   // 5.3 (O53-1): measured 24,459 / 6,693 B
+const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54 };   // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js'] };
 const SEC_KEYS = ['top', 'what', 'when', 'steps', 'inputs', 'results', 'example', 'tips', 'refs', 'related'];
@@ -593,7 +598,7 @@ function otherIssues(C, ctx) {
     if (size(t) > 1024) out.push(w + ': over 1 kB');
     (t.steps || []).forEach((s, j) => { if (s.route && !ctx.routes.has(s.route)) out.push(w + '.steps[' + j + ']: route ' + s.route + ' is not live'); });
   });
-  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 21)) out.push('tasks: 10–21 "How do I…" tasks expected');
+  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 22)) out.push('tasks: 10–22 "How do I…" tasks expected');
   const CK = new Set((C.COURSES || [['sim'], ['wellperf']]).map((c) => c[0]));
   (C.course || []).forEach((x, i) => {
     if (size(x) > 4096) out.push('course[' + i + ']: over 4 kB');

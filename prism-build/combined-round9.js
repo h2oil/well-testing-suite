@@ -9902,7 +9902,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v5.1', reviewedSrc: 'cee20e41', units: 'field',
+  route: 'prism', reviewed: 'v5.4', reviewedSrc: 'a3ed9361', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -10040,7 +10040,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v5.1', reviewedSrc: '246f4795', units: 'dual',
+  route: 'wellperf', reviewed: 'v5.4', reviewedSrc: '60d91877', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -10064,7 +10064,7 @@ var wellperf = {
   W('Surface choke in line', 'choke', 'On'), W('Choke bean', 'bean', '32'), W('Wellhead pressure (fixed)', 'thp', null, 'No choke in line.'),
   W('Separator pressure', 'psep', '{{100|pressureG}}'), W('Target rate', 'tq', null, 'For Solve the design.'), W('Well', 'corr_well', 'Default for the fluid', 'Vertical lift correlation.'),
   inp('Wellhead rating', 'wpt_rate_wh', null, 'Checks the shut-in pressure.')],
-  notDocumented: [{ pattern: '^wpls_sys$|^wpl_|^wp_(sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc|cgr|wgr|tres|respb|ip_[A-Za-z]+|rvmode|pdew|emul\\w*)$|^wp_corr_(?!well$|line$)[a-z]+$|^wplt|^wp_gld_', why: 'details, export' },
+  notDocumented: [{ pattern: '^wpv?_pl_', why: 'Well path plan card (part plan)' }, { pattern: '^wpls_sys$|^wpl_|^wp_(sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc|cgr|wgr|tres|respb|ip_[A-Za-z]+|rvmode|pdew|emul\\w*)$|^wp_corr_(?!well$|line$)[a-z]+$|^wplt|^wp_gld_', why: 'details, export' },
   { pattern: '^wp_pastet_|^wpv_|^wpe_|^wpt_(rate_tht|beans)$|^wp_(go_welldyn(_k)?|path|datum|datumOff|perfTop|perfBot|surfT|thtMeas|heat|Ubasis|tprod|ke|alpha|dwb|lift|tamb|ckcorr|tkind|corr_line|mult_hl|mult_f|eroC|stepFt|refine|m_solve|notes|cksub|ckcd|ckrf|(gl|esp)_[a-z]+)$', why: 'defaults, options, studies' }],
   outputs: [o('KPI strip', 'Rate, BHP, THP, THT, drawdown, GOR, WC, loading, erosion and hydrate margins.'), o('Well', 'Section and plan view coloured by a property; hover for MD, TVD, p, T; click to edit.'),
   o('System — inflow and outflow', 'Curves, operating point, q_s, drag handles.'), o('Pressure-loss breakdown', 'Adds up to p̄r minus the separator pressure.'),
@@ -10123,6 +10123,7 @@ var wellperf = {
   'Enter the **Target liquid rate**, then **Size the stages** or **Frequency for this rate**.', '**Rate against frequency**: one solve per frequency (a Job); green inside the range, amber in down- or upthrust.'],
   inputs: [W('Gas separator efficiency', 'esp_sep', null, '0 = no rotary separator.'), W('Pump and motor OD', 'esp_od', '{{4|lengthSmall}}', 'The casing gap for the velocity past the motor.'), W('Motor power (base frequency)', 'esp_hp'),
   W('Motor voltage', 'esp_volt', null, 'Nameplate, for the motor-load check.'), W('Motor current', 'esp_amp', null, 'Nameplate.'), W('Cable', 'esp_awg', '#2', 'Copper; size for the voltage-drop check.'), W('Cable length', 'esp_clen', null, 'Blank = pump MD + {{100|length}}.')] },
+  { id: 'plan', title: 'Well path plan', what: ['The **Well path plan** card in ③ designs the path of this well: **Build-hold** or **S-well** starts a plan from a kick-off depth, a build rate and a target (north, east and TVD from the slot, below the well\'s depth datum). Legs: hold, curve, build to a target, S-curve. Drag a target on the plan view or the vertical section and the plan is designed again.', 'Checks: dogleg severity above the DLS limit (default 10; a second limit at the valves, pump and packer when entered), target missed, target inside the turn (with the smallest build rate that reaches it), not in the plane, tie-in below the survey. Tied to a survey station, the plan keeps the survey above it as it is. A plan with a ✗ is not used as the survey.', '**Use the plan as the survey** writes the planned stations into the survey table after a check against the strings, perforations and equipment depths; **Undo** brings the old survey back. Both are noted in the job journal. The adopted doglegs reach the bending term of [[integrity]] with no extra switch. **Compare survey to plan** shows the distance of each station. Targets keep the datum they were entered on: after a datum change **Keep targets in place** moves them. **Scan offset wells** gives the centre-to-centre distance to the other wells on the pad that have a slot (all wells with the box); with position uncertainty on (your coefficients) a separation factor — provisional screening, not an anti-collision approval. **Show 3D** draws the paths in 3D, or a flat view where 3D is not available.'] },
   { id: 'wcd', title: 'Open-flow rate', what: ['[[glossary#wcd|Worst-case discharge]]: **Run worst-case discharge** in ⑤ flows each path (tubing, annulus, open hole) with no choke or flowline, from the lowest stable exit pressure, sonic-checked for gas. Monte Carlo on the uncertain inputs: P90 / P50 / P10, a weighted rate, the sandface AOF as a bound. Provisional screening, not a regulatory figure; [[wellkill]] takes it for a [[glossary#dynkill|dynamic kill]].'] },
   { id: 'screen', title: 'Lift screening', what: ['**Lift screening** in ④ (provisional: indicative ranges after Brown (1982) and Clegg, Bucaram and Hein (1993); a screening aid, not a design). One matrix per solve: natural flow, gas lift, ESP, rod pump, progressing-cavity pump, jet pump and plunger lift against the well, deviation, dogleg and depth first. The pump-setting window (MD and TVD) is bracketed on the schematic.',
   '**Compare the lift rates**: natural flow, optimum gas lift at the ④ injection pressure (else the **Screening injection pressure**, blank = {{1000|pressureG}}) and ESP, with the **Pump potential at pwf**. Rod pump, PCP, jet pump and plunger lift are screened only (no rate model).'] }],
@@ -11105,7 +11106,11 @@ S('testlog', 'Log the periods of the test.', 'periods'),
 S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] },
 { id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
 S('wellperf', 'Run worst-case discharge in step ⑤.', 'rate per path'),
-S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] }];
+S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] },
+{ id: 'wplan', title: 'Plan a deviated well', purpose: 'Design the path to a target and use it as the survey.', steps: [
+S('wellperf', 'In ③ open Well path plan, Build-hold: kick-off, build rate, target; check the doglegs.', 'planned path'),
+S('wellperf', 'Use the plan as the survey; the solve and Well Dynamics follow.', 'survey'),
+S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },
