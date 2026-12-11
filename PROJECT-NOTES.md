@@ -27,7 +27,12 @@ Release: RELEASE_NOTES v5.6.1 "Help guides extended" (both platforms, no calcula
 lines and both VERSION_BASE copies 5.6.1. Round 9 rebuilt, user guide rebuilt, www synced; HTML LF. Gates: smoke 367/367, rebuild-check ok,
 help-shots --check ok, build-user-guide --check ok, publish-site --check ok; help-content 8/8, help-course 6/6, help-guide-sync 6/6, help-page 11/11,
 ios-native 5/5, sidebar-nav 9/9, app-version 1/1, acct-ios 10/10, acct-host 34/34; help-shots.test.js split (8 tests by --grep + help-shots.js
---check alone at 8192 MB). Full run: see below (pending at commit).
+--check alone at 8192 MB). Full run (after the review fix below): accept-test.js --html --integration --workers 1 at 8192 MB, 333 files,
+3283 unique tests, 3274 pass in one run of 30.5 min (1,832 s); the 9 failures are help-shots.test.js, whose worker is killed (SIGKILL, out of
+memory) inside a full run as recorded since 5.0 — run split: its 8 other tests by --grep 8/8 and help-shots.js --check alone at 8192 MB ok.
+Review fix: the Well Dynamics ✗ "The run stopped at" fix now says what the page does (49-calc-welldyn.js _onFail / _cont / _failNote: Continue
+from here resumes before the preceding event without it; with no event, change the settings and Reset); caps by the measured need: production
+71.37 → 71.46 kB (71,454), SUM_CAP 407.44 → 407.53 kB (407,522), GZIP_CAP 141.66 → 141.69 kB (141,687).
 
 ---
 

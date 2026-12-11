@@ -1338,4 +1338,4 @@ between files (§3.6), sum unchanged.
 Owner: "increase help guides where needed". Added from the sources: Live Data (Mini WellOS cumulative volumes, Alarms CSV, FLAT; Modbus gas base,
 flat-line, Live values, Reset totals; Historian Values in and the native .xlsx tick; both units notices corrected), Dispersion calm-wind / floor /
 mixing-height / not-assessed verdicts, Well Dynamics run-stopped and k·h verdicts, the metric Sm³ basis select. Caps raised by the measured need
-(§3.6 numbers in tests/help-content.test.js: SUM 407.44 kB, gzip 141.66 kB, historian guide 6.1 kB); no new shots (releasenotes re-taken).
+(§3.6 numbers in tests/help-content.test.js: SUM 407.53 kB, gzip 141.69 kB after the review fix, historian guide 6.1 kB); no new shots (releasenotes re-taken).
