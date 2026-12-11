@@ -221,12 +221,24 @@ module.exports = [
       assert.strictEqual(L.get(), null, 'no spread bound');
       assert.match(app.find('#mbc_tpl_msg').innerHTML, /Surge tank: 1 device "modbus-1", 6 tags added \(3 linked to app variables\)/);
       assert.ok(app.find('#mbc_tpl [data-act="tpl-undo"]'), 'Undo offered');
+      // review fix: the hint names the page's own start button (no 'Start polling' button exists)
+      const hint = app.find('#mbc_tpl_msg').innerHTML;
+      assert.ok(hint.indexOf('Press ▶ Start live monitor above') >= 0 && hint.indexOf('Start polling') < 0, 'hint names the real button');
+      assert.ok(app.find('#mbc_bar').innerHTML.indexOf('▶ Start live monitor') >= 0, 'the bar holds that button');
       app.click(app.find('#mbc_tpl [data-act="tpl-undo"]'));
       assert.strictEqual(app.storage.getItem('wts_modbus_config'), before, 'undone byte for byte');
       // back to the full template: its fields and defaults return
       app.change(app.find('#mbc_tpl select[data-f="key"]'), 'surgeGauge');
       assert.strictEqual(ctl.tpl.host, ''); assert.ok(app.find('#mbc_tpl input[data-f="factorA"]'), 'full template fields back');
       assert.match(app.find('#mbc_tpl').innerHTML, /Template — Surge tank with gauge tank and low gas skid/);
+      // review fix: the Mini WellOS banner button is 'Modbus templates…' (not the plain template's title) and opens the panel
+      app.hook.nav('wellos'); app.flush(10);
+      app.click(app.find('[data-act="src"][data-src="modbus"]')); app.flush(300);
+      const tb = app.find('#wos_banner [data-act="tpl"]');
+      assert.ok(tb, 'banner template button'); assert.strictEqual(tb.textContent, 'Modbus templates…');
+      assert.ok(!/Surge tank template/.test(app.find('#wos_banner').innerHTML), 'old label gone');
+      app.click(tb); app.flush(10);
+      assert.ok(app.find('#mbc_tpl select[data-f="key"]'), 'Templates panel open on the Modbus page');
       app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
       assert.strictEqual(app.consoleErrors().length, 0, 'no console errors');

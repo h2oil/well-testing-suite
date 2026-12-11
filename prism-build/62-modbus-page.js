@@ -809,7 +809,7 @@ function createController(root, n0) {
         reload();
         if (r.template === 'surgeTank') {
             tpl.html = '<span class="mb-q-good">✓ ' + esc(L.TEMPLATES.surgeTank.title) + ': 1 device "' + esc(r.deviceName) + '", ' + r.added.length + ' tags added (' + r.linked + ' linked to app variables)' + (r.replaced.length ? ', ' + r.replaced.length + ' replaced' : '') + '.</span> ' +
-                '<button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-undo">Undo template</button><div class="mb-hint">Undo is kept while this page stays open; Export JSON keeps a lasting copy of a configuration. Start polling here, or open Mini WellOS (Modbus data), to see the values.</div>';
+                '<button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-undo">Undo template</button><div class="mb-hint">Undo is kept while this page stays open; Export JSON keeps a lasting copy of a configuration. Press ▶ Start live monitor above, or open Mini WellOS (Modbus data), to see the values.</div>';
             renderTpl();
             return r;
         }

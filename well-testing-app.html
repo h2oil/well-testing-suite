@@ -208211,7 +208211,7 @@ function createController(root, n0) {
         reload();
         if (r.template === 'surgeTank') {
             tpl.html = '<span class="mb-q-good">✓ ' + esc(L.TEMPLATES.surgeTank.title) + ': 1 device "' + esc(r.deviceName) + '", ' + r.added.length + ' tags added (' + r.linked + ' linked to app variables)' + (r.replaced.length ? ', ' + r.replaced.length + ' replaced' : '') + '.</span> ' +
-                '<button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-undo">Undo template</button><div class="mb-hint">Undo is kept while this page stays open; Export JSON keeps a lasting copy of a configuration. Start polling here, or open Mini WellOS (Modbus data), to see the values.</div>';
+                '<button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-undo">Undo template</button><div class="mb-hint">Undo is kept while this page stays open; Export JSON keeps a lasting copy of a configuration. Press ▶ Start live monitor above, or open Mini WellOS (Modbus data), to see the values.</div>';
             renderTpl();
             return r;
         }
@@ -209149,7 +209149,7 @@ function createController(root) {
         var cfg = M.getConfig();
         if (u.source === 'modbus' && !cfg.tags.some(function (t) { return !!t.link; })) {
             b.innerHTML = '<div class="wos-banner">No Modbus tags are linked to app variables yet. <button class="btn btn-primary wos-btn" data-act="demo">Use the Modbus simulator demo</button><button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Open Modbus config</button>' +
-                (G.WTS_liveSpread ? '<button class="btn btn-secondary wos-btn" data-act="tpl">Surge tank template…</button>' : '') + '</div>';
+                (G.WTS_liveSpread ? '<button class="btn btn-secondary wos-btn" data-act="tpl" title="Open the Modbus page Templates (Surge tank, or Surge tank with gauge tank and low gas skid)">Modbus templates…</button>' : '') + '</div>';
         } else b.innerHTML = '';
     }
     function renderComms() {
