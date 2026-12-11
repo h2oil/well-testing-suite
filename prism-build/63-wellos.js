@@ -413,7 +413,7 @@ function createController(root) {
         var cfg = M.getConfig();
         if (u.source === 'modbus' && !cfg.tags.some(function (t) { return !!t.link; })) {
             b.innerHTML = '<div class="wos-banner">No Modbus tags are linked to app variables yet. <button class="btn btn-primary wos-btn" data-act="demo">Use the Modbus simulator demo</button><button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Open Modbus config</button>' +
-                (G.WTS_liveSpread ? '<button class="btn btn-secondary wos-btn" data-act="tpl">Surge tank template…</button>' : '') + '</div>';
+                (G.WTS_liveSpread ? '<button class="btn btn-secondary wos-btn" data-act="tpl" title="Open the Modbus page Templates (Surge tank, or Surge tank with gauge tank and low gas skid)">Modbus templates…</button>' : '') + '</div>';
         } else b.innerHTML = '';
     }
     function renderComms() {

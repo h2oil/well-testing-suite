@@ -5,6 +5,34 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-11 — v5.6.2: Surge tank Modbus template
+
+Owner request: "call it surge tank template - leave the full one also … leave in the normal template which is already in the miniwellos
+modbus too - just add a new template to load". Branch mbd/int on a96cc92 (5.6.1 + CI budget fixes). Code (6d7f8e4, review fixes fced06c):
+TEMPLATES.surgeTank in 61-modbus-surge.js — the plain "Surge tank" template, the WellOS data sources map: one Modbus TCP server modbus-1
+(192.168.1.210:502, unit 1, 1 s poll), six Float32 CDAB (low word first) holding registers WHP 40003, WHT 40005, STP 40007, STT 40009,
+STD 40011, ANNP 40015 (1-based; psig / °C / inH2O), links WHP → whp, WHT → wht, STP → surge_p; tags only (no deriver, no spread binding,
+no demo device). build() / apply() / undo() take opts.template ('surgeGauge' default | 'surgeTank'). 62-modbus-page: Templates… template
+select and the plain panel (same apply modes, prefix, preview and Undo); 63-wellos: the banner button is "Modbus templates…". The full
+template "Surge tank with gauge tank and low gas skid", defaultConfig and the demo set-up are unchanged (A/B pins against the frozen 5.6.1
+files tests/_st6-frozen/61-modbus-surge-v561.js and 62-modbus-page-v561.js, never edit). Tests livedata-st6 ST1–ST5.
+Release: RELEASE_NOTES v5.6.2 "Surge tank Modbus template" (one new item, both platforms, and the Version item), #appVersionLabel fallback,
+both MARKETING_VERSION lines and both VERSION_BASE copies 5.6.2.
+Help (owner 2026-12-11 "increase help guides where needed", caps by the measured need): the Modbus Templates part describes the plain
+template (six channels, registers, word order, units, links; tags only, no Spread view) and gets back the full template's point list that
+6d7f8e4 had trimmed; the Mini WellOS Spread step and the surgetank task name the full template (the plain one is now the exact title
+"Surge tank"); wellos / modbus re-reviewed v5.6.2 (reviewedSrc 7f299e65 / fed7c0da — both were stale at mbd/int after the review fix).
+Caps: livedata 20.46 → 20.72 kB (measured 20,712), start 26.53 → 26.56 (26,555); SUM_CAP 410.84 → 411.14 kB (411,131), GZIP_CAP
+142.87 → 143.02 kB (143,014). Shots: only the two releasenotes shots re-taken (help-shots --check named only them); images 8,219,958 →
+8,221,826 B, cap 8.27 MB unchanged. Rounds 9 and 10 rebuilt (round 10 unchanged), user guide rebuilt, www synced; HTML LF.
+Gates: smoke 369/369, node --check ok, rebuild-check ok, help-shots --check ok (228 files, 8,221,826 B), build-user-guide --check ok,
+publish-site --check ok; help-content 8/8, help-course 6/6, help-guide-sync 6/6, help-page 11/11, ios-native 5/5, app-version 1/1,
+acct-ios 10/10, livedata-st6 5/5, livedata-sgt 20/20. Full run: accept-test.js --html --integration --workers 1 at 8192 MB, 335 files,
+3308 unique tests, 3299 pass in one run of 31.7 min (1,903 s); the 9 failures are help-shots.test.js, whose worker is killed (SIGKILL,
+out of memory) inside a full run as recorded since 5.0 — run split: its 8 other tests by --grep 8/8 and help-shots.js --check alone ok.
+
+---
+
 ## 2026-12-11 — v5.6.1 help update: Help guides extended and a surge tank template
 
 Owner instruction: "continue as you deem fit - increase help guides where needed" (taken as the authority to raise the help caps by the measured

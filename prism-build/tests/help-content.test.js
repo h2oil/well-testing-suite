@@ -29,8 +29,8 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 26.53, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 20.46,
+  '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 26.56, '48-calc-help-overview.js': 10.57,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 20.72,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.77,
 };
@@ -144,7 +144,12 @@ const CAPS = {
 // "Set up a surge tank, gauge tank and low gas skid" (start 26.09 → 26.53, measured 26,522; task limit 10–22 → 10–23), one shot row
 // (manifest module 8.75 → 8.77, measured 8,764); SUM_CAP 407.53 → 410.84 kB (measured 410,840), GZIP_CAP 141.69 → 142.87 kB (measured
 // 142,870). Images: the wellos Spread shot (7,834 B) + help / releasenotes re-takes, 8,219,958 B — inside the 8.27 MB cap (unchanged).
-const SUM_CAP = 410.84 * KB, GZIP_CAP = 142.87 * KB;
+// 5.6.2 (owner 2026-12-11: "increase help guides where needed"; raise by the measured need): the plain "Surge tank" template in the
+// Modbus Templates part (six channels, registers, word order, units, links) with the full template's point list restored, the Spread
+// view step and the surgetank task naming the full template (livedata 20.46 → 20.72 kB, measured 20,712; start 26.53 → 26.56, measured
+// 26,555); SUM_CAP 410.84 → 411.14 kB (measured 411,131), GZIP_CAP 142.87 → 143.02 kB (measured 143,014). Images: releasenotes shots
+// re-taken only, 8,221,826 B — inside the 8.27 MB cap (unchanged).
+const SUM_CAP = 411.14 * KB, GZIP_CAP = 143.02 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.

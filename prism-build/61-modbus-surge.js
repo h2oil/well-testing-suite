@@ -2,10 +2,14 @@
 // 61-modbus-surge.js — Live Data template "Surge tank with gauge tank and low gas skid" (short name "Surge tank")
 // -----------------------------------------------------------------------------
 // window.WTS_liveSpread (Round-10, 5.6.1):
+//   TEMPLATES.surgeTank      (5.6.2) the plain "Surge tank" map: one Modbus TCP server modbus-1 (192.168.1.210:502, unit 1) and six
+//                            Float32 CDAB holding registers WHP / WHT / STP / STT / STD / ANNP (HR40003 … HR40015) — the WellOS data
+//                            sources map; tags and links only (no derived values, no spread binding, no demo device)
 //   TEMPLATES.surgeGauge     the 13-point register map of a surge tank spread: well → ESD valve → choke → surge tank;
 //                            gas off the top → low-pressure gas metering skid (orifice, AGA-3) → flare; liquid off the
 //                            bottom → dual-compartment gauge tank A | B. Float32 CDAB holding registers + one ESD coil.
-//   build(cfg, opts)         pure: a new Modbus config with the template device + tags (modes new / add / replaceSame)
+//   build(cfg, opts)         pure: a new Modbus config with the template device + tags (modes new / add / replaceSame);
+//                            opts.template 'surgeGauge' (default) | 'surgeTank'
 //   apply(opts) / undo(u)    save the built config and bind the spread (one-step undo object, in memory)
 //   get / bind / unbind / saveSkid / saveGauge   the per-well settings key wts_live_spread (travels in project files)
 //   fillRate / volume / cumulative helpers, validateSkid, derive(ctx) (the poll-loop deriver: gauge tank volumes and fill
@@ -66,6 +70,25 @@ var TEMPLATES = {
         defaults: { port: 502, unit: 1, pollMs: 1000, timeoutMs: 1000, retries: 1, factorA: 1.67, factorB: 1.67, heightIn: 60 }
     }
 };
+// 5.6.2: the plain "Surge tank" template — the WellOS data sources map (modbus-1, 192.168.1.210:502, unit 1, Float32 low word
+// first = CDAB, holding registers). Links only where an app variable exists (WHP → whp, WHT → wht, STP → surge_p); no derived values.
+var ST_KIND = 'surgeTank';
+var ST_POINTS = [
+    ['whp', 'WHP', 'Wellhead pressure', 'holding', 40003, F32, CDAB, null, 'psig', 'whp', 'pressureG'],
+    ['wht', 'WHT', 'Wellhead temperature', 'holding', 40005, F32, CDAB, null, '°C', 'wht', 'temperature'],
+    ['stp', 'STP', 'Surge tank pressure', 'holding', 40007, F32, CDAB, null, 'psig', 'surge_p', 'pressureG'],
+    ['stt', 'STT', 'Surge tank temperature', 'holding', 40009, F32, CDAB, null, '°C', '', 'temperature'],
+    ['std', 'STD', 'Surge tank differential (inches of water)', 'holding', 40011, F32, CDAB, null, 'inH2O', '', 'pressureD'],
+    ['annp', 'ANNP', 'Annulus pressure', 'holding', 40015, F32, CDAB, null, 'psig', '', 'pressureG']
+];
+TEMPLATES[ST_KIND] = {
+    key: ST_KIND, title: 'Surge tank', short: 'Surge tank', device: 'modbus-1', noDemo: true, bind: false,
+    desc: 'WHP, WHT, STP, STT, STD and ANNP — matches the WellOS data sources map: modbus-1, 192.168.1.210:502, Float32 low word first (CDAB).',
+    points: ST_POINTS.map(function (p) { return { role: p[0], name: p[1], desc: p[2], table: p[3], plc: p[4], type: p[5], order: p[6], scale: p[7], unit: p[8], link: p[9], cat: p[10] }; }),
+    calc: [],
+    defaults: { host: '192.168.1.210', port: 502, unit: 1, pollMs: 1000, timeoutMs: 1000, retries: 1 }
+};
+function tplOf(key) { return typeof key === 'string' && Object.prototype.hasOwnProperty.call(TEMPLATES, key) ? TEMPLATES[key] : TEMPLATES.surgeGauge; }
 // address of a point in the config's addressing: base 1 = the PLC number as typed; base 0 = the protocol address
 function addrFor(p, base) { return +base === 1 ? p.plc : p.plc - M.TABLES[p.table].plc * 10000 - 1; }
 function calcName(prefix, base) { return 'CALC_' + (prefix || '') + base; }
@@ -83,7 +106,7 @@ function defaultTransport() { return iosApp() ? 'ios' : 'ws'; }
 //          timeoutMs, retries, heightIn}
 function build(cfgIn, opts) {
     opts = opts || {};
-    var T = TEMPLATES.surgeGauge, D = T.defaults;
+    var T = tplOf(opts.template), D = T.defaults, CALCS = T === TEMPLATES.surgeGauge ? CALC : [];
     var mode = /^(new|add|replaceSame)$/.test(opts.mode) ? opts.mode : 'add', prefix = normPrefix(opts.prefix);
     var src = M.normalizeConfig(cfgIn || M.defaultConfig()).config, errors = [], replaced = [], linkSkipped = [], added = [];
     var empty = !src.devices.length && !src.tags.length;
@@ -98,11 +121,12 @@ function build(cfgIn, opts) {
         var clash = c.tags.filter(function (t) { return newNames[t.name.toLowerCase()]; }).map(function (t) { return t.name; });
         if (clash.length) errors.push('Tag name' + (clash.length > 1 ? 's' : '') + ' already in use: ' + clash.join(', ') + ' — give a tag name prefix (e.g. ST_) or replace the tags with the same name');
     }
-    var calcClash = c.tags.filter(function (t) { return CALC.some(function (x) { return calcName(prefix, x[0]).toLowerCase() === t.name.toLowerCase(); }); }).map(function (t) { return t.name; });
+    var calcClash = c.tags.filter(function (t) { return CALCS.some(function (x) { return calcName(prefix, x[0]).toLowerCase() === t.name.toLowerCase(); }); }).map(function (t) { return t.name; });
     if (calcClash.length) errors.push('Calculated value name' + (calcClash.length > 1 ? 's' : '') + ' already used by a tag: ' + calcClash.join(', ') + ' — choose another prefix');
     var tr = /^(ws|ios|sim)$/.test(opts.transport) ? opts.transport : defaultTransport();
     var dev = M.defaultDevice();
-    dev.name = str(opts.name || T.device, 40); dev.transport = tr; dev.host = str(opts.host || '', 120).trim();
+    if (T.noDemo && tr === 'sim') { tr = defaultTransport(); errors.push('The ' + T.title + ' template has no demo device — choose the Modbus TCP connection'); }
+    dev.name = str(opts.name || T.device, 40); dev.transport = tr; dev.host = str(opts.host != null ? opts.host : (D.host || ''), 120).trim();
     dev.port = isNum(+opts.port) && +opts.port > 0 ? Math.round(+opts.port) : D.port;
     dev.unit = isNum(+opts.unit) && opts.unit !== '' && opts.unit != null ? Math.round(+opts.unit) : D.unit;
     if (opts.url) dev.url = str(opts.url, 200).trim();
@@ -133,7 +157,7 @@ function build(cfgIn, opts) {
     var mine = {}; tags.forEach(function (t) { mine[t.id] = 1; });
     Object.keys(n.tagErrors || {}).forEach(function (id) { if (mine[id]) errors.push((tags.filter(function (t) { return t.id === id; })[0] || {}).name + ': ' + n.tagErrors[id].join('; ')); });
     return { ok: !errors.length, config: n.config, device: dev.id, deviceName: dev.name, roles: roles, names: names, prefix: prefix, added: added, renamed: [],
-        replaced: replaced, linkSkipped: linkSkipped, linked: tags.filter(function (t) { return !!t.link; }).length, errors: errors, mode: mode, base: c.base };
+        replaced: replaced, linkSkipped: linkSkipped, linked: tags.filter(function (t) { return !!t.link; }).length, errors: errors, mode: mode, base: c.base, template: T.key };
 }
 
 // ─── settings (wts_live_spread; per well, project files) ────────────────────
@@ -234,6 +258,12 @@ function apply(opts) {
     if (!r.ok) return r;
     var sv = M.saveConfig(r.config);
     if (!sv.ok) { r.ok = false; r.errors = sv.errors; return r; }
+    if (tplOf(opts.template).bind === false) {             // 5.6.2 plain template: tags only — a bound spread is kept, unless
+        var sp0 = get();                                   // its device is gone (Replace the whole configuration): then unbound
+        if (sp0 && !(sv.config.devices || []).some(function (d) { return d.id === sp0.device; })) removeKey();
+        before.plain = true; r.undo = before; r.config = sv.config;
+        return r;
+    }
     var tagIds = {}; (sv.config.tags || []).forEach(function (t) { tagIds[t.id] = 1; });
     bind({ device: r.device, roles: r.roles, names: r.names, prefix: r.prefix, gauge: { factorA: optN(opts.factorA) > 0 ? +opts.factorA : 1.67, factorB: optN(opts.factorB) > 0 ? +opts.factorB : 1.67, heightIn: optN(opts.heightIn) > 0 ? +opts.heightIn : 60 },
         skid: (optN(opts.bore_in) != null || optN(opts.pipeId_in) != null || optN(opts.sg) != null) ? { bore_in: optN(opts.bore_in), pipeId_in: optN(opts.pipeId_in), sg: optN(opts.sg) } : null });
@@ -245,7 +275,8 @@ function undo(u) {
     if (!u) return false;
     if (u.cfg == null) { if (typeof G.WTS_lsRemove === 'function') G.WTS_lsRemove(M.STORE_KEY); else M.lsWrite(M.STORE_KEY, ''); }
     else M.lsWrite(M.STORE_KEY, u.cfg);
-    if (u.spread == null || u.spread === '') removeKey(); else { M.lsWrite(KEY, u.spread); _rc = { raw: undefined, obj: null }; fire('wts:live-spread-changed', { spread: get() }); }
+    if (u.plain && readRaw() === u.spread) { /* 5.6.2 plain template: the spread key was not touched */ }
+    else if (u.spread == null || u.spread === '') removeKey(); else { M.lsWrite(KEY, u.spread); _rc = { raw: undefined, obj: null }; fire('wts:live-spread-changed', { spread: get() }); }
     if (M.syncStation) M.syncStation();
     fire('wts:modbus-config-changed', { config: M.getConfig() });
     return true;
@@ -447,7 +478,7 @@ function createDemoSlave(o) {
 if (M.SIM_PROFILES) M.SIM_PROFILES[KIND] = function () { return createDemoSlave(); };
 
 G.WTS_liveSpread = {
-    VERSION: '1.0.0', KEY: KEY, KIND: KIND, TEMPLATES: TEMPLATES, ROLES: ROLE, CALC: CALC.map(function (c) { return { name: c[0], label: c[1], unit: c[2] }; }),
+    VERSION: '1.0.0', KEY: KEY, KIND: KIND, TEMPLATES: TEMPLATES, TEMPLATE_KEYS: ['surgeGauge', ST_KIND], ROLES: ROLE, CALC: CALC.map(function (c) { return { name: c[0], label: c[1], unit: c[2] }; }),
     GAP_MS: GAP_MS, holdMs: holdMs, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
     build: build, apply: apply, undo: undo, get: get, bind: bind, unbind: unbind, saveSkid: saveSkid, saveGauge: saveGauge,
     validateSkid: validateSkid, defaultSkid: defaultSkid, defaultGauge: defaultGauge, fillRate: fillRate, volume: volume,
