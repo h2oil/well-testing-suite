@@ -7,13 +7,14 @@
 'use strict';
 
 const path = require('path');
-const { execFileSync } = require('child_process');
+const fs = require('fs');
 
 const WP = 'V53W0';
 const KEY = 'wts_rheo_fluids';
 const J = (o) => JSON.parse(JSON.stringify(o));
 const LIST = [{ id: 'f1', name: 'Mud A', model: 'hb', readings: { r600: 56, r300: 34, r200: 26, r100: 17, r6: 4, r3: 3 }, ppg: 10, t_F: 120, at: 1 }];
-const at52 = (f) => execFileSync('git', ['show', 'c77ca82:prism-build/' + f], { cwd: path.join(__dirname, '..', '..'), encoding: 'utf8', maxBuffer: 64 << 20 });
+// The 5.2 tip copies (c77ca82) are frozen in tests/_v53-frozen/ (never edit) so a shallow CI checkout runs this file too.
+const at52 = (f) => fs.readFileSync(path.join(__dirname, '_v53-frozen', f.replace(/\.js$/, '-v52.js')), 'utf8');
 function dump(st) { const o = {}; for (let i = 0; i < st.length; i++) { const k = st.key(i); o[k] = st.getItem(k); } return o; }
 
 module.exports = [
