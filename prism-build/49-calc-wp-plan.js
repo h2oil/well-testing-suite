@@ -217,7 +217,7 @@
                 var d = _sub(_tPos(T), S.p), a = _dot(d, t0), w = _sub(d, _sc(t0, a)), b = _len(w);
                 if (b < 1e-6) {
                     if (a > 1e-9) piece('hold', i, 'toTarget', S.inc, S.azi, a, { target: T.id });
-                    else { checks.push(_chk('TARGET_MISSED', S.md, S.md, a, 0, 'leg ' + (i + 1) + ': target ' + T.id + ' lies behind the start of the leg', 'error')); fatal = 'TARGET_MISSED'; }
+                    else { var cb = _chk('TARGET_MISSED', S.md, S.md, a, 0, 'leg ' + (i + 1) + ': target ' + T.id + ' lies behind the start of the leg', 'error'); cb.kind = 'behind'; checks.push(cb); fatal = 'TARGET_MISSED'; }
                     return;
                 }
                 var n = _sc(w, 1 / b), R = Rof(d1), sol = solveTangent(a, b, R);
@@ -228,7 +228,8 @@
                 var th = sol.theta; if (th < 0) th += 2 * Math.PI;
                 if (th > Math.PI) {
                     // the target lies behind the start: only a turn of more than 180° (a loop) reaches it — refused, not designed
-                    checks.push(_chk('TARGET_MISSED', S.md, S.md, th / DEG, 180, 'leg ' + (i + 1) + ': target ' + T.id + ' lies behind the start — a turn of ' + _f(th / DEG, 0) + '° would be needed', 'error'));
+                    var ct = _chk('TARGET_MISSED', S.md, S.md, th / DEG, 180, 'leg ' + (i + 1) + ': target ' + T.id + ' lies behind the start — a turn of ' + _f(th / DEG, 0) + '° would be needed', 'error');
+                    ct.kind = 'turn'; checks.push(ct);   // value = the turn in degrees, not a miss distance (5.4 integration, review)
                     fatal = 'TARGET_MISSED'; return;
                 }
                 planeArc('curve', i, 'toTarget', n, th / DEG, d1, { target: T.id });
@@ -479,21 +480,47 @@
                 if (own && !own.bad) { ou = own; uncFrom = 'own'; } else { ou = ru; uncFrom = 'ref'; anyRef = true; }
                 oem = _errModel(T.mc, ou);
             }
-            var ladder = [], best = null;
-            R.mds.forEach(function (m, j) {
-                var P = R.pts[j], c = _closestOn(T, P), sf = null;
+            var ladder = [], offAt = [], best = null;
+            var evalAt = function (m, P) {
+                var c = _closestOn(T, P), sf = null;
                 if (uOn) {
                     var D = c.d, uv = D > 1e-9 ? [(c.Q[0] - P[0]) / D, (c.Q[1] - P[1]) / D, (c.Q[2] - P[2]) / D] : [1, 0, 0];
                     var rr = rem.k * Math.sqrt(Math.max(0, _quad(rem.covAt(m), uv))), ro = oem.k * Math.sqrt(Math.max(0, _quad(oem.covAt(c.md), uv)));
                     sf = rr + ro > 1e-9 ? D / (rr + ro) : null;
                 }
-                ladder.push([m, c.d, sf]);
-                var key = uOn ? sf : c.d;
-                if (key != null && (!best || key < best.key)) best = { key: key, md: m, off: c.md };
+                return [m, c.d, sf, c.md];
+            };
+            R.mds.forEach(function (m, j) { var e = evalAt(m, R.pts[j]); ladder.push([e[0], e[1], e[2]]); offAt.push(e[3]); });
+            // 5.4 integration (review): the reference side is refined too — around every local minimum of the coarse ladder (distance, and the
+            // separation factor when uncertainty is on) a golden-section search on the reference MD (0.01 ft: at a crossing the distance is
+            // V-shaped, so the error is first order); a refined point is kept only when it is strictly lower and is added to the ladder
+            var extra = [];
+            [1, 2].forEach(function (col) {
+                if (col === 2 && !uOn) return;
+                var n = ladder.length, v = function (j) { var x = ladder[j][col]; return x == null ? Infinity : x; };
+                for (var j = 0; j < n; j++) {
+                    var vj = v(j); if (!isFinite(vj)) continue;
+                    var vl = j > 0 ? v(j - 1) : Infinity, vr = j < n - 1 ? v(j + 1) : Infinity;
+                    if (!(vj <= vl && vj <= vr && (vj < vl || vj < vr))) continue;
+                    var lo = ladder[Math.max(0, j - 1)][0], hi = ladder[Math.min(n - 1, j + 1)][0]; if (!(hi - lo > 0.02)) continue;
+                    var fk = function (m) { var e = evalAt(m, R.pos(m)), k = e[col]; return k == null ? Infinity : k; };
+                    var g = 0.6180339887498949, a = lo, b = hi, c = b - g * (b - a), d = a + g * (b - a), fc = fk(c), fd = fk(d);
+                    for (var it = 0; it < 80 && b - a > 0.01; it++) {
+                        if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = fk(c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = fk(d); }
+                    }
+                    var mm = (a + b) / 2, e = evalAt(mm, R.pos(mm)), ke = e[col];
+                    if (ke != null && ke < vj - 1e-9) extra.push(e);
+                }
             });
+            if (extra.length) {
+                var all = ladder.map(function (x, j) { return [x[0], x[1], x[2], offAt[j]]; }).concat(extra);
+                all.sort(function (p, q) { return p[0] - q[0]; });
+                ladder = []; offAt = [];
+                all.forEach(function (x) { if (ladder.length && Math.abs(ladder[ladder.length - 1][0] - x[0]) < 1e-9) return; ladder.push([x[0], x[1], x[2]]); offAt.push(x[3]); });
+            }
+            ladder.forEach(function (x, j) { var key = uOn ? x[2] : x[1]; if (key != null && (!best || key < best.key)) best = { key: key, md: x[0], off: offAt[j] }; });
             var cc = Infinity; ladder.forEach(function (x) { if (x[1] < cc) cc = x[1]; });
             var sfMin = uOn && best ? best.key : null, verdict = sfMin == null ? null : (sfMin < SF_FAIL ? 'fail' : (sfMin < sfWarn ? 'warn' : 'ok'));
-            if (!uOn) { var b2 = null; ladder.forEach(function (x) { if (!b2 || x[1] < b2[1]) b2 = x; }); best = b2 ? { md: b2[0], off: _closestOn(T, R.pos(b2[0])).md } : best; }
             rows.push({ id: f.id, name: f.name, ccMin_ft: cc, sfMin: sfMin, atMd: best ? best.md : null, offMd: best ? best.off : null, ladder: ladder, uncFrom: uncFrom, verdict: verdict,
                         label: uncFrom === 'ref' ? UNC_FROM_REF_LABEL : '' });
         });
@@ -577,11 +604,19 @@
             if (bad) return ex(bad.code, bad.msg);
             var sv = M.well.survey || [], e = { id: id, name: w.name, slot: P.slot, Zd: dc.Zd, unc: P.unc || null };
             if (sv.length && !_rowsMc(sv)) return ex('TVD_SURVEY', 'the survey is MD·TVD (no azimuth)');
-            if (sv.length) { e.kind = 'mc'; e.rows = sv; }
+            if (sv.length) { e.kind = 'mc'; e.rows = sv; e.source = 'survey'; }
             else {
-                var D = (Array.isArray(P.legs) && P.legs.length) ? _designM(M) : null, dp = _depth(M, D);
-                if (!_fin(dp)) return ex('NO_DEPTH', 'a vertical well with no depth (plan TD, string bottoms or mid-perforations)');
-                e.kind = 'vertical'; e.depth = dp;
+                // 5.4 integration (review, a deviation from §3.2 recorded in §15): a well with no survey but a plan that designs is screened on its
+                // designed path (as reference() does for this well), not as a vertical line; a plan that does not design is excluded, not
+                // screened as vertical
+                var D = (Array.isArray(P.legs) && P.legs.length) ? _designM(M) : null;
+                if (D && D.ok && Array.isArray(D.rows) && D.rows.length) { e.kind = 'mc'; e.rows = D.rows; e.source = 'plan'; }
+                else if (D && !D.ok) return ex('PLAN_NOT_OK', 'the plan of that well has a failed check and no survey — it is not screened as a vertical well');
+                else {
+                    var dp = _depth(M, D);
+                    if (!_fin(dp)) return ex('NO_DEPTH', 'a vertical well with no depth (plan TD, string bottoms or mid-perforations)');
+                    e.kind = 'vertical'; e.depth = dp; e.source = 'vertical';
+                }
             }
             out.push(e);
         });

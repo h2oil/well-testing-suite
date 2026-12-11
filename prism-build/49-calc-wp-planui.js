@@ -81,7 +81,7 @@
     function _datumState(M, plan) {
         var d = _datum(M), at = plan && plan.datumAt, slot = plan && plan.slot, out = [];
         if (d.datum === 'MSL' && slot && _fin(slot.datumElev_ft) && slot.datumElev_ft !== 0) out.push({ code: 'DATUM_MISMATCH', st: 'fail', t: '✗ DATUM_MISMATCH: the depth datum is mean sea level but the slot gives a datum elevation of ' + _len(P(), slot.datumElev_ft, 1) + ' — set the elevation to 0 or change the datum.' });
-        if (at && (at.datum !== d.datum || (_fin(at.datumOffset_ft) ? at.datumOffset_ft : null) !== d.datumOffset_ft)) out.push({ code: 'DATUM_CHANGED', st: 'warn', t: '⚠ DATUM_CHANGED: the targets were entered below ' + at.datum + (_fin(at.datumOffset_ft) ? ' (offset ' + _len(P(), at.datumOffset_ft, 1) + ')' : '') + '; the well now uses ' + d.datum + (_fin(d.datumOffset_ft) ? ' (offset ' + _len(P(), d.datumOffset_ft, 1) + ')' : '') + '. The targets are not moved until you choose "Keep targets in place".' });
+        if (at && (at.datum !== d.datum || (_num(at.datumOffset_ft) || 0) !== (_num(d.datumOffset_ft) || 0))) out.push({ code: 'DATUM_CHANGED', st: 'warn', t: '⚠ DATUM_CHANGED: the targets were entered below ' + at.datum + (_fin(at.datumOffset_ft) ? ' (offset ' + _len(P(), at.datumOffset_ft, 1) + ')' : '') + '; the well now uses ' + d.datum + (_fin(d.datumOffset_ft) ? ' (offset ' + _len(P(), d.datumOffset_ft, 1) + ')' : '') + '. The targets are not moved until you choose "Keep targets in place".' });
         return out;
     }
     function _chip(M, plan) {
@@ -90,7 +90,8 @@
     }
 
     // ── the card ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    function _sigOf(M) { var pl = _plan(M); return pl ? 'p' + (pl.legs || []).length + '.' + (pl.targets || []).length + '.' + (pl.legs || []).map(function (l) { return l && l.type; }).join(',') + '.' + (pl.tie && pl.tie.fromSurveyMd != null ? 's' : 'o') + (_datumState(M, pl).some(function (x) { return x.code === 'DATUM_CHANGED'; }) ? 'd' : '') + (S.scan ? 'k' : '') + (S.undo ? 'u' : '') + (_opts(M).unc ? 'q' : '') : 'none'; }
+    function _sigOf(M) { var pl = _plan(M); return pl ? 'p' + (pl.legs || []).length + '.' + (pl.targets || []).length + '.' + (pl.legs || []).map(function (l) { return l && l.type; }).join(',') + '.' + (pl.tie && pl.tie.fromSurveyMd != null ? 's' : 'o') + (_datumState(M, pl).some(function (x) { return x.code === 'DATUM_CHANGED'; }) ? 'd' : '') + (S.scan ? 'k' : '') + (S.undo ? 'u' : '') + (_opts(M).unc ? 'q' : '') + (_metric() ? 'M' : 'I') : 'none'; }
+    function _metric() { var p = P(); try { return !!(p && typeof p.metric === 'function' && p.metric()); } catch (e) { return false; } }
     function _cardHtml() {
         var p = P(), M = _M(), pl = _plan(M);
         if (!pl) {
@@ -133,7 +134,7 @@
         var uncH = o.unc ? '<div class="fg">' + [['sigSurf_ft', 'Surface position σ (' + L('length', 'ft') + ')', 'length'], ['misalign_deg', 'Misalignment δm (°)'], ['azi_deg', 'Azimuth error δA (°)'], ['depthScale', 'Depth scale ε (–)'], ['k', 'Ellipse factor k (σ)']].map(function (f) {
             return '<div class="fg-item"><label for="wpv_pl_u_' + f[0] + '">' + f[1] + '</label>' + tin('wpv_pl_u_' + f[0], f[2] ? _dv(p, _num(unc[f[0]]), f[2]) : _num(unc[f[0]]), f[1]) + '</div>'; }).join('') +
             '</div><div class="wp-hint">Position uncertainty: ' + PROV + ' (reference pending, owner item); no coefficient defaults.</div>' : '';
-        var tabs = [['plan', 'Plan view'], ['sec', 'Vertical section'], ['dls', 'DLS'], ['ladder', 'Ladder'], ['3d', '3D']].filter(function (t) { return t[0] !== 'ladder' || S.scan; });
+        var tabs = [['plan', 'Plan view'], ['sec', 'Vertical section'], ['dls', 'DLS'], ['ladder', 'Ladder'], ['3d', '3D']].filter(function (t) { return t[0] !== 'ladder' || (S.scan && S.scan.ok); });
         return '<div class="card" id="wpv_pl_card"><div class="card-title">Well path plan</div>' + scal +
             '<div class="rp-skip" data-no-persist id="wpv_pl_edit">' + edit + uncH +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Target</th><th>N (' + L('length', 'ft') + ')</th><th>E (' + L('length', 'ft') + ')</th><th>TVD below ' + _esc(_datum(M).datum) + ' (' + L('length', 'ft') + ')</th><th>Radius (' + L('length', 'ft') + ')</th></tr></thead><tbody>' + trows + '</tbody></table></div>' +
@@ -193,6 +194,8 @@
             var st = (c.sev === 'fail' || FAIL_CODES[c.code]) ? 'fail' : 'warn', mk = st === 'fail' ? '✗ ' : '⚠ ', t = mk + c.code + ': ' + (CHK_T[c.code] || '');
             if (c.code === 'DLS_OVER' || c.code === 'DLS_EQUIP') t += ' — ' + _dlsTxt(p, c.value) + ' against ' + _f(p, c.limit, 2) + ' between ' + _len(p, c.md0) + ' and ' + _len(p, c.md1) + ' MD' + (c.label ? ' (' + c.label + ')' : '');
             else if (c.code === 'TARGET_INSIDE_TURN') t += _fin(c.value) ? ' — a build rate of at least ' + _f(p, c.value, 2) + ' °/100 ft is needed (or move the target or the kick-off)' : ' — move the target or the kick-off';
+            else if (c.code === 'TARGET_MISSED' && c.kind === 'turn') t += ' — the target lies behind the start: a turn of ' + _f(p, c.value, 0) + '° would be needed';
+            else if (c.code === 'TARGET_MISSED' && c.kind === 'behind') t += ' — the target lies behind the start of the leg';
             else if (c.code === 'TARGET_MISSED') t += ' — ' + _len(p, c.value, 1) + ' from the target';
             else if (c.code === 'TIE_BELOW_SURVEY') t += ' — the tie-in MD is below the survey TD';
             h += _vline(p, st, t);
@@ -297,7 +300,8 @@
         var T = { id: 'T1', label: 'T1', n_ft: Math.round(disp * Math.cos(az * Math.PI / 180) * 1000) / 1000, e_ft: Math.round(disp * Math.sin(az * Math.PI / 180) * 1000) / 1000, tvd_ft: tvd, r_ft: 50 };
         var E = _E(), legs = s ? E.templates.sWell({ kopMd: kop, bur: 2.5, dropRate: 2, incEnd: 0, target: 'T1' }) : E.templates.buildHold({ kopMd: kop, bur: 3, target: 'T1' });
         if (!Array.isArray(legs)) return null;
-        return { v: 1, tie: { md: 0, inc: 0, azi: 0 }, legs: legs, targets: [T], datumAt: _datum(M), slot: null, unc: null, adopted: null };
+        var dA = _datum(M); dA.datumOffset_ft = _num(dA.datumOffset_ft) || 0;   // what the model cleaner keeps (blank = 0)
+        return { v: 1, tie: { md: 0, inc: 0, azi: 0 }, legs: legs, targets: [T], datumAt: dA, slot: null, unc: null, adopted: null };
     }
     function _wellLabel() {
         var WS = G.WTS_wells, id = null, name = 'This well';
@@ -316,6 +320,7 @@
         if (!pl || !E || !Mm) return;
         var D = _design(M, pl);
         if (!D || !D.ok || !(D.rows || []).length) { say('fail', '✗ The plan has failing checks or no stations — fix it before using it as the survey.'); return; }
+        if (_datumState(M, pl).some(function (x) { return x.st === 'fail'; })) { say('fail', '✗ DATUM_MISMATCH: fix the depth datum or the slot elevation before using the plan as the survey.'); return; }   // 5.4 integration (review)
         var deep = _equip(M).filter(function (q) { return q.md > D.tdMd + 0.5; });
         var short = deep.length ? '⚠ PLAN_SHORT: the plan ends at ' + _len(p, D.tdMd) + ' MD, above ' + deep.map(function (q) { return q.label + ' ' + _len(p, q.md); }).join(', ') + '.' : '';
         var hasSv = ((M.well && M.well.survey) || []).length > 0;
@@ -361,6 +366,8 @@
     function _scan() {
         var p = P(), M = _M(), pl = _plan(M), E = _E(), D = S.D; if (!pl || !E || !D) return;
         var o = _opts(M), slot = pl.slot || {}, sn = _num(slot.n_ft) || 0, se = _num(slot.e_ft) || 0;
+        var why = _scanRefusal(M, pl);
+        if (why) { S.scan = { ok: false, errors: [why.t], code: why.code }; return; }
         var off;
         try { off = E.offsets({ wells: S.testWells || undefined, allWells: o.allWells }); } catch (e) { off = { ok: false, errors: [String(e && e.message)] }; }
         if (!off || off.ok === false) { S.scan = { ok: false, errors: (off && off.errors) || ['the offset wells could not be read'], code: off && off.code }; return; }
@@ -398,12 +405,23 @@
         S.scan = { ok: !!(sep && sep.ok !== false), off: off, sep: sep, excluded: excluded, sfWarn: o.sfWarn, unc: (sep && typeof sep.unc === 'boolean') ? sep.unc : o.unc, errors: sep && sep.errors };
         S.tab = 'ladder';
     }
+    // 5.4 integration (review): this well is placed against the others only with its slot and datum elevation (rule V1) — the same defects
+    // exclude another well from the scan (offsets()); before, a missing slot / elevation was taken as (0, 0) / 0 without a word
+    function _scanRefusal(M, pl) {
+        var d = _datum(M), slot = pl && pl.slot;
+        if (!slot || !_fin(_num(slot.n_ft)) || !_fin(_num(slot.e_ft))) return { code: 'NO_SLOT', t: 'NO_SLOT: enter this well\'s slot (north / east) and its depth-datum elevation before scanning offset wells.' };
+        if (d.datum !== 'MSL' && !_fin(_num(slot.datumElev_ft))) return { code: 'NO_DATUM', t: 'NO_DATUM: enter the elevation of the ' + d.datum + ' datum above MSL in the slot before scanning offset wells.' };
+        var bad = _datumState(M, pl)[0];
+        if (bad) return { code: bad.code, t: bad.code + (bad.code === 'DATUM_CHANGED' ? ': the targets were entered below another datum — choose "Keep targets in place" (or set the datum back) before scanning.' : ': set the slot elevation to 0 or change the datum before scanning.') };
+        return null;
+    }
     function _csvLines() {
         var M = _M(), pl = _plan(M), D = S.D; if (!pl || !D) return [];
-        var q = function (v) { return _fin(v) ? String(Math.round(v * 1e4) / 1e4) : ''; }, dz = _datum(M).datum;
-        var L = ['Well path plan', 'Quantity,Number,Unit', 'Plan TD MD,' + q(D.tdMd) + ',ft', 'Plan TD TVD below ' + dz + ',' + q(D.tdTvd) + ',ft', 'Maximum DLS,' + q(D.maxDls) + ',deg/100ft', 'Vertical-section azimuth,' + q(D.vsAzi) + ',deg',
-            'MD (ft),Inc (deg),Azi (deg),TVD (ft),N (ft),E (ft),DLS (deg/100ft)'];
-        _stations(D).forEach(function (r) { L.push([r.md, r.inc, r.azi, r.tvd, r.n, r.e, r.dls].map(q).join(',')); });
+        var q = function (v) { return _fin(v) ? String(Math.round(v * 1e4) / 1e4) : ''; }, dz = _datum(M).datum, p = P();
+        var lv = function (v) { return _dv(p, v, 'length'); }, u = _lab(p, 'length', 'ft');   // 5.4 integration (review): lengths follow the unit system, as the page CSV
+        var L = ['Well path plan', 'Quantity,Number,Unit', 'Plan TD MD,' + q(lv(D.tdMd)) + ',' + u, 'Plan TD TVD below ' + dz + ',' + q(lv(D.tdTvd)) + ',' + u, 'Maximum DLS,' + q(D.maxDls) + ',deg/100ft', 'Vertical-section azimuth,' + q(D.vsAzi) + ',deg',
+            'MD (' + u + '),Inc (deg),Azi (deg),TVD (' + u + '),N (' + u + '),E (' + u + '),DLS (deg/100ft)'];
+        _stations(D).forEach(function (r) { L.push([lv(r.md), r.inc, r.azi, lv(r.tvd), lv(r.n), lv(r.e), r.dls].map(q).join(',')); });
         return [L.join('\n')];
     }
 
@@ -531,11 +549,7 @@
             try { var blob = new Blob([csv], { type: 'text/csv' }), an = document.createElement('a'); an.href = URL.createObjectURL(blob); an.download = 'well_path_plan_' + new Date().toISOString().slice(0, 10) + '.csv'; an.click(); if (URL.revokeObjectURL) URL.revokeObjectURL(an.href); } catch (e) { /* no download here */ }
             return true;
         }
-        if (a === 'wpv_pl_datum_keep') {
-            var d = _datum(M), at = pl.datumAt || d, dd = (_num(d.datumOffset_ft) || 0) - (_num(at.datumOffset_ft) || 0);
-            (pl.targets || []).forEach(function (t) { if (_fin(t.tvd_ft)) t.tvd_ft = t.tvd_ft + dd; });
-            pl.datumAt = d; _write(pl); return true;
-        }
+        if (a === 'wpv_pl_datum_keep') { _keepTargets(M, pl); return true; }
         if (a === 'wpv_pl_tgt_add') { var k = (pl.targets || []).length + 1, id = 'T' + k; while ((pl.targets || []).some(function (t) { return t.id === id; })) id = 'T' + (++k); var last = (pl.targets || [])[(pl.targets || []).length - 1] || { n_ft: 0, e_ft: 0, tvd_ft: 5000 }; (pl.targets = pl.targets || []).push({ id: id, label: id, n_ft: last.n_ft, e_ft: last.e_ft, tvd_ft: last.tvd_ft + 500, r_ft: 50 }); _write(pl); return true; }
         if (a === 'wpv_pl_tgt_del') { if ((pl.targets || []).length > 1) { var gone = pl.targets.pop().id; pl.legs = (pl.legs || []).filter(function (l) { return l.target !== gone; }); _write(pl); } return true; }
         if (a === 'wpv_pl_leg_add') {
@@ -546,6 +560,33 @@
         if (a === 'wpv_pl_leg_del') { (pl.legs || []).pop(); _write(pl); return true; }
         if (a === 'wpv_pl_clear') { if (typeof G.confirm === 'function' && !G.confirm('Remove the well path plan of this well? The survey is not changed.')) return true; _dispose3d(); S.scan = null; S.cmp = null; S.tab = 'plan'; var Mm = _Mm(); if (Mm) Mm.write({ plan: null }); return true; }
         return true;
+    }
+    // "Keep targets in place" (L2-D5, extended at the 5.4 integration review): the same datum type → shift by the change of datumOffset_ft; another
+    // type (RKB / GL / MSL) → keep z = TVD − Z_d: shift by Z_d(new) − Z_d(old), Z_d(MSL) = 0, the old one = the slot elevation, the new one asked
+    // for (prompt) unless the new datum is MSL; the slot elevation is rewritten in the same write. Nothing known to shift by → refused, warning kept.
+    function _keepTargets(M, pl) {
+        var p = P(), d = _datum(M), at = pl.datumAt || d, say = function (st, t) { var m = _byId('wpv_pl_msg'); S.msg = _vline(p, st, t); if (m) m.innerHTML = S.msg; };
+        var dd, newElev = null;
+        if (at.datum === d.datum) dd = (_num(d.datumOffset_ft) || 0) - (_num(at.datumOffset_ft) || 0);
+        else {
+            var slot = pl.slot;
+            if (!slot) { say('warn', '⚠ Enter the slot and the elevation of the ' + at.datum + ' datum above MSL first: the targets cannot be moved to ' + d.datum + ' without them.'); return; }
+            var zOld = at.datum === 'MSL' ? 0 : _num(slot.datumElev_ft);
+            if (!_fin(zOld)) { say('warn', '⚠ Enter the elevation of the ' + at.datum + ' datum above MSL in the slot first: the targets cannot be moved without it.'); return; }
+            var zNew = null;
+            if (d.datum === 'MSL') zNew = 0;
+            else if (typeof G.prompt === 'function') {
+                var ans = G.prompt('Elevation of the new ' + d.datum + ' datum above MSL in the slot (' + _lab(p, 'length', 'ft') + '). The targets keep their depth below MSL.', '');
+                var zv = _num(ans); if (_fin(zv)) zNew = _fromD(p, zv, 'length');
+            }
+            if (!_fin(zNew)) { say('warn', '⚠ Enter the elevation of the new ' + d.datum + ' datum first: the targets were not moved.'); return; }
+            dd = zNew - zOld; newElev = zNew;
+        }
+        (pl.targets || []).forEach(function (t) { if (_fin(t.tvd_ft)) t.tvd_ft = t.tvd_ft + dd; });
+        if (newElev != null) pl.slot.datumElev_ft = newElev;
+        pl.datumAt = { datum: d.datum, datumOffset_ft: _num(d.datumOffset_ft) || 0 };
+        var r = _write(pl);
+        if (r && r.ok !== false) say('ok', '✓ Targets moved by ' + _len(p, dd, 1) + ' (now below ' + d.datum + ').');
     }
     function marks() {
         var M = _M(), pl = _plan(M), ch = _chip(M, pl), D = S.D; if (!pl || !D || !ch || !ch.on) return [];
