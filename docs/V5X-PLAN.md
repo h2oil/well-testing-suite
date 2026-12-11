@@ -4478,6 +4478,57 @@ Gates at Wave 0:
 - Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `dfit-validate --quick`,
   `help-shots --check`, `gui-sweep`, `ux-layout-check`, `wts3d-test`, `wts-calc-golden`, server tests (no server change).
 
+##### Lane 5.5/L3 — Calculation API + Explain (2026-12-11, branch `v55/L3` from `v55/w0`)
+
+Delivered (§5.5-6 lane row): `49-calc-api.js` (`WTS_calcApi` 1.0.0, replaces the stub), `49-calc-batch-ui.js` (`WTS_batchUi`, pushes `{id:'batch',
+order:20}` into `WTS_wellsPageExt`), `49-calc-explain.js` (`WTS_explain` 1.0.0, keeps the stub's object and `queue`), `v55-host-patch.js` (`EDITS =
+PLANNED`, text unchanged), `docs/CASE-FORMAT.md`, `ios-styles.css` section 13 (`html.ios-app #wts_explain_dlg`), tests `calcapi-engine` CA1–CA11,
+`calcapi-batch` CB1–CB5, `explain` EX1–EX7 (23; every one fails on `v55/w0`, checked by running them with the Wave-0 stubs restored). Round 9
+rebuilt, www synced, `rebuild-check` ok. The host HTML is **not** patched with v55 on disk (as 5.3: the integrator runs `--apply`); the lane tests
+apply it in memory (`hostPatches: ['v55']`). No candidate engine added (§5.5-3: optional). No D17 row (§5.5-4: N/A).
+
+Numbers vs the fixture (all through `parse` + `runCase` on the shipped engines): API-GRAD-1 pBot **4,472** psig (tol 1e-9); API-UNIT-1 1,000 kPa →
+145.0376807894691 psig → pBot **4,617.037680789469** (tol 1e-6); API-EXPECT-1 `fails[0] = {path:'pBot', want:4472.5, got:4472, tol:0.1}`; API-BAD-UNIT
+`atm` → BAD_UNIT; API-GAS-BASIS `Mm3/d` → GAS_BASIS_UNIT (also sandLoading, heatingValue and a category added at run time with `gasStd: -1`);
+API-OBJ-1 flat c1 → BAD_FIELD, `y.c1:'x'` → BAD_FIELD on `y.c1`, example = the direct call; API-PARSE-1 each of the eight codes alone; API-ID-1
+deep-equal for the four loaded engines and equal to the page results on the page defaults (gradient / wellkill `WTS_state.*.result`, flareghg /
+h2sroe page state); API-HASH-1 equal hashes Imperial / point vs Metric / comma while the message texts differ.
+
+Deviations from the plan text (the shipped code wins):
+- **wellkill reads `i.rheo`** (5.3/L2 K3d) — not in the C55-4 table. It is in the schema as an optional `object` with `schema:'RHEO'` (checked by the
+  engine / `WTS_hydraulics`; absent = Newtonian), so API-SCHEMA holds both ways.
+- **Unit ids** are the units layer's: `densityLiquid` `lb/gal` / `kg/L` (the plan wrote ppg), `temperature` `F` / `C`, `pressure` `psi` / `kPa`.
+  A category whose two ids are the same (`%`, `hr`, `ppm`) takes the value unchanged.
+- **flareghg `y` sub-schema**: `COMP` is file-local in 43, so the API holds the 12 keys (`WTS_calcApi.FLARE_COMP`) and CA1 compares them with the
+  `COMP` array read from the source file (the plan's "generated from the engine's COMP list" is a source pin instead).
+- **Error objects** are `{code, path?, msg}`; an engine's string message gets code `ENGINE`; an engine that throws gives `ENGINE_ERROR` (one
+  run code added to the frozen list; nothing in the shipped engines throws on the fixtures). `ENGINES[k].version` is `'1'` (no engine module has a
+  VERSION) and `list()` reports `WTS_testcost.VERSION` once 5.5/L1 is loaded.
+- **Hash rule (A5 / 55-D8) made mechanical**: `hashes.outputs` takes numbers, booleans, null and identifier-like strings `^[A-Za-z0-9_.:-]{0,40}$`
+  only; every other string and the keys `errors`, `warnings`, `msg`, `text` are left out (CASE-FORMAT.md §5). A cancelled run adds `cancelled` /
+  `planned` to the results file; a finished one has exactly the C55-4 keys.
+- **testcost** is listed and answers MISSING_ENGINE until 5.5/L1 adds `WTS_testcost_compute` (CA6 / CA11 take both branches; CA1 checks the wrapper
+  reads only `input.prog` / `input.opts` once it exists). Its example has rates 0 (OD55-2).
+- **Explain generic path** reads the verdict lines and the Notes box of `#pgBody [id$="_res"]` from the DOM directly (R55-C10 fallback):
+  `collectPageReport` stamps `data-rp-note` on the page, so it is not called. `WTS_methods.list()` has no `usedBy` filter (5.1 record), so the
+  provider filters the rows itself; method badges are capped at 12 (provisional / assumption first, "N more … in Settings → Methods register") and
+  never count for X-HAS. The Notes box is a `caution` item. The Test Data Sheet provider also lists `WTS_state.testcost` warnings / label (5.5/L1).
+  The dialog is appended to `document.body` (outside `#pgBody`), and `syncHeader` with a new page closes it. No palette action (R55-C8).
+- **X-HAS on button-calculated pages**: AGA-3 shows numbers without a verdict, Notes or warning, so its button stays hidden after Calculate
+  (method badges alone do not count); EX3 proves the `wts:autosaved` listener on Flare (hidden at the sync point and right after the click,
+  shown after the autosave).
+
+Gates (one process at a time, 4096 MB; help 6144 MB): smoke **363 / 363**; `node --check` of the extracted main script ok; `rebuild-check` ok;
+`--html`: calcapi-engine 11 / 11, calcapi-batch 5 / 5, explain 7 / 7, v55-shapes 9 / 9 (X55-8 takes the built branch for the three L3 namespaces),
+v55-patch 3 / 3, v5-patches 6 / 6, v5-names 1 / 1, calc-wellkill 8 / 8, calc-new3 7 / 7 and calc-new4 7 / 7 (flare / H2S), calc-p7-base 14 / 14,
+platform-multiwell 12 / 12, int-v51 7 / 7, int-v52 5 / 5, calc-registry 6 / 6, methods-register 6 / 6, sidebar-nav 9 / 9, help-page 11 / 11,
+help-guide-sync 6 / 6. **Red, for the integrator:** `help-content` 7 / 8 — the wells guide (48-calc-help-overview.js, integrator-owned, OD55-1)
+must document the Batch card controls `bt_file`, `bt_text`, `bt_validate`, `bt_run`, `bt_cancel`, `bt_example` (inputs[] or notDocumented);
+`int-v5` IV1 waits for 5.5/L1 (`__V5_STUBS` = WTS_testcost, WTS_testcostUi). Not run: help-shots (8192 MB, integrator), gui-sweep,
+ux-layout-check (no browser run in the lane).
+Budgets (vm harness, not Chromium): parse 500 cases ≈ 1.0 ms (budget 100), a gradient case ≈ 0.18 ms (1), `syncHeader` ≈ 0.8 ms (5),
+`build('wellkill')` ≈ 2.2 ms; `build('prism')` on the demo fit asserted < 300 ms in EX1 (Chromium budget 30 ms, not measured in a browser).
+
 ---
 
 ## 4. Owner decisions (defaults the lanes build with)
