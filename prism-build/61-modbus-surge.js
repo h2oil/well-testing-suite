@@ -71,15 +71,16 @@ var TEMPLATES = {
     }
 };
 // 5.6.2: the plain "Surge tank" template — the WellOS data sources map (modbus-1, 192.168.1.210:502, unit 1, Float32 low word
-// first = CDAB, holding registers). Links only where an app variable exists (WHP → whp, WHT → wht, STP → surge_p); no derived values.
+// first = CDAB, holding registers). All six linked: WHP → whp, WHT → wht, STP → surge_p and (5.6.3) the live-only app variables
+// STT → surge_t, STD → surge_dp (inH2O), ANNP → ann_p; no derived values.
 var ST_KIND = 'surgeTank';
 var ST_POINTS = [
     ['whp', 'WHP', 'Wellhead pressure', 'holding', 40003, F32, CDAB, null, 'psig', 'whp', 'pressureG'],
     ['wht', 'WHT', 'Wellhead temperature', 'holding', 40005, F32, CDAB, null, '°C', 'wht', 'temperature'],
     ['stp', 'STP', 'Surge tank pressure', 'holding', 40007, F32, CDAB, null, 'psig', 'surge_p', 'pressureG'],
-    ['stt', 'STT', 'Surge tank temperature', 'holding', 40009, F32, CDAB, null, '°C', '', 'temperature'],
-    ['std', 'STD', 'Surge tank differential (inches of water)', 'holding', 40011, F32, CDAB, null, 'inH2O', '', 'pressureD'],
-    ['annp', 'ANNP', 'Annulus pressure', 'holding', 40015, F32, CDAB, null, 'psig', '', 'pressureG']
+    ['stt', 'STT', 'Surge tank temperature', 'holding', 40009, F32, CDAB, null, '°C', 'surge_t', 'temperature'],
+    ['std', 'STD', 'Surge tank differential (inches of water)', 'holding', 40011, F32, CDAB, null, 'inH2O', 'surge_dp', 'pressureD'],
+    ['annp', 'ANNP', 'Annulus pressure', 'holding', 40015, F32, CDAB, null, 'psig', 'ann_p', 'pressureG']
 ];
 TEMPLATES[ST_KIND] = {
     key: ST_KIND, title: 'Surge tank', short: 'Surge tank', device: 'modbus-1', noDemo: true, bind: false,

@@ -886,6 +886,34 @@
         html.ios-app #wts_explain_dlg button { min-height: 44px; font-size: 16px; }
         /* end of section 13 */
 
+        /* 14. 5.6.3 Mini WellOS full-screen Viewer (63-wellos-viewer.js, #wos_viewer .wosv, position:fixed inset 0). The iPhone web view
+              has no element full screen, so the overlay alone fills the screen: the header keeps its web gap or the inset plus a small gap
+              (notch / Dynamic Island, landscape sides), the tile area its web gap or the home-indicator inset; the tile area is the scroll
+              container (block layout inside the flex column), 44 pt targets and 16 px controls (no zoom on focus). */
+        html.ios-app #wos_viewer .wosv-head {
+            padding: max(10px, calc(6px + env(safe-area-inset-top))) max(16px, calc(8px + env(safe-area-inset-right)))
+                     10px max(16px, calc(8px + env(safe-area-inset-left)));
+        }
+        html.ios-app #wos_viewer .wosv-body {
+            padding: 14px max(16px, calc(8px + env(safe-area-inset-right)))
+                     max(20px, calc(12px + env(safe-area-inset-bottom))) max(16px, calc(8px + env(safe-area-inset-left)));
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+        html.ios-app #wos_viewer .wosv-btn { min-height: 44px; min-width: 44px; font-size: 16px; }
+        html.ios-app #wos_viewer { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+        @media (max-width: 600px) and (orientation: portrait) {
+            html.ios-app #wos_viewer .wosv-head {
+                padding: max(8px, calc(6px + env(safe-area-inset-top))) max(10px, calc(8px + env(safe-area-inset-right)))
+                         8px max(10px, calc(8px + env(safe-area-inset-left)));
+            }
+            html.ios-app #wos_viewer .wosv-body {
+                padding: 10px max(10px, calc(8px + env(safe-area-inset-right)))
+                         max(16px, calc(12px + env(safe-area-inset-bottom))) max(10px, calc(8px + env(safe-area-inset-left)));
+            }
+        }
+        /* end of section 14 */
+
     </style>
 </head>
 <body>
@@ -127616,7 +127644,7 @@ verdicts: [V('✗', 'Writes are disabled', 'Tick **Enable writes** first.'), V('
 V('✗', 'Choose a writable tag', 'Pick a coil or holding tag; type a number.'),
 V('✗', 'Modbus exception', 'Refused; exception 01: the bridge is read-only (Troubleshooting).')] },
 { id: 'template', title: 'Templates',
-what: ['**Templates…** → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (6 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. Points: ESD valve, choke size, [[glossary#fwhp|WHP]], WHT, choke downstream pressure, surge tank pressure, temperature and level, gauge tank A and B level, gas meter DP, static pressure and temperature.', '**Surge tank**: the WellOS data sources map, six channels on modbus-1 (192.168.1.210:502, unit 1): Float32 low word first (CDAB) holding registers 40003–40015 (1-based) — WHP and STP (surge tank pressure) psig, WHT and STT °C, STD inH2O, ANNP (annulus) psig. WHP, WHT and STP are linked to the app; tags only (no calculated values, no Spread view). A preview lists the tags first.'],
+what: ['**Templates…** → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (6 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. Points: ESD valve, choke size, [[glossary#fwhp|WHP]], WHT, choke downstream pressure, surge tank pressure, temperature and level, gauge tank A and B level, gas meter DP, static pressure and temperature.', '**Surge tank**: the WellOS data sources map, six channels on modbus-1 (192.168.1.210:502, unit 1): Float32 low word first (CDAB) holding registers 40003–40015 (1-based) — WHP and STP (surge tank pressure) psig, WHT and STT °C, STD inH2O, ANNP (annulus) psig. all six are linked to the app; tags only (no calculated values, no Spread view). A preview lists the tags first.'],
 steps: [
 'Select **Templates…** under Devices.',
 'Choose the template, then the **Connection**: bridge or iOS native with the Host / IP, or the demo device (read-only).',
@@ -204391,6 +204419,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //   • 61-modbus-surge
 //   • 62-modbus-page
 //   • 63-wellos-spread
+//   • 63-wellos-viewer
 //   • 63-wellos
 //   • 64-modbus-bridge-pack
 //   • 65-modbus-bridge-setup
@@ -205380,6 +205409,13 @@ var UNITS = {
     // never inferred from a unit (unitCategories skips it), so tags of 5.6 read exactly as before; a tag gets it from its
     // `qty: 'level'` field (set by the template) or a caller that names the category.
     level: { canon: 'in', defs: [[['in', 'inch', 'inches', '"'], 1, 0], [['mm'], 1 / 25.4, 0], [['cm'], 1 / 2.54, 0], [['m'], 1 / 0.0254, 0], [['ft'], 12, 0]] },
+    // 5.6.3: a small differential in inches of water at 60 °F (surge tank STD) — canonical inH2O (N3 = 27.707 inH2O/psi, as AGA-3).
+    // EXPLICIT ONLY like 'level': a tag gets it from its linked variable (surge_dp) — an unlinked inH2O tag stays pressureD (psid).
+    pressureSmall60: { canon: 'inH2O', defs: [
+        [['inh2o', 'in h2o', 'inwc', 'in wc', 'in. h2o', '"h2o'], 1, 0],
+        [['psid', 'psi(d)', 'psi d', 'lbf/in2d', 'psi'], 27.707, 0],
+        [['kpad', 'kpa(d)', 'kpa d', 'kpa'], 27.707 / KPA_PSI, 0],
+        [['mbard', 'mbar(d)', 'mbar d', 'mbar'], 0.1 * 27.707 / KPA_PSI, 0]] },
     bool: { canon: '', defs: [[[''], 1, 0]] }
 };
 function normUnit(u) {
@@ -205421,7 +205457,7 @@ function fromCanonical(v, unit, cat, gasBase) {
 function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, cat); }
 // unitCategories(unit) → the Live Data categories whose unit list holds this spelling (m3/d is both gasRate and
 // liquidRate: the category then has to come from the linked variable).
-var EXPLICIT_CAT = { level: 1 };   // 5.6.1: categories a unit never implies (named by a tag's qty or a caller only)
+var EXPLICIT_CAT = { level: 1, pressureSmall60: 1 };   // 5.6.3: + the inH2O differential (linked variable only)   // 5.6.1: categories a unit never implies (named by a tag's qty or a caller only)
 function unitCategories(unit) {
     var u = normUnit(unit), out = [];
     if (!u) return out;
@@ -205458,7 +205494,7 @@ function isGasCat(cat) { return cat === 'gasRate' || cat === 'gasVolume'; }
 // exactly one category; otherwise (m3/d is gas or liquid) the value stays as recorded. Alarm limits, deadbands and
 // stored data stay in tag units. Device preference wtspref_live_units ('tag' | 'app'; never in project files).
 var DISP_KEY = 'wtspref_live_units';
-var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate', level: 'lengthCm' };
+var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate', level: 'lengthCm', pressureSmall60: 'pressureSmall60' };
 // 5.0 (L2, audit livedata-25): the EXACT imperial → internal factors of the display categories (NIST SP 811 definitions). The app's
 // WTS_units keeps 6-digit factors (units-48-08 deferred); displayValue scales its result by exact / 6-digit, so an export in app
 // units and a re-import (WTS_import, exact) are an identity; once 22-units carries the exact factors the ratio is 1.
@@ -205525,6 +205561,9 @@ var VARS = [
     { key: 'wht', label: 'Wellhead temperature (WHT)', group: 'Wellhead', cat: 'temperature', min: 0, max: 300,
       get: function (s) { return nz(g(s, ['nodes', 'wellhead', 'T'])); },
       set: function (s, v) { s.nodes.wellhead.T = v; s.nodes.esd.T = v; if (s.inputs) s.inputs.Twh = v; } },
+    // 5.6.3: live-only variables (liveOnly: no simulator path — never in the form model, the demo map or the 3D / 2D state)
+    { key: 'ann_p', label: 'Annulus pressure (ANNP)', group: 'Wellhead', cat: 'pressureG', min: 0, max: 5000, liveOnly: true,
+      get: function () { return null; }, set: function () {} },
     { key: 'bhp', label: 'Bottom-hole gauge pressure (BHP)', group: 'Downhole gauge', cat: 'pressureG', min: 0, max: 10000,
       get: function (s) { return nz(g(s, ['downhole', 'P'])); }, set: function (s, v) { s.downhole = s.downhole || {}; s.downhole.P = v; } },
     { key: 'bht', label: 'Bottom-hole gauge temperature (BHT)', group: 'Downhole gauge', cat: 'temperature', min: 0, max: 400,
@@ -205579,6 +205618,10 @@ var VARS = [
       get: function (s) { return nz(g(s, ['nodes', 'flare', 'P'])); }, set: function (s, v) { s.nodes.flare.P = v; } },
     { key: 'surge_p', label: 'Surge tank pressure', group: 'Surge tank', cat: 'pressureG', min: 0, max: 100,
       get: function (s) { return nz(g(s, ['surge', 'P'])); }, set: function (s, v) { s.surge.P = v; s.nodes.surge.P = v; } },
+    { key: 'surge_t', label: 'Surge tank temperature (STT)', group: 'Surge tank', cat: 'temperature', min: 0, max: 300, liveOnly: true,
+      get: function () { return null; }, set: function () {} },
+    { key: 'surge_dp', label: 'Surge tank differential (STD)', group: 'Surge tank', cat: 'pressureSmall60', min: 0, max: 400, liveOnly: true,
+      get: function () { return null; }, set: function () {} },
     { key: 'surge_lvl_a', label: 'Surge tank level — compartment A', group: 'Surge tank', cat: 'percent', min: 0, max: 100,
       get: function (s) { return pct(g(s, ['surge', 'comps', 0, 'frac'])); }, set: function (s, v) { if (s.surge.comps[0]) s.surge.comps[0].frac = clamp(v / 100, 0, 1); } },
     { key: 'surge_lvl_b', label: 'Surge tank level — compartment B', group: 'Surge tank', cat: 'percent', min: 0, max: 100,
@@ -206829,15 +206872,16 @@ var TEMPLATES = {
     }
 };
 // 5.6.2: the plain "Surge tank" template — the WellOS data sources map (modbus-1, 192.168.1.210:502, unit 1, Float32 low word
-// first = CDAB, holding registers). Links only where an app variable exists (WHP → whp, WHT → wht, STP → surge_p); no derived values.
+// first = CDAB, holding registers). All six linked: WHP → whp, WHT → wht, STP → surge_p and (5.6.3) the live-only app variables
+// STT → surge_t, STD → surge_dp (inH2O), ANNP → ann_p; no derived values.
 var ST_KIND = 'surgeTank';
 var ST_POINTS = [
     ['whp', 'WHP', 'Wellhead pressure', 'holding', 40003, F32, CDAB, null, 'psig', 'whp', 'pressureG'],
     ['wht', 'WHT', 'Wellhead temperature', 'holding', 40005, F32, CDAB, null, '°C', 'wht', 'temperature'],
     ['stp', 'STP', 'Surge tank pressure', 'holding', 40007, F32, CDAB, null, 'psig', 'surge_p', 'pressureG'],
-    ['stt', 'STT', 'Surge tank temperature', 'holding', 40009, F32, CDAB, null, '°C', '', 'temperature'],
-    ['std', 'STD', 'Surge tank differential (inches of water)', 'holding', 40011, F32, CDAB, null, 'inH2O', '', 'pressureD'],
-    ['annp', 'ANNP', 'Annulus pressure', 'holding', 40015, F32, CDAB, null, 'psig', '', 'pressureG']
+    ['stt', 'STT', 'Surge tank temperature', 'holding', 40009, F32, CDAB, null, '°C', 'surge_t', 'temperature'],
+    ['std', 'STD', 'Surge tank differential (inches of water)', 'holding', 40011, F32, CDAB, null, 'inH2O', 'surge_dp', 'pressureD'],
+    ['annp', 'ANNP', 'Annulus pressure', 'holding', 40015, F32, CDAB, null, 'psig', 'ann_p', 'pressureG']
 ];
 TEMPLATES[ST_KIND] = {
     key: ST_KIND, title: 'Surge tank', short: 'Surge tank', device: 'modbus-1', noDemo: true, bind: false,
@@ -208587,6 +208631,290 @@ G.WTS_wellosExt.spread = {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 63-wellos-viewer ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// =============================================================================
+// 63-wellos-viewer.js — Mini WellOS full-screen Viewer (Round-10, 5.6.3)
+// -----------------------------------------------------------------------------
+// window.WTS_wellosExt.viewer — a full-screen instrument panel of EVERY configured Modbus tag of the active configuration
+// (linked or not): one tile per tag with its name, description, a large live value with its unit (WTS_modbus.displayValue,
+// so the Live Data "values in" preference and the app unit system apply as on the Modbus page), a quality dot (good / stale /
+// bad), the alarm state when the tag has limits, and a sparkline of the station's own poll history (no new buffer).
+// Header: well name, device status, the time of the last sample, Pause / Resume polling, Close (✕) and Escape.
+//
+// Offered by 63-wellos.js (header button "⛶ Viewer") in Modbus data with at least one configured tag. Nothing runs at load
+// (no listener, timer or storage access); the overlay is created on open and removed on close. Updates are event-driven:
+// 63 calls update(station) on every station poll and tick(station) from its own once-a-second UI step (clock / stale), so
+// the viewer adds no timer. The overlay is position:fixed (inset 0) and asks for the browser's element full screen where it
+// exists (desktop browsers, iPad); in the iPhone app (WKWebView has no element full screen) the overlay alone fills the
+// screen, with safe-area padding from ios-styles.css. Never in reports, autosave or Quick Report (.rp-skip data-rp-nosnap).
+// =============================================================================
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+var M = G.WTS_modbus;
+if (!M || !M.VARS) return;
+
+var ID = 'wos_viewer', SPARK_S = 900;          // sparkline window: the last 15 min of the station's history
+var st = { el: null, ctl: null, opener: null, sig: '', fs: false, tiles: {}, lastT: 0 };
+
+function isNum(x) { return typeof x === 'number' && isFinite(x); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function doc() { return typeof document !== 'undefined' ? document : null; }
+function pad(x) { return x < 10 ? '0' + x : '' + x; }
+function hms(t) { if (!t) return '—'; var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+function fmt(x) { return M.fmtLive ? M.fmtLive(x) : (isNum(x) ? String(x) : '—'); }
+
+function css() {
+    var d = doc(); if (!d || d.getElementById('wts-wosv-css')) return;
+    var s = d.createElement('style'); s.id = 'wts-wosv-css';
+    s.textContent = [
+        '.wosv{position:fixed;inset:0;z-index:10050;background:#05080d;color:#e6edf3;display:flex;flex-direction:column;overflow:hidden;font-family:inherit;-webkit-text-size-adjust:100%;touch-action:manipulation}',
+        '.wosv-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;background:#0b111a;border-bottom:1px solid #1d2a3a;flex:0 0 auto}',
+        '.wosv-brand{font-weight:800;letter-spacing:2px;color:#f0883e;font-size:13px}',
+        '.wosv-title{font-size:18px;font-weight:700;margin:0;flex:1 1 auto;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.wosv-pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#c9d1d9;background:#111a26;border:1px solid #1d2a3a;border-radius:14px;padding:4px 10px}',
+        '.wosv-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#6e7681;flex:0 0 auto}',
+        '.wosv-dot.good,.wosv-dot.online{background:#3fb950;box-shadow:0 0 6px #3fb950}',
+        '.wosv-dot.stale,.wosv-dot.init,.wosv-dot.connecting,.wosv-dot.paused,.wosv-dot.partial,.wosv-dot.idle{background:#e3b341}',
+        '.wosv-dot.bad,.wosv-dot.error{background:#f85149;box-shadow:0 0 6px #f85149}',
+        '.wosv-btn{font:inherit;font-size:14px;font-weight:600;color:#e6edf3;background:#161f2c;border:1px solid #30405a;border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}',
+        '.wosv-btn:hover{border-color:#58a6ff}.wosv-btn:focus-visible{outline:3px solid #58a6ff;outline-offset:2px}',
+        '.wosv-x{font-size:20px;line-height:1;padding:8px 14px}',
+        '.wosv-body{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px 20px}',
+        '.wosv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}',
+        '.wosv-tile{position:relative;background:linear-gradient(180deg,#0d1520,#090e15);border:1px solid #1d2a3a;border-left:5px solid #3fb950;border-radius:10px;padding:10px 12px 8px;min-width:0;display:flex;flex-direction:column;gap:2px}',
+        '.wosv-tile.q-stale,.wosv-tile.q-init{border-left-color:#e3b341}.wosv-tile.q-bad{border-left-color:#f85149;opacity:.85}',
+        '.wosv-tile.al-hi{background:linear-gradient(180deg,#2a1d06,#14100a);border-color:#e3b341}',
+        '.wosv-tile.al-hihi{background:linear-gradient(180deg,#3a0f0d,#1a0b0a);border-color:#f85149}',
+        '.wosv-tile.al-hihi .wosv-num{color:#ff7b72}.wosv-tile.al-hi .wosv-num{color:#f2cc60}',
+        '.wosv-tn{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:.5px;min-width:0}',
+        '.wosv-tn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.wosv-al{margin-left:auto;font-size:12px;font-weight:800;padding:1px 7px;border-radius:6px;background:#f85149;color:#fff}',
+        '.wosv-al:empty{display:none}.wosv-tile.al-hi .wosv-al{background:#e3b341;color:#000}',
+        '.wosv-td{font-size:12px;color:#8b949e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:15px}',
+        '.wosv-v{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px;min-width:0}',
+        '.wosv-num{font-family:"Courier New",ui-monospace,monospace;font-weight:700;font-size:clamp(30px,4.2vw,56px);line-height:1.05;color:#f0f6fc;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.wosv-u{font-size:15px;color:#8b949e;white-space:nowrap}',
+        '.wosv-sp{display:block;width:100%;height:44px}',
+        '.wosv-ft{font-size:11px;color:#6e7681;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.wosv-empty{font-size:15px;color:#8b949e;padding:20px}',
+        // phones: 2 columns in portrait, 3 in landscape; tablets 3–4 (auto-fill); desktop auto-fill
+        '@media (max-width:600px) and (orientation:portrait){.wosv-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(24px,8.5vw,40px)}.wosv-tile{padding:8px 9px 6px}.wosv-tn{font-size:13px}.wosv-head{padding:8px 10px}.wosv-body{padding:10px 10px 16px}.wosv-title{font-size:15px}}',
+        '@media (max-height:500px) and (orientation:landscape){.wosv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wosv-num{font-size:clamp(24px,5vw,40px)}.wosv-sp{height:32px}}',
+        '@media (min-width:601px) and (max-width:1100px){.wosv-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}',
+        '@media (prefers-reduced-motion:reduce){.wosv-dot{box-shadow:none!important}}',
+        'html.wosv-open,html.wosv-open body{overflow:hidden!important}'
+    ].join('\n');
+    (d.head || d.documentElement).appendChild(s);
+}
+
+// ─── data ────────────────────────────────────────────────────────────────────
+function station(ctx) { return (ctx && typeof ctx.station === 'function' ? ctx.station() : null) || (M.station ? M.station() : null); }
+function config(S) { try { return S && typeof S.config === 'function' ? S.config() : M.getConfig(); } catch (e) { return M.getConfig(); } }
+function wellName() {
+    var W = G.WTS_wells;
+    try { var a = W && W.active ? W.active() : null, l = W && W.list ? W.list() : []; for (var i = 0; i < l.length; i++) if (l[i] && l[i].id === a) return l[i].name || ''; } catch (e) {}
+    return '';
+}
+function paused() { try { return !!M.getConfig().paused; } catch (e) { return false; } }   // the stored flag (the running station keeps its config)
+function tagSig(cfg) { return (cfg.tags || []).map(function (t) { return t.id + '|' + t.name + '|' + t.unit + '|' + t.link + '|' + (t.desc || '') + '|' + (t.qty || '') + '|' + (t.gasBase || ''); }).join(','); }
+function hasLimits(t) { var a = t && t.alarm; return !!(a && (isNum(a.lolo) || isNum(a.lo) || isNum(a.hi) || isNum(a.hihi))); }
+function valText(t, r) {
+    if (!r || r.q === 'init' || r.value == null) return { v: '—', u: t.unit || '' };
+    var V = M.VAR_BY_KEY[t.link];
+    if (t.type === 'bool' || (V && V.kind === 'bool')) return { v: r.value ? 'ON' : 'OFF', u: '' };
+    var d = M.displayValue ? M.displayValue(r.value, t.unit || '', { cat: M.tagCat ? M.tagCat(t) : null, gasBase: t.gasBase }) : { v: r.value, u: t.unit || '' };
+    return { v: isNum(d.v) ? fmt(d.v) : '—', u: d.u || '' };
+}
+
+// ─── markup ──────────────────────────────────────────────────────────────────
+function tileHtml(t) {
+    var V = M.VAR_BY_KEY[t.link], desc = t.desc || (V ? V.label : '');
+    return '<div class="wosv-tile q-init" data-tag="' + esc(t.id) + '" role="group" aria-label="' + esc(t.name) + '">' +
+        '<div class="wosv-tn"><span class="wosv-dot init" aria-hidden="true"></span><b>' + esc(t.name) + '</b><span class="wosv-al"></span></div>' +
+        '<div class="wosv-td" title="' + esc(desc) + '">' + esc(desc || ' ') + '</div>' +
+        '<div class="wosv-v" aria-live="off"><span class="wosv-num">—</span><span class="wosv-u">' + esc(t.unit || '') + '</span></div>' +
+        (t.type === 'bool' ? '' : '<canvas class="wosv-sp" width="240" height="44" aria-hidden="true"></canvas>') +
+        '<div class="wosv-ft"></div></div>';
+}
+function headHtml(S) {
+    var name = wellName();
+    return '<span class="wosv-brand">MINI WELLOS</span>' +
+        '<h2 class="wosv-title" id="wosv_title">' + esc(name ? name + ' — live viewer' : 'Live viewer') + '</h2>' +
+        '<span class="wosv-pill" data-wosv="comms"></span>' +
+        '<span class="wosv-pill" data-wosv="last">Last sample —</span>' +
+        '<button type="button" class="wosv-btn" data-wosv="pause">' + (paused() ? '▶ Resume' : '❚❚ Pause') + '</button>' +
+        '<button type="button" class="wosv-btn wosv-x" data-wosv="close" aria-label="Close the viewer" title="Close (Esc)">✕</button>';
+}
+function build(S) {
+    var el = st.el; if (!el) return;
+    var cfg = config(S);
+    st.sig = tagSig(cfg); st.tiles = {};
+    var h = el.querySelector('.wosv-head'), g = el.querySelector('.wosv-grid');
+    if (h) h.innerHTML = headHtml(S);
+    if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(tileHtml).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
+    (cfg.tags || []).forEach(function (t) {
+        var e = el.querySelector('[data-tag="' + t.id + '"]'); if (!e) return;
+        st.tiles[t.id] = { el: e, tag: t, dot: e.querySelector('.wosv-dot'), al: e.querySelector('.wosv-al'), num: e.querySelector('.wosv-num'),
+            u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cv: e.querySelector('canvas'), cls: '' };
+    });
+}
+
+// ─── live update (from 63's poll / 1 s UI step) ─────────────────────────────
+function setText(e, s) { if (e && e.textContent !== s) e.textContent = s; }
+function spark(cv, h, col) {
+    if (!cv || !cv.getContext) return;
+    var w = 240, ht = 44;
+    try { var cw = cv.clientWidth || 0; if (cw > 40 && Math.abs(cw - cv.width) > 4) cv.width = Math.round(Math.min(cw, 800)); w = cv.width; } catch (e) { w = cv.width || 240; }
+    var ctx = cv.getContext('2d'); if (!ctx) return;
+    ctx.clearRect(0, 0, w, ht);
+    var lo = Infinity, hi = -Infinity, n = h && h.t ? h.t.length : 0;
+    for (var i = 0; i < n; i++) { var v = h.v[i]; if (isNum(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+    if (!isFinite(lo)) return;
+    if (hi - lo < 1e-9) { hi += 0.5; lo -= 0.5; }
+    var t1 = Date.now(), t0 = t1 - SPARK_S * 1000, started = false;
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+    for (var j = 0; j < n; j++) {
+        var y = h.v[j]; if (!isNum(y)) { started = false; continue; }
+        var x = (h.t[j] - t0) / (t1 - t0) * (w - 2) + 1, yy = ht - 3 - (y - lo) / (hi - lo) * (ht - 6);
+        if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+}
+function render(S, withSpark) {
+    if (!st.el) return;
+    var cfg = config(S);
+    if (tagSig(cfg) !== st.sig) build(S);
+    var vals = S && typeof S.values === 'function' ? S.values() : {}, now = Date.now(), lastT = 0;
+    Object.keys(st.tiles).forEach(function (id) {
+        var T = st.tiles[id], t = T.tag, r = vals[id], q = r ? (r.unitErr ? 'bad' : r.q) : 'init';
+        if (r && isNum(r.ts) && r.ts > lastT) lastT = r.ts;
+        var d = valText(t, r), lv = r && r.level && r.level !== 'BAD' && hasLimits(t) ? String(r.level) : '';
+        var cls = 'wosv-tile q-' + q + (/^(HIHI|LOLO)$/.test(lv) ? ' al-hihi' : /^(HI|LO)$/.test(lv) ? ' al-hi' : '');
+        if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
+        if (T.dot) T.dot.className = 'wosv-dot ' + q;
+        setText(T.al, lv); setText(T.num, d.v); setText(T.u, d.u);
+        var age = r && r.ts ? Math.max(0, Math.round((now - r.ts) / 1000)) + ' s ago' : '';
+        var V = M.VAR_BY_KEY[t.link];
+        setText(T.ft, [q === 'good' ? '' : q === 'init' ? 'waiting' : q, r && r.err ? r.err : '', age, V ? '→ ' + V.label.replace(/ \(.*\)$/, '') : ''].filter(Boolean).join(' · '));
+        if (withSpark && T.cv && S && typeof S.history === 'function') {
+            var col = /al-hihi/.test(cls) ? '#ff7b72' : /al-hi/.test(cls) ? '#f2cc60' : q === 'good' ? '#58a6ff' : '#6e7681';
+            spark(T.cv, S.history(id, now - SPARK_S * 1000), col);
+        }
+    });
+    if (lastT) st.lastT = lastT;
+    var el = st.el, lb = el.querySelector('[data-wosv="last"]'), cm = el.querySelector('[data-wosv="comms"]'), pb = el.querySelector('[data-wosv="pause"]');
+    setText(lb, 'Last sample ' + hms(st.lastT) + (st.lastT ? ' · ' + Math.max(0, Math.round((now - st.lastT) / 1000)) + ' s' : ''));
+    if (cm) {
+        var devs = S && typeof S.devices === 'function' ? S.devices() : [];
+        var bad = devs.filter(function (x) { return x.status === 'error'; }).length, ok = devs.filter(function (x) { return x.status === 'online'; }).length;
+        var s0 = !devs.length ? 'none' : bad ? 'bad' : ok === devs.length ? 'good' : 'stale';
+        var txt = paused() ? 'Polling paused' : !devs.length ? 'No device' : devs.length === 1 ? devs[0].name + ' · ' + devs[0].status : devs.length + ' devices · ' + ok + ' ok' + (bad ? ' · ' + bad + ' error' : '');
+        var h = '<span class="wosv-dot ' + (paused() ? 'paused' : s0) + '" aria-hidden="true"></span>' + esc(txt);
+        if (cm.innerHTML !== h) cm.innerHTML = h;
+    }
+    setText(pb, paused() ? '▶ Resume' : '❚❚ Pause');
+}
+
+// ─── open / close, focus trap, full screen ──────────────────────────────────
+function focusables() {
+    if (!st.el) return [];
+    return Array.prototype.slice.call(st.el.querySelectorAll('button, [href], [tabindex]')).filter(function (e) { return e !== st.el && e.getAttribute('tabindex') !== '-1' && !e.disabled; });
+}
+function onKey(e) {
+    if (!st.el) return;
+    var k = e.key;
+    if (k === 'Escape' || k === 'Esc') { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); close(); return; }
+    if (k !== 'Tab') return;
+    var f = focusables(); if (!f.length) return;
+    var d = doc(), a = d ? d.activeElement : null, i = f.indexOf(a);
+    if (e.shiftKey) { if (i <= 0) { if (e.preventDefault) e.preventDefault(); f[f.length - 1].focus(); } }
+    else if (i === -1 || i === f.length - 1) { if (e.preventDefault) e.preventDefault(); f[0].focus(); }
+}
+function onClick(e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-wosv]') : null;
+    if (!b || !st.el || !st.el.contains(b)) return;
+    var a = b.getAttribute('data-wosv');
+    if (a === 'close') close();
+    else if (a === 'pause') { try { M.setPaused(!M.getConfig().paused); } catch (x) {} var c = st.ctl; if (c && c.renderHead) c.renderHead(); render(station(c), false); }
+}
+function fsElement() { var d = doc(); return d ? (d.fullscreenElement || d.webkitFullscreenElement || null) : null; }
+function onFsChange() { if (st.el && st.fs && fsElement() !== st.el) { st.fs = false; close(); } }   // Esc in real full screen never reaches keydown
+function requestFs(el) {
+    var d = doc(), fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!fn || (d && d.fullscreenEnabled === false && !d.webkitFullscreenEnabled)) return;
+    try {
+        var p = fn.call(el, { navigationUI: 'hide' });
+        var ok = function () { if (st.el === el && fsElement() === el) st.fs = true; };
+        if (p && typeof p.then === 'function') p.then(ok, function () {}); else ok();
+    } catch (e) { /* the fixed overlay alone */ }
+}
+function exitFs() {
+    var d = doc(); if (!d) return;
+    try { if (fsElement() && st.el && fsElement() === st.el) { var fn = d.exitFullscreen || d.webkitExitFullscreen; if (fn) { var p = fn.call(d); if (p && p.catch) p.catch(function () {}); } } } catch (e) {}
+}
+function isOpen() { return !!(st.el && st.el.parentNode); }
+function open(ctx, opener) {
+    var d = doc(); if (!d || !d.body || !d.createElement) return false;
+    if (isOpen()) close(true);
+    css();
+    var el = d.createElement('div');
+    el.id = ID; el.className = 'wosv rp-skip';
+    el.setAttribute('data-rp-nosnap', ''); el.setAttribute('data-no-persist', '');
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
+    el.setAttribute('tabindex', '-1');
+    el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-grid"></div></div>';
+    el.addEventListener('keydown', onKey); el.addEventListener('click', onClick);
+    d.body.appendChild(el);
+    st.el = el; st.ctl = ctx || null; st.opener = opener || (d.activeElement && d.activeElement !== d.body ? d.activeElement : null); st.fs = false; st.lastT = 0;
+    try { d.documentElement.classList.add('wosv-open'); } catch (e) {}
+    d.addEventListener('fullscreenchange', onFsChange); d.addEventListener('webkitfullscreenchange', onFsChange);
+    var S = station(ctx);
+    build(S); render(S, true);
+    var x = el.querySelector('[data-wosv="close"]'); if (x && x.focus) { try { x.focus(); } catch (e) {} }
+    requestFs(el);
+    return true;
+}
+function close(noFocus) {
+    var el = st.el, d = doc();
+    if (!el) return false;
+    exitFs();
+    st.el = null; st.tiles = {}; st.sig = ''; st.fs = false;
+    el.removeEventListener('keydown', onKey); el.removeEventListener('click', onClick);
+    if (el.parentNode) el.parentNode.removeChild(el);
+    if (d) {
+        d.removeEventListener('fullscreenchange', onFsChange); d.removeEventListener('webkitfullscreenchange', onFsChange);
+        try { d.documentElement.classList.remove('wosv-open'); } catch (e) {}
+    }
+    var o = st.opener; st.opener = null; st.ctl = null;
+    if (!noFocus) {
+        var b = (o && o.isConnected !== false && o) || (d && d.querySelector ? d.querySelector('[data-act="viewer"]') : null);
+        if (b && b.focus) { try { b.focus(); } catch (e) {} }
+    }
+    return true;
+}
+// refresh(station) — the configuration changed: rebuild the tiles, close when nothing is left to show
+function refresh(S) {
+    if (!isOpen()) return;
+    var cfg = config(S || station(st.ctl));
+    if (!cfg.tags.length) { close(); return; }
+    build(S || station(st.ctl)); render(S || station(st.ctl), true);
+}
+
+G.WTS_wellosExt = G.WTS_wellosExt || {};
+G.WTS_wellosExt.viewer = {
+    open: open, close: close, isOpen: isOpen, refresh: refresh,
+    update: function (S) { if (isOpen()) render(S || station(st.ctl), true); },
+    tick: function (S) { if (isOpen()) render(S || station(st.ctl), false); },
+    element: function () { return st.el; }, fullScreen: function () { return st.fs; }
+};
+})();
+
+// ─── END 63-wellos-viewer ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 63-wellos ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // =============================================================================
@@ -208623,6 +208951,9 @@ var WINDOWS = [[300, '5 min'], [1800, '30 min'], [7200, '2 h'], [43200, '12 h']]
 var PRESSURE_KEYS = ['bhp', 'whp', 'sep_p', 'choke_dn_p', 'surge_p', 'flare_p'];
 // v4.1: 'gor' is the separator GOR ('GOR (sep)'); the tank gas on the LP flare line (FT-201) and the total GOR are appended
 var KPI_KEYS = ['whp', 'bhp', 'sep_p', 'gas_rate', 'oil_rate', 'water_rate', 'gor', 'wcut', 'flare_rate', 'tank_gas', 'gor_total'];
+// 5.6.3: the live-only variables (annulus pressure, surge tank temperature / differential) get a KPI tile only while linked, so a
+// configuration without them shows the strip of 5.6.2
+var KPI_LIVE = ['ann_p', 'surge_t', 'surge_dp'];
 var ctl = null;
 // CSV logger (4.7): module-level, so the rows survive leaving the page (the controller is disposed on every page
 // change). Rows are taken only while the page is open; the gap is noted on return. A reload still loses the rows,
@@ -208666,6 +208997,8 @@ function spreadExt(source) {
     var X = G.WTS_wellosExt && G.WTS_wellosExt.spread;
     try { return X && typeof X.active === 'function' && X.active(source) ? X : null; } catch (e) { return null; }
 }
+// 5.6.3: the full-screen Viewer (63-wellos-viewer.js) — offered in Modbus data with at least one configured tag
+function viewerExt() { var X = G.WTS_wellosExt && G.WTS_wellosExt.viewer; return X && typeof X.open === 'function' ? X : null; }
 function writeUi(u) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(UI_KEY, JSON.stringify(u), { raw: true }) : G.localStorage.setItem(UI_KEY, JSON.stringify(u))); } catch (e) {} }   /* ls-raw: fallback */
 
 // ─── display formatting (field units in, WTS_units display out) ─────────────
@@ -208890,6 +209223,7 @@ function createController(root) {
         var X = SX(); if (X && station) X.onPoll(station, ev);
         var lv = station ? station.linkedValues() : {};
         modbusState = M.applyVarsToState(baseSnap || model.state(), lv);
+        var XV = viewerExt(); if (XV && XV.isOpen()) XV.update(station);
         if (logger.on) logRow();
         dirty = true;
     }
@@ -208904,6 +209238,7 @@ function createController(root) {
         } else {
             if (boundStation) { boundStation.off('poll', onPoll); boundStation.off('status', onStatus); }
             boundStation = null; station = null; modbusState = null;
+            var XV = viewerExt(); if (XV && XV.isOpen()) XV.close();
             M.release(OWNER);
         }
         if (logger.on && !initing) { logger.on = false; logger.note = 'Logging stopped — data source changed.'; }
@@ -208996,6 +209331,7 @@ function createController(root) {
             '<span id="wos_alpill"></span>' +
             '<span class="wos-seg"><button data-act="view" data-view="3d" class="' + (vw() === '3d' ? 'on' : '') + '">3D</button><button data-act="view" data-view="2d" class="' + (vw() === '2d' ? 'on' : '') + '">2D</button>' +
             (SX() ? '<button data-act="view" data-view="spread" class="' + (vw() === 'spread' ? 'on' : '') + '">Spread</button>' : '') + '</span>' +
+            (u.source === 'modbus' && viewerExt() && cfg.tags.length ? '<button class="btn btn-secondary wos-btn" data-act="viewer" title="Full-screen viewer of every configured tag">⛶ Viewer</button>' : '') +
             '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Modbus config</button>' +
             (hasHist ? '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Historian</button>' : '');
     }
@@ -209020,7 +209356,7 @@ function createController(root) {
     function renderKpis(cur) {
         var k = q('#wos_kpis'); if (!k) return;
         if (vw() === 'spread') { k.innerHTML = SX().kpisHtml(station); return; }
-        k.innerHTML = KPI_KEYS.map(function (key) {
+        k.innerHTML = KPI_KEYS.concat(KPI_LIVE.filter(function (key) { return M.VAR_BY_KEY[key] && cur.q[key] && cur.q[key] !== 'unmapped'; })).map(function (key) {
             var V = M.VAR_BY_KEY[key], D = DERIVED[key], d = D ? dispDerived(cur.vals[key], D) : disp(cur.vals[key], V);
             var lbl = D ? D.label : V.label.replace(/ \(.*\)$/, '');
             // a real space between value and unit (the text reads "10,012 scf/STB", not "10,012scf/STB")
@@ -209082,7 +209418,7 @@ function createController(root) {
             var cols = cfg.tags.map(function (t) { return { id: t.id, name: t.name, unit: t.unit }; });
             return X ? cols.concat(X.csvCols()) : cols;      // 5.6.1: the CALC_* columns appended while a spread is active
         }
-        return M.VARS.map(function (V) { return { id: V.key, name: V.key, unit: unitLabel(V) }; });
+        return M.VARS.filter(function (V) { return !V.liveOnly; }).map(function (V) { return { id: V.key, name: V.key, unit: unitLabel(V) }; });
     }
     function logRow() {
         if (!logger.cols) logger.cols = logCols();
@@ -209318,7 +209654,7 @@ function createController(root) {
         var wall = Date.now();
         if (u.source === 'form' && wall - tSample >= 1000) { tSample = wall; formSample(wall); }
         if (ts - tUi >= 250 && dirty) { tUi = ts; dirty = u.source === 'form'; updateUi(false); if (vw() === '2d' || (h3failed && vw() !== 'spread')) draw2d(st); }
-        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (vw() === 'spread') dirty = true; }   // Spread view: once a second, so values turn stale when polls stop
+        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (vw() === 'spread') dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.tick(station); }   // Spread view: once a second, so values turn stale when polls stop
     }
     function reqFrame(fn) { return typeof G.requestAnimationFrame === 'function' ? G.requestAnimationFrame(fn) : G.setTimeout(function () { fn(nowMs()); }, 50); }
     function cancelFrame() { if (!raf) return; if (typeof G.cancelAnimationFrame === 'function') G.cancelAnimationFrame(raf); else G.clearTimeout(raf); raf = 0; }
@@ -209390,6 +209726,7 @@ function createController(root) {
             case 'logcsv': if (!logger.rows.length) { logger.note = 'No rows logged yet — start logging first.'; renderLog(); break; }
                 if (M.download) { M.download('wellos-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', csvText(), 'text/csv'); logger.saved = logger.rows.length; } break;
             case 'prism': sendToPrism(); break;
+            case 'viewer': { var XV = viewerExt(); if (XV && u.source === 'modbus') XV.open(C, b); break; }
             default: { var Xa = SX(); if (Xa && /^sp-/.test(act)) { Xa.onAct(act, b, station); dirty = true; updateUi(true); drawTrends(); } }
         }
     }
@@ -209413,7 +209750,7 @@ function createController(root) {
     function onPage(e) { if (!root.isConnected || (e && e.detail && e.detail.page && e.detail.page !== 'wellos')) C.dispose(); }
     function onVis() { if (typeof document !== 'undefined' && !document.hidden) start(); }
     function onUnits() { if (h3) { try { h3.refreshUnits(); } catch (e) {} } dirty = true; updateUi(true); drawTrends(); renderTotals(); }
-    function onCfg() { if (!disposed) { bindStation(); var had = spMounted; spreadSync(); renderBanner(); renderHead(); if (had || spMounted) applyView(); dirty = true; } }
+    function onCfg() { if (!disposed) { bindStation(); var had = spMounted; spreadSync(); renderBanner(); renderHead(); if (had || spMounted) applyView(); dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.refresh(station); } }
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     document.addEventListener('h2oil:pagechange', onPage);
@@ -209423,6 +209760,7 @@ function createController(root) {
     document.addEventListener('wts:live-spread-changed', onCfg);
     C.dispose = function () {
         if (disposed) return; disposed = true;
+        var XV = viewerExt(); if (XV && XV.isOpen()) XV.close(true);
         if (logger.on) { logger.left = Date.now(); logger.note = 'Paused — page left at ' + hms(logger.left) + '; ' + logger.rows.length + ' row(s) kept.'; }
         cancelFrame();
         root.removeEventListener('click', onClick); root.removeEventListener('change', onChange);

@@ -392,7 +392,7 @@ module.exports = [
       assert.strictEqual(demo.tags.length, 37);
       const linked = demo.tags.filter((t) => t.link).map((t) => t.link);
       assert.strictEqual(new Set(linked).size, linked.length);
-      assert.strictEqual(linked.length, M.VARS.length, 'every app variable has a demo tag');
+      assert.strictEqual(linked.length, M.VARS.filter((V) => !V.liveOnly).length, 'every app variable with a simulator path has a demo tag (5.6.3: liveOnly variables have none)');
     },
   },
   {

@@ -323,7 +323,8 @@ module.exports = [
         const out = { form: a.el('wos_root').innerHTML, lv: a.canvasTexts('wos_lv').join('|') };
         const c = M.wellos.controller(); c.setSource('modbus');
         await pump(a, 3);
-        out.kpis = a.el('wos_kpis').innerHTML; out.head = a.el('wos_head').innerHTML.replace(/\d\d:\d\d:\d\d/g, '');
+        // 5.6.3: the full-screen Viewer button (Modbus data with configured tags) is new — compared without it
+        out.kpis = a.el('wos_kpis').innerHTML; out.head = a.el('wos_head').innerHTML.replace(/\d\d:\d\d:\d\d/g, '').replace(/<button[^>]*data-act="viewer"[^>]*>[^<]*<\/button>/, '');
         a.click(a.find('[data-act="logstart"]')); await pump(a, 2);
         out.csv = c.csvText().split('\r\n')[0];
         a.click(a.find('[data-act="logstop"]'));
