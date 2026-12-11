@@ -9057,7 +9057,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v5.6.1', reviewedSrc: 'a99992f7', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v5.6.1', reviewedSrc: '502d455d', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Imperial or Metric); limits and stored data stay in tag units.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
 boldExempt: ['Test read', 'Live values', 'Reset totals', 'Connection', 'Add to configuration', 'Undo template', 'Trip ESD (demo)', 'Reset ESD (demo)'],
@@ -9100,8 +9100,8 @@ I('Register addressing', '0-based', '1-based uses PLC numbers: 40001 is holding 
 I('Register table, Data type', 'Holding, FLOAT32', 'Coil, discrete input, input or holding register; 16, 32 or 64 bit.'),
 I('Scaling', 'None', 'Raw → Eng: a line through two points. Gain / offset: value × gain + offset.'),
 I('LOLO, LO, HI, HIHI', 0, 'Alarm limits for [[wellos]], with a deadband.'),
-I('Gas base', 'Not named', 'Standard conditions of a gas rate or volume tag; the value is then referred to the app Std base. Not named: the volume factor only.'),
-I('Flat-line (s) · band', '0', 'A FLAT alarm when the readings stay within the band for the whole window (a stuck sensor); 0 s = off. A bad or stale reading restarts the window.'),
+I('Gas base', 'Not named', 'Standard conditions of a gas rate or volume tag, referred to the app Std base; not named: volume factor only.'),
+I('Flat-line (s) · band', '0', 'FLAT alarm when readings stay within the band for the whole window (stuck sensor); 0 s = off. A bad or stale reading restarts it.'),
 I('Link to app variable', '— not linked —', 'The app value the tag feeds; Log sends it to the [[historian]].')] },
 { id: 'writes', title: 'Writes', steps: [
 'Tick **Enable writes (FC05 / 06 / 15 / 16)** and confirm.',
@@ -9112,11 +9112,11 @@ verdicts: [V('✗', 'Writes are disabled', 'Tick **Enable writes** first.'), V('
 V('✗', 'Choose a writable tag', 'Pick a coil or holding tag; type a number.'),
 V('✗', 'Modbus exception', 'Refused; exception 01: the bridge is read-only (Troubleshooting).')] },
 { id: 'template', title: 'Templates',
-what: ['**Templates…** → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (6 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. Points: ESD valve, choke size, [[glossary#fwhp|WHP]], WHT, choke downstream pressure, surge tank pressure, temperature and level, gauge tank A and B level, gas meter DP, static pressure and temperature. A preview lists the tags first.'],
+what: ['**Templates…** → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (6 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001.', '**Surge tank**: modbus-1 (192.168.1.210:502), Float32 CDAB holding 40003–40015: [[glossary#fwhp|WHP]], WHT, STP, STT, STD, ANNP; tags only. A preview lists the tags first.'],
 steps: [
 'Select **Templates…** under Devices.',
-'Choose the **Connection**: the bridge (or iOS native) and the device Host / IP, or the demo device (built-in simulator, read-only).',
-'With other tags present choose: add alongside (a tag name prefix, e.g. ST_, clears names in use), replace the tags with the same name, or replace the whole configuration (asks first). An empty or demo-only configuration is replaced.',
+'Choose the template, then the **Connection**: bridge or iOS native with the Host / IP, or the demo device (read-only).',
+'With other tags: add alongside (a prefix, e.g. ST_, clears names in use), replace same names, or replace all (asks first). An empty or demo-only configuration is replaced.',
 'Select **Add to configuration**; **Undo template** restores the configuration while the page stays open.',
 'Demo device: **Trip ESD (demo)** / **Reset ESD (demo)** on the simulator card.',
 'Open [[wellos]] in Modbus data for the Spread view.'],
