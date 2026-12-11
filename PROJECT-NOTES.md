@@ -5,6 +5,10 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.4 (draft)
+
+- 5.4/L2 (branch v54/L2): the "Well path plan" card on Well Performance step ③ (49-calc-wp-planui.js: templates, targets, legs, plan / vertical-section / DLS / ladder views with draggable targets, "Use the plan as the survey" with PLAN_SHORT, confirm, audit entry kind well and Undo, compare, offset scan, datum checks), the 3D view with a 2D fallback (49-calc-wp-plan3d.js), WTS_wp_view pointXY / equalScale / o.targets, the step ③ mount + targets hook + survey re-render in 49-calc-wellperf.js and the DFIT "From the well model" button (59); tests wp-view-xy, wp-plan-page / -3d / -feed / -identity on the lane double tests/_v54-plan-double.js until 5.4/L1 merges (record in docs/V5X-PLAN.md section 5.4 §15, L2-D1 … D10).
+
 ## 2026-12-10 — v5.5 release: Test programme time & cost and data
 
 Integration of Wave 0 and the three 5.5 lanes (docs/V5X-PLAN.md §5.5; records §5.5-12) on 42d1cb5 (5.3 as merged and live), branch v55/int:

@@ -3510,6 +3510,104 @@ Gates at Wave 0 (one process at a time, 4096 MB; help-content 6144 MB):
   `dfit-validate --quick / --perf`, `help-shots --check`, `gui-sweep`, `ux-layout-check`, `wts3d-test`, `wts-calc-golden`, `wts-sim-perf`, server
   tests (no server change); budgets (§10) are the lanes' to measure.
 
+##### Lane 5.4/L2 — Page, view, 3D, feeds (2026-12-11, branch `v54/L2` from `v54/w0`)
+
+Owner decisions at their defaults (P-O1 … P-O10; P-O6 3D on both platforms, P-O9 °/30 m on the card only). Built against the frozen §3.2 / §3.5
+API only. 5.4/L1 is not merged on this branch, so every L2 test runs on the lane contract double `tests/_v54-plan-double.js` (W0-C7, the 5.3
+`_v53-hyd-double.js` rule): it replaces `49-calc-wp-plan.js` only while that file is the Wave-0 stub and patches the shipped `49-calc-wp-model.js`
+text (six additive anchored edits: `'plan'` appended to `TABLE_KEYS`, `wp_pl_*` → `planOpts.*`, `DEFAULTS.planOpts`, an object `plan` ≤ 16 kB kept
+by `validate()`, `M.plan` only with the key (W0-C4), `toDfitSurvey`) only while the shipped model has no `'plan'`; after the L1 merge
+`overrides()` returns nothing and the same tests run on L1's files. The double's geometry is the plan's closed forms on the shipped
+`WTS_wellbore.surveyMC` and reproduces PL-F1 (EOB 2,816.384 / 2,791.749, TD 9,638.469 / 9,000.000), PL-F3 (EOB 2,500.907 / 2,469.391 / 215.110,
+SOD 7,267.131 / 6,788.261 / 2,231.112, TD 8,518.265), PL-F4 (curve 381.322 ft, toolface 50.470°, EOC 41.2537° / 62.9222° at 125.378 / 180.416 /
+310.290) and PL-F6 (tie 1,954.930 / 255.873, end 2,820.955 / 755.873) to the fixture tolerances; its offsets / separation are centre-to-centre only
+and `uncertainty` answers `DOUBLE` (no L1 arithmetic is claimed).
+
+Delivered (§7 L2 row):
+- `49-calc-wp-planui.js` — `WTS_wellperf_ext.plan`: the no-plan card (`.rp-skip`, `data-no-persist`, summary + two template buttons, no id'd
+  control); with a plan the `wp_pl_*` scalars (outside `data-no-persist`, autosaved by the page; `wp_pl_step` / `wp_pl_od` tagged `length` /
+  `lengthSmall` through `WTS_units.tagInput`), the tie-in / slot / datum-elevation / targets / legs / uncertainty editors (`wpv_pl_*`, inside
+  `data-no-persist`, one edited field → `WTS_wp_model.write({plan})`), the actions of §3.3 (+ `wpv_pl_tgt_add` / `_tgt_del` / `_leg_add` /
+  `_leg_del` / `_clear` / `_tab`), the views Plan · Vertical section · DLS · Ladder (after a scan) · 3D on one canvas (`equalScale`, a `pointXY`
+  handle per target; a drag re-designs in memory on `move` and writes once on `end`; the section drag keeps the target's azimuth from the slot),
+  the rbox "Well path plan" in `#wp_res` (mounted before `#wp_valid` like the 5.3 WCD box; TD, maximum DLS (+ °/30 m in Metric), VS azimuth,
+  tie-in, legs, targets, checks with ✓ / ⚠ / ✗, datum lines, the survey chip, the comparison, the offset scan), adopt (PLAN_SHORT over string
+  bottoms, restrictions, perforations, gas-lift valves, packer, pump; confirm when a survey exists or the plan is short; one
+  `write({survey, plan})` with `plan.adopted {at, hash16, n, prevHash16}` — hash16 = `PRiSM_autoInterp.hash16` of the survey as `validate()`
+  stores it, so the chip reads "survey = plan" right after; `WTS_audit.append({kind:'well', route:'wellperf', text})` with the W0-C3 text, the
+  well name shortened so the hash stays inside 200 characters), Undo (in memory; restores the rows bit for bit, journal "… survey restored
+  <hash8>"), Compare (max 3-D distance of the survey stations to the plan polyline), Scan (`offsets()` → `separation()`), Keep targets in place,
+  CSV (Quantity / Number / Unit rows + the station table), `marks()` (EOB / SOD / EOD `tick` only while the survey is the adopted plan),
+  `targets()` (W0-C5 hook), `notes()`, `reset()`, `resize()`.
+- `49-calc-wp-plan3d.js` — `WTS_wp_plan3d.mount`: the orthographic 2D fallback drawn synchronously (orbit drag, wheel / + / − zoom, double click /
+  0 / Home reset), upgraded to WebGL when `WTS_3d.isSupported()` and `loadThree()` resolves (lines + target spheres, orthographic camera; the
+  WebGL canvas replaces the fallback); one `requestAnimationFrame` per input burst, none when idle; `dispose()` cancels a pending frame, frees the
+  renderer (+ `forceContextLoss`), geometries and materials and removes the canvas; a dispose before the loader resolves creates no renderer;
+  `canvas.__h2oilSnapshot()`.
+- `49-calc-wellperf.js` — the three sanctioned one-liners: `_ext('stepHtml', 3).join('')` before the step ③ `</section>`, `_ext('targets')` beside
+  `_ext('marks')` (W0-C5), and `'survey'` in the `wts:wellperf-model-changed` rule (`_renderTable('survey')` + `_renderSvMode()` unless the survey
+  table is being edited).
+- `49-calc-wp-view.js` — `pointXY` (draw like `point`, `_handleValue` → `{x, y}` with per-axis step / min / max, `_emitHandle` sets `h.x` /
+  `h.value`, the move test, the end value, keyboard: arrows → y, Shift + arrows → x, Enter commits `{x, y}`), `spec.equalScale` (`_equal()` refits
+  both ranges about their centres from the laid-out plot size on every draw, so it holds after a zoom, a pan and under the drag axis lock),
+  `o.targets` in `schematic` (section + plan view; extents include them only when present).
+- `59-prism-dfit-ui.js` — one button "From the well model (MD / TVD below <datum>)" beside "Apply survey" and its action `surveyFromModel`
+  (fills the textarea with point-decimal MD / TVD rows from `WTS_wp_model.toDfitSurvey()` and runs the existing `survey` action; the status names
+  the datum and that it is not converted).
+- Tests (27, each red on the base — run with the five v54/w0 lane files swapped back: 27 / 27 FAIL; green after): `wp-view-xy` VX1–VX4,
+  `wp-plan-page` PG1–PG10, `wp-plan-3d` P3D1–P3D5, `wp-plan-feed` FD1–FD5, `wp-plan-identity` PI1–PI3.
+
+Numbers against the fixture (through the page / feeds, double engine): PG3 TD 9,638.47 ft MD / 9,000.000 ft TVD (PL-F1 ±0.001), max DLS 3, DLS_OVER
+2,000–2,816 ft at `wp_pl_dlsMax` 2.5 (= `F1.dlsMax25`); FD1 the solve's well build after adopting: TVD 9,000 ft at the plan TD and 2,791.749 ft at
+EOB (±0.01 ft), max DLS 3; FD4 `bendingAt` 7" in the build = 4,581.49 psi = `WTS_wp_integrity.bendingStress(7, 3)` (PL-B1); PG7 compare 0 ft after
+adopting; scan 100 ft centre-to-centre to a vertical offset 100 ft east (the PL-SF geometry; SF itself is L1's arithmetic); PG9 Metric TD 2,938 m
+MD (9,638.47 × 0.3048) and DLS 3 °/100 ft = 2.95 °/30 m.
+
+Deviations and decisions (the shipped code wins; record for the integrator and L1):
+- L2-D1 **Card with the engine stub.** `stepHtml(3)` / `resHtml()` return nothing while `WTS_wp_plan` is `NOT_BUILT` (the 5.3 wcdui `_C()`
+  precedent), so this branch's built HTML renders no card; the help shots / guide sync stay as they are until the L1 merge.
+- L2-D2 **`separation(ref, offsets, o)` / `offsets(o)` shapes** — §3.2 does not freeze the argument shapes. L2 calls `offsets({wells, allWells})`
+  and reads `{ok, wells:[{id, name, kind, pts:[{md, n, e, tvd}], unc, slot}], excluded:[{id, name, code}]}`, then `separation({pts:[{md, n, e, tvd}]
+  (N / E from the project grid = slot + station), slot, datum, unc}, offsets.wells, {unc, k, sfWarn})` and reads the §3.2 row fields (`ccMin_ft`,
+  `sfMin`, `atMd`, `offMd`, `ladder`, `uncFrom`). L1 to match, or the integrator adapts `_scan()` in planui (one function). `o.wells` is injected
+  only by tests (`WTS_wellperf_ext.plan._test.wells`), like `WTS_wp_batch.sources(o)`.
+- L2-D3 **3D dispose on a route change.** The host has no leave hook and the page none for a step change: planui disposes on a step button other
+  than ③ (one document click listener), a tab switch, `reset()` (well switch / project open), every remount and the next `mount()`; after a plain
+  route change the GL context is freed at the next of these (no frame runs meanwhile — rendering is on input only).
+- L2-D4 **Undo is in memory** (rows + hash), cleared by `reset()`, so it is lost on a reload or a well switch (stated in the confirm text).
+- L2-D5 **Keep targets in place** shifts each target TVD by `datumOffset_ft(new) − datumOffset_ft(datumAt)` (the "entered elevation
+  difference"; `wp_datumOff` keeps no other meaning, §2 item 14) and rewrites `datumAt`.
+- L2-D6 **marks()** shows EOB / SOD / EOD only while the survey is the adopted plan (chip "survey = plan"): on another survey the planned MDs
+  would mark the wrong path. Targets are shown whenever a plan exists.
+- L2-D7 **Extra action names** beyond §3.3: `wpv_pl_tgt_add`, `wpv_pl_tgt_del`, `wpv_pl_leg_add`, `wpv_pl_leg_del`, `wpv_pl_clear`, `wpv_pl_tab`
+  (the editors need them; all `wpv_pl_*`, W0-C2).
+- L2-D8 **wp-view-xy VX4 identity** uses SHA-256 pins of the canvas operations, handle values and schematic SVG recorded by running the same
+  scenario on the v54/w0 `49-calc-wp-view.js` (CI checks out one commit, so the old file cannot be loaded there); the schematic's clip-path
+  counter is normalised for the second call.
+- L2-D9 **Test counts** 27 against the plan's ≈ 32 for these five files: wp-plan-identity has 3 (the plan's `read()` / `write()` byte identity and
+  `surveyMC` / DFIT `column` after the `mc` export are L1's model / engine identity, in `wp-plan-model` / `wp-plan-shapes` / L1's run of
+  wp-plan-identity after the merge); feed has 5 (the `fromDfit(toDfitSurvey)` round trip is L1's `wp-plan-model`).
+- L2-D10 **59 button only with `toDfitSurvey`** (like the card): on this branch the DFIT survey card is unchanged (dfit-ui 21 / 21,
+  dfit-integration 17 / 17 green, also with the model patch applied in place, i.e. as after the L1 merge).
+- `ios-app/ios-additions/ios-styles.css`: no edit needed (no `position:fixed` element).
+
+Gates (one process at a time, 4096 MB; help-content 6144, help-shots --check 8192):
+- smoke 367 / 367; `node --check` of the extracted main script; `rebuild-check.js` ok (Rounds 8 and 9 rebuilt, LF checkout, www synced).
+- New files `--sources` and `--html`: wp-view-xy 4 / 4, wp-plan-page 10 / 10, wp-plan-3d 5 / 5, wp-plan-feed 5 / 5, wp-plan-identity 3 / 3.
+- Regressions `--sources --integration` (each file alone): every `wellperf-*` (43 files) green, wp-plan-shapes 7 / 7 (also `--html`), v5-shapes 11,
+  v5-names 1, wcd-page 5, welldyn-page 24, welldyn-view 15, integ-page 5, integ-identity 3, dfit-ui 21, dfit-integration 17, dfit-hooks 14,
+  calc-registry 6, methods-register 6, v5-review 6, help-page 11; with the L1 model patch written in place (simulating the merge) dfit-ui,
+  dfit-integration, wellperf-identity, wellperf-page, wcd-page, wp-plan-feed, wp-plan-identity green too.
+- `int-v5` IV1 red by design (the `WTS_wp_plan` stub stays until L1 merges; this lane removes the other two stubs).
+- `help-content` 7 / 8: HELP content fails only on the `reviewedSrc` stamps of the prism and wellperf guides (59 and 49-calc-wellperf changed) —
+  the integrator restamps with the 5.4 guide edit (P-O1; not a lane file). `build-user-guide --check`, `publish-site --check` ok;
+  `help-shots --check` 227 / 227, 8,211,530 B (run alone at 8192 MB).
+- Budgets: fallback first frame 3.5–7.3 ms for 21 lines × 151 stations in the harness (≤ 100 ms); the 3D first frame (cached three.js) needs a
+  browser with WebGL — not measured here (no WebGL in the harness; gui-sweep / ux-layout-check not run); design (20 legs) and separation
+  (20 wells × 150 stations) are L1's engine budgets.
+- Not run (integrator / L1): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `dfit-validate --quick /
+  --perf` (59 changed in its UI only), `wts3d-test`, gui-sweep.
+
 ---
 
 ### 5.5: "Test programme time & cost, well hierarchy, calculation API, explain panel" (implementation plan)
