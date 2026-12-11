@@ -3510,6 +3510,66 @@ Gates at Wave 0 (one process at a time, 4096 MB; help-content 6144 MB):
   `dfit-validate --quick / --perf`, `help-shots --check`, `gui-sweep`, `ux-layout-check`, `wts3d-test`, `wts-calc-golden`, `wts-sim-perf`, server
   tests (no server change); budgets (§10) are the lanes' to measure.
 
+##### 5.4/L1 — Engine, model (lane, 2026-12-11, branch `v54/L1` from `v54/w0`)
+
+Built as planned (§3.1, §3.2, §3.5 L1 part, §4, §5, §6, §7 L1 row with W0-C1 … C4); P-O1 … P-O10 at their defaults; fixture `v5x-54-1` untouched
+(PS1 / V5S11 green). Files: `48-calc-wellbore.js`, `49-calc-wp-model.js`, `49-calc-wp-vlp.js`, `49-calc-wp-plan.js` (replaces the Wave-0 stub),
+`wellperf-validate.js`, `tests/d17-sprint.test.js`, new tests `wp-plan-engine` (PE1–PE13), `wp-plan-unc` (PU1–PU9), `wp-plan-model` (PM1–PM5),
+`wp-plan-integrity` (PI1–PI3); `wp-plan-shapes` (Wave 0) passes in its built branch. No page, view, 3D or 59 edit (L2).
+- **`48-calc-wellbore.js`**: `W.mc = {tan, dogleg, arc, angles}` = the four private helpers, the same function objects `surveyMC` uses; `W.version`
+  unchanged. dfit-wellbore 29 / 29, dfit-ui 20 / 20, dfit-integration 17 / 17.
+- **`49-calc-wp-plan.js`** (`WTS_wp_plan` 1.0.0, leaves `__V5_STUBS`): the eleven §3.2 functions, `templates.buildHold / sWell`, `METHODS` (exactly the
+  three D17 rows), plus three helpers `reference(M, o)` (the plan or survey of a model as a separation track), `datumCheck(M)` (rule V1 on the live
+  datum) and `planOptions(M)` (M.planOpts with the defaults for blanks). Every minimum-curvature step uses `WTS_wellbore.mc`; the rows of a design are
+  evaluated by `WTS_wellbore.surveyMC` (`D.mc`), so leg ends, the target check and the adopted survey share one geometry. Check severities: `'error'`
+  (✗: `TARGET_MISSED`, `TARGET_INSIDE_TURN`, `NOT_IN_PLANE`, `TVD_UNREACHED`, `TIE_BELOW_SURVEY`) / `'warn'` (⚠: `DLS_OVER`, `DLS_EQUIP`); a failing leg
+  stops the design (`ok:false`, `code`, partial legs / rows). One queue push `wp.dlsLimits` (assumption, `isDefault:true`).
+- **Numbers against the fixture** (closed form / through surveyMC of the designed rows): PL-F1 EOB 2,816.384 / 2,791.749 / 171.844, TD 9,638.469 MD,
+  TVD 9,000.000, hit 3e-11 ft; PL-F2 deltas 97.7975 / 13.9206 / 15.4122 (curve leg by end angles: 100.000 ft at 4.12922); PL-F3 EOB 2,500.907 /
+  2,469.391 / 215.110, SOD 7,267.131 / 6,788.261 / 2,231.112, TD 8,518.265 / 8,000.000 / 2,500.000, DLS 2.5 / 0 / 2.0; PL-F4 curve 381.322 ft,
+  toolface 50.470°, EOC 41.2537° / 62.9222° at (125.378, 180.416, 310.290), hold to (800, 1,500, 2,000); PL-F5 dlsMin 16.852, R_max 340; PL-F6 tie
+  1,954.930 / 255.873, end 2,820.955 / 755.873; PL-U1 σ 1.0000 / 9.3989 / 3.4907, 2σ east 18.7978; PL-SF 1.4324 / 2.3873 (SF3 the same with
+  `UNC_FROM_REF`); PL-B1 4,581.49 psi on the 7" casing in the adopted build (5.2 loads) and 6,272.28 psi for 2-7/8" at 10 °/100 ft.
+- **Extra cases beyond the fixture** (closed forms written in the tests): S-well from an inclined in-plane start with incEnd 20° (PE9, hit ±0.001,
+  hold θ and L = solveTangent2), hold to TVD after a 60° build (PE7), constant toolface 90° from 40° / 10° against the hand rotation (PE8), the
+  closest approach against a 0.1 ft brute-force scan on a curved offset (PU4, ≤ 0.01 ft), rule V1 with RKB 100 ft / GL 20 ft elevations (PU7).
+- **Budgets** (built HTML, vm harness): design of 20 legs 0.25 ms (≤ 5 ms); separation of 20 wells × 150 stations 32 ms median (≤ 50 ms).
+- **Gates**: smoke 367 / 367 (the 5.4 `WTS_wp_plan` check now in its built branch; `__V5_STUBS` = the two L2 stubs); `node --check` of the extracted
+  script; `rebuild-check` ok; Round 9 rebuilt (LF checkout), www synced. `wellperf-validate --html --gate --check --time`: D17 PASS (planGeometry
+  verified / pinned, posUncertainty and separationFactor provisional / pending), **63 / 63** checks with X-PL1 (worst 6.6e-4 ft against the fixture's
+  rounded values, tol 0.01), every E budget ok (3 "ms over cap" rows as before, not `--strict`). `accept-test --sources`, file by file, 87 files
+  (wellperf-*, wp-*, integ-*, wcd-*, welldyn-*, methods-register, d17-sprint, v5-shapes, v5-names, v5x-5*, int-v51 / v52, calc-registry, dfit-wellbore
+  / -shapes, wells-*): all green except `int-v5` IV1 (`__V5_STUBS` still lists `WTS_wp_plan3d`, `WTS_wellperf_ext.plan` — red by design until L2
+  merges). The new files and the touched ones also pass with `--html`. Each new test fails on the Wave-0 tree (the stub engine, no `plan` key).
+- **Deviations / records:**
+  - **M.planOpts only with a plan** (extends W0-C4): `integ-identity` ID2 (5.2, not a lane file) pins the hash of the **whole** `read()` of a record
+    without plan, so `planOpts` is not in `_defaults()`; `read()` adds `M.planOpts` (the defaults, then the `wp_pl_*` scalars) only when the record has
+    a plan or a `wp_pl_*` scalar is stored. A model without the planner therefore reads byte-identically (not "except planOpts" as §9 wp-plan-identity
+    says — L2's identity test should assert `!('planOpts' in M)`); `DEFAULTS.planOpts` carries the defaults; engines use `WTS_wp_plan.planOptions(M)`.
+  - **Rule V1 split**: `validate()` never sees the page scalars, so `_planClean` checks only the record (`datumAt` MSL with a slot elevation ≠ 0 →
+    `DATUM_MISMATCH` warning, plan kept); the live-datum checks (`DATUM_MISMATCH` against `wp_datum`, `NO_DATUM`, `DATUM_CHANGED`) are
+    `WTS_wp_plan.datumCheck(M)`, used by `offsets()` and `reference()` and available to the card. `datumAt` reads `null` when not recorded (no check).
+  - **The cleaner is exported** as `WTS_wp_model.planClean(plan) → {rec, warnings}` (plus `PLAN_CAP`); `_planClean` in the text is this function.
+    Its caps (20 legs, 10 targets, ids ≤ 16 and labels ≤ 40 characters) keep the largest plan near 4 kB, so `PLAN_TOO_BIG` (16 kB) is a guard only
+    (PM2 measures the largest plan).
+  - **Adopted rows** are rounded to 0.001 ft / 0.0001° (the fixture's rounded-rows rule); the closed-form EOB MD 2,816.38446 rounds to 2,816.384,
+    while the fixture key row carries 2,816.385 — both inside ±0.001 ft; the rounded rows move the TD by < 0.01 ft. `adoptRows` refuses a design
+    with `ok:false` (`PLAN_NOT_OK`) and returns `hash16` (two 32-bit FNV / djb hashes of the rows) and `planFromIdx`.
+  - **Vertical plan rows** carry the azimuth of the next inclined row (the fixture key rows `[0, 0, 45]`); minimum curvature ignores it.
+  - **`doglegAt`** reads an MD·Inc·Azi survey with `WTS_wellbore.surveyMC` (the stations `WTS_wp_well` would build — the well builder refuses a
+    model without strings); an MD·TVD survey through `WTS_wp_well.build` with a placeholder casing when the model has none; with no survey the
+    designed plan (`source:'plan'`); the interval convention (md_{k−1}, md_k] of 5.2's `_dlsAt`. `bendingAt` OD order: argument, `wp_pl_od`, the
+    deepest tubing string. The engine text holds no copy of 218.166 (PI3).
+  - **`offsets()`** depth of a vertical offset = the deepest of the designed plan **TVD** (not MD: the offset is a vertical line), the string
+    bottoms and the mid-perforations; scope: `o.siblings` (tests), else `WTS_wells.siblings(ref)` when the active well has a pad or field (5.5),
+    else every well; `allWells` takes every well. A well whose inputs cannot be read is excluded as `NO_INPUTS`. `separation()` returns excluded
+    entries as rows `{id, name, excluded, reason}`, `verdict` 'fail' | 'warn' | 'ok' | null, `label` "screening, not an anti-collision approval";
+    a ladder row where r_ref + r_off = 0 (both at an exact surface position with σ_s 0) has no SF.
+  - **The task text said "every method provisional"**: the frozen fixture, PS2 and the smoke check pin `planGeometry` **pinned** (closed-form
+    geometry, the `minCurvature` precedent; register `verified` with its test `wp-plan-engine.test.js PE1`); `posUncertainty` and `separationFactor`
+    are pending → provisional, off by default, never defaults (D17). The fixture wins.
+  - `wellperf-validate.js` prints a space after five-character check ids (X-PL1); no test pins the check count (now 63).
+
 ---
 
 ### 5.5: "Test programme time & cost, well hierarchy, calculation API, explain panel" (implementation plan)
