@@ -262,6 +262,8 @@ function unmount(root) {
     ['#wos_sp', '#wos_spwrap', '#wos_sptsel'].forEach(function (s) { var e = root && root.querySelector(s); if (e && e.parentNode) e.parentNode.removeChild(e); });
     var lv = root && root.querySelector('#wos_lv'); if (lv && lv.parentNode) lv.parentNode.style.display = '';
     var t0 = root && root.querySelector('.wos-tsel'); if (t0) t0.style.display = '';
+    // the 2D schematic was hidden while the Spread view showed; 63's applyView resets it only while mounted, so do it here
+    var cv = root && root.querySelector('#wts_cv'); if (cv) cv.style.display = '';
 }
 function show(root, on) {
     var cv = root.querySelector('#wos_sp'), w = root.querySelector('#wos_spwrap'), t = root.querySelector('#wos_sptsel'), t0 = root.querySelector('.wos-tsel:not(#wos_sptsel)');

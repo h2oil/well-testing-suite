@@ -6813,7 +6813,8 @@ function modbusTagMap() {
             linkedVar: cleanStr(x.linkedVar, 40) };
     });
     // 4.8: the gas base of a gas tag (display in app units) from the Modbus configuration
-    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; }); } catch (e) {}
+    // 5.6.1: and the explicit quantity of an unlinked tag (qty 'level' — the Surge tank template's gauge tank levels)
+    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; if (t && t.qty && out[t.name]) out[t.name].qty = t.qty; }); } catch (e) {}
     return out;
 }
 
@@ -6826,6 +6827,7 @@ function tagDispInfo(name, map) {
     // 5.0 (L2, audit livedata-22): the form's choke ΔP is a DIFFERENTIAL (recorded in bare psi, which Live Data reads as gauge) —
     // shown in the difference category (psi / kPa), never psig / kPa(g)
     if (!V && DIFF_TAGS[name]) return { cat: 'pressureD', gasBase: '' };
+    if (!V && x && x.qty === 'level') return { cat: 'level', gasBase: '' };
     return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
 }
 function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }
@@ -9002,7 +9004,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.8', reviewedSrc: '9696663f', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: '387b6f85', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -9047,7 +9049,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8.1', reviewedSrc: 'c0cb50b5', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -9131,7 +9133,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v5.1', reviewedSrc: '469911bf', units: 'field',
+route: 'historian', reviewed: 'v5.1', reviewedSrc: 'c6eaf8cb', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),

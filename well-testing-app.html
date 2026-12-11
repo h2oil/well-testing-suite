@@ -125452,7 +125452,8 @@ function modbusTagMap() {
             linkedVar: cleanStr(x.linkedVar, 40) };
     });
     // 4.8: the gas base of a gas tag (display in app units) from the Modbus configuration
-    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; }); } catch (e) {}
+    // 5.6.1: and the explicit quantity of an unlinked tag (qty 'level' — the Surge tank template's gauge tank levels)
+    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; if (t && t.qty && out[t.name]) out[t.name].qty = t.qty; }); } catch (e) {}
     return out;
 }
 
@@ -125465,6 +125466,7 @@ function tagDispInfo(name, map) {
     // 5.0 (L2, audit livedata-22): the form's choke ΔP is a DIFFERENTIAL (recorded in bare psi, which Live Data reads as gauge) —
     // shown in the difference category (psi / kPa), never psig / kPa(g)
     if (!V && DIFF_TAGS[name]) return { cat: 'pressureD', gasBase: '' };
+    if (!V && x && x.qty === 'level') return { cat: 'level', gasBase: '' };
     return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
 }
 function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }
@@ -127641,7 +127643,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v4.8', reviewedSrc: '9696663f', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v4.8', reviewedSrc: '387b6f85', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -127686,7 +127688,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v4.8.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v4.8.1', reviewedSrc: 'c0cb50b5', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). Metric mode does not change this page.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order'],
 boldExempt: ['Test read'],
@@ -127770,7 +127772,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v5.1', reviewedSrc: '469911bf', units: 'field',
+route: 'historian', reviewed: 'v5.1', reviewedSrc: 'c6eaf8cb', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -205478,8 +205480,9 @@ var UNITS = {
         [['t/d', 'tonne/d', 'te/d', 't/day'], 1000 / 0.45359237 / 24, 0]] },
     percent: { canon: '%', defs: [[['%', 'pct', 'percent'], 1, 0], [['fraction', 'frac', '0-1'], 100, 0]] },
     choke: { canon: '1/64 in', defs: [[['1/64 in', '1/64in', '/64', '64ths', '64th'], 1, 0], [['in', 'inch'], 64, 0], [['mm'], 64 / 25.4, 0]] },
-    // 5.6.1 (Surge tank template): a liquid LEVEL in length units (gauge tank dip) — canonical inches. 'in' / 'mm' are also
-    // choke spellings, so a tag in those units names two categories and stays as recorded unless a caller gives the category.
+    // 5.6.1 (Surge tank template): a liquid LEVEL in length units (gauge tank dip) — canonical inches. EXPLICIT ONLY: it is
+    // never inferred from a unit (unitCategories skips it), so tags of 5.6 read exactly as before; a tag gets it from its
+    // `qty: 'level'` field (set by the template) or a caller that names the category.
     level: { canon: 'in', defs: [[['in', 'inch', 'inches', '"'], 1, 0], [['mm'], 1 / 25.4, 0], [['cm'], 1 / 2.54, 0], [['m'], 1 / 0.0254, 0], [['ft'], 12, 0]] },
     bool: { canon: '', defs: [[[''], 1, 0]] }
 };
@@ -205522,10 +205525,11 @@ function fromCanonical(v, unit, cat, gasBase) {
 function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, cat); }
 // unitCategories(unit) → the Live Data categories whose unit list holds this spelling (m3/d is both gasRate and
 // liquidRate: the category then has to come from the linked variable).
+var EXPLICIT_CAT = { level: 1 };   // 5.6.1: categories a unit never implies (named by a tag's qty or a caller only)
 function unitCategories(unit) {
     var u = normUnit(unit), out = [];
     if (!u) return out;
-    Object.keys(UNITS).forEach(function (k) { if (k !== 'bool' && unitDef(unit, k, true)) out.push(k); });
+    Object.keys(UNITS).forEach(function (k) { if (k !== 'bool' && !EXPLICIT_CAT[k] && unitDef(unit, k, true)) out.push(k); });
     return out;
 }
 // ─── gas base (standard conditions) of a gas-volume tag (4.8) ───────────────
@@ -205558,7 +205562,7 @@ function isGasCat(cat) { return cat === 'gasRate' || cat === 'gasVolume'; }
 // exactly one category; otherwise (m3/d is gas or liquid) the value stays as recorded. Alarm limits, deadbands and
 // stored data stay in tag units. Device preference wtspref_live_units ('tag' | 'app'; never in project files).
 var DISP_KEY = 'wtspref_live_units';
-var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate' };
+var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate', level: 'lengthCm' };
 // 5.0 (L2, audit livedata-25): the EXACT imperial → internal factors of the display categories (NIST SP 811 definitions). The app's
 // WTS_units keeps 6-digit factors (units-48-08 deferred); displayValue scales its result by exact / 6-digit, so an export in app
 // units and a re-import (WTS_import, exact) are an identity; once 22-units carries the exact factors the ratio is 1.
@@ -205713,6 +205717,7 @@ function tagCat(tg) {
     if (!tg) return null;
     var V = VAR_BY_KEY[tg.link];
     if (V) return V.kind === 'bool' ? 'bool' : V.cat;
+    if (tg.qty && EXPLICIT_CAT[tg.qty] && unitDef(tg.unit, tg.qty)) return tg.qty;   // 5.6.1: an explicit quantity (template level tags)
     var cs = unitCategories(tg.unit);
     if (cs.length === 1) return cs[0];
     if (tg.gasBase) { if (cs.indexOf('gasRate') >= 0) return 'gasRate'; if (cs.indexOf('gasVolume') >= 0) return 'gasVolume'; }
@@ -205896,6 +205901,8 @@ function normalizeConfig(raw) {
         // 4.8: gas base of a gas-volume tag ('' = none named), flat-line (stuck value) alarm window [s] and band [eng units]
         t.gasBase = GAS_BASES[t0.gasBase] ? t0.gasBase : '';
         if (t.gasBase && !isGasCat(tagCat(t)) && unitCategories(t.unit).indexOf('gasRate') < 0 && unitCategories(t.unit).indexOf('gasVolume') < 0) errs.push('gas base applies to a gas rate or gas volume unit only');
+        // 5.6.1: explicit quantity of an unlinked tag ('level' only); written only when set, so older configs stay byte-identical
+        if (t0.qty === 'level' && !t.link) { t.qty = 'level'; if (!unitFits(t.unit, 'level')) errs.push('unit "' + t.unit + '" is not a length unit for a level (in, mm, cm, m, ft)'); }
         t.flatS = clamp(Math.round(num(t0.flatS, 0)), 0, 86400);
         t.flatBand = Math.max(0, num(t0.flatBand, 0));
         if (t.flatS && t.type === 'bool') t.flatS = 0;
@@ -206973,6 +206980,7 @@ function build(cfgIn, opts) {
         var t = M.defaultTag();
         t.name = names[p.role]; t.desc = p.desc; t.device = dev.id; t.table = p.table; t.address = addrFor(p, c.base);
         t.type = p.type; t.order = p.order; t.unit = p.unit;
+        if (p.cat === 'level') t.qty = 'level';   // explicit quantity: shown as a length (in / cm) everywhere, never as a choke size
         if (p.scale) { for (var s in p.scale) t.scale[s] = p.scale[s]; }
         t.deadband = 0; t.logDeadband = 0; t.log = true; t.flatS = 0;
         if (p.role === 'gtA' || p.role === 'gtB') { t.alarm.hi = +(0.90 * height).toFixed(4); t.alarm.hihi = +(0.95 * height).toFixed(4); }
@@ -207153,6 +207161,12 @@ function gasRate(sk, hw, ps, tf) {
 }
 
 // ─── the deriver (runs inside the Modbus poll of the bound device only) ─────
+// holdMs(dev) — the longest interval the cumulative gas integrates across: GAP_MS, or the device's stale limit when its poll
+// is slower (the station's staleMs: max(3 × poll, poll + timeout × (retries + 1))), so a 60 s poll still totals
+function holdMs(dev) {
+    var p = dev && isNum(+dev.pollMs) ? +dev.pollMs : 0, to = dev && isNum(+dev.timeoutMs) ? +dev.timeoutMs : 0, rt = dev && isNum(+dev.retries) ? +dev.retries : 0;
+    return Math.max(GAP_MS, 3 * p, p + to * (rt + 1));
+}
 var Q_RANK = { good: 0, stale: 1, init: 2, bad: 3, unmapped: 3, nosetup: 3 };
 function worst(qs) { var w = 'good'; qs.forEach(function (q) { if ((Q_RANK[q] || 0) > (Q_RANK[w] || 0)) w = q; }); return w; }
 var LAST = null;
@@ -207162,8 +207176,20 @@ function resolveTags(sp, cfg) {
     Object.keys(ROLE).forEach(function (r) { out[r] = byId[sp.roles[r]] || (sp.names[r] ? byName[sp.names[r].toLowerCase()] : null) || null; });
     return out;
 }
-function canonOf(role, tg, raw) {
+// canonOf(role, tag, raw[, patm psia]) → the canonical value of a template point. The meter static pressure ('ps') is AGA-3's Ps,
+// which WTS_aga3_compute turns into Pf1 = Ps + Patm with the skid / site atmosphere — so an ABSOLUTE tag (psia, kPa(a), bar(a),
+// MPa(a), atm) is taken back to gauge against that same atmosphere (default: the bound skid's baseFor), never the fixed 14.696.
+function canonOf(role, tg, raw, patm) {
     var P = ROLE[role];
+    if (role === 'ps') {
+        var c0 = M.toCanonical(raw, tg.unit, 'pressureG'), z = M.toCanonical(0, tg.unit, 'pressureG');
+        if (!isNum(c0)) return null;
+        if (isNum(z) && z < 0) {     // an absolute spelling: c0 = psia + z
+            var pa = isNum(patm) ? patm : baseFor((get() || {}).skid).Patm;
+            return (c0 - z) - pa;
+        }
+        return c0;
+    }
     if (P.cat === 'bool') return raw ? 1 : 0;
     if (role === 'dp') {     // hw in inH2O at 60 °F: an inH2O tag passes through unchanged (bit-identical AGA-3 input)
         var u = String(tg.unit || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -207177,14 +207203,14 @@ function canonOf(role, tg, raw) {
 function derive(ctx) {
     var sp = get();
     if (!sp || !ctx || !ctx.dev || sp.device !== ctx.dev.id) return null;
-    var tags = resolveTags(sp, ctx.cfg || {}), t = ctx.t, val = {}, q = {}, missing = [];
+    var tags = resolveTags(sp, ctx.cfg || {}), t = ctx.t, val = {}, q = {}, missing = [], patm = baseFor(sp.skid).Patm;
     Object.keys(ROLE).forEach(function (r) {
         var tg = tags[r];
         if (!tg) { val[r] = null; q[r] = 'unmapped'; missing.push(sp.names[r] || ROLE[r].name); return; }
         var x = ctx.value(tg.id);
         if (!x || x.q === 'init') { val[r] = null; q[r] = 'init'; return; }
         q[r] = x.q === 'bad' ? 'bad' : x.q;
-        val[r] = x.q === 'bad' || !isNum(x.value) ? null : canonOf(r, tg, x.value);
+        val[r] = x.q === 'bad' || !isNum(x.value) ? null : canonOf(r, tg, x.value, patm);
         if (val[r] == null && q[r] === 'good') q[r] = 'bad';
     });
     var g = sp.gauge, pre = sp.prefix || '', out = {}, dn = ctx.dev.name + ' (calculated)';
@@ -207212,7 +207238,7 @@ function derive(ctx) {
     else gr = { v: null, q: gq === 'unmapped' ? 'unmapped' : gq, note: gq === 'unmapped' ? 'meter tag not found — re-apply the template' : 'meter reading ' + gq, notes: [] };
     put('GAS_RATE', gr.v, gr.q, gr.note, { notes: gr.notes, aga: gr.aga || null });
     var totKey = 'calc:' + calcName(pre, 'GAS_RATE'), T = M.totals, tot = null;
-    if (T && typeof T.add === 'function') tot = T.add(totKey, calcName(pre, 'GAS_RATE'), 'gasRate', t, isNum(gr.v) && (gr.q === 'good' || gr.q === 'stale') ? gr.v / 1000 : null, GAP_MS, 'trap');
+    if (T && typeof T.add === 'function') tot = T.add(totKey, calcName(pre, 'GAS_RATE'), 'gasRate', t, isNum(gr.v) && (gr.q === 'good' || gr.q === 'stale') ? gr.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, span = tot && isNum(tot.lastT) && isNum(tot.since) ? tot.lastT - tot.since : 0, covered = tot ? Math.max(0, span - (tot.gapMs || 0)) : 0;
     put('GAS_CUM', cum, tot ? 'good' : 'bad', '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
     // ESD: alarm while the coil reads 0 with good quality; cleared when it reads open
@@ -207281,7 +207307,7 @@ if (M.SIM_PROFILES) M.SIM_PROFILES[KIND] = function () { return createDemoSlave(
 
 G.WTS_liveSpread = {
     VERSION: '1.0.0', KEY: KEY, KIND: KIND, TEMPLATES: TEMPLATES, ROLES: ROLE, CALC: CALC.map(function (c) { return { name: c[0], label: c[1], unit: c[2] }; }),
-    GAP_MS: GAP_MS, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
+    GAP_MS: GAP_MS, holdMs: holdMs, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
     build: build, apply: apply, undo: undo, get: get, bind: bind, unbind: unbind, saveSkid: saveSkid, saveGauge: saveGauge,
     validateSkid: validateSkid, defaultSkid: defaultSkid, defaultGauge: defaultGauge, fillRate: fillRate, volume: volume,
     baseFor: baseFor, agaInput: agaInput, gasRate: gasRate, derive: derive, calcName: calcName, addrFor: addrFor, resolveTags: resolveTags, canon: canonOf,
@@ -208497,6 +208523,8 @@ function unmount(root) {
     ['#wos_sp', '#wos_spwrap', '#wos_sptsel'].forEach(function (s) { var e = root && root.querySelector(s); if (e && e.parentNode) e.parentNode.removeChild(e); });
     var lv = root && root.querySelector('#wos_lv'); if (lv && lv.parentNode) lv.parentNode.style.display = '';
     var t0 = root && root.querySelector('.wos-tsel'); if (t0) t0.style.display = '';
+    // the 2D schematic was hidden while the Spread view showed; 63's applyView resets it only while mounted, so do it here
+    var cv = root && root.querySelector('#wts_cv'); if (cv) cv.style.display = '';
 }
 function show(root, on) {
     var cv = root.querySelector('#wos_sp'), w = root.querySelector('#wos_spwrap'), t = root.querySelector('#wos_sptsel'), t0 = root.querySelector('.wos-tsel:not(#wos_sptsel)');

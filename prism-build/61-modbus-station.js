@@ -132,8 +132,9 @@ var UNITS = {
         [['t/d', 'tonne/d', 'te/d', 't/day'], 1000 / 0.45359237 / 24, 0]] },
     percent: { canon: '%', defs: [[['%', 'pct', 'percent'], 1, 0], [['fraction', 'frac', '0-1'], 100, 0]] },
     choke: { canon: '1/64 in', defs: [[['1/64 in', '1/64in', '/64', '64ths', '64th'], 1, 0], [['in', 'inch'], 64, 0], [['mm'], 64 / 25.4, 0]] },
-    // 5.6.1 (Surge tank template): a liquid LEVEL in length units (gauge tank dip) — canonical inches. 'in' / 'mm' are also
-    // choke spellings, so a tag in those units names two categories and stays as recorded unless a caller gives the category.
+    // 5.6.1 (Surge tank template): a liquid LEVEL in length units (gauge tank dip) — canonical inches. EXPLICIT ONLY: it is
+    // never inferred from a unit (unitCategories skips it), so tags of 5.6 read exactly as before; a tag gets it from its
+    // `qty: 'level'` field (set by the template) or a caller that names the category.
     level: { canon: 'in', defs: [[['in', 'inch', 'inches', '"'], 1, 0], [['mm'], 1 / 25.4, 0], [['cm'], 1 / 2.54, 0], [['m'], 1 / 0.0254, 0], [['ft'], 12, 0]] },
     bool: { canon: '', defs: [[[''], 1, 0]] }
 };
@@ -176,10 +177,11 @@ function fromCanonical(v, unit, cat, gasBase) {
 function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, cat); }
 // unitCategories(unit) → the Live Data categories whose unit list holds this spelling (m3/d is both gasRate and
 // liquidRate: the category then has to come from the linked variable).
+var EXPLICIT_CAT = { level: 1 };   // 5.6.1: categories a unit never implies (named by a tag's qty or a caller only)
 function unitCategories(unit) {
     var u = normUnit(unit), out = [];
     if (!u) return out;
-    Object.keys(UNITS).forEach(function (k) { if (k !== 'bool' && unitDef(unit, k, true)) out.push(k); });
+    Object.keys(UNITS).forEach(function (k) { if (k !== 'bool' && !EXPLICIT_CAT[k] && unitDef(unit, k, true)) out.push(k); });
     return out;
 }
 // ─── gas base (standard conditions) of a gas-volume tag (4.8) ───────────────
@@ -212,7 +214,7 @@ function isGasCat(cat) { return cat === 'gasRate' || cat === 'gasVolume'; }
 // exactly one category; otherwise (m3/d is gas or liquid) the value stays as recorded. Alarm limits, deadbands and
 // stored data stay in tag units. Device preference wtspref_live_units ('tag' | 'app'; never in project files).
 var DISP_KEY = 'wtspref_live_units';
-var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate' };
+var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate', level: 'lengthCm' };
 // 5.0 (L2, audit livedata-25): the EXACT imperial → internal factors of the display categories (NIST SP 811 definitions). The app's
 // WTS_units keeps 6-digit factors (units-48-08 deferred); displayValue scales its result by exact / 6-digit, so an export in app
 // units and a re-import (WTS_import, exact) are an identity; once 22-units carries the exact factors the ratio is 1.
@@ -367,6 +369,7 @@ function tagCat(tg) {
     if (!tg) return null;
     var V = VAR_BY_KEY[tg.link];
     if (V) return V.kind === 'bool' ? 'bool' : V.cat;
+    if (tg.qty && EXPLICIT_CAT[tg.qty] && unitDef(tg.unit, tg.qty)) return tg.qty;   // 5.6.1: an explicit quantity (template level tags)
     var cs = unitCategories(tg.unit);
     if (cs.length === 1) return cs[0];
     if (tg.gasBase) { if (cs.indexOf('gasRate') >= 0) return 'gasRate'; if (cs.indexOf('gasVolume') >= 0) return 'gasVolume'; }
@@ -550,6 +553,8 @@ function normalizeConfig(raw) {
         // 4.8: gas base of a gas-volume tag ('' = none named), flat-line (stuck value) alarm window [s] and band [eng units]
         t.gasBase = GAS_BASES[t0.gasBase] ? t0.gasBase : '';
         if (t.gasBase && !isGasCat(tagCat(t)) && unitCategories(t.unit).indexOf('gasRate') < 0 && unitCategories(t.unit).indexOf('gasVolume') < 0) errs.push('gas base applies to a gas rate or gas volume unit only');
+        // 5.6.1: explicit quantity of an unlinked tag ('level' only); written only when set, so older configs stay byte-identical
+        if (t0.qty === 'level' && !t.link) { t.qty = 'level'; if (!unitFits(t.unit, 'level')) errs.push('unit "' + t.unit + '" is not a length unit for a level (in, mm, cm, m, ft)'); }
         t.flatS = clamp(Math.round(num(t0.flatS, 0)), 0, 86400);
         t.flatBand = Math.max(0, num(t0.flatBand, 0));
         if (t.flatS && t.type === 'bool') t.flatS = 0;

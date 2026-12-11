@@ -20,10 +20,14 @@
 //   LS9  Mini WellOS without a spread is byte-identical to 5.6 (page markup, KPI strip, CSV header); with one: Spread button and
 //        default view, canvas labels, KPIs, CALC_* CSV columns appended, Metric m³ / Sm³/d / cm, the 1,5 comma, one audit note
 //   LS10 persistence: wts_live_spread is a well key in project files and switches with the well; iOS transport; simProfile absent
-//   LS11 units: the level category; unitCategories('in') and displayValue of an 'in' tag unchanged in effect
+//   LS11 units: the level category is explicit only (tag qty 'level' from the template) — unitCategories / displayValue / tagCat /
+//        historian laneKey of in / mm / ft / m / cm exactly as 5.6; the template level tags show in / cm in app units
 //   LS12 calculated values follow their inputs' quality when polls stop (paused): the gas-rate / tank tiles turn stale
 //   LS13 the fill rate end to end: 2 min of the demo device (A filling 0.1 in/min) → CALC_GT_A_RATE ≈ 240 bbl/d, B not rising
 //   LS14 a meter entry typed in Metric (mm, kPa) is stored in field units (in, psia)
+//   LS15 an absolute static-pressure tag (psia, bar(a), kPa(a)) is taken to gauge against the skid atmosphere AGA-3 adds back (13.9 psia)
+//   LS16 cumulative gas at a 60 s poll: hold = max(GAP_MS, the device stale limit), so it totals
+//   LS17 the 2D schematic (#wts_cv) is visible again after the Spread view goes (Form data, unbind)
 'use strict';
 
 const fs = require('fs');
@@ -409,18 +413,41 @@ module.exports = [
     },
   },
   {
-    name: 'LS11 units: level category; unitCategories("in") and displayValue of an in tag unchanged in effect',
+    name: 'LS11 units: explicit level category; unit inference, displayValue, tagCat and historian lanes exactly as 5.6',
     wp: WP,
     run(app, assert) {
-      const M = app.win.WTS_modbus;
+      const W = app.win, M = W.WTS_modbus, H = W.WTS_historian;
       assert.strictEqual(M.UNITS.level.canon, 'in');
       near(assert, M.toCanonical(254, 'mm', 'level'), 10, 1e-12, 'mm'); near(assert, M.toCanonical(2.54, 'cm', 'level'), 1, 1e-12, 'cm');
       near(assert, M.toCanonical(1, 'ft', 'level'), 12, 0, 'ft'); near(assert, M.toCanonical(0.0254, 'm', 'level'), 1, 1e-12, 'm');
-      deq(assert, M.unitCategories('in'), ['choke', 'level']);
+      // never inferred from a unit (review: 5.6 configurations unchanged)
+      deq(assert, M.unitCategories('in'), ['choke']); deq(assert, M.unitCategories('mm'), ['choke']);
+      ['ft', 'm', 'cm', 'inches', '"'].forEach((u) => deq(assert, M.unitCategories(u), [], u + ' names no category'));
+      ['ft', 'm', 'cm'].forEach((u) => { const d = M.displayValue(10, u, { mode: 'app' }); deq(assert, [d.v, d.u, d.converted], [10, u, false], u + ' as recorded'); });
+      W.WTS_units.setSystem('metric');
+      const dm = M.displayValue(10, 'ft', { mode: 'app' }); deq(assert, [dm.v, dm.u, dm.converted], [10, 'ft', false], 'metric ft as recorded');
       const d = M.displayValue(12, 'in', { mode: 'app' });
       deq(assert, [d.v, d.u, d.converted], [12, 'in', false], 'an in tag stays as recorded');
-      assert.strictEqual(M.tagCat({ unit: 'in', link: '' }), null, 'no single category');
+      assert.strictEqual(M.tagCat({ unit: 'in', link: '' }), 'choke', 'an unlinked in tag keeps choke (5.6)');
       assert.strictEqual(M.tagCat({ unit: 'in', link: 'choke_bean' }), 'choke', 'a linked choke tag keeps its category');
+      assert.strictEqual(H.util.laneKey('in'), 'choke:1', 'historian lane as 5.6'); assert.strictEqual(H.util.laneKey('ft'), 'ft');
+      // the template's explicit level tags: in / cm in app units, Metric everywhere the tag's category is used
+      const tg = { unit: 'in', link: '', qty: 'level' };
+      assert.strictEqual(M.tagCat(tg), 'level');
+      const dl = M.displayValue(30, 'in', { mode: 'app', cat: M.tagCat(tg) });
+      deq(assert, [+dl.v.toFixed(6), dl.u, dl.converted], [76.2, 'cm', true], 'metric gauge tank level in cm');
+      W.WTS_units.setSystem('imperial');
+      const di = M.displayValue(30, 'in', { mode: 'app', cat: 'level' }); deq(assert, [di.v, di.u], [30, 'in'], 'imperial in');
+      // normalizeConfig keeps qty only when set and only for 'level' on an unlinked tag; a bad unit is an error
+      const b = W.WTS_liveSpread.build(M.defaultConfig(), { transport: 'sim' });
+      const lv = b.config.tags.filter((t) => /^GT_._LVL$/.test(t.name));
+      deq(assert, lv.map((t) => t.qty), ['level', 'level'], 'template level tags carry qty');
+      assert.ok(b.config.tags.filter((t) => t.qty).length === 2, 'no other tag gets qty');
+      const c2 = JSON.parse(JSON.stringify(b.config)); c2.tags.forEach((t) => { if (t.qty) t.unit = 'psig'; });
+      assert.ok(M.normalizeConfig(c2).errors.some((e) => /not a length unit/.test(e)), 'level tag with a pressure unit refused');
+      const c3 = M.defaultConfig(); c3.devices.push(Object.assign(M.defaultDevice(), { id: 'dx', name: 'X' }));
+      c3.tags.push(Object.assign(M.defaultTag(), { name: 'A', device: 'dx', unit: 'in' }));
+      assert.ok(!('qty' in M.normalizeConfig(c3).config.tags[0]), 'no qty written for an ordinary tag');
     },
   },
   {
@@ -474,6 +501,71 @@ module.exports = [
       const k = L.get().skid;
       near(assert, k.bore_in, 1.5, 1e-6, 'bore in'); near(assert, k.pipeId_in, 77.93 / 25.4, 1e-9, 'pipe ID in'); near(assert, k.Pb_psia, 14.696, 2e-3, 'base psia');
       W.WTS_units.setSystem('imperial'); app.flush(20);
+      app.hook.nav('home'); app.flush(5000);
+      assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LS15 meter static pressure on an absolute tag (psia) uses the skid atmosphere once (site 13.9 psia), psig default unchanged',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
+      const sk = Object.assign({}, SKID, { patm_psia: 13.9 });
+      const tgA = { unit: 'psia' }, tgG = { unit: 'psig' };
+      near(assert, L.canon('ps', tgA, 159.7, 13.9), 145.8, 1e-9, 'psia → psig against 13.9');
+      assert.strictEqual(L.canon('ps', tgG, 145, 13.9), 145, 'a psig tag passes through');
+      near(assert, L.canon('ps', { unit: 'bar(a)' }, 10, 13.9), 1000 / 6.894757293168 - 13.9, 1e-9, 'bar(a)');
+      near(assert, L.canon('ps', { unit: 'kPa(a)' }, 1101.1, 14.2), 1101.1 / 6.894757293168 - 14.2, 1e-9, 'kPa(a)');
+      // the rate equals AGA-3 with Pf1 = the absolute reading
+      const ps = L.canon('ps', tgA, 159.7, 13.9), r = L.gasRate(sk, 45, ps, 80);
+      const direct = W.WTS_aga3_compute(L.agaInput(sk, 45, 159.7 - 13.9, 80));
+      near(assert, r.v, direct.Qmscfd, 1e-9, 'rate');
+      near(assert, r.aga.Patm + ps, 159.7, 1e-9, 'Pf1 = 159.7 psia');
+      // psig default bit-identical (hand-checked 1137.31 Mscf/d)
+      near(assert, L.gasRate(SKID, 45, 145, 80).v, 1137.31, 0.01, 'psig reference');
+      // derive passes the bound skid's atmosphere
+      L.apply({ mode: 'new', transport: 'sim' }); L.saveSkid(sk);
+      near(assert, L.canon('ps', tgA, 159.7), 145.8, 1e-9, 'default atmosphere = the bound skid');
+    },
+  },
+  {
+    name: 'LS16 cumulative gas totals at a poll slower than GAP_MS (hold = max(GAP_MS, the device stale limit))',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
+      assert.strictEqual(L.holdMs({ pollMs: 1000, timeoutMs: 1000, retries: 1 }), L.GAP_MS, '1 s poll → 30 s');
+      assert.strictEqual(L.holdMs({ pollMs: 60000, timeoutMs: 1000, retries: 1 }), 180000, '60 s poll → 3 × poll');
+      L.apply({ mode: 'new', transport: 'sim', pollMs: 60000 }); L.saveSkid(SKID);
+      const sp = L.get(), cfg = M.getConfig(), dev = cfg.devices.filter((d) => d.id === sp.device)[0];
+      assert.strictEqual(dev.pollMs, 60000);
+      const byRole = {}; cfg.tags.forEach((t) => { byRole[t.name] = t; });
+      const vals = { GAS_DP: 45, GAS_P: 145, GAS_T: 80 };
+      const ctx = (t) => ({ dev, t, cfg, value: (id) => { const tg = cfg.tags.filter((x) => x.id === id)[0]; return tg && vals[tg.name] != null ? { value: vals[tg.name], q: 'good' } : { value: 0, q: 'good' }; },
+        history: () => ({ t: [], v: [] }), alarms: null });
+      const t0 = 1.8e12;
+      L.derive(ctx(t0)); L.derive(ctx(t0 + 60000)); const r = L.derive(ctx(t0 + 120000));
+      const cum = r.values.CALC_GAS_CUM;
+      assert.ok(cum.v > 0, 'cumulative > 0: ' + JSON.stringify(cum));
+      near(assert, cum.v, 1137.31 * 120000 / 86400000, 0.01, 'two minutes of 1137 Mscf/d');
+      assert.strictEqual(cum.gaps, 0);
+    },
+  },
+  {
+    name: 'LS17 the 2D schematic comes back when the Spread view goes (Form data, unbind)',
+    wp: WP, timeoutMs: 60000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
+      L.apply({ mode: 'new', transport: 'sim' });
+      app.storage.setItem('wts_wellos_ui', JSON.stringify({ source: 'modbus', view: 'spread', spreadSeen: true }));
+      app.hook.nav('wellos'); app.flush(10); await pump(app, 2);
+      const c = M.wellos.controller();
+      assert.strictEqual(c.view(), 'spread'); assert.strictEqual(app.el('wts_cv').style.display, 'none', 'hidden under Spread');
+      c.setSource('form'); app.flush(10); await pump(app, 1);
+      assert.strictEqual(c.view(), '2d'); assert.strictEqual(app.el('wts_cv').style.display, '', 'visible after Form data');
+      c.setSource('modbus'); app.flush(10); await pump(app, 2);
+      assert.strictEqual(c.view(), 'spread', 'Spread again');
+      L.unbind(); app.flush(10); await pump(app, 2);
+      assert.strictEqual(c.view(), '2d'); assert.strictEqual(app.el('wts_cv').style.display, '', 'visible after unbind');
       app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.consoleErrors().length, 0);
     },

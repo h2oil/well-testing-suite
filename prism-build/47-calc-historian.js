@@ -1466,7 +1466,8 @@ function modbusTagMap() {
             linkedVar: cleanStr(x.linkedVar, 40) };
     });
     // 4.8: the gas base of a gas tag (display in app units) from the Modbus configuration
-    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; }); } catch (e) {}
+    // 5.6.1: and the explicit quantity of an unlinked tag (qty 'level' — the Surge tank template's gauge tank levels)
+    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; if (t && t.qty && out[t.name]) out[t.name].qty = t.qty; }); } catch (e) {}
     return out;
 }
 
@@ -1479,6 +1480,7 @@ function tagDispInfo(name, map) {
     // 5.0 (L2, audit livedata-22): the form's choke ΔP is a DIFFERENTIAL (recorded in bare psi, which Live Data reads as gauge) —
     // shown in the difference category (psi / kPa), never psig / kPa(g)
     if (!V && DIFF_TAGS[name]) return { cat: 'pressureD', gasBase: '' };
+    if (!V && x && x.qty === 'level') return { cat: 'level', gasBase: '' };
     return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
 }
 function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }

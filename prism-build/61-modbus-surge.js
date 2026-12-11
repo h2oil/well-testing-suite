@@ -121,6 +121,7 @@ function build(cfgIn, opts) {
         var t = M.defaultTag();
         t.name = names[p.role]; t.desc = p.desc; t.device = dev.id; t.table = p.table; t.address = addrFor(p, c.base);
         t.type = p.type; t.order = p.order; t.unit = p.unit;
+        if (p.cat === 'level') t.qty = 'level';   // explicit quantity: shown as a length (in / cm) everywhere, never as a choke size
         if (p.scale) { for (var s in p.scale) t.scale[s] = p.scale[s]; }
         t.deadband = 0; t.logDeadband = 0; t.log = true; t.flatS = 0;
         if (p.role === 'gtA' || p.role === 'gtB') { t.alarm.hi = +(0.90 * height).toFixed(4); t.alarm.hihi = +(0.95 * height).toFixed(4); }
@@ -301,6 +302,12 @@ function gasRate(sk, hw, ps, tf) {
 }
 
 // ─── the deriver (runs inside the Modbus poll of the bound device only) ─────
+// holdMs(dev) — the longest interval the cumulative gas integrates across: GAP_MS, or the device's stale limit when its poll
+// is slower (the station's staleMs: max(3 × poll, poll + timeout × (retries + 1))), so a 60 s poll still totals
+function holdMs(dev) {
+    var p = dev && isNum(+dev.pollMs) ? +dev.pollMs : 0, to = dev && isNum(+dev.timeoutMs) ? +dev.timeoutMs : 0, rt = dev && isNum(+dev.retries) ? +dev.retries : 0;
+    return Math.max(GAP_MS, 3 * p, p + to * (rt + 1));
+}
 var Q_RANK = { good: 0, stale: 1, init: 2, bad: 3, unmapped: 3, nosetup: 3 };
 function worst(qs) { var w = 'good'; qs.forEach(function (q) { if ((Q_RANK[q] || 0) > (Q_RANK[w] || 0)) w = q; }); return w; }
 var LAST = null;
@@ -310,8 +317,20 @@ function resolveTags(sp, cfg) {
     Object.keys(ROLE).forEach(function (r) { out[r] = byId[sp.roles[r]] || (sp.names[r] ? byName[sp.names[r].toLowerCase()] : null) || null; });
     return out;
 }
-function canonOf(role, tg, raw) {
+// canonOf(role, tag, raw[, patm psia]) → the canonical value of a template point. The meter static pressure ('ps') is AGA-3's Ps,
+// which WTS_aga3_compute turns into Pf1 = Ps + Patm with the skid / site atmosphere — so an ABSOLUTE tag (psia, kPa(a), bar(a),
+// MPa(a), atm) is taken back to gauge against that same atmosphere (default: the bound skid's baseFor), never the fixed 14.696.
+function canonOf(role, tg, raw, patm) {
     var P = ROLE[role];
+    if (role === 'ps') {
+        var c0 = M.toCanonical(raw, tg.unit, 'pressureG'), z = M.toCanonical(0, tg.unit, 'pressureG');
+        if (!isNum(c0)) return null;
+        if (isNum(z) && z < 0) {     // an absolute spelling: c0 = psia + z
+            var pa = isNum(patm) ? patm : baseFor((get() || {}).skid).Patm;
+            return (c0 - z) - pa;
+        }
+        return c0;
+    }
     if (P.cat === 'bool') return raw ? 1 : 0;
     if (role === 'dp') {     // hw in inH2O at 60 °F: an inH2O tag passes through unchanged (bit-identical AGA-3 input)
         var u = String(tg.unit || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -325,14 +344,14 @@ function canonOf(role, tg, raw) {
 function derive(ctx) {
     var sp = get();
     if (!sp || !ctx || !ctx.dev || sp.device !== ctx.dev.id) return null;
-    var tags = resolveTags(sp, ctx.cfg || {}), t = ctx.t, val = {}, q = {}, missing = [];
+    var tags = resolveTags(sp, ctx.cfg || {}), t = ctx.t, val = {}, q = {}, missing = [], patm = baseFor(sp.skid).Patm;
     Object.keys(ROLE).forEach(function (r) {
         var tg = tags[r];
         if (!tg) { val[r] = null; q[r] = 'unmapped'; missing.push(sp.names[r] || ROLE[r].name); return; }
         var x = ctx.value(tg.id);
         if (!x || x.q === 'init') { val[r] = null; q[r] = 'init'; return; }
         q[r] = x.q === 'bad' ? 'bad' : x.q;
-        val[r] = x.q === 'bad' || !isNum(x.value) ? null : canonOf(r, tg, x.value);
+        val[r] = x.q === 'bad' || !isNum(x.value) ? null : canonOf(r, tg, x.value, patm);
         if (val[r] == null && q[r] === 'good') q[r] = 'bad';
     });
     var g = sp.gauge, pre = sp.prefix || '', out = {}, dn = ctx.dev.name + ' (calculated)';
@@ -360,7 +379,7 @@ function derive(ctx) {
     else gr = { v: null, q: gq === 'unmapped' ? 'unmapped' : gq, note: gq === 'unmapped' ? 'meter tag not found — re-apply the template' : 'meter reading ' + gq, notes: [] };
     put('GAS_RATE', gr.v, gr.q, gr.note, { notes: gr.notes, aga: gr.aga || null });
     var totKey = 'calc:' + calcName(pre, 'GAS_RATE'), T = M.totals, tot = null;
-    if (T && typeof T.add === 'function') tot = T.add(totKey, calcName(pre, 'GAS_RATE'), 'gasRate', t, isNum(gr.v) && (gr.q === 'good' || gr.q === 'stale') ? gr.v / 1000 : null, GAP_MS, 'trap');
+    if (T && typeof T.add === 'function') tot = T.add(totKey, calcName(pre, 'GAS_RATE'), 'gasRate', t, isNum(gr.v) && (gr.q === 'good' || gr.q === 'stale') ? gr.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, span = tot && isNum(tot.lastT) && isNum(tot.since) ? tot.lastT - tot.since : 0, covered = tot ? Math.max(0, span - (tot.gapMs || 0)) : 0;
     put('GAS_CUM', cum, tot ? 'good' : 'bad', '', { coveredMs: covered, spanMs: span, gaps: tot ? tot.gaps : 0, since: tot ? tot.since : null });
     // ESD: alarm while the coil reads 0 with good quality; cleared when it reads open
@@ -429,7 +448,7 @@ if (M.SIM_PROFILES) M.SIM_PROFILES[KIND] = function () { return createDemoSlave(
 
 G.WTS_liveSpread = {
     VERSION: '1.0.0', KEY: KEY, KIND: KIND, TEMPLATES: TEMPLATES, ROLES: ROLE, CALC: CALC.map(function (c) { return { name: c[0], label: c[1], unit: c[2] }; }),
-    GAP_MS: GAP_MS, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
+    GAP_MS: GAP_MS, holdMs: holdMs, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
     build: build, apply: apply, undo: undo, get: get, bind: bind, unbind: unbind, saveSkid: saveSkid, saveGauge: saveGauge,
     validateSkid: validateSkid, defaultSkid: defaultSkid, defaultGauge: defaultGauge, fillRate: fillRate, volume: volume,
     baseFor: baseFor, agaInput: agaInput, gasRate: gasRate, derive: derive, calcName: calcName, addrFor: addrFor, resolveTags: resolveTags, canon: canonOf,
