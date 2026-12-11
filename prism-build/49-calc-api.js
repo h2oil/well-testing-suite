@@ -72,6 +72,7 @@
                 z: num('dimensionless', null, true)
             },
             outputs: ['pSurf', 'pBot', 'avgGrad', 'liqGrad', 'gasGradBot'],
+            outUnits: ['psig', 'psig', 'psi/ft', 'psi/ft', 'psi/ft'],
             example: { dir: 's2b', p: 1500, tvd: 10000, gasLen: 2000, mixLen: 1000, hl: 40, rho: 8.6, sg: 0.65, t: 150, z: 0.9 },
             pure: true
         },
@@ -92,6 +93,7 @@
                 rheo: F('object', null, null, false, { schema: 'RHEO' })
             },
             outputs: ['kill.kwf', 'kill.used', 'bullhead.vol', 'bullhead.pumped', 'bullhead.strokes', 'limits.maspStart', 'limits.maspEnd'],
+            outUnits: ['lb/gal', 'lb/gal', 'bbl', 'bbl', '', 'psi', 'psi'],
             example: { pres: 5400, tvd: 10000, ob: 200, kwo: null, fg: 15, wf: 1.9, ann: 8.6, stvd: null, sfg: null, tub: 'tubing-2.875-6.5', cas: 'casing-7-29',
                        pmd: 9800, ptvd: 9620, tmd: 10150, bmd: 10250, pbtd: 10400, tpmd: null, to: 'top', od: 10, pump: 0.1, spm: 40, mu: 2, rough: 0.0018 },
             pure: true
@@ -106,6 +108,7 @@
                 y: F('object', null, null, true, { fields: Y_FIELDS })
             },
             outputs: ['co2e_t', 'co2_t', 'ch4_t', 'n2o_kg', 'so2_t', 'E_MMBtu'],
+            outUnits: ['t', 't', 't', 'kg', 't', 'MMBtu'],
             example: { qg: 5, hrs: 24, ce: 98, ox1: false, gwp: 'ar5', tb: 60, pbase: 14.696, y: FLARE_Y_EXAMPLE, c7n: 7, qo: 0, api: 40, wc: 85 },
             pure: true
         },
@@ -118,6 +121,7 @@
                 ratio: num('volPerMass', 'gal/lb', true)
             },
             outputs: ['roe.x100_ft', 'roe.x500_ft', 'so2.so2_lbhr', 'so2.h2s_lbhr', 'scav.gal_d', 'scav.lb_d'],
+            outUnits: ['ft', 'ft', 'lb/hr', 'lb/hr', 'gal/d', 'lb/d'],
             example: { q: 10, ppm: 10000, fq: 5, fppm: 10000, fce: 98, sq: 5, sin: 50, sout: 4, ratio: 1.5 },
             pure: true
         },
@@ -130,6 +134,7 @@
                 opts: F('object', null, null, false, { fields: { keepSamples: F('bool', null, null, false), asOf_h: num('time', 'hr', false) } })
             },
             outputs: ['ml.time_h', 'ml.cost', 'mean.cost', 'p.P10.cost', 'p.P50.cost', 'p.P90.cost'],
+            outUnits: ['hr', '', '', '', '', ''],   // costs in the programme's own currency label
             example: {
                 prog: { v: 1, name: 'Example programme', currency: '', sim: { n: 1000, seed: 1, corr: 'independent' },
                     steps: [{ id: 's1', kind: 'rigup', label: 'Rig-up', dur: { lo: 10, ml: 12, hi: 18 }, src: 'rule', periodId: null, actual_h: null, perHour: 0, fixed: 0 },
@@ -489,7 +494,7 @@
             if (!E) { out.push('No listed calculation "' + _str(k, 40) + '".'); return; }
             out.push(k + ' — ' + E.title + ' (' + E.module + (typeof G[E.fn] === 'function' ? '' : ', not loaded in this build') + ')');
             Object.keys(E.inputs).forEach(function (n) { out = out.concat(_fieldDoc(n, E.inputs[n], '  ')); });
-            out.push('  outputs for the table: ' + E.outputs.join(', '));
+            out.push('  outputs for the table: ' + E.outputs.map(function (o, i) { var u = E.outUnits && E.outUnits[i]; return o + (u ? ' (' + u + ')' : ''); }).join(', '));
             out.push('  example input: ' + JSON.stringify(E.example));
             out.push('');
         });

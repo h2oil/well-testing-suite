@@ -93,11 +93,19 @@
         if (!box) return;
         if (!r) { box.innerHTML = ''; return; }
         var A = _api(), s = r.summary || {};
-        var outCols = [];
-        (r.cases || []).forEach(function (c) {
+        // Key results per case (5.5 review fix): the case's own first outputs as "name = value unit", field units from WTS_calcApi.ENGINES[e].outUnits
+        function keyResults(c) {
             var E = A && A.ENGINES[c.engine];
-            if (E) E.outputs.forEach(function (p) { var k = c.engine + ':' + p; if (outCols.indexOf(k) === -1 && outCols.length < 6) outCols.push(k); });
-        });
+            if (!E || !c.ok || !c.output) return '';
+            var out = [];
+            E.outputs.slice(0, 3).forEach(function (p, i) {
+                var v = c.output; p.split('.').forEach(function (seg) { v = (v && typeof v === 'object') ? v[seg] : undefined; });
+                if (v === undefined) return;
+                var u = (E.outUnits && E.outUnits[i]) || (/cost$/.test(p) && c.output && c.output.currency ? String(c.output.currency) : '');
+                out.push(p + ' = ' + _fmtNum(v) + (u ? ' ' + u : ''));
+            });
+            return out.join('; ');
+        }
         var h = '<div class="rbox" id="bt_sum"><div class="rbox-title">Batch run results</div>' +
             '<div class="rrow"><span class="rl">Cases</span><span class="rv">' + s.n + (r.cancelled ? ' of ' + r.planned + ' (cancelled)' : '') + '</span></div>' +
             '<div class="rrow"><span class="rl">Ran</span><span class="rv">' + s.ok + '</span></div>' +
@@ -106,16 +114,10 @@
             '<div class="rrow"><span class="rl">Outputs hash (6 significant figures)</span><span class="rv">' + _esc(((r.hashes && r.hashes.outputs) || '—').slice(0, 16)) + '</span></div>';
         h += (s.failed || s.expectFail) ? '<div style="color:var(--yellow)">⚠ ' + (s.failed ? s.failed + ' case(s) did not run' : '') + (s.failed && s.expectFail ? '; ' : '') + (s.expectFail ? s.expectFail + ' case(s) missed an expected value' : '') + '.</div>'
             : '<div style="color:var(--green)">✓ Every case ran' + (s.expectPass ? ' and met its expected values' : '') + '.</div>';
-        h += '<div class="table-wrap" style="overflow-x:auto"><table class="dtable" id="bt_table"><thead><tr><th>Case</th><th>Calculation</th><th>Ran</th><th>Expected</th>' +
-            outCols.map(function (k) { return '<th>' + _esc(k.slice(k.indexOf(':') + 1)) + '</th>'; }).join('') + '</tr></thead><tbody>';
+        h += '<div class="table-wrap" style="overflow-x:auto"><table class="dtable" id="bt_table"><thead><tr><th>Case</th><th>Calculation</th><th>Ran</th><th>Expected</th><th>Key results (field units)</th></tr></thead><tbody>';
         (r.cases || []).forEach(function (c) {
             var ex = c.expect ? (c.expect.pass ? '✓ met' : '✗ ' + c.expect.fails.map(function (f) { return f.path; }).join(', ')) : '—';
-            h += '<tr><td>' + _esc(c.id) + '</td><td>' + _esc(c.engine) + '</td><td>' + (c.ok ? '✓' : '✗ ' + _esc((c.errors || []).slice(0, 3).map(function (e) { return e.code + (e.path ? ' ' + e.path : ''); }).join('; '))) + '</td><td>' + _esc(ex) + '</td>' +
-                outCols.map(function (k) {
-                    var i = k.indexOf(':'), eng = k.slice(0, i), p = k.slice(i + 1), v = null;
-                    if (c.engine === eng && c.output) { v = c.output; p.split('.').forEach(function (seg) { v = (v && typeof v === 'object') ? v[seg] : undefined; }); }
-                    return '<td>' + _esc(c.engine === eng ? _fmtNum(v) : '') + '</td>';
-                }).join('') + '</tr>';
+            h += '<tr><td>' + _esc(c.id) + '</td><td>' + _esc(c.engine) + '</td><td>' + (c.ok ? '✓' : '✗ ' + _esc((c.errors || []).slice(0, 3).map(function (e) { return e.code + (e.path ? ' ' + e.path : ''); }).join('; '))) + '</td><td>' + _esc(ex) + '</td><td>' + _esc(keyResults(c)) + '</td></tr>';
         });
         h += '</tbody></table></div>' +
             '<div class="rp-skip" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +

@@ -7,6 +7,7 @@
 //   EX2 Build-up demo: one `finding` per review finding with its rule id in src and the review's own filled text; a finding whose values fail the
 //       review's evidence check shows the withheld template verbatim and no digits (a finding with an unknown evidence ref, and review.check
 //       forced to fail); X-NUM.
+//       A unit-bearing finding (pressureA) is filled through WTS_buildup.page.fmt: kPa(a) in Metric, psia in Imperial (5.5 review fix).
 //   EX3 X-HAS: units → false, also with a Quick Report snapshot of units stored; the button is hidden there and on home; a button-calc page (AGA-3)
 //       is hidden until Calculate, then shown by the document wts:autosaved listener; wellkill (results on render) shows it at the sync point.
 //   EX4 order and duplicates: items in the fixed order verdict → finding → action → caution → warning → stale → input → method, duplicates (same
@@ -114,9 +115,9 @@ module.exports = [
       st.review.findings.forEach((f, k) => {
         assert.strictEqual(fi[k].src, 'Build-up review ' + f.rule, 'rule id in src');
         assert.strictEqual(fi[k].kind, 'finding');
-        assert.strictEqual(fi[k].text, norm(f.id + ' ' + RV.fill(f.template, f.values, null)).trim().slice(0, 300), 'the review’s own text');
+        assert.strictEqual(fi[k].text, norm(f.id + ' ' + RV.fill(f.template, f.values, W.WTS_buildup.page.fmt)).trim().slice(0, 300), 'the review’s own text');
       });
-      xnum(assert, ex, [app.el('pgBody').textContent, st.review.findings.map((f) => RV.fill(f.template, f.values, null)).join(' '), registerCorpus(W)].join(' '));
+      xnum(assert, ex, [app.el('pgBody').textContent, st.review.findings.map((f) => RV.fill(f.template, f.values, W.WTS_buildup.page.fmt)).join(' '), registerCorpus(W)].join(' '));
       // a finding whose value has no evidence: the review's own check fails it
       st.review.findings.push({ id: 'F99', rule: 'V9', severity: 'major', template: 'Probe value {x} psi.', values: { x: { v: 1234.5, cat: null, dp: 1, ref: 'ZZ9·nope' } }, ev: ['V9'] });
       try {
@@ -128,6 +129,26 @@ module.exports = [
         assert.strictEqual(E.WITHHELD, F.EXPLAIN_1.buildupWithheldText, 'the same template');
         assert.ok(!/1234/.test(JSON.stringify(ex)), 'the withheld number is not shown');
       } finally { st.review.findings.pop(); }
+      // a unit-bearing finding (pressureA, as in V1 / V2 / V20): filled through the page's own units-aware formatter (converted value + label)
+      {
+        const idx = RV.evidence(st.analysis), iv = idx.items.D1 && idx.items.D1.values.E1_pwf0;
+        assert.ok(iv && iv.cat === 'pressureA', 'the demo has a pressureA evidence value (D1:E1_pwf0)');
+        const pv = Math.round(iv.v * 10) / 10;
+        st.review.findings.push({ id: 'F98', rule: 'V2', severity: 'major', template: 'The extrapolated reservoir pressure ({p}) is below the bubble point.', values: { p: { v: pv, cat: 'pressureA', dp: 1, ref: 'D1:E1_pwf0' } }, ev: ['D1'] });
+        const U = W.WTS_units;
+        try {
+          assert.strictEqual(RV.check({ values: st.review.findings[st.review.findings.length - 1].values }, st.analysis).ok, true, 'the review check accepts it');
+          const f98 = () => E.build('buildup').items.find((i) => i.src === 'Build-up review V2');
+          U.setSystem('metric'); app.flush(20);
+          let it = f98(), f = st.review.findings[st.review.findings.length - 1];
+          assert.ok(it && /kPa\(a\)/.test(it.text), 'Metric: kPa(a) label shown — ' + (it && it.text));
+          assert.strictEqual(it.text, norm('F98 ' + RV.fill(f.template, f.values, W.WTS_buildup.page.fmt)).trim(), 'Metric: the page formatter’s text');
+          assert.ok(it.text.indexOf(String(pv)) === -1, 'Metric: not the stored psia number');
+          U.setSystem('imperial'); app.flush(20);
+          it = f98();
+          assert.ok(it && /psia/.test(it.text), 'Imperial: psia label shown — ' + (it && it.text));
+        } finally { st.review.findings.pop(); U.setSystem('imperial'); app.flush(20); }
+      }
       const keep = RV.check;
       RV.check = function () { return { ok: false, nChecked: 1, nFailed: 1, failures: [] }; };
       try {

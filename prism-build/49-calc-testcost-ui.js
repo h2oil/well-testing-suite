@@ -176,7 +176,7 @@
             (S.concepts.length > 1 ? '<button type="button" class="btn btn-secondary" id="tc_delc" data-tc-act="delc">Delete concept</button>' : '') + '</div>';
         h += '<div class="fg"><div class="fg-item"><label for="tc_cname">Concept name</label><input type="text" id="tc_cname" class="tc-in" data-k="name" maxlength="40" value="' + _esc(p.name) + '"></div>' +
             '<div class="fg-item"><label for="tc_cur">Currency label (≤ 8 characters; no conversion)</label><input type="text" id="tc_cur" class="tc-in" data-k="currency" maxlength="8" value="' + _esc(p.currency) + '"></div>' +
-            '<div class="fg-item"><label for="tc_n">Samples (100 – 20,000)</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
+            '<div class="fg-item"><label for="tc_n">Samples (100 – ' + _fmt(20000, 0) + ')</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
             '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
             '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
             '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
@@ -272,10 +272,21 @@
         if (p.resources.length || !rs || !Array.isArray(rs.resources) || !p.steps.length) return;
         rs.resources.slice(0, 30).forEach(function (x, i) { p.resources.push({ id: 'r' + (i + 1), name: _s(x.name, 60), kind: RK.indexOf(x.kind) !== -1 ? x.kind : 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 }); });
     }
+    var NUMK = { lo: 1, ml: 1, hi: 1, actual_h: 1, perHour: 1, fixed: 1, rate_day: 1, mob: 1, demob: 1, n: 1, seed: 1 };
     function _onChange(ev) {
         var t = ev && ev.target; if (!t || !CUR || !CUR.open || !t.getAttribute) return;
         var S = CUR.S, p = S.concepts[S.active], k = t.getAttribute('data-k'), sj = t.getAttribute('data-tc-s'), ri = t.getAttribute('data-tc-r');
         var num = function () { return _parse(t.value); };
+        if (NUMK[k]) {   // a number the parser refuses is not stored: mark the cell and say why (5.5 review fix)
+            var pv = num();
+            if (pv !== pv) {
+                if (t.classList) t.classList.add('input-err');
+                CUR.nanMsg = true; _msg('"' + _s(t.value, 40) + '" is not a number in the current number format.');
+                return;
+            }
+            if (t.classList) t.classList.remove('input-err');
+            if (CUR.nanMsg) { CUR.nanMsg = false; _msg(''); }
+        }
         if (sj != null) {
             var s = p.steps[+sj]; if (!s) return;
             if (k === 'kind') s.kind = KINDS.indexOf(t.value) !== -1 ? t.value : 'other';
@@ -299,7 +310,7 @@
         else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
         else return;
         _save(); _stale();
-        if (k === 'name' || k === 'kind' || k === 'label') _paint();   // tabs and the from / to lists show names
+        if (k === 'name' || k === 'kind' || k === 'label' || k === 'currency') _paint();   // tabs and the from / to lists show names; the Resources heading shows the currency
         else _paintRes();
     }
     function _onClick(ev) {

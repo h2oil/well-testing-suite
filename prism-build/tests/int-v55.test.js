@@ -11,6 +11,7 @@
 //         Test Data Sheet with an estimate opens and closes without writing storage
 //   I55-6 gui-sweep findings F001 / F002 fixed: Cancel is not displayed while idle (.btn sets display, so [hidden] alone did not hide it) and
 //         Example case file downloads before any run (it needed results)
+//   I55-7 review fix: the Batch table shows each case's own key results ("name = value unit", field units) — every example case has outputs
 'use strict';
 
 const F = require('./_v5x-55-shapes.js');
@@ -139,6 +140,26 @@ module.exports = [
       app.click('bt_example'); app.flush(10);
       const ex = app.downloads.slice(n0).find((d) => d.filename === 'example-cases.json');
       assert.ok(ex && app.win.WTS_calcApi.parse(ex.content).ok, 'example downloaded and parses');
+    },
+  },
+  {
+    name: 'I55-7 Batch table (review fix): every case of the example file shows its own key results with field units, the head says field units',
+    wp: WP,
+    async run(app, assert) {
+      openWells(app);
+      const A = app.win.WTS_calcApi;
+      await runCard(app, JSON.stringify(A.example()));
+      const head = app.find('#bt_table thead').textContent;
+      assert.ok(/Key results \(field units\)/.test(head), 'head: ' + head);
+      const rows = app.findAll('#bt_table tbody tr').map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent.trim()));
+      assert.ok(rows.length >= 4, 'example cases ran: ' + rows.length);
+      rows.forEach((r) => {
+        assert.strictEqual(r[2], '✓', r[0] + ' ran');
+        assert.ok(/ = /.test(r[4]), r[0] + ' has key results: ' + r[4]);
+        const E = A.ENGINES[r[1]];
+        assert.ok(E && Array.isArray(E.outUnits) && E.outUnits.length === E.outputs.length, r[1] + ': one field unit per output');
+        if (E.outUnits[0]) assert.ok(r[4].indexOf(E.outputs[0] + ' = ') === 0 && r[4].split(';')[0].trim().endsWith(' ' + E.outUnits[0]), r[1] + ' first output carries its unit: ' + r[4]);
+      });
     },
   },
 ];

@@ -257,6 +257,17 @@ module.exports = [
       card().querySelector('[data-mw-pad-field]').value = 'f1';
       btn('addp').click(); app.flush(20);
       assert.deepStrictEqual(plain(W.tree().fields[0].pads), [{ id: 'p1', name: 'Alpha', wells: [] }]);
+      // review fix: the node heading is the bare name with the kind as a muted tag (a pad named "Pad A-12" never reads "Pad Pad A-12")
+      assert.strictEqual(W.renameNode('p1', 'Pad A-12').ok, true, 'renamed');
+      {
+        app.hook.nav('home'); app.flush(10); app.hook.nav('wells'); app.flush(100);
+        const pn = card().querySelector('[data-node-id="p1"]'), fn = card().querySelector('[data-node-id="f1"]');
+        assert.strictEqual(pn.querySelector('b').textContent, 'Pad A-12', 'pad heading = the name');
+        assert.ok(/^pad \(p1\)$/.test(pn.querySelector('span.muted').textContent), 'kind as a muted tag: ' + pn.querySelector('span.muted').textContent);
+        assert.strictEqual(fn.querySelector('b').textContent, 'Alpha', 'field heading = the name');
+        assert.ok(!/Pad Pad/.test(card().textContent), 'no doubled kind word');
+        W.renameNode('p1', 'Alpha'); app.hook.nav('home'); app.flush(10); app.hook.nav('wells'); app.flush(100);
+      }
       const s1 = card().querySelector('[data-mw-move="w1"]');
       s1.value = 'p1'; s1.dispatchEvent(new app.win.Event('change', { bubbles: true })); app.flush(20);
       assert.deepStrictEqual(plain(W.tree().fields[0].pads[0].wells), ['w1']);

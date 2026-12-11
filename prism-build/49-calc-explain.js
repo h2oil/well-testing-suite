@@ -198,13 +198,15 @@
         var B = G.WTS_buildup, RV = B && B.review, items = [], res = { items: items, sources: [] };
         var st = (B && B.page && typeof B.page.state === 'function') ? B.page.state() : null;
         var an = st && st.analysis, rv = st && st.review;
+        // the page's own units-aware value formatter (WTS_buildup.page.fmt: converted value + unit label, as on the page)
+        var fm = (B && B.page && typeof B.page.fmt === 'function') ? B.page.fmt : null;
         if (RV && an && rv && Array.isArray(rv.findings)) {
             rv.findings.forEach(function (f) {
                 var src = 'Build-up review ' + f.rule, sev = f.severity === 'critical' ? 'bad' : f.severity === 'major' ? 'warn' : 'info';
                 if (ctx.cheap) { items.push({ kind: 'finding', sev: sev, text: f.rule, src: src }); return; }
                 var chk = { ok: false };
                 try { chk = RV.check({ values: f.values }, an); } catch (e) { chk = { ok: false }; }
-                var text = chk && chk.ok ? RV.fill(f.template, f.values, null) : WITHHELD;
+                var text = chk && chk.ok ? RV.fill(f.template, f.values, fm) : WITHHELD;
                 items.push(_item('finding', sev, (f.id ? f.id + ' ' : '') + text, src, (f.ev || []).join(' ')));
             });
             res.sources.push('Build-up review');

@@ -1171,14 +1171,14 @@
         if (!nodes.length) h += '<div class="muted" style="font-size:12px">No fields or pads yet: every well is in one flat list. Add a field, or group the wells by the field typed in Client &amp; Well Info.</div>';
         h += '<div id="mw_tree">';
         t.fields.forEach(function (f) {
-            h += '<div class="mw-tree-node" data-node-id="' + _esc(f.id) + '"><b>Field ' + _esc(f.name) + '</b> <span class="muted">(' + _esc(f.id) + ')</span>' + nodeBtns(f.id) + list(f.wells);
+            h += '<div class="mw-tree-node" data-node-id="' + _esc(f.id) + '"><b>' + _esc(f.name) + '</b> <span class="muted">field (' + _esc(f.id) + ')</span>' + nodeBtns(f.id) + list(f.wells);
             f.pads.forEach(function (p) {
-                h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '" style="margin-left:18px"><b>Pad ' + _esc(p.name) + '</b> <span class="muted">(' + _esc(p.id) + ')</span>' + nodeBtns(p.id) + list(p.wells) + '</div>';
+                h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '" style="margin-left:18px"><b>' + _esc(p.name) + '</b> <span class="muted">pad (' + _esc(p.id) + ')</span>' + nodeBtns(p.id) + list(p.wells) + '</div>';
             });
             h += '</div>';
         });
         t.pads.forEach(function (p) {
-            h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '"><b>Pad ' + _esc(p.name) + '</b> <span class="muted">(' + _esc(p.id) + ', no field)</span>' + nodeBtns(p.id) + list(p.wells) + '</div>';
+            h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '"><b>' + _esc(p.name) + '</b> <span class="muted">pad (' + _esc(p.id) + ', no field)</span>' + nodeBtns(p.id) + list(p.wells) + '</div>';
         });
         if (nodes.length && t.unassigned.length) h += '<div class="mw-tree-node"><b>Other wells</b>' + list(t.unassigned) + '</div>';
         else if (!nodes.length && reg.wells.length > 1) h += '<div class="mw-tree-node">' + list(t.unassigned) + '</div>';

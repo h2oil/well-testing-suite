@@ -15,6 +15,8 @@
 //         "From the test design" asks before replacing plan steps with typed money / links
 //   TCU11 a well rename / switch without a page re-render: the card on screen re-reads storage and keeps working; the Quick Report page snapshot
 //         after Estimate carries the estimate
+//   TCU12 review fixes: a currency change repaints the Resources heading; a number the parser refuses is not stored (cell marked, message);
+//         the Samples label uses the app number format (20000 with the decimal comma)
 'use strict';
 
 const path = require('path');
@@ -351,6 +353,40 @@ module.exports = [
       const snaps = JSON.parse(W.localStorage.getItem('wts_report_snapshots') || '{}');
       const t = JSON.stringify(snaps.testlog || snaps);
       assert.ok(/Programme estimate — Snap/.test(t), 'the Quick Report snapshot has the estimate made by the click');
+    },
+  },
+  {
+    name: 'TCU12 review fixes: currency change repaints the Resources heading; a number the parser refuses is not stored (marked + message); Samples label in the app number format',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win;
+      putStore(app, [progA()]);
+      openTestlog(app);
+      const res = () => Array.from(app.findAll('#tc_root b')).find((b) => b.textContent === 'Resources').parentNode.textContent;
+      assert.ok(/rate per day in USD/.test(res()), 'USD first: ' + res());
+      app.change(app.el('tc_cur'), 'EUR'); app.flush(10);
+      assert.ok(/rate per day in EUR/.test(res()), 'heading follows the currency: ' + res());
+      assert.strictEqual(store(app).concepts[0].currency, 'EUR');
+      // point format: "12,5" is not a number → not stored, cell marked, message names the entry
+      const before = J(store(app).concepts[0].steps[0].dur);
+      const cell = app.find('#tc_steps input[data-tc-s="0"][data-k="ml"]');
+      app.change(cell, '12,5'); app.flush(10);
+      assert.deepStrictEqual(store(app).concepts[0].steps[0].dur, before, 'stored durations unchanged');
+      assert.ok(cell.classList.contains('input-err'), 'cell marked');
+      assert.ok(/"12,5" is not a number in the current number format/.test(app.el('tc_msg').textContent), 'message: ' + app.el('tc_msg').textContent);
+      const rcell = app.find('#tc_res_tbl input[data-k="rate_day"], [data-tc-r="0"][data-k="rate_day"]');
+      const r0 = store(app).concepts[0].resources[0].rate_day;
+      app.change(rcell, 'abc'); app.flush(10);
+      assert.strictEqual(store(app).concepts[0].resources[0].rate_day, r0, 'rate not replaced by NaN / 0');
+      app.change(app.find('#tc_steps input[data-tc-s="0"][data-k="ml"]'), '12.5'); app.flush(10);
+      assert.strictEqual(store(app).concepts[0].steps[0].dur.ml, 12.5, 'a valid entry is stored');
+      assert.strictEqual(app.el('tc_msg').textContent, '', 'message cleared');
+      assert.ok(!app.find('#tc_steps input[data-tc-s="0"][data-k="ml"]').classList.contains('input-err'), 'mark cleared');
+      const lab = () => app.find('label[for="tc_n"]').textContent;
+      assert.strictEqual(lab(), 'Samples (100 – 20,000)', 'point format label');
+      W.WTS_a11y.decimalComma(true); app.flush(50);
+      assert.strictEqual(lab(), 'Samples (100 – 20000)', 'decimal comma: no thousands separator');
+      assert.strictEqual(app.errors.length, 0, 'no page errors');
     },
   },
 ];

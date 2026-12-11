@@ -94,8 +94,10 @@ module.exports = [
       const rows = app.findAll('#bt_table tbody tr').map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent.trim()));
       assert.strictEqual(rows.length, 4, 'four rows');
       assert.deepStrictEqual(rows[0].slice(0, 4), ['g1', 'gradient', '✓', '✓ met'], 'g1 row');
-      assert.ok(rows[0].indexOf('4472') !== -1, 'pBot 4472 shown: ' + rows[0].join(' | '));
-      assert.ok(rows[1].indexOf('4617.038') !== -1, 'API-UNIT-1 4,617.04 shown (7 significant figures): ' + rows[1].join(' | '));
+      assert.ok(/(^|; )pBot = 4472 psig(;|$)/.test(rows[0][4]), 'pBot 4472 shown with its field unit: ' + rows[0].join(' | '));
+      assert.ok(/(^|; )pBot = 4617\.038 psig(;|$)/.test(rows[1][4]), 'API-UNIT-1 4,617.04 shown (7 significant figures): ' + rows[1].join(' | '));
+      assert.strictEqual(rows[2][4], '', 'no results for a refused case');
+      assert.ok(/Key results \(field units\)/.test(app.find('#bt_table thead').textContent), 'column head names the field units');
       assert.ok(/^✗ ENGINE/.test(rows[2][2]), 'engine refusal ✗: ' + rows[2][2]);
       assert.strictEqual(rows[3][3], '✗ pBot', 'expect miss');
       const st = W.WTS_state.batch;
