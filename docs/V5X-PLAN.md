@@ -3546,7 +3546,7 @@ Delivered (§7 L2 row):
   `canvas.__h2oilSnapshot()`.
 - `49-calc-wellperf.js` — the three sanctioned one-liners: `_ext('stepHtml', 3).join('')` before the step ③ `</section>`, `_ext('targets')` beside
   `_ext('marks')` (W0-C5), and `'survey'` in the `wts:wellperf-model-changed` rule (`_renderTable('survey')` + `_renderSvMode()` unless the survey
-  table is being edited).
+  table is being edited); plus one data line (L2-D11) `wp_pl_step: 'length', wp_pl_od: 'lengthSmall'` in the page `UNITS` map.
 - `49-calc-wp-view.js` — `pointXY` (draw like `point`, `_handleValue` → `{x, y}` with per-axis step / min / max, `_emitHandle` sets `h.x` /
   `h.value`, the move test, the end value, keyboard: arrows → y, Shift + arrows → x, Enter commits `{x, y}`), `spec.equalScale` (`_equal()` refits
   both ranges about their centres from the laid-out plot size on every draw, so it holds after a zoom, a pan and under the drag axis lock),
@@ -3554,8 +3554,9 @@ Delivered (§7 L2 row):
 - `59-prism-dfit-ui.js` — one button "From the well model (MD / TVD below <datum>)" beside "Apply survey" and its action `surveyFromModel`
   (fills the textarea with point-decimal MD / TVD rows from `WTS_wp_model.toDfitSurvey()` and runs the existing `survey` action; the status names
   the datum and that it is not converted).
-- Tests (27, each red on the base — run with the five v54/w0 lane files swapped back: 27 / 27 FAIL; green after): `wp-view-xy` VX1–VX4,
-  `wp-plan-page` PG1–PG10, `wp-plan-3d` P3D1–P3D5, `wp-plan-feed` FD1–FD5, `wp-plan-identity` PI1–PI3.
+- Tests (30, each red on the base — run with the five v54/w0 lane files swapped back: 27 / 27 FAIL for VX / PG1–PG10 / P3D / FD / PI; PG11–PG13
+  red on the lane's own previous commit d74c29a, the three review fixes below; green after): `wp-view-xy` VX1–VX4, `wp-plan-page` PG1–PG13,
+  `wp-plan-3d` P3D1–P3D5, `wp-plan-feed` FD1–FD5, `wp-plan-identity` PI1–PI3.
 
 Numbers against the fixture (through the page / feeds, double engine): PG3 TD 9,638.47 ft MD / 9,000.000 ft TVD (PL-F1 ±0.001), max DLS 3, DLS_OVER
 2,000–2,816 ft at `wp_pl_dlsMax` 2.5 (= `F1.dlsMax25`); FD1 the solve's well build after adopting: TVD 9,000 ft at the plan TD and 2,791.749 ft at
@@ -3589,11 +3590,23 @@ Deviations and decisions (the shipped code wins; record for the integrator and L
   wp-plan-identity after the merge); feed has 5 (the `fromDfit(toDfitSurvey)` round trip is L1's `wp-plan-model`).
 - L2-D10 **59 button only with `toDfitSurvey`** (like the card): on this branch the DFIT survey card is unchanged (dfit-ui 21 / 21,
   dfit-integration 17 / 17 green, also with the model patch applied in place, i.e. as after the L1 merge).
+- L2-D11 **`wp_pl_step` / `wp_pl_od` tagged in the page `UNITS` map** (one data line in 49-calc-wellperf.js, the B WP25 `wp_gld_*` precedent): the
+  page tags only its `UNITS` ids before the host restore and calls no extension hook in between, so a tag from the extension came too late (a
+  Metric reload read 30.48 as 30.48 ft — PG13). The card renders these two in canonical ft / in and `tagInput` shows them once.
+- L2-D12 **Self-review fixes** (lane review before hand-off): a keyboard nudge of a target is committed at once (a blur sends no `end`; before, the
+  card stopped re-designing — PG11); `stepHtml` / `render` dispose a 3D view whose host a page render replaced (PG12); severity ✗ / ⚠ also from
+  the check code (§8 list), EOB / SOD / EOD from the inclination trend of each leg (not from `type === 'curve'`), and `adoptRows` may answer an
+  array or `{rows}` — so the page does not rely on double-chosen shapes beyond L2-D2.
 - `ios-app/ios-additions/ios-styles.css`: no edit needed (no `position:fixed` element).
 
 Gates (one process at a time, 4096 MB; help-content 6144, help-shots --check 8192):
 - smoke 367 / 367; `node --check` of the extracted main script; `rebuild-check.js` ok (Rounds 8 and 9 rebuilt, LF checkout, www synced).
-- New files `--sources` and `--html`: wp-view-xy 4 / 4, wp-plan-page 10 / 10, wp-plan-3d 5 / 5, wp-plan-feed 5 / 5, wp-plan-identity 3 / 3.
+- New files `--sources` and `--html`: wp-view-xy 4 / 4, wp-plan-page 13 / 13, wp-plan-3d 5 / 5, wp-plan-feed 5 / 5, wp-plan-identity 3 / 3.
+- Source-scan and format tests `--html`: acct-ios 10, acct-lswrite-scan 2, acct-thirdparty 4, privacy-analytics 6, wp7-ui 25, units-f47 12,
+  fmt-f47 8, units-sweep 8, wellperf-names 1 — green.
+- `wellperf-validate.js --html --gate --check --time`: D17 gate PASS, ok (14 s; the "ms over cap" rows as recorded since 4.6.1).
+  `dfit-validate.js --quick`: replay / spread / multiStart ok, "targets missed" on the 12-case set and `--perf` analyseFast over its budget as
+  recorded since 3.4a (59 changed in its UI only; engines untouched).
 - Regressions `--sources --integration` (each file alone): every `wellperf-*` (43 files) green, wp-plan-shapes 7 / 7 (also `--html`), v5-shapes 11,
   v5-names 1, wcd-page 5, welldyn-page 24, welldyn-view 15, integ-page 5, integ-identity 3, dfit-ui 21, dfit-integration 17, dfit-hooks 14,
   calc-registry 6, methods-register 6, v5-review 6, help-page 11; with the L1 model patch written in place (simulating the merge) dfit-ui,
@@ -3602,11 +3615,12 @@ Gates (one process at a time, 4096 MB; help-content 6144, help-shots --check 819
 - `help-content` 7 / 8: HELP content fails only on the `reviewedSrc` stamps of the prism and wellperf guides (59 and 49-calc-wellperf changed) —
   the integrator restamps with the 5.4 guide edit (P-O1; not a lane file). `build-user-guide --check`, `publish-site --check` ok;
   `help-shots --check` 227 / 227, 8,211,530 B (run alone at 8192 MB).
-- Budgets: fallback first frame 3.5–7.3 ms for 21 lines × 151 stations in the harness (≤ 100 ms); the 3D first frame (cached three.js) needs a
-  browser with WebGL — not measured here (no WebGL in the harness; gui-sweep / ux-layout-check not run); design (20 legs) and separation
-  (20 wells × 150 stations) are L1's engine budgets.
-- Not run (integrator / L1): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `dfit-validate --quick /
-  --perf` (59 changed in its UI only), `wts3d-test`, gui-sweep.
+- Budgets: fallback first frame 3.5–7.3 ms for 21 lines × 151 stations in the harness and 4.8 ms in Chromium (≤ 100 ms); 3D in Chromium
+  (/opt/pw-browsers, SwiftShader WebGL, the built HTML, three.js r170 served from ios-additions/libs through the simulator loader): first WebGL
+  frame 108 ms including the load and hash check, cached 28 ms (≤ 1.5 s), snapshot a PNG data URL, nothing left in the host after dispose;
+  design (20 legs) and separation (20 wells × 150 stations) are L1's engine budgets.
+- Not run (integrator / L1): the full `accept-test --html --integration`, `welldyn-validate` (no Well Dynamics file changed), `wts3d-test`
+  (32 read only), gui-sweep / ux-layout-check.
 
 ---
 
