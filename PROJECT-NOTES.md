@@ -22,6 +22,15 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
   `list({kind})`; every data-changing well action is one journal entry naming node kind, name and id (switches are not journalled). Tests
   wells-tree (10), wells-audit (7), wells-compat (4); audit AJ3 now accepts the three new kinds. Recorded limitation: the 5.0 cloud split
   (67-cloud-sync, accounts) keeps id / name / created per well, so a cloud version carries no grouping and opens flat.
+- **5.5/L3 Calculation API + Explain** (branch v55/L3; docs/V5X-PLAN.md §5.5-6, record §5.5-12 "Lane 5.5/L3"): `WTS_calcApi` (49-calc-api.js) — the
+  documented `wts-cases` v1 case file (docs/CASE-FORMAT.md), an allow-list over gradient / wellkill / flareghg / h2sroe / testcost (testcost answers
+  MISSING_ENGINE until 5.5/L1), unit objects converted by category with gas-basis quantities imperial only, results `wts-results` with SHA-256 hashes at 6
+  significant figures over numbers only; the "Batch run from a case file" card on Wells (49-calc-batch-ui.js, .json / .csv / .xlsx, journal kind `batch`
+  once 5.5/L2 lands); "Explain this result" (49-calc-explain.js, header button "Why?" by v55-host-patch E1 / E2, four listeners, X-HAS / X-NUM, Build-up
+  findings through the review's own evidence check); iOS safe-area rule section 13. Tests calcapi-engine (11), calcapi-batch (5), explain (8). Open for
+  the integrator: the wells guide must document the six Batch-card controls (help-content), int-v5 IV1 waits for 5.5/L1.
+
+---
 
 ## 2026-12-10 — v5.3 review fixes (integrator, branch v53/int)
 
