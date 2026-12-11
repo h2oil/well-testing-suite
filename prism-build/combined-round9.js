@@ -6875,7 +6875,7 @@ function unitConv(from, to) {
     if (!from || !to || !M || !M.UNITS || typeof M.toCanonical !== 'function') return null;
     var res = null, bad = false;
     Object.keys(M.UNITS).forEach(function (cat) {
-        if (cat === 'bool' || bad) return;
+        if (cat === 'bool' || bad || (M.EXPLICIT_CAT && M.EXPLICIT_CAT[cat])) return;   // 5.6.1: never by an explicit-only category (level)
         var a0 = M.toCanonical(0, from, cat), a1 = M.toCanonical(1, from, cat), b0 = M.toCanonical(0, to, cat), b1 = M.toCanonical(1, to, cat);
         if (!isNum(a0) || !isNum(a1) || !isNum(b0) || !isNum(b1)) return;
         var fa = a1 - a0, fb = b1 - b0;
@@ -8816,7 +8816,8 @@ var API = {
     demo: { start: demoStart, stop: demoStop, history: demoHistory, running: function () { return DEMOLIVE.timer !== null; } },
     logForm: setFormLogging,
     util: { aggregate: aggArrays, twa: twaBuckets, laneKey: laneKey, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
-        rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg },
+        rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg,
+        dispSeries: dispSeries, unitConv: unitConv, modbusTagMap: modbusTagMap },
     LIBS: LIBS, SHA384: HIST_SHA384, ENGINES: ENGINES.slice(), ENGINE_LABEL: ENGINE_LABEL, ROLLUP_MS: ROLLUP_MS, TWA_HOLD_MS: TWA_HOLD_MS,
     _test: T,
     _internal: { E: E, V: V, workerSource: workerSource, HistSqlStore: HistSqlStore, histSqlJsAdapter: histSqlJsAdapter, histWasmAdapter: histWasmAdapter,
@@ -9133,7 +9134,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v5.1', reviewedSrc: 'c6eaf8cb', units: 'field',
+route: 'historian', reviewed: 'v5.1', reviewedSrc: '439f055c', units: 'field',
 notice: 'Values keep the unit they were recorded in; Metric mode does not convert them.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),

@@ -1491,11 +1491,13 @@ function parseCsv(text, delim) {
 }
 function tagsToCsv(cfg) {
     var dn = {}; (cfg.devices || []).forEach(function (d) { dn[d.id] = d.name; });
-    var lines = [CSV_COLS.join(',')];
+    // 5.6.1: a trailing qty column only when some tag has an explicit quantity (the Surge tank level tags), else the 5.6 file
+    var hasQty = (cfg.tags || []).some(function (t) { return !!t.qty; });
+    var lines = [CSV_COLS.concat(hasQty ? ['qty'] : []).join(',')];
     (cfg.tags || []).forEach(function (t) {
         var A = t.alarm || {}, S = t.scale || {};
         lines.push([t.name, dn[t.device] || '', t.table, t.address, t.type, t.order, S.mode, S.rawMin, S.rawMax, S.engMin, S.engMax, S.gain, S.offset,
-            t.unit, A.lolo, A.lo, A.hi, A.hihi, t.deadband, t.link, t.log !== false ? 1 : 0, t.logDeadband, t.logMinMs, t.gasBase || '', t.flatS || 0, t.flatBand || 0, t.desc].map(csvCell).join(','));
+            t.unit, A.lolo, A.lo, A.hi, A.hihi, t.deadband, t.link, t.log !== false ? 1 : 0, t.logDeadband, t.logMinMs, t.gasBase || '', t.flatS || 0, t.flatBand || 0, t.desc].concat(hasQty ? [t.qty || ''] : []).map(csvCell).join(','));
     });
     return lines.join('\r\n') + '\r\n';
 }
@@ -1520,6 +1522,7 @@ function tagsFromCsv(text, cfg) {
             unit: o.unit, alarm: { lolo: o.lolo, lo: o.lo, hi: o.hi, hihi: o.hihi }, deadband: o.deadband, link: o.link,
             log: !(o.log === '0' || /^false$/i.test(o.log)), logDeadband: o.log_deadband, logMinMs: o.log_min_ms,
             gasBase: String(o.gas_base || '').trim(), flatS: o.flat_s, flatBand: o.flat_band, desc: o.desc });
+        if (String(o.qty || '').trim().toLowerCase() === 'level') tags[tags.length - 1].qty = 'level';
     }
     return { tags: tags, errors: errors };
 }
@@ -2349,7 +2352,7 @@ function virtualSlave(profile) {
 M.STORE_KEY = STORE_KEY; M.TRANSPORT_LABELS = TRANSPORTS; M.POLL_MIN = POLL_MIN; M.POLL_MAX = POLL_MAX;
 M.UNITS = UNITS; M.toCanonical = toCanonical; M.fromCanonical = fromCanonical; M.unitFits = unitFits;
 M.unitCategories = unitCategories; M.tagCat = tagCat; M.GAS_BASES = GAS_BASES; M.gasBaseFactor = gasBaseFactor; M.appGasBase = appGasBase;
-M.displayValue = displayValue; M.displayMode = displayMode; M.setDisplayMode = setDisplayMode; M.fmtLive = fmtLive; M.DISP_KEY = DISP_KEY;
+M.EXPLICIT_CAT = EXPLICIT_CAT; M.displayValue = displayValue; M.displayMode = displayMode; M.setDisplayMode = setDisplayMode; M.fmtLive = fmtLive; M.DISP_KEY = DISP_KEY;
 M.VARS = VARS; M.VAR_BY_KEY = VAR_BY_KEY; M.varsFromState = varsFromState; M.applyVarsToState = applyVarsToState;
 M.defaultConfig = defaultConfig; M.defaultDevice = defaultDevice; M.defaultTag = defaultTag; M.demoConfig = demoConfig; M.DEMO_MAP = DEMO_MAP;
 M.normalizeConfig = normalizeConfig; M.getConfig = getConfig; M.saveConfig = saveConfig; M.setPaused = setPaused; M.getTags = getTags;

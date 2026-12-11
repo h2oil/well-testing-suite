@@ -27,7 +27,8 @@
 //   LS14 a meter entry typed in Metric (mm, kPa) is stored in field units (in, psia)
 //   LS15 an absolute static-pressure tag (psia, bar(a), kPa(a)) is taken to gauge against the skid atmosphere AGA-3 adds back (13.9 psia)
 //   LS16 cumulative gas at a 60 s poll: hold = max(GAP_MS, the device stale limit), so it totals
-//   LS17 the 2D schematic (#wts_cv) is visible again after the Spread view goes (Form data, unbind)
+//   LS17 the 2D schematic (#wts_cv) is visible again after the Spread view goes (Form data, unbind, Undo, device removed)
+//   LS18 the template level tags in app units on the Modbus page and in the historian: cm in Metric, never 1/64 in
 'use strict';
 
 const fs = require('fs');
@@ -37,6 +38,7 @@ const WP = 'SGT';
 const tick = () => new Promise((r) => setImmediate(r));
 const near = (assert, a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ': ' + a + ' vs ' + b);
 const FROZEN63 = fs.readFileSync(path.join(__dirname, '_sgt-frozen', '63-wellos-v56.js'), 'utf8');
+const FROZEN61 = fs.readFileSync(path.join(__dirname, '_sgt-frozen', '61-modbus-station-v56.js'), 'utf8');
 async function pump(app, n, ms) { for (let i = 0; i < n; i++) { app.flush(ms || 1000); await tick(); await tick(); } }
 const deq = (assert, a, b, msg) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), msg);
 const SKID = { bore_in: 1.5, pipeId_in: 3.068, sg: 0.7 };
@@ -413,41 +415,56 @@ module.exports = [
     },
   },
   {
-    name: 'LS11 units: explicit level category; unit inference, displayValue, tagCat and historian lanes exactly as 5.6',
-    wp: WP,
+    name: 'LS11 units: explicit level category; unit inference, displayValue, tagCat, historian laneKey / unitConv A/B identical to 5.6',
+    wp: WP, timeoutMs: 60000,
     run(app, assert) {
+      const { loadApp } = require('./_harness');
       const W = app.win, M = W.WTS_modbus, H = W.WTS_historian;
       assert.strictEqual(M.UNITS.level.canon, 'in');
       near(assert, M.toCanonical(254, 'mm', 'level'), 10, 1e-12, 'mm'); near(assert, M.toCanonical(2.54, 'cm', 'level'), 1, 1e-12, 'cm');
       near(assert, M.toCanonical(1, 'ft', 'level'), 12, 0, 'ft'); near(assert, M.toCanonical(0.0254, 'm', 'level'), 1, 1e-12, 'm');
-      // never inferred from a unit (review: 5.6 configurations unchanged)
-      deq(assert, M.unitCategories('in'), ['choke']); deq(assert, M.unitCategories('mm'), ['choke']);
-      ['ft', 'm', 'cm', 'inches', '"'].forEach((u) => deq(assert, M.unitCategories(u), [], u + ' names no category'));
-      ['ft', 'm', 'cm'].forEach((u) => { const d = M.displayValue(10, u, { mode: 'app' }); deq(assert, [d.v, d.u, d.converted], [10, u, false], u + ' as recorded'); });
-      W.WTS_units.setSystem('metric');
-      const dm = M.displayValue(10, 'ft', { mode: 'app' }); deq(assert, [dm.v, dm.u, dm.converted], [10, 'ft', false], 'metric ft as recorded');
-      const d = M.displayValue(12, 'in', { mode: 'app' });
-      deq(assert, [d.v, d.u, d.converted], [12, 'in', false], 'an in tag stays as recorded');
-      assert.strictEqual(M.tagCat({ unit: 'in', link: '' }), 'choke', 'an unlinked in tag keeps choke (5.6)');
-      assert.strictEqual(M.tagCat({ unit: 'in', link: 'choke_bean' }), 'choke', 'a linked choke tag keeps its category');
-      assert.strictEqual(H.util.laneKey('in'), 'choke:1', 'historian lane as 5.6'); assert.strictEqual(H.util.laneKey('ft'), 'ft');
-      // the template's explicit level tags: in / cm in app units, Metric everywhere the tag's category is used
+      // A/B against the 5.6 station (frozen copy of 61-modbus-station.js at the 5.6 tag)
+      const old = loadApp({ sourceOverrides: { '61-modbus-station.js': FROZEN61, '61-modbus-surge.js': null, '63-wellos.js': FROZEN63, '63-wellos-spread.js': null }, silentBuild: true });
+      const UL = ['in', 'mm', 'ft', 'm', 'cm', 'inches', '"', 'inch', 'psi', 'psia', 'm3/d', '1/64 in', '%', 'inH2O'];
+      const snap = (a) => {
+        const MM = a.win.WTS_modbus, HH = a.win.WTS_historian, out = {};
+        ['imperial', 'metric'].forEach((sys) => {
+          a.win.WTS_units.setSystem(sys);
+          UL.forEach((u) => {
+            out[sys + '|' + u] = [MM.unitCategories(u), MM.tagCat({ unit: u, link: '' }), MM.tagCat({ unit: u, link: 'choke_bean' }),
+              MM.displayValue(10, u, { mode: 'app' }), MM.displayValue(10, u, { mode: 'app', cat: MM.tagCat({ unit: u, link: '' }) }), HH.util.laneKey(u)];
+          });
+        });
+        a.win.WTS_units.setSystem('imperial');
+        return out;
+      };
+      const A = snap(old), B = snap(app);
+      Object.keys(A).forEach((k) => deq(assert, B[k], A[k], k + ' as 5.6'));
+      if (old.dispose) old.dispose();
+      deq(assert, [H.util.unitConv('ft', 'in'), H.util.unitConv('m', 'cm')], [null, null], 'historian never reconciles by the explicit level category');
+      const ic = H.util.unitConv('in', 'mm'); near(assert, ic.f, 25.4, 1e-9, 'in → mm still by choke (5.6)');
+      // the template's explicit level tags: in / cm in app units
       const tg = { unit: 'in', link: '', qty: 'level' };
       assert.strictEqual(M.tagCat(tg), 'level');
+      W.WTS_units.setSystem('metric');
       const dl = M.displayValue(30, 'in', { mode: 'app', cat: M.tagCat(tg) });
       deq(assert, [+dl.v.toFixed(6), dl.u, dl.converted], [76.2, 'cm', true], 'metric gauge tank level in cm');
       W.WTS_units.setSystem('imperial');
       const di = M.displayValue(30, 'in', { mode: 'app', cat: 'level' }); deq(assert, [di.v, di.u], [30, 'in'], 'imperial in');
-      // normalizeConfig keeps qty only when set and only for 'level' on an unlinked tag; a bad unit is an error
+      // normalizeConfig keeps qty only when set, only for 'level' on an unlinked tag; a bad unit is an error
       const b = W.WTS_liveSpread.build(M.defaultConfig(), { transport: 'sim' });
-      const lv = b.config.tags.filter((t) => /^GT_._LVL$/.test(t.name));
-      deq(assert, lv.map((t) => t.qty), ['level', 'level'], 'template level tags carry qty');
-      assert.ok(b.config.tags.filter((t) => t.qty).length === 2, 'no other tag gets qty');
+      deq(assert, b.config.tags.filter((t) => t.qty).map((t) => [t.name, t.qty]), [['GT_A_LVL', 'level'], ['GT_B_LVL', 'level']], 'only the template level tags carry qty');
       const c2 = JSON.parse(JSON.stringify(b.config)); c2.tags.forEach((t) => { if (t.qty) t.unit = 'psig'; });
       assert.ok(M.normalizeConfig(c2).errors.some((e) => /not a length unit/.test(e)), 'level tag with a pressure unit refused');
       const c3 = M.defaultConfig(); c3.devices.push(Object.assign(M.defaultDevice(), { id: 'dx', name: 'X' }));
       c3.tags.push(Object.assign(M.defaultTag(), { name: 'A', device: 'dx', unit: 'in' }));
-      assert.ok(!('qty' in M.normalizeConfig(c3).config.tags[0]), 'no qty written for an ordinary tag');
+      const n3 = M.normalizeConfig(c3).config;
+      assert.ok(!('qty' in n3.tags[0]), 'no qty written for an ordinary tag');
+      // tag CSV: no qty column without one (5.6 file), a trailing qty column that round-trips with one
+      assert.ok(!/qty/.test(M.tagsToCsv(n3).split('\r\n')[0]), '5.6 header');
+      const csv = M.tagsToCsv(b.config); assert.match(csv.split('\r\n')[0], /,desc,qty$/);
+      const back = M.tagsFromCsv(csv, b.config);
+      deq(assert, back.tags.filter((t) => t.qty).map((t) => t.name), ['GT_A_LVL', 'GT_B_LVL'], 'qty round trip');
     },
   },
   {
@@ -551,7 +568,7 @@ module.exports = [
     },
   },
   {
-    name: 'LS17 the 2D schematic comes back when the Spread view goes (Form data, unbind)',
+    name: 'LS17 the 2D schematic comes back when the Spread view goes (Form data, unbind, Undo, device removed)',
     wp: WP, timeoutMs: 60000, opts: { console: 'capture' },
     async run(app, assert) {
       const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
@@ -566,6 +583,40 @@ module.exports = [
       assert.strictEqual(c.view(), 'spread', 'Spread again');
       L.unbind(); app.flush(10); await pump(app, 2);
       assert.strictEqual(c.view(), '2d'); assert.strictEqual(app.el('wts_cv').style.display, '', 'visible after unbind');
+      // Undo of the template
+      const r2 = L.apply({ mode: 'new', transport: 'sim' }); app.flush(10); await pump(app, 2);
+      assert.strictEqual(c.view(), 'spread'); assert.strictEqual(app.el('wts_cv').style.display, 'none');
+      L.undo(r2.undo); app.flush(10); await pump(app, 2);
+      assert.strictEqual(c.view(), '2d'); assert.strictEqual(app.el('wts_cv').style.display, '', 'visible after Undo');
+      // the bound device removed from the configuration
+      L.apply({ mode: 'new', transport: 'sim' }); app.flush(10); await pump(app, 2);
+      assert.strictEqual(c.view(), 'spread');
+      const cfg = M.getConfig(), dev = L.get().device;
+      cfg.devices = cfg.devices.filter((d) => d.id !== dev); cfg.tags = cfg.tags.filter((t) => t.device !== dev);
+      M.saveConfig(cfg); app.flush(10); await pump(app, 2);
+      assert.strictEqual(c.view(), '2d'); assert.strictEqual(app.el('wts_cv').style.display, '', 'visible after the device is removed');
+      app.hook.nav('home'); app.flush(5000);
+      assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LS18 gauge tank levels in app units on the Modbus page and in the historian: cm in Metric, never "1/64 in"',
+    wp: WP, timeoutMs: 60000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread, H = W.WTS_historian;
+      L.apply({ mode: 'new', transport: 'sim' });
+      M.setDisplayMode('app'); W.WTS_units.setSystem('metric'); app.flush(20);
+      app.hook.nav('modbus'); app.flush(10);
+      app.click(app.find('[data-act="monitor"]')); await pump(app, 4);
+      const gt = M.getConfig().tags.filter((t) => t.name === 'GT_A_LVL')[0];
+      const cell = app.find('[data-live="' + gt.id + '"]').textContent;
+      assert.match(cell, / cm/, 'live cell in cm: ' + cell); assert.ok(!/64/.test(cell), 'not a choke size: ' + cell);
+      const ch = M.getConfig().tags.filter((t) => t.name === 'CHOKE_SIZE')[0];
+      assert.match(app.find('[data-live="' + ch.id + '"]').textContent, /1\/64 in/, 'the linked choke tag keeps 1/64 in');
+      const s = H.util.dispSeries({ tag: 'GT_A_LVL', unit: 'in', v: [30] }, H.util.modbusTagMap(), 'app');
+      deq(assert, [s.unit, +s.v[0].toFixed(6), s.laneKey], ['cm', 76.2, 'app:level'], 'historian series in cm');
+      W.WTS_units.setSystem('imperial'); M.setDisplayMode('tag'); app.flush(20);
+      const m2 = app.find('[data-act="monitor"]'); if (m2) app.click(m2);
       app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.consoleErrors().length, 0);
     },
