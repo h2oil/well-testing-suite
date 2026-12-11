@@ -193963,10 +193963,38 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var off;
         try { off = E.offsets({ wells: S.testWells || undefined, allWells: o.allWells }); } catch (e) { off = { ok: false, errors: [String(e && e.message)] }; }
         if (!off || off.ok === false) { S.scan = { ok: false, errors: (off && off.errors) || ['the offset wells could not be read'], code: off && off.code }; return; }
-        var ref = { pts: _stations(D).map(function (r) { return { md: r.md, n: r.n + sn, e: r.e + se, tvd: r.tvd }; }), slot: pl.slot || null, datum: _datum(M), unc: o.unc ? (pl.unc || null) : null };
-        var sep;
-        try { sep = E.separation(ref, off.wells || [], { unc: o.unc ? (pl.unc || null) : null, k: pl.unc && _num(pl.unc.k), sfWarn: o.sfWarn }); } catch (e2) { sep = { ok: false, errors: [String(e2 && e2.message)] }; }
-        S.scan = { ok: !!(sep && sep.ok !== false), off: off, sep: sep, excluded: off.excluded || [], sfWarn: o.sfWarn, unc: o.unc, errors: sep && sep.errors };
+        var ref, sep, wells, excluded;
+        if (Array.isArray(off.offsets)) {
+            // the 5.4/L1 engine (integration, L2-D2): offsets() lists every well with `excluded` inline and separation() takes the
+            // reference() track ({kind, rows | depth, slot, Zd, unc}) with o.unc true / false; the drawing points are built here
+            var refZd = 0;
+            ref = typeof E.reference === 'function' ? E.reference(M, { D: D }) : null;
+            if (!ref || ref.ok === false) { S.scan = { ok: false, errors: (ref && ref.errors) || ['this well has no path'], code: ref && ref.code }; return; }
+            refZd = _num(ref.Zd) || 0;
+            wells = []; excluded = [];
+            off.offsets.forEach(function (w) {
+                if (!w) return;
+                if (w.excluded === 'SAME_WELL') return;                   // this well itself: not an offset, not listed
+                if (w.excluded) { excluded.push({ id: w.id, name: w.name, code: w.excluded, reason: w.reason || '' }); return; }
+                var sl = w.slot || {}, wn = _num(sl.n_ft) || 0, we = _num(sl.e_ft) || 0, dz = refZd - (_num(w.Zd) || 0), pts = [];
+                if (w.kind === 'mc') {
+                    var B = G.WTS_wellbore, r = null; try { r = B && typeof B.surveyMC === 'function' ? B.surveyMC(w.rows) : null; } catch (e3) { r = null; }
+                    if (r && r.ok) pts = r.stations.map(function (q) { return { md: q.md, n: q.n + wn, e: q.e + we, tvd: q.tvd + dz }; });
+                } else if (_fin(_num(w.depth))) pts = [{ md: 0, n: wn, e: we, tvd: dz }, { md: w.depth, n: wn, e: we, tvd: w.depth + dz }];
+                wells.push(Object.assign({}, w, { pts: pts }));
+            });
+            try { sep = E.separation(ref, wells, { unc: !!o.unc, sfWarn: o.sfWarn }); } catch (e2) { sep = { ok: false, errors: [String(e2 && e2.message)] }; }
+            if (sep && Array.isArray(sep.rows)) {
+                sep.rows.filter(function (x) { return x && x.excluded; }).forEach(function (x) { excluded.push({ id: x.id, name: x.name, code: x.excluded, reason: x.reason || '' }); });
+                sep.rows = sep.rows.filter(function (x) { return x && !x.excluded; });
+            }
+        } else {
+            wells = off.wells || []; excluded = off.excluded || [];
+            ref = { pts: _stations(D).map(function (r) { return { md: r.md, n: r.n + sn, e: r.e + se, tvd: r.tvd }; }), slot: pl.slot || null, datum: _datum(M), unc: o.unc ? (pl.unc || null) : null };
+            try { sep = E.separation(ref, wells, { unc: o.unc ? (pl.unc || null) : null, k: pl.unc && _num(pl.unc.k), sfWarn: o.sfWarn }); } catch (e2) { sep = { ok: false, errors: [String(e2 && e2.message)] }; }
+        }
+        off = Object.assign({}, off, { wells: wells, excluded: excluded });
+        S.scan = { ok: !!(sep && sep.ok !== false), off: off, sep: sep, excluded: excluded, sfWarn: o.sfWarn, unc: o.unc, errors: sep && sep.errors };
         S.tab = 'ladder';
     }
     function _csvLines() {

@@ -67,7 +67,7 @@ const FILES = [
   'prism-build/tests/wp-plan-shapes.test.js', 'prism-build/tests/wp-plan-engine.test.js', 'prism-build/tests/wp-plan-unc.test.js',
   'prism-build/tests/wp-plan-model.test.js', 'prism-build/tests/wp-plan-integrity.test.js', 'prism-build/tests/wp-view-xy.test.js',
   'prism-build/tests/wp-plan-page.test.js', 'prism-build/tests/wp-plan-3d.test.js', 'prism-build/tests/wp-plan-feed.test.js',
-  'prism-build/tests/wp-plan-identity.test.js',
+  'prism-build/tests/wp-plan-identity.test.js', 'prism-build/tests/_v54-plan-double.js', 'prism-build/tests/int-v54.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).

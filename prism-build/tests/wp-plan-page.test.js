@@ -159,7 +159,7 @@ module.exports = [
       assert.deepStrictEqual(evs, [['survey', 'plan']], 'one write of survey + plan');
       const m1 = M(app), sv1 = J(m1.well.survey), D = W.WTS_wellperf_ext.plan._test.state().D;
       assert.ok(sv1.length > 10 && sv1[0].length === 3, 'MD · Inc · Azi rows: ' + sv1.length);
-      assert.ok(Math.abs(sv1[sv1.length - 1][0] - F1.td.md) < F.TOL.closed, 'last row at the plan TD');
+      assert.ok(Math.abs(sv1[sv1.length - 1][0] - F1.td.md) < F.TOL.roundTrip, 'last row at the plan TD (adopted rows are rounded to 0.001 ft, 5.4/L1 record): ' + sv1[sv1.length - 1][0]);
       assert.ok(m1.plan.adopted && m1.plan.adopted.n === sv1.length && /^[0-9a-f]{16}$/.test(m1.plan.adopted.hash16) && /^[0-9a-f]{16}$/.test(m1.plan.adopted.prevHash16), 'plan.adopted');
       const au = W.WTS_audit.list().slice(nA);
       assert.strictEqual(au.length, 1, 'one journal entry');

@@ -75,7 +75,8 @@ module.exports = [
       open(app);
       const W = app.win, M0 = W.WTS_wp_model.read();
       assert.ok(!('plan' in M0), 'no plan key (W0-C4)');
-      assert.deepStrictEqual(J(M0.planOpts), { step: 100, dlsMax: 10, dlsEquip: null, vsAzi: null, unc: false, allWells: false, sfWarn: 1.5, od: null }, 'planOpts defaults (§3.1)');
+      assert.ok(!('planOpts' in M0), 'no planOpts key without a plan (5.4/L1: read() of a no-plan record is byte-identical, integ-identity ID2)');
+      assert.deepStrictEqual(J(W.WTS_wp_plan.planOptions(M0)), { step: 100, dlsMax: 10, dlsEquip: null, vsAzi: null, unc: false, allWells: false, sfWarn: 1.5, od: null }, 'planOptions(M) defaults (§3.1)');
       W.WTS_wp_model.write(app.toWin({ beans: [16, 24] }));
       assert.ok(!/"plan"/.test(app.storage.getItem(W.WTS_wp_model.KEY)), 'a write stores no plan');
       const X = W.WTS_wellperf_ext.plan;
