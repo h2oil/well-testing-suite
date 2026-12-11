@@ -275,12 +275,17 @@ module.exports = [
       const wp = src('49-calc-wellperf.js');
       assert.ok(/if \(t\.id && t\.id\.indexOf\('wpl_'\) === 0\) \{ _labInputsWrite\(\); return; \}/.test(wp), 'wpl_ = the lab-match prefix');
       assert.ok(/t\.id\.indexOf\('wpv_'\) === 0 && _ext\('change', t\)/.test(wp) && /t\.id\.indexOf\('wpv_'\) === 0\) _ext\('input', t\)/.test(wp), 'ext change / input only for wpv_ ids');
-      // step ③ ends with the Flow segments card; at most the 5.4 mount follows (L2)
-      assert.ok(/_card\('Flow segments', '<div id="wp_segs"><\/div>'\) \+ '<\/div>(' \+ _ext\('stepHtml', 3\)\.join\(''\) \+ ')?<\/section>'/.test(wp), 'step ③ end');
+      // step ③ ends with the Flow segments card, then the step's </section> — before L2 directly, after L2 with the stepHtml(3) mount in
+      // between (any form; checked on the text between the card and the next </section>)
+      const fs3 = wp.indexOf("_card('Flow segments', '<div id=\"wp_segs\"></div>')"), end3 = wp.indexOf("</section>'", fs3);
+      assert.ok(fs3 > 0 && end3 > fs3 && end3 - fs3 < 400, 'step ③ ends after the Flow segments card');
+      const tail3 = wp.slice(fs3, end3);
+      assert.ok(!/_card\(/.test(tail3.slice(10)) && (!/_ext\(/.test(tail3) || /_ext\('stepHtml', 3\)/.test(tail3)), 'nothing but the 5.4 mount after the card');
       // W0-C5: the schematic takes ext marks; targets need their own hook (L2 adds it beside the marks line)
       assert.ok(/_ext\('marks'\)\.forEach\(function \(ms\) \{ if \(Array\.isArray\(ms\)\) o\.marks = o\.marks\.concat\(ms\); \}\);/.test(wp), 'ext marks reach the schematic');
-      // the re-render rule of the model-changed listener: geo / hlayers (L2 adds survey)
-      assert.ok(/indexOf\('geo'\) !== -1 && !\(ae && ae\.closest && ae\.closest\('#wp_tbl_geo,#wp_tbl_hlayers'\)\)\)/.test(wp), 'model-changed re-render rule');
+      // the re-render rule of the model-changed listener re-renders tables from detail.keys (geo / hlayers; L2 adds survey in any form)
+      const lst = wp.indexOf("document.addEventListener('wts:wellperf-model-changed'"), lstTxt = wp.slice(lst, lst + 900);
+      assert.ok(lst > 0 && /'geo'/.test(lstTxt) && /#wp_tbl_geo/.test(lstTxt) && /_renderTable/.test(lstTxt), 'model-changed re-render rule');
       // TABLE_KEYS: …, integrity, wcd, then at most plan (XR-7)
       const TK = app.win.WTS_wp_model.TABLE_KEYS, iw = TK.indexOf('wcd');
       assert.ok(iw > 0 && TK[iw - 1] === 'integrity' && (iw === TK.length - 1 || (TK[iw + 1] === 'plan' && iw + 1 === TK.length - 1)), 'TABLE_KEYS tail ' + TK.join(','));
