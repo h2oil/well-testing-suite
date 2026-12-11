@@ -3048,7 +3048,7 @@ hub member.**
     - With 5.5 C2 present the scan defaults to the same pad.
     - No anti-collision page.
 11. **Vertical reference → the existing depth datum** (`wp_datum`, `wp_datumOff`); no parallel reference (§3.1 rule V1).
-12. **Methods → rows in the wellperf D17 method table** (`wellperf-validate.js`; the export that 5.0 L5's R-M1 collects).
+12. **Methods → rows in the wellperf D17 method table** (`WTS_wp_vlp.METHOD_TABLE` in `49-calc-wp-vlp.js`, between its START / END markers — the one copy that 5.0 L5's R-M1 collects and `wellperf-validate.js` evaluates; **Wave-0 correction W0-C1, §15**).
     - One queue push only, for the DLS-limit assumption.
     - No double entries.
 13. **Reports, workbook, run snapshot (5.0 L7, 5.1) → generic markup.** The planner card uses `.card` / `.rbox` / `table.dtable` / `canvas` in `.chart-wrap`; inert parts carry `rp-skip`.
@@ -3107,7 +3107,7 @@ When `wp_datum` or `wp_datumOff` differs from `plan.datumAt`:
 - While `M.plan` is null the card renders only a summary line and two template buttons (`data-act`, no id'd input), all inside `rp-skip`.
 - The `wp_pl_*` controls are rendered only once `M.plan` exists.
 - So without a plan, `collectPageReport` blocks and the `wts_page_wellperf` autosave keys are unchanged (pinned in wp-plan-identity).
-- UI ids use the prefix `wpl_`.
+- UI ids (and action names) use the prefix `wpv_pl_` (**Wave-0 correction W0-C2, §15**: `wpl_` is the lab-match prefix, and the page hands only `wpv_*` controls to an extension); the model scalars stay `wp_pl_*`.
 
 ##### 3.2 Engine `WTS_wp_plan` (49-calc-wp-plan.js; pure, `{ok, errors[], warnings[{code, msg, sev}]}`, nothing throws)
 
@@ -3143,7 +3143,7 @@ When `wp_datum` or `wp_datumOff` differs from `plan.datumAt`:
 
 **Interface.** `{stepHtml(3), resHtml(), render(live), act, change, input, marks(), csv(), notes(), reset(), resize()}` (the B / WP27 contract).
 - `resHtml()` returns `''` when `M.plan` is null.
-- Actions: `wpl_tpl_bh`, `wpl_tpl_s`, `wpl_design`, `wpl_adopt`, `wpl_undo`, `wpl_cmp`, `wpl_scan`, `wpl_3d`, `wpl_csv`, `wpl_datum_keep`.
+- Actions (W0-C2 prefix): `wpv_pl_tpl_bh`, `wpv_pl_tpl_s`, `wpv_pl_design`, `wpv_pl_adopt`, `wpv_pl_undo`, `wpv_pl_cmp`, `wpv_pl_scan`, `wpv_pl_3d`, `wpv_pl_csv`, `wpv_pl_datum_keep`.
 
 **Marks.** `marks()` returns existing kind **`tick`** marks labelled EOB, SOD and EOD at the planned MDs. KOP is not marked, because `o.deviation` already draws it. No new mark kind. Targets go through `o.targets`.
 
@@ -3160,7 +3160,7 @@ When `wp_datum` or `wp_datumOff` differs from `plan.datumAt`:
 
 - `WTS_wellbore.mc = {tan(inc, azi), dogleg(i1, a1, i2, a2) rad, arc(t1, t2, b, L, f) → {d, t}, angles(t) → {inc, azi}}`.
 - `WTS_wp_model`:
-  - `TABLE_KEYS` + `'plan'` (appended), `_planClean`, `M.plan` (null without the key);
+  - `TABLE_KEYS` + `'plan'` (appended), `_planClean`, `M.plan` (present only when the record has `plan` — **W0-C4, §15**: the `dyn` / `integrity` / `wcd` precedent; readers test `M.plan`);
   - `SCALARS` + `wp_pl_*`;
   - `toDfitSurvey(o?) → {ok, rows:[[md, tvd]], n, decimated, datum:{datum, datumOffset_ft}}`, ≤ 2,000 rows; `{ok:false, code:'NO_SURVEY'}` for a vertical well.
 - `WTS_wp_view.chart`:
@@ -3265,8 +3265,8 @@ R = 18,000 / (π·BUR) ft.
 
 | Lane | Creates | Edits |
 |---|---|---|
-| **5.4/L1 Engine, model** | `prism-build/49-calc-wp-plan.js`, `prism-build/tests/_v5x-54-shapes.js` (Wave 0 with the lead), tests `wp-plan-engine`, `wp-plan-unc`, `wp-plan-shapes`, `wp-plan-model`, `wp-plan-integrity` | `48-calc-wellbore.js` (additive `mc` export); `49-calc-wp-model.js` (`'plan'` in `TABLE_KEYS`, `_planClean` incl. rule V1 checks, `M.plan`, `wp_pl_*`, `toDfitSurvey`); `wellperf-validate.js` (three D17 rows + check X-PL1: PL-F1…F4 and F6 round trip ±0.01 ft) |
-| **5.4/L2 Page, view, 3D, feeds** | `prism-build/49-calc-wp-planui.js`, `prism-build/49-calc-wp-plan3d.js`, tests `wp-plan-page`, `wp-plan-3d`, `wp-plan-feed`, `wp-plan-identity`, `wp-view-xy` | `49-calc-wellperf.js` (one `_ext('stepHtml', 3).join('')` before the step ③ `</section>`, after the "Flow segments" card; `'survey'` added to the re-render rule of the `wts:wellperf-model-changed` listener); `49-calc-wp-view.js` (`pointXY` handle kind, `spec.equalScale`, `o.targets` in `schematic`); `59-prism-dfit-ui.js` (one button placed beside `_btn('prism_dfit_survey_apply', 'Apply survey', 'survey')`, re-anchored by that call on the merged tree); `ios-app/ios-additions/ios-styles.css` only if needed (expected none: the canvas is not `position:fixed`) |
+| **5.4/L1 Engine, model** | `prism-build/49-calc-wp-plan.js`, `prism-build/tests/_v5x-54-shapes.js` (Wave 0 with the lead), tests `wp-plan-engine`, `wp-plan-unc`, `wp-plan-shapes`, `wp-plan-model`, `wp-plan-integrity` | `48-calc-wellbore.js` (additive `mc` export); `49-calc-wp-model.js` (`'plan'` in `TABLE_KEYS`, `_planClean` incl. rule V1 checks, `M.plan`, `wp_pl_*`, `toDfitSurvey`); `49-calc-wp-vlp.js` (three D17 rows appended to `METHOD_TABLE`, W0-C1); `wellperf-validate.js` (check X-PL1: PL-F1…F4 and F6 round trip ±0.01 ft); `tests/d17-sprint.test.js` DS1 (`well:planGeometry` in the verified set, W0-C1) |
+| **5.4/L2 Page, view, 3D, feeds** | `prism-build/49-calc-wp-planui.js`, `prism-build/49-calc-wp-plan3d.js`, tests `wp-plan-page`, `wp-plan-3d`, `wp-plan-feed`, `wp-plan-identity`, `wp-view-xy` | `49-calc-wellperf.js` (one `_ext('stepHtml', 3).join('')` before the step ③ `</section>`, after the "Flow segments" card; `'survey'` added to the re-render rule of the `wts:wellperf-model-changed` listener; one `_ext('targets')` line beside the `_ext('marks')` line of the schematic options, **W0-C5, §15**); `49-calc-wp-view.js` (`pointXY` handle kind, `spec.equalScale`, `o.targets` in `schematic`); `59-prism-dfit-ui.js` (one button placed beside `_btn('prism_dfit_survey_apply', 'Apply survey', 'survey')`, re-anchored by that call on the merged tree); `ios-app/ios-additions/ios-styles.css` only if needed (expected none: the canvas is not `position:fixed`) |
 | **Integrator / lead** | — | `smoke-test.js` (+3: `WTS_wp_plan` + `METHODS`, `WTS_wellperf_ext.plan` well-formed, `WTS_wp_plan3d.mount` and no pending timer); `48-calc-help-production.js`; `48-calc-help-start.js`; `help-content.test.js` CAPS (P-O1); `RELEASE_NOTES` 5.4; CLAUDE.md; PROJECT-NOTES.md; generated files. **Build:** Round 9 (49-calc-*, 48-calc-*) **and Round 8 (`concat-round8.js` + `inject-round8.js`, for 59)**, CRLF re-normalise, sync. |
 
 **Earlier-release files edited by 5.4** (assuming 5.0–5.5 merged). Each edit is additive and re-anchored by function name.
@@ -3298,7 +3298,7 @@ No later release edits 5.4 files. 5.4 edits no 5.2 or 5.3 file.
   - `PLAN_SHORT` check against string bottoms, perforations, gas-lift valves, the pump and the packer.
   - Confirm when the survey is not empty.
   - Write `adoptRows` (rule T1 keeps the survey above the tie) and switch the form to MD·Inc·Azi.
-  - `WTS_audit.append({kind:'well', text:'survey replaced by plan <hash8>', well, n, hash16, prevHash16})` (kind added by 5.5, XR-11); Undo writes the previous rows and appends a `well` entry "survey restored <hash8>".
+  - `WTS_audit.append({kind:'well', route:'wellperf', text:"Well '<name>' (<id>): survey replaced by plan <hash8> (<n> stations)"})` (kind added by 5.5, XR-11; **W0-C3, §15**: the journal keeps only kind / route / text ≤ 200 characters, so the well, n and hash travel in the text); Undo writes the previous rows and appends a `well` entry "… survey restored <hash8>".
   - Chip "survey = plan" / "survey edited since the plan was used".
   - **Compare survey to plan**: distance of each station to the plan, and the maximum.
 - **Datum**: `DATUM_MISMATCH` ✗, or `DATUM_CHANGED` ⚠ with "Keep targets in place" (rule V1).
@@ -3423,6 +3423,92 @@ Size: ≈ 950 (engine) + ≈ 750 (UI) + ≈ 350 (3D) + ≈ 120 (view) lines; the
 #### 15. Records (filled by the lanes)
 
 Date, branch, decisions at their defaults, measured help bytes, budgets, deviations.
+
+##### Wave 0 (lead, 2026-12-11, branch `v54/w0` from `e079fc7` = 5.5 as merged and live)
+
+Owner decisions: P-O1 … P-O10 are taken at their defaults (§13; P-O7 merged into O52-7, XO-4). Shipping order 5.1 → 5.2 → 5.3 → 5.5 → **5.4**:
+5.4 branches from the 5.5 tip. Every anchor of §1 was read on the 4.7 tree; each was re-checked here on the merged 5.5 tree, and where the shipped
+code differs from what the plan assumed, the shipped code wins and the deviation is recorded below (W0-C1 … C7; the plan text above carries a
+pointer at each corrected place). Owner decision on memory (as at 5.3 / 5.5): `help-shots.test.js` may be run split (its `--check` alone at
+8192 MB) when the full run is killed by the container memory limit; the 5.4 gates record which form ran. `wts-sim-perf` pooled median 1.05–1.06 on
+this machine with no simulator change (5.2 / 5.3 / 5.5): recorded, not a blocker unless a simulator file changes (5.4 changes none).
+
+Delivered (§7 lead row):
+- **Fixture** `_v5x-54-shapes.js` **`v5x-54-1` confirmed, unchanged**, SHA-256 (LF) `8513185eee742b050a0083194c9381ffd60436d7d5d53d99dad27d38ddf9e51d`, pinned
+  in `wp-plan-shapes.test.js` PS1 and `v5-shapes.test.js` V5S11. Every number was recomputed twice — by a scratch node script against the real
+  `surveyMC` and inside the repo by PS3 (the plan's closed forms written out once, no engine, then reproduced by the shipped `WTS_wellbore.surveyMC`)
+  — and **all hold**: PL-F1 (R 1,909.859, L² 46,540,844.10, L 6,822.085, θ 24.4915°, EOB 2,816.385 / 2,791.749 / 171.844, TD 9,638.470; rounded
+  rows 2,791.750 / 9,000.002 / 2,121.317 / 2,999.996 / DLS 3.0000), PL-F2 (cos β 0.997404192, DLS 4.12922, RF 1.0004330, deltas 97.7975 / 13.9206 /
+  15.4122), PL-F3 (|v|² 49,307,630.65, L 4,766.225, θ 25.0227°, TD 8,518.265), PL-F4 (a 2,545.224, b 641.745, θ 15.2529°, curve 381.322 ft, toolface
+  50.470°, EOC 41.2537° / 62.9222°, hit exact), PL-F5 (dlsMin 16.852, R_max 340), PL-F6 (tie 1,954.930 / E 255.873, end 2,820.955 / 755.873, naive
+  2,775.885 / 1,011.745 with `SURVEY_TIE_IN`), PL-U1 (σ 1.0000 / 9.3989 / 3.4907, 2σ east 18.7978), PL-SF (r 34.9066 / 20.9440, SF 1.4324 / 2.3873),
+  PL-B1 (218.166, 4,581.49, 6,272.28 = the shipped 5.2 `bendingStress`). Reading note (no change): `PL_F6.dls` `[0, 3.0000, 0]` is per **interval**
+  (0–1,000, 1,000–2,000, 2,000–3,000); `stations.map(dls)` reads `[0, 0, 3, 0]` (the surface station has none). The Wave-0 corrections below are
+  plan-text / lane-contract corrections outside the fixture, so no VERSION bump.
+- **Stubs** (5.3 / 5.5 pattern, Round 9, helper-module header, nothing queued in the methods register, nothing in `WTS_calcRegistry`):
+  `49-calc-wp-plan.js` (`WTS_wp_plan`: the eleven §3.2 functions + `templates.buildHold / sWell` answer `{ok:false, code:'NOT_BUILT'}`, `METHODS: []`),
+  `49-calc-wp-planui.js` (`WTS_wellperf_ext.plan`, **inert**: `stepHtml` / `resHtml` null, `marks` / `csv` / `notes` [], `act` / `change` / `input`
+  false — the page, its report and autosave are unchanged; the page has no `stepHtml(3)` mount yet anyway), `49-calc-wp-plan3d.js`
+  (`WTS_wp_plan3d.mount` → NOT_BUILT, touches nothing). Names in `window.__V5_STUBS`: `WTS_wp_plan`, `WTS_wellperf_ext.plan`, `WTS_wp_plan3d`.
+  Smoke: three stub-aware 5.4 checks (built: `METHODS` statuses = the fixture / not listed; stub: NOT_BUILT and listed) — **364 → 367**. No stub in
+  lane files (48, `wp-model`, `wp-view`, `wellperf`, 59) and no host patch (5.4 adds none, X-D8).
+- **Tests**: new `wp-plan-shapes.test.js` PS1–PS7 (pin; API names, stub or built, lane-proof; fixture geometry; the four Wave-0 reads run, not
+  grepped — PS4 5.2 loads, PS5 parked wells in both storage modes + the 5.5 pad, PS6 audit; PS7 the shipped anchors behind W0-C1 / C2 / C5, lane-proof:
+  the step ③ end and the model-changed rule are matched loosely, so L2's mount and its `survey` re-render pass in any form); `v5-shapes` V5S11; `v5-names` lists every new 5.4 file (§2.2; lane files skipped until they exist).
+- Round 9 rebuilt (LF checkout: no CRLF step), www synced, `rebuild-check.js` ok.
+
+Corrections (W0-C1, C2, C3, C5 and C6 are **forced** by the shipped code — PS4 / PS6 / PS7 pin the behaviour they rest on; W0-C4 and C7 are **lead choices** that follow a shipped precedent):
+
+| # | Contract | Was | Now | Why |
+|---|---|---|---|---|
+| W0-C1 | §2 item 12, §3.2 `METHODS`, §7 L1 row | the three D17 rows go into "the wellperf D17 method table (`wellperf-validate.js`)" | rows `{kind:'well', key:'planGeometry', status:'pinned', source, test:"wp-plan-engine.test.js …"}`, `posUncertainty` / `separationFactor` `pending` (test null) **appended at the end of `WTS_wp_vlp.METHOD_TABLE` in `49-calc-wp-vlp.js`** (before `// ── D17 METHOD TABLE END ──`); `wellperf-validate.js` gets X-PL1 only; L1 also updates `tests/d17-sprint.test.js` DS1 (`'well:planGeometry'` appended to `WP_VERIFIED_481`, which also moves its register count by one); 5.4/L1's file set gains `49-calc-wp-vlp.js` and `d17-sprint.test.js` | 5.0 moved the table: the one copy lives between the markers in wp-vlp, `wellperf-validate.js` evaluates that text (l. 40–47) and `methods-register` MR2 forbids a copy there. The register maps `pinned` **with** a test to `verified` (= `minCurvature`) but `pinned` **without** a test to `assumption`, so `planGeometry` needs its `test`. DS1 pins the Well Performance verified set exactly. The gate lists kind `well` rows passively (l. 261), so the three rows need no gate code. The register marks only `well.minCurvature` as a default (`_wpDefaults`), so `planGeometry` reads `isDefault:false` — accepted (a plan applies only when the user adopts it); no edit to 49-calc-methods.js. A runtime push from wp-plan instead would break MR2's one-row-per-table-row count |
+| W0-C2 | §3.1 card markup "UI ids use the prefix `wpl_`", §3.3 actions | ids and actions `wpl_*` | non-scalar controls and action names `wpv_pl_*` (`wpv_pl_tpl_bh`, `_tpl_s`, `_design`, `_adopt`, `_undo`, `_cmp`, `_scan`, `_3d`, `_csv`, `_datum_keep`); model scalars stay `wp_pl_*` (the generic `wp_` path: a change runs `calcWellPerf()` like every `wp_*` control, and the host autosaves it to `wts_page_wellperf`); model-backed `wpv_pl_*` controls sit in a `data-no-persist` container (the other half of 5.3 W0-C1), so the page autosave stays as before; `_ext('change', t)` calls **every** extension for every `wpv_*` control, so `plan.change` / `input` must ignore ids that are not `wpv_pl_*` | `wpl_` is taken: the B lab-match card owns `wpl_T`, `wpl_pb`, `wpl_rsbF`, `wpl_bobF`, `wpl_basis`, the page's change handler sends **any** `wpl_*` input to `_labInputsWrite()` and returns before anything else, and the help `notDocumented` rule `^wpl_` would hide 5.4 ids from the guide check. The page hands only `wpv_*` controls to an extension's `change()` / `input()` (the 5.3 W0-C1 finding, `wpv_wcd_*`). The integrator documents `wp_pl_*` / `wpv_pl_*` in the guide or lists them in `notDocumented` |
+| W0-C3 | §8 adopt / undo journal call, fixture `AUDIT` (text unchanged) | `append({kind:'well', text, well, n, hash16, prevHash16})` | `append({kind:'well', route:'wellperf', text:"Well '<name>' (<id>): survey replaced by plan <hash8> (<n> stations)"})` (undo: "… survey restored <hash8>"), default journal (`'job'` and `'project'` are the one key `wts_audit_journal`, 5.5 W0-C3); looked up at call time and never failing the action (absent / NOT_BUILT / a refusal ignored — the 29-multiwell `_journal` pattern) | `WTS_audit.append` stores only `seq, at, kind, route, text (≤ 200 characters), prev, hash` (PS6); extra fields are dropped silently |
+| W0-C4 | §3.5 `M.plan` "null without the key"; §9 wp-plan-identity "`M.plan` null" | `M.plan = null` always | `M.plan` **present only when the record has `plan`** (as `M.dyn`, `M.integrity`, `M.wcd`); `validate()` adds no `plan` key to a record without one; readers test `M.plan`; `resHtml()` returns `''` when it is absent; `M.planOpts` from `DEFAULTS.planOpts` as planned | lead choice on the shipped precedent of the object keys added after v1 (`dyn`, `integrity`, `wcd`; WCD-ID-1 asserts `!/"wcd"/.test(read())`) — `empty()`'s own `lab` / `pump` are `null`, but those are v1 keys; a record without `plan` then reads deep-equal except `planOpts`. A search for `Object.keys(…)` forms found no test or frozen fixture pinning the key lists of `TABLE_KEYS`, `SCALARS`, `DEFAULTS` or `M` (the full `read()` shape is left to L1's identity run, wp-plan-identity); `wcd-page` WCP5 pins `wcd` right after `integrity`, which `plan` appended after `wcd` keeps |
+| W0-C5 | §3.5 schematic `o.targets`, §7 L2 edits of 49-calc-wellperf.js | `o.targets` reaches the schematic | L2 also adds **one** `_ext('targets')` line beside `_ext('marks').forEach(…)` in the schematic options (concatenating into `o.targets` only when an extension returns targets; absent → the SVG is byte-identical) | the page passes only extension `marks` into `WTS_wp_view.schematic`; nothing carries targets from an extension |
+| W0-C6 | §1 59-prism-dfit-ui row "`_clampInputs` (56: …)" | `_clampInputs` in 56 | `_clampInputs` is in **59** (l. 129); the survey range `R(0, 2000, …)` (rows) is in 56's input table — the 2,000-row cap (`DFIT_SURVEY_CAP`) stands | anchor only; no contract change |
+| W0-C7 | §7 lane rule "L2 … calls only the frozen §3.2 / §3.5 API, which the lead stubs at Wave 0" | the lead stubs the §3.5 additions too | the lead stubs only the three new namespaces; `WTS_wellbore.mc`, `WTS_wp_model.toDfitSurvey` / `plan` key / `wp_pl_*` and `WTS_wp_view` `pointXY` / `equalScale` / `o.targets` stay in their lanes' files (48 / wp-model = L1, wp-view = L2). While L1 is unmerged, L2's tests use a lane-owned contract double through `sourceOverrides` (the 5.3 `_v53-hyd-double.js` rule: override only while the shipped file is the stub, assert only frozen fields and fixture values, so the same tests run on L1's engine after the merge). The double must cover the **model side** too, not only the wp-plan stub: the shipped `WTS_wp_model.write({plan})` answers `NO_KEYS` (`plan` is not in `TABLE_KEYS` yet) and `validate()` drops the key | a Wave-0 edit of lane files would create merge conflicts in the files the lanes own (§7); the 5.3 precedent |
+
+Re-checks of §1 on the 5.5 tree:
+
+| Anchor | Result |
+|---|---|
+| `48-calc-wellbore.js` | **Pass.** `surveyMC(rows)` as §1 (stations with `md, inc, azi, tvd, n, e, dep, hd, dogleg, dls`, `at(md)`, `tdMd`, `maxInc`, `maxDls`, `warnings`); the surface tie-in `[0, 0, azi]` is prepended when the first row is below 0 ft, with `SURVEY_TIE_IN` (info) only when that row is inclined (PL-F6 naive list); `_mcTan`, `_mcDogleg`, `_mcArc`, `_mcAngles` private with the §3.5 signatures; no `mc` export yet; namespace merge `G.WTS_wellbore = G.WTS_wellbore || {}`, `W.version '3.4a-1'` |
+| `49-calc-wp-well.js` | **Pass.** `build(well, o)`, `survey:{kind, tdMd, maxInc, maxDls, aziKnown, vsAzi}`, `kind 'vertical'` with info `NO_SURVEY`, `HIGH_DLS = 10`, `schematic(W, R, o)` (the third argument is new since 4.7, additive) |
+| `49-calc-wp-model.js` | **Pass with W0-C4.** `TABLE_KEYS` ends `… dyn, integrity, wcd` (comment "5.4 'plan' follows"); `MAX_SURVEY 2000`, `decimate()`, `dfitTests()`, `fromDfit()`; `wp_datum` → `well.datum` (RKB / GL / MSL), `wp_datumOff` → `well.datumOffset_ft` — still read by no engine (PS7 scans every source file); `write()` stores the validated record (scalars are page values), so `planOpts` defaults never reach the stored bytes |
+| `49-calc-wellperf.js` | **Pass with W0-C2 / C5.** Step ③ ends with the Flow segments card and `</section>`; `_ext('stepHtml', n)` exists for n = 1 (5.0), 4, 5; `_exts()` sorts the extension keys (`plan` after `integrity`); the hooks called are `act, change, comp, csv, handle, input, marks, notes, render, resHtml, reset, resize, stepHtml, studies, sysPlot, trPlot`; the `wts:wellperf-model-changed` listener re-solves and re-renders only `geo` / `hlayers` |
+| `49-calc-wp-view.js` | **Pass.** Handle kinds `point`, `railY`, `railX`, `pointX`, `lineX`; `_handleValue` returns a scalar; no `pointXY` / `equalScale`; schematic mark kinds incl. `tick`, `esp`, `mandrel`; `o.deviation` draws KOP and horizontal brackets |
+| `49-calc-wp-batch.js` | **Pass.** `sources(o)` (injected `o.wells` for tests), `readWell(src, o)`; a parked well through `WTS_wells.captureWell`, which reads the blob from localStorage or, after the 5.0 migration, from the `WTS_store` mirror (`getSync('well/<id>')`) — PS5 reads a parked well's survey in both modes |
+| `29-multiwell.js` (5.5) | **Pass.** `siblings(id)` = the other wells of the pad (or of the field for a well placed directly in a field), `list()` entries carry `parent` and the `pad` / `field` **names** only when set, `tree()`; 5.4 reads them at call time (P-O5: scan the active well's siblings, all wells with `wp_pl_allWells` or when there is no pad) |
+| `32-wts-3d.js` | **Pass.** `WTS_3d.isSupported`, `loadThree`, `loadInfo` (read only) |
+| `59-prism-dfit-ui.js` | **Pass with W0-C6.** Survey card textarea `#prism_dfit_survey` "Survey (MD TVD per line, ft)", `_btn('prism_dfit_survey_apply', 'Apply survey', 'survey')`, action `survey` → parse → `_clampInputs` → `T.inputs.survey`, `logEntry(T, 'inputs.survey', …)`, `prism:dfit-updated` |
+| `wellperf-validate.js` | **Corrected (W0-C1).** Table vocabulary `pinned` / `pending` / `verified` / `format`; `{kind:'well', key:'minCurvature', status:'pinned', …, test:"wellperf-well.test.js WW1"}` lives in wp-vlp |
+| 5.0 `WTS_methods` | **Pass with W0-C1.** R-M1 collects `WTS_wp_vlp.METHOD_TABLE` at read time; `methods-register` MR2 already probes an appended pinned `planGeometry` row ("the 5.4 append rule") |
+| 5.0 / 5.5 `WTS_audit` | **Pass with W0-C3.** `KINDS` includes `well` (5.5), `append(entry, opts)`, `opts.journal` → the one job journal |
+| 5.2 `loads` reads the survey DLS (§2 item 9) | **Pass (run, PS4).** `loads()` builds the well with `WTS_wp_well.build` and takes the DLS of the station interval at each point (`_dlsAt`); a build-hold survey written through `WTS_wp_model.write` (what adopt does) gives σ_b = 4,581.49 psi on the 7" production casing in the build only (DLS 3), `BENDING_ON`; the fixture's vertical well has none. 5.4 edits no 5.2 file (XR-2) |
+
+Help budget (P-O1; measured on the 5.5 tip; no cap changed at Wave 0):
+- Headroom: text 402,978 B raw of the 402.98 kB `SUM_CAP` (**2 B left**), 139,917 B gzip of 139.92 kB (3 B left); per file production 69,469 / 69,470
+  (1 left), start 25,432 / 25,440 (8 left).
+- Need, measured on a draft written to the §12 scope (a "Well path plan" part in the wellperf guide, 1,602 B; the task "Plan a deviated well", 420 B;
+  inserted into copies of the two files and measured with the cap test's own `stripSelfTest` + gzip level 9): **+2,027 B raw / +790 B gzip**
+  (production +1,605, start +422) — inside the plan's ≈ 2.4 kB / 1.0 kB. Images: 0 B (227 shots, 8,211,530 B of 8.27 MB).
+- Two limits P-O1 does not name, flagged for the integrator (same owner decision, raise by the measured need): the **wellperf serialised guide cap**
+  (`GUIDE_CAP_KB.wellperf` 23.9 kB; 24,459 B used, 14 B left; the draft adds 1,597 B → ≈ 26,056 B) and the **task count** (21 of the 10–21 limit in
+  `help-content.test.js`; the new task makes 22).
+- Shots that may go stale for their fingerprint once L2's card renders its summary line on step ③ (the stub renders nothing): any wellperf shot of
+  step ③; no shot is planned.
+
+Gates at Wave 0 (one process at a time, 4096 MB; help-content 6144 MB):
+- `node --check` of the extracted main script; smoke **367 / 367** (the 5.0 stub warning lists the three 5.4 stubs); `rebuild-check.js` ok.
+- `accept-test --sources`: wp-plan-shapes 7 / 7, v5-shapes 11 / 11, v5-names 1 / 1; regressions calc-registry 6, methods-register 6, d17-sprint 4,
+  wcd-page 5, wellperf-identity 10, wellperf-v5 7, wellperf-page 14, v5-review 6, help-content 8 — all green; wp-plan-shapes and v5-shapes also
+  green with `--html`. `int-v5` 4 / 5: IV1 ("no Wave-0 stub left") is **red by design** until both 5.4 lanes merge (release gate).
+- Hash pins: V5S1 (5.0), V5S6 (5.1), V5S8 (5.2), V5S9 (5.3), V5S10 (5.5) unchanged; V5S11 (5.4) new; `git diff --name-only e079fc7` lists no file
+  under `tests/_wp-v42/`, `tests/_wts-*`, `tests/_v5-l*`, `tests/_v5x-*`, `tests/_v53-frozen/`, `tests/_v55-frozen/` or the other frozen fixtures.
+- Not run at Wave 0 (lane / integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`,
+  `dfit-validate --quick / --perf`, `help-shots --check`, `gui-sweep`, `ux-layout-check`, `wts3d-test`, `wts-calc-golden`, `wts-sim-perf`, server
+  tests (no server change); budgets (§10) are the lanes' to measure.
 
 ---
 
