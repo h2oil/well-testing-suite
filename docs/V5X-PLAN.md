@@ -4552,6 +4552,81 @@ Gates (this branch; one process at a time, 4096 MB, help 6144 MB):
 - Budgets (vm harness): estimate n 4,000 × 40 steps 36 ms, compare of 4 concepts 112 ms, testlog render with the open card and an estimate 27 ms
   (Chromium budgets 60 / 250 / 100 ms not measured in a browser here).
 
+##### 5.5/L2 — Hierarchy + per-event audit (lane, 2026-12-10, branch `v55/L2` from `v55/w0`)
+
+Files: `prism-build/29-multiwell.js`, `prism-build/49-calc-audit.js` (owned); new tests `wells-tree.test.js` (WT1–WT10), `wells-audit.test.js`
+(WA1–WA7), `wells-compat.test.js` (WC1–WC4); one edit outside the lane list: `tests/audit.test.js` AJ3 (a 5.0 test that asserted `well` / `batch` /
+`estimate` are refused — the planned C55-3 change; it now refuses `wells` / `batches` / `cost` / '' / 'SAVE' and WA3 asserts the new kinds are
+accepted). Rounds 6 and 9 rebuilt, www synced, smoke 363 / 363, `rebuild-check` ok. Fixture, frozen copy, help, RELEASE_NOTES untouched.
+
+Built (C55-2, C55-3 as corrected by W0-C2 / W0-C3):
+- Storage (HIER_STORE): `parent` on the `wts_wells` entry and `tree` = `{next:{f,p}, nodes:[{id, kind, name, parent}]}` on the registry, kept by
+  `_readReg`, `_writeReg` and module `wells` read / write (appended after the 5.3 keys, written only when set — H1 / H2). `_cleanTree` validates ids /
+  kinds / names / pad parents and the 50 / 200 caps and raises `next` to at least max existing number + 1 (H5, also for a hand-edited `next` below the
+  ids in use). After the last node is removed `tree` stays as `{next, nodes:[]}` (no id reuse), and `tree().empty` is true.
+- API: `tree()`, `addNode` (errors `name` / `parent` / `too many`, plus **`kind`** for an unknown kind and `quota` for a refused write — not in the
+  frozen union; recorded), `renameNode`, `removeNode` (H4), `move`, `siblings`, `groupByClientField`; `list()` rows gain `parent` / `pad` / `field`
+  only when the parent resolves (H3); `table()` gains `groups` (labels per well) only when a node exists; `wts:well-changed` detail gains `action`.
+- UI: switcher `<optgroup>`s ("Alpha", "Alpha · Pad 1", field-less "Pad 2", then "Other wells"; empty groups left out; flat without nodes); the
+  "Fields and pads" card on `wells` before the Notes card, `rp-skip` (a management card: the page report of a flat project stays equal to 5.3, WC1);
+  the grouping reaches reports through a "Field / pad" row — the first **body** row of the Key results table and of the comparison snapshot (the
+  host report walker takes the last `<thead>` row as the column heads and keeps body rows, so the well names stay the heads; WT9 checks the page
+  report model). The card's pad-field
+  select has no id (`data-mw-pad-field`), so the help page-control check stays green until the integrator documents the card (OD55-1).
+- Audit: kinds appended (`KINDS` = the six 5.0 kinds, then `well`, `batch`, `estimate`), `append(entry, opts)` with `opts.journal` 'job' (default) /
+  'project' → the one key (`JOURNALS`), any other value `BAD_JOURNAL` (nothing stored), `list({kind, journal})`, `VERSION` 1.1.0; no second key and no
+  second view tab (W0-C3). Entries are written by 29 at call time (`G.WTS_audit`, guarded; a refusing 5.0 journal never fails the action) only after
+  the registry write succeeded; route `wells`; names shortened to 40 characters inside the templates so every id survives the 200-character cap.
+
+Decisions where the plan left room (tested):
+- H3: a dangling `parent` is kept by `_readReg` / `_writeReg` (switches and project open rewrite nothing) and dropped by the next hierarchy change
+  (`move`, node add / rename / remove, grouping); module `write` adds one `loadWarnings` string per such well ("<name>: field / pad <id> not found —
+  shown as unassigned"), after the 5.3 "storage full — not loaded" warning so that console text stays true (WT2).
+- H7: a new well inherits the active well's pad only (an active well placed directly in a field → the new well is unassigned); a duplicate keeps the
+  source's pad or field (WT4).
+- H8: applied on `move` only (the active well's `WTS_state.clientInfo.fieldName`, set only by an older file's in-memory copy, follows too); a move to unassigned or to a field-less pad leaves `ci.field` alone; `renameNode` does not touch `ci.field`; the parked
+  well's copy is read and written through `_blob` / `_writeBlob` (store-aware) and a parked move is refused while the store is loading (WT5).
+- `siblings`: the pad's other wells; for a well placed directly in a field, every other well of that field (direct or on its pads); else [].
+- `groupByClientField`: unassigned wells only (placed wells stay), an existing field of the same name (ignoring case) is reused, idempotent; journal
+  = one entry per new field + one summary entry (WT7, WA5).
+- The automatic "Well N" → Client & Well Info name is journalled like a rename (no event, as in 5.3; WA7).
+- Actions journalled: create, duplicate, rename, delete, move, node add / rename / remove, copy inputs, grouping (WA5); switches, project open and the
+  rollback path are not (OD55-4; WA4: two switches leave the journal byte-equal).
+
+Numbers against the fixture (all exact): HIER_1 `tree()` deep-equal, `siblings('w1')` = ['w2'], `removeNode('p1')` moved 2 → parent f1, next pad
+`p2`, `tree.next.p` 3, H6 after the frozen 5.3 switch: 3 wells, `tree` false, every blob and each well's flare input kept (WC3); AUDIT_1 kinds
+['well' ×4], seq 1–4, verify ok, entry 4 "Well 'B-2 renamed' (w2) moved to field 'Alpha' (f1)", edited entry 3 → brokenAt 3, fold 520 → 500 + one
+summary ending at seq 20 (counts.well 20), a switch adds 0 entries, journal key `wts_audit_journal` (no `wts_audit_project`).
+
+Deviations / findings (for the integrator and the owner):
+- **Cloud history does not carry the grouping** (contradicts "the cloud history carries the new keys"): W0-C2 put `tree` / `parent` inside the
+  `wells` module, and the 5.0 cloud split (`67-cloud-sync.js` `split`, an ACCT file outside this lane) keeps `{id, name, created}` per well and its
+  `assemble` rebuilds the module without them. A cloud version therefore opens flat (like H6); the local registry and project files keep the
+  grouping; a flat project's vhash is equal under 5.5 and 5.3 (WC4, the lane gate), and a grouping-only change does not change the vhash (a linked
+  project looks saved). Only Open / history / revert apply a cloud payload, so nothing local is flattened by a Save. Minimal later fix (an accounts
+  change): carry `parent` in the core well list and `tree` in the core, restore both in `assemble`. The release note should say cloud versions open
+  without the fields and pads. Not fixed here (no ACCT edit in 5.5; no second store, 55-D5).
+- Pre-existing (5.0, not changed): 67's own `JOB_KEYS` lacks `wts_audit_journal`, so in a cloud version the journal rides in the active well's part;
+  opening a cloud version with another active well (`opts.activeWell`) leaves it in a parked blob where 29 never reads it back.
+- `wts:well-changed` now also fires for `move` / `tree` / `copy` (frozen C55-2). Listeners that treat it as "the well changed" react as they do to a
+  rename today: Well Dynamics discards a held run (49-calc-welldyn `gone`), Build-up Surveillance cancels a running analysis and resets its page memory
+  (49-calc-buildup), the Test Data Sheet drops its cached rows; they can ignore `detail.action` 'move' / 'tree' in a later release (owners of those files).
+- Each tree action on the card calls `renderPage`, which re-renders every `WTS_wellsPageExt` card: 5.5/L3's Batch card should keep its loaded file /
+  results outside its container (or accept a re-render) — for L3 and the integrator.
+- Well ids are still reused after a delete (`_newId` = max + 1, 5.3 rule), so "(w3)" in the journal can name two wells over time; the entries carry
+  the names, and node ids never repeat (H5).
+- Budgets: tree operations (vm harness, 11–12 wells) median addNode 1.03 ms / move 1.11 ms / tree() 0.05 ms / siblings 0.03 ms (WT10 asserts the
+  median of the four ≤ 5 ms); a well switch, interleaved A/B against the frozen 5.3 module (6 wells, 40 switches each): median 22.76 ms (5.5, flat) /
+  23.00 ms (5.3) / 23.34 ms (5.5, grouped) — ratios 0.989 / 1.015, inside ± 5 %.
+
+Gates (one process at a time, 4096 MB; help-content 6144 MB), `--html` after the rebuild: wells-tree 10 / 10, wells-audit 7 / 7, wells-compat 4 / 4,
+audit (incl. wells-audit) 13 / 13, platform-multiwell 12, platform-export 6, acct-cloud 27, store-project 5, v55-shapes 9, v5-shapes 10, v5-names 1,
+v55-patch 3, sidebar-nav 9, calc-registry 6, acct-host 31, acct-fuzz 1, buildup-page 32, buildup-store 13, report-v5 13, runsnap 12, verify 10,
+testlog-page 11, v5-w0-units 6, v53-scope 3, wcd-page 5, wellperf-review 24, autoreport 8, int-v51 7, help-content 8, help-page 11,
+acct-lswrite-scan 2, calc-g5 19, fmt-f47 8, modbus-wellos 10, store-migrate 6, units-f47 12, units-sweep 8, v3-ux 16, v53-names 1, v53-shapes 6 — all green;
+int-v5 4 / 5 (IV1 red by design until all three lanes merge). Every new test fails on the `v55/w0` sources (21 / 21 run with the base 29 and audit).
+Not run: the full `--integration` suite, help-shots (the `wells` shots may be stale once the card shows — integrator), gui-sweep.
+
 ---
 
 ## 4. Owner decisions (defaults the lanes build with)
