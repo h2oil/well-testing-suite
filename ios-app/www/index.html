@@ -158795,7 +158795,7 @@ pipesz: {
             if (!its.length) return;
             h += '<h4 data-wx-kind="' + k + '">' + HEADS[k] + '</h4><ul>';
             its.forEach(function (i) {
-                h += '<li class="wx-' + i.sev + '" data-wx-sev="' + i.sev + '"><span aria-hidden="true">' + GLYPH[i.sev] + '</span> ' + _esc(i.text) +
+                h += '<li class="wx-' + i.sev + '" data-wx-sev="' + i.sev + '"><span aria-hidden="true">' + (/^[✓✔✗✘⚠ℹ]/.test(String(i.text)) ? '' : GLYPH[i.sev] + ' ') + '</span>' + _esc(i.text) +   // a verdict line keeps its own mark (5.5 integration: no doubled ✓ ✓)
                     '<span class="wx-src">' + _esc(i.src) + '</span></li>';
             });
             h += '</ul>';
