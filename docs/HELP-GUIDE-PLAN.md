@@ -1342,5 +1342,5 @@ mixing-height / not-assessed verdicts, Well Dynamics run-stopped and k·h verdic
 
 Surge tank template (5.6.1 integration, same owner authority): Modbus part Templates, the Mini WellOS Spread view (step, output, one new shot
 wellos/spread-d, 7,834 B, help-shots action wellosSpread, deterministic over two takes), the task "Set up a surge tank, gauge tank and low gas skid"
-(task limit 10–22 → 10–23). Caps by the measured need: livedata 20.26 kB, start 26.53 kB, manifest module 8.77 kB, SUM 410.64 kB, gzip 142.85 kB;
+(task limit 10–22 → 10–23). Caps by the measured need: livedata 20.46 kB, start 26.53 kB, manifest module 8.77 kB, SUM 410.84 kB, gzip 142.87 kB;
 images 8,219,958 B (help / releasenotes re-taken), cap 8.27 MB unchanged.

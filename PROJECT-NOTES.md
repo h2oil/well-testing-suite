@@ -46,11 +46,11 @@ skid atmosphere, slow-poll cumulative hold); frozen 5.6 copies tests/_sgt-frozen
 livedata-sgt (19); smoke 367 → 369. Every method an assumption / screening estimate (CLAUDE.md Known limitations: HI / HIHI at 90 / 95 % of the
 height, linear factor, no plate thermal expansion, meter entries apply from now, the card Notes still say 30 s for the gap hold).
 Merge: 48-calc-help-livedata.js kept the h561 text; combined-round9 / 10, the HTML, www and the manifest module regenerated. Help (every sentence
-read off the merged code): Modbus part Templates, Mini WellOS Spread view step / output / shot wellos/spread-d (7,834 B; help-shots action
+read off the merged code): Modbus part Templates (the 13 points named), Mini WellOS Spread view step / output / shot wellos/spread-d (7,834 B; help-shots action
 wellosSpread, the same bytes over two takes; help-shots.test.js named-action pin updated), task "Set up a surge tank, gauge tank and low gas
 skid"; modbus / wellos / historian re-reviewed and restamped (c0cb50b5 / 387b6f85 / 439f055c). Caps by the measured need (same owner authority):
-livedata 17.61 → 20.26 kB (20,251), start 26.09 → 26.53 (26,522; task limit 10–22 → 10–23), manifest module 8.75 → 8.77 (8,764); SUM_CAP 407.53
-→ 410.64 kB (410,637), GZIP_CAP 141.69 → 142.85 kB (142,842); images 8,219,958 B (spread-d + help / releasenotes re-taken), cap 8.27 MB unchanged.
+livedata 17.61 → 20.46 kB (20,454), start 26.09 → 26.53 (26,522; task limit 10–22 → 10–23), manifest module 8.75 → 8.77 (8,764); SUM_CAP 407.53
+→ 410.84 kB (410,840), GZIP_CAP 141.69 → 142.87 kB (142,870); images 8,219,958 B (spread-d + help / releasenotes re-taken), cap 8.27 MB unchanged.
 Release: v5.6.1 title "Help guides extended and a surge tank template", note line rewritten, a 'new' item for the template (both platforms).
 Gates: smoke 369/369, node --check ok, rebuild-check ok, help-shots --check ok (228 files), build-user-guide --check ok, publish-site --check ok
 (239 files); per file: help-content 8, help-course 6, help-guide-sync 6, help-page 11, historian 20, historian-xlsx 2, ios-native 5, live-v31 6,
@@ -58,6 +58,9 @@ livedata-f47 7, -f48 7, -f481 4, -sgt 19, -v5 7, modbus-bridge-exe 14, -install 
 v5-shapes 11, acct-ios 10 — all pass. Full run accept-test.js --html --integration --workers 1 at 8192 MB: 334 files, 3302 unique tests, 3293 pass
 in 29.7 min (1,784.6 s); the 9 failures are help-shots.test.js (worker SIGKILL, out of memory, as recorded since 5.0) — split: its 8 other tests
 by --grep 8/8 and help-shots.js --check alone ok.
+After the full run one sentence naming the 13 points was added to the Templates part (caps above re-measured with it); re-run on the final
+head: smoke 369, rebuild-check, help-shots / build-user-guide / publish-site --check ok, help-content 8, help-page 11, help-guide-sync 6,
+help-course 6, acct-ios 10, v5-names 1, v53-names 1, app-version 1, ios-native 5, livedata-sgt 19 (the full run was not repeated for it).
 
 ---
 

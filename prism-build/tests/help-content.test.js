@@ -30,7 +30,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 26.53, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 20.26,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 20.46,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.77,
 };
@@ -140,11 +140,11 @@ const CAPS = {
 // event without it; otherwise change the settings and Reset): production 71.37 → 71.46 kB (measured 71,454); SUM_CAP 407.44 → 407.53 kB
 // (measured 407,522), GZIP_CAP 141.66 → 141.69 kB (measured 141,687).
 // 5.6.1 integration with the Surge tank template (same owner authority, measured need): Modbus part Templates, the Mini WellOS
-// Spread view step / output / shot and the reviewedSrc restamps after a re-review (livedata 17.61 → 20.26 kB, measured 20,251), the task
+// Spread view step / output / shot and the reviewedSrc restamps after a re-review (livedata 17.61 → 20.46 kB, measured 20,454), the task
 // "Set up a surge tank, gauge tank and low gas skid" (start 26.09 → 26.53, measured 26,522; task limit 10–22 → 10–23), one shot row
-// (manifest module 8.75 → 8.77, measured 8,764); SUM_CAP 407.53 → 410.64 kB (measured 410,637), GZIP_CAP 141.69 → 142.85 kB (measured
-// 142,842). Images: the wellos Spread shot (7,834 B) + help / releasenotes re-takes, 8,219,958 B — inside the 8.27 MB cap (unchanged).
-const SUM_CAP = 410.64 * KB, GZIP_CAP = 142.85 * KB;
+// (manifest module 8.75 → 8.77, measured 8,764); SUM_CAP 407.53 → 410.84 kB (measured 410,840), GZIP_CAP 141.69 → 142.87 kB (measured
+// 142,870). Images: the wellos Spread shot (7,834 B) + help / releasenotes re-takes, 8,219,958 B — inside the 8.27 MB cap (unchanged).
+const SUM_CAP = 410.84 * KB, GZIP_CAP = 142.87 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
