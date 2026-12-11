@@ -103,6 +103,10 @@ module.exports = [
       assert.notStrictEqual(m1, m0, 'results enter the wells report');
       assert.ok(/Batch run results/.test(m1) && /Expected values met \/ missed/.test(m1), 'summary rbox in the report');
       assert.strictEqual(JSON.stringify(snap(app)), s0, 'a run stores nothing');
+      app.flush(1000);   // the host's own report-snapshot debounce: the Wells Quick Report snapshot then carries the results (as any page's results)
+      const s1 = snap(app), s0o = JSON.parse(s0), changed = Object.keys(Object.assign({}, s0o, s1)).filter((k) => s0o[k] !== s1[k]);
+      assert.ok(changed.every((k) => k === 'wts_report_snapshots'), 'only the host report snapshot changes: ' + changed.join(', '));
+      if (changed.length) assert.ok(/Batch run results/.test(s1.wts_report_snapshots), 'the Wells snapshot carries the batch results');
       assert.strictEqual(app.el('bt_cancel').hidden, true, 'Cancel hidden after the run');
       app.flush(1000);   // the host's 900 ms report-snapshot debounce after a click in #pgBody (not the card)
       assert.strictEqual(app.pendingTimers(), 0, 'no timer left (the card starts none of its own)');

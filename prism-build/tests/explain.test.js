@@ -17,6 +17,8 @@
 //   EX6 the dialog: opened by the button, <dialog id="wts_explain_dlg" class="rp-skip" data-rp-nosnap> outside #pgBody, focus inside, Tab wraps
 //       (focus trap), Esc closes and gives the focus back to #pgExplainBtn; Copy as text; the page report model and the autosaved page record are
 //       unchanged by opening it; a navigation closes it.
+//   EX8 the Well Performance provider lists the page's own WTS_wp_check items (WTS_wellperf_page.state().chk, not recomputed); the Test Data
+//       Sheet provider lists WTS_state.testlog findings and the Programme & cost warnings / label; Well Dynamics lists the well state.
 //   EX7 exactly the four frozen listeners (W0-C4) and no timer; the patch is idempotent and leaves F1 to Help; the iOS safe-area rule is present.
 'use strict';
 
@@ -70,6 +72,12 @@ module.exports = [
     wp: WP, opts: P55,
     async run(app, assert) {
       const E = X(app, assert), W = app.win;
+      W.WTS_nav('prism'); for (let i = 0; i < 4; i++) await app.flushAsync(250);
+      assert.strictEqual(btnShown(app), false, 'PRiSM with no data: hidden');
+      app.seedSample(); W.WTS_nav('home'); app.flush(10); W.WTS_nav('prism'); for (let i = 0; i < 4; i++) await app.flushAsync(250);
+      assert.ok(!W.PRiSM_getLastFit() && W.PRiSM_interpretCurrentFit(), 'sample loaded, hand-set parameters interpretable, no fit yet');
+      assert.strictEqual(btnShown(app), false, 'no fit → no result → hidden (the hand-set parameters are not explained)');
+      assert.strictEqual(E.build('prism').items.filter((i) => i.src === 'PRiSM interpretation').length, 0, 'no interpretation items before a fit');
       await prismFit(app);
       const st = W.PRiSM_state, I = st.interp;
       assert.ok(W.PRiSM_getLastFit() && I && I.headline, 'a fit with an interpretation');
@@ -250,12 +258,14 @@ module.exports = [
       const f = Array.from(dlg.querySelectorAll('button, [href], [tabindex]')).filter((e) => e.getAttribute('tabindex') !== '-1');
       f[f.length - 1].focus(); app.key(dlg, 'Tab');
       assert.strictEqual(D.activeElement, f[0], 'Tab on the last control wraps to the first');
-      f[0].focus(); app.key(dlg, 'Tab', 'keydown'); D.activeElement === f[0] || true;
       const fe = { key: 'Tab', shiftKey: true };
       f[0].focus(); dlg.dispatchEvent(Object.assign(new W.Event('keydown', { bubbles: true, cancelable: true }), fe));
       assert.strictEqual(D.activeElement, f[f.length - 1], 'Shift+Tab on the first wraps to the last');
       app.click(dlg.querySelector('[data-wx-copy]'));
-      assert.ok(typeof app.clipboard === 'string' ? /Explain this result — Well Kill/.test(app.clipboard) : true, 'copied text');
+      app.flush(10);
+      const clip = app.clipboard == null ? null : String(app.clipboard && app.clipboard.text != null ? app.clipboard.text : app.clipboard);
+      assert.ok(clip && clip.indexOf('Explain this result — ') === 0 && clip.indexOf('Built from the app') !== -1, 'copied text: ' + String(clip).slice(0, 80));
+      assert.strictEqual(dlg.querySelector('[data-wx-copy]').textContent, 'Copied', 'button says Copied');
       assert.strictEqual(E.text().split('\n')[0], 'Explain this result — ' + app.el('pgTitle').textContent.trim(), 'text() first line');
       assert.strictEqual(model(app), m0, 'report model unchanged with the dialog open');
       app.key(dlg, 'Escape');
@@ -299,6 +309,33 @@ module.exports = [
       assert.ok(!app.win.WTS_explain.isOpen(), 'F1 does not open Explain');
       const ios = fs.readFileSync(path.join(DIR, '..', 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8');
       assert.ok(/html\.ios-app #wts_explain_dlg[^{]*\{[^}]*env\(safe-area-inset-top\)[^}]*env\(safe-area-inset-bottom\)/.test(ios), 'html.ios-app #wts_explain_dlg safe-area rule');
+    },
+  },
+  {
+    name: 'EX8 providers: Well Performance = the page\u2019s own WTS_wp_check items; Test Data Sheet findings and Programme & cost; Well Dynamics well state',
+    wp: WP, opts: P55,
+    run(app, assert) {
+      const E = X(app, assert), W = app.win;
+      nav(app, 'wellperf'); app.flush(500);
+      const chk = W.WTS_wellperf_page.state().chk;
+      assert.ok(chk && Array.isArray(chk.items) && chk.items.length > 0, 'the page check has items on the default well');
+      assert.ok(btnShown(app), 'button shown on wellperf');
+      const ex = E.build('wellperf'), wp = ex.items.filter((i) => i.src === 'Well Performance checks');
+      chk.items.forEach((c) => assert.ok(wp.some((i) => i.text === norm(c.msg).trim().slice(0, 300) || i.text.replace(/\u2026$/, '') === norm(c.msg).trim().slice(0, i.text.length - 1)), 'check item listed: ' + c.code));
+      wp.forEach((i) => assert.ok(i.kind === 'warning' && ['ok', 'info', 'warn', 'bad'].indexOf(i.sev) !== -1, 'warning item'));
+      assert.strictEqual(wp.filter((i) => i.ref === chk.items[0].code).length, 1, 'code kept as ref');
+      xnum(assert, ex, [app.el('pgBody').textContent, chk.items.map((c) => c.msg).join(' '), registerCorpus(W)].join(' '));
+      nav(app, 'testlog');
+      W.WTS_state.testlog = { ok: true, periods: [], findings: [{ code: 'TIME_GAP', severity: 'warn', text: 'Reading interval jumps from 1 h to 3 h at row 12.', rows: [11] }], ts: 1 };
+      W.WTS_state.testcost = { ok: true, P50: 1, warnings: [{ code: 'N_SMALL', msg: 'n raised to 100.' }], label: 'estimate from your rates and durations \u2014 not a quotation' };
+      const t = E.build('testlog');
+      assert.ok(t.items.some((i) => i.kind === 'warning' && i.sev === 'warn' && i.src === 'Test Data Sheet checks' && i.text === 'TIME_GAP: Reading interval jumps from 1 h to 3 h at row 12.'), 'testlog finding');
+      assert.ok(t.items.some((i) => i.kind === 'warning' && i.src === 'Programme & cost' && i.text === 'n raised to 100.'), 'cost warning');
+      assert.ok(t.items.some((i) => i.kind === 'caution' && i.src === 'Programme & cost' && i.text === 'estimate from your rates and durations \u2014 not a quotation'), 'cost label');
+      delete W.WTS_state.testcost;
+      nav(app, 'welldyn'); app.flush(200);
+      W.WTS_state.welldyn = { v: 1, ok: true, state: 'loading' };
+      assert.ok(E.build('welldyn').items.some((i) => i.src === 'Well Dynamics' && i.kind === 'finding' && i.sev === 'warn' && i.text === 'Well state at the shown time: loading.'), 'welldyn state');
     },
   },
 ];

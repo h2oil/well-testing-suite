@@ -39930,9 +39930,9 @@ pipesz: {
 //
 // Collects, never composes: the panel lists what the app's own rules and checks already say about the result on the page — verdict
 // banners and the Notes box of the page's result block, WTS_state[route].warnings, the 5.0 stale status, the PRiSM interpretation
-// (14: headline, narrative, actions, cautions, confidence), the PRiSM defaulted / missing inputs (C1), the DFIT label note, the
+// (14: headline, narrative, actions, cautions, confidence — once a fit exists), the PRiSM defaulted / missing inputs (C1), the DFIT label note, the
 // Build-up review findings (each passed through the review's OWN evidence check, review.check; a finding that fails shows the review's
-// withheld template verbatim, no numbers), the Well Performance checks (WTS_wp_check + flags), the Well Dynamics well state, the Test
+// withheld template verbatim, no numbers), the Well Performance checks (the page's WTS_wp_check items + flags), the Well Dynamics well state, the Test
 // Data Sheet data-check findings and the methods-register badges of the methods the route uses. No language model, no network.
 // Rule X-NUM: an item contains a number only when the number is copied verbatim from its source text (or is a Build-up Value whose ref
 // the review's own check accepts).
@@ -40085,8 +40085,14 @@ pipesz: {
 
     // ── built-in providers (central; no source file is edited) ───────
     function _prism(ctx) {
-        var st = G.PRiSM_state, items = [], interp = st && st.interp;
-        if (!interp && typeof G.PRiSM_interpretCurrentFit === 'function') { try { interp = G.PRiSM_interpretCurrentFit(); } catch (e) { interp = null; } }
+        // a PRiSM result = a fit (C4 PRiSM_getLastFit); the interpretation of hand-set parameters without a fit is not explained.
+        // st.interp is the stored one; PRiSM_interpretCurrentFit (pure: it stores nothing) is read only when none is stored.
+        var st = G.PRiSM_state, items = [], fit = null, interp = null;
+        try { fit = typeof G.PRiSM_getLastFit === 'function' ? G.PRiSM_getLastFit() : null; } catch (e0) { fit = null; }
+        if (fit) {
+            interp = st && st.interp;
+            if (!interp && typeof G.PRiSM_interpretCurrentFit === 'function') { try { interp = G.PRiSM_interpretCurrentFit(); } catch (e) { interp = null; } }
+        }
         var src = 'PRiSM interpretation', res = { items: items, sources: [] };
         if (interp && typeof interp === 'object') {
             res.sources.push(src);
@@ -40144,12 +40150,10 @@ pipesz: {
             items.push(_item('warning', _sevOf(x.sev), x.msg, src, x.code));
         }
         (Array.isArray(S.flags) ? S.flags : []).forEach(add);
-        if (!ctx.cheap && typeof G.WTS_wp_check === 'function' && G.WTS_wp_model && typeof G.WTS_wp_model.read === 'function') {
-            try {
-                var M = G.WTS_wp_model.read(), r = M ? G.WTS_wp_check(M.model || M) : null;
-                (r && Array.isArray(r.items) ? r.items : []).forEach(add);
-            } catch (e) { /* the check is optional */ }
-        }
+        // the page's own WTS_wp_check result on its model (WTS_wellperf_page.state().chk, kept by the last solve) — never recomputed here
+        var P = G.WTS_wellperf_page, chk = null;
+        try { chk = (P && typeof P.state === 'function') ? P.state().chk : null; } catch (e) { chk = null; }
+        (chk && Array.isArray(chk.items) ? chk.items : []).forEach(add);
         if (items.length) res.sources.push(src);
         res.items = items.filter(Boolean);
         return res;
