@@ -16,7 +16,7 @@ const S = require('./_v5-l5-shapes.js');
 const WP = 'V5L5';
 const plain = (x) => JSON.parse(JSON.stringify(x));
 
-const WP_VERIFIED_481 = ['corr:bb', 'ipr:pi', 'ipr:vogel', 'ipr:composite', 'ipr:fetkovich', 'ipr:backPressure', 'ipr:litP2', 'well:minCurvature', 'pvt:pvtmatch', 'pvt:table', 'esp:affinity'];
+const WP_VERIFIED_481 = ['corr:bb', 'ipr:pi', 'ipr:vogel', 'ipr:composite', 'ipr:fetkovich', 'ipr:backPressure', 'ipr:litP2', 'well:minCurvature', 'pvt:pvtmatch', 'pvt:table', 'esp:affinity', 'well:planGeometry'];   // 5.4/L1: planGeometry pinned (W0-C1)
 const WD_VERIFIED_481 = ['cons', 'corr', 'godunov', 'res_ipr', 'res_ls', 'choke_crit', 'liftgas_mix', 'esp_node'];
 
 module.exports = [

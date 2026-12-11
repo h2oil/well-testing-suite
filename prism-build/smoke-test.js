@@ -389,6 +389,38 @@ Object.keys(V55_NS).forEach((n) => checks.push(['5.5 ' + n + ' present (built, o
 })()]));
 // 5.5 integration: the shared type-7 percentile of 05-regression (PRiSM_percentile, lane 5.5/L1; smoke 363 → 364).
 checks.push(['PRiSM_percentile is the type-7 percentile (05-regression)', (() => { try { return typeof win.PRiSM_percentile === 'function' && win.PRiSM_percentile([1, 2, 3, 4], 0.5) === 2.5 && win.PRiSM_percentile([10, 20, 30], 0.1) === 12; } catch (e) { return false; } })()]);
+// 5.4 Wave 0 (docs/V5X-PLAN.md section 5.4 §7 lead row, §15): WTS_wp_plan (+ METHODS), WTS_wellperf_ext.plan, WTS_wp_plan3d — built, or a Wave-0 stub
+// answering NOT_BUILT (the page extension: inert) and listed in __V5_STUBS (one check per namespace, smoke 364 → 367). The no-pending-timer part of
+// the plan's third check is the global idle check of this file (it covers the built 3D module too).
+const V54_PLAN_FNS = ['design', 'solveTangent', 'solveTangent2', 'toolfaceStep', 'uncertainty', 'separation', 'offsets', 'job', 'adoptRows', 'doglegAt', 'bendingAt'];
+checks.push(['5.4 WTS_wp_plan present with templates and METHODS (built: the three D17 rows; or a Wave-0 stub answering NOT_BUILT, listed in __V5_STUBS)', (() => {
+  try {
+    const v = win.WTS_wp_plan, stubs = Array.isArray(win.__V5_STUBS) ? win.__V5_STUBS : [];
+    if (!v || !V54_PLAN_FNS.every((f) => typeof v[f] === 'function') || !v.templates || typeof v.templates.buildHold !== 'function' || typeof v.templates.sWell !== 'function' || !Array.isArray(v.METHODS)) { console.error('5.4 WTS_wp_plan missing or incomplete'); return false; }
+    if (!v.NOT_BUILT) {
+      const st = {}; v.METHODS.forEach((m) => { if (m && m.key) st[m.key] = m.status; });
+      return stubs.indexOf('WTS_wp_plan') === -1 && st.planGeometry === 'pinned' && st.posUncertainty === 'pending' && st.separationFactor === 'pending';
+    }
+    return stubs.indexOf('WTS_wp_plan') !== -1 && v.METHODS.length === 0 && V54_PLAN_FNS.every((f) => { const r = v[f](); return !!r && r.ok === false && r.code === 'NOT_BUILT'; });
+  } catch (e) { return false; }
+})()]);
+checks.push(['5.4 WTS_wellperf_ext.plan well-formed (built, or the inert Wave-0 stub listed in __V5_STUBS)', (() => {
+  try {
+    const x = win.WTS_wellperf_ext && win.WTS_wellperf_ext.plan, stubs = Array.isArray(win.__V5_STUBS) ? win.__V5_STUBS : [];
+    const hooks = ['stepHtml', 'resHtml', 'render', 'act', 'change', 'input', 'marks', 'csv', 'notes', 'reset', 'resize'];
+    if (!x || !hooks.every((f) => typeof x[f] === 'function')) { console.error('5.4 WTS_wellperf_ext.plan missing or incomplete'); return false; }
+    if (!x.NOT_BUILT) return stubs.indexOf('WTS_wellperf_ext.plan') === -1;
+    return stubs.indexOf('WTS_wellperf_ext.plan') !== -1 && x.stepHtml(3) == null && x.resHtml() == null && x.act('wpv_pl_design') === false && Array.isArray(x.marks()) && x.marks().length === 0;
+  } catch (e) { return false; }
+})()]);
+checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering NOT_BUILT, listed in __V5_STUBS)', (() => {
+  try {
+    const v = win.WTS_wp_plan3d, stubs = Array.isArray(win.__V5_STUBS) ? win.__V5_STUBS : [];
+    if (!v || typeof v.mount !== 'function') { console.error('5.4 WTS_wp_plan3d missing'); return false; }
+    if (!v.NOT_BUILT) return stubs.indexOf('WTS_wp_plan3d') === -1;
+    const r = v.mount(); return stubs.indexOf('WTS_wp_plan3d') !== -1 && !!r && r.ok === false && r.code === 'NOT_BUILT';
+  } catch (e) { return false; }
+})()]);
 checks.push(['WTS_calcRegistry.testlog in "Well Test & Flowlines"', !!(win.WTS_calcRegistry && win.WTS_calcRegistry.testlog &&
   win.WTS_calcRegistry.testlog.group === 'Well Test & Flowlines' && typeof win.WTS_calcRegistry.testlog.render === 'function')]);
 checks.push(['WTS_baseConditions.patm (no key → page default) + WTS_units.unitTable + WTS_wells.meta', (() => {

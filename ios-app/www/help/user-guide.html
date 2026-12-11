@@ -8,7 +8,7 @@
 <style>body{font:13px/1.5 sans-serif;max-width:860px;margin:auto;padding:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px}.help-book h2{border-bottom:2px solid #f0883e}.bk-ch,.bk-card,.bk-ws{break-before:page}.bk-n,.bk-k{color:#bc4c00;font-weight:700}.help-book figure img{width:60%;height:auto;border:.5px solid #999}.help-book figcaption,.help-book .help-note{color:#666;font-size:12px}.help-book .help-shot-missing{border:1px dashed #999;padding:8px}.help-book .help-enlarge{display:none}.help-book .help-co{display:inline-block;width:16px;border-radius:50%;background:#f0b429;font:700 10px/16px sans-serif;text-align:center}.help-v-ok{color:#1a7f37}.help-v-warn{color:#9a6700}.help-v-bad{color:#cf222e}.bk-x,.bk-toc a{color:inherit;text-decoration:none}.bk-toc ol{list-style:none}.bk-line{border-bottom:1px solid #999;height:24px}@page{size:A4;margin:14mm}@media print{body{padding:0}.help-book figure,.help-book tr{break-inside:avoid}.help-book h3,.help-book h4{break-after:avoid}}</style>
 </head>
 <body class="help-book">
-<section class="bk-front"><h1>Well Testing Suite — User Guide</h1><p>Version 5.5 · 2026-12-10</p>
+<section class="bk-front"><h1>Well Testing Suite — User Guide</h1><p>Version 5.6 · 2026-12-11</p>
 <p>welltest.h2oil.co.uk</p>
 <nav class="bk-toc"><h2>Contents</h2>
 <ol>
@@ -171,6 +171,10 @@
 <p>Worst-case rate, then the kill density or pump rate.</p>
 <ol><li>Well Performance (Nodal Analysis) (see <a class="bk-x" href="#help-wellperf-top">Chapter 5.4</a>): Run worst-case discharge in step <span class="help-co" aria-label="call-out 5">5</span>. <span class="help-note">Carry: rate per path</span></li><li>Well Kill &amp; Bullhead (see <a class="bk-x" href="#help-wellkill-top">Chapter 7.8</a>): Open Dynamic Kill, Take the Well Performance worst case, Calculate. <span class="help-note">Carry: kill density, kill rate</span></li></ol>
 </section>
+<section class="help-sec" id="help-task-wplan"><h4>Plan a deviated well</h4>
+<p>Design the path to a target and use it as the survey.</p>
+<ol><li>Well Performance (Nodal Analysis) (see <a class="bk-x" href="#help-wellperf-top">Chapter 5.4</a>): In <span class="help-co" aria-label="call-out 3">3</span> open Well path plan, Build-hold: kick-off, build rate, target; check the doglegs. <span class="help-note">Carry: planned path</span></li><li>Well Performance (Nodal Analysis) (see <a class="bk-x" href="#help-wellperf-top">Chapter 5.4</a>): Use the plan as the survey; the solve and Well Dynamics follow. <span class="help-note">Carry: survey</span></li><li>Well Integrity (see <a class="bk-x" href="#help-integrity-top">Chapter 4.4</a>): Read the load cases: the doglegs add bending. <span class="help-note">Carry: bending stress</span></li></ol>
+</section>
 </section>
 <section class="bk-ch" id="bk-ch-2"><h2>2 Overview</h2>
 <article class="help-guide" data-help-route="home"><h3 class="help-h" id="help-home-top" tabindex="-1"><span class="bk-n">2.1</span> Dashboard</h3>
@@ -331,7 +335,7 @@
 <ul><li>After an update.</li><li>To check when a calculation changed.</li></ul>
 </section>
 <section class="help-sec" id="help-releasenotes-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select What’s new under the version label in the sidebar.<figure class="help-fig" data-help-shot="releasenotes/view"><picture><source media="(max-width: 600px)" srcset="img/releasenotes/view-p.webp?v=62991b33" width="780" height="1688"><img class="help-img" src="img/releasenotes/view-d.webp?v=de7f3d46" width="1280" height="800" alt="Release Notes with the category filters"></picture><figcaption>Release Notes</figcaption></figure>
+<ol class="help-steps"><li>Select What’s new under the version label in the sidebar.<figure class="help-fig" data-help-shot="releasenotes/view"><picture><source media="(max-width: 600px)" srcset="img/releasenotes/view-p.webp?v=bcd6f2b4" width="780" height="1688"><img class="help-img" src="img/releasenotes/view-d.webp?v=041e7566" width="1280" height="800" alt="Release Notes with the category filters"></picture><figcaption>Release Notes</figcaption></figure>
 </li><li>Select a category <span class="help-co" aria-label="call-out 1">1</span> to show only those changes; <b>All</b> shows every change.</li><li>Read the newest release, marked <b>Latest</b>.</li></ol>
 </section>
 <section class="help-sec" id="help-releasenotes-results"><h4>Results and verdicts</h4>
@@ -1164,7 +1168,7 @@
 </li><li>Spurt is not separable: η is an upper bound.</li></ol>
 </section>
 </section>
-<p class="help-rev">Reviewed for v5.1</p>
+<p class="help-rev">Reviewed for v5.4</p>
 </article>
 <article class="help-guide" data-help-route="oilgas"><h3 class="help-h" id="help-oilgas-top" tabindex="-1"><span class="bk-n">5.2</span> Oil &amp; Gas Rate</h3>
 <p class="help-purpose">Corrected oil rate from two meter readings, orifice gas rate, GOR (see <a class="bk-x" href="#help-glossary-gor">Appendix B</a>) and CGR.</p>
@@ -1411,6 +1415,13 @@
 <div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Gas separator efficiency</td><td></td><td>0 = no rotary separator.</td></tr><tr><td>Pump and motor OD</td><td>4 in (102 mm)</td><td>The casing gap for the velocity past the motor.</td></tr><tr><td>Motor power (base frequency)</td><td></td><td></td></tr><tr><td>Motor voltage</td><td></td><td>Nameplate, for the motor-load check.</td></tr><tr><td>Motor current</td><td></td><td>Nameplate.</td></tr><tr><td>Cable</td><td>#2</td><td>Copper; size for the voltage-drop check.</td></tr><tr><td>Cable length</td><td></td><td>Blank = pump MD + 100 ft (30.5 m).</td></tr></tbody></table>
 </div></section>
 </section>
+<section class="help-part" id="help-wellperf-plan"><h4>Well path plan</h4>
+<section class="help-sec" id="help-wellperf-plan-what"><h5>What it does</h5>
+<p>The <b>Well path plan</b> card in <span class="help-co" aria-label="call-out 3">3</span> designs the path of this well: <b>Build-hold</b> or <b>S-well</b> starts a plan from a kick-off depth, a build rate and a target (north, east and TVD from the slot, below the well&#39;s depth datum). Legs: hold, curve, build to a target, S-curve. Drag a target on the plan view or the vertical section and the plan is designed again.</p>
+<p>Checks: dogleg severity above the DLS limit (default 10; a second limit at the valves, pump and packer when entered), target missed, target inside the turn (with the smallest build rate that reaches it), not in the plane, tie-in below the survey. Tied to a survey station, the plan keeps the survey above it as it is. A plan with a ✗ is not used as the survey.</p>
+<p><b>Use the plan as the survey</b> writes the planned stations into the survey table after a check against the strings, perforations and equipment depths; <b>Undo</b> brings the old survey back. Both are noted in the job journal. The adopted doglegs reach the bending term of Well Integrity (see <a class="bk-x" href="#help-integrity-top">Chapter 4.4</a>) with no extra switch. <b>Compare survey to plan</b> shows the distance of each station. Targets keep the datum they were entered on: after a datum change <b>Keep targets in place</b> moves them. <b>Scan offset wells</b> gives the centre-to-centre distance to the other wells on the pad that have a slot (all wells with the box); with position uncertainty on (your coefficients) a separation factor — provisional screening, not an anti-collision approval. <b>Show 3D</b> draws the paths in 3D, or a flat view where 3D is not available.</p>
+</section>
+</section>
 <section class="help-part" id="help-wellperf-wcd"><h4>Open-flow rate</h4>
 <section class="help-sec" id="help-wellperf-wcd-what"><h5>What it does</h5>
 <p>Worst-case discharge (see <a class="bk-x" href="#help-glossary-wcd">Appendix B</a>): <b>Run worst-case discharge</b> in <span class="help-co" aria-label="call-out 5">5</span> flows each path (tubing, annulus, open hole) with no choke or flowline, from the lowest stable exit pressure, sonic-checked for gas. Monte Carlo on the uncertain inputs: P90 / P50 / P10, a weighted rate, the sandface AOF as a bound. Provisional screening, not a regulatory figure; Well Kill &amp; Bullhead (see <a class="bk-x" href="#help-wellkill-top">Chapter 7.8</a>) takes it for a dynamic kill (see <a class="bk-x" href="#help-glossary-dynkill">Appendix B</a>).</p>
@@ -1422,7 +1433,7 @@
 <p><b>Compare the lift rates</b>: natural flow, optimum gas lift at the <span class="help-co" aria-label="call-out 4">4</span> injection pressure (else the <b>Screening injection pressure</b>, blank = 1000 psig (6895 kPa(g))) and ESP, with the <b>Pump potential at pwf</b>. Rod pump, PCP, jet pump and plunger lift are screened only (no rate model).</p>
 </section>
 </section>
-<p class="help-rev">Reviewed for v5.1</p>
+<p class="help-rev">Reviewed for v5.4</p>
 </article>
 <article class="help-guide" data-help-route="oilipr"><h3 class="help-h" id="help-oilipr-top" tabindex="-1"><span class="bk-n">5.5</span> Oil Well IPR</h3>
 <p class="help-purpose">Inflow performance of an oil well from test points: PI, Vogel or composite, or Fetkovich, with a future IPR.</p>

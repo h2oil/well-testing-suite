@@ -15,6 +15,8 @@
 //        tests/_v53-frozen/48-calc-wellkill.js / 49-calc-fluids.js are pinned (the same pins as v53-shapes.test.js X53-1).
 //   V5S10 (5.5 Wave 0, docs/V5X-PLAN.md §5.5-9 / §5.5-12) the 5.5 fixture tests/_v5x-55-shapes.js (VERSION v5x-55-2) and the frozen copy
 //        tests/_v55-frozen/29-multiwell-v53.js are pinned (the same pins as v55-shapes.test.js X55-1).
+//   V5S11 (5.4 Wave 0, docs/V5X-PLAN.md section 5.4 §7 / §15) the 5.4 fixture tests/_v5x-54-shapes.js (VERSION v5x-54-1, confirmed unchanged at the
+//        Wave 0) is pinned (the same pin as wp-plan-shapes.test.js PS1).
 //   V5S4 the Wave-0 wiring: Round-8 FILES carry the three new names in place, STATE_FIELDS / PRISM_KEYS carry design / matbal /
 //        rtaMatch, PRiSM_reportSectionsExtra is an array whose entries reach the PRiSM report model, the testlog row sits after wts.
 'use strict';
@@ -76,6 +78,11 @@ const PINS53 = {
 const PINS55 = {
   '_v5x-55-shapes.js': { version: 'v5x-55-2', sha256: '09430dd97b68db1b55af5f29e8a2adb787cb322bb9da39b9475a85169ec359f4' },
   '_v55-frozen/29-multiwell-v53.js': { version: null, sha256: '81784dfff094427acd8f880a3b73d4e17af5ab7815f18247d20d2b773699d496' },
+};
+// 5.4 Wave 0 (2026-12-11; docs/V5X-PLAN.md section 5.4 §15: every number re-checked against the shipped surveyMC, no fixture change — the
+// Wave-0 corrections W0-C1 … are plan-text / lane-contract corrections outside the fixture).
+const PINS54 = {
+  '_v5x-54-shapes.js': { version: 'v5x-54-1', sha256: '8513185eee742b050a0083194c9381ffd60436d7d5d53d99dad27d38ddf9e51d' },
 };
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 
@@ -293,6 +300,21 @@ module.exports = [
       const hasFn = (o) => typeof o === 'function' || (o && typeof o === 'object' && Object.keys(o).some((k) => hasFn(o[k])));
       assert.ok(!hasFn(F), 'plain data');
       assert.strictEqual(F.AUDIT_1.journalKey, 'wts_audit_journal');
+    },
+  },
+  {
+    name: 'V5S11 the 5.4 fixture is pinned (SHA-256 + VERSION; bump only through the lead, V5X-PLAN section 5.4 §15); plain data',
+    wp: WP,
+    opts: false,
+    run(app, assert) {
+      Object.keys(PINS54).forEach((f) => {
+        assert.strictEqual(sha(f), PINS54[f].sha256, f + ' changed: a contract change needs a 5.4 §15 record, a VERSION bump and a new pin');
+        assert.strictEqual(require(path.join(DIR, f)).VERSION, PINS54[f].version, f + ' VERSION');
+      });
+      const F = require(path.join(DIR, '_v5x-54-shapes.js'));
+      const hasFn = (o) => typeof o === 'function' || (o && typeof o === 'object' && Object.keys(o).some((k) => hasFn(o[k])));
+      assert.ok(!hasFn(F), 'plain data');
+      assert.strictEqual(F.METHODS_D17.planGeometry, 'pinned');
     },
   },
 ];

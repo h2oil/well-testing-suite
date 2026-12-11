@@ -1688,6 +1688,12 @@
         { kind: 'esp', key: 'alhanati', status: 'pending', source: 'Alhanati (1993) natural separation (simplified v∞ / (v∞ + v_SL)); Takacs ESP manual, ±3 % — hand check only', test: null },
         { kind: 'esp', key: 'turpin', status: 'pending', source: 'Turpin, Lea & Bearden (1986) gas-handling criterion — closed form only', test: null },
         { kind: 'esp', key: 'motor', status: 'pending', source: 'motor load and copper cable voltage drop (basics) — hand check only', test: null },
+        // 5.4/L1 (docs/V5X-PLAN.md section 5.4 §4, Wave-0 correction W0-C1): the well path planner (49-calc-wp-plan.js). The plan geometry is
+        // closed-form circular-arc / tangent geometry on minimum curvature (precedent minCurvature); position uncertainty and the separation factor
+        // have no published example in the repo (owner item P-O2: Wolff and de Wardt, 1981) and ship provisional, off by default
+        { kind: 'well', key: 'planGeometry', status: 'pinned', source: 'closed-form geometry; PL-F1…F4 and F6 reproduced by WTS_wellbore.surveyMC to ±0.01 ft (_v5x-54-shapes.js)', test: "wp-plan-engine.test.js PE1" },
+        { kind: 'well', key: 'posUncertainty', status: 'pending', source: 'reduced systematic error model with user-entered coefficients; reference pending (owner item)', test: null },
+        { kind: 'well', key: 'separationFactor', status: 'pending', source: 'SF = centre distance / (r_ref + r_off), arithmetic pinned (PL-SF1, SF2); bands 1.0 / 1.5 an assumption (P-O8)', test: null },
     ];
     // ── D17 METHOD TABLE END ──
     var NS = G.WTS_wp_vlp = G.WTS_wp_vlp || {};

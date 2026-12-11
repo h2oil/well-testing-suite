@@ -141,7 +141,8 @@
         wp_ip_L: 'length', wp_ip_boxA: 'length', wp_ip_boxB: 'length', wp_ip_xPos: 'length', wp_ip_zPos: 'length', wp_ip_yMid: 'length', wp_ip_yb: 'length',
         wp_ip_xf: 'length', wp_ip_ct: 'compressibility', wp_ip_II: 'productivityIndex', wp_ip_pfrac: 'pressureA',
         // B (WP25): the gas-lift unloading design (49-calc-wp-glui.js draws the controls; tagged here so the host restore converts them)
-        wp_gld_pko: 'pressureG', wp_gld_gs: 'pressureGradient', wp_gld_minsp: 'length', wp_gld_dpdrop: 'pressure', wp_gld_qL: 'liquidRate', wp_gld_dmax: 'length'
+        wp_gld_pko: 'pressureG', wp_gld_gs: 'pressureGradient', wp_gld_minsp: 'length', wp_gld_dpdrop: 'pressure', wp_gld_qL: 'liquidRate', wp_gld_dmax: 'length',
+        wp_pl_step: 'length', wp_pl_od: 'lengthSmall'   // 5.4: the well path plan scalars (49-calc-wp-planui.js draws them; tagged here so the host restore converts them)
     };
 
     // ── model scalars (defaults from WTS_wp_model.DEFAULTS; Appendix B) ───────
@@ -1221,6 +1222,7 @@
         };
         var ob = _schB(); Object.keys(ob).forEach(function (k) { o[k] = ob[k]; });
         _ext('marks').forEach(function (ms) { if (Array.isArray(ms)) o.marks = o.marks.concat(ms); });
+        _ext('targets').forEach(function (ts) { if (Array.isArray(ts) && ts.length) o.targets = (o.targets || []).concat(ts); });   // 5.4 (W0-C5): plan targets; none → no o.targets
         var out = V.schematic(S || {}, o);
         ST.schPts = out.pts; ST.schW = out.width; ST.schH = out.height;
         // deviation in the caption (B, WP28): maximum inclination, kick-off point and the horizontal length
@@ -4027,7 +4029,7 @@
                 '<div id="wp_heatbox" class="wp-heat" data-heat="relax" aria-live="polite"></div>' +
                 _tableBlock('geo', 'Geothermal points', 'TVD and static temperature; at least the surface and the reservoir. The relaxation model reads the geotherm on TVD and relaxes along MD.') +
                 '<div data-heat="relax">' + _tableBlock('hlayers', 'Heat-transfer layers (U by depth)', 'Optional MD ranges with their own U (same basis as U above) and k_e — for example an insulated or a riser section. Outside the layers the U above applies. TVD shown.') + '</div>') +
-            _card('Flow segments', '<div id="wp_segs"></div>') + '</div></section>';
+            _card('Flow segments', '<div id="wp_segs"></div>') + '</div>' + _ext('stepHtml', 3).join('') + '</section>';   // 5.4: step ③ extension mount (the well path plan card, WTS_wellperf_ext.plan)
         var s4 = '<section id="wp_step_4" class="wp-sec" style="display:none"><div class="wp-sec-h">④ Lift <span>natural flow, the gas-lift quick look or an ESP</span></div><div class="wp-2c">' +
             _card('Artificial lift', '<div class="fg">' + _fg('wp_lift', 'Lift type', { options: [['none', 'Natural flow'], ['gaslift', 'Gas lift (quick look)'], ['esp', 'ESP (electrical submersible pump)']] }) +
                 _fg('wp_gl_qinj', 'Lift-gas injection rate', { unit: 'Mscf/d', data: 'data-lift="gaslift"', hint: 'The operating point uses it; 0 = natural flow. Drag the line on the performance curve.' }) +
@@ -4304,7 +4306,9 @@
         document.addEventListener('wts:project-loaded', again);
         document.addEventListener('wts:wellperf-model-changed', function (e) { if (_byId('wp_root')) { if (!ST.batch) G.calcWellPerf(); if (!e || !e.detail || !e.detail.keys || e.detail.keys.indexOf('tests') !== -1) _syncMatchTests();
             // B (WP22): a geo write from elsewhere (an import, a script) shows in the geotherm and heat-layer tables unless one is being edited
-            var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable); } });
+            var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable);
+            // 5.4: a survey write from elsewhere ("Use the plan as the survey", its Undo) shows in the survey table unless it is being edited
+            if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('survey') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_survey'))) { _renderTable('survey'); _renderSvMode(); } } });
         document.addEventListener('wts:unit-system-changed', function (ev) {
             if (!_byId('wp_root')) return;
             var d = ev && ev.detail;

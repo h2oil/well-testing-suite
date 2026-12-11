@@ -804,6 +804,32 @@ function checks(G) {
     const sw = runS(EP.sweep(M, { freqs: [55, 60] })), r60 = sw.rows.find((x) => x.f === 60), w2 = r60 && r60.ok ? Math.abs(r60.q / R.op.q - 1) : Infinity;
     add('X63', 'ESP: water pump Δp = ρ·N·H/144 stage by stage; the sweep row at 60 Hz = the single solve (relative)', w1 < 1e-3 && w2 < 0.005, Math.max(w1, w2), 0.005);
   }
+  // X-PL1 (5.4/L1, docs/V5X-PLAN.md section 5.4 §10): the well path planner — PL-F1 … F4 and F6 (tests/_v5x-54-shapes.js) designed by WTS_wp_plan.design
+  // and the designed rows evaluated by WTS_wellbore.surveyMC: every fixture position within ±0.01 ft (the D17 basis of well:planGeometry, pinned)
+  if (G.WTS_wp_plan && !G.WTS_wp_plan.NOT_BUILT) {
+    const P = G.WTS_wp_plan, MC = G.WTS_wellbore.surveyMC, X = require('./tests/_v5x-54-shapes.js'), D2R = Math.PI / 180;
+    let worst = 0, okAll = true;
+    const cmp = (D, md, want) => {
+      if (!D || !D.ok) { okAll = false; return; }
+      const a = MC(D.rows).at(md);
+      Object.keys(want).forEach((k) => { const got = k === 'disp' ? Math.hypot(a.n, a.e) : a[k]; worst = Math.max(worst, Math.abs(got - want[k])); });
+    };
+    const f1 = X.PL_F1_buildHold, t1 = f1.input.target;
+    const D1 = P.design({ legs: P.templates.buildHold({ kopMd: 2000, bur: 3, target: 'T1' }), targets: [Object.assign({}, t1)] });
+    cmp(D1, f1.eob.md, { tvd: f1.eob.tvd, n: f1.eob.n, e: f1.eob.e }); cmp(D1, f1.td.md, { tvd: f1.td.tvd, n: t1.n_ft, e: t1.e_ft, disp: f1.td.disp });
+    const f3 = X.PL_F3_sWell, T3 = { id: 'T', n_ft: 2500 * Math.cos(120 * D2R), e_ft: 2500 * Math.sin(120 * D2R), tvd_ft: 8000, r_ft: 10 };
+    const D3 = P.design({ legs: P.templates.sWell({ kopMd: 1500, bur: 2.5, dropRate: 2, incEnd: 0, target: 'T' }), targets: [T3] });
+    cmp(D3, f3.eob.md, { tvd: f3.eob.tvd, disp: f3.eob.disp }); cmp(D3, f3.sod.md, { tvd: f3.sod.tvd, disp: f3.sod.disp }); cmp(D3, f3.td.md, { tvd: f3.td.tvd, disp: f3.td.disp });
+    const f4 = X.PL_F4_curveToTarget3D;
+    const D4 = P.design({ tie: { md: 0, inc: 30, azi: 45 }, legs: [{ type: 'toTarget', target: 'T', dls: 4 }], targets: [{ id: 'T', n_ft: f4.hit.n, e_ft: f4.hit.e, tvd_ft: f4.hit.tvd, r_ft: 0 }] });
+    cmp(D4, f4.curveLen, { n: f4.eoc.n, e: f4.eoc.e, tvd: f4.eoc.tvd }); if (D4 && D4.ok) cmp(D4, D4.tdMd, { n: f4.hit.n, e: f4.hit.e, tvd: f4.hit.tvd });
+    const f6 = X.PL_F6_tieInDeviated, D6 = P.design({ tie: f6.tie, legs: f6.legs.map((l) => Object.assign({}, l)) }, { survey: f6.survey.map((r) => r.slice()) });
+    cmp(D6, f6.tieStation.md, { tvd: f6.tieStation.tvd, n: f6.tieStation.n, e: f6.tieStation.e }); cmp(D6, f6.end.md, { tvd: f6.end.tvd, n: f6.end.n, e: f6.end.e });
+    // PL-F2: the minimum-curvature pair (the shared helpers of 48)
+    const f2 = X.PL_F2_mcPair, s2 = MC([f2.s1, f2.s2]), p2 = s2.stations[1], q2 = s2.stations[2];
+    worst = Math.max(worst, Math.abs(q2.tvd - p2.tvd - f2.dTvd), Math.abs(q2.n - p2.n - f2.dN), Math.abs(q2.e - p2.e - f2.dE));
+    add('X-PL1', 'well path plan: PL-F1 … F4 and F6 designed by WTS_wp_plan and evaluated by WTS_wellbore.surveyMC (ft)', okAll && worst <= 0.01, okAll ? worst : Infinity, 0.01);
+  }
   return { ok: out.every((c) => c.ok), rows: out };
 }
 
@@ -994,7 +1020,7 @@ async function main() {
   if (doCheck) {
     const c = checks(G); summary.checks = c;
     console.log('\nCross-checks (§15.2, §15.3):');
-    c.rows.forEach((r) => console.log('  ' + (r.ok ? 'PASS' : 'FAIL') + '  ' + r.id.padEnd(5) + r.name + '  [' + _fmt(r.value, 4) + ' / tol ' + _fmt(r.tol, 4) + ']'));
+    c.rows.forEach((r) => console.log('  ' + (r.ok ? 'PASS' : 'FAIL') + '  ' + r.id.padEnd(5) + (r.id.length >= 5 ? ' ' : '') + r.name + '  [' + _fmt(r.value, 4) + ' / tol ' + _fmt(r.tol, 4) + ']'));
     console.log('  ' + c.rows.filter((r) => r.ok).length + ' / ' + c.rows.length + ' checks pass');
     if (!c.ok) fail = true;
   }

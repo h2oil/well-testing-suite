@@ -62,6 +62,12 @@ const FILES = [
   'prism-build/tests/testcost-engine.test.js', 'prism-build/tests/testcost-plan.test.js', 'prism-build/tests/testcost-ui.test.js',
   'prism-build/tests/wells-tree.test.js', 'prism-build/tests/wells-audit.test.js', 'prism-build/tests/wells-compat.test.js',
   'prism-build/tests/calcapi-engine.test.js', 'prism-build/tests/calcapi-batch.test.js', 'prism-build/tests/explain.test.js',
+  // release 5.4 (docs/V5X-PLAN.md §2.2; Wave 0 lists every new 5.4 file, the lanes' files are skipped until they exist)
+  'prism-build/tests/_v5x-54-shapes.js', 'prism-build/49-calc-wp-plan.js', 'prism-build/49-calc-wp-planui.js', 'prism-build/49-calc-wp-plan3d.js',
+  'prism-build/tests/wp-plan-shapes.test.js', 'prism-build/tests/wp-plan-engine.test.js', 'prism-build/tests/wp-plan-unc.test.js',
+  'prism-build/tests/wp-plan-model.test.js', 'prism-build/tests/wp-plan-integrity.test.js', 'prism-build/tests/wp-view-xy.test.js',
+  'prism-build/tests/wp-plan-page.test.js', 'prism-build/tests/wp-plan-3d.test.js', 'prism-build/tests/wp-plan-feed.test.js',
+  'prism-build/tests/wp-plan-identity.test.js', 'prism-build/tests/_v54-plan-double.js', 'prism-build/tests/int-v54.test.js', 'prism-build/tests/int-v54r.test.js',
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
 ];
 // The banned lists, read from the Well Performance naming test (single source).

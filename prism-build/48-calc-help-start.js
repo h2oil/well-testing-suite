@@ -167,7 +167,11 @@ S('testlog', 'Log the periods of the test.', 'periods'),
 S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] },
 { id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
 S('wellperf', 'Run worst-case discharge in step ⑤.', 'rate per path'),
-S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] }];
+S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] },
+{ id: 'wplan', title: 'Plan a deviated well', purpose: 'Design the path to a target and use it as the survey.', steps: [
+S('wellperf', 'In ③ open Well path plan, Build-hold: kick-off, build rate, target; check the doglegs.', 'planned path'),
+S('wellperf', 'Use the plan as the survey; the solve and Well Dynamics follow.', 'survey'),
+S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },

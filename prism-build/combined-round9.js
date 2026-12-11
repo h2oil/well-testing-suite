@@ -101,6 +101,9 @@
 //   • 49-calc-wp-lift
 //   • 49-calc-wp-match
 //   • 49-calc-wp-model
+//   • 49-calc-wp-plan
+//   • 49-calc-wp-plan3d
+//   • 49-calc-wp-planui
 //   • 49-calc-wp-pvtmatch
 //   • 49-calc-wp-sens
 //   • 49-calc-wp-studies
@@ -9257,7 +9260,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 de7f3d46,view-p 780 1688 62991b33",
+    "releasenotes": "view-d 1280 800 041e7566,view-p 780 1688 bcd6f2b4",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -9280,7 +9283,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8211530;   // total size of the image files (the offline download label)
+  M.bytes = 8207146;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -9899,7 +9902,7 @@ function df(id, t, c, n, more) {
     setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
 }
 var prism = {
-  route: 'prism', reviewed: 'v5.1', reviewedSrc: 'cee20e41', units: 'field',
+  route: 'prism', reviewed: 'v5.4', reviewedSrc: 'a3ed9361', units: 'field',
   keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
   purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
   what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
@@ -10037,7 +10040,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v5.1', reviewedSrc: '246f4795', units: 'dual',
+  route: 'wellperf', reviewed: 'v5.4', reviewedSrc: '60d91877', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -10061,7 +10064,7 @@ var wellperf = {
   W('Surface choke in line', 'choke', 'On'), W('Choke bean', 'bean', '32'), W('Wellhead pressure (fixed)', 'thp', null, 'No choke in line.'),
   W('Separator pressure', 'psep', '{{100|pressureG}}'), W('Target rate', 'tq', null, 'For Solve the design.'), W('Well', 'corr_well', 'Default for the fluid', 'Vertical lift correlation.'),
   inp('Wellhead rating', 'wpt_rate_wh', null, 'Checks the shut-in pressure.')],
-  notDocumented: [{ pattern: '^wpls_sys$|^wpl_|^wp_(sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc|cgr|wgr|tres|respb|ip_[A-Za-z]+|rvmode|pdew|emul\\w*)$|^wp_corr_(?!well$|line$)[a-z]+$|^wplt|^wp_gld_', why: 'details, export' },
+  notDocumented: [{ pattern: '^wpv?_pl_', why: 'Well path plan card (part plan)' }, { pattern: '^wpls_sys$|^wpl_|^wp_(sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc|cgr|wgr|tres|respb|ip_[A-Za-z]+|rvmode|pdew|emul\\w*)$|^wp_corr_(?!well$|line$)[a-z]+$|^wplt|^wp_gld_', why: 'details, export' },
   { pattern: '^wp_pastet_|^wpv_|^wpe_|^wpt_(rate_tht|beans)$|^wp_(go_welldyn(_k)?|path|datum|datumOff|perfTop|perfBot|surfT|thtMeas|heat|Ubasis|tprod|ke|alpha|dwb|lift|tamb|ckcorr|tkind|corr_line|mult_hl|mult_f|eroC|stepFt|refine|m_solve|notes|cksub|ckcd|ckrf|(gl|esp)_[a-z]+)$', why: 'defaults, options, studies' }],
   outputs: [o('KPI strip', 'Rate, BHP, THP, THT, drawdown, GOR, WC, loading, erosion and hydrate margins.'), o('Well', 'Section and plan view coloured by a property; hover for MD, TVD, p, T; click to edit.'),
   o('System — inflow and outflow', 'Curves, operating point, q_s, drag handles.'), o('Pressure-loss breakdown', 'Adds up to p̄r minus the separator pressure.'),
@@ -10120,6 +10123,7 @@ var wellperf = {
   'Enter the **Target liquid rate**, then **Size the stages** or **Frequency for this rate**.', '**Rate against frequency**: one solve per frequency (a Job); green inside the range, amber in down- or upthrust.'],
   inputs: [W('Gas separator efficiency', 'esp_sep', null, '0 = no rotary separator.'), W('Pump and motor OD', 'esp_od', '{{4|lengthSmall}}', 'The casing gap for the velocity past the motor.'), W('Motor power (base frequency)', 'esp_hp'),
   W('Motor voltage', 'esp_volt', null, 'Nameplate, for the motor-load check.'), W('Motor current', 'esp_amp', null, 'Nameplate.'), W('Cable', 'esp_awg', '#2', 'Copper; size for the voltage-drop check.'), W('Cable length', 'esp_clen', null, 'Blank = pump MD + {{100|length}}.')] },
+  { id: 'plan', title: 'Well path plan', what: ['The **Well path plan** card in ③ designs the path of this well: **Build-hold** or **S-well** starts a plan from a kick-off depth, a build rate and a target (north, east and TVD from the slot, below the well\'s depth datum). Legs: hold, curve, build to a target, S-curve. Drag a target on the plan view or the vertical section and the plan is designed again.', 'Checks: dogleg severity above the DLS limit (default 10; a second limit at the valves, pump and packer when entered), target missed, target inside the turn (with the smallest build rate that reaches it), not in the plane, tie-in below the survey. Tied to a survey station, the plan keeps the survey above it as it is. A plan with a ✗ is not used as the survey.', '**Use the plan as the survey** writes the planned stations into the survey table after a check against the strings, perforations and equipment depths; **Undo** brings the old survey back. Both are noted in the job journal. The adopted doglegs reach the bending term of [[integrity]] with no extra switch. **Compare survey to plan** shows the distance of each station. Targets keep the datum they were entered on: after a datum change **Keep targets in place** moves them. **Scan offset wells** gives the centre-to-centre distance to the other wells on the pad that have a slot (all wells with the box); with position uncertainty on (your coefficients) a separation factor — provisional screening, not an anti-collision approval. **Show 3D** draws the paths in 3D, or a flat view where 3D is not available.'] },
   { id: 'wcd', title: 'Open-flow rate', what: ['[[glossary#wcd|Worst-case discharge]]: **Run worst-case discharge** in ⑤ flows each path (tubing, annulus, open hole) with no choke or flowline, from the lowest stable exit pressure, sonic-checked for gas. Monte Carlo on the uncertain inputs: P90 / P50 / P10, a weighted rate, the sandface AOF as a bound. Provisional screening, not a regulatory figure; [[wellkill]] takes it for a [[glossary#dynkill|dynamic kill]].'] },
   { id: 'screen', title: 'Lift screening', what: ['**Lift screening** in ④ (provisional: indicative ranges after Brown (1982) and Clegg, Bucaram and Hein (1993); a screening aid, not a design). One matrix per solve: natural flow, gas lift, ESP, rod pump, progressing-cavity pump, jet pump and plunger lift against the well, deviation, dogleg and depth first. The pump-setting window (MD and TVD) is bracketed on the schematic.',
   '**Compare the lift rates**: natural flow, optimum gas lift at the ④ injection pressure (else the **Screening injection pressure**, blank = {{1000|pressureG}}) and ESP, with the **Pump potential at pwf**. Rod pump, PCP, jet pump and plunger lift are screened only (no rate model).'] }],
@@ -11102,7 +11106,11 @@ S('testlog', 'Log the periods of the test.', 'periods'),
 S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] },
 { id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
 S('wellperf', 'Run worst-case discharge in step ⑤.', 'rate per path'),
-S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] }];
+S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] },
+{ id: 'wplan', title: 'Plan a deviated well', purpose: 'Design the path to a target and use it as the survey.', steps: [
+S('wellperf', 'In ③ open Well path plan, Build-hold: kick-off, build rate, target; check the doglegs.', 'planned path'),
+S('wellperf', 'Use the plan as the survey; the solve and Well Dynamics follow.', 'survey'),
+S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },
@@ -13635,6 +13643,9 @@ pipesz: {
     W.rhoScPpg = rhoScPpg;
     W.rhoAt = function (pp, T, fluid) { return rhoAt(pp, T, fluid); };
     W.hinge = function (x, y, w, o) { try { return hinge(x, y, w, o); } catch (e) { return null; } };
+    // 5.4/L1 (docs/V5X-PLAN.md section 5.4 §2 item 2, §3.5): the four minimum-curvature helpers, exported additively (the same functions
+    // surveyMC uses, so the well path planner shares one geometry; surveyMC and the DFIT column stay bit-identical)
+    W.mc = { tan: _mcTan, dogleg: _mcDogleg, arc: _mcArc, angles: _mcAngles };
     W.version = '3.4a-1';
     })(Math, isFinite);
 })();
@@ -60015,7 +60026,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         wp_ip_L: 'length', wp_ip_boxA: 'length', wp_ip_boxB: 'length', wp_ip_xPos: 'length', wp_ip_zPos: 'length', wp_ip_yMid: 'length', wp_ip_yb: 'length',
         wp_ip_xf: 'length', wp_ip_ct: 'compressibility', wp_ip_II: 'productivityIndex', wp_ip_pfrac: 'pressureA',
         // B (WP25): the gas-lift unloading design (49-calc-wp-glui.js draws the controls; tagged here so the host restore converts them)
-        wp_gld_pko: 'pressureG', wp_gld_gs: 'pressureGradient', wp_gld_minsp: 'length', wp_gld_dpdrop: 'pressure', wp_gld_qL: 'liquidRate', wp_gld_dmax: 'length'
+        wp_gld_pko: 'pressureG', wp_gld_gs: 'pressureGradient', wp_gld_minsp: 'length', wp_gld_dpdrop: 'pressure', wp_gld_qL: 'liquidRate', wp_gld_dmax: 'length',
+        wp_pl_step: 'length', wp_pl_od: 'lengthSmall'   // 5.4: the well path plan scalars (49-calc-wp-planui.js draws them; tagged here so the host restore converts them)
     };
 
     // ── model scalars (defaults from WTS_wp_model.DEFAULTS; Appendix B) ───────
@@ -61095,6 +61107,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         };
         var ob = _schB(); Object.keys(ob).forEach(function (k) { o[k] = ob[k]; });
         _ext('marks').forEach(function (ms) { if (Array.isArray(ms)) o.marks = o.marks.concat(ms); });
+        _ext('targets').forEach(function (ts) { if (Array.isArray(ts) && ts.length) o.targets = (o.targets || []).concat(ts); });   // 5.4 (W0-C5): plan targets; none → no o.targets
         var out = V.schematic(S || {}, o);
         ST.schPts = out.pts; ST.schW = out.width; ST.schH = out.height;
         // deviation in the caption (B, WP28): maximum inclination, kick-off point and the horizontal length
@@ -63901,7 +63914,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 '<div id="wp_heatbox" class="wp-heat" data-heat="relax" aria-live="polite"></div>' +
                 _tableBlock('geo', 'Geothermal points', 'TVD and static temperature; at least the surface and the reservoir. The relaxation model reads the geotherm on TVD and relaxes along MD.') +
                 '<div data-heat="relax">' + _tableBlock('hlayers', 'Heat-transfer layers (U by depth)', 'Optional MD ranges with their own U (same basis as U above) and k_e — for example an insulated or a riser section. Outside the layers the U above applies. TVD shown.') + '</div>') +
-            _card('Flow segments', '<div id="wp_segs"></div>') + '</div></section>';
+            _card('Flow segments', '<div id="wp_segs"></div>') + '</div>' + _ext('stepHtml', 3).join('') + '</section>';   // 5.4: step ③ extension mount (the well path plan card, WTS_wellperf_ext.plan)
         var s4 = '<section id="wp_step_4" class="wp-sec" style="display:none"><div class="wp-sec-h">④ Lift <span>natural flow, the gas-lift quick look or an ESP</span></div><div class="wp-2c">' +
             _card('Artificial lift', '<div class="fg">' + _fg('wp_lift', 'Lift type', { options: [['none', 'Natural flow'], ['gaslift', 'Gas lift (quick look)'], ['esp', 'ESP (electrical submersible pump)']] }) +
                 _fg('wp_gl_qinj', 'Lift-gas injection rate', { unit: 'Mscf/d', data: 'data-lift="gaslift"', hint: 'The operating point uses it; 0 = natural flow. Drag the line on the performance curve.' }) +
@@ -64178,7 +64191,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         document.addEventListener('wts:project-loaded', again);
         document.addEventListener('wts:wellperf-model-changed', function (e) { if (_byId('wp_root')) { if (!ST.batch) G.calcWellPerf(); if (!e || !e.detail || !e.detail.keys || e.detail.keys.indexOf('tests') !== -1) _syncMatchTests();
             // B (WP22): a geo write from elsewhere (an import, a script) shows in the geotherm and heat-layer tables unless one is being edited
-            var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable); } });
+            var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable);
+            // 5.4: a survey write from elsewhere ("Use the plan as the survey", its Undo) shows in the survey table unless it is being edited
+            if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('survey') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_survey'))) { _renderTable('survey'); _renderSvMode(); } } });
         document.addEventListener('wts:unit-system-changed', function (ev) {
             if (!_byId('wp_root')) return;
             var d = ev && ev.detail;
@@ -73524,7 +73539,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //                       dyn (v4.6, Well Dynamics: {v:1, cases ≤ 20, res, preset} ≤ 24 kB → M.dyn, present only when the record has dyn),
 //                       integrity (5.0 A52-1: annulus limits + SCP log, WTS_wp_integrity.validateRec, ≤ 24 kB → M.integrity, present only when the record has it),
 //                       wcd (5.3/L2, docs/V5X-PLAN.md §5.3.5: the worst-case discharge inputs {v:1, paths, unc ≤ 6, n, seed, keepRestrictions, zeroSkin}
-//                       ≤ 4 kB, cleaned by _wcdClean → M.wcd, present only when the record has it)};
+//                       ≤ 4 kB, cleaned by _wcdClean → M.wcd, present only when the record has it),
+//                       plan (5.4/L1, docs/V5X-PLAN.md section 5.4 §3.1: the well path plan {v:1, tie, legs ≤ 20, targets ≤ 10, datumAt, slot, unc,
+//                       adopted} ≤ 16 kB, cleaned by _planClean → M.plan, present only when the record has it (W0-C4))};
 //                       read() also copies the perforations to M.res.perf
 //
 // API (field units, §3.0; nothing throws for user data)
@@ -73543,14 +73560,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //   decimate(survey, max?)       max-dogleg rule → {rows, removed}
 //   dfitTests()                  read-only list of the DFIT tests of this well: [{id, zone, survey:n, strings:n, datumTvd, datumMd}]
 //   fromDfit(test | id)          DFIT test inputs → {ok, patch:{survey, strings}, scalars:{wp_midPerf?}, warnings}
+//   toDfitSurvey(o?)             5.4/L1: the well's survey as DFIT rows [[md, tvd]] below the well's depth datum (read-only; no datum conversion,
+//                                like fromDfit) → {ok, rows, n, decimated, datum:{datum, datumOffset_ft}} (≤ 2,000 rows); vertical → NO_SURVEY
+//   planClean(plan)              5.4/L1: the cleaner of the plan key → {rec, warnings} (rec null when the plan is above 16 kB)
 // =============================================================================
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
 
     var KEY = 'wts_wellperf_model', PAGE_KEY = 'wts_page_wellperf', VERSION = 1;
-    var CAP_BYTES = 256 * 1024, MAX_SURVEY = 2000, MAX_ROWS = 500, INTEGRITY_CAP = 24576, WCD_CAP = 4096;   // INTEGRITY_CAP: 5.0 A52-1; WCD_CAP: 5.3/L2
-    var TABLE_KEYS = ['survey', 'strings', 'restrictions', 'geo', 'flowline', 'rating', 'beans', 'tests', 'lab', 'pump', 'cases', 'corrSections', 'layers', 'glValves', 'dyn', 'integrity', 'wcd'];   // 5.0 A52-1: 'integrity' APPENDED; 5.3/L2: 'wcd' appended after it (never reorder: 5.4 'plan' follows); corrSections: v4.5 WP21; layers: B (WP24); glValves: B (WP25); dyn: Well Dynamics (v4.6)
+    var CAP_BYTES = 256 * 1024, MAX_SURVEY = 2000, MAX_ROWS = 500, INTEGRITY_CAP = 24576, WCD_CAP = 4096, PLAN_CAP = 16384;   // INTEGRITY_CAP: 5.0 A52-1; WCD_CAP: 5.3/L2; PLAN_CAP: 5.4/L1
+    var TABLE_KEYS = ['survey', 'strings', 'restrictions', 'geo', 'flowline', 'rating', 'beans', 'tests', 'lab', 'pump', 'cases', 'corrSections', 'layers', 'glValves', 'dyn', 'integrity', 'wcd', 'plan'];   // 5.0 A52-1: 'integrity' APPENDED; 5.3/L2: 'wcd' appended after it; 5.4/L1: 'plan' appended after 'wcd' (XR-7; never reorder); corrSections: v4.5 WP21; layers: B (WP24); glValves: B (WP25); dyn: Well Dynamics (v4.6)
     var SEC_BY = ['md', 'inc'], SEC_MAX = 12;
     var RESTR_KINDS = ['sssv', 'nipple', 'sleeve', 'xo', 'downholeChoke'];
     var STRING_KINDS = ['tubing', 'casing', 'liner'];
@@ -73613,6 +73633,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             cases: []
         };
     }
+    // 5.4/L1 (docs/V5X-PLAN.md section 5.4 §3.1): the well path planner options (scalars wp_pl_*; blank = the engine default). P-O3: DLS limit
+    // 10 °/100 ft (= WTS_wp_well HIGH_DLS), equipment limit off; uncertainty off (P-O2); SF warning band 1.5 (P-O8, an assumption).
+    // M.planOpts is present only when the record has a plan or a wp_pl_* scalar is stored (lane record: integ-identity ID2 pins the hash of the
+    // whole read() of a record without plan, so a model without the planner reads exactly as before); DEFAULTS.planOpts carries the defaults.
+    function _planOptsDefaults() { return { step: 100, dlsMax: 10, dlsEquip: null, vsAzi: null, unc: false, allWells: false, sfWarn: 1.5, od: null }; }
     // system.mode: 'rate' = the rate for the surface boundary (through the choke and flowline to the separator when
     // surface.choke.present, else at the fixed wellhead pressure system.thp_psig); 'pressure' = pwf / THP for the rate system.target.q;
     // 'max' = the maximum rate (lowest admissible THP, no choke); 'design' = the bean (target.kind 'bean') or the THP ('thp') that
@@ -73677,7 +73702,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         wp_corr_well: { path: 'system.corr.well', kind: 'str' }, wp_corr_line: { path: 'system.corr.line', kind: 'str' },
         wp_mult_hl: { path: 'system.mult.hl', kind: 'num' }, wp_mult_f: { path: 'system.mult.f', kind: 'num' },
         wp_eroC: { path: 'system.eroC', kind: 'num' }, wp_stepFt: { path: 'system.stepFt', kind: 'num' },
-        wp_refine: { path: 'system.refine', kind: 'bool' }
+        wp_refine: { path: 'system.refine', kind: 'bool' },
+        // 5.4/L1 (section 5.4 §3.1): the well path planner (station spacing ft, DLS limit and equipment DLS limit °/100 ft, vertical-section azimuth °,
+        // position uncertainty on, scan all wells, SF warning band, pipe OD in for the bending stress)
+        wp_pl_step: { path: 'planOpts.step', kind: 'num' }, wp_pl_dlsMax: { path: 'planOpts.dlsMax', kind: 'num' },
+        wp_pl_dlsEquip: { path: 'planOpts.dlsEquip', kind: 'num' }, wp_pl_vsAzi: { path: 'planOpts.vsAzi', kind: 'num' },
+        wp_pl_unc: { path: 'planOpts.unc', kind: 'bool' }, wp_pl_allWells: { path: 'planOpts.allWells', kind: 'bool' },
+        wp_pl_sfWarn: { path: 'planOpts.sfWarn', kind: 'num' }, wp_pl_od: { path: 'planOpts.od', kind: 'num' }
     };
     var IP_PREFIX = 'wp_ip_';
     // B (WP26): the ESP setting and equipment (M.lift.esp; the pump curve itself is the table key 'pump' → M.lift.esp.pump). Defaults live in
@@ -73862,6 +73893,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (JSON.stringify(wc).length <= WCD_CAP) out.wcd = wc;
             else warnings.push(_w('WCD_TOO_BIG', 'wcd: the worst-case discharge inputs are above the 4 kB limit — not kept'));
         }
+        // 5.4/L1 (section 5.4 §3.1, XR-7, W0-C4): the additive well path plan; kept only when present, so a record without plan validates and
+        // reads exactly as before; over 16 kB (JSON) it is dropped with PLAN_TOO_BIG
+        if (_isObj(r.plan)) {
+            var pc = planClean(r.plan);
+            if (pc.rec) out.plan = pc.rec;
+            pc.warnings.forEach(function (w) { warnings.push(w); });
+        }
         // per-section correlations (v4.5 WP21): [{by:'md'|'inc', from, to, corr}] — MD in ft, inclination in degrees from vertical; a key
         // string of WTS_flowline_corr (checked by the engines: an unknown key is skipped there, with a warning)
         out.corrSections = (Array.isArray(r.corrSections) ? r.corrSections : []).filter(_isObj).map(function (x) {
@@ -73910,6 +73948,89 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     // the pump curve (B, WP26): {v, name, f0 Hz, rows:[[q bbl/d, head ft/stage, efficiency %, BHP hp/stage]], qMin, qMax (bbl/d at f0), od_in,
     // example} — numbers cleaned, ≤ 40 rows (WTS_wp_esp.normPump checks the curve itself)
+    // 5.4/L1 the well path plan (section 5.4 §3.1). Idempotent: a cleaned plan cleans to itself. Legs / targets that are not usable are
+    // dropped with ROWS_DROPPED (≤ 20 legs, ≤ 10 targets); rule V1 inside the record: a slot elevation ≠ 0 on an MSL datum → DATUM_MISMATCH
+    // (kept; the live datum of the page is checked by WTS_wp_plan.datumCheck, which sees the scalars).
+    var PLAN_DATUMS = ['RKB', 'GL', 'MSL'];
+    function _nn(v, lo) { var x = _num(v); return (_fin(x) && (lo == null || x >= lo)) ? x : null; }
+    function _azi(v) { var x = _num(v); return _fin(x) ? ((x % 360) + 360) % 360 : null; }
+    function _planLeg(x) {
+        if (!_isObj(x)) return null;
+        var t = x.type, o;
+        if (t === 'hold') {
+            var len = _nn(x.len, 0), toMd = _nn(x.toMd, 0), toTvd = _nn(x.toTvd, 0);
+            if (len != null && len > 0) return { type: 'hold', len: len };
+            if (toMd != null) return { type: 'hold', toMd: toMd };
+            if (toTvd != null) return { type: 'hold', toTvd: toTvd };
+            return null;
+        }
+        if (t === 'curve') {
+            var dls = _nn(x.dls, 0);
+            if (dls == null || dls <= 0 || dls > 100) return null;
+            var toInc = _nn(x.toInc, 0), toAzi = _azi(x.toAzi), tf = _num(x.tf), ln = _nn(x.len, 0);
+            if (toInc != null && toInc <= 180 && toAzi != null) return { type: 'curve', dls: dls, toInc: toInc, toAzi: toAzi };
+            if (_fin(tf) && ln != null && ln > 0) return { type: 'curve', dls: dls, tf: tf, len: ln };
+            return null;
+        }
+        if (t === 'toTarget' || t === 'sTarget') {
+            var tg = typeof x.target === 'string' ? x.target.trim().slice(0, 16) : '', d1 = _nn(x.dls, 0);
+            if (!tg || d1 == null || d1 <= 0 || d1 > 100) return null;
+            o = { type: t, target: tg, dls: d1 };
+            if (t === 'sTarget') {
+                var d2 = _nn(x.dropDls, 0), ie = x.incEnd == null || x.incEnd === '' ? 0 : _nn(x.incEnd, 0);
+                if (d2 == null || d2 <= 0 || d2 > 100 || ie == null || ie >= 90) return null;
+                o.dropDls = d2; o.incEnd = ie;
+            }
+            return o;
+        }
+        return null;
+    }
+    function planClean(p) {
+        var warnings = [];
+        if (!_isObj(p)) return { rec: null, warnings: warnings };
+        var o = { v: 1, tie: { md: 0, inc: 0, azi: 0 }, legs: [], targets: [], datumAt: null, slot: null, unc: null, adopted: null };
+        var tie = _isObj(p.tie) ? p.tie : {};
+        var fm = _nn(tie.fromSurveyMd, 0);
+        if (fm != null) o.tie = { fromSurveyMd: fm };
+        else {
+            var ti = _nn(tie.inc, 0);
+            o.tie = { md: _nn(tie.md, 0) || 0, inc: ti != null && ti <= 180 ? ti : 0, azi: _azi(tie.azi) || 0 };
+        }
+        var rawT = Array.isArray(p.targets) ? p.targets : [], seen = {};
+        rawT.forEach(function (x) {
+            if (!_isObj(x) || o.targets.length >= 10) return;
+            var id = typeof x.id === 'string' ? x.id.trim().slice(0, 16) : '';
+            var n = _num(x.n_ft), e = _num(x.e_ft), z = _num(x.tvd_ft), r = _nn(x.r_ft, 0);
+            if (!id || seen[id] || !_fin(n) || !_fin(e) || !_fin(z) || z < 0) return;
+            seen[id] = 1;
+            o.targets.push({ id: id, label: typeof x.label === 'string' ? x.label.slice(0, 40) : '', n_ft: n, e_ft: e, tvd_ft: z, r_ft: r == null ? 0 : r });
+        });
+        if (o.targets.length !== rawT.length) warnings.push(_w('ROWS_DROPPED', 'plan targets: ' + (rawT.length - o.targets.length) + ' target(s) dropped (id, N, E and TVD needed, ids unique, at most 10)'));
+        var rawL = Array.isArray(p.legs) ? p.legs : [];
+        rawL.forEach(function (x) { if (o.legs.length >= 20) return; var l = _planLeg(x); if (l) o.legs.push(l); });
+        if (o.legs.length !== rawL.length) warnings.push(_w('ROWS_DROPPED', 'plan legs: ' + (rawL.length - o.legs.length) + ' leg(s) dropped (not a usable hold / curve / toTarget / sTarget, at most 20)'));
+        if (_isObj(p.datumAt) && PLAN_DATUMS.indexOf(p.datumAt.datum) !== -1) o.datumAt = { datum: p.datumAt.datum, datumOffset_ft: _fin(_num(p.datumAt.datumOffset_ft)) ? _num(p.datumAt.datumOffset_ft) : 0 };
+        if (_isObj(p.slot)) {
+            var sn = _num(p.slot.n_ft), se = _num(p.slot.e_ft), sz = p.slot.datumElev_ft == null || p.slot.datumElev_ft === '' ? null : _num(p.slot.datumElev_ft);
+            if (_fin(sn) && _fin(se)) o.slot = { n_ft: sn, e_ft: se, datumElev_ft: _fin(sz) ? sz : null };
+            else warnings.push(_w('ROWS_DROPPED', 'plan slot: N and E are needed — not kept'));
+        }
+        if (_isObj(p.unc)) {
+            var u = {};
+            ['sigSurf_ft', 'misalign_deg', 'azi_deg', 'depthScale', 'k'].forEach(function (k) { u[k] = _nn(p.unc[k], 0); });
+            o.unc = u;
+        }
+        if (_isObj(p.adopted) && typeof p.adopted.hash16 === 'string' && /^[0-9a-f]{16}$/.test(p.adopted.hash16)) {
+            var at = p.adopted.at;
+            o.adopted = { at: (typeof at === 'string' ? at.slice(0, 40) : (_fin(_num(at)) ? _num(at) : null)), hash16: p.adopted.hash16, n: Math.max(0, Math.floor(_num(p.adopted.n) || 0)),
+                          prevHash16: typeof p.adopted.prevHash16 === 'string' && /^[0-9a-f]{16}$/.test(p.adopted.prevHash16) ? p.adopted.prevHash16 : null };
+        }
+        // rule V1 (section 5.4 §3.1) inside the record: an MSL datum has Z_d = 0, so a slot elevation ≠ 0 contradicts it
+        if (o.datumAt && o.datumAt.datum === 'MSL' && o.slot && _fin(o.slot.datumElev_ft) && o.slot.datumElev_ft !== 0)
+            warnings.push(_w('DATUM_MISMATCH', 'plan: the targets were entered below MSL but the slot gives a datum elevation of ' + o.slot.datumElev_ft + ' ft — an MSL datum has none'));
+        if (JSON.stringify(o).length > PLAN_CAP) { warnings.push(_w('PLAN_TOO_BIG', 'plan: the well path plan is above the 16 kB limit — not kept')); return { rec: null, warnings: warnings }; }
+        return { rec: o, warnings: warnings };
+    }
     function _pumpClean(p) {
         var o = { v: 1, name: String(p.name == null ? '' : p.name).replace(/[\u0000-\u001f<>]/g, '').slice(0, 48), f0: _num(p.f0), qMin: _num(p.qMin), qMax: _num(p.qMax), od_in: _num(p.od_in), example: p.example === true };
         o.rows = (Array.isArray(p.rows) ? p.rows : []).filter(Array.isArray).slice(0, 40).map(function (r) { return [_num(r[0]), _num(r[1]), _num(r[2]), _num(r[3])]; })
@@ -74005,8 +74126,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (rec.dyn) M.dyn = rec.dyn;                // Well Dynamics (v4.6): present only when the record has dyn
             if (rec.integrity) M.integrity = rec.integrity;   // 5.0 A52-1: present only when the record has integrity
             if (rec.wcd) M.wcd = rec.wcd;                // 5.3/L2: present only when the record has wcd
+            if (rec.plan) M.plan = rec.plan;             // 5.4/L1: present only when the record has plan (W0-C4)
         }
         var f = Object.assign({}, _pageScalars(o), _isObj(o.scalars) ? o.scalars : {});
+        if (M.plan || Object.keys(f).some(function (k) { return k.indexOf('wp_pl_') === 0 && f[k] !== undefined; })) M.planOpts = _planOptsDefaults();   // 5.4/L1
         _applyScalars(M, f, notes);
         // B (WP24): the perforation interval travels with the inflow spec (horizontal lateral length, multilayer reference depth)
         M.res.perf = { topMd: M.well.perfTopMd, botMd: M.well.perfBotMd, midMd: M.well.midPerfMd };
@@ -74080,15 +74203,1599 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return { ok: true, id: t.id, patch: { survey: v.rec.survey, strings: v.rec.strings }, scalars: scalars, warnings: warnings, errors: [] };
     }
 
+    // ── 5.4/L1 the survey for the DFIT survey card (section 5.4 §2 item 8, §3.5): [[md, tvd]] below the well model's depth datum, ≤ 2,000 rows (the
+    // DFIT _clampInputs cap, so a normal survey is not decimated). The MDs are the survey's own; TVD from WTS_wellbore.surveyMC for [md, inc, azi]
+    // rows (a row list starting below 0 ft is tied in at the surface as the well engine does). No datum conversion (fromDfit converts none either).
+    var DFIT_CAP = 2000;
+    function toDfitSurvey(o) {
+        o = o || {};
+        var M = read(o), sv = M.well.survey || [], datum = { datum: M.well.datum, datumOffset_ft: M.well.datumOffset_ft };
+        if (!sv.length) return { ok: false, code: 'NO_SURVEY', errors: ['the well has no survey (vertical): there is nothing to send'], warnings: [], datum: datum };
+        var rows = [];
+        if (sv[0].length >= 3) {
+            var WB = G.WTS_wellbore;
+            if (!WB || typeof WB.surveyMC !== 'function') return { ok: false, code: 'MISSING_ENGINE', errors: ['the minimum-curvature engine is not loaded'], warnings: [], datum: datum };
+            var mc = WB.surveyMC(sv);
+            if (!mc.ok) return { ok: false, code: 'NO_SURVEY', errors: ['the survey has no usable row'], warnings: [], datum: datum };
+            var first = sv[0][0];
+            mc.stations.forEach(function (s) { if (s.md >= first - 1e-9) rows.push([s.md, Math.round(s.tvd * 1e4) / 1e4]); });
+        } else rows = sv.map(function (r) { return [r[0], r[1]]; });
+        var dec = decimate(rows, DFIT_CAP);
+        return { ok: true, rows: dec.rows, n: dec.rows.length, decimated: dec.removed, datum: datum, warnings: dec.removed ? [_w('SURVEY_DECIMATED', 'survey reduced to ' + DFIT_CAP + ' rows for DFIT')] : [], errors: [] };
+    }
+
     var W = G.WTS_wp_model = G.WTS_wp_model || {};
     W.VERSION = VERSION; W.KEY = KEY; W.PAGE_KEY = PAGE_KEY; W.CAP_BYTES = CAP_BYTES; W.MAX_SURVEY = MAX_SURVEY;
     W.TABLE_KEYS = TABLE_KEYS.slice(); W.SCALARS = SCALARS; W.IP_PREFIX = IP_PREFIX;
-    W.DEFAULTS = _freeze(_defaults());
+    W.DEFAULTS = _freeze(Object.assign(_defaults(), { planOpts: _planOptsDefaults() }));   // 5.4/L1: planOpts defaults (M.planOpts only with a plan)
     W.empty = empty; W.readRaw = readRaw; W.read = read; W.write = write; W.migrate = migrate; W.validate = validate;
     W.decimate = decimate; W.dfitTests = dfitTests; W.fromDfit = fromDfit;
+    W.toDfitSurvey = toDfitSurvey; W.planClean = planClean; W.PLAN_CAP = PLAN_CAP;   // 5.4/L1
 })();
 
 // ─── END 49-calc-wp-model ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-plan ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// =============================================================================
+// WTS — 49-calc-wp-plan.js  (Round 9; helper module: no page in window.WTS_calcRegistry — the page part is 49-calc-wp-planui.js on Well
+// Performance step ③, the 3D view 49-calc-wp-plan3d.js)
+// -----------------------------------------------------------------------------
+// Release 5.4, lane 5.4/L1 — the well path planner engine (docs/V5X-PLAN.md section 5.4 §2–§6; Wave-0 corrections W0-C1 … C7 in §15;
+// fixture tests/_v5x-54-shapes.js VERSION v5x-54-1). Field units: ft, degrees, °/100 ft, psi. Pure: no DOM, storage, timers or wrapping;
+// every result {ok, errors[], warnings[{code, msg, sev}]}; nothing throws on user data.
+//
+// GEOMETRY (D17 row well:planGeometry, pinned — closed-form geometry, PL-F1…F4 and F6 reproduced by WTS_wellbore.surveyMC to ±0.01 ft). Every
+// minimum-curvature step uses the helpers of 48-calc-wellbore.js (WTS_wellbore.mc = tan / dogleg / arc / angles, the functions surveyMC
+// uses), and the design's row list is evaluated by WTS_wellbore.surveyMC itself, so the plan, the adopted survey and the solve share one
+// geometry. Vectors are [N, E, TVD] (TVD down); R = 18,000 / (π·DLS) ft.
+//   hold      len | toMd | toTvd (toTvd: TVD_UNREACHED when the hold is horizontal / climbing or the TVD is above the start)
+//   curve     {dls, tf, len}: constant toolface τ from the high side, t1 = cos β·t0 + sin β·(cos τ·h + sin τ·l) (toolfaceStep); a start
+//             inclination below 0.5° reads τ as the azimuth of the build; {dls, toInc, toAzi}: the dogleg to the end angles at the DLS
+//   toTarget  a = d·t0, b = |d − a·t0|, n = (d − a·t0)/b (b = 0 → hold); solveTangent: L² = (b − R)² + a² − R², θ = atan2(b − R, a) +
+//             atan2(R, L); turn θ toward n, then hold L. L² < 0 → TARGET_INSIDE_TURN with dlsMin = 18000·2b/(π(a² + b²))
+//   sTarget   in the vertical plane of the start and the target (a start tangent out of it → NOT_IN_PLANE): C1 = P0 + R1·n(θ0),
+//             C2 = T − R2·n(θf), n(θ) = (cos θ, −sin θ) in (H, V); solveTangent2: L² = |v|² − (R1 + R2)², θ = atan2(v_H, v_V) +
+//             atan2(R1 + R2, L); build θ0 → θ, hold L, drop θ → θf (= incEnd)
+// RULE T1 (tie-in): tie.fromSurveyMd = m → the survey rows with md < m (verbatim), the station at m from surveyMC(survey).at(m) (the same arc),
+//   then the plan rows; m beyond the survey TD → TIE_BELOW_SURVEY ✗; an [md, tvd] survey has no azimuth (TVD_SURVEY ✗). A surface tie
+//   {md 0, inc, azi} starts the rows at [0, inc, azi], so surveyMC adds no tie-in.
+// RULE V1 (vertical reference): z = TVD − Z_d, Z_d = 0 on an MSL datum, else plan.slot.datumElev_ft; datumCheck(M) gives DATUM_MISMATCH ✗
+//   (an elevation ≠ 0 on MSL), NO_DATUM (RKB / GL with no elevation) and DATUM_CHANGED ⚠ (the page datum differs from plan.datumAt).
+//
+// UNCERTAINTY and SEPARATION (D17 rows well:posUncertainty and well:separationFactor, pending → provisional — not verified against a published
+// example; off by default, no coefficient defaults, owner item P-O2: Wolff and de Wardt, "Borehole Position Uncertainty – Analysis of Measuring
+// Methods and Derivation of Systematic Error Model", 1981 — reference pending). Reduced systematic model with user-entered coefficients:
+// h = (cos I cos A, cos I sin A, −sin I), l = (−sin A, cos A, 0) (at I = 0 A = the tie azimuth), per interval j (mid-interval direction):
+// e_h = Σ ΔL·δm·h, e_l = Σ ΔL·δm·l, e_A = Σ ΔL·δA·sin I·l, e_D = ε·(P − P0); C = σs²(n̂n̂ᵀ + êêᵀ) + Σ e eᵀ; horizontal ellipse semi-axes k·√λ.
+// SF = D / (r_ref + r_off), r = k·√(uᵀ C u), u = the unit centre-to-centre vector at the closest approach (golden-section search on the
+// offset track after a coarse station scan). Bands SF < 1.0 ✗, < sfWarn (1.5) ⚠ are an assumption (P-O8). "screening, not an
+// anti-collision approval". An offset without uncertainty inputs uses this well's coefficients (UNC_FROM_REF, P-O10).
+// BENDING: no own D17 row — bendingAt delegates to WTS_wp_integrity.bendingStress (5.2 integrity.bending, σ_b = 218.166·OD·DLS, XR-2).
+//
+// PUBLIC window.WTS_wp_plan (frozen names §3.2; extra helpers marked +)
+//   design(plan, o?)            o = {survey, step, dlsMax, dlsEquip, equip:[{md, label}], vsAzi, datum} → {ok, legs, keyRows, rows, planFromIdx,
+//                               mc, targets, checks, tdMd, tdTvd, maxDls, vsAzi, warnings, errors}
+//   templates.buildHold / sWell, solveTangent(a, b, R), solveTangent2(v, R1, R2), toolfaceStep(inc, azi, tf, dogleg)
+//   uncertainty(rows, unc), separation(ref, offsets, o), offsets(o), job(o), adoptRows(D, o), doglegAt(M, md), bendingAt(M, md, od_in)
+//   + reference(M, o)          the planned (or surveyed) well as a track for separation
+//   + datumCheck(M)            rule V1 against the live datum → {ok, Zd, codes[]}
+//   + planOptions(M)           M.planOpts with the defaults for blanks
+//   METHODS                     the three D17 rows (W0-C1: the same rows sit in WTS_wp_vlp.METHOD_TABLE, which the register collects)
+// =============================================================================
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wp_plan', VERSION = '1.0.0';
+    var PROVISIONAL = 'provisional — not verified against a published example';
+    var SCREENING = 'screening, not an anti-collision approval';
+    var UNC_FROM_REF_LABEL = 'offset uncertainty taken from this well\'s inputs';
+    var DEG = Math.PI / 180, HIGH_DLS = 10, MAX_LEGS = 20, MAX_SURVEY = 2000, VERT_INC = 0.5, SF_FAIL = 1.0;
+    var OPT_DEF = { step: 100, dlsMax: HIGH_DLS, dlsEquip: null, vsAzi: null, unc: false, allWells: false, sfWarn: 1.5, od: null };
+
+    function _fin(v) { return typeof v === 'number' && isFinite(v); }
+    function _num(v) {
+        if (typeof v === 'number') return isFinite(v) ? v : null;
+        if (typeof v === 'string' && v.trim() !== '') { var x = +v; return isFinite(x) ? x : null; }
+        return null;
+    }
+    function _w(code, msg, sev) { return { code: code, msg: String(msg).slice(0, 299), sev: sev || 'warn' }; }
+    function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+    function _fail(code, msg, extra) { var r = { ok: false, code: code, errors: [msg], warnings: [] }; if (extra) Object.keys(extra).forEach(function (k) { r[k] = extra[k]; }); return r; }
+    function _WB() { var W = G.WTS_wellbore; return (W && W.mc && typeof W.surveyMC === 'function') ? W : null; }
+    function _f(v, d) { return _fin(v) ? v.toFixed(d == null ? 0 : d) : '—'; }
+    function Rof(dls) { return 18000 / (Math.PI * dls); }
+    function _dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function _sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+    function _add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+    function _sc(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+    function _len(a) { return Math.sqrt(_dot(a, a)); }
+    function _azi(v) { return ((v % 360) + 360) % 360; }
+    function _hVec(inc, azi) { var i = inc * DEG, a = azi * DEG; return [Math.cos(i) * Math.cos(a), Math.cos(i) * Math.sin(a), -Math.sin(i)]; }
+    function _lVec(azi) { var a = azi * DEG; return [-Math.sin(a), Math.cos(a), 0]; }
+    function _opt(v, def, lo, hi) { var x = _num(v); if (!_fin(x)) return def; if (lo != null && x < lo) return lo; if (hi != null && x > hi) return hi; return x; }
+
+    // ── closed forms ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // solveTangent: a circle of radius R tangent to t0 at the start (centre R·n) and a straight line to a point at a along t0 and b along n
+    function solveTangent(a, b, R) {
+        a = _num(a); b = _num(b); R = _num(R);
+        if (!_fin(a) || !_fin(b) || !_fin(R) || R <= 0 || b < 0) return _fail('BAD_INPUT', 'solveTangent needs numbers a, b ≥ 0 and R > 0');
+        var L2 = (b - R) * (b - R) + a * a - R * R;
+        if (L2 < 0) {
+            var den = Math.PI * (a * a + b * b);
+            return { ok: false, code: 'TARGET_INSIDE_TURN', L2: L2, dlsMin: den > 0 ? 18000 * 2 * b / den : null, Rmax: b > 0 ? (a * a + b * b) / (2 * b) : null,
+                     errors: ['the target lies inside the turning circle: a curve of this radius cannot reach it'], warnings: [] };
+        }
+        var L = Math.sqrt(L2), g = Math.atan2(b - R, a), th = g + Math.atan2(R, L);
+        return { ok: true, L2: L2, L: L, gamma: g, theta: th, gammaDeg: g / DEG, thetaDeg: th / DEG, curveLen: th * R, errors: [], warnings: [] };
+    }
+    // solveTangent2: the internal tangent between the build circle (centre C1, R1) and the drop circle (centre C2, R2); v = C2 − C1 as [H, V]
+    function solveTangent2(v, R1, R2) {
+        var vh = _num(v && v[0]), vv = _num(v && v[1]); R1 = _num(R1); R2 = _num(R2);
+        if (!_fin(vh) || !_fin(vv) || !_fin(R1) || !_fin(R2) || R1 <= 0 || R2 <= 0) return _fail('BAD_INPUT', 'solveTangent2 needs v = [H, V] and R1, R2 > 0');
+        var v2 = vh * vh + vv * vv, s = R1 + R2, L2 = v2 - s * s;
+        if (L2 < 0) return { ok: false, code: 'TARGET_INSIDE_TURN', v2: v2, L2: L2, errors: ['the build and drop circles overlap: the target is too close for these rates'], warnings: [] };
+        var L = Math.sqrt(L2), g = Math.atan2(vh, vv), th = g + Math.atan2(s, L);
+        return { ok: true, v2: v2, vAbs: Math.sqrt(v2), L2: L2, L: L, gamma: g, theta: th, gammaDeg: g / DEG, thetaDeg: th / DEG, errors: [], warnings: [] };
+    }
+    // the unit normal of a constant-toolface turn: τ from the high side; below 0.5° inclination τ is the azimuth of the build
+    function _normal(inc, azi, tf, t0) {
+        var n;
+        if (inc < VERT_INC) {
+            var a = tf * DEG, hz = [Math.cos(a), Math.sin(a), 0], d = _dot(hz, t0);
+            n = _sub(hz, _sc(t0, d)); var ln = _len(n); n = ln > 1e-12 ? _sc(n, 1 / ln) : hz;
+        } else {
+            var h = _hVec(inc, azi), l = _lVec(azi), c = Math.cos(tf * DEG), s = Math.sin(tf * DEG);
+            n = [c * h[0] + s * l[0], c * h[1] + s * l[1], c * h[2] + s * l[2]];
+        }
+        return n;
+    }
+    function _toolface(inc, azi, n) {
+        if (inc < VERT_INC) return _azi(Math.atan2(n[1], n[0]) / DEG);
+        return Math.atan2(_dot(n, _lVec(azi)), _dot(n, _hVec(inc, azi))) / DEG;
+    }
+    function toolfaceStep(inc, azi, tf, dogleg) {
+        var WB = _WB(); inc = _num(inc); azi = _num(azi); tf = _num(tf); dogleg = _num(dogleg);
+        if (!WB) return _fail('MISSING_ENGINE', 'WTS_wellbore (minimum curvature) is not loaded');
+        if (!_fin(inc) || !_fin(azi) || !_fin(tf) || !_fin(dogleg) || inc < 0 || inc > 180) return _fail('BAD_INPUT', 'toolfaceStep needs inc 0–180°, azi, tf and dogleg in degrees');
+        var t0 = WB.mc.tan(inc, azi), n = _normal(inc, azi, tf, t0), b = dogleg * DEG;
+        var t1 = [Math.cos(b) * t0[0] + Math.sin(b) * n[0], Math.cos(b) * t0[1] + Math.sin(b) * n[1], Math.cos(b) * t0[2] + Math.sin(b) * n[2]];
+        var ang = WB.mc.angles(t1);
+        return { ok: true, inc: ang.inc, azi: ang.inc < 1e-9 ? _azi(azi) : ang.azi, normal: n, errors: [], warnings: [] };
+    }
+
+    // ── design ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _targetsById(plan) { var m = {}; (Array.isArray(plan.targets) ? plan.targets : []).forEach(function (t) { if (_isObj(t) && typeof t.id === 'string') m[t.id] = t; }); return m; }
+    function _tPos(t) { return [_num(t.n_ft), _num(t.e_ft), _num(t.tvd_ft)]; }
+    function _rowsMc(rows) { return Array.isArray(rows) && rows.length && rows.every(function (r) { return Array.isArray(r) && r.length >= 3 && _fin(_num(r[0])) && _fin(_num(r[1])) && _fin(_num(r[2])); }); }
+
+    function design(plan, o) {
+        o = o || {};
+        var WB = _WB();
+        if (!WB) return _fail('MISSING_ENGINE', 'WTS_wellbore (minimum curvature) is not loaded');
+        if (!_isObj(plan)) return _fail('NO_PLAN', 'there is no plan to design');
+        var errors = [], warnings = [], checks = [], legsOut = [], pieces = [];
+        var step = _opt(o.step, OPT_DEF.step, 10, 5000), dlsMax = _opt(o.dlsMax, OPT_DEF.dlsMax, 0.01, 100);
+        var dlsEquip = _num(o.dlsEquip); if (!_fin(dlsEquip) || dlsEquip <= 0) dlsEquip = null;
+        var TG = _targetsById(plan), legsIn = Array.isArray(plan.legs) ? plan.legs.slice(0, MAX_LEGS) : [];
+        if (Array.isArray(plan.legs) && plan.legs.length > MAX_LEGS) warnings.push(_w('LEGS_CAPPED', 'only the first ' + MAX_LEGS + ' legs are designed'));
+        // ── the tie (rule T1)
+        var tie = _isObj(plan.tie) ? plan.tie : { md: 0, inc: 0, azi: 0 }, above = [], tieRow, sv = Array.isArray(o.survey) ? o.survey : [];
+        var fromMd = _num(tie.fromSurveyMd);
+        if (_fin(fromMd)) {
+            if (!sv.length) return _res(false, 'TIE_BELOW_SURVEY', [_chk('TIE_BELOW_SURVEY', fromMd, fromMd, fromMd, 0, 'there is no survey to tie in to')]);
+            if (!_rowsMc(sv)) return _res(false, 'TVD_SURVEY', [], ['the survey is MD·TVD (no azimuth): the plan cannot be tied in to it — enter MD·Inc·Azi or tie in at the surface']);
+            var smc = WB.surveyMC(sv.map(function (r) { return [+r[0], +r[1], +r[2]]; }));
+            if (!smc.ok) return _res(false, 'NO_SURVEY', [], ['the survey has no usable row']);
+            if (fromMd > smc.tdMd + 1e-6 || fromMd < 0) return _res(false, 'TIE_BELOW_SURVEY', [_chk('TIE_BELOW_SURVEY', fromMd, fromMd, fromMd, smc.tdMd, 'the tie-in MD ' + _f(fromMd) + ' ft is below the survey TD ' + _f(smc.tdMd) + ' ft')]);
+            sv.forEach(function (r) { if (+r[0] < fromMd - 1e-9) above.push([+r[0], +r[1], +r[2]]); });
+            var ts = smc.at(fromMd);
+            tieRow = [fromMd, ts.inc, ts.inc < 1e-9 ? (above.length ? above[above.length - 1][2] : 0) : ts.azi];
+        } else {
+            var tmd = _num(tie.md), tinc = _num(tie.inc), tazi = _num(tie.azi);
+            tmd = _fin(tmd) && tmd > 0 ? tmd : 0; tinc = _fin(tinc) && tinc >= 0 && tinc <= 180 ? tinc : 0; tazi = _fin(tazi) ? _azi(tazi) : 0;
+            if (tmd > 0) above.push([0, 0, tazi]);
+            tieRow = [tmd, tinc, tazi];
+        }
+        // the start state: the end of the surveyMC of the rows up to the tie (positions are surveyMC's own)
+        var pre = WB.surveyMC(above.concat([tieRow])), s0 = pre.stations[pre.stations.length - 1];
+        var S = { md: tieRow[0], p: [s0.n, s0.e, s0.tvd], inc: tieRow[1], azi: tieRow[2] };
+        var fatal = null;
+        function piece(kind, i, leg, inc1, azi1, len, extra) {
+            if (!(len > 1e-9)) return;
+            var t0 = WB.mc.tan(S.inc, S.azi), t1 = WB.mc.tan(inc1, azi1), b = WB.mc.dogleg(S.inc, S.azi, inc1, azi1), a = WB.mc.arc(t0, t1, b, len, 1);
+            var pc = { i: i, type: kind, leg: leg, md0: S.md, md1: S.md + len, len: len, inc0: S.inc, azi0: S.azi, inc1: inc1, azi1: azi1, dogleg: b / DEG, dls: b / DEG / len * 100,
+                       tf: null, p0: S.p.slice(), p1: _add(S.p, a.d), t0: t0, t1: t1, b: b };
+            if (b > 1e-12) { var n = _sc(_sub(t1, _sc(t0, Math.cos(b))), 1 / Math.sin(b)); pc.tf = _toolface(S.inc, S.azi, n); }
+            if (extra) Object.keys(extra).forEach(function (k) { pc[k] = extra[k]; });
+            pieces.push(pc);
+            S = { md: pc.md1, p: pc.p1, inc: inc1, azi: inc1 < 1e-9 ? S.azi : azi1 };
+        }
+        // a constant-toolface arc in the plane (t0, n) through β degrees: split into sub-arcs of ≤ 90° so that each piece's dogleg (taken from its end
+        // tangents, never above 180°) is the true turn — a turn of 180° or more stays exact
+        function planeArc(kind, i, leg, n, beta, dls, extra) {
+            var t0 = WB.mc.tan(S.inc, S.azi), m = Math.max(1, Math.ceil(beta / 90 - 1e-9)), len = beta / dls * 100;
+            for (var k = 1; k <= m; k++) {
+                var b = beta * k / m * DEG, tk = [Math.cos(b) * t0[0] + Math.sin(b) * n[0], Math.cos(b) * t0[1] + Math.sin(b) * n[1], Math.cos(b) * t0[2] + Math.sin(b) * n[2]];
+                var ang = WB.mc.angles(tk);
+                piece(kind, i, leg, ang.inc, ang.inc < 1e-9 ? S.azi : ang.azi, len / m, extra);
+            }
+        }
+        legsIn.forEach(function (L, i) {
+            if (fatal || !_isObj(L)) return;
+            var t0 = WB.mc.tan(S.inc, S.azi);
+            if (L.type === 'hold') {
+                var len = _num(L.len), toMd = _num(L.toMd), toTvd = _num(L.toTvd), ln = null;
+                if (_fin(len)) ln = len;
+                else if (_fin(toMd)) ln = toMd - S.md;
+                else if (_fin(toTvd)) {
+                    var c = t0[2];
+                    if (c <= 1e-9 || toTvd < S.p[2] - 1e-9) { checks.push(_chk('TVD_UNREACHED', S.md, S.md, toTvd, S.p[2], 'leg ' + (i + 1) + ': the hold at ' + _f(S.inc, 1) + '° cannot reach TVD ' + _f(toTvd) + ' ft', 'error')); fatal = 'TVD_UNREACHED'; return; }
+                    ln = (toTvd - S.p[2]) / c;
+                }
+                if (!_fin(ln) || ln < -1e-9) { errors.push('leg ' + (i + 1) + ': the hold ends above its start (MD ' + _f(S.md) + ' ft)'); fatal = 'BAD_LEG'; return; }
+                piece('hold', i, 'hold', S.inc, S.azi, ln);
+            } else if (L.type === 'curve') {
+                var dls = _num(L.dls);
+                if (!_fin(dls) || dls <= 0) { errors.push('leg ' + (i + 1) + ': a curve needs a DLS > 0'); fatal = 'BAD_LEG'; return; }
+                if (_fin(_num(L.toInc)) && _fin(_num(L.toAzi))) {
+                    var ti = _num(L.toInc), ta = _azi(_num(L.toAzi)), dg = WB.mc.dogleg(S.inc, S.azi, ti, ta) / DEG;
+                    if (dg < 1e-9) { warnings.push(_w('ZERO_CURVE', 'leg ' + (i + 1) + ': the curve already starts at its end angles')); return; }
+                    piece('curve', i, 'curve', ti, ta, dg / dls * 100);
+                } else {
+                    var cl = _num(L.len), tfv = _num(L.tf);
+                    if (!_fin(cl) || cl <= 0 || !_fin(tfv)) { errors.push('leg ' + (i + 1) + ': a curve needs toolface and length, or end inclination and azimuth'); fatal = 'BAD_LEG'; return; }
+                    var nrm = _normal(S.inc, S.azi, tfv, t0), bt = dls * cl / 100;
+                    if (bt >= 180) warnings.push(_w('LARGE_TURN', 'leg ' + (i + 1) + ': the curve turns through ' + _f(bt, 0) + '° (a loop)'));
+                    planeArc('curve', i, 'curve', nrm, bt, dls);
+                }
+            } else if (L.type === 'toTarget') {
+                var T = TG[L.target], d1 = _num(L.dls);
+                if (!T) { errors.push('leg ' + (i + 1) + ': target ' + L.target + ' is not in the target list'); fatal = 'NO_TARGET'; return; }
+                if (!_fin(d1) || d1 <= 0) { errors.push('leg ' + (i + 1) + ': toTarget needs a DLS > 0'); fatal = 'BAD_LEG'; return; }
+                var d = _sub(_tPos(T), S.p), a = _dot(d, t0), w = _sub(d, _sc(t0, a)), b = _len(w);
+                if (b < 1e-6) {
+                    if (a > 1e-9) piece('hold', i, 'toTarget', S.inc, S.azi, a, { target: T.id });
+                    else { var cb = _chk('TARGET_MISSED', S.md, S.md, a, 0, 'leg ' + (i + 1) + ': target ' + T.id + ' lies behind the start of the leg', 'error'); cb.kind = 'behind'; checks.push(cb); fatal = 'TARGET_MISSED'; }
+                    return;
+                }
+                var n = _sc(w, 1 / b), R = Rof(d1), sol = solveTangent(a, b, R);
+                if (!sol.ok) {
+                    checks.push(_chk('TARGET_INSIDE_TURN', S.md, S.md, sol.dlsMin, d1, 'leg ' + (i + 1) + ': target ' + T.id + ' lies inside the turn at ' + _f(d1, 2) + '°/100 ft — at least ' + _f(sol.dlsMin, 2) + '°/100 ft is needed', 'error'));
+                    fatal = 'TARGET_INSIDE_TURN'; return;
+                }
+                var th = sol.theta; if (th < 0) th += 2 * Math.PI;
+                if (th > Math.PI) {
+                    // the target lies behind the start: only a turn of more than 180° (a loop) reaches it — refused, not designed
+                    var ct = _chk('TARGET_MISSED', S.md, S.md, th / DEG, 180, 'leg ' + (i + 1) + ': target ' + T.id + ' lies behind the start — a turn of ' + _f(th / DEG, 0) + '° would be needed', 'error');
+                    ct.kind = 'turn'; checks.push(ct);   // value = the turn in degrees, not a miss distance (5.4 integration, review)
+                    fatal = 'TARGET_MISSED'; return;
+                }
+                planeArc('curve', i, 'toTarget', n, th / DEG, d1, { target: T.id });
+                piece('hold', i, 'toTarget', S.inc, S.azi, sol.L, { target: T.id });
+            } else if (L.type === 'sTarget') {
+                var T2 = TG[L.target], dA = _num(L.dls), dB = _num(L.dropDls), ie = _num(L.incEnd); if (!_fin(ie)) ie = 0;
+                if (!T2) { errors.push('leg ' + (i + 1) + ': target ' + L.target + ' is not in the target list'); fatal = 'NO_TARGET'; return; }
+                if (!_fin(dA) || dA <= 0 || !_fin(dB) || dB <= 0 || ie < 0 || ie >= 90) { errors.push('leg ' + (i + 1) + ': sTarget needs build and drop DLS > 0 and an end inclination 0–90°'); fatal = 'BAD_LEG'; return; }
+                var P = _tPos(T2), dn = P[0] - S.p[0], de = P[1] - S.p[1], Hd = Math.sqrt(dn * dn + de * de), dV = P[2] - S.p[2];
+                var alpha = Hd > 1e-9 ? _azi(Math.atan2(de, dn) / DEG) : S.azi, th0 = S.inc;
+                if (S.inc >= VERT_INC) {
+                    var u = [Math.cos(alpha * DEG), Math.sin(alpha * DEG)], th2 = [t0[0], t0[1]], lh = Math.sqrt(th2[0] * th2[0] + th2[1] * th2[1]);
+                    var cr = (th2[0] * u[1] - th2[1] * u[0]) / lh, dt = (th2[0] * u[0] + th2[1] * u[1]) / lh;
+                    if (Math.abs(cr) > Math.sin(VERT_INC * DEG) || dt < 0 || Hd < 1e-9) {
+                        checks.push(_chk('NOT_IN_PLANE', S.md, S.md, S.azi, alpha, 'leg ' + (i + 1) + ': the start (azimuth ' + _f(S.azi, 1) + '°) is not in the vertical plane of target ' + T2.id + ' (' + _f(alpha, 1) + '°) — use toTarget or a turn first', 'error'));
+                        fatal = 'NOT_IN_PLANE'; return;
+                    }
+                }
+                var R1 = Rof(dA), R2 = Rof(dB), nr = function (t) { return [Math.cos(t * DEG), -Math.sin(t * DEG)]; };
+                var n0 = nr(th0), nf = nr(ie), C1 = [R1 * n0[0], R1 * n0[1]], C2 = [Hd - R2 * nf[0], dV - R2 * nf[1]], v = [C2[0] - C1[0], C2[1] - C1[1]];
+                var s2 = solveTangent2(v, R1, R2);
+                if (!s2.ok) {
+                    checks.push(_chk('TARGET_INSIDE_TURN', S.md, S.md, null, dA, 'leg ' + (i + 1) + ': target ' + T2.id + ' is too close for the build ' + _f(dA, 2) + ' and drop ' + _f(dB, 2) + '°/100 ft (the circles overlap)', 'error'));
+                    fatal = 'TARGET_INSIDE_TURN'; return;
+                }
+                var thd = s2.thetaDeg;
+                if (thd < th0 - 1e-9 || thd < ie - 1e-9 || thd >= 180) {
+                    checks.push(_chk('TARGET_INSIDE_TURN', S.md, S.md, thd, th0, 'leg ' + (i + 1) + ': the S-well to target ' + T2.id + ' would need a hold at ' + _f(thd, 2) + '°, below the start or end inclination', 'error'));
+                    fatal = 'TARGET_INSIDE_TURN'; return;
+                }
+                piece('curve', i, 'sTarget', thd, alpha, (thd - th0) / dA * 100, { target: T2.id });
+                piece('hold', i, 'sTarget', S.inc, S.azi, s2.L, { target: T2.id });
+                piece('curve', i, 'sTarget', ie, alpha, (thd - ie) / dB * 100, { target: T2.id });
+            } else { errors.push('leg ' + (i + 1) + ': unknown leg type'); fatal = 'BAD_LEG'; }
+        });
+        return _finish();
+
+        function _chk(code, md0, md1, value, limit, msg, sev) { return { code: code, md0: md0, md1: md1, value: value, limit: limit, sev: sev || 'error', msg: msg }; }
+        function _res(ok, code, chk, errs) {
+            return { ok: ok, code: code, legs: [], keyRows: [], rows: [], planFromIdx: 0, mc: null, targets: [], checks: chk || [], tdMd: null, tdTvd: null, maxDls: 0, vsAzi: null,
+                     warnings: warnings, errors: (errs || []).concat(chk && chk.length ? chk.map(function (c) { return c.msg; }) : []), provisional: false };
+        }
+        function _finish() {
+            // rows: the survey part above the tie (verbatim), the tie row, then each piece at the station spacing (global multiples of step) and its end
+            var rows = above.map(function (r) { return r.slice(); }), planFromIdx = rows.length, keyRows = [tieRow.slice()];
+            rows.push(tieRow.slice());
+            pieces.forEach(function (pc) {
+                var k0 = Math.floor(pc.md0 / step + 1e-9) + 1;
+                for (var m = k0 * step; m < pc.md1 - 1e-6; m += step) {
+                    var a = WB.mc.arc(pc.t0, pc.t1, pc.b, pc.len, (m - pc.md0) / pc.len), ang = WB.mc.angles(a.t);
+                    rows.push([m, ang.inc, ang.inc < 1e-9 ? pc.azi0 : ang.azi]);
+                }
+                rows.push([pc.md1, pc.inc1, pc.azi1]);
+                keyRows.push([pc.md1, pc.inc1, pc.azi1]);
+            });
+            // vertical plan rows carry the azimuth of the next inclined row (the build azimuth; no effect on minimum curvature)
+            [rows, keyRows].forEach(function (rr, which) {
+                var from = which === 0 ? planFromIdx : 0, nextAzi = null;
+                for (var j = rr.length - 1; j >= from; j--) { if (rr[j][1] > 1e-9) nextAzi = rr[j][2]; else if (nextAzi != null) rr[j][2] = nextAzi; }
+            });
+            var mc = WB.surveyMC(rows), vsAzi = _num(o.vsAzi), tgts = (Array.isArray(plan.targets) ? plan.targets : []).filter(_isObj);
+            if (!_fin(vsAzi)) {
+                var lt = tgts.length ? tgts[tgts.length - 1] : null, ln = lt ? _tPos(lt) : null;
+                if (ln && (Math.abs(ln[0]) + Math.abs(ln[1]) > 1e-9)) vsAzi = _azi(Math.atan2(ln[1], ln[0]) / DEG);
+                else if (mc.ok) { var z = mc.stations[mc.stations.length - 1]; vsAzi = z.dep > 1e-6 ? _azi(Math.atan2(z.e, z.n) / DEG) : 0; }
+                else vsAzi = 0;
+            } else vsAzi = _azi(vsAzi);
+            var cv = Math.cos(vsAzi * DEG), sv2 = Math.sin(vsAzi * DEG), maxDls = 0;
+            pieces.forEach(function (pc) {
+                var o2 = { i: pc.i, type: pc.type, leg: pc.leg, md0: pc.md0, md1: pc.md1, len: pc.len, inc0: pc.inc0, azi0: pc.azi0, inc1: pc.inc1, azi1: pc.azi1, dogleg: pc.dogleg, dls: pc.dls,
+                           tf: pc.tf, tvd1: pc.p1[2], n1: pc.p1[0], e1: pc.p1[1], vs1: pc.p1[0] * cv + pc.p1[1] * sv2 };
+                if (pc.target) o2.target = pc.target;
+                legsOut.push(o2);
+                if (pc.dls > maxDls) maxDls = pc.dls;
+                if (pc.dls > dlsMax * (1 + 1e-9) + 1e-9) checks.push(_chk('DLS_OVER', pc.md0, pc.md1, pc.dls, dlsMax, 'DLS ' + _f(pc.dls, 2) + '°/100 ft between ' + _f(pc.md0) + ' and ' + _f(pc.md1) + ' ft MD is above the limit ' + _f(dlsMax, 2), 'warn'));
+                if (dlsEquip != null && pc.dls > dlsEquip * (1 + 1e-9) + 1e-9) (Array.isArray(o.equip) ? o.equip : []).forEach(function (q) {
+                    var qm = _num(q && q.md);
+                    if (_fin(qm) && qm >= pc.md0 - 1e-6 && qm <= pc.md1 + 1e-6) {
+                        var c = _chk('DLS_EQUIP', pc.md0, pc.md1, pc.dls, dlsEquip, (q.label ? String(q.label).slice(0, 40) : 'equipment') + ' at ' + _f(qm) + ' ft MD sits in a ' + _f(pc.dls, 2) + '°/100 ft section (limit ' + _f(dlsEquip, 2) + ')', 'warn');
+                        c.md = qm; c.label = q.label ? String(q.label).slice(0, 40) : ''; checks.push(c);
+                    }
+                });
+            });
+            // targets: the closest approach of the designed path (surveyMC of the rows), hit within max(r, 0.5 ft)
+            var tOut = [];
+            if (mc.ok && !fatal) tgts.forEach(function (t) {
+                var P = _tPos(t); if (!P.every(_fin)) return;
+                var c = _closest(mc, P, 0, mc.tdMd), r = Math.max(_num(t.r_ft) || 0, 0.5), inside = c.d <= r + 1e-9;
+                tOut.push({ id: t.id, hitMd: c.md, miss_ft: c.d, inside: inside });
+                if (!inside) checks.push(_chk('TARGET_MISSED', c.md, c.md, c.d, r, 'target ' + t.id + ' is missed by ' + _f(c.d, 1) + ' ft (radius ' + _f(r, 1) + ' ft)', 'error'));
+            });
+            // datum (rule V1): the plan's entry datum against the page's (o.datum = {datum, datumOffset_ft})
+            if (_isObj(o.datum) && _isObj(plan.datumAt) && (o.datum.datum !== plan.datumAt.datum || (_num(o.datum.datumOffset_ft) || 0) !== (_num(plan.datumAt.datumOffset_ft) || 0)))
+                warnings.push(_w('DATUM_CHANGED', 'targets were entered below ' + plan.datumAt.datum + ' — the well datum is now ' + o.datum.datum));
+            var hard = checks.filter(function (c) { return c.sev === 'error'; });
+            var last = mc.ok ? mc.stations[mc.stations.length - 1] : null;
+            return { ok: !fatal && !errors.length && mc.ok && !hard.length, code: fatal || (errors.length ? 'BAD_LEG' : (hard.length ? hard[0].code : null)),
+                     legs: legsOut, keyRows: keyRows, rows: rows, planFromIdx: planFromIdx, mc: mc.ok ? mc : null, targets: tOut, checks: checks,
+                     tdMd: last ? last.md : null, tdTvd: last ? last.tvd : null, maxDls: maxDls, vsAzi: vsAzi, step: step, dlsMax: dlsMax,
+                     warnings: warnings, errors: errors.concat(fatal ? checks.filter(function (c) { return c.code === fatal; }).map(function (c) { return c.msg; }) : []), provisional: false };
+        }
+    }
+    // closest point of a surveyMC track to P on [m0, m1]: coarse scan on the stations (and every 50 ft), golden-section in the bracket
+    function _closest(mc, P, m0, m1) {
+        var mds = [], st = mc.stations;
+        for (var i = 0; i < st.length; i++) if (st[i].md >= m0 - 1e-9 && st[i].md <= m1 + 1e-9) mds.push(st[i].md);
+        var fine = []; mds.forEach(function (m, j) { fine.push(m); if (j < mds.length - 1) for (var x = m + 50; x < mds[j + 1] - 1e-6; x += 50) fine.push(x); });
+        if (!fine.length) fine = [m0];
+        var dist = function (m) { var a = mc.at(m), dn = a.n - P[0], de = a.e - P[1], dv = a.tvd - P[2]; return Math.sqrt(dn * dn + de * de + dv * dv); };
+        var bi = 0, bd = Infinity;
+        fine.forEach(function (m, j) { var d = dist(m); if (d < bd) { bd = d; bi = j; } });
+        var lo = fine[Math.max(0, bi - 1)], hi = fine[Math.min(fine.length - 1, bi + 1)];
+        var g = (Math.sqrt(5) - 1) / 2, a = lo, b = hi, c = b - g * (b - a), d = a + g * (b - a), fc = dist(c), fd = dist(d);
+        for (var k = 0; k < 60 && b - a > 1e-4; k++) {
+            if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = dist(c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = dist(d); }
+        }
+        var m = (a + b) / 2, dm = dist(m);
+        if (bd < dm) { m = fine[bi]; dm = bd; }
+        return { md: m, d: dm };
+    }
+
+    // ── templates ──────────────────────────────────────────────────────────────────────────────────────────────────────
+    var templates = {
+        buildHold: function (x) {
+            x = x || {}; var k = _num(x.kopMd), b = _num(x.bur), t = x.target && typeof x.target === 'object' ? x.target.id : x.target;
+            if (!_fin(k) || k < 0 || !_fin(b) || b <= 0 || typeof t !== 'string' || !t) return _fail('BAD_INPUT', 'buildHold needs kopMd ≥ 0, bur > 0 and a target id');
+            return [{ type: 'hold', toMd: k }, { type: 'toTarget', target: t, dls: b }];
+        },
+        sWell: function (x) {
+            x = x || {}; var k = _num(x.kopMd), b = _num(x.bur), dr = _num(x.dropRate), ie = _num(x.incEnd), t = x.target && typeof x.target === 'object' ? x.target.id : x.target;
+            if (!_fin(k) || k < 0 || !_fin(b) || b <= 0 || !_fin(dr) || dr <= 0 || typeof t !== 'string' || !t) return _fail('BAD_INPUT', 'sWell needs kopMd ≥ 0, bur > 0, dropRate > 0 and a target id');
+            return [{ type: 'hold', toMd: k }, { type: 'sTarget', target: t, dls: b, dropDls: dr, incEnd: _fin(ie) ? ie : 0 }];
+        }
+    };
+
+    // ── position uncertainty (provisional, §5) ──────────────────────────────────────────────────────────────────────────
+    function _uncIn(unc) {
+        if (!_isObj(unc)) return null;
+        var u = { sigSurf_ft: _num(unc.sigSurf_ft), misalign_deg: _num(unc.misalign_deg), azi_deg: _num(unc.azi_deg), depthScale: _num(unc.depthScale), k: _num(unc.k) }, missing = [];
+        ['sigSurf_ft', 'misalign_deg', 'azi_deg', 'depthScale'].forEach(function (key) { if (!_fin(u[key]) || u[key] < 0) { if (u[key] != null) missing.push(key); else missing.push(key); u[key] = 0; } });
+        if (!_fin(u.k) || u.k <= 0) return { bad: 'UNC_NO_K' };
+        if (!(u.sigSurf_ft > 0 || u.misalign_deg > 0 || u.azi_deg > 0 || u.depthScale > 0)) return { bad: 'UNC_EMPTY' };
+        u.missing = missing;
+        return u;
+    }
+    // the error model along a track: cumulative error vectors at each station; at(md) interpolates within an interval (mid-interval direction)
+    function _errModel(mc, u) {
+        var WB = _WB(), st = mc.stations, dm = u.misalign_deg * DEG, dA = u.azi_deg * DEG, tieAzi = st[0].azi;
+        var cum = [{ eh: [0, 0, 0], el: [0, 0, 0], ea: [0, 0, 0] }], dirs = [null];
+        for (var j = 1; j < st.length; j++) {
+            var p = st[j - 1], q = st[j], L = q.md - p.md, b = q.dogleg * DEG;
+            var mid = WB.mc.angles(WB.mc.arc(WB.mc.tan(p.inc, p.azi), WB.mc.tan(q.inc, q.azi), b, L, 0.5).t);
+            var I = mid.inc, A = I < 1e-9 ? (p.inc < 1e-9 ? (q.inc < 1e-9 ? tieAzi : q.azi) : p.azi) : mid.azi;
+            var dir = { h: _hVec(I, A), l: _lVec(A), sinI: Math.sin(I * DEG) };
+            dirs.push(dir);
+            var c = cum[j - 1];
+            cum.push({ eh: _add(c.eh, _sc(dir.h, L * dm)), el: _add(c.el, _sc(dir.l, L * dm)), ea: _add(c.ea, _sc(dir.l, L * dA * dir.sinI)) });
+        }
+        var P0 = [st[0].n, st[0].e, st[0].tvd];
+        function errAt(md) {
+            var lo = 0, hi = st.length - 1;
+            if (md >= st[hi].md) lo = hi;
+            else { while (hi - lo > 1) { var m = (lo + hi) >> 1; if (st[m].md <= md) lo = m; else hi = m; } }
+            var c = cum[lo], ex = md - st[lo].md, eh = c.eh, el = c.el, ea = c.ea;
+            if (ex > 1e-12) {
+                var dir = lo + 1 < st.length ? dirs[lo + 1] : { h: _hVec(st[lo].inc, st[lo].azi), l: _lVec(st[lo].azi), sinI: Math.sin(st[lo].inc * DEG) };
+                eh = _add(eh, _sc(dir.h, ex * dm)); el = _add(el, _sc(dir.l, ex * dm)); ea = _add(ea, _sc(dir.l, ex * dA * dir.sinI));
+            }
+            var a = mc.at(md), ed = _sc([a.n - P0[0], a.e - P0[1], a.tvd - P0[2]], u.depthScale);
+            return [eh, el, ea, ed];
+        }
+        function covAt(md) {
+            var E = errAt(md), s2 = u.sigSurf_ft * u.sigSurf_ft, C = [s2, 0, 0, s2, 0, 0];   // nn, ne, nv, ee, ev, vv
+            E.forEach(function (e) { C[0] += e[0] * e[0]; C[1] += e[0] * e[1]; C[2] += e[0] * e[2]; C[3] += e[1] * e[1]; C[4] += e[1] * e[2]; C[5] += e[2] * e[2]; });
+            return C;
+        }
+        return { covAt: covAt, k: u.k };
+    }
+    function _quad(C, v) { return v[0] * v[0] * C[0] + 2 * v[0] * v[1] * C[1] + 2 * v[0] * v[2] * C[2] + v[1] * v[1] * C[3] + 2 * v[1] * v[2] * C[4] + v[2] * v[2] * C[5]; }
+    function _ellipse(C, k) {
+        var a = C[0], b = C[1], d = C[3], tr = (a + d) / 2, df = Math.sqrt(Math.max(0, (a - d) * (a - d) / 4 + b * b)), l1 = tr + df, l2 = Math.max(0, tr - df);
+        var ang = 0.5 * Math.atan2(2 * b, a - d) / DEG;   // major axis from north toward east
+        return { a: k * Math.sqrt(Math.max(0, l1)), b: k * Math.sqrt(l2), angDeg: _azi(ang) % 180 };
+    }
+    function uncertainty(rows, unc) {
+        var WB = _WB();
+        if (!WB) return _fail('MISSING_ENGINE', 'WTS_wellbore (minimum curvature) is not loaded');
+        var u = _uncIn(unc);
+        if (!u) return _fail('UNC_OFF', 'position uncertainty is off (no coefficients entered)');
+        if (u.bad) return _fail(u.bad, u.bad === 'UNC_NO_K' ? 'enter the ellipse factor k (> 0)' : 'enter at least one error coefficient');
+        if (!_rowsMc(rows)) return _fail('NO_SURVEY', 'uncertainty needs MD·Inc·Azi rows');
+        var mc = WB.surveyMC(rows);
+        if (!mc.ok) return _fail('NO_SURVEY', 'the rows have no usable station');
+        var em = _errModel(mc, u), warnings = [_w('PROVISIONAL', 'position uncertainty: ' + PROVISIONAL + ' (reduced systematic model, user coefficients; reference pending)', 'info')];
+        if (u.missing.length) warnings.push(_w('UNC_TERM_OFF', 'no value for ' + u.missing.join(', ') + ' — that term is left out', 'info'));
+        var out = mc.stations.map(function (s) {
+            var C = em.covAt(s.md);
+            return { md: s.md, cov: C, sigma: { n: Math.sqrt(C[0]), e: Math.sqrt(C[3]), v: Math.sqrt(C[5]) }, horiz: _ellipse(C, u.k), provisional: true };
+        });
+        return { ok: true, stations: out, k: u.k, label: PROVISIONAL, provisional: true, verified: false, warnings: warnings, errors: [] };
+    }
+
+    // ── tracks, offsets, separation ─────────────────────────────────────────────────────────────────────────────────────
+    // a track in the project frame: N, E from the slot, z = TVD − Z_d (rule V1)
+    function _track(spec, step) {
+        var WB = _WB(), rows = spec.rows;
+        if (spec.kind === 'vertical') rows = [[0, 0, 0], [spec.depth, 0, 0]];
+        var mc = WB.surveyMC(rows);
+        if (!mc.ok) return null;
+        var sl = spec.slot || { n_ft: 0, e_ft: 0 }, sn = _num(sl.n_ft) || 0, se = _num(sl.e_ft) || 0, zd = _num(spec.Zd) || 0;
+        var mds = [], st = mc.stations;
+        st.forEach(function (s, j) { mds.push(s.md); if (j < st.length - 1) for (var x = (Math.floor(s.md / step + 1e-9) + 1) * step; x < st[j + 1].md - 1e-6; x += step) mds.push(x); });
+        var pts = mds.map(function (m) { var a = mc.at(m); return [sn + a.n, se + a.e, a.tvd - zd]; });
+        return { mc: mc, mds: mds, pts: pts, tdMd: mc.tdMd, pos: function (m) { var a = mc.at(m); return [sn + a.n, se + a.e, a.tvd - zd]; } };
+    }
+    function _closestOn(T, P) {
+        var bi = 0, bd = Infinity, pts = T.pts;
+        for (var j = 0; j < pts.length; j++) { var dn = pts[j][0] - P[0], de = pts[j][1] - P[1], dz = pts[j][2] - P[2], d2 = dn * dn + de * de + dz * dz; if (d2 < bd) { bd = d2; bi = j; } }
+        var lo = T.mds[Math.max(0, bi - 1)], hi = T.mds[Math.min(T.mds.length - 1, bi + 1)];
+        var dist = function (m) { var q = T.pos(m), dn = q[0] - P[0], de = q[1] - P[1], dz = q[2] - P[2]; return dn * dn + de * de + dz * dz; };
+        var g = 0.6180339887498949, a = lo, b = hi, c = b - g * (b - a), d = a + g * (b - a), fc = dist(c), fd = dist(d);
+        for (var k = 0; k < 40 && b - a > 0.05; k++) {   // 0.05 ft in MD: the distance error at the minimum is second order
+            if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = dist(c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = dist(d); }
+        }
+        var m = (a + b) / 2, dm = dist(m);
+        if (bd < dm) { m = T.mds[bi]; dm = bd; }
+        return { md: m, d: Math.sqrt(dm), Q: T.pos(m) };
+    }
+    function separation(ref, offs, o) {
+        o = o || {};
+        var WB = _WB();
+        if (!WB) return _fail('MISSING_ENGINE', 'WTS_wellbore (minimum curvature) is not loaded');
+        if (!_isObj(ref) || !(_rowsMc(ref.rows) || (ref.kind === 'vertical' && _fin(_num(ref.depth))))) return _fail('NO_REFERENCE', 'the reference well has no path');
+        var step = _opt(o.step, OPT_DEF.step, 10, 5000), sfWarn = _opt(o.sfWarn, OPT_DEF.sfWarn, 1, 100), warnings = [];
+        var R = _track(ref, step);
+        if (!R) return _fail('NO_REFERENCE', 'the reference path has no usable station');
+        var uOn = o.unc === true, ru = uOn ? _uncIn(ref.unc) : null;
+        if (uOn && (!ru || ru.bad)) { warnings.push(_w('UNC_INPUTS', 'position uncertainty is on but this well has no usable coefficients (k and at least one term) — centre-to-centre distances only')); uOn = false; }
+        var rem = uOn ? _errModel(R.mc, ru) : null, rows = [], anyRef = false;
+        (Array.isArray(offs) ? offs : []).forEach(function (f) {
+            if (!_isObj(f)) return;
+            if (f.excluded) { rows.push({ id: f.id, name: f.name, excluded: f.excluded, reason: f.reason || '' }); return; }
+            var T = _track(f, step);
+            if (!T) { rows.push({ id: f.id, name: f.name, excluded: 'NO_PATH', reason: 'the offset path has no usable station' }); return; }
+            var ou = null, uncFrom = null, oem = null;
+            if (uOn) {
+                var own = _uncIn(f.unc);
+                if (own && !own.bad) { ou = own; uncFrom = 'own'; } else { ou = ru; uncFrom = 'ref'; anyRef = true; }
+                oem = _errModel(T.mc, ou);
+            }
+            var ladder = [], offAt = [], best = null;
+            var evalAt = function (m, P) {
+                var c = _closestOn(T, P), sf = null;
+                if (uOn) {
+                    var D = c.d, uv = D > 1e-9 ? [(c.Q[0] - P[0]) / D, (c.Q[1] - P[1]) / D, (c.Q[2] - P[2]) / D] : [1, 0, 0];
+                    var rr = rem.k * Math.sqrt(Math.max(0, _quad(rem.covAt(m), uv))), ro = oem.k * Math.sqrt(Math.max(0, _quad(oem.covAt(c.md), uv)));
+                    sf = rr + ro > 1e-9 ? D / (rr + ro) : null;
+                }
+                return [m, c.d, sf, c.md];
+            };
+            R.mds.forEach(function (m, j) { var e = evalAt(m, R.pts[j]); ladder.push([e[0], e[1], e[2]]); offAt.push(e[3]); });
+            // 5.4 integration (review): the reference side is refined too — around every local minimum of the coarse ladder (distance, and the
+            // separation factor when uncertainty is on) a golden-section search on the reference MD (0.01 ft: at a crossing the distance is
+            // V-shaped, so the error is first order); a refined point is kept only when it is strictly lower and is added to the ladder
+            var extra = [];
+            [1, 2].forEach(function (col) {
+                if (col === 2 && !uOn) return;
+                var n = ladder.length, v = function (j) { var x = ladder[j][col]; return x == null ? Infinity : x; };
+                for (var j = 0; j < n; j++) {
+                    var vj = v(j); if (!isFinite(vj)) continue;
+                    var vl = j > 0 ? v(j - 1) : Infinity, vr = j < n - 1 ? v(j + 1) : Infinity;
+                    if (!(vj <= vl && vj <= vr && (vj < vl || vj < vr))) continue;
+                    var lo = ladder[Math.max(0, j - 1)][0], hi = ladder[Math.min(n - 1, j + 1)][0]; if (!(hi - lo > 0.02)) continue;
+                    var fk = function (m) { var e = evalAt(m, R.pos(m)), k = e[col]; return k == null ? Infinity : k; };
+                    var g = 0.6180339887498949, a = lo, b = hi, c = b - g * (b - a), d = a + g * (b - a), fc = fk(c), fd = fk(d);
+                    for (var it = 0; it < 80 && b - a > 0.01; it++) {
+                        if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = fk(c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = fk(d); }
+                    }
+                    var mm = (a + b) / 2, e = evalAt(mm, R.pos(mm)), ke = e[col];
+                    if (ke != null && ke < vj - 1e-9) extra.push(e);
+                }
+            });
+            if (extra.length) {
+                var all = ladder.map(function (x, j) { return [x[0], x[1], x[2], offAt[j]]; }).concat(extra);
+                all.sort(function (p, q) { return p[0] - q[0]; });
+                ladder = []; offAt = [];
+                all.forEach(function (x) { if (ladder.length && Math.abs(ladder[ladder.length - 1][0] - x[0]) < 1e-9) return; ladder.push([x[0], x[1], x[2]]); offAt.push(x[3]); });
+            }
+            ladder.forEach(function (x, j) { var key = uOn ? x[2] : x[1]; if (key != null && (!best || key < best.key)) best = { key: key, md: x[0], off: offAt[j] }; });
+            var cc = Infinity; ladder.forEach(function (x) { if (x[1] < cc) cc = x[1]; });
+            var sfMin = uOn && best ? best.key : null, verdict = sfMin == null ? null : (sfMin < SF_FAIL ? 'fail' : (sfMin < sfWarn ? 'warn' : 'ok'));
+            rows.push({ id: f.id, name: f.name, ccMin_ft: cc, sfMin: sfMin, atMd: best ? best.md : null, offMd: best ? best.off : null, ladder: ladder, uncFrom: uncFrom, verdict: verdict,
+                        label: uncFrom === 'ref' ? UNC_FROM_REF_LABEL : '' });
+        });
+        if (anyRef) warnings.push(_w('UNC_FROM_REF', UNC_FROM_REF_LABEL + ' (no uncertainty inputs stored with that well)'));
+        if (uOn) warnings.push(_w('PROVISIONAL', 'separation factor: ' + PROVISIONAL + '; bands 1.0 / ' + sfWarn + ' are an assumption', 'info'));
+        return { ok: true, rows: rows, unc: uOn, sfWarn: sfWarn, sfFail: SF_FAIL, label: SCREENING, provisional: uOn, warnings: warnings, errors: [] };
+    }
+
+    // rule V1 against the live datum of the page (M.well.datum / datumOffset_ft) and the plan's slot
+    function datumCheck(M) {
+        var codes = [], P = M && M.plan, well = (M && M.well) || {};
+        if (!_isObj(P)) return { ok: true, Zd: well.datum === 'MSL' ? 0 : null, codes: codes, plan: false };
+        var slot = P.slot, el = slot ? _num(slot.datumElev_ft) : null, Zd = null;
+        if (well.datum === 'MSL') {
+            Zd = 0;
+            if (_fin(el) && el !== 0) codes.push(_w('DATUM_MISMATCH', 'the well datum is MSL but the slot gives a datum elevation of ' + el + ' ft — an MSL datum has none', 'error'));
+        } else if (_fin(el)) Zd = el;
+        else codes.push(_w('NO_DATUM', 'the ' + (well.datum || 'RKB') + ' datum has no elevation above MSL in the slot — the well cannot be placed against other wells'));
+        if (_isObj(P.datumAt) && (P.datumAt.datum !== well.datum || (_num(P.datumAt.datumOffset_ft) || 0) !== (_num(well.datumOffset_ft) || 0)))
+            codes.push(_w('DATUM_CHANGED', 'targets were entered below ' + P.datumAt.datum + (P.datumAt.datumOffset_ft ? ' (offset ' + P.datumAt.datumOffset_ft + ' ft)' : '') + '; the well datum is now ' + (well.datum || 'RKB')));
+        return { ok: !codes.some(function (c) { return c.sev === 'error'; }), Zd: Zd, codes: codes, plan: true };
+    }
+    function planOptions(M) {
+        var po = (M && _isObj(M.planOpts)) ? M.planOpts : {}, out = {};
+        Object.keys(OPT_DEF).forEach(function (k) { var v = po[k]; out[k] = (v == null || (typeof v === 'number' && !isFinite(v))) ? OPT_DEF[k] : v; });
+        return out;
+    }
+    function _designM(M, o) {
+        if (!M || !_isObj(M.plan)) return null;
+        var po = planOptions(M);
+        return design(M.plan, { survey: M.well && M.well.survey, step: po.step, dlsMax: po.dlsMax, dlsEquip: po.dlsEquip, vsAzi: po.vsAzi, datum: { datum: M.well.datum, datumOffset_ft: M.well.datumOffset_ft }, equip: o && o.equip });
+    }
+    // the well of the model as a separation track: the designed plan when it designs, else its survey; vertical when it has none
+    function reference(M, o) {
+        o = o || {};
+        if (!M || !M.well) return _fail('NO_MODEL', 'no well model');
+        var P = M.plan, dc = datumCheck(M), D = o.D || null, rows = null, src = null;
+        if (!D && P && Array.isArray(P.legs) && P.legs.length) { D = _designM(M); }
+        if (D && D.ok && D.rows && D.rows.length) { rows = D.rows; src = 'plan'; }
+        else if (_rowsMc(M.well.survey)) { rows = M.well.survey; src = 'survey'; }
+        var out = { ok: true, id: o.id != null ? o.id : null, name: o.name || 'This well', slot: P && P.slot ? P.slot : { n_ft: 0, e_ft: 0, datumElev_ft: null }, Zd: _fin(dc.Zd) ? dc.Zd : 0,
+                    unc: P && P.unc ? P.unc : null, codes: dc.codes, source: src, errors: [], warnings: [] };
+        if (rows) { out.kind = 'mc'; out.rows = rows; }
+        else if (M.well.survey && M.well.survey.length) return _fail('TVD_SURVEY', 'the survey is MD·TVD (no azimuth): separation needs MD·Inc·Azi');
+        else { var dp = _depth(M, D); if (!_fin(dp)) return _fail('NO_DEPTH', 'the well has no survey, plan or depth'); out.kind = 'vertical'; out.depth = dp; }
+        return out;
+    }
+    function _depth(M, D) {
+        var d = null, up = function (v) { v = _num(v); if (_fin(v) && v > 0 && (d == null || v > d)) d = v; };
+        if (D && D.ok) up(D.tdTvd);
+        (M.well.strings || []).forEach(function (s) { up(s && s.botMd); });
+        up(M.well.midPerfMd);
+        return d;
+    }
+    // the offset wells (read only through WTS_wp_batch.sources / readWell); each entry is a track or excluded with a reason
+    function offsets(o) {
+        o = o || {};
+        var B = G.WTS_wp_batch;
+        if (!B || typeof B.sources !== 'function' || typeof B.readWell !== 'function') return _fail('MISSING_ENGINE', 'the multi-well reader is not loaded');
+        var src = B.sources(Array.isArray(o.wells) ? { wells: o.wells } : undefined), list = src.wells || [], warnings = (src.warnings || []).slice();
+        var act = list.filter(function (w) { return w.active; })[0], refId = o.refId != null ? String(o.refId) : (act && act.id != null ? String(act.id) : null);
+        var scope = 'all', pad = null, WS = G.WTS_wells;
+        if (o.allWells !== true) {
+            if (Array.isArray(o.siblings)) { pad = o.siblings.map(String); scope = 'pad'; }
+            else if (refId && WS && typeof WS.siblings === 'function' && typeof WS.list === 'function') {
+                var me = null; try { me = (WS.list() || []).filter(function (x) { return String(x.id) === refId; })[0]; } catch (e) { me = null; }
+                if (me && (me.pad || me.field)) { try { pad = (WS.siblings(refId) || []).map(String); scope = 'pad'; } catch (e) { pad = null; scope = 'all'; } }
+            }
+        }
+        var out = [];
+        list.forEach(function (w) {
+            var id = w.id != null ? String(w.id) : null, base = { id: id, name: w.name };
+            var ex = function (code, msg) { out.push(Object.assign(base, { excluded: code, reason: msg })); };
+            if ((refId != null && id === refId) || (refId == null && w.active)) return ex('SAME_WELL', 'this well');
+            if (pad && pad.indexOf(id) === -1) return ex('OTHER_PAD', 'not on the same pad (tick "all wells" to include it)');
+            var rd = B.readWell(w);
+            if (!rd.ok) return ex('NO_INPUTS', 'no Well Performance inputs in this well');
+            var M = rd.M, P = M.plan;
+            if (!_isObj(P) || !_isObj(P.slot)) return ex('NO_SLOT', 'no slot position entered for this well');
+            var dc = datumCheck(M), bad = dc.codes.filter(function (c) { return c.code === 'DATUM_MISMATCH' || c.code === 'NO_DATUM' || c.code === 'DATUM_CHANGED'; })[0];
+            if (bad) return ex(bad.code, bad.msg);
+            var sv = M.well.survey || [], e = { id: id, name: w.name, slot: P.slot, Zd: dc.Zd, unc: P.unc || null };
+            if (sv.length && !_rowsMc(sv)) return ex('TVD_SURVEY', 'the survey is MD·TVD (no azimuth)');
+            if (sv.length) { e.kind = 'mc'; e.rows = sv; e.source = 'survey'; }
+            else {
+                // 5.4 integration (review, a deviation from §3.2 recorded in §15): a well with no survey but a plan that designs is screened on its
+                // designed path (as reference() does for this well), not as a vertical line; a plan that does not design is excluded, not
+                // screened as vertical
+                var D = (Array.isArray(P.legs) && P.legs.length) ? _designM(M) : null;
+                if (D && D.ok && Array.isArray(D.rows) && D.rows.length) { e.kind = 'mc'; e.rows = D.rows; e.source = 'plan'; }
+                else if (D && !D.ok) return ex('PLAN_NOT_OK', 'the plan of that well has a failed check and no survey — it is not screened as a vertical well');
+                else {
+                    var dp = _depth(M, D);
+                    if (!_fin(dp)) return ex('NO_DEPTH', 'a vertical well with no depth (plan TD, string bottoms or mid-perforations)');
+                    e.kind = 'vertical'; e.depth = dp; e.source = 'vertical';
+                }
+            }
+            out.push(e);
+        });
+        return { ok: true, offsets: out, scope: scope, refId: refId, warnings: warnings, errors: [] };
+    }
+    // a Job (one offset well per step) for long lists: step() / done() / progress() / result() / cancel(), like WTS_wp_batch.job
+    function job(o) {
+        o = o || {};
+        var st = { i: 0, done: false, cancelled: false, rows: [], res: null, warnings: [] }, ref = o.ref, offs = o.offsets;
+        if (!ref) { var M = o.M || (G.WTS_wp_model && typeof G.WTS_wp_model.read === 'function' ? G.WTS_wp_model.read() : null); ref = M ? reference(M, { D: o.D }) : null; }
+        if (!ref || ref.ok === false) return { ok: false, code: (ref && ref.code) || 'NO_REFERENCE', step: function () { return { done: true, progress: 1 }; }, done: function () { return true; }, progress: function () { return 1; },
+                                               result: function () { return ref || _fail('NO_REFERENCE', 'no reference well'); }, cancel: function () { } };
+        if (!offs) { var of = offsets(o); offs = of.ok ? of.offsets : []; st.warnings = of.warnings || []; }
+        function finish() {
+            if (st.res) return st.res;
+            var w = st.warnings.slice(), seen = {};
+            st.rows.forEach(function (r) { (r.warnings || []).forEach(function (x) { if (!seen[x.code]) { seen[x.code] = 1; w.push(x); } }); });
+            var rows = []; st.rows.forEach(function (r) { rows = rows.concat(r.rows || []); });
+            st.res = { ok: true, rows: rows, unc: o.unc === true, label: SCREENING, provisional: o.unc === true, warnings: w, errors: [] };
+            return st.res;
+        }
+        return {
+            ok: true,
+            step: function () {
+                if (!st.done) {
+                    if (st.i < offs.length) { st.rows.push(separation(ref, [offs[st.i]], o)); st.i++; }
+                    if (st.i >= offs.length) { st.done = true; finish(); }
+                }
+                return { done: st.done, progress: st.done ? 1 : Math.min(0.99, st.i / Math.max(1, offs.length)), label: st.done ? 'done' : ((offs[st.i] && offs[st.i].name) || '') + ' (' + (st.i + 1) + ' of ' + offs.length + ')' };
+            },
+            done: function () { return st.done; },
+            progress: function () { return st.done ? 1 : st.i / Math.max(1, offs.length); },
+            result: function () { return st.done && !st.cancelled ? finish() : null; },
+            cancel: function () { st.cancelled = true; st.done = true; st.res = null; st.rows = []; }
+        };
+    }
+
+    // ── adopt, dogleg, bending ──────────────────────────────────────────────────────────────────────────────────────────
+    function _hash16(rows) {
+        var s = JSON.stringify(rows), h1 = 2166136261, h2 = 5381;
+        for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 ^= c; h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ c) | 0; }
+        return ('00000000' + (h1 >>> 0).toString(16)).slice(-8) + ('00000000' + (h2 >>> 0).toString(16)).slice(-8);
+    }
+    function _round(r) { return [Math.round(r[0] * 1e3) / 1e3, Math.round(r[1] * 1e4) / 1e4, Math.round(r[2] * 1e4) / 1e4 % 360]; }
+    function adoptRows(D, o) {
+        o = o || {};
+        if (!D || !Array.isArray(D.rows) || !D.rows.length) return _fail('NO_PLAN', 'design the plan first');
+        if (D.ok === false) return _fail('PLAN_NOT_OK', 'the plan has a failed check: ' + (D.errors && D.errors[0] || D.code));
+        var k = _fin(D.planFromIdx) ? Math.max(0, Math.min(D.rows.length, D.planFromIdx)) : 0;
+        var aboveR = D.rows.slice(0, k).map(function (r) { return r.slice(); }), planR = D.rows.slice(k).map(_round), warnings = [];
+        // rounding may make two rows equal in MD (never with a spacing ≥ 10 ft); keep MD strictly rising
+        planR = planR.filter(function (r, j) { return j === 0 ? (!aboveR.length || r[0] > aboveR[aboveR.length - 1][0]) : r[0] > planR[j - 1][0]; });
+        var cap = Math.max(3, MAX_SURVEY - aboveR.length), dec = 0, Mm = G.WTS_wp_model;
+        if (planR.length > cap) {
+            if (Mm && typeof Mm.decimate === 'function') { var d = Mm.decimate(planR, cap); dec = d.removed; planR = d.rows; }
+            else { dec = planR.length - cap; planR = planR.slice(0, cap); }
+            warnings.push(_w('SURVEY_DECIMATED', 'the plan rows were reduced to ' + planR.length + ' by the largest-dogleg rule (' + dec + ' removed); the survey above the tie is kept whole'));
+        }
+        var rows = aboveR.concat(planR);
+        return { ok: true, rows: rows, n: rows.length, decimated: dec, hash16: _hash16(rows), planFromIdx: aboveR.length, warnings: warnings, errors: [] };
+    }
+    // the DLS of the interval holding md (5.2's convention: the station interval (md_{k−1}, md_k] → its DLS), from the survey (WTS_wp_well
+    // stations, as the 5.2 integrity loads read it) or, with no survey, from the plan
+    function doglegAt(M, md) {
+        md = _num(md);
+        if (!M || !M.well) return _fail('NO_MODEL', 'no well model');
+        if (!_fin(md) || md < 0) return _fail('BAD_INPUT', 'an MD ≥ 0 is needed');
+        var st = null, src = null, atFn = null;
+        var sv = Array.isArray(M.well.survey) ? M.well.survey : [];
+        if (sv.length && _rowsMc(sv) && _WB()) {
+            var smc = _WB().surveyMC(sv.map(function (r) { return [+r[0], +r[1], +r[2]]; }));   // = the WTS_wp_well stations of an MC survey
+            if (smc.ok) { st = smc.stations; src = 'survey'; atFn = smc.at; }
+        } else if (sv.length && G.WTS_wp_well && typeof G.WTS_wp_well.build === 'function') {
+            // an MD·TVD survey: the well engine's own stations (it needs a string and a depth, so a placeholder casing is given when the model has none)
+            var wl = M.well, lastMd = +sv[sv.length - 1][0], W = null;
+            if (!(wl.strings && wl.strings.length) || !_fin(_num(wl.midPerfMd))) wl = Object.assign({}, wl, { strings: (wl.strings && wl.strings.length) ? wl.strings : [{ kind: 'casing', id: 6, od: 7, topMd: 0, botMd: lastMd }], midPerfMd: _fin(_num(wl.midPerfMd)) ? wl.midPerfMd : lastMd });
+            try { W = G.WTS_wp_well.build(wl, { res: M.res }); } catch (e) { W = null; }
+            if (W && W.ok && Array.isArray(W.stations)) { st = W.stations; src = 'survey'; atFn = W.at; }
+        }
+        if (!st && _isObj(M.plan)) { var D = _designM(M); if (D && D.mc) { st = D.mc.stations; src = 'plan'; atFn = D.mc.at; } }
+        if (!st) return { ok: true, dls: 0, inc: 0, azi: 0, source: 'survey', errors: [], warnings: [_w('NO_SURVEY', 'no survey and no plan: the well is vertical', 'info')] };
+        var dls = 0, inc = 0, azi = 0;
+        for (var k = 1; k < st.length; k++) if (md <= st[k].md + 1e-9) { dls = _fin(st[k].dls) ? st[k].dls : 0; break; }
+        var at = null;
+        if (typeof atFn === 'function') { try { at = atFn(md); } catch (e) { at = null; } }
+        if (at) { inc = _fin(at.inc) ? at.inc : 0; azi = _fin(at.azi) ? at.azi : 0; }
+        return { ok: true, dls: dls, inc: inc, azi: azi, source: src, errors: [], warnings: [] };
+    }
+    function _deepestTubingOd(M) {
+        var best = null;
+        (M.well.strings || []).forEach(function (s) { if (s && s.kind === 'tubing' && _fin(s.od) && _fin(s.botMd) && (!best || s.botMd > best.botMd)) best = s; });
+        return best ? best.od : null;
+    }
+    function bendingAt(M, md, od_in) {
+        var I = G.WTS_wp_integrity;
+        if (!I || typeof I.bendingStress !== 'function' || I.NOT_BUILT) return _fail('MISSING_ENGINE', 'the 5.2 integrity engine (bendingStress) is not loaded');
+        var od = _num(od_in);
+        if (!_fin(od)) od = M && M.planOpts ? _num(M.planOpts.od) : null;
+        if (!_fin(od) && M && M.well) od = _deepestTubingOd(M);
+        if (!_fin(od) || od <= 0) return _fail('NO_OD', 'enter the pipe OD (or a tubing string)');
+        var d = doglegAt(M, md);
+        if (!d.ok) return d;
+        var sb = I.bendingStress(od, d.dls);
+        return { ok: true, sigma_psi: sb, dls: d.dls, od_in: od, source: d.source, provisional: true, label: 'pipe follows the hole (assumption); 5.2 integrity.bending',
+                 errors: [], warnings: [] };
+    }
+
+    // ── the D17 rows (W0-C1: identical to the rows appended to WTS_wp_vlp.METHOD_TABLE) ──────────────────────────────
+    var METHODS = [
+        { kind: 'well', key: 'planGeometry', status: 'pinned', verified: true, source: 'closed-form geometry; PL-F1…F4 and F6 reproduced by WTS_wellbore.surveyMC to ±0.01 ft (_v5x-54-shapes.js)', test: 'wp-plan-engine.test.js PE1', isDefault: true },
+        { kind: 'well', key: 'posUncertainty', status: 'pending', verified: false, label: PROVISIONAL, source: 'reduced systematic error model with user-entered coefficients; reference pending (owner item)', test: null, isDefault: false },
+        { kind: 'well', key: 'separationFactor', status: 'pending', verified: false, label: PROVISIONAL, source: 'SF = centre distance / (r_ref + r_off), arithmetic pinned (PL-SF1, SF2); bands 1.0 / 1.5 an assumption (P-O8)', test: null, isDefault: false }
+    ];
+
+    var api = { NOT_BUILT: false, VERSION: VERSION, PROVISIONAL: PROVISIONAL, SCREENING: SCREENING, UNC_FROM_REF_LABEL: UNC_FROM_REF_LABEL, HIGH_DLS: HIGH_DLS, OPT_DEF: OPT_DEF,
+                design: design, templates: templates, solveTangent: solveTangent, solveTangent2: solveTangent2, toolfaceStep: toolfaceStep,
+                uncertainty: uncertainty, separation: separation, offsets: offsets, job: job, adoptRows: adoptRows, doglegAt: doglegAt, bendingAt: bendingAt,
+                reference: reference, datumCheck: datumCheck, planOptions: planOptions, METHODS: METHODS };
+    G.WTS_wp_plan = api;
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    // one queue push (section 5.4 §3.2): the DLS limits are the user's (10 °/100 ft = HIGH_DLS of WTS_wp_well) — an assumption
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    var reg = G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); };
+    reg({ key: 'wp.dlsLimits', module: 'wellperf', title: 'Well path plan: DLS limits (user limits; 10 °/100 ft = HIGH_DLS)', status: 'assumption', kind: 'assumption',
+          source: 'user limits; 10 °/100 ft = HIGH_DLS', test: 'wp-plan-engine', usedBy: ['wellperf'], isDefault: true });
+})();
+
+// ─── END 49-calc-wp-plan ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-plan3d ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// =============================================================================
+// WTS — 49-calc-wp-plan3d.js  (Round 9; helper module: no page in window.WTS_calcRegistry)
+// -----------------------------------------------------------------------------
+// Release 5.4, lane 5.4/L2 — the 3D well path view of the "Well path plan" card (docs/V5X-PLAN.md section 5.4 §3.4, owner decision P-O6: both
+// platforms). WTS_wp_plan3d.mount(host, data, o) → {ok, mode:'webgl'|'fallback', dispose(), snapshot()}:
+//   data = {ref:{plan:[{md, n, e, z}], survey:[…]}, offsets:[{name, pts:[{md, n, e, z}], sfMin}], targets:[{id, label, n, e, z, r}], ellipses:[]}
+//          (world = N, E, −z with z = TVD − Z_d, rule V1; field units, ft);
+//   o = {lengthLabel, toDisp(v)} (display units for the scale text only).
+// The orthographic 2D fallback is drawn at once (synchronously, on a 2D canvas in host) with orbit (drag), zoom (wheel, + / −) and reset
+// (double click, 0 / Home). WebGL only when WTS_3d.isSupported() and WTS_3d.loadThree() (the simulator's pinned three.js loader, 32-wts-3d.js,
+// read only) resolves: the WebGL canvas then replaces the fallback with the same orbit, zoom and reset, and mode becomes 'webgl'. A dispose()
+// before the loader resolves creates no renderer. Rendering is on input only: one requestAnimationFrame per input burst, none while idle
+// (no timers, polling or function wrapping). dispose() cancels a pending frame, removes the listeners and the canvas and frees the renderer,
+// its context, the geometries and the materials. canvas.__h2oilSnapshot() → a PNG data URL (reports).
+// =============================================================================
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wp_plan3d';
+    var COL = { plan: '#f0883e', survey: '#8b949e', offset: '#58a6ff', target: '#3fb950', bad: '#f85149', axis: '#6e7681', text: '#c9d1d9', bg: '#0d1117' };
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _pts(a) { return (Array.isArray(a) ? a : []).filter(function (p) { return p && _fin(p.n) && _fin(p.e) && _fin(p.z); }); }
+    function _raf(fn) { return (typeof G.requestAnimationFrame === 'function') ? G.requestAnimationFrame(fn) : null; }
+    function _caf(id) { if (id != null && typeof G.cancelAnimationFrame === 'function') G.cancelAnimationFrame(id); }
+
+    function mount(host, data, o) {
+        o = o || {}; data = data || {};
+        if (!host || typeof document === 'undefined' || !document.createElement) return { ok: false, code: 'NO_HOST', errors: ['no host element'], warnings: [] };
+        var ref = data.ref || {}, lines = [{ pts: _pts(ref.plan), col: COL.plan, w: 2.5 }, { pts: _pts(ref.survey), col: COL.survey, w: 1.5, dash: true }];
+        (data.offsets || []).forEach(function (w) { lines.push({ pts: _pts(w && w.pts), col: (w && _fin(w.sfMin) && w.sfMin < 1) ? COL.bad : COL.offset, w: 1.5, name: w && w.name }); });
+        var tgts = (data.targets || []).filter(function (t) { return t && _fin(t.n) && _fin(t.e) && _fin(t.z); });
+        // bounds and the orbit centre
+        var all = []; lines.forEach(function (l) { all = all.concat(l.pts); }); tgts.forEach(function (t) { all.push(t); });
+        if (!all.length) all = [{ n: 0, e: 0, z: 0 }, { n: 0, e: 0, z: 1000 }];
+        var lo = { n: Infinity, e: Infinity, z: Infinity }, hi = { n: -Infinity, e: -Infinity, z: -Infinity };
+        all.forEach(function (p) { ['n', 'e', 'z'].forEach(function (k) { if (p[k] < lo[k]) lo[k] = p[k]; if (p[k] > hi[k]) hi[k] = p[k]; }); });
+        var C = { n: (lo.n + hi.n) / 2, e: (lo.e + hi.e) / 2, z: (lo.z + hi.z) / 2 }, span = Math.max(hi.n - lo.n, hi.e - lo.e, hi.z - lo.z, 100);
+        var V0 = { yaw: -0.6, pitch: 0.35, zoom: 1 }, V = { yaw: V0.yaw, pitch: V0.pitch, zoom: V0.zoom };
+        var st = { disposed: false, frame: null, mode: 'fallback', drag: null, three: null, listeners: [] };
+        var wrap = document.createElement('div'); wrap.className = 'wp-pl3d'; if (wrap.style) { wrap.style.position = 'relative'; wrap.style.width = '100%'; }
+        var cv = document.createElement('canvas'); cv.setAttribute('tabindex', '0'); cv.setAttribute('aria-label', '3D well path: drag to orbit, wheel or + / − to zoom, double click or 0 to reset');
+        var cw = (host.clientWidth > 200 ? Math.min(host.clientWidth, 1200) : 640), ch = Math.round(cw * 0.62);
+        cv.width = cw; cv.height = ch; if (cv.style) { cv.style.width = '100%'; cv.style.maxWidth = cw + 'px'; }
+        wrap.appendChild(cv); host.innerHTML = ''; host.appendChild(wrap);
+
+        // ── orthographic projection (fallback) ──
+        function proj(p) {
+            var dn = p.n - C.n, de = p.e - C.e, dz = p.z - C.z, cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch);
+            var x = de * cy - dn * sy, d = de * sy + dn * cy, s = Math.min(cw, ch) * 0.8 / span * V.zoom;
+            return { x: cw / 2 + x * s, y: ch / 2 + (dz * cp + d * sp) * s, d: d * cp - dz * sp };
+        }
+        function draw2d() {
+            var ctx = cv.getContext && cv.getContext('2d'); if (!ctx) return;
+            ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, cw, ch);
+            // axes from the centre: N, E and depth
+            var a0 = proj({ n: lo.n, e: lo.e, z: lo.z }), axes = [['N', { n: lo.n + span * 0.25, e: lo.e, z: lo.z }], ['E', { n: lo.n, e: lo.e + span * 0.25, z: lo.z }], ['TVD', { n: lo.n, e: lo.e, z: lo.z + span * 0.25 }]];
+            ctx.lineWidth = 1; ctx.strokeStyle = COL.axis; ctx.fillStyle = COL.text; ctx.font = '11px sans-serif';
+            axes.forEach(function (ax) { var b = proj(ax[1]); ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.fillText(ax[0], b.x + 3, b.y); });
+            lines.forEach(function (l) {
+                if (l.pts.length < 2) return;
+                ctx.strokeStyle = l.col; ctx.lineWidth = l.w; if (ctx.setLineDash) ctx.setLineDash(l.dash ? [5, 4] : []);
+                ctx.beginPath(); l.pts.forEach(function (p, i) { var q = proj(p); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke();
+                if (ctx.setLineDash) ctx.setLineDash([]);
+                if (l.name) { var e0 = proj(l.pts[l.pts.length - 1]); ctx.fillStyle = l.col; ctx.fillText(String(l.name), e0.x + 4, e0.y); }
+            });
+            tgts.forEach(function (t) {
+                var q = proj(t), r = Math.max(4, (_fin(t.r) ? t.r : 0) * Math.min(cw, ch) * 0.8 / span * V.zoom);
+                ctx.strokeStyle = COL.target; ctx.fillStyle = COL.target; ctx.globalAlpha = 0.25; ctx.beginPath(); if (ctx.arc) ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+                ctx.fillText(String(t.label || t.id || ''), q.x + r + 3, q.y);
+            });
+            var sc = typeof o.toDisp === 'function' ? o.toDisp(span) : span;
+            ctx.fillStyle = COL.text; ctx.fillText('box ' + Math.round(sc) + ' ' + (o.lengthLabel || 'ft') + (st.mode === 'webgl' ? '' : ' · 2D view (WebGL not available)'), 8, ch - 8);
+        }
+        // ── WebGL (three.js through the simulator loader) ──
+        function buildThree(THREE) {
+            var c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch; if (c2.style) { c2.style.width = '100%'; c2.style.maxWidth = cw + 'px'; }
+            var R = new THREE.WebGLRenderer({ canvas: c2, antialias: true, preserveDrawingBuffer: true });
+            if (R.setPixelRatio) R.setPixelRatio(Math.min(2, G.devicePixelRatio || 1));
+            if (R.setSize) R.setSize(cw, ch, false);
+            var scene = new THREE.Scene(), half = span * 0.6, cam = new THREE.OrthographicCamera(-half * cw / ch, half * cw / ch, half, -half, -span * 20, span * 20);
+            var geos = [], mats = [];
+            var w3 = function (p) { return [p.e - C.e, -(p.z - C.z), -(p.n - C.n)]; };
+            lines.forEach(function (l) {
+                if (l.pts.length < 2) return;
+                var g = new THREE.BufferGeometry(), arr = []; l.pts.forEach(function (p) { arr.push.apply(arr, w3(p)); });
+                g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+                var m = l.dash && THREE.LineDashedMaterial ? new THREE.LineDashedMaterial({ color: l.col, dashSize: span / 60, gapSize: span / 80 }) : new THREE.LineBasicMaterial({ color: l.col });
+                var ln = new THREE.Line(g, m); if (l.dash && ln.computeLineDistances) ln.computeLineDistances();
+                scene.add(ln); geos.push(g); mats.push(m);
+            });
+            tgts.forEach(function (t) {
+                var g = new THREE.SphereGeometry(Math.max(span / 120, _fin(t.r) ? t.r : 0), 16, 12), m = new THREE.MeshBasicMaterial({ color: COL.target, transparent: true, opacity: 0.45 });
+                var me = new THREE.Mesh(g, m), q = w3(t); me.position.set(q[0], q[1], q[2]); scene.add(me); geos.push(g); mats.push(m);
+            });
+            return { R: R, scene: scene, cam: cam, canvas: c2, geos: geos, mats: mats };
+        }
+        function draw3() {
+            var T = st.three; if (!T) return;
+            var r = span * 4, cp = Math.cos(V.pitch), x = r * cp * Math.sin(V.yaw), z = r * cp * Math.cos(V.yaw), y = r * Math.sin(V.pitch);
+            T.cam.position.set(x, y, z); T.cam.zoom = V.zoom; if (T.cam.updateProjectionMatrix) T.cam.updateProjectionMatrix();
+            if (T.cam.lookAt) T.cam.lookAt(0, 0, 0);
+            T.R.render(T.scene, T.cam);
+        }
+        function paint() { if (st.disposed) return; if (st.mode === 'webgl') draw3(); else draw2d(); }
+        function request() { if (st.disposed || st.frame != null) return; st.frame = _raf(function () { st.frame = null; paint(); }); if (st.frame == null) paint(); }
+        function reset() { V.yaw = V0.yaw; V.pitch = V0.pitch; V.zoom = V0.zoom; request(); }
+        function zoomBy(f) { V.zoom = Math.max(0.1, Math.min(50, V.zoom * f)); request(); }
+        function on(el, ev, fn, opt) { if (el && el.addEventListener) { el.addEventListener(ev, fn, opt); st.listeners.push([el, ev, fn, opt]); } }
+        function bind(el) {
+            on(el, 'pointerdown', function (e) { st.drag = { x: e.clientX || 0, y: e.clientY || 0 }; if (el.setPointerCapture && e.pointerId != null) { try { el.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } } });
+            on(el, 'pointermove', function (e) { if (!st.drag) return; var dx = (e.clientX || 0) - st.drag.x, dy = (e.clientY || 0) - st.drag.y; st.drag = { x: e.clientX || 0, y: e.clientY || 0 }; V.yaw += dx * 0.01; V.pitch = Math.max(-1.5, Math.min(1.5, V.pitch + dy * 0.01)); request(); });
+            on(el, 'pointerup', function () { st.drag = null; });
+            on(el, 'pointercancel', function () { st.drag = null; });
+            on(el, 'wheel', function (e) { if (e.preventDefault) e.preventDefault(); zoomBy((e.deltaY || 0) > 0 ? 1 / 1.15 : 1.15); }, { passive: false });
+            on(el, 'dblclick', reset);
+            on(el, 'keydown', function (e) {
+                var k = e.key, used = true;
+                if (k === '+' || k === '=') zoomBy(1.25); else if (k === '-' || k === '_') zoomBy(0.8); else if (k === '0' || k === 'Home') reset();
+                else if (k === 'ArrowLeft' || k === 'ArrowRight') { V.yaw += (k === 'ArrowLeft' ? -0.1 : 0.1); request(); }
+                else if (k === 'ArrowUp' || k === 'ArrowDown') { V.pitch = Math.max(-1.5, Math.min(1.5, V.pitch + (k === 'ArrowUp' ? -0.1 : 0.1))); request(); }
+                else used = false;
+                if (used && e.preventDefault) e.preventDefault();
+            });
+        }
+        function unbind() { st.listeners.forEach(function (l) { try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (e) { /* ignore */ } }); st.listeners = []; }
+        function snapshot() { var c = st.mode === 'webgl' && st.three ? st.three.canvas : cv; try { if (st.mode !== 'webgl') draw2d(); else draw3(); return c.toDataURL ? c.toDataURL('image/png') : null; } catch (e) { return null; } }
+        function dispose() {
+            if (st.disposed) return;
+            st.disposed = true; _caf(st.frame); st.frame = null; unbind();
+            var T = st.three; st.three = null;
+            if (T) {
+                T.geos.forEach(function (g) { if (g && g.dispose) g.dispose(); }); T.mats.forEach(function (m) { if (m && m.dispose) m.dispose(); });
+                if (T.R.dispose) T.R.dispose(); if (T.R.forceContextLoss) { try { T.R.forceContextLoss(); } catch (e) { /* ignore */ } }
+            }
+            if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+            handle.mode = st.mode;
+        }
+        var handle = { ok: true, mode: 'fallback', dispose: dispose, snapshot: snapshot, redraw: request, ready: null };
+        cv.__h2oilSnapshot = snapshot;
+        bind(cv);
+        draw2d();                                    // the fallback draws at once (the first frame, no rAF)
+        var T3 = G.WTS_3d, sup = false;
+        try { sup = !!(T3 && typeof T3.isSupported === 'function' && T3.isSupported() && typeof T3.loadThree === 'function'); } catch (e) { sup = false; }
+        if (sup) {
+            var pr; try { pr = T3.loadThree(); } catch (e) { pr = null; }
+            if (pr && typeof pr.then === 'function') {
+                handle.ready = pr.then(function (THREE) {
+                    if (st.disposed || !THREE || typeof THREE.WebGLRenderer !== 'function') return handle.mode;
+                    var T;
+                    try { T = buildThree(THREE); } catch (e) { return handle.mode; }
+                    st.three = T; st.mode = handle.mode = 'webgl';
+                    unbind(); bind(T.canvas);
+                    T.canvas.__h2oilSnapshot = snapshot; T.canvas.setAttribute && T.canvas.setAttribute('tabindex', '0');
+                    if (cv.parentNode) cv.parentNode.replaceChild(T.canvas, cv);
+                    draw3();                         // the first WebGL frame (no rAF)
+                    return handle.mode;
+                }, function () { return handle.mode; });
+            }
+        }
+        return handle;
+    }
+
+    G.WTS_wp_plan3d = { VERSION: '1.0.0', mount: mount };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+})();
+
+// ─── END 49-calc-wp-plan3d ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-wp-planui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// =============================================================================
+// WTS — 49-calc-wp-planui.js  (Round 9; helper module: no page in window.WTS_calcRegistry — a part of the Well Performance page)
+// -----------------------------------------------------------------------------
+// Release 5.4, lane 5.4/L2 — the "Well path plan" card on Well Performance step ③ Well (docs/V5X-PLAN.md section 5.4 §3.3, §8; Wave-0
+// corrections W0-C2: control ids and actions wpv_pl_* — the page hands only wpv_* controls to an extension's change() / input(), wpl_* is the
+// lab-match prefix — and the model-backed controls sit in a data-no-persist container; W0-C3 audit text; W0-C4 M.plan present only with the key;
+// W0-C5 the page's _ext('targets') hook).
+//
+// Registered as window.WTS_wellperf_ext.plan (the page's extension hooks, called at call time in name order):
+//   stepHtml(3)  the card. Without a plan (M.plan absent): an .rp-skip summary "No plan — start from Build-hold or S-well" and two template
+//                buttons (no id'd control, so the report and the wts_page_wellperf autosave are unchanged). With a plan: the wp_pl_* model
+//                scalars (planOpts.*, autosaved by the page like every wp_* control), the tie-in / slot / targets / legs editors (wpv_pl_*,
+//                data-no-persist, written to M.plan through WTS_wp_model.write), the action buttons and the views Plan · Vertical section ·
+//                DLS · Ladder (after a scan) · 3D on one canvas (WTS_wp_view.chart with spec.equalScale and pointXY target handles: a drag
+//                re-designs live in memory; the end of the drag writes the plan).
+//   resHtml()    '' without a plan; else the rbox "Well path plan" inside #wp_res (TD, maximum DLS, VS azimuth, legs, targets, checks, the
+//                survey chip, the comparison and the offset scan)
+//   render(live) re-design (WTS_wp_plan.design) after each solve, re-render the card only when its structure changed, redraw the view
+//   act / change / input   wpv_pl_* only; marks() EOB / SOD / EOD 'tick' marks (only while the survey is the adopted plan; KOP is drawn by
+//                o.deviation); targets() the plan targets for the schematic; csv() / notes(); reset() (a well switch, a project open) drops the
+//                in-memory undo, scan, comparison and the 3D view; resize() redraws.
+// "Use the plan as the survey": PLAN_SHORT check (string bottoms, perforations, restrictions, gas-lift valves, the packer, the pump), confirm
+// when a survey exists, one WTS_wp_model.write({survey, plan}) (rule T1 keeps the survey above the tie: WTS_wp_plan.adoptRows), the audit
+// entry kind 'well' (WTS_audit at call time, never failing the action) and an in-memory Undo (lost on a reload or a well switch).
+// The engine is read only through the frozen API (§3.2); with the Wave-0 engine stub (NOT_BUILT) the card renders nothing at all.
+// Field units in the engine and the model; display units on the card (lengths tagged / converted; DLS in °/100 ft, °/30 m beside it in Metric,
+// owner decision P-O9). No timers, polling or function wrapping.
+// =============================================================================
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var NAME = 'WTS_wellperf_ext.plan';
+    var PROV = 'provisional — not verified against a published example';
+    var SCREEN = 'screening, not an anti-collision approval';
+    var LEG_T = { hold: 'Hold', curve: 'Curve', toTarget: 'Build to target', sTarget: 'S to target' };
+    var S = { D: null, draft: null, sig: null, tab: 'plan', undo: null, scan: null, cmp: null, d3: null, msg: '', testWells: null, dragging: false };
+
+    function P() { var p = G.WTS_wellperf_page; return p && p.ui ? (typeof p.ui === 'function' ? p.ui() : null) : null; }
+    function _byId(id) { return (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(id) : null; }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _num(v) { if (v === null || v === undefined || v === '') return null; var x = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return _fin(x) ? x : null; }
+    function _clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+    function _E() { var E = G.WTS_wp_plan; return E && !E.NOT_BUILT && typeof E.design === 'function' ? E : null; }
+    function _Mm() { return G.WTS_wp_model || null; }
+    function _model() { var Mm = _Mm(); try { return Mm && typeof Mm.read === 'function' ? Mm.read() : null; } catch (e) { return null; } }
+    function _M() { var p = P(); return (p && p.ST && p.ST.M) ? p.ST.M : _model(); }
+    function _show(v) { return _fin(v) ? String(Math.round(v * 1e4) / 1e4) : ''; }
+    function _dv(p, v, cat) { return (p && cat && _fin(v)) ? p.dv(v, cat) : v; }
+    function _fromD(p, v, cat) { return (p && cat && _fin(v)) ? p.fromDisp(v, cat) : v; }
+    function _lab(p, cat, imp) { return (p && cat) ? p.lab(cat, imp) : imp; }
+    function _f(p, v, d) { return p ? p.fmt(v, d) : (_fin(v) ? String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)) : '—'); }
+    function _len(p, v, d) { return p ? p.u(v, 'length', d == null ? 0 : d, 'ft') : (_fin(v) ? Math.round(v) + ' ft' : '—'); }
+    function _dlsTxt(p, v) { if (!_fin(v)) return '—'; var t = _f(p, v, 2) + ' °/100 ft'; return (p && p.metric && p.metric()) ? t + ' (' + _f(p, v * 30 / 30.48, 2) + ' °/30 m)' : t; }
+    function _hash(x) { var A = G.PRiSM_autoInterp; var s = JSON.stringify(x == null ? null : x); if (A && typeof A.hash16 === 'function') { try { return A.hash16(s); } catch (e) { /* fall through */ } } var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return ('0000000000000000' + h.toString(16)).slice(-16); }
+    function _plan(M) { return M && M.plan && typeof M.plan === 'object' ? M.plan : null; }
+    function _opts(M) { var o = (M && M.planOpts) || {}; return { step: _num(o.step) > 0 ? _num(o.step) : 100, dlsMax: _num(o.dlsMax) > 0 ? _num(o.dlsMax) : 10, dlsEquip: _num(o.dlsEquip), vsAzi: _num(o.vsAzi), unc: o.unc === true, allWells: o.allWells === true, sfWarn: _num(o.sfWarn) > 0 ? _num(o.sfWarn) : 1.5, od: _num(o.od) }; }
+    function _datum(M) { var w = (M && M.well) || {}; return { datum: w.datum || 'RKB', datumOffset_ft: _fin(w.datumOffset_ft) ? w.datumOffset_ft : null }; }
+    function _survey3(M) { var s = (M && M.well && M.well.survey) || []; return s.length && s[0].length >= 3 ? s : []; }
+    function _surveyHash(M) { return _hash(((M && M.well && M.well.survey) || []).map(function (r) { return r.slice(); })); }
+    // equipment depths for DLS_EQUIP and PLAN_SHORT: string bottoms, restrictions, perforations, gas-lift valves, the packer and the pump
+    function _equip(M) {
+        var w = (M && M.well) || {}, l = (M && M.lift) || {}, out = [];
+        (w.strings || []).forEach(function (s, i) { if (_fin(s.botMd)) out.push({ md: s.botMd, label: 'string ' + (i + 1) + ' bottom', kind: 'string' }); });
+        (w.restrictions || []).forEach(function (r, i) { var md = r && (_fin(r.md) ? r.md : (Array.isArray(r) ? r[0] : null)); if (_fin(md)) out.push({ md: md, label: 'restriction ' + (i + 1), kind: 'restriction' }); });
+        ['perfTopMd', 'perfBotMd', 'midPerfMd'].forEach(function (k) { if (_fin(w[k])) out.push({ md: w[k], label: { perfTopMd: 'top perforation', perfBotMd: 'bottom perforation', midPerfMd: 'mid-perforation' }[k], kind: 'perf' }); });
+        var gl = l.gl || {};
+        (gl.valves || []).forEach(function (v, i) { if (v && _fin(v.md)) out.push({ md: v.md, label: 'gas-lift valve ' + (i + 1), kind: 'valve' }); });
+        if (_fin(gl.packerMd)) out.push({ md: gl.packerMd, label: 'packer', kind: 'packer' });
+        if (l.esp && _fin(l.esp.pumpMd)) out.push({ md: l.esp.pumpMd, label: 'pump', kind: 'pump' });
+        return out;
+    }
+
+    // ── design (engine, frozen §3.2) ──────────────────────────────────────────────────────────────────────────────────────────────────
+    function _design(M, plan) {
+        var E = _E(); plan = plan || _plan(M); if (!E || !plan) return null;
+        var o = _opts(M);
+        try { return E.design(plan, { survey: (M.well && M.well.survey) || [], step: o.step, dlsMax: o.dlsMax, dlsEquip: o.dlsEquip, equip: _equip(M), vsAzi: o.vsAzi, datum: _datum(M) }); }
+        catch (e) { return { ok: false, errors: [String(e && e.message)], warnings: [], checks: [], legs: [], targets: [], rows: [] }; }
+    }
+    function _datumState(M, plan) {
+        var d = _datum(M), at = plan && plan.datumAt, slot = plan && plan.slot, out = [];
+        var chg = at && (at.datum !== d.datum || (_num(at.datumOffset_ft) || 0) !== (_num(d.datumOffset_ft) || 0));
+        if (d.datum === 'MSL' && slot && _fin(slot.datumElev_ft) && slot.datumElev_ft !== 0) out.push({ code: 'DATUM_MISMATCH', st: 'fail', t: '✗ DATUM_MISMATCH: the depth datum is mean sea level but the slot gives a datum elevation of ' + _len(P(), slot.datumElev_ft, 1) + (chg ? ' — choose "Keep targets in place" first (it moves the targets and sets the elevation to 0), or change the datum back.' : ' — set the elevation to 0 or change the datum.') });
+        if (chg) out.push({ code: 'DATUM_CHANGED', st: 'warn', t: '⚠ DATUM_CHANGED: the targets were entered below ' + at.datum + (_fin(at.datumOffset_ft) ? ' (offset ' + _len(P(), at.datumOffset_ft, 1) + ')' : '') + '; the well now uses ' + d.datum + (_fin(d.datumOffset_ft) ? ' (offset ' + _len(P(), d.datumOffset_ft, 1) + ')' : '') + '. The targets are not moved until you choose "Keep targets in place".' });
+        return out;
+    }
+    function _chip(M, plan) {
+        if (!plan || !plan.adopted) return null;
+        return _surveyHash(M) === plan.adopted.hash16 ? { on: true, t: 'survey = plan' } : { on: false, t: 'survey edited since the plan was used' };
+    }
+
+    // ── the card ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _sigOf(M) { var pl = _plan(M); return pl ? 'p' + (pl.legs || []).length + '.' + (pl.targets || []).length + '.' + (pl.legs || []).map(function (l) { return l && l.type; }).join(',') + '.' + (pl.tie && pl.tie.fromSurveyMd != null ? 's' : 'o') + (_datumState(M, pl).some(function (x) { return x.code === 'DATUM_CHANGED'; }) ? 'd' : '') + (S.scan ? 'k' : '') + (S.undo ? 'u' : '') + (_opts(M).unc ? 'q' : '') + (_metric() ? 'M' : 'I') : 'none'; }
+    function _metric() { var p = P(); try { return !!(p && typeof p.metric === 'function' && p.metric()); } catch (e) { return false; } }
+    function _cardHtml() {
+        var p = P(), M = _M(), pl = _plan(M);
+        if (!pl) {
+            return '<div class="card rp-skip" id="wpv_pl_card" data-no-persist><div class="card-title">Well path plan</div>' +
+                '<div class="wp-hint">No plan — start from Build-hold or S-well. A plan designs the well path to targets on minimum curvature; "Use the plan as the survey" then feeds the solve, Well Dynamics, DFIT and the integrity checks.</div>' +
+                '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_tpl_bh">Build-hold</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_tpl_s">S-well</button></div></div>';
+        }
+        var o = _opts(M), L = function (cat, imp) { return _esc(_lab(p, cat, imp)); };
+        var num = function (id, label, v, extra) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="number" step="any" inputmode="decimal" value="' + _esc(_show(v)) + '"' + (extra || '') + '></div>'; };
+        var chk = function (id, label, on) { return '<div class="fg-item wp-check"><label for="' + id + '"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '> ' + label + '</label></div>'; };
+        var M0 = M.planOpts || {};
+        var scal = '<div class="fg">' +
+            num('wp_pl_step', 'Station spacing of the adopted survey (' + L('length', 'ft') + ')', _num(M0.step)) +   // canonical: tagged (page UNITS), shown in the display system by tagInput
+            num('wp_pl_dlsMax', 'DLS limit (°/100 ft)', _num(M0.dlsMax)) +
+            num('wp_pl_dlsEquip', 'DLS limit at equipment depths (°/100 ft, blank = off)', _num(M0.dlsEquip)) +
+            num('wp_pl_vsAzi', 'Vertical-section azimuth (°, blank = last target)', _num(M0.vsAzi)) +
+            num('wp_pl_od', 'Pipe OD for the bending stress (' + L('lengthSmall', 'in') + ', blank = deepest tubing)', _num(M0.od)) +
+            chk('wp_pl_unc', 'Position uncertainty (provisional, your coefficients)', M0.unc === true) +
+            chk('wp_pl_allWells', 'Scan all wells, not only the pad', M0.allWells === true) +
+            num('wp_pl_sfWarn', 'Separation-factor warning band', _num(M0.sfWarn)) + '</div>';
+        var tie = pl.tie || {}, fromSv = tie.fromSurveyMd != null, slot = pl.slot || {}, unc = pl.unc || {};
+        var tin = function (id, v, al) { return '<input id="' + id + '" type="number" step="any" inputmode="decimal" aria-label="' + _esc(al) + '" value="' + _esc(_show(v)) + '">'; };
+        var edit = '<div class="fg">' +
+            '<div class="fg-item"><label for="wpv_pl_tie">Tie-in</label><select id="wpv_pl_tie"><option value="surface"' + (fromSv ? '' : ' selected') + '>At the surface (vertical)</option><option value="survey"' + (fromSv ? ' selected' : '') + '>At a station of the current survey</option></select></div>' +
+            (fromSv ? '<div class="fg-item"><label for="wpv_pl_tiemd">Tie-in MD (' + L('length', 'ft') + ')</label>' + tin('wpv_pl_tiemd', _dv(p, _num(tie.fromSurveyMd), 'length'), 'Tie-in MD') + '</div>' : '') +
+            '<div class="fg-item"><label for="wpv_pl_slotn">Slot north (' + L('length', 'ft') + ')</label>' + tin('wpv_pl_slotn', _dv(p, _num(slot.n_ft), 'length'), 'Slot north') + '</div>' +
+            '<div class="fg-item"><label for="wpv_pl_slote">Slot east (' + L('length', 'ft') + ')</label>' + tin('wpv_pl_slote', _dv(p, _num(slot.e_ft), 'length'), 'Slot east') + '</div>' +
+            '<div class="fg-item"><label for="wpv_pl_elev">Depth-datum elevation above MSL (' + L('length', 'ft') + ')</label>' + tin('wpv_pl_elev', _dv(p, _num(slot.datumElev_ft), 'length'), 'Datum elevation') + '</div></div>';
+        var trows = (pl.targets || []).map(function (t, i) {
+            return '<tr><td><input id="wpv_pl_t' + i + '_label" type="text" aria-label="Target ' + (i + 1) + ' label" value="' + _esc(t.label || t.id) + '"></td>' +
+                ['n_ft', 'e_ft', 'tvd_ft', 'r_ft'].map(function (f) { return '<td>' + tin('wpv_pl_t' + i + '_' + f, _dv(p, _num(t[f]), 'length'), 'Target ' + (i + 1) + ' ' + f) + '</td>'; }).join('') + '</tr>';
+        }).join('');
+        var lrows = (pl.legs || []).map(function (lg, i) {
+            var fld = { hold: [['len', 'Length'], ['toMd', 'to MD'], ['toTvd', 'to TVD']], curve: [['dls', 'DLS'], ['tf', 'Toolface °'], ['len', 'Length'], ['toInc', 'to Inc °'], ['toAzi', 'to Azi °']], toTarget: [['dls', 'DLS']], sTarget: [['dls', 'Build DLS'], ['dropDls', 'Drop DLS'], ['incEnd', 'End Inc °']] }[lg.type] || [];
+            var lenF = { len: 1, toMd: 1, toTvd: 1 };
+            var cells = fld.map(function (f) { var v = lg[f[0]], cat = lenF[f[0]] ? 'length' : null; return '<label class="wp-u" style="white-space:nowrap">' + _esc(f[1]) + (cat ? ' (' + L('length', 'ft') + ')' : '') + ' ' + tin('wpv_pl_l' + i + '_' + f[0], cat ? _dv(p, _num(v), 'length') : _num(v), 'Leg ' + (i + 1) + ' ' + f[1]) + '</label>'; }).join(' ');
+            var tg = (lg.type === 'toTarget' || lg.type === 'sTarget') ? ' <select id="wpv_pl_l' + i + '_target" aria-label="Leg ' + (i + 1) + ' target">' + (pl.targets || []).map(function (t) { return '<option value="' + _esc(t.id) + '"' + (t.id === lg.target ? ' selected' : '') + '>' + _esc(t.label || t.id) + '</option>'; }).join('') + '</select>' : '';
+            return '<tr><td>' + (i + 1) + '</td><td>' + _esc(LEG_T[lg.type] || lg.type) + '</td><td>' + cells + tg + '</td></tr>';
+        }).join('');
+        var uncH = o.unc ? '<div class="fg">' + [['sigSurf_ft', 'Surface position σ (' + L('length', 'ft') + ')', 'length'], ['misalign_deg', 'Misalignment δm (°)'], ['azi_deg', 'Azimuth error δA (°)'], ['depthScale', 'Depth scale ε (–)'], ['k', 'Ellipse factor k (σ)']].map(function (f) {
+            return '<div class="fg-item"><label for="wpv_pl_u_' + f[0] + '">' + f[1] + '</label>' + tin('wpv_pl_u_' + f[0], f[2] ? _dv(p, _num(unc[f[0]]), f[2]) : _num(unc[f[0]]), f[1]) + '</div>'; }).join('') +
+            '</div><div class="wp-hint">Position uncertainty: ' + PROV + ' (reference pending, owner item); no coefficient defaults.</div>' : '';
+        var tabs = [['plan', 'Plan view'], ['sec', 'Vertical section'], ['dls', 'DLS'], ['ladder', 'Ladder'], ['3d', '3D']].filter(function (t) { return t[0] !== 'ladder' || (S.scan && S.scan.ok); });
+        return '<div class="card" id="wpv_pl_card"><div class="card-title">Well path plan</div>' + scal +
+            '<div class="rp-skip" data-no-persist id="wpv_pl_edit">' + edit + uncH +
+            '<div class="wp-tw"><table class="dtable"><thead><tr><th>Target</th><th>N (' + L('length', 'ft') + ')</th><th>E (' + L('length', 'ft') + ')</th><th>TVD below ' + _esc(_datum(M).datum) + ' (' + L('length', 'ft') + ')</th><th>Radius (' + L('length', 'ft') + ')</th></tr></thead><tbody>' + trows + '</tbody></table></div>' +
+            '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_tgt_add">+ Target</button>' + ((pl.targets || []).length > 1 ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_tgt_del">− Last target</button>' : '') + '</div>' +
+            '<div class="wp-tw" data-no-stack><table class="dtable"><thead><tr><th>#</th><th>Leg</th><th>Settings (DLS in °/100 ft)</th></tr></thead><tbody>' + lrows + '</tbody></table></div>' +
+            '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="hold">+ Hold</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="curve">+ Curve</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="toTarget">+ Build to target</button>' +
+            ((pl.legs || []).length ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_del">− Last leg</button>' : '') + '<button type="button" class="btn btn-secondary" data-act="wpv_pl_clear">Remove the plan</button></div>' +
+            '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_design">Design</button><button type="button" class="btn btn-primary" data-act="wpv_pl_adopt">Use the plan as the survey</button>' +
+            (S.undo ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_undo">Undo</button>' : '') +
+            '<button type="button" class="btn btn-secondary" data-act="wpv_pl_cmp">Compare survey to plan</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_scan">Scan offset wells</button>' +
+            '<button type="button" class="btn btn-secondary" data-act="wpv_pl_3d">Show 3D</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_csv">CSV</button>' +
+            (_datumState(M, pl).some(function (x) { return x.code === 'DATUM_CHANGED'; }) ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_datum_keep">Keep targets in place</button>' : '') + '</div>' +
+            '<div id="wpv_pl_msg" role="status">' + (S.msg || '') + '</div><div id="wpv_pl_job"></div>' +
+            '<span class="wp-tabs" id="wpv_pl_tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" data-act="wpv_pl_tab" data-tab3="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</span></div>' +
+            '<div class="chart-wrap"' + (S.tab === '3d' ? ' style="display:none"' : '') + '><canvas id="wpv_pl_cv" aria-label="Well path plan: plan view, vertical section, DLS or the separation ladder; drag a target to re-design"></canvas></div>' +
+            '<div id="wpv_pl_3dhost" class="rp-skip"' + (S.tab === '3d' ? '' : ' style="display:none"') + '></div>' +
+            '<div class="wp-legend-hint rp-skip">Drag a target on the plan view (north / east) or the vertical section (displacement / TVD; the target keeps its azimuth from the slot) and the plan re-designs; keyboard: [ ] pick a target, arrows move it in y, Shift + arrows in x.</div></div>';
+    }
+    // a page render replaces the 3D host: stepHtml frees the old view first
+    function stepHtml(n) { if (n !== 3 || !_E() || !_Mm()) return null; _dispose3d(); S.sig = _sigOf(_M()); return '<div id="wpv_pl_wrap">' + _cardHtml() + '</div>'; }
+    function _tagAll() {
+        var U = G.WTS_units; if (!U || typeof U.tagInput !== 'function') return;
+        if (_byId('wp_pl_step')) U.tagInput('wp_pl_step', 'length');
+        if (_byId('wp_pl_od')) U.tagInput('wp_pl_od', 'lengthSmall');
+    }
+    function _remount() {
+        var w = _byId('wpv_pl_wrap'); if (!w) return;
+        _dispose3d();
+        var M = _M();
+        S.sig = _sigOf(M);
+        w.innerHTML = _cardHtml();             // the wp_pl_* values come from the live page scalars (M.planOpts, canonical)
+        _tagAll();
+    }
+
+    // ── the result box ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _vline(p, st, t) { return p ? p.vHtml({ st: st, t: t }) : '<div class="wp-v ' + st + '">' + _esc(t) + '</div>'; }
+    var FAIL_CODES = { TARGET_MISSED: 1, TARGET_INSIDE_TURN: 1, NOT_IN_PLANE: 1, TIE_BELOW_SURVEY: 1, TVD_UNREACHED: 1 };   // §8: ✗; DLS_OVER / DLS_EQUIP ⚠
+    var CHK_T = { DLS_OVER: 'DLS above the limit', DLS_EQUIP: 'DLS above the equipment limit', TARGET_MISSED: 'target missed', TARGET_INSIDE_TURN: 'target inside the turn', NOT_IN_PLANE: 'start not in the target\'s vertical plane', TVD_UNREACHED: 'TVD cannot be reached', TIE_BELOW_SURVEY: 'tie-in below the survey' };
+    function _inner() {
+        var p = P(), M = _M(), pl = _plan(M), D = S.D; if (!pl || !D) return '';
+        var row = function (l, v) { return '<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'; };
+        var ch = _chip(M, pl), h = '<div class="rbox" id="wpv_pl_rbox"><div class="rbox-title">Well path plan' + (ch ? ' <span class="wp-stalechip rp-skip" id="wpv_pl_chip" role="status">' + _esc(ch.t) + '</span>' : '') + '</div>';
+        var dz = _datum(M).datum;
+        if (_fin(D.tdMd)) h += row('Plan TD', _len(p, D.tdMd) + ' MD · ' + _len(p, D.tdTvd) + ' TVD below ' + dz);
+        h += row('Maximum DLS', _dlsTxt(p, D.maxDls));
+        if (_fin(D.vsAzi)) h += row('Vertical-section azimuth', _f(p, (D.vsAzi + 360) % 360, 1) + '°');
+        if (pl.tie && pl.tie.fromSurveyMd != null) h += row('Tie-in', 'survey station at ' + _len(p, pl.tie.fromSurveyMd) + ' MD (survey above kept)');
+        if (pl.adopted) h += row('Adopted', (pl.adopted.n || 0) + ' stations, plan ' + String(pl.adopted.hash16 || '').slice(0, 8));
+        var legs = D.legs || [];
+        if (legs.length) h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>Leg</th><th>MD from (' + _esc(_lab(p, 'length', 'ft')) + ')</th><th>MD to</th><th>Inc / Azi end (°)</th><th>DLS (°/100 ft)</th><th>TVD end</th><th>N end</th><th>E end</th></tr></thead><tbody>' +
+            legs.map(function (l) { return '<tr><td>' + _esc(LEG_T[l.type] || l.type) + '</td><td class="num">' + _f(p, _dv(p, l.md0, 'length'), 1) + '</td><td class="num">' + _f(p, _dv(p, l.md1, 'length'), 1) + '</td><td class="num">' + _f(p, l.inc1, 2) + ' / ' + _f(p, l.azi1, 2) + '</td><td class="num">' + _f(p, l.dls, 2) + '</td><td class="num">' + _f(p, _dv(p, l.tvd1, 'length'), 1) + '</td><td class="num">' + _f(p, _dv(p, l.n1, 'length'), 1) + '</td><td class="num">' + _f(p, _dv(p, l.e1, 'length'), 1) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        var tg = D.targets || [];
+        if (tg.length) h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>Target</th><th>Closest MD (' + _esc(_lab(p, 'length', 'ft')) + ')</th><th>Miss (' + _esc(_lab(p, 'length', 'ft')) + ')</th><th>Hit</th></tr></thead><tbody>' +
+            tg.map(function (t) { var T = (pl.targets || []).filter(function (x) { return x.id === t.id; })[0] || {}; return '<tr><td>' + _esc(T.label || t.id) + '</td><td class="num">' + _f(p, _dv(p, t.hitMd, 'length'), 1) + '</td><td class="num">' + _f(p, _dv(p, t.miss_ft, 'length'), 2) + '</td><td>' + (t.inside ? '✓' : '✗') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        _datumState(M, pl).forEach(function (x) { h += _vline(p, x.st, x.t); });
+        (D.checks || []).forEach(function (c) {
+            var st = (c.sev === 'fail' || FAIL_CODES[c.code]) ? 'fail' : 'warn', mk = st === 'fail' ? '✗ ' : '⚠ ', t = mk + c.code + ': ' + (CHK_T[c.code] || '');
+            if (c.code === 'DLS_OVER' || c.code === 'DLS_EQUIP') t += ' — ' + _dlsTxt(p, c.value) + ' against ' + _f(p, c.limit, 2) + ' between ' + _len(p, c.md0) + ' and ' + _len(p, c.md1) + ' MD' + (c.label ? ' (' + c.label + ')' : '');
+            else if (c.code === 'TARGET_INSIDE_TURN') t += _fin(c.value) ? ' — a build rate of at least ' + _f(p, c.value, 2) + ' °/100 ft is needed (or move the target or the kick-off)' : ' — move the target or the kick-off';
+            else if (c.code === 'TARGET_MISSED' && c.kind === 'turn') t += ' — the target lies behind the start: a turn of ' + _f(p, c.value, 0) + '° would be needed';
+            else if (c.code === 'TARGET_MISSED' && c.kind === 'behind') t += ' — the target lies behind the start of the leg';
+            else if (c.code === 'TARGET_MISSED') t += ' — ' + _len(p, c.value, 1) + ' from the target';
+            else if (c.code === 'TIE_BELOW_SURVEY') t += ' — the tie-in MD is below the survey TD';
+            h += _vline(p, st, t);
+        });
+        (D.errors || []).forEach(function (e) { h += _vline(p, 'fail', '✗ ' + e); });
+        if (D.ok && !(D.checks || []).length && !_datumState(M, pl).length) h += _vline(p, 'ok', '✓ The plan reaches its targets within the DLS limits.');
+        if (S.cmp) {
+            h += row('Survey vs plan', S.cmp.n ? 'maximum distance ' + _len(p, S.cmp.max, 1) + ' at ' + _len(p, S.cmp.atMd) + ' MD (' + S.cmp.n + ' stations)' : 'no deviated survey to compare');
+        }
+        if (S.scan) h += _scanHtml(p);
+        return h + '</div>';
+    }
+    function _scanHtml(p) {
+        var r = S.scan, h = '<div class="rbox-title" style="margin-top:8px">Offset wells</div>';
+        if (!r.ok) return h + _vline(p, 'fail', '✗ ' + ((r.errors || [])[0] || r.code || 'scan failed'));
+        var rows = r.sep && r.sep.rows ? r.sep.rows : [];
+        if (rows.length) h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>Well</th><th>Closest centre-to-centre (' + _esc(_lab(p, 'length', 'ft')) + ')</th><th>At MD</th><th>Offset MD</th><th>SF min</th><th>Verdict</th></tr></thead><tbody>' +
+            rows.map(function (x) {
+                var sf = _fin(x.sfMin) ? x.sfMin : null, v = sf == null ? 'centre-to-centre only' : (sf < 1 ? '✗ ellipses overlap' : (sf < r.sfWarn ? '⚠ below ' + _f(p, r.sfWarn, 2) : '✓'));
+                var src = ((r.off && r.off.wells) || []).filter(function (w) { return w.id === x.id; })[0];
+                return '<tr><td>' + _esc(x.name || x.id) + (src && src.source === 'plan' ? ' (plan)' : '') + (x.uncFrom === 'ref' ? ' *' : '') + '</td><td class="num">' + _f(p, _dv(p, x.ccMin_ft, 'length'), 1) + '</td><td class="num">' + _f(p, _dv(p, x.atMd, 'length'), 0) + '</td><td class="num">' + _f(p, _dv(p, x.offMd, 'length'), 0) + '</td><td class="num">' + (sf == null ? '—' : _f(p, sf, 2)) + '</td><td>' + _esc(v) + '</td></tr>';
+            }).join('') + '</tbody></table></div>';
+        else h += _vline(p, 'info', 'ℹ No offset well with a slot and a survey (or a depth) was found.');
+        if (((r.off && r.off.wells) || []).some(function (w) { return w.source === 'plan'; })) h += _vline(p, 'info', 'ℹ (plan) the well has no survey: screened on its designed plan');
+        if (rows.some(function (x) { return x.uncFrom === 'ref'; })) h += _vline(p, 'info', 'ℹ * offset uncertainty taken from this well\'s inputs (UNC_FROM_REF)');
+        ((r.sep && r.sep.warnings) || []).forEach(function (w) { if (w && w.code === 'UNC_INPUTS') h += _vline(p, 'warn', '⚠ UNC_INPUTS: ' + w.msg); });
+        (r.excluded || []).forEach(function (x) { h += _vline(p, 'info', 'ℹ ' + (x.name || x.id) + ' not scanned: ' + x.code); });
+        h += _vline(p, 'warn', '⚠ Separation factor: ' + PROV + '; ' + SCREEN + '.' + (r.unc ? '' : ' Without position uncertainty only the centre-to-centre distance is shown.'));
+        return h;
+    }
+    function resHtml() { return (_E() && _plan(_M())) ? '<div id="wpv_pl_reswrap">' + _inner() + '</div>' : ''; }
+    function _mountRes() {
+        var w = _byId('wpv_pl_reswrap'), pl = _plan(_M());
+        if (!pl || !_E()) { if (w && w.parentNode) w.parentNode.removeChild(w); return; }
+        if (!w) {
+            var anchor = _byId('wp_valid'); if (!anchor || !anchor.parentNode || typeof document === 'undefined') return;
+            w = document.createElement('div'); w.id = 'wpv_pl_reswrap'; anchor.parentNode.insertBefore(w, anchor);
+        }
+        w.innerHTML = _inner();
+    }
+
+    // ── views (WTS_wp_view.chart) ──────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _stations(D) { return D && D.mc && D.mc.ok && D.mc.stations ? D.mc.stations : []; }
+    function _surveyStations(M) { var sv = _survey3(M), B = G.WTS_wellbore; if (!sv.length || !B || typeof B.surveyMC !== 'function') return []; try { var r = B.surveyMC(sv); return r && r.ok ? r.stations : []; } catch (e) { return []; } }
+    function _drawView() {
+        var cv = _byId('wpv_pl_cv'), V = G.WTS_wp_view, p = P(), M = _M(), pl = S.draft || _plan(M), D = S.D;
+        if (!cv || !V || !pl || S.tab === '3d') return;
+        var L = function (v) { return _dv(p, v, 'length'); }, ul = _lab(p, 'length', 'ft'), az = (D && _fin(D.vsAzi) ? D.vsAzi : 0) * Math.PI / 180;
+        var vs = function (n, e) { return n * Math.cos(az) + e * Math.sin(az); };
+        var st = _stations(D), sv = _surveyStations(M), tg = pl.targets || [], spec;
+        var th = function (T) { return { key: 't:' + T.id, kind: 'pointXY', label: T.label || T.id, color: '#3fb950' }; };
+        if (S.tab === 'plan' || S.tab === 'sec') {
+            var plan = S.tab === 'plan';
+            var xy = function (r) { return plan ? [L(r.e), L(r.n)] : [L(vs(r.n, r.e)), L(r.tvd)]; };
+            var ser = [{ key: 'plan', label: 'Plan', color: '#f0883e', width: 2.5, pts: st.map(xy) }];
+            if (sv.length) ser.push({ key: 'survey', label: 'Current survey', color: '#8b949e', dash: [5, 4], width: 1.5, pts: sv.map(xy) });
+            ((S.scan && S.scan.off && S.scan.off.wells) || []).forEach(function (w, i) { ser.push({ key: 'off' + i, label: w.name || w.id, color: '#58a6ff', width: 1.2, pts: (w.pts || []).map(function (q) { var r2 = { n: q.n - ((pl.slot && pl.slot.n_ft) || 0), e: q.e - ((pl.slot && pl.slot.e_ft) || 0), tvd: q.tvd }; return xy(r2); }) }); });
+            tg.forEach(function (T) { var r0 = _num(T.r_ft) || 0, c = []; for (var k = 0; k <= 24; k++) { var a = k / 24 * 2 * Math.PI; c.push(plan ? [L(T.e_ft + r0 * Math.sin(a)), L(T.n_ft + r0 * Math.cos(a))] : [L(vs(T.n_ft, T.e_ft) + r0 * Math.sin(a)), L(T.tvd_ft + r0 * Math.cos(a))]); } ser.push({ key: 'tc:' + T.id, label: null, legend: false, color: '#3fb950', width: 1, pts: c }); });
+            spec = { key: 'wpv_pl_' + S.tab, aspect: plan ? 0.8 : 0.9, equalScale: true,
+                x: { label: plan ? 'East (' + ul + ')' : 'Vertical section on ' + _f(p, (D && _fin(D.vsAzi) ? (D.vsAzi + 360) % 360 : 0), 1) + '° (' + ul + ')' }, y: { label: plan ? 'North (' + ul + ')' : 'TVD below ' + _datum(M).datum + ' (' + ul + ')', invert: !plan },
+                series: ser, readout: 'near',
+                handles: tg.map(function (T) { var h = th(T); var q = xy({ n: T.n_ft, e: T.e_ft, tvd: T.tvd_ft }); h.x = q[0]; h.value = q[1]; return h; }),
+                empty: 'The plan has no stations yet.', onHandle: _onHandle };
+        } else if (S.tab === 'dls') {
+            var pts = []; st.forEach(function (r, i) { if (i) { pts.push([L(st[i - 1].md), r.dls]); pts.push([L(r.md), r.dls]); } });
+            spec = { key: 'wpv_pl_dls', aspect: 0.5, x: { label: 'MD (' + ul + ')' }, y: { label: 'DLS (°/100 ft)', min: 0 }, series: [{ key: 'dls', label: 'Plan DLS', color: '#f0883e', width: 2, pts: pts }],
+                hlines: [{ y: _opts(M).dlsMax, color: '#d29922', label: 'limit', dash: [5, 4] }] };
+        } else if (S.tab === 'ladder') {
+            var rows = (S.scan && S.scan.sep && S.scan.sep.rows) || [];
+            spec = { key: 'wpv_pl_ladder', aspect: 0.55, x: { label: 'MD of this well (' + ul + ')' }, y: { label: 'Centre-to-centre distance (' + ul + ')', min: 0 },
+                series: rows.map(function (x, i) { return { key: 'l' + i, label: x.name || x.id, color: ['#58a6ff', '#3fb950', '#d29922', '#bc8cff'][i % 4], width: 2, pts: (x.ladder || []).map(function (q) { return [L(q[0]), L(q[1])]; }) }; }), empty: 'Scan offset wells first.' };
+        }
+        if (spec) V.chart(cv, spec);
+    }
+    // a target drag: N / E on the plan view, displacement / TVD on the section (the target keeps its azimuth from the slot)
+    function _onHandle(key, v, phase) {
+        var p = P(), M = _M(), base = S.draft || _clone(_plan(M)); if (!base || !/^t:/.test(key)) return;
+        var T = (base.targets || []).filter(function (t) { return 't:' + t.id === key; })[0]; if (!T) return;
+        var x = _fromD(p, v.x, 'length'), y = _fromD(p, v.y, 'length');
+        if (S.tab === 'plan') { T.e_ft = x; T.n_ft = y; }
+        else {
+            var az = Math.atan2(T.e_ft, T.n_ft), vz = ((S.D && _fin(S.D.vsAzi)) ? S.D.vsAzi : 0) * Math.PI / 180, c = Math.cos(az - vz);
+            var hd = Math.abs(c) > 0.05 ? x / c : x; if (!(Math.hypot(T.n_ft, T.e_ft) > 1e-9)) az = vz;
+            T.n_ft = hd * Math.cos(az); T.e_ft = hd * Math.sin(az); T.tvd_ft = y;
+        }
+        var cv = _byId('wpv_pl_cv'), ptr = !!(cv && cv._wp && cv._wp.drag && cv._wp.drag.handle != null);
+        if (!ptr) phase = 'end';                // a keyboard step: written at once (a blur sends no 'end')
+        S.draft = base; S.dragging = phase !== 'end';
+        S.D = _design(M, base);
+        if (phase === 'end') { S.draft = null; S.dragging = false; _write(base); return; }
+        _drawView(); _mountRes();
+    }
+
+    // ── model writes ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _write(plan) {
+        var Mm = _Mm(); if (!Mm || typeof Mm.write !== 'function') return { ok: false };
+        var r = Mm.write({ plan: plan }), m = _byId('wpv_pl_msg');
+        if (r && !r.ok) { S.msg = _vline(P(), 'fail', '✗ ' + ((r.errors || []).join(' ') || r.code)); if (m) m.innerHTML = S.msg; }
+        return r;
+    }
+    function _newPlan(kind) {
+        var M = _M(), mid = M && M.well && _fin(M.well.midPerfMd) ? M.well.midPerfMd : null, tvd = mid && mid > 3000 ? Math.round(mid / 100) * 100 : 9000;
+        var s = kind === 's', disp = Math.round(tvd * (s ? 0.28 : 0.33) / 50) * 50, az = s ? 120 : 45, kop = Math.round(tvd * (s ? 0.19 : 0.22) / 100) * 100;
+        var T = { id: 'T1', label: 'T1', n_ft: Math.round(disp * Math.cos(az * Math.PI / 180) * 1000) / 1000, e_ft: Math.round(disp * Math.sin(az * Math.PI / 180) * 1000) / 1000, tvd_ft: tvd, r_ft: 50 };
+        var E = _E(), legs = s ? E.templates.sWell({ kopMd: kop, bur: 2.5, dropRate: 2, incEnd: 0, target: 'T1' }) : E.templates.buildHold({ kopMd: kop, bur: 3, target: 'T1' });
+        if (!Array.isArray(legs)) return null;
+        var dA = _datum(M); dA.datumOffset_ft = _num(dA.datumOffset_ft) || 0;   // what the model cleaner keeps (blank = 0)
+        return { v: 1, tie: { md: 0, inc: 0, azi: 0 }, legs: legs, targets: [T], datumAt: dA, slot: null, unc: null, adopted: null };
+    }
+    function _wellLabel() {
+        var WS = G.WTS_wells, id = null, name = 'This well';
+        try { id = WS && typeof WS.active === 'function' ? WS.active() : null; var l = WS && typeof WS.list === 'function' ? WS.list() : []; (l || []).forEach(function (w) { if (w && w.id === id) name = w.name; }); } catch (e) { /* single well */ }
+        return { id: id, name: String(name || 'This well') };
+    }
+    // W0-C3: kind 'well', route 'wellperf', the well / n / hash in the text (≤ 200 characters: the name is shortened, the hash stays)
+    function _journal(tail) {
+        var A = G.WTS_audit; if (!A || A.NOT_BUILT || typeof A.append !== 'function') return;
+        var w = _wellLabel(), idp = w.id ? ' (' + w.id + ')' : '', room = 200 - ("Well '" + "'" + idp + ': ' + tail).length, nm = w.name.length > room ? w.name.slice(0, Math.max(1, room - 1)) + '…' : w.name;
+        try { A.append({ kind: 'well', route: 'wellperf', text: "Well '" + nm + "'" + idp + ': ' + tail }); } catch (e) { /* never fails the action */ }
+    }
+    function _adopt() {
+        var p = P(), M = _M(), pl = _plan(M), E = _E(), Mm = _Mm(), m = _byId('wpv_pl_msg');
+        var say = function (st, t) { S.msg = _vline(p, st, t); if (m) m.innerHTML = S.msg; };
+        if (!pl || !E || !Mm) return;
+        var D = _design(M, pl);
+        if (!D || !D.ok || !(D.rows || []).length) { say('fail', '✗ The plan has failing checks or no stations — fix it before using it as the survey.'); return; }
+        if (_datumState(M, pl).some(function (x) { return x.st === 'fail'; })) { say('fail', '✗ DATUM_MISMATCH: fix the depth datum or the slot elevation before using the plan as the survey.'); return; }   // 5.4 integration (review)
+        var deep = _equip(M).filter(function (q) { return q.md > D.tdMd + 0.5; });
+        var short = deep.length ? '⚠ PLAN_SHORT: the plan ends at ' + _len(p, D.tdMd) + ' MD, above ' + deep.map(function (q) { return q.label + ' ' + _len(p, q.md); }).join(', ') + '.' : '';
+        var hasSv = ((M.well && M.well.survey) || []).length > 0;
+        if ((hasSv || short) && typeof G.confirm === 'function' && !G.confirm((short ? short.replace('⚠ ', '') + ' ' : '') + (hasSv ? 'Replace the current survey (' + M.well.survey.length + ' stations) with the plan? Undo is available until you leave the well.' : 'Use the plan as the survey anyway?'))) { say('info', 'ℹ The survey was not changed.'); return; }
+        var ad = E.adoptRows(D, { step: _opts(M).step });
+        if (Array.isArray(ad)) ad = { ok: true, rows: ad };
+        if (!ad || ad.ok === false || !Array.isArray(ad.rows) || !ad.rows.length) { say('fail', '✗ ' + ((ad && ad.errors || [])[0] || 'the plan rows could not be prepared')); return; }
+        var prev = ((M.well && M.well.survey) || []).map(function (r) { return r.slice(); }), prevHash = _hash(prev);
+        var v = typeof Mm.validate === 'function' ? Mm.validate({ survey: ad.rows }) : null, newSv = v && v.rec ? v.rec.survey : ad.rows, h16 = _hash(newSv);
+        var np = _clone(pl); np.adopted = { at: new Date().toISOString(), hash16: h16, n: newSv.length, prevHash16: prevHash };
+        var r = Mm.write({ survey: ad.rows, plan: np });
+        if (!r || !r.ok) { say('fail', '✗ ' + ((r && r.errors || []).join(' ') || 'the survey could not be written')); return; }
+        S.undo = { rows: prev, hash: prevHash, well: _wellLabel().id };
+        _journal('survey replaced by plan ' + h16.slice(0, 8) + ' (' + newSv.length + ' stations)');
+        say(short ? 'warn' : 'ok', (short ? short + ' ' : '✓ ') + 'The survey is now the plan (' + newSv.length + ' stations, MD · Inc · Azi). The solve, Well Dynamics, DFIT ("From the well model") and the integrity checks use it.');
+        _remount(); _mountRes(); _drawView();
+    }
+    function _undo() {
+        var p = P(), M = _M(), pl = _plan(M), Mm = _Mm(), m = _byId('wpv_pl_msg'); if (!S.undo || !Mm) return;
+        var np = pl ? _clone(pl) : null; if (np) np.adopted = null;
+        var patch = { survey: S.undo.rows }; if (np) patch.plan = np;
+        var r = Mm.write(patch);
+        if (!r || !r.ok) { S.msg = _vline(p, 'fail', '✗ ' + ((r && r.errors || []).join(' ') || 'undo failed')); if (m) m.innerHTML = S.msg; return; }
+        _journal('survey restored ' + String(S.undo.hash).slice(0, 8));
+        S.undo = null; S.msg = _vline(p, 'info', 'ℹ The previous survey is back.');
+        _remount(); _mountRes(); _drawView();
+    }
+    function _compare() {
+        var M = _M(), sv = _surveyStations(M), st = _stations(S.D), best = { max: 0, atMd: null, n: 0 };
+        if (!sv.length || st.length < 2) { S.cmp = { n: 0 }; return; }
+        sv.forEach(function (q) {
+            var d = Infinity;
+            for (var i = 0; i + 1 < st.length; i++) {
+                var a = st[i], b = st[i + 1], ab = [b.n - a.n, b.e - a.e, b.tvd - a.tvd], aq = [q.n - a.n, q.e - a.e, q.tvd - a.tvd], l2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+                var f = l2 > 0 ? Math.max(0, Math.min(1, (aq[0] * ab[0] + aq[1] * ab[1] + aq[2] * ab[2]) / l2)) : 0, dx = aq[0] - f * ab[0], dy = aq[1] - f * ab[1], dz = aq[2] - f * ab[2];
+                d = Math.min(d, Math.sqrt(dx * dx + dy * dy + dz * dz));
+            }
+            if (best.atMd == null || d > best.max) { best.max = d; best.atMd = q.md; }
+            best.n++;
+        });
+        S.cmp = best;
+    }
+    function _scan() {
+        var p = P(), M = _M(), pl = _plan(M), E = _E(), D = S.D; if (!pl || !E || !D) return;
+        var o = _opts(M), slot = pl.slot || {}, sn = _num(slot.n_ft) || 0, se = _num(slot.e_ft) || 0;
+        var why = _scanRefusal(M, pl);
+        if (why) { S.scan = { ok: false, errors: [why.t], code: why.code }; return; }
+        var off;
+        try { off = E.offsets({ wells: S.testWells || undefined, allWells: o.allWells }); } catch (e) { off = { ok: false, errors: [String(e && e.message)] }; }
+        if (!off || off.ok === false) { S.scan = { ok: false, errors: (off && off.errors) || ['the offset wells could not be read'], code: off && off.code }; return; }
+        var ref, sep, wells, excluded;
+        if (Array.isArray(off.offsets)) {
+            // the 5.4/L1 engine (integration, L2-D2): offsets() lists every well with `excluded` inline and separation() takes the
+            // reference() track ({kind, rows | depth, slot, Zd, unc}) with o.unc true / false; the drawing points are built here
+            var refZd = 0;
+            ref = typeof E.reference === 'function' ? E.reference(M, { D: D }) : null;
+            if (!ref || ref.ok === false) { S.scan = { ok: false, errors: (ref && ref.errors) || ['this well has no path'], code: ref && ref.code }; return; }
+            refZd = _num(ref.Zd) || 0;
+            wells = []; excluded = [];
+            off.offsets.forEach(function (w) {
+                if (!w) return;
+                if (w.excluded === 'SAME_WELL') return;                   // this well itself: not an offset, not listed
+                if (w.excluded) { excluded.push({ id: w.id, name: w.name, code: w.excluded, reason: w.reason || '' }); return; }
+                var sl = w.slot || {}, wn = _num(sl.n_ft) || 0, we = _num(sl.e_ft) || 0, dz = refZd - (_num(w.Zd) || 0), pts = [];
+                if (w.kind === 'mc') {
+                    var B = G.WTS_wellbore, r = null; try { r = B && typeof B.surveyMC === 'function' ? B.surveyMC(w.rows) : null; } catch (e3) { r = null; }
+                    if (r && r.ok) pts = r.stations.map(function (q) { return { md: q.md, n: q.n + wn, e: q.e + we, tvd: q.tvd + dz }; });
+                } else if (_fin(_num(w.depth))) pts = [{ md: 0, n: wn, e: we, tvd: dz }, { md: w.depth, n: wn, e: we, tvd: w.depth + dz }];
+                wells.push(Object.assign({}, w, { pts: pts }));
+            });
+            try { sep = E.separation(ref, wells, { unc: !!o.unc, sfWarn: o.sfWarn }); } catch (e2) { sep = { ok: false, errors: [String(e2 && e2.message)] }; }
+            if (sep && Array.isArray(sep.rows)) {
+                sep.rows.filter(function (x) { return x && x.excluded; }).forEach(function (x) { excluded.push({ id: x.id, name: x.name, code: x.excluded, reason: x.reason || '' }); });
+                sep.rows = sep.rows.filter(function (x) { return x && !x.excluded; });
+            }
+        } else {
+            wells = off.wells || []; excluded = off.excluded || [];
+            ref = { pts: _stations(D).map(function (r) { return { md: r.md, n: r.n + sn, e: r.e + se, tvd: r.tvd }; }), slot: pl.slot || null, datum: _datum(M), unc: o.unc ? (pl.unc || null) : null };
+            try { sep = E.separation(ref, wells, { unc: o.unc ? (pl.unc || null) : null, k: pl.unc && _num(pl.unc.k), sfWarn: o.sfWarn }); } catch (e2) { sep = { ok: false, errors: [String(e2 && e2.message)] }; }
+        }
+        off = Object.assign({}, off, { wells: wells, excluded: excluded });
+        S.scan = { ok: !!(sep && sep.ok !== false), off: off, sep: sep, excluded: excluded, sfWarn: o.sfWarn, unc: (sep && typeof sep.unc === 'boolean') ? sep.unc : o.unc, errors: sep && sep.errors };
+        S.tab = 'ladder';
+    }
+    // 5.4 integration (review): this well is placed against the others only with its slot and datum elevation (rule V1) — the same defects
+    // exclude another well from the scan (offsets()); before, a missing slot / elevation was taken as (0, 0) / 0 without a word
+    function _scanRefusal(M, pl) {
+        var d = _datum(M), slot = pl && pl.slot;
+        if (!slot || !_fin(_num(slot.n_ft)) || !_fin(_num(slot.e_ft))) return { code: 'NO_SLOT', t: 'NO_SLOT: enter this well\'s slot (north / east) and its depth-datum elevation before scanning offset wells.' };
+        if (d.datum !== 'MSL' && !_fin(_num(slot.datumElev_ft))) return { code: 'NO_DATUM', t: 'NO_DATUM: enter the elevation of the ' + d.datum + ' datum above MSL in the slot before scanning offset wells.' };
+        var bad = _datumState(M, pl)[0];
+        if (bad) return { code: bad.code, t: bad.code + (bad.code === 'DATUM_CHANGED' || _datumState(M, pl).length > 1 ? ': the targets were entered below another datum — choose "Keep targets in place" (or set the datum back) before scanning.' : ': set the slot elevation to 0 or change the datum before scanning.') };
+        return null;
+    }
+    function _csvLines() {
+        var M = _M(), pl = _plan(M), D = S.D; if (!pl || !D) return [];
+        var q = function (v) { return _fin(v) ? String(Math.round(v * 1e4) / 1e4) : ''; }, dz = _datum(M).datum, p = P();
+        var lv = function (v) { return _dv(p, v, 'length'); }, u = _lab(p, 'length', 'ft');   // 5.4 integration (review): lengths follow the unit system, as the page CSV
+        var L = ['Well path plan', 'Quantity,Number,Unit', 'Plan TD MD,' + q(lv(D.tdMd)) + ',' + u, 'Plan TD TVD below ' + dz + ',' + q(lv(D.tdTvd)) + ',' + u, 'Maximum DLS,' + q(D.maxDls) + ',deg/100ft', 'Vertical-section azimuth,' + q(D.vsAzi) + ',deg',
+            'MD (' + u + '),Inc (deg),Azi (deg),TVD (' + u + '),N (' + u + '),E (' + u + '),DLS (deg/100ft)'];
+        _stations(D).forEach(function (r) { L.push([lv(r.md), r.inc, r.azi, lv(r.tvd), lv(r.n), lv(r.e), r.dls].map(q).join(',')); });
+        return [L.join('\n')];
+    }
+
+    // ── 3D (WTS_wp_plan3d, §3.4) ───────────────────────────────────────────────────────────────────────────────────────────────────────
+    function _dispose3d() { if (S.d3 && typeof S.d3.dispose === 'function') { try { S.d3.dispose(); } catch (e) { /* ignore */ } } S.d3 = null; S.d3Host = null; }
+    function _show3d() {
+        var host = _byId('wpv_pl_3dhost'), T3 = G.WTS_wp_plan3d, M = _M(), pl = _plan(M); if (!host || !T3 || !pl) return;
+        _dispose3d();
+        var slot = pl.slot || {}, sn = _num(slot.n_ft) || 0, se = _num(slot.e_ft) || 0, Zd = _datum(M).datum === 'MSL' ? 0 : (_num(slot.datumElev_ft) || 0);
+        var pts = function (a) { return a.map(function (r) { return { md: r.md, n: r.n + sn, e: r.e + se, z: r.tvd - Zd }; }); };
+        var data = { ref: { plan: pts(_stations(S.D)), survey: pts(_surveyStations(M)) },
+            offsets: ((S.scan && S.scan.off && S.scan.off.wells) || []).map(function (w) { var row = ((S.scan.sep && S.scan.sep.rows) || []).filter(function (x) { return x.id === w.id; })[0]; return { name: w.name || w.id, pts: (w.pts || []).map(function (q) { return { md: q.md, n: q.n, e: q.e, z: q.tvd - Zd }; }), sfMin: row ? row.sfMin : null }; }),
+            targets: (pl.targets || []).map(function (t) { return { id: t.id, label: t.label || t.id, n: t.n_ft + sn, e: t.e_ft + se, z: t.tvd_ft - Zd, r: _num(t.r_ft) || 0 }; }), ellipses: [] };
+        S.d3Host = host;
+        try { S.d3 = T3.mount(host, data, { lengthLabel: _lab(P(), 'length', 'ft'), toDisp: function (v) { return _dv(P(), v, 'length'); } }); } catch (e) { S.d3 = null; }
+        if (S.d3 && S.d3.ok === false) S.d3 = null;
+    }
+    function _setTab(t) {
+        S.tab = t;
+        var cw = _byId('wpv_pl_cv'), h3 = _byId('wpv_pl_3dhost');
+        if (cw && cw.parentNode && cw.parentNode.style) cw.parentNode.style.display = t === '3d' ? 'none' : '';
+        if (h3 && h3.style) h3.style.display = t === '3d' ? '' : 'none';
+        Array.prototype.forEach.call((typeof document !== 'undefined' && document.querySelectorAll) ? document.querySelectorAll('#wpv_pl_tabs [data-tab3]') : [], function (b) { if (b.classList) b.classList.toggle('on', b.getAttribute('data-tab3') === t); });
+        if (t === '3d') _show3d(); else { _dispose3d(); _drawView(); }
+    }
+
+    // ── hooks ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+    function render(live) {
+        if (live || S.dragging || !_E()) return;
+        var M = _M(), pl = _plan(M);
+        S.D = pl ? _design(M, pl) : null;
+        if (_byId('wpv_pl_wrap') && _sigOf(M) !== S.sig) _remount();
+        else if (_byId('wpv_pl_card')) _fill(M);
+        _mountRes();
+        if (S.d3 && S.d3Host !== _byId('wpv_pl_3dhost')) _dispose3d();            // the host was replaced (a page re-render)
+        if (S.tab === '3d' && pl && !S.d3 && _byId('wpv_pl_3dhost')) _show3d();
+        _drawView();
+    }
+    // re-fill the model-backed editors from M.plan in the display units (a unit switch, an Undo), except the control being edited
+    function _fill(M) {
+        var p = P(), pl = _plan(M); if (!pl) return;
+        var ae = (typeof document !== 'undefined') ? document.activeElement : null, put = function (id, v) { var e = _byId(id); if (e && e !== ae) e.value = v; };
+        var slot = pl.slot || {};
+        put('wpv_pl_slotn', _show(_dv(p, _num(slot.n_ft), 'length'))); put('wpv_pl_slote', _show(_dv(p, _num(slot.e_ft), 'length'))); put('wpv_pl_elev', _show(_dv(p, _num(slot.datumElev_ft), 'length')));
+        if (pl.tie && pl.tie.fromSurveyMd != null) put('wpv_pl_tiemd', _show(_dv(p, _num(pl.tie.fromSurveyMd), 'length')));
+        (pl.targets || []).forEach(function (t, i) { ['n_ft', 'e_ft', 'tvd_ft', 'r_ft'].forEach(function (f) { put('wpv_pl_t' + i + '_' + f, _show(_dv(p, _num(t[f]), 'length'))); }); });
+        (pl.legs || []).forEach(function (lg, i) { ['len', 'toMd', 'toTvd'].forEach(function (f) { if (lg[f] != null) put('wpv_pl_l' + i + '_' + f, _show(_dv(p, _num(lg[f]), 'length'))); }); });
+    }
+    function _patch(el, pl) {
+        var p = P(), id = el.id, raw = String(el.value == null ? '' : el.value).trim(), v = raw === '' ? null : _num(raw), m;
+        if (id === 'wpv_pl_tie') { pl.tie = el.value === 'survey' ? { fromSurveyMd: (function () { var sv = (_M().well.survey || []); return sv.length ? sv[sv.length - 1][0] : 0; })() } : { md: 0, inc: 0, azi: 0 }; return true; }
+        if (id === 'wpv_pl_tiemd') { pl.tie = { fromSurveyMd: v == null ? 0 : _fromD(p, v, 'length') }; return true; }
+        if (id === 'wpv_pl_slotn' || id === 'wpv_pl_slote' || id === 'wpv_pl_elev') {
+            pl.slot = pl.slot || { n_ft: null, e_ft: null, datumElev_ft: null };
+            pl.slot[{ wpv_pl_slotn: 'n_ft', wpv_pl_slote: 'e_ft', wpv_pl_elev: 'datumElev_ft' }[id]] = v == null ? null : _fromD(p, v, 'length');
+            if (pl.slot.n_ft == null && pl.slot.e_ft == null && pl.slot.datumElev_ft == null) pl.slot = null;
+            else { if (pl.slot.n_ft == null) pl.slot.n_ft = 0; if (pl.slot.e_ft == null) pl.slot.e_ft = 0; }   // the model keeps a slot only with N and E (5.4 integration)
+            return true;
+        }
+        if ((m = /^wpv_pl_t(\d+)_(label|n_ft|e_ft|tvd_ft|r_ft)$/.exec(id))) {
+            var t = (pl.targets || [])[+m[1]]; if (!t) return false;
+            if (m[2] === 'label') t.label = String(el.value || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 24) || t.id; else t[m[2]] = v == null ? (m[2] === 'r_ft' ? 0 : t[m[2]]) : _fromD(p, v, 'length');
+            return true;
+        }
+        if ((m = /^wpv_pl_l(\d+)_(len|toMd|toTvd|dls|tf|toInc|toAzi|dropDls|incEnd|target)$/.exec(id))) {
+            var lg = (pl.legs || [])[+m[1]]; if (!lg) return false;
+            if (m[2] === 'target') lg.target = el.value;
+            else if (m[2] === 'len' || m[2] === 'toMd' || m[2] === 'toTvd') { if (lg.type === 'hold') { delete lg.len; delete lg.toMd; delete lg.toTvd; } lg[m[2]] = v == null ? null : _fromD(p, v, 'length'); }
+            else if (m[2] === 'toInc' || m[2] === 'toAzi') {
+                // end angles need both: the other one starts at the leg's current end (the model drops a curve with only one, 5.4 integration)
+                var en = _legEnd(+m[1]), oth = m[2] === 'toInc' ? 'toAzi' : 'toInc';
+                delete lg.tf; delete lg.len; lg[m[2]] = v;
+                if (lg[oth] == null && en) lg[oth] = oth === 'toInc' ? en.inc1 : en.azi1;
+            }
+            else if (m[2] === 'tf') { var en2 = _legEnd(+m[1]); delete lg.toInc; delete lg.toAzi; lg.tf = v; if (lg.len == null) lg.len = en2 && en2.len > 0 ? en2.len : 300; }
+            else lg[m[2]] = v;
+            return true;
+        }
+        if ((m = /^wpv_pl_u_(sigSurf_ft|misalign_deg|azi_deg|depthScale|k)$/.exec(id))) { pl.unc = pl.unc || { sigSurf_ft: null, misalign_deg: null, azi_deg: null, depthScale: null, k: null }; pl.unc[m[1]] = v == null ? null : (m[1] === 'sigSurf_ft' ? _fromD(p, v, 'length') : v); return true; }
+        return false;
+    }
+    // the summed length and the end angles of leg i in the last design (its pieces)
+    function _legEnd(i) {
+        var D = S.D, ps = D && (D.pieces || D.legs) || [], out = null;
+        ps.forEach(function (q) { if (q && q.i === i) out = { inc1: q.inc1, azi1: q.azi1, len: (out ? out.len : 0) + (_num(q.len) || 0) }; });
+        return out;
+    }
+    // an edit that the model's plan cleaner would drop (an incomplete leg or target, a slot without N / E) is not written: the typed value stays
+    // and the card says why (5.4 integration: before, the row disappeared on the next re-render)
+    function _dropped(pl) {
+        var Mm = _Mm(); if (!Mm || typeof Mm.planClean !== 'function') return '';
+        var c = null; try { c = Mm.planClean(pl); } catch (e) { return ''; }
+        var o = c && (c.plan || c.rec || c);
+        if (!o || !Array.isArray(o.legs)) return '';
+        if (o.legs.length < (pl.legs || []).length) { for (var i = 0; i < (pl.legs || []).length; i++) if (!o.legs[i] || o.legs[i].type !== pl.legs[i].type) return 'leg ' + (i + 1) + ' is incomplete (a hold needs a length, an MD or a TVD; a curve a DLS and a toolface with a length, or both end angles)'; return 'a leg is incomplete'; }
+        if (Array.isArray(o.targets) && o.targets.length < (pl.targets || []).length) return 'a target needs N, E and TVD';
+        return '';
+    }
+    function change(el) {
+        if (!el || !el.id || el.id.indexOf('wpv_pl_') !== 0) return false;   // W0-C2: the page calls every extension for every wpv_* control
+        var pl = _clone(_plan(_M())); if (!pl || !_E()) return true;
+        if (_patch(el, pl)) {
+            var why = _dropped(pl), m = _byId('wpv_pl_msg');
+            if (why) { S.msg = _vline(P(), 'warn', '⚠ Not saved: ' + why + '.'); if (m) m.innerHTML = S.msg; return true; }
+            _write(pl);
+        }
+        return true;
+    }
+    function input(el) { return !!(el && el.id && el.id.indexOf('wpv_pl_') === 0); }
+    function act(a, btn) {
+        if (typeof a !== 'string' || a.indexOf('wpv_pl_') !== 0) return false;
+        var E = _E(), M = _M(), pl = _clone(_plan(M)), m = _byId('wpv_pl_msg'); if (!E) return true;
+        S.msg = ''; if (m) m.innerHTML = '';
+        if (a === 'wpv_pl_tpl_bh' || a === 'wpv_pl_tpl_s') { var np = _newPlan(a === 'wpv_pl_tpl_s' ? 's' : 'bh'); if (np) _write(np); return true; }
+        if (!pl) return true;
+        if (a === 'wpv_pl_design') { S.D = _design(M, pl); _mountRes(); _drawView(); return true; }
+        if (a === 'wpv_pl_adopt') { _adopt(); return true; }
+        if (a === 'wpv_pl_undo') { _undo(); return true; }
+        if (a === 'wpv_pl_cmp') { _compare(); _mountRes(); return true; }
+        if (a === 'wpv_pl_scan') { _scan(); _remount(); _mountRes(); _drawView(); return true; }
+        if (a === 'wpv_pl_3d') { _setTab('3d'); return true; }
+        if (a === 'wpv_pl_tab') { _setTab(btn && btn.getAttribute ? btn.getAttribute('data-tab3') : 'plan'); return true; }
+        if (a === 'wpv_pl_csv') {
+            var csv = _csvLines().join('\n'); S.lastCsv = csv;
+            try { var blob = new Blob([csv], { type: 'text/csv' }), an = document.createElement('a'); an.href = URL.createObjectURL(blob); an.download = 'well_path_plan_' + new Date().toISOString().slice(0, 10) + '.csv'; an.click(); if (URL.revokeObjectURL) URL.revokeObjectURL(an.href); } catch (e) { /* no download here */ }
+            return true;
+        }
+        if (a === 'wpv_pl_datum_keep') { _keepTargets(M, pl); return true; }
+        if (a === 'wpv_pl_tgt_add') { var k = (pl.targets || []).length + 1, id = 'T' + k; while ((pl.targets || []).some(function (t) { return t.id === id; })) id = 'T' + (++k); var last = (pl.targets || [])[(pl.targets || []).length - 1] || { n_ft: 0, e_ft: 0, tvd_ft: 5000 }; (pl.targets = pl.targets || []).push({ id: id, label: id, n_ft: last.n_ft, e_ft: last.e_ft, tvd_ft: last.tvd_ft + 500, r_ft: 50 }); _write(pl); return true; }
+        if (a === 'wpv_pl_tgt_del') { if ((pl.targets || []).length > 1) { var gone = pl.targets.pop().id; pl.legs = (pl.legs || []).filter(function (l) { return l.target !== gone; }); _write(pl); } return true; }
+        if (a === 'wpv_pl_leg_add') {
+            var ty = btn && btn.getAttribute ? btn.getAttribute('data-leg') : 'hold', t0 = (pl.targets || [])[0];
+            (pl.legs = pl.legs || []).push(ty === 'curve' ? { type: 'curve', dls: 3, tf: 0, len: 300 } : (ty === 'toTarget' && t0 ? { type: 'toTarget', target: t0.id, dls: 3 } : { type: 'hold', len: 500 }));
+            _write(pl); return true;
+        }
+        if (a === 'wpv_pl_leg_del') { (pl.legs || []).pop(); _write(pl); return true; }
+        if (a === 'wpv_pl_clear') { if (typeof G.confirm === 'function' && !G.confirm('Remove the well path plan of this well? The survey is not changed.')) return true; _dispose3d(); S.scan = null; S.cmp = null; S.tab = 'plan'; var Mm = _Mm(); if (Mm) Mm.write({ plan: null }); return true; }
+        return true;
+    }
+    // "Keep targets in place" (L2-D5, extended at the 5.4 integration review): the same datum type → shift by the change of datumOffset_ft; another
+    // type (RKB / GL / MSL) → keep z = TVD − Z_d: shift by Z_d(new) − Z_d(old), Z_d(MSL) = 0, the old one = the slot elevation, the new one asked
+    // for (prompt) unless the new datum is MSL; the slot elevation is rewritten in the same write. Nothing known to shift by → refused, warning kept.
+    function _keepTargets(M, pl) {
+        var p = P(), d = _datum(M), at = pl.datumAt || d, say = function (st, t) { var m = _byId('wpv_pl_msg'); S.msg = _vline(p, st, t); if (m) m.innerHTML = S.msg; };
+        var dd, newElev = null;
+        if (at.datum === d.datum) dd = (_num(d.datumOffset_ft) || 0) - (_num(at.datumOffset_ft) || 0);
+        else {
+            var slot = pl.slot;
+            if (!slot) { say('warn', '⚠ Enter the slot first: the targets cannot be moved to ' + d.datum + ' without it.'); return; }
+            // both elevations are asked for (the old one offered from the slot, which the card may already have told the user to change), so
+            // a shift is never taken silently from a field edited meanwhile; MSL is 0 and not asked
+            var ul = _lab(p, 'length', 'ft'), ask = function (which, dn, def) {
+                if (dn === 'MSL') return 0;
+                if (typeof G.prompt !== 'function') return null;
+                var ans = G.prompt('Elevation of the ' + which + ' ' + dn + ' datum above MSL in the slot (' + ul + '). The targets keep their depth below MSL.', _fin(def) ? _show(_dv(p, def, 'length')) : '');
+                var zv = _num(ans); return _fin(zv) ? _fromD(p, zv, 'length') : null;
+            };
+            var zOld = ask('old', at.datum, _num(slot.datumElev_ft));
+            if (!_fin(zOld)) { say('warn', '⚠ Enter the elevation of the old ' + at.datum + ' datum first: the targets were not moved.'); return; }
+            var zNew = ask('new', d.datum, null);
+            if (!_fin(zNew)) { say('warn', '⚠ Enter the elevation of the new ' + d.datum + ' datum first: the targets were not moved.'); return; }
+            dd = zNew - zOld; newElev = zNew;
+        }
+        (pl.targets || []).forEach(function (t) { if (_fin(t.tvd_ft)) t.tvd_ft = t.tvd_ft + dd; });
+        if (newElev != null) pl.slot.datumElev_ft = newElev;
+        pl.datumAt = { datum: d.datum, datumOffset_ft: _num(d.datumOffset_ft) || 0 };
+        var r = _write(pl);
+        if (r && r.ok !== false) say('ok', '✓ Targets moved by ' + _len(p, dd, 1) + ' (now below ' + d.datum + ').');
+    }
+    function marks() {
+        var M = _M(), pl = _plan(M), ch = _chip(M, pl), D = S.D; if (!pl || !D || !ch || !ch.on) return [];
+        var out = [];
+        (D.legs || []).forEach(function (l) {           // from the inclination trend of each leg (a hold keeps it)
+            if (!_fin(l.inc0) || !_fin(l.inc1)) return;
+            if (l.inc1 > l.inc0 + 1e-6) out.push({ md: l.md1, kind: 'tick', label: 'EOB', color: '#f0883e' });
+            else if (l.inc1 < l.inc0 - 1e-6) { out.push({ md: l.md0, kind: 'tick', label: 'SOD', color: '#f0883e' }); out.push({ md: l.md1, kind: 'tick', label: 'EOD', color: '#f0883e' }); }
+        });
+        return out;
+    }
+    function targets() {
+        var pl = _plan(_M()); if (!pl || !_E()) return [];
+        var hit = {}; ((S.D && S.D.targets) || []).forEach(function (t) { hit[t.id] = t.inside; });
+        return (pl.targets || []).filter(function (t) { return _fin(t.n_ft) && _fin(t.e_ft) && _fin(t.tvd_ft); }).map(function (t) { return { n: t.n_ft, e: t.e_ft, tvd: t.tvd_ft, r: _num(t.r_ft) || 0, label: t.label || t.id, hit: hit[t.id] }; });
+    }
+    function csv() { return _csvLines(); }
+    function notes() {
+        if (!_plan(_M()) || !_E()) return [];
+        return ['Well path plan: legs and targets on minimum curvature (closed-form circular arcs; every station through the same minimum-curvature core as the survey), TVD below the well\'s depth datum, north / east from the slot. Position uncertainty and the separation factor are ' + PROV + '; the separation factor is ' + SCREEN + '. Using the plan as the survey carries its doglegs into the integrity bending check.'];
+    }
+    function reset() { S.undo = null; S.scan = null; S.cmp = null; S.draft = null; S.dragging = false; S.D = null; S.msg = ''; if (S.tab === 'ladder' || S.tab === '3d') S.tab = 'plan'; _dispose3d(); }
+    function resize() { _drawView(); }
+
+    var X = G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};   // merge, never replace
+    X.plan = { stepHtml: stepHtml, resHtml: resHtml, render: render, act: act, change: change, input: input, marks: marks, targets: targets, csv: csv, notes: notes, reset: reset, resize: resize,
+        _test: { state: function () { return S; }, wells: function (list) { S.testWells = list || null; } } };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    if (typeof document !== 'undefined' && document.addEventListener) {
+        // the page has no step-change hook: a step button other than ③ drops the 3D view (its WebGL context) right away
+        document.addEventListener('click', function (e) {
+            var t = e && e.target, b = t && t.closest ? t.closest('#wp_steps [data-step]') : null;
+            if (b && b.getAttribute('data-step') !== '3' && S.d3) { _dispose3d(); if (S.tab === '3d') S.tab = 'plan'; }
+        });
+    }
+})();
+
+// ─── END 49-calc-wp-planui ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -78380,6 +80087,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //               readout:'x'|'y'|'near' (crosshair interpolation along x or along y; 'near' = the nearest point of a series with
 //               info:[string | [strings]] per point, WP12), empty:'message when there is nothing to draw',
 //               onHandle(key, value, phase 'move'|'end'), onLegend(hiddenMap), hidden:{seriesKey:true} (initial)}
+//               5.4 (additive; absent → the drawing and the handle values are unchanged):
+//               handle kind 'pointXY' — a 2-D handle at (h.x, h.value) dragged in x and y; onHandle(key, {x, y}, phase); min / max / step
+//               as {x, y} pairs; keyboard: the arrow keys move y, Shift + arrow keys move x (Up / Right = larger);
+//               spec.equalScale (linear axes): the x and y ranges are refitted about their centres to the laid-out plot size on every draw
+//               (also after a wheel zoom, a pan or under the handle-drag axis lock), so one unit of x spans the same pixels as one unit of y
 //       Interaction (installed once per canvas): crosshair readout; wheel and pinch zoom at the pointer; drag to pan; double
 //       click (or the 0 key) resets; legend items toggle their series; handles drag (pointer) or step with the keyboard
 //       ([ / ] pick a handle, arrow keys move it, Enter commits); +/- zoom and the arrow keys pan when no handle is picked.
@@ -78403,6 +80115,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 //         o.deviation (default true): kick-off point (first station ≥ 3°), every horizontal stretch (≥ 80°, ≥ 2 % of the MD) bracketed
 //                      with its MD length, and the maximum inclination in the caption corner
 //         returns also dev = {kopMd, kopTvd, incMax, incMaxMd, hz:[{md0, md1, tvd0, tvd1}]}
+//       5.4 (additive; absent or empty → the SVG is byte-identical): o.targets = [{n, e, tvd, r, label, hit}] (N / E from the slot, TVD, radius
+//         in ft) drawn as circles in the vertical section (on the closure azimuth) and in the plan view; the extents include them
 //       Side view (vertical section: TVD against horizontal departure, equal scale) with the strings drawn along the path, the
 //       flow path coloured by the chosen property (a heat map along the well), restrictions, perforations, mid-perf, gauges,
 //       wellhead and choke; plan view (north against east) and the colour bar on the right. Components carry data-comp
@@ -78517,6 +80231,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return [lo, hi];
     }
 
+    // 5.4 spec.equalScale: both ranges about their centres, the larger units-per-pixel of the two on both axes
+    function _equal(xr, yr, P) {
+        var k = Math.max(Math.abs(xr[1] - xr[0]) / P.w, Math.abs(yr[1] - yr[0]) / P.h), cx = (xr[0] + xr[1]) / 2, cy = (yr[0] + yr[1]) / 2;
+        if (!(k > 0) || !_fin(k)) return { xr: xr, yr: yr };
+        return { xr: [cx - k * P.w / 2, cx + k * P.w / 2], yr: [cy - k * P.h / 2, cy + k * P.h / 2] };
+    }
     function chart(cv, spec) {
         if (!cv) return null;
         var st = cv._wp;
@@ -78556,6 +80276,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var xr = st.view ? [st.view.x0, st.view.x1] : (lock ? lock.xr : _range(xa, _extent(sp, hidden, 'x'), 0.03));
         var yr = st.view ? [st.view.y0, st.view.y1] : (lock ? lock.yr : _range(ya, _extent(sp, hidden, 'y'), 0.06));
         var x2r = x2a ? (st.view && st.view.x20 != null ? [st.view.x20, st.view.x21] : (lock && lock.x2r ? lock.x2r : _range(x2a, _extent(sp, hidden, 'x2'), 0.05))) : null;
+        if (sp.equalScale && !xa.log && !ya.log) { var eq = _equal(xr, yr, P); xr = eq.xr; yr = eq.yr; }   // 5.4: 1 unit of x = 1 unit of y on screen
         st.lastR = { xr: xr, yr: yr, x2r: x2r };
         var L = function (v, log) { return log ? Math.log(v) / Math.LN10 : v; }, IL = function (v, log) { return log ? Math.pow(10, v) : v; };
         var toX = function (v) { return P.x + (L(v, xa.log) - L(xr[0], xa.log)) / (L(xr[1], xa.log) - L(xr[0], xa.log)) * P.w; };
@@ -78798,7 +80519,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         st.handleHits = [];
         (sp.handles || []).forEach(function (h, i) {
             var hx, hy, focus = st.focusHandle === i, active = st.drag && st.drag.handle === i, col = h.color || T.accent;
-            if (h.kind === 'point') { hx = toX(h.x); hy = toY(h.value); }
+            if (h.kind === 'point' || h.kind === 'pointXY') { hx = toX(h.x); hy = toY(h.value); }
             else if (h.kind === 'pointX') {
                 hx = _clamp(toX(h.value), P.x, P.x + P.w); hy = _fin(h.y) ? _clamp(toY(h.y), P.y, P.y + P.h) : P.y + P.h;
                 ctx.strokeStyle = col; ctx.globalAlpha = active || focus ? 0.8 : 0.45; ctx.lineWidth = 1.2; if (ctx.setLineDash) ctx.setLineDash([4, 4]);
@@ -78840,7 +80561,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             ctx.fillStyle = col; ctx.beginPath(); if (ctx.arc) ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = T.bg; ctx.lineWidth = 2; ctx.stroke();
             ctx.fillStyle = T.bg; ctx.beginPath(); if (ctx.arc) ctx.arc(hx, hy, 2.5, 0, Math.PI * 2); ctx.fill();
-            var txt = h.label + ' ' + (h.fmt ? h.fmt(h.value) : _fmtTick(h.value));
+            var txt = h.kind === 'pointXY' ? String(h.label || '') + (h.fmt ? ' ' + h.fmt({ x: h.x, y: h.value }) : '') : h.label + ' ' + (h.fmt ? h.fmt(h.value) : _fmtTick(h.value));
             ctx.font = font(10, '700'); ctx.textBaseline = 'middle';
             var tw = (ctx.measureText ? ctx.measureText(txt).width : txt.length * 6) + 10, tx, ty;
             if (h.kind === 'railY') { tx = hx - r - 4 - tw; ty = hy; }
@@ -78970,8 +80691,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         for (var i = hs.length - 1; i >= 0; i--) if (Math.hypot(p.x - hs[i].x, p.y - hs[i].y) <= hs[i].r) return hs[i].i;
         return -1;
     }
+    // 5.4 pointXY: {x, y}, each clamped to the plot, snapped to its step and limited to its min / max
+    function _xyLim(v, h, k) {
+        var g = function (o) { return (o && typeof o === 'object') ? o[k] : null; };
+        if (_fin(g(h.step)) && g(h.step) > 0) v = Math.round(v / g(h.step)) * g(h.step);
+        if (_fin(g(h.min))) v = Math.max(g(h.min), v);
+        if (_fin(g(h.max))) v = Math.min(g(h.max), v);
+        return v;
+    }
     function _handleValue(cv, h, p) {
         var A = cv._wpAxes, v;
+        if (h.kind === 'pointXY') return { x: _xyLim(A.fromX(_clamp(p.x, A.plot.x, A.plot.x + A.plot.w)), h, 'x'), y: _xyLim(A.fromY(_clamp(p.y, A.plot.y, A.plot.y + A.plot.h)), h, 'y') };
         if (h.kind === 'railX') { var f = _clamp((p.x - h._rx0) / Math.max(1, h._rx1 - h._rx0), 0, 1); v = h.min + f * (h.max - h.min); }
         else if (h.kind === 'pointX') v = A.fromX(_clamp(p.x, A.plot.x, A.plot.x + A.plot.w));
         else if (h.kind === 'lineX') v = A.fromX(_clamp(p.x, A.plot.x, A.plot.x + A.plot.w));
@@ -78984,7 +80714,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _emitHandle(cv, i, v, phase) {
         var sp = cv._wp.spec, h = sp.handles && sp.handles[i];
         if (!h) return;
-        h.value = v;
+        if (h.kind === 'pointXY') { h.x = v.x; h.value = v.y; } else h.value = v;
         if (typeof sp.onHandle === 'function') { try { sp.onHandle(h.key, v, phase); } catch (e) { if (typeof console !== 'undefined') console.error('[wp-view] handle', e); } }
         if (cv._wp.spec === sp) _draw(cv); else redraw(cv);
     }
@@ -79044,7 +80774,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             }
             if (st.drag && st.drag.handle != null) {
                 var h = st.spec.handles[st.drag.handle], v = _handleValue(cv, h, p);
-                if (v !== h.value) _emitHandle(cv, st.drag.handle, v, 'move');
+                if (h.kind === 'pointXY' ? (v.x !== h.x || v.y !== h.value) : v !== h.value) _emitHandle(cv, st.drag.handle, v, 'move');
                 return;
             }
             if (st.drag && st.drag.pan) { _pan(cv, p.x - st.drag.x, p.y - st.drag.y); st.drag.x = p.x; st.drag.y = p.y; return; }
@@ -79057,7 +80787,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             delete st.ptrs[e.pointerId];
             if (Object.keys(st.ptrs).length < 2) st.pinch = null;
             var d = st.drag; st.drag = null;
-            if (d && d.handle != null) { var h = st.spec.handles[d.handle]; _emitHandle(cv, d.handle, h.value, 'end'); return; }
+            if (d && d.handle != null) { var h = st.spec.handles[d.handle]; _emitHandle(cv, d.handle, h.kind === 'pointXY' ? { x: h.x, y: h.value } : h.value, 'end'); return; }
             _draw(cv);
         };
         cv.addEventListener('pointerup', end);
@@ -79078,13 +80808,21 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var st = cv._wp; if (!st || !st.spec) return;
             var hs = st.spec.handles || [], k = e.key, A = cv._wpAxes, used = true;
             if ((k === ']' || k === '[') && hs.length) { st.focusHandle = (st.focusHandle + (k === ']' ? 1 : hs.length - 1) + (st.focusHandle < 0 && k === '[' ? 1 : 0)) % hs.length; _draw(cv); }
-            else if (st.focusHandle >= 0 && hs[st.focusHandle] && /^Arrow/.test(k)) {
+            else if (st.focusHandle >= 0 && hs[st.focusHandle] && hs[st.focusHandle].kind === 'pointXY' && /^Arrow/.test(k)) {
+                // 5.4 pointXY: the arrow keys move y (Up = a larger y, or down the screen on an inverted axis = larger too), Shift + arrows move x
+                var hq = hs[st.focusHandle], ax = e.shiftKey ? 'x' : 'y', sq = hq.step && _fin(hq.step[ax]) && hq.step[ax] > 0 ? hq.step[ax] : null;
+                if (sq == null) { var rr = ax === 'x' ? (A ? A.xr : [0, 100]) : (A ? A.yr : [0, 100]); sq = Math.abs(rr[1] - rr[0]) / 100; }
+                var dq = (k === 'ArrowUp' || k === 'ArrowRight') ? 1 : -1;
+                if (ax === 'y' && (k === 'ArrowUp' || k === 'ArrowDown') && st.spec.y && st.spec.y.invert) dq = -dq;
+                var nv = { x: hq.x, y: hq.value }; nv[ax] = _xyLim(nv[ax] + dq * sq, hq, ax);
+                _emitHandle(cv, st.focusHandle, nv, 'move');
+            } else if (st.focusHandle >= 0 && hs[st.focusHandle] && /^Arrow/.test(k)) {
                 var h = hs[st.focusHandle], stp = _fin(h.step) && h.step > 0 ? h.step : (h.max - h.min) / 100, dir = (k === 'ArrowUp' || k === 'ArrowRight') ? 1 : -1;
                 // a handle whose value is on an inverted y axis (depth down): ArrowDown moves it down the screen = a larger value (review fix v4.5)
                 if ((k === 'ArrowUp' || k === 'ArrowDown') && (h.kind === 'point' || h.kind === 'railY') && st.spec.y && st.spec.y.invert) dir = -dir;
                 if (e.shiftKey) stp *= 10;
                 var v = _clamp(h.value + dir * stp, h.min, h.max); _emitHandle(cv, st.focusHandle, v, 'move');
-            } else if (st.focusHandle >= 0 && hs[st.focusHandle] && k === 'Enter') { _emitHandle(cv, st.focusHandle, hs[st.focusHandle].value, 'end'); }
+            } else if (st.focusHandle >= 0 && hs[st.focusHandle] && k === 'Enter') { _emitHandle(cv, st.focusHandle, hs[st.focusHandle].kind === 'pointXY' ? { x: hs[st.focusHandle].x, y: hs[st.focusHandle].value } : hs[st.focusHandle].value, 'end'); }
             else if (k === 'Escape') { st.focusHandle = -1; _draw(cv); }
             else if (k === '+' || k === '=') { if (A) _zoom(cv, A.plot.x + A.plot.w / 2, A.plot.y + A.plot.h / 2, 1 / 1.25); }
             else if (k === '-' || k === '_') { if (A) _zoom(cv, A.plot.x + A.plot.w / 2, A.plot.y + A.plot.h / 2, 1.25); }
@@ -79173,11 +80911,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var planW = narrow ? 0 : Math.round(W0 * 0.3), secW = W0 - planW - (narrow ? 0 : 12);
         var mL = 50, mR = 30, mT = 46, mB = 30;
         var tvdMax = traj.reduce(function (a, r) { return Math.max(a, r.tvd); }, 0) || 1;
+        var tgts = (o.targets || []).filter(function (t) { return t && _fin(t.n) && _fin(t.e) && _fin(t.tvd); });   // 5.4
+        if (tgts.length) tvdMax = Math.max(tvdMax, Math.max.apply(null, tgts.map(function (t) { return t.tvd + (_fin(t.r) ? t.r : 0); })));
         var deps = traj.map(function (r) { return _fin(r.dep) ? r.dep : 0; });
         // vertical section: departure signed along the closure azimuth (the departure of the last station), so an S-shaped well shows its drop
         var last = traj[traj.length - 1], cz = Math.atan2(_fin(last.e) ? last.e : 0, _fin(last.n) ? last.n : 0);
         var vs = traj.map(function (r, i) { return (_fin(r.n) && _fin(r.e)) ? r.n * Math.cos(cz) + r.e * Math.sin(cz) : deps[i]; });
         var vmin = Math.min(0, Math.min.apply(null, vs)), vmax = Math.max(0, Math.max.apply(null, vs));
+        var tvs = tgts.map(function (t) { return t.n * Math.cos(cz) + t.e * Math.sin(cz); });
+        if (tgts.length) { vmin = Math.min(vmin, Math.min.apply(null, tvs)); vmax = Math.max(vmax, Math.max.apply(null, tvs)); }
         var ah = H0 - mT - mB - pb, aw = secW - mL - mR;
         // equal scale; a minimum horizontal span keeps a vertical well in the middle of the panel
         // a wide well keeps 6 % of the width each side for the strings and perforations (WPI3)
@@ -79500,11 +81242,18 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // hover marker (moved by the page)
         g.push('<g class="wp-hover" pointer-events="none" style="display:none;pointer-events:none"><circle r="7" fill="none" stroke="' + T.text + '" stroke-width="2"/><circle r="2.5" fill="' + T.text + '"/></g>');
 
+        // 5.4 targets in the vertical section (circles of their radius, at least 4 px)
+        tgts.forEach(function (t, k) {
+            var tx = X(tvs[k]), ty = Y(t.tvd), tr = Math.max(4, (_fin(t.r) ? t.r : 0) * sc), tc = t.hit === false ? T.red : T.green;
+            g.push('<g class="wp-target"><circle cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="' + tr.toFixed(1) + '" fill="' + tc + '" fill-opacity="0.18" stroke="' + tc + '" stroke-width="1.6"/>' +
+                '<text x="' + (tx + tr + 4).toFixed(1) + '" y="' + (ty + 4).toFixed(1) + '" fill="' + tc + '" font-size="10" font-weight="700">' + _esc(t.label || ('T' + (k + 1))) + '</text></g>');
+        });
         // plan view + colour bar
         if (planW > 0 || pb > 0) {
             var px0 = narrow ? mL : secW + 12, pw = narrow ? pb - 40 : planW - 16, ph = narrow ? pb - 40 : Math.min(pw, Math.round(H0 * 0.42)), py0 = narrow ? H0 - pb + 18 : mT;
             var ns = traj.map(function (r) { return _fin(r.n) ? r.n : 0; }), es = traj.map(function (r) { return _fin(r.e) ? r.e : 0; });
-            var span = Math.max(Math.max.apply(null, ns.map(Math.abs)), Math.max.apply(null, es.map(Math.abs)), tvdMax * 0.05, 1) * 1.15;
+            var tsp = tgts.length ? Math.max.apply(null, tgts.map(function (t) { return Math.max(Math.abs(t.n), Math.abs(t.e)) + (_fin(t.r) ? t.r : 0); })) : 0;   // 5.4
+            var span = Math.max(Math.max.apply(null, ns.map(Math.abs)), Math.max.apply(null, es.map(Math.abs)), tvdMax * 0.05, 1, tsp) * 1.15;
             var psx = function (e) { return px0 + pw / 2 + e / span * (pw / 2); }, psy = function (n) { return py0 + ph / 2 - n / span * (ph / 2); };
             g.push('<text x="' + px0 + '" y="' + (py0 - 10) + '" fill="' + T.text2 + '" font-size="10" font-weight="700">PLAN VIEW</text>');
             g.push('<rect x="' + px0 + '" y="' + py0 + '" width="' + pw + '" height="' + ph + '" rx="6" fill="' + T.panel + '" stroke="' + T.axis + '"/>');
@@ -79514,6 +81263,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             g.push('<path d="' + _poly(traj.map(function (r, i) { return [psx(es[i]), psy(ns[i])]; })) + '" fill="none" stroke="' + T.accent + '" stroke-width="2.5" stroke-linejoin="round"/>');
             g.push('<circle cx="' + psx(0).toFixed(1) + '" cy="' + psy(0).toFixed(1) + '" r="3.5" fill="' + T.text + '"/>');
             g.push('<circle cx="' + psx(es[es.length - 1]).toFixed(1) + '" cy="' + psy(ns[ns.length - 1]).toFixed(1) + '" r="4" fill="' + T.red + '"/>');
+            tgts.forEach(function (t, k) {   // 5.4 targets in the plan view
+                var tc = t.hit === false ? T.red : T.green, tr = Math.max(3, (_fin(t.r) ? t.r : 0) / span * (pw / 2));
+                g.push('<circle class="wp-target" cx="' + psx(t.e).toFixed(1) + '" cy="' + psy(t.n).toFixed(1) + '" r="' + tr.toFixed(1) + '" fill="' + tc + '" fill-opacity="0.18" stroke="' + tc + '" stroke-width="1.4"><title>' + _esc(t.label || ('T' + (k + 1))) + '</title></circle>');
+            });
             g.push('<text x="' + px0 + '" y="' + (py0 + ph + 14) + '" fill="' + T.text2 + '" font-size="9">' + _esc((o.labels && o.labels.closure) || '') + '</text>');
             // colour bar
             var cbY = py0 + ph + 34, cbH = Math.max(80, H0 - cbY - mB - 30);
@@ -81253,6 +83006,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         { kind: 'esp', key: 'alhanati', status: 'pending', source: 'Alhanati (1993) natural separation (simplified v∞ / (v∞ + v_SL)); Takacs ESP manual, ±3 % — hand check only', test: null },
         { kind: 'esp', key: 'turpin', status: 'pending', source: 'Turpin, Lea & Bearden (1986) gas-handling criterion — closed form only', test: null },
         { kind: 'esp', key: 'motor', status: 'pending', source: 'motor load and copper cable voltage drop (basics) — hand check only', test: null },
+        // 5.4/L1 (docs/V5X-PLAN.md section 5.4 §4, Wave-0 correction W0-C1): the well path planner (49-calc-wp-plan.js). The plan geometry is
+        // closed-form circular-arc / tangent geometry on minimum curvature (precedent minCurvature); position uncertainty and the separation factor
+        // have no published example in the repo (owner item P-O2: Wolff and de Wardt, 1981) and ship provisional, off by default
+        { kind: 'well', key: 'planGeometry', status: 'pinned', source: 'closed-form geometry; PL-F1…F4 and F6 reproduced by WTS_wellbore.surveyMC to ±0.01 ft (_v5x-54-shapes.js)', test: "wp-plan-engine.test.js PE1" },
+        { kind: 'well', key: 'posUncertainty', status: 'pending', source: 'reduced systematic error model with user-entered coefficients; reference pending (owner item)', test: null },
+        { kind: 'well', key: 'separationFactor', status: 'pending', source: 'SF = centre distance / (r_ref + r_off), arithmetic pinned (PL-SF1, SF2); bands 1.0 / 1.5 an assumption (P-O8)', test: null },
     ];
     // ── D17 METHOD TABLE END ──
     var NS = G.WTS_wp_vlp = G.WTS_wp_vlp || {};
