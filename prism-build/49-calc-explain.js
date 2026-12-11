@@ -38,7 +38,7 @@
     var HEADS = { verdict: 'Verdicts', finding: 'Findings', action: 'Suggested actions', caution: 'Cautions and notes', warning: 'Warnings',
                   stale: 'Stale results', input: 'Inputs', method: 'Method status' };
     var SEVS = { ok: 1, info: 1, warn: 1, bad: 1 };
-    var MAX_ITEMS = 40, MAX_TEXT = 300;
+    var MAX_ITEMS = 40, MAX_TEXT = 300, MAX_METHODS = 12;
     var NOTE = 'Built from the app’s own rules and checks — no language model, no network.';
     var WITHHELD = 'This answer failed its evidence check; the numbers are withheld.';
     var VERDICT = /^(✓|✗|✔|✘|⚠|PASS\b|FAIL\b)/;
@@ -292,6 +292,10 @@
         if (!r) return ex;
         var ctx = _ctx(r, false), sp = _run(r, ctx);
         var gen = _domItems(ctx.root, false).concat(_stateWarnings(r), _stale(r)), meth = _methods(r);
+        // method badges: provisional / assumption entries first, at most MAX_METHODS (the full list is in Settings → Methods register)
+        meth = meth.filter(function (m) { return m.sev !== 'ok'; }).concat(meth.filter(function (m) { return m.sev === 'ok'; }));
+        ex.methodsMore = meth.length > MAX_METHODS ? meth.length - MAX_METHODS : 0;
+        meth = meth.slice(0, MAX_METHODS);
         var all = sp.items.concat(gen, meth), seen = {}, uniq = [];
         all.forEach(function (it) { var k = it.text; if (seen[k]) return; seen[k] = 1; uniq.push(it); });
         uniq = uniq.map(function (it, i) { return { it: it, i: i }; }).sort(function (a, b) { return (ORDER.indexOf(a.it.kind) - ORDER.indexOf(b.it.kind)) || (a.i - b.i); })
@@ -386,6 +390,7 @@
             h += '</ul>';
         });
         if (ex.truncated) h += '<p class="wx-note">' + ex.truncated + ' more line(s) not shown.</p>';
+        if (ex.methodsMore) h += '<p class="wx-note">' + ex.methodsMore + ' more method entries for this page are in Settings → Methods register.</p>';
         h += '<p class="wx-note">' + _esc(ex.note) + '</p></div>' +
             '<div class="wx-ft">' + (guide ? '<button type="button" class="btn btn-secondary" data-wx-guide>Open the guide</button>' : '') +
             '<button type="button" class="btn btn-secondary" data-wx-copy>Copy as text</button>' +
