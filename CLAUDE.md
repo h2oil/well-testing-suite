@@ -1130,7 +1130,7 @@ report snapshot, and `#hubTabs` (outside `#pgBody`) links the members. Release N
   cylinder, torque & drag or plan alternatives (5.4.x on `cases`); one plan and one survey per well; Undo of "Use the plan as the survey" is in memory
   (lost on reload / well switch); the 3D view keeps its GL context after a plain route change until the next step / tab change or re-render (no host
   leave hook, L2-D3); adopted rows are rounded (0.001 ft / 0.0001°, TD moves < 0.01 ft); a plan with any ✗ (datum ✗ included) is never adopted; targets are not shifted
-  on a datum change unless "Keep targets in place" (a datum-type change asks for the new datum's elevation unless MSL); the offset scan needs this
+  on a datum change unless "Keep targets in place" (a datum-type change asks for the old and new datum elevations, MSL = 0); the offset scan needs this
   well's slot and datum elevation; an offset with no survey is screened on its designed plan (a §3.2 deviation, I-10); separation of 20 wells × 150 stations ≈ 32 ms (≤ 50) in the harness, slower under load; the help
   guide cap and the task limit raised without a named owner decision (sign-off pending); the App Store number (5.4 after 5.5) is open.
 - **5.5** (PROJECT-NOTES 5.5, docs/V5X-PLAN.md §5.5-12): every time and cost method is an assumption (D17; triangular durations, independent or
