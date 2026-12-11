@@ -4686,6 +4686,25 @@ Budgets (vm harness, not Chromium): parse 500 cases ≈ 1.0 ms (budget 100), a g
 
 ---
 
+##### Integration (integrator, 2026-12-10, branch `v55/int` from `42d1cb5`)
+- Merges: v55/w0, v55/L1 (db9eaff), v55/L2 (c0a04ec), v55/L3 (a2df1bb), all --no-ff; conflicts only in PROJECT-NOTES and this file (union, every lane
+  line checked present). Each lane source / test file equals its lane copy. Rounds 3+4 / 6 / 8 / 9 rebuilt (the merged combined files were already the
+  build), v55-host-patch --apply after the eight earlier patches (E1, E2 applied), www synced, LF.
+- Decisions: OD55-1 … OD55-10 at their defaults. Help caps raised by the measured need (OD55-1): welltest 42.24 → 42.87 kB, overview 10 → 10.57 kB, start
+  25.19 → 25.44 kB, SUM_CAP 401.53 → 402.98 kB (measured 402,978), GZIP_CAP 139.4 → 139.92 kB (139,917) — below the asked +2.3 / +1.1 kB; no new shot,
+  releasenotes / wells view shots re-taken for their fingerprint (images 8,211,530 B).
+- Deviation from the release summary (L2 finding, recorded, not fixed): cloud versions carry no fields / pads (the 5.0 cloud split keeps id / name /
+  created per well) — the release summary sentence is corrected above and a web-only release-note item says so. It sits outside the ACCT markers
+  (platform:'web', hidden in the app) so the account block hash is unchanged (sha384-bje9GPPG…, the 5.3 value; acct-hash.js). Also recorded, 5.0 and
+  unchanged: 67's own JOB_KEYS lacks wts_audit_journal, so a cloud version carries the journal inside the active well's part.
+- Seams found and fixed: calcapi-batch CB2 (a run now writes its one batch journal entry), acct-lswrite-scan (testcost-ui fallback), units-f47 UA10
+  (the Batch run Format view names imperial and metric unit ids on wells, by design); GUI sweep: Batch Cancel displayed while idle (.btn overrides
+  [hidden]) and Example case file inert before a run; the Explain dialog doubled a verdict line's mark. New tests int-v55 I55-1 … I55-6.
+- Gates (built HTML): smoke 364 (+ the PRiSM_percentile check); acceptance 3198 unique (3197 in the full run: 3186 passed, the rest fixed or run split —
+  help-shots.test.js 8 tests by name + help-shots.js --check alone at 8192 MB, owner memory decision); validators, golden, server 286/286, live bundle,
+  publish / guide / shots checks, ux-layout-check --web ok; wts-sim-perf pooled median 1.053–1.058 (gate 1.05; the 5.2 / 5.3 machine noise, no
+  simulator change); wts3d 147/149 (LF). Budgets in Chromium not measured beyond the GUI sweep (lanes measured the vm harness only).
+
 ## 4. Owner decisions (defaults the lanes build with)
 
 ### 4.1 Cross-release decisions
