@@ -61,6 +61,11 @@ by --grep 8/8 and help-shots.js --check alone ok.
 After the full run one sentence naming the 13 points was added to the Templates part (caps above re-measured with it); re-run on the final
 head: smoke 369, rebuild-check, help-shots / build-user-guide / publish-site --check ok, help-content 8, help-page 11, help-guide-sync 6,
 help-course 6, acct-ios 10, v5-names 1, v53-names 1, app-version 1, ios-native 5, livedata-sgt 19 (the full run was not repeated for it).
+Review fix (5.6.1): the Surge tank demo-device note on the Modbus page (#mbc_sgdemo) showed "—" while the live monitor ran and a snapshot
+from before the click after Trip / Reset; its values now sit in #mbc_sgdemo_v, which live() refreshes on every poll of the monitor (the
+Trip / Reset buttons are not re-rendered). New test livedata-sgt LS19 (fails on the old 62, passes now); livedata-sgt 20, 3303 unique tests.
+Gates on the fix: smoke 369, node --check, rebuild-check, help-shots / build-user-guide / publish-site --check ok; livedata-sgt 20,
+livedata-f47 7, -f48 7, -f481 4, -v5 7, modbus-core 14, modbus-wellos 10, modbus-bridge 8, historian 20, help-guide-sync 6 — all pass.
 
 ---
 

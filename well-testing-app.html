@@ -207581,14 +207581,19 @@ function slaveHtml(c) {
 }
 // ─── Surge tank template (5.6.1, WTS_liveSpread in 61-modbus-surge.js) ───────
 function LS() { return G.WTS_liveSpread || null; }
-// the template's demo device: its live values and Trip / Reset (they act on the built-in slave directly — no Modbus write)
+// the template's demo device: its values (as the driver last served them; live() refreshes #mbc_sgdemo_v on every poll of the
+// live monitor, so the note follows the tag table) and Trip / Reset (they act on the built-in slave directly — no Modbus write)
+function surgeDemoVals(L) {
+    var sl = L.demoSlave(), D = sl ? sl.driver : {}, v = D.values || {};
+    var cell = function (k, u) { return isNum(v[k]) ? esc(fmtVal(v[k]) + (u ? ' ' + u : '')) : '—'; };
+    return 'ESD ' + (D.esdOpen === false ? 'CLOSED' : 'OPEN') +
+        ' · WHP ' + cell('whp', 'psig') + ' · surge tank ' + cell('surgeP', 'psig') + ' / ' + cell('surgeL', '%') + ' · gauge tank A ' + cell('gtA', 'in') + ', B ' + cell('gtB', 'in') +
+        ' · gas DP ' + cell('dp', 'inH2O');
+}
 function surgeDemoHtml(c) {
     var L = LS(); if (!L || !c.devices.some(function (d) { return d.simProfile === L.KIND; })) return '';
-    var v = (L.demoSlave() && L.demoSlave().driver.values) || {}, D = L.demoSlave() ? L.demoSlave().driver : {};
-    var cell = function (k, u) { return isNum(v[k]) ? esc(fmtVal(v[k]) + (u ? ' ' + u : '')) : '—'; };
-    return '<div class="mb-note" id="mbc_sgdemo"><b>Surge tank demo device</b> (template, read-only built-in simulator): ESD ' + (D.esdOpen === false ? 'CLOSED' : 'OPEN') +
-        ' · WHP ' + cell('whp', 'psig') + ' · surge tank ' + cell('surgeP', 'psig') + ' / ' + cell('surgeL', '%') + ' · gauge tank A ' + cell('gtA', 'in') + ', B ' + cell('gtB', 'in') +
-        ' · gas DP ' + cell('dp', 'inH2O') + '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-trip">Trip ESD (demo)</button>' +
+    return '<div class="mb-note" id="mbc_sgdemo"><b>Surge tank demo device</b> (template, read-only built-in simulator): <span id="mbc_sgdemo_v">' + surgeDemoVals(L) + '</span>' +
+        '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-trip">Trip ESD (demo)</button>' +
         '<button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-reset">Reset ESD (demo)</button></div></div>';
 }
 function tplDefaults() {
@@ -208243,6 +208248,8 @@ function createController(root, n0) {
             if (V && V.kind === 'bool' && r.q !== 'init') txt = (r.value ? 'ON' : 'OFF') + (r.q !== 'good' ? ' · ' + r.q : '');
             cell.innerHTML = '<span class="mb-q-' + esc(r.q) + '" title="' + esc(r.err || '') + '">' + esc(txt) + '</span>';
         });
+        // 5.6.1: the Surge tank demo note follows the poll too (only its value span — the Trip / Reset buttons stay in place)
+        var sgv = q('#mbc_sgdemo_v'), Lsg = sgv && LS(); if (Lsg) sgv.innerHTML = surgeDemoVals(Lsg);
         s.devices().forEach(function (d) {
             var cell = q('[data-devstat="' + d.id + '"]'); if (!cell) return;
             cell.innerHTML = '<span class="mb-dot ' + esc(d.status) + '"></span> ' + esc(d.status) + (d.lastErr ? ' — ' + esc(d.lastErr) : d.lastOk ? ' · ' + fmtTime(d.lastOk) : '');

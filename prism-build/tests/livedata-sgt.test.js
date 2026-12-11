@@ -29,6 +29,7 @@
 //   LS16 cumulative gas at a 60 s poll: hold = max(GAP_MS, the device stale limit), so it totals
 //   LS17 the 2D schematic (#wts_cv) is visible again after the Spread view goes (Form data, unbind, Undo, device removed)
 //   LS18 the template level tags in app units on the Modbus page and in the historian: cm in Metric, never 1/64 in
+//   LS19 the demo-device note on the Modbus page follows the live monitor's polls (values and ESD state), buttons kept in place
 'use strict';
 
 const fs = require('fs');
@@ -618,6 +619,35 @@ module.exports = [
       W.WTS_units.setSystem('imperial'); M.setDisplayMode('tag'); app.flush(20);
       const m2 = app.find('[data-act="monitor"]'); if (m2) app.click(m2);
       app.hook.nav('home'); app.flush(5000);
+      assert.strictEqual(app.consoleErrors().length, 0);
+    },
+  },
+  {
+    name: 'LS19 the Surge tank demo note on the Modbus page follows the live monitor polls (values, ESD state; buttons kept)',
+    wp: WP, timeoutMs: 60000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
+      L.apply({ mode: 'new', transport: 'sim' });
+      app.hook.nav('modbus'); app.flush(10);
+      const txt = () => app.find('#mbc_sgdemo_v').textContent;
+      assert.match(txt(), /WHP —/, 'no poll yet: ' + txt());
+      const btn = app.find('[data-act="tpl-trip"]');
+      app.click(app.find('[data-act="monitor"]')); await pump(app, 3);
+      const D = L.demoSlave().driver;
+      const t1 = txt();
+      assert.match(t1, /^ESD OPEN · WHP \d/, 'live after the polls: ' + t1);
+      assert.ok(t1.indexOf('WHP ' + M.fmtNum(D.values.whp) + ' psig') >= 0 && t1.indexOf('gauge tank A ' + M.fmtNum(D.values.gtA) + ' in') >= 0, 'the driver values: ' + t1);
+      await pump(app, 3);
+      assert.ok(txt() !== t1 && txt().indexOf('WHP ' + M.fmtNum(D.values.whp) + ' psig') >= 0, 'moves with the next polls: ' + txt());
+      assert.strictEqual(app.find('[data-act="tpl-trip"]'), btn, 'the Trip button is not re-rendered by a poll');
+      app.click(app.find('[data-act="tpl-trip"]')); await pump(app, 3);
+      assert.match(txt(), /^ESD CLOSED/, 'trip shown: ' + txt());
+      assert.ok(txt().indexOf('WHP ' + M.fmtNum(D.values.whp) + ' psig') >= 0, 'post-trip values: ' + txt());
+      app.click(app.find('[data-act="tpl-reset"]')); await pump(app, 2);
+      assert.match(txt(), /^ESD OPEN/, 'reset shown: ' + txt());
+      app.click(app.find('[data-act="monitor"]'));
+      app.hook.nav('home'); app.flush(5000);
+      assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
       assert.strictEqual(app.consoleErrors().length, 0);
     },
   },
