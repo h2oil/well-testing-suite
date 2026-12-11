@@ -138,7 +138,7 @@
             '<div class="rp-skip" data-no-persist id="wpv_pl_edit">' + edit + uncH +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Target</th><th>N (' + L('length', 'ft') + ')</th><th>E (' + L('length', 'ft') + ')</th><th>TVD below ' + _esc(_datum(M).datum) + ' (' + L('length', 'ft') + ')</th><th>Radius (' + L('length', 'ft') + ')</th></tr></thead><tbody>' + trows + '</tbody></table></div>' +
             '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_tgt_add">+ Target</button>' + ((pl.targets || []).length > 1 ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_tgt_del">− Last target</button>' : '') + '</div>' +
-            '<div class="wp-tw"><table class="dtable"><thead><tr><th>#</th><th>Leg</th><th>Settings (DLS in °/100 ft)</th></tr></thead><tbody>' + lrows + '</tbody></table></div>' +
+            '<div class="wp-tw" data-no-stack><table class="dtable"><thead><tr><th>#</th><th>Leg</th><th>Settings (DLS in °/100 ft)</th></tr></thead><tbody>' + lrows + '</tbody></table></div>' +
             '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="hold">+ Hold</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="curve">+ Curve</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="toTarget">+ Build to target</button>' +
             ((pl.legs || []).length ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_del">− Last leg</button>' : '') + '<button type="button" class="btn btn-secondary" data-act="wpv_pl_clear">Remove the plan</button></div>' +
             '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_design">Design</button><button type="button" class="btn btn-primary" data-act="wpv_pl_adopt">Use the plan as the survey</button>' +
@@ -216,6 +216,7 @@
             }).join('') + '</tbody></table></div>';
         else h += _vline(p, 'info', 'ℹ No offset well with a slot and a survey (or a depth) was found.');
         if (rows.some(function (x) { return x.uncFrom === 'ref'; })) h += _vline(p, 'info', 'ℹ * offset uncertainty taken from this well\'s inputs (UNC_FROM_REF)');
+        ((r.sep && r.sep.warnings) || []).forEach(function (w) { if (w && w.code === 'UNC_INPUTS') h += _vline(p, 'warn', '⚠ UNC_INPUTS: ' + w.msg); });
         (r.excluded || []).forEach(function (x) { h += _vline(p, 'info', 'ℹ ' + (x.name || x.id) + ' not scanned: ' + x.code); });
         h += _vline(p, 'warn', '⚠ Separation factor: ' + PROV + '; ' + SCREEN + '.' + (r.unc ? '' : ' Without position uncertainty only the centre-to-centre distance is shown.'));
         return h;
@@ -394,7 +395,7 @@
             try { sep = E.separation(ref, wells, { unc: o.unc ? (pl.unc || null) : null, k: pl.unc && _num(pl.unc.k), sfWarn: o.sfWarn }); } catch (e2) { sep = { ok: false, errors: [String(e2 && e2.message)] }; }
         }
         off = Object.assign({}, off, { wells: wells, excluded: excluded });
-        S.scan = { ok: !!(sep && sep.ok !== false), off: off, sep: sep, excluded: excluded, sfWarn: o.sfWarn, unc: o.unc, errors: sep && sep.errors };
+        S.scan = { ok: !!(sep && sep.ok !== false), off: off, sep: sep, excluded: excluded, sfWarn: o.sfWarn, unc: (sep && typeof sep.unc === 'boolean') ? sep.unc : o.unc, errors: sep && sep.errors };
         S.tab = 'ladder';
     }
     function _csvLines() {
@@ -459,6 +460,7 @@
             pl.slot = pl.slot || { n_ft: null, e_ft: null, datumElev_ft: null };
             pl.slot[{ wpv_pl_slotn: 'n_ft', wpv_pl_slote: 'e_ft', wpv_pl_elev: 'datumElev_ft' }[id]] = v == null ? null : _fromD(p, v, 'length');
             if (pl.slot.n_ft == null && pl.slot.e_ft == null && pl.slot.datumElev_ft == null) pl.slot = null;
+            else { if (pl.slot.n_ft == null) pl.slot.n_ft = 0; if (pl.slot.e_ft == null) pl.slot.e_ft = 0; }   // the model keeps a slot only with N and E (5.4 integration)
             return true;
         }
         if ((m = /^wpv_pl_t(\d+)_(label|n_ft|e_ft|tvd_ft|r_ft)$/.exec(id))) {
@@ -470,18 +472,44 @@
             var lg = (pl.legs || [])[+m[1]]; if (!lg) return false;
             if (m[2] === 'target') lg.target = el.value;
             else if (m[2] === 'len' || m[2] === 'toMd' || m[2] === 'toTvd') { if (lg.type === 'hold') { delete lg.len; delete lg.toMd; delete lg.toTvd; } lg[m[2]] = v == null ? null : _fromD(p, v, 'length'); }
-            else if (m[2] === 'toInc' || m[2] === 'toAzi') { delete lg.tf; delete lg.len; lg[m[2]] = v; }
-            else if (m[2] === 'tf') { delete lg.toInc; delete lg.toAzi; lg.tf = v; }
+            else if (m[2] === 'toInc' || m[2] === 'toAzi') {
+                // end angles need both: the other one starts at the leg's current end (the model drops a curve with only one, 5.4 integration)
+                var en = _legEnd(+m[1]), oth = m[2] === 'toInc' ? 'toAzi' : 'toInc';
+                delete lg.tf; delete lg.len; lg[m[2]] = v;
+                if (lg[oth] == null && en) lg[oth] = oth === 'toInc' ? en.inc1 : en.azi1;
+            }
+            else if (m[2] === 'tf') { var en2 = _legEnd(+m[1]); delete lg.toInc; delete lg.toAzi; lg.tf = v; if (lg.len == null) lg.len = en2 && en2.len > 0 ? en2.len : 300; }
             else lg[m[2]] = v;
             return true;
         }
         if ((m = /^wpv_pl_u_(sigSurf_ft|misalign_deg|azi_deg|depthScale|k)$/.exec(id))) { pl.unc = pl.unc || { sigSurf_ft: null, misalign_deg: null, azi_deg: null, depthScale: null, k: null }; pl.unc[m[1]] = v == null ? null : (m[1] === 'sigSurf_ft' ? _fromD(p, v, 'length') : v); return true; }
         return false;
     }
+    // the summed length and the end angles of leg i in the last design (its pieces)
+    function _legEnd(i) {
+        var D = S.D, ps = D && (D.pieces || D.legs) || [], out = null;
+        ps.forEach(function (q) { if (q && q.i === i) out = { inc1: q.inc1, azi1: q.azi1, len: (out ? out.len : 0) + (_num(q.len) || 0) }; });
+        return out;
+    }
+    // an edit that the model's plan cleaner would drop (an incomplete leg or target, a slot without N / E) is not written: the typed value stays
+    // and the card says why (5.4 integration: before, the row disappeared on the next re-render)
+    function _dropped(pl) {
+        var Mm = _Mm(); if (!Mm || typeof Mm.planClean !== 'function') return '';
+        var c = null; try { c = Mm.planClean(pl); } catch (e) { return ''; }
+        var o = c && (c.plan || c.rec || c);
+        if (!o || !Array.isArray(o.legs)) return '';
+        if (o.legs.length < (pl.legs || []).length) { for (var i = 0; i < (pl.legs || []).length; i++) if (!o.legs[i] || o.legs[i].type !== pl.legs[i].type) return 'leg ' + (i + 1) + ' is incomplete (a hold needs a length, an MD or a TVD; a curve a DLS and a toolface with a length, or both end angles)'; return 'a leg is incomplete'; }
+        if (Array.isArray(o.targets) && o.targets.length < (pl.targets || []).length) return 'a target needs N, E and TVD';
+        return '';
+    }
     function change(el) {
         if (!el || !el.id || el.id.indexOf('wpv_pl_') !== 0) return false;   // W0-C2: the page calls every extension for every wpv_* control
         var pl = _clone(_plan(_M())); if (!pl || !_E()) return true;
-        if (_patch(el, pl)) _write(pl);
+        if (_patch(el, pl)) {
+            var why = _dropped(pl), m = _byId('wpv_pl_msg');
+            if (why) { S.msg = _vline(P(), 'warn', '⚠ Not saved: ' + why + '.'); if (m) m.innerHTML = S.msg; return true; }
+            _write(pl);
+        }
         return true;
     }
     function input(el) { return !!(el && el.id && el.id.indexOf('wpv_pl_') === 0); }

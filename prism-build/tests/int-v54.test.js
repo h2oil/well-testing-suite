@@ -9,6 +9,9 @@
 //   I54-3 a plan with a ✗ check (PL-F5 target inside the turn) is refused by "Use the plan as the survey": survey unchanged, no journal entry
 //   I54-4 rule V1 through the card on the real datumCheck: an MSL well with a slot datum elevation shows DATUM_MISMATCH ✗; a scan reports
 //         an RKB offset with no datum elevation as NO_DATUM
+//   I54-5 the card's own editors on the real model cleaner (5.4 integration fixes): a slot north alone keeps the slot (E 0), a curve switched to
+//         end angles keeps both (the other from the design), a hold whose length is cleared is not saved (message, leg kept), typed uncertainty
+//         coefficients reach plan.unc with L1's keys and give an SF in the scan; uncertainty on without coefficients shows UNC_INPUTS
 'use strict';
 
 const path = require('path');
@@ -129,6 +132,43 @@ module.exports = [
       assert.ok(d.codes.some((c) => c.code === 'DATUM_MISMATCH' && c.sev === 'error'), 'datumCheck: DATUM_MISMATCH');
       const e = app.el('wp_datum'); assert.ok(e, 'the datum select'); e.value = 'MSL'; app.fire(e, 'change'); app.flush(80);
       assert.ok(/DATUM_MISMATCH/.test(rbox(app)) && /✗/.test(rbox(app)), 'the card shows DATUM_MISMATCH ✗: ' + rbox(app).slice(0, 300));
+    },
+  },
+  {
+    name: 'I54-5 card editors on the real model: slot N alone kept, curve end angles both kept, cleared hold length not saved, typed uncertainty → SF; UNC_INPUTS without coefficients',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; built(W, assert);
+      open(app);
+      app.click(app.find('[data-act="example"][data-ex="oil"]')); app.flush(60);
+      W.WTS_wp_model.write(app.toWin({ survey: [] })); app.flush(40);
+      act(app, 'wpv_pl_tpl_bh');
+      const set = (id, v) => { const e = app.el(id); if (!e) throw new Error('no #' + id); e.value = String(v); app.fire(e, 'change'); app.flush(60); };
+      set('wpv_pl_slotn', 10);
+      let pl = M(app).plan;
+      assert.ok(pl.slot && pl.slot.n_ft === 10 && pl.slot.e_ft === 0, 'slot kept with E 0: ' + JSON.stringify(pl.slot));
+      set('wpv_pl_elev', 80);
+      assert.strictEqual(M(app).plan.slot.datumElev_ft, 80, 'datum elevation kept');
+      const nL = M(app).plan.legs.length;
+      app.click(app.find('[data-act="wpv_pl_leg_add"][data-leg="curve"]')); app.flush(60);
+      assert.strictEqual(M(app).plan.legs.length, nL + 1, 'curve added');
+      set('wpv_pl_l' + nL + '_toInc', 40);
+      pl = M(app).plan; const c = pl.legs[nL];
+      assert.ok(c && c.type === 'curve' && c.toInc === 40 && Number.isFinite(c.toAzi), 'curve with both end angles: ' + JSON.stringify(c));
+      set('wpv_pl_l0_toMd', '');
+      assert.strictEqual(M(app).plan.legs.length, nL + 1, 'the hold is kept');
+      assert.ok(/Not saved: leg 1 is incomplete/.test(app.el('wpv_pl_msg').textContent), 'message: ' + app.el('wpv_pl_msg').textContent);
+      act(app, 'wpv_pl_leg_del');
+      const u = app.el('wp_pl_unc'); u.checked = true; app.fire(u, 'change'); app.flush(60);
+      W.WTS_wellperf_ext.plan._test.wells(app.toWin([{ id: 'w1', name: 'This well', active: true, keys: {} },
+        { id: 'w2', name: 'Offset A', keys: { wts_wellperf_model: JSON.stringify({ v: 1, survey: [], strings: [], restrictions: [], geo: [], flowline: [], plan: { v: 1, tie: { md: 0, inc: 0, azi: 0 }, legs: [], targets: [], datumAt: { datum: 'RKB', datumOffset_ft: null }, slot: { n_ft: 10, e_ft: 100, datumElev_ft: 80 }, unc: null, adopted: null } }), wts_page_wellperf: JSON.stringify({ f: { wp_midPerf: '5000' } }) } }]));
+      act(app, 'wpv_pl_scan');
+      assert.ok(/UNC_INPUTS/.test(rbox(app)) && /centre-to-centre only/.test(rbox(app)), 'UNC_INPUTS without coefficients: ' + rbox(app).slice(rbox(app).indexOf('Offset wells'), rbox(app).indexOf('Offset wells') + 300));
+      [['sigSurf_ft', 0], ['misalign_deg', 0.2], ['azi_deg', 0], ['depthScale', 0.001], ['k', 2]].forEach(([k, v]) => set('wpv_pl_u_' + k, v));
+      assert.deepStrictEqual(J(M(app).plan.unc), UNC, 'plan.unc with the engine keys');
+      act(app, 'wpv_pl_scan');
+      const row = W.WTS_wellperf_ext.plan._test.state().scan.sep.rows.find((x) => x.id === 'w2');
+      assert.ok(row && Number.isFinite(row.sfMin) && row.uncFrom === 'ref' && !/UNC_INPUTS/.test(rbox(app)), 'SF from the typed coefficients: ' + (row && row.sfMin));
     },
   },
 ];
