@@ -9,6 +9,8 @@
 //         and the tree action itself is one {kind:'well'} entry next to the batch entry (one job-level journal, W0-C3)
 //   I55-5 Why? (L3 patch E1 / E2) on the built page: hidden on home, shown on Well Kill (results on render); the Explain dialog of the
 //         Test Data Sheet with an estimate opens and closes without writing storage
+//   I55-6 gui-sweep findings F001 / F002 fixed: Cancel is not displayed while idle (.btn sets display, so [hidden] alone did not hide it) and
+//         Example case file downloads before any run (it needed results)
 'use strict';
 
 const F = require('./_v5x-55-shapes.js');
@@ -124,6 +126,19 @@ module.exports = [
       assert.ok(d && d.open !== false, 'dialog open');
       W.WTS_explain.close && W.WTS_explain.close(); app.flush(10);
       assert.strictEqual(snap(), s0, 'nothing stored by Explain');
+    },
+  },
+  {
+    name: 'I55-6 Batch card: Cancel not displayed while idle; Example case file downloads before any run',
+    wp: WP,
+    run(app, assert) {
+      openWells(app);
+      const c = app.el('bt_cancel');
+      assert.ok(c.hidden && c.style.display === 'none', 'Cancel hidden and display none while idle');
+      const n0 = app.downloads.length;
+      app.click('bt_example'); app.flush(10);
+      const ex = app.downloads.slice(n0).find((d) => d.filename === 'example-cases.json');
+      assert.ok(ex && app.win.WTS_calcApi.parse(ex.content).ok, 'example downloaded and parses');
     },
   },
 ];

@@ -134393,7 +134393,7 @@ pipesz: {
             '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">' +
             '<button type="button" class="btn btn-secondary" id="bt_validate">Validate</button>' +
             '<button type="button" class="btn btn-primary" id="bt_run">Run</button>' +
-            '<button type="button" class="btn btn-secondary" id="bt_cancel" hidden>Cancel</button>' +
+            '<button type="button" class="btn btn-secondary" id="bt_cancel"' + (ST.running ? '' : ' hidden style="display:none"') + '>Cancel</button>' +   // .btn sets display, so [hidden] alone does not hide it (5.5 integration)
             '<button type="button" class="btn btn-secondary" id="bt_example">Example case file</button></div>' +
             '<div id="bt_prog" role="status" aria-live="polite" style="font-size:12px;color:var(--text2)"></div>' +
             '<div id="bt_msg"></div>' +
@@ -134488,6 +134488,7 @@ pipesz: {
     }
     function download(kind) {
         var A = _api(), r = ST.results;
+        if (A && kind === 'example') return _save('example-cases.json', JSON.stringify(A.example(), null, 1), 'application/json');   // needs no results (5.5 integration: gui-sweep F002)
         if (!A || !r) return false;
         var base = 'batch-results-' + String(r.at || '').slice(0, 10);
         if (kind === 'json') return _save(base + '.json', A.toJson(r), 'application/json');
@@ -134503,7 +134504,7 @@ pipesz: {
         ST.journal = r.cancelled ? { ok: false, code: 'CANCELLED' } : _journal(r);
         G.WTS_state = G.WTS_state || {};
         G.WTS_state.batch = { n: r.summary.n, ok: r.summary.ok, failed: r.summary.failed, hash16: r.hashes && r.hashes.outputs ? r.hashes.outputs.slice(0, 16) : null, ts: Date.now() };
-        var c = _q('#bt_cancel'); if (c) c.hidden = true;
+        var c = _q('#bt_cancel'); if (c) { c.hidden = true; c.style.display = 'none'; }
         var b = _q('#bt_run'); if (b) b.disabled = false;
         _prog(r.cancelled ? 'Cancelled after ' + r.summary.n + ' of ' + r.planned + ' case(s).' : 'Done: ' + r.summary.n + ' case(s).');
         _render(r);
@@ -134516,7 +134517,7 @@ pipesz: {
         var p = validate(text);
         if (!p || !p.ok) return Promise.resolve(null);
         ST.running = true; ST.cancel = false;
-        var c = _q('#bt_cancel'); if (c) c.hidden = false;
+        var c = _q('#bt_cancel'); if (c) { c.hidden = false; c.style.display = ''; }
         var b = _q('#bt_run'); if (b) b.disabled = true;
         var job = A.job(p.cases, { source: { name: ST.name || 'pasted case file', text: ST.text } });
         _prog('Running 0 of ' + p.cases.length + ' case(s)…');
