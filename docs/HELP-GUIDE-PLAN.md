@@ -1339,3 +1339,8 @@ Owner: "increase help guides where needed". Added from the sources: Live Data (M
 flat-line, Live values, Reset totals; Historian Values in and the native .xlsx tick; both units notices corrected), Dispersion calm-wind / floor /
 mixing-height / not-assessed verdicts, Well Dynamics run-stopped and k·h verdicts, the metric Sm³ basis select. Caps raised by the measured need
 (§3.6 numbers in tests/help-content.test.js: SUM 407.53 kB, gzip 141.69 kB after the review fix, historian guide 6.1 kB); no new shots (releasenotes re-taken).
+
+Surge tank template (5.6.1 integration, same owner authority): Modbus part Templates, the Mini WellOS Spread view (step, output, one new shot
+wellos/spread-d, 7,834 B, help-shots action wellosSpread, deterministic over two takes), the task "Set up a surge tank, gauge tank and low gas skid"
+(task limit 10–22 → 10–23). Caps by the measured need: livedata 20.26 kB, start 26.53 kB, manifest module 8.77 kB, SUM 410.64 kB, gzip 142.85 kB;
+images 8,219,958 B (help / releasenotes re-taken), cap 8.27 MB unchanged.

@@ -455,6 +455,9 @@ checks.push(['WTS_modbus.crc16("123456789") = 0x4B37', (() => { try { return win
 checks.push(['WTS_modbus.getTags (function)',        !!win.WTS_modbus && typeof win.WTS_modbus.getTags === 'function']);
 checks.push(['WTS_calcRegistry.modbus + wellos registered', !!(win.WTS_calcRegistry && win.WTS_calcRegistry.modbus && win.WTS_calcRegistry.wellos)]);
 checks.push(['WTS_modbus idle: no station at load',  !!win.WTS_modbus && win.WTS_modbus.station() === null]);
+// 5.6.1 Surge tank template (61-modbus-surge.js) and the poll-loop deriver hook (61-modbus-station.js)
+checks.push(['WTS_liveSpread.TEMPLATES.surgeGauge has 13 points', (() => { try { return win.WTS_liveSpread.TEMPLATES.surgeGauge.points.length === 13; } catch (e) { return false; } })()]);
+checks.push(['WTS_modbus.registerDeriver (function)', !!win.WTS_modbus && typeof win.WTS_modbus.registerDeriver === 'function']);
 // v3.0 historian (47-calc-historian.js): Mini WellOS page + record/query API, nothing opened at load
 checks.push(['window.WTS_historian API (record/query/exportDb/importFile)', !!win.WTS_historian &&
   ['record', 'query', 'listTags', 'stats', 'exportCSV', 'exportXLSX', 'exportDb', 'importFile', 'purge', 'setRetention'].every((f) => typeof win.WTS_historian[f] === 'function')]);
@@ -590,9 +593,21 @@ checks.push(['WP15 plot registry declineD / declineB', !!(win.PRiSM_PLOT_REGISTR
     app.flush(5000);
     ok = polling && app.pendingTimers() === 0 && M.station() === null;
     if (!ok) detail = 'polling=' + polling + ' pending=' + app.pendingTimers() + ' ' + (typeof app.timers === 'function' ? JSON.stringify(app.timers()).slice(0, 400) : '');
+    // 5.6.1: the same with the Surge tank template on its demo device and the Spread view
+    const L = app.win.WTS_liveSpread;
+    if (ok && L) {
+      const r = L.apply({ mode: 'new', transport: 'sim' });
+      app.hook.nav('wellos');
+      app.flush(2500);
+      const c = M.wellos.controller(), spv = !!(r && r.ok && c && c.view() === 'spread' && M.station() && M.station().isRunning());
+      app.hook.nav('home');
+      app.flush(5000);
+      ok = spv && app.pendingTimers() === 0 && M.station() === null;
+      if (!ok) detail = 'surge spread: view=' + spv + ' pending=' + app.pendingTimers();
+    }
   } catch (e) { detail = e.message; }
   if (detail) console.error('Mini WellOS timers:', detail);
-  checks.push(['no timers after leaving Mini WellOS (Modbus polling stopped)', ok]);
+  checks.push(['no timers after leaving Mini WellOS (Modbus polling stopped; also the Surge tank spread view)', ok]);
 })();
 
 // ── v3.3 Build-up Surveillance (docs/BUILDUP-SURVEILLANCE-PLAN.md §9 WP6: 9 checks, 317 → 326) ──

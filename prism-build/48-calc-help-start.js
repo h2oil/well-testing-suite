@@ -139,6 +139,10 @@ S('modbus', 'Connect the device and set up the tags.', 'tags'),
 S('wellos', 'Watch the live values and alarms.'),
 S('historian', 'Keep the history and export it.', 'exported series'),
 S('prism', 'Load the series and interpret it.')] },
+{ id: 'surgetank', title: 'Set up a surge tank, gauge tank and low gas skid', purpose: 'Live gauge tank volumes and skid gas rate.', steps: [
+S('modbus', 'Templates… → Surge tank: connection (or the demo device), Add to configuration.', 'tags'),
+S('wellos', 'Modbus data, Spread: enter the orifice plate and gas SG, Save meter entry.', 'gas rate'),
+S('historian', 'The CALC_* values are recorded with the tags.', 'exported series')] },
 { id: 'gasprops', title: 'Gas properties for a calculation', purpose: 'Z and related properties at line conditions.', steps: [
 S('gaspvt', 'Z, k, viscosity and J-T coefficient at the line pressure and temperature.', 'Z, k, J-T coefficient'),
 S('', 'Enter them on the page that needs them.')] },

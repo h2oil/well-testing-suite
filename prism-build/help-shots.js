@@ -180,6 +180,13 @@ const ACTIONS = {
     await mustClick(s, '#pgBody [data-act=demo]', 'Use the Modbus simulator demo');
     await steps(s, 5000);
   } },
+  // 5.6.1: the Surge tank template on its demo device with a meter entry, then Modbus data (the Spread view opens the first time)
+  wellosSpread: { clock: 'install', run: async (s) => {
+    await s.page.evaluate(() => { const L = window.WTS_liveSpread; L.apply({ mode: 'new', transport: 'sim', bore_in: 1.5, pipeId_in: 3.068, sg: 0.65 }); });
+    await clickVisible(s, '#pgBody [data-act=src][data-src=modbus]');
+    await s.advance(300);
+    await steps(s, 8000);
+  } },
   // 'steady' | 'empty' — the toolbar Reset menu (confirm answered), or the engine's reset when the menu is hidden.
   simReset: { clock: 'install', run: async (s, kind) => {
     const k = kind === 'empty' ? 'empty' : 'steady';

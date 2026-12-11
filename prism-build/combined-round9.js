@@ -6813,7 +6813,8 @@ function modbusTagMap() {
             linkedVar: cleanStr(x.linkedVar, 40) };
     });
     // 4.8: the gas base of a gas tag (display in app units) from the Modbus configuration
-    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; }); } catch (e) {}
+    // 5.6.1: and the explicit quantity of an unlinked tag (qty 'level' — the Surge tank template's gauge tank levels)
+    try { if (typeof M.getConfig === 'function') (M.getConfig().tags || []).forEach(function (t) { if (t && t.gasBase && out[t.name]) out[t.name].gasBase = t.gasBase; if (t && t.qty && out[t.name]) out[t.name].qty = t.qty; }); } catch (e) {}
     return out;
 }
 
@@ -6826,6 +6827,7 @@ function tagDispInfo(name, map) {
     // 5.0 (L2, audit livedata-22): the form's choke ΔP is a DIFFERENTIAL (recorded in bare psi, which Live Data reads as gauge) —
     // shown in the difference category (psi / kPa), never psig / kPa(g)
     if (!V && DIFF_TAGS[name]) return { cat: 'pressureD', gasBase: '' };
+    if (!V && x && x.qty === 'level') return { cat: 'level', gasBase: '' };
     return { cat: V ? (V.kind === 'bool' ? 'bool' : V.cat) : null, gasBase: x && x.gasBase ? x.gasBase : '' };
 }
 function dispMode() { var M = G.WTS_modbus; try { return M && typeof M.displayMode === 'function' ? M.displayMode() : 'tag'; } catch (e) { return 'tag'; } }
@@ -6873,7 +6875,7 @@ function unitConv(from, to) {
     if (!from || !to || !M || !M.UNITS || typeof M.toCanonical !== 'function') return null;
     var res = null, bad = false;
     Object.keys(M.UNITS).forEach(function (cat) {
-        if (cat === 'bool' || bad) return;
+        if (cat === 'bool' || bad || (M.EXPLICIT_CAT && M.EXPLICIT_CAT[cat])) return;   // 5.6.1: never by an explicit-only category (level)
         var a0 = M.toCanonical(0, from, cat), a1 = M.toCanonical(1, from, cat), b0 = M.toCanonical(0, to, cat), b1 = M.toCanonical(1, to, cat);
         if (!isNum(a0) || !isNum(a1) || !isNum(b0) || !isNum(b1)) return;
         var fa = a1 - a0, fb = b1 - b0;
@@ -8814,7 +8816,8 @@ var API = {
     demo: { start: demoStart, stop: demoStop, history: demoHistory, running: function () { return DEMOLIVE.timer !== null; } },
     logForm: setFormLogging,
     util: { aggregate: aggArrays, twa: twaBuckets, laneKey: laneKey, mergePartials: mergePartials, lttb: lttbIdx, decimate: decimate, niceBucket: niceBucket, parseDelimited: parseDelimited,
-        rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg },
+        rowsToImport: rowsToImport, parseTime: parseTime, csvLine: csvLine, qCode: qCode, normSample: normSample, formSamples: formSamples, demoBatch: demoBatch, lcg: lcg,
+        dispSeries: dispSeries, unitConv: unitConv, modbusTagMap: modbusTagMap },
     LIBS: LIBS, SHA384: HIST_SHA384, ENGINES: ENGINES.slice(), ENGINE_LABEL: ENGINE_LABEL, ROLLUP_MS: ROLLUP_MS, TWA_HOLD_MS: TWA_HOLD_MS,
     _test: T,
     _internal: { E: E, V: V, workerSource: workerSource, HistSqlStore: HistSqlStore, histSqlJsAdapter: histSqlJsAdapter, histWasmAdapter: histWasmAdapter,
@@ -9004,9 +9007,9 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v5.6.1', reviewedSrc: '9696663f', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v5.6.1', reviewedSrc: '387b6f85', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV'],
+boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
 what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records every value.'],
 when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
@@ -9016,6 +9019,7 @@ steps: [
 { t: 'In **Modbus data** with no tags linked, select **Use the Modbus simulator demo** in the banner (virtual slave).', shot: 'modbus' },
 'In Form data, set the speed ②: **1×**, **10×** or **60×**. In Modbus data that place holds **Pause polling**.',
 'Switch the process view with **3D** or **2D** ③; without 3D the page shows 2D.',
+{ t: 'With the [[modbus#template|Surge tank template]] in Modbus data, **Spread** shows its mimic (it opens there the first time). Enter the orifice plate and gas SG, **Save meter entry** (applies from now, one journal note); **Save gauge tank** for the factors; **Reset gas total**.', shot: 'spread' },
 'Read the tiles and **Live variables**: each value shows its quality and source.',
 'Under **Trends**, tick up to six variables; pick the window, **5 min** to **12 h**.',
 'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms CSV** saves the list and the events.',
@@ -9031,6 +9035,7 @@ outputs: [
 I('Tiles', 0, 'Wellhead, bottom-hole gauge and separator pressure, the three rates, [[glossary#gor|GOR]] (sep), water cut, flare gas rate; tank gas (FT-201), total GOR: form data only.'),
 I('Quality', 0, 'good = fresh; stale = no update for 3 poll intervals; bad = comms error, exception or unit mismatch; — = not linked.'),
 I('Alarms', 0, 'HI, HIHI, LO, LOLO from the tag limits, FLAT (a stuck value, see [[modbus#tags|Tags]]), or simulator alarms; UNACKNOWLEDGED, acknowledged or normal.'),
+I('Spread view', 0, 'KPIs: WHP, choke, surge tank P and level, gauge tank A / B / total volume, fill rate (5 min slope), skid gas rate (AGA-3), cumulative gas, ESD valve. The CALC_* values go to the CSV log and the [[historian]]. Form data, or the template unbound or its device removed, returns 2D.'),
 I('Cumulative volumes', 0, 'The rates added up over time. Modbus data: from the tag linked to each rate, on every poll, also with this page closed. Form data: over simulated time. A stale or bad reading leaves a gap that is not counted. Kept on this device, not in project files.')],
 verdicts: [
 V('✓', 'points (', 'The trend window is a PRiSM dataset now; select **Open PRiSM**.'),
@@ -9047,14 +9052,15 @@ related: ['modbus', 'historian', 'prism', 'wts'],
 shots: [
 { id: 'view', view: 'both', alt: 'Mini WellOS in Form data: tiles and process view', caption: 'The page as it opens',
 callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [data-speed="10"]', n: 2 }, { sel: '#wos_head [data-view="2d"]', n: 3 }] },
-{ id: 'modbus', view: 'desktop', target: '#wos_kpis', alt: 'Tiles fed by the Modbus simulator demo', caption: 'Modbus data from the virtual slave', setup: [{ action: 'wellosDemo' }] }]
+{ id: 'modbus', view: 'desktop', target: '#wos_kpis', alt: 'Tiles fed by the Modbus simulator demo', caption: 'Modbus data from the virtual slave', setup: [{ action: 'wellosDemo' }] },
+{ id: 'spread', view: 'desktop', target: '#wos_stage', alt: 'Spread view of the Surge tank template on its demo device', caption: 'The Spread view', setup: [{ action: 'wellosSpread' }] }]
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v5.6.1', reviewedSrc: '1e2deee5', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v5.6.1', reviewedSrc: 'c0cb50b5', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Imperial or Metric); limits and stored data stay in tag units.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
-boldExempt: ['Test read', 'Live values', 'Reset totals'],
+boldExempt: ['Test read', 'Live values', 'Reset totals', 'Connection', 'Add to configuration', 'Undo template', 'Trip ESD (demo)', 'Reset ESD (demo)'],
 purpose: 'Connects PLCs, RTUs and gauges over Modbus TCP or RTU, scales registers into tags and links them to app variables.',
 what: ['Add devices, then one tag per register. A linked tag feeds [[wellos]]; the [[historian]] records it. The page is read-only unless writes are enabled.'],
 when: ['Before a test: map the gauge or PLC registers.', 'Training with no hardware: load the simulator.', 'A value reads wrong: check table, address, type and word order.'],
@@ -9105,6 +9111,20 @@ inputs: [{ label: 'Tag to write', id: 'mbc_wtag_sel', text: 'Coils and holding r
 verdicts: [V('✗', 'Writes are disabled', 'Tick **Enable writes** first.'), V('✓', 'Wrote', 'The device took the value.'),
 V('✗', 'Choose a writable tag', 'Pick a coil or holding tag; type a number.'),
 V('✗', 'Modbus exception', 'Refused; exception 01: the bridge is read-only (Troubleshooting).')] },
+{ id: 'template', title: 'Templates',
+what: ['**Templates…** → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (6 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. A preview lists the tags first.'],
+steps: [
+'Select **Templates…** under Devices.',
+'Choose the **Connection**: the bridge (or iOS native) and the device Host / IP, or the demo device (built-in simulator, read-only).',
+'With other tags present choose: add alongside (a tag name prefix, e.g. ST_, clears names in use), replace the tags with the same name, or replace the whole configuration (asks first). An empty or demo-only configuration is replaced.',
+'Select **Add to configuration**; **Undo template** restores the configuration while the page stays open.',
+'Demo device: **Trip ESD (demo)** / **Reset ESD (demo)** on the simulator card.',
+'Open [[wellos]] in Modbus data for the Spread view.'],
+inputs: [
+I('Gauge tank A / B factor (bbl/in)', '1.67', 'Capacity ÷ height (100 bbl over 60 in); HI / HIHI at 90 % / 95 % of the height (assumed).'),
+I('Orifice bore, pipe ID, gas SG', 0, 'Optional; also in [[wellos]].')],
+verdicts: [V('✗', 'already in use', 'Give a tag name prefix or replace the same names.'), V('⚠', 'Not linked', 'Another tag already feeds that variable.')],
+tips: ['Gauge tank levels show in in / cm in app units, never as a choke size. A gas meter static pressure in psia or bar(a) is referred to the skid atmosphere.'] },
 { id: 'io', title: 'Import / export', steps: [
 '**Export JSON** saves the whole configuration; **Export tags CSV** the tag list.',
 '**Import JSON…** replaces the configuration; **Import tags CSV…** adds tags. Then choose the file.',
@@ -9137,7 +9157,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v5.6.1', reviewedSrc: '469911bf', units: 'field',
+route: 'historian', reviewed: 'v5.6.1', reviewedSrc: '439f055c', units: 'field',
 notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Imperial or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
@@ -9249,14 +9269,14 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "gensz": "view-d 1280 800 e72fd96a,view-p 780 1688 54e25dbc",
     "h2sroe": "res-d 454 445 d21c980b,view-d 1280 800 3cb58b2e,view-p 780 1688 78d1b709",
     "heater": "view-d 1280 800 42b3abc2,view-p 780 1688 312d542a",
-    "help": "view-d 1280 800 95260b1c,view-p 780 1688 60f4ca75",
+    "help": "view-d 1280 800 8ad7222b,view-p 780 1688 60f4ca75",
     "historian": "export-d 982 375 5ad49f30,view-d 1280 800 7793c784,view-p 780 1688 c4ca7b95",
     "home": "view-d 1280 800 edec9e6f,view-p 780 1688 10642f08",
     "hydrate": "sum-d 945 178 4740b8db,view-d 1280 800 bc80c9bc,view-p 780 1688 7d5fe367",
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
     "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 a6457a7e,view-p 780 1688 5ab76d07",
     "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 da371b4e",
-    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 f7d69f9e,view-d 1280 800 774574ce,view-p 780 1688 f1b69780",
+    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 f7d69f9e,view-d 1280 800 34d56039,view-p 780 1688 96ea5cb2",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 ef3b2bfc",
     "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 7e148a8c",
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6fc7dd8,view-p 780 1688 9b9521a4",
@@ -9267,7 +9287,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 e6484459,view-p 780 1688 4fefa2aa",
+    "releasenotes": "view-d 1280 800 3b3aa425,view-p 780 1688 bd541887",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -9283,14 +9303,14 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 a5f6581a",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
     "wellkill": "res-d 611 315 54b5deda,view-d 1280 800 e1af7de5,view-p 780 1688 2d180f12",
-    "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 970086eb,view-p 780 1688 0b0050c8",
+    "wellos": "modbus-d 982 154 b2536079,spread-d 672 205 4d324d5f,view-d 1280 800 970086eb,view-p 780 1688 0b0050c8",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
     "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
     "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 21f16432"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
-  M.count = 227;
-  M.bytes = 8197306;   // total size of the image files (the offline download label)
+  M.count = 228;
+  M.bytes = 8219958;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -11086,6 +11106,10 @@ S('modbus', 'Connect the device and set up the tags.', 'tags'),
 S('wellos', 'Watch the live values and alarms.'),
 S('historian', 'Keep the history and export it.', 'exported series'),
 S('prism', 'Load the series and interpret it.')] },
+{ id: 'surgetank', title: 'Set up a surge tank, gauge tank and low gas skid', purpose: 'Live gauge tank volumes and skid gas rate.', steps: [
+S('modbus', 'Templates… → Surge tank: connection (or the demo device), Add to configuration.', 'tags'),
+S('wellos', 'Modbus data, Spread: enter the orifice plate and gas SG, Save meter entry.', 'gas rate'),
+S('historian', 'The CALC_* values are recorded with the tags.', 'exported series')] },
 { id: 'gasprops', title: 'Gas properties for a calculation', purpose: 'Z and related properties at line conditions.', steps: [
 S('gaspvt', 'Z, k, viscosity and J-T coefficient at the line pressure and temperature.', 'Z, k, J-T coefficient'),
 S('', 'Enter them on the page that needs them.')] },
