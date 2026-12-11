@@ -635,8 +635,15 @@
         if (!M || !M.well) return _fail('NO_MODEL', 'no well model');
         if (!_fin(md) || md < 0) return _fail('BAD_INPUT', 'an MD ≥ 0 is needed');
         var st = null, src = null, atFn = null;
-        if (Array.isArray(M.well.survey) && M.well.survey.length && G.WTS_wp_well && typeof G.WTS_wp_well.build === 'function') {
-            var W = null; try { W = G.WTS_wp_well.build(M.well, { res: M.res }); } catch (e) { W = null; }
+        var sv = Array.isArray(M.well.survey) ? M.well.survey : [];
+        if (sv.length && _rowsMc(sv) && _WB()) {
+            var smc = _WB().surveyMC(sv.map(function (r) { return [+r[0], +r[1], +r[2]]; }));   // = the WTS_wp_well stations of an MC survey
+            if (smc.ok) { st = smc.stations; src = 'survey'; atFn = smc.at; }
+        } else if (sv.length && G.WTS_wp_well && typeof G.WTS_wp_well.build === 'function') {
+            // an MD·TVD survey: the well engine's own stations (it needs a string and a depth, so a placeholder casing is given when the model has none)
+            var wl = M.well, lastMd = +sv[sv.length - 1][0], W = null;
+            if (!(wl.strings && wl.strings.length) || !_fin(_num(wl.midPerfMd))) wl = Object.assign({}, wl, { strings: (wl.strings && wl.strings.length) ? wl.strings : [{ kind: 'casing', id: 6, od: 7, topMd: 0, botMd: lastMd }], midPerfMd: _fin(_num(wl.midPerfMd)) ? wl.midPerfMd : lastMd });
+            try { W = G.WTS_wp_well.build(wl, { res: M.res }); } catch (e) { W = null; }
             if (W && W.ok && Array.isArray(W.stations)) { st = W.stations; src = 'survey'; atFn = W.at; }
         }
         if (!st && _isObj(M.plan)) { var D = _designM(M); if (D && D.mc) { st = D.mc.stations; src = 'plan'; atFn = D.mc.at; } }
