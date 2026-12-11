@@ -25,7 +25,8 @@ L(['**Sidebar**: nine groups. Select a group heading to open it; one group is op
 '**File** ③: New, Open…, Save and Save As… for project files ([[start#saving|Saving work]]).',
 '**Units** ④: Imperial or Metric, the decimal comma 1,5 and the Std base conditions ([[start#units|Units]]).',
 '**Quick Report** ⑤: one PDF of every page you have run ([[start#reports|Reports]]).',
-'**Export buttons**: Copy results, PDF, PNG, CSV and JSON for the page on screen.']),
+'**Export buttons**: Copy results, PDF, PNG, CSV and JSON for the page on screen.',
+'**Why?** next to ? lists the verdicts, notes, checks and provisional methods behind the result, each with its source.']),
 { shot: 'header' }] },
 { id: 'first', title: 'Your first calculation', shots: [
 { id: 'first', view: 'desktop', route: 'oilgas', target: '#og_res', alt: 'Combined Results box of Oil & Gas Rate with the example inputs', caption: 'Oil & Gas Rate: the results for the example inputs',
@@ -219,6 +220,7 @@ var faq = [
 { id: 'sand', q: 'Can the simulator train sand handling and a second surge tank?', a: [
 'Yes. Switch the optional DS-101 desander and T-202 second surge tank in, in the **Rig-up** card ([[wts]]), then follow [[course#ex9|exercise 9]], [[course#ex10|exercise 10]] and field scenario [[fs#FS-3|FS-3]].'] },
 { id: 'dfitlabel', q: 'Why is the DFIT closure a range, and some labels provisional?', a: ['Methods read different events and can disagree a lot; PRiSM then carries both ends. A closure label shows its synthetic hit rate where it met its target; the rest are provisional rules.'] },
+{ id: 'why', q: 'Where does Why? get its text?', a: ['From the app’s own rules and checks on the page, with no network.'] },
 { id: 'saved', q: 'Is my work saved?', a: ['Yes, on this device, as you type. To keep a copy or move it, save a project file ([[start#saving|Saving work]]).'] },
 { id: 'device', q: 'How do I move my work to another device?', a: ['File → Save on the first device, then File → Open… on the other one.'] },
 { id: 'metric', q: 'Why does a value change when I select Metric?', a: ['It is the same value converted. Calculations always run in oilfield units ([[start#units|Units]]).'] },

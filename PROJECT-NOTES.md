@@ -5,6 +5,73 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-10 — v5.5 release: Test programme time & cost and data
+
+Integration of Wave 0 and the three 5.5 lanes (docs/V5X-PLAN.md §5.5; records §5.5-12) on 42d1cb5 (5.3 as merged and live), branch v55/int:
+v55/w0, then v55/L1, v55/L2, v55/L3 with --no-ff. Conflicts only in PROJECT-NOTES and the plan (union); every lane source / test file equals its lane
+copy (checked file by file). Rounds 3+4 (05), 6 (29), 8 (39) and 9 rebuilt (the merged combined files were already the build), v55-host-patch
+--apply (E1 Why? button + CSS, E2 syncHeader; applied after the eight earlier patches), www synced, HTML LF (213,448 lines, 15.25 MB). Owner decisions
+OD55-1 … OD55-10 at their defaults. Both platforms; one web-only release-note item (cloud versions open flat) kept OUTSIDE the ACCT markers so the
+account block hash stays sha384-bje9GPPG… (unchanged from 5.3); no accounts code, no server change, no DB migration.
+
+- Integration fixes: int-v55 (6 seam tests — testcost through WTS_calcApi = 175,587.5 / 93 h and identical to WTS_testcost_compute; one batch /
+  estimate / well journal entry each through the L2 kinds, chain verifies; the Batch card and its results survive a Fields and pads re-render; Why?
+  hidden on home, shown on Well Kill, Explain stores nothing; I55-6 the sweep fixes); calcapi-batch CB2 leaves the run's one journal entry out of its
+  stores-nothing snapshot; acct-lswrite-scan lists the 49-calc-testcost-ui WTS_lsSet fallback; units-f47 UA10 allows the Batch run Format view's unit
+  ids on wells (it names imperial and metric ids by design); smoke + the PRiSM_percentile check (364).
+- GUI sweep (quick: testlog, wells, prism, home, wellperf, integrity; full with Metric / decimal comma / phone: testlog, wells, prism; --mobile: wells,
+  testlog): two real findings fixed — Batch run Cancel was displayed while idle (.btn's display overrides [hidden]) and "Example case file" did nothing
+  before a run (it needed results); a browser check of the Why? dialog at 390 / 1280 px found doubled verdict marks (✓ ✓), fixed. Left: PRiSM
+  imperial-in-Metric cosmetic (field-unit only by design).
+- Help (OD55-1, measured need, no new shots): testlog step ⑦ Programme & cost (welltest 42,868 B), wells fields and pads + Batch run (overview
+  10,569 B), the Why? line and one FAQ (start 25,432 B); SUM_CAP 401.53 → 402.98 kB (402,978), GZIP_CAP 139.4 → 139.92 kB (139,917); releasenotes and
+  wells view shots re-taken (fingerprint), images 8,211,530 B of 8.27 MB.
+- Review fixes (after the integration; tests EX2 Metric case, TCU12, I55-7, WT9 node heading, calcapi-batch key results): the Explain panel fills
+  Build-up findings through the page's own formatter WTS_buildup.page.fmt (converted value + unit label; Metric showed bare stored psia numbers);
+  the Programme & cost card repaints on a currency change (Resources heading), refuses a number the parser rejects (cell marked input-err, "… is
+  not a number in the current number format", nothing stored — it stored NaN → null / 0 before) and builds the Samples label with the app number
+  format (20000 with 1,5); the Batch table shows one "Key results (field units)" column per case ("name = value unit" from the new display-only
+  WTS_calcApi.ENGINES[e].outUnits; the Format view text is unchanged, so the UA10 allow-list is unchanged); the Fields and pads tree shows the bare
+  node name with a muted "field (id)" / "pad (id)" tag (no "Pad Pad A-12"); CLAUDE.md file-map lines updated to 5.5 (patch order → v55, smoke 364,
+  3200 unique tests). wells/view shot fingerprint re-checked (images byte-identical, fp unchanged). Gates on the fixed head: smoke 364/364; accept-test
+  --html --integration --workers 1 at 6144 MB: 3200 unique, 3190 passed in 27.1 min — UA10 (the first outUnits in the Format view; reverted there,
+  12/12 after) and help-shots.test.js run split (8/8 at 6144 MB + help-shots.js --check alone at 8192 MB ok); calcapi-*, int-v55, units-f47 re-run
+  green on the final build; wellperf-validate D17 PASS 62/62; welldyn-validate D17 PASS 24/24; dfit-validate --quick ok; wts-calc-golden --check
+  --time ok (3.00 / 2.86); wts-sim-perf pooled median 1.056 / 1.054 (gate 1.05, minima 1.03 / 1.04 — the machine noise recorded above, no
+  simulator file changed); help-shots / build-user-guide / publish-site --check ok; rebuild-check ok; build-live + --check ok (306 files).
+- Gates on the built HTML: node --check ok; smoke 364/364; accept-test --html --integration --workers 1 at 6144 MB: 3197 unique, 3186 passed in one run
+  of 26.7 min, the 11 others fixed and re-run green (lswrite 1, UA10 1) or run split (help-shots.test.js 9: the in-test --check spawn ran out of heap,
+  owner decision on memory: 8 tests by name at 6144 MB 8/8 + help-shots.js --check alone at 8192 MB ok); re-run on the final head (4091ff2): 3198 unique, 3189 passed in 26.2 min, the 9 help-shots tests run split again (8/8 + --check ok); wellperf-validate
+  D17 PASS, 62/62, every E budget ok; welldyn-validate D17 PASS, G1–G7, 24/24; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.94 / 2.88);
+  wts-sim-perf pooled median 1.058 / 1.053 on two runs (gate 1.05; minima 1.030; both 1.52, ck2 1.02, cushion 1.09, line 0.96, surge 1.01 — the same
+  machine noise as 5.2 / 5.3, no simulator file changed); wts3d-test 147/149 (LF); help-shots --check ok; build-user-guide --check ok; publish-site
+  --check ok (238 files); ux-layout-check --web 137 checks ok; perf-budget ok; rebuild-check ok; server tests 286/286; build-live + --check ok (306 files).
+
+- **5.5/L1 — Time & cost** (lane branch `v55/L1`, merged): `WTS_testcost` engine (49-calc-testcost.js — triangular step durations, seeded P10 / P50 / P90 through
+  `PRiSM_rng` and the new shared `PRiSM_percentile` alias in 05, paired concept comparison, plan hand-off, actuals per W0-C1, cost to date / EAC),
+  the "⑦ Programme & cost" card on the Test Data Sheet (49-calc-testcost-ui.js through the new `WTS_testlog_ext` mount) and "Cost this programme"
+  in PRiSM → Tools → Test programme (+ report section `testcost`); fixture cost 175,587.5 and every §5.5-5 pin reproduced; all methods assumptions
+  (D17); no money ships (OD55-2). Record: docs/V5X-PLAN.md §5.5-12 "5.5/L1". Tests testcost-engine / -plan / -ui (36).
+
+- **5.5/L2 — Hierarchy + per-event audit** (lane branch `v55/L2`, merged; docs/V5X-PLAN.md §5.5-6, lane record in §5.5-12): `29-multiwell.js` keeps a
+  field / pad tree in the one well registry (`wts_wells.tree` {next, nodes} and `parent` on each well entry, written only once a field or pad
+  exists, so flat projects stay byte-equal to 5.3 — H1, against the frozen 5.3 copy), node API `tree / addNode / renameNode / removeNode / move /
+  siblings / groupByClientField`, monotonic node ids (H5), Client & Well Info field sync on a move (H8), header switcher `<optgroup>`s, a "Fields
+  and pads" card (rp-skip) and a Field / pad header row in the comparison table / snapshot; `wts:well-changed` carries `action`. `49-calc-audit.js`
+  gains kinds `well` / `batch` / `estimate`, `opts.journal` ('job' | 'project', both the one job-level `wts_audit_journal`, W0-C3) and
+  `list({kind})`; every data-changing well action is one journal entry naming node kind, name and id (switches are not journalled). Tests
+  wells-tree (10), wells-audit (7), wells-compat (4); audit AJ3 now accepts the three new kinds. Recorded limitation: the 5.0 cloud split
+  (67-cloud-sync, accounts) keeps id / name / created per well, so a cloud version carries no grouping and opens flat.
+- **5.5/L3 — Calculation API + Explain** (lane branch `v55/L3`, merged; docs/V5X-PLAN.md §5.5-6, record §5.5-12 "Lane 5.5/L3"): `WTS_calcApi` (49-calc-api.js) — the
+  documented `wts-cases` v1 case file (docs/CASE-FORMAT.md), an allow-list over gradient / wellkill / flareghg / h2sroe / testcost (testcost runs through
+  WTS_testcost_compute since the merge), unit objects converted by category with gas-basis quantities imperial only, results `wts-results` with SHA-256 hashes at 6
+  significant figures over numbers only; the "Batch run from a case file" card on Wells (49-calc-batch-ui.js, .json / .csv / .xlsx, one journal entry of kind
+  `batch` per run); "Explain this result" (49-calc-explain.js, header button "Why?" by v55-host-patch E1 / E2, four listeners, X-HAS / X-NUM, Build-up
+  findings through the review's own evidence check); iOS safe-area rule section 13. Tests calcapi-engine (11), calcapi-batch (5), explain (8). The wells
+  guide documents the Batch card at the integration (help-content green); int-v5 IV1 green once all three lanes merged.
+
+---
+
 ## 2026-12-10 — v5.3 review fixes (integrator, branch v53/int)
 
 Seven review findings fixed (docs/V5X-PLAN.md §5.3.15 "Review fixes" R5-1 … R5-7): dynamic kill pump pressure as a balance at the injection depth

@@ -64,7 +64,9 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const A = app.win.WTS_audit;
-      ['well', 'batch', 'estimate', '', 'SAVE'].forEach((k) => { const r = A.append({ kind: k, text: 'x' }); assert.ok(!r.ok && r.code === 'UNKNOWN_KIND', 'refused ' + k); });
+      // 5.5 lane L2 (docs/V5X-PLAN.md C55-3 / R55-C5) adds the kinds well / batch / estimate (accepted: tests/wells-audit.test.js WA3);
+      // any other kind is still refused
+      ['wells', 'batches', 'cost', '', 'SAVE'].forEach((k) => { const r = A.append({ kind: k, text: 'x' }); assert.ok(!r.ok && r.code === 'UNKNOWN_KIND', 'refused ' + k); });
       assert.strictEqual(A.append({ kind: 'signoff', sign: { role: 'boss', initials: 'AB' } }).code, 'BAD_SIGNOFF');
       assert.strictEqual(A.append({ kind: 'signoff', sign: { role: 'checked', initials: '' } }).code, 'BAD_SIGNOFF');
       assert.strictEqual(A.list().length, 0, 'nothing stored by refusals');

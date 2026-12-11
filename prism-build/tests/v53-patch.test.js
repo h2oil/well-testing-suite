@@ -5,7 +5,8 @@
 //         The planned B1 anchor `loadInputs('bottomsup',['bu_q','bu_vol']);` occurs exactly once in the fully patched host, inside
 //         renderBottomsUp, and is disjoint from every other host patch (it is in no other patch's find / replace text, and no other patch's
 //         applied text covers it). Once the lane fills EDITS, B1 must be exactly the planned edit.
-//   V53P2 the script has the shared API (EDITS, ANCHOR_B1, patch, patchReport, main); a dry run never writes; the harness applies 'v53' last
+//   V53P2 the script has the shared API (EDITS, ANCHOR_B1, patch, patchReport, main); a dry run never writes; the harness applies 'v53' right
+//         after the v51 pair (last until 5.5 Wave 0 appended 'v55')
 //         (loadApp({hostPatches}) in the fixed order whatever order is given).
 //   V53P3 the planned B1 line applied in memory with the Wave-0 stub WTS_circUi changes nothing on the page: the legacy Bottoms Up result
 //         (2,400 BPD, 58 bbl → 34.8 minutes, 0:34:48) and its report model are identical with and without the line; no circ_ / ci_ control appears.
@@ -61,7 +62,7 @@ module.exports = [
     },
   },
   {
-    name: 'V53P2 the v53 script has the shared API; a dry run never writes; the harness applies v53 last',
+    name: 'V53P2 the v53 script has the shared API; a dry run never writes; the harness applies v53 after the v51 pair',
     wp: WP,
     opts: false,
     run(app, assert, ctx) {
@@ -72,7 +73,7 @@ module.exports = [
       const log = console.log; console.log = () => {};
       try { assert.strictEqual(M.main([]), 0, 'dry run ok'); } finally { console.log = log; }
       assert.strictEqual(fs.statSync(html).mtimeMs, before, 'the HTML was not written');
-      assert.strictEqual(H.HOST_PATCH_ORDER[H.HOST_PATCH_ORDER.length - 1], 'v53', 'harness order: v53 last (XR-5)');
+      assert.strictEqual(H.HOST_PATCH_ORDER[H.HOST_PATCH_ORDER.indexOf('v51-tpl') + 1], 'v53', 'harness order: v53 right after the v51 pair (XR-5; 5.5 appends v55 after it, v55-patch.test.js)');
       const a = ctx.loadApp({ hostPatches: ['v53', 'v51-tpl', 'v5-calc', 'v51-xlsx'] });
       try { assert.strictEqual(a.hostPatches.join(','), 'v5-calc,v51-xlsx,v51-tpl,v53', 'loadApp takes v53 after the v51 pair'); } finally { if (a.dispose) a.dispose(); }
     },

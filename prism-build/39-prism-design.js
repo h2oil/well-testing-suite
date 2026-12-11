@@ -739,7 +739,9 @@
                 '<button type="button" class="prism-ft-btn" id="prism_dz_cancel" data-dz-act="cancel" disabled>Cancel</button><span class="prism-dz-hint" data-dz="status"></span></div>' +
                 '<div id="prism_dz_res">' + _resultHTML(lastPlan) + '</div>' +
                 '<div class="prism-dz-row" id="prism_dz_foot"><button type="button" class="prism-ft-btn" id="prism_dz_keep" data-dz-act="keep"' + (lastPlan && lastPlan.ok ? '' : ' disabled') + '>Keep for the report</button>' +
-                '<button type="button" class="prism-ft-btn" id="prism_dz_clear" data-dz-act="clear">Clear</button></div></div>';
+                '<button type="button" class="prism-ft-btn" id="prism_dz_clear" data-dz-act="clear">Clear</button>' +
+                // 5.5 (L1): hand the plan to the time & cost card (Test Data Sheet step ⑦) — WTS_testcostUi.fromPlan at call time
+                '<button type="button" class="prism-ft-btn" id="prism_dz_cost" data-dz-act="cost"' + (lastPlan && lastPlan.ok ? '' : ' disabled') + '>Cost this programme</button></div></div>';
             host.innerHTML = h;
         }
         paint();
@@ -771,6 +773,7 @@
                         running = null; lastPlan = pl;
                         var res = _q(root, '#prism_dz_res'); if (res) res.innerHTML = _resultHTML(pl);
                         var kb = _q(root, '[data-dz-act="keep"]'); if (kb) kb.disabled = !(pl && pl.ok);
+                        var kc = _q(root, '[data-dz-act="cost"]'); if (kc) kc.disabled = !(pl && pl.ok);
                         if (cb) cb.disabled = true; if (rb) rb.disabled = false;
                         status(pl && pl.ok ? 'Done.' : 'Not run.');
                     };
@@ -787,6 +790,14 @@
                 }
                 if (act === 'cancel') { if (running) running.cancel(); return; }
                 if (act === 'keep') { if (lastPlan && lastPlan.ok) { keep(spec, lastPlan); status('Kept for the report.'); } return; }
+                if (act === 'cost') {
+                    var U = G.WTS_testcostUi;
+                    if (!(lastPlan && lastPlan.ok)) return;
+                    if (!U || U.NOT_BUILT || typeof U.fromPlan !== 'function') { status('The time & cost card is not loaded.'); return; }
+                    var cr = U.fromPlan(lastPlan);
+                    if (cr && !cr.ok) status(String(cr.msg || 'Not costed.'));
+                    return;
+                }
                 if (act === 'clear') {
                     if (st().design) { delete st().design; if (typeof G.PRiSM_saveState === 'function') { try { G.PRiSM_saveState(); } catch (e) { /* ignore */ } } }
                     spec = _defaultSpec(); lastPlan = null; repaint();
@@ -813,6 +824,12 @@
         if (!rs.some(function (e) { return e && e.id === 'design'; })) {
             rs.push({ id: 'design', title: 'Test programme', order: 80,
                       when: function () { var d = st().design; return !!(d && d.plan && d.plan.ok); }, blocks: function () { return reportBlocks(); } });
+        }
+        // 5.5 (L1): the cost of the programme (the stored wts_testcost estimate) as its own report block, after the plan
+        if (!rs.some(function (e) { return e && e.id === 'testcost'; })) {
+            rs.push({ id: 'testcost', title: 'Test programme cost', order: 81,
+                      when: function () { var U = G.WTS_testcostUi; return !!(U && !U.NOT_BUILT && typeof U.hasEstimate === 'function' && U.hasEstimate()); },
+                      blocks: function () { var U = G.WTS_testcostUi; return (U && typeof U.reportBlocks === 'function') ? U.reportBlocks() : []; } });
         }
         G.WTS_methods = G.WTS_methods || { queue: [] };
         var reg = function (e) { (typeof G.WTS_methods.register === 'function' ? G.WTS_methods.register : function (x) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(x); })(e); };

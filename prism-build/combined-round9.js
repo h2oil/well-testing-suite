@@ -31,7 +31,9 @@
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
 //   • 48-calc-wk-dynamic
+//   • 49-calc-api
 //   • 49-calc-audit
+//   • 49-calc-batch-ui
 //   • 49-calc-buildup-data
 //   • 49-calc-buildup-plot
 //   • 49-calc-buildup-review
@@ -50,6 +52,7 @@
 //   • 49-calc-dfit-triage
 //   • 49-calc-dispersion
 //   • 49-calc-docx
+//   • 49-calc-explain
 //   • 49-calc-flowline
 //   • 49-calc-fluids
 //   • 49-calc-gaslift
@@ -67,6 +70,8 @@
 //   • 49-calc-runsnap
 //   • 49-calc-scale
 //   • 49-calc-sepqc
+//   • 49-calc-testcost-ui
+//   • 49-calc-testcost
 //   • 49-calc-testlog-engine
 //   • 49-calc-testlog
 //   • 49-calc-uncert
@@ -9252,7 +9257,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 22f8ec14,view-p 780 1688 4bd56a27",
+    "releasenotes": "view-d 1280 800 de7f3d46,view-p 780 1688 62991b33",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -9270,12 +9275,12 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "wellkill": "res-d 611 315 54b5deda,view-d 1280 800 e1af7de5,view-p 780 1688 2d180f12",
     "wellos": "modbus-d 982 154 b2536079,view-d 1280 800 970086eb,view-p 780 1688 0b0050c8",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
-    "wells": "view-d 1280 800 5e088aea,view-p 780 1688 95ff033d",
+    "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
     "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 21f16432"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8208714;   // total size of the image files (the offline download label)
+  M.bytes = 8211530;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -9643,7 +9648,8 @@ tips: ['A new project keeps the Report Prepared By fields.', 'Export Session and
 pitfalls: ['Clear All empties every field at once, with no question asked.', 'Use a small logo (under about 500 kB): device storage is limited.'],
 noRefs: 'No calculation.', related: ['wells', 'home'],
 shots: v('Client & Well Information page with the client and well cards', 'Client & Well Information', [{ sel: '#ci_client', n: 1 }]) },
-wells: { route: 'wells', reviewed: R, reviewedSrc: '4e460de4', units: N, keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot'],
+wells: { route: 'wells', reviewed: R, reviewedSrc: '4e460de4', units: N, keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
+notDocumented: [{ pattern: '^bt_', why: 'Batch run card: on-page labels and Format' }],
 purpose: 'Key results of every well in the project, side by side.',
 what: ['Each well keeps its own inputs and results. The header Well menu creates, switches, renames, copies and deletes wells.'],
 when: ['A project holds several wells, for example a campaign.', 'To share a read-only table of results.'],
@@ -9651,9 +9657,11 @@ steps: [{ t: 'Select **Well Comparison** in **Overview**, or Compare wells in th
 { t: 'Read **Key results per well** ①. ✓ marks the active well.' },
 { t: 'Open with a well name switches to that well.' },
 { t: 'Select **New well** to add one. The app asks for its name and opens it with empty inputs.' },
-{ t: 'Select **Share snapshot** to save the table as a read-only file.' }],
+{ t: 'Select **Share snapshot** to save the table as a read-only file.' },
+{ t: 'In **Fields and pads**, **Add field** / **Add pad** and move wells; the Well menu then lists them by field and pad. **Group by Client & Well Info field** builds fields from the typed names.' },
+{ t: 'In **Batch run from a case file**, open or paste a .json case file, **Validate**, then **Run**. Format lists the calculations, fields and units.' }],
 outputs: [{ label: 'Key results per well', text: 'Each well’s last saved results; — where a page was not run.' }, { label: 'Rate source', text: 'The page the rates came from.' }],
-tips: ['To refresh a well, open it and then its calculator page.'],
+tips: ['To refresh a well, open it and then its calculator page.', 'Batch run checks each case against the expected values in the file and changes no page.'],
 pitfalls: ['Delete this well cannot be undone unless you saved a project file.'],
 noRefs: 'No calculation.', related: ['clientinfo', 'home'],
 shots: v('Well Comparison table with one well', 'Well Comparison', [{ sel: '#mw_table', n: 1 }]) },
@@ -10952,7 +10960,8 @@ L(['**Sidebar**: nine groups. Select a group heading to open it; one group is op
 '**File** ③: New, Open…, Save and Save As… for project files ([[start#saving|Saving work]]).',
 '**Units** ④: Imperial or Metric, the decimal comma 1,5 and the Std base conditions ([[start#units|Units]]).',
 '**Quick Report** ⑤: one PDF of every page you have run ([[start#reports|Reports]]).',
-'**Export buttons**: Copy results, PDF, PNG, CSV and JSON for the page on screen.']),
+'**Export buttons**: Copy results, PDF, PNG, CSV and JSON for the page on screen.',
+'**Why?** next to ? lists the verdicts, notes, checks and provisional methods behind the result, each with its source.']),
 { shot: 'header' }] },
 { id: 'first', title: 'Your first calculation', shots: [
 { id: 'first', view: 'desktop', route: 'oilgas', target: '#og_res', alt: 'Combined Results box of Oil & Gas Rate with the example inputs', caption: 'Oil & Gas Rate: the results for the example inputs',
@@ -11146,6 +11155,7 @@ var faq = [
 { id: 'sand', q: 'Can the simulator train sand handling and a second surge tank?', a: [
 'Yes. Switch the optional DS-101 desander and T-202 second surge tank in, in the **Rig-up** card ([[wts]]), then follow [[course#ex9|exercise 9]], [[course#ex10|exercise 10]] and field scenario [[fs#FS-3|FS-3]].'] },
 { id: 'dfitlabel', q: 'Why is the DFIT closure a range, and some labels provisional?', a: ['Methods read different events and can disagree a lot; PRiSM then carries both ends. A closure label shows its synthetic hit rate where it met its target; the rest are provisional rules.'] },
+{ id: 'why', q: 'Where does Why? get its text?', a: ['From the app’s own rules and checks on the page, with no network.'] },
 { id: 'saved', q: 'Is my work saved?', a: ['Yes, on this device, as you type. To keep a copy or move it, save a project file ([[start#saving|Saving work]]).'] },
 { id: 'device', q: 'How do I move my work to another device?', a: ['File → Save on the first device, then File → Open… on the other one.'] },
 { id: 'metric', q: 'Why does a value change when I select Metric?', a: ['It is the same value converted. Calculations always run in oilfield units ([[start#units|Units]]).'] },
@@ -11480,9 +11490,9 @@ wts: {
 },
 
 testlog: {
-  route: 'testlog', reviewed: 'v5.0', reviewedSrc: '1e1796b7', units: 'dual',
-  keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability'],
-  notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }],
+  route: 'testlog', reviewed: 'v5.5', reviewedSrc: 'f483b34e', units: 'dual',
+  keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
+  notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
   what: ['One row per reading. A period gives its net rates, GOR and volumes; checks flag gaps, frozen gauges and gauge disagreement.'],
   when: ['During the test: is the period stable?', 'After it: periods for the report, [[prism]] and [[gasdeliv]].'],
@@ -11491,18 +11501,20 @@ testlog: {
     { t: 'Fill **Set-up** ①: oil and gas reading, meter factor, shrinkage.' },
     { t: 'Type or paste a row per reading in **Readings** ②; mark the events.' },
     { t: 'Read the periods and checks; use **Hand-offs** ⑥.' },
+    { t: 'Open **Programme & cost** ⑦: From the test design or From the rule set fills the steps. Enter low / most-likely / high hours, resources with day rates, then Estimate.' },
   ],
   inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, [[glossary#bsw|BS&W]], sand.' },
     { label: 'Tolerances', text: 'Your stability and clean-up criteria, not a standard.' }],
-  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).' }],
+  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional).' },
+    { label: 'Programme & cost', text: 'Most-likely, mean and P10 / P50 / P90 time and cost, per step and resource; up to four concepts ranked by P50; cost to date from finished periods.' }],
   verdicts: [{ mark: '✓', match: 'No data-check', text: 'No gap, frozen gauge or gauge disagreement found.' }],
   example: { title: 'One hour on the oil meter',
     setup: ['{{50|volume}}, meter factor 1, 35 °API at {{60|temperature}}, BS&W 2 %, shrinkage 0.95.'],
     result: ['**1,117.2 STB/d** net oil.'],
     check: { kind: 'compute', fn: 'WTS_testlog.compute', tol: 1e-6, input: [{ t: 0, bsw_pct: 2, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 } }],
       expect: { 'rows.0.oil_stbd': 1117.2 } } },
-  tips: ['Log the separator conditions on the sample row: the report lists them.'],
-  pitfalls: ['Stable means within your tolerance: advice, not a criterion.'],
+  tips: ['Log the separator conditions on the sample row: the report lists them.', 'No rates ship: the estimate is from your rates and durations, not a quotation.'],
+  pitfalls: ['Stable means within your tolerance: advice, not a criterion.', 'Independent durations understate P90 when delays are linked: compare with Fully correlated.'],
   noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
   related: ['oilgas', 'aga3', 'prism'],
 },
@@ -14981,6 +14993,539 @@ pipesz: {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-api ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — 49-calc-api.js  (Round 9 data module: no page in window.WTS_calcRegistry, no route, no sidebar row)
+// Release 5.5, lane 5.5/L3 — the CALCULATION API (docs/V5X-PLAN.md §5.5-3 C55-4, §5.5-6; fixture tests/_v5x-55-shapes.js;
+// the case-file format is documented in docs/CASE-FORMAT.md).
+//
+// A documented JSON case format ("wts-cases" v1) and a runner over an ALLOW-LIST of existing pure engines. A case file can only name a
+// key of ENGINES (rule A1: the function is G[ENGINES[key].fn], resolved at call time — never window[name] from the file). Inputs are
+// checked against a hand-written schema read from each engine's own header and validation (A2, pinned by the API-SCHEMA source test),
+// converted to field units by the units layer (A3), and run inside WTS_units.runCanonical (A4). Nothing is stored, no DOM is touched,
+// no timer is started by parse / runCase / to* (the Job runner of the Batch card drives job() with PRiSM_autoInterp.drive).
+//
+// PUBLIC  window.WTS_calcApi = {
+//   VERSION, FORMAT 'wts-cases', RESULTS 'wts-results', LIMITS {bytes, cases, idRe},
+//   ENGINES {<key>: {fn, module, title, version, inputs {<name>: FIELD}, outputs [dot paths], example {input}, pure:true}},
+//   list() → [{key, title, module, version, available, inputs}]
+//   parse(text) → {ok, errors[{code, id?, msg}], warnings[], cases[CASE]}
+//   runCase(case) → RESULT {id, engine, ok, errors[{code, path?, msg}], warnings[{code, msg}], output, expect, ms}
+//   job(cases, o?) → Job {step() → {done, progress, label}, result() → RESULTS, cancel(), done, progress}
+//   results(list, o?) → RESULTS (summary + hashes over finished RESULT rows)
+//   toCsv(results) / toJson(results) → string;  toWorkbook(results) → Uint8Array | null (5.1 WTS_xlsx at call time)
+//   formatDoc(key?) → plain text generated from ENGINES (the in-app "Format" view)
+//   example(key?) → a case file object with the example of one / every listed engine
+//   hashOutput(output) → the object that enters hashes.outputs (rule A5)
+// }
+// FIELD = {type 'number'|'text'|'bool'|'enum'|'object', cat: WTS_units category | null, unit: imperial unit id | null, req, values?,
+//          valuesFrom?: 'tubulars' (enum keys read from WTS_tubulars at call time), fields?: {<name>: FIELD}, schema?: 'PROG' | 'RHEO'}
+// Codes — parse: BAD_JSON, BAD_FORMAT, BAD_VERSION, TOO_BIG, TOO_MANY, BAD_ID, DUP_ID, BAD_TOL (frozen); run: UNKNOWN_ENGINE,
+// MISSING_ENGINE, BAD_FIELD, BAD_UNIT, GAS_BASIS_UNIT (frozen), ENGINE_ERROR (the engine threw), plus the engine's own codes.
+// D17: the API is a file format and a runner — no engineering method of its own (§5.5-4: N/A); each engine keeps its own labels.
+// No timers, polling or function wrapping. Field units inside.
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var VERSION = '1.0.0';
+    var FORMAT = 'wts-cases', RESULTS = 'wts-results';
+    var MAX_BYTES = 2 * 1024 * 1024, MAX_CASES = 500, ID_RE = /^[A-Za-z0-9_.-]{1,40}$/, TOL_DEFAULT = 1e-9;
+    var HASH_DROP_KEYS = { errors: 1, warnings: 1, msg: 1, text: 1 };
+    var ENUM_STR = /^[A-Za-z0-9_.:-]{0,40}$/;
+
+    // ── helpers (realm-safe: no instanceof) ──────────────────────────
+    function _tag(x) { return Object.prototype.toString.call(x); }
+    function _isObj(x) { return x !== null && typeof x === 'object' && _tag(x) === '[object Object]'; }
+    function _isArr(x) { return _tag(x) === '[object Array]'; }
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+    function _str(s, n) { return String(s == null ? '' : s).slice(0, n || 300); }
+    function _now() { try { return (G.performance && typeof G.performance.now === 'function') ? G.performance.now() : Date.now(); } catch (e) { return Date.now(); } }
+    function _units() { var U = G.WTS_units; return (U && U.CATEGORIES) ? U : null; }
+
+    function F(type, cat, unit, req, extra) {
+        var f = { type: type, cat: cat || null, unit: unit || null, req: !!req };
+        if (extra) Object.keys(extra).forEach(function (k) { f[k] = extra[k]; });
+        return f;
+    }
+    function num(cat, unit, req) { return F('number', cat, unit, req); }
+
+    // ── the allow-list (C55-4 table; inputs from each engine's header comment and validation) ──
+    // flareghg y: the engine's own COMP keys (43-calc-flareghg.js var COMP, iterated over inp.y), each mol %, no category (§5.5-3).
+    var FLARE_COMP = ['c1', 'c2', 'c3', 'ic4', 'nc4', 'ic5', 'nc5', 'c6', 'c7', 'co2', 'n2', 'h2s'];
+    var Y_FIELDS = {};
+    FLARE_COMP.forEach(function (k) { Y_FIELDS[k] = F('number', null, '%', false); });
+    var FLARE_Y_EXAMPLE = { c1: 85, c2: 6, c3: 3, ic4: 0.6, nc4: 0.8, ic5: 0.3, nc5: 0.3, c6: 0.2, c7: 0.2, co2: 2, n2: 1.5, h2s: 0.1 };
+
+    var ENGINES = {
+        gradient: {
+            fn: 'WTS_gradient_compute', module: '48-calc-wellkill.js', title: 'Liquid / mixed gradient (surface ↔ bottomhole)', version: '1',
+            inputs: {
+                dir: F('enum', null, null, false, { values: ['s2b', 'b2s'] }),
+                p: num('pressureG', 'psig', true), tvd: num('length', 'ft', true), gasLen: num('length', 'ft', false), mixLen: num('length', 'ft', false),
+                hl: num('percent', '%', true), rho: num('densityLiquid', 'lb/gal', true), sg: num('sg', 'sg', true), t: num('temperature', 'F', true),
+                z: num('dimensionless', null, true)
+            },
+            outputs: ['pSurf', 'pBot', 'avgGrad', 'liqGrad', 'gasGradBot'],
+            outUnits: ['psig', 'psig', 'psi/ft', 'psi/ft', 'psi/ft'],   // field unit per output (Batch table key results; display only)
+            example: { dir: 's2b', p: 1500, tvd: 10000, gasLen: 2000, mixLen: 1000, hl: 40, rho: 8.6, sg: 0.65, t: 150, z: 0.9 },
+            pure: true
+        },
+        wellkill: {
+            fn: 'WTS_wellkill_compute', module: '48-calc-wellkill.js', title: 'Well kill & bullhead (kill weight, volumes, surface pressure limits)', version: '1',
+            inputs: {
+                pres: num('pressure', 'psi', true), tvd: num('length', 'ft', true), ob: num('pressure', 'psi', true), kwo: num('densityLiquid', 'lb/gal', false),
+                fg: num('densityLiquid', 'lb/gal', true), wf: num('densityLiquid', 'lb/gal', true), ann: num('densityLiquid', 'lb/gal', true),
+                stvd: num('length', 'ft', false), sfg: num('densityLiquid', 'lb/gal', false),
+                tub: F('enum', null, null, true, { valuesFrom: 'tubulars' }), cas: F('enum', null, null, true, { valuesFrom: 'tubulars' }),
+                pmd: num('length', 'ft', true), ptvd: num('length', 'ft', true), tmd: num('length', 'ft', true), bmd: num('length', 'ft', true),
+                pbtd: num('length', 'ft', true), tpmd: num('length', 'ft', false),
+                to: F('enum', null, null, false, { values: ['top', 'bot', 'pbtd'] }),
+                od: num('percent', '%', true), pump: num('volume', 'bbl', true), spm: num('count', null, false), mu: num('viscosity', 'cp', false),
+                rough: num('lengthSmall', 'in', false),
+                // 5.3 (K3d): optional non-Newtonian kill-fluid rheology for the bullhead friction, validated by the engine / WTS_hydraulics
+                // (absent or model 'newtonian' = the Newtonian default; any other model is provisional)
+                rheo: F('object', null, null, false, { schema: 'RHEO' })
+            },
+            outputs: ['kill.kwf', 'kill.used', 'bullhead.vol', 'bullhead.pumped', 'bullhead.strokes', 'limits.maspStart', 'limits.maspEnd'],
+            outUnits: ['lb/gal', 'lb/gal', 'bbl', 'bbl', '', 'psi', 'psi'],
+            example: { pres: 5400, tvd: 10000, ob: 200, kwo: null, fg: 15, wf: 1.9, ann: 8.6, stvd: null, sfg: null, tub: 'tubing-2.875-6.5', cas: 'casing-7-29',
+                       pmd: 9800, ptvd: 9620, tmd: 10150, bmd: 10250, pbtd: 10400, tpmd: null, to: 'top', od: 10, pump: 0.1, spm: 40, mu: 2, rough: 0.0018 },
+            pure: true
+        },
+        flareghg: {
+            fn: 'WTS_flareghg_compute', module: '43-calc-flareghg.js', title: 'Flare & burner emissions (CO2, CH4, N2O, CO2e)', version: '1',
+            inputs: {
+                qg: num('gasRate', 'MMSCFD', true), qo: num('liquidRate', 'bbl/d', false), hrs: num('time', 'hr', true), ce: num('percent', '%', true),
+                ox1: F('bool', null, null, false), gwp: F('enum', null, null, false, { values: ['ar5', 'ar6', 'ar4'] }),
+                tb: num('temperature', 'F', true), pbase: num('pressureBase', 'psia', true), api: num('api', 'API', false), wc: num('percent', '%', false),
+                c7n: num(null, null, true),
+                y: F('object', null, null, true, { fields: Y_FIELDS })
+            },
+            outputs: ['co2e_t', 'co2_t', 'ch4_t', 'n2o_kg', 'so2_t', 'E_MMBtu'],
+            outUnits: ['t', 't', 't', 'kg', 't', 'MMBtu'],
+            example: { qg: 5, hrs: 24, ce: 98, ox1: false, gwp: 'ar5', tb: 60, pbase: 14.696, y: FLARE_Y_EXAMPLE, c7n: 7, qo: 0, api: 40, wc: 85 },
+            pure: true
+        },
+        h2sroe: {
+            fn: 'WTS_h2sroe_compute', module: '44-calc-h2sroe.js', title: 'H2S radius of exposure, SO2 from flaring, scavenger dosing', version: '1',
+            inputs: {
+                q: num('gasRate', 'MMSCFD', true), ppm: num('concentration', 'ppm', true),
+                fq: num('gasRate', 'MMSCFD', true), fppm: num('concentration', 'ppm', true), fce: num('percent', '%', true),
+                sq: num('gasRate', 'MMSCFD', true), sin: num('concentration', 'ppm', true), sout: num('concentration', 'ppm', true),
+                ratio: num('volPerMass', 'gal/lb', true)
+            },
+            outputs: ['roe.x100_ft', 'roe.x500_ft', 'so2.so2_lbhr', 'so2.h2s_lbhr', 'scav.gal_d', 'scav.lb_d'],
+            outUnits: ['ft', 'ft', 'lb/hr', 'lb/hr', 'gal/d', 'lb/d'],
+            example: { q: 10, ppm: 10000, fq: 5, fppm: 10000, fce: 98, sq: 5, sin: 50, sout: 4, ratio: 1.5 },
+            pure: true
+        },
+        testcost: {
+            // 5.5/L1 engine through its thin wrapper WTS_testcost_compute(input) = WTS_testcost.estimate(input.prog, input.opts);
+            // until that lane is loaded the case answers MISSING_ENGINE (A1). allowSmallN and actuals are not accepted from files.
+            fn: 'WTS_testcost_compute', module: '49-calc-testcost.js', title: 'Test programme time & cost (P10 / P50 / P90)', version: '1',
+            inputs: {
+                prog: F('object', null, null, true, { schema: 'PROG' }),
+                opts: F('object', null, null, false, { fields: { keepSamples: F('bool', null, null, false), asOf_h: num('time', 'hr', false) } })
+            },
+            outputs: ['ml.time_h', 'ml.cost', 'mean.cost', 'p.P10.cost', 'p.P50.cost', 'p.P90.cost'],
+            outUnits: ['hr', '', '', '', '', ''],   // costs in the programme's own currency label
+            example: {
+                prog: { v: 1, name: 'Example programme', currency: '', sim: { n: 1000, seed: 1, corr: 'independent' },
+                    steps: [{ id: 's1', kind: 'rigup', label: 'Rig-up', dur: { lo: 10, ml: 12, hi: 18 }, src: 'rule', periodId: null, actual_h: null, perHour: 0, fixed: 0 },
+                            { id: 's2', kind: 'flow', label: 'Flow', dur: { lo: 18, ml: 24, hi: 36 }, src: 'user', periodId: null, actual_h: null, perHour: 0, fixed: 0 },
+                            { id: 's3', kind: 'shutin', label: 'Build-up', dur: { lo: 28.8, ml: 36, hi: 54 }, src: 'user', periodId: null, actual_h: null, perHour: 0, fixed: 0 },
+                            { id: 's4', kind: 'rigdown', label: 'Rig-down', dur: { lo: 8, ml: 10, hi: 14 }, src: 'rule', periodId: null, actual_h: null, perHour: 0, fixed: 0 }],
+                    resources: [{ id: 'r1', name: 'well-test package', kind: 'equipment', rate_day: 0, from: 's1', to: 's4', mob: 0, demob: 0 }] }
+            },
+            pure: true
+        }
+    };
+
+    // ── units (A3) ───────────────────────────────────────────────────
+    function _gasSign(U, cat) {
+        var gb = U && U.gasBasis && U.gasBasis.CATEGORIES;
+        if (gb && _has(gb, cat) && (gb[cat] === 1 || gb[cat] === -1)) return gb[cat];
+        var c = U && U.CATEGORIES && U.CATEGORIES[cat];
+        return (c && (c.gasStd === 1 || c.gasStd === -1)) ? c.gasStd : 0;
+    }
+    function _ids(U, cat) {
+        var c = U && U.CATEGORIES && U.CATEGORIES[cat];
+        return c ? { imp: c.imperial ? c.imperial.unit : null, met: c.metric ? c.metric.unit : null } : null;
+    }
+
+    function _enumValues(f) {
+        if (_isArr(f.values)) return f.values;
+        if (f.valuesFrom === 'tubulars') {
+            var T = G.WTS_tubulars;
+            if (T && typeof T.all === 'function') return T.all().map(function (r) { return r && r.key; }).filter(function (k) { return typeof k === 'string'; });
+            return null;   // no table loaded: the engine itself refuses an unknown key
+        }
+        return null;
+    }
+
+    // check / convert one value; errs collects {code, path, msg}; returns {v} or null
+    function _field(name, f, raw, path, errs) {
+        var p = path ? path + '.' + name : name;
+        if (raw === undefined) {
+            if (f.req) errs.push({ code: 'BAD_FIELD', path: p, msg: p + ' is required' });
+            return null;
+        }
+        if (raw === null) {
+            if (f.req) { errs.push({ code: 'BAD_FIELD', path: p, msg: p + ' is required (null given)' }); return null; }
+            return { v: null };
+        }
+        if (f.type === 'number') {
+            if (_fin(raw)) return { v: raw };
+            if (_isObj(raw) && _has(raw, 'value') && _has(raw, 'unit')) {
+                var keys = Object.keys(raw);
+                if (keys.length !== 2) { errs.push({ code: 'BAD_FIELD', path: p, msg: p + ': a unit value has exactly the keys "value" and "unit"' }); return null; }
+                if (!_fin(raw.value)) { errs.push({ code: 'BAD_FIELD', path: p, msg: p + '.value must be a finite number' }); return null; }
+                var unit = String(raw.unit);
+                if (!f.cat) {
+                    if (f.unit != null && unit === f.unit) return { v: raw.value };
+                    errs.push({ code: 'BAD_UNIT', path: p, msg: p + ': unit "' + _str(unit, 20) + '" is not accepted' + (f.unit != null ? ' (use "' + f.unit + '" or a plain number)' : ' (a plain number only)') });
+                    return null;
+                }
+                var U = _units(), id = _ids(U, f.cat);
+                if (!id) { errs.push({ code: 'BAD_UNIT', path: p, msg: p + ': the units layer has no category ' + f.cat }); return null; }
+                if (unit === id.imp) return { v: raw.value };
+                if (_gasSign(U, f.cat) !== 0) {
+                    errs.push({ code: 'GAS_BASIS_UNIT', path: p, msg: p + ': a standard gas quantity is accepted in "' + id.imp + '" only (the meaning of a metric standard volume depends on the gas basis setting)' });
+                    return null;
+                }
+                if (unit === id.met && typeof U.convertCategory === 'function') return { v: U.convertCategory(raw.value, f.cat, 'metric', 'imperial') };
+                errs.push({ code: 'BAD_UNIT', path: p, msg: p + ': unit "' + _str(unit, 20) + '" is not "' + id.imp + '" or "' + id.met + '"' });
+                return null;
+            }
+            errs.push({ code: 'BAD_FIELD', path: p, msg: p + ' must be a finite number or {"value", "unit"}' });
+            return null;
+        }
+        if (f.type === 'text') { if (typeof raw === 'string') return { v: raw }; errs.push({ code: 'BAD_FIELD', path: p, msg: p + ' must be text' }); return null; }
+        if (f.type === 'bool') { if (typeof raw === 'boolean') return { v: raw }; errs.push({ code: 'BAD_FIELD', path: p, msg: p + ' must be true or false' }); return null; }
+        if (f.type === 'enum') {
+            var vals = _enumValues(f);
+            if (typeof raw === 'string' && (!vals || vals.indexOf(raw) !== -1)) return { v: raw };
+            errs.push({ code: 'BAD_FIELD', path: p, msg: p + ' must be one of ' + (vals ? vals.slice(0, 12).join(', ') + (vals.length > 12 ? ', …' : '') : 'the listed values') });
+            return null;
+        }
+        if (f.type === 'object') {
+            if (!_isObj(raw)) { errs.push({ code: 'BAD_FIELD', path: p, msg: p + ' must be an object' }); return null; }
+            if (f.schema) return { v: JSON.parse(JSON.stringify(raw)) };   // validated by the engine itself; never converted
+            var out = {}, n0 = errs.length;
+            _fields(f.fields || {}, raw, p, errs, out);
+            return errs.length > n0 ? null : { v: out };
+        }
+        errs.push({ code: 'BAD_FIELD', path: p, msg: p + ': unknown field type' });
+        return null;
+    }
+    function _fields(schema, raw, path, errs, out) {
+        Object.keys(raw).forEach(function (k) {
+            if (!_has(schema, k)) errs.push({ code: 'BAD_FIELD', path: path ? path + '.' + k : k, msg: (path ? path + '.' + k : k) + ' is not an input of this calculation' });
+        });
+        Object.keys(schema).forEach(function (k) {
+            var r = _field(k, schema[k], _has(raw, k) ? raw[k] : undefined, path, errs);
+            if (r) out[k] = r.v;
+        });
+        return out;
+    }
+    function convert(key, input) {
+        var E = _has(ENGINES, key) ? ENGINES[key] : null;
+        if (!E) return { ok: false, errors: [{ code: 'UNKNOWN_ENGINE', msg: 'no listed calculation "' + _str(key, 40) + '"' }], input: null };
+        var errs = [], out = {};
+        if (!_isObj(input)) errs.push({ code: 'BAD_FIELD', path: 'input', msg: 'input must be an object' });
+        else _fields(E.inputs, input, '', errs, out);
+        return { ok: !errs.length, errors: errs, input: errs.length ? null : out };
+    }
+
+    // ── output cleaning and hashing (A5) ─────────────────────────────
+    function _clean(v, stack) {
+        if (v === null || v === undefined) return null;
+        var t = typeof v;
+        if (t === 'number') return isFinite(v) ? (v === 0 ? 0 : v) : null;
+        if (t === 'boolean' || t === 'string') return v;
+        if (t === 'function' || t === 'symbol' || t === 'bigint') return undefined;
+        if (stack.indexOf(v) !== -1) return null;
+        stack.push(v);
+        var out;
+        if (_isArr(v) || (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(v) && _tag(v) !== '[object DataView]')) {
+            out = [];
+            for (var i = 0; i < v.length; i++) { var c = _clean(v[i], stack); out.push(c === undefined ? null : c); }
+        } else if (_tag(v) === '[object Date]') {
+            out = isFinite(v.getTime()) ? v.toISOString() : null;
+        } else {
+            out = {};
+            Object.keys(v).forEach(function (k) { var c = _clean(v[k], stack); if (c !== undefined) out[k] = c; });
+        }
+        stack.pop();
+        return out;
+    }
+    // The part of an output that enters hashes.outputs: numbers, booleans, null and short identifier-like strings (enum values such as
+    // 'turbulent', 'ar5', 'tubing-2.875-6.5'); every other string (messages, labels, unit text — they follow the display units) and
+    // the keys errors / warnings / msg / text are left out (55-D8).
+    function hashOutput(v) {
+        if (v === null || v === undefined) return null;
+        var t = typeof v;
+        if (t === 'number' || t === 'boolean') return v;
+        if (t === 'string') return ENUM_STR.test(v) ? v : undefined;
+        if (_isArr(v)) return v.map(function (x) { var c = hashOutput(x); return c === undefined ? null : c; });
+        if (t === 'object') {
+            var o = {};
+            Object.keys(v).forEach(function (k) { if (HASH_DROP_KEYS[k]) return; var c = hashOutput(v[k]); if (c !== undefined) o[k] = c; });
+            return o;
+        }
+        return undefined;
+    }
+    function _sha() {
+        var R = G.WTS_runSnap;
+        if (R && !R.NOT_BUILT && typeof R.sha256 === 'function') return R.sha256;
+        var B = G.WTS_buildup && G.WTS_buildup.review;
+        if (B && typeof B.sha256 === 'function') return B.sha256;
+        return null;
+    }
+    function _canon(x) {
+        var A = G.PRiSM_autoInterp;
+        return (A && typeof A.canon === 'function') ? A.canon(x, 'inputs') : null;
+    }
+    function _hash(x) {
+        var s = _sha(), c = _canon(x);
+        return (s && c != null) ? s(c) : null;
+    }
+
+    // ── parse ────────────────────────────────────────────────────────
+    function parse(text) {
+        var res = { ok: false, errors: [], warnings: [], cases: [] };
+        var s = typeof text === 'string' ? text : (text == null ? '' : String(text));
+        if (s.length > MAX_BYTES) { res.errors.push({ code: 'TOO_BIG', msg: 'the file is larger than 2 MB' }); return res; }
+        var j;
+        try { j = JSON.parse(s.replace(/^﻿/, '')); } catch (e) { res.errors.push({ code: 'BAD_JSON', msg: 'not JSON: ' + _str(e && e.message, 120) }); return res; }
+        if (!_isObj(j) || j.format !== FORMAT) { res.errors.push({ code: 'BAD_FORMAT', msg: 'format must be "' + FORMAT + '"' }); return res; }
+        if (!_fin(j.v) || j.v > 1 || j.v < 1 || Math.floor(j.v) !== j.v) { res.errors.push({ code: 'BAD_VERSION', msg: 'v must be 1 (this reader knows version 1)' }); return res; }
+        if (j.units != null && j.units !== 'field') res.warnings.push({ code: 'UNITS', msg: 'units "' + _str(j.units, 20) + '" read as "field": per-value units go in {"value", "unit"}' });
+        var cs = j.cases;
+        if (!_isArr(cs)) { res.errors.push({ code: 'BAD_FORMAT', msg: 'cases must be a list' }); return res; }
+        if (cs.length > MAX_CASES) { res.errors.push({ code: 'TOO_MANY', msg: 'more than ' + MAX_CASES + ' cases (' + cs.length + ')' }); return res; }
+        var seen = {};
+        cs.forEach(function (c, i) {
+            var where = 'case ' + (i + 1);
+            if (!_isObj(c)) { res.errors.push({ code: 'BAD_FORMAT', msg: where + ' is not an object' }); return; }
+            var id = c.id, bad = false;
+            if (typeof id !== 'string' || !ID_RE.test(id)) { res.errors.push({ code: 'BAD_ID', id: typeof id === 'string' ? _str(id, 40) : null, msg: where + ': id must match [A-Za-z0-9_.-], 1–40 characters' }); bad = true; }
+            else if (_has(seen, id)) { res.errors.push({ code: 'DUP_ID', id: id, msg: 'id "' + id + '" is used twice' }); bad = true; }
+            else seen[id] = 1;
+            var tol = TOL_DEFAULT;
+            if (_has(c, 'tol')) {
+                if (!_fin(c.tol) || c.tol < 0) { res.errors.push({ code: 'BAD_TOL', id: typeof id === 'string' ? _str(id, 40) : null, msg: where + ': tol must be a finite number ≥ 0' }); bad = true; }
+                else tol = c.tol;
+            }
+            if (bad) return;
+            res.cases.push({ id: id, engine: typeof c.engine === 'string' ? c.engine : String(c.engine), input: _has(c, 'input') ? c.input : undefined,
+                             expect: _isObj(c.expect) ? c.expect : null, tol: tol });
+        });
+        res.ok = res.errors.length === 0;
+        return res;
+    }
+
+    // ── run ──────────────────────────────────────────────────────────
+    function _get(o, path) {
+        var parts = String(path).split('.'), cur = o;
+        for (var i = 0; i < parts.length; i++) {
+            if (cur === null || typeof cur !== 'object' || !_has(cur, parts[i])) return undefined;
+            cur = cur[parts[i]];
+        }
+        return cur;
+    }
+    function _engineMsgs(out, key) {
+        var list = [];
+        function add(x) {
+            if (x == null) return;
+            if (typeof x === 'string') list.push({ code: key === 'warnings' ? 'ENGINE_WARNING' : 'ENGINE', msg: _str(x, 300) });
+            else if (_isObj(x)) list.push({ code: _str(x.code || (key === 'warnings' ? 'ENGINE_WARNING' : 'ENGINE'), 40), msg: _str(x.msg || x.text || x.message || x.code || '', 300) });
+        }
+        if (!_isObj(out)) return list;
+        if (_isArr(out[key])) out[key].forEach(add);
+        else Object.keys(out).forEach(function (k) { var c = out[k]; if (_isObj(c) && _isArr(c[key])) c[key].forEach(add); });   // h2sroe: per card
+        return list;
+    }
+    function _expect(c, output) {
+        if (!_isObj(c.expect)) return null;
+        var tol = _fin(c.tol) ? c.tol : TOL_DEFAULT, fails = [];
+        Object.keys(c.expect).forEach(function (path) {
+            var want = c.expect[path], got = _get(output, path);
+            if (got === undefined) got = null;
+            var pass = (typeof want === 'number') ? (_fin(got) && Math.abs(got - want) <= tol) : (got === want);
+            if (!pass) fails.push({ path: path, want: want, got: got, tol: tol });
+        });
+        return { pass: fails.length === 0, fails: fails };
+    }
+    function runCase(c) {
+        var t0 = _now();
+        c = _isObj(c) ? c : {};
+        var res = { id: typeof c.id === 'string' ? c.id : null, engine: typeof c.engine === 'string' ? c.engine : null, ok: false, errors: [], warnings: [], output: null, expect: null, ms: 0 };
+        var E = (typeof c.engine === 'string' && _has(ENGINES, c.engine)) ? ENGINES[c.engine] : null;
+        if (!E) { res.errors.push({ code: 'UNKNOWN_ENGINE', msg: 'no listed calculation "' + _str(c.engine, 40) + '" (see Format)' }); res.ms = _now() - t0; return res; }
+        var fn = G[E.fn];
+        if (typeof fn !== 'function') { res.errors.push({ code: 'MISSING_ENGINE', msg: E.title + ' (' + E.module + ') is not loaded in this build' }); res.ms = _now() - t0; return res; }
+        var cv = convert(c.engine, c.input);
+        if (!cv.ok) { res.errors = cv.errors; res.ms = _now() - t0; return res; }
+        var U = G.WTS_units, out;
+        try { out = (U && typeof U.runCanonical === 'function') ? U.runCanonical(function () { return fn(cv.input); }) : fn(cv.input); }
+        catch (e) { res.errors.push({ code: 'ENGINE_ERROR', msg: 'the calculation stopped: ' + _str(e && e.message, 200) }); res.ms = _now() - t0; return res; }
+        res.output = _clean(out, []);
+        res.ok = !!(_isObj(out) && out.ok !== false);
+        if (!res.ok) res.errors = _engineMsgs(out, 'errors');
+        if (!res.ok && !res.errors.length) res.errors.push({ code: 'ENGINE', msg: 'the calculation refused the inputs' });
+        res.warnings = _engineMsgs(out, 'warnings');
+        res.expect = _expect(c, res.output);
+        res.ms = _now() - t0;
+        return res;
+    }
+
+    function results(list, o) {
+        o = o || {};
+        var rows = (list || []).slice().filter(function (r) { return r && typeof r.id === 'string'; });
+        var sorted = rows.slice().sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+        var ins = sorted.map(function (r) { var c = (o.byId || {})[r.id], cv = c ? convert(c.engine, c.input) : null; return { id: r.id, engine: r.engine, input: cv && cv.ok ? cv.input : null }; });
+        var outs = sorted.map(function (r) { return { id: r.id, output: r.output == null ? null : hashOutput(r.output) }; });
+        var sum = { n: rows.length, ok: 0, failed: 0, expectPass: 0, expectFail: 0 };
+        rows.forEach(function (r) { if (r.ok) sum.ok++; else sum.failed++; if (r.expect) { if (r.expect.pass) sum.expectPass++; else sum.expectFail++; } });
+        var ver = (G.RELEASE_NOTES && G.RELEASE_NOTES[0] && G.RELEASE_NOTES[0].ver) || null;
+        if (!ver && typeof document !== 'undefined' && document.getElementById) { var lab = document.getElementById('appVersionLabel'); if (lab && lab.textContent) ver = String(lab.textContent).replace(/^\s*v/i, '').trim().slice(0, 20); }
+        var at = o.at || new Date(Date.now()).toISOString();
+        var src = o.source || {};
+        return {
+            format: RESULTS, v: 1, app: { ver: ver }, at: at,
+            source: { name: _str(src.name || '', 120), sha256: typeof src.text === 'string' && _sha() ? _sha()(src.text) : (src.sha256 || null) },
+            cases: rows, summary: sum, hashes: { inputs: _hash(ins), outputs: _hash(outs) }
+        };
+    }
+
+    // Job (PRiSM_autoInterp.drive shape): one case per step
+    function job(cases, o) {
+        o = o || {};
+        var list = _isArr(cases) ? cases.slice() : [], i = 0, done = [], cancelled = false, byId = {};
+        list.forEach(function (c) { if (c && typeof c.id === 'string') byId[c.id] = c; });
+        var J = { done: list.length === 0, progress: list.length ? 0 : 1, cancelled: false };
+        J.step = function () {
+            if (cancelled || i >= list.length) { J.done = true; J.progress = 1; return { done: true, progress: 1, label: cancelled ? 'cancelled' : 'done' }; }
+            var c = list[i++];
+            done.push(runCase(c));
+            J.progress = i / list.length;
+            J.done = i >= list.length;
+            return { done: J.done, progress: J.progress, label: 'case ' + i + ' of ' + list.length + (c && c.id ? ' (' + _str(c.id, 40) + ')' : '') };
+        };
+        J.result = function () { var r = results(done, { source: o.source, at: o.at, byId: byId }); if (cancelled) { r.cancelled = true; r.planned = list.length; } return r; };
+        J.cancel = function () { cancelled = true; J.cancelled = true; };
+        return J;
+    }
+    function runAll(cases, o) { var j = job(cases, o); while (!j.done) j.step(); return j.result(); }
+
+    // ── exports ──────────────────────────────────────────────────────
+    function toJson(r) { return JSON.stringify(r, null, 1); }
+    function _csvCell(v) {
+        if (v === null || v === undefined) return '';
+        if (typeof v === 'number') return isFinite(v) ? String(v) : '';
+        if (typeof v === 'boolean') return v ? 'true' : 'false';
+        var s = String(v);
+        return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    function _cols(r) {
+        var cols = [];
+        ((r && r.cases) || []).forEach(function (c) {
+            var E = c && _has(ENGINES, c.engine) ? ENGINES[c.engine] : null;
+            if (E) E.outputs.forEach(function (p) { var k = c.engine + ':' + p; if (cols.indexOf(k) === -1) cols.push(k); });
+        });
+        return cols;
+    }
+    function _table(r) {
+        var cols = _cols(r), head = ['id', 'engine', 'ok', 'expect', 'errors', 'ms'].concat(cols), rows = [head];
+        ((r && r.cases) || []).forEach(function (c) {
+            var row = [c.id, c.engine, !!c.ok, c.expect ? (c.expect.pass ? 'pass' : 'fail') : '', (c.errors || []).map(function (e) { return e.code + (e.path ? ' ' + e.path : ''); }).join('; '),
+                       _fin(c.ms) ? Math.round(c.ms * 1000) / 1000 : null];
+            cols.forEach(function (k) {
+                var i = k.indexOf(':'), eng = k.slice(0, i), p = k.slice(i + 1), v = (c.engine === eng && c.output) ? _get(c.output, p) : undefined;
+                row.push(typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string' ? v : null);
+            });
+            rows.push(row);
+        });
+        return rows;
+    }
+    function toCsv(r) { return _table(r).map(function (row) { return row.map(_csvCell).join(','); }).join('\r\n') + '\r\n'; }
+    function toWorkbook(r) {
+        var X = G.WTS_xlsx;
+        if (!X || X.NOT_BUILT || typeof X.build !== 'function') return null;
+        var s = (r && r.summary) || {}, h = (r && r.hashes) || {};
+        var summary = [['Batch run'], ['Results format', RESULTS + ' v1'], ['Source file', (r && r.source && r.source.name) || ''], ['Source SHA-256', (r && r.source && r.source.sha256) || ''],
+            ['Run at', (r && r.at) || ''], ['Cases', s.n || 0], ['Ran', s.ok || 0], ['Failed', s.failed || 0], ['Expected values met', s.expectPass || 0],
+            ['Expected values missed', s.expectFail || 0], ['Inputs hash', h.inputs || ''], ['Outputs hash', h.outputs || ''],
+            ['Note', 'The hashes are taken at 6 significant figures: a change detector, not exact equality. Expected values are checked exactly within each case tol.']];
+        try {
+            var b = X.build({ props: { title: 'Batch run' }, sheets: [{ name: 'Summary', rows: summary }, { name: 'Cases', rows: _table(r), freeze: { rows: 1 } }] }, { now: r && r.at });
+            return (b && b.ok && b.bytes) ? b.bytes : null;
+        } catch (e) { return null; }
+    }
+
+    // ── documentation (the in-app Format view; generated, no help bytes) ──
+    function _fieldDoc(name, f, ind) {
+        var U = _units(), id = f.cat ? _ids(U, f.cat) : null, gas = f.cat && U ? _gasSign(U, f.cat) !== 0 : false;
+        var unit = f.cat ? (id ? '"' + id.imp + '"' + (gas ? ' only (standard gas quantity)' : (id.met && id.met !== id.imp ? ' or "' + id.met + '"' : '')) : f.unit || '') : (f.unit ? '"' + f.unit + '"' : '—');
+        var vals = f.type === 'enum' ? (f.valuesFrom === 'tubulars' ? ' — a key of the tubular table, e.g. "tubing-2.875-6.5"' : ' — ' + (f.values || []).join(' | ')) : '';
+        var line = ind + name + (f.req ? ' (required)' : '') + ': ' + f.type + (f.type === 'number' ? ', unit ' + unit : '') + vals +
+            (f.schema === 'PROG' ? ' — a programme object, checked by the engine (see the Programme & cost card)' : f.schema === 'RHEO' ? ' — optional rheology {model, …}, checked by the engine (provisional)' : '');
+        var out = [line];
+        if (f.type === 'object' && f.fields) Object.keys(f.fields).forEach(function (k) { out = out.concat(_fieldDoc(k, f.fields[k], ind + '  ')); });
+        return out;
+    }
+    function formatDoc(key) {
+        var keys = key ? [key] : Object.keys(ENGINES), out = [];
+        if (!key) {
+            out.push('Case file: {"format": "' + FORMAT + '", "v": 1, "units": "field", "cases": [{"id", "engine", "input", "expect"?, "tol"?}]}');
+            out.push('A value is a number in field units, or {"value": <number>, "unit": "<unit id>"} in the metric unit of its quantity. Up to ' + MAX_CASES + ' cases, 2 MB.');
+            out.push('expect: {"<output path>": value}; numbers pass within the case tol (default 1e-9). Well Performance solves: see Well Performance → Run all wells.');
+            out.push('');
+        }
+        keys.forEach(function (k) {
+            var E = _has(ENGINES, k) ? ENGINES[k] : null;
+            if (!E) { out.push('No listed calculation "' + _str(k, 40) + '".'); return; }
+            out.push(k + ' — ' + E.title + ' (' + E.module + (typeof G[E.fn] === 'function' ? '' : ', not loaded in this build') + ')');
+            Object.keys(E.inputs).forEach(function (n) { out = out.concat(_fieldDoc(n, E.inputs[n], '  ')); });
+            out.push('  outputs for the table: ' + E.outputs.join(', '));
+            out.push('  example input: ' + JSON.stringify(E.example));
+            out.push('');
+        });
+        return out.join('\n');
+    }
+    function example(key) {
+        var keys = key ? [key] : Object.keys(ENGINES).filter(function (k) { return typeof G[ENGINES[k].fn] === 'function'; });
+        return { format: FORMAT, v: 1, units: 'field', cases: keys.filter(function (k) { return _has(ENGINES, k); }).map(function (k) {
+            return { id: 'example-' + k, engine: k, input: JSON.parse(JSON.stringify(ENGINES[k].example)) };
+        }) };
+    }
+    function list() {
+        return Object.keys(ENGINES).map(function (k) {
+            var E = ENGINES[k], avail = typeof G[E.fn] === 'function';
+            var ver = (k === 'testcost' && G.WTS_testcost && G.WTS_testcost.VERSION && !G.WTS_testcost.NOT_BUILT) ? String(G.WTS_testcost.VERSION) : E.version;
+            return { key: k, title: E.title, module: E.module, version: ver, available: avail, inputs: Object.keys(E.inputs) };
+        });
+    }
+
+    var ns = G.WTS_calcApi && !G.WTS_calcApi.NOT_BUILT ? G.WTS_calcApi : {};
+    ns.VERSION = VERSION; ns.FORMAT = FORMAT; ns.RESULTS = RESULTS;
+    ns.LIMITS = { bytes: MAX_BYTES, cases: MAX_CASES, idRe: ID_RE.source, tol: TOL_DEFAULT, hashSF: 6 };
+    ns.ENGINES = ENGINES; ns.FLARE_COMP = FLARE_COMP.slice();
+    ns.list = list; ns.parse = parse; ns.convert = convert; ns.runCase = runCase; ns.job = job; ns.runAll = runAll; ns.results = results;
+    ns.toCsv = toCsv; ns.toJson = toJson; ns.toWorkbook = toWorkbook; ns.formatDoc = formatDoc; ns.example = example; ns.hashOutput = hashOutput;
+    delete ns.NOT_BUILT;
+    G.WTS_calcApi = ns;
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_calcApi'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+})();
+
+// ─── END 49-calc-api ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-audit ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // prism-build/49-calc-audit.js — release 5.0 lane L7 (Reports 2.0): the project journal WTS_audit (docs/V5-PLAN.md §3.7, §4.7;
@@ -14998,10 +15543,15 @@ pipesz: {
 // Privacy (owner decision O7): sign-off initials (≤ 8 characters) + role + time only; no names are asked for or stored by this module.
 //
 // API (all synchronous; results {ok, errors[], warnings[]}; nothing throws on user data):
-//   WTS_audit.KINDS                    'save' | 'open' | 'report' | 'signoff' | 'import' | 'note' (5.0; unknown kinds are refused —
-//                                      5.5 adds kinds and an opts.journal option, V5X-PLAN C55-3 / R55-C5)
-//   WTS_audit.append(entry)            {ok, entry} | {ok:false, code:'UNKNOWN_KIND'|'BAD_SIGNOFF'|'STORAGE', errors}
-//   WTS_audit.list()                   entries (copies, oldest first; folded ones are in summary())
+//   WTS_audit.KINDS                    'save' | 'open' | 'report' | 'signoff' | 'import' | 'note' (5.0) + 'well' | 'batch' | 'estimate'
+//                                      (5.5 lane L2, docs/V5X-PLAN.md C55-3: well-registry actions, Batch runs, recorded cost estimates);
+//                                      any other kind is refused
+//   WTS_audit.append(entry, opts?)     {ok, entry, journal} | {ok:false, code:'UNKNOWN_KIND'|'BAD_SIGNOFF'|'BAD_JOURNAL'|'STORAGE', errors}
+//                                      opts.journal 'job' (default) | 'project' (5.5): both name the ONE job-level journal
+//                                      'wts_audit_journal' (W0-C3 / R55-C1: the key is in 29-multiwell JOB_KEYS, so it is never parked
+//                                      with a well; no second key is created); any other value → BAD_JOURNAL, nothing stored
+//   WTS_audit.list(opts?)              entries (copies, oldest first; folded ones are in summary()); opts.kind (a kind or a list of kinds)
+//                                      filters, opts.journal as in append ([] for an unknown journal)
 //   WTS_audit.summary()                fold summary or null
 //   WTS_audit.verify()                 {ok, brokenAt (seq of the first entry that does not verify) | null, n, folded, chainHash}
 //   WTS_audit.chainHash()              hash of the last entry (or of the fold summary, or GENESIS)
@@ -15016,7 +15566,8 @@ pipesz: {
     var KEY = 'wts_audit_journal';
     var GENESIS = '0000000000000000';
     var MAX_N = 500, MAX_BYTES = 200 * 1024, KEEP_MIN = 20;
-    var KINDS = ['save', 'open', 'report', 'signoff', 'import', 'note'];
+    var KINDS = ['save', 'open', 'report', 'signoff', 'import', 'note', 'well', 'batch', 'estimate'];   // 5.5 L2 appends the last three
+    var JOURNALS = { job: KEY, project: KEY };   // 5.5 W0-C3: one job-level journal for both names
     var ROLES = ['prepared', 'checked', 'approved'];
 
     function _own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
@@ -15084,8 +15635,14 @@ pipesz: {
     function _route(r) { r = (r == null) ? null : String(r); return (r && /^[a-z][a-z0-9_]{0,31}$/.test(r)) ? r : null; }
     function _iso(v) { var s = _str(v, 40); return /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(s) ? s : new Date().toISOString(); }
 
-    function append(entry) {
+    // 5.5: opts.journal → the key ('job' default, 'project'); null for any other value
+    function _journalKey(opts) {
+        var j = (opts && typeof opts === 'object' && opts.journal != null) ? opts.journal : 'job';
+        return (typeof j === 'string' && _own(JOURNALS, j)) ? JOURNALS[j] : null;
+    }
+    function append(entry, opts) {
         entry = (entry && typeof entry === 'object') ? entry : {};
+        if (!_journalKey(opts)) return _res(false, { code: 'BAD_JOURNAL', errors: ["unknown journal (use 'job' or 'project')"] });
         var kind = String(entry.kind || '');
         if (KINDS.indexOf(kind) === -1) return _res(false, { code: 'UNKNOWN_KIND', errors: ['unknown journal kind: ' + _str(kind, 20)] });
         var sign = null;
@@ -15115,7 +15672,7 @@ pipesz: {
         while (_bytes(txt) > MAX_BYTES && a.entries.length > KEEP_MIN) { _fold(a, Math.max(KEEP_MIN, Math.floor(a.entries.length * 0.75))); txt = JSON.stringify(a); }
         if (!_write(KEY, txt)) return _res(false, { code: 'STORAGE', errors: ['device storage is full: the journal entry was not stored'] });
         try { if (typeof document !== 'undefined' && document.dispatchEvent && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:audit-appended', { detail: { seq: e.seq, kind: kind } })); } catch (x) { /* ignore */ }
-        var r = _res(true, { entry: JSON.parse(JSON.stringify(e)) }); r.warnings = warnings;
+        var r = _res(true, { entry: JSON.parse(JSON.stringify(e)), journal: (opts && opts.journal === 'project') ? 'project' : 'job' }); r.warnings = warnings;
         return r;
     }
     function _verifyLog(a) {
@@ -15141,7 +15698,13 @@ pipesz: {
         if (a.entries.length) return a.entries[a.entries.length - 1].hash || GENESIS;
         return (a.summary && a.summary.chainHash) || GENESIS;
     }
-    function list() { return JSON.parse(JSON.stringify(_load().log.entries)); }
+    function list(opts) {
+        if (!_journalKey(opts)) return [];
+        var L = JSON.parse(JSON.stringify(_load().log.entries)), k = (opts && typeof opts === 'object') ? opts.kind : null;
+        if (k == null) return L;
+        var want = Array.isArray(k) ? k.map(String) : [String(k)];
+        return L.filter(function (e) { return e && want.indexOf(e.kind) !== -1; });
+    }
     function summary() { var s = _load().log.summary; return s ? JSON.parse(JSON.stringify(s)) : null; }
     function signoffs() {
         var out = {};
@@ -15170,13 +15733,242 @@ pipesz: {
     }
 
     G.WTS_audit = {
-        VERSION: '1.0.0', KEY: KEY, GENESIS: GENESIS, KINDS: KINDS.slice(), ROLES: ROLES.slice(), LIMITS: { entries: MAX_N, bytes: MAX_BYTES },
+        VERSION: '1.1.0', KEY: KEY, JOURNALS: { job: KEY, project: KEY }, GENESIS: GENESIS, KINDS: KINDS.slice(), ROLES: ROLES.slice(), LIMITS: { entries: MAX_N, bytes: MAX_BYTES },
         append: append, list: list, summary: summary, verify: verify, chainHash: chainHash, signoffs: signoffs, viewHTML: viewHTML, entryHash: entryHash
     };
     if (Array.isArray(G.__V5_STUBS)) { var i = G.__V5_STUBS.indexOf('WTS_audit'); if (i !== -1) G.__V5_STUBS.splice(i, 1); }
 })();
 
 // ─── END 49-calc-audit ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-batch-ui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — 49-calc-batch-ui.js  (Round 9 module: no page in window.WTS_calcRegistry, no route, no sidebar row)
+// Release 5.5, lane 5.5/L3 — the "Batch run from a case file" card on the Wells page (docs/V5X-PLAN.md §5.5-6; engine WTS_calcApi,
+// 49-calc-api.js; format docs/CASE-FORMAT.md). Mounted through the 5.5 Wave-0 hook window.WTS_wellsPageExt (29-multiwell renderPage),
+// order 20, in its own <div data-mw-ext="batch"> at the end of #mw_root (data-no-persist: nothing of the card is autosaved).
+//
+//   ① open a .json case file or paste it; Validate lists the parse errors by case id with the frozen codes
+//   ② Run — a Job (WTS_calcApi.job, one case per step) driven by PRiSM_autoInterp.drive, with a progress line and Cancel
+//   ③ results: an .rbox summary and a table (id, engine, ok, expect, up to 6 output columns), downloads .json / .csv / .xlsx workbook
+//      (the workbook button only when the 5.1 writer WTS_xlsx is loaded), a "Format" view generated from WTS_calcApi.ENGINES and an
+//      example case file. Nothing is stored: results stay in memory; WTS_state.batch = {n, ok, failed, hash16, ts}; one journal entry
+//      kind 'batch' per finished run through WTS_audit.append({kind:'batch', …}, {journal:'project'}) (5.5/L2 adds the kind; until then
+//      the journal refuses it and the card says "recorded in the card only").
+// The idle card's controls sit in .rp-skip, so the Wells page report is unchanged until a run has results.
+// PUBLIC window.WTS_batchUi = {render(el), state(), validate(text), run(text?, o?) → Promise, download(kind)}
+// No timers of its own (the Job runner is PRiSM_autoInterp.drive), no polling, no function wrapping.
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var VERSION = '1.0.0';
+    var ST = { text: '', name: '', parsed: null, results: null, running: false, cancel: false, journal: null, el: null };
+
+    function _api() { var A = G.WTS_calcApi; return (A && !A.NOT_BUILT && typeof A.parse === 'function') ? A : null; }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _q(sel) { return ST.el && ST.el.querySelector ? ST.el.querySelector(sel) : null; }
+    function _fmtNum(v) {
+        if (typeof v !== 'number' || !isFinite(v)) return v == null ? '—' : String(v);
+        var a = Math.abs(v), s = a !== 0 && (a >= 1e7 || a < 1e-4) ? v.toExponential(4) : String(Number(v.toPrecision(7)));
+        var F = G.WTS_numFormat;
+        if (F && typeof F.decimalComma === 'function') { try { if (F.decimalComma()) s = s.replace('.', ','); } catch (e) { /* optional */ } }
+        return s;
+    }
+    function _wbAvailable() { var X = G.WTS_xlsx; return !!(X && !X.NOT_BUILT && typeof X.build === 'function'); }
+
+    function _html() {
+        var A = _api();
+        return '<div class="card" id="bt_card"><div class="card-title">Batch run from a case file</div>' +
+            '<div class="rp-skip" id="bt_in">' +
+            '<div style="font-size:12px;color:var(--text2);margin-bottom:6px">Run the cases of a .json case file through the listed calculations without changing any page; ' +
+            'check them against the expected values in the file and download the results. Nothing is stored.</div>' +
+            '<div class="fg-item"><label for="bt_file">Case file (.json)</label><input type="file" id="bt_file" accept=".json,application/json"></div>' +
+            '<div class="fg-item"><label for="bt_text">or paste the case file</label><textarea id="bt_text" rows="5" spellcheck="false" style="font-family:monospace;font-size:12px" placeholder="{&quot;format&quot;: &quot;wts-cases&quot;, &quot;v&quot;: 1, &quot;cases&quot;: [ … ]}"></textarea></div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">' +
+            '<button type="button" class="btn btn-secondary" id="bt_validate">Validate</button>' +
+            '<button type="button" class="btn btn-primary" id="bt_run">Run</button>' +
+            '<button type="button" class="btn btn-secondary" id="bt_cancel"' + (ST.running ? '' : ' hidden style="display:none"') + '>Cancel</button>' +   // .btn sets display, so [hidden] alone does not hide it (5.5 integration)
+            '<button type="button" class="btn btn-secondary" id="bt_example">Example case file</button></div>' +
+            '<div id="bt_prog" role="status" aria-live="polite" style="font-size:12px;color:var(--text2)"></div>' +
+            '<div id="bt_msg"></div>' +
+            '<details id="bt_fmt"><summary>Format</summary><pre id="bt_fmt_txt" style="white-space:pre-wrap;font-size:11px;max-height:320px;overflow:auto">' +
+            _esc(A ? A.formatDoc() : 'The calculation API is not loaded in this build.') + '</pre></details>' +
+            '</div>' +
+            '<div id="bt_res"></div></div>';
+    }
+
+    function _msg(html) { var m = _q('#bt_msg'); if (m) m.innerHTML = html; }
+    function _prog(t) { var p = _q('#bt_prog'); if (p) p.textContent = t; }
+    function _src() { var t = _q('#bt_text'); return t ? String(t.value || '') : ST.text; }
+
+    function validate(text) {
+        var A = _api();
+        if (!A) { _msg('<div class="val-error">The calculation API is not loaded in this build.</div>'); return null; }
+        var s = text != null ? String(text) : _src();
+        ST.text = s;
+        var p = A.parse(s);
+        ST.parsed = p;
+        if (!p.ok) {
+            _msg('<div class="val-error"><strong>The case file has errors:</strong><ul>' + p.errors.slice(0, 50).map(function (e) {
+                return '<li>' + _esc(e.code) + (e.id ? ' (case ' + _esc(e.id) + ')' : '') + ': ' + _esc(e.msg) + '</li>'; }).join('') + '</ul></div>');
+        } else {
+            var by = {};
+            p.cases.forEach(function (c) { by[c.engine] = (by[c.engine] || 0) + 1; });
+            _msg('<div style="color:var(--green)">✓ ' + p.cases.length + ' case(s) read: ' + _esc(Object.keys(by).map(function (k) { return k + ' ' + by[k]; }).join(', ')) + '.</div>' +
+                p.warnings.map(function (w) { return '<div style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; }).join(''));
+        }
+        return p;
+    }
+
+    function _journal(r) {
+        var AU = G.WTS_audit;
+        if (!AU || typeof AU.append !== 'function') return { ok: false, code: 'NO_JOURNAL' };
+        var s = r.summary || {}, h = (r.hashes && r.hashes.outputs) || '';
+        var text = ('Batch run' + (r.source && r.source.name ? ' "' + String(r.source.name).slice(0, 60) + '"' : '') + ': ' + s.n + ' case(s), ' + s.ok + ' ran, ' + s.failed + ' failed' +
+            (s.expectPass + s.expectFail ? ', expected values ' + s.expectPass + ' met / ' + s.expectFail + ' missed' : '') + (h ? '; outputs ' + h.slice(0, 8) : '')).slice(0, 200);
+        var res;
+        try { res = AU.append({ kind: 'batch', route: 'wells', text: text }, { journal: 'project' }); } catch (e) { res = { ok: false, code: 'ERROR' }; }
+        return res && res.ok ? { ok: true, entry: res.entry || null } : { ok: false, code: (res && res.code) || 'REFUSED' };
+    }
+
+    function _render(r) {
+        var box = _q('#bt_res');
+        if (!box) return;
+        if (!r) { box.innerHTML = ''; return; }
+        var A = _api(), s = r.summary || {};
+        // Key results per case (5.5 review fix): the case's own first outputs as "name = value unit", field units from WTS_calcApi.ENGINES[e].outUnits
+        function keyResults(c) {
+            var E = A && A.ENGINES[c.engine];
+            if (!E || !c.ok || !c.output) return '';
+            var out = [];
+            E.outputs.slice(0, 3).forEach(function (p, i) {
+                var v = c.output; p.split('.').forEach(function (seg) { v = (v && typeof v === 'object') ? v[seg] : undefined; });
+                if (v === undefined) return;
+                var u = (E.outUnits && E.outUnits[i]) || (/cost$/.test(p) && c.output && c.output.currency ? String(c.output.currency) : '');
+                out.push(p + ' = ' + _fmtNum(v) + (u ? ' ' + u : ''));
+            });
+            return out.join('; ');
+        }
+        var h = '<div class="rbox" id="bt_sum"><div class="rbox-title">Batch run results</div>' +
+            '<div class="rrow"><span class="rl">Cases</span><span class="rv">' + s.n + (r.cancelled ? ' of ' + r.planned + ' (cancelled)' : '') + '</span></div>' +
+            '<div class="rrow"><span class="rl">Ran</span><span class="rv">' + s.ok + '</span></div>' +
+            '<div class="rrow"><span class="rl">Failed (errors listed per case)</span><span class="rv">' + s.failed + '</span></div>' +
+            '<div class="rrow"><span class="rl">Expected values met / missed</span><span class="rv">' + s.expectPass + ' / ' + s.expectFail + '</span></div>' +
+            '<div class="rrow"><span class="rl">Outputs hash (6 significant figures)</span><span class="rv">' + _esc(((r.hashes && r.hashes.outputs) || '—').slice(0, 16)) + '</span></div>';
+        h += (s.failed || s.expectFail) ? '<div style="color:var(--yellow)">⚠ ' + (s.failed ? s.failed + ' case(s) did not run' : '') + (s.failed && s.expectFail ? '; ' : '') + (s.expectFail ? s.expectFail + ' case(s) missed an expected value' : '') + '.</div>'
+            : '<div style="color:var(--green)">✓ Every case ran' + (s.expectPass ? ' and met its expected values' : '') + '.</div>';
+        h += '<div class="table-wrap" style="overflow-x:auto"><table class="dtable" id="bt_table"><thead><tr><th>Case</th><th>Calculation</th><th>Ran</th><th>Expected</th><th>Key results (field units)</th></tr></thead><tbody>';
+        (r.cases || []).forEach(function (c) {
+            var ex = c.expect ? (c.expect.pass ? '✓ met' : '✗ ' + c.expect.fails.map(function (f) { return f.path; }).join(', ')) : '—';
+            h += '<tr><td>' + _esc(c.id) + '</td><td>' + _esc(c.engine) + '</td><td>' + (c.ok ? '✓' : '✗ ' + _esc((c.errors || []).slice(0, 3).map(function (e) { return e.code + (e.path ? ' ' + e.path : ''); }).join('; '))) + '</td><td>' + _esc(ex) + '</td><td>' + _esc(keyResults(c)) + '</td></tr>';
+        });
+        h += '</tbody></table></div>' +
+            '<div class="rp-skip" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +
+            '<button type="button" class="btn btn-secondary" id="bt_dl_json">Results .json</button>' +
+            '<button type="button" class="btn btn-secondary" id="bt_dl_csv">Results .csv</button>' +
+            (_wbAvailable() ? '<button type="button" class="btn btn-secondary" id="bt_dl_xlsx">Results .xlsx workbook</button>' : '') + '</div>' +
+            '<div style="margin-top:8px;font-size:12px;color:var(--text2)"><b>Notes</b> Numbers in field units, as the engines return them. ' +
+            'The hashes are a change detector at 6 significant figures; expected values are checked within each case tol. ' +
+            (ST.journal && ST.journal.ok ? 'Recorded in the project journal.' : 'Recorded in the card only (the journal did not take a batch entry).') + '</div></div>';
+        box.innerHTML = h;
+    }
+
+    function _save(name, data, mime) {
+        try {
+            var blob = new G.Blob([data], { type: mime });
+            if (typeof saveBlobWithDialog === 'function') { saveBlobWithDialog(blob, name); return true; }   // eslint-disable-line no-undef
+            var d = G.document, a = d.createElement('a');
+            a.href = G.URL.createObjectURL(blob); a.download = name; a.click();
+            return true;
+        } catch (e) { _prog('The download is not available in this browser.'); return false; }
+    }
+    function download(kind) {
+        var A = _api(), r = ST.results;
+        if (A && kind === 'example') return _save('example-cases.json', JSON.stringify(A.example(), null, 1), 'application/json');   // needs no results (5.5 integration: gui-sweep F002)
+        if (!A || !r) return false;
+        var base = 'batch-results-' + String(r.at || '').slice(0, 10);
+        if (kind === 'json') return _save(base + '.json', A.toJson(r), 'application/json');
+        if (kind === 'csv') return _save(base + '.csv', A.toCsv(r), 'text/csv');
+        if (kind === 'xlsx') { var b = A.toWorkbook(r); return b ? _save(base + '.xlsx', b, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') : false; }
+        if (kind === 'example') return _save('example-cases.json', JSON.stringify(A.example(), null, 1), 'application/json');
+        return false;
+    }
+
+    function _done(r) {
+        ST.running = false;
+        ST.results = r;
+        ST.journal = r.cancelled ? { ok: false, code: 'CANCELLED' } : _journal(r);
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.batch = { n: r.summary.n, ok: r.summary.ok, failed: r.summary.failed, hash16: r.hashes && r.hashes.outputs ? r.hashes.outputs.slice(0, 16) : null, ts: Date.now() };
+        var c = _q('#bt_cancel'); if (c) { c.hidden = true; c.style.display = 'none'; }
+        var b = _q('#bt_run'); if (b) b.disabled = false;
+        _prog(r.cancelled ? 'Cancelled after ' + r.summary.n + ' of ' + r.planned + ' case(s).' : 'Done: ' + r.summary.n + ' case(s).');
+        _render(r);
+        return r;
+    }
+    function run(text, o) {
+        o = o || {};
+        var A = _api();
+        if (!A || ST.running) return Promise.resolve(null);
+        var p = validate(text);
+        if (!p || !p.ok) return Promise.resolve(null);
+        ST.running = true; ST.cancel = false;
+        var c = _q('#bt_cancel'); if (c) { c.hidden = false; c.style.display = ''; }
+        var b = _q('#bt_run'); if (b) b.disabled = true;
+        var job = A.job(p.cases, { source: { name: ST.name || 'pasted case file', text: ST.text } });
+        _prog('Running 0 of ' + p.cases.length + ' case(s)…');
+        var D = G.PRiSM_autoInterp && typeof G.PRiSM_autoInterp.drive === 'function' ? G.PRiSM_autoInterp.drive : null;
+        if (!D || o.sync) {
+            while (!job.done) { if (ST.cancel) job.cancel(); job.step(); }
+            return Promise.resolve(_done(job.result()));
+        }
+        return D(job, { shouldCancel: function () { return ST.cancel; }, onProgress: function (pr, label) { _prog('Running: ' + label); } })
+            .then(function (r) { return _done(r); }, function (e) { if (e && e.code === 'CANCELLED') return _done(job.result()); ST.running = false; _prog('The run stopped: ' + (e && e.message ? e.message : 'error')); return null; });
+    }
+    function cancel() { if (ST.running) ST.cancel = true; return ST.running; }
+
+    function render(el) {
+        if (!el || !el.querySelector) return { ok: false, errors: ['no element'], warnings: [] };
+        ST.el = el;
+        el.innerHTML = _html();
+        if (ST.results) _render(ST.results);
+        var t = _q('#bt_text'); if (t && ST.text) t.value = ST.text;
+        el.addEventListener('click', function (e) {
+            var x = e.target && e.target.closest ? e.target.closest('button') : null;
+            if (!x || !el.contains(x)) return;
+            if (x.id === 'bt_validate') validate();
+            else if (x.id === 'bt_run') run();
+            else if (x.id === 'bt_cancel') cancel();
+            else if (x.id === 'bt_example') download('example');
+            else if (x.id === 'bt_dl_json') download('json');
+            else if (x.id === 'bt_dl_csv') download('csv');
+            else if (x.id === 'bt_dl_xlsx') download('xlsx');
+        });
+        var f = _q('#bt_file');
+        if (f) f.addEventListener('change', function () {
+            var file = f.files && f.files[0];
+            if (!file || typeof file.text !== 'function') return;
+            ST.name = String(file.name || '').slice(0, 120);
+            file.text().then(function (s) { var tx = _q('#bt_text'); if (tx) tx.value = s; validate(s); });
+        });
+        return { ok: true, errors: [], warnings: [] };
+    }
+
+    var ns = G.WTS_batchUi && !G.WTS_batchUi.NOT_BUILT ? G.WTS_batchUi : {};
+    ns.VERSION = VERSION; ns.render = render; ns.validate = validate; ns.run = run; ns.cancel = cancel; ns.download = download;
+    ns.state = function () { return ST; };
+    delete ns.NOT_BUILT;
+    G.WTS_batchUi = ns;
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_batchUi'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+    G.WTS_wellsPageExt = Array.isArray(G.WTS_wellsPageExt) ? G.WTS_wellsPageExt : [];
+    if (!G.WTS_wellsPageExt.some(function (x) { return x && x.id === 'batch'; })) G.WTS_wellsPageExt.push({ id: 'batch', order: 20, render: render });
+})();
+
+// ─── END 49-calc-batch-ui ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -39162,6 +39954,515 @@ pipesz: {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-explain ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — 49-calc-explain.js  (Round 9 data module: no page in window.WTS_calcRegistry, no route, no sidebar row)
+// Release 5.5, lane 5.5/L3 — "EXPLAIN THIS RESULT" (docs/V5X-PLAN.md §5.5-3 C55-5, 55-D9 / 55-D10, §5.5-6; fixture tests/_v5x-55-shapes.js
+// EXPLAIN_1).
+//
+// Collects, never composes: the panel lists what the app's own rules and checks already say about the result on the page — verdict
+// banners and the Notes box of the page's result block, WTS_state[route].warnings, the 5.0 stale status, the PRiSM interpretation
+// (14: headline, narrative, actions, cautions, confidence — once a fit exists), the PRiSM defaulted / missing inputs (C1), the DFIT label note, the
+// Build-up review findings (each passed through the review's OWN evidence check, review.check; a finding that fails shows the review's
+// withheld template verbatim, no numbers), the Well Performance checks (the page's WTS_wp_check items + flags), the Well Dynamics well state, the Test
+// Data Sheet data-check findings and the methods-register badges of the methods the route uses. No language model, no network.
+// Rule X-NUM: an item contains a number only when the number is copied verbatim from its source text (or is a Build-up Value whose ref
+// the review's own check accepts).
+//
+// PUBLIC  window.WTS_explain = {
+//   register(route, provider)   queue pattern (a file loaded before this one pushes onto WTS_explain.queue; drained at read time)
+//   has(route) → boolean        rule X-HAS: a provider item, or (cheap generic path) a verdict / Notes box under #pgBody [id$="_res"],
+//                               WTS_state[route].warnings or a 5.0 stale status. A Quick Report snapshot does not count; method
+//                               badges alone do not count.
+//   syncHeader(page) → boolean  shows / hides #pgExplainBtn (v55-host-patch E1); called by the host next to WTS_help.syncHeader (E2)
+//   build(route?) → EXPLAIN     pure read; never recomputes a page
+//   open(route?) → EXPLAIN      the modal <dialog id="wts_explain_dlg" class="rp-skip" data-rp-nosnap>; focus trap, Esc, focus back
+//                               to #pgExplainBtn
+//   close() → boolean, isOpen(), text(explain) → plain text (Copy as text), current() → the page last synced, ORDER, NOTE
+// }
+// provider(ctx) → {items:[ITEM], sources:[name], headline?}   ctx = {route, root, state, methods(), fmt, cheap}
+// ITEM = {kind 'verdict'|'finding'|'action'|'caution'|'warning'|'stale'|'input'|'method', sev 'ok'|'info'|'warn'|'bad', text ≤ 300, src, ref?}
+// Listeners (W0-C4, exactly four, each calls syncHeader(current page)): document 'wts:autosaved', document 'wts:job-done',
+// window 'prism:fit-updated', window 'prism:dfit-updated'. The dialog's keys and clicks are handled on the dialog / button elements.
+// D17: nothing here is a method (§5.5-4 N/A); every provisional source keeps its own badge inside the panel.
+// No timers, polling or function wrapping.
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var VERSION = '1.0.0';
+    var ORDER = ['verdict', 'finding', 'action', 'caution', 'warning', 'stale', 'input', 'method'];
+    var HEADS = { verdict: 'Verdicts', finding: 'Findings', action: 'Suggested actions', caution: 'Cautions and notes', warning: 'Warnings',
+                  stale: 'Stale results', input: 'Inputs', method: 'Method status' };
+    var SEVS = { ok: 1, info: 1, warn: 1, bad: 1 };
+    var MAX_ITEMS = 40, MAX_TEXT = 300, MAX_METHODS = 12;
+    var NOTE = 'Built from the app’s own rules and checks — no language model, no network.';
+    var WITHHELD = 'This answer failed its evidence check; the numbers are withheld.';
+    var VERDICT = /^(✓|✗|✔|✘|⚠|PASS\b|FAIL\b)/;
+    var NOTE_HEAD = /^(notes?)$/i;
+    var NO_BUTTON = { help: 1, account: 1, admin: 1 };
+
+    var prev = G.WTS_explain;
+    var ns = (prev && typeof prev === 'object') ? prev : {};
+    var queue = Array.isArray(ns.queue) ? ns.queue : [];
+    var providers = {};          // route → [fn]
+    var _cur = null, _dlg = null, _opener = null, _lastBuild = null;
+
+    // ── helpers ──────────────────────────────────────────────────────
+    function _doc() { return (typeof document !== 'undefined' && document) ? document : null; }
+    function _byId(id) { var d = _doc(); return d && d.getElementById ? d.getElementById(id) : null; }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+    function _clip(s) {
+        s = _clean(s);
+        if (s.length <= MAX_TEXT) return s;
+        var cut = s.slice(0, MAX_TEXT - 1), dot = cut.lastIndexOf('. ');
+        return (dot > 120 ? cut.slice(0, dot + 1) : cut.replace(/\s+\S*$/, '')) + '…';
+    }
+    function _text(el) {
+        if (!el) return '';
+        var c = el.cloneNode ? el.cloneNode(true) : null;
+        if (c && c.querySelectorAll) Array.prototype.forEach.call(c.querySelectorAll('button, input, select, textarea, script, style, .wts-help-icon'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+        return _clean((c || el).textContent || '');
+    }
+    function _isObj(x) { return x !== null && typeof x === 'object' && Object.prototype.toString.call(x) === '[object Object]'; }
+    function _item(kind, sev, text, src, ref) {
+        var t = _clip(text);
+        if (!t) return null;
+        var it = { kind: ORDER.indexOf(kind) !== -1 ? kind : 'finding', sev: SEVS[sev] ? sev : 'info', text: t, src: String(src || 'page').slice(0, 60) };
+        if (ref != null && ref !== '') it.ref = String(ref).slice(0, 120);
+        return it;
+    }
+    function _sevOfText(t) { return /^(✓|✔|PASS)/.test(t) ? 'ok' : /^(✗|✘|FAIL)/.test(t) ? 'bad' : 'warn'; }
+    function _sevOf(s) {
+        s = String(s || '').toLowerCase();
+        if (s === 'fail' || s === 'error' || s === 'critical' || s === 'bad' || s === 'red') return 'bad';
+        if (s === 'warn' || s === 'warning' || s === 'major' || s === 'amber' || s === 'caution') return 'warn';
+        if (s === 'ok' || s === 'pass' || s === 'green') return 'ok';
+        return 'info';
+    }
+    function _route(r) { return String(r || _cur || '').replace(/[^a-z0-9_]/gi, '').slice(0, 32); }
+    function _drain() {
+        while (queue.length) {
+            var q = queue.shift();
+            if (Array.isArray(q)) _reg(q[0], q[1]);
+            else if (q && typeof q === 'object') _reg(q.route, q.provider);
+        }
+    }
+    function _reg(route, fn) {
+        var r = _route(route);
+        if (!r || typeof fn !== 'function') return false;
+        (providers[r] = providers[r] || []).push(fn);
+        return true;
+    }
+
+    // ── the generic path (every route) ───────────────────────────────
+    // Verdict lines and the Notes box inside the page's result blocks (#pgBody [id$="_res"]), read straight from the DOM (no report walk).
+    function _resBlocks(root) {
+        if (!root || !root.querySelectorAll) return [];
+        var all = Array.prototype.slice.call(root.querySelectorAll('[id$="_res"]'));
+        return all.filter(function (el) {   // outermost blocks only
+            for (var p = el.parentNode; p && p !== root; p = p.parentNode) if (all.indexOf(p) !== -1) return false;
+            return true;
+        });
+    }
+    function _domItems(root, cheap) {
+        var out = [];
+        _resBlocks(root).forEach(function (blk) {
+            Array.prototype.forEach.call(blk.querySelectorAll('div, p'), function (el) {
+                if (el.closest && (el.closest('.rp-skip') || el.closest('table, .rrow, .fg-item, .kpi'))) return;
+                if (el.querySelector && el.querySelector('div, p, table, input, select, textarea, canvas, svg')) return;
+                var txt = _text(el);
+                if (!txt || txt.length > 2000) return;
+                var head = el.firstElementChild ? _text(el.firstElementChild) : '';
+                if (VERDICT.test(txt) && txt.length < 300) out.push(_item('verdict', _sevOfText(txt), txt, 'page result'));
+                else if (head && NOTE_HEAD.test(head) && txt.length > head.length + 3) out.push(_item('caution', 'info', txt.slice(head.length).trim(), 'page notes'));
+                if (cheap && out.length) return;
+            });
+        });
+        return out.filter(Boolean);
+    }
+    function _stateWarnings(route) {
+        var S = G.WTS_state && G.WTS_state[route], out = [];
+        if (!S || !Array.isArray(S.warnings)) return out;
+        S.warnings.forEach(function (w) {
+            if (typeof w === 'string') out.push(_item('warning', 'warn', w, 'page checks'));
+            else if (_isObj(w)) out.push(_item('warning', _sevOf(w.sev || w.level || 'warn'), w.msg || w.text || w.code, 'page checks', w.code));
+        });
+        return out.filter(Boolean);
+    }
+    function _stale(route) {
+        var S = G.WTS_shell;
+        if (!S || typeof S.status !== 'function') return [];
+        try {
+            var st = S.status(route);
+            if (st && st.state === 'stale') return [_item('stale', 'warn', st.text || 'Inputs changed since the result was computed.', 'page status')].filter(Boolean);
+        } catch (e) { /* status is optional */ }
+        return [];
+    }
+    function _methods(route) {
+        var M = G.WTS_methods, out = [];
+        if (!M || typeof M.list !== 'function') return out;
+        var rows;
+        try { rows = M.list(); } catch (e) { return out; }
+        (rows || []).forEach(function (e) {
+            if (!e || !Array.isArray(e.usedBy) || e.usedBy.indexOf(route) === -1) return;
+            var b = (typeof M.badge === 'function') ? M.badge(e.key) : null;
+            var label = (b && b.label) || e.status || '';
+            var sev = e.status === 'verified' ? 'ok' : e.status === 'provisional' ? 'warn' : 'info';
+            out.push(_item('method', sev, (e.title || e.key) + (label ? ' — ' + label : (e.status === 'assumption' ? ' — assumption' : '')), 'Methods register', e.key));
+        });
+        return out.filter(Boolean);
+    }
+
+    // ── built-in providers (central; no source file is edited) ───────
+    function _prism(ctx) {
+        // a PRiSM result = a fit (C4 PRiSM_getLastFit); the interpretation of hand-set parameters without a fit is not explained.
+        // st.interp is the stored one; PRiSM_interpretCurrentFit (pure: it stores nothing) is read only when none is stored.
+        var st = G.PRiSM_state, items = [], fit = null, interp = null;
+        try { fit = typeof G.PRiSM_getLastFit === 'function' ? G.PRiSM_getLastFit() : null; } catch (e0) { fit = null; }
+        if (fit) {
+            interp = st && st.interp;
+            if (!interp && typeof G.PRiSM_interpretCurrentFit === 'function') { try { interp = G.PRiSM_interpretCurrentFit(); } catch (e) { interp = null; } }
+        }
+        var src = 'PRiSM interpretation', res = { items: items, sources: [] };
+        if (interp && typeof interp === 'object') {
+            res.sources.push(src);
+            if (interp.headline) res.headline = _clip(interp.headline);
+            if (interp.narrative) items.push(_item('finding', 'info', interp.narrative, src));
+            (Array.isArray(interp.actions) ? interp.actions : []).forEach(function (a) { items.push(_item('action', 'info', a, src)); });
+            (Array.isArray(interp.cautions) ? interp.cautions : []).forEach(function (c) { items.push(_item('caution', 'warn', c, src)); });
+            if (interp.confidence) items.push(_item('finding', interp.confidence === 'low' ? 'warn' : 'info', 'Interpretation confidence: ' + interp.confidence + '.', src));
+            if (!ctx.cheap && typeof G.PRiSM_getWell === 'function') {
+                var w = null;
+                try { w = G.PRiSM_getWell(); } catch (e) { w = null; }
+                if (w) {
+                    (Array.isArray(w.missing) ? w.missing : []).forEach(function (k) { items.push(_item('input', 'warn', 'Input missing: ' + k, 'PRiSM well inputs')); });
+                    (Array.isArray(w.defaulted) ? w.defaulted : []).forEach(function (k) { items.push(_item('input', 'info', 'Input at its default value: ' + k, 'PRiSM well inputs')); });
+                    if ((w.missing || []).length || (w.defaulted || []).length) res.sources.push('PRiSM well inputs');
+                }
+            }
+        }
+        var D = G.WTS_state && G.WTS_state.dfit;
+        if (D && typeof D === 'object' && D.labelNote) {
+            items.push(_item('caution', D.labelsCalibrated ? 'info' : 'warn', D.labelNote, 'DFIT labels'));
+            res.sources.push('DFIT labels');
+        }
+        res.items = items.filter(Boolean);
+        return res;
+    }
+    function _buildup(ctx) {
+        var B = G.WTS_buildup, RV = B && B.review, items = [], res = { items: items, sources: [] };
+        var st = (B && B.page && typeof B.page.state === 'function') ? B.page.state() : null;
+        var an = st && st.analysis, rv = st && st.review;
+        // the page's own units-aware value formatter (WTS_buildup.page.fmt: converted value + unit label, as on the page)
+        var fm = (B && B.page && typeof B.page.fmt === 'function') ? B.page.fmt : null;
+        if (RV && an && rv && Array.isArray(rv.findings)) {
+            rv.findings.forEach(function (f) {
+                var src = 'Build-up review ' + f.rule, sev = f.severity === 'critical' ? 'bad' : f.severity === 'major' ? 'warn' : 'info';
+                if (ctx.cheap) { items.push({ kind: 'finding', sev: sev, text: f.rule, src: src }); return; }
+                var chk = { ok: false };
+                try { chk = RV.check({ values: f.values }, an); } catch (e) { chk = { ok: false }; }
+                var text = chk && chk.ok ? RV.fill(f.template, f.values, fm) : WITHHELD;
+                items.push(_item('finding', sev, (f.id ? f.id + ' ' : '') + text, src, (f.ev || []).join(' ')));
+            });
+            res.sources.push('Build-up review');
+        } else if (G.WTS_state && G.WTS_state.buildup && Array.isArray(G.WTS_state.buildup.lines)) {
+            G.WTS_state.buildup.lines.forEach(function (l) { items.push(_item('finding', 'info', l, 'Build-up summary')); });
+        }
+        res.items = items.filter(Boolean);
+        return res;
+    }
+    function _wellperf(ctx) {
+        var items = [], res = { items: items, sources: [] }, src = 'Well Performance checks';
+        var S = G.WTS_state && G.WTS_state.wellperf;
+        if (!S) return res;
+        var seen = {};
+        function add(x) {
+            if (!x || !x.msg) return;
+            var k = (x.code || '') + '|' + x.msg; if (seen[k]) return; seen[k] = 1;
+            items.push(_item('warning', _sevOf(x.sev), x.msg, src, x.code));
+        }
+        (Array.isArray(S.flags) ? S.flags : []).forEach(add);
+        // the page's own WTS_wp_check result on its model (WTS_wellperf_page.state().chk, kept by the last solve) — never recomputed here
+        var P = G.WTS_wellperf_page, chk = null;
+        try { chk = (P && typeof P.state === 'function') ? P.state().chk : null; } catch (e) { chk = null; }
+        (chk && Array.isArray(chk.items) ? chk.items : []).forEach(add);
+        if (items.length) res.sources.push(src);
+        res.items = items.filter(Boolean);
+        return res;
+    }
+    function _welldyn() {
+        var S = G.WTS_state && G.WTS_state.welldyn, items = [];
+        if (S && S.state) items.push(_item('finding', /loading|dead/.test(String(S.state)) ? 'warn' : 'info', 'Well state at the shown time: ' + S.state + '.', 'Well Dynamics'));
+        return { items: items.filter(Boolean), sources: items.length ? ['Well Dynamics'] : [] };
+    }
+    function _testlog() {
+        var S = G.WTS_state && G.WTS_state.testlog, items = [];
+        (S && Array.isArray(S.findings) ? S.findings : []).forEach(function (f) {
+            if (f && f.text) items.push(_item('warning', f.severity === 'warn' ? 'warn' : 'info', (f.code ? f.code + ': ' : '') + f.text, 'Test Data Sheet checks', f.code));
+        });
+        var C = G.WTS_state && G.WTS_state.testcost;
+        if (C && typeof C === 'object') {
+            (Array.isArray(C.warnings) ? C.warnings : []).forEach(function (w) { items.push(_item('warning', 'warn', (w && (w.msg || w.code)) || w, 'Programme & cost', w && w.code)); });
+            if (C.label || C.ok) items.push(_item('caution', 'info', C.label || 'estimate from your rates and durations — not a quotation', 'Programme & cost'));
+        }
+        return { items: items.filter(Boolean), sources: items.length ? ['Test Data Sheet'] : [] };
+    }
+    var BUILTIN = { prism: [_prism], dca: [_prism], pta: [_prism], buildup: [_buildup], wellperf: [_wellperf], welldyn: [_welldyn], testlog: [_testlog] };
+
+    // ── build / has ──────────────────────────────────────────────────
+    function _ctx(route, cheap) {
+        return { route: route, root: _byId('pgBody'), state: (G.WTS_state || {})[route] || null, cheap: !!cheap,
+                 methods: function () { return _methods(route); }, fmt: null };
+    }
+    function _run(route, ctx) {
+        _drain();
+        var fns = (BUILTIN[route] || []).concat(providers[route] || []), items = [], sources = [], headline = null;
+        fns.forEach(function (fn) {
+            var r = null;
+            try { r = fn(ctx); } catch (e) { r = null; }
+            if (!r || typeof r !== 'object') return;
+            (Array.isArray(r.items) ? r.items : []).forEach(function (it) {
+                if (!it || typeof it !== 'object') return;
+                var x = ctx.cheap ? it : _item(it.kind, it.sev, it.text, it.src, it.ref);
+                if (x) items.push(x);
+            });
+            (Array.isArray(r.sources) ? r.sources : []).forEach(function (s) { if (sources.indexOf(s) === -1) sources.push(String(s)); });
+            if (!headline && r.headline) headline = _clip(r.headline);
+        });
+        return { items: items, sources: sources, headline: headline };
+    }
+    function has(route) {
+        var r = _route(route);
+        if (!r || NO_BUTTON[r]) return false;
+        var ctx = _ctx(r, true);
+        if (_run(r, ctx).items.length) return true;
+        if (_domItems(ctx.root, true).length) return true;
+        if (_stateWarnings(r).length) return true;
+        return _stale(r).length > 0;
+    }
+    function _title(route) {
+        var t = _byId('pgTitle');
+        if (t && _cur === route) { var s = _text(t); if (s) return s; }
+        var H = G.WTS_help;
+        if (H && typeof H.titleOf === 'function') { try { return String(H.titleOf(route) || route); } catch (e) { /* fall through */ } }
+        return route;
+    }
+    function build(route) {
+        var r = _route(route);
+        var ex = { ok: !!r, route: r, title: r ? _title(r) : '', headline: null, items: [], sources: [], note: NOTE };
+        if (!r) return ex;
+        var ctx = _ctx(r, false), sp = _run(r, ctx);
+        var gen = _domItems(ctx.root, false).concat(_stateWarnings(r), _stale(r)), meth = _methods(r);
+        // method badges: provisional / assumption entries first, at most MAX_METHODS (the full list is in Settings → Methods register)
+        meth = meth.filter(function (m) { return m.sev !== 'ok'; }).concat(meth.filter(function (m) { return m.sev === 'ok'; }));
+        ex.methodsMore = meth.length > MAX_METHODS ? meth.length - MAX_METHODS : 0;
+        meth = meth.slice(0, MAX_METHODS);
+        var all = sp.items.concat(gen, meth), seen = {}, uniq = [];
+        all.forEach(function (it) { var k = it.text; if (seen[k]) return; seen[k] = 1; uniq.push(it); });
+        uniq = uniq.map(function (it, i) { return { it: it, i: i }; }).sort(function (a, b) { return (ORDER.indexOf(a.it.kind) - ORDER.indexOf(b.it.kind)) || (a.i - b.i); })
+            .map(function (x) { return x.it; });
+        ex.items = uniq.slice(0, MAX_ITEMS);
+        ex.truncated = uniq.length > MAX_ITEMS ? uniq.length - MAX_ITEMS : 0;
+        ex.headline = sp.headline;
+        var srcs = sp.sources.slice();
+        ex.items.forEach(function (it) { if (srcs.indexOf(it.src) === -1) srcs.push(it.src); });
+        ex.sources = srcs;
+        _lastBuild = ex;
+        return ex;
+    }
+    function text(ex) {
+        ex = ex || _lastBuild;
+        if (!ex) return '';
+        var out = ['Explain this result — ' + ex.title];
+        if (ex.headline) out.push(ex.headline);
+        ORDER.forEach(function (k) {
+            var its = ex.items.filter(function (i) { return i.kind === k; });
+            if (!its.length) return;
+            out.push('', HEADS[k] + ':');
+            its.forEach(function (i) { out.push('- ' + i.text + ' [' + i.src + ']'); });
+        });
+        if (!ex.items.length) out.push('', 'Nothing to explain on this page yet.');
+        out.push('', ex.note);
+        return out.join('\n');
+    }
+
+    // ── header button ────────────────────────────────────────────────
+    function _wire(b) {
+        if (!b || b.__wtsExplainWired || typeof b.addEventListener !== 'function') return;
+        b.__wtsExplainWired = true;
+        b.addEventListener('click', function () { open(_cur); });
+    }
+    function syncHeader(page) {
+        if (page) {
+            var np = String(page);
+            if (np !== _cur && isOpen()) close(true);
+            _cur = np;
+        }
+        var b = _byId('pgExplainBtn');
+        if (!b) return false;
+        _wire(b);
+        var on = false;
+        try { on = has(_cur); } catch (e) { on = false; }
+        if (on) b.removeAttribute('hidden'); else b.setAttribute('hidden', '');
+        return on;
+    }
+
+    // ── dialog ───────────────────────────────────────────────────────
+    var CSS = '#wts_explain_dlg{border:none;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;inset:0;margin:0}' +
+        '#wts_explain_dlg::backdrop{background:rgba(0,0,0,.45)}' +
+        '#wts_explain_dlg .wx-box{background:var(--bg2,#161b22);color:var(--text,#e6edf3);border:1px solid var(--border,#30363d);border-radius:10px;' +
+        'max-width:680px;width:calc(100% - 32px);max-height:calc(100% - 48px);margin:24px auto;display:flex;flex-direction:column;overflow:hidden}' +
+        '#wts_explain_dlg .wx-hd{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border,#30363d)}' +
+        '#wts_explain_dlg .wx-hd h3{margin:0;font-size:16px;flex:1}' +
+        '#wts_explain_dlg .wx-bd{padding:12px 16px;overflow:auto;font-size:13px;line-height:1.45}' +
+        '#wts_explain_dlg .wx-bd h4{margin:12px 0 4px;font-size:13px;color:var(--text2,#8b949e)}' +
+        '#wts_explain_dlg .wx-bd ul{margin:0;padding-left:18px}#wts_explain_dlg .wx-bd li{margin:3px 0}' +
+        '#wts_explain_dlg .wx-src{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--border,#30363d);border-radius:9px;font-size:11px;color:var(--text2,#8b949e)}' +
+        '#wts_explain_dlg .wx-ok{color:var(--green,#3fb950)}#wts_explain_dlg .wx-warn{color:var(--yellow,#d29922)}#wts_explain_dlg .wx-bad{color:var(--red,#f85149)}' +
+        '#wts_explain_dlg .wx-head{font-weight:600;margin-bottom:6px}#wts_explain_dlg .wx-note{margin-top:12px;font-size:12px;color:var(--text2,#8b949e)}' +
+        '#wts_explain_dlg .wx-ft{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--border,#30363d)}' +
+        '#wts_explain_dlg .wx-x{background:none;border:none;color:inherit;font-size:20px;line-height:1;cursor:pointer;min-width:32px;min-height:32px}' +
+        '@media (max-width:600px){#wts_explain_dlg .wx-box{width:calc(100% - 16px);margin:8px auto;max-height:calc(100% - 16px)}}';
+    var GLYPH = { ok: '✓', info: 'ℹ', warn: '⚠', bad: '✗' };
+    function _css() {
+        var d = _doc();
+        if (!d || _byId('wts_explain_css') || !d.createElement) return;
+        var s = d.createElement('style');
+        s.id = 'wts_explain_css';
+        s.textContent = CSS;
+        (d.head || d.body || d.documentElement).appendChild(s);
+    }
+    function _html(ex) {
+        var H = G.WTS_help, guide = !!(H && typeof H.hasGuide === 'function' && (function () { try { return H.hasGuide(ex.route); } catch (e) { return false; } })());
+        var h = '<div class="wx-box" role="document">' +
+            '<div class="wx-hd"><h3 id="wts_explain_title">Explain this result</h3><button type="button" class="wx-x" data-wx-close aria-label="Close">×</button></div>' +
+            '<div class="wx-bd" id="wts_explain_body" tabindex="0">' +
+            '<div class="wx-page">' + _esc(ex.title) + '</div>';
+        if (ex.headline) h += '<div class="wx-head">' + _esc(ex.headline) + '</div>';
+        if (!ex.items.length) h += '<p>Nothing to explain on this page yet: calculate a result first.</p>';
+        ORDER.forEach(function (k) {
+            var its = ex.items.filter(function (i) { return i.kind === k; });
+            if (!its.length) return;
+            h += '<h4 data-wx-kind="' + k + '">' + HEADS[k] + '</h4><ul>';
+            its.forEach(function (i) {
+                h += '<li class="wx-' + i.sev + '" data-wx-sev="' + i.sev + '"><span aria-hidden="true">' + (/^[✓✔✗✘⚠ℹ]/.test(String(i.text)) ? '' : GLYPH[i.sev] + ' ') + '</span>' + _esc(i.text) +   // a verdict line keeps its own mark (5.5 integration: no doubled ✓ ✓)
+                    '<span class="wx-src">' + _esc(i.src) + '</span></li>';
+            });
+            h += '</ul>';
+        });
+        if (ex.truncated) h += '<p class="wx-note">' + ex.truncated + ' more line(s) not shown.</p>';
+        if (ex.methodsMore) h += '<p class="wx-note">' + ex.methodsMore + ' more method entries for this page are in Settings → Methods register.</p>';
+        h += '<p class="wx-note">' + _esc(ex.note) + '</p></div>' +
+            '<div class="wx-ft">' + (guide ? '<button type="button" class="btn btn-secondary" data-wx-guide>Open the guide</button>' : '') +
+            '<button type="button" class="btn btn-secondary" data-wx-copy>Copy as text</button>' +
+            '<button type="button" class="btn btn-primary" data-wx-close>Close</button></div></div>';
+        return h;
+    }
+    function _focusables() {
+        if (!_dlg) return [];
+        return Array.prototype.slice.call(_dlg.querySelectorAll('button, [href], [tabindex]'))
+            .filter(function (e) { return e.getAttribute('tabindex') !== '-1' && !e.disabled; });
+    }
+    function _onKey(e) {
+        if (!_dlg) return;
+        var k = e.key;
+        if (k === 'Escape' || k === 'Esc') { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); close(); return; }
+        if (k !== 'Tab') return;
+        var f = _focusables();
+        if (!f.length) return;
+        var d = _doc(), a = d ? d.activeElement : null, i = f.indexOf(a);
+        if (e.shiftKey) { if (i <= 0) { if (e.preventDefault) e.preventDefault(); f[f.length - 1].focus(); } }
+        else if (i === -1 || i === f.length - 1) { if (e.preventDefault) e.preventDefault(); f[0].focus(); }
+    }
+    function _onClick(e) {
+        var t = e.target;
+        if (!_dlg || !t) return;
+        if (t === _dlg) { close(); return; }
+        var c = t.closest ? t.closest('[data-wx-close], [data-wx-copy], [data-wx-guide]') : null;
+        if (!c) return;
+        if (c.hasAttribute('data-wx-close')) { close(); return; }
+        if (c.hasAttribute('data-wx-copy')) {
+            var s = text(_lastBuild), nav = G.navigator;
+            try { if (nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') nav.clipboard.writeText(s); } catch (er) { /* clipboard optional */ }
+            c.textContent = 'Copied';
+            return;
+        }
+        if (c.hasAttribute('data-wx-guide')) {
+            var route = _lastBuild && _lastBuild.route;
+            close(true);
+            var H = G.WTS_help;
+            try { if (H && typeof H.open === 'function') H.open(route); } catch (er2) { /* help optional */ }
+        }
+    }
+    function _onCancel(e) { if (e && e.preventDefault) e.preventDefault(); close(); }
+    function isOpen() { return !!(_dlg && _dlg.parentNode); }
+    function close(noFocus) {
+        var d = _dlg;
+        _dlg = null;
+        if (!d) return false;
+        try { if (d.open && typeof d.close === 'function') d.close(); } catch (e) { /* not modal */ }
+        if (d.parentNode) d.parentNode.removeChild(d);
+        var o = _opener; _opener = null;
+        if (!noFocus) { var b = o || _byId('pgExplainBtn'); if (b && typeof b.focus === 'function') { try { b.focus(); } catch (e2) { /* ignore */ } } }
+        return true;
+    }
+    function open(route) {
+        var d = _doc();
+        var ex = build(route || _cur);
+        if (!d || !d.createElement || !d.body) return ex;
+        close(true);
+        _css();
+        var dlg = d.createElement('dialog');
+        dlg.id = 'wts_explain_dlg';
+        dlg.className = 'rp-skip';
+        dlg.setAttribute('data-rp-nosnap', '');
+        dlg.setAttribute('role', 'dialog');
+        dlg.setAttribute('aria-modal', 'true');
+        dlg.setAttribute('aria-labelledby', 'wts_explain_title');
+        dlg.innerHTML = _html(ex);
+        dlg.addEventListener('keydown', _onKey);
+        dlg.addEventListener('click', _onClick);
+        dlg.addEventListener('cancel', _onCancel);
+        d.body.appendChild(dlg);
+        _dlg = dlg;
+        _opener = d.activeElement && d.activeElement !== d.body ? d.activeElement : _byId('pgExplainBtn');
+        var modal = false;
+        try { if (typeof dlg.showModal === 'function') { dlg.showModal(); modal = true; } } catch (e) { modal = false; }
+        if (!modal) dlg.setAttribute('open', '');
+        var first = dlg.querySelector('[data-wx-close]');
+        if (first && typeof first.focus === 'function') { try { first.focus(); } catch (e3) { /* ignore */ } }
+        return ex;
+    }
+
+    // ── namespace (object identity kept: files that pushed onto WTS_explain.queue before this one are drained at read time) ──
+    ns.VERSION = VERSION; ns.ORDER = ORDER.slice(); ns.NOTE = NOTE; ns.WITHHELD = WITHHELD; ns.queue = queue;
+    ns.register = function (route, provider) { var ok = _reg(route, provider); return { ok: ok, errors: ok ? [] : ['a route and a provider function are needed'], warnings: [] }; };
+    ns.has = has; ns.syncHeader = syncHeader; ns.build = build; ns.open = open; ns.close = close; ns.isOpen = isOpen; ns.text = text;
+    ns.current = function () { return _cur; };
+    delete ns.NOT_BUILT;
+    G.WTS_explain = ns;
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_explain'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+
+    // W0-C4: the four listeners (no other) — results that arrive after the header sync point
+    var d0 = _doc();
+    function resync() { try { syncHeader(); } catch (e) { /* optional */ } }
+    if (d0 && typeof d0.addEventListener === 'function') {
+        d0.addEventListener('wts:autosaved', resync);
+        d0.addEventListener('wts:job-done', resync);
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('prism:fit-updated', resync);
+        window.addEventListener('prism:dfit-updated', resync);
+    }
+})();
+
+// ─── END 49-calc-explain ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-flowline ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -49370,6 +50671,931 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-testcost-ui ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// =============================================================================
+// WTS — 49-calc-testcost-ui.js  (Round 9; helper module: no page in window.WTS_calcRegistry, no sidebar row, no route)
+// -----------------------------------------------------------------------------
+// Release 5.5, lane 5.5/L1 — the "⑦ Programme & cost" card (docs/V5X-PLAN.md §5.5-0 55-D1 / D3, §5.5-6 5.5/L1; fixture tests/_v5x-55-shapes.js).
+//
+//   WTS_testcostUi = { VERSION, mount(el, {host:'testlog'|'design'}), fromPlan(plan, {nav}) , read(), state(), reportBlocks(), hasEstimate(),
+//                      estimateNow() }
+// Mounted as step ⑦ of the Test Data Sheet through G.WTS_testlog_ext (pushed here at load; 49-calc-testlog.js runs the mount loop after ⑥),
+// and reached from PRiSM → Tools → Test programme ("Cost this programme" → fromPlan(PLAN) → the testlog page; R55-C3 passed, so the
+// design-tool host is only a fallback mount).
+// Storage: ONE well-scoped key wts_testcost = {v:1, concepts:[PROG] (1–4), active, ruleSet: RULESET | null, recorded:[{at, name, P50, P90, hash16}] (≤ 20)},
+// written through WTS_lsSet only after a user action (an edit, Estimate, From …, Record), ≤ 60 kB (a larger value is refused with a message);
+// device pref wtspref_testcost_rules = user rule sets (≤ 10, ≤ 20 kB). Nothing is written by a mount, so a project without cost stays byte-equal
+// (TC-ID-1). The root #tc_root carries data-no-persist (the host autosave skips it); while closed (no key) the card is .rp-skip / data-rp-nosnap,
+// so the testlog report is unchanged.
+// Money is untagged (the currency is a free label ≤ 8 characters, '' shows "cost", no conversion — OD55-9); durations are hours (units `time`).
+// No money ships: every rate is 0 until the user enters it (OD55-2). Every result says "estimate from your rates and durations — not a quotation".
+// Events: document 'wts:testcost-changed' {wellId, concept, P50} after an estimate; WTS_state.testcost = {ok, P50, P90, ml, eac, ts}; the card
+// re-estimates on 'wts:testlog-changed' only when the actuals of its programme change (no timer, no polling).
+// =============================================================================
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var VERSION = '1.0.0', KEY = 'wts_testcost', RKEY = 'wtspref_testcost_rules', MAXB = 60 * 1024, MAXRB = 20 * 1024;
+    var LABEL = 'estimate from your rates and durations — not a quotation';
+    var NOTES = 'Estimate from your rates and durations — not a quotation. Steps are sequential (overlapping operations are not modelled). ' +
+        'Durations are triangular (your low / most likely / high) and independent unless "fully correlated" is chosen — the fully correlated run bounds the spread when delays share a cause. ' +
+        'From the test design, the P10 / P90 objective times are used as the triangle ends (narrower than the plan\'s own spread) and the last-period ratios are reused for earlier periods; a period without an objective takes 0.9 / 1.3 × its duration. ' +
+        'Time and cost percentiles are taken separately (the P90-cost sample is not the P90-time sample). Example durations are an example — replace them with your own. All methods are assumptions (no published worked example).';
+    var KINDS = ['rigup', 'cleanup', 'flow', 'shutin', 'sampling', 'rigdown', 'standby', 'other'];
+    var KL = { rigup: 'Rig-up', cleanup: 'Clean-up', flow: 'Flow', shutin: 'Shut-in', sampling: 'Sampling', rigdown: 'Rig-down', standby: 'Standby', other: 'Other' };
+    var RK = ['equipment', 'crew', 'service', 'other'];
+    var PENDING = '';   // a message for the next mount (the design-tool hand-off lands on the testlog page)
+    var CUR = null;   // the mounted card {el, host, S, open, est, cmp, actSig, msg} — reset on every mount and on a well / project change
+
+    function _doc() { return (typeof document !== 'undefined') ? document : null; }
+    function $(id) { var d = _doc(); return d ? d.getElementById(id) : null; }
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function _s(v, n) { v = v == null ? '' : String(v); return n && v.length > n ? v.slice(0, n) : v; }
+    function _clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function _E() { var T = G.WTS_testcost; return (T && !T.NOT_BUILT && typeof T.estimate === 'function') ? T : null; }
+    function _dc() { var N = G.WTS_numFormat; try { return !!(N && typeof N.decimalComma === 'function' && N.decimalComma()); } catch (e) { return false; } }
+    function _parse(t) {
+        var s = String(t == null ? '' : t).trim(); if (s === '') return null;
+        var N = G.WTS_numFormat, v = (N && typeof N.parse === 'function') ? N.parse(s) : parseFloat(s.replace(',', '.'));
+        return _fin(v) ? v : NaN;
+    }
+    function _in(v) { if (!_fin(v)) return ''; var s = String(Math.round(v * 1e6) / 1e6); return _dc() ? s.replace('.', ',') : s; }
+    function _fmt(v, dp) {
+        if (!_fin(v)) return '—';
+        var N = G.WTS_numFormat;
+        if (N && typeof N.format === 'function') { try { return N.format(v, dp, dp); } catch (e) { /* fall back */ } }
+        var s = v.toFixed(dp); return _dc() ? s.replace('.', ',') : s;
+    }
+    function _hl() { var U = G.WTS_units; try { if (U && typeof U.label === 'function') { var l = U.label('time'); if (l) return l; } } catch (e) { /* ignore */ } return 'h'; }
+    function _cur(c) { return (c && c.currency) ? c.currency : 'cost'; }
+    function _wellId() { var W = G.WTS_wells; try { return (W && typeof W.active === 'function') ? W.active() : null; } catch (e) { return null; } }
+    function _ls() { try { return G.localStorage || null; } catch (e) { return null; } }
+
+    // ── storage ──────────────────────────────────────────────────────────
+    function read() {
+        var L = _ls(); if (!L) return null;
+        var raw = null; try { raw = L.getItem(KEY); } catch (e) { return null; }
+        if (!raw) return null;
+        var o = null; try { o = JSON.parse(raw); } catch (e) { return null; }
+        if (!o || o.v !== 1 || !Array.isArray(o.concepts) || !o.concepts.length) return null;
+        o.concepts = o.concepts.slice(0, 4).map(_normProg);
+        o.active = (_fin(o.active) && o.active >= 0 && o.active < o.concepts.length) ? Math.floor(o.active) : 0;
+        o.recorded = Array.isArray(o.recorded) ? o.recorded.slice(-20) : [];
+        o.ruleSet = (o.ruleSet && typeof o.ruleSet === 'object' && o.ruleSet.kinds) ? o.ruleSet : null;
+        return o;
+    }
+    function _write(S) {
+        var txt = JSON.stringify(S);
+        if (txt.length > MAXB) return { ok: false, msg: 'Not saved: the programme is larger than 60 kB (' + Math.round(txt.length / 1024) + ' kB). Remove steps, resources or concepts.' };
+        var ok = false;
+        try { ok = typeof G.WTS_lsSet === 'function' ? G.WTS_lsSet(KEY, txt) !== false : (_ls() ? (_ls().setItem(KEY, txt), true) : false); } catch (e) { ok = false; }   /* ls-raw: fallback */
+        return ok ? { ok: true } : { ok: false, msg: 'Not saved: device storage refused the programme.' };
+    }
+    function _userRules() {
+        var L = _ls(), a = [];
+        try { a = JSON.parse((L && L.getItem(RKEY)) || '[]'); } catch (e) { a = []; }
+        return Array.isArray(a) ? a.filter(function (r) { return r && r.id && r.kinds; }).slice(0, 10) : [];
+    }
+    function _allRules() { var T = _E(); return (T ? T.rules() : []).concat(_userRules()); }
+    function _activeRules(S) { return (S && S.ruleSet) || (_E() ? _E().rules('example-1') : null); }
+    function _newProg(i) { return { v: 1, name: 'Concept ' + (i + 1), currency: '', steps: [], resources: [], sim: { n: 4000, seed: 1, corr: 'independent' } }; }
+    function _normProg(p) {
+        p = (p && typeof p === 'object') ? p : _newProg(0);
+        return { v: 1, name: _s(p.name, 40), currency: _s(p.currency, 8), steps: Array.isArray(p.steps) ? p.steps.slice(0, 40) : [],
+                 resources: Array.isArray(p.resources) ? p.resources.slice(0, 30) : [],
+                 sim: { n: (p.sim && _fin(p.sim.n)) ? p.sim.n : 4000, seed: (p.sim && _fin(p.sim.seed)) ? p.sim.seed : 1, corr: (p.sim && p.sim.corr === 'full') ? 'full' : 'independent' } };
+    }
+    function _blank() { return { v: 1, concepts: [_newProg(0)], active: 0, ruleSet: null, recorded: [] }; }
+    function _nextId(list, p) { var n = 1, ids = {}; list.forEach(function (x) { ids[x.id] = 1; }); while (ids[p + n]) n++; return p + n; }
+
+    // ── actuals (testlog host only; W0-C1 periods from the page state) ───
+    function _periods() { var s = G.WTS_state && G.WTS_state.testlog; return (s && Array.isArray(s.periods)) ? s.periods : []; }
+    function _actFor(prog) {
+        if (!CUR || CUR.host !== 'testlog') return null;
+        var linked = prog.steps.some(function (s) { return s && (s.periodId || _fin(s.actual_h)); });
+        if (!linked) return null;
+        var P = _periods().map(function (p) { return { id: p.id, kind: p.kind, t0: p.t0, t1: p.t1 }; });
+        return _E().actualsFrom(P, prog);
+    }
+
+    // ── estimate ─────────────────────────────────────────────────────────
+    function _run() {
+        var T = _E(); if (!T || !CUR) return null;
+        var S = CUR.S, prog = S.concepts[S.active], act = _actFor(prog);
+        CUR.actSig = JSON.stringify(act);
+        CUR.est = T.estimate(prog, act ? { actuals: act } : {});
+        CUR.cmp = S.concepts.length > 1 ? T.compare(S.concepts) : null;
+        var e = CUR.est;
+        G.WTS_state = G.WTS_state || {};
+        G.WTS_state.testcost = e.ok ? { ok: true, P50: e.p ? e.p.P50.cost : null, P90: e.p ? e.p.P90.cost : null, ml: e.ml.cost, eac: e.eac, ts: Date.now() } : { ok: false, ts: Date.now() };
+        try {
+            var d = _doc();
+            if (d && typeof G.CustomEvent === 'function') d.dispatchEvent(new G.CustomEvent('wts:testcost-changed', { detail: { wellId: _wellId(), concept: S.active, P50: G.WTS_state.testcost.P50 == null ? null : G.WTS_state.testcost.P50 } }));
+        } catch (x) { /* ignore */ }
+        return e;
+    }
+    function estimateNow() { if (!CUR) return null; var e = _run(); _paintRes(); return e; }
+
+    // ── markup ───────────────────────────────────────────────────────────
+    function _opt(v, label, cur) { return '<option value="' + _esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + _esc(label) + '</option>'; }
+    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(k) + '"></td>'; }
+    function _stepsHtml(p) {
+        var per = CUR.host === 'testlog' ? _periods() : [], hl = _esc(_hl());
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps"><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
+            (CUR.host === 'testlog' ? '<th>Test period</th><th>Actual (' + hl + ')</th>' : '') + '<th>Per hour</th><th>Fixed</th><th></th></tr></thead><tbody>';
+        p.steps.forEach(function (s, j) {
+            var d = s.dur || {};
+            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="kind">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
+                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="step"></td>' +
+                _cell('lo', j, d.lo, 4.5, 'tc-s') + _cell('ml', j, d.ml, 4.5, 'tc-s') + _cell('hi', j, d.hi, 4.5, 'tc-s') +
+                '<td><span class="tc-chip">' + _esc(s.src === 'plan' ? 'plan' : (s.src === 'rule' ? 'rule' : 'user')) + '</span></td>';
+            if (CUR.host === 'testlog') {
+                var ids = per.map(function (x) { return String(x.id); }); if (s.periodId && ids.indexOf(String(s.periodId)) === -1) ids.push(String(s.periodId));
+                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="test period">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
+                    _cell('actual_h', j, s.actual_h, 4.5, 'tc-s');
+            }
+            h += _cell('perHour', j, s.perHour || 0, 5, 'tc-s') + _cell('fixed', j, s.fixed || 0, 6, 'tc-s') +
+                '<td><button type="button" class="btn btn-secondary" data-tc-act="delstep" data-tc-i="' + j + '" aria-label="Delete step ' + (j + 1) + '">×</button></td></tr>';
+        });
+        if (!p.steps.length) h += '<tr><td colspan="12">No steps yet: press "From the test design" or "From the rule set", or add a step.</td></tr>';
+        return h + '</tbody></table></div>';
+    }
+    function _resHtml(p) {
+        var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
+        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + k + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab"><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
+        p.resources.forEach(function (r, i) {
+            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="resource"></td>' +
+                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="resource kind">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
+                _cell('rate_day', i, r.rate_day || 0, 6, 'tc-r') + '<td>' + sel(i, 'from', r.from) + '</td><td>' + sel(i, 'to', r.to) + '</td>' +
+                _cell('mob', i, r.mob || 0, 6, 'tc-r') + _cell('demob', i, r.demob || 0, 6, 'tc-r') +
+                '<td><button type="button" class="btn btn-secondary" data-tc-act="delres" data-tc-i="' + i + '" aria-label="Delete resource ' + (i + 1) + '">×</button></td></tr>';
+        });
+        if (!p.resources.length) h += '<tr><td colspan="8">No resources: add the equipment, crew and services with your day rates.</td></tr>';
+        return h + '</tbody></table></div>';
+    }
+    function _html() {
+        var open = CUR.open, h;
+        if (!open) {
+            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>' +
+                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL) + '.</div>' +
+                '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tc_open" data-tc-act="open">Open the programme</button></div></div>';
+        }
+        var S = CUR.S, p = S.concepts[S.active], rs = _allRules(), act = _activeRules(S);
+        h = '<div class="card" id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>';
+        h += '<div class="btn-row rp-skip" id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
+            return '<button type="button" class="btn ' + (i === S.active ? 'btn-primary' : 'btn-secondary') + '" data-tc-act="concept" data-tc-i="' + i + '" aria-pressed="' + (i === S.active) + '">' + _esc(c.name || ('Concept ' + (i + 1))) + '</button>';
+        }).join('') + (S.concepts.length < 4 ? '<button type="button" class="btn btn-secondary" id="tc_addc" data-tc-act="addc">+ Concept</button><button type="button" class="btn btn-secondary" id="tc_copyc" data-tc-act="copyc">Copy concept</button>' : '') +
+            (S.concepts.length > 1 ? '<button type="button" class="btn btn-secondary" id="tc_delc" data-tc-act="delc">Delete concept</button>' : '') + '</div>';
+        h += '<div class="fg"><div class="fg-item"><label for="tc_cname">Concept name</label><input type="text" id="tc_cname" class="tc-in" data-k="name" maxlength="40" value="' + _esc(p.name) + '"></div>' +
+            '<div class="fg-item"><label for="tc_cur">Currency label (≤ 8 characters; no conversion)</label><input type="text" id="tc_cur" class="tc-in" data-k="currency" maxlength="8" value="' + _esc(p.currency) + '"></div>' +
+            '<div class="fg-item"><label for="tc_n">Samples (100 – ' + _fmt(20000, 0) + ')</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
+            '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
+            '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
+            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
+        h += '<div class="btn-row rp-skip" style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tc_fromplan" data-tc-act="fromplan">From the test design</button>' +
+            '<button type="button" class="btn btn-secondary" id="tc_fromrules" data-tc-act="fromrules">From the rule set</button><button type="button" class="btn btn-secondary" id="tc_saverules" data-tc-act="saverules">Save durations as my rule set</button>' +
+            '<button type="button" class="btn btn-secondary" id="tc_addstep" data-tc-act="addstep">+ Step</button><button type="button" class="btn btn-secondary" id="tc_addres" data-tc-act="addres">+ Resource</button>' +
+            '<button type="button" class="btn btn-primary" id="tc_est" data-tc-act="est">Estimate</button><button type="button" class="btn btn-secondary" id="tc_rec" data-tc-act="rec">Record estimate</button></div>';
+        h += '<div id="tc_msg" class="info-bar rp-skip" data-rp-nosnap style="margin-top:6px;' + (CUR.msg ? '' : 'display:none') + '">' + _esc(CUR.msg || '') + '</div>';
+        h += '<div><b>Steps</b></div>' + _stepsHtml(p) + '<div><b>Resources</b> (rate per day in ' + _esc(_cur(p)) + ')</div>' + _resHtml(p);
+        h += '<div id="tc_res"></div></div>';
+        return h;
+    }
+    function _resBody() {
+        var e = CUR.est, S = CUR.S, p = S.concepts[S.active], cur = _esc(_cur(p)), hl = _esc(_hl());
+        if (!e) return '<div class="info-bar">Press Estimate for the most-likely, mean and P10 / P50 / P90 time and cost.</div>';
+        if (!e.ok) return '<div class="rbox"><div class="rbox-title">Programme estimate</div>' + e.errors.map(function (x) { return '<div class="val-error">✗ ' + _esc(x.msg) + '</div>'; }).join('') + '</div>';
+        var P = e.p, h = '<div class="rbox"><div class="rbox-title">Programme estimate — ' + _esc(p.name || 'Concept') + '</div>';
+        var row = function (l, t, c) { return '<div class="rrow"><span class="rl">' + l + '</span><span class="rv">' + _fmt(t, 1) + ' ' + hl + ' · ' + _fmt(c, 0) + ' ' + cur + '</span></div>'; };
+        h += row('Most likely', e.ml.time_h, e.ml.cost) + row('Mean', e.mean.time_h, e.mean.cost);
+        if (P) { h += row('P10 (low)', P.P10.time_h, P.P10.cost) + row('P50', P.P50.time_h, P.P50.cost) + row('P90 (high)', P.P90.time_h, P.P90.cost); }
+        if (e.sd) h += '<div class="rrow"><span class="rl">σ</span><span class="rv">' + _fmt(e.sd.time_h, 1) + ' ' + hl + ' · ' + _fmt(e.sd.cost, 0) + ' ' + cur + '</span></div>';
+        h += '<div class="rrow"><span class="rl">One-off costs (mobilisation · demobilisation · fixed)</span><span class="rv">' + _fmt(e.fixed.mob, 0) + ' · ' + _fmt(e.fixed.demob, 0) + ' · ' + _fmt(e.fixed.steps, 0) + ' ' + cur + '</span></div>';
+        h += '<div class="rrow"><span class="rl">Samples · seed · durations</span><span class="rv">' + e.n + ' · ' + e.seed + ' · ' + (e.corr === 'full' ? 'fully correlated' : 'independent') + '</span></div>';
+        e.warnings.forEach(function (w) { h += '<div style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
+        h += '<div style="color:var(--yellow)">⚠ ' + _esc(LABEL.charAt(0).toUpperCase() + LABEL.slice(1)) + '.</div></div>';
+        if (e.toDate) {
+            h += '<div class="rbox"><div class="rbox-title">Cost to date and estimate at completion</div>' +
+                '<div class="rrow"><span class="rl">As of (test clock)</span><span class="rv">' + _fmt(e.toDate.asOf_h, 2) + ' ' + hl + '</span></div>' +
+                '<div class="rrow"><span class="rl">Elapsed in the programme</span><span class="rv">' + _fmt(e.toDate.elapsed_h, 1) + ' ' + hl + '</span></div>' +
+                '<div class="rrow"><span class="rl">Cost to date</span><span class="rv">' + _fmt(e.toDate.cost, 0) + ' ' + cur + '</span></div>' +
+                '<div class="rrow"><span class="rl">At completion: most likely · mean</span><span class="rv">' + _fmt(e.eac.ml, 0) + ' · ' + _fmt(e.eac.mean, 0) + ' ' + cur + '</span></div>' +
+                (e.eac.P50 != null ? '<div class="rrow"><span class="rl">At completion: P10 · P50 · P90</span><span class="rv">' + _fmt(e.eac.P10, 0) + ' · ' + _fmt(e.eac.P50, 0) + ' · ' + _fmt(e.eac.P90, 0) + ' ' + cur + '</span></div>' : '') +
+                '</div>';
+        }
+        h += '<div class="rbox"><div class="rbox-title">Cost by step (most likely and mean)</div><div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_bystep"><thead><tr><th>Step</th><th>Most likely (' + hl + ')</th><th>Rate per hour</th><th>Most likely (' + cur + ')</th><th>Mean (' + cur + ')</th><th>Share of the mean</th></tr></thead><tbody>' +
+            e.byStep.map(function (b) { return '<tr><td>' + _esc(b.label) + '</td><td>' + _fmt(b.dur_ml, 1) + '</td><td>' + _fmt(b.rate_h, 2) + '</td><td>' + _fmt(b.cost_ml, 0) + '</td><td>' + _fmt(b.cost_mean, 0) + '</td><td>' + _fmt(100 * b.share_mean, 1) + ' %</td></tr>'; }).join('') +
+            '</tbody></table></div>';
+        if (e.byResource.length) {
+            h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_byres"><thead><tr><th>Resource</th><th>Days (most likely)</th><th>Day-rate cost (' + cur + ')</th><th>Mobilisation + demobilisation (' + cur + ')</th></tr></thead><tbody>' +
+                e.byResource.map(function (b) { return '<tr><td>' + _esc(b.name) + '</td><td>' + _fmt(b.days_ml, 2) + '</td><td>' + _fmt(b.cost_ml, 0) + '</td><td>' + _fmt(b.mob + b.demob, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+        }
+        h += '<div class="chart-wrap" style="height:220px"><canvas id="tc_chart" aria-label="Cumulative cost against time at the most-likely durations"></canvas></div></div>';
+        var C = CUR.cmp;
+        if (C && C.ok) {
+            h += '<div class="rbox"><div class="rbox-title">Concepts compared (paired samples, seed ' + C.seed + ', ' + C.n + ' samples)</div><div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_cmp"><thead><tr><th>Rank</th><th>Concept</th><th>Most likely</th><th>Mean</th><th>P10</th><th>P50</th><th>P90</th><th>ΔP50 vs ' + _esc(C.rows[0].name) + '</th><th>P50 time (' + hl + ')</th></tr></thead><tbody>' +
+                C.rows.map(function (r) { return '<tr><td>' + r.rank + '</td><td>' + _esc(r.name) + '</td><td>' + _fmt(r.ml, 0) + '</td><td>' + _fmt(r.mean, 0) + '</td><td>' + _fmt(r.P10, 0) + '</td><td>' + _fmt(r.P50, 0) + '</td><td>' + _fmt(r.P90, 0) + '</td><td>' + _fmt(r.dP50, 0) + '</td><td>' + _fmt(r.time_P50, 1) + '</td></tr>'; }).join('') +
+                '</tbody></table></div>';
+            if (C.pCheaper) {
+                h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_pcheap"><thead><tr><th>Row cheaper than column in</th>' + C.rows.map(function (r) { return '<th>' + _esc(r.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+                    C.rows.map(function (r, i) { return '<tr><td>' + _esc(r.name) + '</td>' + C.rows.map(function (x, j) { var v = C.pCheaper[j][i]; return '<td>' + (v == null ? '—' : _fmt(100 * v, 1) + ' %') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+            }
+            C.warnings.forEach(function (w) { h += '<div style="color:var(--yellow)">⚠ ' + _esc(w.msg) + '</div>'; });
+            h += '</div>';
+        }
+        h += '<div class="info-bar" style="margin-top:8px"><b>Notes</b> ' + _esc(NOTES) + '</div>';
+        return h;
+    }
+    function _chart() {
+        var cv = $('tc_chart'), e = CUR && CUR.est;
+        if (!cv || !e || !e.ok || typeof drawLineChart !== 'function') return;   // eslint-disable-line no-undef
+        var p = CUR.S.concepts[CUR.S.active], V = p.steps, t = 0, c = 0, pts = [{ x: 0, y: 0 }];
+        var firstOf = {}; p.resources.forEach(function (r) { firstOf[r.from] = (firstOf[r.from] || 0) + (r.mob || 0); });
+        e.byStep.forEach(function (b, j) {
+            c += (firstOf[V[j].id] || 0) + ((V[j].fixed) || 0); pts.push({ x: t, y: c });
+            t += b.dur_ml; c += b.rate_h * b.dur_ml; pts.push({ x: t, y: c });
+        });
+        c += e.fixed.demob; pts.push({ x: t, y: c });
+        try { drawLineChart(cv, [{ label: 'Cumulative cost, most-likely durations', color: '#58a6ff', data: pts, points: false, width: 2 }], { xLabel: 'Time (' + _hl() + ')', yLabel: 'Cost (' + _cur(p) + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0 }); }   // eslint-disable-line no-undef
+        catch (x) { /* the chart is cosmetic */ }
+    }
+    function _paintRes() { var r = $('tc_res'); if (r) { r.innerHTML = _resBody(); _chart(); } }
+    function _paint() {
+        if (!CUR || !CUR.el) return;
+        CUR.el.innerHTML = _html();
+        _paintRes();
+    }
+    function _msg(t) { if (!CUR) return; CUR.msg = t || ''; var m = $('tc_msg'); if (m) { m.textContent = CUR.msg; m.style.display = CUR.msg ? '' : 'none'; } }
+    function _save() { var w = _write(CUR.S); if (!w.ok) _msg(w.msg); return w.ok; }
+    // every change of the programme drops the shown estimate (never new inputs beside old numbers): Estimate computes it again
+    function _stale() { if (!CUR) return; CUR.est = null; CUR.cmp = null; if (G.WTS_state) G.WTS_state.testcost = null; }
+
+    // ── editing ──────────────────────────────────────────────────────────
+    function _fixRanges(p) {
+        var ids = p.steps.map(function (s) { return s.id; });
+        p.resources.forEach(function (r) {
+            if (!ids.length) { r.from = r.to = ''; return; }
+            if (ids.indexOf(r.from) === -1) r.from = ids[0];
+            if (ids.indexOf(r.to) === -1) r.to = ids[ids.length - 1];
+            if (ids.indexOf(r.from) > ids.indexOf(r.to)) r.to = r.from;
+        });
+    }
+    function _ruleResources(p, rs) {
+        if (p.resources.length || !rs || !Array.isArray(rs.resources) || !p.steps.length) return;
+        rs.resources.slice(0, 30).forEach(function (x, i) { p.resources.push({ id: 'r' + (i + 1), name: _s(x.name, 60), kind: RK.indexOf(x.kind) !== -1 ? x.kind : 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 }); });
+    }
+    var NUMK = { lo: 1, ml: 1, hi: 1, actual_h: 1, perHour: 1, fixed: 1, rate_day: 1, mob: 1, demob: 1, n: 1, seed: 1 };
+    function _onChange(ev) {
+        var t = ev && ev.target; if (!t || !CUR || !CUR.open || !t.getAttribute) return;
+        var S = CUR.S, p = S.concepts[S.active], k = t.getAttribute('data-k'), sj = t.getAttribute('data-tc-s'), ri = t.getAttribute('data-tc-r');
+        var num = function () { return _parse(t.value); };
+        if (NUMK[k]) {   // a number the parser refuses is not stored: mark the cell and say why (5.5 review fix)
+            var pv = num();
+            if (pv !== pv) {
+                if (t.classList) t.classList.add('input-err');
+                CUR.nanMsg = true; _msg('"' + _s(t.value, 40) + '" is not a number in the current number format.');
+                return;
+            }
+            if (t.classList) t.classList.remove('input-err');
+            if (CUR.nanMsg) { CUR.nanMsg = false; _msg(''); }
+        }
+        if (sj != null) {
+            var s = p.steps[+sj]; if (!s) return;
+            if (k === 'kind') s.kind = KINDS.indexOf(t.value) !== -1 ? t.value : 'other';
+            else if (k === 'label') s.label = _s(t.value, 60);
+            else if (k === 'lo' || k === 'ml' || k === 'hi') { s.dur = s.dur || {}; var v = num(); s.dur[k] = v === null ? null : v; s.src = 'user'; }
+            else if (k === 'periodId') s.periodId = t.value || null;
+            else if (k === 'actual_h') { var a = num(); s.actual_h = a === null ? null : a; }
+            else if (k === 'perHour' || k === 'fixed') { var c = num(); s[k] = c === null ? 0 : c; }
+            else return;
+        } else if (ri != null) {
+            var r = p.resources[+ri]; if (!r) return;
+            if (k === 'name') r.name = _s(t.value, 60);
+            else if (k === 'kind') r.kind = RK.indexOf(t.value) !== -1 ? t.value : 'other';
+            else if (k === 'from' || k === 'to') r[k] = t.value;
+            else if (k === 'rate_day' || k === 'mob' || k === 'demob') { var m = num(); r[k] = m === null ? 0 : m; }
+            else return;
+        } else if (k === 'name') { p.name = _s(t.value, 40); }
+        else if (k === 'currency') { p.currency = _s(t.value, 8); }
+        else if (k === 'n' || k === 'seed') { var q = num(); if (_fin(q)) p.sim[k] = Math.floor(q); }
+        else if (k === 'corr') { p.sim.corr = t.value === 'full' ? 'full' : 'independent'; }
+        else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
+        else return;
+        _save(); _stale();
+        if (k === 'name' || k === 'kind' || k === 'label' || k === 'currency') _paint();   // tabs and the from / to lists show names; the Resources heading shows the currency
+        else _paintRes();
+    }
+    function _onClick(ev) {
+        var t = ev && ev.target; if (!t || !t.getAttribute || !CUR) return;
+        var b = (typeof t.closest === 'function') ? t.closest('[data-tc-act]') : t; if (!b || !b.getAttribute) return;
+        var act = b.getAttribute('data-tc-act'); if (!act) return;
+        var T = _E();
+        if (act === 'open') { CUR.open = true; CUR.S = read() || _blank(); _paint(); return; }
+        var S = CUR.S, p = S && S.concepts[S.active], i = +b.getAttribute('data-tc-i');
+        if (!S) return;
+        if (act === 'concept') { if (S.concepts[i]) { S.active = i; _stale(); _save(); _paint(); } return; }
+        if (act === 'addc' || act === 'copyc') {
+            if (S.concepts.length >= 4) return _msg('At most 4 concepts.');
+            var n = act === 'copyc' ? _clone(p) : _newProg(S.concepts.length);
+            if (act === 'copyc') n.name = _s((p.name || 'Concept') + ' (copy)', 40);
+            S.concepts.push(n); S.active = S.concepts.length - 1; _stale(); _save(); _paint(); return;
+        }
+        if (act === 'delc') {
+            if (S.concepts.length < 2) return;
+            if (typeof G.confirm === 'function' && !G.confirm('Delete concept "' + (p.name || '') + '"?')) return;
+            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); _stale(); _save(); _paint(); return;
+        }
+        if (act === 'addstep') {
+            if (p.steps.length >= 40) return _msg('At most 40 steps.');
+            p.steps.push({ id: _nextId(p.steps, 's'), kind: 'other', label: 'Step ' + (p.steps.length + 1), dur: { lo: 0, ml: 0, hi: 0 }, src: 'user', periodId: null, actual_h: null, perHour: 0, fixed: 0 });
+            _fixRanges(p); _stale(); _save(); _paint(); return;
+        }
+        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _stale(); _save(); _paint(); return; }
+        if (act === 'addres') {
+            if (!p.steps.length) return _msg('Add steps first: a resource runs from one step to another.');
+            if (p.resources.length >= 30) return _msg('At most 30 resources.');
+            p.resources.push({ id: _nextId(p.resources, 'r'), name: 'Resource ' + (p.resources.length + 1), kind: 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 });
+            _stale(); _save(); _paint(); return;
+        }
+        if (act === 'delres') { p.resources.splice(i, 1); _stale(); _save(); _paint(); return; }
+        if (act === 'fromplan') {
+            var st = G.PRiSM_state, pl = st && st.design && st.design.plan;
+            if (!pl) return _msg('No kept test design: in PRiSM → Tools → Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
+            var r1 = _applyPlan(pl); if (!r1.ok) return _msg(r1.msg || 'Not applied.');
+            _paint(); return;
+        }
+        if (act === 'fromrules') {
+            var rs = _activeRules(S); if (!rs || !T) return;
+            var keep = p.steps.filter(function (s) { return s.kind === 'flow' || s.kind === 'shutin' || s.src === 'user' && ['rigup', 'cleanup', 'sampling', 'rigdown'].indexOf(s.kind) === -1; });
+            var mk = function (k) { var d = rs.kinds && rs.kinds[k]; return d ? { kind: k, label: KL[k], dur: { lo: d.lo, ml: d.ml, hi: d.hi }, src: 'rule', periodId: null, actual_h: null, perHour: 0, fixed: 0 } : null; };
+            var list = [mk('rigup'), mk('cleanup')].concat(keep).concat([mk('sampling'), mk('rigdown')]).filter(Boolean).slice(0, 40);
+            var old = p.steps; p.steps = [];
+            list.forEach(function (s) { var o = old.indexOf(s) !== -1 ? s : null; s.id = o ? o.id : null; p.steps.push(s); });
+            p.steps.forEach(function (s) { if (!s.id) s.id = _nextId(p.steps.filter(function (x) { return x.id; }), 's'); });
+            _ruleResources(p, rs); _fixRanges(p); _stale(); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); return;
+        }
+        if (act === 'saverules') {
+            var mine = _userRules(); if (mine.length >= 10) return _msg('At most 10 rule sets of your own.');
+            var kinds = {}; ['rigup', 'cleanup', 'sampling', 'rigdown', 'standby'].forEach(function (k) { var s = p.steps.filter(function (x) { return x.kind === k && x.dur && _fin(x.dur.lo) && _fin(x.dur.ml) && _fin(x.dur.hi); })[0]; if (s) kinds[k] = { lo: s.dur.lo, ml: s.dur.ml, hi: s.dur.hi }; });
+            if (!Object.keys(kinds).length) return _msg('No rig-up, clean-up, sampling, rig-down or standby step to save.');
+            var nr = { id: 'user-' + (Date.now() % 1e9), name: _s('My rule set ' + (mine.length + 1), 40), label: 'your own durations', kinds: kinds, spreadNoObjective: { lo: 0.9, hi: 1.3 },
+                       resources: p.resources.map(function (r) { return { name: r.name, kind: r.kind }; }).slice(0, 30) };
+            var txt = JSON.stringify(mine.concat([nr]));
+            if (txt.length > MAXRB) return _msg('Not saved: your rule sets would exceed 20 kB.');
+            try { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(RKEY, txt); } catch (x) { /* ignore */ }
+            S.ruleSet = nr; _save(); _paint(); _msg('Saved as "' + nr.name + '" on this device.'); return;
+        }
+        if (act === 'est') { _save(); _run(); _paintRes(); return; }
+        if (act === 'rec') { _record(); return; }
+    }
+    function _hash16(o) {
+        var R = G.WTS_runSnap, A = G.PRiSM_autoInterp;
+        try { var txt = (A && typeof A.canon === 'function') ? JSON.stringify(A.canon(o, 'inputs')) : JSON.stringify(o); if (R && typeof R.sha256 === 'function') return String(R.sha256(txt)).slice(0, 16); } catch (e) { /* ignore */ }
+        return '';
+    }
+    function _record() {
+        var S = CUR.S, p = S.concepts[S.active];
+        var e = _run();   // always the estimate of the programme being recorded
+        if (!e || !e.ok || !e.p) { _paintRes(); return _msg('Nothing to record: the estimate has errors or no percentiles.'); }
+        var rec = { at: new Date().toISOString(), name: _s(p.name || 'Concept', 40), P50: e.p.P50.cost, P90: e.p.P90.cost, hash16: _hash16(p) };
+        S.recorded = (S.recorded || []).concat([rec]).slice(-20);
+        if (!_save()) return;
+        var A = G.WTS_audit, r = null, txt = ('Estimate recorded: ' + rec.name + ' P50 ' + _fmt(rec.P50, 0) + ' / P90 ' + _fmt(rec.P90, 0) + ' ' + _cur(p) + ' (' + LABEL + ')').slice(0, 200);
+        try { if (A && typeof A.append === 'function') r = A.append({ kind: 'estimate', route: CUR.host === 'design' ? 'prism' : 'testlog', text: txt }, { journal: 'project' }); } catch (x) { r = null; }
+        _paintRes();
+        _msg(r && r.ok ? 'Estimate recorded in the card and in the project journal (entry ' + r.entry.seq + ').' : 'Estimate recorded in the card only (the project journal of this build does not take estimates).');
+        return r;
+    }
+    function _applyPlan(plan) {
+        var T = _E(); if (!T) return { ok: false, msg: 'The time & cost engine is not loaded.' };
+        var live = !!(CUR && CUR.S && CUR.el && $('tc_root'));
+        var S = (live && CUR.S) || read() || _blank(), p = S.concepts[S.active];
+        var r = T.fromPlan(plan, _activeRules(S));
+        if (!r.ok) return { ok: false, code: r.code, msg: r.errors.map(function (x) { return x.msg; }).join('; ') };
+        var touched = p.steps.some(function (s) { return s && (s.src === 'user' || s.periodId || _fin(s.actual_h) || s.perHour > 0 || s.fixed > 0); });
+        if (touched && typeof G.confirm === 'function' && !G.confirm('Replace the steps of "' + (p.name || 'this concept') + '" with the steps of the test design?')) return { ok: false, code: 'CANCELLED', msg: 'Not applied.' };
+        p.steps = r.steps; _ruleResources(p, _activeRules(S)); _fixRanges(p);
+        var w = _write(S); if (!w.ok) return { ok: false, code: 'STORAGE', msg: w.msg };
+        var m = 'Steps from the test design: ' + r.steps.length + ' steps.' + (r.warnings.length ? ' ⚠ ' + r.warnings.map(function (x) { return x.msg; }).join('; ') : '');
+        if (G.WTS_state) G.WTS_state.testcost = null;
+        if (live) { CUR.S = S; CUR.open = true; CUR.est = null; CUR.cmp = null; CUR.msg = m; } else PENDING = m;
+        return { ok: true, steps: r.steps.length, warnings: r.warnings };
+    }
+    // the PRiSM test design hand-off ("Cost this programme"): steps into the active concept, then the Test Data Sheet step ⑦
+    function fromPlan(plan, o) {
+        o = o || {};
+        var r = _applyPlan(plan);
+        if (r.ok && o.nav !== false && typeof G.WTS_nav === 'function') { try { G.WTS_nav('testlog'); } catch (x) { /* ignore */ } }
+        else if (r.ok && CUR && $('tc_root')) _paint();
+        return r;
+    }
+
+    // ── mount ────────────────────────────────────────────────────────────
+    function mount(el, o) {
+        if (!el) return { ok: false, code: 'NO_HOST' };
+        o = o || {};
+        var S = read();
+        CUR = { el: el, host: o.host === 'design' ? 'design' : 'testlog', S: S, open: !!S, est: null, cmp: null, actSig: null, msg: PENDING };
+        PENDING = '';
+        el.innerHTML = _html();
+        if (typeof el.addEventListener === 'function' && !el.__tcWired) {
+            el.__tcWired = true;
+            el.addEventListener('change', function (ev) { _onChange(ev); });
+            el.addEventListener('click', function (ev) { _onClick(ev); });
+        }
+        if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
+        _paintRes();
+        return { ok: true, open: CUR.open };
+    }
+
+    // ── report (PRiSM report section 'testcost' via 39) and the testlog status pass-through ──
+    function _storedEstimate() {
+        var S = read(), T = _E(); if (!S || !T) return null;
+        var p = S.concepts[S.active]; if (!p.steps.length) return null;
+        var e = T.estimate(p); return e.ok ? { e: e, p: p } : null;
+    }
+    function hasEstimate() { return !!_storedEstimate(); }
+    function reportBlocks() {
+        var x = _storedEstimate(); if (!x) return [];
+        var e = x.e, cur = _cur(x.p), f = function (v, d) { return _fin(v) ? v.toFixed(d) : '—'; };
+        var b = [{ kind: 'kv', pairs: [['Concept', x.p.name || 'Concept'], ['Most likely', f(e.ml.time_h, 1) + ' h · ' + f(e.ml.cost, 0) + ' ' + cur], ['Mean', f(e.mean.time_h, 1) + ' h · ' + f(e.mean.cost, 0) + ' ' + cur]]
+            .concat(e.p ? [['P10 / P50 / P90 cost', f(e.p.P10.cost, 0) + ' / ' + f(e.p.P50.cost, 0) + ' / ' + f(e.p.P90.cost, 0) + ' ' + cur], ['P10 / P50 / P90 time', f(e.p.P10.time_h, 1) + ' / ' + f(e.p.P50.time_h, 1) + ' / ' + f(e.p.P90.time_h, 1) + ' h']] : []) }];
+        b.push({ kind: 'table', title: 'Cost by step', head: ['Step', 'Most likely (h)', 'Most likely (' + cur + ')', 'Mean (' + cur + ')'], rows: e.byStep.map(function (s) { return [s.label, f(s.dur_ml, 1), f(s.cost_ml, 0), f(s.cost_mean, 0)]; }) });
+        b.push({ kind: 'verdict', level: 'warn', text: LABEL.charAt(0).toUpperCase() + LABEL.slice(1) + '.' });
+        b.push({ kind: 'notes', items: [NOTES] });
+        return b;
+    }
+    function _status() {
+        var S = read(); if (!S) return null;
+        var t = G.WTS_state && G.WTS_state.testcost;
+        return (t && t.ok && _fin(t.P50)) ? { text: 'cost P50 ' + _fmt(t.P50, 0) + ' ' + _cur(S.concepts[S.active]) } : null;
+    }
+
+    G.WTS_testlog_ext = Array.isArray(G.WTS_testlog_ext) ? G.WTS_testlog_ext : [];
+    if (!G.WTS_testlog_ext.some(function (x) { return x && x.id === 'testcost'; })) {
+        G.WTS_testlog_ext.push({ id: 'testcost', order: 10, render: function (el) { return mount(el, { host: 'testlog' }); }, status: _status });
+    }
+    var d0 = _doc();
+    if (d0 && typeof d0.addEventListener === 'function') {
+        d0.addEventListener('wts:testlog-changed', function () {
+            if (!CUR || !CUR.open || CUR.host !== 'testlog' || !CUR.est || !$('tc_root') || !_E()) return;
+            var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));
+            if (sig !== CUR.actSig) { _run(); _paintRes(); }
+        });
+        // the number format (1,5) and the unit system re-paint the open card (values are stored canonical; nothing is written)
+        ['wts:number-format-changed', 'wts:unit-system-changed'].forEach(function (ty) { d0.addEventListener(ty, function () { if (CUR && CUR.el && $('tc_root')) _paint(); }); });
+        // another well or project: the card on screen re-reads storage at once (a re-render of the page mounts it again anyway)
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (ty) {
+            d0.addEventListener(ty, function () {
+                if (G.WTS_state) G.WTS_state.testcost = null;
+                var c = CUR; CUR = null;
+                if (c && c.el && $('tc_root') && c.el.contains && c.el.contains($('tc_root'))) mount(c.el, { host: c.host });
+            });
+        });
+    }
+
+    G.WTS_testcostUi = { VERSION: VERSION, KEY: KEY, RULES_KEY: RKEY, mount: mount, fromPlan: fromPlan, read: read, estimateNow: estimateNow,
+                         reportBlocks: reportBlocks, hasEstimate: hasEstimate, state: function () { return CUR; } };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_testcostUi'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+})();
+
+// ─── END 49-calc-testcost-ui ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 49-calc-testcost ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// =============================================================================
+// WTS — 49-calc-testcost.js  (Round 9; data module: no page in window.WTS_calcRegistry, no sidebar row, no route)
+// -----------------------------------------------------------------------------
+// Release 5.5, lane 5.5/L1 — TEST PROGRAMME TIME & COST engine (docs/V5X-PLAN.md §5.5-3 C55-1, §5.5-4, §5.5-5; frozen fixture
+// tests/_v5x-55-shapes.js VERSION v5x-55-2; the Wave-0 corrections of §5.5-12 win over the plan text — W0-C1 = the actuals rule below).
+//
+// Pure: no DOM, no storage, no timers, no polling, no function wrapping. Hours and the user's own money unit inside (the currency is a label).
+//
+//   WTS_testcost = { VERSION, LABEL, METHODS, KINDS,
+//     estimate(prog, opts?) → EST        opts {keepSamples, asOf_h, actuals: ACT, allowSmallN (tests only)}
+//     compare(progs[], opts?) → CMP      ≤ 4 programmes, paired on progs[0].sim (seed, n, corr) and the shared M (max step count)
+//     fromPlan(plan, ruleSet?) → {ok, errors, warnings, steps[], governing[]}     (PRiSM_design.plan() PLAN → steps, R-TC-PLAN)
+//     actualsFrom(periods, prog, asOf_h?) → ACT                                  (WTS_testlog.periods() list → step states, W0-C1)
+//     rules(id?) → RULESET | [RULESET]   built-in 'example-1' (durations and resource names only — no money, OD55-2)
+//     tri(lo, ml, hi, u), triCdf(lo, ml, hi, x), pct(sortedAsc, p) (= window.PRiSM_percentile at call time; null when absent) }
+//   window.WTS_testcost_compute(input) = estimate(input.prog, {keepSamples, asOf_h} of input.opts) — the thin wrapper for the calculation API.
+//
+// FROZEN RULES (each pinned by a fixture case; tests/testcost-engine.test.js, tests/testcost-plan.test.js)
+//   R-TC-COST  c_j = Σ_{r active on j} rate_day_r / 24 + perHour_j (a resource is active on every step from `from` to `to` inclusive);
+//              F = Σ_r (mob_r + demob_r) + Σ_j fixed_j; C = F + Σ_j c_j · d_j; T = Σ_j d_j. Steps are sequential (no overlap modelled).
+//   R-TC-TRI   triangle inverse CDF Q(u) = lo + √(u(hi−lo)(ml−lo)) for u < (ml−lo)/(hi−lo), else hi − √((1−u)(hi−lo)(hi−ml)); lo = hi → lo.
+//   R-TC-DRAW  rng = PRiSM_rng(seed); per sample M draws u_0 … u_{M−1} in index order, step j uses u_j (M = the step count, or the largest
+//              step count inside compare); draws are taken also for degenerate and done steps; corr 'full' = one u per sample for every step.
+//              No PRiSM_rng / PRiSM_percentile → warning NO_RNG, p / sd / eac percentiles null, ml and mean still exact.
+//   R-TC-PCT   type-7 sample quantile through PRiSM_percentile (05-regression _percentile); time and cost percentiles taken independently.
+//   R-TC-PAIR  compare runs every concept on progs[0].sim and the shared M; unequal step counts (or kinds) → warning STEPS_DIFFER.
+//   R-TC-PLAN  one step per PLAN period (ml = dur_h); governing objective = the period's met objective with the largest P50_h; lo = dur·P10/P50,
+//              hi = dur·P90/P50 (last-period ratios reused for every period); no objective → 0.9 / 1.3 × dur (spreadNoObjective);
+//              rig-up / clean-up before, sampling / rig-down after, from the rule set; PLAN.ok false or no period → NO_PLAN.
+//   R-TC-ACT   (W0-C1) period i is done when the next period of the list has started by asOf_h (d = t0_next − t0_i); the not-done period with
+//              t0 ≤ asOf_h is open (e = asOf_h − t0) and samples Q(F(e) + u(1 − F(e))) (e ≥ hi → d = e, warning OVERRUN); t0 > asOf_h → future;
+//              t1 is never an end; asOf_h defaults to the last reading's time; a typed actual_h wins. Cost to date = Σ mob of resources whose
+//              first step has started + Σ fixed of started steps + Σ_done c·d + c_open·e (demob only at the end); eac = the full cost with the
+//              actuals applied (ml / mean analytic, P10 / P50 / P90 sampled).
+//   σ (sd)     the exact value: Σ c_j² var_j for independent durations; for corr 'full' the comonotonic sum's variance by a 4,096-point midpoint
+//              quadrature over u (sampling would miss the analytic pins; recorded in §5.5-12). Null when NO_RNG, as the frozen rule says.
+//
+// Validation (nothing throws on user data): errors / warnings are {code, msg}; codes BAD_DUR, BAD_RATE, BAD_RANGE, TOO_MANY, N_SMALL, NO_PLAN,
+// NO_RNG, OVERRUN, STEPS_DIFFER, PLAN_NO_P50 (frozen) and the additive NO_STEPS (no step / no concept) and BAD_ID (a step / resource id that is
+// not /^s\d{1,3}$/ / /^r\d{1,3}$/ or is used twice).
+// Every method is an assumption or a definition (D17: no published worked example; nothing here is a default anywhere else).
+// =============================================================================
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis;
+    var VERSION = '1.0.0';
+    var LABEL = 'estimate from your rates and durations — not a quotation';
+    var KINDS = ['rigup', 'cleanup', 'flow', 'shutin', 'sampling', 'rigdown', 'standby', 'other'];
+    var RKINDS = ['equipment', 'crew', 'service', 'other'];
+    var LIM = { steps: 40, resources: 30, concepts: 4, nMin: 100, nMax: 20000, nDef: 4000, durMax: 2000 };
+    var METHOD_KEYS = ['testcost.costModel', 'testcost.triangular', 'testcost.independence'];
+    var RULES = [{
+        id: 'example-1', name: 'Example rule set (durations only)', label: 'example — replace with your own',
+        kinds: { rigup: { lo: 10, ml: 12, hi: 18 }, cleanup: { lo: 6, ml: 8, hi: 14 }, sampling: { lo: 2, ml: 3, hi: 5 },
+                 rigdown: { lo: 8, ml: 10, hi: 14 }, standby: { lo: 0, ml: 4, hi: 12 } },
+        spreadNoObjective: { lo: 0.9, hi: 1.3 },
+        resources: [{ name: 'well-test package', kind: 'equipment' }, { name: 'crew', kind: 'crew' },
+                    { name: 'downhole gauge service', kind: 'service' }, { name: 'sampling service', kind: 'service' }]
+    }];
+    var KIND_LABEL = { rigup: 'Rig-up', cleanup: 'Clean-up', flow: 'Flow', shutin: 'Shut-in', sampling: 'Sampling', rigdown: 'Rig-down', standby: 'Standby', other: 'Other' };
+
+    function _fin(x) { return typeof x === 'number' && isFinite(x); }
+    function _s(v, n) { v = v == null ? '' : String(v); return n && v.length > n ? v.slice(0, n) : v; }
+    function _clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function _msg(code, msg) { return { code: code, msg: msg }; }
+    function _fail(errors, warnings) { return { ok: false, code: errors[0] ? errors[0].code : 'ERROR', errors: errors, warnings: warnings || [], v: 1, label: LABEL }; }
+
+    // ── R-TC-TRI ─────────────────────────────────────────────────────────
+    function tri(lo, ml, hi, u) {
+        if (!(hi > lo)) return lo;
+        var fc = (ml - lo) / (hi - lo);
+        return u < fc ? lo + Math.sqrt(u * (hi - lo) * (ml - lo)) : hi - Math.sqrt((1 - u) * (hi - lo) * (hi - ml));
+    }
+    function triCdf(lo, ml, hi, x) {
+        if (!(hi > lo)) return x < lo ? 0 : 1;
+        if (x <= lo) return 0;
+        if (x >= hi) return 1;
+        return x <= ml ? (x - lo) * (x - lo) / ((hi - lo) * (ml - lo)) : 1 - (hi - x) * (hi - x) / ((hi - lo) * (hi - ml));
+    }
+    function triMean(d) { return (d.lo + d.ml + d.hi) / 3; }
+    function triVar(d) { return (d.lo * d.lo + d.ml * d.ml + d.hi * d.hi - d.lo * d.ml - d.lo * d.hi - d.ml * d.hi) / 18; }
+    // E[d | d ≥ e] of the triangle (the open step's analytic mean); e ≤ lo → the mean, e ≥ hi → e
+    function triMeanAbove(d, e) {
+        var lo = d.lo, ml = d.ml, hi = d.hi;
+        if (!(e > lo)) return triMean(d);
+        if (e >= hi) return e;
+        var S = hi - lo, I = 0;
+        if (e < ml) I += 2 / (S * (ml - lo)) * ((ml * ml * ml - e * e * e) / 3 - lo * (ml * ml - e * e) / 2);
+        var a = Math.max(e, ml);
+        if (hi > ml) I += 2 / (S * (hi - ml)) * (hi * (hi * hi - a * a) / 2 - (hi * hi * hi - a * a * a) / 3);
+        return I / (1 - triCdf(lo, ml, hi, e));
+    }
+    function pct(sorted, p) { return typeof G.PRiSM_percentile === 'function' ? G.PRiSM_percentile(sorted, p) : null; }
+    function _rngOk() { return typeof G.PRiSM_rng === 'function' && typeof G.PRiSM_percentile === 'function'; }
+
+    // ── validation and the rates of R-TC-COST ────────────────────────────
+    function _check(prog, opts) {
+        var E = [], W = [];
+        opts = opts || {};
+        if (!prog || typeof prog !== 'object') return { errors: [_msg('NO_STEPS', 'no programme')], warnings: W };
+        var steps = Array.isArray(prog.steps) ? prog.steps : [], res = Array.isArray(prog.resources) ? prog.resources : [];
+        if (!steps.length) E.push(_msg('NO_STEPS', 'the programme has no step'));
+        if (steps.length > LIM.steps) E.push(_msg('TOO_MANY', 'at most ' + LIM.steps + ' steps'));
+        if (res.length > LIM.resources) E.push(_msg('TOO_MANY', 'at most ' + LIM.resources + ' resources'));
+        if (E.length) return { errors: E, warnings: W };
+        var idx = {}, S = [], R = [];
+        steps.forEach(function (s, j) {
+            s = s || {};
+            var id = _s(s.id), lab = _s(s.label, 60) || (KIND_LABEL[s.kind] || 'Step') + ' ' + (j + 1);
+            if (!/^s\d{1,3}$/.test(id) || idx[id] !== undefined) E.push(_msg('BAD_ID', 'step ' + (j + 1) + ': id "' + _s(id, 12) + '" is not s1 … s999 or is used twice'));
+            else idx[id] = j;
+            var d = s.dur || {}, lo = d.lo, ml = d.ml, hi = d.hi;
+            if (!_fin(lo) || !_fin(ml) || !_fin(hi) || lo < 0 || lo > ml || ml > hi || hi > LIM.durMax)
+                E.push(_msg('BAD_DUR', lab + ': durations need 0 ≤ low ≤ most likely ≤ high ≤ ' + LIM.durMax + ' h'));
+            var ph = s.perHour == null ? 0 : s.perHour, fx = s.fixed == null ? 0 : s.fixed;
+            if (!_fin(ph) || ph < 0 || !_fin(fx) || fx < 0) E.push(_msg('BAD_RATE', lab + ': cost per hour and fixed cost must be zero or more'));
+            var act = s.actual_h == null ? null : s.actual_h;
+            if (act !== null && (!_fin(act) || act < 0 || act > LIM.durMax)) E.push(_msg('BAD_DUR', lab + ': the actual duration must be 0 … ' + LIM.durMax + ' h'));
+            S.push({ id: id, kind: KINDS.indexOf(s.kind) !== -1 ? s.kind : 'other', label: lab, dur: { lo: lo, ml: ml, hi: hi }, src: s.src || 'user',
+                     periodId: s.periodId == null ? null : _s(s.periodId, 12), actual_h: act, perHour: ph, fixed: fx });
+        });
+        var rid = {};
+        res.forEach(function (r, i) {
+            r = r || {};
+            var id = _s(r.id), nm = _s(r.name, 60) || 'resource ' + (i + 1);
+            if (!/^r\d{1,3}$/.test(id) || rid[id]) E.push(_msg('BAD_ID', 'resource ' + (i + 1) + ': id "' + _s(id, 12) + '" is not r1 … r999 or is used twice'));
+            rid[id] = 1;
+            var rd = r.rate_day == null ? 0 : r.rate_day, mob = r.mob == null ? 0 : r.mob, dm = r.demob == null ? 0 : r.demob;
+            if (!_fin(rd) || rd < 0 || !_fin(mob) || mob < 0 || !_fin(dm) || dm < 0) E.push(_msg('BAD_RATE', nm + ': day rate, mobilisation and demobilisation must be zero or more'));
+            var f = idx[_s(r.from)], t = idx[_s(r.to)];
+            if (f === undefined || t === undefined || f > t) E.push(_msg('BAD_RANGE', nm + ': "from" / "to" must name steps of the programme, "from" not after "to"'));
+            R.push({ id: id, name: nm, kind: RKINDS.indexOf(r.kind) !== -1 ? r.kind : 'other', rate_day: rd, from: _s(r.from), to: _s(r.to), f: f, t: t, mob: mob, demob: dm });
+        });
+        if (E.length) return { errors: E, warnings: W };
+        var c = S.map(function (s) { return s.perHour; }), Fm = 0, Fd = 0, Fs = 0;
+        R.forEach(function (r) { for (var j = r.f; j <= r.t; j++) c[j] += r.rate_day / 24; Fm += r.mob; Fd += r.demob; });
+        S.forEach(function (s) { Fs += s.fixed; });
+        // simulation settings
+        var sim = (prog.sim && typeof prog.sim === 'object') ? prog.sim : {};
+        var n = _fin(sim.n) ? Math.floor(sim.n) : LIM.nDef;
+        if (n < LIM.nMin) {
+            if (opts.allowSmallN && n >= 1) { /* tests only */ }
+            else { W.push(_msg('N_SMALL', 'samples raised from ' + n + ' to ' + LIM.nMin)); n = LIM.nMin; }
+        }
+        if (n > LIM.nMax) { W.push(_msg('TOO_MANY', 'samples cut from ' + n + ' to ' + LIM.nMax)); n = LIM.nMax; }
+        var seed = _fin(sim.seed) ? Math.floor(sim.seed) : 1;
+        return { errors: E, warnings: W, steps: S, resources: R, c: c, F: Fm + Fd + Fs, Fmob: Fm, Fdemob: Fd, Fsteps: Fs, idx: idx,
+                 sim: { n: n, seed: seed, corr: sim.corr === 'full' ? 'full' : 'independent' }, name: _s(prog.name, 40), currency: _s(prog.currency, 8) };
+    }
+
+    // ── actuals (W0-C1) ──────────────────────────────────────────────────
+    function actualsFrom(periods, prog, asOf_h) {
+        var P = Array.isArray(periods) ? periods.filter(function (p) { return p && _fin(p.t0); }) : [];
+        var asOf = _fin(asOf_h) ? asOf_h : null;
+        if (asOf === null) P.forEach(function (p) { var t = _fin(p.t1) ? p.t1 : p.t0; if (asOf === null || t > asOf) asOf = t; });
+        var byId = {};
+        P.forEach(function (p, i) {
+            var nx = P[i + 1];
+            byId[String(p.id)] = (asOf !== null && nx && nx.t0 <= asOf) ? { state: 'done', actual_h: nx.t0 - p.t0 }
+                : (asOf !== null && p.t0 <= asOf ? { state: 'open', elapsed_h: asOf - p.t0 } : { state: 'future' });
+        });
+        var out = { steps: {}, asOf_h: asOf };
+        ((prog && Array.isArray(prog.steps)) ? prog.steps : []).forEach(function (s) {
+            if (!s || !s.id) return;
+            if (_fin(s.actual_h)) out.steps[s.id] = { state: 'done', actual_h: s.actual_h };
+            else if (s.periodId != null && byId[String(s.periodId)]) out.steps[s.id] = _clone(byId[String(s.periodId)]);
+            else out.steps[s.id] = { state: 'future' };
+        });
+        return out;
+    }
+    function _actFor(V, opts) {
+        var A = opts && opts.actuals && typeof opts.actuals === 'object' && opts.actuals.steps ? opts.actuals : null;
+        var typed = V.steps.some(function (s) { return _fin(s.actual_h); });
+        if (!A && !typed) return null;
+        var st = {}, any = false;
+        V.steps.forEach(function (s) {
+            var a = A && A.steps[s.id];
+            if (_fin(s.actual_h)) a = { state: 'done', actual_h: s.actual_h };
+            if (a && a.state === 'done' && _fin(a.actual_h)) { st[s.id] = { state: 'done', actual_h: a.actual_h }; any = true; }
+            else if (a && a.state === 'open' && _fin(a.elapsed_h)) { st[s.id] = { state: 'open', elapsed_h: Math.max(0, a.elapsed_h) }; any = true; }
+            else st[s.id] = { state: 'future' };
+        });
+        if (!any) return null;
+        var asOf = A && _fin(A.asOf_h) ? A.asOf_h : (opts && _fin(opts.asOf_h) ? opts.asOf_h : null);
+        return { steps: st, asOf_h: asOf };
+    }
+
+    // ── sampling (R-TC-DRAW / R-TC-PAIR / R-TC-ACT) ──────────────────────
+    function _simulate(V, sim, M, act) {
+        var n = sim.n, m = V.steps.length, rng = G.PRiSM_rng(sim.seed), full = sim.corr === 'full';
+        var T = new Float64Array(n), C = new Float64Array(n), TA = act ? new Float64Array(n) : null, CA = act ? new Float64Array(n) : null;
+        var u = new Float64Array(M), lo = [], ml = [], hi = [], c = V.c, ast = [], Fe = [];
+        V.steps.forEach(function (s, j) {
+            lo[j] = s.dur.lo; ml[j] = s.dur.ml; hi[j] = s.dur.hi;
+            var a = act ? act.steps[s.id] : null;
+            ast[j] = a || { state: 'future' };
+            Fe[j] = a && a.state === 'open' ? triCdf(lo[j], ml[j], hi[j], a.elapsed_h) : 0;
+        });
+        for (var i = 0; i < n; i++) {
+            if (full) { var v = rng(); for (var k = 0; k < M; k++) u[k] = v; }
+            else for (var k2 = 0; k2 < M; k2++) u[k2] = rng();
+            var t = 0, cc = V.F, ta = 0, ca = V.F;
+            for (var j = 0; j < m; j++) {
+                var d = tri(lo[j], ml[j], hi[j], u[j]);
+                t += d; cc += c[j] * d;
+                if (act) {
+                    var a2 = ast[j], da;
+                    if (a2.state === 'done') da = a2.actual_h;
+                    else if (a2.state === 'open') da = a2.elapsed_h >= hi[j] ? a2.elapsed_h : tri(lo[j], ml[j], hi[j], Fe[j] + u[j] * (1 - Fe[j]));
+                    else da = d;
+                    ta += da; ca += c[j] * da;
+                }
+            }
+            T[i] = t; C[i] = cc;
+            if (act) { TA[i] = ta; CA[i] = ca; }
+        }
+        return { T: T, C: C, TA: TA, CA: CA };
+    }
+    function _p3(arr) {
+        var s = Float64Array.from(arr).sort();
+        return { P10: pct(s, 0.1), P50: pct(s, 0.5), P90: pct(s, 0.9) };
+    }
+    function _sd(V, corr) {
+        if (corr !== 'full') {
+            var vt = 0, vc = 0;
+            V.steps.forEach(function (s, j) { var v = triVar(s.dur); vt += v; vc += V.c[j] * V.c[j] * v; });
+            return { time_h: Math.sqrt(vt), cost: Math.sqrt(vc) };
+        }
+        // comonotonic sum: Var = ∫0..1 (X(u) − E X)² du, 4,096-point midpoint rule
+        var N = 4096, mt = 0, mc = 0, st = 0, sc = 0, xt = [], xc = [];
+        for (var i = 0; i < N; i++) {
+            var u = (i + 0.5) / N, t = 0, c = 0;
+            for (var j = 0; j < V.steps.length; j++) { var d = tri(V.steps[j].dur.lo, V.steps[j].dur.ml, V.steps[j].dur.hi, u); t += d; c += V.c[j] * d; }
+            xt.push(t); xc.push(c); mt += t; mc += c;
+        }
+        mt /= N; mc /= N;
+        for (var k = 0; k < N; k++) { st += (xt[k] - mt) * (xt[k] - mt); sc += (xc[k] - mc) * (xc[k] - mc); }
+        return { time_h: Math.sqrt(st / N), cost: Math.sqrt(sc / N) };
+    }
+    function _mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
+
+    function _core(V, opts, M) {
+        opts = opts || {};
+        var W = V.warnings.slice(), rngOk = _rngOk();
+        if (!rngOk) W.push(_msg('NO_RNG', 'the seeded generator or the shared percentile is not loaded: P10 / P50 / P90 and σ are not available'));
+        var act = _actFor(V, opts);
+        var mlT = 0, mlC = V.F, mnT = 0, mnC = V.F;
+        var byStep = V.steps.map(function (s, j) {
+            var mean = triMean(s.dur);
+            mlT += s.dur.ml; mlC += V.c[j] * s.dur.ml; mnT += mean; mnC += V.c[j] * mean;
+            return { id: s.id, label: s.label, kind: s.kind, dur_ml: s.dur.ml, rate_h: V.c[j], cost_ml: s.fixed + V.c[j] * s.dur.ml, cost_mean: s.fixed + V.c[j] * mean, share_mean: 0 };
+        });
+        byStep.forEach(function (b) { b.share_mean = mnC > 0 ? b.cost_mean / mnC : 0; });
+        var byResource = V.resources.map(function (r) {
+            var h = 0; for (var j = r.f; j <= r.t; j++) h += V.steps[j].dur.ml;
+            return { id: r.id, name: r.name, days_ml: h / 24, cost_ml: r.rate_day * h / 24, mob: r.mob, demob: r.demob };
+        });
+        var out = { ok: true, errors: [], warnings: W, v: 1, name: V.name, currency: V.currency, n: V.sim.n, seed: V.sim.seed, corr: V.sim.corr,
+            ml: { time_h: mlT, cost: mlC }, mean: { time_h: mnT, cost: mnC }, sd: null, p: null,
+            byStep: byStep, byResource: byResource, fixed: { mob: V.Fmob, demob: V.Fdemob, steps: V.Fsteps }, toDate: null, eac: null,
+            methods: METHOD_KEYS.slice(), label: LABEL };
+        // actuals: cost to date and the analytic eac
+        if (act) {
+            var started = V.steps.map(function (s) { var a = act.steps[s.id]; return a.state === 'done' || a.state === 'open'; });
+            var td = 0, el = 0, eml = V.F, emn = V.F, etml = 0, etmn = 0;
+            V.resources.forEach(function (r) { if (started[r.f]) td += r.mob; });
+            V.steps.forEach(function (s, j) {
+                var a = act.steps[s.id], c = V.c[j], dml, dmn;
+                if (started[j]) td += s.fixed;
+                if (a.state === 'done') { td += c * a.actual_h; el += a.actual_h; dml = dmn = a.actual_h; }
+                else if (a.state === 'open') {
+                    td += c * a.elapsed_h; el += a.elapsed_h;
+                    if (a.elapsed_h >= s.dur.hi) { W.push(_msg('OVERRUN', s.label + ': ' + a.elapsed_h + ' h elapsed, beyond the high duration ' + s.dur.hi + ' h')); dml = dmn = a.elapsed_h; }
+                    else { dml = Math.max(s.dur.ml, a.elapsed_h); dmn = triMeanAbove(s.dur, a.elapsed_h); }
+                } else { dml = s.dur.ml; dmn = triMean(s.dur); }
+                eml += c * dml; emn += c * dmn; etml += dml; etmn += dmn;
+            });
+            out.toDate = { asOf_h: act.asOf_h, elapsed_h: el, cost: td };
+            out.eac = { ml: eml, mean: emn, P10: null, P50: null, P90: null, time_h: { ml: etml, mean: etmn, P10: null, P50: null, P90: null } };
+        }
+        if (rngOk) {
+            var S = _simulate(V, V.sim, M, act);
+            var pt = _p3(S.T), pc = _p3(S.C);
+            out.p = { P10: { time_h: pt.P10, cost: pc.P10 }, P50: { time_h: pt.P50, cost: pc.P50 }, P90: { time_h: pt.P90, cost: pc.P90 } };
+            out.sd = _sd(V, V.sim.corr);
+            if (act) {
+                var ac = _p3(S.CA), at = _p3(S.TA);
+                out.eac.P10 = ac.P10; out.eac.P50 = ac.P50; out.eac.P90 = ac.P90;
+                out.eac.time_h.P10 = at.P10; out.eac.time_h.P50 = at.P50; out.eac.time_h.P90 = at.P90;
+            }
+            out._C = S.C; out._T = S.T;
+            if (opts.keepSamples) out.samples = { time_h: S.T, cost: S.C };
+        }
+        return out;
+    }
+    function _strip(o) { delete o._C; delete o._T; return o; }
+
+    function estimate(prog, opts) {
+        var V = _check(prog, opts);
+        if (V.errors.length) return _fail(V.errors, V.warnings);
+        return _strip(_core(V, opts, V.steps.length));
+    }
+
+    function compare(progs, opts) {
+        opts = opts || {};
+        if (!Array.isArray(progs) || !progs.length) return _fail([_msg('NO_STEPS', 'no concept to compare')]);
+        if (progs.length > LIM.concepts) return _fail([_msg('TOO_MANY', 'at most ' + LIM.concepts + ' concepts')]);
+        var sim0 = (progs[0] && progs[0].sim) || {}, Vs = [], E = [];
+        progs.forEach(function (p, i) {
+            var q = p && typeof p === 'object' ? Object.assign({}, p, { sim: sim0 }) : p;
+            var V = _check(q, opts);
+            V.errors.forEach(function (e) { E.push(_msg(e.code, 'concept ' + (i + 1) + ': ' + e.msg)); });
+            Vs.push(V);
+        });
+        if (E.length) return _fail(E);
+        var M = Vs.reduce(function (a, V) { return Math.max(a, V.steps.length); }, 0), W = Vs[0].warnings.slice();
+        var sig = function (V) { return V.steps.map(function (s) { return s.kind; }).join(','); };
+        if (Vs.some(function (V) { return sig(V) !== sig(Vs[0]); }))
+            W.push(_msg('STEPS_DIFFER', 'the concepts have different steps: step j of one concept is paired with step j of the other, whatever their kinds'));
+        var ests = Vs.map(function (V) { return _core(V, {}, M); });
+        if (ests[0].warnings.some(function (w) { return w.code === 'NO_RNG'; })) W.push(ests[0].warnings.filter(function (w) { return w.code === 'NO_RNG'; })[0]);
+        var rows = ests.map(function (e, i) {
+            return { name: Vs[i].name || 'Concept ' + (i + 1), ml: e.ml.cost, mean: e.mean.cost, P10: e.p ? e.p.P10.cost : null, P50: e.p ? e.p.P50.cost : null,
+                     P90: e.p ? e.p.P90.cost : null, time_P50: e.p ? e.p.P50.time_h : null, rank: 0, dP50: null };
+        });
+        var key = function (r) { return r.P50 != null ? r.P50 : r.mean; };
+        rows.map(function (r, i) { return i; }).sort(function (a, b) { return key(rows[a]) - key(rows[b]) || a - b; }).forEach(function (i, k) { rows[i].rank = k + 1; });
+        rows.forEach(function (r) { r.dP50 = (r.P50 != null && rows[0].P50 != null) ? r.P50 - rows[0].P50 : null; });
+        var n = Vs[0].sim.n, pc = null;
+        if (ests[0]._C) {
+            pc = ests.map(function (ei, i) {
+                return ests.map(function (ej, j) {
+                    if (i === j) return null;
+                    var k = 0; for (var s = 0; s < n; s++) if (ej._C[s] < ei._C[s]) k++;
+                    return k / n;
+                });
+            });
+        }
+        return { ok: true, errors: [], warnings: W, rows: rows, pCheaper: pc, n: n, seed: Vs[0].sim.seed, corr: Vs[0].sim.corr, M: M, label: LABEL };
+    }
+
+    // ── R-TC-PLAN ────────────────────────────────────────────────────────
+    function rules(id) {
+        if (id == null) return _clone(RULES);
+        var r = RULES.filter(function (x) { return x.id === id; })[0];
+        return r ? _clone(r) : null;
+    }
+    function _ruleDur(rs, kind) {
+        var d = rs && rs.kinds && rs.kinds[kind];
+        return d && _fin(d.lo) && _fin(d.ml) && _fin(d.hi) && d.lo >= 0 && d.lo <= d.ml && d.ml <= d.hi && d.hi <= LIM.durMax ? { lo: d.lo, ml: d.ml, hi: d.hi } : null;
+    }
+    function fromPlan(plan, ruleSet) {
+        var E = [], W = [];
+        var rs = (ruleSet && typeof ruleSet === 'object' && ruleSet.kinds) ? ruleSet : rules('example-1');
+        if (!plan || plan.ok === false || !Array.isArray(plan.periods) || !plan.periods.length) return { ok: false, code: 'NO_PLAN', errors: [_msg('NO_PLAN', 'no test design plan: run the plan in PRiSM → Tools → Test programme first')], warnings: W, steps: [], governing: [] };
+        var obj = {}, warned = {};
+        (Array.isArray(plan.objectives) ? plan.objectives : []).forEach(function (o) {
+            if (!o || o.met !== true) return;
+            if (!_fin(o.P50_h) || o.P50_h <= 0) { if (!warned[o.kind]) { warned[o.kind] = 1; W.push(_msg('PLAN_NO_P50', 'objective ' + _s(o.kind, 20) + ' has no P50 time; skipped')); } return; }
+            obj[o.kind] = o;
+        });
+        var sp = rs.spreadNoObjective && _fin(rs.spreadNoObjective.lo) && _fin(rs.spreadNoObjective.hi) ? rs.spreadNoObjective : { lo: 0.9, hi: 1.3 };
+        var steps = [], governing = [], nFlow = 0, nShut = 0;
+        var add = function (kind, dur, src, label) { steps.push({ id: 's' + (steps.length + 1), kind: kind, label: label, dur: dur, src: src, periodId: null, actual_h: null, perHour: 0, fixed: 0 }); };
+        ['rigup', 'cleanup'].forEach(function (k) { var d = _ruleDur(rs, k); if (d) add(k, d, 'rule', KIND_LABEL[k]); });
+        var nPer = 0;
+        plan.periods.forEach(function (p, i) {
+            if (!p || !_fin(p.dur_h) || p.dur_h <= 0) { W.push(_msg('PLAN_NO_P50', 'plan period ' + (i + 1) + ' has no duration; skipped')); return; }
+            var kind = p.kind === 'shutin' ? 'shutin' : 'flow', dur = Math.min(p.dur_h, LIM.durMax), g = null;
+            (Array.isArray(p.objectivesMet) ? p.objectivesMet : []).forEach(function (k) { var o = obj[k]; if (o && (!g || o.P50_h > g.P50_h)) g = o; });
+            var lo, hi;
+            if (g) {
+                lo = _fin(g.P10_h) ? dur * g.P10_h / g.P50_h : dur * sp.lo;
+                hi = _fin(g.P90_h) ? dur * g.P90_h / g.P50_h : dur * sp.hi;
+            } else { lo = sp.lo * dur; hi = sp.hi * dur; }
+            lo = Math.max(0, Math.min(lo, dur)); hi = Math.min(LIM.durMax, Math.max(hi, dur));
+            governing.push(g ? g.kind : null);
+            nPer++;
+            add(kind, { lo: lo, ml: dur, hi: hi }, 'plan', kind === 'flow' ? 'Flow ' + (++nFlow) : 'Shut-in ' + (++nShut));
+        });
+        if (!nPer) return { ok: false, code: 'NO_PLAN', errors: [_msg('NO_PLAN', 'the plan has no period with a duration')], warnings: W, steps: [], governing: [] };
+        ['sampling', 'rigdown'].forEach(function (k) { var d = _ruleDur(rs, k); if (d) add(k, d, 'rule', KIND_LABEL[k]); });
+        if (steps.length > LIM.steps) E.push(_msg('TOO_MANY', 'at most ' + LIM.steps + ' steps'));
+        if (E.length) return { ok: false, code: E[0].code, errors: E, warnings: W, steps: [], governing: [] };
+        return { ok: true, errors: [], warnings: W, steps: steps, governing: governing };
+    }
+
+    // ── methods register (5.0 queue pattern; D17: definitions / assumptions only) ──
+    var METHODS = [
+        { key: 'testcost.costModel', title: 'Programme cost = day rates × durations + one-off costs; steps sequential, no overlap', status: 'assumption', kind: 'assumption',
+          source: 'arithmetic (a definition)', test: 'testcost-engine.test.js TCE2' },
+        { key: 'testcost.triangular', title: 'Triangular step durations (your low / most likely / high — a judgement)', status: 'assumption', kind: 'assumption',
+          source: 'definition of the triangular distribution', test: 'testcost-engine.test.js TCE1' },
+        { key: 'testcost.independence', title: 'Step durations independent (or fully correlated on request, the upper bound of the spread)', status: 'assumption', kind: 'assumption',
+          source: 'engineering choice (correlation is not modelled)', test: 'testcost-engine.test.js TCE4' },
+        { key: 'testcost.planSpread', title: 'Plan hand-off: objective P10 / P90 times as the triangle ends, last-period ratios reused, 0.9 / 1.3 without an objective',
+          status: 'assumption', kind: 'assumption', source: 'engineering choice', test: 'testcost-plan.test.js TCP1' },
+        { key: 'testcost.percentile', title: 'Type-7 sample quantile (definition; the shared PRiSM_percentile)', status: 'assumption', kind: 'method',
+          source: 'Hyndman & Fan, "Sample quantiles in statistical packages" (1996)', test: 'testcost-engine.test.js TCE6' },
+        { key: 'testcost.rules.example-1', title: 'Example step durations — example, replace with your own', status: 'assumption', kind: 'assumption',
+          source: 'none (illustrative)', test: 'testcost-plan.test.js TCP1' }
+    ];
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    METHODS.forEach(function (m) {
+        var e = _clone(m); e.module = 'testcost'; e.usedBy = ['testlog', 'prism']; e.isDefault = false; e.from = 'register';
+        (typeof G.WTS_methods.register === 'function' ? G.WTS_methods.register : function (x) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(x); })(e);
+    });
+
+    G.WTS_testcost = {
+        VERSION: VERSION, LABEL: LABEL, KINDS: KINDS.slice(), RKINDS: RKINDS.slice(), LIMITS: _clone(LIM), KIND_LABEL: _clone(KIND_LABEL),
+        METHODS: METHODS.map(function (m) { return m.key; }),
+        estimate: estimate, compare: compare, fromPlan: fromPlan, actualsFrom: actualsFrom, rules: rules,
+        tri: tri, triCdf: triCdf, triMeanAbove: function (lo, ml, hi, e) { return triMeanAbove({ lo: lo, ml: ml, hi: hi }, e); }, pct: pct
+    };
+    G.WTS_testcost_compute = function (input) {
+        input = (input && typeof input === 'object') ? input : {};
+        var o = (input.opts && typeof input.opts === 'object') ? input.opts : {}, opts = {};
+        if (o.keepSamples === true) opts.keepSamples = true;
+        if (_fin(o.asOf_h)) opts.asOf_h = o.asOf_h;
+        return estimate(input.prog, opts);   // allowSmallN and actuals are not accepted from files (C55-4)
+    };
+    if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_testcost'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
+})();
+
+// ─── END 49-calc-testcost ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 49-calc-testlog-engine ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
@@ -50408,6 +52634,17 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             root.addEventListener('paste', _onPaste);
         }
         G.calcTestLog();
+        _mountExt(root);
+    }
+    // 5.5 (L1): step ⑦ and later steps from G.WTS_testlog_ext = [{id, order, render(el), status?()}] — each gets its own
+    // <div data-tl-ext="<id>"> after ⑥ inside #tl_root (ascending order); a throwing extension is logged and the rest still mount.
+    G.WTS_testlog_ext = Array.isArray(G.WTS_testlog_ext) ? G.WTS_testlog_ext : [];
+    function _mountExt(root) {
+        var d = _doc(); if (!root || !d || typeof d.createElement !== 'function') return;
+        G.WTS_testlog_ext.filter(function (x) { return x && typeof x.render === 'function'; }).slice().sort(function (a, b) { return (+a.order || 0) - (+b.order || 0); }).forEach(function (x) {
+            var el = d.createElement('div'); el.setAttribute('data-tl-ext', String(x.id || '')); root.appendChild(el);
+            try { x.render(el); } catch (e) { if (typeof console !== 'undefined') console.error('[testlog] extension ' + String(x.id) + ' failed', e); }
+        });
     }
 
     function _onCell(ev) {
@@ -50825,16 +53062,22 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         icon: '&#9783;',
         desc: 'Log the test readings; periods, net rates, GOR, cumulatives, stability and data checks',
         status: function () {
-            var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? ST.rows : _rowsLoad();
-            if (!rows.length) return { state: 'empty', at: null, text: 'No readings yet', next: null };
-            if (!s || !Array.isArray(s.periods)) return { state: 'inputs', at: null, text: rows.length + ' readings', next: null };
-            var at = s.ts ? new Date(s.ts).toISOString() : null, warn = (s.findings || []).some(function (f) { return f.severity === 'warn'; });
-            var txt = (s.periods.length + ' period' + (s.periods.length === 1 ? '' : 's') + ', ' + rows.length + ' readings' + (warn ? ', data checks to review' : '')).slice(0, 80);
-            return { state: warn ? 'warn' : 'result', at: at, text: txt, next: s.periods.length ? { route: 'prism', label: 'Send the periods to PRiSM' } : null };
+            var r = _status0();
+            // 5.5 (L1): an extension may add a short text (the cost card: its P50 once estimated); nothing changes without one
+            G.WTS_testlog_ext.forEach(function (x) { if (!x || typeof x.status !== 'function') return; try { var t = x.status(); if (t && t.text) r.text = (r.text + ' · ' + String(t.text)).slice(0, 80); } catch (e) { /* ignore */ } });
+            return r;
         },
         hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); G.calcTestLog(); _renderGrid(); } } },
         render: render
     };
+    function _status0() {
+        var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? ST.rows : _rowsLoad();
+        if (!rows.length) return { state: 'empty', at: null, text: 'No readings yet', next: null };
+        if (!s || !Array.isArray(s.periods)) return { state: 'inputs', at: null, text: rows.length + ' readings', next: null };
+        var at = s.ts ? new Date(s.ts).toISOString() : null, warn = (s.findings || []).some(function (f) { return f.severity === 'warn'; });
+        var txt = (s.periods.length + ' period' + (s.periods.length === 1 ? '' : 's') + ', ' + rows.length + ' readings' + (warn ? ', data checks to review' : '')).slice(0, 80);
+        return { state: warn ? 'warn' : 'result', at: at, text: txt, next: s.periods.length ? { route: 'prism', label: 'Send the periods to PRiSM' } : null };
+    }
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { G.calcTestLog(); _renderGrid(); } });
         document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) _renderGrid(); });

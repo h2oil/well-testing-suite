@@ -371,6 +371,24 @@ Object.keys(V53_NS).forEach((n) => checks.push(['5.3 ' + n + ' present (built, o
     return stubs.indexOf(n) !== -1 && V53_NS[n].every((f) => { const r = v[f](); return !!r && r.ok === false && r.code === 'NOT_BUILT'; });
   } catch (e) { return false; }
 })()]));
+// 5.5 Wave 0 (docs/V5X-PLAN.md §5.5-9, §5.5-7): WTS_testcost, WTS_calcApi, WTS_explain — built, or a Wave-0 stub whose functions answer NOT_BUILT
+// and whose name is in __V5_STUBS (one check per namespace, smoke 360 → 363). The PRiSM_percentile function check (05, lane 5.5/L1) was added by the
+// integrator when the lane merges (the plan's "+1 function check").
+const V55_NS = {
+  WTS_testcost: ['estimate', 'compare', 'fromPlan', 'actualsFrom', 'rules', 'tri', 'triCdf', 'pct'],
+  WTS_calcApi: ['list', 'parse', 'runCase', 'job', 'toCsv', 'toJson', 'toWorkbook', 'formatDoc'],
+  WTS_explain: ['register', 'has', 'syncHeader', 'build', 'open']
+};
+Object.keys(V55_NS).forEach((n) => checks.push(['5.5 ' + n + ' present (built, or a Wave-0 stub answering NOT_BUILT and listed in __V5_STUBS)', (() => {
+  try {
+    const v = win[n], stubs = Array.isArray(win.__V5_STUBS) ? win.__V5_STUBS : [];
+    if (!v || !V55_NS[n].every((f) => typeof v[f] === 'function')) { console.error('5.5 namespace missing or incomplete: ' + n); return false; }
+    if (!v.NOT_BUILT) return stubs.indexOf(n) === -1;
+    return stubs.indexOf(n) !== -1 && V55_NS[n].filter((f) => f !== 'register').every((f) => { const r = v[f](); return !!r && r.ok === false && r.code === 'NOT_BUILT'; });
+  } catch (e) { return false; }
+})()]));
+// 5.5 integration: the shared type-7 percentile of 05-regression (PRiSM_percentile, lane 5.5/L1; smoke 363 → 364).
+checks.push(['PRiSM_percentile is the type-7 percentile (05-regression)', (() => { try { return typeof win.PRiSM_percentile === 'function' && win.PRiSM_percentile([1, 2, 3, 4], 0.5) === 2.5 && win.PRiSM_percentile([10, 20, 30], 0.1) === 12; } catch (e) { return false; } })()]);
 checks.push(['WTS_calcRegistry.testlog in "Well Test & Flowlines"', !!(win.WTS_calcRegistry && win.WTS_calcRegistry.testlog &&
   win.WTS_calcRegistry.testlog.group === 'Well Test & Flowlines' && typeof win.WTS_calcRegistry.testlog.render === 'function')]);
 checks.push(['WTS_baseConditions.patm (no key → page default) + WTS_units.unitTable + WTS_wells.meta', (() => {

@@ -334,3 +334,18 @@
         html.ios-app #wtsPalIn { font-size: 16px; }
         html.ios-app .v5-nudge { bottom: max(16px, calc(8px + env(safe-area-inset-bottom))); }
         /* end of section 12 */
+
+        /* 13. 5.5 "Explain this result" dialog (49-calc-explain.js, <dialog id="wts_explain_dlg">, opened by the header "Why?" button).
+              Same pattern as sections 6 and 12: the dialog is the scroll container, each side keeps its web gap or the inset plus a small
+              gap, block layout so the bottom padding stays scrollable; 44 pt targets. */
+        html.ios-app #wts_explain_dlg {
+            display: block;
+            padding: max(8px, calc(8px + env(safe-area-inset-top))) max(8px, calc(8px + env(safe-area-inset-right)))
+                     max(8px, calc(12px + env(safe-area-inset-bottom))) max(8px, calc(8px + env(safe-area-inset-left)));
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+        html.ios-app #wts_explain_dlg .wx-box { margin: 0 auto; max-height: none; }
+        html.ios-app #wts_explain_dlg button { min-height: 44px; font-size: 16px; }
+        /* end of section 13 */

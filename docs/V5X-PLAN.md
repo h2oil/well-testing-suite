@@ -237,7 +237,7 @@ and an assembler note at the head of each affected section repeats the rule.
 | XR-6 | Percentiles | 5.3 ships first and copies 35's `_pct` into `49-calc-wp-wcd.js` (source-text test WCD-PCT). 5.5 exposes 05's `_percentile` once as `PRiSM_percentile`. Both are type 7 on finite arrays; 5.3.x may switch wp-wcd to `PRiSM_percentile` only if WCD-PCT stays green. No other copy is allowed. |
 | XR-7 | Well-model keys | `TABLE_KEYS` grows by append only: 5.0 `integrity` (A52-1) → 5.3 `wcd` → 5.4 `plan`. A record without any of them validates and reads byte-identically (each release's identity test). |
 | XR-8 | Amendment A52-1 to 5.0 | 5.0 L5 also owns `49-calc-wp-model.js` for the `integrity` key (`TABLE_KEYS`, `validate()` delegate to `WTS_wp_integrity.validateRec`, 24 kB cap, round-trip test). Needed by 5.0 §3.5 itself; 5.2 asserts it at Wave 0 and blocks if missing (O52-9). |
-| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-4` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C8 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-3` (drafted as `v5x-53-1`; `v5x-53-2` was an intermediate Wave-0 pin, never branched from; Wave-0 corrections W0-C1 … C4 in §5.3.15), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-1`. |
+| XR-9 | Fixture names and versions | `_v5x-51-shapes.js` `v5x-51-3` (drafted as `v5x-51-2`; Wave-0 corrections in §5.1-12), `_v5x-52-shapes.js` `v5x-52-4` (drafted as `v5x-52-2`; Wave-0 corrections W0-C1 … C8 in §5.2.14), `_v5x-53-shapes.js` `v5x-53-3` (drafted as `v5x-53-1`; `v5x-53-2` was an intermediate Wave-0 pin, never branched from; Wave-0 corrections W0-C1 … C4 in §5.3.15), `_v5x-54-shapes.js` `v5x-54-1` (draft file `_v5x-5.4-shapes.js`, '5.4-w0'), `_v5x-55-shapes.js` `v5x-55-2` (drafted as `v5x-55-1`; Wave-0 corrections W0-C1 … C4 in §5.5-12). |
 | XR-11 | Audit kinds used by 5.4 | 5.4 adds no audit kind (and does not edit `49-calc-audit.js`): plan adopt / undo append kind `well` (added by 5.5) with the text "survey replaced by plan <hash8>" / "survey restored <hash8>" to the job journal. |
 | XR-10 | 5.2 nav tables | The 5.2 integrator adds `__NAV_HUBS.tubulars` and `'integrity'` in `__NAV_ORDER` as a data edit of the host, the same class as `RELEASE_NOTES`. If the owner holds V5-D10 strictly, the same two lines go into a 3-line idempotent `v52-nav-host-patch.js` applied after the v51 pair (XO-1). |
 
@@ -3470,7 +3470,7 @@ Date, branch, decisions at their defaults, measured help bytes, budgets, deviati
 
 **Release summary**
 
-- **Release:** 5.5, both platforms (web and iOS). Nothing is web-only. There is no accounts change: ACCT blocks are untouched, and the cloud history carries the new keys because they are ordinary `wts_*` project keys.
+- **Release:** 5.5, both platforms (web and iOS). Nothing is web-only. There is no accounts change: ACCT blocks are untouched. *(Corrected at the integration, §5.5-12: after W0-C2 the grouping lives inside the `wells` module, and the 5.0 cloud split in 67-cloud-sync keeps only id / name / created per well, so a cloud version opens flat; project files keep the grouping. Recorded as a limitation and a web-only release-note item; the fix is a later accounts change.)*
 - **Theme:**
   - A costed test programme with P10 / P50 / P90 and a concept comparison, placed next to the test design and the test data sheet.
   - Field / pad / well grouping, with a journal entry for each well action.
@@ -3632,7 +3632,7 @@ Rule X-NUM: an explain item may contain a number only when it is copied verbatim
 
 ---
 
-#### 5.5-3 Frozen contracts (fixture `prism-build/tests/_v5x-55-shapes.js`, VERSION `'v5x-55-1'`)
+#### 5.5-3 Frozen contracts (fixture `prism-build/tests/_v5x-55-shapes.js`, VERSION `'v5x-55-2'` since the Wave 0 — the corrections W0-C1 … C4 of §5.5-12 win over the text below)
 
 ##### C55-1 Time & cost: `WTS_testcost` (49-calc-testcost.js)
 
@@ -4370,8 +4370,340 @@ Everything stays synchronous and quota-safe (`_set` / `WTS_lsSet`). A refused wr
 | OD55-9 | Currency | [free label ≤ 8 characters, no conversion; '' shows "cost"] |
 | OD55-10 | Concepts per programme | [4] |
 
+---
+
+#### 5.5-12 Records
+
+##### Wave 0 (lead, 2026-12-10, branch `v55/w0` from `42d1cb5` = 5.3 as merged and live)
+
+Owner decisions: OD55-1 … OD55-10 are taken at their defaults (§5.5-11). Shipping order 5.1 → 5.2 → 5.3 → **5.5** → 5.4: 5.5 branches from the 5.3
+tip; where the plan assumed a shape that differs from the shipped code, the shipped code wins and the deviation is recorded here (W0-C1 … C4 and the
+re-check table). Owner decision on memory (2026-12-10, as in 5.3): `help-shots.test.js` may be run split (its `--check` run alone at 8192 MB) when the
+full run is killed by the container memory limit; the 5.5 gates record which form ran.
+
+Delivered (§5.5-6 lead row, §5.5-9):
+- **Fixture** `_v5x-55-shapes.js` **`v5x-55-1` → `v5x-55-2`**, SHA-256 (LF) `09430dd97b68db1b55af5f29e8a2adb787cb322bb9da39b9475a85169ec359f4`, pinned in
+  `v55-shapes.test.js` X55-1 and `v5-shapes.test.js` V5S10. Every time & cost number of `v5x-55-1` was recomputed twice — by an independent scratch
+  script (118 checks) and inside the repo by X55-2 (the frozen rules written out once, mulberry32 + type-7 percentiles, no engine) — and **all hold**,
+  including `TC_MC_B.meanCost` 186,218.32 (not printed in §5.5-5) and the pairing counts (B cheaper in 3,107 of 4,000; C in 4,000 of 4,000); the draft
+  pairing (C drawing only its own 5 values) misses the C pins, so TC-CMP-UNEQ bites. The hierarchy / audit / API values are checked against the shipped
+  code in X55-3 … X55-5 (the API cases on the shipped `WTS_gradient_compute`: 4,472 psig and 4,617.037680789469 psig exactly; the 5.0 journal folds 520
+  appended entries to 500 kept + one summary ending at seq 20 and verifies; an edited entry 3 reads `brokenAt: 3`). No number changed; the version bump
+  carries only the four corrections below.
+- **Frozen copy** `prism-build/tests/_v55-frozen/29-multiwell-v53.js` = `42d1cb5:prism-build/29-multiwell.js` with the self-test stripped by
+  `concat-round6.js` `stripSelfTest` and a three-line header, SHA-256 `81784dfff094427acd8f880a3b73d4e17af5ab7815f18247d20d2b773699d496` (X55-1 checks the
+  body against the tag file when git is available; pinned in X55-1 and V5S10). Taken before the Wave-0 edit of 29 below. Never edit.
+- **`29-multiwell.js`** (Round 6; XR-4 order 5.0 → 5.3 → **5.5 lead** → 5.5/L2): `G.WTS_wellsPageExt = []` at load (kept if a later file set it) and
+  the loop at the end of `renderPage`: entries with a `render` function, ascending `order`, each gets its own `<div data-mw-ext="<id>">` appended to
+  `#mw_root` after the built-in cards and `render(el)` once; a throwing extension is logged and the rest still render. With an empty list the page is
+  byte-equal to 5.3 (X55-7 against the frozen copy: page HTML and report model). `#mw_root` carries `data-no-persist`, so extension controls are not
+  autosaved (the Batch card stores nothing anyway). After this edit the file belongs to 5.5/L2.
+- **Stubs** (5.3 pattern, Round 9, helper-module header, nothing queued in the methods register, nothing registered in `WTS_calcRegistry`):
+  `49-calc-testcost.js` (`WTS_testcost`: estimate, compare, fromPlan, actualsFrom, rules, tri, triCdf, pct; `METHODS: []`; no `WTS_testcost_compute`),
+  `49-calc-testcost-ui.js` (`WTS_testcostUi.mount / fromPlan`, touch nothing), `49-calc-api.js` (`WTS_calcApi`, `ENGINES: {}`, the eight functions),
+  `49-calc-batch-ui.js` (`WTS_batchUi.render`; pushes **nothing** into `WTS_wellsPageExt`), `49-calc-explain.js` (`WTS_explain.build / has / syncHeader /
+  open`; `register` only queues on `WTS_explain.queue`, which a lane build loaded later takes over). Each answers `{ok:false, code:'NOT_BUILT'}` and its
+  name is in `window.__V5_STUBS`. Smoke: three stub-aware 5.5 checks (`WTS_testcost`, `WTS_calcApi`, `WTS_explain`; **360 → 363**). The plan's fourth
+  smoke check (`PRiSM_percentile` is a function) is **left to the integrator** when 5.5/L1 adds the alias to 05 (a check that passes on its absence
+  would test nothing).
+- **Host patch** `v55-host-patch.js` skeleton: `EDITS` empty, frozen anchors `ANCHOR_E1` (the `#pgHelpBtn` tag), `ANCHOR_E1_CSS` (the line
+  `.pg-help[hidden] { display: none; }`) and `ANCHOR_E2` (the H3 `WTS_help.syncHeader(page)` line in `render()`), and `PLANNED` = the 55-D10 edits as
+  text (E1: `<!--v55-host-patch:E1-->` + `<button type="button" id="pgExplainBtn" class="pg-help pg-explain" aria-label="Explain this result" title="Explain
+  this result" hidden>Why?</button>` after the help button, plus one `.pg-help.pg-explain` CSS line (auto width, pill shape, 12 px — the 28 px circle of
+  `.pg-help` cannot hold "Why?"); E2: the guarded `WTS_explain.syncHeader(page)` line after the H3 line, marker `/* v55-host-patch:E2 */`). Lane 5.5/L3
+  sets `EDITS` from `PLANNED` (it may adjust the replacement text; the anchors are frozen). `patch(html, edits?)` / `patchReport(html, edits?)` take an
+  optional edit list so tests apply `PLANNED` in memory. The HTML is not patched at Wave 0.
+- **Harness / tests**: `'v55'` appended to `HOST_PATCH_ORDER` (after `v53`); `v53-patch` V53P2 now checks "v53 right after the v51 pair" instead of "v53
+  last" (the 5.3 V5P4 precedent). New `v55-patch.test.js` V55P1–P3 (order and reverse order of the 5.x patches, idempotence, anchors once and owned by
+  help H3 only; API, dry run, harness order; `PLANNED` in memory: idempotent, byte-exact reversal, every earlier patch a no-op reporting `already`, and
+  with the stub the button exists, stays hidden on seven routes and the report models are unchanged), `v5-patches` V5P6 (the 5.x patches in reverse after
+  the fixed five = the fixed order), `v55-shapes.test.js` X55-1–X55-9 (X55-7 asserts only its own probe extensions — one pushed at load by a probe Round-9 file — and keeps the
+  byte-equal comparison with the frozen 5.3 page only while 29 has no L2 tree API, so the lanes' cards do not break it), `v5-shapes` V5S10, `v5-names` lists every new 5.5 file (lane files skipped until
+  they exist).
+- Rounds 6 and 9 rebuilt (LF checkout: no CRLF step), www synced, `rebuild-check.js` ok.
+
+Corrections (each proven on the shipped tree; the fixture keys carry the same text):
+
+| # | Contract / fixture key | Was | Now | Why |
+|---|---|---|---|---|
+| W0-C1 | R-TC-ACT; `TC_ACT.periods / periodsExplicit / states / asOf_h / links` (new keys, same numbers) | "a step linked to a closed testlog period (`t1` set and `t1 ≤ asOf_h`) is done with `d = t1 − t0`; the period open at `asOf_h` gives `e`" | period i is **done** when the next period (i+1, list order) has started by `asOf_h` (`t0_next ≤ asOf_h`), with `d = t0_next − t0_i`; the not-done period with `t0 ≤ asOf_h` is **open** (`e = asOf_h − t0`); `t0 > asOf_h` → future; `t1` is never used as an end; `asOf_h` defaults to the last reading's `t`; a typed `actual_h` still wins | the shipped `WTS_testlog.periods(rows, opts)` (also `WTS_state.testlog.periods` on the page) gives `t1` = the time of the period's **last reading**, never null, also for the last period: the fixture readings (hourly 0–45 h, open at 9, close at 33) segment into C1 0–8, F1 9–32, B1 33–45 (X55-4). The drafted rule would give 8 h and 23 h for C1 / F1 and close the running shut-in (`done:12`). The new rule gives the frozen states (C1 9 h, F1 24 h, B1 open 12 h) from both the shipped list and an explicit `opts.periods` list (`t1: null` stays null), so every TC_ACT number stands. Also: `periods` needs the rows (`periods(rows, {setup})`), not `periods()`; the card reads `WTS_state.testlog.periods` on the testlog page (set by `calcTestLog`, cleared on a well change) — the design-tool mount has no actuals (U3 is a testlog story) |
+| W0-C2 | C55-2 "a well's place is the additive `parent` field, written through the 5.0 Wave-0 `WTS_wells.meta(id, patch)`"; new `HIER_STORE` | `parent` via `meta()` | `parent` on the `wts_wells` entry and `tree` in `wts_wells`, kept by `_readReg`, `_writeReg` and module `wells` `read` / `write` themselves (5.5/L2); `meta()` is not used for the hierarchy | **R55-C2 fails**: `meta()` writes the separate job key `wts_wells_meta` = `{<id>: {…}}` (the 5.0 `tz` table) and accepts any field name, so a `parent` written there never reaches `wts_wells`; and `_readReg` / `_writeReg` / module read / write rebuild each entry as `{id, name, created, modified}`, so a switch drops `parent` and `tree` (X55-5 on the frozen module = the H6 behaviour the fixture already states). C55-2's `tz? (5.0)` on the entry is likewise not where 5.0 keeps it (it is in `wts_wells_meta`) |
+| W0-C3 | C55-3 journal option; R55-C1; new `AUDIT_1.journalKey` | open: either the 5.0 key or a new `wts_audit_project` | **one journal**: `opts.journal` `'job'` and `'project'` both write `wts_audit_journal`; `wts_audit_project` is never created; the audit view needs no second tab | **R55-C1 false**: `wts_audit_journal` is already in 29-multiwell `JOB_KEYS` (5.0 put it there for this check), so `_isWellKey` is false; `wts_audit_project` would be a well key on the 5.3 tree (X55-5). L2 still adds the `opts.journal` option (accepted, validated, both values → the one key) so callers written to the plan work |
+| W0-C4 | C55-5 "Visibility timing" (R55-C11 fallback "exactly one `document` listener on `wts:autosaved`"); new `EXPLAIN_1.listeners` | one listener | four: `document` `wts:autosaved`, `document` `wts:job-done`, `window` `prism:fit-updated`, `window` `prism:dfit-updated`, each calling `syncHeader(current page)`; no other listener (X55-9) | **R55-C11**: `render()` runs `__restorePageState()` (synchronous, fires input + change) before the H3 line, so pages that calculate on render / restore have their results at H3 (wellkill, testlog, flareghg, wellperf measured); pages that calculate on a button (aga3, choke, sep) have none, and their results come with a click, which schedules the page autosave → `wts:autosaved` 300 ms later (measured). A Build-up analyse also ends in `wts:autosaved` (its result flushes the page record) and then `wts:job-done` (measured). A **PRiSM Analyse fires no `wts:autosaved`**: listening on both `document` and `window`, the only event measured after Analyse is `window` `prism:fit-updated` (33-pta-core `_dispatch` → `G.dispatchEvent`; ≈ 1 s wall in the harness; X55-9 runs it). Results of Well Performance jobs, Well Dynamics runs and a DFIT analyse end with the 5.1 C51-6 `document` `wts:job-done` (emitters in the four sources, X55-9; run live by `autoreport.test.js`); DFIT picks / overrides fire `window` `prism:dfit-updated` (59 `_emit` → `G.dispatchEvent`; not observed live at Wave 0, source only). With one listener the main providers' button would stay hidden after Analyse / a job |
+
+Re-checks R55-C1 … C12 on the 5.3 tree:
+
+| Re-check | Result | Consequence for the lanes |
+|---|---|---|
+| R55-C1 | `_isWellKey('wts_audit_journal')` = **false** (in `JOB_KEYS` since 5.0, comment "R55-C1"); `wts_audit_project` = true | W0-C3: one job-level journal |
+| R55-C2 | **Fails** (W0-C2) | 5.5/L2 extends the four registry functions; H1 / H3 / H6 as frozen |
+| R55-C3 | **Pass.** `testlog` is a route (Well Test & Flowlines row 7) with ① Set-up, the tolerances card, ② Readings, `#tl_res` (③ periods, ④ clean-up, ⑤ checks) and the ⑥ Hand-offs card (`.rp-skip`) last inside `#tl_root`; the mount point for ⑦ is after ⑥, before `#tl_root` closes. `calcRegistry.testlog.status()` exists (returns state / text / next) | step ⑦ on testlog through `G.WTS_testlog_ext` (5.5/L1); actuals per W0-C1 |
+| R55-C4 | **Pass.** Result container `#prism_dz_res`, footer row `#prism_dz_foot` (Keep for the report, Clear); `PRiSM_design.plan()` periods `{kind, dur_h, q, objectivesMet, t_rinv_h, rinv_ft}`, objectives `{kind, t_h, met, P10_h, P50_h, P90_h, method, verified, notReached, …}` (X55-6). On the L3 test spec the shut-in's governing objective is `dpResolve` (P50 193 h for a 48 h period): R-TC-PLAN uses its ratios as frozen | "Cost this programme" goes into `#prism_dz_foot` |
+| R55-C5 | `append(entry)` takes one argument and refuses unknown kinds (`UNKNOWN_KIND`); `list()` takes none; `KINDS` = the six 5.0 kinds | 5.5/L2 adds kinds `well` / `batch` / `estimate`, `opts.journal` (W0-C3) and the `list({kind})` filter as planned; L1 / L3 handle `UNKNOWN_KIND` until L2 merges |
+| R55-C6 | Better than the fallback: `WTS_buildup.page.state()` returns the page state `{analysis, review, signoff, …}` (the review already run with the page's evidence index); `WTS_buildup.review.run / check / ask / sha256` are public; `check(obj, analysis, idx?, ctx?)` builds the index itself when none is given; `ask` sets the withheld template verbatim (`EXPLAIN_1.buildupWithheldText`) | the provider reads `page.state().analysis` / `.review`, runs `review.check({values}, analysis)` per finding; `WTS_state.buildup` summary only when no page state |
+| R55-C7 | **Pass.** `WTS_runSnap.sha256`, `WTS_xlsx.build / exportPage / fromReportModel`, `WTS_zip` exist; `PRiSM_autoInterp.canon` exists | hashes through `WTS_runSnap.sha256` + `canon(x, 'inputs')`; the workbook button shows |
+| R55-C8 | **No registration API**: the palette `ACTIONS` is a closed `const` list in `v5-shell-host-patch.js` (frozen in `_v5-l8-shapes.js`); `WTS_shell` exposes `ACTIONS` ids only | no palette action in 5.5 |
+| R55-C9 | The three anchors occur once in the fully patched host, but they are **not** "touched by no earlier patch": all three are text that `help-host-patch.js` H3 itself writes; no later patch (wts, v5-report, v5-shell, v5-calc, v51-xlsx, v51-tpl, v53) has them in its find / replace text (V55P1). Consequence: with v55 applied, help H3 can be reversed only after v55 (`unpatchedHtml(['help', 'v55'])` works, `unpatchedHtml(['help'])` alone does not; no test reverses help today). The H3 sync line sits in `render()` (not `nav()`), after `__restorePageState()` and before the `h2oil:pagechange` event | anchors frozen in `v55-host-patch.js`; V55P1 / V55P3 |
+| R55-C10 | **Pass.** `collectPageReport(root, opts)` has `opts.charts === false` (skips canvas / SVG capture) | the generic provider may use the report walk with `{charts:false}` |
+| R55-C11 | See W0-C4 | four listeners |
+| R55-C12 | **Pass.** No `PRiSM_percentile` / `PRiSM_pct7` anywhere; 05's `_percentile(sorted, q)` is type 7 (l. 883; `_makeRng` l. 894, `G.PRiSM_rng` l. 2499 — the plan's l. 881 / 892 / 2497 moved by two lines) | 5.5/L1 adds `G.PRiSM_percentile` next to `G.PRiSM_rng` |
+
+Other observations for the lanes (no contract change):
+- Units (A3): `WTS_units.gasBasis.CATEGORIES` now also lists `gasPI` (+1, Build-up gas PI, 5.0) besides the eight the plan names; it is read at call time,
+  so no change. `pressureG` ids are `psig` / `kPa`, `gasRate` `MMSCFD` / `Mm3/d`; `convertCategory(1000, 'pressureG', 'metric', 'imperial')` =
+  145.0376807894691 exactly (= `API_UNIT_1.p_psig`).
+- The wells guide's `reviewedSrc` hashes the host `__renderWells` only, so the Wave-0 edit of 29 leaves it current; the testlog guide hashes
+  `49-calc-testlog.js` (5.5/L1 makes it stale; the integrator re-stamps it with the help text).
+- `WTS_wellsPageExt` extensions run inside `renderPage`, i.e. before the host restore; the Batch card has no autosaved control (`#mw_root` is
+  `data-no-persist`).
+
+Help budget (§5.5-8, measured on the 5.3 tip; no cap changed at Wave 0):
+- Text: 401,527 B raw of the 401.53 kB `SUM_CAP` (**3 B left**), 139,391 B gzip of 139.4 kB (9 B left). Per file: welltest 42,237 / 42,240 (3 left),
+  overview 9,997 / 10,000 (3), start 25,184 / 25,190 (6). So under OD55-1 the integrator raises `SUM_CAP` / `GZIP_CAP` and the three per-file caps by
+  exactly the measured need of the written text (plan +2.3 kB raw / +1.1 kB gzip).
+- Per-guide serialised caps (6 kB each): `testlog` 2,062 B, `wells` 1,390 B (`JSON.stringify` of `WTS_help.load().guides[route]`, the cap test's
+  measure) — both have room for the §5.5-8 additions (≈ 1.16 / 0.68 kB raw).
+- Images: 8,208,714 B in 227 shots of the 8.27 MB cap; 5.5 takes no shot. Shots that may go stale: the `wells` page shots once the Fields and pads
+  / Batch cards exist, and any header shot once `#pgExplainBtn` can show (hidden when there is nothing to explain).
+
+Gates at Wave 0:
+- `node --check` of the extracted main script; smoke **363 / 363** (the 5.0 stub warning lists the five 5.5 stubs); `rebuild-check.js` ok.
+- `accept-test --sources` (one process at a time, 4096 MB; help-content 6144 MB): v55-shapes 9 / 9, v55-patch 3 / 3, v5-shapes 10 / 10, v5-names 1 / 1,
+  v5-patches 6 / 6, v53-patch 3 / 3; regressions platform-multiwell 12, v53-scope 3, store-project 5, calc-registry 6, audit 6, sidebar-nav 9, int-v51 7,
+  int-v51r 9, int-v52 5, v53-shapes 6, v53-names 1, platform-export 6, acct-cloud 27, testlog-page 11, prism-design 10, methods-register 6,
+  help-content 8 — all green; v55-shapes, v55-patch and v5-shapes also green with `--html`. `int-v5` 4 / 5: IV1 ("no Wave-0 stub left") is **red by
+  design** until all three 5.5 lanes merge (release gate).
+- Hash pins: V5S1 (5.0), V5S6 (5.1), V5S8 (5.2), V5S9 (5.3) unchanged; V5S10 (5.5) new; every other frozen fixture untouched (`git diff --name-only
+  42d1cb5` lists no file under `tests/_wp-v42/`, `tests/_wts-*`, `tests/_v5-l*`, `tests/_v5x-5[1-4]*`, `tests/_v53-frozen/` or the other frozen fixtures).
+- Not run at Wave 0 (integrator gates): the full `accept-test --html --integration`, `wellperf-validate`, `welldyn-validate`, `dfit-validate --quick`,
+  `help-shots --check`, `gui-sweep`, `ux-layout-check`, `wts3d-test`, `wts-calc-golden`, server tests (no server change).
+
+##### 5.5/L1 — Time & cost (lane, 2026-12-10, branch `v55/L1` from `v55/w0`)
+
+Built as planned (§5.5-6 5.5/L1, C55-1 with W0-C1); OD55-1 … OD55-10 at their defaults; fixture `v5x-55-2` untouched (V5S10 / X55-1 green).
+- **`05-regression.js`** (phase 3+4): one line, `G.PRiSM_percentile = function (sorted, q) { return _percentile(sorted, q); }` next to `G.PRiSM_rng`
+  (R55-C12: no other name existed). The LM bootstrap is unchanged: TCE6 runs `PRiSM_bootstrap` in this build and in a build with the 5.3 tag file
+  (`42d1cb5`) and compares the ci / percentiles as text (identical). The smoke check "`PRiSM_percentile` is a function" stays with the integrator.
+- **`49-calc-testcost.js`** (`WTS_testcost` 1.0.0, replaces the Wave-0 stub, leaves `__V5_STUBS`): `estimate`, `compare`, `fromPlan`, `actualsFrom`,
+  `rules`, `tri`, `triCdf`, `pct` plus the test helper `triMeanAbove`; `window.WTS_testcost_compute(input) = estimate(input.prog, {keepSamples, asOf_h})`
+  (C55-4: `allowSmallN` and `actuals` are not taken from files). Six register rows (`testcost.costModel`, `.triangular`, `.independence`,
+  `.planSpread`, `.percentile`, `.rules.example-1`), all `assumption`, `isDefault:false`, none verified (D17).
+- **`49-calc-testcost-ui.js`** (`WTS_testcostUi` 1.0.0 `mount / fromPlan / read / estimateNow / reportBlocks / hasEstimate / state`): the card "⑦
+  Programme & cost" (ids `tc_*`, root `#tc_root` `data-no-persist`), closed + `.rp-skip` / `data-rp-nosnap` until a `wts_testcost` key exists or the
+  user presses Open; concept tabs (≤ 4: add / copy / delete, name in the card), steps table (kind, label, lo / ml / hi with the units-layer `time`
+  label, source chip, test period select + typed actual on the testlog host, per hour, fixed), resources table, samples / seed / correlation, rule
+  set select, From the test design (the kept PRiSM plan), From the rule set, Save durations as my rule set (`wtspref_testcost_rules`, ≤ 10 / 20 kB),
+  Estimate, Record estimate; results `#tc_res` (estimate box, cost to date / EAC box, by step, by resource, S-curve canvas, comparison + "row cheaper
+  than column" matrix, Notes). Text inputs parsed with `WTS_numFormat.parse` (decimal comma). Re-paints on `wts:number-format-changed` /
+  `wts:unit-system-changed`; re-estimates on `wts:testlog-changed` only when its actuals change; on a well / project change the card on screen
+  re-reads storage at once (also a rename or switch without a page re-render). Every change of the programme drops the shown estimate (result box,
+  `WTS_state.testcost`, the status text) until Estimate; Record always estimates the programme it records. The action rows are `.rp-skip` but not
+  `data-rp-nosnap`, so the Quick Report page snapshot taken after Estimate carries the estimate; the closed card keeps both.
+- **`49-calc-testlog.js`**: `G.WTS_testlog_ext` (array, kept if set) and `_mountExt(root)` after `calcTestLog()` at the end of `render` (own
+  `<div data-tl-ext="<id>">` after ⑥ inside `#tl_root`, ascending `order`, a throwing extension logged); `status()` = the 5.0 status plus
+  ` · <ext text>` (≤ 80) when an extension returns one — the card returns "cost P50 …" only once it has a stored programme and an estimate.
+- **`39-prism-design.js`**: `#prism_dz_cost` "Cost this programme" in `#prism_dz_foot` (R55-C4), enabled with Keep after a run, calls
+  `WTS_testcostUi.fromPlan(lastPlan)` (confirm when the active concept has user steps; writes `wts_testcost`; `WTS_nav('testlog')`, the card opens with
+  a one-time message); `PRiSM_reportSectionsExtra` entry `{id:'testcost', title:'Test programme cost', order:81}` (when a stored programme estimates).
+
+Numbers (engine, n 4,000, seed 1, vs §5.5-5): TC-ML-A 93 h / **175,587.5**; TC-MEAN-A 102.2667 h / 187,892.78; σ 7.05707 h / 9,689.676; TC-TRI-1
+13.101021; TC-CORR-MC 84.3291 / 100.4743 / 122.3797 h, 163,991.35 / 185,509.64 / 214,681.84 (mean 187,575.11); TC-S1 111.3446 h / 200,884.58; TC-N5
+173,358.85 / 180,655.75 / 203,746.47 (times 91.3959 / 97.2735 / 113.5667); TC-MC-A 93.571 / 101.763 / 111.358 h, 176,043.17 / 187,252.09 / 200,456.60
+(mean 187,761.13); TC-MC-B 175,090.26 / 185,817.65 / 197,868.62; TC-CMP rank B 1, dP50 −1,434.44, pCheaper 0.77675 / 0.22325 (3,107 of 4,000);
+TC-CMP-UNEQ C 163,613.19 / 174,921.75 / 188,014.45, pCheaper 1 / 0, STEPS_DIFFER; TC-ACT states as frozen from both period lists, cost to date
+**107,200**, EAC 179,187.5 / 185,426.11; TC-ACT-MOB 107,200 / 181,187.5; TC-PLAN-1 steps = FIX-TC-A, governing radial / rinv, 9 / 10 / 13 and
+9 / 12 / 18 — every pin within the fixture tolerance (most to the last printed digit).
+
+Deviations from the plan text (shipped code / honest closest):
+- **σ** is the exact value, not a sample statistic: Σ c_j² var_j for independent durations (TC-SD-A 7.0571 h at 1e-3 is out of reach of a sample σ
+  at n 4,000, standard error ≈ 0.08 h); for `corr:'full'` the comonotonic variance by a 4,096-point midpoint quadrature over u (TCE3 checks it with an
+  independent Simpson). It is still null under NO_RNG, as the frozen rule says.
+- **EAC** `ml` uses the mode of the open step's truncated triangle, max(ml, e) (e ≥ hi → e), and `mean` the conditional mean E[d | d ≥ e] in closed
+  form (the fixture has e below lo, where both equal the plain values). `eac` also carries an additive `time_h {ml, mean, P10, P50, P90}`.
+- **Typed actuals without a period list**: a typed `actual_h` alone makes `toDate` / `eac` non-null (the step is done); an unlinked step with no
+  actual is `future` (its sampled duration), also when a later step has started.
+- Additive codes **NO_STEPS** (empty programme / no concept) and **BAD_ID** (step / resource id outside `^s\d{1,3}$` / `^r\d{1,3}$` or used twice);
+  errors and warnings are `{code, msg}` and a failed result carries `code` = the first error.
+- `compare` warns STEPS_DIFFER when the step counts **or the kind sequences** differ; without the generator it ranks by the mean, `pCheaper` null.
+- `fromPlan` clamps an inconsistent objective (P10 above P50) to lo ≤ ml ≤ hi, skips a period without a positive duration (PLAN_NO_P50 warning, NO_PLAN
+  when none is left), returns an additive `governing[]`, labels the steps Rig-up / Clean-up / Flow n / Shut-in n / Sampling / Rig-down, and adds the
+  rule set's resource names (rate 0, first to last step) only when the concept has no resources.
+- The S-curve is the cumulative cost at the **most-likely durations** (mobilisation at a resource's first step, fixed costs at the step start,
+  demobilisation at the end): a "cumulative P50" is not additive over steps. The rule-set editor is the steps table plus "Save durations as my rule
+  set" (no separate editor).
+- Record estimate: `WTS_audit.append({kind:'estimate', route, text}, {journal:'project'})`; the 5.0 journal answers UNKNOWN_KIND until 5.5/L2 merges,
+  so the card says "recorded in the card only" (TCU7 tests both answers); `hash16` = `WTS_runSnap.sha256(canon(prog, 'inputs'))` first 16 hex.
+- "From the test design" asks before replacing steps that are the user's: `src:'user'`, or any step with a period link, a typed actual, a cost per
+  hour or a fixed cost (the plan said "user steps"; typed money on plan / rule steps counts too).
+
+Tests (36; each fails on `v55/w0` — checked by putting the five owned sources back to the base and running the three files: 34 / 34 red, and
+TCU10 / TCU11 red on the stub and on this lane's first card build): `testcost-engine` TCE1–TCE16, `testcost-plan` TCP1–TCP9, `testcost-ui` TCU1–TCU11 (TCU8 compares the testlog report model and `status()` with a
+build that carries the Wave-0 stub of the card, `a110fd3`).
+
+Gates (this branch; one process at a time, 4096 MB, help 6144 MB):
+- Rounds phase 3+4, 8 and 9 rebuilt (LF), www synced; `node --check` of the extracted main script ok; smoke **363 / 363**; `rebuild-check.js` ok.
+- `--html --integration` (and `--sources` for the lane files, testlog-page, prism-design): the three lane files 36 / 36; testlog-engine 10, testlog-handoff 5, testlog-page 11, testlog-report 3, prism-design 10;
+  phase 3+4 / bootstrap users wp2-regression 20, async-identity 9, prism-refs 7, dfit-hooks 14, wp3-interpretation 15, wp12-rta-dca 20, wp9-report
+  18, wcd-engine 8; v55-shapes 9 (X55-8 on the built branch for the two L1 namespaces), v55-patch 3, v5-shapes 10, v5-names 1, v5-patches 6,
+  methods-register 6, calc-registry 6, audit 6, store-project 5, platform-multiwell 12, sidebar-nav 9, int-v51 7, int-v52 5, v53-shapes 6 — all green.
+- Expected red, left to the integrator: `int-v5` IV1 (stubs `WTS_calcApi`, `WTS_batchUi`, `WTS_explain` until L3 merges); `help-content` 7 / 8 —
+  the testlog guide's `reviewedSrc` is stale (49-calc-testlog.js changed, as the Wave-0 record foresaw) and the guide must list or `notDocumented`
+  the card's controls (first reported: `#tc_open`) — help files are the integrator's (OD55-1 text).
+- Budgets (vm harness): estimate n 4,000 × 40 steps 36 ms, compare of 4 concepts 112 ms, testlog render with the open card and an estimate 27 ms
+  (Chromium budgets 60 / 250 / 100 ms not measured in a browser here).
+
+##### 5.5/L2 — Hierarchy + per-event audit (lane, 2026-12-10, branch `v55/L2` from `v55/w0`)
+
+Files: `prism-build/29-multiwell.js`, `prism-build/49-calc-audit.js` (owned); new tests `wells-tree.test.js` (WT1–WT10), `wells-audit.test.js`
+(WA1–WA7), `wells-compat.test.js` (WC1–WC4); one edit outside the lane list: `tests/audit.test.js` AJ3 (a 5.0 test that asserted `well` / `batch` /
+`estimate` are refused — the planned C55-3 change; it now refuses `wells` / `batches` / `cost` / '' / 'SAVE' and WA3 asserts the new kinds are
+accepted). Rounds 6 and 9 rebuilt, www synced, smoke 363 / 363, `rebuild-check` ok. Fixture, frozen copy, help, RELEASE_NOTES untouched.
+
+Built (C55-2, C55-3 as corrected by W0-C2 / W0-C3):
+- Storage (HIER_STORE): `parent` on the `wts_wells` entry and `tree` = `{next:{f,p}, nodes:[{id, kind, name, parent}]}` on the registry, kept by
+  `_readReg`, `_writeReg` and module `wells` read / write (appended after the 5.3 keys, written only when set — H1 / H2). `_cleanTree` validates ids /
+  kinds / names / pad parents and the 50 / 200 caps and raises `next` to at least max existing number + 1 (H5, also for a hand-edited `next` below the
+  ids in use). After the last node is removed `tree` stays as `{next, nodes:[]}` (no id reuse), and `tree().empty` is true.
+- API: `tree()`, `addNode` (errors `name` / `parent` / `too many`, plus **`kind`** for an unknown kind and `quota` for a refused write — not in the
+  frozen union; recorded), `renameNode`, `removeNode` (H4), `move`, `siblings`, `groupByClientField`; `list()` rows gain `parent` / `pad` / `field`
+  only when the parent resolves (H3); `table()` gains `groups` (labels per well) only when a node exists; `wts:well-changed` detail gains `action`.
+- UI: switcher `<optgroup>`s ("Alpha", "Alpha · Pad 1", field-less "Pad 2", then "Other wells"; empty groups left out; flat without nodes); the
+  "Fields and pads" card on `wells` before the Notes card, `rp-skip` (a management card: the page report of a flat project stays equal to 5.3, WC1);
+  the grouping reaches reports through a "Field / pad" row — the first **body** row of the Key results table and of the comparison snapshot (the
+  host report walker takes the last `<thead>` row as the column heads and keeps body rows, so the well names stay the heads; WT9 checks the page
+  report model). The card's pad-field
+  select has no id (`data-mw-pad-field`), so the help page-control check stays green until the integrator documents the card (OD55-1).
+- Audit: kinds appended (`KINDS` = the six 5.0 kinds, then `well`, `batch`, `estimate`), `append(entry, opts)` with `opts.journal` 'job' (default) /
+  'project' → the one key (`JOURNALS`), any other value `BAD_JOURNAL` (nothing stored), `list({kind, journal})`, `VERSION` 1.1.0; no second key and no
+  second view tab (W0-C3). Entries are written by 29 at call time (`G.WTS_audit`, guarded; a refusing 5.0 journal never fails the action) only after
+  the registry write succeeded; route `wells`; names shortened to 40 characters inside the templates so every id survives the 200-character cap.
+
+Decisions where the plan left room (tested):
+- H3: a dangling `parent` is kept by `_readReg` / `_writeReg` (switches and project open rewrite nothing) and dropped by the next hierarchy change
+  (`move`, node add / rename / remove, grouping); module `write` adds one `loadWarnings` string per such well ("<name>: field / pad <id> not found —
+  shown as unassigned"), after the 5.3 "storage full — not loaded" warning so that console text stays true (WT2).
+- H7: a new well inherits the active well's pad only (an active well placed directly in a field → the new well is unassigned); a duplicate keeps the
+  source's pad or field (WT4).
+- H8: applied on `move` only (the active well's `WTS_state.clientInfo.fieldName`, set only by an older file's in-memory copy, follows too); a move to unassigned or to a field-less pad leaves `ci.field` alone; `renameNode` does not touch `ci.field`; the parked
+  well's copy is read and written through `_blob` / `_writeBlob` (store-aware) and a parked move is refused while the store is loading (WT5).
+- `siblings`: the pad's other wells; for a well placed directly in a field, every other well of that field (direct or on its pads); else [].
+- `groupByClientField`: unassigned wells only (placed wells stay), an existing field of the same name (ignoring case) is reused, idempotent; journal
+  = one entry per new field + one summary entry (WT7, WA5).
+- The automatic "Well N" → Client & Well Info name is journalled like a rename (no event, as in 5.3; WA7).
+- Actions journalled: create, duplicate, rename, delete, move, node add / rename / remove, copy inputs, grouping (WA5); switches, project open and the
+  rollback path are not (OD55-4; WA4: two switches leave the journal byte-equal).
+
+Numbers against the fixture (all exact): HIER_1 `tree()` deep-equal, `siblings('w1')` = ['w2'], `removeNode('p1')` moved 2 → parent f1, next pad
+`p2`, `tree.next.p` 3, H6 after the frozen 5.3 switch: 3 wells, `tree` false, every blob and each well's flare input kept (WC3); AUDIT_1 kinds
+['well' ×4], seq 1–4, verify ok, entry 4 "Well 'B-2 renamed' (w2) moved to field 'Alpha' (f1)", edited entry 3 → brokenAt 3, fold 520 → 500 + one
+summary ending at seq 20 (counts.well 20), a switch adds 0 entries, journal key `wts_audit_journal` (no `wts_audit_project`).
+
+Deviations / findings (for the integrator and the owner):
+- **Cloud history does not carry the grouping** (contradicts "the cloud history carries the new keys"): W0-C2 put `tree` / `parent` inside the
+  `wells` module, and the 5.0 cloud split (`67-cloud-sync.js` `split`, an ACCT file outside this lane) keeps `{id, name, created}` per well and its
+  `assemble` rebuilds the module without them. A cloud version therefore opens flat (like H6); the local registry and project files keep the
+  grouping; a flat project's vhash is equal under 5.5 and 5.3 (WC4, the lane gate), and a grouping-only change does not change the vhash (a linked
+  project looks saved). Only Open / history / revert apply a cloud payload, so nothing local is flattened by a Save. Minimal later fix (an accounts
+  change): carry `parent` in the core well list and `tree` in the core, restore both in `assemble`. The release note should say cloud versions open
+  without the fields and pads. Not fixed here (no ACCT edit in 5.5; no second store, 55-D5).
+- Pre-existing (5.0, not changed): 67's own `JOB_KEYS` lacks `wts_audit_journal`, so in a cloud version the journal rides in the active well's part;
+  opening a cloud version with another active well (`opts.activeWell`) leaves it in a parked blob where 29 never reads it back.
+- `wts:well-changed` now also fires for `move` / `tree` / `copy` (frozen C55-2). Listeners that treat it as "the well changed" react as they do to a
+  rename today: Well Dynamics discards a held run (49-calc-welldyn `gone`), Build-up Surveillance cancels a running analysis and resets its page memory
+  (49-calc-buildup), the Test Data Sheet drops its cached rows; they can ignore `detail.action` 'move' / 'tree' in a later release (owners of those files).
+- Each tree action on the card calls `renderPage`, which re-renders every `WTS_wellsPageExt` card: 5.5/L3's Batch card should keep its loaded file /
+  results outside its container (or accept a re-render) — for L3 and the integrator.
+- Well ids are still reused after a delete (`_newId` = max + 1, 5.3 rule), so "(w3)" in the journal can name two wells over time; the entries carry
+  the names, and node ids never repeat (H5).
+- Budgets: tree operations (vm harness, 11–12 wells) median addNode 1.03 ms / move 1.11 ms / tree() 0.05 ms / siblings 0.03 ms (WT10 asserts the
+  median of the four ≤ 5 ms); a well switch, interleaved A/B against the frozen 5.3 module (6 wells, 40 switches each): median 22.76 ms (5.5, flat) /
+  23.00 ms (5.3) / 23.34 ms (5.5, grouped) — ratios 0.989 / 1.015, inside ± 5 %.
+
+Gates (one process at a time, 4096 MB; help-content 6144 MB), `--html` after the rebuild: wells-tree 10 / 10, wells-audit 7 / 7, wells-compat 4 / 4,
+audit (incl. wells-audit) 13 / 13, platform-multiwell 12, platform-export 6, acct-cloud 27, store-project 5, v55-shapes 9, v5-shapes 10, v5-names 1,
+v55-patch 3, sidebar-nav 9, calc-registry 6, acct-host 31, acct-fuzz 1, buildup-page 32, buildup-store 13, report-v5 13, runsnap 12, verify 10,
+testlog-page 11, v5-w0-units 6, v53-scope 3, wcd-page 5, wellperf-review 24, autoreport 8, int-v51 7, help-content 8, help-page 11,
+acct-lswrite-scan 2, calc-g5 19, fmt-f47 8, modbus-wellos 10, store-migrate 6, units-f47 12, units-sweep 8, v3-ux 16, v53-names 1, v53-shapes 6 — all green;
+int-v5 4 / 5 (IV1 red by design until all three lanes merge). Every new test fails on the `v55/w0` sources (21 / 21 run with the base 29 and audit).
+Not run: the full `--integration` suite, help-shots (the `wells` shots may be stale once the card shows — integrator), gui-sweep.
+##### Lane 5.5/L3 — Calculation API + Explain (2026-12-11, branch `v55/L3` from `v55/w0`)
+
+Delivered (§5.5-6 lane row): `49-calc-api.js` (`WTS_calcApi` 1.0.0, replaces the stub), `49-calc-batch-ui.js` (`WTS_batchUi`, pushes `{id:'batch',
+order:20}` into `WTS_wellsPageExt`), `49-calc-explain.js` (`WTS_explain` 1.0.0, keeps the stub's object and `queue`), `v55-host-patch.js` (`EDITS =
+PLANNED`, text unchanged), `docs/CASE-FORMAT.md`, `ios-styles.css` section 13 (`html.ios-app #wts_explain_dlg`), tests `calcapi-engine` CA1–CA11,
+`calcapi-batch` CB1–CB5, `explain` EX1–EX8 (24 against the plan's ≈ 30 — the same coverage, bundled; the 23 of the first run fail on `v55/w0`, checked by running them with the Wave-0 stubs restored, and EX8 needs the built `WTS_explain` too). Round 9
+rebuilt, www synced, `rebuild-check` ok. The host HTML is **not** patched with v55 on disk (as 5.3: the integrator runs `--apply`); the lane tests
+apply it in memory (`hostPatches: ['v55']`). No candidate engine added (§5.5-3: optional). No D17 row (§5.5-4: N/A).
+
+Numbers vs the fixture (all through `parse` + `runCase` on the shipped engines): API-GRAD-1 pBot **4,472** psig (tol 1e-9); API-UNIT-1 1,000 kPa →
+145.0376807894691 psig → pBot **4,617.037680789469** (tol 1e-6); API-EXPECT-1 `fails[0] = {path:'pBot', want:4472.5, got:4472, tol:0.1}`; API-BAD-UNIT
+`atm` → BAD_UNIT; API-GAS-BASIS `Mm3/d` → GAS_BASIS_UNIT (also sandLoading, heatingValue and a category added at run time with `gasStd: -1`);
+API-OBJ-1 flat c1 → BAD_FIELD, `y.c1:'x'` → BAD_FIELD on `y.c1`, example = the direct call; API-PARSE-1 each of the eight codes alone; API-ID-1
+deep-equal for the four loaded engines and equal to the page results on the page defaults (gradient / wellkill `WTS_state.*.result`, flareghg /
+h2sroe page state); API-HASH-1 equal hashes Imperial / point vs Metric / comma while the message texts differ.
+
+Deviations from the plan text (the shipped code wins):
+- **wellkill reads `i.rheo`** (5.3/L2 K3d) — not in the C55-4 table. It is in the schema as an optional `object` with `schema:'RHEO'` (checked by the
+  engine / `WTS_hydraulics`; absent = Newtonian), so API-SCHEMA holds both ways.
+- **Unit ids** are the units layer's: `densityLiquid` `lb/gal` / `kg/L` (the plan wrote ppg), `temperature` `F` / `C`, `pressure` `psi` / `kPa`.
+  A category whose two ids are the same (`%`, `hr`, `ppm`) takes the value unchanged.
+- **flareghg `y` sub-schema**: `COMP` is file-local in 43, so the API holds the 12 keys (`WTS_calcApi.FLARE_COMP`) and CA1 compares them with the
+  `COMP` array read from the source file (the plan's "generated from the engine's COMP list" is a source pin instead).
+- **Error objects** are `{code, path?, msg}`; an engine's string message gets code `ENGINE`; an engine that throws gives `ENGINE_ERROR` (one
+  run code added to the frozen list; nothing in the shipped engines throws on the fixtures). `ENGINES[k].version` is `'1'` (no engine module has a
+  VERSION) and `list()` reports `WTS_testcost.VERSION` once 5.5/L1 is loaded.
+- **Hash rule (A5 / 55-D8) made mechanical**: `hashes.outputs` takes numbers, booleans, null and identifier-like strings `^[A-Za-z0-9_.:-]{0,40}$`
+  only; every other string and the keys `errors`, `warnings`, `msg`, `text` are left out (CASE-FORMAT.md §5). A cancelled run adds `cancelled` /
+  `planned` to the results file; a finished one has exactly the C55-4 keys.
+- **testcost** is listed and answers MISSING_ENGINE until 5.5/L1 adds `WTS_testcost_compute` (CA6 / CA11 take both branches; CA1 checks the wrapper
+  reads only `input.prog` / `input.opts` once it exists). Its example has rates 0 (OD55-2).
+- **Explain generic path** reads the verdict lines and the Notes box of `#pgBody [id$="_res"]` from the DOM directly (R55-C10 fallback):
+  `collectPageReport` stamps `data-rp-note` on the page, so it is not called. `WTS_methods.list()` has no `usedBy` filter (5.1 record), so the
+  provider filters the rows itself; method badges are capped at 12 (provisional / assumption first, "N more … in Settings → Methods register") and
+  never count for X-HAS. The Notes box is a `caution` item. The Test Data Sheet provider also lists `WTS_state.testcost` warnings / label (5.5/L1).
+  The dialog is appended to `document.body` (outside `#pgBody`), and `syncHeader` with a new page closes it. No palette action (R55-C8).
+- **A PRiSM result = a fit** (`PRiSM_getLastFit()`): `PRiSM_interpretCurrentFit()` also interprets hand-set parameters without a fit, so the
+  interpretation items (and the button) appear only once a fit exists (EX1 asserts hidden with no data and with the sample before Analyse);
+  `st.interp` is read, `PRiSM_interpretCurrentFit` (pure) only when none is stored. The DFIT label note shows without a fit.
+- **Well Performance** items are the page's own `WTS_wp_check` result (`WTS_wellperf_page.state().chk`, kept by the last solve) plus
+  `WTS_state.wellperf.flags` — not a re-run of the check on `WTS_wp_model.read()`, which lacks the page scalars (EX8).
+- **X-HAS on button-calculated pages**: AGA-3 shows numbers without a verdict, Notes or warning, so its button stays hidden after Calculate
+  (method badges alone do not count); EX3 proves the `wts:autosaved` listener on Flare (hidden at the sync point and right after the click,
+  shown after the autosave).
+
+Gates (one process at a time, 4096 MB; help 6144 MB): smoke **363 / 363**; `node --check` of the extracted main script ok; `rebuild-check` ok;
+`--html`: calcapi-engine 11 / 11, calcapi-batch 5 / 5, explain 8 / 8, v55-shapes 9 / 9 (X55-8 takes the built branch for the three L3 namespaces),
+v55-patch 3 / 3, v5-patches 6 / 6, v5-names 1 / 1, calc-wellkill 8 / 8, calc-new3 7 / 7 and calc-new4 7 / 7 (flare / H2S), calc-p7-base 14 / 14,
+platform-multiwell 12 / 12, int-v51 7 / 7, int-v52 5 / 5, calc-registry 6 / 6, methods-register 6 / 6, sidebar-nav 9 / 9, help-page 11 / 11,
+help-guide-sync 6 / 6, acct-ios 10 / 10, cheminj-info 14 / 14, platform-reports 6 / 6, v3-ux 16 / 16, ios-native 5 / 5; `publish-site --check` ok.
+With v55 applied on disk temporarily (`--apply`, then `git checkout`): explain 8 / 8, v55-patch 3 / 3, help-page 11 / 11, help-content the same single
+failure as below (the header button is outside `#pgBody`, so it adds no help-control finding). **Red, for the integrator:** `help-content` 7 / 8 — the wells guide (48-calc-help-overview.js, integrator-owned, OD55-1)
+must document the Batch card controls `bt_file`, `bt_text`, `bt_validate`, `bt_run`, `bt_cancel`, `bt_example` (inputs[] or notDocumented);
+`int-v5` IV1 waits for 5.5/L1 (`__V5_STUBS` = WTS_testcost, WTS_testcostUi). Not run: help-shots (8192 MB, integrator), gui-sweep,
+ux-layout-check (no browser run in the lane).
+Budgets (vm harness, not Chromium): parse 500 cases ≈ 1.0 ms (budget 100), a gradient case ≈ 0.18 ms (1), `syncHeader` ≈ 0.8 ms (5),
+`build('wellkill')` ≈ 2.2 ms; `build('prism')` on the demo fit asserted < 300 ms in EX1 (Chromium budget 30 ms, not measured in a browser).
 
 ---
+
+##### Integration (integrator, 2026-12-10, branch `v55/int` from `42d1cb5`)
+- Merges: v55/w0, v55/L1 (db9eaff), v55/L2 (c0a04ec), v55/L3 (a2df1bb), all --no-ff; conflicts only in PROJECT-NOTES and this file (union, every lane
+  line checked present). Each lane source / test file equals its lane copy. Rounds 3+4 / 6 / 8 / 9 rebuilt (the merged combined files were already the
+  build), v55-host-patch --apply after the eight earlier patches (E1, E2 applied), www synced, LF.
+- Decisions: OD55-1 … OD55-10 at their defaults. Help caps raised by the measured need (OD55-1): welltest 42.24 → 42.87 kB, overview 10 → 10.57 kB, start
+  25.19 → 25.44 kB, SUM_CAP 401.53 → 402.98 kB (measured 402,978), GZIP_CAP 139.4 → 139.92 kB (139,917) — below the asked +2.3 / +1.1 kB; no new shot,
+  releasenotes / wells view shots re-taken for their fingerprint (images 8,211,530 B).
+- Deviation from the release summary (L2 finding, recorded, not fixed): cloud versions carry no fields / pads (the 5.0 cloud split keeps id / name /
+  created per well) — the release summary sentence is corrected above and a web-only release-note item says so. It sits outside the ACCT markers
+  (platform:'web', hidden in the app) so the account block hash is unchanged (sha384-bje9GPPG…, the 5.3 value; acct-hash.js). Also recorded, 5.0 and
+  unchanged: 67's own JOB_KEYS lacks wts_audit_journal, so a cloud version carries the journal inside the active well's part.
+- Seams found and fixed: calcapi-batch CB2 (a run now writes its one batch journal entry), acct-lswrite-scan (testcost-ui fallback), units-f47 UA10
+  (the Batch run Format view names imperial and metric unit ids on wells, by design); GUI sweep: Batch Cancel displayed while idle (.btn overrides
+  [hidden]) and Example case file inert before a run; the Explain dialog doubled a verdict line's mark. New tests int-v55 I55-1 … I55-6.
+- Gates (built HTML): smoke 364 (+ the PRiSM_percentile check); acceptance 3198 unique (3197 in the full run: 3186 passed, the rest fixed or run split —
+  help-shots.test.js 8 tests by name + help-shots.js --check alone at 8192 MB, owner memory decision); validators, golden, server 286/286, live bundle,
+  publish / guide / shots checks, ux-layout-check --web ok; wts-sim-perf pooled median 1.053–1.058 (gate 1.05; the 5.2 / 5.3 machine noise, no
+  simulator change); wts3d 147/149 (LF). Budgets in Chromium not measured beyond the GUI sweep (lanes measured the vm harness only).
 
 ## 4. Owner decisions (defaults the lanes build with)
 
