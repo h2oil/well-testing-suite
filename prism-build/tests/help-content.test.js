@@ -128,7 +128,7 @@ const CAPS = {
 // 5.4 (owner decision P-O1, docs/V5X-PLAN.md section 5.4 §12, §15 integration record: raise by the measured need, no shots): the wellperf
 // part "Well path plan" (production, measured 71,126) and the task "Plan a deviated well" (start, measured 25,854; the task limit 10–21 →
 // 10–22, Wave-0 flag); per-file caps to the measured sizes; SUM_CAP 402.98 → 405.06 kB (measured 405,057), GZIP_CAP 139.92 → 140.73 kB
-// (measured 140,722); serialised guide cap wellperf 23.9 → 25.5 kB (measured 26,107 B). The guide cap and the task limit are not named by
+// (measured 140,723 after the releasenotes shot re-take); serialised guide cap wellperf 23.9 → 25.5 kB (measured 26,107 B). The guide cap and the task limit are not named by
 // P-O1: raised by the measured need under the same default, owner sign-off pending (as O53-1). Images cap unchanged (8.27 MB).
 const SUM_CAP = 405.06 * KB, GZIP_CAP = 140.73 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
