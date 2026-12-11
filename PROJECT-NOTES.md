@@ -28,7 +28,7 @@ account block hash stays sha384-bje9GPPG… (unchanged from 5.3); no accounts co
   wells view shots re-taken (fingerprint), images 8,211,530 B of 8.27 MB.
 - Gates on the built HTML: node --check ok; smoke 364/364; accept-test --html --integration --workers 1 at 6144 MB: 3197 unique, 3186 passed in one run
   of 26.7 min, the 11 others fixed and re-run green (lswrite 1, UA10 1) or run split (help-shots.test.js 9: the in-test --check spawn ran out of heap,
-  owner decision on memory: 8 tests by name at 6144 MB 8/8 + help-shots.js --check alone at 8192 MB ok); 3198 unique with I55-6; wellperf-validate
+  owner decision on memory: 8 tests by name at 6144 MB 8/8 + help-shots.js --check alone at 8192 MB ok); re-run on the final head (4091ff2): 3198 unique, 3189 passed in 26.2 min, the 9 help-shots tests run split again (8/8 + --check ok); wellperf-validate
   D17 PASS, 62/62, every E budget ok; welldyn-validate D17 PASS, G1–G7, 24/24; dfit-validate --quick ok; wts-calc-golden --check --time ok (2.94 / 2.88);
   wts-sim-perf pooled median 1.058 / 1.053 on two runs (gate 1.05; minima 1.030; both 1.52, ck2 1.02, cushion 1.09, line 0.96, surge 1.01 — the same
   machine noise as 5.2 / 5.3, no simulator file changed); wts3d-test 147/149 (LF); help-shots --check ok; build-user-guide --check ok; publish-site
