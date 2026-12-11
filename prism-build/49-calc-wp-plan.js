@@ -575,7 +575,7 @@
     // a Job (one offset well per step) for long lists: step() / done() / progress() / result() / cancel(), like WTS_wp_batch.job
     function job(o) {
         o = o || {};
-        var st = { i: 0, done: false, rows: [], res: null, warnings: [] }, ref = o.ref, offs = o.offsets;
+        var st = { i: 0, done: false, cancelled: false, rows: [], res: null, warnings: [] }, ref = o.ref, offs = o.offsets;
         if (!ref) { var M = o.M || (G.WTS_wp_model && typeof G.WTS_wp_model.read === 'function' ? G.WTS_wp_model.read() : null); ref = M ? reference(M, { D: o.D }) : null; }
         if (!ref || ref.ok === false) return { ok: false, code: (ref && ref.code) || 'NO_REFERENCE', step: function () { return { done: true, progress: 1 }; }, done: function () { return true; }, progress: function () { return 1; },
                                                result: function () { return ref || _fail('NO_REFERENCE', 'no reference well'); }, cancel: function () { } };
@@ -599,8 +599,8 @@
             },
             done: function () { return st.done; },
             progress: function () { return st.done ? 1 : st.i / Math.max(1, offs.length); },
-            result: function () { return st.done ? finish() : null; },
-            cancel: function () { st.done = true; st.res = null; st.rows = []; }
+            result: function () { return st.done && !st.cancelled ? finish() : null; },
+            cancel: function () { st.cancelled = true; st.done = true; st.res = null; st.rows = []; }
         };
     }
 
