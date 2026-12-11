@@ -46,7 +46,7 @@
     "lineheat": "res-d 987 416 7e6d3aaa,view-d 1280 800 afd8cd76,view-p 780 1688 8fe28506",
     "liquidline": "res-d 454 206 3bc50baa,view-d 1280 800 a6457a7e,view-p 780 1688 5ab76d07",
     "mcfshr": "view-d 1280 800 bb6bcffd,view-p 780 1688 da371b4e",
-    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 f7d69f9e,view-d 1280 800 774574ce,view-p 780 1688 f1b69780",
+    "modbus": "devs-d 945 82 f148fc08,sum-d 982 255 f7d69f9e,view-d 1280 800 34d56039,view-p 780 1688 96ea5cb2",
     "oilgas": "gas-d 491 492 c67003c7,res-d 491 395 eaced952,view-d 1280 800 7b5e57a7,view-p 780 1688 ef3b2bfc",
     "oilipr": "points-d 491 416 6270bf57,res-d 491 576 72056cac,view-d 1280 800 03494351,view-p 780 1688 7e148a8c",
     "orifice": "res-d 491 325 bc63aa00,tbl-d 456 306 aec54993,view-d 1280 800 a6fc7dd8,view-p 780 1688 9b9521a4",
@@ -80,7 +80,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 227;
-  M.bytes = 8207146;   // total size of the image files (the offline download label)
+  M.bytes = 8208192;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

@@ -25,6 +25,8 @@ if (!M.createClient) return;     // core missing — nothing to extend
 var STORE_KEY = 'wts_modbus_config';
 var TRANSPORTS = { sim: 'Built-in simulator (virtual slave)', ws: 'Modbus TCP via WebSocket bridge', serial: 'Modbus RTU via Web Serial', ios: 'Modbus TCP (iOS app, native)' };
 var POLL_MIN = 100, POLL_MAX = 60000;
+// 5.6.1: simulator profiles beside the shared virtual slave (61-modbus-surge.js registers 'surgeGauge'): name → factory()
+var SIM_PROFILES = M.SIM_PROFILES = M.SIM_PROFILES || {};
 
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
 function num(x, d) { var v = (x === '' || x == null) ? NaN : +x; return isFinite(v) ? v : d; }
@@ -130,6 +132,9 @@ var UNITS = {
         [['t/d', 'tonne/d', 'te/d', 't/day'], 1000 / 0.45359237 / 24, 0]] },
     percent: { canon: '%', defs: [[['%', 'pct', 'percent'], 1, 0], [['fraction', 'frac', '0-1'], 100, 0]] },
     choke: { canon: '1/64 in', defs: [[['1/64 in', '1/64in', '/64', '64ths', '64th'], 1, 0], [['in', 'inch'], 64, 0], [['mm'], 64 / 25.4, 0]] },
+    // 5.6.1 (Surge tank template): a liquid LEVEL in length units (gauge tank dip) — canonical inches. 'in' / 'mm' are also
+    // choke spellings, so a tag in those units names two categories and stays as recorded unless a caller gives the category.
+    level: { canon: 'in', defs: [[['in', 'inch', 'inches', '"'], 1, 0], [['mm'], 1 / 25.4, 0], [['cm'], 1 / 2.54, 0], [['m'], 1 / 0.0254, 0], [['ft'], 12, 0]] },
     bool: { canon: '', defs: [[[''], 1, 0]] }
 };
 function normUnit(u) {
@@ -499,6 +504,9 @@ function normalizeConfig(raw) {
         d.parity = /^(none|even|odd)$/.test(d0.parity) ? d0.parity : 'even';
         d.dataBits = +d0.dataBits === 7 ? 7 : 8;
         d.stopBits = +d0.stopBits === 2 ? 2 : 1;
+        // 5.6.1: the built-in simulator profile of a 'sim' device ('' = the shared virtual slave); written only when set,
+        // so a stored config that never used it stays byte-identical
+        if (typeof d0.simProfile === 'string' && SIM_PROFILES[d0.simProfile]) d.simProfile = d0.simProfile;
         if ((d.transport === 'ws' || d.transport === 'ios') && !d.host) errors.push(d.name + ': host / IP address is required');
         if (d.transport === 'serial' && (d.unit < 1 || d.unit > 247)) errors.push(d.name + ': RTU unit id must be 1-247');
         c.devices.push(d);
@@ -809,8 +817,9 @@ function totLoad() {
     try { o = s ? JSON.parse(s.getItem(TOT_KEY) || 'null') : null; } catch (e) { o = null; }
     if (o && typeof o === 'object') Object.keys(o).forEach(function (k) {
         var x = o[k];
-        if (x && isNum(x.vol) && TOT_CAT[x.cat]) _tot[k] = { key: k, name: str(x.name || k, 60), cat: x.cat, vol: x.vol, since: isNum(x.since) ? x.since : null,
+        if (x && isNum(x.vol) && TOT_CAT[x.cat]) { _tot[k] = { key: k, name: str(x.name || k, 60), cat: x.cat, vol: x.vol, since: isNum(x.since) ? x.since : null,
             lastT: isNum(x.lastT) ? x.lastT : null, lastV: null, gaps: isNum(x.gaps) ? x.gaps : 0, gapMs: isNum(x.gapMs) ? x.gapMs : 0, n: isNum(x.n) ? x.n : 0 };
+            if (x.mode === 'trap') _tot[k].mode = 'trap'; }
     });
     return _tot;
 }
@@ -819,19 +828,21 @@ function totSave(force) {
     if (!force && tn - _totSaved < TOT_SAVE_MS) return false;
     _totSaved = tn;
     var o = {};
-    Object.keys(T).forEach(function (k) { var x = T[k]; o[k] = { name: x.name, cat: x.cat, vol: x.vol, since: x.since, lastT: x.lastT, gaps: x.gaps, gapMs: x.gapMs, n: x.n }; });
+    Object.keys(T).forEach(function (k) { var x = T[k]; o[k] = { name: x.name, cat: x.cat, vol: x.vol, since: x.since, lastT: x.lastT, gaps: x.gaps, gapMs: x.gapMs, n: x.n }; if (x.mode === 'trap') o[k].mode = 'trap'; });
     try { lsWrite(TOT_KEY, JSON.stringify(o)); } catch (e) { return false; }
     return true;
 }
-// totAdd(key, name, rateCat, t, rateCanon|null (bad / stale), holdMs) → the totalizer
-function totAdd(key, name, cat, t, v, holdMs) {
+// totAdd(key, name, rateCat, t, rateCanon|null (bad / stale), holdMs, mode) → the totalizer
+// 5.6.1: mode 'trap' (a calculated rate, e.g. the Surge tank gas skid) integrates the trapezoid (earlier + this rate) / 2 over
+// the interval instead of the step-hold; the mode is kept with the totalizer and saved only when 'trap'.
+function totAdd(key, name, cat, t, v, holdMs, mode) {
     if (!TOT_CAT[cat] || !isNum(t)) return null;
     var T = totLoad(), x = T[key];
-    if (!x || x.cat !== cat) x = T[key] = { key: key, name: name, cat: cat, vol: 0, since: t, lastT: null, lastV: null, gaps: 0, gapMs: 0, n: 0 };
+    if (!x || x.cat !== cat) { x = T[key] = { key: key, name: name, cat: cat, vol: 0, since: t, lastT: null, lastV: null, gaps: 0, gapMs: 0, n: 0 }; if (mode === 'trap') x.mode = 'trap'; }
     x.name = name;
     if (x.lastT != null && t > x.lastT) {
         var dt = t - x.lastT;
-        if (x.lastV != null && isNum(v) && dt <= holdMs) { x.vol += x.lastV * dt / DAY_MS; x.n++; }
+        if (x.lastV != null && isNum(v) && dt <= holdMs) { x.vol += (x.mode === 'trap' ? (x.lastV + Math.max(0, v)) / 2 : x.lastV) * dt / DAY_MS; x.n++; }
         else { x.gaps++; x.gapMs += dt; }
     }
     if (t >= (x.lastT == null ? -Infinity : x.lastT)) { x.lastT = t; x.lastV = isNum(v) ? Math.max(0, v) : null; }
@@ -849,7 +860,9 @@ var totals = {
     list: function () { var T = totLoad(); return Object.keys(T).sort().map(function (k) { return totals.get(k); }); },
     get: function (key) {
         var x = totLoad()[key]; if (!x) return null;
-        return { key: x.key, name: x.name, cat: x.cat, vol: x.vol, unit: UNITS[TOT_CAT[x.cat]].canon, volCat: TOT_CAT[x.cat], since: x.since, lastT: x.lastT, gaps: x.gaps, gapMs: x.gapMs, intervals: x.n };
+        var o = { key: x.key, name: x.name, cat: x.cat, vol: x.vol, unit: UNITS[TOT_CAT[x.cat]].canon, volCat: TOT_CAT[x.cat], since: x.since, lastT: x.lastT, gaps: x.gaps, gapMs: x.gapMs, intervals: x.n };
+        if (x.mode === 'trap') o.mode = 'trap';
+        return o;
     },
     // reset(key) — one totalizer (undefined: every one; a prefix 'form:' resets that group) back to 0 from now
     reset: function (key, t) {
@@ -864,6 +877,15 @@ var totals = {
     add: totAdd, save: function () { return totSave(true); },
     KEY: TOT_KEY, CAT: TOT_CAT
 };
+
+// ─── derived values in the poll loop (5.6.1) ─────────────────────────────────
+// registerDeriver(key, fn) — fn(ctx) runs inside each device poll (after the blocks are decoded) with
+// ctx = {S, dev, t, cfg, value(tagId), tagsByName{name: tag}, history(tagId, t0), alarms}; it returns null or
+// {values: {name: {v, q, ts, unit, note}}, samples: [historian samples]}. The samples are appended to that poll's batch
+// (historian + 'wts:modbus-samples'); S.derived() returns the latest values. A deriver that throws is skipped.
+// With no deriver registered (or every one returning null) a poll is exactly as before.
+var DERIVERS = {};
+function registerDeriver(key, fn) { if (typeof key === 'string' && key) { if (typeof fn === 'function') DERIVERS[key] = fn; else delete DERIVERS[key]; } }
 
 // ─── historian bridge ────────────────────────────────────────────────────────
 // publishSamples([{tag, device, t, v, q, raw, unit}]) → WTS_historian.record(batch) if present,
@@ -885,7 +907,7 @@ function makeTransport(dev, env) {
             setTimeout: env.setTimeout, clearTimeout: env.clearTimeout });
         case 'serial': return M.transports.webSerial({ baud: dev.baud, parity: dev.parity, dataBits: dev.dataBits, stopBits: dev.stopBits, usbVendorId: dev.usbVendorId, usbProductId: dev.usbProductId });
         case 'ios': return M.transports.nativeTcp({ host: dev.host, port: dev.port, timeoutMs: dev.timeoutMs * 3 });
-        default: return M.transports.sim({ slave: env.slave || virtualSlave, framing: dev.framing === 'rtu' ? 'rtu' : 'tcp' });
+        default: return M.transports.sim({ slave: env.slave || (dev.simProfile && SIM_PROFILES[dev.simProfile] ? function () { return virtualSlave(dev.simProfile); } : virtualSlave), framing: dev.framing === 'rtu' ? 'rtu' : 'tcp' });
     }
 }
 
@@ -903,7 +925,7 @@ function createStation(cfgIn, env) {
     var clrT = env.clearTimeout || function (id) { G.clearTimeout(id); };
     var running = false, paused = !!cfg.paused, gen = 0;
     var alarms = createAlarmManager();
-    var devs = {}, vals = {}, hist = {}, tagsById = {}, lastLog = {}, flat = {};
+    var devs = {}, vals = {}, hist = {}, tagsById = {}, lastLog = {}, flat = {}, derived = {};
     cfg.devices.forEach(function (d) {
         devs[d.id] = { dev: d, status: 'idle', client: null, transport: null, timer: null, busy: false, fails: 0, lastOk: null, lastErr: null, lastPollMs: null, blocks: [], tags: [], solo: {}, splits: 0 };
     });
@@ -1149,11 +1171,26 @@ function createStation(cfgIn, env) {
             else if (someBad) setStatus(D, 'partial', D.lastErr || null);
             else setStatus(D, 'online', null);
             var batch = logBatch(D, t);
+            var extra = runDerivers(D, t);
+            if (extra.length) batch = batch.concat(extra);
             publishSamples(batch);
             S.emit('poll', { device: D.dev.id, t: t, ok: anyOk, batch: batch });
             if (fatal) { closeDev(D); reconnect(D); }
             return anyOk;
         });
+    }
+    function runDerivers(D, t) {
+        var keys = Object.keys(DERIVERS), out = [];
+        if (!keys.length) return out;
+        var byName = {}; D.tags.forEach(function (tg) { byName[tg.name] = tg; });
+        keys.forEach(function (k) {
+            var r = null;
+            try { r = DERIVERS[k]({ S: S, dev: D.dev, t: t, cfg: cfg, value: S.value, tagsByName: byName, history: S.history, alarms: alarms }); } catch (e) { r = null; if (typeof console !== 'undefined') console.warn('[modbus] deriver ' + k, e); }
+            if (!r) return;
+            if (r.values) Object.keys(r.values).forEach(function (n) { derived[n] = r.values[n]; });
+            if (Array.isArray(r.samples)) r.samples.forEach(function (x) { if (x && x.tag) out.push(x); });
+        });
+        return out;
     }
     function poll(D) {
         if (!running || paused || D.busy) return;
@@ -1285,6 +1322,7 @@ function createStation(cfgIn, env) {
     };
     // totals() → the cumulative volumes of this station's rate tags (WTS_modbus.totals entries, keyed by tag name)
     S.totals = function () { return cfg.tags.filter(function (tg) { return TOT_CAT[tg._cat]; }).map(function (tg) { return Object.assign({ tagId: tg.id }, totals.get(tg.name) || { key: tg.name, name: tg.name, cat: tg._cat, vol: 0, unit: UNITS[TOT_CAT[tg._cat]].canon, volCat: TOT_CAT[tg._cat], since: null, gaps: 0, gapMs: 0, intervals: 0 }); }); };
+    S.derived = function () { var o = {}; Object.keys(derived).forEach(function (n) { o[n] = derived[n]; }); return o; };
     S.history = function (tagId, t0) { return hist[tagId] ? hist[tagId].range(t0 == null ? -Infinity : t0) : { t: [], v: [] }; };
     S.alarms = alarms;
     S.config = function () { return clone(cfg); };
@@ -1434,7 +1472,12 @@ function createVirtualSlave(o) {
     D.reset = function () { if (model) model.dispose(); model = null; last = null; t0 = null; nominal = null; };
     return slave;
 }
-function virtualSlave() { if (!_vs) _vs = createVirtualSlave(); return _vs; }
+var _vsp = {};
+// virtualSlave(profile) — the shared slave; with a registered profile name, that profile's own (lazily created) slave
+function virtualSlave(profile) {
+    if (typeof profile === 'string' && profile && SIM_PROFILES[profile]) { if (!_vsp[profile]) _vsp[profile] = SIM_PROFILES[profile](); return _vsp[profile]; }
+    if (!_vs) _vs = createVirtualSlave(); return _vs;
+}
 
 // ─── public ──────────────────────────────────────────────────────────────────
 M.STORE_KEY = STORE_KEY; M.TRANSPORT_LABELS = TRANSPORTS; M.POLL_MIN = POLL_MIN; M.POLL_MAX = POLL_MAX;
@@ -1451,7 +1494,8 @@ M.acquire = acquire; M.release = release; M.syncStation = syncStation; M.station
 M.makeFormModel = makeFormModel; M.createVirtualSlave = createVirtualSlave; M.virtualSlave = virtualSlave; M.nominalValues = nominalValues;
 M.DEMO_BHP_COLUMN_PSI = DEMO_BHP_COLUMN_PSI; M.DEMO_BHT_F = DEMO_BHT_F;
 M.fmtNum = fmtNum; M.totals = totals;
-M._reset = function () { if (_station) _station.dispose(); _station = null; _owners = {}; if (_vs && _vs.driver) _vs.driver.reset(); _vs = null; _cache = { raw: null, cfg: null }; _tot = null; _totSaved = 0; };
+M._reset = function () { if (_station) _station.dispose(); _station = null; _owners = {}; if (_vs && _vs.driver) _vs.driver.reset(); _vs = null; _vsp = {}; _cache = { raw: null, cfg: null }; _tot = null; _totSaved = 0; };
+M.lsWrite = lsWrite; M.registerDeriver = registerDeriver; M.derivers = function () { return Object.keys(DERIVERS); };
 })();
 
 // === SELF-TEST ===
