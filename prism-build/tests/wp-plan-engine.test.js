@@ -15,6 +15,8 @@
 //   PE11 bad inputs never throw; 20 legs ≤ 5 ms
 //   PE12 METHODS = the fixture; the D17 rows in WTS_wp_vlp.METHOD_TABLE; register status(planGeometry) = status(minCurvature); the wp.dlsLimits queue entry
 //   PE13 adoptRows: survey above the tie verbatim, plan rows rounded, the 2,000-row cap by the largest-dogleg rule (above-tie rows never decimated), hash16
+//   PE14 turns of 180° or more stay exact (split into sub-arcs ≤ 90°); a target behind the start is refused (TARGET_MISSED ✗, no loop designed); a
+//        missed target makes the design ok:false and adoptRows refuses it
 'use strict';
 
 const path = require('path');
@@ -348,6 +350,36 @@ module.exports = [
       const z1 = W.WTS_wellbore.surveyMC(J(B.rows)), z0 = last(L), z2 = z1.stations[z1.stations.length - 1];
       near(assert, z2.tvd, z0.tvd, 0.5, 'decimated path TVD at TD (largest-dogleg rule keeps the shape)'); near(assert, z2.e, z0.e, 0.5, 'E at TD');
       assert.strictEqual(P.adoptRows({ ok: false, rows: [[0, 0, 0]], code: 'TARGET_MISSED', errors: ['x'] }).code, 'PLAN_NOT_OK', 'a failed design is not adopted');
+    },
+  },
+  {
+    name: 'PE14 a 200° constant-toolface curve stays exact (sub-arcs ≤ 90°); a target behind the start is refused; a missed target → ok:false, adoptRows refuses',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, P = W.WTS_wp_plan; built(W, assert);
+      // 10 °/100 ft over 2,000 ft from vertical toward north: a planar circle R = 572.958 ft through 200°
+      const D = P.design(app.toWin({ legs: [{ type: 'curve', dls: 10, tf: 0, len: 2000 }] }));
+      assert.ok(D.ok, JSON.stringify(D.errors)); assert.ok(D.warnings.some((w) => w.code === 'LARGE_TURN'), 'LARGE_TURN noted');
+      const R = Rof(10), b = 200 * D2R, e = D.legs[D.legs.length - 1];
+      assert.ok(D.legs.length >= 3 && D.legs.every((l) => l.dogleg <= 90 + 1e-9), 'sub-arcs ≤ 90°');
+      D.legs.forEach((l) => near(assert, l.dls, 10, 1e-9, 'DLS of every sub-arc'));
+      near(assert, D.legs.reduce((a, l) => a + l.len, 0), 2000, 1e-9, 'total length');
+      near(assert, e.n1, R * (1 - Math.cos(b)), T.closed, 'N = R(1 − cos β)'); near(assert, e.tvd1, R * Math.sin(b), T.closed, 'TVD = R sin β (the hole rises above the start)');
+      near(assert, e.inc1, 160, 1e-9, 'inclination 160°'); near(assert, e.azi1, 180, 1e-9, 'azimuth 180°');
+      const z = last(D); near(assert, z.n, R * (1 - Math.cos(b)), T.roundTrip, 'MC N'); near(assert, z.tvd, R * Math.sin(b), T.roundTrip, 'MC TVD');
+      // a target behind the start: hold 5,000 ft at 30° north to (2,500, 0, 4,330.127), then a target 4,000 ft back along the hole and 100 ft to the
+      // high side (a = −4,000, b = 100): solveTangent gives θ = −129.8° → a 230° loop — refused, never designed
+      const t0 = [0.5, 0, Math.cos(30 * D2R)], hs = [Math.cos(30 * D2R), 0, -0.5], p0 = t0.map((x) => 5000 * x), tb = p0.map((x, k) => x - 4000 * t0[k] + 100 * hs[k]);
+      const sb = P.solveTangent(4000 * -1, 100, Rof(3)); assert.ok(sb.ok && sb.thetaDeg < 0 && sb.thetaDeg + 360 > 180, 'θ ' + sb.thetaDeg);
+      const B = P.design(app.toWin({ tie: { md: 0, inc: 30, azi: 0 }, legs: [{ type: 'hold', len: 5000 }, { type: 'toTarget', target: 'T', dls: 3 }], targets: [{ id: 'T', n_ft: tb[0], e_ft: tb[1], tvd_ft: tb[2], r_ft: 0 }] }));
+      assert.strictEqual(B.ok, false); assert.strictEqual(B.code, 'TARGET_MISSED');
+      const c = B.checks.find((x) => x.code === 'TARGET_MISSED'); assert.ok(c && c.sev === 'error' && /behind the start/.test(c.msg), c && c.msg);
+      assert.strictEqual(B.legs.length, 1, 'only the hold is designed');
+      // a target that the path misses (no leg aims at it): ok:false, adoptRows refuses
+      const M = P.design(app.toWin({ legs: P.templates.buildHold({ kopMd: 2000, bur: 3, target: 'T1' }), targets: [J(t1), { id: 'T2', n_ft: 0, e_ft: 3000, tvd_ft: 5000, r_ft: 100 }] }));
+      assert.strictEqual(M.ok, false); assert.strictEqual(M.code, 'TARGET_MISSED');
+      assert.ok(M.targets.find((t) => t.id === 'T1').inside && !M.targets.find((t) => t.id === 'T2').inside, 'T1 hit, T2 missed');
+      assert.strictEqual(P.adoptRows(M).code, 'PLAN_NOT_OK', 'a plan with a ✗ check is not adopted');
     },
   },
 ];

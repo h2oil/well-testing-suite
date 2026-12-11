@@ -9,6 +9,7 @@
 //   PM4 toDfitSurvey: [[md, tvd]] below the model datum ≤ 2,000 rows (decimated above), the datum named, NO_SURVEY for a vertical well; round
 //       trip fromDfit(toDfitSurvey) on a deviated well: TVD at every station ±0.01 ft
 //   PM5 project round trip (payload → clear → open) keeps the plan
+//   PM6 the live page without a plan: its model has no plan / planOpts
 'use strict';
 
 const path = require('path');
@@ -53,6 +54,19 @@ module.exports = [
       // a wp_pl_* scalar alone (plan deleted) still gives planOpts; WTS_wp_batch.key ignores it (not in fluid / res / well / surface / system / lift)
       Mm.write(app.toWin({ plan: null }));
       const M3 = Mm.read(); assert.ok(!('plan' in M3) && M3.planOpts.dlsMax === 8, 'plan removed, options kept');
+    },
+  },
+  {
+    name: 'PM6 the live Well Performance page without a plan: its model has neither plan nor planOpts (a wp_pl_* key without a value does not add them)',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, Mm = W.WTS_wp_model; built(W, assert);
+      app.hook.nav('wellperf'); app.flush(30);
+      assert.ok(app.el('wp_root'), 'page open');
+      const M = W.WTS_wellperf_page.state().M;
+      assert.ok(M && !('plan' in M) && !('planOpts' in M), 'page model: no plan, no planOpts');
+      assert.ok(!('planOpts' in Mm.read({ scalars: { wp_pl_step: undefined, wp_pl_unc: undefined } })), 'undefined wp_pl_* values add nothing');
+      assert.ok('planOpts' in Mm.read({ scalars: { wp_pl_step: '50' } }) && Mm.read({ scalars: { wp_pl_step: '50' } }).planOpts.step === 50, 'a value adds planOpts');
     },
   },
   {

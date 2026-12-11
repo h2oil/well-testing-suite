@@ -606,7 +606,7 @@
             if (rec.plan) M.plan = rec.plan;             // 5.4/L1: present only when the record has plan (W0-C4)
         }
         var f = Object.assign({}, _pageScalars(o), _isObj(o.scalars) ? o.scalars : {});
-        if (M.plan || Object.keys(f).some(function (k) { return k.indexOf('wp_pl_') === 0; })) M.planOpts = _planOptsDefaults();   // 5.4/L1
+        if (M.plan || Object.keys(f).some(function (k) { return k.indexOf('wp_pl_') === 0 && f[k] !== undefined; })) M.planOpts = _planOptsDefaults();   // 5.4/L1
         _applyScalars(M, f, notes);
         // B (WP24): the perforation interval travels with the inflow spec (horizontal lateral length, multilayer reference depth)
         M.res.perf = { topMd: M.well.perfTopMd, botMd: M.well.perfBotMd, midMd: M.well.midPerfMd };

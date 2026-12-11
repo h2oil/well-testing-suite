@@ -192727,7 +192727,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             if (rec.plan) M.plan = rec.plan;             // 5.4/L1: present only when the record has plan (W0-C4)
         }
         var f = Object.assign({}, _pageScalars(o), _isObj(o.scalars) ? o.scalars : {});
-        if (M.plan || Object.keys(f).some(function (k) { return k.indexOf('wp_pl_') === 0; })) M.planOpts = _planOptsDefaults();   // 5.4/L1
+        if (M.plan || Object.keys(f).some(function (k) { return k.indexOf('wp_pl_') === 0 && f[k] !== undefined; })) M.planOpts = _planOptsDefaults();   // 5.4/L1
         _applyScalars(M, f, notes);
         // B (WP24): the perforation interval travels with the inflow spec (horizontal lateral length, multilayer reference depth)
         M.res.perf = { topMd: M.well.perfTopMd, botMd: M.well.perfBotMd, midMd: M.well.midPerfMd };
@@ -193011,6 +193011,16 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             pieces.push(pc);
             S = { md: pc.md1, p: pc.p1, inc: inc1, azi: inc1 < 1e-9 ? S.azi : azi1 };
         }
+        // a constant-toolface arc in the plane (t0, n) through β degrees: split into sub-arcs of ≤ 90° so that each piece's dogleg (taken from its end
+        // tangents, never above 180°) is the true turn — a turn of 180° or more stays exact
+        function planeArc(kind, i, leg, n, beta, dls, extra) {
+            var t0 = WB.mc.tan(S.inc, S.azi), m = Math.max(1, Math.ceil(beta / 90 - 1e-9)), len = beta / dls * 100;
+            for (var k = 1; k <= m; k++) {
+                var b = beta * k / m * DEG, tk = [Math.cos(b) * t0[0] + Math.sin(b) * n[0], Math.cos(b) * t0[1] + Math.sin(b) * n[1], Math.cos(b) * t0[2] + Math.sin(b) * n[2]];
+                var ang = WB.mc.angles(tk);
+                piece(kind, i, leg, ang.inc, ang.inc < 1e-9 ? S.azi : ang.azi, len / m, extra);
+            }
+        }
         legsIn.forEach(function (L, i) {
             if (fatal || !_isObj(L)) return;
             var t0 = WB.mc.tan(S.inc, S.azi);
@@ -193035,8 +193045,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 } else {
                     var cl = _num(L.len), tfv = _num(L.tf);
                     if (!_fin(cl) || cl <= 0 || !_fin(tfv)) { errors.push('leg ' + (i + 1) + ': a curve needs toolface and length, or end inclination and azimuth'); fatal = 'BAD_LEG'; return; }
-                    var st = toolfaceStep(S.inc, S.azi, tfv, dls * cl / 100);
-                    piece('curve', i, 'curve', st.inc, st.azi, cl);
+                    var nrm = _normal(S.inc, S.azi, tfv, t0), bt = dls * cl / 100;
+                    if (bt >= 180) warnings.push(_w('LARGE_TURN', 'leg ' + (i + 1) + ': the curve turns through ' + _f(bt, 0) + '° (a loop)'));
+                    planeArc('curve', i, 'curve', nrm, bt, dls);
                 }
             } else if (L.type === 'toTarget') {
                 var T = TG[L.target], d1 = _num(L.dls);
@@ -193053,9 +193064,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     checks.push(_chk('TARGET_INSIDE_TURN', S.md, S.md, sol.dlsMin, d1, 'leg ' + (i + 1) + ': target ' + T.id + ' lies inside the turn at ' + _f(d1, 2) + '°/100 ft — at least ' + _f(sol.dlsMin, 2) + '°/100 ft is needed', 'error'));
                     fatal = 'TARGET_INSIDE_TURN'; return;
                 }
-                var th = sol.theta, t1 = [Math.cos(th) * t0[0] + Math.sin(th) * n[0], Math.cos(th) * t0[1] + Math.sin(th) * n[1], Math.cos(th) * t0[2] + Math.sin(th) * n[2]];
-                var ang = WB.mc.angles(t1), tfx = _toolface(S.inc, S.azi, n);
-                piece('curve', i, 'toTarget', ang.inc, ang.inc < 1e-9 ? S.azi : ang.azi, th * R, { target: T.id, tfPlan: tfx });
+                var th = sol.theta; if (th < 0) th += 2 * Math.PI;
+                if (th > Math.PI) {
+                    // the target lies behind the start: only a turn of more than 180° (a loop) reaches it — refused, not designed
+                    checks.push(_chk('TARGET_MISSED', S.md, S.md, th / DEG, 180, 'leg ' + (i + 1) + ': target ' + T.id + ' lies behind the start — a turn of ' + _f(th / DEG, 0) + '° would be needed', 'error'));
+                    fatal = 'TARGET_MISSED'; return;
+                }
+                planeArc('curve', i, 'toTarget', n, th / DEG, d1, { target: T.id });
                 piece('hold', i, 'toTarget', S.inc, S.azi, sol.L, { target: T.id });
             } else if (L.type === 'sTarget') {
                 var T2 = TG[L.target], dA = _num(L.dls), dB = _num(L.dropDls), ie = _num(L.incEnd); if (!_fin(ie)) ie = 0;
@@ -193149,7 +193164,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 warnings.push(_w('DATUM_CHANGED', 'targets were entered below ' + plan.datumAt.datum + ' — the well datum is now ' + o.datum.datum));
             var hard = checks.filter(function (c) { return c.sev === 'error'; });
             var last = mc.ok ? mc.stations[mc.stations.length - 1] : null;
-            return { ok: !fatal && !errors.length && mc.ok, code: fatal || (errors.length ? 'BAD_LEG' : (hard.length ? hard[0].code : null)),
+            return { ok: !fatal && !errors.length && mc.ok && !hard.length, code: fatal || (errors.length ? 'BAD_LEG' : (hard.length ? hard[0].code : null)),
                      legs: legsOut, keyRows: keyRows, rows: rows, planFromIdx: planFromIdx, mc: mc.ok ? mc : null, targets: tOut, checks: checks,
                      tdMd: last ? last.md : null, tdTvd: last ? last.tvd : null, maxDls: maxDls, vsAzi: vsAzi, step: step, dlsMax: dlsMax,
                      warnings: warnings, errors: errors.concat(fatal ? checks.filter(function (c) { return c.code === fatal; }).map(function (c) { return c.msg; }) : []), provisional: false };
