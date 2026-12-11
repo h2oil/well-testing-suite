@@ -5,6 +5,18 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 5.4 (draft)
+
+- 5.4/L1 engine and model (branch v54/L1; docs/V5X-PLAN.md section 5.4 §15 lane record): `WTS_wp_plan` (49-calc-wp-plan.js) — targets, hold /
+  curve / build-to-target / S-well legs on minimum curvature through the new additive `WTS_wellbore.mc` export, rule T1 tie-in at a survey station,
+  DLS / equipment / target checks, adopt rows (2,000-row cap), dogleg and bending (delegated to the 5.2 `bendingStress`), provisional position
+  uncertainty and separation factor (off by default), offsets over the wells of the pad, a Job; the well model gains the `plan` key (after `wcd`),
+  `wp_pl_*` scalars (M.planOpts only with a plan) and `toDfitSurvey()`; three D17 rows in the Well Performance method table (planGeometry pinned,
+  posUncertainty / separationFactor pending); wellperf-validate X-PL1 (63 / 63); tests wp-plan-engine / -unc / -model / -integrity (32). A design with any ✗ check is ok:false and is not adopted; turns of 180° or
+  more are designed in sub-arcs ≤ 90°.
+
+---
+
 ## 2026-12-10 — v5.5 release: Test programme time & cost and data
 
 Integration of Wave 0 and the three 5.5 lanes (docs/V5X-PLAN.md §5.5; records §5.5-12) on 42d1cb5 (5.3 as merged and live), branch v55/int:
