@@ -3,7 +3,7 @@
 // did not converge from its default start and an unconverged parent skipped every collapse).
 //
 //   AM1  C11: PRiSM_autoMatchBourdet equals the 4.8 outward-walking loop (copied below) bit for bit on monotone, duplicate,
-//        unsorted, NaN and x ≤ 0 abscissas, L = 0 / 0.1 / 0.15 / 0.5; at 50,000 points over two log cycles (a dense gauge record) it is ≥ 5× faster.
+//        unsorted, NaN and x ≤ 0 abscissas, L = 0 / 0.1 / 0.15 / 0.5; at 50,000 points over two log cycles (a dense gauge record) its cost grows linearly (4× the points ≤ 6× the time; the 4.8 loop ≈ 12×) and it is ≥ 2× faster.
 //        (The operator is not exported on the 4.8 tree, so this case cannot run there; its numbers equal the old loop's.)
 //   AM2–AM5 prism-14: an INDEPENDENT synthetic build-up (WTS_buildup.synth.pwd — its own Laplace kernels, Stehfest N = 16 and
 //        wellbore storage / skin fold, never the PRiSM model registry): k 1 md, h 50 ft, φ 0.15, μ 0.8 cp, B 1.2, ct 1.5e-5 1/psi,
