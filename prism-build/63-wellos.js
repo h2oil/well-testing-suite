@@ -203,7 +203,9 @@ function levelsLayout(cssW) {
 }
 function pageHtml(u) {
     var trendSel = M.VARS.filter(function (V) { return V.kind !== 'bool'; }).map(function (V) {
-        return '<label><input type="checkbox" data-trend="' + V.key + '"' + (u.trend.indexOf(V.key) >= 0 ? ' checked' : '') + '>' + esc(V.label.replace(/ \(.*\)$/, '')) + '</label>';
+        // 5.6.3: a live-only variable (ANNP / STT / STD) is offered only while a tag is linked to it in Modbus data (renderChips
+        // toggles hidden), so Form data and configurations without it show the 5.6.2 list
+        return '<label' + (V.liveOnly ? ' data-live-only="' + V.key + '" hidden' : '') + '><input type="checkbox" data-trend="' + V.key + '"' + (u.trend.indexOf(V.key) >= 0 ? ' checked' : '') + '>' + esc(V.label.replace(/ \(.*\)$/, '')) + '</label>';
     }).join('');
     return '<div id="wos_root" class="wos" data-no-persist>' +
         '<div class="wos-head" id="wos_head"></div>' +
@@ -451,7 +453,13 @@ function createController(root) {
     function renderChips(cur) {
         var c = q('#wos_chips'); if (!c) return;
         var grp = null, html = '';
-        M.VARS.forEach(function (V) {
+        // 5.6.3: the live-only variables only while linked (Modbus data), as their KPI tiles; their trend ticks follow
+        var live = function (V) { return !V.liveOnly || (u.source === 'modbus' && cur.q[V.key] && cur.q[V.key] !== 'unmapped'); };
+        Array.prototype.forEach.call(root.querySelectorAll('[data-live-only]'), function (l) {
+            var V = M.VAR_BY_KEY[l.getAttribute('data-live-only')], on = !!(V && live(V));
+            if (l.hidden === on) l.hidden = !on;
+        });
+        M.VARS.filter(live).forEach(function (V) {
             if (V.group !== grp) { if (grp) html += '</div>'; grp = V.group; html += '<div class="wos-grp">' + esc(grp) + '</div><div class="wos-chips">'; }
             var d = disp(cur.vals[V.key], V), age = cur.ts[V.key] ? Math.max(0, Math.round((Date.now() - cur.ts[V.key]) / 1000)) + ' s ago' : '';
             html += '<div class="wos-chip q-' + esc(cur.q[V.key]) + '" data-var="' + V.key + '"><div class="l" title="' + esc(V.label) + '">' + esc(V.label) + '</div><div class="v">' + esc(d.v) + ' <span class="kpi-u">' + esc(d.u) + '</span></div>' +

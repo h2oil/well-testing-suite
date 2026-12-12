@@ -376,4 +376,16 @@
                          max(16px, calc(12px + env(safe-area-inset-bottom))) max(10px, calc(8px + env(safe-area-inset-left)));
             }
         }
+        /* iPhone landscape (short screen): the viewer's compact gaps plus the insets (the rules above out-rank its own media query),
+           so six tiles fit on one screen with the notch at a side */
+        @media (max-height: 500px) and (orientation: landscape) {
+            html.ios-app #wos_viewer .wosv-head {
+                padding: max(6px, calc(4px + env(safe-area-inset-top))) max(12px, calc(4px + env(safe-area-inset-right)))
+                         6px max(12px, calc(4px + env(safe-area-inset-left)));
+            }
+            html.ios-app #wos_viewer .wosv-body {
+                padding: 8px max(12px, calc(4px + env(safe-area-inset-right)))
+                         max(8px, calc(4px + env(safe-area-inset-bottom))) max(12px, calc(4px + env(safe-area-inset-left)));
+            }
+        }
         /* end of section 14 */

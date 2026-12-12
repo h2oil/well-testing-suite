@@ -184,7 +184,7 @@ function fromCanonical(v, unit, cat, gasBase) {
 function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, cat); }
 // unitCategories(unit) → the Live Data categories whose unit list holds this spelling (m3/d is both gasRate and
 // liquidRate: the category then has to come from the linked variable).
-var EXPLICIT_CAT = { level: 1, pressureSmall60: 1 };   // 5.6.3: + the inH2O differential (linked variable only)   // 5.6.1: categories a unit never implies (named by a tag's qty or a caller only)
+var EXPLICIT_CAT = { level: 1, pressureSmall60: 1 };   // categories a unit never implies (named by a tag's qty or a caller only): 5.6.1 level, 5.6.3 the inH2O differential (linked variable only)
 function unitCategories(unit) {
     var u = normUnit(unit), out = [];
     if (!u) return out;

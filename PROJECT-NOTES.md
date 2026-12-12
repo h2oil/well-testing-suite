@@ -5,6 +5,52 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+## 2026-12-12 — v5.6.3: Mini WellOS viewer and surge tank channels
+
+Owner request: "add STT, STD and ANNP to mini wellos" and "on the ios app - make an awesome full screen viewer mode for wellos mini - once all
+values setup". Branch wos/int on 09c29e8 (5.6.2). Code (52dd3ab, review fixes 74d6409 and this entry's commit):
+- 61-modbus-station: live-only app variables ann_p (Annulus pressure, Wellhead group, pressureG), surge_t (Surge tank temperature) and
+  surge_dp (Surge tank differential, pressureSmall60 = inH2O at 60 °F, an explicit category used only through the linked variable). No
+  simulator path (never in the form model, the demo map or the 3D / 2D state).
+- 61-modbus-surge: the plain "Surge tank" template links all six tags; liveLinks(cfg) / linkLive() offer the links for a configuration made
+  with the 5.6.2 template (Mini WellOS banner, one click, never silent).
+- 63-wellos: KPI tile, chip and trend tick of a live-only variable only while a tag is linked to it in Modbus data, so Form data and other
+  set-ups show the 5.6.2 page; the CSV log in Form data has no column for them; header button "⛶ Viewer" in Modbus data with ≥ 1 tag.
+- 63-wellos-viewer (new, WTS_wellosExt.viewer): full-screen viewer of every configured tag. Linked tags show in app units, the same as the
+  chips; unlinked tags follow the Live Data "values in" preference. Each tile has quality, the alarm colour and a sparkline whose x axis runs
+  from the first sample, up to 15 min, at the devicePixelRatio. fit() sets the column count, row height and digit size from the free area,
+  so few tiles fill the screen and many scroll. Pause and ✕ sit in a non-wrapping group pinned to the right, with the status pills on a row
+  below on narrow screens. On short landscape screens the description and footer lines are hidden. Element full screen is used where
+  offered: st.fs is also set by the entering fullscreenchange, so an older WebKit without a promise closes on exit. In the iPhone app the
+  fixed overlay alone fills the screen, with ios-styles.css section 14 for the safe-area insets and a short-landscape block. Driven by 63's
+  poll and its 1 s step: no timer of its own, and resize / full-screen / keydown listeners only while open.
+Review fixes (this commit):
+- help-shots: releasenotes shots re-taken, modbus view fingerprint updated.
+- Release notes v5.6.3 and the version bump: #appVersionLabel, MARKETING_VERSION ×2, both VERSION_BASE copies.
+- Live-only chips and trend ticks filtered (LS9a now compares with the true 5.6 VARS list).
+- The help sentence starts with "All"; the stale comment in 61 is gone; the 62 template panel text says all six are linked.
+- Viewer: units (WV8), full screen (WV9), header, landscape, sparkline and fill (WV10).
+- wellos / modbus guides re-reviewed v5.6.3 (reviewedSrc fe42a133 / c0c84989) without new text; the help text pool is full (9 B left), so the
+  Viewer is not in the guide yet (owner cap decision).
+Checked in headless Chromium (global Playwright, insets substituted for env()):
+- 6 tiles: 1440×900 3 × 2, digits 94 px; iPhone 393×852 2 × 3 with ✕ top right; iPhone 852×393 3 × 2 with no scroll (scrollHeight =
+  clientHeight 336); iPad 834×1194 2 × 3 at 80 px.
+- 13 tiles: they fit on desktop and iPad and scroll on phones.
+- No horizontal scroll in any of these cases.
+Images 8,212,438 B (cap 8.27 MB unchanged).
+Gates:
+- Build and site checks: smoke 369/369, node --check ok, rebuild-check ok, help-shots --check ok (228 files), build-user-guide --check ok,
+  publish-site --check ok, perf-budget ok.
+- Per-file runs (--html --integration):
+  - livedata-*: f47 7, f48 7, f481 4, sgt 20, st6 5, v5 7, wosv 10.
+  - modbus-*: bridge-exe 14, bridge-install 18, bridge 8, core 14, wellos 10.
+  - historian 20, historian-xlsx 2, ios-native 5, app-version 1, acct-ios 10, acct-host 34.
+  - help-content 8, help-guide-sync 6, v5-names 1, sidebar-nav 9.
+  - All of these pass.
+- 3318 unique tests by --list in 336 files. The full run was not repeated.
+
+---
+
 ## 2026-12-11 — v5.6.2: Surge tank Modbus template
 
 Owner request: "call it surge tank template - leave the full one also … leave in the normal template which is already in the miniwellos
