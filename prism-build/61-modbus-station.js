@@ -136,6 +136,13 @@ var UNITS = {
     // never inferred from a unit (unitCategories skips it), so tags of 5.6 read exactly as before; a tag gets it from its
     // `qty: 'level'` field (set by the template) or a caller that names the category.
     level: { canon: 'in', defs: [[['in', 'inch', 'inches', '"'], 1, 0], [['mm'], 1 / 25.4, 0], [['cm'], 1 / 2.54, 0], [['m'], 1 / 0.0254, 0], [['ft'], 12, 0]] },
+    // 5.6.3: a small differential in inches of water at 60 °F (surge tank STD) — canonical inH2O (N3 = 27.707 inH2O/psi, as AGA-3).
+    // EXPLICIT ONLY like 'level': a tag gets it from its linked variable (surge_dp) — an unlinked inH2O tag stays pressureD (psid).
+    pressureSmall60: { canon: 'inH2O', defs: [
+        [['inh2o', 'in h2o', 'inwc', 'in wc', 'in. h2o', '"h2o'], 1, 0],
+        [['psid', 'psi(d)', 'psi d', 'lbf/in2d', 'psi'], 27.707, 0],
+        [['kpad', 'kpa(d)', 'kpa d', 'kpa'], 27.707 / KPA_PSI, 0],
+        [['mbard', 'mbar(d)', 'mbar d', 'mbar'], 0.1 * 27.707 / KPA_PSI, 0]] },
     bool: { canon: '', defs: [[[''], 1, 0]] }
 };
 function normUnit(u) {
@@ -177,7 +184,7 @@ function fromCanonical(v, unit, cat, gasBase) {
 function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, cat); }
 // unitCategories(unit) → the Live Data categories whose unit list holds this spelling (m3/d is both gasRate and
 // liquidRate: the category then has to come from the linked variable).
-var EXPLICIT_CAT = { level: 1 };   // 5.6.1: categories a unit never implies (named by a tag's qty or a caller only)
+var EXPLICIT_CAT = { level: 1, pressureSmall60: 1 };   // categories a unit never implies (named by a tag's qty or a caller only): 5.6.1 level, 5.6.3 the inH2O differential (linked variable only)
 function unitCategories(unit) {
     var u = normUnit(unit), out = [];
     if (!u) return out;
@@ -214,7 +221,7 @@ function isGasCat(cat) { return cat === 'gasRate' || cat === 'gasVolume'; }
 // exactly one category; otherwise (m3/d is gas or liquid) the value stays as recorded. Alarm limits, deadbands and
 // stored data stay in tag units. Device preference wtspref_live_units ('tag' | 'app'; never in project files).
 var DISP_KEY = 'wtspref_live_units';
-var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate', level: 'lengthCm' };
+var DISP_CAT = { pressureG: 'pressureG', pressureD: 'pressure', temperature: 'temperature', gasRate: 'gasRate', liquidRate: 'liquidRate', percent: 'percent', gasVolume: 'gasVolume', liquidVolume: 'volume', massRate: 'massRate', level: 'lengthCm', pressureSmall60: 'pressureSmall60' };
 // 5.0 (L2, audit livedata-25): the EXACT imperial → internal factors of the display categories (NIST SP 811 definitions). The app's
 // WTS_units keeps 6-digit factors (units-48-08 deferred); displayValue scales its result by exact / 6-digit, so an export in app
 // units and a re-import (WTS_import, exact) are an identity; once 22-units carries the exact factors the ratio is 1.
@@ -281,6 +288,9 @@ var VARS = [
     { key: 'wht', label: 'Wellhead temperature (WHT)', group: 'Wellhead', cat: 'temperature', min: 0, max: 300,
       get: function (s) { return nz(g(s, ['nodes', 'wellhead', 'T'])); },
       set: function (s, v) { s.nodes.wellhead.T = v; s.nodes.esd.T = v; if (s.inputs) s.inputs.Twh = v; } },
+    // 5.6.3: live-only variables (liveOnly: no simulator path — never in the form model, the demo map or the 3D / 2D state)
+    { key: 'ann_p', label: 'Annulus pressure (ANNP)', group: 'Wellhead', cat: 'pressureG', min: 0, max: 5000, liveOnly: true,
+      get: function () { return null; }, set: function () {} },
     { key: 'bhp', label: 'Bottom-hole gauge pressure (BHP)', group: 'Downhole gauge', cat: 'pressureG', min: 0, max: 10000,
       get: function (s) { return nz(g(s, ['downhole', 'P'])); }, set: function (s, v) { s.downhole = s.downhole || {}; s.downhole.P = v; } },
     { key: 'bht', label: 'Bottom-hole gauge temperature (BHT)', group: 'Downhole gauge', cat: 'temperature', min: 0, max: 400,
@@ -335,6 +345,10 @@ var VARS = [
       get: function (s) { return nz(g(s, ['nodes', 'flare', 'P'])); }, set: function (s, v) { s.nodes.flare.P = v; } },
     { key: 'surge_p', label: 'Surge tank pressure', group: 'Surge tank', cat: 'pressureG', min: 0, max: 100,
       get: function (s) { return nz(g(s, ['surge', 'P'])); }, set: function (s, v) { s.surge.P = v; s.nodes.surge.P = v; } },
+    { key: 'surge_t', label: 'Surge tank temperature (STT)', group: 'Surge tank', cat: 'temperature', min: 0, max: 300, liveOnly: true,
+      get: function () { return null; }, set: function () {} },
+    { key: 'surge_dp', label: 'Surge tank differential (STD)', group: 'Surge tank', cat: 'pressureSmall60', min: 0, max: 400, liveOnly: true,
+      get: function () { return null; }, set: function () {} },
     { key: 'surge_lvl_a', label: 'Surge tank level — compartment A', group: 'Surge tank', cat: 'percent', min: 0, max: 100,
       get: function (s) { return pct(g(s, ['surge', 'comps', 0, 'frac'])); }, set: function (s, v) { if (s.surge.comps[0]) s.surge.comps[0].frac = clamp(v / 100, 0, 1); } },
     { key: 'surge_lvl_b', label: 'Surge tank level — compartment B', group: 'Surge tank', cat: 'percent', min: 0, max: 100,

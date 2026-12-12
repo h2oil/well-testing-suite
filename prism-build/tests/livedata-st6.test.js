@@ -25,13 +25,14 @@ const near = (assert, a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg +
 const FROZEN_SURGE = fs.readFileSync(path.join(__dirname, '_st6-frozen', '61-modbus-surge-v561.js'), 'utf8');
 const FROZEN_PAGE = fs.readFileSync(path.join(__dirname, '_st6-frozen', '62-modbus-page-v561.js'), 'utf8');
 
+// 5.6.3: STT / STD / ANNP linked to the live-only app variables surge_t / surge_dp (inH2O, category pressureSmall60) / ann_p
 const EXP = [
   ['WHP', 'Wellhead pressure', 40003, 2, 'psig', 'whp', 'pressureG'],
   ['WHT', 'Wellhead temperature', 40005, 4, '°C', 'wht', 'temperature'],
   ['STP', 'Surge tank pressure', 40007, 6, 'psig', 'surge_p', 'pressureG'],
-  ['STT', 'Surge tank temperature', 40009, 8, '°C', '', 'temperature'],
-  ['STD', 'Surge tank differential (inches of water)', 40011, 10, 'inH2O', '', 'pressureD'],
-  ['ANNP', 'Annulus pressure', 40015, 14, 'psig', '', 'pressureG'],
+  ['STT', 'Surge tank temperature', 40009, 8, '°C', 'surge_t', 'temperature'],
+  ['STD', 'Surge tank differential (inches of water)', 40011, 10, 'inH2O', 'surge_dp', 'pressureSmall60'],
+  ['ANNP', 'Annulus pressure', 40015, 14, 'psig', 'ann_p', 'pressureG'],
 ];
 // ids are random: number them in order of appearance so two build results compare by content
 function canonIds(x) {
@@ -66,7 +67,7 @@ module.exports = [
         assert.strictEqual(M.tagCat(t), e[6], 'category of ' + e[0]);
         deq(assert, [t.alarm.lolo, t.alarm.lo, t.alarm.hi, t.alarm.hihi], [null, null, null, null], 'no alarms');
       });
-      deq(assert, [b.linked, b.added], [3, ['WHP', 'WHT', 'STP', 'STT', 'STD', 'ANNP']]);
+      deq(assert, [b.linked, b.added], [6, ['WHP', 'WHT', 'STP', 'STT', 'STD', 'ANNP']]);
       deq(assert, M.normalizeConfig(b.config).errors, [], 'no configuration issues');
       // the unit spellings convert to field units
       near(assert, M.toCanonical(100, '°C', 'temperature'), 212, 1e-12, '°C → °F');
@@ -114,7 +115,7 @@ module.exports = [
       assert.ok(rs.ok, rs.errors.join('; ')); deq(assert, rs.replaced.sort(), ['WHP', 'WHT']);
       deq(assert, rs.linkSkipped.map((x) => x.link), ['surge_p'], 'SURGE_P keeps surge_p');
       const nw = L.build(demo, Object.assign({ mode: 'new' }, ST));
-      assert.ok(nw.ok); deq(assert, [nw.config.devices.length, nw.config.tags.length, nw.config.base, nw.linked], [1, 6, 1, 3]);
+      assert.ok(nw.ok); deq(assert, [nw.config.devices.length, nw.config.tags.length, nw.config.base, nw.linked], [1, 6, 1, 6]);
       deq(assert, [nw.config.sim, nw.config.writesEnabled], [demo.sim, demo.writesEnabled], 'simulator settings kept');
       // a user configuration (not the demo)
       const u = M.defaultConfig(); u.base = 1; u.devices.push(Object.assign(M.defaultDevice(), { id: 'du', name: 'modbus-1', transport: 'ws', host: '10.1.1.1' }));
@@ -219,7 +220,7 @@ module.exports = [
       deq(assert, [dev.name, dev.host, dev.port, dev.unit, dev.order], ['modbus-1', '192.168.1.210', 502, 1, 'CDAB']);
       assert.strictEqual(cfg.tags.filter((t) => t.device === r.device).length, 6);
       assert.strictEqual(L.get(), null, 'no spread bound');
-      assert.match(app.find('#mbc_tpl_msg').innerHTML, /Surge tank: 1 device "modbus-1", 6 tags added \(3 linked to app variables\)/);
+      assert.match(app.find('#mbc_tpl_msg').innerHTML, /Surge tank: 1 device "modbus-1", 6 tags added \(6 linked to app variables\)/);
       assert.ok(app.find('#mbc_tpl [data-act="tpl-undo"]'), 'Undo offered');
       // review fix: the hint names the page's own start button (no 'Start polling' button exists)
       const hint = app.find('#mbc_tpl_msg').innerHTML;

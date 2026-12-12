@@ -32,6 +32,9 @@ var WINDOWS = [[300, '5 min'], [1800, '30 min'], [7200, '2 h'], [43200, '12 h']]
 var PRESSURE_KEYS = ['bhp', 'whp', 'sep_p', 'choke_dn_p', 'surge_p', 'flare_p'];
 // v4.1: 'gor' is the separator GOR ('GOR (sep)'); the tank gas on the LP flare line (FT-201) and the total GOR are appended
 var KPI_KEYS = ['whp', 'bhp', 'sep_p', 'gas_rate', 'oil_rate', 'water_rate', 'gor', 'wcut', 'flare_rate', 'tank_gas', 'gor_total'];
+// 5.6.3: the live-only variables (annulus pressure, surge tank temperature / differential) get a KPI tile only while linked, so a
+// configuration without them shows the strip of 5.6.2
+var KPI_LIVE = ['ann_p', 'surge_t', 'surge_dp'];
 var ctl = null;
 // CSV logger (4.7): module-level, so the rows survive leaving the page (the controller is disposed on every page
 // change). Rows are taken only while the page is open; the gap is noted on return. A reload still loses the rows,
@@ -75,6 +78,8 @@ function spreadExt(source) {
     var X = G.WTS_wellosExt && G.WTS_wellosExt.spread;
     try { return X && typeof X.active === 'function' && X.active(source) ? X : null; } catch (e) { return null; }
 }
+// 5.6.3: the full-screen Viewer (63-wellos-viewer.js) — offered in Modbus data with at least one configured tag
+function viewerExt() { var X = G.WTS_wellosExt && G.WTS_wellosExt.viewer; return X && typeof X.open === 'function' ? X : null; }
 function writeUi(u) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(UI_KEY, JSON.stringify(u), { raw: true }) : G.localStorage.setItem(UI_KEY, JSON.stringify(u))); } catch (e) {} }   /* ls-raw: fallback */
 
 // ─── display formatting (field units in, WTS_units display out) ─────────────
@@ -181,7 +186,7 @@ function injectCss() {
         '@keyframes wosblink{to{background:rgba(248,81,73,.12)}}',
         '@media (prefers-reduced-motion:reduce){.wos-al.UNACK.active{animation:none;background:rgba(248,81,73,.12)}}',
         '.wos-ev{font-size:11px;color:var(--text2);font-family:"Courier New",monospace;max-height:180px;overflow:auto;white-space:pre-wrap}',
-        '.wos-tsel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.wos-tsel label{font-size:11px;display:inline-flex;gap:4px;align-items:center;background:var(--bg1);border:1px solid var(--border);border-radius:12px;padding:2px 8px}',
+        '.wos-tsel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.wos-tsel label{font-size:11px;display:inline-flex;gap:4px;align-items:center;background:var(--bg1);border:1px solid var(--border);border-radius:12px;padding:2px 8px}.wos-tsel label[hidden]{display:none}',
         '.wos-banner{background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.2);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--blue);margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}',
         '.wos-msg{font-size:12px;margin-top:8px}'
     ].join('\n');
@@ -198,7 +203,9 @@ function levelsLayout(cssW) {
 }
 function pageHtml(u) {
     var trendSel = M.VARS.filter(function (V) { return V.kind !== 'bool'; }).map(function (V) {
-        return '<label><input type="checkbox" data-trend="' + V.key + '"' + (u.trend.indexOf(V.key) >= 0 ? ' checked' : '') + '>' + esc(V.label.replace(/ \(.*\)$/, '')) + '</label>';
+        // 5.6.3: a live-only variable (ANNP / STT / STD) is offered only while a tag is linked to it in Modbus data (renderChips
+        // toggles hidden), so Form data and configurations without it show the 5.6.2 list
+        return '<label' + (V.liveOnly ? ' data-live-only="' + V.key + '" hidden' : '') + '><input type="checkbox" data-trend="' + V.key + '"' + (u.trend.indexOf(V.key) >= 0 ? ' checked' : '') + '>' + esc(V.label.replace(/ \(.*\)$/, '')) + '</label>';
     }).join('');
     return '<div id="wos_root" class="wos" data-no-persist>' +
         '<div class="wos-head" id="wos_head"></div>' +
@@ -299,6 +306,7 @@ function createController(root) {
         var X = SX(); if (X && station) X.onPoll(station, ev);
         var lv = station ? station.linkedValues() : {};
         modbusState = M.applyVarsToState(baseSnap || model.state(), lv);
+        var XV = viewerExt(); if (XV && XV.isOpen()) XV.update(station);
         if (logger.on) logRow();
         dirty = true;
     }
@@ -313,6 +321,7 @@ function createController(root) {
         } else {
             if (boundStation) { boundStation.off('poll', onPoll); boundStation.off('status', onStatus); }
             boundStation = null; station = null; modbusState = null;
+            var XV = viewerExt(); if (XV && XV.isOpen()) XV.close();
             M.release(OWNER);
         }
         if (logger.on && !initing) { logger.on = false; logger.note = 'Logging stopped — data source changed.'; }
@@ -405,6 +414,7 @@ function createController(root) {
             '<span id="wos_alpill"></span>' +
             '<span class="wos-seg"><button data-act="view" data-view="3d" class="' + (vw() === '3d' ? 'on' : '') + '">3D</button><button data-act="view" data-view="2d" class="' + (vw() === '2d' ? 'on' : '') + '">2D</button>' +
             (SX() ? '<button data-act="view" data-view="spread" class="' + (vw() === 'spread' ? 'on' : '') + '">Spread</button>' : '') + '</span>' +
+            (u.source === 'modbus' && viewerExt() && cfg.tags.length ? '<button class="btn btn-secondary wos-btn" data-act="viewer" title="Full-screen viewer of every configured tag">⛶ Viewer</button>' : '') +
             '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Modbus config</button>' +
             (hasHist ? '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Historian</button>' : '');
     }
@@ -414,7 +424,11 @@ function createController(root) {
         if (u.source === 'modbus' && !cfg.tags.some(function (t) { return !!t.link; })) {
             b.innerHTML = '<div class="wos-banner">No Modbus tags are linked to app variables yet. <button class="btn btn-primary wos-btn" data-act="demo">Use the Modbus simulator demo</button><button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Open Modbus config</button>' +
                 (G.WTS_liveSpread ? '<button class="btn btn-secondary wos-btn" data-act="tpl" title="Open the Modbus page Templates (Surge tank, or Surge tank with gauge tank and low gas skid)">Modbus templates…</button>' : '') + '</div>';
-        } else b.innerHTML = '';
+        } else {
+            // 5.6.3: tags of the 5.6.2 plain Surge tank template (STT / STD / ANNP) that can now be linked — offered, never silent
+            var LL = u.source === 'modbus' && G.WTS_liveSpread && typeof G.WTS_liveSpread.liveLinks === 'function' ? G.WTS_liveSpread.liveLinks(cfg) : [];
+            b.innerHTML = LL.length ? '<div class="wos-banner">' + esc(LL.map(function (x) { return x.name; }).join(', ')) + (LL.length > 1 ? ' are' : ' is') + ' not linked to an app variable yet, so ' + (LL.length > 1 ? 'they do' : 'it does') + ' not show here. <button class="btn btn-primary wos-btn" data-act="linklive">Link ' + (LL.length > 1 ? 'them' : 'it') + ' to Mini WellOS</button></div>' : '';
+        }
     }
     function renderComms() {
         var c = q('#wos_comms'); if (!c) return;
@@ -429,7 +443,7 @@ function createController(root) {
     function renderKpis(cur) {
         var k = q('#wos_kpis'); if (!k) return;
         if (vw() === 'spread') { k.innerHTML = SX().kpisHtml(station); return; }
-        k.innerHTML = KPI_KEYS.map(function (key) {
+        k.innerHTML = KPI_KEYS.concat(KPI_LIVE.filter(function (key) { return M.VAR_BY_KEY[key] && cur.q[key] && cur.q[key] !== 'unmapped'; })).map(function (key) {
             var V = M.VAR_BY_KEY[key], D = DERIVED[key], d = D ? dispDerived(cur.vals[key], D) : disp(cur.vals[key], V);
             var lbl = D ? D.label : V.label.replace(/ \(.*\)$/, '');
             // a real space between value and unit (the text reads "10,012 scf/STB", not "10,012scf/STB")
@@ -439,7 +453,13 @@ function createController(root) {
     function renderChips(cur) {
         var c = q('#wos_chips'); if (!c) return;
         var grp = null, html = '';
-        M.VARS.forEach(function (V) {
+        // 5.6.3: the live-only variables only while linked (Modbus data), as their KPI tiles; their trend ticks follow
+        var live = function (V) { return !V.liveOnly || (u.source === 'modbus' && cur.q[V.key] && cur.q[V.key] !== 'unmapped'); };
+        Array.prototype.forEach.call(root.querySelectorAll('[data-live-only]'), function (l) {
+            var V = M.VAR_BY_KEY[l.getAttribute('data-live-only')], on = !!(V && live(V));
+            if (l.hidden === on) l.hidden = !on;
+        });
+        M.VARS.filter(live).forEach(function (V) {
             if (V.group !== grp) { if (grp) html += '</div>'; grp = V.group; html += '<div class="wos-grp">' + esc(grp) + '</div><div class="wos-chips">'; }
             var d = disp(cur.vals[V.key], V), age = cur.ts[V.key] ? Math.max(0, Math.round((Date.now() - cur.ts[V.key]) / 1000)) + ' s ago' : '';
             html += '<div class="wos-chip q-' + esc(cur.q[V.key]) + '" data-var="' + V.key + '"><div class="l" title="' + esc(V.label) + '">' + esc(V.label) + '</div><div class="v">' + esc(d.v) + ' <span class="kpi-u">' + esc(d.u) + '</span></div>' +
@@ -491,7 +511,7 @@ function createController(root) {
             var cols = cfg.tags.map(function (t) { return { id: t.id, name: t.name, unit: t.unit }; });
             return X ? cols.concat(X.csvCols()) : cols;      // 5.6.1: the CALC_* columns appended while a spread is active
         }
-        return M.VARS.map(function (V) { return { id: V.key, name: V.key, unit: unitLabel(V) }; });
+        return M.VARS.filter(function (V) { return !V.liveOnly; }).map(function (V) { return { id: V.key, name: V.key, unit: unitLabel(V) }; });
     }
     function logRow() {
         if (!logger.cols) logger.cols = logCols();
@@ -727,7 +747,7 @@ function createController(root) {
         var wall = Date.now();
         if (u.source === 'form' && wall - tSample >= 1000) { tSample = wall; formSample(wall); }
         if (ts - tUi >= 250 && dirty) { tUi = ts; dirty = u.source === 'form'; updateUi(false); if (vw() === '2d' || (h3failed && vw() !== 'spread')) draw2d(st); }
-        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (vw() === 'spread') dirty = true; }   // Spread view: once a second, so values turn stale when polls stop
+        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (vw() === 'spread') dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.tick(station); }   // Spread view: once a second, so values turn stale when polls stop
     }
     function reqFrame(fn) { return typeof G.requestAnimationFrame === 'function' ? G.requestAnimationFrame(fn) : G.setTimeout(function () { fn(nowMs()); }, 50); }
     function cancelFrame() { if (!raf) return; if (typeof G.cancelAnimationFrame === 'function') G.cancelAnimationFrame(raf); else G.clearTimeout(raf); raf = 0; }
@@ -799,6 +819,8 @@ function createController(root) {
             case 'logcsv': if (!logger.rows.length) { logger.note = 'No rows logged yet — start logging first.'; renderLog(); break; }
                 if (M.download) { M.download('wellos-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', csvText(), 'text/csv'); logger.saved = logger.rows.length; } break;
             case 'prism': sendToPrism(); break;
+            case 'linklive': { var LS = G.WTS_liveSpread; if (LS && LS.linkLive) LS.linkLive(); renderBanner(); dirty = true; break; }
+            case 'viewer': { var XV = viewerExt(); if (XV && u.source === 'modbus') XV.open(C, b); break; }
             default: { var Xa = SX(); if (Xa && /^sp-/.test(act)) { Xa.onAct(act, b, station); dirty = true; updateUi(true); drawTrends(); } }
         }
     }
@@ -822,7 +844,7 @@ function createController(root) {
     function onPage(e) { if (!root.isConnected || (e && e.detail && e.detail.page && e.detail.page !== 'wellos')) C.dispose(); }
     function onVis() { if (typeof document !== 'undefined' && !document.hidden) start(); }
     function onUnits() { if (h3) { try { h3.refreshUnits(); } catch (e) {} } dirty = true; updateUi(true); drawTrends(); renderTotals(); }
-    function onCfg() { if (!disposed) { bindStation(); var had = spMounted; spreadSync(); renderBanner(); renderHead(); if (had || spMounted) applyView(); dirty = true; } }
+    function onCfg() { if (!disposed) { bindStation(); var had = spMounted; spreadSync(); renderBanner(); renderHead(); if (had || spMounted) applyView(); dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.refresh(station); } }
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     document.addEventListener('h2oil:pagechange', onPage);
@@ -832,6 +854,7 @@ function createController(root) {
     document.addEventListener('wts:live-spread-changed', onCfg);
     C.dispose = function () {
         if (disposed) return; disposed = true;
+        var XV = viewerExt(); if (XV && XV.isOpen()) XV.close(true);
         if (logger.on) { logger.left = Date.now(); logger.note = 'Paused — page left at ' + hms(logger.left) + '; ' + logger.rows.length + ' row(s) kept.'; }
         cancelFrame();
         root.removeEventListener('click', onClick); root.removeEventListener('change', onChange);

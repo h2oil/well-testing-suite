@@ -315,15 +315,20 @@ module.exports = [
     wp: WP, timeoutMs: 120000,
     async run(app, assert, ctx) {
       const { loadApp } = require('./_harness');
-      async function capture(a) {
+      // 5.6.3: the frozen 5.6 page runs on the current 61, so the live-only variables (ANNP / STT / STD, no simulator path) are
+      // taken out of its M.VARS = the 5.6 list; the current page renders their trend ticks hidden until a tag is linked to them
+      // (compared without those hidden labels) and no chip / KPI / CSV column for them here
+      async function capture(a, legacy) {
         const M = a.win.WTS_modbus;
+        if (legacy) for (let i = M.VARS.length - 1; i >= 0; i--) if (M.VARS[i].liveOnly) M.VARS.splice(i, 1);
         M.saveConfig(M.demoConfig());
         a.storage.setItem('wts_wellos_ui', JSON.stringify({ source: 'form', view: '2d' }));
         a.hook.nav('wellos'); a.flush(1200);
-        const out = { form: a.el('wos_root').innerHTML, lv: a.canvasTexts('wos_lv').join('|') };
+        const out = { form: a.el('wos_root').innerHTML.replace(/<label data-live-only="[a-z_]+" hidden>.*?<\/label>/g, ''), lv: a.canvasTexts('wos_lv').join('|') };
         const c = M.wellos.controller(); c.setSource('modbus');
         await pump(a, 3);
-        out.kpis = a.el('wos_kpis').innerHTML; out.head = a.el('wos_head').innerHTML.replace(/\d\d:\d\d:\d\d/g, '');
+        // 5.6.3: the full-screen Viewer button (Modbus data with configured tags) is new — compared without it
+        out.kpis = a.el('wos_kpis').innerHTML; out.head = a.el('wos_head').innerHTML.replace(/\d\d:\d\d:\d\d/g, '').replace(/<button[^>]*data-act="viewer"[^>]*>[^<]*<\/button>/, '');
         a.click(a.find('[data-act="logstart"]')); await pump(a, 2);
         out.csv = c.csvText().split('\r\n')[0];
         a.click(a.find('[data-act="logstop"]'));
@@ -331,7 +336,7 @@ module.exports = [
         return out;
       }
       const old = loadApp({ sourceOverrides: { '63-wellos.js': FROZEN63, '63-wellos-spread.js': null, '61-modbus-surge.js': null }, silentBuild: true });
-      const A = await capture(old), Bc = await capture(app);
+      const A = await capture(old, true), Bc = await capture(app);
       ['form', 'lv', 'kpis', 'head', 'csv'].forEach((k) => assert.strictEqual(Bc[k], A[k], k + ' identical'));
       assert.ok(!/CALC_/.test(Bc.csv), 'no CALC_ columns');
       if (old.dispose) old.dispose();

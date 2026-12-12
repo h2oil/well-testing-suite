@@ -71,15 +71,16 @@ var TEMPLATES = {
     }
 };
 // 5.6.2: the plain "Surge tank" template — the WellOS data sources map (modbus-1, 192.168.1.210:502, unit 1, Float32 low word
-// first = CDAB, holding registers). Links only where an app variable exists (WHP → whp, WHT → wht, STP → surge_p); no derived values.
+// first = CDAB, holding registers). All six linked: WHP → whp, WHT → wht, STP → surge_p and (5.6.3) the live-only app variables
+// STT → surge_t, STD → surge_dp (inH2O), ANNP → ann_p; no derived values.
 var ST_KIND = 'surgeTank';
 var ST_POINTS = [
     ['whp', 'WHP', 'Wellhead pressure', 'holding', 40003, F32, CDAB, null, 'psig', 'whp', 'pressureG'],
     ['wht', 'WHT', 'Wellhead temperature', 'holding', 40005, F32, CDAB, null, '°C', 'wht', 'temperature'],
     ['stp', 'STP', 'Surge tank pressure', 'holding', 40007, F32, CDAB, null, 'psig', 'surge_p', 'pressureG'],
-    ['stt', 'STT', 'Surge tank temperature', 'holding', 40009, F32, CDAB, null, '°C', '', 'temperature'],
-    ['std', 'STD', 'Surge tank differential (inches of water)', 'holding', 40011, F32, CDAB, null, 'inH2O', '', 'pressureD'],
-    ['annp', 'ANNP', 'Annulus pressure', 'holding', 40015, F32, CDAB, null, 'psig', '', 'pressureG']
+    ['stt', 'STT', 'Surge tank temperature', 'holding', 40009, F32, CDAB, null, '°C', 'surge_t', 'temperature'],
+    ['std', 'STD', 'Surge tank differential (inches of water)', 'holding', 40011, F32, CDAB, null, 'inH2O', 'surge_dp', 'pressureD'],
+    ['annp', 'ANNP', 'Annulus pressure', 'holding', 40015, F32, CDAB, null, 'psig', 'ann_p', 'pressureG']
 ];
 TEMPLATES[ST_KIND] = {
     key: ST_KIND, title: 'Surge tank', short: 'Surge tank', device: 'modbus-1', noDemo: true, bind: false,
@@ -477,6 +478,30 @@ function createDemoSlave(o) {
 }
 if (M.SIM_PROFILES) M.SIM_PROFILES[KIND] = function () { return createDemoSlave(); };
 
+// 5.6.3: a configuration made with the 5.6.2 plain template has STT / STD / ANNP unlinked (no app variable then). liveLinks(cfg)
+// → the unlinked tags that are those points — name = an optional template prefix + STT / STD / ANNP, a unit that converts to the
+// variable, the variable not linked by another tag — as [{id, name, link, label}]; linkLive() links them in the stored
+// configuration (one save, only on request; a configuration without such tags is never changed).
+var LIVE_LINKS = { STT: 'surge_t', STD: 'surge_dp', ANNP: 'ann_p' };
+function liveLinks(cfgIn) {
+    var c = cfgIn || M.getConfig(), used = {}, out = [];
+    (c.tags || []).forEach(function (t) { if (t.link) used[t.link] = 1; });
+    (c.tags || []).forEach(function (t) {
+        if (!t || t.link) return;
+        var m = /^([A-Z0-9_]{0,12}?)(STT|STD|ANNP)$/i.exec(String(t.name || '')), key = m ? LIVE_LINKS[m[2].toUpperCase()] : null, V = key ? M.VAR_BY_KEY[key] : null;
+        if (!V || used[key] || t.type === 'bool' || !M.unitFits(t.unit, V.cat) || !t.unit) return;
+        used[key] = 1; out.push({ id: t.id, name: t.name, link: key, label: V.label });
+    });
+    return out;
+}
+function linkLive() {
+    var c = M.getConfig(), l = liveLinks(c), by = {};
+    if (!l.length) return { ok: false, linked: [] };
+    l.forEach(function (x) { by[x.id] = x.link; });
+    c.tags.forEach(function (t) { if (by[t.id]) t.link = by[t.id]; });
+    M.saveConfig(c);
+    return { ok: true, linked: l };
+}
 G.WTS_liveSpread = {
     VERSION: '1.0.0', KEY: KEY, KIND: KIND, TEMPLATES: TEMPLATES, TEMPLATE_KEYS: ['surgeGauge', ST_KIND], ROLES: ROLE, CALC: CALC.map(function (c) { return { name: c[0], label: c[1], unit: c[2] }; }),
     GAP_MS: GAP_MS, holdMs: holdMs, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
@@ -484,6 +509,7 @@ G.WTS_liveSpread = {
     validateSkid: validateSkid, defaultSkid: defaultSkid, defaultGauge: defaultGauge, fillRate: fillRate, volume: volume,
     baseFor: baseFor, agaInput: agaInput, gasRate: gasRate, derive: derive, calcName: calcName, addrFor: addrFor, resolveTags: resolveTags, canon: canonOf,
     defaultTransport: defaultTransport, createDemoSlave: createDemoSlave,
+    liveLinks: liveLinks, linkLive: linkLive,
     demoSlave: function () { return M.virtualSlave ? M.virtualSlave(KIND) : null; },
     last: function () { return LAST ? Object.assign({}, LAST) : null; },
     // active() → the bound spread when its device exists in the stored Modbus config, else null

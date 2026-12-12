@@ -349,3 +349,43 @@
         html.ios-app #wts_explain_dlg .wx-box { margin: 0 auto; max-height: none; }
         html.ios-app #wts_explain_dlg button { min-height: 44px; font-size: 16px; }
         /* end of section 13 */
+
+        /* 14. 5.6.3 Mini WellOS full-screen Viewer (63-wellos-viewer.js, #wos_viewer .wosv, position:fixed inset 0). The iPhone web view
+              has no element full screen, so the overlay alone fills the screen: the header keeps its web gap or the inset plus a small gap
+              (notch / Dynamic Island, landscape sides), the tile area its web gap or the home-indicator inset; the tile area is the scroll
+              container (block layout inside the flex column), 44 pt targets and 16 px controls (no zoom on focus). */
+        html.ios-app #wos_viewer .wosv-head {
+            padding: max(10px, calc(6px + env(safe-area-inset-top))) max(16px, calc(8px + env(safe-area-inset-right)))
+                     10px max(16px, calc(8px + env(safe-area-inset-left)));
+        }
+        html.ios-app #wos_viewer .wosv-body {
+            padding: 14px max(16px, calc(8px + env(safe-area-inset-right)))
+                     max(20px, calc(12px + env(safe-area-inset-bottom))) max(16px, calc(8px + env(safe-area-inset-left)));
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+        html.ios-app #wos_viewer .wosv-btn { min-height: 44px; min-width: 44px; font-size: 16px; }
+        html.ios-app #wos_viewer { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+        @media (max-width: 600px) and (orientation: portrait) {
+            html.ios-app #wos_viewer .wosv-head {
+                padding: max(8px, calc(6px + env(safe-area-inset-top))) max(10px, calc(8px + env(safe-area-inset-right)))
+                         8px max(10px, calc(8px + env(safe-area-inset-left)));
+            }
+            html.ios-app #wos_viewer .wosv-body {
+                padding: 10px max(10px, calc(8px + env(safe-area-inset-right)))
+                         max(16px, calc(12px + env(safe-area-inset-bottom))) max(10px, calc(8px + env(safe-area-inset-left)));
+            }
+        }
+        /* iPhone landscape (short screen): the viewer's compact gaps plus the insets (the rules above out-rank its own media query),
+           so six tiles fit on one screen with the notch at a side */
+        @media (max-height: 500px) and (orientation: landscape) {
+            html.ios-app #wos_viewer .wosv-head {
+                padding: max(6px, calc(4px + env(safe-area-inset-top))) max(12px, calc(4px + env(safe-area-inset-right)))
+                         6px max(12px, calc(4px + env(safe-area-inset-left)));
+            }
+            html.ios-app #wos_viewer .wosv-body {
+                padding: 8px max(12px, calc(4px + env(safe-area-inset-right)))
+                         max(8px, calc(4px + env(safe-area-inset-bottom))) max(12px, calc(4px + env(safe-area-inset-left)));
+            }
+        }
+        /* end of section 14 */

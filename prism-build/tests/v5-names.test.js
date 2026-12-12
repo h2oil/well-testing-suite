@@ -71,6 +71,8 @@ const FILES = [
   // existing files edited in 5.0 are not scanned here (their own naming rules / reviews apply); lanes append the files they create
   // 5.6.1 Surge tank template (Live Data)
   'prism-build/61-modbus-surge.js', 'prism-build/63-wellos-spread.js', 'prism-build/tests/livedata-sgt.test.js',
+  // 5.6.3 Mini WellOS Viewer
+  'prism-build/63-wellos-viewer.js', 'prism-build/tests/livedata-wosv.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {

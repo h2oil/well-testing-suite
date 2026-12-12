@@ -277,7 +277,7 @@ function tplPlainHtml(c, t, L) {
     var f = function (fld, label, val, extra) { return '<div class="fg-item"><label>' + label + '</label><input type="' + (extra && extra.type || 'text') + '" data-k="tpl" data-f="' + fld + '" value="' + esc(val) + '"' + (extra && extra.attr || '') + '></div>'; };
     var trs = isIosApp() ? [['ios', 'Modbus TCP (iOS app, native)']] : [['ws', 'Modbus TCP via WebSocket bridge']];
     return '<div class="card-title">Template — ' + esc(T.title) + '</div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-bottom:8px">' + esc(T.desc) + ' One device and ' + T.points.length + ' tags (holding registers 40003–40016); WHP, WHT and STP are linked to the app variables. No demo device and no calculated values. Nothing is saved until you press <b>Add to configuration</b>.</div>' +
+        '<div style="font-size:12px;color:var(--text2);margin-bottom:8px">' + esc(T.desc) + ' One device and ' + T.points.length + ' tags (holding registers 40003–40016); all six are linked to app variables (STT, STD and ANNP show in Mini WellOS). No demo device and no calculated values. Nothing is saved until you press <b>Add to configuration</b>.</div>' +
         '<div class="fg">' + tplSelect(L, t) +
         '<div class="fg-item"><label>Connection</label><select data-k="tpl" data-f="transport">' + trs.map(function (x) { return opt(x[0], x[1], t.transport); }).join('') + '</select></div>' +
         f('host', 'Host / IP address (required)', t.host, { attr: ' placeholder="192.168.1.210"' }) +

@@ -30,7 +30,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 26.56, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 20.72,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 21.14,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.77,
 };
@@ -149,7 +149,11 @@ const CAPS = {
 // view step and the surgetank task naming the full template (livedata 20.46 → 20.72 kB, measured 20,712; start 26.53 → 26.56, measured
 // 26,555); SUM_CAP 410.84 → 411.14 kB (measured 411,131), GZIP_CAP 142.87 → 143.02 kB (measured 143,014). Images: releasenotes shots
 // re-taken only, 8,221,826 B — inside the 8.27 MB cap (unchanged).
-const SUM_CAP = 411.14 * KB, GZIP_CAP = 143.02 * KB;
+// 5.6.3 (owner 2026-12-11: "increase help guides where needed"; raise by the measured need): the Mini WellOS Viewer (tiles step),
+// the annulus pressure / surge tank temperature and differential output, the Link them to Mini WellOS offer and four keywords (livedata
+// 20.72 → 21.14 kB, measured 21,139); SUM_CAP 411.14 → 411.56 kB (measured 411,558), GZIP_CAP 143.02 → 143.16 kB (measured 143,157).
+// Images: releasenotes shots re-taken only, 8,212,434 B — inside the 8.27 MB cap (unchanged).
+const SUM_CAP = 411.56 * KB, GZIP_CAP = 143.16 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
