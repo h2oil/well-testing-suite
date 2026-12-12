@@ -5,7 +5,7 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
-## 2026-12-12 — v5.6.3: Mini WellOS viewer and surge tank channels
+## 2026-12-11 — v5.6.3: Mini WellOS viewer and surge tank channels
 
 Owner request: "add STT, STD and ANNP to mini wellos" and "on the ios app - make an awesome full screen viewer mode for wellos mini - once all
 values setup". Branch wos/int on 09c29e8 (5.6.2). Code (52dd3ab, review fixes 74d6409 and this entry's commit):
@@ -30,14 +30,17 @@ Review fixes (this commit):
 - Live-only chips and trend ticks filtered (LS9a now compares with the true 5.6 VARS list).
 - The help sentence starts with "All"; the stale comment in 61 is gone; the 62 template panel text says all six are linked.
 - Viewer: units (WV8), full screen (WV9), header, landscape, sparkline and fill (WV10).
-- wellos / modbus guides re-reviewed v5.6.3 (reviewedSrc af7df415 / c0c84989) without new text; the help text pool is full (about 9 B left: 411,131 of 411,140 at 5.6.2, this change is byte-neutral), so the
-  Viewer is not in the guide yet (owner cap decision).
+- wellos / modbus guides re-reviewed v5.6.3 (reviewedSrc af7df415 / c0c84989). Release commit: the wellos guide describes the Viewer (tiles
+  step), the annulus pressure / surge tank temperature and differential output (Modbus data, while linked), the Link them to Mini WellOS offer
+  (pitfall) and four keywords; caps by the measured need (owner 2026-12-11 "increase help guides where needed"): livedata 20.72 → 21.14 kB
+  (21,139), SUM_CAP 411.14 → 411.56 kB (411,558), GZIP_CAP 143.02 → 143.16 kB (143,157). Release date 2026-12-11 (the 5.6.2 day; written on
+  the 12th); releasenotes shots re-taken again for it.
 Checked in headless Chromium (global Playwright, insets substituted for env()):
 - 6 tiles: 1440×900 3 × 2, digits 94 px; iPhone 393×852 2 × 3 with ✕ top right; iPhone 852×393 3 × 2 with no scroll (scrollHeight =
   clientHeight 336); iPad 834×1194 2 × 3 at 80 px; rows are minmax(<fit>, auto), so no tile clips its footer (checked: 0 clipped at every size); the iPhone cases ran without element full screen (the fixed overlay covers all four corners).
 - 13 tiles: they fit on desktop and iPad and scroll on phones.
 - No horizontal scroll in any of these cases.
-Images 8,212,438 B (cap 8.27 MB unchanged).
+Images 8,212,434 B (cap 8.27 MB unchanged).
 Gates:
 - Build and site checks: smoke 369/369, node --check ok, rebuild-check ok, help-shots --check ok (228 files), build-user-guide --check ok,
   publish-site --check ok, perf-budget ok.
