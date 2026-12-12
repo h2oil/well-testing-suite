@@ -30,11 +30,11 @@ Review fixes (this commit):
 - Live-only chips and trend ticks filtered (LS9a now compares with the true 5.6 VARS list).
 - The help sentence starts with "All"; the stale comment in 61 is gone; the 62 template panel text says all six are linked.
 - Viewer: units (WV8), full screen (WV9), header, landscape, sparkline and fill (WV10).
-- wellos / modbus guides re-reviewed v5.6.3 (reviewedSrc fe42a133 / c0c84989) without new text; the help text pool is full (9 B left), so the
+- wellos / modbus guides re-reviewed v5.6.3 (reviewedSrc af7df415 / c0c84989) without new text; the help text pool is full (about 9 B left: 411,131 of 411,140 at 5.6.2, this change is byte-neutral), so the
   Viewer is not in the guide yet (owner cap decision).
 Checked in headless Chromium (global Playwright, insets substituted for env()):
 - 6 tiles: 1440×900 3 × 2, digits 94 px; iPhone 393×852 2 × 3 with ✕ top right; iPhone 852×393 3 × 2 with no scroll (scrollHeight =
-  clientHeight 336); iPad 834×1194 2 × 3 at 80 px.
+  clientHeight 336); iPad 834×1194 2 × 3 at 80 px; rows are minmax(<fit>, auto), so no tile clips its footer (checked: 0 clipped at every size); the iPhone cases ran without element full screen (the fixed overlay covers all four corners).
 - 13 tiles: they fit on desktop and iPad and scroll on phones.
 - No horizontal scroll in any of these cases.
 Images 8,212,438 B (cap 8.27 MB unchanged).
@@ -45,7 +45,9 @@ Gates:
   - livedata-*: f47 7, f48 7, f481 4, sgt 20, st6 5, v5 7, wosv 10.
   - modbus-*: bridge-exe 14, bridge-install 18, bridge 8, core 14, wellos 10.
   - historian 20, historian-xlsx 2, ios-native 5, app-version 1, acct-ios 10, acct-host 34.
-  - help-content 8, help-guide-sync 6, v5-names 1, sidebar-nav 9.
+  - help-content 8, help-guide-sync 6, v5-names 1, sidebar-nav 9, phone-polish48 3, units-f47 12, fmt-f47 8, live-v31 6,
+    sweep-fixes-v31 7, import-units 6, acct-lswrite-scan 2, wts-host-lp 9, help-page 11, help-course 6, help-shots 8 by --grep (+ --check alone).
+  - Trend ticks of the live-only variables: Form data computed display none (.wos-tsel label[hidden]).
   - All of these pass.
 - 3318 unique tests by --list in 336 files. The full run was not repeated.
 

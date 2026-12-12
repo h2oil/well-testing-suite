@@ -4399,8 +4399,8 @@ function build(S) {
     fit();
 }
 // fit() — fill the screen: the column count c (1 … n) that gives the largest tile (width / aspect against the row height the free
-// height allows), ties to the fewer empty cells; rows share the free height (never below the minimum tile height, so many tags
-// scroll); the digits scale with the tile. Needs a layout (clientWidth / clientHeight); without one (or zero tiles) the CSS columns stay.
+// height allows), ties to the fewer empty cells; rows share the free height (never below the minimum tile height or the tile's
+// content, so many tags scroll and nothing is clipped); the digits scale with the tile. Needs a layout (clientWidth / clientHeight); without one (or zero tiles) the CSS columns stay.
 function px(cs, k) { var v = cs ? parseFloat(cs[k]) : 0; return isFinite(v) ? v : 0; }
 function fit() {
     var el = st.el; if (!el) return null;
@@ -4419,7 +4419,7 @@ function fit() {
     }
     var rh = Math.floor(best.th), fsz = Math.max(22, Math.min(120, rh * 0.30, (best.tw - 28) / FIT.digits));
     g.style.gridTemplateColumns = 'repeat(' + best.c + ',minmax(0,1fr))';
-    g.style.gridAutoRows = rh + 'px';
+    g.style.gridAutoRows = 'minmax(' + rh + 'px,auto)';   // never below the content (name, description, digits, sparkline, footer)
     if (g.style.setProperty) { g.style.setProperty('--wosv-fs', Math.round(fsz) + 'px'); g.style.setProperty('--wosv-ufs', Math.round(Math.max(13, Math.min(24, fsz * 0.34))) + 'px'); }
     return { cols: best.c, rows: best.r, rowH: rh, fontPx: Math.round(fsz) };
 }
@@ -4795,7 +4795,7 @@ function injectCss() {
         '@keyframes wosblink{to{background:rgba(248,81,73,.12)}}',
         '@media (prefers-reduced-motion:reduce){.wos-al.UNACK.active{animation:none;background:rgba(248,81,73,.12)}}',
         '.wos-ev{font-size:11px;color:var(--text2);font-family:"Courier New",monospace;max-height:180px;overflow:auto;white-space:pre-wrap}',
-        '.wos-tsel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.wos-tsel label{font-size:11px;display:inline-flex;gap:4px;align-items:center;background:var(--bg1);border:1px solid var(--border);border-radius:12px;padding:2px 8px}',
+        '.wos-tsel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.wos-tsel label{font-size:11px;display:inline-flex;gap:4px;align-items:center;background:var(--bg1);border:1px solid var(--border);border-radius:12px;padding:2px 8px}.wos-tsel label[hidden]{display:none}',
         '.wos-banner{background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.2);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--blue);margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}',
         '.wos-msg{font-size:12px;margin-top:8px}'
     ].join('\n');

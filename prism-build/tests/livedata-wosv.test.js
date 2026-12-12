@@ -281,6 +281,7 @@ module.exports = [
       const legacy = M.VARS.filter((V) => !V.liveOnly).map((V) => V.key);
       let c = await openWellos(app, 'form');
       LIVE.forEach((k) => { assert.ok(!chip(k), 'no ' + k + ' chip in Form data'); assert.ok(tick(k) && tick(k).hidden, k + ' trend tick hidden in Form data'); });
+      assert.ok(/\.wos-tsel label\[hidden\]\{display:none\}/.test(W.document.getElementById('wts-wellos-css').textContent), 'hidden wins over the label display:inline-flex');
       deq(assert, Array.from(app.el('wos_chips').querySelectorAll('[data-var]')).map((e) => e.getAttribute('data-var')), legacy, 'Form data chips = the 5.6.2 list');
       assert.ok(!/not in the form model[^]*Annulus/.test(app.el('wos_chips').textContent), 'no "not in the form model" ANNP chip');
       // Modbus data with the demo configuration (none of them linked)
@@ -415,7 +416,7 @@ module.exports = [
         // a measured area (desktop 1408 × 800): 6 tiles → 3 × 2, rows share the height, big digits
         dim(1408, 800); let r = X().fit();
         deq(assert, [r.cols, r.rows], [3, 2], 'desktop 3 × 2'); assert.ok(r.rowH >= 390, 'rows fill the height: ' + r.rowH); assert.ok(r.fontPx >= 70, 'large digits ' + r.fontPx);
-        assert.strictEqual(grid.style.gridTemplateColumns, 'repeat(3,minmax(0,1fr))'); assert.strictEqual(grid.style.gridAutoRows, r.rowH + 'px');
+        assert.strictEqual(grid.style.gridTemplateColumns, 'repeat(3,minmax(0,1fr))'); assert.strictEqual(grid.style.gridAutoRows, 'minmax(' + r.rowH + 'px,auto)', 'rows never below the content');
         dim(373, 700); r = X().fit(); deq(assert, [r.cols, r.rows], [2, 3], 'phone portrait 2 × 3'); assert.ok(r.rowH * 3 + 2 * 12 <= 700, 'fits without scrolling');
         dim(718, 304); r = X().fit(); deq(assert, [r.cols, r.rows], [3, 2], 'phone landscape 3 × 2'); assert.ok(r.rowH * 2 + 12 <= 304, 'six tiles fit: ' + r.rowH);
         dim(802, 1040); r = X().fit(); deq(assert, [r.cols, r.rows], [2, 3], 'tablet portrait 2 × 3'); assert.ok(r.rowH >= 300, 'tall rows');
