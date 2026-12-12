@@ -52,7 +52,9 @@ Gates:
     sweep-fixes-v31 7, import-units 6, acct-lswrite-scan 2, wts-host-lp 9, help-page 11, help-course 6, help-shots 8 by --grep (+ --check alone).
   - Trend ticks of the live-only variables: Form data computed display none (.wos-tsel label[hidden]).
   - All of these pass.
-- 3318 unique tests by --list in 336 files. The full run was not repeated.
+- 3318 unique tests by --list in 336 files. Full run at the release commit (--html --integration --workers 1, 8192 MB, 28.8 min): 3309 pass;
+  the 9 of help-shots.test.js were killed for memory (SIGKILL, as at 5.6.2) — its 8 other tests pass by --grep and help-shots.js --check
+  alone passes (228 files, 8,212,434 B).
 
 ---
 
