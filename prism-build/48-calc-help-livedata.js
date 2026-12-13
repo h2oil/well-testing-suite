@@ -12,9 +12,9 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v5.6.7', reviewedSrc: '92661028', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v5.6.7', reviewedSrc: '37c86d37', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas'],
+boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
 what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records every value.'],
 when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
@@ -23,9 +23,9 @@ steps: [
 'Choose the data source ①: **Form data** or **Modbus data**.',
 { t: 'In **Modbus data** with no tags linked, select **Use the Modbus simulator demo** in the banner (virtual slave).', shot: 'modbus' },
 'Set the speed ② (Form data: **1×**, **10×**, **60×**; Modbus data: **Pause polling**) and the view ③: **3D** or **2D** (2D without 3D).',
-{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic (it opens there the first time). Enter the orifice plate and gas SG, **Save meter entry** (applies from now, one journal note); **Save gauge tank** for the factors; **Reset gas total**.', shot: 'spread' },
+{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic. Enter the orifice plate and gas SG, **Save meter entry** (applies from now); **Save gauge tank** for the factors; **Reset gas total**. The plain Surge tank template: 2D spread (or **Generic**).', shot: 'spread' },
 'With STD linked, the orifice card takes the bore, pipe ID and SG (0.65 if empty); **Save orifice entry**. Its AGA-3 rate (a screening estimate) also fills **Tank gas**, the CSV log and the Viewer.',
-'Read the tiles and **Live variables**: each value shows its quality and source. In Modbus data, **Viewer** shows every tag full screen with quality, alarm colour and a 15 min trend; ✕ or Esc closes it.',
+'Read the tiles and **Live variables**: each value shows its quality and source. In Modbus data, **Viewer** shows every tag full screen with quality, alarm colour and a 15 min trend; ✕ or Esc closes it. **Edit layout**: drag or ◀ ▶, size, hide, ⚙ settings; **Add module** (gauge, trend, pair, label…).',
 'Under **Trends**, tick up to six variables; pick the window, **5 min** to **12 h**.',
 'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms CSV** saves the list and the events.',
 'Under **Cumulative volumes**, read the oil, gas and water totals; **Reset totals** sets them back to zero.',

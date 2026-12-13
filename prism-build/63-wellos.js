@@ -291,7 +291,7 @@ function createController(root) {
         if (X && !pMounted && st && typeof document !== 'undefined') {
             pc = document.createElement('canvas'); pc.id = 'wos_psp'; pc.className = 'wos-cv'; pc.width = 1200; pc.height = 340;
             pc.setAttribute('role', 'img'); pc.setAttribute('aria-label', 'Surge tank spread: well, ESD valve, choke, surge tank, gas through the orifice to the flare, liquid to the gauge tank');
-            pn = document.createElement('div'); pn.id = 'wos_pnote'; pn.className = 'wos-note'; pn.style.top = 'auto'; pn.style.bottom = '8px';
+            pn = document.createElement('div'); pn.id = 'wos_pnote'; pn.className = 'wos-note'; pn.style.maxWidth = 'calc(100% - 150px)';     // top left, clear of the 3D view's flow-diagram strip and legend
             st.appendChild(pc); st.appendChild(pn); pMounted = true;
         }
         if (!X) {
@@ -305,7 +305,7 @@ function createController(root) {
         if (pc) pc.style.display = on ? '' : 'none';
         if (cv && vw() !== 'spread') cv.style.display = on ? 'none' : '';
         if (lv && lv.parentNode) lv.parentNode.style.display = on ? 'none' : '';
-        var nt = vw() === '3d' && !h3failed ? '3D shows the simulator spread; 2D → Spread shows your Modbus spread.' : '';
+        var nt = vw() === '3d' && !h3failed ? '3D is the simulator spread — 2D → Spread shows yours.' : '';
         if (pn) { pn.textContent = nt; pn.style.display = nt ? '' : 'none'; }
         return on;
     }
@@ -468,7 +468,7 @@ function createController(root) {
             '<span id="wos_alpill"></span>' +
             '<span class="wos-seg"><button data-act="view" data-view="3d" class="' + (vw() === '3d' ? 'on' : '') + '">3D</button><button data-act="view" data-view="2d" class="' + (vw() === '2d' ? 'on' : '') + '">2D</button>' +
             (SX() ? '<button data-act="view" data-view="spread" class="' + (vw() === 'spread' ? 'on' : '') + '">Spread</button>' : '') + '</span>' +
-            (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" class="' + (on2d() && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
+            (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" aria-pressed="' + (pon() ? 'true' : 'false') + '" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" aria-pressed="' + (on2d() && !pon() ? 'true' : 'false') + '" class="' + (on2d() && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
             (u.source === 'modbus' && viewerExt() && cfg.tags.length ? '<button class="btn btn-secondary wos-btn" data-act="viewer" title="Full-screen viewer of every configured tag">⛶ Viewer</button>' : '') +
             '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Modbus config</button>' +
             (hasHist ? '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Historian</button>' : '');

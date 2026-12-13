@@ -30,7 +30,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 47.7, '49-calc-help-print.js': 14.92, '48-calc-help-start.js': 26.56, '48-calc-help-overview.js': 10.57,
-  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 21.35,
+  '48-calc-help-metering.js': 27.91, '48-calc-help-welltest.js': 42.87, '48-calc-help-production.js': 71.46, '48-calc-help-livedata.js': 21.51,
   '48-calc-help-safety.js': 35.97, '48-calc-help-process.js': 19.97, '48-calc-help-flare.js': 12.32, '48-calc-help-utilities.js': 19.96,
   '48-calc-help-simcourse.js': 41.72, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 8.77,
 };
@@ -159,7 +159,10 @@ const CAPS = {
 // steps and the 6 kB guide cap (livedata 21.14 → 21.35 kB, measured 21,346); SUM_CAP 411.56 → 411.77 kB (measured 411,765), GZIP_CAP
 // 143.17 → 143.25 kB (measured 143,243 after the release round). No new shot; releasenotes shots re-taken, images 8,207,610 B —
 // inside the 8.27 MB cap (unchanged).
-const SUM_CAP = 411.77 * KB, GZIP_CAP = 143.25 * KB;
+// 5.6.7 (the same owner direction of 2026-12-11, raise by the measured need): the wellos guide names the Viewer's Edit layout / Add module
+// and the plain Surge tank template's 2D spread (Generic) — livedata 21.35 → 21.51 kB (measured 21,502), the wellos serialised guide cap
+// 6 → 6.14 kB (measured 6,285 B); SUM_CAP 411.77 → 411.93 kB (measured 411,921), GZIP_CAP 143.25 → 143.32 kB (measured 143,313). No new shot.
+const SUM_CAP = 411.93 * KB, GZIP_CAP = 143.32 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.
@@ -172,7 +175,7 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1 };   // 5.6.1: historian measured 6,238 B
+const GUIDE_CAP_KB = { wellperf: 25.5, wellkill: 6.54, historian: 6.1, wellos: 6.14 };   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js'] };

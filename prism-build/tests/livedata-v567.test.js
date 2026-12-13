@@ -23,6 +23,11 @@
 //   VV4  storage: one well-scoped key (≤ 20 kB, project payload round trip, well switch), invalid stored layouts recover with a note
 //        (bad JSON, unknown type, unknown tag — never written back), Reset to default (in-overlay confirm) removes the key; fit() spans;
 //        no pending timers, no console errors
+//   Review fixes: VF2 also pins the continuous gas / liquid lines (wide), the phone-layout row connectors and the gas entering the flare
+//   stack side; VF6 the flowing states (well stream grey with no good reading, gas from STD > 0, unmeasured liquid and fill drops grey,
+//   full-template header from the fill rate); VV5 a lost pointer release (no reorder on the next tap), buttons 0 / another pointer /
+//   lost capture, the 60-module limit, a refused save; VV6 modules found again by tag name after the ids change, Edit-mode placeholders
+//   for unconfigured tags, "No modules to show", the gauge scale in the number's units and the Min / Max unit label following the tag
 'use strict';
 
 const WP = 'V567';
@@ -111,10 +116,27 @@ module.exports = [
       assert.ok(R.liqIn[3][1] < 206 && R.dropA[1][1] === 206 && R.dropB[1][1] === 206, 'drops into the tops');
       assert.strictEqual(R.gasOut[1][0], R.flareX, 'the gas line reaches the flare stack');
       // gas meter order along the line: static tap, orifice plate, temperature tap
-      const log = app.canvasLog('wos_psp'), rects = log.filter((c) => c.op === 'fillRect' && c.args[2] === 12 && c.args[3] === 26).map((c) => c.args[0] + 6);
+      const log = app.canvasLog('wos_psp'), rects = log.filter((c) => c.op === 'fillRect' && c.args[2] === 12 && c.args[3] === 22).map((c) => c.args[0] + 6);
       assert.ok(rects.indexOf(705) >= 0, 'orifice plate at the middle of the meter run');
       // arrows: a filled triangle at the middle of each long run
       const fills = log.filter((c) => c.op === 'fill').length; assert.ok(fills >= 10, 'arrows drawn: ' + fills);
+      // review F1: one continuous line from the surge tank into the meter and into the gauge tank header (wide layout)
+      deq(assert, R.gasUp[R.gasUp.length - 1], R.gasIn[0], 'gas line continuous'); deq(assert, R.liqDown[R.liqDown.length - 1], R.liqIn[0], 'liquid line continuous');
+      // review F3: the gas line meets the side of the flare stack below its top
+      assert.ok(R.flareTop < R.gasOut[1][1], 'stack continues above the gas inlet');
+      // review R2: the phone layout (two rows) draws each outlet as one line down to the second-row inlet
+      const pc = app.el('wos_psp'); pc.style.width = '390px'; clr(app, 'wos_psp'); await pump(app, 2);
+      assert.strictEqual(pc.width, 660, 'rows2 canvas');
+      const p2 = pipes(app, 'wos_psp'), R2 = X.ROUTE2;
+      assert.ok(has(p2, R2.gas) && has(p2, R2.liq), 'row connectors drawn');
+      // the connector ends meet the second-row inlets (translated by -540, +340)
+      const tr = (pt) => [pt[0] - 540, pt[1] + 340];
+      const onSeg = (pt, a, b) => (a[0] === b[0] && pt[0] === a[0] && pt[1] >= Math.min(a[1], b[1]) && pt[1] <= Math.max(a[1], b[1])) || (a[1] === b[1] && pt[1] === a[1] && pt[0] >= Math.min(a[0], b[0]) && pt[0] <= Math.max(a[0], b[0]));
+      assert.ok(onSeg(R2.gas[R2.gas.length - 1], tr(R.gasIn[0]), tr(R.gasIn[1])), 'gas connector joins the meter inlet');
+      assert.ok(onSeg(R2.liq[R2.liq.length - 1], tr(R.liqIn[0]), tr(R.liqIn[1])), 'liquid connector joins the header');
+      // clear of the source badge (top right): the gas runs at y ≥ 60 on row 1
+      assert.ok(R2.gas.slice(1, 3).every((pt) => pt[1] >= 60), 'below the badge');
+      pc.style.width = '';
       ctl0.restore(); app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.consoleErrors().length, 0, JSON.stringify(app.consoleErrors()).slice(0, 300));
     },
@@ -152,7 +174,7 @@ module.exports = [
       app.click(app.find('[data-act="view"][data-view="3d"]'));
       // (no WebGL in the harness: the 3D view falls back to the 2D schematic with its own note, so the spread note stays off)
       if (/unavailable/.test(app.el('wos_note').textContent)) assert.strictEqual(app.el('wos_pnote').style.display, 'none');
-      else assert.match(app.el('wos_pnote').textContent, /3D shows the simulator spread/);
+      else assert.match(app.el('wos_pnote').textContent, /3D is the simulator spread/);
       app.click(app.find('[data-act="p2d"][data-mode="spread"]'));
       assert.strictEqual(c.view(), '2d'); assert.strictEqual(app.el('wos_pnote').style.display, 'none');
       ctl0.restore(); app.hook.nav('home'); app.flush(5000);
@@ -270,7 +292,7 @@ module.exports = [
       const P = (el, type, o) => el.dispatchEvent(new W.PointerEvent(type, Object.assign({ bubbles: true, cancelable: true, pointerId: 7, pointerType: 'mouse', clientX: 0, clientY: 0 }, o || {})));
       P(mod('STD').querySelector('[data-wosv="drag"]'), 'pointerdown', { clientX: 500, clientY: 300 });
       assert.ok(mod('STD').classList.contains('wosv-dragging'));
-      P(mod('WHT'), 'pointermove', { clientX: 20, clientY: 20 });
+      P(mod('WHT'), 'pointermove', { clientX: 20, clientY: 20, buttons: 1 });
       assert.ok(mod('WHT').classList.contains('wosv-drop'), 'drop target marked');
       P(mod('WHT'), 'pointerup', { clientX: 20, clientY: 20 });
       deq(assert, names(), ['STD', 'WHT', 'WHP', 'STP', 'STT', 'ANNP'], 'dragged to the front');
@@ -288,7 +310,7 @@ module.exports = [
       deq(assert, names(), ['STD', 'WHT', 'ANNP', 'WHP', 'STP', 'STT'], 'long press then drag');
       // a cancelled drag changes nothing
       P(mod('STT').querySelector('[data-wosv="drag"]'), 'pointerdown');
-      P(mod('STD'), 'pointermove', { clientX: 50 }); P(mod('STD'), 'pointercancel');
+      P(mod('STD'), 'pointermove', { clientX: 50, buttons: 1 }); P(mod('STD'), 'pointercancel');
       deq(assert, names(), ['STD', 'WHT', 'ANNP', 'WHP', 'STP', 'STT'], 'cancel');
       // resize: S → M → L → S, the grid spans follow
       const sz = mod('WHP').querySelector('[data-wosv="size"]');
@@ -351,7 +373,8 @@ module.exports = [
       assert.match(m('pair').textContent, /WHP[\s\S]*WHT/);
       assert.match(m('alarms').textContent, /No active alarms|HI|LO/);
       assert.match(m('orifice').querySelector('.wosv-num').textContent, /^268\.\d$/, 'orifice rate');
-      assert.match(m('orifice').querySelector('.wosv-o1').textContent, /β 0\.484/);
+      const oTxt = m('orifice').querySelector('.wosv-o1').textContent + ' ' + m('orifice').querySelector('.wosv-ft').textContent;
+      assert.match(oTxt, /β 0\.484/); assert.strictEqual(oTxt.split('β').length - 1, 1, 'β shown once: ' + oTxt);
       assert.match(m('clock').querySelector('.wosv-clk').textContent, /^\d\d:\d\d:\d\d$/);
       // settings: gauge on STP with min / max, decimals; trend window 60 + a second tag; pair; label text escaped; value title
       const stp = 'tag:' + M.getConfig().tags.find((t) => t.name === 'STP').id, std = 'tag:' + M.getConfig().tags.find((t) => t.name === 'STD').id;
@@ -457,6 +480,150 @@ module.exports = [
       }
       if (V().isOpen()) V().close(true);
       ctl0.restore(); app.hook.nav('home'); app.flush(5000);
+      assert.strictEqual(app.pendingTimers(), 0);
+      assert.strictEqual(app.consoleErrors().length, 0, JSON.stringify(app.consoleErrors()).slice(0, 300));
+    },
+  },
+  {
+    name: 'VF6 flowing states (review F2): grey well stream with no good reading; gas from STD > 0; liquid and fill drops grey while not measured; full template header from the fill rate',
+    wp: WP, timeoutMs: 90000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, X = W.WTS_wellosExt.spread, ctl0 = setup(app), R = X.ROUTE;
+      // the stroke colour of each recorded pipe
+      const cols = (id) => { const out = []; let col = null, lw = 1, cur = null; app.canvasLog(id).forEach((c) => {
+        if (c.op === 'set' && c.prop === 'strokeStyle') col = c.value; else if (c.op === 'set' && c.prop === 'lineWidth') lw = c.value;
+        else if (c.op === 'beginPath') cur = []; else if ((c.op === 'moveTo' || c.op === 'lineTo') && cur) cur.push([c.args[0], c.args[1]]);
+        else if (c.op === 'stroke') { if (cur && cur.length > 1 && lw === 3) out.push({ p: JSON.stringify(cur), col }); cur = null; } }); return out; };
+      const colOf = (id, pts) => { const x = cols(id).filter((o) => o.p === JSON.stringify(pts)).pop(); return x ? x.col : null; };
+      await openWellos(app, 'modbus', '2d'); clr(app, 'wos_psp'); await pump(app, 2);
+      const GREY = '#6e7681';
+      assert.strictEqual(colOf('wos_psp', R.well), '#79c0ff', 'well stream flowing');
+      assert.strictEqual(colOf('wos_psp', R.gasUp), '#e3b341', 'gas flowing (STD 50 inH2O)');
+      assert.strictEqual(colOf('wos_psp', R.liqIn), GREY, 'liquid not measured: grey');
+      assert.strictEqual(colOf('wos_psp', R.dropA), GREY); assert.strictEqual(colOf('wos_psp', R.dropB), GREY, 'no fill drop claimed');
+      // STD 0 → no gas flow
+      ctl0.set('STD', 0); await pump(app, 2); clr(app, 'wos_psp'); await pump(app, 2);
+      assert.strictEqual(colOf('wos_psp', R.gasUp), GREY, 'STD 0: gas grey');
+      // every value bad → nothing flows
+      ['WHP', 'WHT', 'STP', 'STT', 'STD', 'ANNP'].forEach((n) => ctl0.set(n, NaN)); await pump(app, 2); clr(app, 'wos_psp'); await pump(app, 2);
+      assert.strictEqual(colOf('wos_psp', R.well), GREY, 'no good reading: well stream grey');
+      ctl0.restore(); app.hook.nav('home'); app.flush(5000);
+      // the full template (demo device): the liquid outlet follows the gauge tank fill rate
+      assert.ok(W.WTS_liveSpread.apply({ mode: 'new', transport: 'sim' }).ok);
+      app.storage.setItem('wts_wellos_ui', JSON.stringify({ source: 'modbus', view: 'spread' }));
+      app.hook.nav('wellos'); app.flush(10); await pump(app, 4); clr(app, 'wos_sp'); await pump(app, 2);
+      const snap = X.snap ? X.snap(W.WTS_modbus.wellos.controller().station()) : null;
+      const gt = snap && snap.c && snap.c.GT_RATE ? snap.c.GT_RATE.v : null;
+      const want = typeof gt === 'number' && gt > 0 ? '#c98a2b' : GREY;
+      assert.strictEqual(colOf('wos_sp', R.liqIn), want, 'header colour from GT_RATE (' + gt + ')');
+      app.hook.nav('home'); app.flush(5000);
+      assert.strictEqual(app.consoleErrors().length, 0, JSON.stringify(app.consoleErrors()).slice(0, 300));
+    },
+  },
+  {
+    name: 'VV5 drag robustness (review F4 / F7): a lost release never reorders on the next tap; layout limit; a refused save shows the stored layout',
+    wp: WP, timeoutMs: 90000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, V = () => W.WTS_wellosExt.viewer, ctl0 = setup(app), K = 'wts_wos_viewer_layout', M = W.WTS_modbus;
+      await openWellos(app, 'modbus', '2d');
+      app.click(app.find('[data-act="viewer"]')); await pump(app, 1);
+      const ov = app.el('wos_viewer');
+      const names = () => Array.from(ov.querySelectorAll('[data-mod] .wosv-tn b')).map((b) => b.textContent);
+      const mod = (n) => Array.from(ov.querySelectorAll('[data-mod]')).find((e) => e.querySelector('.wosv-tn b').textContent === n);
+      app.click(ov.querySelector('[data-wosv="edit"]'));
+      const P = (el, type, o) => el.dispatchEvent(new W.PointerEvent(type, Object.assign({ bubbles: true, cancelable: true, pointerId: 7, pointerType: 'mouse', clientX: 0, clientY: 0 }, o || {})));
+      const start = names();
+      // a drag whose pointerup is lost (released outside the window), then a tap on another module's size button
+      P(mod('ANNP').querySelector('[data-wosv="drag"]'), 'pointerdown', { clientX: 500, clientY: 300, buttons: 1 });
+      P(mod('WHT'), 'pointermove', { clientX: 20, clientY: 20, buttons: 1 });
+      P(mod('WHP').querySelector('[data-wosv="size"]'), 'pointerdown', { clientX: 30, clientY: 30, buttons: 1 });
+      P(mod('WHP').querySelector('[data-wosv="size"]'), 'pointerup', { clientX: 30, clientY: 30 });
+      deq(assert, names(), start, 'no reorder from a stale drag');
+      assert.ok(!ov.querySelector('.wosv-dragging, .wosv-drop, .wosv-armed'), 'marks cleared');
+      // a mouse move with no button down ends a drag
+      P(mod('ANNP').querySelector('[data-wosv="drag"]'), 'pointerdown', { clientX: 500, clientY: 300, buttons: 1 });
+      P(mod('WHT'), 'pointermove', { clientX: 20, clientY: 20, buttons: 0 });
+      P(mod('WHT'), 'pointerup', { clientX: 20, clientY: 20 });
+      deq(assert, names(), start, 'buttons 0 ends the drag');
+      // another pointer's release does not drop
+      P(mod('ANNP').querySelector('[data-wosv="drag"]'), 'pointerdown', { clientX: 500, clientY: 300, buttons: 1 });
+      P(mod('WHT'), 'pointermove', { clientX: 20, clientY: 20, buttons: 1 });
+      P(mod('WHT'), 'pointerup', { pointerId: 9, clientX: 20, clientY: 20 });
+      assert.ok(mod('WHT').classList.contains('wosv-drop'), 'still dragging after another pointer');
+      P(mod('WHT'), 'lostpointercapture', {});
+      deq(assert, names(), start, 'lost capture = cancel');
+      // the limit: 60 modules
+      const L = V().layout; let n = L.working().mods.length;
+      while (n < 60) { assert.ok(L.add('clock'), 'add ' + n); n++; }
+      assert.strictEqual(L.add('clock'), null, 'the 61st is refused');
+      assert.match(ov.querySelector('.wosv-note').textContent, /at most 60 modules/);
+      assert.strictEqual(JSON.parse(app.storage.getItem(K)).mods.length, 60, 'stored 60');
+      // a refused save (storage full): the stored layout is shown again with the error
+      app.click(ov.querySelector('[data-wosv="reset"]')); app.click(ov.querySelector('[data-wosv="resetok"]'));
+      app.click(mod('WHP').querySelector('[data-wosv="size"]')); const saved = app.storage.getItem(K);
+      const lw = M.lsWrite; M.lsWrite = () => { throw new Error('quota'); };
+      try { app.click(mod('WHP').querySelector('[data-wosv="size"]')); } finally { M.lsWrite = lw; }
+      assert.match(ov.querySelector('.wosv-note').textContent, /could not be saved/);
+      assert.strictEqual(app.storage.getItem(K), saved, 'stored layout unchanged');
+      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'M', 'Edit mode shows the stored size, not the refused change');
+      // the drag handle is pointer-only (◀ ▶ do it from the keyboard)
+      const h = ov.querySelector('[data-wosv="drag"]'); assert.strictEqual(h.getAttribute('tabindex'), '-1'); assert.strictEqual(h.getAttribute('aria-hidden'), 'true');
+      V().close(true); ctl0.restore(); app.hook.nav('home'); app.flush(5000);
+      assert.strictEqual(app.pendingTimers(), 0);
+      assert.strictEqual(app.consoleErrors().length, 0, JSON.stringify(app.consoleErrors()).slice(0, 300));
+    },
+  },
+  {
+    name: 'VV6 tag names (review F6): a re-applied template keeps the layout; unconfigured tags are removable placeholders in Edit mode; gauge scale in the number\'s units (F8)',
+    wp: WP, timeoutMs: 90000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, V = () => W.WTS_wellosExt.viewer, ctl0 = setup(app), K = 'wts_wos_viewer_layout', M = W.WTS_modbus, L = W.WTS_liveSpread;
+      await openWellos(app, 'modbus', '2d');
+      app.click(app.find('[data-act="viewer"]')); await pump(app, 1);
+      let ov = app.el('wos_viewer');
+      const names = () => Array.from(ov.querySelectorAll('[data-mod] .wosv-tn b')).map((b) => b.textContent);
+      app.click(ov.querySelector('[data-wosv="edit"]'));
+      app.click(ov.querySelector('[data-mod] [data-wosv="mvr"]'));
+      const lay0 = JSON.parse(app.storage.getItem(K));
+      deq(assert, lay0.mods.map((m) => m.sn), ['WHT', 'WHP', 'STP', 'STT', 'STD', 'ANNP'], 'names stored with the ids');
+      app.click(ov.querySelector('[data-wosv="done"]')); V().close(true);
+      // the template re-applied: new tag ids, same names
+      const b2 = L.build(M.defaultConfig(), { template: 'surgeTank' }); b2.config.devices.forEach((d) => { d.transport = 'sim'; });
+      M.saveConfig(b2.config); await pump(app, 2);
+      assert.ok(lay0.mods.every((m) => !b2.config.tags.some((t) => 'tag:' + t.id === m.src)), 'ids changed');
+      app.click(app.find('[data-act="viewer"]')); await pump(app, 2);
+      ov = app.el('wos_viewer');
+      deq(assert, names(), ['WHT', 'WHP', 'STP', 'STT', 'STD', 'ANNP'], 'every module found by its name');
+      assert.ok(!ov.querySelector('.wosv-note'), 'no note');
+      assert.strictEqual(ov.querySelector('[data-mod] .wosv-num').textContent, '140.0', 'live value through the new id (WHT 60 °C in °F)');
+      assert.strictEqual(app.storage.getItem(K), JSON.stringify(lay0), 'never written back on read');
+      // a tag removed from the configuration: left out of the view with its name; a placeholder in Edit mode, ✕ removes it
+      const c3 = M.getConfig(); c3.tags = c3.tags.filter((t) => t.name !== 'ANNP'); M.saveConfig(c3); await pump(app, 2);
+      assert.strictEqual(names().length, 5); assert.match(ov.querySelector('.wosv-note').textContent, /Not shown — tag not in the Modbus configuration: Value \(ANNP\)/);
+      app.click(ov.querySelector('[data-wosv="edit"]'));
+      const ph = ov.querySelector('.wosv-miss'); assert.ok(ph, 'placeholder in Edit mode'); assert.match(ph.textContent, /ANNP/);
+      app.click(ph.querySelector('[data-wosv="del"]'));
+      assert.strictEqual(JSON.parse(app.storage.getItem(K)).mods.length, 5, 'removed');
+      assert.ok(JSON.parse(app.storage.getItem(K)).mods.every((m) => b2.config.tags.some((t) => 'tag:' + t.id === m.src)), 'saved with the new ids');
+      app.click(ov.querySelector('[data-wosv="done"]'));
+      // nothing resolvable and nothing hidden: says so
+      app.storage.setItem(K, JSON.stringify({ v: 1, mods: [{ id: 'q', type: 'value', src: 'tag:gone', sn: 'GONE' }] })); await pump(app, 2);
+      assert.match(ov.querySelector('.wosv-empty').textContent, /No modules to show/); assert.match(ov.querySelector('.wosv-note').textContent, /Value \(GONE\)/);
+      // gauge: the scale reads in the units of the number (Metric: kPa(g) for a psig tag); Min / Max in the tag unit, the label follows the tag
+      app.storage.removeItem(K); await pump(app, 1);
+      app.click(ov.querySelector('[data-wosv="edit"]'));
+      const gid = V().layout.add('gauge');
+      const pop = ov.querySelector('.wosv-pop'); assert.match(pop.querySelector('.wosv-gu').textContent, /psig/, 'the first number tag (WHP, psig)');
+      const sel = pop.querySelector('#wosv_p_src'), stt = M.getConfig().tags.find((t) => t.name === 'STT');
+      sel.value = 'tag:' + stt.id; sel.dispatchEvent(new W.Event('change', { bubbles: true }));
+      assert.match(pop.querySelector('.wosv-gu').textContent, /°C/, 'label follows the tag');
+      app.click(pop.querySelector('[data-wosv="popx"]'));
+      W.WTS_units.setSystem('metric'); app.flush(20); await pump(app, 2);
+      const g = ov.querySelector('[data-mod="' + gid + '"]');
+      assert.match(g.querySelector('.wosv-u').textContent, /kPa/, 'number in kPa');
+      assert.match(g.querySelector('.wosv-ft').textContent, /^scale .* kPa\(g\)$/, 'scale in kPa: ' + g.querySelector('.wosv-ft').textContent);
+      W.WTS_units.setSystem('imperial'); app.flush(20);
+      V().close(true); ctl0.restore(); app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0);
       assert.strictEqual(app.consoleErrors().length, 0, JSON.stringify(app.consoleErrors()).slice(0, 300));
     },

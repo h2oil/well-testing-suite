@@ -4443,7 +4443,7 @@ function painter(ctx) {
     P.valve = function (x, y, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(x + 24, y + 12); ctx.lineTo(x + 24, y - 12); ctx.lineTo(x, y + 12); ctx.closePath(); ctx.fill(); };
     P.choke = function (x, y) { ctx.fillStyle = '#58a6ff'; ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x + 32, y); ctx.lineTo(x, y + 14); ctx.closePath(); ctx.fill(); };
     // the orifice plate across a horizontal line at (x, y): a flanged plate with the bore gap at the centre
-    P.plate = function (x, y) { ctx.fillStyle = COL.vessel; ctx.strokeStyle = COL.text; ctx.lineWidth = 1.5; ctx.fillRect(x - 6, y - 13, 12, 26); ctx.strokeRect(x - 6, y - 13, 12, 26); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(x, y - 4); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 12); ctx.stroke(); };
+    P.plate = function (x, y) { ctx.fillStyle = COL.vessel; ctx.strokeStyle = COL.text; ctx.lineWidth = 1.5; ctx.fillRect(x - 6, y - 11, 12, 22); ctx.strokeRect(x - 6, y - 11, 12, 22); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x, y - 4); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 10); ctx.stroke(); };
     // a dashed instrument tap from the line at (x, y) up to (x, y - h)
     P.tap = function (x, y, h) { ctx.strokeStyle = COL.dim; ctx.lineWidth = 1.2; if (ctx.setLineDash) ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]); };
     // the flare stack at x from y0 (top) to y1, the flame only while gas flows
@@ -4453,8 +4453,21 @@ function painter(ctx) {
 // the shared routing of the well stream, the surge tank and its gas / liquid outlets (group 0) for both layouts
 var R = { well: [[76, 180], [140, 180]], esdOut: [[164, 180], [214, 180]], chokeOut: [[246, 180], [330, 180]], tank: { x0: 330, y0: 80, w: 150, h: 200 },
     gasUp: [[405, 80], [405, 40], [520, 40]], liqDown: [[405, 280], [405, 310], [520, 310]],
-    gasIn: [[540, 40], [560, 40]], gasOut: [[850, 40], [910, 40]], flareX: 910,
-    liqIn: [[540, 310], [556, 310], [556, 186], [825, 186]], dropA: [[655, 186], [655, 206]], dropB: [[825, 186], [825, 206]] };
+    gasIn: [[520, 40], [560, 40]], gasOut: [[850, 40], [910, 40]], flareX: 910, flareTop: 22,
+    liqIn: [[520, 310], [556, 310], [556, 186], [825, 186]], dropA: [[655, 186], [655, 206]], dropB: [[825, 186], [825, 206]] };
+// the phone layout ('rows2': the meter and the gauge tank on a second row) — each outlet is ONE line from row 1 to row 2, drawn in
+// canvas coordinates: gas from the tank top below the source badge, down the right edge, back along the row gap and into the meter
+// inlet; liquid from the tank bottom, down the left edge into the gauge tank header (the second-row inlets continue them)
+var R2 = { gas: [[405, 80], [405, 64], [645, 64], [645, 337], [10, 337], [10, 380], [20, 380]],
+    liq: [[405, 280], [405, 310], [620, 310], [620, 329], [2, 329], [2, 650], [16, 650]] };
+// outlets(P, LAY, cGas, cLiq) — the surge tank's gas and liquid outlets for the layout in force (group 0 coordinates)
+function outlets(P, LAY, cGas, cLiq) {
+    if (LAY.mode === 'rows2') { P.flow(R2.gas, cGas); P.flow(R2.liq, cLiq); P.txt('gas', 560, 58, cGas === COL.grey ? COL.grey : COL.gas, '10px sans-serif'); P.txt('liquid', 520, 304, cLiq === COL.grey ? COL.grey : COL.liq, '10px sans-serif'); return; }
+    P.flow(R.gasUp, cGas); P.flow(R.liqDown, cLiq);
+    P.txt('gas', 492, 32, COL.gas, '10px sans-serif'); P.txt('liquid', 484, 326, COL.liq, '10px sans-serif');
+}
+// readBox(ctx, x0, y0, w) — a dark panel behind the readings drawn inside the vessel, so they stay legible over a high liquid level
+function readBox(ctx, x0, y0, w) { ctx.fillStyle = 'rgba(11,17,26,.78)'; ctx.fillRect(x0 + 4, y0 + 8, w - 8, 54); }
 
 function draw(cv, station) {
     if (!cv || !cv.getContext) return;
@@ -4469,9 +4482,12 @@ function draw(cv, station) {
     function good(r) { return (q[r] === 'good' || q[r] === 'stale') && v[r] != null; }
     function val(r, cat, imp, x, y) { var ok = good(r); txt(ok ? uvs(v[r], cat, imp) + (q[r] === 'stale' ? ' (stale)' : '') : '—', x, y, ok ? (q[r] === 'stale' ? COL.amber : COL.text) : COL.grey); }
     function group(i, fn) { var t = LAY.g[i]; ctx.save(); ctx.translate(t[0], t[1]); try { fn(); } finally { ctx.restore(); } }
-    var esdOpen = good('esd') ? !!v.esd : null, flow = esdOpen !== false;
+    // the stream colours follow the WellOS drawing's flowing states: the well stream while the ESD valve is not closed and a reading
+    // arrives (no device / every value bad → grey), gas while the rate (else the skid DP) is above 0, liquid while the gauge tank fills
+    var esdOpen = good('esd') ? !!v.esd : null, live = Object.keys(q).some(good), flow = esdOpen !== false && live;
     var gq = c.GAS_RATE.q, gv = c.GAS_RATE.v, rOk = isNum(gv) && (gq === 'good' || gq === 'stale');
-    var cWell = flow ? COL.well : COL.grey, cGas = flow && !(rOk && gv <= 0) ? COL.gas : COL.grey, cLiq = flow ? COL.liq : COL.grey;
+    var gasOn = flow && (rOk ? gv > 0 : good('dp') && v.dp > 0), tr0 = c.GT_RATE, liqOn = flow && isNum(tr0.v) && tr0.v > 0;
+    var cWell = flow ? COL.well : COL.grey, cGas = gasOn ? COL.gas : COL.grey, cLiq = liqOn ? COL.liq : COL.grey;
     group(0, function () {
         // well
         ctx.strokeStyle = COL.line; ctx.lineWidth = 2; ctx.strokeRect(36, 150, 40, 120); ctx.strokeRect(46, 120, 20, 30);
@@ -4495,20 +4511,20 @@ function draw(cv, station) {
         ctx.strokeStyle = q.surgeL === 'bad' ? COL.bad : COL.line; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, h);
         if (good('surgeL')) { var hl = Math.max(0, Math.min(1, v.surgeL / 100)) * (h - 4); ctx.fillStyle = COL.liq; ctx.fillRect(x0 + 2, y0 + h - 2 - hl, w - 4, hl); }
         txt('Surge tank', x0, y0 - 44, COL.text, 'bold 12px sans-serif');
+        readBox(ctx, x0, y0, w);
         txt(good('surgeL') ? fmt(v.surgeL) + ' %' : '—', x0 + 8, y0 + 22, good('surgeL') ? COL.text : COL.grey);
         // readings inside the vessel, clear of the gas outlet at the top centre
         val('surgeP', 'pressureG', 'psig', x0 + 8, y0 + 40); val('surgeT', 'temperature', '°F', x0 + 8, y0 + 56);
         // gas off the top, liquid off the bottom (to the other groups)
-        P.flow(R.gasUp, cGas); P.flow(R.liqDown, cLiq);
-        txt('gas', 492, 32, COL.gas, '10px sans-serif'); txt('liquid', 484, 326, COL.liq, '10px sans-serif');
+        outlets(P, LAY, cGas, cLiq);
     });
     group(1, function () {
         // low gas skid: the gas line runs through it — static tap, orifice plate, temperature tap — then into the flare stack
         var x0 = 560, y0 = 12, w = 290, h = 160;
         ctx.strokeStyle = COL.line; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, h);
         P.flow(R.gasIn, cGas); P.flow([[x0, 40], [x0 + 105, 40]], cGas); P.pipe([[x0 + 105, 40], [x0 + w, 40]], cGas);
-        P.tap(x0 + 40, 40, 14); P.plate(x0 + 145, 40); P.tap(x0 + 250, 40, 14);
-        txt('Low gas skid (orifice, AGA-3)', x0 + 8, y0 + 13, COL.text, 'bold 12px sans-serif');
+        P.tap(x0 + 40, 40, 10); P.plate(x0 + 145, 40); P.tap(x0 + 250, 40, 10);
+        txt('Low gas skid (orifice, AGA-3)', x0 + 8, y0 + 12, COL.text, 'bold 11px sans-serif');
         txt('DP', x0 + 8, y0 + 56, COL.dim, '11px sans-serif'); val('dp', 'pressureSmall60', 'inH2O', x0 + 70, y0 + 56);
         txt('Static', x0 + 8, y0 + 72, COL.dim, '11px sans-serif'); val('ps', 'pressureG', 'psig', x0 + 70, y0 + 72);
         txt('Temp', x0 + 8, y0 + 88, COL.dim, '11px sans-serif'); val('ts', 'temperature', '°F', x0 + 70, y0 + 88);
@@ -4520,7 +4536,7 @@ function draw(cv, station) {
             txt(s.skid.complete ? '⚠ ' + s.skid.errors[0].slice(0, 44) : '⚠ No orifice plate / gas SG entered', x0 + 10, y0 + h - 9, '#111', 'bold 11px sans-serif');
         }
         P.flow(R.gasOut, cGas);
-        P.flare(R.flareX, 40, 160, rOk && gv > 0);
+        P.flare(R.flareX, R.flareTop, 160, rOk && gv > 0);
         txt('Flare', 892, 178, COL.text, 'bold 11px sans-serif');
     });
     group(2, function () {
@@ -4597,9 +4613,14 @@ function drawPlain(cv, station) {
         txt(t, x + (label ? 44 : 0), y, ok ? (q[k] === 'stale' ? COL.amber : COL.text) : q[k] === 'bad' ? COL.bad : COL.grey);
     }
     function group(i, fn) { var t = LAY.g[i]; ctx.save(); ctx.translate(t[0], t[1]); try { fn(); } finally { ctx.restore(); } }
-    var esdOpen = good('esd_open') ? !!v.esd_open : null, flow = esdOpen !== false;
+    // flowing states as the WellOS drawing: the well stream while the ESD valve (when linked) is not closed and a linked reading is
+    // good or stale (no device, offline or every value bad → grey); gas while STD is above 0 and the AGA-3 rate (when computed) is
+    // above 0; the liquid line and each fill drop only while a gauge tank level is linked and read (the plain template has none:
+    // "liquid outlet — not measured", drawn grey)
+    var esdOpen = good('esd_open') ? !!v.esd_open : null, live = PLAIN_KEYS.some(good), flow = esdOpen !== false && live;
     var o = s.orf, r = o && o.r ? o.r : null, rv = r && isNum(r.v) ? r.v : null, rOk = rv != null && (r.q === 'good' || r.q === 'stale');
-    var cWell = flow ? COL.well : COL.grey, cGas = flow && !(rOk && rv <= 0) ? COL.gas : COL.grey, cLiq = flow ? COL.liq : COL.grey;
+    var gasOn = flow && good('surge_dp') && v.surge_dp > 0 && !(rOk && rv <= 0), fillA = flow && good('gauge_lvl_a'), fillB = flow && good('gauge_lvl_b');
+    var cWell = flow ? COL.well : COL.grey, cGas = gasOn ? COL.gas : COL.grey, cLiq = fillA || fillB ? COL.liq : COL.grey;
     group(0, function () {
         ctx.strokeStyle = COL.line; ctx.lineWidth = 2; ctx.strokeRect(36, 150, 40, 120); ctx.strokeRect(46, 120, 20, 30);
         txt('Well', 36, 112, COL.text, 'bold 12px sans-serif');
@@ -4617,11 +4638,12 @@ function drawPlain(cv, station) {
         P.flow(R.chokeOut, cWell);
         var T = R.tank, x0 = T.x0, y0 = T.y0, w = T.w, h = T.h, lk = linked('surge_lvl_a') ? 'surge_lvl_a' : linked('surge_lvl_b') ? 'surge_lvl_b' : null;
         ctx.strokeStyle = q.surge_p === 'bad' ? COL.bad : COL.line; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, h);
-        if (lk && good(lk)) { var hl = Math.max(0, Math.min(1, v[lk] / 100)) * (h - 4); ctx.fillStyle = COL.liq; ctx.fillRect(x0 + 2, y0 + h - 2 - hl, w - 4, hl); txt(fmt(v[lk]) + ' %', x0 + 8, y0 + 22); }
+        if (lk && good(lk)) { var hl = Math.max(0, Math.min(1, v[lk] / 100)) * (h - 4); ctx.fillStyle = COL.liq; ctx.fillRect(x0 + 2, y0 + h - 2 - hl, w - 4, hl); }
+        readBox(ctx, x0, y0, w);
+        if (lk && good(lk)) txt(fmt(v[lk]) + ' %', x0 + 8, y0 + 22);
         txt('Surge tank', x0, y0 - 44, COL.text, 'bold 12px sans-serif');
         val('surge_p', x0 + 8, y0 + 40, 'STP'); val('surge_t', x0 + 8, y0 + 56, 'STT');
-        P.flow(R.gasUp, cGas); P.flow(R.liqDown, cLiq);
-        txt('gas', 492, 32, COL.gas, '10px sans-serif'); txt('liquid', 484, 326, COL.liq, '10px sans-serif');
+        outlets(P, LAY, cGas, cLiq);
     });
     group(1, function () {
         // the surge tank gas meter: static pressure (STP) and temperature (STT) are the surge tank's own readings, the orifice
@@ -4629,16 +4651,16 @@ function drawPlain(cv, station) {
         var x0 = 560, y0 = 12, w = 290, h = 160;
         ctx.strokeStyle = COL.line; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, h);
         P.flow(R.gasIn, cGas); P.flow([[x0, 40], [x0 + 105, 40]], cGas); P.pipe([[x0 + 105, 40], [x0 + w, 40]], cGas);
-        P.tap(x0 + 40, 40, 14); P.plate(x0 + 145, 40); P.tap(x0 + 250, 40, 14);
-        txt('Surge tank gas — orifice (AGA-3)', x0 + 8, y0 + 13, COL.text, 'bold 12px sans-serif');
+        P.tap(x0 + 40, 40, 10); P.plate(x0 + 145, 40); P.tap(x0 + 250, 40, 10);
+        txt('Surge tank gas — orifice (AGA-3)', x0 + 8, y0 + 12, COL.text, 'bold 11px sans-serif');
         val('surge_dp', x0 + 8, y0 + 56, 'STD');
         txt(rOk ? uvs(rv, 'gasRateSmall', 'Mscf/d') + (r.q === 'stale' ? ' (stale)' : '') : '—', x0 + 8, y0 + 86, rOk ? (r.q === 'stale' ? COL.amber : COL.gas) : r && r.q === 'bad' ? COL.bad : COL.grey, 'bold 22px "Courier New",monospace');
         var cm = o && o.cum ? o.cum : null;
         txt('Σ ' + cumTxt(cm ? cm.mscf : null) + (r && isNum(r.beta) ? ' · β ' + fmt(+r.beta.toFixed(3)) : ''), x0 + 8, y0 + 108, COL.text, '11px "Courier New",monospace');
-        var warn = !o ? '' : !o.entry ? '⚠ No orifice entry — enter the bore on the orifice card' : r && !isNum(r.v) && r.note ? '⚠ ' + String(r.note).slice(0, 44) : '';
+        var warn = !o ? '' : !o.entry ? '⚠ No orifice entry — enter it on the orifice card' : r && !isNum(r.v) && r.note ? '⚠ ' + String(r.note).slice(0, 44) : '';
         if (warn) { ctx.fillStyle = 'rgba(210,153,34,.9)'; ctx.fillRect(x0 + 6, y0 + h - 22, w - 12, 18); txt(warn.slice(0, 52), x0 + 10, y0 + h - 9, '#111', 'bold 11px sans-serif'); }
         P.flow(R.gasOut, cGas);
-        P.flare(R.flareX, 40, 160, rOk && rv > 0);
+        P.flare(R.flareX, R.flareTop, 160, rOk && rv > 0);
         txt('Flare', 892, 178, COL.text, 'bold 11px sans-serif');
     });
     group(2, function () {
@@ -4649,7 +4671,7 @@ function drawPlain(cv, station) {
         if (!any) txt('liquid outlet — not measured', 930, 224, COL.dim, '11px sans-serif');
         ['A', 'B'].forEach(function (k, i) {
             var key = 'gauge_lvl_' + k.toLowerCase(), x0 = 580 + i * 170, y0 = 206, w = 150, h = 110;
-            P.flow(i ? R.dropB : R.dropA, cLiq, true);
+            P.flow(i ? R.dropB : R.dropA, (i ? fillB : fillA) ? COL.liq : COL.grey, true);
             ctx.strokeStyle = q[key] === 'bad' ? COL.bad : COL.line; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, h);
             txt(k, x0 + 6, y0 + 16, COL.text, 'bold 12px sans-serif');
             if (linked(key)) {
@@ -4659,6 +4681,11 @@ function drawPlain(cv, station) {
         });
     });
     if (esdOpen === false) { ctx.fillStyle = 'rgba(248,81,73,.9)'; ctx.fillRect(0, H - 22, W, 22); txt('ESD valve CLOSED', 12, H - 7, '#fff', 'bold 12px sans-serif'); }
+    // the canvas label carries the live readings (screen readers), set only when it changes
+    var al = 'Surge tank spread: well, ESD valve, choke, surge tank, gas through the orifice to the flare, liquid to the gauge tank. ' +
+        [['whp', 'WHP'], ['wht', 'WHT'], ['ann_p', 'ANNP'], ['surge_p', 'STP'], ['surge_t', 'STT'], ['surge_dp', 'STD']].filter(function (p) { return linked(p[0]); }).map(function (p) { var V = M.VAR_BY_KEY[p[0]]; return p[1] + ' ' + (good(p[0]) ? uvs(v[p[0]], V.cat, V.unit) : 'no reading'); }).join(', ') +
+        (rOk ? ', gas rate ' + uvs(rv, 'gasRateSmall', 'Mscf/d') : '') + '.';
+    try { if (cv.getAttribute && cv.setAttribute && cv.getAttribute('aria-label') !== al) cv.setAttribute('aria-label', al); } catch (e4) {}
     return s;
 }
 
@@ -4822,7 +4849,7 @@ G.WTS_wellosExt.spread = {
     active: function (source) { var l = L(); return source === 'modbus' && !!(l && l.active()); },
     mount: mount, unmount: unmount, show: show, draw: draw, kpisHtml: kpisHtml, renderCard: renderCard, onPoll: onPoll, csvCols: csvCols,
     defaultTrend: defaultTrend, varFor: varFor, series: series, totalKey: totalKey, onAct: onAct, snap: snap, layout: layout,
-    plain: plain, drawPlain: drawPlain, plainSnap: plainSnap, ROUTE: R,          // 5.6.7: the plain "Surge tank" template
+    plain: plain, drawPlain: drawPlain, plainSnap: plainSnap, ROUTE: R, ROUTE2: R2,          // 5.6.7: the plain "Surge tank" template
     _reset: function () { RING = {}; RING_T = {}; RING_DEV = null; lastRes = ''; }
 };
 })();
@@ -4928,7 +4955,8 @@ function css() {
         '.wosv-eb{font:inherit;font-size:13px;font-weight:700;color:#e6edf3;background:#161f2c;border:1px solid #30405a;border-radius:6px;min-width:32px;min-height:32px;padding:2px 6px;cursor:pointer}',
         '.wosv-eb:focus-visible{outline:3px solid #58a6ff;outline-offset:1px}.wosv-grab{cursor:grab;touch-action:none}',
         '.wosv-editing .wosv-mod{outline:1px dashed #30405a;outline-offset:-1px;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.wosv-mod.wosv-hid{opacity:.45}',
-        '.wosv-mod.wosv-dragging{opacity:.6;outline:2px solid #58a6ff}.wosv-mod.wosv-drop{outline:3px solid #3fb950}',
+        '.wosv-mod.wosv-dragging{opacity:.6;outline:2px solid #58a6ff}.wosv-mod.wosv-drop{outline:3px solid #3fb950}.wosv-mod.wosv-armed{outline:2px solid #e3b341}',
+        '.wosv-miss .wosv-td{white-space:normal}.wosv-pair>div{min-width:0}',
         '.wosv-tr{display:block;width:100%;flex:1 1 0;min-height:60px}.wosv-lg{font-size:12px;color:#c9d1d9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.wosv-bar{position:relative;height:14px;border-radius:7px;background:#161f2c;border:1px solid #30405a;margin:6px 0;overflow:hidden}',
         '.wosv-bfill{position:absolute;left:0;top:0;bottom:0;background:#58a6ff}.wosv-blo,.wosv-bhi{position:absolute;top:0;bottom:0;width:2px;background:#e3b341}',
@@ -4941,7 +4969,7 @@ function css() {
         '.wosv-fl input,.wosv-fl select,.wosv-fl textarea{font:inherit;font-size:15px;color:#e6edf3;background:#111a26;border:1px solid #30405a;border-radius:6px;padding:6px 8px}',
         '.wosv-palb{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;margin-bottom:6px}.wosv-palb span{font-size:12px;font-weight:400;color:#8b949e}',
         '.wosv-cf{font-size:14px;color:#e3b341;white-space:nowrap}.wosv-editing .wosv-ctl{flex-wrap:wrap;justify-content:flex-end}',
-        '@media (max-width:600px){.wosv-lt{display:none}.wosv-pop,.wosv-pal{left:10px;right:10px;width:auto;top:56px}}',
+        '@media (max-width:600px){.wosv-lt{display:none}.wosv-pop,.wosv-pal{left:10px;right:10px;width:auto;top:56px}.wosv-editing .wosv-ed{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.wosv-eb{flex:0 0 auto}}',
         'html.wosv-open,html.wosv-open body{overflow:hidden!important}'
     ].join('\n');
     (d.head || d.documentElement).appendChild(s);
@@ -5043,12 +5071,16 @@ function keepFocus() {
 function buildLayout(S, g, cfg, cts, L) {
     if (!g) return;
     var lay = st.edit ? work(S) : L.lay, res = resolveMods(lay, cfg), shown = st.edit ? res.mods : res.mods.filter(function (m) { return !m.hidden; });
-    var notes = L.notes.concat(res.dropped.length ? ['Not shown — tag not in the Modbus configuration: ' + res.dropped.join('; ') + '.'] : []).concat(st.msg ? [st.msg] : []);
+    // Edit mode lists every module in order: a module whose tag is not configured is a placeholder that can be removed or moved
+    var items = st.edit ? res.all : shown.map(function (m) { return { m: m }; });
+    var notes = L.notes.concat(res.dropped.length ? [(st.edit ? 'Tag not in the Modbus configuration (✕ removes the module): ' : 'Not shown — tag not in the Modbus configuration: ') + res.dropped.join('; ') + '.'] : []).concat(st.msg ? [st.msg] : []);
+    var empty = st.edit ? 'No modules — use ＋ Add module.' : res.mods.length ? 'Every module is hidden — ✎ Edit layout to show them.' : 'No modules to show — ✎ Edit layout to add some.';
     g.className = 'wosv-grid wosv-lay';
     g.innerHTML = (notes.length ? '<div class="wosv-note" role="status">' + notes.map(esc).join('<br>') + '</div>' : '') +
-        (shown.length ? shown.map(function (m) { return modHtml(m, cfg, cts); }).join('') : '<div class="wosv-empty">' + (st.edit ? 'No modules — use ＋ Add module.' : 'Every module is hidden — ✎ Edit layout to show them.') + '</div>');
-    shown.forEach(function (m) {
-        var e = g.querySelector('[data-mod="' + m.id + '"]'); if (!e) return;
+        (items.length ? items.map(function (x) { return x.miss ? missHtml(x.m, x.miss) : modHtml(x.m, cfg, cts); }).join('') : '<div class="wosv-empty">' + empty + '</div>');
+    items.forEach(function (x) {
+        var m = x.m, e = g.querySelector('[data-mod="' + m.id + '"]'); if (!e) return;
+        if (x.miss) { st.mods[m.id] = { el: e, w: (SIZES[m.size] || [1, 1])[0], h: (SIZES[m.size] || [1, 1])[1], m: { type: 'missing' }, cls: '' }; return; }
         var sz = SIZES[m.size] || [1, 1], t = m.type === 'value' ? srcTag(cfg, m.src) : null, base = { el: e, w: sz[0], h: sz[1], dot: e.querySelector('.wosv-dot'), al: e.querySelector('.wosv-al'), num: e.querySelector('.wosv-num'), u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cls: '', dec: m.dec, hid: m.hidden };
         if (t) { base.tag = t; base.cv = e.querySelector('canvas'); st.tiles[m.id] = base; }
         else if (m.type === 'value') { base.cid = m.src; st.calc[m.id] = base; }
@@ -5080,7 +5112,13 @@ function fit() {
     }
     var rh = Math.floor(best.th), fsz = Math.max(22, Math.min(120, rh * 0.30, (best.tw - 28) / FIT.digits));
     g.style.gridTemplateColumns = 'repeat(' + best.c + ',minmax(0,1fr))';
-    if (st.lay) [st.tiles, st.calc, st.mods].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { var T = o[k]; if (T.el && T.el.style) T.el.style.gridColumn = 'span ' + Math.min(T.w || 1, best.c); }); });
+    if (st.lay) [st.tiles, st.calc, st.mods].forEach(function (o) { Object.keys(o || {}).forEach(function (k) {
+        var T = o[k]; if (!T.el || !T.el.style) return;
+        T.el.style.gridColumn = 'span ' + Math.min(T.w || 1, best.c);
+        // digits per module: a 2 × 2 module larger, a pair (two numbers side by side) smaller; others the grid's size
+        var pr = T.m && T.m.type === 'pair', f = pr ? ((T.w || 1) > 1 ? 0.8 : 0.5) : (T.w || 1) > 1 && (T.h || 1) > 1 ? 1.6 : 1;
+        if (T.el.style.setProperty && T.el.style.removeProperty) { if (f !== 1) T.el.style.setProperty('--wosv-fs', Math.round(Math.max(18, Math.min(180, fsz * f))) + 'px'); else T.el.style.removeProperty('--wosv-fs'); }
+    }); });
     g.style.gridAutoRows = 'minmax(' + rh + 'px,auto)';   // never below the content (name, description, digits, sparkline, footer)
     if (g.style.setProperty) { g.style.setProperty('--wosv-fs', Math.round(fsz) + 'px'); g.style.setProperty('--wosv-ufs', Math.round(Math.max(13, Math.min(24, fsz * 0.34))) + 'px'); }
     return { cols: best.c, rows: best.r, rowH: rh, fontPx: Math.round(fsz) };
@@ -5180,7 +5218,9 @@ function render(S, withSpark) {
 // One well-scoped key wts_wos_viewer_layout (JSON ≤ 20 kB; it travels in project files and switches with the well):
 //   { v: 1, mods: [ { id, type, size, hidden, title, src, src2, win, min, max, dec, text } ] }
 // type: value | trend | gauge | pair | alarms | orifice | label | clock; size: s (1 × 1), m (2 × 1), l (2 × 2) grid cells;
-// src / src2: 'tag:<tag id>' (a configured Modbus tag) or 'calc:<id>' (a computed value, the 5.6.6 orifice rate); win: trend window
+// src / src2: 'tag:<tag id>' (a configured Modbus tag) or 'calc:<id>' (a computed value, the 5.6.6 orifice rate); sn / sn2: the tag's
+// name when the layout was saved (tag names are unique) — a tag id that is no longer configured (the template re-applied, tags
+// imported) is found again by its name, in memory only (never written back on read); win: trend window
 // 5 | 15 | 60 min; min / max: the gauge scale in the tag's own unit (else the tag's alarm limits); dec: decimals 0–4 (else automatic).
 // No key = the automatic 5.6.6 layout (one tile per tag + the computed tiles), rendered by the 5.6.6 path. The stored layout is
 // validated on every read: an unknown type or field is dropped, a module whose tag is not in the configuration is left out of the
@@ -5211,6 +5251,8 @@ function cleanMod(m, i) {
     if (m.title != null && String(m.title).trim()) o.title = cleanText(m.title, 60);
     if (srcOk(m.src)) o.src = m.src;
     if (srcOk(m.src2)) o.src2 = m.src2;
+    if (o.src && m.sn != null && String(m.sn).trim()) o.sn = cleanText(m.sn, 40);
+    if (o.src2 && m.sn2 != null && String(m.sn2).trim()) o.sn2 = cleanText(m.sn2, 40);
     if (WINS.indexOf(+m.win) >= 0) o.win = +m.win;
     if (numOrNull(m.min) != null) o.min = m.min;
     if (numOrNull(m.max) != null) o.max = m.max;
@@ -5254,8 +5296,31 @@ function autoMods(S) {
 function nextId(lay) { var n = 0; lay.mods.forEach(function (m) { var k = /^m(\d+)/.exec(m.id); if (k && +k[1] > n) n = +k[1]; }); return 'm' + (n + 1); }
 // work(S) — the layout Edit mode changes: the stored one, or the automatic one materialised (saved only on the first edit)
 // (taken again when the stored text changed under it: a well switch or a project open while editing)
-function work(S) { var L = layNow(); if (!st.work || st.workRaw !== L.raw) { st.work = { v: 1, mods: L.lay ? JSON.parse(JSON.stringify(L.lay.mods)) : autoMods(S) }; st.workRaw = L.raw; } return st.work; }
-function commit(S) { var r = saveLayout(st.work); if (r.ok) st.workRaw = LAY.raw; st.msg = r.ok ? '' : r.error; build(S); render(S, true); return r; }
+function work(S) { var L = layNow(), cfg; if (!st.work || st.workRaw !== L.raw) { cfg = config(S); st.work = { v: 1, mods: L.lay ? L.lay.mods.map(function (m) { return JSON.parse(JSON.stringify(rebind(m, cfg))); }) : stampNames({ mods: autoMods(S) }, cfg).mods }; st.workRaw = L.raw; } return st.work; }
+function commit(S) {
+    stampNames(st.work, config(S));
+    var r = saveLayout(st.work);
+    if (r.ok) st.workRaw = LAY.raw; else st.work = null;     // a refused save shows the stored layout again (with the error), never an unsaved change
+    st.msg = r.ok ? '' : r.error; build(S); render(S, true); return r;
+}
+// stampNames(lay, cfg) — each tag source carries the tag's name too, so the module finds its tag again after the ids change
+function stampNames(lay, cfg) {
+    (lay.mods || []).forEach(function (m) {
+        [['src', 'sn'], ['src2', 'sn2']].forEach(function (p) { var t = srcTag(cfg, m[p[0]]); if (t) m[p[1]] = cleanText(t.name, 40); else if (!m[p[0]] || m[p[0]].indexOf('tag:') !== 0) delete m[p[1]]; });
+    });
+    return lay;
+}
+// rebind(m, cfg) → the module with a tag id that is no longer configured replaced by the id of the tag of the same name (a copy;
+// the module itself when nothing changes)
+function rebind(m, cfg) {
+    var o = m;
+    [['src', 'sn'], ['src2', 'sn2']].forEach(function (p) {
+        var s0 = m[p[0]]; if (!s0 || s0.indexOf('tag:') !== 0 || srcTag(cfg, s0) || !m[p[1]]) return;
+        var t = (cfg.tags || []).filter(function (x) { return x.name === m[p[1]]; })[0];
+        if (t) { if (o === m) o = JSON.parse(JSON.stringify(m)); o[p[0]] = 'tag:' + t.id; }
+    });
+    return o;
+}
 function tagById(cfg, id) { return (cfg.tags || []).filter(function (t) { return t.id === id; })[0] || null; }
 function srcTag(cfg, s) { return s && s.indexOf('tag:') === 0 ? tagById(cfg, s.slice(4)) : null; }
 function srcName(cfg, s, cts) {
@@ -5265,12 +5330,14 @@ function srcName(cfg, s, cts) {
 // resolve(lay, cfg) → {mods (shown, in order), dropped[] (names of the modules whose tag is not configured)}
 function resolveMods(lay, cfg) {
     var out = [], dropped = [];
-    lay.mods.forEach(function (m) {
-        var miss = [m.src, m.src2].filter(function (s) { return s && s.indexOf('tag:') === 0 && !srcTag(cfg, s); });
-        if (miss.length) { dropped.push((m.title || TYPES[m.type].n) + ' (' + miss.map(function (s) { return s.slice(4); }).join(', ') + ')'); return; }
-        out.push(m);
+    var all = [];
+    lay.mods.forEach(function (m0) {
+        var m = rebind(m0, cfg), miss = [['src', 'sn'], ['src2', 'sn2']].filter(function (p) { var s0 = m[p[0]]; return s0 && s0.indexOf('tag:') === 0 && !srcTag(cfg, s0); })
+            .map(function (p) { return m[p[1]] || m[p[0]].slice(4); });
+        if (miss.length) { var d = (m.title || TYPES[m.type].n) + ' (' + miss.join(', ') + ')'; dropped.push(d); all.push({ m: m, miss: d }); return; }
+        out.push(m); all.push({ m: m });
     });
-    return { mods: out, dropped: dropped };
+    return { mods: out, dropped: dropped, all: all };
 }
 function fmtDec(x, dec) { if (!isNum(x)) return '—'; if (dec == null) return fmt(x); var t = x.toFixed(dec), NF = G.WTS_numFormat, dc = false; try { dc = !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { dc = false; } return dc ? t.replace('.', ',') : t; }
 
@@ -5279,7 +5346,7 @@ function chromeHtml(m) {
     if (!st.edit) return '';
     var t = TYPES[m.type].n;
     return '<div class="wosv-ed" role="toolbar" aria-label="' + esc(t + ' module') + '">' +
-        '<button type="button" class="wosv-eb wosv-grab" data-wosv="drag" aria-label="Drag to move" title="Drag to move (or use ◀ ▶)">⠿</button>' +
+        '<button type="button" class="wosv-eb wosv-grab" data-wosv="drag" tabindex="-1" aria-hidden="true" title="Drag to move (or use ◀ ▶)">⠿</button>' +
         '<button type="button" class="wosv-eb" data-wosv="mvl" aria-label="Move left" title="Move left">◀</button>' +
         '<button type="button" class="wosv-eb" data-wosv="mvr" aria-label="Move right" title="Move right">▶</button>' +
         '<button type="button" class="wosv-eb" data-wosv="size" aria-label="Size ' + SIZE_TXT[m.size] + ', change" title="Size: S 1×1, M 2×1, L 2×2">' + SIZE_TXT[m.size] + '</button>' +
@@ -5290,6 +5357,11 @@ function chromeHtml(m) {
 function modAttrs(m) {
     var sz = SIZES[m.size];
     return ' data-mod="' + esc(m.id) + '" data-type="' + m.type + '" style="grid-column:span ' + sz[0] + ';grid-row:span ' + sz[1] + '"';
+}
+// missHtml(m, text) — Edit mode placeholder of a module whose tag is not in the Modbus configuration
+function missHtml(m, d) {
+    return '<div class="wosv-tile wosv-mod wosv-miss q-bad' + (m.hidden ? ' wosv-hid' : '') + '"' + modAttrs(m) + ' role="group" aria-label="' + esc((m.title || TYPES[m.type].n) + ' — tag not configured') + '">' + chromeHtml(m) +
+        '<div class="wosv-tn"><span class="wosv-dot bad" aria-hidden="true"></span><b>' + esc(m.title || TYPES[m.type].n) + '</b></div><div class="wosv-td">' + esc('Tag not in the Modbus configuration: ' + d) + '</div></div>';
 }
 function modHtml(m, cfg, cts) {
     var cls = 'wosv-tile wosv-mod q-init' + (m.hidden ? ' wosv-hid' : ''), title = m.title;
@@ -5403,7 +5475,9 @@ function renderMod(T, S, cfg, vals, cts, withSpark, now) {
         if (bh) { bh.style.left = sc.ahi != null ? pct(sc.ahi, sc).toFixed(1) + '%' : ''; bh.style.display = sc.ahi != null ? '' : 'none'; }
         var lv = g.r && g.r.level && g.r.level !== 'BAD' && hasLimits(g.t) ? String(g.r.level) : '';
         setText(e.querySelector('.wosv-al'), lv);
-        setText(ft, 'scale ' + fmt(sc.lo) + ' … ' + fmt(sc.hi) + (g.t && g.t.unit ? ' ' + g.t.unit : ''));
+        // the scale in the units of the number above it (a linked tag reads in app units); the bar itself is computed in the tag's unit
+        var s1 = g.t ? dv(g.t, sc.lo) : { v: sc.lo, u: '' }, s2 = g.t ? dv(g.t, sc.hi) : { v: sc.hi, u: '' };
+        setText(ft, 'scale ' + (isNum(s1.v) ? fmt(+(+s1.v).toPrecision(6)) : '—') + ' … ' + (isNum(s2.v) ? fmt(+(+s2.v).toPrecision(6)) : '—') + (s2.u ? ' ' + s2.u : ''));
     } else if (m.type === 'pair') {
         [[m.src, 1], [m.src2, 2]].forEach(function (p) {
             var x = p[0] ? srcVal(S, cfg, vals, p[0], m.dec, cts) : { v: '—', u: '', q: 'init' };
@@ -5419,8 +5493,9 @@ function renderMod(T, S, cfg, vals, cts, withSpark, now) {
         var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice, w = null; try { w = X && typeof X.view === 'function' ? X.view(S) : null; } catch (e1) { w = null; }
         var c = cts.filter(function (x) { return /ORF/.test(x.id); })[0], r = w && w.r ? w.r : {};
         setText(e.querySelector('.wosv-num'), c ? c.v : '—'); setText(e.querySelector('.wosv-u'), c ? c.u : 'Mscf/d');
-        setText(e.querySelector('.wosv-o1'), 'Σ ' + cumText(w && w.cum ? w.cum.mscf : null) + (isNum(r.beta) ? ' · β ' + fmt(+r.beta.toFixed(3)) : ''));
-        setText(ft, !w || !w.linked ? 'STD not linked' : !w.entry ? 'no orifice entry' : c ? c.ft || '' : '');
+        var oft = !w || !w.linked ? 'STD not linked' : !w.entry ? 'no orifice entry' : c ? c.ft || '' : '';
+        setText(e.querySelector('.wosv-o1'), 'Σ ' + cumText(w && w.cum ? w.cum.mscf : null) + (isNum(r.beta) && !/β/.test(oft) ? ' · β ' + fmt(+r.beta.toFixed(3)) : ''));
+        setText(ft, oft);
         q = c ? c.q : 'init';
     } else if (m.type === 'clock') {
         setText(e.querySelector('.wosv-clk'), hms(now));
@@ -5458,6 +5533,8 @@ function editAct(S, a, id, b) {
 }
 function addMod(S, type) {
     var lay = work(S), cfg = config(S), cts = calcTiles(S), first = (cfg.tags || [])[0], m = { id: nextId(lay), type: type, size: type === 'trend' || type === 'alarms' ? 'm' : 's', hidden: false };
+    if (lay.mods.length >= MODS_MAX) { st.msg = 'A layout holds at most ' + MODS_MAX + ' modules — remove one first.'; st.pal = false; build(S); render(S, true); return null; }
+    if (type === 'gauge' || type === 'trend') first = numTags(cfg)[0] || first;      // a number, not an on / off tag
     if (type === 'value' || type === 'gauge' || type === 'trend') { if (!first && !cts.length) { st.msg = 'Configure a Modbus tag first.'; build(S); return null; } m.src = first ? 'tag:' + first.id : cts[0].id; }
     if (type === 'pair') { var t2 = (cfg.tags || [])[1]; if (!first) { st.msg = 'Configure a Modbus tag first.'; build(S); return null; } m.src = 'tag:' + first.id; m.src2 = t2 ? 'tag:' + t2.id : 'tag:' + first.id; }
     if (type === 'trend') m.win = 15;
@@ -5467,6 +5544,10 @@ function addMod(S, type) {
     var f = st.el && st.el.querySelector('.wosv-pop input, .wosv-pop select'); if (f && f.focus) { try { f.focus(); } catch (x) {} }
     return m.id;
 }
+function isBoolTag(t) { var V = t && M.VAR_BY_KEY[t.link]; return !!t && (t.type === 'bool' || !!(V && V.kind === 'bool')); }
+function numTags(cfg) { return (cfg.tags || []).filter(function (t) { return !isBoolTag(t); }); }
+// gaugeUnitTxt(cfg, src) — the unit the gauge Min / Max are entered in (the tag's own unit)
+function gaugeUnitTxt(cfg, s) { var t = srcTag(cfg, s); return t ? (t.unit ? 'in the tag unit, ' + t.unit : 'in the tag unit') : 'as shown'; }
 function optList(cfg, cts, sel, none) {
     return (none ? '<option value="">— none —</option>' : '') + (cfg.tags || []).map(function (t) { var v = 'tag:' + t.id; return '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(t.name + (t.unit ? ' (' + t.unit + ')' : '')) + '</option>'; }).join('') +
         cts.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name + ' (computed)') + '</option>'; }).join('');
@@ -5480,9 +5561,9 @@ function popHtml(S) {
     if (m.type === 'trend' || m.type === 'pair') f.push(row('wosv_p_src2', m.type === 'pair' ? 'Right value' : 'Second tag (optional)', '<select id="wosv_p_src2">' + optList(cfg, m.type === 'trend' ? [] : cts, m.src2, m.type === 'trend') + '</select>'));
     if (m.type === 'trend') f.push(row('wosv_p_win', 'Window', '<select id="wosv_p_win">' + WINS.map(function (w) { return '<option value="' + w + '"' + ((m.win || 15) === w ? ' selected' : '') + '>' + w + ' min</option>'; }).join('') + '</select>'));
     if (m.type === 'gauge') {
-        var t = srcTag(cfg, m.src), u = t && t.unit ? ' (' + esc(t.unit) + ')' : '';
-        f.push(row('wosv_p_min', 'Min' + u + ' — empty = alarm limits', '<input type="number" step="any" id="wosv_p_min" value="' + (m.min != null ? esc(m.min) : '') + '">'));
-        f.push(row('wosv_p_max', 'Max' + u + ' — empty = alarm limits', '<input type="number" step="any" id="wosv_p_max" value="' + (m.max != null ? esc(m.max) : '') + '">'));
+        var u = '<span class="wosv-gu">' + esc(gaugeUnitTxt(cfg, m.src)) + '</span>';
+        f.push(row('wosv_p_min', 'Min (' + u + ') — empty = alarm limits', '<input type="number" step="any" id="wosv_p_min" value="' + (m.min != null ? esc(m.min) : '') + '">'));
+        f.push(row('wosv_p_max', 'Max (' + u + ') — empty = alarm limits', '<input type="number" step="any" id="wosv_p_max" value="' + (m.max != null ? esc(m.max) : '') + '">'));
     }
     if (m.type === 'value' || m.type === 'gauge' || m.type === 'pair' || m.type === 'trend') f.push(row('wosv_p_dec', 'Decimals', '<select id="wosv_p_dec"><option value="">Automatic</option>' + [0, 1, 2, 3, 4].map(function (d) { return '<option value="' + d + '"' + (m.dec === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select>'));
     if (m.type === 'label') f.push(row('wosv_p_text', 'Text', '<textarea id="wosv_p_text" maxlength="300" rows="3">' + esc(m.text || '') + '</textarea>'));
@@ -5510,20 +5591,35 @@ function palHtml() {
 function setEdit(on, S) {
     S = S || station(st.ctl);
     st.edit = !!on; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.work = null; st.drag = null;
+    if (st.el) { st.el.removeEventListener('touchmove', onTMove, { passive: false }); if (st.edit) st.el.addEventListener('touchmove', onTMove, { passive: false }); }   // non-passive only in Edit mode
     if (st.el) { st.el.classList.toggle('wosv-editing', st.edit); build(S); render(S, true); var f = st.el.querySelector(st.edit ? '[data-wosv="done"]' : '[data-wosv="edit"]'); if (f && f.focus) { try { f.focus(); } catch (e) {} } }
 }
 // pointer drag (Edit mode): the handle drags at once (mouse and touch, touch-action:none); a press on the tile body drags with a
-// mouse after 6 px, on touch only after a long press (≥ 400 ms still, read from the event time stamps — no timer). No pointer
-// capture: the drop target is the module under the pointer (elementFromPoint where it exists, else the event target).
-var DRAG_SLOP = 6, LONG_MS = 400;
+// mouse after 6 px, on touch only after a long press (≥ 400 ms still, read from the event time stamps — no timer; the module is
+// outlined from the first move after it). Once a drag is armed the pointer is captured on the overlay (which a grid rebuild keeps),
+// so a release outside the window still ends it; a mouse move with no button down, a lost capture or a new press also end a stale
+// drag. The drop target is the module under the pointer (elementFromPoint where it exists, else the event target); near the top
+// or bottom of the scrolling body the drag scrolls it (from the move events).
+var DRAG_SLOP = 6, LONG_MS = 400, EDGE_PX = 48, EDGE_STEP = 18;
 function modOf(e) { return e && e.closest ? e.closest('[data-mod]') : null; }
+function dragCls() { if (st.el) Array.prototype.slice.call(st.el.querySelectorAll('.wosv-dragging, .wosv-drop, .wosv-armed')).forEach(function (x) { x.classList.remove('wosv-dragging'); x.classList.remove('wosv-drop'); x.classList.remove('wosv-armed'); }); }
+function capture(D) { var el = st.el; if (!el || D.cap || D.pid == null) return; try { if (typeof el.setPointerCapture === 'function') { el.setPointerCapture(D.pid); D.cap = true; } } catch (x) { D.cap = false; } }
+function endDrag() { var D = st.drag; st.drag = null; dragCls(); if (D && D.cap && st.el) { try { if (typeof st.el.releasePointerCapture === 'function') st.el.releasePointerCapture(D.pid); } catch (x) {} } }
 function onPDown(e) {
+    if (st.drag) endDrag();                         // a drag whose release was lost never carries over to this press
     if (!st.edit || !st.el) return;
     var tgt = e.target, mod = modOf(tgt); if (!mod || !st.el.contains(mod)) return;
     var handle = tgt.closest && tgt.closest('[data-wosv="drag"]');
     if (!handle && tgt.closest && tgt.closest('button, input, select, textarea')) return;
-    st.drag = { id: mod.getAttribute('data-mod'), pid: e.pointerId, x0: e.clientX || 0, y0: e.clientY || 0, t0: e.timeStamp || 0, on: !!handle, touch: e.pointerType === 'touch', over: null };
-    if (handle) { mod.classList.add('wosv-dragging'); if (e.preventDefault) e.preventDefault(); }
+    st.drag = { id: mod.getAttribute('data-mod'), pid: e.pointerId, x0: e.clientX || 0, y0: e.clientY || 0, t0: e.timeStamp || 0, on: !!handle, touch: e.pointerType === 'touch', over: null, cap: false };
+    if (handle) { mod.classList.add('wosv-dragging'); capture(st.drag); if (e.preventDefault) e.preventDefault(); }
+}
+function edgeScroll(e) {
+    var b = st.el && st.el.querySelector('.wosv-body'), r = null; if (!b || !isNum(e.clientY)) return;
+    try { r = b.getBoundingClientRect ? b.getBoundingClientRect() : null; } catch (x) { r = null; }
+    if (!r || !(r.bottom - r.top > 3 * EDGE_PX)) return;
+    if (e.clientY < r.top + EDGE_PX) b.scrollTop = Math.max(0, (b.scrollTop || 0) - EDGE_STEP);
+    else if (e.clientY > r.bottom - EDGE_PX) b.scrollTop = (b.scrollTop || 0) + EDGE_STEP;
 }
 function dropAt(e) {
     var d = doc(), el = null;
@@ -5533,13 +5629,16 @@ function dropAt(e) {
 }
 function onPMove(e) {
     var D = st.drag; if (!D || !st.el || (D.pid != null && e.pointerId != null && e.pointerId !== D.pid)) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) { endDrag(); return; }               // released outside the window
     if (!D.on) {
-        var dist = Math.abs((e.clientX || 0) - D.x0) + Math.abs((e.clientY || 0) - D.y0);
-        if (dist < DRAG_SLOP) return;
-        if (D.touch && (e.timeStamp || 0) - D.t0 < LONG_MS) { st.drag = null; return; }      // a swipe: let the page scroll
-        D.on = true; var me = st.el.querySelector('[data-mod="' + D.id + '"]'); if (me) me.classList.add('wosv-dragging');
+        var dist = Math.abs((e.clientX || 0) - D.x0) + Math.abs((e.clientY || 0) - D.y0), held = (e.timeStamp || 0) - D.t0 >= LONG_MS;
+        if (dist < DRAG_SLOP) { if (D.touch && held) { var ma = st.el.querySelector('[data-mod="' + D.id + '"]'); if (ma) ma.classList.add('wosv-armed'); } return; }
+        if (D.touch && !held) { st.drag = null; return; }      // a swipe: let the page scroll
+        D.on = true; dragCls(); var me = st.el.querySelector('[data-mod="' + D.id + '"]'); if (me) me.classList.add('wosv-dragging');
+        capture(D);
     }
     if (e.preventDefault) e.preventDefault();
+    edgeScroll(e);
     var m = dropAt(e), id = m ? m.getAttribute('data-mod') : null;
     if (id !== D.over) {
         var old = D.over && st.el.querySelector('[data-mod="' + D.over + '"]'); if (old) old.classList.remove('wosv-drop');
@@ -5554,9 +5653,10 @@ function onTMove(e) {
 }
 function onCtx(e) { if (st.edit && modOf(e.target) && e.preventDefault) e.preventDefault(); }
 function onPUp(e) {
-    var D = st.drag; st.drag = null; if (!D || !st.el) return;
-    Array.prototype.slice.call(st.el.querySelectorAll('.wosv-dragging, .wosv-drop')).forEach(function (x) { x.classList.remove('wosv-dragging'); x.classList.remove('wosv-drop'); });
-    if (!D.on || (e && e.type === 'pointercancel')) return;
+    var D = st.drag; if (!D || !st.el) return;
+    if (D.pid != null && e && e.pointerId != null && e.pointerId !== D.pid) return;       // another pointer's release
+    endDrag();
+    if (!D.on || (e && (e.type === 'pointercancel' || e.type === 'lostpointercapture'))) return;
     var m = dropAt(e), id = m ? m.getAttribute('data-mod') : D.over;
     if (!id || id === D.id) return;
     var S = station(st.ctl), lay = work(S);
@@ -5604,6 +5704,12 @@ function onClick(e) {
     else if (mid && /^(mvl|mvr|size|hide|set|del)$/.test(a)) editAct(S0, a, mid, b);
     else if (a === 'pause') { try { M.setPaused(!M.getConfig().paused); } catch (x) {} var c = st.ctl; if (c && c.renderHead) c.renderHead(); render(station(c), false); }
 }
+// a change in the settings panel: the gauge Min / Max unit follows the tag chosen (nothing is saved before Apply)
+function onChg(e) {
+    var t = e && e.target; if (!t || t.id !== 'wosv_p_src' || !st.el) return;
+    var u = gaugeUnitTxt(config(station(st.ctl)), t.value);
+    Array.prototype.slice.call(st.el.querySelectorAll('.wosv-gu')).forEach(function (x) { setText(x, u); });
+}
 function focusHead(a) { var e = st.el && st.el.querySelector('.wosv-head [data-wosv="' + a + '"]'); if (e && e.focus) { try { e.focus(); } catch (x) {} } }
 function fsElement() { var d = doc(); return d ? (d.fullscreenElement || d.webkitFullscreenElement || null) : null; }
 // Esc in real full screen never reaches keydown, so leaving full screen closes the viewer. st.fs is set from the first change that
@@ -5643,7 +5749,7 @@ function open(ctx, opener) {
     el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
     el.addEventListener('click', onClick);
     el.addEventListener('pointerdown', onPDown); el.addEventListener('pointermove', onPMove); el.addEventListener('pointerup', onPUp); el.addEventListener('pointercancel', onPUp);
-    el.addEventListener('touchmove', onTMove, { passive: false }); el.addEventListener('contextmenu', onCtx);
+    el.addEventListener('lostpointercapture', onPUp); el.addEventListener('contextmenu', onCtx); el.addEventListener('change', onChg);   // touchmove: Edit mode only (setEdit)
     d.addEventListener('keydown', onKey, true);          // on the document: Escape / Tab also after a rebuild dropped the focus
     d.body.appendChild(el);
     st.edit = false; st.work = null; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.drag = null;
@@ -5665,7 +5771,7 @@ function close(noFocus) {
     st.edit = false; st.work = null; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.drag = null; st.lay = false;
     el.removeEventListener('click', onClick);
     el.removeEventListener('pointerdown', onPDown); el.removeEventListener('pointermove', onPMove); el.removeEventListener('pointerup', onPUp); el.removeEventListener('pointercancel', onPUp);
-    el.removeEventListener('touchmove', onTMove, { passive: false }); el.removeEventListener('contextmenu', onCtx);
+    el.removeEventListener('lostpointercapture', onPUp); el.removeEventListener('touchmove', onTMove, { passive: false }); el.removeEventListener('contextmenu', onCtx); el.removeEventListener('change', onChg);
     if (d) d.removeEventListener('keydown', onKey, true);
     if (el.parentNode) el.parentNode.removeChild(el);
     if (d) {
@@ -6007,7 +6113,7 @@ function createController(root) {
         if (X && !pMounted && st && typeof document !== 'undefined') {
             pc = document.createElement('canvas'); pc.id = 'wos_psp'; pc.className = 'wos-cv'; pc.width = 1200; pc.height = 340;
             pc.setAttribute('role', 'img'); pc.setAttribute('aria-label', 'Surge tank spread: well, ESD valve, choke, surge tank, gas through the orifice to the flare, liquid to the gauge tank');
-            pn = document.createElement('div'); pn.id = 'wos_pnote'; pn.className = 'wos-note'; pn.style.top = 'auto'; pn.style.bottom = '8px';
+            pn = document.createElement('div'); pn.id = 'wos_pnote'; pn.className = 'wos-note'; pn.style.maxWidth = 'calc(100% - 150px)';     // top left, clear of the 3D view's flow-diagram strip and legend
             st.appendChild(pc); st.appendChild(pn); pMounted = true;
         }
         if (!X) {
@@ -6021,7 +6127,7 @@ function createController(root) {
         if (pc) pc.style.display = on ? '' : 'none';
         if (cv && vw() !== 'spread') cv.style.display = on ? 'none' : '';
         if (lv && lv.parentNode) lv.parentNode.style.display = on ? 'none' : '';
-        var nt = vw() === '3d' && !h3failed ? '3D shows the simulator spread; 2D → Spread shows your Modbus spread.' : '';
+        var nt = vw() === '3d' && !h3failed ? '3D is the simulator spread — 2D → Spread shows yours.' : '';
         if (pn) { pn.textContent = nt; pn.style.display = nt ? '' : 'none'; }
         return on;
     }
@@ -6184,7 +6290,7 @@ function createController(root) {
             '<span id="wos_alpill"></span>' +
             '<span class="wos-seg"><button data-act="view" data-view="3d" class="' + (vw() === '3d' ? 'on' : '') + '">3D</button><button data-act="view" data-view="2d" class="' + (vw() === '2d' ? 'on' : '') + '">2D</button>' +
             (SX() ? '<button data-act="view" data-view="spread" class="' + (vw() === 'spread' ? 'on' : '') + '">Spread</button>' : '') + '</span>' +
-            (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" class="' + (on2d() && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
+            (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" aria-pressed="' + (pon() ? 'true' : 'false') + '" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" aria-pressed="' + (on2d() && !pon() ? 'true' : 'false') + '" class="' + (on2d() && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
             (u.source === 'modbus' && viewerExt() && cfg.tags.length ? '<button class="btn btn-secondary wos-btn" data-act="viewer" title="Full-screen viewer of every configured tag">⛶ Viewer</button>' : '') +
             '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Modbus config</button>' +
             (hasHist ? '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Historian</button>' : '');
