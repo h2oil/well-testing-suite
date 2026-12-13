@@ -68,6 +68,7 @@ function readUi() {
             if (o.source === 'form' || o.source === 'modbus') u.source = o.source;
             if (o.view === '3d' || o.view === '2d' || o.view === 'spread') u.view = o.view;   // 'spread' (5.6.1) only while a spread is active, else 2D
             if (o.spreadSeen === true) u.spreadSeen = true;
+            if (o.plainSeen === true) u.plainSeen = true;     // 5.6.7: the plain Surge tank spread schematic was offered once
             if (Array.isArray(o.sptrend)) u.sptrend = o.sptrend.filter(function (k) { return typeof k === 'string' && /^sp:[\w]{1,40}$/.test(k); }).slice(0, 6);
             if (WINDOWS.some(function (w) { return w[0] === +o.win; })) u.win = +o.win;
             if (Array.isArray(o.trend)) u.trend = o.trend.filter(function (k) { return M.VAR_BY_KEY[k] && M.VAR_BY_KEY[k].kind !== 'bool'; }).slice(0, 6);
@@ -86,6 +87,11 @@ function spreadExt(source) {
 function viewerExt() { var X = G.WTS_wellosExt && G.WTS_wellosExt.viewer; return X && typeof X.open === 'function' ? X : null; }
 // 5.6.6: the surge tank orifice card (63-wellos-orifice.js) — Modbus data only, while STD is linked or an orifice entry is stored
 function orificeExt() { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; return X && typeof X.wanted === 'function' ? X : null; }
+// 5.6.7: the 2D stage with the plain "Surge tank" template — 'spread' (the spread schematic, default) or 'generic' (the separator
+// schematic); a device preference, never in project files
+var P2D_KEY = 'wtspref_wos_2d';
+function readP2d() { try { return (G.localStorage && G.localStorage.getItem(P2D_KEY)) === 'generic' ? 'generic' : 'spread'; } catch (e) { return 'spread'; } }
+function writeP2d(v) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(P2D_KEY, v, { raw: true }) : G.localStorage.setItem(P2D_KEY, v)); } catch (e) {} }   /* ls-raw: fallback */
 function writeUi(u) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(UI_KEY, JSON.stringify(u), { raw: true }) : G.localStorage.setItem(UI_KEY, JSON.stringify(u))); } catch (e) {} }   /* ls-raw: fallback */
 
 // ─── display formatting (field units in, WTS_units display out) ─────────────
@@ -266,6 +272,41 @@ function createController(root) {
         if (spMounted) X.show(root, vw() === 'spread');
         return X;
     }
+    // 5.6.7: the plain "Surge tank" template (surge_p and surge_dp linked, no separator-family variable linked, no full spread):
+    // the 2D stage shows the spread schematic (#wos_psp, drawn by 63-wellos-spread.js drawPlain) unless the device preference
+    // says Generic; the first time it is detected the view switches to 2D once (plainSeen). Without it nothing here runs.
+    function PX() {
+        var X = G.WTS_wellosExt && G.WTS_wellosExt.spread;
+        try { return X && typeof X.plain === 'function' && typeof X.drawPlain === 'function' && !SX() && X.plain(u.source, station) ? X : null; } catch (e) { return null; }
+    }
+    function pon() { return vw() === '2d' && !!PX() && readP2d() !== 'generic'; }
+    var pMounted = false;
+    function plainFirst() { if (!u.plainSeen && PX()) { u.plainSeen = true; if (u.view !== 'spread') u.view = '2d'; writeUi(u); renderHead(); } }
+    function plainSync() {
+        var X = PX();
+        if (!X && !pMounted) return false;
+        var st = q('#wos_stage'), cv = q('#wts_cv'), lv = q('#wos_lv'), pc = q('#wos_psp'), pn = q('#wos_pnote');
+        if (X && !pMounted && st && typeof document !== 'undefined') {
+            pc = document.createElement('canvas'); pc.id = 'wos_psp'; pc.className = 'wos-cv'; pc.width = 1200; pc.height = 340;
+            pc.setAttribute('role', 'img'); pc.setAttribute('aria-label', 'Surge tank spread: well, ESD valve, choke, surge tank, gas through the orifice to the flare, liquid to the gauge tank');
+            pn = document.createElement('div'); pn.id = 'wos_pnote'; pn.className = 'wos-note'; pn.style.top = 'auto'; pn.style.bottom = '8px';
+            st.appendChild(pc); st.appendChild(pn); pMounted = true;
+        }
+        if (!X) {
+            pMounted = false;
+            [pc, pn].forEach(function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); });
+            if (cv && !spMounted) cv.style.display = '';
+            if (lv && lv.parentNode && !spMounted) lv.parentNode.style.display = '';
+            return false;
+        }
+        var on = pon();
+        if (pc) pc.style.display = on ? '' : 'none';
+        if (cv && vw() !== 'spread') cv.style.display = on ? 'none' : '';
+        if (lv && lv.parentNode) lv.parentNode.style.display = on ? 'none' : '';
+        var nt = vw() === '3d' && !h3failed ? '3D shows the simulator spread; 2D → Spread shows your Modbus spread.' : '';
+        if (pn) { pn.textContent = nt; pn.style.display = nt ? '' : 'none'; }
+        return on;
+    }
 
     // ── data access ──
     function current() {
@@ -339,6 +380,7 @@ function createController(root) {
         var hadSp = spMounted;
         renderHead(); renderBanner(); renderLog(); updateUi(true);
         if (hadSp || spMounted) { renderHead(); applyView(); drawTrends(); }
+        if (pMounted || PX()) { renderHead(); applyView(); draw2d(displayState()); }
         G.WTS_state = G.WTS_state || {}; G.WTS_state.wellos = { source: u.source };
         try { document.dispatchEvent(new CustomEvent('wts:wellos-source', { detail: { source: u.source } })); } catch (e) {}
     }
@@ -424,6 +466,7 @@ function createController(root) {
             '<span id="wos_alpill"></span>' +
             '<span class="wos-seg"><button data-act="view" data-view="3d" class="' + (vw() === '3d' ? 'on' : '') + '">3D</button><button data-act="view" data-view="2d" class="' + (vw() === '2d' ? 'on' : '') + '">2D</button>' +
             (SX() ? '<button data-act="view" data-view="spread" class="' + (vw() === 'spread' ? 'on' : '') + '">Spread</button>' : '') + '</span>' +
+            (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" class="' + (vw() === '2d' && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
             (u.source === 'modbus' && viewerExt() && cfg.tags.length ? '<button class="btn btn-secondary wos-btn" data-act="viewer" title="Full-screen viewer of every configured tag">⛶ Viewer</button>' : '') +
             '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Modbus config</button>' +
             (hasHist ? '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Historian</button>' : '');
@@ -623,6 +666,7 @@ function createController(root) {
     // ── 2D: host P&ID (wtsDrawDiag on #wts_cv) + levels / valves panel ──
     function draw2d(st) {
         var Lv = G.WTS_live, cv = q('#wts_cv');
+        if (pon()) { var XP = PX(); if (XP) XP.drawPlain(q('#wos_psp'), station); return; }
         if (cv && vw() === '2d' && Lv && typeof Lv.liveNodes === 'function' && typeof Lv.liveSegs === 'function' && typeof G.wtsDrawDiag === 'function' && st) {
             try { G.wtsDrawDiag(Lv.liveNodes(st), Lv.liveSegs(st)); } catch (e) {}
         }
@@ -705,6 +749,7 @@ function createController(root) {
     // ── 3D ──
     function show3dNote(t) { var n = q('#wos_note'); if (n) { n.textContent = t || ''; n.style.display = t ? '' : 'none'; } }
     function applyView() {
+        plainFirst();
         var d3 = q('#wos_3d'), cv = q('#wts_cv'), want3d = vw() === '3d' && !h3failed, spv = vw() === 'spread';
         if (d3) d3.style.display = want3d ? '' : 'none';
         if (cv) { cv.hidden = want3d || spv; if (spMounted || spv) cv.style.display = spv ? 'none' : ''; }
@@ -713,6 +758,7 @@ function createController(root) {
         if (vw() === '3d' && h3failed) show3dNote('3D view unavailable on this device — showing the 2D schematic');
         else if (!want3d) show3dNote('');
         if (h3 && want3d) { try { h3.setPaused(false); } catch (e) {} }
+        if (pMounted || PX()) plainSync();
     }
     function mount3d() {
         if (h3 || h3tok || h3failed) return;
@@ -771,7 +817,7 @@ function createController(root) {
         var wall = Date.now();
         if (u.source === 'form' && wall - tSample >= 1000) { tSample = wall; formSample(wall); }
         if (ts - tUi >= 250 && dirty) { tUi = ts; dirty = u.source === 'form'; updateUi(false); if (vw() === '2d' || (h3failed && vw() !== 'spread')) draw2d(st); }
-        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (vw() === 'spread') dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.tick(station); }   // Spread view: once a second, so values turn stale when polls stop
+        if (ts - tSlow >= 1000) { tSlow = ts; drawTrends(); renderTotals(); if (logger.on) renderLog(); if (vw() === 'spread' || pon()) dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.tick(station); }   // Spread view: once a second, so values turn stale when polls stop
     }
     function reqFrame(fn) { return typeof G.requestAnimationFrame === 'function' ? G.requestAnimationFrame(fn) : G.setTimeout(function () { fn(nowMs()); }, 50); }
     function cancelFrame() { if (!raf) return; if (typeof G.cancelAnimationFrame === 'function') G.cancelAnimationFrame(raf); else G.clearTimeout(raf); raf = 0; }
@@ -810,6 +856,7 @@ function createController(root) {
         switch (act) {
             case 'src': setSource(b.getAttribute('data-src')); break;
             case 'view': { var nv = b.getAttribute('data-view'); u.view = nv === '2d' ? '2d' : nv === 'spread' && SX() ? 'spread' : '3d'; writeUi(u); renderHead(); applyView(); dirty = true; updateUi(); draw2d(displayState()); drawTrends(); break; }
+            case 'p2d': { writeP2d(b.getAttribute('data-mode') === 'generic' ? 'generic' : 'spread'); u.view = '2d'; writeUi(u); renderHead(); applyView(); dirty = true; updateUi(); draw2d(displayState()); break; }
             case 'tpl': G.WTS_modbusPageOpen = 'template'; gotoPage('modbus'); break;
             case 'speed': u.speed = +b.getAttribute('data-speed') || 1; writeUi(u); renderHead(); break;
             case 'pause': M.setPaused(!M.getConfig().paused); renderHead(); renderComms(); break;
@@ -872,7 +919,7 @@ function createController(root) {
     function onPage(e) { if (!root.isConnected || (e && e.detail && e.detail.page && e.detail.page !== 'wellos')) C.dispose(); }
     function onVis() { if (typeof document !== 'undefined' && !document.hidden) start(); }
     function onUnits() { if (h3) { try { h3.refreshUnits(); } catch (e) {} } dirty = true; updateUi(true); drawTrends(); renderTotals(); }
-    function onCfg() { if (!disposed) { bindStation(); var had = spMounted; spreadSync(); renderBanner(); renderHead(); if (had || spMounted) applyView(); dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.refresh(station); } }
+    function onCfg() { if (!disposed) { bindStation(); var had = spMounted; spreadSync(); renderBanner(); renderHead(); if (had || spMounted || pMounted || PX()) applyView(); dirty = true; var XV = viewerExt(); if (XV && XV.isOpen()) XV.refresh(station); } }
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     document.addEventListener('h2oil:pagechange', onPage);
@@ -917,7 +964,7 @@ function createController(root) {
         logger.left = null;
         renderLog();
     }
-    if (spreadSync()) renderHead();
+    if (spreadSync() || PX()) renderHead();
     applyView();
     updateUi(true); draw2d(displayState()); drawTrends();
     formSample(Date.now()); tSample = Date.now(); renderTotals();
