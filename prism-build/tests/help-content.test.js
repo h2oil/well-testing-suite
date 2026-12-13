@@ -157,7 +157,8 @@ const CAPS = {
 // 5.6.6 (owner 2026-12-11: "increase help guides where needed"; raise by the measured need): the Mini WellOS surge tank orifice card
 // (one step), the surge tank / annulus tiles output and the Tank gas tile in Modbus data; two speed / view steps merged to stay within 12
 // steps and the 6 kB guide cap (livedata 21.14 → 21.35 kB, measured 21,346); SUM_CAP 411.56 → 411.77 kB (measured 411,765), GZIP_CAP
-// 143.17 → 143.25 kB (measured 143,244). No new shot (images unchanged).
+// 143.17 → 143.25 kB (measured 143,243 after the release round). No new shot; releasenotes shots re-taken, images 8,207,610 B —
+// inside the 8.27 MB cap (unchanged).
 const SUM_CAP = 411.77 * KB, GZIP_CAP = 143.25 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
