@@ -9007,9 +9007,9 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v5.6.3', reviewedSrc: 'af7df415', units: 'dual', notDocumented: [],
-keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer'],
+route: 'wellos', reviewed: 'v5.6.6', reviewedSrc: 'e75a9524', units: 'dual', notDocumented: [],
+keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
+boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
 what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records every value.'],
 when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
@@ -9017,9 +9017,9 @@ steps: [
 { t: 'Select **Mini WellOS** in **Live Data**.', shot: 'view' },
 'Choose the data source ①: **Form data** or **Modbus data**.',
 { t: 'In **Modbus data** with no tags linked, select **Use the Modbus simulator demo** in the banner (virtual slave).', shot: 'modbus' },
-'In Form data, set the speed ②: **1×**, **10×** or **60×**. In Modbus data that place holds **Pause polling**.',
-'Switch the process view with **3D** or **2D** ③; without 3D the page shows 2D.',
+'Set the speed ② (Form data: **1×**, **10×**, **60×**; Modbus data: **Pause polling**) and the view ③: **3D** or **2D** (2D without 3D).',
 { t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic (it opens there the first time). Enter the orifice plate and gas SG, **Save meter entry** (applies from now, one journal note); **Save gauge tank** for the factors; **Reset gas total**.', shot: 'spread' },
+'With STD linked, the orifice card takes the bore, pipe ID and SG (0.65 if empty); **Save orifice entry**. Its AGA-3 rate (a screening estimate) also fills **Tank gas**, the CSV log and the Viewer.',
 'Read the tiles and **Live variables**: each value shows its quality and source. In Modbus data, **Viewer** shows every tag full screen with quality, alarm colour and a 15 min trend; ✕ or Esc closes it.',
 'Under **Trends**, tick up to six variables; pick the window, **5 min** to **12 h**.',
 'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms CSV** saves the list and the events.',
@@ -9032,8 +9032,8 @@ I('Speed', '1×', 'Form data only.'),
 I('Trends', 0, 'Up to six variables; window 5 min, 30 min, 2 h or 12 h.'),
 I('Pressure gauge', 'Wellhead pressure (WHP)', 'The pressure sent to PRiSM.')],
 outputs: [
-I('Tiles', 0, 'Wellhead, bottom-hole gauge and separator pressure, the three rates, [[glossary#gor|GOR]] (sep), water cut, flare gas rate; tank gas (FT-201), total GOR: form data only.'),
-I('Annulus pressure, surge tank temperature and differential', 0, 'Modbus data only, while a tag is linked (ANNP, STT, STD of the [[modbus#template|Surge tank template]]).'),
+I('Tiles', 0, 'Wellhead, bottom-hole gauge and separator pressure, the three rates, [[glossary#gor|GOR]] (sep), water cut, flare gas rate; tank gas (FT-201), total GOR: Form data, or the surge tank orifice in Modbus data.'),
+I('Surge tank and annulus tiles', 0, 'Modbus data, while linked: STP (beside STT or STD), STT, STD, ANNP of the [[modbus#template|Surge tank template]].'),
 I('Quality', 0, 'good = fresh; stale = no update for 3 poll intervals; bad = comms error, exception or unit mismatch; — = not linked.'),
 I('Alarms', 0, 'HI, HIHI, LO, LOLO from the tag limits, FLAT (a stuck value, see [[modbus#tags|Tags]]), or simulator alarms; UNACKNOWLEDGED, acknowledged or normal.'),
 I('Spread view', 0, 'KPIs: WHP, choke, surge tank P and level, gauge tank A / B / total volume, fill rate (5 min slope), skid gas rate (AGA-3), cumulative gas, ESD valve. The CALC_* values go to the CSV log and the [[historian]]. Form data, or the template unbound or its device removed, returns 2D.'),
@@ -9304,14 +9304,14 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 a5f6581a",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
     "wellkill": "res-d 611 315 54b5deda,view-d 1280 800 e1af7de5,view-p 780 1688 2d180f12",
-    "wellos": "modbus-d 982 154 b2536079,spread-d 672 205 4d324d5f,view-d 1280 800 970086eb,view-p 780 1688 0b0050c8",
+    "wellos": "modbus-d 982 154 b2536079,spread-d 672 205 4d324d5f,view-d 1280 800 2bba65ba,view-p 780 1688 bba9047a",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
     "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
     "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 21f16432"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 228;
-  M.bytes = 8193220;   // total size of the image files (the offline download label)
+  M.bytes = 8191798;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

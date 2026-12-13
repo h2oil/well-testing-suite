@@ -35,6 +35,10 @@ var KPI_KEYS = ['whp', 'bhp', 'sep_p', 'gas_rate', 'oil_rate', 'water_rate', 'go
 // 5.6.3: the live-only variables (annulus pressure, surge tank temperature / differential) get a KPI tile only while linked, so a
 // configuration without them shows the strip of 5.6.2
 var KPI_LIVE = ['ann_p', 'surge_t', 'surge_dp'];
+// 5.6.6: the surge tank tiles in the order of the plain Surge tank template — STP, STT, STD, then ANNP. The surge tank pressure
+// (a simulator variable, linked by the demo map too) gets its tile only in Modbus data and only beside a linked STT or STD, so
+// the demo configuration and every other one keep the 5.6.3 strip
+var KPI_LIVE_ORDER = ['surge_p', 'surge_t', 'surge_dp', 'ann_p'];
 var ctl = null;
 // CSV logger (4.7): module-level, so the rows survive leaving the page (the controller is disposed on every page
 // change). Rows are taken only while the page is open; the gap is noted on return. A reload still loses the rows,
@@ -80,6 +84,8 @@ function spreadExt(source) {
 }
 // 5.6.3: the full-screen Viewer (63-wellos-viewer.js) — offered in Modbus data with at least one configured tag
 function viewerExt() { var X = G.WTS_wellosExt && G.WTS_wellosExt.viewer; return X && typeof X.open === 'function' ? X : null; }
+// 5.6.6: the surge tank orifice card (63-wellos-orifice.js) — Modbus data only, while STD is linked or an orifice entry is stored
+function orificeExt() { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; return X && typeof X.wanted === 'function' ? X : null; }
 function writeUi(u) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(UI_KEY, JSON.stringify(u), { raw: true }) : G.localStorage.setItem(UI_KEY, JSON.stringify(u))); } catch (e) {} }   /* ls-raw: fallback */
 
 // ─── display formatting (field units in, WTS_units display out) ─────────────
@@ -119,6 +125,10 @@ var DERIVED = {
 };
 function tankGas(source, station) {
     if (source === 'modbus') {
+        // 5.6.6: the surge tank gas through the orifice entry (AGA-3, WTS_liveSpread.orifice) while it is active; else as before
+        var OR = G.WTS_liveSpread && G.WTS_liveSpread.orifice, r = OR && typeof OR.current === 'function' && station ? OR.current(station) : null;
+        if (r) return { v: isNum(r.v) ? r.v : null, q: r.q === 'nosetup' || r.q === 'unmapped' ? 'unmapped' : r.q === 'init' ? 'stale' : r.q,
+            src: 'surge tank orifice (AGA-3) — screening estimate' + (isNum(r.v) ? '' : r.note ? ' — ' + r.note : '') };
         var mv = G.WTS_modbus && G.WTS_modbus.VARS;
         if (!Array.isArray(mv) || !mv.some(function (V) { return V && V.key === 'tank_gas'; })) return { v: null, q: 'unmapped', src: 'form data only (no Modbus app variable for FT-201 yet)' };
         var x = station && typeof station.getVar === 'function' ? station.getVar('tank_gas') : null;
@@ -232,7 +242,7 @@ function pageHtml(u) {
         '<div class="card"><div class="card-title">Cumulative volumes</div><div id="wos_tot"></div></div>' +
         '</div></div>' +
         '<div class="card" style="margin-top:12px"><div class="card-title">Live variables</div><div id="wos_chips"></div></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Form data runs the Well Test Simulator model from the simulator page inputs (or the sample well). Modbus data shows the tags linked on the Modbus page, converted to field units; quality: good = fresh, stale = no update for 3 poll intervals, bad = comms error / exception / unit mismatch, — = not linked. In Modbus mode the 3D and 2D views keep the last form snapshot for anything not linked. GOR (sep) = gas rate ÷ oil rate; tank gas = the surge-tank gas on the LP flare line (FT-201) from the simulator page (form data only: Modbus has no FT-201 app variable yet, so in Modbus mode tank gas and the total GOR stay blank); total GOR = (gas + tank gas) ÷ oil rate; water cut = water ÷ (water + oil) rate, both from the rates shown. Representative equipment; not a safety system.</div></div>' +
+        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Form data runs the Well Test Simulator model from the simulator page inputs (or the sample well). Modbus data shows the tags linked on the Modbus page, converted to field units; quality: good = fresh, stale = no update for 3 poll intervals, bad = comms error / exception / unit mismatch, — = not linked. In Modbus mode the 3D and 2D views keep the last form snapshot for anything not linked. GOR (sep) = gas rate ÷ oil rate; tank gas = the surge-tank gas on the LP flare line (FT-201) from the simulator page in Form data; in Modbus data it is the surge tank gas through the orifice entry (AGA-3 from the linked STD, STP and STT — card “Surge tank gas — orifice (AGA-3)”, a screening estimate, not a custody-transfer measurement), blank without one; total GOR = (gas + tank gas) ÷ oil rate; water cut = water ÷ (water + oil) rate, both from the rates shown. Representative equipment; not a safety system.</div></div>' +
         '</div>';
 }
 
@@ -443,7 +453,9 @@ function createController(root) {
     function renderKpis(cur) {
         var k = q('#wos_kpis'); if (!k) return;
         if (vw() === 'spread') { k.innerHTML = SX().kpisHtml(station); return; }
-        k.innerHTML = KPI_KEYS.concat(KPI_LIVE.filter(function (key) { return M.VAR_BY_KEY[key] && cur.q[key] && cur.q[key] !== 'unmapped'; })).map(function (key) {
+        var lk = function (key) { return !!(M.VAR_BY_KEY[key] && cur.q[key] && cur.q[key] !== 'unmapped'); };
+        var surgeP = u.source === 'modbus' && lk('surge_p') && (lk('surge_t') || lk('surge_dp'));
+        k.innerHTML = KPI_KEYS.concat(KPI_LIVE_ORDER.filter(function (key) { return key === 'surge_p' ? surgeP : KPI_LIVE.indexOf(key) >= 0 && lk(key); })).map(function (key) {
             var V = M.VAR_BY_KEY[key], D = DERIVED[key], d = D ? dispDerived(cur.vals[key], D) : disp(cur.vals[key], V);
             var lbl = D ? D.label : V.label.replace(/ \(.*\)$/, '');
             // a real space between value and unit (the text reads "10,012 scf/STB", not "10,012scf/STB")
@@ -509,7 +521,9 @@ function createController(root) {
         if (u.source === 'modbus' && station) {
             var cfg = station.config(), X = SX();
             var cols = cfg.tags.map(function (t) { return { id: t.id, name: t.name, unit: t.unit }; });
-            return X ? cols.concat(X.csvCols()) : cols;      // 5.6.1: the CALC_* columns appended while a spread is active
+            if (X) cols = cols.concat(X.csvCols());          // 5.6.1: the CALC_* columns appended while a spread is active
+            var XO = orificeExt();                            // 5.6.6: CALC_ORF_* while the surge tank orifice is active
+            return XO ? cols.concat(XO.csvCols(station)) : cols;
         }
         return M.VARS.filter(function (V) { return !V.liveOnly; }).map(function (V) { return { id: V.key, name: V.key, unit: unitLabel(V) }; });
     }
@@ -718,11 +732,19 @@ function createController(root) {
         }, function () { if (disposed || tok !== h3tok) return; h3tok = 0; h3failed = true; applyView(); });
     }
 
+    // 5.6.6: the orifice card — mounted in Modbus data while wanted, removed otherwise (Form data markup unchanged)
+    var orfMounted = false;
+    function orificeSync() {
+        var XO = orificeExt(), on = !!(XO && u.source === 'modbus' && XO.wanted(station));
+        if (on && !orfMounted) orfMounted = XO.mount(root);
+        if (!on && orfMounted) { orfMounted = false; if (XO) XO.unmount(root); else { var e = q('#wos_orfwrap'); if (e && e.parentNode) e.parentNode.removeChild(e); } }
+        if (on && orfMounted) XO.render(root, station);
+    }
     // ── loop ──
     function updateUi(force) {
         var cur = current();
         var X = spreadSync();
-        renderKpis(cur); renderChips(cur); renderComms(); renderAlarms(force);
+        renderKpis(cur); renderChips(cur); renderComms(); renderAlarms(force); orificeSync();
         if (X && vw() === 'spread') { X.draw(q('#wos_sp'), station); X.renderCard(root, station); } else drawLevels(cur);
         var ck = q('#wos_clock'); if (ck) ck.textContent = hms(Date.now());
         var sf = q('#wos_srcflag'); if (sf) { sf.textContent = u.source === 'form' ? 'FORM DATA' : 'MODBUS DATA'; sf.style.color = u.source === 'form' ? 'var(--blue)' : 'var(--accent)'; }
@@ -805,6 +827,7 @@ function createController(root) {
                 var tr = u.source === 'form' && FC.clock != null ? FC.clock + ((model.simTime ? model.simTime() : 0) * 1000 - FC.sim) : undefined;   // form totals: the simulated clock
                 totalsNow().forEach(function (r) { if (r.key && M.totals) M.totals.reset(r.key, tr); });
                 var Xt = SX(); if (Xt && M.totals) M.totals.reset(Xt.totalKey());
+                var OR0 = u.source === 'modbus' && G.WTS_liveSpread && G.WTS_liveSpread.orifice; if (OR0 && OR0.get() && M.totals) M.totals.reset(OR0.TOTAL_KEY);
                 renderTotals(); break;
             }
             case 'toalarms': { var c = q('#wos_alcard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
@@ -821,7 +844,10 @@ function createController(root) {
             case 'prism': sendToPrism(); break;
             case 'linklive': { var LS = G.WTS_liveSpread; if (LS && LS.linkLive) LS.linkLive(); renderBanner(); dirty = true; break; }
             case 'viewer': { var XV = viewerExt(); if (XV && u.source === 'modbus') XV.open(C, b); break; }
-            default: { var Xa = SX(); if (Xa && /^sp-/.test(act)) { Xa.onAct(act, b, station); dirty = true; updateUi(true); drawTrends(); } }
+            default: {
+                var Xa = SX(); if (Xa && /^sp-/.test(act)) { Xa.onAct(act, b, station); dirty = true; updateUi(true); drawTrends(); }
+                var Xo = orificeExt(); if (Xo && /^orf-/.test(act)) { Xo.onAct(act, b, station); dirty = true; updateUi(true); }
+            }
         }
     }
     function onChange(ev) {
