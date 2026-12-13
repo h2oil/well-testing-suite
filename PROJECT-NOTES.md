@@ -33,6 +33,9 @@ fb1efa7 / cd37f92 / d01c089, release round in this entry's commit:
   (Generic) and the Viewer's Edit layout / Add module; reviewedSrc restamped; livedata cap 21.51 kB, wellos guide cap 6.14 kB, SUM_CAP
   411.93 kB (411,921), GZIP_CAP 143.32 kB (143,313); wellos spread-d and releasenotes shots re-taken (images 8,210,640 B, cap 8.27 MB unchanged).
 - Versions 5.6.7 (RELEASE_NOTES, both ci_post_clone.sh VERSION_BASE, MARKETING_VERSION). No server change, no DB migration.
+- Gates: smoke 369/369; rebuild-check ok; publish-site ok; perf budget ok; www in sync; full accept --html --integration --workers 1 (8192 MB):
+  3332 of 3341 pass in 35.0 min, the 9 failures = help-shots.test.js killed for memory (SIGKILL); split by --grep 9/9 + help-shots.js --check
+  alone ok (228 files, 8,210,640 B). Routing checked against the WellOS Viewer spread's process drawing and the spread-d shot.
 
 ## 2026-12-13 — v5.6.6 "Surge tank orifice gas rate" (both platforms)
 
