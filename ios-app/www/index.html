@@ -208752,7 +208752,7 @@ function viewerTiles(S) {
     var o = O(); if (!o || !S || !o.active(config(S))) return [];
     var w = view(S), r = (w && w.r) || {}, x = uv(isNum(r.v) ? r.v : null, 'gasRateSmall', 'Mscf/d');
     var q = isNum(r.v) ? (r.q === 'stale' ? 'stale' : 'good') : (r.q === 'init' ? 'init' : 'bad');
-    var ft = ['calculated (AGA-3)', isNum(r.beta) ? 'β ' + fmt(+r.beta.toFixed(3)) : '', (r.warn || []).length ? '⚠ β outside 0.10–0.75' : '', isNum(r.v) ? '' : (r.note || '')].filter(Boolean).join(' · ');
+    var ft = ['calculated (AGA-3)', isNum(r.beta) ? 'β ' + fmt(+r.beta.toFixed(3)) : '', (r.warn || []).some(function (x) { return /^Beta /.test(x); }) ? '⚠ β outside 0.10–0.75' : '', (r.warn || []).some(function (x) { return !/^Beta /.test(x); }) ? '⚠ STP / STT from another device' : '', isNum(r.v) ? '' : (r.note || '')].filter(Boolean).join(' · ');
     return [{ id: 'calc:' + o.RATE, name: 'Surge tank gas', desc: 'Orifice, AGA-3 — screening estimate', v: x.t, u: x.u, q: q, ft: ft }];
 }
 

@@ -341,6 +341,8 @@ module.exports = [
       assert.ok(r.v > 0, "rate with a foreign real device: " + r.note);
       assert.ok(r.warn.some((x) => /Surge tank pressure \(STP\) comes from P2 on PLC 2, not from /.test(x)), 'warned: ' + r.warn);
       assert.match(app.el('wos_orf_res').textContent, /⚠ Surge tank pressure \(STP\) comes from P2/);
+      const vt = W.WTS_wellosExt.orifice.viewerTiles(M.station())[0];
+      assert.ok(/STP \/ STT from another device/.test(vt.ft) && !/β outside/.test(vt.ft), 'Viewer footer: ' + vt.ft);
       // the template's STP linked on the STD device: preferred over PLC 2, no warning, its own reading (5 psig)
       const c2 = M.getConfig(); c2.tags.find((t) => t.device === dev && t.name === 'STP').link = 'surge_p'; M.saveConfig(c2); await pump(app, 4);
       r = O.evaluate(O.get(), M.station());
