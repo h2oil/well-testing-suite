@@ -91,7 +91,7 @@ function orificeExt() { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; retu
 // schematic); a device preference, never in project files
 var P2D_KEY = 'wtspref_wos_2d';
 function readP2d() { try { return (G.localStorage && G.localStorage.getItem(P2D_KEY)) === 'generic' ? 'generic' : 'spread'; } catch (e) { return 'spread'; } }
-function writeP2d(v) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(P2D_KEY, v, { raw: true }) : G.localStorage.setItem(P2D_KEY, v)); } catch (e) {} }   /* ls-raw: fallback */
+function writeP2d(v) { try { M.lsWrite(P2D_KEY, v); } catch (e) {} }
 function writeUi(u) { try { if (G.localStorage) (typeof WTS_lsSet === 'function' ? WTS_lsSet(UI_KEY, JSON.stringify(u), { raw: true }) : G.localStorage.setItem(UI_KEY, JSON.stringify(u))); } catch (e) {} }   /* ls-raw: fallback */
 
 // ─── display formatting (field units in, WTS_units display out) ─────────────
@@ -279,7 +279,9 @@ function createController(root) {
         var X = G.WTS_wellosExt && G.WTS_wellosExt.spread;
         try { return X && typeof X.plain === 'function' && typeof X.drawPlain === 'function' && !SX() && X.plain(u.source, station) ? X : null; } catch (e) { return null; }
     }
-    function pon() { return vw() === '2d' && !!PX() && readP2d() !== 'generic'; }
+    // the 2D stage is in view: the 2D view, or the 3D view where WebGL failed (it shows the 2D stage then)
+    function on2d() { return vw() === '2d' || (vw() === '3d' && h3failed); }
+    function pon() { return on2d() && !!PX() && readP2d() !== 'generic'; }
     var pMounted = false;
     function plainFirst() { if (!u.plainSeen && PX()) { u.plainSeen = true; if (u.view !== 'spread') u.view = '2d'; writeUi(u); renderHead(); } }
     function plainSync() {
@@ -466,7 +468,7 @@ function createController(root) {
             '<span id="wos_alpill"></span>' +
             '<span class="wos-seg"><button data-act="view" data-view="3d" class="' + (vw() === '3d' ? 'on' : '') + '">3D</button><button data-act="view" data-view="2d" class="' + (vw() === '2d' ? 'on' : '') + '">2D</button>' +
             (SX() ? '<button data-act="view" data-view="spread" class="' + (vw() === 'spread' ? 'on' : '') + '">Spread</button>' : '') + '</span>' +
-            (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" class="' + (vw() === '2d' && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
+            (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" class="' + (on2d() && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
             (u.source === 'modbus' && viewerExt() && cfg.tags.length ? '<button class="btn btn-secondary wos-btn" data-act="viewer" title="Full-screen viewer of every configured tag">⛶ Viewer</button>' : '') +
             '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Modbus config</button>' +
             (hasHist ? '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Historian</button>' : '');

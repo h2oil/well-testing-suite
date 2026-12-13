@@ -92,7 +92,7 @@ function css() {
         '.wosv-ed{display:none}.wosv-editing .wosv-ed{display:flex;flex-wrap:wrap;gap:4px;margin:-2px 0 4px}',
         '.wosv-eb{font:inherit;font-size:13px;font-weight:700;color:#e6edf3;background:#161f2c;border:1px solid #30405a;border-radius:6px;min-width:32px;min-height:32px;padding:2px 6px;cursor:pointer}',
         '.wosv-eb:focus-visible{outline:3px solid #58a6ff;outline-offset:1px}.wosv-grab{cursor:grab;touch-action:none}',
-        '.wosv-editing .wosv-mod{outline:1px dashed #30405a;outline-offset:-1px;touch-action:pan-y}.wosv-mod.wosv-hid{opacity:.45}',
+        '.wosv-editing .wosv-mod{outline:1px dashed #30405a;outline-offset:-1px;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.wosv-mod.wosv-hid{opacity:.45}',
         '.wosv-mod.wosv-dragging{opacity:.6;outline:2px solid #58a6ff}.wosv-mod.wosv-drop{outline:3px solid #3fb950}',
         '.wosv-tr{display:block;width:100%;flex:1 1 0;min-height:60px}.wosv-lg{font-size:12px;color:#c9d1d9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.wosv-bar{position:relative;height:14px;border-radius:7px;background:#161f2c;border:1px solid #30405a;margin:6px 0;overflow:hidden}',
@@ -169,8 +169,8 @@ function headHtml(S) {
         '<span class="wosv-pills"><span class="wosv-pill" data-wosv="comms"></span>' +
         '<span class="wosv-pill" data-wosv="last">Last sample —</span></span>' +
         '<span class="wosv-ctl">' + (st.edit ? (st.confirm ? '<span class="wosv-cf" role="status">Reset to the automatic layout?</span><button type="button" class="wosv-btn" data-wosv="resetok">Reset</button><button type="button" class="wosv-btn" data-wosv="resetno">Cancel</button>' :
-            '<button type="button" class="wosv-btn" data-wosv="add" title="Add a module">＋<span class="wosv-lt"> Add module</span></button><button type="button" class="wosv-btn" data-wosv="reset" title="Reset to the automatic layout">Reset<span class="wosv-lt"> to default</span></button><button type="button" class="wosv-btn" data-wosv="done">Done</button>') :
-            '<button type="button" class="wosv-btn" data-wosv="edit" title="Arrange, resize, hide and add modules">✎<span class="wosv-lt"> Edit layout</span></button><button type="button" class="wosv-btn" data-wosv="pause">' + (paused() ? '▶ Resume' : '❚❚ Pause') + '</button>') +
+            '<button type="button" class="wosv-btn" data-wosv="add" title="Add a module" aria-label="Add module">＋<span class="wosv-lt"> Add module</span></button><button type="button" class="wosv-btn" data-wosv="reset" title="Reset to the automatic layout" aria-label="Reset to default">Reset<span class="wosv-lt"> to default</span></button><button type="button" class="wosv-btn" data-wosv="done">Done</button>') :
+            '<button type="button" class="wosv-btn" data-wosv="edit" title="Arrange, resize, hide and add modules" aria-label="Edit layout">✎<span class="wosv-lt"> Edit layout</span></button><button type="button" class="wosv-btn" data-wosv="pause">' + (paused() ? '▶ Resume' : '❚❚ Pause') + '</button>') +
         '<button type="button" class="wosv-btn wosv-x" data-wosv="close" aria-label="Close the viewer" title="Close (Esc)">✕</button></span>';
 }
 // curSig(S) — rebuild when it changes: the tags and computed tiles (5.6.6), plus the stored layout and Edit mode (5.6.7)
@@ -402,12 +402,12 @@ function layNow() { var raw = lsGet(LAY_KEY); if (raw !== LAY.raw) { var p = par
 function saveLayout(lay) {
     var txt = JSON.stringify({ v: 1, mods: lay.mods });
     if (txt.length > LAY_MAX) return { ok: false, error: 'The layout would be larger than 20 kB — remove a module or shorten a note.' };
-    try { if (M.lsWrite) M.lsWrite(LAY_KEY, txt); else if (G.localStorage) G.localStorage.setItem(LAY_KEY, txt); } catch (e) { return { ok: false, error: 'The layout could not be saved on this device.' }; }   /* ls-raw: fallback */
+    try { M.lsWrite(LAY_KEY, txt); } catch (e) { return { ok: false, error: 'The layout could not be saved on this device.' }; }
     LAY.raw = undefined; layNow();
     return { ok: true };
 }
 function clearLayout() {
-    try { if (typeof G.WTS_lsRemove === 'function') G.WTS_lsRemove(LAY_KEY); else if (G.localStorage) G.localStorage.removeItem(LAY_KEY); } catch (e) {}   /* ls-raw: fallback */
+    try { if (typeof G.WTS_lsRemove === 'function') G.WTS_lsRemove(LAY_KEY); else M.lsWrite(LAY_KEY, ''); } catch (e) {}      // '' reads as no layout
     LAY.raw = undefined; layNow();
 }
 // autoMods(S) — the 5.6.6 automatic layout as modules (one Value per tag, then the computed tiles)
@@ -508,7 +508,11 @@ function trendDraw(cv, ser, winMs) {
     if (ctx.setTransform) ctx.setTransform(k, 0, 0, k, 0, 0);
     ctx.clearRect(0, 0, w, ht);
     ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, ht - 1); ctx.lineTo(w, ht - 1); ctx.moveTo(0, ht / 2); ctx.lineTo(w, ht / 2); ctx.stroke();
-    var t1 = Date.now(), t0 = t1 - winMs, drawn = 0;
+    // x axis: the window, or from the first sample when the history is shorter (a fresh viewer draws a line, not a dot)
+    var t1 = Date.now(), tf = Infinity, drawn = 0;
+    ser.forEach(function (s) { var h = s.h, n = h && h.t ? h.t.length : 0; for (var i = 0; i < n; i++) if (isNum(h.v[i]) && h.t[i] < tf) tf = h.t[i]; });
+    var t0 = Math.max(t1 - winMs, isFinite(tf) ? tf : t1 - winMs); if (t1 - t0 < 2000) t0 = t1 - 2000;
+    winMs = t1 - t0;
     ser.forEach(function (s) {
         var h = s.h, n = h && h.t ? h.t.length : 0, lo = Infinity, hi = -Infinity;
         for (var i = 0; i < n; i++) { var v = h.v[i]; if (isNum(v) && h.t[i] >= t0) { if (v < lo) lo = v; if (v > hi) hi = v; } }
@@ -524,12 +528,14 @@ function trendDraw(cv, ser, winMs) {
     });
     return drawn;
 }
-// gauge scale in the tag's own unit: the module's min / max, else the alarm limits (LO … HI, LOLO / HIHI when only those), else 0 … 100
-function gaugeScale(m, t) {
+// gauge scale in the tag's own unit: the module's min / max, else the alarm limits (LO … HI, LOLO / HIHI when only those), else
+// 0 … a round number above the reading (100 at least)
+function niceUp(x) { if (!(x > 0)) return 100; var p = Math.pow(10, Math.floor(Math.log10(x))), k = x / p; return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * p; }
+function gaugeScale(m, t, raw) {
     var a = (t && t.alarm) || {}, lo = numOrNull(m.min), hi = numOrNull(m.max);
     var alo = numOrNull(a.lo) != null ? a.lo : numOrNull(a.lolo), ahi = numOrNull(a.hi) != null ? a.hi : numOrNull(a.hihi);
     if (lo == null) lo = alo != null ? (ahi != null ? alo - 0.25 * (ahi - alo) : alo) : 0;
-    if (hi == null) hi = ahi != null ? (alo != null ? ahi + 0.25 * (ahi - alo) : ahi * 1.25 || 100) : 100;
+    if (hi == null) hi = ahi != null ? (alo != null ? ahi + 0.25 * (ahi - alo) : ahi * 1.25 || 100) : Math.max(100, niceUp(isNum(raw) ? raw * 1.25 : 0));
     if (!(hi > lo)) hi = lo + 1;
     return { lo: lo, hi: hi, alo: alo, ahi: ahi };
 }
@@ -554,7 +560,7 @@ function renderMod(T, S, cfg, vals, cts, withSpark, now) {
         if (withSpark) trendDraw(e.querySelector('.wosv-tr'), ser, win);
         setText(ft, 'last ' + (m.win || 15) + ' min');
     } else if (m.type === 'gauge') {
-        var g = srcVal(S, cfg, vals, m.src, m.dec, cts), sc = gaugeScale(m, g.t);
+        var g = srcVal(S, cfg, vals, m.src, m.dec, cts), sc = gaugeScale(m, g.t, g.raw);
         q = g.q; setText(e.querySelector('.wosv-num'), g.v); setText(e.querySelector('.wosv-u'), g.u);
         var bf = e.querySelector('.wosv-bfill'), bl = e.querySelector('.wosv-blo'), bh = e.querySelector('.wosv-bhi');
         if (bf) bf.style.width = (g.raw != null ? pct(g.raw, sc) : 0).toFixed(1) + '%';
@@ -705,6 +711,13 @@ function onPMove(e) {
         D.over = id && id !== D.id ? id : null; if (D.over && m) m.classList.add('wosv-drop');
     }
 }
+// touch: once a press on a tile body has been held still for the long press, or a drag runs, the touch move is the drag, not a
+// scroll (a non-passive listener while open; inert outside Edit mode); a long press never opens the context menu on a module
+function onTMove(e) {
+    var D = st.drag; if (!D || !st.edit) return;
+    if (D.on || (e.timeStamp || 0) - D.t0 >= LONG_MS) { if (e.cancelable !== false && e.preventDefault) e.preventDefault(); }
+}
+function onCtx(e) { if (st.edit && modOf(e.target) && e.preventDefault) e.preventDefault(); }
 function onPUp(e) {
     var D = st.drag; st.drag = null; if (!D || !st.el) return;
     Array.prototype.slice.call(st.el.querySelectorAll('.wosv-dragging, .wosv-drop')).forEach(function (x) { x.classList.remove('wosv-dragging'); x.classList.remove('wosv-drop'); });
@@ -795,6 +808,7 @@ function open(ctx, opener) {
     el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
     el.addEventListener('click', onClick);
     el.addEventListener('pointerdown', onPDown); el.addEventListener('pointermove', onPMove); el.addEventListener('pointerup', onPUp); el.addEventListener('pointercancel', onPUp);
+    el.addEventListener('touchmove', onTMove, { passive: false }); el.addEventListener('contextmenu', onCtx);
     d.addEventListener('keydown', onKey, true);          // on the document: Escape / Tab also after a rebuild dropped the focus
     d.body.appendChild(el);
     st.edit = false; st.work = null; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.drag = null;
@@ -816,6 +830,7 @@ function close(noFocus) {
     st.edit = false; st.work = null; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.drag = null; st.lay = false;
     el.removeEventListener('click', onClick);
     el.removeEventListener('pointerdown', onPDown); el.removeEventListener('pointermove', onPMove); el.removeEventListener('pointerup', onPUp); el.removeEventListener('pointercancel', onPUp);
+    el.removeEventListener('touchmove', onTMove, { passive: false }); el.removeEventListener('contextmenu', onCtx);
     if (d) d.removeEventListener('keydown', onKey, true);
     if (el.parentNode) el.parentNode.removeChild(el);
     if (d) {

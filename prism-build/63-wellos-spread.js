@@ -106,8 +106,10 @@ function painter(ctx) {
         ctx.moveTo(x + 6 * dx, y + 6 * dy); ctx.lineTo(x - 6 * dx - 6 * dy, y - 6 * dy + 6 * dx); ctx.lineTo(x - 6 * dx + 6 * dy, y - 6 * dy - 6 * dx); ctx.closePath(); ctx.fill();
     };
     // flow(points, colour): the pipe and one arrow at the middle of every run longer than 36 px, in the flow direction
-    P.flow = function (pts, col) {
+    // end: also an arrow just before the last point (a short fill drop into a tank)
+    P.flow = function (pts, col, end) {
         P.pipe(pts, col);
+        if (end) { var e0 = pts[pts.length - 2], e1 = pts[pts.length - 1], ex = e1[0] - e0[0], ey = e1[1] - e0[1]; ex = ex ? (ex > 0 ? 1 : -1) : 0; ey = ey ? (ey > 0 ? 1 : -1) : 0; P.arrow(e1[0] - 7 * ex, e1[1] - 7 * ey, ex, ey, col); }
         for (var i = 1; i < pts.length; i++) {
             var a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.abs(dx) + Math.abs(dy);
             if (L > 36) P.arrow((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, dx ? (dx > 0 ? 1 : -1) : 0, dy ? (dy > 0 ? 1 : -1) : 0, col);
@@ -202,7 +204,7 @@ function draw(cv, station) {
         txt('Gauge tank A | B', 930, 206, COL.text, 'bold 12px sans-serif');
         ['A', 'B'].forEach(function (k, i) {
             var r = 'gt' + k, x0 = 580 + i * 170, y0 = 206, w = 150, h = 110, ok = good(r), lv = v[r], cr = c['GT_' + k + '_RATE'];
-            P.flow(i ? R.dropB : R.dropA, flow && isNum(cr.v) && cr.v > 0 ? COL.liq : COL.grey);
+            P.flow(i ? R.dropB : R.dropA, flow && isNum(cr.v) && cr.v > 0 ? COL.liq : COL.grey, true);
             ctx.strokeStyle = q[r] === 'bad' ? COL.bad : COL.line; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, h);
             if (ok && g.heightIn > 0) { var hl = Math.max(0, Math.min(1.05, lv / g.heightIn)) * (h - 4); ctx.fillStyle = COL.liq; ctx.fillRect(x0 + 2, y0 + h - 2 - hl, w - 4, Math.min(hl, h - 4)); }
             txt(k, x0 + 6, y0 + 16, COL.text, 'bold 12px sans-serif');
@@ -322,7 +324,7 @@ function drawPlain(cv, station) {
         if (!any) txt('liquid outlet — not measured', 930, 224, COL.dim, '11px sans-serif');
         ['A', 'B'].forEach(function (k, i) {
             var key = 'gauge_lvl_' + k.toLowerCase(), x0 = 580 + i * 170, y0 = 206, w = 150, h = 110;
-            P.flow(i ? R.dropB : R.dropA, cLiq);
+            P.flow(i ? R.dropB : R.dropA, cLiq, true);
             ctx.strokeStyle = q[key] === 'bad' ? COL.bad : COL.line; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, h);
             txt(k, x0 + 6, y0 + 16, COL.text, 'bold 12px sans-serif');
             if (linked(key)) {
