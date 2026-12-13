@@ -146,7 +146,11 @@ var UNITS = {
     bool: { canon: '', defs: [[[''], 1, 0]] }
 };
 function normUnit(u) {
-    var s = String(u == null ? '' : u).trim().toLowerCase().replace(/\s+/g, ' ');
+    var s = String(u == null ? '' : u).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2060\ufeff]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+    // 5.6.4: forgiving spellings typed on a phone / copied from a SCADA sheet — º / ˚ / ° variants, ℃ / ℉, "oC", "C°",
+    // "deg.C", a trailing full stop ("psig."), "lb/in²" — never changes a spelling that already matched
+    s = s.replace(/[\u00ba\u02da\u2218]/g, '°').replace(/\u2103/g, '°c').replace(/\u2109/g, '°f').replace(/\.+$/, '').replace(/^deg\. ?/, 'deg ')
+        .replace(/^o([cf])$/, '°$1').replace(/^([cf]) ?°$/, '°$1').replace(/^° ([cfr])$/, '°$1').replace(/²/g, '2');
     // 5.0 (livedata-27): "kPa g", "bar a", "kPa (g)", "psi g" → the fused spelling; never touches "1/64 in" or "in h2o"
     return s.replace(/^(psi|kpa|mpa|bar|mbar|kg\/cm2|kgf\/cm2) ?\(?(g|a|d)\)?$/, function (m0, b, k) { return b + '(' + k + ')'; });
 }
@@ -181,6 +185,12 @@ function fromCanonical(v, unit, cat, gasBase) {
     if (isGasCat(cat) && /^nm/.test(normUnit(unit))) v = v / gasBaseFactor('0C_101.325');
     return (v - d[2]) / d[1];
 }
+// 5.6.4: words for the unit-mismatch message (what the linked variable needs)
+var CAT_WORD = { pressureG: 'pressure', temperature: 'temperature', gasRate: 'gas rate', liquidRate: 'liquid rate', gasVolume: 'gas volume',
+    liquidVolume: 'liquid volume', pressureD: 'differential pressure', massRate: 'mass rate', percent: 'percent', choke: 'choke size', level: 'level',
+    pressureSmall60: 'differential pressure' };
+var UNIT_HINT = { pressureG: 'psig, psia, barg, kPa', temperature: '°F, °C, degC, K', gasRate: 'MMSCFD, Mscf/d, Sm3/d', liquidRate: 'bbl/d, m3/d',
+    percent: '%', choke: '1/64 in, in, mm', pressureD: 'psid, inH2O, kPa', pressureSmall60: 'inH2O, psi, mbar' };
 function unitFits(unit, cat) { return !cat || cat === 'bool' || !!unitDef(unit, cat); }
 // unitCategories(unit) → the Live Data categories whose unit list holds this spelling (m3/d is both gasRate and
 // liquidRate: the category then has to come from the linked variable).
@@ -1034,6 +1044,7 @@ function createStation(cfgIn, env) {
         if (V) {
             var c = V.kind === 'bool' ? (r.value ? 1 : 0) : toCanonical(r.value, tg.unit, V.cat, tg.gasBase);
             r.unitErr = !(c == null || isNum(c)); r.canon = r.unitErr ? null : c;
+            r.unitMsg = r.unitErr ? 'unit "' + String(tg.unit == null ? '' : tg.unit).slice(0, 20) + '" is not a ' + (CAT_WORD[V.cat] || V.cat) + ' unit (use ' + (UNIT_HINT[V.cat] || V.unit) + ')' : null;
         }
         var lvl = alarmLevel(r.value, tg.alarm, tg.deadband, r.level);
         if (lvl !== r.level) {
@@ -1329,7 +1340,7 @@ function createStation(cfgIn, env) {
         var best = null;
         cfg.tags.forEach(function (tg) {
             if (tg.link !== key || !vals[tg.id]) return;
-            var r = vals[tg.id], c = { value: r.canon, q: r.unitErr ? 'bad' : r.q, ts: r.ts, tag: tg.name, tagId: tg.id, unitErr: r.unitErr, err: r.unitErr ? 'unit mismatch' : r.err };
+            var r = vals[tg.id], c = { value: r.canon, q: r.unitErr ? 'bad' : r.q, ts: r.ts, tag: tg.name, tagId: tg.id, unitErr: r.unitErr, err: r.unitErr ? (r.unitMsg || 'unit mismatch') : r.err };
             if (!best || (best.q !== 'good' && c.q === 'good')) best = c;
         });
         return best;

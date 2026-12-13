@@ -5,6 +5,17 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 ---
 
+
+## 2026-12-13 — v5.6.4 "Modbus tag units" (both platforms)
+
+- Report: Mini WellOS on the iPhone showed WHP / WHT "unit mismatch" with good comms. A linked tag's canonical value is NaN only when its
+  unit spelling is not in the category's list (61 unitDef); the template's own units (psig, °C) convert (livedata-st6 ST5).
+- 61 normUnit: strips control / zero-width characters; º / ˚ / ∘ → °, ℃ / ℉, "oC", "C°", "° C", "deg.C", a trailing full stop, ² → 2.
+  Every spelling that matched before matches the same (livedata-units564 LU1).
+- The mismatch message names the tag unit and the units that fit (`r.unitMsg`; getVar err `unit "X" is not a pressure unit (use …)`);
+  the Modbus page shows `unit "X"?` and the test read says which unit does not fit (LU2).
+- Help: modbus reviewedSrc restamped (message text only); releasenotes shots re-taken (images 8,200,452 B). Versions 5.6.4.
+
 ## 2026-12-11 — v5.6.3: Mini WellOS viewer and surge tank channels
 
 Owner request: "add STT, STD and ANNP to mini wellos" and "on the ios app - make an awesome full screen viewer mode for wellos mini - once all

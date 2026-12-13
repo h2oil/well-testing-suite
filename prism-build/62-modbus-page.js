@@ -724,7 +724,7 @@ function createController(root, n0) {
                 var cell = q('[data-live="' + id + '"]'); if (cell) cell.innerHTML = '<span class="mb-q-init">reading…</span>';
                 station().testRead(id).then(function (r) {
                     var t = find('tag', id), V = t && M.VAR_BY_KEY[t.link];
-                    var txt = 'raw ' + fmtVal(r.raw) + ' → ' + fmtVal(r.value) + (t && t.unit ? ' ' + t.unit : '') + (V && r.canon != null ? (isNum(r.canon) ? ' (' + fmtVal(r.canon) + ' ' + V.unit + ')' : ' (unit mismatch)') : '');
+                    var txt = 'raw ' + fmtVal(r.raw) + ' → ' + fmtVal(r.value) + (t && t.unit ? ' ' + t.unit : '') + (V && r.canon != null ? (isNum(r.canon) ? ' (' + fmtVal(r.canon) + ' ' + V.unit + ')' : ' (unit "' + String(t.unit || '').slice(0, 20) + '" does not fit ' + V.unit + ')') : '');
                     if (cell) cell.innerHTML = '<span class="mb-q-good">' + esc(txt) + '</span>';
                     C.lastTestRead = r;
                 }, function (e) { if (cell) cell.innerHTML = '<span class="mb-q-bad">' + esc(e.message) + '</span>'; C.lastTestRead = { error: e.message }; });
@@ -920,7 +920,7 @@ function createController(root, n0) {
             // 4.8: one display path (WTS_modbus.displayValue): as recorded, or in the app units; the cumulative volume of a rate tag after Σ
             var dv = M.displayValue ? M.displayValue(r.value, t ? t.unit : '', { cat: t && M.tagCat ? M.tagCat(t) : null, gasBase: t && t.gasBase }) : { v: r.value, u: t ? t.unit : '' };
             var tot = t && tots[t.name], td = tot && M.displayValue ? M.displayValue(tot.vol, tot.unit, { cat: tot.volCat }) : null;
-            var txt = r.q === 'init' ? '—' : (isNum(dv.v) ? fmtVal(dv.v) : '—') + (dv.u ? ' ' + dv.u : '') + (r.q !== 'good' ? ' · ' + r.q : '') + (r.unitErr ? ' · unit?' : '') +
+            var txt = r.q === 'init' ? '—' : (isNum(dv.v) ? fmtVal(dv.v) : '—') + (dv.u ? ' ' + dv.u : '') + (r.q !== 'good' ? ' · ' + r.q : '') + (r.unitErr ? ' · unit "' + String(t && t.unit || '').slice(0, 20) + '"?' : '') +
                 (td && isNum(td.v) ? ' · Σ ' + fmtVal(td.v) + ' ' + td.u : '');
             if (V && V.kind === 'bool' && r.q !== 'init') txt = (r.value ? 'ON' : 'OFF') + (r.q !== 'good' ? ' · ' + r.q : '');
             cell.innerHTML = '<span class="mb-q-' + esc(r.q) + '" title="' + esc(r.err || '') + '">' + esc(txt) + '</span>';
