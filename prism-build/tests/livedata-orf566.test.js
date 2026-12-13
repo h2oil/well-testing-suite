@@ -14,6 +14,11 @@
 //        reading → no rate; paused → stale; the inputs are not rebuilt by the UI step; no pending timers, no console errors
 //   OR5  the key: validation, well-scoped (project payload, well switch), the card follows the well; the Viewer's computed tile;
 //        Total GOR fed when the gas / oil rates are linked
+//   OR6  review fix: STP / STT come from the device of the STD tag — the plain template added with replaceSame beside the simulator
+//        demo (SURGE_P keeps surge_p) gives no rate and names the link; a link on another real device is used with ⚠; once linked on
+//        the STD device the rate is the template's own readings
+//   OR7  review fixes: an absolute STP tag (psia) is re-gauged against the entry's atmosphere; the device-wide cumulative is restarted
+//        for another well's entry; Save with every field empty removes the entry; the pipe ID shown as entered; KPI label
 'use strict';
 
 const WP = 'ORF';
@@ -205,7 +210,7 @@ module.exports = [
       const cur = c.current();
       near(assert, cur.vals.tank_gas, ref, 1e-3, 'Tank gas KPI (float32 readings)');
       assert.strictEqual(cur.q.tank_gas, 'good'); assert.match(cur.src.tank_gas, /surge tank orifice \(AGA-3\)/);
-      assert.match(app.el('wos_kpis').textContent, /Tank gas \(FT-201\)268\.\d Mscf\/d/, 'KPI shows the rate: ' + app.el('wos_kpis').textContent.slice(-120));
+      assert.match(app.el('wos_kpis').textContent, /Tank gas \(orifice\)268\.\d Mscf\/d/, 'KPI shows the rate: ' + app.el('wos_kpis').textContent.slice(-120));
       const res = app.el('wos_orf_res').textContent;
       assert.match(res, /Gas rate268\.\d+ Mscf\/d/, 'card rate: ' + res);
       assert.match(res, /Beta \(d ÷ D\)0\.484/); assert.match(res, /\(STD\)/);
@@ -292,6 +297,103 @@ module.exports = [
       // clearing the entry: Tank gas back to 'form data only'
       O.clear(); await pump(app, 2);
       assert.ok(/^form data only/.test(c.current().src.tank_gas), 'cleared');
+      app.hook.nav('home'); app.flush(5000); T.restore();
+      assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
+      assert.strictEqual(app.consoleErrors().length, 0, 'no console errors: ' + JSON.stringify(app.consoleErrors()).slice(0, 300));
+    },
+  },
+  {
+    name: 'OR6 STP / STT from the STD device: replaceSame beside the simulator demo → no rate, named; another real device → ⚠; linked → own readings',
+    wp: WP, timeoutMs: 90000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread, O = L.orifice;
+      const c0 = M.demoConfig(); c0.devices.push(Object.assign(M.defaultDevice(), { id: 'du', name: 'Other PLC', transport: 'ws', host: '10.1.1.1' }));
+      const b = L.build(c0, { template: 'surgeTank', mode: 'replaceSame' });
+      assert.ok(b.ok, 'built'); deq(assert, (b.linkSkipped || []).map((x) => x.link), ['surge_p']);
+      const dev = b.device, devName = b.config.devices.find((d) => d.id === dev).name;
+      assert.strictEqual(b.config.devices.find((d) => d.id === dev).transport, 'ws', 'the template device is a bridge device');
+      const S = M.createSlave({ unit: 1, sizes: { holding: 32 } });
+      const V = { WHP: 1234.5, WHT: 60, STP: 5, STT: 30, STD: 50, ANNP: 150 };
+      b.config.tags.filter((t) => t.device === dev).forEach((t) => { if (V[t.name] != null) S.setValue('holding', M.protocolAddress(t.address, 'holding', b.config.base), 'float32', 'CDAB', V[t.name]); });
+      // the template device's bridge transport is served by the in-memory slave; the demo keeps its virtual slave
+      const origWs = M.transports.webSocket; M.transports.webSocket = () => M.transports.sim({ slave: S, framing: 'tcp' });
+      b.config.devices.forEach((d) => { if (d.id !== dev && d.transport === 'ws') d.enabled = false; });
+      M.saveConfig(b.config);
+      assert.ok(O.save({ bore_in: 1, pipeId_in: 2.067 }).ok);
+      app.storage.setItem('wts_wellos_ui', JSON.stringify({ source: 'modbus', view: '2d' }));
+      app.hook.nav('wellos'); app.flush(10); await pump(app, 4);
+      const st = M.station();
+      assert.strictEqual(st.getVar('surge_p').tag, 'SURGE_P', 'surge_p still on the demo');
+      let r = O.evaluate(O.get(), st);
+      assert.strictEqual(r.v, null, 'no rate from a simulated pressure');
+      assert.strictEqual(r.q, 'unmapped');
+      assert.match(r.note, /Surge tank pressure \(STP\) is linked to SURGE_P on the simulator device .* link the STP tag of /, r.note);
+      assert.ok(r.note.indexOf(devName) >= 0, 'names the STD device');
+      assert.match(app.el('wos_orf_res').textContent, /No rate: Surge tank pressure \(STP\) is linked to SURGE_P/);
+      assert.strictEqual(r.tags.tf, 'STT', 'STT from the STD device');
+      // the same link on another real (non-simulator) device: used, with a warning
+      const cfg = M.getConfig();
+      cfg.devices.push(Object.assign(M.defaultDevice(), { id: 'dz', name: 'PLC 2', transport: 'ws', host: '10.1.1.2' }));
+      cfg.tags.forEach((t) => { if (t.link === 'surge_p') t.link = ''; });
+      cfg.tags.push(Object.assign(M.defaultTag(), { name: 'P2', device: 'dz', table: 'holding', address: cfg.tags.find((t) => t.device === dev && t.name === 'STP').address, type: 'float32', order: 'CDAB', unit: 'psig', link: 'surge_p' }));
+      M.saveConfig(cfg); await pump(app, 4);
+      r = O.evaluate(O.get(), M.station());
+      assert.ok(r.v > 0, "rate with a foreign real device: " + r.note);
+      assert.ok(r.warn.some((x) => /Surge tank pressure \(STP\) comes from P2 on PLC 2, not from /.test(x)), 'warned: ' + r.warn);
+      assert.match(app.el('wos_orf_res').textContent, /⚠ Surge tank pressure \(STP\) comes from P2/);
+      // the template's STP linked on the STD device: preferred over PLC 2, no warning, its own reading (5 psig)
+      const c2 = M.getConfig(); c2.tags.find((t) => t.device === dev && t.name === 'STP').link = 'surge_p'; M.saveConfig(c2); await pump(app, 4);
+      r = O.evaluate(O.get(), M.station());
+      assert.strictEqual(r.tags.ps, 'STP'); deq(assert, r.warn, []);
+      near(assert, r.v, direct(W, 1, 2.067, 50, 5, 86, 0.65).Qmscfd, 1e-3, 'the template device readings');
+      app.hook.nav('home'); app.flush(5000); M.transports.webSocket = origWs;
+      assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
+      assert.strictEqual(app.consoleErrors().length, 0, 'no console errors: ' + JSON.stringify(app.consoleErrors()).slice(0, 300));
+    },
+  },
+  {
+    name: 'OR7 psia STP re-gauged at the entry atmosphere; cumulative restarted for another well; empty Save removes the entry; pipe ID as entered',
+    wp: WP, timeoutMs: 90000, opts: { console: 'capture' },
+    async run(app, assert) {
+      const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread, O = L.orifice, Wl = W.WTS_wells;
+      const T = setup(app);
+      const c = await openWellos(app, 'modbus');
+      // a psia STP tag: 25 psig ↔ 39.696 psia at 14.696; with an entered atmosphere of 12.5 psia the AGA-3 Ps is 39.696 − 12.5
+      const cfg = M.getConfig(); cfg.tags.find((t) => t.name === 'STP').unit = 'psia'; M.saveConfig(cfg);
+      T.set('STP', 39.696);
+      assert.ok(O.save({ bore_in: 1, pipeId_in: 2.067, patm_psia: 12.5 }).ok);
+      await pump(app, 3);
+      let r = O.evaluate(O.get(), M.station());
+      near(assert, r.ps, 39.696 - 12.5, 1e-4, 'Ps re-gauged');
+      near(assert, r.v, W.WTS_aga3_compute({ D: 2.067, d: 1, hw: 50, Ps: 39.696 - 12.5, Patm: 12.5, TfF: 86, SG: 0.65, sgBasis: 'ideal', pc: 'sutton', TbF: 60, Pb: 14.73, tap: 'flange', mu: 0.011, k: 1.3 }).Qmscfd, 1e-3, 'rate at Pf1 = 39.696 psia');
+      // a psig tag is passed through unchanged
+      cfg.tags.find((t) => t.name === 'STP').unit = 'psig'; M.saveConfig(cfg); T.set('STP', 25); await pump(app, 3);
+      near(assert, O.evaluate(O.get(), M.station()).ps, 25, 1e-4, 'psig unchanged');
+      // the pipe ID as entered (2.067, not 2.07); the KPI label
+      assert.match(app.el('wos_orf_res').textContent, /pipe ID 2\.067 in/);
+      assert.ok(kpiLabels(app).indexOf('Tank gas (orifice)') >= 0, 'KPI label: ' + kpiLabels(app));
+      // cumulative per entry: well A runs, well B gets its own entry; back on A the device total is not A's any more → restarted
+      assert.ok(O.save({ bore_in: 1, pipeId_in: 2.067 }).ok); await pump(app, 6);
+      const cumA = O.cumulative(); assert.ok(cumA && cumA.mscf > 0, 'A total');
+      const cfgA = M.getConfig();
+      const a = Wl.active(), nb = Wl.create('Well B'), idB = nb && nb.id ? nb.id : (typeof nb === 'string' ? nb : Wl.list().filter((x) => x.id !== a).pop().id);
+      Wl.switchTo(idB); app.flush(20); await tick();
+      M.saveConfig(cfgA);      // the Modbus set-up is per well too: the same spread on well B
+      app.storage.setItem('wts_live_orifice', JSON.stringify({ v: 1, bore_in: 0.75, pipeId_in: 2.067, since: cumA.since - 3600000 }));   // saved earlier than A's total started
+      assert.strictEqual(O.cumulative(), null, 'B: A\'s total is not shown');
+      await openWellos(app, 'modbus'); await pump(app, 4);
+      const cumB = O.cumulative(); assert.ok(cumB && cumB.mscf < cumA.mscf && cumB.since >= cumA.since, 'B restarted: ' + JSON.stringify(cumB));
+      Wl.switchTo(a); app.flush(20); await tick();
+      assert.strictEqual(O.cumulative(), null, 'back on A: B\'s total is not shown');
+      // Save with every field empty removes the entry
+      c.updateUi(true); await pump(app, 1);
+      ['wos_orf_d', 'wos_orf_D', 'wos_orf_sg', 'wos_orf_pa'].forEach((id) => app.input(id, ''));
+      app.click(app.find('[data-act="orf-save"]'));
+      assert.match(app.el('wos_orf_msg').textContent, /entry removed/);
+      assert.strictEqual(O.get(), null, 'removed');
+      assert.strictEqual(app.storage.getItem('wts_live_orifice'), null, 'key removed');
+      app.click(app.find('[data-act="orf-save"]'));
+      assert.match(app.el('wos_orf_msg').textContent, /Enter the orifice bore/);
       app.hook.nav('home'); app.flush(5000); T.restore();
       assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
       assert.strictEqual(app.consoleErrors().length, 0, 'no console errors: ' + JSON.stringify(app.consoleErrors()).slice(0, 300));

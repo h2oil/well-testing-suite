@@ -36,6 +36,13 @@ function uv(v, cat, imp) {
     return { t: isNum(v) ? fmt(v) : '—', u: imp };
 }
 function uvs(v, cat, imp) { var x = uv(v, cat, imp); return x.t + (x.u && x.t !== '—' ? ' ' + x.u : ''); }
+// entTxt(v, imp) → an entered length as typed (up to 6 significant digits, so 2.067 in reads 2.067), metric through uv()
+function entTxt(v) {
+    if (metric() || !isNum(v)) return uvs(v, 'lengthSmall', 'in');
+    var t = String(+v.toPrecision(6)), NF = G.WTS_numFormat, dc = false;
+    try { dc = !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { dc = false; }
+    return (dc ? t.replace('.', ',') : t) + ' in';
+}
 function cumTxt(mscf) { return metric() ? uvs(isNum(mscf) ? mscf / 1000 : null, 'gasVolume', 'MMscf') : (isNum(mscf) ? fmt(mscf) + ' Mscf' : '—'); }
 function durTxt(ms) { var m = Math.max(0, Math.round((ms || 0) / 60000)); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; }
 
@@ -63,7 +70,7 @@ function cardHtml() {
         '<div class="fg-item"><label>Taps</label><div style="font-size:12px;padding:6px 0">Flange (fixed)</div></div></div>' +
         '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="orf-save">Save orifice entry</button><button class="btn btn-secondary wos-btn" data-act="orf-reset">Reset gas total</button></div>' +
         '<div class="wos-msg" id="wos_orf_msg"></div><div id="wos_orf_res"></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the job’s Std setting; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. An entry applies from the time it is saved and restarts the cumulative; earlier rates are not recalculated. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
+        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the job’s Std setting; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
 }
 function row(lab, v) { return '<div class="rrow"><span class="rl">' + esc(lab) + '</span><span class="rv">' + esc(v) + '</span></div>'; }
 function resHtml(S) {
@@ -76,9 +83,9 @@ function resHtml(S) {
     var h = '<div class="rbox"><div class="rbox-title">Surge tank gas (orifice, AGA-3)</div>' +
         row('Gas rate', rate) +
         row('Beta (d ÷ D)', isNum(r.beta) ? fmt(+r.beta.toFixed(4)) : '—') +
-        row('Cumulative gas', cumTxt(cm ? cm.mscf : null) + (cm && cm.spanMs ? ' (since ' + hm(cm.since) + ', covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
+        row('Cumulative gas', cumTxt(cm ? cm.mscf : null) + (cm && cm.spanMs >= 60000 ? ' (since ' + hm(cm.since) + ', covers ' + durTxt(cm.coveredMs) + ' of ' + durTxt(cm.spanMs) + (cm.gaps ? ', ' + cm.gaps + ' gap(s)' : '') + ')' : '')) +
         row('Readings used', 'DP ' + uvs(r.hw, 'pressureSmall60', 'inH2O') + tg('dp') + ', P ' + uvs(r.ps, 'pressureG', 'psig') + tg('ps') + ', T ' + uvs(r.tf, 'temperature', '°F') + tg('tf')) +
-        row('Entry in force', 'bore ' + uvs(en.bore_in, 'lengthSmall', 'in') + ', pipe ID ' + uvs(en.pipeId_in, 'lengthSmall', 'in') + ', SG ' + fmt(en.sg != null ? en.sg : O().SG_DEFAULT) + (en.sg == null ? ' (default)' : '') + ', flange taps' + (isNum(en.since) ? ' since ' + hm(en.since) : '')) +
+        row('Entry in force', 'bore ' + entTxt(en.bore_in) + ', pipe ID ' + entTxt(en.pipeId_in) + ', SG ' + fmt(en.sg != null ? en.sg : O().SG_DEFAULT) + (en.sg == null ? ' (default)' : '') + ', flange taps' + (isNum(en.since) ? ' since ' + hm(en.since) : '')) +
         ((r.notes || []).length ? row('AGA-3 notes', r.notes.slice(0, 3).join(' · ').slice(0, 280)) : '') + '</div>';
     (r.warn || []).forEach(function (x) { lines.push('⚠ ' + x); });
     if (r.q === 'nosetup' && r.note) lines.push('⚠ ' + r.note.charAt(0).toUpperCase() + r.note.slice(1) + '.');
@@ -121,7 +128,17 @@ function onAct(act, el, S) {
     var msg = root.querySelector('#wos_orf_msg');
     function say(h, bad) { if (msg) msg.innerHTML = '<span style="color:var(--' + (bad ? 'red' : 'green') + ')">' + h + '</span>'; }
     if (act === 'orf-save') {
-        var v = readInputs(root), r = o.save({ bore_in: v.wos_orf_d, pipeId_in: v.wos_orf_D, sg: v.wos_orf_sg, patm_psia: v.wos_orf_pa });
+        var v = readInputs(root);
+        if (['wos_orf_d', 'wos_orf_D', 'wos_orf_sg', 'wos_orf_pa'].every(function (k) { return v[k] == null; })) {     // every field empty: remove the entry
+            if (!o.get()) { say('✗ Enter the orifice bore and the meter run / pipe ID first.', true); return true; }
+            if (typeof G.confirm === 'function' && !G.confirm('Remove the surge tank orifice entry?')) return true;
+            o.clear(); mountSig = entrySig();
+            var A0 = G.WTS_audit; if (A0 && typeof A0.append === 'function') { try { A0.append({ kind: 'note', route: 'wellos', text: 'Surge tank orifice entry removed' }); } catch (e) {} }
+            say('✓ Orifice entry removed — no surge tank gas rate until a new entry is saved.');
+            lastRes = ''; render(root, S);
+            return true;
+        }
+        var r = o.save({ bore_in: v.wos_orf_d, pipeId_in: v.wos_orf_D, sg: v.wos_orf_sg, patm_psia: v.wos_orf_pa });
         if (!r.ok) { say('✗ ' + r.errors.map(esc).join('<br>✗ '), true); return true; }
         var en = r.entry, A = G.WTS_audit;
         mountSig = entrySig();                       // the inputs already hold this entry: keep them (and the message)

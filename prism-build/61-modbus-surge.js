@@ -520,6 +520,13 @@ function linkLive() {
 var ORF_KEY = 'wts_live_orifice', ORF_KIND = 'surgeOrifice', ORF_SG = 0.65, ORF_RATE = 'CALC_ORF_GAS_RATE', ORF_CUM = 'CALC_ORF_GAS_CUM';
 var ORF_CALC = [[ORF_RATE, 'Surge tank gas rate (orifice, AGA-3)', 'Mscf/d'], [ORF_CUM, 'Surge tank cumulative gas (orifice)', 'Mscf']];
 var ORF_TOT = 'calc:' + ORF_RATE;
+// the totalizer lives in the device-wide totals (wtspref_live_totals) while the entry is per well: ORF_TOTFOR (a device key) holds
+// the `since` of the entry the total was started for; another entry (well switch, project open) restarts the total at its next poll
+var ORF_TOTFOR = 'wtspref_live_orifice_tot';
+function totForGet() { var s = ls(); try { return s ? s.getItem(ORF_TOTFOR) : null; } catch (e) { return null; } }
+function totTag(since) { return isNum(since) ? String(since) : '-'; }      // an entry without a time (hand-edited) keeps one total
+function totForSet(since) { try { M.lsWrite(ORF_TOTFOR, totTag(since)); } catch (e) {} }
+function totFor(o) { return !!o && totForGet() === totTag(o.since); }
 var _orc = { raw: undefined, obj: null }, ORF_LAST = null;
 function orfRaw() { var s = ls(); try { return s ? s.getItem(ORF_KEY) : null; } catch (e) { return null; } }
 function orfNorm(o) {
@@ -564,6 +571,7 @@ function orificeSave(patch, o) {
     M.lsWrite(ORF_KEY, JSON.stringify(en));
     _orc = { raw: undefined, obj: null };
     if (M.totals && typeof M.totals.reset === 'function') { try { M.totals.reset(ORF_TOT); } catch (e) {} }
+    totForSet(en.since);
     fire('wts:live-orifice-changed', { entry: clone(en) });
     return { ok: true, errors: [], warn: c.warn, beta: c.beta, entry: clone(en) };
 }
@@ -586,25 +594,70 @@ function orificeRate(o, hw, ps, tf) {
     r.beta = beta;
     return r;
 }
-// orificeInputs(S) → the linked readings {dp, ps, tf} (station getVar objects | null) and their worst quality
+// orificeInputs(S) → the linked readings {dp, ps, tf} (station getVar shape + unit | null), their worst quality, missing[] and warn[].
+// STP / STT are taken from the device of the tag linked to surge_dp (STD) — a tag linked on another device (e.g. the simulator demo's
+// SURGE_P kept by the 5.6.2 linkSkipped rule beside a plain template added with 'add' / 'replaceSame') is used only with a warning,
+// and never when that device is a built-in simulator (transport sim): the rate then names the link to change instead
+function devOf(cfg, id) { return ((cfg && cfg.devices) || []).filter(function (d) { return d.id === id; })[0] || null; }
+function tagOf(cfg, id) { return ((cfg && cfg.tags) || []).filter(function (t) { return t.id === id; })[0] || null; }
+function linkedOn(S, cfg, key, dev) {
+    var best = null;
+    ((cfg && cfg.tags) || []).forEach(function (tg) {
+        if (tg.link !== key || tg.device !== dev) return;
+        var r = typeof S.value === 'function' ? S.value(tg.id) : null; if (!r) return;
+        var c = { value: r.canon, q: r.unitErr ? 'bad' : r.q, ts: r.ts, tag: tg.name, tagId: tg.id, unit: tg.unit, unitErr: r.unitErr, err: r.unitErr ? (r.unitMsg || 'unit mismatch') : r.err };
+        if (!best || (best.q !== 'good' && c.q === 'good')) best = c;
+    });
+    return best;
+}
 function orificeInputs(S) {
     var g = function (k) { try { return S && typeof S.getVar === 'function' ? S.getVar(k) : null; } catch (e) { return null; } };
-    var I = { dp: g('surge_dp'), ps: g('surge_p'), tf: g('surge_t') }, q = [], miss = [];
-    [['dp', 'STD (surge tank differential)'], ['ps', 'STP (surge tank pressure)'], ['tf', 'STT (surge tank temperature)']].forEach(function (x) {
+    var cfg = null; try { cfg = S && typeof S.config === 'function' ? S.config() : null; } catch (e) { cfg = null; }
+    var dp = g('surge_dp'), dpTag = dp && cfg ? tagOf(cfg, dp.tagId) : null, dpDev = dpTag ? devOf(cfg, dpTag.device) : null;
+    if (dp) dp.unit = dpTag ? dpTag.unit : undefined;
+    var I = { dp: dp, ps: null, tf: null }, q = [], miss = [], warn = [], refuse = [];
+    var LAB = { ps: ['surge_p', 'STP (surge tank pressure)', 'Surge tank pressure (STP)'], tf: ['surge_t', 'STT (surge tank temperature)', 'Surge tank temperature (STT)'] };
+    Object.keys(LAB).forEach(function (k) {
+        var L = LAB[k], x = null;
+        if (dpDev) x = linkedOn(S, cfg, L[0], dpDev.id);
+        if (!x) {
+            x = g(L[0]);
+            var xt = x && cfg ? tagOf(cfg, x.tagId) : null, xd = xt ? devOf(cfg, xt.device) : null;
+            if (x) x.unit = xt ? xt.unit : undefined;
+            if (x && dpDev && xd && xd.id !== dpDev.id) {
+                if (xd.transport === 'sim') {
+                    refuse.push(L[2] + ' is linked to ' + x.tag + ' on the simulator device ' + xd.name + ' — link the ' + L[1].split(' ')[0] + ' tag of ' + dpDev.name + ' to it on the Modbus page');
+                    x = null;
+                } else warn.push(L[2] + ' comes from ' + x.tag + ' on ' + xd.name + ', not from ' + dpDev.name + ' (the STD device)');
+            }
+        }
+        I[k] = x;
+    });
+    [['dp', 'STD (surge tank differential)'], ['ps', LAB.ps[1]], ['tf', LAB.tf[1]]].forEach(function (x) {
         var r = I[x[0]]; if (!r) { miss.push(x[1]); q.push('unmapped'); return; }
         q.push(r.q === 'init' ? 'init' : r.q);
     });
-    return { I: I, q: worst(q), missing: miss };
+    return { I: I, q: worst(q), missing: miss, warn: warn, refuse: refuse };
+}
+// absGauge(unit, psig, patm) → a static pressure read from an ABSOLUTE tag (psia, kPa(a), bar(a) …: the station gauges it against the
+// fixed 14.696 psia) taken back to gauge against the atmosphere AGA-3 uses (Pf1 = Ps + Patm) — as canonOf('ps') does for the skid
+function absGauge(unit, ps, patm) {
+    if (!isNum(ps) || unit == null) return ps;
+    var z = null; try { z = M.toCanonical(0, unit, 'pressureG'); } catch (e) { z = null; }
+    return isNum(z) && z < 0 && isNum(patm) ? (ps - z) - patm : ps;
 }
 // orificeEval(entry, S) → {v, q, note, warn[], notes[], beta, hw, ps, tf, missing[]} at the readings the station holds now (the
 // quality follows its inputs, so a paused station turns the rate stale)
 function orificeEval(o, S) {
     var X = orificeInputs(S), I = X.I, r;
     var hw = I.dp && isNum(I.dp.value) ? I.dp.value : null, ps = I.ps && isNum(I.ps.value) ? I.ps.value : null, tf = I.tf && isNum(I.tf.value) ? I.tf.value : null;
-    if (X.missing.length) r = { v: null, q: 'unmapped', note: 'link ' + X.missing.join(', ') + ' (Modbus page → Templates… → Surge tank)', notes: [], warn: [] };
+    if (I.ps) ps = absGauge(I.ps.unit, ps, baseFor({ patm_psia: o ? optN(o.patm_psia) : null }).Patm);
+    if (X.refuse.length) r = { v: null, q: 'unmapped', note: X.refuse.join('; '), notes: [], warn: [] };
+    else if (X.missing.length) r = { v: null, q: 'unmapped', note: 'link ' + X.missing.join(', ') + ' (Modbus page → Templates… → Surge tank)', notes: [], warn: [] };
     else if (X.q === 'good' || X.q === 'stale') { r = orificeRate(o, hw, ps, tf); if (r.q === 'good' && X.q === 'stale') r.q = 'stale'; }
     else r = { v: null, q: X.q, note: 'surge tank reading ' + (X.q === 'init' ? 'not read yet' : X.q), notes: [], warn: [] };
     if (r.beta === undefined) r.beta = o && o.bore_in > 0 && o.pipeId_in > 0 ? o.bore_in / o.pipeId_in : null;
+    if (X.warn.length) r.warn = X.warn.concat(r.warn || []);
     r.hw = hw; r.ps = ps; r.tf = tf; r.missing = X.missing; r.tags = { dp: I.dp ? I.dp.tag : null, ps: I.ps ? I.ps.tag : null, tf: I.tf ? I.tf.tag : null };
     return r;
 }
@@ -617,7 +670,7 @@ function orfDevice(S, cfg) {
 }
 function orificeCum() {
     var T = M.totals, x = T && typeof T.get === 'function' ? T.get(ORF_TOT) : null;
-    if (!x) return null;
+    if (!x || !totFor(orfGet())) return null;          // no total, or the total of another entry (restarts at the next poll)
     var span = isNum(x.lastT) && isNum(x.since) ? x.lastT - x.since : 0;
     return { mscf: x.vol * 1000, since: x.since, spanMs: span, coveredMs: Math.max(0, span - (x.gapMs || 0)), gaps: x.gaps || 0 };
 }
@@ -625,6 +678,7 @@ function deriveOrifice(ctx) {
     var o = orfGet();
     if (!o || !ctx || !ctx.S || !ctx.dev || orfDevice(ctx.S, ctx.cfg) !== ctx.dev.id) return null;
     var t = ctx.t, r = orificeEval(o, ctx.S), T = M.totals, tot = null;
+    if (T && typeof T.reset === 'function' && !totFor(o)) { try { T.reset(ORF_TOT, t); } catch (e) {} totForSet(o.since); }
     var good = isNum(r.v) && (r.q === 'good' || r.q === 'stale');
     if (T && typeof T.add === 'function') tot = T.add(ORF_TOT, ORF_RATE, 'gasRate', t, good ? r.v / 1000 : null, holdMs(ctx.dev), 'trap');
     var cum = tot ? tot.vol * 1000 : null, values = {};
