@@ -551,7 +551,10 @@ module.exports = [
       P(mod('WHT'), 'pointerup', { pointerId: 9, clientX: 20, clientY: 20 });
       assert.ok(mod('WHT').classList.contains('wosv-drop'), 'still dragging after another pointer');
       P(mod('WHT'), 'lostpointercapture', {});
-      deq(assert, names(), start, 'lost capture = cancel');
+      assert.ok(mod('WHT').classList.contains('wosv-drop'), 'a tile\'s own (implicit) capture loss does not end the drag');
+      P(ov, 'lostpointercapture', {});
+      deq(assert, names(), start, 'the overlay\'s lost capture = cancel');
+      assert.ok(!ov.querySelector('.wosv-drop'), 'ended');
       // the limit: 60 modules
       const L = V().layout; let n = L.working().mods.length;
       while (n < 60) { assert.ok(L.add('clock'), 'add ' + n); n++; }

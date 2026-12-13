@@ -127692,7 +127692,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v5.6.7', reviewedSrc: '37c86d37', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v5.6.7', reviewedSrc: '2d3a584f', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -209515,7 +209515,7 @@ function css() {
         '@media (prefers-reduced-motion:reduce){.wosv-dot{box-shadow:none!important}}',
         // 5.6.7 Edit layout: module spans, edit chrome (only while editing), palette / settings panels inside the overlay
         '.wosv-grid.wosv-lay{grid-auto-flow:row dense}',
-        '.wosv-note{grid-column:1/-1;font-size:13px;color:#e3b341;background:#2a1d06;border:1px solid #e3b341;border-radius:8px;padding:6px 10px}',
+        '.wosv-nbox:empty{display:none}.wosv-nbox .wosv-note{margin-bottom:10px}.wosv-note{grid-column:1/-1;font-size:13px;color:#e3b341;background:#2a1d06;border:1px solid #e3b341;border-radius:8px;padding:6px 10px}',
         '.wosv-ed{display:none}.wosv-editing .wosv-ed{display:flex;flex-wrap:wrap;gap:4px;margin:-2px 0 4px}',
         '.wosv-eb{font:inherit;font-size:13px;font-weight:700;color:#e6edf3;background:#161f2c;border:1px solid #30405a;border-radius:6px;min-width:32px;min-height:32px;padding:2px 6px;cursor:pointer}',
         '.wosv-eb:focus-visible{outline:3px solid #58a6ff;outline-offset:1px}.wosv-grab{cursor:grab;touch-action:none}',
@@ -209534,7 +209534,7 @@ function css() {
         '.wosv-fl input,.wosv-fl select,.wosv-fl textarea{font:inherit;font-size:15px;color:#e6edf3;background:#111a26;border:1px solid #30405a;border-radius:6px;padding:6px 8px}',
         '.wosv-palb{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;margin-bottom:6px}.wosv-palb span{font-size:12px;font-weight:400;color:#8b949e}',
         '.wosv-cf{font-size:14px;color:#e3b341;white-space:nowrap}.wosv-editing .wosv-ctl{flex-wrap:wrap;justify-content:flex-end}',
-        '@media (max-width:600px){.wosv-lt{display:none}.wosv-pop,.wosv-pal{left:10px;right:10px;width:auto;top:56px}.wosv-editing .wosv-ed{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.wosv-eb{flex:0 0 auto}}',
+        '@media (max-width:600px){.wosv-lt{display:none}.wosv-pop,.wosv-pal{left:10px;right:10px;width:auto;top:56px}}',
         'html.wosv-open,html.wosv-open body{overflow:hidden!important}'
     ].join('\n');
     (d.head || d.documentElement).appendChild(s);
@@ -209614,6 +209614,7 @@ function build(S) {
     if (ly) ly.innerHTML = st.edit ? (st.pop ? popHtml(S) : '') + (st.pal ? palHtml() : '') : '';
     if (st.lay) { buildLayout(S, g, cfg, cts, L); if (hadFocus) keepFocus(); fit(); return; }
     if (g && g.className !== 'wosv-grid') g.className = 'wosv-grid';
+    var nb0 = el.querySelector('.wosv-nbox'); if (nb0 && nb0.innerHTML) nb0.innerHTML = '';
     if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(function (t) { return tileHtml(t); }).join('') + cts.map(function (c) { return calcTileHtml(c); }).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
     if (cfg.tags.length) cts.forEach(function (c) {
         var e = el.querySelector('[data-calc="' + c.id + '"]'); if (!e) return;
@@ -209641,7 +209642,10 @@ function buildLayout(S, g, cfg, cts, L) {
     var notes = L.notes.concat(res.dropped.length ? [(st.edit ? 'Tag not in the Modbus configuration (✕ removes the module): ' : 'Not shown — tag not in the Modbus configuration: ') + res.dropped.join('; ') + '.'] : []).concat(st.msg ? [st.msg] : []);
     var empty = st.edit ? 'No modules — use ＋ Add module.' : res.mods.length ? 'Every module is hidden — ✎ Edit layout to show them.' : 'No modules to show — ✎ Edit layout to add some.';
     g.className = 'wosv-grid wosv-lay';
-    g.innerHTML = (notes.length ? '<div class="wosv-note" role="status">' + notes.map(esc).join('<br>') + '</div>' : '') +
+    // the notes sit above the grid (a grid row would take a whole tile height)
+    var nb = st.el && st.el.querySelector('.wosv-nbox'), nh = notes.length ? '<div class="wosv-note" role="status">' + notes.map(esc).join('<br>') + '</div>' : '';
+    if (nb) { if (nb.innerHTML !== nh) nb.innerHTML = nh; }
+    g.innerHTML = (nb ? '' : nh) +
         (items.length ? items.map(function (x) { return x.miss ? missHtml(x.m, x.miss) : modHtml(x.m, cfg, cts); }).join('') : '<div class="wosv-empty">' + empty + '</div>');
     items.forEach(function (x) {
         var m = x.m, e = g.querySelector('[data-mod="' + m.id + '"]'); if (!e) return;
@@ -209669,7 +209673,8 @@ function fit() {
     var gap = px(gcs, 'columnGap') || px(gcs, 'gap') || 12;
     var minW = W < 600 ? FIT.minWPhone : FIT.minW, minH = H < 360 ? FIT.minHShort : FIT.minH, asp = W < 600 ? FIT.aspectPhone : FIT.aspect, best = null;
     // a custom layout (5.6.7): at most 2 columns on a phone in portrait, 4 on a phone in landscape / tablet, 6 on a desktop
-    var maxC = st.lay ? (W < 600 ? 2 : W < 1100 ? 4 : 6) : n;
+    // in Edit mode on a phone one column, so every module's edit buttons fit on one row (44 pt buttons in the iPhone app)
+    var maxC = st.lay ? (W < 600 ? (st.edit ? 1 : 2) : W < 1100 ? 4 : 6) : n;
     for (var c = 1; c <= Math.min(n, maxC); c++) {
         var tw = (W - gap * (c - 1)) / c; if (c > 1 && tw < minW) break;
         var r = Math.ceil(n / c), th0 = (H - gap * (r - 1)) / r, th = Math.max(minH, th0), sc = Math.min(tw / asp, th0), empty = c * r - n;
@@ -210220,6 +210225,9 @@ function onCtx(e) { if (st.edit && modOf(e.target) && e.preventDefault) e.preven
 function onPUp(e) {
     var D = st.drag; if (!D || !st.el) return;
     if (D.pid != null && e && e.pointerId != null && e.pointerId !== D.pid) return;       // another pointer's release
+    // a lost capture counts only for the overlay's own capture (a touch's implicit capture on the tile is released, and that
+    // event bubbles here, when the overlay takes it over)
+    if (e && e.type === 'lostpointercapture' && (e.target !== st.el || !D.cap)) return;
     endDrag();
     if (!D.on || (e && (e.type === 'pointercancel' || e.type === 'lostpointercapture'))) return;
     var m = dropAt(e), id = m ? m.getAttribute('data-mod') : D.over;
@@ -210311,7 +210319,7 @@ function open(ctx, opener) {
     el.setAttribute('data-rp-nosnap', ''); el.setAttribute('data-no-persist', '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
     el.setAttribute('tabindex', '-1');
-    el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
+    el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-nbox"></div><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
     el.addEventListener('click', onClick);
     el.addEventListener('pointerdown', onPDown); el.addEventListener('pointermove', onPMove); el.addEventListener('pointerup', onPUp); el.addEventListener('pointercancel', onPUp);
     el.addEventListener('lostpointercapture', onPUp); el.addEventListener('contextmenu', onCtx); el.addEventListener('change', onChg);   // touchmove: Edit mode only (setEdit)
@@ -210690,7 +210698,10 @@ function createController(root) {
         }
         var on = pon();
         if (pc) pc.style.display = on ? '' : 'none';
-        if (cv && vw() !== 'spread') cv.style.display = on ? 'none' : '';
+        // in 3D (WebGL working) the hidden #wts_cv still shows as a strip under the view (CSS display:block wins over [hidden]) with the
+        // generic separator diagram; with the plain spread (Spread preference) it stays out of sight
+        var d3on = vw() === '3d' && !h3failed && readP2d() !== 'generic';
+        if (cv && vw() !== 'spread') cv.style.display = on || d3on ? 'none' : '';
         if (lv && lv.parentNode) lv.parentNode.style.display = on ? 'none' : '';
         var nt = vw() === '3d' && !h3failed ? '3D is the simulator spread — 2D → Spread shows yours.' : '';
         if (pn) { pn.textContent = nt; pn.style.display = nt ? '' : 'none'; }

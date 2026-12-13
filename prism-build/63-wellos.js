@@ -303,7 +303,10 @@ function createController(root) {
         }
         var on = pon();
         if (pc) pc.style.display = on ? '' : 'none';
-        if (cv && vw() !== 'spread') cv.style.display = on ? 'none' : '';
+        // in 3D (WebGL working) the hidden #wts_cv still shows as a strip under the view (CSS display:block wins over [hidden]) with the
+        // generic separator diagram; with the plain spread (Spread preference) it stays out of sight
+        var d3on = vw() === '3d' && !h3failed && readP2d() !== 'generic';
+        if (cv && vw() !== 'spread') cv.style.display = on || d3on ? 'none' : '';
         if (lv && lv.parentNode) lv.parentNode.style.display = on ? 'none' : '';
         var nt = vw() === '3d' && !h3failed ? '3D is the simulator spread — 2D → Spread shows yours.' : '';
         if (pn) { pn.textContent = nt; pn.style.display = nt ? '' : 'none'; }
