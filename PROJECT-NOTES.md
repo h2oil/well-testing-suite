@@ -6,6 +6,16 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+
+## 2026-12-13 — v5.6.5 "Modbus tag units kept as text" (both platforms)
+
+- Root cause of the Mini WellOS "unit mismatch" on the phone: 62-modbus-page onChange ran every `unit` field through NUMF (the device
+  Unit-id number rule), so a tag's Units text ("psig", "°C") was saved as NaN. Tag units now stay text (`!(k === 'tag' && f === 'unit')`).
+- 61 sanitize repairs a stored NaN / null / undefined tag unit: the point of the template the configuration best matches (both templates
+  use WHT at 40005 with °F / °C), else the simulator demo tag, else the linked variable's unit (repairUnit).
+- tests livedata-units564 LU3 (page edit keeps the text, device Unit id stays a number) and LU4 (repair).
+- Help: modbus reviewedSrc restamped; GZIP_CAP 143.17 kB (measured 143,161); releasenotes shots re-taken. Versions 5.6.5.
+
 ## 2026-12-13 — v5.6.4 "Modbus tag units" (both platforms)
 
 - Report: Mini WellOS on the iPhone showed WHP / WHT "unit mismatch" with good comms. A linked tag's canonical value is NaN only when its

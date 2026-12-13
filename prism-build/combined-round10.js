@@ -1047,6 +1047,22 @@ function fromCanonical(v, unit, cat, gasBase) {
     if (isGasCat(cat) && /^nm/.test(normUnit(unit))) v = v / gasBaseFactor('0C_101.325');
     return (v - d[2]) / d[1];
 }
+// 5.6.4: a tag unit lost to NaN — the unit its template point / demo tag / linked variable gives (never a guess beyond these)
+function repairUnit(t, raw, t0) {
+    var L = G.WTS_liveSpread, nm = String(t.name || ''), i, k, p, best = null, bestN = 0;
+    var tags = raw && Array.isArray(raw.tags) ? raw.tags : [];
+    var hit = function (x, p) { var n = String(x.name || ''); return (n === p.name || n.slice(-p.name.length - 1) === '_' + p.name) && p.table === x.table && String(p.plc) === String(x.address); };
+    // the template this configuration was built from = the one whose points match the most tags (both templates use WHT at 40005)
+    if (L && L.TEMPLATES) for (k in L.TEMPLATES) {
+        var pts = L.TEMPLATES[k].points || [], n = 0;
+        tags.forEach(function (x) { if (pts.some(function (p) { return hit(x, p); })) n++; });
+        if (n > bestN) { bestN = n; best = pts; }
+    }
+    if (best) for (i = 0; i < best.length; i++) { p = best[i]; if (hit(t0 || t, p) && p.unit != null) return String(p.unit); }
+    for (i = 0; i < DEMO_MAP.length; i++) if (DEMO_MAP[i][0] === nm && DEMO_MAP[i][7]) return DEMO_MAP[i][7];
+    var V = VAR_BY_KEY[(t0 && t0.link) || t.link];
+    return V && V.kind !== 'bool' ? (V.unit === 'bbl/d' ? 'BPD' : V.unit) : '';
+}
 // 5.6.4: words for the unit-mismatch message (what the linked variable needs)
 var CAT_WORD = { pressureG: 'pressure', temperature: 'temperature', gasRate: 'gas rate', liquidRate: 'liquid rate', gasVolume: 'gas volume',
     liquidVolume: 'liquid volume', pressureD: 'differential pressure', massRate: 'mass rate', percent: 'percent', choke: 'choke size', level: 'level',
@@ -1425,6 +1441,9 @@ function normalizeConfig(raw) {
         if (t.scale.mode === 'gain' && t.scale.gain === 0) errs.push('gain must not be 0');
         if (t.type === 'bool') t.scale.mode = 'none';
         t.unit = str(t0.unit, 20).trim();
+        // 5.6.4: the Modbus page wrote a tag's Units text through the device Unit-id number rule ("psig" → NaN). A unit
+        // that reads NaN / null / undefined is repaired: the template point it came from, the demo map, else the linked variable's unit.
+        if (/^(nan|null|undefined)$/i.test(t.unit)) t.unit = repairUnit(t, raw, t0);
         var al = t0.alarm || {};
         t.alarm = { lolo: optNum(al.lolo), lo: optNum(al.lo), hi: optNum(al.hi), hihi: optNum(al.hihi) };
         var A = t.alarm;
@@ -3602,7 +3621,7 @@ function createController(root, n0) {
         }
         var id = el.getAttribute('data-id'), o = find(k, id);
         if (!o) return;
-        if (NUMF.test(f) && el.type !== 'checkbox') v = v === '' ? (/^alarm\./.test(f) ? null : '') : +v;
+        if (NUMF.test(f) && el.type !== 'checkbox' && !(k === 'tag' && f === 'unit')) v = v === '' ? (/^alarm\./.test(f) ? null : '') : +v;
         setPath(o, f, v);
         var structural = /^(transport|table|type|scale\.mode|device|link)$/.test(f);
         if (k === 'tag' && f === 'table' && M.TABLES[v].bits) o.type = 'bool';

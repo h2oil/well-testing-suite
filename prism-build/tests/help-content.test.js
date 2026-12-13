@@ -153,7 +153,8 @@ const CAPS = {
 // the annulus pressure / surge tank temperature and differential output, the Link them to Mini WellOS offer and four keywords (livedata
 // 20.72 → 21.14 kB, measured 21,139); SUM_CAP 411.14 → 411.56 kB (measured 411,558), GZIP_CAP 143.02 → 143.16 kB (measured 143,157).
 // Images: releasenotes shots re-taken only, 8,212,434 B — inside the 8.27 MB cap (unchanged).
-const SUM_CAP = 411.56 * KB, GZIP_CAP = 143.16 * KB;
+// 5.6.5: GZIP_CAP 143.16 → 143.17 kB (measured 143,161 — the restamped modbus reviewedSrc / version strings).
+const SUM_CAP = 411.56 * KB, GZIP_CAP = 143.17 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
 // funded by trimming; L1 owns no help file). The release gate (§5.5) needs this list EMPTY — remove the route when its guide ships.

@@ -676,7 +676,7 @@ function createController(root, n0) {
         }
         var id = el.getAttribute('data-id'), o = find(k, id);
         if (!o) return;
-        if (NUMF.test(f) && el.type !== 'checkbox') v = v === '' ? (/^alarm\./.test(f) ? null : '') : +v;
+        if (NUMF.test(f) && el.type !== 'checkbox' && !(k === 'tag' && f === 'unit')) v = v === '' ? (/^alarm\./.test(f) ? null : '') : +v;
         setPath(o, f, v);
         var structural = /^(transport|table|type|scale\.mode|device|link)$/.test(f);
         if (k === 'tag' && f === 'table' && M.TABLES[v].bits) o.type = 'bool';
