@@ -161,7 +161,8 @@ const CAPS = {
 // inside the 8.27 MB cap (unchanged).
 // 5.6.7 (the same owner direction of 2026-12-11, raise by the measured need): the wellos guide names the Viewer's Edit layout / Add module
 // and the plain Surge tank template's 2D spread (Generic) — livedata 21.35 → 21.51 kB (measured 21,502), the wellos serialised guide cap
-// 6 → 6.14 kB (measured 6,285 B); SUM_CAP 411.77 → 411.93 kB (measured 411,921), GZIP_CAP 143.25 → 143.32 kB (measured 143,313). No new shot.
+// 6 → 6.14 kB (measured 6,285 B); SUM_CAP 411.77 → 411.93 kB (measured 411,921), GZIP_CAP 143.25 → 143.32 kB (measured 143,313). No new shot; wellos spread-d and releasenotes
+// shots re-taken, images 8,210,640 B — inside the 8.27 MB cap (unchanged).
 const SUM_CAP = 411.93 * KB, GZIP_CAP = 143.32 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 5.0 Wave 0 (docs/V5-PLAN.md §3.9 item 6, §7): routes that may go without a guide until the integrator writes it at Wave 3 (§7 step 2,
