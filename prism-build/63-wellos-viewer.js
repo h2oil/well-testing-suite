@@ -10,6 +10,8 @@
 // column count is chosen from the tile count and the free area, rows share the height, the digits scale with the tile (fit(),
 // on open / resize / full-screen change). Header: well name and the Pause / ✕ controls on the first row (pinned right), device
 // status and the last sample time beside them on wide screens, below them on narrow ones.
+// 5.6.6: computed tiles follow the tag tiles while 63-wellos-orifice.js offers them (the surge tank gas through the orifice entry,
+// AGA-3, a screening estimate; no sparkline).
 //
 // Offered by 63-wellos.js (header button "⛶ Viewer") in Modbus data with at least one configured tag. Nothing runs at load
 // (no listener, timer or storage access); the overlay is created on open and removed on close. Updates are event-driven:
@@ -25,7 +27,7 @@ var M = G.WTS_modbus;
 if (!M || !M.VARS) return;
 
 var ID = 'wos_viewer', SPARK_S = 900;          // sparkline window: the last 15 min of the station's history
-var st = { el: null, ctl: null, opener: null, sig: '', fs: false, tiles: {}, lastT: 0 };
+var st = { el: null, ctl: null, opener: null, sig: '', fs: false, tiles: {}, calc: {}, lastT: 0 };
 var FIT = { minW: 200, minWPhone: 140, minH: 132, minHShort: 92, aspect: 1.7, aspectPhone: 1.1, digits: 4.6 };   // fit(): minimum tile size (CSS px), preferred tile width / height (narrow screens squarer), tile width / digit size
 
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
@@ -94,6 +96,9 @@ function wellName() {
     return '';
 }
 function paused() { try { return !!M.getConfig().paused; } catch (e) { return false; } }   // the stored flag (the running station keeps its config)
+// 5.6.6: computed tiles (the surge tank gas through the orifice entry, 63-wellos-orifice.js) after the tag tiles, while active
+function calcTiles(S) { var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice; try { return X && typeof X.viewerTiles === 'function' ? X.viewerTiles(S) || [] : []; } catch (e) { return []; } }
+function calcSig(S) { return calcTiles(S).map(function (c) { return c.id; }).join(','); }
 function tagSig(cfg) { return (cfg.tags || []).map(function (t) { return t.id + '|' + t.name + '|' + t.unit + '|' + t.link + '|' + (t.desc || '') + '|' + (t.qty || '') + '|' + (t.gasBase || ''); }).join(','); }
 function hasLimits(t) { var a = t && t.alarm; return !!(a && (isNum(a.lolo) || isNum(a.lo) || isNum(a.hi) || isNum(a.hihi))); }
 function valText(t, r) {
@@ -123,6 +128,13 @@ function tileHtml(t) {
         (t.type === 'bool' ? '' : '<canvas class="wosv-sp" width="240" height="44" aria-hidden="true"></canvas>') +
         '<div class="wosv-ft"></div></div>';
 }
+function calcTileHtml(c) {
+    return '<div class="wosv-tile q-init" data-calc="' + esc(c.id) + '" role="group" aria-label="' + esc(c.name) + '">' +
+        '<div class="wosv-tn"><span class="wosv-dot init" aria-hidden="true"></span><b>' + esc(c.name) + '</b><span class="wosv-al"></span></div>' +
+        '<div class="wosv-td" title="' + esc(c.desc) + '">' + esc(c.desc) + '</div>' +
+        '<div class="wosv-v" aria-live="off"><span class="wosv-num">—</span><span class="wosv-u">' + esc(c.u) + '</span></div>' +
+        '<div class="wosv-ft"></div></div>';
+}
 function headHtml(S) {
     var name = wellName();
     return '<span class="wosv-brand">MINI WELLOS</span>' +
@@ -135,11 +147,16 @@ function headHtml(S) {
 function build(S) {
     var el = st.el; if (!el) return;
     var cfg = config(S);
-    st.sig = tagSig(cfg); st.tiles = {};
+    var cts = calcTiles(S);
+    st.sig = tagSig(cfg) + '#' + cts.map(function (c) { return c.id; }).join(','); st.tiles = {}; st.calc = {};
     var d = doc(), hadFocus = !!(d && d.activeElement && el.contains(d.activeElement));
     var h = el.querySelector('.wosv-head'), g = el.querySelector('.wosv-grid');
     if (h) h.innerHTML = headHtml(S);
-    if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(tileHtml).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
+    if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(tileHtml).join('') + cts.map(calcTileHtml).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
+    if (cfg.tags.length) cts.forEach(function (c) {
+        var e = el.querySelector('[data-calc="' + c.id + '"]'); if (!e) return;
+        st.calc[c.id] = { el: e, dot: e.querySelector('.wosv-dot'), num: e.querySelector('.wosv-num'), u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cls: '' };
+    });
     (cfg.tags || []).forEach(function (t) {
         var e = el.querySelector('[data-tag="' + t.id + '"]'); if (!e) return;
         st.tiles[t.id] = { el: e, tag: t, dot: e.querySelector('.wosv-dot'), al: e.querySelector('.wosv-al'), num: e.querySelector('.wosv-num'),
@@ -155,7 +172,7 @@ function build(S) {
 function px(cs, k) { var v = cs ? parseFloat(cs[k]) : 0; return isFinite(v) ? v : 0; }
 function fit() {
     var el = st.el; if (!el) return null;
-    var body = el.querySelector('.wosv-body'), g = el.querySelector('.wosv-grid'), n = Object.keys(st.tiles).length;
+    var body = el.querySelector('.wosv-body'), g = el.querySelector('.wosv-grid'), n = Object.keys(st.tiles).length + Object.keys(st.calc || {}).length;
     if (!body || !g || !g.style) return null;
     var cs = null; try { cs = G.getComputedStyle ? G.getComputedStyle(body) : null; } catch (e) { cs = null; }
     var W = (body.clientWidth || 0) - px(cs, 'paddingLeft') - px(cs, 'paddingRight'), H = (body.clientHeight || 0) - px(cs, 'paddingTop') - px(cs, 'paddingBottom');
@@ -215,7 +232,7 @@ function spark(cv, h, col) {
 function render(S, withSpark) {
     if (!st.el) return;
     var cfg = config(S);
-    if (tagSig(cfg) !== st.sig) build(S);
+    if (tagSig(cfg) + '#' + calcSig(S) !== st.sig) build(S);
     var vals = S && typeof S.values === 'function' ? S.values() : {}, now = Date.now(), lastT = 0;
     Object.keys(st.tiles).forEach(function (id) {
         var T = st.tiles[id], t = T.tag, r = vals[id], q = r ? (r.unitErr ? 'bad' : r.q) : 'init';
@@ -231,6 +248,13 @@ function render(S, withSpark) {
             var col = /al-hihi/.test(cls) ? '#ff7b72' : /al-hi/.test(cls) ? '#f2cc60' : q === 'good' ? '#58a6ff' : '#6e7681';
             spark(T.cv, S.history(id, now - SPARK_S * 1000), col);
         }
+    });
+    calcTiles(S).forEach(function (c) {
+        var T = st.calc && st.calc[c.id]; if (!T) return;
+        var cls = 'wosv-tile q-' + c.q;
+        if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
+        if (T.dot) T.dot.className = 'wosv-dot ' + c.q;
+        setText(T.num, c.v); setText(T.u, c.u); setText(T.ft, c.ft || '');
     });
     if (lastT) st.lastT = lastT;
     var el = st.el, lb = el.querySelector('[data-wosv="last"]'), cm = el.querySelector('[data-wosv="comms"]'), pb = el.querySelector('[data-wosv="pause"]');
@@ -319,7 +343,7 @@ function close(noFocus) {
     var el = st.el, d = doc();
     if (!el) return false;
     exitFs();
-    st.el = null; st.tiles = {}; st.sig = ''; st.fs = false;
+    st.el = null; st.tiles = {}; st.calc = {}; st.sig = ''; st.fs = false;
     el.removeEventListener('click', onClick);
     if (d) d.removeEventListener('keydown', onKey, true);
     if (el.parentNode) el.parentNode.removeChild(el);

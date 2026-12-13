@@ -7,6 +7,24 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 
 
+## 2026-12-13 — v5.6.6 "Surge tank orifice gas rate" (both platforms)
+
+Owner request: add the surge tank pressure, differential and temperature by default from the plain "Surge tank" Modbus map, make sure all
+works, and add a small manual orifice-size input to get rates per AGA-3. Branch orf/int on 143bfc7 (5.6.5). Code 088c272, review fixes 3ce5940 /
+901dc1f, release round in this entry's commit:
+- 63-wellos: STP / STT / STD / ANNP tiles in template order in Modbus data while linked (STP only beside a linked STT or STD, so the demo strip
+  is unchanged); the Tank gas KPI reads "Tank gas (orifice)" and, with the rates linked, the total GOR uses it.
+- 61-modbus-surge: WTS_liveSpread.orificeRate / .orifice (per-well key wts_live_orifice, in project files) on the low gas skid's AGA-3 path
+  (WTS_aga3_compute bit for bit, OR3); beta outside 0.10–0.75 → ⚠; STP / STT from the device of the STD tag (another device ⚠, a simulator link
+  refused); an absolute STP re-gauged against the entry / site atmosphere; deriver 'surgeOrifice' → CALC_ORF_GAS_RATE / CALC_ORF_GAS_CUM
+  (historian, CSV), cumulative restarted on each entry (device key wtspref_live_orifice_tot).
+- 63-wellos-orifice.js (new): card "Surge tank gas — orifice (AGA-3)" (bore, pipe ID, SG 0.65 if empty, optional atmosphere; Save orifice
+  entry; empty Save removes the entry), result box, Notes, Viewer tile.
+- D17: every method an assumption (as the 5.6.1 skid rate) — screening estimate, not a custody-transfer measurement (CLAUDE.md Known limitations).
+- Tests livedata-orf566 OR1–OR7 (3329 unique by --list, 338 files). Help: wellos guide (orifice step, tiles output), livedata cap 21.35 kB,
+  SUM_CAP 411.77 kB (411,765), GZIP_CAP 143.25 kB (143,243); releasenotes shots re-taken (images 8,207,610 B, cap 8.27 MB unchanged).
+- Versions 5.6.6 (RELEASE_NOTES, both ci_post_clone.sh VERSION_BASE, MARKETING_VERSION). No server change, no DB migration.
+
 ## 2026-12-13 — v5.6.5 "Modbus tag units kept as text" (both platforms)
 
 - Root cause of the Mini WellOS "unit mismatch" on the phone: 62-modbus-page onChange ran every `unit` field through NUMF (the device
