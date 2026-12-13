@@ -304,9 +304,30 @@ if (typeof window !== 'undefined' && !window.WTS3D_LOCAL_URL) {
     try { el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); }
     catch (e) { try { el.scrollIntoView(false); } catch (e2) {} }
   }
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', revealFocused);
+  // 5.6.6: the page itself never scrolls (html / body are overflow:hidden; .main / .page-body scroll). scrollIntoView and
+  // WKWebView's own caret reveal can still shift the DOCUMENT while the keyboard is up, and iOS does not always shift it back
+  // when the keyboard closes — the app then sits pushed up with an empty band at the bottom. Put the document back at 0,0
+  // once the keyboard is gone (visual viewport back to full height) or no field keeps the focus.
+  function resetDocScroll() {
+    const vv = window.visualViewport;
+    const kbUp = vv && (window.innerHeight - vv.height) > 80;
+    if (kbUp && isField(document.activeElement)) return;
+    const se = document.scrollingElement || document.documentElement;
+    if (window.scrollX || window.scrollY || (se && se.scrollTop) || (document.body && document.body.scrollTop)) {
+      try { window.scrollTo(0, 0); } catch (e) {}
+      if (se) se.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    }
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', revealFocused);
+    window.visualViewport.addEventListener('resize', resetDocScroll);
+  }
   // A field focused while the keyboard is already up gets no viewport resize.
   document.addEventListener('focusin', (e) => { if (isField(e.target)) requestAnimationFrame(revealFocused); });
+  document.addEventListener('focusout', () => { requestAnimationFrame(() => requestAnimationFrame(resetDocScroll)); });
+  window.addEventListener('orientationchange', () => requestAnimationFrame(resetDocScroll));
+  document.addEventListener('app-foregrounded', resetDocScroll);
 
   // ── Sanity check: the main app must expose buildReportHTML so the
   // PDF override can generate the branded cover page. If this assignment
