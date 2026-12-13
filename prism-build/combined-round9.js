@@ -9007,9 +9007,9 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v5.6.6', reviewedSrc: '6521792a', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v5.6.7', reviewedSrc: '2d3a584f', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas'],
+boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
 what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records every value.'],
 when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
@@ -9018,9 +9018,9 @@ steps: [
 'Choose the data source ①: **Form data** or **Modbus data**.',
 { t: 'In **Modbus data** with no tags linked, select **Use the Modbus simulator demo** in the banner (virtual slave).', shot: 'modbus' },
 'Set the speed ② (Form data: **1×**, **10×**, **60×**; Modbus data: **Pause polling**) and the view ③: **3D** or **2D** (2D without 3D).',
-{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic (it opens there the first time). Enter the orifice plate and gas SG, **Save meter entry** (applies from now, one journal note); **Save gauge tank** for the factors; **Reset gas total**.', shot: 'spread' },
+{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic. Enter the orifice plate and gas SG, **Save meter entry** (applies from now); **Save gauge tank** for the factors; **Reset gas total**. The plain Surge tank template: 2D spread (or **Generic**).', shot: 'spread' },
 'With STD linked, the orifice card takes the bore, pipe ID and SG (0.65 if empty); **Save orifice entry**. Its AGA-3 rate (a screening estimate) also fills **Tank gas**, the CSV log and the Viewer.',
-'Read the tiles and **Live variables**: each value shows its quality and source. In Modbus data, **Viewer** shows every tag full screen with quality, alarm colour and a 15 min trend; ✕ or Esc closes it.',
+'Read the tiles and **Live variables**: each value shows its quality and source. In Modbus data, **Viewer** shows every tag full screen with quality, alarm colour and a 15 min trend; ✕ or Esc closes it. **Edit layout**: drag or ◀ ▶, size, hide, ⚙ settings; **Add module** (gauge, trend, pair, label…).',
 'Under **Trends**, tick up to six variables; pick the window, **5 min** to **12 h**.',
 'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms CSV** saves the list and the events.',
 'Under **Cumulative volumes**, read the oil, gas and water totals; **Reset totals** sets them back to zero.',
@@ -9288,7 +9288,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 491 520 9fd5cf32,view-d 1280 800 66c53102,view-p 780 1688 493db76f",
     "prv": "inlet-d 449 394 c76ae598,load-d 491 341 f6f0f4d8,res-d 449 441 4a49637e,view-d 1280 800 596c7610,view-p 780 1688 9142ceb8",
     "pumpsz": "view-d 1280 800 d55e44c5,view-p 780 1688 645279aa",
-    "releasenotes": "view-d 1280 800 c32eb3ed,view-p 780 1688 3b0b6c48",
+    "releasenotes": "view-d 1280 800 8123086c,view-p 780 1688 ae61c12a",
     "scale": "card-d 431 267 52db40a0,card-p 756 508 32793a29,view-d 1280 800 45f67592,view-p 780 1688 9e133296",
     "scenarios": "fs-1-cushion-d 980 481 7a212886,fs-1-rigup-d 982 525 625e975c,fs-3-rigup-d 982 479 d5f30ae0",
     "sep": "view-d 1280 800 69685597,view-p 780 1688 b418d7a1",
@@ -9304,14 +9304,14 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "vessel": "view-d 1280 800 0c08ccf5,view-p 780 1688 a5f6581a",
     "welldyn": "gl-d 1280 800 1fd0260c,run-d 1280 800 b2fbe46d,wb-p 512 754 9f668399",
     "wellkill": "res-d 611 315 54b5deda,view-d 1280 800 e1af7de5,view-p 780 1688 2d180f12",
-    "wellos": "modbus-d 982 154 b2536079,spread-d 672 205 4d324d5f,view-d 1280 800 2bba65ba,view-p 780 1688 bba9047a",
+    "wellos": "modbus-d 982 154 b2536079,spread-d 672 205 04f4c13c,view-d 1280 800 2bba65ba,view-p 780 1688 bba9047a",
     "wellperf": "env-d 948 487 cf4cee67,esp-d 930 439 38fd4894,esp-p 668 748 4878e542,gld-d 930 568 1558703a,ltab-d 948 427 22914a05,sys-d 531 421 3222ff8c,wells-d 930 521 4d48dd2d",
     "wells": "view-d 1280 800 b2327fbb,view-p 780 1688 5d84e81a",
     "wts": "card-d 296 349 77cb282c,card-p 752 872 c80317ff,rigup-d 982 525 adf6b5f2,tb-d 980 481 1c22568f,view-d 1280 800 3f1d3f27,view-p 780 1688 21f16432"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 228;
-  M.bytes = 8207610;   // total size of the image files (the offline download label)
+  M.bytes = 8210640;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

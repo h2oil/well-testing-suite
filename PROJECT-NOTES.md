@@ -7,6 +7,36 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 
 
+## 2026-12-13 — v5.6.7 "Spread schematic and custom Viewer" (both platforms)
+
+Owner requests: (A) "make sure the pipework routing looks correct — should be the same as I said for WellOS, the flow" (with the plain
+"Surge tank" template in Modbus data Mini WellOS showed the generic separator schematic with "not linked" boxes); (B) "allow the viewer to be
+customised to have different info, drag and drop modules etc". Branch v567/int on eb034ab (5.6.6). Code e451eda / c0455f7, review fixes
+fb1efa7 / cd37f92 / d01c089, release round in this entry's commit:
+- 63-wellos-spread: the pipework follows the WellOS Viewer spread's process drawing — well (WHP / WHT taps) → ESD valve → choke → into the
+  side of the surge tank; gas off the top → meter (static tap, orifice plate, temperature tap) → into the side of the flare stack below its tip;
+  liquid off the bottom → header over the gauge tank → a fill drop into compartment A and into B; stream colours by flowing state, arrows; one
+  line per outlet on the phone two-row layout. Shared by the full template's Spread view (labels unchanged) and the new plain(source, station) /
+  drawPlain for the plain template (values from the linked app variables WHP / WHT / ANNP, STP / STT, STD and the 5.6.6 AGA-3 rate).
+- 63-wellos: plain-template detection (Modbus data, surge_p AND surge_dp linked, no separator-family variable linked, no bound full spread) →
+  2D stage #wos_psp in place of #wts_cv (also the no-WebGL fallback), a one-time switch to 2D, header toggle Spread | Generic (device pref
+  wtspref_wos_2d, aria-pressed), a note in the 3D view (generic diagram hidden there with Spread). Every other configuration = 5.6.6.
+- 63-wellos-viewer: Edit layout — modules Value, Trend (5 / 15 / 60 min of the station history, one or two tags), Gauge / bar, Pair, Alarm
+  list, Orifice gas, Label / text, Clock / status; drag (handle; long press on a tile body on touch, no timer) or ◀ ▶, sizes S / M / L, hide,
+  ⚙ settings, Add module (≤ 60), Reset to default, Done. One well-scoped key wts_wos_viewer_layout (JSON ≤ 20 kB, project files, well switch;
+  validated on read, never written back on read; writes through WTS_modbus.lsWrite / WTS_lsRemove). No stored layout = the 5.6.6 Viewer.
+  iOS: panels below the notch, 16 px fields, 44 pt edit buttons (ios-styles.css section 14).
+- Release notes also carry the iOS screen fix already on master in 5.6.6's build window (d0e6a78 document back to 0,0 after the keyboard,
+  2f3e331 web view scroll view off): the app frame no longer slides after the keyboard closes.
+- D17: no engineering method added (drawing and layout only; the orifice rate is the 5.6.6 screening estimate).
+- Tests livedata-v567 VF1–VF6, VV1–VV6 (3341 by --list --integration, 339 files). Help: wellos guide names the plain template's 2D spread
+  (Generic) and the Viewer's Edit layout / Add module; reviewedSrc restamped; livedata cap 21.51 kB, wellos guide cap 6.14 kB, SUM_CAP
+  411.93 kB (411,921), GZIP_CAP 143.32 kB (143,313); wellos spread-d and releasenotes shots re-taken (images 8,210,640 B, cap 8.27 MB unchanged).
+- Versions 5.6.7 (RELEASE_NOTES, both ci_post_clone.sh VERSION_BASE, MARKETING_VERSION). No server change, no DB migration.
+- Gates: smoke 369/369; rebuild-check ok; publish-site ok; perf budget ok; www in sync; full accept --html --integration --workers 1 (8192 MB):
+  3332 of 3341 pass in 35.0 min, the 9 failures = help-shots.test.js killed for memory (SIGKILL); split by --grep 9/9 + help-shots.js --check
+  alone ok (228 files, 8,210,640 B). Routing checked against the WellOS Viewer spread's process drawing and the spread-d shot.
+
 ## 2026-12-13 — v5.6.6 "Surge tank orifice gas rate" (both platforms)
 
 Owner request: add the surge tank pressure, differential and temperature by default from the plain "Surge tank" Modbus map, make sure all

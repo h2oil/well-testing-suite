@@ -12,6 +12,10 @@
 // status and the last sample time beside them on wide screens, below them on narrow ones.
 // 5.6.6: computed tiles follow the tag tiles while 63-wellos-orifice.js offers them (the surge tank gas through the orifice entry,
 // AGA-3, a screening estimate; no sparkline).
+// 5.6.7: Edit layout — the viewer can be customised per well (key wts_wos_viewer_layout, see "customisable layout"): modules of eight
+// types (Value, Trend, Gauge / bar, Pair, Alarm list, Orifice gas, Label / text, Clock / status), drag and drop (pointer: mouse and
+// touch, long press on a tile body; keyboard: ◀ ▶), sizes S / M / L (1 × 1, 2 × 1, 2 × 2 cells), hide / show, settings, Add module,
+// Reset to default, Done. Without a stored layout the viewer is the 5.6.6 automatic one (one tile per tag + the computed tiles).
 //
 // Offered by 63-wellos.js (header button "⛶ Viewer") in Modbus data with at least one configured tag. Nothing runs at load
 // (no listener, timer or storage access); the overlay is created on open and removed on close. Updates are event-driven:
@@ -27,7 +31,7 @@ var M = G.WTS_modbus;
 if (!M || !M.VARS) return;
 
 var ID = 'wos_viewer', SPARK_S = 900;          // sparkline window: the last 15 min of the station's history
-var st = { el: null, ctl: null, opener: null, sig: '', fs: false, tiles: {}, calc: {}, lastT: 0 };
+var st = { el: null, ctl: null, opener: null, sig: '', fs: false, tiles: {}, calc: {}, mods: {}, lastT: 0, edit: false, work: null, workRaw: null, pop: null, pal: false, confirm: false, msg: '', drag: null, lay: false };
 var FIT = { minW: 200, minWPhone: 140, minH: 132, minHShort: 92, aspect: 1.7, aspectPhone: 1.1, digits: 4.6 };   // fit(): minimum tile size (CSS px), preferred tile width / height (narrow screens squarer), tile width / digit size
 
 function isNum(x) { return typeof x === 'number' && isFinite(x); }
@@ -82,6 +86,28 @@ function css() {
         '@media (max-height:500px) and (orientation:landscape){.wosv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wosv-num{font-size:var(--wosv-fs,clamp(22px,4.2vw,36px))}.wosv-sp{min-height:24px}.wosv-head{flex-wrap:nowrap;padding:6px 12px;gap:8px}.wosv-brand{display:none}.wosv-title{font-size:15px}.wosv-pills{order:2;flex:0 1 auto;flex-wrap:nowrap}.wosv-pill{font-size:12px;padding:3px 8px}.wosv-pill[data-wosv="last"]{display:none}.wosv-td,.wosv-ft{display:none}.wosv-tile{padding:6px 10px}.wosv-body{padding:8px 12px 12px}}',
         '@media (min-width:601px) and (max-width:1100px){.wosv-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}',
         '@media (prefers-reduced-motion:reduce){.wosv-dot{box-shadow:none!important}}',
+        // 5.6.7 Edit layout: module spans, edit chrome (only while editing), palette / settings panels inside the overlay
+        '.wosv-grid.wosv-lay{grid-auto-flow:row dense}',
+        '.wosv-nbox:empty{display:none}.wosv-nbox .wosv-note{margin-bottom:10px}.wosv-note{grid-column:1/-1;font-size:13px;color:#e3b341;background:#2a1d06;border:1px solid #e3b341;border-radius:8px;padding:6px 10px}',
+        '.wosv-ed{display:none}.wosv-editing .wosv-ed{display:flex;flex-wrap:wrap;gap:4px;margin:-2px 0 4px}',
+        '.wosv-eb{font:inherit;font-size:13px;font-weight:700;color:#e6edf3;background:#161f2c;border:1px solid #30405a;border-radius:6px;min-width:32px;min-height:32px;padding:2px 6px;cursor:pointer}',
+        '.wosv-eb:focus-visible{outline:3px solid #58a6ff;outline-offset:1px}.wosv-grab{cursor:grab;touch-action:none}',
+        '.wosv-editing .wosv-mod{outline:1px dashed #30405a;outline-offset:-1px;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.wosv-mod.wosv-hid{opacity:.45}',
+        '.wosv-mod.wosv-dragging{opacity:.6;outline:2px solid #58a6ff}.wosv-mod.wosv-drop{outline:3px solid #3fb950}.wosv-mod.wosv-armed{outline:2px solid #e3b341}',
+        '.wosv-miss .wosv-td{white-space:normal}.wosv-pair>div{min-width:0}',
+        '.wosv-tr{display:block;width:100%;flex:1 1 0;min-height:60px}.wosv-lg{font-size:12px;color:#c9d1d9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.wosv-bar{position:relative;height:14px;border-radius:7px;background:#161f2c;border:1px solid #30405a;margin:6px 0;overflow:hidden}',
+        '.wosv-bfill{position:absolute;left:0;top:0;bottom:0;background:#58a6ff}.wosv-blo,.wosv-bhi{position:absolute;top:0;bottom:0;width:2px;background:#e3b341}',
+        '.wosv-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}.wosv-alist{font-size:13px;overflow:auto;min-height:0}',
+        '.wosv-arow{padding:3px 0;border-bottom:1px solid #1d2a3a}.wosv-arow.lv-hihi,.wosv-arow.lv-lolo,.wosv-arow.lv-bad{color:#ff7b72}.wosv-arow.lv-hi,.wosv-arow.lv-lo{color:#f2cc60}',
+        '.wosv-txt{font-size:15px;color:#c9d1d9;white-space:pre-wrap;overflow:auto}',
+        '.wosv-layer:empty{display:none}.wosv-pop,.wosv-pal{position:absolute;z-index:3;right:16px;top:64px;width:min(420px,calc(100% - 32px));max-height:calc(100% - 84px);overflow:auto;background:#0b111a;border:1px solid #30405a;border-radius:10px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.6)}',
+        '.wosv-popt{font-weight:800;font-size:15px;margin-bottom:8px}.wosv-popb{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}',
+        '.wosv-fl{display:flex;flex-direction:column;gap:3px;font-size:13px;color:#8b949e;margin-bottom:8px}',
+        '.wosv-fl input,.wosv-fl select,.wosv-fl textarea{font:inherit;font-size:15px;color:#e6edf3;background:#111a26;border:1px solid #30405a;border-radius:6px;padding:6px 8px}',
+        '.wosv-palb{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;margin-bottom:6px}.wosv-palb span{font-size:12px;font-weight:400;color:#8b949e}',
+        '.wosv-cf{font-size:14px;color:#e3b341;white-space:nowrap}.wosv-editing .wosv-ctl{flex-wrap:wrap;justify-content:flex-end}',
+        '@media (max-width:600px){.wosv-lt{display:none}.wosv-pop,.wosv-pal{left:10px;right:10px;width:auto;top:56px}}',
         'html.wosv-open,html.wosv-open body{overflow:hidden!important}'
     ].join('\n');
     (d.head || d.documentElement).appendChild(s);
@@ -119,18 +145,20 @@ function dv(t, v) {
 function unitOf(t) { var d = dv(t, null); return d && d.u != null ? d.u : (t.unit || ''); }
 
 // ─── markup ──────────────────────────────────────────────────────────────────
-function tileHtml(t) {
-    var V = M.VAR_BY_KEY[t.link], desc = t.desc || (V ? V.label : '');
-    return '<div class="wosv-tile q-init" data-tag="' + esc(t.id) + '" role="group" aria-label="' + esc(t.name) + '">' +
-        '<div class="wosv-tn"><span class="wosv-dot init" aria-hidden="true"></span><b>' + esc(t.name) + '</b><span class="wosv-al"></span></div>' +
+// o (5.6.7, layout modules only): {attrs, cls, title, chrome}; without it the 5.6.6 markup
+function tileHtml(t, o) {
+    var V = M.VAR_BY_KEY[t.link], desc = t.desc || (V ? V.label : ''), nm = o && o.title ? o.title : t.name;
+    return '<div class="wosv-tile' + (o ? o.cls : '') + ' q-init" data-tag="' + esc(t.id) + '"' + (o ? o.attrs : '') + ' role="group" aria-label="' + esc(nm) + '">' + (o ? o.chrome : '') +
+        '<div class="wosv-tn"><span class="wosv-dot init" aria-hidden="true"></span><b>' + esc(nm) + '</b><span class="wosv-al"></span></div>' +
         '<div class="wosv-td" title="' + esc(desc) + '">' + esc(desc || ' ') + '</div>' +
         '<div class="wosv-v" aria-live="off"><span class="wosv-num">—</span><span class="wosv-u">' + esc(unitOf(t)) + '</span></div>' +
         (t.type === 'bool' ? '' : '<canvas class="wosv-sp" width="240" height="44" aria-hidden="true"></canvas>') +
         '<div class="wosv-ft"></div></div>';
 }
-function calcTileHtml(c) {
-    return '<div class="wosv-tile q-init" data-calc="' + esc(c.id) + '" role="group" aria-label="' + esc(c.name) + '">' +
-        '<div class="wosv-tn"><span class="wosv-dot init" aria-hidden="true"></span><b>' + esc(c.name) + '</b><span class="wosv-al"></span></div>' +
+function calcTileHtml(c, o) {
+    var nm = o && o.title ? o.title : c.name;
+    return '<div class="wosv-tile' + (o ? o.cls : '') + ' q-init" data-calc="' + esc(c.id) + '"' + (o ? o.attrs : '') + ' role="group" aria-label="' + esc(nm) + '">' + (o ? o.chrome : '') +
+        '<div class="wosv-tn"><span class="wosv-dot init" aria-hidden="true"></span><b>' + esc(nm) + '</b><span class="wosv-al"></span></div>' +
         '<div class="wosv-td" title="' + esc(c.desc) + '">' + esc(c.desc) + '</div>' +
         '<div class="wosv-v" aria-live="off"><span class="wosv-num">—</span><span class="wosv-u">' + esc(c.u) + '</span></div>' +
         '<div class="wosv-ft"></div></div>';
@@ -141,18 +169,26 @@ function headHtml(S) {
         '<h2 class="wosv-title" id="wosv_title">' + esc(name ? name + ' — live viewer' : 'Live viewer') + '</h2>' +
         '<span class="wosv-pills"><span class="wosv-pill" data-wosv="comms"></span>' +
         '<span class="wosv-pill" data-wosv="last">Last sample —</span></span>' +
-        '<span class="wosv-ctl"><button type="button" class="wosv-btn" data-wosv="pause">' + (paused() ? '▶ Resume' : '❚❚ Pause') + '</button>' +
+        '<span class="wosv-ctl">' + (st.edit ? (st.confirm ? '<span class="wosv-cf" role="status">Reset to the automatic layout?</span><button type="button" class="wosv-btn" data-wosv="resetok">Reset</button><button type="button" class="wosv-btn" data-wosv="resetno">Cancel</button>' :
+            '<button type="button" class="wosv-btn" data-wosv="add" title="Add a module" aria-label="Add module">＋<span class="wosv-lt"> Add module</span></button><button type="button" class="wosv-btn" data-wosv="reset" title="Reset to the automatic layout" aria-label="Reset to default">Reset<span class="wosv-lt"> to default</span></button><button type="button" class="wosv-btn" data-wosv="done">Done</button>') :
+            '<button type="button" class="wosv-btn" data-wosv="edit" title="Arrange, resize, hide and add modules" aria-label="Edit layout">✎<span class="wosv-lt"> Edit layout</span></button><button type="button" class="wosv-btn" data-wosv="pause">' + (paused() ? '▶ Resume' : '❚❚ Pause') + '</button>') +
         '<button type="button" class="wosv-btn wosv-x" data-wosv="close" aria-label="Close the viewer" title="Close (Esc)">✕</button></span>';
 }
+// curSig(S) — rebuild when it changes: the tags and computed tiles (5.6.6), plus the stored layout and Edit mode (5.6.7)
+function curSig(S) { var L = layNow(), lay = st.edit || !!L.lay; return tagSig(config(S)) + '#' + calcSig(S) + (lay ? '#L' + (st.edit ? 'E' : '') + (L.raw || '') : ''); }
 function build(S) {
     var el = st.el; if (!el) return;
     var cfg = config(S);
-    var cts = calcTiles(S);
-    st.sig = tagSig(cfg) + '#' + cts.map(function (c) { return c.id; }).join(','); st.tiles = {}; st.calc = {};
+    var cts = calcTiles(S), L = layNow();
+    st.sig = curSig(S); st.tiles = {}; st.calc = {}; st.mods = {}; st.lay = st.edit || !!L.lay;
     var d = doc(), hadFocus = !!(d && d.activeElement && el.contains(d.activeElement));
-    var h = el.querySelector('.wosv-head'), g = el.querySelector('.wosv-grid');
+    var h = el.querySelector('.wosv-head'), g = el.querySelector('.wosv-grid'), ly = el.querySelector('.wosv-layer');
     if (h) h.innerHTML = headHtml(S);
-    if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(tileHtml).join('') + cts.map(calcTileHtml).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
+    if (ly) ly.innerHTML = st.edit ? (st.pop ? popHtml(S) : '') + (st.pal ? palHtml() : '') : '';
+    if (st.lay) { buildLayout(S, g, cfg, cts, L); if (hadFocus) keepFocus(); fit(); return; }
+    if (g && g.className !== 'wosv-grid') g.className = 'wosv-grid';
+    var nb0 = el.querySelector('.wosv-nbox'); if (nb0 && nb0.innerHTML) nb0.innerHTML = '';
+    if (g) g.innerHTML = cfg.tags.length ? cfg.tags.map(function (t) { return tileHtml(t); }).join('') + cts.map(function (c) { return calcTileHtml(c); }).join('') : '<div class="wosv-empty">No Modbus tags are configured.</div>';
     if (cfg.tags.length) cts.forEach(function (c) {
         var e = el.querySelector('[data-calc="' + c.id + '"]'); if (!e) return;
         st.calc[c.id] = { el: e, dot: e.querySelector('.wosv-dot'), num: e.querySelector('.wosv-num'), u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cls: '' };
@@ -163,8 +199,35 @@ function build(S) {
             u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cv: e.querySelector('canvas'), cls: '' };
     });
     // the header was rebuilt (pause, configuration change): keep the focus inside the dialog
-    if (hadFocus && d && (!d.activeElement || d.activeElement === d.body || !el.contains(d.activeElement))) { var x = el.querySelector('[data-wosv="close"]'); if (x && x.focus) { try { x.focus(); } catch (e2) {} } }
+    if (hadFocus) keepFocus();
     fit();
+}
+function keepFocus() {
+    var d = doc(), el = st.el; if (!d || !el) return;
+    if (!d.activeElement || d.activeElement === d.body || !el.contains(d.activeElement)) { var x = el.querySelector('[data-wosv="close"]'); if (x && x.focus) { try { x.focus(); } catch (e2) {} } }
+}
+// buildLayout — the grid from the layout modules (Edit mode: the working copy, hidden modules dimmed; else the stored layout)
+function buildLayout(S, g, cfg, cts, L) {
+    if (!g) return;
+    var lay = st.edit ? work(S) : L.lay, res = resolveMods(lay, cfg), shown = st.edit ? res.mods : res.mods.filter(function (m) { return !m.hidden; });
+    // Edit mode lists every module in order: a module whose tag is not configured is a placeholder that can be removed or moved
+    var items = st.edit ? res.all : shown.map(function (m) { return { m: m }; });
+    var notes = L.notes.concat(res.dropped.length ? [(st.edit ? 'Tag not in the Modbus configuration (✕ removes the module): ' : 'Not shown — tag not in the Modbus configuration: ') + res.dropped.join('; ') + '.'] : []).concat(st.msg ? [st.msg] : []);
+    var empty = st.edit ? 'No modules — use ＋ Add module.' : res.mods.length ? 'Every module is hidden — ✎ Edit layout to show them.' : 'No modules to show — ✎ Edit layout to add some.';
+    g.className = 'wosv-grid wosv-lay';
+    // the notes sit above the grid (a grid row would take a whole tile height)
+    var nb = st.el && st.el.querySelector('.wosv-nbox'), nh = notes.length ? '<div class="wosv-note" role="status">' + notes.map(esc).join('<br>') + '</div>' : '';
+    if (nb) { if (nb.innerHTML !== nh) nb.innerHTML = nh; }
+    g.innerHTML = (nb ? '' : nh) +
+        (items.length ? items.map(function (x) { return x.miss ? missHtml(x.m, x.miss) : modHtml(x.m, cfg, cts); }).join('') : '<div class="wosv-empty">' + empty + '</div>');
+    items.forEach(function (x) {
+        var m = x.m, e = g.querySelector('[data-mod="' + m.id + '"]'); if (!e) return;
+        if (x.miss) { st.mods[m.id] = { el: e, w: (SIZES[m.size] || [1, 1])[0], h: (SIZES[m.size] || [1, 1])[1], m: { type: 'missing' }, cls: '' }; return; }
+        var sz = SIZES[m.size] || [1, 1], t = m.type === 'value' ? srcTag(cfg, m.src) : null, base = { el: e, w: sz[0], h: sz[1], dot: e.querySelector('.wosv-dot'), al: e.querySelector('.wosv-al'), num: e.querySelector('.wosv-num'), u: e.querySelector('.wosv-u'), ft: e.querySelector('.wosv-ft'), cls: '', dec: m.dec, hid: m.hidden };
+        if (t) { base.tag = t; base.cv = e.querySelector('canvas'); st.tiles[m.id] = base; }
+        else if (m.type === 'value') { base.cid = m.src; st.calc[m.id] = base; }
+        else { base.m = m; st.mods[m.id] = base; }
+    });
 }
 // fit() — fill the screen: the column count c (1 … n) that gives the largest tile (width / aspect against the row height the free
 // height allows), ties to the fewer empty cells; rows share the free height (never below the minimum tile height or the tile's
@@ -172,7 +235,9 @@ function build(S) {
 function px(cs, k) { var v = cs ? parseFloat(cs[k]) : 0; return isFinite(v) ? v : 0; }
 function fit() {
     var el = st.el; if (!el) return null;
-    var body = el.querySelector('.wosv-body'), g = el.querySelector('.wosv-grid'), n = Object.keys(st.tiles).length + Object.keys(st.calc || {}).length;
+    // n = grid cells: one per tile (5.6.6); a layout module counts its span (5.6.7: S 1, M 2, L 4)
+    var cells = function (o) { return Object.keys(o || {}).reduce(function (a, k) { var T = o[k]; return a + (T.w || 1) * (T.h || 1); }, 0); };
+    var body = el.querySelector('.wosv-body'), g = el.querySelector('.wosv-grid'), n = cells(st.tiles) + cells(st.calc) + cells(st.mods);
     if (!body || !g || !g.style) return null;
     var cs = null; try { cs = G.getComputedStyle ? G.getComputedStyle(body) : null; } catch (e) { cs = null; }
     var W = (body.clientWidth || 0) - px(cs, 'paddingLeft') - px(cs, 'paddingRight'), H = (body.clientHeight || 0) - px(cs, 'paddingTop') - px(cs, 'paddingBottom');
@@ -180,13 +245,23 @@ function fit() {
     var gcs = null; try { gcs = G.getComputedStyle ? G.getComputedStyle(g) : null; } catch (e2) { gcs = null; }
     var gap = px(gcs, 'columnGap') || px(gcs, 'gap') || 12;
     var minW = W < 600 ? FIT.minWPhone : FIT.minW, minH = H < 360 ? FIT.minHShort : FIT.minH, asp = W < 600 ? FIT.aspectPhone : FIT.aspect, best = null;
-    for (var c = 1; c <= n; c++) {
+    // a custom layout (5.6.7): at most 2 columns on a phone in portrait, 4 on a phone in landscape / tablet, 6 on a desktop
+    // in Edit mode on a phone one column, so every module's edit buttons fit on one row (44 pt buttons in the iPhone app)
+    var maxC = st.lay ? (W < 600 ? (st.edit ? 1 : 2) : W < 1100 ? 4 : 6) : n;
+    for (var c = 1; c <= Math.min(n, maxC); c++) {
         var tw = (W - gap * (c - 1)) / c; if (c > 1 && tw < minW) break;
         var r = Math.ceil(n / c), th0 = (H - gap * (r - 1)) / r, th = Math.max(minH, th0), sc = Math.min(tw / asp, th0), empty = c * r - n;
         if (!best || sc > best.sc * 1.02 || (sc >= best.sc * 0.98 && empty < best.empty)) best = { c: c, r: r, tw: tw, th: th, sc: sc, empty: empty };
     }
     var rh = Math.floor(best.th), fsz = Math.max(22, Math.min(120, rh * 0.30, (best.tw - 28) / FIT.digits));
     g.style.gridTemplateColumns = 'repeat(' + best.c + ',minmax(0,1fr))';
+    if (st.lay) [st.tiles, st.calc, st.mods].forEach(function (o) { Object.keys(o || {}).forEach(function (k) {
+        var T = o[k]; if (!T.el || !T.el.style) return;
+        T.el.style.gridColumn = 'span ' + Math.min(T.w || 1, best.c);
+        // digits per module: a 2 × 2 module larger, a pair (two numbers side by side) smaller; others the grid's size
+        var pr = T.m && T.m.type === 'pair', f = pr ? ((T.w || 1) > 1 ? 0.8 : 0.5) : (T.w || 1) > 1 && (T.h || 1) > 1 ? 1.6 : 1;
+        if (T.el.style.setProperty && T.el.style.removeProperty) { if (f !== 1) T.el.style.setProperty('--wosv-fs', Math.round(Math.max(18, Math.min(180, fsz * f))) + 'px'); else T.el.style.removeProperty('--wosv-fs'); }
+    }); });
     g.style.gridAutoRows = 'minmax(' + rh + 'px,auto)';   // never below the content (name, description, digits, sparkline, footer)
     if (g.style.setProperty) { g.style.setProperty('--wosv-fs', Math.round(fsz) + 'px'); g.style.setProperty('--wosv-ufs', Math.round(Math.max(13, Math.min(24, fsz * 0.34))) + 'px'); }
     return { cols: best.c, rows: best.r, rowH: rh, fontPx: Math.round(fsz) };
@@ -232,13 +307,14 @@ function spark(cv, h, col) {
 function render(S, withSpark) {
     if (!st.el) return;
     var cfg = config(S);
-    if (tagSig(cfg) + '#' + calcSig(S) !== st.sig) build(S);
+    if (curSig(S) !== st.sig) build(S);
     var vals = S && typeof S.values === 'function' ? S.values() : {}, now = Date.now(), lastT = 0;
-    Object.keys(st.tiles).forEach(function (id) {
-        var T = st.tiles[id], t = T.tag, r = vals[id], q = r ? (r.unitErr ? 'bad' : r.q) : 'init';
+    Object.keys(st.tiles).forEach(function (key) {
+        var T = st.tiles[key], t = T.tag, id = t.id, r = vals[id], q = r ? (r.unitErr ? 'bad' : r.q) : 'init';
         if (r && isNum(r.ts) && r.ts > lastT) lastT = r.ts;
         var d = valText(t, r), lv = r && r.level && r.level !== 'BAD' && hasLimits(t) ? String(r.level) : '';
-        var cls = 'wosv-tile q-' + q + (/^(HIHI|LOLO)$/.test(lv) ? ' al-hihi' : /^(HI|LO)$/.test(lv) ? ' al-hi' : '');
+        if (T.dec != null && d.v !== '—' && r && isNum(r.value)) { var dd = dv(t, r.value); d = { v: fmtDec(dd.v, T.dec), u: dd.u || '' }; }
+        var cls = 'wosv-tile' + (st.lay ? ' wosv-mod' + (T.hid ? ' wosv-hid' : '') : '') + ' q-' + q + (/^(HIHI|LOLO)$/.test(lv) ? ' al-hihi' : /^(HI|LO)$/.test(lv) ? ' al-hi' : '');
         if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
         if (T.dot) T.dot.className = 'wosv-dot ' + q;
         setText(T.al, lv); setText(T.num, d.v); setText(T.u, d.u);
@@ -249,13 +325,24 @@ function render(S, withSpark) {
             spark(T.cv, S.history(id, now - SPARK_S * 1000), col);
         }
     });
-    calcTiles(S).forEach(function (c) {
-        var T = st.calc && st.calc[c.id]; if (!T) return;
+    var cts = calcTiles(S), cby = {};
+    cts.forEach(function (c) {
+        cby[c.id] = c;
+        var T = st.calc && st.calc[c.id]; if (!T || T.cid) return;
         var cls = 'wosv-tile q-' + c.q;
         if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
         if (T.dot) T.dot.className = 'wosv-dot ' + c.q;
         setText(T.num, c.v); setText(T.u, c.u); setText(T.ft, c.ft || '');
     });
+    // 5.6.7 layout modules: computed Value modules, then the other module types
+    Object.keys(st.calc || {}).forEach(function (k) {
+        var T = st.calc[k]; if (!T.cid) return;
+        var c = cby[T.cid] || { v: '—', u: '', q: 'init', ft: 'not available now' }, cls = 'wosv-tile wosv-mod' + (T.hid ? ' wosv-hid' : '') + ' q-' + c.q;
+        if (T.cls !== cls) { T.el.className = cls; T.cls = cls; }
+        if (T.dot) T.dot.className = 'wosv-dot ' + c.q;
+        setText(T.num, c.v); setText(T.u, c.u); setText(T.ft, c.ft || '');
+    });
+    Object.keys(st.mods || {}).forEach(function (k) { try { renderMod(st.mods[k], S, cfg, vals, cts, withSpark, now); } catch (e) { /* one module never stops the rest */ } });
     if (lastT) st.lastT = lastT;
     var el = st.el, lb = el.querySelector('[data-wosv="last"]'), cm = el.querySelector('[data-wosv="comms"]'), pb = el.querySelector('[data-wosv="pause"]');
     setText(lb, 'Last sample ' + hms(st.lastT) + (st.lastT ? ' · ' + Math.max(0, Math.round((now - st.lastT) / 1000)) + ' s' : ''));
@@ -270,15 +357,474 @@ function render(S, withSpark) {
     setText(pb, paused() ? '▶ Resume' : '❚❚ Pause');
 }
 
+// ─── 5.6.7: customisable layout ──────────────────────────────────────────────
+// One well-scoped key wts_wos_viewer_layout (JSON ≤ 20 kB; it travels in project files and switches with the well):
+//   { v: 1, mods: [ { id, type, size, hidden, title, src, src2, win, min, max, dec, text } ] }
+// type: value | trend | gauge | pair | alarms | orifice | label | clock; size: s (1 × 1), m (2 × 1), l (2 × 2) grid cells;
+// src / src2: 'tag:<tag id>' (a configured Modbus tag) or 'calc:<id>' (a computed value, the 5.6.6 orifice rate); sn / sn2: the tag's
+// name when the layout was saved (tag names are unique) — a tag id that is no longer configured (the template re-applied, tags
+// imported) is found again by its name, in memory only (never written back on read); win: trend window
+// 5 | 15 | 60 min; min / max: the gauge scale in the tag's own unit (else the tag's alarm limits); dec: decimals 0–4 (else automatic).
+// No key = the automatic 5.6.6 layout (one tile per tag + the computed tiles), rendered by the 5.6.6 path. The stored layout is
+// validated on every read: an unknown type or field is dropped, a module whose tag is not in the configuration is left out of the
+// view with a note (never written back — a project opened before its Modbus configuration keeps its layout). Every edit is
+// saved at once (Done / Esc only leave Edit mode). Reset to default removes the key.
+var LAY_KEY = 'wts_wos_viewer_layout', LAY_MAX = 20000, MODS_MAX = 60;
+var TYPES = {
+    value: { n: 'Value', d: 'One tag or computed value: big number, unit, quality' },
+    trend: { n: 'Trend', d: 'One or two tags over 5, 15 or 60 min of the station history' },
+    gauge: { n: 'Gauge / bar', d: 'A value against its alarm limits or a min / max you set' },
+    pair: { n: 'Pair', d: 'Two values side by side (e.g. STP and STD)' },
+    alarms: { n: 'Alarm list', d: 'The active alarms' },
+    orifice: { n: 'Orifice gas', d: 'Surge tank gas rate, cumulative and β (AGA-3)' },
+    label: { n: 'Label / text', d: 'A heading or a note' },
+    clock: { n: 'Clock / status', d: 'Time, device status and the last sample' }
+};
+var TYPE_ORDER = ['value', 'trend', 'gauge', 'pair', 'alarms', 'orifice', 'label', 'clock'];
+var SIZES = { s: [1, 1], m: [2, 1], l: [2, 2] }, SIZE_NEXT = { s: 'm', m: 'l', l: 's' }, SIZE_TXT = { s: 'S', m: 'M', l: 'L' };
+var WINS = [5, 15, 60];
+function lsGet(k) { try { return G.localStorage ? G.localStorage.getItem(k) : null; } catch (e) { return null; } }
+function srcOk(s) { return typeof s === 'string' && /^(tag:[\w.:-]{1,80}|calc:[A-Za-z0-9_:.-]{1,60})$/.test(s); }
+function cleanText(s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').slice(0, n); }
+function numOrNull(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
+// cleanMod(raw) → a module or null (unknown type, bad id); every field checked, anything else dropped
+function cleanMod(m, i) {
+    if (!m || typeof m !== 'object' || !TYPES[m.type]) return null;
+    var o = { id: typeof m.id === 'string' && /^[\w-]{1,24}$/.test(m.id) ? m.id : 'm' + (i + 1), type: m.type, size: SIZES[m.size] ? m.size : 's', hidden: m.hidden === true };
+    if (m.title != null && String(m.title).trim()) o.title = cleanText(m.title, 60);
+    if (srcOk(m.src)) o.src = m.src;
+    if (srcOk(m.src2)) o.src2 = m.src2;
+    if (o.src && m.sn != null && String(m.sn).trim()) o.sn = cleanText(m.sn, 40);
+    if (o.src2 && m.sn2 != null && String(m.sn2).trim()) o.sn2 = cleanText(m.sn2, 40);
+    if (WINS.indexOf(+m.win) >= 0) o.win = +m.win;
+    if (numOrNull(m.min) != null) o.min = m.min;
+    if (numOrNull(m.max) != null) o.max = m.max;
+    if (m.dec != null && [0, 1, 2, 3, 4].indexOf(+m.dec) >= 0) o.dec = +m.dec;
+    if (m.text != null && String(m.text).trim()) o.text = cleanText(m.text, 300);
+    if ((o.type === 'value' || o.type === 'gauge' || o.type === 'pair' || o.type === 'trend') && !o.src) return null;
+    return o;
+}
+// parseLayout(raw) → {lay | null, notes[]}: null = the automatic layout
+function parseLayout(raw) {
+    if (raw == null || raw === '') return { lay: null, notes: [] };
+    if (String(raw).length > LAY_MAX) return { lay: null, notes: ['The saved layout is larger than 20 kB — showing the automatic layout.'] };
+    var o = null; try { o = JSON.parse(raw); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object' || !Array.isArray(o.mods)) return { lay: null, notes: ['The saved layout could not be read — showing the automatic layout.'] };
+    var mods = [], seen = {}, bad = 0;
+    o.mods.slice(0, MODS_MAX).forEach(function (m, i) { var c = cleanMod(m, i); if (!c) { bad++; return; } while (seen[c.id]) c.id = c.id + 'x'; seen[c.id] = 1; mods.push(c); });
+    var notes = bad ? [bad + ' module(s) of an unknown type or without a source were dropped.'] : [];
+    if (o.mods.length > MODS_MAX) notes.push('Only the first ' + MODS_MAX + ' modules are used.');
+    return { lay: { v: 1, mods: mods }, notes: notes };
+}
+// the layout in force: the stored one (validated), read again when the stored text changed (well switch, project open)
+var LAY = { raw: undefined, lay: null, notes: [] };
+function layNow() { var raw = lsGet(LAY_KEY); if (raw !== LAY.raw) { var p = parseLayout(raw); LAY.raw = raw; LAY.lay = p.lay; LAY.notes = p.notes; } return LAY; }
+function saveLayout(lay) {
+    var txt = JSON.stringify({ v: 1, mods: lay.mods });
+    if (txt.length > LAY_MAX) return { ok: false, error: 'The layout would be larger than 20 kB — remove a module or shorten a note.' };
+    try { M.lsWrite(LAY_KEY, txt); } catch (e) { return { ok: false, error: 'The layout could not be saved on this device.' }; }
+    LAY.raw = undefined; layNow();
+    return { ok: true };
+}
+function clearLayout() {
+    try { if (typeof G.WTS_lsRemove === 'function') G.WTS_lsRemove(LAY_KEY); else M.lsWrite(LAY_KEY, ''); } catch (e) {}      // '' reads as no layout
+    LAY.raw = undefined; layNow();
+}
+// autoMods(S) — the 5.6.6 automatic layout as modules (one Value per tag, then the computed tiles)
+function autoMods(S) {
+    var cfg = config(S), n = 0;
+    return (cfg.tags || []).map(function (t) { return { id: 'm' + (++n), type: 'value', size: 's', hidden: false, src: 'tag:' + t.id }; })
+        .concat(calcTiles(S).map(function (c) { return { id: 'm' + (++n), type: 'value', size: 's', hidden: false, src: c.id }; }));
+}
+function nextId(lay) { var n = 0; lay.mods.forEach(function (m) { var k = /^m(\d+)/.exec(m.id); if (k && +k[1] > n) n = +k[1]; }); return 'm' + (n + 1); }
+// work(S) — the layout Edit mode changes: the stored one, or the automatic one materialised (saved only on the first edit)
+// (taken again when the stored text changed under it: a well switch or a project open while editing)
+function work(S) { var L = layNow(), cfg; if (!st.work || st.workRaw !== L.raw) { cfg = config(S); st.work = { v: 1, mods: L.lay ? L.lay.mods.map(function (m) { return JSON.parse(JSON.stringify(rebind(m, cfg))); }) : stampNames({ mods: autoMods(S) }, cfg).mods }; st.workRaw = L.raw; } return st.work; }
+function commit(S) {
+    stampNames(st.work, config(S));
+    var r = saveLayout(st.work);
+    if (r.ok) st.workRaw = LAY.raw; else st.work = null;     // a refused save shows the stored layout again (with the error), never an unsaved change
+    st.msg = r.ok ? '' : r.error; build(S); render(S, true); return r;
+}
+// stampNames(lay, cfg) — each tag source carries the tag's name too, so the module finds its tag again after the ids change
+function stampNames(lay, cfg) {
+    (lay.mods || []).forEach(function (m) {
+        [['src', 'sn'], ['src2', 'sn2']].forEach(function (p) { var t = srcTag(cfg, m[p[0]]); if (t) m[p[1]] = cleanText(t.name, 40); else if (!m[p[0]] || m[p[0]].indexOf('tag:') !== 0) delete m[p[1]]; });
+    });
+    return lay;
+}
+// rebind(m, cfg) → the module with a tag id that is no longer configured replaced by the id of the tag of the same name (a copy;
+// the module itself when nothing changes)
+function rebind(m, cfg) {
+    var o = m;
+    [['src', 'sn'], ['src2', 'sn2']].forEach(function (p) {
+        var s0 = m[p[0]]; if (!s0 || s0.indexOf('tag:') !== 0 || srcTag(cfg, s0) || !m[p[1]]) return;
+        var t = (cfg.tags || []).filter(function (x) { return x.name === m[p[1]]; })[0];
+        if (t) { if (o === m) o = JSON.parse(JSON.stringify(m)); o[p[0]] = 'tag:' + t.id; }
+    });
+    return o;
+}
+function tagById(cfg, id) { return (cfg.tags || []).filter(function (t) { return t.id === id; })[0] || null; }
+function srcTag(cfg, s) { return s && s.indexOf('tag:') === 0 ? tagById(cfg, s.slice(4)) : null; }
+function srcName(cfg, s, cts) {
+    var t = srcTag(cfg, s); if (t) return t.name;
+    var c = (cts || []).filter(function (x) { return x.id === s; })[0]; return c ? c.name : s ? s.replace(/^calc:/, '') : '';
+}
+// resolve(lay, cfg) → {mods (shown, in order), dropped[] (names of the modules whose tag is not configured)}
+function resolveMods(lay, cfg) {
+    var out = [], dropped = [];
+    var all = [];
+    lay.mods.forEach(function (m0) {
+        var m = rebind(m0, cfg), miss = [['src', 'sn'], ['src2', 'sn2']].filter(function (p) { var s0 = m[p[0]]; return s0 && s0.indexOf('tag:') === 0 && !srcTag(cfg, s0); })
+            .map(function (p) { return m[p[1]] || m[p[0]].slice(4); });
+        if (miss.length) { var d = (m.title || TYPES[m.type].n) + ' (' + miss.join(', ') + ')'; dropped.push(d); all.push({ m: m, miss: d }); return; }
+        out.push(m); all.push({ m: m });
+    });
+    return { mods: out, dropped: dropped, all: all };
+}
+function fmtDec(x, dec) { if (!isNum(x)) return '—'; if (dec == null) return fmt(x); var t = x.toFixed(dec), NF = G.WTS_numFormat, dc = false; try { dc = !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { dc = false; } return dc ? t.replace('.', ',') : t; }
+
+// module markup — the chrome (drag handle, move, size, hide, settings, remove) only in Edit mode
+function chromeHtml(m) {
+    if (!st.edit) return '';
+    var t = TYPES[m.type].n;
+    return '<div class="wosv-ed" role="toolbar" aria-label="' + esc(t + ' module') + '">' +
+        '<button type="button" class="wosv-eb wosv-grab" data-wosv="drag" tabindex="-1" aria-hidden="true" title="Drag to move (or use ◀ ▶)">⠿</button>' +
+        '<button type="button" class="wosv-eb" data-wosv="mvl" aria-label="Move left" title="Move left">◀</button>' +
+        '<button type="button" class="wosv-eb" data-wosv="mvr" aria-label="Move right" title="Move right">▶</button>' +
+        '<button type="button" class="wosv-eb" data-wosv="size" aria-label="Size ' + SIZE_TXT[m.size] + ', change" title="Size: S 1×1, M 2×1, L 2×2">' + SIZE_TXT[m.size] + '</button>' +
+        '<button type="button" class="wosv-eb" data-wosv="hide" aria-pressed="' + (m.hidden ? 'true' : 'false') + '" title="' + (m.hidden ? 'Show' : 'Hide') + '">' + (m.hidden ? 'Show' : 'Hide') + '</button>' +
+        '<button type="button" class="wosv-eb" data-wosv="set" aria-label="Settings" title="Settings">⚙</button>' +
+        '<button type="button" class="wosv-eb" data-wosv="del" aria-label="Remove" title="Remove">✕</button></div>';
+}
+function modAttrs(m) {
+    var sz = SIZES[m.size];
+    return ' data-mod="' + esc(m.id) + '" data-type="' + m.type + '" style="grid-column:span ' + sz[0] + ';grid-row:span ' + sz[1] + '"';
+}
+// missHtml(m, text) — Edit mode placeholder of a module whose tag is not in the Modbus configuration
+function missHtml(m, d) {
+    return '<div class="wosv-tile wosv-mod wosv-miss q-bad' + (m.hidden ? ' wosv-hid' : '') + '"' + modAttrs(m) + ' role="group" aria-label="' + esc((m.title || TYPES[m.type].n) + ' — tag not configured') + '">' + chromeHtml(m) +
+        '<div class="wosv-tn"><span class="wosv-dot bad" aria-hidden="true"></span><b>' + esc(m.title || TYPES[m.type].n) + '</b></div><div class="wosv-td">' + esc('Tag not in the Modbus configuration: ' + d) + '</div></div>';
+}
+function modHtml(m, cfg, cts) {
+    var cls = 'wosv-tile wosv-mod q-init' + (m.hidden ? ' wosv-hid' : ''), title = m.title;
+    if (m.type === 'value') {
+        var t = srcTag(cfg, m.src);
+        if (t) return tileHtml(t, { attrs: modAttrs(m), cls: m.hidden ? ' wosv-mod wosv-hid' : ' wosv-mod', title: title, chrome: chromeHtml(m) });
+        var c = (cts || []).filter(function (x) { return x.id === m.src; })[0] || { id: m.src, name: srcName(cfg, m.src, cts), desc: 'computed value — not available now', u: '' };
+        return calcTileHtml(c, { attrs: modAttrs(m), cls: m.hidden ? ' wosv-mod wosv-hid' : ' wosv-mod', title: title, chrome: chromeHtml(m) });
+    }
+    var head = '<div class="wosv-tn"><span class="wosv-dot init" aria-hidden="true"></span><b>' + esc(title || defTitle(m, cfg, cts)) + '</b><span class="wosv-al"></span></div>';
+    var body = '';
+    if (m.type === 'trend') body = '<div class="wosv-lg"></div><canvas class="wosv-tr" width="320" height="90" aria-hidden="true"></canvas><div class="wosv-ft"></div>';
+    else if (m.type === 'gauge') body = '<div class="wosv-v"><span class="wosv-num">—</span><span class="wosv-u"></span></div><div class="wosv-bar" aria-hidden="true"><i class="wosv-bfill"></i><i class="wosv-blo"></i><i class="wosv-bhi"></i></div><div class="wosv-ft"></div>';
+    else if (m.type === 'pair') body = '<div class="wosv-pair"><div><div class="wosv-td wosv-n1"></div><div class="wosv-v"><span class="wosv-num wosv-p1">—</span><span class="wosv-u wosv-u1"></span></div></div><div><div class="wosv-td wosv-n2"></div><div class="wosv-v"><span class="wosv-num wosv-p2">—</span><span class="wosv-u wosv-u2"></span></div></div></div><div class="wosv-ft"></div>';
+    else if (m.type === 'alarms') body = '<div class="wosv-alist"></div>';
+    else if (m.type === 'orifice') body = '<div class="wosv-v"><span class="wosv-num">—</span><span class="wosv-u"></span></div><div class="wosv-td wosv-o1"></div><div class="wosv-ft"></div>';
+    else if (m.type === 'label') { head = '<div class="wosv-tn"><b>' + esc(title || 'Label') + '</b></div>'; body = '<div class="wosv-txt">' + esc(m.text || '') + '</div>'; }
+    else if (m.type === 'clock') body = '<div class="wosv-v"><span class="wosv-num wosv-clk">—</span></div><div class="wosv-td wosv-cs"></div><div class="wosv-ft"></div>';
+    return '<div class="' + cls + '"' + modAttrs(m) + ' role="group" aria-label="' + esc(title || defTitle(m, cfg, cts)) + '">' + chromeHtml(m) + head + body + '</div>';
+}
+function defTitle(m, cfg, cts) {
+    if (m.type === 'trend' || m.type === 'gauge') return srcName(cfg, m.src, cts) + (m.src2 ? ' · ' + srcName(cfg, m.src2, cts) : '');
+    if (m.type === 'pair') return srcName(cfg, m.src, cts) + ' · ' + srcName(cfg, m.src2, cts);
+    if (m.type === 'orifice') return 'Surge tank gas';
+    if (m.type === 'alarms') return 'Active alarms';
+    if (m.type === 'clock') return 'Clock';
+    return TYPES[m.type].n;
+}
+// value of a source now → {v (text), u, q, raw (tag units), t (tag)}
+function srcVal(S, cfg, vals, s, dec, cts) {
+    var t = srcTag(cfg, s);
+    if (t) {
+        var r = vals[t.id], q = r ? (r.unitErr ? 'bad' : r.q) : 'init', d = valText(t, r);
+        if (dec != null && d.v !== '—' && r && isNum(r.value)) { var x = dv(t, r.value); d = { v: fmtDec(x.v, dec), u: x.u || '' }; }
+        return { v: d.v, u: d.u, q: q, raw: r && q !== 'bad' && q !== 'init' && isNum(r.value) ? r.value : null, t: t, r: r };
+    }
+    var c = (cts || []).filter(function (x) { return x.id === s; })[0];
+    if (c) return { v: c.v, u: c.u, q: c.q, raw: null, t: null };
+    return { v: '—', u: '', q: 'init', raw: null, t: null };
+}
+// trend(canvas, series [{h, col}], window ms) — one line per series, each on its own scale (two units at most, as the WellOS
+// Viewer trend: the legend names each line with its current value)
+function trendDraw(cv, ser, winMs) {
+    if (!cv || !cv.getContext) return 0;
+    var w = cv.width || 320, ht = cv.height || 90, k = 1;
+    try {
+        var cw = cv.clientWidth || 0, ch = cv.clientHeight || 0;
+        if (cw > 40 && ch > 20) { k = Math.min(3, Math.max(1, +G.devicePixelRatio || 1)); var bw = Math.round(Math.min(cw, 2400) * k), bh = Math.round(Math.min(ch, 1200) * k); if (cv.width !== bw) cv.width = bw; if (cv.height !== bh) cv.height = bh; w = bw / k; ht = bh / k; }
+    } catch (e) { k = 1; }
+    var ctx = cv.getContext('2d'); if (!ctx) return 0;
+    if (ctx.setTransform) ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.clearRect(0, 0, w, ht);
+    ctx.strokeStyle = '#1d2a3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, ht - 1); ctx.lineTo(w, ht - 1); ctx.moveTo(0, ht / 2); ctx.lineTo(w, ht / 2); ctx.stroke();
+    // x axis: the window, or from the first sample when the history is shorter (a fresh viewer draws a line, not a dot)
+    var t1 = Date.now(), tf = Infinity, drawn = 0;
+    ser.forEach(function (s) { var h = s.h, n = h && h.t ? h.t.length : 0; for (var i = 0; i < n; i++) if (isNum(h.v[i]) && h.t[i] < tf) tf = h.t[i]; });
+    var t0 = Math.max(t1 - winMs, isFinite(tf) ? tf : t1 - winMs); if (t1 - t0 < 2000) t0 = t1 - 2000;
+    winMs = t1 - t0;
+    ser.forEach(function (s) {
+        var h = s.h, n = h && h.t ? h.t.length : 0, lo = Infinity, hi = -Infinity;
+        for (var i = 0; i < n; i++) { var v = h.v[i]; if (isNum(v) && h.t[i] >= t0) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+        if (!isFinite(lo)) return;
+        if (hi - lo < 1e-9) { hi += 0.5; lo -= 0.5; }
+        var started = false; ctx.strokeStyle = s.col; ctx.lineWidth = 2; ctx.beginPath();
+        for (var j = 0; j < n; j++) {
+            var y = h.v[j]; if (!isNum(y) || h.t[j] < t0) { started = false; continue; }
+            var x = (h.t[j] - t0) / winMs * (w - 2) + 1, yy = ht - 4 - (y - lo) / (hi - lo) * (ht - 8);
+            if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
+        }
+        ctx.stroke(); drawn++;
+    });
+    return drawn;
+}
+// gauge scale in the tag's own unit: the module's min / max, else the alarm limits (LO … HI, LOLO / HIHI when only those), else
+// 0 … a round number above the reading (100 at least)
+function niceUp(x) { if (!(x > 0)) return 100; var p = Math.pow(10, Math.floor(Math.log10(x))), k = x / p; return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * p; }
+function gaugeScale(m, t, raw) {
+    var a = (t && t.alarm) || {}, lo = numOrNull(m.min), hi = numOrNull(m.max);
+    var alo = numOrNull(a.lo) != null ? a.lo : numOrNull(a.lolo), ahi = numOrNull(a.hi) != null ? a.hi : numOrNull(a.hihi);
+    if (lo == null) lo = alo != null ? (ahi != null ? alo - 0.25 * (ahi - alo) : alo) : 0;
+    if (hi == null) hi = ahi != null ? (alo != null ? ahi + 0.25 * (ahi - alo) : ahi * 1.25 || 100) : Math.max(100, niceUp(isNum(raw) ? raw * 1.25 : 0));
+    if (!(hi > lo)) hi = lo + 1;
+    return { lo: lo, hi: hi, alo: alo, ahi: ahi };
+}
+function pct(x, s) { return Math.max(0, Math.min(100, (x - s.lo) / (s.hi - s.lo) * 100)); }
+function cumText(mscf) {
+    var U = G.WTS_units, met = false; try { met = !!(U && U.getSystem && U.getSystem() === 'metric'); } catch (e) { met = false; }
+    if (!isNum(mscf)) return '—';
+    if (met && U && typeof U.format === 'function') { try { var f = U.format(mscf / 1000, 'gasVolume'); if (f && isNum(+f.value)) return fmt(+f.value) + ' ' + f.label; } catch (e2) {} }
+    return fmt(mscf) + ' Mscf';
+}
+function renderMod(T, S, cfg, vals, cts, withSpark, now) {
+    var m = T.m, e = T.el, q = 'good', ft = e.querySelector('.wosv-ft'), dot = e.querySelector('.wosv-dot');
+    if (m.type === 'trend') {
+        var win = (m.win || 15) * 60000, cols = ['#58a6ff', '#f0883e'], parts = [];
+        var ser = [m.src, m.src2].filter(Boolean).map(function (s, i) {
+            var x = srcVal(S, cfg, vals, s, m.dec, cts); parts.push('<span style="color:' + cols[i] + '">■</span> ' + esc(srcName(cfg, s, cts)) + ' ' + esc(x.v) + (x.v !== '—' && x.u ? ' ' + esc(x.u) : ''));
+            if (x.q === 'bad') q = 'bad'; else if (x.q !== 'good' && q === 'good') q = x.q;
+            var t = srcTag(cfg, s);
+            return { h: t && S && typeof S.history === 'function' ? S.history(t.id, now - win) : null, col: cols[i] };
+        });
+        var lg = e.querySelector('.wosv-lg'), h = parts.join(' &nbsp; '); if (lg && lg.innerHTML !== h) lg.innerHTML = h;
+        if (withSpark) trendDraw(e.querySelector('.wosv-tr'), ser, win);
+        setText(ft, 'last ' + (m.win || 15) + ' min');
+    } else if (m.type === 'gauge') {
+        var g = srcVal(S, cfg, vals, m.src, m.dec, cts), sc = gaugeScale(m, g.t, g.raw);
+        q = g.q; setText(e.querySelector('.wosv-num'), g.v); setText(e.querySelector('.wosv-u'), g.u);
+        var bf = e.querySelector('.wosv-bfill'), bl = e.querySelector('.wosv-blo'), bh = e.querySelector('.wosv-bhi');
+        if (bf) bf.style.width = (g.raw != null ? pct(g.raw, sc) : 0).toFixed(1) + '%';
+        if (bl) { bl.style.left = sc.alo != null ? pct(sc.alo, sc).toFixed(1) + '%' : ''; bl.style.display = sc.alo != null ? '' : 'none'; }
+        if (bh) { bh.style.left = sc.ahi != null ? pct(sc.ahi, sc).toFixed(1) + '%' : ''; bh.style.display = sc.ahi != null ? '' : 'none'; }
+        var lv = g.r && g.r.level && g.r.level !== 'BAD' && hasLimits(g.t) ? String(g.r.level) : '';
+        setText(e.querySelector('.wosv-al'), lv);
+        // the scale in the units of the number above it (a linked tag reads in app units); the bar itself is computed in the tag's unit
+        var s1 = g.t ? dv(g.t, sc.lo) : { v: sc.lo, u: '' }, s2 = g.t ? dv(g.t, sc.hi) : { v: sc.hi, u: '' };
+        setText(ft, 'scale ' + (isNum(s1.v) ? fmt(+(+s1.v).toPrecision(6)) : '—') + ' … ' + (isNum(s2.v) ? fmt(+(+s2.v).toPrecision(6)) : '—') + (s2.u ? ' ' + s2.u : ''));
+    } else if (m.type === 'pair') {
+        [[m.src, 1], [m.src2, 2]].forEach(function (p) {
+            var x = p[0] ? srcVal(S, cfg, vals, p[0], m.dec, cts) : { v: '—', u: '', q: 'init' };
+            setText(e.querySelector('.wosv-n' + p[1]), p[0] ? srcName(cfg, p[0], cts) : '—'); setText(e.querySelector('.wosv-p' + p[1]), x.v); setText(e.querySelector('.wosv-u' + p[1]), x.u);
+            if (x.q === 'bad') q = 'bad'; else if (x.q !== 'good' && q === 'good') q = x.q;
+        });
+    } else if (m.type === 'alarms') {
+        var A = S && S.alarms && typeof S.alarms.list === 'function' ? S.alarms.list().filter(function (a) { return a.active; }) : [];
+        var hh = A.length ? A.slice(0, 8).map(function (a) { return '<div class="wosv-arow lv-' + esc(String(a.level).toLowerCase()) + '"><b>' + esc(a.tag || a.id) + '</b> ' + esc(a.level) + (isNum(a.value) ? ' · ' + esc(fmt(a.value)) + (a.unit ? ' ' + esc(a.unit) : '') : '') + (a.state !== 'ACK' ? ' · unacknowledged' : '') + '</div>'; }).join('') + (A.length > 8 ? '<div class="wosv-td">+ ' + (A.length - 8) + ' more</div>' : '') : '<div class="wosv-td">No active alarms</div>';
+        var al = e.querySelector('.wosv-alist'); if (al && al.innerHTML !== hh) al.innerHTML = hh;
+        q = A.some(function (a) { return /HIHI|LOLO|BAD/.test(a.level); }) ? 'bad' : A.length ? 'stale' : 'good';
+    } else if (m.type === 'orifice') {
+        var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice, w = null; try { w = X && typeof X.view === 'function' ? X.view(S) : null; } catch (e1) { w = null; }
+        var c = cts.filter(function (x) { return /ORF/.test(x.id); })[0], r = w && w.r ? w.r : {};
+        setText(e.querySelector('.wosv-num'), c ? c.v : '—'); setText(e.querySelector('.wosv-u'), c ? c.u : 'Mscf/d');
+        var oft = !w || !w.linked ? 'STD not linked' : !w.entry ? 'no orifice entry' : c ? c.ft || '' : '';
+        setText(e.querySelector('.wosv-o1'), 'Σ ' + cumText(w && w.cum ? w.cum.mscf : null) + (isNum(r.beta) && !/β/.test(oft) ? ' · β ' + fmt(+r.beta.toFixed(3)) : ''));
+        setText(ft, oft);
+        q = c ? c.q : 'init';
+    } else if (m.type === 'clock') {
+        setText(e.querySelector('.wosv-clk'), hms(now));
+        var devs = S && typeof S.devices === 'function' ? S.devices() : [];
+        setText(e.querySelector('.wosv-cs'), paused() ? 'Polling paused' : !devs.length ? 'No device' : devs.map(function (d) { return d.name + ' · ' + d.status; }).join(', '));
+        setText(ft, 'Last sample ' + hms(st.lastT));
+        q = paused() ? 'stale' : devs.some(function (d) { return d.status === 'error'; }) ? 'bad' : devs.length ? 'good' : 'init';
+    } else return;
+    var cls = 'wosv-tile wosv-mod q-' + q + (m.hidden ? ' wosv-hid' : '');
+    if (T.cls !== cls) { e.className = cls; T.cls = cls; }
+    if (dot) dot.className = 'wosv-dot ' + q;
+}
+// layout actions (Edit mode) — one pure move(id, toIndex) for the pointer drag and the keyboard buttons
+function modIndex(lay, id) { for (var i = 0; i < lay.mods.length; i++) if (lay.mods[i].id === id) return i; return -1; }
+function moveMod(S, id, to) {
+    var lay = work(S), i = modIndex(lay, id); if (i < 0) return false;
+    to = Math.max(0, Math.min(lay.mods.length - 1, to)); if (to === i) return false;
+    var m = lay.mods.splice(i, 1)[0]; lay.mods.splice(to, 0, m);
+    commit(S); focusMod(id, 'drag');
+    return true;
+}
+function focusMod(id, act) {
+    var e = st.el && st.el.querySelector('[data-mod="' + id + '"] [data-wosv="' + act + '"]');
+    if (e && e.focus) { try { e.focus(); } catch (x) {} }
+}
+function editAct(S, a, id, b) {
+    var lay = work(S), i = modIndex(lay, id), m = lay.mods[i];
+    if (!m) return;
+    if (a === 'mvl') { moveMod(S, id, i - 1); focusMod(id, 'mvl'); }
+    else if (a === 'mvr') { moveMod(S, id, i + 1); focusMod(id, 'mvr'); }
+    else if (a === 'size') { m.size = SIZE_NEXT[m.size] || 's'; commit(S); focusMod(id, 'size'); }
+    else if (a === 'hide') { m.hidden = !m.hidden; commit(S); focusMod(id, 'hide'); }
+    else if (a === 'del') { lay.mods.splice(i, 1); st.pop = null; commit(S); }
+    else if (a === 'set') { st.pop = id; st.pal = false; build(S); render(S, true); var f = st.el.querySelector('.wosv-pop input, .wosv-pop select'); if (f && f.focus) { try { f.focus(); } catch (x) {} } }
+}
+function addMod(S, type) {
+    var lay = work(S), cfg = config(S), cts = calcTiles(S), first = (cfg.tags || [])[0], m = { id: nextId(lay), type: type, size: type === 'trend' || type === 'alarms' ? 'm' : 's', hidden: false };
+    if (lay.mods.length >= MODS_MAX) { st.msg = 'A layout holds at most ' + MODS_MAX + ' modules — remove one first.'; st.pal = false; build(S); render(S, true); return null; }
+    if (type === 'gauge' || type === 'trend') first = numTags(cfg)[0] || first;      // a number, not an on / off tag
+    if (type === 'value' || type === 'gauge' || type === 'trend') { if (!first && !cts.length) { st.msg = 'Configure a Modbus tag first.'; build(S); return null; } m.src = first ? 'tag:' + first.id : cts[0].id; }
+    if (type === 'pair') { var t2 = (cfg.tags || [])[1]; if (!first) { st.msg = 'Configure a Modbus tag first.'; build(S); return null; } m.src = 'tag:' + first.id; m.src2 = t2 ? 'tag:' + t2.id : 'tag:' + first.id; }
+    if (type === 'trend') m.win = 15;
+    if (type === 'label') { m.title = 'Label'; m.text = ''; }
+    lay.mods.push(m); st.pal = false; st.pop = m.id;
+    commit(S);
+    var f = st.el && st.el.querySelector('.wosv-pop input, .wosv-pop select'); if (f && f.focus) { try { f.focus(); } catch (x) {} }
+    return m.id;
+}
+function isBoolTag(t) { var V = t && M.VAR_BY_KEY[t.link]; return !!t && (t.type === 'bool' || !!(V && V.kind === 'bool')); }
+function numTags(cfg) { return (cfg.tags || []).filter(function (t) { return !isBoolTag(t); }); }
+// gaugeUnitTxt(cfg, src) — the unit the gauge Min / Max are entered in (the tag's own unit)
+function gaugeUnitTxt(cfg, s) { var t = srcTag(cfg, s); return t ? (t.unit ? 'in the tag unit, ' + t.unit : 'in the tag unit') : 'as shown'; }
+function optList(cfg, cts, sel, none) {
+    return (none ? '<option value="">— none —</option>' : '') + (cfg.tags || []).map(function (t) { var v = 'tag:' + t.id; return '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(t.name + (t.unit ? ' (' + t.unit + ')' : '')) + '</option>'; }).join('') +
+        cts.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name + ' (computed)') + '</option>'; }).join('');
+}
+function popHtml(S) {
+    var lay = work(S), m = lay.mods[modIndex(lay, st.pop)]; if (!m) return '';
+    var cfg = config(S), cts = calcTiles(S), f = [];
+    var row = function (id, label, ctl) { return '<label class="wosv-fl" for="' + id + '"><span>' + label + '</span>' + ctl + '</label>'; };
+    f.push(row('wosv_p_title', 'Title', '<input type="text" id="wosv_p_title" maxlength="60" value="' + esc(m.title || '') + '" placeholder="' + esc(defTitle(m, cfg, cts)) + '">'));
+    if (m.type === 'value' || m.type === 'gauge' || m.type === 'trend' || m.type === 'pair') f.push(row('wosv_p_src', m.type === 'pair' ? 'Left value' : m.type === 'trend' ? 'Tag' : 'Tag or value', '<select id="wosv_p_src">' + optList(cfg, m.type === 'trend' ? [] : cts, m.src) + '</select>'));
+    if (m.type === 'trend' || m.type === 'pair') f.push(row('wosv_p_src2', m.type === 'pair' ? 'Right value' : 'Second tag (optional)', '<select id="wosv_p_src2">' + optList(cfg, m.type === 'trend' ? [] : cts, m.src2, m.type === 'trend') + '</select>'));
+    if (m.type === 'trend') f.push(row('wosv_p_win', 'Window', '<select id="wosv_p_win">' + WINS.map(function (w) { return '<option value="' + w + '"' + ((m.win || 15) === w ? ' selected' : '') + '>' + w + ' min</option>'; }).join('') + '</select>'));
+    if (m.type === 'gauge') {
+        var u = '<span class="wosv-gu">' + esc(gaugeUnitTxt(cfg, m.src)) + '</span>';
+        f.push(row('wosv_p_min', 'Min (' + u + ') — empty = alarm limits', '<input type="number" step="any" id="wosv_p_min" value="' + (m.min != null ? esc(m.min) : '') + '">'));
+        f.push(row('wosv_p_max', 'Max (' + u + ') — empty = alarm limits', '<input type="number" step="any" id="wosv_p_max" value="' + (m.max != null ? esc(m.max) : '') + '">'));
+    }
+    if (m.type === 'value' || m.type === 'gauge' || m.type === 'pair' || m.type === 'trend') f.push(row('wosv_p_dec', 'Decimals', '<select id="wosv_p_dec"><option value="">Automatic</option>' + [0, 1, 2, 3, 4].map(function (d) { return '<option value="' + d + '"' + (m.dec === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select>'));
+    if (m.type === 'label') f.push(row('wosv_p_text', 'Text', '<textarea id="wosv_p_text" maxlength="300" rows="3">' + esc(m.text || '') + '</textarea>'));
+    return '<div class="wosv-pop" role="dialog" aria-modal="false" aria-labelledby="wosv_pop_t"><div class="wosv-popt" id="wosv_pop_t">' + esc(TYPES[m.type].n) + ' — settings</div>' + f.join('') +
+        '<div class="wosv-popb"><button type="button" class="wosv-btn" data-wosv="popok">Apply</button><button type="button" class="wosv-btn" data-wosv="popx">Close</button></div></div>';
+}
+function popApply(S) {
+    var lay = work(S), m = lay.mods[modIndex(lay, st.pop)], el = st.el; if (!m || !el) return false;
+    var g = function (id) { var e = el.querySelector('#' + id); return e ? e.value : null; };
+    var title = g('wosv_p_title'); if (title != null) { title = cleanText(title, 60).trim(); if (title) m.title = title; else delete m.title; }
+    var s1 = g('wosv_p_src'); if (s1 != null && srcOk(s1)) m.src = s1;
+    var s2 = g('wosv_p_src2'); if (s2 != null) { if (srcOk(s2)) m.src2 = s2; else delete m.src2; }
+    var w = g('wosv_p_win'); if (w != null && WINS.indexOf(+w) >= 0) m.win = +w;
+    ['min', 'max'].forEach(function (k) { var x = g('wosv_p_' + k); if (x == null) return; x = String(x).trim(); var n = x === '' ? null : (G.WTS_parseNumber ? G.WTS_parseNumber(x) : +x); if (isNum(n)) m[k] = n; else delete m[k]; });
+    var d = g('wosv_p_dec'); if (d != null) { if (d === '') delete m.dec; else m.dec = +d; }
+    var tx = g('wosv_p_text'); if (tx != null) { tx = cleanText(tx, 300); if (tx.trim()) m.text = tx; else delete m.text; }
+    var id = m.id; st.pop = null; commit(S); focusMod(id, 'set');
+    return true;
+}
+function palHtml() {
+    return '<div class="wosv-pal" role="dialog" aria-modal="false" aria-labelledby="wosv_pal_t"><div class="wosv-popt" id="wosv_pal_t">Add a module</div>' +
+        TYPE_ORDER.map(function (k) { return '<button type="button" class="wosv-btn wosv-palb" data-wosv="addt" data-type="' + k + '"><b>' + esc(TYPES[k].n) + '</b><span>' + esc(TYPES[k].d) + '</span></button>'; }).join('') +
+        '<div class="wosv-popb"><button type="button" class="wosv-btn" data-wosv="palx">Close</button></div></div>';
+}
+function setEdit(on, S) {
+    S = S || station(st.ctl);
+    st.edit = !!on; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.work = null; st.drag = null;
+    if (st.el) { st.el.removeEventListener('touchmove', onTMove, { passive: false }); if (st.edit) st.el.addEventListener('touchmove', onTMove, { passive: false }); }   // non-passive only in Edit mode
+    if (st.el) { st.el.classList.toggle('wosv-editing', st.edit); build(S); render(S, true); var f = st.el.querySelector(st.edit ? '[data-wosv="done"]' : '[data-wosv="edit"]'); if (f && f.focus) { try { f.focus(); } catch (e) {} } }
+}
+// pointer drag (Edit mode): the handle drags at once (mouse and touch, touch-action:none); a press on the tile body drags with a
+// mouse after 6 px, on touch only after a long press (≥ 400 ms still, read from the event time stamps — no timer; the module is
+// outlined from the first move after it). Once a drag is armed the pointer is captured on the overlay (which a grid rebuild keeps),
+// so a release outside the window still ends it; a mouse move with no button down, a lost capture or a new press also end a stale
+// drag. The drop target is the module under the pointer (elementFromPoint where it exists, else the event target); near the top
+// or bottom of the scrolling body the drag scrolls it (from the move events).
+var DRAG_SLOP = 6, LONG_MS = 400, EDGE_PX = 48, EDGE_STEP = 18;
+function modOf(e) { return e && e.closest ? e.closest('[data-mod]') : null; }
+function dragCls() { if (st.el) Array.prototype.slice.call(st.el.querySelectorAll('.wosv-dragging, .wosv-drop, .wosv-armed')).forEach(function (x) { x.classList.remove('wosv-dragging'); x.classList.remove('wosv-drop'); x.classList.remove('wosv-armed'); }); }
+function capture(D) { var el = st.el; if (!el || D.cap || D.pid == null) return; try { if (typeof el.setPointerCapture === 'function') { el.setPointerCapture(D.pid); D.cap = true; } } catch (x) { D.cap = false; } }
+function endDrag() { var D = st.drag; st.drag = null; dragCls(); if (D && D.cap && st.el) { try { if (typeof st.el.releasePointerCapture === 'function') st.el.releasePointerCapture(D.pid); } catch (x) {} } }
+function onPDown(e) {
+    if (st.drag) endDrag();                         // a drag whose release was lost never carries over to this press
+    if (!st.edit || !st.el) return;
+    var tgt = e.target, mod = modOf(tgt); if (!mod || !st.el.contains(mod)) return;
+    var handle = tgt.closest && tgt.closest('[data-wosv="drag"]');
+    if (!handle && tgt.closest && tgt.closest('button, input, select, textarea')) return;
+    st.drag = { id: mod.getAttribute('data-mod'), pid: e.pointerId, x0: e.clientX || 0, y0: e.clientY || 0, t0: e.timeStamp || 0, on: !!handle, touch: e.pointerType === 'touch', over: null, cap: false };
+    if (handle) { mod.classList.add('wosv-dragging'); capture(st.drag); if (e.preventDefault) e.preventDefault(); }
+}
+function edgeScroll(e) {
+    var b = st.el && st.el.querySelector('.wosv-body'), r = null; if (!b || !isNum(e.clientY)) return;
+    try { r = b.getBoundingClientRect ? b.getBoundingClientRect() : null; } catch (x) { r = null; }
+    if (!r || !(r.bottom - r.top > 3 * EDGE_PX)) return;
+    if (e.clientY < r.top + EDGE_PX) b.scrollTop = Math.max(0, (b.scrollTop || 0) - EDGE_STEP);
+    else if (e.clientY > r.bottom - EDGE_PX) b.scrollTop = (b.scrollTop || 0) + EDGE_STEP;
+}
+function dropAt(e) {
+    var d = doc(), el = null;
+    try { el = d && typeof d.elementFromPoint === 'function' && isNum(e.clientX) ? d.elementFromPoint(e.clientX, e.clientY) : null; } catch (x) { el = null; }
+    var m = modOf(el) || modOf(e.target);
+    return m && st.el && st.el.contains(m) ? m : null;
+}
+function onPMove(e) {
+    var D = st.drag; if (!D || !st.el || (D.pid != null && e.pointerId != null && e.pointerId !== D.pid)) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) { endDrag(); return; }               // released outside the window
+    if (!D.on) {
+        var dist = Math.abs((e.clientX || 0) - D.x0) + Math.abs((e.clientY || 0) - D.y0), held = (e.timeStamp || 0) - D.t0 >= LONG_MS;
+        if (dist < DRAG_SLOP) { if (D.touch && held) { var ma = st.el.querySelector('[data-mod="' + D.id + '"]'); if (ma) ma.classList.add('wosv-armed'); } return; }
+        if (D.touch && !held) { st.drag = null; return; }      // a swipe: let the page scroll
+        D.on = true; dragCls(); var me = st.el.querySelector('[data-mod="' + D.id + '"]'); if (me) me.classList.add('wosv-dragging');
+        capture(D);
+    }
+    if (e.preventDefault) e.preventDefault();
+    edgeScroll(e);
+    var m = dropAt(e), id = m ? m.getAttribute('data-mod') : null;
+    if (id !== D.over) {
+        var old = D.over && st.el.querySelector('[data-mod="' + D.over + '"]'); if (old) old.classList.remove('wosv-drop');
+        D.over = id && id !== D.id ? id : null; if (D.over && m) m.classList.add('wosv-drop');
+    }
+}
+// touch: once a press on a tile body has been held still for the long press, or a drag runs, the touch move is the drag, not a
+// scroll (a non-passive listener while open; inert outside Edit mode); a long press never opens the context menu on a module
+function onTMove(e) {
+    var D = st.drag; if (!D || !st.edit) return;
+    if (D.on || (e.timeStamp || 0) - D.t0 >= LONG_MS) { if (e.cancelable !== false && e.preventDefault) e.preventDefault(); }
+}
+function onCtx(e) { if (st.edit && modOf(e.target) && e.preventDefault) e.preventDefault(); }
+function onPUp(e) {
+    var D = st.drag; if (!D || !st.el) return;
+    if (D.pid != null && e && e.pointerId != null && e.pointerId !== D.pid) return;       // another pointer's release
+    // a lost capture counts only for the overlay's own capture (a touch's implicit capture on the tile is released, and that
+    // event bubbles here, when the overlay takes it over)
+    if (e && e.type === 'lostpointercapture' && (e.target !== st.el || !D.cap)) return;
+    endDrag();
+    if (!D.on || (e && (e.type === 'pointercancel' || e.type === 'lostpointercapture'))) return;
+    var m = dropAt(e), id = m ? m.getAttribute('data-mod') : D.over;
+    if (!id || id === D.id) return;
+    var S = station(st.ctl), lay = work(S);
+    moveMod(S, D.id, modIndex(lay, id));
+}
+
 // ─── open / close, focus trap, full screen ──────────────────────────────────
 function focusables() {
     if (!st.el) return [];
-    return Array.prototype.slice.call(st.el.querySelectorAll('button, [href], [tabindex]')).filter(function (e) { return e !== st.el && e.getAttribute('tabindex') !== '-1' && !e.disabled; });
+    return Array.prototype.slice.call(st.el.querySelectorAll('button, [href], [tabindex], input, select, textarea')).filter(function (e) { return e !== st.el && e.getAttribute('tabindex') !== '-1' && !e.disabled; });
 }
 function onKey(e) {
     if (!st.el) return;
     var k = e.key;
-    if (k === 'Escape' || k === 'Esc') { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); close(); return; }
+    if (k === 'Escape' || k === 'Esc') {
+        if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation();
+        // 5.6.7: Esc closes the innermost layer first — the reset question, settings, palette, then Edit mode, then the viewer
+        var S = station(st.ctl);
+        if (st.edit && (st.confirm || st.pop || st.pal)) { var back = st.pop; st.confirm = false; st.pop = null; st.pal = false; build(S); render(S, true); if (back) focusMod(back, 'set'); else keepFocus(); return; }
+        if (st.edit) { setEdit(false, S); return; }
+        close(); return;
+    }
     if (k !== 'Tab') return;
     var f = focusables(); if (!f.length) return;
     var d = doc(), a = d ? d.activeElement : null, i = f.indexOf(a);
@@ -289,9 +835,28 @@ function onClick(e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-wosv]') : null;
     if (!b || !st.el || !st.el.contains(b)) return;
     var a = b.getAttribute('data-wosv');
+    var S0 = station(st.ctl), mid = (modOf(b) || { getAttribute: function () { return null; } }).getAttribute('data-mod');
     if (a === 'close') close();
+    else if (a === 'edit') setEdit(true, S0);
+    else if (a === 'done') setEdit(false, S0);
+    else if (a === 'add') { st.pal = true; st.pop = null; build(S0); render(S0, true); var pb0 = st.el.querySelector('[data-wosv="addt"]'); if (pb0 && pb0.focus) { try { pb0.focus(); } catch (x0) {} } }
+    else if (a === 'palx') { st.pal = false; build(S0); render(S0, true); focusHead('add'); }
+    else if (a === 'addt') addMod(S0, b.getAttribute('data-type'));
+    else if (a === 'reset') { st.confirm = true; build(S0); render(S0, true); focusHead('resetno'); }
+    else if (a === 'resetno') { st.confirm = false; build(S0); render(S0, true); focusHead('reset'); }
+    else if (a === 'resetok') { clearLayout(); st.work = null; st.confirm = false; st.pop = null; st.msg = ''; build(S0); render(S0, true); focusHead('done'); }
+    else if (a === 'popok') popApply(S0);
+    else if (a === 'popx') { var bk = st.pop; st.pop = null; build(S0); render(S0, true); if (bk) focusMod(bk, 'set'); }
+    else if (mid && /^(mvl|mvr|size|hide|set|del)$/.test(a)) editAct(S0, a, mid, b);
     else if (a === 'pause') { try { M.setPaused(!M.getConfig().paused); } catch (x) {} var c = st.ctl; if (c && c.renderHead) c.renderHead(); render(station(c), false); }
 }
+// a change in the settings panel: the gauge Min / Max unit follows the tag chosen (nothing is saved before Apply)
+function onChg(e) {
+    var t = e && e.target; if (!t || t.id !== 'wosv_p_src' || !st.el) return;
+    var u = gaugeUnitTxt(config(station(st.ctl)), t.value);
+    Array.prototype.slice.call(st.el.querySelectorAll('.wosv-gu')).forEach(function (x) { setText(x, u); });
+}
+function focusHead(a) { var e = st.el && st.el.querySelector('.wosv-head [data-wosv="' + a + '"]'); if (e && e.focus) { try { e.focus(); } catch (x) {} } }
 function fsElement() { var d = doc(); return d ? (d.fullscreenElement || d.webkitFullscreenElement || null) : null; }
 // Esc in real full screen never reaches keydown, so leaving full screen closes the viewer. st.fs is set from the first change that
 // ENTERS full screen as well as from the request's promise: an older WebKit's webkitRequestFullscreen returns no promise and the
@@ -299,7 +864,9 @@ function fsElement() { var d = doc(); return d ? (d.fullscreenElement || d.webki
 function onFsChange() {
     if (!st.el) return;
     if (fsElement() === st.el) { st.fs = true; fit(); return; }
-    if (st.fs) { st.fs = false; close(); }
+    // 5.6.7: Esc in real full screen never reaches keydown — in Edit mode leaving full screen leaves Edit mode and the viewer stays
+    // open as the fixed overlay; otherwise it closes (5.6.3)
+    if (st.fs) { st.fs = false; if (st.edit) setEdit(false, station(st.ctl)); else close(); }
 }
 function onResize() { if (st.el) { fit(); render(station(st.ctl), true); } }
 function requestFs(el) {
@@ -325,10 +892,13 @@ function open(ctx, opener) {
     el.setAttribute('data-rp-nosnap', ''); el.setAttribute('data-no-persist', '');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
     el.setAttribute('tabindex', '-1');
-    el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-grid"></div></div>';
+    el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-nbox"></div><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
     el.addEventListener('click', onClick);
+    el.addEventListener('pointerdown', onPDown); el.addEventListener('pointermove', onPMove); el.addEventListener('pointerup', onPUp); el.addEventListener('pointercancel', onPUp);
+    el.addEventListener('lostpointercapture', onPUp); el.addEventListener('contextmenu', onCtx); el.addEventListener('change', onChg);   // touchmove: Edit mode only (setEdit)
     d.addEventListener('keydown', onKey, true);          // on the document: Escape / Tab also after a rebuild dropped the focus
     d.body.appendChild(el);
+    st.edit = false; st.work = null; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.drag = null;
     st.el = el; st.ctl = ctx || null; st.opener = opener || (d.activeElement && d.activeElement !== d.body ? d.activeElement : null); st.fs = false; st.lastT = 0;
     try { d.documentElement.classList.add('wosv-open'); } catch (e) {}
     d.addEventListener('fullscreenchange', onFsChange); d.addEventListener('webkitfullscreenchange', onFsChange);
@@ -343,8 +913,11 @@ function close(noFocus) {
     var el = st.el, d = doc();
     if (!el) return false;
     exitFs();
-    st.el = null; st.tiles = {}; st.calc = {}; st.sig = ''; st.fs = false;
+    st.el = null; st.tiles = {}; st.calc = {}; st.mods = {}; st.sig = ''; st.fs = false;
+    st.edit = false; st.work = null; st.pop = null; st.pal = false; st.confirm = false; st.msg = ''; st.drag = null; st.lay = false;
     el.removeEventListener('click', onClick);
+    el.removeEventListener('pointerdown', onPDown); el.removeEventListener('pointermove', onPMove); el.removeEventListener('pointerup', onPUp); el.removeEventListener('pointercancel', onPUp);
+    el.removeEventListener('lostpointercapture', onPUp); el.removeEventListener('touchmove', onTMove, { passive: false }); el.removeEventListener('contextmenu', onCtx); el.removeEventListener('change', onChg);
     if (d) d.removeEventListener('keydown', onKey, true);
     if (el.parentNode) el.parentNode.removeChild(el);
     if (d) {
@@ -372,7 +945,18 @@ G.WTS_wellosExt.viewer = {
     open: open, close: close, isOpen: isOpen, refresh: refresh,
     update: function (S) { if (isOpen()) render(S || station(st.ctl), true); },
     tick: function (S) { if (isOpen()) render(S || station(st.ctl), false); },
-    element: function () { return st.el; }, fullScreen: function () { return st.fs; }, fit: fit, spark: spark
+    element: function () { return st.el; }, fullScreen: function () { return st.fs; }, fit: fit, spark: spark,
+    // 5.6.7 customisable layout (tests and the help): the key, the validation, Edit mode and the pure actions
+    layout: {
+        KEY: LAY_KEY, MAX: LAY_MAX, TYPES: TYPE_ORDER.slice(), parse: parseLayout,
+        get: function () { var L = layNow(); return L.lay ? JSON.parse(JSON.stringify(L.lay)) : null; },
+        notes: function () { return layNow().notes.slice(); },
+        editing: function () { return st.edit; }, edit: function (on) { setEdit(on !== false); },
+        working: function () { return st.edit ? JSON.parse(JSON.stringify(work(station(st.ctl)))) : null; },
+        move: function (id, to) { return st.edit ? moveMod(station(st.ctl), id, to) : false; },
+        add: function (type) { return st.edit && TYPES[type] ? addMod(station(st.ctl), type) : null; },
+        reset: function () { clearLayout(); st.work = null; if (st.el) { build(station(st.ctl)); render(station(st.ctl), true); } }
+    }
 };
 })();
 

@@ -388,4 +388,23 @@
                          max(8px, calc(4px + env(safe-area-inset-bottom))) max(12px, calc(4px + env(safe-area-inset-left)));
             }
         }
+        /* 5.6.7 Edit layout: the settings / Add module panels sit inside the overlay, below the notch and above the home indicator;
+           16 px fields (no zoom on focus), selectable text in them, 44 pt edit buttons */
+        html.ios-app #wos_viewer .wosv-pop,
+        html.ios-app #wos_viewer .wosv-pal {
+            top: max(64px, calc(56px + env(safe-area-inset-top)));
+            right: max(16px, calc(8px + env(safe-area-inset-right)));
+            max-height: calc(100% - max(84px, calc(68px + env(safe-area-inset-top) + env(safe-area-inset-bottom))));
+        }
+        html.ios-app #wos_viewer .wosv-fl input,
+        html.ios-app #wos_viewer .wosv-fl select,
+        html.ios-app #wos_viewer .wosv-fl textarea { font-size: 16px; -webkit-user-select: text; user-select: text; }
+        html.ios-app #wos_viewer .wosv-eb { min-height: 44px; min-width: 44px; font-size: 16px; }
+        @media (max-width: 600px) {
+            html.ios-app #wos_viewer .wosv-pop,
+            html.ios-app #wos_viewer .wosv-pal {
+                left: max(10px, calc(6px + env(safe-area-inset-left)));
+                right: max(10px, calc(6px + env(safe-area-inset-right)));
+            }
+        }
         /* end of section 14 */
