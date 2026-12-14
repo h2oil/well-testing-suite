@@ -508,6 +508,8 @@ function createController(root) {
             var lbl = D ? D.label : V.label.replace(/ \(.*\)$/, '');
             // 5.6.6: in Modbus data the Tank gas tile shows the surge tank orifice rate (tankGas) — not FT-201, the simulator's LP meter
             if (key === 'tank_gas' && u.source === 'modbus' && /^surge tank orifice/.test(cur.src[key] || '')) lbl = 'Tank gas (orifice)';
+            // 5.6.8: in Modbus data the surge tank gas rate reads in the owner's gas display unit (scf/d by default) in Imperial
+            if (key === 'tank_gas' && u.source === 'modbus' && /^surge tank orifice/.test(cur.src[key] || '') && G.WTS_liveSpread && typeof G.WTS_liveSpread.gasRateDisp === 'function' && !(G.WTS_units && G.WTS_units.getSystem && G.WTS_units.getSystem() === 'metric')) { var gd = G.WTS_liveSpread.gasRateDisp(cur.vals[key]); d = { v: gd.t, u: gd.u }; }
             // a real space between value and unit (the text reads "10,012 scf/STB", not "10,012scf/STB")
             return '<div class="kpi q-' + esc(cur.q[key]) + '" title="' + esc(cur.src[key] || '') + '"><div class="kpi-l">' + esc(lbl) + '</div><div class="kpi-v">' + esc(d.v) + (d.u ? ' <span class="kpi-u">' + esc(d.u) + '</span>' : '') + '</div></div>';
         }).join('');

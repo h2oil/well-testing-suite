@@ -92,8 +92,8 @@ module.exports = [
       const r = W.WTS_liveSpread.orifice.save({ bore_in: 1, pipeId_in: 2.067, sg: 0.65 }); assert.ok(r.ok);
       clr(app, 'wos_psp'); await pump(app, 3);
       t = app.canvasTexts('wos_psp');
-      assert.ok(t.some((s) => /^\d[\d,.]* Mscf\/d$/.test(s)), 'rate ' + t.join('|'));
-      assert.ok(t.some((s) => /^Σ .* Mscf · β 0\.484$/.test(s)), 'cumulative + β');
+      assert.ok(t.some((s) => /^\d[\d,.]* scf\/d$/.test(s)), 'rate ' + t.join('|'));
+      assert.ok(t.some((s) => /^Σ .* scf · β 0\.484$/.test(s)), 'cumulative + β');
       assert.ok(!t.some((s) => /^⚠/.test(s)), 'no warning');
       app.hook.nav('home'); app.flush(5000); ctl0.restore();
       assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
@@ -372,7 +372,7 @@ module.exports = [
       assert.ok(m('gauge').querySelector('.wosv-bfill').style.width, 'gauge bar');
       assert.match(m('pair').textContent, /WHP[\s\S]*WHT/);
       assert.match(m('alarms').textContent, /No active alarms|HI|LO/);
-      assert.match(m('orifice').querySelector('.wosv-num').textContent, /^268\.\d$/, 'orifice rate');
+      assert.match(m('orifice').querySelector('.wosv-num').textContent, /^268,5\d\d$/, 'orifice rate (scf/d by default, 5.6.8)');
       const oTxt = m('orifice').querySelector('.wosv-o1').textContent + ' ' + m('orifice').querySelector('.wosv-ft').textContent;
       assert.match(oTxt, /β 0\.484/); assert.strictEqual(oTxt.split('β').length - 1, 1, 'β shown once: ' + oTxt);
       assert.match(m('clock').querySelector('.wosv-clk').textContent, /^\d\d:\d\d:\d\d$/);

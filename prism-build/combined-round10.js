@@ -3127,7 +3127,27 @@ var ORIFICE = {
     last: function () { return ORF_LAST ? clone(ORF_LAST) : null; }
 };
 
+// ─── 5.6.8: display unit of the surge tank / skid gas rate (imperial) ───────
+// The engines stay in Mscf/d (and Mscf cumulative); the owner's default display is scf/d (scf). Device preference
+// wtspref_gas_rate_unit: 'scfd' (default) | 'mscfd' | 'mmscfd'. Metric is untouched (the callers keep their metric path).
+var GU_KEY = 'wtspref_gas_rate_unit';
+var GU = { scfd: { u: 'scf/d', cu: 'scf', k: 1000, dp: 0 }, mscfd: { u: 'Mscf/d', cu: 'Mscf', k: 1, dp: null }, mmscfd: { u: 'MMscf/d', cu: 'MMscf', k: 0.001, dp: 4 } };
+function gasUnit() { var s = ls(), v = null; try { v = s ? s.getItem(GU_KEY) : null; } catch (e) { v = null; } return GU[v] ? v : 'scfd'; }
+function setGasUnit(k) { if (!GU[k]) return false; M.lsWrite(GU_KEY, k); return true; }
+function gasNum(x, dp) {
+    if (!isNum(x)) return '—';
+    if (dp == null) return M.fmtLive ? M.fmtLive(x) : String(x);
+    var NF = G.WTS_numFormat, dc = false; try { dc = !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { dc = false; }
+    var t = x.toFixed(dp), parts = t.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, dc ? ' ' : ',');
+    return parts.join(dc ? ',' : '.');
+}
+// gasRateDisp(mscfd) → {t, u} in the chosen unit; gasCumDisp(mscf) → {t, u}
+function gasRateDisp(mscfd) { var g = GU[gasUnit()]; return { t: isNum(mscfd) ? gasNum(mscfd * g.k, g.dp) : '—', u: g.u, v: isNum(mscfd) ? mscfd * g.k : null }; }
+function gasCumDisp(mscf) { var g = GU[gasUnit()]; return { t: isNum(mscf) ? gasNum(mscf * g.k, g.dp) : '—', u: g.cu, v: isNum(mscf) ? mscf * g.k : null }; }
+
 G.WTS_liveSpread = {
+    gasUnit: gasUnit, setGasUnit: setGasUnit, gasRateDisp: gasRateDisp, gasCumDisp: gasCumDisp, GAS_UNITS: GU, GAS_UNIT_KEY: GU_KEY,
     VERSION: '1.0.0', KEY: KEY, KIND: KIND, TEMPLATES: TEMPLATES, TEMPLATE_KEYS: ['surgeGauge', ST_KIND], ROLES: ROLE, CALC: CALC.map(function (c) { return { name: c[0], label: c[1], unit: c[2] }; }),
     GAP_MS: GAP_MS, holdMs: holdMs, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
     build: build, apply: apply, undo: undo, get: get, bind: bind, unbind: unbind, saveSkid: saveSkid, saveGauge: saveGauge,
@@ -4167,6 +4187,9 @@ function pad(x) { return x < 10 ? '0' + x : '' + x; }
 function hm(t) { if (!isNum(t)) return '—'; var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 // uv(v, WTS_units category | null, imperial unit) → {t, u}; the metric value through WTS_units.format
 function uv(v, cat, imp) {
+    // 5.6.8: the gas rate in imperial follows the owner's display unit (scf/d by default; WTS_liveSpread.gasRateDisp)
+    var GL = G.WTS_liveSpread;
+    if (cat === 'gasRateSmall' && imp === 'Mscf/d' && !metric() && GL && typeof GL.gasRateDisp === 'function') { var gd = GL.gasRateDisp(v); return { t: gd.t, u: gd.u }; }
     var U = G.WTS_units;
     if (cat && metric() && U && U.CATEGORIES && U.CATEGORIES[cat] && typeof U.format === 'function') {
         var lab = U.CATEGORIES[cat].metric.label;
@@ -4183,7 +4206,7 @@ function entTxt(v) {
     try { dc = !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { dc = false; }
     return (dc ? t.replace('.', ',') : t) + ' in';
 }
-function cumTxt(mscf) { return metric() ? uvs(isNum(mscf) ? mscf / 1000 : null, 'gasVolume', 'MMscf') : (isNum(mscf) ? fmt(mscf) + ' Mscf' : '—'); }
+function cumTxt(mscf) { var GL = G.WTS_liveSpread; if (!metric() && GL && typeof GL.gasCumDisp === 'function') { var gd = GL.gasCumDisp(mscf); return isNum(mscf) ? gd.t + ' ' + gd.u : '—'; } return metric() ? uvs(isNum(mscf) ? mscf / 1000 : null, 'gasVolume', 'MMscf') : (isNum(mscf) ? fmt(mscf) + ' Mscf' : '—'); }
 function durTxt(ms) { var m = Math.max(0, Math.round((ms || 0) / 60000)); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; }
 
 // ─── state ──────────────────────────────────────────────────────────────────
@@ -4198,6 +4221,15 @@ function view(S) {
 
 // ─── card ───────────────────────────────────────────────────────────────────
 function fld(id, label, val, attr) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" value="' + esc(val == null ? '' : val) + '" step="any"' + (attr || '') + '></div>'; }
+// 5.6.8: gas rate display unit (scf/d default) — device preference through WTS_liveSpread.setGasUnit; buttons, no id'd control
+function unitRow() {
+    var L = G.WTS_liveSpread; if (!L || typeof L.gasUnit !== 'function') return '';
+    var cur = L.gasUnit();
+    return '<div class="btn-row wos-orf-units" role="group" aria-label="Gas rate unit" style="margin-top:6px"><span style="font-size:12px;color:var(--text2);align-self:center">Gas rate in</span>' +
+        [['scfd', 'scf/d'], ['mscfd', 'Mscf/d'], ['mmscfd', 'MMscf/d']].map(function (x) {
+            return '<button type="button" class="btn ' + (x[0] === cur ? 'btn-primary' : 'btn-secondary') + ' wos-btn" data-act="orf-unit" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
+        }).join('') + '<span style="font-size:11px;color:var(--text2);align-self:center">(Imperial; Metric shows the app gas unit)</span></div>';
+}
 function cardHtml() {
     var o = O(); if (!o) return '';
     var en = o.get() || {};
@@ -4209,6 +4241,7 @@ function cardHtml() {
         fld('wos_orf_pa', 'Atmospheric pressure (psia)', en.patm_psia, ' min="0" placeholder="site setting / 14.696"') +
         '<div class="fg-item"><label>Taps</label><div style="font-size:12px;padding:6px 0">Flange (fixed)</div></div></div>' +
         '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="orf-save">Save orifice entry</button><button class="btn btn-secondary wos-btn" data-act="orf-reset">Reset gas total</button></div>' +
+        unitRow() +
         '<div class="wos-msg" id="wos_orf_msg"></div><div id="wos_orf_res"></div>' +
         '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the job’s Std setting; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
 }
@@ -4267,6 +4300,14 @@ function onAct(act, el, S) {
     var o = O(), root = el && el.closest ? el.closest('#wos_root') : null; if (!o || !root) return false;
     var msg = root.querySelector('#wos_orf_msg');
     function say(h, bad) { if (msg) msg.innerHTML = '<span style="color:var(--' + (bad ? 'red' : 'green') + ')">' + h + '</span>'; }
+    if (act === 'orf-unit') {
+        var L = G.WTS_liveSpread, k = el.getAttribute('data-u');
+        if (L && typeof L.setGasUnit === 'function' && L.setGasUnit(k)) {
+            var ur = root.querySelector('.wos-orf-units'); if (ur) ur.outerHTML = unitRow();
+            lastRes = ''; render(root, S);
+        }
+        return true;
+    }
     if (act === 'orf-save') {
         var v = readInputs(root);
         if (['wos_orf_d', 'wos_orf_D', 'wos_orf_sg', 'wos_orf_pa'].every(function (k) { return v[k] == null; })) {     // every field empty: remove the entry
@@ -4353,6 +4394,9 @@ function pad(x) { return x < 10 ? '0' + x : '' + x; }
 function hm(t) { if (!isNum(t)) return '—'; var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 // uv(v, WTS_units category | null, imperial unit) → {t, u}; the metric value through WTS_units.format
 function uv(v, cat, imp) {
+    // 5.6.8: the gas rate in imperial follows the owner's display unit (scf/d by default; WTS_liveSpread.gasRateDisp)
+    var GL = G.WTS_liveSpread;
+    if (cat === 'gasRateSmall' && imp === 'Mscf/d' && !metric() && GL && typeof GL.gasRateDisp === 'function') { var gd = GL.gasRateDisp(v); return { t: gd.t, u: gd.u }; }
     var U = G.WTS_units;
     if (cat && metric() && U && U.CATEGORIES && U.CATEGORIES[cat] && typeof U.format === 'function') {
         var lab = U.CATEGORIES[cat].metric.label;
@@ -4363,7 +4407,7 @@ function uv(v, cat, imp) {
 }
 function uvs(v, cat, imp) { var x = uv(v, cat, imp); return x.t + (x.u && x.t !== '—' ? ' ' + x.u : ''); }
 // cumulative gas: Mscf, metric 10³ Sm³ (gasVolume of WTS_units is MMSCF-based)
-function cumTxt(mscf) { return metric() ? uvs(isNum(mscf) ? mscf / 1000 : null, 'gasVolume', 'MMscf') : (isNum(mscf) ? fmt(mscf) + ' Mscf' : '—'); }
+function cumTxt(mscf) { var GL = G.WTS_liveSpread; if (!metric() && GL && typeof GL.gasCumDisp === 'function') { var gd = GL.gasCumDisp(mscf); return isNum(mscf) ? gd.t + ' ' + gd.u : '—'; } return metric() ? uvs(isNum(mscf) ? mscf / 1000 : null, 'gasVolume', 'MMscf') : (isNum(mscf) ? fmt(mscf) + ' Mscf' : '—'); }
 function durTxt(ms) { var m = Math.max(0, Math.round((ms || 0) / 60000)); return m >= 60 ? (m / 60).toFixed(1).replace('.', M.fmtLive && M.fmtLive(1.5).indexOf(',') >= 0 ? ',' : '.') + ' h' : m + ' min'; }
 
 // ─── per-session series of the calculated values (filled on each poll of 63) ───
@@ -5456,6 +5500,7 @@ function cumText(mscf) {
     var U = G.WTS_units, met = false; try { met = !!(U && U.getSystem && U.getSystem() === 'metric'); } catch (e) { met = false; }
     if (!isNum(mscf)) return '—';
     if (met && U && typeof U.format === 'function') { try { var f = U.format(mscf / 1000, 'gasVolume'); if (f && isNum(+f.value)) return fmt(+f.value) + ' ' + f.label; } catch (e2) {} }
+    var GL = G.WTS_liveSpread; if (GL && typeof GL.gasCumDisp === 'function') { var gd = GL.gasCumDisp(mscf); return gd.t + ' ' + gd.u; }   // 5.6.8: scf by default
     return fmt(mscf) + ' Mscf';
 }
 function renderMod(T, S, cfg, vals, cts, withSpark, now) {
@@ -5497,7 +5542,7 @@ function renderMod(T, S, cfg, vals, cts, withSpark, now) {
     } else if (m.type === 'orifice') {
         var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice, w = null; try { w = X && typeof X.view === 'function' ? X.view(S) : null; } catch (e1) { w = null; }
         var c = cts.filter(function (x) { return /ORF/.test(x.id); })[0], r = w && w.r ? w.r : {};
-        setText(e.querySelector('.wosv-num'), c ? c.v : '—'); setText(e.querySelector('.wosv-u'), c ? c.u : 'Mscf/d');
+        setText(e.querySelector('.wosv-num'), c ? c.v : '—'); setText(e.querySelector('.wosv-u'), c ? c.u : (G.WTS_liveSpread && G.WTS_liveSpread.gasRateDisp ? G.WTS_liveSpread.gasRateDisp(null).u : 'Mscf/d'));
         var oft = !w || !w.linked ? 'STD not linked' : !w.entry ? 'no orifice entry' : c ? c.ft || '' : '';
         setText(e.querySelector('.wosv-o1'), 'Σ ' + cumText(w && w.cum ? w.cum.mscf : null) + (isNum(r.beta) && !/β/.test(oft) ? ' · β ' + fmt(+r.beta.toFixed(3)) : ''));
         setText(ft, oft);
@@ -6338,6 +6383,8 @@ function createController(root) {
             var lbl = D ? D.label : V.label.replace(/ \(.*\)$/, '');
             // 5.6.6: in Modbus data the Tank gas tile shows the surge tank orifice rate (tankGas) — not FT-201, the simulator's LP meter
             if (key === 'tank_gas' && u.source === 'modbus' && /^surge tank orifice/.test(cur.src[key] || '')) lbl = 'Tank gas (orifice)';
+            // 5.6.8: in Modbus data the surge tank gas rate reads in the owner's gas display unit (scf/d by default) in Imperial
+            if (key === 'tank_gas' && u.source === 'modbus' && /^surge tank orifice/.test(cur.src[key] || '') && G.WTS_liveSpread && typeof G.WTS_liveSpread.gasRateDisp === 'function' && !(G.WTS_units && G.WTS_units.getSystem && G.WTS_units.getSystem() === 'metric')) { var gd = G.WTS_liveSpread.gasRateDisp(cur.vals[key]); d = { v: gd.t, u: gd.u }; }
             // a real space between value and unit (the text reads "10,012 scf/STB", not "10,012scf/STB")
             return '<div class="kpi q-' + esc(cur.q[key]) + '" title="' + esc(cur.src[key] || '') + '"><div class="kpi-l">' + esc(lbl) + '</div><div class="kpi-v">' + esc(d.v) + (d.u ? ' <span class="kpi-u">' + esc(d.u) + '</span>' : '') + '</div></div>';
         }).join('');

@@ -210,9 +210,9 @@ module.exports = [
       const cur = c.current();
       near(assert, cur.vals.tank_gas, ref, 1e-3, 'Tank gas KPI (float32 readings)');
       assert.strictEqual(cur.q.tank_gas, 'good'); assert.match(cur.src.tank_gas, /surge tank orifice \(AGA-3\)/);
-      assert.match(app.el('wos_kpis').textContent, /Tank gas \(orifice\)268\.\d Mscf\/d/, 'KPI shows the rate: ' + app.el('wos_kpis').textContent.slice(-120));
+      assert.match(app.el('wos_kpis').textContent, /Tank gas \(orifice\)268,5\d\d scf\/d/, 'KPI shows the rate: ' + app.el('wos_kpis').textContent.slice(-120));
       const res = app.el('wos_orf_res').textContent;
-      assert.match(res, /Gas rate268\.\d+ Mscf\/d/, 'card rate: ' + res);
+      assert.match(res, /Gas rate268,5\d\d scf\/d/, 'card rate: ' + res);
       assert.match(res, /Beta \(d ÷ D\)0\.484/); assert.match(res, /\(STD\)/);
       const d = M.station().derived();
       near(assert, d.CALC_ORF_GAS_RATE.v, ref, 1e-3, 'derived'); assert.ok(d.CALC_ORF_GAS_CUM.v > 0, 'cumulative after polls');
@@ -283,8 +283,8 @@ module.exports = [
       const tile = app.find('#wos_viewer [data-calc="calc:CALC_ORF_GAS_RATE"]');
       assert.ok(tile, 'computed tile');
       assert.strictEqual(app.findAll('#wos_viewer .wosv-tile').length, 7, 'six tags + one computed');
-      assert.match(tile.textContent, /Surge tank gas/); assert.match(tile.querySelector('.wosv-num').textContent, /^268\.\d/);
-      assert.strictEqual(tile.querySelector('.wosv-u').textContent, 'Mscf/d');
+      assert.match(tile.textContent, /Surge tank gas/); assert.match(tile.querySelector('.wosv-num').textContent, /^268,5\d\d$/);   // 5.6.8: scf/d by default
+      assert.strictEqual(tile.querySelector('.wosv-u').textContent, 'scf/d');   // 5.6.8 default
       W.WTS_wellosExt.viewer.close(true);
       // Total GOR: fed when gas / oil rates are linked (here: two extra tags on the same slave)
       const cfg = M.getConfig(), dev = cfg.devices[0].id;

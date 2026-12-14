@@ -28,6 +28,9 @@ function pad(x) { return x < 10 ? '0' + x : '' + x; }
 function hm(t) { if (!isNum(t)) return '—'; var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 // uv(v, WTS_units category | null, imperial unit) → {t, u}; the metric value through WTS_units.format
 function uv(v, cat, imp) {
+    // 5.6.8: the gas rate in imperial follows the owner's display unit (scf/d by default; WTS_liveSpread.gasRateDisp)
+    var GL = G.WTS_liveSpread;
+    if (cat === 'gasRateSmall' && imp === 'Mscf/d' && !metric() && GL && typeof GL.gasRateDisp === 'function') { var gd = GL.gasRateDisp(v); return { t: gd.t, u: gd.u }; }
     var U = G.WTS_units;
     if (cat && metric() && U && U.CATEGORIES && U.CATEGORIES[cat] && typeof U.format === 'function') {
         var lab = U.CATEGORIES[cat].metric.label;
@@ -38,7 +41,7 @@ function uv(v, cat, imp) {
 }
 function uvs(v, cat, imp) { var x = uv(v, cat, imp); return x.t + (x.u && x.t !== '—' ? ' ' + x.u : ''); }
 // cumulative gas: Mscf, metric 10³ Sm³ (gasVolume of WTS_units is MMSCF-based)
-function cumTxt(mscf) { return metric() ? uvs(isNum(mscf) ? mscf / 1000 : null, 'gasVolume', 'MMscf') : (isNum(mscf) ? fmt(mscf) + ' Mscf' : '—'); }
+function cumTxt(mscf) { var GL = G.WTS_liveSpread; if (!metric() && GL && typeof GL.gasCumDisp === 'function') { var gd = GL.gasCumDisp(mscf); return isNum(mscf) ? gd.t + ' ' + gd.u : '—'; } return metric() ? uvs(isNum(mscf) ? mscf / 1000 : null, 'gasVolume', 'MMscf') : (isNum(mscf) ? fmt(mscf) + ' Mscf' : '—'); }
 function durTxt(ms) { var m = Math.max(0, Math.round((ms || 0) / 60000)); return m >= 60 ? (m / 60).toFixed(1).replace('.', M.fmtLive && M.fmtLive(1.5).indexOf(',') >= 0 ? ',' : '.') + ' h' : m + ' min'; }
 
 // ─── per-session series of the calculated values (filled on each poll of 63) ───

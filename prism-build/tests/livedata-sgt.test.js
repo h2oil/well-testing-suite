@@ -368,7 +368,7 @@ module.exports = [
       const notes = W.WTS_audit.list({ kind: 'note' });
       assert.strictEqual(notes.length, n0 + 1, 'one audit note'); assert.match(notes[notes.length - 1].text, /^Gas skid: bore 1\.50 in, pipe ID 3\.07 in, SG 0\.7/);
       await pump(app, 3);
-      assert.match(app.el('wos_kpis').textContent, /Gas rate \(skid\)\d[\d.]* Mscf\/d/, 'a gas rate');
+      assert.match(app.el('wos_kpis').textContent, /Gas rate \(skid\)\d[\d,.]* scf\/d/, 'a gas rate');
       // CSV: tag columns, then the CALC_* columns appended in order
       app.click(app.find('[data-act="logstart"]')); await pump(app, 2);
       const head = c.csvText().split('\r\n')[0];

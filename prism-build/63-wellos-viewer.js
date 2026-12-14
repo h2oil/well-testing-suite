@@ -594,6 +594,7 @@ function cumText(mscf) {
     var U = G.WTS_units, met = false; try { met = !!(U && U.getSystem && U.getSystem() === 'metric'); } catch (e) { met = false; }
     if (!isNum(mscf)) return '—';
     if (met && U && typeof U.format === 'function') { try { var f = U.format(mscf / 1000, 'gasVolume'); if (f && isNum(+f.value)) return fmt(+f.value) + ' ' + f.label; } catch (e2) {} }
+    var GL = G.WTS_liveSpread; if (GL && typeof GL.gasCumDisp === 'function') { var gd = GL.gasCumDisp(mscf); return gd.t + ' ' + gd.u; }   // 5.6.8: scf by default
     return fmt(mscf) + ' Mscf';
 }
 function renderMod(T, S, cfg, vals, cts, withSpark, now) {
@@ -635,7 +636,7 @@ function renderMod(T, S, cfg, vals, cts, withSpark, now) {
     } else if (m.type === 'orifice') {
         var X = G.WTS_wellosExt && G.WTS_wellosExt.orifice, w = null; try { w = X && typeof X.view === 'function' ? X.view(S) : null; } catch (e1) { w = null; }
         var c = cts.filter(function (x) { return /ORF/.test(x.id); })[0], r = w && w.r ? w.r : {};
-        setText(e.querySelector('.wosv-num'), c ? c.v : '—'); setText(e.querySelector('.wosv-u'), c ? c.u : 'Mscf/d');
+        setText(e.querySelector('.wosv-num'), c ? c.v : '—'); setText(e.querySelector('.wosv-u'), c ? c.u : (G.WTS_liveSpread && G.WTS_liveSpread.gasRateDisp ? G.WTS_liveSpread.gasRateDisp(null).u : 'Mscf/d'));
         var oft = !w || !w.linked ? 'STD not linked' : !w.entry ? 'no orifice entry' : c ? c.ft || '' : '';
         setText(e.querySelector('.wosv-o1'), 'Σ ' + cumText(w && w.cum ? w.cum.mscf : null) + (isNum(r.beta) && !/β/.test(oft) ? ' · β ' + fmt(+r.beta.toFixed(3)) : ''));
         setText(ft, oft);

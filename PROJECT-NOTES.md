@@ -7,6 +7,16 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 
 
 
+
+## 2026-12-14 — v5.6.8 "Gas rate in scf/d" (both platforms)
+
+- Owner: "default units for gas should be in scf/d not Mscf/d". The surge tank orifice rate (5.6.6), the low gas skid rate (5.6.1), the
+  Tank gas (orifice) tile, the Spread views and the Viewer show gas in scf/d and totals in scf in Imperial (61-modbus-surge gasUnit /
+  setGasUnit / gasRateDisp / gasCumDisp; device pref wtspref_gas_rate_unit scfd | mscfd | mmscfd; buttons on the orifice card).
+  Engines, historian / CSV columns (Mscf/d, Mscf) and Metric are unchanged; the rest of the app keeps its gas units (MMSCFD).
+- Tests: livedata-gu568 GU1 / GU2; orf566 / v567 / sgt display expectations moved to scf/d (deliberate).
+- Help: wellos reviewedSrc restamped; releasenotes shots re-taken (images 8,203,836 B). Versions 5.6.8.
+
 ## 2026-12-13 — v5.6.7 "Spread schematic and custom Viewer" (both platforms)
 
 Owner requests: (A) "make sure the pipework routing looks correct — should be the same as I said for WellOS, the flow" (with the plain

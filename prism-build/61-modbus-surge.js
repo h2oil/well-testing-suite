@@ -706,7 +706,27 @@ var ORIFICE = {
     last: function () { return ORF_LAST ? clone(ORF_LAST) : null; }
 };
 
+// ─── 5.6.8: display unit of the surge tank / skid gas rate (imperial) ───────
+// The engines stay in Mscf/d (and Mscf cumulative); the owner's default display is scf/d (scf). Device preference
+// wtspref_gas_rate_unit: 'scfd' (default) | 'mscfd' | 'mmscfd'. Metric is untouched (the callers keep their metric path).
+var GU_KEY = 'wtspref_gas_rate_unit';
+var GU = { scfd: { u: 'scf/d', cu: 'scf', k: 1000, dp: 0 }, mscfd: { u: 'Mscf/d', cu: 'Mscf', k: 1, dp: null }, mmscfd: { u: 'MMscf/d', cu: 'MMscf', k: 0.001, dp: 4 } };
+function gasUnit() { var s = ls(), v = null; try { v = s ? s.getItem(GU_KEY) : null; } catch (e) { v = null; } return GU[v] ? v : 'scfd'; }
+function setGasUnit(k) { if (!GU[k]) return false; M.lsWrite(GU_KEY, k); return true; }
+function gasNum(x, dp) {
+    if (!isNum(x)) return '—';
+    if (dp == null) return M.fmtLive ? M.fmtLive(x) : String(x);
+    var NF = G.WTS_numFormat, dc = false; try { dc = !!(NF && NF.decimalComma && NF.decimalComma()); } catch (e) { dc = false; }
+    var t = x.toFixed(dp), parts = t.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, dc ? ' ' : ',');
+    return parts.join(dc ? ',' : '.');
+}
+// gasRateDisp(mscfd) → {t, u} in the chosen unit; gasCumDisp(mscf) → {t, u}
+function gasRateDisp(mscfd) { var g = GU[gasUnit()]; return { t: isNum(mscfd) ? gasNum(mscfd * g.k, g.dp) : '—', u: g.u, v: isNum(mscfd) ? mscfd * g.k : null }; }
+function gasCumDisp(mscf) { var g = GU[gasUnit()]; return { t: isNum(mscf) ? gasNum(mscf * g.k, g.dp) : '—', u: g.cu, v: isNum(mscf) ? mscf * g.k : null }; }
+
 G.WTS_liveSpread = {
+    gasUnit: gasUnit, setGasUnit: setGasUnit, gasRateDisp: gasRateDisp, gasCumDisp: gasCumDisp, GAS_UNITS: GU, GAS_UNIT_KEY: GU_KEY,
     VERSION: '1.0.0', KEY: KEY, KIND: KIND, TEMPLATES: TEMPLATES, TEMPLATE_KEYS: ['surgeGauge', ST_KIND], ROLES: ROLE, CALC: CALC.map(function (c) { return { name: c[0], label: c[1], unit: c[2] }; }),
     GAP_MS: GAP_MS, holdMs: holdMs, FILL_WINDOW_MS: FILL_WIN_MS, INH2O_PER_PSI: INH2O_PSI,
     build: build, apply: apply, undo: undo, get: get, bind: bind, unbind: unbind, saveSkid: saveSkid, saveGauge: saveGauge,
