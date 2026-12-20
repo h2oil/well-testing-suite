@@ -33,6 +33,8 @@
 //        bor / reach, onSeat (the ball touches the seat face) and reg (info defaults).
 //   SY14 primitives, drawing: every shape primitive draws a well-formed fragment inside its box at four sizes without a rescue, with
 //        palette colours only — the contract the second symbol file builds on.
+//   SY15 seeded fuzz: 15,000 random valid boxes (any radii with rc > ro > ri >= 0, heights from minH to 30 × minH, states, entered radii,
+//        options, stroke widths) — every fragment well-formed, inside its box, without a rescue.
 'use strict';
 
 const fs = require('fs');
@@ -690,6 +692,27 @@ module.exports = [
       assert.ok(P.wrap(c, 12, 20, 0, 1e5, { pitch: 3 }).length < 12000 && P.mesh(c, 12, 20, 0, 1e5).length < 30000 && P.slots(c, 12, 0, 1e5).length < 30000 && P.holes(c, 12, 0, 1e5).length < 30000, 'repeated patterns are capped');
       const sp = read(P.spring(c, 95, 105, 10, 50)).els[0].pts; assert.ok(sp[0][0] === 95 && sp[1][0] === 105 && sp[0][1] === 10 && sp[sp.length - 1][1] === 50, 'spring with flat end turns');
       assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+    }
+  },
+  {
+    name: 'SY15 seeded fuzz over valid boxes: well-formed, inside the box, no rescue',
+    wp: WP, opts: false, timeoutMs: 240000,
+    run(app, assert) {
+      const D = draw(), d = D.prim.diag, keys = Object.keys(D.symbols), fails = [];
+      let seed = 20260412; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+      for (let i = 0; i < 15000 && fails.length < 12; i++) {
+        const k = keys[Math.floor(rnd() * keys.length)], f = info(D, k), ro = 3 + rnd() * 37, ri = rnd() < 0.1 ? 0 : ro * (0.2 + 0.75 * rnd());
+        const rc = ro + (rnd() < 0.15 ? 0.5 + rnd() * 2 : ro * (0.2 + rnd() * 4)), h = f.minH * (rnd() < 0.3 ? 1 + rnd() : 1 + rnd() * 29);
+        const g = { cx: rnd() * 500, y0: rnd() * 300, ro, ri, rc, state: STATES[Math.floor(rnd() * 7)], sw: rnd() < 0.2 ? 0.5 + rnd() * 2 : 1, theme: rnd() < 0.5 ? 'paper' : 'dark', opts: {} };
+        g.y1 = g.y0 + h;
+        if (rnd() < 0.3) g.rt = ro * (0.9 + rnd() * 2.5); if (rnd() < 0.3) g.rb = ri * (0.3 + rnd() * 1.5); if (rnd() < 0.3) g.opts.side = 'L';
+        if (rnd() < 0.2) g.opts.roBelow = ro * (0.4 + rnd() * 1.6); if (rnd() < 0.1) g.opts.style = 'mule'; if (rnd() < 0.1) g.opts.dir = 'down'; if (rnd() < 0.1) g.opts.joint = 6 + rnd() * 60;
+        const before = snap(d), s = D.symbols[k](g), R = read(s), tag = k + ' ' + JSON.stringify(g);
+        if (R.err.length) fails.push(tag + ': ' + R.err.slice(0, 2).join('; '));
+        else { const out = inBox(R, { cx: g.cx, y0: g.y0, y1: g.y1, lim: limOf(D, k, g) }, 1e-9); if (out.length) fails.push(tag + ': ' + out.join('; ')); }
+        if (snap(d) !== before) fails.push(tag + ': rescued ' + (d.error || ''));
+      }
+      assert.strictEqual(fails.length, 0, fails.slice(0, 6).join('\n  '));
     }
   },
   {

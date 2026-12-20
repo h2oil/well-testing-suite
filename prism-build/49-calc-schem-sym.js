@@ -1100,7 +1100,7 @@
     });
 
     reg('glm', { minH: 32, sym: 'asym' }, function (c) {
-        var sd = c.side, x = sideX(c), h = c.hn, W = c.w, ro = c.ro, g = clamp(W * 0.06, 0.6, 2), r0 = ro + g, r1 = Math.min(ro + W * 0.9, r0 + clamp(W * 0.3, 2, 0.8 * ro)), s;
+        var sd = c.side, x = sideX(c), h = c.hn, W = c.w, ro = c.ro, g = Math.min(W * 0.2, clamp(W * 0.06, 0.6, 2)), r0 = ro + g, r1 = Math.min(ro + W * 0.9, r0 + clamp(W * 0.3, 2, 0.8 * ro)), s;
         var L = stack(c.y0, c.y1, [['a', 2, h * 0.14, 1], ['l1', 2, h * 0.09, 0], ['v', 12, h * 0.5, 0], ['l2', 2.5, h * 0.13, 0], ['b', 2, h * 0.14, 1]]);
         s = pipe(c, c.y0, c.y1, { fill: 'tool', edge: 'toolEdge' });
         // the valve strapped outside between two lugs; it works into the tubing through the lower one
@@ -1243,7 +1243,7 @@
 
     // ── monitoring ──
     reg('gauge', { minH: 30, sym: 'asym' }, function (c) {
-        var sd = c.side, x = sideX(c), h = c.hn, W = c.w, ro = c.ro, g = clamp(W * 0.05, 0.5, 1.5), r0 = ro + g, r1 = Math.min(ro + W * 0.9, r0 + clamp(W * 0.2, 1.8, 0.55 * ro)), xm = (r0 + r1) / 2, s;
+        var sd = c.side, x = sideX(c), h = c.hn, W = c.w, ro = c.ro, g = Math.min(W * 0.2, clamp(W * 0.05, 0.5, 1.5)), r0 = ro + g, r1 = Math.min(ro + W * 0.9, r0 + clamp(W * 0.2, 1.8, 0.55 * ro)), xm = (r0 + r1) / 2, s;
         var L = stack(c.y0, c.y1, [['a', 2, h * 0.16, 1], ['l1', 1.5, h * 0.07, 0], ['gg', 14, h * 0.52, 0], ['l2', 2.2, h * 0.1, 0], ['b', 2, h * 0.15, 1]]);
         s = pipe(c, c.y0, c.y1, { fill: 'tool', edge: 'toolEdge' });
         s += rect(c, x(ro), L.l1.a, x(r1), L.l1.b, 'tool', 'toolEdge', c.th) + rect(c, x(ro), L.l2.a, x(r1), L.l2.b, 'tool', 'toolEdge', c.th);     // cradle
