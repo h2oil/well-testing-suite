@@ -28,6 +28,11 @@
 //        keys / cols / sizes are honoured, SYMBOL_KEYS orders it, a wide key gets a wider cell, a key that throws does not break it.
 //   SY12 house rules for the source files: LF only, no closing script tag, no web address, no banned name, no storage method name, no
 //        timer / clock / random / document use, one module IIFE and one self-test block.
+//   SY13 primitives, numbers and layout: n / clamp / lerp, the box clamp of the path builder (H / V shorthand, inward rounding, the
+//        counters), rect / circle / poly at the box edge, rep (count cap, bad pitch) and stack (natural, shrunk, stretched), ctx / rad /
+//        bor / reach, onSeat (the ball touches the seat face) and reg (info defaults).
+//   SY14 primitives, drawing: every shape primitive draws a well-formed fragment inside its box at four sizes without a rescue, with
+//        palette colours only — the contract the second symbol file builds on.
 'use strict';
 
 const fs = require('fs');
@@ -549,6 +554,143 @@ module.exports = [
       // the string end flags keep a pipe stub away
       const stubs = (k) => (D.gallery('dark', { keys: [k], sizes: [{ name: 'a', ro: 6, ri: 4.3, rc: 18, k: 1 }] }).length);
       assert.ok(stubs('bullplug') > 0 && D.symbolInfo.bullplug.end === 'bot' && D.symbolInfo.hanger_tbg.end === 'top' && D.symbolInfo.bridgeplug.end === 'both');
+    }
+  },
+  {
+    name: 'SY13 primitives: numbers, the box clamp, repetition, layout, context and registration',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = load({}).WTS_schem_draw, P = D.prim, d = P.diag;
+      // numbers
+      assert.strictEqual(P.n(1.006), '1.01'); assert.strictEqual(P.n(1.004), '1'); assert.strictEqual(P.n(-0.004), '0'); assert.strictEqual(P.n(12), '12'); assert.strictEqual(P.n(3.10), '3.1'); assert.strictEqual(P.n(-7.256), '-7.26');
+      const nf = d.nonFinite; assert.strictEqual(P.n(NaN), '0'); assert.strictEqual(P.n(Infinity), '0'); assert.strictEqual(P.n('5'), '0'); assert.strictEqual(d.nonFinite, nf + 3); d.nonFinite = nf;
+      assert.strictEqual(P.clamp(5, 0, 3), 3); assert.strictEqual(P.clamp(-1, 0, 3), 0); assert.strictEqual(P.clamp(2, 4, 1), 4, 'the lower bound wins'); assert.strictEqual(P.lerp(2, 6, 0.25), 3);
+      // the path builder: absolute commands, H / V shorthand, repeated points dropped, Z returns to the start
+      const c = P.ctx({ cx: 100, y0: 10, y1: 50, ro: 6, ri: 4, rc: 18 });
+      assert.strictEqual(P.pathD(c).M(90, 20).L(95, 20).L(95, 30).L(95, 30).L(97.123, 31.987).Z().L(90, 25).d(), 'M90 20H95V30L97.12 31.99ZV25');
+      assert.strictEqual(P.pathD(c).M(90, 20).Q(91, 21, 92, 22).C(93, 23, 94, 24, 95, 25).d(), 'M90 20Q91 21 92 22C93 23 94 24 95 25');
+      assert.strictEqual(P.pathD(c).poly([[90, 20], [95, 20], [95, 30]], true).d(), 'M90 20H95V30Z'); assert.strictEqual(P.pathD(c).d(), '');
+      // the box clamp: a point outside is pulled onto the edge and counted; float noise at the edge is not
+      let k = d.clamp;
+      assert.strictEqual(P.pathD(c).M(60, 0).L(140, 90).d(), 'M82 10L118 50'); assert.strictEqual(d.clamp, k + 4);
+      assert.strictEqual(P.pathD(c).M(82 - 1e-9, 10).L(118 + 1e-9, 50).d(), 'M82 10L118 50'); assert.strictEqual(d.clamp, k + 4, 'no count for float noise');
+      k = d.nonFinite; assert.strictEqual(P.pathD(c).M(NaN, Infinity).d(), 'M100 10'); assert.strictEqual(d.nonFinite, k + 2);
+      d.clamp = 0; d.nonFinite = 0;
+      // rounding goes inwards when the edge itself has more than 2 decimals
+      const c2 = P.ctx({ cx: 100.337, y0: 10.004, y1: 50.006, ro: 6, ri: 4, rc: 18 });
+      assert.strictEqual(P.pathD(c2).M(c2.cx - 18, c2.y0).L(c2.cx + 18, c2.y1).d(), 'M82.34 10.01L118.33 50'); assert.strictEqual(d.clamp, 0);
+      assert.ok(/ x="82\.34" y="10\.01" width="35\.99" height="39\.99"/.test(P.rect(c2, c2.cx - 18, c2.y0, c2.cx + 18, c2.y1, 'tool', 'none')));
+      assert.strictEqual(P.rect(c, 90, 20, 90, 30, 'tool', 'none'), '', 'a rect without area is not drawn'); assert.strictEqual(P.rect(c, 90, 20, 95, 20.001, 'tool', 'none'), '');
+      assert.ok(/<rect x="90" y="20" width="5" height="10" fill="#[0-9a-f]{6}" stroke="none"\/>/.test(P.rect(c, 95, 30, 90, 20, 'tool', 'none')), 'corners in any order');
+      assert.ok(/ r="2"/.test(P.circle(c, 116, 30, 5, 'accent', 'ink')) && /stroke-width="1"/.test(P.circle(c, 116, 30, 5, 'accent', 'ink')), 'a circle shrinks to stay inside');
+      assert.strictEqual(P.circle(c, 118, 30, 5, 'accent', 'ink'), ''); assert.strictEqual(P.poly(c, [[90, 20], [95, 20]], 'tool', 'none'), '', 'a polygon needs three points');
+      assert.ok(/stroke-linejoin="round"/.test(P.path(c, 'M90 20L95 30', 'none', 'ink')) && !/stroke-width/.test(P.path(c, 'M90 20L95 30', 'tool', 'none')), 'round joins on stroked paths, no width without a stroke');
+      assert.strictEqual(P.path(c, P.pathD(c), 'tool', 'none'), '', 'an empty path is not drawn');
+      assert.strictEqual(P.col(c, 'none'), 'none'); assert.strictEqual(P.col(c, ''), 'none'); assert.strictEqual(P.col(c, 'tool'), P.PAL.dark.tool);
+      k = d.colour; assert.strictEqual(P.col(c, '#ff0000'), P.PAL.dark.ink, 'only palette keys are colours'); assert.strictEqual(d.colour, k + 1); d.colour = k;
+      // rep: centres of equal cells, at least one, never more than the cap, never a loop
+      assert.deepStrictEqual(Array.from(P.rep(0, 10, 2.5)), [1.25, 3.75, 6.25, 8.75]); assert.deepStrictEqual(Array.from(P.rep(0, 10, 100)), [5]);
+      assert.strictEqual(P.rep(0, 1e6, 1).length, 160); assert.strictEqual(P.rep(0, 1e6, 1, { max: 7 }).length, 7); assert.strictEqual(P.rep(0, 10, 0).length, 1); assert.strictEqual(P.rep(0, 10, NaN).length, 1);
+      assert.strictEqual(P.rep(0, 10, -3, { min: 3 }).length, 3); assert.strictEqual(P.rep(10, 10, 1).length, 0); assert.strictEqual(P.rep(10, 0, 1).length, 0); assert.strictEqual(P.rep(0, Infinity, 1).length, 0);
+      // stack: natural heights with the spare to the flex parts; shrinks towards the minima; below them in proportion
+      const parts = [['a', 2, 4, 1], ['b', 6, 10, 0], ['c', 2, 6, 3]];
+      let L = P.stack(100, 140, parts); assert.deepStrictEqual([L.a.h, L.b.h, L.c.h], [9, 10, 21]); assert.deepStrictEqual([L.a.a, L.a.b, L.b.b, L.c.b], [100, 109, 119, 140]);
+      L = P.stack(0, 20, parts); assert.deepStrictEqual([L.a.h, L.b.h, L.c.h], [4, 10, 6]);
+      L = P.stack(0, 15, parts); assert.deepStrictEqual([L.a.h, L.b.h, L.c.h], [3, 8, 4]);
+      L = P.stack(0, 5, parts); assert.deepStrictEqual([L.a.h, L.b.h, L.c.h], [1, 3, 1]);
+      L = P.stack(0, 0, parts); assert.strictEqual(L.a.h + L.b.h + L.c.h, 0);
+      L = P.stack(0, 40, [['a', 1, 4, 0], ['b', 1, 6, 0]]); assert.deepStrictEqual([L.a.h, L.b.h], [16, 24], 'without a flex part the whole stack scales');
+      // ctx: what a symbol reads
+      const cc = P.ctx({ cx: 5, y0: 40, y1: 10, ro: 6, ri: 4, rc: 18, rt: 9, rb: 3, sw: 2, state: 'open', theme: 'paper', uid: 'a b"c', opts: { side: 'L', roBelow: 4, riBelow: 3 } }, { minH: 20, wide: true });
+      assert.deepStrictEqual([cc.y0, cc.y1, cc.h, cc.w, cc.t, cc.rt, cc.rb, cc.sw, cc.state, cc.theme, cc.side, cc.uid, cc.ro2, cc.ri2, cc.lim, cc.xa, cc.xb, cc.wide], [10, 40, 30, 12, 2, 9, 3, 2, 'open', 'paper', -1, 'abc', 4, 3, 57.6, -52.6, 62.6, true]);
+      assert.ok(cc.th < cc.sw && cc.hv > cc.sw && cc.u === 2 && cc.pal.tool === P.PAL.paper.tool && cc.hn === 30);
+      assert.strictEqual(P.ctx({ cx: 0, y0: 0, y1: 500, ro: 6, ri: 4, rc: 18 }, { minH: 20 }).hn, 34, 'natural height: 1.7 × minH at the small radial scale');
+      assert.strictEqual(P.ctx({ cx: 0, y0: 0, y1: 500, ro: 12, ri: 9, rc: 34 }, { minH: 20 }).hn, 68, 'and in proportion to the pipe radius');
+      const c0 = P.ctx({});
+      assert.ok(c0.side === 1 && c0.state === '' && c0.rt === null && c0.rb === null && c0.ro2 === null && c0.sw === 1 && c0.theme === 'dark' && c0.uid === '');
+      // rad / rad0 / bor / reach
+      const cm = P.ctx({ cx: 0, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34 });
+      assert.strictEqual(P.rad(cm, 0.25, 1, 0.5), 17.5); assert.strictEqual(P.rad(cm, 0.5, 1, 0.3), 15.6, 'capped by the pipe radius'); assert.strictEqual(P.rad(cm, 0.01, 2, 1), 14, 'at least the minimum');
+      assert.ok(Math.abs(P.rad(cm, 5, 1, 9) - (12 + 22 * 0.86)) < 1e-9, 'a body stays off the wall');
+      const ce = P.ctx({ cx: 0, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34, rt: 20, rb: 5 });
+      assert.strictEqual(P.rad(ce, 0.25, 1, 0.5), 20); assert.strictEqual(P.rad0(ce, 0.25, 1, 0.5), 17.5, 'rad0 never reads the entered radius'); assert.strictEqual(P.bor(ce, 20), 5); assert.strictEqual(P.bor(cm, 17.5), 9);
+      assert.strictEqual(P.bor(cm, 17.5, 0.5), 4.5); assert.strictEqual(P.bor(P.ctx({ cx: 0, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34, rb: 99 }), 16), 14.4, 'a bore stays inside its body');
+      assert.strictEqual(P.reach(cm), 34); assert.strictEqual(P.reach(P.ctx({ cx: 0, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34, state: 'unset' })), 23);
+      assert.strictEqual(P.reach(P.ctx({ cx: 0, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34, state: 'unset', rt: 28 })), 28, 'an unset tool is drawn at its entered radius');
+      // onSeat: the ball rests on the tapered face (distance from its centre to the face = its radius)
+      const r = 9, rh = 4, ya = 100, t = 4, rb = 5, yc = P.onSeat(r, rh, ya, t, rb), len = Math.hypot(r - rh, t);
+      assert.ok(Math.abs(Math.abs((0 - r) * t - (yc - ya) * (rh - r)) / len - rb) < 1e-9 && yc < ya + t, 'ball centre ' + yc);
+      assert.strictEqual(P.onSeat(4, 4, 100, 3, 2), 100, 'no seat, no drop');
+      // sideX and mirror
+      assert.strictEqual(P.sideX(P.ctx({ cx: 50, opts: { side: 'L' } }))(7), 43); assert.strictEqual(P.sideX(P.ctx({ cx: 50 }))(7), 57); assert.strictEqual(P.mirror((sd) => (sd > 0 ? 'R' : 'L')), 'RL');
+      // reg: info is normalised, the symbol is returned and registered, the draw function gets the context
+      let seen = null;
+      const f = P.reg('zz_reg', { minH: -5, seals: 1, sym: 'weird', states: ['open', 'closed'], end: 'sideways', extra: 1 }, (cx) => { seen = cx; return P.pipe(cx, cx.y0, cx.y1); }, { fill: 'steel' });
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(D.symbolInfo.zz_reg)), { minH: 16, seals: true, wide: false, sym: 'mirror', states: ['open', 'closed'] });
+      assert.ok(f === D.symbols.zz_reg && f({ cx: 0, y0: 0, y1: 30, ro: 6, ri: 4, rc: 18 }).indexOf('<rect') === 0 && seen && seen.h === 30 && seen.hn === 16 * 1.7);
+      assert.strictEqual(read(f({ cx: 0, y0: 0, y1: 2, ro: 6, ri: 4, rc: 18 })).err.length, 0, 'below the collapse height the draw function is not called');
+      assert.strictEqual(d.clamp + d.nonFinite + d.fallback + d.colour, 0);
+    }
+  },
+  {
+    name: 'SY14 primitives: every shape primitive draws inside its box at four sizes, palette colours only, no rescue',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), P = D.prim, d = P.diag, fails = [], allowed = new Set(Object.values(SENTINEL).concat(['none']));
+      const sizes = [{ ro: 6, ri: 4.3, rc: 18, h: 40 }, { ro: 12, ri: 9, rc: 34, h: 80 }, { ro: 30, ri: 23, rc: 90, h: 400 }, { ro: 12, ri: 9, rc: 13, h: 60 }];
+      sizes.forEach((z, zi) => {
+        const g = { cx: 200.5, y0: 30.25, y1: 30.25 + z.h, ro: z.ro, ri: z.ri, rc: z.rc, pal: SENTINEL }, c = P.ctx(g), cx = c.cx, a = c.y0 + z.h * 0.2, b = c.y1 - z.h * 0.2, R = P.rad(c, 0.26, 1.5, 0.45), ym = (a + b) / 2;
+        const draws = {
+          band: () => P.band(c, c.ro, c.rc, a, b, 'tool', 'toolEdge'), bandSolid: () => P.band(c, 0, c.ro, a, b, 'tool', 'none'), bore: () => P.bore(c, c.ri, c.y0, c.y1),
+          pipe: () => P.pipe(c, c.y0, c.y1), pipeTool: () => P.pipe(c, a, b, { fill: 'tool', edge: 'toolEdge', bore: false, ro: R, ri: c.ri * 0.5 }),
+          shape: () => P.shape(c, [[c.ro, c.y0], [R, a], [R, b], [c.ro, c.y1]], [[c.ri, c.y0], [c.ri * 0.6, ym], [c.ri, c.y1]], 'tool', 'toolEdge'),
+          shapeSolid: () => P.shape(c, [[c.ro, a], [R, ym], [c.ro, b]], null, 'tool', 'toolEdge'), shapeCaps: () => P.shape(c, [[R, c.y0], [R, c.y1]], c.ri, 'tool', 'toolEdge', c.sw, { capTop: true, capBot: true, bore: 'hatch' }),
+          body: () => P.body(c, c.y0, c.y1, R, P.bor(c, R)), bodyOpts: () => P.body(c, a, b, R, c.ri * 0.5, { rTop: R, rBot: c.ri + 0.5, riTop: 0, riBot: c.ri, fill: 'steel', edge: 'steelEdge', slope: 0.4, chMax: 0.1 }),
+          taper: () => P.taper(c, a, b, c.ro, c.ri, c.rc, c.ro), swell: () => P.swell(c, c.ro, c.rc, a, b, 0.2, 'rubber', 'line', c.th), swellFlat: () => P.swell(c, c.ro, c.rc, a, b, 0, 'rubber', 'none'),
+          shoulderUp: () => P.shoulder(c, c.ro, c.rc, a, b, 1, 'tool', 'toolEdge'), shoulderDn: () => P.shoulder(c, c.ro, c.rc, a, b, -1, 'tool', 'toolEdge'),
+          element: () => P.element(c, c.ro, c.rc, a, b), element1: () => P.element(c, c.ro, c.rc, a, a + 4, { n: 1, rings: false }), slipsUp: () => P.slips(c, c.ro, c.rc, a, ym, 1), slipsDn: () => P.slips(c, c.ro, c.rc, ym, b, -1, { cone: false, fill: 'steel' }),
+          ports: () => P.ports(c, c.ri, R, [a, ym, b], 3), portsEdge: () => P.ports(c, c.ri, c.rc, [c.y0, c.y1], 6, { fill: 'accent', edge: 'ink' }), ports1: () => P.ports1(c, -1, c.ri, R, [ym], 3, 'steelEdge'),
+          slots: () => P.slots(c, c.ro, a, b), holes: () => P.holes(c, c.ro * 0.8, a, b), wrap: () => P.wrap(c, c.ro, c.rc, a, b), wrapFull: () => P.wrap(c, 0, c.ro, a, b, { pitch: 3, stroke: 'line' }),
+          mesh: () => P.mesh(c, c.ro, c.rc, a, b), meshFull: () => P.mesh(c, 0, c.rc, c.y0, c.y1), hatch: () => P.hatch(c, cx - c.rc, cx + c.rc, c.y0, c.y1), hatchBack: () => P.hatch(c, cx + c.rc, cx - c.ro, a, b, { dir: -1, pitch: 2.5 }),
+          hatchInto: () => P.path(c, P.hatchInto(P.pathD(c), cx - c.ro, cx + c.ro, a, b, 3, 1, 50), 'none', 'hatch', c.th),
+          spring: () => P.spring(c, cx - c.ri, cx + c.ri, a, b), flapperClosed: () => P.flapper(c, c.ri, ym, 1, { pos: 'closed' }), flapperOpen: () => P.flapper(c, c.ri, a, -1, { pos: 'open', len: b - a }), flapperHalf: () => P.flapper(c, c.ri, a, 1, { pos: 'half', len: b - a }),
+          ball: () => P.ball(c, cx, ym, c.ri * 0.7), ballvOpen: () => P.ballv(c, c.ri, ym, true), ballvShut: () => P.ballv(c, c.ri, ym, false), seatUp: () => P.seat(c, c.ri, c.ri * 0.4, a, ym, 1), seatDn: () => P.seat(c, c.ri, c.ri * 0.4, ym, b, -1, 'accent', 'ink'),
+          capsule: () => P.capsule(c, cx + c.ro, cx + c.rc, a, b, 'accent', 'ink', c.th), capsuleWide: () => P.capsule(c, cx - c.rc, cx + c.rc, ym - 2, ym + 2, 'ring', 'ink', c.th),
+          pocket: () => P.pocket(c, 1, P.rad(c, 0.55, 3, 1.1), a, b).s, pocketLeft: () => P.pocket(c, -1, P.rad(c, 0.55, 3, 1.1), c.y0, c.y1, { open: 0.5, fill: 'steel', edge: 'steelEdge' }).s,
+          tick: () => P.tick(c, c.ri, R, ym), arrowDn: () => P.arrow(c, cx, a, b), arrowUp: () => P.arrow(c, cx, b, a, 'ink', c.hv), ctl: () => P.ctl(c, 1, R, a), ctlBare: () => P.ctl(c, -1, R, c.y0 + 0.5, true),
+          floatValve: () => P.floatValve(c, c.ri, a, b), sealBands: () => P.sealBands(c, c.ro, R, a, b), sealOne: () => P.sealBands(c, c.ro, R, a, a + 5, 1), nipple: () => P.nippleBody(c).s, nogo: () => P.nippleBody(c, { nogo: true }).s,
+          innerSleeve: () => P.innerSleeve(c, c.ri, a, b).s, seatSleeve: () => P.seatSleeve(c, c.ri, a, b, true), seatSleeveEmpty: () => P.seatSleeve(c, c.ri, a, b, false), espBody: () => P.espBody(c).s,
+          jacket: () => P.jacket(c, (ya, yb, Rj) => P.wrap(c, c.ro, Rj, ya, yb)), collapsed: () => P.collapsed(c, { seals: true }, {}), collapsedSteel: () => P.collapsed(c, { seals: false }, { fill: 'steel' }), collapsedShut: () => P.collapsed(c, { seals: false }, { closed: true }),
+          line: () => P.line(c, cx - c.rc, c.y0, cx + c.rc, c.y1, 'accent', c.hv), circle: () => P.circle(c, cx, ym, c.ri, 'accent', 'ink', c.th), poly: () => P.poly(c, [[cx - c.rc, c.y0], [cx + c.rc, c.y0], [cx, c.y1]], 'tool', 'toolEdge')
+        };
+        Object.keys(draws).forEach((name) => {
+          const before = snap(d); let s;
+          try { s = draws[name](); } catch (e) { fails.push(name + ' #' + zi + ': threw ' + e.message); return; }
+          if (typeof s !== 'string' || !s) { fails.push(name + ' #' + zi + ': drew nothing'); return; }
+          const R2 = read(s);
+          if (R2.err.length) fails.push(name + ' #' + zi + ': ' + R2.err.slice(0, 2).join('; '));
+          const out = R2.err.length ? [] : inBox(R2, { cx: c.cx, y0: c.y0, y1: c.y1, lim: c.rc }, 1e-9);
+          if (out.length) fails.push(name + ' #' + zi + ': ' + out.join('; '));
+          for (const col of R2.colours) if (!allowed.has(col)) fails.push(name + ' #' + zi + ': colour ' + col);
+          if (snap(d) !== before) fails.push(name + ' #' + zi + ': rescued');
+          if (draws[name]() !== s) fails.push(name + ' #' + zi + ': not deterministic');
+        });
+        // every exported drawing primitive is exercised above (the list is frozen in SY1)
+        if (zi === 0) {
+          const used = Object.keys(draws).join(' ') + ' hatchInto pathD path rect', skip = ['BG', 'KEYS', 'PAL', 'STATES', 'diag', 'n', 'clamp', 'lerp', 'palette', 'ctx', 'rad', 'rad0', 'bor', 'reach', 'col', 'rep', 'stack', 'mirror', 'onSeat', 'sideX', 'reg', 'nippleBody', 'body'];
+          PRIM.forEach((n) => { if (skip.indexOf(n) === -1 && !new RegExp('\\b' + n).test(used)) fails.push('primitive without a drawing check: ' + n); });
+        }
+      });
+      // geometry of a few primitives, read back from their text
+      const c = P.ctx({ cx: 100, y0: 0, y1: 100, ro: 12, ri: 9, rc: 34, pal: SENTINEL });
+      const el = read(P.element(c, 12, 34, 20, 60)), ex = extent(el);
+      assert.ok(ex.x0 === 66 && ex.x1 === 134 && ex.y0 === 20 && ex.y1 === 60, 'element block fills its band out to r1');
+      assert.strictEqual(el.els.filter((e) => e.a.fill === SENTINEL.rubber).length, 1); assert.strictEqual(el.els.filter((e) => e.a.fill === SENTINEL.ring).length, 2, 'rubber between two end rings');
+      const sl = extent(read(P.slips(c, 12, 34, 20, 40, 1))); assert.ok(sl.x1 === 134 && sl.x0 === 66 && sl.y0 === 20 && sl.y1 === 40, 'slips bite at r1');
+      assert.strictEqual((P.wrap(c, 12, 20, 0, 30, { pitch: 3 }).match(/M/g) || []).length, 20, 'ten wraps on each side');
+      assert.ok(P.wrap(c, 12, 20, 0, 1e5, { pitch: 3 }).length < 12000 && P.mesh(c, 12, 20, 0, 1e5).length < 30000 && P.slots(c, 12, 0, 1e5).length < 30000 && P.holes(c, 12, 0, 1e5).length < 30000, 'repeated patterns are capped');
+      const sp = read(P.spring(c, 95, 105, 10, 50)).els[0].pts; assert.ok(sp[0][0] === 95 && sp[1][0] === 105 && sp[0][1] === 10 && sp[sp.length - 1][1] === 50, 'spring with flat end turns');
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
     }
   },
   {
