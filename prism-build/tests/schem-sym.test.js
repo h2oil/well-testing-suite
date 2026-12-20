@@ -14,7 +14,7 @@
 //        non-finite, fallback and colour counters stay where they were.
 //   SY4  colours: with a 13-colour sentinel palette every fill and stroke is one of them or 'none', and the bore colour is there unless
 //        the key closes the bore; without a palette the theme fallback is used (dark and paper differ); a table without `steel` is ignored.
-//   SY5  seals: a sealing key reaches rc exactly (not beyond); with 'unset' in its states it draws clear of the wall when unset.
+//   SY5  seals: a sealing key reaches rc exactly (not beyond), lists the unset state and draws clear of the wall when unset.
 //   SY6  symmetry: a mirror key has a symmetric x extent; an asym key turns with opts.side.
 //   SY7  states and identity: every listed state can be told from another one, a state that is not listed draws as '', and no key draws
 //        the same fragment as `generic`.
@@ -297,7 +297,7 @@ module.exports = [
     }
   },
   {
-    name: 'SY5 seals: a sealing key reaches rc exactly; drawn clear of the wall when unset',
+    name: 'SY5 seals: a sealing key reaches rc exactly, and is drawn clear of the wall when unset',
     wp: WP, opts: false,
     run(app, assert) {
       const D = draw(), fails = [];
@@ -308,10 +308,9 @@ module.exports = [
           if (!(reach >= g.rc - 0.011 && reach <= g.rc + 1e-9)) fails.push(k + ' / ' + b.n + ': reaches ' + reach + ', rc ' + g.rc);
           const set = extent(read(D.symbols[k](gOf(b, { state: 'set' }))));
           if (Math.max(g.cx - set.x0, set.x1 - g.cx) < g.rc - 0.011) fails.push(k + ' / ' + b.n + ': state set does not reach the wall');
-          if (f.states && f.states.indexOf('unset') !== -1) {
-            const u = extent(read(D.symbols[k](gOf(b, { state: 'unset' })))), ur = Math.max(g.cx - u.x0, u.x1 - g.cx);
-            if (!(ur <= g.rc - Math.min(0.5, 0.05 * w))) fails.push(k + ' / ' + b.n + ': unset still at ' + ur + ' of ' + g.rc);
-          }
+          const u = extent(read(D.symbols[k](gOf(b, { state: 'unset' })))), ur = Math.max(g.cx - u.x0, u.x1 - g.cx);
+          if (!(ur <= g.rc - Math.min(0.5, 0.05 * w))) fails.push(k + ' / ' + b.n + ': unset still at ' + ur + ' of ' + g.rc);
+          if (!f.states || f.states.indexOf('unset') === -1) fails.push(k + ': a sealing key lists the unset state');
         }
       }
       assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));

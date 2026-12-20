@@ -1,4 +1,4 @@
-// ════════════════════════════════════════════════════════════════════
+// ════════════════════
 // WTS — Round-9 shared data module — Well Schematic Builder: the symbol set, part 1 (schem-sym)
 // docs/WELL-SCHEMATIC-PLAN.md section 6 and lane L3b of section 14 (release 6.0).
 //
@@ -21,20 +21,27 @@
 //          state,           '' | 'open' | 'closed' | 'set' | 'unset' | 'live' | 'dummy'
 //          opts,            the row's own options (see below)
 //          uid}             id prefix (no fragment of this file carries an id)
-//     symbolInfo: minH = smallest legible height in px at zoom 1; seals = drawn out to the casing wall (rc) unless state is
-//       'unset'; wide = may reach 3.2 × rc (none of this file); sym = 'mirror' | 'asym' (asym keys turn with opts.side).
-//       Two optional extras, absent = not applicable: states = the states the key draws (the first one is what '' draws),
-//       end = 'bot' | 'top' when the string ends at the symbol (the gallery leaves that pipe stub out).
+//     symbolInfo: minH = smallest legible height in px at zoom 1 (drawn for a pipe half-width of about 6 px; detail keeps a natural
+//       size of up to 1.7 × minH × ro / 6 and only the body stretches beyond that; below 0.42 × minH a symbol is body and bore only);
+//       seals = drawn out to the casing wall (rc) unless state is 'unset'; wide = may reach 3.2 × rc (none of this file);
+//       sym = 'mirror' | 'asym' (asym keys turn with opts.side).
+//       Two optional extras, absent = not applicable: states = the state words the key reacts to (the first one is what '' draws,
+//       except sssv / sssv_wr, whose '' is a half-open flapper); end = 'bot' | 'top' | 'both' when the string ends at the symbol
+//       or the tool stands alone (the gallery leaves that pipe stub out).
 //     opts read here: side 'L' | 'R' (asym keys; default 'R'), roBelow / riBelow (xover: the pipe below, px; g.ro2 / g.ri2 are
 //       read as the same thing), joint (pipe: px between coupling ticks), style 'mule' (guide: half-cut end), dir 'down'
 //       (checkv: opens downward), x2 / r2 (packer_dual: offset and half-width of the second bore, px).
 //   A fragment is plain path / rect / line / circle / polygon elements with explicit palette colours: no text, style, script,
 //   event attribute, id, transform, pattern, clip, filter or reference. Coordinates have at most 2 decimals and stay inside
 //   [cx − rc, cx + rc] × [y0, y1] (wide keys: 3.2 × rc). Path data uses absolute M L H V Q C Z only.
-//   prim            the shared drawing primitives (documented one per line below); 49-calc-schem-sym2.js builds on them
-//   gallery(theme, o) → one self-contained SVG string with every registered symbol in a grid (three sizes and each state);
-//                   o = {keys:[…], cols:4, sizes:[{name, ro, ri, rc, k (× minH), h, max}], pal, title}
-// ════════════════════════════════════════════════════════════════════
+//   prim            the shared drawing primitives (documented one per line where they are exported); 49-calc-schem-sym2.js
+//                   builds on them. prim.diag counts every rescue (clamped coordinate, non-finite number, fallback drawing,
+//                   unknown colour key): all four stay 0 while every symbol draws inside its box.
+//   gallery(theme, o) → one self-contained SVG string with every registered symbol in a grid: casing wall lines, pipe stubs,
+//                   three sizes, each state that draws differently, the key as a caption. o = {keys:[…], cols:4, pal, title,
+//                   sizes:[{name, ro, ri, rc, k (× minH) | h, max, rt, rb, state, opts}]}; ordered by SYMBOL_KEYS when the
+//                   drawing core has set it.
+// ════════════════════
 (function () {
     'use strict';
 
@@ -61,7 +68,7 @@
     var COLLAPSE = 0.42;                                         // below this share of minH a symbol is drawn as body and bore only
     var BAD = /NaN|undefined|Infinity/;
 
-    // ── numbers ──────────────────────────────────────────────────────────────────────────────────────────
+    // ── numbers ──
     function fin(v) { return typeof v === 'number' && isFinite(v); }
     function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -78,7 +85,7 @@
     function fx(c, x) { return inside(x, c.xa, c.xb, c.cx); }
     function fy(c, y) { return inside(y, c.y0, c.y1, c.y0); }
 
-    // ── palette ──────────────────────────────────────────────────────────────────────────────────────────
+    // ── palette ──
     function okColour(s) { return typeof s === 'string' && s.length > 0 && s.length <= 48 && /^[#a-zA-Z0-9(),.%\s\/-]+$/.test(s) && !/url\s*\(|var\s*\(/i.test(s); }
     function palette(theme, pal) {
         var base = theme === 'paper' ? PAL.paper : PAL.dark, use = isObj(pal) && okColour(pal.steel), out = {}, i, k;
@@ -91,7 +98,7 @@
         DIAG.colour++; return c.pal.ink;
     }
 
-    // ── the drawing context ──────────────────────────────────────────────────────────────────────────────
+    // ── the drawing context ──
     function ctx(g, info) {
         g = isObj(g) ? g : {}; info = isObj(info) ? info : {};
         var o = isObj(g.opts) ? g.opts : {};
@@ -127,7 +134,7 @@
     // how far a sealing part is drawn: the casing wall, or pulled back when the tool is not set
     function reach(c) { return c.state !== 'unset' ? c.rc : (c.rt != null ? clamp(c.rt, c.ro + c.w * 0.2, c.ro + c.w * 0.8) : c.ro + c.w * 0.5); }
 
-    // ── elements ─────────────────────────────────────────────────────────────────────────────────────────
+    // ── elements ──
     function paint(c, fill, stroke, w, more) {
         var s = ' fill="' + col(c, fill) + '" stroke="' + col(c, stroke) + '"';
         if (stroke && stroke !== 'none') s += ' stroke-width="' + n(w || c.sw) + '"' + (more || '');
@@ -177,7 +184,7 @@
         return pts.length > 2 ? '<polygon points="' + s + '"' + paint(c, fill, stroke, w, JOIN) + '/>' : '';
     }
 
-    // ── layout helpers ───────────────────────────────────────────────────────────────────────────────────
+    // ── layout helpers ──
     // break-safe vertical repetition: centres of equal cells of about `pitch` between ya and yb; never loops on a bad pitch,
     // never returns more than o.max positions (a taller box first gets more repeats, then a wider pitch)
     function rep(ya, yb, pitch, o) {
@@ -204,7 +211,7 @@
         return out;
     }
 
-    // ── bodies ───────────────────────────────────────────────────────────────────────────────────────────
+    // ── bodies ──
     // mirror helper: fn(s) for the right (+1) and the left (−1) half, joined
     function mirror(fn) { return fn(1) + fn(-1); }
     // mirrored pair of rectangles between the half-widths r0 and r1
@@ -517,7 +524,7 @@
         return path(c, p, 'none', stroke || 'accent', w || c.sw);
     }
 
-    // ── registration ─────────────────────────────────────────────────────────────────────────────────────
+    // ── registration ──
     // the form a symbol takes when its band is too low to carry any detail: body and bore only
     function collapsed(c, info, o) {
         o = o || {};
@@ -548,7 +555,7 @@
         return D.symbols[key];
     }
 
-    // ── the primitives, by name (49-calc-schem-sym2.js uses these; the names are part of the contract of this file) ──────────
+    // ── the primitives, by name (49-calc-schem-sym2.js uses these; the names are part of the contract of this file) ──
     P.diag = DIAG;                  // rescue counters {clamp, nonFinite, fallback, colour}: all stay 0 while every symbol draws inside its box
     P.STATES = STATES.slice();      // the state words a symbol may read
     P.KEYS = KEYS.slice();          // the palette keys
@@ -600,16 +607,16 @@
     P.collapsed = collapsed;        // collapsed(c, info, o) → body and bore only (a band too low for detail)
     P.reg = reg;                    // reg(key, info, draw, o) → register a symbol; draw(c) returns the fragment
 
-    // ════════════════════════════════════════════════════════════════════
+    // ════════════════════
     // SYMBOLS
-    // ════════════════════════════════════════════════════════════════════
+    // ════════════════════
     var ST = { fill: 'steel' }, SOLID = { closed: true };
     function rad0(c, k, lo, hiK) { return Math.min(c.ro + c.w * 0.86, c.ro + clamp(k * c.w, lo, hiK * c.ro)); }   // proportional only (no entered radius)
     function rUp0(c) { return rad0(c, 0.10, 0.8, 0.2); }
     function rBody(c) { return rad(c, 0.26, 1.5, 0.45); }
     // control-line port on a body of half-width R on side sd at the height y, with its line stub up to the top of the band
     function ctl(c, sd, R, y, noLine) {
-        var pw = clamp(c.w * 0.14, 1.2, 4), ph = clamp(c.u * 1.2, 2, 6), x0 = c.cx + sd * R, x1 = c.cx + sd * Math.min(R + pw, c.rc), xm = (x0 + x1) / 2;
+        var pw = clamp(c.w * 0.14, 1.2, 4), ph = clamp(c.u * 1.2, 2, 6), x0 = c.cx + sd * R, x1 = c.cx + sd * Math.min(R + pw, Math.max(R + (c.rc - R) * 0.5, c.ro + c.w * 0.94)), xm = (x0 + x1) / 2;
         var a = Math.max(c.y0, y - ph / 2), b = Math.min(c.y1, y + ph / 2);
         return (noLine || a <= c.y0 ? '' : line(c, xm, c.y0, xm, a, 'accent', c.sw)) + rect(c, x0, a, x1, b, 'accent', 'ink', c.th);
     }
@@ -631,7 +638,7 @@
     P.ballv = ballv;                // ballv(c, r, y, open) → ball valve across a bore
     P.floatValve = floatValve;      // floatValve(c, r, ya, yb) → drillable insert with a ball check
 
-    // ── tubulars ─────────────────────────────────────────────────────────────────────────────────────────
+    // ── tubulars ──
     reg('pipe', { minH: 4 }, function (c) {
         var s = pipe(c, c.y0, c.y1), j = c.opts.joint, r1 = rUp0(c), i, y;
         if (fin(j) && j >= 6) for (i = 1; i <= 200; i++) { y = c.y0 + i * j; if (y >= c.y1 - 1) break; s += tick(c, c.ri, r1, y); }
@@ -737,7 +744,7 @@
         return body(c, c.y0, c.y1, R, B) + line(c, c.cx - R, c.y1 - e, c.cx + R, c.y0 + e, 'ink', c.sw);
     });
 
-    // ── packers and anchors ──────────────────────────────────────────────────────────────────────────────
+    // ── packers and anchors ──
     function mandrel(c) { return rad0(c, 0.12, 0.8, 0.22); }
     reg('packer', { minH: 30, seals: true, states: ['set', 'unset'] }, function (c) {
         var R = mandrel(c), B = bor(c, R), r1 = reach(c), W = c.w;
@@ -817,8 +824,8 @@
         return s + element(c, R, r1, L.el.a, L.el.b, { n: 1 }) + slips(c, R, r1, L.s2.a, L.s2.b, -1);
     });
 
-    reg('hanger_tbg', { minH: 20, seals: true, end: 'top' }, function (c) {
-        var e = c.sw / 2, y0 = c.y0 + e, h = c.y1 - y0, r1 = c.rc, B = bor(c, c.ro), rn = rad0(c, 0.14, 1, 0.3);
+    reg('hanger_tbg', { minH: 20, seals: true, end: 'top', states: ['set', 'unset'] }, function (c) {
+        var e = c.sw / 2, y0 = c.y0 + e, h = c.y1 - y0, r1 = reach(c), B = bor(c, c.ro), rn = rad0(c, 0.14, 1, 0.3);
         var hn = Math.min(h, c.hn), L = stack(y0, c.y1, [['fl', 4, hn * 0.34, 0], ['tp', 4, hn * 0.3, 0], ['nk', 2, hn * 0.36, 1]]), sh = clamp(L.fl.h * 0.28, 1, 3.5), ym = L.fl.a + L.fl.h / 2, s;
         s = shape(c, [[r1, y0], [r1, L.fl.b], [rn, L.tp.b], [rn, c.y1 - Math.min(L.nk.h * 0.5, rn - c.ro + 0.6)], [c.ro, c.y1]], B, 'tool', 'toolEdge', c.sw, { capTop: true });
         return s + band(c, r1 - clamp((r1 - c.ro) * 0.2, 0.8, 3.5), r1, ym - sh / 2, ym + sh / 2, 'rubber', 'line', c.th);
@@ -841,8 +848,8 @@
         return s + ports(c, rb, R, [yv], ph) + rect(c, c.cx - rb, yv + ph / 2, c.cx + rb, Math.min(y1 - 0.5, yv + ph / 2 + clamp(L.vl.h * 0.16, 1, 3)), 'accent', 'ink', c.th);
     }, SOLID);
 
-    reg('whipstock', { minH: 44, seals: true, sym: 'asym', end: 'both' }, function (c) {
-        var e = c.sw / 2, y0 = c.y0 + e, y1 = c.y1 - e, h = y1 - y0, sd = c.side, cx = c.cx, r1 = c.rc, W = c.w, p = pathD(c), s;
+    reg('whipstock', { minH: 44, seals: true, sym: 'asym', end: 'both', states: ['set', 'unset'] }, function (c) {
+        var e = c.sw / 2, y0 = c.y0 + e, y1 = c.y1 - e, h = y1 - y0, sd = c.side, cx = c.cx, r1 = reach(c), W = c.w, p = pathD(c), s;
         var L = stack(y0, y1, [['rp', 24, h * 0.72, 1], ['an', 9, Math.min(h * 0.28, 1.6 * W + 8), 0]]), xb = cx - sd * r1, xf = cx + sd * (r1 - Math.max(0.8, W * 0.08)), Ra = Math.max(c.ro * 0.7, r1 * 0.5);
         var tip = Math.max(1, Math.min(2.5, r1 * 0.08));
         p.M(xb, y0).L(xb + sd * tip, y0).Q(lerp(xb, xf, 0.52), y0 + L.rp.h * 0.52, xf, L.rp.b - L.rp.h * 0.06).L(xf, L.rp.b).L(cx + sd * Ra, L.rp.b).L(cx + sd * Ra, y1).L(cx - sd * Ra, y1).L(cx - sd * Ra, L.rp.b).L(xb, L.rp.b).Z();
@@ -852,7 +859,7 @@
         return s + slips(c, Ra, r1, L.an.a + L.an.h * 0.12, L.an.a + L.an.h * 0.5, 1) + slips(c, Ra, r1, L.an.a + L.an.h * 0.54, L.an.b - L.an.h * 0.08, -1);
     }, SOLID);
 
-    // ── seals ────────────────────────────────────────────────────────────────────────────────────────────
+    // ── seals ──
     // seal stack on a tube of half-width r: rubber bands out to rs, each between two light rings
     function sealBands(c, r, rs, ya, yb, k) {
         var H = yb - ya; if (!(H > 0) || !(rs > r)) return '';
@@ -916,7 +923,7 @@
         return s + path(c, p, 'slip', 'steelEdge', c.th) + sealBands(c, c.ro, rs, L.sl.a, L.sl.b);
     });
 
-    // ── nipples and plugs ────────────────────────────────────────────────────────────────────────────────
+    // ── nipples and plugs ──
     // landing-nipple body: thick wall with two lock grooves cut into the bore and a seal bore below; o.nogo adds the no-go shoulder.
     // returns {s, R, B, rg, L}
     function nippleBody(c, o) {
@@ -973,7 +980,7 @@
         return s + line(c, cx - R, yp, cx - ri, yp, 'ink', c.hv) + line(c, cx + ri, yp, cx + R, yp, 'ink', c.hv);       // shear pins
     });
 
-    // ── subsurface valves ────────────────────────────────────────────────────────────────────────────────
+    // ── subsurface valves ──
     reg('sssv', { minH: 34, sym: 'asym', states: ['open', 'closed'] }, function (c) {
         var R = rBody(c), B = bor(c, R), sd = c.side, h = c.hn, wl = R - B, s = body(c, c.y0, c.y1, R, B), a = B + wl * 0.24, b = R - wl * 0.24, yh;
         var L = stack(c.y0, c.y1, [['top', 3, h * 0.2, 0], ['spr', 7, h * 0.34, 1], ['gap', 1, h * 0.05, 0], ['flp', 9, h * 0.3, 0], ['bot', 1.5, h * 0.11, 0]]);
@@ -992,12 +999,12 @@
         return s + ctl(c, sd, N.R, L.l.a + L.l.h * 0.5) + flapper(c, bi, yh, sd, { pos: pos, len: yb - yh - 0.5 });
     });
 
-    reg('asv', { minH: 30, seals: true, sym: 'asym', states: ['closed', 'open'] }, function (c) {
-        var R = mandrel(c), B = bor(c, R), r1 = c.rc, h = c.hn, sd = c.side, cx = c.cx, open = c.state === 'open', Rb = R + (r1 - R) * 0.62, Ra = R + (Rb - R) * 0.5, s, yv, hv;
+    reg('asv', { minH: 30, seals: true, sym: 'asym', states: ['closed', 'open', 'unset'] }, function (c) {
+        var R = mandrel(c), B = bor(c, R), r1 = c.rc, h = c.hn, sd = c.side, cx = c.cx, open = c.state === 'open', Rb = Math.max(R + (r1 - R) * 0.1, Math.min(R + (r1 - R) * 0.62, c.ro + c.w * 0.9)), Ra = R + (Rb - R) * 0.5, s, yv, hv;
         var L = stack(c.y0, c.y1, [['n1', 2, h * 0.14, 1], ['bd', 16, h * 0.72, 0], ['n2', 2, h * 0.14, 1]]);
         yv = L.bd.a + L.bd.h * 0.2; hv = clamp(L.bd.h * 0.12, 1.4, 6);
         // a shroud around the tubing, packed off against the casing: the annulus flows through the gap inside it, past the valve
-        s = body(c, c.y0, c.y1, R, B) + band(c, Ra, Rb, L.bd.a, L.bd.b, 'tool', 'toolEdge', c.sw) + element(c, Rb, r1, L.bd.a + L.bd.h * 0.4, L.bd.a + L.bd.h * 0.9, { n: 1 });
+        s = body(c, c.y0, c.y1, R, B) + band(c, Ra, Rb, L.bd.a, L.bd.b, 'tool', 'toolEdge', c.sw) + element(c, Rb, c.state === 'unset' ? Rb + (r1 - Rb) * 0.4 : r1, L.bd.a + L.bd.h * 0.4, L.bd.a + L.bd.h * 0.9, { n: 1 });
         s += open ? band(c, Ra - (Ra - R) * 0.35, Ra, yv - hv / 2, yv + hv / 2, 'accent', 'ink', c.th) : band(c, R, Ra, yv - hv / 2, yv + hv / 2, 'accent', 'ink', c.th);
         return s + ctl(c, sd, Rb, L.bd.a + L.bd.h * 0.2);
     });
@@ -1012,7 +1019,7 @@
         return s + arrow(c, cx, L.ar.a + m, L.ar.b - m, 'accent', c.hv);
     });
 
-    // ── flow control ─────────────────────────────────────────────────────────────────────────────────────
+    // ── flow control ──
     // inner sleeve of a ported sub: a steel band inside the bore from ya to yb
     function innerSleeve(c, B, ya, yb) { var ts = clamp(B * 0.24, 0.9, 3.2), bi = Math.max(0.2, B - ts); return { bi: bi, s: band(c, bi, B - Math.min(0.2, ts * 0.15), ya, yb, 'steel', 'steelEdge', c.th) }; }
     P.innerSleeve = innerSleeve;    // innerSleeve(c, B, ya, yb) → {bi, s} the shifting sleeve inside a ported body
@@ -1069,7 +1076,7 @@
         return body(c, c.y0, c.y1, R, B) + ports(c, B, R, [L.pt.a + L.pt.h * 0.25, L.pt.a + L.pt.h * 0.75], ph) + seatSleeve(c, B, sa, Math.min(sa + Ls, c.y1 - L.b.h * 0.12), open);
     });
 
-    // ── gas lift and chemical injection ──────────────────────────────────────────────────────────────────
+    // ── gas lift and chemical injection ──
     function sideX(c) { var sd = c.side, cx = c.cx; return function (r) { return cx + sd * r; }; }
     // ports on one side only (side-pocket and side-mounted parts)
     function ports1(c, sd, r0, r1, ys, ph, edge) {
@@ -1113,7 +1120,7 @@
         return s + ports1(c, sd, c.ri, xm, [ym], Math.max(1, rb * 1.1)) + circle(c, x(xm), ym, rb, 'accent', 'ink', c.th);
     });
 
-    // ── electric submersible pump ────────────────────────────────────────────────────────────────────────
+    // ── electric submersible pump ──
     // a pump-string section: a housing of half-width R with thin walls; returns {s, R, rin, ya, yb, shaft}
     function espBody(c, o) {
         o = o || {};
@@ -1175,7 +1182,7 @@
         return s + path(c, p, 'none', 'toolEdge', c.th);
     });
 
-    // ── rod, cavity, jet and plunger lift ────────────────────────────────────────────────────────────────
+    // ── rod, cavity, jet and plunger lift ──
     reg('rodpump', { minH: 40 }, function (c) {
         var R = rad(c, 0.16, 1, 0.3), B = bor(c, R), h = c.hn, cx = c.cx, rp = Math.max(0.6, B - Math.max(0.4, B * 0.14)), rh = rp * 0.4, rbl, s, t, sh;
         var L = stack(c.y0, c.y1, [['rod', 6, h * 0.26, 1], ['pl', 12, h * 0.32, 0], ['gap', 4, h * 0.16, 1], ['sv', 6, h * 0.16, 0], ['b', 1.5, h * 0.1, 0]]);
@@ -1234,7 +1241,7 @@
         return s + path(c, p, 'none', 'steelEdge', c.sw) + rect(c, cx - c.ro, L.pl.a, cx + c.ro, y1, 'steel', 'steelEdge');
     }, ST);
 
-    // ── monitoring ───────────────────────────────────────────────────────────────────────────────────────
+    // ── monitoring ──
     reg('gauge', { minH: 30, sym: 'asym' }, function (c) {
         var sd = c.side, x = sideX(c), h = c.hn, W = c.w, ro = c.ro, g = clamp(W * 0.05, 0.5, 1.5), r0 = ro + g, r1 = Math.min(ro + W * 0.9, r0 + clamp(W * 0.2, 1.8, 0.55 * ro)), xm = (r0 + r1) / 2, s;
         var L = stack(c.y0, c.y1, [['a', 2, h * 0.16, 1], ['l1', 1.5, h * 0.07, 0], ['gg', 14, h * 0.52, 0], ['l2', 2.2, h * 0.1, 0], ['b', 2, h * 0.15, 1]]);
@@ -1265,7 +1272,7 @@
         return s + capsule(c, x(r0), x(r1), yu - Math.min(1.5, L.a.h * 0.3), yt + L.th.h * 0.5, 'ring', 'ink', c.th);
     });
 
-    // ── sand control and lower completion ────────────────────────────────────────────────────────────────
+    // ── sand control and lower completion ──
     // screen jacket on the base pipe: end rings and a jacket between them drawn by fn(ya, yb, Rj)
     function jacket(c, fn) {
         var Rj = rad(c, 0.26, 2, 0.45), h = c.h, e = c.sw / 2, hr = clamp(h * 0.07, 1.4, c.u * 1.3 + 1), ya = c.y0 + e + hr, yb = c.y1 - e - hr, p = pathD(c);
@@ -1293,9 +1300,9 @@
         return s;
     });
 
-    // ── casing accessories ───────────────────────────────────────────────────────────────────────────────
-    reg('centralizer', { minH: 24, seals: true }, function (c) {
-        var h = c.hn, cx = c.cx, rr = Math.max(rUp0(c), c.ro + Math.min(c.w * 0.5, 1.2)), r1 = c.rc, r2 = rr + (r1 - rr) * 0.5, p = pathD(c), q = pathD(c), sd, k;
+    // ── casing accessories ──
+    reg('centralizer', { minH: 24, seals: true, states: ['set', 'unset'] }, function (c) {
+        var h = c.hn, cx = c.cx, rr = Math.max(rUp0(c), c.ro + Math.min(c.w * 0.5, 1.2)), r1 = Math.max(rr, reach(c)), r2 = rr + (r1 - rr) * 0.5, p = pathD(c), q = pathD(c), sd, k;
         var L = stack(c.y0, c.y1, [['a', 1, h * 0.05, 0], ['c1', 2, h * 0.1, 0], ['bw', 14, h * 0.7, 1], ['c2', 2, h * 0.1, 0], ['b', 1, h * 0.05, 0]]), ym = (L.bw.a + L.bw.b) / 2;
         k = L.bw.h * 0.16;
         for (sd = -1; sd <= 1; sd += 2) {       // bow springs from collar to collar; the outer ones touch the wall
@@ -1326,9 +1333,9 @@
         return s + band(c, bi, ri, L.s1.a + tpr, L.s1.b, 'rubber', 'line', c.th) + band(c, bi, ri, L.s2.a, L.s2.b - tpr, 'rubber', 'line', c.th);
     }, ST);
 
-    // ════════════════════════════════════════════════════════════════════
+    // ════════════════════
     // GALLERY
-    // ════════════════════════════════════════════════════════════════════
+    // ════════════════════
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
     var FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     var SIZES = [{ name: 'S', ro: 6, ri: 4.3, rc: 18, k: 1 }, { name: 'M', ro: 12, ri: 9, rc: 34, k: 2 }, { name: 'L', ro: 30, ri: 23, rc: 90, k: 5, max: 400 }];
