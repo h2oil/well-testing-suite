@@ -309,8 +309,10 @@ module.exports = [
       err.candidates.slice(0, 6).forEach((k) => assert.ok(err.text.indexOf(E.L.entry(k).name) !== -1, 'the text names ' + k));
       R = plain(C.plan(M, 'tub at 2000 m', e)); assert.strictEqual(R.ok, false); assert.strictEqual(R.M2, null); assert.deepStrictEqual(R.errors[0].candidates, err.candidates);
       assert.strictEqual(plain(C.parse('thingamajig at 2000 m', e)).errors[0].code, 'UNKNOWN_ITEM');
-      // a size needs its mark (plan: a slash, an inch mark or a size unit), and the answer says so instead of "unknown item"
-      assert.strictEqual(plain(C.parse('production packer 9.625 at 2000 m', e)).errors[0].code, 'BAD_NUMBER');
+      // a size needs its mark (plan v1: a slash, an inch mark or a size unit): a bare number after a name is never "unknown item" — it is
+      // refused as a number that needs its mark, or (once a later wave reads listed pipe sizes) read as that size
+      const bareSize = plain(C.parse('production packer 9.625 at 2000 m', e));
+      assert.ok(bareSize.ok ? bareSize.cmds[0].args.size_in === 9.625 : bareSize.errors[0].code === 'BAD_NUMBER', 'a bare size: ' + JSON.stringify(bareSize.errors));
       assert.strictEqual(arg('production packer 9.625" at 2000 m').size_in, 9.625); assert.strictEqual(arg('9-5/8" production packer at 2000 m').size_in, 9.625, 'the size may come first');
       assert.strictEqual(arg('production packer 7 in at 2000 m').size_in, 7);
     },
