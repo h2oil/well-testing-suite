@@ -1,8 +1,14 @@
 # Well Schematic Builder — plan and contracts (release 6.0)
 
-Status: plan v1 (2026-12-20). Lead-owned; lanes build against this file and the frozen fixture
+Status: plan v2 (2026-12-20). Lead-owned; lanes build against this file and the frozen fixture
 `prism-build/tests/_schem-shapes.js`. A lane that needs a contract change asks the lead — it never edits the
 fixture.
+
+Changes in v2 (after the Wave 0 slice was specified; applied to the slice by the lead's amendment step):
+section 4.3 rewritten (one "give and take" rule for inserts, deletes and length edits; `setBottom` adjusts the
+last free pipe run; notes `TOOK`, `SLID`); model gains `surface`, `view.keep`, `asmNext`; derived row codes
+(`codes`); more check codes; engineer references and information setters in the typed grammar; lane scopes
+(sections 14–16).
 
 ## 1. What it is
 
@@ -38,8 +44,11 @@ neutral names and numbers ("Example well A-1").
 - **D5 Typed commands** live in a VISIBLE input at the top of the editor (`#wsb_cmd`), focus key `/` while the
   page is open and no field has the focus. Ctrl/Cmd+K stays the host command palette (it lists the page itself).
   Every command is previewed in display units before it is applied; one entry = one undo step.
-- **D6 One placement operation.** `WTS_schem.op.placeAt` is the only code that puts a row at a depth. The
-  parser, drag and drop, the library click, paste-a-tally and the fix buttons all call it. Rules in §4.3.
+- **D6 One placement rule set.** `WTS_schem.op.placeAt` is the only code that puts a row at a depth, and every
+  insert, delete and length edit follows the one "give and take" rule of §4.3. The parser, drag and drop, the
+  library click, paste-a-tally, assembly insert and the fix buttons all call these operations. The user-visible
+  switch is **Keep depths** (`M.view.keep`, on by default = mode `fit`; off = mode `push`, a plain tally). Every
+  result says what moved; nothing moves silently.
 - **D7 No dimension from memory.** Pipe OD / weight / ID / drift come from `WTS_tubulars` (frozen — never
   extended), the surrounding string, or the user. Grades come from `WTS_wp_integrity.GRADES`. Tool OD / ID /
   ratings / torque / connection data are blank until entered. A tool's default length is a PLACEHOLDER
@@ -108,6 +117,7 @@ M = { v:1, next:<int>,                                   // next id counter; ids
   ref:   { datum:'RKB'|'KB'|'DF'|'GL'|'MSL', name:'', elev_ft:null, gl_ft:null, water_ft:null, offshore:false },
   strings: [ S ],                                        // casing strings first, outer → inner, then inner strings
   openHole: null | { dia_in, td_ft },
+  surface: null | { kind:'tree'|'flowhead'|'bop'|'subsea', size:'', rating_psi:null, note:'' },   // drawn above the datum
   perfs:  [ { id, top_ft, bot_ft, spf:null, phase:null, status:'open'|'squeezed'|'planned', name:'' } ],
   plugs:  [ { id, kind:'bridge'|'cement'|'retainer'|'sand'|'pbtd'|'fish', top_ft, bot_ft:null, name:'', note:'' } ],
   forms:  [ { id, name, top_ft, bot_ft:null, rock:'' } ],
@@ -116,9 +126,9 @@ M = { v:1, next:<int>,                                   // next id counter; ids
   doc:    { title:'', no:'', by:'', chk:'', app:'', status:'', notes:[] },
   sheet:  { paper:'A4'|'A3'|'Letter'|'Tabloid', land:false, parts:{ rows:true, casing:true, lines:true, rock:true, notes:true, checks:true } },
   view:   { labels:'tools'|'all'|'off', line2:'md'|'size'|'tvd'|'len'|'rating'|'none', shoes:true, marks:true, rock:true,
-            scale:'fit'|'true', barriers:false, theme:'auto'|'dark'|'paper' },
+            scale:'fit'|'true', barriers:false, theme:'auto'|'dark'|'paper', keep:true, numbers:true, tvd:false },
   revs:   [ { rev, status, desc, by, date, snap:null|<model without revs / asm> } ],       // snap kept for the last 3
-  asm:    [ assembly record ],                           // §11
+  asm:    [ assembly record ],  asmNext:1,               // §11; record numbers are never issued twice
   ignore: [ check keys dismissed by the user ] }
 
 S = { id, role:'casing'|'tubing', kind, name, top_ft:0,
@@ -158,7 +168,8 @@ op.<name>(M, …) → { ok:true, M:<new>, sel:[ids], notes:[{ code, text }] } | 
    addPerf / updatePerf / removePerf, addPlug / …, addForm / …, addMark / …, addLine / …, setRef(M, patch), setDoc, setView, setSheet
    applyLayout(M, key)   applyTemplate(M, sid, key, { bottom_ft })   insertAssembly(M, sid, i, rows, tag)
    spaceOut(M, sid, md, pups) → adds the pup combination that lands the string bottom on md (W1)
-tally(M, sid, { joints:false }) → [ { n, id, kind, name, top, bot, len, od, id_in, cum, jointsText, grp, lenNom } ]
+codes(M) → { <rowId>: 'PKR1' }                          unique label codes: the catalogue entry's `abbr` + an ordinal per string
+tally(M, sid, { joints:false }) → [ { n, id, code, kind, name, top, bot, len, od, id_in, cum, jointsText, grp, lenNom } ]
 checks(M, ctx) → [ { key, code, sev:'error'|'warn'|'note', text, at:{ sid, rowId }, fix:{ label, op, args } | null } ]     (W1)
 applyFix(M, check) → op result                                                                                        (W1)
 stats(M, ctx) → { td, stringBot, deepestShoe, tools, lines, checksOpen, joints, pups, len_ft, wtAir_lb, wtBuoy_lb,
@@ -171,43 +182,55 @@ store.KEY 'wts_schematic'   store.read() → M | null   store.write(M, { reason 
 `ctx = { tvdAt(md) | null, fluid_ppg | null }` — supplied by the page; every engine runs without it.
 
 Codes (frozen in the fixture). Errors: `OUT_ABOVE NO_PIPE NO_STRING NO_ROW WOULD_CUT BAD_DEPTH BAD_LEN BAD_KIND
-BAD_ORDER OVERLAP TOO_BIG LOCKED`. Notes: `EXTENDED PUSHED SNAPPED OCCUPIED SPLIT MERGED NOMINAL_LEN`.
+BAD_ORDER OVERLAP TOO_BIG LOCKED`. Notes: `EXTENDED PUSHED SNAPPED OCCUPIED SPLIT MERGED NOMINAL_LEN TOOK SLID`.
+A note is `{ code, text, ids:[row ids], by_ft }` (`ids` / `by_ft` where they apply).
 
-### 4.3 Placement (D6) — the one rule set
+### 4.3 Placement and length edits (D6) — the one rule set
 
-A row is *pipe* when its catalogue entry has `pipe:true` (a run of joints). `placeAt` puts the TOP of `item` at
-`md` on string `sid`.
+Terms. A row is *pipe* when its catalogue entry has `pipe:true` (a run of joints: tubing, casing, liner, drill
+pipe; a pup joint is NOT pipe). A pipe run is *free* when it has no measured joints (`lens_ft`). Mode `fit` =
+Keep depths; mode `push` = tally mode.
+
+**Give and take (mode `fit`).** When rows are added or lengthened by L, the length is taken from the nearest free
+pipe run BELOW the change that is longer than L: that run is shortened by L (note `TOOK`), rows between the change
+and that run slide down by L (`SLID`), and every row below that run — and the string bottom — stays. With no such
+run the rows below move down and the string gets longer (`PUSHED`). When rows are removed or shortened by L, the
+length goes to a free pipe run directly above or directly below the gap when there is one (nothing else moves);
+else to the nearest free pipe run below (rows between slide up, `SLID`); else the rows below move up (`PUSHED`).
+Length is never taken from a run above. In mode `push` nothing is given or taken: the rows below move by L.
+
+`placeAt(M, sid, item, md, { mode })` puts the TOP of `item` at `md`:
 
 1. `md` above the string top → `OUT_ABOVE`.
-2. `md` below the string bottom → the last pipe run is lengthened (same spec, no measured joints) or a new run of
-   `S.pipe` is added down to `md`; then the item is appended. Note `EXTENDED`. No usable `S.pipe` → `NO_PIPE`.
-3. `md` inside a pipe run without measured joints → the run is split at `md` (note `SPLIT`).
-   - mode `fit` (default): the lower part gives up the item's length, so no other row moves and the string bottom
-     stays. If the lower part is shorter than the item, it is removed and the rows below move down by the shortfall
-     (note `PUSHED`).
-   - mode `push`: the lower part keeps its length; every row below moves down by the item's length (`PUSHED`).
-4. `md` inside a pipe run WITH measured joints (`lens_ft`) → split at the joint boundary nearest `md` (a tie goes
-   to the upper one); the mode is forced to `push`; notes `SNAPPED` (with the actual depth) and `PUSHED`.
-5. `md` on a row boundary (within `EPS`) → inserted there. `fit`: when the row below is a pipe run without
-   measured joints and longer than the item, that run is shortened by the item's length; otherwise `PUSHED`.
-6. `md` inside a row that is not pipe → placed at that row's bottom (note `OCCUPIED` with the actual depth),
-   then rule 5.
+2. `md` below the string bottom → the last pipe run is lengthened (when free and of `S.pipe`'s spec) or a new run
+   of `S.pipe` is added down to `md`; then the item is appended. Note `EXTENDED`. No usable `S.pipe` → `NO_PIPE`.
+3. `md` inside a free pipe run → the run is split at `md` (`SPLIT`); the lower part is the first run to give. When
+   it is shorter than the item it is removed and the rest of the length follows the general rule.
+4. `md` inside a pipe run WITH measured joints → split at the joint boundary nearest `md` (a tie goes to the upper
+   one); note `SNAPPED` carries the actual depth; the general rule applies from there (a measured run never gives).
+5. `md` on a row boundary (within `EPS`) → inserted there; general rule.
+6. `md` inside a row that is not pipe → placed at that row's bottom (`OCCUPIED` with the actual depth), then rule 5.
 7. The item's blank fields are never filled with invented numbers. A pipe item takes `S.pipe`. A tool keeps its
    blank OD / ID; its nominal size for display is the pipe it sits in.
-8. After every operation: adjacent pipe runs with equal spec (kind, OD, ID, weight, grade, connection, joint
-   length) and no measured joints merge (`MERGED`); zero-length runs are removed.
+8. After every operation: adjacent free pipe runs with equal spec (kind, OD, ID, weight, grade, connection, joint
+   length) merge (`MERGED`); zero-length runs are removed.
 
-`moveTo` = remove (the freed length goes back into the neighbouring pipe run, so the other rows keep their
-depths) then `placeAt`. `deleteRows` in the row menu closes the gap (rows below move up); `deleteRows` called
-with `{ keepDepths:true }` returns the length to the neighbouring pipe run. `setBottom` lengthens or trims the
-LAST pipe run; trimming through a non-pipe row → `WOULD_CUT` (lists the rows). The row menu's "insert below"
-uses mode `push` (a tally edit: lengths are the truth); anything given a depth uses `fit` (depths are the truth).
+Other operations:
+
+- `insertRow` / `appendRow` (no depth given): the row goes in at index `i`; general rule in the given mode.
+- `updateRow` with a new `len_ft` / `count`: the difference follows the general rule in the given mode.
+- `deleteRows(M, sid, ids, { mode })`: general rule.
+- `moveTo` = `deleteRows` (fit) then `placeAt` (fit). `moveBy` only re-orders (the string length does not change).
+- `setBottom(M, sid, md)`: the LAST free pipe run of the string is lengthened or shortened so that the string
+  bottom is `md`; rows below that run move with the bottom (`PUSHED` names them). A run that would become
+  shorter than `EPS` → `WOULD_CUT` (names the rows in the way). An empty string gets one run of `S.pipe`.
+- Asked and achieved depth: whenever they differ (`SNAPPED`, `OCCUPIED`) the note carries both and the page shows both.
 
 ## 5. Catalogue — `WTS_schem_lib`
 
 ```
 CATS: [ { key, name } ]                                   ENTRIES: { <key>: E }
-E = { key, cat, name, syn:[lower-case words and phrases], sym:<symbol key>, pipe?:true, role?, len_ft?:<placeholder>,
+E = { key, cat, name, abbr:'PKR', syn:[lower-case words and phrases], sym:<symbol key>, pipe?:true, role?, len_ft?:<placeholder>,
       roles:['tubing'|'casing'], fields:[extra field keys shown in the row panel], opts?:{ defaults }, endOfLine?:<line kind> }
 find(text) → [ { key, score, how:'exact'|'prefix'|'fuzzy' } ]      entry(key)      byCat(cat)      search(text)
 LAYOUTS (casing programmes)      TEMPLATES (strings)      SAMPLES (whole wells)      ROCKS (rock types + pattern keys)
@@ -286,8 +309,14 @@ EXAMPLES: [ phrases ]      HELP: [ { title, lines } ]
   `od 5.5 in`, `grade L80`, `name …`, `note …`) · `datum rkb 25 ft` · `space out to <depth>` · view words (`zoom in`,
   `whole well`, `labels off`, `tally`, `drawing`, `paper a3 landscape`) · `sample <name>` · `layout <name>` ·
   `template <name>` · `undo` · `redo`.
-  `<ref>` = `row <n>` | a catalogue name ("the packer"; ambiguous when several match → candidates) | `top` | `bottom`.
+  `<ref>` = `row <n>` | a catalogue name ("the packer"; ambiguous when several match → candidates) | `top` | `bottom` |
+  `the [<size>] shoe` | `the liner top` | `the top perforation` / `the bottom perforation` | `td` | `pbtd` |
+  `top of <formation>`. So "nipple 50 m above the packer" and "packer 30 m above the top perforation" work.
   `at <depth> tvd` converts through the survey (`TVD_NO_SURVEY` without one).
+  Information setters: `datum rkb 25 ft`, `ground level 12 m`, `water depth 350 m`, `drawing no <text>`, `drawn by <text>`,
+  `title <text>`, `status <text>`.
+  A bare number where a size is expected is read as inches when it matches a listed pipe size (within 0.002 in) in
+  both unit systems, and the preview says so.
 - Several commands per entry: new line, `;` or ` then `. A pasted description builds a whole well; the plan is
   applied as one undo step only when every line parsed — otherwise nothing is applied and each bad line is shown.
 - Error codes: `EMPTY UNKNOWN_VERB UNKNOWN_ITEM AMBIGUOUS NO_DEPTH BAD_NUMBER BAD_UNIT NO_TARGET TVD_NO_SURVEY
@@ -353,3 +382,275 @@ at 1440 px and 390 px for anything visual.
   P4 sheet and exports · P5 assembly records.
 - **W3:** help guide and shots, integration review (code and real browser, GUI sweep desktop and mobile), fixes,
   perf baseline, release 6.0.
+
+## 14. Wave 1 lane scopes (engines; pure code and tests, no page work)
+
+Every lane: own files only (§3), own `schem-*.test.js` files, no fixture edit, no generated files committed.
+A lane that needs something from another lane's file writes it in its report instead of editing that file.
+
+### L1 — engine and checks (`49-calc-schem-model.js`, `49-calc-schem-checks.js`)
+
+- Every operation of §4.2 with the §4.3 rule set, including `addJoints`, `group` / `ungroup`, `insertAssembly`
+  (rows go in as one group in one result), `applyLayout`, `applyTemplate` (delegates to the catalogue's template
+  function), `spaceOut` (pup combination from a given pup set that lands the string bottom on a depth; reports the
+  remainder it cannot make up), `codes`.
+- Casing programme: `addString` (casing, liner with a top below surface, tie-back, slotted section, a second weight
+  section = another pipe run in the same string, a tapered string with a crossover row), ordering outer → inner,
+  `updateString` (top, shoe through `setBottom`, hole, cement top, pipe spec with re-spec of its free runs),
+  `removeString` (its perforations are reported, never left behind silently).
+- Depth lists: perforations (no overlap, touching allowed, names P1… derived by depth), plugs and PBTD,
+  reference marks, formations (touching neighbours stay touching when an edge is edited; split at a depth; delete
+  gives the interval to a neighbour), lines (`linePath(M, id)` → length, rows passed, rows needing a feed-through,
+  couplings passed), `protectors(M)` → per side and per channel count, mid-joint clamps, total to order.
+- Tally: per-joint expansion (measured lengths or joint length with the remainder flagged), totals (joints, pups,
+  length, weight in air from entered lb/ft with the count of rows without a weight).
+- `stats`: all fields of §4.2. Buoyed weight uses the steel density 65.5 ppg (assumption, D8). Capacities through
+  `WTS_tubulars.capacity / annularCapacity / displacement` (never a second copy of the constant). `fit` = for each
+  packer-role row: the casing it sits in, that casing's ID and drift, clearance, distance above the shoe and above
+  the top perforation.
+- Fit verdict (own words, D8): `passes` (OD below the drift by ≥ `FIT_TIGHT_IN` 0.125 in, an assumption),
+  `close` (below the drift by less), `tooWide` (OD ≥ drift or ≥ ID), `outsideRange` (a packer with entered
+  setting range `setMin_in` / `setMax_in` that the casing ID is outside of), `noSize` (OD not entered).
+- Checks (codes frozen in the fixture; each with plain text, the rows concerned and a fix where one is safe):
+  `XOVER_MISSING` (fix: insert a crossover, placeholder length), `CONN_MISMATCH`, `TOO_WIDE`, `NOT_IN_CASING`,
+  `OPENHOLE_IN_CASING`, `BELOW_TD`, `BELOW_PBTD`, `STRING_BELOW_SHOE` (fixes: land the string a distance above the
+  top perforation or above the shoe — the distance is asked, default 30 m / 100 ft labelled as a default),
+  `IN_PERFS` (string bottom inside a perforated interval, note), `ROW_NO_SIZE`, `ROW_NO_LEN`, `LEN_NOMINAL`,
+  `LINE_NO_FEED` (fix: set the feed-through count), `FEED_NOT_SET`, `VALVE_NO_LINE` (fix: add the line the tool
+  needs), `NIPPLE_ORDER` (entered bores must not grow downward), `HANGER_NOT_TOP`, `END_NOT_LAST`, `FLOAT_POS`,
+  `CASING_ORDER`, `HOLE_TOO_SMALL`, `CASING_TOO_BIG` (inner pipe body OD against the outer drift; says that
+  coupling ODs are not checked), `TOC_BAD`, `LINER_LAP` (gap = error; lap shown as a number, no threshold),
+  `PERF_NOT_CASED`, `PERF_ORPHAN`, `DUAL_STAGGER` (fix: move the short string's valve one joint down),
+  `DUAL_FIT` (sum of entered ODs against the casing drift), `DUAL_LAND` (fix: land the short string in the dual
+  packer), `SERIAL_DUP`, `REF_MISSING`, `INFO_MISSING`. `M.ignore` hides dismissed keys; `checks` returns them with
+  `ignored:true` when asked.
+- Revisions: `rev.next` (A … Z, AA …), `rev.issue` (statuses Draft / For review / Approved / As built; a label used
+  before is refused; stores a compact snapshot; snapshots kept for the last 3 issues), `rev.diff` (rows, strings,
+  perforations, plugs, lines, formations: added / changed / removed; helper pipe splits are not counted as changes
+  when the pipe spec is unchanged), `rev.restore(M, rev)` (the snapshot becomes the current model, one result).
+- Well Performance hand-off: `wp.importFrom(M, wpModel)` and `wp.exportTo(M)` (≤ 10 rows per the well model's own
+  rules; the page does the write and applies the D9 refusal). `ctxFromSurvey(rows)` → `{ tvdAt, incAt }` through
+  `WTS_wellbore.surveyMC`.
+- `WTS_methods.register` rows, status `assumption`: buoyed weight, fit verdict thresholds, protector count rule.
+- Speed: `depths` on a 300-row string under 1 ms; any single operation under 5 ms.
+
+### L2 — catalogue (`40-calc-schem-lib.js`)
+
+- About 150 entries in the 23 categories of §5, each with `abbr`, synonyms (short forms, plural, common
+  misspellings are NOT listed — the matcher handles those), a symbol key from `SYMBOL_KEYS`, `roles`, a placeholder
+  length, the extra `fields` its row panel shows (for example: packer — setting method, setting range, feed-throughs,
+  rating; subsurface valve — type, rating; nipple — profile text, seal bore; mandrel — valve type, port size; screen —
+  gauge text; pump — stages / power as text; test tools — operating method as text) and `endOfLine` where a line
+  kind may end at it. No numeric defaults except the placeholder length (D7). States are a row property
+  (`state`), not separate entries.
+- Well-testing category in depth (the app's own field): tester valve, circulating / reversing valves, test packer
+  (cased hole and open hole), safety joint, hydraulic jar, slip joint, gauge carrier, sampler carrier, drill collars,
+  tubing-conveyed guns with firing head, gun release, shock absorber, debris / ported sub, radioactive marker sub,
+  retainer valve, lubricator valve, subsea test tree, fluted hanger, surface test tree.
+- Casing layouts (own names, pipe from `WTS_tubulars` only, a conductor above 20 in carries an OD and a blank ID),
+  each as a function of a few depths with metric defaults on round metres and imperial defaults on round feet.
+- String templates as functions `(M, sid, { bottom_ft, … }) → rows` that fit a bottom depth: tool lengths never
+  change, pipe runs take up the difference. At least: natural flow, gas well with a permanent packer, gas lift
+  (mandrel spacing illustrative, said so), electric pump, rod pump, stand-alone screens, two-zone with interval
+  valves, dual strings, water injector, velocity string, cased-hole test string with tubing-conveyed guns,
+  open-hole test string, test string with surface read-out. `fits(template, M)` says why a template does not suit a
+  well (size against the innermost casing).
+- Samples: eight whole wells with own neutral names and numbers (four authored on round metres), one of them a
+  deviated well that reads TVD from a survey carried in the sample's `ctx`, one dual, one test string.
+- Rock types (about 28 in groups, each with a pattern key and a plain description of the pattern for the drawing lane).
+- `find` / `search`: all words must match the start of a word of the name, a synonym, the category or the abbreviation;
+  size words are ignored for matching and returned as a size hint; edit distance 1 for words of five letters or more
+  comes back as `how:'fuzzy'`.
+- Device library (`userLib`): kept assemblies and own templates in `wtspref_schem_lib` (≤ 60, each ≤ 20 kB), export
+  to and import from a small JSON file with a version; same-name import asks before replacing (returns a `conflict`).
+  An alias memory for pasted tally names (name → kind, ≤ 200).
+
+### L3a — drawing core (`49-calc-schem-draw.js`)
+
+- Columns: depth ruler (MD, and TVD beside it when `view.tvd` and a survey exist), row numbers, rock column, shoe
+  labels with dotted leaders, the well, tool labels. Break marks on shortened intervals; the heading text says which
+  convention is drawn. `true` scale is linear.
+- The well: casing walls per string (one colour per nesting rank), tapered strings drawn narrower below the
+  crossover, shoes, cement band from cement top to shoe, hole wall, open hole to total depth, under-gauge plug-back,
+  perforation marks by status (open / squeezed / planned), plugs (bridge plug, cement plug, retainer, sand fill,
+  PBTD line, fish), reference marks, formation tops across the well as faint lines.
+- Strings: any number of inner strings; two side by side for a dual completion (the inactive one dimmed when
+  `o.sid` is given); pipe as two wall bands with a collar tick at each joint top when the band is tall enough;
+  symbols through `symbol(key, g)`; group brackets with the group tag; row codes.
+- Lines and cables beside the string from the top to their end row, one colour per kind, on their side, with
+  protector ticks; a clear mark where a line passes a tool that needs a feed-through.
+- Surface: datum line with its name and elevation, ground level or seabed and water depth when set, the surface
+  equipment of `M.surface` above the datum with one casing head per casing string.
+- Labels: modes tools / all / off; second line per `line2`; de-collision; leaders; selected rows outlined; diff
+  marks (added green, changed amber, removed red with the name struck through) and a pending-revision triangle;
+  barrier colouring when `view.barriers` (primary blue, secondary red) with a small legend.
+- `compact` report figure (no rail columns that do not fit, larger type), `o.height`, zoom, both themes,
+  `legend(M, o)` (rock types and line kinds in use) for the sheet, `probe(M, ctx, md)` → what is at a depth (strings,
+  row, casing strings with cement yes / no, formation, TVD, inclination) for the page's depth probe.
+- Rock patterns as SVG pattern defs keyed by the catalogue's pattern keys (`o.uid`-prefixed ids).
+- Speed: 300 rows under 60 ms in node; output size for the eight samples reported in the lane report.
+
+### L3b — symbols (`49-calc-schem-sym.js`, `49-calc-schem-sym2.js`)
+
+- All `SYMBOL_KEYS` as functions on shared primitives (body with bore, swell, taper, hatch, slips, element,
+  ports, spring, flapper, ball, pocket, mesh). Each stays inside `[cx − rc, cx + rc] × [y0, y1]` (surface
+  equipment may be wider and says so in `SYMBOL_INFO[key].wide`), declares `minH` and whether it reaches the
+  casing (`seals:true` for packers, plugs, hangers), reads `g.state` (open / closed, set / unset, live / dummy)
+  and both themes, and draws its inner bore clear so pipe continuity reads through it.
+- Recognisable at a glance (own drawings): hanger = wide landing shoulder; nipple = thick wall with profile
+  grooves (no-go adds a shoulder); subsurface valve = flapper with a control port; sliding sleeve = wall ports and an
+  inner sleeve; side-pocket mandrel = offset pocket with a valve; gauge mandrel = side carrier; packer = element
+  stack and slips reaching the casing; seal assembly = seal stack on a stinger; swell packer = long sleeve; screen =
+  jacket over base pipe; bridge plug = bore closed; pump = stage stack, intake, protector, motor; crossover = taper;
+  entry guide = bevelled or belled end; tester valve = ball valve; guns = charge marks along a carrier; jar = spline
+  and mandrel; and so on for every key.
+- `gallery(theme, o)` → one SVG with every symbol at three sizes and its key, for review and for the help guide.
+- Tests: every key returns a non-empty fragment without NaN at tiny, normal and huge boxes and with `ri` 0; bounds
+  respected (parse the numbers of every path); deterministic; no ids without the `uid` prefix.
+- The lane looks at its own gallery in a real browser (both themes) and iterates until a completion engineer would
+  recognise each symbol.
+
+### L5 — typed commands and text readers (`49-calc-schem-cmd.js`, `40-calc-schem-fmt.js`)
+
+- The whole grammar of §8 with previews in display units that name everything that moves, asked and achieved depths,
+  assumed units, and "did you mean" confirmations. Ambiguity is always a question, never a guess. Nothing is applied
+  when any line of an entry fails.
+- Forgiving input: filler words (please, a, the, new, one), verbs before or after, "at", "@", "to" (for strings and
+  casing), numbers with spaces or the app's group separators, glued units, capital letters, trailing full stops,
+  a missing "at" when the phrase is exactly `<item> <depth with a unit>`. Never drop a number silently: a number
+  that was not used makes the line an error that says which number.
+- `describe(M, env)` → the current well as command lines (so a description can be copied, edited and re-applied);
+  `complete(text, env)` → suggestions for the box; `EXAMPLES`, `HELP`.
+- Text readers: `readTable(text, env)` for a pasted tally (tab, semicolon, comma or runs of spaces; a header row
+  detected when the first row has no number where numbers must be; units from headings and from cells; fractions;
+  decimal comma detection through `WTS_import.detect` with the app setting as fallback; "78 jts" style counts; depth
+  columns kept for a cross-check; unknown names returned for a kind picker), `readTops(text, env)` for formation tops
+  (name, top, optional bottom and rock in any order; a typed unit is honoured; equal or reversed tops are errors),
+  `readJoints(text, env)` for a list of measured joint lengths.
+- At least 250 phrase cases in the lane's own test (both unit systems, decimal comma on and off, every verb, every
+  reference kind, typos, ambiguities, refusals) and a fuzz test: random text never throws and never returns a plan
+  that changes the model without `ok:true`.
+
+## 15. Wave 2 lane scopes (page; each lane owns its files of §3 and registers through `WTS_schem_ext`)
+
+The shell lane (P1) may add to the `api` of §9 but never rename or remove; the module lanes use only what the
+fixture lists. Every lane tests through the harness and checks its work in a real browser at 1440 px and 390 px.
+
+### P1 — shell and canvas (`49-calc-schem.js`)
+
+- Toolbar: views; string tabs (every casing string and inner string, the active one marked, a "+" menu to add a
+  string, liner, tie-back, open hole or a second tubing string); Undo / Redo with the step named in the tooltip; zoom
+  (whole well, 25–200 % steps, Ctrl + wheel, pinch); Keep depths switch; theme; View menu (labels, second line, shoes,
+  marks, rock, numbers, TVD ruler, barriers, scale); File menu (new, start, examples, schematic file, the export
+  entries that P4 registers); full screen (FEATURES.fullscreen; fixed overlay with a safe-area rule and a test).
+- Command box: preview list, a dashed line with a depth tag on the drawing for placements, Enter to preview and
+  Enter again to apply (Ctrl / Cmd + Enter applies and keeps the text), ↑ / ↓ recall of the last 20 entries, a "?"
+  popover from `WTS_schem_cmd.HELP`, example chips, a message strip after every applied change that says what moved
+  and offers Undo.
+- KPI strip (total depth, string bottom, deepest shoe, tools, lines, open checks — clicking the checks count opens the
+  list) and the fit bar (a string-bottom field that lands the string through `setBottom`; each packer's casing,
+  clearance and verdict; distance above the shoe and the top perforation).
+- Drawing: select by click or tap; Shift-click range, Ctrl / Cmd-click toggle, a select mode for touch; keys
+  (arrows, Delete, Ctrl + A, Ctrl + D, Alt + arrows to move, Enter to open the row panel); drag a row by its grip or
+  after a long press to ANY depth (exact placement, asked and achieved shown) or between rows; drop from the
+  library; Esc cancels; a context menu on right-click, long press and the "⋯" button (P2 registers its items).
+- Depth probe: hover on a desktop, a probe mode on touch → MD, TVD, inclination, what is in the string, casing
+  strings and cement, formation at that depth (`WTS_schem_draw.probe`).
+- Side: checks list by severity with fix, dismiss and "show dismissed"; build checklist with the next step.
+- Empty model: a start panel (from the casing, from the string, from a test string, describe it, example wells,
+  import from Well Performance, open a schematic file, assemblies); P3 registers the wizards as dialogs.
+- Report blocks of D11, `WTS_state.schematic`, events, unit and number-format repaint, storage-full message, the
+  undo stack, redraw under 50 ms for the samples, no panel re-render on pointer move.
+
+### P2 — library and row panel (`49-calc-schem-ui-lib.js`, `49-calc-schem-ui-row.js`)
+
+- Rail: quick buttons (tubing, packer, valve, mandrel, screen, lift, test tools, assembly, template, line) and the
+  full library (categories, search with synonyms / sizes / "did you mean", recently used, a symbol thumbnail per
+  entry). Click = insert below the selected row (at the string end when nothing is selected) in the current mode;
+  drag = place at a depth; on touch a tap opens "below row n / at depth…". A casing tab shows the entries whose
+  `roles` include casing.
+- Kept assemblies (save the selection, ghost preview with top and bottom depth, insert as one group) and string
+  templates (apply to an empty string, or replace after a confirm that lists what goes and what stays); device
+  library with export and import.
+- Row panel: head (code, name, MD and TVD range, previous / next); actions (up, down, duplicate, group, delete,
+  move to depth); fit card (the casing it is in, clearance against drift and ID, verdict in the words of L1, the
+  OD | drift | ID gauge); Size (pipe: size-and-weight list from `WTS_tubulars` plus other; OD, ID, length, joints ×
+  joint length, seal bore, rating); Make-up (grade list from `WTS_wp_integrity.GRADES` plus free text, connection
+  as free text with suggestions, top and bottom end, weight, feed-throughs); the entry's own `fields`; state;
+  barrier; label (shown or not, note ≤ 80 characters); note; lines through this row; protectors (per pipe run:
+  every coupling / ends only / none, channel type, mid-joint clamps); measured joints (paste a list); group.
+- Fields commit on Enter, Tab or leaving; a refused value stays marked with one plain reason and Esc restores;
+  typed units and fractions are accepted; bounds are sane (OD > ID, length > 0, upper limits).
+- Row menu: copy, paste below, duplicate, insert below…, move up / down, move to depth…, save as assembly…, group /
+  ungroup, barrier, delete. Row clipboard in memory, and as text on the system clipboard where allowed.
+
+### P3 — tally and well data (`49-calc-schem-ui-tally.js`, `49-calc-schem-ui-well.js`)
+
+- Tally view: an even grid of the active string (number, code, name, OD × ID, length, top, bottom, TVD, joints,
+  cumulative length, group; optional maker / part number / serial number columns); edit in place (Enter commits,
+  Tab moves on, Esc cancels); totals (joints, pups, length, weight in air and buoyed, protectors to order); expand
+  a run joint by joint; re-order by grip and by buttons; selection in step with the drawing; copy the table.
+- Paste a tally: text box and paste button; modes replace the string / insert below a row / fill maker, part and
+  serial numbers onto existing rows; a read-out table with computed top depths, recognised kinds, a kind picker for
+  unknown names ("apply to all the same", remembered in the device library), units read from headings and cells,
+  the decimal mark that was assumed, pasted depths compared with computed ones; nothing is applied while a row
+  needs attention.
+- Well data: depth reference (datum, name, elevation, ground level, water depth, offshore), casing table with
+  live validation that lists every problem at once (name, kind, size with a fit mark against the string it runs
+  through and a "usual next size" hint, weight, ID, drift, grade, connection, top, shoe, hole, cement top), open
+  hole, an add menu (another weight section, crossover to a smaller size, liner with a lap, slotted liner, open
+  hole, a string inside or around), perforations (top, bottom, shot density, phasing, status, name), plugs and
+  PBTD, formations with paste, split and merge, reference depths, lines (kind, name, end row limited to suitable
+  tools with the reason shown, side, protectors; length, rows passed and feed-through state computed), surface
+  equipment.
+- Start wizards as dialogs: from the casing (layout cards with a live sketch → depths → tubing choice with the
+  reason a template does not suit), from the string (size and weight → depth → template or bare pipe), from a test
+  string, describe it (multi-line box with a live preview), import from Well Performance, examples. Metric mode
+  starts from round metres.
+- Well Performance buttons: import, and send with the D9 refusal.
+
+### P4 — sheet and exports (`49-calc-schem-sheet.js`, `49-calc-schem-io.js`, `49-calc-schem-ui-sheet.js`)
+
+- Sheet engine: paper sizes and orientation; frame with zones; heading with the depth convention; title block
+  (well, field, operator, client, rig, country, drawn / checked / approved, date, revision and status, drawing
+  number, depth unit and datum, sheet n of N, the client logo when one is set); revision block (last three and a
+  pending mark); well data box; tables (string or strings, casing programme, perforations, plugs, lines and cables
+  with feed-through and protector summaries, formations with the rock legend, revisions, notes with the open
+  checks or "none open", the placeholder-length caution and the survey note); the drawing cut at a row boundary when
+  it does not fit; continuation sheets; type never below a minimum size. Sheet settings live in `M.sheet`.
+- Sheet view: read-only pages with the controls, fit to width, page count.
+- Outputs: picture PDF (own writer, one JPEG per page, ≤ 12 MP per page), Print… on the web (vector, `@page` size),
+  PNG per sheet, drawing-only PNG (white, labels optional), copy the drawing (with a fallback message), tally
+  workbook (.xlsx) with sheets Tally, Casing, Lines, Perforations, Formations, Checks, Information and a picture
+  sheet, tally CSV, schematic file export and import (version check, validation, never applied when invalid).
+  File names: well name slug + revision + kind. iOS through the share sheet.
+- Typed commands `export pdf | png | workbook`, `paper a3 landscape`, `print` (hooks into `WTS_schem_cmd`).
+
+### P5 — assembly records (`49-calc-schem-shop.js`, `49-calc-schem-ui-shop.js`, `40-calc-schem-qr.js`)
+
+- Records list (number, name, size, state, revision, length, items) with new / copy / delete (a delete asks).
+- Record editor: the same row operations and command box on the record's own rows; items table (number, tag, name,
+  OD × ID, entered and measured length with the difference, part number, serial number unique in the record and
+  across the well's records, pre-drift pass / fail, own drift); "use measured lengths" as one step.
+- Steps Items → Made up → Drifted → Tested → Released with their rules shown; cards: make-up (by, date, thread
+  compound, per connection minimum / optimum / maximum / applied torque with an out-of-range mark and "copy the
+  range to the others"), drift (standard from the pipe row's table drift, or a special drift; against the smallest
+  bore; post-make-up result), pressure tests (steps with name, side, pressure, hold time, end pressure; drop shown
+  in the unit and in %; an optional acceptance limit the user sets), function tests, material (tools only),
+  pictures and certificates, notes, sign-off.
+- Release (asks who and in what role; lists open steps; locks the record; one journal entry), revise (next letter,
+  earlier releases listed and viewable), device templates, print sheet (A4: header with the QR, key figures, items,
+  make-up, drift and tests, sign-off lines, notes, a small drawing with numbered balloons, a picture page),
+  workbook (.xlsx, a form sheet and an item list), put into a string as a group, "differs from its record" with
+  re-sync.
+- `WTS_qr.encode(text, { ec:'M' })` → module matrix; `svg(matrix, size)`; verified by decoding in development (the
+  decoder is a scratch tool, never a dependency).
+- Pictures per D3 behind `FEATURES.pictures`.
+
+## 16. Wave 3
+
+Help guide `schematic` in `48-calc-help-production.js` (parts for the drawing, typed input, tally, well data,
+sheet, assembly records; tasks; search words), screenshots through `help-shots.js` recipes, caps raised by the
+measured need and recorded. Integration review: code review by dimension, real-browser flows on desktop and phone,
+`gui-sweep.js --route schematic` desktop and `--mobile`, the ship-hidden rule for anything that fails. Then the
+perf baseline (own commit), release notes v6.0, versions, records, full gates, merge, deploy.
