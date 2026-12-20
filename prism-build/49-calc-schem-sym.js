@@ -528,7 +528,7 @@
     // the form a symbol takes when its band is too low to carry any detail: body and bore only
     function collapsed(c, info, o) {
         o = o || {};
-        var R = (info.seals && c.state !== 'unset') ? c.rc : rad(c, 0.26, 1.5, 0.45), s = '';
+        var R = (info.seals && c.state !== 'unset') ? c.rc : rad(c, 0.26, 1.5, 0.45);
         if (!(fy(c, c.y1) > fy(c, c.y0))) return '<path d="M' + fx(c, c.cx - R) + ' ' + fy(c, c.y0) + 'H' + fx(c, c.cx + R) + '" fill="none" stroke="' + col(c, o.fill === 'steel' ? 'steelEdge' : 'toolEdge') + '" stroke-width="' + n(c.sw) + '"/>';
         if (o.closed) return rect(c, c.cx - R, c.y0, c.cx + R, c.y1, o.fill || 'tool', 'none');
         if (o.fill === 'steel') return pipe(c, c.y0, c.y1) + (R >= c.rc ? band(c, c.ro, R, c.y0, c.y1, 'tool', 'none') : '');
@@ -902,12 +902,17 @@
     });
 
     reg('onoff', { minH: 26 }, function (c) {
-        var R = rBody(c), h = c.hn, tw = clamp(Math.abs(R - c.ro) * 0.5, 0.8, 3.5), rs = Math.max(c.ro + 0.4, R - tw), cx = c.cx;
-        var L = stack(c.y0, c.y1, [['top', 3, h * 0.2, 0], ['sk', 10, h * 0.46, 1], ['st', 6, h * 0.34, 1]]), ch = Math.min(L.top.h * 0.6, Math.abs(R - c.ro) * 0.8 + 0.6), yj = L.sk.a + L.sk.h * 0.72, ph = clamp(L.sk.h * 0.2, 1.6, 5), s;
-        s = shape(c, [[c.ro, c.y0], [R, c.y0 + ch], [R, L.sk.b]], [[c.ri, c.y0], [c.ri, L.top.b - Math.min(L.top.h * 0.4, rs - c.ri)], [rs, L.top.b], [rs, L.sk.b]], 'tool', 'toolEdge', c.sw, { capBot: true });
-        s += pipe(c, L.top.b + Math.min(1.5, L.sk.h * 0.1), c.y1) + sealBands(c, c.ro, rs - Math.min(0.3, (rs - c.ro) * 0.2), L.sk.a + L.sk.h * 0.14, L.sk.a + L.sk.h * 0.5, 1);
-        s += ports(c, rs, R, [yj], ph);
-        return s + band(c, c.ro, rs + (R - rs) * 0.6, yj - ph * 0.28, yj + ph * 0.28, 'ink', 'none');
+        var R = rBody(c), h = c.hn, cx = c.cx, rs = Math.min(R - Math.min(0.8, Math.abs(R - c.ro) * 0.5), c.ro + Math.min(0.6, Math.abs(R - c.ro) * 0.14)), T = R - rs;
+        var L = stack(c.y0, c.y1, [['top', 3, h * 0.2, 0], ['sk', 10, h * 0.46, 1], ['st', 6, h * 0.34, 1]]), ch = Math.min(L.top.h * 0.6, Math.abs(R - c.ro) * 0.8 + 0.6);
+        var jw = clamp(T * 0.2, 0.7, 3.4), xm = rs + T * 0.72, d = T * 0.46, yj = L.sk.a + L.sk.h * 0.4, yk = Math.min(L.sk.b - 1, yj + Math.max(d * 1.1, jw * 2.4)), p = pathD(c), s;
+        // overshot: the top sub and a skirt that swallows the head of the stinger, open at the bottom
+        s = shape(c, [[c.ro, c.y0], [R, c.y0 + ch], [R, L.sk.b]], [[c.ri, c.y0], [c.ri, L.top.b - Math.min(L.top.h * 0.4, Math.abs(rs - c.ri))], [rs, L.top.b], [rs, L.sk.b]], 'tool', 'toolEdge', c.sw, { capBot: true });
+        s += pipe(c, L.top.b + Math.min(1.5, L.sk.h * 0.1), c.y1);
+        if (T > 1.6 && L.sk.h > 5) {             // the J-slot in the skirt, with the lug of the stinger at its end
+            mirror(function (k) { p.M(cx + k * xm, L.sk.b).L(cx + k * xm, yj).L(cx + k * (xm - d), yj).L(cx + k * (xm - d), yk); return ''; });
+            s += path(c, p, 'none', 'bore', jw) + circle(c, cx - (xm - d), yk - jw * 0.2, jw * 0.42, 'ink', 'none') + circle(c, cx + (xm - d), yk - jw * 0.2, jw * 0.42, 'ink', 'none');
+        }
+        return s;
     });
 
     reg('latch', { minH: 24 }, function (c) {
@@ -1000,7 +1005,7 @@
     });
 
     reg('asv', { minH: 30, seals: true, sym: 'asym', states: ['closed', 'open', 'unset'] }, function (c) {
-        var R = mandrel(c), B = bor(c, R), r1 = c.rc, h = c.hn, sd = c.side, cx = c.cx, open = c.state === 'open', Rb = Math.max(R + (r1 - R) * 0.1, Math.min(R + (r1 - R) * 0.62, c.ro + c.w * 0.9)), Ra = R + (Rb - R) * 0.5, s, yv, hv;
+        var R = mandrel(c), B = bor(c, R), r1 = c.rc, h = c.hn, sd = c.side, open = c.state === 'open', Rb = Math.max(R + (r1 - R) * 0.1, Math.min(R + (r1 - R) * 0.62, c.ro + c.w * 0.9)), Ra = R + (Rb - R) * 0.5, s, yv, hv;
         var L = stack(c.y0, c.y1, [['n1', 2, h * 0.14, 1], ['bd', 16, h * 0.72, 0], ['n2', 2, h * 0.14, 1]]);
         yv = L.bd.a + L.bd.h * 0.2; hv = clamp(L.bd.h * 0.12, 1.4, 6);
         // a shroud around the tubing, packed off against the casing: the annulus flows through the gap inside it, past the valve
@@ -1166,7 +1171,7 @@
     }, SOLID);
 
     reg('ytool', { minH: 36, sym: 'asym' }, function (c) {
-        var sd = c.side, x = sideX(c), h = c.hn, W = c.w, ro = c.ro, ri = c.ri, e = c.sw / 2, y1 = c.y1, s, p;
+        var x = sideX(c), h = c.hn, W = c.w, ro = c.ro, ri = c.ri, e = c.sw / 2, y1 = c.y1, s, p;
         var rl = clamp(W * 0.2, Math.min(1.4, W * 0.3), ro * 0.7), wl = Math.min(rl * 0.5, Math.max(0.6, Math.min(c.t, rl * 0.4))), xb = Math.min(c.rc - rl - Math.min(0.6, W * 0.1), ro + rl + clamp(W * 0.08, Math.min(1, W * 0.1), 4)), il = Math.max(rl * 0.3, rl - wl);
         var L = stack(c.y0, y1, [['n', 1.5, h * 0.08, 0], ['blk', 14, h * 0.5, 1], ['leg', 9, h * 0.42, 1]]), tp = Math.min(L.blk.h * 0.4, (xb + rl - ro) * 1.1), ba = L.blk.a + tp * 0.45, bk = Math.min(L.blk.h * 0.3, 2 * il + 2);
         // Y-block, then the two legs: the string's own below the block and the bypass leg beside it
@@ -1262,7 +1267,7 @@
     });
 
     reg('flowmeter', { minH: 30, sym: 'asym' }, function (c) {
-        var R = rad(c, 0.24, 1.4, 0.42), B = bor(c, R), h = c.hn, sd = c.side, x = sideX(c), rth = Math.max(0.4, B * 0.48), y0 = c.y0, y1 = c.y1, s, yu, yt, g, r0, r1;
+        var R = rad(c, 0.24, 1.4, 0.42), B = bor(c, R), h = c.hn, x = sideX(c), rth = Math.max(0.4, B * 0.48), y0 = c.y0, y1 = c.y1, s, yu, yt, g, r0, r1;
         var L = stack(y0, y1, [['a', 2, h * 0.14, 0], ['cv', 5, h * 0.2, 0], ['th', 4, h * 0.16, 0], ['dv', 8, h * 0.36, 1], ['b', 2, h * 0.14, 0]]);
         var d = Math.min(L.a.h * 0.8, Math.abs(B - c.ri) * 0.8 + 0.2), ch = Math.min(L.a.h * 0.9, Math.abs(R - c.ro) * 0.8 + 0.5);
         s = shape(c, [[c.ro, y0], [R, y0 + ch], [R, y1 - ch], [c.ro, y1]], [[c.ri, y0], [B, y0 + d], [B, L.cv.a], [rth, L.cv.b], [rth, L.th.b], [B, L.dv.b], [B, y1 - d], [c.ri, y1]], 'tool', 'toolEdge', c.sw);
