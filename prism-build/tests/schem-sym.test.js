@@ -2,6 +2,9 @@
 //
 // Pure-engine tests: the symbol source files are loaded into a bare vm context (no app, no DOM); the second file
 // (49-calc-schem-sym2.js) is loaded too when it is on disk, so every registered key is checked, whoever registered it.
+// What the contract says holds for every key (SY2, SY3, SY5 reach, SY6, SY7, SY8, SY9, SY15 and the house rules of SY12); what only
+// this lane promises is checked for its 69 keys alone: the frozen primitive names (this file on its own — the second file may add
+// names), not wide, the bore colour, the listed states, a sealing key listing 'unset', and the layout of this file.
 // Nothing here compares a drawing with a stored picture: the checks are the contract of a fragment, read from its own text.
 //   SY1  load: a bare context (no console, no window), window = the context, and a namespace another file filled first — the 69 keys of
 //        this lane are registered in all three, nothing else of the namespace is replaced, symbol / SYMBOL_KEYS are never defined here,
@@ -60,10 +63,10 @@ const PRIM = ['BG', 'KEYS', 'PAL', 'STATES', 'arrow', 'ball', 'ballv', 'band', '
   'nippleBody', 'onSeat', 'palette', 'path', 'pathD', 'pipe', 'pocket', 'poly', 'ports', 'ports1', 'rad', 'rad0', 'reach', 'rect', 'reg', 'rep', 'sealBands',
   'seat', 'seatSleeve', 'shape', 'shoulder', 'sideX', 'slips', 'slots', 'spring', 'stack', 'swell', 'taper', 'tick', 'wrap'];
 
-function load(ctx) {
+function load(ctx, files) {
   ctx = ctx || {};
   vm.createContext(ctx);
-  for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
+  for (const f of (files || FILES)) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
   return ctx;
 }
 let shared = null;
@@ -189,8 +192,10 @@ module.exports = [
       KEYS69.forEach((k) => { assert.strictEqual(typeof D.symbols[k], 'function', 'symbol ' + k); assert.ok(D.symbolInfo[k], 'info ' + k); });
       assert.strictEqual(typeof D.gallery, 'function', 'gallery');
       assert.strictEqual(D.symbol, undefined, 'symbol() belongs to the drawing core'); assert.strictEqual(D.SYMBOL_KEYS, undefined, 'SYMBOL_KEYS belongs to the drawing core');
-      assert.deepStrictEqual(Object.keys(D.prim).sort(), PRIM.slice().sort(), 'the exported primitive names are frozen');
-      PRIM.forEach((n) => { if (['BG', 'KEYS', 'PAL', 'STATES', 'diag'].indexOf(n) === -1) assert.strictEqual(typeof D.prim[n], 'function', 'prim.' + n); });
+      const alone = load({}, FILES.slice(0, 1)).WTS_schem_draw;          // this lane's file without the second one
+      assert.deepStrictEqual(Object.keys(alone.prim).sort(), PRIM.slice().sort(), 'the exported primitive names are frozen');
+      assert.deepStrictEqual(Object.keys(alone.symbols).sort(), KEYS69.slice().sort(), 'this file registers its 69 keys and nothing else');
+      PRIM.forEach((n) => { if (['BG', 'KEYS', 'PAL', 'STATES', 'diag'].indexOf(n) === -1) assert.strictEqual(typeof D.prim[n], 'function', 'prim.' + n + ' (the second file may add names, never take one away)'); });
       assert.deepStrictEqual(Array.from(D.prim.KEYS), PAL_KEYS, 'palette keys'); assert.deepStrictEqual(Array.from(D.prim.STATES), STATES.slice(1), 'state words');
       // (b) window = the context, with a console that records
       const lines = [], b = load((() => { const c = { console: { log: (s) => lines.push(String(s)), error: (s) => lines.push('ERR ' + s), warn() {} } }; c.window = c; return c; })());
@@ -308,12 +313,13 @@ module.exports = [
         const f = info(D, k); if (!f.seals) continue;
         for (const b of boxes(f.minH)) {
           const g = gOf(b), e = extent(read(D.symbols[k](g))), reach = Math.max(g.cx - e.x0, e.x1 - g.cx), w = g.rc - g.ro;
-          if (!(reach >= g.rc - 0.011 && reach <= g.rc + 1e-9)) fails.push(k + ' / ' + b.n + ': reaches ' + reach + ', rc ' + g.rc);
+          if (!(reach >= g.rc - 0.011 && (f.wide || reach <= g.rc + 1e-9))) fails.push(k + ' / ' + b.n + ': reaches ' + reach + ', rc ' + g.rc);
           const set = extent(read(D.symbols[k](gOf(b, { state: 'set' }))));
           if (Math.max(g.cx - set.x0, set.x1 - g.cx) < g.rc - 0.011) fails.push(k + ' / ' + b.n + ': state set does not reach the wall');
+          const lists = !!f.states && f.states.indexOf('unset') !== -1;
+          if (!lists) { if (KEYS69.indexOf(k) !== -1) fails.push(k + ': a sealing key of this lane lists the unset state'); continue; }
           const u = extent(read(D.symbols[k](gOf(b, { state: 'unset' })))), ur = Math.max(g.cx - u.x0, u.x1 - g.cx);
           if (!(ur <= g.rc - Math.min(0.5, 0.05 * w))) fails.push(k + ' / ' + b.n + ': unset still at ' + ur + ' of ' + g.rc);
-          if (!f.states || f.states.indexOf('unset') === -1) fails.push(k + ': a sealing key lists the unset state');
         }
       }
       assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
@@ -620,6 +626,7 @@ module.exports = [
       const cm = P.ctx({ cx: 0, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34 });
       assert.strictEqual(P.rad(cm, 0.25, 1, 0.5), 17.5); assert.strictEqual(P.rad(cm, 0.5, 1, 0.3), 15.6, 'capped by the pipe radius'); assert.strictEqual(P.rad(cm, 0.01, 2, 1), 14, 'at least the minimum');
       assert.ok(Math.abs(P.rad(cm, 5, 1, 9) - (12 + 22 * 0.86)) < 1e-9, 'a body stays off the wall');
+      assert.strictEqual(P.rad(cm, 0.25), 17.5, 'the floor and the cap are optional'); assert.strictEqual(P.rad0(cm, 0.25), 17.5); assert.strictEqual(P.rad(cm), 17.5, 'a quarter of the annulus without a share');
       const ce = P.ctx({ cx: 0, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34, rt: 20, rb: 5 });
       assert.strictEqual(P.rad(ce, 0.25, 1, 0.5), 20); assert.strictEqual(P.rad0(ce, 0.25, 1, 0.5), 17.5, 'rad0 never reads the entered radius'); assert.strictEqual(P.bor(ce, 20), 5); assert.strictEqual(P.bor(cm, 17.5), 9);
       assert.strictEqual(P.bor(cm, 17.5, 0.5), 4.5); assert.strictEqual(P.bor(P.ctx({ cx: 0, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34, rb: 99 }), 16), 14.4, 'a bore stays inside its body');
@@ -743,10 +750,11 @@ module.exports = [
         const code = src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
         assert.ok(!/\b(setTimeout|setInterval|requestAnimationFrame|Date\b|Math\.random|document\b|localStorage|fetch\b|XMLHttpRequest)/.test(code), f + ': no timer, clock, random number, DOM, storage or network');
         assert.strictEqual((src.match(/^\/\/ === SELF-TEST ===$/gm) || []).length, 1, f + ': one self-test marker');
+        if (f !== FILES[0]) return;                                     // the layout of the second file is its own lane's business
         assert.strictEqual((src.match(/^\(function \(\) \{$/gm) || []).length, 2, f + ': the module IIFE and the self-test IIFE');
         assert.strictEqual((src.match(/^\}\)\(\);$/gm) || []).length, 2, f + ': both closed at column 0');
         assert.ok(/^    'use strict';$/m.test(src), f + ': strict mode');
-        assert.ok(src.indexOf('// === SELF-TEST ===') > src.indexOf('D.gallery = gallery') || f !== FILES[0], f + ': the self-test is last');
+        assert.ok(src.indexOf('// === SELF-TEST ===') > src.indexOf('D.gallery = gallery'), f + ': the self-test is last');
       });
     }
   }

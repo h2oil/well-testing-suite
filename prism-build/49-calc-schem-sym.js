@@ -124,11 +124,11 @@
         };
     }
     // body half-width: the entered tool radius when there is one, else ro plus the share k of the annulus (at least lo px, at
-    // most hiK × ro); a body never sits on the casing wall
+    // most hiK × ro; without them: no floor, no cap); a body never sits on the casing wall
     function rad(c, k, lo, hiK) {
         var top = c.ro + c.w * 0.86;
         if (c.rt != null) return clamp(c.rt, c.ri + Math.max(0.5, c.t * 0.5), c.ro + c.w * 0.94);
-        return Math.min(top, c.ro + clamp(k * c.w, lo, hiK * c.ro));
+        return Math.min(top, c.ro + clamp((fin(k) ? k : 0.25) * c.w, fin(lo) ? lo : 0, fin(hiK) ? hiK * c.ro : c.w));
     }
     // bore half-width inside a body of half-width R: the entered one when there is one, else k × the pipe bore
     function bor(c, R, k) { return clamp(c.rb != null ? c.rb : c.ri * (k == null ? 1 : k), 0, Math.max(0, R - Math.max(0.5, 0.1 * R))); }
@@ -567,7 +567,7 @@
     P.lerp = lerp;                  // lerp(a, b, t)
     P.palette = palette;            // palette(theme, pal) → the 13 colours: the theme's fallback, key by key from pal when pal.steel is a colour
     P.ctx = ctx;                    // ctx(g, info) → the drawing context c (repaired numbers, palette, state, side, stroke weights sw / th / hv, detail unit u)
-    P.rad = rad;                    // rad(c, k, lo, hiK) → body half-width (entered tool radius, else ro + k × annulus)
+    P.rad = rad;                    // rad(c, k, lo, hiK) → body half-width (entered tool radius, else ro + k × annulus, at least lo px, at most hiK × ro; lo / hiK optional)
     P.bor = bor;                    // bor(c, R, k) → bore half-width inside a body of half-width R (entered, else k × pipe bore)
     P.reach = reach;                // reach(c) → how far a sealing part is drawn (rc, pulled back when state is 'unset')
     P.col = col;                    // col(c, key) → the palette colour ('none' stays 'none')
@@ -612,7 +612,7 @@
     // SYMBOLS
     // ════════════════════
     var ST = { fill: 'steel' }, SOLID = { closed: true };
-    function rad0(c, k, lo, hiK) { return Math.min(c.ro + c.w * 0.86, c.ro + clamp(k * c.w, lo, hiK * c.ro)); }   // proportional only (no entered radius)
+    function rad0(c, k, lo, hiK) { return Math.min(c.ro + c.w * 0.86, c.ro + clamp((fin(k) ? k : 0.25) * c.w, fin(lo) ? lo : 0, fin(hiK) ? hiK * c.ro : c.w)); }   // proportional only (no entered radius)
     function rUp0(c) { return rad0(c, 0.10, 0.8, 0.2); }
     function rBody(c) { return rad(c, 0.26, 1.5, 0.45); }
     // control-line port on a body of half-width R on side sd at the height y, with its line stub up to the top of the band
