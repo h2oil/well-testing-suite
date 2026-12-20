@@ -22,7 +22,8 @@
 //          opts,            the row's own options (see below)
 //          uid}             id prefix (no fragment of this file carries an id)
 //     symbolInfo: minH = smallest legible height in px at zoom 1 (drawn for a pipe half-width of about 6 px; detail keeps a natural
-//       size of up to 1.7 × minH × ro / 6 and only the body stretches beyond that; below 0.42 × minH a symbol is body and bore only);
+//       size of up to 1.7 × minH × ro / 6 and only the body stretches beyond that; below 0.42 × minH a symbol is body and bore only;
+//       a band of about minH × ro / 6 keeps the gallery's proportions on a wider pipe — a shorter one is still drawn, only squat);
 //       seals = drawn out to the casing wall (rc) unless state is 'unset'; wide = may reach 3.2 × rc (none of this file);
 //       sym = 'mirror' | 'asym' (asym keys turn with opts.side).
 //       Two optional extras, absent = not applicable: states = the state words the key reacts to (the first one is what '' draws,
@@ -1213,7 +1214,8 @@
         var L = stack(c.y0, c.y1, [['a', 3, h * 0.14, 0], ['st', 24, h * 0.76, 1], ['b', 2, h * 0.1, 0]]), k = Math.round(clamp(L.st.h / clamp(c.u * 2.4, 4.5, 14), 3, 70)), u = L.st.h / k, p = pathD(c), i, s;
         s = body(c, c.y0, c.y1, R, B) + band(c, bi, B, L.st.a, L.st.b, 'rubber', 'none');                                   // stator lining
         s += rect(c, cx - clamp(B * 0.14, 0.5, 1.8), c.y0, cx + clamp(B * 0.14, 0.5, 1.8), L.st.a + u * 0.3, 'ink', 'none');     // drive rod
-        A = Math.min(A, c.lim * 0.7) * 4 / 3; p.M(cx, L.st.a + rw * 0.3);
+        rw = Math.min(rw, Math.max(1, u * 0.75));                                                                            // a short band on a wide pipe: a slimmer rotor with a smaller swing
+        A = Math.min(A, c.lim * 0.7, u * 1.15) * 4 / 3; p.M(cx, L.st.a + rw * 0.3);
         for (i = 0; i < k; i++) p.C(cx + ((i % 2) ? -A : A), L.st.a + (i + 0.3) * u, cx + ((i % 2) ? -A : A), L.st.a + (i + 0.7) * u, cx, i === k - 1 ? L.st.b - rw * 0.3 : L.st.a + (i + 1) * u);
         return s + path(c, p, 'none', 'steelEdge', rw + c.sw) + path(c, p, 'none', 'steel', Math.max(0.4, rw - c.sw));      // rotor: a helix seen from the side
     });

@@ -8,7 +8,7 @@
 //        and the exported primitive names are the frozen list.
 //   SY2  symbolInfo: minH a sensible number, seals / wide booleans, sym 'mirror' | 'asym', optional states / end from the known words;
 //        none of this lane's keys is wide.
-//   SY3  the valid matrix (8 boxes × 7 states × 3 variants per key): a non-empty string without NaN / undefined / Infinity, only the six
+//   SY3  the valid matrix (9 boxes × 7 states × 3 variants per key; one box is a wide pipe in a short band): a non-empty string without NaN / undefined / Infinity, only the six
 //        allowed elements and the allowed attributes, numbers with at most 2 decimals, every coordinate of every element inside
 //        [cx − rc, cx + rc] × [y0, y1] (3.2 × rc for wide keys), no id without the uid prefix, deterministic, and NO rescue: the clamp,
 //        non-finite, fallback and colour counters stay where they were.
@@ -170,7 +170,8 @@ function boxes(minH) {
     { n: 'ri 0', cx: 60, y0: 5, ro: 8, ri: 0, rc: 24, h: 2 * minH },
     { n: 'odd numbers', cx: 137.37, y0: 91.613, ro: 7.31, ri: 5.07, rc: 21.9, h: 1.37 * minH },
     { n: '1 px annulus', cx: 50, y0: 10, ro: 12, ri: 9, rc: 13, h: 2 * minH },
-    { n: 'slim in a wide hole', cx: 90, y0: 10, ro: 5, ri: 3.5, rc: 60, h: 2 * minH }
+    { n: 'slim in a wide hole', cx: 90, y0: 10, ro: 5, ri: 3.5, rc: 60, h: 2 * minH },
+    { n: 'wide pipe in a short band', cx: 120, y0: 10, ro: 34, ri: 29, rc: 84, h: 26 }      // a tool row as the wave-0 drawing core hands it over
   ];
 }
 function gOf(b, more) { return Object.assign({ cx: b.cx, y0: b.y0, y1: b.y0 + b.h, ro: b.ro, ri: b.ri, rc: b.rc }, more || {}); }
@@ -539,6 +540,12 @@ module.exports = [
       assert.ok(w(c4) > w(c2) * 1.5 && h(c2) > h(c4) * 1.5, 'cols changes the grid');
       const small = D.gallery('dark', { keys: ['packer'], sizes: [{ name: 'only', ro: 6, ri: 4.3, rc: 18, k: 1 }] });
       assert.ok(count(small, 'only') === 1 && count(small, 'M') === 0 && w(small) < w(D.gallery('dark', { keys: ['packer'] })), 'sizes replaces the three sizes');
+      // captions are text: a title or a size name with markup characters is escaped, a colour that is not one is not used
+      const esc = D.gallery('paper', { keys: ['pipe', 'a<b'], title: 'T <1> & "2" \'3\'', pal: { steel: 'red"><' },
+                                       sizes: [{ name: '<S&>"', ro: 6, ri: 4.3, rc: 18, k: 1, state: '<x>', opts: { side: '<L>' } }] });
+      assert.strictEqual(wellFormed(esc), '', 'captions with markup characters: well formed');
+      assert.ok(esc.indexOf('>T &lt;1&gt; &amp; &quot;2&quot; &#39;3&#39;</text>') !== -1 && esc.indexOf('>&lt;S&amp;&gt;&quot;</text>') !== -1, 'title and size name are escaped');
+      assert.ok(esc.indexOf('a<b') === -1 && esc.indexOf('red') === -1 && esc.indexOf('<x>') === -1 && esc.indexOf('<L>') === -1, 'nothing of the input reaches the markup unescaped');
       // SYMBOL_KEYS of the drawing core orders the default list; keys it does not know come after
       D.SYMBOL_KEYS = ['packer', 'pipe', 'unknown_key'];
       const ord = D.gallery('dark');
