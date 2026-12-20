@@ -276,7 +276,7 @@ module.exports = [
       near(assert, d2.bot, 3100 / 0.3048, 1e-9, 'the bottom is where the last command put it');
       near(assert, d2.rows[1].top, 2300 / 0.3048 - tools[0].len_ft, 1e-9, 'the packer went to 2300 m, then moved up by the length of the deleted valve');
       // the drawing engine takes the result as it is
-      const svg = E.D.svg(W, { fmt: E.F, theme: 'paper' });
+      const svg = E.D.svg(W, null, { fmt: E.F, theme: 'paper' });
       assert.ok(svg && typeof svg.svg === 'string' && !/NaN|undefined/.test(svg.svg)); str.rows.forEach((r) => assert.ok(svg.svg.indexOf('data-id="' + r.id + '"') !== -1, 'row ' + r.id + ' is drawn'));
     },
   },
@@ -297,8 +297,11 @@ module.exports = [
       assert.strictEqual(asks.length, 1, 'one question'); assert.ok(asks[0].text.indexOf(E.L.entry('packer').name) !== -1 && asks[0].text.indexOf('packet') !== -1, 'it names the item and what was typed');
       R = plain(C.plan(M, 'production packer at 2000 m', e)); assert.strictEqual(R.ask, false, 'an exact name is not asked about'); assert.ok(!R.lines.some((l) => l.kind === 'ask'));
       R = plain(C.plan(M, 'production packer at 2000 m; packet at 2100 m', e)); assert.strictEqual(R.ask, true, 'one doubtful name makes the whole entry a question');
+      // the short forms of the wave-0 catalogue (owned by the catalogue lane, so checked here and not frozen in the fixture)
+      [['pkr', 'packer'], ['sssv', 'sssv'], ['scssv', 'sssv'], ['ssd', 'sleeve'], ['weg', 'guide'], ['gl mandrel', 'spm'], ['pup', 'pup'], ['x-over', 'xover']].forEach(([t, key]) => {
+        a = arg(t + ' at 100 m'); assert.strictEqual(a.key, key, t); assert.strictEqual(a.how, 'exact', t + ' is a synonym');
+      });
       // words under five letters are never guessed
-      ['pup', 'weg', 'ssd'].forEach((k) => assert.strictEqual(arg(k + ' at 100 m').how, 'exact'));
       ['pap at 100 m', 'wag at 100 m', 'shoo at 100 m'].forEach((t) => assert.strictEqual(plain(C.parse(t, e)).errors[0].code, 'UNKNOWN_ITEM', t + ': too short to guess'));
       // several candidates: all listed by name, nothing applied
       const P = plain(C.parse('tub at 2000 m', e)), err = P.errors[0];

@@ -7,8 +7,8 @@
 // What is pinned and what is not:
 //   - codes, op names, keys, depths, row lists and note codes are pinned;
 //   - message and preview WORDING is never pinned (only the kind of a preview line and its code);
-//   - the catalogue grows in wave 1, so passing PHRASES use full catalogue names (or the short forms the plan and the wave-0 brief name
-//     themselves) and candidate lists are "include", never "equal";
+//   - the catalogue grows in wave 1, so passing PHRASES use the full names of the twelve wave-0 entries (or "packer", the plan's own
+//     example) and candidate lists are "include", never "equal"; short forms (pkr, ssd, weg …) are not frozen here;
 //   - note codes are compared as SETS (their order is not part of the contract).
 //
 // Decisions taken at Wave 0 where the plan is silent (each is also in the Wave-0 report as an open question for the lead):
@@ -431,7 +431,8 @@ module.exports = Object.freeze({
   // A case without `plan` is still run on 'B' (m) or 'A' (ft) for the general rules: the input model is never changed, every line has a
   // known kind and plain text under 300 characters, and a Metric preview shows no foot unit.
   // Failing cases are nonsense or malformed on purpose (never a phrase of the later grammar), so they stay failures when wave 1
-  // extends the grammar; names in passing cases are full catalogue names or the short forms the plan and the task list themselves.
+  // extends the grammar. Names in passing cases are the full names of the twelve wave-0 entries, or "packer", the plan's own example;
+  // an ambiguous case is the START of several names, and only one certain candidate is pinned.
   PHRASES: [
     // Metric display, decimal point
     { id: 'PH-01', t: 'production packer at 2000 m', m: true, dc: false, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048], size_in: null, assumed: null, how: 'exact' }]],
@@ -503,92 +504,86 @@ module.exports = Object.freeze({
       cmds: [['place', { key: 'packer', mds: [2000 / 0.3048] }], ['place', { key: 'nipple', mds: [2050 / 0.3048] }]] },
     { id: 'PH-42', t: 'production packer at 2000 m\n\n ; landing nipple at 2050 m ;', m: true, dc: false,
       cmds: [['place', { key: 'packer', mds: [2000 / 0.3048] }], ['place', { key: 'nipple', mds: [2050 / 0.3048] }]] },                 // empty parts are skipped
-    // names: the full catalogue names and the short forms of the wave-0 catalogue
-    { id: 'PH-43', t: 'pkr at 2000 m', m: true, dc: false, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048] }]] },
-    { id: 'PH-44', t: 'sssv at 30 m', m: true, dc: false, cmds: [['place', { key: 'sssv', mds: [30 / 0.3048] }]] },
-    { id: 'PH-45', t: 'scssv at 30 m', m: true, dc: false, cmds: [['place', { key: 'sssv', mds: [30 / 0.3048] }]] },
-    { id: 'PH-46', t: 'ssd at 1900 m', m: true, dc: false, cmds: [['place', { key: 'sleeve', mds: [1900 / 0.3048] }]] },
-    { id: 'PH-47', t: 'weg at 2300 m', m: true, dc: false, cmds: [['place', { key: 'guide', mds: [2300 / 0.3048] }]] },
-    { id: 'PH-48', t: 'gl mandrel at 1500 m', m: true, dc: false, cmds: [['place', { key: 'spm', mds: [1500 / 0.3048] }]] },
-    { id: 'PH-49', t: 'side-pocket mandrel at 1500 m', m: true, dc: false, cmds: [['place', { key: 'spm', mds: [1500 / 0.3048] }]] },
-    { id: 'PH-50', t: 'pup joint at 100 m', m: true, dc: false, cmds: [['place', { key: 'pup', mds: [100 / 0.3048] }]] },
-    { id: 'PH-51', t: 'crossover at 100 m', m: true, dc: false, cmds: [['place', { key: 'xover', mds: [100 / 0.3048] }]] },
-    { id: 'PH-52', t: 'tubing-retrievable subsurface valve at 30 m', m: true, dc: false, cmds: [['place', { key: 'sssv', mds: [30 / 0.3048] }]] },
-    { id: 'PH-53', t: 'float shoe at 100 m', m: true, dc: false, cmds: [['place', { key: 'shoe', mds: [100 / 0.3048] }]] },
+    // names: full catalogue names (short forms belong to the catalogue lane and are checked in the wave-0 tests, not frozen here)
+    { id: 'PH-43', t: 'side-pocket mandrel at 1500 m', m: true, dc: false, cmds: [['place', { key: 'spm', mds: [1500 / 0.3048] }]] },
+    { id: 'PH-44', t: 'pup joint at 100 m', m: true, dc: false, cmds: [['place', { key: 'pup', mds: [100 / 0.3048] }]] },
+    { id: 'PH-45', t: 'crossover at 100 m', m: true, dc: false, cmds: [['place', { key: 'xover', mds: [100 / 0.3048] }]] },
+    { id: 'PH-46', t: 'tubing-retrievable subsurface valve at 30 m', m: true, dc: false, cmds: [['place', { key: 'sssv', mds: [30 / 0.3048] }]] },
+    { id: 'PH-47', t: 'float shoe at 100 m', m: true, dc: false, cmds: [['place', { key: 'shoe', mds: [100 / 0.3048] }]] },
     // one letter off (five letters or more): read, but only as a question that the next Enter confirms
-    { id: 'PH-54', t: 'packet at 2000 m', m: true, dc: false, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048], how: 'fuzzy' }]],
+    { id: 'PH-48', t: 'packet at 2000 m', m: true, dc: false, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048], how: 'fuzzy' }]],
       plan: { on: 'B', ok: true, kinds: ['ask', 'do'], ask: true, tops: [2000 / 0.3048], bot: 2480.5 / 0.3048 } },
-    { id: 'PH-55', t: 'landing niple at 1950 m', m: true, dc: false, cmds: [['place', { key: 'nipple', mds: [1950 / 0.3048], how: 'fuzzy' }]],
+    { id: 'PH-49', t: 'landing niple at 1950 m', m: true, dc: false, cmds: [['place', { key: 'nipple', mds: [1950 / 0.3048], how: 'fuzzy' }]],
       plan: { on: 'B', ok: true, kinds: ['ask', 'do'], ask: true, tops: [1950 / 0.3048] } },
     // more than one candidate: listed, never applied
-    { id: 'PH-56', t: 'tub at 2000 m', m: true, dc: false, err: ['AMBIGUOUS'], at: [0], cand: ['tubing', 'sssv'], plan: { on: 'B', ok: false, err: ['AMBIGUOUS'] } },
-    { id: 'PH-57', t: 'joint at 2000 m', m: true, dc: false, err: ['AMBIGUOUS'], at: [0], cand: ['pup', 'tubing'] },
+    { id: 'PH-50', t: 'tub at 2000 m', m: true, dc: false, err: ['AMBIGUOUS'], at: [0], cand: ['tubing'], plan: { on: 'B', ok: false, err: ['AMBIGUOUS'] } },   // the start of several names
+    { id: 'PH-51', t: 'pro at 2000 m', m: true, dc: false, err: ['AMBIGUOUS'], at: [0], cand: ['packer'] },
 
     // Imperial display, decimal point
-    { id: 'PH-58', t: 'production packer at 7000 ft', m: false, dc: false, cmds: [['place', { key: 'packer', mds: [7000], assumed: null }]],
+    { id: 'PH-52', t: 'production packer at 7000 ft', m: false, dc: false, cmds: [['place', { key: 'packer', mds: [7000], assumed: null }]],
       plan: { on: 'A', ok: true, kinds: ['do', 'note'], ask: false, tops: [7000], bot: 7594 } },                                      // inside r14 (316 to 7446 ft)
-    { id: 'PH-59', t: 'production packer at 7,000 ft', m: false, dc: false, cmds: [['place', { key: 'packer', mds: [7000] }]] },
-    { id: 'PH-60', t: 'production packer at 7000', m: false, dc: false, cmds: [['place', { key: 'packer', mds: [7000], assumed: 'ft' }]],
+    { id: 'PH-53', t: 'production packer at 7,000 ft', m: false, dc: false, cmds: [['place', { key: 'packer', mds: [7000] }]] },
+    { id: 'PH-54', t: 'production packer at 7000', m: false, dc: false, cmds: [['place', { key: 'packer', mds: [7000], assumed: 'ft' }]],
       plan: { on: 'A', ok: true, kinds: ['do', 'note'], says: 'ft', tops: [7000], bot: 7594 } },
-    { id: 'PH-61', t: 'landing nipple at 6950.5 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [6950.5] }]] },
-    { id: 'PH-62', t: 'production packer at 2000 m', m: false, dc: false, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048], assumed: null }]],
+    { id: 'PH-55', t: 'landing nipple at 6950.5 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [6950.5] }]] },
+    { id: 'PH-56', t: 'production packer at 2000 m', m: false, dc: false, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048], assumed: null }]],
       plan: { on: 'A', ok: true, kinds: ['do'], tops: [2000 / 0.3048], bot: 7594 } },                                                 // metres typed in Imperial display
-    { id: 'PH-63', t: 'sliding sleeve at 6900 and 6950 feet', m: false, dc: false, cmds: [['place', { key: 'sleeve', mds: [6900, 6950], assumed: null }]] },
-    { id: 'PH-64', t: 'tubing 2 7/8" to 8000 ft', m: false, dc: false, cmds: [['stringTo', { md: 8000, size_in: 2.875, assumed: null }]],
+    { id: 'PH-57', t: 'sliding sleeve at 6900 and 6950 feet', m: false, dc: false, cmds: [['place', { key: 'sleeve', mds: [6900, 6950], assumed: null }]] },
+    { id: 'PH-58', t: 'tubing 2 7/8" to 8000 ft', m: false, dc: false, cmds: [['stringTo', { md: 8000, size_in: 2.875, assumed: null }]],
       plan: { on: 'P1', ok: true, kinds: ['do'], bot: 8000, rows: [['tubing', 1000], ['packer', 10], ['tubing', 490], ['tubing', 6500]],
         last: { kind: 'tubing', od_in: 2.875, blank: ['id_in', 'wt_ppf'] } } },                                                      // another size: a new run from the string bottom (a tapered string)
-    { id: 'PH-65', t: 'landing nipple at 400 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [400] }]],
+    { id: 'PH-59', t: 'landing nipple at 400 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [400] }]],
       plan: { on: 'P1', ok: true, kinds: ['do', 'note'], tops: [400], bot: 1500, rows: [['tubing', 400], ['nipple', null], ['tubing', null], ['packer', 10], ['tubing', 490]] } },
-    { id: 'PH-66', t: 'landing nipple at 1600 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [1600] }]],
+    { id: 'PH-60', t: 'landing nipple at 1600 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [1600] }]],
       plan: { on: 'P1', ok: true, kinds: ['do', 'note'], tops: [1600], rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['nipple', null]] } },     // rule 2: the last run is lengthened
-    { id: 'PH-67', t: 'delete row 2', m: false, dc: false, cmds: [['deleteRows', { rows: [2] }]], plan: { on: 'P1', ok: true, kinds: ['do'], bot: 1490, rows: [['tubing', 1490]] } },
-    { id: 'PH-68', t: 'move row 2 to 400 ft', m: false, dc: false, cmds: [['moveRow', { row: 2, md: 400, assumed: null }]],
+    { id: 'PH-61', t: 'delete row 2', m: false, dc: false, cmds: [['deleteRows', { rows: [2] }]], plan: { on: 'P1', ok: true, kinds: ['do'], bot: 1490, rows: [['tubing', 1490]] } },
+    { id: 'PH-62', t: 'move row 2 to 400 ft', m: false, dc: false, cmds: [['moveRow', { row: 2, md: 400, assumed: null }]],
       plan: { on: 'P1', ok: true, kinds: ['do'], tops: [400], bot: 1500, rows: [['tubing', 400], ['packer', 10], ['tubing', 1090]] } },
-    { id: 'PH-69', t: 'tubing to 1600 ft', m: false, dc: false, cmds: [['stringTo', { md: 1600, size_in: null }]],
+    { id: 'PH-63', t: 'tubing to 1600 ft', m: false, dc: false, cmds: [['stringTo', { md: 1600, size_in: null }]],
       plan: { on: 'P1', ok: true, kinds: ['do'], bot: 1600, rows: [['tubing', 1000], ['packer', 10], ['tubing', 590]] } },
-    { id: 'PH-70', t: 'string to 1300 ft', m: false, dc: false, cmds: [['stringTo', { md: 1300, size_in: null }]],
+    { id: 'PH-64', t: 'string to 1300 ft', m: false, dc: false, cmds: [['stringTo', { md: 1300, size_in: null }]],
       plan: { on: 'P1', ok: true, kinds: ['do'], bot: 1300, rows: [['tubing', 1000], ['packer', 10], ['tubing', 290]] } },
-    { id: 'PH-71', t: 'tubing to 3000 ft', m: false, dc: false, cmds: [['stringTo', { md: 3000, size_in: null }]],
+    { id: 'PH-65', t: 'tubing to 3000 ft', m: false, dc: false, cmds: [['stringTo', { md: 3000, size_in: null }]],
       plan: { on: 'P3', ok: true, kinds: ['do'], bot: 3000, rows: [['tubing', 3000]] } },                                             // an empty string gets its first run
 
     // decimal comma on (Metric display)
-    { id: 'PH-72', t: 'production packer at 2000,5 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [2000.5 / 0.3048] }]],
+    { id: 'PH-66', t: 'production packer at 2000,5 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [2000.5 / 0.3048] }]],
       plan: { on: 'B', ok: true, kinds: ['do'], tops: [2000.5 / 0.3048], bot: 2480.5 / 0.3048 } },
-    { id: 'PH-73', t: 'production packer at 2.000,5 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [2000.5 / 0.3048] }]] },                 // a point groups thousands in front of a decimal comma
-    { id: 'PH-74', t: 'production packer at 2 000,5 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [2000.5 / 0.3048] }]] },
-    { id: 'PH-75', t: 'sliding sleeve at 1900,5 and 1920,5 m', m: true, dc: true, cmds: [['place', { key: 'sleeve', mds: [1900.5 / 0.3048, 1920.5 / 0.3048] }]] },
-    { id: 'PH-76', t: 'tubing 88,9 mm to 3000 m', m: true, dc: true, cmds: [['stringTo', { md: 3000 / 0.3048, size_in: 3.5 }]] },
-    { id: 'PH-77', t: 'production packer 9,625" at 2000 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048], size_in: 9.625 }]] },
-    { id: 'PH-78', t: 'production packer at 8,2 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [8.2 / 0.3048] }]] },
+    { id: 'PH-67', t: 'production packer at 2.000,5 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [2000.5 / 0.3048] }]] },                 // a point groups thousands in front of a decimal comma
+    { id: 'PH-68', t: 'production packer at 2 000,5 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [2000.5 / 0.3048] }]] },
+    { id: 'PH-69', t: 'sliding sleeve at 1900,5 and 1920,5 m', m: true, dc: true, cmds: [['place', { key: 'sleeve', mds: [1900.5 / 0.3048, 1920.5 / 0.3048] }]] },
+    { id: 'PH-70', t: 'tubing 88,9 mm to 3000 m', m: true, dc: true, cmds: [['stringTo', { md: 3000 / 0.3048, size_in: 3.5 }]] },
+    { id: 'PH-71', t: 'production packer 9,625" at 2000 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048], size_in: 9.625 }]] },
+    { id: 'PH-72', t: 'production packer at 8,2 m', m: true, dc: true, cmds: [['place', { key: 'packer', mds: [8.2 / 0.3048] }]] },
 
     // a true vertical depth goes through the survey
-    { id: 'PH-79', t: 'production packer at 1000 m tvd', m: true, dc: false, tvd: 0.5, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048] }]] },
-    { id: 'PH-80', t: 'production packer at 1000 m tvd', m: true, dc: false, err: ['TVD_NO_SURVEY'], at: [0], plan: { on: 'B', ok: false, err: ['TVD_NO_SURVEY'] } },
+    { id: 'PH-73', t: 'production packer at 1000 m tvd', m: true, dc: false, tvd: 0.5, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048] }]] },
+    { id: 'PH-74', t: 'production packer at 1000 m tvd', m: true, dc: false, err: ['TVD_NO_SURVEY'], at: [0], plan: { on: 'B', ok: false, err: ['TVD_NO_SURVEY'] } },
 
     // failures of the entry itself
-    { id: 'PH-81', t: '', m: true, dc: false, err: ['EMPTY'], at: [0], plan: { on: 'B', ok: false, err: ['EMPTY'] } },
-    { id: 'PH-82', t: '  \n ; ', m: true, dc: false, err: ['EMPTY'], at: [0] },
-    { id: 'PH-83', t: 'frobnicate the well', m: true, dc: false, err: ['UNKNOWN_VERB'], at: [0], plan: { on: 'B', ok: false, err: ['UNKNOWN_VERB'] } },
-    { id: 'PH-84', t: 'xyzzy 12', m: false, dc: false, err: ['UNKNOWN_VERB'], at: [0] },
-    { id: 'PH-85', t: 'thingamajig at 2000 m', m: true, dc: false, err: ['UNKNOWN_ITEM'], at: [0], plan: { on: 'B', ok: false, err: ['UNKNOWN_ITEM'] } },
-    { id: 'PH-86', t: 'add production packer', m: true, dc: false, err: ['NO_DEPTH'], at: [0], plan: { on: 'B', ok: false, err: ['NO_DEPTH'] } },
-    { id: 'PH-87', t: 'production packer at', m: true, dc: false, err: ['NO_DEPTH'], at: [0] },
-    { id: 'PH-88', t: 'production packer at 12..5 m', m: true, dc: false, err: ['BAD_NUMBER'], at: [0], plan: { on: 'B', ok: false, err: ['BAD_NUMBER'] } },
-    { id: 'PH-89', t: 'production packer at 2000,5 m', m: true, dc: false, err: ['BAD_NUMBER'], at: [0] },                                                 // a comma is no decimal mark while the option is off
-    { id: 'PH-90', t: 'production packer at 350 bar', m: true, dc: false, err: ['BAD_UNIT'], at: [0], plan: { on: 'B', ok: false, err: ['BAD_UNIT'] } },
-    { id: 'PH-91', t: 'production packer at 2000 furlongs', m: true, dc: false, err: ['BAD_UNIT'], at: [0] },
-    { id: 'PH-92', t: 'production packer at 5000 psi', m: false, dc: false, err: ['BAD_UNIT'], at: [0] },
-    { id: 'PH-93', t: 'production packer at 99999 m', m: true, dc: false, err: ['OUT_OF_RANGE'], at: [0], plan: { on: 'B', ok: false, err: ['OUT_OF_RANGE'] } },
-    { id: 'PH-94', t: 'production packer at -5 m', m: true, dc: false, err: ['OUT_OF_RANGE'], at: [0] },
-    { id: 'PH-95', t: 'delete row 0', m: true, dc: false, err: ['OUT_OF_RANGE'], at: [0] },
-    { id: 'PH-96', t: 'production packer at 2000 m; frobnicate the well', m: true, dc: false, err: ['UNKNOWN_VERB'], at: [1],
+    { id: 'PH-75', t: '', m: true, dc: false, err: ['EMPTY'], at: [0], plan: { on: 'B', ok: false, err: ['EMPTY'] } },
+    { id: 'PH-76', t: '  \n ; ', m: true, dc: false, err: ['EMPTY'], at: [0] },
+    { id: 'PH-77', t: 'frobnicate the well', m: true, dc: false, err: ['UNKNOWN_VERB'], at: [0], plan: { on: 'B', ok: false, err: ['UNKNOWN_VERB'] } },
+    { id: 'PH-78', t: 'xyzzy 12', m: false, dc: false, err: ['UNKNOWN_VERB'], at: [0] },
+    { id: 'PH-79', t: 'thingamajig at 2000 m', m: true, dc: false, err: ['UNKNOWN_ITEM'], at: [0], plan: { on: 'B', ok: false, err: ['UNKNOWN_ITEM'] } },
+    { id: 'PH-80', t: 'add production packer', m: true, dc: false, err: ['NO_DEPTH'], at: [0], plan: { on: 'B', ok: false, err: ['NO_DEPTH'] } },
+    { id: 'PH-81', t: 'production packer at', m: true, dc: false, err: ['NO_DEPTH'], at: [0] },
+    { id: 'PH-82', t: 'production packer at 12..5 m', m: true, dc: false, err: ['BAD_NUMBER'], at: [0], plan: { on: 'B', ok: false, err: ['BAD_NUMBER'] } },
+    { id: 'PH-83', t: 'production packer at 2000,5 m', m: true, dc: false, err: ['BAD_NUMBER'], at: [0] },                                                 // a comma is no decimal mark while the option is off
+    { id: 'PH-84', t: 'production packer at 350 bar', m: true, dc: false, err: ['BAD_UNIT'], at: [0], plan: { on: 'B', ok: false, err: ['BAD_UNIT'] } },
+    { id: 'PH-85', t: 'production packer at 2000 furlongs', m: true, dc: false, err: ['BAD_UNIT'], at: [0] },
+    { id: 'PH-86', t: 'production packer at 5000 psi', m: false, dc: false, err: ['BAD_UNIT'], at: [0] },
+    { id: 'PH-87', t: 'production packer at 99999 m', m: true, dc: false, err: ['OUT_OF_RANGE'], at: [0], plan: { on: 'B', ok: false, err: ['OUT_OF_RANGE'] } },
+    { id: 'PH-88', t: 'production packer at -5 m', m: true, dc: false, err: ['OUT_OF_RANGE'], at: [0] },
+    { id: 'PH-89', t: 'delete row 0', m: true, dc: false, err: ['OUT_OF_RANGE'], at: [0] },
+    { id: 'PH-90', t: 'production packer at 2000 m; frobnicate the well', m: true, dc: false, err: ['UNKNOWN_VERB'], at: [1],
       plan: { on: 'B', ok: false, err: ['UNKNOWN_VERB'] } },                                                                          // one bad line: nothing is applied
     // failures of the dry run (the entry reads; the model refuses)
-    { id: 'PH-97', t: 'production packer at 2000 m', m: true, dc: false, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048] }]], plan: { on: 'blank', ok: false, err: ['NO_TARGET'] } },
-    { id: 'PH-98', t: 'delete row 99', m: false, dc: false, cmds: [['deleteRows', { rows: [99] }]], plan: { on: 'P1', ok: false, err: ['OUT_OF_RANGE'] } },
-    { id: 'PH-99', t: 'landing nipple at 4000 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [4000] }]], plan: { on: 'P8', ok: false, err: ['OUT_ABOVE'] } },
-    { id: 'PH-100', t: 'tubing to 900 ft', m: false, dc: false, cmds: [['stringTo', { md: 900, size_in: null }]], plan: { on: 'P1', ok: false, err: ['WOULD_CUT'] } },
-    { id: 'PH-101', t: 'landing nipple at 100 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [100] }]], plan: { on: 'P4', ok: false, err: ['NO_PIPE'] } }
+    { id: 'PH-91', t: 'production packer at 2000 m', m: true, dc: false, cmds: [['place', { key: 'packer', mds: [2000 / 0.3048] }]], plan: { on: 'blank', ok: false, err: ['NO_TARGET'] } },
+    { id: 'PH-92', t: 'delete row 99', m: false, dc: false, cmds: [['deleteRows', { rows: [99] }]], plan: { on: 'P1', ok: false, err: ['OUT_OF_RANGE'] } },
+    { id: 'PH-93', t: 'landing nipple at 4000 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [4000] }]], plan: { on: 'P8', ok: false, err: ['OUT_ABOVE'] } },
+    { id: 'PH-94', t: 'tubing to 900 ft', m: false, dc: false, cmds: [['stringTo', { md: 900, size_in: null }]], plan: { on: 'P1', ok: false, err: ['WOULD_CUT'] } },
+    { id: 'PH-95', t: 'landing nipple at 100 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [100] }]], plan: { on: 'P4', ok: false, err: ['NO_PIPE'] } }
   ],
   // A description typed as one entry on a blank model (casing-less: tubing commands only). Depths in metres; tools keep their
   // placeholder lengths, which come out of the pipe run below each one, so the string still ends at 3000 m.

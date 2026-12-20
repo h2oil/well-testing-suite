@@ -20,7 +20,7 @@ const crypto = require('crypto');
 const WP = 'WSB-W0';
 const DIR = __dirname;
 const FILE = '_schem-shapes.js';
-const PIN = { version: 'schem-1', sha256: 'f46edb49a17ed53cebd48eefcce9854b87d3abb0686ca8ada6e96db6aca1e573' };
+const PIN = { version: 'schem-1', sha256: 'bdc6f793672931b37822a2185474c396d7c70426e6ed43d67d046245e4af298d' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -33,11 +33,13 @@ const isType = (v, t) => (t === 'array' ? Array.isArray(v) : t === 'object' ? (!
 // the object a table row describes: 'WTS_schem.op' → window.WTS_schem.op
 const nsObject = (win, ns) => ns.split('.').reduce((o, k) => (o == null ? o : o[k]), win);
 
-function checkApi(assert, win, what, only) {
+// loaded = the files a bare context holds (a namespace is only checked where its file was loaded); omitted = the app build, which
+// holds every file on disk
+function checkApi(assert, win, what, loaded) {
   let checked = 0;
   Object.keys(FX.API).forEach((ns) => {
     const row = FX.API[ns];
-    if (!onDisk(row.file) || (only && only !== row.file)) return;
+    if (!onDisk(row.file) || (loaded && loaded.indexOf(row.file) === -1)) return;
     const obj = nsObject(win, ns);
     assert.ok(obj && typeof obj === 'object', what + ': ' + ns + ' exists');
     row.fn.w0.forEach((n) => assert.strictEqual(typeof obj[n], 'function', what + ': ' + ns + '.' + n + ' is a function'));
@@ -195,7 +197,7 @@ module.exports = [
       mine.forEach((f) => {
         const E = engines({ files: [f], smoke: true });
         assert.deepStrictEqual(errors(E), [], f + ' alone: no console.error (self-test)');
-        assert.strictEqual(checkApi(assert, E.win, f + ' alone', f) >= 1, true, f + ': at least one namespace');
+        assert.strictEqual(checkApi(assert, E.win, f + ' alone', [f]) >= 1, true, f + ': at least one namespace');
         assert.deepStrictEqual(Object.keys(E.win).filter((k) => !/^WTS_schem(_fmt|_lib|_draw|_cmd)?$/.test(k)), [], f + ' alone: nothing else on window');
         Object.keys(E.ctx).forEach((k) => assert.ok(['console', 'Math', 'JSON', 'window'].includes(k), f + ' alone: no global ' + k));
       });
@@ -203,7 +205,7 @@ module.exports = [
       [['in Round-9 order', {}], ['in the smoke shape', { smoke: true }], ['as the build loads them', { strip: true, smoke: true }], ['with the units layer and the 1,5 option', { metric: true, dc: true }]].forEach(([what, o]) => {
         const E = engines(o);
         assert.deepStrictEqual(errors(E), [], what + ': no console.error');
-        assert.ok(checkApi(assert, E.win, what) >= 7, what + ': the seven namespaces of wave 0 (more once later files are on disk)');
+        assert.strictEqual(checkApi(assert, E.win, what, E.files), 7, what + ': the seven namespaces of the six files these contexts load');
         // the frozen lists the engines carry
         assert.deepStrictEqual(plain(E.D.SYMBOL_KEYS), FX.SYMBOL_KEYS, what + ': SYMBOL_KEYS'); assert.deepStrictEqual(plain(E.F.CATS), FX.FMT_CATS, what + ': fmt CATS');
         FX.LIB_W0.keys.forEach((k) => assert.ok(E.L.ENTRIES[k] && E.L.ENTRIES[k].key === k, what + ': catalogue entry ' + k)); FX.FEATURES.forEach((k) => assert.strictEqual(typeof E.S.FEATURES[k], 'boolean', what + ': feature flag ' + k));
