@@ -466,8 +466,13 @@
         var r = _cleanRow(src, function () {});
         r.id = _newId(W, 'r');
         if (pipe) {
-            var P = s.pipe || {};
-            PIPE_NUM.concat(PIPE_TEXT).forEach(function (k) { if (!_own(r, k) && P[k] !== null && P[k] !== '' && P[k] !== undefined) r[k] = P[k]; });
+            // a pipe item takes S.pipe for what it does not say itself — but never the bore or weight of another size
+            var P = s.pipe || {}, other = _own(r, 'od_in') && _fin(P.od_in) && Math.abs(r.od_in - P.od_in) > 0.002;
+            PIPE_NUM.concat(PIPE_TEXT).forEach(function (k) {
+                if (_own(r, k) || P[k] === null || P[k] === '' || P[k] === undefined) return;
+                if (other && (k === 'id_in' || k === 'wt_ppf')) return;
+                r[k] = P[k];
+            });
         }
         if (r.lens_ft) return { row: r };
         if (item.len_ft == null) {

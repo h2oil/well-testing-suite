@@ -29,32 +29,15 @@
 
 const WP = 'WSB-W0';
 const FX = require('./_schem-shapes.js');
-const { engines, errors, plain, freeze, canon } = require('./_schem-env.js');
+const env = require('./_schem-env.js');
+const { engines, errors, plain, freeze, canon, BLANK_PIPE } = env;
 
 const near = (assert, got, want, tol, m) => assert.ok(typeof got === 'number' && Math.abs(got - want) <= tol, m + ': ' + got + ' vs ' + want);
 const codes = (notes) => Array.from(new Set(notes.map((n) => n.code))).sort();
 const rowsOf = (M, sid) => M.strings.filter((s) => s.id === (sid || 's1'))[0].rows;
 const lens = (M, sid) => rowsOf(M, sid).map((r) => r.len_ft);
 const kinds = (M, sid) => rowsOf(M, sid).map((r) => r.kind);
-const BLANK_PIPE = { kind: '', od_in: null, id_in: null, wt_ppf: null, grade: '', conn: '', jt_ft: null };
-
-// a one-string model from a PLACE base: rows exactly as the engine makes a run of S.pipe (name from the catalogue, the pipe's fields, a joint count)
-function baseModel(E, name) {
-  const B = FX.PLACE.BASE[name], P = FX.PLACE.PIPE;
-  let n = 2;
-  const rows = B.rows.map(([kind, len, joints]) => {
-    const e = E.L.entry(kind), r = { id: 'r' + (n++), kind, name: e.name, len_ft: len };
-    if (e.pipe) {
-      Object.assign(r, { od_in: P.od_in, id_in: P.id_in, wt_ppf: P.wt_ppf, grade: P.grade, jt_ft: P.jt_ft });
-      if (joints) { r.lens_ft = joints.slice(); r.count = joints.length; } else r.count = Math.max(1, Math.round(len / P.jt_ft));
-    }
-    return r;
-  });
-  const M = plain(E.S.blank());
-  M.strings.push({ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: B.top_ft, pipe: B.pipe === null ? Object.assign({}, BLANK_PIPE) : Object.assign({}, P), hole_in: null, toc_ft: null, rows });
-  M.next = n;
-  return M;
-}
+const baseModel = (E, name) => env.baseModel(E.S, E.L, FX, name);   // a one-string model from a PLACE base
 function runCase(E, c) {
   const M = freeze(baseModel(E, c.base)), before = canon(M), ids = rowsOf(M).map((r) => r.id), sid = c.sid || 's1', op = E.S.op;
   const item = c.item ? freeze(JSON.parse(JSON.stringify(c.item))) : null;
@@ -357,6 +340,8 @@ module.exports = [
       r = plain(op.addJoints(P1, 's1', 'r3', 'above', 2, { grade: 'P110' })); assert.deepStrictEqual(lens(r.M), [1000, 60, 10, 490]); assert.strictEqual(rowsOf(r.M)[1].grade, 'P110'); assert.strictEqual(rowsOf(r.M)[1].count, 2);
       r = plain(op.addJoints(P1, 's1', null, 'below', 1, { lens_ft: [31.2, 30.8] })); assert.deepStrictEqual(rowsOf(r.M)[3].lens_ft, [31.2, 30.8]); assert.strictEqual(lens(r.M)[3], 62);
       r = plain(op.addJoints(P1, 's1', null, 'above', 1)); assert.deepStrictEqual(lens(r.M), [1030, 10, 490]);
+      r = plain(op.appendRow(P1, 's1', { kind: 'tubing', len_ft: 300, od_in: 2.875 }));
+      assert.deepStrictEqual(rowsOf(r.M)[3], { id: rowsOf(r.M)[3].id, kind: 'tubing', name: 'Tubing', len_ft: 300, od_in: 2.875, jt_ft: 30, grade: 'L80', count: 10 }, 'a run of another size takes the grade and joint length of S.pipe, never its bore or weight (rule 7)');
       assert.strictEqual(op.addJoints(P1, 's1', 'r3', 'below', 0).error.code, 'BAD_LEN'); assert.strictEqual(op.addJoints(P1, 's1', 'r8', 'below', 2).error.code, 'NO_ROW');
       assert.strictEqual(op.addJoints(freeze(baseModel(E, 'P4')), 's1', null, 'below', 2).error.code, 'NO_PIPE');
       // groups

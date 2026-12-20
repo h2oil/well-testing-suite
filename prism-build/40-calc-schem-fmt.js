@@ -289,7 +289,7 @@
     eq((F.parseSize('9 5/8') || {}).in, 9.625, 'parseSize 9 5/8');
     eq((F.parseSize('244.5 mm') || {}).in, 9.625, 'parseSize 244.5 mm');
     eq(F.unitWord('metres').toCanon(2500), 2500 / 0.3048, '2500 m in ft');
-    eq((F.qty('8,200 ft', 'length') || {}).v, 8200, 'qty 8,200 ft');
+    if (!F.dc()) eq((F.qty('8,200 ft', 'length') || {}).v, 8200, 'qty 8,200 ft');      // a comma groups thousands only when the decimal mark is a point
     eq(F.num(''), null, 'num empty');
     eq(F.fmt(NaN), '\u2014', 'fmt NaN');
     if (fails.length && typeof console !== 'undefined') console.error('[schem-fmt self-test] FAILED:\n  ' + fails.join('\n  '));
