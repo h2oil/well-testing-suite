@@ -1,0 +1,582 @@
+// Release 6.0 lane L3b — the symbol set of the Well Schematic Builder (docs/WELL-SCHEMATIC-PLAN.md section 6 and section 14 "L3b").
+//
+// Pure-engine tests: the symbol source files are loaded into a bare vm context (no app, no DOM); the second file
+// (49-calc-schem-sym2.js) is loaded too when it is on disk, so every registered key is checked, whoever registered it.
+// Nothing here compares a drawing with a stored picture: the checks are the contract of a fragment, read from its own text.
+//   SY1  load: a bare context (no console, no window), window = the context, and a namespace another file filled first — the 69 keys of
+//        this lane are registered in all three, nothing else of the namespace is replaced, symbol / SYMBOL_KEYS are never defined here,
+//        and the exported primitive names are the frozen list.
+//   SY2  symbolInfo: minH a sensible number, seals / wide booleans, sym 'mirror' | 'asym', optional states / end from the known words;
+//        none of this lane's keys is wide.
+//   SY3  the valid matrix (8 boxes × 7 states × 3 variants per key): a non-empty string without NaN / undefined / Infinity, only the six
+//        allowed elements and the allowed attributes, numbers with at most 2 decimals, every coordinate of every element inside
+//        [cx − rc, cx + rc] × [y0, y1] (3.2 × rc for wide keys), no id without the uid prefix, deterministic, and NO rescue: the clamp,
+//        non-finite, fallback and colour counters stay where they were.
+//   SY4  colours: with a 13-colour sentinel palette every fill and stroke is one of them or 'none', and the bore colour is there unless
+//        the key closes the bore; without a palette the theme fallback is used (dark and paper differ); a table without `steel` is ignored.
+//   SY5  seals: a sealing key reaches rc exactly (not beyond); with 'unset' in its states it draws clear of the wall when unset.
+//   SY6  symmetry: a mirror key has a symmetric x extent; an asym key turns with opts.side.
+//   SY7  states and identity: every listed state can be told from another one, a state that is not listed draws as '', and no key draws
+//        the same fragment as `generic`.
+//   SY8  hostile input: null / numbers / strings as g, NaN and Infinity fields, rc <= ro, ri >= ro, y1 < y0, heights far below minH and
+//        zero, entered radii beyond the wall or inside the bore, wild options, a hostile palette, state and uid — never a throw, always a
+//        well-formed fragment inside the repaired box; far below minH a symbol is body and bore only (at most four elements).
+//   SY9  size: a fragment at the normal box stays under 8 kB; a 20,000 px band stays under 40 kB (patterns repeat with a capped count).
+//   SY10 options: the crossover follows roBelow both ways (and g.ro2), the entry guide draws its half-cut end, the check valve turns over,
+//        pipe draws its coupling ticks, the entered rt / rb change the body.
+//   SY11 gallery: both themes give one well-formed self-contained SVG with a background, a caption per key and three sizes per key;
+//        keys / cols / sizes are honoured, SYMBOL_KEYS orders it, a wide key gets a wider cell, a key that throws does not break it.
+//   SY12 house rules for the source files: LF only, no closing script tag, no web address, no banned name, no storage method name, no
+//        timer / clock / random / document use, one module IIFE and one self-test block.
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const WP = 'WSB-L3b';
+const DIR = path.join(__dirname, '..');
+const FILES = ['49-calc-schem-sym.js', '49-calc-schem-sym2.js'].filter((f) => fs.existsSync(path.join(DIR, f)));
+const KEYS69 = ['pipe', 'pup', 'coupling', 'xover', 'blast', 'flowcpl', 'perfpup', 'slotted', 'guide', 'bullplug', 'shoe', 'collar', 'generic', 'packer',
+  'packer_ret', 'packer_dual', 'packer_swell', 'packer_inf', 'anchor', 'hanger_liner', 'hanger_tbg', 'bridgeplug', 'retainer', 'whipstock', 'seal', 'pbr',
+  'expjoint', 'onoff', 'latch', 'nipple', 'nipple_nogo', 'plug', 'standing', 'checkv', 'shearout', 'sssv', 'sssv_wr', 'asv', 'injv', 'sleeve', 'icv', 'icd',
+  'choke_dh', 'circsub', 'spm', 'glm', 'cim', 'esp_pump', 'esp_intake', 'esp_seal', 'esp_motor', 'esp_sensor', 'ytool', 'rodpump', 'rods', 'pcp', 'jetpump',
+  'plunger', 'gasanchor', 'gauge', 'carrier', 'flowmeter', 'screen', 'screen_mesh', 'fracsleeve', 'toevalve', 'centralizer', 'dvtool', 'patch'];
+const STATES = ['', 'open', 'closed', 'set', 'unset', 'live', 'dummy'];
+const PAL_KEYS = ['steel', 'steelEdge', 'tool', 'toolEdge', 'rubber', 'ring', 'slip', 'bore', 'ink', 'accent', 'line', 'hatch', 'warn'];
+const SENTINEL = {}; PAL_KEYS.forEach((k, i) => { SENTINEL[k] = '#0a0b' + (10 + i).toString(16).padStart(2, '0'); });
+// keys of this lane that close the bore by nature (no bore colour needed)
+const NO_BORE = { bridgeplug: 1, whipstock: 1, esp_sensor: 1 };
+// the frozen names of the shared primitives (49-calc-schem-sym2.js builds on them)
+const PRIM = ['BG', 'KEYS', 'PAL', 'STATES', 'arrow', 'ball', 'ballv', 'band', 'body', 'bor', 'bore', 'capsule', 'circle', 'clamp', 'col', 'collapsed', 'ctl', 'ctx',
+  'diag', 'element', 'espBody', 'flapper', 'floatValve', 'hatch', 'hatchInto', 'holes', 'innerSleeve', 'jacket', 'lerp', 'line', 'mesh', 'mirror', 'n',
+  'nippleBody', 'onSeat', 'palette', 'path', 'pathD', 'pipe', 'pocket', 'poly', 'ports', 'ports1', 'rad', 'rad0', 'reach', 'rect', 'reg', 'rep', 'sealBands',
+  'seat', 'seatSleeve', 'shape', 'shoulder', 'sideX', 'slips', 'slots', 'spring', 'stack', 'swell', 'taper', 'tick', 'wrap'];
+
+function load(ctx) {
+  ctx = ctx || {};
+  vm.createContext(ctx);
+  for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
+  return ctx;
+}
+let shared = null;
+function draw() { if (!shared) shared = load({}).WTS_schem_draw; return shared; }
+
+// ── fragment reader ──────────────────────────────────────────────────────────────────────────────────────
+const PAINT = ['fill', 'stroke', 'stroke-width', 'stroke-linejoin', 'stroke-linecap', 'stroke-dasharray', 'fill-opacity', 'stroke-opacity', 'opacity', 'fill-rule', 'id'];
+const GEOM = { path: ['d'], rect: ['x', 'y', 'width', 'height', 'rx', 'ry'], line: ['x1', 'y1', 'x2', 'y2'], circle: ['cx', 'cy', 'r'], polygon: ['points'], g: [] };
+const NUM = /^-?\d+(?:\.\d{1,2})?$/;
+// returns { els:[{tag, a:{}, pts:[[x, y]]}], err:[], colours:Set }
+function read(frag, uid) {
+  const out = { els: [], err: [], colours: new Set() };
+  if (typeof frag !== 'string' || !frag) { out.err.push('not a non-empty string'); return out; }
+  if (/NaN|undefined|Infinity/.test(frag)) out.err.push('NaN / undefined / Infinity in the text');
+  const TOK = /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z_:][-A-Za-z0-9_:.]*="[^"<>]*")*)\s*(\/?)>/y;
+  let i = 0, depth = 0;
+  while (i < frag.length) {
+    TOK.lastIndex = i;
+    const m = TOK.exec(frag);
+    if (!m) { out.err.push('text or broken markup at ' + i + ': ' + JSON.stringify(frag.slice(i, i + 40))); break; }
+    i = TOK.lastIndex;
+    const tag = m[2];
+    if (m[1]) { if (tag !== 'g' || depth === 0) out.err.push('stray closing tag ' + tag); else depth--; continue; }
+    if (!Object.prototype.hasOwnProperty.call(GEOM, tag)) { out.err.push('element not allowed: ' + tag); continue; }
+    if (tag === 'g') { if (m[4]) out.err.push('empty g'); else depth++; } else if (!m[4]) out.err.push(tag + ' not self-closed');
+    const a = {}, AT = /([A-Za-z_:][-A-Za-z0-9_:.]*)="([^"]*)"/g; let am;
+    while ((am = AT.exec(m[3]))) {
+      const k = am[1], v = am[2];
+      if (Object.prototype.hasOwnProperty.call(a, k)) out.err.push('attribute twice: ' + k);
+      a[k] = v;
+      if (GEOM[tag].indexOf(k) === -1 && PAINT.indexOf(k) === -1) out.err.push('attribute not allowed on ' + tag + ': ' + k);
+      if (/^on/i.test(k) || k === 'style' || k === 'href' || k === 'xlink:href' || k === 'transform' || k === 'class') out.err.push('forbidden attribute ' + k);
+      if (/var\s*\(/i.test(v)) out.err.push('var() in ' + k);
+      if (/url\s*\(/i.test(v) && !(uid && v.indexOf('url(#' + uid) === 0)) out.err.push('url( without the uid in ' + k);
+      if (k === 'id' && !(uid && v.indexOf(uid) === 0)) out.err.push('id without the uid prefix: ' + v);
+    }
+    const num = (k, req) => {
+      if (a[k] === undefined) { if (req) out.err.push(tag + ' without ' + k); return 0; }
+      if (!NUM.test(a[k])) out.err.push(tag + ' ' + k + ' is not a number with at most 2 decimals: ' + a[k]);
+      return parseFloat(a[k]);
+    };
+    const pts = [];
+    if (tag === 'rect') {
+      const x = num('x', 1), y = num('y', 1), w = num('width', 1), h = num('height', 1); num('rx'); num('ry');
+      if (w < 0 || h < 0) out.err.push('negative rect size'); pts.push([x, y], [x + w, y + h]);
+    } else if (tag === 'line') { pts.push([num('x1', 1), num('y1', 1)], [num('x2', 1), num('y2', 1)]); } else if (tag === 'circle') {
+      const x = num('cx', 1), y = num('cy', 1), r = num('r', 1); if (r < 0) out.err.push('negative radius'); pts.push([x - r, y - r], [x + r, y + r]);
+    } else if (tag === 'polygon') {
+      const ps = (a.points || '').trim().split(/\s+/);
+      if (ps.length < 3) out.err.push('polygon with fewer than 3 points');
+      for (const q of ps) { const xy = q.split(','); if (xy.length !== 2 || !NUM.test(xy[0]) || !NUM.test(xy[1])) out.err.push('bad polygon point ' + q); else pts.push([parseFloat(xy[0]), parseFloat(xy[1])]); }
+    } else if (tag === 'path') {
+      const d = a.d || '';
+      if (!/^M/.test(d)) out.err.push('path does not start with M');
+      if (/[^MLHVQCZ0-9.\- ]/.test(d)) out.err.push('path command or character not allowed: ' + (d.match(/[^MLHVQCZ0-9.\- ]/) || [''])[0]);
+      const CM = /([MLHVQCZ])([^MLHVQCZ]*)/g; let cm, cx = 0, cy = 0;
+      while ((cm = CM.exec(d))) {
+        const c = cm[1], raw = cm[2].trim(), ns = raw ? raw.split(/\s+/) : [], need = { M: 2, L: 2, H: 1, V: 1, Q: 4, C: 6, Z: 0 }[c];
+        if (ns.length !== need) { out.err.push('path ' + c + ' with ' + ns.length + ' numbers'); continue; }
+        for (const s of ns) if (!NUM.test(s)) out.err.push('path number is not a number with at most 2 decimals: ' + s);
+        const v = ns.map(parseFloat);
+        if (c === 'H') { cx = v[0]; pts.push([cx, cy]); } else if (c === 'V') { cy = v[0]; pts.push([cx, cy]); } else if (c !== 'Z') {
+          for (let k = 0; k < v.length; k += 2) pts.push([v[k], v[k + 1]]);
+          cx = v[v.length - 2]; cy = v[v.length - 1];
+        }
+      }
+    }
+    if (tag !== 'g') {
+      if (tag !== 'line' && a.fill === undefined) out.err.push(tag + ' without a fill');
+      if (a.stroke === undefined) out.err.push(tag + ' without a stroke');
+    }
+    if (a.fill !== undefined) out.colours.add(a.fill);
+    if (a.stroke !== undefined) out.colours.add(a.stroke);
+    if (a['stroke-width'] !== undefined) { if (!NUM.test(a['stroke-width']) || !(parseFloat(a['stroke-width']) > 0)) out.err.push('bad stroke-width ' + a['stroke-width']); }
+    if (a.stroke !== undefined && a.stroke !== 'none' && a['stroke-width'] === undefined) out.err.push(tag + ' with a stroke but no stroke-width');
+    out.els.push({ tag, a, pts });
+  }
+  if (depth !== 0) out.err.push('g not closed');
+  if (!out.els.some((e) => e.tag !== 'g')) out.err.push('no drawn element');
+  return out;
+}
+function extent(R) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const e of R.els) for (const p of e.pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+  return { x0, x1, y0, y1 };
+}
+// box = {cx, y0, y1, lim}; tol in px
+function inBox(R, box, tol) {
+  const e = extent(R), bad = [];
+  if (e.x0 < box.cx - box.lim - tol) bad.push('x ' + e.x0 + ' < ' + (box.cx - box.lim));
+  if (e.x1 > box.cx + box.lim + tol) bad.push('x ' + e.x1 + ' > ' + (box.cx + box.lim));
+  if (e.y0 < box.y0 - tol) bad.push('y ' + e.y0 + ' < ' + box.y0);
+  if (e.y1 > box.y1 + tol) bad.push('y ' + e.y1 + ' > ' + box.y1);
+  return bad;
+}
+const snap = (d) => [d.clamp, d.nonFinite, d.fallback, d.colour].join('/');
+function info(D, k) { return D.symbolInfo[k] || {}; }
+function boxes(minH) {
+  return [
+    { n: 'small', cx: 40, y0: 10, ro: 6, ri: 4.3, rc: 18, h: minH },
+    { n: 'normal', cx: 100, y0: 50, ro: 12, ri: 9, rc: 34, h: 2 * minH },
+    { n: 'huge', cx: 300, y0: 20, ro: 30, ri: 23, rc: 90, h: 400 },
+    { n: 'very tall', cx: 80, y0: 0, ro: 9, ri: 6.6, rc: 27, h: 2400 },
+    { n: 'ri 0', cx: 60, y0: 5, ro: 8, ri: 0, rc: 24, h: 2 * minH },
+    { n: 'odd numbers', cx: 137.37, y0: 91.613, ro: 7.31, ri: 5.07, rc: 21.9, h: 1.37 * minH },
+    { n: '1 px annulus', cx: 50, y0: 10, ro: 12, ri: 9, rc: 13, h: 2 * minH },
+    { n: 'slim in a wide hole', cx: 90, y0: 10, ro: 5, ri: 3.5, rc: 60, h: 2 * minH }
+  ];
+}
+function gOf(b, more) { return Object.assign({ cx: b.cx, y0: b.y0, y1: b.y0 + b.h, ro: b.ro, ri: b.ri, rc: b.rc }, more || {}); }
+function limOf(D, k, g) { return (info(D, k).wide ? 3.2 : 1) * g.rc; }
+
+module.exports = [
+  {
+    name: 'SY1 load: bare context, window context and a namespace filled first; the 69 keys; the frozen primitive names',
+    wp: WP, opts: false,
+    run(app, assert) {
+      // (a) nothing but the language: no console, no window
+      const a = load({});
+      const D = a.WTS_schem_draw;
+      assert.ok(D && typeof D.symbols === 'object' && typeof D.symbolInfo === 'object' && typeof D.prim === 'object', 'namespace made in a bare context');
+      KEYS69.forEach((k) => { assert.strictEqual(typeof D.symbols[k], 'function', 'symbol ' + k); assert.ok(D.symbolInfo[k], 'info ' + k); });
+      assert.strictEqual(typeof D.gallery, 'function', 'gallery');
+      assert.strictEqual(D.symbol, undefined, 'symbol() belongs to the drawing core'); assert.strictEqual(D.SYMBOL_KEYS, undefined, 'SYMBOL_KEYS belongs to the drawing core');
+      assert.deepStrictEqual(Object.keys(D.prim).sort(), PRIM.slice().sort(), 'the exported primitive names are frozen');
+      PRIM.forEach((n) => { if (['BG', 'KEYS', 'PAL', 'STATES', 'diag'].indexOf(n) === -1) assert.strictEqual(typeof D.prim[n], 'function', 'prim.' + n); });
+      assert.deepStrictEqual(Array.from(D.prim.KEYS), PAL_KEYS, 'palette keys'); assert.deepStrictEqual(Array.from(D.prim.STATES), STATES.slice(1), 'state words');
+      // (b) window = the context, with a console that records
+      const lines = [], b = load((() => { const c = { console: { log: (s) => lines.push(String(s)), error: (s) => lines.push('ERR ' + s), warn() {} } }; c.window = c; return c; })());
+      assert.ok(b.window.WTS_schem_draw === b.WTS_schem_draw && Object.keys(b.WTS_schem_draw.symbols).length >= 69, 'registered on window');
+      assert.ok(lines.length >= 1 && lines.every((s) => !/^ERR|FAILED/.test(s)), 'self-test lines: ' + lines.join(' | '));
+      // (c) the drawing core loaded first: its members stay, its symbols of the same key are replaced, others are kept
+      const stub = () => 'STUB', core = { SYMBOL_KEYS: ['generic', 'pipe', 'zzz'], symbol: stub, svg: stub, symbols: { pipe: stub, generic: stub, zzz: stub }, symbolInfo: { zzz: { minH: 9 } } };
+      const c = load({ WTS_schem_draw: core });
+      assert.ok(c.WTS_schem_draw === core, 'the namespace object is merged into, not replaced');
+      assert.ok(core.symbol === stub && core.svg === stub && core.SYMBOL_KEYS.length === 3, 'core members untouched');
+      assert.ok(core.symbols.zzz === stub && core.symbolInfo.zzz.minH === 9, 'a key of another file is kept');
+      assert.ok(core.symbols.pipe !== stub && core.symbols.generic !== stub && core.symbols.pipe({ cx: 0, y0: 0, y1: 10, ro: 6, ri: 4, rc: 18 }) !== 'STUB', 'this lane provides its keys unconditionally');
+      // a broken container is repaired rather than trusted
+      const d = load({ WTS_schem_draw: { symbols: 5, symbolInfo: null, prim: 'x' } });
+      assert.strictEqual(typeof d.WTS_schem_draw.symbols.packer, 'function');
+    }
+  },
+  {
+    name: 'SY2 symbolInfo: minH, seals, wide, sym and the optional states / end for every registered key',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), keys = Object.keys(D.symbols);
+      assert.ok(keys.length >= 69);
+      keys.forEach((k) => {
+        const f = D.symbolInfo[k];
+        assert.ok(f && typeof f === 'object', k + ': info');
+        assert.ok(typeof f.minH === 'number' && f.minH >= 4 && f.minH <= 200, k + ': minH ' + f.minH);
+        assert.strictEqual(typeof f.seals, 'boolean', k + ': seals'); assert.strictEqual(typeof f.wide, 'boolean', k + ': wide');
+        assert.ok(f.sym === 'mirror' || f.sym === 'asym', k + ': sym');
+        if (f.states !== undefined) { assert.ok(Array.isArray(f.states) && f.states.length >= 1 && f.states.every((s) => STATES.indexOf(s) > 0), k + ': states ' + f.states); assert.strictEqual(new Set(f.states).size, f.states.length, k + ': states unique'); }
+        if (f.end !== undefined) assert.ok(['bot', 'top', 'both'].indexOf(f.end) !== -1, k + ': end');
+      });
+      KEYS69.forEach((k) => assert.strictEqual(D.symbolInfo[k].wide, false, k + ' is not surface equipment'));
+      // what the lane promises for the keys an engineer looks for first
+      ['packer', 'packer_ret', 'packer_dual', 'packer_swell', 'packer_inf', 'bridgeplug', 'retainer', 'hanger_liner', 'hanger_tbg'].forEach((k) => assert.strictEqual(D.symbolInfo[k].seals, true, k + ' seals'));
+      ['pipe', 'pup', 'nipple', 'sssv', 'sleeve', 'spm', 'screen', 'gauge', 'esp_pump'].forEach((k) => assert.strictEqual(D.symbolInfo[k].seals, false, k + ' does not reach the wall'));
+      assert.deepStrictEqual(Array.from(D.symbolInfo.sleeve.states), ['closed', 'open']); assert.deepStrictEqual(Array.from(D.symbolInfo.spm.states), ['live', 'dummy']);
+      assert.deepStrictEqual(Array.from(D.symbolInfo.packer.states), ['set', 'unset']);
+    }
+  },
+  {
+    name: 'SY3 valid matrix: well-formed, allowed elements only, 2 decimals, inside the box, deterministic, no rescue',
+    wp: WP, opts: false, timeoutMs: 240000,
+    run(app, assert) {
+      const D = draw(), d = D.prim.diag, fails = []; let count = 0;
+      for (const k of Object.keys(D.symbols)) {
+        for (const b of boxes(info(D, k).minH)) {
+          for (const st of STATES) {
+            const variants = [gOf(b, { state: st }), gOf(b, { state: st, rt: b.ro * 1.3, rb: b.ri * 0.8, pal: SENTINEL, uid: 'u7' }), gOf(b, { state: st, theme: 'paper', sw: 1.5, opts: { side: 'L' } })];
+            for (let v = 0; v < variants.length; v++) {
+              const g = variants[v], before = snap(d), s = D.symbols[k](g), R = read(s, g.uid), tag = k + ' / ' + b.n + ' / state "' + st + '" / variant ' + v;
+              count++;
+              if (R.err.length) fails.push(tag + ': ' + R.err.slice(0, 3).join('; '));
+              const out = R.err.length ? [] : inBox(R, { cx: g.cx, y0: g.y0, y1: g.y1, lim: limOf(D, k, g) }, 1e-9);
+              if (out.length) fails.push(tag + ': outside the box: ' + out.join('; '));
+              if (snap(d) !== before) fails.push(tag + ': rescued (' + before + ' → ' + snap(d) + ') ' + (d.error || ''));
+              if (D.symbols[k](JSON.parse(JSON.stringify(g))) !== s) fails.push(tag + ': not deterministic');
+              if (fails.length > 25) break;
+            }
+            if (fails.length > 25) break;
+          }
+          if (fails.length > 25) break;
+        }
+        if (fails.length > 25) break;
+      }
+      assert.ok(count > 10000 || fails.length, 'matrix size ' + count);
+      assert.strictEqual(fails.length, 0, fails.length + ' failures, first ones:\n  ' + fails.slice(0, 12).join('\n  '));
+    }
+  },
+  {
+    name: 'SY4 colours: palette-only with a sentinel table, the bore colour present, theme fallbacks, a foreign table ignored',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), P = D.prim, allowed = new Set(Object.values(SENTINEL).concat(['none'])), fails = [];
+      const b = { cx: 100, y0: 50, ro: 12, ri: 9, rc: 34 };
+      for (const k of Object.keys(D.symbols)) {
+        const h = 2 * info(D, k).minH;
+        for (const st of STATES) {
+          const R = read(D.symbols[k](gOf(Object.assign({ h }, b), { state: st, pal: SENTINEL })));
+          for (const c of R.colours) if (!allowed.has(c)) fails.push(k + ' "' + st + '": colour outside the palette: ' + c);
+          if (!NO_BORE[k] && KEYS69.indexOf(k) !== -1 && !R.colours.has(SENTINEL.bore)) fails.push(k + ' "' + st + '": the bore colour is missing');
+        }
+        // fallback palettes
+        const dark = read(D.symbols[k](gOf(Object.assign({ h }, b), { theme: 'dark' }))), paper = read(D.symbols[k](gOf(Object.assign({ h }, b), { theme: 'paper' })));
+        const dv = new Set(Object.values(P.PAL.dark).concat(['none'])), pv = new Set(Object.values(P.PAL.paper).concat(['none']));
+        for (const c of dark.colours) if (!dv.has(c)) fails.push(k + ': dark fallback colour ' + c);
+        for (const c of paper.colours) if (!pv.has(c)) fails.push(k + ': paper fallback colour ' + c);
+        if (Array.from(dark.colours).sort().join() === Array.from(paper.colours).sort().join()) fails.push(k + ': the themes draw the same colours');
+      }
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+      // the fallback tables themselves: 13 colours each, all different inside a theme, plain hex
+      ['dark', 'paper'].forEach((t) => {
+        assert.deepStrictEqual(Object.keys(P.PAL[t]), PAL_KEYS, t + ' keys');
+        Object.values(P.PAL[t]).forEach((c) => assert.ok(/^#[0-9a-f]{6}$/.test(c), t + ' colour ' + c));
+        assert.strictEqual(new Set(Object.values(P.PAL[t])).size, 13, t + ': 13 different colours');
+      });
+      assert.strictEqual(P.BG.dark, '#0d1117'); assert.strictEqual(P.BG.paper, '#ffffff');
+      // palette(): key by key from a table that carries `steel`; a table without it (another module's own) is ignored as a whole
+      assert.deepStrictEqual(Object.assign({}, P.palette('dark', SENTINEL)), SENTINEL);
+      assert.strictEqual(P.palette('paper', { steel: '#123456' }).steel, '#123456'); assert.strictEqual(P.palette('paper', { steel: '#123456' }).tool, P.PAL.paper.tool);
+      assert.deepStrictEqual(Object.assign({}, P.palette('dark', { tool: '#f0883e', ink: '#ffffff', line: { hyd: '#58a6ff' }, bg: '#000000' })), Object.assign({}, P.PAL.dark));
+      assert.deepStrictEqual(Object.assign({}, P.palette('nonsense', null)), Object.assign({}, P.PAL.dark));
+      assert.strictEqual(P.palette('dark', { steel: 'rgb(10, 20, 30)', tool: 'teal', bore: 'hsl(210 20% 12% / 0.9)' }).bore, 'hsl(210 20% 12% / 0.9)', 'functional colour notations pass');
+      ['url(#x)', 'var(--c)', '"><path', "red' onload='x", '', 'a'.repeat(60), 7, null].forEach((bad) => {
+        assert.strictEqual(P.palette('dark', { steel: '#111111', tool: bad }).tool, P.PAL.dark.tool, 'refused colour ' + String(bad).slice(0, 12));
+      });
+    }
+  },
+  {
+    name: 'SY5 seals: a sealing key reaches rc exactly; drawn clear of the wall when unset',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), fails = [];
+      for (const k of Object.keys(D.symbols)) {
+        const f = info(D, k); if (!f.seals) continue;
+        for (const b of boxes(f.minH)) {
+          const g = gOf(b), e = extent(read(D.symbols[k](g))), reach = Math.max(g.cx - e.x0, e.x1 - g.cx), w = g.rc - g.ro;
+          if (!(reach >= g.rc - 0.011 && reach <= g.rc + 1e-9)) fails.push(k + ' / ' + b.n + ': reaches ' + reach + ', rc ' + g.rc);
+          const set = extent(read(D.symbols[k](gOf(b, { state: 'set' }))));
+          if (Math.max(g.cx - set.x0, set.x1 - g.cx) < g.rc - 0.011) fails.push(k + ' / ' + b.n + ': state set does not reach the wall');
+          if (f.states && f.states.indexOf('unset') !== -1) {
+            const u = extent(read(D.symbols[k](gOf(b, { state: 'unset' })))), ur = Math.max(g.cx - u.x0, u.x1 - g.cx);
+            if (!(ur <= g.rc - Math.min(0.5, 0.05 * w))) fails.push(k + ' / ' + b.n + ': unset still at ' + ur + ' of ' + g.rc);
+          }
+        }
+      }
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+    }
+  },
+  {
+    name: 'SY6 symmetry: mirror keys have a symmetric x extent; asym keys turn with opts.side',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), fails = [];
+      for (const k of Object.keys(D.symbols)) {
+        const f = info(D, k);
+        for (const b of boxes(f.minH).slice(0, 3)) {
+          for (const st of STATES) {
+            const g = gOf(b, { state: st }), e = extent(read(D.symbols[k](g)));
+            if (f.sym === 'mirror') {
+              if (Math.abs((e.x0 + e.x1) / 2 - g.cx) > 0.011) fails.push(k + ' / ' + b.n + ' "' + st + '": extent ' + e.x0 + ' … ' + e.x1 + ' is not symmetric about ' + g.cx);
+            } else {
+              const sR = D.symbols[k](gOf(b, { state: st, opts: { side: 'R' } })), sL = D.symbols[k](gOf(b, { state: st, opts: { side: 'L' } }));
+              const r = extent(read(sR)), l = extent(read(sL));
+              if (sR !== D.symbols[k](g)) fails.push(k + ': side R is not the default');
+              if (sL === sR) fails.push(k + ' / ' + b.n + ': side L draws the same as side R');
+              if (Math.abs((g.cx - l.x0) - (r.x1 - g.cx)) > 0.021 || Math.abs((l.x1 - g.cx) - (g.cx - r.x0)) > 0.021) fails.push(k + ' / ' + b.n + ' "' + st + '": side L is not the mirror of side R');
+              if (Math.abs((r.y1 - r.y0) - (l.y1 - l.y0)) > 0.021) fails.push(k + ': height changes with the side');
+            }
+          }
+        }
+      }
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+      ['whipstock', 'spm', 'glm', 'cim', 'gauge', 'ytool', 'packer_dual', 'packer_inf', 'flowmeter', 'sssv', 'sssv_wr', 'icv', 'esp_motor', 'asv'].forEach((k) => assert.strictEqual(D.symbolInfo[k].sym, 'asym', k));
+    }
+  },
+  {
+    name: 'SY7 states can be told apart, unlisted states draw as the default, and no key draws as generic',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), fails = [];
+      for (const k of Object.keys(D.symbols)) {
+        const f = info(D, k);
+        for (const b of boxes(f.minH).slice(0, 3)) {
+          const base = D.symbols[k](gOf(b));
+          if (k !== 'generic' && base === D.symbols.generic(gOf(b))) fails.push(k + ' / ' + b.n + ' draws as generic');
+          const listed = f.states || [];
+          for (const st of STATES.slice(1)) {
+            const s = D.symbols[k](gOf(b, { state: st }));
+            if (KEYS69.indexOf(k) !== -1 && listed.indexOf(st) === -1 && s !== base) fails.push(k + ' / ' + b.n + ': reacts to the unlisted state ' + st);
+          }
+          if (listed.length > 1) {
+            const seen = new Set(listed.map((st) => D.symbols[k](gOf(b, { state: st }))));
+            if (seen.size !== listed.length) fails.push(k + ' / ' + b.n + ': listed states draw the same fragment');
+          }
+          if (listed.length === 1 && KEYS69.indexOf(k) !== -1 && D.symbols[k](gOf(b, { state: listed[0] })) !== base) fails.push(k + ': its only state is not the default');
+          if (D.symbols[k](gOf(b, { state: 'nonsense' })) !== base || D.symbols[k](gOf(b, { state: 7 })) !== base) fails.push(k + ': an unknown state word is not ignored');
+        }
+      }
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+      // what each state shows, in the terms of the drawing: open ports / shifted sleeve, flapper across the bore, valve colour
+      const b = { cx: 100, y0: 0, h: 80, ro: 12, ri: 9, rc: 34 }, pal = SENTINEL;
+      const acc = (k, st) => (D.symbols[k](gOf(b, { state: st, pal })).match(new RegExp(pal.accent, 'g')) || []).length;
+      assert.ok(acc('spm', 'live') > acc('spm', 'dummy'), 'a live valve carries the accent, a dummy does not');
+      assert.ok(acc('shearout', 'closed') > acc('shearout', 'open'), 'the pump-out plug is gone when open');
+      assert.ok(acc('fracsleeve', 'open') > acc('fracsleeve', 'closed'), 'the ball has landed when the sleeve is open');
+      assert.ok(acc('toevalve', 'closed') > acc('toevalve', 'open'), 'burst discs only while closed');
+      const fl = (st) => extent({ els: read(D.symbols.sssv(gOf(b, { state: st, pal }))).els.filter((e) => e.tag === 'polygon' && e.a.fill === pal.accent) });
+      const closed = fl('closed'), open = fl('open');
+      assert.ok(closed.x1 - closed.x0 > 1.7 * b.ri && closed.y1 - closed.y0 < 0.5 * b.ri, 'closed flapper lies across the bore');
+      assert.ok(open.x1 - open.x0 < 0.6 * b.ri && open.y1 - open.y0 > b.ri, 'open flapper hangs along the wall');
+    }
+  },
+  {
+    name: 'SY8 hostile input: never a throw, always a well-formed fragment inside the repaired box',
+    wp: WP, opts: false, timeoutMs: 240000,
+    run(app, assert) {
+      const D = draw(), P = D.prim, fails = [];
+      const base = { cx: 100, y0: 50, y1: 130, ro: 12, ri: 9, rc: 34 };
+      const hostile = [
+        null, undefined, 42, 'x', [], {}, { cx: NaN, y0: Infinity, y1: -Infinity, ro: NaN, ri: 'a', rc: null },
+        Object.assign({}, base, { rc: 5 }), Object.assign({}, base, { rc: 12 }), Object.assign({}, base, { ri: 12 }), Object.assign({}, base, { ri: 40 }), Object.assign({}, base, { ri: -3 }),
+        Object.assign({}, base, { ro: 0 }), Object.assign({}, base, { ro: -8 }), Object.assign({}, base, { y1: 10 }), Object.assign({}, base, { y1: 50 }), Object.assign({}, base, { y1: 50.004 }),
+        Object.assign({}, base, { y1: 50.3 }), Object.assign({}, base, { y1: 51 }), Object.assign({}, base, { y1: 53 }), Object.assign({}, base, { y1: 57.5 }),
+        Object.assign({}, base, { rt: 34 }), Object.assign({}, base, { rt: 500 }), Object.assign({}, base, { rt: 10 }), Object.assign({}, base, { rt: 3 }), Object.assign({}, base, { rt: -2, rb: -5 }),
+        Object.assign({}, base, { rb: 33 }), Object.assign({}, base, { rb: 0 }), Object.assign({}, base, { rt: 13, rb: 12.99 }), Object.assign({}, base, { rt: NaN, rb: Infinity }),
+        Object.assign({}, base, { opts: { roBelow: 0.01 } }), Object.assign({}, base, { opts: { roBelow: 500, riBelow: 499 } }), Object.assign({}, base, { opts: { roBelow: -4 } }), Object.assign({}, base, { opts: { roBelow: NaN, riBelow: 'x' } }),
+        Object.assign({}, base, { ro2: 1e9, ri2: -1 }), Object.assign({}, base, { opts: { side: 5, x2: 1e9, r2: -3, joint: -1, style: 9, dir: {} } }), Object.assign({}, base, { opts: { x2: -1e9, r2: 1e9, joint: 1e-9 } }),
+        Object.assign({}, base, { opts: { joint: 6 }, y1: 30000 }), Object.assign({}, base, { opts: 'x' }), Object.assign({}, base, { opts: [1, 2] }),
+        Object.assign({}, base, { pal: { steel: 'url(#x)', tool: '"><x' } }), Object.assign({}, base, { pal: 7 }), Object.assign({}, base, { pal: { steel: '#010203', bore: 'var(--b)', ink: {} } }),
+        Object.assign({}, base, { state: {} }), Object.assign({}, base, { state: '"><x onload=1>' }), Object.assign({}, base, { uid: '"><x' }), Object.assign({}, base, { sw: 0 }), Object.assign({}, base, { sw: -1 }),
+        Object.assign({}, base, { sw: 1e9 }), Object.assign({}, base, { sw: NaN }), Object.assign({}, base, { theme: {} }), Object.assign({}, base, { cx: 1e7, y0: -1e7, y1: -1e7 + 60 }),
+        { cx: 0.004, y0: 0.004, y1: 0.006, ro: 0.001, ri: 0.0005, rc: 0.003 }
+      ];
+      for (const k of Object.keys(D.symbols)) {
+        hostile.forEach((g, i) => {
+          for (const st of ['', 'open', 'unset']) {
+            let s, gg = (g && typeof g === 'object' && !Array.isArray(g)) ? Object.assign({}, g, st && g.state === undefined ? { state: st } : {}) : g;
+            try { s = D.symbols[k](gg); } catch (e) { fails.push(k + ' #' + i + ': threw ' + e.message); return; }
+            const c = P.ctx(gg, info(D, k)), R = read(s, c.uid);
+            if (R.err.length) { fails.push(k + ' #' + i + ': ' + R.err.slice(0, 2).join('; ')); return; }
+            const degenerate = (c.y1 - c.y0) < 0.05 || c.rc < 0.05;
+            const out = inBox(R, { cx: c.cx, y0: c.y0, y1: c.y1, lim: (info(D, k).wide ? 3.2 : 1) * c.rc }, degenerate ? 0.011 : 1e-9);
+            if (out.length) fails.push(k + ' #' + i + ' "' + st + '": outside the repaired box: ' + out.join('; '));
+          }
+        });
+        if (fails.length > 30) break;
+      }
+      assert.strictEqual(fails.length, 0, fails.length + ' failures, first ones:\n  ' + fails.slice(0, 12).join('\n  '));
+      // the repaired context keeps rc > ro > ri >= 0 and y1 >= y0 whatever comes in
+      hostile.forEach((g, i) => { const c = P.ctx(g, {}); assert.ok(c.rc > c.ro && c.ro > c.ri && c.ri >= 0 && c.y1 >= c.y0 && isFinite(c.cx + c.y0 + c.y1 + c.rc + c.sw) && c.sw > 0, 'ctx #' + i); });
+      // far below minH a symbol is body and bore only: at most three elements, and still the right reach
+      KEYS69.forEach((k) => {
+        const f = info(D, k), g = Object.assign({}, base, { y1: base.y0 + f.minH * 0.2 }), R = read(D.symbols[k](g)), e = extent(R);
+        assert.ok(R.err.length === 0 && R.els.length <= 4, k + ': collapsed form has ' + R.els.length + ' elements');
+        if (f.seals) assert.ok(Math.max(g.cx - e.x0, e.x1 - g.cx) >= g.rc - 0.011, k + ': collapsed form still reaches the wall');
+      });
+      // the wrapper of reg(): a draw function that throws, returns '' or returns NaN text falls back and counts it
+      const before = P.diag.fallback;
+      P.reg('zz_throw', { minH: 10 }, () => { throw new Error('boom'); });
+      P.reg('zz_empty', { minH: 10 }, () => '');
+      P.reg('zz_nan', { minH: 10 }, () => '<path d="MNaN 0"/>');
+      ['zz_throw', 'zz_empty', 'zz_nan'].forEach((k) => { const R = read(D.symbols[k](base)); assert.strictEqual(R.err.length, 0, k + ': ' + R.err.join('; ')); delete D.symbols[k]; delete D.symbolInfo[k]; });
+      assert.strictEqual(P.diag.fallback, before + 3, 'each rescue is counted');
+      P.diag.fallback = before; P.diag.error = '';
+    }
+  },
+  {
+    name: 'SY9 size: under 8 kB at the normal box, under 40 kB in a 20,000 px band',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), big = [], t0 = Date.now(); let total = 0, n = 0;
+      for (const k of Object.keys(D.symbols)) {
+        const minH = info(D, k).minH;
+        for (const st of STATES) {
+          const s = D.symbols[k]({ cx: 100, y0: 50, y1: 50 + 2 * minH, ro: 12, ri: 9, rc: 34, state: st });
+          total += s.length; n++;
+          if (s.length > 8000) big.push(k + ' "' + st + '": ' + s.length + ' B at the normal box');
+        }
+        for (const b of [{ ro: 12, ri: 9, rc: 34 }, { ro: 30, ri: 23, rc: 90 }, { ro: 4, ri: 3, rc: 9 }]) {
+          const g = { cx: 200, y0: 0, y1: 20000, ro: b.ro, ri: b.ri, rc: b.rc }, s = D.symbols[k](g), R = read(s);
+          if (s.length > 40000) big.push(k + ': ' + s.length + ' B in a 20,000 px band');
+          if (R.err.length) big.push(k + ' in a 20,000 px band: ' + R.err[0]);
+          const out = R.err.length ? [] : inBox(R, { cx: g.cx, y0: g.y0, y1: g.y1, lim: limOf(D, k, g) }, 1e-9);
+          if (out.length) big.push(k + ' in a 20,000 px band: ' + out[0]);
+        }
+      }
+      assert.strictEqual(big.length, 0, big.slice(0, 12).join('\n  '));
+      assert.ok(total / n < 3000, 'mean fragment size ' + Math.round(total / n) + ' B');
+      assert.ok(Date.now() - t0 < 20000, 'drawing time');
+    }
+  },
+  {
+    name: 'SY10 options: crossover sizes, half-cut entry guide, check valve direction, pipe ticks, entered radii',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), b = { cx: 100, y0: 0, y1: 60, ro: 12, ri: 9, rc: 34 };
+      const atBottom = (s) => { const R = read(s); let m = 0; R.els.forEach((e) => e.pts.forEach((p) => { if (Math.abs(p[1] - b.y1) < 1e-9) m = Math.max(m, Math.abs(p[0] - b.cx)); })); return m; };
+      const atTop = (s) => { const R = read(s); let m = 0; R.els.forEach((e) => e.pts.forEach((p) => { if (Math.abs(p[1] - b.y0) < 1e-9) m = Math.max(m, Math.abs(p[0] - b.cx)); })); return m; };
+      const down = D.symbols.xover(Object.assign({}, b, { opts: { roBelow: 8 } })), up = D.symbols.xover(Object.assign({}, b, { opts: { roBelow: 18, riBelow: 14 } })), plain = D.symbols.xover(b);
+      assert.strictEqual(atTop(down), 12); assert.strictEqual(atBottom(down), 8, 'crossover ends at the smaller pipe below');
+      assert.strictEqual(atTop(up), 12); assert.strictEqual(atBottom(up), 18, 'crossover ends at the larger pipe below');
+      assert.strictEqual(atTop(plain), 12); assert.strictEqual(atBottom(plain), 12, 'without a size below the crossover returns to the pipe');
+      assert.strictEqual(D.symbols.xover(Object.assign({}, b, { ro2: 8, ri2: 6 })), D.symbols.xover(Object.assign({}, b, { opts: { roBelow: 8, riBelow: 6 } })), 'g.ro2 / g.ri2 read as roBelow / riBelow');
+      assert.strictEqual(D.symbols.xover(Object.assign({}, b, { opts: { roBelow: 12.2 } })), plain, 'an equal size below is no taper');
+      // every other key meets the pipe above and below at the pipe radius (wall edge on ro), unless the string ends at it
+      Object.keys(D.symbols).forEach((k) => {
+        const f = D.symbolInfo[k], s = D.symbols[k](Object.assign({}, b, { y1: b.y0 + Math.max(60, 2 * f.minH) })), R = read(s), yb = b.y0 + Math.max(60, 2 * f.minH);
+        if (KEYS69.indexOf(k) === -1) return;
+        const has = (y) => R.els.some((e) => e.pts.some((p) => Math.abs(p[1] - y) < 1e-9 && Math.abs(Math.abs(p[0] - b.cx) - b.ro) < 0.011));
+        if (f.end !== 'top' && f.end !== 'both') assert.ok(has(b.y0), k + ': a wall edge at the pipe radius on the top edge');
+        if (f.end !== 'bot' && f.end !== 'both') assert.ok(has(yb), k + ': a wall edge at the pipe radius on the bottom edge');
+      });
+      const bell = D.symbols.guide(b), mule = D.symbols.guide(Object.assign({}, b, { opts: { style: 'mule' } })), eb = extent(read(bell)), em = extent(read(mule));
+      assert.ok(mule !== bell && eb.x1 - b.cx > b.ro + 1 && Math.abs(em.x1 - b.cx - b.ro) < 0.011, 'bell flares, the half-cut end keeps the pipe radius');
+      assert.ok(D.symbols.guide(Object.assign({}, b, { opts: { style: 'mule', side: 'L' } })) !== mule, 'the cut turns with the side');
+      const cu = D.symbols.checkv(Object.assign({}, b, { pal: SENTINEL })), cd = D.symbols.checkv(Object.assign({}, b, { pal: SENTINEL, opts: { dir: 'down' } }));
+      const pop = (s) => extent({ els: read(s).els.filter((e) => e.tag === 'polygon' && e.a.fill === SENTINEL.accent) });
+      assert.ok(cu !== cd && Math.abs((pop(cu).y0 + pop(cu).y1) / 2 + (pop(cd).y0 + pop(cd).y1) / 2 - (b.y0 + b.y1)) < 0.05, 'the check valve turns over about the middle of its band');
+      const p0 = D.symbols.pipe(Object.assign({}, b, { y1: 200 })), p1 = D.symbols.pipe(Object.assign({}, b, { y1: 200, opts: { joint: 40 } }));
+      assert.strictEqual(read(p1).els.length - read(p0).els.length, 4, 'coupling ticks at 40, 80, 120 and 160 px');
+      // entered radii: the body follows rt, the bore follows rb
+      const maxR = (s) => { const e = extent(read(s)); return Math.max(b.cx - e.x0, e.x1 - b.cx); };
+      assert.ok(Math.abs(maxR(D.symbols.nipple(Object.assign({}, b, { rt: 20 }))) - 20) < 0.011 && Math.abs(maxR(D.symbols.nipple(Object.assign({}, b, { rt: 15 }))) - 15) < 0.011, 'nipple body at the entered radius');
+      assert.ok(D.symbols.nipple(Object.assign({}, b, { rb: 6 })) !== D.symbols.nipple(b) && D.symbols.sssv(Object.assign({}, b, { y1: 90, rb: 6 })) !== D.symbols.sssv(Object.assign({}, b, { y1: 90 })), 'entered bore changes the drawing');
+      assert.ok(maxR(D.symbols.generic(Object.assign({}, b, { rt: 500 }))) < b.rc - 0.5, 'a body never sits on the casing wall');
+    }
+  },
+  {
+    name: 'SY11 gallery: one self-contained SVG per theme with every key at three sizes; keys, cols, sizes, order, wide cells',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const ctx = load({}), D = ctx.WTS_schem_draw, NS = 'http:' + '//www' + '.w3.org/2000/svg';
+      const wellFormed = (svg) => {
+        const stack = [], T = /<(\/?)([A-Za-z][A-Za-z0-9]*)((?:\s+[A-Za-z_:][-A-Za-z0-9_:.]*="[^"<>]*")*)\s*(\/?)>|([^<]+)/y; let i = 0, m;
+        while (i < svg.length) { T.lastIndex = i; m = T.exec(svg); if (!m) return 'broken at ' + i + ': ' + svg.slice(i, i + 40); i = T.lastIndex; if (m[5] !== undefined) { if (stack[stack.length - 1] !== 'text') return 'text outside a text element'; continue; } if (m[1]) { if (stack.pop() !== m[2]) return 'unbalanced ' + m[2]; } else if (!m[4]) stack.push(m[2]); }
+        return stack.length ? 'unclosed ' + stack.join() : '';
+      };
+      const all = Object.keys(D.symbols);
+      ['dark', 'paper'].forEach((th) => {
+        const svg = D.gallery(th);
+        assert.ok(svg.indexOf('<svg xmlns="' + NS + '"') === 0 && /<\/svg>$/.test(svg), th + ': an svg element');
+        assert.strictEqual(wellFormed(svg), '', th + ': well formed');
+        assert.ok(!/NaN|undefined|Infinity/.test(svg) && !/<script|<style|\son[a-z]+=|href=|url\(|var\(/i.test(svg), th + ': clean');
+        const m = svg.match(/^<svg[^>]* width="([\d.]+)" height="([\d.]+)" viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+        assert.ok(m && +m[1] === +m[3] && +m[2] === +m[4] && +m[1] > 400 && +m[2] > 400, th + ': width, height and viewBox');
+        assert.ok(svg.indexOf('<rect x="0" y="0" width="' + m[1] + '" height="' + m[2] + '" fill="' + D.prim.BG[th] + '"/>') !== -1, th + ': own background');
+        all.forEach((k) => assert.ok(svg.indexOf('>' + k + '</text>') !== -1, th + ': caption ' + k));
+        assert.strictEqual(D.gallery(th), svg, th + ': deterministic');
+        assert.ok(!/ id="/.test(svg), th + ': no ids');
+      });
+      assert.ok(D.gallery('dark') !== D.gallery('paper'));
+      assert.strictEqual(D.gallery('nonsense'), D.gallery('dark'), 'an unknown theme is dark');
+      // keys: limits and orders the list; unknown keys are skipped
+      const two = D.gallery('paper', { keys: ['sssv', 'nope', 'pipe', 'sssv'] });
+      assert.ok(two.indexOf('>sssv</text>') !== -1 && two.indexOf('>pipe</text>') !== -1 && two.indexOf('>packer</text>') === -1 && two.indexOf('>sssv</text>') < two.indexOf('>pipe</text>'));
+      // three sizes for every key and one more drawing per state that looks different
+      const count = (svg, label) => (svg.match(new RegExp('>' + label + '</text>', 'g')) || []).length;
+      const one = D.gallery('dark', { keys: ['pipe'] }), sl = D.gallery('dark', { keys: ['sleeve'] }), sv = D.gallery('dark', { keys: ['sssv'] });
+      assert.ok(count(one, 'S') === 1 && count(one, 'M') === 1 && count(one, 'L') === 1 && count(one, 'open') === 0, 'pipe: three sizes, no state');
+      assert.ok(count(sl, 'open') === 1 && count(sl, 'closed') === 0, 'sleeve: the open state is shown, closed is the default drawing');
+      assert.ok(count(sv, 'open') === 1 && count(sv, 'closed') === 1, 'sssv: both states beside its neutral drawing');
+      const casing = (svg) => (svg.match(/stroke-width="2"/g) || []).length;
+      assert.strictEqual(casing(one), 6, 'two casing wall lines per drawing');
+      // cols and sizes
+      const w = (svg) => +svg.match(/ width="([\d.]+)"/)[1], h = (svg) => +svg.match(/ height="([\d.]+)"/)[1];
+      const k8 = KEYS69.slice(0, 8), c2 = D.gallery('dark', { keys: k8, cols: 2 }), c4 = D.gallery('dark', { keys: k8, cols: 4 });
+      assert.ok(w(c4) > w(c2) * 1.5 && h(c2) > h(c4) * 1.5, 'cols changes the grid');
+      const small = D.gallery('dark', { keys: ['packer'], sizes: [{ name: 'only', ro: 6, ri: 4.3, rc: 18, k: 1 }] });
+      assert.ok(count(small, 'only') === 1 && count(small, 'M') === 0 && w(small) < w(D.gallery('dark', { keys: ['packer'] })), 'sizes replaces the three sizes');
+      // SYMBOL_KEYS of the drawing core orders the default list; keys it does not know come after
+      D.SYMBOL_KEYS = ['packer', 'pipe', 'unknown_key'];
+      const ord = D.gallery('dark');
+      assert.ok(ord.indexOf('>packer</text>') < ord.indexOf('>pipe</text>') && ord.indexOf('>pipe</text>') < ord.indexOf('>pup</text>') && ord.indexOf('unknown_key') === -1);
+      delete D.SYMBOL_KEYS;
+      // a wide key gets a wider cell; a key that throws or returns nothing does not break the sheet
+      D.prim.reg('zz_wide', { minH: 20, wide: true }, (c) => D.prim.rect(c, c.cx - 3 * c.rc, c.y0, c.cx + 3 * c.rc, c.y1, 'tool', 'toolEdge'));
+      D.symbols.zz_bad = () => { throw new Error('x'); };
+      const wd = D.gallery('dark', { keys: ['zz_wide'] }), nr = D.gallery('dark', { keys: ['generic'] }), bad = D.gallery('dark', { keys: ['zz_bad', 'pipe'] });
+      assert.ok(w(wd) > w(nr) * 2.5, 'wide cell ' + w(wd) + ' against ' + w(nr));
+      assert.strictEqual(wellFormed(bad), ''); assert.ok(bad.indexOf('>zz_bad</text>') !== -1 && bad.indexOf('>pipe</text>') !== -1);
+      const R = read(D.symbols.zz_wide({ cx: 0, y0: 0, y1: 40, ro: 6, ri: 4, rc: 10 }));
+      assert.deepStrictEqual(inBox(R, { cx: 0, y0: 0, y1: 40, lim: 32 }, 1e-9), [], 'a wide key may reach 3.2 × rc'); assert.ok(extent(R).x1 > 29);
+      // the string end flags keep a pipe stub away
+      const stubs = (k) => (D.gallery('dark', { keys: [k], sizes: [{ name: 'a', ro: 6, ri: 4.3, rc: 18, k: 1 }] }).length);
+      assert.ok(stubs('bullplug') > 0 && D.symbolInfo.bullplug.end === 'bot' && D.symbolInfo.hanger_tbg.end === 'top' && D.symbolInfo.bridgeplug.end === 'both');
+    }
+  },
+  {
+    name: 'SY12 house rules for the symbol source files',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const names = fs.readFileSync(path.join(__dirname, 'wellperf-names.test.js'), 'utf8');
+      const list = (n) => { const m = names.match(new RegExp('const ' + n + ' = (\\[[\\s\\S]*?\\]);\\n')); return JSON.parse(m[1].replace(/\s+/g, '').replace(/,\]/g, ']')).map((a) => String.fromCharCode.apply(null, a)); };
+      const CI = list('CI'), CS = list('CS');
+      assert.ok(CI.length > 30 && CS.length >= 6, 'banned-name lists read');
+      const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      FILES.concat(['tests/schem-sym.test.js']).forEach((f) => {
+        const src = fs.readFileSync(path.join(DIR, f), 'utf8');
+        assert.ok(src.indexOf('\r') === -1, f + ': LF line endings');
+        assert.ok(src.toLowerCase().indexOf('</scr' + 'ipt') === -1, f + ': no closing script tag');
+        assert.ok(!/\b(?:https?:\/\/|www\.)[^\s'"`)<>\]]+/i.test(src), f + ': no web address');
+        CI.forEach((w) => assert.ok(!new RegExp('\\b' + esc(w) + '\\b', 'i').test(src), f + ': a banned name (list CI, entry ' + CI.indexOf(w) + ')'));
+        CS.forEach((w) => assert.ok(!new RegExp('\\b' + esc(w) + '\\b').test(src), f + ': a banned name (list CS, entry ' + CS.indexOf(w) + ')'));
+        if (/^tests\//.test(f)) return;
+        assert.ok(!/\.\s*(setItem|removeItem)\s*\(/.test(src), f + ': no storage method name');
+        const code = src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+        assert.ok(!/\b(setTimeout|setInterval|requestAnimationFrame|Date\b|Math\.random|document\b|localStorage|fetch\b|XMLHttpRequest)/.test(code), f + ': no timer, clock, random number, DOM, storage or network');
+        assert.strictEqual((src.match(/^\/\/ === SELF-TEST ===$/gm) || []).length, 1, f + ': one self-test marker');
+        assert.strictEqual((src.match(/^\(function \(\) \{$/gm) || []).length, 2, f + ': the module IIFE and the self-test IIFE');
+        assert.strictEqual((src.match(/^\}\)\(\);$/gm) || []).length, 2, f + ': both closed at column 0');
+        assert.ok(/^    'use strict';$/m.test(src), f + ': strict mode');
+        assert.ok(src.indexOf('// === SELF-TEST ===') > src.indexOf('D.gallery = gallery') || f !== FILES[0], f + ': the self-test is last');
+      });
+    }
+  }
+];
