@@ -534,7 +534,8 @@ module.exports = [
       assert.strictEqual(S.store.write(null).ok, true); assert.strictEqual(app.storage.getItem(KEY), null);
       // the samples build in the app from the shipped pipe table
       Object.keys(W.WTS_schem_lib.SAMPLES).forEach((k) => { const M = W.WTS_schem_lib.SAMPLES[k].build(); assert.ok(M && S.validate(M).ok, 'sample ' + k); assert.strictEqual(S.normalize(M).fixes.length, 0); });
-      assert.strictEqual(S.stats(W.WTS_schem_lib.SAMPLES.a1.build()).checksOpen, null);
+      const open = S.stats(W.WTS_schem_lib.SAMPLES.a1.build()).checksOpen;      // null until the checks module (wave 1) is in the build, then a count
+      assert.ok(typeof S.checks === 'function' ? Number.isInteger(open) && open >= 0 : open === null, 'checksOpen: ' + open);
       app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0, 'no timer left by the engines'); assert.deepStrictEqual(app.consoleErrors(), [], 'no console error');
     },

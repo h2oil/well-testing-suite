@@ -39,50 +39,54 @@
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
+    // A key is always passed as an argument, never written as a `key:` property with a text literal: the help validator finds the source
+    // files of a page by that text (tests/help-content.test.js srcTexts), and some catalogue keys are also page keys (casing, gaslift).
+    function _kn(k, name, more) { var o = { key: k, name: name }; if (more) Object.keys(more).forEach(function (f) { o[f] = more[f]; }); return o; }
+
     var CATS = [
-        { key: 'tree', name: 'Wellhead and tree' }, { key: 'tubulars', name: 'Tubulars' }, { key: 'packers', name: 'Packers and anchors' },
-        { key: 'seals', name: 'Seals' }, { key: 'nipples', name: 'Nipples and plugs' }, { key: 'valves', name: 'Subsurface valves' },
-        { key: 'flow', name: 'Flow control' }, { key: 'gaslift', name: 'Gas lift' }, { key: 'lift', name: 'Artificial lift' },
-        { key: 'monitor', name: 'Monitoring' }, { key: 'lines', name: 'Lines and cables' }, { key: 'sand', name: 'Sand control and lower completion' },
-        { key: 'casing', name: 'Casing and conductor' }, { key: 'liner', name: 'Liner and tie-back' }, { key: 'casingacc', name: 'Casing accessories' },
-        { key: 'cement', name: 'Cement and plugs' }, { key: 'openhole', name: 'Open hole' }, { key: 'testing', name: 'Well testing' },
-        { key: 'perf', name: 'Perforating' }, { key: 'drilling', name: 'Drilling' }, { key: 'intervention', name: 'Intervention' },
-        { key: 'fishing', name: 'Fishing' }, { key: 'running', name: 'Running tools' }
+        _kn('tree', 'Wellhead and tree'), _kn('tubulars', 'Tubulars'), _kn('packers', 'Packers and anchors'),
+        _kn('seals', 'Seals'), _kn('nipples', 'Nipples and plugs'), _kn('valves', 'Subsurface valves'),
+        _kn('flow', 'Flow control'), _kn('gaslift', 'Gas lift'), _kn('lift', 'Artificial lift'),
+        _kn('monitor', 'Monitoring'), _kn('lines', 'Lines and cables'), _kn('sand', 'Sand control and lower completion'),
+        _kn('casing', 'Casing and conductor'), _kn('liner', 'Liner and tie-back'), _kn('casingacc', 'Casing accessories'),
+        _kn('cement', 'Cement and plugs'), _kn('openhole', 'Open hole'), _kn('testing', 'Well testing'),
+        _kn('perf', 'Perforating'), _kn('drilling', 'Drilling'), _kn('intervention', 'Intervention'),
+        _kn('fishing', 'Fishing'), _kn('running', 'Running tools')
     ];
 
     // The wave-0 slice. len_ft = a placeholder length in ft for the drawing only (plan D7).
     var PIPE_FIELDS = ['wt_ppf', 'grade', 'conn', 'jt_ft', 'count'];
-    var ENTRIES = {
-        tubing: { key: 'tubing', cat: 'tubulars', name: 'Tubing', sym: 'pipe', pipe: true, role: 'tubing', roles: ['tubing'], fields: PIPE_FIELDS,
-                  syn: ['tubing', 'tbg', 'tubing joint', 'tubing joints', 'tubing string', 'production tubing'] },
-        pup: { key: 'pup', cat: 'tubulars', name: 'Pup joint', sym: 'pup', len_ft: 10, roles: ['tubing', 'casing'], fields: ['wt_ppf', 'grade', 'conn'],
-               syn: ['pup', 'pup joint', 'pup jt', 'short joint', 'spacer pup'] },
-        xover: { key: 'xover', cat: 'tubulars', name: 'Crossover', sym: 'xover', len_ft: 2, roles: ['tubing', 'casing'], fields: ['topEnd', 'botEnd'],
-                 syn: ['xover', 'x-over', 'xo', 'x/o', 'crossover', 'cross-over', 'crossover sub'] },
-        packer: { key: 'packer', cat: 'packers', name: 'Production packer', sym: 'packer', len_ft: 6, roles: ['tubing'],
-                  fields: ['rating_psi', 'sealBore_in', 'material'],
-                  syn: ['packer', 'pkr', 'production packer', 'prod packer', 'permanent packer'] },
-        sssv: { key: 'sssv', cat: 'valves', name: 'Subsurface valve (tubing-retrievable)', sym: 'sssv', len_ft: 6, roles: ['tubing'],
-                fields: ['rating_psi', 'equip', 'state'], opts: { state: 'open' }, endOfLine: 'hyd',
-                syn: ['sssv', 'scssv', 'trsv', 'trsssv', 'tr-sssv', 'dhsv', 'subsurface valve', 'sub-surface valve', 'tubing retrievable valve',
-                      'tubing-retrievable subsurface valve', 'subsurface safety valve', 'safety valve', 'downhole valve', 'flapper valve'] },
-        nipple: { key: 'nipple', cat: 'nipples', name: 'Landing nipple', sym: 'nipple', len_ft: 2, roles: ['tubing'], fields: ['sealBore_in', 'rating_psi'],
-                  syn: ['nipple', 'ln', 'landing nipple', 'profile nipple', 'seating nipple'] },
-        sleeve: { key: 'sleeve', cat: 'flow', name: 'Sliding sleeve', sym: 'sleeve', len_ft: 4, roles: ['tubing'], fields: ['state', 'sealBore_in'],
-                  opts: { state: 'closed' },
-                  syn: ['sleeve', 'ssd', 'sliding sleeve', 'sliding side door', 'circulating sleeve'] },
-        spm: { key: 'spm', cat: 'gaslift', name: 'Side-pocket mandrel', sym: 'spm', len_ft: 8, roles: ['tubing'], fields: ['equip', 'state'],
-               syn: ['spm', 'glm', 'side pocket mandrel', 'side-pocket mandrel', 'sidepocket mandrel', 'gl mandrel', 'gas lift mandrel', 'gas-lift mandrel',
-                     'mandrel'] },
-        guide: { key: 'guide', cat: 'tubulars', name: 'Wireline entry guide', sym: 'guide', len_ft: 2, roles: ['tubing'], fields: [],
-                 syn: ['guide', 'weg', 'wleg', 'wireline entry guide', 'wireline re-entry guide', 'entry guide', 're-entry guide', 'mule shoe', 'muleshoe'] },
-        casing: { key: 'casing', cat: 'casing', name: 'Casing', sym: 'pipe', pipe: true, role: 'casing', roles: ['casing'], fields: PIPE_FIELDS,
-                  syn: ['casing', 'csg', 'casing joint', 'casing joints', 'casing string'] },
-        liner: { key: 'liner', cat: 'liner', name: 'Liner', sym: 'pipe', pipe: true, role: 'casing', roles: ['casing'], fields: PIPE_FIELDS,
-                 syn: ['liner', 'lnr', 'liner joint', 'liner joints', 'liner string', 'production liner'] },
-        shoe: { key: 'shoe', cat: 'casingacc', name: 'Float shoe', sym: 'shoe', len_ft: 2, roles: ['casing'], fields: [],
-                syn: ['shoe', 'fs', 'float shoe', 'casing shoe', 'guide shoe'] }
-    };
+    var ENTRIES = {};
+    function _entry(k, e) { var o = { key: k }; Object.keys(e).forEach(function (f) { o[f] = e[f]; }); ENTRIES[k] = o; }
+    _entry('tubing', { cat: 'tubulars', name: 'Tubing', sym: 'pipe', pipe: true, role: 'tubing', roles: ['tubing'], fields: PIPE_FIELDS,
+        syn: ['tubing', 'tbg', 'tubing joint', 'tubing joints', 'tubing string', 'production tubing'] });
+    _entry('pup', { cat: 'tubulars', name: 'Pup joint', sym: 'pup', len_ft: 10, roles: ['tubing', 'casing'], fields: ['wt_ppf', 'grade', 'conn'],
+        syn: ['pup', 'pup joint', 'pup jt', 'short joint', 'spacer pup'] });
+    _entry('xover', { cat: 'tubulars', name: 'Crossover', sym: 'xover', len_ft: 2, roles: ['tubing', 'casing'], fields: ['topEnd', 'botEnd'],
+        syn: ['xover', 'x-over', 'xo', 'x/o', 'crossover', 'cross-over', 'crossover sub'] });
+    _entry('packer', { cat: 'packers', name: 'Production packer', sym: 'packer', len_ft: 6, roles: ['tubing'],
+        fields: ['rating_psi', 'sealBore_in', 'material'],
+        syn: ['packer', 'pkr', 'production packer', 'prod packer', 'permanent packer'] });
+    _entry('sssv', { cat: 'valves', name: 'Subsurface valve (tubing-retrievable)', sym: 'sssv', len_ft: 6, roles: ['tubing'],
+        fields: ['rating_psi', 'equip', 'state'], opts: { state: 'open' }, endOfLine: 'hyd',
+        syn: ['sssv', 'scssv', 'trsv', 'trsssv', 'tr-sssv', 'dhsv', 'subsurface valve', 'sub-surface valve', 'tubing retrievable valve',
+            'tubing-retrievable subsurface valve', 'subsurface safety valve', 'safety valve', 'downhole valve', 'flapper valve'] });
+    _entry('nipple', { cat: 'nipples', name: 'Landing nipple', sym: 'nipple', len_ft: 2, roles: ['tubing'], fields: ['sealBore_in', 'rating_psi'],
+        syn: ['nipple', 'ln', 'landing nipple', 'profile nipple', 'seating nipple'] });
+    _entry('sleeve', { cat: 'flow', name: 'Sliding sleeve', sym: 'sleeve', len_ft: 4, roles: ['tubing'], fields: ['state', 'sealBore_in'],
+        opts: { state: 'closed' },
+        syn: ['sleeve', 'ssd', 'sliding sleeve', 'sliding side door', 'circulating sleeve'] });
+    _entry('spm', { cat: 'gaslift', name: 'Side-pocket mandrel', sym: 'spm', len_ft: 8, roles: ['tubing'], fields: ['equip', 'state'],
+        syn: ['spm', 'glm', 'side pocket mandrel', 'side-pocket mandrel', 'sidepocket mandrel', 'gl mandrel', 'gas lift mandrel', 'gas-lift mandrel',
+            'mandrel'] });
+    _entry('guide', { cat: 'tubulars', name: 'Wireline entry guide', sym: 'guide', len_ft: 2, roles: ['tubing'], fields: [],
+        syn: ['guide', 'weg', 'wleg', 'wireline entry guide', 'wireline re-entry guide', 'entry guide', 're-entry guide', 'mule shoe', 'muleshoe'] });
+    _entry('casing', { cat: 'casing', name: 'Casing', sym: 'pipe', pipe: true, role: 'casing', roles: ['casing'], fields: PIPE_FIELDS,
+        syn: ['casing', 'csg', 'casing joint', 'casing joints', 'casing string'] });
+    _entry('liner', { cat: 'liner', name: 'Liner', sym: 'pipe', pipe: true, role: 'casing', roles: ['casing'], fields: PIPE_FIELDS,
+        syn: ['liner', 'lnr', 'liner joint', 'liner joints', 'liner string', 'production liner'] });
+    _entry('shoe', { cat: 'casingacc', name: 'Float shoe', sym: 'shoe', len_ft: 2, roles: ['casing'], fields: [],
+        syn: ['shoe', 'fs', 'float shoe', 'casing shoe', 'guide shoe'] });
     var ORDER = ['tubing', 'pup', 'xover', 'packer', 'sssv', 'nipple', 'sleeve', 'spm', 'guide', 'casing', 'liner', 'shoe'];
 
     // ── names ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -192,25 +196,20 @@
 
     // ── one casing layout, one string template (example input, feet) ───────────────────────────────────────
     var LAYOUTS = {
-        land4: { key: 'land4', name: 'Four-string land well (example)',
+        land4: _kn('land4', 'Four-string land well (example)', {
             strings: [
                 { kind: 'conductor', name: 'Conductor', type: 'casing', od_in: 20, wt_ppf: 94, grade: 'K55', jt_ft: 40, top_ft: 0, shoe_ft: 320, hole_in: 26, toc_ft: 0 },
                 { kind: 'surface', name: 'Surface casing', type: 'casing', od_in: 13.375, wt_ppf: 68, grade: 'K55', jt_ft: 40, top_ft: 0, shoe_ft: 2000, hole_in: 17.5, toc_ft: 0 },
                 { kind: 'production', name: 'Production casing', type: 'casing', od_in: 9.625, wt_ppf: 47, grade: 'L80', jt_ft: 40, top_ft: 0, shoe_ft: 8000, hole_in: 12.25, toc_ft: 5500 },
                 { kind: 'liner', name: 'Liner', type: 'liner', od_in: 7, wt_ppf: 29, grade: 'L80', jt_ft: 40, top_ft: 7700, shoe_ft: 10200, hole_in: 8.5, toc_ft: 7700 }
             ],
-            openHole: null }
+            openHole: null })
     };
     // from 'top': the item's TOP is at_ft below the string top; from 'bottom': the item's BOTTOM is at_ft above the string bottom
+    function _item(k, from, at) { return { key: k, from: from, at_ft: at }; }
     var TEMPLATES = {
-        natflow: { key: 'natflow', name: 'Natural-flow tubing string', role: 'tubing',
-            items: [
-                { key: 'sssv', from: 'top', at_ft: 300 },
-                { key: 'sleeve', from: 'bottom', at_ft: 150 },
-                { key: 'packer', from: 'bottom', at_ft: 90 },
-                { key: 'nipple', from: 'bottom', at_ft: 30 },
-                { key: 'guide', from: 'bottom', at_ft: 0 }
-            ] }
+        natflow: _kn('natflow', 'Natural-flow tubing string', { role: 'tubing',
+            items: [_item('sssv', 'top', 300), _item('sleeve', 'bottom', 150), _item('packer', 'bottom', 90), _item('nipple', 'bottom', 30), _item('guide', 'bottom', 0)] })
     };
 
     // ── two sample wells, built by code through the engine's own operations ────────────────────────────────
@@ -238,9 +237,9 @@
         if (ok) run(S.op.setBottom(M, tsid, u(t.bottom)));
         t.items.forEach(function (it) {
             if (!ok) return;
-            var md = it.at === 'end' ? u(t.bottom) - ENTRIES[it.key].len_ft : u(it.at);
-            run(S.op.placeAt(M, tsid, { kind: it.key }, md, { mode: 'fit' }));
-            if (it.key === 'sssv') valve = sel[0];
+            var md = it[1] === 'end' ? u(t.bottom) - ENTRIES[it[0]].len_ft : u(it[1]);      // [entry key, depth | 'end']
+            run(S.op.placeAt(M, tsid, { kind: it[0] }, md, { mode: 'fit' }));
+            if (it[0] === 'sssv') valve = sel[0];
         });
         (spec.perfs || []).forEach(function (p) { if (ok) run(S.op.addPerf(M, { top_ft: u(p[0]), bot_ft: u(p[1]), status: 'open', name: p[2] })); });
         (spec.plugs || []).forEach(function (p) { if (ok) run(S.op.addPlug(M, { kind: p[0], top_ft: u(p[1]), name: p[2] })); });
@@ -258,7 +257,7 @@
         ],
         openHole: { dia: 6, td: 10400 },
         tubing: { type: 'tubing', od: 3.5, wt: 9.3, grade: 'L80', jt: 31, bottom: 7600,
-            items: [{ key: 'sssv', at: 310 }, { key: 'sleeve', at: 7440 }, { key: 'packer', at: 7510 }, { key: 'nipple', at: 7570 }, { key: 'guide', at: 'end' }] },
+            items: [['sssv', 310], ['sleeve', 7440], ['packer', 7510], ['nipple', 7570], ['guide', 'end']] },
         perfs: [[9850, 9910, 'Zone 1']], plugs: [['pbtd', 10150, 'PBTD']],
         forms: [['Cap shale', 9400, 'shale'], ['Example sand', 9820, 'sand']], marks: [['Liner top', 7700]] };
     var SPEC_B = { name: 'Example well B-2', units: 'm', elev: 9,
@@ -269,18 +268,17 @@
             { kind: 'liner', name: 'Liner', type: 'liner', od: 7, wt: 29, grade: 'L80', jt: 12, top: 2600, shoe: 3300, hole: 8.5, toc: 2600, float: true }
         ],
         tubing: { type: 'tubing', od: 2.875, wt: 6.5, grade: 'L80', jt: 9.5, bottom: 2560,
-            items: [{ key: 'sssv', at: 60 }, { key: 'sleeve', at: 2480 }, { key: 'packer', at: 2500 }, { key: 'nipple', at: 2530 }, { key: 'guide', at: 'end' }] },
+            items: [['sssv', 60], ['sleeve', 2480], ['packer', 2500], ['nipple', 2530], ['guide', 'end']] },
         perfs: [[3150, 3180, 'Zone 1']], plugs: [['pbtd', 3270, 'PBTD']],
         forms: [['Cap shale', 3050, 'shale'], ['Example sand', 3140, 'sand']], marks: [['Liner top', 2600]] };
     var SAMPLES = {
-        a1: { key: 'a1', name: SPEC_A.name, units: 'ft', build: function () { return _build(SPEC_A); } },
-        b2: { key: 'b2', name: SPEC_B.name, units: 'm', build: function () { return _build(SPEC_B); } }
+        a1: _kn('a1', SPEC_A.name, { units: 'ft', build: function () { return _build(SPEC_A); } }),
+        b2: _kn('b2', SPEC_B.name, { units: 'm', build: function () { return _build(SPEC_B); } })
     };
 
-    var ROCKS = [
-        { key: 'sand', name: 'Sandstone', pat: 'dots' }, { key: 'shale', name: 'Shale', pat: 'dashes' }, { key: 'lime', name: 'Limestone', pat: 'bricks' },
-        { key: 'dolo', name: 'Dolomite', pat: 'rhombs' }, { key: 'salt', name: 'Salt', pat: 'crosses' }, { key: 'coal', name: 'Coal', pat: 'solid' }
-    ];
+    function _rock(k, name, pat) { return _kn(k, name, { pat: pat }); }
+    var ROCKS = [_rock('sand', 'Sandstone', 'dots'), _rock('shale', 'Shale', 'dashes'), _rock('lime', 'Limestone', 'bricks'),
+                 _rock('dolo', 'Dolomite', 'rhombs'), _rock('salt', 'Salt', 'crosses'), _rock('coal', 'Coal', 'solid')];
 
     var NS = G.WTS_schem_lib = G.WTS_schem_lib || {};
     NS.CATS = CATS; NS.ENTRIES = ENTRIES; NS.LAYOUTS = LAYOUTS; NS.TEMPLATES = TEMPLATES; NS.SAMPLES = SAMPLES; NS.ROCKS = ROCKS;

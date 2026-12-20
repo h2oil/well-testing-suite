@@ -60,13 +60,13 @@
 
     // ── depths ─────────────────────────────────────────────────────────────────────────────────────────────
     var NUM_UNIT = /^([-+\u2212]?(?:\d|[.,]\d)(?:[\d., ]*\d)?)\s*(.*)$/;
-    // one depth text → {n, unit:<unit word or null>, ref:'md'|'tvd'|null} or {err}
-    function _lenUnits(env) { return _metric(env) ? 'm' : 'ft or m'; }
+    function _lenUnits(env) { return _metric(env) ? 'm' : 'ft or m'; }      // the units a message may name: no foot unit in a Metric text
     function _markHint(t) {      // one decimal mark of the other kind: say which mark the app reads
         var dc = _F().dc(), other = dc ? '.' : ',', own = dc ? ',' : '.';
         if (t.split(other).length !== 2 || t.indexOf(own) !== -1) return '.';
         return ' (the decimal mark is a ' + (dc ? 'comma' : 'point') + ': write ' + t.replace(other, own) + ').';
     }
+    // one depth text → {n, w:<unit word or null>, ref:'md'|'tvd'|null} or {err}
     function _depthToken(text, env) {
         var F = _F(), t = _norm(text).replace(/\.+$/, ''), ref = null, m = /^(.*?)\s*\b(md|tvd)$/i.exec(t);
         if (m) { t = m[1].trim(); ref = m[2].toLowerCase(); }
@@ -261,7 +261,7 @@
             cur = s.id; return s;
         }
         function rowOf(s, n, at) {
-            if (!(n >= 1 && n <= s.rows.length)) { fail('OUT_OF_RANGE', 'There is no row ' + n + ': ' + s.name + ' has ' + s.rows.length + (s.rows.length === 1 ? ' row.' : ' rows.'), at); return null; }
+            if (!(typeof n === 'number' && n === Math.floor(n) && n >= 1 && n <= s.rows.length)) { fail('OUT_OF_RANGE', 'There is no row ' + n + ': ' + s.name + ' has ' + s.rows.length + (s.rows.length === 1 ? ' row.' : ' rows.'), at); return null; }
             return s.rows[n - 1];
         }
         for (i = 0; i < cmds.length; i++) {
@@ -278,6 +278,7 @@
                 }
                 if (a.how === 'fuzzy') { ask = true; say('ask', 'Did you mean ' + e.name + ' for ' + _q(a.typed) + '? Press Enter again to add it.'); }
                 var mds = Array.isArray(a.mds) ? a.mds : [], okAll = true;
+                if (!mds.length) { fail('NO_DEPTH', 'Say where, for example: packer at 2500 m.', i); break; }
                 placing = true;
                 for (k = 0; k < mds.length && okAll; k++) {
                     lines.push({ kind: 'do', text: _clip('Add ' + e.name + ' at ' + F.depth(mds[k]) + ' on ' + s.name + '.') });

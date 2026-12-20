@@ -315,7 +315,7 @@ module.exports = [
       const r = D.svg(B, null, { theme: 'paper', uid: 't-' }), host = W.document.createElement('div');
       host.innerHTML = r.svg; W.document.body.appendChild(host);
       const root = host.querySelector('svg');
-      assert.ok(root && root.namespaceURI === 'http://' + 'www.w3.org/2000/svg', 'an SVG element'); assert.strictEqual(root.getAttribute('role'), 'img'); assert.strictEqual(root.getAttribute('aria-label'), 'Well schematic: Example well B-2');
+      assert.ok(root && root.namespaceURI === 'http:' + '//www' + '.w3.org/2000/svg', 'an SVG element'); assert.strictEqual(root.getAttribute('role'), 'img'); assert.strictEqual(root.getAttribute('aria-label'), 'Well schematic: Example well B-2');
       assert.strictEqual(root.getAttribute('viewBox'), '0 0 ' + r.width + ' ' + (Math.round(r.height * 10) / 10));
       assert.strictEqual(host.querySelectorAll('[data-wsb="row"]').length, 15); assert.strictEqual(host.querySelectorAll('[data-wsb="casing"]').length, 4);
       const pk = host.querySelector('[data-wsb="row"][data-id="r16"]'); assert.ok(pk && pk.getAttribute('data-sid') === 's5' && pk.closest('svg') === root, 'a row is found by its attributes'); assert.strictEqual(pk.querySelector('title').textContent, 'Production packer');

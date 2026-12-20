@@ -7,7 +7,8 @@
 // What is pinned and what is not:
 //   - codes, op names, keys, depths, row lists and note codes are pinned;
 //   - message and preview WORDING is never pinned (only the kind of a preview line and its code);
-//   - the catalogue grows in wave 1, so positive PHRASES use full catalogue names and candidate lists are "include", never "equal";
+//   - the catalogue grows in wave 1, so passing PHRASES use full catalogue names (or the short forms the plan and the wave-0 brief name
+//     themselves) and candidate lists are "include", never "equal";
 //   - note codes are compared as SETS (their order is not part of the contract).
 //
 // Decisions taken at Wave 0 where the plan is silent (each is also in the Wave-0 report as an open question for the lead):
@@ -166,7 +167,7 @@ module.exports = Object.freeze({
     planMore: ['cmds', 'ask', 'page'],                                                               // additive: the commands that were read, "needs a confirmation", 'undo' | 'redo' for the page
     cmdOps0: ['place', 'stringTo', 'deleteRows', 'moveRow', 'undo', 'redo'],                           // wave-0 cmd.op values
     cmdArgs: { place: ['key', 'mds', 'size_in', 'assumed', 'how', 'typed'], stringTo: ['md', 'size_in', 'assumed'], deleteRows: ['rows'],
-      moveRow: ['row', 'md', 'assumed'], undo: [], redo: [] },                                       // depths in ft; assumed = 'm' | 'ft' | null; how = 'exact' | 'prefix' | 'fuzzy'
+      moveRow: ['row', 'md', 'assumed'], undo: [], redo: [] },                                       // the keys each wave-0 command carries (a later wave may add keys); depths in ft; assumed = 'm' | 'ft' | null; how = 'exact' | 'prefix' | 'fuzzy'
     drawParts: ['row', 'casing', 'perf', 'plug', 'form', 'mark', 'line']                               // data-wsb values
   },
 

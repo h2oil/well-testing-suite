@@ -19,6 +19,7 @@
 //   CM8  env: the active string, an unknown one, a casing string as the target, the caller's number format in every text
 //   CM9  nothing throws: hostile and odd inputs answer a code; user text never becomes markup; one bad line applies nothing
 //   CM10 (app) the same PHRASES and the description with the real units layer and number format; preview text in ft, m and with 1,5
+//   CM11 the rest of the plan's grammar is never misread: a phrase of a later wave reads, or it answers UNKNOWN_VERB (true in every wave)
 'use strict';
 
 const WP = 'WSB-W0';
@@ -61,9 +62,9 @@ function checkParse(assert, C, c) {
   const P = plain(C.parse(c.t, envOf(c))), tol = c.tvd ? 1e-6 : 1e-9, what = c.id + ' ' + JSON.stringify(c.t);
   assert.deepStrictEqual(Object.keys(P), FX.SHAPE.parse, what + ': parse result keys');
   P.cmds.forEach((cmd) => {
-    assert.deepStrictEqual(Object.keys(cmd), FX.SHAPE.cmd, what + ': cmd keys');
+    FX.SHAPE.cmd.forEach((k) => assert.ok(k in cmd, what + ': cmd.' + k));
     assert.ok(FX.SHAPE.cmdOps0.includes(cmd.op), what + ': a wave-0 op (' + cmd.op + ')');
-    assert.deepStrictEqual(Object.keys(cmd.args).sort(), FX.SHAPE.cmdArgs[cmd.op].slice().sort(), what + ': args keys of ' + cmd.op);
+    FX.SHAPE.cmdArgs[cmd.op].forEach((k) => assert.ok(k in cmd.args, what + ': ' + cmd.op + ' carries ' + k));
     assert.ok(typeof cmd.src === 'string' && cmd.src.length > 0 && c.t.indexOf(cmd.src) !== -1, what + ': src is the text of that command');
   });
   P.errors.forEach((e) => {
@@ -409,6 +410,14 @@ module.exports = [
       assert.deepStrictEqual(codesOf(plain(C.plan(M, [{ op: 'place', args: { key: 'nope', mds: [100] } }], e)).errors), ['UNKNOWN_ITEM']);
       assert.deepStrictEqual(codesOf(plain(C.plan(M, [{ op: 'place', args: { key: 'packer', mds: ['deep'] } }], e)).errors), ['BAD_DEPTH'], 'the engine refuses a depth that is not a number');
       assert.deepStrictEqual(codesOf(plain(C.plan(M, [{ op: 'moveRow', args: { row: 2 } }], e)).errors), ['BAD_DEPTH']);
+      assert.deepStrictEqual(codesOf(plain(C.plan(M, [{ op: 'place', args: { key: 'packer', mds: [] } }], e)).errors), ['NO_DEPTH'], 'a place command without a depth does nothing quietly');
+      [2.5, '2', null, -1, 0, 1e9].forEach((row) => {
+        assert.deepStrictEqual(codesOf(plain(C.plan(M, [{ op: 'deleteRows', args: { rows: [row] } }], e)).errors), ['OUT_OF_RANGE'], 'delete row ' + JSON.stringify(row));
+        assert.deepStrictEqual(codesOf(plain(C.plan(M, [{ op: 'moveRow', args: { row, md: 100 } }], e)).errors), ['OUT_OF_RANGE'], 'move row ' + JSON.stringify(row));
+      });
+      // a command list where a later command cannot run applies nothing of the earlier ones
+      const half = plain(C.plan(M, [{ op: 'place', args: { key: 'packer', mds: [6000] } }, { op: 'deleteRows', args: { rows: [2.5] } }], e));
+      assert.strictEqual(half.ok, false); assert.strictEqual(half.M2, null);
       assert.deepStrictEqual(codesOf(plain(C.plan(M, [{ op: 'undo', args: {} }, { op: 'redo', args: {} }], e)).errors), ['UNKNOWN_VERB'], 'undo and redo stand alone');
       // too many commands in one entry
       assert.deepStrictEqual(codesOf(plain(C.parse(new Array(202).join('undo;'), e)).errors), ['OUT_OF_RANGE']);
@@ -421,6 +430,31 @@ module.exports = [
       // every error code this module makes itself is one of the plan's ten
       const mine = new Set(); odd.forEach((t) => plain(C.parse(t, e)).errors.forEach((x) => mine.add(x.code)));
       mine.forEach((code) => assert.ok(FX.CODES.cmdErrors.includes(code), 'parse code ' + code + ' is in the plan list'));
+    },
+  },
+  {
+    name: 'CM11 the rest of the plan\'s grammar is never misread: a phrase of a later wave reads, or it answers UNKNOWN_VERB — no other code',
+    wp: WP, opts: false,
+    run(app, assert) {
+      // phrases of plan section 8 that wave 0 does not implement. The rule holds in every wave: once a later wave reads one, it is ok.
+      const LATER = ['landing nipple 30 m above the packer', 'landing nipple 30 m below row 2', '10 jts of 3-1/2" below row 2', '3 joints above bottom', '9-5/8" casing to 2600 m',
+        '7" liner from 2500 m to 3200 m', 'open hole 8-1/2" to 3300 m', 'td 3300 m', 'cement top 1800 m', 'cement top 1800 m on production casing', 'perforate 3050 to 3080 m',
+        'perfs 3050 - 3080 m 6 spf', 'formation Example sand at 3040 m', 'top Cap shale at 2950 m to 3040 m', 'bridge plug at 3100 m', 'cement plug from 3100 m to 3150 m', 'pbtd at 3170 m',
+        'mark Liner top at 2500 m', 'control line to row 2', 'cable to row 2', 'move row 2 up', 'move row 3 down 2', 'move the packer to 2450 m', 'delete the packer', 'duplicate row 2', 'row 3',
+        'select the packer', 'set length of row 2 to 9.6 m', 'change name of row 2 to Upper packer', 'pressure 5000 psi', 'length 9.6 m', 'od 5.5 in', 'grade L80', 'name Upper packer',
+        'note check the drift', 'datum rkb 25 ft', 'space out to 2480 m', 'zoom in', 'whole well', 'labels off', 'tally', 'drawing', 'paper a3 landscape', 'sample a1', 'layout land4', 'template natflow'];
+      const E = engines({ metric: true, dc: false }), M = modelOn(E, 'B'), before = canon(M);
+      LATER.forEach((t) => {
+        const P = plain(E.C.parse(t, { metric: true }));
+        assert.ok(P.ok || (P.errors.length === 1 && P.errors[0].code === 'UNKNOWN_VERB'), JSON.stringify(t) + ': reads, or UNKNOWN_VERB (got ' + P.errors.map((e) => e.code).join() + ')');
+        const R = plain(E.C.plan(M, t, { metric: true }));
+        if (!P.ok) { assert.strictEqual(R.ok, false); assert.strictEqual(R.M2, null); assert.deepStrictEqual(codesOf(R.errors), ['UNKNOWN_VERB']); }
+        R.lines.forEach((l) => plainText(assert, l.text, t));
+      });
+      assert.strictEqual(canon(M), before);
+      // in a longer entry such a line stops the whole entry and is named
+      const R = plain(E.C.plan(M, 'production packer at 2000 m\n' + LATER[7] + '\nlanding nipple at 2050 m', { metric: true }));
+      if (!plain(E.C.parse(LATER[7], { metric: true })).ok) { assert.strictEqual(R.ok, false); assert.strictEqual(R.M2, null); assert.deepStrictEqual(R.errors.map((e) => [e.code, e.at]), [['UNKNOWN_VERB', 1]]); assert.ok(R.lines[0].text.indexOf(LATER[7]) !== -1); }
     },
   },
   {
