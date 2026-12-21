@@ -681,9 +681,13 @@ The engine, the command box and the page now follow §4.3 v2. The fixture header
 
 - **Notes** are `{code, text, ids, by_ft}` (`SHAPE.noteKeys` per code). A note names every row it lists as "Name (row k)", in
   pieces under 300 characters; the page shows every note after a change and in the command preview.
-- **Who moved**: `PUSHED` lists the rows at the end of the string that moved with its bottom (an empty list when only the bottom
-  moved); every other row that moved is `SLID` (also the rows `moveBy` passes). `TOOK` names a run that gave length for an add or
-  a longer row (the lower part of a split run too, when it stays). The run that takes up a removed length is not named.
+- **Who moved**: `PUSHED` lists the rows at the end of the string that moved with its bottom (in mode `push` every row that moved,
+  also a row between two deleted blocks, PL-96; an empty list when only the bottom moved); every other row that moved is `SLID` (also
+  the rows `moveBy` passes). A row is compared, as it stands before rule 8 merges runs, with where it was before the operation: a run
+  that moved and then took in the run below it is named with its own move (PL-97, PL-99); one that merged into a run that did not move
+  is not (PL-98). `TOOK`
+  names a run that gave length for an add or a longer row (the lower part of a split run too, when it stays). The run that takes up a
+  removed length is not named.
 - **Modes**: `opts.mode`, else `view.keep` (Keep depths, on by default). `deleteRows` keeps `keepDepths` as a synonym. `moveTo`
   keeps depths whatever the mode (§4.3: remove, then place); `moveBy` and `setBottom` have no mode. A new joint length keeps the
   row's length and recounts the joints.
@@ -693,3 +697,20 @@ The engine, the command box and the page now follow §4.3 v2. The fixture header
 - **Gate**: `schem-shapes` XS5 (integration) checks the wave-1 half of the API table; it fails until every Wave 1 lane has landed.
 - **Open**: rule 2 on a tapered string adds pipe of the string's `pipe` spec below a smaller last run (PL-64, read literally);
   codes are unique within a string, not across the well; `surface` has no setter in the operation list yet.
+- **Review of the amendment (2026-12-21)**: findings F1 (a run that moved and then merged was not named) and F2 (a perforation with
+  a negative end survived one `normalize` pass and was dropped without a word by the next) are fixed in the engine. F3 is settled by
+  §4.3's own words: mode `push` gives and takes nothing, so every row it moves is `PUSHED` (D-a; PL-96). Rule 2 reads as D-b, accepted
+  in §17: the last ROW is lengthened when it is a free run of `S.pipe`'s spec, and a string that ends with a tool, a measured run or
+  another size gets a new run of `S.pipe` below it (PL-05, PL-08, PL-64), while `setBottom` moves a trailing tool down with the bottom
+  (PL-38, PL-39). The fixture gained PL-96 … PL-100 and base P14 (VERSION stays `schem-3`).
+- **Waiting for the lead** (amendment decisions that §4.3 does not settle; the fixture pins each, so a change is a fixture change):
+  (1) `TOOK` is dropped when the run that gave merges with the row the operation put in: adding the string's own pipe into a run of it
+  in Keep depths changes nothing and says only `MERGED` (PL-29, PL-81). (2) The rows `moveBy` passes are `SLID` (PL-94, PL-97).
+  (3) A shortened row's gap is below it; the run above the edited row is never "directly above the gap" (PL-85, PL-88, PL-89).
+  (4) `WOULD_CUT` lists the rows the new bottom would cut through or leave below it, above the rows that move with the bottom: enough
+  for the same `setBottom` to succeed once they are removed, not the fewest; proposed as the list the page's "remove the bottom rows"
+  acts on (PL-36, PL-37, PL-40, PL-42). (5) A run exactly as long as the item: the lower part of a split is used up (rule 3, PL-11);
+  a separate run below a boundary is not longer than the item and does not give (PL-61). (6) `setBottom` on a string with no free run
+  lengthens with a run of `S.pipe` after the last pipe run and refuses to shorten (PL-42, PL-43). (7) `PUSHED` with an empty list when only the bottom
+  moved (PL-19, PL-28, PL-45, PL-79, PL-82). (8) The run that takes up a removed length is not named (PL-44, PL-47, PL-70, PL-71,
+  PL-85). (9) Whether rule 2 should keep a trailing end tool last (check `END_NOT_LAST` comes in wave 1).

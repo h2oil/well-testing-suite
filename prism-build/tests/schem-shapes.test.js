@@ -27,7 +27,9 @@ const FILE = '_schem-shapes.js';
 // 2026-12-21 plan v2 (lead's amendment of the Wave 0 slice): schem-2 → schem-3 (give-and-take rule: TOOK, SLID, note {code, text, ids,
 // by_ft}; STORAGE in opErrors; the plan's 33 checks; model surface / asmNext / view keep, numbers, tvd; entry abbr; the wave-1 API lists;
 // PLACE cases for every operation in both modes; fixture header D-a, D-b, D-f, D-g, D-i, D-l, D-p … D-u)
-const PIN = { version: 'schem-3', sha256: 'ac2a88ffd73c9fe851202d4b5425a5a06c86d358d2fcb5b14097dc6a48474a03' };
+// 2026-12-21 review of the amendment (findings F1 / F3; VERSION stays schem-3, no contract change): D-a says a run that moved and then took
+// in the run below it is named, and that mode push calls a row between two deleted blocks PUSHED; base P14; cases PL-96 … PL-100
+const PIN = { version: 'schem-3', sha256: '79ebb0ac510b0857e28519d0e52aa169a01e0654e099a2d38f33b8b2704d17b5' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -206,6 +208,13 @@ module.exports = [
       has((c) => c.op === 'updateRow' && c.mode === 'fit' && c.patch && c.patch.len_ft > 0, 'a length change in Keep depths');
       has((c) => c.base === 'P12' && !c.error, 'a tapered string'); has((c) => c.base === 'P13' && !c.error, 'measured joints');
       has((c) => c.error === 'WOULD_CUT' && Array.isArray(c.cut) && c.cut.length >= 2, 'WOULD_CUT naming several rows in the way');
+      // (review fix 2026-12-21, findings F1 / F3: a run that moved and then merged is named with its own move; in a tally a row between two
+      // deleted blocks is PUSHED; the other side of the line — a run that merged into one that did not move — says only MERGED)
+      const nts = (c) => c.notes || [];
+      has((c) => c.op === 'moveBy' && nts(c).includes('MERGED') && nts(c).includes('SLID'), 'a run that slid and then merged, named');
+      has((c) => c.op === 'moveBy' && nts(c).join() === 'MERGED', 'a run that merged into a run that did not move');
+      has((c) => c.op === 'deleteRows' && c.mode === 'push' && nts(c).includes('MERGED') && (c.pushed || []).length > 0, 'a run that was pushed and then merged, named');
+      has((c) => c.op === 'deleteRows' && c.mode === 'push' && (c.rowsDel || []).length > 1 && !nts(c).includes('MERGED') && (c.pushed || []).length > 1, 'rows between two deleted blocks in a tally (PUSHED)');
       C.forEach((c) => {
         const B = P.BASE[c.base]; assert.ok(B, c.id + ': base'); assert.ok(OPS.includes(c.op), c.id + ': op ' + c.op);
         assert.ok(c.mode === undefined || E.placeMode.includes(c.mode), c.id + ': mode');

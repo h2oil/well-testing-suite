@@ -24,8 +24,9 @@
 //   op.<name>(M, …, opts) → {ok:true, M:<new>, sel:[ids], notes:[{code, text, ids, by_ft}]} | {ok:false, error:{code, text}}
 //     never mutates its input; the returned model is normalized; text is plain, under 300 characters, numbers through opts.fmt.
 //     A result that would pass a list limit (2,000 rows a string, 40 strings, 500 items a list, 2,000 measured joints, 60 notes) is
-//     refused with TOO_BIG, never truncated (D-m). Every row the operation moved without being asked is named (SLID / PUSHED, D-a);
-//     a line whose end row is gone is removed and named in a LINE_REMOVED note, a line on a run that merged follows it (D-l).
+//     refused with TOO_BIG, never truncated (D-m). Every row the operation moved without being asked is named (SLID / PUSHED, D-a), also
+//     a run that moved and then took in the run below it (rule 8); a line whose end row is gone is removed and named in a LINE_REMOVED
+//     note, a line on a run that merged follows it (D-l).
 //     opts.mode 'fit' (Keep depths) | 'push' (tally); without it the model's own view.keep decides (true = fit; D-r).
 //     placeAt(M, sid, item, md, {mode})   insertRow(M, sid, i, row, {mode})   appendRow(M, sid, row, {mode})
 //     moveTo(M, sid, rowId, md)   moveBy(M, sid, ids, n)   deleteRows(M, sid, ids, {mode})   duplicate(M, sid, ids, {mode})
@@ -328,8 +329,10 @@
             out.forEach(function (c) { takeId(c, prefix); });
             return out;
         }
+        // both ends must be depths of 0 or more BEFORE a reversed interval is put right: a swap must never hand out a negative top that the
+        // next pass would drop without a word (review F2: normalize stays idempotent, and validate reports the dropped interval)
         W.perfs = list('perfs', 'p', function (x) {
-            if (!(_fin(x.top_ft) && _fin(x.bot_ft) && x.top_ft >= 0)) return null;
+            if (!(_fin(x.top_ft) && _fin(x.bot_ft) && x.top_ft >= 0 && x.bot_ft >= 0)) return null;
             var t = x.top_ft, b = x.bot_ft;
             if (b < t) { var z = t; t = b; b = z; fix('BAD_ORDER', 'A perforation interval had its bottom above its top: the two were swapped.'); }
             if (!(b > t)) return null;
@@ -625,9 +628,11 @@
         return out;
     }
     // the end of every tracked operation: rule 8, then the notes (D-a, D-p, D-q). Location notes (EXTENDED, SPLIT, SNAPPED, OCCUPIED,
-    // NOMINAL_LEN) come from the mechanisms; MERGED, TOOK, SLID and PUSHED are made here from the rows as they are now.
+    // NOMINAL_LEN) come from the mechanisms; MERGED, TOOK, SLID and PUSHED are made here from the rows as they are now, with each row's
+    // length as it was before rule 8 merged runs (a run that moved and then took in the run below it is named with its own move: review F1)
     function _finish(T, sel) {
-        var s = T.s, o = T.o, rows = s.rows, notes = [], k;
+        var s = T.s, o = T.o, rows = s.rows, notes = [], k, len8 = {};
+        rows.forEach(function (r) { len8[r.id] = r.len_ft; });
         _tidyT(T, sel);
         function F(id) { var n = 0; while (_own(T.into, id) && n++ < 100000) id = T.into[id]; return id; }
         var idx = {}, tops = {}, d = s.top_ft;
@@ -666,12 +671,14 @@
             notes.push({ code: 'TOOK', text: _clip(rowName(id) + ' gave ' + _l(o, Math.abs(by)) + ' so the rows below keep their depths; it is now ' + _l(o, rows[idx[id]].len_ft) + ' long.'),
                          ids: [id], by_ft: by });
         });
-        // the rows that moved without being asked: same length, another top (a run that gave, took up or merged did not move)
+        // the rows that moved without being asked: before rule 8, the same length at another top (a run that gave or took up length did not
+        // move). A merge keeps the top of the run that takes in the one below, so a run that moved and then merged is named with its own
+        // move; a run that merged into a run that did not move is not (its survivor did not move; MERGED says it, D-a)
         var moved = [], byId = {};
         rows.forEach(function (r) {
-            if (asked[r.id] || !_own(T.pos, r.id)) return;
+            if (asked[r.id] || !_own(T.pos, r.id) || !_own(len8, r.id)) return;
             var p = T.pos[r.id], mv = tops[r.id] - p[0];
-            if (Math.abs(r.len_ft - p[1]) > EPS || !(Math.abs(mv) > EPS)) return;
+            if (Math.abs(len8[r.id] - p[1]) > EPS || !(Math.abs(mv) > EPS)) return;
             byId[r.id] = { id: r.id, mv: mv };
             moved.push(byId[r.id]);
         });

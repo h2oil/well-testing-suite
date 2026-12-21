@@ -12,13 +12,16 @@
 //   - note codes are compared as SETS (their order is not part of the contract).
 //
 // Decisions taken at Wave 0 where the plan is silent (each is also in the Wave-0 report as an open question for the lead):
-//   D-a  (schem-3, plan v2) PUSHED and SLID name the rows that moved without being asked, found by comparing every row with where it was
-//        before the operation (a row that only changed length — it gave length, took up length or merged — did not move): PUSHED = the
-//        trailing block of rows that moved by the same amount as the string bottom (in mode push: every row that moved), SLID = every
-//        other row that moved (the rows between the change and the run that gave or took up the length; the rows a moveBy passes).
-//        When the string bottom moved without being asked and no row is named, one PUSHED note with ids [] says so (an insert at the
-//        exact string bottom, a deleted last run, a run that merged after it was pushed). Rule 2 says EXTENDED only; setBottom moves the
-//        bottom as asked and PUSHED names the rows below the run it changed. Rows that only merged are not counted.
+//   D-a  (schem-3, plan v2; review fix 2026-12-21) PUSHED and SLID name the rows that moved without being asked, found by comparing every
+//        row, as it is before rule 8 merges runs, with where it was before the operation (a row that changed length — it gave length or
+//        took up length — did not move): PUSHED = the trailing block of rows that moved by the same amount as the string bottom (in mode
+//        push: every row that moved, also a row between two deleted blocks, PL-96), SLID = every other row that moved (the rows between the
+//        change and the run that gave or took up the length; the rows a moveBy passes). A run that moved and then took in the run below it
+//        (rule 8) is named with its own move (PL-97, PL-99); a run that moved and then merged into a run that did not move, or into a row
+//        the operation put in, is not named: the MERGED note says it (PL-28, PL-45, PL-98). When the string bottom moved without being
+//        asked and no row is named, one PUSHED note with ids [] says so (an insert at the exact string bottom, a deleted last run, a run
+//        that merged after it was pushed). Rule 2 says EXTENDED only; setBottom moves the bottom as asked and PUSHED names the rows below
+//        the run it changed. Rows that only merged are not counted.
 //   D-b  Rule 2: the LAST ROW must be a pipe run without measured joints and of S.pipe's spec (plan v2: kind, OD, ID, weight, grade,
 //        connection, joint length; blank = blank) to be lengthened; a string that ends with a tool, a measured run or a run of another
 //        size (a tapered string, PL-64), or has no rows, gets a new run of S.pipe from its bottom down to md.
@@ -366,7 +369,8 @@ module.exports = Object.freeze({
       P10: { top_ft: 0, rows: [['tubing', 100], ['xover', 2], ['packer', 10], ['nipple', 4], ['tubing', 86]] },   // three tools between two runs; bottom 202
       P11: { top_ft: 0, rows: [['tubing', 100], ['xover', 2], ['packer', 10], ['nipple', 4]] },                   // no free run below the tools; bottom 116
       P12: { top_ft: 0, rows: [['tubing', 1000], ['xover', 2], ['tubing', 500, null, { od_in: 2.875, id_in: 2.441, wt_ppf: 6.5 }]] },   // tapered: 3-1/2" over 2-7/8" (WTS_tubulars rows); bottom 1502
-      P13: { top_ft: 0, rows: [['tubing', 1000], ['packer', 10], ['tubing', 61, [30, 31]]] }                     // a free run above a measured tail; bottom 1071
+      P13: { top_ft: 0, rows: [['tubing', 1000], ['packer', 10], ['tubing', 61, [30, 31]]] },                    // a free run above a measured tail; bottom 1071
+      P14: { top_ft: 0, rows: [['packer', 10], ['tubing', 1000], ['nipple', 2], ['tubing', 488]] }               // a tool above the first run; one pipe either side of a nipple; bottom 1500
     },
     CASES: [
       // rule 1 — above the string top
@@ -478,6 +482,10 @@ module.exports = Object.freeze({
       { id: 'PL-69', rule: 'delete', base: 'P7', op: 'deleteRows', rowsDel: [1], keepDepths: false, rows: [['tubing', 100], ['nipple', 4], ['tubing', 86]], bot: 190, notes: ['PUSHED'], pushed: [1, 2] },   // keepDepths:false = push
       { id: 'PL-70', rule: 'delete', base: 'P12', op: 'deleteRows', rowsDel: [1], mode: 'fit', rows: [['tubing', 1000], ['tubing', 502]], bot: 1502, notes: [] },   // the crossover: the 2-7/8" run below takes it; two sizes do not merge
       { id: 'PL-71', rule: 'delete', base: 'P10', op: 'deleteRows', rowsDel: [1, 3], mode: 'fit', rows: [['tubing', 102], ['packer', 10], ['tubing', 90]], bot: 202, notes: [] },   // two gaps: the nipple's 4 to the run below it, the crossover's 2 to the run above it
+      // (review fix 2026-12-21: findings F1 / F3 — the same two gaps in a tally, and a run that moved before it merged)
+      { id: 'PL-96', rule: 'delete', base: 'P10', op: 'deleteRows', rowsDel: [1, 3], mode: 'push', rows: [['tubing', 100], ['packer', 10], ['tubing', 86]], bot: 196, notes: ['PUSHED'], pushed: [1, 2] },   // the packer moves up 2, the run below it up 6: in mode push every row that moved is PUSHED (D-a)
+      { id: 'PL-99', rule: 'delete', base: 'P14', op: 'deleteRows', rowsDel: [0, 2], mode: 'push', rows: [['tubing', 1488]], bot: 1488, notes: ['MERGED', 'PUSHED'], pushed: [0] },   // the 1000 run moves up 10, then takes in the 488 run (up 12): it is named with its own move
+      { id: 'PL-100', rule: 'delete', base: 'P14', op: 'deleteRows', rowsDel: [0, 2], mode: 'fit', rows: [['tubing', 1500]], bot: 1500, notes: ['MERGED'] },   // each gap goes to the run directly below it; the two runs merge; nothing moved
       // insertRow / appendRow (no depth given): the general rule from the row below the new one
       { id: 'PL-72', rule: 'insert', base: 'P1', op: 'insertRow', at: 1, item: { kind: 'sleeve', len_ft: 5 }, mode: 'fit',
         rows: [['tubing', 1000], ['sleeve', 5], ['packer', 10], ['tubing', 485]], bot: 1500, notes: ['TOOK', 'SLID'], took: [3], slid: [2] },
@@ -531,6 +539,10 @@ module.exports = Object.freeze({
       // moveBy — re-orders; the string length does not change; the rows passed slide (D-a)
       { id: 'PL-94', rule: 'order', base: 'P7', op: 'moveBy', rowsMove: [1], n: 1,
         rows: [['tubing', 100], ['nipple', 4], ['packer', 10], ['tubing', 86]], bot: 200, notes: ['SLID'], slid: [1] },
+      { id: 'PL-97', rule: 'order', base: 'P1', op: 'moveBy', rowsMove: [1], n: -1,
+        rows: [['packer', 10], ['tubing', 1490]], bot: 1500, notes: ['MERGED', 'SLID'], slid: [1] },                                      // the 1000 run slides down 10, then takes in the 490 run: named with its own move (D-a, review F1)
+      { id: 'PL-98', rule: 'order', base: 'P1', op: 'moveBy', rowsMove: [1], n: 1,
+        rows: [['tubing', 1490], ['packer', 10]], bot: 1500, notes: ['MERGED'] },                                                        // the 490 run slides up 10 into the 1000 run, which did not move: only the merge is said
       // refusals that are not depth rules
       { id: 'PL-50', rule: 'error', base: 'P1', op: 'placeAt', sid: 's99', item: { kind: 'nipple', len_ft: 4 }, md: 400, mode: 'fit', error: 'NO_STRING' },
       { id: 'PL-51', rule: 'error', base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: null, mode: 'fit', error: 'BAD_DEPTH' },

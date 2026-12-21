@@ -521,6 +521,14 @@ module.exports = [
       assert.strictEqual(t[0].id, 'r12', 'the first holder of a repeated id keeps it'); assert.notStrictEqual(t[1].id, 'r12'); assert.strictEqual(t[5].len_ft, 0); assert.ok(!('od_in' in t[7]));
       assert.strictEqual(t[8].kind, 'gizmo'); assert.strictEqual(t[8].vendorRef, 'X-1'); assert.ok(!Object.keys(t[8]).some((k) => /proto/.test(k)), 'a key that is not a plain field name is dropped');
       assert.deepStrictEqual(n.M.lines, []); assert.strictEqual(n.M.perfs.length, 2, 'a swapped interval is put right'); assert.deepStrictEqual([n.M.perfs[0].top_ft, n.M.perfs[0].bot_ft], [8990, 9000]);
+      // (review fix 2026-12-21, finding F2: an interval with a negative end is dropped in the first pass, reported, and never swapped into a
+      // negative top that a second pass would drop without a word; validate reports it and store.read hands out the repaired model)
+      [[9850, -10], [-5, 9850], [-20, -10]].forEach(([t, b]) => {
+        const neg = plain(FX.FIX.wellA); neg.perfs = [{ id: 'p22', top_ft: t, bot_ft: b, spf: 6, phase: 60, status: 'open', name: 'Zone 1' }];
+        const n1 = plain(S.normalize(freeze(neg))), w = 'perforation ' + t + ' to ' + b;
+        assert.deepStrictEqual(n1.M.perfs, [], w + ': dropped in the first pass'); assert.deepStrictEqual(n1.fixes.map((f) => f.code), ['BAD_KIND'], w + ': one reported repair');
+        assert.deepStrictEqual(plain(S.normalize(n1.M)).fixes, [], w + ': idempotent'); assert.strictEqual(S.validate(neg).ok, false, w + ': validate reports it');
+      });
       assert.strictEqual(n.M.plugs.length, 1); assert.strictEqual(n.M.marks.length, 1); assert.strictEqual(n.M.ref.datum, 'RKB'); assert.strictEqual(n.M.view.scale, 'fit');
       const v = plain(S.validate(A)); assert.strictEqual(v.ok, false); assert.ok(v.errors.length >= 8 && v.warnings.some((w) => w.code === 'BAD_ORDER'), 'errors and warnings are told apart');
       // equal neighbouring runs in stored data merge on read and say so
