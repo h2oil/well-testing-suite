@@ -502,7 +502,7 @@
         // carrier with its tandem subs; inside, the charges along the detonating cord, each facing its scallop in the wall
         s = P.shape(c, [[c.ro, c.y0], [Rg, c.y0 + ch], [Rg, c.y1 - ch], [c.ro, c.y1]], null, 'steel', 'steelEdge', c.sw);
         s += P.rect(c, cx - c.ri, c.y0, cx + c.ri, Math.min(yt, ya), 'bore', 'none') + P.rect(c, cx - Rgi, ya, cx + Rgi, yb, 'bore', 'none');
-        pitch = cl(c.u * 3.6, 7, 18); ys = P.rep(ya, yb, pitch, { max: 90 }); hc = Math.min((yb - ya) / Math.max(1, ys.length) * 0.4, Rgi * 0.45);
+        pitch = cl(c.u * 3.6, 7, 18); ys = P.rep(ya, yb, pitch, { max: 90, min: (yb - ya) >= 8 ? 2 : 1 }); hc = Math.min((yb - ya) / Math.max(1, ys.length) * 0.4, Rgi * 0.45);
         cw = cl(Rgi * 0.09, 0.4, 1.4);
         p = P.pathD(c); q = P.pathD(c);
         for (i = 0; i < ys.length; i++) {
