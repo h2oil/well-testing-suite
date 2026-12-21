@@ -1001,8 +1001,10 @@
             boxes.push({ st: st, t: t, html: ui.table(_tallyHead(F), rows, { id: boxes.length ? 'wsb_tally_' + (boxes.length + 1) : 'wsb_tally' }) });
         });
         if (!boxes.length) h += '<div class="rbox"><div class="rbox-title">String tally</div><div class="wsb-cap">No inner string yet.</div></div>';
+        var seen = {};      // two strings of one name: the second block is "<name> (2)", so every block and export section is told apart
         boxes.forEach(function (b, i) {
-            h += '<div class="rbox"><div class="rbox-title">String tally \u2014 ' + esc(b.st.name) + '</div>' +
+            var nm = b.st.name, k = (seen[nm.toLowerCase()] = (seen[nm.toLowerCase()] || 0) + 1);
+            h += '<div class="rbox"><div class="rbox-title">String tally \u2014 ' + esc(nm + (k > 1 ? ' (' + k + ')' : '')) + '</div>' +
                 '<div class="wsb-cap">' + esc(_plural(b.t.length, 'row', 'rows') + ', bottom at ' + F.depth(b.t[b.t.length - 1].bot)) + '</div>' + (b.html || '') +
                 (i === boxes.length - 1 && cut ? '<div class="wsb-cap"><b>Note</b> ' + esc(_plural(cut, 'more row is', 'more rows are') + ' in the Tally view (this report lists ' + _cnt(TALLY_MAX) + ').') + '</div>' : '') + '</div>';
         });
@@ -1170,7 +1172,8 @@
         if (!root || !t || typeof t.closest !== 'function') { _release(); return; }
         // what was clicked is read first: the repaint held during the press (_changed) runs next and may replace the clicked node
         var b = t.closest('[data-act]');
-        if (ST.armNew && !(b && b.getAttribute('data-act') === 'new')) _disarmNew(true);     // any other click takes the question back
+        // any other click takes the question back; a click on a menu button (summary) is left to the browser, which opens or closes that menu
+        if (ST.armNew && !(b && b.getAttribute('data-act') === 'new')) _disarmNew(!t.closest('summary'));
         if (b && root.contains(b)) {
             var name = b.getAttribute('data-act'), sec = b.closest('[data-wsb-ext]'), key = (sec && root.contains(sec)) ? sec.getAttribute('data-wsb-ext') : null, m = key ? _X()[key] : null;
             var off = b.getAttribute('aria-disabled') === 'true' && name !== 'undo' && name !== 'redo';

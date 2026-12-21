@@ -933,6 +933,9 @@ module.exports = [
       const M2 = S.clone(P(app).model()), s2 = S.clone(tubing(M2)); s2.id = 's90'; s2.name = 'Short string'; s2.kind = 'short'; s2.rows = s2.rows.slice(0, 2).map((r, i) => Object.assign({}, r, { id: 'r9' + i })); M2.strings.push(s2); M2.next = 200;
       P(app).load(M2, 'test'); app.flush(10);
       assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent).filter((t) => /^String tally/.test(t)), ['String tally \u2014 Tubing', 'String tally \u2014 Short string']);
+      const M3 = S.clone(P(app).model()); M3.strings.filter((x) => x.id === 's90')[0].name = 'Tubing';
+      P(app).load(M3, 'test'); app.flush(10);
+      assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent).filter((t) => /^String tally/.test(t)), ['String tally \u2014 Tubing', 'String tally \u2014 Tubing (2)'], 'two strings of one name are told apart');
       // the figure: at its own size, at most 680 px high (one PDF page with the report header)
       ['a1', 'b2'].forEach((k) => { sample(app, k); const svg = app.find('#wsb_res .wsb-fig svg'); assert.ok(+svg.getAttribute('height') <= 680 && +svg.getAttribute('width') <= 640, k + ': ' + svg.getAttribute('width') + ' x ' + svg.getAttribute('height')); });
       assert.ok(/\.wsb-fig svg\{display:block;margin:0 auto/.test(css) && !/\.wsb-fig svg\{[^}]*max-width/.test(css), 'the figure is not shrunk to the column');
