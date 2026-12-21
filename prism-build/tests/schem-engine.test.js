@@ -562,14 +562,16 @@ module.exports = [
       ['', '{', 'null', '[]', '5', '"x"', '{"v":1}', '{"v":2,"strings":[]}', '{"strings":[]}'].forEach((t) => { st.ls[KEY] = t; assert.strictEqual(S.store.read(), null, 'read of ' + t); });
       // refusals: nothing is written, no event
       st.ls[KEY] = txt; st.events.length = 0; st.writes.length = 0;
+      // (wave 1, lane L1: revision entries are cleaned now — a description holds up to 300 characters — so the padding sits in assembly
+      // records, which stay plain data until wave 2; was big.revs with 9,900-character descriptions)
       const big = JSON.parse(JSON.stringify(FX.FIX.wellA)); big.doc.notes = []; for (let i = 0; i < 60; i++) big.doc.notes.push('n' + i + ' ' + 'x'.repeat(290));
-      big.revs = []; for (let i = 0; i < 40; i++) big.revs.push({ rev: 'R' + i, desc: 'y'.repeat(9900) });
+      big.asm = []; for (let i = 0; i < 40; i++) big.asm.push({ n: i + 1, note: 'y'.repeat(9900) });
       r = plain(S.store.write(big)); assert.strictEqual(r.ok, false); assert.strictEqual(r.error.code, 'TOO_BIG'); plainText(assert, r.error.text, 'TOO_BIG'); assert.ok(JSON.stringify(big).length > FX.STORE.CAP_BYTES);
       st.failWrites = true; r = plain(S.store.write(A)); assert.strictEqual(r.error.code, 'STORAGE', 'the device refused'); st.failWrites = false;
       [{}, { v: 2, strings: [] }, 'x', 7, undefined].forEach((m) => assert.strictEqual(S.store.write(m).error.code, 'BAD_KIND', 'not a model: ' + JSON.stringify(m)));
       assert.strictEqual(st.ls[KEY], txt); assert.deepStrictEqual(st.writes, []); assert.deepStrictEqual(st.events, [], 'a refused write fires nothing');
       // exactly at the cap is accepted; one character more is not
-      const pad = (n) => { const m = JSON.parse(JSON.stringify(FX.FIX.wellA)); m.revs = [{ rev: 'A', desc: '' }]; const base = JSON.stringify(plain(S.normalize(m).M)).length; m.revs[0].desc = 'z'.repeat(n - base); return m; };
+      const pad = (n) => { const m = JSON.parse(JSON.stringify(FX.FIX.wellA)); m.asm = [{ n: 1, note: '' }]; const base = JSON.stringify(plain(S.normalize(m).M)).length; m.asm[0].note = 'z'.repeat(n - base); return m; };
       assert.strictEqual(plain(S.store.write(pad(FX.STORE.CAP_BYTES))).bytes, FX.STORE.CAP_BYTES); assert.strictEqual(S.store.write(pad(FX.STORE.CAP_BYTES + 1)).error.code, 'TOO_BIG');
       // a record of a newer model version is never overwritten
       st.ls[KEY] = '{"v":2,"strings":[],"future":true}'; st.writes.length = 0;

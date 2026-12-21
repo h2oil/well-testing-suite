@@ -76,6 +76,7 @@
     var PAPERS = ['A4', 'A3', 'Letter', 'Tabloid'], LABELS = ['tools', 'all', 'off'], LINE2 = ['md', 'size', 'tvd', 'len', 'rating', 'none'];
     var SCALES = ['fit', 'true'], THEMES = ['auto', 'dark', 'paper'], SHEET_PARTS = ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'];
     var VIEW_BOOL = ['shoes', 'marks', 'rock', 'barriers', 'keep', 'numbers', 'tvd'], SURFACE_KINDS = ['tree', 'flowhead', 'bop', 'subsea'];
+    var REV_STATUS = ['Draft', 'For review', 'Approved', 'As built'];       // plan section 14 (L1): the statuses of an issued revision
     var SPEC_KEYS = ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'];      // a pipe run's spec (plan v2 rule 8 and rule 2)
     var KIND_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/, ID_RE = /^[a-z][0-9]{1,9}$/, FIELD_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
     var ROW_NUM = ['od_in', 'id_in', 'jt_ft', 'wt_ppf', 'rating_psi', 'sealBore_in'];
@@ -128,22 +129,48 @@
         return M;
     }
 
-    // cleaners: each returns a clean object and reports what it had to repair through fix(code, text)
+    // cleaners: each returns a clean object and reports every change of a value that was there through fix(code, text, soft) (plan
+    // section 17.2: nothing is changed without a fix entry). A key that is absent, null or '' takes its default without a word (D-t:
+    // blank = absent). soft = only tidied (spaces, control characters, a number written as text, a text cut at its limit): validate lists
+    // it as a warning, and a settings patch is not refused for it.
+    function _blank(v) { return v === undefined || v === null || v === ''; }
+    function _tx(v, max, what, fix) {
+        if (_blank(v)) return '';
+        if (typeof v !== 'string' && typeof v !== 'number') { fix('BAD_KIND', what + ' was not text and was cleared.'); return ''; }
+        var t = _text(v, max), raw = String(v), whole = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+        if (whole.length > max) fix('BAD_LEN', what + ' was longer than ' + max + ' characters and was cut.', true);
+        else if (t !== raw || typeof v === 'number') fix('BAD_KIND', what + ' was tidied (spaces, control characters or a number kept as text).', true);
+        return t;
+    }
+    function _bool(v, def, what, fix) {
+        if (typeof v === 'boolean') return v;
+        if (!_blank(v)) fix('BAD_KIND', what + ' was not on or off: ' + (def ? 'on' : 'off') + ' is used.');
+        return def;
+    }
+    function _block(x, what, fix, keys) {
+        if (!_isObj(x)) { if (!_blank(x)) fix('BAD_KIND', what + ' were not readable: the defaults are used.'); return false; }
+        if (keys) Object.keys(x).forEach(function (k) { if (keys.indexOf(k) === -1) fix('BAD_KIND', what + ' held a field this version does not know ("' + (FIELD_RE.test(k) ? k : '?') + '"); it was dropped.', true); });
+        return true;
+    }
     function _cleanRef(r, fix) {
         var d = _defRef();
-        if (!_isObj(r)) return d;
-        if (_in(DATUMS, r.datum)) d.datum = r.datum; else if (r.datum != null) fix('BAD_KIND', 'Unknown depth reference: RKB is used.');
-        d.name = _text(r.name, 80);
+        if (!_block(r, 'The depth reference settings', fix, Object.keys(d))) return d;
+        if (_in(DATUMS, r.datum)) d.datum = r.datum; else if (!_blank(r.datum)) fix('BAD_KIND', 'Unknown depth reference: RKB is used.');
+        d.name = _tx(r.name, 80, 'The name of the depth reference', fix);
         ['elev_ft', 'gl_ft', 'water_ft'].forEach(function (k) { if (_fin(r[k])) d[k] = r[k]; else if (r[k] != null) fix('BAD_DEPTH', 'A reference elevation was not a number and was cleared.'); });
-        d.offshore = r.offshore === true;
+        d.offshore = _bool(r.offshore, false, 'The offshore switch', fix);
         return d;
     }
     function _cleanDoc(x, fix) {
         var d = _defDoc();
-        if (!_isObj(x)) return d;
-        ['title', 'no', 'by', 'chk', 'app', 'status'].forEach(function (k) { d[k] = _text(x[k], 120); });
+        if (!_block(x, 'The drawing information fields', fix, Object.keys(d))) return d;
+        ['title', 'no', 'by', 'chk', 'app', 'status'].forEach(function (k) { d[k] = _tx(x[k], 120, 'The drawing field "' + k + '"', fix); });
         if (Array.isArray(x.notes)) {
-            var nn = x.notes.map(function (n) { return _text(n, 300); }).filter(Boolean);
+            var nn = [];
+            x.notes.forEach(function (n, i) {
+                var t = _tx(n, 300, 'Note ' + (i + 1), fix);
+                if (t) nn.push(t); else if (typeof n === 'string' || typeof n === 'number') fix('BAD_KIND', 'Note ' + (i + 1) + ' was empty and was dropped.', true);
+            });
             if (nn.length > MAX.notes) fix('TOO_BIG', 'A schematic holds up to ' + MAX.notes + ' notes, and ' + nn.length + ' were given.');
             d.notes = nn.slice(0, MAX.notes);
         } else if (x.notes != null) fix('BAD_KIND', 'The notes list was not a list and was cleared.');
@@ -151,15 +178,15 @@
     }
     function _cleanSheet(x, fix) {
         var d = _defSheet();
-        if (!_isObj(x)) return d;
-        if (_in(PAPERS, x.paper)) d.paper = x.paper; else if (x.paper != null) fix('BAD_KIND', 'Unknown paper size: A4 is used.');
-        d.land = x.land === true;
-        if (_isObj(x.parts)) SHEET_PARTS.forEach(function (k) { if (typeof x.parts[k] === 'boolean') d.parts[k] = x.parts[k]; });
+        if (!_block(x, 'The sheet settings', fix, Object.keys(d))) return d;
+        if (_in(PAPERS, x.paper)) d.paper = x.paper; else if (!_blank(x.paper)) fix('BAD_KIND', 'Unknown paper size: A4 is used.');
+        d.land = _bool(x.land, false, 'The landscape switch', fix);
+        if (_block(x.parts, 'The sheet part switches', fix, SHEET_PARTS)) SHEET_PARTS.forEach(function (k) { d.parts[k] = _bool(x.parts[k], true, 'The sheet part switch "' + k + '"', fix); });
         return d;
     }
     function _cleanView(x, fix) {
         var d = _defView();
-        if (!_isObj(x)) return d;
+        if (!_block(x, 'The view settings', fix, Object.keys(d))) return d;
         [['labels', LABELS], ['line2', LINE2], ['scale', SCALES], ['theme', THEMES]].forEach(function (p) {
             if (_in(p[1], x[p[0]])) d[p[0]] = x[p[0]]; else if (x[p[0]] != null) fix('BAD_KIND', 'Unknown view setting "' + p[0] + '": the default is used.');
         });
@@ -171,17 +198,20 @@
     function _cleanSurface(x, fix) {
         if (x == null) return null;
         if (!_isObj(x)) { fix('BAD_KIND', 'The surface equipment was not readable and was cleared.'); return null; }
-        var d = { kind: 'tree', size: _text(x.size, 24), rating_psi: _pos(x.rating_psi), note: _text(x.note, 300) };
+        _block(x, 'The surface equipment fields', fix, ['kind', 'size', 'rating_psi', 'note']);
+        var d = { kind: 'tree', size: _tx(x.size, 24, 'The size of the surface equipment', fix), rating_psi: _pos(x.rating_psi), note: _tx(x.note, 300, 'The note of the surface equipment', fix) };
         if (_in(SURFACE_KINDS, x.kind)) d.kind = x.kind; else fix('BAD_KIND', 'Unknown surface equipment: a tree is used.');
         if (x.rating_psi != null && x.rating_psi !== '' && d.rating_psi === null) fix('BAD_LEN', 'The surface equipment rating was not a positive number and was cleared.');
         return d;
     }
-    function _cleanPipe(p) {
+    function _cleanPipe(p, fix, what) {
         var d = { kind: '', od_in: null, id_in: null, wt_ppf: null, grade: '', conn: '', jt_ft: null };
-        if (!_isObj(p)) return d;
-        if (typeof p.kind === 'string' && KIND_RE.test(p.kind)) d.kind = p.kind;
-        PIPE_NUM.forEach(function (k) { d[k] = _pos(p[k]); });
-        PIPE_TEXT.forEach(function (k) { d[k] = _text(p[k], 24); });
+        fix = fix || function () {};
+        what = what || 'The pipe';
+        if (!_block(p, what + ' fields', fix, SPEC_KEYS)) return d;
+        if (typeof p.kind === 'string' && KIND_RE.test(p.kind)) d.kind = p.kind; else if (!_blank(p.kind)) fix('BAD_KIND', what + ' had no valid kind; it was cleared.');
+        PIPE_NUM.forEach(function (k) { d[k] = _pos(p[k]); if (d[k] === null && !_blank(p[k])) fix('BAD_LEN', what + ' field ' + k + ' was not a positive number and was cleared.'); });
+        PIPE_TEXT.forEach(function (k) { d[k] = _tx(p[k], 24, what + ' field ' + k, fix); });
         return d;
     }
     function _cleanLens(a) {
@@ -198,27 +228,46 @@
     // row: id / kind / name / len_ft always; every other field only when it has a value
     function _cleanRow(raw, fix) {
         if (!_isObj(raw) || typeof raw.kind !== 'string' || !KIND_RE.test(raw.kind)) { fix('BAD_KIND', 'A row without a valid kind was dropped.'); return null; }
-        var r = { id: raw.id, kind: raw.kind, name: _text(raw.name, 80) || _kindName(raw.kind), len_ft: 0 };
+        var nm = _tx(raw.name, 80, 'The name of a ' + _kindName(raw.kind) + ' row', fix);
+        if (!nm && !_blank(raw.name) && (typeof raw.name === 'string' || typeof raw.name === 'number')) fix('BAD_KIND', 'A ' + _kindName(raw.kind) + ' row had a blank name: the catalogue name is used.', true);
+        var r = { id: raw.id, kind: raw.kind, name: nm || _kindName(raw.kind), len_ft: 0 }, own = 'of "' + (nm || _kindName(raw.kind)) + '"';
         if (_fin(raw.len_ft) && raw.len_ft >= 0) r.len_ft = raw.len_ft;
         else fix('BAD_LEN', 'The length of "' + r.name + '" was not a number of 0 or more: 0 is used.');
         ROW_NUM.forEach(function (k) { var v = _pos(raw[k]); if (v !== null) r[k] = v; else if (raw[k] != null && raw[k] !== '') fix('BAD_LEN', 'Field ' + k + ' of "' + r.name + '" was not a positive number and was cleared.'); });
-        ROW_TEXT.forEach(function (k) { var t = _text(raw[k], 80); if (t) r[k] = t; });
-        var note = _text(raw.note, 500); if (note) r.note = note;
-        if (raw.barrier === 'P' || raw.barrier === 'S') r.barrier = raw.barrier;
-        if (raw.lenNom === true) r.lenNom = true;
-        if (_isObj(raw.opts)) { var o = {}, any = false; Object.keys(raw.opts).forEach(function (k) { var v = FIELD_RE.test(k) ? _plainValue(raw.opts[k]) : undefined; if (v !== undefined) { o[k] = v; any = true; } }); if (any) r.opts = o; }
+        ROW_TEXT.forEach(function (k) { var t = _tx(raw[k], 80, 'Field ' + k + ' ' + own, fix); if (t) r[k] = t; });
+        var note = _tx(raw.note, 500, 'The note ' + own, fix); if (note) r.note = note;
+        if (raw.barrier === 'P' || raw.barrier === 'S') r.barrier = raw.barrier; else if (!_blank(raw.barrier)) fix('BAD_KIND', 'The barrier mark ' + own + ' was not P or S and was cleared.');
+        if (raw.lenNom === true) r.lenNom = true; else if (!_blank(raw.lenNom) && raw.lenNom !== false) fix('BAD_KIND', 'The placeholder mark ' + own + ' was not on or off and was cleared.', true);
+        if (_isObj(raw.opts)) {
+            var o = {}, any = false;
+            Object.keys(raw.opts).forEach(function (k) {
+                var v = FIELD_RE.test(k) ? _plainValue(raw.opts[k]) : undefined;
+                if (v !== undefined) { o[k] = v; any = true; if (typeof raw.opts[k] === 'string' && v !== raw.opts[k]) fix('BAD_KIND', 'Option ' + k + ' ' + own + ' was tidied.', true); }
+                else if (!_blank(raw.opts[k]) && raw.opts[k] !== false) fix('BAD_KIND', 'Option ' + (FIELD_RE.test(k) ? k : '(an odd name)') + ' ' + own + ' was not plain and was dropped.', true);
+            });
+            if (any) r.opts = o;
+        } else if (!_blank(raw.opts)) fix('BAD_KIND', 'The options ' + own + ' were not readable and were dropped.', true);
         var lens = raw.lens_ft == null ? null : _cleanLens(raw.lens_ft);
         if (lens && lens.length > MAX.joints) { fix('TOO_BIG', '"' + r.name + '" has more than ' + MAX.joints + ' measured joints.'); lens = null; }
-        else if (raw.lens_ft != null && !lens) fix('BAD_LEN', 'The measured joints of "' + r.name + '" were not all positive numbers and were cleared.');
+        else if (raw.lens_ft != null && !lens && !(Array.isArray(raw.lens_ft) && !raw.lens_ft.length)) fix('BAD_LEN', 'The measured joints of "' + r.name + '" were not all positive numbers and were cleared.');
         if (lens) {
+            // the length and the joint count follow the measured joints: one repair, said once
             var sum = 0; lens.forEach(function (x) { sum += x; });
-            if (Math.abs(sum - r.len_ft) > EPS) { if (raw.len_ft != null && _fin(raw.len_ft)) fix('BAD_LEN', 'The length of "' + r.name + '" was set to the sum of its measured joints.'); r.len_ft = sum; }
+            var lenOff = Math.abs(sum - r.len_ft) > EPS, cntOff = !_blank(raw.count) && raw.count !== lens.length;
+            if ((lenOff && raw.len_ft != null && _fin(raw.len_ft)) || cntOff) fix('BAD_LEN', 'The length and joint count of "' + r.name + '" were set from its measured joints.');
+            if (lenOff) r.len_ft = sum;
             r.lens_ft = lens; r.count = lens.length;
-        } else if (_fin(raw.count) && raw.count >= 1 && Math.floor(raw.count) === raw.count) r.count = raw.count;
+        } else if (_fin(raw.count) && raw.count >= 1 && Math.floor(raw.count) === raw.count) {
+            r.count = raw.count;
+            // a free pipe run with a joint length counts its joints from its length (D-s): a count that says otherwise is a repair
+            if (_isPipeKind(r.kind) && _fin(r.jt_ft) && r.jt_ft > 0 && r.count !== Math.max(1, Math.round(r.len_ft / r.jt_ft))) fix('BAD_LEN', 'The joint count of "' + r.name + '" did not match its length and joint length and was counted again.', true);
+        } else if (!_blank(raw.count)) fix('BAD_LEN', 'The joint count of "' + r.name + '" was not a whole number of 1 or more and was cleared.');
         Object.keys(raw).forEach(function (k) {                              // fields this version does not know are kept when plain
             if (_own(r, k) || k === 'id' || k === 'kind' || k === 'name' || k === 'len_ft' || k === 'note' || k === 'barrier' || k === 'lenNom' || k === 'opts' ||
-                k === 'lens_ft' || k === 'count' || _in(ROW_NUM, k) || _in(ROW_TEXT, k) || !FIELD_RE.test(k)) return;
-            var v = _plainValue(raw[k]); if (v !== undefined) r[k] = v;
+                k === 'lens_ft' || k === 'count' || _in(ROW_NUM, k) || _in(ROW_TEXT, k)) return;
+            var v = FIELD_RE.test(k) ? _plainValue(raw[k]) : undefined;
+            if (v !== undefined) { r[k] = v; if (typeof raw[k] === 'string' && v !== raw[k]) fix('BAD_KIND', 'Field ' + k + ' ' + own + ' was tidied.', true); }
+            else if (!_blank(raw[k]) && raw[k] !== false) fix('BAD_KIND', 'Field ' + (FIELD_RE.test(k) ? k : '(an odd name)') + ' ' + own + ' was not plain and was dropped.', true);
         });
         return r;
     }
@@ -274,14 +323,16 @@
 
     function normalize(M) {
         var fixes = [];
-        function fix(code, text) { if (fixes.length < 200) fixes.push({ code: code, text: _clip(text) }); }
+        // a fix is {code, text}; soft:true = only tidied (validate lists it as a warning)
+        function fix(code, text, soft) { if (fixes.length < 200) { var f = { code: code, text: _clip(text) }; if (soft) f.soft = true; fixes.push(f); } }
         if (!_isObj(M)) { fix('BAD_KIND', 'Not a schematic model: a blank one is used.'); return { M: _empty(), fixes: fixes }; }
         if (M.v !== 1) fix('BAD_KIND', 'Unknown model version: read as version 1.');
-        var W = _empty(), used = {}, maxN = 0, pending = [];
+        _block(M, 'The schematic', fix, Object.keys(_empty()));
+        var W = _empty(), used = {}, maxN = 0, pending = [], noId = 0;
         function takeId(obj, prefix) {
             var id = obj.id;
             if (typeof id === 'string' && ID_RE.test(id) && id.charAt(0) === prefix && !used[id]) { used[id] = 1; maxN = Math.max(maxN, +id.slice(1)); return; }
-            if (id != null) fix('BAD_KIND', 'An item had a missing, malformed or repeated id and got a new one.');
+            if (id != null) fix('BAD_KIND', 'An item had a missing, malformed or repeated id and got a new one.'); else noId++;
             obj.id = null; pending.push([obj, prefix]);
         }
         W.ref = _cleanRef(M.ref, fix); W.doc = _cleanDoc(M.doc, fix); W.sheet = _cleanSheet(M.sheet, fix); W.view = _cleanView(M.view, fix);
@@ -293,15 +344,19 @@
         if (src.length > MAX.strings) fix('TOO_BIG', 'A schematic holds up to ' + MAX.strings + ' strings, and ' + src.length + ' were given.');
         src.slice(0, MAX.strings).forEach(function (raw) {
             if (!_isObj(raw) || !_own(KINDS, raw.role)) { fix('BAD_KIND', 'A string without a valid role was dropped.'); return; }
-            var s = { id: raw.id, role: raw.role, kind: raw.kind, name: '', top_ft: 0, pipe: _cleanPipe(raw.pipe), hole_in: null, toc_ft: null, rows: [] };
+            var s = { id: raw.id, role: raw.role, kind: raw.kind, name: '', top_ft: 0, pipe: null, hole_in: null, toc_ft: null, rows: [] };
+            _block(raw, 'The fields of a ' + raw.role + ' string', fix, Object.keys(s));
             if (!_in(KINDS[s.role], s.kind)) { if (raw.kind != null) fix('BAD_KIND', 'Unknown string kind: the default is used.'); s.kind = s.role === 'casing' ? 'production' : 'tubing'; }
-            s.name = _text(raw.name, 80) || STRING_NAME[s.kind];
+            s.name = _tx(raw.name, 80, 'The name of a ' + s.role + ' string', fix);
+            if (!s.name && !_blank(raw.name) && (typeof raw.name === 'string' || typeof raw.name === 'number')) fix('BAD_KIND', 'A ' + s.role + ' string had a blank name: the default name is used.', true);
+            s.name = s.name || STRING_NAME[s.kind];
+            s.pipe = _cleanPipe(raw.pipe, fix, 'The pipe of "' + s.name + '"');
             if (_fin(raw.top_ft) && raw.top_ft >= 0) s.top_ft = raw.top_ft; else if (raw.top_ft != null) fix('BAD_DEPTH', 'The top of "' + s.name + '" was not a depth of 0 or more: 0 is used.');
             if (s.role === 'casing') {
                 s.hole_in = _pos(raw.hole_in); s.toc_ft = _nonNeg(raw.toc_ft);
                 if (raw.hole_in != null && s.hole_in === null) fix('BAD_LEN', 'The hole size of "' + s.name + '" was not a positive number and was cleared.');
                 if (raw.toc_ft != null && s.toc_ft === null) fix('BAD_DEPTH', 'The cement top of "' + s.name + '" was not a depth and was cleared.');
-            }
+            } else if (!_blank(raw.hole_in) || !_blank(raw.toc_ft)) fix('BAD_KIND', 'A hole size or cement top belongs to a casing string and was cleared from "' + s.name + '".');
             takeId(s, 's');
             var rr = Array.isArray(raw.rows) ? raw.rows : [];
             if (raw.rows != null && !Array.isArray(raw.rows)) fix('BAD_KIND', 'The rows of "' + s.name + '" were not a list and were cleared.');
@@ -329,8 +384,11 @@
 
         // open hole
         if (_isObj(M.openHole)) {
-            if (_fin(M.openHole.td_ft) && M.openHole.td_ft > 0) W.openHole = { dia_in: _pos(M.openHole.dia_in), td_ft: M.openHole.td_ft };
-            else fix('BAD_DEPTH', 'The open hole had no depth and was cleared.');
+            _block(M.openHole, 'The open hole fields', fix, ['dia_in', 'td_ft']);
+            if (_fin(M.openHole.td_ft) && M.openHole.td_ft > 0) {
+                W.openHole = { dia_in: _pos(M.openHole.dia_in), td_ft: M.openHole.td_ft };
+                if (W.openHole.dia_in === null && !_blank(M.openHole.dia_in)) fix('BAD_LEN', 'The open hole size was not a positive number and was cleared.');
+            } else fix('BAD_DEPTH', 'The open hole had no depth and was cleared.');
         } else if (M.openHole != null) fix('BAD_KIND', 'The open hole was not readable and was cleared.');
         W.surface = _cleanSurface(M.surface, fix);
 
@@ -350,24 +408,39 @@
         }
         // both ends must be depths of 0 or more BEFORE a reversed interval is put right: a swap must never hand out a negative top that the
         // next pass would drop without a word (review F2: normalize stays idempotent, and validate reports the dropped interval)
+        // a bottom that is not below its top is cleared (an open-ended interval), and said
+        function bottom(x, what) {
+            if (_fin(x.bot_ft) && x.bot_ft > x.top_ft) return x.bot_ft;
+            if (!_blank(x.bot_ft)) fix('BAD_ORDER', what + ' had a bottom that was not below its top; the bottom was cleared.');
+            return null;
+        }
+        function nonNeg(v, what) { var n = _nonNeg(v); if (n === null && !_blank(v)) fix('BAD_LEN', what + ' was not a number of 0 or more and was cleared.'); return n; }
+        function named(v, def, what) {
+            var t = _tx(v, 80, what, fix);
+            if (!t && !_blank(v) && (typeof v === 'string' || typeof v === 'number')) fix('BAD_KIND', what + ' was blank: "' + def + '" is used.', true);
+            return t;
+        }
         W.perfs = list('perfs', 'p', function (x) {
             if (!(_fin(x.top_ft) && _fin(x.bot_ft) && x.top_ft >= 0 && x.bot_ft >= 0)) return null;
             var t = x.top_ft, b = x.bot_ft;
             if (b < t) { var z = t; t = b; b = z; fix('BAD_ORDER', 'A perforation interval had its bottom above its top: the two were swapped.'); }
             if (!(b > t)) return null;
-            return { id: null, top_ft: t, bot_ft: b, spf: _nonNeg(x.spf), phase: _nonNeg(x.phase), status: _in(PERF_STATUS, x.status) ? x.status : 'open', name: _text(x.name, 80) };
+            var p = { id: null, top_ft: t, bot_ft: b, spf: nonNeg(x.spf, 'The shot density of a perforation interval'), phase: nonNeg(x.phase, 'The phasing of a perforation interval'),
+                      status: 'open', name: _tx(x.name, 80, 'The name of a perforation interval', fix) };
+            if (_in(PERF_STATUS, x.status)) p.status = x.status; else if (!_blank(x.status)) fix('BAD_KIND', 'A perforation interval had an unknown status: open is used.');
+            return p;
         }, 'top_ft');
         W.plugs = list('plugs', 'k', function (x) {
             if (!_in(PLUG_KINDS, x.kind) || !(_fin(x.top_ft) && x.top_ft >= 0)) return null;
-            return { id: null, kind: x.kind, top_ft: x.top_ft, bot_ft: (_fin(x.bot_ft) && x.bot_ft > x.top_ft) ? x.bot_ft : null, name: _text(x.name, 80), note: _text(x.note, 300) };
+            return { id: null, kind: x.kind, top_ft: x.top_ft, bot_ft: bottom(x, 'A plug'), name: _tx(x.name, 80, 'The name of a plug', fix), note: _tx(x.note, 300, 'The note of a plug', fix) };
         }, 'top_ft');
         W.forms = list('forms', 'f', function (x) {
             if (!(_fin(x.top_ft) && x.top_ft >= 0)) return null;
-            return { id: null, name: _text(x.name, 80) || 'Formation', top_ft: x.top_ft, bot_ft: (_fin(x.bot_ft) && x.bot_ft > x.top_ft) ? x.bot_ft : null, rock: _text(x.rock, 24) };
+            return { id: null, name: named(x.name, 'Formation', 'The name of a formation') || 'Formation', top_ft: x.top_ft, bot_ft: bottom(x, 'A formation'), rock: _tx(x.rock, 24, 'The rock of a formation', fix) };
         }, 'top_ft');
         W.marks = list('marks', 'm', function (x) {
             if (!(_fin(x.md_ft) && x.md_ft >= 0)) return null;
-            return { id: null, name: _text(x.name, 80) || 'Mark', md_ft: x.md_ft };
+            return { id: null, name: named(x.name, 'Mark', 'The name of a mark') || 'Mark', md_ft: x.md_ft };
         }, 'md_ft');
 
         // tidy every string (rule 8), then the lines that still point at something. A line that ended on a run that merged into the
@@ -386,22 +459,52 @@
             var r = (typeof x.toRow === 'string' && _own(S0, x.toRow)) ? _into(S0[x.toRow]) : null, live = false;
             if (r) W.strings.forEach(function (s) { if (s.id === x.sid && s.rows.indexOf(r) !== -1) live = true; });
             if (!live) { fix('NO_ROW', 'A line pointed at a row that is not there.'); return null; }
-            var l = { id: null, kind: x.kind, name: _text(x.name, 80), sid: x.sid, toRow: null, side: _in(LINE_SIDE, x.side) ? x.side : 'L',
-                      clamp: _in(LINE_CLAMP, x.clamp) ? x.clamp : 'cross', ch: (_fin(x.ch) && x.ch >= 1 && Math.floor(x.ch) === x.ch) ? x.ch : 1 };
+            var l = { id: null, kind: x.kind, name: _tx(x.name, 80, 'The name of a line', fix), sid: x.sid, toRow: null, side: 'L', clamp: 'cross', ch: 1 };
+            if (_in(LINE_SIDE, x.side)) l.side = x.side; else if (!_blank(x.side)) fix('BAD_KIND', 'A line had an unknown side: L is used.');
+            if (_in(LINE_CLAMP, x.clamp)) l.clamp = x.clamp; else if (!_blank(x.clamp)) fix('BAD_KIND', 'A line had an unknown clamp: cross-coupling clamps are used.');
+            if (_fin(x.ch) && x.ch >= 1 && Math.floor(x.ch) === x.ch) l.ch = x.ch; else if (!_blank(x.ch)) fix('BAD_LEN', 'A line had a channel count that is not a whole number of 1 or more: 1 is used.');
             lineRows.push([l, r]);
             return l;
         }, null);
 
-        // revisions, assembly records and dismissed checks belong to later waves: kept as plain data
-        ['revs', 'asm'].forEach(function (k) { if (Array.isArray(M[k])) W[k] = clone(M[k].filter(_isObj)); else if (M[k] != null) fix('BAD_KIND', 'The list "' + k + '" was not a list and was cleared.'); });
+        // revisions (wave 1, lane L1): {rev, status, desc, by, date, snap}; a snapshot is kept as written (rev.issue made it from a normal
+        // model). Assembly records belong to a later wave: kept as plain data.
+        if (Array.isArray(M.revs)) {
+            var labels = {};
+            M.revs.forEach(function (x, i) {
+                if (!_isObj(x)) { fix('BAD_KIND', 'An unreadable revision entry was dropped.'); return; }
+                var what = 'Revision entry ' + (i + 1), rv = { rev: _tx(x.rev, 12, 'The label of ' + what.toLowerCase(), fix), status: 'Draft',
+                    desc: _tx(x.desc, 300, 'The description of ' + what.toLowerCase(), fix), by: _tx(x.by, 40, 'The name of ' + what.toLowerCase(), fix),
+                    date: _tx(x.date, 24, 'The date of ' + what.toLowerCase(), fix), snap: null };
+                if (!rv.rev || labels[rv.rev.toUpperCase()]) { fix('BAD_KIND', what + ' had ' + (rv.rev ? 'a label used before' : 'no label') + ' and was dropped.'); return; }
+                labels[rv.rev.toUpperCase()] = 1;
+                if (_in(REV_STATUS, x.status)) rv.status = x.status; else if (!_blank(x.status)) fix('BAD_KIND', what + ' had an unknown status: Draft is used.');
+                if (_isObj(x.snap) && Array.isArray(x.snap.strings)) rv.snap = clone(x.snap); else if (x.snap != null) fix('BAD_KIND', 'The snapshot of ' + what.toLowerCase() + ' was not readable and was dropped.');
+                Object.keys(x).forEach(function (k) { if (!_own(rv, k)) fix('BAD_KIND', what + ': the field "' + (FIELD_RE.test(k) ? k : '?') + '" is not known and was dropped.', true); });
+                W.revs.push(rv);
+            });
+        } else if (M.revs != null) fix('BAD_KIND', 'The list "revs" was not a list and was cleared.');
+        if (Array.isArray(M.asm)) { W.asm = clone(M.asm.filter(_isObj)); if (W.asm.length !== M.asm.length) fix('BAD_KIND', 'An unreadable assembly record was dropped.'); }
+        else if (M.asm != null) fix('BAD_KIND', 'The list "asm" was not a list and was cleared.');
         // the next assembly record number (plan v2: never issued twice); missing in a record written before plan v2 = 1, without a word
         if (_fin(M.asmNext) && M.asmNext >= 1 && Math.floor(M.asmNext) === M.asmNext) W.asmNext = M.asmNext;
         else if (M.asmNext != null) fix('BAD_KIND', 'The next assembly record number was not a whole number of 1 or more: 1 is used.');
-        if (Array.isArray(M.ignore)) { var seen = {}; W.ignore = M.ignore.filter(function (x) { if (typeof x !== 'string' || !x || seen[x]) return false; seen[x] = 1; return true; }).map(function (x) { return x.slice(0, 120); }); }
+        if (Array.isArray(M.ignore)) {
+            var seen = {};
+            M.ignore.forEach(function (x) {
+                if (typeof x !== 'string' || !x) { fix('BAD_KIND', 'A dismissed check that is not a check key was dropped.', true); return; }
+                var k = x.slice(0, 120);
+                if (k !== x) fix('BAD_LEN', 'A dismissed check key was longer than 120 characters and was cut.', true);
+                if (seen[k]) { fix('BAD_KIND', 'A dismissed check was listed twice; one was dropped.', true); return; }
+                seen[k] = 1; W.ignore.push(k);
+            });
+        } else if (M.ignore != null) fix('BAD_KIND', 'The list of dismissed checks was not a list and was cleared.');
 
         // ids for the items that had none (fixed order: strings and their rows first, then the lists)
         var next = (_fin(M.next) && M.next >= 1 && Math.floor(M.next) === M.next) ? M.next : 1;
         if (next <= maxN) { if (M.next != null) fix('BAD_KIND', 'The id counter was behind the ids in use and was moved up.'); next = maxN + 1; }
+        else if (!_blank(M.next) && next !== M.next) fix('BAD_KIND', 'The id counter was not a whole number of 1 or more and was set again.');
+        if (noId) fix('BAD_KIND', _plural(noId, 'item had', 'items had') + ' no id and got one.', true);
         pending.forEach(function (p) { p[0].id = p[1] + (next++); });
         lineRows.forEach(function (p) { p[0].toRow = p[1].id; });
         W.next = next;
@@ -409,7 +512,7 @@
     }
     function validate(M) {
         var n = normalize(M), errors = [], warnings = [];
-        n.fixes.forEach(function (f) { (f.code === 'MERGED' || f.code === 'BAD_ORDER' ? warnings : errors).push(f); });
+        n.fixes.forEach(function (f) { (f.code === 'MERGED' || f.code === 'BAD_ORDER' || f.soft ? warnings : errors).push(f); });
         return { ok: errors.length === 0, errors: errors, warnings: warnings };
     }
 
@@ -1215,7 +1318,7 @@
             if (!_isObj(patch)) return _fail('BAD_KIND', 'Nothing to change.');
             var bad = null, next = Object.assign({}, W[key], patch);
             if (key === 'sheet' && _isObj(patch.parts)) next.parts = Object.assign({}, W.sheet.parts, patch.parts);
-            var c = clean(next, function (code, text) { if (!bad) bad = _fail(code, text); });
+            var c = clean(next, function (code, text, soft) { if (!bad && !soft) bad = _fail(code, text); });      // a value that is only tidied is taken
             if (bad) return bad;
             W[key] = c;
             return _ok(W, [], []);
