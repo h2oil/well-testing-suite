@@ -471,7 +471,7 @@ module.exports = [
     },
   },
   {
-    name: 'CM12 wave-0 review: labels cut at a word, the inch mark kept in an echo, "move <name>" explained, reserved words give way to an exact catalogue name, total depth and end tool said, line and moved-row notes reach the preview',
+    name: 'CM12 wave-0 review (wave-1 grammar): labels cut at a word, the inch mark kept in an echo, "move <name>" read, a command word and an exact catalogue name asked, total depth and end tool said, line and moved-row notes reach the preview',
     wp: WP, opts: false,
     run(app, assert) {
       const E = engines({ metric: false, dc: false }), C = E.C, e = { metric: false }, A = modelOn(E, 'A');
@@ -480,17 +480,27 @@ module.exports = [
       assert.ok(R.ok && R.label.length <= 60 && /\u2026$/.test(R.label) && !/\u2026\./.test(R.label) && !/\s\u2026$/.test(R.label), 'label: ' + R.label);
       assert.ok(R.lines.some((l) => l.kind === 'do' && l.text.length > 60), 'the full line is still in the preview');
       // a pasted line that fails is quoted with its inch mark (as the double prime: the quotes are the message's own)
-      R = plain(C.plan(A, '9-5/8" casing to 2400 m\nproduction packer at 7000 ft', e));
-      assert.strictEqual(R.ok, false); assert.ok(R.lines.some((l) => l.text.indexOf('9-5/8\u2033 casing') !== -1), 'the echo keeps the inch mark: ' + R.lines.map((l) => l.text).join(' | '));
-      // "move <name> to <depth>" is not read yet, and the answer says how to say it
+      // (wave 1, L5, 2026-12-21: the casing line of wave 0 is a command now, so an unknown item with a size carries the inch mark here)
+      R = plain(C.plan(A, '9-5/8" widget at 2400 m\nproduction packer at 7000 ft', e));
+      assert.strictEqual(R.ok, false); assert.ok(R.lines.some((l) => l.text.indexOf('9-5/8\u2033 widget') !== -1), 'the echo keeps the inch mark: ' + R.lines.map((l) => l.text).join(' | '));
+      // (wave 1, L5, 2026-12-21) "move <name> to <depth>" is read now: the packer moves, the preview names it
       let P = plain(C.parse('move the packer to 2200 m', e));
-      assert.deepStrictEqual(codesOf(P.errors), ['UNKNOWN_VERB']); assert.ok(/row number/.test(P.errors[0].text) && /move row \d+ to/.test(P.errors[0].text), P.errors[0].text);
-      // a word reserved for a later command gives way to an exact catalogue name (a later catalogue lane may add such entries)
-      ['top sub at 2400 ft', 'pressure gauge at 2400 ft'].forEach((t) => assert.deepStrictEqual(codesOf(plain(C.parse(t, e)).errors), ['UNKNOWN_VERB'], t + ': not in the wave-0 catalogue'));
+      assert.ok(P.ok && P.cmds[0].op === 'moveRef', JSON.stringify(P.errors));
+      R = plain(C.plan(A, 'move the packer to 2200 m', e));
+      assert.ok(R.ok && R.lines.some((l) => l.kind === 'do' && /Production packer \(row 6\)/.test(l.text)), R.lines.map((l) => l.text).join(' | '));
+      near(assert, E.S.depths(R.M2).byString.s5.rows.filter((r) => r.id === R.sel[0])[0].top, 2200 / 0.3048, 1e-9, 'the packer is at 2200 m');
+      // a command word that is also the start of an exact catalogue name asks which is meant; "add" always means the item
+      // (wave 1, L5, 2026-12-21: "top NAME at" is the formation-top command and "pressure …" a setter now, so the wave-0 catalogue reads
+      // the first as a formation and the second as an item it does not know)
+      assert.strictEqual(plain(C.parse('top sub at 2400 ft', e)).cmds[0].op, 'form', 'a formation called sub');
+      assert.deepStrictEqual(codesOf(plain(C.parse('pressure gauge at 2400 ft', e)).errors), ['UNKNOWN_ITEM'], 'not in the wave-0 catalogue');
       const E2 = engines({ metric: false, dc: false });
       E2.L.ENTRIES.topsub = { key: 'topsub', cat: 'tubulars', name: 'Top sub', syn: ['top sub'], sym: 'generic', len_ft: 2, roles: ['tubing'], fields: [] };
       E2.L.ENTRIES.pgauge = { key: 'pgauge', cat: 'monitor', name: 'Pressure gauge', syn: ['pressure gauge', 'gauge'], sym: 'generic', len_ft: 4, roles: ['tubing'], fields: [] };
-      assert.strictEqual(plain(E2.C.parse('top sub at 2400 ft', e)).cmds[0].args.key, 'topsub'); assert.strictEqual(plain(E2.C.parse('pressure gauge at 2400 ft', e)).cmds[0].args.key, 'pgauge');
+      P = plain(E2.C.parse('top sub at 2400 ft', e));
+      assert.deepStrictEqual(codesOf(P.errors), ['AMBIGUOUS'], 'a formation top or the item: asked'); assert.deepStrictEqual(P.errors[0].candidates, ['topsub']);
+      assert.strictEqual(plain(E2.C.parse('add top sub at 2400 ft', e)).cmds[0].args.key, 'topsub', '"add" places the item');
+      assert.strictEqual(plain(E2.C.parse('pressure gauge at 2400 ft', e)).cmds[0].args.key, 'pgauge');
       assert.deepStrictEqual(codesOf(plain(E2.C.parse('top at 2400 ft', e)).errors), ['UNKNOWN_VERB'], 'a reserved word alone stays reserved');
       // below the total depth (A: 10,400 ft) and pipe added below the end tool: both said in the preview
       R = plain(C.plan(A, 'production packer at 11000 ft', e));
