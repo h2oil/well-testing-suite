@@ -865,16 +865,16 @@
     });
 
     reg('fish', { minH: 16, end: 'both' }, function (c) {
-        var cx = c.cx, h = c.h, ro = c.ro, ri = c.ri, amp = cl(h * 0.12, 0.8, Math.max(1.2, ro * 0.5)), k = Math.max(2, Math.round(cl((ro - ri) / 1.4, 2, 5)));
-        var ytL = c.y0 + amp, ytR = Math.min(c.y1 - amp * 1.2, ytL + Math.max(amp * 1.6, h * 0.14)), yb = Math.min(c.y1 - amp, ytL + (c.y1 - ytL) * 0.32), d = Math.min(ri * 0.45, (ro - ri) * 1.6 + 1);
-        var pl = jagPts(c, ro - d, ri - d, ytL, amp, -1, k), pr = jagPts(c, ri, ro, ytR, amp * 0.85, 1, k), p, s;
-        // a parted piece of pipe: the left wall bent in at the break, the right one torn off lower; the break edges in the warning colour
-        p = P.pathD(c).poly([[cx - ri, c.y1], [cx - ri, yb]].concat(pl.slice().reverse()).concat([[cx + ri, pr[0][1]], [cx + ri, c.y1]]), true);
-        s = P.path(c, p, 'bore', 'none');
-        p = P.pathD(c).poly([[cx - ro, c.y1], [cx - ro, yb]].concat(pl).concat([[cx - ri, yb], [cx - ri, c.y1]]), true).poly(pr.concat([[cx + ro, c.y1], [cx + ri, c.y1]]), true);
+        var cx = c.cx, h = c.h, ro = c.ro, ri = c.ri, amp = cl(h * 0.13, 0.8, Math.max(1.4, ro * 0.6)), k = Math.max(2, Math.round(cl((ro - ri) / 1.2, 2, 6)));
+        var ytL = c.y0 + amp, ytR = Math.min(c.y1 - amp * 1.2, ytL + Math.max(amp * 1.8, h * 0.16));
+        var pl = jagPts(c, ro, ri, ytL, amp, -1, k), pr = jagPts(c, ri, ro, ytR, amp * 0.9, 1, k), p, s, yb = Math.max(pl[pl.length - 1][1], pr[0][1]);
+        // a parted piece of pipe, its bore open for a spear and its outside clear for an overshot: the walls torn off at two heights,
+        // the break edges in the warning colour; the bore colour starts where both walls stand (above it the bore is open to the hole)
+        s = P.path(c, P.pathD(c).poly([[cx - ri, c.y1], [cx - ri, yb], [cx + ri, yb], [cx + ri, c.y1]], true), 'bore', 'none');
+        p = P.pathD(c).poly(pl.concat([[cx - ri, c.y1], [cx - ro, c.y1]]), true).poly(pr.concat([[cx + ro, c.y1], [cx + ri, c.y1]]), true);
         s += P.path(c, p, 'steel', 'none');
-        p = P.pathD(c).M(cx - ro, c.y1).L(cx - ro, yb).L(pl[0][0], pl[0][1]).M(cx + ro, pr[pr.length - 1][1]).L(cx + ro, c.y1);
-        if (c.t >= 2.4 * c.sw && ri > 0.05) p.M(cx - ri, c.y1).L(cx - ri, yb).L(pl[pl.length - 1][0], pl[pl.length - 1][1]).M(cx + ri, pr[0][1]).L(cx + ri, c.y1);
+        p = P.pathD(c).M(cx - ro, c.y1).L(pl[0][0], pl[0][1]).M(cx + ro, pr[pr.length - 1][1]).L(cx + ro, c.y1);
+        if (c.t >= 2.4 * c.sw && ri > 0.05) p.M(cx - ri, c.y1).L(pl[pl.length - 1][0], pl[pl.length - 1][1]).M(cx + ri, pr[0][1]).L(cx + ri, c.y1);
         s += P.path(c, p, 'none', 'steelEdge', c.sw);
         return s + P.path(c, P.pathD(c).poly(pl).poly(pr), 'none', 'warn', Math.max(c.sw, c.th * 1.4));
     }, ST);

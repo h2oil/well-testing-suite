@@ -827,7 +827,7 @@ module.exports = [
     name: 'SY17 part 2 promises: surface keys on y1, wellhead sections, drill-pipe joints, states, look-alike families',
     wp: WP, opts: false,
     run(app, assert) {
-      const D = draw(), P = D.prim, fails = [];
+      const D = draw(), fails = [];
       // surface keys stand on y1 at their natural height: the same drawing in any band taller than that; the bore is open down to y1
       SURF.forEach((k) => {
         const f = info(D, k);
