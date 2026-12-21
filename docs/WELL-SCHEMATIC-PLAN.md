@@ -182,7 +182,7 @@ store.KEY 'wts_schematic'   store.read() → M | null   store.write(M, { reason 
 `ctx = { tvdAt(md) | null, fluid_ppg | null }` — supplied by the page; every engine runs without it.
 
 Codes (frozen in the fixture). Errors: `OUT_ABOVE NO_PIPE NO_STRING NO_ROW WOULD_CUT BAD_DEPTH BAD_LEN BAD_KIND
-BAD_ORDER OVERLAP TOO_BIG LOCKED`. Notes: `EXTENDED PUSHED SNAPPED OCCUPIED SPLIT MERGED NOMINAL_LEN TOOK SLID`.
+BAD_ORDER OVERLAP TOO_BIG LOCKED STORAGE`. Notes: `EXTENDED PUSHED SNAPPED OCCUPIED SPLIT MERGED NOMINAL_LEN TOOK SLID`.
 A note is `{ code, text, ids:[row ids], by_ft }` (`ids` / `by_ft` where they apply).
 
 ### 4.3 Placement and length edits (D6) — the one rule set
@@ -372,6 +372,12 @@ imperial token or NaN in Metric), number format (F47-6), tagged inputs (US1), ac
 consistency (Notes box, export bar, verdict colours), sidebar rows, help content (guide or `GUIDE_PENDING` until
 W3), names scan. Never the full suite in a lane. Real-browser checks (Playwright from the session's Chromium)
 at 1440 px and 390 px for anything visual.
+
+House trap: `tests/help-content.test.js` treats every Round-9 file whose text contains `key: '<route>'` as a source of
+that route's help guide. A new file must never contain that text for an existing route name (casing, gaslift, tank,
+fluid, help, wells, flare, choke …): pass catalogue keys as arguments or build the string. `schem-shapes` XS4 guards it.
+Shared test files (`v5-names.test.js` FILES, `smoke-test.js`, `sidebar-nav.test.js`, `help-content.test.js`) are edited
+by the lead only; a lane lists what it needs in its report.
 
 ## 13. Waves
 
@@ -654,3 +660,17 @@ sheet, assembly records; tasks; search words), screenshots through `help-shots.j
 measured need and recorded. Integration review: code review by dimension, real-browser flows on desktop and phone,
 `gui-sweep.js --route schematic` desktop and `--mobile`, the ship-hidden rule for anything that fails. Then the
 perf baseline (own commit), release notes v6.0, versions, records, full gates, merge, deploy.
+
+## 17. Wave 0 decisions (lead, 2026-12-21)
+
+The Wave 0 engine step recorded deviations D-a … D-k in the fixture header. Accepted as written, except:
+
+- **D-f** (where freed length goes) follows §4.3 v2: the free pipe run directly below the gap, else directly above,
+  else the nearest free run below (rows between slide up, `SLID`), else the rows below move up (`PUSHED`). Never a run
+  further above.
+- **D-g** (`setBottom` removing the last run): v2 applies — a free run that would become shorter than `EPS` gives
+  `WOULD_CUT`; the page offers "remove the bottom rows" as a separate, explicit action.
+- **Roles**: the engine does not refuse a row on the "wrong" kind of string; check `ROLE_MISMATCH` (note) says so.
+- **Codes**: `STORAGE` joins the error codes (a device write that failed); `ROLE_MISMATCH` joins the checks.
+- **TVD**: "at X tvd" takes the first measured depth, from the top, at which the survey reaches X.
+- **Plug / mark ids**: plug `k…`, mark `m…` as built.
