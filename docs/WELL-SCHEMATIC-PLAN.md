@@ -714,3 +714,16 @@ The engine, the command box and the page now follow §4.3 v2. The fixture header
   lengthens with a run of `S.pipe` after the last pipe run and refuses to shorten (PL-42, PL-43). (7) `PUSHED` with an empty list when only the bottom
   moved (PL-19, PL-28, PL-45, PL-79, PL-82). (8) The run that takes up a removed length is not named (PL-44, PL-47, PL-70, PL-71,
   PL-85). (9) Whether rule 2 should keep a trailing end tool last (check `END_NOT_LAST` comes in wave 1).
+
+### 17.2 Lead answers to §17.1 (2026-12-21)
+
+- (1), (2), (3), (5), (6), (7), (8): confirmed as built and pinned.
+- (4): confirmed; the page's explicit "remove the bottom rows" action (wave 2, P1) removes exactly the `WOULD_CUT` rows in one undo step,
+  after a confirmation that names them, then repeats the `setBottom`.
+- (9): **changed in wave 1 (lane L1, fixture edit at the wave-1 merge)**: rule 2 keeps the string's end assembly last. When the string
+  ends with one or more end items (catalogue entries whose symbol info says `end: 'bot'`, plus `shoe`, `guide`, `bullplug`, mule-shoe and
+  float equipment on casing), the added pipe and the item go in ABOVE those end items, which move down with the new bottom (`PUSHED`
+  names them). A string that ends with any other row keeps D-b.
+- `normalize` reports every repair as a fix (plug or formation bottoms not below their tops, invalid perforation status, negative shot
+  density or phasing, invalid line side, clamp or channel); nothing is changed without a fix entry (lane L1).
+- The integration-only test XS5 fails until every wave-1 lane has landed: `wsb/int` reaches Dev / master only after the wave-1 merge.
