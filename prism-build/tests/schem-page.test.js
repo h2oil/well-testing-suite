@@ -900,10 +900,12 @@ module.exports = [
       // the File menu; New asks for a second press, any other click takes the question back; the second press clears, Undo brings it back
       assert.strictEqual(app.find('#wsb_tb_menus [data-wsb-menu="file"] > summary').textContent, 'File');
       const t0 = stored(app), nw = () => app.find('#wsb_tb_menus [data-act="new"]');
+      const fm = app.find('#wsb_tb_menus [data-wsb-menu="file"]');
+      fm.setAttribute('open', '');
       app.click(nw()); app.flush(10);
-      assert.ok(stored(app) === t0 && /Press again/.test(nw().textContent), 'the first press asks');
+      assert.ok(stored(app) === t0 && /Press again/.test(nw().textContent) && fm.hasAttribute('open'), 'the first press asks, the menu stays open');
       app.click(app.find('#wsb_tb [data-act="zoomin"]')); app.flush(10);
-      assert.ok(/^New/.test(nw().textContent), 'another click takes the question back');
+      assert.ok(/^New/.test(nw().textContent) && !fm.hasAttribute('open'), 'another click takes the question back and closes the menu');
       app.click(nw()); app.click(nw()); app.flush(10);
       assert.strictEqual(stored(app), null, 'the second press clears');
       P(app).undo(); app.flush(10);

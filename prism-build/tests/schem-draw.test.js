@@ -20,7 +20,7 @@
 //        mark; a caller's own fmt view is used
 //   DR9  speed and overlays: a 300-row string renders in well under 100 ms; selection, changed / added and barrier outlines
 //   DR11 the wave-0 review: the report figure keeps every label inside (A-1 with 30 more tools, 300 rows in 'Whole well'); the narrow
-//        layout fits 320 to 479 px; a tubing string with no casing keeps schematic proportions; formation tops named; the ruler ticks
+//        layout fits 280 to 479 px; a tubing string with no casing keeps schematic proportions; formation tops named; the ruler ticks
 //        14 px apart or more with a break mark where the scale is compressed
 //   DR10 (app) in the app build with the real number format: the SVG parses into the page DOM with every part found by its data
 //        attributes; a Metric drawing passes the metric sweep's token test; no console error
@@ -321,7 +321,7 @@ module.exports = [
     },
   },
   {
-    name: 'DR11 the wave-0 review: labels stay inside a bounded picture, the narrow layout fits 320 to 479 px, a lone tubing string keeps its proportions, formation tops named, ruler ticks',
+    name: 'DR11 the wave-0 review: labels stay inside a bounded picture, the narrow layout fits 280 to 479 px, a lone tubing string keeps its proportions, formation tops named, ruler ticks',
     wp: WP, opts: false,
     run(app, assert) {
       // (2026-12-21 wave-0 review M2 / WSB-B3 / WSB-B5 / WSB-B7 / WSB-M8 / WSB-M9)
@@ -361,13 +361,15 @@ module.exports = [
       assert.ok(grp.length > 0 && grp.every((l) => / \u00d7\d+$/.test(l.text)), 'runs of one name are grouped: ' + LT.labels.slice(0, 3).map((l) => l.text).join(' | '));
       assert.strictEqual(LT.labels.filter((l) => l.type !== 'more').reduce((a, l) => a + l.n, 0) + (LT.labels.filter((l) => l.type === 'more').map((l) => +l.text.match(/\d+/)[0])[0] || 0), 150, 'grouped or counted, never lost'); inside(LT, ST.height, 'grouped');
       // the narrow layout: the picture fits the width asked for; the shoes are named in the label column; ruler and rock strip thin
-      ['wellA', 'wellB'].forEach((nm) => [320, 340, 356, 400, 440, 479].forEach((w) => {
+      ['wellA', 'wellB'].forEach((nm) => [280, 300, 320, 340, 356, 400, 440, 479].forEach((w) => {      // 280 px: the page's narrowest drawing column
         const W8 = well(nm), LN = D.layout(W8, null, { width: w }), SN = D.svg(W8, null, { width: w }), what = nm + ' at ' + w + ' px';
         assert.ok(LN.width <= w + 1e-6 && SN.width <= w + 1e-6, what + ': ' + SN.width + ' px wide');
         LN.items.forEach((it) => assert.ok(it.x0 >= -1e-9 && it.x1 <= LN.width + 1e-9, what + ': ' + it.type + ' ' + it.id + ' inside'));
         LN.labels.forEach((l) => assert.ok(l.x >= LN.cols.labels.x0 && l.x < LN.cols.labels.x1, what + ': label ' + l.id + ' in its column'));
         assert.strictEqual(LN.cols.shoes.x1 - LN.cols.shoes.x0, 0, what + ': no shoe column'); assert.strictEqual(LN.labels.filter((l) => l.type === 'shoe').length, 4, what + ': the four shoes are named');
-        assert.ok(LN.cols.ruler.x1 - LN.cols.ruler.x0 <= 40 && LN.cols.labels.x1 - LN.cols.labels.x0 >= 90, what + ': thin ruler, room for labels'); clean(assert, SN.svg, what);
+        // a thin ruler that still holds its deepest value ("10,400" at 10 px: 6 characters), room for labels
+        const rw = LN.cols.ruler.x1 - LN.cols.ruler.x0, deep = texts(SN.svg).filter((t) => /^[\d,]+$/.test(t)).reduce((m, t) => Math.max(m, t.length), 0);
+        assert.ok(rw <= 48 && rw >= deep * 10 * 0.58 + 12 && LN.cols.labels.x1 - LN.cols.labels.x0 >= 90, what + ': thin ruler (' + rw + ' px for ' + deep + ' characters), room for labels'); clean(assert, SN.svg, what);
       }));
       assert.ok(D.layout(A, null, { width: 480 }).cols.shoes.x1 > D.layout(A, null, { width: 480 }).cols.shoes.x0, '480 px and wider: the shoe column is back');
       // a tubing string with no casing around it is drawn as a pipe (at most 1 / 2.4 of the well column), not as two bars at the edges

@@ -52,6 +52,12 @@
 //        have to cut (plan D3: refused, never truncated).
 //   D-n  The page's extension api also hands a module the depth under a pointer and the drop entry: EXT_API mdAt(clientX, clientY)
 //        → {sid, md} | null and dropAt(item | {id}, md, {sid, mode}) → WTS_schem_page.dropAt (drag from the library rail, plan D6).
+//   D-o  layout().labels[] = {id, sid, type, x, y, anchorX, anchorY, text, text2, n}: type 'row' | 'perf' | 'plug' | 'mark' | 'form'
+//        (formation tops are named) | 'shoe' (narrow layout only) | 'more' (the count line); n = how many rows a grouped label stands
+//        for. With o.height in 'fit' no label is drawn outside the picture: the second lines go first, then a run of one name close
+//        together becomes "Name ×n", then the least important labels give way to one count line. Below o.width 480 px the narrow
+//        layout (thin ruler and rock strip, no shoe column: the shoes are named in the label column); from 280 px the SVG is never
+//        wider than o.width (DR11).
 'use strict';
 module.exports = Object.freeze({
   VERSION: 'schem-2',

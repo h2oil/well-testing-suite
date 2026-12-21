@@ -403,7 +403,9 @@
         var labelsMode = _view(M, o, 'labels', 'tools'), line2 = _view(M, o, 'line2', 'md');
         var showRock = _view(M, o, 'rock', true) !== false && I.forms.length > 0, showShoes = _view(M, o, 'shoes', true) !== false && I.casing.some(function (S) { return S.rows.length; });
         var showMarks = _view(M, o, 'marks', true) !== false, lineH = (line2 === 'none' ? fs + 3 : 2 * fs + 4);
-        var rulerW = narrow ? 40 : (compact ? 46 : 56), rockW = showRock ? (narrow ? 12 : (compact ? 30 : 40)) : 0, shoesW = (showShoes && !narrow) ? (compact ? 78 : 96) : 0;
+        // the ruler holds its longest value (the deepest one, in the display unit and number format) beside the tick marks
+        var tickW = Math.ceil(String(F.fmt(F.dv(I.bot, 'length'), 0, 0)).length * fs * 0.6) + 12;
+        var rulerW = Math.max(narrow ? 36 : (compact ? 46 : 56), tickW), rockW = showRock ? (narrow ? 12 : (compact ? 30 : 40)) : 0, shoesW = (showShoes && !narrow) ? (compact ? 78 : 96) : 0;
         var wantLabels = labelsMode !== 'off' ? (narrow ? 120 : (compact ? 140 : 180)) : 0, minLabels = wantLabels ? (narrow ? 90 : 100) : 0;
         var wellWant = (_fin(o.width) && o.width > 0) ? Math.max(narrow ? 60 : 100, Math.min(280, o.width - rulerW - rockW - shoesW - wantLabels)) : (compact ? 170 : 210);
         var rad = _radial(I, { width: wellWant, squeeze: narrow });

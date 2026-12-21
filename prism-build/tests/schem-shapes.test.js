@@ -20,8 +20,8 @@ const crypto = require('crypto');
 const WP = 'WSB-W0';
 const DIR = __dirname;
 const FILE = '_schem-shapes.js';
-// 2026-12-21 wave-0 review: schem-1 → schem-2 (LINE_REMOVED, EXT_API mdAt / dropAt, PL-38 / PL-39 PUSHED, PL-46; fixture header D-a, D-f, D-g, D-l … D-n)
-const PIN = { version: 'schem-2', sha256: '909c61be1062b70692f20552cd7bf6d94c1a8662089f5fef14fee741cc26e69f' };
+// 2026-12-21 wave-0 review: schem-1 → schem-2 (LINE_REMOVED, EXT_API mdAt / dropAt, PL-38 / PL-39 PUSHED, PL-46; fixture header D-a, D-f, D-g, D-l … D-o)
+const PIN = { version: 'schem-2', sha256: 'bf7e687ba0a67ec476ed9171772195cf7509f00d0ba76b3f400d119d4896cf7c' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;

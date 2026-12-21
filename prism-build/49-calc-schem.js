@@ -474,10 +474,12 @@
         return h + '<button type="button" class="wsb-item" data-act="new">' + NEW_TEXT + '</button>';
     }
     var NEW_TEXT = 'New \u2014 clear this schematic', NEW_ASK = 'Press again to clear the schematic (Undo brings it back)';
-    function _disarmNew() {
+    // close: the question was taken back by a click elsewhere, so the menu that asked it closes too
+    function _disarmNew(close) {
         ST.armNew = false;
-        var b = $('wsb_tb_menus') ? $('wsb_tb_menus').querySelector('[data-act="new"]') : null;
+        var b = $('wsb_tb_menus') ? $('wsb_tb_menus').querySelector('[data-act="new"]') : null, d = (b && typeof b.closest === 'function') ? b.closest('details') : null;
         if (b && b.textContent !== NEW_TEXT) b.textContent = NEW_TEXT;
+        if (close && d) d.removeAttribute('open');
     }
     function _mount(root) {
         var mods = _mods(), rail = '', side = '', view = {}, menu = {}, menuTitle = {};
@@ -1168,7 +1170,7 @@
         if (!root || !t || typeof t.closest !== 'function') { _release(); return; }
         // what was clicked is read first: the repaint held during the press (_changed) runs next and may replace the clicked node
         var b = t.closest('[data-act]');
-        if (ST.armNew && !(b && b.getAttribute('data-act') === 'new')) _disarmNew();     // any other click takes the question back
+        if (ST.armNew && !(b && b.getAttribute('data-act') === 'new')) _disarmNew(true);     // any other click takes the question back
         if (b && root.contains(b)) {
             var name = b.getAttribute('data-act'), sec = b.closest('[data-wsb-ext]'), key = (sec && root.contains(sec)) ? sec.getAttribute('data-wsb-ext') : null, m = key ? _X()[key] : null;
             var off = b.getAttribute('aria-disabled') === 'true' && name !== 'undo' && name !== 'redo';
@@ -1230,7 +1232,7 @@
         }
         if (ev.altKey) return;
         if (k === 'Escape') {
-            if (ST.armNew) _disarmNew();
+            if (ST.armNew) _disarmNew(true);
             if (ST.drag) { _dragEnd(); ev.preventDefault(); }
             else if (ST.dlg) { _close(false); ev.preventDefault(); }
             else if (ST.sel.length) { _select([]); ev.preventDefault(); }
