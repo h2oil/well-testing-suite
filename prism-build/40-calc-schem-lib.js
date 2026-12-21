@@ -22,6 +22,7 @@
 //       screen = wire-wrapped screen, pump = electric submersible pump, gauge = permanent gauge mandrel, plug = plug in a
 //       nipple, shoe = float shoe, hanger = tubing hanger, anchor = tubing anchor, seal = seal assembly, latch = anchor latch,
 //       gun / guns = tubing-conveyed guns, jar = hydraulic jar, tree = production tree, wellhead = wellhead housing.
+//       Plurals and misspellings are not listed: find folds a plural last word to its singular and takes one letter off.
 //       Words the typed grammar keeps for itself are never a whole synonym (bridge plug, cement plug, pbtd, control line,
 //       pressure gauge, top sub …), and no name has a word starting pap, wag or shoo (phrases pinned as unknown).
 //   Abbreviations: unique, upper case, letters only. The seven entries of the wave-0 wells keep the initials the wave-0 codes
@@ -34,7 +35,9 @@
 //          pipe?:true, role?, table?:'tubing'|'casing'|'liner'|'drillpipe' (the WTS_tubulars list that sizes a pipe run),
 //          len_ft?:<placeholder ft>, opts?:{row.opts defaults that are not dimensions}, endOfLine?:'hyd'|'elec'|'fibre'|'chem'
 //          (the line kind the tool needs and a line of that kind may end at), end?:'bot'|'top' (the entry ends a string; matches
-//          the symbol's symbolInfo.end), states?:[words a row's state may take; the first is what a blank state draws],
+//          the symbol's symbolInfo.end — 'bot' for a symbol that may end either way — except the two hangers that sit part-way
+//          down a string, fluted and mudline, which borrow the hanger symbol and are no end), states?:[words a row's state may
+//          take; the first is what a blank state draws],
 //          floatEq?:true (float equipment of a casing shoe track), also?:[more categories it is listed under],
 //          surface?:'tree'|'flowhead'|'bop'|'subsea' (not a row: it sets M.surface; roles []),
 //          line?:'hyd'|'elec'|'fibre'|'chem' (not a row: a line kind of M.lines; roles [])}
@@ -42,12 +45,12 @@
 //                       fields the row panel shows for an entry; where 'opts' = kept in row.opts.<key> (setMethod, setMin_in,
 //                       setMax_in, valveType, profile, portSize, gaugeText, stages, power, opMethod, shots, phasing, charge, size_in)
 //   entry(key)          E | null           byCat(cat) → [E] (its own entries, then those listing it in also)
-//   find(text)          [{key, score, how:'exact'|'prefix'|'fuzzy', size_in?}] — the best tier only: exact (a name or synonym),
-//                       else prefix (the text starts a name or a synonym, or, for one word, a word of one), else fuzzy (5 letters
+//   find(text)          [{key, score, how:'exact'|'prefix'|'fuzzy', size_in?}] — the best tier only: exact (a name or synonym, or
+//                       its plural: the last word folded to its singular, words of 4 letters or more), else prefix (the text starts a name or a synonym, or, for one word, a word of one), else fuzzy (5 letters
 //                       or more, one letter off the whole name). A marked size (9-5/8, 7", 244.5 mm) is taken out first and comes
 //                       back as size_in; a bare number is never a size here
-//   search(text, o)     [E] whose name, synonyms, category or abbreviation have a word starting with every word typed (the library
-//                       rail; '' = all); size words are taken out (marked sizes, and bare numbers equal to a listed pipe OD); no
+//   search(text, o)     [E] whose name, synonyms, category or abbreviation have a word starting with every word typed, or with
+//                       its singular (the library rail; '' = all); size words are taken out (marked sizes, and bare numbers equal to a listed pipe OD); no
 //                       match → words of 5 letters or more one letter off. o.detail → {list, size_in, how:'all'|'words'|'fuzzy'|'none'}
 //   pipeSpec(od_in, wt_ppf, type)   {od_in, id_in, wt_ppf, drift_in, key} | null from WTS_tubulars (OD within 0.002 in); type
 //                       'tubing' | 'casing' | 'liner' | 'drillpipe'. Without a weight: the row when the size has one weight, else the
@@ -166,20 +169,20 @@
     var SET = ['set', 'unset'], OC = ['open', 'closed'], CO = ['closed', 'open'];
 
     // wellhead and tree
-    _e('tree', 'tree', 'Production tree', 'XT', 'tree', null, ['tree', 'production tree', 'christmas tree', 'xmas tree', 'wellhead tree'], { roles: NONE, surface: 'tree' });
-    _e('sstree', 'tree', 'Subsea tree', 'SXT', 'tree', null, ['subsea tree', 'subsea production tree', 'wet tree'], { roles: NONE, surface: 'subsea' });
+    _e('tree', 'tree', 'Production tree', 'XT', 'tree', null, ['tree', 'production tree', 'christmas tree', 'xmas tree', 'wellhead tree'], { roles: NONE, end: 'top', surface: 'tree' });
+    _e('sstree', 'tree', 'Subsea tree', 'SXT', 'tree', null, ['subsea tree', 'subsea production tree', 'wet tree'], { roles: NONE, end: 'top', surface: 'subsea' });
     _e('thanger', 'tree', 'Tubing hanger', 'TH', 'hanger_tbg', 1, ['hanger', 'tubing hanger', 'tbg hanger', 'th'], { fields: F_HANG, end: 'top', states: SET });
     _e('changer', 'tree', 'Casing hanger', 'CH', 'hanger_tbg', 2, ['casing hanger', 'csg hanger', 'mandrel hanger'], { roles: CAS, fields: F_HANG, end: 'top', states: SET });
     _e('whhouse', 'tree', 'Wellhead housing', 'WHH', 'wellhead', 3, ['wellhead', 'wellhead housing', 'casing head', 'casing head housing', 'high-pressure housing'], { roles: CAS, fields: F_TOOL });
 
     // tubulars
-    _e('tubing', 'tubulars', 'Tubing', 'T', 'pipe', null, ['tubing', 'tbg', 'tubing joint', 'tubing joints', 'tubing string', 'production tubing'],
+    _e('tubing', 'tubulars', 'Tubing', 'T', 'pipe', null, ['tubing', 'tbg', 'tubing joint', 'tubing string', 'production tubing'],
         { pipe: true, role: 'tubing', table: 'tubing', fields: F_PIPE });
     _e('pup', 'tubulars', 'Pup joint', 'PUP', 'pup', 10, ['pup', 'pup joint', 'pup jt', 'short joint', 'spacer pup'], { roles: BOTH, fields: ['wt_ppf', 'grade', 'conn'] });
     _e('xover', 'tubulars', 'Crossover', 'XO', 'xover', 2, ['xover', 'x-over', 'xo', 'x/o', 'crossover', 'cross-over', 'crossover sub', 'swage'], { roles: BOTH, fields: ['topEnd', 'botEnd'] });
     _e('coupling', 'tubulars', 'Coupling', 'CPL', 'coupling', 1, ['coupling', 'tubing coupling', 'casing coupling'], { roles: BOTH, fields: ['conn', 'material'] });
-    _e('blast', 'tubulars', 'Blast joint', 'BJ', 'blast', 20, ['blast joint', 'blast joints', 'bj'], { fields: F_PLAIN });
-    _e('flowcpl', 'tubulars', 'Flow coupling', 'FC', 'flowcpl', 6, ['flow coupling', 'flow couplings', 'flow coupler'], { fields: F_PLAIN });
+    _e('blast', 'tubulars', 'Blast joint', 'BJ', 'blast', 20, ['blast joint', 'bj'], { fields: F_PLAIN });
+    _e('flowcpl', 'tubulars', 'Flow coupling', 'FC', 'flowcpl', 6, ['flow coupling', 'flow coupler'], { fields: F_PLAIN });
     _e('perfpup', 'tubulars', 'Perforated pup joint', 'PPJ', 'perfpup', 6, ['perforated pup joint', 'perforated pup', 'perforated joint', 'perf pup'], { fields: F_PLAIN });
     _e('guide', 'tubulars', 'Wireline entry guide', 'WEG', 'guide', 2, ['guide', 'weg', 'wleg', 'wireline entry guide', 'wireline re-entry guide', 'entry guide', 're-entry guide'],
         { fields: F_PLAIN, end: 'bot' });
@@ -240,7 +243,7 @@
         { fields: F_MAND, endOfLine: 'chem' });
 
     // gas lift
-    _e('spm', 'gaslift', 'Side-pocket mandrel', 'SPM', 'spm', 8, ['spm', 'glm', 'side pocket mandrel', 'side-pocket mandrel', 'sidepocket mandrel', 'gl mandrel', 'gas lift mandrel', 'mandrel'],
+    _e('spm', 'gaslift', 'Side-pocket mandrel', 'SPM', 'spm', 8, ['spm', 'glm', 'side pocket mandrel', 'sidepocket mandrel', 'gl mandrel', 'gas lift mandrel', 'mandrel'],
         { fields: F_MAND, states: ['live', 'dummy'] });
     _e('convglm', 'gaslift', 'Conventional gas-lift mandrel', 'GLM', 'glm', 6, ['conventional gas-lift mandrel', 'conventional mandrel', 'tubing-retrievable gas-lift mandrel', 'outside-mounted gas-lift valve'],
         { fields: F_MAND });
@@ -254,7 +257,7 @@
     _e('espsensor', 'lift', 'Pump sensor', 'SEN', 'esp_sensor', 3, ['pump sensor', 'esp sensor', 'motor sensor', 'downhole sensor'], { fields: ['equip'], end: 'bot' });
     _e('ytool', 'lift', 'Y-tool', 'YT', 'ytool', 10, ['y-tool', 'ytool', 'bypass tool', 'y-block', 'esp bypass'], { fields: F_PLAIN });
     _e('rodpump', 'lift', 'Rod pump', 'RP', 'rodpump', 20, ['rod pump', 'sucker rod pump', 'insert pump', 'tubing pump', 'beam pump', 'downhole rod pump'], { fields: F_PUMP });
-    _e('rods', 'lift', 'Sucker rods', 'ROD', 'rods', null, ['rods', 'sucker rods', 'sucker rod', 'rod string', 'pony rods'], { pipe: true, role: 'tubing', fields: F_PIPE });
+    _e('rods', 'lift', 'Sucker rods', 'ROD', 'rods', null, ['rods', 'sucker rod', 'rod string', 'pony rods'], { pipe: true, role: 'tubing', fields: F_PIPE });
     _e('pcp', 'lift', 'Progressing cavity pump', 'PCP', 'pcp', 25, ['progressing cavity pump', 'progressive cavity pump', 'pcp', 'screw pump', 'cavity pump'], { fields: F_PUMP });
     _e('jetpump', 'lift', 'Jet pump', 'JP', 'jetpump', 10, ['jet pump', 'hydraulic jet pump'], { fields: F_PUMP });
     _e('plunger', 'lift', 'Plunger', 'PLU', 'plunger', 2, ['plunger', 'plunger lift', 'lift plunger', 'bumper spring'], { fields: F_PLAIN });
@@ -286,12 +289,12 @@
     _e('toevalve', 'sand', 'Toe sleeve', 'TOE', 'toevalve', 3, ['toe sleeve', 'toe valve', 'toe initiation sleeve', 'pressure-actuated toe sleeve'], { roles: BOTH, fields: ['opMethod', 'equip'], states: CO });
 
     // casing and conductor
-    _e('casing', 'casing', 'Casing', 'C', 'pipe', null, ['casing', 'csg', 'casing joint', 'casing joints', 'casing string'], { pipe: true, role: 'casing', table: 'casing', roles: CAS, fields: F_PIPE });
+    _e('casing', 'casing', 'Casing', 'C', 'pipe', null, ['casing', 'csg', 'casing joint', 'casing string'], { pipe: true, role: 'casing', table: 'casing', roles: CAS, fields: F_PIPE });
     _e('markerjt', 'casing', 'Marker joint', 'MJ', 'pup', 10, ['marker joint', 'marker pup', 'short casing joint'], { roles: CAS, fields: ['wt_ppf', 'grade', 'conn'] });
     _e('mudline', 'casing', 'Mudline suspension hanger', 'MLH', 'hanger_tbg', 6, ['mudline suspension hanger', 'mudline hanger', 'mudline suspension'], { roles: CAS, fields: F_HANG, states: SET });
 
     // liner and tie-back
-    _e('liner', 'liner', 'Liner', 'L', 'pipe', null, ['liner', 'lnr', 'liner joint', 'liner joints', 'liner string', 'production liner'], { pipe: true, role: 'casing', table: 'liner', roles: CAS, fields: F_PIPE });
+    _e('liner', 'liner', 'Liner', 'L', 'pipe', null, ['liner', 'lnr', 'liner joint', 'liner string', 'production liner'], { pipe: true, role: 'casing', table: 'liner', roles: CAS, fields: F_PIPE });
     _e('linerhanger', 'liner', 'Liner hanger', 'LH', 'hanger_liner', 20, ['liner hanger', 'liner hanger assembly', 'hydraulic liner hanger', 'expandable liner hanger'],
         { roles: CAS, fields: F_PKR, end: 'top', states: SET });
     _e('ltp', 'liner', 'Liner top packer', 'LTP', 'packer', 10, ['liner top packer', 'ltp', 'liner packer', 'liner top isolation packer'], { roles: CAS, fields: F_PKR, states: SET });
@@ -330,8 +333,8 @@
     _e('ohtestpkr', 'testing', 'Test packer (open hole)', 'OTP', 'packer_inf', 10, ['open-hole test packer', 'inflatable test packer', 'straddle test packer'],
         { fields: F_PKR.concat(['opMethod']), states: SET, also: ['openhole'] });
     _e('safetyjt', 'testing', 'Safety joint', 'SJ', 'safetyjoint', 3, ['safety joint', 'safety jt', 'back-off safety joint'], { fields: F_TEST });
-    _e('jar', 'testing', 'Hydraulic jar', 'JAR', 'jar', 15, ['jar', 'jars', 'hydraulic jar', 'hydraulic jars', 'test jar', 'drilling jar'], { fields: F_TEST, also: ['drilling', 'fishing'] });
-    _e('slipjt', 'testing', 'Slip joint', 'SLJ', 'expjoint', 20, ['slip joint', 'slip joints', 'telescopic slip joint'], { fields: F_TEST });
+    _e('jar', 'testing', 'Hydraulic jar', 'JAR', 'jar', 15, ['jar', 'hydraulic jar', 'test jar', 'drilling jar'], { fields: F_TEST, also: ['drilling', 'fishing'] });
+    _e('slipjt', 'testing', 'Slip joint', 'SLJ', 'expjoint', 20, ['slip joint', 'telescopic slip joint'], { fields: F_TEST });
     _e('carrier', 'testing', 'Gauge carrier', 'GC', 'carrier', 15, ['gauge carrier', 'bundle carrier', 'gauge bundle carrier', 'memory gauge carrier', 'dst gauge carrier'], { fields: F_TEST });
     _e('sampler', 'testing', 'Sampler carrier', 'SMC', 'carrier', 20, ['sampler', 'sampler carrier', 'sample carrier', 'downhole sampler', 'sampling carrier'], { fields: F_TEST });
     _e('rasub', 'testing', 'Radioactive marker sub', 'RA', 'marker', 2, ['radioactive marker sub', 'ra sub', 'ra marker sub', 'marker sub', 'radioactive marker'], { fields: F_PLAIN });
@@ -343,12 +346,12 @@
     _e('sstt', 'testing', 'Subsea test tree', 'SSTT', 'sstt', 20, ['subsea test tree', 'sstt', 'landing string test tree'], { fields: F_TEST, states: OC });
     _e('fluted', 'testing', 'Fluted hanger', 'FH', 'hanger_tbg', 5, ['fluted hanger', 'fluted landing hanger', 'subsea fluted hanger', 'landing string hanger'], { fields: F_HANG, states: SET });
     _e('rosub', 'testing', 'Surface read-out sub', 'SRO', 'latch', 5, ['surface read-out sub', 'read-out sub', 'readout sub', 'sro sub', 'read-out receptacle', 'wet-connect sub'], { fields: F_TEST });
-    _e('flowhead', 'testing', 'Surface test tree (flowhead)', 'FLH', 'flowhead', null, ['flowhead', 'flow head', 'surface test tree', 'surface flowhead', 'test flowhead'], { roles: NONE, surface: 'flowhead' });
+    _e('flowhead', 'testing', 'Surface test tree (flowhead)', 'FLH', 'flowhead', null, ['flowhead', 'flow head', 'surface test tree', 'surface flowhead', 'test flowhead'], { roles: NONE, end: 'top', surface: 'flowhead' });
 
     // perforating (the gun string of a test string is listed under well testing too)
-    _e('tcp', 'perf', 'Tubing-conveyed guns', 'TCP', 'tcpgun', 20, ['guns', 'gun', 'tcp', 'tcp guns', 'tcp gun', 'tubing-conveyed guns', 'perforating guns', 'gun string'], { fields: F_GUN, also: ['testing'] });
-    _e('wlguns', 'perf', 'Wireline guns', 'WLG', 'tcpgun', 15, ['wireline guns', 'wireline gun', 'casing guns', 'through-tubing guns', 'wireline perforating guns'], { fields: F_GUN });
-    _e('firinghead', 'perf', 'Firing head', 'FHD', 'firinghead', 3, ['firing head', 'firing heads', 'mechanical firing head', 'hydraulic firing head', 'pressure firing head', 'time-delay firing head', 'electronic firing head'],
+    _e('tcp', 'perf', 'Tubing-conveyed guns', 'TCP', 'tcpgun', 20, ['gun', 'tcp', 'tcp gun', 'tubing-conveyed guns', 'perforating guns', 'gun string'], { fields: F_GUN, also: ['testing'] });
+    _e('wlguns', 'perf', 'Wireline guns', 'WLG', 'tcpgun', 15, ['wireline gun', 'casing guns', 'through-tubing guns', 'wireline perforating guns'], { fields: F_GUN });
+    _e('firinghead', 'perf', 'Firing head', 'FHD', 'firinghead', 3, ['firing head', 'mechanical firing head', 'hydraulic firing head', 'pressure firing head', 'time-delay firing head', 'electronic firing head'],
         { fields: ['opMethod', 'equip'], also: ['testing'] });
     _e('gunrel', 'perf', 'Gun release', 'GR', 'latch', 3, ['gun release', 'gun release sub', 'automatic gun release', 'gun drop sub', 'gun disconnect'], { fields: ['opMethod', 'equip'], also: ['testing'] });
     _e('shock', 'perf', 'Shock absorber', 'SHK', 'shock', 6, ['shock absorber', 'perforating shock absorber', 'gun shock absorber', 'shock sub'], { fields: F_PLAIN, also: ['testing'] });
@@ -358,7 +361,7 @@
     // drilling
     _e('dp', 'drilling', 'Drill pipe', 'DP', 'dp', null, ['drill pipe', 'drillpipe', 'dp', 'drill pipe joint'], { pipe: true, role: 'tubing', table: 'drillpipe', fields: F_PIPE, also: ['testing'] });
     _e('hwdp', 'drilling', 'Heavyweight drill pipe', 'HWDP', 'hwdp', null, ['heavyweight drill pipe', 'heavy-weight drill pipe', 'hwdp', 'heavyweight'], { pipe: true, role: 'tubing', fields: F_PIPE });
-    _e('dc', 'drilling', 'Drill collars', 'DC', 'collars', null, ['collars', 'drill collars', 'drill collar', 'dc', 'spiral drill collars'], { pipe: true, role: 'tubing', fields: F_PIPE, also: ['testing'] });
+    _e('dc', 'drilling', 'Drill collars', 'DC', 'collars', null, ['collars', 'drill collar', 'dc', 'spiral drill collars'], { pipe: true, role: 'tubing', fields: F_PIPE, also: ['testing'] });
     _e('bit', 'drilling', 'Drill bit', 'BIT', 'bit', 1, ['bit', 'drill bit', 'rock bit', 'pdc bit', 'tricone bit', 'roller-cone bit'], { fields: F_PLAIN, end: 'bot' });
     _e('motor', 'drilling', 'Mud motor', 'MM', 'motor', 25, ['mud motor', 'downhole motor', 'positive displacement motor', 'pdm', 'drilling motor', 'steerable motor'], { fields: F_PLAIN });
     _e('mwd', 'drilling', 'Measurement-while-drilling tool', 'MWD', 'mwd', 30, ['mwd', 'mwd tool', 'measurement while drilling', 'lwd', 'lwd tool', 'logging while drilling'], { fields: F_PLAIN });
@@ -373,7 +376,7 @@
     _e('nozzle', 'intervention', 'Jetting nozzle', 'NZ', 'nozzle', 1, ['nozzle', 'jetting nozzle', 'jet nozzle', 'wash nozzle', 'wash tool'], { fields: F_PLAIN, end: 'bot' });
     _e('ropesocket', 'intervention', 'Rope socket', 'RS', 'ropesocket', 1, ['rope socket', 'wireline rope socket', 'cable head'], { fields: F_PLAIN, end: 'top' });
     _e('stem', 'intervention', 'Tool string stem', 'STEM', 'stem', 5, ['stem', 'weight bar', 'sinker bar', 'wireline stem'], { fields: F_PLAIN });
-    _e('wljars', 'intervention', 'Wireline jars', 'WLJ', 'jar', 5, ['wireline jars', 'wireline jar', 'mechanical jars', 'link jars', 'tubular jars'], { fields: F_PLAIN });
+    _e('wljars', 'intervention', 'Wireline jars', 'WLJ', 'jar', 5, ['wireline jar', 'mechanical jars', 'link jars', 'tubular jars'], { fields: F_PLAIN });
     _e('ccl', 'intervention', 'Casing collar locator', 'CCL', 'marker', 2, ['casing collar locator', 'ccl', 'collar locator', 'depth locator'], { fields: F_PLAIN });
     _e('patch', 'intervention', 'Casing patch', 'PCH', 'patch', 20, ['patch', 'casing patch', 'tubing patch', 'expandable patch', 'straddle patch'], { roles: BOTH, fields: F_SEAL });
     _e('impblock', 'intervention', 'Impression block', 'LIB', 'mill', 1, ['impression block', 'lead impression block', 'lib', 'lead block'], { fields: F_PLAIN, end: 'bot' });
@@ -385,7 +388,7 @@
     _e('junkbasket', 'fishing', 'Junk basket', 'JB', 'junkbasket', 4, ['junk basket', 'reverse circulating junk basket', 'junk catcher', 'boot basket'], { fields: F_PLAIN, end: 'bot' });
     _e('magnet', 'fishing', 'Fishing magnet', 'MAG', 'magnet', 3, ['magnet', 'fishing magnet', 'junk magnet'], { fields: F_PLAIN, end: 'bot' });
     _e('mill', 'fishing', 'Junk mill', 'MIL', 'mill', 2, ['mill', 'junk mill', 'flat-bottom mill', 'taper mill', 'milling tool', 'section mill'], { fields: F_PLAIN, end: 'bot' });
-    _e('fish', 'fishing', 'Lost tool (fish)', 'FSH', 'fish', 10, ['lost tool', 'lost equipment', 'junk in hole', 'fish in hole'], { roles: BOTH, fields: ['equip', 'note'], end: 'bot' });
+    _e('fish', 'fishing', 'Lost tool (fish)', 'FSH', 'fish', 10, ['lost tool', 'lost equipment', 'junk in hole', 'fish in hole'], { roles: BOTH, fields: ['equip'], end: 'bot' });
     _e('washpipe', 'fishing', 'Washover pipe', 'WP', 'washpipe', 30, ['washover pipe', 'washpipe', 'washover shoe', 'rotary shoe'], { fields: F_PLAIN, end: 'bot' });
     _e('bumper', 'fishing', 'Bumper sub', 'BS', 'expjoint', 6, ['bumper sub', 'bumper jar', 'fishing bumper sub'], { fields: F_PLAIN });
 
@@ -473,11 +476,24 @@
         }
         return { text: t.replace(/\s+/g, ' ').trim(), size_in: size };
     }
+    // a plural word as its singular (null when the word is not a plural this rule knows): the catalogue lists no plurals, the
+    // matcher folds them. Words under four letters and words ending ss / us / is are left alone (gas, plus, chassis).
+    function _sing(w) {
+        if (typeof w !== 'string' || w.length < 4 || !/s$/.test(w) || /(?:ss|us|is)$/.test(w)) return null;
+        if (/ies$/.test(w)) return w.slice(0, -3) + 'y';
+        if (/(?:ches|shes|xes|zes|sses)$/.test(w)) return w.slice(0, -2);
+        return w.slice(0, -1);
+    }
+    // the text with its last word as a singular (the head noun of a name is its last word), or null
+    function _fold(q) { var ws = q.split(' '), last = _sing(ws[ws.length - 1]); return last ? ws.slice(0, -1).concat([last]).join(' ') : null; }
     function find(text) {
         var cut = _takeSize(text, false), q = _norm(cut.text), qs = q.replace(/ /g, ''), idx = _index(), best = {}, how = null;
         if (!q) return [];
         function put(k, score) { if (!(k in best) || score > best[k]) best[k] = score; }
         idx.forEach(function (e) { if (e.n === q || e.s === qs) put(e.key, 1); });
+        // a plural of a name or synonym is that name: "drill collars", "jars", "packers"
+        var q1 = Object.keys(best).length ? null : _fold(q);
+        if (q1) { var qs1 = q1.replace(/ /g, ''); idx.forEach(function (e) { if (e.n === q1 || e.s === qs1) put(e.key, 1); }); }
         if (Object.keys(best).length) how = 'exact';
         if (!how && q.length >= 2) {
             var oneWord = q.indexOf(' ') === -1;
@@ -508,12 +524,16 @@
     // category only; then catalogue order.
     function _words(t) { return _norm(t).split(' ').filter(Boolean); }
     function _starts(words, w, fuzzy) {
-        for (var i = 0; i < words.length; i++) { if (words[i].indexOf(w) === 0) return true; if (fuzzy && w.length >= 5 && _near1(w, words[i])) return true; }
+        var w1 = _sing(w);
+        for (var i = 0; i < words.length; i++) {
+            if (words[i].indexOf(w) === 0 || (w1 && words[i].indexOf(w1) === 0)) return true;
+            if (fuzzy && w.length >= 5 && _near1(w, words[i])) return true;
+        }
         return false;
     }
     function search(text, o) {
         o = o || {};
-        var cut = _takeSize(text, true), q = _norm(cut.text), qw = q ? q.split(' ') : [], all = _keys().map(function (k) { return ENTRIES[k]; }), how = 'words';
+        var cut = _takeSize(text, true), q = _norm(cut.text), q1 = q ? _fold(q) : null, qw = q ? q.split(' ') : [], all = _keys().map(function (k) { return ENTRIES[k]; }), how = 'words';
         function done(list) { return o.detail ? { list: list, size_in: cut.size_in, how: list.length ? how : 'none' } : list; }
         if (!qw.length) { how = 'all'; return done(all); }
         function rank(e, fuzzy) {
@@ -521,7 +541,7 @@
             (e.syn || []).forEach(function (s) { synW = synW.concat(_words(s)); });
             synW = synW.concat(_words(e.abbr || ''));
             if (!qw.every(function (w) { return _starts(nameW, w, fuzzy) || _starts(synW, w, fuzzy) || _starts(catW, w, fuzzy); })) return -1;
-            if (!fuzzy && [e.name, e.abbr || ''].concat(e.syn || []).some(function (t) { return _norm(t) === q; })) return 0;
+            if (!fuzzy && [e.name, e.abbr || ''].concat(e.syn || []).some(function (t) { var n = _norm(t); return n === q || n === q1; })) return 0;
             if (!fuzzy && _norm(e.name).indexOf(q) === 0) return 1;
             if (qw.every(function (w) { return _starts(nameW, w, fuzzy); })) return 2;
             if (qw.every(function (w) { return _starts(nameW, w, fuzzy) || _starts(synW, w, fuzzy); })) return 3;
