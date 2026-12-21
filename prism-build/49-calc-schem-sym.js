@@ -188,7 +188,11 @@
         return d ? '<path d="' + d + '"' + paint(c, fill, stroke, w, more) + '/>' : '';
     }
     function rect(c, xa, ya, xb, yb, fill, stroke, w) {
-        var X0 = fx(c, Math.min(xa, xb)), X1 = fx(c, Math.max(xa, xb)), Y0 = fy(c, Math.min(ya, yb)), Y1 = fy(c, Math.max(ya, yb));
+        // a stroked rect keeps its paint inside the box: a side on the box edge moves half a stroke in (its fill no longer reaches the
+        // edge, its outline does)
+        var e = (stroke && stroke !== 'none') ? (w || c.sw) / 2 : 0;
+        var X0 = fx(c, Math.max(Math.min(xa, xb), c.xa + e)), X1 = fx(c, Math.min(Math.max(xa, xb), c.xb - e)), Y0 = fy(c, Math.max(Math.min(ya, yb), c.y0 + e)), Y1 = fy(c, Math.min(Math.max(ya, yb), c.y1 - e));
+        if (e > 0 && (!(X1 > X0) || !(Y1 > Y0))) return rect(c, xa, ya, xb, yb, (fill && fill !== 'none') ? fill : stroke, 'none');      // too thin for its outline: a plain fill
         if (!(X1 > X0) || !(Y1 > Y0)) return '';
         return '<rect x="' + X0 + '" y="' + Y0 + '" width="' + n(X1 - X0) + '" height="' + n(Y1 - Y0) + '"' + paint(c, fill, stroke, w) + '/>';
     }
@@ -199,7 +203,7 @@
         return '<line x1="' + X1 + '" y1="' + Y1 + '" x2="' + X2 + '" y2="' + Y2 + '" stroke="' + col(c, stroke) + '" stroke-width="' + n(w || c.sw) + '"' + (more || '') + '/>';
     }
     function circle(c, x, y, r, fill, stroke, w) {
-        var X = fx(c, x), Y = fy(c, y), R = Math.min(r, X - c.xa, c.xb - X, Y - c.y0, c.y1 - Y);
+        var e = (stroke && stroke !== 'none') ? (w || c.sw) / 2 : 0, X = fx(c, x), Y = fy(c, y), R = Math.min(r, X - c.xa - e, c.xb - X - e, Y - c.y0 - e, c.y1 - Y - e);     // the outline inside the box too
         if (!(R > 0.05)) return '';
         return '<circle cx="' + X + '" cy="' + Y + '" r="' + n(Math.floor(R * 100) / 100) + '"' + paint(c, fill, stroke, w) + '/>';
     }
@@ -1281,7 +1285,7 @@
         var e = c.sw / 2, y1 = c.y1 - e, cx = c.cx, ro = c.ro, R = rBody(c), hu = Math.min(y1 - c.y0, c.hn), ya = y1 - hu, top = ya > c.y0 + 0.5, s = '', p, r0, h, ch, yk, rm, ym, li, tw, rin;
         if (top) {
             tw = clamp((R - c.ri) * 0.16, 0.8, 2.6); rin = Math.max(c.ri, R - tw);
-            s += body(c, c.y0, ya, R, rin, { rBot: R, riBot: rin, slope: 0.5, chMax: 0.1, capBot: false }) + rect(c, cx - clamp(rin * 0.13, 0.5, 2.2), c.y0, cx + clamp(rin * 0.13, 0.5, 2.2), ya, 'ink', 'none');
+            s += body(c, c.y0, ya, R, rin, { rBot: R, riBot: rin, slope: 0.5, chMax: clamp((c.sw + 0.05) / Math.max(0.01, ya - c.y0), 0.1, 0.5), capBot: false }) + rect(c, cx - clamp(rin * 0.13, 0.5, 2.2), c.y0, cx + clamp(rin * 0.13, 0.5, 2.2), ya, 'ink', 'none');
         }
         r0 = top ? R : ro; h = y1 - ya; ch = top ? 0 : Math.min(h * 0.16, Math.abs(R - ro) * 0.6 + 0.6); yk = Math.max(ya + h * 0.62, y1 - R * 1.3 - 1);
         rm = Math.min(R * 0.42, h * 0.16); ym = ya + ch + (yk - ya - ch) * 0.55; li = (ch > e + 0.01) ? e : 0;
@@ -1481,9 +1485,12 @@
         // natural size in a tall band, only the liner stretches.
         var cx = c.cx, ro = c.ro, ri = c.ri, h = c.hn, t = ro - ri, tl = Math.min(ri * 0.6, Math.max(2, t * 0.7, ri * 0.15)), bi = Math.max(0, ri - tl), s, p, q, sd, i;
         var L = stack(c.y0, c.y1, [['a', 1, h * 0.06, 0], ['r1', 2, h * 0.12, 0], ['m', 6, h * 0.64, 1], ['r2', 2, h * 0.12, 0], ['b', 1, h * 0.06, 0]]);
-        var ym = L.m.a + L.m.h * 0.5, hh = Math.min(L.m.h * 0.6, Math.max(3.4, t * 2.5), ro * 3), ya = ym - hh / 2, yb = ym + hh / 2, tpr = Math.min(L.r1.h * 0.6, tl * 1.2);
+        var ym = L.m.a + L.m.h * 0.5, hh = Math.min(L.m.h * 0.6, Math.max(3.4, t * 2.5, h * 0.64 * 0.6), ro * 3), ya = ym - hh / 2, yb = ym + hh / 2, tpr = Math.min(L.r1.h * 0.6, tl * 1.2);
         s = pipe(c, c.y0, ya) + pipe(c, yb, c.y1) + bore(c, ro, ya, yb);
-        if (t > 0.6) {          // the torn edges: a zig-zag across the wall at the top and bottom of the gap, inside it
+        if (c.small) {          // on a small pipe the torn edges are flat warning strips across the wall at the ends of the gap
+            var es = Math.min(hh * 0.2, Math.max(1, c.sw));
+            s += band(c, ri, ro, ya, ya + es, 'warn', 'none') + band(c, ri, ro, yb - es, yb, 'warn', 'none');
+        } else if (t > 0.6) {   // the torn edges: a zig-zag across the wall at the top and bottom of the gap, inside it
             var k = Math.max(1, Math.round(clamp(t / 2.2, 1, 4))), am = Math.min(hh * 0.2, t * 0.4), e = c.sw / 2;
             p = pathD(c);
             for (sd = -1; sd <= 1; sd += 2) {

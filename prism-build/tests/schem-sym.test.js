@@ -46,7 +46,8 @@
 //        preventer stack continue the string up a taller band as a plain spool, the tree and the flowhead draw nothing above themselves —,
 //        the number of wellhead sections and opts.hanger, the drill-pipe joints, the states of the valves and the reamer, and the look-alike
 //        families (tubulars, plain subs, wireline bars, ball-valve tools, fishing bowls) draw different fragments in one common box.
-//   SY18 paint and weights: at sw 1 the painted extent (strokes at their real width, butt caps, round joins) stays inside the box; every
+//   SY18 paint and weights: at sw 1 the painted extent (strokes at their real width, butt caps, round joins) stays inside the box (every
+//        box of SY3 but the 1 px annulus, including the wide pipe in a short band that the drawing core hands over); every
 //        stroke is one of the three family weights (light = 0.7 × sw or sw on a small pipe / short band, never below 0.5; sw; heavy 1.6 × sw)
 //        at sw 0.5, 1 and 2, and the widths at sw 2 are twice those at sw 1.
 //   SY19 contrast: on every element the fill and the stroke drawn on it differ by at least 1.5:1 in both fallback themes; the accent and the
@@ -765,7 +766,8 @@ module.exports = [
       assert.ok(/ x="82\.34" y="10\.01" width="35\.99" height="39\.99"/.test(P.rect(c2, c2.cx - 18, c2.y0, c2.cx + 18, c2.y1, 'tool', 'none')));
       assert.strictEqual(P.rect(c, 90, 20, 90, 30, 'tool', 'none'), '', 'a rect without area is not drawn'); assert.strictEqual(P.rect(c, 90, 20, 95, 20.001, 'tool', 'none'), '');
       assert.ok(/<rect x="90" y="20" width="5" height="10" fill="#[0-9a-f]{6}" stroke="none"\/>/.test(P.rect(c, 95, 30, 90, 20, 'tool', 'none')), 'corners in any order');
-      assert.ok(/ r="2"/.test(P.circle(c, 116, 30, 5, 'accent', 'ink')) && /stroke-width="1"/.test(P.circle(c, 116, 30, 5, 'accent', 'ink')), 'a circle shrinks to stay inside');
+      assert.ok(/ r="1.5"/.test(P.circle(c, 116, 30, 5, 'accent', 'ink')) && / r="2"/.test(P.circle(c, 116, 30, 5, 'accent', 'none')) && /stroke-width="1"/.test(P.circle(c, 116, 30, 5, 'accent', 'ink')), 'a circle shrinks to keep its paint inside');
+      assert.ok(/<rect x="82.5" y="10.5" width="35" height="39"/.test(P.rect(c, 60, 0, 140, 90, 'tool', 'ink')), 'a stroked rect on the box edge keeps its outline inside');
       assert.strictEqual(P.circle(c, 118, 30, 5, 'accent', 'ink'), ''); assert.strictEqual(P.poly(c, [[90, 20], [95, 20]], 'tool', 'none'), '', 'a polygon needs three points');
       assert.ok(/stroke-linejoin="round"/.test(P.path(c, 'M90 20L95 30', 'none', 'ink')) && !/stroke-width/.test(P.path(c, 'M90 20L95 30', 'tool', 'none')), 'round joins on stroked paths, no width without a stroke');
       assert.strictEqual(P.path(c, P.pathD(c), 'tool', 'none'), '', 'an empty path is not drawn');
@@ -1010,7 +1012,7 @@ module.exports = [
       const D = draw(), P = D.prim, fails = [];
       for (const k of Object.keys(D.symbols)) {
         const f = info(D, k);
-        for (const b of boxes(f.minH).slice(0, 4)) {
+        for (const b of [0, 1, 2, 3, 5, 7, 8].map((i) => boxes(f.minH)[i])) {     // every box but the 1 px annulus, where an outline alone fills it
           for (const st of [''].concat(f.states || [])) {
             const g = (sw) => gOf(b, { state: st, sw }), lim = limOf(D, k, g(1)), pe = paintExt(read(D.symbols[k](g(1))));
             if (pe.x0 < b.cx - lim - 0.02 || pe.x1 > b.cx + lim + 0.02 || pe.y0 < b.y0 - 0.02 || pe.y1 > b.y0 + b.h + 0.02) fails.push(k + ' / ' + b.n + ' "' + st + '": paint past the box ' + [pe.x0, pe.x1, pe.y0, pe.y1].map((v) => v.toFixed(2)).join(' '));
@@ -1019,7 +1021,8 @@ module.exports = [
               const c = P.ctx(g(sw), f), fam = [c.th, c.sw, c.hv].map((v) => +v.toFixed(2)), odd = ws(sw).filter((v) => fam.indexOf(v) === -1);
               if (odd.length) fails.push(k + ' / ' + b.n + ' "' + st + '" sw ' + sw + ': stroke widths ' + Array.from(new Set(odd)).join(', ') + ' outside ' + fam.join(' / '));
             }
-            if (ws(1).sort((x, y) => x - y).map((v) => +(2 * v).toFixed(2)).join() !== ws(2).sort((x, y) => x - y).join()) fails.push(k + ' / ' + b.n + ' "' + st + '": the strokes at sw 2 are not twice those at sw 1');
+            // twice the width at sw 2 in the gallery-shaped boxes (in a squashed box a part too thin for its outline drops it)
+            if (b.n !== 'odd numbers' && b.n !== 'slim in a wide hole' && b.n !== 'wide pipe in a short band' && ws(1).sort((x, y) => x - y).map((v) => +(2 * v).toFixed(2)).join() !== ws(2).sort((x, y) => x - y).join()) fails.push(k + ' / ' + b.n + ' "' + st + '": the strokes at sw 2 are not twice those at sw 1');
           }
         }
       }
