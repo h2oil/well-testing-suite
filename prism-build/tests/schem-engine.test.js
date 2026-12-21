@@ -27,8 +27,13 @@
 //        follows a merge and a removed one is named (LINE_REMOVED), D-f never takes length from a run further above, a consistent casing
 //        order with a blank size, a split keeps a serial number on one half, a run of pipe is not moved to a depth (BAD_KIND), moved rows
 //        are named in one PUSHED note (setBottom, updateRow, deleteRows, duplicate), pipe added below the end tool is said
+//   EN13 plan v2 (schem-3, 2026-12-21): surface / asmNext / view.keep · numbers · tvd (defaults, an older record reads without a repair,
+//        wrong values reported), the mode from view.keep, deleteRows keepDepths, every moved row named in notes under 300 characters,
+//        codes(M) (abbreviation or initials, an ordinal per code within the string)
 //   EN11 (app) the engine in the app build: the store through the real WTS_lsSet and document event, the key is well-scoped and in
 //        project files, both samples build, nothing pending, no console error
+//   (schem-3: EN4 runs every operation of the give-and-take rule and pins the rows each TOOK / SLID / PUSHED note names; pins of the
+//   wave-0 rules that plan v2 changed carry a dated comment)
 'use strict';
 
 const WP = 'WSB-W0';
@@ -42,17 +47,28 @@ const rowsOf = (M, sid) => M.strings.filter((s) => s.id === (sid || 's1'))[0].ro
 const lens = (M, sid) => rowsOf(M, sid).map((r) => r.len_ft);
 const kinds = (M, sid) => rowsOf(M, sid).map((r) => r.kind);
 const baseModel = (E, name) => env.baseModel(E.S, E.L, FX, name);   // a one-string model from a PLACE base
+// schem-3 (2026-12-21, plan v2): every operation the give-and-take rule covers; `mode` passed when the case gives one (a case without
+// one runs on the model's own view.keep = fit), deleteRows also with the keepDepths synonym (D-r)
 function runCase(E, c) {
   const M = freeze(baseModel(E, c.base)), before = canon(M), ids = rowsOf(M).map((r) => r.id), sid = c.sid || 's1', op = E.S.op;
-  const item = c.item ? freeze(JSON.parse(JSON.stringify(c.item))) : null;
+  const item = c.item ? freeze(JSON.parse(JSON.stringify(c.item))) : null, o = c.mode ? { mode: c.mode } : undefined, pick = (a) => a.map((i) => ids[i]);
   let r;
-  if (c.op === 'placeAt') r = op.placeAt(M, sid, item, c.md, { mode: c.mode });
-  else if (c.op === 'moveTo') r = op.moveTo(M, sid, c.rowId || ids[c.row], c.md);
+  if (c.op === 'placeAt') r = op.placeAt(M, sid, item, c.md, o);
+  else if (c.op === 'moveTo') r = op.moveTo(M, sid, c.rowId || ids[c.row], c.md, o);
   else if (c.op === 'setBottom') r = op.setBottom(M, sid, c.md);
-  else if (c.op === 'deleteRows') r = op.deleteRows(M, sid, c.rowsDel.map((i) => ids[i]), { keepDepths: c.keepDepths });
+  else if (c.op === 'deleteRows') r = op.deleteRows(M, sid, pick(c.rowsDel), c.keepDepths != null ? { keepDepths: c.keepDepths } : o);
+  else if (c.op === 'insertRow') r = op.insertRow(M, sid, c.at, item, o);
+  else if (c.op === 'appendRow') r = op.appendRow(M, sid, item, o);
+  else if (c.op === 'insertAssembly') r = op.insertAssembly(M, sid, c.at, freeze(JSON.parse(JSON.stringify(c.items))), c.tag, o);
+  else if (c.op === 'duplicate') r = op.duplicate(M, sid, pick(c.rowsDup), o);
+  else if (c.op === 'addJoints') r = op.addJoints(M, sid, c.ref == null ? null : ids[c.ref], c.where, c.n, c.spec ? freeze(JSON.parse(JSON.stringify(c.spec))) : undefined, o);
+  else if (c.op === 'updateRow') r = op.updateRow(M, sid, ids[c.row], freeze(JSON.parse(JSON.stringify(c.patch))), o);
+  else if (c.op === 'moveBy') r = op.moveBy(M, sid, pick(c.rowsMove), c.n);
   else throw new Error('unknown op ' + c.op);
   return { M, r: plain(r), ids, unchanged: canon(M) === before };
 }
+// the top of every row of the one string, by id
+const topsById = (M) => { const t = {}; let d = M.strings[0].top_ft; M.strings[0].rows.forEach((r) => { t[r.id] = d; d += r.len_ft; }); return t; };
 function plainText(assert, t, what) {
   assert.ok(typeof t === 'string' && t.length > 0 && t.length < 300, what + ': text under 300 characters');
   assert.ok(!/NaN|undefined|\[object|null/.test(t) && !/[<>]/.test(t), what + ': plain text (' + t + ')');
@@ -185,12 +201,13 @@ module.exports = [
     },
   },
   {
-    name: 'EN4 every PLACE case of the fixture: row list, string bottom, note codes, error code; frozen input untouched; normal result; plain text',
+    name: 'EN4 every PLACE case of the fixture: row list, string bottom, note codes and the rows TOOK / SLID / PUSHED name, error code; frozen input untouched; normal result; plain text',
     wp: WP, opts: false,
     run(app, assert) {
       const E = engines(), S = E.S, C = FX.PLACE.CASES;
       assert.ok(C.length >= 16, 'at least 16 cases'); assert.strictEqual(new Set(C.map((c) => c.id)).size, C.length, 'unique case ids');
-      [1, 2, 3, 4, 5, 6, 7, 8, 'move', 'bottom', 'delete', 'error'].forEach((r) => assert.ok(C.some((c) => c.rule === r), 'a case for rule ' + r));
+      // schem-3 (2026-12-21, plan v2): the length edits of section 4.3 joined the placement rules
+      [1, 2, 3, 4, 5, 6, 7, 8, 'move', 'bottom', 'delete', 'insert', 'update', 'order', 'error'].forEach((r) => assert.ok(C.some((c) => c.rule === r), 'a case for rule ' + r));
       ['fit', 'push'].forEach((m) => [1, 2, 3, 4, 5, 6].forEach((r) => assert.ok(C.some((c) => c.rule === r && c.mode === m), 'rule ' + r + ' in mode ' + m)));
       Object.keys(FX.PLACE.BASE).forEach((b) => { const M = baseModel(E, b); assert.deepStrictEqual(plain(S.normalize(M).fixes), [], 'base ' + b + ' is a normal model'); assert.strictEqual(canon(plain(S.normalize(M).M)), canon(M), 'base ' + b); });
       C.forEach((c) => {
@@ -212,7 +229,23 @@ module.exports = [
         });
         near(assert, S.depths(r.M).byString.s1.bot, c.bot, 1e-9, w + ' string bottom');
         assert.deepStrictEqual(codes(r.notes), c.notes.slice().sort(), w + ' note codes');
-        r.notes.forEach((n) => { assert.ok(FX.CODES.opNotes.includes(n.code), w + ' note code ' + n.code); assert.deepStrictEqual(Object.keys(n), FX.SHAPE.note); plainText(assert, n.text, w + ' ' + n.code); });
+        // schem-3 (2026-12-21, plan v2 / D-p): a note is {code, text, ids, by_ft} with the keys of its code; ids are rows of the result
+        const t0 = topsById(M), t1 = topsById(r.M);
+        r.notes.forEach((n) => {
+          assert.ok(FX.CODES.opNotes.includes(n.code), w + ' note code ' + n.code); plainText(assert, n.text, w + ' ' + n.code);
+          assert.deepStrictEqual(Object.keys(n), ['code', 'text'].concat(FX.SHAPE.noteKeys[n.code]), w + ' ' + n.code + ' keys');
+          (n.ids || []).forEach((id) => assert.ok(rows.some((x) => x.id === id), w + ' ' + n.code + ' names ' + id + ', a row of the result'));
+          if ('by_ft' in n) assert.ok(Number.isFinite(n.by_ft), w + ' ' + n.code + ' by_ft');
+          // the move a SLID / PUSHED note states is the move of every row it names that was there before
+          if (n.code === 'SLID' || n.code === 'PUSHED') n.ids.forEach((id) => { if (id in t0) near(assert, t1[id] - t0[id], n.by_ft, 1e-9, w + ' ' + n.code + ' ' + id + ' moved by by_ft'); });
+          if (n.code === 'TOOK') assert.ok(n.by_ft < 0 && n.ids.length === 1, w + ': TOOK names the one run that gave, by_ft < 0');
+          if (n.code === 'SNAPPED' || n.code === 'OCCUPIED') { near(assert, t1[n.ids[0]] - c.md, n.by_ft, 1e-9, w + ' ' + n.code + ': achieved − asked'); assert.strictEqual(n.ids[0], r.sel[0], w + ': the placed row'); }
+        });
+        [['TOOK', 'took'], ['SLID', 'slid'], ['PUSHED', 'pushed']].forEach(([code, k]) => {
+          const idx = new Set(); r.notes.filter((n) => n.code === code).forEach((n) => n.ids.forEach((id) => idx.add(rows.findIndex((x) => x.id === id))));
+          if (c[k]) assert.deepStrictEqual(Array.from(idx).sort((a, b) => a - b), c[k], w + ': the rows ' + code + ' names');
+          else assert.strictEqual(idx.size, 0, w + ': no ' + code);
+        });
         isNormal(assert, E, r.M, w);
         if (c.op === 'placeAt' || c.op === 'moveTo') {
           assert.strictEqual(r.sel.length, 1, w + ' selects one row');
@@ -236,12 +269,16 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const E = engines(), S = E.S, nip = { kind: 'nipple', len_ft: 4 };
-      // D-d: a depth exactly on a joint boundary inside a measured run splits there; nothing snapped, still push
+      // D-d: a depth exactly on a joint boundary inside a measured run splits there; nothing snapped
+      // (schem-3, 2026-12-21: plan v2 — the general rule from there, so the run below the packer gives and the measured lower part slides)
       let r = plain(S.op.placeAt(freeze(baseModel(E, 'P5')), 's1', nip, 61));
-      assert.deepStrictEqual(codes(r.notes), ['PUSHED']); assert.deepStrictEqual(rowsOf(r.M).map((x) => x.lens_ft), [[30, 31], undefined, [29, 30.5], undefined, undefined]);
+      assert.deepStrictEqual(codes(r.notes), ['SLID', 'TOOK']); assert.deepStrictEqual(rowsOf(r.M).map((x) => x.lens_ft), [[30, 31], undefined, [29, 30.5], undefined, undefined]);
       // EPS: just inside the edge of a tool is the boundary, just beyond EPS is inside (rule 6)
       r = plain(S.op.placeAt(freeze(baseModel(E, 'P1')), 's1', nip, 1000 + 5e-7)); assert.deepStrictEqual(kinds(r.M), ['tubing', 'nipple', 'packer', 'tubing'], 'within EPS of the packer top: above it');
-      r = plain(S.op.placeAt(freeze(baseModel(E, 'P1')), 's1', nip, 1000 + 1e-5)); assert.deepStrictEqual(kinds(r.M), ['tubing', 'packer', 'nipple', 'tubing'], 'beyond EPS: inside the packer, so below it'); assert.deepStrictEqual(codes(r.notes), ['OCCUPIED']);
+      // (schem-3, 2026-12-21: plan v2 — Keep depths, the run below gives the 4 ft: TOOK)
+      r = plain(S.op.placeAt(freeze(baseModel(E, 'P1')), 's1', nip, 1000 + 1e-5)); assert.deepStrictEqual(kinds(r.M), ['tubing', 'packer', 'nipple', 'tubing'], 'beyond EPS: inside the packer, so below it'); assert.deepStrictEqual(codes(r.notes), ['OCCUPIED', 'TOOK']);
+      // asked and achieved depth are both in the OCCUPIED text (plan v2 section 4.3)
+      assert.ok(/1,000\.00 ft/.test(r.notes[0].text) && /1,010\.00 ft/.test(r.notes[0].text), 'both depths: ' + r.notes[0].text);
       r = plain(S.op.placeAt(freeze(baseModel(E, 'P1')), 's1', nip, 1500 + 5e-7)); assert.deepStrictEqual(codes(r.notes), ['PUSHED'], 'within EPS of the bottom is the bottom, not an extension');
       r = plain(S.op.placeAt(freeze(baseModel(E, 'P1')), 's1', nip, 1500 + 1e-5)); assert.deepStrictEqual(codes(r.notes), ['EXTENDED']);
       // a zero-length item moves nothing and says nothing
@@ -261,15 +298,17 @@ module.exports = [
       const p8 = plain(S.op.placeAt(freeze(baseModel(E, 'P8')), 's1', nip, 5500)); assert.strictEqual(S.op.moveTo(freeze(p8.M), 's1', p8.sel[0], 100).error.code, 'OUT_ABOVE');
       assert.strictEqual(S.op.moveTo(stack, 's1', 'r3', NaN).error.code, 'BAD_DEPTH');
       assert.strictEqual(S.op.moveTo(stack, 's9', 'r3', 10).error.code, 'NO_STRING');
-      // mode push through moveTo
-      r = plain(S.op.moveTo(freeze(baseModel(E, 'P1')), 's1', 'r3', 400, { mode: 'push' })); assert.deepStrictEqual(lens(r.M), [400, 10, 1100]); assert.ok(codes(r.notes).includes('PUSHED'));
+      // (schem-3, 2026-12-21: plan v2 section 4.3 — moveTo is deleteRows (fit) then placeAt (fit) whatever the mode, D-r; was [400, 10, 1100] PUSHED)
+      r = plain(S.op.moveTo(freeze(baseModel(E, 'P1')), 's1', 'r3', 400, { mode: 'push' })); assert.deepStrictEqual(lens(r.M), [400, 10, 1090]); assert.ok(!codes(r.notes).includes('PUSHED'), 'a move keeps the string length');
       // message numbers go through the caller's format (opts.fmt), so the page prints them in display units
       const fmt = { depth: (v) => 'D[' + v + ']', len: (v) => 'L[' + v + ']' };
       r = plain(S.op.placeAt(freeze(baseModel(E, 'P1')), 's1', nip, 1600, { fmt })); assert.ok(/L\[100\]/.test(r.notes[0].text) && /D\[1600\]/.test(r.notes[0].text), r.notes[0].text);
       r = plain(S.op.placeAt(freeze(baseModel(E, 'P8')), 's1', nip, 4000, { fmt })); assert.ok(/D\[4000\]/.test(r.error.text) && /D\[5000\]/.test(r.error.text), r.error.text);
       r = plain(S.op.setBottom(freeze(baseModel(E, 'P1')), 's1', 900, { fmt })); assert.ok(/D\[900\]/.test(r.error.text) && /Production packer/.test(r.error.text), r.error.text);
-      // setBottom on measured joints lands on a joint end and says so; an empty string gets its first run; above the top is refused
-      r = plain(S.op.setBottom(freeze(baseModel(E, 'P9')), 's1', 40)); assert.deepStrictEqual(rowsOf(r.M)[0].lens_ft, [30], '40 is 10 from 30 and 21 from 61'); assert.deepStrictEqual(codes(r.notes), ['SNAPPED']);
+      // setBottom: an empty string gets its first run; above the top is refused
+      // (schem-3, 2026-12-21: plan v2 / D-g — measured joints never give length, so a bottom inside the only, measured run is WOULD_CUT;
+      // the wave-0 engine snapped it to a joint end)
+      r = plain(S.op.setBottom(freeze(baseModel(E, 'P9')), 's1', 40)); assert.strictEqual(r.error.code, 'WOULD_CUT'); assert.deepStrictEqual(r.error.rows, ['r2'], 'the measured run is in the way');
       r = plain(S.op.setBottom(freeze(baseModel(E, 'P9')), 's1', 100)); assert.deepStrictEqual(lens(r.M), [61, 39], 'lengthening adds a run after a measured one'); assert.deepStrictEqual(r.notes, []);
       r = plain(S.op.setBottom(freeze(baseModel(E, 'P3')), 's1', 3000)); assert.deepStrictEqual(lens(r.M), [3000]); assert.strictEqual(rowsOf(r.M)[0].count, 100);
       assert.strictEqual(S.op.setBottom(freeze(baseModel(E, 'P8')), 's1', 4000).error.code, 'BAD_DEPTH'); assert.strictEqual(S.op.setBottom(freeze(baseModel(E, 'P4')), 's1', 500).error.code, 'NO_PIPE');
@@ -308,10 +347,14 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const E = engines(), S = E.S, op = S.op, P1 = freeze(baseModel(E, 'P1'));
-      let r = plain(op.insertRow(P1, 's1', 1, { kind: 'sleeve', len_ft: 5 })); assert.deepStrictEqual(kinds(r.M), ['tubing', 'sleeve', 'packer', 'tubing']); assert.deepStrictEqual(lens(r.M), [1000, 5, 10, 490], 'a tally edit: lengths are the truth');
+      // (schem-3, 2026-12-21: plan v2 — insertRow follows the rule in the given mode: push = a tally edit, fit = the run below gives)
+      let r = plain(op.insertRow(P1, 's1', 1, { kind: 'sleeve', len_ft: 5 }, { mode: 'push' })); assert.deepStrictEqual(kinds(r.M), ['tubing', 'sleeve', 'packer', 'tubing']); assert.deepStrictEqual(lens(r.M), [1000, 5, 10, 490], 'a tally edit: lengths are the truth');
       // 2026-12-21 wave-0 review: the rows below moved, and that is said in one PUSHED note (fixture D-a)
       assert.deepStrictEqual(codes(r.notes), ['PUSHED']); assert.strictEqual(rowsOf(r.M)[1].id, r.sel[0]); isNormal(assert, E, r.M, 'insertRow');
-      r = plain(op.appendRow(P1, 's1', { kind: 'guide' })); assert.deepStrictEqual(kinds(r.M), ['tubing', 'packer', 'tubing', 'guide']); assert.deepStrictEqual(codes(r.notes), ['NOMINAL_LEN']); assert.strictEqual(rowsOf(r.M)[3].lenNom, true);
+      r = plain(op.insertRow(P1, 's1', 1, { kind: 'sleeve', len_ft: 5 })); assert.deepStrictEqual(lens(r.M), [1000, 5, 10, 485], 'Keep depths by default (view.keep)'); assert.deepStrictEqual(codes(r.notes), ['SLID', 'TOOK']);
+      // (schem-3: the string gets longer at its end, said in a PUSHED note without rows, D-a)
+      r = plain(op.appendRow(P1, 's1', { kind: 'guide' })); assert.deepStrictEqual(kinds(r.M), ['tubing', 'packer', 'tubing', 'guide']); assert.deepStrictEqual(codes(r.notes), ['NOMINAL_LEN', 'PUSHED']); assert.strictEqual(rowsOf(r.M)[3].lenNom, true);
+      assert.deepStrictEqual(r.notes.filter((n) => n.code === 'NOMINAL_LEN')[0].ids, [r.sel[0]], 'the placeholder note names its row');
       r = plain(op.appendRow(P1, 's1', 'nipple')); assert.strictEqual(rowsOf(r.M)[3].kind, 'nipple', 'an item may be just a kind');
       assert.strictEqual(op.insertRow(P1, 's1', 9, { kind: 'sleeve' }).error.code, 'BAD_ORDER'); assert.strictEqual(op.insertRow(P1, 's1', 1.5, { kind: 'sleeve' }).error.code, 'BAD_ORDER');
       assert.strictEqual(op.insertRow(P1, 's1', 0, { kind: 'no kind!' }).error.code, 'BAD_KIND'); assert.strictEqual(op.appendRow(P1, 's7', { kind: 'sleeve' }).error.code, 'NO_STRING');
@@ -326,11 +369,13 @@ module.exports = [
       let M = plain(op.updateRow(P1, 's1', 'r3', { serial: 'SN-1', partNo: 'P-7', note: 'tested' }).M); freeze(M);
       r = plain(op.duplicate(M, 's1', ['r3'])); assert.deepStrictEqual(kinds(r.M), ['tubing', 'packer', 'packer', 'tubing']); const cp = rowsOf(r.M)[2];
       assert.strictEqual(cp.id, r.sel[0]); assert.notStrictEqual(cp.id, 'r3'); assert.strictEqual(cp.partNo, 'P-7'); assert.strictEqual(cp.note, 'tested'); assert.ok(!('serial' in cp), 'a serial number is unique'); assert.strictEqual(rowsOf(r.M)[1].serial, 'SN-1');
-      r = plain(op.duplicate(P1, 's1', ['r4'])); assert.deepStrictEqual(lens(r.M), [1000, 10, 980], 'a copied pipe run merges with its twin (rule 8)'); assert.deepStrictEqual(codes(r.notes), ['MERGED']); assert.deepStrictEqual(r.sel, ['r4']);
+      // (schem-3, 2026-12-21: nothing below the copy can give, so the string gets longer: PUSHED without rows, D-a)
+      r = plain(op.duplicate(P1, 's1', ['r4'])); assert.deepStrictEqual(lens(r.M), [1000, 10, 980], 'a copied pipe run merges with its twin (rule 8)'); assert.deepStrictEqual(codes(r.notes), ['MERGED', 'PUSHED']); assert.deepStrictEqual(r.sel, ['r4']);
       assert.strictEqual(op.duplicate(P1, 's1', ['zz']).error.code, 'NO_ROW');
       // updateRow: fields set and cleared, a real length clears the placeholder mark, joints and lengths follow each other
       r = plain(op.updateRow(P1, 's1', 'r3', { len_ft: 12.5, rating_psi: 5000, od_in: 8.25, name: 'Packer A', barrier: 'P', state: 'set' }));
-      assert.deepStrictEqual(rowsOf(r.M)[1], { id: 'r3', kind: 'packer', name: 'Packer A', len_ft: 12.5, od_in: 8.25, rating_psi: 5000, state: 'set', barrier: 'P' }); assert.deepStrictEqual(lens(r.M), [1000, 12.5, 490]);
+      // (schem-3, 2026-12-21: plan v2 — Keep depths: the run below gives the 2.5 ft; was [1000, 12.5, 490])
+      assert.deepStrictEqual(rowsOf(r.M)[1], { id: 'r3', kind: 'packer', name: 'Packer A', len_ft: 12.5, od_in: 8.25, rating_psi: 5000, state: 'set', barrier: 'P' }); assert.deepStrictEqual(lens(r.M), [1000, 12.5, 487.5]);
       r = plain(op.updateRow(freeze(r.M), 's1', 'r3', { rating_psi: null, od_in: '', state: null, barrier: '', name: '' })); assert.deepStrictEqual(rowsOf(r.M)[1], { id: 'r3', kind: 'packer', name: 'Production packer', len_ft: 12.5 }, 'empty fields are omitted; an empty name falls back');
       const nom = freeze(plain(op.appendRow(P1, 's1', { kind: 'guide' }).M)), gid = rowsOf(nom)[3].id;
       assert.ok(!('lenNom' in rowsOf(plain(op.updateRow(nom, 's1', gid, { len_ft: 1.8 }).M))[3]), 'an entered length is no placeholder'); assert.strictEqual(rowsOf(plain(op.updateRow(nom, 's1', gid, { note: 'x' }).M))[3].lenNom, true);
@@ -343,10 +388,13 @@ module.exports = [
       [[{ len_ft: -1 }, 'BAD_LEN'], [{ len_ft: 'x' }, 'BAD_LEN'], [{ count: 2.5 }, 'BAD_LEN'], [{ id_in: 0 }, 'BAD_LEN'], [{ kind: '' }, 'BAD_KIND'], [null, 'BAD_KIND']].forEach(([p, code]) => assert.strictEqual(op.updateRow(P1, 's1', 'r3', p).error.code, code, JSON.stringify(p)));
       assert.strictEqual(op.updateRow(P1, 's1', 'r99', { note: 'x' }).error.code, 'NO_ROW'); assert.strictEqual(plain(op.updateRow(P1, 's1', 'r3', { id: 'r77' }).M).strings[0].rows[1].id, 'r3', 'an id never changes');
       // addJoints: n joints of S.pipe (or measured ones) below / above a row; equal runs merge
-      r = plain(op.addJoints(P1, 's1', 'r3', 'below', 3)); assert.deepStrictEqual(lens(r.M), [1000, 10, 580], '3 × 30 ft joined the run below'); assert.deepStrictEqual(codes(r.notes), ['MERGED']);
-      r = plain(op.addJoints(P1, 's1', 'r3', 'above', 2, { grade: 'P110' })); assert.deepStrictEqual(lens(r.M), [1000, 60, 10, 490]); assert.strictEqual(rowsOf(r.M)[1].grade, 'P110'); assert.strictEqual(rowsOf(r.M)[1].count, 2);
+      // (schem-3, 2026-12-21: plan v2 — addJoints follows the rule: in push the joints are added, in fit the run below gives them, so the
+      // same pipe next to the same pipe changes nothing (PL-81, PL-82); was [1000, 10, 580] / [1000, 60, 10, 490] / [1030, 10, 490] by default)
+      r = plain(op.addJoints(P1, 's1', 'r3', 'below', 3, undefined, { mode: 'push' })); assert.deepStrictEqual(lens(r.M), [1000, 10, 580], '3 × 30 ft joined the run below'); assert.deepStrictEqual(codes(r.notes), ['MERGED', 'PUSHED']);
+      r = plain(op.addJoints(P1, 's1', 'r3', 'above', 2, { grade: 'P110' })); assert.deepStrictEqual(lens(r.M), [1000, 60, 10, 430]); assert.strictEqual(rowsOf(r.M)[1].grade, 'P110'); assert.strictEqual(rowsOf(r.M)[1].count, 2);
       r = plain(op.addJoints(P1, 's1', null, 'below', 1, { lens_ft: [31.2, 30.8] })); assert.deepStrictEqual(rowsOf(r.M)[3].lens_ft, [31.2, 30.8]); assert.strictEqual(lens(r.M)[3], 62);
-      r = plain(op.addJoints(P1, 's1', null, 'above', 1)); assert.deepStrictEqual(lens(r.M), [1030, 10, 490]);
+      r = plain(op.addJoints(P1, 's1', null, 'above', 1)); assert.deepStrictEqual(lens(r.M), [1000, 10, 490], 'fit: the 30 ft come out of the run below and the two merge');
+      r = plain(op.addJoints(P1, 's1', null, 'above', 1, undefined, { mode: 'push' })); assert.deepStrictEqual(lens(r.M), [1030, 10, 490]);
       r = plain(op.appendRow(P1, 's1', { kind: 'tubing', len_ft: 300, od_in: 2.875 }));
       assert.deepStrictEqual(rowsOf(r.M)[3], { id: rowsOf(r.M)[3].id, kind: 'tubing', name: 'Tubing', len_ft: 300, od_in: 2.875, jt_ft: 30, grade: 'L80', count: 10 }, 'a run of another size takes the grade and joint length of S.pipe, never its bore or weight (rule 7)');
       assert.strictEqual(op.addJoints(P1, 's1', 'r3', 'below', 0).error.code, 'BAD_LEN'); assert.strictEqual(op.addJoints(P1, 's1', 'r8', 'below', 2).error.code, 'NO_ROW');
@@ -433,8 +481,10 @@ module.exports = [
       assert.strictEqual(op.setRef(M, { datum: 'ZZ' }).error.code, 'BAD_KIND'); assert.strictEqual(op.setRef(M, { elev_ft: 'high' }).error.code, 'BAD_DEPTH'); assert.strictEqual(op.setRef(M, 5).error.code, 'BAD_KIND');
       assert.deepStrictEqual(plain(op.setDoc(M, { title: 'Example well A-1', by: 'AB', notes: ['one', '', 'two'] }).M).doc, { title: 'Example well A-1', no: '', by: 'AB', chk: '', app: '', status: '', notes: ['one', 'two'] });
       assert.strictEqual(op.setDoc(M, { notes: 'text' }).error.code, 'BAD_KIND');
-      assert.deepStrictEqual(plain(op.setView(M, { labels: 'all', line2: 'size', shoes: false, theme: 'paper' }).M).view, { labels: 'all', line2: 'size', shoes: false, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'paper' });
-      assert.strictEqual(op.setView(M, { scale: 'huge' }).error.code, 'BAD_KIND');
+      // (schem-3, 2026-12-21: plan v2 view keys keep / numbers / tvd)
+      assert.deepStrictEqual(plain(op.setView(M, { labels: 'all', line2: 'size', shoes: false, theme: 'paper' }).M).view, { labels: 'all', line2: 'size', shoes: false, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'paper', keep: true, numbers: true, tvd: false });
+      assert.strictEqual(op.setView(M, { scale: 'huge' }).error.code, 'BAD_KIND'); assert.strictEqual(op.setView(M, { keep: 'no' }).error.code, 'BAD_KIND', 'a switch is on or off');
+      assert.strictEqual(plain(op.setView(M, { keep: false }).M).view.keep, false, 'Keep depths off (tally mode)');
       assert.deepStrictEqual(plain(op.setSheet(M, { paper: 'A3', land: true, parts: { rock: false } }).M).sheet, { paper: 'A3', land: true, parts: { rows: true, casing: true, lines: true, rock: false, notes: true, checks: true } });
       assert.strictEqual(op.setSheet(M, { paper: 'A9' }).error.code, 'BAD_KIND');
       [op.setRef, op.setDoc, op.setView, op.setSheet, op.setOpenHole, op.addPerf, op.addString].forEach((f) => assert.strictEqual(f(null, {}).error.code, 'BAD_KIND', 'no model'));
@@ -560,7 +610,8 @@ module.exports = [
       // ── B2 / D-l: a line on a run that merges follows it; a line whose row goes is named
       const A = well('wellA'), withChem = freeze(plain(op.addLine(A, { kind: 'chem', name: 'Chemical line', sid: 's5', toRow: 'r16' }).M));
       r = plain(op.deleteRows(withChem, 's5', ['r15']));                  // the sleeve goes: r16 (below it) merges into r14 (above it)
-      assert.deepStrictEqual(codes(r.notes), ['MERGED', 'PUSHED']); assert.strictEqual(r.M.lines.length, 2, 'no line lost');
+      // (schem-3, 2026-12-21: plan v2 Keep depths — r16 takes up the sleeve's 4 ft, so nothing moves; was MERGED + PUSHED)
+      assert.deepStrictEqual(codes(r.notes), ['MERGED']); assert.strictEqual(r.M.lines.length, 2, 'no line lost');
       assert.strictEqual(r.M.lines.filter((l) => l.kind === 'chem')[0].toRow, 'r14', 'the line ends on the run r16 merged into'); isNormal(assert, E, r.M, 'merge with a line');
       r = plain(op.deleteRows(A, 's5', ['r13']));                         // the valve the control line feeds
       assert.deepStrictEqual(r.M.lines, []); assert.ok(codes(r.notes).includes('LINE_REMOVED'), 'the removed line is named: ' + codes(r.notes).join());
@@ -604,12 +655,74 @@ module.exports = [
       assert.deepStrictEqual(codes(r.notes), ['EXTENDED']); assert.ok(/below Wireline entry guide/.test(r.notes[0].text), 'pipe added below the guide: ' + r.notes[0].text);
       const pk = r.sel[0]; r = plain(op.setBottom(freeze(r.M), 's5', 9000));
       near(assert, S.depths(r.M).byString.s5.rows.filter((x) => x.id === pk)[0].top, 9000 - 6, 1e-9, 'the packer below the last run moves with the bottom (D-g)');
-      assert.deepStrictEqual(codes(r.notes), ['PUSHED']); assert.ok(/Production packer now at/.test(r.notes[0].text), 'and is named: ' + r.notes[0].text);
+      // (schem-3, 2026-12-21: every moved row is named with its row number, D-p)
+      assert.deepStrictEqual(codes(r.notes), ['PUSHED']); assert.ok(/Production packer \(row \d+\) now at/.test(r.notes[0].text), 'and is named: ' + r.notes[0].text);
+      // (schem-3, 2026-12-21: plan v2 — Keep depths: the run below the packer gives the 1.5 ft (TOOK); in tally mode the rows below move)
       r = plain(op.updateRow(A, 's5', 'r17', { len_ft: 7.5 }));
-      assert.deepStrictEqual(codes(r.notes), ['PUSHED'], 'a longer packer moves the rows below'); assert.ok(/Landing nipple now at/.test(r.notes[0].text), r.notes[0].text);
-      r = plain(op.deleteRows(A, 's5', ['r17'])); assert.deepStrictEqual(codes(r.notes), ['MERGED', 'PUSHED'], 'a delete closes the gap and says what moved up');
+      assert.deepStrictEqual(codes(r.notes), ['TOOK'], 'Keep depths: the run below gives'); assert.deepStrictEqual(r.notes[0].ids, ['r18']);
+      r = plain(op.updateRow(A, 's5', 'r17', { len_ft: 7.5 }, { mode: 'push' }));
+      assert.deepStrictEqual(codes(r.notes), ['PUSHED'], 'a longer packer moves the rows below'); assert.ok(/Landing nipple \(row \d+\) now at/.test(r.notes[0].text), r.notes[0].text);
+      r = plain(op.deleteRows(A, 's5', ['r17'], { mode: 'push' })); assert.deepStrictEqual(codes(r.notes), ['MERGED', 'PUSHED'], 'a delete in tally mode closes the gap and says what moved up');
+      r = plain(op.deleteRows(A, 's5', ['r17'])); assert.deepStrictEqual(codes(r.notes), ['MERGED'], 'Keep depths: the run below takes it up, nothing moves');
       r = plain(op.duplicate(A, 's5', ['r19'])); assert.deepStrictEqual(codes(r.notes), ['PUSHED'], 'a copy pushes the rows below');
       r = plain(op.updateRow(A, 's5', 'r17', { name: 'Upper packer' })); assert.deepStrictEqual(r.notes, [], 'nothing moved, nothing said');
+      assert.deepStrictEqual(errors(E), [], 'no console error');
+    },
+  },
+  {
+    name: 'EN13 plan v2 (schem-3): surface / asmNext / view.keep · numbers · tvd, the mode from view.keep, keepDepths, every moved row named, codes(M)',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines(), S = E.S, op = S.op, nip = { kind: 'nipple', len_ft: 4 };
+      // the model additions (D-t): defaults, a record written before plan v2 reads without a repair, a wrong value is reported
+      const B = plain(S.blank());
+      assert.strictEqual(B.surface, null); assert.strictEqual(B.asmNext, 1); assert.deepStrictEqual([B.view.keep, B.view.numbers, B.view.tvd], [true, true, false]);
+      const old = plain(FX.FIX.wellA); delete old.surface; delete old.asmNext; delete old.view.keep; delete old.view.numbers; delete old.view.tvd;
+      const on = plain(S.normalize(old));
+      assert.deepStrictEqual(on.fixes, [], 'an older record: no repair'); assert.strictEqual(canon(on.M), canon(FX.FIX.wellA), 'and the defaults are the fixed well\'s'); assert.ok(S.validate(old).ok);
+      const fixOf = (patch) => { const m = plain(FX.FIX.wellA); Object.assign(m, patch.top || {}); Object.assign(m.view, patch.view || {}); return plain(S.normalize(m)); };
+      [[{ top: { surface: 'x' } }, 'BAD_KIND', null], [{ top: { surface: { kind: 'rig' } } }, 'BAD_KIND', 'tree'], [{ top: { surface: { kind: 'bop', rating_psi: -5 } } }, 'BAD_LEN', 'bop'],
+        [{ top: { asmNext: 0 } }, 'BAD_KIND', null], [{ top: { asmNext: 2.5 } }, 'BAD_KIND', null], [{ view: { keep: 'yes' } }, 'BAD_KIND', null]].forEach(([p, code, kind]) => {
+        const n = fixOf(p); assert.deepStrictEqual(n.fixes.map((f) => f.code), [code], JSON.stringify(p));
+        if (p.top && 'surface' in p.top) assert.strictEqual(n.M.surface ? n.M.surface.kind : null, kind, JSON.stringify(p) + ': the surface kind');
+        isNormal(assert, E, n.M, JSON.stringify(p));
+      });
+      const good = fixOf({ top: { surface: { kind: 'flowhead', size: '3-1/16"', rating_psi: 10000, note: 'test' }, asmNext: 7 } });
+      assert.deepStrictEqual(good.fixes, []); assert.deepStrictEqual(good.M.surface, { kind: 'flowhead', size: '3-1/16"', rating_psi: 10000, note: 'test' }); assert.strictEqual(good.M.asmNext, 7);
+      assert.deepStrictEqual(Object.keys(good.M.surface), FX.SHAPE.surface); assert.deepStrictEqual(Object.keys(good.M.view), FX.SHAPE.view);
+      // the mode: opts.mode, else view.keep (D-r)
+      const P1 = baseModel(E, 'P1'), tally = freeze(plain(op.setView(P1, { keep: false }).M));
+      let r = plain(op.placeAt(tally, 's1', nip, 1010)); assert.deepStrictEqual(lens(r.M), [1000, 10, 4, 490], 'view.keep false = push'); assert.deepStrictEqual(codes(r.notes), ['PUSHED']);
+      r = plain(op.placeAt(tally, 's1', nip, 1010, { mode: 'fit' })); assert.deepStrictEqual(lens(r.M), [1000, 10, 4, 486], 'opts.mode wins');
+      r = plain(op.deleteRows(tally, 's1', ['r3'])); assert.deepStrictEqual(lens(r.M), [1490], 'deleteRows follows view.keep');
+      r = plain(op.deleteRows(freeze(P1), 's1', ['r3'], { mode: 'push', keepDepths: true })); assert.deepStrictEqual(lens(r.M), [1490], 'mode before keepDepths');
+      r = plain(op.updateRow(tally, 's1', 'r3', { len_ft: 14 })); assert.deepStrictEqual(lens(r.M), [1000, 14, 490]);
+      r = plain(op.moveTo(tally, 's1', 'r3', 400)); assert.deepStrictEqual(lens(r.M), [400, 10, 1090], 'a move keeps the depths in tally mode too');
+      // every moved row is named, in notes under 300 characters (D-p): 150 tools below the change, no free run to give
+      const many = plain(S.blank()), rows = [{ id: 'r2', kind: 'tubing', name: 'Tubing', len_ft: 100, od_in: 3.5, jt_ft: 30, count: 3 }];
+      for (let i = 0; i < 150; i++) rows.push({ id: 'r' + (i + 3), kind: i % 2 ? 'nipple' : 'sleeve', name: i % 2 ? 'Landing nipple ' + i : 'Sliding sleeve ' + i, len_ft: 4 });
+      many.strings.push({ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: Object.assign({}, FX.PLACE.PIPE), hole_in: null, toc_ft: null, rows }); many.next = 200; freeze(many);
+      r = plain(op.placeAt(many, 's1', nip, 100));
+      const pushed = r.notes.filter((n) => n.code === 'PUSHED'), named = new Set();
+      assert.ok(pushed.length > 1, 'a long list goes on in more notes (' + pushed.length + ')');
+      pushed.forEach((n) => { plainText(assert, n.text, 'PUSHED'); assert.strictEqual(n.by_ft, 4); n.ids.forEach((id) => { named.add(id); assert.ok(n.text.indexOf(rowsOf(r.M).filter((x) => x.id === id)[0].name + ' (row ') !== -1, id + ' is named in the text of its note'); }); });
+      assert.strictEqual(named.size, 150, 'every one of the 150 rows is named');
+      // codes(M) (D-u): the catalogue abbr, else the initials of the entry name; an ordinal per code within the string
+      const A = well('wellA');
+      let C = plain(S.codes(A));
+      assert.deepStrictEqual(Object.keys(C).sort(), A.strings.reduce((a, s) => a.concat(s.rows.map((x) => x.id)), []).sort(), 'a code for every row');
+      assert.deepStrictEqual(['r12', 'r13', 'r14', 'r17', 'r19', 'r21', 'r6', 'r7', 'r9', 'r11'].map((id) => C[id]), ['T1', 'SVTR1', 'T2', 'PP1', 'LN1', 'WEG1', 'C1', 'C1', 'FS1', 'FS1'],
+        'initials of the entry names while the wave-0 catalogue has no abbreviations; each string counts from 1');
+      A.strings.forEach((s) => { const cs = s.rows.map((x) => C[x.id]); assert.strictEqual(new Set(cs).size, cs.length, s.id + ': unique within the string'); });
+      const E2 = engines(); E2.L.ENTRIES.packer.abbr = 'PKR'; E2.L.ENTRIES.tubing.abbr = 'TBG'; E2.L.ENTRIES.sleeve.abbr = 'PKR'; E2.L.ENTRIES.nipple.abbr = 'X2';
+      C = plain(E2.S.codes(A));
+      assert.deepStrictEqual(['r12', 'r14', 'r16', 'r18', 'r15', 'r17', 'r19'].map((id) => C[id]), ['TBG1', 'TBG2', 'TBG3', 'TBG4', 'PKR1', 'PKR2', 'X2-1'],
+        'an abbreviation is used; two entries with one abbreviation share its count; a hyphen after a final digit');
+      const g = plain(op.appendRow(freeze(baseModel(E, 'P1')), 's1', { kind: 'gizmo', len_ft: 3 }).M);
+      assert.strictEqual(S.codes(g)[g.strings[0].rows[3].id], 'G1', 'an unknown kind: the initials of the kind');
+      const bare = engines({ files: ['49-calc-schem-model.js'] });
+      assert.deepStrictEqual(['r12', 'r17'].map((id) => bare.S.codes(A)[id]), ['T1', 'P1'], 'without the catalogue: the initials of the kind');
+      [null, undefined, 5, {}, { strings: 'x' }, { strings: [{ rows: [null, 7, { id: 5 }] }] }].forEach((m) => assert.deepStrictEqual(plain(S.codes(m)), {}, 'codes of ' + JSON.stringify(m)));
       assert.deepStrictEqual(errors(E), [], 'no console error');
     },
   },

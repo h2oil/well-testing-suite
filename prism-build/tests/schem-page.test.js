@@ -32,6 +32,9 @@
 //        Undo puts back exactly a stored text this version could not read, the report (Summary line first = Quick Report key line,
 //        formation tops, weights with two decimals, a tally block per string, placeholder lengths as numbers, Checks without a ✓,
 //        figure at most 680 px high at its own size), the iOS rule for the menu buttons
+//   SP17 plan v2 Keep depths (schem-3): the toolbar toggle (aria-pressed from view.keep, one undo step, disabled while nothing is drawn,
+//        no record for it), typed commands / the row panel / dropAt in the model's mode (an explicit dropAt mode wins), every moved row
+//        named in the preview and in the message (more than three note lines), asked and achieved depths in the message
 'use strict';
 
 const fs = require('fs');
@@ -823,7 +826,9 @@ module.exports = [
         assert.ok(copy && copy !== pk && S.find(P(app).model(), copy).obj.kind === 'packer', 'the copy is selected');
         const bot = botOf(W, P(app).model(), sid);
         app.click(app.find('#wsb_side [data-act="rowdel"]')); app.flush(10);
-        assert.ok(!S.find(P(app).model(), copy) && Math.abs(botOf(W, P(app).model(), sid) - (bot - 2 / FT)) <= 1e-9, 'Delete closes the gap');
+        // (schem-3, 2026-12-21: plan v2 Keep depths, on by default — a pipe run takes up the deleted copy's length, so the bottom stays;
+        // the tally-mode delete, where the rows below move up, is SP17)
+        assert.ok(!S.find(P(app).model(), copy) && Math.abs(botOf(W, P(app).model(), sid) - bot) <= 1e-9, 'Delete: a pipe run takes up the gap (Keep depths)');
         P(app).select([pk]); app.flush(10);
         app.input(f('moveto'), '2000', { change: false }); app.key(f('moveto'), 'Enter'); app.flush(10);
         assert.strictEqual(topOf(W, P(app).model(), pk), 2000 / FT, 'Move to depth: 2000 m');
@@ -893,8 +898,10 @@ module.exports = [
       const css = app.el('wsb_css').textContent;
       assert.ok(app.el('wsb_cmd_on').classList.contains('wsb-cmd-on') && /\.wsb-cmd-on\{/.test(css) && !/#wsb_root \.wsb-on\{/.test(css), 'the command line class');
       // the typed change: the message is the full first line (the undo label may be cut); Undo adds no second full stop
+      // (schem-3, 2026-12-21: the delete line no longer says that the rows below move up — with Keep depths on they keep their depths;
+      // what moved, if anything, is named by the engine's notes on the lines after it)
       type(app, 'delete row 4'); enter(app);
-      assert.ok(/^Delete row 4 \(Sliding sleeve\) of Tubing; the rows below move up\./.test(app.el('wsb_msg').textContent), 'the full first line: ' + app.el('wsb_msg').textContent);
+      assert.ok(/^Delete row 4 \(Sliding sleeve\) of Tubing\./.test(app.el('wsb_msg').textContent), 'the full first line: ' + app.el('wsb_msg').textContent);
       P(app).undo(); app.flush(10);
       assert.ok(!/\.\.|\u2026\./.test(app.el('wsb_msg').textContent) && /^Undone: /.test(app.el('wsb_msg').textContent), 'no doubled full stop: ' + app.el('wsb_msg').textContent);
       // the File menu; New asks for a second press, any other click takes the question back; the second press clears, Undo brings it back
@@ -942,6 +949,83 @@ module.exports = [
       // the iOS rule for the menu buttons (a summary is not a button)
       const ios = fs.readFileSync(path.join(REPO, 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8');
       assert.ok(/html\.ios-app #wsb_root \.wsb-menu > summary \{ min-height: 44px;/.test(ios), 'the iOS 44 pt menu rule');
+      noErrors(app, assert);
+    },
+  },
+  {
+    name: 'SP17 plan v2 Keep depths (schem-3): the toolbar toggle (aria-pressed, one undo step, disabled with nothing drawn); every entry in its mode; every moved row named in the message and the preview; asked and achieved depths',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, S = W.WTS_schem;
+      open(app);
+      const kb = () => app.find('#wsb_tb [data-act="keep"]'), msg = () => app.el('wsb_msg').textContent;
+      const tops = (M) => { const s = tubing(M), d = S.depths(M).byString[s.id], o = {}; s.rows.forEach((r, i) => { o[r.id] = d.rows[i].top; }); return o; };
+      // named every row from index i0 on, as "Name (row k)", in a text
+      const namedFrom = (t, M, i0) => Array.from(tubing(M).rows).slice(i0).filter((r, k) => t.indexOf(r.name + ' (row ' + (i0 + k + 1) + ')') === -1).map((r) => r.id);
+      assert.ok(kb() && kb().getAttribute('aria-label') === 'Keep depths' && /Keep/.test(kb().textContent), 'the toggle and its name');
+      assert.strictEqual(kb().getAttribute('aria-pressed'), 'true', 'on by default');
+      assert.strictEqual(kb().getAttribute('aria-disabled'), 'true', 'nothing drawn: disabled');
+      app.click(kb()); app.flush(1200);
+      assert.strictEqual(stored(app), null, 'a click with nothing drawn makes no record');
+      sample(app, 'a1');
+      assert.ok(kb().getAttribute('aria-disabled') === 'false' && kb().getAttribute('aria-pressed') === 'true', 'enabled and on with a drawing');
+      // on: a nipple typed inside the long tubing run (316 to 7,440 ft) — the run's lower part gives its length, no row moves
+      let M0 = P(app).model(), sid = tubing(M0).id, t0 = tops(M0), bot0 = botOf(W, M0, sid);
+      type(app, 'landing nipple at 4000 ft'); enter(app);
+      let M1 = P(app).model(), t1 = tops(M1);
+      assert.ok(Math.abs(botOf(W, M1, sid) - bot0) <= 1e-9, 'Keep depths: the bottom stays');
+      assert.deepStrictEqual(Object.keys(t0).filter((id) => Math.abs(t1[id] - t0[id]) > 1e-9), [], 'every row keeps its depth');
+      assert.ok(app.findAll('#wsb_msg .wsb-msg-n').length >= 1 && /\(row \d+\)/.test(msg()), 'the giving run is named: ' + msg());
+      // off: one undo step, pressed false, the stored model's view.keep
+      const u = P(app).state().undo;
+      app.click(kb()); app.flush(10);
+      assert.strictEqual(kb().getAttribute('aria-pressed'), 'false', 'off');
+      assert.strictEqual(JSON.parse(stored(app)).view.keep, false, 'view.keep stored');
+      assert.strictEqual(P(app).state().undo, u + 1, 'one undo step');
+      assert.ok(/^Keep depths is off/.test(msg()), msg());
+      P(app).undo(); app.flush(10);
+      assert.ok(kb().getAttribute('aria-pressed') === 'true' && JSON.parse(stored(app)).view.keep === true, 'Undo turns it back on');
+      P(app).redo(); app.flush(10);
+      assert.strictEqual(kb().getAttribute('aria-pressed'), 'false', 'Redo turns it off again');
+      // off: a typed nipple pushes the rows below; the preview and then the message name every one of them
+      M0 = P(app).model(); bot0 = botOf(W, M0, sid);
+      type(app, 'landing nipple at 5000 ft');
+      const R = P(app).run('landing nipple at 5000 ft');          // the same dry run as the typed one, for its model
+      assert.ok(R.ok && R.M2, 'a dry run');
+      const i0 = tubing(R.M2).rows.findIndex((r) => r.kind === 'nipple' && Math.abs(tops(R.M2)[r.id] - 5000) <= 1e-9);
+      assert.ok(i0 > 0 && tubing(R.M2).rows.length - i0 - 1 >= 6, 'the nipple at 5000 ft with rows below it');
+      assert.deepStrictEqual(namedFrom(app.el('wsb_cmd_pv').textContent, R.M2, i0 + 1), [], 'the preview names every row that moves: ' + app.el('wsb_cmd_pv').textContent);
+      enter(app);
+      M1 = P(app).model();
+      assert.ok(Math.abs(botOf(W, M1, sid) - (bot0 + tubing(M1).rows[i0].len_ft)) <= 1e-9, 'tally: the bottom moved by the nipple');
+      assert.deepStrictEqual(namedFrom(msg(), M1, i0 + 1), [], 'the message names every row that moved: ' + msg());
+      // the row panel and dropAt follow the setting; an explicit mode wins
+      P(app).select([rowOf(M1, 'sleeve').id]); app.flush(10);
+      const b1 = botOf(W, M1, sid), len = rowOf(M1, 'sleeve').len_ft;
+      app.click(app.find('#wsb_side [data-act="rowdel"]')); app.flush(10);
+      assert.ok(Math.abs(botOf(W, P(app).model(), sid) - (b1 - len)) <= 1e-9, 'tally: Delete moves the rows below up');
+      let b2 = botOf(W, P(app).model(), sid);
+      P(app).dropAt({ kind: 'nipple' }, 2000); app.flush(10);
+      assert.ok(botOf(W, P(app).model(), sid) > b2 + 1e-6, 'dropAt in tally mode pushes');
+      b2 = botOf(W, P(app).model(), sid);
+      P(app).dropAt({ kind: 'nipple' }, 3000, { mode: 'fit' }); app.flush(10);
+      assert.ok(Math.abs(botOf(W, P(app).model(), sid) - b2) <= 1e-9, 'an explicit mode wins');
+      // a string of 60 tools with no free run below: more notes than the wave-0 page showed (three), every tool named
+      const big = S.blank(), rows = [{ id: 'r2', kind: 'tubing', name: 'Tubing', len_ft: 100, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: 'L80', jt_ft: 30, count: 3 }];
+      for (let i = 0; i < 60; i++) rows.push({ id: 'r' + (i + 3), kind: 'nipple', name: 'Landing nipple ' + (i + 1), len_ft: 2 });
+      big.strings.push({ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: Object.assign({}, FX.PLACE.PIPE), hole_in: null, toc_ft: null, rows }); big.next = 100;
+      P(app).load(big, 'test'); app.flush(10);
+      assert.strictEqual(kb().getAttribute('aria-pressed'), 'true', 'a loaded model without view.keep: on');
+      type(app, 'production packer at 100 ft');
+      const R2 = P(app).run('production packer at 100 ft');
+      assert.deepStrictEqual(namedFrom(app.el('wsb_cmd_pv').textContent, R2.M2, 2), [], 'the preview names all 60');
+      enter(app);
+      assert.ok(app.findAll('#wsb_msg .wsb-msg-n').length > 3, 'more than three note lines');
+      assert.deepStrictEqual(namedFrom(msg(), P(app).model(), 2), [], 'the message names all 60');
+      assert.ok(P(app).state().message.text.length > 600, 'state().message carries the whole text');
+      // asked and achieved: a depth inside a tool is said with both depths
+      type(app, 'landing nipple at 101 ft'); enter(app);
+      assert.ok(/101\.00 ft/.test(msg()) && /(102|10[0-9])\.00 ft/.test(msg().replace(/101\.00 ft/g, '')), 'both depths: ' + msg());
       noErrors(app, assert);
     },
   },

@@ -5,38 +5,41 @@
 // pipe sizes are rows of WTS_tubulars (plan D7). No expected value in this file was copied from engine output.
 //
 // What is pinned and what is not:
-//   - codes, op names, keys, depths, row lists and note codes are pinned;
+//   - codes, op names, keys, depths, row lists and note codes are pinned; the rows each TOOK / SLID / PUSHED note names are pinned;
 //   - message and preview WORDING is never pinned (only the kind of a preview line and its code);
 //   - the catalogue grows in wave 1, so passing PHRASES use the full names of the twelve wave-0 entries (or "packer", the plan's own
 //     example) and candidate lists are "include", never "equal"; short forms (pkr, ssd, weg …) are not frozen here;
 //   - note codes are compared as SETS (their order is not part of the contract).
 //
 // Decisions taken at Wave 0 where the plan is silent (each is also in the Wave-0 report as an open question for the lead):
-//   D-a  PUSHED (section 4.3 rules 3 to 6) is emitted exactly when the string bottom ends deeper than before, also when no row
-//        sits below the item (an insert at the exact string bottom says PUSHED: rule 5, "otherwise PUSHED"). Rule 2 says EXTENDED only.
-//        Wave-0 review: every other operation that moves rows it was not asked to move (setBottom, deleteRows, updateRow, moveTo,
-//        moveBy, duplicate, insertRow, addJoints, insertAssembly) says so in ONE PUSHED note that names the moved tools and their new
-//        depths, up or down (PL-38, PL-39); moveTo also says PUSHED when the string bottom ends deeper. Rows that only merged are not
-//        counted (PL-45).
-//   D-b  Rule 2: the LAST ROW must be a pipe run without measured joints to be lengthened; a string that ends with a tool or a
-//        measured run, or has no rows, gets a new run of S.pipe from its bottom down to md.
+//   D-a  (schem-3, plan v2) PUSHED and SLID name the rows that moved without being asked, found by comparing every row with where it was
+//        before the operation (a row that only changed length — it gave length, took up length or merged — did not move): PUSHED = the
+//        trailing block of rows that moved by the same amount as the string bottom (in mode push: every row that moved), SLID = every
+//        other row that moved (the rows between the change and the run that gave or took up the length; the rows a moveBy passes).
+//        When the string bottom moved without being asked and no row is named, one PUSHED note with ids [] says so (an insert at the
+//        exact string bottom, a deleted last run, a run that merged after it was pushed). Rule 2 says EXTENDED only; setBottom moves the
+//        bottom as asked and PUSHED names the rows below the run it changed. Rows that only merged are not counted.
+//   D-b  Rule 2: the LAST ROW must be a pipe run without measured joints and of S.pipe's spec (plan v2: kind, OD, ID, weight, grade,
+//        connection, joint length; blank = blank) to be lengthened; a string that ends with a tool, a measured run or a run of another
+//        size (a tapered string, PL-64), or has no rows, gets a new run of S.pipe from its bottom down to md.
 //   D-c  "usable S.pipe" = S.pipe.kind is a catalogue entry with pipe:true. Its OD / ID / weight may be blank (plan D7: a size is
 //        never invented; "tubing to 3000 m" with no size gives a run of blank size).
 //   D-d  SNAPPED (rule 4) is emitted only when the landed depth differs from the asked depth by more than EPS (not pinned below).
 //   D-e  Rule 8 merges two adjacent unmeasured pipe runs only when they are equal in every field except id, len_ft and count
 //        (the plan's spec fields and also name, grp, note …), so a merge never loses information.
-//   D-f  moveTo / deleteRows {keepDepths:true}: the freed length goes to the adjacent pipe run without measured joints BELOW the
-//        removed row, else to the one ABOVE (pinned: PL-31, PL-32, PL-44). With no adjacent one: the nearest such run below (the rows
-//        in between move up, PUSHED); never a run further above (the lead's wave-0 decision); with none below the gap closes, so no
-//        row above the gap ever moves (PL-46).
-//   D-g  setBottom moves the string bottom to md by lengthening or trimming the last pipe run of the string; rows below that run
-//        (a bottom assembly) keep their lengths and move with it, named in a PUSHED note (PL-38, PL-39). Lengthening a string whose
-//        last pipe run is measured, or that has no pipe run, adds a new run of S.pipe after its last pipe run (at the end when there
-//        is none).
+//   D-f  (plan v2 section 17) Freed length (a delete, a shorter row; mode fit): the free pipe run directly BELOW the gap, else directly
+//        ABOVE it (nothing else moves), else the nearest free run below (the rows between slide up, SLID), else the rows below move up
+//        (PUSHED). Never a run further above (PL-47, PL-48, PL-49). For an edited row the gap is under it: the run above it is never
+//        "directly above the gap" (PL-88). deleteRows takes each block of neighbouring rows as one gap, the lowest block first (PL-71).
+//   D-g  (plan v2 section 17) setBottom lengthens or shortens the LAST free pipe run; the rows below it move with the bottom (PUSHED).
+//        A run that would become shorter than EPS gives WOULD_CUT, whose rows = the rows down to that run that lie wholly below E (= md
+//        less the length of the rows below the run) or that straddle E and are not a free run (PL-36, PL-37, PL-40). Without a free run:
+//        lengthening adds a run of S.pipe after the last pipe run (at the end when there is none; PL-43, an empty string), shortening is
+//        WOULD_CUT with the same rule (PL-42; measured joints never give length).
 //   D-h  ids: one counter M.next for every kind of item; prefixes in SHAPE.idPrefix (the plan lists 'k1' without saying whether it
 //        is a plug or a mark: plug = k, mark = m).
-//   D-i  A device write that fails has no code in the plan's error list: store.write answers STORAGE (STORE.errors). LOCKED is
-//        also answered when the stored record was written by a newer model version (it is never overwritten).
+//   D-i  A device write that fails answers STORAGE (now also in CODES.opErrors, plan v2). LOCKED is also answered when the stored record
+//        was written by a newer model version (it is never overwritten).
 //   D-j  stats (first six, wave 0): td = the deeper of openHole.td_ft and deepestShoe (null when neither exists);
 //        deepestShoe = deepest bottom of a role 'casing' string (null when none); stringBot = deepest bottom of a role 'tubing'
 //        string (null when none); tools = rows of every string whose catalogue entry is not pipe:true; lines = M.lines.length;
@@ -46,7 +49,7 @@
 //        the weight is unambiguous, else the OD only).
 // Added at the wave-0 review (2026-12-21; schem-2):
 //   D-l  A line is never lost without a word: a line that ended on a pipe run which merged into the run above ends on that run; a
-//        line whose end row (or string) is gone is removed and named in a LINE_REMOVED note (a code added after the plan's seven).
+//        line whose end row (or string) is gone is removed and named in a LINE_REMOVED note (a code added after the plan's nine).
 //   D-m  Limits (2,000 rows a string, 40 strings, 500 items a list, 2,000 measured joints, 60 notes): an operation that would pass
 //        one is refused with TOO_BIG; normalize reports a cut as a TOO_BIG fix and store.read() answers null for a record it would
 //        have to cut (plan D3: refused, never truncated).
@@ -58,18 +61,41 @@
 //        together becomes "Name ×n", then the least important labels give way to one count line. Below o.width 480 px the narrow
 //        layout (thin ruler and rock strip, no shoe column: the shoes are named in the label column); from 280 px the SVG is never
 //        wider than o.width (DR11).
+// Added at the plan-v2 amendment (2026-12-21; schem-3, plan section 17):
+//   D-p  A note is {code, text, ids, by_ft} with the keys of SHAPE.noteKeys for its code; ids are row ids of the RESULT (a row that
+//        merged is named by the run it merged into; a row that is gone is not named); by_ft: TOOK = the change of that run's length
+//        (negative: it gave), SLID / PUSHED = the move of the rows named (positive = down), EXTENDED = the length added, SNAPPED /
+//        OCCUPIED = achieved depth − asked depth (both depths are also in the text; ids = the placed row). One TOOK note per run, one
+//        SLID / PUSHED note per distance (split into several notes when the names do not fit in 300 characters: every row is named).
+//   D-q  TOOK (mode fit) names a free pipe run shortened to make room for rows added or lengthened above it — also the lower part of a
+//        split run when it is longer than the item (it gives and stays: PL-09). Not named: a lower part used up or removed (the SPLIT
+//        note says so: PL-11, PL-12), a run that merged with a row the operation put in (the placed pipe and the giver became one run:
+//        PL-29, PL-81), and the run that takes up a removed length (removal branches 1–2 move nothing and say nothing: PL-44, PL-47).
+//   D-r  The mode of an operation: opts.mode 'fit' | 'push', else M.view.keep (true = fit, the default). deleteRows also reads
+//        {keepDepths: true | false} as fit | push (PL-68, PL-69). moveTo is deleteRows (fit) then placeAt (fit) whatever the mode
+//        (PL-66); moveBy and setBottom do not depend on it.
+//   D-s  updateRow changes the length with len_ft, count (count × joint length) and lens_ft (their sum): the difference follows the
+//        rule (PL-83 … PL-91, PL-93). A new jt_ft re-derives the count and keeps the length (PL-92).
+//   D-t  Model additions (plan v2): surface (null), view.keep (true), view.numbers (true), view.tvd (false), asmNext (1). A record
+//        without them reads with these defaults and no repair is reported; a value of the wrong type is reported and replaced.
+//   D-u  codes(M) (plan v2 section 4.2; built at the amendment, listed in the wave-1 API): the catalogue entry's abbr, else the initials
+//        of the entry name (else of the kind), + an ordinal that counts per code within the string (two entries with the same
+//        abbreviation share the count); a hyphen before the ordinal when the abbreviation ends in a digit. Unique within a string;
+//        another string counts from 1 again.
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'schem-2',
+  VERSION: 'schem-3',
 
-  // ── codes (plan sections 4.2, 8 and the checks of 49-calc-schem-checks.js) ──
+  // ── codes (plan sections 4.2, 8, 14 and 17) ──
   CODES: {
-    opErrors: ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED'],
-    opNotes: ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN', 'LINE_REMOVED'],   // LINE_REMOVED: D-l (wave-0 review)
+    opErrors: ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED', 'STORAGE'],
+    opNotes: ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN', 'TOOK', 'SLID', 'LINE_REMOVED'],   // LINE_REMOVED: D-l (wave-0 review)
     cmdErrors: ['EMPTY', 'UNKNOWN_VERB', 'UNKNOWN_ITEM', 'AMBIGUOUS', 'NO_DEPTH', 'BAD_NUMBER', 'BAD_UNIT', 'NO_TARGET', 'TVD_NO_SURVEY', 'OUT_OF_RANGE'],
-    checks: ['XOVER_MISSING', 'CONN_MISMATCH', 'TOO_WIDE', 'NOT_IN_CASING', 'BELOW_TD', 'STRING_BELOW_SHOE', 'ROW_NO_SIZE', 'ROW_NO_LEN', 'LEN_NOMINAL',
-      'LINE_NO_FEED', 'FEED_NOT_SET', 'VALVE_NO_LINE', 'NIPPLE_ORDER', 'CASING_ORDER', 'HOLE_TOO_SMALL', 'CASING_TOO_BIG', 'TOC_BAD', 'LINER_LAP',
-      'PERF_NOT_CASED', 'PERF_ORPHAN', 'DUAL_STAGGER', 'DUAL_FIT', 'REF_MISSING', 'INFO_MISSING']
+    // the checks of 49-calc-schem-checks.js (wave 1, lane L1) in the order of plan section 14, then ROLE_MISMATCH (section 17, a note)
+    checks: ['XOVER_MISSING', 'CONN_MISMATCH', 'TOO_WIDE', 'NOT_IN_CASING', 'OPENHOLE_IN_CASING', 'BELOW_TD', 'BELOW_PBTD', 'STRING_BELOW_SHOE', 'IN_PERFS',
+      'ROW_NO_SIZE', 'ROW_NO_LEN', 'LEN_NOMINAL', 'LINE_NO_FEED', 'FEED_NOT_SET', 'VALVE_NO_LINE', 'NIPPLE_ORDER', 'HANGER_NOT_TOP', 'END_NOT_LAST', 'FLOAT_POS',
+      'CASING_ORDER', 'HOLE_TOO_SMALL', 'CASING_TOO_BIG', 'TOC_BAD', 'LINER_LAP', 'PERF_NOT_CASED', 'PERF_ORPHAN', 'DUAL_STAGGER', 'DUAL_FIT', 'DUAL_LAND',
+      'SERIAL_DUP', 'REF_MISSING', 'INFO_MISSING', 'ROLE_MISMATCH']
   },
   // store (plan D3 / D4; D-i above): one well-scoped key, one writer, one event on document
   STORE: { KEY: 'wts_schematic', CAP_BYTES: 400000, EVENT: 'wts:schematic-changed', errors: ['TOO_BIG', 'LOCKED', 'STORAGE'] },
@@ -87,11 +113,14 @@ module.exports = Object.freeze({
     'washpipe'],
   SYMBOLS_W0: ['pipe', 'pup', 'xover', 'packer', 'sssv', 'nipple', 'sleeve', 'guide', 'generic'],   // drawn natively at wave 0; every other key falls back to 'generic'
 
-  // ── public API by namespace. fn.w0 = built at wave 0 (schem-shapes.test checks them); fn.w1 = wave 1 or later. val = non-function members. ──
+  // ── public API by namespace. fn.w0 = built at wave 0 (schem-shapes.test checks them); fn.w1 = wave 1 or later (checked by the
+  //    integration test XS5, which the lead runs at the wave-1 merge). val = non-function members. Every name is listed once: a name
+  //    built at wave 0 stays in w0 (symbols, HELP). codes is built at the plan-v2 amendment and listed in w1 (the brief's list). ──
   // A namespace is checked only when its source file is on disk (the page file belongs to the page lane).
   API: {
     WTS_schem: { file: '49-calc-schem-model.js',
-      fn: { w0: ['blank', 'normalize', 'validate', 'clone', 'find', 'depths', 'at', 'casingAt', 'tally', 'stats'], w1: ['checks', 'applyFix'] },
+      fn: { w0: ['blank', 'normalize', 'validate', 'clone', 'find', 'depths', 'at', 'casingAt', 'tally', 'stats'],
+        w1: ['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'linePath', 'protectors'] },
       val: { w0: { VERSION: 'string', CAP_BYTES: 'number', EPS: 'number', FEATURES: 'object', op: 'object', store: 'object' }, w1: { rev: 'object', wp: 'object' } } },
     'WTS_schem.op': { file: '49-calc-schem-model.js',
       fn: { w0: ['placeAt', 'insertRow', 'appendRow', 'moveTo', 'moveBy', 'deleteRows', 'duplicate', 'updateRow', 'setBottom', 'addJoints', 'group', 'ungroup',
@@ -100,19 +129,19 @@ module.exports = Object.freeze({
         'setRef', 'setDoc', 'setView', 'setSheet', 'applyLayout', 'applyTemplate', 'insertAssembly'], w1: ['spaceOut'] },
       val: { w0: {}, w1: {} } },
     'WTS_schem.store': { file: '49-calc-schem-model.js', fn: { w0: ['read', 'write'], w1: [] }, val: { w0: { KEY: 'string' }, w1: {} } },
-    'WTS_schem.rev': { file: '49-calc-schem-checks.js', fn: { w0: [], w1: ['issue', 'diff', 'next'] }, val: { w0: {}, w1: {} } },
+    'WTS_schem.rev': { file: '49-calc-schem-checks.js', fn: { w0: [], w1: ['issue', 'diff', 'next', 'restore'] }, val: { w0: {}, w1: {} } },
     'WTS_schem.wp': { file: '49-calc-schem-checks.js', fn: { w0: [], w1: ['importFrom', 'exportTo'] }, val: { w0: {}, w1: {} } },
     WTS_schem_fmt: { file: '40-calc-schem-fmt.js',
       fn: { w0: ['metric', 'dc', 'esc', 'lab', 'dv', 'fromDisp', 'fmt', 'num', 'cellText', 'depth', 'len', 'dia', 'sizeName', 'parseSize', 'unitWord', 'qty'], w1: [] },
       val: { w0: { CATS: 'array' }, w1: {} } },
     WTS_schem_lib: { file: '40-calc-schem-lib.js',
-      fn: { w0: ['find', 'entry', 'byCat', 'search', 'pipeSpec', 'sizes'], w1: [] },
-      val: { w0: { CATS: 'array', ENTRIES: 'object', LAYOUTS: 'object', TEMPLATES: 'object', SAMPLES: 'object', ROCKS: 'array' }, w1: {} } },
+      fn: { w0: ['find', 'entry', 'byCat', 'search', 'pipeSpec', 'sizes'], w1: ['fits'] },
+      val: { w0: { CATS: 'array', ENTRIES: 'object', LAYOUTS: 'object', TEMPLATES: 'object', SAMPLES: 'object', ROCKS: 'array' }, w1: { userLib: 'object' } } },
     WTS_schem_draw: { file: '49-calc-schem-draw.js',
-      fn: { w0: ['map', 'radial', 'layout', 'svg', 'symbol'], w1: [] },
-      val: { w0: { SYMBOL_KEYS: 'array', symbols: 'object' }, w1: {} } },
+      fn: { w0: ['map', 'radial', 'layout', 'svg', 'symbol'], w1: ['probe', 'legend', 'gallery'] },
+      val: { w0: { SYMBOL_KEYS: 'array', symbols: 'object' }, w1: { symbolInfo: 'object', prim: 'object' } } },
     WTS_schem_cmd: { file: '49-calc-schem-cmd.js',
-      fn: { w0: ['parse', 'plan'], w1: [] },
+      fn: { w0: ['parse', 'plan'], w1: ['describe', 'complete', 'readTable', 'readTops', 'readJoints'] },
       val: { w0: { EXAMPLES: 'array', HELP: 'array' }, w1: {} } },
     // plan section 9 — the page lane's namespace (names as the plan lists them). dropAt serves drag and drop and the library click
     // (wave 2 lanes); the wave-0 shell may already have it.
@@ -137,7 +166,7 @@ module.exports = Object.freeze({
 
   // ── shapes (plan section 4.1) ──
   SHAPE: {
-    model: ['v', 'next', 'ref', 'strings', 'openHole', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'doc', 'sheet', 'view', 'revs', 'asm', 'ignore'],
+    model: ['v', 'next', 'ref', 'strings', 'openHole', 'surface', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'doc', 'sheet', 'view', 'revs', 'asm', 'asmNext', 'ignore'],
     ref: ['datum', 'name', 'elev_ft', 'gl_ft', 'water_ft', 'offshore'],
     string: ['id', 'role', 'kind', 'name', 'top_ft', 'pipe', 'hole_in', 'toc_ft', 'rows'],          // every key always present; hole_in / toc_ft null on role 'tubing'
     pipe: ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'],                            // every key always present; numbers null and texts '' when blank
@@ -145,6 +174,7 @@ module.exports = Object.freeze({
     rowOptional: ['od_in', 'id_in', 'jt_ft', 'count', 'lens_ft', 'wt_ppf', 'grade', 'conn', 'topEnd', 'botEnd', 'rating_psi', 'sealBore_in', 'material', 'equip',
       'partNo', 'serial', 'pen', 'opts', 'state', 'label', 'note', 'grp', 'barrier', 'lenNom'],      // each omitted when empty
     openHole: ['dia_in', 'td_ft'],
+    surface: ['kind', 'size', 'rating_psi', 'note'],                                                 // M.surface is null or this object (plan v2, D-t)
     perf: ['id', 'top_ft', 'bot_ft', 'spf', 'phase', 'status', 'name'],
     plug: ['id', 'kind', 'top_ft', 'bot_ft', 'name', 'note'],
     form: ['id', 'name', 'top_ft', 'bot_ft', 'rock'],
@@ -153,7 +183,7 @@ module.exports = Object.freeze({
     doc: ['title', 'no', 'by', 'chk', 'app', 'status', 'notes'],
     sheet: ['paper', 'land', 'parts'],
     sheetParts: ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'],
-    view: ['labels', 'line2', 'shoes', 'marks', 'rock', 'scale', 'barriers', 'theme'],
+    view: ['labels', 'line2', 'shoes', 'marks', 'rock', 'scale', 'barriers', 'theme', 'keep', 'numbers', 'tvd'],
     idPrefix: { string: 's', row: 'r', perf: 'p', plug: 'k', form: 'f', mark: 'm', line: 'l', group: 'g', asm: 'a' },
     enums: {
       datum: ['RKB', 'KB', 'DF', 'GL', 'MSL'], role: ['casing', 'tubing'],
@@ -161,16 +191,22 @@ module.exports = Object.freeze({
       perfStatus: ['open', 'squeezed', 'planned'], plugKinds: ['bridge', 'cement', 'retainer', 'sand', 'pbtd', 'fish'],
       lineKinds: ['hyd', 'elec', 'fibre', 'chem'], lineSide: ['L', 'R'], lineClamp: ['cross', 'mid', 'both', 'none'],
       paper: ['A4', 'A3', 'Letter', 'Tabloid'], labels: ['tools', 'all', 'off'], line2: ['md', 'size', 'tvd', 'len', 'rating', 'none'],
-      scale: ['fit', 'true'], theme: ['auto', 'dark', 'paper'], barrier: ['', 'P', 'S'], placeMode: ['fit', 'push']
+      scale: ['fit', 'true'], theme: ['auto', 'dark', 'paper'], barrier: ['', 'P', 'S'], placeMode: ['fit', 'push'], surfaceKind: ['tree', 'flowhead', 'bop', 'subsea']
     },
     defaults: {
       ref: { datum: 'RKB', name: '', elev_ft: null, gl_ft: null, water_ft: null, offshore: false },
       doc: { title: '', no: '', by: '', chk: '', app: '', status: '', notes: [] },
       sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto' }
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false },
+      surface: null, asmNext: 1
     },
+    // catalogue entry (plan section 5): every entry carries entry, an entry may carry entryOptional (wave 1: lane L2 adds abbr to all)
+    entry: ['key', 'cat', 'name', 'abbr', 'syn', 'sym', 'roles', 'fields'], entryOptional: ['pipe', 'role', 'len_ft', 'opts', 'endOfLine'],
     // results
-    opOk: ['ok', 'M', 'sel', 'notes'], opFail: ['ok', 'error'], error: ['code', 'text'], note: ['code', 'text'],
+    opOk: ['ok', 'M', 'sel', 'notes'], opFail: ['ok', 'error'], error: ['code', 'text'],
+    note: ['code', 'text', 'ids', 'by_ft'],                                                          // plan v2 section 4.2: code and text always, ids / by_ft where they apply
+    noteKeys: { EXTENDED: ['ids', 'by_ft'], PUSHED: ['ids', 'by_ft'], SNAPPED: ['ids', 'by_ft'], OCCUPIED: ['ids', 'by_ft'], SPLIT: ['ids'], MERGED: ['ids'],
+      NOMINAL_LEN: ['ids'], TOOK: ['ids', 'by_ft'], SLID: ['ids', 'by_ft'], LINE_REMOVED: [] },     // the keys after code and text, in this order (D-p)
     errorWouldCut: ['code', 'text', 'rows'],                                                         // WOULD_CUT also lists the ids of the rows in the way
     find: ['type', 'sid', 'i', 'obj'], findTypes: ['string', 'row', 'perf', 'plug', 'form', 'mark', 'line', 'asm'],
     depths: ['byString', 'td', 'deepestShoe', 'stringBot', 'order'], depthsString: ['top', 'bot', 'rows'],
@@ -178,6 +214,9 @@ module.exports = Object.freeze({
     at: ['i', 'id', 'top', 'bot', 'pipe', 'edge'],                                                   // a depth on a boundary answers the row BELOW it with edge 'top'; the string bottom answers the last row with edge 'bot'
     tally: ['n', 'id', 'kind', 'name', 'top', 'bot', 'len', 'od', 'id_in', 'cum', 'jointsText', 'grp', 'lenNom'],
     stats0: ['td', 'stringBot', 'deepestShoe', 'tools', 'lines', 'checksOpen'],
+    // wave 1 (lane L1): the full statistics of plan section 4.2 (checked by the integration test XS5)
+    stats: ['td', 'stringBot', 'deepestShoe', 'tools', 'lines', 'checksOpen', 'joints', 'pups', 'len_ft', 'wtAir_lb', 'wtBuoy_lb', 'minId', 'capTbg_bbl', 'capAnn_bbl',
+      'ratingMin', 'fit'], statsMinId: ['in', 'rowId'], statsRatingMin: ['psi', 'rowId'], statsFit: ['rowId', 'setId_in', 'aboveShoe_ft'],
     storeOk: ['ok', 'bytes'],
     map: ['yOf', 'mdOf', 'height', 'breaks'], mapBreak: ['md0', 'md1', 'y0', 'y1', 'short'], radial: ['rOf', 'width'],
     layout: ['map', 'radial', 'cols', 'width', 'height', 'items', 'labels'], layoutCols: ['ruler', 'rock', 'shoes', 'well', 'labels'],
@@ -227,6 +266,7 @@ module.exports = Object.freeze({
             { id: 'r21', kind: 'guide', name: 'Wireline entry guide', len_ft: 2, lenNom: true }] }
       ],
       openHole: { dia_in: 6, td_ft: 10400 },
+      surface: null,
       perfs: [{ id: 'p22', top_ft: 9850, bot_ft: 9910, spf: 6, phase: 60, status: 'open', name: 'Zone 1' }],
       plugs: [{ id: 'k23', kind: 'pbtd', top_ft: 10150, bot_ft: null, name: 'PBTD', note: '' }],
       forms: [{ id: 'f24', name: 'Cap shale', top_ft: 9400, bot_ft: null, rock: 'shale' }, { id: 'f25', name: 'Example sand', top_ft: 9820, bot_ft: null, rock: 'sand' }],
@@ -234,8 +274,8 @@ module.exports = Object.freeze({
       lines: [{ id: 'l27', kind: 'hyd', name: 'Control line', sid: 's5', toRow: 'r13', side: 'L', clamp: 'cross', ch: 1 }],
       doc: { title: 'Example well A-1', no: '', by: '', chk: '', app: '', status: '', notes: [] },
       sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto' },
-      revs: [], asm: [], ignore: []
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false },
+      revs: [], asm: [], asmNext: 1, ignore: []
     },
     wellB: {   // authored on round metres: every depth and length is <metres> / 0.3048
       v: 1, next: 27,
@@ -268,6 +308,7 @@ module.exports = Object.freeze({
             { id: 'r20', kind: 'guide', name: 'Wireline entry guide', len_ft: 0.5 / 0.3048, lenNom: true }] }
       ],
       openHole: null,
+      surface: null,
       perfs: [{ id: 'p21', top_ft: 3050 / 0.3048, bot_ft: 3080 / 0.3048, spf: null, phase: null, status: 'open', name: 'Zone 1' }],
       plugs: [{ id: 'k22', kind: 'pbtd', top_ft: 3170 / 0.3048, bot_ft: null, name: 'PBTD', note: '' }],
       forms: [{ id: 'f23', name: 'Cap shale', top_ft: 2950 / 0.3048, bot_ft: null, rock: 'shale' }, { id: 'f24', name: 'Example sand', top_ft: 3040 / 0.3048, bot_ft: null, rock: 'sand' }],
@@ -275,8 +316,8 @@ module.exports = Object.freeze({
       lines: [{ id: 'l26', kind: 'hyd', name: 'Control line', sid: 's5', toRow: 'r12', side: 'L', clamp: 'cross', ch: 1 }],
       doc: { title: 'Example well B-2', no: '', by: '', chk: '', app: '', status: '', notes: [] },
       sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto' },
-      revs: [], asm: [], ignore: []
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false },
+      revs: [], asm: [], asmNext: 1, ignore: []
     }
   },
 
@@ -302,11 +343,14 @@ module.exports = Object.freeze({
     casingAt: [[100, 's3'], [7650, 's3'], [7700, 's4'], [9000, 's4'], [10300, 'open'], [10500, null]]
   },
 
-  // ── placement (plan section 4.3) — written by hand from the rules, before the engine existed ──
+  // ── placement and length edits (plan v2 section 4.3, section 17) — written by hand from the rules, before the engine ran them ──
   // A case runs on a one-string model built from BASE (role 'tubing', id 's1', rows 'r2', 'r3', … in order, pipe = PIPE unless the base
-  // says pipe:null). rows: [kind, len_ft] or [kind, len_ft, [measured joint lengths]]. Expected rows are the WHOLE string after the call,
-  // top to bottom; a null length = "the catalogue's placeholder length, any value" (the string bottom `bot` still pins the total).
-  // item default length is explicit, so NOMINAL_LEN appears only where a case omits it. row = 0-based index into the base rows.
+  // says pipe:null). Base rows: [kind, len_ft] or [kind, len_ft, [measured joint lengths] | null, {field overrides}]. Expected rows are
+  // the WHOLE string after the call, top to bottom; a null length = "the catalogue's placeholder length, any value" (the string bottom
+  // `bot` still pins the total). The item length is explicit, so NOMINAL_LEN appears only where a case omits it.
+  // row / rowsDel / rowsDup / ref = 0-based indexes into the BASE rows; at = the insert position; mode 'fit' (Keep depths) | 'push'.
+  // took / slid / pushed = 0-based indexes into the EXPECTED rows: the union of the ids of every note with that code (D-p); given exactly
+  // when the code is in notes (pushed [] = only the string bottom moved). cut = the base rows a WOULD_CUT names, in order.
   PLACE: {
     PIPE: { kind: 'tubing', od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: 'L80', conn: '', jt_ft: 30 },
     BASE: {
@@ -318,13 +362,18 @@ module.exports = Object.freeze({
       P6: { top_ft: 0, rows: [['tubing', 1000], ['packer', 10], ['tubing', 3], ['guide', 2]] },               // a 3 ft pipe stub under the packer; bottom 1015
       P7: { top_ft: 0, rows: [['tubing', 100], ['packer', 10], ['nipple', 4], ['tubing', 86]] },              // two tools stacked; bottom 200
       P8: { top_ft: 5000, rows: [['tubing', 1000]] },                                                         // a string that starts at 5000; bottom 6000
-      P9: { top_ft: 0, rows: [['tubing', 61, [30, 31]]] }                                                     // a string that ends with a measured run; bottom 61
+      P9: { top_ft: 0, rows: [['tubing', 61, [30, 31]]] },                                                    // a string that ends with a measured run; bottom 61
+      P10: { top_ft: 0, rows: [['tubing', 100], ['xover', 2], ['packer', 10], ['nipple', 4], ['tubing', 86]] },   // three tools between two runs; bottom 202
+      P11: { top_ft: 0, rows: [['tubing', 100], ['xover', 2], ['packer', 10], ['nipple', 4]] },                   // no free run below the tools; bottom 116
+      P12: { top_ft: 0, rows: [['tubing', 1000], ['xover', 2], ['tubing', 500, null, { od_in: 2.875, id_in: 2.441, wt_ppf: 6.5 }]] },   // tapered: 3-1/2" over 2-7/8" (WTS_tubulars rows); bottom 1502
+      P13: { top_ft: 0, rows: [['tubing', 1000], ['packer', 10], ['tubing', 61, [30, 31]]] }                     // a free run above a measured tail; bottom 1071
     },
     CASES: [
       // rule 1 — above the string top
       { id: 'PL-01', rule: 1, base: 'P8', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 4000, mode: 'fit', error: 'OUT_ABOVE' },
       { id: 'PL-02', rule: 1, base: 'P8', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 4000, mode: 'push', error: 'OUT_ABOVE' },
-      // rule 2 — below the string bottom: lengthen the last pipe run, or add a run of S.pipe, then append (D-b); the mode does not matter
+      // rule 2 — below the string bottom: lengthen the last row when it is a free run of S.pipe's spec, else add a run of S.pipe (D-b);
+      // then append; the mode does not matter
       { id: 'PL-03', rule: 2, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1600, mode: 'fit',
         rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['nipple', 4]], bot: 1604, notes: ['EXTENDED'] },                       // 490 + (1600 − 1500)
       { id: 'PL-04', rule: 2, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1600, mode: 'push',
@@ -336,73 +385,152 @@ module.exports = Object.freeze({
       { id: 'PL-07', rule: 2, base: 'P4', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 100, mode: 'fit', error: 'NO_PIPE' },
       { id: 'PL-08', rule: 2, base: 'P9', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 100, mode: 'fit',
         rows: [['tubing', 61, [30, 31]], ['tubing', 39], ['nipple', 4]], bot: 104, notes: ['EXTENDED'] },                                   // a measured run is never lengthened; the new run does not merge with it
-      // rule 3 — inside a pipe run without measured joints
+      { id: 'PL-64', rule: 2, base: 'P12', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1600, mode: 'fit',
+        rows: [['tubing', 1000], ['xover', 2], ['tubing', 500], ['tubing', 98], ['nipple', 4]], bot: 1604, notes: ['EXTENDED'] },            // the last run is 2-7/8", not S.pipe's spec: a run of S.pipe is added (D-b)
+      // rule 3 — inside a free pipe run: split; the lower part is the first run to give (TOOK while it stays, D-q)
       { id: 'PL-09', rule: 3, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 400, mode: 'fit',
-        rows: [['tubing', 400], ['nipple', 4], ['tubing', 596], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT'] },           // lower part 600 gives up 4
+        rows: [['tubing', 400], ['nipple', 4], ['tubing', 596], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT', 'TOOK'], took: [2] },   // lower part 600 gives 4
       { id: 'PL-10', rule: 3, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 400, mode: 'push',
-        rows: [['tubing', 400], ['nipple', 4], ['tubing', 600], ['packer', 10], ['tubing', 490]], bot: 1504, notes: ['SPLIT', 'PUSHED'] },
+        rows: [['tubing', 400], ['nipple', 4], ['tubing', 600], ['packer', 10], ['tubing', 490]], bot: 1504, notes: ['SPLIT', 'PUSHED'], pushed: [2, 3, 4] },
       { id: 'PL-11', rule: 3, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 996, mode: 'fit',
-        rows: [['tubing', 996], ['nipple', 4], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT'] },                            // lower part 4 = the item: it becomes a zero-length run and is removed (rule 8)
+        rows: [['tubing', 996], ['nipple', 4], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT'] },                            // lower part 4 = the item: used up (no TOOK)
       { id: 'PL-12', rule: 3, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 998, mode: 'fit',
-        rows: [['tubing', 998], ['nipple', 4], ['packer', 10], ['tubing', 490]], bot: 1502, notes: ['SPLIT', 'PUSHED'] },                  // lower part 2 < 4: removed, shortfall 2 pushed
-      // rule 4 — inside a pipe run with measured joints: nearest joint boundary (a tie goes up), mode forced to push
+        rows: [['tubing', 998], ['nipple', 4], ['packer', 10], ['tubing', 488]], bot: 1500, notes: ['SPLIT', 'TOOK', 'SLID'], took: [3], slid: [2] },   // lower part 2 < 4: removed; the other 2 come from the run below the packer, which slides down 2
+      // rule 4 — inside a run with measured joints: the nearest joint end (a tie goes up); the general rule from there, a measured run never gives
       { id: 'PL-13', rule: 4, base: 'P5', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 62, mode: 'fit',
-        rows: [['tubing', 61, [30, 31]], ['nipple', 4], ['tubing', 59.5, [29, 30.5]], ['packer', 10], ['tubing', 300]], bot: 434.5, notes: ['SNAPPED', 'PUSHED'] },   // 62 is 1 from 61 and 28 from 90
+        rows: [['tubing', 61, [30, 31]], ['nipple', 4], ['tubing', 59.5, [29, 30.5]], ['packer', 10], ['tubing', 296]], bot: 430.5, notes: ['SNAPPED', 'TOOK', 'SLID'], took: [4], slid: [2, 3] },   // 62 is 1 from 61 and 28 from 90
       { id: 'PL-14', rule: 4, base: 'P5', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 45.5, mode: 'fit',
-        rows: [['tubing', 30, [30]], ['nipple', 4], ['tubing', 90.5, [31, 29, 30.5]], ['packer', 10], ['tubing', 300]], bot: 434.5, notes: ['SNAPPED', 'PUSHED'] },   // 45.5 is 15.5 from 30 and from 61: the upper one
+        rows: [['tubing', 30, [30]], ['nipple', 4], ['tubing', 90.5, [31, 29, 30.5]], ['packer', 10], ['tubing', 296]], bot: 430.5, notes: ['SNAPPED', 'TOOK', 'SLID'], took: [4], slid: [2, 3] },   // 45.5 is 15.5 from 30 and from 61: the upper one
       { id: 'PL-15', rule: 4, base: 'P5', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 110, mode: 'push',
-        rows: [['tubing', 120.5, [30, 31, 29, 30.5]], ['nipple', 4], ['packer', 10], ['tubing', 300]], bot: 434.5, notes: ['SNAPPED', 'PUSHED'] },                     // 110 is 10.5 from 120.5 (the run bottom) and 20 from 90: no split
+        rows: [['tubing', 120.5, [30, 31, 29, 30.5]], ['nipple', 4], ['packer', 10], ['tubing', 300]], bot: 434.5, notes: ['SNAPPED', 'PUSHED'], pushed: [2, 3] },   // 110 is 10.5 from 120.5 (the run bottom) and 20 from 90: no split
+      { id: 'PL-60', rule: 4, base: 'P5', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 110, mode: 'fit',
+        rows: [['tubing', 120.5, [30, 31, 29, 30.5]], ['nipple', 4], ['packer', 10], ['tubing', 296]], bot: 430.5, notes: ['SNAPPED', 'TOOK', 'SLID'], took: [3], slid: [2] },
       // rule 5 — on a row boundary (within EPS)
       { id: 'PL-16', rule: 5, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1010, mode: 'fit',
-        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 486]], bot: 1500, notes: [] },                                  // the run below (490) is longer: shortened
+        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 486]], bot: 1500, notes: ['TOOK'], took: [3] },                // the run below (490) is longer: it gives 4
       { id: 'PL-17', rule: 5, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1010, mode: 'push',
-        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 490]], bot: 1504, notes: ['PUSHED'] },
+        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 490]], bot: 1504, notes: ['PUSHED'], pushed: [3] },
       { id: 'PL-18', rule: 5, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1000, mode: 'fit',
-        rows: [['tubing', 1000], ['nipple', 4], ['packer', 10], ['tubing', 490]], bot: 1504, notes: ['PUSHED'] },                          // the row below is the packer (not pipe)
+        rows: [['tubing', 1000], ['nipple', 4], ['packer', 10], ['tubing', 486]], bot: 1500, notes: ['TOOK', 'SLID'], took: [3], slid: [2] },   // the packer slides down to the run that gives
       { id: 'PL-19', rule: 5, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1500, mode: 'fit',
-        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490], ['nipple', 4]], bot: 1504, notes: ['PUSHED'] },                          // the string bottom: no row below (D-a)
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490], ['nipple', 4]], bot: 1504, notes: ['PUSHED'], pushed: [] },              // the string bottom: no row below (D-a)
       { id: 'PL-20', rule: 5, base: 'P6', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1010, mode: 'fit',
-        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 3], ['guide', 2]], bot: 1019, notes: ['PUSHED'] },              // the run below (3) is not longer than the item: left alone, the full 4 pushed
+        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 3], ['guide', 2]], bot: 1019, notes: ['PUSHED'], pushed: [3, 4] },   // the run below (3) is not longer than the item: the rows below move
+      { id: 'PL-61', rule: 5, base: 'P6', op: 'placeAt', item: { kind: 'nipple', len_ft: 3 }, md: 1010, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['nipple', 3], ['tubing', 3], ['guide', 2]], bot: 1018, notes: ['PUSHED'], pushed: [3, 4] },   // a run as long as the item is not longer than it: it does not give
       { id: 'PL-21', rule: 5, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 0, mode: 'fit',
-        rows: [['nipple', 4], ['tubing', 996], ['packer', 10], ['tubing', 490]], bot: 1500, notes: [] },                                   // the string top
+        rows: [['nipple', 4], ['tubing', 996], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['TOOK'], took: [1] },                 // the string top
       { id: 'PL-22', rule: 5, base: 'P5', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 0, mode: 'fit',
-        rows: [['nipple', 4], ['tubing', 120.5, [30, 31, 29, 30.5]], ['packer', 10], ['tubing', 300]], bot: 434.5, notes: ['PUSHED'] },     // a measured run below is never shortened
+        rows: [['nipple', 4], ['tubing', 120.5, [30, 31, 29, 30.5]], ['packer', 10], ['tubing', 296]], bot: 430.5, notes: ['TOOK', 'SLID'], took: [3], slid: [1, 2] },   // a measured run never gives: it slides with the packer
       { id: 'PL-23', rule: 5, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1010.0000005, mode: 'fit',
-        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 486]], bot: 1500, notes: [] },                                  // within EPS of the boundary = on it
+        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 486]], bot: 1500, notes: ['TOOK'], took: [3] },                // within EPS of the boundary = on it
+      { id: 'PL-62', rule: 5, base: 'P9', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 0, mode: 'fit',
+        rows: [['nipple', 4], ['tubing', 61, [30, 31]]], bot: 65, notes: ['PUSHED'], pushed: [1] },                                        // the only run is measured: nothing gives
+      { id: 'PL-63', rule: 5, base: 'P12', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1000, mode: 'fit',
+        rows: [['tubing', 1000], ['nipple', 4], ['xover', 2], ['tubing', 496]], bot: 1502, notes: ['TOOK', 'SLID'], took: [3], slid: [2] },   // tapered: the 2-7/8" run below the crossover gives
       // rule 6 — inside a row that is not pipe: placed at that row's bottom, then rule 5
       { id: 'PL-24', rule: 6, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1004, mode: 'fit',
-        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 486]], bot: 1500, notes: ['OCCUPIED'] },
+        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 486]], bot: 1500, notes: ['OCCUPIED', 'TOOK'], took: [3] },
       { id: 'PL-25', rule: 6, base: 'P7', op: 'placeAt', item: { kind: 'sleeve', len_ft: 5 }, md: 105, mode: 'fit',
-        rows: [['tubing', 100], ['packer', 10], ['sleeve', 5], ['nipple', 4], ['tubing', 86]], bot: 205, notes: ['OCCUPIED', 'PUSHED'] },  // below the packer sits another tool
+        rows: [['tubing', 100], ['packer', 10], ['sleeve', 5], ['nipple', 4], ['tubing', 81]], bot: 200, notes: ['OCCUPIED', 'TOOK', 'SLID'], took: [4], slid: [3] },   // below the packer sits another tool: it slides
       { id: 'PL-26', rule: 6, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1004, mode: 'push',
-        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 490]], bot: 1504, notes: ['OCCUPIED', 'PUSHED'] },
+        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['tubing', 490]], bot: 1504, notes: ['OCCUPIED', 'PUSHED'], pushed: [3] },
       // rule 7 — blank fields are never filled with invented numbers; a pipe item takes S.pipe
       { id: 'PL-27', rule: 7, base: 'P1', op: 'placeAt', item: { kind: 'packer' }, md: 400, mode: 'fit',
-        rows: [['tubing', 400], ['packer', null], ['tubing', null], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT', 'NOMINAL_LEN'],
+        rows: [['tubing', 400], ['packer', null], ['tubing', null], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT', 'NOMINAL_LEN', 'TOOK'], took: [2],
         placed: { i: 1, lenNom: true, blank: ['od_in', 'id_in', 'wt_ppf', 'rating_psi'] } },                                              // the placeholder length comes out of the run below
       { id: 'PL-28', rule: 7, base: 'P1', op: 'placeAt', item: { kind: 'tubing', len_ft: 60 }, md: 1010, mode: 'push',
-        rows: [['tubing', 1000], ['packer', 10], ['tubing', 550]], bot: 1560, notes: ['PUSHED', 'MERGED'],
-        placed: { i: 2, has: { od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: 'L80', jt_ft: 30 } } },                                       // the pipe item took S.pipe and merged with the equal run below (rule 8)
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 550]], bot: 1560, notes: ['PUSHED', 'MERGED'], pushed: [],
+        placed: { i: 2, has: { od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: 'L80', jt_ft: 30 } } },                                       // the pipe item took S.pipe and merged with the pushed run below (rule 8)
       // rule 8 — equal adjacent runs merge, zero-length runs are removed
       { id: 'PL-29', rule: 8, base: 'P1', op: 'placeAt', item: { kind: 'tubing', len_ft: 60 }, md: 400, mode: 'fit',
-        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT', 'MERGED'] },                                // 400 + 60 + 540 are one spec again
-      // moveTo = remove (the freed length goes back into the neighbouring pipe run, D-f) then placeAt (fit)
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT', 'MERGED'] },                                // 400 + 60 + 540 are one spec again; the giver merged with the placed pipe (D-q)
+      // moveTo = deleteRows (fit) then placeAt (fit), whatever the mode (D-r)
       { id: 'PL-31', rule: 'move', base: 'P1', op: 'moveTo', row: 1, md: 400,
-        rows: [['tubing', 400], ['packer', 10], ['tubing', 1090]], bot: 1500, notes: ['MERGED', 'SPLIT'] },                                // freed 10 → run below (500); 1000 + 500 merge; split at 400, lower part 1100 gives up 10
+        rows: [['tubing', 400], ['packer', 10], ['tubing', 1090]], bot: 1500, notes: ['MERGED', 'SPLIT', 'TOOK'], took: [2] },             // freed 10 → run below (500), which merges with the run above; split at 400, the lower part 1100 gives 10
+      { id: 'PL-66', rule: 'move', base: 'P1', op: 'moveTo', row: 1, md: 400, mode: 'push',
+        rows: [['tubing', 400], ['packer', 10], ['tubing', 1090]], bot: 1500, notes: ['MERGED', 'SPLIT', 'TOOK'], took: [2] },             // the mode does not change a move
       { id: 'PL-32', rule: 'move', base: 'P7', op: 'moveTo', row: 1, md: 150,
-        rows: [['tubing', 110], ['nipple', 4], ['tubing', 36], ['packer', 10], ['tubing', 40]], bot: 200, notes: ['SPLIT'] },              // no pipe below the packer: the run above takes the 10; the nipple stays at 110
+        rows: [['tubing', 110], ['nipple', 4], ['tubing', 36], ['packer', 10], ['tubing', 40]], bot: 200, notes: ['SPLIT', 'TOOK'], took: [4] },   // no free run below the packer: the run above takes the 10; the nipple stays at 110
+      { id: 'PL-65', rule: 'move', base: 'P10', op: 'moveTo', row: 2, md: 50,
+        rows: [['tubing', 50], ['packer', 10], ['tubing', 40], ['xover', 2], ['nipple', 4], ['tubing', 96]], bot: 202, notes: ['SPLIT', 'TOOK', 'SLID'], took: [2], slid: [4] },   // the freed 10 go to the run below the nipple, which slides up 10; the crossover stays at 100
       { id: 'PL-33', rule: 'move', base: 'P1', op: 'moveTo', rowId: 'r99', md: 400, error: 'NO_ROW' },
-      // setBottom — lengthen or trim the last pipe run (D-g)
+      // setBottom — the LAST free pipe run changes; the rows below it move with the bottom (D-g)
       { id: 'PL-34', rule: 'bottom', base: 'P1', op: 'setBottom', md: 1600, rows: [['tubing', 1000], ['packer', 10], ['tubing', 590]], bot: 1600, notes: [] },
       { id: 'PL-35', rule: 'bottom', base: 'P1', op: 'setBottom', md: 1300, rows: [['tubing', 1000], ['packer', 10], ['tubing', 290]], bot: 1300, notes: [] },
-      { id: 'PL-36', rule: 'bottom', base: 'P1', op: 'setBottom', md: 900, error: 'WOULD_CUT', cut: [1] },                                 // the trim would pass through the packer (base row 1)
-      { id: 'PL-37', rule: 'bottom', base: 'P1', op: 'setBottom', md: 1010, rows: [['tubing', 1000], ['packer', 10]], bot: 1010, notes: [] },   // the last run goes entirely; nothing else is cut
-      { id: 'PL-38', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1402, rows: [['tubing', 1000], ['packer', 10], ['tubing', 390], ['guide', 2]], bot: 1402, notes: ['PUSHED'] },   // the guide moves up 100 with the bottom (D-g)
-      { id: 'PL-39', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1602, rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['guide', 2]], bot: 1602, notes: ['PUSHED'] },   // and down 100
-      // deleteRows — the row menu closes the gap; {keepDepths:true} returns the length to the neighbouring pipe run
-      { id: 'PL-44', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [1], keepDepths: true, rows: [['tubing', 1500]], bot: 1500, notes: ['MERGED'] },
-      { id: 'PL-45', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [1], keepDepths: false, rows: [['tubing', 1490]], bot: 1490, notes: ['MERGED'] },
-      { id: 'PL-46', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [2], keepDepths: true, rows: [['tubing', 1000], ['packer', 10]], bot: 1010, notes: [] },   // no run below the gap and the one above is not adjacent: the gap closes, the packer stays at 1000 (D-f)
+      { id: 'PL-36', rule: 'bottom', base: 'P1', op: 'setBottom', md: 900, error: 'WOULD_CUT', cut: [1, 2] },                              // the packer and the last run lie below 900; the run above straddles 900 and is free
+      { id: 'PL-37', rule: 'bottom', base: 'P1', op: 'setBottom', md: 1010, error: 'WOULD_CUT', cut: [2] },                                // the last run would become 0 ft long
+      { id: 'PL-38', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1402, rows: [['tubing', 1000], ['packer', 10], ['tubing', 390], ['guide', 2]], bot: 1402, notes: ['PUSHED'], pushed: [3] },   // the guide moves up 100 with the bottom
+      { id: 'PL-39', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1602, rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['guide', 2]], bot: 1602, notes: ['PUSHED'], pushed: [3] },   // and down 100
+      { id: 'PL-40', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1000, error: 'WOULD_CUT', cut: [1, 2] },                             // E = 998 (the guide moves with the bottom): the packer and the run are in the way
+      { id: 'PL-41', rule: 'bottom', base: 'P13', op: 'setBottom', md: 1050, rows: [['tubing', 979], ['packer', 10], ['tubing', 61, [30, 31]]], bot: 1050, notes: ['PUSHED'], pushed: [1, 2] },   // the measured tail never gives: it moves with the bottom
+      { id: 'PL-42', rule: 'bottom', base: 'P9', op: 'setBottom', md: 40, error: 'WOULD_CUT', cut: [0] },                                  // no free run: a measured run is never cut
+      { id: 'PL-43', rule: 'bottom', base: 'P9', op: 'setBottom', md: 100, rows: [['tubing', 61, [30, 31]], ['tubing', 39]], bot: 100, notes: [] },   // no free run: a run of S.pipe after the measured one
+      { id: 'PL-67', rule: 'bottom', base: 'P12', op: 'setBottom', md: 1400, rows: [['tubing', 1000], ['xover', 2], ['tubing', 398]], bot: 1400, notes: [] },   // the last free run is the 2-7/8" one
+      // deleteRows — the freed length: the free run directly below, else directly above, else the nearest free run below, else the rows below move up (D-f)
+      { id: 'PL-44', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [1], mode: 'fit', rows: [['tubing', 1500]], bot: 1500, notes: ['MERGED'] },   // directly below: 490 + 10, then one run with the run above
+      { id: 'PL-45', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [1], mode: 'push', rows: [['tubing', 1490]], bot: 1490, notes: ['MERGED', 'PUSHED'], pushed: [] },
+      { id: 'PL-46', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [2], mode: 'fit', rows: [['tubing', 1000], ['packer', 10]], bot: 1010, notes: ['PUSHED'], pushed: [] },   // the last run: nothing below takes it, the bottom moves up
+      { id: 'PL-47', rule: 'delete', base: 'P7', op: 'deleteRows', rowsDel: [1], mode: 'fit', rows: [['tubing', 110], ['nipple', 4], ['tubing', 86]], bot: 200, notes: [] },   // directly above: the nipple stays at 110
+      { id: 'PL-48', rule: 'delete', base: 'P10', op: 'deleteRows', rowsDel: [2], mode: 'fit', rows: [['tubing', 100], ['xover', 2], ['nipple', 4], ['tubing', 96]], bot: 202, notes: ['SLID'], slid: [2] },   // the nearest free run below: the nipple slides up
+      { id: 'PL-49', rule: 'delete', base: 'P11', op: 'deleteRows', rowsDel: [2], mode: 'fit', rows: [['tubing', 100], ['xover', 2], ['nipple', 4]], bot: 106, notes: ['PUSHED'], pushed: [2] },   // no free run below: the rows below move up; never a run further above
+      { id: 'PL-68', rule: 'delete', base: 'P7', op: 'deleteRows', rowsDel: [1], keepDepths: true, rows: [['tubing', 110], ['nipple', 4], ['tubing', 86]], bot: 200, notes: [] },   // keepDepths:true = fit
+      { id: 'PL-69', rule: 'delete', base: 'P7', op: 'deleteRows', rowsDel: [1], keepDepths: false, rows: [['tubing', 100], ['nipple', 4], ['tubing', 86]], bot: 190, notes: ['PUSHED'], pushed: [1, 2] },   // keepDepths:false = push
+      { id: 'PL-70', rule: 'delete', base: 'P12', op: 'deleteRows', rowsDel: [1], mode: 'fit', rows: [['tubing', 1000], ['tubing', 502]], bot: 1502, notes: [] },   // the crossover: the 2-7/8" run below takes it; two sizes do not merge
+      { id: 'PL-71', rule: 'delete', base: 'P10', op: 'deleteRows', rowsDel: [1, 3], mode: 'fit', rows: [['tubing', 102], ['packer', 10], ['tubing', 90]], bot: 202, notes: [] },   // two gaps: the nipple's 4 to the run below it, the crossover's 2 to the run above it
+      // insertRow / appendRow (no depth given): the general rule from the row below the new one
+      { id: 'PL-72', rule: 'insert', base: 'P1', op: 'insertRow', at: 1, item: { kind: 'sleeve', len_ft: 5 }, mode: 'fit',
+        rows: [['tubing', 1000], ['sleeve', 5], ['packer', 10], ['tubing', 485]], bot: 1500, notes: ['TOOK', 'SLID'], took: [3], slid: [2] },
+      { id: 'PL-73', rule: 'insert', base: 'P1', op: 'insertRow', at: 1, item: { kind: 'sleeve', len_ft: 5 }, mode: 'push',
+        rows: [['tubing', 1000], ['sleeve', 5], ['packer', 10], ['tubing', 490]], bot: 1505, notes: ['PUSHED'], pushed: [2, 3] },
+      { id: 'PL-74', rule: 'insert', base: 'P1', op: 'appendRow', item: { kind: 'guide', len_ft: 2 }, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490], ['guide', 2]], bot: 1502, notes: ['PUSHED'], pushed: [] },               // nothing below the end: the string gets longer
+      { id: 'PL-95', rule: 'insert', base: 'P2', op: 'appendRow', item: { kind: 'nipple', len_ft: 3 }, mode: 'push',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490], ['guide', 2], ['nipple', 3]], bot: 1505, notes: ['PUSHED'], pushed: [] },   // the same in a tally: only the bottom moves
+      { id: 'PL-75', rule: 'insert', base: 'P1', op: 'insertAssembly', at: 1, items: [{ kind: 'nipple', len_ft: 4 }, { kind: 'pup', len_ft: 6 }, { kind: 'guide', len_ft: 2 }], tag: 'tail', mode: 'fit',
+        rows: [['tubing', 1000], ['nipple', 4], ['pup', 6], ['guide', 2], ['packer', 10], ['tubing', 478]], bot: 1500, notes: ['TOOK', 'SLID'], took: [5], slid: [4] },   // 12 ft as one block
+      { id: 'PL-76', rule: 'insert', base: 'P1', op: 'insertAssembly', at: 2, items: [{ kind: 'nipple', len_ft: 4 }, { kind: 'pup', len_ft: 6 }, { kind: 'guide', len_ft: 2 }], tag: 'tail', mode: 'push',
+        rows: [['tubing', 1000], ['packer', 10], ['nipple', 4], ['pup', 6], ['guide', 2], ['tubing', 490]], bot: 1512, notes: ['PUSHED'], pushed: [5] },
+      // duplicate — the copies go in below the last picked row
+      { id: 'PL-77', rule: 'insert', base: 'P1', op: 'duplicate', rowsDup: [1], mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['packer', 10], ['tubing', 480]], bot: 1500, notes: ['TOOK'], took: [3] },
+      { id: 'PL-78', rule: 'insert', base: 'P1', op: 'duplicate', rowsDup: [1], mode: 'push',
+        rows: [['tubing', 1000], ['packer', 10], ['packer', 10], ['tubing', 490]], bot: 1510, notes: ['PUSHED'], pushed: [3] },
+      { id: 'PL-79', rule: 'insert', base: 'P1', op: 'duplicate', rowsDup: [2], mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 980]], bot: 1990, notes: ['PUSHED', 'MERGED'], pushed: [] },                     // a copy of the last run: nothing below gives, the copy merges with its twin
+      // addJoints — n joints of S.pipe (or the spec given) below / above a row
+      { id: 'PL-80', rule: 'insert', base: 'P1', op: 'addJoints', ref: 1, where: 'below', n: 2, spec: { grade: 'P110' }, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 60], ['tubing', 430]], bot: 1500, notes: ['TOOK'], took: [3] },
+      { id: 'PL-81', rule: 'insert', base: 'P1', op: 'addJoints', ref: 1, where: 'below', n: 3, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['MERGED'] },                                           // the same pipe in Keep depths: the run below gives 90 and the two merge, nothing changes
+      { id: 'PL-82', rule: 'insert', base: 'P1', op: 'addJoints', ref: 1, where: 'below', n: 3, mode: 'push',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 580]], bot: 1590, notes: ['MERGED', 'PUSHED'], pushed: [] },
+      // updateRow — a new length, joint count or measured joints: the difference follows the rule (D-s)
+      { id: 'PL-83', rule: 'update', base: 'P1', op: 'updateRow', row: 1, patch: { len_ft: 14 }, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 14], ['tubing', 486]], bot: 1500, notes: ['TOOK'], took: [2] },
+      { id: 'PL-84', rule: 'update', base: 'P1', op: 'updateRow', row: 1, patch: { len_ft: 14 }, mode: 'push',
+        rows: [['tubing', 1000], ['packer', 14], ['tubing', 490]], bot: 1504, notes: ['PUSHED'], pushed: [2] },
+      { id: 'PL-85', rule: 'update', base: 'P1', op: 'updateRow', row: 1, patch: { len_ft: 6 }, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 6], ['tubing', 494]], bot: 1500, notes: [] },                                                    // the run directly below takes up the 4 ft
+      { id: 'PL-86', rule: 'update', base: 'P1', op: 'updateRow', row: 1, patch: { len_ft: 6 }, mode: 'push',
+        rows: [['tubing', 1000], ['packer', 6], ['tubing', 490]], bot: 1496, notes: ['PUSHED'], pushed: [2] },
+      { id: 'PL-87', rule: 'update', base: 'P7', op: 'updateRow', row: 1, patch: { len_ft: 12 }, mode: 'fit',
+        rows: [['tubing', 100], ['packer', 12], ['nipple', 4], ['tubing', 84]], bot: 200, notes: ['TOOK', 'SLID'], took: [3], slid: [2] },
+      { id: 'PL-88', rule: 'update', base: 'P7', op: 'updateRow', row: 1, patch: { len_ft: 7 }, mode: 'fit',
+        rows: [['tubing', 100], ['packer', 7], ['nipple', 4], ['tubing', 89]], bot: 200, notes: ['SLID'], slid: [2] },                      // not the run above the edited row: the nearest free run below takes the 3 ft
+      { id: 'PL-89', rule: 'update', base: 'P1', op: 'updateRow', row: 0, patch: { count: 30 }, mode: 'fit',
+        rows: [['tubing', 900], ['packer', 10], ['tubing', 590]], bot: 1500, notes: ['SLID'], slid: [1] },                                   // 30 joints of 30 ft
+      { id: 'PL-90', rule: 'update', base: 'P1', op: 'updateRow', row: 2, patch: { count: 20 }, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 600]], bot: 1610, notes: ['PUSHED'], pushed: [] },                               // the last run grows: nothing below gives
+      { id: 'PL-91', rule: 'update', base: 'P5', op: 'updateRow', row: 0, patch: { lens_ft: [30, 31, 29, 30.5, 30] }, mode: 'fit',
+        rows: [['tubing', 150.5, [30, 31, 29, 30.5, 30]], ['packer', 10], ['tubing', 270]], bot: 430.5, notes: ['TOOK', 'SLID'], took: [2], slid: [1] },
+      { id: 'PL-92', rule: 'update', base: 'P1', op: 'updateRow', row: 0, patch: { jt_ft: 31 }, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490]], bot: 1500, notes: [] },                                                   // a joint length re-derives the count and keeps the length
+      { id: 'PL-93', rule: 'update', base: 'P13', op: 'updateRow', row: 1, patch: { len_ft: 12 }, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 12], ['tubing', 61, [30, 31]]], bot: 1073, notes: ['PUSHED'], pushed: [2] },                     // the only run below is measured: it never gives
+      // moveBy — re-orders; the string length does not change; the rows passed slide (D-a)
+      { id: 'PL-94', rule: 'order', base: 'P7', op: 'moveBy', rowsMove: [1], n: 1,
+        rows: [['tubing', 100], ['nipple', 4], ['packer', 10], ['tubing', 86]], bot: 200, notes: ['SLID'], slid: [1] },
       // refusals that are not depth rules
       { id: 'PL-50', rule: 'error', base: 'P1', op: 'placeAt', sid: 's99', item: { kind: 'nipple', len_ft: 4 }, md: 400, mode: 'fit', error: 'NO_STRING' },
       { id: 'PL-51', rule: 'error', base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: null, mode: 'fit', error: 'BAD_DEPTH' },
@@ -500,9 +628,9 @@ module.exports = Object.freeze({
     { id: 'PH-30', t: 'tubing 3.5 in to 9800 ft', m: true, dc: false, cmds: [['stringTo', { md: 9800, size_in: 3.5, assumed: null }]] },
     // rows
     { id: 'PH-31', t: 'delete row 4', m: true, dc: false, cmds: [['deleteRows', { rows: [4] }]],
-      plan: { on: 'B', ok: true, kinds: ['do'], bot: 2479 / 0.3048,
-        rows: [['tubing', 50 / 0.3048], ['sssv', 2 / 0.3048], ['tubing', 2386.5 / 0.3048], ['packer', 2 / 0.3048], ['tubing', 28 / 0.3048], ['nipple', 0.5 / 0.3048],
-          ['tubing', 9.5 / 0.3048], ['guide', 0.5 / 0.3048]] } },                                                                    // the sleeve goes, the rows below move up 1.5 m, 2348 + 38.5 merge (rule 8)
+      plan: { on: 'B', ok: true, kinds: ['do'], bot: 2480.5 / 0.3048,
+        rows: [['tubing', 50 / 0.3048], ['sssv', 2 / 0.3048], ['tubing', 2388 / 0.3048], ['packer', 2 / 0.3048], ['tubing', 28 / 0.3048], ['nipple', 0.5 / 0.3048],
+          ['tubing', 9.5 / 0.3048], ['guide', 0.5 / 0.3048]] } },                                                                    // Keep depths (schem-3): the sleeve's 1.5 m go to the run below it (38.5 → 40), which merges with 2348 (rule 8); nothing moves
     { id: 'PH-32', t: 'remove rows 2-4', m: true, dc: false, cmds: [['deleteRows', { rows: [2, 3, 4] }]] },
     { id: 'PH-33', t: 'delete rows 2 to 4', m: true, dc: false, cmds: [['deleteRows', { rows: [2, 3, 4] }]] },
     { id: 'PH-34', t: 'delete rows 2, 5 and 7', m: true, dc: false, cmds: [['deleteRows', { rows: [2, 5, 7] }]] },
@@ -557,7 +685,7 @@ module.exports = Object.freeze({
       plan: { on: 'P1', ok: true, kinds: ['do', 'note'], tops: [400], bot: 1500, rows: [['tubing', 400], ['nipple', null], ['tubing', null], ['packer', 10], ['tubing', 490]] } },
     { id: 'PH-60', t: 'landing nipple at 1600 ft', m: false, dc: false, cmds: [['place', { key: 'nipple', mds: [1600] }]],
       plan: { on: 'P1', ok: true, kinds: ['do', 'note'], tops: [1600], rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['nipple', null]] } },     // rule 2: the last run is lengthened
-    { id: 'PH-61', t: 'delete row 2', m: false, dc: false, cmds: [['deleteRows', { rows: [2] }]], plan: { on: 'P1', ok: true, kinds: ['do'], bot: 1490, rows: [['tubing', 1490]] } },
+    { id: 'PH-61', t: 'delete row 2', m: false, dc: false, cmds: [['deleteRows', { rows: [2] }]], plan: { on: 'P1', ok: true, kinds: ['do'], bot: 1500, rows: [['tubing', 1500]] } },   // Keep depths (schem-3): the run below takes up the packer's 10 ft and merges with the run above
     { id: 'PH-62', t: 'move row 2 to 400 ft', m: false, dc: false, cmds: [['moveRow', { row: 2, md: 400, assumed: null }]],
       plan: { on: 'P1', ok: true, kinds: ['do'], tops: [400], bot: 1500, rows: [['tubing', 400], ['packer', 10], ['tubing', 1090]] } },
     { id: 'PH-63', t: 'tubing to 1600 ft', m: false, dc: false, cmds: [['stringTo', { md: 1600, size_in: null }]],

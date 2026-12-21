@@ -22,6 +22,8 @@
 //   CM12 the wave-0 review: labels cut at a word, the inch mark kept in an echo, "move <name>" explained, a reserved word gives way to an
 //        exact catalogue name, below the total depth / below the end tool said, line and moved-row notes in the preview
 //   CM11 the rest of the plan's grammar is never misread: a phrase of a later wave reads, or it answers UNKNOWN_VERB (true in every wave)
+//   CM13 plan v2 (schem-3): the entry's mode (env.mode, else the model's view.keep: Keep depths or tally), every moved row named in the
+//        preview however many there are, asked and achieved depths both said
 'use strict';
 
 const WP = 'WSB-W0';
@@ -276,7 +278,11 @@ module.exports = [
       const s2 = R2.M2.strings[0], d2 = S.depths(R2.M2).byString[s2.id];
       assert.deepStrictEqual(s2.rows.map((r) => r.kind), ['tubing', 'packer', 'tubing', 'sleeve', 'tubing', 'nipple', 'tubing', 'guide', 'tubing']);
       near(assert, d2.bot, 3100 / 0.3048, 1e-9, 'the bottom is where the last command put it');
-      near(assert, d2.rows[1].top, 2300 / 0.3048 - tools[0].len_ft, 1e-9, 'the packer went to 2300 m, then moved up by the length of the deleted valve');
+      // (schem-3, 2026-12-21: plan v2 Keep depths — the run below the deleted valve takes up its length, so the packer stays at 2300 m;
+      // in tally mode it moves up by the valve's length, as the wave-0 rule did)
+      near(assert, d2.rows[1].top, 2300 / 0.3048, 1e-9, 'the packer went to 2300 m and stays there when the valve above it goes');
+      const R3 = plain(C.plan(freeze(W), 'move row 6 to 2300 m\ndelete row 2\ntubing to 3100 m', { metric: true, mode: 'push' }));
+      near(assert, S.depths(R3.M2).byString[s2.id].rows[1].top, 2300 / 0.3048 - tools[0].len_ft, 1e-9, 'tally mode: the packer moved up by the length of the deleted valve');
       // the drawing engine takes the result as it is
       const svg = E.D.svg(W, null, { fmt: E.F, theme: 'paper' });
       assert.ok(svg && typeof svg.svg === 'string' && !/NaN|undefined/.test(svg.svg)); str.rows.forEach((r) => assert.ok(svg.svg.indexOf('data-id="' + r.id + '"') !== -1, 'row ' + r.id + ' is drawn'));
@@ -492,12 +498,46 @@ module.exports = [
       assert.ok(R.lines.some((l) => /below Wireline entry guide/.test(l.text)), 'the pipe goes below the guide');
       R = plain(C.plan(A, 'production packer at 7000 ft', e)); assert.ok(!R.lines.some((l) => /total depth/.test(l.text)), 'inside the well: nothing about the total depth');
       // the engine's notes reach the preview: a removed line and the rows that moved
+      // (schem-3, 2026-12-21: plan v2 — in Keep depths the run below takes up the valve's 6 ft, so nothing moves; in tally mode the rows
+      // below move up and are named)
       R = plain(C.plan(A, 'delete row 2', e));
+      assert.ok(R.ok && R.lines.some((l) => l.kind === 'note' && /Control line/.test(l.text)) && !R.lines.some((l) => /moved up|slid up/.test(l.text)), R.lines.map((l) => l.text).join(' | '));
+      R = plain(C.plan(A, 'delete row 2', { metric: false, mode: 'push' }));
       assert.ok(R.ok && R.lines.some((l) => l.kind === 'note' && /Control line/.test(l.text)) && R.lines.some((l) => l.kind === 'note' && /moved up by 6\.00 ft/.test(l.text)), R.lines.map((l) => l.text).join(' | '));
       R = plain(C.plan(modelOn(E, 'P1'), 'move row 3 to 200 ft', e)); assert.deepStrictEqual(codesOf(R.errors), ['BAD_KIND'], 'a run of pipe is not moved to a depth');
       R = plain(C.plan(A, 'tubing to 9000 ft', e));
-      assert.ok(R.ok && R.lines.some((l) => l.kind === 'note' && /Wireline entry guide now at/.test(l.text)), 'the rows that move with the bottom are named: ' + R.lines.map((l) => l.text).join(' | '));
+      assert.ok(R.ok && R.lines.some((l) => l.kind === 'note' && /Wireline entry guide \(row \d+\) now at/.test(l.text)), 'the rows that move with the bottom are named: ' + R.lines.map((l) => l.text).join(' | '));
       assert.deepStrictEqual(errors(E), [], 'no console error'); assert.deepStrictEqual(errors(E2), []);
+    },
+  },
+  {
+    name: 'CM13 plan v2 (schem-3): the mode of an entry (env.mode, else view.keep), every moved row named in the preview, asked and achieved depths',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false }), C = E.C, S = E.S, P1 = modelOn(E, 'P1');
+      const lens = (R) => R.M2.strings[0].rows.map((r) => r.len_ft);
+      // Keep depths by default (view.keep), tally mode when the page says so or the model's view.keep is off
+      let R = plain(C.plan(P1, 'landing nipple at 1010 ft', { metric: false }));
+      assert.deepStrictEqual(lens(R), [1000, 10, 2, 488], 'fit: the run below gives the placeholder length');
+      R = plain(C.plan(P1, 'landing nipple at 1010 ft', { metric: false, mode: 'push' })); assert.deepStrictEqual(lens(R), [1000, 10, 2, 490], 'env.mode push');
+      const tally = freeze(plain(S.op.setView(P1, { keep: false }).M));
+      R = plain(C.plan(tally, 'landing nipple at 1010 ft', { metric: false })); assert.deepStrictEqual(lens(R), [1000, 10, 2, 490], 'view.keep off');
+      R = plain(C.plan(tally, 'landing nipple at 1010 ft', { metric: false, mode: 'fit' })); assert.deepStrictEqual(lens(R), [1000, 10, 2, 488], 'env.mode wins');
+      R = plain(C.plan(P1, 'delete row 2', { metric: false, mode: 'push' })); assert.deepStrictEqual(lens(R), [1490]);
+      assert.ok(R.lines.every((l) => !/move up/.test(l.text) || l.kind === 'note'), 'the delete line does not claim what moves');
+      // the preview names every row that moved: a packer in a string of 60 tools with no free run below
+      const many = plain(S.blank()), rows = [{ id: 'r2', kind: 'tubing', name: 'Tubing', len_ft: 100, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: 'L80', jt_ft: 30, count: 3 }];
+      for (let i = 0; i < 60; i++) rows.push({ id: 'r' + (i + 3), kind: 'nipple', name: 'Landing nipple ' + (i + 1), len_ft: 2 });
+      many.strings.push({ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: Object.assign({}, FX.PLACE.PIPE), hole_in: null, toc_ft: null, rows }); many.next = 100; freeze(many);
+      R = plain(C.plan(many, 'production packer at 100 ft', { metric: false }));
+      assert.ok(R.ok, R.errors.map((x) => x.code).join());
+      const text = R.lines.filter((l) => l.kind === 'note').map((l) => l.text).join('\n');
+      for (let i = 1; i <= 60; i++) assert.ok(text.indexOf('Landing nipple ' + i + ' (row ') !== -1, 'nipple ' + i + ' is named in the preview');
+      R.lines.forEach((l) => plainText(assert, l.text, 'line'));
+      // asked and achieved depth: inside a tool the preview says both
+      R = plain(C.plan(P1, 'landing nipple at 1004 ft', { metric: false }));
+      assert.ok(R.lines.some((l) => l.kind === 'note' && /1,004\.00 ft/.test(l.text) && /1,010\.00 ft/.test(l.text)), 'both depths: ' + R.lines.map((l) => l.text).join(' | '));
+      assert.deepStrictEqual(errors(E), [], 'no console error');
     },
   },
   {

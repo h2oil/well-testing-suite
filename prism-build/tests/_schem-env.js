@@ -89,15 +89,17 @@ const errors = (E) => E.logs.filter((l) => l.level === 'error').map((l) => l.tex
 
 // A one-string model from a PLACE base of the fixture (role 'tubing', id 's1', rows 'r2', 'r3', …): rows exactly as the engine makes a
 // run of S.pipe (name from the catalogue, the pipe's fields, a joint count). L = the catalogue (WTS_schem_lib), S = the engine.
+// A base row is [kind, len_ft] or [kind, len_ft, measured joints | null, {field overrides}] (schem-3: the tapered base P12 carries a
+// run of another size this way).
 const BLANK_PIPE = { kind: '', od_in: null, id_in: null, wt_ppf: null, grade: '', conn: '', jt_ft: null };
 function baseModel(S, L, FX, name) {
   const B = FX.PLACE.BASE[name], P = FX.PLACE.PIPE;
   let n = 2;
-  const rows = B.rows.map(([kind, len, joints]) => {
+  const rows = B.rows.map(([kind, len, joints, over]) => {
     const e = L.entry(kind), r = { id: 'r' + (n++), kind, name: e.name, len_ft: len };
     if (e.pipe) {
-      Object.assign(r, { od_in: P.od_in, id_in: P.id_in, wt_ppf: P.wt_ppf, grade: P.grade, jt_ft: P.jt_ft });
-      if (joints) { r.lens_ft = joints.slice(); r.count = joints.length; } else r.count = Math.max(1, Math.round(len / P.jt_ft));
+      Object.assign(r, { od_in: P.od_in, id_in: P.id_in, wt_ppf: P.wt_ppf, grade: P.grade, jt_ft: P.jt_ft }, over || {});
+      if (joints) { r.lens_ft = joints.slice(); r.count = joints.length; } else r.count = Math.max(1, Math.round(len / r.jt_ft));
     }
     return r;
   });

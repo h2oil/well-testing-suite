@@ -1,6 +1,6 @@
 // Release 6.0 Wave 0 — the frozen contract fixture tests/_schem-shapes.js of the Well Schematic Builder (docs/WELL-SCHEMATIC-PLAN.md).
 //
-//   XS1  the fixture is pinned (SHA-256 of the LF text + VERSION 'schem-2'): a contract change goes through the lead (plan record,
+//   XS1  the fixture is pinned (SHA-256 of the LF text + VERSION 'schem-3'): a contract change goes through the lead (plan record,
 //        VERSION bump, new pin); plain data only (no function, no NaN / Infinity / undefined), frozen at the top
 //   XS2  the fixture agrees with itself and with the plan: code lists, the 102 symbol keys, the API table, the two fixed wells against
 //        SHAPE (keys, enums, id prefixes, id counter) and EXPECT recomputed here from the model rule "depth = string top + the lengths
@@ -11,6 +11,9 @@
 //        the build loads them (self-tests cut); the frozen lists the engines carry equal the fixture's
 //   XS4  (app) the same names in the app build; no other global is added; no route, timer or console error from the engine files; no
 //        schematic source file writes another page's key as a literal `key:` property (the help validator's source scan)
+//   XS5  (app, integration) every wave-1 name of the table in the app build with the right type, stats() with the full SHAPE.stats,
+//        catalogue entries with every SHAPE.entry key, codes() unique within a string — the gate for the merged Wave 1 lanes (it fails
+//        until every lane of the table has landed; plan v2 section 17)
 'use strict';
 
 const fs = require('fs');
@@ -21,7 +24,10 @@ const WP = 'WSB-W0';
 const DIR = __dirname;
 const FILE = '_schem-shapes.js';
 // 2026-12-21 wave-0 review: schem-1 → schem-2 (LINE_REMOVED, EXT_API mdAt / dropAt, PL-38 / PL-39 PUSHED, PL-46; fixture header D-a, D-f, D-g, D-l … D-o)
-const PIN = { version: 'schem-2', sha256: 'bf7e687ba0a67ec476ed9171772195cf7509f00d0ba76b3f400d119d4896cf7c' };
+// 2026-12-21 plan v2 (lead's amendment of the Wave 0 slice): schem-2 → schem-3 (give-and-take rule: TOOK, SLID, note {code, text, ids,
+// by_ft}; STORAGE in opErrors; the plan's 33 checks; model surface / asmNext / view keep, numbers, tvd; entry abbr; the wave-1 API lists;
+// PLACE cases for every operation in both modes; fixture header D-a, D-b, D-f, D-g, D-i, D-l, D-p … D-u)
+const PIN = { version: 'schem-3', sha256: 'ac2a88ffd73c9fe851202d4b5425a5a06c86d358d2fcb5b14097dc6a48474a03' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -52,7 +58,7 @@ function checkApi(assert, win, what, loaded) {
 
 module.exports = [
   {
-    name: 'XS1 the fixture (schem-2) is pinned by SHA-256 and VERSION; plain data, frozen',
+    name: 'XS1 the fixture (schem-3) is pinned by SHA-256 and VERSION; plain data, frozen',
     wp: WP, opts: false,
     run(app, assert) {
       assert.strictEqual(sha(FILE), PIN.sha256, FILE + ' changed: a contract change needs a plan record, a VERSION bump and a new pin (ask the lead)');
@@ -74,11 +80,16 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       // codes: the plan's lists, in the plan's order
-      assert.deepStrictEqual(FX.CODES.opErrors, ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED']);
+      // (schem-3, 2026-12-21: STORAGE joins the op errors — plan v2 section 4.3; the store write already answered it, fixture D-i)
+      assert.deepStrictEqual(FX.CODES.opErrors, ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED', 'STORAGE']);
       // 2026-12-21 wave-0 review: LINE_REMOVED appended after the plan's seven (fixture D-l: a line is never lost without a note)
-      assert.deepStrictEqual(FX.CODES.opNotes, ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN', 'LINE_REMOVED']);
+      // (schem-3, 2026-12-21: plan v2 adds TOOK and SLID, the give-and-take rule; LINE_REMOVED stays after the plan's nine)
+      assert.deepStrictEqual(FX.CODES.opNotes, ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN', 'TOOK', 'SLID', 'LINE_REMOVED']);
       assert.deepStrictEqual(FX.CODES.cmdErrors, ['EMPTY', 'UNKNOWN_VERB', 'UNKNOWN_ITEM', 'AMBIGUOUS', 'NO_DEPTH', 'BAD_NUMBER', 'BAD_UNIT', 'NO_TARGET', 'TVD_NO_SURVEY', 'OUT_OF_RANGE']);
-      assert.strictEqual(FX.CODES.checks.length, 24); ['XOVER_MISSING', 'LEN_NOMINAL', 'INFO_MISSING', 'DUAL_FIT'].forEach((c) => assert.ok(FX.CODES.checks.includes(c), c));
+      // (schem-3, 2026-12-21: 24 → 33, the plan v2 section 14 list; ROLE_MISMATCH last)
+      assert.strictEqual(FX.CODES.checks.length, 33);
+      ['XOVER_MISSING', 'LEN_NOMINAL', 'INFO_MISSING', 'DUAL_FIT', 'HANGER_NOT_TOP', 'END_NOT_LAST', 'OPENHOLE_IN_CASING', 'FLOAT_POS', 'DUAL_LAND', 'SERIAL_DUP', 'BELOW_PBTD', 'IN_PERFS', 'ROLE_MISMATCH'].forEach((c) => assert.ok(FX.CODES.checks.includes(c), c));
+      assert.strictEqual(FX.CODES.checks[FX.CODES.checks.length - 1], 'ROLE_MISMATCH');
       Object.keys(FX.CODES).forEach((k) => { assert.ok(uniq(FX.CODES[k]), k + ' unique'); FX.CODES[k].forEach((c) => assert.ok(/^[A-Z][A-Z_]+$/.test(c), c)); });
       assert.deepStrictEqual(Object.keys(FX.CODES), ['opErrors', 'opNotes', 'cmdErrors', 'checks']);
       assert.strictEqual(FX.STORE.KEY, 'wts_schematic'); assert.strictEqual(FX.STORE.CAP_BYTES, 400000); assert.strictEqual(FX.CONST.CAP_BYTES, 400000); assert.strictEqual(FX.STORE.EVENT, 'wts:schematic-changed');
@@ -93,14 +104,23 @@ module.exports = [
       FX.LIB_W0.keys.forEach((k) => assert.ok(FX.SYMBOL_KEYS.includes(FX.LIB_W0.sym[k]), 'entry ' + k + ' draws with a frozen symbol key'));
       FX.LIB_W0.pipe.forEach((k) => assert.ok(FX.LIB_W0.keys.includes(k)));
       // API table
-      ['WTS_schem', 'WTS_schem.op', 'WTS_schem.store', 'WTS_schem_fmt', 'WTS_schem_lib', 'WTS_schem_draw', 'WTS_schem_cmd', 'WTS_schem_page'].forEach((ns) => assert.ok(FX.API[ns], 'API has ' + ns));
+      // (schem-3, 2026-12-21: WTS_schem.rev and WTS_schem.wp, wave 1, from the checks file)
+      assert.deepStrictEqual(Object.keys(FX.API), ['WTS_schem', 'WTS_schem.op', 'WTS_schem.store', 'WTS_schem.rev', 'WTS_schem.wp', 'WTS_schem_fmt', 'WTS_schem_lib', 'WTS_schem_draw', 'WTS_schem_cmd', 'WTS_schem_page']);
       Object.keys(FX.API).forEach((ns) => {
         const r = FX.API[ns];
         assert.ok(/^4\d-calc-schem[a-z-]*\.js$/.test(r.file), ns + ' file'); assert.ok(Array.isArray(r.fn.w0) && Array.isArray(r.fn.w1) && r.val.w0 && r.val.w1, ns + ' has wave marks');
         assert.ok(uniq(r.fn.w0.concat(r.fn.w1, Object.keys(r.val.w0), Object.keys(r.val.w1))), ns + ': a name is listed once');
       });
       assert.strictEqual(FX.API['WTS_schem.op'].fn.w0.length, 38); assert.deepStrictEqual(FX.API['WTS_schem.op'].fn.w1, ['spaceOut']);
-      assert.deepStrictEqual(FX.API.WTS_schem.fn.w1, ['checks', 'applyFix']);
+      // (schem-3, 2026-12-21: the wave-1 lists of plan v2 section 4; codes is written in this slice, the rest by the Wave 1 lanes)
+      const A = FX.API;
+      assert.deepStrictEqual([A.WTS_schem.fn.w1, A.WTS_schem.val.w1], [['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'linePath', 'protectors'], { rev: 'object', wp: 'object' }]);
+      assert.deepStrictEqual([A['WTS_schem.rev'].fn.w1, A['WTS_schem.wp'].fn.w1, A['WTS_schem.rev'].file, A['WTS_schem.wp'].file], [['issue', 'diff', 'next', 'restore'], ['importFrom', 'exportTo'], '49-calc-schem-checks.js', '49-calc-schem-checks.js']);
+      assert.deepStrictEqual([A.WTS_schem_lib.fn.w1, A.WTS_schem_lib.val.w1], [['fits'], { userLib: 'object' }]);
+      assert.deepStrictEqual([A.WTS_schem_draw.fn.w1, A.WTS_schem_draw.val.w1], [['probe', 'legend', 'gallery'], { symbolInfo: 'object', prim: 'object' }]);
+      assert.ok(A.WTS_schem_draw.fn.w0.includes('symbol') && 'symbols' in A.WTS_schem_draw.val.w0, 'symbol / symbols stay wave 0');
+      assert.deepStrictEqual([A.WTS_schem_cmd.fn.w1, A.WTS_schem_cmd.val.w0.HELP], [['describe', 'complete', 'readTable', 'readTops', 'readJoints'], 'array']);
+      assert.deepStrictEqual(A.WTS_schem_page.fn.w1, ['dropAt']);
       // 2026-12-21 wave-0 review: 19 → 21 (mdAt, dropAt: the depth under a pointer and the drop entry for a library rail, fixture D-n)
       assert.strictEqual(FX.EXT_API.w0.length + FX.EXT_API.w1.length, 21); assert.ok(uniq(FX.EXT_API.w0.concat(FX.EXT_API.w1)));
       ['mdAt', 'dropAt'].forEach((k) => assert.ok(FX.EXT_API.w0.includes(k), 'EXT_API has ' + k));
@@ -108,11 +128,24 @@ module.exports = [
       assert.strictEqual(FX.FEATURES.length, 6);
       // the two fixed wells against SHAPE
       const S = FX.SHAPE, E = S.enums, rowKeys = S.rowAlways.concat(S.rowOptional);
+      // (schem-3, 2026-12-21: plan v2 model additions — surface (null until set), asmNext, view keep / numbers / tvd; the note shape and
+      // the keys each note code carries; the catalogue entry's abbr)
+      assert.deepStrictEqual(S.model.slice(4, 6), ['openHole', 'surface']); assert.ok(S.model.indexOf('asmNext') === S.model.indexOf('asm') + 1, 'asmNext after asm');
+      assert.deepStrictEqual(S.view.slice(-3), ['keep', 'numbers', 'tvd']); assert.deepStrictEqual(Object.keys(S.defaults.view), S.view, 'a default for every view key');
+      assert.deepStrictEqual([S.defaults.view.keep, S.defaults.view.numbers, S.defaults.view.tvd, S.defaults.surface, S.defaults.asmNext], [true, true, false, null, 1]);
+      assert.deepStrictEqual(S.surface, ['kind', 'size', 'rating_psi', 'note']); assert.ok(Array.isArray(E.surfaceKind) && E.surfaceKind.length >= 2 && uniq(E.surfaceKind), 'surface kinds');
+      assert.deepStrictEqual(S.note, ['code', 'text', 'ids', 'by_ft']); assert.deepStrictEqual(Object.keys(S.noteKeys), FX.CODES.opNotes, 'the keys of every note code');
+      FX.CODES.opNotes.forEach((c) => assert.ok(S.noteKeys[c].every((k) => k === 'ids' || k === 'by_ft'), c + ': ids / by_ft only'));
+      ['TOOK', 'SLID', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'EXTENDED'].forEach((c) => assert.deepStrictEqual(S.noteKeys[c], ['ids', 'by_ft'], c + ' says how far'));
+      assert.ok(S.entry.includes('abbr') && S.entry.indexOf('abbr') === S.entry.indexOf('name') + 1, 'entry abbr after name');
+      assert.ok(S.stats0.every((k, i) => S.stats[i] === k), 'the wave-0 stats are the start of the full list'); assert.ok(uniq(S.stats));
       ['wellA', 'wellB'].forEach((name) => {
         const M = FX.FIX[name], ids = [];
         assert.deepStrictEqual(Object.keys(M), S.model, name + ': model keys in the plan order'); assert.strictEqual(M.v, 1);
         assert.deepStrictEqual(Object.keys(M.ref), S.ref); assert.ok(E.datum.includes(M.ref.datum));
         assert.deepStrictEqual(Object.keys(M.doc), S.doc); assert.deepStrictEqual(Object.keys(M.sheet), S.sheet); assert.deepStrictEqual(Object.keys(M.sheet.parts), S.sheetParts); assert.deepStrictEqual(Object.keys(M.view), S.view);
+        assert.ok(M.surface === null || (Object.keys(M.surface).join() === S.surface.join() && E.surfaceKind.includes(M.surface.kind)), name + ': surface');
+        assert.ok(Number.isInteger(M.asmNext) && M.asmNext >= 1, name + ': asmNext'); ['keep', 'numbers', 'tvd'].forEach((k) => assert.strictEqual(typeof M.view[k], 'boolean', name + ': view.' + k));
         let casingDone = false;
         M.strings.forEach((s) => {
           assert.deepStrictEqual(Object.keys(s), S.string, name + ' ' + s.id + ': string keys'); assert.deepStrictEqual(Object.keys(s.pipe), S.pipe, name + ' ' + s.id + ': pipe keys');
@@ -159,18 +192,40 @@ module.exports = [
       const has = (f, what) => assert.ok(C.some(f), 'PLACE covers ' + what);
       has((c) => c.error === 'OUT_ABOVE', 'OUT_ABOVE'); has((c) => c.error === 'NO_PIPE', 'NO_PIPE'); has((c) => c.error === 'WOULD_CUT' && c.op === 'setBottom' && Array.isArray(c.cut), 'a WOULD_CUT refusal that lists rows');
       has((c) => (c.notes || []).includes('EXTENDED'), 'the extension case'); has((c) => (c.notes || []).includes('OCCUPIED'), 'an occupied depth'); has((c) => (c.notes || []).includes('SNAPPED'), 'measured joints');
-      has((c) => c.rule === 5 && (c.notes || []).length === 0, 'a boundary insert'); has((c) => c.op === 'moveTo' && !c.error, 'a move'); has((c) => c.op === 'setBottom' && !c.error && c.bot < 1500, 'a setBottom trim');
+      // (schem-3, 2026-12-21: a boundary insert is never silent under plan v2 — the run below gives the length (TOOK) or the rows move)
+      has((c) => c.rule === 5 && c.mode === 'fit' && (c.notes || []).join() === 'TOOK', 'a boundary insert taken from the run below'); has((c) => c.op === 'moveTo' && !c.error, 'a move'); has((c) => c.op === 'setBottom' && !c.error && c.bot < 1500, 'a setBottom trim');
       has((c) => (c.notes || []).includes('MERGED'), 'a merge'); has((c) => (c.notes || []).includes('NOMINAL_LEN'), 'a placeholder length');
+      // (schem-3, 2026-12-21: plan v2 section 17 — the give-and-take rule for every operation that changes a length, in both modes; a giver
+      // with rows between it and the change, no free run long enough, every removal branch, a tapered string, measured joints never giving)
+      const OPS = ['placeAt', 'insertRow', 'appendRow', 'moveTo', 'moveBy', 'deleteRows', 'duplicate', 'updateRow', 'setBottom', 'addJoints', 'insertAssembly'];
+      ['placeAt', 'insertRow', 'appendRow', 'deleteRows', 'duplicate', 'updateRow', 'addJoints', 'insertAssembly'].forEach((op) => ['fit', 'push'].forEach((mode) => has((c) => c.op === op && c.mode === mode && !c.error, op + ' in mode ' + mode)));
+      has((c) => (c.notes || []).includes('TOOK') && (c.notes || []).includes('SLID'), 'a giver below other rows (TOOK and SLID)');
+      has((c) => c.mode === 'fit' && (c.notes || []).includes('PUSHED') && !(c.notes || []).includes('TOOK'), 'Keep depths with no free run long enough (PUSHED)');
+      has((c) => c.op === 'deleteRows' && c.mode === 'fit' && (c.notes || []).includes('SLID'), 'a removal taken up by the nearest free run below (SLID)');
+      has((c) => c.op === 'deleteRows' && c.keepDepths === true, 'keepDepths, the synonym of mode fit');
+      has((c) => c.op === 'updateRow' && c.mode === 'fit' && c.patch && c.patch.len_ft > 0, 'a length change in Keep depths');
+      has((c) => c.base === 'P12' && !c.error, 'a tapered string'); has((c) => c.base === 'P13' && !c.error, 'measured joints');
+      has((c) => c.error === 'WOULD_CUT' && Array.isArray(c.cut) && c.cut.length >= 2, 'WOULD_CUT naming several rows in the way');
       C.forEach((c) => {
-        const B = P.BASE[c.base]; assert.ok(B, c.id + ': base'); assert.ok(['placeAt', 'moveTo', 'setBottom', 'deleteRows'].includes(c.op), c.id + ': op');
+        const B = P.BASE[c.base]; assert.ok(B, c.id + ': base'); assert.ok(OPS.includes(c.op), c.id + ': op ' + c.op);
+        assert.ok(c.mode === undefined || E.placeMode.includes(c.mode), c.id + ': mode');
         if (c.error) { assert.ok(FX.CODES.opErrors.includes(c.error), c.id + ': an op error code'); assert.ok(!c.rows && !c.notes, c.id + ': a refusal has no rows'); return; }
         assert.ok(Array.isArray(c.rows) && Array.isArray(c.notes) && typeof c.bot === 'number', c.id + ': rows, notes and bottom');
         c.notes.forEach((n) => assert.ok(FX.CODES.opNotes.includes(n), c.id + ': note code ' + n)); assert.ok(uniq(c.notes), c.id + ': a note code once');
         c.rows.forEach((r) => { assert.ok(FX.LIB_W0.keys.includes(r[0]), c.id + ': kind ' + r[0]); if (r[2]) near(assert, r[2].reduce((a, b) => a + b, 0), r[1], 1e-9, c.id + ': measured joints add up to the run'); });
         if (c.rows.every((r) => r[1] !== null)) near(assert, B.top_ft + c.rows.reduce((a, r) => a + r[1], 0), c.bot, 1e-9, c.id + ': the rows add up to the bottom');
         const before = B.top_ft + B.rows.reduce((a, r) => a + r[1], 0);
-        if (c.op === 'placeAt') assert.strictEqual(c.notes.includes('PUSHED') || c.notes.includes('EXTENDED'), c.bot > before + 1e-9, c.id + ': the bottom moves down exactly when PUSHED or EXTENDED is noted (D-a)');
+        // (schem-3, 2026-12-21: every operation but setBottom, whose bottom is asked — the bottom moves exactly when PUSHED or EXTENDED is noted)
+        if (c.op !== 'setBottom') assert.strictEqual(c.notes.includes('PUSHED') || c.notes.includes('EXTENDED'), Math.abs(c.bot - before) > 1e-9, c.id + ': the bottom moves exactly when PUSHED or EXTENDED is noted (D-a)');
+        // the rows a TOOK / SLID / PUSHED note names: result-row indexes, listed exactly when the note is
+        [['took', 'TOOK'], ['slid', 'SLID'], ['pushed', 'PUSHED']].forEach(([f, code]) => {
+          assert.strictEqual(!!c[f], c.notes.includes(code), c.id + ': ' + f + ' listed exactly when ' + code + ' is noted');
+          (c[f] || []).forEach((i) => assert.ok(Number.isInteger(i) && i >= 0 && i < c.rows.length, c.id + ': ' + f + ' index ' + i));
+          if (c[f]) assert.ok(uniq(c[f]), c.id + ': ' + f + ' once each');
+        });
+        (c.took || []).forEach((i) => assert.ok(FX.LIB_W0.pipe.includes(c.rows[i][0]) && !c.rows[i][2], c.id + ': a giver is a free pipe run (no measured joints)'));
       });
+      C.filter((c) => c.error === 'WOULD_CUT').forEach((c) => (c.cut || []).forEach((i) => assert.ok(Number.isInteger(i) && i >= 0 && i < P.BASE[c.base].rows.length, c.id + ': cut index ' + i + ' is a base row')));
       assert.ok(ok.length >= 16, 'at least 16 cases with a full expected row list (' + ok.length + ')');
       Object.keys(P.BASE).forEach((b) => P.BASE[b].rows.forEach((r) => { if (r[2]) near(assert, r[2].reduce((a, x) => a + x, 0), r[1], 1e-9, 'base ' + b + ': measured joints add up'); }));
       // phrases
@@ -247,6 +302,33 @@ module.exports = [
       });
       app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0, 'no timer left by the engines'); assert.deepStrictEqual(app.consoleErrors(), [], 'no console error');
+    },
+  },
+  {
+    // (schem-3, 2026-12-21: plan v2 — the wave-1 half of the table; it fails until every Wave 1 lane has landed, which is its purpose)
+    name: 'XS5 (app, integration) every wave-1 API name in the app build with the right type; stats() with SHAPE.stats; catalogue entries with SHAPE.entry; codes() unique per string',
+    wp: WP, integration: true,
+    run(app, assert) {
+      const W = app.win, missing = [];
+      Object.keys(FX.API).forEach((ns) => {
+        const row = FX.API[ns], obj = nsObject(W, ns);
+        if (!obj || typeof obj !== 'object') { missing.push(ns); return; }
+        row.fn.w0.concat(row.fn.w1).forEach((n) => { if (typeof obj[n] !== 'function') missing.push(ns + '.' + n + '()'); });
+        [row.val.w0, row.val.w1].forEach((v) => Object.keys(v).forEach((n) => { if (!isType(obj[n], v[n])) missing.push(ns + '.' + n + ' (' + v[n] + ')'); }));
+      });
+      assert.deepStrictEqual(missing, [], 'every name of the table, wave 0 and wave 1');
+      const A = JSON.parse(JSON.stringify(FX.FIX.wellA));
+      assert.deepStrictEqual(Object.keys(W.WTS_schem.stats(A)), FX.SHAPE.stats, 'stats() carries the full list, in order');
+      const L = W.WTS_schem_lib;
+      Object.keys(L.ENTRIES).forEach((k) => FX.SHAPE.entry.forEach((f) => assert.ok(f in L.ENTRIES[k], 'catalogue entry ' + k + ' has ' + f)));
+      const codes = W.WTS_schem.codes(A);
+      A.strings.forEach((s) => {
+        const cs = s.rows.map((r) => codes[r.id]);
+        assert.ok(cs.every((c) => typeof c === 'string' && c.length > 0), s.id + ': a code for every row');
+        assert.strictEqual(new Set(cs).size, cs.length, s.id + ': codes unique within the string');
+      });
+      app.flush(5000);
+      assert.strictEqual(app.pendingTimers(), 0, 'no timer left'); assert.deepStrictEqual(app.consoleErrors(), [], 'no console error');
     },
   },
 ];

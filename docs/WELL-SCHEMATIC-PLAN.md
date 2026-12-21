@@ -674,3 +674,22 @@ The Wave 0 engine step recorded deviations D-a … D-k in the fixture header. Ac
 - **Codes**: `STORAGE` joins the error codes (a device write that failed); `ROLE_MISMATCH` joins the checks.
 - **TVD**: "at X tvd" takes the first measured depth, from the top, at which the survey reaches X.
 - **Plug / mark ids**: plug `k…`, mark `m…` as built.
+
+### 17.1 The v2 amendment of the Wave 0 slice (lead, 2026-12-21; fixture `schem-3`)
+
+The engine, the command box and the page now follow §4.3 v2. The fixture header records D-p … D-u; in short:
+
+- **Notes** are `{code, text, ids, by_ft}` (`SHAPE.noteKeys` per code). A note names every row it lists as "Name (row k)", in
+  pieces under 300 characters; the page shows every note after a change and in the command preview.
+- **Who moved**: `PUSHED` lists the rows at the end of the string that moved with its bottom (an empty list when only the bottom
+  moved); every other row that moved is `SLID` (also the rows `moveBy` passes). `TOOK` names a run that gave length for an add or
+  a longer row (the lower part of a split run too, when it stays). The run that takes up a removed length is not named.
+- **Modes**: `opts.mode`, else `view.keep` (Keep depths, on by default). `deleteRows` keeps `keepDepths` as a synonym. `moveTo`
+  keeps depths whatever the mode (§4.3: remove, then place); `moveBy` and `setBottom` have no mode. A new joint length keeps the
+  row's length and recounts the joints.
+- **Model**: `surface` (null), `view.keep` / `numbers` / `tvd`, `asmNext` (1), read with their defaults and never written back on a
+  read. `codes(M)` is built (catalogue `abbr`, else the initials of the entry name, numbered per string).
+- **Page**: a "Keep depths" toggle in the toolbar (one undo step; disabled while nothing is drawn, as the theme).
+- **Gate**: `schem-shapes` XS5 (integration) checks the wave-1 half of the API table; it fails until every Wave 1 lane has landed.
+- **Open**: rule 2 on a tapered string adds pipe of the string's `pipe` spec below a smaller last run (PL-64, read literally);
+  codes are unique within a string, not across the well; `surface` has no setter in the operation list yet.

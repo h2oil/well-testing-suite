@@ -34,6 +34,11 @@
 //     with the report header) in a box that scrolls sideways on a phone.
 //   - The example chips are typed text in the display unit, taken from the active string once it has rows; every one is a command
 //     that runs on what is drawn. A refused value is shown on the page and on the note line under its field.
+//   - Keep depths (plan v2 section 4.3, fixture D-r): every operation and typed command runs with mode 'fit' while the model's
+//     view.keep is on (the default; the nearest free pipe run gives or takes the length, so the rows below keep their depths) and
+//     'push' (a plain tally) while it is off. The toolbar toggle flips view.keep through op.setView as one undo step; with nothing
+//     drawn it is disabled (no record is made for a setting). The message after a change and the command preview carry every
+//     engine note, so every row that moved is named, with the asked and the achieved depth where they differ.
 //   - The drawing: a click or press in the open part of a symbol (the bore of a tool or a tubing run) finds the row by the drawing's
 //     own layout boxes (inner strings only: a press in an annulus selects nothing); a part is revealed by scrolling the drawing box
 //     only (the page scroll would slide it under the sticky toolbar).
@@ -50,7 +55,8 @@
 //                                 {ok, strings, rows, tools, checksOpen, rev, td_ft, ts}
 //   window.WTS_schem_page         {api(), state(), model(), load(M | null, reason), run(text) → dry run (previewed, held),
 //                                  commit(result, label) → bool, select(ids, {add}), view(name?), undo(), redo(),
-//                                  dropAt(item | {id}, md_ft, {sid, mode}) → operation result, test:{…}}
+//                                  dropAt(item | {id}, md_ft, {sid, mode}) → operation result (mode 'fit' | 'push'; default from
+//                                  the model's view.keep), test:{…}}
 //   window.WTS_schem_ext.<key>    {key, order, slot:'rail'|'side'|'view:<name>'|'dialog'|'menu:<name>', title,
 //                                  html(api, arg) → string, bind(root, api, arg), render(api, why, arg), act(name, target, api),
 //                                  onModel(api, reason)} — read when the page renders, so a module may load before or after
@@ -73,7 +79,8 @@
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var UNDO_MAX = 50, DRAG_SLOP = 6, LONG_MS = 400, TALLY_MAX = 60, ZOOM_MIN = 0.25, ZOOM_MAX = 8, ZOOM_STEP = 1.25;
-    var FIG_W = 640, FIG_H = 680, FIG_RATIO = 1.3, PV_MAX = 40, DASH = '\u2014';
+    // PV_MAX: the preview names every moved row, so its cap is far above any real entry (200 commands; schem-3, 2026-12-21: was 40)
+    var FIG_W = 640, FIG_H = 680, FIG_RATIO = 1.3, PV_MAX = 4000, DASH = '\u2014';
     var KEY_RE = /^[a-z][a-z0-9_]{0,31}$/, SLOT_RE = /^(rail|side|dialog)$|^(view|menu):([a-z][a-z0-9_-]{0,23})$/;
     var NOTES = 'A schematic drawing: not to scale across the well, and the depth scale is compressed where break marks show. ' +
         'Depths are measured depths from the stated reference; each row starts where the rows above it end. ' +
@@ -200,7 +207,7 @@
         if (o.resetSid) ST.sid = null;
         ST.sel = _cleanSel(ST.M, o.sel || []);
         _follow(ST.M);
-        ST.msg = o.msg ? { text: String(o.msg).slice(0, 600), kind: o.kind || 'ok' } : null;
+        ST.msg = o.msg ? _msgOf(o.msg, o.kind || 'ok', o.more) : null;
         _changed(o.reason || 'edit');
         return true;
     }
@@ -241,9 +248,17 @@
         var notes = Array.isArray(res.notes) ? res.notes.map(function (n) { return n && n.text; })
             : (Array.isArray(res.lines) ? res.lines.filter(function (l) { return l && l.kind === 'note'; }).map(function (l) { return l.text; }) : []);
         var lab = String(label || res.label || 'Edit'), first = (typeof said === 'string' && said) ? said : lab, text = first + (/[.!?\u2026]$/.test(first) ? '' : '.');
-        notes.filter(Boolean).slice(0, 3).forEach(function (n) { text += ' ' + n; });
-        return _adopt(M2, { label: lab, sel: res.sel, reason: 'edit', msg: text, kind: 'ok' });
+        // every note, one line each: the rows that moved are all named (plan v2; schem-3, 2026-12-21: was the first three, 600 characters)
+        return _adopt(M2, { label: lab, sel: res.sel, reason: 'edit', msg: text, more: notes.filter(function (n) { return typeof n === 'string' && n !== ''; }), kind: 'ok' });
     }
+    // a message: its first line (at most 600 characters) and the engine's notes, one line each; text = all of it, for state() and a field note
+    function _msgOf(first, kind, more) {
+        var head = String(first == null ? '' : first).slice(0, 600), lines = [head].concat(Array.isArray(more) ? more.map(String) : []);
+        return { text: lines.join(' '), kind: kind || 'info', lines: lines };
+    }
+    function _keep(M) { return !(M && M.view && M.view.keep === false); }
+    // the mode of every operation and typed command: Keep depths ('fit') unless the model's view.keep is off ('push', a plain tally)
+    function _mode(M) { return _keep(M) ? 'fit' : 'push'; }
     function load(M2, reason) {
         var S = _S();
         if (!S) return false;
@@ -263,15 +278,16 @@
         o = o || {};
         if (!S || !F) return { ok: false, error: { code: 'NO_STRING', text: 'The schematic engine is not loaded.' } };
         var id = typeof item === 'string' ? item : (item && typeof item.id === 'string' ? item.id : null), f = (id && M) ? S.find(M, id) : null, r, label;
+        var mode = (o.mode === 'push' || o.mode === 'fit') ? o.mode : _mode(M);
         if (f && f.type === 'row') {
-            r = S.op.moveTo(M, f.sid, id, md, { fmt: F, mode: o.mode === 'push' ? 'push' : 'fit' });
+            r = S.op.moveTo(M, f.sid, id, md, { fmt: F, mode: mode });
             label = 'Move ' + f.obj.name + ' to ' + F.depth(md);
         } else {
             var sid = (typeof o.sid === 'string' && _str(M, o.sid)) ? o.sid : _sid(M), spec = (item && typeof item === 'object') ? item : { kind: String(item) };
             if (!sid) r = { ok: false, error: { code: 'NO_STRING', text: 'There is no string to put it on yet. Start one first, for example: ' + _exStart() + '.' } };
             else {
                 var s = _str(M, sid), L = _L(), e = (L && spec.kind) ? L.entry(spec.kind) : null;
-                r = S.op.placeAt(M, sid, spec, md, { fmt: F, mode: o.mode === 'push' ? 'push' : 'fit' });
+                r = S.op.placeAt(M, sid, spec, md, { fmt: F, mode: mode });
                 label = 'Add ' + ((e && e.name) || spec.name || 'an item') + ' at ' + F.depth(md) + ' on ' + s.name;
             }
         }
@@ -286,7 +302,10 @@
         if (!el) return;
         var m = ST.msg;
         if (!m || !m.text) { el.innerHTML = ''; el.style.display = 'none'; return; }
-        el.innerHTML = '<div style="color:var(' + (KIND_VAR[m.kind] || KIND_VAR.info) + ')">' + esc(m.text) + '</div>';
+        var lines = (Array.isArray(m.lines) && m.lines.length) ? m.lines : [m.text];
+        // the first line in the colour of its kind, then the engine's notes (the rows that moved), one line each
+        el.innerHTML = '<div style="color:var(' + (KIND_VAR[m.kind] || KIND_VAR.info) + ')">' + esc(lines[0]) + '</div>' +
+            lines.slice(1).map(function (l) { return '<div class="wsb-msg-n"> ' + esc(l) + '</div>'; }).join('');
         el.style.display = '';
     }
     function _flash(text, kind) {
@@ -311,7 +330,7 @@
         el.style.display = '';
         ST.pv = true;
     }
-    function _env(M) { var F = _F(); return { metric: !!(F && F.metric()), sid: _sid(M), sel: ST.sel.slice(), ctx: _ctx(), fmt: F }; }
+    function _env(M) { var F = _F(); return { metric: !!(F && F.metric()), sid: _sid(M), sel: ST.sel.slice(), ctx: _ctx(), fmt: F, mode: _mode(M) }; }
     // run(text): a dry run on the current model, shown in the preview list and held for the second Enter. Nothing is applied.
     function run(text) {
         var C = _C(), M = _M(), t = String(text == null ? '' : text);
@@ -376,6 +395,16 @@
         var S = _S(), M = _M();
         if (!S || (t !== 'dark' && t !== 'paper') || _theme(M) === t || !_hasContent(M)) return;
         commit(S.op.setView(M, { theme: t }), t === 'paper' ? 'Paper drawing theme' : 'Dark drawing theme');
+    }
+    // Keep depths: a setting of the stored model (view.keep), flipped through the engine as one undo step; nothing to set it on while
+    // nothing is drawn (no record is made for it, as for the theme)
+    var KEEP_SAID = { on: 'Keep depths is on: a change takes its length from the nearest pipe run below, so the rows below keep their depths.',
+                      off: 'Keep depths is off: a change moves the rows below it, as in a plain tally.' };
+    function _setKeep() {
+        var S = _S(), M = _M();
+        if (!S || !_hasContent(M)) return;
+        var on = !_keep(M);
+        _commit(S.op.setView(M, { keep: on }), on ? 'Keep depths on' : 'Keep depths off', on ? KEEP_SAID.on : KEEP_SAID.off);
     }
     function _loadSample(key) {
         var L = _L(), s = (L && L.SAMPLES && typeof key === 'string' && Object.prototype.hasOwnProperty.call(L.SAMPLES, key)) ? L.SAMPLES[key] : null, M2 = null;
@@ -670,6 +699,14 @@
             b.setAttribute('aria-disabled', has ? 'false' : 'true');
             b.setAttribute('title', has ? (b.getAttribute('data-v') === 'paper' ? 'Draw on white, as printed' : 'Draw on the dark page background') : 'Nothing is drawn yet');
         });
+        // Keep depths: pressed while view.keep is on (the default); a setting of the stored model, so disabled while nothing is drawn
+        var kb = root.querySelector('[data-act="keep"]'), keep = _keep(M);
+        if (kb) {
+            kb.setAttribute('aria-pressed', keep ? 'true' : 'false');
+            kb.setAttribute('aria-disabled', has ? 'false' : 'true');
+            kb.setAttribute('title', !has ? 'Nothing is drawn yet' : (keep ? 'On: a change takes its length from the pipe run below; the rows below keep their depths'
+                : 'Off: a change moves the rows below it (a plain tally)'));
+        }
     }
     function _syncCmd(M) {
         var on = $('wsb_cmd_on'), ch = $('wsb_chips'), inp = $('wsb_cmd'), sid = _sid(M), s = sid ? _str(M, sid) : null, F = _F();
@@ -858,7 +895,7 @@
         var S = _S(), F = a.fmt, I = _rowInfo(a);
         if (!/^row(up|down|dup|del|move)$/.test(name)) return false;
         if (!I || I.f.type !== 'row') return true;
-        var M = I.M, sid = I.f.sid, ids = I.ids, nm = ids.length > 1 ? _plural(ids.length, 'row', 'rows') : I.f.obj.name, o = { fmt: F };
+        var M = I.M, sid = I.f.sid, ids = I.ids, nm = ids.length > 1 ? _plural(ids.length, 'row', 'rows') : I.f.obj.name, o = { fmt: F, mode: _mode(M) };
         if (name === 'rowup') a.commit(S.op.moveBy(M, sid, ids, -1, o), 'Move ' + nm + ' up');
         else if (name === 'rowdown') a.commit(S.op.moveBy(M, sid, ids, 1, o), 'Move ' + nm + ' down');
         else if (name === 'rowdup') a.commit(S.op.duplicate(M, sid, ids, o), 'Duplicate ' + nm);
@@ -890,7 +927,7 @@
                 if (txt === '') { if (!_fin(o[k])) return; patch[k] = null; }
                 else { v = _sizeIn(txt, F); if (v === null) return bad('That is not a size: write it as ' + (F.metric() ? '88.9 mm or 3-1/2".' : '3-1/2, 3.5 in or 88.9 mm.')); if (same(v, o[k])) return; patch[k] = v; }
             } else return;
-            if (!a.commit(S.op.updateRow(I.M, I.f.sid, o.id, patch, { fmt: F }), 'Change ' + what + ' of ' + o.name)) { t.setAttribute('aria-invalid', 'true'); _refuse(t, ST.msg && ST.msg.text, true); }
+            if (!a.commit(S.op.updateRow(I.M, I.f.sid, o.id, patch, { fmt: F, mode: _mode(I.M) }), 'Change ' + what + ' of ' + o.name)) { t.setAttribute('aria-invalid', 'true'); _refuse(t, ST.msg && ST.msg.text, true); }
         });
         root.addEventListener('keydown', function (ev) {
             var t = ev && ev.target;
@@ -1158,6 +1195,7 @@
         else if (name === 'zoomout') _zoom(1 / ZOOM_STEP);
         else if (name === 'fit') { ST.fit = !ST.fit; ST.zoom = 1; _paint('zoom'); }
         else if (name === 'theme') _setTheme(v);
+        else if (name === 'keep') _setKeep();
         else if (name === 'sample') _loadSample(v);
         else if (name === 'new') { if (!ST.armNew && _hasContent(_M())) { ST.armNew = true; b.textContent = NEW_ASK; return true; } _disarmNew(); load(null, 'new'); }
         else if (name === 'cmdgo') _cmdGo();
@@ -1213,7 +1251,7 @@
         var S = _S(), M = _M(), sid = _sid(M), ids = _selRows(M, sid);
         if (!ids.length) return false;
         var s = _str(M, sid), one = ids.length === 1 ? S.find(M, ids[0]).obj.name : _plural(ids.length, 'row', 'rows');
-        commit(S.op.deleteRows(M, sid, ids, { fmt: _F() }), 'Delete ' + one + ' from ' + s.name);
+        commit(S.op.deleteRows(M, sid, ids, { fmt: _F(), mode: _mode(M) }), 'Delete ' + one + ' from ' + s.name);
         return true;
     }
     function _onKey(ev) {
@@ -1295,7 +1333,7 @@
         '#wsb_root .wsb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#wsb_root .wsb-chip{font-weight:500;font-size:11.5px;color:var(--text2);background:var(--bg1);border-radius:14px;padding:4px 10px}',
         '#wsb_root .wsb-pv{margin-top:8px;border-top:1px solid var(--border);padding-top:8px;font-size:12.5px}#wsb_root .wsb-pv-h{font-weight:700;color:var(--text2);margin-bottom:4px}',
         '#wsb_root .wsb-pv-l{margin:0;padding-left:18px;color:var(--text)}#wsb_root .wsb-pv-l li{margin:2px 0}#wsb_root .wsb-pv-note{color:var(--text2)}#wsb_root .wsb-pv-ask{color:var(--yellow);font-weight:600}#wsb_root .wsb-pv-error{color:var(--red)}',
-        '#wsb_root .wsb-msg{font-size:12.5px;margin:0 2px var(--wsb-gap)}',
+        '#wsb_root .wsb-msg{font-size:12.5px;margin:0 2px var(--wsb-gap)}#wsb_root .wsb-msg-n{color:var(--text2);margin-top:2px}',
         '#wsb_root .wsb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-bottom:var(--wsb-gap)}',
         '#wsb_root .wsb-kpi{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 11px;min-width:0}',
         '#wsb_root .wsb-kpi .kpi-l{font-size:10.5px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px}#wsb_root .wsb-kpi .kpi-v{font-size:16px;font-weight:700;color:var(--text);margin-top:3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}',
@@ -1348,6 +1386,7 @@
                 '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="zoomout" aria-label="Zoom out" title="Zoom out">&#8722;</button>' +
                     '<button type="button" class="wsb-btn" data-act="zoomin" aria-label="Zoom in" title="Zoom in">+</button>' +
                     '<button type="button" class="wsb-btn" data-act="fit" aria-label="Whole well" aria-pressed="false" title="Fit the whole well in the window">&#8597;<span class="wsb-tx"> Whole well</span></button></div>' +
+                '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="keep" aria-label="Keep depths" aria-pressed="true" aria-disabled="true" title="Nothing is drawn yet">Keep<span class="wsb-tx"> depths</span></button></div>' +
                 '<div class="wsb-seg" role="group" aria-label="Drawing theme"><button type="button" class="wsb-btn" data-act="theme" data-v="dark" aria-pressed="true">Dark</button>' +
                     '<button type="button" class="wsb-btn" data-act="theme" data-v="paper" aria-pressed="false">Paper</button></div>' +
                 '<div class="wsb-grp" id="wsb_tb_menus"></div>' +

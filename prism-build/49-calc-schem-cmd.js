@@ -15,7 +15,10 @@
 //     M2 = the model after every command (null when ok is false: nothing is applied unless every line parsed and ran);
 //     ask = true when a line needs the user's confirmation (a name matched only by a one-letter typo);
 //     page = 'undo' | 'redo' when the entry is that page command (the page runs it; M2 is then an unchanged copy)
-//   env = {metric:bool, sid:<active string>, sel:[ids], ctx:{tvdAt}, fmt:<a WTS_schem_fmt view>}
+//   env = {metric:bool, sid:<active string>, sel:[ids], ctx:{tvdAt}, fmt:<a WTS_schem_fmt view>, mode:'fit'|'push'}
+//     mode: the give-and-take mode of every operation (plan v2 section 4.3); without it the model's view.keep decides (true = fit).
+//     The engine's notes become 'note' lines as they are: every row that moved is named (SLID / PUSHED), with asked and achieved
+//     depths where they differ (SNAPPED / OCCUPIED).
 //   EXAMPLES   phrases for the command box (written in metres, so they are safe to show in either unit system)
 //   HELP       [{title, lines}] — the grammar in words
 //
@@ -267,7 +270,9 @@
             say('do', cmds[0].op === 'undo' ? 'Undo the last change.' : 'Redo the change that was undone.');
             return done(true, W, cmds[0].op === 'undo' ? 'Undo' : 'Redo', cmds[0].op);
         }
-        var cur = (typeof env.sid === 'string' && _string(W, env.sid)) ? env.sid : null, opt = { mode: 'fit', fmt: env.fmt }, first = '', i;
+        // the mode of the whole entry: the caller's (the page passes Keep depths), else the model's own view.keep (plan v2; fixture D-r)
+        var mode = (env.mode === 'fit' || env.mode === 'push') ? env.mode : ((W.view && W.view.keep === false) ? 'push' : 'fit');
+        var cur = (typeof env.sid === 'string' && _string(W, env.sid)) ? env.sid : null, opt = { mode: mode, fmt: env.fmt }, first = '', i;
         var placing = false, placed = [];
         function run(r, at) {
             if (!r.ok) { fail(r.error.code, r.error.text, at); return false; }
@@ -362,7 +367,8 @@
                 var ids = [], names = [], nums = Array.isArray(a.rows) ? a.rows : [], bad = false;
                 for (k = 0; k < nums.length && !bad; k++) { var r1 = rowOf(s, nums[k], i); if (!r1) bad = true; else { ids.push(r1.id); names.push(r1.name); } }
                 if (bad) break;
-                lines.push({ kind: 'do', text: _clip(ids.length === 1 ? 'Delete row ' + nums[0] + ' (' + names[0] + ') of ' + s.name + '; the rows below move up.' : 'Delete ' + ids.length + ' rows of ' + s.name + ' (' + names.slice(0, 4).join(', ') + (names.length > 4 ? ' \u2026' : '') + '); the rows below move up.') });
+                // what moves is said by the engine's notes, in either mode (plan v2: in Keep depths a run below takes up the length)
+                lines.push({ kind: 'do', text: _clip(ids.length === 1 ? 'Delete row ' + nums[0] + ' (' + names[0] + ') of ' + s.name + '.' : 'Delete ' + ids.length + ' rows of ' + s.name + ' (' + names.slice(0, 4).join(', ') + (names.length > 4 ? ' \u2026' : '') + ').') });
                 if (!run(S.op.deleteRows(W, s.id, ids, opt), i)) break;
             } else if (c.op === 'moveRow') {
                 if (!(s = target(i))) break;
