@@ -18,10 +18,11 @@
 //        non-finite, fallback and colour counters stay where they were.
 //   SY4  colours: with a 13-colour sentinel palette every fill and stroke is one of them or 'none', and the bore colour is there unless
 //        the key closes the bore; without a palette the theme fallback is used (dark and paper differ); a table without `steel` is ignored.
-//   SY5  seals: a sealing key reaches rc exactly (not beyond), lists the unset state and draws clear of the wall when unset.
+//   SY5  seals: a sealing key paints out to rc (its points never beyond: an outline on the wall is drawn half its width inside), lists
+//        the unset state and draws clear of the wall when unset.
 //   SY6  symmetry: a mirror key has a symmetric x extent; an asym key turns with opts.side.
-//   SY7  states and identity: every listed state can be told from another one, a state that is not listed draws as '', and no key draws
-//        the same fragment as `generic`.
+//   SY7  states and identity: every listed state can be told from another one, a state that is not listed draws as the default, no key
+//        draws the same fragment as `generic`, and what each state shows (valve colours, plugs, burst discs, the frac ball's fall, the flapper).
 //   SY8  hostile input: null / numbers / strings as g, NaN and Infinity fields, rc <= ro, ri >= ro, y1 < y0, heights far below minH and
 //        zero, entered radii beyond the wall or inside the bore, wild options, a hostile palette, state and uid — never a throw, always a
 //        well-formed fragment inside the repaired box; far below minH a symbol is body and bore only (at most four elements).
@@ -33,17 +34,29 @@
 //   SY12 house rules for the source files: LF only, no closing script tag, no web address, no banned name, no storage method name, no
 //        timer / clock / random / document use, one module IIFE and one self-test block.
 //   SY13 primitives, numbers and layout: n / clamp / lerp, the box clamp of the path builder (H / V shorthand, inward rounding, the
-//        counters), rect / circle / poly at the box edge, rep (count cap, bad pitch) and stack (natural, shrunk, stretched), ctx / rad /
-//        bor / reach, onSeat (the ball touches the seat face) and reg (info defaults).
+//        counters), rect / circle / poly at the box edge, rep (count cap, bad pitch) and stack (natural, shrunk, stretched), ctx (the light
+//        weight is sw on a small pipe or in a short band) / rad / bor / reach, onSeat (the ball touches the seat face) and reg (info defaults).
 //   SY14 primitives, drawing: every shape primitive draws a well-formed fragment inside its box at four sizes without a rescue, with
 //        palette colours only — the contract the second symbol file builds on.
 //   SY15 seeded fuzz: 15,000 random valid boxes (any radii with rc > ro > ri >= 0, heights from minH to 30 × minH, states, entered radii,
 //        options, stroke widths) — every fragment well-formed, inside its box, without a rescue.
 //   SY16 part 2's primitives (ellipse, wheel, valveV, valveH, dots, teeth, neck, jag, joint): inside their box at four sizes, palette
 //        colours only, no rescue, and '' without part 1.
-//   SY17 part 2's own promises: surface keys stand on y1 at their natural height with the bore open to y1, the side and the number of
-//        wellhead sections, the drill-pipe joints, the states of the valves and the reamer, and the look-alike families (tubulars, plain
-//        subs, wireline bars, ball-valve tools, fishing bowls) draw different fragments in one common box.
+//   SY17 part 2's own promises: surface keys stand on y1 at their natural height (minH) with the bore open to y1 — the wellhead and the
+//        preventer stack continue the string up a taller band as a plain spool, the tree and the flowhead draw nothing above themselves —,
+//        the number of wellhead sections and opts.hanger, the drill-pipe joints, the states of the valves and the reamer, and the look-alike
+//        families (tubulars, plain subs, wireline bars, ball-valve tools, fishing bowls) draw different fragments in one common box.
+//   SY18 paint and weights: at sw 1 the painted extent (strokes at their real width, butt caps, round joins) stays inside the box; every
+//        stroke is one of the three family weights (light = 0.7 × sw or sw on a small pipe / short band, never below 0.5; sw; heavy 1.6 × sw)
+//        at sw 0.5, 1 and 2, and the widths at sw 2 are twice those at sw 1.
+//   SY19 contrast: on every element the fill and the stroke drawn on it differ by at least 1.5:1 in both fallback themes; the accent and the
+//        rubber read on the sheet and the rubber against the bore.
+//   SY20 clean geometry: no element drawn twice, no zero-length line, no lone moveto and no collapsed subpath (ri 0, small, normal).
+//   SY21 tall bands and small states: the details of the listed keys keep their natural size at 600 and 1,200 px; at the smallest box
+//        (ro 6, minH) every pair of listed states differs in at least two 2 × 2 blocks of 1 px cells (a raster of the topmost colour).
+//   SY22 the redrawn keys: the on-off J-slot (legs of at least 1.5 px) and its lug, the circulating sub's plugs, arrow and opts.ball, the
+//        casing patch liner (2 px) and hole (3 px) at the smallest size, the fishing magnet's bounded horseshoe, the annular safety valve's
+//        gate and arrow, and the Y-tool bypass leg open at y1.
 'use strict';
 
 const fs = require('fs');
@@ -167,6 +180,105 @@ function extent(R) {
   for (const e of R.els) for (const p of e.pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
   return { x0, x1, y0, y1 };
 }
+// ── painted geometry: subpaths with curves flattened; the painted box of an element (fills by their points, strokes at their real width:
+// butt caps unless round, and only the outer sector of each round join); a raster of the topmost colour at cell centres ──────────────
+function subpathsOf(e) {
+  const a = e.a, out = [];
+  if (e.tag === 'rect') { const x = +a.x, y = +a.y, w = +a.width, h = +a.height; out.push({ pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], closed: true }); } else if (e.tag === 'polygon') {
+    const v = a.points.trim().split(/[\s,]+/).map(Number), pts = []; for (let i = 0; i < v.length; i += 2) pts.push([v[i], v[i + 1]]); out.push({ pts, closed: true });
+  } else if (e.tag === 'line') out.push({ pts: [[+a.x1, +a.y1], [+a.x2, +a.y2]], closed: false }); else if (e.tag === 'circle') {
+    const cx = +a.cx, cy = +a.cy, r = +a.r, pts = []; for (let i = 0; i < 16; i++) pts.push([cx + r * Math.cos(i * Math.PI / 8), cy + r * Math.sin(i * Math.PI / 8)]); out.push({ pts, closed: true, circle: { cx, cy, r } });
+  } else if (e.tag === 'path') {
+    const CM = /([MLHVQCZ])([^MLHVQCZ]*)/g; let cm, cur = null, x = 0, y = 0, sx = 0, sy = 0;
+    while ((cm = CM.exec(a.d))) {
+      const c = cm[1], v = cm[2].trim() ? cm[2].trim().split(/\s+/).map(Number) : [];
+      if (c === 'M') { if (cur && cur.pts.length > 1) out.push(cur); cur = { pts: [[v[0], v[1]]], closed: false }; x = sx = v[0]; y = sy = v[1]; } else if (c === 'L') { x = v[0]; y = v[1]; cur.pts.push([x, y]); } else if (c === 'H') { x = v[0]; cur.pts.push([x, y]); } else if (c === 'V') { y = v[0]; cur.pts.push([x, y]); } else if (c === 'Q') {
+        for (let t = 1; t <= 8; t++) { const s = t / 8, u = 1 - s; cur.pts.push([u * u * x + 2 * u * s * v[0] + s * s * v[2], u * u * y + 2 * u * s * v[1] + s * s * v[3]]); } x = v[2]; y = v[3];
+      } else if (c === 'C') {
+        for (let t = 1; t <= 8; t++) { const s = t / 8, u = 1 - s; cur.pts.push([u * u * u * x + 3 * u * u * s * v[0] + 3 * u * s * s * v[2] + s * s * s * v[4], u * u * u * y + 3 * u * u * s * v[1] + 3 * u * s * s * v[3] + s * s * s * v[5]]); } x = v[4]; y = v[5];
+      } else if (c === 'Z') { cur.closed = true; out.push(cur); cur = { pts: [[sx, sy]], closed: false }; x = sx; y = sy; }
+    }
+    if (cur && cur.pts.length > 1) out.push(cur);
+  }
+  return out;
+}
+function paintedOf(e) {
+  const a = e.a, sp = subpathsOf(e), fill = a.fill && a.fill !== 'none', stroke = a.stroke && a.stroke !== 'none', hw = stroke ? +a['stroke-width'] / 2 : 0, round = a['stroke-linecap'] === 'round';
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  const join = (p, d1, d2) => {           // the outer sector of a round join between the incoming and the outgoing unit directions
+    const n1 = [-d1[1], d1[0]], n2 = [-d2[1], d2[0]], sg = (d2[0] * n1[0] + d2[1] * n1[1]) > 0 ? -1 : 1, o1 = [sg * n1[0], sg * n1[1]], o2 = [sg * n2[0], sg * n2[1]], cr = o1[0] * o2[1] - o1[1] * o2[0];
+    if (Math.abs(cr) < 1e-9 && o1[0] * o2[0] + o1[1] * o2[1] > 0) return;
+    for (const v of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const c1 = o1[0] * v[1] - o1[1] * v[0], c2 = v[0] * o2[1] - v[1] * o2[0];
+      if ((cr >= 0 ? (c1 >= -1e-12 && c2 >= -1e-12) : (c1 <= 1e-12 && c2 <= 1e-12)) && v[0] * (o1[0] + o2[0]) + v[1] * (o1[1] + o2[1]) > 0) add(p[0] + hw * v[0], p[1] + hw * v[1]);
+    }
+  };
+  for (const s of sp) {
+    if (s.circle) { const r = s.circle.r + hw; add(s.circle.cx - r, s.circle.cy - r); add(s.circle.cx + r, s.circle.cy + r); continue; }
+    const P = [];
+    for (const p of s.pts) if (!P.length || Math.hypot(p[0] - P[P.length - 1][0], p[1] - P[P.length - 1][1]) > 1e-9) P.push(p);
+    if (s.closed && P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-9) P.pop();
+    if (fill && P.length > 2) for (const p of P) add(p[0], p[1]);
+    if (!stroke || P.length < 2) continue;
+    const n = P.length, segs = s.closed ? n : n - 1, dir = [];
+    for (let i = 0; i < segs; i++) {
+      const p = P[i], q = P[(i + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy), nx = -dy / L * hw, ny = dx / L * hw;
+      dir.push([dx / L, dy / L]); add(p[0] + nx, p[1] + ny); add(p[0] - nx, p[1] - ny); add(q[0] + nx, q[1] + ny); add(q[0] - nx, q[1] - ny);
+    }
+    for (let i = 0; i < n; i++) {
+      if (!s.closed && (i === 0 || i === n - 1)) { if (round) { add(P[i][0] - hw, P[i][1] - hw); add(P[i][0] + hw, P[i][1] + hw); } continue; }
+      join(P[i], dir[(i - 1 + segs) % segs], dir[i % segs]);
+    }
+  }
+  return x0 <= x1 ? { x0, x1, y0, y1 } : null;
+}
+function paintExt(R) {
+  const r = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+  for (const e of R.els) { if (e.tag === 'g') continue; const b = paintedOf(e); if (b) { r.x0 = Math.min(r.x0, b.x0); r.x1 = Math.max(r.x1, b.x1); r.y0 = Math.min(r.y0, b.y0); r.y1 = Math.max(r.y1, b.y1); } }
+  return r;
+}
+function segDist(x, y, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)) : 0;
+  return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+}
+// the colour of the topmost paint at every cell centre of the box (nonzero fill rule; a stroke covers what lies within half its width)
+function raster(R, box, cell) {
+  const x0 = box.cx - box.lim, W = Math.ceil(2 * box.lim / cell), H = Math.ceil((box.y1 - box.y0) / cell), g = new Array(W * H).fill('');
+  for (const e of R.els) {
+    if (e.tag === 'g') continue;
+    const sp = subpathsOf(e), fill = e.a.fill !== 'none' ? e.a.fill : null, st = e.a.stroke !== 'none' ? e.a.stroke : null, hw = st ? +e.a['stroke-width'] / 2 : 0;
+    let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
+    for (const s of sp) for (const p of s.pts) { bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); by0 = Math.min(by0, p[1]); by1 = Math.max(by1, p[1]); }
+    const i0 = Math.max(0, Math.floor((bx0 - hw - x0) / cell)), i1 = Math.min(W - 1, Math.ceil((bx1 + hw - x0) / cell)), j0 = Math.max(0, Math.floor((by0 - hw - box.y0) / cell)), j1 = Math.min(H - 1, Math.ceil((by1 + hw - box.y0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = x0 + (i + 0.5) * cell, y = box.y0 + (j + 0.5) * cell;
+      if (fill) {
+        let w = 0;
+        for (const s of sp) for (let k = 0, P = s.pts, n = P.length; k < n; k++) {
+          const a = P[k], b = P[(k + 1) % n], cr = (b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1]);
+          if (a[1] <= y) { if (b[1] > y && cr > 0) w++; } else if (b[1] <= y && cr < 0) w--;
+        }
+        if (w !== 0) g[j * W + i] = fill;
+      }
+      if (st) for (const s of sp) {
+        if (s.circle) { if (Math.abs(Math.hypot(x - s.circle.cx, y - s.circle.cy) - s.circle.r) <= hw) g[j * W + i] = st; continue; }
+        const P = s.pts, n = P.length, m = s.closed ? n : n - 1; let on = false;
+        for (let k = 0; k < m && !on; k++) on = segDist(x, y, P[k], P[(k + 1) % n]) <= hw;
+        if (on) { g[j * W + i] = st; break; }
+      }
+    }
+  }
+  return { g, W, H };
+}
+// 2 x 2 blocks of cells that all differ between two rasters of one box
+function blocks(A, B) {
+  let n = 0; const W = A.W, d = (i) => A.g[i] !== B.g[i];
+  for (let j = 0; j + 1 < A.H; j++) for (let i = 0; i + 1 < W; i++) if (d(j * W + i) && d(j * W + i + 1) && d((j + 1) * W + i) && d((j + 1) * W + i + 1)) n++;
+  return n;
+}
+function lum(hex) { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 // box = {cx, y0, y1, lim}; tol in px
 function inBox(R, box, tol) {
   const e = extent(R), bad = [];
@@ -357,20 +469,22 @@ module.exports = [
     }
   },
   {
-    name: 'SY5 seals: a sealing key reaches rc exactly, and is drawn clear of the wall when unset',
+    name: 'SY5 seals: a sealing key paints out to rc (its points never beyond), and is drawn clear of the wall when unset',
     wp: WP, opts: false,
     run(app, assert) {
       const D = draw(), fails = [];
       for (const k of Object.keys(D.symbols)) {
         const f = info(D, k); if (!f.seals) continue;
         for (const b of boxes(f.minH)) {
-          const g = gOf(b), e = extent(read(D.symbols[k](g))), reach = Math.max(g.cx - e.x0, e.x1 - g.cx), w = g.rc - g.ro;
-          if (!(reach >= g.rc - 0.011 && (f.wide || reach <= g.rc + 1e-9))) fails.push(k + ' / ' + b.n + ': reaches ' + reach + ', rc ' + g.rc);
-          const set = extent(read(D.symbols[k](gOf(b, { state: 'set' }))));
+          // the reach is read from the paint: an outline on the wall is drawn half its width inside it, so its paint ends on rc
+          const g = gOf(b), R = read(D.symbols[k](g)), e = extent(R), pe = paintExt(R), reach = Math.max(g.cx - pe.x0, pe.x1 - g.cx), pts = Math.max(g.cx - e.x0, e.x1 - g.cx), w = g.rc - g.ro;
+          if (!(reach >= g.rc - 0.011 && (f.wide || pts <= g.rc + 1e-9))) fails.push(k + ' / ' + b.n + ': paints to ' + reach + ' (points to ' + pts + '), rc ' + g.rc);
+          const set = paintExt(read(D.symbols[k](gOf(b, { state: 'set' }))));
           if (Math.max(g.cx - set.x0, set.x1 - g.cx) < g.rc - 0.011) fails.push(k + ' / ' + b.n + ': state set does not reach the wall');
           const lists = !!f.states && f.states.indexOf('unset') !== -1;
           if (!lists) { if (KEYS69.indexOf(k) !== -1) fails.push(k + ': a sealing key of this lane lists the unset state'); continue; }
-          const u = extent(read(D.symbols[k](gOf(b, { state: 'unset' })))), ur = Math.max(g.cx - u.x0, u.x1 - g.cx);
+          // clear of the wall in paint; in an annulus narrower than two strokes (where an outline alone fills it) by its points
+          const Ru = read(D.symbols[k](gOf(b, { state: 'unset' }))), u = w >= 2 ? paintExt(Ru) : extent(Ru), ur = Math.max(g.cx - u.x0, u.x1 - g.cx);
           if (!(ur <= g.rc - Math.min(0.5, 0.05 * w))) fails.push(k + ' / ' + b.n + ': unset still at ' + ur + ' of ' + g.rc);
         }
       }
@@ -434,7 +548,9 @@ module.exports = [
       const acc = (k, st) => (D.symbols[k](gOf(b, { state: st, pal })).match(new RegExp(pal.accent, 'g')) || []).length;
       assert.ok(acc('spm', 'live') > acc('spm', 'dummy'), 'a live valve carries the accent, a dummy does not');
       assert.ok(acc('shearout', 'closed') > acc('shearout', 'open'), 'the pump-out plug is gone when open');
-      assert.ok(acc('fracsleeve', 'open') > acc('fracsleeve', 'closed'), 'the ball has landed when the sleeve is open');
+      // the frac sleeve's ball: above the seat on its way down while closed, landed lower on the seat when open
+      const ballY = (st) => read(D.symbols.fracsleeve(gOf(b, { state: st, pal }))).els.filter((e) => e.tag === 'circle' && e.a.fill === pal.accent).map((e) => +e.a.cy);
+      assert.ok(ballY('closed').length === 1 && ballY('open').length === 1 && ballY('open')[0] > ballY('closed')[0] + 2, 'the ball lands on the seat when the sleeve is open');
       assert.ok(acc('toevalve', 'closed') > acc('toevalve', 'open'), 'burst discs only while closed');
       const fl = (st) => extent({ els: read(D.symbols.sssv(gOf(b, { state: st, pal }))).els.filter((e) => e.tag === 'polygon' && e.a.fill === pal.accent) });
       const closed = fl('closed'), open = fl('open');
@@ -670,7 +786,10 @@ module.exports = [
       // ctx: what a symbol reads
       const cc = P.ctx({ cx: 5, y0: 40, y1: 10, ro: 6, ri: 4, rc: 18, rt: 9, rb: 3, sw: 2, state: 'open', theme: 'paper', uid: 'a b"c', opts: { side: 'L', roBelow: 4, riBelow: 3 } }, { minH: 20, wide: true });
       assert.deepStrictEqual([cc.y0, cc.y1, cc.h, cc.w, cc.t, cc.rt, cc.rb, cc.sw, cc.state, cc.theme, cc.side, cc.uid, cc.ro2, cc.ri2, cc.lim, cc.xa, cc.xb, cc.wide], [10, 40, 30, 12, 2, 9, 3, 2, 'open', 'paper', -1, 'abc', 4, 3, 57.6, -52.6, 62.6, true]);
-      assert.ok(cc.th < cc.sw && cc.hv > cc.sw && cc.u === 2 && cc.pal.tool === P.PAL.paper.tool && cc.hn === 30);
+      assert.ok(cc.small && cc.th === cc.sw && cc.hv > cc.sw && cc.u === 2 && cc.pal.tool === P.PAL.paper.tool && cc.hn === 30, 'on a small pipe the light weight is the stroke width');
+      const cb = P.ctx({ cx: 0, y0: 0, y1: 200, ro: 12, ri: 9, rc: 34, sw: 2 }, { minH: 20 });
+      assert.ok(!cb.small && cb.th === 1.4 && cb.hv === 3.2, 'a large pipe in a tall band keeps the light weight 0.7 × sw');
+      assert.ok(P.ctx({ cx: 0, y0: 0, y1: 39, ro: 12, ri: 9, rc: 34 }, { minH: 20 }).small && P.ctx({ cx: 0, y0: 0, y1: 200, ro: 12, ri: 9, rc: 34, sw: 0.5 }, { minH: 20 }).th === 0.5, 'a short band is small too; the light weight never drops below 0.5');
       assert.strictEqual(P.ctx({ cx: 0, y0: 0, y1: 500, ro: 6, ri: 4, rc: 18 }, { minH: 20 }).hn, 34, 'natural height: 1.7 × minH at the small radial scale');
       assert.strictEqual(P.ctx({ cx: 0, y0: 0, y1: 500, ro: 12, ri: 9, rc: 34 }, { minH: 20 }).hn, 68, 'and in proportion to the pipe radius');
       const c0 = P.ctx({});
@@ -828,25 +947,35 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const D = draw(), fails = [];
-      // surface keys stand on y1 at their natural height: the same drawing in any band taller than that; the bore is open down to y1
+      // surface keys stand on y1 at their natural height (minH, in proportion to the pipe radius): the same equipment in any band taller
+      // than that, the bore open down to y1. Above it the wellhead and the preventer stack continue the string up the band as a plain
+      // spool (steel and bore only, from y0 to the top flange); the tree and the flowhead top the string and draw nothing above themselves.
       SURF.forEach((k) => {
         const f = info(D, k);
         [{ ro: 6, ri: 4.3, rc: 18 }, { ro: 12, ri: 9, rc: 34 }, { ro: 9, ri: 6.6, rc: 27 }].forEach((z) => {
-          const tall = D.symbols[k]({ cx: 300, y0: 0, y1: 3000, ro: z.ro, ri: z.ri, rc: z.rc }), taller = D.symbols[k]({ cx: 300, y0: -4000, y1: 3000, ro: z.ro, ri: z.ri, rc: z.rc });
-          if (tall !== taller) fails.push(k + ' ro ' + z.ro + ': the drawing moves with the top of a tall band');
-          const R = read(D.symbols[k]({ cx: 300, y0: 0, y1: 3000, ro: z.ro, ri: z.ri, rc: z.rc, pal: SENTINEL })), e = extent(R);
+          const hs = Math.max(0.5, Math.min(z.ro, (3.2 * z.rc - 0.6) / 5.2)), H = f.minH * Math.max(1, hs / 6), top = 3000 - H - 0.01, up = (x) => x.pts.some((p) => p[1] < top);
+          const g = (y0) => ({ cx: 300, y0, y1: 3000, ro: z.ro, ri: z.ri, rc: z.rc, pal: SENTINEL }), R = read(D.symbols[k](g(0))), T = read(D.symbols[k](g(-4000)));
+          const eq = R.els.filter((x) => !up(x)), con = R.els.filter(up), e = extent({ els: eq });
+          if (JSON.stringify(eq) !== JSON.stringify(T.els.filter((x) => !up(x)))) fails.push(k + ' ro ' + z.ro + ': the equipment moves with the top of a tall band');
           if (Math.abs(e.y1 - 3000) > 1e-9) fails.push(k + ': does not stand on y1');
-          if (!(e.y0 > 3000 - 1.36 * f.minH * Math.max(1, z.ro / 6) - 0.01)) fails.push(k + ' ro ' + z.ro + ': taller than its natural height (' + (3000 - e.y0) + ')');
+          if (!(e.y0 > top)) fails.push(k + ' ro ' + z.ro + ': taller than its natural height (' + (3000 - e.y0) + ')');
           if (!(Math.max(300 - e.x0, e.x1 - 300) > z.rc)) fails.push(k + ' ro ' + z.ro + ': no wider than rc');
           const bore = R.els.filter((x) => x.a.fill === SENTINEL.bore && x.pts.some((p) => Math.abs(p[1] - 3000) < 1e-9 && Math.abs(Math.abs(p[0] - 300) - Math.min(z.ri, z.ro * 0.78)) < 0.011));
           if (!bore.length) fails.push(k + ' ro ' + z.ro + ': the bore is not open down to y1');
+          if (k === 'wellhead' || k === 'bop') {
+            const ce = extent({ els: con }), plain = con.every((x) => [SENTINEL.steel, SENTINEL.steelEdge, SENTINEL.bore, 'none'].indexOf(x.a.fill || 'none') !== -1 && [SENTINEL.steelEdge, 'none'].indexOf(x.a.stroke) !== -1);
+            if (!con.length || !plain || ce.y0 !== 0 || !(ce.y1 < top + 3) || !(Math.max(300 - ce.x0, ce.x1 - 300) < Math.max(300 - e.x0, e.x1 - 300) * 0.5)) fails.push(k + ' ro ' + z.ro + ': a plain spool narrower than the equipment continues the string up to y0');
+            if (read(D.symbols[k](Object.assign(g(3000 - H), { y0: 3000 - H }))).els.some(up)) fails.push(k + ' ro ' + z.ro + ': a spool in a band of the natural height');
+          } else if (con.length) fails.push(k + ' ro ' + z.ro + ': draws above its natural height');
         });
       });
-      // the wellhead draws opts.heads flanged sections (1 … 6, default 2)
-      const wh = (n) => D.symbols.wellhead({ cx: 200, y0: 0, y1: 300, ro: 12, ri: 9, rc: 34, pal: SENTINEL, opts: n === undefined ? {} : { heads: n } });
+      // the wellhead draws opts.heads flanged sections (1 … 6, default 2); opts.hanger false leaves the top bowl empty (the tubing hanger is
+      // then a row of its own, so it is not drawn twice)
+      const wh = (n, o) => D.symbols.wellhead({ cx: 200, y0: 0, y1: 300, ro: 12, ri: 9, rc: 34, pal: SENTINEL, opts: Object.assign(n === undefined ? {} : { heads: n }, o) });
       const bowls = (s2) => (read(s2).els.filter((x) => x.a.fill === SENTINEL.slip)[0].a.d.match(/Z/g) || []).length / 2;
       if (wh() !== wh(2) || wh('x') !== wh(2) || wh(99) !== wh(6) || wh(0) !== wh(1)) fails.push('wellhead: heads default 2, clamped to 1 … 6');
       [1, 2, 3, 6].forEach((n) => { if (bowls(wh(n)) !== n) fails.push('wellhead: ' + n + ' sections draw ' + bowls(wh(n)) + ' hanger bowls'); });
+      [2, 3].forEach((n) => { if (bowls(wh(n, { hanger: false })) !== n - 1 || wh(n, { hanger: true }) !== wh(n)) fails.push('wellhead: opts.hanger false leaves the top bowl of ' + n + ' empty'); });
       // drill pipe: one joint at its smallest height, every opts.joint px in a long row; heavy-weight pipe adds a wear pad between joints
       const joints = (k, g) => { const el = read(D.symbols[k](Object.assign({ pal: SENTINEL }, g))).els.filter((x) => x.a.fill === SENTINEL.steel && x.a.stroke === SENTINEL.steelEdge)[0]; return el ? (el.a.d.match(/Z/g) || []).length / 2 : 0; };
       if (joints('dp', { cx: 50, y0: 0, y1: D.symbolInfo.dp.minH, ro: 6, ri: 4.3, rc: 18 }) !== 1) fails.push('dp: one tool joint at minH');
@@ -872,6 +1001,138 @@ module.exports = [
         list.forEach((k) => { const s2 = D.symbols[k](g); if (seen[s2]) fails.push(k + ' draws the same as ' + seen[s2]); seen[s2] = k; });
       });
       assert.strictEqual(fails.length, 0, fails.slice(0, 14).join('\n  '));
+    }
+  },
+  {
+    name: 'SY18 paint and weights: the paint stays inside the box at sw 1; every stroke is a family weight and scales with sw',
+    wp: WP, opts: false, timeoutMs: 240000,
+    run(app, assert) {
+      const D = draw(), P = D.prim, fails = [];
+      for (const k of Object.keys(D.symbols)) {
+        const f = info(D, k);
+        for (const b of boxes(f.minH).slice(0, 4)) {
+          for (const st of [''].concat(f.states || [])) {
+            const g = (sw) => gOf(b, { state: st, sw }), lim = limOf(D, k, g(1)), pe = paintExt(read(D.symbols[k](g(1))));
+            if (pe.x0 < b.cx - lim - 0.02 || pe.x1 > b.cx + lim + 0.02 || pe.y0 < b.y0 - 0.02 || pe.y1 > b.y0 + b.h + 0.02) fails.push(k + ' / ' + b.n + ' "' + st + '": paint past the box ' + [pe.x0, pe.x1, pe.y0, pe.y1].map((v) => v.toFixed(2)).join(' '));
+            const ws = (sw) => read(D.symbols[k](g(sw))).els.filter((e) => e.a.stroke && e.a.stroke !== 'none').map((e) => +e.a['stroke-width']);
+            for (const sw of [0.5, 1, 2]) {      // the light weight (0.7 × sw, sw itself on a small pipe or in a short band, at least 0.5), sw, the heavy 1.6 × sw
+              const c = P.ctx(g(sw), f), fam = [c.th, c.sw, c.hv].map((v) => +v.toFixed(2)), odd = ws(sw).filter((v) => fam.indexOf(v) === -1);
+              if (odd.length) fails.push(k + ' / ' + b.n + ' "' + st + '" sw ' + sw + ': stroke widths ' + Array.from(new Set(odd)).join(', ') + ' outside ' + fam.join(' / '));
+            }
+            if (ws(1).sort((x, y) => x - y).map((v) => +(2 * v).toFixed(2)).join() !== ws(2).sort((x, y) => x - y).join()) fails.push(k + ' / ' + b.n + ' "' + st + '": the strokes at sw 2 are not twice those at sw 1');
+          }
+        }
+      }
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+    }
+  },
+  {
+    name: 'SY19 contrast: a fill and the stroke drawn on it differ by at least 1.5:1 in both themes; accent and rubber read on the sheet',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), P = D.prim, fails = [];
+      for (const th of ['dark', 'paper']) {
+        const pal = P.palette(th), bg = P.BG[th];
+        assert.ok(contrast(pal.accent, bg) >= 3 && contrast(pal.rubber, bg) >= 2 && contrast(pal.rubber, pal.bore) >= 1.5, th + ': accent ' + contrast(pal.accent, bg).toFixed(2) + ', rubber ' + contrast(pal.rubber, bg).toFixed(2) + ' on the sheet');
+        for (const k of Object.keys(D.symbols)) {
+          const f = info(D, k);
+          for (const b of boxes(f.minH).slice(0, 2)) for (const st of [''].concat(f.states || [])) {
+            for (const e of read(D.symbols[k](gOf(b, { state: st, theme: th }))).els) {
+              if (!e.a.fill || e.a.fill === 'none' || !e.a.stroke || e.a.stroke === 'none') continue;
+              const cr = contrast(e.a.fill, e.a.stroke);
+              if (cr < 1.5) fails.push(th + ' ' + k + ' "' + st + '": ' + e.a.fill + ' under ' + e.a.stroke + ' at ' + cr.toFixed(2) + ':1');
+            }
+          }
+        }
+      }
+      assert.strictEqual(fails.length, 0, Array.from(new Set(fails)).slice(0, 12).join('\n  '));
+    }
+  },
+  {
+    name: 'SY20 clean geometry: no duplicate element, zero-length line, lone moveto or collapsed subpath (ri 0, small and normal boxes)',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), fails = [];
+      for (const k of Object.keys(D.symbols)) {
+        const f = info(D, k);
+        for (const b of [boxes(f.minH)[4], boxes(f.minH)[0], boxes(f.minH)[1]]) for (const st of [''].concat(f.states || [])) {
+          const frag = D.symbols[k](gOf(b, { state: st })), seen = new Set();
+          for (const el of (frag.match(/<[^>]+\/>/g) || [])) { if (seen.has(el)) fails.push(k + ' / ' + b.n + ' "' + st + '": an element drawn twice ' + el.slice(0, 50)); seen.add(el); }
+          for (const e of read(frag).els) {
+            if (e.tag === 'line' && e.a.x1 === e.a.x2 && e.a.y1 === e.a.y2) fails.push(k + ' / ' + b.n + ': a zero-length line');
+            if (e.tag !== 'path') continue;
+            if (/M[^MLHVQCZ]*(?=M|$)/.test(e.a.d)) fails.push(k + ' / ' + b.n + ': a lone moveto');
+            for (const s of subpathsOf(e)) if (s.pts.every((p) => p[0] === s.pts[0][0] && p[1] === s.pts[0][1])) fails.push(k + ' / ' + b.n + ': a collapsed subpath');
+          }
+        }
+      }
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+    }
+  },
+  {
+    name: 'SY21 tall bands and small states: details keep their natural size in a tall band; listed states differ by 2 × 2 px at the smallest box',
+    wp: WP, opts: false, timeoutMs: 240000,
+    run(app, assert) {
+      const D = draw(), P = D.prim, fails = [], pal = SENTINEL, DET = [pal.accent, pal.rubber, pal.ring, pal.slip, pal.warn];
+      // the tallest detail piece (one subpath in the accent, rubber, ring, slip, warning or ink colour; the bows of the centralizer; the
+      // sensor of the gauge without the shaft that runs up a tall housing) of these keys is the same at 600 and at 1,200 px and no taller
+      // than the natural height: their bodies stretch, their details do not
+      const COLS = { centralizer: new Set([pal.toolEdge]), esp_sensor: new Set(DET) }, ALL = new Set(DET.concat([pal.ink]));
+      const tallest = (k, h) => {
+        let mx = 0;
+        for (const e of read(D.symbols[k]({ cx: 100, y0: 0, y1: h, ro: 12, ri: 9, rc: 34, pal })).els) {
+          if (!(COLS[k] || ALL).has(e.a.fill !== 'none' ? e.a.fill : e.a.stroke)) continue;
+          for (const s of subpathsOf(e)) { let a = Infinity, z = -Infinity; for (const p of s.pts) { a = Math.min(a, p[1]); z = Math.max(z, p[1]); } mx = Math.max(mx, z - a); }
+        }
+        return mx;
+      };
+      ['generic', 'injv', 'flowmeter', 'magnet', 'ropesocket', 'centralizer', 'firinghead', 'retainer', 'plunger', 'overshot', 'onoff', 'patch', 'circsub', 'esp_sensor', 'fracsleeve', 'sleeve', 'jar'].forEach((k) => {
+        const hn = P.ctx({ cx: 0, y0: 0, y1: 600, ro: 12, ri: 9, rc: 34 }, info(D, k)).hn, a = tallest(k, 600), b = tallest(k, 1200);
+        if (!(a > 0) || Math.abs(a - b) > 0.05 || a > hn + 0.05) fails.push(k + ': tallest detail ' + a.toFixed(2) + ' at 600 px, ' + b.toFixed(2) + ' at 1,200 px (natural height ' + hn.toFixed(2) + ')');
+      });
+      // states at the smallest box: every pair of listed states differs in at least two 2 x 2 blocks of 1 px cells
+      for (const k of Object.keys(D.symbols)) {
+        const f = info(D, k), sts = f.states || []; if (sts.length < 2) continue;
+        const box = { cx: 50.37, y0: 10.13, y1: 10.13 + f.minH, lim: (f.wide ? 3.2 : 1) * 18 };
+        const R = sts.map((st) => raster(read(D.symbols[k]({ cx: box.cx, y0: box.y0, y1: box.y1, ro: 6, ri: 4.3, rc: 18, state: st, pal })), box, 1));
+        for (let i = 0; i < sts.length; i++) for (let j = i + 1; j < sts.length; j++) { const n = blocks(R[i], R[j]); if (n < 2) fails.push(k + ': ' + sts[i] + ' and ' + sts[j] + ' differ in ' + n + ' 2 x 2 px blocks at the smallest box'); }
+      }
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+    }
+  },
+  {
+    name: 'SY22 the redrawn keys: on-off J-slot and lug, circulating sub states and ball seat, casing patch, fishing magnet, annular safety valve, Y-tool bypass',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), pal = SENTINEL, S = { cx: 50.37, y0: 10.13, ro: 6, ri: 4.3, rc: 18 }, M = { cx: 100, y0: 0, ro: 12, ri: 9, rc: 34 };
+      const els = (k, box, h, more) => read(D.symbols[k](Object.assign({}, box, { y1: box.y0 + h, pal }, more || {}))).els;
+      const fillOf = (list, col, tag) => list.filter((e) => e.a.fill === col && (!tag || e.tag === tag));
+      // on-off tool at its smallest: a J-slot (8-point bore polygon) through each skirt wall, legs at least 1.5 px wide, and a lug in each
+      const on = els('onoff', S, D.symbolInfo.onoff.minH), J = [];
+      fillOf(on, pal.bore, 'path').forEach((e) => subpathsOf(e).forEach((s) => { if (s.pts.length === 8 && (s.pts.every((p) => p[0] - S.cx > S.ro) || s.pts.every((p) => S.cx - p[0] > S.ro))) J.push(s.pts); }));
+      const lugs = fillOf(on, pal.accent, 'circle');
+      assert.ok(J.length === 2 && J.every((q) => Math.abs(q[7][0] - q[0][0]) >= 1.49), 'on-off: two J-slots, legs ' + J.map((q) => Math.abs(q[7][0] - q[0][0]).toFixed(2)).join(' / '));
+      assert.ok(lugs.length === 2 && lugs.every((e) => +e.a.r >= 0.7), 'on-off: a lug of at least 0.7 px radius in each J');
+      // circulating sub: the plugs fill the ports only while closed; the arrow runs out into the annulus only when open; opts.ball adds the
+      // seat, and the landed ball when open
+      const reachOf = (list, col) => { const e = extent({ els: list.filter((x) => x.a.fill === col || x.a.stroke === col) }); return Math.max(M.cx - e.x0, e.x1 - M.cx); };
+      const cC = els('circsub', M, 80, { state: 'closed' }), cO = els('circsub', M, 80, { state: 'open' });
+      assert.ok(fillOf(cC, pal.warn).length === 2 && fillOf(cO, pal.warn).length === 0, 'circulating sub: a plug in each port while closed');
+      assert.ok(reachOf(cO, pal.accent) > M.ro + 0.5 * (M.rc - M.ro) && reachOf(cC, pal.accent) < M.ro + 0.3 * (M.rc - M.ro), 'circulating sub: the arrow leaves through the port only when open');
+      const bO = els('circsub', M, 80, { state: 'open', opts: { ball: true } }), bC = els('circsub', M, 80, { state: 'closed', opts: { ball: true } });
+      assert.ok(fillOf(bO, pal.accent, 'circle').length === 1 && fillOf(bC, pal.accent, 'circle').length === 0 && fillOf(cO, pal.accent, 'circle').length === 0 && JSON.stringify(bC) !== JSON.stringify(cC), 'circulating sub: opts.ball draws the seat, the ball landed when open');
+      // casing patch at its smallest: a liner at least 2 px thick inside the pipe, a hole at least 3 px tall through the full wall
+      const pa = els('patch', S, D.symbolInfo.patch.minH), drift = Math.min.apply(null, fillOf(pa, pal.tool).map((e) => Math.min.apply(null, subpathsOf(e).map((s) => Math.min.apply(null, s.pts.map((p) => Math.abs(p[0] - S.cx)))))));
+      assert.ok(S.ri - drift >= 1.99, 'patch: the liner is ' + (S.ri - drift).toFixed(2) + ' px thick');
+      assert.ok(fillOf(pa, pal.bore, 'rect').some((e) => Math.abs(+e.a.width - 2 * S.ro) < 0.02 && +e.a.height >= 3), 'patch: a hole of at least 3 px through the full wall');
+      // fishing magnet in a tall band: the horseshoe is at most about as tall as it is wide
+      const hs = extent({ els: fillOf(els('magnet', M, 600), pal.accent) });
+      assert.ok(hs.y1 - hs.y0 <= 1.1 * (hs.x1 - hs.x0) && hs.y1 - hs.y0 > 0, 'magnet: horseshoe ' + (hs.x1 - hs.x0).toFixed(1) + ' wide, ' + (hs.y1 - hs.y0).toFixed(1) + ' tall');
+      // annular safety valve: the gate across the bypass channel while closed; the flow arrow up the channel when open
+      const aC = els('asv', M, 100, { state: 'closed' }), aO = els('asv', M, 100, { state: 'open' });
+      assert.ok(fillOf(aC, pal.accent, 'rect').length === fillOf(aO, pal.accent, 'rect').length + 1 && fillOf(aC, pal.accent, 'polygon').length === 0 && fillOf(aO, pal.accent, 'polygon').length === 1, 'asv: gate while closed, arrow when open (the control-line port is accent in both)');
+      // Y-tool: the bypass leg is open at the band bottom beside the string's own leg
+      assert.ok(fillOf(els('ytool', M, 100), pal.bore).some((e) => subpathsOf(e).some((s) => s.pts.some((p) => Math.abs(p[1] - 100) < 0.011 && p[0] - M.cx > M.ro))), 'ytool: the bypass leg is open at y1');
     }
   },
   {

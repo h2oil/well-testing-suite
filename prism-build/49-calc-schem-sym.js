@@ -31,7 +31,20 @@
 //       or the tool stands alone (the gallery leaves that pipe stub out).
 //     opts read here: side 'L' | 'R' (asym keys; default 'R'), roBelow / riBelow (xover: the pipe below, px; g.ro2 / g.ri2 are
 //       read as the same thing), joint (pipe: px between coupling ticks), style 'mule' (guide: half-cut end), dir 'down'
-//       (checkv: opens downward), x2 / r2 (packer_dual: offset and half-width of the second bore, px).
+//       (checkv: opens downward), x2 / r2 (packer_dual: offset and half-width of the second bore, px), ball (circsub: the sleeve
+//       carries a ball-drop seat; the ball has landed when open).
+//   Drawing rules every symbol keeps (checked by the lane test, tests/schem-sym.test.js SY18 … SY22):
+//     – paint inside the box: an outline that runs on the wall (rc) or on a band edge (y0, y1) is drawn half its width inside it, its
+//       fill still meeting the wall; at sw 1 the painted extent of a fragment stays in the box;
+//     – three stroke weights only: light th (0.7 × sw, sw itself when ro < 8 or the band is shorter than 2 × minH, never below 0.5),
+//       sw, heavy hv = 1.6 × sw; dots and holes are filled circles, not strokes; one join (round) on every stroked element;
+//     – a fill and the stroke drawn on it differ by at least 1.5:1 in both themes (marks on the light ring are rubber, never ink);
+//     – one hatch direction per part; no element drawn twice, no zero-length line (a ri of 0 draws one copy of a mirrored mark);
+//     – a tall band stretches the body and repeats patterns; details (arrows, J-slots, wedges, springs, horseshoes, end rings) keep
+//       their natural size;
+//     – states change at least a 2 × 2 px area at the smallest size: moving parts are accent (shifted sleeves, gates, the ball, a
+//       live valve), ports show the sleeve in accent while closed and the bore when open, plugs are the warning colour;
+//     – outline-only housings (the ESP units, pbr, expjoint, ytool) draw their outline at sw, so they read as housings at 1x.
 //   A fragment is plain path / rect / line / circle / polygon elements with explicit palette colours: no text, style, script,
 //   event attribute, id, transform, pattern, clip, filter or reference. Coordinates have at most 2 decimals and stay inside
 //   [cx − rc, cx + rc] × [y0, y1] (wide keys: 3.2 × rc). Path data uses absolute M L H V Q C Z only.
@@ -57,12 +70,15 @@
     var SVG_NS = 'http:' + '//www' + '.w3.org/2000/svg';        // written in parts: no web address but the app's own in the sources
     var STATES = ['open', 'closed', 'set', 'unset', 'live', 'dummy'];
     var KEYS = ['steel', 'steelEdge', 'tool', 'toolEdge', 'rubber', 'ring', 'slip', 'bore', 'ink', 'accent', 'line', 'hatch', 'warn'];
-    // fallback palettes: 'dark' sits on a near-black sheet (#0d1117), 'paper' on white
+    // fallback palettes: 'dark' sits on a near-black sheet (#0d1117), 'paper' on white. Every fill / stroke pair a symbol paints on one
+    // element is at least 1.5:1 in both tables (the lane test lints it): marks on a 'ring' fill are drawn in 'rubber', never in 'ink'.
+    // Dark rubber 2.2:1 on the sheet and 2:1 on the bore; paper rubber a mid grey (5:1 on white, 1.6:1 under its 'line' outline);
+    // paper accent 3.7:1 on white (control lines, wheels and spray stay visible in print).
     var PAL = {
-        dark: { steel: '#8f99a6', steelEdge: '#d9dfe6', tool: '#1d7d77', toolEdge: '#7fe0d6', rubber: '#343b45', ring: '#e3e8ee', slip: '#66707c',
+        dark: { steel: '#8f99a6', steelEdge: '#d9dfe6', tool: '#1d7d77', toolEdge: '#7fe0d6', rubber: '#454d58', ring: '#e3e8ee', slip: '#66707c',
                 bore: '#151b23', ink: '#e6edf3', accent: '#f2a93b', line: '#b4bdc8', hatch: '#86919d', warn: '#ff7b72' },
-        paper: { steel: '#aeb6c0', steelEdge: '#2b3139', tool: '#7fd0c8', toolEdge: '#0b5d57', rubber: '#3a414b', ring: '#f5f7f9', slip: '#939da9',
-                 bore: '#f1f4f7', ink: '#1b1f24', accent: '#e39a12', line: '#4a525c', hatch: '#7b8590', warn: '#c62828' }
+        paper: { steel: '#aeb6c0', steelEdge: '#2b3139', tool: '#7fd0c8', toolEdge: '#0b5d57', rubber: '#68707b', ring: '#f5f7f9', slip: '#939da9',
+                 bore: '#f1f4f7', ink: '#1b1f24', accent: '#b8770a', line: '#4a525c', hatch: '#7b8590', warn: '#c62828' }
     };
     var BG = { dark: '#0d1117', paper: '#ffffff' };
     var DIAG = isObj(P.diag) ? P.diag : { clamp: 0, nonFinite: 0, fallback: 0, colour: 0, error: '' };
@@ -111,11 +127,14 @@
         var sw = (fin(g.sw) && g.sw > 0) ? clamp(g.sw, 0.25, 4) : 1;
         var lim = info.wide ? 3.2 * rc : rc;
         var theme = g.theme === 'paper' ? 'paper' : 'dark';
+        var mh = (fin(info.minH) && info.minH > 0) ? info.minH : 16, small = ro < 8 || yb - ya < 2 * mh;
         return {
-            cx: cx, y0: ya, y1: yb, h: yb - ya, hn: Math.min(yb - ya, ((fin(info.minH) && info.minH > 0) ? info.minH : 16) * Math.max(1, ro / 6) * 1.7), ro: ro, ri: ri, rc: rc, w: rc - ro, t: ro - ri,
+            cx: cx, y0: ya, y1: yb, h: yb - ya, hn: Math.min(yb - ya, mh * Math.max(1, ro / 6) * 1.7), ro: ro, ri: ri, rc: rc, w: rc - ro, t: ro - ri,
             rt: (fin(g.rt) && g.rt > 0) ? g.rt : null, rb: (fin(g.rb) && g.rb >= 0) ? g.rb : null,
             ro2: fin(o.roBelow) ? o.roBelow : (fin(g.ro2) ? g.ro2 : null), ri2: fin(o.riBelow) ? o.riBelow : (fin(g.ri2) ? g.ri2 : null),
-            sw: sw, th: Math.max(0.5, 0.7 * sw), hv: 1.6 * sw, u: clamp(ro / 3, 1.6, 6),
+            // stroke weights, the three of the family × sw: detail th (0.7, promoted to sw on a small pipe or in a short band so it holds
+            // at 1x), outline sw, heavy hv (1.6); small = that case (a symbol may draw a simpler form)
+            sw: sw, th: small ? sw : Math.max(0.5, 0.7 * sw), hv: 1.6 * sw, small: small, u: clamp(ro / 3, 1.6, 6),
             lim: lim, xa: cx - lim, xb: cx + lim, wide: !!info.wide,
             theme: theme, pal: palette(theme, g.pal),
             state: STATES.indexOf(g.state) !== -1 ? g.state : '', opts: o,
@@ -136,12 +155,14 @@
     function reach(c) { return c.state !== 'unset' ? c.rc : (c.rt != null ? clamp(c.rt, c.ro + c.w * 0.2, c.ro + c.w * 0.8) : c.ro + c.w * 0.5); }
 
     // ── elements ──
+    // one corner treatment for every stroked element (rect, circle, polygon and path alike): round joins; lines keep butt caps, so
+    // a stroke that ends on a band edge never paints past it
+    var JOIN = ' stroke-linejoin="round"';
     function paint(c, fill, stroke, w, more) {
         var s = ' fill="' + col(c, fill) + '" stroke="' + col(c, stroke) + '"';
-        if (stroke && stroke !== 'none') s += ' stroke-width="' + n(w || c.sw) + '"' + (more || '');
+        if (stroke && stroke !== 'none') s += ' stroke-width="' + n(w || c.sw) + '"' + JOIN + (more || '');
         return s;
     }
-    var JOIN = ' stroke-linejoin="round"', CAP = ' stroke-linecap="round"';
     // path data builder in absolute px; every coordinate goes through the box clamp
     function pathD(c) {
         var s = '', lx = null, ly = null, mx = null, my = null, p;
@@ -164,15 +185,18 @@
     }
     function path(c, d, fill, stroke, w, more) {
         d = (typeof d === 'string') ? d : d.d();
-        return d ? '<path d="' + d + '"' + paint(c, fill, stroke, w, JOIN + (more || '')) + '/>' : '';
+        return d ? '<path d="' + d + '"' + paint(c, fill, stroke, w, more) + '/>' : '';
     }
     function rect(c, xa, ya, xb, yb, fill, stroke, w) {
         var X0 = fx(c, Math.min(xa, xb)), X1 = fx(c, Math.max(xa, xb)), Y0 = fy(c, Math.min(ya, yb)), Y1 = fy(c, Math.max(ya, yb));
         if (!(X1 > X0) || !(Y1 > Y0)) return '';
         return '<rect x="' + X0 + '" y="' + Y0 + '" width="' + n(X1 - X0) + '" height="' + n(Y1 - Y0) + '"' + paint(c, fill, stroke, w) + '/>';
     }
+    // a line; nothing when its two ends round to the same point (no zero-length marks, e.g. a mirrored pair at radius 0)
     function line(c, x1, y1, x2, y2, stroke, w, more) {
-        return '<line x1="' + fx(c, x1) + '" y1="' + fy(c, y1) + '" x2="' + fx(c, x2) + '" y2="' + fy(c, y2) + '" stroke="' + col(c, stroke) + '" stroke-width="' + n(w || c.sw) + '"' + (more || '') + '/>';
+        var X1 = fx(c, x1), Y1 = fy(c, y1), X2 = fx(c, x2), Y2 = fy(c, y2);
+        if (X1 === X2 && Y1 === Y2) return '';
+        return '<line x1="' + X1 + '" y1="' + Y1 + '" x2="' + X2 + '" y2="' + Y2 + '" stroke="' + col(c, stroke) + '" stroke-width="' + n(w || c.sw) + '"' + (more || '') + '/>';
     }
     function circle(c, x, y, r, fill, stroke, w) {
         var X = fx(c, x), Y = fy(c, y), R = Math.min(r, X - c.xa, c.xb - X, Y - c.y0, c.y1 - Y);
@@ -182,7 +206,7 @@
     function poly(c, pts, fill, stroke, w) {
         var s = '', i;
         for (i = 0; i < pts.length; i++) s += (i ? ' ' : '') + fx(c, pts[i][0]) + ',' + fy(c, pts[i][1]);
-        return pts.length > 2 ? '<polygon points="' + s + '"' + paint(c, fill, stroke, w, JOIN) + '/>' : '';
+        return pts.length > 2 ? '<polygon points="' + s + '"' + paint(c, fill, stroke, w) + '/>' : '';
     }
 
     // ── layout helpers ──
@@ -213,18 +237,41 @@
     }
 
     // ── bodies ──
-    // mirror helper: fn(s) for the right (+1) and the left (−1) half, joined
-    function mirror(fn) { return fn(1) + fn(-1); }
+    // mirror helper: fn(s) for the right (+1) and the left (−1) half, joined; one copy when the two halves draw the same text (a part on
+    // the centre line, e.g. at radius 0)
+    function mirror(fn) { var a = fn(1), b = fn(-1); return a === b ? a : a + b; }
+    // paint stays inside the band: an outline on the casing wall (half-width rc) is drawn half its width inside it, so the part's FILL
+    // meets the wall and its stroke never paints past it. wallIn(c, r, w) → the half-width the outline of a part reaching r is drawn at.
+    function wallIn(c, r, w) { return (w > 0 && !c.wide && r + w / 2 > c.rc + 0.005) ? Math.max(0, Math.min(r, c.rc - w / 2)) : r; }
+    // a stroked polyline [[x, y]…] (absolute px) into the path builder p, kept inside the band: points on (or within half a stroke of)
+    // the casing wall come in to half the stroke width inside it, and an open end on the band top or bottom whose first segment is not
+    // vertical starts with a vertical lead-in of half the stroke width (its butt cap then stays on the edge instead of painting into
+    // the next row)
+    function trace(c, p, pts, w, closed) {
+        var hw = w / 2, q = [], i, x, a, b, j;
+        for (i = 0; i < pts.length; i++) { x = pts[i][0]; if (!c.wide && Math.abs(x - c.cx) + hw > c.rc + 0.005) x = c.cx + (x > c.cx ? 1 : -1) * Math.min(Math.abs(x - c.cx), c.rc - hw); q.push([x, pts[i][1]]); }
+        if (!closed && q.length > 1) {
+            for (j = 0; j < 2; j++) {
+                i = j ? q.length - 1 : 0; a = q[i]; b = q[j ? i - 1 : 1];
+                if ((Math.abs(a[1] - c.y0) < 0.01 || Math.abs(a[1] - c.y1) < 0.01) && Math.abs(b[0] - a[0]) > 0.01 && Math.abs(b[1] - a[1]) > hw + 0.01) q.splice(j ? i : 1, 0, [a[0], a[1] + (b[1] > a[1] ? hw : -hw)]);
+            }
+        }
+        return p.poly(q, closed);
+    }
     // mirrored pair of rectangles between the half-widths r0 and r1
     function band(c, r0, r1, ya, yb, fill, stroke, w) {
         if (!(r1 > r0) || !(yb > ya)) return '';
-        var p = pathD(c);
-        if (r0 <= 0) p.poly([[c.cx - r1, ya], [c.cx + r1, ya], [c.cx + r1, yb], [c.cx - r1, yb]], true);
-        else {
-            p.poly([[c.cx - r1, ya], [c.cx - r0, ya], [c.cx - r0, yb], [c.cx - r1, yb]], true);
-            p.poly([[c.cx + r0, ya], [c.cx + r1, ya], [c.cx + r1, yb], [c.cx + r0, yb]], true);
+        var ws = (stroke && stroke !== 'none') ? (w || c.sw) : 0, rs = wallIn(c, r1, ws);
+        function quads(r) {
+            var p = pathD(c);
+            if (r0 <= 0) p.poly([[c.cx - r, ya], [c.cx + r, ya], [c.cx + r, yb], [c.cx - r, yb]], true);
+            else {
+                p.poly([[c.cx - r, ya], [c.cx - r0, ya], [c.cx - r0, yb], [c.cx - r, yb]], true);
+                p.poly([[c.cx + r0, ya], [c.cx + r, ya], [c.cx + r, yb], [c.cx + r0, yb]], true);
+            }
+            return p;
         }
-        return path(c, p, fill, stroke, w);
+        return rs === r1 ? path(c, quads(r1), fill, stroke, w) : path(c, quads(r1), fill, 'none') + path(c, quads(rs), 'none', stroke, w);
     }
     // the open bore between −r and +r
     function bore(c, r, ya, yb, fill) { return (r > 0.05) ? rect(c, c.cx - r, ya, c.cx + r, yb, fill || 'bore', 'none') : ''; }
@@ -269,22 +316,21 @@
         }
         out += path(c, p, fill, 'none');
         if (stroke && stroke !== 'none') {
+            var ws = w || c.sw, L = function (sg, list) { return list.map(function (q) { return [c.cx + sg * q[0], q[1]]; }); }, pl;
             p = pathD(c);
             if (solid) {
-                if (capT && capB) { for (i = 0; i < m; i++) p.L(c.cx - outer[i][0], outer[i][1]); for (i = m - 1; i >= 0; i--) p.L(c.cx + outer[i][0], outer[i][1]); p.Z(); }
-                else if (capT) { for (i = m - 1; i >= 0; i--) p.L(c.cx - outer[i][0], outer[i][1]); for (i = 0; i < m; i++) p.L(c.cx + outer[i][0], outer[i][1]); }
-                else {
-                    for (i = 0; i < m; i++) p.L(c.cx - outer[i][0], outer[i][1]);
-                    if (capB) { for (i = m - 1; i >= 0; i--) p.L(c.cx + outer[i][0], outer[i][1]); }
-                    else { p.M(c.cx + outer[0][0], outer[0][1]); for (i = 1; i < m; i++) p.L(c.cx + outer[i][0], outer[i][1]); }
-                }
+                if (capT && capB) trace(c, p, L(-1, outer).concat(L(1, outer).reverse()), ws, true);
+                else if (capT) trace(c, p, L(-1, outer).reverse().concat(L(1, outer)), ws, false);
+                else if (capB) trace(c, p, L(-1, outer).concat(L(1, outer).reverse()), ws, false);
+                else { trace(c, p, L(-1, outer), ws, false); trace(c, p, L(1, outer), ws, false); }
             } else {
                 k = inner.length;
                 for (s = -1; s <= 1; s += 2) {
-                    if (capT) p.M(c.cx + s * inner[0][0], inner[0][1]).L(c.cx + s * outer[0][0], outer[0][1]); else p.M(c.cx + s * outer[0][0], outer[0][1]);
-                    for (i = 1; i < m; i++) p.L(c.cx + s * outer[i][0], outer[i][1]);
-                    if (capB) p.L(c.cx + s * inner[k - 1][0], inner[k - 1][1]);
-                    if (inner[0][0] > 0.05 || inner[k - 1][0] > 0.05) { p.M(c.cx + s * inner[0][0], inner[0][1]); for (i = 1; i < k; i++) p.L(c.cx + s * inner[i][0], inner[i][1]); }
+                    pl = L(s, outer);
+                    if (capT) pl.unshift([c.cx + s * inner[0][0], inner[0][1]]);
+                    if (capB) pl.push([c.cx + s * inner[k - 1][0], inner[k - 1][1]]);
+                    trace(c, p, pl, ws, false);
+                    if (inner[0][0] > 0.05 || inner[k - 1][0] > 0.05) trace(c, p, L(s, inner), ws, false);
                 }
             }
             out += path(c, p, 'none', stroke, w);
@@ -311,12 +357,13 @@
     // mirrored block with a bulged outer face: from r0 out to r1, rounded in over the length k × height at both ends
     function swell(c, r0, r1, ya, yb, k, fill, stroke, w) {
         var H = yb - ya; if (!(H > 0) || !(r1 > r0)) return '';
-        var e = clamp(k == null ? 0.25 : k, 0.02, 0.5) * H, p = pathD(c), s, x0, x1;
-        for (s = -1; s <= 1; s += 2) {
-            x0 = c.cx + s * r0; x1 = c.cx + s * r1;
-            p.M(x0, ya).Q(x1, ya, x1, ya + e).L(x1, yb - e).Q(x1, yb, x0, yb).Z();
+        var e = clamp(k == null ? 0.25 : k, 0.02, 0.5) * H, ws = (stroke && stroke !== 'none') ? (w || c.sw) : 0, rs = wallIn(c, r1, ws);
+        function outline(r) {
+            var p = pathD(c), s, x0, x1;
+            for (s = -1; s <= 1; s += 2) { x0 = c.cx + s * r0; x1 = c.cx + s * r; p.M(x0, ya).Q(x1, ya, x1, ya + e).L(x1, yb - e).Q(x1, yb, x0, yb).Z(); }
+            return p;
         }
-        return path(c, p, fill, stroke, w);
+        return rs === r1 ? path(c, outline(r1), fill, stroke, w) : path(c, outline(r1), fill, 'none') + path(c, outline(rs), 'none', stroke, w);
     }
     // mirrored wedge ring between r0 and r1: full width at one end, running out to r0 at the other (dir +1 = wide end on top)
     function shoulder(c, r0, r1, ya, yb, dir, fill, stroke, w) {
@@ -335,16 +382,20 @@
         var H = yb - ya, W = r1 - r0; if (!(H > 0) || !(W > 0)) return '';
         var k = o.n || (H < 7 ? 1 : (H < 16 ? 2 : 3)), rings = o.rings !== false && H >= 6;
         var tr = rings ? clamp(H * 0.09, 0.9, 3) : 0, gap = k > 1 ? clamp(H * 0.035, 0.5, 1.6) : 0;
-        var bh = (H - 2 * tr - (k - 1) * gap) / k, rr = Math.max(r0 + W * 0.5, r1 - clamp(W * 0.1, 0.6, 3)), s = '', p = pathD(c), i, sd, a, b, cr, x0, x1;
-        if (rings) s += band(c, r0, rr, ya, ya + tr, 'ring', 'line', c.th) + band(c, r0, rr, yb - tr, yb, 'ring', 'line', c.th);
-        for (i = 0; i < k; i++) {
-            a = ya + tr + i * (bh + gap); b = a + bh; cr = Math.min(bh * 0.3, W * 0.25, 3);
-            for (sd = -1; sd <= 1; sd += 2) {
-                x0 = c.cx + sd * r0; x1 = c.cx + sd * r1;
-                p.M(x0, a).L(x1 - sd * cr, a).Q(x1, a, x1, a + cr).L(x1, b - cr).Q(x1, b, x1 - sd * cr, b).L(x0, b).Z();
+        var bh = (H - 2 * tr - (k - 1) * gap) / k, rr = Math.max(r0 + W * 0.5, r1 - clamp(W * 0.1, 0.6, 3)), s = '', rs = wallIn(c, r1, c.th);
+        function blocks(r) {
+            var p = pathD(c), i, sd, a, b, cr, x0, x1;
+            for (i = 0; i < k; i++) {
+                a = ya + tr + i * (bh + gap); b = a + bh; cr = Math.min(bh * 0.3, W * 0.25, 3);
+                for (sd = -1; sd <= 1; sd += 2) {
+                    x0 = c.cx + sd * r0; x1 = c.cx + sd * r;
+                    p.M(x0, a).L(x1 - sd * cr, a).Q(x1, a, x1, a + cr).L(x1, b - cr).Q(x1, b, x1 - sd * cr, b).L(x0, b).Z();
+                }
             }
+            return p;
         }
-        return s + path(c, p, 'rubber', 'line', c.th);
+        if (rings) s += band(c, r0, rr, ya, ya + tr, 'ring', 'line', c.th) + band(c, r0, rr, yb - tr, yb, 'ring', 'line', c.th);
+        return s + (rs === r1 ? path(c, blocks(r1), 'rubber', 'line', c.th) : path(c, blocks(r1), 'rubber', 'none') + path(c, blocks(rs), 'none', 'line', c.th));
     }
     // toothed slips with their cone between r0 and r1: the slip segment sits outside with saw teeth on its outer face, the cone
     // (the tool's own colour) wedges it out. dir +1 = the cone is below the slips (upper set), −1 = above (lower set).
@@ -360,13 +411,17 @@
             for (sd = -1; sd <= 1; sd += 2) p.poly([[c.cx + sd * r0, far + sg * H * 0.12], [c.cx + sd * rm, near], [c.cx + sd * r0, near]], true);
             s += path(c, p, o.coneFill || 'tool', 'toolEdge', c.th);
         }
-        p = pathD(c);
-        for (sd = -1; sd <= 1; sd += 2) {
-            p.M(c.cx + sd * rf, far).L(c.cx + sd * r1, far);
-            for (i = 1; i <= nt; i++) { p.L(c.cx + sd * (r1 - td), far + sg * i * ph); if (i < nt) p.L(c.cx + sd * r1, far + sg * i * ph); }
-            p.L(c.cx + sd * rm, near).Z();
+        function teeth(r) {
+            var p = pathD(c), sd, i;
+            for (sd = -1; sd <= 1; sd += 2) {
+                p.M(c.cx + sd * rf, far).L(c.cx + sd * r, far);
+                for (i = 1; i <= nt; i++) { p.L(c.cx + sd * (r - td), far + sg * i * ph); if (i < nt) p.L(c.cx + sd * r, far + sg * i * ph); }
+                p.L(c.cx + sd * rm, near).Z();
+            }
+            return p;
         }
-        return s + path(c, p, o.fill || 'slip', 'steelEdge', c.th);
+        var rs = wallIn(c, r1, c.th);
+        return s + (rs === r1 ? path(c, teeth(r1), o.fill || 'slip', 'steelEdge', c.th) : path(c, teeth(r1), o.fill || 'slip', 'none') + path(c, teeth(rs), 'none', 'steelEdge', c.th));
     }
     // wall ports: openings through the wall between r0 and r1 at the heights ys (centres), each ph high
     // o = {fill (default the bore colour), edge (default the tool edge)}
@@ -387,7 +442,7 @@
     function slots(c, r, ya, yb, o) {
         o = o || {};
         var H = yb - ya; if (!(H > 0) || !(r > 0)) return '';
-        var nc = Math.round(clamp(2 * r / clamp(c.u * 1.5, 3, 8), 2, 7)), dl = clamp(c.u * 1.8, 3, 10);
+        var nc = Math.round(clamp(2 * r / clamp(c.u * 2.6, 4, 9), 2, 6)), dl = clamp(c.u * 2.2, 4, 12);
         var rows = rep(ya, yb, dl * 1.8, { max: 110 }), k = rows.length, step = H / k, half = Math.min(dl / 2, step * 0.34), p = pathD(c), i, j, x;
         for (j = 0; j < nc; j++) {
             x = c.cx - r + (j + 0.5) * 2 * r / nc;
@@ -396,25 +451,25 @@
         }
         return path(c, p, 'none', o.stroke || 'line', o.w || c.sw);
     }
-    // staggered round holes across the face between −r and +r (perforated pipe); one path of round dots
+    // staggered round holes across the face between −r and +r (perforated pipe): filled dots of at least 1.5 px radius (geometry, not a
+    // stroke width), two side by side in every row on a small pipe, a staggered field on a wider one; o = {d (diameter), fill}
     function holes(c, r, ya, yb, o) {
         o = o || {};
         var H = yb - ya; if (!(H > 0) || !(r > 0)) return '';
-        var dia = o.d || clamp(c.u * 0.8, 1.7, 3.6), nc = Math.round(clamp(2 * r / (dia * 1.7), 3, 9)), pitch = dia * 1.75;
-        var rows = rep(ya + dia / 2, yb - dia / 2, pitch, { max: 120 }), p = pathD(c), i, j, x, y;
+        var dia = o.d || clamp(c.u * 0.9, 3, 5.6), nc = Math.round(clamp(2 * r / (dia * 1.9), 2, 7)), pitch = dia * 1.9;
+        var rows = rep(ya + dia / 2, yb - dia / 2, pitch, { max: 60 }), s = '', i, j;
         for (i = 0; i < rows.length; i++) {
             for (j = 0; j < nc; j++) {
-                if ((i + j) % 2) continue;
-                x = c.cx - r + (j + 0.5) * 2 * r / nc; y = rows[i];
-                p.M(x - 0.01, y).L(x + 0.01, y);
+                if (nc > 2 && (i + j) % 2) continue;
+                s += circle(c, c.cx - r + (j + 0.5) * 2 * r / nc, rows[i], dia / 2, o.fill || o.stroke || 'line', 'none');
             }
         }
-        return path(c, p, 'none', o.stroke || 'line', dia, CAP);
+        return s;
     }
     // wire-wrap hatch: evenly repeated horizontal lines in the mirrored bands between r0 and r1
     function wrap(c, r0, r1, ya, yb, o) {
         o = o || {};
-        var ys = rep(ya, yb, o.pitch || clamp(c.u * 0.75, 2, 4), { max: o.max || 140 }), p = pathD(c), i;
+        var ys = rep(ya, yb, o.pitch || clamp(c.u * 0.9, 2.8, 4.5), { max: o.max || 140 }), p = pathD(c), i;
         if (!(r1 > r0)) return '';
         for (i = 0; i < ys.length; i++) {
             if (r0 <= 0) p.M(c.cx - r1, ys[i]).L(c.cx + r1, ys[i]);
@@ -422,7 +477,9 @@
         }
         return path(c, p, 'none', o.stroke || 'hatch', o.w || c.th);
     }
-    // diagonal hatch clipped to the rectangle [xa, xb] × [ya, yb]; adds to the path builder p. dir +1 falls to the right, −1 to the left
+    // diagonal hatch clipped to the rectangle [xa, xb] × [ya, yb]; adds to the path builder p. dir +1 falls to the right, −1 to the left.
+    // The drafting rule this file keeps: one part, one hatch direction — a part cut on both sides of the axis is hatched the same way on
+    // both (dir +1, the default); only a different part beside it may run the other way
     function hatchInto(p, xa, xb, ya, yb, pitch, dir, max) {
         var W = xb - xa, H = yb - ya, k, y, t0, t1, cnt;
         if (!(W > 0) || !(H > 0) || !(pitch > 0)) return p;
@@ -444,7 +501,7 @@
     // woven-mesh hatch: crossed diagonals clipped to the mirrored bands between r0 and r1
     function mesh(c, r0, r1, ya, yb, o) {
         o = o || {};
-        var p = pathD(c), pitch = o.pitch || clamp(c.u * 1.1, 2.6, 5.5), s, a, b;
+        var p = pathD(c), pitch = o.pitch || clamp(c.u * 1.3, 3.4, 6), s, a, b;
         if (!(r1 > r0)) return '';
         for (s = -1; s <= 1; s += 2) {
             a = c.cx + (s > 0 ? r0 : -r1); b = c.cx + (s > 0 ? r1 : -r0);
@@ -617,7 +674,7 @@
     function rBody(c) { return rad(c, 0.26, 1.5, 0.45); }
     // control-line port on a body of half-width R on side sd at the height y, with its line stub up to the top of the band
     function ctl(c, sd, R, y, noLine) {
-        var pw = clamp(c.w * 0.14, 1.2, 4), ph = clamp(c.u * 1.2, 2, 6), x0 = c.cx + sd * R, x1 = c.cx + sd * Math.min(R + pw, Math.max(R + (c.rc - R) * 0.5, c.ro + c.w * 0.94)), xm = (x0 + x1) / 2;
+        var pw = clamp(c.w * 0.14, 1.2, 4), ph = clamp(c.u * 1.2, 2, 6), x0 = c.cx + sd * R, x1 = c.cx + sd * Math.min(c.rc, Math.max(R + Math.min(0.3, c.w * 0.1), Math.min(R + pw, Math.max(R + (c.rc - R) * 0.5, c.ro + c.w * 0.94), c.rc - c.th / 2))), xm = (x0 + x1) / 2;
         var a = Math.max(c.y0, y - ph / 2), b = Math.min(c.y1, y + ph / 2);
         return (noLine || a <= c.y0 ? '' : line(c, xm, c.y0, xm, a, 'accent', c.sw)) + rect(c, x0, a, x1, b, 'accent', 'ink', c.th);
     }
@@ -667,14 +724,16 @@
             ch = Math.min(h * 0.52, Math.abs(a - b) * 2.2 + 6); r = y0 + (h - ch) * 0.46;
             return shape(c, [[a, y0], [a, r], [b, r + ch], [b, y1]], [[ia, y0], [ia, r], [ib, r + ch], [ib, y1]], 'steel', 'steelEdge', c.sw);
         }
-        r = rad(c, 0.2, 1.2, 0.36); ch = Math.min(h * 0.14, Math.abs(r - a) * 0.8 + 0.6);
-        return shape(c, [[a, y0], [r, y0 + ch], [r, y0 + h * 0.46], [a, y0 + h * 0.46 + Math.min(h * 0.28, Math.abs(r - a) * 2.2 + 3)], [a, y1]], ia, 'steel', 'steelEdge', c.sw);
+        // no size below: the box (the larger end) over the pin, one taper between them and the make-up line at its foot, so it never reads
+        // as a symmetric coupling; the box keeps its natural length in a tall band and the pin stretches
+        r = rad(c, 0.2, 1.2, 0.36); var hb = Math.min(h * 0.5, c.hn * 0.42), tp = Math.min(h * 0.3, Math.abs(r - a) * 1.73 + 0.5), ct = Math.min(hb * 0.12, 0.9, Math.abs(r - a) * 0.5);
+        return shape(c, [[a, y0], [r, y0 + ct], [r, y0 + hb], [a, y0 + hb + tp], [a, y1]], ia, 'steel', 'steelEdge', c.sw) + tick(c, ia, a, Math.min(y1 - 0.5, y0 + hb + tp + 0.3), 'steelEdge', c.th);
     }, ST);
 
     reg('blast', { minH: 20 }, function (c) {
         var R = rad(c, 0.3, 1.5, 0.5), B = bor(c, R), o = { fill: 'steel', edge: 'steelEdge', slope: 0.5, chMax: 0.12 }, p = pathD(c);
         var ch = clamp(Math.abs(R - c.ro) * 0.5, Math.min(0.6, c.h * 0.1), c.h * 0.12), ya = c.y0 + ch + 0.5, yb = c.y1 - ch - 0.5, pt = clamp(c.u * 1.1, 2.6, 6);
-        hatchInto(p, c.cx - R, c.cx - B, ya, yb, pt, -1, 110); hatchInto(p, c.cx + B, c.cx + R, ya, yb, pt, 1, 110);
+        hatchInto(p, c.cx - R, c.cx - B, ya, yb, pt, 1, 110); hatchInto(p, c.cx + B, c.cx + R, ya, yb, pt, 1, 110);     // one part: one hatch direction on both sides
         return body(c, c.y0, c.y1, R, B, o) + path(c, p, 'none', 'steelEdge', c.th);
     }, ST);
 
@@ -730,7 +789,8 @@
         p.M(cx - ro, y0).L(cx - R, y0 + ch).L(cx - R, L.nose.a).Q(cx - R, y1, cx, y1).Q(cx + R, y1, cx + R, L.nose.a).L(cx + R, y0 + ch).L(cx + ro, y0).Z();
         s = path(c, p, 'steel', 'none') + bore(c, ri, y0, L.vlv.a) + floatValve(c, ri, L.vlv.a, L.vlv.b);
         s += rect(c, cx - Math.max(0.6, ri * 0.3), L.vlv.b, cx + Math.max(0.6, ri * 0.3), y1, 'bore', 'none');
-        p = pathD(c); p.M(cx - ro, y0).L(cx - R, y0 + ch).L(cx - R, L.nose.a).Q(cx - R, y1, cx, y1).Q(cx + R, y1, cx + R, L.nose.a).L(cx + R, y0 + ch).L(cx + ro, y0);
+        var li = ch > c.sw / 2 + 0.01 ? c.sw / 2 : 0;
+        p = pathD(c); p.M(cx - ro, y0).L(cx - ro, y0 + li).L(cx - R, y0 + ch).L(cx - R, L.nose.a).Q(cx - R, y1, cx, y1).Q(cx + R, y1, cx + R, L.nose.a).L(cx + R, y0 + ch).L(cx + ro, y0 + li).L(cx + ro, y0);
         if (c.t >= 2.4 * c.sw) p.M(cx - ri, y0).L(cx - ri, L.vlv.a).M(cx + ri, y0).L(cx + ri, L.vlv.a);
         return s + path(c, p, 'none', 'steelEdge', c.sw);
     }, ST);
@@ -741,8 +801,13 @@
     }, ST);
 
     reg('generic', { minH: 16 }, function (c) {
-        var R = rBody(c), B = bor(c, R), e = Math.min(c.h * 0.24, Math.abs(R - c.ro) * 0.8 + 1);
-        return body(c, c.y0, c.y1, R, B) + line(c, c.cx - R, c.y1 - e, c.cx + R, c.y0 + e, 'ink', c.sw);
+        // a plain tool body with its bore open: the placeholder's diagonal is drawn only in the two walls (the bore stays clear, unlike the
+        // bridge plug's cross), at most 2 × ro high and centred; a tall band repeats it about every 4 × ro
+        var R = rBody(c), B = bor(c, R), cx = c.cx, e = Math.min(c.h * 0.24, Math.abs(R - c.ro) * 0.8 + 1), dh = Math.max(0, Math.min(c.h - 2 * e, 2 * c.ro)), p = pathD(c), ys, i, y, k;
+        ys = rep(c.y0 + e + dh / 2, c.y1 - e - dh / 2, Math.max(4 * c.ro, dh * 1.6), { max: 40 }); k = dh / (2 * R);
+        if (!ys.length && dh > 0) ys = [(c.y0 + c.y1) / 2];
+        for (i = 0; i < ys.length; i++) { y = ys[i]; p.M(cx - R, y + dh / 2).L(cx - B, y + dh / 2 - k * (R - B)).M(cx + B, y - dh / 2 + k * (R - B)).L(cx + R, y - dh / 2); }
+        return body(c, c.y0, c.y1, R, B) + (dh > 0 ? path(c, p, 'none', 'ink', c.sw) : '');
     });
 
     // ── packers and anchors ──
@@ -773,7 +838,7 @@
         tr = clamp(L.el.h * 0.08, 0.8, 2.6);
         s = rect(c, cx - Rb, ya, cx + Rb, yb, 'tool', 'toolEdge');
         // packing across the body out to the wall, slips let into the body below it
-        s += rect(c, cx - r1, L.el.a, cx + r1, L.el.b, 'rubber', 'line', c.th) + rect(c, cx - Rb, L.el.a - tr, cx + Rb, L.el.a, 'ring', 'line', c.th) + rect(c, cx - Rb, L.el.b, cx + Rb, L.el.b + tr, 'ring', 'line', c.th);
+        s += band(c, 0, r1, L.el.a, L.el.b, 'rubber', 'line', c.th) + rect(c, cx - Rb, L.el.a - tr, cx + Rb, L.el.a, 'ring', 'line', c.th) + rect(c, cx - Rb, L.el.b, cx + Rb, L.el.b + tr, 'ring', 'line', c.th);
         s += slips(c, rs, r1, L.s2.a, L.s2.b, -1, { cone: false });
         // the two bores: the string's own in line with the pipe, the second one beside it
         s += rect(c, cx - ri, c.y0, cx + ri, c.y1, 'bore', 'none') + rect(c, cx + x2 - r2, ya, cx + x2 + r2, yb, 'bore', 'none');
@@ -793,21 +858,15 @@
     });
 
     reg('packer_inf', { minH: 32, seals: true, sym: 'asym', states: ['set', 'unset'] }, function (c) {
-        var un = c.state === 'unset', r1 = un ? c.ro + c.w * 0.22 : c.rc, h = c.hn, rr = Math.max(rUp0(c), c.ro + c.w * 0.2), W = r1 - c.ro, sk = clamp(W * 0.14, 0.7, 2.4), cw = clamp(W * 0.22, 1, 6);
+        // inflatable packer: one continuous rubber bladder with an outline of uniform weight — out to the casing when set, lying on the
+        // mandrel when unset (the same material either way) — between two steel end shoes of natural height; the inflation valve in the
+        // upper shoe. A tall band stretches the bladder, its shoulders keep their natural length.
+        var un = c.state === 'unset', r1 = un ? c.ro + c.w * 0.22 : c.rc, h = c.hn, rr = Math.max(rUp0(c), c.ro + c.w * 0.2), W = r1 - c.ro, s, k, ys;
         var L = stack(c.y0, c.y1, [['n1', 1, h * 0.05, 0], ['c1', 3, h * 0.12, 0], ['bl', 14, h * 0.66, 1], ['c2', 3, h * 0.12, 0], ['n2', 1, h * 0.05, 0]]);
-        var s = pipe(c, c.y0, c.y1), k = un ? 0.05 : 0.24, e = k * L.bl.h, ys, p = pathD(c), sd, x0, x1, a = L.bl.a, b = L.bl.b;
-        s += swell(c, c.ro, r1, a, b, k, 'rubber', 'line', c.th);
-        if (!un && W - sk > 1) s += swell(c, c.ro, r1 - sk, a + sk, b - sk, k, 'bore', 'none');
-        if (!un && e > 2 && W > 2 * cw) {       // metal ribs over both shoulders of the bladder
-            for (sd = -1; sd <= 1; sd += 2) {
-                x0 = c.cx + sd * c.ro; x1 = c.cx + sd * r1;
-                p.M(x0, a).Q(x1, a, x1, a + e).L(x1 - sd * cw, a + e).Q(x1 - sd * cw, a + cw, x0, a + cw).Z();
-                p.M(x0, b).Q(x1, b, x1, b - e).L(x1 - sd * cw, b - e).Q(x1 - sd * cw, b - cw, x0, b - cw).Z();
-            }
-            s += path(c, p, 'slip', 'steelEdge', c.th);
-        }
-        s += band(c, c.ro, rr, L.c1.a, L.c1.b, 'tool', 'toolEdge', c.th) + band(c, c.ro, rr, L.c2.a, L.c2.b, 'tool', 'toolEdge', c.th);
-        ys = L.c1.a + L.c1.h / 2;           // the inflation valve in the upper collar
+        k = un ? 0.05 : Math.min(0.24, (W * 1.6 + 2) / Math.max(1, L.bl.h));
+        s = pipe(c, c.y0, c.y1) + swell(c, c.ro, r1, L.bl.a, L.bl.b, k, 'rubber', 'line', c.sw);
+        s += band(c, c.ro, rr, L.c1.a, L.c1.b, 'steel', 'steelEdge', c.th) + band(c, c.ro, rr, L.c2.a, L.c2.b, 'steel', 'steelEdge', c.th);
+        ys = L.c1.a + L.c1.h / 2;           // the inflation valve in the upper shoe
         return s + rect(c, c.cx + c.side * rr, ys - Math.min(1.5, L.c1.h * 0.3), c.cx + c.side * Math.min(c.ro + c.w * 0.9, rr + clamp(c.w * 0.08, 0.8, 2.5)), ys + Math.min(1.5, L.c1.h * 0.3), 'accent', 'none');
     });
 
@@ -841,7 +900,7 @@
 
     reg('retainer', { minH: 26, seals: true, end: 'both', states: ['set', 'unset'] }, function (c) {
         var e = c.sw / 2, y0 = c.y0 + e, y1 = c.y1 - e, R = mandrel(c), r1 = reach(c), W = c.w, rb = Math.max(0.6, Math.min(c.ri, R) * 0.5);
-        var L = stack(y0, y1, [['n1', 1, 0.2 * W, 1], ['s1', 4.5, 0.55 * W, 0], ['g1', 0.6, 0.1 * W, 0], ['el', 7, 0.8 * W, 0], ['g2', 0.6, 0.1 * W, 0], ['s2', 4.5, 0.55 * W, 0], ['vl', 4, 0.5 * W, 1]]);
+        var L = stack(y0, y1, [['n1', 1, 0.2 * W, 1], ['s1', 4.5, 0.55 * W, 0], ['g1', 0.6, 0.1 * W, 0], ['el', 7, 0.8 * W, 0], ['g2', 0.6, 0.1 * W, 0], ['s2', 4.5, 0.55 * W, 0], ['vl', 4, 0.5 * W, 0]]);
         var yv = L.vl.a + L.vl.h * 0.45, ph = clamp(L.vl.h * 0.3, 1.2, 4), s;
         s = rect(c, c.cx - R, y0, c.cx + R, y1, 'tool', 'toolEdge') + rect(c, c.cx - rb, y0, c.cx + rb, yv + ph / 2, 'bore', 'none');
         s += line(c, c.cx - rb, y0, c.cx - rb, yv - ph / 2, 'toolEdge', c.th) + line(c, c.cx + rb, y0, c.cx + rb, yv - ph / 2, 'toolEdge', c.th);
@@ -853,9 +912,10 @@
         var e = c.sw / 2, y0 = c.y0 + e, y1 = c.y1 - e, h = y1 - y0, sd = c.side, cx = c.cx, r1 = reach(c), W = c.w, p = pathD(c), s;
         var L = stack(y0, y1, [['rp', 24, h * 0.72, 1], ['an', 9, Math.min(h * 0.28, 1.6 * W + 8), 0]]), xb = cx - sd * r1, xf = cx + sd * (r1 - Math.max(0.8, W * 0.08)), Ra = Math.max(c.ro * 0.7, r1 * 0.5);
         var tip = Math.max(1, Math.min(2.5, r1 * 0.08));
-        p.M(xb, y0).L(xb + sd * tip, y0).Q(lerp(xb, xf, 0.52), y0 + L.rp.h * 0.52, xf, L.rp.b - L.rp.h * 0.06).L(xf, L.rp.b).L(cx + sd * Ra, L.rp.b).L(cx + sd * Ra, y1).L(cx - sd * Ra, y1).L(cx - sd * Ra, L.rp.b).L(xb, L.rp.b).Z();
-        s = path(c, p, 'tool', 'toolEdge');
-        p = pathD(c); p.M(xb + sd * tip, y0).Q(lerp(xb, xf, 0.52) - sd * Math.min(2.2, r1 * 0.09), y0 + L.rp.h * 0.52 + Math.min(2.2, r1 * 0.09), xf - sd * Math.min(3, r1 * 0.12), L.rp.b - L.rp.h * 0.04);
+        function body2(xb) { return pathD(c).M(xb, y0).L(xb + sd * tip, y0).Q(lerp(xb, xf, 0.52), y0 + L.rp.h * 0.52, xf, L.rp.b - L.rp.h * 0.06).L(xf, L.rp.b).L(cx + sd * Ra, L.rp.b).L(cx + sd * Ra, y1).L(cx - sd * Ra, y1).L(cx - sd * Ra, L.rp.b).L(xb, L.rp.b).Z(); }
+        var xs = cx - sd * wallIn(c, r1, c.sw);
+        s = xs === xb ? path(c, body2(xb), 'tool', 'toolEdge') : path(c, body2(xb), 'tool', 'none') + path(c, body2(xs), 'none', 'toolEdge');
+        p = pathD(c); p.M(xb + sd * tip, y0).Q(lerp(xb, xf, 0.52) - sd * Math.min(2.2, r1 * 0.09), y0 + L.rp.h * 0.52 + Math.min(2.2, r1 * 0.09), xf, L.rp.b);
         s += path(c, p, 'none', 'toolEdge', c.th);
         return s + slips(c, Ra, r1, L.an.a + L.an.h * 0.12, L.an.a + L.an.h * 0.5, 1) + slips(c, Ra, r1, L.an.a + L.an.h * 0.54, L.an.b - L.an.h * 0.08, -1);
     }, SOLID);
@@ -864,7 +924,7 @@
     // seal stack on a tube of half-width r: rubber bands out to rs, each between two light rings
     function sealBands(c, r, rs, ya, yb, k) {
         var H = yb - ya; if (!(H > 0) || !(rs > r)) return '';
-        k = k || Math.round(clamp(H / clamp(c.u * 3, 5, 14), 1, 24));
+        k = k || (c.small ? Math.max(1, Math.min(2, Math.round(H / 5))) : Math.round(clamp(H / clamp(c.u * 3, 5, 14), 1, 24)));
         var u = H / k, p = pathD(c), q = pathD(c), i, s, a, b, tr = Math.min(u * 0.14, 1.6);
         for (i = 0; i < k; i++) {
             a = ya + i * u + u * 0.12; b = ya + (i + 1) * u - u * 0.12;
@@ -878,7 +938,7 @@
     P.sealBands = sealBands;        // sealBands(c, r, rs, ya, yb, k) → seal stack on a tube
 
     reg('seal', { minH: 24 }, function (c) {
-        var R = rad(c, 0.24, 1.4, 0.42), h = c.hn, rs = c.ro + (R - c.ro) * 0.72;
+        var R = rad(c, 0.24, 1.4, 0.42), h = c.hn, rs = c.ro + (R - c.ro) * (c.small ? 0.94 : 0.72);
         var L = stack(c.y0, c.y1, [['loc', 3, h * 0.16, 0], ['g', 1, h * 0.06, 0], ['sl', 12, h * 0.62, 1], ['n', 2, h * 0.16, 0]]), ch = Math.min(L.loc.h * 0.4, Math.abs(R - c.ro) * 0.8 + 0.6);
         return shape(c, [[c.ro, c.y0], [R, c.y0 + ch], [R, L.loc.b - Math.min(0.6, ch)], [c.ro, L.loc.b], [c.ro, c.y1]], c.ri, 'tool', 'toolEdge', c.sw) + sealBands(c, c.ro, rs, L.sl.a, L.sl.b);
     });
@@ -903,30 +963,44 @@
     });
 
     reg('onoff', { minH: 26 }, function (c) {
-        var R = rBody(c), h = c.hn, cx = c.cx, rs = Math.min(R - Math.min(0.8, Math.abs(R - c.ro) * 0.5), c.ro + Math.min(0.6, Math.abs(R - c.ro) * 0.14)), T = R - rs;
-        var L = stack(c.y0, c.y1, [['top', 3, h * 0.2, 0], ['sk', 10, h * 0.46, 1], ['st', 6, h * 0.34, 1]]), ch = Math.min(L.top.h * 0.6, Math.abs(R - c.ro) * 0.8 + 0.6);
-        var jw = clamp(T * 0.2, 0.7, 3.4), xm = rs + T * 0.72, d = T * 0.46, yj = L.sk.a + L.sk.h * 0.4, yk = Math.min(L.sk.b - 1, yj + Math.max(d * 1.1, jw * 2.4)), p = pathD(c), s;
-        // overshot: the top sub and a skirt that swallows the head of the stinger, open at the bottom
-        s = shape(c, [[c.ro, c.y0], [R, c.y0 + ch], [R, L.sk.b]], [[c.ri, c.y0], [c.ri, L.top.b - Math.min(L.top.h * 0.4, Math.abs(rs - c.ri))], [rs, L.top.b], [rs, L.sk.b]], 'tool', 'toolEdge', c.sw, { capBot: true });
-        s += pipe(c, L.top.b + Math.min(1.5, L.sk.h * 0.1), c.y1);
-        if (T > 1.6 && L.sk.h > 5) {             // the J-slot in the skirt, with the lug of the stinger at its end
-            mirror(function (k) { p.M(cx + k * xm, L.sk.b).L(cx + k * xm, yj).L(cx + k * (xm - d), yj).L(cx + k * (xm - d), yk); return ''; });
-            s += path(c, p, 'none', 'toolEdge', jw + 2 * c.th) + path(c, p, 'none', 'bore', jw) + circle(c, cx - (xm - d), yk - jw * 0.2, jw * 0.42, 'ink', 'none') + circle(c, cx + (xm - d), yk - jw * 0.2, jw * 0.42, 'ink', 'none');
+        // on-off tool: the overshot (housing) over the stinger (the on-off seal nipple, the string below it). A J-slot is cut through each
+        // skirt wall, face-on: open at the skirt bottom, up the long leg, across, down into the short pocket that holds the stinger's lug
+        // (an accent dot); a rubber seal ring on the stinger head inside the housing. The housing is wide enough at every size for a slot
+        // of at least 1.5 px; in a tall band the J keeps its natural height at the skirt bottom and the housing and the stinger stretch.
+        var cx = c.cx, h = c.hn, ro = c.ro, ri = c.ri, R = rad(c, 0.55, 2, 1), rs = ro + Math.min(0.6, c.w * 0.05), T = R - rs, s, p, q, sd, i;
+        var L = stack(c.y0, c.y1, [['top', 3, h * 0.16, 0], ['sl', 3, h * 0.14, 1], ['sk', 10, h * 0.44, 0], ['st', 3, h * 0.26, 1]]);
+        var ch = Math.min(L.top.h * 0.7, Math.abs(R - ro) * 0.8 + 0.6), gr = Math.min(T * 0.4, Math.max(1, T * 0.3)), sa = L.sl.a + Math.min(0.5, L.sl.h * 0.15), sh = clamp(L.sl.h * 0.5, Math.min(2, L.sl.h), Math.max(2, c.u * 1.2));
+        s = shape(c, [[ro, c.y0], [R, c.y0 + ch], [R, L.sk.b]], [[ri, c.y0], [ri, L.top.b - Math.min(L.top.h * 0.4, Math.abs(rs - ri))], [rs, L.top.b], [rs, L.sk.b]], 'tool', 'toolEdge', c.sw, { capBot: true });
+        s += pipe(c, L.top.b, c.y1) + band(c, ro, rs + gr, sa, Math.min(L.sl.b, sa + sh), 'rubber', 'line', c.th);
+        var m = T * 0.12, jw = clamp(Math.min(T * 0.28, c.u * 0.8), 1.5, 4.5), gap = Math.max(0.8, Math.min(jw, T - 2 * m - 2 * jw));
+        if (T - 2 * m >= 2 * jw + 0.8 && L.sk.h > 6) {
+            var xL = rs + m + jw / 2, xS = xL + jw + gap, Jh = Math.min(L.sk.h * 0.86, Math.max(jw * 6, ro * 3)), yT = L.sk.b - Jh, yP = Math.min(yT + Math.max(jw * 1.6, Jh * 0.36), L.sk.b - jw * 1.6);
+            p = pathD(c); q = pathD(c);
+            for (sd = -1; sd <= 1; sd += 2) {
+                var J = [[xL - jw / 2, L.sk.b], [xL - jw / 2, yT - jw / 2], [xS + jw / 2, yT - jw / 2], [xS + jw / 2, yP + jw / 2], [xS - jw / 2, yP + jw / 2], [xS - jw / 2, yT + jw / 2], [xL + jw / 2, yT + jw / 2], [xL + jw / 2, L.sk.b]];
+                for (i = 0; i < J.length; i++) J[i] = [cx + sd * J[i][0], J[i][1]];
+                p.poly(J, true); trace(c, q, J, c.th, false);
+            }
+            s += path(c, p, 'bore', 'none') + path(c, q, 'none', 'toolEdge', c.th);
+            s += mirror(function (k) { return circle(c, cx + k * xS, yP, jw * 0.48, 'accent', 'none'); });
         }
         return s;
     });
 
     reg('latch', { minH: 24 }, function (c) {
-        var R = rad(c, 0.2, 1.2, 0.36), h = c.hn, rs = c.ro + (R - c.ro) * 0.62, cx = c.cx, p = pathD(c), sd, i, k, u;
-        var L = stack(c.y0, c.y1, [['loc', 3, h * 0.16, 0], ['lt', 5, h * 0.24, 0], ['g', 1, h * 0.06, 0], ['sl', 8, h * 0.4, 1], ['n', 1.5, h * 0.14, 0]]), ch = Math.min(L.loc.h * 0.4, Math.abs(R - c.ro) * 0.8 + 0.6);
+        // latch seal assembly: the locator, a ratchet latch of saw teeth in the accent colour (the latch is what tells it from a plain seal
+        // stack: 2 or 3 bold teeth on a small pipe or in a short band, where the seal stack below is left out) and the seal stack
+        var R = rad(c, 0.2, 1.2, 0.36), h = c.hn, sm = c.small, rs = c.ro + (R - c.ro) * (sm ? 0.92 : 0.62), cx = c.cx, p = pathD(c), sd, i, k, u;
+        var L = stack(c.y0, c.y1, sm ? [['loc', 3, h * 0.18, 0], ['lt', 6, h * 0.5, 0], ['g', 1, h * 0.06, 0], ['sl', 1, h * 0.12, 1], ['n', 1.5, h * 0.14, 0]]
+                                     : [['loc', 3, h * 0.16, 0], ['lt', 5, h * 0.24, 0], ['g', 1, h * 0.06, 0], ['sl', 8, h * 0.4, 1], ['n', 1.5, h * 0.14, 0]]), ch = Math.min(L.loc.h * 0.4, Math.abs(R - c.ro) * 0.8 + 0.6);
         var s = shape(c, [[c.ro, c.y0], [R, c.y0 + ch], [R, L.loc.b - Math.min(0.6, ch)], [c.ro, L.loc.b], [c.ro, c.y1]], c.ri, 'tool', 'toolEdge', c.sw);
-        k = Math.round(clamp(L.lt.h / clamp(c.u * 1.1, 2, 5), 2, 12)); u = L.lt.h / k;
+        k = sm ? Math.max(2, Math.min(3, Math.round(L.lt.h / 4))) : Math.round(clamp(L.lt.h / clamp(c.u * 1.1, 2, 5), 2, 12)); u = L.lt.h / k;
         for (sd = -1; sd <= 1; sd += 2) {       // latch thread: a ratchet of saw teeth
             p.M(cx + sd * c.ro, L.lt.a);
             for (i = 0; i < k; i++) p.L(cx + sd * rs, L.lt.a + i * u).L(cx + sd * c.ro, L.lt.a + (i + 1) * u);
             p.Z();
         }
-        return s + path(c, p, 'slip', 'steelEdge', c.th) + sealBands(c, c.ro, rs, L.sl.a, L.sl.b);
+        return s + path(c, p, 'accent', 'ink', c.th) + (sm ? '' : sealBands(c, c.ro, rs, L.sl.a, L.sl.b));
     });
 
     // ── nipples and plugs ──
@@ -1006,13 +1080,26 @@
     });
 
     reg('asv', { minH: 30, seals: true, sym: 'asym', states: ['closed', 'open', 'unset'] }, function (c) {
-        var R = mandrel(c), B = bor(c, R), r1 = c.rc, h = c.hn, sd = c.side, open = c.state === 'open', Rb = Math.max(R + (r1 - R) * 0.1, Math.min(R + (r1 - R) * 0.62, c.ro + c.w * 0.9)), Ra = R + (Rb - R) * 0.5, s, yv, hv;
-        var L = stack(c.y0, c.y1, [['n1', 2, h * 0.14, 1], ['bd', 16, h * 0.72, 0], ['n2', 2, h * 0.14, 1]]);
-        yv = L.bd.a + L.bd.h * 0.2; hv = clamp(L.bd.h * 0.12, 1.4, 6);
-        // a shroud around the tubing, packed off against the casing: the annulus flows through the gap inside it, past the valve
-        s = body(c, c.y0, c.y1, R, B) + band(c, Ra, Rb, L.bd.a, L.bd.b, 'tool', 'toolEdge', c.sw) + element(c, Rb, c.state === 'unset' ? Rb + (r1 - Rb) * 0.4 : r1, L.bd.a + L.bd.h * 0.4, L.bd.a + L.bd.h * 0.9, { n: 1 });
-        s += open ? band(c, Ra - (Ra - R) * 0.35, Ra, yv - hv / 2, yv + hv / 2, 'accent', 'ink', c.th) : band(c, R, Ra, yv - hv / 2, yv + hv / 2, 'accent', 'ink', c.th);
-        return s + ctl(c, sd, Rb, L.bd.a + L.bd.h * 0.2);
+        // annular safety valve: a packer (element and slips out to the casing) whose body carries a bypass channel on the control-line
+        // side, from a port below the slips to a port above the element. The valve gate in the channel is worked by the control line:
+        // across the channel when closed; when open the gate is back in the body and an accent arrow runs up the channel. Unset retracts
+        // the element and the slips (the whole drawing then stands clear of the casing wall).
+        var sd = c.side, x = sideX(c), h = c.hn, ro = c.ro, W = c.w, R = mandrel(c), B = bor(c, R), r1 = reach(c), open = c.state === 'open', s, p;
+        var Rb = Math.min(ro + W * 0.45, Math.max(R + Math.min(1.6, W * 0.15), Math.min(R + Math.max(3.5, W * 0.3), ro + W * 0.4))), d = Math.max(0, Rb - R), c0 = R + d * 0.25, c1 = R + d * 0.75;
+        var L = stack(c.y0, c.y1, [['n1', 1, h * 0.06, 1], ['up', 3, h * 0.14, 0], ['gt', 4, h * 0.16, 0], ['el', 7, h * 0.28, 0], ['g1', 0.6, h * 0.03, 0], ['s2', 4.5, h * 0.17, 0], ['lp', 3, h * 0.12, 0], ['n2', 1, h * 0.04, 1]]);
+        var yu = L.up.a + L.up.h * 0.5, yl = L.lp.a + L.lp.h * 0.5, ph = clamp(L.up.h * 0.5, Math.min(1.5, L.up.h), Math.max(1.5, c.u * 1.2)), yg = L.gt.a + L.gt.h * 0.5;
+        s = shape(c, [[ro, c.y0], [Rb, L.n1.b], [Rb, L.lp.b], [ro, c.y1]], B, 'tool', 'toolEdge', c.sw);
+        // the bypass: channel and its two ports, on side sd
+        p = pathD(c).poly([[x(c0), yu - ph / 2], [x(Rb + 0.01), yu - ph / 2], [x(Rb + 0.01), yu + ph / 2], [x(c1), yu + ph / 2], [x(c1), yl - ph / 2], [x(Rb + 0.01), yl - ph / 2], [x(Rb + 0.01), yl + ph / 2], [x(c0), yl + ph / 2]], true);
+        s += path(c, p, 'bore', 'none');
+        p = pathD(c).poly([[x(Rb), yu - ph / 2], [x(c0), yu - ph / 2], [x(c0), yl + ph / 2], [x(Rb), yl + ph / 2]]).poly([[x(Rb), yu + ph / 2], [x(c1), yu + ph / 2], [x(c1), yl - ph / 2], [x(Rb), yl - ph / 2]]);
+        s += path(c, p, 'none', 'toolEdge', c.th);
+        s += element(c, Rb, r1, L.el.a, L.el.b, { n: L.el.h < 12 ? 1 : 2 }) + slips(c, Rb, r1, L.s2.a, L.s2.b, -1);
+        if (open) {               // flow up the bypass: an accent arrow from the lower port to the upper one
+            var hw = (c1 - c0) / 2, xm = (c0 + c1) / 2, hd = Math.min(hw * 2.2, (yl - yu) * 0.3);
+            s += line(c, x(xm), yl, x(xm), yu + ph / 2 + hd, 'accent', c.th) + poly(c, [[x(c0), yu + ph / 2 + hd], [x(xm), yu + ph / 2], [x(c1), yu + ph / 2 + hd]], 'accent', 'none');
+        } else s += rect(c, x(c0 - d * 0.18), yg - clamp(L.gt.h * 0.28, 1, 3 * c.u), x(c1 + d * 0.18), yg + clamp(L.gt.h * 0.28, 1, 3 * c.u), 'accent', 'ink', c.th);
+        return s + ctl(c, sd, Rb, yg);
     });
 
     reg('injv', { minH: 26 }, function (c) {
@@ -1022,7 +1109,7 @@
         s = body(c, c.y0, c.y1, R, B) + seat(c, B, rh, L.st.a, L.st.b, -1);
         s += poly(c, [[cx - rh * 0.7, L.st.a + L.st.h * 0.55], [cx + rh * 0.7, L.st.a + L.st.h * 0.55], [cx + pw, L.pp.a + L.pp.h * 0.55], [cx + pw, L.pp.b], [cx - pw, L.pp.b], [cx - pw, L.pp.a + L.pp.h * 0.55]], 'accent', 'ink', c.th);
         s += spring(c, cx - B * 0.55, cx + B * 0.55, L.sp.a, L.sp.b) + line(c, cx - B, L.sp.b, cx + B, L.sp.b, 'toolEdge', c.sw);
-        return s + arrow(c, cx, L.ar.a + m, L.ar.b - m, 'accent', c.hv);
+        return s + arrow(c, cx, Math.max(L.ar.a + m, L.ar.b - m - 3 * c.ro), L.ar.b - m, 'accent', c.hv);      // bounded: about 3 × ro, next to the poppet
     });
 
     // ── flow control ──
@@ -1031,10 +1118,17 @@
     P.innerSleeve = innerSleeve;    // innerSleeve(c, B, ya, yb) → {bi, s} the shifting sleeve inside a ported body
 
     reg('sleeve', { minH: 24, states: ['closed', 'open'] }, function (c) {
-        var R = rad(c, 0.24, 1.4, 0.42), B = bor(c, R), h = c.hn, open = c.state === 'open', m, sa, IS;
-        var L = stack(c.y0, c.y1, [['a', 2.5, h * 0.2, 1], ['pt', 6, h * 0.28, 0], ['b', 9, h * 0.52, 1]]), ph = clamp(L.pt.h * 0.3, 1.3, 4.5);
-        m = Math.min(L.a.h * 0.4, L.pt.h * 0.25); sa = open ? L.pt.b + m * 0.5 : L.pt.a - m; IS = innerSleeve(c, B, sa, Math.min(sa + L.pt.h + 2 * m, c.y1 - L.b.h * 0.1));
-        return body(c, c.y0, c.y1, R, B) + ports(c, B, R, [L.pt.a + L.pt.h * 0.25, L.pt.a + L.pt.h * 0.75], ph) + IS.s;
+        // sliding sleeve: two ports through the wall and the shifting sleeve inside, in the accent colour (the moving part), with its
+        // shifting profile (a groove cut into its bore at each end). Closed: the sleeve spans the ports and shows in them; open: it has
+        // moved down and the ports are clear through the full wall. Port windows at least 2 px high on a small pipe.
+        var R = rad(c, 0.24, 1.4, 0.42), B = bor(c, R), h = c.hn, open = c.state === 'open', m, sa, sb, ts, bi, ph, ys, s, gh, gd;
+        var L = stack(c.y0, c.y1, [['a', 2.5, h * 0.2, 1], ['pt', 6, h * 0.28, 0], ['b', 9, h * 0.52, 1]]);
+        ph = clamp(L.pt.h * 0.3, Math.min(2, L.pt.h * 0.4), 4.5); ys = [L.pt.a + L.pt.h * 0.25, L.pt.a + L.pt.h * 0.75];
+        m = Math.min(L.a.h * 0.4, L.pt.h * 0.25); sa = open ? L.pt.b + m * 0.5 : L.pt.a - m; sb = Math.min(sa + L.pt.h + 2 * m, c.y1 - L.b.h * 0.1);
+        ts = clamp(B * 0.28, 1, 3.4); bi = Math.max(0.2, B - ts); gh = clamp((sb - sa) * 0.12, 0.8, 2.5); gd = ts * 0.5;
+        s = body(c, c.y0, c.y1, R, B) + ports(c, B, R, ys, ph, open ? {} : { fill: 'accent' }) + band(c, bi, B - Math.min(0.2, ts * 0.15), sa, sb, 'accent', 'ink', c.th);
+        if (sb - sa > 4 * gh) s += band(c, Math.max(0, bi - 0.01), bi + gd, sa + gh * 0.6, sa + gh * 1.6, 'bore', 'none') + band(c, Math.max(0, bi - 0.01), bi + gd, sb - gh * 1.6, sb - gh * 0.6, 'bore', 'none');
+        return s;
     });
 
     reg('icv', { minH: 36, sym: 'asym', states: ['closed', 'open'] }, function (c) {
@@ -1043,13 +1137,15 @@
         s = body(c, c.y0, c.y1, R, B);
         if (b - a > 0.8) {                      // actuator: a piston in its chamber, moved by the control lines
             pb = open ? L.act.a + L.act.h * 0.58 : L.act.a + L.act.h * 0.12;
-            s += band(c, a, b, L.act.a, L.act.b, 'bore', 'none') + band(c, a, b, pb, pb + L.act.h * 0.3, 'steel', 'steelEdge', c.th);
+            s += band(c, a, b, L.act.a, L.act.b, 'bore', 'none') + band(c, a, b, pb, pb + Math.min(L.act.h, h * 0.26) * 0.3, 'steel', 'steelEdge', c.th);
         }
-        ph = clamp(L.pt.h * 0.12, 0.9, 2.6);    // choke trim: ports of growing size
-        s += ports(c, B, R, [L.pt.a + L.pt.h * 0.14], ph) + ports(c, B, R, [L.pt.a + L.pt.h * 0.42], ph * 1.6) + ports(c, B, R, [L.pt.a + L.pt.h * 0.78], ph * 2.4);
-        m = Math.min(L.g.h + L.act.h * 0.1, L.pt.h * 0.2); sa = open ? L.pt.b + m * 0.4 : L.pt.a - m; IS = innerSleeve(c, B, sa, Math.min(sa + L.pt.h + 2 * m, c.y1 - L.b.h * 0.1));
+        ph = clamp(L.pt.h * 0.12, Math.min(1.2, L.pt.h * 0.1), 2.6);    // choke trim: ports of growing size; the sleeve (accent) shows in them while closed
+        var po = open ? {} : { fill: 'accent' }, ts = clamp(B * 0.24, 0.9, 3.2);
+        s += ports(c, B, R, [L.pt.a + L.pt.h * 0.14], ph, po) + ports(c, B, R, [L.pt.a + L.pt.h * 0.42], ph * 1.6, po) + ports(c, B, R, [L.pt.a + L.pt.h * 0.78], ph * 2.4, po);
+        m = Math.min(L.g.h + L.act.h * 0.1, L.pt.h * 0.2); sa = open ? L.pt.b + m * 0.4 : L.pt.a - m;
+        IS = band(c, Math.max(0.2, B - ts), B - Math.min(0.2, ts * 0.15), sa, Math.min(sa + L.pt.h + 2 * m, c.y1 - L.b.h * 0.1), 'accent', 'ink', c.th);
         yp = L.act.a + L.act.h * 0.3;
-        return s + IS.s + ctl(c, sd, R, yp) + ctl(c, sd, R, L.act.a + L.act.h * 0.78, true);
+        return s + IS + ctl(c, sd, R, yp) + ctl(c, sd, R, L.act.a + L.act.h * 0.78, true);
     });
 
     reg('icd', { minH: 28 }, function (c) {
@@ -1058,7 +1154,7 @@
         s = pipe(c, c.y0, c.y1) + band(c, c.ro + c.sw / 2, rin, L.scr.a, L.hs.b, 'bore', 'none');
         s += wrap(c, c.ro, R, L.scr.a, L.scr.b, { stroke: 'line' }) + band(c, rin, R, L.scr.b, L.hs.b, 'tool', 'toolEdge', c.th);
         s += band(c, c.ro, R, Math.max(c.y0 + c.sw / 2, L.scr.a - hr), L.scr.a, 'tool', 'toolEdge', c.th) + band(c, c.ro, R, L.hs.b, Math.min(c.y1 - c.sw / 2, L.hs.b + hr), 'tool', 'toolEdge', c.th);
-        yn = L.hs.a + L.hs.h * 0.36; nh = clamp(L.hs.h * 0.16, 1.5, 5);
+        yn = L.hs.a + L.hs.h * 0.36; nh = clamp(L.hs.h * 0.2, Math.min(2.5, L.hs.h * 0.4), 5);
         s += band(c, c.ro + (rin - c.ro) * 0.45, rin, yn - nh / 2, yn + nh / 2, 'accent', 'ink', c.th);       // nozzle
         return s + ports(c, c.ri, c.ro, [L.hs.a + L.hs.h * 0.76], clamp(L.hs.h * 0.14, 1.3, 4), { edge: 'steelEdge' });
     });
@@ -1075,11 +1171,26 @@
     }
     P.seatSleeve = seatSleeve;      // seatSleeve(c, B, sa, sb, withBall) → shifting sleeve with a ball seat
 
+    // a horizontal flow arrow at the height y from the half-width a out to b on side sd (shaft at the heavy weight, filled head at b)
+    function harrow(c, sd, a, b, y) {
+        var hl = Math.min(clamp(c.u * 1.1, 2, 5), Math.abs(b - a) * 0.8), hw = Math.min(clamp(c.u * 0.65, 1.3, 3.2), y - c.y0, c.y1 - y), x = function (r) { return c.cx + sd * r; };
+        if (!(Math.abs(b - a) > 0.8)) return '';
+        return line(c, x(a), y, x(b - hl * 0.6), y, 'accent', c.hv) + poly(c, [[x(b - hl), y - hw], [x(b), y], [x(b - hl), y + hw]], 'accent', 'none');
+    }
     reg('circsub', { minH: 22, states: ['closed', 'open'] }, function (c) {
-        var R = rad(c, 0.22, 1.2, 0.4), B = bor(c, R), h = c.hn, open = c.state === 'open', m, sa, Ls;
-        var L = stack(c.y0, c.y1, [['a', 2.5, h * 0.2, 1], ['pt', 4, h * 0.2, 0], ['b', 10, h * 0.6, 1]]), ph = clamp(L.pt.h * 0.32, 1.2, 4);
-        m = Math.min(L.a.h * 0.4, L.pt.h * 0.3); Ls = L.pt.h + 2 * m + Math.min(L.b.h * 0.25, 2 * B); sa = open ? L.pt.b + m * 0.5 : L.pt.a - m;
-        return body(c, c.y0, c.y1, R, B) + ports(c, B, R, [L.pt.a + L.pt.h * 0.25, L.pt.a + L.pt.h * 0.75], ph) + seatSleeve(c, B, sa, Math.min(sa + Ls, c.y1 - L.b.h * 0.12), open);
+        // circulating sub: one port through the wall on each side with an accent circulation arrow from the bore out through it. Closed
+        // (as run): the closing sleeve covers the port from inside and a plug fills its mouth, so the arrow stops at the sleeve; open: the
+        // plug is gone, the sleeve has moved down and the arrow runs through the port into the annulus. opts.ball: the sleeve carries a
+        // ball-drop seat (the ball has landed when open).
+        var R = rad(c, 0.22, 1.2, 0.4), B = bor(c, R), h = c.hn, cx = c.cx, open = c.state === 'open', ball = !!c.opts.ball, s, yp, ph, ts, bi, sa, sb, gp, xe;
+        var L = stack(c.y0, c.y1, [['a', 2.5, h * 0.24, 1], ['pt', 5, h * 0.3, 0], ['b', 6, h * 0.46, 1]]);
+        ph = clamp(L.pt.h * 0.36, Math.min(1.8, L.pt.h * 0.6), Math.max(1.8, c.u * 1.6)); yp = L.pt.a + L.pt.h * 0.5;
+        ts = clamp(B * 0.24, 0.9, 3.2); bi = Math.max(0.2, B - ts); gp = Math.min(L.pt.h * 0.25, 1.5);
+        sa = open ? yp + ph / 2 + gp : L.pt.a + gp * 0.5; sb = Math.min(c.y1 - Math.min(1, L.b.h * 0.1), sa + L.pt.h + Math.min(L.b.h * 0.5, 2 * B));
+        s = body(c, c.y0, c.y1, R, B) + ports(c, B, R, [yp], ph) + (ball ? seatSleeve(c, B, sa, sb, open) : innerSleeve(c, B, sa, sb).s);
+        if (!open) s += mirror(function (sd) { return rect(c, cx + sd * (R - (R - B) * 0.5), yp - ph / 2, cx + sd * R, yp + ph / 2, 'warn', 'none'); });
+        xe = open ? Math.min(c.rc - 0.8, R + (c.rc - R) * 0.65) : bi;
+        return s + mirror(function (sd) { return harrow(c, sd, Math.min(B * 0.22, xe * 0.3), xe, yp); });
     });
 
     // ── gas lift and chemical injection ──
@@ -1118,12 +1229,12 @@
     reg('cim', { minH: 24, sym: 'asym' }, function (c) {
         var sd = c.side, x = sideX(c), h = c.hn, W = c.w, ro = c.ro, r1 = Math.min(ro + W * 0.9, ro + clamp(W * 0.3, 2.2, 0.75 * ro)), xm = (ro + r1) / 2, tp, ym, rb, s, p;
         var L = stack(c.y0, c.y1, [['a', 3, h * 0.3, 1], ['lg', 9, h * 0.42, 0], ['b', 3, h * 0.28, 1]]);
-        tp = Math.min(L.lg.h * 0.25, (r1 - ro)); ym = L.lg.a + L.lg.h * 0.58; rb = Math.min((r1 - ro) * 0.32, L.lg.h * 0.18);
+        tp = Math.min(L.lg.h * 0.25, (r1 - ro)); ym = L.lg.a + L.lg.h * 0.58; rb = Math.min(Math.max(1.5, (r1 - ro) * 0.36), (r1 - ro) * 0.46, L.lg.h * 0.24);
         s = pipe(c, c.y0, c.y1, { fill: 'tool', edge: 'toolEdge' });
         // injection lug with its check valve; the chemical line lands on top of it
         p = pathD(c).poly([[x(ro), L.lg.a], [x(r1), L.lg.a + tp], [x(r1), L.lg.b - tp], [x(ro), L.lg.b]], true);
         s += path(c, p, 'tool', 'toolEdge', c.sw) + line(c, x(xm), c.y0, x(xm), L.lg.a + tp * 0.5, 'accent', c.sw);
-        return s + ports1(c, sd, c.ri, xm, [ym], Math.max(1, rb * 1.1)) + circle(c, x(xm), ym, rb, 'accent', 'ink', c.th);
+        return s + ports1(c, sd, c.ri, xm, [ym], Math.max(1.5, rb * 1.1)) + circle(c, x(xm), ym, rb, 'accent', 'ink', c.th);
     });
 
     // ── electric submersible pump ──
@@ -1164,28 +1275,37 @@
     });
 
     reg('esp_sensor', { minH: 16, end: 'bot' }, function (c) {
-        var e = c.sw / 2, y0 = c.y0, y1 = c.y1 - e, h = y1 - y0, cx = c.cx, ro = c.ro, R = rBody(c), ch = Math.min(h * 0.16, Math.abs(R - ro) * 0.6 + 0.6), yk = Math.max(y0 + h * 0.62, y1 - R * 1.3 - 1), p = pathD(c), rm = Math.min(R * 0.42, h * 0.16), ym = y0 + ch + (yk - y0 - ch) * 0.55, s;
-        p.M(cx - ro, y0).L(cx - R, y0 + ch).L(cx - R, yk).Q(cx - R, y1, cx, y1).Q(cx + R, y1, cx + R, yk).L(cx + R, y0 + ch).L(cx + ro, y0).Z();
-        s = path(c, p, 'tool', 'none');
-        p = pathD(c).M(cx - ro, y0).L(cx - R, y0 + ch).L(cx - R, yk).Q(cx - R, y1, cx, y1).Q(cx + R, y1, cx + R, yk).L(cx + R, y0 + ch).L(cx + ro, y0);
+        // the sensor at the bottom of the pump string: a rounded end unit with its sensing element (a ring with an accent dot) at its
+        // natural height on the bottom of the band; a taller band is the motor base housing (outline-only, with the shaft) above it
+        var e = c.sw / 2, y1 = c.y1 - e, cx = c.cx, ro = c.ro, R = rBody(c), hu = Math.min(y1 - c.y0, c.hn), ya = y1 - hu, top = ya > c.y0 + 0.5, s = '', p, r0, h, ch, yk, rm, ym, li, tw, rin;
+        if (top) {
+            tw = clamp((R - c.ri) * 0.16, 0.8, 2.6); rin = Math.max(c.ri, R - tw);
+            s += body(c, c.y0, ya, R, rin, { rBot: R, riBot: rin, slope: 0.5, chMax: 0.1, capBot: false }) + rect(c, cx - clamp(rin * 0.13, 0.5, 2.2), c.y0, cx + clamp(rin * 0.13, 0.5, 2.2), ya, 'ink', 'none');
+        }
+        r0 = top ? R : ro; h = y1 - ya; ch = top ? 0 : Math.min(h * 0.16, Math.abs(R - ro) * 0.6 + 0.6); yk = Math.max(ya + h * 0.62, y1 - R * 1.3 - 1);
+        rm = Math.min(R * 0.42, h * 0.16); ym = ya + ch + (yk - ya - ch) * 0.55; li = (ch > e + 0.01) ? e : 0;
+        p = pathD(c); p.M(cx - r0, ya).L(cx - R, ya + ch).L(cx - R, yk).Q(cx - R, y1, cx, y1).Q(cx + R, y1, cx + R, yk).L(cx + R, ya + ch).L(cx + r0, ya).Z();
+        s += path(c, p, 'tool', 'none');
+        p = pathD(c).M(cx - r0, ya).L(cx - r0, ya + li).L(cx - R, ya + ch).L(cx - R, yk).Q(cx - R, y1, cx, y1).Q(cx + R, y1, cx + R, yk).L(cx + R, ya + ch).L(cx + r0, ya + li).L(cx + r0, ya);
         return s + path(c, p, 'none', 'toolEdge', c.sw) + circle(c, cx, ym, rm, 'bore', 'ink', c.th) + circle(c, cx, ym, rm * 0.4, 'accent', 'none');
     }, SOLID);
 
     reg('ytool', { minH: 36, sym: 'asym' }, function (c) {
-        var x = sideX(c), h = c.hn, W = c.w, ro = c.ro, ri = c.ri, e = c.sw / 2, y1 = c.y1, s, p;
+        var x = sideX(c), h = c.hn, W = c.w, ro = c.ro, ri = c.ri, y1 = c.y1, s, p;
         var rl = clamp(W * 0.2, Math.min(1.4, W * 0.3), ro * 0.7), wl = Math.min(rl * 0.5, Math.max(0.6, Math.min(c.t, rl * 0.4))), xb = Math.min(c.rc - rl - Math.min(0.6, W * 0.1), ro + rl + clamp(W * 0.08, Math.min(1, W * 0.1), 4)), il = Math.max(rl * 0.3, rl - wl);
         var L = stack(c.y0, y1, [['n', 1.5, h * 0.08, 0], ['blk', 14, h * 0.5, 1], ['leg', 9, h * 0.42, 1]]), tp = Math.min(L.blk.h * 0.4, (xb + rl - ro) * 1.1), ba = L.blk.a + tp * 0.45, bk = Math.min(L.blk.h * 0.3, 2 * il + 2);
-        // Y-block, then the two legs: the string's own below the block and the bypass leg beside it
-        p = pathD(c).poly([[x(-ro), c.y0], [x(ro), c.y0], [x(ro), L.blk.a], [x(xb + rl), L.blk.a + tp], [x(xb + rl), y1 - e], [x(xb - rl), y1 - e], [x(xb - rl), L.blk.b], [x(ro), L.blk.b], [x(ro), y1], [x(-ro), y1]], true);
+        // Y-block, then the two legs: the string's own below the block and the bypass leg beside it. The bypass leg stays open at the
+        // band bottom (its walls and bore run to y1), so the bypass tubing beside the pump can continue below it
+        p = pathD(c).poly([[x(-ro), c.y0], [x(ro), c.y0], [x(ro), L.blk.a], [x(xb + rl), L.blk.a + tp], [x(xb + rl), y1], [x(xb - rl), y1], [x(xb - rl), L.blk.b], [x(ro), L.blk.b], [x(ro), y1], [x(-ro), y1]], true);
         s = path(c, p, 'tool', 'none') + bore(c, ri, c.y0, y1);
-        p = pathD(c).poly([[x(ri - 0.3), ba], [x(xb + il), ba + tp * 0.6 + bk * 0.2], [x(xb + il), y1 - e], [x(xb - il), y1 - e], [x(xb - il), ba + tp * 0.6 + bk], [x(ri - 0.3), ba + bk]], true);
+        p = pathD(c).poly([[x(ri - 0.3), ba], [x(xb + il), ba + tp * 0.6 + bk * 0.2], [x(xb + il), y1], [x(xb - il), y1], [x(xb - il), ba + tp * 0.6 + bk], [x(ri - 0.3), ba + bk]], true);
         s += path(c, p, 'bore', 'none');
         p = pathD(c);
         p.M(x(-ro), c.y0).L(x(-ro), y1).M(x(-ri), c.y0).L(x(-ri), y1);
-        p.poly([[x(ro), c.y0], [x(ro), L.blk.a], [x(xb + rl), L.blk.a + tp], [x(xb + rl), y1 - e], [x(xb - rl), y1 - e], [x(xb - rl), L.blk.b], [x(ro), L.blk.b], [x(ro), y1]]);
-        p.poly([[x(ri), c.y0], [x(ri), ba], [x(xb + il), ba + tp * 0.6 + bk * 0.2], [x(xb + il), y1 - e]]);
-        p.poly([[x(xb - il), y1 - e], [x(xb - il), ba + tp * 0.6 + bk], [x(ri), ba + bk], [x(ri), y1]]);
-        return s + path(c, p, 'none', 'toolEdge', c.th);
+        p.poly([[x(ro), c.y0], [x(ro), L.blk.a], [x(xb + rl), L.blk.a + tp], [x(xb + rl), y1]]).poly([[x(xb - rl), y1], [x(xb - rl), L.blk.b], [x(ro), L.blk.b], [x(ro), y1]]);
+        p.poly([[x(ri), c.y0], [x(ri), ba], [x(xb + il), ba + tp * 0.6 + bk * 0.2], [x(xb + il), y1]]);
+        p.poly([[x(xb - il), y1], [x(xb - il), ba + tp * 0.6 + bk], [x(ri), ba + bk], [x(ri), y1]]);
+        return s + path(c, p, 'none', 'toolEdge', c.sw);        // an outline-only housing: its outline at the full weight
     });
 
     // ── rod, cavity, jet and plunger lift ──
@@ -1209,15 +1329,26 @@
         return s;
     }, ST);
 
+    // a helical rotor seen from the side: a filled ribbon of width rw (geometry) weaving ±A about the centre line over k half-waves from
+    // ya to yb, outlined at the detail weight (49-calc-schem-sym2.js keeps a copy for the drilling motor)
+    function rotor(c, ya, yb, k, A, rw) {
+        var hw = rw / 2, u = (yb - ya) / k, p = pathD(c), i, sg, a;
+        if (!(u > 0)) return '';
+        A = Math.max(0, Math.min(A, c.lim - hw - 0.05));
+        p.M(c.cx + hw, ya);
+        for (i = 0; i < k; i++) { sg = (i % 2) ? -1 : 1; a = ya + i * u; p.C(c.cx + sg * A + hw, a + 0.3 * u, c.cx + sg * A + hw, a + 0.7 * u, c.cx + hw, a + u); }
+        p.L(c.cx - hw, yb);
+        for (i = k - 1; i >= 0; i--) { sg = (i % 2) ? -1 : 1; a = ya + i * u; p.C(c.cx + sg * A - hw, a + 0.7 * u, c.cx + sg * A - hw, a + 0.3 * u, c.cx - hw, a); }
+        return path(c, p.Z(), 'steel', 'steelEdge', c.th);
+    }
     reg('pcp', { minH: 40 }, function (c) {
         var R = rad(c, 0.22, 1.2, 0.4), B = bor(c, R), h = c.hn, cx = c.cx, tl = clamp(B * 0.2, 0.6, 2.6), bi = Math.max(0.3, B - tl), rw = clamp(bi * 0.62, 1, 8), A = Math.max(0.2, bi - rw / 2 - 0.3) * 0.9;
-        var L = stack(c.y0, c.y1, [['a', 3, h * 0.14, 0], ['st', 24, h * 0.76, 1], ['b', 2, h * 0.1, 0]]), k = Math.round(clamp(L.st.h / clamp(c.u * 2.4, 4.5, 14), 3, 70)), u = L.st.h / k, p = pathD(c), i, s;
+        var L = stack(c.y0, c.y1, [['a', 3, h * 0.14, 0], ['st', 24, h * 0.76, 1], ['b', 2, h * 0.1, 0]]), k = Math.round(clamp(L.st.h / clamp(c.u * 2.4, 4.5, 14), 3, 70)), u = L.st.h / k, s;
         s = body(c, c.y0, c.y1, R, B) + band(c, bi, B, L.st.a, L.st.b, 'rubber', 'none');                                   // stator lining
         s += rect(c, cx - clamp(B * 0.14, 0.5, 1.8), c.y0, cx + clamp(B * 0.14, 0.5, 1.8), L.st.a + u * 0.3, 'ink', 'none');     // drive rod
         rw = Math.min(rw, Math.max(1, u * 0.75));                                                                            // a short band on a wide pipe: a slimmer rotor with a smaller swing
-        A = Math.min(A, c.lim * 0.7, u * 1.15) * 4 / 3; p.M(cx, L.st.a + rw * 0.3);
-        for (i = 0; i < k; i++) p.C(cx + ((i % 2) ? -A : A), L.st.a + (i + 0.3) * u, cx + ((i % 2) ? -A : A), L.st.a + (i + 0.7) * u, cx, i === k - 1 ? L.st.b - rw * 0.3 : L.st.a + (i + 1) * u);
-        return s + path(c, p, 'none', 'steelEdge', rw + c.sw) + path(c, p, 'none', 'steel', Math.max(0.4, rw - c.sw));      // rotor: a helix seen from the side
+        A = Math.min(A, c.lim * 0.7, u * 1.15) * 4 / 3;
+        return s + rotor(c, L.st.a + rw * 0.3, L.st.b - rw * 0.3, k, A, rw);                                                  // rotor: a helix seen from the side
     });
 
     reg('jetpump', { minH: 32 }, function (c) {
@@ -1230,13 +1361,17 @@
     });
 
     reg('plunger', { minH: 28 }, function (c) {
-        var ri = c.ri, cx = c.cx, h = c.hn, rs = Math.max(0.6, ri * 0.66), s;
-        var L = stack(c.y0, c.y1, [['a', 2, h * 0.12, 1], ['nk', 5, h * 0.2, 0], ['sp', 10, h * 0.4, 1], ['st', 4, h * 0.16, 0], ['b', 1.5, h * 0.12, 1]]);
+        // plunger lift: the plunger itself (a steel bar with wear grooves and a fishing neck on top) resting on the bumper spring of the
+        // stop at the bottom of the band; a taller band is open tubing above it (plunger, spring and stop keep their natural size)
+        var ri = c.ri, cx = c.cx, h = c.hn, rp = Math.max(0.6, ri * 0.78), rn = Math.max(0.4, rp * 0.42), s, i, k, gh, gd, y;
+        var L = stack(c.y0, c.y1, [['a', 1, h * 0.08, 1], ['nk', 3, h * 0.14, 0], ['pl', 8, h * 0.4, 0], ['sp', 5, h * 0.24, 0], ['st', 3, h * 0.14, 0]]);
         s = pipe(c, c.y0, c.y1);
-        s += rect(c, cx - rs * 0.36, L.nk.a + L.nk.h * 0.2, cx + rs * 0.36, L.nk.b - L.nk.h * 0.2, 'tool', 'toolEdge', c.th) + rect(c, cx - rs * 0.75, L.nk.a, cx + rs * 0.75, L.nk.a + L.nk.h * 0.3, 'tool', 'toolEdge', c.th);    // fishing neck
-        s += rect(c, cx - rs, L.nk.b - L.nk.h * 0.24, cx + rs, L.nk.b, 'tool', 'toolEdge', c.th);                              // strike plate
-        s += spring(c, cx - rs, cx + rs, L.sp.a, L.sp.b, { stroke: 'ink' });
-        return s + seat(c, ri, ri * 0.36, L.st.a, L.st.b, 1) + rect(c, cx - rs, L.st.a - Math.min(1.5, L.st.h * 0.3), cx + rs, L.st.a, 'tool', 'toolEdge', c.th);
+        s += rect(c, cx - rn, L.nk.a + L.nk.h * 0.3, cx + rn, L.nk.b, 'steel', 'steelEdge', c.th) + rect(c, cx - Math.min(rp, rn * 1.7), L.nk.a, cx + Math.min(rp, rn * 1.7), L.nk.a + L.nk.h * 0.4, 'steel', 'steelEdge', c.th);
+        s += rect(c, cx - rp, L.pl.a, cx + rp, L.pl.b, 'steel', 'steelEdge', c.th);
+        k = Math.max(1, Math.min(8, Math.round(L.pl.h / 3.4))); gh = clamp(L.pl.h / (2 * k + 1) * 0.6, 0.8, 1.8); gd = Math.min(rp * 0.28, 1.6);
+        for (i = 0; i < k; i++) { y = L.pl.a + (i + 1) * L.pl.h / (k + 1); s += band(c, rp - gd, rp + Math.min(0.3, ri - rp), y - gh / 2, y + gh / 2, 'bore', 'none'); }
+        s += spring(c, cx - rp * 0.8, cx + rp * 0.8, L.sp.a, L.sp.b, { stroke: 'ink' });
+        return s + seat(c, ri, ri * 0.36, L.st.a + L.st.h * 0.3, L.st.b - c.th / 2, 1) + rect(c, cx - rp, L.st.a, cx + rp, L.st.a + L.st.h * 0.3, 'tool', 'toolEdge', c.th);
     }, ST);
 
     reg('gasanchor', { minH: 30, end: 'bot' }, function (c) {
@@ -1255,7 +1390,7 @@
         s = pipe(c, c.y0, c.y1, { fill: 'tool', edge: 'toolEdge' });
         s += rect(c, x(ro), L.l1.a, x(r1), L.l1.b, 'tool', 'toolEdge', c.th) + rect(c, x(ro), L.l2.a, x(r1), L.l2.b, 'tool', 'toolEdge', c.th);     // cradle
         s += line(c, x(xm), c.y0, x(xm), L.l1.a, 'line', c.sw);                                                                             // cable
-        s += capsule(c, x(r0), x(r1), L.gg.a + 0.4, L.gg.b - 0.4, 'ring', 'ink', c.th) + rect(c, x(r0), L.gg.a + L.gg.h * 0.68, x(r1), L.gg.a + L.gg.h * 0.84, 'accent', 'ink', c.th);
+        s += capsule(c, x(r0), x(r1), L.gg.a + 0.4, L.gg.b - 0.4, 'ring', 'rubber', c.th) + rect(c, x(r0), L.gg.a + L.gg.h * 0.68, x(r1), L.gg.a + L.gg.h * 0.84, 'accent', 'ink', c.th);
         return s + ports1(c, sd, c.ri, ro, [L.l2.a + L.l2.h / 2], Math.min(L.l2.h * 0.5, 3));
     });
 
@@ -1264,19 +1399,19 @@
         var L = stack(c.y0, c.y1, [['a', 2.5, h * 0.18, 1], ['pk', 14, h * 0.64, 0], ['b', 2.5, h * 0.18, 1]]);
         return body(c, c.y0, c.y1, R, B) + band(c, pa, pb, L.pk.a, L.pk.b, 'bore', 'toolEdge', c.th) + mirror(function (sd) {
             var xa = cx + sd * (pa + m), xb = cx + sd * (pb - m);
-            return capsule(c, xa, xb, L.pk.a + L.pk.h * 0.06, L.pk.b - L.pk.h * 0.06, 'ring', 'ink', c.th) + rect(c, xa, L.pk.a + L.pk.h * 0.66, xb, L.pk.a + L.pk.h * 0.8, 'accent', 'ink', c.th);
+            return capsule(c, xa, xb, L.pk.a + L.pk.h * 0.06, L.pk.b - L.pk.h * 0.06, 'ring', 'rubber', c.th) + rect(c, xa, L.pk.a + L.pk.h * 0.66, xb, L.pk.a + L.pk.h * 0.8, 'accent', 'ink', c.th);
         });
     });
 
     reg('flowmeter', { minH: 30, sym: 'asym' }, function (c) {
         var R = rad(c, 0.24, 1.4, 0.42), B = bor(c, R), h = c.hn, x = sideX(c), rth = Math.max(0.4, B * 0.48), y0 = c.y0, y1 = c.y1, s, yu, yt, g, r0, r1;
-        var L = stack(y0, y1, [['a', 2, h * 0.14, 0], ['cv', 5, h * 0.2, 0], ['th', 4, h * 0.16, 0], ['dv', 8, h * 0.36, 1], ['b', 2, h * 0.14, 0]]);
+        var L = stack(y0, y1, [['a', 2, h * 0.14, 1], ['cv', 5, h * 0.2, 0], ['th', 4, h * 0.16, 0], ['dv', 8, h * 0.36, 0], ['b', 2, h * 0.14, 1]]);
         var d = Math.min(L.a.h * 0.8, Math.abs(B - c.ri) * 0.8 + 0.2), ch = Math.min(L.a.h * 0.9, Math.abs(R - c.ro) * 0.8 + 0.5);
         s = shape(c, [[c.ro, y0], [R, y0 + ch], [R, y1 - ch], [c.ro, y1]], [[c.ri, y0], [B, y0 + d], [B, L.cv.a], [rth, L.cv.b], [rth, L.th.b], [B, L.dv.b], [B, y1 - d], [c.ri, y1]], 'tool', 'toolEdge', c.sw);
         // pressure taps upstream and at the throat, read by a gauge on the side
         g = clamp(c.w * 0.05, 0.5, 1.5); r1 = Math.min(c.rc - Math.min(0.3, c.w * 0.1), R + g + clamp(c.w * 0.2, 1.6, 0.5 * c.ro)); r0 = Math.max(B, Math.min(R + g, r1 - Math.min(1.6, c.w * 0.5))); yu = L.cv.a - Math.min(1.5, L.a.h * 0.3); yt = L.th.a + L.th.h / 2;
         s += line(c, x(B), yu, x(r0), yu, 'accent', c.th) + line(c, x(rth), yt, x(r0), yt, 'accent', c.th);
-        return s + capsule(c, x(r0), x(r1), yu - Math.min(1.5, L.a.h * 0.3), yt + L.th.h * 0.5, 'ring', 'ink', c.th);
+        return s + capsule(c, x(r0), x(r1), yu - Math.min(1.5, L.a.h * 0.3), yt + L.th.h * 0.5, 'ring', 'rubber', c.th);
     });
 
     // ── sand control and lower completion ──
@@ -1292,10 +1427,14 @@
     reg('screen_mesh', { minH: 24 }, function (c) { return jacket(c, function (ya, yb, Rj) { return mesh(c, c.ro, Rj, ya, yb, { stroke: 'line' }); }); }, ST);
 
     reg('fracsleeve', { minH: 26, states: ['closed', 'open'] }, function (c) {
-        var R = rad(c, 0.24, 1.4, 0.42), B = bor(c, R), h = c.hn, open = c.state === 'open', m, sa, Ls;
+        // ball-drop frac sleeve: the port, the sleeve with its ball seat — and the ball, which is the cue of the key: above the seat on its
+        // way down while closed, landed on the seat with the sleeve shifted and the port open
+        var R = rad(c, 0.24, 1.4, 0.42), B = bor(c, R), h = c.hn, open = c.state === 'open', m, sa, sb, Ls, s, bi, rbl;
         var L = stack(c.y0, c.y1, [['a', 2.5, h * 0.16, 1], ['pt', 5, h * 0.26, 0], ['b', 12, h * 0.58, 1]]);
-        m = Math.min(L.a.h * 0.4, L.pt.h * 0.25); Ls = L.pt.h + 2 * m + Math.min(L.b.h * 0.2, 2 * B); sa = open ? L.pt.b + m * 0.5 : L.pt.a - m;
-        return body(c, c.y0, c.y1, R, B) + ports(c, B, R, [L.pt.a + L.pt.h / 2], L.pt.h * 0.72) + seatSleeve(c, B, sa, Math.min(sa + Ls, c.y1 - L.b.h * 0.1), open);
+        m = Math.min(L.a.h * 0.4, L.pt.h * 0.25); Ls = L.pt.h + 2 * m + Math.min(L.b.h * 0.2, 2 * B); sa = open ? L.pt.b + m * 0.5 : L.pt.a - m; sb = Math.min(sa + Ls, c.y1 - L.b.h * 0.1);
+        s = body(c, c.y0, c.y1, R, B) + ports(c, B, R, [L.pt.a + L.pt.h / 2], L.pt.h * 0.72) + seatSleeve(c, B, sa, sb, open);
+        if (!open) { bi = Math.max(0.2, B - clamp(B * 0.24, 0.9, 3.2)); rbl = Math.min(bi * 0.8, (sb - sa) * 0.28); s += ball(c, c.cx, Math.max(c.y0 + rbl + c.th / 2 + 0.1, sa - rbl * 0.6), rbl); }
+        return s;
     });
 
     reg('toevalve', { minH: 24, states: ['closed', 'open'] }, function (c) {
@@ -1309,11 +1448,13 @@
 
     // ── casing accessories ──
     reg('centralizer', { minH: 24, seals: true, states: ['set', 'unset'] }, function (c) {
-        var h = c.hn, cx = c.cx, rr = Math.max(rUp0(c), c.ro + Math.min(c.w * 0.5, 1.2)), r1 = Math.max(rr, reach(c)), r2 = rr + (r1 - rr) * 0.5, p = pathD(c), q = pathD(c), sd, k;
-        var L = stack(c.y0, c.y1, [['a', 1, h * 0.05, 0], ['c1', 2, h * 0.1, 0], ['bw', 14, h * 0.7, 1], ['c2', 2, h * 0.1, 0], ['b', 1, h * 0.05, 0]]), ym = (L.bw.a + L.bw.b) / 2;
+        // bow-spring centralizer: two collars and the bows between them; the outer bows touch the casing (their stroke drawn half its width
+        // inside the wall). The bows keep their natural length in a tall band, plain pipe above and below.
+        var h = c.hn, cx = c.cx, rr = Math.max(rUp0(c), c.ro + Math.min(c.w * 0.5, 1.2)), r1 = Math.max(rr, reach(c)), rB = Math.max(rr, wallIn(c, r1, c.hv)), r2 = rr + (rB - rr) * 0.5, p = pathD(c), q = pathD(c), sd, k;
+        var L = stack(c.y0, c.y1, [['a', 1, h * 0.05, 1], ['c1', 2, h * 0.1, 0], ['bw', 14, h * 0.7, 0], ['c2', 2, h * 0.1, 0], ['b', 1, h * 0.05, 1]]), ym = (L.bw.a + L.bw.b) / 2;
         k = L.bw.h * 0.16;
         for (sd = -1; sd <= 1; sd += 2) {       // bow springs from collar to collar; the outer ones touch the wall
-            p.M(cx + sd * rr, L.bw.a).Q(cx + sd * r1, L.bw.a + k, cx + sd * r1, ym).Q(cx + sd * r1, L.bw.b - k, cx + sd * rr, L.bw.b);
+            p.M(cx + sd * rr, L.bw.a).Q(cx + sd * rB, L.bw.a + k, cx + sd * rB, ym).Q(cx + sd * rB, L.bw.b - k, cx + sd * rr, L.bw.b);
             q.M(cx + sd * c.ro * 0.4, L.bw.a).Q(cx + sd * r2, L.bw.a + k, cx + sd * r2, ym).Q(cx + sd * r2, L.bw.b - k, cx + sd * c.ro * 0.4, L.bw.b);
         }
         return pipe(c, c.y0, c.y1) + path(c, q, 'none', 'toolEdge', c.th) + path(c, p, 'none', 'toolEdge', c.hv) +
@@ -1321,29 +1462,40 @@
     }, ST);
 
     reg('dvtool', { minH: 26, states: ['closed', 'open'] }, function (c) {
-        var R = rad(c, 0.22, 1.2, 0.4), B = bor(c, R), h = c.hn, open = c.state === 'open', IS, bi, rh, s, sa;
+        // stage cementing collar: a casing collar (steel, like the float collar) with ports, the closing sleeve above them and the opening
+        // sleeve over them until it is shifted down — both sleeves teal with their seats, so they read inside the steel collar
+        var R = rad(c, 0.22, 1.2, 0.4), B = bor(c, R), h = c.hn, open = c.state === 'open', ts = clamp(B * 0.24, 0.9, 3.2), bi = Math.max(0.2, B - ts), rh, s, sa;
         var L = stack(c.y0, c.y1, [['a', 2, h * 0.12, 1], ['cs', 5, h * 0.22, 0], ['pt', 3.5, h * 0.16, 0], ['os', 5, h * 0.24, 0], ['b', 3, h * 0.26, 1]]);
-        s = body(c, c.y0, c.y1, R, B) + ports(c, B, R, [L.pt.a + L.pt.h / 2], clamp(L.pt.h * 0.6, 1.4, 5));
-        // closing sleeve above the ports; opening sleeve over them until it is shifted down
-        IS = innerSleeve(c, B, L.cs.a, L.cs.b - 0.5); bi = IS.bi; rh = Math.max(0.4, bi * 0.62);
-        s += IS.s + seat(c, bi, rh, L.cs.a, L.cs.a + L.cs.h * 0.5, 1, 'steel', 'steelEdge');
+        s = body(c, c.y0, c.y1, R, B, { fill: 'steel', edge: 'steelEdge', slope: 0.5 }) + ports(c, B, R, [L.pt.a + L.pt.h / 2], clamp(L.pt.h * 0.6, 1.4, 5), { edge: 'steelEdge' });
+        rh = Math.max(0.4, bi * 0.62);
+        s += band(c, bi, B - Math.min(0.2, ts * 0.15), L.cs.a, L.cs.b - 0.5, 'tool', 'toolEdge', c.th) + seat(c, bi, rh, L.cs.a, L.cs.a + L.cs.h * 0.5, 1);
         sa = open ? L.pt.b + Math.min(0.5, L.pt.h * 0.1) : L.pt.a - Math.min(0.5, L.pt.h * 0.1);
-        return s + innerSleeve(c, B, sa, Math.min(sa + L.os.h, c.y1 - L.b.h * 0.1)).s + seat(c, bi, rh * 0.7, sa + L.os.h * 0.35, Math.min(sa + L.os.h * 0.85, c.y1 - L.b.h * 0.1), 1, 'steel', 'steelEdge');
+        return s + band(c, bi, B - Math.min(0.2, ts * 0.15), sa, Math.min(sa + L.os.h, c.y1 - L.b.h * 0.1), 'tool', 'toolEdge', c.th) + seat(c, bi, rh * 0.7, sa + L.os.h * 0.35, Math.min(sa + L.os.h * 0.85, c.y1 - L.b.h * 0.1), 1);
     });
 
     reg('patch', { minH: 22 }, function (c) {
-        var ri = c.ri, h = c.hn, tp = clamp(ri * 0.3, 1.1, 4.5), bi = Math.max(0, ri - tp), tpr, s;
-        var L = stack(c.y0, c.y1, [['a', 1.5, h * 0.07, 0], ['s1', 3.5, h * 0.15, 0], ['m', 8, h * 0.56, 1], ['s2', 3.5, h * 0.15, 0], ['b', 1.5, h * 0.07, 0]]);
-        tpr = Math.min(L.s1.h * 0.4, tp * 1.4);
-        // a thin liner pressed on the inside of the pipe wall over a holed stretch of it, sealed at both ends
-        var ym = L.m.a + L.m.h * 0.5, hh = Math.min(L.m.h * 0.34, Math.max(1.2, (c.ro - ri) * 2.2)), hp = pathD(c);
-        s = pipe(c, c.y0, c.y1);
-        if (c.ro - ri > 0.6 && hh > 1) {
-            mirror(function (sd) { hp.poly([[c.cx + sd * (ri - 0.01), ym - hh / 2], [c.cx + sd * c.ro, ym - hh * 0.3], [c.cx + sd * c.ro, ym + hh * 0.38], [c.cx + sd * (ri - 0.01), ym + hh / 2]], true); return ''; });
-            s += path(c, hp, 'bore', 'warn', c.th);
+        // casing patch: a liner expanded on the inside of the pipe over a holed stretch of its wall, sealed and anchored at each end by a
+        // rubber ring on its outside. The hole is a gap through the full wall on both sides, its torn edges in the warning colour drawn
+        // against the gap (not the steel). The liner is at least 2 px thick (the drift loss reads at S); end rings and the hole keep their
+        // natural size in a tall band, only the liner stretches.
+        var cx = c.cx, ro = c.ro, ri = c.ri, h = c.hn, t = ro - ri, tl = Math.min(ri * 0.6, Math.max(2, t * 0.7, ri * 0.15)), bi = Math.max(0, ri - tl), s, p, q, sd, i;
+        var L = stack(c.y0, c.y1, [['a', 1, h * 0.06, 0], ['r1', 2, h * 0.12, 0], ['m', 6, h * 0.64, 1], ['r2', 2, h * 0.12, 0], ['b', 1, h * 0.06, 0]]);
+        var ym = L.m.a + L.m.h * 0.5, hh = Math.min(L.m.h * 0.6, Math.max(3.4, t * 2.5), ro * 3), ya = ym - hh / 2, yb = ym + hh / 2, tpr = Math.min(L.r1.h * 0.6, tl * 1.2);
+        s = pipe(c, c.y0, ya) + pipe(c, yb, c.y1) + bore(c, ro, ya, yb);
+        if (t > 0.6) {          // the torn edges: a zig-zag across the wall at the top and bottom of the gap, inside it
+            var k = Math.max(1, Math.round(clamp(t / 2.2, 1, 4))), am = Math.min(hh * 0.2, t * 0.4), e = c.sw / 2;
+            p = pathD(c);
+            for (sd = -1; sd <= 1; sd += 2) {
+                q = []; for (i = 0; i <= 2 * k; i++) q.push([cx + sd * (ri + t * i / (2 * k)), ya + e + ((i % 2) ? am : 0)]);
+                p.poly(q);
+                q = []; for (i = 0; i <= 2 * k; i++) q.push([cx + sd * (ri + t * i / (2 * k)), yb - e - ((i % 2) ? 0 : am)]);
+                p.poly(q);
+            }
+            s += path(c, p, 'none', 'warn', c.sw);
         }
-        s += shape(c, [[ri, L.s1.a], [ri, L.s2.b]], [[ri, L.s1.a], [bi, L.s1.a + tpr], [bi, L.s2.b - tpr], [ri, L.s2.b]], 'tool', 'toolEdge', c.th, { bore: false, capTop: false, capBot: false });
-        return s + band(c, bi, ri, L.s1.a + tpr, L.s1.b, 'rubber', 'line', c.th) + band(c, bi, ri, L.s2.a, L.s2.b - tpr, 'rubber', 'line', c.th);
+        // the liner with tapered ends, and the rubber rings at its ends (outer half of its wall)
+        s += shape(c, [[ri, L.r1.a], [ri, L.r2.b]], [[ri, L.r1.a], [bi, L.r1.a + tpr], [bi, L.r2.b - tpr], [ri, L.r2.b]], 'tool', 'toolEdge', c.th, { bore: false, capTop: false, capBot: false });
+        return s + band(c, ri - tl * 0.55, ri, L.r1.a + tpr * 0.5, L.r1.b, 'rubber', 'line', c.th) + band(c, ri - tl * 0.55, ri, L.r2.a, L.r2.b - tpr * 0.5, 'rubber', 'line', c.th);
     }, ST);
 
     // ════════════════════
