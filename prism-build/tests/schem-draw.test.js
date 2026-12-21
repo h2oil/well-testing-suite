@@ -19,6 +19,9 @@
 //   DR8  display units: with a Metric view every depth is in metres, no imperial unit token is in the text, size names keep the inch
 //        mark; a caller's own fmt view is used
 //   DR9  speed and overlays: a 300-row string renders in well under 100 ms; selection, changed / added and barrier outlines
+//   DR11 the wave-0 review: the report figure keeps every label inside (A-1 with 30 more tools, 300 rows in 'Whole well'); the narrow
+//        layout fits 320 to 479 px; a tubing string with no casing keeps schematic proportions; formation tops named; the ruler ticks
+//        14 px apart or more with a break mark where the scale is compressed
 //   DR10 (app) in the app build with the real number format: the SVG parses into the page DOM with every part found by its data
 //        attributes; a Metric drawing passes the metric sweep's token test; no console error
 'use strict';
@@ -219,12 +222,13 @@ module.exports = [
       assert.strictEqual(L.items.filter((i) => i.type === 'row').length, 16); assert.strictEqual(L.items.filter((i) => i.type === 'casing').length, 4);
       const pk = L.items.filter((i) => i.id === 'r17')[0]; near(assert, pk.y0, L.map.yOf(7512), 1e-9, 'the packer box starts at its depth'); near(assert, pk.y1, L.map.yOf(7518), 1e-9, 'and ends at its bottom'); assert.strictEqual(pk.sid, 's5');
       assert.ok((pk.x0 + pk.x1) / 2 > L.cols.well.x0 && (pk.x0 + pk.x1) / 2 < L.cols.well.x1, 'inside the well column');
-      // labels: tools, the perforation, the plug and the mark; sorted by depth; no overlap; inside the label column
-      assert.deepStrictEqual(plain(L.labels).map((l) => l.id), ['r13', 'r15', 'r17', 'r19', 'r20', 'r21', 'm26', 'r9', 'p22', 'k23', 'r11']);
+      // labels: tools, the formation tops, the perforation, the plug and the mark; sorted by depth; no overlap; inside the label column
+      // (2026-12-21 wave-0 review: the formation tops f24 / f25 are named too, WSB-M8)
+      assert.deepStrictEqual(plain(L.labels).map((l) => l.id), ['r13', 'r15', 'r17', 'r19', 'r20', 'r21', 'm26', 'r9', 'f24', 'f25', 'p22', 'k23', 'r11']);
       L.labels.forEach((l, i) => { assert.ok(l.x >= L.cols.labels.x0 && l.x < L.cols.labels.x1, 'label ' + l.id + ' in its column'); if (i) assert.ok(l.y - L.labels[i - 1].y >= 26 - 1e-9, 'labels ' + L.labels[i - 1].id + ' / ' + l.id + ' do not overlap'); });
       assert.strictEqual(L.labels[2].text, 'Production packer'); assert.strictEqual(L.labels[2].text2, '7,512.00 ft', 'the depth through the number format');
       const ids = (o) => plain(D.layout(A, null, o).labels).map((l) => l.id);
-      assert.deepStrictEqual(ids({ labels: 'off' }), []); assert.strictEqual(ids({ labels: 'all' }).length, 11 + 8, 'all: the eight pipe runs too'); assert.ok(!ids({ marks: false }).includes('m26'));
+      assert.deepStrictEqual(ids({ labels: 'off' }), []); assert.strictEqual(ids({ labels: 'all' }).length, 13 + 8, 'all: the eight pipe runs too'); assert.ok(!ids({ marks: false }).includes('m26'));
       const two = (o) => D.layout(A, null, o).labels.filter((l) => l.id === 'r17')[0].text2;
       assert.strictEqual(two({ line2: 'none' }), ''); assert.strictEqual(two({ line2: 'size' }), '3-1/2"', 'the pipe the tool sits in'); assert.strictEqual(two({ line2: 'len' }), '6.00 ft'); assert.strictEqual(two({ line2: 'rating' }), '5,000 psi');
       assert.strictEqual(D.layout(A, null, { line2: 'len' }).labels.filter((l) => l.id === 'r13')[0].text2, '\u2248 6.00 ft', 'a placeholder length shows the mark');
@@ -237,8 +241,19 @@ module.exports = [
       const V = JSON.parse(JSON.stringify(FX.FIX.wellA)); V.view.labels = 'off'; V.view.rock = false; const LV = D.layout(V, null, {});
       assert.deepStrictEqual(plain(LV.labels), []); assert.strictEqual(LV.cols.rock.x1 - LV.cols.rock.x0, 0); assert.strictEqual(D.layout(V, null, { labels: 'tools' }).labels.length, 11, 'an option overrides the view');
       assert.ok(D.layout(A, null, { width: 900 }).width >= 900 - 1e-9); assert.ok(D.layout(A, null, { compact: true }).width < L.width, 'compact is narrower');
-      // more labels than room: they stay in order and the picture grows instead of overprinting
-      const big = bigString(40), LB = D.layout(big, null, { height: 600 }); let p = -Infinity; LB.labels.forEach((l) => { assert.ok(l.y - p >= 26 - 1e-9, 'no overlap in a crowded column'); p = l.y; }); assert.strictEqual(LB.labels.length, 40);
+      // more labels than room. Without a height the picture grows (40 labels, in order, no overlap). With a height in 'fit' (2026-12-21
+      // wave-0 review M2 / WSB-B3) every label stays inside the picture: the second lines go first, then labels, and a last line counts them
+      const big = bigString(40), LU = D.layout(big, null, {}); let p = -Infinity; LU.labels.forEach((l) => { assert.ok(l.y - p >= 26 - 1e-9, 'no overlap in a crowded column'); p = l.y; }); assert.strictEqual(LU.labels.length, 40);
+      assert.ok(LU.height >= LU.labels[39].y, 'the picture grows to the last label');
+      [600, 300].forEach((h) => {
+        const LB = D.layout(big, null, { height: h }), sv = D.svg(big, null, { height: h }), rows = LB.labels.filter((l) => l.type !== 'more'), more = LB.labels.filter((l) => l.type === 'more');
+        assert.ok(LB.height <= h + 1e-9 && sv.height <= h + 1e-9, h + ': the picture keeps its height');
+        LB.labels.forEach((l, i) => { assert.ok(l.y >= 10 && l.y + 16 <= h + 1e-9, h + ': label ' + l.id + ' inside the picture (' + l.y + ')'); if (i) assert.ok(l.y - LB.labels[i - 1].y >= 14 - 1e-9, h + ': no overlap'); });
+        const shown = rows.reduce((a, l) => a + l.n, 0), left = more.length ? +more[0].text.match(/\+(\d+)/)[1] : 0;
+        assert.strictEqual(shown + left, 40, h + ': every tool is labelled or counted (' + shown + ' + ' + left + ')'); assert.ok(rows.every((l) => l.text2 === ''), h + ': the second lines went first');
+      });
+      assert.strictEqual(D.layout(big, null, { height: 600 }).labels.filter((l) => l.type === 'more').length, 0, '600 px: forty one-line labels fit');
+      assert.strictEqual(D.layout(big, null, { height: 300 }).labels.filter((l) => l.type === 'more').length, 1, '300 px: some are counted instead');
     },
   },
   {
@@ -303,6 +318,87 @@ module.exports = [
       const bar = JSON.parse(JSON.stringify(FX.FIX.wellA)); bar.strings[4].rows[5].barrier = 'P'; bar.strings[4].rows[1].barrier = 'S';
       assert.strictEqual(D.svg(bar, null, {}).svg, D.svg(bar, null, { barriers: false }).svg, 'barriers are off by default'); assert.ok(D.svg(bar, null, { barriers: true }).svg.length > D.svg(bar, null, {}).svg.length);
       bar.view.barriers = true; assert.strictEqual(D.svg(bar, null, {}).svg, D.svg(bar, null, { barriers: true }).svg, 'the view switch is the default');
+    },
+  },
+  {
+    name: 'DR11 the wave-0 review: labels stay inside a bounded picture, the narrow layout fits 320 to 479 px, a lone tubing string keeps its proportions, formation tops named, ruler ticks',
+    wp: WP, opts: false,
+    run(app, assert) {
+      // (2026-12-21 wave-0 review M2 / WSB-B3 / WSB-B5 / WSB-B7 / WSB-M8 / WSB-M9)
+      const E = engines(), D = E.D, A = well('wellA');
+      const inside = (L, h, what) => {
+        L.labels.forEach((l, i) => {
+          assert.ok(l.y >= 10 && l.y + (l.text2 ? 11 : 0) + 4 <= h + 1e-6, what + ': label ' + (l.id || l.type) + ' inside the picture (y ' + l.y + ', height ' + h + ')');
+          if (i) assert.ok(l.y - L.labels[i - 1].y >= 12 - 1e-9, what + ': labels ' + L.labels[i - 1].id + ' / ' + l.id + ' do not overlap');
+        });
+      };
+      // the report figure (the page's own options) of A-1 with thirty more landing nipples: every label inside, the second lines dropped
+      const M = JSON.parse(JSON.stringify(FX.FIX.wellA)), rows = []; let id = 200;
+      M.strings[4].rows.forEach((r) => {
+        if (r.id !== 'r14') { rows.push(r); return; }
+        let left = r.len_ft;
+        for (let i = 0; i < 30; i++) { rows.push({ id: 'r' + (id++), kind: 'tubing', name: 'Tubing', len_ft: 200 }); rows.push({ id: 'r' + (id++), kind: 'nipple', name: 'Landing nipple', len_ft: 2 }); left -= 202; }
+        rows.push(Object.assign({}, r, { len_ft: left }));
+      });
+      M.strings[4].rows = rows; M.next = id;
+      const fig = { theme: 'paper', compact: true, scale: 'fit', zoom: 1, width: 640, height: 680 }, LF = D.layout(freeze(M), null, fig), SF = D.svg(freeze(M), null, fig);
+      assert.ok(LF.height <= 680 + 1e-6 && SF.height <= 680 + 1e-6 && SF.width <= 640 + 1e-6, 'the figure keeps its box: ' + SF.width + ' x ' + SF.height);
+      inside(LF, SF.height, 'figure'); clean(assert, SF.svg, 'figure');
+      assert.strictEqual(LF.labels.filter((l) => l.text === 'Landing nipple').length, 31, 'every nipple is named (30 + the one of A-1)');
+      // 300 rows in 'Whole well' (a height from the window): a count line instead of labels off the picture; every tool labelled or counted
+      const big = bigString(150);
+      [{ width: 760, height: 640 }, { width: 390, height: 560 }, { height: 640 }].forEach((o) => {
+        const LB = D.layout(big, null, o), SB = D.svg(big, null, o), more = LB.labels.filter((l) => l.type === 'more'), what = JSON.stringify(o);
+        assert.ok(SB.height <= o.height + 1e-6, what + ': the picture keeps its height (' + SB.height + ')'); inside(LB, SB.height, what);
+        assert.strictEqual(more.length, 1, what + ': one count line'); assert.strictEqual(LB.labels[LB.labels.length - 1].type, 'more', what + ': the count line is last');
+        const shown = LB.labels.filter((l) => l.type !== 'more').reduce((a, l) => a + l.n, 0), left = +more[0].text.match(/^\+(\d+) more labels/)[1];
+        assert.strictEqual(shown + left, 150 + (o.width < 480 ? 1 : 0), what + ': ' + shown + ' shown + ' + left + ' counted (150 tools' + (o.width < 480 ? ' and the shoe, named in the label column when narrow)' : ')')); clean(assert, SB.svg, what);
+        assert.ok(SB.svg.indexOf('data-label-more="1"') !== -1 && SB.svg.indexOf('<title>+' + left + ' more labels (see the tally)</title>') !== -1 || more[0].text === '+' + left + ' more labels (see the tally)', what + ': the full count line is kept');
+      });
+      // the same name close together becomes one label with a leader to each
+      const twin = JSON.parse(JSON.stringify(big)); twin.strings[1].rows.forEach((r) => { if (r.kind !== 'tubing') r.name = 'Gauge carrier'; });
+      const LT = D.layout(twin, null, { width: 760, height: 640 }), ST = D.svg(twin, null, { width: 760, height: 640 }), grp = LT.labels.filter((l) => l.n > 1);
+      assert.ok(grp.length > 0 && grp.every((l) => / \u00d7\d+$/.test(l.text)), 'runs of one name are grouped: ' + LT.labels.slice(0, 3).map((l) => l.text).join(' | '));
+      assert.strictEqual(LT.labels.filter((l) => l.type !== 'more').reduce((a, l) => a + l.n, 0) + (LT.labels.filter((l) => l.type === 'more').map((l) => +l.text.match(/\d+/)[0])[0] || 0), 150, 'grouped or counted, never lost'); inside(LT, ST.height, 'grouped');
+      // the narrow layout: the picture fits the width asked for; the shoes are named in the label column; ruler and rock strip thin
+      ['wellA', 'wellB'].forEach((nm) => [320, 340, 356, 400, 440, 479].forEach((w) => {
+        const W8 = well(nm), LN = D.layout(W8, null, { width: w }), SN = D.svg(W8, null, { width: w }), what = nm + ' at ' + w + ' px';
+        assert.ok(LN.width <= w + 1e-6 && SN.width <= w + 1e-6, what + ': ' + SN.width + ' px wide');
+        LN.items.forEach((it) => assert.ok(it.x0 >= -1e-9 && it.x1 <= LN.width + 1e-9, what + ': ' + it.type + ' ' + it.id + ' inside'));
+        LN.labels.forEach((l) => assert.ok(l.x >= LN.cols.labels.x0 && l.x < LN.cols.labels.x1, what + ': label ' + l.id + ' in its column'));
+        assert.strictEqual(LN.cols.shoes.x1 - LN.cols.shoes.x0, 0, what + ': no shoe column'); assert.strictEqual(LN.labels.filter((l) => l.type === 'shoe').length, 4, what + ': the four shoes are named');
+        assert.ok(LN.cols.ruler.x1 - LN.cols.ruler.x0 <= 40 && LN.cols.labels.x1 - LN.cols.labels.x0 >= 90, what + ': thin ruler, room for labels'); clean(assert, SN.svg, what);
+      }));
+      assert.ok(D.layout(A, null, { width: 480 }).cols.shoes.x1 > D.layout(A, null, { width: 480 }).cols.shoes.x0, '480 px and wider: the shoe column is back');
+      // a tubing string with no casing around it is drawn as a pipe (at most 1 / 2.4 of the well column), not as two bars at the edges
+      const T = { strings: [{ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: { kind: 'tubing', od_in: 3.5, id_in: 2.992 },
+        rows: [{ id: 'r2', kind: 'tubing', name: 'Tubing', len_ft: 1000 }, { id: 'r3', kind: 'packer', name: 'Packer', len_ft: 6 }, { id: 'r4', kind: 'tubing', name: 'Tubing', len_ft: 200 }] }] };
+      [undefined, 360, 640, 1000].forEach((w) => {
+        const LT2 = D.layout(T, null, { width: w }), p = LT2.items.filter((i) => i.id === 'r2')[0], col = LT2.cols.well.x1 - LT2.cols.well.x0;
+        assert.ok((p.x1 - p.x0) <= col / 2.4 + 1e-6, 'tubing alone at ' + w + ': ' + (p.x1 - p.x0) + ' of ' + col);
+        const R = D.radial(T, { width: w }); assert.ok(2 * R.rOf(3.5) <= R.width / 2.4 + 1e-6 && R.rOf(2.992) > 0 && R.rOf(2.992) < R.rOf(3.5));
+      });
+      near(assert, D.radial(A, { width: 210 }).rOf(26), D.radial(A, { width: 210 }).width / 2 - 12, 1e-6, 'with casing the largest diameter still fills the column');
+      // formation tops are named with their depth
+      const fl = D.layout(A, null, {}).labels.filter((l) => l.type === 'form');
+      assert.deepStrictEqual(plain(fl.map((l) => [l.id, l.text, l.text2])), [['f24', 'Cap shale', '9,400.00 ft'], ['f25', 'Example sand', '9,820.00 ft']]);
+      assert.deepStrictEqual(plain(D.layout(A, null, { line2: 'none' }).labels.filter((l) => l.type === 'form').map((l) => l.text2)), ['', '']);
+      assert.deepStrictEqual(plain(D.layout(A, null, { rock: false }).labels.filter((l) => l.type === 'form')), [], 'no rock column: no formation labels');
+      // the ruler: round values, top to bottom, 14 px apart or more; a compressed interval gets a break mark on the ruler too
+      const ticks = (sv, L) => {
+        const g0 = sv.indexOf('<g>'), g = sv.slice(g0, sv.indexOf('</g>', g0)), out = [];
+        g.replace(/<text x="[^"]*" y="([^"]*)"[^>]*text-anchor="end">([^<]*)<\/text>/g, (m, y, t) => { out.push({ y: +y, v: +t.replace(/,/g, '') }); return m; });
+        return out;
+      };
+      [[A, {}], [A, { height: 680 }], [A, { height: 320 }], [A, { scale: 'true' }], [big, { height: 640 }], [well('wellB'), { width: 360 }]].forEach((c, k) => {
+        const sv = D.svg(c[0], null, c[1]).svg, tk = ticks(sv, null);
+        assert.ok(tk.length >= 3, 'case ' + k + ': ticks drawn (' + tk.length + ')'); assert.strictEqual(tk[0].v, 0, 'case ' + k + ': the top tick is 0');
+        tk.forEach((t, i) => { assert.ok(Number.isFinite(t.v) && Number.isFinite(t.y), 'case ' + k + ': a number'); if (i) { assert.ok(t.y - tk[i - 1].y >= 14 - 0.11, 'case ' + k + ': ticks ' + tk[i - 1].v + ' / ' + t.v + ' are ' + (t.y - tk[i - 1].y) + ' px apart'); assert.ok(t.v > tk[i - 1].v, 'case ' + k + ': values go down the well'); } });
+      });
+      const mp = D.map(A, null, {}), L0 = D.layout(A, null, {}), sv0 = D.svg(A, null, {}).svg, rx = L0.cols.ruler.x1 - 6, nb = mp.breaks.filter((b) => b.short && b.y1 - b.y0 >= 14).length;
+      assert.ok(nb >= 1, 'A-1 has a compressed interval'); const bg = sv0.slice(sv0.indexOf('<g data-break="1">'), sv0.indexOf('</g>', sv0.indexOf('<g data-break="1">')));
+      assert.strictEqual(count(bg, new RegExp('d="M' + String(Math.round((rx - 5) * 10) / 10).replace('.', '\\.') + ' ', 'g')), nb, 'one ruler break mark per compressed interval, in the data-break group');
+      assert.strictEqual(count(sv0, /data-break="1"/g), 1, 'one break group');
     },
   },
   {
