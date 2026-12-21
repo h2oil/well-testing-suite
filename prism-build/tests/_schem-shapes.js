@@ -85,6 +85,12 @@
 //        of the entry name (else of the kind), + an ordinal that counts per code within the string (two entries with the same
 //        abbreviation share the count); a hyphen before the ordinal when the abbreviation ends in a digit. Unique within a string;
 //        another string counts from 1 again.
+// Added at wave 1 by lane L1 (plan section 17.2):
+//   D-v  (17.2 (9)) Rule 2 keeps the string's end assembly last: the end items at the end of the string (the drawing module's symbol info
+//        end:'bot' for the entry's symbol; without that info a fixed list: guide, shoe and bull plug symbols, a mule shoe, float equipment
+//        on casing) stay below; D-b applies to the last row above them, the item goes in after it, and the end items move down with the
+//        new bottom (PUSHED names them). A depth on or inside the end items is rule 5 / 6 as before (PL-107, PL-108). PL-05 changed;
+//        PL-101 … PL-108 and bases P15 … P18 added.
 'use strict';
 module.exports = Object.freeze({
   VERSION: 'schem-3',
@@ -370,7 +376,13 @@ module.exports = Object.freeze({
       P11: { top_ft: 0, rows: [['tubing', 100], ['xover', 2], ['packer', 10], ['nipple', 4]] },                   // no free run below the tools; bottom 116
       P12: { top_ft: 0, rows: [['tubing', 1000], ['xover', 2], ['tubing', 500, null, { od_in: 2.875, id_in: 2.441, wt_ppf: 6.5 }]] },   // tapered: 3-1/2" over 2-7/8" (WTS_tubulars rows); bottom 1502
       P13: { top_ft: 0, rows: [['tubing', 1000], ['packer', 10], ['tubing', 61, [30, 31]]] },                    // a free run above a measured tail; bottom 1071
-      P14: { top_ft: 0, rows: [['packer', 10], ['tubing', 1000], ['nipple', 2], ['tubing', 488]] }               // a tool above the first run; one pipe either side of a nipple; bottom 1500
+      P14: { top_ft: 0, rows: [['packer', 10], ['tubing', 1000], ['nipple', 2], ['tubing', 488]] },              // a tool above the first run; one pipe either side of a nipple; bottom 1500
+      // (wave 1, lane L1 — plan section 17.2 (9): rule 2 keeps the end assembly last; the end items of the wave-0 catalogue are the guide
+      // and the shoe, so a stack of two end items is written with those two)
+      P15: { top_ft: 0, rows: [['tubing', 1000], ['packer', 10], ['tubing', 488], ['shoe', 2], ['guide', 2]] },  // two end items under the last run; bottom 1502
+      P16: { top_ft: 0, rows: [['tubing', 1000], ['packer', 10], ['tubing', 50], ['nipple', 2], ['guide', 2]] },  // a tool between the last run and the end item; bottom 1064
+      P17: { top_ft: 0, rows: [['tubing', 1000], ['packer', 10], ['tubing', 61, [30, 31]], ['guide', 2]] },      // a measured run above the end item; bottom 1073
+      P18: { top_ft: 0, rows: [['guide', 2]] }                                                                     // a string of one end item; bottom 2
     },
     CASES: [
       // rule 1 — above the string top
@@ -382,8 +394,11 @@ module.exports = Object.freeze({
         rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['nipple', 4]], bot: 1604, notes: ['EXTENDED'] },                       // 490 + (1600 − 1500)
       { id: 'PL-04', rule: 2, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1600, mode: 'push',
         rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['nipple', 4]], bot: 1604, notes: ['EXTENDED'] },
+      // (wave 1, lane L1 — plan section 17.2 (9): the end assembly stays last. PL-05 was the D-b reading "the last row is a tool: new run
+      // 1600 − 1502 below the guide"; now the last run above the guide is lengthened from 1500 to 1600 and the guide moves down with the
+      // new bottom: 1500 → 1604, as far as the bottom 1502 → 1606, so PUSHED names it)
       { id: 'PL-05', rule: 2, base: 'P2', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1600, mode: 'fit',
-        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490], ['guide', 2], ['tubing', 98], ['nipple', 4]], bot: 1604, notes: ['EXTENDED'] },   // the last row is a tool: new run 1600 − 1502
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['nipple', 4], ['guide', 2]], bot: 1606, notes: ['EXTENDED', 'PUSHED'], pushed: [4] },   // 490 + (1600 − 1500)
       { id: 'PL-06', rule: 2, base: 'P3', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 500, mode: 'fit',
         rows: [['tubing', 500], ['nipple', 4]], bot: 504, notes: ['EXTENDED'] },                                                           // empty string
       { id: 'PL-07', rule: 2, base: 'P4', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 100, mode: 'fit', error: 'NO_PIPE' },
@@ -391,6 +406,25 @@ module.exports = Object.freeze({
         rows: [['tubing', 61, [30, 31]], ['tubing', 39], ['nipple', 4]], bot: 104, notes: ['EXTENDED'] },                                   // a measured run is never lengthened; the new run does not merge with it
       { id: 'PL-64', rule: 2, base: 'P12', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1600, mode: 'fit',
         rows: [['tubing', 1000], ['xover', 2], ['tubing', 500], ['tubing', 98], ['nipple', 4]], bot: 1604, notes: ['EXTENDED'] },            // the last run is 2-7/8", not S.pipe's spec: a run of S.pipe is added (D-b)
+      // (wave 1, lane L1 — plan section 17.2 (9): when the string ends with end items, the pipe and the item go in ABOVE them and they move
+      // down with the new bottom (PUSHED); the rest of D-b applies to the last row above the end items; a string that ends with any other
+      // row keeps D-b. Rule 2 only: a depth on or inside the end items is rule 5 / 6 as before)
+      { id: 'PL-101', rule: 2, base: 'P2', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1600, mode: 'push',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['nipple', 4], ['guide', 2]], bot: 1606, notes: ['EXTENDED', 'PUSHED'], pushed: [4] },   // the mode does not matter
+      { id: 'PL-102', rule: 2, base: 'P15', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1600, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['nipple', 4], ['shoe', 2], ['guide', 2]], bot: 1608, notes: ['EXTENDED', 'PUSHED'], pushed: [4, 5] },   // 488 + (1600 − 1498); both end items 1498 / 1500 → 1604 / 1606, as far as the bottom 1502 → 1608
+      { id: 'PL-103', rule: 2, base: 'P16', op: 'placeAt', item: { kind: 'sleeve', len_ft: 5 }, md: 1100, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 50], ['nipple', 2], ['tubing', 38], ['sleeve', 5], ['guide', 2]], bot: 1107, notes: ['EXTENDED', 'PUSHED'], pushed: [6] },   // the row above the guide is a tool: a new run 1062 → 1100 after it; the guide 1062 → 1105
+      { id: 'PL-104', rule: 2, base: 'P17', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1100, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 61, [30, 31]], ['tubing', 29], ['nipple', 4], ['guide', 2]], bot: 1106, notes: ['EXTENDED', 'PUSHED'], pushed: [5] },   // a measured run is never lengthened: a new run 1071 → 1100; the guide 1071 → 1104
+      { id: 'PL-105', rule: 2, base: 'P18', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 100, mode: 'fit',
+        rows: [['tubing', 100], ['nipple', 4], ['guide', 2]], bot: 106, notes: ['EXTENDED', 'PUSHED'], pushed: [2] },                         // end items only: the run starts at the string top; the guide 0 → 104
+      { id: 'PL-106', rule: 2, base: 'P11', op: 'placeAt', item: { kind: 'sleeve', len_ft: 5 }, md: 200, mode: 'fit',
+        rows: [['tubing', 100], ['xover', 2], ['packer', 10], ['nipple', 4], ['tubing', 84], ['sleeve', 5]], bot: 205, notes: ['EXTENDED'] },   // the string ends with a tool that is no end item: D-b, a run 116 → 200 below it
+      { id: 'PL-107', rule: 5, base: 'P2', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1502, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490], ['guide', 2], ['nipple', 4]], bot: 1506, notes: ['PUSHED'], pushed: [] },      // exactly the string bottom is rule 5, not rule 2: inserted below the guide (check END_NOT_LAST says so)
+      { id: 'PL-108', rule: 6, base: 'P2', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 1501, mode: 'fit',
+        rows: [['tubing', 1000], ['packer', 10], ['tubing', 490], ['guide', 2], ['nipple', 4]], bot: 1506, notes: ['OCCUPIED', 'PUSHED'], pushed: [] },   // inside the guide: at its bottom (rule 6), which is the string bottom (rule 5)
       // rule 3 — inside a free pipe run: split; the lower part is the first run to give (TOOK while it stays, D-q)
       { id: 'PL-09', rule: 3, base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: 400, mode: 'fit',
         rows: [['tubing', 400], ['nipple', 4], ['tubing', 596], ['packer', 10], ['tubing', 490]], bot: 1500, notes: ['SPLIT', 'TOOK'], took: [2] },   // lower part 600 gives 4

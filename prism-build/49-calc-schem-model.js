@@ -47,8 +47,10 @@
 //   string bottom stay. No such run: the rows below move down (PUSHED). Rows removed or shortened by L give it to the free run
 //   directly below the gap, else directly above it, else the nearest free run below (the rows between slide up, SLID), else the rows
 //   below move up (PUSHED); never a run further above. Mode push: nothing is given or taken, the rows below move by L (PUSHED).
-//   1 above the string top → OUT_ABOVE          2 below the bottom → the last row is lengthened when it is a free run of S.pipe's
-//   spec, else a run of S.pipe is added; the item is appended (EXTENDED; no usable S.pipe → NO_PIPE)
+//   1 above the string top → OUT_ABOVE          2 below the bottom → the end items that end the string (symbol info end:'bot', else
+//   guide / shoe / bull plug / mule shoe / float equipment on casing; plan section 17.2 (9)) stay last: above them the last row is
+//   lengthened when it is a free run of S.pipe's spec, else a run of S.pipe is added; the item goes in after it and the end items move
+//   down with the new bottom (EXTENDED, PUSHED names them; no usable S.pipe → NO_PIPE)
 //   3 inside a free pipe run → SPLIT; the lower part gives first (TOOK while it stays); shorter than the item → removed, the rest by the rule
 //   4 inside a run with measured joints → the nearest joint boundary (a tie goes up; SNAPPED with both depths); the rule from there
 //   5 on a boundary (within EPS) → inserted; the rule          6 inside a row that is not pipe → at its bottom (OCCUPIED), then 5
@@ -222,6 +224,23 @@
     }
     function _isPipeRow(r) { return _isPipeKind(r.kind); }
     function _stretch(r) { return _isPipeKind(r.kind) && !r.lens_ft; }
+    // End items (plan section 17.2 (9)): the rows that end a string — the drawing module's symbol info says end:'bot' for the entry's
+    // symbol. A symbol the drawing module has no info for (or no drawing module, or no catalogue) falls back to a fixed list: the guide,
+    // shoe and bull plug symbols, a mule shoe, and float equipment on a casing string. A pipe run is never an end item.
+    var END_SYMS = { guide: 1, shoe: 1, bullplug: 1 };
+    function _symOf(kind) { var e = _entry(kind); return (e && typeof e.sym === 'string') ? e.sym : null; }
+    function _symInfo(kind) {
+        var D = G.WTS_schem_draw, sym = _symOf(kind) || kind, I = D && D.symbolInfo;
+        return (_isObj(I) && typeof sym === 'string' && _own(I, sym) && _isObj(I[sym])) ? I[sym] : null;
+    }
+    function _isEndItem(r, s) {
+        if (!_isObj(r) || _isPipeRow(r)) return false;
+        var inf = _symInfo(r.kind);
+        if (inf) return inf.end === 'bot';
+        var sym = _symOf(r.kind) || r.kind, words = (String(r.kind) + ' ' + _kindName(r.kind)).toLowerCase();
+        if (_own(END_SYMS, sym) || /mule.?shoe|bull.?plug/.test(words)) return true;
+        return !!(s && s.role === 'casing' && /float/.test(words));
+    }
     function _usablePipe(s) { return !!(s && s.pipe && s.pipe.kind && _isPipeKind(s.pipe.kind)); }
     function _sameRun(a, b) {      // equal in every field but id, len_ft and count (D-e)
         var ka = Object.keys(a).filter(function (k) { return k !== 'id' && k !== 'len_ft' && k !== 'count'; }).sort();
@@ -724,17 +743,23 @@
     function _place(T, row, md) {
         var s = T.s, W = T.W, o = T.o, top = s.top_ft, bot0 = _bottom(s), L = row.len_ft, rows = s.rows;
         if (md < top - EPS) return { err: _fail('OUT_ABOVE', 'That depth (' + _d(o, md) + ') is above the top of ' + s.name + ' (' + _d(o, top) + ').') };
-        if (md > bot0 + EPS) {                                               // rule 2 (D-b)
-            var last = rows.length ? rows[rows.length - 1] : null, add = md - bot0, under = '', ext;
+        if (md > bot0 + EPS) {                                               // rule 2 (D-b; plan section 17.2 (9))
+            // the end items at the end of the string stay last: the pipe and the item go in above them, and they move down with the new
+            // bottom (PUSHED names them). D-b applies to the last row above them.
+            var e = rows.length, tail = 0, k;
+            while (e > 0 && _isEndItem(rows[e - 1], s)) e--;
+            for (k = e; k < rows.length; k++) tail += rows[k].len_ft;
+            var last = e > 0 ? rows[e - 1] : null, add = md - (bot0 - tail), under = '', over = '', ext;
             if (last && _stretch(last) && _specOf(last) === _specOf(s.pipe)) { last.len_ft += add; ext = last; }
             else {
                 if (!_usablePipe(s)) return { err: _fail('NO_PIPE', s.name + ' ends at ' + _d(o, bot0) + ' and has no pipe set to extend it with. Set the string\u2019s pipe first.') };
-                if (last && !_isPipeRow(last)) under = ' below ' + last.name;      // the row that ended the string no longer does: say so (WSB-M4)
-                ext = _pipeRun(W, s, add); rows.push(ext); T.asked[ext.id] = 1;
+                if (last && !_isPipeRow(last)) under = ' below ' + last.name;      // the row that ended the pipe no longer does: say so (WSB-M4)
+                ext = _pipeRun(W, s, add); rows.splice(e, 0, ext); T.asked[ext.id] = 1; e++;
             }
-            rows.push(row);
-            T.loc.push({ code: 'EXTENDED', text: s.name + ' was extended with ' + _l(o, add) + ' of pipe' + under + ' to reach ' + _d(o, md) + '.', ids: [ext.id], by: add });
-            T.expBot = md + L;                                               // the bottom moved as asked: no PUSHED for it
+            if (tail > 0) over = ' above ' + rows.slice(e).map(function (x) { return x.name; }).slice(0, 3).join(', ') + (rows.length - e > 3 ? ' and ' + (rows.length - e - 3) + ' more' : '');
+            rows.splice(e, 0, row);
+            T.loc.push({ code: 'EXTENDED', text: s.name + ' was extended with ' + _l(o, add) + ' of pipe' + under + over + ' to reach ' + _d(o, md) + '.', ids: [ext.id], by: add });
+            T.expBot = md + L + tail;                                        // the bottom moved as asked: no PUSHED for it (the end items say theirs)
             return {};
         }
         var d = top, i, n = rows.length;

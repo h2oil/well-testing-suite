@@ -29,7 +29,8 @@ const FILE = '_schem-shapes.js';
 // PLACE cases for every operation in both modes; fixture header D-a, D-b, D-f, D-g, D-i, D-l, D-p … D-u)
 // 2026-12-21 review of the amendment (findings F1 / F3; VERSION stays schem-3, no contract change): D-a says a run that moved and then took
 // in the run below it is named, and that mode push calls a row between two deleted blocks PUSHED; base P14; cases PL-96 … PL-100
-const PIN = { version: 'schem-3', sha256: '79ebb0ac510b0857e28519d0e52aa169a01e0654e099a2d38f33b8b2704d17b5' };
+// wave 1, lane L1 (plan section 17.2 (9)): rule 2 keeps the end assembly last — PL-05 changed, PL-101 … PL-108 and bases P15 … P18, header D-v
+const PIN = { version: 'schem-3', sha256: '419f6e0f628ddb99ec36af278a922ec39b74263d5fce478e075c4ea80927909d' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;

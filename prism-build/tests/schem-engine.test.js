@@ -659,10 +659,14 @@ module.exports = [
       [['r2', 200], ['r4', 200]].forEach(([id, md]) => { const x = plain(op.moveTo(freeze(baseModel(E, 'P1')), 's1', id, md)); assert.strictEqual(x.error.code, 'BAD_KIND', 'moveTo of the run ' + id); plainText(assert, x.error.text, id); });
       assert.ok(op.moveTo(freeze(baseModel(E, 'P1')), 's1', 'r3', 200).ok, 'a tool still moves');
       // ── WSB-B2 / WSB-M3 / WSB-M4: rows moved without being asked are named; pipe added below the end tool is said
+      // (wave 1, lane L1 — plan section 17.2 (9): the guide stays last; the pipe goes in below the pup joint and above the guide, which moves
+      // down with the new bottom; was EXTENDED "below Wireline entry guide")
       r = plain(op.placeAt(A, 's5', { kind: 'packer', len_ft: 6 }, 8000));
-      assert.deepStrictEqual(codes(r.notes), ['EXTENDED']); assert.ok(/below Wireline entry guide/.test(r.notes[0].text), 'pipe added below the guide: ' + r.notes[0].text);
+      assert.deepStrictEqual(codes(r.notes), ['EXTENDED', 'PUSHED']); assert.ok(/below Pup joint above Wireline entry guide/.test(r.notes.filter((n) => n.code === 'EXTENDED')[0].text), 'pipe added above the guide: ' + r.notes[0].text);
+      assert.deepStrictEqual(kinds(r.M, 's5').slice(-4), ['pup', 'tubing', 'packer', 'guide'], 'the end assembly stays last');
+      assert.deepStrictEqual(r.notes.filter((n) => n.code === 'PUSHED')[0].ids, ['r21'], 'the guide is named');
       const pk = r.sel[0]; r = plain(op.setBottom(freeze(r.M), 's5', 9000));
-      near(assert, S.depths(r.M).byString.s5.rows.filter((x) => x.id === pk)[0].top, 9000 - 6, 1e-9, 'the packer below the last run moves with the bottom (D-g)');
+      near(assert, S.depths(r.M).byString.s5.rows.filter((x) => x.id === pk)[0].top, 9000 - 6 - 2, 1e-9, 'the packer and the guide below the last run move with the bottom (D-g)');
       // (schem-3, 2026-12-21: every moved row is named with its row number, D-p)
       assert.deepStrictEqual(codes(r.notes), ['PUSHED']); assert.ok(/Production packer \(row \d+\) now at/.test(r.notes[0].text), 'and is named: ' + r.notes[0].text);
       // (schem-3, 2026-12-21: plan v2 — Keep depths: the run below the packer gives the 1.5 ft (TOOK); in tally mode the rows below move)
