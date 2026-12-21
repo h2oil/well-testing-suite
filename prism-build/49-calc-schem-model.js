@@ -1,6 +1,7 @@
 // ════════════════════════════════════════════════════════════════════
 // WTS — Round-9 shared data module — Well Schematic Builder: model engine (schem-model)
-// docs/WELL-SCHEMATIC-PLAN.md sections 4.1 to 4.3 (release 6.0, Wave 0). Frozen contract: tests/_schem-shapes.js.
+// docs/WELL-SCHEMATIC-PLAN.md sections 4.1 to 4.3 (release 6.0, Wave 0; Wave 1 lane L1: sections 14 and 17.2). Frozen contract:
+// tests/_schem-shapes.js (key L1 for the wave-1 additions).
 //
 // PURPOSE
 //   The one model of a well schematic and every operation on it: strings of rows (a row has a length, never a depth),
@@ -19,8 +20,14 @@
 //   at(M, sid, md) → {i, id, top, bot, pipe, edge:'top'|'bot'|null} | null
 //   casingAt(M, md) → {sid, od_in, id_in, drift_in|null} | {open:true, dia_in} | null
 //   tally(M, sid, {joints}) → [{n, id, kind, name, top, bot, len, od, id_in, cum, jointsText, grp, lenNom}]
-//   stats(M, ctx) → {td, stringBot, deepestShoe, tools, lines, checksOpen}     (wave 0: the first six; checksOpen null until checks exist)
+//     joints:true → a pipe run joint by joint (j = 1 …): measured joints as measured, else n − 1 joints of the joint length and the last
+//     one the remainder (rem:true when it is not a whole joint); without a joint length the run is shared out evenly
+//   stats(M, ctx) → {td, stringBot, deepestShoe, tools, lines, checksOpen}     (the first six; checksOpen null until checks exist).
+//     49-calc-schem-checks.js loads before this file and puts the full statistics of plan section 4.2 there first: that one stays.
 //   codes(M) → {<rowId>: 'PKR1'}   the entry's abbr (else the initials of its name) + an ordinal per code within the string (D-u)
+//   kindInfo(kind, role) → {kind, name, sym, cat, pipe, end, endItem, topItem, packer, dualPacker, seals, nipple, xover, pup, collar, shoe,
+//     endOfLine, roles, len_ft, known}   what a row kind is (catalogue entry + the drawing's symbol info), for rule 2, the checks, the page
+//   perfNames(M) → {<perfId>: 'P1'}  perforation names by depth (P1 the shallowest)
 //   op.<name>(M, …, opts) → {ok:true, M:<new>, sel:[ids], notes:[{code, text, ids, by_ft}]} | {ok:false, error:{code, text}}
 //     never mutates its input; the returned model is normalized; text is plain, under 300 characters, numbers through opts.fmt.
 //     A result that would pass a list limit (2,000 rows a string, 40 strings, 500 items a list, 2,000 measured joints, 60 notes) is
@@ -32,10 +39,16 @@
 //     moveTo(M, sid, rowId, md)   moveBy(M, sid, ids, n)   deleteRows(M, sid, ids, {mode})   duplicate(M, sid, ids, {mode})
 //     updateRow(M, sid, rowId, patch, {mode})   setBottom(M, sid, md)   addJoints(M, sid, refId, 'below'|'above', n, spec, {mode})
 //     group(M, sid, ids, tag)   ungroup(M, sid, tag)
-//     addString(M, spec)   updateString(M, sid, patch)   removeString(M, sid)   setOpenHole(M, oh)
-//     addPerf / updatePerf / removePerf, addPlug / …, addForm / …, addMark / …, addLine / …
+//     addString(M, spec)   spec {role, kind, name, top_ft, pipe, hole_in, toc_ft, bot_ft | sections:[{to_ft, kind, od_in, id_in, wt_ppf,
+//       grade, conn, jt_ft, name}]} — a second weight section is another run; another OD is a tapered string with a crossover row (NOMINAL_LEN)
+//     updateString(M, sid, patch, {mode})   pipe re-specs the free runs of the old spec; top_ft moves the top (fit: the first free run takes
+//       up the change); bot_ft = setBottom     removeString(M, sid)   the perforations its casing held are named (PERF_LEFT)
+//     setOpenHole(M, oh)   addPerf / updatePerf / removePerf (no overlap within a status; touching allowed), addPlug / … (one PBTD),
+//     addForm / updateForm / removeForm (a top inside an entered interval splits it; touching neighbours stay touching; a removed formation
+//     gives its interval to the touching one above, else below), addMark / …, addLine / …
 //     setRef(M, patch)   setDoc   setView   setSheet
-//     applyLayout(M, key)   applyTemplate(M, sid, key, {bottom_ft})   insertAssembly(M, sid, i, rows, tag, {mode})
+//     applyLayout(M, key, o)   applyTemplate(M, sid, key, {bottom_ft})   (catalogue data, or a function of it)   insertAssembly(M, sid, i, rows, tag, {mode})
+//     49-calc-schem-checks.js adds op.spaceOut and op.setSurface
 //   store.KEY 'wts_schematic'   store.read() → M | null (never writes)   store.write(M, {reason}) → {ok, bytes} | {ok:false, error}
 //     write(null) removes the record; write(null, {raw}) puts back exactly a text the key held before (Undo of a replaced record the app
 //     could not read). read() answers null for a record it cannot read or would have to cut. One document event after a write:
@@ -289,6 +302,24 @@
         var sym = _symOf(r.kind) || r.kind, words = (String(r.kind) + ' ' + _kindName(r.kind)).toLowerCase();
         if (_own(END_SYMS, sym) || /mule.?shoe|bull.?plug/.test(words)) return true;
         return !!(s && s.role === 'casing' && /float/.test(words));
+    }
+    // kindInfo(kind, role) — what a row kind is, for the checks and the page (one place, so rule 2 and the checks agree). Reads the
+    // catalogue entry (sym, roles, fields, endOfLine, cat) and the drawing module's symbol info at call time; without them, the kind word.
+    var PACKER_SYMS = { packer: 1, packer_ret: 1, packer_dual: 1, packer_swell: 1, packer_inf: 1, anchor: 1 };
+    var FEED_SYMS = { packer: 1, packer_ret: 1, packer_dual: 1, packer_swell: 1, packer_inf: 1, hanger_tbg: 1, asv: 1 };
+    function kindInfo(kind, role) {
+        var e = _entry(kind), sym = (e && typeof e.sym === 'string') ? e.sym : null, inf = _symInfo(kind), k = String(kind || '').toLowerCase();
+        var w = sym || k, end = inf ? (typeof inf.end === 'string' ? inf.end : null) : null;
+        var endItem = _isEndItem({ kind: kind, name: '', len_ft: 0 }, { role: role });
+        if (!inf) end = endItem ? 'bot' : ((w === 'hanger_tbg' || w === 'hanger_liner') ? 'top' : null);
+        var fields = (e && Array.isArray(e.fields)) ? e.fields : [];
+        return { kind: kind, name: _kindName(kind), sym: sym, cat: (e && e.cat) || '', pipe: _isPipeKind(kind), end: end, endItem: endItem, topItem: end === 'top',
+                 packer: _own(PACKER_SYMS, w) || (!sym && /packer/.test(k)), dualPacker: w === 'packer_dual',
+                 seals: _own(FEED_SYMS, w) || fields.indexOf('pen') !== -1 || (!sym && /packer|hanger/.test(k)),
+                 nipple: w === 'nipple' || w === 'nipple_nogo' || (!sym && /nipple/.test(k)), xover: w === 'xover' || (!sym && /^x.?over$|^crossover/.test(k)),
+                 pup: w === 'pup' || (!sym && /^pup/.test(k)), collar: w === 'collar' || /float.?collar|landing.?collar/.test(k), shoe: w === 'shoe',
+                 endOfLine: (e && typeof e.endOfLine === 'string' && e.endOfLine) ? e.endOfLine : null, roles: (e && Array.isArray(e.roles)) ? e.roles.slice() : null,
+                 len_ft: (e && _fin(e.len_ft)) ? e.len_ft : null, known: !!e };
     }
     function _usablePipe(s) { return !!(s && s.pipe && s.pipe.kind && _isPipeKind(s.pipe.kind)); }
     function _sameRun(a, b) {      // equal in every field but id, len_ft and count (D-e)
@@ -599,8 +630,15 @@
                 out.push(x);
             }
             if (joints && pipe && n !== null && n >= 1 && (r.lens_ft || n > 1)) {
-                var t = d;
-                for (var k = 0; k < n; k++) { var len = r.lens_ft ? r.lens_ft[k] : r.len_ft / n; line(t, len, k + 1); t += len; }
+                // measured joints as measured; else n − 1 joints of the joint length and the last one takes the remainder (flagged rem:true
+                // when it is not a whole joint; plan section 14, L1). Without a joint length the run is shared out evenly.
+                var t = d, jl = (!r.lens_ft && _fin(r.jt_ft) && r.jt_ft > 0 && r.len_ft - (n - 1) * r.jt_ft > EPS) ? r.jt_ft : null;
+                for (var k = 0; k < n; k++) {
+                    var len = r.lens_ft ? r.lens_ft[k] : (jl ? (k < n - 1 ? jl : r.len_ft - (n - 1) * jl) : r.len_ft / n);
+                    line(t, len, k + 1);
+                    if (jl && k === n - 1 && Math.abs(len - jl) > 0.005 * jl) out[out.length - 1].rem = true;
+                    t += len;
+                }
             } else line(d, r.len_ft, 0);
             d += r.len_ft;
         });
@@ -1661,7 +1699,7 @@
     S.FEATURES = S.FEATURES || {};
     ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = false; });
     S.blank = blank; S.normalize = normalize; S.validate = validate; S.clone = clone; S.find = find;
-    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames;
+    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo;
     if (typeof S.stats !== 'function') S.stats = stats;                      // wave 1 replaces it with the full statistics
     var op = S.op = S.op || {};
     op.placeAt = placeAt; op.insertRow = insertRow; op.appendRow = appendRow; op.moveTo = moveTo; op.moveBy = moveBy; op.deleteRows = deleteRows;
