@@ -1,6 +1,6 @@
 // Release 6.0 Wave 0 — the frozen contract fixture tests/_schem-shapes.js of the Well Schematic Builder (docs/WELL-SCHEMATIC-PLAN.md).
 //
-//   XS1  the fixture is pinned (SHA-256 of the LF text + VERSION 'schem-1'): a contract change goes through the lead (plan record,
+//   XS1  the fixture is pinned (SHA-256 of the LF text + VERSION 'schem-2'): a contract change goes through the lead (plan record,
 //        VERSION bump, new pin); plain data only (no function, no NaN / Infinity / undefined), frozen at the top
 //   XS2  the fixture agrees with itself and with the plan: code lists, the 102 symbol keys, the API table, the two fixed wells against
 //        SHAPE (keys, enums, id prefixes, id counter) and EXPECT recomputed here from the model rule "depth = string top + the lengths
@@ -20,7 +20,8 @@ const crypto = require('crypto');
 const WP = 'WSB-W0';
 const DIR = __dirname;
 const FILE = '_schem-shapes.js';
-const PIN = { version: 'schem-1', sha256: 'bdc6f793672931b37822a2185474c396d7c70426e6ed43d67d046245e4af298d' };
+// 2026-12-21 wave-0 review: schem-1 → schem-2 (LINE_REMOVED, EXT_API mdAt / dropAt, PL-38 / PL-39 PUSHED, PL-46; fixture header D-a, D-f, D-g, D-l … D-n)
+const PIN = { version: 'schem-2', sha256: '909c61be1062b70692f20552cd7bf6d94c1a8662089f5fef14fee741cc26e69f' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -51,7 +52,7 @@ function checkApi(assert, win, what, loaded) {
 
 module.exports = [
   {
-    name: 'XS1 the fixture (schem-1) is pinned by SHA-256 and VERSION; plain data, frozen',
+    name: 'XS1 the fixture (schem-2) is pinned by SHA-256 and VERSION; plain data, frozen',
     wp: WP, opts: false,
     run(app, assert) {
       assert.strictEqual(sha(FILE), PIN.sha256, FILE + ' changed: a contract change needs a plan record, a VERSION bump and a new pin (ask the lead)');
@@ -74,7 +75,8 @@ module.exports = [
     run(app, assert) {
       // codes: the plan's lists, in the plan's order
       assert.deepStrictEqual(FX.CODES.opErrors, ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED']);
-      assert.deepStrictEqual(FX.CODES.opNotes, ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN']);
+      // 2026-12-21 wave-0 review: LINE_REMOVED appended after the plan's seven (fixture D-l: a line is never lost without a note)
+      assert.deepStrictEqual(FX.CODES.opNotes, ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN', 'LINE_REMOVED']);
       assert.deepStrictEqual(FX.CODES.cmdErrors, ['EMPTY', 'UNKNOWN_VERB', 'UNKNOWN_ITEM', 'AMBIGUOUS', 'NO_DEPTH', 'BAD_NUMBER', 'BAD_UNIT', 'NO_TARGET', 'TVD_NO_SURVEY', 'OUT_OF_RANGE']);
       assert.strictEqual(FX.CODES.checks.length, 24); ['XOVER_MISSING', 'LEN_NOMINAL', 'INFO_MISSING', 'DUAL_FIT'].forEach((c) => assert.ok(FX.CODES.checks.includes(c), c));
       Object.keys(FX.CODES).forEach((k) => { assert.ok(uniq(FX.CODES[k]), k + ' unique'); FX.CODES[k].forEach((c) => assert.ok(/^[A-Z][A-Z_]+$/.test(c), c)); });
@@ -99,7 +101,9 @@ module.exports = [
       });
       assert.strictEqual(FX.API['WTS_schem.op'].fn.w0.length, 38); assert.deepStrictEqual(FX.API['WTS_schem.op'].fn.w1, ['spaceOut']);
       assert.deepStrictEqual(FX.API.WTS_schem.fn.w1, ['checks', 'applyFix']);
-      assert.strictEqual(FX.EXT_API.w0.length + FX.EXT_API.w1.length, 19); assert.ok(uniq(FX.EXT_API.w0.concat(FX.EXT_API.w1)));
+      // 2026-12-21 wave-0 review: 19 → 21 (mdAt, dropAt: the depth under a pointer and the drop entry for a library rail, fixture D-n)
+      assert.strictEqual(FX.EXT_API.w0.length + FX.EXT_API.w1.length, 21); assert.ok(uniq(FX.EXT_API.w0.concat(FX.EXT_API.w1)));
+      ['mdAt', 'dropAt'].forEach((k) => assert.ok(FX.EXT_API.w0.includes(k), 'EXT_API has ' + k));
       assert.deepStrictEqual(FX.FMT_CATS, ['length', 'lengthSmall', 'pressure', 'torque', 'capacity', 'volume', 'mass', 'densityLiquid', 'temperature', 'linearMass']);
       assert.strictEqual(FX.FEATURES.length, 6);
       // the two fixed wells against SHAPE

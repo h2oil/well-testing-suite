@@ -42,7 +42,17 @@
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
     function _clip(t) { t = String(t); return t.length > 299 ? t.slice(0, 296) + '\u2026' : t; }
-    function _q(t, n) { return '"' + String(t).replace(/[<>"]/g, '').slice(0, n || 40) + '"'; }       // user text quoted inside a message, never markup
+    // user text quoted inside a message, never markup; an inch mark inside it is kept as the double prime (the quote marks stay the
+    // message's own; review WSB-M6)
+    function _q(t, n) { return '"' + String(t).replace(/[<>]/g, '').replace(/"/g, '\u2033').slice(0, n || 40) + '"'; }
+    // a label of at most 60 characters (the undo list, the button title): cut at a word, ending in an ellipsis and no full stop
+    function _label(t) {
+        t = String(t);
+        if (t.length <= 60) return t;
+        var c = t.slice(0, 59), k = c.lastIndexOf(' ');
+        if (k > 30) c = c.slice(0, k);
+        return c.replace(/[\s,;:.(]+$/, '') + '\u2026';
+    }
     function _err(code, text, cands) { return { err: { code: code, text: _clip(text), candidates: cands || [] } }; }
 
     function _F() { var f = G.WTS_schem_fmt; return (f && typeof f.num === 'function' && typeof f.unitWord === 'function' && typeof f.parseSize === 'function') ? f : null; }
@@ -159,8 +169,17 @@
         if (out[0] < 1 || out.some(function (n) { return n < 1; })) return _err('OUT_OF_RANGE', 'Rows are numbered from 1.');
         return { rows: out };
     }
+    // words a later wave's grammar starts with. They are refused only when the phrase is not the exact name of a catalogue entry, so a
+    // later entry such as "pressure gauge" or "top sub" is read as an item (review m3; the catalogue lane L2 and the command lane L5
+    // know the list)
     var LATER = /^(?:formation|top|bottom|bridge plug|cement plug|cement top|pbtd|mark|perforate|perforations?|perfs?|open hole|td|line|cable|control line|datum|space out|sample|layout|template|select|rows?|duplicate|copy|zoom|whole well|labels|tally|drawing|paper|change|pressure|length|od|grade|name|note)\b/i;
     function _notYet() { return _err('UNKNOWN_VERB', 'I do not know this command yet. Try: ' + EXAMPLES.slice(0, 3).join(' \u00b7 ') + '.'); }
+    function _exactItem(phrase) {
+        var words = _norm(phrase).split(' ').filter(Boolean), name = _splitSize(words).rest.filter(function (w) { return !FILLER[w.toLowerCase()]; }).join(' ');
+        if (!name) return false;
+        var hits = _L().find(name);
+        return hits.length === 1 && hits[0].how === 'exact';
+    }
     function _one(src, env) {
         var s = _norm(src), lc = s.toLowerCase(), m, d;
         if (lc === 'undo' || lc === 'redo') return { cmd: { op: lc, args: {} } };
@@ -168,8 +187,10 @@
             d = _rows(m[1]); if (d.err) return d;
             return { cmd: { op: 'deleteRows', args: { rows: d.rows } } };
         }
+        // "move the packer to 2200 m": a row is named by its number in this version, and the answer says how (review WSB-M6)
+        if (/^move\s+(?!rows?\b)\S.*\sto\s+\S/i.test(s)) return _err('UNKNOWN_VERB', 'Moving an item by its name comes in a later version: give its row number instead, for example: move row 2 to 100 m (the Tally lists the numbers).');
         if ((m = /^move\s+row\s+(\S+)\s+to\s+(.+)$/i.exec(s))) {
-            if (!/^\d{1,4}$/.test(m[1])) return _err('BAD_NUMBER', 'Say which row by its number, for example: move row 3 to 2550 m.');
+            if (!/^\d{1,4}$/.test(m[1])) return _err('BAD_NUMBER', 'Say which row by its number, for example: move row 2 to 100 m.');
             if (+m[1] < 1) return _err('OUT_OF_RANGE', 'Rows are numbered from 1.');
             d = _depths(m[2], env); if (d.err) return d;
             if (d.mds.length !== 1) return _err('BAD_NUMBER', 'A row moves to one depth.');
@@ -187,7 +208,7 @@
             return { cmd: { op: 'stringTo', args: { md: d.mds[0], size_in: size, assumed: d.assumed } } };
         }
         var verb = /^(add|insert|place|put|set)\s+(.*)$/i.exec(s), body = verb ? verb[2] : s, at = /^(.*?)(?:\s+at\b|\s*@)(.*)$/i.exec(' ' + body);
-        if (LATER.test(body)) return _notYet();
+        if (LATER.test(body) && !_exactItem(at ? at[1] : body)) return _notYet();
         if (at) {
             var it = _item(at[1]); if (it.err) return it;
             d = _depths(at[2], env); if (d.err) return d;
@@ -264,8 +285,19 @@
             if (!(typeof n === 'number' && n === Math.floor(n) && n >= 1 && n <= s.rows.length)) { fail('OUT_OF_RANGE', 'There is no row ' + n + ': ' + s.name + ' has ' + s.rows.length + (s.rows.length === 1 ? ' row.' : ' rows.'), at); return null; }
             return s.rows[n - 1];
         }
+        // a command that takes a string below the total depth of the well (deepest shoe or open hole) says so (review WSB-M4)
+        function bottoms() { var D = S.depths(W), out = { td: D.td, by: {} }; Object.keys(D.byString).forEach(function (id) { out.by[id] = D.byString[id].bot; }); return out; }
+        function belowTd(b0) {
+            var b1 = bottoms(), td = b1.td;
+            if (!_fin(td)) return;
+            (W.strings || []).forEach(function (st) {
+                if (st.role !== 'tubing' || !_fin(b1.by[st.id]) || !(b1.by[st.id] > td + S.EPS)) return;
+                if (_fin(b0.by[st.id]) && b0.by[st.id] > td + S.EPS) return;
+                say('note', st.name + ' now ends at ' + F.depth(b1.by[st.id]) + ', below the total depth of the well (' + F.depth(td) + ').');
+            });
+        }
         for (i = 0; i < cmds.length; i++) {
-            var c = cmds[i], a = _isObj(c.args) ? c.args : {}, s, before = lines.length, k;
+            var c = cmds[i], a = _isObj(c.args) ? c.args : {}, s, before = lines.length, k, b0 = bottoms();
             if (a.assumed) say('note', 'No unit was given: the depth is read in ' + _unitName(a.assumed) + '.');
             if (c.op === 'place') {
                 var e = L.entry(a.key);
@@ -338,20 +370,22 @@
                 lines.push({ kind: 'do', text: _clip('Move row ' + a.row + ' (' + r2.name + ') of ' + s.name + ' to ' + F.depth(a.md) + '.') });
                 if (!run(S.op.moveTo(W, s.id, r2.id, a.md, opt), i)) break;
             } else { fail('UNKNOWN_VERB', 'I do not know this command yet.', i); break; }
+            belowTd(b0);
             if (!first) { for (k = before; k < lines.length; k++) if (lines[k].kind === 'do') { first = lines[k].text; break; } }
         }
         if (errors.length) return done(false);
         if (placed.length) sel = placed;
         sel = sel.filter(function (id, n) { return sel.indexOf(id) === n && !!S.find(W, id); });
-        return done(true, W, cmds.length === 1 ? (first.length > 60 ? first.slice(0, 59) + '\u2026' : first) : cmds.length + ' commands');
+        return done(true, W, cmds.length === 1 ? _label(first) : cmds.length + ' commands');
     }
 
-    var EXAMPLES = ['tubing 3-1/2" to 3000 m', 'packer at 2500 m', 'add landing nipple at 2450 m', 'sliding sleeve at 2400 m and 2420 m', 'move row 3 to 2550 m', 'delete row 4', 'undo'];
+    // phrases that run on both example wells (their tubing reaches below 2,300 m), written in metres so they read in either unit system
+    var EXAMPLES = ['tubing 3-1/2" to 3000 m', 'packer at 2200 m', 'add landing nipple at 2250 m', 'sliding sleeve at 2100 m and 2150 m', 'move row 2 to 100 m', 'delete row 4', 'undo'];
     var HELP = [
         { title: 'Add equipment', lines: ['Name the item and its depth: packer at 2500 m', 'A verb is optional: add, insert, place, put or set', 'Several depths at once: sliding sleeve at 2400 m and 2420 m',
                                           'A size may follow the name: packer 9-5/8" at 2500 m'] },
         { title: 'Strings', lines: ['Start or lengthen the tubing: tubing 3-1/2" to 3000 m', 'A second size makes a tapered string: tubing 2-7/8" to 3200 m'] },
-        { title: 'Rows', lines: ['delete row 4', 'delete rows 2-4', 'move row 3 to 2550 m'] },
+        { title: 'Rows', lines: ['delete row 4', 'delete rows 2-4', 'move row 2 to 100 m (a tool; a run of pipe changes its length instead)', 'The row numbers are those of the Tally'] },
         { title: 'Several commands', lines: ['One per line, or separated by a semicolon or the word then', 'Nothing is applied unless every line can be read'] },
         { title: 'Numbers and units', lines: ['A depth without a unit is read in the unit of the page, and the preview says so', 'Units may be glued to the number: 2500m',
                                               'Sizes: 9-5/8, 9 5/8", 9.625" or 244.5 mm'] },

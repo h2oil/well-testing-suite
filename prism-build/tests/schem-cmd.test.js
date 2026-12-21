@@ -19,6 +19,8 @@
 //   CM8  env: the active string, an unknown one, a casing string as the target, the caller's number format in every text
 //   CM9  nothing throws: hostile and odd inputs answer a code; user text never becomes markup; one bad line applies nothing
 //   CM10 (app) the same PHRASES and the description with the real units layer and number format; preview text in ft, m and with 1,5
+//   CM12 the wave-0 review: labels cut at a word, the inch mark kept in an echo, "move <name>" explained, a reserved word gives way to an
+//        exact catalogue name, below the total depth / below the end tool said, line and moved-row notes in the preview
 //   CM11 the rest of the plan's grammar is never misread: a phrase of a later wave reads, or it answers UNKNOWN_VERB (true in every wave)
 'use strict';
 
@@ -460,6 +462,42 @@ module.exports = [
       // in a longer entry such a line stops the whole entry and is named
       const R = plain(E.C.plan(M, 'production packer at 2000 m\n' + LATER[7] + '\nlanding nipple at 2050 m', { metric: true }));
       if (!plain(E.C.parse(LATER[7], { metric: true })).ok) { assert.strictEqual(R.ok, false); assert.strictEqual(R.M2, null); assert.deepStrictEqual(R.errors.map((e) => [e.code, e.at]), [['UNKNOWN_VERB', 1]]); assert.ok(R.lines[0].text.indexOf(LATER[7]) !== -1); }
+    },
+  },
+  {
+    name: 'CM12 wave-0 review: labels cut at a word, the inch mark kept in an echo, "move <name>" explained, reserved words give way to an exact catalogue name, total depth and end tool said, line and moved-row notes reach the preview',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false }), C = E.C, e = { metric: false }, A = modelOn(E, 'A');
+      // a long single command: the label is at most 60 characters, cut at a word, ending in an ellipsis without a full stop after it
+      let R = plain(C.plan(A, 'tubing-retrievable subsurface valve at 7000 ft', e));
+      assert.ok(R.ok && R.label.length <= 60 && /\u2026$/.test(R.label) && !/\u2026\./.test(R.label) && !/\s\u2026$/.test(R.label), 'label: ' + R.label);
+      assert.ok(R.lines.some((l) => l.kind === 'do' && l.text.length > 60), 'the full line is still in the preview');
+      // a pasted line that fails is quoted with its inch mark (as the double prime: the quotes are the message's own)
+      R = plain(C.plan(A, '9-5/8" casing to 2400 m\nproduction packer at 7000 ft', e));
+      assert.strictEqual(R.ok, false); assert.ok(R.lines.some((l) => l.text.indexOf('9-5/8\u2033 casing') !== -1), 'the echo keeps the inch mark: ' + R.lines.map((l) => l.text).join(' | '));
+      // "move <name> to <depth>" is not read yet, and the answer says how to say it
+      let P = plain(C.parse('move the packer to 2200 m', e));
+      assert.deepStrictEqual(codesOf(P.errors), ['UNKNOWN_VERB']); assert.ok(/row number/.test(P.errors[0].text) && /move row \d+ to/.test(P.errors[0].text), P.errors[0].text);
+      // a word reserved for a later command gives way to an exact catalogue name (a later catalogue lane may add such entries)
+      ['top sub at 2400 ft', 'pressure gauge at 2400 ft'].forEach((t) => assert.deepStrictEqual(codesOf(plain(C.parse(t, e)).errors), ['UNKNOWN_VERB'], t + ': not in the wave-0 catalogue'));
+      const E2 = engines({ metric: false, dc: false });
+      E2.L.ENTRIES.topsub = { key: 'topsub', cat: 'tubulars', name: 'Top sub', syn: ['top sub'], sym: 'generic', len_ft: 2, roles: ['tubing'], fields: [] };
+      E2.L.ENTRIES.pgauge = { key: 'pgauge', cat: 'monitor', name: 'Pressure gauge', syn: ['pressure gauge', 'gauge'], sym: 'generic', len_ft: 4, roles: ['tubing'], fields: [] };
+      assert.strictEqual(plain(E2.C.parse('top sub at 2400 ft', e)).cmds[0].args.key, 'topsub'); assert.strictEqual(plain(E2.C.parse('pressure gauge at 2400 ft', e)).cmds[0].args.key, 'pgauge');
+      assert.deepStrictEqual(codesOf(plain(E2.C.parse('top at 2400 ft', e)).errors), ['UNKNOWN_VERB'], 'a reserved word alone stays reserved');
+      // below the total depth (A: 10,400 ft) and pipe added below the end tool: both said in the preview
+      R = plain(C.plan(A, 'production packer at 11000 ft', e));
+      assert.ok(R.ok && R.lines.some((l) => l.kind === 'note' && /below the total depth/.test(l.text) && /10,400\.00 ft/.test(l.text)), 'below TD: ' + R.lines.map((l) => l.text).join(' | '));
+      assert.ok(R.lines.some((l) => /below Wireline entry guide/.test(l.text)), 'the pipe goes below the guide');
+      R = plain(C.plan(A, 'production packer at 7000 ft', e)); assert.ok(!R.lines.some((l) => /total depth/.test(l.text)), 'inside the well: nothing about the total depth');
+      // the engine's notes reach the preview: a removed line and the rows that moved
+      R = plain(C.plan(A, 'delete row 2', e));
+      assert.ok(R.ok && R.lines.some((l) => l.kind === 'note' && /Control line/.test(l.text)) && R.lines.some((l) => l.kind === 'note' && /moved up by 6\.00 ft/.test(l.text)), R.lines.map((l) => l.text).join(' | '));
+      R = plain(C.plan(modelOn(E, 'P1'), 'move row 3 to 200 ft', e)); assert.deepStrictEqual(codesOf(R.errors), ['BAD_KIND'], 'a run of pipe is not moved to a depth');
+      R = plain(C.plan(A, 'tubing to 9000 ft', e));
+      assert.ok(R.ok && R.lines.some((l) => l.kind === 'note' && /Wireline entry guide now at/.test(l.text)), 'the rows that move with the bottom are named: ' + R.lines.map((l) => l.text).join(' | '));
+      assert.deepStrictEqual(errors(E), [], 'no console error'); assert.deepStrictEqual(errors(E2), []);
     },
   },
   {

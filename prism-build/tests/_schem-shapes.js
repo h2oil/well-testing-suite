@@ -14,6 +14,10 @@
 // Decisions taken at Wave 0 where the plan is silent (each is also in the Wave-0 report as an open question for the lead):
 //   D-a  PUSHED (section 4.3 rules 3 to 6) is emitted exactly when the string bottom ends deeper than before, also when no row
 //        sits below the item (an insert at the exact string bottom says PUSHED: rule 5, "otherwise PUSHED"). Rule 2 says EXTENDED only.
+//        Wave-0 review: every other operation that moves rows it was not asked to move (setBottom, deleteRows, updateRow, moveTo,
+//        moveBy, duplicate, insertRow, addJoints, insertAssembly) says so in ONE PUSHED note that names the moved tools and their new
+//        depths, up or down (PL-38, PL-39); moveTo also says PUSHED when the string bottom ends deeper. Rows that only merged are not
+//        counted (PL-45).
 //   D-b  Rule 2: the LAST ROW must be a pipe run without measured joints to be lengthened; a string that ends with a tool or a
 //        measured run, or has no rows, gets a new run of S.pipe from its bottom down to md.
 //   D-c  "usable S.pipe" = S.pipe.kind is a catalogue entry with pipe:true. Its OD / ID / weight may be blank (plan D7: a size is
@@ -22,11 +26,13 @@
 //   D-e  Rule 8 merges two adjacent unmeasured pipe runs only when they are equal in every field except id, len_ft and count
 //        (the plan's spec fields and also name, grp, note …), so a merge never loses information.
 //   D-f  moveTo / deleteRows {keepDepths:true}: the freed length goes to the adjacent pipe run without measured joints BELOW the
-//        removed row, else to the one ABOVE (pinned: PL-31, PL-32, PL-44). With no adjacent one: the nearest such run below, else
-//        above (rows in between shift); with none in the string the gap closes (not pinned).
+//        removed row, else to the one ABOVE (pinned: PL-31, PL-32, PL-44). With no adjacent one: the nearest such run below (the rows
+//        in between move up, PUSHED); never a run further above (the lead's wave-0 decision); with none below the gap closes, so no
+//        row above the gap ever moves (PL-46).
 //   D-g  setBottom moves the string bottom to md by lengthening or trimming the last pipe run of the string; rows below that run
-//        (a bottom assembly) keep their lengths and move with it. Lengthening a string whose last pipe run is measured, or that has
-//        no pipe run, adds a new run of S.pipe after its last pipe run (at the end when there is none).
+//        (a bottom assembly) keep their lengths and move with it, named in a PUSHED note (PL-38, PL-39). Lengthening a string whose
+//        last pipe run is measured, or that has no pipe run, adds a new run of S.pipe after its last pipe run (at the end when there
+//        is none).
 //   D-h  ids: one counter M.next for every kind of item; prefixes in SHAPE.idPrefix (the plan lists 'k1' without saying whether it
 //        is a plug or a mark: plug = k, mark = m).
 //   D-i  A device write that fails has no code in the plan's error list: store.write answers STORAGE (STORE.errors). LOCKED is
@@ -38,14 +44,22 @@
 //   D-k  A size typed with a TOOL ("packer 9-5/8 at 2500 m") is a nominal size, not an OD: it is kept in row.opts.size_in and the
 //        row's od_in / id_in stay blank. A size typed with a pipe item or a string command selects the pipe (WTS_tubulars row when
 //        the weight is unambiguous, else the OD only).
+// Added at the wave-0 review (2026-12-21; schem-2):
+//   D-l  A line is never lost without a word: a line that ended on a pipe run which merged into the run above ends on that run; a
+//        line whose end row (or string) is gone is removed and named in a LINE_REMOVED note (a code added after the plan's seven).
+//   D-m  Limits (2,000 rows a string, 40 strings, 500 items a list, 2,000 measured joints, 60 notes): an operation that would pass
+//        one is refused with TOO_BIG; normalize reports a cut as a TOO_BIG fix and store.read() answers null for a record it would
+//        have to cut (plan D3: refused, never truncated).
+//   D-n  The page's extension api also hands a module the depth under a pointer and the drop entry: EXT_API mdAt(clientX, clientY)
+//        → {sid, md} | null and dropAt(item | {id}, md, {sid, mode}) → WTS_schem_page.dropAt (drag from the library rail, plan D6).
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'schem-1',
+  VERSION: 'schem-2',
 
   // ── codes (plan sections 4.2, 8 and the checks of 49-calc-schem-checks.js) ──
   CODES: {
     opErrors: ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED'],
-    opNotes: ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN'],
+    opNotes: ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN', 'LINE_REMOVED'],   // LINE_REMOVED: D-l (wave-0 review)
     cmdErrors: ['EMPTY', 'UNKNOWN_VERB', 'UNKNOWN_ITEM', 'AMBIGUOUS', 'NO_DEPTH', 'BAD_NUMBER', 'BAD_UNIT', 'NO_TARGET', 'TVD_NO_SURVEY', 'OUT_OF_RANGE'],
     checks: ['XOVER_MISSING', 'CONN_MISMATCH', 'TOO_WIDE', 'NOT_IN_CASING', 'BELOW_TD', 'STRING_BELOW_SHOE', 'ROW_NO_SIZE', 'ROW_NO_LEN', 'LEN_NOMINAL',
       'LINE_NO_FEED', 'FEED_NOT_SET', 'VALVE_NO_LINE', 'NIPPLE_ORDER', 'CASING_ORDER', 'HOLE_TOO_SMALL', 'CASING_TOO_BIG', 'TOC_BAD', 'LINER_LAP',
@@ -103,7 +117,7 @@ module.exports = Object.freeze({
   // the keys of the object WTS_schem_page.api() hands to every WTS_schem_ext module (plan section 9). The ext host is part of the wave-0
   // shell, so every key is wave 0; the page lane owns and tests the object (schem-shapes.test.js does not build a page).
   EXT_API: { w0: ['M', 'ctx', 'fmt', 'lib', 'sid', 'setSid', 'sel', 'select', 'view', 'setView', 'commit', 'preview', 'clearPreview', 'run', 'flash', 'open', 'close',
-    'busy', 'ui'], w1: [] },
+    'busy', 'ui', 'mdAt', 'dropAt'], w1: [] },   // mdAt / dropAt: D-n (wave-0 review)
   EXT_UI: ['esc', 'btn', 'field', 'table'],
   EXT_HOOKS: ['key', 'order', 'slot', 'title', 'html', 'bind', 'render', 'act', 'onModel'],
   EXT_SLOTS: ['rail', 'side', 'view:<name>', 'dialog', 'menu:<name>'],
@@ -377,11 +391,12 @@ module.exports = Object.freeze({
       { id: 'PL-35', rule: 'bottom', base: 'P1', op: 'setBottom', md: 1300, rows: [['tubing', 1000], ['packer', 10], ['tubing', 290]], bot: 1300, notes: [] },
       { id: 'PL-36', rule: 'bottom', base: 'P1', op: 'setBottom', md: 900, error: 'WOULD_CUT', cut: [1] },                                 // the trim would pass through the packer (base row 1)
       { id: 'PL-37', rule: 'bottom', base: 'P1', op: 'setBottom', md: 1010, rows: [['tubing', 1000], ['packer', 10]], bot: 1010, notes: [] },   // the last run goes entirely; nothing else is cut
-      { id: 'PL-38', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1402, rows: [['tubing', 1000], ['packer', 10], ['tubing', 390], ['guide', 2]], bot: 1402, notes: [] },
-      { id: 'PL-39', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1602, rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['guide', 2]], bot: 1602, notes: [] },
+      { id: 'PL-38', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1402, rows: [['tubing', 1000], ['packer', 10], ['tubing', 390], ['guide', 2]], bot: 1402, notes: ['PUSHED'] },   // the guide moves up 100 with the bottom (D-g)
+      { id: 'PL-39', rule: 'bottom', base: 'P2', op: 'setBottom', md: 1602, rows: [['tubing', 1000], ['packer', 10], ['tubing', 590], ['guide', 2]], bot: 1602, notes: ['PUSHED'] },   // and down 100
       // deleteRows — the row menu closes the gap; {keepDepths:true} returns the length to the neighbouring pipe run
       { id: 'PL-44', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [1], keepDepths: true, rows: [['tubing', 1500]], bot: 1500, notes: ['MERGED'] },
       { id: 'PL-45', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [1], keepDepths: false, rows: [['tubing', 1490]], bot: 1490, notes: ['MERGED'] },
+      { id: 'PL-46', rule: 'delete', base: 'P1', op: 'deleteRows', rowsDel: [2], keepDepths: true, rows: [['tubing', 1000], ['packer', 10]], bot: 1010, notes: [] },   // no run below the gap and the one above is not adjacent: the gap closes, the packer stays at 1000 (D-f)
       // refusals that are not depth rules
       { id: 'PL-50', rule: 'error', base: 'P1', op: 'placeAt', sid: 's99', item: { kind: 'nipple', len_ft: 4 }, md: 400, mode: 'fit', error: 'NO_STRING' },
       { id: 'PL-51', rule: 'error', base: 'P1', op: 'placeAt', item: { kind: 'nipple', len_ft: 4 }, md: null, mode: 'fit', error: 'BAD_DEPTH' },

@@ -480,6 +480,7 @@ module.exports = [
       assert.ok(calls.render.includes('mount'), 'render(api, "mount")');
       assert.strictEqual(app.el('zbad_p'), null, 'an unknown slot is ignored');
       const api = calls.api;
+      // 2026-12-21 wave-0 review: EXT_API.w0 gained mdAt and dropAt (fixture D-n)
       assert.deepStrictEqual(Object.keys(api).sort(), FX.EXT_API.w0.slice().sort(), 'api keys = EXT_API.w0');
       assert.deepStrictEqual(Object.keys(api.ui).sort(), FX.EXT_UI.slice().sort(), 'api.ui keys = EXT_UI');
       assert.strictEqual(api.fmt, W.WTS_schem_fmt); assert.strictEqual(api.lib, W.WTS_schem_lib);
@@ -509,6 +510,13 @@ module.exports = [
       assert.deepStrictEqual(calls.onModel, ['sample', 'edit']);
       assert.strictEqual(api.busy(() => 7), 7, 'busy(fn) returns its value');
       assert.ok(!app.el('wsb_root').hasAttribute('aria-busy'), 'and clears aria-busy');
+      // 2026-12-21 wave-0 review (fixture D-n): the depth under a pointer and the drop entry, for a library rail's drag and drop
+      const L = P(app).test.layout(), tb = tubing(P(app).model()), it = L.items.filter((z) => z.type === 'row' && z.sid === tb.id && z.kind === 'tubing')[0];
+      const at = api.mdAt((it.x0 + it.x1) / 2, L.map.yOf(5000));
+      assert.ok(at && at.sid === tb.id && Math.abs(at.md - 5000) < 1e-6, 'mdAt: the inner string and the depth under the pointer: ' + JSON.stringify(at));
+      assert.strictEqual(api.mdAt(-10, -10), null, 'outside the drawing: null'); assert.strictEqual(api.mdAt(NaN, 5), null);
+      const dr = api.dropAt({ kind: 'nipple' }, at.md, { sid: at.sid });
+      assert.ok(dr.ok && Math.abs(topOf(W, P(app).model(), dr.sel[0]) - at.md) < 1e-9 && W.WTS_schem.find(P(app).model(), dr.sel[0]).obj.kind === 'nipple', 'dropAt places the item there and commits it');
       noErrors(app, assert);
     },
   },

@@ -23,6 +23,10 @@
 //   EN10 store: read is null for nothing / bad text / another version and never writes; write stores the normal model, answers
 //        {ok, bytes} and fires one wts:schematic-changed; TOO_BIG above the cap, STORAGE when the device refuses, LOCKED on a newer
 //        record, write(null) removes
+//   EN12 the wave-0 review fixes: limits refuse with TOO_BIG (never a silent cut; store.read answers null for a record it would cut), a line
+//        follows a merge and a removed one is named (LINE_REMOVED), D-f never takes length from a run further above, a consistent casing
+//        order with a blank size, a split keeps a serial number on one half, a run of pipe is not moved to a depth (BAD_KIND), moved rows
+//        are named in one PUSHED note (setBottom, updateRow, deleteRows, duplicate), pipe added below the end tool is said
 //   EN11 (app) the engine in the app build: the store through the real WTS_lsSet and document event, the key is well-scoped and in
 //        project files, both samples build, nothing pending, no console error
 'use strict';
@@ -253,7 +257,9 @@ module.exports = [
       r = plain(S.op.deleteRows(tools, 's1', ['r3'], { keepDepths: true })); assert.deepStrictEqual(lens(r.M), [2, 4], 'no pipe run anywhere: the gap closes');
       r = plain(S.op.moveTo(tools, 's1', 'r2', 14)); assert.ok(r.ok); assert.deepStrictEqual(kinds(r.M), ['packer', 'nipple', 'xover']);
       // moveTo refusals leave nothing half done
-      assert.strictEqual(S.op.moveTo(freeze(baseModel(E, 'P8')), 's1', 'r2', 100).error.code, 'OUT_ABOVE'); assert.strictEqual(S.op.moveTo(stack, 's1', 'r3', NaN).error.code, 'BAD_DEPTH');
+      // 2026-12-21 wave-0 review: a run of pipe is not moved to a depth (BAD_KIND, EN12), so OUT_ABOVE is shown with a tool on P8
+      const p8 = plain(S.op.placeAt(freeze(baseModel(E, 'P8')), 's1', nip, 5500)); assert.strictEqual(S.op.moveTo(freeze(p8.M), 's1', p8.sel[0], 100).error.code, 'OUT_ABOVE');
+      assert.strictEqual(S.op.moveTo(stack, 's1', 'r3', NaN).error.code, 'BAD_DEPTH');
       assert.strictEqual(S.op.moveTo(stack, 's9', 'r3', 10).error.code, 'NO_STRING');
       // mode push through moveTo
       r = plain(S.op.moveTo(freeze(baseModel(E, 'P1')), 's1', 'r3', 400, { mode: 'push' })); assert.deepStrictEqual(lens(r.M), [400, 10, 1100]); assert.ok(codes(r.notes).includes('PUSHED'));
@@ -303,7 +309,8 @@ module.exports = [
     run(app, assert) {
       const E = engines(), S = E.S, op = S.op, P1 = freeze(baseModel(E, 'P1'));
       let r = plain(op.insertRow(P1, 's1', 1, { kind: 'sleeve', len_ft: 5 })); assert.deepStrictEqual(kinds(r.M), ['tubing', 'sleeve', 'packer', 'tubing']); assert.deepStrictEqual(lens(r.M), [1000, 5, 10, 490], 'a tally edit: lengths are the truth');
-      assert.deepStrictEqual(r.notes, []); assert.strictEqual(rowsOf(r.M)[1].id, r.sel[0]); isNormal(assert, E, r.M, 'insertRow');
+      // 2026-12-21 wave-0 review: the rows below moved, and that is said in one PUSHED note (fixture D-a)
+      assert.deepStrictEqual(codes(r.notes), ['PUSHED']); assert.strictEqual(rowsOf(r.M)[1].id, r.sel[0]); isNormal(assert, E, r.M, 'insertRow');
       r = plain(op.appendRow(P1, 's1', { kind: 'guide' })); assert.deepStrictEqual(kinds(r.M), ['tubing', 'packer', 'tubing', 'guide']); assert.deepStrictEqual(codes(r.notes), ['NOMINAL_LEN']); assert.strictEqual(rowsOf(r.M)[3].lenNom, true);
       r = plain(op.appendRow(P1, 's1', 'nipple')); assert.strictEqual(rowsOf(r.M)[3].kind, 'nipple', 'an item may be just a kind');
       assert.strictEqual(op.insertRow(P1, 's1', 9, { kind: 'sleeve' }).error.code, 'BAD_ORDER'); assert.strictEqual(op.insertRow(P1, 's1', 1.5, { kind: 'sleeve' }).error.code, 'BAD_ORDER');
@@ -513,6 +520,97 @@ module.exports = [
       st.ls[KEY] = txt; st.events.length = 0; r = plain(S.store.write(null, { reason: 'clear' }));
       assert.deepStrictEqual(r, { ok: true, bytes: 0 }); assert.deepStrictEqual(st.writes, ['-' + KEY]); assert.ok(!(KEY in st.ls)); assert.deepStrictEqual(plain(st.events), [{ type: FX.STORE.EVENT, detail: { reason: 'clear' } }]);
       FX.STORE.errors.forEach((c) => assert.ok(typeof c === 'string'));
+    },
+  },
+  {
+    name: 'EN12 wave-0 review: limits refuse (TOO_BIG), lines follow a merge or are named when removed, D-f never takes from above, casing order with a blank size, serial on one half, pipe runs are not moved, moved rows are named',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ store: true }), S = E.S, op = S.op, st = E.state, KEY = FX.STORE.KEY, nip = { kind: 'nipple', len_ft: 4 };
+      // ── B1 / D-m: a string at the row limit (2,000 rows: runs of 30 ft and pup joints of 10 ft, which never merge)
+      const big = (n) => {
+        const M = plain(S.blank()), rows = [];
+        for (let i = 0; i < n; i++) rows.push(i % 2 ? { id: 'r' + (i + 2), kind: 'pup', name: 'Pup joint', len_ft: 10 } : { id: 'r' + (i + 2), kind: 'tubing', name: 'Tubing', len_ft: 30, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: 'L80', jt_ft: 30, count: 1 });
+        M.strings.push({ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: Object.assign({}, FX.PLACE.PIPE), hole_in: null, toc_ft: null, rows });
+        M.next = n + 2; return M;
+      };
+      const B2000 = freeze(big(2000)), before = canon(B2000);
+      assert.deepStrictEqual(plain(S.normalize(B2000).fixes), [], '2,000 rows is within the limit');
+      [['insertRow', () => op.insertRow(B2000, 's1', 0, nip)], ['appendRow', () => op.appendRow(B2000, 's1', nip)], ['placeAt inside a run (a split adds two rows)', () => op.placeAt(B2000, 's1', nip, 15)],
+        ['placeAt on a boundary', () => op.placeAt(B2000, 's1', nip, 30)], ['duplicate', () => op.duplicate(B2000, 's1', ['r3'])], ['addJoints (another grade: no merge)', () => op.addJoints(B2000, 's1', 'r3', 'below', 1, { grade: 'P110' })],
+        ['insertAssembly', () => op.insertAssembly(B2000, 's1', 1, [nip], 'g')]].forEach(([what, f]) => {
+        const r = plain(f()); assert.strictEqual(r.ok, false, what + ' is refused'); assert.strictEqual(r.error.code, 'TOO_BIG', what + ': TOO_BIG'); plainText(assert, r.error.text, what);
+      });
+      assert.strictEqual(canon(B2000), before, 'nothing was changed');
+      let r = plain(op.insertRow(freeze(big(1999)), 's1', 0, nip)); assert.ok(r.ok && rowsOf(r.M).length === 2000, '1,999 + 1 rows is allowed');
+      assert.ok(plain(op.deleteRows(B2000, 's1', ['r3'])).ok, 'a string at the limit can still lose rows');
+      const B2001 = big(2001), n2001 = plain(S.normalize(B2001));
+      assert.ok(n2001.fixes.some((f) => f.code === 'TOO_BIG'), 'normalize reports the cut: ' + n2001.fixes.map((f) => f.code).join());
+      assert.deepStrictEqual(plain(S.validate(B2001)).errors.map((f) => f.code), ['TOO_BIG'], 'validate: an error');
+      st.ls[KEY] = JSON.stringify(B2001); st.writes.length = 0;
+      assert.strictEqual(S.store.read(), null, 'a record that would have to be cut is not handed out'); assert.deepStrictEqual(st.writes, [], 'and reading writes nothing');
+      st.ls = {}; assert.strictEqual(S.store.write(B2001).error.code, 'TOO_BIG', 'write refuses it'); assert.deepStrictEqual(st.writes, []);
+      const notes = (n) => { const a = []; for (let i = 0; i < n; i++) a.push('note ' + i); return a; };
+      assert.strictEqual(op.setDoc(S.blank(), { notes: notes(61) }).error.code, 'TOO_BIG', '61 notes'); assert.strictEqual(plain(op.setDoc(S.blank(), { notes: notes(60) }).M).doc.notes.length, 60);
+      const joints = []; for (let i = 0; i < 2001; i++) joints.push(30);
+      assert.strictEqual(op.appendRow(freeze(baseModel(E, 'P1')), 's1', { kind: 'tubing', lens_ft: joints }).error.code, 'TOO_BIG', '2,001 measured joints');
+      assert.strictEqual(op.updateRow(freeze(baseModel(E, 'P1')), 's1', 'r4', { lens_ft: joints }).error.code, 'TOO_BIG');
+      const L500 = plain(FX.FIX.wellA); L500.lines = []; for (let i = 0; i < 500; i++) L500.lines.push({ id: 'l' + (100 + i), kind: 'hyd', name: '', sid: 's5', toRow: 'r13', side: 'L', clamp: 'cross', ch: 1 }); L500.next = 600;
+      assert.strictEqual(op.addLine(freeze(L500), { kind: 'hyd', sid: 's5', toRow: 'r13' }).error.code, 'TOO_BIG', 'the 501st line');
+      // ── B2 / D-l: a line on a run that merges follows it; a line whose row goes is named
+      const A = well('wellA'), withChem = freeze(plain(op.addLine(A, { kind: 'chem', name: 'Chemical line', sid: 's5', toRow: 'r16' }).M));
+      r = plain(op.deleteRows(withChem, 's5', ['r15']));                  // the sleeve goes: r16 (below it) merges into r14 (above it)
+      assert.deepStrictEqual(codes(r.notes), ['MERGED', 'PUSHED']); assert.strictEqual(r.M.lines.length, 2, 'no line lost');
+      assert.strictEqual(r.M.lines.filter((l) => l.kind === 'chem')[0].toRow, 'r14', 'the line ends on the run r16 merged into'); isNormal(assert, E, r.M, 'merge with a line');
+      r = plain(op.deleteRows(A, 's5', ['r13']));                         // the valve the control line feeds
+      assert.deepStrictEqual(r.M.lines, []); assert.ok(codes(r.notes).includes('LINE_REMOVED'), 'the removed line is named: ' + codes(r.notes).join());
+      assert.ok(/Control line/.test(r.notes.filter((n) => n.code === 'LINE_REMOVED')[0].text), 'by its name');
+      r = plain(op.removeString(A, 's5')); assert.deepStrictEqual(codes(r.notes), ['LINE_REMOVED'], 'removeString names the lines it takes along');
+      r = plain(op.applyTemplate(A, 's5', 'natflow', { bottom_ft: 7600 })); assert.ok(r.ok && codes(r.notes).includes('LINE_REMOVED'), 'applyTemplate names the lines of the rows it replaced');
+      r = plain(op.updateRow(withChem, 's5', 'r16', { grade: 'P110' })); assert.strictEqual(r.M.lines.length, 2, 'an edit keeps the lines');
+      const twin = plain(FX.FIX.wellA); twin.strings[0].rows.push(Object.assign({}, twin.strings[0].rows[0], { id: 'r90', len_ft: 80, count: 2 }));
+      twin.lines.push({ id: 'l91', kind: 'fibre', name: 'Fibre', sid: 's1', toRow: 'r90', side: 'R', clamp: 'none', ch: 1 }); twin.next = 92;
+      const tn = plain(S.normalize(twin));
+      assert.deepStrictEqual(tn.fixes.map((f) => f.code), ['MERGED'], 'normalize: a merge, no line lost'); assert.strictEqual(tn.M.lines.filter((l) => l.id === 'l91')[0].toRow, 'r6', 'the line follows the merge');
+      assert.deepStrictEqual(plain(S.normalize(tn.M)).fixes, [], 'idempotent');
+      // ── M1 / D-f: never a run further above; with no free run below the gap closes
+      const T = (rows) => { const M = plain(S.blank()), id = { n: 2 }; M.strings.push({ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: Object.assign({}, FX.PLACE.PIPE), hole_in: null, toc_ft: null,
+        rows: rows.map(([k, len]) => Object.assign({ id: 'r' + (id.n++), kind: k, name: E.L.entry(k).name, len_ft: len }, E.L.entry(k).pipe ? { od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: 'L80', jt_ft: 30, count: Math.max(1, Math.round(len / 30)) } : {})) }); M.next = id.n; return freeze(M); };
+      r = plain(op.deleteRows(T([['tubing', 100], ['xover', 2], ['packer', 10], ['nipple', 4]]), 's1', ['r4'], { keepDepths: true }));
+      assert.deepStrictEqual(lens(r.M), [100, 2, 4], 'the run above the crossover does not take the length (the crossover would move)'); assert.deepStrictEqual(codes(r.notes), ['PUSHED'], 'the nipple moved up: said');
+      r = plain(op.deleteRows(T([['tubing', 100], ['packer', 10], ['nipple', 4]]), 's1', ['r3'], { keepDepths: true }));
+      assert.deepStrictEqual(lens(r.M), [110, 4], 'the adjacent run above takes it: the nipple stays at 110'); assert.deepStrictEqual(r.notes, []);
+      // ── M3: casing order with a blank size, consistent and idempotent
+      let M = S.blank();
+      [{ kind: 'surface', od: 13.375 }, { kind: 'intermediate', od: null }, { kind: 'conductor', od: 20 }, { kind: 'production', od: 9.625 }].forEach((c) => {
+        M = op.addString(M, Object.assign({ role: 'casing', kind: c.kind }, c.od ? { pipe: { kind: 'casing', od_in: c.od, jt_ft: 40 } } : {})).M;
+      });
+      assert.deepStrictEqual(plain(M).strings.map((s) => s.kind), ['conductor', 'surface', 'intermediate', 'production'], 'a string without a size stays after the one it followed');
+      const ods = [13.375, null, 7, null, 9.625, 20], mix = plain(S.blank());
+      ods.forEach((od, i) => mix.strings.push({ id: 's' + (i + 1), role: 'casing', kind: 'production', name: 'C' + (i + 1), top_ft: 0, pipe: Object.assign({}, env.BLANK_PIPE, { kind: 'casing', od_in: od }), hole_in: null, toc_ft: null, rows: [] }));
+      mix.next = 7; const mn = plain(S.normalize(mix));
+      assert.deepStrictEqual(mn.M.strings.map((s) => s.name), ['C6', 'C1', 'C2', 'C5', 'C3', 'C4'], 'sized by OD, each blank after the sized string it followed');
+      assert.deepStrictEqual(plain(S.normalize(mn.M)).fixes, [], 'idempotent');
+      mix.strings.unshift(Object.assign(plain(mix.strings[1]), { id: 's9', name: 'C0' })); mix.next = 10;
+      assert.strictEqual(plain(S.normalize(mix)).M.strings[0].name, 'C0', 'a blank one in front of every sized one stays in front');
+      // ── m5: a split keeps a serial number on one half only
+      const sn = plain(FX.FIX.wellA); sn.strings[4].rows[2].serial = 'SN-1';
+      r = plain(op.placeAt(freeze(sn), 's5', nip, 3000)); assert.deepStrictEqual(r.M.strings[4].rows.filter((x) => x.serial === 'SN-1').map((x) => x.id), ['r14'], 'the upper part keeps it');
+      // ── WSB-B1 / D-n (test-file decision): a run of pipe has no depth of its own to move to
+      [['r2', 200], ['r4', 200]].forEach(([id, md]) => { const x = plain(op.moveTo(freeze(baseModel(E, 'P1')), 's1', id, md)); assert.strictEqual(x.error.code, 'BAD_KIND', 'moveTo of the run ' + id); plainText(assert, x.error.text, id); });
+      assert.ok(op.moveTo(freeze(baseModel(E, 'P1')), 's1', 'r3', 200).ok, 'a tool still moves');
+      // ── WSB-B2 / WSB-M3 / WSB-M4: rows moved without being asked are named; pipe added below the end tool is said
+      r = plain(op.placeAt(A, 's5', { kind: 'packer', len_ft: 6 }, 8000));
+      assert.deepStrictEqual(codes(r.notes), ['EXTENDED']); assert.ok(/below Wireline entry guide/.test(r.notes[0].text), 'pipe added below the guide: ' + r.notes[0].text);
+      const pk = r.sel[0]; r = plain(op.setBottom(freeze(r.M), 's5', 9000));
+      near(assert, S.depths(r.M).byString.s5.rows.filter((x) => x.id === pk)[0].top, 9000 - 6, 1e-9, 'the packer below the last run moves with the bottom (D-g)');
+      assert.deepStrictEqual(codes(r.notes), ['PUSHED']); assert.ok(/Production packer now at/.test(r.notes[0].text), 'and is named: ' + r.notes[0].text);
+      r = plain(op.updateRow(A, 's5', 'r17', { len_ft: 7.5 }));
+      assert.deepStrictEqual(codes(r.notes), ['PUSHED'], 'a longer packer moves the rows below'); assert.ok(/Landing nipple now at/.test(r.notes[0].text), r.notes[0].text);
+      r = plain(op.deleteRows(A, 's5', ['r17'])); assert.deepStrictEqual(codes(r.notes), ['MERGED', 'PUSHED'], 'a delete closes the gap and says what moved up');
+      r = plain(op.duplicate(A, 's5', ['r19'])); assert.deepStrictEqual(codes(r.notes), ['PUSHED'], 'a copy pushes the rows below');
+      r = plain(op.updateRow(A, 's5', 'r17', { name: 'Upper packer' })); assert.deepStrictEqual(r.notes, [], 'nothing moved, nothing said');
+      assert.deepStrictEqual(errors(E), [], 'no console error');
     },
   },
   {

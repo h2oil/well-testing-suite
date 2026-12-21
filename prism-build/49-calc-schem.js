@@ -54,7 +54,9 @@
 //                                 api.open(key, arg) in an in-flow sheet (no fixed overlay) and hidden by api.close().
 //   api = {M(), ctx(), fmt, lib, sid(), setSid(id), sel(), select(ids, {add}), view(), setView(name), commit(result, label),
 //          preview(lines), clearPreview(), run(text), flash(text, kind), open(key, arg), close(), busy(fn),
-//          ui:{esc, btn, field, table}}
+//          ui:{esc, btn, field, table}, mdAt(clientX, clientY) → {sid, md} | null, dropAt(item | {id}, md, {sid, mode})}
+//          mdAt / dropAt (wave-0 review, fixture D-n): the depth under a pointer on the drawing as painted and the one drop entry, so a
+//          library rail can drag an item onto the drawing
 //   The row panel (key row, side slot) and the Tally view (key tally, view:tally) of this wave are modules of this file,
 //   registered only when no other file has taken the key.
 // ════════════════════════════════════════════════════════════════════
@@ -560,6 +562,11 @@
                 run: function (text) { return run(text); },
                 flash: function (text, kind) { _flash(text, kind); },
                 open: function (key, arg) { return _open(key, arg); }, close: function () { return _close(false); },
+                // the depth under a pointer (client px) on the drawing as painted, and the string there: {sid, md} | null outside the
+                // drawing (sid = the inner string under the pointer, else the active one). With dropAt a library rail can drag an item
+                // onto the drawing (plan D6; fixture D-n).
+                mdAt: function (clientX, clientY) { return _mdAt(clientX, clientY); },
+                dropAt: function (item, md, o) { return dropAt(item, md, o); },
                 busy: function (fn) {
                     var done = function () { ST.busyN = Math.max(0, ST.busyN - 1); var r = $('wsb_root'); if (r && !ST.busyN) r.removeAttribute('aria-busy'); };
                     var root = $('wsb_root'), out;
@@ -923,12 +930,23 @@
     };
 
     // ── pointer drag of a selected tool along its string (plan D10: 6 px slop, a 400 ms still press on touch, no timers) ──
-    function _pt(ev) {
+    function _ptXY(cx, cy, inside) {
         var c = $('wsb_canvas'), L = ST.lay, r = null;
-        if (!c || !L || !_fin(ev.clientX) || !_fin(ev.clientY)) return null;
+        if (!c || !L || !_fin(cx) || !_fin(cy)) return null;
         try { r = c.getBoundingClientRect(); } catch (e) { r = null; }
         if (!r || !(r.width > 0) || !(r.height > 0)) return null;
-        return { x: (ev.clientX - r.left) * L.width / r.width, y: (ev.clientY - r.top) * L.height / r.height };
+        if (inside && (cx < r.left || cx > r.left + r.width || cy < r.top || cy > r.top + r.height)) return null;
+        return { x: (cx - r.left) * L.width / r.width, y: (cy - r.top) * L.height / r.height };
+    }
+    function _pt(ev) { return ev ? _ptXY(ev.clientX, ev.clientY, false) : null; }
+    // api.mdAt: the depth under a pointer and the inner string there (else the active one); null outside the drawing as painted
+    function _mdAt(cx, cy) {
+        var p = _ptXY(cx, cy, true), M = _M();
+        if (!p || !M || !ST.lay) return null;
+        var md = ST.lay.map.mdOf(p.y), it = _items() || [], inner = {}, sid = null;
+        (M.strings || []).forEach(function (s) { if (s.role === 'tubing') inner[s.id] = 1; });
+        it.forEach(function (b) { if (b && b.type === 'row' && inner[b.sid] === 1 && p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 - 2 && p.y <= b.y1 + 2) sid = b.sid; });
+        return { sid: sid || _sid(M), md: _fin(md) ? Math.max(0, md) : 0 };
     }
     // the boxes of the drawing as painted (same model and options → the same layout as the SVG), in drawing order
     function _items() {

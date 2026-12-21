@@ -21,7 +21,10 @@
 //   tally(M, sid, {joints}) → [{n, id, kind, name, top, bot, len, od, id_in, cum, jointsText, grp, lenNom}]
 //   stats(M, ctx) → {td, stringBot, deepestShoe, tools, lines, checksOpen}     (wave 0: the first six; checksOpen null until checks exist)
 //   op.<name>(M, …, opts) → {ok:true, M:<new>, sel:[ids], notes:[{code, text}]} | {ok:false, error:{code, text}}
-//     never mutates its input; the returned model is normalized; text is plain, under 300 characters, numbers through opts.fmt
+//     never mutates its input; the returned model is normalized; text is plain, under 300 characters, numbers through opts.fmt.
+//     A result that would pass a list limit (2,000 rows a string, 40 strings, 500 items a list, 2,000 measured joints, 60 notes) is
+//     refused with TOO_BIG, never truncated (D-m). Rows the operation moved without being asked are named in one PUSHED note (D-a);
+//     a line whose end row is gone is removed and named in a LINE_REMOVED note, a line on a run that merged follows it (D-l).
 //     placeAt(M, sid, item, md, {mode:'fit'|'push'})   insertRow(M, sid, i, row)   appendRow(M, sid, row)
 //     moveTo(M, sid, rowId, md)   moveBy(M, sid, ids, n)   deleteRows(M, sid, ids, {keepDepths})   duplicate(M, sid, ids)
 //     updateRow(M, sid, rowId, patch)   setBottom(M, sid, md)   addJoints(M, sid, refId, 'below'|'above', n, spec)
@@ -31,7 +34,9 @@
 //     setRef(M, patch)   setDoc   setView   setSheet
 //     applyLayout(M, key)   applyTemplate(M, sid, key, {bottom_ft})   insertAssembly(M, sid, i, rows, tag)
 //   store.KEY 'wts_schematic'   store.read() → M | null (never writes)   store.write(M, {reason}) → {ok, bytes} | {ok:false, error}
-//     write(null) removes the record. One document event after a write: wts:schematic-changed {reason}.
+//     write(null) removes the record; write(null, {raw}) puts back exactly a text the key held before (Undo of a replaced record the app
+//     could not read). read() answers null for a record it cannot read or would have to cut. One document event after a write:
+//     wts:schematic-changed {reason}.
 //
 // PLACEMENT (plan section 4.3, D6) — placeAt is the only code that puts a row at a depth
 //   1 above the string top → OUT_ABOVE          2 below the bottom → the last row is lengthened when it is a pipe run without
@@ -43,7 +48,9 @@
 //   6 inside a row that is not pipe → at that row's bottom (OCCUPIED), then 5
 //   7 blank fields are never filled with invented numbers; a pipe item takes S.pipe
 //   8 after every operation equal adjacent unmeasured pipe runs merge (MERGED) and zero-length runs go
-//   The decisions where the plan is silent are listed at the top of tests/_schem-shapes.js (D-a … D-k).
+//   moveTo moves a row that is not pipe (a run of pipe has no depth of its own: BAD_KIND, D-n); the freed length goes to the adjacent
+//   free run below, else above, else the nearest free run below, else the gap closes — never a run further above (D-f)
+//   The decisions where the plan is silent are listed at the top of tests/_schem-shapes.js (D-a … D-p).
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -126,8 +133,11 @@
         var d = _defDoc();
         if (!_isObj(x)) return d;
         ['title', 'no', 'by', 'chk', 'app', 'status'].forEach(function (k) { d[k] = _text(x[k], 120); });
-        if (Array.isArray(x.notes)) d.notes = x.notes.map(function (n) { return _text(n, 300); }).filter(Boolean).slice(0, MAX.notes);
-        else if (x.notes != null) fix('BAD_KIND', 'The notes list was not a list and was cleared.');
+        if (Array.isArray(x.notes)) {
+            var nn = x.notes.map(function (n) { return _text(n, 300); }).filter(Boolean);
+            if (nn.length > MAX.notes) fix('TOO_BIG', 'A schematic holds up to ' + MAX.notes + ' notes, and ' + nn.length + ' were given.');
+            d.notes = nn.slice(0, MAX.notes);
+        } else if (x.notes != null) fix('BAD_KIND', 'The notes list was not a list and was cleared.');
         return d;
     }
     function _cleanSheet(x, fix) {
@@ -156,10 +166,11 @@
         return d;
     }
     function _cleanLens(a) {
-        if (!Array.isArray(a) || !a.length || a.length > MAX.joints) return null;
+        if (!Array.isArray(a) || !a.length) return null;
         for (var i = 0; i < a.length; i++) if (!(_fin(a[i]) && a[i] > 0)) return null;
         return a.slice();
     }
+    function _tooManyJoints(a) { return Array.isArray(a) && a.length > MAX.joints; }
     function _plainValue(v) {      // an unknown row field survives when it is a short text, a finite number or true
         if (typeof v === 'string') { var t = _text(v, 200); return t === '' ? undefined : t; }
         if (_fin(v)) return v;
@@ -178,7 +189,8 @@
         if (raw.lenNom === true) r.lenNom = true;
         if (_isObj(raw.opts)) { var o = {}, any = false; Object.keys(raw.opts).forEach(function (k) { var v = FIELD_RE.test(k) ? _plainValue(raw.opts[k]) : undefined; if (v !== undefined) { o[k] = v; any = true; } }); if (any) r.opts = o; }
         var lens = raw.lens_ft == null ? null : _cleanLens(raw.lens_ft);
-        if (raw.lens_ft != null && !lens) fix('BAD_LEN', 'The measured joints of "' + r.name + '" were not all positive numbers and were cleared.');
+        if (lens && lens.length > MAX.joints) { fix('TOO_BIG', '"' + r.name + '" has more than ' + MAX.joints + ' measured joints.'); lens = null; }
+        else if (raw.lens_ft != null && !lens) fix('BAD_LEN', 'The measured joints of "' + r.name + '" were not all positive numbers and were cleared.');
         if (lens) {
             var sum = 0; lens.forEach(function (x) { sum += x; });
             if (Math.abs(sum - r.len_ft) > EPS) { if (raw.len_ft != null && _fin(raw.len_ft)) fix('BAD_LEN', 'The length of "' + r.name + '" was set to the sum of its measured joints.'); r.len_ft = sum; }
@@ -201,8 +213,9 @@
         for (var i = 0; i < ka.length; i++) if (ka[i] !== kb[i] || JSON.stringify(a[ka[i]]) !== JSON.stringify(b[kb[i]])) return false;
         return true;
     }
-    // rule 8 + derived joint counts. notes / sel are optional (normalize passes fix instead).
-    function _tidy(s, notes, sel, o) {
+    // rule 8 + derived joint counts. notes / sel are optional (normalize passes fix instead). onMerge(a, b) is told every merge of
+    // row b into row a, so a line that ended on b ends on a (a merge never loses a line; review B2).
+    function _tidy(s, notes, sel, o, onMerge) {
         var rows = s.rows, i, merged = 0;
         for (i = rows.length - 1; i >= 0; i--) if (_isPipeRow(rows[i]) && !(rows[i].len_ft > EPS)) rows.splice(i, 1);
         for (i = rows.length - 2; i >= 0; i--) {
@@ -210,6 +223,7 @@
             if (_stretch(a) && _stretch(b) && _sameRun(a, b)) {
                 a.len_ft += b.len_ft; rows.splice(i + 1, 1); merged++;
                 if (sel) { var k = sel.indexOf(b.id); if (k !== -1) { if (sel.indexOf(a.id) === -1) sel[k] = a.id; else sel.splice(k, 1); } }
+                if (onMerge) onMerge(a, b);
             }
         }
         rows.forEach(function (r) {
@@ -235,9 +249,11 @@
         }
         W.ref = _cleanRef(M.ref, fix); W.doc = _cleanDoc(M.doc, fix); W.sheet = _cleanSheet(M.sheet, fix); W.view = _cleanView(M.view, fix);
 
-        // strings
-        var src = Array.isArray(M.strings) ? M.strings : [];
+        // strings. A list longer than its limit is cut only to keep this function bounded, and the cut is reported as TOO_BIG: an
+        // operation refuses such a result and store.read() does not hand it out (plan D3: refused, never truncated; review B1).
+        var src = Array.isArray(M.strings) ? M.strings : [], rowObj = {}, merges = [];
         if (M.strings != null && !Array.isArray(M.strings)) fix('BAD_KIND', 'The string list was not a list and was cleared.');
+        if (src.length > MAX.strings) fix('TOO_BIG', 'A schematic holds up to ' + MAX.strings + ' strings, and ' + src.length + ' were given.');
         src.slice(0, MAX.strings).forEach(function (raw) {
             if (!_isObj(raw) || !_own(KINDS, raw.role)) { fix('BAD_KIND', 'A string without a valid role was dropped.'); return; }
             var s = { id: raw.id, role: raw.role, kind: raw.kind, name: '', top_ft: 0, pipe: _cleanPipe(raw.pipe), hole_in: null, toc_ft: null, rows: [] };
@@ -252,17 +268,25 @@
             takeId(s, 's');
             var rr = Array.isArray(raw.rows) ? raw.rows : [];
             if (raw.rows != null && !Array.isArray(raw.rows)) fix('BAD_KIND', 'The rows of "' + s.name + '" were not a list and were cleared.');
+            if (rr.length > MAX.rows) fix('TOO_BIG', '"' + s.name + '" has ' + rr.length + ' rows; a string holds up to ' + MAX.rows + '.');
             rr.slice(0, MAX.rows).forEach(function (x) { var r = _cleanRow(x, fix); if (r) { takeId(r, 'r'); s.rows.push(r); } });
+            if (s.id) { var byId = rowObj[s.id] = {}; s.rows.forEach(function (r) { if (r.id) byId[r.id] = r; }); }    // for the lines, below
             W.strings.push(s);
         });
-        // casing first, outer → inner (by OD, largest first; a blank OD keeps its place among the blanks), then the inner strings
+        // casing first, outer → inner, then the inner strings. Sized casing strings sort by OD, largest first (a tie keeps its order); a
+        // casing string without a size yet stays right after the sized one it followed (one before any sized one stays in front), so the
+        // order is a consistent one and normalize stays idempotent (review M3: plan D7 makes a blank size normal)
         var before = W.strings.map(function (s) { return s; });
         var cas = W.strings.filter(function (s) { return s.role === 'casing'; }), tub = W.strings.filter(function (s) { return s.role !== 'casing'; });
-        cas = cas.map(function (s, i) { return [s, i]; }).sort(function (a, b) {
-            var x = a[0].pipe.od_in, y = b[0].pipe.od_in;
-            if (x !== null && y !== null && x !== y) return y - x;
-            return a[1] - b[1];
-        }).map(function (p) { return p[0]; });
+        var lead = [], groups = [];
+        cas.forEach(function (s) {
+            if (_fin(s.pipe.od_in)) groups.push({ s: s, od: s.pipe.od_in, i: groups.length, tail: [] });
+            else if (groups.length) groups[groups.length - 1].tail.push(s);
+            else lead.push(s);
+        });
+        groups.sort(function (a, b) { return (b.od - a.od) || (a.i - b.i); });
+        cas = lead.slice();
+        groups.forEach(function (g) { cas.push(g.s); cas = cas.concat(g.tail); });
         W.strings = cas.concat(tub);
         if (W.strings.some(function (s, i) { return s !== before[i]; })) fix('BAD_ORDER', 'The strings were put in order: casing from the outside in, then the inner strings.');
 
@@ -276,6 +300,7 @@
             var a = Array.isArray(M[key]) ? M[key] : [];
             if (M[key] != null && !Array.isArray(M[key])) fix('BAD_KIND', 'The list "' + key + '" was not a list and was cleared.');
             var out = [];
+            if (a.length > MAX.items) fix('TOO_BIG', 'The list "' + key + '" has ' + a.length + ' items; it holds up to ' + MAX.items + '.');
             a.slice(0, MAX.items).forEach(function (x) { var c = _isObj(x) ? clean(x) : null; if (c) { c.id = x.id; out.push(c); } else fix('BAD_KIND', 'An unreadable item was dropped from "' + key + '".'); });
             if (sortKey) {
                 var o0 = out.slice();
@@ -305,20 +330,26 @@
             return { id: null, name: _text(x.name, 80) || 'Mark', md_ft: x.md_ft };
         }, 'md_ft');
 
-        // tidy every string (rule 8), then the lines that still point at something
+        // tidy every string (rule 8), then the lines that still point at something. A line that ended on a run that merged into the
+        // run above ends on that run (review B2); toRow holds the row itself until the new ids are given out below.
         W.strings.forEach(function (s) {
-            var n0 = s.rows.length, merged = _tidy(s, null, null);
+            var n0 = s.rows.length, merged = _tidy(s, null, null, null, function (a, b) { merges.push([a, b]); });
             if (merged) fix('MERGED', 'Equal neighbouring pipe runs of "' + s.name + '" became one.');
             else if (s.rows.length !== n0) fix('BAD_LEN', 'Pipe runs of zero length were removed from "' + s.name + '".');
         });
-        var rowAt = {};
-        W.strings.forEach(function (s) { if (s.id) rowAt[s.id] = {}; s.rows.forEach(function (r) { if (s.id && r.id) rowAt[s.id][r.id] = 1; }); });
+        function _into(r) { for (var k = 0; k < merges.length; k++) if (merges[k][1] === r) return _into(merges[k][0]); return r; }
+        var lineRows = [];
         W.lines = list('lines', 'l', function (x) {
             if (!_in(LINE_KINDS, x.kind)) return null;
-            if (typeof x.sid !== 'string' || !_own(rowAt, x.sid)) { fix('NO_STRING', 'A line pointed at a string that is not there.'); return null; }
-            if (typeof x.toRow !== 'string' || !_own(rowAt[x.sid], x.toRow)) { fix('NO_ROW', 'A line pointed at a row that is not there.'); return null; }
-            return { id: null, kind: x.kind, name: _text(x.name, 80), sid: x.sid, toRow: x.toRow, side: _in(LINE_SIDE, x.side) ? x.side : 'L',
-                     clamp: _in(LINE_CLAMP, x.clamp) ? x.clamp : 'cross', ch: (_fin(x.ch) && x.ch >= 1 && Math.floor(x.ch) === x.ch) ? x.ch : 1 };
+            var S0 = (typeof x.sid === 'string' && _own(rowObj, x.sid)) ? rowObj[x.sid] : null;
+            if (!S0) { fix('NO_STRING', 'A line pointed at a string that is not there.'); return null; }
+            var r = (typeof x.toRow === 'string' && _own(S0, x.toRow)) ? _into(S0[x.toRow]) : null, live = false;
+            if (r) W.strings.forEach(function (s) { if (s.id === x.sid && s.rows.indexOf(r) !== -1) live = true; });
+            if (!live) { fix('NO_ROW', 'A line pointed at a row that is not there.'); return null; }
+            var l = { id: null, kind: x.kind, name: _text(x.name, 80), sid: x.sid, toRow: null, side: _in(LINE_SIDE, x.side) ? x.side : 'L',
+                      clamp: _in(LINE_CLAMP, x.clamp) ? x.clamp : 'cross', ch: (_fin(x.ch) && x.ch >= 1 && Math.floor(x.ch) === x.ch) ? x.ch : 1 };
+            lineRows.push([l, r]);
+            return l;
         }, null);
 
         // revisions, assembly records and dismissed checks belong to later waves: kept as plain data
@@ -329,6 +360,7 @@
         var next = (_fin(M.next) && M.next >= 1 && Math.floor(M.next) === M.next) ? M.next : 1;
         if (next <= maxN) { if (M.next != null) fix('BAD_KIND', 'The id counter was behind the ids in use and was moved up.'); next = maxN + 1; }
         pending.forEach(function (p) { p[0].id = p[1] + (next++); });
+        lineRows.forEach(function (p) { p[0].toRow = p[1].id; });
         W.next = next;
         return { M: W, fixes: fixes };
     }
@@ -438,7 +470,59 @@
     }
 
     // ── operations ─────────────────────────────────────────────────────────────────────────────────────────
-    function _ok(W, sel, notes) { return { ok: true, M: normalize(W).M, sel: sel || [], notes: notes || [] }; }
+    // every operation ends here. A line whose string or end row is gone is removed WITH a note that names it (LINE_REMOVED, D-l);
+    // a result that normalize would have to cut (a list above its limit) is refused with TOO_BIG, never handed out truncated (D-m).
+    var LINE_NAME = { hyd: 'hydraulic control line', elec: 'electric cable', fibre: 'fibre-optic line', chem: 'chemical injection line' };
+    function _lineName(l) { return l.name ? '"' + _text(l.name, 40) + '"' : 'a ' + (LINE_NAME[l.kind] || 'line'); }
+    function _dropLines(W, notes) {
+        var gone = [];
+        W.lines = (Array.isArray(W.lines) ? W.lines : []).filter(function (l) {
+            var s = _isObj(l) ? _S(W, l.sid) : null, keep = !!(s && _rowIndex(s, l.toRow) !== -1);
+            if (!keep && _isObj(l)) gone.push(l);
+            return keep;
+        });
+        if (!gone.length) return;
+        var names = gone.slice(0, 4).map(_lineName).join(', ') + (gone.length > 4 ? ' and ' + (gone.length - 4) + ' more' : '');
+        _note(notes, 'LINE_REMOVED', gone.length === 1 ? 'The row that ' + names + ' ended on is gone, so that line was removed.'
+                                                       : _plural(gone.length, 'line', 'lines') + ' ended on rows that are gone and were removed: ' + names + '.');
+    }
+    function _ok(W, sel, notes) {
+        notes = notes || [];
+        _dropLines(W, notes);
+        var n = normalize(W), big = null;
+        n.fixes.forEach(function (f) { if (!big && f.code === 'TOO_BIG') big = f; });
+        if (big) return _fail('TOO_BIG', big.text + ' Nothing was changed.');
+        return { ok: true, M: n.M, sel: sel || [], notes: notes };
+    }
+    // rule 8 on a string of the working model: a line that ended on a run that merged ends on the run it merged into (review B2)
+    function _tidyW(W, s, notes, sel, o) {
+        return _tidy(s, notes, sel, o, function (a, b) { (W.lines || []).forEach(function (l) { if (l && l.sid === s.id && l.toRow === b.id) l.toRow = a.id; }); });
+    }
+    // the top and length of every row of a string, by id: taken before an operation, compared after it
+    function _tops(s) { var d = s.top_ft, t = {}; s.rows.forEach(function (r) { t[r.id] = [d, r.len_ft]; d += r.len_ft; }); return t; }
+    // one PUSHED note when the operation moved rows it was not asked to move (D-a, extended at the wave-0 review: WSB-B2 / WSB-M3 / M1),
+    // or, given bot0, when the string bottom ends deeper than it was. A row moved when its top changed and its length did not; a pipe
+    // run that gave or took length (its top or bottom changed with its length) was resized, not moved. It names the first moved tools
+    // with their new depths.
+    function _movedNote(s, before, notes, o, skip, bot0) {
+        var d = s.top_ft, moved = [], k0 = null, same = true;
+        s.rows.forEach(function (r) {
+            var b = _own(before, r.id) ? before[r.id] : null;
+            if (b && !(skip && skip.indexOf(r.id) !== -1) && Math.abs(d - b[0]) > EPS && Math.abs(r.len_ft - b[1]) <= EPS) {
+                var by = d - b[0];
+                moved.push({ r: r, at: d });
+                if (k0 === null) k0 = by; else if (Math.abs(by - k0) > EPS) same = false;
+            }
+            d += r.len_ft;
+        });
+        var deeper = _fin(bot0) && d > bot0 + EPS;
+        if (!moved.length && !deeper) return;
+        if (!moved.length) { _note(notes, 'PUSHED', 'The string bottom moved down by ' + _l(o, d - bot0) + ' to ' + _d(o, d) + '.'); return; }
+        var tools = moved.filter(function (m) { return !_isPipeRow(m.r); }), shown = (tools.length ? tools : moved).slice(0, 3);
+        _note(notes, 'PUSHED', _plural(moved.length, 'row', 'rows') + (same ? ' moved ' + (k0 > 0 ? 'down' : 'up') + ' by ' + _l(o, Math.abs(k0)) : ' moved') + ': ' +
+            shown.map(function (m) { return m.r.name + ' now at ' + _d(o, m.at); }).join(', ') + (moved.length > shown.length ? ' and ' + (moved.length - shown.length) + ' more' : '') +
+            '. The string bottom is now at ' + _d(o, d) + '.');
+    }
     function _newId(W, p) { if (!(_fin(W.next) && W.next >= 1)) W.next = 1; return p + (W.next++); }
     function _noString(sid) { return _fail('NO_STRING', 'There is no string "' + _text(sid, 20) + '".'); }
     function _noRow(id) { return _fail('NO_ROW', 'There is no row "' + _text(id, 20) + '" on this string.'); }
@@ -457,6 +541,7 @@
         if (typeof item === 'string') item = { kind: item };
         if (!_isObj(item) || typeof item.kind !== 'string' || !KIND_RE.test(item.kind)) return { err: _fail('BAD_KIND', 'The item has no valid kind.') };
         var bad = null;
+        if (_tooManyJoints(item.lens_ft)) return { err: _fail('TOO_BIG', 'A pipe run holds up to ' + MAX.joints + ' measured joints.') };
         if (item.len_ft != null && !(_fin(item.len_ft) && item.len_ft >= 0)) bad = 'The length must be a number of 0 or more.';
         if (item.lens_ft != null && !_cleanLens(item.lens_ft)) bad = 'Every measured joint needs a length above 0.';
         ROW_NUM.forEach(function (k) { if (item[k] != null && item[k] !== '' && _pos(item[k]) === null) bad = 'Field ' + k + ' must be a number above 0.'; });
@@ -504,14 +589,15 @@
         var top = s.top_ft, bot0 = _bottom(s), L = row.len_ft, rows = s.rows;
         if (md < top - EPS) return { err: _fail('OUT_ABOVE', 'That depth (' + _d(o, md) + ') is above the top of ' + s.name + ' (' + _d(o, top) + ').') };
         if (md > bot0 + EPS) {                                               // rule 2
-            var last = rows.length ? rows[rows.length - 1] : null, add = md - bot0;
+            var last = rows.length ? rows[rows.length - 1] : null, add = md - bot0, under = '';
             if (last && _stretch(last)) last.len_ft += add;
             else {
                 if (!_usablePipe(s)) return { err: _fail('NO_PIPE', s.name + ' ends at ' + _d(o, bot0) + ' and has no pipe set to extend it with. Set the string\u2019s pipe first.') };
+                if (last && !_isPipeRow(last)) under = ' below ' + last.name;      // the row that ended the string no longer does: say so (WSB-M4)
                 rows.push(_pipeRun(W, s, add));
             }
             rows.push(row);
-            _note(notes, 'EXTENDED', s.name + ' was extended with ' + _l(o, add) + ' of pipe to reach ' + _d(o, md) + '.');
+            _note(notes, 'EXTENDED', s.name + ' was extended with ' + _l(o, add) + ' of pipe' + under + ' to reach ' + _d(o, md) + '.');
             return {};
         }
         var d = top, i, n = rows.length;
@@ -534,6 +620,7 @@
     function _inPipe(W, s, i, rt, rb, row, md, mode, notes, o) {
         var r = s.rows[i], low = rb - md, L = row.len_ft, lower = clone(r);
         lower.id = _newId(W, 'r'); lower.len_ft = low; r.len_ft = md - rt;
+        delete lower.serial;                                                 // a serial number is unique: it stays on the upper part (as duplicate does; m5)
         _note(notes, 'SPLIT', 'The pipe run was split at ' + _d(o, md) + '.');
         if (mode === 'push') { s.rows.splice(i + 1, 0, row, lower); _pushed(notes, o, s, L, s.rows.length - i - 2, _bottom(s)); return {}; }
         if (low > L + EPS) { lower.len_ft = low - L; s.rows.splice(i + 1, 0, row, lower); return {}; }
@@ -551,7 +638,7 @@
         else if (bestK === n) s.rows.splice(i + 1, 0, row);
         else {
             var lower = clone(r);
-            lower.id = _newId(W, 'r'); lower.lens_ft = lens.slice(bestK); r.lens_ft = lens.slice(0, bestK);
+            lower.id = _newId(W, 'r'); lower.lens_ft = lens.slice(bestK); r.lens_ft = lens.slice(0, bestK); delete lower.serial;
             r.len_ft = landed - rt; lower.len_ft = b - landed;                 // b = the run bottom after the loop above
             s.rows.splice(i + 1, 0, row, lower);
         }
@@ -560,18 +647,15 @@
         return {};
     }
     // take row i out. keep = the freed length goes back into a pipe run without measured joints: the adjacent one below, else the
-    // adjacent one above, else the nearest below, else the nearest above (D-f); with none the gap closes.
+    // adjacent one above, else the nearest one below (the rows in between move up); never a run further above, so a row above the gap
+    // never moves. With none the gap closes (the rows below move up). D-f as the lead decided it at the wave-0 review (review M1).
     function _free(s, i, keep) {
-        var L = s.rows[i].len_ft, rows = s.rows, j;
+        var L = s.rows[i].len_ft, rows = s.rows, j, t = null;
         rows.splice(i, 1);
         if (!keep || !(L > EPS)) return;
-        var t = null;
         if (i < rows.length && _stretch(rows[i])) t = rows[i];
         else if (i > 0 && _stretch(rows[i - 1])) t = rows[i - 1];
-        else {
-            for (j = i + 1; j < rows.length && !t; j++) if (_stretch(rows[j])) t = rows[j];
-            for (j = i - 2; j >= 0 && !t; j--) if (_stretch(rows[j])) t = rows[j];
-        }
+        else for (j = i + 1; j < rows.length && !t; j++) if (_stretch(rows[j])) t = rows[j];
         if (t) t.len_ft += L;
     }
     function _depthOk(md) { return _fin(md) && md >= 0; }
@@ -583,17 +667,18 @@
         if (!_depthOk(md)) return _badDepth();
         var notes = [], mk = _makeRow(w.W, w.s, item, notes, o); if (mk.err) return mk.err;
         var r = _place(w.W, w.s, mk.row, md, o.mode === 'push' ? 'push' : 'fit', notes, o); if (r.err) return r.err;
-        var sel = [mk.row.id]; _tidy(w.s, notes, sel, o);
+        var sel = [mk.row.id]; _tidyW(w.W, w.s, notes, sel, o);
         return _ok(w.W, sel, notes);
     }
     function insertRow(M, sid, i, row, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
-        var n = w.s.rows.length;
+        var n = w.s.rows.length, before = _tops(w.s);
         if (!(_fin(i) && Math.floor(i) === i && i >= 0 && i <= n)) return _fail('BAD_ORDER', 'A row can be inserted at position 1 to ' + (n + 1) + ' of this string.');
         var notes = [], mk = _makeRow(w.W, w.s, row, notes, o); if (mk.err) return mk.err;
         w.s.rows.splice(i, 0, mk.row);
-        var sel = [mk.row.id]; _tidy(w.s, notes, sel, o);
+        var sel = [mk.row.id]; _tidyW(w.W, w.s, notes, sel, o);
+        _movedNote(w.s, before, notes, o, null, null);
         return _ok(w.W, sel, notes);
     }
     function appendRow(M, sid, row, o) { var s = _S(M, sid); return s ? insertRow(M, sid, s.rows.length, row, o) : _noString(sid); }
@@ -602,11 +687,16 @@
         var w = _open(M, sid); if (w.err) return w.err;
         var i = _rowIndex(w.s, rowId); if (i === -1) return _noRow(rowId);
         if (!_depthOk(md)) return _badDepth();
+        var row = w.s.rows[i];
+        // a run of pipe fills the space between other rows: it has no depth of its own to move to (WSB-B1, D-n)
+        if (_isPipeRow(row)) return _fail('BAD_KIND', row.name + ' is a run of pipe: it fills the space between other rows and is not moved to a depth. Change its length, or move the rows around it.');
         if (md < w.s.top_ft - EPS) return _fail('OUT_ABOVE', 'That depth (' + _d(o, md) + ') is above the top of ' + w.s.name + ' (' + _d(o, w.s.top_ft) + ').');
-        var row = w.s.rows[i], notes = [], sel = [row.id];
-        _free(w.s, i, true); _tidy(w.s, notes, sel, o);
-        var r = _place(w.W, w.s, row, md, o.mode === 'push' ? 'push' : 'fit', notes, o); if (r.err) return r.err;
-        _tidy(w.s, notes, sel, o);
+        var notes = [], sel = [row.id], before = _tops(w.s), bot0 = _bottom(w.s), pn = [];
+        _free(w.s, i, true); _tidyW(w.W, w.s, notes, sel, o);
+        var r = _place(w.W, w.s, row, md, o.mode === 'push' ? 'push' : 'fit', pn, o); if (r.err) return r.err;
+        pn.forEach(function (n) { if (n.code !== 'PUSHED') notes.push(n); });          // the moves are told once, for the whole operation
+        _tidyW(w.W, w.s, notes, sel, o);
+        _movedNote(w.s, before, notes, o, [row.id], bot0);
         return _ok(w.W, sel, notes);
     }
     function _ids(ids) { return (Array.isArray(ids) ? ids : [ids]).filter(function (x, i, a) { return typeof x === 'string' && a.indexOf(x) === i; }); }
@@ -616,28 +706,30 @@
         if (!list.length) return _noRow('');
         for (k = 0; k < list.length; k++) if (_rowIndex(w.s, list[k]) === -1) return _noRow(list[k]);
         if (!(_fin(n) && Math.floor(n) === n)) return _fail('BAD_ORDER', 'Rows move by a whole number of places.');
-        var steps = Math.abs(n), down = n > 0, pick = {};
+        var steps = Math.abs(n), down = n > 0, pick = {}, before = _tops(w.s);
         list.forEach(function (id) { pick[id] = 1; });
         for (k = 0; k < steps; k++) {                                        // one place at a time; a row at the end of the string stays
             if (down) { for (i = rows.length - 2; i >= 0; i--) if (pick[rows[i].id] && !pick[rows[i + 1].id]) { var a = rows[i]; rows[i] = rows[i + 1]; rows[i + 1] = a; } }
             else for (i = 1; i < rows.length; i++) if (pick[rows[i].id] && !pick[rows[i - 1].id]) { var b = rows[i]; rows[i] = rows[i - 1]; rows[i - 1] = b; }
         }
-        var sel = list.slice(); _tidy(w.s, notes, sel, o);
+        var sel = list.slice(); _tidyW(w.W, w.s, notes, sel, o);
+        _movedNote(w.s, before, notes, o, list, null);
         return _ok(w.W, sel, notes);
     }
     function deleteRows(M, sid, ids, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
-        var list = _ids(ids), notes = [], k;
+        var list = _ids(ids), notes = [], k, before = _tops(w.s);
         if (!list.length) return _noRow('');
         for (k = 0; k < list.length; k++) if (_rowIndex(w.s, list[k]) === -1) return _noRow(list[k]);
         list.forEach(function (id) { _free(w.s, _rowIndex(w.s, id), o.keepDepths === true); });
-        _tidy(w.s, notes, null, o);
+        _tidyW(w.W, w.s, notes, null, o);
+        _movedNote(w.s, before, notes, o, null, null);
         return _ok(w.W, [], notes);
     }
     function duplicate(M, sid, ids, o) {
         var w = _open(M, sid); if (w.err) return w.err;
-        var list = _ids(ids), notes = [], k, last = -1, copies = [];
+        var list = _ids(ids), notes = [], k, last = -1, copies = [], before = _tops(w.s);
         if (!list.length) return _noRow('');
         for (k = 0; k < list.length; k++) if (_rowIndex(w.s, list[k]) === -1) return _noRow(list[k]);
         w.s.rows.forEach(function (r, i) {
@@ -646,15 +738,17 @@
             copies.push(c); last = i;
         });
         Array.prototype.splice.apply(w.s.rows, [last + 1, 0].concat(copies));
-        var sel = copies.map(function (c) { return c.id; }); _tidy(w.s, notes, sel, o);
+        var sel = copies.map(function (c) { return c.id; }); _tidyW(w.W, w.s, notes, sel, o);
+        _movedNote(w.s, before, notes, o, null, null);
         return _ok(w.W, sel, notes);
     }
     function updateRow(M, sid, rowId, patch, o) {
         var w = _open(M, sid); if (w.err) return w.err;
         var i = _rowIndex(w.s, rowId); if (i === -1) return _noRow(rowId);
         if (!_isObj(patch)) return _fail('BAD_KIND', 'Nothing to change.');
-        var r = w.s.rows[i], notes = [], bad = null, hasLen = _own(patch, 'len_ft') && patch.len_ft != null;
+        var r = w.s.rows[i], notes = [], bad = null, hasLen = _own(patch, 'len_ft') && patch.len_ft != null, before = _tops(w.s);
         if (_own(patch, 'kind') && !(typeof patch.kind === 'string' && KIND_RE.test(patch.kind))) return _fail('BAD_KIND', 'The item has no valid kind.');
+        if (_own(patch, 'lens_ft') && _tooManyJoints(patch.lens_ft)) return _fail('TOO_BIG', 'A pipe run holds up to ' + MAX.joints + ' measured joints.');
         if (hasLen && !(_fin(patch.len_ft) && patch.len_ft >= 0)) bad = 'The length must be a number of 0 or more.';
         if (_own(patch, 'lens_ft') && patch.lens_ft != null && !(Array.isArray(patch.lens_ft) && !patch.lens_ft.length) && !_cleanLens(patch.lens_ft)) bad = 'Every measured joint needs a length above 0.';
         if (_own(patch, 'count') && patch.count != null && patch.count !== '' && !(_fin(patch.count) && patch.count >= 1 && Math.floor(patch.count) === patch.count)) bad = 'The number of joints must be a whole number of 1 or more.';
@@ -675,13 +769,14 @@
         if (!r.lens_ft && _isPipeRow(r)) {
             if (!hasLen && _own(patch, 'count') && _fin(r.count) && _fin(r.jt_ft)) r.len_ft = r.count * r.jt_ft;   // "82 joints": the length follows
         }
-        var sel = [r.id]; _tidy(w.s, notes, sel, o);
+        var sel = [r.id]; _tidyW(w.W, w.s, notes, sel, o);
+        _movedNote(w.s, before, notes, o, [rowId], null);                   // a new length moves the rows below: said so (WSB-M3)
         return _ok(w.W, sel, notes);
     }
     function setBottom(M, sid, md, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
-        var s = w.s, rows = s.rows, notes = [];
+        var s = w.s, rows = s.rows, notes = [], before = _tops(s);
         if (!_depthOk(md) || md < s.top_ft - EPS) return _fail('BAD_DEPTH', 'The bottom of ' + s.name + ' cannot be above its top (' + _d(o, s.top_ft) + ').');
         var bot = _bottom(s), delta = md - bot, p = -1, i;
         for (i = rows.length - 1; i >= 0; i--) if (_isPipeRow(rows[i])) { p = i; break; }
@@ -717,13 +812,14 @@
                 if (Math.abs(kept - want) > EPS) _note(notes, 'SNAPPED', 'This pipe run has measured joints: it now ends at a joint end and the string bottom is at ' + _d(o, md + (kept - want)) + '.');
             });
         }
-        _tidy(s, notes, sel, o);
+        _tidyW(w.W, s, notes, sel, o);
+        _movedNote(s, before, notes, o, null, null);                         // the rows below the last run move with the bottom: said so (WSB-B2, D-g)
         return _ok(w.W, sel, notes);
     }
     function addJoints(M, sid, refId, where, n, spec, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
-        var s = w.s, i = refId == null ? (where === 'above' ? 0 : s.rows.length - 1) : _rowIndex(s, refId), notes = [];
+        var s = w.s, i = refId == null ? (where === 'above' ? 0 : s.rows.length - 1) : _rowIndex(s, refId), notes = [], before = _tops(s);
         if (refId != null && i === -1) return _noRow(refId);
         spec = _isObj(spec) ? spec : {};
         var kind = (typeof spec.kind === 'string' && spec.kind) ? spec.kind : (s.pipe ? s.pipe.kind : '');
@@ -733,7 +829,8 @@
         if (!spec.lens_ft) { item.count = n; delete item.len_ft; }
         var mk = _makeRow(w.W, s, item, notes, o); if (mk.err) return mk.err;
         s.rows.splice(where === 'above' ? Math.max(i, 0) : i + 1, 0, mk.row);
-        var sel = [mk.row.id]; _tidy(s, notes, sel, o);
+        var sel = [mk.row.id]; _tidyW(w.W, s, notes, sel, o);
+        _movedNote(s, before, notes, o, null, null);
         return _ok(w.W, sel, notes);
     }
     function group(M, sid, ids, tag) {
@@ -743,7 +840,7 @@
         for (k = 0; k < list.length; k++) if (_rowIndex(w.s, list[k]) === -1) return _noRow(list[k]);
         var t = _text(tag, 40) || _newId(w.W, 'g');
         w.s.rows.forEach(function (r) { if (list.indexOf(r.id) !== -1) r.grp = t; });
-        var notes = [], sel = list.slice(); _tidy(w.s, notes, sel);
+        var notes = [], sel = list.slice(); _tidyW(w.W, w.s, notes, sel);
         return _ok(w.W, sel, notes);
     }
     function ungroup(M, sid, tag) {
@@ -751,19 +848,20 @@
         var sel = [], notes = [];
         w.s.rows.forEach(function (r) { if (r.grp && r.grp === tag) { delete r.grp; sel.push(r.id); } });
         if (!sel.length) return _noRow(tag);
-        _tidy(w.s, notes, sel);
+        _tidyW(w.W, w.s, notes, sel);
         return _ok(w.W, sel, notes);
     }
     function insertAssembly(M, sid, i, rows, tag, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
-        var n = w.s.rows.length, notes = [], made = [], k;
+        var n = w.s.rows.length, notes = [], made = [], k, before = _tops(w.s);
         if (!(_fin(i) && Math.floor(i) === i && i >= 0 && i <= n)) return _fail('BAD_ORDER', 'An assembly can be inserted at position 1 to ' + (n + 1) + ' of this string.');
         if (!Array.isArray(rows) || !rows.length) return _fail('BAD_KIND', 'The assembly has no rows.');
         var t = _text(tag, 40) || _newId(w.W, 'g');
         for (k = 0; k < rows.length; k++) { var mk = _makeRow(w.W, w.s, rows[k], notes, o); if (mk.err) return mk.err; mk.row.grp = t; made.push(mk.row); }
         Array.prototype.splice.apply(w.s.rows, [i, 0].concat(made));
-        var sel = made.map(function (r) { return r.id; }); _tidy(w.s, notes, sel, o);
+        var sel = made.map(function (r) { return r.id; }); _tidyW(w.W, w.s, notes, sel, o);
+        _movedNote(w.s, before, notes, o, null, null);
         return _ok(w.W, sel, notes.filter(function (x, j, a) { return x.code !== 'NOMINAL_LEN' || a.map(function (y) { return y.code; }).indexOf('NOMINAL_LEN') === j; }));
     }
 
@@ -814,8 +912,7 @@
     function removeString(M, sid) {
         var w = _open(M, sid); if (w.err) return w.err;
         w.W.strings = w.W.strings.filter(function (s) { return s.id !== sid; });
-        w.W.lines = (w.W.lines || []).filter(function (l) { return l.sid !== sid; });
-        return _ok(w.W, [], []);
+        return _ok(w.W, [], []);                                             // its lines go with it, named in a LINE_REMOVED note (_ok)
     }
     function setOpenHole(M, oh) {
         var W = _model(M); if (!W) return _noModel();
@@ -901,6 +998,7 @@
     function addLine(M, spec) {
         var W = _model(M); if (!W) return _noModel();
         if (!_isObj(spec)) return _fail('BAD_KIND', 'Nothing to add.');
+        if (W.lines.length >= MAX.items) return _fail('TOO_BIG', 'A schematic holds up to ' + MAX.items + ' lines.');
         var err = _lineCheck(W, spec); if (err) return err;
         var x = _lineMake(spec); x.id = _newId(W, 'l'); W.lines.push(x);
         return _ok(W, [x.id], []);
@@ -942,8 +1040,7 @@
         if (!lay) return _fail('BAD_KIND', 'There is no casing layout "' + _text(key, 30) + '".');
         var gone = {}, sel = [], notes = [], err = null;
         W.strings.forEach(function (s) { if (s.role === 'casing') gone[s.id] = 1; });
-        W.strings = W.strings.filter(function (s) { return !gone[s.id]; });
-        W.lines = (W.lines || []).filter(function (l) { return !gone[l.sid]; });
+        W.strings = W.strings.filter(function (s) { return !gone[s.id]; });     // lines on the old casing strings go, named in a note (_ok)
         lay.strings.forEach(function (c) {
             if (err) return;
             var p = L.pipeSpec(c.od_in, c.wt_ppf, c.type);
@@ -978,7 +1075,7 @@
             sel.push(mk.row.id);
         });
         if (err) return err;
-        _tidy(s, notes, sel, o);
+        _tidyW(w.W, s, notes, sel, o);
         var seen = false;
         return _ok(w.W, sel, notes.filter(function (x) { if (x.code !== 'NOMINAL_LEN') return x.code !== 'SPLIT'; if (seen) return false; seen = true; return true; }));
     }
@@ -999,15 +1096,29 @@
             if (ev) document.dispatchEvent(ev);
         } catch (e) { /* no document (the smoke stub) */ }
     }
+    function _cut(n) { for (var i = 0; i < n.fixes.length; i++) if (n.fixes[i].code === 'TOO_BIG') return n.fixes[i]; return null; }
+    // a record that normalize would have to cut (a list above its limit) is not handed out: the page shows it as unreadable and the
+    // stored text stays as it is (review B1, D-m)
     function read() {
         var x = _parse(_raw());
-        return (x && x.v === 1 && Array.isArray(x.strings)) ? normalize(x).M : null;
+        if (!(x && x.v === 1 && Array.isArray(x.strings))) return null;
+        var n = normalize(x);
+        return _cut(n) ? null : n.M;
     }
+    // write(M, {reason}) stores the normal form of M; write(null, {reason}) removes the record; write(null, {reason, raw:<text>}) puts back,
+    // exactly, a text this key held before (the page's Undo after a record it could not read was replaced; review m9)
     function write(M, o) {
         o = o || {};
         var cur = _parse(_raw());
         if (cur && _fin(cur.v) && cur.v > 1) return _fail('LOCKED', 'This schematic was saved by a newer version of the app and is not overwritten here.');
-        var ok = false;
+        var ok = false, txt, bytes;
+        if (M === null && typeof o.raw === 'string' && o.raw !== '') {
+            if (o.raw.length > CAP_BYTES) return _fail('TOO_BIG', 'The earlier record is larger than the limit of ' + (CAP_BYTES / 1000) + ' kB: nothing was saved.');
+            try { ok = typeof G.WTS_lsSet === 'function' && G.WTS_lsSet(KEY, o.raw) !== false; } catch (e0) { ok = false; }
+            if (!ok) return _fail('STORAGE', 'The schematic could not be saved on this device (storage is full or not available).');
+            _emit(o.reason);
+            return { ok: true, bytes: o.raw.length };
+        }
         if (M === null) {
             try { ok = typeof G.WTS_lsRemove === 'function' && G.WTS_lsRemove(KEY) !== false; } catch (e) { ok = false; }
             if (!ok) return _fail('STORAGE', 'The schematic could not be removed on this device.');
@@ -1015,7 +1126,9 @@
             return { ok: true, bytes: 0 };
         }
         if (!_isObj(M) || M.v !== 1 || !Array.isArray(M.strings)) return _fail('BAD_KIND', 'This is not a schematic model: nothing was saved.');
-        var txt = JSON.stringify(normalize(M).M), bytes = txt.length;
+        var n = normalize(M), big = _cut(n);
+        if (big) return _fail('TOO_BIG', big.text + ' Nothing was saved.');
+        txt = JSON.stringify(n.M); bytes = txt.length;
         if (bytes > CAP_BYTES) return _fail('TOO_BIG', 'The schematic is ' + Math.round(bytes / 1000) + ' kB and the limit is ' + (CAP_BYTES / 1000) + ' kB: nothing was saved. Remove kept revisions or rows.');
         try { ok = typeof G.WTS_lsSet === 'function' && G.WTS_lsSet(KEY, txt) !== false; } catch (e2) { ok = false; }
         if (!ok) return _fail('STORAGE', 'The schematic could not be saved on this device (storage is full or not available).');
