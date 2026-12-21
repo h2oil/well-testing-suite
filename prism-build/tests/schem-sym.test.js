@@ -1,16 +1,17 @@
 // Release 6.0 lane L3b — the symbol set of the Well Schematic Builder (docs/WELL-SCHEMATIC-PLAN.md section 6 and section 14 "L3b").
 //
-// Pure-engine tests: the symbol source files are loaded into a bare vm context (no app, no DOM); the second file
-// (49-calc-schem-sym2.js) is loaded too when it is on disk, so every registered key is checked, whoever registered it.
-// What the contract says holds for every key (SY2, SY3, SY5 reach, SY6, SY7, SY8, SY9, SY15 and the house rules of SY12); what only
-// this lane promises is checked for its 69 keys alone: the frozen primitive names (this file on its own — the second file may add
-// names), not wide, the bore colour, the listed states, a sealing key listing 'unset', and the layout of this file.
+// Pure-engine tests: the two symbol source files (49-calc-schem-sym.js with 69 keys, 49-calc-schem-sym2.js with 33) are loaded into a
+// bare vm context (no app, no DOM), so every registered key is checked, whoever registered it. What the contract says holds for every
+// key (SY2, SY3, SY5 reach, SY6, SY7, SY8, SY9, SY15 and the house rules of SY12); what each file promises is checked for its own keys:
+// part 1's frozen primitive names (that file on its own — part 2 adds names), the 102 keys in the frozen order, wide only for the four
+// surface keys, the bore colour, the listed states, a sealing key listing 'unset', and the layout of both files.
 // Nothing here compares a drawing with a stored picture: the checks are the contract of a fragment, read from its own text.
-//   SY1  load: a bare context (no console, no window), window = the context, and a namespace another file filled first — the 69 keys of
-//        this lane are registered in all three, nothing else of the namespace is replaced, symbol / SYMBOL_KEYS are never defined here,
-//        and the exported primitive names are the frozen list.
+//   SY1  load: a bare context (no console, no window), window = the context, and a namespace another file filled first — the 102 keys
+//        are registered in all three (in the frozen order), nothing else of the namespace is replaced, symbol / SYMBOL_KEYS are never
+//        defined here, part 1 exports the frozen primitive names and part 2 adds its own without replacing one; part 2 loads alone (a
+//        plain body inside the box, never '' or a throw), before part 1 (it reads the primitives when it draws) and after it.
 //   SY2  symbolInfo: minH a sensible number, seals / wide booleans, sym 'mirror' | 'asym', optional states / end from the known words;
-//        none of this lane's keys is wide.
+//        only the four surface keys are wide.
 //   SY3  the valid matrix (9 boxes × 7 states × 3 variants per key; one box is a wide pipe in a short band): a non-empty string without NaN / undefined / Infinity, only the six
 //        allowed elements and the allowed attributes, numbers with at most 2 decimals, every coordinate of every element inside
 //        [cx − rc, cx + rc] × [y0, y1] (3.2 × rc for wide keys), no id without the uid prefix, deterministic, and NO rescue: the clamp,
@@ -38,6 +39,11 @@
 //        palette colours only — the contract the second symbol file builds on.
 //   SY15 seeded fuzz: 15,000 random valid boxes (any radii with rc > ro > ri >= 0, heights from minH to 30 × minH, states, entered radii,
 //        options, stroke widths) — every fragment well-formed, inside its box, without a rescue.
+//   SY16 part 2's primitives (ellipse, wheel, valveV, valveH, dots, teeth, neck, jag, joint): inside their box at four sizes, palette
+//        colours only, no rescue, and '' without part 1.
+//   SY17 part 2's own promises: surface keys stand on y1 at their natural height with the bore open to y1, the side and the number of
+//        wellhead sections, the drill-pipe joints, the states of the valves and the reamer, and the look-alike families (tubulars, plain
+//        subs, wireline bars, ball-valve tools, fishing bowls) draw different fragments in one common box.
 'use strict';
 
 const fs = require('fs');
@@ -52,11 +58,19 @@ const KEYS69 = ['pipe', 'pup', 'coupling', 'xover', 'blast', 'flowcpl', 'perfpup
   'expjoint', 'onoff', 'latch', 'nipple', 'nipple_nogo', 'plug', 'standing', 'checkv', 'shearout', 'sssv', 'sssv_wr', 'asv', 'injv', 'sleeve', 'icv', 'icd',
   'choke_dh', 'circsub', 'spm', 'glm', 'cim', 'esp_pump', 'esp_intake', 'esp_seal', 'esp_motor', 'esp_sensor', 'ytool', 'rodpump', 'rods', 'pcp', 'jetpump',
   'plunger', 'gasanchor', 'gauge', 'carrier', 'flowmeter', 'screen', 'screen_mesh', 'fracsleeve', 'toevalve', 'centralizer', 'dvtool', 'patch'];
+// part 2's keys in the frozen order of the plan (SYMBOL_KEYS of the drawing core = KEYS69 then KEYS33)
+const KEYS33 = ['tree', 'wellhead', 'flowhead', 'bop', 'sstt', 'lubricator', 'tester', 'safetyjoint', 'jar', 'tcpgun', 'firinghead', 'shock', 'debris', 'marker',
+  'collars', 'bit', 'motor', 'mwd', 'stab', 'dp', 'hwdp', 'reamer', 'ct', 'nozzle', 'ropesocket', 'stem', 'overshot', 'spear', 'junkbasket', 'magnet', 'mill', 'fish',
+  'washpipe'];
+const KEYS = KEYS69.concat(KEYS33);
+const SURF = ['tree', 'wellhead', 'flowhead', 'bop'];
+// the primitives part 2 adds (under new names)
+const PRIM2 = ['dots', 'ellipse', 'jag', 'joint', 'neck', 'teeth', 'valveH', 'valveV', 'wheel'];
 const STATES = ['', 'open', 'closed', 'set', 'unset', 'live', 'dummy'];
 const PAL_KEYS = ['steel', 'steelEdge', 'tool', 'toolEdge', 'rubber', 'ring', 'slip', 'bore', 'ink', 'accent', 'line', 'hatch', 'warn'];
 const SENTINEL = {}; PAL_KEYS.forEach((k, i) => { SENTINEL[k] = '#0a0b' + (10 + i).toString(16).padStart(2, '0'); });
-// keys of this lane that close the bore by nature (no bore colour needed)
-const NO_BORE = { bridgeplug: 1, whipstock: 1, esp_sensor: 1 };
+// keys that close the bore by nature (no bore colour needed)
+const NO_BORE = { bridgeplug: 1, whipstock: 1, esp_sensor: 1, stem: 1 };
 // the frozen names of the shared primitives (49-calc-schem-sym2.js builds on them)
 const PRIM = ['BG', 'KEYS', 'PAL', 'STATES', 'arrow', 'ball', 'ballv', 'band', 'body', 'bor', 'bore', 'capsule', 'circle', 'clamp', 'col', 'collapsed', 'ctl', 'ctx',
   'diag', 'element', 'espBody', 'flapper', 'floatValve', 'hatch', 'hatchInto', 'holes', 'innerSleeve', 'jacket', 'lerp', 'line', 'mesh', 'mirror', 'n',
@@ -182,14 +196,17 @@ function limOf(D, k, g) { return (info(D, k).wide ? 3.2 : 1) * g.rc; }
 
 module.exports = [
   {
-    name: 'SY1 load: bare context, window context and a namespace filled first; the 69 keys; the frozen primitive names',
+    name: 'SY1 load: bare context, window context, a namespace filled first, either file alone and both orders; 102 keys; primitive names',
     wp: WP, opts: false,
     run(app, assert) {
       // (a) nothing but the language: no console, no window
+      assert.deepStrictEqual(FILES, ['49-calc-schem-sym.js', '49-calc-schem-sym2.js'], 'both symbol files are on disk');
       const a = load({});
       const D = a.WTS_schem_draw;
       assert.ok(D && typeof D.symbols === 'object' && typeof D.symbolInfo === 'object' && typeof D.prim === 'object', 'namespace made in a bare context');
-      KEYS69.forEach((k) => { assert.strictEqual(typeof D.symbols[k], 'function', 'symbol ' + k); assert.ok(D.symbolInfo[k], 'info ' + k); });
+      KEYS.forEach((k) => { assert.strictEqual(typeof D.symbols[k], 'function', 'symbol ' + k); assert.ok(D.symbolInfo[k], 'info ' + k); });
+      assert.strictEqual(new Set(KEYS).size, 102, 'the frozen list has 102 keys');
+      assert.deepStrictEqual(Object.keys(D.symbols), KEYS, 'registered in the frozen order (the gallery follows it when the drawing core is absent)');
       assert.strictEqual(typeof D.gallery, 'function', 'gallery');
       assert.strictEqual(D.symbol, undefined, 'symbol() belongs to the drawing core'); assert.strictEqual(D.SYMBOL_KEYS, undefined, 'SYMBOL_KEYS belongs to the drawing core');
       const alone = load({}, FILES.slice(0, 1)).WTS_schem_draw;          // this lane's file without the second one
@@ -199,8 +216,8 @@ module.exports = [
       assert.deepStrictEqual(Array.from(D.prim.KEYS), PAL_KEYS, 'palette keys'); assert.deepStrictEqual(Array.from(D.prim.STATES), STATES.slice(1), 'state words');
       // (b) window = the context, with a console that records
       const lines = [], b = load((() => { const c = { console: { log: (s) => lines.push(String(s)), error: (s) => lines.push('ERR ' + s), warn() {} } }; c.window = c; return c; })());
-      assert.ok(b.window.WTS_schem_draw === b.WTS_schem_draw && Object.keys(b.WTS_schem_draw.symbols).length >= 69, 'registered on window');
-      assert.ok(lines.length >= 1 && lines.every((s) => !/^ERR|FAILED/.test(s)), 'self-test lines: ' + lines.join(' | '));
+      assert.ok(b.window.WTS_schem_draw === b.WTS_schem_draw && Object.keys(b.WTS_schem_draw.symbols).length === 102, 'registered on window');
+      assert.ok(lines.length === 2 && lines.every((s) => !/^ERR|FAILED/.test(s)), 'self-test lines of both files: ' + lines.join(' | '));
       // (c) the drawing core loaded first: its members stay, its symbols of the same key are replaced, others are kept
       const stub = () => 'STUB', core = { SYMBOL_KEYS: ['generic', 'pipe', 'zzz'], symbol: stub, svg: stub, symbols: { pipe: stub, generic: stub, zzz: stub }, symbolInfo: { zzz: { minH: 9 } } };
       const c = load({ WTS_schem_draw: core });
@@ -208,9 +225,39 @@ module.exports = [
       assert.ok(core.symbol === stub && core.svg === stub && core.SYMBOL_KEYS.length === 3, 'core members untouched');
       assert.ok(core.symbols.zzz === stub && core.symbolInfo.zzz.minH === 9, 'a key of another file is kept');
       assert.ok(core.symbols.pipe !== stub && core.symbols.generic !== stub && core.symbols.pipe({ cx: 0, y0: 0, y1: 10, ro: 6, ri: 4, rc: 18 }) !== 'STUB', 'this lane provides its keys unconditionally');
-      // a broken container is repaired rather than trusted
+      assert.ok(KEYS33.every((k) => typeof core.symbols[k] === 'function'), 'part 2 registers into the same object');
+      // a broken container is repaired rather than trusted, whichever file comes first
       const d = load({ WTS_schem_draw: { symbols: 5, symbolInfo: null, prim: 'x' } });
-      assert.strictEqual(typeof d.WTS_schem_draw.symbols.packer, 'function');
+      assert.strictEqual(typeof d.WTS_schem_draw.symbols.packer, 'function'); assert.strictEqual(typeof d.WTS_schem_draw.symbols.tree, 'function');
+      const d2 = load({ WTS_schem_draw: { symbols: 5, symbolInfo: null, prim: 'x' } }, FILES.slice(1));
+      assert.ok(typeof d2.WTS_schem_draw.symbols.jar === 'function' && typeof d2.WTS_schem_draw.prim.valveV === 'function', 'part 2 alone repairs the container too');
+      // (e) part 2 alone: its 33 keys and its own primitive names, each symbol a plain body inside its box, never '' or a throw
+      const e = load({}, FILES.slice(1)).WTS_schem_draw;
+      assert.deepStrictEqual(Object.keys(e.symbols), KEYS33, 'part 2 registers its 33 keys and nothing else');
+      assert.deepStrictEqual(Object.keys(e.prim).sort(), PRIM2, 'part 2 adds only its own primitive names');
+      const hostile = [null, 7, { cx: NaN, y0: 5, y1: 1 }, { cx: 10, y0: 0, y1: 0, ro: 6, ri: 4, rc: 18 }, { cx: 100.337, y0: 10.004, y1: 90.006, ro: 12, ri: 9, rc: 34, theme: 'paper' }];
+      KEYS33.forEach((k) => {
+        hostile.forEach((g, i) => {
+          let s; try { s = e.symbols[k](g); } catch (err) { assert.fail(k + ' alone threw: ' + err.message); }
+          const R = read(s);
+          assert.strictEqual(R.err.length, 0, k + ' alone #' + i + ': ' + R.err.join('; '));
+          if (g && typeof g === 'object' && g.ro) assert.deepStrictEqual(inBox(R, { cx: g.cx, y0: Math.min(g.y0, g.y1), y1: Math.max(g.y0, g.y1), lim: g.rc }, 0.011), [], k + ' alone #' + i + ': inside the box');
+        });
+        assert.strictEqual(e.prim.valveV({}, 0, 10, 5, 6, 2, 1, 9), '', 'a part 2 primitive without part 1 draws nothing');
+      });
+      // (f) part 2 first, then part 1: part 2 draws with part 1's primitives once they are there
+      const f2 = load({}, FILES.slice().reverse()).WTS_schem_draw;
+      assert.deepStrictEqual(Object.keys(f2.symbols).slice(0, 33), KEYS33, 'part 2 first');
+      KEYS33.forEach((k) => {
+        const g = { cx: 100, y0: 0, y1: 2 * f2.symbolInfo[k].minH, ro: 12, ri: 9, rc: 34 };
+        assert.strictEqual(f2.symbols[k](g), D.symbols[k](g), k + ': the same drawing whichever file loads first');
+        assert.notStrictEqual(f2.symbols[k](g), e.symbols[k](g), k + ': more than the plain body once part 1 is there');
+      });
+      assert.deepStrictEqual(Object.keys(f2.prim).sort(), PRIM.concat(PRIM2).sort(), 'both name lists, nothing else');
+      // (g) part 2 never replaces one of part 1's primitives
+      const g1 = load({}, FILES.slice(0, 1)), before = Object.assign({}, g1.WTS_schem_draw.prim);
+      vm.runInContext(fs.readFileSync(path.join(DIR, FILES[1]), 'utf8'), g1, { filename: FILES[1] });
+      PRIM.forEach((n) => assert.ok(g1.WTS_schem_draw.prim[n] === before[n], 'prim.' + n + ' is the same object after part 2 loads'));
     }
   },
   {
@@ -218,7 +265,7 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const D = draw(), keys = Object.keys(D.symbols);
-      assert.ok(keys.length >= 69);
+      assert.strictEqual(keys.length, 102);
       keys.forEach((k) => {
         const f = D.symbolInfo[k];
         assert.ok(f && typeof f === 'object', k + ': info');
@@ -228,7 +275,12 @@ module.exports = [
         if (f.states !== undefined) { assert.ok(Array.isArray(f.states) && f.states.length >= 1 && f.states.every((s) => STATES.indexOf(s) > 0), k + ': states ' + f.states); assert.strictEqual(new Set(f.states).size, f.states.length, k + ': states unique'); }
         if (f.end !== undefined) assert.ok(['bot', 'top', 'both'].indexOf(f.end) !== -1, k + ': end');
       });
-      KEYS69.forEach((k) => assert.strictEqual(D.symbolInfo[k].wide, false, k + ' is not surface equipment'));
+      KEYS.forEach((k) => assert.strictEqual(D.symbolInfo[k].wide, SURF.indexOf(k) !== -1, k + (SURF.indexOf(k) !== -1 ? ' is surface equipment' : ' is not surface equipment')));
+      KEYS33.forEach((k) => assert.strictEqual(D.symbolInfo[k].seals, false, k + ': no key of part 2 reaches the wall'));
+      const ends = { tree: 'top', flowhead: 'top', ropesocket: 'top', bit: 'bot', nozzle: 'bot', overshot: 'bot', spear: 'bot', junkbasket: 'bot', magnet: 'bot', mill: 'bot', washpipe: 'bot', fish: 'both' };
+      KEYS33.forEach((k) => assert.strictEqual(D.symbolInfo[k].end, ends[k], k + ': end flag'));
+      const sts = { tree: ['open', 'closed'], flowhead: ['open', 'closed'], bop: ['open', 'closed'], sstt: ['open', 'closed'], lubricator: ['open', 'closed'], tester: ['closed', 'open'], reamer: ['open', 'closed'] };
+      KEYS33.forEach((k) => assert.deepStrictEqual(D.symbolInfo[k].states ? Array.from(D.symbolInfo[k].states) : undefined, sts[k], k + ': states'));
       // what the lane promises for the keys an engineer looks for first
       ['packer', 'packer_ret', 'packer_dual', 'packer_swell', 'packer_inf', 'bridgeplug', 'retainer', 'hanger_liner', 'hanger_tbg'].forEach((k) => assert.strictEqual(D.symbolInfo[k].seals, true, k + ' seals'));
       ['pipe', 'pup', 'nipple', 'sssv', 'sleeve', 'spm', 'screen', 'gauge', 'esp_pump'].forEach((k) => assert.strictEqual(D.symbolInfo[k].seals, false, k + ' does not reach the wall'));
@@ -276,7 +328,7 @@ module.exports = [
         for (const st of STATES) {
           const R = read(D.symbols[k](gOf(Object.assign({ h }, b), { state: st, pal: SENTINEL })));
           for (const c of R.colours) if (!allowed.has(c)) fails.push(k + ' "' + st + '": colour outside the palette: ' + c);
-          if (!NO_BORE[k] && KEYS69.indexOf(k) !== -1 && !R.colours.has(SENTINEL.bore)) fails.push(k + ' "' + st + '": the bore colour is missing');
+          if (!NO_BORE[k] && KEYS.indexOf(k) !== -1 && !R.colours.has(SENTINEL.bore)) fails.push(k + ' "' + st + '": the bore colour is missing');
         }
         // fallback palettes
         const dark = read(D.symbols[k](gOf(Object.assign({ h }, b), { theme: 'dark' }))), paper = read(D.symbols[k](gOf(Object.assign({ h }, b), { theme: 'paper' })));
@@ -349,7 +401,8 @@ module.exports = [
         }
       }
       assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
-      ['whipstock', 'spm', 'glm', 'cim', 'gauge', 'ytool', 'packer_dual', 'packer_inf', 'flowmeter', 'sssv', 'sssv_wr', 'icv', 'esp_motor', 'asv'].forEach((k) => assert.strictEqual(D.symbolInfo[k].sym, 'asym', k));
+      ['whipstock', 'spm', 'glm', 'cim', 'gauge', 'ytool', 'packer_dual', 'packer_inf', 'flowmeter', 'sssv', 'sssv_wr', 'icv', 'esp_motor', 'asv', 'tree', 'flowhead', 'sstt', 'lubricator'].forEach((k) => assert.strictEqual(D.symbolInfo[k].sym, 'asym', k));
+      KEYS33.forEach((k) => { if (['tree', 'flowhead', 'sstt', 'lubricator'].indexOf(k) === -1) assert.strictEqual(D.symbolInfo[k].sym, 'mirror', k); });
     }
   },
   {
@@ -365,13 +418,13 @@ module.exports = [
           const listed = f.states || [];
           for (const st of STATES.slice(1)) {
             const s = D.symbols[k](gOf(b, { state: st }));
-            if (KEYS69.indexOf(k) !== -1 && listed.indexOf(st) === -1 && s !== base) fails.push(k + ' / ' + b.n + ': reacts to the unlisted state ' + st);
+            if (KEYS.indexOf(k) !== -1 && listed.indexOf(st) === -1 && s !== base) fails.push(k + ' / ' + b.n + ': reacts to the unlisted state ' + st);
           }
           if (listed.length > 1) {
             const seen = new Set(listed.map((st) => D.symbols[k](gOf(b, { state: st }))));
             if (seen.size !== listed.length) fails.push(k + ' / ' + b.n + ': listed states draw the same fragment');
           }
-          if (listed.length === 1 && KEYS69.indexOf(k) !== -1 && D.symbols[k](gOf(b, { state: listed[0] })) !== base) fails.push(k + ': its only state is not the default');
+          if (listed.length && KEYS.indexOf(k) !== -1 && ['sssv', 'sssv_wr'].indexOf(k) === -1 && D.symbols[k](gOf(b, { state: listed[0] })) !== base) fails.push(k + ': its first state is not what the empty state draws');
           if (D.symbols[k](gOf(b, { state: 'nonsense' })) !== base || D.symbols[k](gOf(b, { state: 7 })) !== base) fails.push(k + ': an unknown state word is not ignored');
         }
       }
@@ -428,7 +481,7 @@ module.exports = [
       // the repaired context keeps rc > ro > ri >= 0 and y1 >= y0 whatever comes in
       hostile.forEach((g, i) => { const c = P.ctx(g, {}); assert.ok(c.rc > c.ro && c.ro > c.ri && c.ri >= 0 && c.y1 >= c.y0 && isFinite(c.cx + c.y0 + c.y1 + c.rc + c.sw) && c.sw > 0, 'ctx #' + i); });
       // far below minH a symbol is body and bore only: at most three elements, and still the right reach
-      KEYS69.forEach((k) => {
+      KEYS.forEach((k) => {
         const f = info(D, k), g = Object.assign({}, base, { y1: base.y0 + f.minH * 0.2 }), R = read(D.symbols[k](g)), e = extent(R);
         assert.ok(R.err.length === 0 && R.els.length <= 4, k + ': collapsed form has ' + R.els.length + ' elements');
         if (f.seals) assert.ok(Math.max(g.cx - e.x0, e.x1 - g.cx) >= g.rc - 0.011, k + ': collapsed form still reaches the wall');
@@ -484,9 +537,9 @@ module.exports = [
       // every other key meets the pipe above and below at the pipe radius (wall edge on ro), unless the string ends at it
       Object.keys(D.symbols).forEach((k) => {
         const f = D.symbolInfo[k], s = D.symbols[k](Object.assign({}, b, { y1: b.y0 + Math.max(60, 2 * f.minH) })), R = read(s), yb = b.y0 + Math.max(60, 2 * f.minH);
-        if (KEYS69.indexOf(k) === -1) return;
+        if (KEYS.indexOf(k) === -1 || f.wide) return;            // surface keys stand on y1 (SY17)
         const has = (y) => R.els.some((e) => e.pts.some((p) => Math.abs(p[1] - y) < 1e-9 && Math.abs(Math.abs(p[0] - b.cx) - b.ro) < 0.011));
-        if (f.end !== 'top' && f.end !== 'both') assert.ok(has(b.y0), k + ': a wall edge at the pipe radius on the top edge');
+        if (f.end !== 'top' && f.end !== 'both' && k !== 'stem') assert.ok(has(b.y0), k + ': a wall edge at the pipe radius on the top edge');      // a stem starts with its fishing neck
         if (f.end !== 'bot' && f.end !== 'both') assert.ok(has(yb), k + ': a wall edge at the pipe radius on the bottom edge');
       });
       const bell = D.symbols.guide(b), mule = D.symbols.guide(Object.assign({}, b, { opts: { style: 'mule' } })), eb = extent(read(bell)), em = extent(read(mule));
@@ -730,6 +783,98 @@ module.exports = [
     }
   },
   {
+    name: 'SY16 part 2 primitives: inside their box at four sizes, palette colours only, no rescue',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), P = D.prim, d = P.diag, fails = [], allowed = new Set(Object.values(SENTINEL).concat(['none']));
+      const sizes = [{ ro: 6, ri: 4.3, rc: 18, h: 40 }, { ro: 12, ri: 9, rc: 34, h: 80 }, { ro: 30, ri: 23, rc: 90, h: 400 }, { ro: 12, ri: 9, rc: 13, h: 60 }];
+      sizes.forEach((z, zi) => {
+        const g = { cx: 200.5, y0: 30.25, y1: 30.25 + z.h, ro: z.ro, ri: z.ri, rc: z.rc, pal: SENTINEL }, c = P.ctx(g), cx = c.cx, a = c.y0 + z.h * 0.2, b = c.y1 - z.h * 0.2, ym = (a + b) / 2, R = P.rad(c, 0.26, 1.5, 0.45);
+        const draws = {
+          ellipse: () => P.ellipse(c, cx, ym, c.ro, z.h * 0.2, 'ring', 'ink', c.th), wheel: () => P.wheel(c, cx + c.ro * 0.5, ym, 1.5, z.h * 0.2),
+          valveV: () => P.valveV(c, a, b, R, Math.min(R * 1.1, c.rc * 0.98), c.ri, 1, c.rc * 0.95), valveVShut: () => P.valveV(c, a, b, R, Math.min(R * 1.1, c.rc * 0.98), c.ri, -1, c.rc * 0.95, { closed: true }),
+          valveVAct: () => P.valveV(c, a, b, R * 0.9, R, c.ri * 0.7, 1, c.rc * 0.95, { act: true }),
+          valveH: () => P.valveH(c, cx - c.rc * 0.9, cx + c.rc * 0.9, ym + z.h * 0.1, z.h * 0.12, z.h * 0.14, z.h * 0.06, -1, a),
+          valveHAct: () => P.valveH(c, cx + c.rc * 0.9, cx - c.rc * 0.9, ym - z.h * 0.1, z.h * 0.12, z.h * 0.14, z.h * 0.06, 1, b, { act: true, closed: true }),
+          dots: () => P.dots(c, cx - c.rc, cx + c.rc, a, b, 1.2), dotsThin: () => P.dots(c, cx + c.ro, cx + c.ro + 0.4, a, b),
+          teethDn: () => P.teeth(c, cx - c.rc, cx + c.rc, ym, z.h * 0.1, 1), teethUp: () => P.teeth(c, cx + c.ro, cx - c.ro, ym, z.h * 0.1, -1, { fill: 'accent', stroke: 'ink', n: 3 }),
+          neck: () => P.neck(c, a, b, c.ro, c.ro * 0.6), neckFill: () => P.neck(c, c.y0, ym, c.ro * 0.9, c.ro * 0.4, 'tool'),
+          jag: () => P.jag(c, c.ri, c.ro, ym, z.h * 0.08, 1, 3), jagLeft: () => P.jag(c, c.ro, c.ri, ym, z.h * 0.04, -1, 5),
+          joint: () => P.joint(c, ym, c.ro + (c.rc - c.ro) * 0.3, c.ri * 0.8, z.h * 0.1, 'tj'), pad: () => P.joint(c, ym, c.ro + (c.rc - c.ro) * 0.25, c.ri, z.h * 0.1, 'pad')
+        };
+        Object.keys(draws).forEach((name) => {
+          const before = snap(d); let s2;
+          try { s2 = draws[name](); } catch (e) { fails.push(name + ' #' + zi + ': threw ' + e.message); return; }
+          if (typeof s2 !== 'string' || !s2) { fails.push(name + ' #' + zi + ': drew nothing'); return; }
+          const R2 = read(s2);
+          if (R2.err.length) fails.push(name + ' #' + zi + ': ' + R2.err.slice(0, 2).join('; '));
+          const out = R2.err.length ? [] : inBox(R2, { cx: c.cx, y0: c.y0, y1: c.y1, lim: c.rc }, 1e-9);
+          if (out.length) fails.push(name + ' #' + zi + ': ' + out.join('; '));
+          for (const col of R2.colours) if (!allowed.has(col)) fails.push(name + ' #' + zi + ': colour ' + col);
+          if (snap(d) !== before) fails.push(name + ' #' + zi + ': rescued');
+          if (draws[name]() !== s2) fails.push(name + ' #' + zi + ': not deterministic');
+        });
+        if (zi === 0) PRIM2.forEach((n) => { if (!new RegExp('\\b' + n).test(Object.keys(draws).join(' '))) fails.push('part 2 primitive without a drawing check: ' + n); });
+      });
+      assert.strictEqual(fails.length, 0, fails.slice(0, 12).join('\n  '));
+      // a closed gate crosses the bore, an open one stays in its bonnet
+      const c = P.ctx({ cx: 100, y0: 0, y1: 40, ro: 12, ri: 9, rc: 34, pal: SENTINEL });
+      const gate = (o) => extent({ els: read(P.valveV(c, 10, 30, 16, 18, 6, 1, 30, o)).els.filter((e) => e.a.fill === SENTINEL.steel && e.a.stroke === SENTINEL.ink) });
+      assert.ok(gate({ closed: true }).x0 < 100 - 6 && gate({}).x0 > 100 + 6, 'gate across the bore when closed, beside it when open');
+    }
+  },
+  {
+    name: 'SY17 part 2 promises: surface keys on y1, wellhead sections, drill-pipe joints, states, look-alike families',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const D = draw(), P = D.prim, fails = [];
+      // surface keys stand on y1 at their natural height: the same drawing in any band taller than that; the bore is open down to y1
+      SURF.forEach((k) => {
+        const f = info(D, k);
+        [{ ro: 6, ri: 4.3, rc: 18 }, { ro: 12, ri: 9, rc: 34 }, { ro: 9, ri: 6.6, rc: 27 }].forEach((z) => {
+          const tall = D.symbols[k]({ cx: 300, y0: 0, y1: 3000, ro: z.ro, ri: z.ri, rc: z.rc }), taller = D.symbols[k]({ cx: 300, y0: -4000, y1: 3000, ro: z.ro, ri: z.ri, rc: z.rc });
+          if (tall !== taller) fails.push(k + ' ro ' + z.ro + ': the drawing moves with the top of a tall band');
+          const R = read(D.symbols[k]({ cx: 300, y0: 0, y1: 3000, ro: z.ro, ri: z.ri, rc: z.rc, pal: SENTINEL })), e = extent(R);
+          if (Math.abs(e.y1 - 3000) > 1e-9) fails.push(k + ': does not stand on y1');
+          if (!(e.y0 > 3000 - 1.36 * f.minH * Math.max(1, z.ro / 6) - 0.01)) fails.push(k + ' ro ' + z.ro + ': taller than its natural height (' + (3000 - e.y0) + ')');
+          if (!(Math.max(300 - e.x0, e.x1 - 300) > z.rc)) fails.push(k + ' ro ' + z.ro + ': no wider than rc');
+          const bore = R.els.filter((x) => x.a.fill === SENTINEL.bore && x.pts.some((p) => Math.abs(p[1] - 3000) < 1e-9 && Math.abs(Math.abs(p[0] - 300) - Math.min(z.ri, z.ro * 0.78)) < 0.011));
+          if (!bore.length) fails.push(k + ' ro ' + z.ro + ': the bore is not open down to y1');
+        });
+      });
+      // the wellhead draws opts.heads flanged sections (1 … 6, default 2)
+      const wh = (n) => D.symbols.wellhead({ cx: 200, y0: 0, y1: 300, ro: 12, ri: 9, rc: 34, pal: SENTINEL, opts: n === undefined ? {} : { heads: n } });
+      const bowls = (s2) => (read(s2).els.filter((x) => x.a.fill === SENTINEL.slip)[0].a.d.match(/Z/g) || []).length / 2;
+      if (wh() !== wh(2) || wh('x') !== wh(2) || wh(99) !== wh(6) || wh(0) !== wh(1)) fails.push('wellhead: heads default 2, clamped to 1 … 6');
+      [1, 2, 3, 6].forEach((n) => { if (bowls(wh(n)) !== n) fails.push('wellhead: ' + n + ' sections draw ' + bowls(wh(n)) + ' hanger bowls'); });
+      // drill pipe: one joint at its smallest height, every opts.joint px in a long row; heavy-weight pipe adds a wear pad between joints
+      const joints = (k, g) => { const el = read(D.symbols[k](Object.assign({ pal: SENTINEL }, g))).els.filter((x) => x.a.fill === SENTINEL.steel && x.a.stroke === SENTINEL.steelEdge)[0]; return el ? (el.a.d.match(/Z/g) || []).length / 2 : 0; };
+      if (joints('dp', { cx: 50, y0: 0, y1: D.symbolInfo.dp.minH, ro: 6, ri: 4.3, rc: 18 }) !== 1) fails.push('dp: one tool joint at minH');
+      if (joints('dp', { cx: 50, y0: 0, y1: 200, ro: 12, ri: 9, rc: 34, opts: { joint: 40 } }) !== 4) fails.push('dp: a tool joint every 40 px');
+      if (joints('dp', { cx: 50, y0: 0, y1: 20000, ro: 12, ri: 9, rc: 34, opts: { joint: 6 } }) !== 50) fails.push('dp: the joint count is capped');
+      if (joints('hwdp', { cx: 50, y0: 0, y1: D.symbolInfo.hwdp.minH, ro: 6, ri: 4.3, rc: 18 }) !== 2) fails.push('hwdp: a joint and a wear pad at minH');
+      if (joints('hwdp', { cx: 50, y0: 0, y1: 200, ro: 12, ri: 9, rc: 34, opts: { joint: 50 } }) !== 7) fails.push('hwdp: joints at 50, 100, 150 px with pads at 25 … 175: ' + joints('hwdp', { cx: 50, y0: 0, y1: 200, ro: 12, ri: 9, rc: 34, opts: { joint: 50 } }));
+      // states: the gate of a closed tree / test tree / preventer stack crosses the bore; reamer arms out to the wall only when open
+      const b = { cx: 100, y0: 0, y1: 160, ro: 12, ri: 9, rc: 34, pal: SENTINEL };
+      ['tree', 'flowhead'].forEach((k) => { if (!(D.symbols[k](b) === D.symbols[k](Object.assign({}, b, { state: 'open' })) && D.symbols[k](b) !== D.symbols[k](Object.assign({}, b, { state: 'closed' })))) fails.push(k + ': open is the default, closed differs'); });
+      const ram = (st) => { const R = read(D.symbols.bop(Object.assign({}, b, { state: st }))); return R.els.filter((x) => x.a.fill === SENTINEL.slip).some((x) => x.pts.some((p) => Math.abs(p[0] - 100) < 0.011)); };
+      if (!ram('closed') || ram('')) fails.push('bop: the rams meet in the bore only when closed');
+      const reach = (st) => { const e = extent(read(D.symbols.reamer(Object.assign({}, b, { state: st })))); return Math.max(100 - e.x0, e.x1 - 100); };
+      if (!(reach('') > 12 + 22 * 0.85 && reach('closed') < 12 + 22 * 0.5 && reach('open') === reach(''))) fails.push('reamer: arms out to the wall when open (' + reach('') + '), in their pockets when closed (' + reach('closed') + ')');
+      if (D.symbols.tester(b) !== D.symbols.tester(Object.assign({}, b, { state: 'closed' }))) fails.push('tester: runs closed');
+      ['tester', 'lubricator', 'sstt'].forEach((k) => { if (D.symbols[k](Object.assign({}, b, { state: 'open' })) === D.symbols[k](Object.assign({}, b, { state: 'closed' }))) fails.push(k + ': open and closed draw the same'); });
+      // look-alike families draw different fragments in one common box
+      const fam = [['pipe', 'ct', 'dp', 'hwdp', 'collars', 'washpipe', 'pup', 'perfpup', 'slotted', 'blast', 'fish'], ['coupling', 'flowcpl', 'debris', 'marker', 'collar', 'firinghead', 'safetyjoint', 'pup', 'shock'],
+                   ['stem', 'ropesocket', 'plunger', 'bullplug'], ['tester', 'lubricator', 'sstt', 'circsub', 'sleeve'], ['overshot', 'washpipe', 'junkbasket', 'spear', 'magnet', 'mill', 'bit', 'nozzle', 'guide'],
+                   ['tree', 'flowhead', 'wellhead', 'bop'], ['jar', 'shock', 'expjoint', 'safetyjoint', 'motor', 'mwd', 'pcp']];
+      fam.forEach((list) => {
+        const g = { cx: 100, y0: 0, y1: 90, ro: 12, ri: 9, rc: 34 }, seen = {};
+        list.forEach((k) => { const s2 = D.symbols[k](g); if (seen[s2]) fails.push(k + ' draws the same as ' + seen[s2]); seen[s2] = k; });
+      });
+      assert.strictEqual(fails.length, 0, fails.slice(0, 14).join('\n  '));
+    }
+  },
+  {
     name: 'SY12 house rules for the symbol source files',
     wp: WP, opts: false,
     run(app, assert) {
@@ -750,11 +895,11 @@ module.exports = [
         const code = src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
         assert.ok(!/\b(setTimeout|setInterval|requestAnimationFrame|Date\b|Math\.random|document\b|localStorage|fetch\b|XMLHttpRequest)/.test(code), f + ': no timer, clock, random number, DOM, storage or network');
         assert.strictEqual((src.match(/^\/\/ === SELF-TEST ===$/gm) || []).length, 1, f + ': one self-test marker');
-        if (f !== FILES[0]) return;                                     // the layout of the second file is its own lane's business
         assert.strictEqual((src.match(/^\(function \(\) \{$/gm) || []).length, 2, f + ': the module IIFE and the self-test IIFE');
         assert.strictEqual((src.match(/^\}\)\(\);$/gm) || []).length, 2, f + ': both closed at column 0');
         assert.ok(/^    'use strict';$/m.test(src), f + ': strict mode');
-        assert.ok(src.indexOf('// === SELF-TEST ===') > src.indexOf('D.gallery = gallery'), f + ': the self-test is last');
+        assert.ok(src.indexOf('// === SELF-TEST ===') > Math.max(src.indexOf('D.gallery = gallery'), src.indexOf("expose('joint'")), f + ': the self-test is last');
+        assert.ok(!/\bkey:\s*['"]/.test(src), f + ': no literal key: text (the help test reads it as a page registration)');
       });
     }
   }
