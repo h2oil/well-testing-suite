@@ -26,6 +26,12 @@
 //        Duplicate, Delete, Move to depth; repaints patch the panel in place (focus and pressed button kept); a commit made by the blur
 //        of a press repaints when the press ends (its click, a release outside the page, a key)
 //   SP15 phone 390 px: one column, a sticky toolbar, tables scroll sideways (data-no-stack), no fixed overlay
+//   SP16 the wave-0 review: example chips in the display unit from the active string (every one runs), the command line's own class,
+//        the File menu and New pressed twice, a refused value on the note line under its field (Metric size text without "in"), no
+//        "move to depth" for a run of pipe, the full first line of a typed change as the message and no doubled full stop after Undo,
+//        Undo puts back exactly a stored text this version could not read, the report (Summary line first = Quick Report key line,
+//        formation tops, weights with two decimals, a tally block per string, placeholder lengths as numbers, Checks without a ✓,
+//        figure at most 680 px high at its own size), the iOS rule for the menu buttons
 'use strict';
 
 const fs = require('fs');
@@ -154,7 +160,8 @@ module.exports = [
       assert.ok(lab && lab.textContent.trim().length > 5, 'a visible label');
       assert.ok(app.find('#wsb_root [data-act="cmdgo"]') && /Apply/.test(app.find('#wsb_root [data-act="cmdgo"]').textContent), 'Apply button');
       assert.strictEqual(app.el('wsb_cmd_pv').getAttribute('role'), 'status', 'preview list is a status region');
-      assert.deepStrictEqual(app.findAll('#wsb_root .wsb-chip').map((x) => x.getAttribute('data-v')), plain(W.WTS_schem_cmd.EXAMPLES), 'example chips');
+      // (2026-12-21 wave-0 review: the chips are typed text in the display unit, feet with Imperial; with a string they come from it, SP16)
+      assert.deepStrictEqual(app.findAll('#wsb_root .wsb-chip').map((x) => x.getAttribute('data-v')), ['tubing 3-1/2" to 9800 ft', 'packer at 7200 ft', 'add landing nipple at 7400 ft', 'sliding sleeve at 6900 ft and 7050 ft', 'undo'], 'example chips');
       // toolbar (views, undo / redo, zoom, theme, the examples menu)
       assert.deepStrictEqual(app.findAll('#wsb_tb_views [role="tab"]').map((x) => x.getAttribute('data-v')), ['drawing', 'tally'], 'Drawing | Tally');
       ['undo', 'redo', 'zoomout', 'zoomin', 'fit'].forEach((a) => assert.ok(app.find('#wsb_tb [data-act="' + a + '"]'), a));
@@ -163,7 +170,8 @@ module.exports = [
       assert.ok(app.find('#wsb_tb_menus [data-act="new"]'), 'New');
       assert.strictEqual(app.findAll('#wsb_kpis .kpi').length, 6, 'six KPIs');
       // empty state and Notes (v3-ux: a div whose first element child is <b>Notes</b>)
-      assert.ok(app.find('#wsb_empty [data-act="sample"]') && /tubing 3-1\/2" to 3000 m/.test(app.el('wsb_empty').textContent), 'Load the example + a typed hint');
+      // (2026-12-21 wave-0 review: the typed hint is in the display unit)
+      assert.ok(app.find('#wsb_empty [data-act="sample"]') && /tubing 3-1\/2" to 9800 ft/.test(app.el('wsb_empty').textContent), 'Load the example + a typed hint');
       const notes = app.findAll('#wsb_res div').filter((d) => d.firstElementChild && d.firstElementChild.tagName === 'B' && d.firstElementChild.textContent === 'Notes');
       assert.strictEqual(notes.length, 1, 'one Notes box');
       assert.ok(notes[0].textContent.length <= 600 && /screening value/.test(notes[0].textContent), 'screening wording, ≤ 600 characters');
@@ -206,9 +214,12 @@ module.exports = [
       assert.ok(/10,400\.00 ft/.test(app.el('wsb_kpis').textContent) && /7,600\.00 ft/.test(app.el('wsb_kpis').textContent), 'KPIs: total depth, string bottom');
       const s = W.WTS_calcRegistry.schematic.status();
       assert.ok(s.state === 'result' && /5 strings, 16 rows/.test(s.text) && s.text.length <= 80 && !isNaN(Date.parse(s.at)), JSON.stringify(s));
-      assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent), ['Well schematic', 'Summary', 'Casing programme', 'String tally', 'Checks'], 'report blocks (D11)');
-      const ok = app.findAll('#wsb_res .rbox div').filter((d) => /^✓/.test(d.textContent));
-      assert.ok(ok.length === 1 && /var\(--green\)/.test(ok[0].getAttribute('style')), 'one ✓ line, green');
+      // (2026-12-21 wave-0 review WSB-M10 / WSB-M7: the tally block of each inner string carries its name; this wave has no engineering
+      // checks, so Checks holds a titled note and never a ✓ that would read as a pass)
+      assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent), ['Well schematic', 'Summary', 'Casing programme', 'String tally \u2014 Tubing', 'Checks'], 'report blocks (D11)');
+      const ok = app.findAll('#wsb_res .rbox div').filter((d) => /^[✓✗⚠]/.test(d.textContent));
+      assert.strictEqual(ok.length, 0, 'no verdict line without the checks');
+      assert.ok(app.findAll('#wsb_res .rbox div').some((d) => /^Note No engineering checks in this build/.test(d.textContent)), 'a plain note says so');
       const rr = {}; app.findAll('#wsb_res .rrow').forEach((r) => { rr[r.querySelector('.rl').textContent] = r.querySelector('.rv').textContent; });
       assert.strictEqual(rr['Total depth'], '10,400.00 ft', 'number space unit');
       assert.strictEqual(rr['Reference elevation'], '85.00 ft');
@@ -542,9 +553,10 @@ module.exports = [
       assert.strictEqual(kv['Total depth'], '10,400.00 ft'); assert.strictEqual(kv.Title, 'Example well A-1');
       const cas = sec['Casing programme'].items.filter((i) => i.type === 'table')[0];
       assert.ok(cas && cas.rows.length === 4 && /Weight \(lb\/ft\)/.test(cas.head.join('|')), 'casing programme: 4 strings');
-      const tal = sec['String tally'].items.filter((i) => i.type === 'table')[0];
-      assert.ok(tal && tal.rows.length >= 10 && tal.rows.length <= 61, 'string tally rows: ' + (tal && tal.rows.length));
-      assert.ok(sec.Checks.items.some((i) => i.type === 'note' && i.verdict && /^✓/.test(i.text)), 'a ✓ check line');
+      // (2026-12-21 wave-0 review: "String tally — <name>" per inner string; Checks is a titled note, not a verdict)
+      const tal = sec['String tally \u2014 Tubing'].items.filter((i) => i.type === 'table')[0];
+      assert.ok(tal && tal.rows.length >= 10 && tal.rows.length <= 60, 'string tally rows: ' + (tal && tal.rows.length));
+      assert.ok(sec.Checks.items.some((i) => i.type === 'note' && !i.verdict && i.title === 'Note' && /No engineering checks/.test(i.text)), 'the Checks note');
       assert.ok(m.results.some((s) => s.items.some((i) => i.type === 'note' && i.title === 'Notes')), 'Notes');
       const flat = JSON.stringify(m);
       assert.ok(!/Open checks|Type what to add|Load the example/.test(flat), 'nothing of the editor in the report');
@@ -837,6 +849,94 @@ module.exports = [
       assert.ok(/\.wsb-tw\{max-width:100%;overflow-x:auto/.test(css), 'that scrolls sideways');
       assert.strictEqual(app.findAll('#wsb_root table.wts-stack').length, 0, 'no table turned into cards');
       assert.ok(/\.wsb-draw\{overflow:auto/.test(css), 'the drawing scrolls inside its own box');
+      noErrors(app, assert);
+    },
+  },
+  {
+    name: 'SP16 the wave-0 review: chips from the active string, command line class, File menu and New twice, refusals under the field, report fixes',
+    wp: WP,
+    opts: { globals: XMLS },
+    run(app, assert) {
+      const W = app.win, S = W.WTS_schem, REPO = path.resolve(__dirname, '..', '..');
+      const chips = () => app.findAll('#wsb_root .wsb-chip').map((x) => x.getAttribute('data-v'));
+      open(app); sample(app, 'a1');
+      // the chips run on the active string, in the display unit; every one plans
+      assert.deepStrictEqual(chips(), ['packer at 5700 ft', 'add landing nipple at 6100 ft', 'sliding sleeve at 4600 ft and 4900 ft', 'move row 2 to 500 ft', 'delete row 2', 'undo'], 'Imperial A-1');
+      chips().forEach((t) => assert.strictEqual(P(app).run(t).ok, true, 'the chip "' + t + '" runs'));
+      P(app).run(''); app.flush(5);
+      assert.strictEqual(app.el('wsb_cmd').getAttribute('placeholder'), 'packer at 8200 ft');
+      W.WTS_units.setSystem('metric'); app.flush(20);
+      try {
+        sample(app, 'b2');
+        assert.deepStrictEqual(chips(), ['packer at 1900 m', 'add landing nipple at 2050 m', 'sliding sleeve at 1550 m and 1650 m', 'move row 2 to 150 m', 'delete row 2', 'undo'], 'Metric B-2');
+        chips().forEach((t) => assert.strictEqual(P(app).run(t).ok, true, 'the chip "' + t + '" runs'));
+        P(app).run(''); app.flush(5);
+        assert.strictEqual(app.el('wsb_cmd').getAttribute('placeholder'), 'packer at 2500 m');
+        // a refused size: on the page and on the note line under the field, in Metric without the inch word
+        const pk = rowOf(P(app).model(), 'packer').id;
+        P(app).select([pk]); app.flush(10);
+        const od = app.find('#wsb_side [data-k="od_in"]'); app.input(od, 'abc'); app.flush(10);
+        const note = od.closest('.wsb-f').querySelector('.wsb-f-n');
+        assert.ok(/88\.9 mm or 3-1\/2"/.test(note.textContent) && note.classList.contains('wsb-f-err') && od.getAttribute('aria-invalid') === 'true', 'the refusal under the field: ' + note.textContent);
+        assert.ok(!/\b\d+(?:[.,]\d+)?\s+in\b/.test(app.el('wsb_msg').textContent) && /88\.9 mm/.test(app.el('wsb_msg').textContent), 'and on the page, without the inch word');
+        const mv = app.find('#wsb_side [data-k="moveto"]'); app.input(mv, 'deep', { change: false }); app.key(mv, 'Enter'); app.flush(10);
+        assert.ok(/Give the depth as a number/.test(mv.closest('.wsb-f').querySelector('.wsb-f-n').textContent), 'a refused depth under its field');
+        app.input(app.find('#wsb_side [data-k="len_ft"]'), '2'); app.flush(10);
+        assert.strictEqual(app.find('#wsb_side [data-k="od_in"]').closest('.wsb-f').querySelector('.wsb-f-n').textContent, '', 'the next change clears the note');
+        assert.ok(!app.find('#wsb_side .wsb-f-err'), 'and its colour');
+      } finally { W.WTS_units.setSystem('imperial'); app.flush(20); }
+      assert.ok(/3-1\/2, 3\.5 in or 88\.9 mm/.test((() => { sample(app, 'a1'); P(app).select([rowOf(P(app).model(), 'packer').id]); app.flush(10); const od = app.find('#wsb_side [data-k="od_in"]'); app.input(od, 'abc'); app.flush(10); return app.el('wsb_msg').textContent; })()), 'Imperial size text');
+      // a run of pipe: no "move to depth" field, a hint instead
+      P(app).select([tubing(P(app).model()).rows[0].id]); app.flush(10);
+      assert.ok(!app.find('#wsb_side [data-k="moveto"]') && /not moved to a depth/.test(app.el('wsb_side').textContent), 'no move to depth for a pipe run');
+      // the command line has its own class: the selected tally row is not styled by it (review WSB-M1)
+      const css = app.el('wsb_css').textContent;
+      assert.ok(app.el('wsb_cmd_on').classList.contains('wsb-cmd-on') && /\.wsb-cmd-on\{/.test(css) && !/#wsb_root \.wsb-on\{/.test(css), 'the command line class');
+      // the typed change: the message is the full first line (the undo label may be cut); Undo adds no second full stop
+      type(app, 'delete row 4'); enter(app);
+      assert.ok(/^Delete row 4 \(Sliding sleeve\) of Tubing; the rows below move up\./.test(app.el('wsb_msg').textContent), 'the full first line: ' + app.el('wsb_msg').textContent);
+      P(app).undo(); app.flush(10);
+      assert.ok(!/\.\.|\u2026\./.test(app.el('wsb_msg').textContent) && /^Undone: /.test(app.el('wsb_msg').textContent), 'no doubled full stop: ' + app.el('wsb_msg').textContent);
+      // the File menu; New asks for a second press, any other click takes the question back; the second press clears, Undo brings it back
+      assert.strictEqual(app.find('#wsb_tb_menus [data-wsb-menu="file"] > summary').textContent, 'File');
+      const t0 = stored(app), nw = () => app.find('#wsb_tb_menus [data-act="new"]');
+      app.click(nw()); app.flush(10);
+      assert.ok(stored(app) === t0 && /Press again/.test(nw().textContent), 'the first press asks');
+      app.click(app.find('#wsb_tb [data-act="zoomin"]')); app.flush(10);
+      assert.ok(/^New/.test(nw().textContent), 'another click takes the question back');
+      app.click(nw()); app.click(nw()); app.flush(10);
+      assert.strictEqual(stored(app), null, 'the second press clears');
+      P(app).undo(); app.flush(10);
+      assert.strictEqual(stored(app), t0, 'Undo brings it back');
+      // Undo puts back exactly a stored text this version could not read (review m9)
+      const odd = '{"v":1,"strings":"not a list","kept":"<b>as it was</b>"}';
+      W.WTS_lsSet(KEY, odd); app.flush(5);
+      sample(app, 'a1');
+      assert.ok(stored(app) !== odd && P(app).undo() === true, 'replaced, then undone'); app.flush(10);
+      assert.strictEqual(stored(app), odd, 'the exact earlier text');
+      sample(app, 'a1');
+      // the report: a summary line first (the Quick Report key line), formation tops, weights with two decimals, placeholder lengths as numbers
+      const m = W.collectPageReport(app.el('pgBody')), sec = {}; m.results.forEach((x) => { sec[x.title] = x; });
+      const kv = sec.Summary.items.filter((i) => i.type === 'kv');
+      assert.deepStrictEqual([kv[0].label, kv[0].value], ['Schematic', '5 strings, 16 rows, 7 tools, total depth 10,400.00 ft'], 'the summary line first');
+      assert.ok(!m.results.some((x) => x.items.some((i) => i.type === 'note' && i.verdict)), 'no verdict: the key line is the summary line');
+      assert.ok(kv.some((i) => i.label === 'Formation top: Cap shale' && i.value === '9,400.00 ft') && kv.some((i) => i.label === 'Formation top: Example sand' && i.value === '9,820.00 ft'), 'formation tops');
+      const cas = sec['Casing programme'].items.filter((i) => i.type === 'table')[0], wi = cas.head.findIndex((h) => /^Weight/.test(h));
+      assert.ok(cas.rows.every((r) => /^(\d[\d,]*\.\d\d|\u2014)$/.test(r[wi].t)), 'weights with two decimals: ' + cas.rows.map((r) => r[wi].t).join(' | '));
+      const tal = sec['String tally \u2014 Tubing'].items.filter((i) => i.type === 'table')[0], li = tal.head.findIndex((h) => /^Length/.test(h));
+      assert.ok(tal.rows.every((r) => /^\d[\d,]*\.\d\d$/.test(r[li].t)), 'every length a plain number');
+      assert.ok(tal.rows.some((r) => / \(\u2248 length\)$/.test(r[1].t)), 'a placeholder marked in the item');
+      assert.ok(!/colspan/.test(app.el('wsb_res').innerHTML), 'no spanning row in the report tables');
+      // two inner strings: two named blocks
+      const M2 = S.clone(P(app).model()), s2 = S.clone(tubing(M2)); s2.id = 's90'; s2.name = 'Short string'; s2.kind = 'short'; s2.rows = s2.rows.slice(0, 2).map((r, i) => Object.assign({}, r, { id: 'r9' + i })); M2.strings.push(s2); M2.next = 200;
+      P(app).load(M2, 'test'); app.flush(10);
+      assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent).filter((t) => /^String tally/.test(t)), ['String tally \u2014 Tubing', 'String tally \u2014 Short string']);
+      // the figure: at its own size, at most 680 px high (one PDF page with the report header)
+      ['a1', 'b2'].forEach((k) => { sample(app, k); const svg = app.find('#wsb_res .wsb-fig svg'); assert.ok(+svg.getAttribute('height') <= 680 && +svg.getAttribute('width') <= 640, k + ': ' + svg.getAttribute('width') + ' x ' + svg.getAttribute('height')); });
+      assert.ok(/\.wsb-fig svg\{display:block;margin:0 auto/.test(css) && !/\.wsb-fig svg\{[^}]*max-width/.test(css), 'the figure is not shrunk to the column');
+      // the iOS rule for the menu buttons (a summary is not a button)
+      const ios = fs.readFileSync(path.join(REPO, 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8');
+      assert.ok(/html\.ios-app #wsb_root \.wsb-menu > summary \{ min-height: 44px;/.test(ios), 'the iOS 44 pt menu rule');
       noErrors(app, assert);
     },
   },
