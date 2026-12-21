@@ -502,7 +502,7 @@
         // carrier with its tandem subs; inside, the charges along the detonating cord, each facing its scallop in the wall
         s = P.shape(c, [[c.ro, c.y0], [Rg, c.y0 + ch], [Rg, c.y1 - ch], [c.ro, c.y1]], null, 'steel', 'steelEdge', c.sw);
         s += P.rect(c, cx - c.ri, c.y0, cx + c.ri, Math.min(yt, ya), 'bore', 'none') + P.rect(c, cx - Rgi, ya, cx + Rgi, yb, 'bore', 'none');
-        pitch = cl(c.u * 3, 5, 16); ys = P.rep(ya, yb, pitch, { max: 90 }); hc = Math.min((yb - ya) / Math.max(1, ys.length) * 0.36, Rgi * 0.42);
+        pitch = cl(c.u * 3.6, 7, 18); ys = P.rep(ya, yb, pitch, { max: 90 }); hc = Math.min((yb - ya) / Math.max(1, ys.length) * 0.4, Rgi * 0.45);
         cw = cl(Rgi * 0.09, 0.4, 1.4);
         p = P.pathD(c); q = P.pathD(c);
         for (i = 0; i < ys.length; i++) {
@@ -527,7 +527,7 @@
         s += P.poly(c, [[cx - pw, L.pi.b], [cx + pw, L.pi.b], [cx + pw, yt - pw * 2], [cx, yt], [cx - pw, yt - pw * 2]], 'steel', 'steelEdge', c.th);
         rp = Math.min(B * 0.5, L.in.h * 0.3); ri2 = L.in.a + rp + Math.min(0.5, L.in.h * 0.05);
         s += P.rect(c, cx - B * 0.75, ri2 - rp * 0.4, cx + B * 0.75, L.in.b, 'slip', 'ink', c.th) + P.circle(c, cx, ri2, rp, 'accent', 'ink', c.th);
-        return s + P.rect(c, cx - B * 0.4, L.in.b, cx + B * 0.4, L.bot.a + L.bot.h * 0.7, 'accent', 'ink', c.th);
+        return s + P.rect(c, cx - B * 0.4, L.in.b, cx + B * 0.4, L.bot.a + Math.min(L.bot.h * 0.7, h * 0.16), 'accent', 'ink', c.th);
     });
 
     reg('shock', { minH: 34 }, function (c) {
@@ -735,7 +735,7 @@
         s = P.path(c, p, 'tool', 'toolEdge', c.sw) + P.bore(c, B, y0, yk) + P.rect(c, cx - rj, yk - 0.2, cx + rj, y1 - Math.min(0.6, (y1 - yk) * 0.1), 'bore', 'none');
         s += P.mirror(function (q) { var pp = P.pathD(c).poly([[cx + q * rj * 0.5, yj - rj], [cx + q * R, yx - rj], [cx + q * R, yx + rj], [cx + q * rj * 0.5, yj + rj]], true); return P.path(c, pp, 'bore', 'none'); });
         // the spray: fans of short streaks from the side jets into the annulus
-        ln = Math.min(c.w * 0.8, hn * 0.5); p = P.pathD(c);
+        ln = Math.min(c.w * 0.62, hn * 0.42); p = P.pathD(c);
         if (ln > 1.5) for (sd = -1; sd <= 1; sd += 2) {
             var x0 = cx + sd * (R + Math.min(0.4, c.w * 0.05));
             p.M(x0, yx).L(x0 + sd * ln * 0.95, Math.min(y1, yx + ln * 0.3)).M(x0, Math.max(y0, yx - rj * 0.6)).L(x0 + sd * ln * 0.9, Math.max(y0, yx - ln * 0.08)).M(x0, Math.min(y1, yx + rj * 0.6)).L(x0 + sd * ln * 0.75, Math.min(y1, yx + ln * 0.62));

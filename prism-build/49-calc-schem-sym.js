@@ -38,8 +38,8 @@
 //   prim            the shared drawing primitives (documented one per line where they are exported); 49-calc-schem-sym2.js
 //                   builds on them. prim.diag counts every rescue (clamped coordinate, non-finite number, fallback drawing,
 //                   unknown colour key): all four stay 0 while every symbol draws inside its box.
-//   gallery(theme, o) → one self-contained SVG string with every registered symbol in a grid: casing wall lines, pipe stubs,
-//                   three sizes, each state that draws differently, the key as a caption. o = {keys:[…], cols:4, pal, title,
+//   gallery(theme, o) → one self-contained SVG string with every registered symbol in a grid (a wide key gets a row of its own):
+//                   casing wall lines, pipe stubs, three sizes, each state that draws differently, the key as a caption. o = {keys:[…], cols:4, pal, title,
 //                   sizes:[{name, ro, ri, rc, k (× minH) | h, max, rt, rb, state, opts}]}; ordered by SYMBOL_KEYS when the
 //                   drawing core has set it.
 // ════════════════════
@@ -911,7 +911,7 @@
         s += pipe(c, L.top.b + Math.min(1.5, L.sk.h * 0.1), c.y1);
         if (T > 1.6 && L.sk.h > 5) {             // the J-slot in the skirt, with the lug of the stinger at its end
             mirror(function (k) { p.M(cx + k * xm, L.sk.b).L(cx + k * xm, yj).L(cx + k * (xm - d), yj).L(cx + k * (xm - d), yk); return ''; });
-            s += path(c, p, 'none', 'bore', jw) + circle(c, cx - (xm - d), yk - jw * 0.2, jw * 0.42, 'ink', 'none') + circle(c, cx + (xm - d), yk - jw * 0.2, jw * 0.42, 'ink', 'none');
+            s += path(c, p, 'none', 'toolEdge', jw + 2 * c.th) + path(c, p, 'none', 'bore', jw) + circle(c, cx - (xm - d), yk - jw * 0.2, jw * 0.42, 'ink', 'none') + circle(c, cx + (xm - d), yk - jw * 0.2, jw * 0.42, 'ink', 'none');
         }
         return s;
     });
@@ -1335,8 +1335,14 @@
         var ri = c.ri, h = c.hn, tp = clamp(ri * 0.3, 1.1, 4.5), bi = Math.max(0, ri - tp), tpr, s;
         var L = stack(c.y0, c.y1, [['a', 1.5, h * 0.07, 0], ['s1', 3.5, h * 0.15, 0], ['m', 8, h * 0.56, 1], ['s2', 3.5, h * 0.15, 0], ['b', 1.5, h * 0.07, 0]]);
         tpr = Math.min(L.s1.h * 0.4, tp * 1.4);
-        // a thin liner pressed on the inside of the pipe wall, sealed at both ends
-        s = pipe(c, c.y0, c.y1) + shape(c, [[ri, L.s1.a], [ri, L.s2.b]], [[ri, L.s1.a], [bi, L.s1.a + tpr], [bi, L.s2.b - tpr], [ri, L.s2.b]], 'tool', 'toolEdge', c.th, { bore: false, capTop: false, capBot: false });
+        // a thin liner pressed on the inside of the pipe wall over a holed stretch of it, sealed at both ends
+        var ym = L.m.a + L.m.h * 0.5, hh = Math.min(L.m.h * 0.34, Math.max(1.2, (c.ro - ri) * 2.2)), hp = pathD(c);
+        s = pipe(c, c.y0, c.y1);
+        if (c.ro - ri > 0.6 && hh > 1) {
+            mirror(function (sd) { hp.poly([[c.cx + sd * (ri - 0.01), ym - hh / 2], [c.cx + sd * c.ro, ym - hh * 0.3], [c.cx + sd * c.ro, ym + hh * 0.38], [c.cx + sd * (ri - 0.01), ym + hh / 2]], true); return ''; });
+            s += path(c, hp, 'bore', 'warn', c.th);
+        }
+        s += shape(c, [[ri, L.s1.a], [ri, L.s2.b]], [[ri, L.s1.a], [bi, L.s1.a + tpr], [bi, L.s2.b - tpr], [ri, L.s2.b]], 'tool', 'toolEdge', c.th, { bore: false, capTop: false, capBot: false });
         return s + band(c, bi, ri, L.s1.a + tpr, L.s1.b, 'rubber', 'line', c.th) + band(c, bi, ri, L.s2.a, L.s2.b - tpr, 'rubber', 'line', c.th);
     }, ST);
 
@@ -1361,7 +1367,7 @@
         function one(key, sz, state) {
             var inf = isObj(D.symbolInfo[key]) ? D.symbolInfo[key] : {}, minH = fin(inf.minH) && inf.minH > 0 ? inf.minH : 20;
             var h = fin(sz.h) ? sz.h : Math.min(fin(sz.max) ? sz.max : 1e9, minH * (fin(sz.k) ? sz.k : 1));
-            return { key: key, sz: sz, state: state, h: h, half: (inf.wide ? 3.2 : 1) * sz.rc, end: inf.end, label: state || sz.name || '' };
+            return { key: key, sz: sz, state: state, h: h, half: (inf.wide ? 3.2 : 1) * sz.rc, end: inf.end, wide: !!inf.wide, label: state || sz.name || '' };
         }
         function frag(r, cx, y0) {
             var g = { cx: cx, y0: y0, y1: y0 + r.h, ro: r.sz.ro, ri: r.sz.ri, rc: r.sz.rc, rt: r.sz.rt, rb: r.sz.rb, pal: pal, theme: th, sw: 1, state: r.state || r.sz.state || '', opts: r.sz.opts || {}, uid: 'g' };
@@ -1375,20 +1381,25 @@
             for (j = 0; j < STATES.length; j++) { st = one(keys[i], mid, STATES[j]); f = frag(st, 0, 0); if (f && f !== base) rs.push(st); }
             var wd = PAD, ht = 0;
             for (j = 0; j < rs.length; j++) { wd += 2 * rs[j].half + 2 * PADX; ht = Math.max(ht, rs[j].h); }
-            cells.push({ key: keys[i], rs: rs, w: wd + PAD - 2 * PADX + 2 * PADX, h: CAPH + STUB + ht + STUB + LABH + PAD });
+            cells.push({ key: keys[i], rs: rs, w: wd + PAD - 2 * PADX + 2 * PADX, h: CAPH + STUB + ht + STUB + LABH + PAD, wide: rs[0].wide });
         }
-        var colW = [], rowH = [], rows = Math.ceil(cells.length / cols), r, cI;
-        for (i = 0; i < cells.length; i++) { r = Math.floor(i / cols); cI = i % cols; colW[cI] = Math.max(colW[cI] || 0, cells[i].w); rowH[r] = Math.max(rowH[r] || 0, cells[i].h); }
+        // rows of `cols` cells on common column widths; a wide key (surface equipment) gets a row of its own
+        var colW = [], rowH = [], rows = 0, r = -1, cI = cols, wideW = 0;
+        for (i = 0; i < cells.length; i++) {
+            if (cells[i].wide) { r = ++rows - 1; cells[i].row = r; cells[i].col = 0; cI = cols; wideW = Math.max(wideW, cells[i].w); }
+            else { if (cI >= cols) { r = ++rows - 1; cI = 0; } cells[i].row = r; cells[i].col = cI++; colW[cells[i].col] = Math.max(colW[cells[i].col] || 0, cells[i].w); }
+            rowH[r] = Math.max(rowH[r] || 0, cells[i].h);
+        }
         var HEAD = o.title === '' ? 8 : 30, W = 8, H = HEAD + 8, xs = [], ys = [];
         for (i = 0; i < colW.length; i++) { xs.push(W); W += colW[i] + 8; }
         for (i = 0; i < rows; i++) { ys.push(H); H += rowH[i] + 8; }
-        W = Math.max(W, 200);
+        W = Math.max(W, 16 + wideW, 200);
         var out = '<svg xmlns="' + SVG_NS + '" width="' + n(W) + '" height="' + n(H) + '" viewBox="0 0 ' + n(W) + ' ' + n(H) + '" role="img" aria-label="Symbol gallery">';
         out += '<rect x="0" y="0" width="' + n(W) + '" height="' + n(H) + '" fill="' + bg + '"/>';
         if (HEAD > 8) out += '<text x="10" y="20" font-family="' + FONT + '" font-size="13" font-weight="600" fill="' + pal.ink + '">' + esc(o.title || ('Well schematic symbols — ' + th + ' — ' + keys.length)) + '</text>';
         for (i = 0; i < cells.length; i++) {
-            var cl = cells[i], x0 = xs[i % cols], y0 = ys[Math.floor(i / cols)], x = x0 + PAD, top = y0 + CAPH + STUB;
-            out += '<rect x="' + n(x0 + 0.5) + '" y="' + n(y0 + 0.5) + '" width="' + n(colW[i % cols] - 1) + '" height="' + n(rowH[Math.floor(i / cols)] - 1) + '" rx="4" fill="none" stroke="' + pal.hatch + '" stroke-opacity="0.35"/>';
+            var cl = cells[i], x0 = cl.wide ? 8 : xs[cl.col], y0 = ys[cl.row], x = x0 + PAD, top = y0 + CAPH + STUB;
+            out += '<rect x="' + n(x0 + 0.5) + '" y="' + n(y0 + 0.5) + '" width="' + n((cl.wide ? cl.w : colW[cl.col]) - 1) + '" height="' + n(rowH[cl.row] - 1) + '" rx="4" fill="none" stroke="' + pal.hatch + '" stroke-opacity="0.35"/>';
             out += '<text x="' + n(x0 + 8) + '" y="' + n(y0 + 14) + '" font-family="' + FONT + '" font-size="11" font-weight="600" fill="' + pal.ink + '">' + esc(cl.key) + '</text>';
             for (j = 0; j < cl.rs.length; j++) {
                 var q = cl.rs[j], cx = x + PADX + q.half, sz = q.sz, cS;
