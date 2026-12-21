@@ -1088,7 +1088,8 @@
         var Rb = Math.min(ro + W * 0.45, Math.max(R + Math.min(1.6, W * 0.15), Math.min(R + Math.max(3.5, W * 0.3), ro + W * 0.4))), d = Math.max(0, Rb - R), c0 = R + d * 0.25, c1 = R + d * 0.75;
         var L = stack(c.y0, c.y1, [['n1', 1, h * 0.06, 1], ['up', 3, h * 0.14, 0], ['gt', 4, h * 0.16, 0], ['el', 7, h * 0.28, 0], ['g1', 0.6, h * 0.03, 0], ['s2', 4.5, h * 0.17, 0], ['lp', 3, h * 0.12, 0], ['n2', 1, h * 0.04, 1]]);
         var yu = L.up.a + L.up.h * 0.5, yl = L.lp.a + L.lp.h * 0.5, ph = clamp(L.up.h * 0.5, Math.min(1.5, L.up.h), Math.max(1.5, c.u * 1.2)), yg = L.gt.a + L.gt.h * 0.5;
-        s = shape(c, [[ro, c.y0], [Rb, L.n1.b], [Rb, L.lp.b], [ro, c.y1]], B, 'tool', 'toolEdge', c.sw);
+        var ta = Math.min(L.n1.h, h * 0.06), tb = Math.min(L.n2.h, h * 0.04);       // the end tapers keep their natural length; a tall band adds mandrel
+        s = shape(c, [[ro, c.y0]].concat(L.n1.b - ta > c.y0 + 0.05 ? [[ro, L.n1.b - ta]] : [], [[Rb, L.n1.b], [Rb, L.lp.b]], c.y1 - L.lp.b - tb > 0.05 ? [[ro, L.lp.b + tb]] : [], [[ro, c.y1]]), B, 'tool', 'toolEdge', c.sw);
         // the bypass: channel and its two ports, on side sd
         p = pathD(c).poly([[x(c0), yu - ph / 2], [x(Rb + 0.01), yu - ph / 2], [x(Rb + 0.01), yu + ph / 2], [x(c1), yu + ph / 2], [x(c1), yl - ph / 2], [x(Rb + 0.01), yl - ph / 2], [x(Rb + 0.01), yl + ph / 2], [x(c0), yl + ph / 2]], true);
         s += path(c, p, 'bore', 'none');
@@ -1516,6 +1517,14 @@
         var keys = galleryKeys(o.keys), cols = Math.round(clamp(fin(o.cols) ? o.cols : 4, 1, 16));
         var sizes = (Array.isArray(o.sizes) && o.sizes.length) ? o.sizes : SIZES;
         var STUB = 12, PADX = 10, CAPH = 20, LABH = 14, PAD = 12, cells = [], i, j;
+        // the string above and below a cell: coiled tubing goes on as coiled tubing, a wireline bar as a solid bar; nothing stands on
+        // a wellhead or a preventer stack in the gallery (the equipment above them is not a pipe)
+        var NOTOP = { wellhead: 1, bop: 1 }, SOLID = { stem: 1, ropesocket: 1 };
+        function stub(q, cx, ya, yb) {
+            var sz = q.sz, g = { cx: cx, y0: ya, y1: yb, ro: sz.ro, ri: sz.ri, rc: sz.rc, pal: pal, theme: th }, cS = ctx(g);
+            if (q.key === 'ct' && typeof D.symbols.ct === 'function') return D.symbols.ct(g);
+            return pipe(cS, ya, yb, SOLID[q.key] ? { ri: 0 } : undefined);
+        }
         function one(key, sz, state) {
             var inf = isObj(D.symbolInfo[key]) ? D.symbolInfo[key] : {}, minH = fin(inf.minH) && inf.minH > 0 ? inf.minH : 20;
             var h = fin(sz.h) ? sz.h : Math.min(fin(sz.max) ? sz.max : 1e9, minH * (fin(sz.k) ? sz.k : 1));
@@ -1557,8 +1566,8 @@
                 var q = cl.rs[j], cx = x + PADX + q.half, sz = q.sz, cS;
                 out += '<line x1="' + n(cx - sz.rc - 1) + '" y1="' + n(top - STUB) + '" x2="' + n(cx - sz.rc - 1) + '" y2="' + n(top + q.h + STUB) + '" stroke="' + pal.hatch + '" stroke-width="2"/>';
                 out += '<line x1="' + n(cx + sz.rc + 1) + '" y1="' + n(top - STUB) + '" x2="' + n(cx + sz.rc + 1) + '" y2="' + n(top + q.h + STUB) + '" stroke="' + pal.hatch + '" stroke-width="2"/>';
-                if (q.end !== 'top' && q.end !== 'both') { cS = ctx({ cx: cx, y0: top - STUB, y1: top, ro: sz.ro, ri: sz.ri, rc: sz.rc, pal: pal, theme: th }); out += pipe(cS, cS.y0, cS.y1); }
-                if (q.end !== 'bot' && q.end !== 'both') { cS = ctx({ cx: cx, y0: top + q.h, y1: top + q.h + STUB, ro: sz.ro, ri: sz.ri, rc: sz.rc, pal: pal, theme: th }); out += pipe(cS, cS.y0, cS.y1); }
+                if (q.end !== 'top' && q.end !== 'both' && !NOTOP[q.key]) out += stub(q, cx, top - STUB, top);
+                if (q.end !== 'bot' && q.end !== 'both') out += stub(q, cx, top + q.h, top + q.h + STUB);
                 out += frag(q, cx, top);
                 out += '<text x="' + n(cx) + '" y="' + n(top + q.h + STUB + 11) + '" text-anchor="middle" font-family="' + FONT + '" font-size="9" fill="' + pal.hatch + '">' + esc(q.label) + '</text>';
                 x += 2 * q.half + 2 * PADX;

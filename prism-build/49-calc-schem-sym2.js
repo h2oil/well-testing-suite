@@ -539,7 +539,7 @@
 
     reg('firinghead', { minH: 32 }, function (c) {
         var R = P.rad(c, 0.26, 1.5, 0.45), B = P.bor(c, R), h = c.hn, cx = c.cx, s, rp, yt, pw, ri2;
-        var L = P.stack(c.y0, c.y1, [['top', 2, h * 0.12, 1], ['pi', 4, h * 0.16, 0], ['fp', 7, h * 0.3, 0], ['in', 4, h * 0.2, 0], ['bot', 2, h * 0.22, 1]]);
+        var L = P.stack(c.y0, c.y1, [['top', 2, h * 0.12, 1], ['pi', 4, h * 0.16, 0], ['fp', 7, h * 0.3, 0], ['in', 4, h * 0.2, 0], ['bot', 2, h * 0.22, 0]]);
         s = P.body(c, c.y0, c.y1, R, B);
         // below the initiator the sub is solid down to the gun
         s += P.rect(c, cx - B, L.in.a + L.in.h * 0.45, cx + B, c.y1, 'tool', 'none') + P.line(c, cx - B, L.in.a + L.in.h * 0.45, cx + B, L.in.a + L.in.h * 0.45, 'toolEdge', c.th);
