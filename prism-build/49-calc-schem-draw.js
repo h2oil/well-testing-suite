@@ -76,6 +76,12 @@
         'motor', 'mwd', 'stab', 'dp', 'hwdp', 'reamer', 'ct', 'nozzle', 'ropesocket', 'stem', 'overshot', 'spear', 'junkbasket', 'magnet', 'mill', 'fish',
         'washpipe'];
     var SURFACE = { tree: 1, wellhead: 1, flowhead: 1, bop: 1 }, FLOAT = { shoe: 1, collar: 1, bullplug: 1, guide: 1 };
+    // how far a surface key reaches out from its centre line, in its horizontal unit hs: [the side away from its wing, the wing side]
+    var REACH = { wellhead: [3.45, 3.45], tree: [3.35, 5.25], flowhead: [4.35, 5.25], bop: [4.05, 4.05] };
+    function _reach(sym, opts, sd) {
+        var r = REACH[sym] || [3.45, 3.45], o = _isObj(opts) ? opts : {}, side = (o.side === 'L' || o.side === 'l' || o.side === 'left' || o.side === -1) ? -1 : 1;
+        return sd === side ? r[1] : r[0];
+    }
     var PUMP_TAIL = { esp_pump: 1, esp_intake: 1, esp_seal: 1, esp_motor: 1, esp_sensor: 1, gasanchor: 1 };
     var SEALS0 = /^(packer|packer_ret|packer_dual|packer_swell|packer_inf|anchor|hanger_liner|hanger_tbg|bridgeplug|retainer|asv)$/;    // without the symbol files
     var LINE_NAMES = { hyd: 'Hydraulic control line', elec: 'Electric cable', fibre: 'Fibre-optic line', chem: 'Chemical injection line' };
@@ -500,14 +506,17 @@
         if (!surf && !rows.length) return S0;
         var sub = !!(surf && surf.kind === 'subsea' && I.seabed !== null), base = sub ? I.seabed : 0, near = function (S) { return Math.abs(S.top - base) <= 1.5; };
         S0.at = sub ? 'seabed' : 'datum'; S0.md = base;
-        var lim = Math.max(10, halfW - 2), rc = lim / 3.2, cas = I.casing.filter(function (S) { return S.rows.length && near(S); });
+        var lim = Math.max(10, halfW - 2), cas = I.casing.filter(function (S) { return S.rows.length && near(S); });
         var heads = cas.filter(function (S) { return S.kind !== 'conductor'; }).length || cas.length;
         var inner = I.tubing.filter(function (S) { return S.rows.length && near(S); })[0] || null, tr = inner ? inner.rows.filter(function (r) { return r.pipe; })[0] : null;
         var fI = rad.rOfS(inner), tRo = fI(tr ? tr.od : (inner ? inner.od : 3)), tRi = fI(tr ? tr.id_in : (inner ? inner.id_in : 2.6));
         var hanger = !!(inner && inner.rows.some(function (r) { return r.sym === 'hanger_tbg'; }));
+        // each part's horizontal unit hs keeps its widest reach (wings, outlets, wheels) inside the half width; the symbol gets ro = hs and
+        // a box wide enough that it draws at exactly that unit (it takes hs = min(ro, (3.2 rc - 0.6) / 5.2))
         function el(sym, ro, ri, opts, row) {
-            var i = _sinfo(sym), mh = i ? i.minH : 30, hs = Math.max(0.5, Math.min(ro, (3.2 * rc - 0.6) / 5.2));
-            S0.list.push({ sym: sym, ro: ro, ri: Math.min(ri, ro * 0.95), rc: rc, hs: hs, opts: opts || {}, h: Math.min(mh * Math.max(1, hs / 6), mh * STACK_K), row: row || null });
+            var i = _sinfo(sym), mh = i ? i.minH : 30, op = opts || {}, rm = Math.max(_reach(sym, op, -1), _reach(sym, op, 1)), hs = Math.max(0.5, Math.min(ro, (lim - 1) / rm));
+            S0.list.push({ sym: sym, ro: hs, ri: Math.max(0, Math.min(ri, hs * 0.95)), rc: Math.max(hs + 0.5, (5.2 * hs + 0.6) / 3.2 + 0.01), hs: hs, opts: op,
+                           reachL: _reach(sym, op, -1) * hs, reachR: _reach(sym, op, 1) * hs, h: Math.min(mh * Math.max(1, hs / 6), mh * STACK_K), row: row || null });
         }
         if (cas.length) {
             var oc = cas.slice().sort(function (a, b) { return b.od - a.od; }), wR = rad.rOf((oc.filter(function (S) { return S.kind !== 'conductor'; })[0] || oc[0]).od);
@@ -880,8 +889,7 @@
             if (line2 === 'size') return F.sizeName(r.od);                    // the nominal size: the pipe the row sits in
             if (line2 === 'len') return (r.lenNom ? '\u2248 ' : '') + F.len(r.len);
             if (line2 === 'rating') return r.rating !== null ? F.fmt(F.dv(r.rating, 'pressure'), 0, 0) + ' ' + F.lab('pressure', 'psi') : '';
-            if (line2 === 'tvd' && tv) { var v; try { v = tv(r.top); } catch (e) { v = NaN; } return _fin(v) ? F.depth(v) + ' TVD' : F.depth(r.top); }
-            return F.depth(r.top);
+            return _dTxt(F, tv, line2, r.top);
         }
         if (_isObj(o.diff)) _arr(o.diff.removed).forEach(function (x) {
             if (!_isObj(x)) return;
@@ -896,17 +904,17 @@
                     var t2 = (line2 === 'size' && !it.r.sized) ? '' : second(it);
                     labels.push({ id: it.id, sid: it.sid, type: 'row', y: (it.y0 + it.y1) / 2, x: it.x1, text: String(it.r.label || it.r.name || it.kind), text2: t2, pr: it.pipe ? 0 : 3,
                                   code: _own(codes, it.id) && typeof codes[it.id] === 'string' ? codes[it.id] : '', dim: it.dim });
-                } else if (it.type === 'perf') labels.push({ id: it.id, sid: null, type: 'perf', y: (it.y0 + it.y1) / 2, x: it.x1, text: String(it.name || 'Perforations') + (it.kind !== 'open' ? ' (' + it.kind + ')' : ''), text2: two ? F.depth(it.p.top_ft) + ' to ' + F.depth(it.p.bot_ft) : '', pr: 3, code: '' });
-                else if (it.type === 'plug') labels.push({ id: it.id, sid: null, type: 'plug', y: it.y0, x: it.x1, text: String(it.name || PLUG_NAMES[it.kind] || it.kind), text2: two ? F.depth(it.p.top_ft) : '', pr: 3, code: '' });
-                else if (it.type === 'mark') labels.push({ id: it.id, sid: null, type: 'mark', y: it.y, x: it.x1, text: String(it.name || 'Mark'), text2: two ? F.depth(it.md) : '', pr: 2, code: '' });
-                else if (it.type === 'form') labels.push({ id: it.id, sid: null, type: 'form', y: it.y0, x: cols.well.x1 - 2, text: String(it.name || 'Formation'), text2: two ? F.depth(it.top) : '', pr: 1, code: '' });   // formation tops are named
+                } else if (it.type === 'perf') labels.push({ id: it.id, sid: null, type: 'perf', y: (it.y0 + it.y1) / 2, x: it.x1, text: String(it.name || 'Perforations') + (it.kind !== 'open' ? ' (' + it.kind + ')' : ''), text2: two ? _dRange(F, tv, line2, it.p.top_ft, it.p.bot_ft) : '', pr: 3, code: '' });
+                else if (it.type === 'plug') labels.push({ id: it.id, sid: null, type: 'plug', y: it.y0, x: it.x1, text: String(it.name || PLUG_NAMES[it.kind] || it.kind), text2: two ? _dTxt(F, tv, line2, it.p.top_ft) : '', pr: 3, code: '' });
+                else if (it.type === 'mark') labels.push({ id: it.id, sid: null, type: 'mark', y: it.y, x: it.x1, text: String(it.name || 'Mark'), text2: two ? _dTxt(F, tv, line2, it.md) : '', pr: 2, code: '' });
+                else if (it.type === 'form') labels.push({ id: it.id, sid: null, type: 'form', y: it.y0, x: cols.well.x1 - 2, text: String(it.name || 'Formation'), text2: two ? _dTxt(F, tv, line2, it.top) : '', pr: 1, code: '' });   // formation tops are named
             });
-            removed.forEach(function (x) { var y = mp.yOf(x.md); labels.push({ id: x.id, sid: x.sid, type: 'row', y: y, x: cx0 + rad.rOf(I.tubing.length ? I.tubing[0].od : 3), text: x.name, text2: two ? F.depth(x.md) : '', pr: 3, code: '', removed: true }); });
+            removed.forEach(function (x) { var y = mp.yOf(x.md); labels.push({ id: x.id, sid: x.sid, type: 'row', y: y, x: cx0 + rad.rOf(I.tubing.length ? I.tubing[0].od : 3), text: x.name, text2: two ? _dTxt(F, tv, line2, x.md) : '', pr: 3, code: '', removed: true }); });
             if (Q.shoesAny && Q.narrow) {                // the narrow layout has no shoe column: the shoes are named here, from the right wall
                 I.casing.forEach(function (S) {
                     if (!S.rows.length) return;
                     var g = _segAt(S, S.bot), sz = S.rows[S.rows.length - 1].sized || S.sized;
-                    labels.push({ id: S.id, sid: S.id, type: 'shoe', y: mp.yOf(S.bot), x: cx0 + rad.rOf(g.od) + 6, text: (sz ? F.sizeName(g.od) + ' ' : '') + 'shoe', text2: two ? F.depth(S.bot) : '', pr: 2, code: '' });
+                    labels.push({ id: S.id, sid: S.id, type: 'shoe', y: mp.yOf(S.bot), x: cx0 + rad.rOf(g.od) + 6, text: (sz ? F.sizeName(g.od) + ' ' : '') + 'shoe', text2: two ? _dTxt(F, tv, line2, S.bot) : '', pr: 2, code: '' });
                 });
             }
             labels = labels.map(function (l, i) { return [l, i]; }).sort(function (a, b) { return (a[0].y - b[0].y) || (a[1] - b[1]); }).map(function (p) { return p[0]; });
@@ -949,6 +957,13 @@
     function _snap(y) { return Math.round(y); }
     // round ticks of a ruler: the roundest values first, then finer ones only where the map stretches an interval; yOfVal(v) → y or NaN
     var LAD = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1];
+    // a depth on a label's second line: the true vertical depth when that line shows TVD and the survey gives one, else the measured depth
+    function _tvdOf(tv, md) { var v = NaN; if (tv) { try { v = tv(md); } catch (e) { v = NaN; } } return v; }
+    function _dTxt(F, tv, line2, md) { var v = line2 === 'tvd' ? _tvdOf(tv, md) : NaN; return _fin(v) ? F.depth(v) + ' TVD' : F.depth(md); }
+    function _dRange(F, tv, line2, a, b) {
+        var u = line2 === 'tvd' ? _tvdOf(tv, a) : NaN, v = line2 === 'tvd' ? _tvdOf(tv, b) : NaN;
+        return _fin(u) && _fin(v) ? F.depth(u) + ' to ' + F.depth(v) + ' TVD' : F.depth(a) + ' to ' + F.depth(b);
+    }
     function _ticks(topD, botD, yOfVal, ppuAt, maxPpu, avg, gap) {
         var ticks = [], guard = 0, whole = LAD[0];
         var room = function (y) { for (var q = 0; q < ticks.length; q++) if (Math.abs(ticks[q].y - y) < gap) return false; return true; };
@@ -956,10 +971,10 @@
         var y0 = yOfVal(topD);
         if (_fin(y0)) ticks.push({ v: topD, y: y0, dec: 0 });
         LAD.forEach(function (st) {
-            if (st * maxPpu < gap || (botD - topD) / st > 5000 || guard > 20000) return;      // two of them can never be far enough apart / too many
+            if (st * maxPpu < gap || st < whole / 10 || (botD - topD) / st > 5000 || guard > 20000) return;      // two of them can never be far enough apart / too fine / too many
             for (var v = Math.ceil(topD / st + 1e-9) * st; v < botD - st * 1e-9 && guard <= 20000; v += st, guard++) {
                 var vv = Math.round(v / st) * st, y;
-                if (st < whole && (ppuAt(vv) * st < gap || st < whole / 10)) continue;          // a finer value only where the map stretches
+                if (st < whole && ppuAt(vv) * st < gap) continue;          // a finer value only where the map stretches
                 y = yOfVal(vv);
                 if (_fin(y) && room(y)) ticks.push({ v: vv, y: y, dec: st < 1 ? 1 : 0 });
             }
@@ -1003,21 +1018,21 @@
         out.push('</g>');
         // the TVD ruler: round true vertical depths at the measured depth where the survey first reaches them
         if (Q.showTvd) {
-            var tx = cols.ruler.x0 + Q.tvdW - 6, samp = [], tvdOf = function (md) { var v; try { v = Q.tv(md); } catch (e) { v = NaN; } return _fin(v) ? v : NaN; };
-            mp.breaks.forEach(function (b) { for (var j = 0; j < 8; j++) { var md = b.md0 + (b.md1 - b.md0) * j / 8; samp.push({ md: md, t: tvdOf(md) }); } });
-            samp.push({ md: I.bot, t: tvdOf(I.bot) });
-            samp = samp.filter(function (s) { return _fin(s.t); });
+            // one table of (md, tvd): every break edge, eight points inside each break and a grid of 400 steps; the TVD ruler reads it only
+            // (the survey is called about 800 times, never per tick); tmax = the deepest TVD reached so far, so 'where the survey first
+            // reaches a TVD' is a binary search even where the well climbs
+            var tx = cols.ruler.x0 + Q.tvdW - 6, samp = [], tvdOf = function (md) { var v; try { v = Q.tv(md); } catch (e) { v = NaN; } return _fin(v) ? v : NaN; }, mds = [0, I.bot], j;
+            mp.breaks.forEach(function (b) { for (var q = 0; q <= 8; q++) mds.push(b.md0 + (b.md1 - b.md0) * q / 8); });
+            for (j = 1; j < 400; j++) mds.push(I.bot * j / 400);
+            mds.sort(function (p, q) { return p - q; }).forEach(function (md) { if (md < 0 || md > I.bot || (samp.length && md - samp[samp.length - 1].md < 1e-6)) return; var t = tvdOf(md); if (_fin(t)) samp.push({ md: md, t: t }); });
+            var tmax = []; samp.forEach(function (p, q) { tmax.push(q ? Math.max(tmax[q - 1], p.t) : p.t); });
             var mdAtT = function (tv) {
-                for (var j = 1; j < samp.length; j++) {
-                    var a = samp[j - 1], b = samp[j];
-                    if ((a.t - tv) * (b.t - tv) <= 0 && a.t !== b.t) {
-                        var lo = a.md, hi = b.md, up = b.t > a.t;
-                        for (var it = 0; it < 30; it++) { var mid = (lo + hi) / 2, v = tvdOf(mid); if (!_fin(v)) break; if ((v < tv) === up) lo = mid; else hi = mid; }
-                        return (lo + hi) / 2;
-                    }
-                    if (a.t === tv) return a.md;
-                }
-                return NaN;
+                if (!samp.length || tv < samp[0].t - 1e-9 || tv > tmax[tmax.length - 1] + 1e-9) return NaN;
+                if (tv <= samp[0].t) return samp[0].md;
+                var lo = 1, hi = samp.length - 1;
+                while (lo < hi) { var mid = (lo + hi) >> 1; if (tmax[mid] >= tv) hi = mid; else lo = mid + 1; }
+                var p = samp[lo - 1], q = samp[lo];
+                return q.t === p.t ? p.md : p.md + (q.md - p.md) * (tv - p.t) / (q.t - p.t);
             };
             var tT = Infinity, tB = -Infinity; samp.forEach(function (s) { if (s.t < tT) tT = s.t; if (s.t > tB) tB = s.t; });
             out.push('<g data-ruler="tvd">' + _line(tx, yTop, tx, mp.yOf(I.bot), T.faint, 1) + _text(tx, PAD_T - 10, 'TVD (' + unit + ')', T.dim, ' text-anchor="end" font-size="' + (fs - 1) + '"'));
@@ -1103,7 +1118,7 @@
             if (stackAt[r.id]) {                         // surface equipment in a string: drawn on the stack above the datum, its band as plain pipe
                 var e = stackAt[r.id];
                 body = symbol(e.sym, { cx: cx, y0: e.y0, y1: e.y1, ro: e.ro, ri: e.ri, rc: e.rc, theme: T.name, pal: SP, sw: 1, state: r.state, opts: e.opts, uid: uid }) + (y1 - y0 > 1 ? symbol('pipe', g) : '');
-                if (sel[it.id]) body += _rect(cx - e.rc * 3.2, e.y0 - 2, e.rc * 6.4, e.y1 - e.y0 + 4, 'none', ' stroke="' + T.sel + '" stroke-width="1.4" stroke-dasharray="4 2"');
+                if (sel[it.id]) body += _rect(cx - e.reachL - 2, e.y0 - 2, e.reachL + e.reachR + 4, e.y1 - e.y0 + 4, 'none', ' stroke="' + T.sel + '" stroke-width="1.4" stroke-dasharray="4 2"');
             } else if ((it.pipe && it.sym === 'pipe' && it.S.role === 'casing') || it.drilled) body = _walls(g, it.ro, it.ri, T.casing[it.S.rank % T.casing.length]);
             else if (it.pipe && it.sym === 'pipe') {
                 var jt = r.measured ? r.len / r.lens.length : (r.jt || 0);
@@ -1198,15 +1213,49 @@
         var stk = Q.stack.list.filter(function (e) { return !e.row; }).map(function (e) {
             return symbol(e.sym, { cx: cx, y0: e.y0, y1: e.y1, ro: e.ro, ri: e.ri, rc: e.rc, theme: T.name, pal: SP, sw: 1, state: '', opts: e.opts, uid: uid });
         });
-        // a caption left of each part of M.surface's stack: what it is, its size and rating as entered
+        // the texts in place left of the well never overlap: the reference labels are placed first (above their line, else below it), then
+        // the captions of the surface parts (anywhere within their part's height), then the row numbers and the shoe labels (left out / moved down)
+        var taken = [], fsr = fs - 1, leftX = cols.ruler.x1 + 2;
+        var tw = function (t, f) { return String(t).length * f * 0.56; }, box = function (xr, base, t, f) { return { x0: xr - tw(t, f), x1: xr, y0: base - f * 0.82, y1: base + 2 }; };
+        var hit = function (b) { for (var q = 0; q < taken.length; q++) { var c = taken[q]; if (b.x0 < c.x1 && b.x1 > c.x0 && b.y0 < c.y1 && b.y1 > c.y0) return true; } return false; };
+        var stackReach = function (y0, y1) { var w = 0; Q.stack.list.forEach(function (e) { if (e.y0 < y1 && e.y1 > y0) w = Math.max(w, e.reachL); }); return w; };
+        var R0 = _isObj(M) && _isObj(M.ref) ? M.ref : {}, datum = (typeof R0.datum === 'string' && R0.datum) ? R0.datum : '', refTxt = [];
+        I.refs.forEach(function (x) { if (x.kind !== 'msl') taken.push({ x0: gndL, x1: cx - outerAt(x.md) - 2, y0: Y(x.md) - 0.5, y1: Y(x.md) + 6 }); });   // the ground / seabed hatching
+        refs.slice().sort(function (a, b) { return a.md - b.md; }).forEach(function (x) {
+            var y = Y(x.md), full = '', short = '', pick = null;
+            if (x.kind === 'datum') { if (!datum) return; short = datum; full = datum + (R0.name ? ' ' + String(R0.name) : '') + (_fin(R0.elev_ft) ? ', elevation ' + F.len(R0.elev_ft) : ''); }
+            else if (x.kind === 'gl') { short = 'GL'; full = 'Ground level' + (_fin(R0.gl_ft) ? ', elevation ' + F.len(R0.gl_ft) : ''); }
+            else if (x.kind === 'msl') { short = 'MSL'; full = 'Sea level'; }
+            else { short = 'Seabed'; full = 'Seabed, water depth ' + F.len(R0.water_ft); }
+            [full, short].some(function (t) {                  // the full text above the line, else below it, else the short one
+                return [y - 3, y + fsr + (x.kind === 'gl' || x.kind === 'seabed' ? 7 : 3)].some(function (base) {
+                    var xr = cx - Math.max(outerAt(x.md), 6, stackReach(base - fsr, base + 2)) - 6, b = box(xr, base, t, fsr);
+                    if (!t || b.x0 < leftX || hit(b)) return false;
+                    pick = { t: t, xr: xr, base: base }; taken.push(b); return true;
+                });
+            });
+            refTxt.push({ x: x, y: y, full: full, pick: pick, lc: x.kind === 'msl' ? T.waterInk : (x.kind === 'datum' ? T.dim : T.ground) });
+        });
+        // a caption left of each part of M.surface's stack: what it is, its size and rating as entered (else the name alone)
         if (stk.length) {
             var sf = _isObj(M) && _isObj(M.surface) ? M.surface : {}, cap = [];
             Q.stack.list.forEach(function (e) {
                 if (e.row) return;
-                var nm = e.sym === 'wellhead' ? 'Wellhead' : ({ tree: sf.kind === 'subsea' ? 'Subsea tree' : 'Tree', flowhead: 'Flowhead', bop: 'Preventer stack' }[e.sym] || e.sym);
+                var nm0 = e.sym === 'wellhead' ? 'Wellhead' : ({ tree: sf.kind === 'subsea' ? 'Subsea tree' : 'Tree', flowhead: 'Flowhead', bop: 'Preventer stack' }[e.sym] || e.sym), nm = nm0;
                 if (e.sym !== 'wellhead') nm += (sf.size ? ' ' + String(sf.size).slice(0, 24) : '') + (_fin(sf.rating_psi) ? ' ' + F.fmt(F.dv(sf.rating_psi, 'pressure'), 0, 0) + ' ' + F.lab('pressure', 'psi') : '');
-                var xr = cx - 3.6 * e.hs - 6, room = Math.floor((xr - cols.ruler.x1 - 2) / ((fs - 1) * 0.56)), t = _fitText(nm, Math.max(room, 1));
-                if (room >= 4) cap.push(_text(xr, (e.y0 + e.y1) / 2 + (fs - 1) * 0.35, t, T.dim, ' text-anchor="end" font-size="' + (fs - 1) + '"'));
+                var xr = cx - e.reachL - 6, room = Math.floor((xr - leftX) / (fsr * 0.56)), mid = (e.y0 + e.y1) / 2 + fsr * 0.35, lo = e.y0 + fsr * 0.9, hi = e.y1 - 1, done = false;
+                if (room < 4) return;
+                var cands = [nm, nm0].filter(function (t, i, all) { return t.length <= room && all.indexOf(t) === i; });
+                (cands.length ? cands : [_fitText(nm0, room)]).some(function (t) {
+                    for (var dy = 0; !done && dy <= Math.max(mid - lo, hi - mid, 0); dy += 2) {
+                        [mid - dy, mid + dy].some(function (base) {
+                            var b = box(xr, base, t, fsr);
+                            if (base < lo - 0.01 || base > hi + 0.01 || hit(b)) return false;
+                            taken.push(b); cap.push(_text(xr, base, t, T.dim, ' text-anchor="end" font-size="' + fsr + '"')); done = true; return true;
+                        });
+                    }
+                    return done;
+                });
             });
             out.push('<g data-part="surface">' + stk.join('') + cap.join('') + '</g>');
         }
@@ -1243,23 +1292,16 @@
             var NS = I.strings.filter(function (S) { return S.id === Q.numSid; })[0], nx = cols.well.x0 + Q.numW - 3, pn = -Infinity, nb = [];
             if (NS) NS.rows.forEach(function (r) {
                 var y0 = mp.yOf(r.top), y1 = mp.yOf(r.bot), ym = (y0 + y1) / 2;
-                if (y1 - y0 < fs - 3 || ym - pn < fs) return;
+                if (y1 - y0 < fs - 3 || ym - pn < fs || hit(box(nx, ym + (fs - 2) * 0.35, F.fmt(r.n, 0, 0), fs - 2))) return;
                 pn = ym; nb.push(_text(nx, ym + (fs - 2) * 0.35, F.fmt(r.n, 0, 0), sel[r.id] ? T.sel : T.dim, ' text-anchor="end" font-size="' + (fs - 2) + '"'));
             });
             if (nb.length) out.push('<g data-part="numbers">' + nb.join('') + '</g>');
         }
-        // reference labels in place, left of the well: datum, ground level, sea level, seabed
-        var R0 = _isObj(M) && _isObj(M.ref) ? M.ref : {}, datum = (typeof R0.datum === 'string' && R0.datum) ? R0.datum : '';
-        refs.forEach(function (x) {
-            var y = Y(x.md), w = outerAt(x.md), xr = cx - Math.max(w, 6) - 6, left = cols.ruler.x1 + 2, full = '', short = '';
-            if (x.kind === 'datum') { if (!datum) return; short = datum; full = datum + (R0.name ? ' ' + String(R0.name) : '') + (_fin(R0.elev_ft) ? ', elevation ' + F.len(R0.elev_ft) : ''); }
-            else if (x.kind === 'gl') { short = 'GL'; full = 'Ground level' + (_fin(R0.gl_ft) ? ', elevation ' + F.len(R0.gl_ft) : ''); }
-            else if (x.kind === 'msl') { short = 'MSL'; full = 'Sea level'; }
-            else { short = 'Seabed'; full = 'Seabed, water depth ' + F.len(R0.water_ft); }
-            var room = Math.floor((xr - left) / ((fs - 1) * 0.56)), t = full.length <= room ? full : (short.length <= room ? short : '');
-            var lc = x.kind === 'msl' ? T.waterInk : (x.kind === 'datum' ? T.dim : T.ground);
+        // reference labels in place, left of the well: datum, ground level, sea level, seabed (placed above)
+        refTxt.forEach(function (q) {
+            var x = q.x, y = q.y, lc = q.lc, p = q.pick;
             var lineD = x.kind === 'datum' || x.kind === 'msl' ? _line(wellL, y + 0.5, wellR, y + 0.5, lc, 1, x.kind === 'datum' ? ' stroke-dasharray="6 3"' : ' stroke-dasharray="8 2 2 2"') : '';
-            refOut.push('<g data-part="ref-' + x.kind + '">' + lineD + (t ? '<title>' + _esc(full) + '</title>' + _text(xr, y - 3, t, lc, ' text-anchor="end" font-size="' + (fs - 1) + '"') : '') + '</g>');
+            refOut.push('<g data-part="ref-' + x.kind + '">' + lineD + (p ? '<title>' + _esc(q.full) + '</title>' + _text(p.xr, p.base, p.t, lc, ' text-anchor="end" font-size="' + fsr + '"') : '') + '</g>');
         });
         out.push(refOut.join(''));
         // shoe labels (left of the well)
@@ -1269,9 +1311,11 @@
             sl.sort(function (a, b) { return a.y - b.y; });
             out.push('<g data-part="shoes">');
             sl.forEach(function (s) {
-                var y = Math.max(s.y, prevY + 2 * fs + 4), g = _segAt(s.S, s.S.bot), sz = s.S.rows[s.S.rows.length - 1].sized || s.S.sized;
+                var y = Math.max(s.y, prevY + 2 * fs + 4), g = _segAt(s.S, s.S.bot), sz = s.S.rows[s.S.rows.length - 1].sized || s.S.sized, nm = (sz ? F.sizeName(g.od) + ' ' : '') + 'shoe';
+                var dt = _dTxt(F, Q.tv, L.line2, s.S.bot), sb = function (yy) { return { x0: sx - Math.max(tw(nm, fs), tw(dt, fsr)), x1: sx, y0: yy - 2 - fs * 0.82, y1: yy + fs + 1 }; };
+                for (var k2 = 0; k2 < 30 && hit(sb(y)); k2++) y += 2;
                 prevY = y;
-                out.push(_line(sx + 2, y, cx - rad.rOf(g.od) - 7, s.y, T.faint, 0.7, ' stroke-dasharray="1.5 2"') + _text(sx, y - 2, (sz ? F.sizeName(g.od) + ' ' : '') + 'shoe', T.ink, ' text-anchor="end"') + _text(sx, y + fs - 1, F.depth(s.S.bot), T.dim, ' text-anchor="end" font-size="' + (fs - 1) + '"'));
+                out.push(_line(sx + 2, y, cx - rad.rOf(g.od) - 7, s.y, T.faint, 0.7, ' stroke-dasharray="1.5 2"') + _text(sx, y - 2, nm, T.ink, ' text-anchor="end"') + _text(sx, y + fs - 1, dt, T.dim, ' text-anchor="end" font-size="' + (fs - 1) + '"'));
             });
             out.push('</g>');
         }
