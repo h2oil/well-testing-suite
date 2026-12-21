@@ -469,23 +469,30 @@
     });
 
     reg('jar', { minH: 46 }, function (c) {
-        var R = P.rad(c, 0.28, 1.6, 0.48), Rm = Math.max(c.ri + Math.min(1, c.t * 0.5), Math.min(c.ro, R - Math.min(1.5, (R - c.ri) * 0.3))), B = Math.min(P.bor(c, R), Rm - Math.min(0.5, Rm * 0.2)), h = c.hn, cx = c.cx, wl = R - Rm, s, Rc, Ro, p, i, x, k;
-        var L = P.stack(c.y0, c.y1, [['ex', 3, h * 0.14, 1], ['sp', 5, h * 0.17, 0], ['gp', 2.5, h * 0.09, 0], ['hm', 3, h * 0.1, 0], ['ch', 2, h * 0.07, 0], ['hy', 8, h * 0.29, 1], ['b', 2, h * 0.14, 0]]);
+        var R = P.rad(c, 0.3, 1.6, 0.5), Rm = Math.max(c.ri + Math.min(1, c.t * 0.5), Math.min(c.ro, R - Math.min(2, (R - c.ri) * 0.4))), B = Math.min(P.bor(c, R), Rm - Math.min(0.5, Rm * 0.2)), h = c.hn, cx = c.cx, wl = R - Rm, s, Rc, Ro, p, i, k, u, tw, sd, y, ya, yb, hc;
+        var L = P.stack(c.y0, c.y1, [['ex', 3, h * 0.12, 1], ['sp', 5, h * 0.16, 0], ['an', 1.5, h * 0.05, 0], ['gp', 3, h * 0.1, 0], ['hm', 3, h * 0.1, 0], ['ch', 1, h * 0.04, 0], ['hy', 8, h * 0.29, 1], ['b', 2, h * 0.14, 0]]);
         var yh = L.sp.a, ch = Math.min(L.sp.h * 0.3, wl * 0.8 + 0.5), ch2 = Math.min(L.b.h * 0.5, Math.abs(R - c.ro) * 0.8 + 0.5);
-        Rc = Rm + wl * 0.62; Ro = Rm + wl * 0.42;
-        // housing: tight on the mandrel at the splines, a chamber for the hammer under the anvil, the oil chamber, the bottom sub
+        Rc = Rm + wl * 0.66; Ro = Rm + wl * 0.42;
+        // housing: tight on the mandrel at the splines, the anvil shoulder over the hammer chamber, the oil chamber, the bottom sub
         s = P.shape(c, [[Rm, yh], [R, yh + ch], [R, c.y1 - ch2], [c.ro, c.y1]],
-                    [[Rm, yh], [Rm, L.sp.b], [Rc, L.sp.b], [Rc, L.ch.b], [Ro, L.ch.b], [Ro, L.hy.b], [B, L.hy.b], [B, c.y1]], 'tool', 'toolEdge', c.sw, { bore: false, capTop: true });
-        s += P.band(c, Rm, Rc, L.sp.b, L.ch.b, 'bore', 'none') + P.band(c, Rm, Ro, L.ch.b, L.hy.b, 'bore', 'none') + P.bore(c, B, L.hy.b, c.y1);
-        s += P.hatch(c, cx + Rm, cx + Ro, L.ch.b, L.hy.b, { pitch: cl(c.u * 0.9, 1.6, 4), stroke: 'hatch' }) + P.hatch(c, cx - Ro, cx - Rm, L.ch.b, L.hy.b, { pitch: cl(c.u * 0.9, 1.6, 4), dir: -1, stroke: 'hatch' });
-        // the mandrel (steel) through it all, the hammer on it, the metering ring in the oil
+                    [[Rm, yh], [Rm, L.an.b], [Rc, L.an.b], [Rc, L.ch.b], [Ro, L.ch.b], [Ro, L.hy.b], [B, L.hy.b], [B, c.y1]], 'tool', 'toolEdge', c.sw, { bore: false, capTop: true });
+        s += P.band(c, Rm, Rc, L.an.b, L.ch.b, 'bore', 'none') + P.band(c, Rm, Ro, L.ch.b, L.hy.b, 'bore', 'none') + P.bore(c, B, L.hy.b, c.y1);
+        s += P.hatch(c, cx + Rm, cx + Ro, L.ch.b, L.hy.b, { pitch: cl(c.u * 0.9, 1.6, 4), stroke: 'hatch', max: 60 }) + P.hatch(c, cx - Ro, cx - Rm, L.ch.b, L.hy.b, { pitch: cl(c.u * 0.9, 1.6, 4), dir: -1, stroke: 'hatch', max: 60 });
+        // the mandrel (steel) through it all: its splines in the housing, the hammer under the anvil, the metering piston in the oil
         s += P.pipe(c, c.y0, L.hy.b, { ro: Rm, ri: B });
-        s += P.band(c, Rm, Rc - Math.min(0.5, (Rc - Rm) * 0.15), L.hm.a, L.hm.b, 'steel', 'steelEdge', c.th);
-        s += P.band(c, Rm, Ro, L.hy.a + L.hy.h * 0.42, L.hy.a + L.hy.h * 0.42 + cl(L.hy.h * 0.12, 1, 2.5 * c.u), 'steel', 'steelEdge', c.th);
-        // splines: grooves along the mandrel where it enters the housing
-        p = P.pathD(c); k = Math.round(cl(wl * 0.5 / Math.max(1.2, c.u * 0.6), 1, 4));
-        for (i = 0; i < k; i++) { x = Rm + wl * 0.12 + i * Math.max(1.2, c.u * 0.6); if (x > R - Math.min(0.8, wl * 0.2)) break; p.M(cx - x, L.sp.a + L.sp.h * 0.16).L(cx - x, L.sp.b - L.sp.h * 0.08).M(cx + x, L.sp.a + L.sp.h * 0.16).L(cx + x, L.sp.b - L.sp.h * 0.08); }
-        return s + P.path(c, p, 'none', 'toolEdge', c.th);
+        tw = Math.min(wl * 0.3, cl(c.u * 0.7, 0.8, 3)); k = Math.round(cl(L.sp.h / Math.max(1.6, c.u * 1.2), 2, 12)); u = L.sp.h / k; p = P.pathD(c);
+        for (i = 0; i < k; i += 2) for (sd = -1; sd <= 1; sd += 2) { y = L.sp.a + i * u + u * 0.2; p.poly([[cx + sd * Rm, y], [cx + sd * (Rm + tw), y], [cx + sd * (Rm + tw), y + u * 0.8], [cx + sd * Rm, y + u * 0.8]], true); }
+        s += P.path(c, p, 'steel', 'steelEdge', c.th);
+        s += P.band(c, Rm, Rc - Math.min(0.5, (Rc - Rm) * 0.12), L.hm.a, L.hm.b, 'steel', 'steelEdge', c.sw);
+        s += P.band(c, Rm, Ro, L.hy.a + L.hy.h * 0.4, L.hy.a + L.hy.h * 0.4 + cl(L.hy.h * 0.12, 1, 2.5 * c.u), 'steel', 'steelEdge', c.th);
+        // the blow: chevrons in the gap, pointing from the hammer at the anvil
+        ya = L.gp.a + L.gp.h * 0.2; yb = L.gp.b - L.gp.h * 0.15; hc = Math.min((Rc - Rm) * 0.3, (yb - ya) * 0.45);
+        if (yb - ya > 1.6 && Rc - Rm > 1.6) {
+            p = P.pathD(c);
+            for (sd = -1; sd <= 1; sd += 2) { var xm = cx + sd * (Rm + Rc) / 2; p.M(xm - hc, ya + hc).L(xm, ya).L(xm + hc, ya + hc).M(xm - hc, yb).L(xm, yb - hc).L(xm + hc, yb); }
+            s += P.path(c, p, 'none', 'accent', c.sw);
+        }
+        return s;
     });
 
     reg('tcpgun', { minH: 30 }, function (c) {
@@ -519,7 +526,7 @@
         pw = cl(B * 0.22, 0.5, 2.6); yt = L.fp.b - Math.min(L.fp.h * 0.1, 1);
         s += P.poly(c, [[cx - pw, L.pi.b], [cx + pw, L.pi.b], [cx + pw, yt - pw * 2], [cx, yt], [cx - pw, yt - pw * 2]], 'steel', 'steelEdge', c.th);
         rp = Math.min(B * 0.5, L.in.h * 0.3); ri2 = L.in.a + rp + Math.min(0.5, L.in.h * 0.05);
-        s += P.rect(c, cx - B * 0.75, ri2 - rp * 0.4, cx + B * 0.75, L.in.b, 'ink', 'none') + P.circle(c, cx, ri2, rp, 'accent', 'ink', c.th);
+        s += P.rect(c, cx - B * 0.75, ri2 - rp * 0.4, cx + B * 0.75, L.in.b, 'slip', 'ink', c.th) + P.circle(c, cx, ri2, rp, 'accent', 'ink', c.th);
         return s + P.rect(c, cx - B * 0.4, L.in.b, cx + B * 0.4, L.bot.a + L.bot.h * 0.7, 'accent', 'ink', c.th);
     });
 
@@ -692,17 +699,22 @@
     }, ST);
 
     reg('reamer', { minH: 36, states: ['open', 'closed'] }, function (c) {
-        var R = P.rad(c, 0.26, 1.5, 0.45), B = P.bor(c, R), h = c.hn, cx = c.cx, open = c.state !== 'closed', wl = R - B, Ra = c.ro + c.w * 0.93, s, pa, aw;
+        var R = P.rad(c, 0.26, 1.5, 0.45), B = P.bor(c, R), h = c.hn, cx = c.cx, open = c.state !== 'closed', wl = R - B, Ra = c.ro + c.w * 0.93, s, pa;
         var L = P.stack(c.y0, c.y1, [['a', 3, h * 0.16, 1], ['pk', 14, h * 0.6, 0], ['b', 3, h * 0.24, 1]]);
-        pa = B + wl * 0.3; aw = cl((R - pa) * 0.8, 0.8, Math.max(0.8, L.pk.h * 0.22));
+        pa = B + wl * 0.3;
         s = P.body(c, c.y0, c.y1, R, B) + P.band(c, pa, R, L.pk.a, L.pk.b, 'bore', 'toolEdge', c.th);
-        // the cutter arms: hinged at the top of their pockets and swung out to the wall when open, the cutter pad on each tip
+        // the cutter arms: hinged at the top of their pockets, kicked out to the hole wall when open, their cutter pads facing it
         s += P.mirror(function (sd) {
-            var hx = cx + sd * Math.min(pa + aw * 0.55, R - aw * 0.5), hy = L.pk.a + aw * 0.55, ty = open ? L.pk.a + L.pk.h * 0.62 : L.pk.b - aw * 0.6;
-            var tx = open ? cx + sd * Math.max(Math.abs(hx - cx), Ra - aw * 1.05) : hx, dx = tx - hx, dy = ty - hy, len = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / len * aw / 2, ny = dx / len * aw / 2, out, ph = Math.min(aw * 1.5, L.pk.h * 0.3), xo;
-            out = P.poly(c, [[hx + nx, hy + ny], [tx + nx, ty + ny], [tx - nx, ty - ny], [hx - nx, hy - ny]], 'slip', 'steelEdge', c.th) + P.circle(c, hx, hy, aw * 0.28, 'ink', 'none');
-            xo = open ? cx + sd * Ra : cx + sd * Math.min(R, Math.abs(tx - cx) + aw * 0.5);
-            return out + P.rect(c, tx, ty - ph / 2, xo, ty + ph / 2, 'accent', 'ink', c.th);
+            var X = function (r) { return cx + sd * r; }, d = Math.min(0.4, (R - pa) * 0.1), hy = L.pk.a + Math.min(1, L.pk.h * 0.05), ch = Math.min(L.pk.h * 0.16, Math.max(1, (R - pa) * 1.2)), out, ty, xo, cw, pts;
+            if (open) {
+                ty = L.pk.a + L.pk.h * 0.68; xo = Ra; cw = Math.max(Math.min((Ra - pa) * 0.32, (R - pa) * 0.9), 0.8);
+                pts = [[X(pa + d), hy], [X(R - d), hy], [X(xo), ty - ch], [X(xo), ty + ch], [X(xo - cw), ty + ch], [X(pa + d), hy + Math.min(L.pk.h * 0.2, (R - pa) * 2)]];
+            } else {
+                ty = L.pk.b - ch - Math.min(1, L.pk.h * 0.05); xo = R - d; cw = R - pa - 2 * d;
+                pts = [[X(pa + d), hy], [X(R - d), hy], [X(xo), ty - ch], [X(xo), ty + ch], [X(pa + d), ty + ch]];
+            }
+            out = P.poly(c, pts, 'slip', 'steelEdge', c.th) + P.circle(c, X(pa + (R - pa) * 0.5), hy + Math.min((R - pa) * 0.35, L.pk.h * 0.06), Math.min((R - pa) * 0.22, L.pk.h * 0.05), 'ink', 'none');
+            return out + P.rect(c, X(xo - Math.min(cw * 0.45, 2.5 * c.u)), ty - ch, X(xo), ty + ch, 'accent', 'ink', c.th);
         });
         return s;
     });
@@ -768,7 +780,7 @@
         s = P.shape(c, [[c.ro, c.y0], [Ro, c.y0 + ch], [Ro, y1]], [[c.ri, c.y0], [c.ri, L.ts.b - Math.min(L.ts.h * 0.3, Ri - c.ri)], [Ri, L.ts.b], [Ri, L.lip.a], [Rl, y1]], 'tool', 'toolEdge', c.sw, { bore: false, capBot: true });
         s += P.bore(c, c.ri, c.y0, L.ts.b - Math.min(L.ts.h * 0.3, Ri - c.ri));
         // the grapple: a slip sleeve on the bowl wall with its teeth biting inwards and up
-        tg = Math.max(0.4, Math.min((Ri - c.ro) * 0.6, c.w * 0.3)); ga = L.bw.a + L.bw.h * 0.12; gb = L.bw.b - L.bw.h * 0.14;
+        tg = Math.max(0.4, Math.min((Ri - c.ro) * 0.9, Math.max(c.w * 0.3, Ri - c.ro - 1.5))); ga = L.bw.a + L.bw.h * 0.12; gb = L.bw.b - L.bw.h * 0.14;
         k = Math.round(cl((gb - ga) / cl(c.u * 1.2, 2, 6), 2, 30)); u = (gb - ga) / k; p = P.pathD(c);
         for (var sd = -1; sd <= 1; sd += 2) {
             p.M(cx + sd * Ri, ga);
@@ -853,16 +865,18 @@
     });
 
     reg('fish', { minH: 16, end: 'both' }, function (c) {
-        var cx = c.cx, h = c.h, amp = cl(h * 0.16, 0.8, Math.max(1.2, c.ro * 0.45)), yt = c.y0 + amp * 1.05, s, pl, pr, fill = P.pathD(c), k;
-        k = Math.max(2, Math.round(cl(c.t / 1.6, 2, 5)));
-        // a parted piece of pipe: steel walls under a torn top edge, the break line in the warning colour
-        pl = jagPts(c, c.ro, c.ri, yt, amp, -1, k); pr = jagPts(c, c.ri, c.ro, yt + amp * 0.25, amp * 0.85, 1, k);
-        s = P.bore(c, c.ri, yt + amp * 1.2, c.y1);
-        fill.poly(pl.concat([[cx - c.ri, c.y1], [cx - c.ro, c.y1]]), true).poly(pr.concat([[cx + c.ro, c.y1], [cx + c.ri, c.y1]]), true);
-        s += P.path(c, fill, 'steel', 'none');
-        s += P.path(c, P.pathD(c).M(cx - c.ro, pl[0][1]).L(cx - c.ro, c.y1).M(cx + c.ro, pr[pr.length - 1][1]).L(cx + c.ro, c.y1), 'none', 'steelEdge', c.sw);
-        if (c.t >= 2.4 * c.sw && c.ri > 0.05) s += P.path(c, P.pathD(c).M(cx - c.ri, pl[pl.length - 1][1]).L(cx - c.ri, c.y1).M(cx + c.ri, pr[0][1]).L(cx + c.ri, c.y1), 'none', 'steelEdge', c.sw);
-        return s + P.path(c, P.pathD(c).poly(pl).poly(pr), 'none', 'warn', c.hv);
+        var cx = c.cx, h = c.h, ro = c.ro, ri = c.ri, amp = cl(h * 0.12, 0.8, Math.max(1.2, ro * 0.5)), k = Math.max(2, Math.round(cl((ro - ri) / 1.4, 2, 5)));
+        var ytL = c.y0 + amp, ytR = Math.min(c.y1 - amp * 1.2, ytL + Math.max(amp * 1.6, h * 0.14)), yb = Math.min(c.y1 - amp, ytL + (c.y1 - ytL) * 0.32), d = Math.min(ri * 0.45, (ro - ri) * 1.6 + 1);
+        var pl = jagPts(c, ro - d, ri - d, ytL, amp, -1, k), pr = jagPts(c, ri, ro, ytR, amp * 0.85, 1, k), p, s;
+        // a parted piece of pipe: the left wall bent in at the break, the right one torn off lower; the break edges in the warning colour
+        p = P.pathD(c).poly([[cx - ri, c.y1], [cx - ri, yb]].concat(pl.slice().reverse()).concat([[cx + ri, pr[0][1]], [cx + ri, c.y1]]), true);
+        s = P.path(c, p, 'bore', 'none');
+        p = P.pathD(c).poly([[cx - ro, c.y1], [cx - ro, yb]].concat(pl).concat([[cx - ri, yb], [cx - ri, c.y1]]), true).poly(pr.concat([[cx + ro, c.y1], [cx + ri, c.y1]]), true);
+        s += P.path(c, p, 'steel', 'none');
+        p = P.pathD(c).M(cx - ro, c.y1).L(cx - ro, yb).L(pl[0][0], pl[0][1]).M(cx + ro, pr[pr.length - 1][1]).L(cx + ro, c.y1);
+        if (c.t >= 2.4 * c.sw && ri > 0.05) p.M(cx - ri, c.y1).L(cx - ri, yb).L(pl[pl.length - 1][0], pl[pl.length - 1][1]).M(cx + ri, pr[0][1]).L(cx + ri, c.y1);
+        s += P.path(c, p, 'none', 'steelEdge', c.sw);
+        return s + P.path(c, P.pathD(c).poly(pl).poly(pr), 'none', 'warn', Math.max(c.sw, c.th * 1.4));
     }, ST);
 
     reg('washpipe', { minH: 26, end: 'bot' }, function (c) {
@@ -873,8 +887,9 @@
         s = P.shape(c, [[c.ro, c.y0], [Rw, c.y0 + ch], [Rw, L.sh.a]], [[c.ri, c.y0], [c.ri, L.ts.b - Math.min(L.ts.h * 0.3, Rwi - c.ri)], [Rwi, L.ts.b], [Rwi, L.sh.a]], 'steel', 'steelEdge', c.sw, { bore: false, capBot: false });
         s += P.bore(c, c.ri, c.y0, L.ts.b - Math.min(L.ts.h * 0.3, Rwi - c.ri));
         hs = L.sh.h;
-        s += P.band(c, Rwi, Rw, L.sh.a, L.sh.a + hs * 0.5, 'tool', 'toolEdge', c.th);
-        return s + P.mirror(function (q) { return teeth(c, cx + q * Rwi, cx + q * Rw, L.sh.a + hs * 0.5, hs * 0.5, 1, { fill: 'accent', stroke: 'ink', n: Math.round(cl((Rw - Rwi) / 1.2, 1, 3)) }); });
+        var So = Math.min(c.ro + c.w * 0.93, Rw + (Rw - Rwi) * 0.45), Si = Math.max(c.ro + Math.min(0.15, c.w * 0.05), Rwi - (Rw - Rwi) * 0.35), yt2 = L.sh.a + hs * 0.55;
+        s += P.band(c, Si, So, L.sh.a, yt2, 'tool', 'toolEdge', c.th) + P.mirror(function (q) { return dots(c, cx + q * Si, cx + q * So, L.sh.a + 0.3, yt2 - 0.3, cl((So - Si) * 0.22, 0.6, 1.8)); });
+        return s + P.mirror(function (q) { return teeth(c, cx + q * Si, cx + q * So, yt2, y1 - yt2, 1, { fill: 'accent', stroke: 'ink', n: Math.round(cl((So - Si) / Math.max(1.2, (y1 - yt2) * 0.9), 1, 6)) }); });
     });
 
     // ════════════════════
