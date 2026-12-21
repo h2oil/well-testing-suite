@@ -87,13 +87,20 @@
 //        another string counts from 1 again.
 // Added at wave 1 by lane L1 (plan section 17.2):
 //   D-v  (17.2 (9)) Rule 2 keeps the string's end assembly last: the end items at the end of the string (the drawing module's symbol info
-//        end:'bot' for the entry's symbol; without that info a fixed list: guide, shoe and bull plug symbols, a mule shoe, float equipment
-//        on casing) stay below; D-b applies to the last row above them, the item goes in after it, and the end items move down with the
-//        new bottom (PUSHED names them). A depth on or inside the end items is rule 5 / 6 as before (PL-107, PL-108). PL-05 changed;
-//        PL-101 … PL-108 and bases P15 … P18 added.
+//        end:'bot' for the entry's symbol; without that info a fixed list: guide, shoe and bull plug symbols, a mule shoe, a float shoe on
+//        casing — not a float collar, which sits above the shoe track) stay below; D-b applies to the last row above them, the item goes in
+//        after it, and the end items move down with the new bottom (PUSHED names them). A depth on or inside the end items is rule 5 / 6 as
+//        before (PL-107, PL-108). PL-05 changed; PL-101 … PL-108 and bases P15 … P18 added.
+//   D-w  (schem-4) The wave-1 contract of 49-calc-schem-checks.js and the model's wave-1 additions is key L1: two note codes (PERF_LEFT:
+//        removeString names the perforation intervals its casing held, ids = perforation ids; IMPORTED: wp.importFrom says what it read,
+//        ids = the strings it made — kept out of CODES.opNotes, whose list the wave-0 test pins), the further functions and ops, the check /
+//        fix / fit / diff / revision / hand-off shapes, the severity of every check, the op of every fix, and the full statistics and checks
+//        of the two fixed wells by hand. Capacities are written as terms of WTS_tubulars.capacity(id) × length and
+//        annularCapacity(casing ID, OD) × length (the test evaluates them; never a copy of the constant); lengths in the well's unit.
+//        EXPECT.stats keeps the wave-0 six with checksOpen null: the model file alone, without the checks file.
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'schem-3',
+  VERSION: 'schem-4',
 
   // ── codes (plan sections 4.2, 8, 14 and 17) ──
   CODES: {
@@ -788,5 +795,66 @@ module.exports = Object.freeze({
     ops: ['stringTo', 'place', 'place', 'place', 'place', 'place'],
     kinds: ['tubing', 'sssv', 'tubing', 'sleeve', 'tubing', 'packer', 'tubing', 'nipple', 'tubing', 'guide', 'tubing'],
     tops_m: { sssv: 50, sleeve: 2400, packer: 2440, nipple: 2470, guide: 2998 }, bot_m: 3000, od_in: 3.5, tools: 5
+  },
+
+  // ── wave 1, lane L1 (plan sections 4.2, 14 and 17.2; header D-w) ──
+  L1: {
+    opNotes: ['PERF_LEFT', 'IMPORTED'],
+    noteKeys: { PERF_LEFT: ['ids'], IMPORTED: ['ids'] },
+    fn: ['kindInfo', 'perfNames', 'totals', 'fitAt', 'ignoreCheck'],          // WTS_schem functions beyond the API table
+    ops: ['spaceOut', 'setSurface'],                                            // WTS_schem.op, added by the checks file (spaceOut is also API w1)
+    revFn: ['next', 'issue', 'diff', 'restore', 'journal'], wpFn: ['importFrom', 'exportTo'],
+    consts: { FIT_TIGHT_IN: 0.125, STEEL_PPG: 65.5, SNAP_KEEP: 3, MAX_PUPS: 24 },
+    kindInfo: ['kind', 'name', 'sym', 'cat', 'pipe', 'end', 'endItem', 'topItem', 'packer', 'dualPacker', 'seals', 'nipple', 'xover', 'pup', 'collar', 'shoe',
+      'endOfLine', 'roles', 'len_ft', 'known'],
+    // checks: severity of every code (LINER_LAP: error for a gap, a note giving the lap otherwise); a note is not counted in checksOpen
+    sevs: ['error', 'warn', 'note'],
+    sev: { XOVER_MISSING: 'warn', CONN_MISMATCH: 'warn', TOO_WIDE: 'error', NOT_IN_CASING: 'warn', OPENHOLE_IN_CASING: 'warn', BELOW_TD: 'error',
+      BELOW_PBTD: 'warn', STRING_BELOW_SHOE: 'warn', IN_PERFS: 'note', ROW_NO_SIZE: 'note', ROW_NO_LEN: 'warn', LEN_NOMINAL: 'note', LINE_NO_FEED: 'error',
+      FEED_NOT_SET: 'warn', VALVE_NO_LINE: 'warn', NIPPLE_ORDER: 'warn', HANGER_NOT_TOP: 'warn', END_NOT_LAST: 'warn', FLOAT_POS: 'warn', CASING_ORDER: 'warn',
+      HOLE_TOO_SMALL: 'error', CASING_TOO_BIG: 'error', TOC_BAD: 'warn', LINER_LAP: 'error', PERF_NOT_CASED: 'warn', PERF_ORPHAN: 'warn', DUAL_STAGGER: 'warn',
+      DUAL_FIT: 'error', DUAL_LAND: 'warn', SERIAL_DUP: 'warn', REF_MISSING: 'warn', INFO_MISSING: 'note', ROLE_MISMATCH: 'note' },
+    check: ['key', 'code', 'sev', 'text', 'at', 'fix', 'rows'], checkMore: ['fixes', 'ignored'], checkAt: ['sid', 'rowId', 'id'],
+    fix: ['label', 'op', 'args'], fixAsk: ['what', 'cat', 'default_ft', 'ref_ft'],
+    fixOps: { XOVER_MISSING: 'insertRow', STRING_BELOW_SHOE: 'setBottom', IN_PERFS: 'setBottom', LINE_NO_FEED: 'updateRow', VALVE_NO_LINE: 'addLine',
+      HANGER_NOT_TOP: 'moveBy', END_NOT_LAST: 'moveBy', DUAL_STAGGER: 'moveTo', DUAL_LAND: 'setBottom' },
+    landDefault: { ft: 100, m: 30 },                                            // the asked distance of a landing fix, labelled as a default
+    // fit (plan section 14, D8): the five verdicts; stats().fit = the deepest packer with these keys, list = every packer the same way
+    verdicts: ['passes', 'close', 'tooWide', 'outsideRange', 'noSize'],
+    statsFit: ['rowId', 'setId_in', 'aboveShoe_ft', 'sid', 'casingSid', 'drift_in', 'od_in', 'clearDrift_in', 'verdict', 'aboveTopPerf_ft', 'list'],
+    fitAt: ['rowId', 'sid', 'od_in', 'casing', 'pass', 'setId_in', 'clearDrift_in', 'clearId_in', 'verdict', 'words', 'text', 'aboveShoe_ft', 'aboveTopPerf_ft', 'range'],
+    totals: ['sid', 'rows', 'joints', 'pups', 'tools', 'len_ft', 'wtAir_lb', 'wtBuoy_lb', 'noWeight', 'measured', 'fluid_ppg', 'steel_ppg'],
+    linePath: ['id', 'sid', 'kind', 'side', 'clamp', 'ch', 'toRow', 'top_ft', 'end_ft', 'len_ft', 'rows', 'feed', 'couplings', 'joints', 'cross', 'mid'],
+    protectors: ['lines', 'bySide', 'byCh', 'cross', 'mid', 'total'], protSide: ['cross', 'mid', 'byCh'],
+    ctx: ['ok', 'kind', 'tvdAt', 'incAt', 'tdMd', 'warnings'], ctxKinds: ['mc', 'tvd', 'vertical'],
+    rev: ['rev', 'status', 'desc', 'by', 'date', 'snap'], revStatus: ['Draft', 'For review', 'Approved', 'As built'],
+    // rev.next: [labels issued, oldest first] → the next label
+    revNext: [[[], 'A'], [['A'], 'B'], [['A', 'B'], 'C'], [['Z'], 'AA'], [['AZ'], 'BA'], [['C02'], 'C03'], [['7'], '8'], [['P9'], 'P10']],
+    diff: ['since', 'added', 'changed', 'removed', 'n', 'items'], diffItem: ['change', 'type', 'id'], diffTypes: ['string', 'row', 'perf', 'plug', 'line', 'form'],
+    journal: ['kind', 'route', 'text'],
+    wpRow: ['kind', 'tubKey', 'id', 'od', 'wall', 'rough', 'topMd', 'botMd'], wpExport: ['ok', 'patch', 'said'], wpMax: 10,
+    methods: ['schem.buoyed_weight', 'schem.fit_verdict', 'schem.protector_rule'],
+    // the full statistics of the two fixed wells by hand (the rows of FIX). Depths and lengths in the well's unit; terms: weight [lb/ft,
+    // length], capTbg [ID, length] → capacity(ID) × length, capAnn [casing ID, OD, length] → annularCapacity × length; buoyed at fluid_ppg.
+    stats: {
+      fluid_ppg: 8.6,
+      wellA: { unit: 'ft', td: 10400, stringBot: 7594, deepestShoe: 10180, tools: 8, lines: 1, checksOpen: 0, joints: 244, pups: 1, len: 7594,
+        wt: [[9.3, 7564]], minId: [2.75, 'r19'], capTbg: [[2.992, 7564]], capAnn: [[8.681, 3.5, 7512]], ratingMin: [5000, 'r17'],
+        fit: { rowId: 'r17', setId_in: 8.681, aboveShoe: 482, sid: 's5', casingSid: 's3', drift_in: 8.525, od_in: null, clearDrift_in: null, verdict: 'noSize',
+          aboveTopPerf: 2332, n: 1 } },
+      wellB: { unit: 'm', td: 3200, stringBot: 2480.5, deepestShoe: 3200, tools: 6, lines: 1, checksOpen: 0, joints: 260, pups: 0, len: 2480.5,
+        wt: [[6.5, 2474]], minId: [2.441, 'r11'], capTbg: [[2.441, 2474]], capAnn: [[8.681, 2.875, 2440]], ratingMin: [null, null],
+        fit: { rowId: 'r16', setId_in: 8.681, aboveShoe: 158, sid: 's5', casingSid: 's3', drift_in: 8.525, od_in: null, clearDrift_in: null, verdict: 'noSize',
+          aboveTopPerf: 608, n: 1 } }
+    },
+    // the checks of the two fixed wells: no error or warning; at least these notes (tool sizes not entered, placeholder lengths, the liner
+    // lap, the drawing information)
+    checks: {
+      wellA: { open: [], notes: ['ROW_NO_SIZE:r9', 'ROW_NO_SIZE:r11', 'ROW_NO_SIZE:r13', 'ROW_NO_SIZE:r15', 'ROW_NO_SIZE:r17', 'ROW_NO_SIZE:r19',
+        'ROW_NO_SIZE:r20', 'ROW_NO_SIZE:r21', 'LEN_NOMINAL:r9', 'LEN_NOMINAL:r11', 'LEN_NOMINAL:r13', 'LEN_NOMINAL:r15', 'LEN_NOMINAL:r19', 'LEN_NOMINAL:r21',
+        'LINER_LAP:s4', 'INFO_MISSING'] },
+      wellB: { open: [], notes: ['ROW_NO_SIZE:r10', 'ROW_NO_SIZE:r12', 'ROW_NO_SIZE:r14', 'ROW_NO_SIZE:r16', 'ROW_NO_SIZE:r18', 'ROW_NO_SIZE:r20',
+        'LEN_NOMINAL:r10', 'LEN_NOMINAL:r12', 'LEN_NOMINAL:r14', 'LEN_NOMINAL:r18', 'LEN_NOMINAL:r20', 'LINER_LAP:s4', 'INFO_MISSING'] }
+    }
   }
 });

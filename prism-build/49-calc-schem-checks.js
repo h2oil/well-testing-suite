@@ -753,7 +753,12 @@
         function item(change, type, x, extra) { var it = Object.assign({ change: change, type: type, id: x.id }, extra || {}); out.items.push(it); out[change].push(x.id); }
         var oS = {}, nS = {};
         _strings(O).forEach(function (s) { oS[s.id] = s; }); _strings(N).forEach(function (s) { nS[s.id] = s; });
-        Object.keys(nS).forEach(function (id) { if (!oS[id]) item('added', 'string', nS[id], { name: nS[id].name }); else if (!_same(_strip(nS[id], ['rows']), _strip(oS[id], ['rows']))) item('changed', 'string', nS[id], { name: nS[id].name }); });
+        // strings: added, removed, changed (a field other than its rows, or its top or shoe moved)
+        Object.keys(nS).forEach(function (id) {
+            var s = nS[id], o2 = oS[id], dn = DN.byString[id];
+            if (!o2) { item('added', 'string', s, { name: s.name, top_ft: dn.top, bot_ft: dn.bot }); return; }
+            if (!_same(_strip(s, ['rows']), _strip(o2, ['rows'])) || Math.abs(DO.byString[id].bot - dn.bot) > EPS) item('changed', 'string', s, { name: s.name, top_ft: dn.top, bot_ft: dn.bot });
+        });
         Object.keys(oS).forEach(function (id) { if (!nS[id]) item('removed', 'string', oS[id], { name: oS[id].name, top_ft: DO.byString[id].top, bot_ft: DO.byString[id].bot }); });
         function runs(s, D) {      // free pipe runs: their spec key → depth intervals
             var m = {};
@@ -761,24 +766,30 @@
             return m;
         }
         function covered(list, t, b) { var d = t; (list || []).slice().sort(function (p, q) { return p[0] - q[0]; }).forEach(function (iv) { if (iv[0] <= d + EPS && iv[1] > d) d = iv[1]; }); return d >= b - EPS; }
+        // rows: a free pipe run is compared by the depths its pipe covers, so a split or a merge of the same pipe is no change, nor is the
+        // length a run gave to an item put in (or took from an item taken out) at those depths; a run whose pipe no longer covers its old
+        // depths otherwise (a shorter run) changed; a tool changed when it moved or a field changed
         Object.keys(nS).forEach(function (sid) {
-            var s = nS[sid], o2 = oS[sid], dn = DN.byString[sid];
-            if (!o2) { s.rows.forEach(function (r, k) { item('added', 'row', r, { sid: sid, name: r.name, top_ft: dn.rows[k].top, bot_ft: dn.rows[k].bot }); }); return; }
-            var dO = DO.byString[sid], oRows = {}, nRows = {}, rn = runs(s, DN), ro = runs(o2, DO);
+            var s = nS[sid], o2 = oS[sid], dn = DN.byString[sid], seen = {};
+            function rowItem(change, r, t, b) { if (seen[r.id]) return; seen[r.id] = 1; item(change, 'row', r, { sid: sid, name: r.name, top_ft: t, bot_ft: b }); }
+            if (!o2) { s.rows.forEach(function (r, k) { rowItem('added', r, dn.rows[k].top, dn.rows[k].bot); }); return; }
+            var dO = DO.byString[sid], oRows = {}, nRows = {}, rn = runs(s, DN), ro = runs(o2, DO), addIv = [], delIv = [];
             o2.rows.forEach(function (r, k) { oRows[r.id] = { r: r, top: dO.rows[k].top, bot: dO.rows[k].bot }; });
-            s.rows.forEach(function (r, k) {
-                var t = dn.rows[k].top, b = dn.rows[k].bot, pipe = S.kindInfo(r.kind, s.role).pipe && !r.lens_ft, key = JSON.stringify(_strip(r, ['id', 'len_ft', 'count']));
-                nRows[r.id] = 1;
-                if (pipe && covered(ro[key], t, b)) return;           // the same pipe over the same depths: no change (a split or a merge)
+            s.rows.forEach(function (r, k) { nRows[r.id] = { r: r, top: dn.rows[k].top, bot: dn.rows[k].bot }; if (!oRows[r.id]) addIv.push([dn.rows[k].top, dn.rows[k].bot]); });
+            o2.rows.forEach(function (r, k) { if (!nRows[r.id]) delIv.push([dO.rows[k].top, dO.rows[k].bot]); });
+            function key(r) { return JSON.stringify(_strip(r, ['id', 'len_ft', 'count'])); }
+            s.rows.forEach(function (r) {
+                var now = nRows[r.id], pipe = S.kindInfo(r.kind, s.role).pipe && !r.lens_ft;
+                if (pipe && covered((ro[key(r)] || []).concat(delIv), now.top, now.bot)) return;
                 var old = oRows[r.id];
-                if (!old) item('added', 'row', r, { sid: sid, name: r.name, top_ft: t, bot_ft: b });
-                else if (Math.abs(old.top - t) > EPS || !_same(_strip(old.r, []), _strip(r, []))) item('changed', 'row', r, { sid: sid, name: r.name, top_ft: t, bot_ft: b });
+                if (!old) rowItem('added', r, now.top, now.bot);
+                else if (Math.abs(old.top - now.top) > EPS || !_same(_strip(old.r, []), _strip(r, []))) rowItem('changed', r, now.top, now.bot);
             });
-            o2.rows.forEach(function (r, k) {
-                if (nRows[r.id]) return;
-                var t = dO.rows[k].top, b = dO.rows[k].bot;
-                if (S.kindInfo(r.kind, o2.role).pipe && !r.lens_ft && covered(rn[JSON.stringify(_strip(r, ['id', 'len_ft', 'count']))], t, b)) return;
-                item('removed', 'row', r, { sid: sid, name: r.name, top_ft: t, bot_ft: b });
+            o2.rows.forEach(function (r) {
+                var was = oRows[r.id], pipe = S.kindInfo(r.kind, o2.role).pipe && !r.lens_ft, now = nRows[r.id];
+                if (pipe && covered((rn[key(r)] || []).concat(addIv), was.top, was.bot)) return;
+                if (now) { if (pipe) rowItem('changed', now.r, now.top, now.bot); return; }
+                rowItem('removed', r, was.top, was.bot);
             });
         });
         Object.keys(oS).forEach(function (sid) { if (!nS[sid]) oS[sid].rows.forEach(function (r, k) { item('removed', 'row', r, { sid: sid, name: r.name, top_ft: DO.byString[sid].rows[k].top, bot_ft: DO.byString[sid].rows[k].bot }); }); });
