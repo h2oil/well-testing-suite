@@ -1170,6 +1170,7 @@
             var bad = false;
             if (_isObj(p.pipe)) PIPE_NUM.forEach(function (k) { if (p.pipe[k] != null && p.pipe[k] !== '' && _pos(p.pipe[k]) === null) bad = true; });
             if (bad) return _fail('BAD_LEN', 'Pipe sizes, weight and joint length must be numbers above 0.');
+            if (_isObj(p.pipe) && p.pipe.kind != null && p.pipe.kind !== '' && !(typeof p.pipe.kind === 'string' && KIND_RE.test(p.pipe.kind))) return _fail('BAD_KIND', 'The pipe has no valid kind.');
             s.pipe = _cleanPipe(Object.assign({}, s.pipe || {}, p.pipe || {}));
         }
         if (role === 'casing') {
@@ -1178,7 +1179,46 @@
         }
         return null;
     }
+    // the pipe-table type of a pipe kind (WTS_schem_lib.pipeSpec): a liner run is looked up in the liner rows
+    function _tubType(kind) { return kind === 'liner' ? 'liner' : (kind === 'tubing' ? 'tubing' : 'casing'); }
+    function _tableOn() { var T = G.WTS_tubulars; return !!(T && typeof T.list === 'function'); }
+    // the spec of a section of a string (plan section 14, L1: a second weight section, a tapered string): the string's pipe, with the
+    // section's own fields over it. A size or weight other than the pipe's never takes its bore or weight (rule 7): with an OD and a weight
+    // the bore comes from the pipe table, with an OD alone only when that size has one weight; otherwise the field stays blank.
+    function _sectionSpec(P, sec) {
+        var sp = {}, L = _lib();
+        SPEC_KEYS.forEach(function (k) { sp[k] = P[k]; });
+        if (typeof sec.kind === 'string' && sec.kind) sp.kind = sec.kind;
+        var od = _pos(sec.od_in), wt = _pos(sec.wt_ppf), id = _pos(sec.id_in);
+        var newOd = od !== null && !(_fin(P.od_in) && Math.abs(od - P.od_in) <= 0.002), newWt = wt !== null && !(_fin(P.wt_ppf) && Math.abs(wt - P.wt_ppf) <= 1e-9);
+        if (newOd || newWt) {
+            if (od !== null) sp.od_in = od;
+            var t = (L && typeof L.pipeSpec === 'function' && _fin(sp.od_in)) ? L.pipeSpec(sp.od_in, wt, _tubType(sp.kind)) : null;
+            sp.wt_ppf = wt !== null ? wt : (t && _fin(t.wt_ppf) ? t.wt_ppf : null);
+            sp.id_in = id !== null ? id : (t && _fin(t.id_in) ? t.id_in : null);
+        } else if (id !== null) sp.id_in = id;
+        ['grade', 'conn'].forEach(function (k) { if (typeof sec[k] === 'string' && sec[k].trim()) sp[k] = _text(sec[k], 24); });
+        if (_pos(sec.jt_ft) !== null) sp.jt_ft = sec.jt_ft;
+        return sp;
+    }
+    // a row of a section: a pipe run of the spec, or (a kind that is not pipe, such as a slotted section) one row of that kind
+    function _sectionRow(W, sp, len, sec) {
+        var r = { id: _newId(W, 'r'), kind: sp.kind, name: _text(sec.name, 80) || _kindName(sp.kind), len_ft: len };
+        SPEC_KEYS.forEach(function (k) { if (k !== 'kind' && sp[k] !== null && sp[k] !== '' && sp[k] !== undefined) r[k] = sp[k]; });
+        return r;
+    }
+    // the catalogue's crossover: the first entry drawn with the crossover symbol (else the kind 'xover')
+    function _xoverKind() {
+        var L = _lib(), E = L && L.ENTRIES;
+        if (_isObj(E)) { if (_isObj(E.xover)) return 'xover'; var k = Object.keys(E).filter(function (x) { return E[x] && E[x].sym === 'xover'; })[0]; if (k) return k; }
+        return 'xover';
+    }
+    // addString(M, spec, o): spec = {role, kind, name, top_ft, pipe, hole_in, toc_ft, bot_ft, sections}. sections = [{to_ft, kind?, od_in?,
+    // id_in?, wt_ppf?, grade?, conn?, jt_ft?, name?}] from the top down, each down to its to_ft: a second weight section is another pipe run of
+    // the same string; a section of another OD is a tapered string and gets a crossover row at its top (a placeholder length, taken out of
+    // the section below it, so every section bottom stays where it was asked; NOMINAL_LEN says so). bot_ft = one section of the string's pipe.
     function addString(M, spec, o) {
+        o = o || {};
         var W = _model(M); if (!W) return _noModel();
         if (!_isObj(spec) || !_own(KINDS, spec.role)) return _fail('BAD_KIND', 'A string is either casing or tubing.');
         if (W.strings.length >= MAX.strings) return _fail('TOO_BIG', 'A schematic holds up to ' + MAX.strings + ' strings.');
@@ -1186,26 +1226,93 @@
         var err = _stringPatch(s, spec, spec.role, o); if (err) return err;
         if (!s.name) s.name = STRING_NAME[s.kind];
         W.strings.push(s);
-        var notes = [];
-        if (spec.bot_ft != null) {
+        var notes = [], secs = spec.sections;
+        if (secs != null) {
+            if (!Array.isArray(secs) || !secs.length) return _fail('BAD_KIND', 'The sections of a string are a list with at least one section.');
+            if (secs.length > 40) return _fail('TOO_BIG', 'A string is added with up to 40 sections.');
+            var d = s.top_ft, prevOd = null, k;
+            for (k = 0; k < secs.length; k++) {
+                var sec = secs[k];
+                if (!_isObj(sec) || !_fin(sec.to_ft) || !(sec.to_ft > d + EPS)) return _fail('BAD_ORDER', 'Section ' + (k + 1) + ' of ' + s.name + ' must end below ' + _d(o, d) + '.');
+                var bad = null;
+                PIPE_NUM.forEach(function (f) { if (sec[f] != null && sec[f] !== '' && _pos(sec[f]) === null) bad = f; });
+                if (bad) return _fail('BAD_LEN', 'Field ' + bad + ' of section ' + (k + 1) + ' must be a number above 0.');
+                if (sec.kind != null && !(typeof sec.kind === 'string' && KIND_RE.test(sec.kind))) return _fail('BAD_KIND', 'Section ' + (k + 1) + ' has no valid kind.');
+                var sp = _sectionSpec(s.pipe, sec), len = sec.to_ft - d;
+                if (!sp.kind) return _fail('NO_PIPE', 'Say which pipe section ' + (k + 1) + ' of ' + s.name + ' is made of.');
+                if (k > 0 && _fin(prevOd) && _fin(sp.od_in) && Math.abs(prevOd - sp.od_in) > 0.002) {
+                    var loc = [], mk = _makeRow(W, s, { kind: _xoverKind() }, loc, o); if (mk.err) return mk.err;
+                    if (!(len > mk.row.len_ft + EPS)) return _fail('BAD_LEN', 'Section ' + (k + 1) + ' of ' + s.name + ' is too short for the crossover above it (' + _l(o, mk.row.len_ft) + ').');
+                    s.rows.push(mk.row); len -= mk.row.len_ft;
+                    loc.forEach(function (n) { notes.push({ code: n.code, text: _clip(n.text), ids: n.ids }); });
+                }
+                s.rows.push(_sectionRow(W, sp, len, sec));
+                if (_fin(sp.od_in)) prevOd = sp.od_in;
+                d = sec.to_ft;
+            }
+            if (spec.bot_ft != null && !(_fin(spec.bot_ft) && Math.abs(spec.bot_ft - d) <= EPS)) return _fail('BAD_ORDER', 'The bottom of ' + s.name + ' is the bottom of its last section (' + _d(o, d) + ').');
+            _tidy(s, notes, null, o);
+        } else if (spec.bot_ft != null) {
             if (!(_fin(spec.bot_ft) && spec.bot_ft > s.top_ft + EPS)) return _fail('BAD_ORDER', 'The bottom of a string must be below its top.');
             if (!_usablePipe(s)) return _fail('NO_PIPE', 'Say which pipe ' + s.name + ' is made of to give it a bottom.');
             s.rows.push(_pipeRun(W, s, spec.bot_ft - s.top_ft)); _tidy(s, notes, null, o);
         }
         return _ok(W, [s.id], notes);
     }
+    // updateString(M, sid, patch, {mode}): name, kind, hole_in, toc_ft as given; pipe = the string's pipe, and every free run that had the
+    // old pipe's spec takes the new one (its length is kept, its joints are counted again); top_ft = the top moves: in Keep depths the first
+    // free pipe run from the top takes up the change, so the rows above it move with the top and the rest (and the shoe) stay; in a tally,
+    // or with no free run, the whole string moves; bot_ft = the shoe, through setBottom (D-g).
     function updateString(M, sid, patch, o) {
+        o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
         if (!_isObj(patch)) return _fail('BAD_KIND', 'Nothing to change.');
-        if (_own(patch, 'role') && patch.role !== w.s.role) return _fail('BAD_KIND', 'A string keeps its role; add a new string instead.');
-        var err = _stringPatch(w.s, patch, w.s.role, o); if (err) return err;
-        if (!w.s.name) w.s.name = STRING_NAME[w.s.kind];
-        return _ok(w.W, [sid], []);
+        var s = w.s;
+        if (_own(patch, 'role') && patch.role !== s.role) return _fail('BAD_KIND', 'A string keeps its role; add a new string instead.');
+        if (_own(patch, 'top_ft') && patch.top_ft != null && !_depthOk(patch.top_ft)) return _badDepth();
+        if (_own(patch, 'bot_ft') && patch.bot_ft != null && !_depthOk(patch.bot_ft)) return _badDepth();
+        var old = clone(s.pipe), p2 = {};
+        Object.keys(patch).forEach(function (k) { if (k !== 'top_ft' && k !== 'bot_ft') p2[k] = patch[k]; });
+        var err = _stringPatch(s, p2, s.role, o); if (err) return err;
+        if (!s.name) s.name = STRING_NAME[s.kind];
+        if (_own(patch, 'pipe') && _specOf(old) !== _specOf(s.pipe)) {
+            s.rows.forEach(function (r) {
+                if (!_stretch(r) || _specOf(r) !== _specOf(old)) return;
+                SPEC_KEYS.forEach(function (k) { var v = s.pipe[k]; if (v === null || v === '' || v === undefined) { if (k !== 'kind') delete r[k]; } else r[k] = v; });
+                if (_kindName(old.kind) === r.name) r.name = _kindName(r.kind);
+            });
+        }
+        var T = _T(w.W, s, _mode(M, o), o), top1 = (_own(patch, 'top_ft') && patch.top_ft != null) ? patch.top_ft : s.top_ft, dT = top1 - s.top_ft;
+        if (Math.abs(dT) > EPS) {
+            var j = -1, i;
+            if (T.mode === 'fit') for (i = 0; i < s.rows.length && j < 0; i++) if (_stretch(s.rows[i])) j = i;
+            if (j >= 0) {
+                var nl = s.rows[j].len_ft - dT;
+                if (!(nl > EPS)) return _fail('WOULD_CUT', 'Moving the top of ' + s.name + ' to ' + _d(o, top1) + ' would cut through ' + s.rows[j].name + '. Move or delete rows first.', { rows: s.rows.slice(0, j + 1).map(function (r) { return r.id; }) });
+                if (dT > 0) T.took.push([s.rows[j].id, -dT]);
+                s.rows[j].len_ft = nl;
+            }
+            s.top_ft = top1;
+        }
+        var res = _finish(T, [sid]);
+        if (!res.ok || !_own(patch, 'bot_ft') || patch.bot_ft == null) return res;
+        var r2 = setBottom(res.M, sid, patch.bot_ft, o);
+        if (!r2.ok) return r2;
+        return { ok: true, M: r2.M, sel: [sid], notes: res.notes.concat(r2.notes) };
     }
-    function removeString(M, sid) {
+    // removeString(M, sid): the string goes with its lines (LINE_REMOVED). The perforations it held (the intervals whose middle lay in it as the
+    // innermost casing) stay in the list and are named in a PERF_LEFT note: they are never left behind without a word (plan section 14, L1)
+    function removeString(M, sid, o) {
+        o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
+        var notes = [], held = [], names = perfNames(M);
+        if (w.s.role === 'casing') (M.perfs || []).forEach(function (p) { var c = casingAt(M, (p.top_ft + p.bot_ft) / 2); if (c && c.sid === sid) held.push(p); });
         w.W.strings = w.W.strings.filter(function (s) { return s.id !== sid; });
-        return _ok(w.W, [], []);                                             // its lines go with it, named in a LINE_REMOVED note (_ok)
+        if (held.length) {
+            var list = held.slice(0, 4).map(function (p) { return (names[p.id] || 'P') + (p.name ? ' ' + _text(p.name, 30) : '') + ' (' + _d(o, p.top_ft) + ' to ' + _d(o, p.bot_ft) + ')'; }).join(', ') + (held.length > 4 ? ' and ' + (held.length - 4) + ' more' : '');
+            notes.push({ code: 'PERF_LEFT', text: _clip(w.s.name + ' held ' + _plural(held.length, 'perforation interval', 'perforation intervals') + ': ' + list + '. ' + (held.length === 1 ? 'It stays' : 'They stay') + ' in the list without that casing.'), ids: held.map(function (p) { return p.id; }) });
+        }
+        return _ok(w.W, [], notes);                                          // its lines go with it, named in a LINE_REMOVED note (_ok)
     }
     function setOpenHole(M, oh) {
         var W = _model(M); if (!W) return _noModel();
@@ -1214,6 +1321,12 @@
         if (oh.dia_in != null && oh.dia_in !== '' && _pos(oh.dia_in) === null) return _fail('BAD_LEN', 'The hole size must be a number above 0.');
         W.openHole = { dia_in: _pos(oh.dia_in), td_ft: oh.td_ft };
         return _ok(W, [], []);
+    }
+    // perforation names derived by depth (plan section 14, L1): {<perfId>: 'P1'}, P1 the shallowest; a user name is shown beside it
+    function perfNames(M) {
+        var out = {}, a = (_isObj(M) && Array.isArray(M.perfs)) ? M.perfs.filter(function (p) { return _isObj(p) && typeof p.id === 'string'; }) : [];
+        a.map(function (p, i) { return [p, i]; }).sort(function (x, y) { return ((x[0].top_ft - y[0].top_ft) || (x[1] - y[1])); }).forEach(function (x, i) { out[x[0].id] = 'P' + (i + 1); });
+        return out;
     }
 
     // depth-keyed lists: perforations, plugs, formations, marks
@@ -1224,16 +1337,20 @@
                 if (!(_depthOk(x.top_ft) && _fin(x.bot_ft))) return _badDepth();
                 if (!(x.bot_ft > x.top_ft + EPS)) return _fail('BAD_ORDER', 'The bottom of a perforation interval must be below its top.');
                 if (x.status != null && !_in(PERF_STATUS, x.status)) return _fail('BAD_KIND', 'A perforation interval is open, squeezed or planned.');
+                if (x.spf != null && x.spf !== '' && _nonNeg(x.spf) === null) return _fail('BAD_LEN', 'The shot density is a number of 0 or more.');
+                if (x.phase != null && x.phase !== '' && _nonNeg(x.phase) === null) return _fail('BAD_LEN', 'The phasing is a number of 0 or more.');
                 var st = x.status || 'open', hit = W.perfs.filter(function (q) { return q !== self && q.status === st && _overlap(q, x); });
                 return hit.length ? _fail('OVERLAP', 'This interval overlaps another ' + st + ' perforation interval.') : null;
             },
             make: function (x) { return { id: null, top_ft: x.top_ft, bot_ft: x.bot_ft, spf: _nonNeg(x.spf), phase: _nonNeg(x.phase), status: x.status || 'open', name: _text(x.name, 80) }; } },
         plugs: { p: 'k', what: 'plug',
-            check: function (x) {
+            check: function (x, W, self) {
                 if (!_in(PLUG_KINDS, x.kind)) return _fail('BAD_KIND', 'A plug is one of: ' + PLUG_KINDS.join(', ') + '.');
                 if (!_depthOk(x.top_ft)) return _badDepth();
                 if (x.bot_ft != null && !(_fin(x.bot_ft) && x.bot_ft > x.top_ft + EPS)) return _fail('BAD_ORDER', 'The bottom of a plug must be below its top.');
-                return null;
+                // one plug-back depth per well
+                var pb = x.kind === 'pbtd' ? W.plugs.filter(function (q) { return q !== self && q.kind === 'pbtd'; })[0] : null;
+                return pb ? _fail('OVERLAP', 'There is already a PBTD at ' + _d(null, pb.top_ft) + '. Move that one instead.') : null;
             },
             make: function (x) { return { id: null, kind: x.kind, top_ft: x.top_ft, bot_ft: _fin(x.bot_ft) ? x.bot_ft : null, name: _text(x.name, 80), note: _text(x.note, 300) }; } },
         forms: { p: 'f', what: 'formation',
@@ -1276,6 +1393,70 @@
             W[key] = W[key].filter(function (q) { return q.id !== id; });
             return W[key].length === n ? _fail('NO_ROW', 'There is no ' + T.what + ' "' + _text(id, 20) + '".') : _ok(W, [], []);
         };
+    }
+    // formations (plan section 14, L1): a list of intervals by depth; a blank bottom = down to the next top. Touching neighbours stay touching
+    // when an edge is edited; a top inside another formation's entered interval splits it there; a removed formation gives its interval to
+    // the one above (else the one below) when they touched. The neighbours that change are selected with the edited one.
+    function _fSorted(W) { return W.forms.slice().sort(function (a, b) { return a.top_ft - b.top_ft; }); }
+    function _fTouch(a, b) { return _fin(a.bot_ft) && Math.abs(a.bot_ft - b.top_ft) <= EPS; }
+    function _fCheckAll(W) {            // no two tops at one depth, every bottom below its top, no entered interval past the next top
+        var a = _fSorted(W), i;
+        for (i = 0; i < a.length; i++) {
+            if (a[i].bot_ft != null && !(a[i].bot_ft > a[i].top_ft + EPS)) return _fail('BAD_ORDER', 'The bottom of ' + a[i].name + ' must be below its top.');
+            if (i > 0 && Math.abs(a[i].top_ft - a[i - 1].top_ft) <= EPS) return _fail('OVERLAP', 'Another formation already starts at that depth.');
+            if (i > 0 && _fin(a[i - 1].bot_ft) && a[i - 1].bot_ft > a[i].top_ft + EPS) return _fail('OVERLAP', a[i - 1].name + ' would reach below the top of ' + a[i].name + '.');
+        }
+        return null;
+    }
+    function addForm(M, spec) {
+        var W = _model(M); if (!W) return _noModel();
+        if (!_isObj(spec)) return _fail('BAD_KIND', 'Nothing to add.');
+        if (W.forms.length >= MAX.items) return _fail('TOO_BIG', 'The list is full.');
+        var err = LISTS.forms.check(spec, W, null); if (err) return err;
+        var x = LISTS.forms.make(spec), sel = [];
+        x.id = _newId(W, 'f');
+        // a split: the new top lies inside the entered interval of another formation
+        var host = W.forms.filter(function (q) { return _fin(q.bot_ft) && x.top_ft > q.top_ft + EPS && x.top_ft < q.bot_ft - EPS; })[0];
+        if (host) {
+            if (x.bot_ft === null) x.bot_ft = host.bot_ft;
+            if (!_text(spec.name, 80)) x.name = host.name;
+            if (!_text(spec.rock, 24)) x.rock = host.rock;
+            host.bot_ft = x.top_ft; sel.push(host.id);
+        }
+        W.forms.push(x);
+        err = _fCheckAll(W); if (err) return err;
+        return _ok(W, [x.id].concat(sel), []);
+    }
+    function updateForm(M, id, patch) {
+        var W = _model(M); if (!W) return _noModel();
+        var cur = W.forms.filter(function (q) { return q.id === id; })[0];
+        if (!cur) return _fail('NO_ROW', 'There is no formation "' + _text(id, 20) + '".');
+        if (!_isObj(patch)) return _fail('BAD_KIND', 'Nothing to change.');
+        var spec = Object.assign({}, cur, patch), err = LISTS.forms.check(spec, W, cur); if (err) return err;
+        var a = _fSorted(W), i = a.indexOf(cur), up = i > 0 ? a[i - 1] : null, dn = i < a.length - 1 ? a[i + 1] : null, sel = [cur.id];
+        var x = LISTS.forms.make(spec); x.id = cur.id;
+        if (up && _fTouch(up, cur) && Math.abs(x.top_ft - cur.top_ft) > EPS) {
+            if (!(x.top_ft > up.top_ft + EPS)) return _fail('BAD_ORDER', 'The top of ' + cur.name + ' cannot go above the top of ' + up.name + '.');
+            up.bot_ft = x.top_ft; sel.push(up.id);
+        }
+        if (dn && _fTouch(cur, dn) && _fin(x.bot_ft) && Math.abs(x.bot_ft - cur.bot_ft) > EPS) {
+            if (_fin(dn.bot_ft) && !(x.bot_ft < dn.bot_ft - EPS)) return _fail('BAD_ORDER', 'The bottom of ' + cur.name + ' cannot go below the bottom of ' + dn.name + '.');
+            dn.top_ft = x.bot_ft; sel.push(dn.id);
+        }
+        W.forms[W.forms.indexOf(cur)] = x;
+        err = _fCheckAll(W); if (err) return err;
+        return _ok(W, sel, []);
+    }
+    function removeForm(M, id) {
+        var W = _model(M); if (!W) return _noModel();
+        var cur = W.forms.filter(function (q) { return q.id === id; })[0];
+        if (!cur) return _fail('NO_ROW', 'There is no formation "' + _text(id, 20) + '".');
+        var a = _fSorted(W), i = a.indexOf(cur), up = i > 0 ? a[i - 1] : null, dn = i < a.length - 1 ? a[i + 1] : null, sel = [];
+        if (up && (up.bot_ft === null || _fTouch(up, cur))) { if (up.bot_ft !== null) up.bot_ft = cur.bot_ft; sel.push(up.id); }
+        else if (dn && _fTouch(cur, dn)) { dn.top_ft = cur.top_ft; sel.push(dn.id); }
+        W.forms = W.forms.filter(function (q) { return q !== cur; });
+        var err = _fCheckAll(W); if (err) return err;
+        return _ok(W, sel, []);
     }
     // lines
     function _lineCheck(W, x) {
@@ -1325,29 +1506,55 @@
         };
     }
 
-    // layouts and templates (catalogue data, applied through the same operations)
+    // layouts and templates (catalogue data, applied through the same operations). The catalogue may give either as data or as a function
+    // (plan section 14, L2: a layout is a function of a few depths, a template a function (M, sid, {bottom_ft, …}) → rows): a function, or
+    // an object with a function member build / make / rows / strings, is called; its answer is used like the data form.
+    function _fnOf(x, names) {
+        if (typeof x === 'function') return x;
+        if (_isObj(x)) for (var i = 0; i < names.length; i++) if (typeof x[names[i]] === 'function') return x[names[i]];
+        return null;
+    }
+    function _call(fn, self, args) { try { return { v: fn.apply(self, args) }; } catch (e) { return { err: _fail('BAD_KIND', 'The catalogue could not build this: ' + _text(e && e.message, 120)) }; } }
+    // applyLayout(M, key, o): the casing strings of a layout replace the casing strings of the model. o is handed to a layout function (its
+    // depths; o.metric for round metres). A layout string: {kind, name, top_ft, shoe_ft | bot_ft, hole_in, toc_ft, grade, jt_ft} with
+    // pipe {kind, od_in, id_in, wt_ppf, …} or type / od_in / wt_ppf looked up in the pipe table; a size the table does not hold keeps its OD and
+    // a blank bore (a conductor above 20 in, plan section 14 L2); without the pipe table the layout is refused (NO_PIPE).
     function applyLayout(M, key, o) {
         o = o || {};
         var W = _model(M), L = _lib(); if (!W) return _noModel();
         var lay = (L && L.LAYOUTS && typeof key === 'string' && _own(L.LAYOUTS, key)) ? L.LAYOUTS[key] : null;
         if (!lay) return _fail('BAD_KIND', 'There is no casing layout "' + _text(key, 30) + '".');
+        var fn = _fnOf(lay, ['build', 'make', 'strings']), data = lay;
+        if (fn) { var c0 = _call(fn, lay, [o]); if (c0.err) return c0.err; data = c0.v; }
+        var list = Array.isArray(data) ? data : (_isObj(data) && Array.isArray(data.strings) ? data.strings : null);
+        if (!list || !list.length) return _fail('BAD_KIND', 'The casing layout "' + _text(key, 30) + '" has no strings.');
+        if (!_tableOn()) return _fail('NO_PIPE', 'The pipe table is not available, so the layout cannot be sized.');
         var gone = {}, sel = [], notes = [], err = null;
         W.strings.forEach(function (s) { if (s.role === 'casing') gone[s.id] = 1; });
         W.strings = W.strings.filter(function (s) { return !gone[s.id]; });     // lines on the old casing strings go, named in a note (_ok)
-        lay.strings.forEach(function (c) {
+        list.forEach(function (c) {
             if (err) return;
-            var p = L.pipeSpec(c.od_in, c.wt_ppf, c.type);
-            if (!p || p.id_in === null) { err = _fail('NO_PIPE', 'The pipe table is not available, so the layout cannot be sized.'); return; }
-            var s = { id: _newId(W, 's'), role: 'casing', kind: c.kind, name: c.name, top_ft: c.top_ft || 0,
-                      pipe: _cleanPipe({ kind: c.type, od_in: p.od_in, id_in: p.id_in, wt_ppf: p.wt_ppf, grade: c.grade, conn: '', jt_ft: c.jt_ft }),
+            if (!_isObj(c)) { err = _fail('BAD_KIND', 'A string of the layout is not readable.'); return; }
+            var P = _isObj(c.pipe) ? c.pipe : {}, type = P.kind || c.type || 'casing', od = _pos(P.od_in != null ? P.od_in : c.od_in), wt = _pos(P.wt_ppf != null ? P.wt_ppf : c.wt_ppf);
+            var t = od !== null ? L.pipeSpec(od, wt, _tubType(type)) : null, top = _nonNeg(c.top_ft) || 0, bot = _fin(c.shoe_ft) ? c.shoe_ft : c.bot_ft;
+            if (od === null) { err = _fail('NO_PIPE', 'A string of the layout has no size.'); return; }
+            if (!(_fin(bot) && bot > top + EPS)) { err = _fail('BAD_ORDER', 'A string of the layout has its shoe above its top.'); return; }
+            var s = { id: _newId(W, 's'), role: 'casing', kind: _in(KINDS.casing, c.kind) ? c.kind : 'production', name: _text(c.name, 80), top_ft: top,
+                      pipe: _cleanPipe({ kind: type, od_in: t ? t.od_in : od, id_in: _pos(P.id_in) || (t ? t.id_in : null), wt_ppf: t && t.wt_ppf ? t.wt_ppf : wt,
+                                         grade: P.grade || c.grade || '', conn: P.conn || c.conn || '', jt_ft: _pos(P.jt_ft) || _pos(c.jt_ft) }),
                       hole_in: _pos(c.hole_in), toc_ft: _nonNeg(c.toc_ft), rows: [] };
-            s.rows.push(_pipeRun(W, s, c.shoe_ft - s.top_ft)); _tidy(s, notes, null, o);
+            if (!s.name) s.name = STRING_NAME[s.kind];
+            if (!_usablePipe(s)) { err = _fail('NO_PIPE', 'A string of the layout has no pipe kind of the catalogue.'); return; }
+            s.rows.push(_pipeRun(W, s, bot - top)); _tidy(s, notes, null, o);
             W.strings.push(s); sel.push(s.id);
         });
         if (err) return err;
-        if (lay.openHole && _fin(lay.openHole.td_ft)) W.openHole = { dia_in: _pos(lay.openHole.dia_in), td_ft: lay.openHole.td_ft };
+        var oh = _isObj(data) ? data.openHole : null;
+        if (_isObj(oh) && _fin(oh.td_ft) && oh.td_ft > 0) W.openHole = { dia_in: _pos(oh.dia_in), td_ft: oh.td_ft };
         return _ok(W, sel, notes);
     }
+    // applyTemplate(M, sid, key, {bottom_ft, mode, …}): the string is built anew down to bottom_ft (else its present bottom). A template
+    // function (M, sid, o) answers the rows top-down ({kind, len_ft, …}; or {rows}); data templates place their items by the rule set.
     function applyTemplate(M, sid, key, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
@@ -1357,7 +1564,23 @@
         if (!_usablePipe(s)) return _fail('NO_PIPE', s.name + ' has no pipe set. Set the string\u2019s pipe first.');
         var bot = _fin(o.bottom_ft) ? o.bottom_ft : _bottom(s);
         if (!(bot > s.top_ft + EPS)) return _fail('BAD_DEPTH', 'Give the depth of the string bottom, below its top.');
-        var sel = [], err = null;
+        var sel = [], err = null, fn = _fnOf(tpl, ['rows', 'build', 'make']);
+        if (fn) {
+            var c = _call(fn, tpl, [M, sid, Object.assign({}, o, { bottom_ft: bot })]); if (c.err) return c.err;
+            var v = c.v, rows = Array.isArray(v) ? v : (_isObj(v) && Array.isArray(v.rows) ? v.rows : null);
+            if (_isObj(v) && v.ok === false) return _fail((v.error && v.error.code) || 'BAD_KIND', (v.error && v.error.text) || 'This template does not suit this string.');
+            if (!rows || !rows.length) return _fail('BAD_KIND', 'The template "' + _text(key, 30) + '" gave no rows.');
+            if (rows.length > MAX.rows) return _fail('TOO_BIG', 'A string holds up to ' + MAX.rows + ' rows.');
+            var loc = [], made = [], k;
+            for (k = 0; k < rows.length; k++) { var mk = _makeRow(w.W, s, rows[k], loc, o); if (mk.err) return mk.err; made.push(mk.row); }
+            s.rows = made;
+            var T0 = _T(w.W, s, 'fit', o); T0.loc = loc; made.forEach(function (r) { T0.asked[r.id] = 1; });
+            var res0 = _finish(T0, made.map(function (r) { return r.id; }));
+            if (!res0.ok || Math.abs(_bottom(_S(res0.M, sid)) - bot) <= EPS) return res0;
+            var r2 = setBottom(res0.M, sid, bot, o);                       // the rows did not reach the bottom exactly: the last free run takes it up
+            return r2.ok ? { ok: true, M: r2.M, sel: res0.sel, notes: res0.notes.concat(r2.notes) } : r2;
+        }
+        if (!Array.isArray(tpl.items)) return _fail('BAD_KIND', 'The template "' + _text(key, 30) + '" has no rows.');
         s.rows = [_pipeRun(w.W, s, bot - s.top_ft)];
         var T = _T(w.W, s, 'fit', o);                                        // the string is built anew: tools keep their lengths, the pipe gives
         tpl.items.forEach(function (it) {
@@ -1438,7 +1661,7 @@
     S.FEATURES = S.FEATURES || {};
     ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = false; });
     S.blank = blank; S.normalize = normalize; S.validate = validate; S.clone = clone; S.find = find;
-    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes;
+    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames;
     if (typeof S.stats !== 'function') S.stats = stats;                      // wave 1 replaces it with the full statistics
     var op = S.op = S.op || {};
     op.placeAt = placeAt; op.insertRow = insertRow; op.appendRow = appendRow; op.moveTo = moveTo; op.moveBy = moveBy; op.deleteRows = deleteRows;
@@ -1446,7 +1669,7 @@
     op.addString = addString; op.updateString = updateString; op.removeString = removeString; op.setOpenHole = setOpenHole;
     op.addPerf = _listAdd('perfs'); op.updatePerf = _listUpdate('perfs'); op.removePerf = _listRemove('perfs');
     op.addPlug = _listAdd('plugs'); op.updatePlug = _listUpdate('plugs'); op.removePlug = _listRemove('plugs');
-    op.addForm = _listAdd('forms'); op.updateForm = _listUpdate('forms'); op.removeForm = _listRemove('forms');
+    op.addForm = addForm; op.updateForm = updateForm; op.removeForm = removeForm;
     op.addMark = _listAdd('marks'); op.updateMark = _listUpdate('marks'); op.removeMark = _listRemove('marks');
     op.addLine = addLine; op.updateLine = updateLine; op.removeLine = removeLine;
     op.setRef = _setBlock('ref', _cleanRef); op.setDoc = _setBlock('doc', _cleanDoc); op.setView = _setBlock('view', _cleanView); op.setSheet = _setBlock('sheet', _cleanSheet);
