@@ -80,6 +80,8 @@ const FILES = [
   'prism-build/49-calc-schem-cmd.js',
   'prism-build/tests/_schem-shapes.js', 'prism-build/tests/_schem-env.js', 'prism-build/tests/schem-shapes.test.js', 'prism-build/tests/schem-fmt.test.js',
   'prism-build/tests/schem-lib.test.js', 'prism-build/tests/schem-engine.test.js', 'prism-build/tests/schem-draw.test.js', 'prism-build/tests/schem-cmd.test.js',
+  // 6.0 Wave 0 page shell (route schematic)
+  'prism-build/49-calc-schem.js', 'prism-build/tests/schem-page.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {

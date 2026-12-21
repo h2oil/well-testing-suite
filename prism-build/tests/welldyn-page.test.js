@@ -81,7 +81,7 @@ module.exports = [
       assert.ok(b && !b.classList.contains('nav-hub-member'), 'a sidebar row, not a hub member');
       const g = b.closest('.nav-group');
       const rows = Array.from(g.querySelectorAll('.nav-btn')).filter((x) => !x.classList.contains('nav-hub-member')).map((x) => x.getAttribute('data-p') || 'hub:' + x.getAttribute('data-hub'));
-      assert.deepStrictEqual(rows, ['prism', 'oilgas', 'solgor', 'hub:perf', 'welldyn', 'buildup']);
+      assert.deepStrictEqual(rows, ['prism', 'oilgas', 'solgor', 'hub:perf', 'welldyn', 'buildup', 'schematic']);   // 6.0: the Well Schematic Builder appended (docs/WELL-SCHEMATIC-PLAN.md D1)
       assert.ok(rows.length <= 8, 'group within 8 rows');
       app.hook.nav('home'); app.flush(30);
       const titles = app.findAll('.dash-card').map((c) => txt(c.querySelector('h3')));
