@@ -1023,9 +1023,23 @@ module.exports = [
       assert.ok(app.findAll('#wsb_msg .wsb-msg-n').length > 3, 'more than three note lines');
       assert.deepStrictEqual(namedFrom(msg(), P(app).model(), 2), [], 'the message names all 60');
       assert.ok(P(app).state().message.text.length > 600, 'state().message carries the whole text');
-      // asked and achieved: a depth inside a tool is said with both depths
-      type(app, 'landing nipple at 101 ft'); enter(app);
-      assert.ok(/101\.00 ft/.test(msg()) && /(102|10[0-9])\.00 ft/.test(msg().replace(/101\.00 ft/g, '')), 'both depths: ' + msg());
+      // a toggle while a preview waits: the second Enter previews again in the new mode, it never applies what was not shown
+      const pipeRow = (id, len) => ({ id, kind: 'tubing', name: 'Tubing', len_ft: len, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, grade: 'L80', jt_ft: 30, count: Math.round(len / 30) });
+      const small = S.blank();
+      small.strings.push({ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: Object.assign({}, FX.PLACE.PIPE), hole_in: null, toc_ft: null,
+        rows: [pipeRow('r2', 1000), { id: 'r3', kind: 'packer', name: 'Production packer', len_ft: 10 }, pipeRow('r4', 490)] });
+      small.next = 10;
+      P(app).load(small, 'test'); app.flush(10);
+      type(app, 'landing nipple at 1004 ft');
+      const u2 = P(app).state().undo;
+      app.click(kb()); app.flush(10);
+      assert.ok(P(app).state().undo === u2 + 1 && kb().getAttribute('aria-pressed') === 'false', 'Keep depths off while the preview waits: its own step');
+      enter(app);
+      assert.ok(P(app).state().undo === u2 + 1 && app.el('wsb_cmd_pv').style.display !== 'none' && P(app).state().pending, 'previewed again, nothing applied');
+      enter(app);
+      assert.ok(P(app).state().undo === u2 + 2 && Math.abs(botOf(W, P(app).model(), 's1') - 1502) <= 1e-9, 'applied in tally mode: the bottom moved by the nipple');
+      // asked and achieved: inside the packer, so the note line says both depths (asked 1,004.00 ft, placed at 1,010.00 ft)
+      assert.ok(app.findAll('#wsb_msg .wsb-msg-n').some((n) => /1,004\.00 ft/.test(n.textContent) && /1,010\.00 ft/.test(n.textContent)), 'one note line with both depths: ' + msg());
       noErrors(app, assert);
     },
   },
