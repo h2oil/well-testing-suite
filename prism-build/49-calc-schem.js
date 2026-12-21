@@ -20,9 +20,17 @@
 //   - Display units only at this boundary: every number is printed and read through WTS_schem_fmt. Cells are untagged text
 //     inputs converted only when edited. No timers, no polling, no function wrapping.
 //   - A repaint patches the module boxes and the tab strips in place when only texts, attributes and values changed (_morph): an
-//     edit commits on blur, so the field Tab moves to and the button pressed right after the edit must keep their nodes.
-//   - The drawing: a click or press in the open part of a symbol (a bore, an annulus) finds the part by the drawing's own layout
-//     boxes; a part is revealed by scrolling the drawing box only (the page scroll would slide it under the sticky toolbar).
+//     edit commits on blur, so the field Tab moves to and the button pressed right after the edit must keep their nodes. An
+//     element holding text only is patched as a whole. RULE for module authors: mark what a block edits with data-wsb-key="…"
+//     (the row panel: data-wsb-key="row:<id>" and data-row="<id>"); a block whose key changed is replaced, so a focused field never
+//     outlives the item it edits, and a field commits to the item it was drawn for, never to "whatever is selected now".
+//   - A commit made by the blur of a press (a field left by pressing a button or the drawing) is stored at once; it is repainted,
+//     and a message (a refused value) shown, when the press ends: at its click (the click target is read first), at a release
+//     outside the page, at a key, a context menu or a cancel. A finger tap lasts until its click (its blur comes after pointerup); a finger drag ends at pointerup. Nothing on the
+//     page moves between mousedown and mouseup, so the browser delivers the click to what was pressed. A field note keeps its line.
+//   - The drawing: a click or press in the open part of a symbol (the bore of a tool or a tubing run) finds the row by the drawing's
+//     own layout boxes (inner strings only: a press in an annulus selects nothing); a part is revealed by scrolling the drawing box
+//     only (the page scroll would slide it under the sticky toolbar).
 //     Touch: a swipe scrolls, a press held 400 ms (event time stamps) drags a selected tool; every drag has a button twin.
 //
 // MARKUP   #wsb_root[data-no-persist] > .wsb-ed.rp-skip[data-rp-nosnap] (toolbar, #wsb_cmd, #wsb_cmd_pv, KPI strip, #wsb_draw
@@ -65,7 +73,8 @@
 
     // session state: nothing here is stored. raw / M = the stored text last seen and its model (frozen).
     var ST = { known: false, raw: null, M: null, sid: null, sel: [], view: 'drawing', zoom: 1, fit: false, undo: [], redo: [], pend: null, pv: false,
-               msg: null, drag: null, eat: false, dlg: null, writing: 0, busyN: 0, lay: null, w: 0, mounted: [], renders: 0, calcs: 0 };
+               msg: null, drag: null, eat: false, dlg: null, writing: 0, busyN: 0, lay: null, w: 0, mounted: [], renders: 0, calcs: 0,
+               down: false, later: false, msgLater: false };   // down: a pointer press inside the page; later / msgLater: a repaint / a message held until it ends
 
     function _doc() { return (typeof document !== 'undefined' && document) ? document : null; }
     function $(id) { var d = _doc(); return (d && typeof d.getElementById === 'function') ? d.getElementById(id) : null; }
@@ -150,10 +159,19 @@
     function _changed(reason) {
         _ext('onModel', reason);
         ST.pend = null;
+        // a press is in progress: the blur of a field committed while a button was being pressed. Repaint when the press ends (the
+        // click, or a release outside the page), so nothing moves between mousedown and mouseup and the click reaches its button.
+        if (ST.down && $('wsb_root')) { ST.later = true; return; }
+        _repaint();
+    }
+    function _repaint() {
+        ST.later = false; ST.msgLater = false;
         if ($('wsb_root')) { _clearPreview(); _paint('model'); }
         try { G.calcSchematic(); } catch (e) { _log('calc', e); }
         if ($('wsb_root')) { try { if (typeof G.WTS_snapshotNow === 'function') G.WTS_snapshotNow(); } catch (e2) { /* the snapshot is a convenience */ } }
     }
+    function _release() { ST.down = false; if (ST.later) _repaint(); else if (ST.msgLater) { ST.msgLater = false; _showMsg(); } }
+    function _held() { return ST.later || ST.msgLater; }
     function _adopt(M2, o) {
         o = o || {};
         _M();                               // settle on what the store holds now
@@ -253,7 +271,11 @@
         el.innerHTML = '<div style="color:var(' + (KIND_VAR[m.kind] || KIND_VAR.info) + ')">' + esc(m.text) + '</div>';
         el.style.display = '';
     }
-    function _flash(text, kind) { ST.msg = { text: String(text == null ? '' : text).slice(0, 600), kind: kind || 'info' }; _showMsg(); }
+    function _flash(text, kind) {
+        ST.msg = { text: String(text == null ? '' : text).slice(0, 600), kind: kind || 'info' };
+        if (ST.down && $('wsb_root')) { ST.msgLater = true; return; }     // a press: shown when it ends (it would push the page down under the pointer)
+        _showMsg();
+    }
     function _clearPreview() { ST.pv = false; var el = $('wsb_cmd_pv'); if (el) { el.innerHTML = ''; el.style.display = 'none'; } }
     var PV_HEAD = { ok: 'Preview \u2014 press Enter again, or Apply, to make this change:', many: 'Preview \u2014 press Enter again, or Apply, to make these changes:',
                     ask: 'Check the name, then press Enter again, or Apply, to confirm:', error: 'Nothing was changed:', info: '' };
@@ -367,12 +389,19 @@
     // only texts, attributes and the values of fields without the focus are updated: a field being left with Tab, or a button pressed
     // right after an edit (the edit commits on blur, which repaints the page between mousedown and click), keeps its node and so its
     // focus or its click. Anything else is replaced.
+    // An element that holds text only is a leaf: it has the same shape whatever its text (an empty note and a filled one), and its
+    // text is patched as a whole. data-wsb-key names what a block stands for (the row a panel edits): a block whose key changed is
+    // replaced, never patched, so a field with the focus can never outlive the thing it edits.
+    function _leaf(n) { var c = n.childNodes || []; for (var i = 0; i < c.length; i++) if (c[i].nodeType === 1) return false; return true; }
     function _sameShape(a, b) {
         var x = a.childNodes || [], y = b.childNodes || [];
         if (x.length !== y.length) return false;
         for (var i = 0; i < x.length; i++) {
-            if (x[i].nodeType !== y[i].nodeType) return false;
-            if (x[i].nodeType === 1 && (x[i].tagName !== y[i].tagName || x[i].getAttribute('type') !== y[i].getAttribute('type') || !_sameShape(x[i], y[i]))) return false;
+            var p = x[i], q = y[i];
+            if (p.nodeType !== q.nodeType) return false;
+            if (p.nodeType !== 1) continue;
+            if (p.tagName !== q.tagName || p.getAttribute('type') !== q.getAttribute('type') || p.getAttribute('data-wsb-key') !== q.getAttribute('data-wsb-key')) return false;
+            if (!(_leaf(p) && _leaf(q)) && !_sameShape(p, q)) return false;
         }
         return true;
     }
@@ -389,7 +418,8 @@
                 if (ty === 'checkbox' || ty === 'radio') p.checked = q.hasAttribute('checked');
                 else { var v = q.getAttribute('value'); v = v == null ? '' : v; if (p.value !== v) p.value = v; }
             }
-            _patch(p, q, act);
+            if (_leaf(p) && _leaf(q)) { if (p.textContent !== q.textContent) p.textContent = q.textContent; }
+            else _patch(p, q, act);
         }
     }
     function _morph(el, h) {
@@ -686,15 +716,22 @@
         var v = F.num(text), p = (v !== null && _fin(v)) ? F.parseSize(text + (F.metric() ? ' mm' : ' in')) : F.parseSize(text);
         return p ? p.in : null;
     }
-    function _rowInfo(a) {
-        var S = _S(), M = a.M(), sel = a.sel(), f = (M && sel.length) ? S.find(M, sel[0]) : null;
+    // the panel's rows: the row a field was drawn for (rowId), else the selection
+    function _rowInfo(a, rowId) {
+        var S = _S(), M = a.M(), sel = a.sel(), id = rowId || (sel.length ? sel[0] : null), f = (M && id) ? S.find(M, id) : null;
         if (!f) return null;
         if (f.type !== 'row') return { f: f, M: M };
-        var d = S.depths(M, a.ctx()).byString[f.sid], s = _str(M, f.sid), ids = _selRows(M, f.sid);
+        var d = S.depths(M, a.ctx()).byString[f.sid], s = _str(M, f.sid), ids = rowId ? [rowId] : _selRows(M, f.sid);
         return { f: f, M: M, s: s, d: d ? d.rows[f.i] : null, ids: ids.length ? ids : [f.obj.id] };
     }
+    // the row a control in the panel belongs to (data-row on the panel block), or null when the panel shows no single row
+    function _rowOf(el) { var b = (el && typeof el.closest === 'function') ? el.closest('[data-row]') : null; return b ? b.getAttribute('data-row') : null; }
     function _rowHtml(a) {
-        var F = a.fmt, ui = a.ui, I = _rowInfo(a);
+        var I = _rowInfo(a), key = !I ? 'none' : (I.f.type !== 'row' ? 'item:' + I.f.obj.id : (I.ids.length > 1 ? 'rows:' + I.ids.join(',') : 'row:' + I.f.obj.id));
+        return '<div class="wsb-rowp" data-wsb-key="' + esc(key) + '"' + (key.indexOf('row:') === 0 ? ' data-row="' + esc(I.f.obj.id) + '"' : '') + '>' + _rowBody(a, I) + '</div>';
+    }
+    function _rowBody(a, I) {
+        var F = a.fmt, ui = a.ui;
         if (!I) return '<p class="wsb-hint">Select a row in the drawing or in the tally to edit it here.</p>';
         var f = I.f, o = f.obj;
         if (f.type !== 'row') {
@@ -717,7 +754,7 @@
         return h;
     }
     function _rowMove(a, el) {
-        var F = a.fmt, I = _rowInfo(a), root = el && typeof el.closest === 'function' ? el.closest('.wsb-ext-b') : null, inp = root ? root.querySelector('[data-k="moveto"]') : null;
+        var F = a.fmt, rid = _rowOf(el), I = rid ? _rowInfo(a, rid) : null, blk = rid ? el.closest('[data-row]') : null, inp = blk ? blk.querySelector('[data-k="moveto"]') : null;
         if (!I || I.f.type !== 'row' || !inp) return true;
         var txt = String(inp.value == null ? '' : inp.value).trim(), q = txt === '' ? null : F.qty(txt, 'length');
         if (!q || q.cat !== 'length' || !_fin(q.v) || q.v < 0) { inp.setAttribute('aria-invalid', 'true'); a.flash('Give the depth as a number, with its unit if you like (' + (F.metric() ? 'm' : 'ft or m') + ').', 'error'); return true; }
@@ -741,7 +778,8 @@
         root.addEventListener('change', function (ev) {
             var t = ev && ev.target, k = t && typeof t.getAttribute === 'function' ? t.getAttribute('data-k') : null;
             if (!k || k === 'moveto') return;
-            var S = _S(), F = a.fmt, I = _rowInfo(a);
+            // the row the field was drawn for, never "whatever is selected now" (a selection change replaces the panel: data-wsb-key)
+            var S = _S(), F = a.fmt, rid = _rowOf(t), I = rid ? _rowInfo(a, rid) : null;
             if (!I || I.f.type !== 'row') return;
             var o = I.f.obj, txt = String(t.value == null ? '' : t.value).trim(), patch = {}, v, what = 'the name';
             var bad = function (msg) { t.setAttribute('aria-invalid', 'true'); a.flash(msg, 'error'); };
@@ -899,13 +937,15 @@
         if (!L.items) { try { L.items = (D && M) ? (D.layout(M, _ctx(), L.o).items || []) : []; } catch (e) { _log('layout', e); L.items = []; } }
         return L.items;
     }
-    // a press in the open part of a symbol (a bore, an annulus) finds the part by its box: the last one drawn is on top
-    function _hitAt(ev, type) {
-        var p = _pt(ev), it = p ? _items() : null, id = null;
-        if (!it) return null;
+    // a press in the open part of a symbol (the bore of a tool or of a tubing run) finds the row by its box: the last one drawn is on
+    // top. Only rows of the inner strings: a press in an annulus selects nothing (it never makes a casing the active string unasked).
+    function _hitRow(ev) {
+        var p = _pt(ev), it = p ? _items() : null, M = _M(), inner = {}, id = null;
+        if (!it || !M) return null;
+        (M.strings || []).forEach(function (s) { if (s.role === 'tubing') inner[s.id] = 1; });
         for (var i = 0; i < it.length; i++) {
             var x = it[i];
-            if (x && x.id && (!type || x.type === type) && p.x >= x.x0 && p.x <= x.x1 && p.y >= x.y0 && p.y <= x.y1) id = x.id;
+            if (x && x.id && x.type === 'row' && inner[x.sid] === 1 && p.x >= x.x0 && p.x <= x.x1 && p.y >= x.y0 && p.y <= x.y1) id = x.id;
         }
         return id;
     }
@@ -927,11 +967,12 @@
         if (D && D.cap && box) { try { if (typeof box.releasePointerCapture === 'function') box.releasePointerCapture(D.pid); } catch (e) { /* already released */ } }
     }
     function _pDown(ev) {
+        ST.down = true;                                // a commit made by the blur of this press repaints when the press ends (_changed)
         if (ST.drag) _dragEnd();                       // a drag whose release was lost never carries over to this press
         ST.eat = false;
         var t = ev && ev.target;
         if (!t || typeof t.closest !== 'function' || !t.closest('#wsb_draw') || (ev.button != null && ev.button !== 0)) return;
-        var g = t.closest('[data-wsb="row"]'), id = g ? g.getAttribute('data-id') : (t.closest('[data-wsb]') ? null : _hitAt(ev, 'row')), S = _S(), M = _M();
+        var g = t.closest('[data-wsb="row"]'), id = g ? g.getAttribute('data-id') : (t.closest('[data-wsb]') ? null : _hitRow(ev)), S = _S(), M = _M();
         if (!id || ST.sel.indexOf(id) === -1 || !S || !M) return;       // only a selected row is dragged: the first tap selects
         var f = S.find(M, id), p = _pt(ev);
         if (!f || f.type !== 'row' || _isPipe(f.obj.kind) || !p || !ST.lay) return;
@@ -941,6 +982,7 @@
                     x0: ev.clientX, y0: ev.clientY, t0: ev.timeStamp || 0, touch: ev.pointerType === 'touch', on: false, cap: false };
     }
     function _pMove(ev) {
+        if (ST.down && ev && ev.pointerType !== 'touch' && ev.buttons === 0) _release();   // a press whose release never reached the page
         var D = ST.drag, F = _F();
         if (!D || !ST.lay || (D.pid != null && ev.pointerId != null && ev.pointerId !== D.pid)) return;
         if (ev.pointerType === 'mouse' && ev.buttons === 0) { _dragEnd(); return; }        // released outside the window
@@ -965,7 +1007,12 @@
         if (g) { g.style.top = _px(ST.lay.map.yOf(D.md)); if (g.firstChild) g.firstChild.textContent = 'Move ' + D.name + ' to ' + F.depth(D.md); g.style.display = ''; }
     }
     function _pUp(ev) {
-        var D = ST.drag;
+        var D = ST.drag, ty = ev ? ev.type : '';
+        // the press ends. A cancelled one gets no click: repaint now. A mouse or pen release is followed by its click, which runs the held
+        // repaint. A finger tap gets its compatibility mouse events (the blur of a field) and its click only after pointerup, so for a
+        // tap the press lasts until that click; a finger drag gets no click, so it ends here
+        if (ty === 'pointercancel') _release();
+        else if (ty === 'pointerup' && (ev.pointerType !== 'touch' || (D && D.on))) ST.down = false;
         if (!D || (D.pid != null && ev && ev.pointerId != null && ev.pointerId !== D.pid)) return;
         if (ev && ev.type === 'lostpointercapture' && (ev.target !== $('wsb_draw') || !D.cap)) return;
         _dragEnd();
@@ -1007,11 +1054,14 @@
     }
     function _onClick(ev) {
         var root = $('wsb_root'), t = ev && ev.target;
-        if (!root || !t || typeof t.closest !== 'function') return;
+        if (!root || !t || typeof t.closest !== 'function') { _release(); return; }
+        // what was clicked is read first: the repaint held during the press (_changed) runs next and may replace the clicked node
         var b = t.closest('[data-act]');
         if (b && root.contains(b)) {
             var name = b.getAttribute('data-act'), sec = b.closest('[data-wsb-ext]'), key = (sec && root.contains(sec)) ? sec.getAttribute('data-wsb-ext') : null, m = key ? _X()[key] : null;
-            if (b.getAttribute('aria-disabled') === 'true' && name !== 'undo' && name !== 'redo') return;
+            var off = b.getAttribute('aria-disabled') === 'true' && name !== 'undo' && name !== 'redo';
+            _release();
+            if (off) return;
             if (m && typeof m.act === 'function') {
                 var done = false;
                 try { done = !!m.act(name, b, api()); } catch (e) { _log('module "' + key + '" act', e); done = true; }
@@ -1020,9 +1070,14 @@
             _act(name, b);
             return;
         }
-        if (!t.closest('#wsb_draw')) return;
-        if (ST.eat) { ST.eat = false; return; }
-        var g = t.closest('[data-wsb]'), lab = g ? null : t.closest('[data-label-for]'), id = g ? g.getAttribute('data-id') : (lab ? lab.getAttribute('data-label-for') : _hitAt(ev));
+        var inDraw = !!t.closest('#wsb_draw'), eat = ST.eat, g = null, lab = null, id = null;
+        if (inDraw && !eat) {
+            g = t.closest('[data-wsb]'); lab = g ? null : t.closest('[data-label-for]');
+            id = g ? g.getAttribute('data-id') : (lab ? lab.getAttribute('data-label-for') : _hitRow(ev));
+        }
+        _release();
+        if (!inDraw) return;
+        if (eat) { ST.eat = false; return; }
         if (!id) { if (ST.sel.length) _select([]); return; }
         if (ev.ctrlKey || ev.metaKey || ev.shiftKey) _select(ST.sel.indexOf(id) === -1 ? ST.sel.concat([id]) : ST.sel.filter(function (x) { return x !== id; }));
         else _select([id]);
@@ -1046,6 +1101,8 @@
     }
     function _onKey(ev) {
         var t = ev && ev.target, k = ev ? ev.key : '';
+        // a key is never part of a press: a repaint still held from one runs before the key acts (a modifier held for Shift-click is part of it)
+        if ((ST.down || _held()) && !/^(Shift|Control|Alt|Meta|AltGraph|CapsLock)$/.test(k)) _release();
         if (t && t.id === 'wsb_cmd') {
             if (k === 'Enter') { ev.preventDefault(); _cmdGo(); }
             else if (k === 'Escape') { ev.preventDefault(); _cmdClear(); }
@@ -1072,6 +1129,7 @@
     }
     function _onInput(ev) {
         var t = ev && ev.target;
+        if (ST.down || _held()) _release();           // typing is never part of a press (a list box that kept the release ends it here)
         if (!t || t.id !== 'wsb_cmd') return;
         if (ST.pend || ST.pv) { ST.pend = null; _clearPreview(); }     // the entry changed: the preview no longer describes it
         if (ST.msg) { ST.msg = null; _showMsg(); }
@@ -1089,7 +1147,11 @@
         t.value = cur.slice(0, a) + parts.join('; ') + cur.slice(b);
         ST.pend = null; _clearPreview();
     }
-    function _onCtx(ev) { var t = ev && ev.target; if (ST.drag && t && typeof t.closest === 'function' && t.closest('.wsb-grab') && typeof ev.preventDefault === 'function') ev.preventDefault(); }
+    function _onCtx(ev) {
+        var t = ev && ev.target;
+        if (ST.drag && t && typeof t.closest === 'function' && t.closest('.wsb-grab') && typeof ev.preventDefault === 'function') { ev.preventDefault(); return; }
+        if (!ST.drag && (ST.down || _held())) _release();         // a long press or a right click: no click follows it
+    }
 
     // ── the page ───────────────────────────────────────────────────────────────────────────────────────────
     var CSS = [
@@ -1135,7 +1197,7 @@
         '#wsb_root .wsb-hint,#wsb_root .wsb-cap{font-size:12px;color:var(--text3);margin:6px 0}',
         '#wsb_root .wsb-ext+.wsb-ext{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}#wsb_root .wsb-ext-t{font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}',
         '#wsb_root .wsb-rowh{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}#wsb_root .wsb-rowd{font-size:12px;color:var(--text2);margin-bottom:8px;font-variant-numeric:tabular-nums}',
-        '#wsb_root .wsb-f{display:block;margin:0 0 8px}#wsb_root .wsb-f-l{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:3px}#wsb_root .wsb-f-n{display:block;font-size:11px;color:var(--text3);margin-top:2px}#wsb_root .wsb-f-n:empty{display:none}',
+        '#wsb_root .wsb-f{display:block;margin:0 0 8px}#wsb_root .wsb-f-l{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:3px}#wsb_root .wsb-f-n{display:block;font-size:11px;line-height:1.35;min-height:1.35em;color:var(--text3);margin-top:2px}',     // the note line keeps its place when it empties (no shift under a pointer)
         '#wsb_root .wsb-btns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#wsb_root .wsb-moveto{display:flex;gap:6px;align-items:flex-end}#wsb_root .wsb-moveto .wsb-f{flex:1 1 auto;margin:0}',
         '#wsb_root .wsb-tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}#wsb_root .wsb-tw table{white-space:nowrap}#wsb_root td.wsb-n{text-align:right;font-variant-numeric:tabular-nums}',
         '#wsb_root .wsb-tr{cursor:pointer}#wsb_root .wsb-tr.wsb-on td{background:rgba(88,166,255,.12)}#wsb_root .wsb-lnk{padding:2px 9px;min-width:34px}#wsb_root .wsb-lnk[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:var(--on-accent)}',
@@ -1193,7 +1255,7 @@
     }
     function render(body) {
         ST.renders++;
-        ST.drag = null; ST.pend = null; ST.pv = false; ST.dlg = null; ST.mounted = []; ST.eat = false; ST.lay = null;
+        ST.drag = null; ST.pend = null; ST.pv = false; ST.dlg = null; ST.mounted = []; ST.eat = false; ST.lay = null; ST.down = false; ST.later = false; ST.msgLater = false;
         _css();
         if (!_ready()) {
             body.innerHTML = '<div id="wsb_root" data-no-persist><div class="val-error">The Well Schematic Builder is not loaded.</div><div id="wsb_res">' + _notesHtml() + '</div></div>';
@@ -1285,6 +1347,15 @@
             _forget();
             if ($('wsb_root')) { _clearPreview(); _paint('model'); G.calcSchematic(); }
         });
+        // a press released outside the page, or with another button, gets no click from it: the repaint held during the press (_changed)
+        // runs now; a primary release inside the page is followed by its click, which runs it first thing (after reading its target)
+        document.addEventListener('mouseup', function (ev) {
+            if (!_held()) return;
+            var root = $('wsb_root'), t = ev && ev.target;
+            if (root && t && t.nodeType === 1 && typeof root.contains === 'function' && root.contains(t) && !(ev.button > 0)) return;
+            _release();
+        });
+        document.addEventListener('pointercancel', function () { if (ST.down || _held()) _release(); });
         // "/" puts the cursor in the command box while the page is open and no field has the focus (plan D5)
         document.addEventListener('keydown', function (ev) {
             if (!ev || ev.key !== '/' || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;

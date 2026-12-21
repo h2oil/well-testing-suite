@@ -23,7 +23,8 @@
 //   SP13 the drawing: click selects, arrows step, Delete with Ctrl+Z / Ctrl+Y, keys in a field are left alone, "/" focuses the box;
 //        mouse drag of a selected tool → op.moveTo at the depth under the pointer; a touch swipe scrolls, a held touch drags
 //   SP14 the row panel: untagged text cells converted when edited (Metric length and OD exact), a bad length refused, Move up / down,
-//        Duplicate, Delete, Move to depth
+//        Duplicate, Delete, Move to depth; repaints patch the panel in place (focus and pressed button kept); a commit made by the blur
+//        of a press repaints when the press ends (its click, a release outside the page, a key)
 //   SP15 phone 390 px: one column, a sticky toolbar, tables scroll sideways (data-no-stack), no fixed overlay
 'use strict';
 
@@ -553,6 +554,19 @@ module.exports = [
       app.click(app.find('#wsb_draw [data-wsb="row"][data-id="' + pk + '"]')); app.flush(10);
       assert.deepStrictEqual(plain(P(app).state().sel), [pk], 'click selects');
       assert.strictEqual(P(app).state().sid, T.id, 'the active string follows');
+      // a click in the open bore of the packer lands on the drawing background: the row is found by its layout box; a click in an
+      // annulus selects nothing and leaves the active string alone (inner-string rows only)
+      P(app).select([]); app.flush(5);
+      const Lh = P(app).test.layout(), ip = Lh.items.filter((z) => z.id === pk)[0];
+      // the background rectangle of the drawing as painted now (a selection repaints the drawing)
+      const clickAt = (cx, cy) => { app.find('#wsb_canvas svg > rect').dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: cx, clientY: cy })); app.flush(5); };
+      clickAt((ip.x0 + ip.x1) / 2, (ip.y0 + ip.y1) / 2);
+      assert.deepStrictEqual(plain(P(app).state().sel), [pk], 'a click in the bore of the packer selects it');
+      const tr = Lh.items.filter((z) => z.type === 'row' && z.sid === T.id && z.kind === 'tubing')[0];
+      clickAt(tr.x1 + 2, (tr.y0 + tr.y1) / 2);
+      assert.deepStrictEqual(plain(P(app).state().sel), [], 'a click in the annulus selects nothing');
+      assert.strictEqual(P(app).state().sid, T.id, 'and the active string stays the tubing');
+      P(app).select([pk]); app.flush(5);
       keyOn(app, draw, 'ArrowDown');
       assert.deepStrictEqual(plain(P(app).state().sel), [T.rows[i0 + 1].id], 'ArrowDown');
       keyOn(app, draw, 'ArrowUp');
@@ -610,8 +624,10 @@ module.exports = [
       draw.dispatchEvent(tm2);
       assert.strictEqual(tm2.defaultPrevented, true, 'after a 400 ms still press the move is the drag');
       ptr(app, draw, 'pointermove', { clientX: x, clientY: L.map.yOf(6000) + 3, pointerType: 'touch', timeStamp: 2450 });
+      const cT = P(app).test.counts().calcs;
       ptr(app, draw, 'pointerup', { clientX: x, clientY: L.map.yOf(6000) + 3, pointerType: 'touch', timeStamp: 2500 }); app.flush(10);
       assert.strictEqual(topOf(W, P(app).model(), pk), 6000, 'a held touch drags');
+      assert.ok(P(app).test.counts().calcs > cT, 'and the drop repaints at once (no click follows a finger drag)');
       // a press on a row that is not selected never drags (the first tap selects)
       const nip = rowOf(P(app).model(), 'nipple').id, gn = app.find('#wsb_draw [data-wsb="row"][data-id="' + nip + '"]'), t2 = stored(app);
       L = P(app).test.layout();
@@ -640,12 +656,31 @@ module.exports = [
           assert.ok(el && el.getAttribute('type') === 'text' && !el.id && !el.hasAttribute('data-wts-unit-cat') && el.hasAttribute('data-no-decimal-comma') && el.getAttribute('aria-label'), k + ': an untagged, named text cell');
         });
         assert.strictEqual(f('len_ft').value, '1.8288', 'the placeholder length shown in metres (6 ft = 1.8288 m)');
+        assert.ok(/placeholder/.test(app.find('#wsb_side .wsb-f-n').textContent), 'the placeholder note');
         let u = P(app).state().undo;
-        app.input(f('len_ft'), '2'); app.flush(10);
+        // the first real length empties the note under the field: the panel is still patched, not replaced (Tab → OD, a click on
+        // Move down right after the edit — both nodes taken before the edit)
+        const lenEl0 = f('len_ft'), odEl0 = f('od_in'), downEl0 = app.find('#wsb_side [data-act="rowdown"]');
+        lenEl0.focus();
+        app.input(lenEl0, '2', { change: false }); app.change(lenEl0); app.flush(10);
         let r = S.find(P(app).model(), pk).obj;
         assert.strictEqual(r.len_ft, 2 / FT, '2 m stored as 2 / 0.3048 ft');
         assert.ok(!r.lenNom, 'a real length clears the placeholder mark');
         assert.strictEqual(P(app).state().undo, u + 1, 'one undo step');
+        assert.ok(lenEl0.isConnected && odEl0.isConnected && downEl0.isConnected, 'patched in place although the note emptied');
+        assert.strictEqual(app.find('#wsb_side .wsb-f-n').textContent, '', 'the note is empty');
+        const css = app.el('wsb_css').textContent;
+        assert.ok(/\.wsb-f-n\{[^}]*min-height:/.test(css) && !/\.wsb-f-n:empty/.test(css), 'and its line stays reserved, so nothing below it moves');
+        // a field with the focus never outlives its row: a selection made elsewhere replaces the panel, and the pending edit of
+        // the old field reaches no row
+        const nip = rowOf(P(app).model(), 'nipple').id, nameP = f('name'), t0 = stored(app);
+        nameP.focus();
+        app.input(nameP, 'Typed for the packer', { change: false });
+        P(app).select([nip]); app.flush(10);
+        assert.ok(!nameP.isConnected && app.find('#wsb_side [data-row]').getAttribute('data-row') === nip, 'another row: the panel was replaced');
+        app.change(nameP); app.flush(10);
+        assert.strictEqual(stored(app), t0, 'neither the nipple nor the packer was renamed');
+        P(app).select([pk]); app.flush(10);
         app.input(f('od_in'), '88.9'); app.flush(10);
         assert.strictEqual(S.find(P(app).model(), pk).obj.od_in, 3.5, '88.9 mm → 3.5 in exactly');
         const t = stored(app);
@@ -655,7 +690,7 @@ module.exports = [
         app.input(f('len_ft'), '2'); app.flush(10);
         assert.strictEqual(stored(app), t, 'the same length again is no change');
         // an edit commits on blur and repaints; the field Tab moves to and the button pressed right after (mousedown → blur → change →
-        // click) must be the same nodes afterwards, or the browser loses the focus or the click (seen in Chromium before the fix)
+        // click) must be the same nodes afterwards, or the browser loses the focus or the click (seen in a real browser before the fix)
         const nameEl = f('name'), lenEl = f('len_ft'), downBtn = app.find('#wsb_side [data-act="rowdown"]');
         nameEl.focus();
         app.input(nameEl, 'Packer A', { change: false });
@@ -670,6 +705,88 @@ module.exports = [
         assert.strictEqual(S.find(P(app).model(), pk).obj.name, 'Packer A', 'undo of the move keeps the rename');
         P(app).undo(); app.flush(10);
         assert.strictEqual(stored(app), t, 'and a second undo the rename');
+        // the order of a real press on a button while a field has the focus: pointerdown → mousedown (blur → change) → pointerup →
+        // mouseup → click. The commit made by the blur is stored at once but repainted only when the press ends, so nothing moves
+        // under the pointer between mousedown and mouseup (a real browser lost the click when the panel moved under it)
+        P(app).select([pk]); app.flush(10);
+        const rowd = () => app.find('#wsb_side .wsb-rowd').textContent, calcs = () => P(app).test.counts().calcs;
+        const lenH = f('len_ft'), dnH = app.find('#wsb_side [data-act="rowdown"]');
+        const c0 = calcs(), d0 = rowd(), u0 = P(app).state().undo, tp0 = topOf(W, P(app).model(), pk);
+        lenH.focus();
+        app.input(lenH, '3', { change: false });
+        ptr(app, dnH, 'pointerdown');
+        app.change(lenH); app.flush(10);
+        assert.strictEqual(S.find(P(app).model(), pk).obj.len_ft, 3 / FT, 'the blur stored the length at once');
+        assert.strictEqual(P(app).state().undo, u0 + 1, 'as one undo step');
+        assert.ok(calcs() === c0 && rowd() === d0, 'but nothing was repainted during the press');
+        ptr(app, dnH, 'pointerup'); app.flush(10);
+        assert.strictEqual(calcs(), c0, 'nor at pointerup (its click follows)');
+        app.click(dnH); app.flush(10);
+        assert.ok(calcs() > c0 && rowd() !== d0, 'the click repainted first');
+        assert.ok(dnH.isConnected && topOf(W, P(app).model(), pk) > tp0 && P(app).state().undo === u0 + 2, 'then moved the row with the button pressed');
+        // a press released outside the page gets no click there: the held repaint runs at that release; a key ends one too
+        const c1 = calcs(), tp1 = topOf(W, P(app).model(), pk), nm = f('name'), upH = app.find('#wsb_side [data-act="rowup"]');
+        nm.focus(); app.input(nm, 'Packer B', { change: false });
+        ptr(app, upH, 'pointerdown');
+        app.change(nm); app.flush(10);
+        assert.ok(S.find(P(app).model(), pk).obj.name === 'Packer B' && calcs() === c1, 'renamed, the repaint held during the press');
+        ptr(app, W.document.body, 'pointerup');
+        W.document.body.dispatchEvent(new W.MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 })); app.flush(10);
+        assert.ok(calcs() > c1, 'repainted at the release outside the page');
+        assert.ok(P(app).state().undo === u0 + 3 && topOf(W, P(app).model(), pk) === tp1, 'and nothing was moved');
+        const c2 = calcs(), idH = f('id_in');
+        idH.focus(); app.input(idH, '63.5', { change: false });
+        ptr(app, upH, 'pointerdown');
+        app.change(idH); app.flush(10);
+        assert.ok(Math.abs(S.find(P(app).model(), pk).obj.id_in - 2.5) <= 1e-9 && calcs() === c2, 'ID 63.5 mm stored, the repaint held again');
+        keyOn(app, idH, 'Shift');
+        assert.strictEqual(calcs(), c2, 'a modifier held for Shift-click is part of the press');
+        keyOn(app, idH, 'End');
+        assert.ok(calcs() > c2, 'any other key ends the held repaint');
+        ptr(app, upH, 'pointerup'); app.flush(10);
+        assert.ok(P(app).state().undo === u0 + 4 && topOf(W, P(app).model(), pk) === tp1, 'a press with no click moves nothing');
+        // the click of a button that changes no model (Zoom in) runs the held repaint too
+        const c3 = calcs(), nm2 = f('name'), zin = app.find('#wsb_tb [data-act="zoomin"]');
+        nm2.focus(); app.input(nm2, 'Packer C', { change: false });
+        ptr(app, zin, 'pointerdown'); app.change(nm2); app.flush(10);
+        ptr(app, zin, 'pointerup'); app.flush(10);
+        assert.strictEqual(calcs(), c3, 'held until the click');
+        app.click(zin); app.flush(10);
+        assert.ok(calcs() > c3 && S.find(P(app).model(), pk).obj.name === 'Packer C', 'a click on Zoom in runs it');
+        // a finger tap: the blur (its compatibility mousedown) and its click come after pointerup, so that press lasts until the click;
+        // the drawing node tapped is still the one the click reaches
+        const c4 = calcs(), nm3 = f('name'), nipG = app.find('#wsb_draw [data-wsb="row"][data-id="' + nip + '"]');
+        nm3.focus(); app.input(nm3, 'Packer D', { change: false });
+        ptr(app, nipG, 'pointerdown', { pointerType: 'touch', pointerId: 9 });
+        ptr(app, nipG, 'pointerup', { pointerType: 'touch', pointerId: 9 });
+        app.change(nm3); app.flush(10);
+        assert.ok(S.find(P(app).model(), pk).obj.name === 'Packer D' && calcs() === c4, 'held after the finger lifts, until its click');
+        app.click(nipG); app.flush(10);
+        assert.ok(calcs() > c4 && P(app).state().sel.join(',') === nip, 'the tap selected the row it was on and the page repainted');
+        // a long press (context menu, no click) ends it too
+        P(app).select([pk]); app.flush(10);
+        const c5 = calcs(), nm4 = f('name');
+        nm4.focus(); app.input(nm4, 'Packer E', { change: false });
+        ptr(app, nipG.isConnected ? nipG : app.find('#wsb_draw [data-wsb="row"][data-id="' + nip + '"]'), 'pointerdown', { pointerType: 'touch', pointerId: 9 });
+        app.change(nm4); app.flush(10);
+        assert.strictEqual(calcs(), c5, 'held during the long press');
+        app.find('#wsb_draw').dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); app.flush(10);
+        assert.ok(calcs() > c5, 'the context menu ends the held repaint');
+        ptr(app, app.find('#wsb_draw'), 'pointerup', { pointerType: 'touch', pointerId: 9 }); app.flush(10);
+        // a value refused during a press: the field is marked at once, its message waits for the end of the press too (a message line
+        // that appears pushes the page down under the pointer)
+        P(app).select([pk]); app.flush(10);
+        const lenR = f('len_ft'), m0 = app.el('wsb_msg').textContent, zin2 = app.find('#wsb_tb [data-act="zoomin"]'), sR = stored(app);
+        lenR.focus(); app.input(lenR, 'abc', { change: false });
+        ptr(app, zin2, 'pointerdown'); app.change(lenR); app.flush(10);
+        assert.ok(lenR.getAttribute('aria-invalid') === 'true' && app.el('wsb_msg').textContent === m0 && stored(app) === sR, 'a refused value is marked at once, its message held');
+        ptr(app, W.document.body, 'pointerup');
+        W.document.body.dispatchEvent(new W.MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 })); app.flush(10);
+        assert.ok(/not a length in the number format/.test(app.el('wsb_msg').textContent), 'and shown when the press ends (here a release outside the page)');
+        P(app).select([nip]); app.flush(10); P(app).select([pk]); app.flush(10);
+        for (let i = 0; i < 7; i++) P(app).undo();
+        app.flush(10);
+        assert.strictEqual(stored(app), t, 'seven undo steps back');
         P(app).select([pk]); app.flush(10);
         const top0 = topOf(W, P(app).model(), pk);
         u = P(app).state().undo;
