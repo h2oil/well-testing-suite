@@ -61,7 +61,7 @@
 //   directly below the gap, else directly above it, else the nearest free run below (the rows between slide up, SLID), else the rows
 //   below move up (PUSHED); never a run further above. Mode push: nothing is given or taken, the rows below move by L (PUSHED).
 //   1 above the string top → OUT_ABOVE          2 below the bottom → the end items that end the string (symbol info end:'bot', else
-//   guide / shoe / bull plug / mule shoe / float equipment on casing; plan section 17.2 (9)) stay last: above them the last row is
+//   guide / shoe / bull plug / mule shoe / a float shoe on casing; plan section 17.2 (9)) stay last: above them the last row is
 //   lengthened when it is a free run of S.pipe's spec, else a run of S.pipe is added; the item goes in after it and the end items move
 //   down with the new bottom (EXTENDED, PUSHED names them; no usable S.pipe → NO_PIPE)
 //   3 inside a free pipe run → SPLIT; the lower part gives first (TOOK while it stays); shorter than the item → removed, the rest by the rule
@@ -288,7 +288,8 @@
     function _stretch(r) { return _isPipeKind(r.kind) && !r.lens_ft; }
     // End items (plan section 17.2 (9)): the rows that end a string — the drawing module's symbol info says end:'bot' for the entry's
     // symbol. A symbol the drawing module has no info for (or no drawing module, or no catalogue) falls back to a fixed list: the guide,
-    // shoe and bull plug symbols, a mule shoe, and float equipment on a casing string. A pipe run is never an end item.
+    // shoe and bull plug symbols, a mule shoe, and a float shoe on a casing string (a float or landing collar sits above the shoe track: not
+    // an end item). A pipe run is never an end item.
     var END_SYMS = { guide: 1, shoe: 1, bullplug: 1 };
     function _symOf(kind) { var e = _entry(kind); return (e && typeof e.sym === 'string') ? e.sym : null; }
     function _symInfo(kind) {
@@ -301,7 +302,7 @@
         if (inf) return inf.end === 'bot';
         var sym = _symOf(r.kind) || r.kind, words = (String(r.kind) + ' ' + _kindName(r.kind)).toLowerCase();
         if (_own(END_SYMS, sym) || /mule.?shoe|bull.?plug/.test(words)) return true;
-        return !!(s && s.role === 'casing' && /float/.test(words));
+        return !!(s && s.role === 'casing' && /float/.test(words) && !/collar/.test(words));
     }
     // kindInfo(kind, role) — what a row kind is, for the checks and the page (one place, so rule 2 and the checks agree). Reads the
     // catalogue entry (sym, roles, fields, endOfLine, cat) and the drawing module's symbol info at call time; without them, the kind word.
