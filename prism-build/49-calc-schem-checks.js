@@ -19,9 +19,22 @@
 //   applyFix(M, check, o) → op result of check.fix (o.fix = the index of one of check.fixes; o.distance_ft for a fix that asks a distance)
 //   ignoreCheck(M, key, dismissed) → op-style result: the key joins (true) or leaves (false) M.ignore
 //   stats(M, ctx) → {td, stringBot, deepestShoe, tools, lines, checksOpen, joints, pups, len_ft, wtAir_lb, wtBuoy_lb, minId:{in, rowId},
-//                    capTbg_bbl, capAnn_bbl, ratingMin:{psi, rowId}, fit:{rowId, setId_in, aboveShoe_ft, …, list:[…]}}  (plan section 4.2)
+//                    capTbg_bbl, capAnn_bbl, ratingMin:{psi, rowId}, fit:{rowId, setId_in, aboveShoe_ft, sid, casingSid, drift_in, od_in,
+//                    clearDrift_in, verdict, aboveTopPerf_ft, list:[the same per packer]}}  (plan section 4.2)
 //     the inner strings (role tubing); checksOpen = errors + warnings that are not dismissed (null for a model with no strings);
-//     wtBuoy_lb needs ctx.fluid_ppg (steel 65.5 ppg, an assumption); capacities through WTS_tubulars.capacity / annularCapacity only
+//     wtBuoy_lb needs ctx.fluid_ppg (steel 65.5 ppg, an assumption); capacities through WTS_tubulars.capacity / annularCapacity only;
+//     capTbg_bbl = Σ capacity(row ID) × length over the rows with an ID; capAnn_bbl = the annulus from the surface to the top of the deepest
+//     packer (else the deepest string bottom); fit = the deepest packer (packer-family symbols), drift_in of the casing it sits in
+//
+// CHECK RULES (where the plan names a check without its rule; every one is also in the fixture header, key L1)
+//   Severity: CHECK_SEV (an error makes the well wrong, a warning needs a look, a note informs and is not counted in checksOpen).
+//   Tool sizes are blank until entered (plan D7), so ROW_NO_SIZE and LEN_NOMINAL are notes. Every offered fix clears its own check
+//   (a fix that asks a distance: with the default distance). TOO_WIDE: a row's OD against the tightest bore from its string's top down to
+//   it (drift, else ID; the open hole size below the shoe). The dual checks run on a pair of inner strings side by side: a long or a short
+//   string with another inner string that is not a work string (two plain tubing strings, or a work string, may run one inside the other).
+//   REF_MISSING: the elevation of the datum (and the water depth offshore) is not entered. INFO_MISSING: title, drawing number, drawn by.
+//   Feed-throughs: a row "seals" the annulus when its symbol is in the packer family, a tubing hanger or an annular valve, or its entry
+//   lists the field pen; pen holds the count as its leading number (blank = 0; text without a number = not known, no check).
 //   totals(M, sid, ctx) → {sid, rows, joints, pups, tools, len_ft, wtAir_lb, wtBuoy_lb, noWeight, measured, fluid_ppg, steel_ppg}
 //   fitAt(M, rowId, ctx, o) → {rowId, sid, od_in, casing, pass, setId_in, clearDrift_in, clearId_in, verdict, words, text, aboveShoe_ft,
 //                              aboveTopPerf_ft, range} | null       verdicts: VERDICTS (passes, close, tooWide, outsideRange, noSize)
@@ -305,7 +318,7 @@
                     add('NOT_IN_CASING', { sid: s.id, rowId: inGap.length ? inGap[0].r.id : null, rows: inGap.map(function (y) { return y.r.id; }), keys: [s.id],
                         text: _text(s.name, 40) + ' has no casing around it from ' + gaps.slice(0, 3).map(function (g) { return _dep(F, g[0]) + ' to ' + _dep(F, g[1]); }).join(', ') + (gaps.length > 3 ? ' and more' : '') + '.' });
                 }
-            } else add('NOT_IN_CASING', { sid: s.id, rowId: x.rows[0].r.id, rows: [], keys: [s.id], text: _text(s.name, 40) + ' is not inside a casing string: no casing is drawn yet.' });
+            } else add('NOT_IN_CASING', { sid: s.id, rowId: x.rows[0].r.id, rows: x.rows.map(function (y) { return y.r.id; }), keys: [s.id], text: _text(s.name, 40) + ' is not inside a casing string: no casing is drawn yet.' });
             // BELOW_TD
             if (_fin(P.td) && x.bot > P.td + EPS) add('BELOW_TD', { sid: s.id, rowId: last.r.id, rows: x.rows.filter(function (y) { return y.bot > P.td + EPS; }).map(function (y) { return y.r.id; }), keys: [s.id],
                 text: _text(s.name, 40) + ' ends at ' + _dep(F, x.bot) + ', below the total depth of ' + _dep(F, P.td) + '.' });
@@ -317,7 +330,7 @@
             // STRING_BELOW_SHOE: the string bottom is in the open hole below the deepest shoe
             if (P.cas.length && _fin(P.shoe) && x.bot > P.shoe + EPS && !(_fin(P.td) && x.bot > P.td + EPS)) {
                 add('STRING_BELOW_SHOE', { sid: s.id, rowId: last.r.id, keys: [s.id], text: _text(s.name, 40) + ' ends at ' + _dep(F, x.bot) + ', ' + _len(F, x.bot - P.shoe) + ' below the deepest casing shoe (' + _dep(F, P.shoe) + ').',
-                    fixes: [_landFix(P, x, P.shoe, 'the shoe'), topPerf !== null ? _landFix(P, x, topPerf, 'the top perforation') : null] });
+                    fixes: [_landFix(P, x, P.shoe, 'the shoe'), (topPerf !== null && topPerf <= P.shoe + EPS) ? _landFix(P, x, topPerf, 'the top perforation') : null] });
             }
             // IN_PERFS (a note): the string ends inside an open perforated interval
             opens.forEach(function (p) {
@@ -393,7 +406,7 @@
         });
         // dual strings: tools side by side, the sum of the ODs against the casing, the short string landing in the dual packer
         var tub = P.tub.filter(function (x) { return x.rows.length; }), i, j;
-        for (i = 0; i < tub.length; i++) for (j = i + 1; j < tub.length; j++) _dual(P, tub[i], tub[j], add);
+        for (i = 0; i < tub.length; i++) for (j = i + 1; j < tub.length; j++) if (_dualPair(tub[i], tub[j])) _dual(P, tub[i], tub[j], add);
         // serial numbers used twice (rows of every string and the assembly records)
         var ser = {};
         P.strings.forEach(function (x) { x.rows.forEach(function (y) { var t = _text(y.r.serial, 80).toLowerCase(); if (t) (ser[t] = ser[t] || []).push(y.r.id); }); });
@@ -451,10 +464,17 @@
         longS.rows.forEach(function (yp) {
             if (!yp.info.dualPacker || !(shortS.bot < yp.bot + EPS)) return;
             if (shortS.bot >= yp.top - EPS && shortS.bot <= yp.bot + EPS) return;
-            add('DUAL_LAND', { sid: shortS.s.id, rowId: shortS.rows[shortS.rows.length - 1].r.id, rows: [yp.r.id], keys: [shortS.s.id, yp.r.id],
+            var lastS = shortS.rows[shortS.rows.length - 1].r.id;
+            add('DUAL_LAND', { sid: shortS.s.id, rowId: lastS, rows: [lastS, yp.r.id], keys: [shortS.s.id, yp.r.id],
                 text: _text(shortS.s.name, 40) + ' ends at ' + _dep(F, shortS.bot) + ', not in ' + _rowName(P, yp) + ' of ' + _text(longS.s.name, 40) + ' (' + _dep(F, yp.top) + ' to ' + _dep(F, yp.bot) + ').',
                 fixes: [{ label: 'Land ' + _text(shortS.s.name, 40) + ' in ' + _rowName(P, yp) + ' at ' + _dep(F, yp.top), op: 'setBottom', args: [shortS.s.id, yp.top] }] });
         });
+    }
+    // two inner strings side by side: a long or a short string with another inner string that is not a work string (a work string, or two
+    // plain tubing strings, may run one inside the other: the model does not say, so the dual checks leave them alone)
+    function _dualPair(a, b) {
+        var k = [a.s.kind, b.s.kind];
+        return k.indexOf('work') === -1 && (k.indexOf('long') !== -1 || k.indexOf('short') !== -1);
     }
     function _rowAtDepth(x, md) { for (var k = 0; k < x.rows.length; k++) if (md >= x.rows[k].top - EPS && md < x.rows[k].bot - EPS) return x.rows[k]; return null; }
     function _xoverKind() {
@@ -520,10 +540,21 @@
                  fluid_ppg: (ctx && _fin(ctx.fluid_ppg)) ? ctx.fluid_ppg : null, steel_ppg: STEEL_PPG };
     }
     function _packerRows(P) { var a = []; P.tub.forEach(function (x) { x.rows.forEach(function (y) { if (y.info.packer) a.push(y); }); }); return a; }
+    // stats().fit: the deepest packer of the inner strings (the keys below), and list = every packer the same way. drift_in = the drift of the
+    // casing it sits in, clearDrift_in = that drift − the packer OD; verdict = the fit verdict (against the tightest bore it passes, fitAt)
+    var FIT_KEYS = ['rowId', 'setId_in', 'aboveShoe_ft', 'sid', 'casingSid', 'drift_in', 'od_in', 'clearDrift_in', 'verdict', 'aboveTopPerf_ft'];
+    function _fitItem(f) {
+        var x = {}, v = { rowId: f ? f.rowId : null, setId_in: f ? f.setId_in : null, aboveShoe_ft: f ? f.aboveShoe_ft : null, sid: f ? f.sid : null,
+            casingSid: f && f.casing ? f.casing.sid : null, drift_in: f && f.casing ? f.casing.drift_in : null, od_in: f ? f.od_in : null, clearDrift_in: null,
+            verdict: f ? f.verdict : null, aboveTopPerf_ft: f ? f.aboveTopPerf_ft : null };
+        if (_fin(v.drift_in) && _fin(v.od_in)) v.clearDrift_in = v.drift_in - v.od_in;
+        FIT_KEYS.forEach(function (k) { x[k] = v[k] === undefined ? null : v[k]; });
+        return x;
+    }
     function stats(M, ctx) {
         var D = _ready() ? S.depths(M, ctx) : null, out = { td: null, stringBot: null, deepestShoe: null, tools: 0, lines: 0, checksOpen: null, joints: 0, pups: 0, len_ft: null,
             wtAir_lb: null, wtBuoy_lb: null, minId: { in: null, rowId: null }, capTbg_bbl: null, capAnn_bbl: null, ratingMin: { psi: null, rowId: null },
-            fit: { rowId: null, setId_in: null, aboveShoe_ft: null, sid: null, casingSid: null, drift_in: null, od_in: null, verdict: null, aboveTopPerf_ft: null, list: [] } };
+            fit: Object.assign(_fitItem(null), { list: [] }) };
         if (!D) return out;
         out.td = D.td; out.stringBot = D.stringBot; out.deepestShoe = D.deepestShoe;
         out.lines = (_isObj(M) && Array.isArray(M.lines)) ? M.lines.length : 0;
@@ -545,15 +576,14 @@
         if (P.tub.length) { out.len_ft = len; out.wtAir_lb = anyW ? air : null; out.wtBuoy_lb = _buoy(out.wtAir_lb, ctx); out.capTbg_bbl = anyC ? capT : null; }
         out.capAnn_bbl = _annulus(P, T);
         var pk = _packerRows(P), deep = null;
-        pk.forEach(function (y) { var f = _fitOf(P, y); out.fit.list.push({ rowId: f.rowId, sid: f.sid, setId_in: f.setId_in, aboveShoe_ft: f.aboveShoe_ft, aboveTopPerf_ft: f.aboveTopPerf_ft,
-            casingSid: f.casing ? f.casing.sid : null, drift_in: f.pass ? f.pass.drift_in : null, od_in: f.od_in, clearDrift_in: f.clearDrift_in, verdict: f.verdict });
-            if (!deep || y.top > deep.top) deep = y; });
-        if (deep) { var main = out.fit.list.filter(function (f) { return f.rowId === deep.r.id; })[0]; Object.keys(main).forEach(function (k) { out.fit[k] = main[k]; }); }
+        pk.forEach(function (y) { out.fit.list.push(_fitItem(_fitOf(P, y))); if (!deep || y.top > deep.top) deep = y; });
+        if (deep) { var main = out.fit.list.filter(function (f) { return f.rowId === deep.r.id; })[0]; FIT_KEYS.forEach(function (k) { out.fit[k] = main[k]; }); }
         return out;
     }
     // the annulus between the inner strings and the casing, from the surface down to the top of the deepest packer (else the deepest string
-    // bottom): Σ annularCapacity(casing ID, OD) per depth interval, a second string at a depth taking capacity(OD) out; a tool without an OD
-    // takes the OD of its string's pipe (its nominal size); intervals with no casing ID or no OD are left out
+    // bottom): Σ annularCapacity(casing ID, OD) per depth interval. Strings side by side (a long or a short string there: the dual pair rule)
+    // each take their capacity(OD) out; otherwise one string may run inside another, so the widest one counts. A tool without an OD takes
+    // the OD of its string's pipe (its nominal size); intervals with no casing ID, or a string there with no OD, are left out
     function _annulus(P, T) {
         if (!T || !P.tub.length) return null;
         var pk = _packerRows(P), end = null;
@@ -567,16 +597,18 @@
         for (k = 0; k < cuts.length - 1; k++) {
             var a = cuts[k], b = cuts[k + 1];
             if (!(b > a + EPS)) continue;
-            var mid = (a + b) / 2, bore = _boreAt(P, mid), ods = [];
+            var mid = (a + b) / 2, bore = _boreAt(P, mid), here = [], ods;
             if (!bore || bore.open || !_fin(bore.id)) continue;
             P.tub.forEach(function (x) {
                 var y = _rowAtDepth(x, mid);
                 if (!y) return;
                 var od = _rowOd(y);
                 if (!_fin(od) && x.s.pipe && _fin(x.s.pipe.od_in)) od = x.s.pipe.od_in;
-                ods.push(od);
+                here.push({ kind: x.s.kind, od: od });
             });
-            if (!ods.length || ods.some(function (v) { return !_fin(v); })) continue;
+            if (!here.length || here.some(function (p) { return !_fin(p.od); })) continue;
+            if (here.some(function (p) { return p.kind === 'long' || p.kind === 'short'; })) ods = here.filter(function (p) { return p.kind !== 'work'; }).map(function (p) { return p.od; });
+            else ods = [Math.max.apply(null, here.map(function (p) { return p.od; }))];
             var c = T.annularCapacity(bore.id, ods[0]);
             for (var q = 1; q < ods.length; q++) c -= T.capacity(ods[q]);
             if (!_fin(c) || c < 0) continue;
@@ -775,7 +807,7 @@
 
     // ── Well Performance hand-off (plan D9): two explicit buttons; the page writes and refuses while the well model has integrity ratings ──
     function _wpWell(wp) { return _isObj(wp) ? (_isObj(wp.well) ? wp.well : wp) : null; }
-    var CASING_ORDER_KINDS = [['production'], ['surface', 'production'], ['surface', 'intermediate', 'production']];
+    var CASING_ORDER_KINDS = [['production'], ['surface', 'production'], ['conductor', 'surface', 'production']];
     // importFrom(M, wpModel, o): the strings of the well model ({kind, tubKey, id, od, topMd, botMd}) replace the strings of the schematic —
     // tubing rows that follow on (within 0.5 ft) make one string with a section each (a crossover between two sizes), casing / liner rows one
     // string each (a casing interval that starts below the surface is read as a liner: the well model holds the flow path); the grade comes
@@ -848,15 +880,19 @@
         if (_isObj(o.wp) && _isObj(o.wp.integrity) && Array.isArray(o.wp.integrity.ratings) && o.wp.integrity.ratings.length)
             return _fail('LOCKED', 'The well model holds integrity ratings that refer to its string rows: the strings are not replaced. Clear the ratings on the Casing & Integrity page first.');
         var P = _prep(M, null, o), F = P.F, L = _lib(), out = [], said = [];
+        // intervals of one pipe size: tools between two runs of one size belong to them; tools between two sizes (a crossover) belong to the
+        // lower one, so an import puts the crossover back where it was (importFrom takes it out of the top of the lower section)
         function intervals(x) {
-            var iv = [], cur = null;
+            var iv = [], cur = null, pend = null;
             x.rows.forEach(function (y) {
                 if (y.info.pipe) {
                     var od = _rowOd(y), id = _rowId(y);
-                    if (cur && cur.od !== null && od !== null && Math.abs(cur.od - od) <= 0.002 && cur.id !== null && id !== null && Math.abs(cur.id - id) <= 0.002) { cur.bot = y.bot; return; }
-                    cur = { od: od, id: id, wt: _fin(y.r.wt_ppf) ? y.r.wt_ppf : (x.s.pipe ? x.s.pipe.wt_ppf : null), kind: y.r.kind, top: cur ? y.top : x.top, bot: y.bot };
-                    iv.push(cur);
-                } else if (cur) cur.bot = y.bot;
+                    if (cur && cur.od !== null && od !== null && Math.abs(cur.od - od) <= 0.002 && cur.id !== null && id !== null && Math.abs(cur.id - id) <= 0.002) { cur.bot = y.bot; pend = null; return; }
+                    var top = cur ? (pend !== null ? pend : y.top) : x.top;
+                    if (cur) cur.bot = top;
+                    cur = { od: od, id: id, wt: _fin(y.r.wt_ppf) ? y.r.wt_ppf : (x.s.pipe ? x.s.pipe.wt_ppf : null), kind: y.r.kind, top: top, bot: y.bot };
+                    iv.push(cur); pend = null;
+                } else if (cur && pend === null) pend = y.top;
             });
             if (iv.length) iv[iv.length - 1].bot = x.bot;
             return iv;
@@ -901,16 +937,35 @@
         });
         return out;
     }
-    function _bestPups(set, need) {      // {sum, picks:[lengths]} — the largest sum ≤ need, fewest pups on a tie (exact over subsets)
-        var states = [{ sum: 0, picks: [] }];
-        set.slice().sort(function (a, b) { return b - a; }).forEach(function (L) {
-            var add = [];
-            states.forEach(function (s) { var t = s.sum + L; if (t <= need + EPS) add.push({ sum: t, picks: s.picks.concat([L]) }); });
-            var all = states.concat(add).sort(function (a, b) { return (a.sum - b.sum) || (a.picks.length - b.picks.length); }), keep = [];
-            all.forEach(function (s) { var l = keep[keep.length - 1]; if (l && Math.abs(l.sum - s.sum) <= 1e-9) return; keep.push(s); });
-            states = keep;
+    // {sum, picks:[lengths, longest first]} — the largest sum ≤ need, the fewest pups on a tie; exact over every subset, found by meeting
+    // in the middle (the subset sums of each half, ≤ 2^12 each; the second half sorted and searched), so 24 pups stay well under 1 ms
+    function _halfSums(a) {
+        var s = [0], n = [0], m = [0], i, j, k;
+        for (i = 0; i < a.length; i++) for (k = s.length, j = 0; j < k; j++) { s.push(s[j] + a[i]); n.push(n[j] + 1); m.push(m[j] | (1 << i)); }
+        return { s: s, n: n, m: m };
+    }
+    function _bestPups(set, need) {
+        var h = Math.floor(set.length / 2), A = set.slice(0, h), B = set.slice(h), SA = _halfSums(A), SB = _halfSums(B), TOL = 1e-9;
+        var idx = SB.s.map(function (v, i) { return i; }).sort(function (p, q) { return (SB.s[p] - SB.s[q]) || (SB.n[p] - SB.n[q]); }), gs = [], gn = [], gm = [];
+        idx.forEach(function (i) {
+            var L = gs.length - 1;
+            if (L >= 0 && SB.s[i] - gs[L] <= TOL) { if (SB.n[i] < gn[L]) { gn[L] = SB.n[i]; gm[L] = SB.m[i]; } return; }
+            gs.push(SB.s[i]); gn.push(SB.n[i]); gm.push(SB.m[i]);
         });
-        return states[states.length - 1];
+        var best = null, a, lo, hi, mid, g;
+        for (a = 0; a < SA.s.length; a++) {
+            var room = need - SA.s[a];
+            if (room < -TOL) continue;
+            for (lo = 0, hi = gs.length - 1, g = -1; lo <= hi;) { mid = (lo + hi) >> 1; if (gs[mid] <= room + TOL) { g = mid; lo = mid + 1; } else hi = mid - 1; }
+            if (g < 0) continue;
+            var tot = SA.s[a] + gs[g], cnt = SA.n[a] + gn[g];
+            if (!best || tot > best.sum + TOL || (Math.abs(tot - best.sum) <= TOL && cnt < best.n)) best = { sum: tot, n: cnt, a: SA.m[a], b: gm[g] };
+        }
+        var picks = [];
+        A.forEach(function (L, i) { if (best.a & (1 << i)) picks.push(L); });
+        B.forEach(function (L, i) { if (best.b & (1 << i)) picks.push(L); });
+        picks.sort(function (x, y) { return y - x; });
+        return { sum: best.sum, picks: picks };
     }
     function spaceOut(M, sid, md, pups, o) {
         o = o || {};
@@ -965,9 +1020,9 @@
     // the methods register (plan D8): three rows, status 'assumption', never a default over an existing method
     G.WTS_methods = G.WTS_methods || { queue: [] };
     var reg = G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); };
-    [{ key: 'schem.buoyedWeight', title: 'Well schematic: buoyed weight with steel at 65.5 ppg', source: 'buoyancy factor 1 − fluid density / 65.5 ppg (steel); weights from the entered lb/ft only' },
-     { key: 'schem.fitVerdict', title: 'Well schematic: fit verdict thresholds (0.125 in below the drift = passes)', source: 'pipe body OD against the drift of the pipe table (else the ID); coupling ODs not checked' },
-     { key: 'schem.protectorRule', title: 'Well schematic: line protector count rule', source: 'one cross-coupling protector per coupling and side, sized by the channels passing it; one mid-joint clamp per joint and side' }
+    [{ key: 'schem.buoyed_weight', title: 'Well schematic: buoyed weight with steel at 65.5 ppg', source: 'buoyancy factor 1 − fluid density / 65.5 ppg (steel); weights from the entered lb/ft only' },
+     { key: 'schem.fit_verdict', title: 'Well schematic: fit verdict thresholds (0.125 in below the drift = passes)', source: 'pipe body OD against the drift of the pipe table (else the ID); coupling ODs not checked' },
+     { key: 'schem.protector_rule', title: 'Well schematic: line protector count rule', source: 'one cross-coupling protector per coupling and side, sized by the channels passing it; one mid-joint clamp per joint and side' }
     ].forEach(function (e) { reg({ key: e.key, module: 'schematic', title: e.title, status: 'assumption', kind: 'assumption', source: e.source, test: 'schem-l1-checks.test.js', usedBy: ['schematic'], isDefault: false, note: 'screening — not a design check' }); });
 })();
 
