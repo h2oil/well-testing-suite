@@ -421,6 +421,53 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
     const r = v.mount(); return stubs.indexOf('WTS_wp_plan3d') !== -1 && !!r && r.ok === false && r.code === 'NOT_BUILT';
   } catch (e) { return false; }
 })()]);
+// 6.0 Wave 0 (docs/WELL-SCHEMATIC-PLAN.md sections 3, 9, 12): the Well Schematic Builder — the five engine files and the page shell are built at
+// Wave 0 (no stubs). One check per namespace of the frozen API table (tests/_schem-shapes.js, its wave-0 names and value types), the route, the
+// extension host with the two wave-0 modules, one command read, nothing stored at load, and no timer after opening the page (smoke 369 → 382).
+(function schematicW0() {
+  let FXS = null;
+  try { FXS = require('./tests/_schem-shapes.js'); } catch (e) { console.error('[schematic] fixture tests/_schem-shapes.js not readable: ' + e.message); }
+  const nsOf = (n) => n.split('.').reduce((o, k) => (o == null ? o : o[k]), win);
+  const isType = (v, t) => (t === 'array' ? Array.isArray(v) : t === 'object' ? (!!v && typeof v === 'object' && !Array.isArray(v)) : typeof v === t);
+  ['WTS_schem', 'WTS_schem.op', 'WTS_schem.store', 'WTS_schem_fmt', 'WTS_schem_lib', 'WTS_schem_draw', 'WTS_schem_cmd', 'WTS_schem_page'].forEach((n) => checks.push(['6.0 ' + n + ' built with its wave-0 API (tests/_schem-shapes.js)', (() => {
+    try {
+      const row = FXS.API[n], v = nsOf(n);
+      const miss = row.fn.w0.filter((f) => !v || typeof v[f] !== 'function').concat(Object.keys(row.val.w0).filter((k) => !v || !isType(v[k], row.val.w0[k])));
+      if (!v || miss.length) console.error('6.0 ' + n + (v ? ' missing: ' + miss.join(', ') : ' missing'));
+      return !!v && !v.NOT_BUILT && miss.length === 0;
+    } catch (e) { console.error('6.0 ' + n + ' check threw: ' + e.message); return false; }
+  })()]));
+  checks.push(['6.0 WTS_calcRegistry.schematic in "Production & Reservoir" (hooks silent / after / store, status) + calcSchematic', (() => {
+    const e = win.WTS_calcRegistry && win.WTS_calcRegistry.schematic;
+    return !!e && e.key === 'schematic' && e.title === 'Well Schematic Builder' && e.navTitle === 'Well Schematic' && e.group === 'Production & Reservoir' &&
+      !!e.hooks && e.hooks.silent === true && typeof e.hooks.after === 'function' && typeof e.hooks.store === 'function' && typeof e.status === 'function' &&
+      typeof win.calcSchematic === 'function';
+  })()]);
+  checks.push(['6.0 WTS_schem_ext host with the wave-0 row panel (side) and Tally view (view:tally)', (() => {
+    const X = win.WTS_schem_ext;
+    return !!X && !!X.row && X.row.slot === 'side' && typeof X.row.html === 'function' && !!X.tally && X.tally.slot === 'view:tally' && typeof X.tally.html === 'function';
+  })()]);
+  checks.push(['6.0 WTS_schem_cmd reads "packer at 2500 m" as 2500 / 0.3048 ft', (() => {
+    try { const p = win.WTS_schem_cmd.parse('packer at 2500 m', { metric: true }); return p.ok === true && p.cmds[0].op === 'place' && p.cmds[0].args.key === 'packer' && p.cmds[0].args.mds[0] === 2500 / 0.3048; } catch (e) { return false; }
+  })()]);
+  checks.push(['6.0 nothing stored for the schematic at load (wts_schematic, wts_page_schematic)', ctx.localStorage.getItem('wts_schematic') === null && ctx.localStorage.getItem('wts_page_schematic') === null]);
+  // the page never starts a timer: open it, load the example, idle 5 s of virtual time
+  let okTimers = false, detail = '';
+  try {
+    const harness = require('./tests/_harness');
+    const app = harness.loadApp({ fromSources: false, timers: 'manual', console: 'capture' });
+    app.hook.nav('schematic');
+    const opened = !!app.el('wsb_root'), s = opened ? app.find('#wsb_tb_menus [data-act="sample"]') : null;
+    if (s) app.click(s);
+    const drawn = !!app.find('#wsb_draw [data-wsb="row"]');
+    app.flush(5000);
+    okTimers = opened && drawn && app.pendingTimers() === 0;
+    if (!opened) detail = 'the schematic page did not render (49-calc-schem.js not injected?)';
+    else if (!okTimers) detail = JSON.stringify({ drawn, timers: app.timers() }).slice(0, 600);
+  } catch (e) { detail = e.message; }
+  if (detail) console.error('[schematic] after opening the page and loading the example:', detail);
+  checks.push(['6.0 no timers 5 s after opening the Well Schematic Builder and loading the example', okTimers]);
+})();
 checks.push(['WTS_calcRegistry.testlog in "Well Test & Flowlines"', !!(win.WTS_calcRegistry && win.WTS_calcRegistry.testlog &&
   win.WTS_calcRegistry.testlog.group === 'Well Test & Flowlines' && typeof win.WTS_calcRegistry.testlog.render === 'function')]);
 checks.push(['WTS_baseConditions.patm (no key → page default) + WTS_units.unitTable + WTS_wells.meta', (() => {

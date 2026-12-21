@@ -73,6 +73,15 @@ const FILES = [
   'prism-build/61-modbus-surge.js', 'prism-build/63-wellos-spread.js', 'prism-build/tests/livedata-sgt.test.js',
   // 5.6.3 Mini WellOS Viewer
   'prism-build/63-wellos-viewer.js', 'prism-build/tests/livedata-wosv.test.js',
+  // release 6.0 Well Schematic Builder (docs/WELL-SCHEMATIC-PLAN.md section 3; Wave 0 lists the plan, the engine files, the fixture and
+  // their tests; the lanes append the files they create)
+  'docs/WELL-SCHEMATIC-PLAN.md',
+  'prism-build/40-calc-schem-fmt.js', 'prism-build/40-calc-schem-lib.js', 'prism-build/49-calc-schem-model.js', 'prism-build/49-calc-schem-draw.js',
+  'prism-build/49-calc-schem-cmd.js',
+  'prism-build/tests/_schem-shapes.js', 'prism-build/tests/_schem-env.js', 'prism-build/tests/schem-shapes.test.js', 'prism-build/tests/schem-fmt.test.js',
+  'prism-build/tests/schem-lib.test.js', 'prism-build/tests/schem-engine.test.js', 'prism-build/tests/schem-draw.test.js', 'prism-build/tests/schem-cmd.test.js',
+  // 6.0 Wave 0 page shell (route schematic)
+  'prism-build/49-calc-schem.js', 'prism-build/tests/schem-page.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {

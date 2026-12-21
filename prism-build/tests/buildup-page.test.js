@@ -381,7 +381,8 @@ module.exports = [
       assert.ok(app.el('pgTitle').textContent === 'Build-up Surveillance');
       const btn = app.find('#sidebar .nav-btn[data-p="buildup"]');
       const grp = btn.closest('.nav-group'), rows = Array.from(grp.querySelectorAll('.nav-btn')).filter((b) => !b.classList.contains('nav-hub-member')).map((b) => b.getAttribute('data-p') || 'hub:' + b.getAttribute('data-hub'));
-      assert.deepStrictEqual(rows.slice(-3), ['hub:perf', 'welldyn', 'buildup'], 'last row of Production & Reservoir, after the Well Performance hub (v4.3) and Well Dynamics (v4.6): ' + rows.join(','));
+      // 6.0: the Well Schematic Builder row is appended after it (docs/WELL-SCHEMATIC-PLAN.md D1)
+      assert.deepStrictEqual(rows.slice(-4), ['hub:perf', 'welldyn', 'buildup', 'schematic'], 'Production & Reservoir: after the Well Performance hub (v4.3) and Well Dynamics (v4.6), before the Well Schematic Builder (6.0): ' + rows.join(','));
     },
   },
   {

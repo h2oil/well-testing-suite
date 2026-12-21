@@ -408,3 +408,8 @@
             }
         }
         /* end of section 14 */
+
+        /* 15. 6.0 Well Schematic Builder (49-calc-schem.js, #wsb_root). The toolbar menus are <details> with a <summary> button (not a
+              <button>, so the generic 44 pt rule above does not reach them): 44 pt targets for the File menu and any module menu. */
+        html.ios-app #wsb_root .wsb-menu > summary { min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
+        /* end of section 15 */
