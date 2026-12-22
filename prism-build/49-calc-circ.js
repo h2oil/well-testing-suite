@@ -365,9 +365,13 @@
         var M, W;
         try { M = WM.read(); W = WW.build(M.well); } catch (e) { _msg(_warn('The Well Performance well model could not be read.')); return { ok: false, code: 'READ' }; }
         var strings = (M.well && Array.isArray(M.well.strings)) ? M.well.strings : [];
-        var tub = strings.filter(function (s) { return s && s.kind === 'tubing' && _fin(s.botMd) && _fin(s.id) && _fin(s.od); }).sort(function (a, b) { return (a.topMd || 0) - (b.topMd || 0); });
+        // a string inside the tubing is no section of the tubing (WTS_wp_well.innerTubing; [] for every other well): it is left out and said
+        var inn = typeof WW.innerTubing === 'function' ? WW.innerTubing(strings) : [];
+        var tub = strings.filter(function (s, i) { return s && s.kind === 'tubing' && inn.indexOf(i) === -1 && _fin(s.botMd) && _fin(s.id) && _fin(s.od); }).sort(function (a, b) { return (a.topMd || 0) - (b.topMd || 0); });
         if (!tub.length) { _msg(_warn('The Well Performance well model has no tubing string: nothing was taken.')); return { ok: false, code: 'NO_TUBING' }; }
         var notes = [];
+        if (inn.length) notes.push('The string inside the tubing (' + inn.map(function (i) { return _u(strings[i].od, 'lengthSmall', 3, 'in', 1) + ' to ' + _u(strings[i].botMd, 'length', 0, 'ft', 1) + ' MD'; }).join('; ') +
+            ') is not taken: these numbers are for the tubing alone. With that string in place the pump pressure is higher and the string volume is smaller.');
         if (tub.length > NROW) { notes.push('The well model has ' + tub.length + ' tubing sections; the first ' + NROW + ' were taken.'); tub = tub.slice(0, NROW); }
         var bot = tub[tub.length - 1].botMd;
         // casing / liner (innermost) around the string from the surface to its bottom

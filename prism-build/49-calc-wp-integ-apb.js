@@ -102,7 +102,9 @@
     // ── geometry of annulus A / B / C from the well model strings ───────────────────────────────────────────────────────────────────
     function _strings(M) {
         var S = M && M.well && Array.isArray(M.well.strings) ? M.well.strings : [];
-        return S.map(function (s, i) { return { i: i, kind: s.kind, id: _num(s.id), od: _num(s.od), wall: _num(s.wall), topMd: _num(s.topMd) || 0, botMd: _num(s.botMd) }; })
+        // a string inside the tubing bounds no annulus here and does not say where annulus A ends (WTS_wp_well.innerTubing; [] for every other well)
+        var inn = G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' ? G.WTS_wp_well.innerTubing(S) : [];
+        return S.map(function (s, i) { return inn.indexOf(i) !== -1 ? {} : { i: i, kind: s.kind, id: _num(s.id), od: _num(s.od), wall: _num(s.wall), topMd: _num(s.topMd) || 0, botMd: _num(s.botMd) }; })
             .filter(function (s) { return s.id > 0 && s.od > s.id && _fin(s.botMd) && s.botMd > s.topMd; })
             .map(function (s) { if (!(s.wall > 0)) s.wall = (s.od - s.id) / 2; return s; });
     }

@@ -5,6 +5,8 @@
 //         a tapered tubing, without a packer depth and with an end below the tubing
 //   INW6  wells without an inner row: innerTubing is [], and the results are byte for byte those recorded on the engines before the change; the texts for an
 //         inner row; the tubing-size study says why it does not run
+//   INW7  annulus pressure build-up: annulus A is that of the tubing alone, also without a packer depth and with an end below the tubing
+//   INW8  Circulation hydraulics: "take the strings" takes the tubing without the string inside it and says so (IN1, IN6, IN10)
 'use strict';
 
 const crypto = require('crypto');
@@ -64,6 +66,44 @@ module.exports = [
       assert.deepStrictEqual(one(b('tubing'), 'ANNULUS_INNER'), []); assert.deepStrictEqual(one(b('annulus'), 'ANNULUS_INNER'), ['Annulus flow is worked out between the casing and the inner string: the tubing around it is left out.']);
       const same = plain(W.WTS_wp_well.build({ strings: [t(3.5, 2.992, 0, 7600), t(3.5, 2.992, 100, 7000)], midPerfMd: 9000 }, {})).warnings; assert.ok(/^Tubing rows overlap between 100 and/.test(one(same, 'STRING_OVERLAP')[0]), 'two rows of one size keep the old text');
 const J = W.WTS_wp_system.designFor(m, { tubingId: 1000 }); for (let i = 0; i < 50 && !J.done(); i++) J.step(); const r = plain(J.result()); assert.deepStrictEqual([r.ok, r.code, r.errors[0]], [false, 'NO_TUBING', 'The tubing-size study does not size a string inside the tubing.']);
+    },
+  },
+  {
+    name: 'INW7 annulus pressure build-up: annulus A ends where the tubing ends and has its volume, with or without a string inside',
+    wp: WP,
+    run(app, assert) {
+      const E = env(app), G = app.win.WTS_wp_integrity, MS = I.models(E), K = app.win.WTS_tubulars.capacity(1), noIn = (M) => E.S.op.removeString(M, 's100').M;
+      // annulus A by hand: the 9-5/8" casing (ID 8.681) around the tubing to 7,600 ft, or to the packer
+      const hand = { IN1: [7600, (8.681 ** 2 - 3.5 ** 2) * K * 7600], IN6: [7600, (8.681 ** 2 - 3.5 ** 2) * K * 7600], IN10: [7600, (8.681 ** 2 - 4.5 ** 2) * K * 4000 + (8.681 ** 2 - 3.5 ** 2) * K * 3600] };
+      Object.keys(hand).forEach((k) => [null, 7510].forEach((pk) => {
+        const at = k + (pk ? '' : ' without a packer depth'), a0 = plain(G.apb.geometry(model(app, assert, noIn(MS[k]), pk), 'A')), a1 = plain(G.apb.geometry(model(app, assert, MS[k], pk), 'A'));
+        assert.ok(a0.ok && a1.ok, at); assert.strictEqual(a1.botMd, a0.botMd, at + ': its end'); assert.ok(Math.abs(a1.V_bbl - a0.V_bbl) < 1e-9, at + ': ' + a1.V_bbl + ' vs ' + a0.V_bbl);
+        assert.strictEqual(a1.c_ann, a0.c_ann, at + ': ballooning'); if (!pk) { assert.strictEqual(a1.botMd, hand[k][0], at); assert.ok(Math.abs(a1.V_bbl - hand[k][1]) < 0.05, at + ': by hand ' + a1.V_bbl + ' vs ' + hand[k][1]); }
+      }));
+      // a coil that ends 300 ft below the tubing does not carry the annulus with it
+      const t = (kind, od, id, a, b) => ({ kind, od, id, topMd: a, botMd: b }), two = [t('tubing', 2.875, 2.441, 0, 8000), t('casing', 9.625, 8.681, 0, 9000)], g = (s) => plain(G.apb.geometry({ well: { strings: s } }, 'A'));
+      const x0 = g(two), x1 = g([two[0], t('tubing', 1.75, 1.482, 0, 8300), two[1]]); assert.strictEqual(x1.botMd, 8000); assert.ok(Math.abs(x1.V_bbl - x0.V_bbl) < 1e-9 && Math.abs(x1.V_bbl - (8.681 ** 2 - 2.875 ** 2) * K * 8000) < 0.05, x1.V_bbl + '');
+    },
+  },
+  {
+    name: 'INW8 Circulation hydraulics takes the tubing without the string inside it and says that the numbers are for the tubing alone',
+    wp: WP, opts: { hostPatches: ['v53'] },
+    run(app, assert) {
+      const E = env(app), W = app.win, MS = I.models(E), K = W.WTS_tubulars.capacity(1);
+      const v = (id) => W.WTS_units.runCanonical(() => app.el(id).value), sec = () => [1, 2, 3].map((i) => ['md', 'id', 'od'].map((f) => { const t = v('circ_s' + i + '_' + f); return t === '' ? null : +t; })).filter((r) => r[0] !== null);
+      const want = { IN1: [[7600, 2.992, 3.5]], IN6: [[7600, 2.992, 3.5]], IN10: [[4000, 3.958, 4.5], [7600, 2.992, 3.5]] };
+      Object.keys(want).forEach((k) => {
+        const got = [null, 's100'].map((sid) => {
+          const M = sid ? MS[k] : E.S.op.removeString(MS[k], 's100').M, r = E.S.wp.exportTo(M); assert.ok(r.ok, k); W.WTS_wp_model.write(app.toWin(plain(r.patch)));
+          app.hook.nav('home'); app.flush(10); app.hook.nav('bottomsup'); app.flush(60); app.check('circ_on', true); app.flush(10);
+          const q = plain(W.WTS_circUi.take()); app.flush(10); assert.ok(q.ok, k + JSON.stringify(q)); const c = plain(W.WTS_state.hydraulics.circulate); assert.ok(c.ok, k);
+          return { sec: sec(), pump: c.pump_psi, str: c.bottomsUp.string_bbl, ann: c.bottomsUp.annulus_bbl, said: app.el('circ_msg').textContent };
+        });
+        assert.deepStrictEqual(got[1].sec, want[k], k + ': the sections of the tubing, end to end'); ['pump', 'str', 'ann'].forEach((f) => assert.ok(Math.abs(got[1][f] - got[0][f]) < 1e-9, k + ' ' + f));
+        const hand = want[k].reduce((a, s, i) => a + s[1] ** 2 * K * (s[0] - (i ? want[k][i - 1][0] : 0)), 0); assert.ok(Math.abs(got[1].str - hand) < 0.05, k + ': string volume ' + got[1].str + ' by hand ' + hand);
+        assert.ok(/The string inside the tubing \(1\.9 in to 7,(?:000|650) ft MD\) is not taken: these numbers are for the tubing alone\. With that string in place the pump pressure is higher and the string volume is smaller\./.test(got[1].said), k + ': ' + got[1].said);
+        assert.ok(!/inside the tubing/.test(got[0].said), k + ': nothing is said without one');
+      });
     },
   },
 ];
