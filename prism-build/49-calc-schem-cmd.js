@@ -2557,7 +2557,11 @@
             if (p.note) o.push('note ' + _tTxt(p.note));
             lines.push(PLUG_SAY[p.kind] + ' in the well at ' + D(p.top_ft) + (_fin(p.bot_ft) ? ' to ' + D(p.bot_ft) : '') + (o.length ? ', ' + o.join(', ') : ''));
         });
-        (W.forms || []).forEach(function (f) { lines.push('formation ' + _tTxt(f.name) + ' at ' + D(f.top_ft) + (_fin(f.bot_ft) ? ' to ' + D(f.bot_ft) : '') + (f.rock ? ', rock ' + _tTxt(f.rock) : '')); });
+        (W.forms || []).forEach(function (f) {
+            lines.push('formation ' + _tTxt(f.name) + ' at ' + D(f.top_ft) + (_fin(f.bot_ft) ? ' to ' + D(f.bot_ft) : '') + (f.rock ? ', rock ' + _tTxt(f.rock) : ''));
+            var rk = f.rock ? _rock(f.rock) : null;
+            if (rk && rk !== f.rock) left.push('Formation ' + f.name + ': the rock "' + f.rock + '" comes back as the rock type ' + rk + '.');
+        });
         (W.marks || []).forEach(function (m) { lines.push('mark ' + _tTxt(m.name) + ' at ' + D(m.md_ft)); });
         (W.lines || []).forEach(function (l) {
             var s = _string(W, l.sid), ri = -1; if (s) s.rows.forEach(function (r, j) { if (r.id === l.toRow) ri = j; });
@@ -2667,7 +2671,11 @@
         if ((m = /^(.*\s(?:above|below)\s+(?:the\s+)?)(\S*)$/i.exec(s)) || (m = /^((?:move|delete|remove|duplicate|copy|select)\s+(?:the\s+)?)(\S*)$/i.exec(s))) {
             var pre = m[1], q2 = m[2].toLowerCase(), M = env.model || null, seen = {};
             ['top perforation', 'bottom perforation', 'shoe', 'liner top', 'td', 'pbtd'].forEach(function (w) { if (/above|below/i.test(pre) && w.indexOf(q2) === 0) add(pre + w + ' ', w, 'ref'); });
-            if (M && Array.isArray(M.strings)) M.strings.forEach(function (st) { if (st.role !== 'tubing' && env.sid !== st.id) return; st.rows.forEach(function (r) { var e = L.entry(r.kind); if (!e || e.pipe) return; var w = _normName(e.name).split(' ').pop(); if (!seen[w] && w.indexOf(q2) === 0) { seen[w] = 1; add(pre + w + ' ', w, 'ref'); } }); });
+            if (M && Array.isArray(M.strings)) M.strings.forEach(function (st) { if (st.role !== 'tubing' && env.sid !== st.id) return; st.rows.forEach(function (r) {
+                // the name that reads back as this row's kind ("subsurface valve"), offered when the typed word starts one of its words
+                var e = L.entry(r.kind); if (!e || e.pipe) return; var w = _itemName(r, e); if (w.charAt(0) === '[') return;
+                if (!seen[w] && (!q2 || w.split(' ').some(function (x) { return x.indexOf(q2) === 0; }))) { seen[w] = 1; add(pre + w + ' ', w, 'ref'); }
+            }); });
             if (/^row/.test('row'.slice(0, q2.length) ? q2 || 'row' : '')) add(pre.replace(/the\s+$/i, '') + 'row ', 'row N', 'ref');
             return out;
         }

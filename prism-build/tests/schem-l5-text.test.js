@@ -11,6 +11,10 @@
 //         own name stays the string ("set bottom of the tubing"), the rows keep their own names
 //   L5X6  space-out: without op.spaceOut a clear refusal; with an operation of the section 4.2 shape the plan calls it with the pups typed
 //   L5X7  Metric message text: every lane case and every error message in Metric has no token of the metric sweep's list (UA10)
+//   L5X8  describe on a larger catalogue: one row of every entry comes back with its own kind; view and well-data fields round trip;
+//         what the commands cannot say (sheet parts, surface equipment, revisions, assembly records, dismissed checks, a rock name that
+//         is not a rock key) is named in left
+//   L5X9  (app) describe round trip, the readers and complete with the real units layer, number format and import helpers, Metric + 1,5
 'use strict';
 
 const WP = 'WSB-L5';
@@ -83,6 +87,22 @@ function rich(S, L) {
   run(S.op.setOpenHole(M, { dia_in: 6, td_ft: 9500 }), 'open hole');
   return M;
 }
+
+// entries of the kind lane L2 adds (names with family words, a plug entry, a parenthesis, a hyphen)
+const EXTRA = {
+  packer_hyd: ['packers', 'Hydraulic-set packer', ['hydraulic-set packer', 'hydraulic packer'], 6, ['tubing']],
+  testpacker: ['welltest', 'Test packer', ['test packer'], 6, ['tubing']],
+  anchor: ['packers', 'Tubing anchor', ['tubing anchor', 'anchor'], 3, ['tubing']],
+  thanger: ['wellhead', 'Tubing hanger', ['tubing hanger'], 1, ['tubing']],
+  bridgeplug: ['plugs', 'Bridge plug', ['bridge plug', 'rbp'], 4, ['tubing']],
+  screen: ['sand', 'Sand screen', ['screen', 'sand screen'], 20, ['tubing']],
+  gauge: ['monitor', 'Downhole gauge (memory)', ['gauge', 'downhole gauge'], 4, ['tubing']],
+  tester: ['welltest', 'Tester valve', ['tester valve', 'tester'], 10, ['tubing']],
+  guns: ['perforating', 'Perforating guns', ['perforating guns', 'tcp guns', 'guns'], 30, ['tubing']],
+  lhanger: ['liner', 'Liner hanger', ['liner hanger'], 10, ['casing']],
+  floatcollar: ['casingacc', 'Float collar', ['float collar'], 2, ['casing']],
+};
+function enlarge(E) { Object.keys(EXTRA).forEach((k) => { const [cat, name, syn, len, roles] = EXTRA[k]; E.L.ENTRIES[k] = { key: k, cat, name, syn, sym: 'generic', len_ft: len, roles, fields: [] }; }); }
 
 // a seeded generator (mulberry32)
 function rng(seed) {
@@ -219,8 +239,16 @@ module.exports = [
       let a = check('', { metric: true }, 'empty'); assert.ok(a.length >= 5 && txt(a).indexOf('packer at ') !== -1, 'starters');
       a = check('pac', { metric: true }, 'pac'); assert.ok(txt(a).indexOf('packer at ') !== -1, 'packer: ' + JSON.stringify(txt(a)));
       a = check('land', { metric: true }, 'land'); assert.ok(txt(a).some((t) => /^landing nipple/.test(t)), 'landing nipple');
-      a = check('nipple 50 m above the p', { metric: true, model: B }, 'ref'); assert.ok(txt(a).indexOf('nipple 50 m above the packer ') !== -1 && txt(a).indexOf('nipple 50 m above the pbtd ') !== -1, 'references: ' + JSON.stringify(txt(a)));
+      a = check('nipple 50 m above the p', { metric: true, model: B }, 'ref'); assert.ok(txt(a).indexOf('nipple 50 m above the production packer ') !== -1 && txt(a).indexOf('nipple 50 m above the pbtd ') !== -1, 'references: ' + JSON.stringify(txt(a)));
       a = check('delete the sl', { metric: true, model: B }, 'delete'); assert.ok(txt(a).some((t) => /sleeve/.test(t)), 'a row of the model: ' + JSON.stringify(txt(a)));
+      // every row suggestion, finished into a command, acts on a row of its own kind
+      a = check('delete the ', { metric: true, model: B }, 'all rows'); assert.ok(a.filter((x) => x.kind === 'ref').length >= 5, 'one per tool kind');
+      a.filter((x) => x.kind === 'ref').forEach((x) => {
+        const R = plain(E.C.plan(freeze(plain(B)), x.text.trim(), { metric: true }));
+        assert.ok(R.ok && !R.ask, x.text + ': resolves (' + R.lines.map((l) => l.text).join(' | ') + ')');
+        const gone = B.strings[4].rows.filter((r) => r.kind !== 'tubing' && !R.M2.strings[4].rows.some((q) => q.id === r.id));      // pipe runs that merged are not counted
+        assert.ok(gone.length === 1 && E.C.parse('add ' + x.label + ' at 100 m', { metric: true }).cmds[0].args.key === gone[0].kind, x.text + ': the row it came from');
+      });
       a = check('sample ', { metric: true }, 'sample'); Object.keys(E.L.SAMPLES).forEach((k) => assert.ok(txt(a).indexOf('sample ' + k) !== -1, 'sample ' + k));
       a = check('template ', { metric: true }, 'template'); Object.keys(E.L.TEMPLATES).forEach((k) => assert.ok(txt(a).indexOf('template ' + k) !== -1, 'template ' + k));
       a = check('packer at 2500 m\npac', { metric: true }, 'second line'); assert.ok(txt(a).indexOf('packer at 2500 m\npacker at ') !== -1, 'the lines before stay');
@@ -267,6 +295,7 @@ module.exports = [
         if (R.M2) { assert.strictEqual(R.ok, true, what + ': a model only with ok'); applied++; const v = E.S.validate(R.M2); assert.ok(v.ok, what + ': a valid model: ' + JSON.stringify(v.errors).slice(0, 200)); }
         if (!P.ok) assert.ok(P.errors.length > 0 && P.errors.every((x) => typeof x.code === 'string' && typeof x.text === 'string'), what + ': errors with codes');
         R.lines.forEach((l) => assert.ok(typeof l.text === 'string' && l.text.length < 300 && !/[<>]/.test(l.text.replace(/"[^"]*"/g, '')), what + ': plain line'));
+        assert.ok(!R.lines.some((l) => /could not be run/.test(l.text)), what + ': no command threw inside plan (' + R.lines.map((l) => l.text).join(' | ') + ')');
         if (i % 5 === 0) {
           try { E.C.readTable(t, { metric: m }); E.C.readTops(t, { metric: m }); E.C.readJoints(t, { metric: m }); E.C.complete(t, { metric: m, model: M }); } catch (err) { assert.fail(what + ': a reader threw ' + (err && err.stack)); }
         }
@@ -300,7 +329,6 @@ module.exports = [
       R = P('set hole of the liner to 8-1/2"'); assert.ok(R.ok && R.M2.strings[3].hole_in === 8.5, 'the liner string');
       R = P('nipple 10 ft below the tubing anchor'); assert.ok(R.ok, 'the anchor row by its whole name');
       R = P('delete the anchor'); assert.ok(R.ok && !R.M2.strings[4].rows.some((r) => r.kind === 'anchor'), 'the anchor row');
-      R = P('select the tubing hanger'); assert.ok(R.ok || R.page === null || true, 'reads');
       R = P('packer 20 ft above the liner top'); assert.ok(R.ok, 'the liner top is a reference, not a row: ' + R.lines.map((l) => l.text).join(' | '));
       R = P('tubing to 7700 ft'); assert.ok(R.ok && near(bot(R, 's5'), 7700), 'tubing to');
       // "the hanger" is searched on the tubing first (the active string): its hanger is at the top, so 10 ft above it is out of the string
@@ -348,6 +376,69 @@ module.exports = [
       const E = ctx(true, false);
       E.C.HELP.forEach((h) => h.lines.forEach((l) => assert.ok(!UA10.test(ownWords(l)), 'HELP: ' + l)));
       E.C.EXAMPLES.forEach((l) => assert.ok(!UA10.test(ownWords(l)), 'EXAMPLES: ' + l));
+    },
+  },
+  {
+    name: 'L5X8 describe on a larger catalogue: every entry comes back with its own kind; view and well-data fields round trip; what commands cannot say is in left',
+    wp: WP, opts: false,
+    run(app, assert) {
+      [false, true].forEach((m) => [false, true].forEach((dc) => {
+        const E = engines({ metric: m, dc }); enlarge(E);
+        const S = E.S, what = (m ? 'metric' : 'imperial') + (dc ? ' 1,5' : '');
+        let M = S.blank();
+        const run = (x, w) => { assert.ok(x.ok, what + ' ' + w + ': ' + JSON.stringify(x.error)); M = x.M; return x; };
+        run(S.op.addString(M, { role: 'casing', kind: 'production', pipe: { kind: 'casing', od_in: 9.625, wt_ppf: 47, id_in: 8.681, jt_ft: 40 }, bot_ft: 12000 }), 'casing');
+        const t = run(S.op.addString(M, { role: 'tubing', kind: 'tubing', pipe: { kind: 'tubing', od_in: 3.5, wt_ppf: 9.3, id_in: 2.992, jt_ft: 31 }, bot_ft: 11000 }), 'tubing').sel[0];
+        const keys = Object.keys(E.L.ENTRIES).filter((k) => !E.L.ENTRIES[k].pipe);
+        keys.forEach((k, i) => run(S.op.placeAt(M, t, { kind: k }, 500 + i * 400, { mode: 'fit' }), k));
+        run(S.op.setRef(M, { water_ft: 400, offshore: true }), 'ref');
+        run(S.op.setView(M, { marks: false, rock: false, numbers: false, barriers: true }), 'view');
+        const s0 = M.strings[1], pk = s0.rows.filter((r) => r.kind === 'packer')[0];
+        run(S.op.updateRow(M, t, pk.id, { opts: { size_in: 7 }, pen: '2 x 1/4 in lines' }, { mode: 'fit' }), 'row fields');
+        M = freeze(plain(M));
+        const d = plain(E.C.describe(M, { metric: m }));
+        assert.deepStrictEqual(d.left, [], what + ': nothing left');
+        const R = plain(E.C.plan(freeze(plain(S.blank())), d.text, { metric: m }));
+        assert.ok(R.ok, what + ': rebuilds: ' + R.lines.filter((l) => l.kind === 'error').map((l) => l.text).join(' | '));
+        assert.deepStrictEqual(R.M2.strings[1].rows.map((r) => r.kind), M.strings[1].rows.map((r) => r.kind), what + ': every row with its own kind');
+        const out = []; diff(shape(S.normalize(plain(M)).M), shape(R.M2), '', out); assert.deepStrictEqual(out, [], what + ': the same model');
+        // what the commands cannot say: named in left, the rest still rebuilds
+        const X = plain(M);
+        X.sheet.parts.rock = false; X.surface = { kind: 'tree', size: '', rating_psi: null, note: '' }; X.revs = [{ rev: 'A', status: 'Issued', desc: 'first', by: 'AB', date: '2026-12-01', snap: null }];
+        X.asm = [{ id: 'a1' }]; X.ignore = ['LEN_NOMINAL:r5']; X.forms = [{ id: 'f9', name: 'Top B', top_ft: 9000, bot_ft: null, rock: 'sandstone' }];
+        const d2 = plain(E.C.describe(X, { metric: m })), L2 = d2.left.join(' | ');
+        ['parts shown on the drawing sheet', 'surface equipment', '1 issued revision', '1 assembly record', '1 dismissed check', 'comes back as the rock type'].forEach((w) => assert.ok(L2.indexOf(w) !== -1, what + ': left names ' + w + ' (' + L2 + ')'));
+        assert.ok(plain(E.C.plan(freeze(plain(S.blank())), d2.text, { metric: m })).ok, what + ': the rest rebuilds');
+      }));
+    },
+  },
+  {
+    name: 'L5X9 (app) describe round trip, the readers and complete with the real units layer, number format and import helpers, in Metric with the 1,5 option',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, U = W.WTS_units, C = W.WTS_schem_cmd, S = W.WTS_schem;
+      assert.ok(C && S && typeof C.describe === 'function', 'the L5 API is in the app build');
+      [['metric', true], ['metric', false], ['imperial', true], ['imperial', false]].forEach(([sys, dc]) => {
+        U.setSystem(sys); W.WTS_a11y.decimalComma(dc);
+        const m = sys === 'metric', what = sys + (dc ? ' 1,5' : '');
+        ['wellA', 'wellB'].forEach((k) => {
+          const M = plain(FX.FIX[k]), d = plain(C.describe(M, { metric: m }));
+          assert.ok(d.ok && d.left.length === 0, what + ' ' + k + ': described');
+          const R = plain(C.plan(plain(S.blank()), d.text, { metric: m }));
+          assert.ok(R.ok, what + ' ' + k + ': rebuilds: ' + R.lines.filter((l) => l.kind === 'error').map((l) => l.text).join(' | '));
+          const out = []; diff(shape(S.normalize(M).M), shape(R.M2), '', out); assert.deepStrictEqual(out, [], what + ' ' + k + ': same model');
+          if (m) d.lines.forEach((l) => assert.ok(!UA10.test(ownWords(l)), what + ': ' + l));
+        });
+        const T = plain(C.readTable(dc ? 'Item;Length (m)\nTubing;2400,5\nPacker;2,1' : 'Item\tLength (m)\nTubing\t2400.5\nPacker\t2.1', { metric: m }));
+        assert.ok(T.ok && near(T.rows[0].len_ft, 2400.5 / FT) && T.rows[1].kind === 'packer', what + ': readTable ' + JSON.stringify(T.issues));
+        const O = plain(C.readTops(dc ? 'Cap shale 2950,5 m\nExample sand 3040 m' : 'Cap shale 2950.5 m\nExample sand 3040 m', { metric: m }));
+        assert.ok(O.ok && near(O.tops[0].top_ft, 2950.5 / FT) && O.tops[1].name === 'Example sand', what + ': readTops ' + JSON.stringify(O.issues));
+        const J = plain(C.readJoints(dc ? '9,45; 9,52 m' : '9.45, 9.52 m', { metric: m }));
+        assert.ok(J.ok && J.count === 2 && near(J.lens_ft[0], 9.45 / FT), what + ': readJoints');
+        const A = plain(C.complete('pac', { metric: m })); assert.ok(A.some((x) => x.text === 'packer at '), what + ': complete');
+      });
+      U.setSystem('imperial'); W.WTS_a11y.decimalComma(false);
+      assert.strictEqual(app.consoleErrors().length, 0, 'no console error');
     },
   },
 ];
