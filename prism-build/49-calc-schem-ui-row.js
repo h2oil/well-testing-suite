@@ -111,14 +111,15 @@
         return h;
     }
     // the fit card: WTS_schem.fitAt's verdict and words, with the OD | drift | ID to scale
-    var VCOL = { passes: '--green', close: '--yellow', tooWide: '--red', outsideRange: '--red', noSize: '--text2' };
+    var VCOL = { passes: '--green', close: '--yellow', partial: '--yellow', tooWide: '--red', outsideRange: '--red', noSize: '--text2' };
+    function _hostName(M, id) { var s = M.strings.filter(function (q) { return q.id === id; })[0]; return s ? s.name : 'the tubing'; }
     function _fitHtml(a, I) {
         var S = _S(), F = a.fmt, x = typeof S.fitAt === 'function' ? S.fitAt(I.M, I.f.obj.id, a.ctx(), { fmt: F }) : null, c;
         if (!x || (!x.pass && !x.casing) || I.s.role === 'casing') return '';
         c = x.pass || x.casing;
-        var lim = _fin(c.id_in) ? c.id_in : (_fin(c.drift_in) ? c.drift_in : null), h = '<div class="wsb-r-fh">' + esc(c.open ? 'In the open hole' : 'Fit in the casing') + '<b style="color:var(' + (VCOL[x.verdict] || '--text2') + ')">' + (x.verdict === 'passes' ? '\u2713 ' : (x.verdict === 'close' ? '\u26a0 ' : (x.verdict === 'tooWide' || x.verdict === 'outsideRange' ? '\u2717 ' : ''))) + esc(x.words) + '</b></div>';
+        var lim = _fin(c.id_in) ? c.id_in : (_fin(c.drift_in) ? c.drift_in : null), h = '<div class="wsb-r-fh">' + esc(c.open ? 'In the open hole' : (x.host ? 'Fit in ' + _hostName(I.M, x.host) : 'Fit in the casing')) + '<b style="color:var(' + (VCOL[x.verdict] || '--text2') + ')">' + (x.verdict === 'passes' ? '\u2713 ' : (x.verdict === 'close' || x.verdict === 'partial' ? '\u26a0 ' : (x.verdict === 'tooWide' || x.verdict === 'outsideRange' ? '\u2717 ' : ''))) + esc(x.words) + '</b></div>';
         if (_fin(lim)) {
-            var W = 240, top = Math.max(lim, x.od_in || 0) * 1.06, k = (W / 2 - 4) / (top / 2), w = function (d) { return d / 2 * k; }, cx = W / 2, col = x.verdict === 'tooWide' ? '#f85149' : (x.verdict === 'close' ? '#d29922' : '#3fb950'), g = '';
+            var W = 240, top = Math.max(lim, x.od_in || 0) * 1.06, k = (W / 2 - 4) / (top / 2), w = function (d) { return d / 2 * k; }, cx = W / 2, col = x.verdict === 'tooWide' ? '#f85149' : (x.verdict === 'close' || x.verdict === 'partial' ? '#d29922' : '#3fb950'), g = '';
             g += '<rect x="' + (cx - w(lim)).toFixed(1) + '" y="5" width="' + (2 * w(lim)).toFixed(1) + '" height="22" fill="#151b23" stroke="#8f99a6" stroke-width="1.4"/>';
             if (_fin(x.od_in)) g += '<rect x="' + (cx - w(x.od_in)).toFixed(1) + '" y="9" width="' + (2 * w(x.od_in)).toFixed(1) + '" height="14" rx="1.5" fill="' + col + '" fill-opacity=".38" stroke="' + col + '"/>';
             if (_fin(c.drift_in)) g += '<path d="M' + (cx - w(c.drift_in)).toFixed(1) + ' 2V30M' + (cx + w(c.drift_in)).toFixed(1) + ' 2V30" stroke="#f2a93b" stroke-width="1.3" stroke-dasharray="3 2" fill="none"/>';

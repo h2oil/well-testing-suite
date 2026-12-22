@@ -169,7 +169,10 @@
         casing: [['Pipe', 'pipe', '', 'casing'], ['Shoe', 'add', 'shoe'], ['Collar', 'add', 'collar'], ['Centralizer', 'add', 'centralizer'], ['Hanger', 'add', 'changer'], ['Liner hanger', 'add', 'linerhanger'],
                  ['Stage collar', 'add', 'stagecollar'], ['Crossover', 'add', 'xover'], ['Assembly', 'asm']]
     };
-    function _group(s) { return !s ? 'tubing' : (s.role === 'casing' ? 'casing' : (s.kind === 'work' ? 'work' : 'tubing')); }
+    // for a string inside the tubing (plan section 19): what holds it and what ends it, never a production packer or a sleeve
+    QUICK.inner = [['Tubing', 'pipe', '', 'tubing'], ['Hang-off packer', 'add', 'hangpack'], ['Hang-off tool', 'add', 'hangslip'], ['Nipple', 'add', 'nipple'], ['Mule shoe', 'add', 'muleshoe'], ['Assembly', 'asm'], ['Template', 'tpl']];
+    QUICK.innerwork = [['Pipe', 'pipe', '', 'ct'], ['Check valve', 'add', 'checkv'], ['Disconnect', 'add', 'onoff'], ['Nozzle', 'add', 'nozzle'], ['Gauges', 'add', 'carrier'], ['Assembly', 'asm'], ['Template', 'tpl']];
+    function _group(s) { return !s ? 'tubing' : (s.role === 'casing' ? 'casing' : (s.in ? (s.kind === 'work' ? 'innerwork' : 'inner') : (s.kind === 'work' ? 'work' : 'tubing'))); }
     function _quickHtml(a) {
         var L = _L(), s = _active(a);
         return '<div class="wsb-l-q" role="group" aria-label="Quick add">' + QUICK[_group(s)].map(function (q) {
@@ -342,7 +345,14 @@
         h += '<div class="wsb-l-tpl">';
         var ok = [], no = [];
         L.templateKeys().forEach(function (k) {
-            var t = L.TEMPLATES[k], f = L.fits(k, M, { sid: s.id, bottom_ft: _fin(bot) ? bot : undefined });
+            var t = L.TEMPLATES[k], inT = !!(t.needs && t.needs.inTubing);
+            if (s.in && !inT && t.pipe !== 'ct') return;                    // inside the tubing: only what belongs in there
+            if (inT && !s.in) {                                             // a string of its own inside this one: the form asks where it hangs
+                var can = s.rows.length > 0 && s.kind !== 'work';
+                (can ? ok : no).push([t, '<div class="wsb-l-r"><button type="button" class="wsb-l-e' + (can ? '' : ' wsb-l-off') + '" data-act="libinner" data-v="' + esc(s.id) + '"' + (can ? '' : ' aria-disabled="true"') + '><span class="wsb-l-en">' + esc(t.name) + '\u2026<small>' + esc(can ? 'Adds a new string inside ' + s.name + '.' : 'It hangs inside a tubing: pick the tubing first.') + '</small></span></button></div>']);
+                return;
+            }
+            var f = L.fits(k, M, { sid: s.id, bottom_ft: _fin(bot) ? bot : undefined });
             var one = '<div class="wsb-l-r"><button type="button" class="wsb-l-e' + (f.ok ? '' : ' wsb-l-off') + '" data-act="libtpl" data-v="t:' + esc(k) + '"' + (f.ok && _fin(bot) ? '' : ' aria-disabled="true"') + '><span class="wsb-l-en">' + esc(t.name) + '<small>' + esc(f.ok ? t.desc : f.text) + '</small></span></button></div>';
             (f.ok ? ok : no).push([t, one]);
         });
@@ -634,6 +644,7 @@
         else if (name === 'libstart') _start(a);
         else if (name === 'liblinego') _lineGo(a, v);
         else if (name === 'libtpl') _tpl(a, v, false);
+        else if (name === 'libinner') { var own = String(_f('t_bot', '')).trim(), bt = own === '' ? null : _tplBottom(a, _active(a)); a.open('addstring', { inner: v, bot: _fin(bt) ? bt : null }); }
         else if (name === 'libtplgo') _tpl(a, v, true);
         else if (name === 'libtplno') { L0.ask = null; _paint(a, ['pane']); }
         else if (name === 'libsave') _save(a, v, false);
@@ -691,7 +702,7 @@
         }
         if (typeof ev.preventDefault === 'function') ev.preventDefault();
         var hit = a.mdAt(ev.clientX, ev.clientY), F = a.fmt, d = _doc(), c = d.getElementById('wsb_canvas'), box = d.getElementById('wsb_draw');
-        D.at = hit && hit.sid ? { sid: hit.sid, md: _snap(F, hit.md) } : null;
+        D.at = hit && hit.sid ? { sid: a.drag && a.drag.on ? a.drag.on(hit.sid, _snap(F, hit.md)) : hit.sid, md: _snap(F, hit.md) } : null;
         if (box && D.at) { var b = box.getBoundingClientRect(); if (ev.clientY > b.bottom - EDGE) box.scrollTop += 12; else if (ev.clientY < b.top + EDGE) box.scrollTop -= 12; }
         if (D.at) { var s = _str(a.M(), D.at.sid); if (a.M().view && a.M().view.mode === 'true') { if (a.drag) a.drag.over(ev.clientX, ev.clientY, ''); } else if (c) _ghostAt(ev.clientY - c.getBoundingClientRect().top, F.depth(D.at.md)); _chip(ev.clientX, ev.clientY, D.s.name + ' at ' + F.depth(D.at.md) + (s ? ' on ' + s.name : '')); }
         else { _clearGhost(); if (a.drag) a.drag.end(); _chip(ev.clientX, ev.clientY, D.s.name + ': drop it on the well'); }
