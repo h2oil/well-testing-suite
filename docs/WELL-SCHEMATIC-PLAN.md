@@ -777,6 +777,8 @@ Lanes L1, L2, L3a, L5 and TV run together on `wsb/int`. Decisions recorded here:
   below an end item or a shoe track as its own line, because rule 2 would add it above.
 - **Page**: the toolbar has a Simple | True switch (`view.mode`, one undo step). In the True view a row is not dragged and a press more than 24 px from the
   well has no depth. The report figure stays the simple drawing until the sheet option of P4.
+- **True view at a given width** keeps to that width on every sample at 358, 500 and 760 px (≤ 6 px over): names are cut first, never below the widest
+  second line; on a phone a depth range writes its unit once and a vertical well's bottom label is one depth. The whole box of a label takes the press.
 - **Lane L2's question on e5**: a short string whose latch reaches into the top of the dual packer is landed (`DUAL_LAND` is not raised).
 
 ## 18. Release 6.0 plan (2026-12-22)

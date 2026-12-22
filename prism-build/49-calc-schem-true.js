@@ -411,11 +411,13 @@
         // frame: header lines, axis columns, gutters. The gutters grow until every label fits (three passes at most)
         var chars = Math.max(20, Math.floor((W0 - 16) / (fs * 0.53)));
         var tickW = Math.ceil(String(F.fmt(F.dv(yMax, 'length'), 0, 0)).length * fs * 0.6) + 10, rockW = showRock ? (narrow ? 10 : 18) : 0, axX = tickW + 16, plotX = axX + rockW + 4;
-        var surfH = surf && surf.kind !== 'subsea' ? (narrow ? 48 : 58) : 18, GL = narrow ? (deviated ? 22 : 84) : (deviated ? 118 : 150), GR = narrow ? (deviated ? 40 : 150) : (deviated ? 70 : 190), GB = 16, GT = 0;
+        var surfH = surf && surf.kind !== 'subsea' ? (narrow && surf.kind === 'tree' ? 48 : 58) : 18, GL = narrow ? (deviated ? 22 : 84) : (deviated ? 118 : 150), GR = narrow ? (deviated ? 40 : 150) : (deviated ? 70 : 190), GB = 16, GT = 0;
         var capH = narrow ? 600 : _clamp(W0 * 0.86, 460, 780), Q = null, L = null, pass;
-        for (pass = 0; pass < 5; pass++) {
+        var cut = 0, GR0 = GR;                                               // cut: px taken off the longest names when the gutters pass the width asked for
+        for (pass = 0; pass < 9; pass++) {
             Q = _frame(); L = _labels(Q);
-            var more = 0;
+            var more = 0, past = zoom <= 1 ? Q.W - W0 : 0;
+            if (past > 0.5 && cut < 90 && pass < 7) { cut = Math.min(90, cut + past + 2); GR = Math.max(GR0 - 60, GR - past - 2); GL = Math.min(GL, W0 * 0.32); continue; }
             if (L.over.r > 1 && !(narrow && deviated)) { GR += Math.min(L.over.r + 2, W0 * 0.3); more = 1; }
             if (L.over.l > 1 && !(narrow && deviated)) { GL += Math.min(L.over.l + 2, W0 * 0.2); more = 1; }
             if (L.over.b > 1) { GB += L.over.b + 2; more = 1; }
@@ -474,7 +476,7 @@
         // ── labels ──
         function _labels(q) {
             var out = { list: [], more: 0, over: { l: 0, r: 0, b: 0 }, texts: [] }, two = line2 !== 'none', h1 = fs + 4, lab = [], cw = fs * 0.56, C = 4;
-            var gw = Math.ceil(q.W / C) + 2, gh = Math.ceil((q.H + 600) / C) + 2, grid = new Uint8Array(gw * gh), core = new Uint8Array(gw * gh), maxW = narrow ? Math.max(96, W0 * 0.36) : 230;
+            var gw = Math.ceil(q.W / C) + 2, gh = Math.ceil((q.H + 600) / C) + 2, grid = new Uint8Array(gw * gh), core = new Uint8Array(gw * gh), maxA = narrow ? Math.max(96, W0 * 0.36) : 230, maxW = Math.max(72, maxA - cut), w2 = null;
             var nr = gh, eR = new Float64Array(nr).fill(-1e9), eL = new Float64Array(nr).fill(1e9), nc = gw, eT = new Float64Array(nc).fill(1e9), eB = new Float64Array(nc).fill(-1e9);
             function cell(x0, y0, x1, y1, fn) { var a = Math.max(0, Math.floor(x0 / C)), b = Math.min(gw - 1, Math.floor(x1 / C)), c = Math.max(0, Math.floor(y0 / C)), d = Math.min(gh - 1, Math.floor(y1 / C)); for (var r = c; r <= d; r++) for (var s = a; s <= b; s++) if (fn(r * gw + s)) return true; return false; }
             function mark(x0, y0, x1, y1) { cell(x0, y0, x1, y1, function (c) { grid[c] = 1; return false; }); }
@@ -492,13 +494,17 @@
                 if (Math.abs(tab.ux[i]) > 0.34) flatB = Math.max(flatB, q.Y[i] + R);
             }
             function dTxt(md) { if (line2 === 'tvd') { var p = tab.pt(md); return F.depth(p.y) + ' TVD'; } return F.depth(md); }
-            function dRange(a, b) { return line2 === 'tvd' ? F.depth(tab.pt(a).y) + ' to ' + F.depth(tab.pt(b).y) + ' TVD' : F.depth(a) + ' to ' + F.depth(b); }
+            function dRange(a, b) { var tv = line2 === 'tvd', A = tv ? tab.pt(a).y : a, B = tv ? tab.pt(b).y : b;      // on a phone the unit is written once
+                function z(v) { return F.fmt(F.dv(v, 'length'), 0, 2); }
+                return (narrow ? z(A) + ' to ' + z(B) + ' ' + unit : F.depth(A) + ' to ' + F.depth(B)) + (tv ? ' TVD' : ''); }
             function add(x) {
                 var p = q.pt(x.md); x.px = p.x; x.py = p.y; x.ux = p.ux; x.uy = p.uy; x.flat = Math.abs(p.ux) > 0.34; x.dir = p.ux < 0 ? -1 : 1; x.r = x.r == null ? q.R(x.md) : x.r;
                 x.code = x.code || ''; x.full = x.text; x.anch = [x.md]; x.base = x.text; lab.push(x);
             }
             function measure(x) {
-                var mc = Math.max(8, Math.floor((maxW - (x.code ? (x.code.length + 1) * cw * 1.1 : 0)) / cw));
+                // names are cut no shorter than the widest second line (that would win nothing); the notes on the path keep their full room
+                if (w2 === null) { w2 = 0; lab.forEach(function (y) { if (y.side === 'tool') w2 = Math.max(w2, (y.text2 || '').length * cw * 0.94); }); }
+                var mc = Math.max(8, Math.floor(((x.type === 'annot' ? maxA : Math.min(maxA, Math.max(maxW, w2))) - (x.code ? (x.code.length + 1) * cw * 1.1 : 0)) / cw));
                 x.text = _fitText(x.full, mc); x.w = Math.max(x.text.length * cw + (x.code ? (x.code.length + 1) * cw * 1.12 : 0) + (x.tri ? fs + 2 : 0), (x.text2 || '').length * cw * 0.94) + 2; x.h = x.text2 ? 2 * fs + 5 : h1;
             }
             var diff = _isObj(o.diff) ? o.diff : {}, chg = {}; _arr(diff.added).concat(_arr(diff.changed)).forEach(function (id) { chg[String(id)] = 1; });
@@ -532,7 +538,7 @@
                 else if (g.kind === 'turn') add({ id: 'turn', type: 'annot', md: mid, text: 'Turn to azimuth ' + _azTxt(F, P.at(g.b).azi), text2: turn(), pr: 5, side: 'path' });
                 else if ((g.i0 + g.i1) / 2 >= 2) { zz = P.at(mid); add({ id: 'hold', type: 'annot', md: mid, text: 'Hold ' + F.fmt((g.i0 + g.i1) / 2, 1, 1) + DEG, text2: P.src === 'tvd' ? F.len(g.b - g.a) : 'azimuth ' + _azTxt(F, zz.azi), pr: 5, side: 'path' }); }
             });
-            if (any) add({ id: 'td', type: 'annot', md: bot, text: (I.openHole && Math.abs(I.openHole.td - bot) < EPS ? 'TD ' : 'Bottom ') + F.depth(bot) + ' MD', text2: F.depth(tab.y[nT - 1]) + ' TVD', pr: 6, side: 'path' });
+            if (any) add({ id: 'td', type: 'annot', md: bot, text: (I.openHole && Math.abs(I.openHole.td - bot) < EPS ? 'TD' : 'Bottom') + (narrow && P.src === 'vertical' ? '' : ' ' + F.depth(bot) + ' MD'), text2: narrow && P.src === 'vertical' ? F.depth(bot) : F.depth(tab.y[nT - 1]) + ' TVD', pr: 6, side: 'path' });
             lab.forEach(measure);
 
             var yTop = q.top + 3, noLeft = narrow && deviated;
@@ -950,7 +956,9 @@
             var a = x.type === 'annot' ? 'data-annot="' + _esc(x.id) + '"' : x.removed ? 'data-label-removed="' + _esc(x.id) + '"' : 'data-label-for="' + _esc(x.id) + '"', lead = '<path d="' + dOf(x.lead) + '" fill="none" stroke="' + (x.removed ? T.removed : isSel ? T.sel : T.dim) + '" stroke-width="0.7" stroke-opacity="0.75"' + (x.removed ? ' stroke-dasharray="2 2"' : '') + '/><circle cx="' + n(x.lead[0][0]) + '" cy="' + n(x.lead[0][1]) + '" r="1.3" fill="' + (x.type === 'annot' ? T.path : T.dim) + '"/>';
             if (x.anch.length > 1) { var sdB = x.s0, rB = x.r + 4 + 3 * brk[sdB]++; lead += '<path d="' + dOf(pts(x.anch[0], x.anch[x.anch.length - 1], sdB * rB)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.8"/>' + x.anch.map(function (m) { return local(m, 0, '<path d="M' + n2(sdB * rB) + ' 0H' + n2(sdB * (rB - 3)) + '" fill="none" stroke="' + T.dim + '" stroke-width="0.9"/>'); }).join(''); }
             if (x.tri) { var tcx = end ? x.lx - wM - fs * 0.7 : x.lx + fs * 0.5, tcy = y - fs * 0.32, ts = fs * 0.5, tc = x.removed ? T.removed : added[x.id] ? T.added : T.changed; tri = _poly([[tcx, tcy - ts], [tcx + ts, tcy + ts * 0.8], [tcx - ts, tcy + ts * 0.8]], T.bg, ' stroke="' + tc + '" stroke-width="1.1" data-rev="1"') + (rev ? _text(tcx, tcy + ts * 0.62, rev, tc, ' text-anchor="middle" font-size="7"') : ''); }
-            out.push('<g ' + a + '>' + (x.full !== x.text ? '<title>' + _esc(x.full) + '</title>' : '') + lead + tri + '<text x="' + n(x1) + '" y="' + n(y) + '" fill="' + col + '"' + (end ? ' text-anchor="end"' : '') + (x.type === 'annot' ? ' font-weight="600"' : '') + halo + '>' + (x.code ? '<tspan font-weight="700" fill="' + T.dim + '">' + _esc(x.code) + '</tspan><tspan dx="5">' + _esc(x.text) + '</tspan>' : _esc(x.text)) + '</text>' +
+            // the whole box of a label takes the press: between its letters lies a formation band, which would be picked instead
+            var press = x.type === 'annot' || x.removed || !x.box ? '' : _rect(x.box.x0, x.box.y0, x.box.x1 - x.box.x0, x.box.y1 - x.box.y0, T.bg, ' fill-opacity="0" pointer-events="all" data-press="1"');
+            out.push('<g ' + a + '>' + (x.full !== x.text ? '<title>' + _esc(x.full) + '</title>' : '') + lead + press + tri + '<text x="' + n(x1) + '" y="' + n(y) + '" fill="' + col + '"' + (end ? ' text-anchor="end"' : '') + (x.type === 'annot' ? ' font-weight="600"' : '') + halo + '>' + (x.code ? '<tspan font-weight="700" fill="' + T.dim + '">' + _esc(x.code) + '</tspan><tspan dx="5">' + _esc(x.text) + '</tspan>' : _esc(x.text)) + '</text>' +
                      (x.removed ? _line(end ? x.lx - wM : x1, y - fs * 0.3, end ? x.lx : x1 + wM, y - fs * 0.3, T.removed, 1) : '') + (x.text2 ? _text(x1, y + fs + 0.5, x.text2, x.removed ? T.removed : T.dim, (end ? ' text-anchor="end"' : '') + ' font-size="' + small + '"' + halo) : '') + '</g>');
         });
         out.push('</g>');

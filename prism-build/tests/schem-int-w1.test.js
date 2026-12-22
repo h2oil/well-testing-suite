@@ -143,6 +143,7 @@ module.exports = [
           assert.strictEqual(S.stats(M, c).checksOpen, 0); assert.strictEqual(!!M.survey, k === 'd4', what + ': survey');
           const a = E.D.svg(M, c, {}), t = E.D.trueView(M, c, {});
           balanced(assert, a.svg, what + ' simple'); balanced(assert, t.svg, what + ' true'); assert.deepStrictEqual(Object.keys(t), FX.SHAPE.trueView);
+          [358, 500, 760].forEach((w) => assert.ok(E.D.trueView(M, c, { width: w }).width <= w + 6, what + ': the True view keeps to ' + w + ' px'));
           assert.strictEqual(t.source, k === 'd4' ? 'path' : 'vertical', what); if (k !== 'd4') assert.ok(t.notes.some((x) => /No survey: drawn vertical/.test(x)), what + ': said');
           const d = plain(E.C.describe(M, { metric })), Q = plain(E.C.plan(freeze(plain(S.blank())), d.text, { metric }));
           assert.ok(Q.ok && !Q.ask, what + ': the description reads: ' + Q.lines.filter((l) => l.kind === 'error').map((l) => l.text).join(' | '));
