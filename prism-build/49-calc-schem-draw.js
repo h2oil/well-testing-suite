@@ -1347,7 +1347,7 @@
                 }
                 var code = l.code ? '<tspan font-weight="700" fill="' + (l.dim ? T.dim : T.dim) + '">' + _esc(l.code) + '</tspan><tspan dx="5">' + _esc(l.text) + '</tspan>' : _esc(l.text);
                 var main = '<text x="' + n(l.lx) + '" y="' + n(l.ly) + '" fill="' + col + '">' + code + '</text>';
-                var strike = l.removed ? _line(l.lx, l.ly - fs * 0.3, l.lx + Math.min(l.text.length * fs * 0.56, Q.labelsW - 14), l.ly - fs * 0.3, T.removed, 1) : '';
+                var strike = l.removed ? _line(l.lx, l.ly - fs * 0.3, l.lx + Math.min(l.text.length * fs * 0.5, Q.labelsW - 14), l.ly - fs * 0.3, T.removed, 1) : '';
                 out.push('<g' + (l.removed ? ' data-label-removed="' + _esc(l.id) + '"' : ' data-label-for="' + _esc(l.id) + '"') + '>' + (l.full && l.full !== l.text ? '<title>' + _esc(l.full) + '</title>' : '') + lead + tri + main + strike +
                          (l.text2 ? _text(l.lx, l.ly + fs + 1, l.text2, l.removed ? T.removed : T.dim, ' font-size="' + (fs - 1) + '"') : '') + '</g>');
             });

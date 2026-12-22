@@ -12,6 +12,9 @@
 //        a warning mark where a line passes a sealing row without a feed-through, a plain ring where one is entered
 //   L3B6 perforations by status, every plug kind, formation tops as faint lines across the well, open hole to TD
 //   L3B7 Metric: no imperial unit token in any text of a metric model; decimal comma: numbers in the comma format
+//   L3B9 the symbol contract: each symbol gets g = {cx, y0, y1, ro, ri, rc, rt, rb, pal, theme, sw, state, opts, uid} with the 13
+//        palette keys of the symbol set in explicit colours for both themes, the row's state, rt / rb only from an entered tool OD / ID,
+//        the caller's uid; a pipe run gets opts.joint (the joint pitch in px, collar ticks) only when a joint is at least 6 px tall
 //   L3B8 scales: 'true' is linear in depth; zoom 2 is about twice as tall as zoom 1; o.height bounds a fitted drawing; casing shoe
 //        labels are not repeated in the label column in mode 'tools'
 'use strict';
@@ -209,6 +212,45 @@ module.exports = [
       const E = load(true, true), s = draw('test', {}, E).svg, t = textsOf(s).join(' | ');
       assert.ok(/\d,\d{2} m/.test(t), 'decimal comma depths (' + t.slice(0, 120) + ')');
       assert.ok(!/\d\.\d{2} m/.test(t), 'no point-decimal depth in comma mode');
+    }
+  },
+  {
+    name: 'L3B9 the symbol contract: g keys, 13 palette colours per theme, state, rt / rb from entered sizes, uid; collar ticks (opts.joint) only on tall joints',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const KEYS = ['cx', 'y0', 'y1', 'ro', 'ri', 'rc', 'rt', 'rb', 'pal', 'theme', 'sw', 'state', 'opts', 'uid'];
+      const PAL = ['steel', 'steelEdge', 'tool', 'toolEdge', 'rubber', 'ring', 'slip', 'bore', 'ink', 'accent', 'line', 'hatch', 'warn'];
+      const seen = {};
+      ['paper', 'dark'].forEach((theme) => {
+        const E = load(false), D = E.D, keep = {};
+        ['packer', 'spm', 'pipe'].forEach((k) => { keep[k] = D.symbols[k]; D.symbols[k] = function (g) { (seen[theme + k] = seen[theme + k] || []).push(J(Object.assign({}, g, { pal: g.pal }))); return keep[k].call(this, g); }; });
+        const M = LX.model('gaslift');
+        M.strings.forEach((S) => S.rows.forEach((r) => { if (r.kind === 'packer') { r.od_in = 5.875; r.id_in = 2.875; } }));
+        D.svg(M, null, { theme, width: 760, fmt: E.F, uid: 'cu-' });
+        const pk = seen[theme + 'packer'][0], sp = seen[theme + 'spm'];
+        KEYS.forEach((k) => assert.ok(Object.prototype.hasOwnProperty.call(pk, k), theme + ': g.' + k));
+        PAL.forEach((k) => assert.ok(/^#[0-9a-f]{6}$/.test(pk.pal[k]), theme + ': pal.' + k + ' = ' + pk.pal[k]));
+        assert.strictEqual(pk.theme, theme, theme + ': g.theme');
+        assert.strictEqual(pk.uid, 'cu-', theme + ': g.uid');
+        assert.ok(pk.rt > pk.ro && pk.rb > 0 && pk.rb < pk.rt, theme + ': rt / rb from the entered OD / ID (' + pk.rt + ' / ' + pk.rb + ', ro ' + pk.ro + ')');
+        assert.ok(pk.y1 > pk.y0 && pk.rc >= pk.ro && pk.ri < pk.ro, theme + ': box and radii in order');
+        assert.ok(sp.every((g) => g.rt === null && g.rb === null), theme + ': no entered size, no rt / rb');
+        assert.deepStrictEqual(J(sp.map((g) => g.state)), ['dummy', 'dummy', 'live', 'live'], theme + ': g.state from row.state');
+        Object.keys(keep).forEach((k) => { D.symbols[k] = keep[k]; });
+      });
+      assert.notStrictEqual(seen.paperpacker[0].pal.steel + seen.paperpacker[0].pal.bore, seen.darkpacker[0].pal.steel + seen.darkpacker[0].pal.bore, 'the two themes differ');
+      // collar ticks: a 100-joint run at true scale and zoom 3 (≈ 6 px or more per joint) gets the joint pitch, the fitted page does not
+      const E = load(false), D = E.D, got = [], keep = D.symbols.pipe;
+      D.symbols.pipe = function (g) { got.push(g.opts && g.opts.joint ? g.opts.joint : 0); return keep.call(this, g); };
+      const S = { v: 1, strings: [{ id: 's1', role: 'tubing', kind: 'tubing', name: 'Tubing', top_ft: 0, pipe: { kind: 'tubing', od_in: 3.5, id_in: 2.992, wt_ppf: 9.3, jt_ft: 31 },
+        rows: [{ id: 'r1', kind: 'tubing', name: 'Tubing', len_ft: 310, jt_ft: 31, count: 10, od_in: 3.5, id_in: 2.992, wt_ppf: 9.3 }, { id: 'r2', kind: 'packer', name: 'Packer', len_ft: 6 }] }] };
+      D.svg(JSON.parse(JSON.stringify(S)), null, { width: 760, scale: 'true', zoom: 3, fmt: E.F });
+      const tall = got.slice(); got.length = 0;
+      S.strings[0].rows[0].len_ft = 31000; S.strings[0].rows[0].count = 1000;
+      D.svg(JSON.parse(JSON.stringify(S)), null, { width: 760, height: 500, fmt: E.F });
+      D.symbols.pipe = keep;
+      assert.ok(tall.some((j) => j >= 6), 'tall joints: collar ticks (' + tall + ')');
+      assert.ok(got.every((j) => j === 0), 'joints under 6 px: no ticks (' + got + ')');
     }
   },
   {
