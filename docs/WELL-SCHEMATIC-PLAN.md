@@ -306,7 +306,7 @@ EXAMPLES: [ phrases ]      HELP: [ { title, lines } ]
   to <depth>` · `open hole <size> to <depth>` · `td <depth>` · `cement top <depth> [on <string>]` ·
   `perforate|perfs <depth> to|- <depth> [<n> spf]` · `formation|top <name> at <depth> [to <depth>]` ·
   `bridge plug|cement plug|pbtd … at|from … to …` · `mark <name> at <depth>` · `line|cable|control line to <ref>` ·
-  `move <ref> to <depth>` · `move <ref> up|down [n]` · `delete|remove <ref>|rows a-b` · `duplicate <ref>` ·
+  `move <ref> to <depth>` · `move <ref> up|down <length> <unit> | <n> rows` · `[<size>] casing|liner shoe at <depth>` / `liner top at <depth>` (17.6) · `delete|remove <ref>|rows a-b` · `duplicate <ref>` ·
   `row <n>` / `select <ref>` · `set|change <field> [of <ref>] to <value>` (also `pressure 5000 psi`, `length 9.6 m`,
   `od 5.5 in`, `grade L80`, `name …`, `note …`) · `datum rkb 25 ft` · `space out to <depth>` · view words (`zoom in`,
   `whole well`, `labels off`, `tally`, `drawing`, `paper a3 landscape`) · `sample <name>` · `layout <name>` ·
@@ -798,7 +798,7 @@ Lanes P1 to P5 run together on `wsb/int`. Test file of the seams: `schem-int-w2.
 **Hidden, to be named in the release record (D12)**
 
 - `velocityTemplate` false: a string inside another string has no drawing (17.4).
-- `WTS_schem_shop.iosPics` false: the iPhone / iPad app shows the pictures of a record and does not offer to add one. It needs a camera-use text in the
+- `WTS_schem_shop.iosPics` false (**switched on in 17.6**): the iPhone / iPad app shows the pictures of a record and does not offer to add one. It needs a camera-use text in the
   app's Info.plist first (the file chooser offers the camera).
 - `SERIALS_IN_STRING` false (assembly records): the serial numbers of an assembly stay on its record and are not copied to the rows of the string, because the
   check `SERIAL_DUP` would count one part twice. The page says so.
@@ -822,26 +822,71 @@ Lanes P1 to P5 run together on `wsb/int`. Test file of the seams: `schem-int-w2.
 **Deviations and limits**
 
 - Not built (section 15 P2): protectors "ends only" and channel type per pipe run; a switch per row that hides its label.
-- A revision's snapshot does not hold the client and well details of Client & Well Info, though the sheet prints them: a later change there is not marked. Open
+- *(changed in 17.6, L-1)* A revision's snapshot does not hold the client and well details of Client & Well Info, though the sheet prints them: a later change there is not marked. Open
   question for the lead.
 - `rev.diff` does not compare the depth reference, open hole, reference depths, surface equipment, title block or dismissed checks; `WTS_schem_sheet.changes` adds them, and the
   sheet and the workbook use that.
 - Undo restores the whole stored text, so a release taken back by Undo is issued again as Rev A with another fingerprint; the journal keeps both entries.
-- Changing an item after a drift or a pressure test does not mark that result as out of date.
-- The model accepts a row of any positive length (a row of 3e8 ft was accepted); typed commands and assembly records stop at 60,000 ft.
+- *(changed in 17.6, L-5)* Changing an item after a drift or a pressure test does not mark that result as out of date.
+- *(changed in 17.6, L-6)* The model accepts a row of any positive length (a row of 3e8 ft was accepted); typed commands and assembly records stop at 60,000 ft.
 - The PDF holds one picture per sheet: its text cannot be searched. *Print* gives vector lines.
 - The sheets are rebuilt on every change while the Sheet view is open (about 0.8 s for example D-4 with both views on A3, up to 3.7 s for a survey of 2,000 rows).
 - A text still being typed in a field is dropped when another schematic takes the place of the one shown (load, project, well switch, an outside write): it is
   never stored on a row of the new one with the same id.
-- A value refused in the row panel can still disappear without a word when the press that leaves the field changes the same row (read in the code, not tested).
+- *(changed in 17.6, L-3)* A value refused in the row panel can still disappear without a word when the press that leaves the field changes the same row (read in the code, not tested).
 - The survey and start dialogs drop their unfinished drafts on a unit switch (kept as built).
-- A project saved in the first moments after start, before the picture store has loaded, lists its pictures as missing.
+- *(changed in 17.6, L-4)* A project saved in the first moments after start, before the picture store has loaded, lists its pictures as missing.
 - Without IndexedDB, pictures last only while the page is open; the view says so.
 
 **Checked in the test harness only**: tally paste in fill and insert-below mode, joint lists, formation split and merge. **At 1440 px only**: pictures, the print sheet and workbook of a record,
 sending to Well Performance.
 
 **Not run**: cloud save with pictures, WebKit, a real iPhone or iPad (share sheet, picture copy, pinch), opening the workbooks in more than one spreadsheet program, the full test suite, the GUI sweep.
+
+### 17.6 Review record (2026-12-22)
+
+Every finding below was reproduced first, then fixed at its cause. Tests: `schem-review.test.js` (RW1 to RW18), `schem-p2-row` PR11, `schem-p5-page` SU2 / SU7,
+`ios-native`. The fixture `_schem-shapes.js` (`schem-6`) is unchanged.
+
+| Finding | What was wrong | What it does now | Test |
+|---|---|---|---|
+| words-01, -08 | "9-5/8 casing shoe at 2650 m" did not move the shoe | The end of a casing string: "SIZE casing / liner shoe at D", "liner top at D", "move the liner top to / up / down". No size and no liner is a question. "add float shoe" is still the item | RW1 |
+| words-02 | An item went on whatever string was active | The string is chosen by the roles of the catalogue item: the current one, else the only one that fits, else a question; none is an error. "on STRING" is obeyed | RW2 |
+| words-03 | A cement top went to a string that does not reach that depth | The current casing only when the depth lies in it, else the string that covers it; a top outside a named string is refused | RW2 |
+| words-04 | "move the packer up 20" moved 20 rows | A bare number after a name is a question ("20 m or 20 rows?"); "row 5 up 2" keeps rows and refuses past the end; the preview gives the old and the new depth | RW3 |
+| words-05, -09, -11 | Common string phrases were not read or used mixed units | From and to share one unit; size first or last, csg / tbg, "set at", "D1-D2", "8-1/2 hole to D"; strings found by size and kind; a hint for drill pipe | RW4, RW6 |
+| words-06 | With the decimal comma, "2.500" was read as a length | "2.500" and "2550,2560" are questions; the described text can be read back | RW5 |
+| words-07 | "name the packer X" was not read | "rename REF to NAME", "name REF to NAME"; without "to" the message gives the phrase that works | RW6 |
+| words-10, -12 | "3 joints of 9.6 m" and joints without a size | "of 9.6 m" and "length 9.6 m" are joint lengths; joints without a size take the pipe beside them and say its size | RW7 |
+| desktop-01 | The size in a pasted tool name became the OD | It is the nominal size; the OD stays blank and the row says so | RW8 |
+| engine-1 | A replaced run of pipe was missing from the changes | Only added or removed tools explain a changed pipe depth | RW9 |
+| engine-2 | Sheet, checks and tables used two different casing sizes | One reader, `WTS_schem.mainPipe(s)`; `s.pipe` follows the rows | RW10 |
+| engine-3 | A formation inside another cut off its lower part | The outer one goes on below it as a third interval, with a note | RW11 |
+| system-1 | Depths outside the strings were not in the results, reports or fingerprint | Result box "Depths in the well" (`#wsb_depths`) | RW16 |
+| desktop-02 | Shoes, liner tops and cement tops close together were drawn on one line | 16 px between them in a drawing of limited height; the labels keep the true depths | RW15 |
+| desktop-03, -04, phone-01 to -04 | The drawing started low, the tally hid its depths, the toolbar covered low windows, menus and library opened out of sight, double scroll in the app | See the measures below | RW18, browser |
+
+**Decisions of the lead**
+
+- **L-1** A revision keeps the client and well details (`rev.client`; a picture as its fingerprint only). A later change shows in the change list as type `client` (RW12).
+- **L-2** `Info.plist` has a camera text and `WTS_schem_shop.iosPics` is true: the iPhone / iPad app offers to add pictures. Not run on a device.
+- **L-3** A refused value of the row panel always says why, also when the press that leaves the field changes the row (PR11).
+- **L-4** Project save waits until the project store has loaded. File 29 (Round 6) has a new hook: a project module may give `busy()`; `payload()` answers
+  `STORE_LOADING` while a module is busy (RW14). **Round 6 has to be rebuilt too.**
+- **L-5** A drift or pressure test is marked "entered before the last change" (`stale: true`, note `RESULT_OLD`) after a change of an item. It is cleared by a new entry or
+  by *It still holds*. Filling a blank serial number or using the measured lengths does not mark it (RW13).
+- **L-6** A row longer than 60,000 ft is refused; a stored one is cut with a repair entry (RW11).
+- **L-7** Depth fields show at most two decimals (`WTS_schem_fmt.cellDepth`); the stored value is kept until the field is edited. The survey text keeps all digits (RW17).
+- **L-8** Page layout, top of the drawing in px before and after: 1440 x 900 623 / 410; 1280 x 800 661 / 435 (example D-4 694 / 450); 1000 x 768 824 / 530; 844 x 390 925 / 517, the
+  toolbar no longer sticks in a window 520 px high or lower; iPad 820 x 1180 1277 / 871; 390 x 844 unchanged (491). The width of the tally in sight at 1440: 562 / 819, with top and bottom
+  before the joints. The hints and the actions are all still there: the examples open below the command line while it has the focus, view fields moved below the drawing.
+- **L-9** `SERIALS_IN_STRING` stays hidden (D12): copying the serial numbers would make the check `SERIAL_DUP` count one part twice.
+
+**Pins changed**: `schem-cmd` CM8 (a casing string no longer takes a nipple), `schem-page` SP3 (one more result box), SP14 (two decimals), SP15 (media query), `schem-p5-page` SU2 and SU7,
+`schem-p1-side` PS8 (two decimals), `ios-native` (camera text).
+
+**Limits that stay**: `velocityTemplate` hidden (17.4). A formation with no bottom is not taken up again below one inside it. An iPhone on its side leaves about 76 px of page below the
+header of the app itself; the full-screen button is always in the toolbar for that. The help guide of this page was not changed. Not run: WebKit, a real iPhone or iPad.
 
 ## 18. Release 6.0 plan (2026-12-22)
 
