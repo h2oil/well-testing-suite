@@ -88,9 +88,13 @@
 // Added at wave 1 by lane L1 (plan section 17.2):
 //   D-v  (17.2 (9)) Rule 2 keeps the string's end assembly last: the end items at the end of the string (the drawing module's symbol info
 //        end:'bot' for the entry's symbol; without that info a fixed list: guide, shoe and bull plug symbols, a mule shoe, a float shoe on
-//        casing — not a float collar, which sits above the shoe track) stay below; D-b applies to the last row above them, the item goes in
-//        after it, and the end items move down with the new bottom (PUSHED names them). A depth on or inside the end items is rule 5 / 6 as
-//        before (PL-107, PL-108). PL-05 changed; PL-101 … PL-108 and bases P15 … P18 added.
+//        casing) stay below; D-b applies to the last row above them, the item goes in after it, and the end items move down with the new
+//        bottom (PUSHED names them). A depth on or inside the end items is rule 5 / 6 as before (PL-107, PL-108). PL-05 changed; PL-101 …
+//        PL-108 and bases P15 … P18 added. Corrected at the wave-1 review (L1-V1; plan 17.2 (9) "float equipment on casing"): on a casing
+//        string the end assembly is the whole shoe track — from the uppermost float equipment row (catalogue floatEq; without the flag the
+//        collar symbol or the float / landing collar words) when only float equipment, end items and pipe runs lie below it; the float
+//        collar itself stays no END_NOT_LAST end item (kindInfo.endItem false). setBottom lengthens or shortens the last free run ABOVE
+//        the end assembly (a new run goes in directly above it). Cases L1.SHOETRACK.
 //   D-w  (schem-4) The wave-1 contract of 49-calc-schem-checks.js and the model's wave-1 additions is key L1: two note codes (PERF_LEFT:
 //        removeString names the perforation intervals its casing held, ids = perforation ids; IMPORTED: wp.importFrom says what it read,
 //        ids = the strings it made — kept out of CODES.opNotes, whose list the wave-0 test pins), the further functions and ops, the check /
@@ -98,6 +102,8 @@
 //        of the two fixed wells by hand. Capacities are written as terms of WTS_tubulars.capacity(id) × length and
 //        annularCapacity(casing ID, OD) × length (the test evaluates them; never a copy of the constant); lengths in the well's unit.
 //        EXPECT.stats keeps the wave-0 six with checksOpen null: the model file alone, without the checks file.
+//   D-x  (schem-4, wave-1 review L1-V4) A third L1 note code KIND_SET: applyTemplate makes a tubing string the template's kind when the
+//        template is for a work string and the string is production tubing (or the other way round; long / short stay), ids = [the string].
 'use strict';
 module.exports = Object.freeze({
   VERSION: 'schem-4',
@@ -799,8 +805,34 @@ module.exports = Object.freeze({
 
   // ── wave 1, lane L1 (plan sections 4.2, 14 and 17.2; header D-w) ──
   L1: {
-    opNotes: ['PERF_LEFT', 'IMPORTED'],
-    noteKeys: { PERF_LEFT: ['ids'], IMPORTED: ['ids'] },
+    opNotes: ['PERF_LEFT', 'IMPORTED', 'KIND_SET'],
+    noteKeys: { PERF_LEFT: ['ids'], IMPORTED: ['ids'], KIND_SET: ['ids'] },
+    // rule 2 and setBottom on a casing shoe track (header D-v as corrected; written by hand before the code). A case runs on a one-string
+    // casing model (role casing, id 's1', rows 'r2', 'r3', … in order, pipe PIPE); rows [kind, len_ft]; 'collar' = a float collar. Expected
+    // rows are the whole string; pushed = 0-based indexes into the expected rows: the union of the PUSHED notes' ids.
+    SHOETRACK: {
+      PIPE: { kind: 'casing', od_in: 9.625, id_in: 8.681, wt_ppf: 47, grade: 'L80', conn: '', jt_ft: 40 },
+      BASE: {
+        T1: [['casing', 5000], ['collar', 2], ['casing', 80], ['shoe', 2]],                                   // shoe track of 84 ft; bottom 5084
+        T2: [['casing', 5000], ['sleeve', 5], ['casing', 80], ['shoe', 2]],                                   // no float equipment; bottom 5087
+        T3: [['casing', 5000], ['collar', 2], ['casing', 80]],                                                // a float collar, no shoe; bottom 5082
+        T4: [['casing', 5000], ['collar', 2], ['casing', 40], ['collar', 2], ['casing', 40], ['shoe', 2]]      // two collars; bottom 5086
+      },
+      CASES: [
+        { id: 'ST-1', base: 'T1', op: 'placeAt', item: { kind: 'sleeve', len_ft: 5 }, md: 6000, mode: 'fit',          // 5000 + (6000 − 5000); the track 5005 → 6089
+          rows: [['casing', 6000], ['sleeve', 5], ['collar', 2], ['casing', 80], ['shoe', 2]], bot: 6089, notes: ['EXTENDED', 'PUSHED'], pushed: [2, 3, 4] },
+        { id: 'ST-2', base: 'T1', op: 'setBottom', md: 6000,                                                             // 5000 + (6000 − 5084)
+          rows: [['casing', 5916], ['collar', 2], ['casing', 80], ['shoe', 2]], bot: 6000, notes: ['PUSHED'], pushed: [1, 2, 3] },
+        { id: 'ST-3', base: 'T1', op: 'setBottom', md: 5050,                                                             // 5000 − 34: the track joint keeps 80
+          rows: [['casing', 4966], ['collar', 2], ['casing', 80], ['shoe', 2]], bot: 5050, notes: ['PUSHED'], pushed: [1, 2, 3] },
+        { id: 'ST-4', base: 'T2', op: 'placeAt', item: { kind: 'sleeve', len_ft: 5 }, md: 6000, mode: 'fit',          // D-b as before: 80 + (6000 − 5085)
+          rows: [['casing', 5000], ['sleeve', 5], ['casing', 995], ['sleeve', 5], ['shoe', 2]], bot: 6007, notes: ['EXTENDED', 'PUSHED'], pushed: [4] },
+        { id: 'ST-5', base: 'T3', op: 'placeAt', item: { kind: 'sleeve', len_ft: 5 }, md: 6000, mode: 'fit',
+          rows: [['casing', 6000], ['sleeve', 5], ['collar', 2], ['casing', 80]], bot: 6087, notes: ['EXTENDED', 'PUSHED'], pushed: [2, 3] },
+        { id: 'ST-6', base: 'T4', op: 'placeAt', item: { kind: 'sleeve', len_ft: 5 }, md: 5500, mode: 'push',         // from the upper collar
+          rows: [['casing', 5500], ['sleeve', 5], ['collar', 2], ['casing', 40], ['collar', 2], ['casing', 40], ['shoe', 2]], bot: 5591, notes: ['EXTENDED', 'PUSHED'], pushed: [2, 3, 4, 5, 6] }
+      ]
+    },
     fn: ['kindInfo', 'perfNames', 'totals', 'fitAt', 'ignoreCheck'],          // WTS_schem functions beyond the API table
     ops: ['spaceOut', 'setSurface'],                                            // WTS_schem.op, added by the checks file (spaceOut is also API w1)
     revFn: ['next', 'issue', 'diff', 'restore', 'journal'], wpFn: ['importFrom', 'exportTo'],

@@ -32,7 +32,7 @@ const FILE = '_schem-shapes.js';
 // wave 1, lane L1 (plan section 17.2 (9)): rule 2 keeps the end assembly last — PL-05 changed, PL-101 … PL-108 and bases P15 … P18, header D-v
 // wave 1, lane L1 (plan sections 4.2 and 14): schem-3 → schem-4 — key L1 (the checks file's contract, two note codes PERF_LEFT / IMPORTED,
 // the statistics and checks of the fixed wells by hand), header D-w, D-v wording (a float shoe, not a float collar)
-const PIN = { version: 'schem-4', sha256: 'c51e712b3f1f2d3466c5da8179d5c118cf18f8fd26fa2c3f5bbd6c3f8c216a81' };
+const PIN = { version: 'schem-4', sha256: '07f21d258fed8520e18f5491ed88b04e03080699fe356738b8ec42423d514594' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;

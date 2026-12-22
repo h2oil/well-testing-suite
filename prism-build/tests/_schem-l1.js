@@ -155,7 +155,13 @@ const SCEN = [
     open: [], none: ['DUAL_STAGGER', 'DUAL_LAND', 'DUAL_FIT', 'HANGER_NOT_TOP'] },
   { id: 'SC15', what: 'a work string carries a hanger part-way down (a landing string): not a hanger out of place',
     strings: [CAS95, { id: 's3', role: 'tubing', kind: 'work', name: 'Work string', top: 0, pipe: 't278', rows: [['r4', 'pipe', 1000], ['r5', 'hanger_tbg', 1], ['r6', 'pipe', 2000]] }],
-    open: [], none: ['HANGER_NOT_TOP'] }
+    open: [], none: ['HANGER_NOT_TOP'] },
+  { id: 'SC16', what: 'a slotted liner run to TD in the open hole below the production casing shoe: the open hole starts at the solid casing shoe (review L1-V3)',
+    strings: [{ id: 's1', role: 'casing', kind: 'production', name: 'Production casing', top: 0, pipe: 'c95', rows: [['r2', 'pipe', 5000]] },
+      { id: 's3', role: 'casing', kind: 'slotted', name: 'Slotted liner', top: 4900, pipe: 'l7', rows: [['r4', 'pipe', 1100]] }],
+    more: { openHole: { dia_in: 8.5, td_ft: 6000 } },
+    // the liner laps 100 ft inside the casing (a note); the open hole (5,000 → 6,000 ft) ends at the slotted liner's bottom, not inside casing
+    open: [], notes: ['LINER_LAP:s3'], none: ['OPENHOLE_IN_CASING'] }
 ];
 
 // fit verdicts (plan section 14, D8) of SC2's packer at other ODs in 9-5/8 in 47 lb/ft casing (ID 8.681 in, drift 8.525 in); opts = the

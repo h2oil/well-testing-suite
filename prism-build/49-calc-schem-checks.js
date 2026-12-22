@@ -133,8 +133,11 @@
             var cur = _bore(x.s.pipe || {}, null);
             x.rows.forEach(function (y) { if (y.info.pipe) cur = _bore(x.s.pipe || {}, y.r); P.seg.push({ sid: x.s.id, name: x.s.name, top: y.top, bot: y.bot, od: cur.od, id: cur.id, drift: cur.drift }); });
         });
+        // the open hole starts at the deepest shoe of a solid casing string: a slotted liner run to TD hangs in the open hole (review L1-V3)
+        P.solidShoe = null;
+        P.cas.forEach(function (x) { if (x.s.kind !== 'slotted' && x.rows.length && (P.solidShoe === null || x.bot > P.solidShoe)) P.solidShoe = x.bot; });
         if (_isObj(M.openHole) && _fin(M.openHole.td_ft)) {
-            var t0 = _fin(P.shoe) ? P.shoe : 0;
+            var t0 = _fin(P.solidShoe) ? P.solidShoe : 0;
             if (M.openHole.td_ft > t0 + EPS) P.open = { top: t0, bot: M.openHole.td_ft, dia: _fin(M.openHole.dia_in) ? M.openHole.dia_in : null };
         }
         return P;
@@ -397,8 +400,8 @@
             }
         });
         // OPENHOLE_IN_CASING: the open hole ends at or above the deepest shoe
-        if (_isObj(M.openHole) && _fin(M.openHole.td_ft) && _fin(P.shoe) && M.openHole.td_ft <= P.shoe + EPS)
-            add('OPENHOLE_IN_CASING', { keys: [], rows: [], text: 'The open hole ends at ' + _dep(F, M.openHole.td_ft) + ', not below the deepest casing shoe (' + _dep(F, P.shoe) + ').' });
+        if (_isObj(M.openHole) && _fin(M.openHole.td_ft) && _fin(P.solidShoe) && M.openHole.td_ft <= P.solidShoe + EPS)
+            add('OPENHOLE_IN_CASING', { keys: [], rows: [], text: 'The open hole ends at ' + _dep(F, M.openHole.td_ft) + ', not below the deepest casing shoe (' + _dep(F, P.solidShoe) + ').' });
         // perforations
         (Array.isArray(M.perfs) ? M.perfs : []).forEach(function (p) {
             if (!p) return;

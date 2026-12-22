@@ -8,13 +8,16 @@
 //   OP2  insertAssembly: one result, one group tag, the rows in order, placeholder lengths said; group / ungroup
 //   OP3  applyLayout and applyTemplate with the catalogue's function form (a layout build(o), a template plan(M, sid, o) with lines): the
 //        strings and rows as given, a 30 in conductor keeps its OD and a blank bore, a slotted liner of its own pipe kind, the template's
-//        lines to its tools, refusals passed through (TOO_SHORT → BAD_LEN); a pipe run of another kind takes nothing of the string's pipe
+//        lines to its tools, refusals passed through (TOO_SHORT → BAD_LEN); a pipe run of another kind takes nothing of the string's pipe;
+//        the template's string kind adopted with a KIND_SET note (review L1-V4)
 //   OP4  wp.exportTo / wp.importFrom through the real well model: A-1's five intervals as the model's cleaner keeps them, a round trip with
 //        the same depths and sizes, the perforations and datum; the Well Performance fixtures oilWell / gasWell (casing listed from the tubing
 //        shoe = casing from the surface, a tapered tubing string); LOCKED while the model holds integrity ratings, the 10-row limit
 //   OP5  ctxFromSurvey through WTS_wellbore.surveyMC: a 90° build over 1,000 ft by hand, [md, tvd] rows, no survey (vertical); depths(M, ctx)
 //   OP6  speed on a 300-row string: depths under 1 ms, every operation under 5 ms (medians; the fail lines are twice the plan's budgets so a
 //        loaded runner does not flake); checks and stats measured
+//   OP7  rule 2 and setBottom on a casing shoe track (fixture L1.SHOETRACK, by hand): the float collar, shoe-track joints and shoe stay last
+//        and move with the bottom; the kind-word fallback, a floatEq entry and a floatEq:false entry (review L1-V1)
 'use strict';
 
 const WP = 'WSB-L1';
@@ -173,6 +176,24 @@ module.exports = [
       r = op.applyTemplate(T, 's5', 'rowsOnly', { bottom_ft: 5000 }); assert.ok(r.ok); assert.strictEqual(plain(S.depths(r.M)).byString.s5.bot, 5000);
       L.TEMPLATES.bad = { key: 'bad', role: 'tubing', plan() { throw new Error('boom'); } };
       assert.strictEqual(op.applyTemplate(T, 's5', 'bad', { bottom_ft: 5000 }).error.code, 'BAD_KIND');
+      // the template's string kind (review L1-V4): a work-string template on production tubing makes it a work string, said (KIND_SET);
+      // a production template on a work string makes it tubing; a long string stays long; casing kinds are never touched
+      L.TEMPLATES.wk = { key: 'wk', name: 'Landing string', role: 'tubing', kind: 'work', rows(M, sid, o) { return [{ kind: 'tubing', len_ft: o.bottom_ft - 2 }, { kind: 'guide', len_ft: 2 }]; } };
+      L.TEMPLATES.pr = { key: 'pr', name: 'Production', role: 'tubing', kind: 'tubing', rows(M, sid, o) { return [{ kind: 'tubing', len_ft: o.bottom_ft - 2 }, { kind: 'guide', len_ft: 2 }]; } };
+      const kindOf = (res) => plain(res.M).strings.filter((x) => x.id === 's5')[0].kind;
+      assert.strictEqual(plain(T).strings.filter((x) => x.id === 's5')[0].kind, 'tubing');
+      r = op.applyTemplate(T, 's5', 'wk', { bottom_ft: 5000 });
+      assert.ok(r.ok); assert.strictEqual(kindOf(r), 'work'); assert.ok(X.opNotes.includes('KIND_SET'));
+      const ks = plain(r.notes).filter((n) => n.code === 'KIND_SET');
+      assert.strictEqual(ks.length, 1); assert.deepStrictEqual(Object.keys(ks[0]), ['code', 'text'].concat(X.noteKeys.KIND_SET)); assert.deepStrictEqual(ks[0].ids, ['s5']);
+      assert.ok(/Work string/.test(ks[0].text) && /Landing string/.test(ks[0].text) && ks[0].text.length < 300, ks[0].text);
+      assert.deepStrictEqual(plain(S.normalize(plain(r.M)).fixes), [], 'the result stays normal');
+      const Wk = freeze(plain(r.M));
+      r = op.applyTemplate(Wk, 's5', 'wk', { bottom_ft: 5000 }); assert.ok(r.ok && !codes(r.notes).includes('KIND_SET'), 'already a work string');
+      r = op.applyTemplate(Wk, 's5', 'pr', { bottom_ft: 5000 }); assert.strictEqual(kindOf(r), 'tubing'); assert.ok(codes(r.notes).includes('KIND_SET'));
+      const Lg = plain(T); Lg.strings.filter((x) => x.id === 's5')[0].kind = 'long';
+      r = op.applyTemplate(freeze(Lg), 's5', 'pr', { bottom_ft: 5000 }); assert.strictEqual(kindOf(r), 'long', 'a long string stays long'); assert.ok(!codes(r.notes).includes('KIND_SET'));
+      r = op.applyTemplate(freeze(Lg), 's5', 'wk', { bottom_ft: 5000 }); assert.strictEqual(kindOf(r), 'work');
     },
   },
   {
@@ -249,6 +270,59 @@ module.exports = [
       // the context feeds depths(): TVD of every row
       const D = plain(S.depths(plain(FX.FIX.wellA), c)).byString.s5.rows;
       near(assert, D[0].tvdTop, 0, 'surface'); near(assert, D[0].tvdBot, 310, 'vertical row');
+    },
+  },
+  {
+    name: 'OP7 rule 2 and setBottom on a casing shoe track (plan 17.2 (9), D-v as corrected): the float collar, the shoe-track joints and the shoe stay last; with and without the catalogue flag floatEq',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const ST = X.SHOETRACK, NAMES = { casing: 'Casing', collar: 'Float collar', shoe: 'Float shoe', sleeve: 'Sliding sleeve' };
+      const model = (S, base) => {
+        const M = plain(S.blank()); let n = 2;
+        const rows = ST.BASE[base].map(([kind, len]) => {
+          const r = { id: 'r' + (n++), kind, name: NAMES[kind], len_ft: len };
+          if (kind === 'casing') Object.assign(r, { od_in: ST.PIPE.od_in, id_in: ST.PIPE.id_in, wt_ppf: ST.PIPE.wt_ppf, grade: ST.PIPE.grade, jt_ft: ST.PIPE.jt_ft, count: Math.max(1, Math.round(len / ST.PIPE.jt_ft)) });
+          return r;
+        });
+        M.strings.push({ id: 's1', role: 'casing', kind: 'production', name: 'Production casing', top_ft: 0, pipe: Object.assign({}, ST.PIPE), hole_in: null, toc_ft: null, rows });
+        M.next = n; return M;
+      };
+      const run = (S, c) => {
+        const M = freeze(model(S, c.base));
+        assert.deepStrictEqual(plain(S.normalize(M).fixes), [], c.base + ' is a normal model');
+        return c.op === 'placeAt' ? S.op.placeAt(M, 's1', c.item, c.md, { mode: c.mode }) : S.op.setBottom(M, 's1', c.md);
+      };
+      const check = (S, c, w) => {
+        const r = run(S, c); assert.ok(r.ok, w + ': ' + JSON.stringify(r.error));
+        const s = plain(r.M).strings[0];
+        assert.deepStrictEqual(s.rows.map((x) => [x.kind, x.len_ft]), c.rows, w + ' rows');
+        assert.strictEqual(plain(S.depths(r.M)).byString.s1.bot, c.bot, w + ' bottom');
+        assert.deepStrictEqual(codes(r.notes), c.notes.slice().sort(), w + ' notes');
+        const pushed = [].concat(...plain(r.notes).filter((n) => n.code === 'PUSHED').map((n) => n.ids)).sort();
+        assert.deepStrictEqual(pushed, c.pushed.map((i) => s.rows[i].id).sort(), w + ' PUSHED names the shoe track');
+        return r;
+      };
+      // 1 the wave-0 catalogue: no collar entry, the float collar is known by its kind word (fallback)
+      let E = L1.load(), S = E.S;
+      assert.strictEqual(E.L.entry('collar'), null, 'no collar entry in this catalogue');
+      assert.strictEqual(S.kindInfo('collar', 'casing').endItem, false, 'a float collar is no END_NOT_LAST end item');
+      assert.ok(ST.CASES.length >= 6);
+      ST.CASES.forEach((c) => {
+        const r = check(S, c, c.id + ' (kind word)');
+        // (T3 has no shoe: its float collar keeps the FLOAT_POS warning it had before the call)
+        const bad = plain(S.checks(r.M)).filter((k) => k.code === 'END_NOT_LAST' || (k.code === 'FLOAT_POS' && c.base !== 'T3')).map((k) => k.key);
+        assert.deepStrictEqual(bad, [], c.id + ': no end-item check on the result');
+      });
+      // 2 with catalogue entries in the wave-1 shape (floatEq:true, the collar symbol): the same rows
+      E = L1.load(); S = E.S;
+      E.L.ENTRIES.collar = { key: 'collar', cat: 'casingacc', name: 'Float collar', abbr: 'FCL', syn: ['float collar'], sym: 'collar', len_ft: 2, roles: ['casing'], fields: [], floatEq: true };
+      ST.CASES.forEach((c) => check(S, c, c.id + ' (floatEq)'));
+      // 3 an entry that says it is no float equipment: D-b as before (the last free run above the shoe is the shoe-track joint)
+      E = L1.load(); S = E.S;
+      E.L.ENTRIES.collar = { key: 'collar', cat: 'casingacc', name: 'Stop collar', abbr: 'SC', syn: ['stop collar'], sym: 'generic', len_ft: 2, roles: ['casing'], fields: [], floatEq: false };
+      const r = run(S, ST.CASES[0]);
+      assert.deepStrictEqual(plain(r.M).strings[0].rows.map((x) => [x.kind, x.len_ft]), [['casing', 5000], ['collar', 2], ['casing', 998], ['sleeve', 5], ['shoe', 2]], 'floatEq:false: 80 + (6000 − 5082)');
+      // a tubing string never has a shoe track: the end items alone (PL cases)
     },
   },
   {

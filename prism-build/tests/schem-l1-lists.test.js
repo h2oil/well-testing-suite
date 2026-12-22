@@ -181,6 +181,17 @@ module.exports = [
       const v = plain(S.validate(A)); assert.ok(!v.ok || v.warnings.length >= 1, 'validate sees them');
       // a model without these faults is left alone (no repair without a fix entry)
       assert.deepStrictEqual(plain(S.normalize(plain(FX.FIX.wellA)).fixes), []); assert.deepStrictEqual(plain(S.normalize(plain(FX.FIX.wellB)).fixes), []);
+      // a blank string kind or top is a repair too, said like an invalid one (review L1-V2): never a silent default
+      [['kind', null, 'BAD_KIND', /kind of a casing string was missing/], ['kind', '', 'BAD_KIND', /kind of a casing string was missing/], ['kind', 'xyz', 'BAD_KIND', /Unknown string kind/],
+        ['top_ft', null, 'BAD_DEPTH', /top of .* was missing/], ['top_ft', undefined, 'BAD_DEPTH', /top of .* was missing/], ['top_ft', -5, 'BAD_DEPTH', /not a depth/]].forEach(([k, v, code, re]) => {
+        const B = plain(FX.FIX.wellA), lin = B.strings.filter((x) => x.kind === 'liner')[0];
+        if (v === undefined) delete lin[k]; else lin[k] = v;
+        const nb = S.normalize(freeze(B)), fb = plain(nb.fixes);
+        assert.strictEqual(fb.length, 1, k + ' = ' + JSON.stringify(v) + ': one fix ' + JSON.stringify(fb));
+        assert.ok(fb[0].code === code && re.test(fb[0].text) && fb[0].text.length < 300, JSON.stringify(fb[0]));
+        assert.deepStrictEqual(plain(S.normalize(plain(nb.M)).fixes), [], 'idempotent');
+        assert.ok(!plain(S.validate(B)).ok || plain(S.validate(B)).warnings.length >= 1, 'validate sees it');
+      });
       // setSurface
       const W = freeze(plain(FX.FIX.wellA));
       let r = op.setSurface(W, { kind: 'tree', size: '3-1/16" 5K', rating_psi: 5000, note: 'Example' });

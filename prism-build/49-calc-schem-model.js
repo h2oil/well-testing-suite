@@ -47,7 +47,7 @@
 //     addForm / updateForm / removeForm (a top inside an entered interval splits it; touching neighbours stay touching; a removed formation
 //     gives its interval to the touching one above, else below), addMark / …, addLine / …
 //     setRef(M, patch)   setDoc   setView   setSheet
-//     applyLayout(M, key, o)   applyTemplate(M, sid, key, {bottom_ft})   (catalogue data, or a function of it)   insertAssembly(M, sid, i, rows, tag, {mode})
+//     applyLayout(M, key, o)   applyTemplate(M, sid, key, {bottom_ft})   (catalogue data, or a function of it; a tubing string takes the template's work / production kind, KIND_SET)   insertAssembly(M, sid, i, rows, tag, {mode})
 //     49-calc-schem-checks.js adds op.spaceOut and op.setSurface
 //   store.KEY 'wts_schematic'   store.read() → M | null (never writes)   store.write(M, {reason}) → {ok, bytes} | {ok:false, error}
 //     write(null) removes the record; write(null, {raw}) puts back exactly a text the key held before (Undo of a replaced record the app
@@ -61,7 +61,8 @@
 //   directly below the gap, else directly above it, else the nearest free run below (the rows between slide up, SLID), else the rows
 //   below move up (PUSHED); never a run further above. Mode push: nothing is given or taken, the rows below move by L (PUSHED).
 //   1 above the string top → OUT_ABOVE          2 below the bottom → the end items that end the string (symbol info end:'bot', else
-//   guide / shoe / bull plug / mule shoe / a float shoe on casing; plan section 17.2 (9)) stay last: above them the last row is
+//   guide / shoe / bull plug / mule shoe / a float shoe on casing; plan section 17.2 (9)) stay last — on a casing string the whole shoe
+//   track, from the uppermost float or landing collar (catalogue floatEq) when only float equipment, end items and pipe runs lie below it: above them the last row is
 //   lengthened when it is a free run of S.pipe's spec, else a run of S.pipe is added; the item goes in after it and the end items move
 //   down with the new bottom (EXTENDED, PUSHED names them; no usable S.pipe → NO_PIPE)
 //   3 inside a free pipe run → SPLIT; the lower part gives first (TOOK while it stays); shorter than the item → removed, the rest by the rule
@@ -294,7 +295,7 @@
     // End items (plan section 17.2 (9)): the rows that end a string — the drawing module's symbol info says end:'bot' for the entry's
     // symbol. A symbol the drawing module has no info for (or no drawing module, or no catalogue) falls back to a fixed list: the guide,
     // shoe and bull plug symbols, a mule shoe, and a float shoe on a casing string (a float or landing collar sits above the shoe track: not
-    // an end item). A pipe run is never an end item.
+    // an end item: it starts the shoe track, _endStart). A pipe run is never an end item.
     var END_SYMS = { guide: 1, shoe: 1, bullplug: 1 };
     function _symOf(kind) { var e = _entry(kind); return (e && typeof e.sym === 'string') ? e.sym : null; }
     function _symInfo(kind) {
@@ -308,6 +309,28 @@
         var sym = _symOf(r.kind) || r.kind, words = (String(r.kind) + ' ' + _kindName(r.kind)).toLowerCase();
         if (_own(END_SYMS, sym) || /mule.?shoe|bull.?plug/.test(words)) return true;
         return !!(s && s.role === 'casing' && /float/.test(words) && !/collar/.test(words));
+    }
+    // Float equipment of a casing shoe track (plan section 17.2 (9), D-v as corrected at the wave-1 review): the catalogue entry's floatEq
+    // flag; without the flag, the collar symbol or the float / landing collar words. A pipe run never is.
+    function _isFloatEq(r) {
+        if (!_isObj(r) || _isPipeRow(r)) return false;
+        var e = _entry(r.kind);
+        if (e && typeof e.floatEq === 'boolean') return e.floatEq;
+        var sym = _symOf(r.kind) || r.kind, words = (String(r.kind) + ' ' + _kindName(r.kind)).toLowerCase();
+        return sym === 'collar' || /float.?(collar|shoe)|landing.?collar/.test(words);
+    }
+    // where the end assembly of a string starts: the end items at its end; on a casing string the whole shoe track — from the uppermost
+    // float-equipment row when every row below it is float equipment, an end item or a pipe run (the shoe-track joints). Rule 2 and
+    // setBottom keep these rows last and move them with the bottom; a string without float equipment ends as before.
+    function _endStart(s) {
+        var rows = s.rows, e = rows.length, k, j = -1;
+        while (e > 0 && _isEndItem(rows[e - 1], s)) e--;
+        if (s.role !== 'casing') return e;
+        for (k = e - 1; k >= 0; k--) {
+            if (_isFloatEq(rows[k])) j = k;
+            else if (!_isPipeRow(rows[k]) && !_isEndItem(rows[k], s)) break;
+        }
+        return j >= 0 ? j : e;
     }
     // kindInfo(kind, role) — what a row kind is, for the checks and the page (one place, so rule 2 and the checks agree). Reads the
     // catalogue entry (sym, roles, fields, endOfLine, cat) and the drawing module's symbol info at call time; without them, the kind word.
@@ -393,12 +416,16 @@
             if (!_isObj(raw) || !_own(KINDS, raw.role)) { fix('BAD_KIND', 'A string without a valid role was dropped.'); return; }
             var s = { id: raw.id, role: raw.role, kind: raw.kind, name: '', top_ft: 0, pipe: null, hole_in: null, toc_ft: null, rows: [] };
             _block(raw, 'The fields of a ' + raw.role + ' string', fix, Object.keys(s));
-            if (!_in(KINDS[s.role], s.kind)) { if (raw.kind != null) fix('BAD_KIND', 'Unknown string kind: the default is used.'); s.kind = s.role === 'casing' ? 'production' : 'tubing'; }
+            if (!_in(KINDS[s.role], s.kind)) {                                // blank or unknown: the default, said either way (plan 17.2)
+                s.kind = s.role === 'casing' ? 'production' : 'tubing';
+                fix('BAD_KIND', (_blank(raw.kind) ? 'The kind of a ' + s.role + ' string was missing' : 'Unknown string kind') + ': the default (' + STRING_NAME[s.kind] + ') is used.');
+            }
             s.name = _tx(raw.name, 80, 'The name of a ' + s.role + ' string', fix);
             if (!s.name && !_blank(raw.name) && (typeof raw.name === 'string' || typeof raw.name === 'number')) fix('BAD_KIND', 'A ' + s.role + ' string had a blank name: the default name is used.', true);
             s.name = s.name || STRING_NAME[s.kind];
             s.pipe = _cleanPipe(raw.pipe, fix, 'The pipe of "' + s.name + '"');
-            if (_fin(raw.top_ft) && raw.top_ft >= 0) s.top_ft = raw.top_ft; else if (raw.top_ft != null) fix('BAD_DEPTH', 'The top of "' + s.name + '" was not a depth of 0 or more: 0 is used.');
+            if (_fin(raw.top_ft) && raw.top_ft >= 0) s.top_ft = raw.top_ft;
+            else fix('BAD_DEPTH', 'The top of "' + s.name + '" was ' + (_blank(raw.top_ft) ? 'missing' : 'not a depth of 0 or more') + ': 0 is used.');
             if (s.role === 'casing') {
                 s.hole_in = _pos(raw.hole_in); s.toc_ft = _nonNeg(raw.toc_ft);
                 if (raw.hole_in != null && s.hole_in === null) fix('BAD_LEN', 'The hole size of "' + s.name + '" was not a positive number and was cleared.');
@@ -905,8 +932,7 @@
         if (md > bot0 + EPS) {                                               // rule 2 (D-b; plan section 17.2 (9))
             // the end items at the end of the string stay last: the pipe and the item go in above them, and they move down with the new
             // bottom (PUSHED names them). D-b applies to the last row above them.
-            var e = rows.length, tail = 0, k;
-            while (e > 0 && _isEndItem(rows[e - 1], s)) e--;
+            var e = _endStart(s), tail = 0, k;
             for (k = e; k < rows.length; k++) tail += rows[k].len_ft;
             var last = e > 0 ? rows[e - 1] : null, add = md - (bot0 - tail), under = '', over = '', ext;
             if (last && _stretch(last) && _specOf(last) === _specOf(s.pipe)) { last.len_ft += add; ext = last; }
@@ -1124,16 +1150,17 @@
         return _fail('WOULD_CUT', 'Moving the bottom of ' + s.name + ' to ' + _d(o, md) + ' would cut through ' + cut.slice(0, 4).map(function (r) { return r.name; }).join(', ') +
                      (cut.length > 4 ? ' and ' + (cut.length - 4) + ' more' : '') + '. Move or delete ' + (cut.length === 1 ? 'it' : 'them') + ' first.', { rows: cut.map(function (r) { return r.id; }) });
     }
-    // setBottom: the LAST free pipe run is lengthened or shortened so the string bottom is md; the rows below it move with the bottom
-    // (PUSHED). Shorter than EPS → WOULD_CUT. No free run: lengthening adds a run of S.pipe after the last pipe run (at the end when there
-    // is none; an empty string gets its first run), shortening is WOULD_CUT (measured joints never give; D-g)
+    // setBottom: the LAST free pipe run above the end assembly (the end items; on casing the shoe track, _endStart) is lengthened or
+    // shortened so the string bottom is md; the rows below it move with the bottom (PUSHED). Shorter than EPS → WOULD_CUT. No free run:
+    // lengthening adds a run of S.pipe after the last pipe run above the end assembly (directly above the end assembly when there is none;
+    // an empty string gets its first run), shortening is WOULD_CUT (measured joints never give; D-g)
     function setBottom(M, sid, md, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
         var s = w.s, rows = s.rows, i;
         if (!_depthOk(md) || md < s.top_ft - EPS) return _fail('BAD_DEPTH', 'The bottom of ' + s.name + ' cannot be above its top (' + _d(o, s.top_ft) + ').');
-        var T = _T(w.W, s, 'fit', o), delta = md - T.bot0, p = -1, q = -1;
-        for (i = rows.length - 1; i >= 0; i--) { if (p < 0 && _stretch(rows[i])) p = i; if (q < 0 && _isPipeRow(rows[i])) q = i; }
+        var T = _T(w.W, s, 'fit', o), delta = md - T.bot0, p = -1, q = -1, e = _endStart(s);
+        for (i = e - 1; i >= 0; i--) { if (p < 0 && _stretch(rows[i])) p = i; if (q < 0 && _isPipeRow(rows[i])) q = i; }
         T.expBot = md;
         if (Math.abs(delta) <= EPS) return _ok(w.W, p >= 0 ? [rows[p].id] : [], []);
         if (p >= 0) {
@@ -1142,10 +1169,10 @@
             rows[p].len_ft = nl; T.asked[rows[p].id] = 1;
             return _finish(T, [rows[p].id]);
         }
-        if (delta < 0) return _wouldCut(s, md, q, o);
+        if (delta < 0) return _wouldCut(s, md, q >= 0 ? q : e - 1, o);
         if (!_usablePipe(s)) return _fail('NO_PIPE', s.name + ' has no pipe set to extend it with. Set the string\u2019s pipe first.');
         var run = _pipeRun(w.W, s, delta);
-        rows.splice(q >= 0 ? q + 1 : rows.length, 0, run); T.asked[run.id] = 1;
+        rows.splice(q >= 0 ? q + 1 : e, 0, run); T.asked[run.id] = 1;
         return _finish(T, [run.id]);
     }
     function addJoints(M, sid, refId, where, n, spec, o) {
@@ -1620,7 +1647,22 @@
     }
     // applyTemplate(M, sid, key, {bottom_ft, mode, …}): the string is built anew down to bottom_ft (else its present bottom). A template
     // function (M, sid, o) answers the rows top-down ({kind, len_ft, …}; or {rows}); data templates place their items by the rule set.
+    // The template's string kind (catalogue field kind): a work-string template on a production tubing string, or the other way round,
+    // makes the string that kind in the same result, said in a KIND_SET note (review L1-V4; a long or short string of a dual completion
+    // stays long or short under a production template). Casing strings keep their kind.
     function applyTemplate(M, sid, key, o) {
+        var res = _applyTemplate(M, sid, key, o), L = _lib();
+        if (!res || !res.ok) return res;
+        var tpl = (L && L.TEMPLATES && _own(L.TEMPLATES, key)) ? L.TEMPLATES[key] : null, s = _S(res.M, sid);
+        function fam(k) { return k === 'work' ? 'work' : 'prod'; }
+        if (!tpl || !s || s.role !== 'tubing' || typeof tpl.kind !== 'string' || !_in(KINDS.tubing, tpl.kind) || fam(tpl.kind) === fam(s.kind)) return res;
+        var old = s.kind;
+        s.kind = tpl.kind;                                                   // res.M is this result's own normalized copy; the kind keeps it normal
+        res.notes = res.notes.concat([{ code: 'KIND_SET', text: _clip('The kind of ' + s.name + ' is now ' + STRING_NAME[tpl.kind] + ' (it was ' + STRING_NAME[old] + '): the template ' +
+            _text(tpl.name || key, 60) + ' is for that kind of string.'), ids: [s.id] }]);
+        return res;
+    }
+    function _applyTemplate(M, sid, key, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
         var L = _lib(), tpl = (L && L.TEMPLATES && typeof key === 'string' && _own(L.TEMPLATES, key)) ? L.TEMPLATES[key] : null, s = w.s;
