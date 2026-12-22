@@ -28,6 +28,7 @@
 //   fromDisp(v, cat)         display value → canonical value
 //   fmt(v, min, max)         number text in the app format; fmt(v) = 0 to 2 decimals, fmt(v, d) = d decimals; '—' when not finite
 //   num(text)                '' → null, one number in the app format → number, anything else → NaN
+//   cellDepth(ft)            text of a depth or length field: at most two decimals of the display unit
 //   cellText(v, cat)         editable text of a canonical value: display unit, 10 significant digits, app decimal mark, no groups
 //   depth(md_ft), len(ft)    '2,500.00 m' | '8,202.10 ft'
 //   dia(in)                  '8.681 in' | '220.5 mm'
@@ -154,6 +155,15 @@
         return dc() ? s.replace('.', ',') : s;
     }
 
+    // the text of a depth or length field: at most two decimals of the display unit (the stored value keeps its digits; a field whose text was
+    // not changed is no edit). A length that would read 0 keeps the digits it needs
+    function cellDepth(v) {
+        if (!_fin(v)) return '';
+        var x = dv(v, 'length'), r = Math.round(x * 100) / 100;
+        if (!_fin(x) || (r === 0 && x !== 0)) return cellText(v, 'length');
+        return dc() ? String(r).replace('.', ',') : String(r);
+    }
+
     // ── depth, length, diameter, size ──────────────────────────────────────────────────────────────────────
     function depth(md) { return _fin(md) ? fmt(dv(md, 'length'), 2, 2) + ' ' + lab('length', 'ft') : DASH; }
     function len(ft) { return _fin(ft) ? fmt(dv(ft, 'length'), 2, 2) + ' ' + lab('length', 'ft') : DASH; }
@@ -275,7 +285,7 @@
 
     var NS = G.WTS_schem_fmt = G.WTS_schem_fmt || {};
     NS.metric = metric; NS.dc = dc; NS.esc = esc; NS.lab = lab; NS.dv = dv; NS.fromDisp = fromDisp; NS.fmt = fmt; NS.num = num;
-    NS.cellText = cellText; NS.depth = depth; NS.len = len; NS.dia = dia; NS.sizeName = sizeName; NS.parseSize = parseSize;
+    NS.cellText = cellText; NS.cellDepth = cellDepth; NS.depth = depth; NS.len = len; NS.dia = dia; NS.sizeName = sizeName; NS.parseSize = parseSize;
     NS.unitWord = unitWord; NS.qty = qty; NS.CATS = CATS.slice();
 })();
 

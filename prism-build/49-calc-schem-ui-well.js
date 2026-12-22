@@ -94,7 +94,7 @@
         if (ty === 'spf') { v = F.num(t); v = _fin(v) ? (was.met ? v * 0.3048 : v) : null; }
         else { p = F.qty(t + ' ' + UOLD[ty][was.met ? 2 : 1], UOLD[ty][0]); v = p && _fin(p.v) ? p.v : null; if (ty === 'size' && v !== null) { p = F.parseSize(t + (was.met ? ' mm' : ' in')); v = p ? p.in : v; } }
         if (v === null) return t;
-        out = _show(F, ty, v);
+        out = ty === 'depth' || ty === 'elev' ? K().short(F, v, 'length', 3) : _show(F, ty, v);      // typed and not stored yet: a digit more
         W.mem = W.mem || Object.create(null); W.mem[now + out] = { met: was.met, txt: t };
         return out;
     }

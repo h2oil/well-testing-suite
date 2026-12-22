@@ -268,6 +268,33 @@ module.exports = [
     },
   },
   {
+    name: 'RW16 (system-1) perforations, plugs, marks, open hole, casing tools and lines are results with their depths: moving one changes the report fingerprint and the run hash',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, P = W.WTS_schem_page; app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(30); P.load(W.WTS_schem_lib.SAMPLES.a1.build(), 'test'); app.flush(30);
+      const S = W.WTS_schem, fp = () => { app.flush(30); const m = W.WTS_reportModel.page('schematic'); return W.WTS_report.fingerprintSync(m).hex16; }, table = () => app.find('#wsb_depths').textContent;
+      const go = (r, w) => { const a = fp(); assert.ok(P.commit(r, w), w); app.flush(30); assert.notStrictEqual(fp(), a, w + ' changes the fingerprint'); };
+      assert.ok(/Zone 1/.test(table()) && /9,850\.00/.test(table()) && /10,150\.00/.test(table()) && /PBTD/.test(table()) && /Float shoe/.test(table()), table());
+      let M = P.model(); go(S.op.updatePerf(M, M.perfs[0].id, { top_ft: 9860, bot_ft: 9900 }), 'perforation'); assert.ok(/9,860\.00/.test(table()));
+      M = P.model(); go(S.op.updatePlug(M, M.plugs[0].id, { top_ft: 10100 }), 'plug'); M = P.model(); go(S.op.addMark(M, { name: 'Gauge', md_ft: 5000 }), 'mark');
+      M = P.model(); go(S.op.updatePerf(M, M.perfs[0].id, { status: 'squeezed' }), 'status');
+    },
+  },
+  {
+    name: 'RW17 (L-7) depth and length fields show at most two decimals; the stored value keeps its digits until the field is edited; a placeholder is confirmed as it is',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win, P = W.WTS_schem_page, F = W.WTS_schem_fmt; app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); W.WTS_units.setSystem('metric'); app.flush(30);
+      const M = W.WTS_schem_lib.SAMPLES.a1.build(); P.load(M, 'test'); app.flush(30);
+      const s = () => P.model().strings.filter((x) => x.role === 'tubing')[0], row = s().rows.filter((r) => r.kind === 'tubing' && !r.lenNom)[0], pk = s().rows.filter((r) => r.lenNom)[0], f = (k) => app.find('#wsb_side [data-k="' + k + '"]'), len = (id) => s().rows.filter((r) => r.id === id)[0];
+      P.select([row.id]); app.flush(10); assert.match(f('len_ft').value, /^\d+(\.\d{1,2})?$/); assert.notStrictEqual(F.fromDisp(Number(f('len_ft').value), 'length'), row.len_ft, 'a rounded text');
+      const raw = app.storage.getItem('wts_schematic'); app.fire(f('len_ft'), 'change'); app.flush(10); assert.strictEqual(app.storage.getItem('wts_schematic'), raw, 'an untouched field stores nothing');
+      app.findAll('#wsb_fit [data-k="bottom"]').forEach((e) => assert.match(e.value, /^\d+(\.\d{1,2})?$/));
+      if (pk) { P.select([pk.id]); app.flush(10); const l0 = pk.len_ft; app.fire(f('len_ft'), 'change'); app.flush(10); assert.strictEqual(len(pk.id).len_ft, l0); assert.ok(!len(pk.id).lenNom, 'confirmed'); }
+      assert.strictEqual(F.cellDepth(100 / FT), '100'); assert.strictEqual(F.cellDepth(0.001), F.cellText(0.001, 'length'), 'a tiny length never reads 0');
+    },
+  },
+  {
     name: 'RW14 (L-4) a Save made while the picture store loads waits for it; without pictures nothing waits',
     wp: WP,
     async run(app, assert) {

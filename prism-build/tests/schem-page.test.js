@@ -223,7 +223,7 @@ module.exports = [
       assert.ok(s.state === 'result' && /5 strings, 16 rows/.test(s.text) && s.text.length <= 80 && !isNaN(Date.parse(s.at)), JSON.stringify(s));
       // (2026-12-21 wave-0 review WSB-M10: the tally block of each inner string carries its name)
       // (wave-1 merge, 2026-12-22: the engineering checks are in the build; nothing is open on A-1, and the KPI counts what stats() counts)
-      assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent), ['Well schematic', 'Summary', 'Casing programme', 'String tally \u2014 Tubing', 'Checks'], 'report blocks (D11)');
+      assert.deepStrictEqual(app.findAll('#wsb_res .rbox-title').map((x) => x.textContent), ['Well schematic', 'Summary', 'Casing programme', 'Depths in the well', 'String tally \u2014 Tubing', 'Checks'], 'report blocks (D11; Depths in the well: plan 17.6)');
       const ok = app.findAll('#wsb_res .rbox div').filter((d) => /^[✓✗⚠]/.test(d.textContent));
       assert.deepStrictEqual(ok.map((d) => d.textContent), ['\u2713 No open checks.'], 'one verdict line');
       assert.strictEqual(app.findAll('#wsb_kpis .kpi').filter((k) => k.querySelector('.kpi-l').textContent === 'Open checks')[0].querySelector('.kpi-v').textContent, String(W.WTS_schem.stats(P(app).model()).checksOpen), 'the KPI is the engine count');
@@ -687,7 +687,7 @@ module.exports = [
           const el = f(k);
           assert.ok(el && el.getAttribute('type') === 'text' && !el.id && !el.hasAttribute('data-wts-unit-cat') && el.hasAttribute('data-no-decimal-comma') && el.getAttribute('aria-label'), k + ': an untagged, named text cell');
         });
-        assert.strictEqual(f('len_ft').value, '1.8288', 'the placeholder length shown in metres (6 ft = 1.8288 m)');
+        assert.strictEqual(f('len_ft').value, '1.83', 'the placeholder length shown in metres, two decimals (6 ft = 1.8288 m)');
         assert.ok(/placeholder/.test(app.find('#wsb_side .wsb-f-n').textContent), 'the placeholder note');
         let u = P(app).state().undo;
         // the first real length empties the note under the field: the panel is still patched, not replaced (Tab → OD, a click on

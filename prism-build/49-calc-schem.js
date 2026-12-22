@@ -1067,7 +1067,7 @@
         if (!el) return;
         if (!st || !_hasContent(M)) { el.innerHTML = ''; el.style.display = 'none'; return; }
         var d = S.depths(M, _ctx()).byString[sid], lu = F.lab('length', 'ft'), list = [], h;
-        h = '<div class="wsb-land" data-wsb-key="land:' + esc(sid) + '">' + UI.field('Bottom of ' + st.name + ' (' + lu + ')', st.rows.length && d ? F.cellText(d.bot, 'length') : '', { k: 'bottom', type: 'depth', maxlength: 24, note: '' }) + UI.btn('Land here', 'land', { title: 'Lengthen or shorten the last run of pipe so the string ends at this depth' }) + '</div>';
+        h = '<div class="wsb-land" data-wsb-key="land:' + esc(sid) + '">' + UI.field('Bottom of ' + st.name + ' (' + lu + ')', st.rows.length && d ? F.cellDepth(d.bot) : '', { k: 'bottom', type: 'depth', maxlength: 24, note: '' }) + UI.btn('Land here', 'land', { title: 'Lengthen or shorten the last run of pipe so the string ends at this depth' }) + '</div>';
         if (typeof S.fitAt === 'function') (S.stats(M, _ctx()).fit || { list: [] }).list.slice(0, 8).forEach(function (x) { var f = S.fitAt(M, x.rowId, _ctx(), { fmt: F }), o = S.find(M, x.rowId); if (f && o) list.push({ f: f, o: o.obj }); });
         h += '<ul class="wsb-fits">' + (list.length ? list.map(function (x) {
             var f = x.f, c = f.casing, bad = f.verdict === 'tooWide' || f.verdict === 'outsideRange', t = c ? (c.open ? 'in open hole' : 'in ' + F.sizeName(c.od_in) + ' casing') : 'not inside casing';
@@ -1372,13 +1372,13 @@
         if (!many) {
             h += (I.d ? '<div class="wsb-rowd">' + esc(F.depth(I.d.top)) + ' to ' + esc(F.depth(I.d.bot)) + '</div>' : '') +
                 ui.field('Name', o.name, { k: 'name', maxlength: 80 }) +
-                ui.field('Length (' + lu + ')', F.cellText(o.len_ft, 'length'), { k: 'len_ft', type: 'num', maxlength: 24, note: o.lenNom ? '\u2248 a placeholder: enter the real length' : (o.lens_ft ? 'the sum of its measured joints' : '') }) +
+                ui.field('Length (' + lu + ')', F.cellDepth(o.len_ft), { k: 'len_ft', type: 'num', maxlength: 24, note: o.lenNom ? '\u2248 a placeholder: enter the real length' : (o.lens_ft ? 'the sum of its measured joints' : '') }) +
                 ui.field('OD (' + su + ')', _fin(o.od_in) ? F.cellText(o.od_in, 'lengthSmall') : '', { k: 'od_in', type: 'size', maxlength: 24, aria: 'Outside diameter (' + su + ')', placeholder: 'blank', note: '' }) +
                 ui.field('ID (' + su + ')', _fin(o.id_in) ? F.cellText(o.id_in, 'lengthSmall') : '', { k: 'id_in', type: 'size', maxlength: 24, aria: 'Inside diameter (' + su + ')', placeholder: 'blank', note: '' });
         }
         h += '<div class="wsb-btns">' + ui.btn('Move up', 'rowup') + ui.btn('Move down', 'rowdown') + ui.btn('Duplicate', 'rowdup') + ui.btn('Delete', 'rowdel') + '</div>';
         if (!many && _isPipe(o.kind)) h += '<p class="wsb-hint">A run of pipe fills the space between other rows, so it is not moved to a depth: change its length, or move the rows around it.</p>';
-        else if (!many) h += '<div class="wsb-moveto">' + ui.field('Move to depth (' + lu + ')', '', { k: 'moveto', type: 'depth', maxlength: 24, placeholder: I.d ? F.cellText(I.d.top, 'length') : '', note: '' }) + ui.btn('Move', 'rowmove') + '</div>';
+        else if (!many) h += '<div class="wsb-moveto">' + ui.field('Move to depth (' + lu + ')', '', { k: 'moveto', type: 'depth', maxlength: 24, placeholder: I.d ? F.cellDepth(I.d.top) : '', note: '' }) + ui.btn('Move', 'rowmove') + '</div>';
         return h;
     }
     function _rowMove(a, el) {
@@ -1418,6 +1418,7 @@
             if (k === 'name') { if (txt === o.name) return; patch.name = txt.slice(0, 80); }
             else if (k === 'len_ft') {
                 v = F.num(txt); what = 'the length';
+                if (txt === t.getAttribute('value') && txt !== '') { if (!o.lenNom) return; v = F.dv(o.len_ft, 'length'); }
                 if (v === null) return bad('A row needs a length: type a number.');
                 if (!_fin(v) || v < 0) return bad('That is not a length in the number format of the app.');
                 patch.len_ft = F.fromDisp(v, 'length');
@@ -1471,7 +1472,7 @@
         h += (c.rows && c.rows.length) || (c.at && c.at.id) ? '<button type="button" class="wsb-lk" data-act="chkgo" data-id="' + k + '">' + esc(c.text) + '</button>' : '<span>' + esc(c.text) + '</span>';
         var fx = _fixes(c), ask = fx.filter(function (f) { return f.ask && f.ask.what === 'distance'; });
         if (!c.ignored && fx.length) {
-            h += '<div class="wsb-ckf">' + (ask.length ? ui.field('Distance above (' + F.lab('length', 'ft') + ')', F.cellText(ask[0].ask.default_ft, 'length'), { k: 'dist', type: 'num', maxlength: 16, note: '' }) : '') +
+            h += '<div class="wsb-ckf">' + (ask.length ? ui.field('Distance above (' + F.lab('length', 'ft') + ')', F.cellDepth(ask[0].ask.default_ft), { k: 'dist', type: 'num', maxlength: 16, note: '' }) : '') +
                 fx.map(function (f, i) { return ui.btn(f.ask ? String(f.label).replace(/ [\d.,\s\u00a0\u202f]+(ft|m) above /, ' this far above ').replace(/ \(a default.*\)$/, '') : f.label, 'chkfix', { v: String(i), cls: 'wsb-sm' }).replace('data-act', 'data-id="' + k + '" data-act'); }).join(' ') + '</div>';
         }
         return h + '<button type="button" class="wsb-lk wsb-dis" data-act="' + (c.ignored ? 'chkback' : 'chkoff') + '" data-id="' + k + '" aria-label="' + esc((c.ignored ? 'Bring back: ' : 'Dismiss: ') + c.text) + '">' + (c.ignored ? 'Bring back' : 'Dismiss') + '</button></li>';
@@ -1564,8 +1565,9 @@
         var F = a.fmt, ui = a.ui, L = _L(), lu = F.lab('length', 'ft'), W = ADD[what] ? what : (what === 'openhole' ? 'openhole' : 'tubing'), A = ADD[W], h;
         if (W === 'openhole') {
             var oh = (a.M() && a.M().openHole) || {};
+            if (_fin(oh.td_ft) && !ST.add.bot) ST.add.bot = { text: F.cellDepth(oh.td_ft), v: oh.td_ft };      // untouched, the field is the stored depth
             return '<div class="wsb-form" data-wsb-form data-what="openhole">' + ui.field('Hole size (' + F.lab('lengthSmall', 'in') + ')', _fin(oh.dia_in) ? F.cellText(oh.dia_in, 'lengthSmall') : '', { k: 'dia', type: 'size', maxlength: 24, note: '' }) +
-                ui.field('Total depth (' + lu + ')', _fin(oh.td_ft) ? F.cellText(oh.td_ft, 'length') : '', { k: 'bot', type: 'depth', maxlength: 24, note: '' }) + '</div><div class="wsb-btns">' + ui.btn('Add the open hole', 'addgo', { pri: true }) + '</div>';
+                ui.field('Total depth (' + lu + ')', _fin(oh.td_ft) ? F.cellDepth(oh.td_ft) : '', { k: 'bot', type: 'depth', maxlength: 24, note: '' }) + '</div><div class="wsb-btns">' + ui.btn('Add the open hole', 'addgo', { pri: true }) + '</div>';
         }
         var cas = A[0] === 'casing', tp = '';
         if (!cas) (L.templateKeys ? L.templateKeys() : []).forEach(function (k) { var t = L.TEMPLATES[k], kd = t.kind || 'tubing'; if (W === 'long' ? kd === 'short' : (W === 'work' ? kd === 'work' : (kd !== 'work' && kd !== 'short'))) tp += _opt(k, t.name); });
@@ -1594,7 +1596,7 @@
         _fill({ key: 'addstring', m: _X().addstring }, sec, arg, true);
         if (why === 'units') Object.keys(ST.add).forEach(function (k) {
             var e = sec.querySelector('[data-k="' + k + '"]'), d = ST.add[k];
-            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = a.fmt.cellText(d.v, k === 'dia' ? 'lengthSmall' : 'length'); }
+            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = k === 'dia' ? a.fmt.cellText(d.v, 'lengthSmall') : a.fmt.cellDepth(d.v); }
         });
     }
     function _addBind(root, a) {
@@ -1837,6 +1839,18 @@
             }), { id: 'wsb_casing' });
         }
         h += '</div>';
+        // everything drawn by its depth that is in no table of rows: a change of one of them is a change of the results (review system-1)
+        var WD = [], pn = S.perfNames(M), PLUG = { bridge: 'Bridge plug', cement: 'Cement plug', retainer: 'Cement retainer', sand: 'Sand fill', pbtd: 'PBTD', fish: 'Fish' }, PST = { open: 'open', squeezed: 'squeezed', planned: 'planned' }, LK = { hyd: 'Hydraulic line', elec: 'Electric cable', fibre: 'Fibre-optic line', chem: 'Chemical line' };
+        M.perfs.forEach(function (p) { WD.push([p.top_ft, 'Perforations', p.name || pn[p.id] || '', p.bot_ft, PST[p.status] || '']); });
+        M.plugs.forEach(function (p) { WD.push([p.top_ft, PLUG[p.kind] || 'Plug', p.name || '', p.bot_ft, p.note || '']); });
+        M.marks.forEach(function (p) { WD.push([p.md_ft, 'Reference depth', p.name || '', null, '']); });
+        if (M.openHole) WD.push([Math.min(s.deepestShoe || 0, M.openHole.td_ft), 'Open hole', _fin(M.openHole.dia_in) ? F.sizeName(M.openHole.dia_in) : '', M.openHole.td_ft, '']);
+        cas.forEach(function (c) { var d = D.byString[c.id]; c.rows.forEach(function (r, i) { if (!_isPipe(r.kind)) WD.push([d.rows[i].top, r.name, 'on ' + c.name, d.rows[i].bot, r.state || '']); }); });
+        M.lines.forEach(function (l) { var p = typeof S.linePath === 'function' ? S.linePath(M, l.id) : null; WD.push([0, LK[l.kind] || 'Line', l.name || '', p && _fin(p.end_ft) ? p.end_ft : null, l.side === 'R' ? 'right side' : 'left side']); });
+        WD.sort(function (a, b) { return a[0] - b[0]; });
+        if (WD.length) h += '<div class="rbox"><div class="rbox-title">Depths in the well</div>' + ui.table(['Item', 'Name', 'Top (' + lu + ')', 'Bottom (' + lu + ')', 'State or note'], WD.slice(0, 200).map(function (x) {
+            return [{ text: x[1] }, { text: x[2] || DASH }, { text: _num(F, x[0], 'length', 2, 2), num: true }, { text: _num(F, x[3], 'length', 2, 2), num: true }, { text: String(x[4] || DASH).slice(0, 120) }];
+        }), { id: 'wsb_depths' }) + (WD.length > 200 ? '<div class="wsb-cap"><b>Note</b> ' + esc(_plural(WD.length - 200, 'more item is', 'more items are') + ' on the drawing.') + '</div>' : '') + '</div>';
         // tally of the inner strings: at most TALLY_MAX rows in all, pipe runs not expanded
         // one block per inner string, named in its title (no spanning header row inside the table: an export gets plain rows of numbers
         // and each table keeps the name of its string; review WSB-M10)

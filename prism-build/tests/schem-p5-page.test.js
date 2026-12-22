@@ -38,12 +38,12 @@ module.exports = [
   { name: 'SU2 fields in Metric, refusals, selects after an undo', wp: 'WSB-P5', run(app, assert) {
     open(app); make(app); const id = rec(app).rows[0].id, row = () => rec(app).rows[0];
     set(app, 'row|' + id + '|meas_ft|length', '3 m'); assert.ok(Math.abs(row().meas_ft - 3 / FT) < 1e-12);
-    app.win.WTS_units.setSystem('metric'); app.flush(50); set(app, 'row|' + id + '|len_ft|length', '3.05'); assert.strictEqual(row().len_ft, 3.05 / FT);
+    app.win.WTS_units.setSystem('metric'); app.flush(50); assert.strictEqual(fld(app, 'row|' + id + '|len_ft|length').value, '3.05', 'two decimals shown'); assert.strictEqual(row().len_ft, 10, 'and the stored length kept'); set(app, 'row|' + id + '|len_ft|length', '3.06'); assert.strictEqual(row().len_ft, 3.06 / FT);
     set(app, 'row|' + id + '|meas_ft|length', 'abc'); assert.strictEqual(fld(app, 'row|' + id + '|meas_ft|length').getAttribute('aria-invalid'), 'true'); assert.ok(Math.abs(row().meas_ft - 3 / FT) < 1e-12);
     act(app, 'pane', 'made'); set(app, 'conn|' + id + '|app|torque', '3000'); assert.ok(Math.abs(rec(app).rows[0].tqApp - 3000 / 1.35582) < 0.02);
     act(app, 'pane', 'drifted'); set(app, 'drift||special_in|size', '70'); assert.ok(Math.abs(rec(app).drift.special_in - 70 / 25.4) < 1e-9);
     app.input(fld(app, 'drift||result|text'), 'pass'); app.flush(20); assert.strictEqual(rec(app).drift.result, 'pass'); P(app).undo(); app.flush(20); assert.strictEqual(rec(app).drift.result, ''); assert.strictEqual(fld(app, 'drift||result|text').value, '');
-    act(app, 'pane', 'items'); set(app, 'row|' + id + '|meas_ft|length', ''); assert.strictEqual(row().meas_ft, undefined); set(app, 'row|' + id + '|len_ft|length', ''); assert.strictEqual(row().len_ft, 3.05 / FT); errs(app, assert);
+    act(app, 'pane', 'items'); set(app, 'row|' + id + '|meas_ft|length', ''); assert.strictEqual(row().meas_ft, undefined); set(app, 'row|' + id + '|len_ft|length', ''); assert.strictEqual(row().len_ft, 3.06 / FT); errs(app, assert);
   } },
   { name: 'SU2b the decimal comma: fields and typed items', wp: 'WSB-P5', run(app, assert) {
     const W = app.win; open(app); W.WTS_units.setSystem('metric'); W.WTS_a11y.decimalComma(true); app.flush(50); assert.strictEqual(W.WTS_schem_fmt.dc(), true); act(app, 'new');

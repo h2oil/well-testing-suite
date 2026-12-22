@@ -142,7 +142,7 @@
     }
     // a stored value as the text of a field: at most dp decimals, no digit groups. Leaving that text as it is changes nothing (Fields.commit),
     // so the full precision of the stored value is never lost by a look at its field
-    function short(F, v, cat, dp) { var p = Math.pow(10, dp == null ? 3 : dp), x = F.dv(v, cat); return _fin(x) ? F.cellText(Math.round(x * p) / p, 'none') : ''; }
+    function short(F, v, cat, dp) { if (cat === 'length' && dp == null) return F.cellDepth(v); var p = Math.pow(10, dp == null ? 3 : dp), x = F.dv(v, cat); return _fin(x) ? F.cellText(Math.round(x * p) / p, 'none') : ''; }
     function qty(F, text, cat) { var q = F.qty(text, cat); return (q && q.cat === cat && _fin(q.v)) ? q.v : null; }
     function unitHint(F, cat) { return cat === 'length' ? (F.metric() ? '2500 or 2500 m' : '8200, 8200 ft or 2500 m') : ''; }
 

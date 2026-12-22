@@ -223,7 +223,7 @@
         opts.push(['', e.table ? 'Size not known yet' : 'Size: enter it in the row panel']);
         opts = opts.concat(sizeOptions(a, e.table));
         if (val === null) val = P ? 'same' : '';
-        var jt = P && _fin(P.jt_ft) ? F.cellText(P.jt_ft, 'length') : '';
+        var jt = P && _fin(P.jt_ft) ? F.cellDepth(P.jt_ft) : '';
         return _head('Add pipe') + _sel('Pipe', 'p_kind', _pipeKinds(s).map(function (x) { return [x, L.entry(x).name]; }), k) + _sel('Size and weight', 'p_size', opts, val) +
             '<div class="wsb-l-2">' + ui.field('Length or joints', _f('p_len', ''), { k: 'p_len', maxlength: 24, placeholder: F.metric() ? '10 jts or 95 m' : '10 jts or 310 ft' }) +
             ui.field('Joint length (' + F.lab('length', 'ft') + ')', _f('p_jt', jt), { k: 'p_jt', maxlength: 24, placeholder: 'blank' }) + '</div>' + _noteHtml('pipe') +
@@ -330,7 +330,7 @@
         var L = _L(), F = a.fmt, ui = a.ui, M = a.M(), s = _active(a), h = _head('String templates');
         if (s.role === 'casing') return h + '<p class="wsb-l-n">Templates are for tubing and work strings: pick one in the toolbar.</p>';
         var bot = _tplBottom(a, s), S = _S(), ask = L0.ask && L0.ask.t === 'tpl' ? L0.ask : null;
-        h += ui.field('Bottom of ' + s.name + ' (' + F.lab('length', 'ft') + ')', _f('t_bot', s.rows.length ? F.cellText(S.depths(M, null).byString[s.id].bot, 'length') : ''), { k: 't_bot', maxlength: 24, note: bot === null ? 'Give the depth the string reaches.' : (bot !== bot ? 'That is not a depth.' : 'The pipe between the tools is fitted to this depth.') });
+        h += ui.field('Bottom of ' + s.name + ' (' + F.lab('length', 'ft') + ')', _f('t_bot', s.rows.length ? F.cellDepth(S.depths(M, null).byString[s.id].bot) : ''), { k: 't_bot', maxlength: 24, note: bot === null ? 'Give the depth the string reaches.' : (bot !== bot ? 'That is not a depth.' : 'The pipe between the tools is fitted to this depth.') });
         if (ask) {
             var gone = s.rows.filter(function (r) { return !(L.entry(r.kind) && L.entry(r.kind).pipe); }), lines = (M.lines || []).filter(function (l) { return l.sid === s.id; });
             h += '<div class="wsb-l-ask" role="group" aria-label="Replace the rows"><b>' + esc('Replace the rows of ' + s.name + ' with \u201c' + _tplName(ask.id) + '\u201d?') + '</b><p class="wsb-l-n"><b>Goes:</b> ' + esc(_pl(F, s.rows.length, 'row', 'rows') +
@@ -537,7 +537,7 @@
         if (jtx !== '' && !(jt > 0 && jt <= 200)) return _say(a, 'pipe', 'That is not a joint length.');
         if (!q || (q.cat !== 'length' && q.cat !== 'count') || !(q.v > 0) || (q.cat === 'length' && q.v > MAX_FT)) return _say(a, 'pipe', 'Give a length, or a number of joints written as 10 jts.');
         if (z) { it.od_in = z.od_in; if (_fin(z.id_in)) it.id_in = z.id_in; if (_fin(z.wt_ppf)) it.wt_ppf = z.wt_ppf; }
-        if (jt !== null) it.jt_ft = (P && _fin(P.jt_ft) && jtx === F.cellText(P.jt_ft, 'length')) ? P.jt_ft : jt;
+        if (jt !== null) it.jt_ft = (P && _fin(P.jt_ft) && jtx === F.cellDepth(P.jt_ft)) ? P.jt_ft : jt;
         if (q.cat === 'count') {
             if (Math.floor(q.v) !== q.v) return _say(a, 'pipe', 'The number of joints is a whole number.');
             if (!_fin(it.jt_ft)) return _say(a, 'pipe', 'To add by joints, give the joint length too.');

@@ -53,7 +53,7 @@
         if (!_fin(v)) return cat && !_fin(v) && typeof v === 'string' ? v : '';
         if (cat === 'num') return F.dc() ? String(+v.toPrecision(10)).replace('.', ',') : String(+v.toPrecision(10));
         if (cat === 'size') return F.cellText(v, 'lengthSmall');
-        return F.cellText(v, cat);
+        return cat === 'length' ? F.cellDepth(v) : F.cellText(v, cat);
     }
     // a typed value → {v} (null = blank) | {err}
     function _read(F, t, cat) {
@@ -381,6 +381,8 @@
             _commit(a, r, lab, el); return;
         }
         if (cat === 'long') { if (v === cur.note) return; _commit(a, N.update(M, cur.id, { note: v }), 'Notes of ' + c, el); return; }
+        // the text as it was painted is the stored value, not its rounding
+        if (cat === 'length' && v !== '' && v === el.getAttribute('value') && !_own(ST.bad, el.getAttribute('data-at')) && w === 'row') { var r0 = cur.rows.filter(function (y) { return y.id === id; })[0]; if (r0 && !(k === 'len_ft' && r0.lenNom)) return; }
         var R = _read(F, v, cat);
         if (R.err) { _err(el, R.err); return; }
         delete ST.bad[el.getAttribute('data-at')];

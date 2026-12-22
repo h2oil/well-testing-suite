@@ -163,7 +163,7 @@ module.exports = [
         act(app, 'mode', 'simple'); act(app, 'addstr', 'casing'); put('bot', '1234'); put('jt', '40'); put('top', 'x');
         act(app, 'zoomout'); P(app).select([tub(app).rows[0].id]); act(app, 'mode', 'true'); act(app, 'view', 'tally'); act(app, 'view', 'drawing');
         same(assert, [val('top'), val('bot'), val('jt')], ['x', '1234', '40'], 'kept through every repaint');
-        sys('metric'); same(assert, [val('top'), val('bot'), val('jt')], ['x', '376.1232', '12.192']); sys('imperial'); sys('metric'); assert.strictEqual(val('bot'), '376.1232');
+        sys('metric'); same(assert, [val('top'), val('bot'), val('jt')], ['x', '376.12', '12.19']); sys('imperial'); sys('metric'); assert.strictEqual(val('bot'), '376.12');
         put('top', '0'); act(app, 'addgo'); assert.ok(bots(app).some((b) => b[0] === 'casing' && b[2] === 1234), JSON.stringify(bots(app)));
         act(app, 'addstr', 'openhole'); assert.ok(val('bot') !== ''); put('dia', '8-1/2'); sys('imperial'); assert.ok(val('dia') === '8.5', val('dia'));
       } finally { W.WTS_a11y.decimalComma(false); sys('imperial'); }

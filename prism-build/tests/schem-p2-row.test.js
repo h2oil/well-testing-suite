@@ -307,6 +307,18 @@ module.exports = [
       ptr(app, up, 'pointerdown'); app.change(el); ptr(app, up, 'pointerup'); app.click(up); app.flush(10); el = side(app, '[data-k="id_in"]');
       assert.ok(at() < was && el.value === '4.x' && el.getAttribute('aria-invalid') === 'true' && /not a size/.test(note(el)), 'the refused text and its reason stay');
       set(app, 'id_in', '4'); el = side(app, '[data-k="id_in"]'); assert.ok(row(app, id).id_in === 4 && !el.hasAttribute('aria-invalid') && note(el) === '');
+      // the same with a button outside the panel, and with one that writes the refused field itself: the panel's head says what was not changed (plan 17.6, L-3)
+      const head = () => { const e = side(app, '[data-s="head"] .wsb-f-err'); return e ? e.textContent : ''; }, S = app.win.WTS_schem, tb = app.el('wsb_tb');
+      [['id_in', '4.x', { note: 'n1' }], ['len_ft', '6..5', { len_ft: 7 }], ['id_in', '4.y', { id_in: 3.9 }]].forEach(([k, v, patch]) => {
+        P(app).select([id]); app.flush(10); const e = side(app, '[data-k="' + k + '"]'); e.focus(); app.input(e, v, { change: false });
+        ptr(app, tb, 'pointerdown'); app.change(e); ptr(app, tb, 'pointerup'); const M = P(app).model(), sid = tubing(M).id;
+        assert.ok(P(app).commit(S.op.updateRow(M, sid, id, patch, {}), 'Another change')); app.flush(10);
+        const f = side(app, '[data-k="' + k + '"]');      // the text and its reason stay where the change left the field alone; else the head says it
+        if (!(k in patch)) assert.ok(f.value === v && f.getAttribute('aria-invalid') === 'true' && /not a size/.test(note(f)), 'kept: ' + note(f));
+        else assert.ok(/was not changed: That is not a/.test(head()) && !f.hasAttribute('aria-invalid'), k + ' ' + JSON.stringify(patch) + ': ' + head());
+        ptr(app, tb, 'pointerdown'); ptr(app, tb, 'pointerup'); const M2 = P(app).model(); P(app).commit(S.op.updateRow(M2, sid, id, { note: 'n' + v }, {}), 'Yet another'); app.flush(10); assert.strictEqual(head(), '', 'said once');
+      });
+      set(app, 'id_in', '4');
       // joints
       const pipe = tubing(P(app).model()).rows[2].id; P(app).select([pipe]); app.flush(10);
       app.input(side(app, '[data-k="joints"]'), '31.1 31.2 31.3', { change: false }); click(app, '[data-act="rowjoints"]');
