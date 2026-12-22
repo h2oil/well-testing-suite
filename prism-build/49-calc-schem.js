@@ -88,6 +88,8 @@
 //          name) → {sid, md} | null (shows the line), end()} for a drag that starts in the library
 //   Slot menu:row = the row menu (html / bind get arg {id, sid, ids}); menu:view, menu:add and menu:file add to the page's own menus. A dialog
 //   module may bring a card of the start panel: start {title, text, order, arg} (a card with the title of a built-in one replaces it).
+//   A view module with solo: true is shown without the command box, the figures, the rail and the side. The start panel, the build checklist
+//   and the survey offer open the dialogs start ({path: casing | string | test | describe}) and well ({sec: 'survey'}) when they exist.
 //   Modules of this file, registered only when no other file has taken the key: row (side), tally (view:tally), checks and steps (side),
 //   and the dialogs addstring (arg tubing | long | work | casing | liner | tieback | openhole), startcasing, describe, survey.
 // ════════════════════════════════════════════════════════════════════
@@ -202,8 +204,12 @@
         return s ? s.rows.filter(function (r) { return ST.sel.indexOf(r.id) !== -1; }).map(function (r) { return r.id; }) : [];
     }
     function _follow(M) {             // the active string follows the selection
-        var S = _S(), f = (S && ST.sel.length) ? S.find(M, ST.sel[ST.sel.length - 1]) : null;
-        if (f && (f.type === 'row' || f.type === 'string')) ST.sid = f.sid;
+        var S = _S(), i, f, sid;
+        for (i = ST.sel.length - 1; S && i >= 0; i--) {
+            f = S.find(M, ST.sel[i]);
+            sid = !f ? null : (f.type === 'row' || f.type === 'string' ? f.sid : (f.type === 'line' ? f.obj.sid : null));
+            if (sid) { ST.sid = sid; return; }
+        }
     }
 
     // ── writing, undo, redo ────────────────────────────────────────────────────────────────────────────────
@@ -710,7 +716,7 @@
                 Object.keys(menu).filter(function (n) { return n !== 'file' && n !== 'view' && n !== 'add'; }).map(function (n) { return _menuHtml(n, menuTitle[n], menu[n]); }).join('');
         }
         if ($('wsb_tb_add')) $('wsb_tb_add').innerHTML = _menuHtml('add', '+', ADD_ITEMS.map(function (a) { return '<button type="button" class="wsb-item" data-act="addstr" data-v="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join('') +
-            '<button type="button" class="wsb-item" data-act="rmstr" id="wsb_rmstr" style="display:none"></button>' + (menu.add || ''), 'Add a string');
+            '<button type="button" class="wsb-item" data-act="rmstr" id="wsb_rmstr" aria-label="Remove the string" style="display:none">Remove the string</button>' + (menu.add || ''), 'Add a string');
         mods.forEach(function (x) {
             if (x.slot === 'dialog' || _isCtx(x)) return;
             var sec = root.querySelector('[data-wsb-ext="' + x.key + '"]'), el = sec ? sec.querySelector('.wsb-ext-b') : null;
@@ -905,14 +911,14 @@
         var fb = root.querySelector('[data-act="full"]'), S = _S();
         if (fb) { fb.style.display = (S.FEATURES && S.FEATURES.fullscreen === true) ? '' : 'none'; fb.setAttribute('title', ST.full ? 'Leave full screen (Esc)' : 'Full screen'); fb.setAttribute('aria-label', ST.full ? 'Leave full screen' : 'Full screen'); }
         var ed = root.querySelector('.wsb-ed');
-        if (ed && ed.classList) { ed.classList[ST.full ? 'add' : 'remove']('wsb-full'); ed.classList[ST.rail ? 'add' : 'remove']('wsb-rail-on'); }
+        if (ed && ed.classList) { ed.classList[ST.full ? 'add' : 'remove']('wsb-full'); ed.classList[ST.rail ? 'add' : 'remove']('wsb-rail-on'); ed.classList[_mods().some(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; }) ? 'add' : 'remove']('wsb-solo'); }
         _press('[data-act="rail"]', ST.rail);
         var mb = root.querySelector('[data-act="more"]'), mo = $('wsb_more');
         if (mb) mb.setAttribute('aria-expanded', ST.more ? 'true' : 'false');
         if (mo && mo.classList) mo.classList[ST.more ? 'add' : 'remove']('wsb-open');
         if (ss && ss.parentNode && ss.parentNode.classList) ss.parentNode.classList[strs.length ? 'remove' : 'add']('wsb-none');
         var rm = $('wsb_rmstr'), as = sid ? _str(M, sid) : null;
-        if (rm) { rm.style.display = as ? '' : 'none'; rm.textContent = as ? 'Remove ' + as.name : ''; }
+        if (rm) { rm.style.display = as ? '' : 'none'; rm.textContent = as ? 'Remove ' + as.name : 'Remove the string'; rm.setAttribute('aria-label', rm.textContent); }
         _paintViewMenu(M, has, tv);
         // Keep depths: pressed while view.keep is on (the default); a setting of the stored model, so disabled while nothing is drawn
         var kb = root.querySelector('[data-act="keep"]'), keep = _keep(M);
@@ -1458,7 +1464,7 @@
         strs.forEach(function (s) { s.rows.forEach(function (r) { if (s.role === 'tubing' && !_isPipe(r.kind)) tools++; if (r.lenNom) nom.push(r.id); }); });
         var bot = inn.length ? S.depths(M, _ctx()).byString[inn[0].id].bot : null, at = function (fr) { var v = Math.round(F.dv(bot * fr, 'length') / 10) * 10; return v + (m ? ' m' : ' ft'); };
         return [
-            { ok: cas.length > 0, t: 'Casing strings with their shoes', b: 'Casing layouts', act: 'dlg', v: 'startcasing' },
+            { ok: cas.length > 0, t: 'Casing strings with their shoes', b: 'Casing layouts', act: 'start', v: 'casing' },
             { ok: inn.length > 0, t: 'The tubing or test string', b: 'Add a string', act: 'addstr', v: 'tubing' },
             { ok: tools > 0, t: 'Equipment in the string', b: 'Type the first item', act: 'fill', v: bot ? 'packer at ' + at(0.9) : 'packer at ' },
             { ok: inn.length > 0 && ends, t: 'An end on every inner string (entry guide, shoe or plug)', b: 'Type it', act: 'fill', v: bot ? 'wireline entry guide at ' + Math.round(F.dv(bot, 'length') * 100) / 100 + (m ? ' m' : ' ft') : '' },
@@ -1541,7 +1547,7 @@
         if (W === 'long') { var one = M.strings.filter(function (s) { return s.role === 'tubing' && s.kind === 'tubing'; })[0]; if (one) { var u = S.op.updateString(M, one.id, { kind: 'long' }, { fmt: F }); if (u.ok) { W2 = u.M; notes = u.notes; } } }
         var spec = { role: A[0], kind: kind, top_ft: top, bot_ft: bot, pipe: { kind: p[0] === 'drillpipe' ? 'dp' : (W === 'liner' ? 'liner' : p[0]), od_in: ps.od_in, id_in: ps.id_in, wt_ppf: ps.wt_ppf, jt_ft: jt } };
         var r = S.op.addString(W2, spec, { fmt: F });
-        if (r.ok && tpl) { var f0 = S.find(r.M, r.sel[0]), t = S.op.applyTemplate(r.M, f0.sid, tpl, { bottom_ft: bot, fmt: F, mode: _mode(M) }); if (t.ok) t.notes = r.notes.concat(t.notes); r = t; }
+        if (r.ok && tpl) { var f0 = S.find(r.M, r.sel[0]), t = S.op.applyTemplate(r.M, f0.sid, tpl, { bottom_ft: bot, fmt: F, mode: _mode(M) }); if (t.ok) { t.notes = r.notes.concat(t.notes); if (!t.sel.length) t.sel = [f0.sid]; } r = t; }
         if (r.ok) r.notes = notes.concat(r.notes || []);
         if (a.commit(r, 'Add ' + A[2].charAt(0).toLowerCase() + A[2].slice(1) + ' to ' + F.depth(bot))) a.close();
         return true;
@@ -1613,16 +1619,22 @@
         if (!m || !S.wp || typeof S.wp.importFrom !== 'function') { _flash('There is no Well Performance model to read.', 'info'); return; }
         commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Import from Well Performance');
     }
+    // the ways to start: the wizard of the well-data module (dialog start, arg {path}) when it is loaded, else the small dialogs of this file
+    var START = { casing: ['startcasing', undefined], string: ['addstring', 'tubing'], test: ['addstring', 'work'], describe: ['describe', undefined] };
+    function _dlg(k) { var m = _X()[k]; return !!(m && m.slot === 'dialog'); }
+    function _start(path) { if (_dlg('start')) return _open('start', { path: path }); var d = START[path]; return d ? _open(d[0], d[1]) : false; }
+    // the survey editor: the well-data module (dialog well, arg {sec: 'survey'}) when it is loaded, else the dialog of this file
+    function _openSurvey() { return _dlg('well') ? _open('well', { sec: 'survey' }) : _open('survey'); }
     // the start panel of an empty schematic. A dialog module may bring its own card: start: {title, text, order, arg}
     function _startCards() {
-        var X = _X(), L = _L(), out = [{ o: 10, t: 'From the casing', d: 'Pick a casing layout, then add the string', act: 'dlg', v: 'startcasing' }, { o: 20, t: 'From the string', d: 'Size, weight and depth, with or without a completion', act: 'addstr', v: 'tubing' },
-            { o: 30, t: 'From a test string', d: 'Drill pipe or tubing with downhole test tools', act: 'addstr', v: 'work' }, { o: 40, t: 'Describe it', d: 'Write or paste the well in plain words', act: 'dlg', v: 'describe' }];
+        var X = _X(), L = _L(), out = [{ o: 10, t: 'From the casing', d: 'Pick a casing layout, then add the string', act: 'start', v: 'casing' }, { o: 20, t: 'From the string', d: 'Size, weight and depth, with or without a completion', act: 'start', v: 'string' },
+            { o: 30, t: 'From a test string', d: 'Drill pipe or tubing with downhole test tools', act: 'start', v: 'test' }, { o: 40, t: 'Describe it', d: 'Write or paste the well in plain words', act: 'start', v: 'describe' }];
         var m = _wpModel();
         if (m && m.well && Array.isArray(m.well.strings) && m.well.strings.length) out.push({ o: 50, t: 'From Well Performance', d: 'Read the strings of the well model', act: 'wpimport', v: '' });
         _mods().forEach(function (x) {
             var s = x.slot === 'dialog' && x.m.start && typeof x.m.start === 'object' ? x.m.start : null;
             if (!s) return;
-            out = out.filter(function (c) { return !(c.t === s.title || (c.act === 'dlg' && c.v === x.key)); });
+            out = out.filter(function (c) { return !(c.t === s.title || (c.act === 'dlg' && c.v === x.key) || (c.act === 'start' && START[c.v] && START[c.v][0] === x.key && !START[c.v][1])); });
             out.push({ o: _fin(s.order) ? s.order : 60, t: String(s.title || x.m.title || x.key), d: String(s.text || ''), act: 'dlg', v: x.key, id: s.arg });
         });
         return out.sort(function (a, b) { return a.o - b.o; });
@@ -2036,7 +2048,8 @@
         else if (name === 'land') _landGo(b);
         else if (name === 'goto') { var gid = b.getAttribute('data-id'); _setView('drawing'); _select([gid]); _reveal(gid); }
         else if (name === 'gochecks') _goSide('checks');
-        else if (name === 'survey') { _open('survey'); }
+        else if (name === 'survey') _openSurvey();
+        else if (name === 'start') _start(v);
         else if (name === 'svimport') _svImport();
         else if (name === 'dlg') _open(v, b.getAttribute('data-id') || undefined);
         else if (name === 'wpimport') _wpImport();
@@ -2054,7 +2067,7 @@
         else if (name === 'chip') { var inp = $('wsb_cmd'); if (inp) { inp.value = String(v || ''); _cmdGo(); try { inp.focus(); } catch (e) { /* ignore */ } } }
         else if (name === 'dlgclose') _close(false);
         else return false;
-        if (menu && /^(sample|new|survey|addstr|rmstr|dlg|wpimport)$/.test(name)) menu.removeAttribute('open');
+        if (menu && /^(sample|new|survey|addstr|rmstr|dlg|start|wpimport)$/.test(name)) menu.removeAttribute('open');
         return true;
     }
     function _onClick(ev) {
@@ -2321,6 +2334,8 @@
         '#wsb_root .wsb-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 12px}#wsb_root .wsb-form .wsb-rowh{grid-column:1 / -1}#wsb_root .wsb-ta{font-family:"Courier New",monospace;resize:vertical;white-space:pre;overflow-x:auto}',
         // the side stays beside the drawing while the page scrolls (wide windows)
         '@media (min-width:1101px){#wsb_root .wsb-side,#wsb_root .wsb-rail{position:sticky;top:78px;max-height:calc(100vh - 290px);overflow:auto}#wsb_root .wsb-full .wsb-side,#wsb_root .wsb-full .wsb-rail{max-height:calc(100vh - 220px)}}',
+        // a view that stands alone (module flag solo): the tools of the drawing step aside
+        '#wsb_root .wsb-solo :is(.wsb-cmd,.wsb-kpis,.wsb-fit,.wsb-rail,.wsb-side){display:none!important}#wsb_root .wsb-solo .wsb-main{grid-template-columns:minmax(0,1fr)!important}',
         // full screen: one fixed layer over the page (the safe areas of the iPhone app are in ios-styles.css, section 15)
         '#wsb_root .wsb-ed.wsb-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg0);padding:8px 12px;box-sizing:border-box}#wsb_root .wsb-full .wsb-tb{top:0}#wsb_root .wsb-full :is(.wsb-chips,.wsb-kpis,.wsb-fit,.wsb-cmd-on,.wsb-lab){display:none!important}#wsb_root .wsb-full .wsb-cmd{padding:6px 8px}',
         '@media (max-width:1100px){#wsb_root .wsb-railb{display:inline-block}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-main.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-rail{grid-column:1 / -1}}',
