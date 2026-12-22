@@ -64,7 +64,14 @@ function helpers(assert, E, what, m) {
 }
 
 // one case → [] of failures is not used: the asserts throw with the case id in the message
+// c.noOp: the case runs on the engine without that operation (put back afterwards)
 function runCase(assert, E, c, o) {
+  if (!c.noOp || !E.S.op[c.noOp]) return runCase0(assert, E, c, o);
+  const keep = E.S.op[c.noOp];
+  delete E.S.op[c.noOp];
+  try { return runCase0(assert, E, c, o); } finally { E.S.op[c.noOp] = keep; }
+}
+function runCase0(assert, E, c, o) {
   o = o || {};
   const m = metricOf(c), e = envOf(c), what = c.id + ' ' + JSON.stringify(c.t.length > 80 ? c.t.slice(0, 80) + '…' : c.t);
   const M = modelOn(E, c.on), before = canon(M);

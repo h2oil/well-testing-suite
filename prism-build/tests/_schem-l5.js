@@ -18,7 +18,9 @@
 //   expected: ops (parse: the op of each command), a (parse: fields of the first command's args), err ([code]: the entry fails with it),
 //   ok (plan; default true unless err), ask, kinds (line kinds that must be there), say (a pattern some line matches), page,
 //   str (the string the checks read: an id, or 'sel' = the string of the first selected id), top ([tops of the selected rows] in the display
-//   unit), bot (that string's bottom), rows (its row kinds, space separated), x (a check of its own: (R, H) → nothing; H has the helpers) }
+//   unit), bot (that string's bottom), rows (its row kinds, space separated), x (a check of its own: (R, H) → nothing; H has the helpers),
+//   noOp (an engine operation the case runs without) }
+// READ cases: TABLE rows [kind, length in `unit`, count]; TOPS tops [name, top, bottom, rock] in `unit` (default ft)
 'use strict';
 
 const FT = 0.3048;
@@ -383,8 +385,9 @@ const CASES = [
   { id: 'L5-J05', t: 'add 20 m of tubing below the packer', on: 'B', mode: 'push', ops: ['addRun'], bot: 2500.5 },
   { id: 'L5-J06', t: 'add 20 m of 3-1/2" tubing below the packer', on: 'B', bot: 2480.5, x: (R, H) => { const r = H.row(R, 's5', R.sel[0]); H.eq(r.od_in, 3.5, 'a 3-1/2" run'); H.near(r.len_ft, 20 / FT, 'length', 1e-9); } },
   { id: 'L5-J07', t: 'add 3 joints of pup joint', on: 'B', err: ['UNKNOWN_ITEM'] },
-  { id: 'L5-J08', t: 'space out to 2480 m', on: 'B', ops: ['spaceOut'], err: ['UNKNOWN_VERB'] },                               // wave 0 has no op.spaceOut
-  { id: 'L5-J09', t: 'space out to 2480 m with 2.44, 1.22 m pups', on: 'B', ops: ['spaceOut'], a: { pups: [2.44 / FT, 1.22 / FT] }, err: ['UNKNOWN_VERB'] },
+  // without op.spaceOut (lane L1 adds it) the plan refuses; noOp: the test removes the operation from its engine for these two cases
+  { id: 'L5-J08', t: 'space out to 2480 m', on: 'B', ops: ['spaceOut'], err: ['UNKNOWN_VERB'], noOp: 'spaceOut' },
+  { id: 'L5-J09', t: 'space out to 2480 m with 2.44, 1.22 m pups', on: 'B', ops: ['spaceOut'], a: { pups: [2.44 / FT, 1.22 / FT] }, err: ['UNKNOWN_VERB'], noOp: 'spaceOut' },
   // ── errors, typos, ambiguities, refusals ──────────────────────────────────────────────────────────────────────────────────────────
   { id: 'L5-E01', t: 'frobnicate the well', on: 'B', err: ['UNKNOWN_VERB'] },
   { id: 'L5-E02', t: 'thingamajig at 2000 m', on: 'B', err: ['UNKNOWN_ITEM'] },
@@ -459,24 +462,52 @@ const READ = {
   TABLE: [
     { id: 'L5-T01', text: 'Item\tLength (m)\tOD (in)\nTubing\t2400\t3-1/2\nSliding sleeve\t1.2\t\nProduction packer\t2.1\t\nTubing\t30\t3-1/2', env: { metric: true, dc: false },
       rows: [['tubing', 2400], ['sleeve', 1.2], ['packer', 2.1], ['tubing', 30]], unit: 'm' },
-    { id: 'L5-T02', text: 'Description;Qty;Length ft\nTubing 3-1/2" 9.3# L80;78 jts;2420,5\nPacker;1;6,2\nTubing;2;61,8', env: { metric: false, dc: true },
+    { id: 'L5-T02', unit: 'ft', text: 'Description;Qty;Length ft\nTubing 3-1/2" 9.3# L80;78 jts;2420,5\nPacker;1;6,2\nTubing;2;61,8', env: { metric: false, dc: true },
       rows: [['tubing', 2420.5, 78], ['packer', 6.2, 1], ['tubing', 61.8, 2]], unit: 'ft' },
-    { id: 'L5-T03', text: 'tubing,2400\nwidget,3\npacker,2', env: { metric: true, dc: false }, rows: [['tubing', 2400], [null, 3], ['packer', 2]], unknown: ['widget'] },
-    { id: 'L5-T04', text: 'Item  Length  Top  Bottom\nTubing  100.0  0.0  100.0\nPacker  2.0  100.0  102.5', env: { metric: true, dc: false },
+    { id: 'L5-T03', unit: 'm', text: 'tubing,2400\nwidget,3\npacker,2', env: { metric: true, dc: false }, rows: [['tubing', 2400], [null, 3], ['packer', 2]], unknown: ['widget'] },
+    { id: 'L5-T04', unit: 'm', text: 'Item  Length  Top  Bottom\nTubing  100.0  0.0  100.0\nPacker  2.0  100.0  102.5', env: { metric: true, dc: false },
       rows: [['tubing', 100], ['packer', 2]], check: 1 },                                     // the pasted bottom 102.5 disagrees with 102.0
+    { id: 'L5-T05', unit: 'ft', text: 'Tubing\t31.2 ft\nPacker\t6.5 ft', env: { metric: false }, header: false, rows: [['tubing', 31.2], ['packer', 6.5]] },       // no heading row
+    { id: 'L5-T06', text: 'Tubing 31.2\nPacker 6\nLanding nipple 2', env: { metric: false }, rows: [['tubing', 31.2], ['packer', 6], ['nipple', 2]], unit: 'ft' },  // single spaces
+    { id: 'L5-T07', unit: 'm', text: 'Item;Length (m)\nTubing;100,25\nPacker;2,1', env: { metric: true }, dc: false, rows: [['tubing', 100.25], ['packer', 2.1]], decimalComma: true },  // detected
+    { id: 'L5-T08', unit: 'ft', text: 'Item\tCum (ft)\nTubing\t100\nPacker\t106', env: { metric: false }, rows: [['tubing', 100], ['packer', 6]] },              // a cumulative column
+    { id: 'L5-T09', unit: 'm', text: 'Item\tOD\tLength\nTubing\t88.9 mm\t9.5 m', env: { metric: false }, rows: [['tubing', 9.5]], od: [3.5] },                 // units in the cells
+    { id: 'L5-T10', unit: 'ft', text: 'Item\tOD (in)\tLength (ft)\nTubing\t2-7/8\t31\nPacker\t5 1/2\t6', env: { metric: true }, rows: [['tubing', 31], ['packer', 6]], od: [2.875, 5.5] },  // fractions
+    { id: 'L5-T11', unit: 'ft', text: 'packet\t6\ntubing\t31', env: { metric: false }, rows: [[null, 6], ['tubing', 31]], err: 'AMBIGUOUS', candidates: ['packer'] },     // one letter off: a question
+    { id: 'L5-T12', text: 'Item\tOD\nTubing\t3-1/2', env: { metric: false }, err: 'NO_DEPTH' },
+    { id: 'L5-T13', text: '', env: { metric: false }, err: 'EMPTY' },
+    { id: 'L5-T14', text: 'Item\tLength\n', env: { metric: false }, err: 'EMPTY' },
+    { id: 'L5-T15', unit: 'ft', text: 'Description;Length;Joints\nTubing 2-7/8" 6.5# N80;100;3\nPacker;2;', env: { metric: false }, rows: [['tubing', 100, 3], ['packer', 2]],
+      x: (r) => r.rows[0].row.grade === 'N80' && r.rows[0].row.od_in === 2.875 && r.rows[0].row.wt_ppf === 6.5 },                                          // size, weight, grade in the name
+    { id: 'L5-T16', text: 'Item\tLength (m)\nTubing\tabc', env: { metric: true }, err: 'BAD_NUMBER' },
   ],
   TOPS: [
-    { id: 'L5-O01', text: 'Cap shale 2950 m shale\nExample sand 3040 m sandstone', env: { metric: true }, tops: [['Cap shale', 2950, null, 'shale'], ['Example sand', 3040, null, 'sand']] },
+    { id: 'L5-O01', unit: 'm', text: 'Cap shale 2950 m shale\nExample sand 3040 m sandstone', env: { metric: true }, tops: [['Cap shale', 2950, null, 'shale'], ['Example sand', 3040, null, 'sand']] },
     { id: 'L5-O02', text: 'Name\tTop\tBottom\nUpper\t9400\t9600\nLower\t9820\t', env: { metric: false }, tops: [['Upper', 9400, 9600, ''], ['Lower', 9820, null, '']] },
     { id: 'L5-O03', text: 'A 3000 m\nB 3000 m', env: { metric: true }, err: 'OVERLAP' },
     { id: 'L5-O04', text: 'A 3100 m\nB 3000 m', env: { metric: true }, err: 'BAD_ORDER' },
+    { id: 'L5-O05', text: 'Top A, 2500\nTop B: 2600 m', env: { metric: true }, tops: [['Top A', 2500 / FT, null, ''], ['Top B', 2600 / FT, null, '']] },
+    { id: 'L5-O06', text: 'Brent 9000 ft', env: { metric: true }, tops: [['Brent', 9000, null, '']] },                                     // a typed unit is honoured
+    { id: 'L5-O07', text: '2950\tCap\tshale', env: { metric: true }, tops: [['Cap', 2950 / FT, null, 'shale']] },                          // any order
+    { id: 'L5-O08', text: 'A 3000 2900 m', env: { metric: true }, err: 'BAD_ORDER' },
+    { id: 'L5-O09', text: 'A 3000 3100 3200', env: { metric: true }, err: 'BAD_NUMBER' },
+    { id: 'L5-O10', text: 'A 2950,5 m\nB 3040,25 m', env: { metric: true, dc: true }, tops: [['A', 2950.5 / FT, null, ''], ['B', 3040.25 / FT, null, '']] },
+    { id: 'L5-O11', text: 'Formation\tTop (ft)\nA\t9000', env: { metric: true }, tops: [['A', 9000, null, '']] },                          // a unit in the heading
+    { id: 'L5-O12', text: 'Example sand', env: { metric: true }, err: 'NO_DEPTH' },
+    { id: 'L5-O13', text: '', env: { metric: true }, err: 'EMPTY' },
   ],
   JOINTS: [
     { id: 'L5-J1', text: '9.45 9.52 9.48', env: { metric: true, dc: false }, lens_m: [9.45, 9.52, 9.48] },
     { id: 'L5-J2', text: '31.02\n30.98\n31.10 ft', env: { metric: true, dc: false }, lens_ft: [31.02, 30.98, 31.10] },
     { id: 'L5-J3', text: '9,45; 9,52; 9,48 m', env: { metric: true, dc: true }, lens_m: [9.45, 9.52, 9.48] },
     { id: 'L5-J4', text: '1 9.45\n2 9.52\n3 9.48', env: { metric: true, dc: false }, lens_m: [9.45, 9.52, 9.48] },          // numbered
+    { id: 'L5-J5', text: 'Length (ft)\n31.1\n31.2', env: { metric: true }, lens_ft: [31.1, 31.2] },                              // a unit in the heading
+    { id: 'L5-J6', text: '1\t31.1\t31.1\n2\t31.2\t62.3', env: { metric: false }, lens_ft: [31.1, 31.2] },                       // numbered with a cumulative column
+    { id: 'L5-J7', text: '31.1, 31.2, 31.3', env: { metric: false }, lens_ft: [31.1, 31.2, 31.3], assumed: 'ft' },
+    { id: 'L5-J8', text: '31.1 0 31.2', env: { metric: false }, err: 'OUT_OF_RANGE' },
+    { id: 'L5-J9', text: 'abc', env: { metric: false }, err: 'BAD_NUMBER' },
+    { id: 'L5-J10', text: '', env: { metric: false }, err: 'EMPTY' },
   ],
 };
 
-module.exports = { VERSION: 'schem-l5-1', FT, NIP, PKR, MODELS, CASES, WELLS, READ };
+module.exports = { VERSION: 'schem-l5-2', FT, NIP, PKR, MODELS, CASES, WELLS, READ };
