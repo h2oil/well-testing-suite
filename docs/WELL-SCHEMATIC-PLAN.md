@@ -124,9 +124,11 @@ M = { v:1, next:<int>,                                   // next id counter; ids
   marks:  [ { id, name, md_ft } ],
   lines:  [ { id, kind:'hyd'|'elec'|'fibre'|'chem', name:'', sid, toRow, side:'L'|'R', clamp:'cross'|'mid'|'both'|'none', ch:1 } ],
   doc:    { title:'', no:'', by:'', chk:'', app:'', status:'', notes:[] },
-  sheet:  { paper:'A4'|'A3'|'Letter'|'Tabloid', land:false, parts:{ rows:true, casing:true, lines:true, rock:true, notes:true, checks:true } },
+  sheet:  { paper:'A4'|'A3'|'Letter'|'Tabloid', land:false, parts:{ rows:true, casing:true, lines:true, rock:true, notes:true, checks:true },
+            views:''|'simple'|'true'|'both', survey:true },    // views '' = the view the model is in; the report shows the same drawings
   view:   { labels:'tools'|'all'|'off', line2:'md'|'size'|'tvd'|'len'|'rating'|'none', shoes:true, marks:true, rock:true,
-            scale:'fit'|'true', barriers:false, theme:'auto'|'dark'|'paper', keep:true, numbers:true, tvd:false },
+            scale:'fit'|'true', barriers:false, theme:'auto'|'dark'|'paper', keep:true, numbers:true, tvd:false,
+            mode:'simple'|'true', planInset:true, exag:null },  // exag: diameter factor of the True view, null = automatic
   revs:   [ { rev, status, desc, by, date, snap:null|<model without revs / asm> } ],       // snap kept for the last 3
   asm:    [ assembly record ],  asmNext:1,               // §11; record numbers are never issued twice
   ignore: [ check keys dismissed by the user ] }
@@ -776,8 +778,8 @@ Lanes L1, L2, L3a, L5 and TV run together on `wsb/int`. Decisions recorded here:
   A survey is not typed: `describe` names it in `left`. Surface equipment and lines (catalogue `roles: []`) are no rows: a typed one is refused with
   the way that works. A name that ends in s by itself ("the drill collars") with several matches is a question, not a plural. `describe` writes the pipe
   below an end item or a shoe track as its own line, because rule 2 would add it above.
-- **Page**: the toolbar has a Simple | True switch (`view.mode`, one undo step). In the True view a row is not dragged and a press more than 24 px from the
-  well has no depth. The report figure stays the simple drawing until the sheet option of P4.
+- **Page**: the toolbar has a Simple | True switch (`view.mode`, one undo step). A press more than 24 px from the well has no
+  depth in the True view. (Changed in wave 2, section 17.5: a tool is dragged along the path too, and the report shows the drawing chosen for the sheet.)
 - **True view at a given width** keeps to that width on every sample at 358, 500 and 760 px (≤ 6 px over): names are cut first, never below the widest
   second line; on a phone a depth range writes its unit once and a vertical well's bottom label is one depth. The whole box of a label takes the press.
 - **Names beyond the fixture**: `WTS_schem.endAssembly(s)` (rows of the end assembly); survey warning `SURVEY_NO_AZIMUTH`; `WTS_schem_lib.fits()` codes
@@ -785,6 +787,53 @@ Lanes L1, L2, L3a, L5 and TV run together on `wsb/int`. Decisions recorded here:
   `end:'bot'`).
 - **For the lead**: in D-4's True view the sample's mark and the path note both say "Kick-off point" at one depth.
 - **Lane L2's question on e5**: a short string whose latch reaches into the top of the dual packer is landed (`DUAL_LAND` is not raised).
+
+### 17.5 Record of the wave-2 merge (integration, 2026-12-22; fixture `schem-6`)
+
+Lanes P1 to P5 run together on `wsb/int`. Test file of the seams: `schem-int-w2.test.js` (IX1 to IX10).
+
+**Switched on**: `sheet`, `shop`, `pictures`, `qr`, `fullscreen`, `wpSend`. Each was used end to end on the merged page in Chromium at 1440 x 900 and 390 x 844
+(`wpSend` at 1440 only, with the refusal while integrity ratings exist; pictures at 1440 only).
+
+**Hidden, to be named in the release record (D12)**
+
+- `velocityTemplate` false: a string inside another string has no drawing (17.4).
+- `WTS_schem_shop.iosPics` false: the iPhone / iPad app shows the pictures of a record and does not offer to add one. It needs a camera-use text in the
+  app's Info.plist first (the file chooser offers the camera).
+- `SERIALS_IN_STRING` false (assembly records): the serial numbers of an assembly stay on its record and are not copied to the rows of the string, because the
+  check `SERIAL_DUP` would count one part twice. The page says so.
+
+**Contract changes** (fixture note D-ab): `view.exag`, `sheet.views`, `sheet.survey`, row field `maker`; `applyFix(M, check, { fmt })`; `WTS_schem_page.api()` gains
+`mode`, `checks`, `reveal`, `openRow`, `fill`, `rail(on)`, `drag.over / end`; a view module may say `solo: true` (the shell hides what acts on the strings) and
+`cmd: '<id>'` (the box the "/" key goes to). A record without the new keys reads with the defaults, without a repair.
+
+**Decisions**
+
+- **True view**: a tool is dragged along the path as in the Simple view, and the library shows the same line there.
+- **Report figure**: the drawing or drawings chosen for the sheet (`sheet.views`), else the view the model is in.
+- **Maker**: the pasted maker, the row panel, a typed `maker ...` and the tally files use the one row field `maker`; `equip` is "Type or model", a column of its own.
+- **Example wells** replace the strings and keep the issued revisions and the assembly records of the well. *New* clears everything; Undo brings it back.
+- **Send the strings**: the well model holds one flow path, so of two inner strings side by side only the deeper one is sent and the other one is named. The
+  question before sending holds for the schematic it was asked for.
+- **Messages**: an answer or a refusal whose place is scrolled out of sight stays under the toolbar until it is closed or replaced. The message of a change does
+  not, so it never covers the fields being worked on.
+- **Commands**: `export pdf | png | workbook | csv`, `save as pdf` and `print` act at the first Enter, inside the key event (print window, clipboard).
+
+**Deviations and limits**
+
+- Not built (section 15 P2): protectors "ends only" and channel type per pipe run; a switch per row that hides its label.
+- A revision's snapshot does not hold the client and well details of Client & Well Info, though the sheet prints them: a later change there is not marked. Open
+  question for the lead.
+- `rev.diff` does not compare the depth reference, open hole, reference depths, surface equipment, title block or dismissed checks; `WTS_schem_sheet.changes` adds them, and the
+  sheet and the workbook use that.
+- Undo restores the whole stored text, so a release taken back by Undo is issued again as Rev A with another fingerprint; the journal keeps both entries.
+- Changing an item after a drift or a pressure test does not mark that result as out of date.
+- The model accepts a row of any positive length (a row of 3e8 ft was accepted); typed commands and assembly records stop at 60,000 ft.
+- The PDF holds one picture per sheet: its text cannot be searched. *Print* gives vector lines.
+- The sheets are rebuilt on every change while the Sheet view is open (about 0.8 s for example D-4 with both views on A3, up to 3.7 s for a survey of 2,000 rows).
+- Without IndexedDB, pictures last only while the page is open; the view says so.
+
+**Not run**: WebKit, a real iPhone or iPad (share sheet, picture copy, pinch), opening the workbooks in more than one spreadsheet program, the full test suite, the GUI sweep.
 
 ## 18. Release 6.0 plan (2026-12-22)
 

@@ -48,7 +48,7 @@ module.exports = [
   { name: 'PI4 CSV', wp: 'WSB', opts: false, run(app, assert) {
     const run = (o) => { const E = mk(o); let M = model(E, 'b2'); const s = M.strings.filter((x) => x.role === 'tubing')[0]; M = E.S.op.updateRow(M, s.id, s.rows[1].id, { name: '=1+1, "x"' }).M; return E.win.WTS_schem_io.csv(M, null).split('\r\n'); };
     const a = run({ metric: false, dc: false }); assert.ok(a[0].includes('Length (ft)') && a[2].includes('"\'=1+1, ""x"""')); assert.strictEqual(a[a.length - 1], '');
-    const m = run({ metric: true, dc: true }); assert.ok(m[0].split(';').includes('Length (m)') && !/ft|\(in\)/.test(m[0])); assert.strictEqual(m[3].split(';')[11], '61,83'); m.slice(0, -1).forEach((l) => assert.strictEqual(l.replace(/"[^"]*"/g, '').split(';').length, 22));
+    const m = run({ metric: true, dc: true }); assert.ok(m[0].split(';').includes('Length (m)') && !/ft|\(in\)/.test(m[0])); assert.strictEqual(m[3].split(';')[11], '61,83'); m.slice(0, -1).forEach((l) => assert.strictEqual(l.replace(/"[^"]*"/g, '').split(';').length, 23));
   } },
   { name: 'PI5 file names', wp: 'WSB', opts: false, run(app, assert) {
     const f = mk().win.WTS_schem_io.fileName; assert.strictEqual(f('sheets', '.pdf', { well: 'Example well A-1', rev: 'B' }), 'Example-well-A-1_Rev-B_sheets.pdf'); assert.strictEqual(f('sheet', '.png', { well: '../\u00c4 b/', n: 2 }), 'A-b_sheet-2.png'); assert.strictEqual(f('tally', '.csv', { well: '\u6f22' }), 'Well_tally.csv');

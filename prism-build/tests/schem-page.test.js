@@ -503,7 +503,7 @@ module.exports = [
       // 2026-12-21 wave-0 review: EXT_API.w0 gained mdAt and dropAt (fixture D-n)
       // 2026-12-22 lane P1: the shell adds names (plan section 15 allows it) and keeps every frozen one
       assert.deepStrictEqual(FX.EXT_API.w0.filter((k) => !(k in api)), [], 'every key of EXT_API.w0');
-      assert.deepStrictEqual(Object.keys(api).filter((k) => !FX.EXT_API.w0.includes(k)).sort(), ['checks', 'drag', 'fill', 'mode', 'openRow', 'reveal'], 'and the names P1 added');
+      assert.deepStrictEqual(Object.keys(api).filter((k) => !FX.EXT_API.w0.includes(k)).sort(), ['checks', 'drag', 'fill', 'mode', 'openRow', 'rail', 'reveal'], 'and the names P1 added');
       assert.deepStrictEqual(Object.keys(api.ui).sort(), FX.EXT_UI.slice().sort(), 'api.ui keys = EXT_UI');
       assert.strictEqual(api.fmt, W.WTS_schem_fmt); assert.strictEqual(api.lib, W.WTS_schem_lib);
       app.click(sec.querySelector('[data-act="ping"]')); app.flush(10);
