@@ -143,7 +143,13 @@ module.exports = [
           assert.strictEqual(S.stats(M, c).checksOpen, 0); assert.strictEqual(!!M.survey, k === 'd4', what + ': survey');
           const a = E.D.svg(M, c, {}), t = E.D.trueView(M, c, {});
           balanced(assert, a.svg, what + ' simple'); balanced(assert, t.svg, what + ' true'); assert.deepStrictEqual(Object.keys(t), FX.SHAPE.trueView);
-          [358, 500, 760].forEach((w) => assert.ok(E.D.trueView(M, c, { width: w }).width <= w + 6, what + ': the True view keeps to ' + w + ' px'));
+          [358, 500, 760].forEach((w) => {
+            const z = E.D.trueView(M, c, { width: w }), back = z.svg.slice(z.svg.indexOf('data-part="label-back"')), at = what + ' ' + w + ' px';
+            assert.ok(z.width <= w + 6, at + ': the True view keeps to the width');
+            const box = (back.slice(0, back.indexOf('</g>')).match(/<rect[^>]*>/g) || []).map((q) => { const v = (a) => +new RegExp(' ' + a + '="(-?[\\d.]+)"').exec(q)[1]; return [v('x'), v('y'), v('x') + v('width'), v('y') + v('height')]; });
+            assert.ok(box.length > 5, at + ': labels');
+            box.forEach((b, i) => { assert.ok(b[0] >= -1 && b[2] <= z.width + 1 && b[1] >= 0 && b[3] <= z.height, at + ': label inside ' + b); box.slice(i + 1).forEach((q) => assert.ok(b[0] >= q[2] || b[2] <= q[0] || b[1] >= q[3] || b[3] <= q[1], at + ': labels apart ' + b + ' / ' + q)); });
+          });
           assert.strictEqual(t.source, k === 'd4' ? 'path' : 'vertical', what); if (k !== 'd4') assert.ok(t.notes.some((x) => /No survey: drawn vertical/.test(x)), what + ': said');
           const d = plain(E.C.describe(M, { metric })), Q = plain(E.C.plan(freeze(plain(S.blank())), d.text, { metric }));
           assert.ok(Q.ok && !Q.ask, what + ': the description reads: ' + Q.lines.filter((l) => l.kind === 'error').map((l) => l.text).join(' | '));

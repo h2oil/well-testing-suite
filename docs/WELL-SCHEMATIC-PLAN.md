@@ -779,6 +779,10 @@ Lanes L1, L2, L3a, L5 and TV run together on `wsb/int`. Decisions recorded here:
   well has no depth. The report figure stays the simple drawing until the sheet option of P4.
 - **True view at a given width** keeps to that width on every sample at 358, 500 and 760 px (≤ 6 px over): names are cut first, never below the widest
   second line; on a phone a depth range writes its unit once and a vertical well's bottom label is one depth. The whole box of a label takes the press.
+- **Names beyond the fixture**: `WTS_schem.endAssembly(s)` (rows of the end assembly); survey warning `SURVEY_NO_AZIMUTH`; `WTS_schem_lib.fits()` codes
+  `TOO_DEEP` and `NOT_OFFSHORE`; the retrievable and permanent bridge plugs, the cement retainer, the whipstock and a lost tool now end a string (entry
+  `end:'bot'`).
+- **For the lead**: in D-4's True view the sample's mark and the path note both say "Kick-off point" at one depth.
 - **Lane L2's question on e5**: a short string whose latch reaches into the top of the dual packer is landed (`DUAL_LAND` is not raised).
 
 ## 18. Release 6.0 plan (2026-12-22)

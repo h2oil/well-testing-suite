@@ -1222,7 +1222,7 @@
             else if (it.kind === 'cement' || it.kind === 'sand') b = _rect(it.x0, y0, w, Math.max(ph, 8), 'url(#' + uid + 'p-' + (it.kind === 'sand' ? 'sandfill' : 'cement') + ')', ' stroke="' + T.plug + '" stroke-width="1"');
             else if (it.kind === 'pbtd') {
                 // plug-back depth: a heavy line across the bore, hatched below (to the hole bottom when it is in open hole)
-                var hb = Math.min(10, Math.max(4, ph)), oh = I.openHole && it.p.top_ft > deepest + EPS;
+                var hb = Math.min(10, Math.max(4, ph)), oh = I.openHole && it.p.top_ft > prevShoe + EPS;      // below every shoe, a slotted liner's too
                 if (oh) hb = Math.max(hb, Y(I.openHole.td) - y0);
                 b = _rect(it.x0, y0, w, hb, 'url(#' + uid + 'p-plugfill)') + _line(it.x0, y0 + 1, it.x1, y0 + 1, T.plug, 2);
             } else b = _rect(it.x0, y0, w, 5, T.plug);
