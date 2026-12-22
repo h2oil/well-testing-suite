@@ -324,8 +324,8 @@
         q = snap || p.how === 'frac' ? null : F.qty(t, 'lengthSmall');
         return q && q.cat === 'lengthSmall' && _fin(q.v) ? Number(q.v.toPrecision(14)) : p.in;
     }
-    // the text of a cell: at most four decimals of the display unit (the stored value keeps its full precision; an unchanged text is no edit)
-    function _ct(F, v, cat) { if (!_fin(v)) return ''; if (cat === 'length') return F.cellDepth(v); var x = cat ? F.dv(v, cat) : v, t = String(Math.round(x * 1e4) / 1e4); return F.dc() ? t.replace('.', ',') : t; }
+    // the text of a cell: short, as in the tables (the stored value keeps its full precision; an unchanged text is no edit)
+    function _ct(F, v, cat) { if (!_fin(v)) return ''; if (cat) return F.cellNum(v, cat); var t = String(Math.round(v * 1e4) / 1e4); return F.dc() ? t.replace('.', ',') : t; }
     function _sizeMsg(F) { return 'That is not a size: write it as ' + (F.metric() ? '88.9 mm or 3-1/2".' : '3-1/2, 3.5 in or 88.9 mm.'); }
     // a number of a category typed in a cell: → {v} | {err}
     function _read(F, txt, cat, what, max, snap) {

@@ -606,8 +606,10 @@ module.exports = [
       const del = keyOn(app, draw, 'Delete');
       assert.ok(del.defaultPrevented && !S.find(P(app).model(), pk) && P(app).state().undo === u0 + 1, 'Delete removes the row, one undo step');
       const afterDel = stored(app);
-      keyOn(app, app.el('wsb_cmd'), 'z', { ctrlKey: true });
-      assert.strictEqual(stored(app), afterDel, 'Ctrl+Z in the command box is the field\'s own');
+      app.input(app.el('wsb_cmd'), 'pack', { change: false }); keyOn(app, app.el('wsb_cmd'), 'z', { ctrlKey: true });
+      assert.strictEqual(stored(app), afterDel, 'Ctrl+Z on a text being typed is the field\'s own');
+      app.input(app.el('wsb_cmd'), '', { change: false }); assert.ok(keyOn(app, app.el('wsb_cmd'), 'z', { ctrlKey: true }).defaultPrevented); assert.strictEqual(stored(app), before, 'Ctrl+Z in the empty box undoes');
+      keyOn(app, app.el('wsb_cmd'), 'y', { ctrlKey: true }); assert.strictEqual(stored(app), afterDel, 'and Ctrl+Y brings it back');
       keyOn(app, draw, 'z', { ctrlKey: true });
       assert.strictEqual(stored(app), before, 'Ctrl+Z on the drawing undoes');
       keyOn(app, draw, 'y', { ctrlKey: true });
@@ -938,7 +940,7 @@ module.exports = [
       // the report: a summary line first (the Quick Report key line), formation tops, weights with two decimals, placeholder lengths as numbers
       const m = W.collectPageReport(app.el('pgBody')), sec = {}; m.results.forEach((x) => { sec[x.title] = x; });
       const kv = sec.Summary.items.filter((i) => i.type === 'kv');
-      assert.deepStrictEqual([kv[0].label, kv[0].value], ['Schematic', '5 strings, 16 rows, 7 tools, total depth 10,400.00 ft'], 'the summary line first');
+      assert.deepStrictEqual([kv[0].label, kv[0].value], ['Schematic', '5 strings, 16 rows, 7 tools'], 'the summary line first');
       // (wave-1 merge: the checks are in the build, so the one verdict is theirs)
       assert.strictEqual([].concat(...m.results.map((x) => x.items.filter((i) => i.type === 'note' && i.verdict))).length, 1, 'one verdict: no open checks');
       assert.ok(kv.some((i) => i.label === 'Formation top: Cap shale' && i.value === '9,400.00 ft') && kv.some((i) => i.label === 'Formation top: Example sand' && i.value === '9,820.00 ft'), 'formation tops');

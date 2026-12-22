@@ -102,20 +102,20 @@
     var FIG_W = 640, FIG_W_PHONE = 480, FIG_H = 680, FIG_RATIO = 1.3, PV_MAX = 4000, DASH = '\u2014';
     var KEY_RE = /^[a-z][a-z0-9_]{0,31}$/, SLOT_RE = /^(rail|side|dialog)$|^(view|menu):([a-z][a-z0-9_-]{0,23})$/;
     // the first sentence says what the figure of the report is: the Simple or the True view
-    var NOTES_TRUE = 'The well is drawn along its path: lengths are to scale, diameters are enlarged by the factor printed on the drawing. ',
-        NOTES_SIMPLE = 'A schematic drawing: not to scale across the well, and the depth scale is compressed where break marks show. ';
+    var NOTES_TRUE = 'The drawing is in the page PDF, the PNG and the Sheet view; the short reports hold the tables. It follows the well path: lengths to scale, diameters enlarged by the factor printed on it. ',
+        NOTES_SIMPLE = 'The drawing is in the page PDF, the PNG and the Sheet view; the short reports hold the tables. It is not to scale across, and break marks show where depth is compressed. ';
     var NOTES_REST =
         'Depths are measured depths from the stated reference; each row starts where the rows above it end. ' +
-        'A length marked \u2248 is a placeholder until the real length is entered. Pipe sizes come from the pipe table of the app; ' +
-        'tool diameters and ratings stay blank until entered. Every number is a screening value built from the entered lengths \u2014 ' +
-        'not a design check or a certification. Undo and redo last while this page stays open.';
+        'A length marked \u2248 is a placeholder until the real one is entered. Pipe sizes come from the pipe table; ' +
+        'tool sizes and ratings are blank until entered. Every number is a screening value \u2014 ' +
+        'not a design check or a certification. Undo lasts while this page stays open.';
     var NOTES = NOTES_SIMPLE + NOTES_REST;
 
     // session state: nothing here is stored. raw / M = the stored text last seen and its model (frozen).
     var ST = { known: false, raw: null, M: null, sid: null, sel: [], view: 'drawing', zoom: 1, fit: false, undo: [], redo: [], pend: null, pv: false,
                msg: null, drag: null, eat: false, dlg: null, writing: 0, busyN: 0, lay: null, ctx: null, ctxM: null, w: 0, mounted: [], renders: 0, calcs: 0,
                down: false, later: false, msgLater: false,     // down: a pointer press inside the page; later / msgLater: a repaint / a message held until it ends
-               noteLater: null, armNew: null, tabSid: null, h: 0,    // a field note held during a press; the File entry (New, an example) that waits for its second press; the tab last scrolled to; the room measured
+               kept: '', noteLater: null, armNew: null, tabSid: null, h: 0,    // a field note held during a press; the File entry (New, an example) that waits for its second press; the tab last scrolled to; the room measured
                selMode: false, probe: false, full: false, rail: false, more: false, anchor: null,      // touch select and probe modes; full screen; the library shown on a narrow page; where a range starts
                why: '', fresh: null, sv: null, add: {},      // the paint running; the text of an example as loaded; what the survey box and the add form hold, in ft
                hist: [], histAt: -1, marks: [], cut: null, ctx2: null, hold: null, pinch: null, chk: null, chkM: null, chkU: '', full1: null, showIgn: false, helpOn: false, figW: 0 };
@@ -285,7 +285,7 @@
         from.pop(); to.push(now);
         if (to.length > UNDO_MAX) to.shift();
         var lab = String(e.label || '').replace(/[.\s]+$/, '');
-        ST.msg = { text: word + (lab ? ': ' + lab : '') + (/[\u2026!?]$/.test(lab) ? '' : '.'), kind: 'info' };
+        ST.msg = { text: word + (lab ? ': ' + lab : '') + (/[\u2026!?]$/.test(lab) ? '' : '.'), kind: 'info', change: true };
         _changed(reason);
         return true;
     }
@@ -376,7 +376,7 @@
         if (el.classList) {
             el.classList.remove('wsb-msg-s');
             try { away = !!(tb && tb.offsetHeight) && el.getBoundingClientRect().top < tb.getBoundingClientRect().bottom - 4; } catch (e) { away = false; }
-            if (away && !m.undo) el.classList.add('wsb-msg-s');
+            if (away && !m.undo && !m.change) el.classList.add('wsb-msg-s');
         }
     }
     function _flash(text, kind) {
@@ -501,7 +501,7 @@
     var VIEW_ALIAS = { assemblies: ['assemblies', 'shop', 'asm', 'records'], sheet: ['sheet'], tally: ['tally'], drawing: ['drawing'] };
     function _pageCmd(P) {
         var a = P.pageArg || {};
-        if (P.page === 'select') { _setView('drawing'); _select(a.ids || []); if (ST.sel.length) _reveal(ST.sel[0]); return true; }
+        if (P.page === 'select') { _setView('drawing'); _select(a.ids || []); if (ST.sel.length) _show(ST.sel[0]); return true; }
         if (P.page === 'export') { var sh = _sheetExt(); return !!sh && sh.exportAs(a.kind, api()) !== false; }
         if (P.page === 'zoom') {
             _setView('drawing');
@@ -537,7 +537,7 @@
         var dos = (P.lines || []).filter(function (l) { return l && l.kind === 'do' && typeof l.text === 'string' && l.text; }).map(function (l) { return l.text; });
         var said = dos.length ? dos[0].replace(/[.\s]+$/, '') + (dos.length > 1 ? ', and ' + _plural(dos.length - 1, 'more change', 'more changes') : '') + '.' : null;
         var ok = P.page === 'undo' ? undo() : (P.page === 'redo' ? redo() : (P.page ? _pageCmd(P) : _commit(P, P.label, said)));
-        if (ok) { var inp = $('wsb_cmd'); if (inp && !keepText) inp.value = ''; _clearPreview(); }
+        if (ok) { var inp = $('wsb_cmd'); if (inp && !keepText) inp.value = ''; ST.kept = inp ? inp.value : ''; _clearPreview(); }
         return ok;
     }
     function _cmdGo(now) {      // now: Ctrl / Cmd + Enter applies at once and keeps the text (a name that has to be confirmed is still asked)
@@ -569,6 +569,7 @@
         if (!_views().some(function (v) { return v.name === name; })) return ST.view;
         var other = ST.view !== name, st = $('wsb_stage'), tb = $('wsb_tb'), mg = $('wsb_msg');
         if (other && mg && mg.classList) mg.classList.remove('wsb-msg-s');
+        if (other) ST.helpOn = false;
         ST.view = name;
         _paint('view');
         // a view opened while the page is scrolled past its top is brought into sight, under the toolbar
@@ -724,7 +725,7 @@
             if (!KEY_RE.test(k) || !s || typeof s.build !== 'function') return;
             h += '<button type="button" class="wsb-item" data-act="sample" data-v="' + k + '">' + esc(s.name) + (s.units === 'm' ? ' \u2014 laid out in metres' : ' \u2014 laid out in feet') + '</button>';
         });
-        return h ? '<div class="wsb-vh">Example wells</div>' + h : '';
+        return h ? '<details class="wsb-det wsb-exw"><summary>Example wells</summary>' + h + '</details>' : '';
     }
     var NEW_TEXT = 'New \u2014 clear this schematic', NEW_ASK = 'Press again to clear the schematic (Undo brings it back)', SAMPLE_ASK = 'Press again to replace this schematic (Undo brings it back)';
     // an entry of the File menu that takes the schematic away asks for a second press; true = asked just now, nothing is done yet
@@ -736,7 +737,7 @@
     }
     // close: the question was taken back by a click elsewhere, so the menu that asked it closes too
     function _disarmNew(close) {
-        var A = ST.armNew || null, b = A ? A.b : null, d = (b && typeof b.closest === 'function') ? b.closest('details') : null;
+        var A = ST.armNew || null, b = A ? A.b : null, d = (b && typeof b.closest === 'function') ? b.closest('.wsb-menu') : null;
         ST.armNew = null;
         if (b) b.textContent = A.was;
         if (close && d) d.removeAttribute('open');
@@ -795,8 +796,15 @@
         ST.mounted.push(x);
         try { if (typeof m.render === 'function') m.render(api(), 'open', arg); } catch (e) { _log('module "' + key + '" render', e); }
         var first = x.el ? x.el.querySelector('input, select, textarea') : null;
-        try { (first || box).focus({ preventScroll: true }); if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'nearest' }); } catch (e2) { /* focus is a convenience */ }
+        try { (first || box).focus({ preventScroll: true }); _room(); _dlgShow(box); } catch (e2) { /* focus is a convenience */ }
         return true;
+    }
+    // a panel that opens is seen from its title: under the toolbar, not behind it
+    function _dlgShow(box) {
+        if (typeof box.scrollIntoView !== 'function') return;
+        var pg = $('pgBody'), tb = $('wsb_tb'), r = box.getBoundingClientRect(), p = pg ? pg.getBoundingClientRect() : null, top = Math.max(p ? p.top : 0, tb && _sticky(tb) ? tb.getBoundingClientRect().bottom : 0), bot = p ? p.bottom : G.innerHeight;
+        if (!(r.height > 0) || (r.top >= top + 2 && (r.bottom <= bot || r.top <= top + (bot - top) * 0.35))) return;
+        box.scrollIntoView({ block: 'start' });
     }
     function _close(quiet) {
         var box = $('wsb_dlg'), dlg = ST.dlg;
@@ -950,7 +958,7 @@
         var fb = root.querySelector('[data-act="full"]'), S = _S();
         if (fb) { fb.style.display = (S.FEATURES && S.FEATURES.fullscreen === true) ? '' : 'none'; fb.setAttribute('title', ST.full ? 'Leave full screen (Esc)' : 'Full screen'); fb.setAttribute('aria-label', ST.full ? 'Leave full screen' : 'Full screen'); }
         var ed = root.querySelector('.wsb-ed');
-        if (ed && ed.classList) { ed.classList[ST.full ? 'add' : 'remove']('wsb-full'); ed.classList[ST.rail ? 'add' : 'remove']('wsb-rail-on'); ed.setAttribute('data-view', ST.view); ed.classList[_mods().some(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; }) ? 'add' : 'remove']('wsb-solo'); }
+        if (ed && ed.classList) { ed.classList[ST.full ? 'add' : 'remove']('wsb-full'); ed.classList[ST.rail ? 'add' : 'remove']('wsb-rail-on'); ed.classList[ST.more ? 'add' : 'remove']('wsb-more-on'); ed.setAttribute('data-view', ST.view); ed.classList[tv && has && ST.view === 'drawing' ? 'add' : 'remove']('wsb-tv'); ed.classList[_mods().some(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; }) ? 'add' : 'remove']('wsb-solo'); }
         _press('[data-act="rail"]', ST.rail);
         var mb = root.querySelector('[data-act="more"]'), mo = $('wsb_more');
         if (mb) mb.setAttribute('aria-expanded', ST.more ? 'true' : 'false');
@@ -1094,6 +1102,13 @@
         }
         return (h > 0 && $('wsb_root') && pg.contains($('wsb_root'))) ? Math.max(220, Math.round(h - t - 24)) : 0;
     }
+    // the toolbar got another height (its second row opened or closed): the drawing takes the room it has now
+    function _fitRoom() {
+        if (ST.view !== 'drawing' || !ST.lay || ST.drag) return;
+        var h = _room();
+        if (h === ST.h) return;
+        if (ST.fit) _paint('zoom'); else { ST.h = h; if ($('wsb_draw')) $('wsb_draw').style.maxHeight = h ? _px(h) : ''; }
+    }
     function _availH() {
         var r = _room();
         if (r) return Math.max(200, r - 4);                                   // the box border
@@ -1128,7 +1143,7 @@
             nosv.style.display = noPath ? '' : 'none';
             nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey', { pri: true }) + (_wpSurvey() ? ' ' + UI.btn('Import it from Well Performance', 'svimport') : '') : '';
         }
-        if ($('wsb_probe')) $('wsb_probe').style.display = _hasContent(M) ? '' : 'none';
+        if ($('wsb_probe')) { $('wsb_probe').style.display = _hasContent(M) ? '' : 'none'; if (/^(?:Press|Move over)/.test($('wsb_probe').textContent)) $('wsb_probe').textContent = _probeHint(); }
         if (!_hasContent(M)) {
             box.innerHTML = ''; box.style.display = 'none'; ST.lay = null;
             empty.innerHTML = _emptyHtml(); empty.style.display = '';
@@ -1229,25 +1244,47 @@
         var hw = (h.offsetWidth || 72) + 4, hh = (h.offsetHeight || 34) / 2;      // finger-sized in the iPhone app
         if (L.tv) {
             // beside the label of the row (the picture is dense along the path), else beside the path
-            var q = L.map.xyOf((d.top + d.bot) / 2), lb = $('wsb_canvas') ? $('wsb_canvas').querySelector('svg [data-label-for="' + id + '"]') : null, bb = null;
+            // among the places beside and below its label and on both sides of the path: the one that covers the fewest labels, its own first of all
+            var q = L.map.xyOf((d.top + d.bot) / 2), cv = $('wsb_canvas'), box = $('wsb_draw'), all = [], own = null, best = 1e9;
             try {
-                Array.prototype.slice.call(lb ? lb.querySelectorAll('text') : []).forEach(function (t) {      // its texts, without the leader
-                    var z = t.getBBox(), x1, y1;
-                    if (!(z.width > 0)) return;
-                    if (!bb) { bb = { x: z.x, y: z.y, width: z.width, height: z.height }; return; }
-                    x1 = Math.max(bb.x + bb.width, z.x + z.width); y1 = Math.max(bb.y + bb.height, z.y + z.height);
-                    bb.x = Math.min(bb.x, z.x); bb.y = Math.min(bb.y, z.y); bb.width = x1 - bb.x; bb.height = y1 - bb.y;
+                Array.prototype.slice.call(cv ? cv.querySelectorAll('svg [data-label-for]') : []).forEach(function (g) {      // the texts of a label, without the leader
+                    var bb = null, me = g.getAttribute('data-label-for') === id;
+                    Array.prototype.slice.call(g.querySelectorAll('text')).forEach(function (t) {
+                        var z = t.getBBox();
+                        if (!(z.width > 0)) return;
+                        bb = bb ? { x0: Math.min(bb.x0, z.x), y0: Math.min(bb.y0, z.y), x1: Math.max(bb.x1, z.x + z.width), y1: Math.max(bb.y1, z.y + z.height) } : { x0: z.x, y0: z.y, x1: z.x + z.width, y1: z.y + z.height };
+                    });
+                    if (bb) { all.push([bb, me ? 3 : 1]); if (me) own = bb; }
                 });
-            } catch (e) { bb = null; }
-            if (q && bb && bb.width > 0) { y = bb.y + bb.height / 2; x = bb.x + bb.width / 2 < q.x ? bb.x - hw : bb.x + bb.width + 4; if (x < 2 || x > L.width - hw) { x = bb.x; y = bb.y + bb.height + hh + 2; } }
-            else if (q) { x = q.x - hw - 24; y = q.y; if (x < 4) x = q.x + 34; }
+            } catch (e) { all = []; own = null; }
+            var cand = [], vx0 = box ? box.scrollLeft || 0 : 0, vx1 = box && box.clientWidth ? vx0 + box.clientWidth : L.width, vy0 = box ? box.scrollTop || 0 : 0, vy1 = box && box.clientHeight ? vy0 + box.clientHeight : L.height;
+            if (own) { var my = (own.y0 + own.y1) / 2, lf = q && (own.x0 + own.x1) / 2 < q.x; cand.push([lf ? own.x0 - hw : own.x1 + 4, my], [lf ? own.x1 + 4 : own.x0 - hw, my], [own.x0, own.y1 + hh + 2], [own.x0, own.y0 - hh - 2]); }
+            if (q) {
+                cand.push([q.x - hw - 24, q.y], [q.x + 34, q.y]);
+                // no free place there: the free place nearest to the tool
+                var gr = [], gx, gy;
+                for (gy = q.y - 160; gy <= q.y + 200; gy += 12) for (gx = vx0 + 4; gx + hw <= vx1; gx += 12) if (gx > q.x + 14 || gx + hw < q.x - 14 || Math.abs(gy - q.y) > hh + 14) gr.push([gx, gy, Math.abs(gx + (gx < q.x ? hw : 0) - q.x) + Math.abs(gy - q.y)]);
+                gr.sort(function (a, b) { return a[2] - b[2]; }); cand = cand.concat(gr);
+            }
+            cand.forEach(function (c, i) {
+                var out = c[0] < vx0 + 2 || c[0] + hw > vx1 || c[1] - hh < vy0 || c[1] + hh > vy1, s = (out ? 50 : 0) + i * 0.0001;
+                all.forEach(function (l) { if (c[0] < l[0].x1 && c[0] + hw - 4 > l[0].x0 && c[1] - hh < l[0].y1 && c[1] + hh > l[0].y0) s += l[1]; });
+                if (s < best) { best = s; x = c[0]; y = c[1]; }
+            });
         }
         else (_items() || []).forEach(function (b) { if (b && b.id === id) { x = b.x0 - hw; y = (b.y0 + b.y1) / 2; } });
         if (x === null) { h.style.display = 'none'; return; }
         h.style.left = _px(Math.max(2, Math.min(L.width - hw + 2, x))); h.style.top = _px(Math.max(hh, Math.min(L.height - hh, y)));
     }
     // ── the depth probe: what is at the depth under the pointer (a hover, or a tap in probe mode) ──
-    var PROBE_HINT = (function () { var t = false; try { t = typeof G.matchMedia === 'function' && G.matchMedia('(hover: none)').matches; } catch (e) { t = false; } return t ? 'Press Probe, then tap the drawing to read the depth and what is there.' : 'Move over the drawing to read the depth and what is there.'; })(), PROBE_TOUCH = 'Probe is on: tap the drawing to read the depth and what is there.', PROBE_NONE = 'No depth here: tap nearer to the well.';
+    var NO_HOVER = (function () { try { return typeof G.matchMedia === 'function' && G.matchMedia('(hover: none)').matches; } catch (e) { return false; } })();
+    // on a phone the Probe button is in the second row of the toolbar, behind the button with the dots
+    function _probeHint() {
+        if (!NO_HOVER) return 'Move over the drawing to read the depth and what is there.';
+        var m = $('wsb_root') ? $('wsb_root').querySelector('.wsb-moreb') : null, hid = !!(m && m.offsetWidth > 0) && !ST.more;
+        return (hid ? 'Press \u22ef and then Probe' : 'Press Probe') + ', then tap the drawing to read the depth and what is there.';
+    }
+    var PROBE_TOUCH = 'Probe is on: tap the drawing to read the depth and what is there.', PROBE_NONE = 'No depth here: tap nearer to the well.';
     function _probeText(md) {
         var D = _D(), F = _F(), p = (D && typeof D.probe === 'function') ? D.probe(_M(), _ctx(), md) : null, out = [], inner, cas;
         if (!p) return '';
@@ -1265,7 +1302,7 @@
         var el = $('wsb_probe'), box = $('wsb_draw'), hair = $('wsb_hair'), t = ev ? ev.target : null, q = null;
         if (!el || !ST.lay) return false;
         if (box && t && typeof box.contains === 'function' && box.contains(t)) q = _mdAt(ev.clientX, ev.clientY);
-        if (!q) { if (hair) hair.style.display = 'none'; if (ev && (ev.type === 'click' || ev.pointerType !== 'touch')) el.textContent = ev.type === 'click' ? PROBE_NONE : (ST.probe ? PROBE_TOUCH : PROBE_HINT); return false; }
+        if (!q) { if (hair) hair.style.display = 'none'; if (ev && (ev.type === 'click' || ev.pointerType !== 'touch')) el.textContent = ev.type === 'click' ? PROBE_NONE : (ST.probe ? PROBE_TOUCH : _probeHint()); return false; }
         el.textContent = _probeText(q.md);
         _ov(hair, q.md, '');
         return true;
@@ -1375,8 +1412,8 @@
             h += (I.d ? '<div class="wsb-rowd">' + esc(F.depth(I.d.top)) + ' to ' + esc(F.depth(I.d.bot)) + '</div>' : '') +
                 ui.field('Name', o.name, { k: 'name', maxlength: 80 }) +
                 ui.field('Length (' + lu + ')', F.cellDepth(o.len_ft), { k: 'len_ft', type: 'num', maxlength: 24, note: o.lenNom ? '\u2248 a placeholder: enter the real length' : (o.lens_ft ? 'the sum of its measured joints' : '') }) +
-                ui.field('OD (' + su + ')', _fin(o.od_in) ? F.cellText(o.od_in, 'lengthSmall') : '', { k: 'od_in', type: 'size', maxlength: 24, aria: 'Outside diameter (' + su + ')', placeholder: 'blank', note: '' }) +
-                ui.field('ID (' + su + ')', _fin(o.id_in) ? F.cellText(o.id_in, 'lengthSmall') : '', { k: 'id_in', type: 'size', maxlength: 24, aria: 'Inside diameter (' + su + ')', placeholder: 'blank', note: '' });
+                ui.field('OD (' + su + ')', _fin(o.od_in) ? F.cellNum(o.od_in, 'lengthSmall') : '', { k: 'od_in', type: 'size', maxlength: 24, aria: 'Outside diameter (' + su + ')', placeholder: 'blank', note: '' }) +
+                ui.field('ID (' + su + ')', _fin(o.id_in) ? F.cellNum(o.id_in, 'lengthSmall') : '', { k: 'id_in', type: 'size', maxlength: 24, aria: 'Inside diameter (' + su + ')', placeholder: 'blank', note: '' });
         }
         h += '<div class="wsb-btns">' + ui.btn('Move up', 'rowup') + ui.btn('Move down', 'rowdown') + ui.btn('Duplicate', 'rowdup') + ui.btn('Delete', 'rowdel') + '</div>';
         if (!many && _isPipe(o.kind)) h += '<p class="wsb-hint">A run of pipe fills the space between other rows, so it is not moved to a depth: change its length, or move the rows around it.</p>';
@@ -1500,7 +1537,7 @@
         var S = _S(), M = a.M(), key = el.getAttribute('data-id'), c = (_checks(M) || []).filter(function (x) { return x.key === key; })[0];
         if (name === 'chkshow') { ST.showIgn = !ST.showIgn; _paint('view'); return true; }
         if (!c) return true;
-        if (name === 'chkgo') { var ids = (c.rows && c.rows.length) ? c.rows : [c.at.id]; a.setView('drawing'); a.select(ids); _reveal(ids[0]); }
+        if (name === 'chkgo') { var ids = (c.rows && c.rows.length) ? c.rows : [c.at.id]; a.setView('drawing'); a.select(ids); _show(ids[0]); }
         else if (name === 'chkoff') a.commit(S.ignoreCheck(M, key, true), 'Dismiss a check');
         else if (name === 'chkback') a.commit(S.ignoreCheck(M, key, false), 'Bring back a check');
         else if (name === 'chkfix') {
@@ -1567,8 +1604,9 @@
         var F = a.fmt, ui = a.ui, L = _L(), lu = F.lab('length', 'ft'), W = ADD[what] ? what : (what === 'openhole' ? 'openhole' : 'tubing'), A = ADD[W], h;
         if (W === 'openhole') {
             var oh = (a.M() && a.M().openHole) || {};
-            if (_fin(oh.td_ft) && !ST.add.bot) ST.add.bot = { text: F.cellDepth(oh.td_ft), v: oh.td_ft };      // untouched, the field is the stored depth
-            return '<div class="wsb-form" data-wsb-form data-what="openhole">' + ui.field('Hole size (' + F.lab('lengthSmall', 'in') + ')', _fin(oh.dia_in) ? F.cellText(oh.dia_in, 'lengthSmall') : '', { k: 'dia', type: 'size', maxlength: 24, note: '' }) +
+            if (_fin(oh.td_ft) && !ST.add.bot) ST.add.bot = { text: F.cellDepth(oh.td_ft), v: oh.td_ft };
+            if (_fin(oh.dia_in) && !ST.add.dia) ST.add.dia = { text: F.cellNum(oh.dia_in, 'lengthSmall'), v: oh.dia_in };      // untouched, the field is the stored depth
+            return '<div class="wsb-form" data-wsb-form data-what="openhole">' + ui.field('Hole size (' + F.lab('lengthSmall', 'in') + ')', _fin(oh.dia_in) ? F.cellNum(oh.dia_in, 'lengthSmall') : '', { k: 'dia', type: 'size', maxlength: 24, note: '' }) +
                 ui.field('Total depth (' + lu + ')', _fin(oh.td_ft) ? F.cellDepth(oh.td_ft) : '', { k: 'bot', type: 'depth', maxlength: 24, note: '' }) + '</div><div class="wsb-btns">' + ui.btn('Add the open hole', 'addgo', { pri: true }) + '</div>';
         }
         var cas = A[0] === 'casing', tp = '';
@@ -1598,7 +1636,7 @@
         _fill({ key: 'addstring', m: _X().addstring }, sec, arg, true);
         if (why === 'units') Object.keys(ST.add).forEach(function (k) {
             var e = sec.querySelector('[data-k="' + k + '"]'), d = ST.add[k];
-            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = k === 'dia' ? a.fmt.cellText(d.v, 'lengthSmall') : a.fmt.cellDepth(d.v); }
+            if (e && String(e.value).trim() === d.text && _fin(d.v)) { e.value = d.text = k === 'dia' ? a.fmt.cellNum(d.v, 'lengthSmall') : a.fmt.cellDepth(d.v); }
         });
     }
     function _addBind(root, a) {
@@ -1819,7 +1857,7 @@
         }
         var s = _sum(M), name = _title(M), lu = F.lab('length', 'ft');
         _figs(M).forEach(function (tv) { h += '<div class="rbox"><div class="rbox-title">' + (tv ? 'Well along its path' : 'Well schematic') + '</div><div class="wsb-fig">' + _figure(M, F, tv).svg + '</div></div>'; });
-        h += '<div class="rbox"><div class="rbox-title">Summary</div>' + _rrow('Schematic', _plural(s.strings, 'string', 'strings') + ', ' + _plural(s.rows, 'row', 'rows') + ', ' + _plural(s.tools, 'tool', 'tools') + (s.td !== null ? ', total depth ' + F.depth(s.td) : '')) +
+        h += '<div class="rbox"><div class="rbox-title">Summary</div>' + _rrow('Schematic', _plural(s.strings, 'string', 'strings') + ', ' + _plural(s.rows, 'row', 'rows') + ', ' + _plural(s.tools, 'tool', 'tools')) +
             (name ? _rrow('Title', name) : '') + _rrow('Depth reference', M.ref.datum + (M.ref.name ? ' \u2014 ' + M.ref.name : '')) +
             (_fin(M.ref.elev_ft) ? _rrow('Reference elevation', F.len(M.ref.elev_ft)) : '') +
             (s.td !== null ? _rrow('Total depth', F.depth(s.td)) : '') + (s.deepestShoe !== null ? _rrow('Deepest casing shoe', F.depth(s.deepestShoe)) : '') +
@@ -1952,6 +1990,19 @@
         if (x.y0 - pad < top) box.scrollTop = Math.max(0, x.y0 - pad);
         else if (x.y1 + pad > top + h) box.scrollTop = x.y1 + pad - h;
     }
+    // a link of the page to a part of the drawing: scrolled to in the drawing box, and the box brought into the window when that part of it is not
+    function _show(id) {
+        _reveal(id);
+        var box = $('wsb_draw'), pg = $('pgBody'), tb = $('wsb_tb'), h = $('wsb_handle'), g = null, r, b, p, top, bot;
+        try {
+            if (!box || !pg || !(box.clientHeight > 0)) return;
+            g = box.querySelector('[data-wsb][data-id="' + id + '"]') || h;
+            r = (h && h.offsetHeight ? h : g).getBoundingClientRect(); b = box.getBoundingClientRect(); p = pg.getBoundingClientRect();
+            top = Math.max(p.top, tb && _sticky(tb) ? tb.getBoundingClientRect().bottom : p.top); bot = Math.min(p.bottom, _fin(G.innerHeight) ? G.innerHeight : p.bottom);
+            if (r.top >= top + 4 && r.bottom <= bot - 4 && r.top >= b.top - 40) return;
+            box.scrollIntoView({ block: 'start' });
+        } catch (e) { /* a convenience */ }
+    }
     // ── the row menu (a right click, a held press, or the handle): a small list at the pointer, closed by Esc or a press elsewhere ──
     function _ctxHtml(id) {
         var S = _S(), M = _M(), f = S.find(M, id), out = '', pipe = f && _isPipe(f.obj.kind), many = ST.sel.length > 1;
@@ -1974,8 +2025,13 @@
         });
         var r = null; try { r = ed.getBoundingClientRect(); } catch (e) { r = null; }
         if (r) {
-            var w = el.offsetWidth || 200, h = el.offsetHeight || 200, vh = _fin(G.innerHeight) ? G.innerHeight : 800;
-            if (cy + h > vh - 8) cy = Math.max(8, vh - 8 - h);
+            // inside what is seen of the page: below its header (and the notch), above its lower edge; a longer menu scrolls
+            var pg = ST.full ? ed : $('pgBody'), q = null, vh = _fin(G.innerHeight) ? G.innerHeight : 800, y0 = 0, y1 = vh, w, h, cs;
+            try { q = pg ? pg.getBoundingClientRect() : null; if (q && q.height > 0) { y0 = Math.max(0, q.top); y1 = Math.min(vh, q.bottom); } if (ST.full && q && typeof G.getComputedStyle === 'function') { cs = G.getComputedStyle(ed); y0 += parseFloat(cs.paddingTop) || 0; y1 -= parseFloat(cs.paddingBottom) || 0; } } catch (e3) { y0 = 0; y1 = vh; }
+            el.style.maxHeight = y1 - y0 > 120 ? _px(y1 - y0 - 16) : '';
+            w = el.offsetWidth || 200; h = el.offsetHeight || 200;
+            if (cy + h > y1 - 8) cy = y1 - 8 - h;
+            cy = Math.max(y0 + 8, cy);
             el.style.left = _px(Math.max(6, Math.min((ed.clientWidth || r.width) - w - 6, cx - r.left))); el.style.top = _px(cy - r.top + (ed.scrollTop || 0));
         }
         var b1 = el.querySelector('button'); try { if (b1) b1.focus({ preventScroll: true }); } catch (e2) { /* ignore */ }
@@ -2169,7 +2225,7 @@
         return n === 'input' || n === 'textarea' || n === 'select' || t.isContentEditable === true;
     }
     function _act(name, b) {
-        var v = b.getAttribute('data-v'), menu = typeof b.closest === 'function' ? b.closest('details') : null;
+        var v = b.getAttribute('data-v'), menu = typeof b.closest === 'function' ? b.closest('.wsb-menu') : null;
         if (name === 'view') _setView(v);
         else if (name === 'sid') _setSid(v);
         else if (name === 'undo') undo();
@@ -2179,8 +2235,8 @@
         else if (name === 'zoom100') _zoomTo(1);
         else if (name === 'full') _setFull(!ST.full);
         else if (name === 'selmode') { ST.selMode = !ST.selMode; if (ST.selMode) ST.probe = false; _paint('select'); if (ST.selMode) _flash('Select is on: each tap on a row adds it to the selection or takes it out.', 'info'); }
-        else if (name === 'probe') { ST.probe = !ST.probe; if (ST.probe) ST.selMode = false; _syncToolbar(_M()); if ($('wsb_probe')) $('wsb_probe').textContent = ST.probe ? PROBE_TOUCH : PROBE_HINT; if (!ST.probe && $('wsb_hair')) $('wsb_hair').style.display = 'none'; }
-        else if (name === 'more') { ST.more = !ST.more; _syncToolbar(_M()); }
+        else if (name === 'probe') { ST.probe = !ST.probe; if (ST.probe) ST.selMode = false; _syncToolbar(_M()); if ($('wsb_probe')) $('wsb_probe').textContent = ST.probe ? PROBE_TOUCH : _probeHint(); if (!ST.probe && $('wsb_hair')) $('wsb_hair').style.display = 'none'; }
+        else if (name === 'more') { ST.more = !ST.more; _syncToolbar(_M()); _fitRoom(); }
         else if (name === 'rail') { _railOn(!ST.rail); if (ST.rail) _railShow(); }
         else if (name === 'cmdhelp') { ST.helpOn = !ST.helpOn; _paintHelp(); }
         else if (name === 'fill') _fillCmd(v);
@@ -2188,8 +2244,13 @@
         else if (name === 'cutgo') _cutGo();
         else if (name === 'cutno') { ST.cut = null; _paintAsk(); }
         else if (name === 'land') _landGo(b);
-        else if (name === 'goto') { var gid = b.getAttribute('data-id'); _setView('drawing'); _select([gid]); _reveal(gid); }
-        else if (name === 'gochecks') _goSide('checks');
+        else if (name === 'goto') { var gid = b.getAttribute('data-id'); _setView('drawing'); _select([gid]); _show(gid); }
+        else if (name === 'gochecks') {
+            // nothing open: the notes are what the list holds, so they open
+            var kS = _sum(_M()); if (!(kS.checksOpen > 0)) { ST.det = Object.assign({}, ST.det, { notes: true }); _paint('view'); }
+            _goSide('checks');
+            var nd = kS.checksOpen > 0 || !$('wsb_side') ? null : $('wsb_side').querySelector('[data-wsb-det="notes"]'); if (nd) { nd.open = true; try { nd.scrollIntoView({ block: 'nearest' }); nd.querySelector('summary').focus({ preventScroll: true }); } catch (e5) { /* ignore */ } }
+        }
         else if (name === 'survey') _openSurvey();
         else if (name === 'start') _start(v);
         else if (name === 'svimport') _svImport();
@@ -2312,6 +2373,8 @@
     function _setFull(on) {
         var S = _S();
         ST.full = !!on && !!(S && S.FEATURES && S.FEATURES.fullscreen === true);
+        ST.more = false;                                          // a phone: the second row of the toolbar folds, the button to leave stays in the first
+        if (ST.full && ST.msg && ST.msg.kind !== 'error') ST.msg = null;
         _syncToolbar(_M());
         _paint('view');
     }
@@ -2323,11 +2386,27 @@
         commit(S.op.deleteRows(M, sid, ids, { fmt: _F(), mode: _mode(M) }), 'Delete ' + one + ' from ' + s.name);
         return true;
     }
+    // Esc with a menu of the toolbar or the help of the command box open closes that first and gives the focus back to its button
+    function _escMenu() {
+        var root = $('wsb_root'), d = root ? root.querySelector('.wsb-tb details.wsb-menu[open]') : null, b;
+        if (d) { _disarmNew(); d.removeAttribute('open'); b = d.querySelector('summary'); }
+        else if (ST.helpOn) { ST.helpOn = false; _paintHelp(); b = root ? root.querySelector('[data-act="cmdhelp"]') : null; }
+        else return false;
+        try { if (b) b.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+        return true;
+    }
     function _onKey(ev) {
         var t = ev && ev.target, k = ev ? ev.key : '';
         // a key is never part of a press: a repaint still held from one runs before the key acts (a modifier held for Shift-click is part of it)
         if ((ST.down || _held()) && !/^(Shift|Control|Alt|Meta|AltGraph|CapsLock)$/.test(k)) _release();
+        if (k === 'Escape' && _escMenu()) { ev.preventDefault(); return; }
         if (t && t.id === 'wsb_cmd') {
+            // Ctrl + Z in the empty box, or on the text it was left with after a change, takes the last change back: typing is the main way to work
+            if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && /^[zy]$/i.test(k) && (t.value === '' || t.value === ST.kept)) {
+                ev.preventDefault();
+                if (/^y$/i.test(k) || ev.shiftKey) redo(); else undo();
+                return;
+            }
             if (k === 'Enter') { ev.preventDefault(); _cmdGo(!!(ev.ctrlKey || ev.metaKey)); }
             else if ((k === 'ArrowUp' || k === 'ArrowDown') && !ev.altKey && !ev.ctrlKey && !ev.metaKey) { if (_recall(k === 'ArrowUp' ? -1 : 1)) ev.preventDefault(); }
             else if (k === 'Escape') { ev.preventDefault(); _cmdClear(); }
@@ -2480,6 +2559,7 @@
         '#wsb_root .wsb-vr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--text);padding:2px 4px}#wsb_root .wsb-vc{justify-content:flex-start;cursor:pointer}#wsb_root .wsb-vr select{font:inherit;font-size:12px;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:4px 6px;max-width:170px}#wsb_root .wsb-vr :disabled{opacity:.5}',
         '#wsb_root .wsb-zm{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}#wsb_root .wsb-strs{flex:0 1 auto;max-width:100%}#wsb_root .wsb-more{display:contents}#wsb_root .wsb-moreb{display:none}#wsb_root .wsb-strs{align-items:center}',
         '#wsb_root .wsb-help{margin-top:10px;border-top:1px solid var(--border);padding-top:8px;font-size:12.5px;color:var(--text2);columns:2 300px;column-gap:24px}#wsb_root .wsb-hb{break-inside:avoid;margin-bottom:8px}#wsb_root .wsb-hb b{color:var(--text)}#wsb_root .wsb-hb ul{margin:2px 0 0;padding-left:18px}',
+        '#wsb_root .wsb-exw{border-top:1px solid var(--border);margin:6px 0 0;padding-top:6px}#wsb_root .wsb-exw>summary{padding:6px 4px;font-weight:600;color:var(--text)}#wsb_root .wsb-exw .wsb-item{display:block;width:100%;margin-top:4px}',
         '#wsb_root .wsb-sug{border-style:dashed;color:var(--text)}',
         '#wsb_root .wsb-ask{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:10px 12px;margin-bottom:var(--wsb-gap);font-size:13px}#wsb_root .wsb-ask-t{font-weight:700;color:var(--text)}#wsb_root .wsb-ask-l{color:var(--text2);margin-top:3px}#wsb_root .wsb-ask .wsb-btns{margin-bottom:0}',
         '#wsb_root .wsb-msg{display:flex;gap:12px;align-items:flex-start}#wsb_root .wsb-msg-b{flex:0 1 auto;min-width:0}#wsb_root .wsb-msg details{color:var(--text2);margin-top:2px}#wsb_root summary{cursor:pointer}',
@@ -2511,8 +2591,8 @@
             '#wsb_root .wsb-kpis{display:flex;flex-wrap:wrap;gap:3px 16px;margin:0}#wsb_root .wsb-kpi,#wsb_root button.wsb-kpi{display:flex;align-items:baseline;gap:6px;width:auto;background:none;border:0;border-radius:4px;padding:3px 0}#wsb_root .wsb-kpi .kpi-l{font-size:10px;letter-spacing:.2px;white-space:nowrap}#wsb_root .wsb-kpi .kpi-v{font-size:13px;margin:0;white-space:nowrap}#wsb_root button.wsb-kpi:hover .kpi-v{text-decoration:underline}' +
             '#wsb_root .wsb-fit{display:contents;}#wsb_root .wsb-land{flex:0 0 auto;align-items:center}#wsb_root .wsb-land .wsb-f{display:grid;grid-template-columns:auto 96px;align-items:center;gap:0 7px}#wsb_root .wsb-land .wsb-f-l{margin:0;white-space:nowrap}#wsb_root .wsb-land .wsb-f-n{grid-column:1 / -1}#wsb_root .wsb-land .wsb-in{padding:4px 8px}#wsb_root .wsb-land .wsb-btn{margin:0;padding:5px 9px}#wsb_root .wsb-fits{padding:0 0 1px;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:0 18px;font-size:12px}#wsb_root .wsb-fits li{margin:0}#wsb_root .wsb-msg .wsb-btn{padding:1px 9px}}',
         '@media (min-width:761px) and (max-width:1400px) and (min-height:521px){#wsb_root .wsb-tb :is(.wsb-tab,.wsb-btn){padding:5px 6px;font-size:11.5px}#wsb_root .wsb-tb{gap:5px}}',
-        // the tally needs the width: the library folds to its button there at every size (review desktop-03)
-        '@media (min-width:1101px){#wsb_root .wsb-ed[data-view="tally"] .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed[data-view="tally"]:not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-ed[data-view="tally"]:not(.wsb-rail-on) .wsb-main.wsb-has-rail{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ed[data-view="tally"]:not(.wsb-rail-on) .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 300px}}',
+        // the tally and the well along its path need the width: the library folds to its button there at every size (review desktop-03, -05)
+        '@media (min-width:1101px){#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv) .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-main.wsb-has-rail{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 300px}}',
         '@media (max-width:768px){#wsb_root .wsb-tb{top:-12px}#wsb_root .wsb-msg.wsb-msg-s{top:calc(var(--wsb-tbh,90px) - 8px)}}',
         // phone: one column; the sticky toolbar stays short — symbols for undo / redo / whole well, the string tabs on one line that scrolls sideways
         // (a low window — a phone held sideways — takes the same short layout; review phone-01)
@@ -2522,6 +2602,11 @@
             // a menu opens across the toolbar (its containing block) rather than from its button, so it never runs off the screen
             '#wsb_root .wsb-menu{position:static}#wsb_root .wsb-pop{left:6px;right:6px;min-width:0;max-width:none}' +
             '#wsb_root .wsb-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#wsb_root .wsb-kpi{padding:6px 8px}#wsb_root .wsb-kpi .kpi-l{font-size:9.5px}#wsb_root .wsb-kpi .kpi-v{font-size:13px}#wsb_root .wsb-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}#wsb_root .wsb-chip{flex:0 0 auto}#wsb_root .wsb-fits{padding-top:0}#wsb_root .wsb-draw{max-height:70vh}#wsb_root .wsb-cmdin .wsb-in{font-size:16px}}',
+        // a phone in the views without a drawing: one row, the rest behind the button with the dots (review phone-12)
+        '@media (max-width:760px){#wsb_root .wsb-ed:not([data-view="drawing"]):not(.wsb-more-on):not(.wsb-full) .wsb-tb .wsb-g1{display:none!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-tab{padding-left:6px;padding-right:6px}}',
+        // fingers: controls of 40 px (review phone-10). The zoom steps go behind the dots on a phone (two fingers zoom the drawing)
+        '@media (pointer:coarse){#wsb_root .wsb-tb :is(.wsb-btn,.wsb-tab),#wsb_root .wsb-btn,#wsb_root .wsb-chip,#wsb_root .wsb-lnk,#wsb_root .wsb-exp{min-height:40px;box-sizing:border-box}#wsb_root .wsb-tb .wsb-btn,#wsb_root .wsb-lnk,#wsb_root .wsb-hbtn,#wsb_root .wsb-cmdin .wsb-btn{min-width:40px}#wsb_root .wsb-cmdin .wsb-btn{flex:none}#wsb_root .wsb-hbtn{min-height:40px}#wsb_root .wsb-tb summary.wsb-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}#wsb_root .wsb-chip{border-radius:20px}#wsb_root .wsb-det>summary{padding:13px 0}#wsb_root .wsb-fits .wsb-lk,#wsb_root .wsb-ck .wsb-lk{padding:13px 0;min-width:40px}#wsb_root .wsb-ck .wsb-lk+.wsb-dis,#wsb_root .wsb-ck .wsb-dis{margin:0}}',
+        '@media (pointer:coarse) and (max-width:760px){#wsb_root .wsb-tb .wsb-seg{padding:1px}#wsb_root .wsb-ed:not(.wsb-more-on) .wsb-tb :is([data-act="zoomin"],[data-act="zoomout"]){display:none}}',
         // in a low window the toolbar scrolls away with the page: stuck to the top it would cover the page area
         '@media (max-height:520px){#wsb_root .wsb-tb,#wsb_root .wsb-ed.wsb-full .wsb-tb,#wsb_root .wsb-msg.wsb-msg-s{position:static}#wsb_root .wsb-side,#wsb_root .wsb-rail{position:static;max-height:none}#wsb_root .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}}'
     ].join('\n');
@@ -2541,14 +2626,14 @@
                 '<div class="wsb-seg wsb-dt" role="group" aria-label="Drawing"><button type="button" class="wsb-btn" data-act="mode" data-v="simple" aria-label="Simple view" aria-pressed="true">Simple<span class="wsb-tx"> view</span></button>' +
                     '<button type="button" class="wsb-btn" data-act="mode" data-v="true" aria-label="True view" aria-pressed="false">True<span class="wsb-tx"> view</span></button></div>' +
                 // on a phone the words in .wsb-tx are hidden and the symbols stay (each button keeps its name in aria-label)
-                '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="undo" aria-label="Undo" aria-disabled="true" title="Nothing to undo">&#8630;<span class="wsb-tx"> Undo</span></button>' +
+                '<div class="wsb-grp wsb-g1"><button type="button" class="wsb-btn" data-act="undo" aria-label="Undo" aria-disabled="true" title="Nothing to undo">&#8630;<span class="wsb-tx"> Undo</span></button>' +
                     '<button type="button" class="wsb-btn" data-act="redo" aria-label="Redo" aria-disabled="true" title="Nothing to do again">&#8631;<span class="wsb-tx"> Redo</span></button></div>' +
                 '<div class="wsb-grp wsb-dt"><button type="button" class="wsb-btn" data-act="zoomout" aria-label="Zoom out" title="Zoom out">&#8722;</button>' +
                     '<button type="button" class="wsb-btn wsb-zm" id="wsb_zoom" data-act="zoom100" title="Zoom to 100 %">100 %</button>' +
                     '<button type="button" class="wsb-btn" data-act="zoomin" aria-label="Zoom in" title="Zoom in">+</button>' +
                     '<button type="button" class="wsb-btn" data-act="fit" aria-label="Whole well" aria-pressed="false" title="Fit the whole well in the window">&#8597;<span class="wsb-tx"> Whole well</span></button></div>' +
                 // a phone keeps the bar short: the rest opens with this button (elsewhere it is always there)
-                '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="full" aria-label="Full screen" aria-pressed="false" style="display:none">&#9974;</button></div>' +
+                '<div class="wsb-grp wsb-g1"><button type="button" class="wsb-btn" data-act="full" aria-label="Full screen" aria-pressed="false" style="display:none">&#9974;</button></div>' +
                 '<button type="button" class="wsb-btn wsb-moreb" data-act="more" aria-label="More tools" aria-expanded="false" title="More tools">&#8943;</button><div class="wsb-more" id="wsb_more">' +
                 '<div class="wsb-grp"><button type="button" class="wsb-btn" data-act="keep" aria-label="Keep depths" aria-pressed="true" aria-disabled="true" title="Nothing is drawn yet">Keep<span class="wsb-tx"> depths</span></button>' +
                     '<button type="button" class="wsb-btn" data-act="selmode" aria-pressed="false" title="Each press on a row adds it to the selection or takes it out">Select</button>' +
@@ -2571,7 +2656,7 @@
             '<div id="wsb_dlg" class="wsb-dlg" role="dialog" aria-modal="false" tabindex="-1" style="display:none"></div>' +
             '<div class="wsb-main" id="wsb_main"><div id="wsb_rail" class="wsb-rail" style="display:none"></div>' +
                 '<div id="wsb_stage" class="wsb-stage"><div id="wsb_view_drawing" class="wsb-view"><div id="wsb_nosv" class="wsb-nosv" style="display:none"></div>' +
-                    '<div id="wsb_draw" class="wsb-draw rp-skip" role="application" tabindex="0" aria-label="Well schematic" style="display:none"></div><div id="wsb_probe" class="wsb-probe" style="display:none">' + esc(PROBE_HINT) + '</div>' +
+                    '<div id="wsb_draw" class="wsb-draw rp-skip" role="application" tabindex="0" aria-label="Well schematic" style="display:none"></div><div id="wsb_probe" class="wsb-probe" style="display:none">' + esc(_probeHint()) + '</div>' +
                     '<div id="wsb_empty" class="wsb-empty"></div></div><div id="wsb_views"></div></div>' +
                 '<div id="wsb_side" class="wsb-side" style="display:none"></div></div>' +
             '<div id="wsb_ctx" class="wsb-ctx" tabindex="-1" role="menu" aria-label="Row menu" style="display:none"></div></div><div id="wsb_res"></div></div>';

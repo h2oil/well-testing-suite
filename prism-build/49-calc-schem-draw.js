@@ -333,13 +333,17 @@
         var want = (_fin(o.width) && o.width > 60) ? o.width : 210, tubMax = 0, laneMax = 0, multi = I.lanes.length > 1;
         function key(d) { return Math.round(d * 1e4); }
         function famOf(S) { return S.role === 'casing' ? 0 : S.lane; }
+        // a tool as wide as a casing wall gets no step of its own between that casing's ID and OD: it would draw the wall thick over the whole well
+        var wallsC = [];
+        I.casing.forEach(function (S) { if (S.rows.length) S.seg.forEach(function (g) { if (_fin(g.id) && _fin(g.od)) wallsC.push([g.id, g.od]); }); });
+        function inWall(d) { return wallsC.some(function (w) { return d > w[0] + 1e-9 && d < w[1] - 1e-9; }); }
         function family(p) {
             var ds = [], walls = {}, u = [];
             var add = function (d) { if (_fin(d) && d > 0) ds.push(d); };
             I.strings.forEach(function (S) {
                 if (famOf(S) !== p) return;
                 add(S.od); add(S.id_in); add(S.hole); walls[key(S.id_in) + ':' + key(S.od)] = 1;
-                S.rows.forEach(function (r) { add(r.od); add(r.id_in); walls[key(r.id_in) + ':' + key(r.od)] = 1; if (r.ownOd) add(r.ownOd); if (r.ownId && r.ownId < (r.ownOd || r.od)) add(r.ownId); });
+                S.rows.forEach(function (r) { add(r.od); add(r.id_in); walls[key(r.id_in) + ':' + key(r.od)] = 1; if (r.ownOd && !inWall(r.ownOd)) add(r.ownOd); if (r.ownId && r.ownId < (r.ownOd || r.od) && !inWall(r.ownId)) add(r.ownId); });
             });
             if (p === 0 && I.openHole && I.openHole.dia) add(I.openHole.dia);
             ds.sort(function (a, b) { return a - b; }).forEach(function (d) { if (!u.length || key(d) !== key(u[u.length - 1])) u.push(d); });
@@ -396,7 +400,7 @@
     function radial(M, o) { var R = _radial(_info(M), o); return { rOf: R.rOf, width: R.width }; }
 
     // ── depth map ──────────────────────────────────────────────────────────────────────────────────────────
-    var PAD_T = 26, PAD_B = 16, TOOL_MIN = 26, PIPE_MIN = 6, PIPE_CAP = 60, TOOL_CAP = 90, PX_PER_FT = 1.6, TRUE_H = 900, RO_CAP = 15, STEP_GAP = 16, TOOL_LOW = 0.6;
+    var PAD_T = 26, PAD_B = 16, TOOL_MIN = 26, PIPE_MIN = 6, PIPE_CAP = 60, TOOL_CAP = 90, PX_PER_FT = 1.6, TRUE_H = 900, RO_CAP = 15, PERF_LOW = 17, STEP_GAP = 16, TOOL_LOW = 0.6;
     // the minimum band of a row that is not pipe: its symbol's smallest legible height on a pipe of half-width ro (the factor capped at
     // RO_CAP / 6, so a casing accessory does not take a hundred pixels); surface keys stand above the datum and keep the plain minimum
     function _minBand(sym, ro) {
@@ -471,6 +475,12 @@
                         flo[k] += (STEP_GAP - have) * (bk[k + 1] - bk[k]) / plainD; if (nat[k] < flo[k]) nat[k] = flo[k];
                     }
                 }
+                // an open interval stays an interval: at least PERF_LOW px, so several shots show (review desktop-13)
+                I.perfs.forEach(function (p) {
+                    var hv = 0, pd = 0, j;
+                    for (j = 0; j < m; j++) if (bk[j] >= p.top_ft - EPS && bk[j + 1] <= p.bot_ft + EPS) { hv += flo[j] * (tool[j] ? TOOL_LOW : 1); if (!tool[j]) pd += bk[j + 1] - bk[j]; }
+                    if (hv < PERF_LOW && pd > 0) for (j = 0; j < m; j++) if (!tool[j] && bk[j] >= p.top_ft - EPS && bk[j + 1] <= p.bot_ft + EPS) { flo[j] += (PERF_LOW - hv) * (bk[j + 1] - bk[j]) / pd; if (nat[j] < flo[j]) nat[j] = flo[j]; }
+                });
                 // shrink the plain intervals first (down to 2 px or their share of a step), then the rows that are not pipe from their preferred
                 // band down to their symbol's own minimum, then to TOOL_LOW of it; only when that is still too high does everything shrink
                 var fixed = 0, floor = 0, fixF = 0;
@@ -584,7 +594,7 @@
         var mdW = Math.max(narrow ? 36 : (compact ? 46 : 56), tickW), tvdW = showTvd ? Math.max(compact ? 44 : 52, tickW, hdW('TVD')) : 0;
         var rockW = showRock ? (narrow ? 12 : (compact ? 30 : 40)) : 0, shoesW = (showShoes && !narrow) ? (compact ? 78 : 96) : 0;
         var numW = showNums ? (compact ? 18 : 22) : 0, grpW = groups.length ? (narrow ? 12 : 18) : 0;
-        var wantLabels = labelsMode !== 'off' ? (narrow ? 120 : (compact ? 140 : 180)) : 0, minLabels = wantLabels ? (narrow ? 90 : 100) : 0;
+        var wantLabels = labelsMode !== 'off' ? (narrow ? _clamp(Math.round(o.width * 0.38), 120, 165) : (compact ? 140 : 180)) : 0, minLabels = wantLabels ? (narrow ? 90 : 100) : 0;
         var W = _fin(o.width) && o.width > 0 ? o.width : null;
         // a compact figure keeps the well and its labels: the rail columns that do not fit go (TVD ruler, row numbers, shoe column)
         var shoesCol = true;
@@ -960,17 +970,28 @@
                 if (labels.length > slots()) labels = _collapse(labels, 2 * lineH, F);
                 if (labels.length > slots()) { var th = _thin(labels, Math.max(0, slots() - 1)); labels = th.keep; more = th.dropped; }
             }
-            var lim = limit() - (more ? lineH : 0), prev = -Infinity;
-            labels.forEach(function (l) { l.ly = Math.max(l.y, prev + lineH); prev = l.ly; });
-            for (i = labels.length - 1, prev = lim + lineH; i >= 0; i--) { if (labels[i].ly > prev - lineH) labels[i].ly = prev - lineH; prev = labels[i].ly; }
-            for (i = 0, prev = labT - lineH; i < labels.length; i++) { if (labels[i].ly < prev + lineH) labels[i].ly = prev + lineH; prev = labels[i].ly; }   // unbounded: more labels than room run on below
-            if (more) labels.push({ id: '', sid: null, type: 'more', y: limit(), x: null, ly: labels.length ? Math.max(labels[labels.length - 1].ly + lineH, labT) : labT, text: '+' + F.fmt(more, 0, 0) + ' more ' + (more === 1 ? 'label' : 'labels') + ' (see the tally)', text2: '', pr: 9, code: '' });
-            if (labels.length) labelBottom = labels[labels.length - 1].ly + ext() + Q.padB;
+            // a name that does not fit in one line goes on in a second one while there is height for it (review desktop-14)
+            var triOf = function (l) { return (l.removed || (_isObj(o.diff) && (_arr(o.diff.added).indexOf(l.id) !== -1 || _arr(o.diff.changed).indexOf(l.id) !== -1))) && l.type === 'row' ? fs + 2 : 0; };
+            var codeOf = function (l) { return l.code ? Math.ceil(l.code.length * fs * 0.62) + 5 : 0; }, chars = function (l, code) { return Math.max(6, Math.floor((Q.labelsW - 16 - (code ? codeOf(l) : 0) - triOf(l)) / (fs * 0.56))); };
+            var lim = limit() - (more ? lineH : 0), prev, spare = bounded ? lim + lineH - labT - labels.length * lineH : Infinity;
+            labels.forEach(function (l) {
+                l.h = lineH;
+                if (l.text.length <= chars(l, true) || spare < fs + 1 || l.type === 'more') return;
+                var ws = l.text.split(' '), a = ws.shift(), mx = chars(l, true);
+                while (ws.length && (a + ' ' + ws[0]).length <= mx) a += ' ' + ws.shift();
+                if (!ws.length || a.length > mx) return;
+                l.full = l.text; l.text = a; l.wrap = _fitText(ws.join(' '), chars(l, false)); l.h += fs + 1; spare -= fs + 1;
+            });
+            prev = -Infinity;
+            labels.forEach(function (l) { l.ly = Math.max(l.y, prev); prev = l.ly + l.h; });
+            for (i = labels.length - 1, prev = lim + lineH; i >= 0; i--) { if (labels[i].ly > prev - labels[i].h) labels[i].ly = prev - labels[i].h; prev = labels[i].ly; }
+            for (i = 0, prev = labT; i < labels.length; i++) { if (labels[i].ly < prev) labels[i].ly = prev; prev = labels[i].ly + labels[i].h; }   // unbounded: more labels than room run on below
+            if (more) labels.push({ id: '', sid: null, type: 'more', y: limit(), x: null, ly: labels.length ? Math.max(labels[labels.length - 1].ly + labels[labels.length - 1].h, labT) : labT, h: lineH, text: '+' + F.fmt(more, 0, 0) + ' more ' + (more === 1 ? 'label' : 'labels') + ' (see the tally)', text2: '', pr: 9, code: '' });
+            if (labels.length) labelBottom = labels[labels.length - 1].ly + labels[labels.length - 1].h - lineH + ext() + Q.padB;
             if (labelBottom > height) height = labelBottom;
             labels.forEach(function (l) {
-                var tri = (l.removed || (_isObj(o.diff) && (_arr(o.diff.added).indexOf(l.id) !== -1 || _arr(o.diff.changed).indexOf(l.id) !== -1))) && l.type === 'row' ? fs + 2 : 0;
-                var codeW = l.code ? Math.ceil(l.code.length * fs * 0.62) + 5 : 0, maxChars = Math.max(6, Math.floor((Q.labelsW - 16 - codeW - tri) / (fs * 0.56)));
-                l.lx = cols.labels.x0 + 12 + tri; l.codeW = codeW; l.tri = tri; l.full = l.text; l.text = _fitText(l.text, maxChars);
+                var tri = triOf(l), codeW = codeOf(l), maxChars = chars(l, true);
+                l.lx = cols.labels.x0 + 12 + tri; l.codeW = codeW; l.tri = tri; if (!l.wrap) { l.full = l.text; l.text = _fitText(l.text, maxChars); }
                 var max2 = Math.max(6, Math.floor((Q.labelsW - 13 - tri) / ((fs - 1) * 0.55)));     // the second line, one size smaller: cut only when it would pass the column edge
                 if (l.text2.length > max2) {
                     // a depth range too long for the column: the unit once, after both depths ('7,330.98–7,430.98 ft'), before any cut
@@ -990,7 +1011,7 @@
         var L = _layout(M, ctx, o);
         return { map: L.map, radial: { rOf: L.radial.rOf, width: L.radial.width }, cols: L.cols, width: L.width, height: L.height,
                  items: L.items.map(function (it) { return { type: it.type, id: it.id, sid: it.sid, kind: it.kind, x0: it.x0, x1: it.x1, y0: it.y0, y1: it.y1 }; }),
-                 labels: L.labels.map(function (l) { return { id: l.id, sid: l.sid, type: l.type, x: l.lx, y: l.ly, anchorX: l.x, anchorY: l.y, text: l.text, text2: l.text2, n: l.n || 1 }; }) };
+                 labels: L.labels.map(function (l) { return { id: l.id, sid: l.sid, type: l.type, x: l.lx, y: l.ly, anchorX: l.x, anchorY: l.y, text: l.text + (l.wrap ? ' ' + l.wrap : ''), text2: l.text2, n: l.n || 1 }; }) };
     }
 
     // ── SVG ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1213,7 +1234,7 @@
         });
         if (open) { out.push(shoe(open.S)); if (sel[open.S.id]) out.push(_rect(open.x0 - 4, _snap(open.y0) - 2, open.x1 - open.x0 + 8, _snap(open.y1) - _snap(open.y0) + 4, 'none', ' stroke="' + T.sel + '" stroke-width="1.4" stroke-dasharray="4 2" data-sel="1"')); out.push('</g>'); }
         function perfG(it) {
-            var st = it.kind, col = st === 'squeezed' ? T.perfSq : T.perf, y0 = _snap(it.y0), y1 = _snap(it.y1), hh = y1 - y0, stepP = Math.max(6, hh / 40);
+            var st = it.kind, col = st === 'squeezed' ? T.perfSq : T.perf, y0 = _snap(it.y0), y1 = _snap(it.y1), hh = y1 - y0, stepP = hh < 21 ? 5 : Math.max(6, hh / 40);
             var reach = it.ro + 8, s = ['<g data-wsb="perf" data-id="' + _esc(it.id) + '"><title>' + _esc((it.name || 'Perforations') + ' (' + st + ')') + '</title>'];
             for (var yy = y0 + Math.min(3, hh / 2); yy <= y1 - Math.min(2, hh / 3) + 0.01; yy += stepP) {
                 [-1, 1].forEach(function (sd) {
@@ -1405,8 +1426,8 @@
                 var code = l.code ? '<tspan font-weight="700" fill="' + (l.dim ? T.dim : T.dim) + '">' + _esc(l.code) + '</tspan><tspan dx="5">' + _esc(l.text) + '</tspan>' : _esc(l.text);
                 var main = '<text x="' + n(l.lx) + '" y="' + n(l.ly) + '" fill="' + col + '">' + code + '</text>';
                 var strike = l.removed ? _line(l.lx, l.ly - fs * 0.3, l.lx + Math.min(l.text.length * fs * 0.5, Q.labelsW - 14), l.ly - fs * 0.3, T.removed, 1) : '';
-                out.push('<g' + (l.removed ? ' data-label-removed="' + _esc(l.id) + '"' : ' data-label-for="' + _esc(l.id) + '"') + '>' + (l.full && l.full !== l.text ? '<title>' + _esc(l.full) + '</title>' : '') + lead + tri + main + strike +
-                         (l.text2 ? _text(l.lx, l.ly + fs + 1, l.text2, l.removed ? T.removed : T.dim, ' font-size="' + (fs - 1) + '"') : '') + '</g>');
+                out.push('<g' + (l.removed ? ' data-label-removed="' + _esc(l.id) + '"' : ' data-label-for="' + _esc(l.id) + '"') + '>' + (l.full && l.full !== l.text + (l.wrap ? ' ' + l.wrap : '') ? '<title>' + _esc(l.full) + '</title>' : '') + lead + tri + main + strike +
+                         (l.wrap ? _text(l.lx, l.ly + fs + 1, l.wrap, col) : '') + (l.text2 ? _text(l.lx, l.ly + (l.wrap ? 2 : 1) * (fs + 1), l.text2, l.removed ? T.removed : T.dim, ' font-size="' + (fs - 1) + '"') : '') + '</g>');
             });
             out.push('</g>');
         }

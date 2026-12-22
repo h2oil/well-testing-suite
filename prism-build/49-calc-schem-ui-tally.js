@@ -142,7 +142,7 @@
     }
     // a stored value as the text of a field: at most dp decimals, no digit groups. Leaving that text as it is changes nothing (Fields.commit),
     // so the full precision of the stored value is never lost by a look at its field
-    function short(F, v, cat, dp) { if (cat === 'length' && dp == null) return F.cellDepth(v); var p = Math.pow(10, dp == null ? 3 : dp), x = F.dv(v, cat); return _fin(x) ? F.cellText(Math.round(x * p) / p, 'none') : ''; }
+    function short(F, v, cat, dp) { if (dp == null && (cat === 'length' || cat === 'linearMass')) return F.cellNum(v, cat); var p = Math.pow(10, dp == null ? 3 : dp), x = F.dv(v, cat); return _fin(x) ? F.cellText(Math.round(x * p) / p, 'none') : ''; }
     function qty(F, text, cat) { var q = F.qty(text, cat); return (q && q.cat === cat && _fin(q.v)) ? q.v : null; }
     function unitHint(F, cat) { return cat === 'length' ? (F.metric() ? '2500 or 2500 m' : '8200, 8200 ft or 2500 m') : ''; }
 
@@ -286,7 +286,7 @@
     }
     function _raw(F, r, d, col) {          // the text of a field
         if (col === 'name') return r.name;
-        if (col === 'od' || col === 'idc') { var v = r[col === 'od' ? 'od_in' : 'id_in']; return _fin(v) ? F.cellText(v, 'lengthSmall') : ''; }
+        if (col === 'od' || col === 'idc') { var v = r[col === 'od' ? 'od_in' : 'id_in']; return _fin(v) ? F.cellNum(v, 'lengthSmall') : ''; }
         if (col === 'len') return short(F, r.len_ft, 'length');
         if (col === 'top') return d ? short(F, d.top, 'length') : '';
         if (col === 'jts') return _fin(r.count) ? String(r.count) : '';
@@ -862,7 +862,7 @@
             area('p.text', P.text, { rows: 7, aria: 'The tally as text', ph: F.metric() ? SAMPLE_M : SAMPLE_FT }) +
             '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Paste from the clipboard', 'clip') + ui.btn('Clear', 'ptclear', { disabled: !P.text }) + '</div>' +
             '<div class="wsb-fg">' + lab('What to do with it', pick('p.mode', X.mode, modes, { aria: 'What to do with the pasted rows' }), { cls: 'wsb-w2' }) +
-            lab('Decimal mark', pick('p.dc', P.dc, [['auto', 'From the numbers'], ['point', 'Point: 9.45'], ['comma', 'Comma: 9,45']], { aria: 'Decimal mark of the pasted numbers' })) +
+            lab('Decimal mark', pick('p.dc', P.dc, [['auto', 'Automatic'], ['point', 'Point: 9.45'], ['comma', 'Comma: 9,45']], { aria: 'Decimal mark of the pasted numbers' })) +
             lab('Numbers without a unit', pick('p.unit', P.unit || (F.metric() ? 'm' : 'ft'), [['m', 'Metres, millimetres'], ['ft', 'Feet, inches']], { aria: 'Unit of numbers without one' })) + '</div>';
         if (X.mode !== 'fill') h += '<div class="wsb-bar" style="margin-top:6px">' + tick('p.join', P.join, 'Single joints of the same pipe become one run with measured joints') + '</div>';
         if (!X.R) return h + '</div>';

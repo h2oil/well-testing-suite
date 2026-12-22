@@ -86,10 +86,10 @@ module.exports = [
   } },
   { name: 'PS8 notes and checks', wp: 'WSB', opts: false, run(app, assert) {
     const E = mk(), S = E.S; let M = model(E, 'a1'); let w = words(run(E, M));
-    assert.ok(/None open\./.test(w) && /tool lengths are placeholders/.test(w) && /No survey is entered/.test(w) && /not a design check/.test(w));
+    assert.ok(/Open checks: none\./.test(w) && /tool lengths are placeholders/.test(w) && /No survey is entered/.test(w) && /not a design check/.test(w));
     const tb = M.strings.filter((s) => s.role === 'tubing')[0], bad = S.op.setBottom(M, tb.id, 12000); M = bad.M;
-    const open = S.checks(M, S.ctxOf(M, {})).filter((c) => c.sev !== 'note'); assert.ok(open.length); w = words(run(E, M)); assert.ok(!/None open\./.test(w));
-    open.forEach((c) => { M = S.ignoreCheck(M, c.key, true).M; }); w = words(run(E, M)); assert.ok(/None open\./.test(w) && /dismissed by the user/.test(w));
+    const open = S.checks(M, S.ctxOf(M, {})).filter((c) => c.sev !== 'note'); assert.ok(open.length); w = words(run(E, M)); assert.ok(!/Open checks: none\./.test(w));
+    open.forEach((c) => { M = S.ignoreCheck(M, c.key, true).M; }); w = words(run(E, M)); assert.ok(/Open checks: none\./.test(w) && /dismissed by the user/.test(w));
     assert.ok(/minimum curvature from 10 survey stations/.test(words(run(E, model(E, 'd4')))));
   } },
   { name: 'PS9 refusals; the print document', wp: 'WSB', opts: false, run(app, assert) {

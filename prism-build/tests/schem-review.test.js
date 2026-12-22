@@ -303,7 +303,7 @@ module.exports = [
       // (the measured positions are in the plan, section 17.6; here the rules and the controls they need)
       assert.ok(/#wsb_root \.wsb-cmd:focus-within \.wsb-cmdx\{display:block\}/.test(rule('@media (min-width:761px) and (min-height:521px)')), 'the examples show while the box is used');
       const low = rule('@media (max-height:520px){'); assert.ok(/\.wsb-tb,[^{]*\{position:static\}/.test(low), 'a low window: the toolbar scrolls with the page');
-      assert.ok(/\[data-view="tally"\]:not\(\.wsb-rail-on\) \.wsb-rail\{display:none!important\}/.test(css), 'the library folds in the tally');
+      assert.ok(/:is\(\[data-view="tally"\],\.wsb-tv\):not\(\.wsb-rail-on\) \.wsb-rail\{display:none!important\}/.test(css), 'the library folds in the tally');
       assert.ok(app.find('.wsb-cmdx #wsb_chips') && app.find('.wsb-cmdx #wsb_cmd_on') && app.find('.wsb-bar2 #wsb_kpis') && app.find('.wsb-bar2 #wsb_fit')); const full = app.find('[data-act="full"]'); assert.ok(full && !full.closest('.wsb-more'), 'full screen is always in the bar');
       const ios = fs.readFileSync(path.join(__dirname, '..', '..', 'ios-app', 'ios-additions', 'ios-styles.css'), 'utf8'); assert.match(ios, /html\.ios-app #pgBody #wsb_root \.wsb-tw > table \{ display: table; max-width: none; overflow: visible; \}/);
       P.view('tally'); app.flush(20); const heads = app.findAll('table.wsb-grid thead th').map((t) => t.textContent.replace(/ \(.*/, '')); assert.strictEqual(heads.slice(0, 7).join(), '#,Code,Item,Length,Top,Bottom,Joints');
@@ -437,6 +437,49 @@ module.exports = [
       assert.deepStrictEqual(plain(H.list(M)).map((a) => a.name), ['Second tool'], 'as stored: the good one is shown');
       const N = S.normalize(M); assert.ok(N.fixes.some((f) => /"First tool" had an unusable id/.test(f.text))); assert.deepStrictEqual(plain(H.list(N.M)).map((a) => [a.id, a.name]), [['a8', 'First tool'], ['a7', 'Second tool']]);
       const r = E.win.WTS_schem_io.fromFile(JSON.stringify({ format: 'wts-schematic', version: 1, model: M })); assert.ok(r.ok && plain(r.warnings).some((w) => /First tool/.test(w)));
+    }
+  },
+  {
+    name: 'RW26 the page: Esc closes a menu and the help, no open check opens the notes, the examples are folded, the True view folds the library, a file without its pictures says so, the handle and hints of a phone',
+    wp: WP,
+    async run(app, assert) {
+      const W = app.win, P = W.WTS_schem_page, d = W.document; app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(30); P.load(W.WTS_schem_lib.SAMPLES.d4.build(), 'test'); app.flush(30);
+      const file = app.find('.wsb-menu[data-wsb-menu="file"]'), key = (el, k) => { el.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); app.flush(5); };
+      file.setAttribute('open', ''); key(file.querySelector('summary'), 'Escape'); assert.ok(!file.hasAttribute('open') && d.activeElement === file.querySelector('summary'), 'the menu closes, the focus is on its button');
+      app.click(app.find('[data-act="cmdhelp"]')); app.flush(5); assert.notStrictEqual(app.el('wsb_help').style.display, 'none'); key(app.el('wsb_cmd'), 'Escape'); assert.strictEqual(app.el('wsb_help').style.display, 'none', 'the help closes');
+      app.click(app.find('[data-act="cmdhelp"]')); P.view('tally'); app.flush(10); assert.strictEqual(app.el('wsb_help').style.display, 'none', 'and on a change of view'); P.view('drawing'); app.flush(10);
+      assert.ok(file.querySelector('details.wsb-exw [data-act="sample"]') && !file.querySelector('details.wsb-exw').hasAttribute('open'));
+      assert.ok(!app.find('.wsb-ed.wsb-tv')); app.click(app.find('[data-act="mode"][data-v="true"]')); app.flush(20); assert.ok(app.find('.wsb-ed.wsb-tv'), 'the well along its path has the width'); app.click(app.find('[data-act="mode"][data-v="simple"]')); app.flush(20);
+      if (!(P.api().checks().some((c) => !c.ignored && c.sev !== 'note'))) { app.click(app.find('[data-act="gochecks"]')); app.flush(20); assert.ok(app.find('[data-wsb-det="notes"]').open || app.find('[data-wsb-det="notes"]').hasAttribute('open'), 'the notes open'); }
+      const css = app.el('wsb_css').textContent; assert.ok(/@media \(pointer:coarse\)\{[^@]*min-height:40px/.test(css) && /\.wsb-g1\{display:none!important\}/.test(css));
+      assert.ok(!/total depth/.test(app.find('#wsb_res .rrow').textContent) && /The drawing is in the page PDF/.test(app.el('wsb_res').textContent)); assert.ok(('Notes ' + P.test.notesTrue).length <= 600 && ('Notes ' + P.test.notes).length <= 600);
+      const M = JSON.parse(JSON.stringify(P.model())); M.asm = [{ id: 'a900', no: 1, name: 'Tool', rows: [], pics: [{ id: W.WTS_schem_shop.pics.id('data:image/jpeg;base64,/9j/' + 'A'.repeat(200)), name: 'Photo', kind: 'photo', w: 4, h: 3 }] }];
+      const text = W.WTS_schem_io.toFile(M, {}); W.WTS_schem_ext.sheet.openText(text, P.api()); app.flush(20); assert.ok(/picture of an assembly record is not in a schematic file/.test(P.state().message.text), JSON.stringify(P.state().message));
+    }
+  },
+  {
+    name: 'RW27 fields are short in the display unit and keep the stored value; a dual well numbers on through its strings',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const M = engines({ metric: true, dc: false }).F, I = engines({ metric: false, dc: true }).F;
+      assert.deepStrictEqual([M.cellNum(2.992, 'lengthSmall'), M.cellNum(75.25 / 25.4, 'lengthSmall'), M.cellNum(9.3, 'linearMass'), M.cellNum(7, 'lengthSmall')], ['76', '75.25', '13.84', '177.8']);
+      assert.deepStrictEqual([I.cellNum(2.992, 'lengthSmall'), I.cellNum(88.9 / 25.4, 'lengthSmall'), I.cellNum(100 / 25.4, 'lengthSmall')], ['2,992', '3,5', '3,937']);
+      const E = engines({ metric: false, dc: false, files: ALL }), S = E.S, e5 = S.normalize(plain(E.L.SAMPLES.e5.build())).M, c = S.codes(e5), all = [];
+      e5.strings.filter((x) => x.role === 'tubing').forEach((x) => x.rows.forEach((r) => all.push(c[r.id]))); assert.strictEqual(new Set(all).size, all.length, all.join());
+    }
+  },
+  {
+    name: 'RW28 the drawing: perforations of three shots in a low drawing, a tool as wide as the casing wall leaves the walls as they are, a long name goes on in a second line; the default sheet of the example has no page for one line',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false, files: ALL.concat(['48-calc-wellbore.js', '49-calc-schem-sym.js', '49-calc-schem-sym2.js', '49-calc-schem-true.js']) }), S = E.S, mod = (k) => S.normalize(plain(E.L.SAMPLES[k].build())).M;
+      ['d4', 'e5', 'c3', 'a1'].forEach((k) => {
+        const L = E.D.layout(mod(k), null, { width: 400, height: 520 }); L.items.filter((x) => x.type === 'perf').forEach((x) => assert.ok(x.y1 - x.y0 >= 15.5, k + ' perforation ' + (x.y1 - x.y0)));
+        L.labels.filter((l) => l.type === 'row').forEach((l) => assert.ok(!/\u2026/.test(l.text), k + ': ' + l.text));
+      });
+      const M = mod('d4'), t = M.strings.filter((x) => x.role === 'tubing')[0], pk = t.rows.filter((r) => /packer/i.test(r.name))[0], wall = (m) => { const r = E.D.radial(m, { width: 230 }); return r.rOf(9.625) - r.rOf(8.681); };
+      const w0 = wall(M), r = S.op.updateRow(M, t.id, pk.id, { od_in: 9 }, {}); assert.ok(r.ok); assert.ok(wall(r.M) <= w0 + 1.5, 'wall ' + wall(r.M) + ' was ' + w0);
+      const a1 = mod('a1'), R = E.win.WTS_schem_sheet.build(a1, S.ctxOf(a1), { fmt: E.F, paper: 'A4', land: false, client: {} }); assert.strictEqual(R.N, 2); assert.ok(/Open checks: none\./.test(R.sheets[1].svg));
     }
   },
 ];

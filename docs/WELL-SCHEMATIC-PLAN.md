@@ -307,6 +307,7 @@ EXAMPLES: [ phrases ]      HELP: [ { title, lines } ]
   `perforate|perfs <depth> to|- <depth> [<n> spf]` · `formation|top <name> at <depth> [to <depth>]` ·
   `bridge plug|cement plug|pbtd … at|from … to …` · `mark <name> at <depth>` · `line|cable|control line to <ref>` ·
   `move <ref> to <depth>` · `move <ref> up|down <length> <unit> | <n> rows` · `[<size>] casing|liner shoe at <depth>` / `liner top at <depth>` (17.6) · `delete|remove <ref>|rows a-b` · `duplicate <ref>` ·
+  `replace <ref> with <item>` · `raise|lower <ref> <length>` · `change <interval|plug|formation> to <depth>-<depth>` · `<ref> at <depth>` as a selector (17.7) ·
   `row <n>` / `select <ref>` · `set|change <field> [of <ref>] to <value>` (also `pressure 5000 psi`, `length 9.6 m`,
   `od 5.5 in`, `grade L80`, `name …`, `note …`) · `datum rkb 25 ft` · `space out to <depth>` · view words (`zoom in`,
   `whole well`, `labels off`, `tally`, `drawing`, `paper a3 landscape`) · `sample <name>` · `layout <name>` ·
@@ -340,7 +341,7 @@ api = { M(), ctx(), fmt, lib, sid(), setSid(id), sel(), select(ids, { add }), vi
   the well" bar; then rail (library) | drawing | side (row panel / checks). 760–1100 px: rail collapses to a
   button. < 760 px: one column, rail and side as in-flow sheets, sticky toolbar.
 - Undo / redo: page-owned stack of ≤ 50 model strings in memory; Ctrl/Cmd+Z, Ctrl/Cmd+Y, Shift+Ctrl/Cmd+Z on
-  the page root when no field has the focus. Lost on reload and on a well switch (the house convention).
+  the page root when no field has the focus, and in the command box while it is empty or unchanged since the last change (17.7). Lost on reload and on a well switch (the house convention).
 - Listens to `wts:unit-system-changed` (repaint everything, also on the 1,5 toggle), `wts:well-changed` (the host
   re-renders on a switch), `wts:project-new` / `wts:project-loaded`. Checks `#wsb_root` exists first.
 - `window.calcSchematic()` re-renders `#wsb_res` from the stored model and publishes
@@ -887,6 +888,38 @@ Every finding below was reproduced first, then fixed at its cause. Tests: `schem
 
 **Limits that stay**: `velocityTemplate` hidden (17.4). A formation with no bottom is not taken up again below one inside it. An iPhone on its side leaves about 76 px of page below the
 header of the app itself; the full-screen button is always in the toolbar for that. The help guide of this page was not changed. Not run: WebKit, a real iPhone or iPad.
+
+### 17.7 Second review record: the minor and cosmetic findings (2026-12-22)
+
+Tests: `schem-review.test.js` RW19 to RW28. The fixture `_schem-shapes.js` is unchanged. Layout findings were checked in Chromium at 1440 x 900, 1280 x 800, 390 x 844 (web and app
+styling) and 844 x 390.
+
+| Finding | What it does now | Test |
+|---|---|---|
+| words-13 to -16 | A refused line is tried once more in everyday forms (`ALTS` in the command file); a line that reads keeps its meaning (all pinned phrases parse as before). New: "REF at D", `replace`, `setIval`, moves of plugs, intervals, marks and formations. Items parted by commas and "packer is at D" are answered with phrases that work | RW19 to RW21 |
+| words-17 | Built-in words are no filler; an unknown [key] is said | RW21 |
+| engine-4, -5, desktop-15 | mm sizes snap to the inch size as in a field; the tally CSV reads back for every example and string; Joints is a number with a column "Joints are"; the open hole has its top | RW22, RW23 |
+| engine-6, -9 | Rows left out of the weight and the volume are counted beside them; the annulus label follows the packer | RW23 |
+| engine-7 | The TVD column of the tally is the top, headed "Top TVD", as in the files | TA1 |
+| engine-8 | The fix moves by the smallest whole number of joints that clears the check, or is not offered | RW24 |
+| system-3, -4, -6, -7 | The schematic file names the pictures it leaves out; a damaged record is repaired and named; a shorter first line; count badges at full contrast | RW25, RW26 |
+| system-2 | The host makes the Quick Report and the .docx without drawings, on every page. The Notes say where the drawing is | RW26 |
+| desktop-05 | The library folds in the True view: drawing of example D-4 562 x 379 before, 815 x 784 now at 1440 px, no label left out | RW26, browser |
+| desktop-06 | Size, weight and pressure fields are short (`WTS_schem_fmt.cellNum`); an unchanged field keeps the stored value | RW27 |
+| desktop-07 to -10, -16, -18 | Esc closes menus and help; undo from the empty command box; "Undone" is not pinned; a link brings the row into the window; "Open checks 0" opens the notes; files first in the File menu, examples folded | RW26, browser |
+| desktop-11 | No open check is one line in Notes; a nearly empty last sheet is laid out again closer. Example A-1 on A4: 3 sheets before, 2 now | RW28 |
+| desktop-12 | Codes count on through the inner strings of a dual well (LN1, LN2) | RW27 |
+| desktop-13, -14, -17 | Three shots at least per interval; a long name takes a second line; a tool as wide as the casing wall adds no step to it | RW28 |
+| phone-05 to -09 | Row menu inside the page area; the open section is in sight; dialogs open below the toolbar; the room is measured again when the second toolbar row or full screen changes; full screen: 475 px of drawing instead of 301 | browser |
+| phone-10 to -14 | 40 px controls for fingers (zoom steps behind the dots); depths of eight digits fit in the app; one toolbar row in Tally, Sheet and Assemblies; the handle takes the free place nearest to the tool; the hint names the dots | RW26, browser |
+
+**Left**: system-5 (the cloud project summary does not name this module). It is in the accounts block of `67-cloud-sync.js`, whose hash is published with a server release. The change for
+the next one: in `modulesOf` add `else if (k === 'wts_schematic') into.schematic = 1;` and in `MODULE_ALIAS` add `schem_pics: 'schematic'`.
+
+**Rules kept on purpose**: "packer at 100 m above the shoe" means the same as "packer 100 m above the shoe": the bottom of the packer stands 100 m above it.
+"Packer in the casing" is not put on the casing string: the answer says the packer is a part of the tubing.
+
+**Limits that stay**: a long well can still end with a sheet of notes only (H-8 on A4 portrait, C-3 landscape). While the command box has the focus its examples cover the figures strip.
 
 ## 18. Release 6.0 plan (2026-12-22)
 

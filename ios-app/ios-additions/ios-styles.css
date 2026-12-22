@@ -425,4 +425,7 @@
         /* the tally and the other wide grids scroll in their own box (.wsb-tw): a second scroll box inside it (section 3) hid the last columns */
         html.ios-app #pgBody #wsb_root .wsb-tw > table { display: table; max-width: none; overflow: visible; }
         html.ios-app #wsb_root .wsb-vr select { font-size: 16px; }
+        /* a depth of eight digits in the 16 px font of the app: the whole number is in sight while it is edited (the tables scroll sideways) */
+        html.ios-app #wsb_root .wsb-grid td.wsb-ed1 .wsb-ci,
+        html.ios-app #wsb_root .wsb-svt .wsb-ci { min-width: 112px; }
         /* end of section 15 */

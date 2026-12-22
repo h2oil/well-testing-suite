@@ -310,6 +310,7 @@
         // notes and open checks
         var ch = _try(function () { return S.checks(M, K.ctx, { fmt: F }); }, null), nominal = 0, openCh = [];
         _arr(ch).forEach(function (c) { if (c.code === 'LEN_NOMINAL') nominal++; if (c.sev !== 'note' && _arr(M.ignore).indexOf(c.key) === -1) openCh.push(c); });
+        var ig = _arr(M.ignore).length, ignT = ig ? ' ' + K.cnt(ig) + (ig === 1 ? ' check was' : ' checks were') + ' dismissed by the user and ' + (ig === 1 ? 'is' : 'are') + ' not listed.' : '';
         if (P.notes) {
             var nl = _arr(M.doc.notes).map(function (t, i) { return { t: t, n: String(i + 1) + '.' }; });
             if (nominal) nl.push({ t: nominal === 1 ? 'One tool length is a placeholder until the real length is entered; the depths below it follow it.' : K.cnt(nominal) + ' tool lengths are placeholders (marked \u2248) until the real lengths are entered; the depths below them follow them.' });
@@ -318,13 +319,15 @@
                 nl.push({ t: 'True vertical depth by minimum curvature from ' + K.cnt(_arr(M.survey && M.survey.rows).length) + ' survey stations, ' + src + '.' + _arr(path.warnings).slice(0, 3).map(function (w) { var t = typeof w === 'string' ? w : (w && (w.text || w.msg)); return t ? ' ' + t : ''; }).join('') });
             } else if (!K.hasTvd) nl.push({ t: 'No survey is entered: the well is drawn vertical and no true vertical depth is given.' });
             nl.push({ t: 'Diameters, tools and shortened intervals of the simple view are not to scale. Values marked \u2248 and all weights, volumes, fits and protector counts are screening values, not a design check.' });
+            // nothing open: one line here instead of a block of its own (review desktop-11)
+            if (P.checks && ch !== null && !openCh.length) nl.push({ t: 'Open checks: none.' + ignT });
             out.push(_paras('notes', 'Notes', nl));
         }
-        if (P.checks) {
+        if (P.checks && !(P.notes && ch !== null && !openCh.length)) {
             var cl = ch === null ? [{ t: 'The checks could not be made.', warn: true }] : openCh.slice(0, MAX_CHECKS).map(function (c) { return { t: (c.sev === 'error' ? 'Error: ' : '') + c.text, n: '\u2022', warn: c.sev === 'error' }; });
             if (openCh.length > MAX_CHECKS) cl.push({ t: K.cnt(openCh.length - MAX_CHECKS) + ' more are open.' });
             if (ch !== null && !openCh.length) cl.push({ t: 'None open.' });
-            if (_arr(M.ignore).length) cl.push({ t: K.cnt(M.ignore.length) + (M.ignore.length === 1 ? ' check was' : ' checks were') + ' dismissed by the user and ' + (M.ignore.length === 1 ? 'is' : 'are') + ' not listed.' });
+            if (ignT) cl.push({ t: ignT.trim() });
             out.push(_paras('checks', 'Open checks', cl));
         }
         // survey
@@ -598,6 +601,7 @@
             page('tables'); idx = sheets.length - 1;
             if (bw >= 1300) { var half = (bw - 2 * COL_GAP) / 2; cur.cols = [[bx, half], [bx + half + 2 * COL_GAP, half]]; cur.w = half; put(_ln(bx + half + COL_GAP, by, bx + half + COL_GAP, by + bh, RULE, 0.6)); }
         }
+        var tight = o.tight === true, gap = tight ? 5 : COL_GAP;
         blocks.forEach(function (b) {
             var at = 0, guard = 0;
             while (at < b.n && guard++ < 4000) {
@@ -607,7 +611,7 @@
                 var rest = b.n - at, whole = k >= rest;
                 if (!whole && !fresh) {
                     var tot = top; if (s > 1) tot += Math.ceil(rest / s) * u[0].h; else for (j = at; j < b.n; j++) tot += u[j].h;
-                    if (k < Math.min(3 * s, rest) || (at === 0 && tot <= bh * 0.55)) { next(); continue; }
+                    if (k < Math.min(3 * s, rest) || (at === 0 && !tight && tot <= bh * 0.55)) { next(); continue; }
                 }
                 if (k < 1) { k = 1; hh = u[at].h; }                                       // an empty sheet always takes one row
                 put('<g data-part="block" data-block="' + _esc(b.id) + '">' + (b.title ? _t(cur.x, cur.y + 10, b.title + (at ? ' (continued)' : ''), { fs: 10, b: true, w: cur.w }) : ''));
@@ -617,10 +621,15 @@
                     for (j = 0; j < s && j * rows < k; j++) { var xx = cur.x + j * (L.colW + COL_GAP), q; out += L.head(xx, yy); for (q = 0; q < rows && j * rows + q < k; q++) out += u[at + j * rows + q].draw(xx, yy + L.headH + q * u[0].h); }
                 } else { out += L.head(cur.x, yy); var y3 = yy + L.headH; for (j = 0; j < k; j++) { out += u[at + j].draw(cur.x, y3); y3 += u[at + j].h; } }
                 put(out + '</g>');
-                cur.y = yy + L.headH + hh + COL_GAP; at += k;
+                cur.y = yy + L.headH + hh + gap; at += k; if (cur.kind === 'tables') cur.used = cur.c ? bh : cur.y - by;
                 if (at < b.n) next();
             }
         });
+        // a last sheet with a few lines on it: once more with the blocks closer together and tables that run on over a sheet, kept when a sheet is saved
+        if (!tight && sheets.length > 1 && cur.kind === 'tables' && cur.used < bh * 0.18) {
+            var less = build(M, ctx, Object.assign({}, o, { tight: true }));
+            if (less.ok && less.N < sheets.length) return less;
+        }
         var N = sheets.length, foot = 'Screening drawing, not a design check or a certification. Values marked \u2248 are placeholders or estimates.';
         var done = sheets.map(function (p, i2) {
             var head = _t(bx, MARGIN + ZONE + 17, I.well + (I.title && I.title !== I.well ? ' \u2014 ' + I.title : '') + (p.kind === 'tables' ? ' \u2014 tables' : ''), { fs: 14, b: true, w: bw }) + _t(bx, MARGIN + ZONE + 30, I.conv, { fs: 9, fill: DIM, w: bw });

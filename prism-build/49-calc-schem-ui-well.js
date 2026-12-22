@@ -72,7 +72,7 @@
     function _show(F, ty, v) {
         if (v == null || v === '') return '';
         if (ty === 'depth' || ty === 'elev') return K().short(F, v, 'length');
-        if (ty === 'size') return F.metric() ? F.cellText(v, 'lengthSmall') : F.sizeName(v).replace(/"$/, '');
+        if (ty === 'size') return F.metric() ? F.cellNum(v, 'lengthSmall') : F.sizeName(v).replace(/"$/, '');
         if (ty === 'wt') return K().short(F, v, 'linearMass');
         if (ty === 'psi') return K().short(F, v, 'pressure', 1);
         if (ty === 'spf') return K().short(F, F.metric() ? v / 0.3048 : v, 'none');
@@ -959,7 +959,9 @@
     function _goSec(a, sec) {
         if (!SECS.some(function (x) { return x[0] === sec; })) return;
         if (sec !== W.sec) { W.rm = null; W.wpSend = null; W.id = null; }
-        W.sec = sec; _paint(a);
+        W.sec = sec; _paint(a); _secShow();
+    }
+    function _secShow() {      // the tab of the open section stands in the strip, which scrolls sideways on a phone
         var t = W.root ? W.root.querySelector('.wsb-secs [aria-selected="true"]') : null, box = W.root ? W.root.querySelector('.wsb-secs') : null;
         if (t && box && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, t.offsetLeft - box.offsetLeft - 40);
     }
@@ -1048,7 +1050,7 @@
     }
     var CSS = [
         '#wsb_root .wsb-pop .wsb-ext-b{display:flex;flex-direction:column;gap:4px}',
-        '#wsb_root .wsb-secs{display:flex;flex-wrap:wrap;margin-bottom:12px}#wsb_root .wsb-cnt{font-size:10.5px;opacity:.8;margin-left:2px}',
+        '#wsb_root .wsb-secs{display:flex;flex-wrap:wrap;margin-bottom:12px}#wsb_root .wsb-cnt{font-size:10.5px;margin-left:2px}#wsb_root .wsb-secs .wsb-tab .wsb-cnt{color:inherit}',
         '#wsb_root .wsb-full{grid-column:1/-1}#wsb_root .wsb-ro{min-height:30px;display:flex;align-items:center;font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}',
         '#wsb_root .wsb-cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg3);margin-bottom:8px;align-items:end}#wsb_root .wsb-cg-on{border-color:var(--accent)}',
         '#wsb_root .wsb-cg-n{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12px;color:var(--text2);line-height:1.4}#wsb_root .wsb-cg-b{display:flex;gap:4px;align-items:center;justify-content:flex-end}',
@@ -1288,7 +1290,7 @@
             return _wellHtml(a);
         },
         bind: _bindWell,
-        render: function (a, why) { if (why === 'units') FL().reset(); if (!/^(open|select|zoom|view)$/.test(why)) _paint(a); },
+        render: function (a, why) { if (why === 'open') _secShow(); if (why === 'units') FL().reset(); if (!/^(open|select|zoom|view)$/.test(why)) _paint(a); },
         act: _act,
         test: { state: W, readSurvey: readSurvey, checkSurvey: checkSurvey, nextSize: _nextSize, calc: _svCalc }
     };

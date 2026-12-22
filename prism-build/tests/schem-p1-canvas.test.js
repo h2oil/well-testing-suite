@@ -65,13 +65,13 @@ module.exports = [
       const pk = row(app, 'packer').id;
       P(app).select([pk]);
       const u0 = P(app).state().undo;
-      assert.ok(/not to scale across the well/.test(app.el('wsb_res').textContent) && !app.find('#wsb_vm [data-vw="exag"]:not([disabled])'), 'Simple: its note, no diameter factor');
+      assert.ok(/It is not to scale across/.test(app.el('wsb_res').textContent) && !app.find('#wsb_vm [data-vw="exag"]:not([disabled])'), 'Simple: its note, no diameter factor');
       act(app, 'mode', 'true');
       let st = P(app).state();
       assert.ok(st.mode === 'true' && st.undo === u0 + 1 && M(app).view.mode === 'true', 'one undo step');
       assert.ok(app.find('#wsb_draw [data-wsb="row"][data-id="' + pk + '"][data-sel]') || app.find('#wsb_draw [data-sel]'), 'the selection is marked');
       assert.ok(app.el('wsb_handle') && P(app).state().sel.join() === pk, 'the same selection with its handle');
-      assert.ok(/Diameters/.test(app.find('#wsb_res .wsb-fig svg').textContent) && /drawn along its path: lengths are to scale/.test(app.el('wsb_res').textContent), 'the report figure and the Notes follow');
+      assert.ok(/Diameters/.test(app.find('#wsb_res .wsb-fig svg').textContent) && /It follows the well path: lengths to scale/.test(app.el('wsb_res').textContent), 'the report figure and the Notes follow');
       assert.ok(/Plan view/.test(app.find('#wsb_draw svg').textContent), 'plan view on');
       vw(app, 'planInset', false);
       assert.ok(M(app).view.planInset === false && !/Plan view/.test(app.find('#wsb_draw svg').textContent), 'plan view off');
@@ -81,7 +81,7 @@ module.exports = [
       assert.strictEqual(P(app).state().exag, null, 'automatic again');
       vw(app, 'labels', 'off'); assert.strictEqual(M(app).view.labels, 'off'); vw(app, 'shoes', false); assert.strictEqual(M(app).view.shoes, false);
       act(app, 'mode', 'simple');
-      assert.ok(/not to scale across the well/.test(app.el('wsb_res').textContent), 'back');
+      assert.ok(/It is not to scale across/.test(app.el('wsb_res').textContent), 'back');
       // no survey: the offer
       open(app, 'a1');
       assert.strictEqual(app.el('wsb_nosv').style.display, 'none', 'no offer in the Simple view');

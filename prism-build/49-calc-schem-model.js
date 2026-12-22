@@ -1340,16 +1340,17 @@
         return _finish(T, made.map(function (r) { return r.id; }));
     }
     // codes(M) → {<rowId>: code}: the entry's abbr, else the initials of its name (of the kind for an unknown one), + an ordinal that
-    // counts per code within the string; a hyphen before the ordinal when the code ends in a digit. Unique within a string (D-u)
+    // counts per code; a hyphen before the ordinal when the code ends in a digit. Unique within a string (D-u); the inner strings of a dual
+    // well count on from one to the next, so LN1 and LN2 are two nipples whatever string they are on (plan 17.7)
     function _initials(t) { return String(t || '').split(/[^A-Za-z0-9]+/).filter(Boolean).map(function (x) { return x.charAt(0).toUpperCase(); }).join('').slice(0, 6); }
     function _codeBase(r) {
         var e = _entry(r.kind), a = (e && typeof e.abbr === 'string') ? e.abbr.replace(/[^A-Za-z0-9]/g, '').slice(0, 8) : '';
         return a || _initials(e && e.name ? e.name : r.kind) || 'X';
     }
     function codes(M) {
-        var out = {};
+        var out = {}, inner = {};
         _strings(M).forEach(function (s) {
-            var per = {};
+            var per = s.role === 'tubing' ? inner : {};
             (Array.isArray(s.rows) ? s.rows : []).forEach(function (r) {
                 if (!_isObj(r) || typeof r.id !== 'string') return;
                 var b = _codeBase(r), n = per[b] = (per[b] || 0) + 1;

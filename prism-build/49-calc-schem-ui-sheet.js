@@ -109,6 +109,14 @@
         f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e3) { api.flash('Printing is not possible in this browser. Save the PDF instead.', 'error'); } };
         f.srcdoc = html; d.body.appendChild(f);
     }
+    // the pictures of assembly records are in the project store, not in the schematic: how many it names, and how many of them are here
+    function _pics(M) {
+        var P = G.WTS_schem_shop && G.WTS_schem_shop.pics, ids = {}, n = 0, gone = 0;
+        (Array.isArray(M && M.asm) ? M.asm : []).forEach(function (a) { (Array.isArray(a && a.pics) ? a.pics : []).forEach(function (p) { if (p && typeof p.id === 'string') ids[p.id] = 1; }); });
+        Object.keys(ids).forEach(function (id) { n++; if (!P || !P.get(id)) gone++; });
+        return { n: n, gone: gone };
+    }
+    function _picWord(api, n) { return n === 1 ? 'The picture of an assembly record is' : 'The ' + api.fmt.fmt(n, 0, 0) + ' pictures of the assembly records are'; }
     function exportAs(kind, api, arg) {
         var IO = G.WTS_schem_io, SH = G.WTS_schem_sheet, M = api.M(), R, at = V.at;
         V.at = null;
@@ -145,7 +153,7 @@
             });
         });
         if (kind === 'csv') return _go(api, at, 'Making the CSV file', function () { name = _name(api, 'tally', '.csv'); return _saved(IO.save(new Blob(['\ufeff' + IO.csv(M, api.ctx(), { fmt: api.fmt })], { type: 'text/csv;charset=utf-8' }), name, ACC.csv), name); });
-        if (kind === 'file') return _go(api, at, 'Saving the schematic file', function () { name = _name(api, 'schematic', IO.EXT); return _saved(IO.save(new Blob([IO.toFile(M, { saved: _today() })], { type: 'application/json' }), name, ACC.json), name); });
+        if (kind === 'file') return _go(api, at, 'Saving the schematic file', function () { name = _name(api, 'schematic', IO.EXT); return _saved(IO.save(new Blob([IO.toFile(M, { saved: _today() })], { type: 'application/json' }), name, ACC.json), name).then(function (t) { var p = _pics(M); return t && p.n ? t + ' ' + _picWord(api, p.n) + ' not in this file. Save the project to keep them together.' : t; }); });
         return false;
     }
     // open a schematic file: read, checked, and only then put in place of the schematic (one undo step)
@@ -170,6 +178,7 @@
         if (!G.WTS_schem_page.load(r.M, 'import')) return false;
         // what had to be put right in the file is said, every line of it (equal lines once, with their number)
         var n = {}, w = r.warnings.filter(function (t) { n[t] = (n[t] || 0) + 1; return n[t] === 1; });
+        var pg = _pics(r.M).gone; if (pg) api.flash(_picWord(api, pg) + ' not in a schematic file and not on this device. Open the project file to have them.', 'warn');
         if (!w.length) return true;
         api.preview([{ kind: 'ask', text: 'Something in this file was put right while it was opened. Check it, or undo:' }].concat(w.map(function (t) { return { kind: 'note', text: t + (n[t] > 1 ? ' (' + api.fmt.fmt(n[t], 0, 0) + ' times)' : '') }; })));
         // the menu can be opened far down the page: go to where the lines are
@@ -179,7 +188,7 @@
 
     // ── the view ────────────────────────────────────────────────────────────────────────────────────────────
     // the File menu is long now: it scrolls inside the window
-    var CSS = '#wsb_root [data-wsb-menu="file"] .wsb-pop{max-height:min(62vh,560px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#wsb_root [data-wsb-menu="file"] .wsb-pop>*{flex:none}#wsb_root .wsh-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:10px}#wsb_root .wsh-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:var(--text2)}' +
+    var CSS = '#wsb_root [data-wsb-menu="file"] .wsb-pop{max-height:min(62vh,560px);overflow-y:auto;background:linear-gradient(var(--bg2) 40%,transparent),linear-gradient(transparent,var(--bg2) 60%) 0 100%,linear-gradient(var(--border-light),transparent),linear-gradient(transparent,var(--border-light)) 0 100%;background-color:var(--bg2);background-repeat:no-repeat;background-size:100% 26px,100% 26px,100% 9px,100% 9px;background-attachment:local,local,scroll,scroll;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#wsb_root [data-wsb-menu="file"] .wsb-pop>*{flex:none}#wsb_root .wsh-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:10px}#wsb_root .wsh-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:var(--text2)}' +
         '#wsb_root .wsh-f select{min-width:104px;width:auto}#wsb_root .wsh-x{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;padding:0;border:0;font-size:12.5px;color:var(--text)}#wsb_root .wsh-x label{display:inline-flex;gap:6px;align-items:center;min-height:28px;cursor:pointer}' +
         '#wsb_root .wsh-x legend{float:left;font-size:11px;font-weight:600;color:var(--text2);margin-right:10px;padding:7px 0}#wsb_root .wsh-x input{width:16px;height:16px;margin:0;flex:none}' +
         '#wsb_root .wsh-d{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:0 12px;margin-bottom:10px}#wsb_root .wsh-d>summary{padding:10px 0;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--text)}#wsb_root .wsh-d>div{padding-bottom:12px}' +
@@ -315,10 +324,10 @@
         exportAs: exportAs, options: options, openText: openText
     };
     X.sheetfile = {
-        key: 'sheetfile', order: 30, title: 'File', get slot() { return _on() ? 'menu:file' : ''; },
+        key: 'sheetfile', order: 4, title: 'File', get slot() { return _on() ? 'menu:file' : ''; },
         html: function (api) {
             var esc = api.ui.esc, has = _drawn(api.M()), it = function (t, a, always) { return '<button type="button" class="wsb-item" data-act="' + a + '"' + (has || always ? '' : ' aria-disabled="true"') + '>' + esc(t) + '</button>'; };
-            return '<div class="wsb-pop-g" style="display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--border);padding-top:6px">' + it('Open a schematic file\u2026', 'sh-open', true) + it('Save as a schematic file', 'sh-file') +
+            return '<div class="wsb-pop-g" style="display:flex;flex-direction:column;gap:4px">' + it('Open a schematic file\u2026', 'sh-open', true) + it('Save as a schematic file', 'sh-file') +
                 it('Drawing sheet as PDF', 'sh-pdf') + (G.isIOSApp === true ? '' : it('Print the drawing sheet\u2026', 'sh-print')) + it('Drawing sheet as PNG', 'sh-png') + it('Drawing only as PNG', 'sh-drawing') + it('Copy the drawing', 'sh-copy') +
                 '<label class="wsb-item" style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:12px;padding:6px 10px"><input type="checkbox" data-k="names" style="width:16px;height:16px;margin:0"' + (V.names ? ' checked' : '') + '>Names on the drawing-only picture</label>' +
                 it('Tally workbook (.xlsx)', 'sh-workbook') + it('Tally as CSV', 'sh-csv') + '</div>';

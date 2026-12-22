@@ -29,6 +29,7 @@
 //   fmt(v, min, max)         number text in the app format; fmt(v) = 0 to 2 decimals, fmt(v, d) = d decimals; '—' when not finite
 //   num(text)                '' → null, one number in the app format → number, anything else → NaN
 //   cellDepth(ft)            text of a depth or length field: at most two decimals of the display unit
+//   cellNum(v, cat)          text of a size, weight or pressure field: short, as in the tables
 //   cellText(v, cat)         editable text of a canonical value: display unit, 10 significant digits, app decimal mark, no groups
 //   depth(md_ft), len(ft)    '2,500.00 m' | '8,202.10 ft'
 //   dia(in)                  '8.681 in' | '220.5 mm'
@@ -164,6 +165,20 @@
         return dc() ? String(r).replace('.', ',') : String(r);
     }
 
+    // the text of a size, weight or pressure field. A value that is a short number in the display unit (what was typed there: 75.25 mm) keeps
+    // its digits; one that comes from the other unit is rounded as in the tables (75.9968 mm shows 76). As for a depth, a field that was not
+    // changed is no edit
+    var CELL_DP = { lengthSmall: [3, 1], linearMass: [2, 2], pressure: [0, 0], torque: [0, 0], densityLiquid: [2, 3], volume: [2, 2] };
+    function cellNum(v, cat) {
+        if (cat === 'length') return cellDepth(v);
+        var x = dv(v, cat), d = _own(CELL_DP, cat) ? CELL_DP[cat][metric() ? 1 : 0] : 3, k, p, r;
+        if (!_fin(v) || !_fin(x)) return '';
+        for (k = 0; k <= d + 1; k++) { p = Math.pow(10, k); r = Math.round(x * p) / p; if (Math.abs(r - x) <= 1e-7 * Math.max(1, Math.abs(x))) break; }
+        if (k > d + 1) { p = Math.pow(10, d); r = Math.round(x * p) / p; }
+        if (r === 0 && x !== 0) return cellText(v, cat);
+        return dc() ? String(r).replace('.', ',') : String(r);
+    }
+
     // ── depth, length, diameter, size ──────────────────────────────────────────────────────────────────────
     function depth(md) { return _fin(md) ? fmt(dv(md, 'length'), 2, 2) + ' ' + lab('length', 'ft') : DASH; }
     function len(ft) { return _fin(ft) ? fmt(dv(ft, 'length'), 2, 2) + ' ' + lab('length', 'ft') : DASH; }
@@ -285,7 +300,7 @@
 
     var NS = G.WTS_schem_fmt = G.WTS_schem_fmt || {};
     NS.metric = metric; NS.dc = dc; NS.esc = esc; NS.lab = lab; NS.dv = dv; NS.fromDisp = fromDisp; NS.fmt = fmt; NS.num = num;
-    NS.cellText = cellText; NS.cellDepth = cellDepth; NS.depth = depth; NS.len = len; NS.dia = dia; NS.sizeName = sizeName; NS.parseSize = parseSize;
+    NS.cellText = cellText; NS.cellDepth = cellDepth; NS.cellNum = cellNum; NS.depth = depth; NS.len = len; NS.dia = dia; NS.sizeName = sizeName; NS.parseSize = parseSize;
     NS.unitWord = unitWord; NS.qty = qty; NS.CATS = CATS.slice();
 })();
 
