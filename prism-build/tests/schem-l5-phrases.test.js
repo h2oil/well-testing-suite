@@ -95,7 +95,7 @@ function runCase0(assert, E, c, o) {
     assert.strictEqual(R.page, c.page || null, what + ': page');
   }
   (c.kinds || []).forEach((k) => assert.ok(R.lines.some((l) => l.kind === k), what + ': a ' + k + ' line (' + lines + ')'));
-  if (c.say) assert.ok(R.lines.some((l) => l.text.indexOf(c.say) !== -1), what + ': a line says ' + JSON.stringify(c.say) + ' (' + lines + ')');
+  if (c.say) assert.ok(R.lines.some((l) => (c.say instanceof RegExp ? c.say.test(l.text) : l.text.indexOf(c.say) !== -1)), what + ': a line says ' + String(c.say) + ' (' + lines + ')');
   R.lines.forEach((l) => {
     assert.ok(!/could not be run/.test(l.text), what + ': no command threw inside plan: ' + l.text);
     assert.ok(typeof l.text === 'string' && l.text.length > 0 && l.text.length < 300, what + ': text under 300 characters');

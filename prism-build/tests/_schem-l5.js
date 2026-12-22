@@ -86,7 +86,7 @@ const CASES = [
   { id: 'L5-P30', t: 'landing nipple at 2,455 m', on: 'B', top: [2455] },
   { id: 'L5-P31', t: 'landing nipple at 2,455 m', on: 'B', dc: true, top: [2.455] },                                         // 2,455 = 2.455 with 1,5
   { id: 'L5-P32', t: 'landing nipple at 2455 m md', on: 'B', top: [2455] },
-  { id: 'L5-P33', t: 'landing nipple at 1000 m tvd', on: 'B', tvd: 0.5, top: [2000] },                                       // TVD = MD / 2
+  { id: 'L5-P33', t: 'landing nipple at 1000 m tvd', on: 'B', tvd: 0.5, top: [2000], say: /1,000\.00 m TVD is 2,000\.00 m MD through the survey/ },  // TVD = MD / 2; asked and reached (review L5V-2)
   { id: 'L5-P34', t: 'landing nipple at 1000 m tvd', on: 'B', err: ['TVD_NO_SURVEY'] },
   { id: 'L5-P35', t: 'landing nipple at 40000 m tvd', on: 'B', tvd: 0.5, err: ['OUT_OF_RANGE'] },
   { id: 'L5-P36', t: 'landing nipple at 2455 m on tubing', on: 'B', top: [2455] },
@@ -135,8 +135,8 @@ const CASES = [
   { id: 'L5-R24', t: 'nipple 10 m below the packet', on: 'B', ask: true, kinds: ['ask'], top: [2452], say: 'Did you mean Production packer' },
   { id: 'L5-R25', t: 'nipple 10 m below the tubing', on: 'B', err: ['AMBIGUOUS'] },
   { id: 'L5-R26', t: 'nipple 10 m below the bottom', on: 'B', top: [2490.5] },
-  { id: 'L5-R27', t: 'nipple 10 m below the top', on: 'B', top: [60] },                                                    // the first row ends at 50 m
-  { id: 'L5-R28', t: 'nipple 10 m above the bottom', on: 'B', top: [2480 - 10 - NIP] },
+  { id: 'L5-R27', t: 'nipple 10 m below the top', on: 'B', top: [10], say: /below the top of Tubing/ },                       // the top of the string (0 m) + 10 (review L5V-6)
+  { id: 'L5-R28', t: 'nipple 10 m above the bottom', on: 'B', top: [2480.5 - 10 - NIP] },                                    // the string bottom 2480.5 - 10 - the nipple (review L5V-6)
   { id: 'L5-R29', t: 'nipple 50 ft above the packer', on: 'B', top: [2440 - 50 * FT - NIP] },
   { id: 'L5-R30', t: 'nipple 30 above the packer', on: 'B', a: { assumed: 'm' }, top: [2440 - 30 - NIP], say: 'read in metres' },
   { id: 'L5-R31', t: 'nipple 30 m above the packer', on: 'B', mode: 'push', top: [2410], bot: 2480.5 + NIP,
@@ -211,7 +211,10 @@ const CASES = [
   { id: 'L5-C13', t: 'run 4-1/2" tie-back from 0 m to 2500 m', on: 'B', str: 'sel', bot: 2500, x: (R, H) => H.eq(H.str(R, 'sel').kind, 'tieback', 'kind') },
   { id: 'L5-C14', t: 'open hole 6" to 3300 m', on: 'B', ops: ['openHole'], x: (R, H) => { H.eq(R.M2.openHole.dia_in, 6, 'dia'); H.near(R.M2.openHole.td_ft, 3300 / FT, 'td', 1e-9); } },
   { id: 'L5-C15', t: 'open hole 8-1/2 to 3300 m', on: 'B', x: (R, H) => H.eq(R.M2.openHole.dia_in, 8.5, 'dia') },
-  { id: 'L5-C16', t: 'open hole 6 to 3300 m', on: 'B', say: 'millimetres', x: (R, H) => H.near(R.M2.openHole.dia_in, 6 / 25.4, 'a bare number that is no pipe size: the display unit', 1e-12) },
+  { id: 'L5-C16', t: 'open hole 152.4 to 3300 m', on: 'B', say: 'millimetres', x: (R, H) => H.near(R.M2.openHole.dia_in, 6, 'a bare number that is no pipe size: the display unit', 1e-12) },
+  { id: 'L5-C16b', t: 'open hole 6 to 3300 m', on: 'B', err: ['AMBIGUOUS'], say: /did you mean 6"\?/ },                        // 6 mm is no hole: a question, never a guess (review L5V-3)
+  { id: 'L5-C16c', t: 'open hole 8.5 to 3300 m', on: 'B', err: ['AMBIGUOUS'], say: /did you mean 8-1\/2"\?/ },
+  { id: 'L5-C16d', t: 'open hole 216 mm to 3300 m', on: 'B', say: /Open hole 216\.0 mm down/ },                                  // not a 64th: a diameter in mm, no inch mark
   { id: 'L5-C17', t: 'open hole to 3100 m', on: 'B', err: ['OUT_OF_RANGE'] },                                                 // above the 3200 m shoe
   { id: 'L5-C18', t: 'td 3300 m', on: 'B', ops: ['td'], x: (R, H) => H.near(R.M2.openHole.td_ft, 3300 / FT, 'td', 1e-9) },
   { id: 'L5-C19', t: 'td 3100 m', on: 'B', err: ['OUT_OF_RANGE'] },
@@ -252,6 +255,10 @@ const CASES = [
   { id: 'L5-F27', t: 'electric cable to the packer on the right', on: 'B', x: (R, H) => { const l = H.last(R.M2.lines); H.eq(l.kind, 'elec', 'kind'); H.eq(l.toRow, 'r16', 'to the packer'); H.eq(l.side, 'R', 'right'); } },
   { id: 'L5-F28', t: 'line to the subsurface valve', on: 'B', say: 'hydraulic control line', x: (R, H) => H.eq(H.last(R.M2.lines).kind, 'hyd', 'the kind the valve takes') },
   { id: 'L5-F29', t: 'chemical injection line to the sliding sleeve', on: 'B', x: (R, H) => H.eq(H.last(R.M2.lines).kind, 'chem', 'kind') },
+  { id: 'L5-F34', t: 'cable to row 8', on: 'B', say: /Add an electric cable from the surface/ },                                  // a / an by the first letter (review L5V-7)
+  { id: 'L5-F35', t: 'mark Gauge 100 m below the liner top', on: 'B', err: ['NO_DEPTH'], say: /for example: mark Gauge at 2500 m/ },      // a mark has no offset: say how
+  { id: 'L5-F36', t: 'mark X at 100 m below the liner top', on: 'B', err: ['NO_DEPTH'] },
+  { id: 'L5-F37', t: 'set note of the packer to "<b>x</b> & y"', on: 'B', say: /\u2039b\u203ax\u2039\/b\u203a & y/, x: (R, H) => H.eq(H.row(R, 's5', 'r16').note, '<b>x</b> & y', 'stored as typed') },
   { id: 'L5-F30', t: 'control line to the production casing', on: 'B', err: ['NO_TARGET'] },
   // ── move, delete, duplicate, select, group, state ─────────────────────────────────────────────────────────────────────────────────
   { id: 'L5-M01', t: 'move row 6 to 2450 m', on: 'B', ops: ['moveRow'], top: [2450] },
@@ -297,6 +304,20 @@ const CASES = [
   { id: 'L5-M41', t: 'move the packer', on: 'B', err: ['UNKNOWN_VERB'] },
   { id: 'L5-M42', t: 'delete the packer on the short string', on: 'DUAL', m: false, err: ['NO_TARGET'] },
   { id: 'L5-M43', t: 'delete the nipple of the short string', on: 'DUAL', m: false, x: (R, H) => H.eq(R.M2.strings[2].rows.some((r) => r.kind === 'nipple'), false, 'gone') },
+  // a singular name with several matches is a question for every verb; a plural or "all" acts on all of them (review L5V-1)
+  { id: 'L5-M44', t: 'delete the packer', on: 'TWO', m: false, err: ['AMBIGUOUS'], say: /all packers/ },
+  { id: 'L5-M45', t: 'duplicate the packer', on: 'TWO', m: false, err: ['AMBIGUOUS'] },
+  { id: 'L5-M46', t: 'set od of the packer to 5.5 in', on: 'TWO', m: false, err: ['AMBIGUOUS'] },
+  { id: 'L5-M47', t: 'group the packer as tail', on: 'TWO', m: false, err: ['AMBIGUOUS'] },
+  { id: 'L5-M48', t: 'move the packer up', on: 'TWO', m: false, err: ['AMBIGUOUS'] },
+  { id: 'L5-M49', t: 'select the packer', on: 'TWO', m: false, err: ['AMBIGUOUS'] },
+  { id: 'L5-M50', t: 'delete the packer', on: 'DUAL', m: false, err: ['AMBIGUOUS'] },
+  { id: 'L5-M51', t: 'delete the packers', on: 'TWO', m: false, x: (R, H) => H.eq(R.M2.strings[0].rows.some((r) => r.kind === 'packer'), false, 'both gone') },
+  { id: 'L5-M52', t: 'delete all packers', on: 'TWO', m: false, x: (R, H) => H.eq(R.M2.strings[0].rows.filter((r) => r.kind === 'packer').length, 0, 'both gone') },
+  { id: 'L5-M53', t: 'set od of every packer to 5.5 in', on: 'TWO', m: false, x: (R, H) => H.eq(R.M2.strings[0].rows.filter((r) => r.kind === 'packer' && r.od_in === 5.5).length, 2, 'both set') },
+  { id: 'L5-M54', t: 'group the packers as tail', on: 'TWO', m: false, x: (R, H) => H.eq(R.M2.strings[0].rows.filter((r) => r.grp === 'tail').length, 2, 'both grouped') },
+  { id: 'L5-M55', t: 'duplicate the packers', on: 'TWO', m: false, say: /each copy goes in below its row/, x: (R, H) => H.eq(R.M2.strings[0].rows.filter((r) => r.kind === 'packer').length, 4, 'two copies') },
+  { id: 'L5-M56', t: 'delete the second packer', on: 'TWO', m: false, x: (R, H) => H.eq(R.M2.strings[0].rows.filter((r) => r.kind === 'packer').length, 1, 'one left') },
   // ── setters ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   { id: 'L5-V01', t: 'set length of row 2 to 9.6 m', on: 'B', ops: ['set'], bot: 2480.5, x: (R, H) => H.near(H.row(R, 's5', 'r12').len_ft, 9.6 / FT, 'length', 1e-9) },
   { id: 'L5-V02', t: 'change name of row 6 to Upper packer', on: 'B', x: (R, H) => H.eq(H.row(R, 's5', 'r16').name, 'Upper packer', 'name') },
@@ -477,6 +498,8 @@ const READ = {
     { id: 'L5-T08', unit: 'ft', text: 'Item\tCum (ft)\nTubing\t100\nPacker\t106', env: { metric: false }, rows: [['tubing', 100], ['packer', 6]] },              // a cumulative column
     { id: 'L5-T09', unit: 'm', text: 'Item\tOD\tLength\nTubing\t88.9 mm\t9.5 m', env: { metric: false }, rows: [['tubing', 9.5]], od: [3.5] },                 // units in the cells
     { id: 'L5-T10', unit: 'ft', text: 'Item\tOD (in)\tLength (ft)\nTubing\t2-7/8\t31\nPacker\t5 1/2\t6', env: { metric: true }, rows: [['tubing', 31], ['packer', 6]], od: [2.875, 5.5] },  // fractions
+    { id: 'L5-T20', unit: 'ft', text: 'Item;Length\nPacker;1 1/2 ft\nTubing;1-1/2\nLanding nipple;3/4 ft', env: { metric: false }, rows: [['packer', 1.5], ['tubing', 1.5], ['nipple', 0.75]] },  // fractions in the length column (review L5V-5)
+    { id: 'L5-T21', unit: 'm', text: 'Item;Length (m)\nPacker;2 1/4', env: { metric: true }, rows: [['packer', 2.25]] },
     { id: 'L5-T11', unit: 'ft', text: 'packet\t6\ntubing\t31', env: { metric: false }, rows: [[null, 6], ['tubing', 31]], err: 'AMBIGUOUS', candidates: ['packer'] },     // one letter off: a question
     { id: 'L5-T12', text: 'Item\tOD\nTubing\t3-1/2', env: { metric: false }, err: 'NO_DEPTH' },
     { id: 'L5-T13', text: '', env: { metric: false }, err: 'EMPTY' },
