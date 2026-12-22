@@ -9,7 +9,7 @@
 const B = require('./_schem-inner-base.js');
 const EXP_CHANGED = [];
 // SC11B is the one fixture model that nests by the new rule on the pipe alone (a 2-3/8" work string whose tool is wider than the tubing): it gets the
-// question INNER_ASK, a note, and is drawn inside the tubing instead of beside it; nothing else of it changes (plan sections 19.16, 19.17)
+// question INNER_ASK, a note, and is drawn inside the tubing instead of beside it; nothing else of it changes (plan section 19.16)
 const ASKED = ['svg', 'paper', 'true', 'layout', 'probe', 'checks'].map((m) => 'scenario SC11B: ' + m);
 
 module.exports = [

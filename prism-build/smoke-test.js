@@ -464,10 +464,10 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
     if (miss.length) console.error('6.0 wave 2 missing: ' + miss.join(', '));
     return miss.length === 0;
   })()]);
-  checks.push(['6.0 the eight samples build, with no error or warning open, and draw in the simple view and in the True view', (() => {
+  checks.push(['6.0 the nine samples build, with no error or warning open, and draw in the simple view and in the True view', (() => {
     try {
       const L = win.WTS_schem_lib, S = win.WTS_schem, D = win.WTS_schem_draw, ks = Object.keys(L.SAMPLES);
-      return ks.length === 8 && ks.every((k) => { const M = L.SAMPLES[k].build(), c = S.ctxOf(M); return S.stats(M, c).checksOpen === 0 && [D.svg(M, c, {}), D.trueView(M, c, {})].every((r) => /^<svg/.test(r.svg) && /<\/svg>$/.test(r.svg) && !/NaN|undefined/.test(r.svg)); });
+      return ks.length === 9 && ks.every((k) => { const M = L.SAMPLES[k].build(), c = S.ctxOf(M); return S.stats(M, c).checksOpen === 0 && [D.svg(M, c, {}), D.trueView(M, c, {})].every((r) => /^<svg/.test(r.svg) && /<\/svg>$/.test(r.svg) && !/NaN|undefined/.test(r.svg)); });
     } catch (e) { console.error('6.0 samples check threw: ' + e.message); return false; }
   })()]);
   checks.push(['6.0 the velocity string template stays hidden (plan D12): FEATURES.velocityTemplate false, not in templateKeys()', (() => {

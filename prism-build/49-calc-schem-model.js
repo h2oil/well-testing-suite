@@ -40,7 +40,7 @@
 //     opts.mode 'fit' (Keep depths) | 'push' (tally); without it the model's own view.keep decides (true = fit; D-r).
 //     placeAt(M, sid, item, md, {mode})   insertRow(M, sid, i, row, {mode})   appendRow(M, sid, row, {mode})
 //     moveTo(M, sid, rowId, md)   moveBy(M, sid, ids, n)   deleteRows(M, sid, ids, {mode})   duplicate(M, sid, ids, {mode})
-//     updateRow(M, sid, rowId, patch, {mode})   setBottom(M, sid, md)   addJoints(M, sid, refId, 'below'|'above', n, spec, {mode})
+//     updateRow(M, sid, rowId, patch, {mode})   setBottom(M, sid, md)   setEnd(M, sid, md)   addJoints(M, sid, refId, 'below'|'above', n, spec, {mode})
 //     group(M, sid, ids, tag)   ungroup(M, sid, tag)
 //     addString(M, spec)   spec {role, kind, name, top_ft, pipe, hole_in, toc_ft, bot_ft | sections:[{to_ft, kind, od_in, id_in, wt_ppf,
 //       grade, conn, jt_ft, name}]} — a second weight section is another run; another OD is a tapered string with a crossover row (NOMINAL_LEN)
@@ -1361,6 +1361,19 @@
         rows.splice(q >= 0 ? q + 1 : e, 0, run); T.asked[run.id] = 1;
         return _finish(T, [run.id]);
     }
+    // the end of a string inside the tubing: what ends it (nipple, short joint, shoe) stays together, so the deepest free run longer than 2.5 joints gives or takes the
+    // length and everything below that run moves with the end; tools above it stay. No such run, or a string on its own: setBottom (plan section 19.16)
+    function setEnd(M, sid, md, o) {
+        o = o || {};
+        var s = _S(M, sid), k = -1, i, r, d;
+        if (!s || !s.in || !_depthOk(md) || !(md > s.top_ft + EPS)) return setBottom(M, sid, md, o);
+        for (i = s.rows.length - 1; i >= 0 && k < 0; i--) { r = s.rows[i]; if (_stretch(r) && r.len_ft > 2.5 * (_fin(r.jt_ft) ? r.jt_ft : 31)) k = i; }
+        d = md - s.top_ft - s.rows.reduce(function (a, x) { return a + x.len_ft; }, 0);
+        if (k < 0 || Math.abs(d) <= EPS) return setBottom(M, sid, md, o);
+        r = s.rows[k];
+        if (!(r.len_ft + d > EPS)) return _fail('WOULD_CUT', 'An end at ' + _d(o, md) + ' would cut through ' + r.name + ' (row ' + (k + 1) + ') of ' + s.name + '. Pull the string and run it again to that depth, or move its rows first.', { rows: s.rows.slice(0, k + 1).map(function (x) { return x.id; }) });
+        return updateRow(M, sid, r.id, { len_ft: r.len_ft + d }, { mode: 'push', fmt: o.fmt });
+    }
     function addJoints(M, sid, refId, where, n, spec, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
@@ -2096,7 +2109,7 @@
     if (typeof S.stats !== 'function') S.stats = stats;                      // wave 1 replaces it with the full statistics
     var op = S.op = S.op || {};
     op.placeAt = placeAt; op.insertRow = insertRow; op.appendRow = appendRow; op.moveTo = moveTo; op.moveBy = moveBy; op.deleteRows = deleteRows;
-    op.duplicate = duplicate; op.updateRow = updateRow; op.setBottom = setBottom; op.addJoints = addJoints; op.group = group; op.ungroup = ungroup;
+    op.duplicate = duplicate; op.updateRow = updateRow; op.setBottom = setBottom; op.setEnd = setEnd; op.addJoints = addJoints; op.group = group; op.ungroup = ungroup;
     op.addString = addString; op.addInner = addInner; op.updateString = updateString; op.removeString = removeString; op.setOpenHole = setOpenHole;
     op.addPerf = _listAdd('perfs'); op.updatePerf = _listUpdate('perfs'); op.removePerf = _listRemove('perfs');
     op.addPlug = _listAdd('plugs'); op.updatePlug = _listUpdate('plugs'); op.removePlug = _listRemove('plugs');

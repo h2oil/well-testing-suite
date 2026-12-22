@@ -128,9 +128,15 @@
 //        strings with `in`, so every other well keeps its exact output (gate INN9, tests/_schem-inner-base.js). The codes count on through the inner
 //        strings (plan 17.7), so host LN1, string inside it LN2. fitAt().host is null for a row that stands below the host, in the casing. The contract is
 //        key INNER; HOST_GONE joins the note codes of L1; the base models with their numbers by hand are in tests/_schem-inner.js.
+// Added at the merge of the lanes of section 19 (2026-12-22; schem-8):
+//   D-ad op.setEnd(M, sid, md, {fmt}): the end of a string inside the tubing for the page and the typed line (the deepest free run longer than 2.5 joints
+//        changes); a string on its own: setBottom. Phrase IX-13 is "tubing to 7700": 7,500 ft would cut the packer of A-1 (WOULD_CUT, rule 4.3). A string
+//        inside another one adds: layout().labels[] type 'inner'; legend().inside true; probe().strings[].inside = the id of the string around it, only
+//        where it stands in it; the api keys drag.on(sid, md) and, on a dialog module, titleOf(api, arg); addstring arguments {inner, bot} and {edit};
+//        WTS_schem_io.innerRows / innerFit / odName. All of them are absent for every other well.
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'schem-7',
+  VERSION: 'schem-8',
 
   // ── codes (plan sections 4.2, 8, 14 and 17) ──
   CODES: {
@@ -173,7 +179,7 @@ module.exports = Object.freeze({
       fn: { w0: ['placeAt', 'insertRow', 'appendRow', 'moveTo', 'moveBy', 'deleteRows', 'duplicate', 'updateRow', 'setBottom', 'addJoints', 'group', 'ungroup',
         'addString', 'updateString', 'removeString', 'setOpenHole', 'addPerf', 'updatePerf', 'removePerf', 'addPlug', 'updatePlug', 'removePlug',
         'addForm', 'updateForm', 'removeForm', 'addMark', 'updateMark', 'removeMark', 'addLine', 'updateLine', 'removeLine',
-        'setRef', 'setDoc', 'setView', 'setSheet', 'applyLayout', 'applyTemplate', 'insertAssembly'], w1: ['spaceOut', 'setSurface', 'setSurvey', 'addInner'] },
+        'setRef', 'setDoc', 'setView', 'setSheet', 'applyLayout', 'applyTemplate', 'insertAssembly'], w1: ['spaceOut', 'setSurface', 'setSurvey', 'addInner', 'setEnd'] },
       val: { w0: {}, w1: {} } },
     'WTS_schem.store': { file: '49-calc-schem-model.js', fn: { w0: ['read', 'write'], w1: [] }, val: { w0: { KEY: 'string' }, w1: {} } },
     'WTS_schem.rev': { file: '49-calc-schem-checks.js', fn: { w0: [], w1: ['issue', 'diff', 'next', 'restore'] }, val: { w0: {}, w1: {} } },
@@ -199,7 +205,7 @@ module.exports = Object.freeze({
   // the engines of wave 2 (functions of each namespace the page modules and other files may call), and the modules with their slots
   API_W2: {
     WTS_schem_sheet: { file: '49-calc-schem-sheet.js', fn: ['build', 'print', 'raster', 'changes'] },
-    WTS_schem_io: { file: '49-calc-schem-io.js', fn: ['pdf', 'toFile', 'fromFile', 'book', 'workbook', 'csv', 'fileName', 'save', 'copyPicture'] },
+    WTS_schem_io: { file: '49-calc-schem-io.js', fn: ['pdf', 'toFile', 'fromFile', 'book', 'workbook', 'csv', 'fileName', 'save', 'copyPicture', 'innerRows', 'innerFit', 'odName'] },
     WTS_schem_shop: { file: '49-calc-schem-shop.js', fn: ['list', 'get', 'create', 'copy', 'remove', 'update', 'steps', 'release', 'revise', 'verify', 'insert', 'differs', 'resync', 'fromRows', 'sheet', 'book'] },
     WTS_qr: { file: '40-calc-schem-qr.js', fn: ['encode', 'capacity', 'svg', 'path'] }
   },
@@ -969,7 +975,7 @@ module.exports = Object.freeze({
       { id: 'IX-10', t: 'hang coiled tubing 50 mm from 330 ft to 7000 ft, id 40 mm', str: { name: 'Coiled tubing', in: 'Tubing', kind: 'tubing', pipe: 'ct', od: 50 / 25.4, id: 40 / 25.4, wt: null, top: 330, bot: 7000, rows0: 'hangpack' }, say: ['inside Tubing'] },
       { id: 'IX-11', t: 'velocity string 1.9 from 312 to 7000', err: 'BAD_DEPTH', say: ['312', '316'] },
       { id: 'IX-12', after: ['IX-1'], t: 'velocity string to 7200', str: { name: 'Velocity string', top: 330, bot: 7200 } },
-      { id: 'IX-13', after: ['IX-1'], on: 'Velocity string', t: 'tubing to 7500', str: { name: 'Tubing', top: 0, bot: 7500 }, other: { name: 'Velocity string', top: 330, bot: 7000 }, say: ['Tubing'] },
+      { id: 'IX-13', after: ['IX-1'], on: 'Velocity string', t: 'tubing to 7700', str: { name: 'Tubing', top: 0, bot: 7700 }, other: { name: 'Velocity string', top: 330, bot: 7000 }, say: ['Tubing'] },
       { id: 'IX-14', after: ['IX-1'], t: 'set velocity string top to 400', str: { name: 'Velocity string', top: 400, bot: 7000 } },
       { id: 'IX-15', after: ['IX-1'], t: 'rename velocity string to Siphon', str: { name: 'Siphon', top: 330, bot: 7000 } },
       { id: 'IX-16', after: ['IX-1'], t: 'pull the velocity string', gone: 'Velocity string' },

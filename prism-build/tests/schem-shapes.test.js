@@ -36,7 +36,8 @@ const FILE = '_schem-shapes.js';
 // trueView, templateKeys, FEATURES.velocityTemplate; header D-y, D-z
 // a string inside the tubing (2026-12-22, plan section 19): schem-6 → schem-7 — string field in, seven checks, verdict partial, HOST_GONE, nest / innerOf / op.addInner,
 // key INNER; header D-ac
-const PIN = { version: 'schem-7', sha256: 'c5356c6cf8bf68bf618162ab5b7c0166c272a1767cf2623ddc11a0be3fd687c2' };
+// merge of the lanes of section 19 (2026-12-22): schem-7 → schem-8 — op.setEnd, phrase IX-13 at 7,700 ft, the optional keys of a string inside; header D-ad
+const PIN = { version: 'schem-8', sha256: 'd6e2b7e47c50406b510c3244892dbd287dcee3823439ef8ee45ed6daa3648d7a' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -67,7 +68,7 @@ function checkApi(assert, win, what, loaded) {
 
 module.exports = [
   {
-    name: 'XS1 the fixture (schem-7) is pinned by SHA-256 and VERSION; plain data, frozen',
+    name: 'XS1 the fixture (schem-8) is pinned by SHA-256 and VERSION; plain data, frozen',
     wp: WP, opts: false,
     run(app, assert) {
       assert.strictEqual(sha(FILE), PIN.sha256, FILE + ' changed: a contract change needs a plan record, a VERSION bump and a new pin (ask the lead)');
@@ -121,7 +122,7 @@ module.exports = [
         assert.ok(/^4\d-calc-schem[a-z-]*\.js$/.test(r.file), ns + ' file'); assert.ok(Array.isArray(r.fn.w0) && Array.isArray(r.fn.w1) && r.val.w0 && r.val.w1, ns + ' has wave marks');
         assert.ok(uniq(r.fn.w0.concat(r.fn.w1, Object.keys(r.val.w0), Object.keys(r.val.w1))), ns + ': a name is listed once');
       });
-      assert.strictEqual(FX.API['WTS_schem.op'].fn.w0.length, 38); assert.deepStrictEqual(FX.API['WTS_schem.op'].fn.w1, ['spaceOut', 'setSurface', 'setSurvey', 'addInner']);
+      assert.strictEqual(FX.API['WTS_schem.op'].fn.w0.length, 38); assert.deepStrictEqual(FX.API['WTS_schem.op'].fn.w1, ['spaceOut', 'setSurface', 'setSurvey', 'addInner', 'setEnd']);
       // (schem-3, 2026-12-21: the wave-1 lists of plan v2 section 4; codes is written in this slice, the rest by the Wave 1 lanes)
       const A = FX.API;
       assert.deepStrictEqual([A.WTS_schem.fn.w1, A.WTS_schem.val.w1], [['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'ctxOf', 'surveyRows', 'linePath', 'protectors', 'nest', 'innerOf'], { rev: 'object', wp: 'object' }]);

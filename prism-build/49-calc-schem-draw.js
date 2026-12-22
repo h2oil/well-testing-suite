@@ -833,6 +833,36 @@
         if (k > max * 0.5) c = c.slice(0, k);
         return c.replace(/[\s,;:.\-(]+$/, '') + '\u2026';
     }
+    // o.whole (the drawing sheet, plan 19.16): a depth and its unit are never cut and a name wraps or shortens at a word. For that the real width of a text is
+    // needed, not the cautious count of characters above: the advance widths of the drawing font by group, in em
+    function _pxW(t, fs) { var w = 0, i, c; t = String(t); for (i = 0; i < t.length; i++) { c = t.charAt(i); w += /[ .,;:\/iljt|!'\u00b7]/.test(c) ? 0.28 : (/[()\-rf"\u00b0]/.test(c) ? 0.345 : (/[mwMW%]/.test(c) ? 0.86 : (/[A-Z&+\u2026]/.test(c) ? 0.73 : 0.56))); } return w * fs * 1.02; }
+    // words of a text that fit in px, and the words left over
+    function _byWord(t, px, fs) { var ws = String(t).split(' '), a = ''; while (ws.length && _pxW((a ? a + ' ' : '') + ws[0], fs) <= px) a += (a ? ' ' : '') + ws.shift(); return { a: a, rest: ws.join(' ') }; }
+    function _shortWord(t, px, fs) { if (_pxW(t, fs) <= px) return String(t); var a = _byWord(t, px - 0.75 * fs, fs).a.replace(/[\s,;:.\-(]+$/, ''), w = String(t).split(' ')[0].split('-'); while (!a && w.length > 1) { w.pop(); if (_pxW(w.join('-'), fs) <= px - 0.75 * fs) a = w.join('-'); } return a ? a + '\u2026' : ''; }
+    function _wholeName(l, r1, r2, fs, more) {          // r1 = room beside the code, r2 = room of a line of its own; more = there is height for a second line
+        if (_pxW(l.text, fs) <= r1) return 0;
+        var full = l.text, bare = full.replace(/\s*\([^()]*\)\s*$/, '') || full;      // a trailing "(...)" goes first, as in _fitText
+        if (_pxW(full, fs) > r1 + (more ? r2 : 0)) l.text = bare;
+        if (_pxW(l.text, fs) <= r1) { l.full = full; return 0; }
+        var p = _byWord(l.text, r1, fs);
+        if (more && l.text !== bare && _pxW(p.rest, fs) > r2) { l.text = bare; p = _byWord(bare, r1, fs); if (!p.rest) { l.full = full; return 0; } }
+        if (more && (p.a || l.code)) { l.full = full; l.text = p.a; l.wrap = _shortWord(p.rest, r2, fs) || _fitText(p.rest, Math.max(4, Math.floor(r2 / (fs * 0.56)))); return 1; }
+        l.text = bare; if (_pxW(bare, fs) <= r1) { l.full = full; return 0; }
+        var s = _shortWord(l.text, r1, fs);
+        l.full = full; l.text = s || (l.code ? '' : _fitText(l.text, Math.max(4, Math.floor(r1 / (fs * 0.56)))));
+        return 0;
+    }
+    // the second line: the shorter wordings first, then a smaller type (not below 8 px), at last the first depth alone, always with its unit
+    function _wholeDepth(t, alt, px, fs) {
+        var g = /^(.+?)(?: (\S+))? to (.+?) (\S+)((?: TVD)?)$/.exec(t), c = [t], i, f;
+        if (alt) c.push(alt);
+        if (g && (!g[2] || g[2] === g[4])) c.push(g[1] + '\u2013' + g[3] + ' ' + g[4] + g[5]);
+        for (i = 0; i < c.length; i++) if (_pxW(c[i], fs) <= px) return [c[i], fs];
+        t = c[c.length - 1];
+        for (f = fs - 0.5; f >= 8; f -= 0.5) if (_pxW(t, f) <= px) return [t, f];
+        if (g) t = g[1] + ' ' + g[4] + g[5];
+        return [t, _pxW(t, fs) <= px ? fs : 8];
+    }
     // the label column when it has less room than labels (o.height in 'fit'): first the second lines go, then runs of the same name
     // become one label with a leader to each, then the least important and most crowded labels go and a last line says how many
     // (a label is never drawn outside the picture). Priority: tools, perforations, plugs 3; marks, shoes 2; formations 1; pipe runs 0.
@@ -1051,6 +1081,7 @@
             var lim = limit() - (more ? lineH : 0), prev, spare = bounded ? lim + lineH - labT - labels.length * lineH : Infinity;
             labels.forEach(function (l) {
                 l.h = lineH;
+                if (o.whole === true) { var u = Q.labelsW - 13 - triOf(l) - (l.mk || 0); if (l.type !== 'more' && _wholeName(l, u - codeOf(l), u, fs, spare >= fs + 1)) { l.h += fs + 1; spare -= fs + 1; } return; }
                 if (l.text.length <= chars(l, true) || spare < fs + 1 || l.type === 'more') return;
                 var ws = l.text.split(' '), a = ws.shift(), mx = chars(l, true);
                 while (ws.length && (a + ' ' + ws[0]).length <= mx) a += ' ' + ws.shift();
@@ -1066,8 +1097,9 @@
             if (labelBottom > height) height = labelBottom;
             labels.forEach(function (l) {
                 var tri = triOf(l), codeW = codeOf(l), maxChars = chars(l, true);
-                l.lx = cols.labels.x0 + 12 + tri + (l.mk || 0); l.codeW = codeW; l.tri = tri; if (!l.wrap) { l.full = l.text; l.text = _fitText(l.text, maxChars); }
+                l.lx = cols.labels.x0 + 12 + tri + (l.mk || 0); l.codeW = codeW; l.tri = tri; if (!l.wrap && !(o.whole === true && l.type !== 'more')) { l.full = l.text; l.text = _fitText(l.text, maxChars); }
                 var max2 = Math.max(6, Math.floor((Q.labelsW - 13 - tri - (l.mk || 0)) / ((fs - 1) * 0.55)));     // the second line, one size smaller: cut only when it would pass the column edge
+                if (o.whole === true && l.text2) { var wd = _wholeDepth(l.text2, l.alt2, Q.labelsW - 12 - tri - (l.mk || 0), fs - 1); l.text2 = wd[0]; if (wd[1] !== fs - 1) l.fs2 = wd[1]; return; }
                 if (l.text2.length > max2 && l.alt2) l.text2 = l.alt2;
                 if (l.text2.length > max2) {
                     // a depth range too long for the column: the unit once, after both depths ('7,330.98–7,430.98 ft'), before any cut
@@ -1427,6 +1459,7 @@
                 var xr = cx - e.reachL - 6, room = Math.floor((xr - leftX) / (fsr * 0.56)), mid = (e.y0 + e.y1) / 2 + fsr * 0.35, lo = e.y0 + fsr * 0.9, hi = e.y1 - 1, done = false;
                 if (room < 4) return;
                 var cands = [nm, nm0].filter(function (t, i, all) { return t.length <= room && all.indexOf(t) === i; });
+                if (!cands.length && o.whole === true) { if (_pxW(nm0, 8) > xr - leftX) return; cands = [nm0]; fsr = 8; }
                 (cands.length ? cands : [_fitText(nm0, room)]).some(function (t) {
                     for (var dy = 0; !done && dy <= Math.max(mid - lo, hi - mid, 0); dy += 2) {
                         [mid - dy, mid + dy].some(function (base) {
@@ -1519,11 +1552,11 @@
                           (rev ? _text(tx0 + ts, ty + ts * 0.62, rev, tcol, ' text-anchor="middle" font-size="' + Math.max(6, Math.round(fs * 0.62)) + '"') : '');
                 }
                 if (l.mk) tri += _rect(l.lx - MARK_W, l.ly - fs * 0.8, 3, fs + ((l.wrap ? 1 : 0) + (l.text2 ? 1 : 0)) * (fs + 1), IC.innerEdge, ' data-inner="1"');
-                var code = l.code ? '<tspan font-weight="700" fill="' + (l.dim ? T.dim : T.dim) + '">' + _esc(l.code) + '</tspan><tspan dx="5">' + _esc(l.text) + '</tspan>' : _esc(l.text);
+                var code = l.code ? '<tspan font-weight="700" fill="' + (l.dim ? T.dim : T.dim) + '">' + _esc(l.code) + '</tspan>' + (l.text ? '<tspan dx="5">' + _esc(l.text) + '</tspan>' : '') : _esc(l.text);
                 var main = '<text x="' + n(l.lx) + '" y="' + n(l.ly) + '" fill="' + col + '">' + code + '</text>';
                 var strike = l.removed ? _line(l.lx, l.ly - fs * 0.3, l.lx + Math.min(l.text.length * fs * 0.5, Q.labelsW - 14), l.ly - fs * 0.3, T.removed, 1) : '';
                 out.push('<g' + (l.removed ? ' data-label-removed="' + _esc(l.id) + '"' : ' data-label-for="' + _esc(l.id) + '"') + '>' + (l.full && l.full !== l.text + (l.wrap ? ' ' + l.wrap : '') ? '<title>' + _esc(l.full) + '</title>' : '') + lead + tri + main + strike +
-                         (l.wrap ? _text(l.lx, l.ly + fs + 1, l.wrap, col) : '') + (l.text2 ? _text(l.lx, l.ly + (l.wrap ? 2 : 1) * (fs + 1), l.text2, l.removed ? T.removed : T.dim, ' font-size="' + (fs - 1) + '"') : '') + '</g>');
+                         (l.wrap ? _text(l.lx, l.ly + fs + 1, l.wrap, col) : '') + (l.text2 ? _text(l.lx, l.ly + (l.wrap ? 2 : 1) * (fs + 1), l.text2, l.removed ? T.removed : T.dim, ' font-size="' + (l.fs2 || fs - 1) + '"') : '') + '</g>');
             });
             out.push('</g>');
         }

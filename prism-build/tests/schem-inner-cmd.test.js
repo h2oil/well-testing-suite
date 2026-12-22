@@ -78,9 +78,8 @@ module.exports = [
         (p.bothTabs ? ['Tubing', 'Velocity string'] : [p.on]).forEach((on) => {
           const R = go(E, M, p.t, false, on), what = p.id + ' "' + p.t + '"' + (on ? ' on ' + on : '');
           texts(assert, R, false, what);
-          // IX-13 names 7,500 ft, which lies above the packer of A-1 (7,510 ft): the Tubing refuses it by the rule of every string (plan 4.3) and names its
-          // own rows; the velocity string is not moved. The depth that works is in the lane phrases (7,700 ft). Recorded in plan 19.16
-          if (p.id === 'IX-13') { assert.deepStrictEqual(R.errors.map((e) => e.code), ['WOULD_CUT'], what); assert.ok(/the bottom of Tubing/.test(said(R)) && /Production packer/.test(said(R)), what + ': ' + said(R)); return; }
+          // 7,500 ft lies above the packer of A-1 (7,510 ft): the Tubing refuses it by the rule of every string (plan 4.3) and names its own rows
+          if (p.id === 'IX-13') { const z = go(E, M, 'tubing to 7500', false, on); assert.deepStrictEqual(z.errors.map((e) => e.code), ['WOULD_CUT']); assert.ok(/the bottom of Tubing/.test(said(z)) && /Production packer/.test(said(z)), said(z)); }
           if (p.err) { assert.ok(!R.ok && R.M2 === null, what + ' refused'); assert.deepStrictEqual(R.errors.map((e) => e.code), [p.err], what + ': ' + said(R)); }
           else assert.ok(R.ok, what + ': ' + said(R));
           (p.say || []).forEach((t) => assert.ok(said(R).includes(t), what + ' says ' + t + ': ' + said(R)));

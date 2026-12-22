@@ -2654,16 +2654,12 @@
     // the end of a string inside the tubing: its deepest long run gives or takes the length, so the nipple and the shoe at its end go with it (the last
     // free run alone would be the one joint above the shoe); a string without such a run as every other string
     function _innerEnd(X, sid, md) {
-        var s = _string(X.W, sid), F = X.F, bot = _bottom(s), d = md - bot, k = -1, i, r;
-        if (Math.abs(d) <= EPS) return true;
+        var s = _string(X.W, sid), F = X.F, bot = _bottom(s);
+        if (Math.abs(md - bot) <= EPS) return true;
         if (!s.rows.length) { X.say('do', 'Run ' + s.name + ' down to ' + F.depth(md) + '.'); return X.run(X.S.op.setBottom(X.W, sid, md, X.opt)); }
         if (!(md > s.top_ft + EPS)) return X.fail('BAD_ORDER', 'The end of ' + s.name + ' has to be below its top (' + F.depth(s.top_ft) + ').');
-        for (i = s.rows.length - 1; i >= 0 && k < 0; i--) { r = s.rows[i]; if (_free(r) && r.len_ft > 2.5 * (_fin(r.jt_ft) ? r.jt_ft : 31)) k = i; }
         X.say('do', _clip('Set the end of ' + s.name + (s.in ? ' inside ' + _string(X.W, s.in).name : '') + ' to ' + F.depth(md) + ' (it was at ' + F.depth(bot) + '); its top stays at ' + F.depth(s.top_ft) + '.'));
-        if (k < 0) return X.run(X.S.op.setBottom(X.W, sid, md, X.opt));
-        if (!(s.rows[k].len_ft + d > EPS)) return X.fail('WOULD_CUT', 'An end at ' + F.depth(md) + ' would cut through ' + _rowName(s, k) + ' of ' + s.name + '. Pull the string and run it again to that depth, or move its rows first.');
-        r = X.S.op.updateRow(X.W, sid, s.rows[k].id, { len_ft: s.rows[k].len_ft + d }, { mode: 'push', fmt: X.env.fmt });
-        return X.run(r);
+        return X.run(X.S.op.setEnd(X.W, sid, md, X.opt));      // the one rule of the page and the typed line: what ends the string stays together
     }
     // what it hangs by: the item at its top is exchanged; none = the item goes
     function _innerHang(X, sid, want) {

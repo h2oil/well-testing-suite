@@ -223,13 +223,7 @@
     function _moveRow(M, f, md, o) { return _hangRow(M, f) ? _S().op.updateString(M, f.sid, { top_ft: md }, { fmt: o.fmt, mode: 'fit' }) : _S().op.moveTo(M, f.sid, f.obj.id, md, o); }
     // a string inside the tubing ends in a short joint and its shoe: its long run gives or takes the length, so what ends the string stays together
     function _endAt(M, sid, md) {
-        var S = _S(), F = _F(), s = _str(M, sid), k = -1, d;
-        if (s && s.in) {
-            s.rows.forEach(function (r, i) { if (_isPipe(r.kind) && !r.lens_ft && (k < 0 || r.len_ft > s.rows[k].len_ft)) k = i; });
-            d = md - S.depths(M, null).byString[sid].bot;
-            if (k >= 0 && s.rows[k].len_ft + d > 1e-6) return S.op.updateRow(M, sid, s.rows[k].id, { len_ft: s.rows[k].len_ft + d }, { fmt: F, mode: 'push' });
-        }
-        return S.op.setBottom(M, sid, md, { fmt: F });
+        return _S().op.setEnd(M, sid, md, { fmt: _F() });
     }
     function _title(M) { return (M && M.doc && M.doc.title) ? String(M.doc.title) : ''; }
     function _theme(M) { return (M && M.view && M.view.theme === 'paper') ? 'paper' : 'dark'; }
@@ -432,7 +426,7 @@
         el.style.display = '';
         ST.pv = true;
     }
-    function _env(M) { var F = _F(); return { metric: !!(F && F.metric()), sid: _sid(M), sel: ST.sel.slice(), ctx: _ctx(), fmt: F, mode: _mode(M), pageCmds: ['select', 'view', 'zoom'].concat(_sheetExt() ? ['export'] : []) }; }
+    function _env(M) { var F = _F(); return { model: M, metric: !!(F && F.metric()), sid: _sid(M), sel: ST.sel.slice(), ctx: _ctx(), fmt: F, mode: _mode(M), pageCmds: ['select', 'view', 'zoom'].concat(_sheetExt() ? ['export'] : []) }; }
     // the export commands are offered while the sheet module is there and switched on (plan D12)
     function _sheetExt() { var m = _X().sheet; return (m && m.slot && typeof m.exportAs === 'function') ? m : null; }
     // run(text): a dry run on the current model, shown in the preview list and held for the second Enter. Nothing is applied.
@@ -2116,12 +2110,31 @@
             return t ? '<div class="rbox"><div class="rbox-title">' + esc(t.title) + '</div>' + t.rows.map(function (r) { return _rrow(r.k, r.t); }).join('') + t.notes.map(function (x) { return '<div class="wsb-cap">' + esc(x) + '</div>'; }).join('') + '</div>' : '';
         }).join('');
     }
+    // a short code of everything stored of the well, so that a change that is in no table of the report (a grade, a serial number, a note) still changes the report, its
+    // fingerprint and a run snapshot. Left out: how it is shown (view, sheet), the kept revisions, dismissed checks and the id counters; ids count by their
+    // order only. Letters without vowels: never read as a number, a unit or a word, so it is the same in every unit system and number format
+    var CODE_SKIP = { v: 1, next: 1, asmNext: 1, view: 1, sheet: 1, revs: 1, ignore: 1 }, CODE_IDS = { id: 1, 'in': 1, sid: 1, toRow: 1, grp: 1 }, CODE_ABC = 'BCDFGHJKLMNPRSTV';
+    function _contentCode(M) {
+        var N = G.WTS_schem_shop, ids = {}, n = 0, hex;
+        if (!M || !N || typeof N.fingerprint !== 'function') return '';
+        // two passes: the ids in the order the lists have, then the copy with their numbers in place of them
+        (function walk(x) { if (!x || typeof x !== 'object') return; if (!Array.isArray(x)) ['id', 'grp'].forEach(function (k) { if (typeof x[k] === 'string' && !ids['$' + x[k]]) ids['$' + x[k]] = ++n; }); Object.keys(x).sort().forEach(function (k) { walk(x[k]); }); })(['strings', 'perfs', 'plugs', 'forms', 'marks', 'lines'].map(function (k) { return M[k]; }));
+        function copy(x, top) {
+            if (Array.isArray(x)) return x.map(function (y) { return copy(y, false); });
+            if (!x || typeof x !== 'object') return x;
+            var o = {};
+            Object.keys(x).forEach(function (k) { if (top && CODE_SKIP[k] === 1) return; o[k] = CODE_IDS[k] === 1 && typeof x[k] === 'string' && ids['$' + x[k]] ? '#' + ids['$' + x[k]] : copy(x[k], false); });
+            return o;
+        }
+        hex = N.fingerprint(copy(M, true));
+        return /^[0-9a-f]{12}/.test(hex) ? hex.slice(0, 12).replace(/./g, function (c) { return CODE_ABC.charAt(parseInt(c, 16)); }).replace(/(....)(?=.)/g, '$1-') : '';
+    }
     function _resHtml(M) {
         var S = _S(), F = _F(), ui = UI, h = '';
         if (!_hasContent(M)) {
             return '<div class="rbox"><div class="rbox-title">Summary</div><div class="info-bar">No schematic yet: load the example or type a description in the box above.</div></div>' + _notesHtml();
         }
-        var s = _sum(M), name = _title(M), lu = F.lab('length', 'ft');
+        var s = _sum(M), name = _title(M), lu = F.lab('length', 'ft'), code = _contentCode(M);
         _figs(M).forEach(function (tv) { h += '<div class="rbox"><div class="rbox-title">' + (tv ? 'Well along its path' : 'Well schematic') + '</div><div class="wsb-fig">' + _figure(M, F, tv).svg + '</div></div>'; });
         h += '<div class="rbox"><div class="rbox-title">Summary</div>' + _rrow('Schematic', _plural(s.strings, 'string', 'strings') + ', ' + _plural(s.rows, 'row', 'rows') + ', ' + _plural(s.tools, 'tool', 'tools')) +
             (name ? _rrow('Title', name) : '') + _rrow('Depth reference', M.ref.datum + (M.ref.name ? ' \u2014 ' + M.ref.name : '')) +
@@ -2131,7 +2144,7 @@
             _rrow('Strings', _cnt(s.strings)) + _rrow('Rows', _cnt(s.rows)) + _rrow('Tools', _cnt(s.tools)) + _rrow('Lines and cables', _cnt(s.lines)) +
             (M.perfs.length ? _rrow('Perforation intervals', _cnt(M.perfs.length)) : '') +
             M.forms.slice(0, 12).map(function (fo) { return _rrow('Formation top: ' + (fo.name || 'Formation'), F.depth(fo.top_ft)); }).join('') +
-            (M.forms.length > 12 ? _rrow('More formation tops', _cnt(M.forms.length - 12)) : '') + (s.rev ? _rrow('Revision', s.rev) : '') + '</div>';
+            (M.forms.length > 12 ? _rrow('More formation tops', _cnt(M.forms.length - 12)) : '') + (s.rev ? _rrow('Revision', s.rev) : '') + (code ? _rrow('Content code (changes with any detail of the well)', code) : '') + '</div>';
         // casing programme
         var cas = M.strings.filter(function (x) { return x.role === 'casing'; }), D = S.depths(M, _ctx());
         h += '<div class="rbox"><div class="rbox-title">Casing programme</div>';

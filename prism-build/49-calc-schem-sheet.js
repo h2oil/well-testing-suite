@@ -45,6 +45,7 @@
     var PARTS = ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'], VIEWS = ['simple', 'true', 'both'];
     var MIN_FONT = 8, FS = 9, LH = 11.5, SFS = 8, SLH = 10, INK = '#111111', DIM = '#555555', RULE = '#c4cad1', HEAD = '#e9edf1', FRAME = '#222222', WARN = '#a33a00';
     var MARGIN = 26, ZONE = 15, PAD = 10, COL_GAP = 12, MIN_FIG = 520, WIDE = 940, MAX_PARTS = 12, MAX_CHECKS = 40;
+    var ROW_PAD = 4;                 // set by build(): the room between two table rows, 2 px when the sheet is laid out again closer
 
     function _fin(v) { return typeof v === 'number' && isFinite(v); }
     function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
@@ -81,7 +82,9 @@
         if (textW(s, fs, bold) <= w) return s;
         var a = Array.from ? Array.from(s) : s.split('');
         while (a.length && textW(a.join('').replace(/\s+$/, '') + '\u2026', fs, bold) > w) a.pop();
-        return a.join('').replace(/\s+$/, '') + '\u2026';
+        var t = a.join(''), k = /\S$/.test(t) && s.charAt(t.length) !== ' ' ? t.lastIndexOf(' ') : -1;           // at a word, when that keeps most of it
+        if (k > t.length * 0.4) t = t.slice(0, k);
+        return t.replace(/[\s,;:(]+$/, '') + '\u2026';
     }
     // words onto lines of at most w px; a word longer than a line is broken; past max lines the last one ends with …
     function _wrap(s, w, fs, bold, max) {
@@ -179,7 +182,7 @@
                     var fx = 0; for (var fj = 0; fj < keep.length && !cols[keep[fj]].flex; fj++) fx += widths[fj];
                     if (fx > cw * 0.4) fx = 9;                                                 // the second line starts under the item's name
                     var lines = Math.max.apply(null, cells.map(function (c) { return c.length; }).concat([1])), subs = sub ? _wrap(sub, cw - fx - 8, SFS, false, 3) : [];
-                    return { h: lines * LH + subs.length * SLH + 4,
+                    return { h: lines * LH + subs.length * SLH + ROW_PAD,
                         draw: function (x, y) {
                             var out = '', xx = x;
                             cells.forEach(function (c, j) {
@@ -212,7 +215,7 @@
             return { headH: 0, colW: w, head: function () { return ''; }, units: [{ h: r * rh + 4, draw: function (x, y) {
                 return _ln(x, y, x + w, y, '#8a929b', 0.8) + list.map(function (p, i) {
                     var cx = x + Math.floor(i / r) * cw, cy = y + 10.5 + (i % r) * rh, vw = Math.min(textW(_clean(p[1]), FS, true), (cw - 14) * 0.62);
-                    return _t(cx + 3, cy, p[0], { fill: DIM, w: cw - 18 - vw }) + _t(cx + cw - 9, cy, p[1], { b: true, a: 'e', w: vw + 1 });
+                    return _t(cx + 3, cy, p[0], { fs: textW(p[0], FS, false) > cw - 18 - vw ? SFS : FS, fill: DIM, w: cw - 16 - vw }) + _t(cx + cw - 9, cy, p[1], { b: true, a: 'e', w: vw + 1 });
                 }).join('');
             } }] };
         } };
@@ -309,7 +312,7 @@
         // the legend of rock patterns, lines, perforations and barriers
         if (P.rock || P.lines) {
             var LM = Object.assign({}, M, { forms: P.rock ? M.forms : [], lines: P.lines ? M.lines : [] }), D = _D(), has = D && typeof D.legend === 'function' ? _try(function () { return D.legend(LM, { theme: 'paper', width: 300, uid: o.uid + 'lx-' }); }, null) : null;
-            if (has && (has.rocks.length || has.lines.length || has.perfs.length || has.barriers)) out.push({ id: 'legend', title: 'Legend', n: 1, snake: 1, layout: function (w) {
+            if (has && (has.rocks.length || has.lines.length || has.perfs.length || has.barriers || has.inside)) out.push({ id: 'legend', title: 'Legend', n: 1, snake: 1, layout: function (w) {
                 var L = D.legend(LM, { theme: 'paper', width: Math.min(w, 700), uid: o.uid + 'lg-' });
                 return { headH: 0, colW: w, head: function () { return ''; }, units: [{ h: L.height + 2, draw: function (x, y) { return _embed(L.svg, x, y, L.width, L.height, L.width, L.height); } }] };
             } });
@@ -520,6 +523,7 @@
         var S = _S(), D = _D(), F = o.fmt || G.WTS_schem_fmt;
         if (!S || !D || !F) return { ok: false, text: 'The drawing files are not loaded.' };
         if (!_isObj(M) || !Array.isArray(M.strings) || !(M.strings.length || M.openHole)) return { ok: false, text: 'There is no schematic to put on a sheet yet.' };
+        ROW_PAD = o.tight === true ? 2 : 4;
         var ms = _isObj(M.sheet) ? M.sheet : {}, key = _own(PAPERS, o.paper) ? o.paper : (_own(PAPERS, ms.paper) ? ms.paper : 'A4'), land = typeof o.land === 'boolean' ? o.land : ms.land === true;
         var mp = Object.assign({}, _isObj(ms.parts) ? ms.parts : {}, _isObj(o.parts) ? o.parts : {}), parts = {}; PARTS.forEach(function (k) { parts[k] = mp[k] !== false; });
         o.parts = parts;
@@ -535,7 +539,7 @@
         function page(kind) { cur = { kind: kind, body: '', y: by, x: bx, w: bw, cols: [[bx, bw]], c: 0 }; sheets.push(cur); return cur; }
         function put(s) { cur.body += s; }
         function cap(x, y, w, t) { return _t(x, y, t, { fs: 10, b: true, w: w }); }
-        var CAP_H = 15, blocks = _blocks(K, o), base = { theme: 'paper', fmt: F, sel: [], zoom: 1, rock: parts.rock ? undefined : false };
+        var CAP_H = 15, blocks = _blocks(K, o), base = { theme: 'paper', whole: true, fmt: F, sel: [], zoom: 1, rock: parts.rock ? undefined : false };
         if (base.rock === undefined) delete base.rock;
         function nid() { seq++; return o.uid + 'f' + seq + '-'; }
         function blockH(b, w) { var L = b.layout(w), h = (b.title ? 16 : 0) + L.headH, u = L.units, s = b.snake; if (s > 1) { h += Math.ceil(u.length / s) * (u[0] ? u[0].h : 0); } else u.forEach(function (x) { h += x.h; }); return h + COL_GAP; }
@@ -634,7 +638,8 @@
             }
         });
         // a last sheet with a few lines on it: once more with the blocks closer together and tables that run on over a sheet, kept when a sheet is saved
-        if (!tight && sheets.length > 1 && cur.kind === 'tables' && cur.used < bh * 0.18) {
+        // the same when it holds nothing but the notes and the legend, however many they are
+        if (!tight && sheets.length > 1 && cur.kind === 'tables' && (cur.used < bh * 0.18 || (cur.body.match(/data-block="[^"]*"/g) || []).every(function (t) { return /"(?:notes|legend)"/.test(t); }))) {
             var less = build(M, ctx, Object.assign({}, o, { tight: true }));
             if (less.ok && less.N < sheets.length) return less;
         }
