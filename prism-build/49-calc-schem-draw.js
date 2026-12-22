@@ -1016,11 +1016,33 @@
         var unit = F.lab('length', 'ft'), ax = cols.ruler.x1 - 6, topD = F.dv(0, 'length'), botD = F.dv(I.bot, 'length'), yTop = mp.yOf(0), TICK_GAP = Math.max(30, fs + 3);
         out.push('<g>' + _line(ax, yTop, ax, mp.yOf(I.bot), T.faint, 1) + _text(ax, PAD_T - 10, 'MD (' + unit + ')', T.dim, ' text-anchor="end" font-size="' + (fs - 1) + '"'));
         var bx = mp.breaks.map(function (b) { var d0 = F.dv(b.md0, 'length'), d1 = F.dv(b.md1, 'length'); return { d0: d0, d1: d1, ppu: d1 > d0 ? (b.y1 - b.y0) / (d1 - d0) : 0 }; });
+        // an interval squeezed below the tick gap (a long run under o.height) carries no tick inside it: its edges are a few px apart, so a
+        // value inside would read as the depth of the part drawn at either edge
+        // value inside would read as the depth of the part drawn at either edge. Instead the depth where the drawing resumes (the bottom edge
+        // of the squeezed interval, in whole display units) gets a tick when no other tick is that close
+        // (neighbouring squeezed intervals count as one: the series [md0, md1])
+        var sqz = [];
+        mp.breaks.forEach(function (b) {
+            if (!(b.y1 - b.y0 < TICK_GAP)) return;
+            var last = sqz[sqz.length - 1];
+            if (last && Math.abs(last.md1 - b.md0) < 1e-6 && b.y1 - last.y0 < TICK_GAP) { last.md1 = b.md1; last.y1 = b.y1; } else sqz.push({ md0: b.md0, md1: b.md1, y0: b.y0, y1: b.y1 });
+        });
+        var squeezed = function (md) { return sqz.some(function (b) { return md > b.md0 + 1e-3 && md < b.md1 - 1e-3; }); };
+        var withEdges = function (list, mdOfT, valOf, yOfVal) {
+            list = list.filter(function (t) { var md = mdOfT(t.v); return !(_fin(md) && squeezed(md)); });
+            sqz.forEach(function (b) {
+                var v = Math.round(valOf(b.md1)), y = _fin(v) ? yOfVal(v) : NaN;
+                if (!_fin(v) || !_fin(y) || list.some(function (t) { return Math.abs(t.y - y) < Math.max(15, fs + 4); })) return;
+                list.push({ v: v, y: y, dec: 0 });
+            });
+            return list.sort(function (p, q) { return p.y - q.y; });
+        };
         var ppuAt = function (v) { var lo = 0, hi = bx.length - 1; while (lo < hi) { var mid = (lo + hi) >> 1; if (bx[mid].d1 < v) lo = mid + 1; else hi = mid; } return bx.length ? bx[lo].ppu : 0; };
         if (I.any && _fin(botD) && botD > topD) {
             var maxPpu = 0; bx.forEach(function (b) { if (b.ppu > maxPpu) maxPpu = b.ppu; });
             var yOfV = function (v) { return mp.yOf(F.fromDisp(v, 'length')); };
-            _ticks(topD, botD, yOfV, ppuAt, maxPpu, (yOfV(botD) - yOfV(topD)) / (botD - topD), TICK_GAP).forEach(function (t) {
+            withEdges(_ticks(topD, botD, yOfV, ppuAt, maxPpu, (yOfV(botD) - yOfV(topD)) / (botD - topD), TICK_GAP), function (v) { return F.fromDisp(v, 'length'); },
+                      function (md) { return F.dv(md, 'length'); }, yOfV).forEach(function (t) {
                 out.push(_line(ax - 4, t.y, ax, t.y, T.dim, 1) + _text(ax - 6, t.y + fs * 0.35, F.fmt(t.v, 0, t.dec), T.dim, ' text-anchor="end"'));
             });
         }
@@ -1049,7 +1071,8 @@
                 var dT = F.dv(tT, 'length'), dB = F.dv(tB, 'length'), yOfT = function (v) { var md = mdAtT(F.fromDisp(v, 'length')); return _fin(md) ? mp.yOf(md) : NaN; };
                 var tvPpu = function (v) { var md = mdAtT(F.fromDisp(v, 'length')), e = F.fromDisp(Math.max(Math.abs(v) * 1e-3, 0.5), 'length'), m2 = mdAtT(F.fromDisp(v, 'length') + e); return (_fin(md) && _fin(m2) && m2 > md) ? (mp.yOf(m2) - mp.yOf(md)) / F.dv(e, 'length') : 0; };
                 var mx = 0; for (var q = 0; q <= 20; q++) mx = Math.max(mx, tvPpu(dT + (dB - dT) * q / 20));
-                _ticks(dT, dB, yOfT, tvPpu, mx, (mp.yOf(I.bot) - yTop) / Math.max(dB - dT, EPS), TICK_GAP).forEach(function (t) {
+                withEdges(_ticks(dT, dB, yOfT, tvPpu, mx, (mp.yOf(I.bot) - yTop) / Math.max(dB - dT, EPS), TICK_GAP), function (v) { return mdAtT(F.fromDisp(v, 'length')); },
+                          function (md) { var e = null; samp.forEach(function (p) { if (!e && Math.abs(p.md - md) < 1e-6) e = p; }); return e ? F.dv(e.t, 'length') : NaN; }, yOfT).forEach(function (t) {
                     out.push(_line(tx - 4, t.y, tx, t.y, T.dim, 1) + _text(tx - 6, t.y + fs * 0.35, F.fmt(t.v, 0, t.dec), T.dim, ' text-anchor="end" data-tvd="1"'));
                 });
             }

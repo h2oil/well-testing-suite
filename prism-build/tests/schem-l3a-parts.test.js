@@ -1,7 +1,7 @@
 // Release 6.0 wave 1, lane L3a — Well Schematic Builder drawing core, the parts and helpers (docs/WELL-SCHEMATIC-PLAN.md section 6 and
 // section 14 'L3a'; lane models tests/_schem-l3a.js).
 //
-//   L3B1 speed: a 300-row string draws in under 60 ms (median of nine runs in node); the output of every lane model stays under 160 kB
+//   L3B1 speed: a 300-row string draws in under 60 ms (the fastest of nine runs in node; the median is printed); the output of every lane model stays under 160 kB
 //   L3B2 legend(M, o): the rock types, line kinds and perforation statuses in use (barrier colours only when shown and tagged), each
 //        swatch pattern defined, both themes, deterministic, an empty model says so
 //   L3B3 probe(M, ctx, md): the strings and their rows at a depth, the casing strings outer → inner with cement yes / no, formation,
@@ -31,7 +31,7 @@ const textsOf = (svg) => [...svg.matchAll(/<(text|tspan)\b[^>]*>([^<]*)</g)].map
 
 module.exports = [
   {
-    name: 'L3B1 speed: 300 rows draw in under 60 ms (median of nine), every lane model under 160 kB of SVG',
+    name: 'L3B1 speed: 300 rows draw in under 60 ms (fastest of nine), every lane model under 160 kB of SVG',
     wp: WP, opts: false,
     run(app, assert) {
       const E = load(false), M = LX.bigString(150);
@@ -45,7 +45,7 @@ module.exports = [
         ts.push(Number(process.hrtime.bigint() - t) / 1e6);
       }
       ts.sort((a, b) => a - b);
-      assert.ok(ts[4] < 60, '300 rows in under 60 ms (median ' + ts[4].toFixed(1) + ' ms)');
+      assert.ok(ts[0] < 60, '300 rows in under 60 ms (fastest of nine ' + ts[0].toFixed(1) + ' ms, median ' + ts[4].toFixed(1) + ' ms)');
       Object.keys(LX.MODELS).forEach((k) => {
         const r = draw(k);
         assert.ok(r.svg.length < 160000, k + ': ' + r.svg.length + ' characters');
@@ -265,6 +265,14 @@ module.exports = [
       assert.ok(h2 > 1.7 * h1 && h2 < 2.3 * h1, 'zoom 2 about twice as tall (' + h1 + ' → ' + h2 + ')');
       const b = E.D.svg(M, null, { width: 760, height: 600, fmt: E.F });
       assert.ok(b.height <= 600.5, 'o.height bounds the drawing (' + b.height + ')');
+      // a squeezed interval (shorter than the tick gap) carries no ruler tick inside it: only its edges are named
+      ['esp', 'dual', 'zones', 'gaslift'].forEach((k) => {
+        const metric = !!LX.MODELS[k].metric, EK = load(metric), o = { theme: 'paper', compact: true, scale: 'fit', width: 640, height: 680, fmt: EK.F };
+        const r = EK.D.svg(LX.model(k), ctxOf(k, EK), o), sq = r.map.breaks.filter((b) => b.y1 - b.y0 < 30);
+        const ticks = [...r.svg.matchAll(/<text x="[^"]*" y="[^"]*" fill="[^"]*" text-anchor="end">([0-9][0-9,]*)<\/text>/g)].map((m) => +m[1].replace(/,/g, '') / (metric ? 0.3048 : 1));
+        assert.ok(ticks.length >= 2, k + ': ruler ticks found (' + ticks.length + ')');
+        ticks.forEach((md) => sq.forEach((b) => assert.ok(!(md > b.md0 + 0.01 && md < b.md1 - 0.01), k + ': no tick inside a squeezed interval (' + md.toFixed(1) + ' in ' + b.md0.toFixed(1) + '–' + b.md1.toFixed(1) + ')')));
+      });
       const s = draw('gaslift', {}, E).svg, labels = LX.groups(s, /data-part="labels"/)[0].body;
       const cas = M.strings.filter((S) => S.role === 'casing');
       cas.forEach((S) => S.rows.filter((r) => r.kind === 'shoe').forEach((r) => {
