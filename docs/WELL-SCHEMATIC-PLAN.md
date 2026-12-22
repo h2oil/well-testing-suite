@@ -871,7 +871,7 @@ Every finding below was reproduced first, then fixed at its cause. Tests: `schem
 - **L-1** A revision keeps the client and well details (`rev.client`; a picture as its fingerprint only). A later change shows in the change list as type `client` (RW12).
 - **L-2** `Info.plist` has a camera text and `WTS_schem_shop.iosPics` is true: the iPhone / iPad app offers to add pictures. Not run on a device.
 - **L-3** A refused value of the row panel always says why, also when the press that leaves the field changes the row (PR11).
-- **L-4** Project save waits until the project store has loaded. File 29 (Round 6) has a new hook: a project module may give `busy()`; `payload()` answers
+- **L-4** Project save waits until the project store has loaded, 8 s at most; when the store fails or never answers, Save ends with its reason instead of waiting for ever. File 29 (Round 6) has a new hook: a project module may give `busy()`; `payload()` answers
   `STORE_LOADING` while a module is busy (RW14). **Round 6 has to be rebuilt too.**
 - **L-5** A drift or pressure test is marked "entered before the last change" (`stale: true`, note `RESULT_OLD`) after a change of an item. It is cleared by a new entry or
   by *It still holds*. Filling a blank serial number or using the measured lengths does not mark it (RW13).

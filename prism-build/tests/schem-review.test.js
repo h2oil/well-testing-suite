@@ -327,6 +327,8 @@ module.exports = [
         const M = W.WTS_schem_lib.SAMPLES.a1.build(), r = SH.create(M, { name: 'Tail' }), q = SH.addPic(r.M, r.id, { id: pid, name: 'Photo', kind: 'photo', w: 4, h: 3 }); assert.ok(q.ok, JSON.stringify(q.error)); assert.ok(W.WTS_schem.store.write(q.M, {}).ok);
         busy = true; assert.throws(() => P.payload(), (e) => e.code === 'STORE_LOADING');
         const f = await P.save('x'); assert.strictEqual(calls, 1); const m = f.payload.modules.schem_pics; assert.ok(m && m.pics[pid] === D && m.missing.length === 0, 'the picture is in the file');
+        busy = true; st.init = () => Promise.reject(new Error('no storage')); await assert.rejects(() => Promise.resolve(P.save('x')), (e) => e.code === 'STORE_LOADING', 'a storage that fails gives the reason');
+        st.init = () => new Promise(() => {}); const w = P.save('x'); app.flush(9000); await assert.rejects(() => Promise.resolve(w), (e) => e.code === 'STORE_LOADING', 'a storage that never answers does not hold the Save for ever');
       } finally { st.ready = was[0]; st.init = was[1]; }
     },
   },

@@ -784,7 +784,11 @@
         var S = G.WTS_store, wells = false;
         try { wells = !!(G.WTS_wells && typeof G.WTS_wells.storeBusy === 'function' && G.WTS_wells.storeBusy()); } catch (e) { wells = false; }
         if (!(wells || _busyModule()) || !S || typeof S.init !== 'function' || typeof G.Promise !== 'function') return run();
-        return G.Promise.resolve(S.init()).then(run, run);
+        // a browser may never answer when it is asked for its storage: after 8 s run() goes on and payload() gives its reason (STORE_LOADING)
+        return new G.Promise(function (ok) {
+            var t = typeof G.setTimeout === 'function' ? G.setTimeout(function () { ok(); }, 8000) : null, end = function () { if (t !== null && typeof G.clearTimeout === 'function') G.clearTimeout(t); ok(); };
+            G.Promise.resolve(S.init()).then(end, end);
+        }).then(run);
     }
 
     // ───────────────────────────────────────────────────────────────
