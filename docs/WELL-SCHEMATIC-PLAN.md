@@ -957,3 +957,413 @@ stations, dropped, tieIn, noAzi, anyAzi }` (the last five for kind `mc`); `WTS_s
 4. **Help** — guide, tasks, screenshots; caps by measured need, recorded.
 5. **Release** — notes v6.0, MARKETING_VERSION / VERSION_BASE 6.0, PROJECT-NOTES, CLAUDE.md, perf baseline (own commit), full gates,
    merge to master / Dev / dev-87qwkg, deploy, live check, CI and iOS archive check.
+
+## 19. A string inside the tubing: velocity string and coiled tubing (2026-12-22; fixture `schem-7`)
+
+Owner request 2026-12-22: "plan this also" (the velocity string template, switched off because the drawing could not show a string inside
+another string). Goal: a user can add, change, move and remove a small string inside the tubing by clicking and by typing, sees it inside the tubing in
+both views, gets the right checks and volumes, and can send it to Well Performance. One lane (`inner`), built on the reviewed `wsb/int`.
+The base files are being edited by the review while this is written: places are named by function, never by line; if the review takes
+fixture version `schem-7` or a note letter, this lane takes the next free one.
+
+### 19.1 State today
+
+- Both drawings nest a smaller sized string (`_lanes` in `-draw.js` and in `-true.js`), but by two different rules, and only while every size
+  fits: without a size, or after a tool bore below the string's OD is entered, the Simple view draws it beside the tubing.
+- On the page nobody can make one: the library card refuses while the tubing is active, and the add form makes a second string called "Tubing".
+- Turning `velocityTemplate` on alone would be harmful: `template velocity to 7000 ft` replaces the rows of the production tubing.
+- Checks, fit, volumes and the hand-off do not know the nesting: the fit is measured against the casing, `capTbg_bbl` adds the inner bore to the
+  tubing's, a packer on the inner string ends the casing annulus, dual checks fire, and `exportTo` drops the string (or, if it is the deeper one, the tubing).
+
+### 19.2 Scope
+
+Built: **one** string inside **one** unhosted tubing-role string (tubing, long, short or work): a permanent velocity string (jointed or coiled) or a job
+string of coiled tubing. Hung at the wellhead or at a depth. Its end may be above, at or below the end of the tubing.
+Left out: section 19.14.
+
+### 19.3 Contract
+
+**Field.** `S.in = '<sid>'` on a string of role tubing: "S hangs in, or is run through, that string". Written only when set (never `null`, never on
+casing). It is the only new model field. Absent = the string is on its own, as before.
+
+**normalize**
+1. `in` joins the known keys of a tubing string only (`_block`); on a casing string it is dropped with a `BAD_KIND` fix.
+2. Remember raw string id -> string object while reading (a repeated raw id: the first one). Resolve `in` after the pending ids are given out, because the
+   host may have got a new id.
+3. Drop it, with a `BAD_KIND` fix that names the string, when the host is missing, is the string itself, is a casing, or itself has a valid `in` (one level).
+   For a -> b -> a both are dropped.
+4. Depths and sizes are never judged here (a check does that), so an edit of the host cannot silently detach the string.
+5. String order becomes: casing, tubing-role strings without `in`, then those with `in`; stable inside each group. A record without `in` keeps its order. The
+   engines may therefore rely on "host first".
+
+**Functions** (names go to the fixture API lists)
+
+```
+S.nest(M) -> { <sid>: { host:<sid>, how:'in'|'size' } }                                   49-calc-schem-model.js; reads sizes and depths only
+S.innerOf(M, sid, ctx) -> null for a string without `in`, else                            49-calc-schem-checks.js
+  { sid, host,
+    hang: { how:'wellhead'|'sealed'|'open'|'none', rowId|null, md_ft },
+    over: { top_ft, bot_ft } | null,          // the depths both strings share
+    belowHost_ft,                             // >= 0: how far it reaches below the end of the host
+    toTopPerf_ft | null,                      // top open perforation - string end
+    fit:  { verdict, od_in, lim_in, clear_in, hostRowId, rowId, unknown:[host row ids], noOd:[own row ids] },
+    valves:[ids], blocks:[ids], behind:[ids], packers:[own row ids],
+    vol:  { in_bbl, ann_bbl, above_bbl, below_bbl, liquid_bbl, metal_bbl, host_bbl, tail_bbl, closed_bbl } | null,
+    area: { in_in2, ann_in2, host_in2 } | null,
+    wtAir_lb | null, on:'wellhead' | <host sid> }
+S.op.addInner(M, spec, o) -> op result; spec = { in, name, kind:'tubing'|'work', pipe:{kind, od_in, id_in, wt_ppf, grade, conn, jt_ft},
+                              top_ft, bot_ft, hang:'wellhead'|'sealed'|'open'|'none', equip:true|false }     // no bot_ft: an empty string, only with hang 'none' or
+                                                                                                              // 'wellhead' and equip false (describe uses it)
+S.op.updateString(M, sid, { ..., in:<sid>|null })                S.op.addString(M, { ..., in })
+S.op.removeString(M, sid, { inner:'keep'|'remove' })              // default 'keep'
+S.wp.exportTo(M, { ..., flow:'<inner sid>'|'host' })              // section 19.9
+S.stats(M, ctx).inner = [innerOf ...]                             // key present only when a string has `in`
+S.fitAt(...).host = <sid>, .unknown = [ids]                       // keys present only for a string with `in`
+```
+
+**Refusals** (existing codes; `ok:false`, nothing changed)
+
+| When (`addInner`, `addString`, `updateString`) | Code and text |
+|---|---|
+| host not found | `NO_STRING` "There is no string ..." (existing) |
+| host is casing, itself, or already inside another string; or S already holds a string | `BAD_KIND` "<name> can hang inside a tubing or work string that is not inside another one." |
+| top of S above the top of the host | `BAD_DEPTH` "<name> cannot start above <host>, which starts at <d>." |
+| the top of S is not above the end of the host (an empty S is judged by its top alone) | `BAD_DEPTH` "<name> has to start above the end of <host> (<d>)." |
+| S has kind long or short | `BAD_KIND` "A string inside another one is a tubing or a work string." |
+| another string with the same host overlaps S in depth | `OVERLAP` "<other> is already inside <host> from <d> to <d>." |
+| `addInner` with `hang:'wellhead'` and a top below the top of the host, or `sealed` / `open` at the top of the host | `BAD_DEPTH` "Give the depth it hangs at, or hang it from the wellhead." |
+
+`addInner` without a size sets the pipe kind only: `ct` for a job string, `tubing` for a permanent one, or the kind given; the template can then be built (it needs `pipe.kind`, not a size).
+A size that does not fit is **not** refused by the engine (old wells, imports); the add form and the typed command refuse it (19.10, 19.11).
+
+**Codes added**: `CHECK_CODES` + `INNER_FIT INNER_VALVE INNER_BLOCKED INNER_HANG INNER_END INNER_BEHIND INNER_ASK` (33 -> 40; the self-test in the checks
+file too); verdict `partial` "not fully checked" (5 -> 6); L1 note code `HOST_GONE`; hand-off refusals `ASK_FLOW`, `ANNULUS_PATH`; command op `innerTo`.
+
+**Catalogue**: two entries, category `packers`, sizes blank, lengths are placeholders as for every tool:
+`hangpack` "Hang-off packer (seals in the tubing)", abbr `HOP`, sym `packer_ret`, `end:'top'`, states set / unset, synonyms hang-off packer, hang-off pack-off;
+`hangslip` "Hang-off tool (no seal)", abbr `HOT`, sym `anchor`, `end:'top'`, states set / unset, synonyms hang-off tool, slip hang-off.
+"Does it seal the annulus?" is therefore answered by the item, needs no new field, and survives tally, CSV and describe.
+Run test CL1 (no synonym shared between entries) before anything else is built on them.
+
+`hang.how` = first row: `sealed` for `hangpack`, `latch`, `locator`, `seal` or any packer that seals; `open` for `hangslip`; `wellhead` when S starts at the top of
+the host (with or without a hanger row); else `none`.
+
+**Feature flag**: `FEATURES.velocityTemplate` stays in the frozen list; the lane sets it true in its **last** commit. The template gets
+`makes:'inner'` and its first part follows `o.hang` (wellhead -> `thanger`, sealed -> `hangpack`, open -> `hangslip`, none -> no hang-off; no `o.hang`:
+`thanger` when S starts at the host's top, else `hangpack`).
+`op.applyTemplate` refuses a template with `needs.inTubing` on a string without `in`: `BAD_KIND` "The template Velocity string makes a string inside <name>: add it
+as a new string." This guard is in the engine, so the command, the library card and the add form are all covered.
+
+### 19.4 Rules
+
+**R-NEST (who is drawn inside whom).** `in` always wins, whatever the sizes say. For strings without `in` (drawing only): S is drawn inside H when both have a pipe
+OD (H an ID), neither is long or short (H may be long), S starts at or below the top of H, they share depth, and the largest pipe OD of S is below the smallest
+pipe ID of H over the shared depths by more than 0.02 in. Pipe rows only, so entering a tool size never moves a string. Of several hosts the widest one, then list
+order (as today). Both views read `S.nest`; their own copies of the rule go. Release 6.0 is not out and no pinned model nests, so no
+user drawing changes; pin one model that nests by size to hold the rule.
+`how:'size'` decides the drawing and check `INNER_ASK`, nothing else: volumes, codes, fit, dual checks and hand-off change only with an explicit `in`.
+
+**R-IN (depth by depth).** A row of S is "in the host" where its middle lies between the host's top and bottom; elsewhere it stands in the casing. So below the end of
+the tubing the fit, the seals and the drawing use the casing.
+
+**R-FIT.** S is run through the host from its top, not from its hang-off. For each row of S with an OD:
+limit = the smallest of the bores of the host rows from the host's top down to the row's own bottom (pipe row: drift from the pipe table, else ID; tool: entered `id_in` or
+`sealBore_in`, the smaller), and, for the part below the host's end, the casing limit of today's rule.
+Verdict: OD >= limit -> `tooWide`; else, when a tool on the way has no bore entered -> `partial`; else less than `FIT_TIGHT_IN` (0.125 in) clearance, or a host pipe on the way whose drift is not in the pipe table (as today) -> `close`; else `passes`.
+No OD -> `noSize`. "passes" is never said while a bore on the way is unknown. The string's `fit` is its worst row: tooWide, then close, partial, noSize, passes; for equal verdicts the
+smallest clearance.
+*Seat exception*: a `latch`, `locator` or `seal` row whose middle lies in a host nipple, polished bore, seal bore extension or packer is compared with that
+bore: OD up to 0.02 in larger or equal = "lands in <code>". That host row then does not count as a restriction for this row; the rows above it do.
+
+Worked (example a1 + 1.9 in, 2.9 lb/ft, ID 1.610 in from 330 to 7,000 ft; tubing 3-1/2 in 9.3 lb/ft, ID 2.992 in, drift 2.867 in, all from the pipe table):
+
+| Case | Limit | Clearance on diameter | Verdict |
+|---|---|---|---|
+| pipe body, no tool bore entered | 2.867 (drift) | 2.867 - 1.900 = 0.967 in | partial: the valve at 310 ft has no bore |
+| valve bore 2.75 (an example value) | 2.750 | 2.750 - 1.900 = 0.850 in | passes |
+| valve bore 1.80 (an example value) | 1.800 | 1.800 - 1.900 = -0.100 in | tooWide, drawn inside |
+
+**R-VOL.** Capacity c(d) = d² x K, K = `WTS_tubulars.capacity(1)` = 0.000971426 bbl/ft per in². Intervals are cut at every pipe-size change of both strings; a tool counts as pipe of
+its string (nominal size), and the text says so. `in` = c(id_S) L; `ann` = (c(ID_H) - c(od_S)) L; `metal` = (c(od_S) - c(id_S)) L; `above` = host bore over S's hang-off;
+`below` = host bore under S's end; `liquid` = in + ann + above + below; `host` = host bore over its whole length; `closed` = c(od_S) x length of S;
+`tail` = c(id_S) x the part below the host's end (not in `liquid`). If any pipe ID or OD needed is missing: `vol:null` and the page says which one.
+
+Worked, S from 330 to 7,000 ft (6,670 ft), host 0 to 7,600 ft:
+c(2.992) = 8.952064 K = 0.00869627; c(1.9) = 3.61 K = 0.00350685; c(1.61) = 2.5921 K = 0.00251803 bbl/ft.
+
+| Part | Calculation | bbl |
+|---|---|---|
+| inside the string | 0.00251803 x 6,670 | 16.795 |
+| string to tubing | (0.00869627 - 0.00350685) x 6,670 | 34.613 |
+| tubing above the hang-off | 0.00869627 x 330 | 2.870 |
+| tubing below the string | 0.00869627 x 600 | 5.218 |
+| liquid | sum | 59.496 |
+| pipe metal | (0.00350685 - 0.00251803) x 6,670 | 6.595 |
+| tubing bore | 0.00869627 x 7,600 | 66.092 = 59.496 + 6.595 |
+| closed-end displacement | 0.00350685 x 6,670 | 23.391 |
+
+Flow areas (pi/4 d²): string 2.036 in², string to tubing 4.196 in², bare tubing 7.031 in². Weight in air 2.9 x 6,670 = 19,343 lb (bare pipe), carried by the
+tubing at 330 ft; hung from the wellhead: by its own hanger. No strength verdict.
+
+**R-TOT (existing totals, only when a string has `in`).**
+- `capTbg_bbl` leaves out strings with `in`: it is the bore of the tubing, as before the string was added. Example a1: its tools have no ID and are skipped as today, so it stays
+  0.00869627 x 7,580 = 65.918 bbl (today it wrongly rises). The liquid with the string in place comes only from `innerOf().vol.liquid_bbl` (59.496); no second figure is derived for it.
+- `capAnn_bbl`: where S is in the host it takes no part, and its packers do not end the annulus. a1 stays (8.681² - 3.5²) K x 7,510 = 460.41 bbl.
+- `stats.fit` and its list: packers of S that sit in the host are left out (they are in `innerOf.packers`).
+- `minId`, `wtAir_lb`, `len_ft`, `joints` stay sums over all strings; every place that shows `minId` names the string of its row, and weights are shown per string.
+
+**R-CODE.** `codes(M)`: a string with `in` goes on counting where its host ended (host `LN1`, inner `LN2`; the first tubing run of S after the host's `T3` is `T4`).
+Strings without `in` keep today's codes, also when they repeat between two strings.
+
+### 19.5 Checks (screening; texts under 290 characters; every text through the caller's number format)
+
+| Code | Severity | When | Text |
+|---|---|---|---|
+| `INNER_FIT` | error | a row of S is `tooWide` (replaces `TOO_WIDE` for S), or two strings in one host overlap | "<row> does not pass <host row>: OD 1.9 in against 1.8 in. Coupling ODs are not checked (screening)." |
+| `INNER_VALVE` | warn; note for kind work | S passes a host valve that has to close: symbols `sssv`, `sssv_wr`, `injv`, `tester`, `lubricator`, `sstt`. Not the annular valve | permanent: "<valve> cannot close with <S> through it: it does not shut the well in downhole. Hang the string below it, or show the valve that takes over." Wireline-retrievable: "... Its insert has to come out before the string is run." Work: "Hold <valve> open while <S> is through it: it is no barrier until the string is above it." If the row is marked as a barrier: "It is marked as a barrier and is not drawn as one." |
+| `INNER_BLOCKED` | error | between S's top and end the host has a nipple plug, a standing valve, a check valve, or a valve / shear-out sub with state closed | "<row> closes the bore of <host> at <d>: <S> cannot be run through it." (then no `INNER_VALVE` for that row) |
+| `INNER_HANG` | warn | S starts below the host's top with `hang.how` none; or its first row is a latch, locator or seal and no nipple, polished bore or packer of the host is there; or S starts above the host's top; or S has a hang-off item and no `in` | "<S> starts at <d> without a hang-off: say what holds it." / "<row> has no nipple or seal bore of <host> at <d> to land in." / "<S> hangs at <d>, but nothing is said about what it hangs in." |
+| `INNER_END` | note | always for a permanent S, when an open perforation is known or S ends below the host | "<S> ends 2,850.00 ft above the top perforation, inside <host>. Below it the flow is through larger bores, where liquid can still collect: see the loading check in Well Performance." / "<S> ends <L> below <host>: from there it stands in <casing>." |
+| `INNER_BEHIND` | note; warn when a sleeve is open or a gas-lift mandrel is live | a sleeve, control valve or mandrel of the host lies behind S; or S has a packer below its hang-off | "Behind <S>: <rows>. A sleeve cannot be shifted and a side-pocket valve cannot be pulled with the string in; what enters there goes into the space between the strings." / "<packer row> closes the space between <S> and <host>." |
+| `INNER_ASK` | note, with fix | `nest` says `how:'size'` | "<S> is drawn inside <H> because it fits. Say so, and the checks and volumes follow." fix: `updateString` args [sid, {in:host}], label "Set inside <H>" |
+
+Keys: code + the ids concerned. `INNER_END` with a1: 9,850 - 7,000 = 2,850 ft.
+For S the existing checks change as follows: `TOO_WIDE` and `NOT_IN_CASING` are not raised for rows in the host; `_dualPair` answers false when either string has `in` (so
+`DUAL_STAGGER`, `DUAL_FIT`, `DUAL_LAND` and the dual part of `_annulus` skip it); all others are as today.
+
+`fitAt` texts for S: "<row> passes Tubing: OD 1.9 in, tightest bore 2.75 in (Subsurface valve, row 2); 0.85 in clearance (screening; body OD only)." and for `partial`:
+"<row> against Tubing: OD 1.9 in, tightest known bore 2.867 in; not checked through 1 tool without a bore: Subsurface valve (row 2)." Its `aboveShoe_ft` is null for a row in the host.
+
+### 19.6 Removing the tubing
+
+`removeString(host)` with `keep`: `in` is deleted from the string that pointed at it, inside the operation (not left to `normalize`: `_ok` throws its fixes away), with note `HOST_GONE`
+"<S> was inside <host>, which is gone: it now stands on its own. Remove it too, or choose what it hangs in." (ids: S). The standing `INNER_HANG` (a hang-off item without `in`) keeps saying it
+afterwards for a string hung at a depth. With `remove` both go, notes as today. The page asks first: **Remove both** | **Keep <S>** | Cancel.
+
+### 19.7 Drawing (both views)
+
+1. `_info`: `host` from `S.nest`, then the drawn sizes. No OD: drawn at 0.55 of the host's pipe bore, ID 0.86 of that, `sized:false`, dashed walls. OD that does not pass: drawn at 0.80 of that bore, and a tool OD wider than the bore is drawn as wide as the bore. Text and checks
+   always carry the real sizes. With `in` a string is never put in a lane of its own, and never makes one.
+2. `boreAround(I, S, md)`: the host's row bore at md (the smaller of pipe ID and entered tool ID) while md is in the host, else the casing or hole there. Used in `rcOf`, `sideRoom` and the line
+   routing of `-draw.js`, and in place of `S.host.id_in * s` in `-true.js`. So a packer below the tubing end reaches the casing.
+3. Paint order: dimmed first, then strings without a host, then hosted ones, then list order. Same output as today for wells without nesting.
+4. Gap: Simple keeps `MIN_ANN` (5 px, 1.5 px at the narrowest squeeze today): for a hosted string the least is 3 px, taken from the inner bore. True view: when the host's
+   drawn half-bore is under 5 px the inner string is one 2 px line in its colour, else it keeps 1.5 px to each host wall.
+5. Colour: three keys `inner`, `innerEdge`, `innerBore` in every theme (dark, paper, print), beside the 13 symbol keys (`SKEYS` is pinned by `schem-sym` and `schem-l3a-parts` and stays);
+   the pipe symbol of a hosted string gets the usual palette with steel, steelEdge and bore replaced by them; contrast of `innerEdge` to `bg` and to `steelEdge` at least 3 : 1. They colour the pipe of a hosted
+   string; its tools keep the tool colours. Legend row "String inside the tubing", only when there is one.
+6. Names: one label per hosted string at its top row, type `inner`: "Velocity string 1.9\" in Tubing" / "330 to 7,000 ft" (without a size: "size not entered"). Its row labels carry a 3 px mark in
+   `innerEdge`, and their leader ends on the inner row. Labels outside the tubing are unchanged.
+7. A host valve in `innerOf.valves` is drawn with state open (flapper folded back) and a small warning mark; in the barrier view its barrier outline is not drawn. The stored state and barrier stay.
+8. The row-number column says whose numbers it shows ("No. - Velocity string") when a hosted string exists and the drawing is at least 480 px wide.
+9. `probe().strings[]` gains `inside:<sid>` for a hosted string; `_probeText` says "inside Tubing".
+10. A well with no hosted and no size-nested string gives byte-identical SVG, layout and probe (gate INN9).
+
+### 19.8 Pressing, dragging, dropping
+
+- Simple view: as today, a press picks what is drawn there (inner string over its width, tubing on its walls and in the gap).
+- True view: a press inside the tubing picks a row of the **active** string where that string has that depth, else of the string under the pointer. (Today the 7 px hit band of the inner string covers
+  the tubing completely.) The string tabs choose the string; this needs no extra control on a phone.
+- `api.mdAt` keeps its meaning (fixture D-n). `dropAt` and the drop of a library drag use the active string when it is the tubing or its inner string and reaches that depth, else the string under
+  the pointer. The ghost line names the string, as today.
+- Dragging the hang-off row changes the top of S and keeps its end (`updateString {top_ft}` in mode fit).
+
+### 19.9 Well Performance
+
+Rows sent: the **whole** tubing, then the **whole** inner string, then the casing. Not cut pieces. The well model already takes the smallest bore at each depth. Measured on `wsb/int` with the
+19.4 example: flow bores 2.992 in (7,600 to 7,000 ft), 1.610 in (7,000 to 330 ft), 2.992 in (330 ft to surface); annulus A 460.42 bbl, as with the tubing alone. Cut into three pieces the
+bores are the same, but annulus A becomes 516.40 bbl and the tubing is read as one tapered string.
+
+`exportTo` chooses the path string among the strings without `in`; work strings come after all others (today the deepest string wins, even a work string: this changes for records without `in` too, and is recorded; before the change,
+search the tests that export a tubing with a deeper work string and list them under "changed on purpose").
+A hosted string never counts as "beside" its host. Then, if the path string holds S:
+
+| Case | Without `o.flow` |
+|---|---|
+| S is a job string (kind work) | sent without S. said: "<S> is a job string and is left out: the flow is up <host>. With it in place the flow area is smaller." |
+| hang-off sealed | sent with S. said: "The flow is up <S>: <host> to 7,000 ft, <S> from 7,000 to 330 ft, <host> above it." |
+| wellhead, open or no hang-off | `ASK_FLOW` "Which way does the well flow: up <S>, or up <host> as if <S> were not there? Flow up the space between them cannot be sent." with `error.choices` = [{flow:<sid>, text}, {flow:'host', text}] |
+
+`o.flow` = a sid or `'host'` overrides all three. When S is sent from an unsealed hang-off, said adds: "The space between the strings is taken as shut in at surface."
+`ANNULUS_PATH`: S would be sent and the stored path of the well model (`o.wp.well.path`) is annulus: "The well model is set to annulus flow. It would use the space between the casing and <S> and leave out <host>. Set its
+flow path to tubing first." (Measured today, without any message: 8.681 - 1.900 = 6.781 in.)
+S without an OD or ID while asked for: refused as today's "no OD and ID", naming S; never silently sent as the bare tubing.
+
+The overlap warning and the extra tubing load case on Casing & Integrity: one helper in `49-calc-wp-well.js`, `innerTubing(strings)` -> indexes of tubing rows that share more than 0.5 ft with another tubing row and
+whose OD is below that row's ID. Uses, each a few lines and without effect when it returns []:
+- `_strings` there: the `STRING_OVERLAP` text for such a pair: "The 1.900 in string runs inside the 3.500 in tubing between 330 and 7,000 ft MD: the flow is up the inner string there." Code unchanged. If the path is annulus, one more
+  warning `ANNULUS_INNER`: "Annulus flow is worked out between the casing and the inner string: the tubing around it is left out."
+- `49-calc-wp-integ-loads.js` (`tubs`) and `49-calc-wp-integ-tsf.js` (`_strings`): inner rows are not part of the production tubing; warning `INNER_STRING` "The inner string is not load-checked." (Read in the code: with a tapered
+  tubing the string-force grid would otherwise take the inner string as tubing below the first section, and without a packer depth it would take its end as the shoe.)
+- `49-calc-wp-system.js` `_tubingDesign`: with an inner row it answers `NO_TUBING` "The tubing-size study does not size a string inside the tubing."
+These three files belong to released pages: this is its own commit, last before the flag. If a frozen identity test (`wellperf-identity`, `integ-identity`) changes, the commit is dropped and `exportTo` says instead:
+"Casing & Integrity lists <S> as a second tubing row: ignore its load case."
+
+`importFrom`: take the rows of `innerTubing` out before the tubing rows are grouped (otherwise an inner row splits a tapered tubing into two strings), add them last with `in` = the string around them, name "Inner string", said "inner
+string 1.9\" 330 to 7,000 ft, inside the tubing".
+
+Page (`_wpHtml`, `_wpOut` of `-ui-well.js`): for `ASK_FLOW` two radio buttons and the pipe table of the picked choice; *Send* stays off until one is picked. The choice is not stored.
+
+### 19.10 Page
+
+- **Add**: `ADD_ITEMS` gains `['inner', 'String inside the tubing']` right after *Tubing string* (off, with the reason "Add the tubing first", when no string can be a host). The dialog `addstring` takes `inner`:
+
+  | Field | Rule |
+  |---|---|
+  | What | Velocity string (stays in the well) \| Coiled tubing (a job) -> kind tubing \| work |
+  | Inside | the possible hosts; preset = the active one, else the only one |
+  | Size | listed tubing sizes that pass the host's drift, "Other size: type OD and ID", "Not known yet" |
+  | OD, ID, weight | for "Other size"; pipe kind `ct`. No coiled tubing size is listed: the pipe table has none (D7) |
+  | Hangs | From the wellhead \| Hang-off packer, seals \| Hang-off tool, no seal \| Nothing entered |
+  | Hang-off depth | preset, when the host has a valve of `INNER_VALVE`: the bottom of the lowest one, and Hangs = hang-off packer |
+  | End depth | required |
+  | Equipment | Velocity string template (preset for a velocity string) \| Bare pipe |
+
+  Under the fields, live: the `fit` text, and "<valve> cannot close on it" when that applies. OD >= the limit: "3-1/2\" does not go inside Tubing (tightest bore 2.867 in). Pick a smaller size." and *Add* refuses.
+  No size: "Fit not checked." *Add* = `op.addInner`, one undo step, the new string becomes active.
+- **Change**: next to *Remove <name>* a button *Change <name>...* for every tubing-role string: the same dialog as `addstring` arg `edit`, with Name, Inside (with "not inside another string"), top or hang-off depth, end depth, OD, ID,
+  weight, grade, Remove. One `updateString`. A new hang-off depth keeps the end; the dialog says so. (There is no such panel today for tubing; no new module is added.)
+- **Names**: default "Velocity string" / "Coiled tubing", then " 2", " 3".
+- **Library pane**: the velocity card reads "adds a new string inside <active tubing>" and opens the dialog; on an active hosted string it fills that string like any template. Suggestions and the example chips for a hosted string: "velocity string to <d>", "landing nipple at <d>",
+  "pull the velocity string"; never a production packer or a sleeve.
+- **Row panel**: the fit box title is "Fit in <host>" for a row in the host.
+- **Tiles and lines**: "String bottom" -> "Bottom of <active string>"; the packer line stays about packers against the casing. Report summary "Bottom of the inner string" -> "Bottom of the tubing" (deepest string without `in`), and per hosted string one `.rbox` "<S> - inside <host>": size, hangs at / by,
+  end, fit, the volumes of R-VOL (two lines first: "Liquid in the tubing with the string in", "Pipe metal displaced"), flow areas, weight and what carries it, "Pipe body only; tools counted as pipe (screening)".
+- **Phone (390 px)**: opening the string tools scrolls the active tab into view; the name in "Commands work on: ..." is a button that lists the strings; under 480 px the drawing shows the string's name label and its row labels without the mark's second line.
+- **Exports** (only when a string has `in`, so other files stay identical): tally and sheet titles "String tally - Velocity string, inside Tubing"; a last column "Inside" in the CSV and workbook tally; the report box as rows of the sheet's data table; "Volume of the inner strings" -> "Volume of the tubing bore", and
+  one row "Liquid in the tubing with <S> in" per hosted string; "Smallest entered ID" with the string's name. The numbers beside the drawing on a sheet are those of the named string.
+
+### 19.11 Typed commands
+
+Grammar, before `_kTubing` in `KEYWORDS`:
+`[run|hang|add] [new] NAME [SPEC] [inside STRING] [from DEPTH | from the wellhead] [to DEPTH] [inside STRING] [, FIELD VALUE ...]`, NAME = velocity string | siphon string | coiled tubing | inner string;
+also "SPEC NAME ..." and "run SPEC inside STRING ...". `to DEPTH` may be left out only with `hang none` or when the line changes a string that exists.
+New field words for this op: `pipe coiled tubing | tubing | drill pipe`, `kind permanent | work`, `hang sealed | open | none`.
+`-> { op:'innerTo', args:{ what, host, size_in, wt_ppf, grade, top_ft|'wellhead'|null, md, opts, assumed } }`.
+
+EXEC rules, in this order:
+1. A hosted string that the name means already exists (its name, or the only hosted string of that kind) and the line has no `new`: the line changes it (end, top, size).
+2. Host: `inside STRING`, else the active string if it can be a host, else the only one; none -> `NO_TARGET` "There is no tubing to hang it in: start one, for example tubing 3-1/2 to 3000 m."; several -> `AMBIGUOUS`.
+3. Where it hangs, not said: host without such a valve -> the wellhead, said in a note. With one -> `NO_DEPTH` "Say where it hangs: from <d> (right below <valve>), or from the wellhead (then <valve> cannot close)."
+4. A stated depth: hang-off packer unless `hang` says otherwise, said in the preview. A depth inside a valve row -> `BAD_DEPTH` with the first depth below it.
+5. Size: a listed one gives ID and weight and pipe kind tubing; another needs its unit, gives pipe kind `ct`, and without `id` the note "No inside diameter: volumes and the flow path cannot be worked out. Add, for example: id 40 mm." No size: added, note
+   "Its size is not known yet." OD >= the limit -> `BAD_LEN` with the fit text.
+6. "coiled tubing" makes kind work with bare pipe, unless the verb is `hang`; the others make kind tubing with the template.
+7. The preview always contains "inside <host>".
+
+General rules, needed as soon as two tubing strings exist:
+- A string name in the command wins over the active tab: `<string name> to DEPTH`, `rename STRING to TEXT` (the existing `set name`), `set STRING top to DEPTH`, `pull|remove|delete [the|string] STRING`.
+- "tubing to DEPTH" with a hosted string active means the tubing around it, and the preview names it. Today it moves the velocity string.
+- `velocity string`, `siphon string`, `coiled tubing` and `inner string` join `_resolveString` for hosted strings (a name first); several -> `AMBIGUOUS`.
+- A row code or name typed for the tubing or its inner string is looked for on the string it is aimed at first; a **code** not found there is then looked for on the other one of the pair (`_matchRows` / `_resolve` look at one string only
+  today). The preview names the string.
+- `at DEPTH to DEPTH` after one of the names reads as `from DEPTH to DEPTH`; the names are also taken out of the item reader, so "hang coiled tubing at ..." is no longer an unknown item.
+- `template velocity [to DEPTH]` = `velocity string [to DEPTH]`.
+- "capillary string inside ..." -> `UNKNOWN_ITEM` "A capillary inside the tubing is not drawn yet. A line clamped outside it: capillary line to <row>." The names of the external line stay.
+
+`describe`: `inner string 1.9 in 2.9 lb/ft inside string 5 from 330 ft, name Velocity string[, id ...][, pipe coiled tubing][, kind work], hang none`; the rows follow as for every string (`hang none` keeps the template and the hang-off out: the rows bring them). Host lines always come first (19.3, rule 5). The
+sentence in `left` about a coiled tubing pipe goes for hosted strings.
+
+**Phrases** (fixture `PHRASES`, base a1, Tubing active, feet unless noted; preview and refusal texts pinned)
+
+| # | Typed | Result |
+|---|---|---|
+| 1 | velocity string 1.9 from 330 to 7000 | new, inside Tubing, 1.9 / 1.610 in, 2.9 lb/ft, hang-off packer at 330, end 7,000 |
+| 2 | velocity string 1.9 to 7000 | `NO_DEPTH`, names 316 ft and the wellhead |
+| 3 | velocity string 1.9 from the wellhead to 7000 | hanger at 0; the preview says the valve cannot close |
+| 4 | velocity string from 330 to 7000 | added without a size, note |
+| 5 | velocity string 3-1/2" from 330 to 7000 | `BAD_LEN`: does not go inside Tubing |
+| 6 | run 1.9 inside the tubing from 330 ft to 7000 ft | as 1 |
+| 7 | siphon string 1.9 from 330 to 7000, hang open | hang-off tool, no seal |
+| 8 | coiled tubing 50 mm from the wellhead to 2100 m, id 40 mm | work string, bare pipe `ct`, OD 1.9685 in, ID 1.5748 in, end 6,889.76 ft (sizes are free examples, not a product) |
+| 9 | coiled tubing 50 mm from the wellhead to 2100 m | as 8 without an ID, note |
+| 10 | hang coiled tubing 50 mm from 330 ft to 7000 ft, id 40 mm | permanent, template |
+| 11 | velocity string 1.9 from 312 to 7000 | `BAD_DEPTH`: 312 ft is inside the valve, first depth below it 316 ft |
+| 12 | (after 1) velocity string to 7200 | end 7,200, top stays |
+| 13 | (after 1, Velocity string active) tubing to 7500 | the Tubing ends at 7,500, not the velocity string |
+| 14 | (after 1) set velocity string top to 400 | top 400, end stays |
+| 15 | (after 1) rename velocity string to Siphon | name |
+| 16 | (after 1) pull the velocity string | removed |
+| 17 | (after 1) move LN2 to 6900 | the inner nipple, whichever of the two strings is active; LN1 is the tubing's |
+| 18 | (after 1) new velocity string 1.9 from 330 to 7000 | `OVERLAP`: Velocity string is already inside Tubing from 330 to 7,000 ft |
+| 19 | template velocity to 7000 | as 2; the rows of Tubing are unchanged |
+| 20 | velocity string 1.9 to 7000 on a blank well | `NO_TARGET` |
+| 21 | hang coiled tubing 50 mm at 330 ft to 7000 ft, id 40 mm | as 10 |
+| 22 | capillary string inside the tubing to 7000 | `UNKNOWN_ITEM`, the text above |
+
+### 19.12 Example well i9
+
+`SPEC_I` "Example well I-9", ft, elev 420, gl 402 and surface tree as the other samples (else `REF_MISSING` is a warning), the usual example note, gas producer, `_make` with a new optional spec key `in:<index of the inner entry>` per inner string. Pipe from the pipe table only.
+Casing: conductor 20 in to 150 ft; surface 13-3/8 in 68 lb/ft to 1,800 ft; production 7 in 29 lb/ft to 9,600 ft, cement top 6,000 ft.
+Tubing 3-1/2 in 9.3 lb/ft to 9,120 ft: hanger, pup, valve at 300 ft with control line (ends 306 ft), packer at 9,000 ft, landing nipple at 9,060 ft, entry guide. Bores of hanger, valve, packer and nipple 2.75 in, each row with the note "Example value"; the pup joint has the tubing's ID.
+Velocity string 1.9 in 2.9 lb/ft inside it: hang-off packer at 400 ft, landing nipple, one joint, mule shoe, end 9,080 ft. Perforations 9,200 to 9,260 ft, PBTD 9,500 ft.
+Expected by hand: string end 9,200 - 9,080 = 120 ft above the top perforation, 40 ft above the tubing end; pipe clearance 2.75 - 1.9 = 0.850 in, `passes` (the string's own tools have no OD, so its `fit.verdict` is `noSize` and names them); over 8,680 ft: inside 21.857, string to tubing 45.044, above 3.479, below 0.348, liquid 70.727, metal 8.583, tubing bore 79.310 bbl.
+Checks: notes only (the valve is above the hang-off, so no `INNER_VALVE`; `INNER_END` is one of the notes). Send: with the string, no question (sealed).
+Tests that loop over all samples with exact key lists of a string or of `stats` will meet `in` and `stats.inner`: they get the optional keys, not a relaxed test. Sample lists to extend: `schem-lib` LB, `schem-l2-samples` SW1, `_schem-l2.js` SAMPLES, and the "eight samples" wording.
+
+### 19.13 Edits, tests, order
+
+**Edits per file**
+
+| File | Functions |
+|---|---|
+| `49-calc-schem-model.js` | `normalize`, `_stringPatch`, `addString`, `updateString`, `removeString`, `codes`, `_applyTemplate` (guard); new `nest`, `op.addInner` |
+| `49-calc-schem-checks.js` | codes, severities, verdicts, methods row `schem.inner_volumes` (assumption); `_fitOf`, `_runChecks`, `_dualPair`, `_packerRows`, `stats`, `_annulus`, `exportTo`, `importFrom`; new `innerOf` |
+| `40-calc-schem-lib.js` | two entries; template `velocity`; `fits` (host = `in` of the string, else the named, else the only one; judges with `innerOf` rules, all host rows, and the host's end); `SPEC_I`, `_make`, `SAMPLES` |
+| `49-calc-schem-draw.js` | themes, `_info`, `_lanes`, `_radial1` (3 px), `boreAround`, `layout` (`rcOf`, `sideRoom`, lines, order, labels, numbers heading), valve state, barrier outline, `legend`, `probe` |
+| `49-calc-schem-true.js` | `_info`, `_lanes`, paint order, `drawTool` bore, thin inner line, labels |
+| `49-calc-schem-cmd.js` | `_kInner`, `EXEC.innerTo`, `_resolveString`, `_target` use in `stringTo`, `EXEC.template`, `describe`, `complete`, HELP, EXAMPLES |
+| `49-calc-schem.js` | `ADD`, `ADD_ITEMS`, `_addHtml` / `_addRead` / `_addAct` (inner, edit), remove question, `_hitRow` (True view), `dropAt`, tiles, chips, summary, tab scroll, string list button |
+| `49-calc-schem-ui-lib.js`, `-ui-row.js`, `-ui-well.js`, `-ui-tally.js` | template card; fit title; hand-off choice; tally title |
+| `49-calc-schem-sheet.js`, `-io.js` | titles, last column, summary rows |
+| own commit: `49-calc-wp-well.js`, `49-calc-wp-integ-loads.js`, `49-calc-wp-integ-tsf.js`, `49-calc-wp-system.js` | `innerTubing` and its uses (19.9) |
+
+**Fixture** `_schem-shapes.js` -> `schem-7` (new pin in `schem-shapes`): string key `in` (optional), 40 check codes and severities, 6 verdicts, `HOST_GONE`, hand-off codes, `innerTo`, API names, `innerOf` shape, optional `stats.inner` / `fitAt.host` / `fitAt.unknown`, phrases, header note D-ac. New base models in
+`tests/_schem-inner.js`: IN1 a1 + example 19.4 (sealed); IN2 the same from the wellhead; IN3 the same with the valve bore 1.8; IN4 no size; IN5 coiled tubing job; IN6 end below the tubing (7,650 ft) with a packer below it; IN7 dual e5 with a string in the short string; IN8 seal assembly landed in a nipple of its own bore;
+IN9 a closed plug on the way; IN10 a tapered tubing; SZ1 two strings without `in` that nest by size.
+
+**Tests** (new files; every expected number is written as a term, e.g. `cap(2.992) * 7600`, never read back from the engine)
+
+- `schem-inner-model.test.js`: INM1 `in` survives every op, clone, undo, restore, file and `rev.diff` (listed as "changed"); INM2 normalize: absent key never written, new host id followed, self, casing, chain and loop dropped with a fix, idempotent, order; INM3 every refusal of 19.3 changes nothing; INM4 `addInner` for the four hang-offs;
+  INM5 `removeString` keep and remove, the notes, `INNER_HANG` afterwards; INM6 codes: LN2, unique in the pair, a1 and e5 unchanged; INM7 the template guard.
+- `schem-inner-checks.test.js`: INC1 fit table of 19.4 and the seat exception; INC2 never "passes" with an unknown bore; INC3 each new check with its text, severity and fix, and silence in the opposite case; INC4 wireline-retrievable, annular valve, job string, barrier; INC5 no dual check and unchanged casing annulus on IN7; INC6 volumes by hand on IN1, IN6, IN10 and
+  in + ann + above + below + metal = tubing bore; INC7 `capTbg_bbl`, `capAnn_bbl` and `stats.fit` equal to the well without the string (65.918 and 460.41 bbl on a1); INC8 `INNER_ASK` and its fix.
+- `schem-inner-draw.test.js`: IND1 both views agree on every base model; IND2 IN3 and IN4 stay inside, dashed or clamped; IND3 gap >= 3 px at 900, 390 and 330 px; IND4 paint order whatever the list order; IND5 packer width below the tubing end; IND6 names, marks, legend, open valve, barrier; IND7 a press in the True view follows the active string; **INN9** SVG, layout, codes, stats, checks and normalize byte-identical to the base commit, except the hand-off rule for work strings,
+  (hashes recorded before the first edit) for the eight samples and every fixture model without nesting.
+- `schem-inner-cmd.test.js`: INX1 the 22 phrases; INX2 `describe` -> `plan` gives the same model for IN1 to IN10, feet and metres, with and without the decimal comma; INX3 suggestions; INX4 no other pinned phrase changes.
+- `schem-inner-wp.test.js`: INW1 rows whole and host first; bores by depth as in 19.9; INW2a (always) on IN1: annulus A and every value of the tubing's own load cases equal to the tubing-only run; INW2b (only with the commit of step 10; dropped with it) no load case for the inner string, and string forces equal to the tubing-only run, also for IN10; INW3 `ASK_FLOW`, its choices, `ANNULUS_PATH`, job string, missing ID; INW4 export -> import gives `in` back, also for a tapered tubing; INW5 a work string is not the path; INW6 the three released engines unchanged on wells without an inner row.
+- `schem-inner-page.test.js`: ING1 add, change, remove through the dialog; ING2 refusals in the form; ING3 library card; ING4 drop on the active string; ING5 tiles, report box, CSV, workbook, sheet; ING6 no imperial unit in Metric.
+
+Changed on purpose: `schem-int-w1` IW5 (its loop allows notes only, so it adds the string below the valve), `schem-l2-templates` (flag, `fits`), `schem-l5-text` (template suggestion), `schem-p2-lib` (template list), `schem-l1-checks` (33 codes), the sample lists. No schematic test pins "Bottom of the inner string" or the tile "String bottom"
+(`hydr-circ` has the words for another page); search again before the change.
+
+**Browser gate** (Chromium, clicks and typing only, 1440 and 390 px, both views, dark and paper; look at each picture): make by form and by typing, no size, bore too small, end below the tubing, hang-off at the wellhead and at depth, move, rename, change size, remove the tubing (both answers), send with each answer, sheet and report.
+Then the gates of section 12.
+
+**Order**: (1) hashes for INN9, fixture and base models, hand numbers; (2) catalogue entries; (3) model; (4) checks, volumes, stats; (5) both drawings; (6) commands and describe; (7) hand-off in the schematic; (8) page, sheet, exports; (9) example i9; (10) the Well Performance and integrity commit; (11) browser gate; (12) flag on, the four flag tests, rebuild.
+Until (12) nothing is offered. If (5) or (11) fails, the flag stays off and the release record says so (D12); a stored `in` is then still read, kept and drawn.
+
+**Help** (wave 3): one part "A string inside the tubing" in the page guide and the task "How do I add a velocity string?" from i9. A picture only if the caps decision of wave 3 has room; the image cap is not raised for this.
+
+### 19.14 Left out, and why (named in the release record)
+
+- **Capillary inside the tubing**: "capillary string" is the clamped outside line in the catalogue, and it needs a thin drawing and its own end tools.
+- **Wash pipe and stinger in a lower completion**: they need a host that changes with depth and screens on a casing-role liner. Such a string can be drawn, but not by the rules above.
+- **A string inside a string inside the tubing**, and two strings beside each other in one tubing: refused with a reason.
+- **Flow up the space between the strings, or both ways at once**: the well model has one path, and its annulus is casing to tubing. Listing the tubing as a liner would give the bore but damage the integrity page.
+- **Coiled tubing sizes, coupling and upset ODs**: not in the pipe table (D7). Typed sizes; the texts say "body OD only".
+- **Loads, stretch, buckling, critical rate**: no new physics here (D8); the notes point to Well Performance and Casing & Integrity.
+- **A switch that hides or shows the inner string** and a second press that goes one string out: the tabs do it.
+
+### 19.15 How the critiques were settled
+
+| Question | Decision |
+|---|---|
+| Cut pieces or whole rows to Well Performance | whole rows, tubing first; both reviewers and the measurement agree |
+| Two nesting rules, or "as today" | one rule on pipe bodies, drawing only; `in` always wins |
+| Two or three levels | one: every real case in scope needs one, and rules, codes and order stay simple |
+| Codes: prefix or count on | count on from the host; typed references stay unique |
+| Drop and press: inner first or active first | active first, except a press in the Simple view, which picks what is drawn there |
+| "Seals the annulus" as a field | two catalogue items instead of a field |
+| Host removed | asked on the page; engine keeps, says so, and a check stays |
+| Change released engines | yes, small and in an own commit that can be dropped |
