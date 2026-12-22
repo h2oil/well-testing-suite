@@ -893,15 +893,15 @@ header of the app itself; the full-screen button is always in the toolbar for th
 
 | Finding | What it does now | Test |
 |---|---|---|
-| chk-1 | "the base of X" moves only the base, "the top of X" only the top; "the formation X" moves both and keeps its height. An edge never crosses the other one (`BAD_ORDER`). A neighbour that touches the edge goes on touching it and the preview names it. A base that is the next top is shared: both move | RW29 |
+| chk-1 | "the base of X" moves only the base, "the top of X" only the top; "the formation X" moves both and keeps its height. An edge never crosses the other one (`BAD_ORDER`). A neighbour that touches the edge goes on touching it and the preview names it. A base that is the next top is shared: both move, and the base is entered from then on. A row whose name starts with "formation" is still found when no formation has the name | RW29 |
 | chk-2 | One rule for added runs and added joints (`_asNext` in the command file): size, inside diameter, weight, grade, connection and joint length of the pipe beside the place. A weight typed alone is a weight of that size. The preview of joints always names size and weight | RW30 |
 | chk-3 | New result box "Well path" (only with a survey): stations, last station, largest inclination, true vertical depth at total depth, at the deepest shoe, at the string bottom and at the last station, horizontal distance and direction. "Depths in the well" also lists each formation with top, base and rock, shots and phasing of the perforations, channels and protectors of the lines, and inner tools with a state or a label | RW32 |
 | chk-4 | "casing shoe 7000 ft" and "9-5/8 casing shoe 9150 ft" read as with "at" when a size, casing or liner stands before the shoe. The answer for a shoe that is there already offers no "add" phrase | RW31 |
-| chk-5 | Tally at 761 to 1100 px: the row panel stands below the tally. In the Tally view at every size the packer lines fold behind "2 packers: how they sit", open when one does not fit | RW33, browser |
+| chk-5 | Tally at 761 to 1100 px: the row panel stands below the tally. In the Tally view at every size the packer lines fold behind "2 packers: how they sit", always open when one does not fit, else as it was left. The command examples were folded already: from 761 px they show only while the box has the focus (L-8) | RW33, browser |
 | chk-6 | "Add an intermediate casing" | RW31 |
 
 Measured in Chromium, example D-4, Tally, box of the table: 820 x 1180 in the app styling 289 px wide from y 1166 before, 556 px from y 917 now, with Length and Top in sight and five rows on the
-first screen; 1000 x 768 469 px from y 625 before, 736 px from y 590 now, with Length, Top and Bottom. The Drawing view did not move. No pin was changed.
+first screen; 1000 x 768 469 px from y 625 before, 736 px from y 590 now, with Length, Top and Bottom. The Drawing view did not move (1280 x 800 450 px, 390 x 844 532 px). No pin was changed.
 
 Not in the results, so a change of one of them alone keeps the fingerprint: rating, serial and part number, maker, material, grade, end connections and note of a tool, connection and joint
 length of a casing. None of them is on the report of the page; they are in the sheet, the workbook and the change list of the revisions.

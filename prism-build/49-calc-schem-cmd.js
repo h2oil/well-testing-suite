@@ -574,7 +574,7 @@
         var rest = (size !== null ? sz.rest : words).join(' ').replace(/\s+string$/i, '').trim();
         return { t: 'string', size_in: size, text: rest };
     }
-    function _refParse(text, env) {
+    function _refParse(text, env, noForm) {
         var t = _clean(text), lc, m, all = false;
         t = t.replace(/^(?:the|a|an)\s+/i, '');
         // "all packers", "every nipple", "each of the mandrels": a name that acts on every match (review L5V-1)
@@ -612,8 +612,9 @@
         }
         if ((m = /^(?:perforation|perf|zone)\s+(.+)$/i.exec(t))) return /^\d{1,3}$/.test(m[1]) ? { t: 'perf', which: +m[1] } : { t: 'perf', name: _unq(m[1]) };
         if ((m = /^(top|base|bottom)\s+of\s+(?:the\s+)?(.+?)(?:\s+formation)?$/i.exec(t))) return { t: 'form', edge: m[1].toLowerCase() === 'top' ? 'top' : 'base', name: _unq(m[2]) };
-        // "the formation X", "the X formation": the whole of it, top and base; an item of the catalogue called so (formation isolation valve) is a row
-        if (((m = /^formation\s+(.+)$/i.exec(t)) || (m = /^(.+?)\s+formation$/i.exec(t))) && !_find(t.toLowerCase()).some(function (x) { return x.how === 'exact'; })) return { t: 'form', edge: 'all', name: _unq(m[1]) };
+        // "the formation X", "the X formation": the whole of it, top and base. A row can be called so too ("formation isolation valve 2 on the
+        // tubing"): alt is that reading, taken when no formation has the name
+        if (!noForm && ((m = /^formation\s+(.+)$/i.exec(t)) || (m = /^(.+?)\s+formation$/i.exec(t))) && !_find(t.toLowerCase()).some(function (x) { return x.how === 'exact'; })) { var alt = _refParse(text, env, true); return { t: 'form', edge: 'all', name: _unq(m[1]), alt: alt.err ? null : alt }; }
         if ((m = /^mark\s+(.+)$/i.exec(t)) || (m = /^(.+?)\s+mark$/i.exec(t))) return { t: 'mark', name: _unq(m[1]) };
         if (/^open ?hole$/.test(lc)) return { t: 'openHole' };
         // "the shoe", "the 9-5/8" shoe", "the liner shoe", "the production casing shoe": the shoe depth of a casing string; any other word
@@ -1837,6 +1838,7 @@
             case 'form': {
                 var fs = (W.forms || []).filter(function (f) { return String(f.name).toLowerCase() === ref.name.toLowerCase(); });
                 if (!fs.length) fs = (W.forms || []).filter(function (f) { return String(f.name).toLowerCase().indexOf(ref.name.toLowerCase()) === 0; });
+                if (!fs.length && ref.alt && ref.alt.t === 'name' && (W.strings || []).some(function (x) { return _matchRows(X, x, ref.alt.text).rows.length; })) return _resolve(X, ref.alt, o);
                 if (fs.length !== 1) { X.fail(fs.length ? 'AMBIGUOUS' : 'NO_TARGET', fs.length ? 'Several formations start with ' + _q(ref.name) + ': ' + fs.map(function (f) { return f.name; }).join('; ') + '.' : 'There is no formation called ' + _q(ref.name) + '.'); return null; }
                 var f0 = fs[0], base = _formBase(W, f0);
                 if (ref.edge === 'base') {

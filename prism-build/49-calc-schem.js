@@ -1078,7 +1078,7 @@
         h = '<div class="wsb-land" data-wsb-key="land:' + esc(sid) + '">' + UI.field('Bottom of ' + st.name + ' (' + lu + ')', st.rows.length && d ? F.cellDepth(d.bot) : '', { k: 'bottom', type: 'depth', maxlength: 24, note: '' }) + UI.btn('Land here', 'land', { title: 'Lengthen or shorten the last run of pipe so the string ends at this depth' }) + '</div>';
         if (typeof S.fitAt === 'function') (S.stats(M, _ctx()).fit || { list: [] }).list.slice(0, 8).forEach(function (x) { var f = S.fitAt(M, x.rowId, _ctx(), { fmt: F }), o = S.find(M, x.rowId); if (f && o) list.push({ f: f, o: o.obj }); });
         // the tally needs the height: the packer lines fold behind one line there, open when one of them does not fit (review chk-5)
-        var badFit = list.some(function (x) { return x.f.verdict === 'tooWide' || x.f.verdict === 'outsideRange'; }), fold = ST.view === 'tally' && list.length > 0, isOpen = ST.det && typeof ST.det.fits === 'boolean' ? ST.det.fits : badFit;
+        var badFit = list.some(function (x) { return x.f.verdict === 'tooWide' || x.f.verdict === 'outsideRange'; }), fold = ST.view === 'tally' && list.length > 0, isOpen = badFit || !!(ST.det && ST.det.fits);
         if (fold) h += '<details class="wsb-fold" data-wsb-det="fits"' + (isOpen ? ' open' : '') + '><summary>' + esc(_plural(list.length, 'packer', 'packers') + ': how ' + (list.length === 1 ? 'it sits' : 'they sit')) + '</summary>';
         h += '<ul class="wsb-fits">' + (list.length ? list.map(function (x) {
             var f = x.f, c = f.casing, bad = f.verdict === 'tooWide' || f.verdict === 'outsideRange', t = c ? (c.open ? 'in open hole' : 'in ' + F.sizeName(c.od_in) + ' casing') : 'not inside casing';
@@ -2618,6 +2618,7 @@
         // the tally and the well along its path need the width: the library folds to its button there at every size (review desktop-03, -05)
         '@media (min-width:1101px){#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv) .wsb-railb{display:inline-block!important}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-main.wsb-has-rail{grid-template-columns:minmax(0,1fr)}#wsb_root .wsb-ed:is([data-view="tally"],.wsb-tv):not(.wsb-rail-on) .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 300px}}',
         // between a phone and a wide window the row panel stands below the tally, which takes the whole width (review chk-5)
+        '@media (pointer:coarse){#wsb_root .wsb-fold>summary{padding:11px 0}}',
         '#wsb_root .wsb-fold{flex:1 1 200px;font-size:12px;color:var(--text2)}#wsb_root .wsb-fold .wsb-fits{padding-top:3px}',
         '@media (min-width:761px) and (max-width:1100px){#wsb_root .wsb-ed[data-view="tally"] .wsb-main{grid-template-columns:minmax(0,1fr)!important}}',
         '@media (max-width:768px){#wsb_root .wsb-tb{top:-12px}#wsb_root .wsb-msg.wsb-msg-s{top:calc(var(--wsb-tbh,90px) - 8px)}}',

@@ -503,6 +503,9 @@ module.exports = [
       s.no(assert, 'move the base of Sand B to 7000 ft', 'NO_TARGET', /not known/);
       // the catalogue item of that name is still the row
       s = mk('tubing 3 1/2 9.3# to 9000 ft', 'formation isolation valve at 8000 ft'); s.say('move the formation isolation valve to 8100 ft'); near(assert, s.at('tubing', 1), 8100, 'the valve');
+      s.say('formation isolation valve at 8500 ft'); s.say('move formation isolation valve 2 to 8600 ft'); const v = () => { const x = s.str('tubing'), d = E.S.depths(s.M).byString[x.id]; return x.rows.map((r, i) => (r.kind === 'tubing' ? null : Math.round(d.rows[i].top))).filter((y) => y !== null).join(); }; assert.strictEqual(v(), '8100,8600');
+      s.say('move the formation isolation valve 1 on the tubing to 8000 ft'); assert.strictEqual(v(), '8000,8600'); s.say('rename row 2 to Formation tester X'); s.say('move the formation tester X to 7900 ft'); assert.strictEqual(v(), '7900,8600'); s.say('rename row 2 to Formation isolation valve');
+      s.say('delete the formation isolation valves on the tubing'); assert.strictEqual(v(), ''); s.no(assert, 'delete the formation Nowhere', 'NO_TARGET', /no formation called/);
     }
   },
   {
