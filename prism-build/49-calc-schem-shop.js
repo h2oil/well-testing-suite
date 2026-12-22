@@ -631,7 +631,7 @@
         });
         H = Math.ceil(H); W = Math.ceil(W);
         // the drawing core's own picture, cut to the parts (its depth ruler and reference line mean nothing for an assembly on the bench)
-        var inner = r.svg.replace(/^<svg\b[^>]*>/, '<svg x="0" y="4" width="' + ow.toFixed(1) + '" height="' + (y1 - y0).toFixed(1) + '" viewBox="' + x0.toFixed(1) + ' ' + (y0 + 0.8).toFixed(1) + ' ' + ow.toFixed(1) + ' ' + (y1 - y0 - 0.8).toFixed(1) + '" preserveAspectRatio="none">');
+        var inner = r.svg.replace(/^<svg\b[^>]*>/, '<svg x="0" y="4" width="' + ow.toFixed(1) + '" height="' + (y1 - y0).toFixed(1) + '" viewBox="' + x0.toFixed(1) + ' ' + (y0 + 1.4).toFixed(1) + ' ' + ow.toFixed(1) + ' ' + (y1 - y0 - 1.4).toFixed(1) + '" preserveAspectRatio="none">');
         return { width: W, height: H, svg: '<svg xmlns="http:' + '//www' + '.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(code(a) + ' ' + a.name + ', ' + _plural(a.rows.length, 'numbered item', 'numbered items')) + '">' +
             '<rect width="' + W + '" height="' + H + '" fill="' + (paper ? '#ffffff' : '#0d1117') + '"/>' + inner + out + '</svg>' };
     }
@@ -666,7 +666,7 @@
         var tbl = function (head, rows) { return '<table><thead><tr>' + head.map(function (x) { return '<th' + (x.charAt(0) === '>' ? ' class="n"' : '') + '>' + esc(x.replace(/^>/, '')) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.join('') + '</tr>'; }).join('') + '</tbody></table>'; };
         var kv = function (l) { return '<div class="wsa-kv rrow">' + l.map(function (x) { return '<div><span>' + esc(x[0]) + '</span> <b>' + esc(x[1] == null || x[1] === '' ? DASH : x[1]) + '</b></div>'; }).join('') + '</div>'; };
         var sec = function (t, body) { return '<h2>' + esc(t) + '</h2>' + body; };
-        var txt = qrText(X.a, X.i == null ? undefined : X.i), m = Q ? Q.encode(txt, { ec: 'M' }) : null;
+        var tag = code(b) + (X.r ? ' Rev ' + X.r.rev : ' draft') + ', ' + b.name, txt = qrText(X.a, X.i == null ? undefined : X.i), m = Q ? Q.encode(txt, { ec: 'M' }) : null;
         h += '<div class="wsa-hd rp-sec"><div><span class="wsa-no">' + esc(code(b)) + '</span><span class="wsa-st">' + esc(X.r ? 'Rev ' + X.r.rev : 'DRAFT') + '</span><div class="wsa-nm">' + esc(b.name) + '</div>' +
             kv([['Well', o.well], ['Pipe', _pipeText(b.pipe)], ['Items', String(S.items)], ['Length', F.len(S.len_ft) + (S.nom ? ' \u2248' : '')], ['Measured length', S.meas_ft === null ? NOT : F.len(S.meas_ft)], ['Largest OD', S.maxOd ? F.dia(S.maxOd) : DASH], ['Smallest bore', S.minId ? F.dia(S.minId) : DASH],
                 ['Drift', D.size_in ? F.dia(D.size_in) : DASH], [X.r ? 'Released' : 'State', X.r ? X.r.date + ', ' + X.r.by + ' (' + X.r.role + ')' : 'Draft, not released']]) + '</div>' +
@@ -689,11 +689,11 @@
         if (tools.length) h += sec('Material', tbl(['#', 'Item', 'Material', 'Certificate', '>Rating (' + pu + ')', '>Own drift (' + su + ')'], tools.map(function (x) { return [td(x.i + 1), td(x.r.name), td(x.r.material), td(x.r.cert), td(_v(F, x.r.rating_psi, 'pressure', 0, 0), 1), td(_diaT(F, x.r.dfto_in), 1)]; })));
         if (b.note) h += sec('Notes', '<div class="wsa-pre">' + esc(b.note) + '</div>');
         if (X.r && X.r.open.length) h += sec('Open at release', '<div class="wsa-pre">' + X.r.open.map(esc).join('\n') + '</div>');
-        h += sec('Sign-off', '<table class="wsa-sign"><thead><tr><th style="width:22%">Role</th><th style="width:34%">Name</th><th style="width:18%">Date</th><th>Signature</th></tr></thead><tbody>' + b.sign.map(function (s) { return '<tr><td>' + esc(s.role) + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.date) + '</td><td></td></tr>'; }).join('') + '</tbody></table>');
-        if (b.pics.length) h += '<div class="wsa-pg"></div>' + sec('Pictures and certificates', '<div class="wsa-pics">' + b.pics.map(function (p) {
+        h += sec('Sign-off \u2014 ' + tag, '<table class="wsa-sign"><thead><tr><th style="width:22%">Role</th><th style="width:34%">Name</th><th style="width:18%">Date</th><th>Signature</th></tr></thead><tbody>' + b.sign.map(function (s) { return '<tr><td>' + esc(s.role) + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.date) + '</td><td></td></tr>'; }).join('') + '</tbody></table>');
+        h += '<div class="wsa-ft"><b>Notes</b> ' + esc(NOTE) + '</div>';
+        if (b.pics.length) h += '<div class="wsa-pg"></div>' + sec('Pictures and certificates \u2014 ' + tag, '<div class="wsa-pics">' + b.pics.map(function (p) {
             var d = pics.get(p.id); return '<figure>' + (d ? '<img src="' + d + '" alt="' + esc(p.name || 'Picture') + '">' : '<div>This picture is not on this device.</div>') + '<figcaption>' + esc(PIC_KINDS.filter(function (k) { return k[0] === p.kind; })[0][1] + (p.name ? ': ' + p.name : '')) + '</figcaption></figure>';
         }).join('') + '</div>');
-        h += '<div class="wsa-ft"><b>Notes</b> ' + esc(NOTE) + '</div>';
         return { title: code(b) + (X.r ? ' Rev ' + X.r.rev : ' draft') + ' ' + b.name, html: '<style>' + SHEET_CSS + '</style><div class="wsa-sh">' + h + '</div>' };
     }
     function book(M, id, o) {
