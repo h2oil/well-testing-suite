@@ -24,7 +24,7 @@
 // PUBLIC (on the module objects)
 //   row      html / bind / render / act (plan section 9, slot 'side')      row.actions(api, name) → bool   runs a row action by its name
 //   rowmenu  slot 'menu:row'; items(api) → [{act, label, disabled, group}] and act(name, el, api), for a context menu of the shell
-//   asmsave  slot 'dialog' ("Keep as an assembly")
+//   asmsave  slot 'dialog' ("Save as assembly")
 //   row.clipboard() → the rows copied last (memory only)
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -35,7 +35,7 @@
     // the upper limit of each numeric field (canonical unit): a slip of units, not an engineering limit
     var LIMIT = { len_ft: MAX_FT, jt_ft: 200, wt_ppf: 2000, rating_psi: 100000, sealBore_in: MAX_IN, setMin_in: MAX_IN, setMax_in: MAX_IN, phasing: 360, size_in: MAX_IN };
     var HAVE = { name: 1, len_ft: 1, od_in: 1, id_in: 1, count: 1, state: 1 };      // fields with a place of their own in the panel
-    var MORE = ['rating_psi', 'sealBore_in', 'topEnd', 'botEnd', 'conn', 'grade', 'wt_ppf', 'pen', 'material', 'equip'];
+    var MORE = ['rating_psi', 'sealBore_in', 'topEnd', 'botEnd', 'grade', 'wt_ppf', 'pen', 'material', 'equip'];
     var IMP = { linearMass: 'lb/ft', length: 'ft', pressure: 'psi', lengthSmall: 'in' };
     var P0 = { open: { make: false, use: false, joints: false, lines: false }, clip: null, clipText: '', press: false, held: null, sync: null, root: null, html: '', joints: {}, ask: null, nm: '' };
 
@@ -85,7 +85,7 @@
     function _actsHtml(a, ids, s) {
         var first = ids.length && s.rows[0].id === ids[0], last = ids.length && s.rows[s.rows.length - 1].id === ids[ids.length - 1], tags = _tags(s, ids);
         return '<div class="wsb-btns wsb-r-acts">' + _btn('Move up', 'rowup', { off: first && ids.length === 1 }) + _btn('Move down', 'rowdown', { off: last && ids.length === 1 }) + _btn('Duplicate', 'rowdup') + _btn('Copy', 'rowcopy') +
-            _btn('Insert below\u2026', 'rowins') + (tags.length ? _btn('Ungroup', 'rowungroup') : _btn('Group', 'rowgroup', { off: ids.length < 2 && !tags.length })) + _btn('Keep\u2026', 'rowasm', { aria: 'Keep as an assembly' }) + _btn('Delete', 'rowdel', { cls: 'wsb-r-del' }) + '</div>';
+            _btn('Insert below\u2026', 'rowins') + (tags.length ? _btn('Ungroup', 'rowungroup') : _btn('Group', 'rowgroup', { off: ids.length < 2 && !tags.length })) + _btn('Save as assembly\u2026', 'rowasm') + _btn('Delete', 'rowdel', { cls: 'wsb-r-del' }) + '</div>';
     }
     function _tags(s, ids) { var t = []; s.rows.forEach(function (r) { if (r.grp && ids.indexOf(r.id) !== -1 && t.indexOf(r.grp) === -1) t.push(r.grp); }); return t; }
 
@@ -93,7 +93,7 @@
         var F = a.fmt, o = I.f.obj, pipe = _isPipe(a, o.kind);
         return _cell('Name', 'name', o.name, { note: false }) +
             _cell('Length' + _unit(a, 'length'), 'len_ft', F.cellText(o.len_ft, 'length'), { max: 24, note: o.lenNom ? '\u2248 a placeholder: enter the real length' : (o.lens_ft ? 'the sum of its measured joints' : '') }) +
-            (pipe ? '<div class="wsb-r-2">' + _cell('Joints', 'count', _fin(o.count) ? F.fmt(o.count, 0, 0) : '', { max: 12, ph: 'blank' }) + _cell('Joint length' + _unit(a, 'length'), 'jt_ft', F.cellText(o.jt_ft, 'length'), { max: 24, ph: 'blank' }) + '</div>' : '');
+            (pipe ? '<div class="wsb-r-2">' + _cell('Joints', 'count', _fin(o.count) ? F.fmt(o.count, 0, 0) : '', { max: 12, ph: 'blank' }) + _cell('Joint length' + _unit(a, 'length'), 'jt_ft', _ct(F, o.jt_ft, 'length'), { max: 24, ph: 'blank' }) + '</div>' : '');
     }
     function _sizeHtml(a, I) {
         var F = a.fmt, o = I.f.obj, e = _entry(a, o.kind), h = '', L = _lib(), P = I.s.pipe || {};
@@ -102,8 +102,8 @@
             opts.forEach(function (g) { g.list.forEach(function (x) { var z = L.util.sizeOf(x[0], e.table); if (z && _fin(o.od_in) && Math.abs(z.od_in - o.od_in) <= 0.002 && _fin(o.wt_ppf) && Math.abs(z.wt_ppf - o.wt_ppf) <= 0.06 && _fin(o.id_in) && Math.abs(z.id_in - o.id_in) <= 0.002) at = x[0]; }); });
             h += _select('Size and weight', 'size', [['', _fin(o.od_in) ? 'Other: as entered below' : 'Not set']].concat(opts), at);
         }
-        h += '<div class="wsb-r-2">' + _cell('OD' + _unit(a, 'lengthSmall'), 'od_in', _fin(o.od_in) ? F.cellText(o.od_in, 'lengthSmall') : '', { max: 24, aria: 'Outside diameter' + _unit(a, 'lengthSmall'), ph: 'blank' }) +
-            _cell('ID' + _unit(a, 'lengthSmall'), 'id_in', _fin(o.id_in) ? F.cellText(o.id_in, 'lengthSmall') : '', { max: 24, aria: 'Inside diameter' + _unit(a, 'lengthSmall'), ph: 'blank' }) + '</div>';
+        h += '<div class="wsb-r-2">' + _cell('OD' + _unit(a, 'lengthSmall'), 'od_in', _ct(F, o.od_in, 'lengthSmall'), { max: 24, aria: 'Outside diameter' + _unit(a, 'lengthSmall'), ph: 'blank' }) +
+            _cell('ID' + _unit(a, 'lengthSmall'), 'id_in', _ct(F, o.id_in, 'lengthSmall'), { max: 24, aria: 'Inside diameter' + _unit(a, 'lengthSmall'), ph: 'blank' }) + '</div>';
         if (e && e.pipe && !o.lens_ft) {
             var same = P.kind === o.kind && ['od_in', 'id_in', 'wt_ppf', 'jt_ft'].every(function (k) { return (P[k] == null && o[k] == null) || (_fin(P[k]) && _fin(o[k]) && Math.abs(P[k] - o[k]) <= 1e-9); }) && String(P.grade || '') === String(o.grade || '') && String(P.conn || '') === String(o.conn || '');
             h += '<div class="wsb-btns wsb-r-all">' + _btn(same ? 'This is the pipe of the string' : 'Use for the whole string', 'rowpipe', { off: same }) + '</div>';
@@ -145,7 +145,7 @@
         var v = f.where === 'opts' ? (o.opts || {})[k] : o[k];
         if (v == null) return '';
         if (f.type === 'size') return _fin(v) ? a.fmt.sizeName(v) : String(v);
-        return _fin(v) ? (f.cat ? a.fmt.cellText(v, f.cat) : a.fmt.cellText(v)) : String(v);
+        return _fin(v) ? _ct(a.fmt, v, f.cat) : String(v);
     }
     function _hints(a, k, f) {       // suggestions, never a default: grades of the pressure module, connections this schematic uses, the catalogue's words
         if (k === 'grade') { var g = G.WTS_wp_integrity && G.WTS_wp_integrity.GRADES; return g ? Object.keys(g) : []; }
@@ -166,8 +166,8 @@
             if (k === 'grade' && o.grade && hs.indexOf(String(o.grade).toUpperCase()) === -1) note = 'kept as text: not in the grade list of the app';
             return _cell(f.label + _unit(a, f.cat), 'f:' + k, t, { max: f.type === 'text' ? 80 : 24, note: note, list: hs.length ? k : null, aria: f.label + _unit(a, f.cat), ph: k === 'pen' ? 'number of lines passing' : '' });
         });
-        var h = '<div class="wsb-r-2">' + (st.length ? _select('State', 'state', [['', 'Not said (drawn ' + st[0] + ')']].concat(st.map(function (x) { return [x, x.charAt(0).toUpperCase() + x.slice(1)]; })).concat(o.state && st.indexOf(o.state) === -1 ? [[o.state, o.state]] : []), o.state || '') : _cell('State', 'f:state', o.state || '', { note: false })) +
-            _select('Barrier', 'barrier', [['', 'Not a barrier element'], ['P', 'Primary barrier'], ['S', 'Secondary barrier']], B) + '</div>';
+        var h = '<div class="wsb-r-2">' + (st.length ? _select('State', 'state', [['', 'Not said']].concat(st.map(function (x) { return [x, x.charAt(0).toUpperCase() + x.slice(1)]; })).concat(o.state && st.indexOf(o.state) === -1 ? [[o.state, o.state]] : []), o.state || '') : _cell('State', 'f:state', o.state || '', { note: false })) +
+            _select('Barrier', 'barrier', [['', 'Not marked'], ['P', 'Primary'], ['S', 'Secondary']], B) + '</div>';
         if (o.state) n++; if (B) n++;
         return _more('make', e && e.pipe ? 'Pipe, make-up and state' : 'Make-up, ratings and state', h + '<div class="wsb-r-2">' + cells.join('') + '</div>' + dl, n ? F.fmt(n, 0, 0) + ' entered' : '');
     }
@@ -180,7 +180,7 @@
     }
     function _lineCard(a, I, l) {
         var S = _S(), F = a.fmt, L = _lib(), lp = S.linePath(I.M, l.id), nm = l.name || L.util.LINE_NAME[l.kind], to = S.find(I.M, l.toRow), r = I.f && I.f.type === 'row' ? I.f.obj : null, h;
-        h = '<div class="wsb-r-l"><b>' + esc(nm) + '</b><p class="wsb-r-n">' + esc((to ? 'Ends at ' + to.obj.name + ' (row ' + (to.i + 1) + ')' : '') + (lp ? ', ' + F.len(lp.len_ft) + ' long, ' + _pl(F, lp.feed.length, 'row needs a feed-through', 'rows need a feed-through') : '')) + '.</p>';
+        h = '<div class="wsb-r-l"><b>' + esc(nm) + '</b><p class="wsb-r-n">' + esc((to ? 'Ends at ' + to.obj.name + ' (row ' + (to.i + 1) + ')' : '') + (lp ? ', ' + F.len(lp.len_ft) + ' long' + (lp.feed.length ? ', ' + _pl(F, lp.feed.length, 'row needs a feed-through', 'rows need a feed-through') : '') : '')) + '.</p>';
         h += '<div class="wsb-r-2">' + _select('Protectors', 'ln_clamp:' + l.id, Object.keys(L.util.CLAMP_NAME).map(function (k) { return [k, L.util.CLAMP_NAME[k]]; }), l.clamp, { aria: 'Protectors of ' + nm }) + _cell('Channels', 'ln_ch:' + l.id, String(l.ch || 1), { max: 3, aria: 'Channels of ' + nm }) + '</div>';
         if (r && _isPipe(a, r.kind)) { var j = _fin(r.count) ? r.count : 1, c = l.clamp === 'none' ? 0 : (l.clamp === 'both' ? 2 * j : j); h += '<p class="wsb-r-n">On this run: ' + esc(_pl(F, c, 'protector or clamp', 'protectors and clamps')) + ', one per ' + (l.clamp === 'mid' ? 'joint' : 'coupling') + ' (screening).</p>'; }
         else if (r && lp && lp.feed.indexOf(r.id) !== -1) h += '<p class="wsb-r-n">It passes this row: enter the number of lines under Feed-throughs.</p>';
@@ -248,7 +248,7 @@
         if (!root || !d) return;
         if (why === 'zoom') return;
         h = html(a);
-        if (h === P0.html && root.firstChild && !P0.sync) { if (!root.querySelector('[aria-invalid],.wsb-f-err')) return; }
+        if (h === P0.html && root.firstChild && !P0.sync) return;       // the same rows as they were: a refused text and its reason stay
         P0.html = h;
         var tmp = d.createElement('div'); tmp.innerHTML = h;
         var p = root.firstElementChild, q = tmp.firstElementChild, act = d.activeElement;
@@ -275,14 +275,24 @@
     }
     function _endPress() { P0.press = false; var h = P0.held; P0.held = null; if (h) _noteAt(h.el, h.text); }
     function _clear(el) { el.removeAttribute('aria-invalid'); }
+    function _calm(el) { var f = el.closest('.wsb-f'), n = f ? f.querySelector('.wsb-f-n') : null; if (n && n.classList.contains('wsb-f-err')) { n.classList.remove('wsb-f-err'); n.textContent = ''; } }
 
     // ── committing a field ─────────────────────────────────────────────────────────────────────────────────
     function _same(x, y) { return _fin(x) && _fin(y) && Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(y)); }
-    function _inch(text, F) { var v = F.num(text), p = (v !== null && _fin(v)) ? F.parseSize(text + (F.metric() ? ' mm' : ' in')) : F.parseSize(text); return p ? p.in : null; }
+    // a diameter typed in a cell, in inches: a bare number is in the display unit. snap: a pipe OD in mm is read as the nominal size it stands
+    // for (244.5 mm = 9-5/8"); any other diameter stays exactly what was typed (75 mm is 75 mm)
+    function _inch(text, F, snap) {
+        var v = F.num(text), t = (v !== null && _fin(v)) ? text + (F.metric() ? ' mm' : ' in') : text, p = F.parseSize(t), q;
+        if (!p) return null;
+        q = snap || p.how === 'frac' ? null : F.qty(t, 'lengthSmall');
+        return q && q.cat === 'lengthSmall' && _fin(q.v) ? Number(q.v.toPrecision(14)) : p.in;
+    }
+    // the text of a cell: at most four decimals of the display unit (the stored value keeps its full precision; an unchanged text is no edit)
+    function _ct(F, v, cat) { if (!_fin(v)) return ''; var x = cat ? F.dv(v, cat) : v, t = String(Math.round(x * 1e4) / 1e4); return F.dc() ? t.replace('.', ',') : t; }
     function _sizeMsg(F) { return 'That is not a size: write it as ' + (F.metric() ? '88.9 mm or 3-1/2".' : '3-1/2, 3.5 in or 88.9 mm.'); }
     // a number of a category typed in a cell: → {v} | {err}
-    function _read(F, txt, cat, what, max) {
-        if (cat === 'lengthSmall') { var z = _inch(txt, F); return z === null ? { err: _sizeMsg(F) } : { v: z }; }
+    function _read(F, txt, cat, what, max, snap) {
+        if (cat === 'lengthSmall') { var z = _inch(txt, F, snap); return z === null ? { err: _sizeMsg(F) } : { v: z }; }
         var q = cat ? F.qty(txt, cat) : null, v = cat ? (q && q.cat === cat ? q.v : NaN) : F.num(txt);
         if (cat && F.num(txt) !== null && _fin(F.num(txt))) v = F.fromDisp(F.num(txt), cat);
         if (!_fin(v)) return { err: cat === 'length' ? 'That is not a length in the number format of the app.' : 'That is not a number' + (cat ? ' in ' + F.lab(cat, IMP[cat]) + ' or a unit of the same kind' : '') + '.' };
@@ -306,6 +316,7 @@
         if (!I || I.f.type !== 'row') return;
         var o = I.f.obj, e = _entry(a, o.kind), patch = {}, r;
         _clear(t);
+        if (/^(od_in|id_in|jt_ft|f:.*)$/.test(k) && txt === (t.getAttribute('value') || '')) return _calm(t);       // as it was painted
         if (k === 'name') { if (txt === o.name) return; if (txt === '') return _bad(a, t, 'A row needs a name.'), t.value = o.name, _clear(t); patch.name = txt.slice(0, 80); return _apply(a, t, I, patch, 'the name'); }
         if (k === 'len_ft') {
             if (txt === '') return _bad(a, t, 'A row needs a length: type a number.');
@@ -338,7 +349,7 @@
         if (k === 'od_in' || k === 'id_in') {
             var word = k === 'od_in' ? 'the outside diameter' : 'the inside diameter';
             if (txt === '') { if (!_fin(o[k])) return; patch[k] = null; return _apply(a, t, I, patch, word); }
-            r = _read(F, txt, 'lengthSmall', '', MAX_IN); if (r.err) return _bad(a, t, r.err);
+            r = _read(F, txt, 'lengthSmall', '', MAX_IN, !!(e && e.pipe && k === 'od_in')); if (r.err) return _bad(a, t, r.err);
             if (_same(r.v, o[k])) return;
             if (k === 'od_in' && _fin(o.id_in) && r.v <= o.id_in) return _bad(a, t, 'The outside diameter must be larger than the inside diameter (' + F.dia(o.id_in) + ').');
             if (k === 'id_in' && _fin(o.od_in) && r.v >= o.od_in) return _bad(a, t, 'The inside diameter must be smaller than the outside diameter (' + F.dia(o.od_in) + ').');
@@ -439,6 +450,7 @@
         else if (name === 'rowcopy') {
             P0.clip = L.util.strip(rows); P0.clipText = _copyText(a, I, rows);
             try { var cb = G.navigator && G.navigator.clipboard, w = cb && typeof cb.writeText === 'function' ? cb.writeText(P0.clipText) : null; if (w && typeof w.then === 'function') w.then(null, function () { /* the page's own copy is enough */ }); } catch (e) { /* as above */ }
+            a.select(a.sel());          // the menus are painted again: Paste is there now
             a.flash(nm + ' copied. Paste puts ' + (ids.length > 1 ? 'them' : 'it') + ' below the selected row, on any string' + (rows.some(function (r) { return r.serial; }) ? '; serial numbers stay with the original' : '') + '.', 'ok');
         }
         else if (name === 'rowins') { if (!L || !L.openAt(a, ids[ids.length - 1])) a.flash('The library is not open.', 'info'); }
@@ -488,8 +500,7 @@
                 ev.preventDefault(); ev.stopPropagation();
                 if (t.tagName === 'INPUT') t.value = t.getAttribute('value') || ''; else if (k === 'note') t.value = t.defaultValue;
                 _clear(t);
-                var n = t.closest('.wsb-f') ? t.closest('.wsb-f').querySelector('.wsb-f-n') : null;
-                if (n && n.classList.contains('wsb-f-err')) { n.classList.remove('wsb-f-err'); n.textContent = ''; }
+                _calm(t);
             }
         });
         root.addEventListener('toggle', function (ev) { var d = ev.target, k = d && d.getAttribute ? d.getAttribute('data-d') : null; if (k && d.isConnected) P0.open[k] = !!d.open; }, true);
@@ -506,7 +517,7 @@
             { act: 'rowins', label: 'Insert below\u2026', disabled: !on, group: 1 },
             { act: 'rowcopy', label: 'Copy', disabled: !on, group: 1 }, { act: 'rowpaste', label: 'Paste below' + (P0.clip ? ' (' + _pl(a.fmt, P0.clip.length, 'row', 'rows') + ')' : ''), disabled: !P0.clip || !a.sid(), group: 1 }, { act: 'rowdup', label: 'Duplicate', disabled: !on, group: 1 },
             { act: 'rowup', label: 'Move up', disabled: !on || (one && I.f.i === 0), group: 2 }, { act: 'rowdown', label: 'Move down', disabled: !on || (one && I.f.i === n - 1), group: 2 }, { act: 'rowtodepth', label: 'Move to depth\u2026', disabled: !one || pipe, group: 2 },
-            { act: 'rowasm', label: 'Keep as an assembly\u2026', disabled: !on, group: 3 }, tags.length ? { act: 'rowungroup', label: 'Ungroup', disabled: false, group: 3 } : { act: 'rowgroup', label: 'Group', disabled: !on || one, group: 3 },
+            { act: 'rowasm', label: 'Save as assembly\u2026', disabled: !on, group: 3 }, tags.length ? { act: 'rowungroup', label: 'Ungroup', disabled: false, group: 3 } : { act: 'rowgroup', label: 'Group', disabled: !on || one, group: 3 },
             { act: 'rowbarP', label: 'Primary barrier', disabled: !on || b === 'P', group: 4 }, { act: 'rowbarS', label: 'Secondary barrier', disabled: !on || b === 'S', group: 4 }, { act: 'rowbar0', label: 'No barrier mark', disabled: !on || b === '', group: 4 },
             { act: 'rowdel', label: 'Delete', disabled: !on, group: 5 }
         ];
@@ -545,7 +556,7 @@
     }
 
     var CSS = [
-        '#wsb_root .wsb-r-s:empty{display:none}#wsb_root .wsb-r-top{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}#wsb_root .wsb-r-nav{display:flex;gap:3px;flex:0 0 auto}#wsb_root .wsb-r-nav .wsb-btn{padding:4px 8px}',
+        '#wsb_root .wsb-rowp .wsb-f{margin-bottom:3px}#wsb_root .wsb-rowp .wsb-f:not(:has(.wsb-f-n)){margin-bottom:8px}#wsb_root .wsb-rowp .wsb-f-n:empty{min-height:.7em}#wsb_root .wsb-r-s:empty{display:none}#wsb_root .wsb-r-top{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}#wsb_root .wsb-r-nav{display:flex;gap:3px;flex:0 0 auto}#wsb_root .wsb-r-nav .wsb-btn{padding:4px 8px}',
         '#wsb_root .wsb-r-code{font-size:11px;font-weight:600;color:var(--text2);border:1px solid var(--border-light);border-radius:4px;padding:0 5px;white-space:nowrap}#wsb_root .wsb-r-code:empty{display:none}',
         '#wsb_root .wsb-r-acts{margin:4px 0 10px;gap:4px}#wsb_root .wsb-r-acts .wsb-btn{padding:5px 8px;font-size:11.5px}#wsb_root .wsb-r-del{color:var(--red)}',
         '#wsb_root .wsb-r-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;align-items:end}#wsb_root .wsb-r-2 .wsb-f{align-self:start}#wsb_root .wsb-r-all{margin:0 0 8px}#wsb_root .wsb-r-all .wsb-btn{font-size:11.5px;padding:4px 8px}',
@@ -573,7 +584,7 @@
     var menu = { order: 20, slot: 'menu:row', title: 'Row', html: _menuHtml, act: _menuAct, items: items };
     menu.key = 'rowmenu';
     X.rowmenu = menu;
-    var save = { order: 30, slot: 'dialog', title: 'Keep as an assembly', html: function (a, ids) { P0.ids = ids; return _saveHtml(a, ids); }, act: function (name, el, a) { return _saveAct(name, el, a, P0.ids); },
+    var save = { order: 30, slot: 'dialog', title: 'Save as assembly', html: function (a, ids) { P0.ids = ids; return _saveHtml(a, ids); }, act: function (name, el, a) { return _saveAct(name, el, a, P0.ids); },
         render: function () { /* painted once: a repaint must not take the name being typed */ },
         bind: function (root, a) {
             _css();

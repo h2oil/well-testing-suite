@@ -35,7 +35,7 @@
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var EPS = 1e-6, SLOP = 6, SHOW_MAX = 40, RECENT_MAX = 6, EDGE = 26, DASH = '\u2014';
     var LINE_NAME = { hyd: 'Hydraulic control line', elec: 'Electric cable', fibre: 'Fibre-optic line', chem: 'Chemical injection line' };
-    var CLAMP_NAME = { cross: 'At every coupling', mid: 'At mid-joint', both: 'At couplings and mid-joint', none: 'None' };
+    var CLAMP_NAME = { cross: 'Couplings', mid: 'Mid-joint', both: 'Both', none: 'None' };
     var STRING_KIND = { tubing: 'Tubing', work: 'Work string (drill pipe)' };
 
     // session state (never stored). f = the texts of the pane forms; pt = the kind of pointer of the press in progress
@@ -131,7 +131,6 @@
         if (d) d.rows.forEach(function (x) { if (ids.indexOf(x.id) !== -1) { if (t === null) t = x.top; b = x.bot; } });
         return t === null ? null : { top: t, bot: b };
     }
-    function _same(M1, M2, sid) { return JSON.stringify(_str(M1, sid).rows) === JSON.stringify(_str(M2, sid).rows); }
 
     // ── small drawings: the entry's own symbol between two pipe stubs ──────────────────────────────────────
     var THUMB = {}, NS = 'http:' + '//www' + '.w3.org/2000/svg';
@@ -178,12 +177,12 @@
             return '<button type="button" class="wsb-l-t" data-act="' + (add ? 'libadd' : (q[1] === 'cat' ? 'libcat' : 'libpane')) + '" data-v="' + (add || q[1] === 'cat' ? q[2] : q[1]) + '"' +
                 (add ? ' data-drag="e:' + q[2] + '" aria-label="Add ' + esc(e ? e.name : q[0]) + '" title="' + esc(e ? e.name : q[0]) + ': click to add, or drag onto the drawing"'
                      : ' aria-expanded="' + on + '" aria-label="' + esc(q[0]) + ': open the ' + (q[1] === 'cat' ? 'list' : 'choices') + '"') + '>' +
-                (q[1] === 'asm' || q[1] === 'tpl' ? icon(q[1]) : (e ? thumb(e) : '')) + '<span>' + esc(q[0]) + (add ? '' : '\u2026') + '</span></button>';
+                (q[1] === 'asm' || q[1] === 'tpl' ? icon(q[1]) : (e ? thumb(e) : '')) + '<span>' + esc(q[0]) + (add ? '' : '<i>\u2026</i>') + '</span></button>';
         }).join('') + '</div>';
     }
     function _whereHtml(a) {
         var M = a.M(), s = _active(a);
-        if (!s) return '<p class="wsb-l-w">No string is active: start one below, then add to it.</p>';
+        if (!s) return '<p class="wsb-l-w">No string is active: start one above, then add to it.</p>';
         var t = target(M, s.id, a.sel(), null);
         return '<p class="wsb-l-w">Adds ' + esc(targetText(M, s.id, t)) + '.</p>';
     }
@@ -219,7 +218,7 @@
     }
     function _pipeKind(s) { var v = _f('p_kind', ''), ks = _pipeKinds(s); return ks.indexOf(v) !== -1 ? v : ((s && s.pipe && ks.indexOf(s.pipe.kind) !== -1) ? s.pipe.kind : ks[0]); }
     function _pipeHtml(a) {
-        var L = _L(), F = a.fmt, ui = a.ui, s = _active(a), k = _pipeKind(s), e = L.entry(k), P = (s.pipe && s.pipe.kind === k) ? s.pipe : null, opts = [], val = _f('p_size', null);
+        var L = _L(), F = a.fmt, ui = a.ui, s = _active(a), k = _pipeKind(s), e = L.entry(k), P = (s.pipe && s.pipe.kind === k) ? s.pipe : null, opts = [], val = _own(L0.f, 'p_size') ? L0.f.p_size : null;
         if (P && (_fin(P.od_in) || P.kind)) opts.push(['same', 'As the string' + (_fin(P.od_in) ? ': ' + F.sizeName(P.od_in) + (_fin(P.wt_ppf) ? '  ' + F.fmt(F.dv(P.wt_ppf, 'linearMass'), 1, 2) + ' ' + F.lab('linearMass', 'lb/ft') : '') : '')]);
         opts.push(['', e.table ? 'Size not known yet' : 'Size: enter it in the row panel']);
         opts = opts.concat(sizeOptions(a, e.table));
@@ -244,7 +243,7 @@
         if (!src || !s) return '';
         var t = target(M, s.id, a.sel(), src.e), tEnd = target(M, s.id, [], src.e), dry = _dry(a, src, t), ex = dry && dry.ok ? extent(dry.M, s.id, dry.sel) : null, h = _head(src.name);
         h += '<div class="wsb-btns wsb-l-c">' + ui.btn(targetText(M, s.id, t).replace(/^./, function (c) { return c.toUpperCase(); }), 'libhere', { pri: true });
-        if (tEnd.i !== t.i) h += ui.btn(targetText(M, s.id, tEnd).replace(/^./, function (c) { return c.toUpperCase(); }), 'libend');
+        if (tEnd.i !== t.i) h += ui.btn('At the ' + (tEnd.how === 'top' ? 'top' : 'end') + ' of ' + s.name + (tEnd.how === 'above' ? ' (above the ' + tEnd.row.name + ')' : ''), 'libend');
         h += '</div>' + (ex ? '<p class="wsb-l-n">There it reaches from ' + esc(F.depth(ex.top)) + ' to ' + esc(F.depth(ex.bot)) + '.</p>' : '');
         h += '<div class="wsb-moveto">' + ui.field('Or its top at a depth (' + F.lab('length', 'ft') + ')', _f('at', ''), { k: 'at', maxlength: 24 }) + ui.btn('Place', 'libat') + '</div>' + _noteHtml('at');
         return h;
@@ -340,6 +339,7 @@
                 ui.btn('Replace', 'libtplgo', { pri: true, v: ask.id }) + ui.btn('Keep what is there', 'libtplno') + '</div></div>';
         }
         h += _noteHtml('tpl');
+        h += '<div class="wsb-l-tpl">';
         var ok = [], no = [];
         L.templateKeys().forEach(function (k) {
             var t = L.TEMPLATES[k], f = L.fits(k, M, { sid: s.id, bottom_ft: _fin(bot) ? bot : undefined });
@@ -352,7 +352,7 @@
         h += '<div class="wsb-l-g">' + (fam === 'work' ? 'Test and work strings' : 'Completions') + '</div>' + (mine.map(function (x) { return x[1]; }).join('') || '<p class="wsb-l-n">None suits this string as it is.</p>');
         if (rest.length) h += '<div class="wsb-l-g">' + (fam === 'work' ? 'Completions' : 'Test and work strings') + '</div><p class="wsb-l-n">These change the kind of ' + esc(s.name) + '.</p>' + rest.map(function (x) { return x[1]; }).join('');
         if (no.length) h += '<div class="wsb-l-g">Not for this well as it is</div>' + no.map(function (x) { return x[1]; }).join('');
-        h += _saveHtml(a, 'tpl', s.rows, 'Keep ' + s.name + ' as a template named', 'A string with rows can be kept as a template of your own.');
+        h += '</div>' + _saveHtml(a, 'tpl', s.rows, 'Keep ' + s.name + ' as a template named', 'A string with rows can be kept as a template of your own.');
         return h + _libFoot(a);
     }
     function _paneHtml(a) {
@@ -399,7 +399,7 @@
         L.CATS.forEach(function (c) {
             var es = L.byCat(c.key).filter(function (e) { return _forString(e, s); }), on = L0.cat === c.key;
             if (!es.length) return;
-            h += '<button type="button" class="wsb-l-cat" data-act="libcat" data-v="' + c.key + '" data-list="1" aria-expanded="' + on + '"><span>' + esc(c.name) + '</span><small>' + _n(F, es.length) + '</small></button>';
+            h += '<button type="button" class="wsb-l-cat" data-act="libcat" data-v="' + c.key + '" data-list="1" aria-expanded="' + on + '"><span>' + (on ? '\u25be ' : '\u25b8 ') + esc(c.name) + '</span><small>' + _n(F, es.length) + '</small></button>';
             if (on) h += '<div class="wsb-l-in">' + es.map(function (e) { return _entryHtml(e); }).join('') + '</div>';
         });
         return h;
@@ -414,11 +414,12 @@
 
     // ── painting, in blocks ────────────────────────────────────────────────────────────────────────────────
     var BLOCK = { quick: _quickHtml, where: _whereHtml, pane: _paneHtml, search: _searchHtml, list: _listBox };
+    function _paneCls(a, h) { return 'wsb-l-p' + (h ? '' : ' wsb-l-none') + (_active(a) ? '' : ' wsb-l-first'); }      // nothing to add to yet: the form comes first
     function _ready() { return !!(_S() && _L() && _L().userLib && G.WTS_schem_fmt); }
     function html(a) {
         if (!_ready()) return '<p class="wsb-hint">The library is not loaded.</p>';
         L0.cache = {};
-        return '<div class="wsb-lib">' + Object.keys(BLOCK).map(function (k) { var h = L0.cache[k] = BLOCK[k](a); return '<div data-b="' + k + '"' + (k === 'pane' ? ' class="wsb-l-p' + (h ? '' : ' wsb-l-none') + '"' : '') + '>' + h + '</div>'; }).join('') + '</div>';
+        return '<div class="wsb-lib">' + Object.keys(BLOCK).map(function (k) { var h = L0.cache[k] = BLOCK[k](a); return '<div data-b="' + k + '"' + (k === 'pane' ? ' class="' + _paneCls(a, h) + '"' : '') + '>' + h + '</div>'; }).join('') + '</div>';
     }
     // quiet: the texts of the fields changed by typing: the markup is remembered, the page is left as it is
     function _paint(a, only, quiet) {
@@ -430,10 +431,10 @@
             L0.cache[k] = h;
             if (quiet) return;
             if (k === 'search') { var q = box.querySelector('input'); if (q && q.value !== L0.q) q.value = L0.q; return; }
-            var ls = k === 'list' ? box.querySelector('.wsb-l-list') : null, top = ls ? ls.scrollTop : 0, sig = _focusOf(box);
+            var ls = box.querySelector('.wsb-l-list,.wsb-l-tpl'), top = ls ? ls.scrollTop : 0, sig = _focusOf(box);
             box.innerHTML = h;
-            if (k === 'pane') box.className = 'wsb-l-p' + (h ? '' : ' wsb-l-none');
-            if (top) { ls = box.querySelector('.wsb-l-list'); if (ls) ls.scrollTop = top; }
+            if (k === 'pane') box.className = _paneCls(a, h);
+            if (top) { ls = box.querySelector('.wsb-l-list,.wsb-l-tpl'); if (ls) ls.scrollTop = top; }
             _refocus(box, sig);
         });
         _ghost(a);
@@ -542,7 +543,6 @@
         var t = target(M1, s.id, a.sel(), e), r = S.op.insertRow(M1, s.id, t.i, it, { fmt: F });
         if (!r.ok) return _say(a, 'pipe', r.error.text);
         if (zv === '' && P && _fin(P.od_in)) { var id = r.sel[0], b = S.op.updateRow(r.M, s.id, id, { od_in: null, id_in: null, wt_ppf: null }, { fmt: F }); if (b.ok) r = { ok: true, M: b.M, sel: b.sel, notes: r.notes }; }
-        if (_same(M, r.M, s.id)) return _say(a, 'pipe', 'That changes nothing: with Keep depths on, more of the same pipe here is taken from the run itself. Set the length of the run or the bottom of the string, or turn Keep depths off.');
         _used(e); L0.note = null; delete L0.f.p_len;
         a.commit(r, 'Add ' + e.name + ' ' + targetText(M, s.id, t));
         return true;
@@ -620,7 +620,7 @@
         else if (name === 'libhere' || name === 'libend') { src = L0.pick ? _source(L0.pick.src) : null; if (src) _insert(a, src, name === 'libend'); }
         else if (name === 'libat') _at(a);
         else if (name === 'libpane') { L0.pane = (L0.pane === v && !L0.pick) ? '' : v; L0.pick = null; L0.ask = null; L0.note = null; _paint(a); if (L0.pane) _show(); }
-        else if (name === 'libcat') { var on = L0.cat === v && _isOpen() && !L0.q; L0.cat = on ? '' : v; if (!on) { L0.q = ''; L0.open = true; } L0.pick = null; _paint(a); if (!on) _catShow(v, el); }
+        else if (name === 'libcat') { var on = L0.cat === v && _isOpen() && !L0.q; L0.cat = on ? '' : v; if (!on) { L0.q = ''; L0.open = true; } L0.pick = null; if (!el.getAttribute('data-list')) L0.pane = ''; _paint(a); if (!on) _catShow(v, el); }
         else if (name === 'liball') { L0.open = !_isOpen(); L0.q = ''; _paint(a); }
         else if (name === 'libpipego') _pipeGo(a);
         else if (name === 'libstart') _start(a);
@@ -642,7 +642,7 @@
     function _catShow(v, el) {
         if (el && el.getAttribute('data-list')) return;
         var b = L0.root ? L0.root.querySelector('.wsb-l-cat[data-v="' + v + '"]') : null, ls = b ? b.closest('.wsb-l-list') : null;
-        if (b && ls && _fin(b.offsetTop)) ls.scrollTop = Math.max(0, b.offsetTop - ls.offsetTop - 4);
+        if (b && ls && _fin(b.offsetTop)) ls.scrollTop = Math.max(0, b.offsetTop - 4);
         if (_narrow() && b && typeof b.scrollIntoView === 'function') { try { b.scrollIntoView({ block: 'nearest' }); } catch (e) { /* a convenience */ } }
     }
     function _at(a) {
@@ -685,7 +685,7 @@
         var hit = a.mdAt(ev.clientX, ev.clientY), F = a.fmt, d = _doc(), c = d.getElementById('wsb_canvas'), box = d.getElementById('wsb_draw');
         D.at = hit && hit.sid ? { sid: hit.sid, md: _snap(F, hit.md) } : null;
         if (box && D.at) { var b = box.getBoundingClientRect(); if (ev.clientY > b.bottom - EDGE) box.scrollTop += 12; else if (ev.clientY < b.top + EDGE) box.scrollTop -= 12; }
-        if (D.at) { var s = _str(a.M(), D.at.sid); if (!(a.M().view && a.M().view.mode === 'true')) _ghostAt(ev.clientY - c.getBoundingClientRect().top, D.s.name + ' at ' + F.depth(D.at.md)); _chip(ev.clientX, ev.clientY, D.s.name + ' at ' + F.depth(D.at.md) + (s ? ' on ' + s.name : '')); }
+        if (D.at) { var s = _str(a.M(), D.at.sid); if (!(a.M().view && a.M().view.mode === 'true')) _ghostAt(ev.clientY - c.getBoundingClientRect().top, F.depth(D.at.md)); _chip(ev.clientX, ev.clientY, D.s.name + ' at ' + F.depth(D.at.md) + (s ? ' on ' + s.name : '')); }
         else { _clearGhost(); _chip(ev.clientX, ev.clientY, D.s.name + ': drop it on the well'); }
     }
     function _drop(a) {
@@ -714,7 +714,7 @@
             if (k === 'libfile') { _file(t, a); return; }
             L0.f[k] = String(t.value == null ? '' : t.value);
             if (t.tagName === 'SELECT') { if (k === 'p_kind') { delete L0.f.p_size; delete L0.f.p_jt; } if (k === 's_kind') delete L0.f.s_size; if (k === 'ln_kind') delete L0.f.ln_to; _paint(a, ['pane']); }
-            else _paint(a, ['pane'], k !== 't_bot');
+            else { if (k === 't_bot') L0.cache.pane = null; _paint(a, ['pane'], k !== 't_bot'); }
         });
         root.addEventListener('keydown', function (ev) {
             var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null;
@@ -727,7 +727,7 @@
             if (ev.key !== 'Enter' || !k || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') return;
             var go = { at: _at, p_len: _pipeGo, p_jt: _pipeGo, s_bot: _start, s_jt: _start, save_asm: function (x) { _save(x, 'asm'); }, save_tpl: function (x) { _save(x, 'tpl'); } }[k];
             if (go) { ev.preventDefault(); L0.f[k] = String(t.value || ''); go(a); }
-            else if (k === 't_bot') { ev.preventDefault(); L0.f[k] = String(t.value || ''); _paint(a, ['pane']); }
+            else if (k === 't_bot') { ev.preventDefault(); L0.f[k] = String(t.value || ''); L0.cache.pane = null; _paint(a, ['pane']); }
             else if (k === 'libq') {        // Enter adds the first item found (never a guess of a misspelt name)
                 ev.preventDefault();
                 var R = _L().search(L0.q, { detail: true }), s = _active(a), e = L0.q.trim() && (R.how === 'words') ? R.list.filter(function (x) { return _forString(x, s); })[0] : null;
@@ -751,15 +751,16 @@
     }
 
     var CSS = [
+        '#wsb_root .wsb-lib{display:flex;flex-direction:column}#wsb_root .wsb-l-first{order:-1}#wsb_root .wsb-lib .wsb-moveto,#wsb_root .wsb-rowp .wsb-moveto{align-items:flex-start}#wsb_root :is(.wsb-lib,.wsb-rowp) .wsb-moveto .wsb-btn{margin-top:18px;padding-top:9px;padding-bottom:9px}',
         '#wsb_root .wsb-l-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}',
         '#wsb_root .wsb-l-t{display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:10.5px;font-weight:600;line-height:1.15;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:7px;padding:4px 2px 5px;cursor:pointer;min-width:0;text-align:center}',
         '#wsb_root .wsb-l-t[data-drag],#wsb_root .wsb-l-e[data-drag]{cursor:grab}#wsb_root .wsb-l-t:hover,#wsb_root .wsb-l-e:hover{border-color:var(--border-light);background:var(--bg3)}#wsb_root .wsb-l-t[aria-expanded="true"]{border-color:var(--accent)}',
-        '#wsb_root .wsb-lib svg{display:block;flex:0 0 auto;pointer-events:none}',
+        '#wsb_root .wsb-l-t i{font-style:normal}#wsb_root .wsb-lib svg{display:block;flex:0 0 auto;pointer-events:none}',
         '#wsb_root .wsb-l-w{font-size:11.5px;line-height:1.35;color:var(--text2);margin:7px 0}',
-        '#wsb_root .wsb-l-p{border:1px solid var(--border-light);border-radius:8px;background:var(--bg1);padding:8px 9px;margin:0 0 8px}#wsb_root .wsb-l-none{display:none}',
+        '#wsb_root .wsb-l-p{border:1px solid var(--border-light);border-radius:8px;background:var(--bg1);padding:8px 9px;margin:0 0 8px;scroll-margin-top:130px}#wsb_root .wsb-l-tpl{max-height:min(62vh,600px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#wsb_root .wsb-l-none{display:none}',
         '#wsb_root .wsb-l-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;color:var(--text);margin-bottom:7px}',
         '#wsb_root .wsb-l-x,#wsb_root .wsb-l-m{font:inherit;font-size:15px;line-height:1;color:var(--text2);background:transparent;border:1px solid transparent;border-radius:6px;min-width:28px;min-height:28px;cursor:pointer}#wsb_root .wsb-l-x:hover,#wsb_root .wsb-l-m:hover{border-color:var(--border-light);color:var(--text)}',
-        '#wsb_root .wsb-l-2{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:end}#wsb_root .wsb-l-c{flex-direction:column;align-items:stretch;margin:0 0 6px}#wsb_root .wsb-l-c .wsb-btn{text-align:left}',
+        '#wsb_root .wsb-l-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start}#wsb_root .wsb-l-c{flex-direction:column;align-items:stretch;margin:0 0 6px}#wsb_root .wsb-l-c .wsb-btn{text-align:left}',
         '#wsb_root .wsb-l-n{font-size:11.5px;line-height:1.4;color:var(--text2);margin:5px 0}#wsb_root .wsb-l-n.wsb-f-err{color:var(--red)}',
         '#wsb_root .wsb-l-s{margin-bottom:6px}#wsb_root .wsb-l-all{font:inherit;font-size:11.5px;font-weight:600;color:var(--blue);background:none;border:0;padding:5px 0;cursor:pointer}',
         '#wsb_root .wsb-l-list{max-height:min(56vh,560px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative}',
@@ -775,7 +776,7 @@
         '.wsb-l-chip{position:absolute;z-index:60;pointer-events:none;background:#f2a93b;color:#0d1117;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:5px;white-space:nowrap}',
         // touch and narrow: larger targets; the list gets no box of its own, the page scrolls
         '@media (pointer:coarse){#wsb_root .wsb-l-e,#wsb_root .wsb-l-cat{min-height:44px}#wsb_root .wsb-l-x,#wsb_root .wsb-l-m{min-width:44px;min-height:44px}#wsb_root .wsb-l-all{min-height:40px}#wsb_root .wsb-lib .wsb-btn{min-height:40px}}',
-        '@media (max-width:760px){#wsb_root .wsb-l-q{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#wsb_root .wsb-l-t{font-size:9.5px}#wsb_root .wsb-l-t svg{width:24px;height:27px}#wsb_root .wsb-lib .wsb-in{font-size:16px}}'
+        '@media (max-width:760px){#wsb_root .wsb-l-q{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#wsb_root .wsb-l-t{font-size:9.5px;overflow:hidden}#wsb_root .wsb-l-t i{display:none}#wsb_root .wsb-l-t svg{width:24px;height:27px}#wsb_root .wsb-lib .wsb-in{font-size:16px}}'
     ].join('\n');
     function _css() {
         var d = _doc();
