@@ -860,10 +860,10 @@
         _tpl('screens', 'Stand-alone screens', 'Packer above three screen joints and a bull plug', 'completion', 'tubing', 'tubing',
             function () { return [_T('thanger'), _T('pup'), _P({ to: [500, 150] }), _T('sssv', { tag: 'sv' }), _P({ rest: 1 }), _T('nipple'), _P({ jts: 1 }), _T('packer'), _P({ jts: 1 }),
                                   _T('screen'), _T('screen'), _T('screen'), _T('bullplug')]; }, { lines: HYD_SV }),
-        _tpl('twozone', 'Two zones, interval control valves', 'A gauge, a packer and a valve for each zone, the lower zone isolated by a second packer', 'completion', 'tubing', 'tubing',
+        _tpl('twozone', 'Two zones, interval control valves', 'A gauge, a packer and a valve for each zone, the lower zone isolated by a second packer and the tail closed, so each zone flows through its valve', 'completion', 'tubing', 'tubing',
             function (c) { var z = _fin(c.o.zone_ft) && c.o.zone_ft > 0 ? c.o.zone_ft : c.u([300, 90]);
                 return [_T('thanger'), _T('pup'), _P({ to: [500, 150] }), _T('sssv', { tag: 'sv' }), _P({ rest: 1 }), _T('gauge', { tag: 'pdg' }), _P({ jts: 1 }), _T('packer', { pen: '2' }), _P({ jts: 1 }),
-                        _T('icv', { tag: 'icvU' }), _P({ len: [z, z * FT] }), _T('retpkr', { pen: '1' }), _P({ jts: 1 }), _T('icv', { tag: 'icvL' }), _P({ jts: 1 }), _T('nogo'), _T('guide')]; },
+                        _T('icv', { tag: 'icvU' }), _P({ len: [z, z * FT] }), _T('retpkr', { pen: '1' }), _P({ jts: 1 }), _T('icv', { tag: 'icvL' }), _P({ jts: 1 }), _T('nogo'), _T('bullplug')]; },
             { lines: [{ kind: 'hyd', at: 'sv', name: 'Control line', side: 'L', ch: 1 }, { kind: 'elec', at: 'pdg', name: 'Gauge cable', side: 'L', ch: 2 },
                       { kind: 'hyd', at: 'icvU', name: 'Upper valve line', side: 'R', ch: 1 }, { kind: 'hyd', at: 'icvL', name: 'Lower valve line', side: 'R', ch: 2 }] }),
         _tpl('dual', 'Dual completion, long string', 'Dual packer, blast joints across the upper zone and a packer between the zones', 'completion', 'long', 'tubing',
@@ -872,7 +872,7 @@
             { lines: HYD_SV, pair: 'dualshort', needs: { dual: true }, note: 'Put the blast joints across the upper perforations.' }),
         _tpl('dualshort', 'Dual completion, short string', 'A short string that lands in the dual packer of the long string', 'completion', 'short', 'tubing',
             function () { return [_T('thanger'), _T('pup'), _P({ to: [540, 165] }), _T('sssv', { tag: 'sv' }), _P({ rest: 1 }), _T('nipple'), _P({ jts: 1 }), _T('latch')]; },
-            { lines: HYD_SV, pair: 'dual', needs: { dual: true }, note: 'Lands in the dual packer: its bottom is the top of that packer.' }),
+            { lines: HYD_SV, pair: 'dual', needs: { dual: true }, note: 'Lands in the dual packer: the latch at its bottom goes into the top of that packer.' }),
         _tpl('injector', 'Water injector', 'Injection valve, expansion joint above the packer and a nipple tail', 'completion', 'tubing', 'tubing',
             function () { return [_T('thanger'), _T('pup'), _P({ to: [300, 90] }), _T('injv'), _P({ rest: 1 }), _T('expjoint'), _P({ jts: 1 }), _T('packer'), _P({ jts: 1 }), _T('nogo'), _T('guide')]; }),
         _tpl('velocity', 'Velocity string', 'A small string hung inside the production tubing to lift liquid from a gas well', 'lift', 'tubing', 'ct',
@@ -1138,13 +1138,13 @@
         casing: [
             { kind: 'conductor', name: 'Conductor', type: 'casing', od: 20, wt: 94, grade: 'K55', jt: 12, shoe: 50, hole: 26, toc: 0 },
             { kind: 'surface', name: 'Surface casing', type: 'casing', od: 13.375, wt: 68, grade: 'L80', jt: 12, shoe: 800, hole: 17.5, toc: 0 },
-            { kind: 'production', name: 'Production casing', type: 'casing', od: 9.625, wt: 47, grade: 'L80', jt: 12, shoe: 2900, hole: 12.25, toc: 650, float: true },
+            { kind: 'production', name: 'Production casing', type: 'casing', od: 9.625, wt: 47, grade: 'L80', jt: 12, shoe: 2900, hole: 12.25, toc: 650 },
             { kind: 'liner', name: 'Liner', type: 'liner', od: 7, wt: 29, grade: 'L80', jt: 12, top: 2800, shoe: 3600, hole: 8.5, toc: 2800, float: true }
         ],
         inner: [{ kind: 'tubing', name: 'Tubing', type: 'tubing', od: 4.5, wt: 12.75, grade: 'L80', jt: 9.5, bottom: 3480,
             items: [['thanger', 0], ['pup', '+'], ['flowcpl', '^'], ['sssv', 250, CTL()], ['flowcpl', '+'], ['sleeve', 3380], ['nipple', 3400], ['locator', '^'], ['permpkr', 3450],
                     ['sbe', '+'], ['nogo', 3470], ['guide', 'end']] }],
-        perfs: [[3500, 3540, 'Reservoir sand']], plugs: [['pbtd', 3570, 'PBTD']],
+        perfs: [[3500, 3540, 'Zone 1']], plugs: [['pbtd', 3570, 'PBTD']],
         forms: [['Upper claystone', 2700, 'clay'], ['Reservoir sand', 3490, 'sand'], ['Basal shale', 3550, 'shale']], marks: [['Liner top', 2800]] };
     // D-4 is deviated: the survey (md m, inclination, azimuth) is carried with the sample; ctx() reads TVD through WTS_wellbore.surveyMC
     var SURVEY_D = [[0, 0, 0], [500, 0, 0], [800, 12, 40], [1200, 28, 45], [1600, 42, 48], [2000, 48, 50], [2600, 48, 50], [3000, 52, 52], [3400, 55, 52], [3600, 55, 52]];
@@ -1152,12 +1152,12 @@
         casing: [
             { kind: 'conductor', name: 'Conductor', type: 'casing', od: 20, wt: 94, grade: 'K55', jt: 12, shoe: 60, hole: 26, toc: 0 },
             { kind: 'surface', name: 'Surface casing', type: 'casing', od: 13.375, wt: 54.5, grade: 'J55', jt: 12, shoe: 900, hole: 17.5, toc: 0 },
-            { kind: 'production', name: 'Production casing', type: 'casing', od: 9.625, wt: 47, grade: 'L80', jt: 12, shoe: 3000, hole: 12.25, toc: 2000, float: true },
+            { kind: 'production', name: 'Production casing', type: 'casing', od: 9.625, wt: 47, grade: 'L80', jt: 12, shoe: 3000, hole: 12.25, toc: 2000 },
             { kind: 'liner', name: 'Liner', type: 'liner', od: 7, wt: 29, grade: 'L80', jt: 12, top: 2900, shoe: 3600, hole: 8.5, toc: 2900, float: true }
         ],
         inner: [{ kind: 'tubing', name: 'Tubing', type: 'tubing', od: 4.5, wt: 12.75, grade: 'L80', jt: 9.5, bottom: 3390,
             items: [['thanger', 0], ['pup', '+'], ['sssv', 300, CTL('L', 1)], ['gauge', 3050, { line: { kind: 'elec', name: 'Gauge cable', side: 'L', ch: 2 } }], ['packer', 3100, { pen: '2' }],
-                    ['icv', 3150, CTL('R', 1, 'Upper valve line')], ['retpkr', 3300, { pen: '1' }], ['icv', 3350, CTL('R', 2, 'Lower valve line')], ['nogo', 3380], ['guide', 'end']] }],
+                    ['icv', 3150, CTL('R', 1, 'Upper valve line')], ['retpkr', 3300, { pen: '1' }], ['icv', 3350, CTL('R', 2, 'Lower valve line')], ['nogo', 3380], ['bullplug', 'end']] }],
         perfs: [[3200, 3240, 'Upper zone'], [3420, 3470, 'Lower zone']], plugs: [['pbtd', 3560, 'PBTD']],
         forms: [['Upper sand', 3180, 'sand'], ['Middle shale', 3260, 'shale'], ['Lower sand', 3400, 'sand']], marks: [['Kick-off point', 500], ['Liner top', 2900]] };
     var SPEC_E = { name: 'Example well E-5', units: 'ft', elev: 310, gl: 290, surface: 'tree', notes: [NOTE_EX],
@@ -1184,7 +1184,7 @@
         inner: [{ kind: 'tubing', name: 'Tubing', type: 'tubing', od: 3.5, wt: 9.3, grade: 'L80', jt: 9.5, bottom: 'last',
             items: [['thanger', 0], ['pup', '+'], ['checkv', 1480], ['espump', 1500], ['espgas', '+'], ['espseal', '+'], ['espmotor', '+', { line: { kind: 'elec', name: 'Power cable', side: 'R', ch: 1 } }],
                     ['espsensor', '+']] }],
-        perfs: [[1650, 1680, 'Producing sand']], plugs: [['pbtd', 1850, 'PBTD']],
+        perfs: [[1650, 1680, 'Zone 1']], plugs: [['pbtd', 1850, 'PBTD']],
         forms: [['Producing sand', 1640, 'sand'], ['Basal shale', 1700, 'shale']] };
     var SPEC_G = { name: 'Example well G-7', units: 'ft', elev: 420, gl: 402, surface: 'tree', notes: [NOTE_EX, 'Mandrel depths are illustrative, not a gas-lift design.'],
         casing: [
@@ -1193,9 +1193,9 @@
             { kind: 'production', name: 'Production casing', type: 'casing', od: 9.625, wt: 47, grade: 'L80', jt: 40, shoe: 9500, hole: 12.25, toc: 6000, float: true }
         ],
         inner: [{ kind: 'tubing', name: 'Tubing', type: 'tubing', od: 3.5, wt: 9.3, grade: 'L80', jt: 31, bottom: 8880,
-            items: [['thanger', 0], ['pup', '+'], ['sssv', 500, CTL()], ['spm', 2200, { state: 'dummy' }], ['spm', 3700, { state: 'live' }], ['spm', 5000, { state: 'live' }], ['spm', 6100, { state: 'live' }],
-                    ['spm', 7000, { state: 'live' }], ['spm', 7800, { state: 'live' }], ['spm', 8500, { state: 'live', note: 'Operating valve' }], ['packer', 8800], ['nipple', 8840], ['guide', 'end']] }],
-        perfs: [[9200, 9260, 'Producing sand']], plugs: [['pbtd', 9450, 'PBTD']],
+            items: [['thanger', 0], ['pup', '+'], ['sssv', 500, CTL()], ['spm', 2200, { state: 'live' }], ['spm', 3700, { state: 'live' }], ['spm', 5000, { state: 'live' }], ['spm', 6100, { state: 'live' }],
+                    ['spm', 7000, { state: 'live' }], ['spm', 7800, { state: 'live', note: 'Operating valve' }], ['spm', 8500, { state: 'dummy', note: 'Spare mandrel below the operating valve' }], ['packer', 8800], ['nipple', 8840], ['guide', 'end']] }],
+        perfs: [[9200, 9260, 'Zone 1']], plugs: [['pbtd', 9450, 'PBTD']],
         forms: [['Cap shale', 9100, 'shale'], ['Producing sand', 9180, 'sand']] };
     var SPEC_H = { name: 'Example well H-8', units: 'ft', elev: 120, water: 250, offshore: true, surface: 'flowhead',
         notes: [NOTE_EX, 'Drill-stem test: the gun length is the planned interval; the other tool lengths marked \u2248 are placeholders.'],

@@ -152,10 +152,20 @@ module.exports = [
       assert.strictEqual(out[sh.id].slice(-1)[0].r.kind, 'latch', 'the short string ends in its latch');
       assert.strictEqual(top(lg.id, 'blast').length, 4); const p1 = E5.perfs[0]; assert.ok(top(lg.id, 'blast')[0] <= p1.top_ft && top(lg.id, 'blast')[3] + 30 >= p1.bot_ft, 'blast joints across the upper perforations');
       assert.strictEqual(E5.lines.length, 2); assert.notStrictEqual(E5.lines[0].side, E5.lines[1].side, 'the two control lines on either side');
-      // gas lift: mandrels shallow to deep, the top one a dummy, the rest live; the operating valve noted
+      // gas lift: mandrels shallow to deep, live down to the operating valve, the deepest a dummy kept for later
       const G7 = plain(L.SAMPLES.g7.build()), spm = G7.strings.filter((s) => s.role === 'tubing')[0].rows.filter((r) => r.kind === 'spm');
-      assert.deepStrictEqual(spm.map((r) => r.state), ['dummy', 'live', 'live', 'live', 'live', 'live', 'live']); assert.ok(/Operating/.test(spm[6].note));
+      assert.deepStrictEqual(spm.map((r) => r.state), ['live', 'live', 'live', 'live', 'live', 'live', 'dummy']); assert.ok(/Operating/.test(spm[5].note) && /Spare/.test(spm[6].note));
       assert.ok(G7.doc.notes.some((n) => /illustrative/.test(n)), 'the mandrel spacing is said to be illustrative');
+      // in every sample: a float shoe only in the string with the deepest shoe (a shoe track above a liner is drilled out), perforations
+      // named apart from the formations, and a two-zone string closed below its lower valve
+      Object.keys(L.SAMPLES).filter((k) => k !== 'a1').forEach((k) => {
+        const M = plain(L.SAMPLES[k].build()), D = plain(S.depths(M)), cs = M.strings.filter((s) => s.role === 'casing');
+        const deep = Math.max(...cs.map((s) => D.byString[s.id].bot));
+        cs.forEach((s) => { if (s.rows.some((r) => r.kind === 'shoe')) assert.strictEqual(D.byString[s.id].bot, deep, k + ' ' + s.name + ': float shoe only in the deepest string'); });
+        const fn = new Set(M.forms.map((f) => f.name.toLowerCase())); M.perfs.forEach((p) => assert.ok(!fn.has(p.name.toLowerCase()), k + ': perforation "' + p.name + '" named apart from its formation'));
+      });
+      const D4 = plain(L.SAMPLES.d4.build()), dk = D4.strings.filter((s) => s.role === 'tubing')[0].rows.map((r) => r.kind);
+      assert.ok(dk.lastIndexOf('icv') < dk.length - 1 && dk[dk.length - 1] === 'bullplug', 'd4: the tail below the lower valve is closed');
       // the pump: check valve above the pump, then intake, seal and motor, the cable to the motor, the sensor last
       const F6 = plain(L.SAMPLES.f6.build()), fk = F6.strings.filter((s) => s.role === 'tubing')[0].rows.map((r) => r.kind).filter((x) => !isPipe(L, x));
       assert.deepStrictEqual(fk, ['thanger', 'pup', 'checkv', 'espump', 'espgas', 'espseal', 'espmotor', 'espsensor']);

@@ -141,7 +141,7 @@ module.exports = [
       assert.ok(p.notes.some((n) => /illustrative/.test(n)), 'the spacing is said to be illustrative (D8)');
       // two zones: the zone length between the upper valve and the lower packer
       p = plain(T.twozone.plan(null, null, { bottom_ft: 9000, zone_ft: 200 })); const ku = kinds(p), iu = ku.indexOf('icv');
-      assert.strictEqual(p.rows[iu + 1].len_ft, 200); assert.strictEqual(ku[iu + 2], 'retpkr'); assert.deepStrictEqual(p.lines.map((l) => l.kind), ['hyd', 'elec', 'hyd', 'hyd']);
+      assert.strictEqual(p.rows[iu + 1].len_ft, 200); assert.strictEqual(ku[iu + 2], 'retpkr'); assert.strictEqual(ku[ku.length - 1], 'bullplug', 'the tail is closed below the lower valve'); assert.deepStrictEqual(p.lines.map((l) => l.kind), ['hyd', 'elec', 'hyd', 'hyd']);
       assert.strictEqual(plain(T.twozone.plan(null, null, { bottom_ft: 2750 / FT, metric: true })).rows[iu + 1].len_ft, 90 / FT, 'Metric default: 90 m');
       // guns: the planned interval of the well (else the deepest), the gun length from it, the bull plug below
       const W = plain(S.blank()); W.perfs.push({ id: 'p1', top_ft: 9100, bot_ft: 9140, spf: null, phase: null, status: 'open', name: '' }, { id: 'p2', top_ft: 9000, bot_ft: 9060, spf: null, phase: null, status: 'planned', name: '' });
