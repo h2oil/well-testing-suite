@@ -484,10 +484,13 @@ module.exports = [
       assert.deepStrictEqual(plain(op.setDoc(M, { title: 'Example well A-1', by: 'AB', notes: ['one', '', 'two'] }).M).doc, { title: 'Example well A-1', no: '', by: 'AB', chk: '', app: '', status: '', notes: ['one', 'two'] });
       assert.strictEqual(op.setDoc(M, { notes: 'text' }).error.code, 'BAD_KIND');
       // (schem-3, 2026-12-21: plan v2 view keys keep / numbers / tvd)
-      assert.deepStrictEqual(plain(op.setView(M, { labels: 'all', line2: 'size', shoes: false, theme: 'paper' }).M).view, { labels: 'all', line2: 'size', shoes: false, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'paper', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true });
+      assert.deepStrictEqual(plain(op.setView(M, { labels: 'all', line2: 'size', shoes: false, theme: 'paper' }).M).view, { labels: 'all', line2: 'size', shoes: false, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'paper', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true, exag: null });
       assert.strictEqual(op.setView(M, { scale: 'huge' }).error.code, 'BAD_KIND'); assert.strictEqual(op.setView(M, { keep: 'no' }).error.code, 'BAD_KIND', 'a switch is on or off');
       assert.strictEqual(plain(op.setView(M, { keep: false }).M).view.keep, false, 'Keep depths off (tally mode)');
-      assert.deepStrictEqual(plain(op.setSheet(M, { paper: 'A3', land: true, parts: { rock: false } }).M).sheet, { paper: 'A3', land: true, parts: { rows: true, casing: true, lines: true, rock: false, notes: true, checks: true } });
+      assert.deepStrictEqual(plain(op.setSheet(M, { paper: 'A3', land: true, parts: { rock: false } }).M).sheet, { paper: 'A3', land: true, parts: { rows: true, casing: true, lines: true, rock: false, notes: true, checks: true }, views: '', survey: true });
+      // schem-6: the diameter factor, the drawing on the sheet, the survey table; a wrong value is refused with nothing changed
+      assert.strictEqual(plain(op.setView(M, { exag: 50 }).M).view.exag, 50); assert.strictEqual(op.setView(M, { exag: -2 }).error.code, 'BAD_KIND'); assert.strictEqual(plain(op.setView(op.setView(M, { exag: 50 }).M, { exag: null }).M).view.exag, null);
+      assert.deepStrictEqual([plain(op.setSheet(M, { views: 'both', survey: false }).M).sheet.views, plain(op.setSheet(M, { views: 'both', survey: false }).M).sheet.survey, op.setSheet(M, { views: 'plan' }).error.code], ['both', false, 'BAD_KIND']);
       assert.strictEqual(op.setSheet(M, { paper: 'A9' }).error.code, 'BAD_KIND');
       [op.setRef, op.setDoc, op.setView, op.setSheet, op.setOpenHole, op.addPerf, op.addString].forEach((f) => assert.strictEqual(f(null, {}).error.code, 'BAD_KIND', 'no model'));
     },

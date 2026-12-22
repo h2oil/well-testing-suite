@@ -115,9 +115,14 @@
 //        and 'vertical' (no direction). ctxOf(M) → L1.ctxOf, the ctx every engine takes. A catalogue entry's own end ('top' | 'bot' | absent) wins
 //        over the symbol info for end items (kindInfo.end / endItem). FEATURES.velocityTemplate false: applyTemplate refuses a template whose
 //        feature flag is not true (BAD_KIND) and WTS_schem_lib.templateKeys() leaves it out.
+// Added at the wave-2 merge (integration, 2026-12-22; schem-6, plan section 17.5):
+//   D-ab view.exag: the diameter factor of the True view, null (automatic) or a number above 0 and up to 1,000. sheet.views: '' (the drawing sheet and
+//        the report follow view.mode) or 'simple' | 'true' | 'both'; sheet.survey (default true) prints the survey table. A record without these
+//        keys reads with the defaults and no repair is reported (D-t). Row field maker (text, 80 characters). applyFix(M, check, {fmt}) hands the
+//        number format to the operation of the fix. API_W2: the namespaces of the wave-2 engines; EXT_W2: the modules of WTS_schem_ext.
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'schem-5',
+  VERSION: 'schem-6',
 
   // ── codes (plan sections 4.2, 8, 14 and 17) ──
   CODES: {
@@ -133,7 +138,7 @@ module.exports = Object.freeze({
   // store (plan D3 / D4; D-i above): one well-scoped key, one writer, one event on document
   STORE: { KEY: 'wts_schematic', CAP_BYTES: 400000, EVENT: 'wts:schematic-changed', errors: ['TOO_BIG', 'LOCKED', 'STORAGE'] },
   CONST: { VERSION: '1.0.0', CAP_BYTES: 400000, EPS: 1e-6 },
-  FEATURES: ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'],   // WTS_schem.FEATURES keys, all booleans, all false at wave 0
+  FEATURES: ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'],   // WTS_schem.FEATURES keys, all booleans; the module files switch on what is built (wave 2: sheet, shop, pictures, qr, fullscreen)
 
   // ── the frozen symbol list (order matters) ──
   SYMBOL_KEYS: ['pipe', 'pup', 'coupling', 'xover', 'blast', 'flowcpl', 'perfpup', 'slotted', 'guide', 'bullplug', 'shoe', 'collar', 'generic', 'packer',
@@ -182,6 +187,15 @@ module.exports = Object.freeze({
       fn: { w0: ['api', 'state', 'model', 'load', 'run', 'commit', 'select', 'view', 'undo', 'redo'], w1: ['dropAt'] },
       val: { w0: { test: 'object' }, w1: {} } }
   },
+  // the engines of wave 2 (functions of each namespace the page modules and other files may call), and the modules with their slots
+  API_W2: {
+    WTS_schem_sheet: { file: '49-calc-schem-sheet.js', fn: ['build', 'print', 'raster', 'changes'] },
+    WTS_schem_io: { file: '49-calc-schem-io.js', fn: ['pdf', 'toFile', 'fromFile', 'book', 'workbook', 'csv', 'fileName', 'save', 'copyPicture'] },
+    WTS_schem_shop: { file: '49-calc-schem-shop.js', fn: ['list', 'get', 'create', 'copy', 'remove', 'update', 'steps', 'release', 'revise', 'verify', 'insert', 'differs', 'resync', 'fromRows', 'sheet', 'book'] },
+    WTS_qr: { file: '40-calc-schem-qr.js', fn: ['encode', 'capacity', 'svg', 'path'] }
+  },
+  EXT_W2: { lib: 'rail', row: 'side', rowmenu: 'menu:row', asmsave: 'dialog', tally: 'view:tally', tallypaste: 'dialog', well: 'dialog', wellmenu: 'menu:well', start: 'dialog', startmenu: 'menu:file',
+    sheet: 'view:sheet', sheetfile: 'menu:file', shop: 'view:assemblies', checks: 'side', steps: 'side', addstring: 'dialog' },
   // the keys of the object WTS_schem_page.api() hands to every WTS_schem_ext module (plan section 9). The ext host is part of the wave-0
   // shell, so every key is wave 0; the page lane owns and tests the object (schem-shapes.test.js does not build a page).
   EXT_API: { w0: ['M', 'ctx', 'fmt', 'lib', 'sid', 'setSid', 'sel', 'select', 'view', 'setView', 'commit', 'preview', 'clearPreview', 'run', 'flash', 'open', 'close',
@@ -205,7 +219,7 @@ module.exports = Object.freeze({
     pipe: ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'],                            // every key always present; numbers null and texts '' when blank
     rowAlways: ['id', 'kind', 'name', 'len_ft'],
     rowOptional: ['od_in', 'id_in', 'jt_ft', 'count', 'lens_ft', 'wt_ppf', 'grade', 'conn', 'topEnd', 'botEnd', 'rating_psi', 'sealBore_in', 'material', 'equip',
-      'partNo', 'serial', 'pen', 'opts', 'state', 'label', 'note', 'grp', 'barrier', 'lenNom'],      // each omitted when empty
+      'partNo', 'serial', 'maker', 'pen', 'opts', 'state', 'label', 'note', 'grp', 'barrier', 'lenNom'],      // each omitted when empty
     openHole: ['dia_in', 'td_ft'],
     surface: ['kind', 'size', 'rating_psi', 'note'],                                                 // M.surface is null or this object (plan v2, D-t)
     survey: ['rows', 'source'], surveyRow: ['md_ft', 'inc_deg', 'azi_deg'],                                     // M.survey is null or this object (D-y); azi_deg null when blank
@@ -215,9 +229,9 @@ module.exports = Object.freeze({
     mark: ['id', 'name', 'md_ft'],
     line: ['id', 'kind', 'name', 'sid', 'toRow', 'side', 'clamp', 'ch'],
     doc: ['title', 'no', 'by', 'chk', 'app', 'status', 'notes'],
-    sheet: ['paper', 'land', 'parts'],
+    sheet: ['paper', 'land', 'parts', 'views', 'survey'],
     sheetParts: ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'],
-    view: ['labels', 'line2', 'shoes', 'marks', 'rock', 'scale', 'barriers', 'theme', 'keep', 'numbers', 'tvd', 'mode', 'planInset'],
+    view: ['labels', 'line2', 'shoes', 'marks', 'rock', 'scale', 'barriers', 'theme', 'keep', 'numbers', 'tvd', 'mode', 'planInset', 'exag'],
     idPrefix: { string: 's', row: 'r', perf: 'p', plug: 'k', form: 'f', mark: 'm', line: 'l', group: 'g', asm: 'a' },
     enums: {
       datum: ['RKB', 'KB', 'DF', 'GL', 'MSL'], role: ['casing', 'tubing'],
@@ -231,8 +245,8 @@ module.exports = Object.freeze({
     defaults: {
       ref: { datum: 'RKB', name: '', elev_ft: null, gl_ft: null, water_ft: null, offshore: false },
       doc: { title: '', no: '', by: '', chk: '', app: '', status: '', notes: [] },
-      sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true },
+      sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true }, views: '', survey: true },
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true, exag: null },
       surface: null, survey: null, asmNext: 1
     },
     // catalogue entry (plan section 5): every entry carries entry, an entry may carry entryOptional (wave 1: lane L2 adds abbr to all)
@@ -308,8 +322,8 @@ module.exports = Object.freeze({
       marks: [{ id: 'm26', name: 'Liner top', md_ft: 7700 }],
       lines: [{ id: 'l27', kind: 'hyd', name: 'Control line', sid: 's5', toRow: 'r13', side: 'L', clamp: 'cross', ch: 1 }],
       doc: { title: 'Example well A-1', no: '', by: '', chk: '', app: '', status: '', notes: [] },
-      sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true },
+      sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true }, views: '', survey: true },
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true, exag: null },
       revs: [], asm: [], asmNext: 1, ignore: []
     },
     wellB: {   // authored on round metres: every depth and length is <metres> / 0.3048
@@ -350,8 +364,8 @@ module.exports = Object.freeze({
       marks: [{ id: 'm25', name: 'Liner top', md_ft: 2500 / 0.3048 }],
       lines: [{ id: 'l26', kind: 'hyd', name: 'Control line', sid: 's5', toRow: 'r12', side: 'L', clamp: 'cross', ch: 1 }],
       doc: { title: 'Example well B-2', no: '', by: '', chk: '', app: '', status: '', notes: [] },
-      sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } },
-      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true },
+      sheet: { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true }, views: '', survey: true },
+      view: { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true, exag: null },
       revs: [], asm: [], asmNext: 1, ignore: []
     }
   },

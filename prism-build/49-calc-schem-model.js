@@ -94,14 +94,14 @@
     var PERF_STATUS = ['open', 'squeezed', 'planned'], PLUG_KINDS = ['bridge', 'cement', 'retainer', 'sand', 'pbtd', 'fish'];
     var OP_ERRORS = ['OUT_ABOVE', 'NO_PIPE', 'NO_STRING', 'NO_ROW', 'WOULD_CUT', 'BAD_DEPTH', 'BAD_LEN', 'BAD_KIND', 'BAD_ORDER', 'OVERLAP', 'TOO_BIG', 'LOCKED', 'STORAGE'];
     var LINE_KINDS = ['hyd', 'elec', 'fibre', 'chem'], LINE_SIDE = ['L', 'R'], LINE_CLAMP = ['cross', 'mid', 'both', 'none'];
-    var PAPERS = ['A4', 'A3', 'Letter', 'Tabloid'], LABELS = ['tools', 'all', 'off'], LINE2 = ['md', 'size', 'tvd', 'len', 'rating', 'none'];
+    var SHEET_VIEWS = ['simple', 'true', 'both'], PAPERS = ['A4', 'A3', 'Letter', 'Tabloid'], LABELS = ['tools', 'all', 'off'], LINE2 = ['md', 'size', 'tvd', 'len', 'rating', 'none'];
     var SCALES = ['fit', 'true'], THEMES = ['auto', 'dark', 'paper'], SHEET_PARTS = ['rows', 'casing', 'lines', 'rock', 'notes', 'checks'];
     var VIEW_BOOL = ['shoes', 'marks', 'rock', 'barriers', 'keep', 'numbers', 'tvd', 'planInset'], MODES = ['simple', 'true'], SURVEY_SRC = ['typed', 'pasted', 'wellperf'], SURFACE_KINDS = ['tree', 'flowhead', 'bop', 'subsea'];
     var REV_STATUS = ['Draft', 'For review', 'Approved', 'As built'];       // plan section 14 (L1): the statuses of an issued revision
     var SPEC_KEYS = ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'];      // a pipe run's spec (plan v2 rule 8 and rule 2)
     var KIND_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/, ID_RE = /^[a-z][0-9]{1,9}$/, FIELD_RE = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
     var ROW_NUM = ['od_in', 'id_in', 'jt_ft', 'wt_ppf', 'rating_psi', 'sealBore_in'];
-    var ROW_TEXT = ['grade', 'conn', 'topEnd', 'botEnd', 'material', 'equip', 'partNo', 'serial', 'pen', 'state', 'label', 'grp'];
+    var ROW_TEXT = ['grade', 'conn', 'topEnd', 'botEnd', 'material', 'equip', 'partNo', 'serial', 'maker', 'pen', 'state', 'label', 'grp'];
     // the row fields this version knows (a set for the unknown-field pass of _cleanRow) and text that needs no tidying (speed only)
     var ROW_KNOWN = Object.create(null), SAFE_TEXT = /^[^\u0000-\u001f\u007f]*$/;
     ['id', 'kind', 'name', 'len_ft', 'note', 'barrier', 'lenNom', 'opts', 'lens_ft', 'count'].concat(ROW_NUM, ROW_TEXT).forEach(function (k) { ROW_KNOWN[k] = 1; });
@@ -113,7 +113,7 @@
     function _own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
     function _in(list, v) { return list.indexOf(v) !== -1; }
-    function _text(v, max) { return (typeof v === 'string' || typeof v === 'number') ? String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max || 80) : ''; }
+    function _text(v, max) { var t = (typeof v === 'string' || typeof v === 'number') ? String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max || 80) : ''; return /[\ud800-\udbff]$/.test(t) ? t.slice(0, -1) : t; }      // a cut never leaves half of a surrogate pair
     function _pos(v) { return (_fin(v) && v > 0) ? v : null; }
     function _nonNeg(v) { return (_fin(v) && v >= 0) ? v : null; }
     function clone(M) { return M === undefined ? undefined : JSON.parse(JSON.stringify(M)); }
@@ -135,8 +135,8 @@
     // ── model ──────────────────────────────────────────────────────────────────────────────────────────────
     function _defRef() { return { datum: 'RKB', name: '', elev_ft: null, gl_ft: null, water_ft: null, offshore: false }; }
     function _defDoc() { return { title: '', no: '', by: '', chk: '', app: '', status: '', notes: [] }; }
-    function _defSheet() { return { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true } }; }
-    function _defView() { return { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true }; }
+    function _defSheet() { return { paper: 'A4', land: false, parts: { rows: true, casing: true, lines: true, rock: true, notes: true, checks: true }, views: '', survey: true }; }
+    function _defView() { return { labels: 'tools', line2: 'md', shoes: true, marks: true, rock: true, scale: 'fit', barriers: false, theme: 'auto', keep: true, numbers: true, tvd: false, mode: 'simple', planInset: true, exag: null }; }
     function _empty() {
         return { v: 1, next: 1, ref: _defRef(), strings: [], openHole: null, surface: null, survey: null, perfs: [], plugs: [], forms: [], marks: [], lines: [],
                  doc: _defDoc(), sheet: _defSheet(), view: _defView(), revs: [], asm: [], asmNext: 1, ignore: [] };
@@ -205,6 +205,9 @@
         if (!_block(x, 'The sheet settings', fix, Object.keys(d))) return d;
         if (_in(PAPERS, x.paper)) d.paper = x.paper; else if (!_blank(x.paper)) fix('BAD_KIND', 'Unknown paper size: A4 is used.');
         d.land = _bool(x.land, false, 'The landscape switch', fix);
+        // the drawing on the sheet and in the report: '' follows the view the model is in
+        if (_in(SHEET_VIEWS, x.views)) d.views = x.views; else if (!_blank(x.views)) fix('BAD_KIND', 'Unknown drawing choice for the sheet: it follows the view.');
+        d.survey = _bool(x.survey, true, 'The survey table switch', fix);
         if (_block(x.parts, 'The sheet part switches', fix, SHEET_PARTS)) SHEET_PARTS.forEach(function (k) { d.parts[k] = _bool(x.parts[k], true, 'The sheet part switch "' + k + '"', fix); });
         return d;
     }
@@ -216,6 +219,8 @@
         });
         // a missing switch takes its default without a word (a record written before plan v2 has no keep / numbers / tvd; D-t)
         VIEW_BOOL.forEach(function (k) { if (typeof x[k] === 'boolean') d[k] = x[k]; else if (x[k] != null) fix('BAD_KIND', 'The view switch "' + k + '" was not on or off: the default is used.'); });
+        // the diameter factor of the True view: null = automatic
+        if (_fin(x.exag) && x.exag > 0 && x.exag <= 1000) d.exag = x.exag; else if (!_blank(x.exag)) fix('BAD_KIND', 'The diameter factor was not a number above 0 and up to 1,000: it is set automatically.');
         return d;
     }
     // the equipment drawn above the datum (plan v2): null, or {kind, size, rating_psi, note}

@@ -377,7 +377,7 @@ module.exports = [
         run(S.op.addString(M, { role: 'casing', kind: 'production', pipe: { kind: 'casing', od_in: 9.625, wt_ppf: 47, id_in: 8.681, jt_ft: 40 }, bot_ft: 12000 }), 'casing');
         const t = run(S.op.addString(M, { role: 'tubing', kind: 'tubing', pipe: { kind: 'tubing', od_in: 3.5, wt_ppf: 9.3, id_in: 2.992, jt_ft: 31 }, bot_ft: 11000 }), 'tubing').sel[0];
         const keys = Object.keys(E.L.ENTRIES).filter((k) => !E.L.ENTRIES[k].pipe);
-        keys.forEach((k, i) => run(S.op.placeAt(M, t, { kind: k }, 500 + i * 350, { mode: 'fit' }), k));
+        keys.forEach((k, i) => run(S.op.placeAt(M, t, Object.assign({ kind: k }, E.L.ENTRIES[k].opts ? { opts: plain(E.L.ENTRIES[k].opts) } : {}), 500 + i * 350, { mode: 'fit' }), k));
         run(S.op.setRef(M, { water_ft: 400, offshore: true }), 'ref');
         run(S.op.setView(M, { marks: false, rock: false, numbers: false, barriers: true }), 'view');
         const s0 = M.strings[1], pk = s0.rows.filter((r) => r.kind === 'packer')[0];

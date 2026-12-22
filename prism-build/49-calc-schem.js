@@ -42,8 +42,8 @@
 //   - Two drawings of one model (plan section 17.3): Simple | True in the toolbar (view.mode). Selection, typed commands, the preview line,
 //     the drag to a depth, the handle and the probe work in both: a depth is drawn at map.yOf (Simple) or map.xyOf (True), and a pointer
 //     becomes a depth through map.mdOf or mdAt; in the True view a point more than TV_NEAR px (TV_DRAG during a drag) from the path has none.
-//     Without a survey the True view offers to add or import one. The report figure follows the view. The diameter factor lasts while the
-//     page is open unless the model keeps view.exag.
+//     Without a survey the True view offers to add or import one. The report shows the drawing chosen for the sheet (sheet.views:
+//     simple, true or both), else the view the model is in. The diameter factor is view.exag of the model.
 //   - The overlay of the drawing (#wsb_marks preview lines, #wsb_ghost drag line, #wsb_hair probe line, #wsb_handle grip and menu of the
 //     selected row) is separate from the SVG: a pointer move changes only these and the probe text, never a panel.
 //   - A drag says where the tool really lands (a dry run of op.moveTo) and stops exactly on the edge between two rows within SNAP_PX (Alt:
@@ -97,7 +97,7 @@
     'use strict';
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var UNDO_MAX = 50, DRAG_SLOP = 6, LONG_MS = 400, TALLY_MAX = 60, ZOOM_MIN = 0.25, ZOOM_MAX = 8, ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8], TV_NEAR = 24, TV_DRAG = 90, SNAP_PX = 4, HIST_MAX = 20;      // TV_NEAR: px from the path within which a press in the True view has a depth; TV_DRAG: the same while a tool is dragged
+    var UNDO_MAX = 50, DRAG_SLOP = 6, TAP_SLOP = 16, LONG_MS = 400, TALLY_MAX = 60, ZOOM_MIN = 0.25, ZOOM_MAX = 8, ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8], TV_NEAR = 24, TV_DRAG = 90, SNAP_PX = 4, HIST_MAX = 20;      // TV_NEAR: px from the path within which a press in the True view has a depth; TV_DRAG: the same while a tool is dragged
     // PV_MAX: the preview names every moved row, so its cap is far above any real entry (200 commands; schem-3, 2026-12-21: was 40)
     var FIG_W = 640, FIG_W_PHONE = 480, FIG_H = 680, FIG_RATIO = 1.3, PV_MAX = 4000, DASH = '\u2014';
     var KEY_RE = /^[a-z][a-z0-9_]{0,31}$/, SLOT_RE = /^(rail|side|dialog)$|^(view|menu):([a-z][a-z0-9_-]{0,23})$/;
@@ -116,7 +116,7 @@
                msg: null, drag: null, eat: false, dlg: null, writing: 0, busyN: 0, lay: null, ctx: null, ctxM: null, w: 0, mounted: [], renders: 0, calcs: 0,
                down: false, later: false, msgLater: false,     // down: a pointer press inside the page; later / msgLater: a repaint / a message held until it ends
                noteLater: null, armNew: null, tabSid: null, h: 0,    // a field note held during a press; the File entry (New, an example) that waits for its second press; the tab last scrolled to; the room measured
-               exag: null, selMode: false, probe: false, full: false, rail: false, more: false, anchor: null,      // diameter factor of the True view (null = automatic); touch select and probe modes; full screen; the library shown on a narrow page; where a range starts
+               selMode: false, probe: false, full: false, rail: false, more: false, anchor: null,      // touch select and probe modes; full screen; the library shown on a narrow page; where a range starts
                why: '', fresh: null, sv: null, add: {},      // the paint running; the text of an example as loaded; what the survey box and the add form hold, in ft
                hist: [], histAt: -1, marks: [], cut: null, ctx2: null, hold: null, pinch: null, chk: null, chkM: null, chkU: '', full1: null, showIgn: false, helpOn: false, figW: 0 };
     // hist: typed entries, oldest first; marks: the depths a preview would change; cut: the question "remove the bottom rows"; ctx2: the open row menu
@@ -150,7 +150,7 @@
     }
     function _freeze(x) { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.keys(x).forEach(function (k) { _freeze(x[k]); }); } return x; }
     function _readStore() { var S = _S(), M = null; try { M = S ? S.store.read() : null; } catch (e) { M = null; } return M ? _freeze(M) : null; }
-    function _forget() { ST.undo = []; ST.redo = []; ST.sel = []; ST.sid = null; ST.pend = null; ST.drag = null; ST.dlg = null; ST.msg = null; ST.marks = []; ST.cut = null; ST.ctx2 = null; ST.anchor = null; ST.exag = null; ST.known = false; ST.raw = null; ST.M = null; }
+    function _forget() { ST.undo = []; ST.redo = []; ST.sel = []; ST.sid = null; ST.pend = null; ST.drag = null; ST.dlg = null; ST.msg = null; ST.marks = []; ST.cut = null; ST.ctx2 = null; ST.anchor = null; ST.known = false; ST.raw = null; ST.M = null; }
     function _M() {
         if (!_S()) return null;
         var raw = _rawText();
@@ -173,8 +173,8 @@
     }
     // the drawing in use (plan section 17.3): true = the well along its path (WTS_schem_draw.trueView)
     function _isTrue(M) { var D = _D(); return !!(M && M.view && M.view.mode === 'true' && D && typeof D.trueView === 'function'); }
-    // the diameter factor of the True view: the model's own (view.exag) once the engine keeps it, else the one picked while the page is open
-    function _exag(M) { return (M && M.view && _fin(M.view.exag) && M.view.exag > 0) ? M.view.exag : ST.exag; }
+    // the diameter factor of the True view (view.exag), or null = automatic
+    function _exag(M) { return (M && M.view && _fin(M.view.exag) && M.view.exag > 0) ? M.view.exag : null; }
     // the engineering checks of the stored model, made once per model and unit setting; the dismissed ones are marked
     function _checks(M) {
         var S = _S(), F = _F(), u = F ? String(F.metric()) + F.dc() : '';
@@ -359,8 +359,16 @@
         var note = function (l) { return '<div class="wsb-msg-n"> ' + esc(l) + '</div>'; }, rest = lines.slice(1), few = rest.length <= 3;
         el.innerHTML = '<div class="wsb-msg-b"><div style="color:var(' + (KIND_VAR[m.kind] || KIND_VAR.info) + ')">' + esc(lines[0]) + '</div>' + (few ? rest : rest.slice(0, 2)).map(note).join('') +
             (few ? '' : '<details><summary>' + esc('and ' + _plural(rest.length - 2, 'more note', 'more notes')) + '</summary>' + rest.slice(2).map(note).join('') + '</details>') + '</div>' +
-            (m.undo && ST.undo.length ? ' <button type="button" class="wsb-btn" data-act="undo" aria-label="Undo this change">Undo</button>' : '');
+            (m.undo && ST.undo.length ? ' <button type="button" class="wsb-btn" data-act="undo" aria-label="Undo this change">Undo</button>' : '') +
+            '<button type="button" class="wsb-btn wsb-msg-x" data-act="msgclose" aria-label="Hide the message"></button>';
         el.style.display = '';
+        // said while its place is scrolled out of sight (a File menu entry, an export): the strip stays under the toolbar until it is closed or the next message
+        var tb = $('wsb_tb'), away = false;
+        if (el.classList) {
+            el.classList.remove('wsb-msg-s');
+            try { away = !!(tb && tb.offsetHeight) && el.getBoundingClientRect().top < tb.getBoundingClientRect().bottom - 4; } catch (e) { away = false; }
+            if (away) el.classList.add('wsb-msg-s');
+        }
     }
     function _flash(text, kind) {
         ST.msg = { text: String(text == null ? '' : text).slice(0, 600), kind: kind || 'info' };
@@ -550,8 +558,11 @@
     }
     function _setView(name) {
         if (!_views().some(function (v) { return v.name === name; })) return ST.view;
+        var other = ST.view !== name, st = $('wsb_stage'), tb = $('wsb_tb');
         ST.view = name;
         _paint('view');
+        // a view opened while the page is scrolled past its top is brought into sight, under the toolbar
+        if (other && st && tb && typeof st.scrollIntoView === 'function') { try { if (tb.offsetHeight && st.getBoundingClientRect().top < tb.getBoundingClientRect().bottom - 4) st.scrollIntoView({ block: 'start' }); } catch (e) { /* a convenience */ } }
         return ST.view;
     }
     function _setSid(id) {
@@ -583,12 +594,8 @@
         return commit(S.op.setView(M, p), VIEW_SAID[k] + (v === true ? ' shown' : (v === false ? ' hidden' : ' changed')));
     }
     function _setExag(v) {
-        var S = _S(), M = _M(), n = (_fin(+v) && +v > 0) ? +v : null, r = null;
-        if (!_hasContent(M)) return;
-        try { r = S.op.setView(M, { exag: n }); } catch (e) { r = null; }
-        if (r && r.ok && r.M.view && Object.prototype.hasOwnProperty.call(r.M.view, 'exag')) { ST.exag = null; commit(r, 'Diameter factor'); return; }
-        ST.exag = n;                                   // this model does not keep the factor: it lasts while the page is open
-        _paint('view'); G.calcSchematic();
+        var S = _S(), M = _M(), n = (_fin(+v) && +v > 0) ? +v : null;
+        if (S && _hasContent(M) && _exag(M) !== n) commit(S.op.setView(M, { exag: n }), 'Diameter factor');
     }
     // Keep depths: a setting of the stored model (view.keep), flipped through the engine as one undo step; nothing to set it on while
     // nothing is drawn (no record is made for it, as for the theme)
@@ -606,6 +613,9 @@
         var L = _L(), s = (L && L.SAMPLES && typeof key === 'string' && Object.prototype.hasOwnProperty.call(L.SAMPLES, key)) ? L.SAMPLES[key] : null, M2 = null;
         try { M2 = s ? s.build() : null; } catch (e) { _log('sample', e); M2 = null; }
         if (!M2) { _flash('The example could not be built (the pipe table is not loaded).', 'error'); return false; }
+        // the issued revisions and the assembly records of this well are not part of an example: they stay
+        var M = _M();
+        if (M && ((M.revs || []).length || (M.asm || []).length)) { M2.revs = _S().clone(M.revs || []); M2.asm = _S().clone(M.asm || []); M2.asmNext = Math.max(M.asmNext || 1, M2.asmNext || 1); }
         if (!load(M2, 'sample')) return false;
         ST.fresh = _work(ST.M);
         return true;
@@ -704,7 +714,7 @@
             if (!KEY_RE.test(k) || !s || typeof s.build !== 'function') return;
             h += '<button type="button" class="wsb-item" data-act="sample" data-v="' + k + '">' + esc(s.name) + (s.units === 'm' ? ' \u2014 laid out in metres' : ' \u2014 laid out in feet') + '</button>';
         });
-        return h + '<button type="button" class="wsb-item" data-act="new">' + NEW_TEXT + '</button>';
+        return h ? '<div class="wsb-vh">Example wells</div>' + h : '';
     }
     var NEW_TEXT = 'New \u2014 clear this schematic', NEW_ASK = 'Press again to clear the schematic (Undo brings it back)', SAMPLE_ASK = 'Press again to replace this schematic (Undo brings it back)';
     // an entry of the File menu that takes the schematic away asks for a second press; true = asked just now, nothing is done yet
@@ -737,7 +747,7 @@
         if (eMain) eMain.className = 'wsb-main' + (rail ? ' wsb-has-rail' : '') + (side ? ' wsb-has-side' : '');
         if (eViews) eViews.innerHTML = Object.keys(view).map(function (n) { return '<div class="wsb-view" data-wsb-view="' + n + '" style="display:none">' + view[n] + '</div>'; }).join('');
         if (eMenus) {
-            eMenus.innerHTML = _menuHtml('view', 'View', '<div id="wsb_vm" class="wsb-vm"></div>' + (menu.view || '')) + _menuHtml('file', 'File', _fileItems() + (menu.file || '')) +
+            eMenus.innerHTML = _menuHtml('view', 'View', '<div id="wsb_vm" class="wsb-vm"></div>' + (menu.view || '')) + _menuHtml('file', 'File', '<button type="button" class="wsb-item" data-act="new">' + NEW_TEXT + '</button>' + (menu.file || '') + _fileItems()) +
                 Object.keys(menu).filter(function (n) { return n !== 'file' && n !== 'view' && n !== 'add'; }).map(function (n) { return _menuHtml(n, menuTitle[n], menu[n]); }).join('');
         }
         if ($('wsb_tb_add')) $('wsb_tb_add').innerHTML = _menuHtml('add', '+', ADD_ITEMS.map(function (a) { return '<button type="button" class="wsb-item" data-act="addstr" data-v="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join('') +
@@ -1489,15 +1499,7 @@
         }
         return true;
     }
-    // WTS_schem.applyFix copies the arguments of a fix as JSON, so its operation cannot get the page's number format and would write its notes in
-    // feet: the operations the checks use are called here with it (the place of the options per operation); anything else goes through applyFix
-    var FIX_OPT = { insertRow: 3, updateRow: 3, moveBy: 3, moveTo: 3, setBottom: 2, addLine: 1 };
-    function _applyFix(M, c, i, F) {
-        var S = _S(), f = _fixes(c)[i], k = f ? FIX_OPT[f.op] : null, args;
-        if (k == null || !Array.isArray(f.args) || typeof S.op[f.op] !== 'function') return S.applyFix(M, c, { fix: i });
-        args = JSON.parse(JSON.stringify(f.args)); args[k] = Object.assign({}, args[k] || {}, { fmt: F });
-        return S.op[f.op].apply(null, [M].concat(args));
-    }
+    function _applyFix(M, c, i, F) { return _S().applyFix(M, c, { fix: i, fmt: F }); }
     function _landR(r, sid, md) {
         var M = _M(), s = _str(M, sid);
         if (!r.ok && r.error.code === 'WOULD_CUT' && _askCut(M, sid, md, r)) { _scrollAsk(); return; }
@@ -1756,12 +1758,18 @@
 
     // ── the report blocks (#wsb_res) and WTS_state.schematic ───────────────────────────────────────────────
     function _rrow(label, value) { return '<div class="rrow"><span class="rl">' + esc(label) + '</span><span class="rv">' + esc(value) + '</span></div>'; }
-    function _notesHtml(M) { return '<div class="info-bar" style="margin-top:8px"><b>Notes</b> ' + esc((_hasContent(M) && _isTrue(M) ? NOTES_TRUE : NOTES_SIMPLE) + NOTES_REST) + '</div>'; }
+    function _notesHtml(M) { return '<div class="info-bar" style="margin-top:8px"><b>Notes</b> ' + esc((_hasContent(M) && _figs(M).indexOf(true) !== -1 ? NOTES_TRUE : NOTES_SIMPLE) + NOTES_REST) + '</div>'; }
     // the figure follows the view that is chosen (Simple | True). On a phone it is laid out for a narrower sheet, so its text stays readable
     // when the box scales it to the screen; an export takes it at its own proportions
     function _figW() { var r = $('wsb_res'), w = r ? (r.clientWidth || 0) : 0; return (w > 0 && w < 560) ? FIG_W_PHONE : FIG_W; }
-    function _figure(M, F) {
-        var D = _D(), name = _title(M), tv = _isTrue(M), W = ST.figW = _figW(), o = { theme: 'paper', compact: true, scale: 'fit', zoom: 1, width: W, height: Math.min(FIG_H, Math.floor(FIG_RATIO * W)), sel: [], fmt: F, uid: 'wsbr-', aria: 'Well schematic' + (name ? ': ' + name : '') };
+    // which drawings the report shows: the choice made for the drawing sheet (sheet.views), else the view the model is in
+    function _figs(M) {
+        var v = (M.sheet && M.sheet.views) || (_isTrue(M) ? 'true' : 'simple'), D = _D();
+        if (!D || typeof D.trueView !== 'function') return [false];
+        return v === 'both' ? [false, true] : [v === 'true'];
+    }
+    function _figure(M, F, tv) {
+        var D = _D(), name = _title(M), W = ST.figW = _figW(), o = { theme: 'paper', compact: true, scale: 'fit', zoom: 1, width: W, height: Math.min(FIG_H, Math.floor(FIG_RATIO * W)), sel: [], fmt: F, uid: tv ? 'wsbt-' : 'wsbr-', aria: (tv ? 'Well along its path' : 'Well schematic') + (name ? ': ' + name : '') };
         if (tv && _fin(_exag(M))) o.exag = _exag(M);
         var draw = function () { return tv ? D.trueView(M, _ctx(), o) : D.svg(M, _ctx(), o); }, r = draw();
         if (r.height > FIG_RATIO * r.width) { o.height = Math.floor(FIG_RATIO * r.width); r = draw(); }
@@ -1793,8 +1801,8 @@
         if (!_hasContent(M)) {
             return '<div class="rbox"><div class="rbox-title">Summary</div><div class="info-bar">No schematic yet: load the example or type a description in the box above.</div></div>' + _notesHtml();
         }
-        var s = _sum(M), name = _title(M), lu = F.lab('length', 'ft'), fig = _figure(M, F);
-        h += '<div class="rbox"><div class="rbox-title">' + (_isTrue(M) ? 'Well along its path' : 'Well schematic') + '</div><div class="wsb-fig">' + fig.svg + '</div></div>';
+        var s = _sum(M), name = _title(M), lu = F.lab('length', 'ft');
+        _figs(M).forEach(function (tv) { h += '<div class="rbox"><div class="rbox-title">' + (tv ? 'Well along its path' : 'Well schematic') + '</div><div class="wsb-fig">' + _figure(M, F, tv).svg + '</div></div>'; });
         h += '<div class="rbox"><div class="rbox-title">Summary</div>' + _rrow('Schematic', _plural(s.strings, 'string', 'strings') + ', ' + _plural(s.rows, 'row', 'rows') + ', ' + _plural(s.tools, 'tool', 'tools') + (s.td !== null ? ', total depth ' + F.depth(s.td) : '')) +
             (name ? _rrow('Title', name) : '') + _rrow('Depth reference', M.ref.datum + (M.ref.name ? ' \u2014 ' + M.ref.name : '')) +
             (_fin(M.ref.elev_ft) ? _rrow('Reference elevation', F.len(M.ref.elev_ft)) : '') +
@@ -1994,7 +2002,7 @@
     function _pDown(ev) {
         ST.down = true;                                // a commit made by the blur of this press repaints when the press ends (_changed)
         if (ST.drag) _dragEnd();                       // a drag whose release was lost never carries over to this press
-        ST.eat = false; ST.hold = null;
+        ST.eat = false; ST.hold = null; ST.dn = { x: (ev && ev.clientX) || 0, y: (ev && ev.clientY) || 0 };
         var t = ev && ev.target;
         if (!t || typeof t.closest !== 'function' || !t.closest('#wsb_draw') || (ev.button != null && ev.button !== 0)) return;
         var grip = t.closest('[data-grip]'), touch = ev.pointerType === 'touch';
@@ -2078,6 +2086,7 @@
         // tap the press lasts until that click; a finger drag gets no click, so it ends here
         if (ty === 'pointercancel') { ST.hold = null; _release(); }
         else if (ty === 'pointerup' && (ev.pointerType !== 'touch' || (D && D.on))) ST.down = false;
+        else if (ty === 'pointerup' && ST.dn && Math.abs((ev.clientX || 0) - ST.dn.x) + Math.abs((ev.clientY || 0) - ST.dn.y) > TAP_SLOP) _release();      // a finger that moved this far (the grip of a tally row) gets no click either
         if (ty === 'pointerup' && H && (ev.timeStamp || 0) - H.t0 >= LONG_MS && !(D && D.on)) {       // held still: the row menu
             ST.hold = null; _dragEnd(); _release(); ST.eat = true;
             _ctxOpen(H.id, ev.clientX || H.x, (ev.clientY || H.y) + 8);
@@ -2148,6 +2157,7 @@
         else if (name === 'rail') { ST.rail = !ST.rail; _paint('zoom'); }
         else if (name === 'cmdhelp') { ST.helpOn = !ST.helpOn; _paintHelp(); }
         else if (name === 'fill') _fillCmd(v);
+        else if (name === 'msgclose') { ST.msg = null; _showMsg(); }
         else if (name === 'cutgo') _cutGo();
         else if (name === 'cutno') { ST.cut = null; _paintAsk(); }
         else if (name === 'land') _landGo(b);
@@ -2389,7 +2399,8 @@
         '#wsb_root .wsb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#wsb_root .wsb-chip{font-weight:500;font-size:11.5px;color:var(--text2);background:var(--bg1);border-radius:14px;padding:4px 10px}',
         '#wsb_root .wsb-pv{margin-top:8px;border-top:1px solid var(--border);padding-top:8px;font-size:12.5px}#wsb_root .wsb-pv-h{font-weight:700;color:var(--text2);margin-bottom:4px}',
         '#wsb_root .wsb-pv-l{margin:0;padding-left:18px;color:var(--text)}#wsb_root .wsb-pv-l li{margin:2px 0}#wsb_root .wsb-pv-note{color:var(--text2)}#wsb_root .wsb-pv-ask{color:var(--yellow);font-weight:600}#wsb_root .wsb-pv-error{color:var(--red)}',
-        '#wsb_root .wsb-msg{font-size:12.5px;margin:0 2px var(--wsb-gap)}#wsb_root .wsb-msg-n{color:var(--text2);margin-top:2px}',
+        '#wsb_root .wsb-msg{font-size:12.5px;margin:0 2px var(--wsb-gap)}#wsb_root .wsb-msg-n{color:var(--text2);margin-top:2px}#wsb_root .wsb-msg-x{display:none}#wsb_root .wsb-msg-x:before{content:"\\00d7"}',
+        '#wsb_root .wsb-msg.wsb-msg-s{position:sticky;top:calc(var(--wsb-tbh,90px) - 20px);z-index:5;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;padding:8px 10px;max-height:32vh;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.4)}#wsb_root .wsb-msg-s .wsb-msg-x{display:inline-block}#wsb_root .wsb-full .wsb-msg-s{top:calc(var(--wsb-tbh,90px) + 4px)}',
         '#wsb_root .wsb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin-bottom:var(--wsb-gap)}',
         '#wsb_root .wsb-kpi{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 11px;min-width:0}',
         '#wsb_root .wsb-kpi .kpi-l{font-size:10.5px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px}#wsb_root .wsb-kpi .kpi-v{font-size:16px;font-weight:700;color:var(--text);margin-top:3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}',
@@ -2432,7 +2443,7 @@
         '#wsb_root button.wsb-kpi{font:inherit;text-align:left;cursor:pointer;display:block;width:100%}#wsb_root button.wsb-kpi:hover{border-color:var(--border-light)}#wsb_root button.wsb-kpi span{display:block}#wsb_root .wsb-warn .kpi-v{color:var(--yellow)}#wsb_root button.wsb-kpi:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
         '#wsb_root .wsb-fit{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:var(--wsb-gap)}#wsb_root .wsb-land{display:flex;gap:6px;align-items:flex-start;flex:0 1 300px}#wsb_root .wsb-land .wsb-f{flex:1 1 auto;margin:0}#wsb_root .wsb-land .wsb-btn{margin-top:18px;white-space:nowrap}#wsb_root .wsb-land .wsb-f-n{min-height:0;margin:0}',
         '#wsb_root .wsb-fits{flex:1 1 320px;list-style:none;margin:0;padding:18px 0 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-fits li{margin:0 0 3px}#wsb_root .wsb-lk{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer}#wsb_root .wsb-lk:hover{text-decoration:underline}#wsb_root .wsb-lk:focus-visible{outline:2px solid var(--focus);outline-offset:1px}',
-        '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root :is(.wsb-draw,.wsb-ext,.wsb-dlg,.wsb-ask){scroll-margin-top:calc(var(--wsb-tbh,90px) + 8px)}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
+        '#wsb_root p.wsb-ok{font-size:12.5px;margin:4px 0}#wsb_root #wsb_res .rrow{gap:12px}#wsb_root .wsb-msg .wsb-btn{padding:3px 10px}#wsb_root :is(.wsb-draw,.wsb-ext,.wsb-dlg,.wsb-ask,.wsb-stage){scroll-margin-top:calc(var(--wsb-tbh,90px) + 8px)}#wsb_root .wsb-ok{color:var(--green)}#wsb_root .wsb-bad{color:var(--red)}#wsb_root .wsb-ckh.wsb-mid{color:var(--yellow)}#wsb_root .wsb-ckh{font-size:12.5px;font-weight:700;margin:8px 0 4px}',
         '#wsb_root .wsb-cks,#wsb_root .wsb-steps{list-style:none;margin:0;padding:0;font-size:12.5px}#wsb_root .wsb-ck{border-top:1px solid var(--border);padding:6px 0;color:var(--text2)}#wsb_root .wsb-ck .wsb-lk{color:var(--text)}#wsb_root .wsb-ck .wsb-dis{display:block;color:var(--text3);font-size:11.5px;margin-top:3px}#wsb_root .wsb-ign{opacity:.7}#wsb_root .wsb-ckf{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;margin:6px 0 2px}#wsb_root .wsb-ckf .wsb-f{margin:0;flex:1 1 100%}#wsb_root .wsb-sm{font-size:11.5px;padding:5px 8px;text-align:left}',
         '#wsb_root .wsb-det{margin:6px 0;font-size:12.5px;color:var(--text2)}#wsb_root .wsb-steps li{padding:3px 0;color:var(--text2)}#wsb_root .wsb-steps .wsb-ok{color:var(--green)}#wsb_root .wsb-steps .wsb-ok span{color:var(--text3)}#wsb_root .wsb-steps .wsb-next{color:var(--text);font-weight:600}',
         '#wsb_root .wsb-nosv{background:var(--bg2);border:1px solid var(--yellow);border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;color:var(--text)}#wsb_root .wsb-nosv .wsb-btn{margin:2px 0 2px 6px}',
@@ -2625,7 +2636,7 @@
         document.addEventListener('keydown', function (ev) {
             if (!ev || ev.key !== '/' || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
             if (!$('wsb_root') || _editable(ev.target)) return;
-            var inp = $('wsb_cmd');
+            var solo = _mods().filter(function (x) { return x.slot === 'view' && x.name === ST.view && x.m.solo === true; })[0], inp = $(solo ? (solo.m.cmd || 'wsb-none') : 'wsb_cmd');      // a view that stands alone names its own box (cmd), or has none
             if (!inp || typeof inp.focus !== 'function') return;
             ev.preventDefault();
             try { inp.focus(); } catch (e) { /* ignore */ }

@@ -8,8 +8,8 @@
 //   WTS_schem.op / rev and api.commit, one undo step each. Everything drawn comes from WTS_schem_sheet, every file from WTS_schem_io.
 //
 // WHERE A SETTING LIVES
-//   Paper, orientation and the parts are M.sheet. Which drawing (Simple, True, both) and the survey table are kept in M.sheet too once the model
-//   has those keys (sheet.views, sheet.survey); until then in the device preference wtspref_schem_sheet, else the view the model is in.
+//   Everything is M.sheet: paper, orientation, the parts, which drawing (views: 'simple' | 'true' | 'both', '' = the view the model is in; the report of
+//   the page shows the same) and the survey table (survey).
 //
 // PUBLIC API
 //   WTS_schem_ext.sheet      + exportAs(kind, api) → bool      kind: pdf | print | png | drawing | copy | workbook | csv | file | open — the
@@ -21,14 +21,14 @@
     'use strict';
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var X = G.WTS_schem_ext = G.WTS_schem_ext || {}, PREF = 'wtspref_schem_sheet';
+    var X = G.WTS_schem_ext = G.WTS_schem_ext || {};
     if (G.WTS_schem && G.WTS_schem.FEATURES) G.WTS_schem.FEATURES.sheet = true;
     function _on() { var S = G.WTS_schem; return !!(S && S.FEATURES && S.FEATURES.sheet === true && G.WTS_schem_sheet && G.WTS_schem_io); }
 
     // draft: the revision being filled in (kept over every repaint), seen: the model it belongs to; note: the last export message, shown
     // again beside the button that was pressed (at: 'bar' or a sheet number)
     // session only: the zoom of the preview, the last build (for the same model and settings), a running export
-    var V = { zoom: 'fit', sig: null, M: null, R: null, busy: false, names: true, pref: null, draft: {}, seen: null, note: null, at: null };
+    var V = { zoom: 'fit', sig: null, M: null, R: null, busy: false, names: true, draft: {}, seen: null, note: null, at: null };
     var PART_NAMES = [['rows', 'String tally'], ['casing', 'Casing programme'], ['lines', 'Lines and cables'], ['rock', 'Formations and rock'], ['notes', 'Notes'], ['checks', 'Open checks']];
     var DOC = [['title', 'Title', 80], ['no', 'Drawing number', 40], ['status', 'Status', 40], ['by', 'Drawn by', 40], ['chk', 'Checked by', 40], ['app', 'Approved by', 40]];
 
@@ -36,17 +36,9 @@
     function _own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
     function _S() { return G.WTS_schem; }
     function _drawn(M) { return !!(M && ((M.strings && M.strings.length) || M.openHole)); }
-    function _prefs() { var p = null; try { p = JSON.parse(G.localStorage.getItem(PREF) || 'null'); } catch (e) { p = null; } if (_isObj(V.pref)) p = V.pref; return _isObj(p) ? p : {}; }
-    function _inModel(k) { try { return _own(_S().blank().sheet, k); } catch (e) { return false; } }
-    function _views(M) { var v = _inModel('views') ? M.sheet.views : _prefs().views; return /^(simple|true|both)$/.test(v) ? v : (M && M.view && M.view.mode === 'true' ? 'true' : 'simple'); }
-    function _survey(M) { return (_inModel('survey') ? M.sheet.survey : _prefs().survey) !== false; }
-    function _setKept(api, k, v, label) {
-        if (_inModel(k)) { var p = {}; p[k] = v; return api.commit(_S().op.setSheet(api.M(), p), label); }
-        var q = Object.assign({}, _prefs()); q[k] = v; V.pref = q;                           // kept for this visit even when the device refuses it
-        if (typeof G.WTS_lsSet === 'function') { try { G.WTS_lsSet(PREF, JSON.stringify(q)); } catch (e) { /* a convenience */ } }
-        X.sheet.render(api, 'model');
-        return true;
-    }
+    function _views(M) { var v = M && M.sheet ? M.sheet.views : ''; return /^(simple|true|both)$/.test(v) ? v : (M && M.view && M.view.mode === 'true' ? 'true' : 'simple'); }
+    function _survey(M) { return M.sheet.survey !== false; }
+    function _setKept(api, k, v, label) { var p = {}; p[k] = v; return api.commit(_S().op.setSheet(api.M(), p), label); }
     function _today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
     // Client & Well Info, read only, through the host's own readers (they are in scope of this file in the app; absent in a bare engine test)
     function _client() {

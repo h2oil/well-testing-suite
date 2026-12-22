@@ -34,7 +34,7 @@ const FILE = '_schem-shapes.js';
 // the statistics and checks of the fixed wells by hand), header D-w, D-v wording (a float shoe, not a float collar)
 // wave-1 merge (integration, plan section 18): schem-4 → schem-5 — M.survey, view.mode / planInset, op.setSurvey, surveyRows, ctxOf, the ctx.path shape,
 // trueView, templateKeys, FEATURES.velocityTemplate; header D-y, D-z
-const PIN = { version: 'schem-5', sha256: 'dabba2c7d1506fc7dd293dedb9568fe69b2c72a8f45f844b79ee1ef9e7a3160e' };
+const PIN = { version: 'schem-6', sha256: 'dc0855e576a5546da542dd51a32744a4791dce7dc84b3513e23b125d725cf3f5' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -138,7 +138,7 @@ module.exports = [
       // (schem-3, 2026-12-21: plan v2 model additions — surface (null until set), asmNext, view keep / numbers / tvd; the note shape and
       // the keys each note code carries; the catalogue entry's abbr)
       assert.deepStrictEqual(S.model.slice(4, 6), ['openHole', 'surface']); assert.ok(S.model.indexOf('asmNext') === S.model.indexOf('asm') + 1, 'asmNext after asm');
-      assert.deepStrictEqual(S.view.slice(-5), ['keep', 'numbers', 'tvd', 'mode', 'planInset']); assert.deepStrictEqual(Object.keys(S.defaults.view), S.view, 'a default for every view key');
+      assert.deepStrictEqual(S.view.slice(-6), ['keep', 'numbers', 'tvd', 'mode', 'planInset', 'exag']); assert.deepStrictEqual([S.sheet, S.defaults.sheet.views, S.defaults.sheet.survey], [['paper', 'land', 'parts', 'views', 'survey'], '', true]); assert.deepStrictEqual(Object.keys(S.defaults.view), S.view, 'a default for every view key');
       assert.deepStrictEqual([S.defaults.view.keep, S.defaults.view.numbers, S.defaults.view.tvd, S.defaults.surface, S.defaults.asmNext], [true, true, false, null, 1]);
       // (schem-5, 2026-12-22: the well path and the two drawing views, plan section 18)
       assert.strictEqual(S.model[6], 'survey'); assert.deepStrictEqual([S.defaults.survey, S.defaults.view.mode, S.defaults.view.planInset], [null, 'simple', true]);

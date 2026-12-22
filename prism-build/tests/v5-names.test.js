@@ -92,6 +92,15 @@ const FILES = [
   'prism-build/tests/schem-l2-templates.test.js', 'prism-build/tests/schem-l2-userlib.test.js', 'prism-build/tests/schem-l3a-draw.test.js',
   'prism-build/tests/schem-l3a-parts.test.js', 'prism-build/tests/schem-l5-phrases.test.js', 'prism-build/tests/schem-l5-review.test.js',
   'prism-build/tests/schem-l5-text.test.js', 'prism-build/tests/schem-sym.test.js', 'prism-build/tests/schem-tv-view.test.js',
+  // 6.0 wave 2 (page modules, sheet, exports, assembly records)
+  'prism-build/40-calc-schem-qr.js', 'prism-build/49-calc-schem-sheet.js', 'prism-build/49-calc-schem-io.js',
+  'prism-build/49-calc-schem-shop.js', 'prism-build/49-calc-schem-ui-lib.js', 'prism-build/49-calc-schem-ui-row.js',
+  'prism-build/49-calc-schem-ui-tally.js', 'prism-build/49-calc-schem-ui-well.js', 'prism-build/49-calc-schem-ui-sheet.js',
+  'prism-build/49-calc-schem-ui-shop.js', 'prism-build/tests/schem-p1-canvas.test.js', 'prism-build/tests/schem-p1-side.test.js',
+  'prism-build/tests/schem-p2-lib.test.js', 'prism-build/tests/schem-p2-row.test.js', 'prism-build/tests/schem-p3-tally.test.js',
+  'prism-build/tests/schem-p3-well.test.js', 'prism-build/tests/schem-p4-io.test.js', 'prism-build/tests/schem-p4-page.test.js',
+  'prism-build/tests/schem-p4-sheet.test.js', 'prism-build/tests/schem-p5-page.test.js', 'prism-build/tests/schem-p5-qr.test.js',
+  'prism-build/tests/schem-p5-shop.test.js', 'prism-build/tests/schem-int-w2.test.js',
 ];
 // The banned lists, read from the Well Performance naming test (single source).
 function lists() {

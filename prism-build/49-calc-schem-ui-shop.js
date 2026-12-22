@@ -15,8 +15,8 @@
 //   - Fields are untagged text inputs, read in the display unit when edited; a unit typed with the number is understood. A refused value
 //     stays in the field with the reason under it.
 //   - Works by touch alone: every item has its Up / Down / Duplicate / Delete buttons in its panel. No fixed overlay, no timers.
-//   - While this view is shown the parts of the page that act on the strings (library rail, row panel, command box, key figures) are hidden by the
-//     style sheet; `solo` says the same to a shell that handles it itself.
+//   - `solo`: while this view is shown the page leaves out what acts on the strings (library rail, row panel, command box, key figures);
+//     `cmd` names the box the "/" key goes to.
 //   - Print: a window of its own with the A4 sheet and the browser's print dialog; in the iPhone / iPad app the PDF path of the app.
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -570,9 +570,7 @@
     }
 
     // ── the module ─────────────────────────────────────────────────────────────────────────────────────────
-    var V = '#wsb_root:has([data-wsb-view="assemblies"]:not([style*="none"]))';
     var CSS = [
-        V + ' :is(#wsb_rail,#wsb_side,.wsb-cmd,#wsb_kpis){display:none!important}' + V + ' #wsb_main{grid-template-columns:minmax(0,1fr)!important}',
         '#wsb_root .wsa{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--text)}',
         '#wsb_root .wsa .wsb-in{padding:6px 8px;font-size:12.5px}#wsb_root .wsa select.wsb-in{padding-right:4px}#wsb_root .wsa .wsa-num{text-align:right;font-variant-numeric:tabular-nums}#wsb_root .wsa textarea.wsb-in{resize:vertical;min-height:70px;font-family:inherit}',
         '#wsb_root .wsa-top{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:flex-start;margin-bottom:12px}#wsb_root .wsa-h{font-size:17px;margin:0 0 2px;color:var(--text)}#wsb_root .wsa-nm{font-weight:500}#wsb_root .wsa-id{display:flex;gap:12px;align-items:flex-start;min-width:0}#wsb_root .wsa-id .wsa-h{margin:8px 6px 4px 0;overflow-wrap:anywhere}',
@@ -604,7 +602,7 @@
 
     var X = G.WTS_schem_ext = G.WTS_schem_ext || {};
     X.shop = {
-        key: 'shop', order: 40, slot: 'view:assemblies', title: 'Assemblies', solo: true,
+        key: 'shop', order: 40, slot: 'view:assemblies', title: 'Assemblies', solo: true, cmd: 'wsb_sh_cmd',
         html: function (a) { _css(); return _html(a); },
         bind: function (root, a) {
             root.addEventListener('change', function (ev) { var t = ev && ev.target; if (t && t.getAttribute && t.getAttribute('data-at')) _change(a, t); });

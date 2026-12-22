@@ -12,7 +12,7 @@
 //        (a slotted liner leaves the hole open)
 //   IW7  typed commands: "at X tvd" from the survey of the model; true view / simple view / plan view; surface equipment and lines are no rows;
 //        a name that ends in s by itself is no plural
-//   IW8  (app) the page: Simple | True as one undo step, the ctx from the survey, no drag and no depth away from the well in the True view, every sample in both views
+//   IW8  (app) the page: Simple | True as one undo step, the ctx from the survey, a drag along the path but no depth away from the well in the True view, every sample in both views
 'use strict';
 
 const WP = 'WSB-INT';
@@ -239,7 +239,7 @@ module.exports = [
     },
   },
   {
-    name: 'IW8 (app) the page: Simple | True as one undo step, the ctx from the survey, no drag and no depth away from the well in the True view, every sample in both views',
+    name: 'IW8 (app) the page: Simple | True as one undo step, the ctx from the survey, a drag along the path but no depth away from the well in the True view, every sample in both views',
     wp: WP,
     run(app, assert) {
       const W = app.win, P = W.WTS_schem_page, S = W.WTS_schem;
@@ -254,14 +254,11 @@ module.exports = [
         const undo = P.state().undo; app.click(mode('true')); app.flush(20);
         assert.strictEqual(P.model().view.mode, 'true'); assert.strictEqual(P.state().undo, undo + 1, 'one undo step'); assert.strictEqual(pressed(), 'false,true');
         const svg = app.el('wsb_draw').innerHTML; assert.ok(app.find('#wsb_draw [data-wsb="row"]') && !/NaN|undefined/.test(svg), k + ' true'); assert.strictEqual(/No survey: drawn vertical/.test(svg), !dev, k + ': stated');
-        assert.strictEqual(P.test.layout(), null, 'the boxes of the simple drawing are not used'); assert.ok(!app.find('#wsb_draw .wsb-grab'), 'nothing to drag');
+        assert.strictEqual(P.test.layout(), null, 'the boxes of the simple drawing are not used');
         if (dev) {
           const t = P.model().strings.filter((s) => s.role === 'tubing')[0], pk = t.rows.filter((r) => r.kind === 'packer')[0], before = W.localStorage.getItem(FX.STORE.KEY);
           P.select([pk.id]); app.flush(5);
-          const el = app.find('#wsb_draw [data-wsb="row"][data-id="' + pk.id + '"]') || app.find('#wsb_draw [data-id="' + pk.id + '"]');
-          const ev = (type, y) => el.dispatchEvent(new W.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: 50, clientY: y }));
-          ev('pointerdown', 50); ev('pointermove', 90); ev('pointermove', 160); assert.strictEqual(P.state().dragging, false); ev('pointerup', 160); app.flush(5);
-          assert.strictEqual(W.localStorage.getItem(FX.STORE.KEY), before, 'a drag changes nothing');
+          assert.ok(app.find('#wsb_draw .wsb-grab'), 'the selected tool can be dragged along the path (schem-p1-canvas PC3)'); assert.strictEqual(W.localStorage.getItem(FX.STORE.KEY), before, 'selecting stores nothing');
           assert.strictEqual(P.api().mdAt(1, 1), null, 'no depth away from the well');
         }
         P.undo(); app.flush(5); assert.strictEqual(P.model().view.mode, 'simple', 'undone');

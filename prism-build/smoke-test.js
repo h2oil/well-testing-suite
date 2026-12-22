@@ -457,6 +457,13 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
       return miss.length === 0;
     } catch (e) { console.error('6.0 wave-1 API check threw: ' + e.message); return false; }
   })()]);
+  checks.push(['6.0 the wave-2 engines (sheet, exports, assembly records, QR) and the page modules with their slots (fixture API_W2, EXT_W2)', (() => {
+    const miss = [];
+    Object.keys(FXS.API_W2).forEach((n) => FXS.API_W2[n].fn.forEach((f) => { if (!win[n] || typeof win[n][f] !== 'function') miss.push(n + '.' + f); }));
+    Object.keys(FXS.EXT_W2).forEach((k) => { const m = win.WTS_schem_ext && win.WTS_schem_ext[k]; if (!m || m.slot !== FXS.EXT_W2[k] || typeof m.html !== 'function') miss.push('module ' + k); });
+    if (miss.length) console.error('6.0 wave 2 missing: ' + miss.join(', '));
+    return miss.length === 0;
+  })()]);
   checks.push(['6.0 the eight samples build, with no error or warning open, and draw in the simple view and in the True view', (() => {
     try {
       const L = win.WTS_schem_lib, S = win.WTS_schem, D = win.WTS_schem_draw, ks = Object.keys(L.SAMPLES);

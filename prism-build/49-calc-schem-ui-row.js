@@ -209,12 +209,14 @@
             _sec('main', _cell('Group name', 'grpname', tags.length === 1 ? tags[0] : '', { max: 40, ph: tags.length > 1 ? 'several groups' : 'no group', note: 'Enter a name to group these rows.' }) +
             _select('Barrier', 'barriers', (one ? [] : [['*', 'Different on these rows']]).concat([['', 'Not barrier elements'], ['P', 'Primary barrier'], ['S', 'Secondary barrier']]), one ? bs[0] : '*'));
     }
+    function _wellDlg() { var X = G.WTS_schem_ext, w = X && X.well; return !!(w && w.slot === 'dialog'); }
+    var DEL_OP = { perf: 'removePerf', plug: 'removePlug', form: 'removeForm', mark: 'removeMark' };
     function _otherHtml(a, I) {
         var F = a.fmt, f = I.f, o = f.obj, what = { string: 'String', perf: 'Perforation interval', plug: 'Plug', form: 'Formation', mark: 'Reference depth', line: 'Line', asm: 'Assembly record' }[f.type] || 'Item', at = f.type === 'mark' ? o.md_ft : o.top_ft;
         if (f.type === 'line') return _sec('head', '<div class="wsb-rowh">Line on ' + esc((_str(I.M, o.sid) || {}).name || '') + '</div>') + _sec('main', _cell('Name', 'ln_name:' + o.id, o.name || '', { note: false }) + _select('Side', 'ln_side:' + o.id, [['L', 'Left'], ['R', 'Right']], o.side) + _lineCard(a, I, o));
         var h = '<div class="wsb-rowh">' + esc(what) + ': ' + esc(o.name || o.kind || o.id) + '</div>' + (_fin(at) ? '<div class="wsb-rowd">' + (f.type === 'string' ? 'Top ' : 'Depth ') + esc(F.depth(at)) + '</div>' : '');
         if (f.type === 'string') return _sec('head', h) + '<p class="wsb-hint">' + (o.rows.length ? 'Its rows are in the tally; pick one to edit it.' : 'It has no rows yet.') + '</p>' + (o.rows.length ? '<div class="wsb-btns">' + _btn('First row', 'rowpick', { v: o.rows[0].id }) + _btn('Last row', 'rowpick', { v: o.rows[o.rows.length - 1].id }) + '</div>' : '');
-        return _sec('head', h) + '<p class="wsb-hint">This is part of the well data: change it there, or type the change in the box above.</p>';
+        return _sec('head', h) + '<p class="wsb-hint">' + (_wellDlg() ? 'This is part of the well data.' : 'Type the change in the box above.') + '</p><div class="wsb-btns">' + (_wellDlg() ? _btn('Edit in well data', 'rowwell', { v: o.id, cls: 'wsb-pri' }) : '') + _btn('Delete', 'rowitdel', { v: o.id }) + '</div>';
     }
     function html(a) {
         if (!_S() || !a.fmt || !a.lib) return '<p class="wsb-hint">The row panel is not loaded.</p>';
@@ -464,6 +466,8 @@
         if (!S) return true;
         if (name === 'rowpaste') { _paste(a); return true; }
         if (name === 'rowlndel') { var id = el.getAttribute('data-v'), rl = S.op.removeLine(a.M(), id); a.commit(rl.ok ? { ok: true, M: rl.M, sel: a.sel(), notes: rl.notes } : rl, 'Remove a line'); return true; }
+        if (name === 'rowwell') { a.open('well', { id: el.getAttribute('data-v') }); return true; }
+        if (name === 'rowitdel') { var it = S.find(a.M(), el.getAttribute('data-v')), dop = it ? DEL_OP[it.type] : null; if (dop) a.commit(S.op[dop](a.M(), it.obj.id, { fmt: a.fmt }), 'Delete ' + (it.obj.name || 'the item')); return true; }
         if (name === 'rowpick') { a.select([el.getAttribute('data-v')]); return true; }
         if (!I || I.f.type !== 'row') { a.flash('Select a row first.', 'info'); return true; }
         var M = I.M, sid = I.f.sid, ids = I.ids, row = I.f.obj, nm = ids.length > 1 ? _pl(F, ids.length, 'row', 'rows') : row.name, rows = I.s.rows.filter(function (r) { return ids.indexOf(r.id) !== -1; }), L = _lib();

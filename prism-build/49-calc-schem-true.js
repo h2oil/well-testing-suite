@@ -787,8 +787,8 @@
         }
         ax.push(_line(axX, Q.top, axX, yb, T.dim, 1), _line(axX, yb, Q.x1, yb, T.dim, 1));
         ax.push('<text x="' + n(fs) + '" y="' + n((Q.top + yb) / 2) + '" fill="' + T.dim + '" text-anchor="middle" transform="rotate(-90 ' + n(fs) + ' ' + n((Q.top + yb) / 2) + ')">TVD (' + _esc(unit) + ')</text>');
-        ax.push(_text((Q.x0 + Q.x1) / 2, yb + 2 * fs + 7, (P.src === 'tvd' || narrow ? 'Displacement (' : 'Displacement along the section (') + unit + ')', T.dim, ' text-anchor="middle"'));
         out.push('<g data-part="axes">' + ax.join('') + '</g>');
+        var axT = (P.src === 'tvd' || narrow ? 'Displacement (' : 'Displacement along the section (') + unit + ')', axY = yb + 2 * fs + 7;      // the title of the axis: written with the note of the labels left out, which shares its line
         lev.forEach(function (l) { var y = yOfT(l.t); out.push('<g data-part="ref-' + l.k + '">' + _line(Q.x0, y, Q.x1, y, l.k === 'msl' ? T.waterInk : T.ground, 1.1, l.k === 'msl' ? ' stroke-dasharray="8 2 2 2"' : '') + '</g>'); });
 
         // open hole, casing strings outside in, with their hole and cement behind them
@@ -963,7 +963,11 @@
         });
         out.push('</g>');
         var lost = L.more + noName;
-        if (lost) out.push('<g data-label-more="1">' + _text(Q.x1, Q.H - 4, '+' + F.fmt(lost, 0, 0) + ' more ' + (lost === 1 ? 'label' : 'labels') + (narrow ? '' : ' (zoom in, or see the tally)'), T.dim, ' font-style="italic" text-anchor="end" font-size="' + small + '"') + '</g>');
+        // the axis title stands in the middle; a note beside it moves it to the left, and the hint of the note goes when both still do not fit
+        var axW = axT.length * fs * 0.56, axX0 = (Q.x0 + Q.x1) / 2 - axW / 2, more = '+' + F.fmt(lost, 0, 0) + ' more ' + (lost === 1 ? 'label' : 'labels'), moreT = more + (narrow ? '' : ' (zoom in, or see the tally)'), moreX = function (t) { return Q.x1 - t.length * small * 0.56 - 8; };
+        if (lost && axX0 + axW > moreX(moreT)) { axX0 = Q.x0; if (axX0 + axW > moreX(moreT)) moreT = more; }
+        out.push('<g data-part="axis-title">' + _text(axX0, axY, axT, T.dim) + '</g>');
+        if (lost) out.push('<g data-label-more="1">' + _text(Q.x1, Q.H - 4, moreT, T.dim, ' font-style="italic" text-anchor="end" font-size="' + small + '"') + '</g>');
         if (barriers && I.strings.some(function (S) { return S.rows.some(function (r) { return r.barrier === 'P' || r.barrier === 'S'; }); }))
             out.push('<g data-part="barriers">' + _rect(6, Q.H - 11, 11, 7, 'none', ' stroke="' + T.barP + '" stroke-width="2"') + _text(21, Q.H - 4, 'Primary barrier', T.dim, ' font-size="' + small + '"') + _rect(106, Q.H - 11, 11, 7, 'none', ' stroke="' + T.barS + '" stroke-width="2"') + _text(121, Q.H - 4, 'Secondary barrier', T.dim, ' font-size="' + small + '"') + '</g>');
         if (!any) out.push(_text(Q.W / 2, Q.top + 40, 'No strings yet', T.dim, ' text-anchor="middle"'));

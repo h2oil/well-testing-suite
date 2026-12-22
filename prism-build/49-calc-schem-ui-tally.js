@@ -566,21 +566,13 @@
             mark(D.hit ? D.hit.id : null, D.hit && D.hit.below);
         });
         root.addEventListener('keydown', function () { T.eat = false; });
-        // a finger drag has no click after it, and the page repaints a held press only at its click: a cancelled press ends it now
-        function letGo(ev) {
-            var e = null;
-            if (ev.pointerType !== 'touch' || ev.type !== 'pointerup') return;
-            try { e = new G.PointerEvent('pointercancel', { bubbles: true, pointerId: ev.pointerId, pointerType: 'touch' }); } catch (x) { e = null; }
-            if (e) root.dispatchEvent(e);
-        }
         function end(ev) {
             var D = T.drag;
             if (!D || (D.pid != null && ev.pointerId !== D.pid)) return;
             T.drag = null;
             if (!D.on) return;
             T.eat = ev.pointerType !== 'touch' && ev.type === 'pointerup';
-            drop(D, ev);
-            letGo(ev);
+            drop(D, ev);                       // a finger drag gets no click: the page ends the press itself (its pointerup)
         }
         function drop(D, ev) {
             var M, s, f, to, n;

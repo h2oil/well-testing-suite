@@ -504,6 +504,7 @@
         return out;
     }
     // applyFix(M, check, o): the check's fix (o.fix = the index of one of check.fixes); a fix that asks a distance takes o.distance_ft
+    var FIX_OPT = { insertRow: 3, updateRow: 3, moveBy: 3, moveTo: 3, setBottom: 2, addLine: 1 };
     function applyFix(M, check, o) {
         o = o || {};
         if (!_ready()) return _noEngine();
@@ -516,6 +517,8 @@
             if (!(dist >= 0)) return _fail('BAD_DEPTH', 'The distance must be a number of 0 or more.');
             args[1] = f.ask.ref_ft - dist;
         }
+        // o.fmt: the number format of the notes (the fix itself is plain JSON); the place of the options per operation
+        if (o.fmt && _own(FIX_OPT, f.op)) args[FIX_OPT[f.op]] = Object.assign({}, _isObj(args[FIX_OPT[f.op]]) ? args[FIX_OPT[f.op]] : {}, { fmt: o.fmt });
         return S.op[f.op].apply(null, [M].concat(args));
     }
     // the model and an op-style result for the few changes this file makes itself (normalized; refused when the model would not fit)

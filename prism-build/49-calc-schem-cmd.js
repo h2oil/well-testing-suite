@@ -1714,9 +1714,10 @@
     }
     function _item0(X, a, e) {      // the row to make from a place / placeRef command
         var item = { kind: e.key };
+        if (_isObj(e.opts)) item.opts = Object.assign({}, e.opts);      // the drawing option of the catalogue entry (a mule shoe)
         if (_fin(a.size_in)) {
             if (e.pipe) { var ps = X.L.pipeSpec(a.size_in, _fin(a.wt_ppf) ? a.wt_ppf : null, e.key); item.od_in = ps ? ps.od_in : a.size_in; if (ps && ps.key) { item.id_in = ps.id_in; item.wt_ppf = ps.wt_ppf; } }
-            else item.opts = { size_in: a.size_in };
+            else item.opts = Object.assign(item.opts || {}, { size_in: a.size_in });
         }
         if (_fin(a.wt_ppf) && !_fin(item.wt_ppf)) item.wt_ppf = a.wt_ppf;
         if (a.grade) item.grade = a.grade;
@@ -2654,6 +2655,8 @@
         if (sh.paper !== 'A4' || sh.land) lines.push('paper ' + String(sh.paper).toLowerCase() + (sh.land ? ' landscape' : ''));
         if (v.keep !== VD.keep) lines.push('keep depths ' + (v.keep ? 'on' : 'off'));
         if (sh.parts && Object.keys(sh.parts).some(function (p) { return sh.parts[p] !== true; })) left.push('the parts shown on the drawing sheet');
+        if (sh.views || sh.survey === false) left.push('the drawing and the survey table chosen for the sheet');
+        if (v.exag !== VD.exag) left.push('the diameter factor of the True view');
         if (W.survey) left.push('the survey (' + _plural(W.survey.rows.length, 'row', 'rows') + ')');
         if (W.surface) left.push('the surface equipment');
         if ((W.revs || []).length) left.push(_plural(W.revs.length, 'issued revision', 'issued revisions'));
@@ -2723,7 +2726,7 @@
          ['label', 'label'], ['note', 'note'], ['grp', 'group']].forEach(function (p) { if (r[p[0]]) o.push(p[1] + ' ' + _tTxt(r[p[0]])); });
         if (r.state) { if (_own(STATES, String(r.state).toLowerCase())) o.push('state ' + r.state); else left.push(_cap(r.name) + ': the state "' + r.state + '".'); }
         if (r.barrier) o.push('barrier ' + (r.barrier === 'P' ? 'primary' : 'secondary'));
-        if (r.opts) Object.keys(r.opts).forEach(function (k) { if (k === 'size_in' && _fin(r.opts.size_in)) o.push('size ' + _zTxt(r.opts.size_in, met)); else left.push(_cap(r.name) + ': the option "' + k + '".'); });
+        if (r.opts) Object.keys(r.opts).forEach(function (k) { if (k === 'size_in' && _fin(r.opts.size_in)) o.push('size ' + _zTxt(r.opts.size_in, met)); else if (!(e && e.opts && e.opts[k] === r.opts[k])) left.push(_cap(r.name) + ': the option "' + k + '".'); });
         var known = ['id', 'kind', 'name', 'len_ft', 'od_in', 'id_in', 'jt_ft', 'count', 'lens_ft', 'wt_ppf', 'grade', 'conn', 'topEnd', 'botEnd', 'rating_psi', 'sealBore_in', 'material', 'equip',
                      'partNo', 'serial', 'pen', 'opts', 'state', 'label', 'note', 'grp', 'barrier', 'lenNom'];
         Object.keys(r).forEach(function (k) { if (known.indexOf(k) === -1) left.push(_cap(r.name) + ': the field "' + k + '".'); });

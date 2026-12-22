@@ -113,6 +113,6 @@ module.exports = [
     open(app); make(app); const W = app.win, X = W.WTS_schem_ext.shop; act(app, 'pane', 'more'); assert.strictEqual(view(app).querySelectorAll('input').filter((i) => i.getAttribute('type') === 'file').length, 1);
     let sent = null; W.__reportOverride = (t, h) => { sent = [t, h, W.__reportKicker]; }; act(app, 'print', ''); assert.ok(sent && /A-001 draft/.test(sent[0]) && /class="wsa-sh"/.test(sent[1])); assert.strictEqual(sent[2], 'Assembly record');
     P(app).view('drawing'); P(app).view('assemblies'); app.flush(20); assert.strictEqual(view(app).querySelectorAll('input').filter((i) => i.getAttribute('type') === 'file').length, 0, 'no picture chooser in the app'); delete W.__reportOverride;
-    const css = X.test.css; assert.ok(!/position:fixed/.test(css)); assert.ok(/:has\(\[data-wsb-view="assemblies"\]/.test(css)); assert.strictEqual(X.solo, true); errs(app, assert);
+    const css = X.test.css; assert.ok(!/position:fixed/.test(css)); assert.strictEqual(X.solo, true); assert.ok(app.find('#wsb_root .wsb-ed').classList.contains('wsb-solo'), 'the shell steps aside'); errs(app, assert);
   } }
 ];
