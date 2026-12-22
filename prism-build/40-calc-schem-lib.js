@@ -670,7 +670,7 @@
             function (d, u) { return { strings: [
                 _cs('conductor', 'Conductor', 'casing', 20, 94, 'K55', 26, 0, d.cond, 0),
                 _cs('surface', 'Surface casing', 'casing', 13.375, 54.5, 'J55', 17.5, 0, d.surf, 0),
-                _cs('production', 'Production casing', 'casing', 9.625, 40, 'L80', 12.25, 0, d.prod, d.surf - u(500, 150), { float: true })], openHole: { dia_in: 8.5, td_ft: d.td } }; },
+                _cs('production', 'Production casing', 'casing', 9.625, 40, 'L80', 12.25, 0, d.prod, d.surf - u(500, 150))], openHole: { dia_in: 8.5, td_ft: d.td } }; },
             [['cond', 'surf'], ['surf', 'prod'], ['prod', 'td']]],
         ['slotted', 'Slotted liner in open hole', 'Production casing above the reservoir and a slotted liner hung below it in open hole',
             [_in('cond', 'Conductor shoe', 100, 30), _in('surf', 'Surface casing shoe', 1200, 350), _in('prod', 'Production casing shoe', 5000, 1500),
@@ -678,7 +678,7 @@
             function (d, u) { return { strings: [
                 _cs('conductor', 'Conductor', 'casing', 13.375, 48, 'H40', 17.5, 0, d.cond, 0),
                 _cs('surface', 'Surface casing', 'casing', 9.625, 36, 'J55', 12.25, 0, d.surf, 0),
-                _cs('production', 'Production casing', 'casing', 7, 26, 'L80', 8.5, 0, d.prod, d.surf - u(500, 150), { float: true }),
+                _cs('production', 'Production casing', 'casing', 7, 26, 'L80', 8.5, 0, d.prod, d.surf - u(500, 150)),
                 _cs('slotted', 'Slotted liner', 'liner', 4.5, 11.6, 'L80', 6, d.stop, d.td, null, { pipe: 'slotliner' })], openHole: { dia_in: 6, td_ft: d.td } }; },
             [['cond', 'surf'], ['surf', 'prod'], ['stop', 'prod'], ['prod', 'td']]]
     ];

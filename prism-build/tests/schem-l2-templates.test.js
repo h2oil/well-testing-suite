@@ -224,6 +224,9 @@ module.exports = [
         [false, true].forEach((metric) => {
           const b = plain(lay.build({ metric })), tag = k + (metric ? ' metric' : ' imperial');
           assert.ok(b.ok, tag + ': ' + JSON.stringify(b.error)); assert.ok(b.notes.some((n) => /example input/.test(n)), tag + ': says the depths are example input (D8)');
+          // a float shoe only in the deepest string and never above an open hole (that shoe track is drilled out)
+          const deep = Math.max(...b.strings.map((s) => s.shoe_ft));
+          b.strings.forEach((s) => { if (s.float) assert.ok(s.shoe_ft === deep && !b.openHole, tag + ' ' + s.name + ': float shoe only in the deepest string, none above an open hole'); });
           b.strings.forEach((s, i) => {
             const st = tag + ' ' + s.name;
             if (metric) [s.top_ft, s.shoe_ft, s.toc_ft].forEach((v) => { if (v !== null) near(assert, Math.round(v * FT), v * FT, 1e-6, st + ': on round metres'); });
