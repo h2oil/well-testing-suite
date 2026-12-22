@@ -10,6 +10,8 @@
 //   PS7  the defaults give way to a module that took the key; every string from the model is escaped in the new panels
 'use strict';
 const WP = 'WSB-P1';
+// the modules of the other page lanes take the place of the shell's own small panels and dialogs: the tests of those load without them
+const ALONE = { sourceOverrides: ['ui-lib', 'ui-row', 'ui-tally', 'ui-well', 'ui-sheet', 'ui-shop'].reduce((o, k) => { o['49-calc-schem-' + k + '.js'] = null; return o; }, {}) };
 const P = (app) => app.win.WTS_schem_page;
 const stored = (app) => app.win.localStorage.getItem('wts_schematic');
 const M = (app) => P(app).model();
@@ -22,7 +24,7 @@ const setf = (app, k, v) => { const e = app.find(D + '[data-k="' + k + '"]'); if
 const bots = (app) => { const d = app.win.WTS_schem.depths(M(app), {}).byString; return M(app).strings.map((s) => [s.role, s.kind, +(d[s.id].bot).toFixed(6)]); };
 
 module.exports = [
-  { name: 'PS1 checks: by severity, select, fix with a distance, dismiss and bring back; KPI, list and report agree', wp: WP,
+  { name: 'PS1 checks: by severity, select, fix with a distance, dismiss and bring back; KPI, list and report agree', wp: WP, opts: ALONE,
     run(app, assert) {
       open(app, 'a1');
       const S = app.win.WTS_schem, F = app.win.WTS_schem_fmt, sid = tub(app).id, side = () => app.find('[data-wsb-ext="checks"]');
@@ -42,6 +44,12 @@ module.exports = [
       dist.value = 'x'; app.click(app.find('[data-act="chkfix"][data-id="' + shoe.key + '"]')); assert.strictEqual(dist.getAttribute('aria-invalid'), 'true');
       dist.value = '50'; app.click(app.find('[data-act="chkfix"][data-id="' + shoe.key + '"]')); app.flush(10);
       assert.ok(Math.abs(bots(app).find((b) => b[0] === 'tubing')[2] - (10180 - 50 / 0.3048)) < 1e-5, 'landed 50 m above the shoe');
+      assert.ok(/ m\b/.test(app.el('wsb_msg').textContent) && !/\d ft\b/.test(app.el('wsb_msg').textContent), 'its notes are in metres: ' + app.el('wsb_msg').textContent);
+      // every other fix of the engine says its depths in the display unit too
+      const m0 = M(app);
+      const t2 = S.clone(m0), ts = t2.strings.find((x) => x.id === sid), end = ts.rows.pop(); ts.rows.splice(1, 0, end); P(app).load(t2, 'test'); app.flush(10);
+      const fx = app.findAll('[data-act="chkfix"]').filter((b) => /to the bottom/.test(b.textContent))[0]; assert.ok(fx, 'an end item in the middle can be moved'); app.click(fx); app.flush(10);
+      assert.ok(!/\d ft\b/.test(app.el('wsb_msg').textContent) && /Undo/.test(app.el('wsb_msg').textContent), 'metres: ' + app.el('wsb_msg').textContent); P(app).undo(); P(app).undo(); app.flush(5);
       app.win.WTS_units.setSystem('imperial'); app.flush(50);
       P(app).undo(); app.flush(5);
       const pb = open1.find((c) => c.code === 'BELOW_PBTD');
@@ -54,7 +62,7 @@ module.exports = [
       app.click(app.find('[data-act="chkfix"][data-id="' + shoe.key + '"]')); app.flush(5);
       assert.ok(stored(app) === raw && P(app).state().cut && Math.abs(P(app).state().cut.md - 4180) < 1e-6, 'the question of the bottom rows');
     } },
-  { name: 'PS2 build checklist: every step follows the model; the next step leads somewhere', wp: WP,
+  { name: 'PS2 build checklist: every step follows the model; the next step leads somewhere', wp: WP, opts: ALONE,
     run(app, assert) {
       open(app);
       const S = app.win.WTS_schem, box = () => app.find('[data-wsb-ext="steps"]'), done = () => box().querySelectorAll('li.wsb-ok').length, next = () => box().querySelector('li.wsb-next');
@@ -71,7 +79,7 @@ module.exports = [
       open(app, 'a1'); assert.ok(done() >= 6 && /Real lengths/.test(next().textContent));
       act(app, 'goto', null, '[data-wsb-ext="steps"]'); assert.ok(S.find(M(app), P(app).state().sel[0]).obj.lenNom, 'the first placeholder is selected');
     } },
-  { name: 'PS3 start panel: cards, the card of a module, casing layouts, a described well, examples', wp: WP,
+  { name: 'PS3 start panel: cards, the card of a module, casing layouts, a described well, examples', wp: WP, opts: ALONE,
     run(app, assert) {
       const X = app.win.WTS_schem_ext;
       X.zwiz = { key: 'zwiz', slot: 'dialog', title: 'Wizard', start: { title: 'From the casing', text: 'Mine <b>x</b>', order: 1, arg: 'q' }, html: (api, arg) => '<p>Wizard ' + arg + '</p>' };
@@ -87,7 +95,7 @@ module.exports = [
       Object.keys(app.win.WTS_schem_lib.LAYOUTS).forEach((k) => { P(app).load(null); app.flush(5); act(app, 'start', 'casing', '#wsb_empty'); act(app, 'layuse', k); assert.ok(M(app) && M(app).strings.length >= 2 && M(app).strings.every((s) => s.role === 'casing'), k); });
       P(app).load(null); app.flush(5); act(app, 'sample', 'd4', '#wsb_empty'); assert.ok(M(app).survey, 'another example');
     } },
-  { name: 'PS4 add a string of every kind, with a template, beside another, open hole; refused values; Metric exact; remove', wp: WP,
+  { name: 'PS4 add a string of every kind, with a template, beside another, open hole; refused values; Metric exact; remove', wp: WP, opts: ALONE,
     run(app, assert) {
       open(app); app.win.WTS_units.setSystem('metric'); app.flush(50);
       const add = (what, f) => { act(app, 'addstr', what); Object.keys(f).forEach((k) => setf(app, k, f[k])); act(app, 'addgo'); };
@@ -128,7 +136,7 @@ module.exports = [
       assert.strictEqual(a.drag.over(-5, -5, 'Nipple'), null, 'outside the drawing'); assert.strictEqual(app.el('wsb_ghost').style.display, 'none');
       a.drag.over(200, 200, 'Nipple'); a.drag.end(); assert.strictEqual(app.el('wsb_ghost').style.display, 'none');
     } },
-  { name: 'PS7 the defaults give way to a module that took the key; model text is escaped in the new panels', wp: WP,
+  { name: 'PS7 the defaults give way to a module that took the key; model text is escaped in the new panels', wp: WP, opts: ALONE,
     run(app, assert) {
       const X = app.win.WTS_schem_ext; X.checks = { key: 'checks', order: 20, slot: 'side', title: 'Other', html: () => '<p>Other checks</p>' };
       open(app, 'a1'); assert.ok(/Other checks/.test(app.find('[data-wsb-ext="checks"]').textContent)); delete X.checks;

@@ -16,6 +16,8 @@
 const fs = require('fs');
 const path = require('path');
 const WP = 'WSB-P1';
+// the modules of the other page lanes take the place of the shell's own small panels and dialogs: the tests of those load without them
+const ALONE = { sourceOverrides: ['ui-lib', 'ui-row', 'ui-tally', 'ui-well', 'ui-sheet', 'ui-shop'].reduce((o, k) => { o['49-calc-schem-' + k + '.js'] = null; return o; }, {}) };
 const UA10 = /(?:^|[^A-Za-z0-9_])(psig|psia|psi|°F|ft\/s|ft³|ft²|ft|bbls?|BPD|STB|MMSCFD|MSCFD|MMSCF|MMscf|Mscf|MSCF|scf|SCF|gpm|lbm|lb|inH2O|mph|in²|Btu|BTU)(?![A-Za-z0-9_])/g;
 const P = (app) => app.win.WTS_schem_page;
 const stored = (app) => app.win.localStorage.getItem('wts_schematic');
@@ -54,7 +56,7 @@ function ptAt(app, md) {
 const quiet = (app, assert) => assert.deepStrictEqual(app.errors ? app.errors.filter((e) => /schematic/.test(String(e))) : [], []);
 
 module.exports = [
-  { name: 'PC1 Simple | True: one model and selection; the View menu; report figure and Notes follow the view; the offer and the reader of a survey', wp: WP,
+  { name: 'PC1 Simple | True: one model and selection; the View menu; report figure and Notes follow the view; the offer and the reader of a survey', wp: WP, opts: ALONE,
     run(app, assert) {
       open(app, 'd4');
       const pk = row(app, 'packer').id;
@@ -186,7 +188,7 @@ module.exports = [
       assert.ok(M(app).perfs.length === 0 && /Delete/.test(app.el('wsb_msg').textContent), 'a perforation is deleted by the key');
       quiet(app, assert);
     } },
-  { name: 'PC6 the row menu: right click, a held finger, the slot menu:row; the click that ends a held press presses nothing', wp: WP,
+  { name: 'PC6 the row menu: right click, a held finger, the slot menu:row; the click that ends a held press presses nothing', wp: WP, opts: ALONE,
     run(app, assert) {
       open(app, 'a1');
       const pk = row(app, 'packer').id, g = () => app.find('#wsb_draw [data-wsb="row"][data-id="' + pk + '"]'), menu = () => P(app).state().menu;
@@ -203,9 +205,9 @@ module.exports = [
       app.click(app.find('#wsb_ctx [data-act="cxdel"]')); app.flush(5);
       assert.ok(!tub(app).rows.some((r) => r.id === pk) && menu() === null, 'the next one is');
       const seen = [];
-      app.win.WTS_schem_ext.zrow = { key: 'zrow', slot: 'menu:row', title: 'Row', html: (api, arg) => '<button type="button" data-act="zz">Mine ' + arg.ids.length + '</button>', act: (n, el, api) => { seen.push(n); return true; } };
+      app.win.WTS_schem_ext.zrow = { key: 'zrow', slot: 'menu:row', title: 'Row', html: (api, arg) => '<button type="button" data-act="zz">Mine ' + (arg ? arg.ids.length : 0) + '</button>', act: (n, el, api) => { seen.push(n); return true; } };
       app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300);
-      assert.ok(!app.find('#wsb_tb_menus [data-wsb-menu="row"]'), 'the slot has no place in the toolbar');
+      assert.ok(/Mine 0/.test(app.find('#wsb_tb_menus [data-wsb-menu="row"]').textContent), 'the slot is a toolbar menu too');
       const nip = row(app, 'nipple').id; P(app).select([nip]); app.flush(5); act(app, 'rowmenu');
       assert.ok(/^Mine 1$/.test(app.el('wsb_ctx').textContent), 'a module fills the menu'); act(app, 'zz'); assert.ok(seen.join() === 'zz' && menu() === null, 'and gets its press');
       delete app.win.WTS_schem_ext.zrow;

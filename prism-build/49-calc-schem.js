@@ -86,7 +86,7 @@
 //          library rail can drag an item onto the drawing
 //          added by lane P1: mode() 'fit' | 'push', checks(), reveal(id), openRow(id), fill(text) (command box), drag {over(clientX, clientY,
 //          name) → {sid, md} | null (shows the line), end()} for a drag that starts in the library
-//   Slot menu:row = the row menu (html / bind get arg {id, sid, ids}); menu:view, menu:add and menu:file add to the page's own menus. A dialog
+//   Slot menu:row = a toolbar menu that is also the row menu at the pointer (there html / bind get arg {id, sid, ids}); menu:view, menu:add and menu:file add to the page's own menus. A dialog
 //   module may bring a card of the start panel: start {title, text, order, arg} (a card with the title of a built-in one replaces it).
 //   A view module with solo: true is shown without the command box, the figures, the rail and the side. The start panel, the build checklist
 //   and the survey offer open the dialogs start ({path: casing | string | test | describe}) and well ({sec: 'survey'}) when they exist.
@@ -117,7 +117,7 @@
                down: false, later: false, msgLater: false,     // down: a pointer press inside the page; later / msgLater: a repaint / a message held until it ends
                noteLater: null, armNew: false, tabSid: null, h: 0,    // a field note held during a press; New asked once; the tab last scrolled to; the room measured
                exag: null, selMode: false, probe: false, full: false, rail: false, more: false, anchor: null,      // diameter factor of the True view (null = automatic); touch select and probe modes; full screen; the library shown on a narrow page; where a range starts
-               hist: [], histAt: -1, marks: [], cut: null, ctx2: null, hold: null, pinch: null, chk: null, chkM: null, chkU: '', showIgn: false, helpOn: false, figW: 0 };
+               hist: [], histAt: -1, marks: [], cut: null, ctx2: null, hold: null, pinch: null, chk: null, chkM: null, chkU: '', full1: null, showIgn: false, helpOn: false, figW: 0 };
     // hist: typed entries, oldest first; marks: the depths a preview would change; cut: the question "remove the bottom rows"; ctx2: the open row menu
 
     function _doc() { return (typeof document !== 'undefined' && document) ? document : null; }
@@ -672,7 +672,7 @@
         return '<section class="wsb-ext" data-wsb-ext="' + x.key + '"' + (title ? ' aria-label="' + esc(title) + '"' : '') + '>' +
             (withTitle && title ? '<div class="wsb-ext-t">' + esc(title) + '</div>' : '') + '<div class="wsb-ext-b"></div></section>';
     }
-    // a module in the slot menu:row fills the menu of a row (right click, long press, the row's handle) and has no place in the toolbar
+    // a module in the slot menu:row is a toolbar menu as any other, and it also fills the menu of a row (right click, long press, the row's handle)
     function _isCtx(x) { return x.slot === 'menu' && x.name === 'row'; }
     var ADD_ITEMS = [['tubing', 'Tubing string'], ['long', 'Second tubing string, side by side'], ['work', 'Work or test string'], ['casing', 'Casing string'], ['liner', 'Liner'], ['tieback', 'Tie-back'], ['openhole', 'Open hole']];
     function _menuHtml(name, title, inner, aria) {
@@ -699,7 +699,6 @@
         var mods = _mods(), rail = '', side = '', view = {}, menu = {}, menuTitle = {};
         ST.mounted = [];
         mods.forEach(function (x) {
-            if (_isCtx(x)) return;                                       // the row menu: filled when it opens
             if (x.slot === 'rail') rail += _box(x, true);
             else if (x.slot === 'side') side += _box(x, true);
             else if (x.slot === 'view') view[x.name] = (view[x.name] || '') + _box(x, false);
@@ -718,7 +717,7 @@
         if ($('wsb_tb_add')) $('wsb_tb_add').innerHTML = _menuHtml('add', '+', ADD_ITEMS.map(function (a) { return '<button type="button" class="wsb-item" data-act="addstr" data-v="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join('') +
             '<button type="button" class="wsb-item" data-act="rmstr" id="wsb_rmstr" aria-label="Remove the string" style="display:none">Remove the string</button>' + (menu.add || ''), 'Add a string');
         mods.forEach(function (x) {
-            if (x.slot === 'dialog' || _isCtx(x)) return;
+            if (x.slot === 'dialog') return;
             var sec = root.querySelector('[data-wsb-ext="' + x.key + '"]'), el = sec ? sec.querySelector('.wsb-ext-b') : null;
             if (!el) return;
             _fill(x, el, undefined); _bind(x, el, undefined);
@@ -891,15 +890,7 @@
             b.setAttribute('title', last ? p[2] + (last.label ? ': ' + last.label : '') : p[3]);
         });
         _press('[data-act="fit"]', ST.fit);
-        var th = _theme(M), has = _hasContent(M);
-        if (!root.querySelector('[data-act="theme"]')) _paintViewMenu(M, has, _isTrue(M));
-        _press('[data-act="theme"][data-v="dark"]', th === 'dark'); _press('[data-act="theme"][data-v="paper"]', th === 'paper');
-        // the theme is a setting of the stored model: with nothing drawn there is nothing to set it on (no record is made for it)
-        Array.prototype.slice.call(root.querySelectorAll('[data-act="theme"]') || []).forEach(function (b) {
-            b.setAttribute('aria-disabled', has ? 'false' : 'true');
-            b.setAttribute('title', has ? (b.getAttribute('data-v') === 'paper' ? 'Draw on white, as printed' : 'Draw on the dark page background') : 'Nothing is drawn yet');
-        });
-        var tv = _isTrue(M);
+        var has = _hasContent(M), tv = _isTrue(M);
         _press('[data-act="mode"][data-v="simple"]', !tv); _press('[data-act="mode"][data-v="true"]', tv);
         Array.prototype.slice.call(root.querySelectorAll('[data-act="mode"]') || []).forEach(function (b) {
             b.setAttribute('aria-disabled', has ? 'false' : 'true');
@@ -947,8 +938,8 @@
             '<div class="wsb-vh">Both views</div>' + sel('Labels', 'labels', V.labels || 'tools', [['tools', 'Tools'], ['all', 'All rows'], ['off', 'Off']]) +
             sel('Second line', 'line2', V.line2 || 'md', [['md', 'Depth'], ['tvd', 'True vertical depth'], ['size', 'Size'], ['len', 'Length'], ['rating', 'Rating'], ['none', 'None']]) +
             chk('Casing shoes', 'shoes', V.shoes !== false) + chk('Reference depths', 'marks', V.marks !== false) + chk('Formations', 'rock', V.rock !== false) + chk('Barriers', 'barriers', V.barriers === true) +
-            '<div class="wsb-vr"><span>Drawing colours</span><span class="wsb-seg" role="group" aria-label="Drawing theme"><button type="button" class="wsb-btn" data-act="theme" data-v="dark" aria-pressed="' + (th === 'dark') + '">Dark</button>' +
-                '<button type="button" class="wsb-btn" data-act="theme" data-v="paper" aria-pressed="' + (th === 'paper') + '">Paper</button></span></div>');
+            '<div class="wsb-vr"><span>Drawing colours</span><span class="wsb-seg" role="group" aria-label="Drawing theme"><button type="button" class="wsb-btn" data-act="theme" data-v="dark" aria-pressed="' + (th === 'dark') + '" aria-disabled="' + !has + '" title="' + (has ? 'Draw on the dark page background' : 'Nothing is drawn yet') + '">Dark</button>' +
+                '<button type="button" class="wsb-btn" data-act="theme" data-v="paper" aria-pressed="' + (th === 'paper') + '" aria-disabled="' + !has + '" title="' + (has ? 'Draw on white, as printed' : 'Nothing is drawn yet') + '">Paper</button></span></div>');
         Array.prototype.slice.call(el.querySelectorAll('select') || []).forEach(function (x) { var c = x.getAttribute('data-cur'); if (x.value !== c) x.value = c; });
     }
     function _syncCmd(M) {
@@ -1215,9 +1206,11 @@
     // the zoom on the drawing now; the whole-well drawing has the height of the room, so its zoom is measured against the drawing at 100 %
     function _effZoom(M) {
         if (!ST.fit || !ST.lay || !_hasContent(M)) return ST.zoom;
-        var D = _D(), o = _drawOpts(M), h = 0;
+        var D = _D(), o = _drawOpts(M), h = 0, k = [_isTrue(M), o.width, o.exag].join();
+        if (ST.full1 && ST.full1.M === M && ST.full1.k === k) return ST.full1.h > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, ST.lay.height / ST.full1.h)) : 1;
         delete o.height; o.zoom = 1;
         try { h = _isTrue(M) ? D.trueView(M, _ctx(), o).height : D.map(M, _ctx(), o).height; } catch (e) { h = 0; }
+        ST.full1 = { M: M, k: k, h: h };      // once per model and width
         return h > 0 ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, ST.lay.height / h)) : 1;
     }
     // zoom to z with the depth under (cx, cy) client px (left out: the middle of the box) kept where it is
@@ -1441,16 +1434,24 @@
         else if (name === 'chkoff') a.commit(S.ignoreCheck(M, key, true), 'Dismiss a check');
         else if (name === 'chkback') a.commit(S.ignoreCheck(M, key, false), 'Bring back a check');
         else if (name === 'chkfix') {
-            var i = Number(el.getAttribute('data-v')) || 0, f = _fixes(c)[i], o = { fix: i, fmt: a.fmt }, inp = el.closest('.wsb-ckf') ? el.closest('.wsb-ckf').querySelector('[data-k="dist"]') : null;
+            var i = Number(el.getAttribute('data-v')) || 0, f = _fixes(c)[i], inp = el.closest('.wsb-ckf') ? el.closest('.wsb-ckf').querySelector('[data-k="dist"]') : null;
             if (f && f.ask && inp) {
                 var q = a.fmt.qty(String(inp.value).trim(), 'length');
                 if (!q || q.cat !== 'length' || !(q.v >= 0)) { inp.setAttribute('aria-invalid', 'true'); _refuse(inp, 'Give the distance as a number of 0 or more.'); return true; }
-                o.distance_ft = q.v;
-                if (f.op === 'setBottom') { _landR(S.applyFix(M, c, o), f.args[0], f.ask.ref_ft - q.v); return true; }
+                if (f.op === 'setBottom') { _landR(S.op.setBottom(M, f.args[0], f.ask.ref_ft - q.v, { fmt: a.fmt }), f.args[0], f.ask.ref_ft - q.v); return true; }
             }
-            a.commit(S.applyFix(M, c, o), f ? String(f.label).replace(/ \(a default.*\)$/, '') : 'Fix');
+            a.commit(_applyFix(M, c, i, a.fmt), f ? String(f.label).replace(/ \(a default.*\)$/, '') : 'Fix');
         }
         return true;
+    }
+    // WTS_schem.applyFix copies the arguments of a fix as JSON, so its operation cannot get the page's number format and would write its notes in
+    // feet: the operations the checks use are called here with it (the place of the options per operation); anything else goes through applyFix
+    var FIX_OPT = { insertRow: 3, updateRow: 3, moveBy: 3, moveTo: 3, setBottom: 2, addLine: 1 };
+    function _applyFix(M, c, i, F) {
+        var S = _S(), f = _fixes(c)[i], k = f ? FIX_OPT[f.op] : null, args;
+        if (k == null || !Array.isArray(f.args) || typeof S.op[f.op] !== 'function') return S.applyFix(M, c, { fix: i });
+        args = JSON.parse(JSON.stringify(f.args)); args[k] = Object.assign({}, args[k] || {}, { fmt: F });
+        return S.op[f.op].apply(null, [M].concat(args));
     }
     function _landR(r, sid, md) {
         var M = _M(), s = _str(M, sid);
@@ -2066,7 +2067,7 @@
         else if (name === 'sample') _loadSample(v);
         else if (name === 'new') { if (!ST.armNew && _hasContent(_M())) { ST.armNew = true; b.textContent = NEW_ASK; return true; } _disarmNew(); load(null, 'new'); }
         else if (name === 'cmdgo') _cmdGo();
-        else if (name === 'chip') { var inp = $('wsb_cmd'); if (inp) { inp.value = String(v || ''); _cmdGo(); try { inp.focus(); } catch (e) { /* ignore */ } } }
+        else if (name === 'chip') { var inp = $('wsb_cmd'); if (inp) { inp.value = String(v || ''); ST.pend = null; _cmdGo(); try { inp.focus(); } catch (e) { /* ignore */ } } }
         else if (name === 'dlgclose') _close(false);
         else return false;
         if (menu && /^(sample|new|survey|addstr|rmstr|dlg|start|wpimport)$/.test(name)) menu.removeAttribute('open');

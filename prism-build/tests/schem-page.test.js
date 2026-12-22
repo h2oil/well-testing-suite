@@ -42,6 +42,8 @@ const path = require('path');
 const FX = require('./_schem-shapes.js');
 
 const WP = 'WSB-W0';
+// the modules of the other page lanes take the place of the shell's own small panels and dialogs: the tests of those load without them
+const ALONE = { sourceOverrides: ['ui-lib', 'ui-row', 'ui-tally', 'ui-well', 'ui-sheet', 'ui-shop'].reduce((o, k) => { o['49-calc-schem-' + k + '.js'] = null; return o; }, {}) };
 const KEY = FX.STORE.KEY;
 const FT = 0.3048;
 const HOSTILE = '<img src=x onerror=alert(1)>';
@@ -139,6 +141,7 @@ module.exports = [
   {
     name: 'SP2 first open, empty storage: one render + one calc, WTS_state.schematic, nothing stored; editor / command box / drawing markup; Notes; editor clicks write no record; no timer',
     wp: WP,
+    opts: ALONE,
     run(app, assert) {
       const W = app.win;
       open(app);
@@ -470,6 +473,7 @@ module.exports = [
   {
     name: 'SP11 WTS_schem_ext host: side / view / dialog / menu slots, unknown slot ignored; html / bind / render / act / onModel; api keys = fixture EXT_API / EXT_UI',
     wp: WP,
+    opts: ALONE,
     run(app, assert) {
       const W = app.win, X = W.WTS_schem_ext;
       const calls = { html: 0, bind: [], render: [], act: [], onModel: [], api: null };
@@ -669,6 +673,7 @@ module.exports = [
   {
     name: 'SP14 row panel: untagged text cells converted only when edited (Metric length and OD exact), a bad length refused; Move up / down, Duplicate, Delete, Move to depth',
     wp: WP,
+    opts: ALONE,
     run(app, assert) {
       const W = app.win, S = W.WTS_schem;
       W.WTS_units.setSystem('metric');
@@ -864,6 +869,7 @@ module.exports = [
   {
     name: 'SP16 the wave-0 review: chips from the active string, command line class, File menu and New twice, refusals under the field, report fixes',
     wp: WP,
+    opts: ALONE,
     opts: { globals: XMLS },
     run(app, assert) {
       const W = app.win, S = W.WTS_schem, REPO = path.resolve(__dirname, '..', '..');
