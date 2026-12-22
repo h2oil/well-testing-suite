@@ -674,7 +674,7 @@
             (m ? '<div class="wsa-q">' + (o.qrPng ? '<img src="' + esc(o.qrPng) + '" alt="QR code">' : Q.svg(m, 112, { title: txt })) + esc(txt) + '</div>' : '') + '</div>';
         var dr = drawing(b, { height: Math.min(520, Math.max(220, b.rows.length * 34)), uid: 'wsash' });
         h += sec('Items, from the top down', '<div class="wsa-two">' + (dr ? '<figure>' + dr.svg + '</figure>' : '') + '<div>' + tbl(['#', 'Item', 'Tag', 'OD \u00d7 ID (' + su + ')', '>Length (' + lu + ')', '>Measured (' + lu + ')', 'Serial no.', 'Part no.', 'Pre-drift'], b.rows.map(function (r, i) {
-            return [td(i + 1), td(r.name), td(r.tag), td(_diaT(F, r.od_in) + ' \u00d7 ' + _diaT(F, r.id_in)), td((r.lenNom ? '\u2248 ' : '') + _v(F, r.len_ft, 'length', 2, 3), 1), td(_v(F, r.meas_ft, 'length', 2, 3), 1), td(r.serial), td(r.partNo), td(DFT[r.dft], 0, r.dft === 'fail')];
+            return [td(i + 1), td(r.name), td(r.tag), td(_diaT(F, r.od_in) + ' \u00d7 ' + _diaT(F, r.id_in)), td((r.lenNom ? '\u2248 ' : '') + _v(F, r.len_ft, 'length', 3, 3), 1), td(_v(F, r.meas_ft, 'length', 3, 3), 1), td(r.serial), td(r.partNo), td(DFT[r.dft], 0, r.dft === 'fail')];
         })) + '</div></div>');
         var C = conns(b), MK = { ok: 'In range', low: 'Below minimum', high: 'Above maximum' };
         h += sec('Make-up', kv([['Made up by', b.mk.by || NOT], ['Date', b.mk.date || NOT], ['Thread compound', b.mk.compound], ['Torque unit / tong', b.mk.tool]]) + (C.length ? tbl(['Connection', 'Between', '>Minimum (' + tu + ')', '>Optimum', '>Maximum', '>Applied', 'Result'], C.map(function (c) {
