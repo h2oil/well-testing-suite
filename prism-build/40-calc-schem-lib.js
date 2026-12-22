@@ -202,6 +202,9 @@
         { roles: BOTH, fields: F_PKR, states: SET, also: ['openhole'] });
     _e('infpkr', 'packers', 'Inflatable packer', 'IFP', 'packer_inf', 12, ['inflatable packer', 'inflate packer', 'inflatable'], { roles: BOTH, fields: F_PKR, states: SET, also: ['openhole'] });
     _e('anchor', 'packers', 'Tubing anchor', 'TAC', 'anchor', 3, ['anchor', 'tubing anchor', 'tubing anchor catcher', 'anchor catcher', 'tac'], { fields: F_TOOL, states: SET });
+    // what holds a string that hangs inside the tubing (plan section 19): the item says whether the space between the two strings is closed
+    _e('hangpack', 'packers', 'Hang-off packer (seals in the tubing)', 'HOP', 'packer_ret', 6, ['hang-off packer', 'hang-off pack-off', 'hangoff packer', 'hang-off packer (seals in tubing)'], { fields: F_PKR, states: SET, end: 'top' });
+    _e('hangslip', 'packers', 'Hang-off tool (no seal)', 'HOT', 'anchor', 3, ['hang-off tool', 'slip hang-off', 'hangoff tool'], { fields: F_TOOL, states: SET, end: 'top' });
 
     // seals
     _e('seal', 'seals', 'Seal assembly', 'SA', 'seal', 6, ['seal', 'seal assembly', 'seal unit', 'seal stack', 'stinger'], { fields: F_SEAL });
@@ -819,6 +822,15 @@
         for (var i = 0; i < n; i++) { p.push(_P({ rest: i === 0 ? 2 : 1 / (1 + 0.25 * i) })); p.push(_T('spm', i === 0 ? { note: 'Mandrel spacing is illustrative: set the valve depths from a gas-lift design.' } : {})); }
         return p.concat([_P({ jts: 1 }), _T('packer'), _P({ jts: 1 }), _T('nipple'), _T('guide')]);
     }
+    // what holds a string inside the tubing (plan section 19): o.hang 'wellhead' | 'sealed' | 'open' | 'none'; not said: the wellhead when the string
+    // starts at the top of the string it hangs in, else the hang-off packer
+    var HANG_ITEM = { wellhead: 'thanger', sealed: 'hangpack', open: 'hangslip' };
+    function _hangPart(c) {
+        var h = c.o.hang, host = (c.s && c.s.in) ? _string(c.M, c.s.in) : null, top = c.s ? c.s.top_ft : (_fin(c.o.top_ft) ? c.o.top_ft : 0);
+        if (h === 'none') return [];
+        if (!_own(HANG_ITEM, h)) h = top <= (host ? host.top_ft : 0) + EPS ? 'wellhead' : 'sealed';
+        return [_T(HANG_ITEM[h])];
+    }
     // the depth of the mudline below the datum: the entered value, else the datum elevation above the sea plus the water depth
     function _mudline(c) {
         if (_fin(c.o.mudline_ft) && c.o.mudline_ft > 0) return c.o.mudline_ft;
@@ -882,7 +894,7 @@
         _tpl('injector', 'Water injector', 'Injection valve, expansion joint above the packer and a nipple tail', 'completion', 'tubing', 'tubing',
             function () { return [_T('thanger'), _T('pup'), _P({ to: [300, 90] }), _T('injv'), _P({ rest: 1 }), _T('expjoint'), _P({ jts: 1 }), _T('packer'), _P({ jts: 1 }), _T('nogo'), _T('guide')]; }),
         _tpl('velocity', 'Velocity string', 'A small string hung inside the production tubing to lift liquid from a gas well', 'lift', 'tubing', 'ct',
-            function () { return [_T('thanger'), _P({ rest: 1 }), _T('nipple'), _P({ jts: 1 }), _T('muleshoe')]; }, { needs: { inTubing: true }, feature: 'velocityTemplate' }),
+            function (c) { return _hangPart(c).concat([_P({ rest: 1 }), _T('nipple'), _P({ jts: 1 }), _T('muleshoe')]); }, { needs: { inTubing: true }, feature: 'velocityTemplate', makes: 'inner' }),
         _tpl('tcp', 'Cased-hole test string, tubing-conveyed guns', 'Test tools above a retrievable test packer and the guns below it', 'test', 'work', 'dp',
             function (c) { return [_P({ rest: 1 }), _T('revval'), _P({ jts: 2 }), _T('circval'), _P({ kind: 'dc', jts: 6 }), _T('rasub'), _T('tester'), _T('carrier'), _T('jar'), _T('safetyjt'),
                                    _T('testpkr'), _T('portedsub'), _P({ jts: 2 })].concat(_gunsParts(c)); },

@@ -108,6 +108,8 @@ module.exports = [
         const e = L.ENTRIES[k], i = info[e.sym];
         assert.ok(i, k + ': symbol ' + e.sym + ' is drawn');
         const want = i.end || null, got = e.end || null;
+        // what holds a string inside the tubing (plan section 19): the retrievable packer and the anchor symbols, at the top of their string
+        if (k === 'hangpack' || k === 'hangslip') { assert.deepStrictEqual([got, want], ['top', null], k + ' starts a string'); return; }
         if (MID.includes(k)) { assert.strictEqual(got, null, k + ' is not a string end'); assert.strictEqual(want, 'top', k + ': the hanger symbol'); return; }
         if (want === 'both') assert.ok(got === 'bot' || got === 'top', k + ': a symbol that ends either way: the entry says which (' + got + ')');
         else assert.strictEqual(got, want, k + ': end as the symbol ' + e.sym + ' draws it');
