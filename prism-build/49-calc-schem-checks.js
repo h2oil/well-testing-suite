@@ -447,7 +447,7 @@
                 if (!tool(yl) || !(ys.top < yl.bot - EPS && yl.top < ys.bot - EPS)) return;
                 var jt = _fin(shortS.s.pipe.jt_ft) ? shortS.s.pipe.jt_ft : (_fin(longS.s.pipe.jt_ft) ? longS.s.pipe.jt_ft : null);
                 add('DUAL_STAGGER', { sid: shortS.s.id, rowId: ys.r.id, rows: [ys.r.id, yl.r.id], keys: [ys.r.id, yl.r.id],
-                    text: _rowName(P, ys) + ' of ' + _text(shortS.s.name, 30) + ' sits beside ' + _rowName(P, yl) + ' of ' + _text(longS.s.name, 30) + ' at ' + _dep(F, ys.top) + ': stagger them.',
+                    text: _rowName(P, ys) + ' sits beside ' + _rowName(P, yl) + ' at ' + _dep(F, ys.top) + ': stagger them.',
                     fixes: [jt !== null && !ys.info.pipe ? { label: 'Move ' + _rowName(P, ys) + ' one joint down (' + _len(F, jt) + ')', op: 'moveTo', args: [shortS.s.id, ys.r.id, ys.top + jt] } : null] });
             });
         });
@@ -471,7 +471,7 @@
             if (shortS.bot >= yp.top - EPS && shortS.bot <= yp.bot + EPS) return;
             var lastS = shortS.rows[shortS.rows.length - 1].r.id;
             add('DUAL_LAND', { sid: shortS.s.id, rowId: lastS, rows: [lastS, yp.r.id], keys: [shortS.s.id, yp.r.id],
-                text: _text(shortS.s.name, 40) + ' ends at ' + _dep(F, shortS.bot) + ', not in ' + _rowName(P, yp) + ' of ' + _text(longS.s.name, 40) + ' (' + _dep(F, yp.top) + ' to ' + _dep(F, yp.bot) + ').',
+                text: _text(shortS.s.name, 40) + ' ends at ' + _dep(F, shortS.bot) + ', not in ' + _rowName(P, yp) + ' (' + _dep(F, yp.top) + ' to ' + _dep(F, yp.bot) + ').',
                 fixes: [{ label: 'Land ' + _text(shortS.s.name, 40) + ' in ' + _rowName(P, yp) + ' at ' + _dep(F, yp.top), op: 'setBottom', args: [shortS.s.id, yp.top] }] });
         });
     }
