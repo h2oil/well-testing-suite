@@ -628,7 +628,17 @@
                 W.revs.push(rv);
             });
         } else if (M.revs != null) fix('BAD_KIND', 'The list "revs" was not a list and was cleared.');
-        if (Array.isArray(M.asm)) { W.asm = clone(M.asm.filter(_isObj)); if (W.asm.length !== M.asm.length) fix('BAD_KIND', 'An unreadable assembly record was dropped.'); }
+        if (Array.isArray(M.asm)) { W.asm = clone(M.asm.filter(_isObj)); if (W.asm.length !== M.asm.length) fix('BAD_KIND', 'An unreadable assembly record was dropped.');
+            // a record without a usable id is shown nowhere: it gets a new one, and is named
+            var aid = {}, aMax = 0;
+            W.asm.forEach(function (a) { if (typeof a.id === 'string' && /^a\d{1,9}$/.test(a.id)) aMax = Math.max(aMax, +a.id.slice(1)); });
+            W.asm.forEach(function (a) {
+                if (typeof a.id === 'string' && /^a\d{1,9}$/.test(a.id) && !aid[a.id]) { aid[a.id] = 1; return; }
+                if (a.id == null) return;
+                a.id = 'a' + (++aMax); aid[a.id] = 1;
+                fix('BAD_KIND', 'The assembly record "' + (typeof a.name === 'string' && a.name.trim() ? a.name.trim().slice(0, 40) : 'without a name') + '" had an unusable id and got a new one.', true);
+            });
+        }
         else if (M.asm != null) fix('BAD_KIND', 'The list "asm" was not a list and was cleared.');
         // the next assembly record number (plan v2: never issued twice); missing in a record written before plan v2 = 1, without a word
         if (_fin(M.asmNext) && M.asmNext >= 1 && Math.floor(M.asmNext) === M.asmNext) W.asmNext = M.asmNext;

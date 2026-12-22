@@ -453,6 +453,15 @@
         // DUAL_STAGGER: two tools at the same depth (the dual packer holds the other string by design; pipe, pup joints and the hangers that
         // start the strings are not tools to stagger: one dual hanger holds both)
         function tool(y) { return !(y.info.pipe || y.info.pup || y.info.dualPacker || y.info.topItem); }
+        // the smallest whole number of joints that brings the tool past the one beside it; none when another tool of either string, or the
+        // end of the string, is there: a fix must clear its own check
+        function _past(ys, yl, jt) {
+            if (jt === null || !(jt > EPS) || ys.info.pipe) return null;
+            var n = Math.max(1, Math.ceil((yl.bot - ys.top) / jt - 1e-9)), top2 = ys.top + n * jt, bot2 = top2 + ys.r.len_ft, by = n * jt;
+            if (bot2 > shortS.bot + EPS) return null;
+            var hit = longS.rows.some(function (y) { return tool(y) && top2 < y.bot - EPS && y.top < bot2 - EPS; }) || shortS.rows.some(function (y) { return y !== ys && !(y.info.pipe && !y.r.lens_ft) && top2 < y.bot - EPS && y.top < bot2 - EPS; });
+            return hit ? null : { label: 'Move ' + _rowName(P, ys) + ' ' + (n === 1 ? 'one joint' : n + ' joints') + ' down (' + _len(F, by) + ')', op: 'moveTo', args: [shortS.s.id, ys.r.id, top2] };
+        }
         shortS.rows.forEach(function (ys) {
             if (!tool(ys)) return;
             longS.rows.forEach(function (yl) {
@@ -460,7 +469,7 @@
                 var jt = _fin(shortS.s.pipe.jt_ft) ? shortS.s.pipe.jt_ft : (_fin(longS.s.pipe.jt_ft) ? longS.s.pipe.jt_ft : null);
                 add('DUAL_STAGGER', { sid: shortS.s.id, rowId: ys.r.id, rows: [ys.r.id, yl.r.id], keys: [ys.r.id, yl.r.id],
                     text: _rowName(P, ys) + ' sits beside ' + _rowName(P, yl) + ' at ' + _dep(F, ys.top) + ': stagger them.',
-                    fixes: [jt !== null && !ys.info.pipe ? { label: 'Move ' + _rowName(P, ys) + ' one joint down (' + _len(F, jt) + ')', op: 'moveTo', args: [shortS.s.id, ys.r.id, ys.top + jt] } : null] });
+                    fixes: [_past(ys, yl, jt)] });
             });
         });
         // DUAL_FIT: the entered ODs side by side against the casing (drift, else ID) at every row boundary of the overlap
@@ -570,6 +579,19 @@
         if (_fin(v.drift_in) && _fin(v.od_in)) v.clearDrift_in = v.drift_in - v.od_in;
         FIT_KEYS.forEach(function (k) { x[k] = v[k] === undefined ? null : v[k]; });
         return x;
+    }
+    // the rows of the inner strings that a weight or a volume leaves out: no weight per length, no inside diameter entered
+    function leftOut(M) {
+        var o = { wt: 0, id: 0, len_wt: 0, len_id: 0 };
+        _strings(M).forEach(function (s) { if (s.role === 'tubing') s.rows.forEach(function (r) { if (!_fin(r.wt_ppf)) { o.wt++; o.len_wt += r.len_ft; } if (!_fin(r.id_in)) { o.id++; o.len_id += r.len_ft; } }); });
+        return o;
+    }
+    // where the open hole starts: the deepest shoe of a cased string (a slotted liner lies in the open hole), never below its own bottom
+    function openHoleTop(M) {
+        if (!_isObj(M) || !_isObj(M.openHole) || !_fin(M.openHole.td_ft)) return null;
+        var D = S.depths(M, null), sh = 0;
+        _strings(M).forEach(function (s) { if (s.role === 'casing' && s.rows.length && s.kind !== 'slotted') sh = Math.max(sh, D.byString[s.id].bot); });
+        return Math.min(sh, M.openHole.td_ft);
     }
     function stats(M, ctx) {
         var D = _ready() ? S.depths(M, ctx) : null, out = { td: null, stringBot: null, deepestShoe: null, tools: 0, lines: 0, checksOpen: null, joints: 0, pups: 0, len_ft: null,
@@ -1082,7 +1104,7 @@
 
     // ── namespace (merged) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
     S.FIT_TIGHT_IN = FIT_TIGHT_IN; S.STEEL_PPG = STEEL_PPG; S.CHECK_CODES = CHECK_CODES.slice(); S.CHECK_SEV = CHECK_SEV; S.VERDICTS = VERDICTS.slice(); S.VERDICT_WORDS = VERDICT_WORDS;
-    S.checks = checks; S.applyFix = applyFix; S.ignoreCheck = ignoreCheck; S.stats = stats; S.totals = totals; S.fitAt = fitAt;
+    S.checks = checks; S.applyFix = applyFix; S.ignoreCheck = ignoreCheck; S.stats = stats; S.leftOut = leftOut; S.openHoleTop = openHoleTop; S.totals = totals; S.fitAt = fitAt;
     S.linePath = linePath; S.protectors = protectors; S.ctxFromSurvey = ctxFromSurvey; S.ctxOf = ctxOf;
     var rev = S.rev = S.rev || {};
     rev.next = next; rev.issue = issue; rev.diff = diff; rev.restore = restore; rev.journal = journal; rev.STATUS = REV_STATUS.slice(); rev.SNAP_KEEP = SNAP_KEEP;

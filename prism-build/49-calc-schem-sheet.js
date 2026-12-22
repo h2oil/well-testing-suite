@@ -249,6 +249,7 @@
         var pb = _arr(M.plugs).filter(function (p) { return p.kind === 'pbtd'; })[0], inc = null, path = K.ctx && K.ctx.path;
         if (path && _arr(path.stations).length) path.stations.forEach(function (md) { var a = _try(function () { return path.at(md); }, null); if (a && _fin(a.inc)) inc = Math.max(inc == null ? 0 : inc, a.inc); });
         var open = _arr(M.perfs), dv = function (v) { return _fin(v) ? F.depth(v) : ''; }, dt = function (v) { var t = K.tvd(v); return t ? t + ' ' + lu : ''; };
+        var lo = _try(function () { return S.leftOut(M); }, {}), part = function (t, n, what) { return t && n ? t + ' (without ' + K.cnt(n) + (n === 1 ? ' row' : ' rows') + ' with no ' + what + ')' : t; };
         out.push(_pairs('data', 'Well data', [
             ['Depth reference', M.ref.datum + (M.ref.name ? ' ' + M.ref.name : '')],
             ['Reference elevation', _fin(M.ref.elev_ft) ? F.len(M.ref.elev_ft) : 'not entered'],
@@ -256,7 +257,7 @@
             ['Total depth', dv(st.td)], ['Total depth, TVD', dt(st.td)], ['Plug-back depth', pb ? dv(pb.top_ft) : ''], ['Deepest casing shoe', dv(st.deepestShoe)], ['Deepest shoe, TVD', dt(st.deepestShoe)], ['Inner string bottom', dv(st.stringBot)], ['Inner string bottom, TVD', dt(st.stringBot)],
             ['Top perforation', open.length ? dv(Math.min.apply(null, open.map(function (p) { return p.top_ft; }))) : ''], ['Bottom perforation', open.length ? dv(Math.max.apply(null, open.map(function (p) { return p.bot_ft; }))) : ''],
             ['Smallest entered ID', (st.minId && _fin(st.minId.in)) ? F.dia(st.minId.in) : ''], ['Largest inclination', _fin(inc) ? F.fmt(inc, 1, 1) + '\u00b0' : ''],
-            ['String volume \u2248', K.q(st.capTbg_bbl, 'volume', 'bbl')], ['Annulus volume \u2248', K.q(st.capAnn_bbl, 'volume', 'bbl')], ['String weight in air \u2248', st.wtAir_lb > 0 ? K.q(st.wtAir_lb, 'mass', 'lb', 0) : '']
+            ['String volume \u2248', part(K.q(st.capTbg_bbl, 'volume', 'bbl'), lo.id, 'ID')], ['Annulus volume \u2248', K.q(st.capAnn_bbl, 'volume', 'bbl')], ['String weight in air \u2248', st.wtAir_lb > 0 ? part(K.q(st.wtAir_lb, 'mass', 'lb', 0), lo.wt, 'weight') : '']
         ]));
         var tubing = M.strings.filter(function (s) { return s.role === 'tubing' && s.rows.length; }), casing = M.strings.filter(function (s) { return s.role === 'casing' && s.rows.length; });
         if (P.rows) tubing.forEach(function (s) {
@@ -273,7 +274,7 @@
                 var sub = [_sections(K, s), tools.length ? tools.slice(0, 6).join(', ') + (tools.length > 6 ? ' and ' + K.cnt(tools.length - 6) + ' more' : '') : ''].filter(Boolean).join('. ');
                 return { c: [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', _fin(p.wt_ppf) ? F.fmt(F.dv(p.wt_ppf, 'linearMass'), 0, 2) : '', p.grade || '', p.conn || '', K.dia(p.id_in), _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', K.d(d.top), K.d(d.bot), K.tvd(d.bot), K.d(s.toc_ft)], sub: sub };
             });
-            if (M.openHole) { var sh = 0; casing.forEach(function (s) { if (s.kind !== 'slotted') sh = Math.max(sh, K.D.byString[s.id].bot); }); cr.push({ c: ['Open hole', '', '', '', '', '', F.sizeName(M.openHole.dia_in), K.d(Math.min(sh, M.openHole.td_ft)), K.d(M.openHole.td_ft), K.tvd(M.openHole.td_ft), ''] }); }
+            if (M.openHole) { cr.push({ c: ['Open hole', '', '', '', '', '', F.sizeName(M.openHole.dia_in), K.d(_try(function () { return S.openHoleTop(M); }, null)), K.d(M.openHole.td_ft), K.tvd(M.openHole.td_ft), ''] }); }
             out.push(_table('programme', 'Casing programme', [{ t: 'String', flex: true, min: 88 }, { t: 'Size' }, { t: 'Weight', u: F.lab('linearMass', 'lb/ft'), al: 'r' }, { t: 'Grade' }, { t: 'Connection', drop: 1 }, { t: 'ID', u: su, al: 'r', drop: 3, as: 'ID' }, { t: 'Hole' },
                 { t: 'Top MD', u: lu, al: 'r' }, { t: 'Shoe MD', u: lu, al: 'r' }, { t: 'Shoe TVD', u: lu, al: 'r', drop: 2, as: 'shoe TVD' }, { t: 'Cement top', u: lu, al: 'r' }], cr));
         }

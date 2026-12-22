@@ -47,7 +47,7 @@ module.exports = [
       const m = P(app).model(), s = tub(m), t = S.tally(m, s.id, {}), codes = S.codes(m), tr = Array.from(V(app).querySelectorAll('tr.wsb-tr'));
       assert.strictEqual(tr.length, t.length, k + ' rows');
       const heads = Array.from(V(app).querySelectorAll('thead th')).map((x) => x.textContent);
-      assert.strictEqual(heads.indexOf('TVD (ft)') !== -1, !!m.survey, k + ' TVD column only with a survey');
+      assert.strictEqual(heads.indexOf('Top TVD (ft)') !== -1, !!m.survey, k + ' TVD column only with a survey');
       tr.forEach((r, i) => {
         const c = Array.from(r.querySelectorAll('td')).map((x) => x.textContent), at = (h) => c[heads.indexOf(h)];
         assert.strictEqual(c[1], codes[t[i].id]); assert.strictEqual(at('Item'), t[i].name);

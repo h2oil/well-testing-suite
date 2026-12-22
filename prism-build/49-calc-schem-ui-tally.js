@@ -262,7 +262,7 @@
     // ── the tally view ─────────────────────────────────────────────────────────────────────────────────────
     var T = { exp: {}, many: false, parts: false, fluid: null, fluidText: '', root: null, out: null, drag: null, anchor: null, eat: false };
     // the depths right after the item: on a narrow screen the columns that scroll out of sight are the others (review desktop-03)
-    var COLS = [['name', 'Item'], ['len', 'Length', 'length'], ['top', 'Top', 'length'], ['bot', 'Bottom', 'length'], ['jts', 'Joints'], ['od', 'OD', 'lengthSmall'], ['idc', 'ID', 'lengthSmall'], ['tvd', 'TVD', 'length'],
+    var COLS = [['name', 'Item'], ['len', 'Length', 'length'], ['top', 'Top', 'length'], ['bot', 'Bottom', 'length'], ['jts', 'Joints'], ['od', 'OD', 'lengthSmall'], ['idc', 'ID', 'lengthSmall'], ['tvd', 'Top TVD', 'length'],
                 ['cum', 'Cumulative', 'length'], ['grp', 'Group'], ['maker', 'Maker'], ['partNo', 'Part no.'], ['serial', 'Serial no.']];
     var IMP = { length: 'ft', lengthSmall: 'in' };
 
@@ -389,7 +389,7 @@
         if (!T.exp[r.id]) return [];
         return _S().tally(a.M(), s.id, { joints: true }).filter(function (x) { return x.id === r.id && x.j; }).map(function (x) {
             return '<tr class="wsb-jt" data-wsb-key="j:' + esc(r.id) + '"><td></td><td></td>' + cols.map(function (c) {
-                var v = c[0] === 'name' ? 'Joint ' + x.j + (x.rem ? ' (what is left of the run)' : '') : (c[0] === 'len' ? _dep(F, x.len) : (c[0] === 'top' ? _dep(F, x.top) : (c[0] === 'bot' ? _dep(F, x.bot) : (c[0] === 'cum' ? _dep(F, x.cum) : (c[0] === 'tvd' ? _dep(F, a.ctx().tvdAt(x.bot)) : '')))));
+                var v = c[0] === 'name' ? 'Joint ' + x.j + (x.rem ? ' (what is left of the run)' : '') : (c[0] === 'len' ? _dep(F, x.len) : (c[0] === 'top' ? _dep(F, x.top) : (c[0] === 'bot' ? _dep(F, x.bot) : (c[0] === 'cum' ? _dep(F, x.cum) : (c[0] === 'tvd' ? _dep(F, a.ctx().tvdAt(x.top)) : '')))));
                 return '<td class="' + (c[0] === 'name' ? 'wsb-tn wsb-stick' : (c[2] ? 'wsb-n' : '')) + '">' + esc(v) + '</td>';
             }).join('') + '</tr>';
         });
@@ -450,7 +450,7 @@
                 else if (col === 'od' || col === 'idc') v = _dia(F, col === 'od' ? x.od : x.id_in);
                 else if (col === 'len') v = (x.lenNom ? NEAR + ' ' : '') + _dep(F, x.len);
                 else if (col === 'top') v = _dep(F, x.top); else if (col === 'bot') v = _dep(F, x.bot); else if (col === 'cum') v = _dep(F, x.cum);
-                else if (col === 'tvd') v = _dep(F, ctx.tvdAt(x.bot));
+                else if (col === 'tvd') v = _dep(F, ctx.tvdAt(x.top));
                 else if (col === 'jts') v = x.jointsText || '';
                 else v = r[col] || '';
                 g += '<td class="' + cls + '" data-c="' + col + '"' + (col === 'name' ? ' title="' + esc(r.name) + '"' : '') + '>' + esc(v) +
@@ -473,11 +473,11 @@
         if (!s) return '';
         var one = function (t) { return String(t == null ? '' : t).replace(/[\t\r\n]+/g, ' '); }, D = S.depths(M, a.ctx()).byString[sid], tv = (a.ctx() || {}).tvdAt;
         var cv = function (v, c) { return _fin(v) ? F.cellText(v, c) : ''; };
-        var out = [['No', 'Item', 'OD (' + su + ')', 'ID (' + su + ')', 'Weight (' + wu + ')', 'Grade', 'Connection', 'Joints', 'Length (' + lu + ')', 'Top (' + lu + ')', 'Bottom (' + lu + ')'].concat(tv ? ['Bottom TVD (' + lu + ')'] : [], ['Maker', 'Part no', 'Serial no'])];
+        var out = [['No', 'Item', 'OD (' + su + ')', 'ID (' + su + ')', 'Weight (' + wu + ')', 'Grade', 'Connection', 'Joints', 'Length (' + lu + ')', 'Top (' + lu + ')', 'Bottom (' + lu + ')'].concat(tv ? ['Top TVD (' + lu + ')'] : [], ['Maker', 'Part no', 'Serial no'])];
         s.rows.forEach(function (r, i) {
             var d = D.rows[i];
             out.push([i + 1, r.name, cv(r.od_in, 'lengthSmall'), cv(r.id_in, 'lengthSmall'), cv(r.wt_ppf, 'linearMass'), r.grade, r.conn, _isPipe(r.kind) && _fin(r.count) ? r.count : '', cv(r.len_ft, 'length'), cv(d.top, 'length'), cv(d.bot, 'length')]
-                .concat(tv ? [cv(tv(d.bot), 'length')] : [], [r.maker, r.partNo, r.serial]).map(one));
+                .concat(tv ? [cv(tv(d.top), 'length')] : [], [r.maker, r.partNo, r.serial]).map(one));
         });
         return out.map(function (r) { return r.join('\t'); }).join('\n');
     }
@@ -615,6 +615,8 @@
         var F = P.api.fmt, e = { metric: P.unit ? P.unit === 'm' : F.metric(), fmt: F, aliases: x.aliases };
         if (P.dc !== 'auto') e.dc = P.dc === 'comma';
         if (_fin(x.start_ft)) e.start_ft = x.start_ft;
+        var ts = P.mode === 'new' ? null : _target(P.api).s;
+        if (ts) e.string = ts.name;
         return e;
     }
     // fill mode needs no lengths: a table without a length column gets one of ones, which nothing reads
@@ -715,10 +717,10 @@
         return X.t.s.rows.filter(function (r) { return !used[r.id]; });
     }
     function _carry(r, y, have) {      // r: the pasted row (changed in place) · y.old: the row it stands for
-        var q = y.old, sameOd = !_fin(r.od_in) || !_fin(q.od_in) || Math.abs(r.od_in - q.od_in) <= 1e-6 * q.od_in, sameWt = !_fin(r.wt_ppf) || !_fin(q.wt_ppf) || Math.abs(r.wt_ppf - q.wt_ppf) <= 1e-6 * q.wt_ppf;
+        var q = y.old, sameOd = !_fin(r.od_in) || !_fin(q.od_in) || Math.abs(r.od_in - q.od_in) <= 0.002, sameWt = !_fin(r.wt_ppf) || !_fin(q.wt_ppf) || Math.abs(r.wt_ppf - q.wt_ppf) <= 1e-6 * q.wt_ppf;
         Object.keys(q).forEach(function (k) {
             if (OWN[k]) return;
-            if (_fin(q[k]) && _fin(r[k]) && Math.abs(q[k] - r[k]) <= 1e-6 * Math.abs(q[k])) { r[k] = q[k]; return; }        // the text of a number is shorter than the number
+            if (_fin(q[k]) && _fin(r[k]) && Math.abs(q[k] - r[k]) <= (k === 'od_in' || k === 'id_in' ? 0.002 : 1e-6 * Math.abs(q[k]))) { r[k] = q[k]; return; }        // the text of a number is shorter than the number
             if (k === 'opts' && r.opts) { r.opts = Object.assign({}, q.opts, r.opts); return; }
             if (r[k] != null && r[k] !== '') return;
             if (COL_OF[k] && have[COL_OF[k]]) return;                                                                 // the column is there and blank: cleared on purpose
@@ -727,10 +729,10 @@
         });
         if (y.len0 && Math.abs(r.len_ft - q.len_ft) <= 1e-4) r.len_ft = q.len_ft;
         if (y.len0 && q.lenNom) r.lenNom = true;                                                                     // still an example length
-        if (y.len0 && (r.count || null) === (q.count || (q.lens_ft ? q.lens_ft.length : null))) {
+        if (y.len0 && (r.count || (y.r.countEst ? y.r.count : null) || null) === (q.count || (q.lens_ft ? q.lens_ft.length : null))) {
             if (q.lens_ft) { r.lens_ft = q.lens_ft.slice(); delete r.len_ft; delete r.count; }
             if (_fin(q.jt_ft)) r.jt_ft = q.jt_ft; else delete r.jt_ft;
-        } else if (!have.count && _fin(q.jt_ft)) r.jt_ft = q.jt_ft;
+        } else if ((!have.count || y.r.countEst) && _fin(q.jt_ft)) r.jt_ft = q.jt_ft;
     }
     // the rows to insert: single joints of one pipe that follow each other become one run with measured joints
     function _toRows(X) {

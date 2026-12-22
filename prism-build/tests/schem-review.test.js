@@ -332,4 +332,111 @@ module.exports = [
       } finally { st.ready = was[0]; st.init = was[1]; }
     },
   },
+  // ── the minor findings (plan section 17.7) ─────────────────────────────────────────────────────────────────
+  {
+    name: 'RW19 everyday corrections: raise, lower, "up to", "from D to D", "to D below REF", "deeper", "set the packer depth", plugs and intervals move, replace',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: true, dc: false }), s = session(E, true);
+      ['9-5/8" casing to 2650 m', '7" liner from 2400 to 3300 m', 'tubing 3-1/2" to 3000 m', 'packer at 2500 m', 'nipple at 2520 m', 'bridge plug at 3260 m', 'perforate 3210 to 3240 m', 'perforate 3250 to 3255 m'].forEach(s.say);
+      const pk = () => { const t = s.str('tubing'), i = t.rows.findIndex((r) => /packer/i.test(r.name)); return s.at('tubing', i); }, go = (t, d) => { s.say(t); near(assert, pk(), d, t); };
+      go('move the packer up to 2450 m', 2450); go('move the packer to 20 m below the liner top', 2420); go('raise the packer 10 m', 2410); go('lower the packer 10 m', 2420); go('move the packer from 2420 to 2450 m', 2450);
+      go('raise the packer to 2440 m', 2440); go('packer 5 m deeper', 2445); go('set the packer depth to 2480', 2480);
+      s.say('make the packer 8 ft long'); near(assert, s.str('tubing').rows.filter((r) => r.kind === 'packer')[0].len_ft, 8, 'length'); near(assert, pk(), 2480, 'its top stays');
+      s.no(assert, 'packer is at 2450 m', 'UNKNOWN_VERB', /To add one write "packer at 2450 m"; to move .* "move the packer to 2450 m"/);
+      s.no(assert, 'move the packer and the nipple up 10 m', 'NO_TARGET', /semicolon/);
+      s.say('move the bridge plug to 3265'); near(assert, s.M.plugs[0].top_ft * FT, 3265, 'plug'); s.say('move the second perforation to 3245 to 3258 m'); near(assert, s.M.perfs[1].bot_ft * FT, 3258, 'interval');
+      s.no(assert, 'change the perfs to 3215-3245', 'AMBIGUOUS', /say which/); s.say('change perforation 1 to 3205-3230'); near(assert, s.M.perfs[0].top_ft * FT, 3205, 'interval 1');
+      s.say('replace the packer with a retrievable packer'); near(assert, pk(), 2480, 'replaced in place'); assert.ok(s.str('tubing').rows.some((r) => /retrievable/i.test(r.name)) && !s.str('tubing').rows.some((r) => /production/i.test(r.name)));
+      s.no(assert, 'delete the retrievable packer at 2700 m', 'NO_TARGET', /is at 2,480\.00 m/); s.say('delete the retrievable packer at 2480 m'); assert.ok(!s.str('tubing').rows.some((r) => /packer/i.test(r.name)));
+    }
+  },
+  {
+    name: 'RW20 an interval by its ordinal or its depths; perforation, plug, formation and string lines in the forms people type; several items on one line get the way to part them',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: true, dc: false }), s = session(E, true);
+      s.say('perfs 3210-3240 m, 3250-3255 m, 3260-3264 m, 12 spf'); assert.deepStrictEqual(s.M.perfs.map((p) => p.spf), [12, 12, 12]);
+      s.say('delete the second perforation'); assert.strictEqual(s.M.perfs.length, 2); near(assert, s.M.perfs[1].top_ft * FT, 3260, 'the third one stays');
+      s.no(assert, 'delete the third perforation', 'OUT_OF_RANGE'); s.no(assert, 'delete perforation 3100-3110', 'NO_TARGET', /3,210\.00/); s.say('delete perforation 3260-3264'); s.say('delete the perforation at 3212 m'); assert.strictEqual(s.M.perfs.length, 0);
+      s.say('perfs at 3210 to 3240'); near(assert, s.M.perfs[0].bot_ft * FT, 3240, 'at D to D');
+      s.say('cement plug 3250-3280'); near(assert, s.M.plugs[0].bot_ft * FT, 3280, 'plug D-D'); s.say('formation Main sand 3040-3150 m'); assert.strictEqual(s.M.forms[0].name, 'Main sand'); near(assert, s.M.forms[0].bot_ft * FT, 3150, 'formation D-D');
+      s.say('9 5/8" casing to 2743.2 m 47# L80'); assert.strictEqual(s.str(9.625).pipe.wt_ppf, 47); s.say('liner 7 in from 1950 m to 3300 m, 29# L80'); assert.deepStrictEqual([s.str('liner').pipe.wt_ppf, s.str('liner').pipe.grade], [29, 'L80']); near(assert, s.at('liner', 'top'), 1950, 'liner top');
+      ['packer at 2500, nipple at 2510', 'tubing to 2850 m, packer at 2300 m', '9 5/8 casing shoe at 2100m, 7in liner from 1950 to 3300, perfs 3210-3240'].forEach((t) => s.no(assert, t, 'UNKNOWN_VERB', /^One item per line, or a semicolon between them: .*; /));
+    }
+  },
+  {
+    name: 'RW21 places: the end of the string, the surface, the shoe, "in the casing"; no built-in word is taken for filler, an unknown [key] is said',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: true, dc: false }), s = session(E, true);
+      ['9-5/8" casing to 2650 m', 'tubing 3-1/2" to 2500 m'].forEach(s.say);
+      s.say('wireline entry guide at the end of the tubing'); near(assert, s.at('tubing', s.str('tubing').rows.length - 1), 2500, 'guide at the end');
+      s.say('tubing hanger at surface'); near(assert, s.at('tubing', 0), 0, 'hanger'); s.say('cement top at surface'); assert.strictEqual(s.str(9.625).toc_ft, 0);
+      const by = (k) => { const t = s.str('tubing'); return s.at('tubing', t.rows.findIndex((r) => r.kind === k)); };
+      s.say('packer at 200 m above the shoe'); near(assert, by('packer'), 2650 - 200 - 6 * FT, 'the bottom of the packer 200 m above the shoe, as without "at"');
+      const j = s.say('safety joint right above the packer').sel[0], f = E.S.find(s.M, j), D = E.S.depths(s.M).byString[f.sid].rows[f.i]; near(assert, D.bot * FT, by('packer'), 'right above');
+      s.no(assert, 'packer in the 9 5/8 casing at 1800 m', 'NO_TARGET', /part of the tubing/); s.say('float collar in the 9 5/8 casing at 1800 m'); assert.ok(/collar/.test(s.kinds(9.625)));
+      ['constructor packer at 2600 m', 'delete the constructor', 'toString at 100 m'].forEach((t) => assert.ok(!s.dry(t).ok, t));
+      assert.ok(/\[zzz\] is not in the catalogue/.test(s.say('[zzz] at 100 m').text)); assert.ok(!/not in the catalogue/.test(s.dry('packer at 90 m').lines.map((l) => l.text).join()));
+    }
+  },
+  {
+    name: 'RW22 a pasted tally: millimetres give the listed inch sizes; the tally CSV of every example reads back, string by string',
+    wp: WP, opts: false,
+    run(app, assert) {
+      for (const metric of [true, false]) for (const dc of [false, true]) {
+        const E = engines({ metric, dc, files: ALL });
+        if (metric && !dc) {
+          const R = plain(E.C.readTable('Item\tOD (mm)\tID (mm)\tLength (m)\nTubing\t73.0\t62.0\t2000\nPacker\t150\t-\t2\nCasing\t244.5\t\t10\nCasing\t339.7\t\t10\nTubing\t60.3\t\t10', { metric }));
+          assert.ok(R.ok, JSON.stringify(R.issues)); assert.deepStrictEqual(R.rows.map((r) => r.od_in).filter((x, i) => i !== 1), [2.875, 9.625, 13.375, 2.375]);
+        }
+        Object.keys(E.L.SAMPLES).forEach((k) => {
+          const M = E.S.normalize(plain(E.L.SAMPLES[k].build())).M, csv = E.win.WTS_schem_io.csv(M, E.S.ctxOf(M), { fmt: E.F });
+          M.strings.forEach((x) => {
+            const R = plain(E.C.readTable(csv, { metric, string: x.name, start_ft: x.top_ft })), w = [k, x.name, metric, dc].join(' ');
+            assert.deepStrictEqual(R.rows.map((r) => (r.row ? r.row.kind : r.issues[0].text)), plain(x.rows).map((r) => r.kind), w); assert.strictEqual(R.check.length, 0, w + ': ' + JSON.stringify(R.check[0]));
+            R.rows.forEach((r, i) => { assert.ok(Math.abs(r.row.len_ft - x.rows[i].len_ft) < 0.02, w); assert.strictEqual(!!r.row.lenNom, !!x.rows[i].lenNom, w); if (x.rows[i].count && x.rows[i].jt_ft) assert.strictEqual(r.count, x.rows[i].count, w + ' joints'); });
+          });
+        });
+      }
+    }
+  },
+  {
+    name: 'RW23 sheet and workbook: rows left out of the weight and the volume, the annulus of a string without a packer, joints as numbers, the top of the open hole',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false, files: ALL }), S = E.S, X = E.win.WTS_schem_io, mod = (k) => S.normalize(plain(E.L.SAMPLES[k].build())).M;
+      const h8 = mod('h8'), lo = S.leftOut(h8), t = h8.strings.filter((x) => x.role === 'tubing'), sum = t.reduce((a, x) => a + S.totals(h8, x.id, null).noWeight, 0);
+      assert.ok(lo.wt > 0 && lo.wt === sum && lo.id > 0); const info = (k) => plain(X.book(mod(k), null, { fmt: E.F })).sheets.filter((q) => q.name === 'Information')[0].rows.map((r) => (r[0] && r[0].v) || r[0]).join('|');
+      assert.ok(/Rows left out of that weight/.test(info('h8')) && /Rows left out of that volume/.test(info('h8')));
+      assert.ok(/Annulus volume down to the string bottom/.test(info('f6')) && !/above the packer/.test(info('f6'))); assert.ok(/Annulus volume above the packer/.test(info('a1')));
+      const a1 = mod('a1'), B = plain(X.book(a1, null, { fmt: E.F })), T = B.sheets[0].rows, c = T[0].findIndex((q) => q.v === 'Joints');
+      T.slice(1).forEach((r) => assert.ok(r[c] == null || typeof r[c].v === 'number', JSON.stringify(r[c]))); assert.ok(T.some((r) => r[c + 1] === 'estimated'));
+      const oh = B.sheets[1].rows.filter((r) => r[0] === 'Open hole')[0]; near(assert, oh[8].v, S.openHoleTop(a1), 'top of the open hole');
+    }
+  },
+  {
+    name: 'RW24 every offered fix for tools side by side clears that check; no fix is offered where another tool stands',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false, files: ALL }), S = E.S; let M = S.normalize(plain(E.L.SAMPLES.e5.build())).M, ok = (r) => { assert.ok(r.ok, JSON.stringify(r.error)); return r.M; };
+      const L = M.strings.filter((x) => x.kind === 'long')[0], K = M.strings.filter((x) => x.kind === 'short')[0], o = { mode: 'fit' };
+      M = ok(S.op.placeAt(M, L.id, { kind: 'blast', len_ft: 40 }, 5000, o)); M = ok(S.op.placeAt(M, K.id, { kind: 'nipple', len_ft: 2 }, 5005, o));
+      const st = (m) => S.checks(m, null, {}).filter((c) => c.code === 'DUAL_STAGGER' && /Landing nipple/.test(c.text) && /Blast/.test(c.text)), c = st(M)[0];
+      assert.ok(c && /2 joints down \(6\d\.\d\d ft\)/.test(c.fix.label), JSON.stringify(c)); assert.strictEqual(st(ok(S.applyFix(M, c))).length, 0);
+      const M2 = ok(S.op.placeAt(M, L.id, { kind: 'nipple', len_ft: 2 }, c.fix.args[2] + 0.5, o)); assert.ok(!st(M2)[0].fix, 'the place is taken: no fix');
+    }
+  },
+  {
+    name: 'RW25 a damaged assembly record is repaired and named, and never hides the others',
+    wp: WP, opts: false,
+    run(app, assert) {
+      const E = engines({ metric: false, dc: false, files: ALL }), H = E.win.WTS_schem_shop, S = E.S, bad = { toString: 1 };
+      const M = plain(S.blank()); M.asm = [{ id: bad, no: 1, name: 'First tool', rows: [{ id: bad, kind: 'nipple', name: 'Nipple', len_ft: 2 }] }, { id: 'a7', no: 2, name: 'Second tool', rows: [] }]; M.asmNext = 3;
+      assert.deepStrictEqual(plain(H.list(M)).map((a) => a.name), ['Second tool'], 'as stored: the good one is shown');
+      const N = S.normalize(M); assert.ok(N.fixes.some((f) => /"First tool" had an unusable id/.test(f.text))); assert.deepStrictEqual(plain(H.list(N.M)).map((a) => [a.id, a.name]), [['a8', 'First tool'], ['a7', 'Second tool']]);
+      const r = E.win.WTS_schem_io.fromFile(JSON.stringify({ format: 'wts-schematic', version: 1, model: M })); assert.ok(r.ok && plain(r.warnings).some((w) => /First tool/.test(w)));
+    }
+  },
 ];

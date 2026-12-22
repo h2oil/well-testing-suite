@@ -72,6 +72,7 @@
     function _text(v, n) { return (typeof v === 'string' || typeof v === 'number') ? String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n || 80) : ''; }
     function _long(v, n) { return typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').slice(0, n) : ''; }
     function _date(v) { return (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : ''; }
+    function _is(re, v) { return typeof v === 'string' && re.test(v); }      // a stored value that is not a text never reaches a pattern (it can throw)
     function _copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
     function _clip(t) { t = String(t); return t.length > 299 ? t.slice(0, 296) + '\u2026' : t; }
     function _fail(code, text) { return { ok: false, error: { code: code, text: _clip(text) } }; }
@@ -122,10 +123,10 @@
     function _list(v, max, fn) { return (Array.isArray(v) ? v : []).filter(_isObj).slice(0, max).map(fn); }
     function _clean(x) {
         x = _isObj(x) ? x : {};
-        var a = { id: /^a[0-9]{1,9}$/.test(x.id) ? x.id : '', no: (_fin(x.no) && x.no >= 1 && x.no < 1e6) ? Math.floor(x.no) : 0, name: _text(x.name) || 'Assembly',
-                  state: x.state === 'released' ? 'released' : 'draft', rev: /^[A-Z]{1,2}$/.test(x.rev) ? x.rev : '', next: 1, pipe: _pipe(x.pipe), rows: [] };
+        var a = { id: _is(/^a[0-9]{1,9}$/, x.id) ? x.id : '', no: (_fin(x.no) && x.no >= 1 && x.no < 1e6) ? Math.floor(x.no) : 0, name: _text(x.name) || 'Assembly',
+                  state: x.state === 'released' ? 'released' : 'draft', rev: _is(/^[A-Z]{1,2}$/, x.rev) ? x.rev : '', next: 1, pipe: _pipe(x.pipe), rows: [] };
         var S = _S(), raw = (Array.isArray(x.rows) ? x.rows : []).filter(_isObj).slice(0, MAX.rows), hi = 0, seen = {};
-        raw = raw.map(function (r) { var id = /^r[0-9]{1,8}$/.test(r.id) && !seen[r.id] ? r.id : null; if (id) { seen[id] = 1; hi = Math.max(hi, +id.slice(1)); } return Object.assign({}, r, { id: id }); });
+        raw = raw.map(function (r) { var id = _is(/^r[0-9]{1,8}$/, r.id) && !seen[r.id] ? r.id : null; if (id) { seen[id] = 1; hi = Math.max(hi, +id.slice(1)); } return Object.assign({}, r, { id: id }); });
         raw.forEach(function (r) { if (!r.id) r.id = 'r' + (++hi); });
         a.next = Math.max(hi + 1, _fin(x.next) && x.next >= 1 ? Math.floor(x.next) : 1);
         if (raw.length && typeof S.normalize === 'function') {
@@ -137,25 +138,25 @@
         a.drift = { special_in: _pos(d.special_in), by: _text(d.by, 60), date: _date(d.date), result: (d.result === 'pass' || d.result === 'fail') ? d.result : '', note: _text(d.note, 200) };
         if (d.stale === true && a.drift.result) a.drift.stale = true;      // entered before the last change to an item (plan 17.6, L-5)
         a.tests = _list(x.tests, MAX.tests, function (t, i) {
-            var q = { id: /^t[0-9]{1,6}$/.test(t.id) ? t.id : 't' + (i + 1), name: _text(t.name), side: SIDES.some(function (s) { return s[0] === t.side; }) ? t.side : 'bore', p_psi: _pos(t.p_psi), hold_min: _pos(t.hold_min),
+            var q = { id: _is(/^t[0-9]{1,6}$/, t.id) ? t.id : 't' + (i + 1), name: _text(t.name), side: SIDES.some(function (s) { return s[0] === t.side; }) ? t.side : 'bore', p_psi: _pos(t.p_psi), hold_min: _pos(t.hold_min),
                      end_psi: (_fin(t.end_psi) && t.end_psi >= 0) ? t.end_psi : null, date: _date(t.date), by: _text(t.by, 60) };
             if (t.stale === true && q.end_psi !== null) q.stale = true;
             return q;
         });
         a.lim_pct = (_fin(x.lim_pct) && x.lim_pct >= 0 && x.lim_pct <= 100) ? x.lim_pct : null;
-        a.funcs = _list(x.funcs, MAX.funcs, function (t, i) { return { id: /^t[0-9]{1,6}$/.test(t.id) ? t.id : 't' + (500 + i), name: _text(t.name), result: (t.result === 'pass' || t.result === 'fail') ? t.result : '', note: _text(t.note, 200) }; });
+        a.funcs = _list(x.funcs, MAX.funcs, function (t, i) { return { id: _is(/^t[0-9]{1,6}$/, t.id) ? t.id : 't' + (500 + i), name: _text(t.name), result: (t.result === 'pass' || t.result === 'fail') ? t.result : '', note: _text(t.note, 200) }; });
         a.note = _long(x.note, MAX.note);
         a.sign = ROLES.map(function (role) { var s = (Array.isArray(x.sign) ? x.sign : []).filter(function (q) { return _isObj(q) && q.role === role; })[0] || {}; return { role: role, name: _text(s.name, 60), date: _date(s.date) }; });
-        a.pics = _list(x.pics, MAX.pics, function (p) { return { id: PIC_RE.test(p.id) ? p.id : '', name: _text(p.name), kind: PIC_KINDS.some(function (k) { return k[0] === p.kind; }) ? p.kind : 'photo', w: _pos(p.w) || 4, h: _pos(p.h) || 3 }; }).filter(function (p) { return p.id; });
+        a.pics = _list(x.pics, MAX.pics, function (p) { return { id: _is(PIC_RE, p.id) ? p.id : '', name: _text(p.name), kind: PIC_KINDS.some(function (k) { return k[0] === p.kind; }) ? p.kind : 'photo', w: _pos(p.w) || 4, h: _pos(p.h) || 3 }; }).filter(function (p) { return p.id; });
         a.rels = _list(x.rels, MAX.rels, function (r) {
-            return { rev: /^[A-Z]{1,2}$/.test(r.rev) ? r.rev : '?', by: _text(r.by, 60), role: _text(r.role, 60), date: _date(r.date), open: (Array.isArray(r.open) ? r.open : []).slice(0, 20).map(function (t) { return _text(t, 200); }),
-                     fp: /^[0-9a-f]{16}$/.test(r.fp) ? r.fp : '', snap: _isObj(r.snap) ? r.snap : null };
+            return { rev: _is(/^[A-Z]{1,2}$/, r.rev) ? r.rev : '?', by: _text(r.by, 60), role: _text(r.role, 60), date: _date(r.date), open: (Array.isArray(r.open) ? r.open : []).slice(0, 20).map(function (t) { return _text(t, 200); }),
+                     fp: _is(/^[0-9a-f]{16}$/, r.fp) ? r.fp : '', snap: _isObj(r.snap) ? r.snap : null };
         });
         if (a.state === 'released' && !a.rels.length) a.state = 'draft';
         return a;
     }
     function _raw(M) { return (_isObj(M) && Array.isArray(M.asm)) ? M.asm : []; }
-    function _at(M, id) { var L = _raw(M); for (var i = 0; i < L.length; i++) if (_isObj(L[i]) && L[i].id === id && /^a[0-9]{1,9}$/.test(id)) return i; return -1; }
+    function _at(M, id) { var L = _raw(M); for (var i = 0; i < L.length; i++) if (_isObj(L[i]) && L[i].id === id && _is(/^a[0-9]{1,9}$/, id)) return i; return -1; }
     // a released record is read from the content kept at its release, which its fingerprint covers and its sheet prints, not from the rows beside it
     function _seen(a) {
         var n = a.rels.length - 1, b = (a.state === 'released' && n >= 0) ? released(a, n) : null;
@@ -163,7 +164,7 @@
         return b || a;
     }
     function get(M, id) { var i = _at(M, id); return i < 0 ? null : _seen(clean(_raw(M)[i])); }
-    function list(M) { return _raw(M).filter(function (a) { return _isObj(a) && /^a[0-9]{1,9}$/.test(a.id); }).map(function (a) { return _seen(clean(a)); }); }
+    function list(M) { return _raw(M).filter(function (a) { return _isObj(a) && _is(/^a[0-9]{1,9}$/, a.id); }).map(function (a) { try { return _seen(clean(a)); } catch (e) { return null; } }).filter(Boolean); }      // one record that cannot be read never hides the others
     // what is wrong with the content of a released record ('' = nothing): the kept content against its fingerprint, the rows beside it against it
     function altered(M, id) {
         var i = _at(M, id), a = i < 0 ? null : clean(_raw(M)[i]), n = a ? a.rels.length - 1 : -1, b;
@@ -425,7 +426,7 @@
         return out;
     }
     function _tableDrift(p) {
-        var L = _L(), t = /^(casing|liner|slotliner)$/.test(p.kind) ? 'casing' : 'tubing', q = (L && _pos(p.od_in) && _pos(p.wt_ppf)) ? (L.pipeSpec(p.od_in, p.wt_ppf, t) || L.pipeSpec(p.od_in, p.wt_ppf, t === 'casing' ? 'tubing' : 'casing')) : null;
+        var L = _L(), t = _is(/^(casing|liner|slotliner)$/, p.kind) ? 'casing' : 'tubing', q = (L && _pos(p.od_in) && _pos(p.wt_ppf)) ? (L.pipeSpec(p.od_in, p.wt_ppf, t) || L.pipeSpec(p.od_in, p.wt_ppf, t === 'casing' ? 'tubing' : 'casing')) : null;
         return q && _pos(q.drift_in) ? q.drift_in : null;
     }
     // the standard drift: the smallest table drift of the pipe rows (a row with a size and a weight of the pipe table), else that of the assembly's pipe
@@ -917,7 +918,7 @@
     }
     var pics = {
         id: picId, valid: validPic, put: picPut, refs: picRefs, sweep: picSweep, KINDS: PIC_KINDS, MODULE: MODULE, MAX_BYTES: MAX.picBytes,
-        get: function (id) { var s = _st(), d = (s && PIC_RE.test(id)) ? s.getSync(AREA + id) : null; return validPic(d) ? d : null; },
+        get: function (id) { var s = _st(), d = (s && _is(PIC_RE, id)) ? s.getSync(AREA + id) : null; return validPic(d) ? d : null; },
         ready: function () { var s = _st(); return !!(s && (typeof s.ready !== 'function' || s.ready())); },
         load: function () { var s = _st(); return (s && typeof s.init === 'function') ? _P().resolve(s.init()) : _P().resolve(null); },
         durable: function () { var s = _st(); return !!(s && typeof s.engine === 'function' && s.engine() === 'idb'); }
@@ -938,7 +939,7 @@
     function _projWrite(v) {
         var ops = [];
         if (!_isObj(v) || !_isObj(v.pics)) return null;                        // New: the listener below removes what no well refers to
-        Object.keys(v.pics).slice(0, 2000).forEach(function (id) { var d = v.pics[id]; if (PIC_RE.test(id) && validPic(d) && picId(d) === id) ops.push(picPut(d)); });
+        Object.keys(v.pics).slice(0, 2000).forEach(function (id) { var d = v.pics[id]; if (_is(PIC_RE, id) && validPic(d) && picId(d) === id) ops.push(picPut(d)); });
         return _P().all(ops);
     }
     function addPic(M, id, p) {

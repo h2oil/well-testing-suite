@@ -104,17 +104,17 @@
             M.strings.filter(function (s) { return s.role === role; }).forEach(function (s) {
                 S.tally(M, s.id, { joints: false }).forEach(function (r) {
                     var x = byId[r.id] || {}, pipe = !!(_try(function () { return S.kindInfo(r.kind, role); }, {}) || {}).pipe;
-                    out.push([s.name, r.n, pipe ? '' : (codes[r.id] || ''), r.name, q(r.od, 'lengthSmall'), q(r.id_in, 'lengthSmall'), q(x.wt_ppf, 'linearMass'), x.grade || '', x.conn || '', L(r.len), r.lenNom ? 'placeholder' : '', L(r.top), L(r.bot), T(r.top), r.jointsText || '',
+                    out.push([s.name, r.n, pipe ? '' : (codes[r.id] || ''), r.name, q(r.od, 'lengthSmall'), q(r.id_in, 'lengthSmall'), q(x.wt_ppf, 'linearMass'), x.grade || '', x.conn || '', L(r.len), r.lenNom ? 'placeholder' : '', L(r.top), L(r.bot), T(r.top), r.jointsText && _fin(x.count) ? x.count : null, /^\u2248/.test(r.jointsText || '') ? 'estimated' : (/measured/.test(r.jointsText || '') ? 'measured' : ''),
                         L(r.cum), q(x.rating_psi, 'pressure'), r.grp || '', x.maker || '', x.equip || '', x.partNo || '', x.serial || '', x.note || '']);
                 });
             });
             return out;
         }
         var cols = [{ t: 'String' }, { t: 'No.', dp: 0 }, { t: 'Code' }, { t: 'Item' }, SZ('OD'), SZ('ID'), { t: 'Weight', u: wu, dp: 2 }, { t: 'Grade' }, { t: 'Connection' }, MD('Length'), { t: 'Length is' }, MD('Top MD'), MD('Bottom MD'), MD('Top TVD'),
-            { t: 'Joints' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Type or model' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }];
+            { t: 'Joints', dp: 0 }, { t: 'Joints are' }, MD('Cumulative length'), { t: 'Rating', u: pu, dp: 0 }, { t: 'Group' }, { t: 'Maker' }, { t: 'Type or model' }, { t: 'Part number' }, { t: 'Serial number' }, { t: 'Note' }];
         var casing = M.strings.filter(function (s) { return s.role === 'casing'; }).map(function (s) { var p = S.mainPipe(s), d = D.byString[s.id];
             return [s.name, _fin(p.od_in) ? F.sizeName(p.od_in) : '', q(p.od_in, 'lengthSmall'), q(p.id_in, 'lengthSmall'), q(p.wt_ppf, 'linearMass'), p.grade || '', p.conn || '', _fin(s.hole_in) ? F.sizeName(s.hole_in) : '', L(d.top), s.rows.length ? L(d.bot) : null, s.rows.length ? T(d.bot) : null, L(s.toc_ft)]; });
-        if (M.openHole) casing.push(['Open hole', '', null, null, null, '', '', F.sizeName(M.openHole.dia_in), null, L(M.openHole.td_ft), T(M.openHole.td_ft), null]);
+        if (M.openHole) casing.push(['Open hole', '', null, null, null, '', '', F.sizeName(M.openHole.dia_in), L(_try(function () { return S.openHoleTop(M); }, null)), L(M.openHole.td_ft), T(M.openHole.td_ft), null]);
         var pr = _try(function () { return S.protectors(M); }, {}), pn = _try(function () { return S.perfNames(M); }, {}), KIND = { hyd: 'Hydraulic', elec: 'Electric', fibre: 'Fibre-optic', chem: 'Chemical' };
         var lines = _arr(M.lines).map(function (l) {
             var p = _try(function () { return S.linePath(M, l.id); }, {}), m = _arr(pr.lines).filter(function (x) { return x.id === l.id; })[0] || {}, r = byId[l.toRow];
@@ -146,7 +146,7 @@
         var ch = _try(function () { return S.checks(M, ctx, { fmt: F, ignored: true }); }, null), SEV = { error: 'Error', warn: 'Warning', note: 'Note' }, crow = [[{ v: 'Severity', s: 'header' }, { v: 'Check', s: 'header' }, { v: 'State', s: 'header' }]];
         if (ch === null) crow.push(['', 'The checks could not be made.', '']); else ch.forEach(function (c) { crow.push([SEV[c.sev] || '', String(c.text), c.ignored ? 'Dismissed by the user' : (c.sev === 'note' ? 'For information' : 'Open')]); });
         if (ch && !ch.length) crow.push(['', 'No checks to list.', '']);
-        var st = _try(function () { return S.stats(M, ctx); }, {}), c = o.client || {}, d = M.doc || {}, revs = _arr(M.revs), last = revs[revs.length - 1], info = [[{ v: title, s: 'title' }], []];
+        var st = _try(function () { return S.stats(M, ctx); }, {}), lo = _try(function () { return S.leftOut(M); }, {}), c = o.client || {}, d = M.doc || {}, revs = _arr(M.revs), last = revs[revs.length - 1], info = [[{ v: title, s: 'title' }], []];
         function kv(k, v, dp, u) { if (v === '' || v == null) return; info.push([k, _fin(v) ? { v: v, s: 'dp' + (dp || 0) } : String(v), u || '']); }
         var lu = F.lab('length', 'ft'), len = function (k, v) { if (_fin(v)) kv(k, F.dv(v, 'length'), 2, lu); };
         kv('Well', c.well); kv('Field', c.field); kv('Client', c.client); kv('Operator', c.operator); kv('Rig', c.rig); kv('Country', c.country);
@@ -158,9 +158,9 @@
         len('Total depth MD', st.td); len('Deepest casing shoe MD', st.deepestShoe); len('Inner string bottom MD', st.stringBot);
         _arr(M.plugs).forEach(function (p) { len('Plug: ' + (p.name || p.kind) + ', top MD', p.top_ft); });
         _arr(M.marks).forEach(function (p) { len('Reference depth: ' + (p.name || 'mark') + ' MD', p.md_ft); });
-        if (_fin(st.wtAir_lb) && st.wtAir_lb > 0) kv('Weight of the inner strings in air (screening)', F.dv(st.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb'));
-        if (_fin(st.capTbg_bbl)) kv('Volume of the inner strings (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl'));
-        if (_fin(st.capAnn_bbl)) kv('Annulus volume above the packer (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl'));
+        if (_fin(st.wtAir_lb) && st.wtAir_lb > 0) { kv('Weight of the inner strings in air (screening)', F.dv(st.wtAir_lb, 'mass'), 0, F.lab('mass', 'lb')); if (lo.wt) kv('Rows left out of that weight (no weight entered)', lo.wt, 0); }
+        if (_fin(st.capTbg_bbl)) { kv('Volume of the inner strings (screening)', F.dv(st.capTbg_bbl, 'volume'), 2, F.lab('volume', 'bbl')); if (lo.id) kv('Rows left out of that volume (no inside diameter entered)', lo.id, 0); }
+        if (_fin(st.capAnn_bbl)) kv('Annulus volume ' + (st.fit && st.fit.rowId ? 'above the packer' : 'down to the string bottom') + ' (screening)', F.dv(st.capAnn_bbl, 'volume'), 2, F.lab('volume', 'bbl'));
         _arr(d.notes).forEach(function (x, i) { kv('Drawing note ' + (i + 1), x); });
         if (revs.length) { info.push([]); info.push(['Revision', 'Date', 'Status', 'Description', 'By'].map(function (x) { return { v: x, s: 'header' }; })); revs.forEach(function (r) { info.push([r.rev, r.date || null, r.status || null, r.desc || null, r.by || null]); }); }
         info.push([]); info.push(['Lengths marked "placeholder" stand in until the real length is entered. Weights, volumes, fits and protector counts are screening values, not a design check.']);
