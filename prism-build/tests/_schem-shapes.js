@@ -120,9 +120,17 @@
 //        the report follow view.mode) or 'simple' | 'true' | 'both'; sheet.survey (default true) prints the survey table. A record without these
 //        keys reads with the defaults and no repair is reported (D-t). Row field maker (text, 80 characters). applyFix(M, check, {fmt}) hands the
 //        number format to the operation of the fix. API_W2: the namespaces of the wave-2 engines; EXT_W2: the modules of WTS_schem_ext.
+// Added at the string inside the tubing (2026-12-22; schem-7, plan section 19):
+//   D-ac S.in on a string of role tubing: the id of the string it hangs in or is run through; written only when set, never on casing, one level (a host has no
+//        `in`). normalize drops one that names no string, itself, a casing or a string that is inside another one (BAD_KIND) and puts strings with `in`
+//        last; depths and sizes are not judged there. Only `in` counts for checks, fit, volumes and the hand-off; S.nest also answers a string that fits by its
+//        pipe sizes (how 'size'), for the drawing and the note INNER_ASK. stats().inner, fitAt().host and fitAt().unknown are present only for wells /
+//        strings with `in`, so every other well keeps its exact output (gate INN9, tests/_schem-inner-base.js). The codes count on through the inner
+//        strings (plan 17.7), so host LN1, string inside it LN2. fitAt().host is null for a row that stands below the host, in the casing. The contract is
+//        key INNER; HOST_GONE joins the note codes of L1; the base models with their numbers by hand are in tests/_schem-inner.js.
 'use strict';
 module.exports = Object.freeze({
-  VERSION: 'schem-6',
+  VERSION: 'schem-7',
 
   // ── codes (plan sections 4.2, 8, 14 and 17) ──
   CODES: {
@@ -133,7 +141,8 @@ module.exports = Object.freeze({
     checks: ['XOVER_MISSING', 'CONN_MISMATCH', 'TOO_WIDE', 'NOT_IN_CASING', 'OPENHOLE_IN_CASING', 'BELOW_TD', 'BELOW_PBTD', 'STRING_BELOW_SHOE', 'IN_PERFS',
       'ROW_NO_SIZE', 'ROW_NO_LEN', 'LEN_NOMINAL', 'LINE_NO_FEED', 'FEED_NOT_SET', 'VALVE_NO_LINE', 'NIPPLE_ORDER', 'HANGER_NOT_TOP', 'END_NOT_LAST', 'FLOAT_POS',
       'CASING_ORDER', 'HOLE_TOO_SMALL', 'CASING_TOO_BIG', 'TOC_BAD', 'LINER_LAP', 'PERF_NOT_CASED', 'PERF_ORPHAN', 'DUAL_STAGGER', 'DUAL_FIT', 'DUAL_LAND',
-      'SERIAL_DUP', 'REF_MISSING', 'INFO_MISSING', 'ROLE_MISMATCH']
+      'SERIAL_DUP', 'REF_MISSING', 'INFO_MISSING', 'ROLE_MISMATCH',
+      'INNER_FIT', 'INNER_VALVE', 'INNER_BLOCKED', 'INNER_HANG', 'INNER_END', 'INNER_BEHIND', 'INNER_ASK']                 // plan section 19.5 (D-ac)
   },
   // store (plan D3 / D4; D-i above): one well-scoped key, one writer, one event on document
   STORE: { KEY: 'wts_schematic', CAP_BYTES: 400000, EVENT: 'wts:schematic-changed', errors: ['TOO_BIG', 'LOCKED', 'STORAGE'] },
@@ -158,13 +167,13 @@ module.exports = Object.freeze({
   API: {
     WTS_schem: { file: '49-calc-schem-model.js',
       fn: { w0: ['blank', 'normalize', 'validate', 'clone', 'find', 'depths', 'at', 'casingAt', 'tally', 'stats'],
-        w1: ['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'ctxOf', 'surveyRows', 'linePath', 'protectors'] },
+        w1: ['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'ctxOf', 'surveyRows', 'linePath', 'protectors', 'nest', 'innerOf'] },
       val: { w0: { VERSION: 'string', CAP_BYTES: 'number', EPS: 'number', FEATURES: 'object', op: 'object', store: 'object' }, w1: { rev: 'object', wp: 'object' } } },
     'WTS_schem.op': { file: '49-calc-schem-model.js',
       fn: { w0: ['placeAt', 'insertRow', 'appendRow', 'moveTo', 'moveBy', 'deleteRows', 'duplicate', 'updateRow', 'setBottom', 'addJoints', 'group', 'ungroup',
         'addString', 'updateString', 'removeString', 'setOpenHole', 'addPerf', 'updatePerf', 'removePerf', 'addPlug', 'updatePlug', 'removePlug',
         'addForm', 'updateForm', 'removeForm', 'addMark', 'updateMark', 'removeMark', 'addLine', 'updateLine', 'removeLine',
-        'setRef', 'setDoc', 'setView', 'setSheet', 'applyLayout', 'applyTemplate', 'insertAssembly'], w1: ['spaceOut', 'setSurface', 'setSurvey'] },
+        'setRef', 'setDoc', 'setView', 'setSheet', 'applyLayout', 'applyTemplate', 'insertAssembly'], w1: ['spaceOut', 'setSurface', 'setSurvey', 'addInner'] },
       val: { w0: {}, w1: {} } },
     'WTS_schem.store': { file: '49-calc-schem-model.js', fn: { w0: ['read', 'write'], w1: [] }, val: { w0: { KEY: 'string' }, w1: {} } },
     'WTS_schem.rev': { file: '49-calc-schem-checks.js', fn: { w0: [], w1: ['issue', 'diff', 'next', 'restore'] }, val: { w0: {}, w1: {} } },
@@ -216,6 +225,7 @@ module.exports = Object.freeze({
     model: ['v', 'next', 'ref', 'strings', 'openHole', 'surface', 'survey', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'doc', 'sheet', 'view', 'revs', 'asm', 'asmNext', 'ignore'],
     ref: ['datum', 'name', 'elev_ft', 'gl_ft', 'water_ft', 'offshore'],
     string: ['id', 'role', 'kind', 'name', 'top_ft', 'pipe', 'hole_in', 'toc_ft', 'rows'],          // every key always present; hole_in / toc_ft null on role 'tubing'
+    stringOptional: ['in'],                                                                          // only on a string inside another one (D-ac)
     pipe: ['kind', 'od_in', 'id_in', 'wt_ppf', 'grade', 'conn', 'jt_ft'],                            // every key always present; numbers null and texts '' when blank
     rowAlways: ['id', 'kind', 'name', 'len_ft'],
     rowOptional: ['od_in', 'id_in', 'jt_ft', 'count', 'lens_ft', 'wt_ppf', 'grade', 'conn', 'topEnd', 'botEnd', 'rating_psi', 'sealBore_in', 'material', 'equip',
@@ -265,7 +275,7 @@ module.exports = Object.freeze({
     stats0: ['td', 'stringBot', 'deepestShoe', 'tools', 'lines', 'checksOpen'],
     // wave 1 (lane L1): the full statistics of plan section 4.2 (checked by the integration test XS5)
     stats: ['td', 'stringBot', 'deepestShoe', 'tools', 'lines', 'checksOpen', 'joints', 'pups', 'len_ft', 'wtAir_lb', 'wtBuoy_lb', 'minId', 'capTbg_bbl', 'capAnn_bbl',
-      'ratingMin', 'fit'], statsMinId: ['in', 'rowId'], statsRatingMin: ['psi', 'rowId'], statsFit: ['rowId', 'setId_in', 'aboveShoe_ft'],
+      'ratingMin', 'fit'], statsOptional: ['inner'], statsMinId: ['in', 'rowId'], statsRatingMin: ['psi', 'rowId'], statsFit: ['rowId', 'setId_in', 'aboveShoe_ft'],
     storeOk: ['ok', 'bytes'],
     map: ['yOf', 'mdOf', 'height', 'breaks'], mapBreak: ['md0', 'md1', 'y0', 'y1', 'short'], radial: ['rOf', 'width'],
     layout: ['map', 'radial', 'cols', 'width', 'height', 'items', 'labels'], layoutCols: ['ruler', 'rock', 'shoes', 'well', 'labels'],
@@ -832,8 +842,8 @@ module.exports = Object.freeze({
 
   // ── wave 1, lane L1 (plan sections 4.2, 14 and 17.2; header D-w) ──
   L1: {
-    opNotes: ['PERF_LEFT', 'IMPORTED', 'KIND_SET'],
-    noteKeys: { PERF_LEFT: ['ids'], IMPORTED: ['ids'], KIND_SET: ['ids'] },
+    opNotes: ['PERF_LEFT', 'IMPORTED', 'KIND_SET', 'HOST_GONE'],
+    noteKeys: { PERF_LEFT: ['ids'], IMPORTED: ['ids'], KIND_SET: ['ids'], HOST_GONE: ['ids'] },
     // rule 2 and setBottom on a casing shoe track (header D-v as corrected; the expected rows worked by hand from the rule). A case runs on a one-string
     // casing model (role casing, id 's1', rows 'r2', 'r3', … in order, pipe PIPE); rows [kind, len_ft]; 'collar' = a float collar. Expected
     // rows are the whole string; pushed = 0-based indexes into the expected rows: the union of the PUSHED notes' ids.
@@ -872,16 +882,17 @@ module.exports = Object.freeze({
       BELOW_PBTD: 'warn', STRING_BELOW_SHOE: 'warn', IN_PERFS: 'note', ROW_NO_SIZE: 'note', ROW_NO_LEN: 'warn', LEN_NOMINAL: 'note', LINE_NO_FEED: 'error',
       FEED_NOT_SET: 'warn', VALVE_NO_LINE: 'warn', NIPPLE_ORDER: 'warn', HANGER_NOT_TOP: 'warn', END_NOT_LAST: 'warn', FLOAT_POS: 'warn', CASING_ORDER: 'warn',
       HOLE_TOO_SMALL: 'error', CASING_TOO_BIG: 'error', TOC_BAD: 'warn', LINER_LAP: 'error', PERF_NOT_CASED: 'warn', PERF_ORPHAN: 'warn', DUAL_STAGGER: 'warn',
-      DUAL_FIT: 'error', DUAL_LAND: 'warn', SERIAL_DUP: 'warn', REF_MISSING: 'warn', INFO_MISSING: 'note', ROLE_MISMATCH: 'note' },
+      DUAL_FIT: 'error', DUAL_LAND: 'warn', SERIAL_DUP: 'warn', REF_MISSING: 'warn', INFO_MISSING: 'note', ROLE_MISMATCH: 'note',
+      INNER_FIT: 'error', INNER_VALVE: 'warn', INNER_BLOCKED: 'error', INNER_HANG: 'warn', INNER_END: 'note', INNER_BEHIND: 'note', INNER_ASK: 'note' },
     check: ['key', 'code', 'sev', 'text', 'at', 'fix', 'rows'], checkMore: ['fixes', 'ignored'], checkAt: ['sid', 'rowId', 'id'],
     fix: ['label', 'op', 'args'], fixAsk: ['what', 'cat', 'default_ft', 'ref_ft'],
     fixOps: { XOVER_MISSING: 'insertRow', STRING_BELOW_SHOE: 'setBottom', IN_PERFS: 'setBottom', LINE_NO_FEED: 'updateRow', VALVE_NO_LINE: 'addLine',
-      HANGER_NOT_TOP: 'moveBy', END_NOT_LAST: 'moveBy', DUAL_STAGGER: 'moveTo', DUAL_LAND: 'setBottom' },
+      HANGER_NOT_TOP: 'moveBy', END_NOT_LAST: 'moveBy', DUAL_STAGGER: 'moveTo', DUAL_LAND: 'setBottom', INNER_ASK: 'updateString' },
     landDefault: { ft: 100, m: 30 },                                            // the asked distance of a landing fix, labelled as a default
     // fit (plan section 14, D8): the five verdicts; stats().fit = the deepest packer with these keys, list = every packer the same way
-    verdicts: ['passes', 'close', 'tooWide', 'outsideRange', 'noSize'],
+    verdicts: ['passes', 'close', 'tooWide', 'outsideRange', 'noSize', 'partial'],
     statsFit: ['rowId', 'setId_in', 'aboveShoe_ft', 'sid', 'casingSid', 'drift_in', 'od_in', 'clearDrift_in', 'verdict', 'aboveTopPerf_ft', 'list'],
-    fitAt: ['rowId', 'sid', 'od_in', 'casing', 'pass', 'setId_in', 'clearDrift_in', 'clearId_in', 'verdict', 'words', 'text', 'aboveShoe_ft', 'aboveTopPerf_ft', 'range'],
+    fitAt: ['rowId', 'sid', 'od_in', 'casing', 'pass', 'setId_in', 'clearDrift_in', 'clearId_in', 'verdict', 'words', 'text', 'aboveShoe_ft', 'aboveTopPerf_ft', 'range'], fitAtOptional: ['host', 'unknown'],
     totals: ['sid', 'rows', 'joints', 'pups', 'tools', 'len_ft', 'wtAir_lb', 'wtBuoy_lb', 'noWeight', 'measured', 'fluid_ppg', 'steel_ppg'],
     linePath: ['id', 'sid', 'kind', 'side', 'clamp', 'ch', 'toRow', 'top_ft', 'end_ft', 'len_ft', 'rows', 'feed', 'couplings', 'joints', 'cross', 'mid'],
     protectors: ['lines', 'bySide', 'byCh', 'cross', 'mid', 'total'], protSide: ['cross', 'mid', 'byCh'],
@@ -893,7 +904,7 @@ module.exports = Object.freeze({
     diff: ['since', 'added', 'changed', 'removed', 'n', 'items'], diffItem: ['change', 'type', 'id'], diffTypes: ['string', 'row', 'perf', 'plug', 'line', 'form', 'survey'],
     journal: ['kind', 'route', 'text'],
     wpRow: ['kind', 'tubKey', 'id', 'od', 'wall', 'rough', 'topMd', 'botMd'], wpExport: ['ok', 'patch', 'said'], wpMax: 10,
-    methods: ['schem.buoyed_weight', 'schem.fit_verdict', 'schem.protector_rule'],
+    methods: ['schem.buoyed_weight', 'schem.fit_verdict', 'schem.protector_rule', 'schem.inner_volumes'],
     // the full statistics of the two fixed wells by hand (the rows of FIX). Depths and lengths in the well's unit; terms: weight [lb/ft,
     // length], capTbg [ID, length] → capacity(ID) × length, capAnn [casing ID, OD, length] → annularCapacity × length; buoyed at fluid_ppg.
     stats: {
@@ -916,5 +927,58 @@ module.exports = Object.freeze({
       wellB: { open: [], notes: ['ROW_NO_SIZE:r10', 'ROW_NO_SIZE:r12', 'ROW_NO_SIZE:r14', 'ROW_NO_SIZE:r16', 'ROW_NO_SIZE:r18', 'ROW_NO_SIZE:r20',
         'LEN_NOMINAL:r10', 'LEN_NOMINAL:r12', 'LEN_NOMINAL:r14', 'LEN_NOMINAL:r18', 'LEN_NOMINAL:r20', 'LINER_LAP:s4', 'INFO_MISSING'] }
     }
+  },
+
+  // ── a string inside the tubing (plan section 19; header D-ac) ──
+  INNER: {
+    nest: ['host', 'how'], nestHow: ['in', 'size'], nestGap_in: 0.02, seatTol_in: 0.02,
+    innerOf: ['sid', 'host', 'hang', 'over', 'belowHost_ft', 'toTopPerf_ft', 'fit', 'valves', 'blocks', 'behind', 'packers', 'vol', 'area', 'wtAir_lb', 'on'],
+    hang: ['how', 'rowId', 'md_ft'], hangHow: ['wellhead', 'sealed', 'open', 'none'], over: ['top_ft', 'bot_ft'],
+    fit: ['verdict', 'od_in', 'lim_in', 'clear_in', 'hostRowId', 'rowId', 'unknown', 'noOd'],
+    vol: ['in_bbl', 'ann_bbl', 'above_bbl', 'below_bbl', 'liquid_bbl', 'metal_bbl', 'host_bbl', 'tail_bbl', 'closed_bbl'], area: ['in_in2', 'ann_in2', 'host_in2'],
+    // op.addInner(M, spec, o); a permanent string is kind tubing, a job string kind work (pipe kind ct when none is given)
+    spec: ['in', 'name', 'kind', 'pipe', 'top_ft', 'bot_ft', 'hang', 'equip'], kinds: ['tubing', 'work'], names: { tubing: 'Velocity string', work: 'Coiled tubing' },
+    removeInner: ['keep', 'remove'],
+    refusals: ['NO_STRING', 'BAD_KIND', 'BAD_DEPTH', 'OVERLAP'],
+    // the item that says how the string is held: hang → catalogue entry (none: no item)
+    hangItem: { wellhead: 'thanger', sealed: 'hangpack', open: 'hangslip' },
+    entries: { hangpack: { name: 'Hang-off packer (seals in the tubing)', abbr: 'HOP', sym: 'packer_ret', cat: 'packers', end: 'top', states: ['set', 'unset'] },
+      hangslip: { name: 'Hang-off tool (no seal)', abbr: 'HOT', sym: 'anchor', cat: 'packers', end: 'top', states: ['set', 'unset'] } },
+    // a check whose severity can differ from L1.sev: INNER_VALVE is a note for a job string, INNER_BEHIND a warning (an open sleeve, a live gas-lift valve, a
+    // packer that closes the space)
+    sevOther: { INNER_VALVE: 'note', INNER_BEHIND: 'warn' },
+    closeSyms: ['sssv', 'sssv_wr', 'injv', 'tester', 'lubricator', 'sstt'], plugSyms: ['plug', 'standing', 'checkv'], behindSyms: ['sleeve', 'icv', 'spm', 'glm', 'cim'],
+    // wp.exportTo(M, {flow}): the way the well flows
+    wp: { errors: ['ASK_FLOW', 'ANNULUS_PATH'], choice: ['flow', 'text'], flowHost: 'host', importName: 'Inner string' },
+    // the typed command (plan section 19.11)
+    cmd: { op: 'innerTo', args: ['what', 'host', 'size_in', 'wt_ppf', 'grade', 'top_ft', 'md', 'opts', 'assumed'], whats: ['velocity string', 'siphon string', 'coiled tubing', 'inner string'] },
+    // phrases on example A-1 (its Tubing active, imperial, feet). after = the ids typed before it; on = the active string when it is not Tubing; str = the string
+    // named afterwards: top / bot in ft, od / id in inches (a size in mm / 25.4), rows0 = the kind of its first row (null: a pipe run); err = the code of the refusal;
+    // say = texts the preview, the notes or the refusal contain. Sizes typed in mm are free examples
+    PHRASES: [
+      { id: 'IX-1', t: 'velocity string 1.9 from 330 to 7000', str: { name: 'Velocity string', in: 'Tubing', kind: 'tubing', pipe: 'tubing', od: 1.9, id: 1.61, wt: 2.9, top: 330, bot: 7000, rows0: 'hangpack' }, say: ['inside Tubing'] },
+      { id: 'IX-2', t: 'velocity string 1.9 to 7000', err: 'NO_DEPTH', say: ['316', 'wellhead'] },
+      { id: 'IX-3', t: 'velocity string 1.9 from the wellhead to 7000', str: { name: 'Velocity string', in: 'Tubing', kind: 'tubing', pipe: 'tubing', od: 1.9, id: 1.61, wt: 2.9, top: 0, bot: 7000, rows0: 'thanger' }, say: ['inside Tubing', 'cannot close'] },
+      { id: 'IX-4', t: 'velocity string from 330 to 7000', str: { name: 'Velocity string', in: 'Tubing', kind: 'tubing', pipe: 'tubing', od: null, id: null, wt: null, top: 330, bot: 7000, rows0: 'hangpack' }, say: ['Its size is not known yet.'] },
+      { id: 'IX-5', t: 'velocity string 3-1/2" from 330 to 7000', err: 'BAD_LEN', say: ['does not go inside Tubing'] },
+      { id: 'IX-6', t: 'run 1.9 inside the tubing from 330 ft to 7000 ft', same: 'IX-1' },
+      { id: 'IX-7', t: 'siphon string 1.9 from 330 to 7000, hang open', str: { name: 'Velocity string', in: 'Tubing', kind: 'tubing', pipe: 'tubing', od: 1.9, id: 1.61, wt: 2.9, top: 330, bot: 7000, rows0: 'hangslip' }, say: ['inside Tubing'] },
+      { id: 'IX-8', t: 'coiled tubing 50 mm from the wellhead to 2100 m, id 40 mm', str: { name: 'Coiled tubing', in: 'Tubing', kind: 'work', pipe: 'ct', od: 50 / 25.4, id: 40 / 25.4, wt: null, top: 0, bot: 2100 / 0.3048, rows0: null }, say: ['inside Tubing'] },
+      { id: 'IX-9', t: 'coiled tubing 50 mm from the wellhead to 2100 m', str: { name: 'Coiled tubing', in: 'Tubing', kind: 'work', pipe: 'ct', od: 50 / 25.4, id: null, wt: null, top: 0, bot: 2100 / 0.3048, rows0: null },
+        say: ['No inside diameter: volumes and the flow path cannot be worked out.'] },
+      { id: 'IX-10', t: 'hang coiled tubing 50 mm from 330 ft to 7000 ft, id 40 mm', str: { name: 'Coiled tubing', in: 'Tubing', kind: 'tubing', pipe: 'ct', od: 50 / 25.4, id: 40 / 25.4, wt: null, top: 330, bot: 7000, rows0: 'hangpack' }, say: ['inside Tubing'] },
+      { id: 'IX-11', t: 'velocity string 1.9 from 312 to 7000', err: 'BAD_DEPTH', say: ['312', '316'] },
+      { id: 'IX-12', after: ['IX-1'], t: 'velocity string to 7200', str: { name: 'Velocity string', top: 330, bot: 7200 } },
+      { id: 'IX-13', after: ['IX-1'], on: 'Velocity string', t: 'tubing to 7500', str: { name: 'Tubing', top: 0, bot: 7500 }, other: { name: 'Velocity string', top: 330, bot: 7000 }, say: ['Tubing'] },
+      { id: 'IX-14', after: ['IX-1'], t: 'set velocity string top to 400', str: { name: 'Velocity string', top: 400, bot: 7000 } },
+      { id: 'IX-15', after: ['IX-1'], t: 'rename velocity string to Siphon', str: { name: 'Siphon', top: 330, bot: 7000 } },
+      { id: 'IX-16', after: ['IX-1'], t: 'pull the velocity string', gone: 'Velocity string' },
+      { id: 'IX-17', after: ['IX-1'], t: 'move LN2 to 6900', row: { str: 'Velocity string', kind: 'nipple', top: 6900 }, bothTabs: true },
+      { id: 'IX-18', after: ['IX-1'], t: 'new velocity string 1.9 from 330 to 7000', err: 'OVERLAP', say: ['Velocity string is already inside Tubing from 330'] },
+      { id: 'IX-19', t: 'template velocity to 7000', err: 'NO_DEPTH', say: ['316', 'wellhead'], keeps: 'Tubing' },
+      { id: 'IX-20', blank: true, t: 'velocity string 1.9 to 7000', err: 'NO_TARGET', say: ['There is no tubing to hang it in'] },
+      { id: 'IX-21', t: 'hang coiled tubing 50 mm at 330 ft to 7000 ft, id 40 mm', same: 'IX-10' },
+      { id: 'IX-22', t: 'capillary string inside the tubing to 7000', err: 'UNKNOWN_ITEM', say: ['A capillary inside the tubing is not drawn yet.', 'capillary line to'] }
+    ]
   }
 });

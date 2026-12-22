@@ -119,7 +119,7 @@ module.exports = [
       assert.deepStrictEqual(Object.keys(S.stats(plain(FX.FIX.wellA))), FX.SHAPE.stats, 'the full statistics stay (the model does not replace them)');
       Object.keys(X.consts).forEach((k) => { if (k in S) assert.strictEqual(S[k], X.consts[k], k); });
       assert.strictEqual(S.FIT_TIGHT_IN, X.consts.FIT_TIGHT_IN); assert.strictEqual(S.STEEL_PPG, X.consts.STEEL_PPG); assert.strictEqual(S.rev.SNAP_KEEP, X.consts.SNAP_KEEP);
-      assert.deepStrictEqual(plain(S.CHECK_CODES), FX.CODES.checks, 'the 33 codes'); assert.deepStrictEqual(plain(S.CHECK_SEV), X.sev, 'the severities');
+      assert.deepStrictEqual(plain(S.CHECK_CODES), FX.CODES.checks, 'the 40 codes'); assert.deepStrictEqual(plain(S.CHECK_SEV), X.sev, 'the severities');
       assert.deepStrictEqual(plain(S.VERDICTS), X.verdicts); assert.deepStrictEqual(plain(S.rev.STATUS), X.revStatus);
       assert.deepStrictEqual(Object.keys(S.kindInfo('packer', 'tubing')), X.kindInfo, 'kindInfo keys');
       assert.deepStrictEqual(Object.keys(X.fixOps).filter((k) => !FX.CODES.checks.includes(k)), [], 'fix ops name frozen codes');
@@ -162,9 +162,9 @@ module.exports = [
         if (sc.protectors) assert.deepStrictEqual(plain(E.S.protectors(r.M)), sc.protectors, sc.id + ': protectors');
         if (sc.perfNames) assert.deepStrictEqual(plain(E.S.perfNames(r.M)), sc.perfNames, sc.id + ': perforation names');
       });
-      // the scenarios and the fixed wells together raise every one of the 33 codes
+      // the scenarios and the fixed wells together raise every code but those of a string inside the tubing (plan section 19: schem-inner-checks INC3)
       ['wellA', 'wellB'].forEach((w) => E.S.checks(plain(FX.FIX[w])).forEach((c) => seen.add(c.code)));
-      assert.deepStrictEqual(FX.CODES.checks.filter((c) => !seen.has(c)), [], 'every check code is raised by a scenario');
+      assert.deepStrictEqual(FX.CODES.checks.filter((c) => !seen.has(c) && !(/^INNER_/.test(c) && c !== 'INNER_ASK')), [], 'every check code is raised by a scenario');
       // the pipe table rows the scenarios use
       Object.keys(L1.PIPES).forEach((k) => {
         const P = L1.PIPES[k], t = E.T.find(P.key);

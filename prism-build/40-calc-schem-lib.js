@@ -61,15 +61,16 @@
 //                       not given takes the layout default: round feet, or round metres with o.metric / the Metric display).
 //                       spec = {kind, name, type, pipe, od_in, wt_ppf, id_in, drift_in, grade, jt_ft, top_ft, shoe_ft, hole_in, toc_ft,
 //                       float}. strings / openHole = the imperial default (the form the wave-0 engine reads)
-//   TEMPLATES           {<key>: {key, name, desc, fam, role, kind, pipe, note, lines, needs, pair?, feature?, items, plan(M, sid, o), rows(M, sid, o)}}
+//   TEMPLATES           {<key>: {key, name, desc, fam, role, kind, pipe, note, lines, needs, pair?, feature?, makes?:'inner', items, plan(M, sid, o), rows(M, sid, o)}}
 //                       plan → {ok, rows, lines:[{kind, name, row, side, ch}], notes, top_ft, bottom_ft} | {ok:false, error, needed_ft}:
 //                       the rows of the whole string fitted to o.bottom_ft (else the string's bottom): tool lengths never change,
 //                       the pipe runs take up the difference. rows → plan().rows or null. Rows carry no ids; pipe runs take the
 //                       string's pipe (else the template's pipe kind with blank sizes); tools are placeholders. o = {bottom_ft,
-//                       metric, mandrels, zone_ft, mudline_ft, gunTop_ft, gunBot_ft}. items = the wave-0 placement list (tools only,
+//                       metric, mandrels, zone_ft, mudline_ft, gunTop_ft, gunBot_ft, hang}. items = the wave-0 placement list (tools only,
 //                       ft from the top or the bottom at a 10,000 ft reference) kept for the wave-0 op.applyTemplate
 //   templateKeys()      the template keys a page offers: a template with .feature only while WTS_schem.FEATURES[feature] === true
-//   fits(template, M, o)  {ok, code, text, notes:[]} — why a template does not suit a well: string size against the innermost casing
+//   fits(template, M, o)  o = {sid, od_in, bottom_ft, top_ft, hang, host} (host: the string a velocity string goes inside; a sid that hangs in nothing is that
+//                       host) → {ok, code, text, notes:[]} — why a template does not suit a well: string size against the innermost casing
 //                       drift (pipe body OD, screening), open hole, a tubing string to hang in, cased hole for guns, the depth;
 //                       o = {sid, od_in, od2_in, bottom_ft, mudline_ft}; codes BAD_KIND, TOO_WIDE, NO_OPEN_HOLE, NOT_OPEN, NO_TUBING,
 //                       NOT_OFFSHORE (a subsea string on a well not set offshore, no mudline given), TOO_DEEP (bottom below the deepest
@@ -947,12 +948,29 @@
         });
         return best;
     }
+    // the pipe body of a string inside another one, judged by the schematic engine (all rows of the host, and the casing below its end); without the
+    // engine by the drift of the host's pipe → {verdict, lim, unknown: how many rows of the host have no bore}
+    function _innerFit(M, s, host, od, top, bot) {
+        var S = G.WTS_schem, base = M, r, f;
+        if (S && S.op && typeof S.op.addInner === 'function' && typeof S.fitAt === 'function') {
+            if (s) { r = S.op.removeString(M, s.id); if (r.ok) base = r.M; }
+            r = S.op.addInner(base, { in: host.id, pipe: { kind: 'ct', od_in: od }, top_ft: top, bot_ft: bot !== null && bot > top + EPS ? bot : Math.max(_bottom(host), top + 1), hang: 'none', equip: false });
+            if (!r.ok) return { error: r.error };
+            f = S.fitAt(r.M, _string(r.M, r.sel[0]).rows[0].id);
+            if (f) return { verdict: f.verdict, lim: f.pass ? (_fin(f.pass.drift_in) ? f.pass.drift_in : f.pass.id_in) : null, unknown: (f.unknown || []).length };
+        }
+        var p = host.pipe || {}, t = _fin(p.od_in) ? pipeSpec(p.od_in, p.wt_ppf, 'tubing') : null, lim = t && _fin(t.drift_in) ? t.drift_in : (_fin(p.id_in) ? p.id_in : null);
+        return { verdict: lim === null ? 'partial' : (od >= lim - EPS ? 'tooWide' : 'passes'), lim: lim, unknown: lim === null ? 1 : 0 };
+    }
     function fits(t, M, o) {
         o = o || {};
         var tpl = typeof t === 'string' ? (_own(TEMPLATES, t) ? TEMPLATES[t] : null) : (_isObj(t) && typeof t.plan === 'function' ? t : null), notes = [];
         function no(code, text) { return { ok: false, code: code, text: _clip(text), notes: notes }; }
         if (!tpl) return no('BAD_KIND', 'There is no such string template.');
         var strings = (M && Array.isArray(M.strings)) ? M.strings : [], s = o.sid ? _string(M, o.sid) : null, N = tpl.needs || {};
+        // a template of a string inside the tubing on a string that hangs in nothing: that string is the host of the new one (plan section 19)
+        var hostId = o.host || null;
+        if (N.inTubing && s && !s.in) { hostId = hostId || s.id; s = null; }
         // without a string named, the first inner string of the template's kind (a velocity string is a new string: none is guessed)
         if (!s && !N.inTubing) strings.forEach(function (x) { if (!s && x && x.role === 'tubing' && x.kind === tpl.kind) s = x; });
         if (!s && !N.inTubing) strings.forEach(function (x) { if (!s && x && x.role === 'tubing') s = x; });
@@ -964,13 +982,19 @@
             if (bot !== null && shoe !== null && bot <= shoe + EPS) return no('NOT_OPEN', 'The string bottom (' + _dep(bot) + ') is inside the casing: the open hole starts at ' + _dep(shoe) + '.');
         }
         if (N.inTubing) {
-            var host = null;
-            strings.forEach(function (x) { if (x && x.role === 'tubing' && x !== s && x.pipe && _fin(x.pipe.id_in) && (!host || x.pipe.id_in < host.pipe.id_in)) host = x; });
-            if (!host) return no('NO_TUBING', 'A velocity string hangs inside a production tubing: add the production tubing (with its size) first.');
-            var hs = pipeSpec(host.pipe.od_in, host.pipe.wt_ppf, 'tubing'), hd = hs && _fin(hs.drift_in) ? hs.drift_in : host.pipe.id_in;
+            // the string it goes inside: the one it is set in, else the one named (o.host), else the only one that can hold it (plan section 19)
+            var can = strings.filter(function (x) { return x && x.role === 'tubing' && x !== s && !x.in; }), hid = (s && s.in) || hostId, host = hid ? can.filter(function (x) { return x.id === hid; })[0] : (can.length === 1 ? can[0] : null);
+            if (!can.length) return no('NO_TUBING', 'A velocity string hangs inside a production tubing: add the production tubing (with its size) first.');
+            if (!host) return no('NO_TUBING', 'There is more than one string it could hang in: say which one.');
             if (od === null) notes.push('No size for the velocity string yet: its fit inside ' + host.name + ' is not checked.');
-            else if (od >= hd - EPS) return no('TOO_WIDE', 'A ' + _sizeName(od) + ' string does not pass the drift of ' + host.name + ' (' + _dia(hd) + ') by its pipe body (screening; couplings are not checked).');
-            else notes.push('Inside ' + host.name + ': ' + _dia(hd - od) + ' between the pipe body and the drift (screening; couplings are not checked).');
+            else {
+                var q = _innerFit(M, s, host, od, _fin(o.top_ft) ? o.top_ft : (s ? s.top_ft : host.top_ft), bot);
+                if (q.error) return no(q.error.code, q.error.text);
+                if (q.verdict === 'tooWide') return no('TOO_WIDE', 'A ' + _sizeName(od) + ' string does not go inside ' + host.name + (q.lim !== null ? ' (tightest bore ' + _dia(q.lim) + ')' : '') + ' by its pipe body (screening; couplings are not checked).');
+                if (q.verdict) notes.push('Inside ' + host.name + ': ' + (q.lim !== null ? _dia(q.lim - od) + ' between the pipe body and the tightest ' + (q.unknown ? 'known ' : '') + 'bore' : 'no bore is known') +
+                    (q.unknown ? '; not checked through ' + q.unknown + (q.unknown === 1 ? ' tool' : ' tools') + ' without a bore' : '') + ' (screening; couplings are not checked).');
+            }
+            if (bot !== null && bot > _bottom(host) + EPS) notes.push('It ends ' + _len(bot - _bottom(host)) + ' below ' + host.name + '.');
         }
         if (N.offshore) {
             var r = M && M.ref;
@@ -999,7 +1023,7 @@
         }
         if (N.pump) notes.push('The pump OD is not entered: its fit in the casing is not checked.');
         if (bot !== null) {
-            var p = tpl.plan(M, s ? s.id : null, { bottom_ft: bot, metric: o.metric, mandrels: o.mandrels, zone_ft: o.zone_ft, mudline_ft: o.mudline_ft });
+            var p = tpl.plan(M, s ? s.id : null, { bottom_ft: bot, top_ft: o.top_ft, hang: o.hang, metric: o.metric, mandrels: o.mandrels, zone_ft: o.zone_ft, mudline_ft: o.mudline_ft });
             if (!p.ok) return no(p.error.code, p.error.text);
         }
         return { ok: true, code: '', text: '', notes: notes };

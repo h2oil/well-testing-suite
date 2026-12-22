@@ -34,7 +34,9 @@ const FILE = '_schem-shapes.js';
 // the statistics and checks of the fixed wells by hand), header D-w, D-v wording (a float shoe, not a float collar)
 // wave-1 merge (integration, plan section 18): schem-4 → schem-5 — M.survey, view.mode / planInset, op.setSurvey, surveyRows, ctxOf, the ctx.path shape,
 // trueView, templateKeys, FEATURES.velocityTemplate; header D-y, D-z
-const PIN = { version: 'schem-6', sha256: '2302f5c11eb10786130a0cea3ad38d6fb7625deeb470c247ff9f932b8a3b875a' };
+// a string inside the tubing (2026-12-22, plan section 19): schem-6 → schem-7 — string field in, seven checks, verdict partial, HOST_GONE, nest / innerOf / op.addInner,
+// key INNER; header D-ac
+const PIN = { version: 'schem-7', sha256: 'c5356c6cf8bf68bf618162ab5b7c0166c272a1767cf2623ddc11a0be3fd687c2' };
 const FX = require(path.join(DIR, FILE));
 const env = require('./_schem-env.js');
 const { engines, errors, plain } = env;
@@ -65,7 +67,7 @@ function checkApi(assert, win, what, loaded) {
 
 module.exports = [
   {
-    name: 'XS1 the fixture (schem-5) is pinned by SHA-256 and VERSION; plain data, frozen',
+    name: 'XS1 the fixture (schem-7) is pinned by SHA-256 and VERSION; plain data, frozen',
     wp: WP, opts: false,
     run(app, assert) {
       assert.strictEqual(sha(FILE), PIN.sha256, FILE + ' changed: a contract change needs a plan record, a VERSION bump and a new pin (ask the lead)');
@@ -94,9 +96,10 @@ module.exports = [
       assert.deepStrictEqual(FX.CODES.opNotes, ['EXTENDED', 'PUSHED', 'SNAPPED', 'OCCUPIED', 'SPLIT', 'MERGED', 'NOMINAL_LEN', 'TOOK', 'SLID', 'LINE_REMOVED']);
       assert.deepStrictEqual(FX.CODES.cmdErrors, ['EMPTY', 'UNKNOWN_VERB', 'UNKNOWN_ITEM', 'AMBIGUOUS', 'NO_DEPTH', 'BAD_NUMBER', 'BAD_UNIT', 'NO_TARGET', 'TVD_NO_SURVEY', 'OUT_OF_RANGE']);
       // (schem-3, 2026-12-21: 24 → 33, the plan v2 section 14 list; ROLE_MISMATCH last)
-      assert.strictEqual(FX.CODES.checks.length, 33);
+      // (schem-7: 33 → 40, the checks of a string inside the tubing after them, plan section 19.5)
+      assert.strictEqual(FX.CODES.checks.length, 40);
       ['XOVER_MISSING', 'LEN_NOMINAL', 'INFO_MISSING', 'DUAL_FIT', 'HANGER_NOT_TOP', 'END_NOT_LAST', 'OPENHOLE_IN_CASING', 'FLOAT_POS', 'DUAL_LAND', 'SERIAL_DUP', 'BELOW_PBTD', 'IN_PERFS', 'ROLE_MISMATCH'].forEach((c) => assert.ok(FX.CODES.checks.includes(c), c));
-      assert.strictEqual(FX.CODES.checks[FX.CODES.checks.length - 1], 'ROLE_MISMATCH');
+      assert.strictEqual(FX.CODES.checks[32], 'ROLE_MISMATCH'); assert.ok(FX.CODES.checks.slice(33).every((c) => /^INNER_/.test(c)));
       Object.keys(FX.CODES).forEach((k) => { assert.ok(uniq(FX.CODES[k]), k + ' unique'); FX.CODES[k].forEach((c) => assert.ok(/^[A-Z][A-Z_]+$/.test(c), c)); });
       assert.deepStrictEqual(Object.keys(FX.CODES), ['opErrors', 'opNotes', 'cmdErrors', 'checks']);
       assert.strictEqual(FX.STORE.KEY, 'wts_schematic'); assert.strictEqual(FX.STORE.CAP_BYTES, 400000); assert.strictEqual(FX.CONST.CAP_BYTES, 400000); assert.strictEqual(FX.STORE.EVENT, 'wts:schematic-changed');
@@ -118,10 +121,10 @@ module.exports = [
         assert.ok(/^4\d-calc-schem[a-z-]*\.js$/.test(r.file), ns + ' file'); assert.ok(Array.isArray(r.fn.w0) && Array.isArray(r.fn.w1) && r.val.w0 && r.val.w1, ns + ' has wave marks');
         assert.ok(uniq(r.fn.w0.concat(r.fn.w1, Object.keys(r.val.w0), Object.keys(r.val.w1))), ns + ': a name is listed once');
       });
-      assert.strictEqual(FX.API['WTS_schem.op'].fn.w0.length, 38); assert.deepStrictEqual(FX.API['WTS_schem.op'].fn.w1, ['spaceOut', 'setSurface', 'setSurvey']);
+      assert.strictEqual(FX.API['WTS_schem.op'].fn.w0.length, 38); assert.deepStrictEqual(FX.API['WTS_schem.op'].fn.w1, ['spaceOut', 'setSurface', 'setSurvey', 'addInner']);
       // (schem-3, 2026-12-21: the wave-1 lists of plan v2 section 4; codes is written in this slice, the rest by the Wave 1 lanes)
       const A = FX.API;
-      assert.deepStrictEqual([A.WTS_schem.fn.w1, A.WTS_schem.val.w1], [['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'ctxOf', 'surveyRows', 'linePath', 'protectors'], { rev: 'object', wp: 'object' }]);
+      assert.deepStrictEqual([A.WTS_schem.fn.w1, A.WTS_schem.val.w1], [['codes', 'checks', 'applyFix', 'ctxFromSurvey', 'ctxOf', 'surveyRows', 'linePath', 'protectors', 'nest', 'innerOf'], { rev: 'object', wp: 'object' }]);
       assert.deepStrictEqual([A['WTS_schem.rev'].fn.w1, A['WTS_schem.wp'].fn.w1, A['WTS_schem.rev'].file, A['WTS_schem.wp'].file], [['issue', 'diff', 'next', 'restore'], ['importFrom', 'exportTo'], '49-calc-schem-checks.js', '49-calc-schem-checks.js']);
       assert.deepStrictEqual([A.WTS_schem_lib.fn.w1, A.WTS_schem_lib.val.w1], [['fits', 'templateKeys'], { userLib: 'object' }]);
       assert.deepStrictEqual([A.WTS_schem_draw.fn.w1, A.WTS_schem_draw.val.w1], [['probe', 'legend', 'gallery', 'trueView'], { symbolInfo: 'object', prim: 'object' }]);

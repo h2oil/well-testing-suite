@@ -132,7 +132,9 @@ const SCEN = [
     strings: [CAS95, { id: 's3', role: 'tubing', kind: 'tubing', name: 'Tubing', top: 0, pipe: 't35',
       rows: [['r4', 'pipe', 3000], ['r5', 'sssv', 6, { od_in: 5.8 }], ['r6', 'pipe', 2000], ['r7', 'packer_dual', 8, { od_in: 8.2 }], ['r8', 'pipe', 500]] },
       { id: 's9', role: 'tubing', kind: 'work', name: 'Work string', top: 0, pipe: 't238', rows: [['r10', 'pipe', 3002], ['r11', 'sssv', 6, { od_in: 4.2 }], ['r12', 'pipe', 1500]] }],
-    open: ['VALVE_NO_LINE:r5', 'VALVE_NO_LINE:r11'], none: ['DUAL_FIT', 'DUAL_STAGGER', 'DUAL_LAND'] },
+    open: ['VALVE_NO_LINE:r5', 'VALVE_NO_LINE:r11'], none: ['DUAL_FIT', 'DUAL_STAGGER', 'DUAL_LAND'],
+    // (plan section 19) the 2-3/8" pipe fits in the 3-1/2" pipe (2.992 in): drawn inside it, and asked whether it is
+    notes: ['INNER_ASK:s9:s3'], fix: { 'INNER_ASK:s9:s3': ['updateString', ['s9', { in: 's3' }]] } },
   { id: 'SC12', what: 'a serial number used twice (letter case aside), a tool with no length, a casing row on tubing, no datum elevation, no drawing number',
     strings: [CAS95, { id: 's3', role: 'tubing', kind: 'tubing', name: 'Tubing', top: 0, pipe: 't35',
       rows: [['r4', 'pipe', 3000], ['r5', 'packer', 6, { serial: 'AB-1' }], ['r6', 'pipe', 100], ['r7', 'nipple', 2, { serial: 'ab-1' }], ['r8', 'sleeve', 0], ['r9', 'casing', 10]] }],

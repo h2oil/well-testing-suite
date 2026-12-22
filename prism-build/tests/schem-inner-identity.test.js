@@ -8,6 +8,9 @@
 
 const B = require('./_schem-inner-base.js');
 const EXP_CHANGED = [];
+// SC11B is the one fixture model that nests by the new rule on the pipe alone (a 2-3/8" work string whose tool is wider than the tubing): it gets the
+// question INNER_ASK, a note; nothing else of it changes in the engine (plan section 19.16)
+const ASKED = ['scenario SC11B: checks'];
 
 module.exports = [
   {
@@ -17,7 +20,9 @@ module.exports = [
       const E = B.load(), base = B.read(), names = Object.keys(base);
       assert.ok(names.length >= 60 && names.filter((k) => /^sample /.test(k)).length === 8, 'the eight examples and the fixture models (' + names.length + ')');
       const d = B.differences(E), exp = d.filter((x) => /: exp$/.test(x)).map((x) => x.replace(/: exp$/, ''));
-      assert.deepStrictEqual(d.filter((x) => !/: exp$/.test(x)), [], 'no difference');
+      assert.deepStrictEqual(d.filter((x) => !/: exp$/.test(x)), ASKED, 'no difference but the question');
+      const M = B.models(E)['scenario SC11B'], ask = E.S.checks(M).filter((c) => c.code === 'INNER_ASK'); assert.strictEqual(ask.length, 1); assert.strictEqual(ask[0].sev, 'note');
+      const all = B.models(E); names.filter((k) => k !== 'scenario SC11B').forEach((k) => assert.deepStrictEqual(Object.keys(E.S.nest(all[k])), [], k + ': no string inside another one'));
       assert.deepStrictEqual(exp, EXP_CHANGED, 'the hand-off changed exactly where it is meant to');
     },
   },

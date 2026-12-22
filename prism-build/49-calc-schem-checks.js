@@ -39,7 +39,11 @@
 //   raised on a work string (a hanger part-way down a landing string). DUAL_STAGGER compares tools only (not pipe, pups, hangers, the dual packer).
 //   totals(M, sid, ctx) → {sid, rows, joints, pups, tools, len_ft, wtAir_lb, wtBuoy_lb, noWeight, measured, fluid_ppg, steel_ppg}
 //   fitAt(M, rowId, ctx, o) → {rowId, sid, od_in, casing, pass, setId_in, clearDrift_in, clearId_in, verdict, words, text, aboveShoe_ft,
-//                              aboveTopPerf_ft, range} | null       verdicts: VERDICTS (passes, close, tooWide, outsideRange, noSize)
+//                              aboveTopPerf_ft, range} | null       verdicts: VERDICTS (passes, close, tooWide, outsideRange, noSize, partial)
+//   innerOf(M, sid, ctx) → null for a string without `in`, else what the string inside the tubing does there (plan section 19.3): {sid, host, hang, over,
+//     belowHost_ft, toTopPerf_ft, fit, valves, blocks, behind, packers, vol, area, wtAir_lb, on}. vol / area null while a pipe size is missing.
+//     stats().inner = the same per string, only when there is one; fitAt() of its rows has host (the string it stands in there, null in the casing) and
+//     unknown (the rows of the host on the way without a bore); capTbg_bbl, capAnn_bbl and fit stay those of the tubing
 //   linePath(M, lineId) → {id, sid, kind, side, clamp, ch, toRow, top_ft, end_ft, len_ft, rows:[ids passed], feed:[ids needing a
 //                          feed-through], couplings, joints, cross, mid} | null
 //   protectors(M) → {lines:[{id, cross, mid}], bySide:{L:{cross, mid, byCh}, R:{…}}, byCh:{<channels>: n}, cross, mid, total}
@@ -51,9 +55,11 @@
 //   rev.restore(M, rev) · rev.journal(M, rev) → {kind:'well', route:'schematic', text}      REV_STATUS, SNAP_KEEP (3)
 //   wp.importFrom(M, wpModel, o) → op result (every string replaced, tools included; note IMPORTED). A casing row that starts at a tubing
 //     shoe (the well model lists the flow path) with no casing of its size above it is read as casing from the surface   wp.exportTo(M, o) → {ok, patch:{strings}, said:[texts]}
+//     o.flow = the id of a string inside another one, or 'host': the way the well flows (plan section 19.9). Refusals beside NO_STRING / LOCKED / TOO_BIG:
+//     ASK_FLOW (error.choices = [{flow, text}]), ANNULUS_PATH (o.wp = the well model as read). importFrom reads a tubing row inside another one as `in`
 //   op.spaceOut(M, sid, md, pups, o)  ·  op.setSurface(M, surface | null)
 //   FIT_TIGHT_IN 0.125   STEEL_PPG 65.5   CHECK_CODES   CHECK_SEV   VERDICTS   VERDICT_WORDS
-//   Three WTS_methods rows, status 'assumption' (plan D8): buoyed weight, fit verdict thresholds, protector count rule.
+//   Four WTS_methods rows, status 'assumption' (plan D8): buoyed weight, fit verdict thresholds, protector count rule, volumes with a string inside.
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -63,18 +69,21 @@
     var EPS = 1e-6, DASH = '\u2014', MAX_TEXT = 290, CAP = 400000;
     var FIT_TIGHT_IN = 0.125, STEEL_PPG = 65.5, SNAP_KEEP = 3, MAX_PUPS = 24;
     var REV_STATUS = ['Draft', 'For review', 'Approved', 'As built'];
-    var VERDICTS = ['passes', 'close', 'tooWide', 'outsideRange', 'noSize'];
-    var VERDICT_WORDS = { passes: 'passes', close: 'close fit', tooWide: 'too wide', outsideRange: 'outside its setting range', noSize: 'size not entered' };
+    var VERDICTS = ['passes', 'close', 'tooWide', 'outsideRange', 'noSize', 'partial'];
+    var VERDICT_WORDS = { passes: 'passes', close: 'close fit', tooWide: 'too wide', outsideRange: 'outside its setting range', noSize: 'size not entered', partial: 'not fully checked' };
     var CHECK_CODES = ['XOVER_MISSING', 'CONN_MISMATCH', 'TOO_WIDE', 'NOT_IN_CASING', 'OPENHOLE_IN_CASING', 'BELOW_TD', 'BELOW_PBTD', 'STRING_BELOW_SHOE', 'IN_PERFS',
         'ROW_NO_SIZE', 'ROW_NO_LEN', 'LEN_NOMINAL', 'LINE_NO_FEED', 'FEED_NOT_SET', 'VALVE_NO_LINE', 'NIPPLE_ORDER', 'HANGER_NOT_TOP', 'END_NOT_LAST', 'FLOAT_POS',
         'CASING_ORDER', 'HOLE_TOO_SMALL', 'CASING_TOO_BIG', 'TOC_BAD', 'LINER_LAP', 'PERF_NOT_CASED', 'PERF_ORPHAN', 'DUAL_STAGGER', 'DUAL_FIT', 'DUAL_LAND',
-        'SERIAL_DUP', 'REF_MISSING', 'INFO_MISSING', 'ROLE_MISMATCH'];
-    // the severity of each code (LINER_LAP is an error for a gap and a note that gives the lap otherwise)
+        'SERIAL_DUP', 'REF_MISSING', 'INFO_MISSING', 'ROLE_MISMATCH',
+        'INNER_FIT', 'INNER_VALVE', 'INNER_BLOCKED', 'INNER_HANG', 'INNER_END', 'INNER_BEHIND', 'INNER_ASK'];     // a string inside the tubing (plan section 19.5)
+    // the severity of each code (LINER_LAP is an error for a gap and a note that gives the lap otherwise; INNER_VALVE is a note for a job string, INNER_BEHIND a
+    // warning when a sleeve is open or a gas-lift valve is live)
     var CHECK_SEV = { XOVER_MISSING: 'warn', CONN_MISMATCH: 'warn', TOO_WIDE: 'error', NOT_IN_CASING: 'warn', OPENHOLE_IN_CASING: 'warn', BELOW_TD: 'error',
         BELOW_PBTD: 'warn', STRING_BELOW_SHOE: 'warn', IN_PERFS: 'note', ROW_NO_SIZE: 'note', ROW_NO_LEN: 'warn', LEN_NOMINAL: 'note', LINE_NO_FEED: 'error',
         FEED_NOT_SET: 'warn', VALVE_NO_LINE: 'warn', NIPPLE_ORDER: 'warn', HANGER_NOT_TOP: 'warn', END_NOT_LAST: 'warn', FLOAT_POS: 'warn', CASING_ORDER: 'warn',
         HOLE_TOO_SMALL: 'error', CASING_TOO_BIG: 'error', TOC_BAD: 'warn', LINER_LAP: 'error', PERF_NOT_CASED: 'warn', PERF_ORPHAN: 'warn', DUAL_STAGGER: 'warn',
-        DUAL_FIT: 'error', DUAL_LAND: 'warn', SERIAL_DUP: 'warn', REF_MISSING: 'warn', INFO_MISSING: 'note', ROLE_MISMATCH: 'note' };
+        DUAL_FIT: 'error', DUAL_LAND: 'warn', SERIAL_DUP: 'warn', REF_MISSING: 'warn', INFO_MISSING: 'note', ROLE_MISMATCH: 'note',
+        INNER_FIT: 'error', INNER_VALVE: 'warn', INNER_BLOCKED: 'error', INNER_HANG: 'warn', INNER_END: 'note', INNER_BEHIND: 'note', INNER_ASK: 'note' };
     var SEV_RANK = { error: 0, warn: 1, note: 2 };
     var LINE_WORD = { hyd: 'hydraulic control line', elec: 'electric cable', fibre: 'fibre-optic line', chem: 'chemical injection line' };
 
@@ -132,6 +141,8 @@
             });
             P.strings.push(x); (s.role === 'casing' ? P.cas : P.tub).push(x);
         });
+        // a string inside another one (plan section 19): x.host = the string it hangs in; only the field `in` counts here, never a size
+        P.tub.forEach(function (x) { if (x.s.in) P.tub.forEach(function (h) { if (h.s.id === x.s.in && h !== x) x.host = h; }); });
         P.cas.forEach(function (x) {
             var cur = _bore(x.s.pipe || {}, null);
             x.rows.forEach(function (y) { if (y.info.pipe) cur = _bore(x.s.pipe || {}, y.r); P.seg.push({ sid: x.s.id, name: x.s.name, top: y.top, bot: y.bot, od: cur.od, id: cur.id, drift: cur.drift }); });
@@ -207,6 +218,7 @@
         return od <= lim - FIT_TIGHT_IN + EPS ? 'passes' : 'close';
     }
     function _fitOf(P, y) {
+        if (y.x.host) return _fitInner(P, y);
         var F = P.F, mid = (y.top + y.bot) / 2, set = _boreAt(P, mid), pass = _tightest(P, y.x.top, y.bot, null, null), od = _rowOd(y), rg = _range(y.r);
         var setId = set && _fin(set.id) ? set.id : null, lim = pass || set;
         var v = _verdict(od, lim, rg, setId), shoe = null, perf = null;
@@ -226,6 +238,154 @@
         else out.text = _rowName(P, y) + ' has no casing or hole size around it to check against.';
         out.text = _clip(out.text);
         return out;
+    }
+    // ── a string inside another one (plan section 19.4) ───────────────────────────────────────────────────────────────────────────
+    // R-IN: a row stands in the host where its middle lies between the host's top and bottom, elsewhere in the casing
+    function _inHost(y) { var h = y.x.host, m = (y.top + y.bot) / 2; return !!h && h.rows.length > 0 && m >= h.top - EPS && m <= h.bot + EPS; }
+    function _symOf(y) { return y.info.sym || y.r.kind; }
+    // the bore of a row of the host: a pipe run by the drift of the pipe table (else its ID), a tool by its entered ID or seal bore, the smaller
+    function _hostBore(z) {
+        if (z.info.pipe) { var b = _bore(z.x.s.pipe || {}, z.r); return { lim: _fin(b.drift) ? b.drift : b.id, id: b.id, drift: b.drift, od: b.od, noDrift: b.drift === null && b.id !== null }; }
+        var v = [z.r.id_in, z.r.sealBore_in].filter(_fin), m = v.length ? Math.min.apply(null, v) : null;
+        return { lim: m, id: m, drift: null, od: _fin(z.r.od_in) ? z.r.od_in : null, noDrift: false };
+    }
+    // what lands in a nipple, a polished bore or a packer, and what it can land in (the seat exception of R-FIT)
+    function _lands(y) { return y.info.sym === 'latch' || y.info.sym === 'seal' || y.r.kind === 'latch' || y.r.kind === 'locator' || y.r.kind === 'seal'; }
+    function _seatAt(h, md) { var z = _rowAtDepth(h, md); return (z && (z.info.nipple || _symOf(z) === 'pbr' || (z.info.packer && z.info.seals))) ? z : null; }
+    var SEAT_TOL_IN = 0.02;
+    // R-FIT of one row: it is run through the host from the top of the host, not from where the string hangs; below the host the casing limits it
+    // → {verdict, od, lim, clear, by: host row | null, cas: casing segment | null, seat, unknown: [host rows without a bore]}
+    function _rowInHost(P, y) {
+        var x = y.x, h = x.host, od = _rowOd(y), out = { verdict: null, od: od, lim: null, clear: null, by: null, cas: null, seat: null, unknown: [], noDrift: false, range: _range(y.r), setId: null };
+        var inH = _inHost(y), mid = (y.top + y.bot) / 2, open = false, half = false;
+        if (inH && _lands(y)) out.seat = _seatAt(h, mid);
+        h.rows.forEach(function (z) {
+            if (!(z.top < y.bot - EPS)) return;
+            if (z === out.seat) return;
+            var b = _hostBore(z);
+            if (b.lim === null) { out.unknown.push(z); return; }
+            if (b.noDrift) out.noDrift = true;
+            if (out.lim === null || b.lim < out.lim - EPS) { out.lim = b.lim; out.by = z; }
+        });
+        [[x.top, Math.min(y.bot, h.top)], [h.bot, y.bot]].forEach(function (iv) {
+            if (!(iv[1] > iv[0] + EPS)) return;
+            var g = _tightest(P, iv[0], iv[1], null, null), lim = g ? (_fin(g.drift) ? g.drift : g.id) : null;
+            if (g && !g.open && !_fin(g.drift)) out.noDrift = true;
+            if (!g && _boreAt(P, (iv[0] + iv[1]) / 2)) half = true;                 // casing or hole there, without a bore
+            if (lim !== null && (out.lim === null || lim < out.lim - EPS)) { out.lim = lim; out.by = null; out.cas = g; }
+        });
+        var set = inH ? (_rowAtDepth(h, mid) ? _hostBore(_rowAtDepth(h, mid)).id : null) : null, sb = null;
+        if (!inH) { var g0 = _boreAt(P, mid); set = g0 && _fin(g0.id) ? g0.id : null; }
+        out.setId = set;
+        if (out.seat) { sb = _fin(out.seat.r.sealBore_in) ? out.seat.r.sealBore_in : (_fin(out.seat.r.id_in) ? out.seat.r.id_in : null); if (sb === null) out.unknown.push(out.seat); }
+        if (out.lim !== null && od !== null) out.clear = out.lim - od;
+        var rg = out.range, outside = !!(rg && _fin(set) && ((rg.min !== null && set < rg.min - EPS) || (rg.max !== null && set > rg.max + EPS)));
+        if (od === null) out.verdict = outside ? 'outsideRange' : 'noSize';
+        else if (out.lim !== null && od >= out.lim - EPS) out.verdict = 'tooWide';
+        else if (sb !== null && od > sb + SEAT_TOL_IN + EPS) { out.verdict = 'tooWide'; out.lim = sb; out.clear = sb - od; out.by = out.seat; out.cas = null; }
+        else if (outside) out.verdict = 'outsideRange';
+        else if (out.unknown.length || half) out.verdict = 'partial';
+        else if (out.lim === null) out.verdict = sb !== null ? 'passes' : null;
+        else out.verdict = (out.noDrift || out.clear < FIT_TIGHT_IN - EPS) ? 'close' : 'passes';
+        return out;
+    }
+    function _byText(P, q) { return q.by ? (q.by.info.pipe && !_hostBore(q.by).noDrift ? 'drift of ' : '') + _text(q.by.r.name, 40) + ', row ' + (q.by.i + 1) : (q.cas ? _text(q.cas.name, 40) : ''); }
+    function _tooWideText(P, y, q) { return _rowName(P, y) + ' does not pass ' + (q.by ? _rowName(P, q.by) : (q.cas ? _text(q.cas.name, 40) : 'the bore')) + ': OD ' + _dia(P.F, q.od) + ' against ' + _dia(P.F, q.lim) + '. Coupling ODs are not checked (screening).'; }
+    function _fitInner(P, y) {
+        var F = P.F, h = y.x.host, q = _rowInHost(P, y), inH = _inHost(y), mid = (y.top + y.bot) / 2, od = q.od, shoe = null, perf = null, set = null, pass = null, z, b, v = q.verdict;
+        if (inH) { z = _rowAtDepth(h, mid); b = z ? _hostBore(z) : null; if (b) set = { sid: h.s.id, open: false, od_in: b.od, id_in: b.id, drift_in: b.drift }; }
+        else { z = _boreAt(P, mid); if (z) { set = { sid: z.sid, open: !!z.open, od_in: z.od, id_in: z.id, drift_in: z.drift }; if (!z.open) shoe = P.D.byString[z.sid].bot; } }
+        if (q.by) { b = _hostBore(q.by); pass = { sid: h.s.id, open: false, od_in: b.od, id_in: b.id, drift_in: b.drift }; }
+        else if (q.cas) pass = { sid: q.cas.sid, open: !!q.cas.open, od_in: q.cas.od, id_in: q.cas.id, drift_in: q.cas.drift };
+        _perfsOpen(P.M).forEach(function (p) { if (p.top_ft >= y.bot - EPS && (perf === null || p.top_ft < perf)) perf = p.top_ft; });
+        var out = { rowId: y.r.id, sid: y.x.s.id, od_in: od, casing: set, pass: pass, setId_in: q.setId, clearDrift_in: (od !== null && pass && _fin(pass.drift_in)) ? pass.drift_in - od : null,
+            clearId_in: (od !== null && pass && _fin(pass.id_in)) ? pass.id_in - od : null, verdict: v, words: v ? VERDICT_WORDS[v] : 'no casing around it', text: '',
+            aboveShoe_ft: shoe !== null ? shoe - y.bot : null, aboveTopPerf_ft: perf !== null ? perf - y.bot : null, range: q.range,
+            host: inH ? h.s.id : null, unknown: q.unknown.map(function (k) { return k.r.id; }) };
+        var name = _rowName(P, y), hn = inH ? _text(h.s.name, 40) : (set ? (set.open ? 'the open hole' : _text((_S(P.M, set.sid) || {}).name, 40)) : _text(h.s.name, 40));
+        if ((v === 'passes' || v === 'close') && q.seat) out.text = name + ' lands in ' + (P.codes[q.seat.r.id] || _text(q.seat.r.name, 40)) + ' of ' + hn + ': OD ' + _dia(F, od) + ', its bore ' + _dia(F, _fin(q.seat.r.sealBore_in) ? q.seat.r.sealBore_in : q.seat.r.id_in) + ' (screening; body OD only).';
+        else if (v === 'passes') out.text = name + ' passes ' + hn + ': OD ' + _dia(F, od) + ', tightest bore ' + _dia(F, q.lim) + ' (' + _byText(P, q) + '); ' + _dia(F, q.clear) + ' clearance (screening; body OD only).';
+        else if (v === 'close') out.text = name + ' is a close fit in ' + hn + ': OD ' + _dia(F, od) + ' against ' + _dia(F, q.lim) + ' (' + _byText(P, q) + '); ' + _dia(F, q.clear) + ' clearance' + (q.noDrift ? ', and a pipe on the way has no drift in the pipe table' : '') + ' (screening).';
+        else if (v === 'tooWide') out.text = _tooWideText(P, y, q);
+        else if (v === 'outsideRange') out.text = name + ' sets in an ID of ' + _dia(F, q.setId) + ', outside its entered setting range (' + _dia(F, q.range.min) + ' to ' + _dia(F, q.range.max) + '; screening).';
+        else if (v === 'noSize') out.text = name + ' has no OD entered, so its fit in ' + hn + ' is not checked.';
+        else if (v === 'partial') {
+            var u = q.unknown, tool = u.every(function (k) { return !k.info.pipe; });
+            out.text = name + ' against ' + hn + ': OD ' + _dia(F, od) + ', ' + (q.lim !== null ? 'tightest known bore ' + _dia(F, q.lim) : 'no bore is known') + '; not checked through ' +
+                (u.length ? _plural(u.length, tool ? 'tool' : 'row', tool ? 'tools' : 'rows') + ' without a bore: ' + u.slice(0, 3).map(function (k) { return _text(k.r.name, 40) + ' (row ' + (k.i + 1) + ')'; }).join(', ') + (u.length > 3 ? ' and ' + (u.length - 3) + ' more' : '') : 'the casing below it, which has no bore entered') + '.';
+        }
+        else out.text = name + ' has no casing or hole size around it to check against.';
+        out.text = _clip(out.text);
+        return out;
+    }
+    // the nominal sizes of a string by depth: its pipe runs; a tool counts as the pipe above it (at the top of the string: the first pipe below it)
+    function _sizes(x) {
+        var first = x.rows.filter(function (y) { return y.info.pipe; })[0], P0 = x.s.pipe || {}, cur = first ? { od: _rowOd(first), id: _rowId(first) } : { od: _fin(P0.od_in) ? P0.od_in : null, id: _fin(P0.id_in) ? P0.id_in : null }, out = [];
+        x.rows.forEach(function (y) {
+            if (y.info.pipe) cur = { od: _rowOd(y), id: _rowId(y) };
+            var l = out[out.length - 1];
+            if (l && l.od === cur.od && l.id === cur.id) l.bot = y.bot; else out.push({ top: y.top, bot: y.bot, od: cur.od, id: cur.id });
+        });
+        return out;
+    }
+    // the host valves that would have to close on the string (not the annular valve), what closes the bore of the host, and what stands behind the string
+    var CLOSE_SYMS = { sssv: 1, sssv_wr: 1, injv: 1, tester: 1, lubricator: 1, sstt: 1 }, PLUG_SYMS = { plug: 1, standing: 1, checkv: 1 }, BEHIND_SYMS = { sleeve: 1, icv: 1, spm: 1, glm: 1, cim: 1 };
+    function _blocks(z) { var k = _symOf(z); return _own(PLUG_SYMS, k) || ((_own(CLOSE_SYMS, k) || k === 'shearout') && z.r.state === 'closed'); }
+    var FIT_RANK = { tooWide: 0, outsideRange: 1, close: 2, partial: 3, noSize: 4, passes: 5 };
+    function _inner(P, x) {
+        var h = x.host, T = _tub(), first = x.rows[0] || null, a = Math.max(x.top, h.top), b = Math.min(x.bot, h.bot), over = b > a + EPS ? { top_ft: a, bot_ft: b } : null, how = 'none', c;
+        if (first && (first.r.kind === 'hangpack' || _lands(first) || (first.info.packer && first.info.seals))) how = 'sealed';
+        else if (first && first.r.kind === 'hangslip') how = 'open';
+        else if (Math.abs(x.top - h.top) <= EPS) how = 'wellhead';
+        var perf = null;
+        (Array.isArray(P.M.perfs) ? P.M.perfs : []).forEach(function (p) { if (p && p.status === 'open' && (perf === null || p.top_ft < perf)) perf = p.top_ft; });
+        // the fit of the string = its worst row; unknown and noOd over all rows
+        var worst = null, noOd = [], unk = [];
+        x.rows.forEach(function (y) {
+            var q = _rowInHost(P, y);
+            if (q.od === null) noOd.push(y.r.id);
+            q.unknown.forEach(function (z) { if (unk.indexOf(z) === -1) unk.push(z); });
+            if (!q.verdict) return;
+            var d = worst ? FIT_RANK[q.verdict] - FIT_RANK[worst.q.verdict] : -1;
+            if (d < 0 || (d === 0 && q.clear !== null && (worst.q.clear === null || q.clear < worst.q.clear - EPS))) worst = { q: q, y: y };
+        });
+        function behind(z) { return z.top < x.bot - EPS && z.bot > x.top + EPS; }
+        var by = h.rows.filter(behind), id = function (z) { return z.r.id; };
+        var out = { sid: x.s.id, host: h.s.id, hang: { how: how, rowId: first && (how === 'sealed' || how === 'open' || (how === 'wellhead' && first.info.topItem)) ? first.r.id : null, md_ft: x.top },
+            over: over, belowHost_ft: Math.max(0, x.bot - h.bot), toTopPerf_ft: perf !== null ? perf - x.bot : null,
+            fit: { verdict: worst ? worst.q.verdict : null, od_in: worst ? worst.q.od : null, lim_in: worst ? worst.q.lim : null, clear_in: worst ? worst.q.clear : null,
+                   hostRowId: worst && worst.q.by ? worst.q.by.r.id : null, rowId: worst ? worst.y.r.id : null, unknown: unk.map(id), noOd: noOd },
+            valves: by.filter(function (z) { return _own(CLOSE_SYMS, _symOf(z)) && !_blocks(z); }).map(id), blocks: by.filter(_blocks).map(id),
+            behind: by.filter(function (z) { return _own(BEHIND_SYMS, _symOf(z)); }).map(id), packers: x.rows.filter(function (y) { return y.info.packer && y.info.seals && _inHost(y); }).map(id),
+            vol: null, area: null, wtAir_lb: _weights(x.rows).air, on: how === 'wellhead' ? 'wellhead' : h.s.id };
+        // R-VOL: intervals cut at every pipe-size change of both strings; a size that is missing leaves the volumes out
+        var hs = _sizes(h), xs = _sizes(x), ok = !!T && !!over, v = { in_bbl: 0, ann_bbl: 0, above_bbl: 0, below_bbl: 0, liquid_bbl: 0, metal_bbl: 0, host_bbl: 0, tail_bbl: 0, closed_bbl: 0 }, len = {}, main = null;
+        if (!ok || hs.some(function (g) { return g.id === null; }) || xs.some(function (g) { return g.od === null || g.id === null; })) return out;
+        hs.forEach(function (g) {
+            c = T.capacity(g.id); v.host_bbl += c * (g.bot - g.top);
+            v.above_bbl += c * Math.max(0, Math.min(g.bot, a) - g.top); v.below_bbl += c * Math.max(0, g.bot - Math.max(g.top, b));
+            xs.forEach(function (k) {
+                var L = Math.min(g.bot, k.bot) - Math.max(g.top, k.top);
+                if (!(L > EPS)) return;
+                if (!(k.od < g.id)) ok = false;
+                v.in_bbl += T.capacity(k.id) * L; v.ann_bbl += (c - T.capacity(k.od)) * L; v.metal_bbl += (T.capacity(k.od) - T.capacity(k.id)) * L;
+                var key = g.id + '|' + k.od + '|' + k.id; len[key] = (len[key] || 0) + L;
+                if (!main || len[key] > main.L + EPS) main = { L: len[key], key: key, g: g, k: k };
+            });
+        });
+        xs.forEach(function (k) { v.closed_bbl += T.capacity(k.od) * (k.bot - k.top); v.tail_bbl += T.capacity(k.id) * Math.max(0, k.bot - Math.max(k.top, h.bot)); });
+        if (!ok) return out;                                                 // wider than the bore: no space between the strings to measure
+        v.liquid_bbl = v.in_bbl + v.ann_bbl + v.above_bbl + v.below_bbl;
+        function A(d) { return Math.PI / 4 * d * d; }
+        out.vol = v; out.area = { in_in2: A(main.k.id), ann_in2: A(main.g.id) - A(main.k.od), host_in2: A(main.g.id) };
+        return out;
+    }
+    function innerOf(M, sid, ctx) {
+        if (!_ready() || !_isObj(M)) return null;
+        var s = _S(M, sid);
+        if (!s || !s.in) return null;
+        var P = _prep(M, ctx, null), x = P.tub.filter(function (z) { return z.s.id === sid; })[0];
+        return x && x.host ? _inner(P, x) : null;
     }
     function fitAt(M, rowId, ctx, o) {
         if (!_ready() || !_isObj(M)) return null;
@@ -319,11 +479,14 @@
             // TOO_WIDE: a row would not pass the tightest bore between the string top and its bottom
             x.rows.forEach(function (y) {
                 var f = _fitOf(P, y);
-                if (f.verdict === 'tooWide') add('TOO_WIDE', { sid: s.id, rowId: y.r.id, keys: [y.r.id], text: f.text });
+                if (f.verdict === 'tooWide' && x.host) add('INNER_FIT', { sid: s.id, rowId: y.r.id, keys: [y.r.id], text: f.text });
+                else if (f.verdict === 'tooWide') add('TOO_WIDE', { sid: s.id, rowId: y.r.id, keys: [y.r.id], text: f.text });
             });
-            // NOT_IN_CASING: part of the string above the deepest shoe has no casing around it
-            if (P.cas.length) {
-                var lim = Math.min(x.bot, _fin(P.shoe) ? P.shoe : x.bot), gaps = _uncased(P, x.top, lim);
+            // NOT_IN_CASING: part of the string above the deepest shoe has no casing around it (not where it stands in another string)
+            if (x.host && x.top >= x.host.top - EPS && x.bot <= x.host.bot + EPS) { /* in its host from top to end */ }
+            else if (P.cas.length) {
+                var lim = Math.min(x.bot, _fin(P.shoe) ? P.shoe : x.bot), gaps = x.host ? (x.top < x.host.top - EPS ? _uncased(P, x.top, Math.min(lim, x.host.top)) : []).concat(lim > x.host.bot + EPS ? _uncased(P, Math.max(x.top, x.host.bot), lim) : [])
+                    : _uncased(P, x.top, lim);
                 if (gaps.length) {
                     var inGap = x.rows.filter(function (y) { return gaps.some(function (g) { return y.top < g[1] - EPS && y.bot > g[0] + EPS; }); });
                     add('NOT_IN_CASING', { sid: s.id, rowId: inGap.length ? inGap[0].r.id : null, rows: inGap.map(function (y) { return y.r.id; }), keys: [s.id],
@@ -350,6 +513,8 @@
                     fixes: [topPerf !== null ? _landFix(P, x, topPerf, 'the top perforation') : null] });
             });
         });
+        P.tub.forEach(function (x) { if (x.host) _innerChecks(P, x, add); });
+        _innerAsk(P, add);
         // lines: feed-throughs at the tools they pass, and the tools that need a line
         var passing = {};          // rowId → {n, ids}
         (Array.isArray(M.lines) ? M.lines : []).forEach(function (l) {
@@ -445,6 +610,55 @@
         if (dm.length) add('INFO_MISSING', { keys: [], rows: [], text: 'Drawing information not entered: ' + dm.join(', ') + '.' });
         return out;
     }
+    // the checks of a string inside another one (plan section 19.5)
+    function _innerChecks(P, x, add) {
+        var F = P.F, h = x.host, s = x.s, n = _text(s.name, 40), hn = _text(h.s.name, 40), I = _inner(P, x), job = s.kind === 'work', first = x.rows[0] || null;
+        P.tub.forEach(function (z) {      // two strings in one host at one depth
+            if (z.host !== h || P.tub.indexOf(z) <= P.tub.indexOf(x)) return;
+            var a = Math.max(z.top, x.top), b = Math.min(z.bot, x.bot);
+            if (b > a + EPS) add('INNER_FIT', { sid: z.s.id, keys: [s.id, z.s.id], text: n + ' and ' + _text(z.s.name, 40) + ' are both inside ' + hn + ' from ' + _dep(F, a) + ' to ' + _dep(F, b) + ': one string at a time is drawn and checked there.' });
+        });
+        I.valves.forEach(function (id) {
+            var z = P.byId[id], v = _rowName(P, z);
+            add('INNER_VALVE', { sev: job ? 'note' : 'warn', sid: h.s.id, rowId: id, keys: [s.id, id], text: (job ? 'Hold ' + v + ' open while ' + n + ' is through it: it is no barrier until the string is above it.'
+                : v + ' cannot close with ' + n + ' through it: it does not shut the well in downhole. Hang the string below it, or show the valve that takes over.' + (_symOf(z) === 'sssv_wr' ? ' Its insert has to come out before the string is run.' : '')) +
+                (z.r.barrier ? ' It is marked as a barrier and is not drawn as one.' : '') });
+        });
+        I.blocks.forEach(function (id) { var z = P.byId[id]; add('INNER_BLOCKED', { sid: h.s.id, rowId: id, keys: [s.id, id], text: _rowName(P, z) + ' closes the bore of ' + hn + ' at ' + _dep(F, z.top) + ': ' + n + ' cannot be run through it.' }); });
+        if (first) {
+            var hang = null, below = x.top > h.top + EPS;
+            if (x.top < h.top - EPS) hang = n + ' starts at ' + _dep(F, x.top) + ', above the top of ' + hn + ' at ' + _dep(F, h.top) + ': say what holds it.';
+            else if (!(x.top < h.bot - EPS)) hang = n + ' starts at ' + _dep(F, x.top) + ', below the end of ' + hn + ' at ' + _dep(F, h.bot) + ': it does not hang in it.';
+            else if (_lands(first) && !_seatAt(h, (first.top + first.bot) / 2)) hang = _rowName(P, first) + ' has no nipple or seal bore of ' + hn + ' at ' + _dep(F, first.top) + ' to land in.';
+            else if (below && I.hang.how === 'none') hang = n + ' starts at ' + _dep(F, x.top) + ' without a hang-off: say what holds it.';
+            if (hang) add('INNER_HANG', { sid: s.id, rowId: first.r.id, keys: [s.id], text: hang });
+        }
+        if (first && !job && (I.toTopPerf_ft !== null || I.belowHost_ft > EPS)) {
+            var perf = I.toTopPerf_ft === null ? '' : (I.toTopPerf_ft >= 0 ? _len(F, I.toTopPerf_ft) + ' above' : _len(F, -I.toTopPerf_ft) + ' below') + ' the top perforation', cs = I.belowHost_ft > EPS ? _boreAt(P, Math.min(x.bot, (h.bot + x.bot) / 2)) : null;
+            add('INNER_END', { sid: s.id, rowId: x.rows[x.rows.length - 1].r.id, keys: [s.id], text: I.belowHost_ft > EPS
+                ? n + ' ends ' + _len(F, I.belowHost_ft) + ' below ' + hn + ': from there it stands in ' + (cs ? _text(cs.name, 40) : 'no casing') + '.' + (perf ? ' It ends ' + perf + '.' : '')
+                : n + ' ends ' + perf + ', inside ' + hn + '. Below it the flow is through larger bores, where liquid can still collect: see the loading check in Well Performance.' });
+        }
+        if (I.behind.length) {
+            var zs = I.behind.map(function (id) { return P.byId[id]; }), live = zs.some(function (z) { var k = _symOf(z); return ((k === 'sleeve' || k === 'icv') && z.r.state === 'open') || ((k === 'spm' || k === 'glm') && z.r.state === 'live'); });
+            add('INNER_BEHIND', { sev: live ? 'warn' : 'note', sid: h.s.id, rowId: I.behind[0], rows: I.behind.slice(), keys: [s.id].concat(I.behind), text: 'Behind ' + n + ': ' + zs.slice(0, 2).map(function (z) { return _text(z.r.name, 36) + ' (row ' + (z.i + 1) + ')'; }).join(', ') +
+                (zs.length > 2 ? ' and ' + (zs.length - 2) + ' more' : '') + '. A sleeve cannot be shifted and a side-pocket valve cannot be pulled with the string in; what enters there goes into the space between the strings.' });
+        }
+        I.packers.forEach(function (id) { if (id !== I.hang.rowId) add('INNER_BEHIND', { sev: 'warn', sid: s.id, rowId: id, keys: [s.id, id], text: _rowName(P, P.byId[id]) + ' closes the space between ' + n + ' and ' + hn + '.' }); });
+    }
+    // INNER_ASK: a string the drawing puts inside another one by its size alone; and a hang-off item on a string that hangs in nothing (INNER_HANG)
+    function _innerAsk(P, add) {
+        var N = typeof S.nest === 'function' ? S.nest(P.M) : {};
+        P.tub.forEach(function (x) {
+            if (x.host) return;
+            var s = x.s, n = _text(s.name, 40), held = x.rows.filter(function (y) { return y.r.kind === 'hangpack' || y.r.kind === 'hangslip'; })[0], q = N[s.id], h = q && q.how === 'size' ? _S(P.M, q.host) : null;
+            if (held) add('INNER_HANG', { sid: s.id, rowId: held.r.id, keys: [s.id], text: n + ' hangs at ' + _dep(P.F, held.top) + ', but nothing is said about what it hangs in.' });
+            if (!h) return;
+            var can = S.op.updateString(P.M, s.id, { in: h.id }).ok;             // a fix is offered only when it can be made
+            add('INNER_ASK', { sid: s.id, keys: [s.id, h.id], text: n + ' is drawn inside ' + _text(h.name, 40) + ' because it fits. Say so, and the checks and volumes follow.',
+                fixes: [can ? { label: 'Set inside ' + _text(h.name, 40), op: 'updateString', args: [s.id, { in: h.id }] } : null] });
+        });
+    }
     // two inner strings side by side (plan section 14: DUAL_STAGGER, DUAL_FIT, DUAL_LAND)
     function _dual(P, A, B, add) {
         var F = P.F, top = Math.max(A.top, B.top), bot = Math.min(A.bot, B.bot);
@@ -499,6 +713,7 @@
     // two inner strings side by side: a long or a short string with another inner string that is not a work string (a work string, or two
     // plain tubing strings, may run one inside the other: the model does not say, so the dual checks leave them alone)
     function _dualPair(a, b) {
+        if (a.host || b.host) return false;                                 // one of them stands inside another string (plan section 19.5)
         var k = [a.s.kind, b.s.kind];
         return k.indexOf('work') === -1 && (k.indexOf('long') !== -1 || k.indexOf('short') !== -1);
     }
@@ -518,7 +733,7 @@
         return out;
     }
     // applyFix(M, check, o): the check's fix (o.fix = the index of one of check.fixes); a fix that asks a distance takes o.distance_ft
-    var FIX_OPT = { insertRow: 3, updateRow: 3, moveBy: 3, moveTo: 3, setBottom: 2, addLine: 1 };
+    var FIX_OPT = { insertRow: 3, updateRow: 3, moveBy: 3, moveTo: 3, setBottom: 2, addLine: 1, updateString: 2 };
     function applyFix(M, check, o) {
         o = o || {};
         if (!_ready()) return _noEngine();
@@ -568,7 +783,8 @@
         return { sid: sid, rows: x.rows.length, joints: j, pups: p, tools: t, len_ft: x.bot - x.top, wtAir_lb: w.air, wtBuoy_lb: _buoy(w.air, ctx), noWeight: w.no, measured: meas,
                  fluid_ppg: (ctx && _fin(ctx.fluid_ppg)) ? ctx.fluid_ppg : null, steel_ppg: STEEL_PPG };
     }
-    function _packerRows(P) { var a = []; P.tub.forEach(function (x) { x.rows.forEach(function (y) { if (y.info.packer) a.push(y); }); }); return a; }
+    // the packers against the casing: one of a string inside another one, where it stands in that string, is in innerOf().packers
+    function _packerRows(P) { var a = []; P.tub.forEach(function (x) { x.rows.forEach(function (y) { if (y.info.packer && !_inHost(y)) a.push(y); }); }); return a; }
     // stats().fit: the deepest packer of the inner strings (the keys below), and list = every packer the same way. drift_in = the drift of the
     // casing it sits in, clearDrift_in = that drift − the packer OD; verdict = the fit verdict (against the tightest bore it passes, fitAt)
     var FIT_KEYS = ['rowId', 'setId_in', 'aboveShoe_ft', 'sid', 'casingSid', 'drift_in', 'od_in', 'clearDrift_in', 'verdict', 'aboveTopPerf_ft'];
@@ -580,10 +796,11 @@
         FIT_KEYS.forEach(function (k) { x[k] = v[k] === undefined ? null : v[k]; });
         return x;
     }
-    // the rows of the inner strings that a weight or a volume leaves out: no weight per length, no inside diameter entered
+    // the rows of the inner strings that a weight or a volume leaves out: no weight per length, no inside diameter entered (the volume is the bore of the
+    // tubing: a string inside it is not in it, so its rows are not counted)
     function leftOut(M) {
         var o = { wt: 0, id: 0, len_wt: 0, len_id: 0 };
-        _strings(M).forEach(function (s) { if (s.role === 'tubing') s.rows.forEach(function (r) { if (!_fin(r.wt_ppf)) { o.wt++; o.len_wt += r.len_ft; } if (!_fin(r.id_in)) { o.id++; o.len_id += r.len_ft; } }); });
+        _strings(M).forEach(function (s) { if (s.role === 'tubing') s.rows.forEach(function (r) { if (!_fin(r.wt_ppf)) { o.wt++; o.len_wt += r.len_ft; } if (!s.in && !_fin(r.id_in)) { o.id++; o.len_id += r.len_ft; } }); });
         return o;
     }
     // where the open hole starts: the deepest shoe of a cased string (a slotted liner lies in the open hole), never below its own bottom
@@ -612,11 +829,13 @@
                 if (_fin(r.wt_ppf)) { air += r.wt_ppf * r.len_ft; anyW = true; }
                 [['id_in', _fin(r.id_in) ? r.id_in : null], ['sealBore_in', _fin(r.sealBore_in) ? r.sealBore_in : null]].forEach(function (b) { if (b[1] !== null && (out.minId.in === null || b[1] < out.minId.in - EPS)) out.minId = { in: b[1], rowId: r.id }; });
                 if (_fin(r.rating_psi) && (out.ratingMin.psi === null || r.rating_psi < out.ratingMin.psi - EPS)) out.ratingMin = { psi: r.rating_psi, rowId: r.id };
-                if (T && _fin(r.id_in)) { capT += T.capacity(r.id_in) * r.len_ft; anyC = true; }
+                if (T && !x.host && _fin(r.id_in)) { capT += T.capacity(r.id_in) * r.len_ft; anyC = true; }
             });
         });
         if (P.tub.length) { out.len_ft = len; out.wtAir_lb = anyW ? air : null; out.wtBuoy_lb = _buoy(out.wtAir_lb, ctx); out.capTbg_bbl = anyC ? capT : null; }
         out.capAnn_bbl = _annulus(P, T);
+        var inner = P.tub.filter(function (x) { return x.host; });
+        if (inner.length) out.inner = inner.map(function (x) { return _inner(P, x); });
         var pk = _packerRows(P), deep = null;
         pk.forEach(function (y) { out.fit.list.push(_fitItem(_fitOf(P, y))); if (!deep || y.top > deep.top) deep = y; });
         if (deep) { var main = out.fit.list.filter(function (f) { return f.rowId === deep.r.id; })[0]; FIT_KEYS.forEach(function (k) { out.fit[k] = main[k]; }); }
@@ -632,7 +851,10 @@
         pk.forEach(function (y) { if (end === null || y.top > end) end = y.top; });
         if (end === null) P.tub.forEach(function (x) { if (end === null || x.bot > end) end = x.bot; });
         var cuts = [0, end];
-        P.tub.forEach(function (x) { cuts.push(x.top, x.bot); x.rows.forEach(function (y) { cuts.push(y.top, y.bot); }); });
+        P.tub.forEach(function (x) {      // a string inside another one takes no part where it stands in it
+            function cut(d) { if (!x.host || d > x.host.bot + EPS || d < x.host.top - EPS) cuts.push(d); }
+            cut(x.top); cut(x.bot); x.rows.forEach(function (y) { cut(y.top); cut(y.bot); });
+        });
         P.seg.forEach(function (g) { cuts.push(g.top, g.bot); });
         cuts = cuts.filter(function (c) { return _fin(c) && c >= -EPS && c <= end + EPS; }).sort(function (a, b) { return a - b; });
         var sum = 0, any = false, k, at = P.tub.map(function () { return 0; });       // one forward pointer per string (the cuts ascend)
@@ -642,6 +864,7 @@
             var mid = (a + b) / 2, bore = _boreAt(P, mid), here = [], ods;
             if (!bore || bore.open || !_fin(bore.id)) continue;
             P.tub.forEach(function (x, xi) {
+                if (x.host && mid > x.host.top && mid < x.host.bot) return;
                 var j = at[xi];
                 while (j < x.rows.length && !(mid < x.rows[j].bot - EPS)) j++;
                 at[xi] = j;
@@ -913,8 +1136,13 @@
         W.strings = [];
         var tubRows = rows.filter(function (r) { return r.kind !== 'casing' && r.kind !== 'liner'; }).sort(function (a, b) { return a.topMd - b.topMd; });
         var casRows = rows.filter(function (r) { return r.kind === 'casing' || r.kind === 'liner'; }).sort(function (a, b) { return a.topMd - b.topMd; });
-        var groups = [];
-        tubRows.forEach(function (r) { var g = groups[groups.length - 1]; if (g && Math.abs(g[g.length - 1].botMd - r.topMd) <= 0.5) g.push(r); else groups.push([r]); });
+        // a tubing row that shares depth with another tubing row and is smaller than its bore runs inside it (plan section 19.9): it is read last, as a string
+        // inside the string around it. Taken out first, so it does not cut a tapered tubing in two
+        var insideRows = tubRows.filter(function (r) { return tubRows.some(function (q) { return q !== r && Math.min(q.botMd, r.botMd) - Math.max(q.topMd, r.topMd) > 0.5 && r.od < q.id; }); }), groups = [], inner = [];
+        function joined(list) { return function (r) { var g = list[list.length - 1]; if (g && Math.abs(g[g.length - 1].botMd - r.topMd) <= 0.5) g.push(r); else list.push([r]); }; }
+        insideRows.forEach(joined(inner));
+        tubRows = tubRows.filter(function (r) { return insideRows.indexOf(r) === -1; });
+        tubRows.forEach(joined(groups));
         // the well model lists the flow path: tubing from the surface, then the casing only below the tubing shoe. A casing row (not a liner)
         // that starts where a tubing string ends, with no casing of its size above it, is the production casing from the surface
         var tubBots = groups.map(function (g) { return g[g.length - 1].botMd; });
@@ -938,10 +1166,19 @@
             said.push(_size(F, r.od) + ' ' + (k === 'liner' ? 'liner' : 'casing') + ' ' + _dep(F, t) + ' to ' + _dep(F, r.botMd) +
                 (t !== r.topMd ? ' (listed from the tubing shoe at ' + _dep(F, r.topMd) + ': read as casing from the surface)' : (r.kind === 'casing' && r.topMd > 0.5 ? ' (a casing interval below the surface, read as a liner)' : '')));
         });
+        function tubSpec(g) { return { role: 'tubing', kind: 'tubing', top_ft: g[0].topMd, pipe: spec(g[0]), sections: g.map(function (r) { var x = spec(r); return { to_ft: r.botMd, od_in: x.od_in, id_in: x.id_in, wt_ppf: x.wt_ppf, grade: x.grade }; }) }; }
         groups.forEach(function (g) {
-            var sp = spec(g[0]);
-            addOne(sp, { role: 'tubing', kind: 'tubing', top_ft: g[0].topMd, pipe: sp, sections: g.map(function (r) { var x = spec(r); return { to_ft: r.botMd, od_in: x.od_in, id_in: x.id_in, wt_ppf: x.wt_ppf, grade: x.grade }; }) });
+            addOne(null, tubSpec(g)); g.sid = made[made.length - 1];
             said.push('tubing ' + g.map(function (r) { return _size(F, r.od); }).join(' over ') + ' ' + _dep(F, g[0].topMd) + ' to ' + _dep(F, g[g.length - 1].botMd));
+        });
+        inner.forEach(function (g) {
+            if (err) return;
+            var a = g[0].topMd, b = g[g.length - 1].botMd, h = groups.filter(function (q) { return a >= q[0].topMd - 0.5 && a < q[q.length - 1].botMd - 0.5; })[0], sp = Object.assign(tubSpec(g), { name: 'Inner string' });
+            var r = h ? S.op.addString(W, Object.assign({}, sp, { in: h.sid, top_ft: Math.max(a, h[0].topMd) })) : null, held = !!(r && r.ok);
+            if (!held) r = S.op.addString(W, sp);                             // it cannot be set inside (two at one depth): it stands on its own, and a check asks
+            if (!r.ok) { err = r; return; }
+            W = r.M; made.push(r.sel[0]);
+            said.push('inner string ' + g.map(function (x) { return _size(F, x.od); }).join(' over ') + ' ' + _dep(F, a) + ' to ' + _dep(F, b) + (held ? ', inside the tubing' : ''));
         });
         if (err) return err;
         var pt = w.perfTopMd, pb = w.perfBotMd;
@@ -987,13 +1224,34 @@
             return iv;
         }
         function wpKind(x, iv) { return x.s.role === 'tubing' ? 'tubing' : ((iv.kind === 'liner' || x.s.kind === 'liner' || x.s.kind === 'slotted') ? 'liner' : 'casing'); }
-        // the well model holds one flow path: of inner strings side by side or one inside the other the deepest is sent, the others are named
-        var tub = P.tub.slice().sort(function (p, q) { return q.bot - p.bot; }), path = [];
+        // the well model holds one flow path: of inner strings side by side the deepest is sent, the others are named. A work string comes after all others,
+        // and a string inside another one (plan section 19.9) is no candidate: it is sent with its host, or left out, below
+        var flow = o.flow === undefined || o.flow === null || o.flow === '' ? null : o.flow, fx = flow && flow !== 'host' ? P.tub.filter(function (x) { return x.s.id === flow && x.host; })[0] : null, path = [], sent = [], ask = null;
+        if (flow && flow !== 'host' && !fx) return _fail('NO_STRING', 'There is no string "' + _text(flow, 20) + '" inside another one: say the string the well flows up, or the host.');
+        var tub = P.tub.filter(function (x) { return !x.host; }).sort(function (p, q) {
+            return (fx ? (q === fx.host) - (p === fx.host) : 0) || ((p.s.kind === 'work') - (q.s.kind === 'work')) || (q.bot - p.bot);
+        });
         tub.forEach(function (x) {
             var over = path.some(function (y) { return x.top < y.bot - EPS && y.top < x.bot - EPS; });
             if (over && x.rows.length) said.push('The well model holds one flow path: ' + _text(x.s.name, 40) + ' is left out, it runs beside ' + _text(path[0].s.name, 40) + '.'); else if (!over) path.push(x);
         });
-        var order = P.tub.filter(function (x) { return path.indexOf(x) !== -1; }).concat(P.cas.slice().reverse());
+        // whole rows, the host first: the well model takes the smallest bore at each depth, and its annulus stays the one outside the tubing
+        P.tub.forEach(function (x) {
+            if (!x.host || !x.rows.length || ask) return;
+            var n = _text(x.s.name, 40), h = x.host, hn = _text(h.s.name, 40), how = _inner(P, x).hang.how, hung = x.top > h.top + EPS;
+            if (path.indexOf(h) === -1) { said.push(n + ' is left out: it is inside ' + hn + ', which is not sent.'); return; }
+            if (flow === 'host' || (fx && fx !== x)) { said.push(n + ' is left out: the flow is up ' + (fx && fx.host === h ? _text(fx.s.name, 40) : hn) + '.'); return; }
+            if (!fx && x.s.kind === 'work') { said.push(n + ' is a job string and is left out: the flow is up ' + hn + '. With it in place the flow area is smaller.'); return; }
+            var choice = [{ flow: x.s.id, text: 'Up ' + n }, { flow: 'host', text: 'Up ' + hn + ', as if ' + n + ' were not there' }];
+            if (!fx && how !== 'sealed') { ask = _fail('ASK_FLOW', 'Which way does the well flow: up ' + n + ', or up ' + hn + ' as if ' + n + ' were not there? Flow up the space between them cannot be sent.', { choices: choice }); return; }
+            if (_isObj(_wpWell(o.wp)) && _wpWell(o.wp).path === 'annulus') { ask = _fail('ANNULUS_PATH', 'The well model is set to annulus flow. It would use the space between the casing and ' + n + ' and leave out ' + hn + '. Set its flow path to tubing first.'); return; }
+            if (_sizes(x).some(function (g) { return g.od === null || g.id === null; })) { ask = _fail('NO_STRING', n + ' ' + _dep(F, x.top) + ' to ' + _dep(F, x.bot) + ' has no OD and ID entered: enter them, or send the flow up ' + hn + '.', { choices: [choice[1]] }); return; }
+            sent.push(x);
+            said.push('The flow is up ' + n + ': ' + (x.bot < h.bot - EPS ? hn + ' to ' + _dep(F, x.bot) + ', ' : '') + n + ' from ' + _dep(F, x.bot) + ' to ' + _dep(F, x.top) + (hung ? ', ' + hn + ' above it' : '') + '.' +
+                (how !== 'sealed' ? ' The space between the strings is taken as shut in at surface.' : ''));
+        });
+        if (ask) return ask;
+        var order = P.tub.filter(function (x) { return path.indexOf(x) !== -1 || sent.indexOf(x) !== -1; }).concat(P.cas.slice().reverse());
         order.forEach(function (x) {
             intervals(x).forEach(function (iv) {
                 if (!(_fin(iv.od) && _fin(iv.id) && iv.od > iv.id && iv.bot > iv.top + EPS)) { said.push(_text(x.s.name, 40) + ' ' + _dep(F, iv.top) + ' to ' + _dep(F, iv.bot) + ' has no OD and ID entered and is left out.'); return; }
@@ -1104,7 +1362,7 @@
 
     // ── namespace (merged) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
     S.FIT_TIGHT_IN = FIT_TIGHT_IN; S.STEEL_PPG = STEEL_PPG; S.CHECK_CODES = CHECK_CODES.slice(); S.CHECK_SEV = CHECK_SEV; S.VERDICTS = VERDICTS.slice(); S.VERDICT_WORDS = VERDICT_WORDS;
-    S.checks = checks; S.applyFix = applyFix; S.ignoreCheck = ignoreCheck; S.stats = stats; S.leftOut = leftOut; S.openHoleTop = openHoleTop; S.totals = totals; S.fitAt = fitAt;
+    S.checks = checks; S.applyFix = applyFix; S.ignoreCheck = ignoreCheck; S.stats = stats; S.leftOut = leftOut; S.openHoleTop = openHoleTop; S.totals = totals; S.fitAt = fitAt; S.innerOf = innerOf;
     S.linePath = linePath; S.protectors = protectors; S.ctxFromSurvey = ctxFromSurvey; S.ctxOf = ctxOf;
     var rev = S.rev = S.rev || {};
     rev.next = next; rev.issue = issue; rev.diff = diff; rev.restore = restore; rev.journal = journal; rev.STATUS = REV_STATUS.slice(); rev.SNAP_KEEP = SNAP_KEEP;
@@ -1112,13 +1370,14 @@
     wpx.importFrom = importFrom; wpx.exportTo = exportTo;
     var op = S.op = S.op || {};
     op.spaceOut = spaceOut; op.setSurface = setSurface;
-    // the methods register (plan D8): three rows, status 'assumption', never a default over an existing method
+    // the methods register (plan D8): four rows, status 'assumption', never a default over an existing method
     G.WTS_methods = G.WTS_methods || { queue: [] };
     var reg = G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); };
     [{ key: 'schem.buoyed_weight', title: 'Well schematic: buoyed weight with steel at 65.5 ppg', source: 'buoyancy factor 1 − fluid density / 65.5 ppg (steel); weights from the entered lb/ft only' },
      { key: 'schem.fit_verdict', title: 'Well schematic: fit verdict thresholds (0.125 in below the drift = passes)', source: 'pipe body OD against the drift of the pipe table (else the ID); coupling ODs not checked' },
-     { key: 'schem.protector_rule', title: 'Well schematic: line protector count rule', source: 'one cross-coupling protector per coupling and side, sized by the channels passing it; one mid-joint clamp per joint and side' }
-    ].forEach(function (e) { reg({ key: e.key, module: 'schematic', title: e.title, status: 'assumption', kind: 'assumption', source: e.source, test: 'schem-l1-checks.test.js', usedBy: ['schematic'], isDefault: false, note: 'screening — not a design check' }); });
+     { key: 'schem.protector_rule', title: 'Well schematic: line protector count rule', source: 'one cross-coupling protector per coupling and side, sized by the channels passing it; one mid-joint clamp per joint and side' },
+     { key: 'schem.inner_volumes', title: 'Well schematic: volumes and flow areas with a string inside the tubing', source: 'capacity by the nominal pipe sizes over each depth interval; a tool counts as pipe of its string; coupling ODs not in the pipe table', test: 'schem-inner-checks.test.js' }
+    ].forEach(function (e) { reg({ key: e.key, module: 'schematic', title: e.title, status: 'assumption', kind: 'assumption', source: e.source, test: e.test || 'schem-l1-checks.test.js', usedBy: ['schematic'], isDefault: false, note: 'screening — not a design check' }); });
 })();
 
 // === SELF-TEST ===
@@ -1130,7 +1389,7 @@
     eq(R.next({ revs: [] }), 'A', 'first revision');
     eq(R.next({ revs: [{ rev: 'Z' }] }), 'AA', 'after Z');
     eq(R.next({ revs: [{ rev: 'C02' }] }), 'C03', 'a numbered label keeps its padding');
-    eq(S.VERDICTS.length, 5, 'five verdicts');
-    eq(S.CHECK_CODES.length, 33, 'the 33 checks');
+    eq(S.VERDICTS.length, 6, 'six verdicts');
+    eq(S.CHECK_CODES.length, 40, 'the 40 checks');
     if (fails.length && typeof console !== 'undefined') console.error('[schem-checks self-test] FAILED:\n  ' + fails.join('\n  '));
 })();

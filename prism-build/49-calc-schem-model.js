@@ -28,6 +28,8 @@
 //   kindInfo(kind, role) → {kind, name, sym, cat, pipe, end, endItem, topItem, packer, dualPacker, seals, nipple, xover, pup, collar, shoe,
 //     endOfLine, roles, len_ft, known}   what a row kind is (catalogue entry + the drawing's symbol info), for rule 2, the checks, the page
 //   endAssembly(s) → how many rows at the end of a string stay last when rule 2 or setBottom adds pipe (its end items; a casing shoe track)
+//   nest(M) → {<sid>: {host, how:'in' | 'size'}}   which inner string is drawn inside which one: S.in (the only field that counts for checks, volumes
+//     and the hand-off), else the pipe sizes (the drawing only; plan section 19.4)
 //   perfNames(M) → {<perfId>: 'P1'}  perforation names by depth (P1 the shallowest)
 //   op.<name>(M, …, opts) → {ok:true, M:<new>, sel:[ids], notes:[{code, text, ids, by_ft}]} | {ok:false, error:{code, text}}
 //     never mutates its input; the returned model is normalized; text is plain, under 300 characters, numbers through opts.fmt.
@@ -43,7 +45,10 @@
 //     addString(M, spec)   spec {role, kind, name, top_ft, pipe, hole_in, toc_ft, bot_ft | sections:[{to_ft, kind, od_in, id_in, wt_ppf,
 //       grade, conn, jt_ft, name}]} — a second weight section is another run; another OD is a tapered string with a crossover row (NOMINAL_LEN)
 //     updateString(M, sid, patch, {mode})   pipe re-specs the free runs of the old spec; top_ft moves the top (fit: the first free run takes
-//       up the change); bot_ft = setBottom     removeString(M, sid)   the perforations its casing held are named (PERF_LEFT)
+//       up the change); bot_ft = setBottom     removeString(M, sid, {inner:'keep' | 'remove'})   the perforations its casing held are named (PERF_LEFT);
+//       a string inside it stays on its own (HOST_GONE) or goes with it
+//     addInner(M, {in, name, kind, pipe, top_ft, bot_ft, hang, equip})   a string inside a tubing or work string (plan section 19); addString and
+//       updateString take `in` too (updateString {in: null} = not inside another string). Refusals: NO_STRING BAD_KIND BAD_DEPTH OVERLAP
 //     setOpenHole(M, oh)   addPerf / updatePerf / removePerf (no overlap within a status; touching allowed), addPlug / … (one PBTD),
 //     addForm / updateForm / removeForm (a top inside an entered interval splits it; touching neighbours stay touching; a removed formation
 //     gives its interval to the touching one above, else below), addMark / …, addLine / …
@@ -476,13 +481,13 @@
 
         // strings. A list longer than its limit is cut only to keep this function bounded, and the cut is reported as TOO_BIG: an
         // operation refuses such a result and store.read() does not hand it out (plan D3: refused, never truncated; review B1).
-        var src = Array.isArray(M.strings) ? M.strings : [], rowObj = {}, merges = [];
+        var src = Array.isArray(M.strings) ? M.strings : [], rowObj = {}, merges = [], rawStr = Object.create(null), inRaw = [];
         if (M.strings != null && !Array.isArray(M.strings)) fix('BAD_KIND', 'The string list was not a list and was cleared.');
         if (src.length > MAX.strings) fix('TOO_BIG', 'A schematic holds up to ' + MAX.strings + ' strings, and ' + src.length + ' were given.');
         src.slice(0, MAX.strings).forEach(function (raw) {
             if (!_isObj(raw) || !_own(KINDS, raw.role)) { fix('BAD_KIND', 'A string without a valid role was dropped.'); return; }
             var s = { id: raw.id, role: raw.role, kind: raw.kind, name: '', top_ft: 0, pipe: null, hole_in: null, toc_ft: null, rows: [] };
-            _block(raw, 'The fields of a ' + raw.role + ' string', fix, Object.keys(s));
+            _block(raw, 'The fields of a ' + raw.role + ' string', fix, Object.keys(s).concat('in'));
             if (!_in(KINDS[s.role], s.kind)) {                                // blank or unknown: the default, said either way (plan 17.2)
                 s.kind = s.role === 'casing' ? 'production' : 'tubing';
                 fix('BAD_KIND', (_blank(raw.kind) ? 'The kind of a ' + s.role + ' string was missing' : 'Unknown string kind') + ': the default (' + STRING_NAME[s.kind] + ') is used.');
@@ -498,6 +503,9 @@
                 if (raw.hole_in != null && s.hole_in === null) fix('BAD_LEN', 'The hole size of "' + s.name + '" was not a positive number and was cleared.');
                 if (raw.toc_ft != null && s.toc_ft === null) fix('BAD_DEPTH', 'The cement top of "' + s.name + '" was not a depth and was cleared.');
             } else if (!_blank(raw.hole_in) || !_blank(raw.toc_ft)) fix('BAD_KIND', 'A hole size or cement top belongs to a casing string and was cleared from "' + s.name + '".');
+            // a string inside another one (plan section 19): `in` names its host by the id in the record; it is resolved when all strings are read
+            if (!_blank(raw.id) && !rawStr[typeof raw.id + ':' + raw.id]) rawStr[typeof raw.id + ':' + raw.id] = s;
+            if (!_blank(raw.in)) { if (s.role === 'casing') fix('BAD_KIND', '"' + s.name + '" is a casing string: it cannot be inside a tubing string, and that was cleared.'); else inRaw.push([s, raw.in]); }
             takeId(s, 's');
             var rr = Array.isArray(raw.rows) ? raw.rows : [];
             if (raw.rows != null && !Array.isArray(raw.rows)) fix('BAD_KIND', 'The rows of "' + s.name + '" were not a list and were cleared.');
@@ -521,8 +529,13 @@
         groups.sort(function (a, b) { return (b.od - a.od) || (a.i - b.i); });
         cas = lead.slice();
         groups.forEach(function (g) { cas.push(g.s); cas = cas.concat(g.tail); });
+        // `in`: the host is there, is another inner string and is not itself inside a string that counts (one level). Depths and sizes are not judged here
+        // (a check does that), so an edit of the host never detaches the string without a word
+        var hostOf = _hosts(inRaw, rawStr, fix);
+        function inside(s) { return hostOf.some(function (p) { return p[0] === s; }); }
+        if (hostOf.length) tub = tub.filter(function (s) { return !inside(s); }).concat(tub.filter(inside));
         W.strings = cas.concat(tub);
-        if (W.strings.some(function (s, i) { return s !== before[i]; })) fix('BAD_ORDER', 'The strings were put in order: casing from the outside in, then the inner strings.');
+        if (W.strings.some(function (s, i) { return s !== before[i]; })) fix('BAD_ORDER', 'The strings were put in order: casing from the outside in, then the inner strings' + (hostOf.length ? ', a string inside another one last.' : '.'));
 
         // open hole
         if (_isObj(M.openHole)) {
@@ -661,8 +674,27 @@
         if (noId) fix('BAD_KIND', _plural(noId, 'item had', 'items had') + ' no id and got one.', true);
         pending.forEach(function (p) { p[0].id = p[1] + (next++); });
         lineRows.forEach(function (p) { p[0].toRow = p[1].id; });
+        hostOf.forEach(function (p) { p[0].in = p[1].id; });                 // the host may have got a new id
         W.next = next;
         return { M: W, fixes: fixes };
+    }
+    // the pairs [string, host] that hold: list = [string, the host's id in the record]. A pair whose host has a valid host itself is dropped, and so is
+    // every string of a loop
+    function _hosts(list, byRaw, fix) {
+        var c = list.map(function (p) { return { s: p[0], h: byRaw[typeof p[1] + ':' + p[1]] || null, ok: null }; });
+        function of(s) { return c.filter(function (x) { return x.s === s; })[0] || null; }
+        function good(x) {
+            if (x.ok !== null) return x.ok;
+            if (!x.h || x.h === x.s || x.h.role !== 'tubing') return (x.ok = false);
+            var up = of(x.h), k = up, seen = [];
+            while (k && k !== x && seen.indexOf(k) === -1) { seen.push(k); k = k.h ? of(k.h) : null; }
+            return (x.ok = k === x ? false : !(up && good(up)));             // k === x: a loop
+        }
+        return c.filter(function (x) {
+            if (good(x)) return true;
+            fix('BAD_KIND', '"' + x.s.name + '" was set inside ' + (!x.h ? 'a string that is not there' : (x.h === x.s ? 'itself' : '"' + x.h.name + '", which ' + (x.h.role !== 'tubing' ? 'is a casing string' : 'is inside another string'))) + ': it now stands on its own.');
+            return false;
+        }).map(function (x) { return [x.s, x.h]; });
     }
     function validate(M) {
         var n = normalize(M), errors = [], warnings = [];
@@ -735,6 +767,42 @@
         if (best) return best.out;
         if (M.openHole && _fin(M.openHole.td_ft) && md >= 0 && md <= M.openHole.td_ft + EPS) return { open: true, dia_in: _fin(M.openHole.dia_in) ? M.openHole.dia_in : null };
         return null;
+    }
+    // nest(M) → {<sid>: {host, how:'in' | 'size'}}: which inner string is drawn inside which (plan section 19.4, R-NEST; one rule for both views). `in`
+    // always wins. For the others the pipe rows decide: the largest OD of the string below the smallest ID of the host over the depths both
+    // have, by more than 0.02 in; a long or a short string is never inside, nothing is inside a short string, and there is one level. Tool sizes play
+    // no part, so entering one never moves a string. how 'size' is for the drawing (and the question INNER_ASK), nothing else
+    var NEST_GAP_IN = 0.02;
+    function nest(M) {
+        var out = {}, a = [], holds = {};
+        _strings(M).forEach(function (s, i) {
+            if (!s || s.role !== 'tubing') return;
+            var h = s.in ? _S(M, s.in) : null;
+            if (h) { out[s.id] = { host: h.id, how: 'in' }; holds[h.id] = 1; }
+            var d = s.top_ft, x = { s: s, i: i, top: s.top_ft, bot: 0, pipe: [], w: 0, sized: true };
+            (Array.isArray(s.rows) ? s.rows : []).forEach(function (r) {
+                var t = d; d += r.len_ft;
+                if (!_isPipeRow(r)) return;
+                var P = s.pipe || {}, od = _fin(r.od_in) ? r.od_in : P.od_in, id = _fin(r.id_in) ? r.id_in : P.id_in;
+                if (!_fin(od)) x.sized = false; else if (od > x.w) x.w = od;
+                x.pipe.push({ top: t, bot: d, od: _fin(od) ? od : null, id: _fin(id) ? id : null });
+            });
+            x.bot = d;
+            if (x.pipe.length && x.bot > x.top + EPS) a.push(x);
+        });
+        a.sort(function (p, q) { return (q.w - p.w) || (p.i - q.i); });
+        a.forEach(function (b, k) {
+            if (out[b.s.id] || holds[b.s.id] || !b.sized || b.s.kind === 'long' || b.s.kind === 'short') return;
+            for (var j = 0; j < k; j++) {
+                var h = a[j], lo = Math.max(h.top, b.top), hi = Math.min(h.bot, b.bot), id = Infinity, w;
+                if (out[h.s.id] || !h.sized || h.s.kind === 'short' || !(hi > lo + EPS) || b.top < h.top - EPS) continue;
+                w = 0;
+                h.pipe.forEach(function (p) { if (p.top < hi - EPS && p.bot > lo + EPS) id = p.id === null ? -1 : Math.min(id, p.id); });
+                b.pipe.forEach(function (p) { if (p.top < hi - EPS && p.bot > lo + EPS && p.od > w) w = p.od; });
+                if (_fin(id) && w > 0 && w < id - NEST_GAP_IN) { out[b.s.id] = { host: h.s.id, how: 'size' }; return; }
+            }
+        });
+        return out;
     }
     function tally(M, sid, o) {
         var s = _S(M, sid), out = [];
@@ -1459,13 +1527,96 @@
             if (!_usablePipe(s)) return _fail('NO_PIPE', 'Say which pipe ' + s.name + ' is made of to give it a bottom.');
             s.rows.push(_pipeRun(W, s, spec.bot_ft - s.top_ft)); _tidy(s, notes, null, o);
         }
+        if (!_blank(spec.in)) { var bad2 = _inBad(W, s, spec.in, o); if (bad2) return bad2; s.in = spec.in; }
         return _ok(W, [s.id], notes);
     }
-    // updateString(M, sid, patch, {mode}): name, kind, hole_in, toc_ft as given; pipe = the string's pipe, and every free run that had the
+    // ── a string inside another one (plan section 19) ─────────────────────────────────────────────────────────────────────────────
+    // _inBad(W, s, hid, o, look) → a refusal, or null when s may be inside the string hid. s is judged as it stands in W. look: what the change touches
+    // ({top, bot, kind}; absent = everything): a string that broke a rule in an old record can still be renamed
+    function _holds(W, sid) { return _strings(W).filter(function (x) { return x.in === sid; }); }
+    function _inBad(W, s, hid, o, look) {
+        var h = _S(W, hid), all = !look, top = s.top_ft, bot = _bottom(s);
+        look = look || {};
+        if (!h) return _noString(hid);
+        if (s.role === 'casing') return _fail('BAD_KIND', 'A string inside another one is a tubing or a work string.');
+        if (all && (h.role === 'casing' || h.id === s.id || h.in || _holds(W, s.id).length)) return _fail('BAD_KIND', s.name + ' can hang inside a tubing or work string that is not inside another one.');
+        if ((all || look.kind) && (s.kind === 'long' || s.kind === 'short')) return _fail('BAD_KIND', 'A string inside another one is a tubing or a work string.');
+        if (all || look.top) {
+            if (top < h.top_ft - EPS) return _fail('BAD_DEPTH', s.name + ' cannot start above ' + h.name + ', which starts at ' + _d(o, h.top_ft) + '.');
+            if (!(top < _bottom(h) - EPS)) return _fail('BAD_DEPTH', s.name + ' has to start above the end of ' + h.name + ' (' + _d(o, _bottom(h)) + ').');
+        }
+        if (!all && !look.top && !look.bot) return null;
+        var hit = _holds(W, hid).filter(function (x) {
+            var a = x.top_ft, b = _bottom(x);
+            if (x.id === s.id || !(b > a + EPS)) return false;
+            return bot > top + EPS ? (top < b - EPS && a < bot - EPS) : (top >= a - EPS && top < b - EPS);
+        })[0];
+        return hit ? _fail('OVERLAP', hit.name + ' is already inside ' + h.name + ' from ' + _d(o, hit.top_ft) + ' to ' + _d(o, _bottom(hit)) + '.') : null;
+    }
+    // addInner(M, spec, o): a string inside a tubing or work string in one operation. spec = {in, name, kind:'tubing' | 'work', pipe, top_ft, bot_ft, hang, equip}.
+    //   kind      a permanent string (default) or a job string; the pipe kind when none is given: tubing, or ct for a job string
+    //   hang      'wellhead' (the top of the host) | 'sealed' | 'open' | 'none'; not given: the wellhead at the top of the host, else sealed for a permanent
+    //             string and none for a job string
+    //   equip     true: the rows of the velocity string template (default for a permanent string); false: bare pipe, under the hang-off item for sealed / open
+    //   bot_ft    left out: an empty string (hang none or wellhead, equip false). A size that does not fit is not refused here (INNER_FIT says it)
+    var HANGS = ['wellhead', 'sealed', 'open', 'none'];
+    function addInner(M, spec, o) {
+        o = o || {};
+        var W0 = _model(M); if (!W0) return _noModel();
+        if (!_isObj(spec)) return _fail('BAD_KIND', 'Nothing to add.');
+        var h = _S(W0, spec.in); if (!h) return _noString(spec.in);
+        var kind = _blank(spec.kind) ? 'tubing' : spec.kind;
+        if (kind !== 'tubing' && kind !== 'work') return _fail('BAD_KIND', 'A string inside another one is a tubing or a work string.');
+        if (h.role === 'casing' || h.in) return _fail('BAD_KIND', (_text(spec.name, 80) || 'A string') + ' can hang inside a tubing or work string that is not inside another one.');
+        if (!_blank(spec.hang) && !_in(HANGS, spec.hang)) return _fail('BAD_KIND', 'A string hangs from the wellhead, in a hang-off packer (sealed), in a hang-off tool (open), or nothing is said (none).');
+        if (!_blank(spec.top_ft) && !_depthOk(spec.top_ft)) return _badDepth();
+        var given = !_blank(spec.top_ft), top = given ? spec.top_ft : h.top_ft, atTop = Math.abs(top - h.top_ft) <= EPS;
+        var hang = !_blank(spec.hang) ? spec.hang : (atTop ? 'wellhead' : (kind === 'work' ? 'none' : 'sealed')), equip = typeof spec.equip === 'boolean' ? spec.equip : kind === 'tubing';
+        if (hang === 'wellhead' ? top > h.top_ft + EPS : ((hang === 'sealed' || hang === 'open') && atTop)) return _fail('BAD_DEPTH', 'Give the depth it hangs at, or hang it from the wellhead.');
+        var P = _isObj(spec.pipe) ? spec.pipe : {}, pipe = Object.assign({}, P, { kind: _blank(P.kind) ? (kind === 'work' ? 'ct' : 'tubing') : P.kind });
+        if (!_blank(pipe.kind) && typeof pipe.kind === 'string' && KIND_RE.test(pipe.kind) && !_isPipeKind(pipe.kind)) return _fail('BAD_KIND', 'The pipe of a string is a pipe of the catalogue, not ' + _kindName(pipe.kind) + '.');
+        var item = hang === 'sealed' ? 'hangpack' : (hang === 'open' ? 'hangslip' : null);
+        if (_blank(spec.bot_ft) && (equip || item)) return _fail('BAD_DEPTH', 'Give the depth of the string bottom, below its top.');
+        var name = _text(spec.name, 80), base = kind === 'work' ? 'Coiled tubing' : 'Velocity string', n = 1;
+        function taken(t) { return W0.strings.some(function (x) { return x.name.toLowerCase() === t.toLowerCase(); }); }
+        if (!name) for (name = base; taken(name);) name = base + ' ' + (++n);
+        var add = { role: 'tubing', kind: kind, name: name, top_ft: top, pipe: pipe, in: h.id }, r, sid;
+        if (!_blank(spec.bot_ft) && !equip) add.bot_ft = spec.bot_ft;
+        r = addString(W0, add, o); if (!r.ok) return r;
+        sid = r.sel[0];
+        if (equip) {
+            var r2 = _applyTemplate(r.M, sid, 'velocity', Object.assign({}, o, { bottom_ft: spec.bot_ft, hang: hang }), true); if (!r2.ok) return r2;
+            r = { ok: true, M: r2.M, sel: [sid], notes: r.notes.concat(r2.notes) };
+        } else if (item) {
+            var r3 = placeAt(r.M, sid, { kind: item }, top, { mode: 'fit', fmt: o.fmt }); if (!r3.ok) return r3;
+            if (_bottom(_S(r3.M, sid)) > spec.bot_ft + EPS) return _fail('BAD_LEN', add.name + ' is too short for the item it hangs by.');
+            r = { ok: true, M: r3.M, sel: [sid], notes: r.notes.concat(r3.notes.filter(function (n) { return n.code === 'NOMINAL_LEN'; })) };
+        }
+        var bad = _inBad(r.M, _S(r.M, sid), h.id, o); if (bad) return bad;
+        return r;
+    }
+    // updateString(M, sid, patch, {mode}): the string itself (_updateOwn), then what it hangs in: patch.in = a string id, or null for "not inside another
+    // string". A hosted string is judged again when the change touches its top, its end or its kind (plan section 19.3, refusals)
+    function updateString(M, sid, patch, o) {
+        var own = patch, says = _isObj(patch) && _own(patch, 'in');
+        if (says) { own = Object.assign({}, patch); delete own.in; }
+        // a new top outside the host is said as that, before the rows are asked whether they can follow
+        var cur = _isObj(M) ? _S(M, sid) : null, h0 = says ? patch.in : (cur && cur.in);
+        if (cur && cur.role === 'tubing' && !_blank(h0) && _isObj(patch) && _own(patch, 'top_ft') && _depthOk(patch.top_ft) && h0 !== sid && _S(M, h0)) { var bad0 = _inBad(M, Object.assign({}, cur, { top_ft: patch.top_ft, rows: [] }), h0, o || {}, { top: true }); if (bad0) return bad0; }
+        var r = _updateOwn(M, sid, own, o); if (!r.ok) return r;
+        var s = _S(r.M, sid), hid = says ? (_blank(patch.in) ? null : patch.in) : s.in, look = null, bad;
+        if (!says) { if (!hid) return r; look = { top: _own(patch, 'top_ft'), bot: _own(patch, 'bot_ft'), kind: _own(patch, 'kind') }; }
+        if (hid) { bad = _inBad(r.M, s, hid, o || {}, look); if (bad) return bad; }
+        if (!says) return r;
+        if (hid) s.in = hid; else delete s.in;
+        r.M = normalize(r.M).M;                                              // r.M is this result's own copy; a string inside another one stands last
+        return r;
+    }
+    // _updateOwn(M, sid, patch, {mode}): name, kind, hole_in, toc_ft as given; pipe = the string's pipe, and every free run that had the
     // old pipe's spec takes the new one (its length is kept, its joints are counted again); top_ft = the top moves: in Keep depths the first
     // free pipe run from the top takes up the change, so the rows above it move with the top and the rest (and the shoe) stay; in a tally,
     // or with no free run, the whole string moves; bot_ft = the shoe, through setBottom (D-g).
-    function updateString(M, sid, patch, o) {
+    function _updateOwn(M, sid, patch, o) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
         if (!_isObj(patch)) return _fail('BAD_KIND', 'Nothing to change.');
@@ -1510,7 +1661,15 @@
         var w = _open(M, sid); if (w.err) return w.err;
         var notes = [], held = [], names = perfNames(M);
         if (w.s.role === 'casing') (M.perfs || []).forEach(function (p) { var c = casingAt(M, (p.top_ft + p.bot_ft) / 2); if (c && c.sid === sid) held.push(p); });
-        w.W.strings = w.W.strings.filter(function (s) { return s.id !== sid; });
+        // a string that hangs in this one (plan section 19.6): kept on its own, said, or taken out with it (o.inner 'remove')
+        var kids = _holds(w.W, sid), gone = {};
+        gone[sid] = 1;
+        kids.forEach(function (k) {
+            if (o.inner === 'remove') { gone[k.id] = 1; return; }
+            delete k.in;
+            notes.push({ code: 'HOST_GONE', text: _clip(k.name + ' was inside ' + w.s.name + ', which is gone: it now stands on its own. Remove it too, or choose what it hangs in.'), ids: [k.id] });
+        });
+        w.W.strings = w.W.strings.filter(function (s) { return gone[s.id] !== 1; });
         if (held.length) {
             var list = held.slice(0, 4).map(function (p) { return (names[p.id] || 'P') + (p.name ? ' ' + _text(p.name, 30) : '') + ' (' + _d(o, p.top_ft) + ' to ' + _d(o, p.bot_ft) + ')'; }).join(', ') + (held.length > 4 ? ' and ' + (held.length - 4) + ' more' : '');
             notes.push({ code: 'PERF_LEFT', text: _clip(w.s.name + ' held ' + _plural(held.length, 'perforation interval', 'perforation intervals') + ': ' + list + '. ' + (held.length === 1 ? 'It stays' : 'They stay') + ' in the list without that casing.'), ids: held.map(function (p) { return p.id; }) });
@@ -1807,13 +1966,16 @@
             _text(tpl.name || key, 60) + ' is for that kind of string.'), ids: [s.id] }]);
         return res;
     }
-    function _applyTemplate(M, sid, key, o) {
+    function _applyTemplate(M, sid, key, o, free) {
         o = o || {};
         var w = _open(M, sid); if (w.err) return w.err;
         var L = _lib(), tpl = (L && L.TEMPLATES && typeof key === 'string' && _own(L.TEMPLATES, key)) ? L.TEMPLATES[key] : null, s = w.s;
         if (!tpl) return _fail('BAD_KIND', 'There is no string template "' + _text(key, 30) + '".');
         // plan D12: a template behind a feature flag that is off is not offered (WTS_schem_lib.templateKeys) and not applied either
-        if (typeof tpl.feature === 'string' && tpl.feature && !(_isObj(G.WTS_schem) && _isObj(G.WTS_schem.FEATURES) && G.WTS_schem.FEATURES[tpl.feature] === true)) return _fail('BAD_KIND', 'The template "' + _text(tpl.name || key, 60) + '" is not available in this version.');
+        // (free: op.addInner, whose own rows these are; the flag is about what a page offers, plan section 19.16)
+        if (!free && typeof tpl.feature === 'string' && tpl.feature && !(_isObj(G.WTS_schem) && _isObj(G.WTS_schem.FEATURES) && G.WTS_schem.FEATURES[tpl.feature] === true)) return _fail('BAD_KIND', 'The template "' + _text(tpl.name || key, 60) + '" is not available in this version.');
+        // a template of a string that hangs inside the tubing never replaces the tubing itself (plan section 19.3)
+        if (tpl.needs && tpl.needs.inTubing === true && !s.in) return _fail('BAD_KIND', 'The template ' + _text(tpl.name || key, 60) + ' makes a string inside ' + s.name + ': add it as a new string.');
         if (tpl.role && tpl.role !== s.role) return _fail('BAD_KIND', 'This template is for a ' + tpl.role + ' string.');
         if (!_usablePipe(s)) return _fail('NO_PIPE', s.name + ' has no pipe set. Set the string\u2019s pipe first.');
         var bot = _fin(o.bottom_ft) ? o.bottom_ft : _bottom(s);
@@ -1929,13 +2091,13 @@
     S.FEATURES = S.FEATURES || {};
     ['sheet', 'shop', 'pictures', 'qr', 'wpSend', 'fullscreen', 'velocityTemplate'].forEach(function (k) { if (typeof S.FEATURES[k] !== 'boolean') S.FEATURES[k] = false; });
     S.blank = blank; S.normalize = normalize; S.validate = validate; S.clone = clone; S.find = find;
-    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo; S.mainPipe = mainPipe; S.cleanClient = cleanClient; S.CLIENT_KEYS = CLIENT_KEYS.slice(); S.surveyRows = surveyRows;
+    S.depths = depths; S.at = at; S.casingAt = casingAt; S.tally = tally; S.codes = codes; S.perfNames = perfNames; S.kindInfo = kindInfo; S.mainPipe = mainPipe; S.cleanClient = cleanClient; S.CLIENT_KEYS = CLIENT_KEYS.slice(); S.surveyRows = surveyRows; S.nest = nest;
     S.endAssembly = function (s) { return (_isObj(s) && Array.isArray(s.rows)) ? s.rows.length - _endStart(s) : 0; };
     if (typeof S.stats !== 'function') S.stats = stats;                      // wave 1 replaces it with the full statistics
     var op = S.op = S.op || {};
     op.placeAt = placeAt; op.insertRow = insertRow; op.appendRow = appendRow; op.moveTo = moveTo; op.moveBy = moveBy; op.deleteRows = deleteRows;
     op.duplicate = duplicate; op.updateRow = updateRow; op.setBottom = setBottom; op.addJoints = addJoints; op.group = group; op.ungroup = ungroup;
-    op.addString = addString; op.updateString = updateString; op.removeString = removeString; op.setOpenHole = setOpenHole;
+    op.addString = addString; op.addInner = addInner; op.updateString = updateString; op.removeString = removeString; op.setOpenHole = setOpenHole;
     op.addPerf = _listAdd('perfs'); op.updatePerf = _listUpdate('perfs'); op.removePerf = _listRemove('perfs');
     op.addPlug = _listAdd('plugs'); op.updatePlug = _listUpdate('plugs'); op.removePlug = _listRemove('plugs');
     op.addForm = addForm; op.updateForm = updateForm; op.removeForm = removeForm;

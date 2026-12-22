@@ -99,7 +99,7 @@ module.exports = [
         Object.keys(FX.API[ns].val.w0).forEach((n) => { const t = FX.API[ns].val.w0[n]; assert.ok(t === 'array' ? Array.isArray(obj[n]) : typeof obj[n] === t, ns + '.' + n + ' is ' + t); });
       };
       chk('WTS_schem', S); chk('WTS_schem.op', S.op); chk('WTS_schem.store', S.store);
-      assert.strictEqual(Object.keys(S.op).length, FX.API['WTS_schem.op'].fn.w0.length + 1, 'no op beyond the table and setSurvey (spaceOut and setSurface come with the checks file)'); assert.strictEqual(typeof S.op.setSurvey, 'function');
+      assert.strictEqual(Object.keys(S.op).length, FX.API['WTS_schem.op'].fn.w0.length + 2, 'no op beyond the table, setSurvey and addInner (plan section 19; spaceOut and setSurface come with the checks file)'); assert.strictEqual(typeof S.op.setSurvey, 'function');
       assert.strictEqual(S.VERSION, FX.CONST.VERSION); assert.strictEqual(S.CAP_BYTES, FX.CONST.CAP_BYTES); assert.strictEqual(S.EPS, FX.CONST.EPS); assert.strictEqual(S.store.KEY, FX.STORE.KEY);
       assert.deepStrictEqual(Object.keys(S.FEATURES).sort(), FX.FEATURES.slice().sort()); FX.FEATURES.forEach((k) => assert.strictEqual(S.FEATURES[k], false, 'feature ' + k + ' ships off'));
       const B = plain(S.blank());
