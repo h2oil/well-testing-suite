@@ -2144,7 +2144,7 @@
             _rrow('Strings', _cnt(s.strings)) + _rrow('Rows', _cnt(s.rows)) + _rrow('Tools', _cnt(s.tools)) + _rrow('Lines and cables', _cnt(s.lines)) +
             (M.perfs.length ? _rrow('Perforation intervals', _cnt(M.perfs.length)) : '') +
             M.forms.slice(0, 12).map(function (fo) { return _rrow('Formation top: ' + (fo.name || 'Formation'), F.depth(fo.top_ft)); }).join('') +
-            (M.forms.length > 12 ? _rrow('More formation tops', _cnt(M.forms.length - 12)) : '') + (s.rev ? _rrow('Revision', s.rev) : '') + (code ? _rrow('Content code (changes with any detail of the well)', code) : '') + '</div>';
+            (M.forms.length > 12 ? _rrow('More formation tops', _cnt(M.forms.length - 12)) : '') + (s.rev ? _rrow('Revision', s.rev) : '') + (code ? _rrow('Content code, changes with any detail of the well', code) : '') + '</div>';
         // casing programme
         var cas = M.strings.filter(function (x) { return x.role === 'casing'; }), D = S.depths(M, _ctx());
         h += '<div class="rbox"><div class="rbox-title">Casing programme</div>';

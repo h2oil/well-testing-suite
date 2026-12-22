@@ -51,7 +51,7 @@ module.exports = [
   } },
   { name: 'INZ3 the content code: any stored detail of the well changes it, the fingerprint and the run hash; the way it is shown does not', wp: WP, run(app, assert) {
     go(app, 'schematic'); const W = app.win, S = W.WTS_schem, p = P(app); p.load(W.WTS_schem_lib.SAMPLES.a1.build(), 't'); app.flush(30);
-    const LABEL = 'Content code (changes with any detail of the well)';
+    const LABEL = 'Content code, changes with any detail of the well';
     const rows = () => app.findAll('#wsb_res .rrow').filter((r) => r.querySelector('.rl').textContent === LABEL), code = () => { app.flush(30); const r = rows(); assert.strictEqual(r.length, 1, 'one row'); return r[0].querySelector('.rv').textContent; };
     const get = () => { const m = (app.flush(30), W.WTS_reportModel.page('schematic')); return [code(), W.WTS_report.fingerprintSync(m).hex16, W.WTS_runSnap.build(m, { route: 'schematic', canonModel: m }).hashes.run]; };
     const M = () => p.model(), tub = () => M().strings.filter((s) => s.id === T)[0], cas = () => M().strings.filter((s) => s.role === 'casing')[2], row = (k) => tub().rows.filter((r) => r.kind === k)[0].id;
@@ -64,7 +64,8 @@ module.exports = [
     // how it is shown is no change of the well
     const keep = was[0]; assert.ok(p.commit(S.op.setView(M(), { labels: 'all', numbers: false, rock: false, mode: 'true' }), 'view')); assert.strictEqual(code(), keep, 'the view'); assert.ok(p.commit(S.op.setSheet(M(), { paper: 'A3', land: true }), 'sheet')); assert.strictEqual(code(), keep, 'the sheet');
     W.WTS_units.setSystem('metric'); app.flush(50); assert.strictEqual(code(), keep, 'Metric'); W.WTS_a11y.decimalComma(true); app.flush(50); assert.strictEqual(code(), keep, 'decimal comma'); W.WTS_a11y.decimalComma(false); W.WTS_units.setSystem('imperial'); app.flush(50); assert.strictEqual(code(), keep);
-    const rn = W.WTS_resNumUnit(keep), v = rn && (rn.num !== undefined ? rn.num : rn.number); assert.ok(v == null || v === '', 'no number is read out of it: ' + JSON.stringify(plain(rn)));
+    assert.strictEqual(W.WTS_resNumUnit(keep), null, 'no number is read out of it'); const it = [], walk = (x) => { if (!x || typeof x !== 'object') return; if (x.label === LABEL) it.push(x); Object.keys(x).forEach((k) => walk(x[k])); }; walk(plain(W.WTS_reportModel.page('schematic').data));
+    assert.deepStrictEqual(plain(it), [{ type: 'value', label: LABEL, value: keep }], 'in the exports: the code alone, without a number or a unit');
     // undo gives the code it had; other ids of the same well are the same well
     for (let i = 0; i < 16; i++) p.undo(); assert.strictEqual(code(), first, 'after undo');
     const X = JSON.parse(JSON.stringify(M()).replace(/"([rspkfml])(\d+)"/g, (a, k, n) => '"' + k + (+n + 500) + '"')); X.next += 600; p.load(X, 't'); assert.strictEqual(code(), first, 'the ids count by their order only');
