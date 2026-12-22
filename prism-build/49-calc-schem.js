@@ -97,7 +97,7 @@
     'use strict';
 
     var G = (typeof window !== 'undefined') ? window : globalThis;
-    var UNDO_MAX = 50, DRAG_SLOP = 6, TAP_SLOP = 16, LONG_MS = 400, TALLY_MAX = 60, ZOOM_MIN = 0.25, ZOOM_MAX = 8, ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8], TV_NEAR = 24, TV_DRAG = 90, SNAP_PX = 4, HIST_MAX = 20;      // TV_NEAR: px from the path within which a press in the True view has a depth; TV_DRAG: the same while a tool is dragged
+    var UNDO_MAX = 50, DRAG_SLOP = 6, LONG_MS = 400, TALLY_MAX = 60, ZOOM_MIN = 0.25, ZOOM_MAX = 8, ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8], TV_NEAR = 24, TV_DRAG = 90, SNAP_PX = 4, HIST_MAX = 20;      // TV_NEAR: px from the path within which a press in the True view has a depth; TV_DRAG: the same while a tool is dragged
     // PV_MAX: the preview names every moved row, so its cap is far above any real entry (200 commands; schem-3, 2026-12-21: was 40)
     var FIG_W = 640, FIG_W_PHONE = 480, FIG_H = 680, FIG_RATIO = 1.3, PV_MAX = 4000, DASH = '\u2014';
     var KEY_RE = /^[a-z][a-z0-9_]{0,31}$/, SLOT_RE = /^(rail|side|dialog)$|^(view|menu):([a-z][a-z0-9_-]{0,23})$/;
@@ -150,7 +150,14 @@
     }
     function _freeze(x) { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.keys(x).forEach(function (k) { _freeze(x[k]); }); } return x; }
     function _readStore() { var S = _S(), M = null; try { M = S ? S.store.read() : null; } catch (e) { M = null; } return M ? _freeze(M) : null; }
-    function _forget() { ST.undo = []; ST.redo = []; ST.sel = []; ST.sid = null; ST.pend = null; ST.drag = null; ST.dlg = null; ST.msg = null; ST.marks = []; ST.cut = null; ST.ctx2 = null; ST.anchor = null; ST.known = false; ST.raw = null; ST.M = null; }
+    // another model is about to take the place of this one: a text still being typed belonged to the old one. It is dropped here, because a browser
+    // blurs a field it removes, and the commit of that blur would reach the row with the same id in the new model
+    function _dropField() {
+        var d = _doc(), a = d ? d.activeElement : null, r = $('wsb_root');
+        if (!a || !r || a === d.body || !r.contains(a) || a.id === 'wsb_cmd' || !/^(INPUT|TEXTAREA)$/.test(a.tagName) || /^(checkbox|radio|file)$/.test(a.type || '')) return;
+        try { a.value = a.defaultValue; a.blur(); } catch (e) { /* ignore */ }
+    }
+    function _forget() { _dropField(); ST.undo = []; ST.redo = []; ST.sel = []; ST.sid = null; ST.pend = null; ST.drag = null; ST.dlg = null; ST.msg = null; ST.marks = []; ST.cut = null; ST.ctx2 = null; ST.anchor = null; ST.known = false; ST.raw = null; ST.M = null; }
     function _M() {
         if (!_S()) return null;
         var raw = _rawText();
@@ -316,10 +323,12 @@
         if (!S) return false;
         if (M2 == null) {
             if (_M() === null && ST.raw === null) { _flash('There is nothing to clear.', 'info'); return false; }
+            _dropField();
             return _adopt(null, { label: 'New schematic', sel: [], reason: reason || 'new', resetSid: true, msg: 'The schematic was cleared. Undo brings it back while this page stays open.', kind: 'info' });
         }
         if (typeof M2 !== 'object' || M2.v !== 1 || !Array.isArray(M2.strings)) { _flash('That is not a schematic of this app.', 'error'); return false; }
         var name = _title(M2);
+        _dropField();
         return _adopt(M2, { label: 'Load ' + (name || 'a schematic'), sel: [], reason: reason || 'load', resetSid: true,
                             msg: (name ? name + ' was loaded.' : 'The schematic was loaded.') + ' Undo brings back what was here before.', kind: 'ok' });
     }
@@ -857,8 +866,8 @@
                 rail: function (on) { return _railOn(on !== false); },        // narrow windows: unfold the library (it is always there on a wide one)
                 fill: function (text) { return _fillCmd(text); },             // put a text in the command box (nothing is run)
                 // a drag that starts outside the drawing (the library): over(clientX, clientY, name) shows the line where it would land and
-                // returns {sid, md} | null; end() takes the line away. Drop with dropAt(item, md)
-                drag: { over: function (x, y, name) { return _dragOver(x, y, name); }, end: function () { _ghostOff(); } },
+                // returns {sid, md} | null; end() takes the line away. Drop with dropAt(item, md). done(): a finger drag of a module ended — no click follows it, so the held repaint runs now
+                drag: { over: function (x, y, name) { return _dragOver(x, y, name); }, end: function () { _ghostOff(); }, done: function () { _release(); } },
                 busy: function (fn) {
                     var done = function () { ST.busyN = Math.max(0, ST.busyN - 1); var r = $('wsb_root'); if (r && !ST.busyN) r.removeAttribute('aria-busy'); };
                     var root = $('wsb_root'), out;
@@ -2005,7 +2014,7 @@
     function _pDown(ev) {
         ST.down = true;                                // a commit made by the blur of this press repaints when the press ends (_changed)
         if (ST.drag) _dragEnd();                       // a drag whose release was lost never carries over to this press
-        ST.eat = false; ST.hold = null; ST.dn = { x: (ev && ev.clientX) || 0, y: (ev && ev.clientY) || 0 };
+        ST.eat = false; ST.hold = null;
         var t = ev && ev.target;
         if (!t || typeof t.closest !== 'function' || !t.closest('#wsb_draw') || (ev.button != null && ev.button !== 0)) return;
         var grip = t.closest('[data-grip]'), touch = ev.pointerType === 'touch';
@@ -2089,7 +2098,6 @@
         // tap the press lasts until that click; a finger drag gets no click, so it ends here
         if (ty === 'pointercancel') { ST.hold = null; _release(); }
         else if (ty === 'pointerup' && (ev.pointerType !== 'touch' || (D && D.on))) ST.down = false;
-        else if (ty === 'pointerup' && ST.dn && Math.abs((ev.clientX || 0) - ST.dn.x) + Math.abs((ev.clientY || 0) - ST.dn.y) > TAP_SLOP) _release();      // a finger that moved this far (the grip of a tally row) gets no click either
         if (ty === 'pointerup' && H && (ev.timeStamp || 0) - H.t0 >= LONG_MS && !(D && D.on)) {       // held still: the row menu
             ST.hold = null; _dragEnd(); _release(); ST.eat = true;
             _ctxOpen(H.id, ev.clientX || H.x, (ev.clientY || H.y) + 8);
@@ -2457,9 +2465,9 @@
         // the side stays beside the drawing while the page scrolls (wide windows)
         '@media (min-width:1101px){#wsb_root .wsb-railb{display:none!important}#wsb_root .wsb-side,#wsb_root .wsb-rail{position:sticky;top:calc(var(--wsb-tbh,90px) - 14px);max-height:calc(100vh - 200px - var(--wsb-tbh,90px));overflow:auto}#wsb_root .wsb-full .wsb-side,#wsb_root .wsb-full .wsb-rail{max-height:calc(100vh - 220px)}}',
         // a view that stands alone (module flag solo): the tools of the drawing step aside
-        '#wsb_root .wsb-solo :is(.wsb-cmd,.wsb-kpis,.wsb-fit,.wsb-rail,.wsb-side,.wsb-strs,.wsb-railb){display:none!important}#wsb_root .wsb-solo .wsb-main{grid-template-columns:minmax(0,1fr)!important}',
+        '#wsb_root .wsb-solo :is(.wsb-cmd,[data-act="selmode"],[data-wsb-menu="row"],.wsb-kpis,.wsb-fit,.wsb-rail,.wsb-side,.wsb-strs,.wsb-railb){display:none!important}#wsb_root .wsb-solo .wsb-main{grid-template-columns:minmax(0,1fr)!important}',
         // the sheet takes the whole width; the tools of the drawing show with the drawing only
-        '#wsb_root .wsb-ed[data-view="sheet"] :is(.wsb-kpis,.wsb-fit,.wsb-rail,.wsb-side,.wsb-strs,.wsb-railb){display:none!important}#wsb_root .wsb-ed[data-view="sheet"] .wsb-main{grid-template-columns:minmax(0,1fr)!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-dt{display:none!important}',
+        '#wsb_root .wsb-ed[data-view="sheet"] :is(.wsb-kpis,[data-act="selmode"],[data-wsb-menu="row"],.wsb-fit,.wsb-rail,.wsb-side,.wsb-strs,.wsb-railb){display:none!important}#wsb_root .wsb-ed[data-view="sheet"] .wsb-main{grid-template-columns:minmax(0,1fr)!important}#wsb_root .wsb-ed:not([data-view="drawing"]) .wsb-dt{display:none!important}',
         // full screen: one fixed layer over the page (the safe areas of the iPhone app are in ios-styles.css, section 15)
         '#wsb_root .wsb-ed.wsb-full{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg0);padding:8px 12px;box-sizing:border-box}#wsb_root .wsb-full .wsb-tb{top:0}#wsb_root .wsb-full :is(.wsb-chips,.wsb-kpis,.wsb-fit,.wsb-cmd-on,.wsb-lab){display:none!important}#wsb_root .wsb-full .wsb-cmd{padding:6px 8px}',
         '@media (max-width:1100px){#wsb_root .wsb-railb{display:inline-block}#wsb_root .wsb-ed:not(.wsb-rail-on) .wsb-rail{display:none!important}#wsb_root .wsb-main.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-main.wsb-has-rail,#wsb_root .wsb-main.wsb-has-rail.wsb-has-side{grid-template-columns:minmax(0,1fr) 260px}#wsb_root .wsb-rail{grid-column:1 / -1}}',

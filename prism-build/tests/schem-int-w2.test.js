@@ -10,6 +10,8 @@
 //   IX8  the axis title of the True view and the note of the labels left out never overlap
 //   IX9  every example in every view, Imperial and Metric: no console error, no timer, no imperial unit in Metric
 //   IX10 a cut text never ends in half a character pair; the fix of a check speaks the display unit; a stand-alone view hides the string tools
+//   IX11 a text still being typed never reaches another schematic (load, outside write); a record of an earlier build reads without a repair;
+//        a stand-alone view and the sheet hide the Row menu and Select
 'use strict';
 
 const WP = 'WSB-INT2';
@@ -102,5 +104,12 @@ module.exports = [
     W.WTS_units.setSystem('metric'); app.flush(20); const M = plain(p.model()), sid = M.strings.filter((s) => s.role === 'tubing')[0].id, pk = M.strings.filter((s) => s.role === 'tubing')[0].rows.filter((r) => r.kind === 'packer')[0].id;
     const c = { key: 'x', fixes: [{ label: 'x', op: 'updateRow', args: [sid, pk, { len_ft: 20 }] }] }, a = S.applyFix(M, c, { fmt: W.WTS_schem_fmt }); assert.ok(a.ok && a.notes.length && a.notes.every((n) => !/\bft\b/.test(n.text)), JSON.stringify(plain(a.notes))); assert.deepStrictEqual(c.fixes[0].args.length, 3, 'the check is not changed');
     const ed = app.find('#wsb_root .wsb-ed'); assert.ok(!ed.classList.contains('wsb-solo')); p.view('assemblies'); assert.ok(ed.classList.contains('wsb-solo')); p.view('tally'); assert.ok(!ed.classList.contains('wsb-solo')); errs(app, assert);
+  } },
+  { name: 'IX11 a typed text stays with its schematic; a record without the new keys; the string tools of the toolbar', wp: WP, run(app, assert) {
+    open(app); load(app, 'a1'); const W = app.win, p = P(app), S = W.WTS_schem, typing = () => { p.select([tub(app).rows.filter((r) => r.kind !== 'tubing')[2].id]); app.flush(5); const f = app.find('#wsb_side [data-k="len_ft"]'); f.focus(); f.value = '77'; app.fire(f, 'input'); return f; };
+    const want = plain(S.normalize(W.WTS_schem_lib.SAMPLES.d4.build()).M.strings); let f = typing(); load(app, 'd4'); app.flush(20); assert.deepStrictEqual(plain(p.model().strings), want); assert.strictEqual(f.value !== '77' || !f.isConnected, true);
+    load(app, 'a1'); f = typing(); W.localStorage.setItem(KEY, JSON.stringify(W.WTS_schem_lib.SAMPLES.d4.build())); app.win.document.dispatchEvent(new W.CustomEvent('wts:schematic-changed', { detail: { reason: 'x' } })); app.flush(20); assert.deepStrictEqual(plain(p.model().strings), want);
+    const old = plain(p.model()); delete old.view.exag; delete old.sheet.views; delete old.sheet.survey; const n = plain(S.normalize(old)); assert.deepStrictEqual(n.fixes, []); assert.deepStrictEqual([n.M.view.exag, n.M.sheet.views, n.M.sheet.survey], [null, '', true]);
+    const css = app.el('wsb_css').textContent; assert.ok(/\.wsb-solo :is\([^)]*\[data-act="selmode"\],\[data-wsb-menu="row"\]/.test(css) && /data-view="sheet"\] :is\([^)]*\[data-act="selmode"\]/.test(css)); errs(app, assert);
   } },
 ];

@@ -790,7 +790,7 @@ Lanes L1, L2, L3a, L5 and TV run together on `wsb/int`. Decisions recorded here:
 
 ### 17.5 Record of the wave-2 merge (integration, 2026-12-22; fixture `schem-6`)
 
-Lanes P1 to P5 run together on `wsb/int`. Test file of the seams: `schem-int-w2.test.js` (IX1 to IX10).
+Lanes P1 to P5 run together on `wsb/int`. Test file of the seams: `schem-int-w2.test.js` (IX1 to IX11).
 
 **Switched on**: `sheet`, `shop`, `pictures`, `qr`, `fullscreen`, `wpSend`. Each was used end to end on the merged page in Chromium at 1440 x 900 and 390 x 844
 (`wpSend` at 1440 only, with the refusal while integrity ratings exist; pictures at 1440 only).
@@ -804,7 +804,7 @@ Lanes P1 to P5 run together on `wsb/int`. Test file of the seams: `schem-int-w2.
   check `SERIAL_DUP` would count one part twice. The page says so.
 
 **Contract changes** (fixture note D-ab): `view.exag`, `sheet.views`, `sheet.survey`, row field `maker`; `applyFix(M, check, { fmt })`; `WTS_schem_page.api()` gains
-`mode`, `checks`, `reveal`, `openRow`, `fill`, `rail(on)`, `drag.over / end`; a view module may say `solo: true` (the shell hides what acts on the strings) and
+`mode`, `checks`, `reveal`, `openRow`, `fill`, `rail(on)`, `drag.over / end / done`; a view module may say `solo: true` (the shell hides what acts on the strings) and
 `cmd: '<id>'` (the box the "/" key goes to). A record without the new keys reads with the defaults, without a repair.
 
 **Decisions**
@@ -831,9 +831,17 @@ Lanes P1 to P5 run together on `wsb/int`. Test file of the seams: `schem-int-w2.
 - The model accepts a row of any positive length (a row of 3e8 ft was accepted); typed commands and assembly records stop at 60,000 ft.
 - The PDF holds one picture per sheet: its text cannot be searched. *Print* gives vector lines.
 - The sheets are rebuilt on every change while the Sheet view is open (about 0.8 s for example D-4 with both views on A3, up to 3.7 s for a survey of 2,000 rows).
+- A text still being typed in a field is dropped when another schematic takes the place of the one shown (load, project, well switch, an outside write): it is
+  never stored on a row of the new one with the same id.
+- A value refused in the row panel can still disappear without a word when the press that leaves the field changes the same row (read in the code, not tested).
+- The survey and start dialogs drop their unfinished drafts on a unit switch (kept as built).
+- A project saved in the first moments after start, before the picture store has loaded, lists its pictures as missing.
 - Without IndexedDB, pictures last only while the page is open; the view says so.
 
-**Not run**: WebKit, a real iPhone or iPad (share sheet, picture copy, pinch), opening the workbooks in more than one spreadsheet program, the full test suite, the GUI sweep.
+**Checked in the test harness only**: tally paste in fill and insert-below mode, joint lists, formation split and merge. **At 1440 px only**: pictures, the print sheet and workbook of a record,
+sending to Well Performance.
+
+**Not run**: cloud save with pictures, WebKit, a real iPhone or iPad (share sheet, picture copy, pinch), opening the workbooks in more than one spreadsheet program, the full test suite, the GUI sweep.
 
 ## 18. Release 6.0 plan (2026-12-22)
 

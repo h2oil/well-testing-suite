@@ -572,7 +572,8 @@
             T.drag = null;
             if (!D.on) return;
             T.eat = ev.pointerType !== 'touch' && ev.type === 'pointerup';
-            drop(D, ev);                       // a finger drag gets no click: the page ends the press itself (its pointerup)
+            drop(D, ev);
+            if (ev.pointerType === 'touch' && ev.type === 'pointerup' && a.drag && a.drag.done) a.drag.done();      // a finger drag gets no click: the page ends the press now
         }
         function drop(D, ev) {
             var M, s, f, to, n;
